@@ -1044,9 +1044,9 @@ proposed homes for the unbuilt items of `agent-interface.md`. These are tools
 that let agents inspect, drive and verify Icaro: a scripted session on the
 headless engine or a browser, deterministic capture and compare, introspection,
 and tours on any content. The evidence, API shape, security rules and decisions
-are in `agent-tools-design-2026-12.md`. Multiplayer is Phase 9, which starts
-with a multi-client harness (one server, several headless clients, injected
-latency and loss) and takes MCP over HTTP for the play server.
+are in `agent-tools-design-2026-12.md`. Multiplayer is Phase 9 (proposed below),
+which starts with a multi-client harness (one server, several headless clients,
+injected latency and loss) and takes MCP over HTTP for the play server.
 
 Each step is one session and one PR, at most about 20 files. Each keeps
 `deno task ci`, `deno task layers` and `deno task smoke` green and leaves the
@@ -1115,6 +1115,137 @@ left it.
 **Done (#536):** 8.5. `deno task dev-tour` (`tools/dev/tour.ts`) loads each map
 of any base or game, headless or in a browser, and fails on errors;
 `deno task perf` takes `--base` and `--game`.
+
+### Phase 9, proposed 2026-12-04: multiplayer
+
+Proposed, not decided: the maintainer approves the steps before any runs.
+
+**Goal.** Multiplayer that works really well (`vision.md` priority 4), measured
+rather than assumed: a phone or a laptop hosts, a friend joins by link, and
+movement, aim and input hold up at real-world latency and loss. Phase 9 first
+builds a harness that can show how the netcode behaves (one server, several
+headless clients, injected latency and loss, prediction error), takes a baseline
+with it, and only then fixes the gaps that the numbers rank. It also serves the
+play server's MCP over HTTP, and closes the open findings of
+`audit/multiplayer-security.md`.
+
+**Evidence.** In `multiplayer-design-2026-12.md`: how the transports,
+`PROTOCOL_ICARO`, the server, prediction and rooms work; gaps G1 to G12 against
+QW, QuakeSpasm and Ironwail; the open audit findings (S2, S3, S5, S6, S7, S10);
+and a baseline (300 multiplayer tests pass; about 4.1 KB/s down and 1.5 KB/s up
+for one loopback player). In short:
+
+- Nothing has measured netcode under latency or loss; no tool injects them, no
+  headless client reaches a remote server (`headless_host.js` is loopback only),
+  and no test pairs two real engines over a remote transport. The audit calls a
+  netem-style test "the first thing to do".
+- By reading, the likeliest player-visible gaps are: input edges (impulses,
+  short taps) dropped when moves coalesce at the server (G1); remote players
+  stepping at the dedicated server's 20 Hz (G3); the server's 50 ms step against
+  the client's 13.9 ms replay (G2); inferred acks and no smoothing (G4); and no
+  netgraph or loss display (G5). None is confirmed in play.
+- MCP over HTTP was moved here because it listens on the network
+  (`agent-tools-design-2026-12.md`).
+
+Each step is one session and one PR, at most about 20 files. Each keeps
+`deno task ci`, `deno task layers` and `deno task smoke` green. 9.1 to 9.7 are
+proposed for approval now. 9.8 to 9.15 are proposed homes for the gaps and
+findings, to be decided once 9.5 has numbers; their "done when" names the
+measurement, and 9.5 sets its threshold.
+
+| id    | step (goal)                                                                                                                                                             | files                                                                                                                                                                                                                                                   | reference                                                                                                                                   | done when                                                                                                                                                                                                                                                                                                    | size |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---- |
+| 9.1   | **Headless remote client**: `headless_host.js` connects to a room over WebSocket, and the room servers take a bind address (`-ip`)                                      | `server/headless_host.js`, `server/game_server.js`, `server/net_websocket_server.ts`, `server/net_webtransport_server.ts`, `server/quic_listen.ts`, `server/README.md`, new `tests/headless_remote_test.js`, `deno.json` (test permissions, question 7) | `WinQuake/net_udp.c` `UDP_Init` (`-ip`); the client is Icaro's (`tools/room_bench.js` already drives a room through `net_websocket.ts`)     | A test starts a room with `-ip 127.0.0.1` on Icaro's base `start`; a headless client in another process signs on over WebSocket, moves, and predicts (`sv.active` false); nothing listens on another address                                                                                                 | M    |
+| 9.2   | **Fake latency, jitter and loss, and net counters**: client-side cvars on the player's own connection, seeded; `net_stats` counts again                                 | `src/core/net_main.ts`, `src/core/net.ts` (the counters, constant 0 today), new `tests/net_fakelag_test.js`                                                                                                                                             | `WinQuake/net_main.c` counters, `WinQuake/net_dgrm.c` `NET_Stats_f`; the fake cvars have no reference in id, QuakeSpasm or Ironwail (Icaro) | Tests: a seeded profile delays both directions by the set latency and jitter and drops the set fraction of unreliables; the loopback driver is untouched; `net_stats` shows non-zero counts; the cvars can't be set by URL or a remote `stuffcmd`                                                            | S-M  |
+| 9.3   | **Prediction error and remote-player metrics**: per acknowledged move, predicted against server origin; per snapshot, how far each remote player moved; read by scripts | `src/core/client/cl_pred.ts` (a preallocated ring), new `src/app/dev/netplay.ts` (read-only), `tests/cl_pred_test.js`                                                                                                                                   | `QW/client/cl_pred.c` `CL_PredictMove`, `QW/client/cl_ents.c` `CL_LinkPlayers` (no metric there; Icaro)                                     | A test feeds known server states and gets the expected errors, 0 for an exact replay; no allocation per frame; nothing the game or `game_server.js` reaches imports the reader; bench checksums unchanged                                                                                                    | S    |
+| 9.4   | **Multi-client harness**: `deno task netplay <script>` starts one room on `127.0.0.1` and N headless clients, each with its own profile, and returns their metrics      | new `tools/netplay/{run,room,client_child}.ts`, new `tools/netplay/README.md`, `deno.json`, `AGENTS.md`, new `tests/netplay_run_test.js`; `agent-tools-design-2026-12.md` (rule 5, question 2)                                                          | none (Icaro); `tools/room_bench.js`, `tools/dev/` (read only)                                                                               | A test on Icaro's base: a room, three clients (one at 100 ms and 5 % loss, seeded), 3 s of scripted moves; all sign on and return prediction error, bytes each way and loss; the room and children exit; a rerun with the same seed falls within the noise the README states                                 | M    |
+| 9.5   | **Netplay baseline**: the four first measurements of the design note, so the fixes are ranked by numbers                                                                | new `docs/netplay-baseline-2026-12.md`, new `tools/netplay/scenarios/baseline.js`, `docs/README.md`, `multiplayer-design-2026-12.md` (G rows confirmed or refuted)                                                                                      | the design note's references per gap                                                                                                        | On LibreQuake deathmatch maps with 2, 4 and 8 clients at 0, 50, 100 and 200 ms, with and without jitter and loss: impulses and taps that arrive (G1), prediction error (G2, G4, at two tick rates), remote-player step (G3), bytes and room CPU; each G confirmed or refuted; thresholds set for 9.8 to 9.13 | S-M  |
+| 9.6   | **Browser-hosted room, two pages**: a host page and a guest page over WebRTC with a local lobby, the guest at an injected profile                                       | new `tools/netplay/browser.ts`, `tools/netplay/README.md`; `tools/dev/browser_backend.js` (read only)                                                                                                                                                   | none (Icaro; `browser-hosted-rooms.md`)                                                                                                     | A host (`?listen=4`) and a guest on local Vite and `lobby_rtc.js` (`127.0.0.1`), the guest at 100 ms and 5 %: its prediction error and bytes reported as in 9.4; the host page hidden for 60 s keeps the guest playing (S2, desktop only)                                                                    | M    |
+| 9.7   | **MCP over HTTP for the play server**, as question 3 decides                                                                                                            | `server/agent_mcp.ts`, new `server/agent_mcp_http.ts`, `tools/layer_graph.js` (its `LAYERS` row), `deno.json`, `server/deno.json`, `docs/agent-interface.md`, new `tests/agent_mcp_http_test.js`                                                        | the MCP specification's Streamable HTTP transport; no Quake reference                                                                       | `deno task agent-mcp --http` serves the stdio tools; tests show it binds `127.0.0.1` by default and refuses a missing token, a foreign `Origin`, a second session and a flood; server-only tiers refused unless `sv.active` (`agent-interface.md`)                                                           | M    |
+| 9.8   | **Keep input edges** (G1): a non-zero impulse and the button edges survive when moves coalesce, or every move reaches the server                                        | `src/platform/net_channel.ts`, `server/net_websocket_server.ts`, `server/net_webtransport_server.ts`, `src/platform/browser/net_webrtc.ts`, `src/core/server/sv_user.ts`, `tests/net_channel_test.ts`, `tests/net_websocket_test.js`                    | `WinQuake/sv_user.c` `SV_ReadClientMessage`, `SV_ReadClientMove`; `QW/server/sv_user.c` `SV_ExecuteClientMessage`                           | A test queues a move with impulse 7, then a plain move, before one server read, and the impulse and a jump tap arrive; in the harness every impulse arrives at 0 % loss                                                                                                                                      | S    |
+| 9.9   | **Smooth remote players** (G3): interpolate them between snapshots as question 6 decides, and send their jump state                                                     | `src/core/client/cl_pred.ts`, `src/core/client/cl_main.ts`, `src/core/server/sv_main.ts`, `tests/cl_pred_test.js`, `tests/protocol_icaro_test.js`                                                                                                       | Ironwail `cl_main.c` `CL_LerpPoint`; `QW/client/cl_ents.c` `CL_LinkPlayers`                                                                 | Harness: remote-player step per snapshot under 9.5's threshold at 20 Hz; a browser check of a guest watching a moving host                                                                                                                                                                                   | M    |
+| 9.10  | **Server and client step alike** (G2), by the option question 4 picks                                                                                                   | `src/core/client/cl_input.ts`, `src/core/client/cl_pred.ts`, `src/core/server/sv_user.ts`, `src/core/protocol_defs.ts` (`ICARO_REVISION`), `src/games/quake/protocol.ts`, `server/game_server.js`, tests                                                | `QW/server/sv_user.c` `SV_RunCmd`; `QW/client/cl_pred.c` `CL_PredictUsercmd`                                                                | Harness: prediction error p95 at 100 ms under 9.5's threshold; protocols 15, 666 and 999 and demo playback unchanged                                                                                                                                                                                         | L    |
+| 9.11  | **Exact acks and smoothed corrections** (G4): a move sequence in `PROTOCOL_ICARO`, and a correction decays instead of snapping                                          | `src/core/client/cl_input.ts`, `src/core/client/cl_pred.ts`, `src/core/client/view.ts`, `src/core/server/sv_user.ts`, `src/core/server/sv_main.ts`, protocol files, tests                                                                               | `QW/client/net_chan.c` (sequences); smoothing has none in id, QuakeSpasm or Ironwail (fetch FTEQW's first if it is to be followed)          | Harness: mispredictions under jitter fall by 9.5's threshold; no snap larger than its bound                                                                                                                                                                                                                  | M    |
+| 9.12  | **Net diagnostics** (G5): `showpackets`, `showdrop`, a netgraph, loss in `ping` and the scoreboard                                                                      | `src/core/client/cl_parse.ts`, `src/games/quake/sbar.ts`, `src/core/client/gl_screen.ts`, `src/core/net_main.ts`, tests                                                                                                                                 | `QW/client/cl_parse.c`, `QW/client/r_main.c` `R_NetGraph`, `QW/client/net_chan.c`                                                           | Tests of the counters; a browser check of the netgraph at 100 ms and 5 % loss                                                                                                                                                                                                                                | M    |
+| 9.13  | **Rate, choke and timeouts** (G10, G7): a per-client byte budget, choke counts, a shorter `net_messagetimeout`, a move flood limit                                      | `src/core/server/sv_main.ts`, `src/core/server/sv_user.ts`, `server/net_websocket_server.ts`, `server/net_webtransport_server.ts`, `src/core/client/cl_parse.ts`, protocol files, tests                                                                 | `QW/client/net_chan.c` `Netchan_CanPacket`, `QW/server/sv_main.c`                                                                           | Harness: a client with a low `rate` gets fewer bytes without stalls; a flooding client is limited; bench checksums change only as the PR explains                                                                                                                                                            | M    |
+| 9.14a | **TURN and ICE** (S5): credentials of 1 h or less, refreshed by the joiner, ICE restart over the data channel; fix `browser-hosted-rooms.md`                            | `cloudflare/lobby/src/worker.js`, `server/lobby_rtc.js`, `src/platform/browser/net_webrtc.ts`, `src/platform/browser/net_rtclobby.ts`, tests, `docs/browser-hosted-rooms.md`                                                                            | none (Icaro; WebRTC `restartIce`)                                                                                                           | Tests on the fake WebRTC: credentials refresh before expiry and an ICE restart keeps the session                                                                                                                                                                                                             | M    |
+| 9.14b | **Lobby abuse** (S6): a room-name filter, a `BLOCKED_HOSTS` kill switch, per-IP caps in the Durable Object                                                              | `cloudflare/lobby/src/worker.js`, `server/lobby_rtc.js`, `tests/cloudflare_lobby_test.js`, `tests/lobby_rtc_test.js`                                                                                                                                    | none (Icaro)                                                                                                                                | Tests for each refusal                                                                                                                                                                                                                                                                                       | S-M  |
+| 9.14c | **Untrusted names** (S7, #294): confirm a non-default `?server=`, check the `sky` and MD5 mesh fetches, prefix matching in `SV_ClientCommandAllowed`                    | `src/platform/browser/url_config.ts`, the `sky` and MD5 fetch sites, `src/core/server/sv_user.ts`, tests                                                                                                                                                | none (Icaro)                                                                                                                                | Tests for each; the confirm in a browser check                                                                                                                                                                                                                                                               | S-M  |
+| 9.15  | **Real devices and networks**: a phone hosts and a laptop joins over cellular; `mobile-roadmap.md`'s multiplayer checks; the #315 guest drop                            | new `docs/netplay-device-2026-12.md`                                                                                                                                                                                                                    | none (Icaro)                                                                                                                                | The checks pass or are recorded with numbers from 9.3's metrics                                                                                                                                                                                                                                              | M    |
+
+**Order and parallelism.** Steps in one wave share no source files (`deno.json`
+and docs are merged by hand if two touch them).
+
+- **Wave A:** 9.1, 9.2, 9.3; 9.7 once question 3 is answered; 9.14b once
+  approved (it needs no harness).
+- **Wave B:** 9.4 (after 9.1, 9.2 and 9.3; after 8.11 too if it reuses
+  `tools/dev/`'s child protocol).
+- **Wave C:** 9.5 and 9.6 (both after 9.4).
+- **Once 9.5 has numbers and the maintainer approves:**
+  - **Wave D:** 9.8 (`net_channel.ts`, `sv_user.ts`), 9.9 (`cl_pred.ts`,
+    `sv_main.ts`) and 9.12 (`cl_parse.ts`, `sbar.ts`).
+  - **Wave E:** 9.10 (after 9.8 and 9.9) and 9.14a (after 9.8: `net_webrtc.ts`).
+  - **Wave F:** 9.11 (after 9.10), 9.13 (after 9.9 and 9.12) and 9.14c (after
+    9.10: `sv_user.ts`).
+  - **Last:** 9.15, or earlier as a second baseline if a device is at hand.
+
+**Rules.**
+
+- Measure before fixing. Every fix (9.8 to 9.13) puts the harness's numbers
+  before and after in its PR body, with the same seed and profile, against 9.5.
+  `tools/bench/net_bench.js`'s checksums change only for a wire change, and the
+  PR says why.
+- Nothing new listens beyond `127.0.0.1`. Harness rooms bind `127.0.0.1`
+  (`-ip`), tests get `--allow-net=127.0.0.1` only, and MCP over HTTP binds
+  `127.0.0.1` unless question 3 decides otherwise.
+- Injected loss and jitter take a seed, and every number carries its seed,
+  profile and run count; real-time noise is given as a range.
+- Wire changes go inside `PROTOCOL_ICARO` with `ICARO_REVISION` bumped, client
+  and server together. Protocols 15, 666 and 999 and demo playback don't change.
+- Server physics stays NetQuake, and prediction mismatches are fixed on the
+  client, unless the answer to question 4 says otherwise for G2.
+- The dev security rules hold: nothing reachable from `main.js` or
+  `server/game_server.js` imports `src/app/dev/` or `tools/netplay/`. Fake
+  latency and loss touch only the player's own connection and are never set by a
+  URL parameter or a remote `stuffcmd`.
+- A CI "done when" uses only Icaro's base and LibreQuake.
+- A step that cites Quakespasm-Spiked or FTEQW fetches its source first; this
+  phase's evidence didn't.
+
+**Open questions for the maintainer.**
+
+1. **Approval.** Approve 9.1 to 9.6 now, 9.7 once question 3 is answered, and
+   decide 9.8 to 9.15 after 9.5's numbers?
+2. **Harness transport.** A real WebSocket over `127.0.0.1` (recommended: it
+   runs the real drivers; it amends the dev tools' rule 5 for the harness's own
+   rooms), or an in-process pipe driver (no listener, but not the real
+   transport)? WebTransport in the harness would also need `--unstable-net` and
+   a certificate.
+3. **MCP over HTTP.** `127.0.0.1` only, with a bearer token kept in the data
+   folder, an `Origin` check, one session and a rate limit, and server-only
+   tiers only while `sv.active` (recommended); or reachable from other machines
+   too? And may bots join public lobby rooms, labelled as bots?
+4. **G2: may the server change?** (a) Per-move msec in `PROTOCOL_ICARO`, run
+   move by move as QW's `SV_RunCmd` (closest to QW, but it gives up "no msec, no
+   speed-hack" and needs QW's msec check); (b) a faster dedicated `sys_ticrate`,
+   toward 1/72 (about 3.6 times the room CPU and bandwidth); or (c) keep the
+   server and have the client replay in server-tick steps (AGENTS.md's rule).
+   Recommended: decide after 9.5.
+5. **Fake latency and loss**: engine cvars on the client (recommended: they hurt
+   only the player's own connection, and 9.6 and players can use them), or a
+   harness-only wrapper that keeps them out of the game (9.6 then can't use
+   them)?
+6. **Remote players (G3).** Interpolate one snapshot behind by default (smooth,
+   about 50 ms later at 20 Hz), or keep QW's extrapolation as the default with
+   interpolation behind a cvar?
+7. **Tests on the network.** Should `deno task test` get `--allow-net=127.0.0.1`
+   for 9.1's and 9.4's tests, or should they run in a task of their own outside
+   `ci`?
+8. **Scope.** Does S3 (permanent servers) stay "not now"? Are spectators (G8) a
+   later phase or not wanted? Who runs 9.15 on a phone and a cellular network?
+9. **Harness home.** Its own `tools/netplay/` and `deno task netplay`
+   (recommended: no overlap with `tools/dev/` while 8.8 to 8.11 are open), or a
+   `connect` option on `dev-run`'s `open`?
 
 ## Target (2026-11, superseded)
 
