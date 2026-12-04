@@ -16,7 +16,7 @@
 // browser has always synced frames to the display. Ironwail's swap intervals
 // (2 to 4, and negative for adaptive vsync) all count as 1.
 
-import { type CvarDesc, vid_vsync } from "../vid_state.ts";
+import { vid_vsync } from "../vid_state.ts";
 
 export { vid_vsync };
 
@@ -188,11 +188,4 @@ export function VID_StopFrameLoop(): void {
   vsync_renderer = null;
   vsync_channel = null;
   vsync_running = false;
-}
-
-/** Registers vid_vsync using the supplied cvar registration hook. */
-export function VID_VSync_Init(
-  registerVariable: ((v: CvarDesc) => void) | null = null,
-): void {
-  if (registerVariable !== null) registerVariable(vid_vsync);
 }

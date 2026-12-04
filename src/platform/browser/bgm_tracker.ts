@@ -107,32 +107,6 @@ export function BGM_LoadTracker(): Promise<BGM_OpenMPT> {
   return libraryPromise;
 }
 
-/**
- * Writes a NUL-terminated ASCII string on the Emscripten stack; call between
- * stackSave and stackRestore.
- */
-function stackString(lib: BGM_OpenMPT, str: string): number {
-  const ptr = lib.stackAlloc(str.length + 1);
-  for (let i = 0; i < str.length; i++) {
-    lib.HEAPU8[ptr + i] = str.charCodeAt(i) & 0x7f;
-  }
-  lib.HEAPU8[ptr + str.length] = 0;
-  return ptr;
-}
-
-/** libopenmpt's version string, e.g. "0.8.3+release" */
-export function BGM_TrackerVersion(lib: BGM_OpenMPT): string {
-  const sp = lib.stackSave();
-  try {
-    const ptr = lib._openmpt_get_string(stackString(lib, "library_version"));
-    const version = lib.UTF8ToString(ptr);
-    lib._openmpt_free_string(ptr);
-    return version;
-  } finally {
-    lib.stackRestore(sp);
-  }
-}
-
 /** One rendered chunk and the source playing it */
 class Slot {
   declare buffer: AudioBuffer;

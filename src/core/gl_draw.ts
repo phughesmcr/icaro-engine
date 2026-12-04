@@ -1580,18 +1580,3 @@ export function Draw_PicFromWad(name: string): qpic_t | null {
   cachepics[name] = pic;
   return pic;
 }
-
-/** Set the character set bitmap for console/HUD text rendering */
-export function Draw_SetCharset(charsetCanvas: HTMLCanvasElement | null) {
-  char_canvas = charsetCanvas;
-}
-
-/** Set the console background image */
-export function Draw_SetConback(conbackPic: qpic_t | null) {
-  conback = conbackPic;
-}
-
-/** Set the disc (loading) icon */
-export function Draw_SetDisc(discPic: qpic_t | null) {
-  draw_disc = discPic;
-}

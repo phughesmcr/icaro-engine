@@ -573,14 +573,6 @@ export function GL_DrawAliasFrame(
   return cached;
 }
 
-/** Port-only hook for clearing cached alias model geometries. Unused. */
-export function GL_ClearAliasCache(): void {
-  // Caches are stored on paliashdr objects. Mod_ClearAll keeps alias
-  // models across map changes, as C does, so the caches stay valid and
-  // are reused. Nothing calls this; it is a hook if explicit cleanup is
-  // ever needed.
-}
-
 /**
  * FitzQuake/QuakeSpasm (r_alias.c): what R_SetupAliasFrame and
  * R_SetupEntityTransform work out for one draw of one entity.
