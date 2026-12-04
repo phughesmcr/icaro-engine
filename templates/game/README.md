@@ -2,8 +2,9 @@
 
 The sources of a minimal game directory on Icaro's base (`GAMEDEV.md`): one
 room, a player who can walk and jump, and a trigger that greets them. Copy it,
-rename it, and make it yours. It is GPL-2.0-or-later, like the rest of the
-repository.
+rename it, and make it yours. Its QuakeC is GPL-2.0-or-later, as `base/qc/`
+is, and so is QuakeC you build on it; your own maps and art may keep the
+licence you choose (`GAMEDEV.md`, "Licence").
 
 | File             | What it holds                                                                                      |
 | ---------------- | -------------------------------------------------------------------------------------------------- |
@@ -19,6 +20,10 @@ built is committed; the commands below make it.
 
 From the root of your fork, with `mygame` standing for your game's name (a
 single folder name):
+
+```bash
+mkdir -p games
+```
 
 ```bash
 cp -R templates/game games/mygame
