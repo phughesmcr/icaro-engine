@@ -11,7 +11,7 @@
 //
 // freeze makes the picture independent of the wall clock and of how many
 // random numbers the level's load drew: it seeds Sys_Random and swaps
-// Math.random for a seeded one, removes the particles, puts every entity's
+// Math.random for a seeded one (a new stream at each freeze), removes the particles, puts every entity's
 // animation phase (syncbase) at 0 and then runs the game to a given cl.time.
 // Frozen draws hold the clocks: realtime is cl.time, so the underwater warp
 // stops with the game, and no time passes between frames (host_frametime 0).
@@ -70,17 +70,19 @@ const SET_TICS = 8;
 const ORIGIN_SLACK = 0.2;
 const ANGLE_SLACK = 0.01;
 
-// pinned while a frozen frame is drawn: a quality that follows frame times, and
-// gl_clear, without which a pixel the world doesn't cover keeps (and blends
-// with) the frames before
-const FROZEN_CVARS: [string, number][] = [["vid_dynres", 0], ["gl_clear", 1]];
+// pinned while a frozen frame is drawn: without gl_clear a pixel the world
+// doesn't cover keeps (and blends with) the frames before
+const FROZEN_CVARS: [string, number][] = [["gl_clear", 1]];
 const HIDDEN_CVARS: [string, number][] = [
   ["r_drawviewmodel", 0],
   ["con_notifytime", 0],
   ["scr_showfps", 0],
 ];
 
-let frozen: { seed: number; hide: boolean } | null = null;
+let frozen: { hide: boolean } | null = null;
+// freezes in this page, never reset: three.js makes its UUIDs, which key its
+// caches, from Math.random, so a stream must not start over
+let freezes = 0;
 let real_random: (() => number) | null = null; // Math.random while swapped
 
 // mulberry32
@@ -233,12 +235,12 @@ export async function freeze(
 
   Sys_SetRandomSeed(seed);
   real_random ??= Math.random;
-  Math.random = seeded(seed);
+  Math.random = seeded(Math.imul(++freezes, 0x9e3779b9) ^ seed);
   renderer?.particles.clear();
   for (const entities of [cl_entities, cl_static_entities]) {
     for (const entity of entities) entity.syncbase = 0;
   }
-  frozen = { seed, hide };
+  frozen = { hide };
 
   if (tics > 0) await Agent_Step({}, tics);
   if (time !== undefined && Math.abs(cl.time - time) > TIC) {
@@ -259,7 +261,7 @@ export function thaw(): void {
 }
 
 // Draws with the clocks held at cl.time, then puts everything back
-function drawFrozen(seed: number, hide: boolean): void {
+function drawFrozen(hide: boolean): void {
   const cvars = hide === true ?
     [...FROZEN_CVARS, ...HIDDEN_CVARS] :
     FROZEN_CVARS;
@@ -277,20 +279,17 @@ function drawFrozen(seed: number, hide: boolean): void {
   const frametime = host_timing.host_frametime;
   const oldtime = cl.oldtime;
   const received = cl.last_received_message;
-  const random = Math.random;
   try {
     host_timing.realtime = cl.time;
     host_timing.host_frametime = 0;
     cl.oldtime = cl.time;
     cl.last_received_message = cl.time; // or the "net" icon shows
-    Math.random = seeded(seed);
     SCR_UpdateScreen();
   } finally {
     host_timing.realtime = realtime;
     host_timing.host_frametime = frametime;
     cl.oldtime = oldtime;
     cl.last_received_message = received;
-    Math.random = random;
     for (const undo of restore) undo();
   }
 }
@@ -304,7 +303,7 @@ export function draw(): { vieworg: number[]; viewangles: number[] } | null {
     SCR_UpdateScreen();
   } else {
     Dev_CheckWrite("view draw");
-    drawFrozen(frozen.seed, frozen.hide);
+    drawFrozen(frozen.hide);
   }
   if (cl_state.cl_renderer === null) return null;
   return {

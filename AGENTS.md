@@ -14,8 +14,8 @@ QuakeWorld-style client prediction.
 - `deno task ci`: fmt check, test, lint, check. Must pass before work is done.
 - `deno task test`: full suite, files in parallel (~20 s on 8 cores). One file:
   `deno test --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE tests/<name>_test.js`
-  (`--filter` narrows; `dev_run_test.js` and `dev_edicts_test.js` also need
-  `--allow-run=deno`).
+  (`--filter` narrows; `dev_run_test.js`, `dev_edicts_test.js` and
+  `dev_view_test.js` also need `--allow-run=deno`).
 - `deno fmt` (80 cols, double quotes, Markdown too), `deno task lint` (zero
   problems), `deno task check`. Prefix unused C-parity params with `_`;
   line-level `// deno-lint-ignore` with a reason only for C-parity state.

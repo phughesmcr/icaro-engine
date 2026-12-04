@@ -197,9 +197,10 @@ fixed tool will (#462, #466, #485).
   progs; set fields with `ED_ParseEpair`, then `SV_LinkEdict`. Also the client's
   entity of the same number, for lerp and render state.
 - **view**: `noclip`, exact origin, angles and fov; freeze the clocks the
-  renderer reads (`cl.time` and `realtime`; 8.3 checks whether three keeps a
-  clock of its own), seed the random numbers, and hide the view weapon, notify
-  lines and FPS counter on request.
+  renderer reads (`cl.time` and `realtime`; three's own clock only feeds nodes
+  the engine doesn't use), seed the random numbers, and hide the view weapon,
+  notify lines and FPS counter unless `hide` is false (the last two follow the
+  wall clock).
 - **compare** (`deno task dev-compare <script> --ref <commit>`): export the ref
   into a temporary folder, serve it beside the working tree, run the same
   capture script on both, on both renderers, and report per view the share of

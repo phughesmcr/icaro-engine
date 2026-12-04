@@ -142,29 +142,30 @@ await s.shot("water.png");
 the view isn't where it was asked. At least one of the three is given.
 
 `freeze` seeds `Sys_Random` and swaps `Math.random` for a seeded one (`seed`,
-default 1), removes the particles, sets every entity's `syncbase` to 0 and then
-runs the game until `cl.time` is `time` (at most a minute on; left out, the game
-stays where it is). Give a `time` to compare two sessions: it lands on the same
-tic however long the level took to load, and particles and effects from the run
-are the same ones. Monsters keep what they did during the load, so where they
-are in view set `sv_freezenonclients 1`, or `nomonsters 1` before `map`. `hide`
-(default `true`) leaves out the view weapon, notify lines and FPS counter; the
-HUD stays.
+default 1; each freeze in a session takes a new `Math.random` stream, as
+three.js makes its cache keys from it), removes the particles, sets every
+entity's `syncbase` to 0 and then runs the game until `cl.time` is `time` (at
+most a minute on; left out, the game stays where it is). Give a `time` to
+compare two sessions: it lands on the same tic however long the level took to
+load, and particles and effects from the run are the same ones. Monsters keep
+what they did during the load, so where they are in view set
+`sv_freezenonclients 1`, or `nomonsters 1` before `map`. `hide` (default `true`)
+leaves out the view weapon, notify lines and FPS counter; the HUD stays.
 
 While frozen, a draw sees `realtime` equal to `cl.time` (so the underwater warp
-stops with the game), no frame time, `gl_clear 1` (else a pixel the world
-doesn't cover keeps and blends earlier frames) and `vid_dynres 0`; all are put
-back after it. three.js keeps a clock of its own, which only its `time` and
-`deltaTime` nodes read, and the engine uses neither. `set`, `freeze` and a
-frozen draw (so `shot` too) refuse a guest or a remote server
-([Writes](#writes)). `thaw` always works; it leaves the view, the particles and
-`syncbase` as they are.
+stops with the game), no frame time and `gl_clear 1` (else a pixel the world
+doesn't cover keeps and blends earlier frames); all are put back after it.
+three.js keeps a clock of its own, which only its `time` and `deltaTime` nodes
+read, and the engine uses neither. `set`, `freeze` and a frozen draw (so `shot`
+too) refuse a guest or a remote server ([Writes](#writes)). `thaw` always works;
+it leaves the view, the particles and `syncbase` as they are.
 
 ### Noise floor
 
 **0: every pixel identical**, at a spawn and underwater (LibreQuake `lq_e1m2`,
 1280x720), on WebGPU and on WebGL2. Measured 2026-12-04 in headless Chromium 159
-on an Apple M4 Pro (ANGLE Metal), with the script below: four fresh sessions,
+on an Apple M4 Pro (ANGLE Metal), with the script below: four fresh sessions
+(two of them 30 tics further on before the freeze, as a slower load leaves one),
 two shots of each view in each, every pair of the eight compared (share of
 pixels that differ and that differ by more than 2 levels in a channel, mean and
 maximum difference, all 0). `start`'s spawn was also byte-identical in three
@@ -223,6 +224,7 @@ export default async function ({ open }) {
   for (let n = 0; n < SESSIONS; n++) {
     const s = await open({ base: "librequake" });
     await s.map("lq_e1m2");
+    if (n % 2 === 1) await s.step(30); // as a slower load would leave it
     const spawn = await s.dev("view", "freeze", { time: 5 });
     shots.spawn.push(await s.shot("floor-spawn-" + n + ".png"));
     shots.spawn.push(await s.shot("floor-spawn-" + n + "-again.png"));
@@ -235,6 +237,10 @@ export default async function ({ open }) {
       water: water.time,
       contents: view.contents,
     });
+    const bad = (await s.log()).filter((e) =>
+      e.kind === "error" || e.kind === "gpu"
+    );
+    if (bad.length > 0) throw new Error(bad.map((e) => e.text).join("\n"));
     if (last !== null) await last.close();
     last = s;
   }
