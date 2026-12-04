@@ -1,0 +1,184 @@
+# Making a game with Icaro
+
+How to make your own game on Icaro in a fork of this repository, and how to run
+and ship it. It is written for a coding agent helping someone (Claude Code,
+Codex, Cursor and the like) and reads as well for a person. The README's
+"Quickstart to making your own games with Icaro" points here.
+
+## For the agent: read this first
+
+- **You are helping someone make their own game in their fork.** Ask what they
+  want to make before you change anything: the kind of game, single or
+  multiplayer, browser or desktop, what art and tools they already have. Then
+  suggest a small first step that runs, such as one room they can walk around.
+- **`AGENTS.md` and `CLAUDE.md` are for contributors to the engine.** Your tools
+  load them because they sit at the repository's root. In a game fork these
+  still apply: the rules on game data (never commit a `.pak`; never commit or
+  ship id's or other commercial data), the code style and Golden Rules for any
+  engine code you change, and the tests and `deno task ci` before engine
+  changes. These don't: the Git workflow (branch from `dev`, PRs to `dev`, PR
+  body format, `docs/changes/` notes, the `land` skill), and the fidelity rules
+  for engine code, which matter only for a fix offered back upstream. The fork's
+  owner decides its branches and process.
+- **Say what isn't built yet.** "Not yet" below lists what this guide can't do
+  for them. Don't route around the deploy build's safety checks
+  (`cloudflare/client/build.js`) to ship a game it refuses.
+- **Check your work by running it.** The engine has an agent API and
+  developer tools ("Run and check it", below). Load the map and look before you
+  tell the user something works.
+
+## What a game is here
+
+Icaro runs games through its Quake game module (`src/games/quake/`, the only one
+so far), so a game uses Quake's formats: maps (`.bsp`), game logic in QuakeC
+(`progs.dat`), models (`.mdl`), sounds (`.wav`) and graphics, packed into paks
+(`.pak`). The engine supports what modern Quake maps and mods use: BSP2,
+coloured lighting (`.lit`), fog, skyboxes, alpha and raised limits, as
+QuakeSpasm and Ironwail do.
+
+A game sits on a **base**, the content found first under it:
+
+| Base         | What it is                                                     | Can you ship it?                       |
+| ------------ | -------------------------------------------------------------- | -------------------------------------- |
+| `icaro`      | Icaro's own tiny base: one room, no monsters, no weapons       | Yes, it's the engine's own             |
+| `librequake` | LibreQuake, a free replacement for Quake's data                | Under its licences (BSD art, GPL-2 QC) |
+| `id1`        | id's Quake, from the player's own copy                         | Never                                  |
+
+Start on `icaro`. A game can live in one of two places:
+
+1. **A game directory over the base** (recommended): your paks in
+   `<data>/icaro/<game>/`, made with the usual Quake tools. `<data>` is
+   `$ICARO_DATA`, else `~/.quake`. This is how Quake mods work, it keeps your
+   game apart from the engine, and it runs in the browser, on the desktop and
+   on the servers. The public web build can't ship it yet (see "Ship it").
+2. **Replacing the base itself** (`base/`): what the web build deploys today.
+   But `base/` is text sources that generators in `tools/base/` turn into the
+   pak (bitmaps as text grids, maps and sounds as small descriptions), it has a
+   2 MiB budget, and the engine's tests rely on what it holds
+   ([docs/base-content.md](docs/base-content.md)). Suited to a small game made
+   in code; it fights you otherwise.
+
+## Set up
+
+Needs [Deno](https://deno.com) (the version in `.tool-versions`) and Node.js.
+
+```bash
+npm ci
+deno task base-build   # Icaro's base paks into <data>/icaro/
+deno task fetch-data   # LibreQuake, for the tests and the developer tools
+deno task serve        # http://127.0.0.1:8137/
+```
+
+To take the engine's updates later, add this repository as a remote and merge
+its `dev` branch into yours:
+
+```bash
+git remote add upstream https://github.com/phughesmcr/icaro-engine.git
+```
+
+```bash
+git fetch upstream && git merge upstream/dev
+```
+
+## Make content
+
+None of these tools are in this repository; the user installs the ones they
+need.
+
+- **Maps**: an editor such as [TrenchBroom](https://trenchbroom.github.io/),
+  compiled with [ericw-tools](https://github.com/ericwa/ericw-tools) (`qbsp`,
+  `vis`, `light`) into `maps/<name>.bsp`. A map needs an `info_player_start`.
+- **Game logic**: QuakeC compiled with
+  [FTEQCC](https://www.fteqcc.org/) into `progs.dat`. `base/qc/` is a small,
+  readable starting point (a player who can walk, jump and change map; see its
+  README); LibreQuake's QuakeC is a full game. `deno task base-qc` compiles
+  only `base/qc/`; for a game directory, run FTEQCC on your own sources.
+- **Packing**: a game directory needs a `pak0.pak` (in the browser a game is
+  found by its `pak0.pak`, because HTTP can't list a folder). Use any Quake pak
+  tool. Loose files in the game directory, such as a map you're working on, are
+  found after the paks, so you needn't repack for every change; keep
+  `progs.dat` in the pak.
+
+## Run and check it
+
+Put the pak at `<data>/icaro/<game>/pak0.pak`, run `deno task serve` and open:
+
+```
+http://127.0.0.1:8137/?base=icaro&game=<game>&map=<map>
+```
+
+The dev server reads the data folder on each request, so reload the page after
+changing a file. In the console (the `~` key), `path` lists what was mounted
+and `map <name>` loads a map. The desktop app takes the same choice from its
+command line: `-base icaro -game <game>`.
+
+Tools for checking a game, for you and the agent:
+
+- **`window.icaro`**: the agent API in the page. Open it with `?agent=lockstep`
+  and run `icaro.help()` for the usage; `observe`, `step`, `goto` and `cmd`
+  let an agent walk the map and read what happens.
+  [web/static/llms.txt](web/static/llms.txt) is the short version.
+- **`deno task dev-run`, `deno task dev-mcp`** (the `icaro-dev` MCP server in
+  `.mcp.json`), **`deno task dev-tour`**: scripted sessions, headless or in a
+  browser, that load maps, step the game and take screenshots
+  ([tools/dev/README.md](tools/dev/README.md)). Their `game` option doesn't yet
+  work with the `icaro` base; it does with `librequake`, which looks for the
+  game in `<data>/librequake/<game>/`.
+- **`deno task smoke`**: a headless Chromium check of both renderers
+  ([tools/browser/README.md](tools/browser/README.md)).
+
+## Multiplayer
+
+The room server runs QuakeC like a Quake server: point it at the base's pak and
+name the game directory, which is found beside the pak's `id1/`:
+
+```bash
+deno task game -pak ~/.quake/icaro/id1/pak0.pak -game <game>
+```
+
+The lobby, certificates, WebSocket and browser-hosted rooms are in
+[server/README.md](server/README.md).
+
+## Ship it
+
+- **Desktop**: `deno task desktop` builds the client and opens it in Electron
+  (`desktop/`). There's no installer packaging in the repository yet.
+- **Web**: `deno task client-build`, then `npx wrangler deploy` from
+  `cloudflare/client/`, to the user's own Cloudflare account
+  ([cloudflare/client/README.md](cloudflare/client/README.md)). The Workers'
+  `wrangler.jsonc` files (`cloudflare/client/`, `lobby/`, `librequake/`) name
+  this project's domain in their routes and settings; change them to the
+  user's before the first deploy. The build ships only
+  Icaro's two paks, built from `base/`, and refuses any other pak, so a game in
+  `base/` deploys and a game directory doesn't yet.
+
+## Licence
+
+The engine is GPL-2 ([README.md](README.md#license) has the details):
+
+- Your own maps, models, textures, sounds and music may stay proprietary.
+- QuakeC derived from `base/qc/` or LibreQuake's QuakeC is GPL, as they are.
+- Distributing a changed engine, or any desktop build, means offering its
+  complete source under the GPL; a public fork does that.
+- LibreQuake's art keeps its BSD licence and credits; id's data is never
+  shipped. [THIRD_PARTY.md](THIRD_PARTY.md) lists what else Icaro uses.
+
+## Not yet
+
+- Deploying a game directory to the web. The client build ships only Icaro's
+  own paks. Players can add a mod's paks under Options, Game data, but that
+  was made for mods of id's data and hasn't been checked with a game on
+  Icaro's base.
+- The developer tools' `game` option with the `icaro` base.
+- A starter template for a game directory, and a pak-packing command.
+- Installer packaging for the desktop app, and mobile builds.
+- A game module other than Quake's: a game is a Quake-format game for now.
+
+## More
+
+- [docs/vision.md](docs/vision.md): where the engine is going.
+- [docs/base-content.md](docs/base-content.md): what Icaro's base holds and how
+  it's built.
+- [docs/architecture-plan.md](docs/architecture-plan.md): the engine's layers.
+- [docs/design/agent-interface.md](docs/design/agent-interface.md): the agent
+  API.

@@ -2,6 +2,8 @@
 
 Icaro Engine is a web-native, general-purpose indie game engine based on modern Quake engines; Quake, its mods and the rerelease are its first game and its test suite (`docs/vision.md`). It began as a JS ES module port of id Software's WinQuake/GLQuake (forked from mrdoob's `three-quake`) and is becoming a modern source port. It targets V8 and Three.js 0.187 (npm; `WebGPURenderer` with a WebGL2 fallback) and must run well on low-end devices as well as high-end ones. Multiplayer uses WebTransport, WebSocket, or WebRTC (browser-hosted rooms) with QuakeWorld-style client prediction.
 
+These rules are for work on the engine. Helping someone make their own game in a fork? Read `GAMEDEV.md` first: it says which of them still apply.
+
 ## Compatibility and fidelity
 
 - Follow the reference for the layer you touch:

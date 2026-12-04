@@ -234,6 +234,14 @@ recognise that pak (its path under the base's directory, or a marker entry the
 builder writes); step 1 picks one and cites id's `common.c` in the comment that
 marks the deviation.
 
+A game directory's paks over the base still set `com_modified`, but while the
+base pak is mounted (`COM_IcaroBaseMounted`, `pak.ts`) `COM_CheckRegistered`
+lets the game run, with `registered` at 0: a game on Icaro's base is no
+modified copy of id's shareware (decided on 2026-12-04, for `GAMEDEV.md`'s game
+directories). The `game` command still asks for the registered version, so on
+the base a game is chosen at launch (`?game=`, `-game`). Over any other base the
+check is id's.
+
 ### Tier 2: menus and HUD
 
 All of these warn and draw nothing when missing (`Draw_PicFromWad` and

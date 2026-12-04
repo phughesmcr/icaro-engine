@@ -12,7 +12,19 @@ data is included: the launcher starts Icaro's own small base content, offers
 [LibreQuake](https://github.com/lavenderdotpet/LibreQuake) (free), and takes
 your own Quake paks, which stay in your browser.
 
-## Quick start
+## Quickstart to making your own games with Icaro
+
+Fork this repository on GitHub, clone your fork, and open it with your coding
+agent (Claude Code, Codex, Cursor or another). Then paste:
+
+```text
+Read GAMEDEV.md in this repository, then help me make and deploy my own game with Icaro.
+```
+
+[GAMEDEV.md](GAMEDEV.md) tells the agent how a game is made, run, checked and
+shipped on the engine, and what isn't possible yet. You can read it too.
+
+## Quick start for engine work
 
 Needs [Deno](https://deno.com) (the version in `.tool-versions`) and Node.js.
 
