@@ -111,9 +111,9 @@ done (see "Phase 5, decided"). Phase 5 is done, checked at `dev` `d92d4b9` (see
 "Phase 5 handover"). Phase 6 is done apart from a low-end device measurement
 (see "Phase 6, decided 2026-12-02" and its progress list). Phase 7,
 single-player fidelity, is decided (see "Phase 7, decided 2026-12-03"); Waves A
-to C are done, as are 7.14 of Wave D, 7.10 parts a to d, 7.17 and 7.18 (see
-"Phase 7 handover"). Local game data lives outside the repository, in one data
-folder every checkout and worktree shares (`$ICARO_DATA`, else `~/.quake/`;
+to C are done, as are 7.14 of Wave D, 7.10 parts a to e (#510), 7.17 and 7.18
+(see "Phase 7 handover"). Local game data lives outside the repository, in one
+data folder every checkout and worktree shares (`$ICARO_DATA`, else `~/.quake/`;
 `server/data_dir.js`), **Done (#436)**: the tests, benchmarks, servers, tools
 and CI read it, `deno task fetch-data` writes LibreQuake to `librequake/` in it,
 the Vite dev and preview servers answer `/static/<game>/...` from it, and
