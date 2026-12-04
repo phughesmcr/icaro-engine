@@ -3,8 +3,10 @@
 // equivalent. main.js registers it.
 //
 // What it caches, and how:
-// - Music in static/music/ (a player's own static/music/trackNN.ogg or .mp3):
-//   cache first, in a cache of its own. Media elements read with Range and
+// - Music in static/music/ (a player's own static/music/trackNN.<ext>, in any
+//   format the game plays, MUSIC_EXTENSIONS): cache first, in a cache of its
+//   own. Tracker modules and umx are fetched whole by the engine and handled
+//   the same way. Media elements read with Range and
 //   cache.put rejects a 206, so a track that isn't cached streams from the
 //   server unchanged while the worker fetches it whole, without Range, and
 //   stores that. Its first play online therefore downloads it twice. Cached,
@@ -14,8 +16,9 @@
 //   visit), or while a worker without a music cache did, is network first
 //   until it is reloaded, because its music may already be loading with the
 //   server's own responses (see SW_Music).
-//   A track is not stored if it is larger than MUSIC_MAX_BYTES or would leave
-//   less than MUSIC_RESERVE_BYTES of the storage quota free; it still streams.
+//   A track is not stored if it is larger than MUSIC_MAX_BYTES (a long WAV or
+//   FLAC rip can be) or would leave less than MUSIC_RESERVE_BYTES of the
+//   storage quota free; it still streams.
 //   A rip replaced under the same name stays cached until the site's data is
 //   cleared or MUSIC_CACHE_NAME is bumped.
 // - Icaro's own two paks (the only ones the site serves): the base,
@@ -48,6 +51,8 @@
 //   checkout shares the 127.0.0.1:8137 origin, so an older checkout's module
 //   could load against a newer one's. A request's own "reload" or "no-store"
 //   is kept.
+// - Music inside a pak needs no entry of its own: it is cached or stored when,
+//   and only when, its whole pak is.
 // - Not cached: other paks (the site serves none of id's; a player's own are kept
 //   in browser storage by src/userdata.ts, and lazy paks are read with Range
 //   requests), anything under static/librequake/ (the
@@ -74,7 +79,8 @@
 const CACHE_NAME = "icaro-v2";
 const CACHE_PREFIX = "icaro-";
 const MUSIC_CACHE_NAME = "icaro-music-v1";
-// A whole CD track as 320 kbit/s MP3 is well under this
+// A whole CD track as 320 kbit/s MP3 is well under this; as WAV, one over
+// about six minutes isn't
 const MUSIC_MAX_BYTES = 64 * 1024 * 1024;
 // Quota left for the game: a full origin couldn't cache a new deploy
 const MUSIC_RESERVE_BYTES = 50 * 1024 * 1024;
@@ -99,12 +105,33 @@ const SHELL = [
   "static/apple-touch-icon.png",
 ];
 
+// The formats the game plays: the extensions of cd_audio.ts MUSIC_HANDLERS,
+// copied because this classic worker imports nothing (tests/sw_test.js checks
+// that the two agree)
+const MUSIC_EXTENSIONS = [
+  "ogg",
+  "opus",
+  "mp3",
+  "flac",
+  "wav",
+  "it",
+  "s3m",
+  "xm",
+  "mod",
+  "umx",
+];
 // CD tracks as cd_audio.ts names them (CDAudio_TrackURLs)
-const TRACK_FILE = /\/music\/track\d{2,}\.(ogg|mp3)$/i;
+const TRACK_FILE = new RegExp(
+  "/music/track\\d{2,}\\.(" + MUSIC_EXTENSIONS.join("|") + ")$",
+  "i",
+);
 const OFFLINE_MUSIC_DIR = "static/music/";
 // The LibreQuake download and a developer's unpacked copy (src/librequake.ts)
 const LIBREQUAKE_DIR = "static/librequake/";
-const MEDIA_EXT = /\.(ogg|mp3|wav|flac|opus|m4a)$/i;
+const MEDIA_EXT = new RegExp(
+  "\\.(" + MUSIC_EXTENSIONS.join("|") + "|m4a)$",
+  "i",
+);
 // Vite content-hashed immutable bundles under <scope>assets/
 const IMMUTABLE_ASSET = /^assets\/[^/]+-[A-Za-z0-9_-]{8,}\.(js|css|wasm)$/;
 
@@ -432,7 +459,11 @@ function SW_CacheTrack(url) {
 // The pages whose music may be loading with the network's own responses, as a
 // list of client ids. Kept in the music cache: the browser stops idle workers,
 // and a CACHE_NAME bump must not forget it.
-const CLAIMED_KEY = "sw-claimed-pages";
+// The suffix is bumped when more files are answered as music: an older worker
+// passed those to the network, so with no list under the new name, every open
+// page is claimed at activate.
+const CLAIMED_KEY = "sw-claimed-pages-2";
+const OLD_CLAIMED_KEY = "sw-claimed-pages";
 let claimedPages = null; // Promise<Set<string>>
 
 // null if no list has been saved
@@ -467,6 +498,7 @@ async function SW_NoteClaimedPages() {
   claimedPages = Promise.resolve(pages);
 
   const cache = await caches.open(MUSIC_CACHE_NAME);
+  await cache.delete(new URL(OLD_CLAIMED_KEY, scopeURL()).href);
   await cache.put(
     new URL(CLAIMED_KEY, scopeURL()).href,
     new Response(JSON.stringify([...pages])),
@@ -678,6 +710,7 @@ self.addEventListener("message", (event) => {
 self.SW_Route = SW_Route;
 self.SW_CACHE_NAME = CACHE_NAME;
 self.SW_MUSIC_CACHE_NAME = MUSIC_CACHE_NAME;
+self.SW_MUSIC_EXTENSIONS = MUSIC_EXTENSIONS;
 self.SW_BASE_CACHE_NAME = BASE_CACHE_NAME;
 self.SW_BASE_PAK = BASE_PAK;
 self.SW_ENGINE_PAK = ENGINE_PAK;

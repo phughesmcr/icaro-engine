@@ -32,6 +32,10 @@ works. The room server reads big paks from disk as needed. No pak may be
 committed (CI fails if one is tracked), and id's data must not be deployed
 publicly; `.gitignore` excludes every `.pak`.
 
+On the launcher, Tab, the arrow keys or a gamepad's D-pad and left stick move
+between the controls, and Enter or the pad's A or Start presses one. A gamepad
+can't type in a field or open the file picker.
+
 #### Data folder
 
 Local game data lives outside the repository, in one folder every checkout and
@@ -102,10 +106,13 @@ As in QuakeSpasm, each game directory (`id1`, `hipnotic`, `rogue`, a mod's) has
 its own saved config. A directory that has none yet reads the one below it on
 the search path, down to id1's, unless it ships a `config.cfg` itself (in a
 pak). It gets its own when the page closes there. Every `?base=` content counts
-as `id1`. WASD, space, the left mouse button and `z` (hold to zoom) are bound
-over `default.cfg` on id1 and the mission packs; a mod's own `default.cfg` wins
-over them. **Options → Reset to defaults** runs the running game's `default.cfg`
-the same way.
+as `id1`. Each archived cvar is also saved as it changes, per directory in the
+same way; that value holds until a saved config on the search path sets the
+cvar. WASD, space, the left mouse button and `z` (hold to zoom) are bound over
+`default.cfg` on id1 and the mission packs; a mod's own `default.cfg` wins over
+them. **Options → Reset to defaults** asks first, then, as QuakeSpasm, resets
+the archived cvars (`resetcfg`) and runs the running game's `default.cfg` the
+same way.
 
 #### Quake (2021 rerelease)
 
@@ -225,10 +232,11 @@ design. This is a web-only addition.
 
 The page joins online games through a lobby (`deno task lobby`). `?server=`
 picks the lobby, `?transport=ws` or `?transport=wt` picks WebSocket or
-WebTransport, and `?room=` joins a room. `?listen=N` starts the page with N
-player slots, and deathmatch on when N is above 1, as `-listen N` does in Quake,
-for hosting a game in the browser. [server/README.md](server/README.md) covers
-running the servers, these parameters, and serving through a Cloudflare Tunnel.
+WebTransport, and `?room=` joins a room, as does a room code typed on the
+launcher's Multiplayer card. `?listen=N` starts the page with N player slots,
+and deathmatch on when N is above 1, as `-listen N` does in Quake, for hosting a
+game in the browser. [server/README.md](server/README.md) covers running the
+servers, these parameters, and serving through a Cloudflare Tunnel.
 
 ### License
 

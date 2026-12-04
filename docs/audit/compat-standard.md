@@ -62,18 +62,22 @@ on findings 4 and 9 at `409254d`. The rest of this file is the older snapshot.
   fixture in a browser, but no real `RGBLIGHTING` or 2PSB map. This changes the
   matrix's 2PSB row to yes and its BSPX row to `RGBLIGHTING` only (Q64 no).
 - Finding 9: FLAC, Opus, WAV and tracker music play (#300, #301); nobody
-  listened in the browser check, stored and offline tracks are still `.ogg` and
-  `.mp3` only, and the tracker player wasn't tried under the client build's CSP.
-  Music inside paks is done (#485, in QuakeSpasm `bgmusic.c`'s order; checked in
-  a browser on Arcane Dimensions' track 180, not listened to). Since #334 the
-  tracker player is served from `static/vendor/`, not jsDelivr; #334 played a
-  test MOD from it on `deno task serve` (no CSP; audio not listened to, no UMX).
-  External world textures and alias skins load from paks only (#305). #315's
-  check used a fixture pak, model skin included, and Arcane Dimensions' real
-  pack for five world textures on one map (upload data compared, no screenshot);
-  no real model skin was tried. `gl_load24bit` isn't ported. This changes the
-  matrix's flac/opus/tracker row to yes and its external textures row to paks
-  only. Sound effects weren't rechecked.
+  listened in the browser check. Stored tracks and the service worker's offline
+  music cover every format that plays (**Done (#537)**); stored tracker tracks
+  are read from their file, as the client build's CSP blocks `fetch()` of a
+  `blob:` URL. #537 checked the tracker player under that CSP (`wrangler dev`):
+  its worklet loaded and played a test MOD with no policy violation (output
+  level measured, audio not listened to; no UMX, S3M, XM or IT file, and not the
+  deployed site). Music inside paks is done (#485, in QuakeSpasm `bgmusic.c`'s
+  order; checked in a browser on Arcane Dimensions' track 180, not listened to).
+  Since #334 the tracker player is served from `static/vendor/`, not jsDelivr;
+  #334 played a test MOD from it on `deno task serve` (no CSP; audio not
+  listened to, no UMX). External world textures and alias skins load from paks
+  only (#305). #315's check used a fixture pak, model skin included, and Arcane
+  Dimensions' real pack for five world textures on one map (upload data
+  compared, no screenshot); no real model skin was tried. `gl_load24bit` isn't
+  ported. This changes the matrix's flac/opus/tracker row to yes and its
+  external textures row to paks only. Sound effects weren't rechecked.
 - Finding 2: Icaro's svcs moved to 96 to 99 behind a versioned hello (#288), and
   each protocol has its own handler table (#274). The 666 and 999 readers handle
   37 and 40 to 44. The 15 reader and Icaro's revision 1 reader don't; revision

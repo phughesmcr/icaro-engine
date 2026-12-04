@@ -41,6 +41,11 @@ export interface cmd_state_t {
    */
   cmd_server_text: boolean;
   /**
+   * Web-only: where the running command's text came from: the file exec read
+   * it from, or "console" (cmd.ts); Cmd_TextSource (cmd_args.ts) returns it
+   */
+  cmd_text_source: string;
+  /**
    * cmd.c Cmd_AddCommand, for cvar.c's Cvar_Init (cvar.ts doesn't import
    * cmd.ts, which imports it); set by Cmd_Init before it calls Cvar_Init
    */
@@ -61,5 +66,6 @@ export const cmd_state: cmd_state_t = {
   cmd_source: 1, // src_command (cmd.ts); a literal, so nothing is imported
   cmd_functions: null,
   cmd_server_text: false,
+  cmd_text_source: "console",
   Cmd_AddCommand: Cmd_NotInitialised,
 };

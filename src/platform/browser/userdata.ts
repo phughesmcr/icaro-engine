@@ -38,7 +38,7 @@ import {
 } from "../storage_port.ts";
 import { key_menu } from "../input_port.ts";
 import { COM_GameDirIsValid } from "../sys.ts";
-import { CDAudio_SetStoredTracks } from "./cd_audio.ts";
+import { CDAudio_SetStoredTracks, MUSIC_HANDLERS } from "./cd_audio.ts";
 
 const COM_AddVirtualFile = (name: string, data: Uint8Array) =>
   storage_port.comAddVirtualFile(name, data);
@@ -124,8 +124,14 @@ export function UD_RememberChoice(base: string): void {
   Storage_SetSetting(UD_CHOICE_KEY, base);
 }
 
-// CD tracks (music/trackNN.ogg or .mp3) among stored loose files
-const UD_TRACK_FILE = /\/music\/track\d{2,}\.(ogg|mp3)$/;
+// CD tracks (music/trackNN.<ext>) among stored loose files
+const UD_TRACK_FILE = /\/music\/track\d{2,}\.([a-z0-9]+)$/;
+
+/** Whether a stored file is a CD track in a format the game plays. */
+function UD_IsTrack(key: string): boolean {
+  const ext = UD_TRACK_FILE.exec(key)?.[1];
+  return MUSIC_HANDLERS.some((h) => h.ext === ext);
+}
 
 /**
  * What a pak is, from the names in its directory (a Set of lower-case names):
@@ -498,7 +504,7 @@ export async function UD_MountPaks(
     const lq = items.some((i: StorageStoreItem) => i.key === UD_LQ_MANIFEST);
     const paks = new Map<string, Blob>();
     const files = new Map<string, Blob>();
-    const tracks = new Map<string, string>();
+    const tracks = new Map<string, Blob>();
     let own = 0;
     for (const { key } of items) {
       const isLq = key.startsWith(UD_LQ_PREFIX);
@@ -520,8 +526,8 @@ export async function UD_MountPaks(
       } else if (key.startsWith("static/") && key.endsWith(".pak")) {
         paks.set(key, blob);
         if (isLq === false) own++;
-      } else if (UD_TRACK_FILE.test(key)) {
-        tracks.set(key, URL.createObjectURL(blob));
+      } else if (UD_IsTrack(key)) {
+        tracks.set(key, blob);
       } else if (key.startsWith("static/")) {
         files.set(key, blob);
       }

@@ -81,11 +81,24 @@ visit too, and writes no `icaro_played`.
 
 A bare launch shows a card each for Icaro's base ("Play"), LibreQuake (the full
 download and the lite one, or "Play LibreQuake" once it is installed), the
-player's own data (below) and a placeholder for multiplayer. There is no
-shareware button. A link shows only what can start it, and says why when it
-picks LibreQuake. The one button for what a plain launch would start has the
-focus, so Enter starts it. While the launcher is up the viewport allows zooming;
-the game's viewport is restored when it starts.
+player's own data (below) and multiplayer (below). There is no shareware button.
+A link shows only what can start it, and says why when it picks LibreQuake. The
+one button for what a plain launch would start has the focus, so Enter starts
+it. While the launcher is up the viewport allows zooming; the game's viewport is
+restored when it starts.
+
+## Multiplayer
+
+The card takes a room code (6 letters and digits for a lobby room, 8 for a room
+hosted in a browser, typed in either case) and loads the page again at `?room=`,
+keeping `?server=` and `?transport=`. That is a room link like any other: with
+LibreQuake here the game starts and joins, else the link's page offers the
+download first (`icaro_played` is written only in the first case). Hosting and
+browsing rooms stay in the game's Multiplayer menu. A `?room=` link that shows
+the launcher, as on a first visit, has a Multiplayer card with its code, when it
+is a code's shape (an 8-character one in upper case), and no field. As with a
+code typed in the Join menu, a lobby without a Turnstile check answers a
+6-character code it doesn't know by starting a new room under it.
 
 ## Your Quake data
 
