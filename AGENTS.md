@@ -90,8 +90,13 @@ QuakeWorld-style client prediction.
   pre-allocate module-level scratch buffers.
 - Prefer established GPL-2.0-compatible libraries (pinned in `deno.lock` or
   versioned CDN URL or `static/vendor/` copy with SRI, listed in
-  `THIRD_PARTY.md`). Relative imports with `.js`/`.ts`. Tests use `Deno.test`,
-  throw `Error` directly, and restore cvars in `finally`.
+  `THIRD_PARTY.md`). Relative imports with `.js`/`.ts`.
+- **Tests**: `Deno.test` with the asserts in `tests/assert.js` (plain `Error`s,
+  no framework); restore cvars in `finally`. A test goes in the test file of the
+  module it covers (`tests/<module>_test.js`), not a new file per fix or PR.
+  Start a file only for a module that has none, or when the test needs module
+  state set up unlike the rest of that file (each file gets fresh modules). Name
+  tests by behaviour, without review IDs.
 - **Module-export globals**: write via owning `set_*` setters; check for
   duplicated copies across files (e.g. `host_frametime` in `host.ts` and
   `sv_phys.ts`) and duplicated state (`glquake.ts` vs `gl_rmain.ts`).

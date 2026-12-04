@@ -37,6 +37,10 @@ export function assertJson(actual, expected, message) {
 
 /** Throws unless `actual` is finite and within `epsilon` of `expected`. */
 export function assertNear(actual, expected, epsilon, message) {
+  // A message passed as epsilon would make the comparison always false.
+  if (typeof epsilon !== "number") {
+    throw new Error(`assertNear: epsilon is ${typeof epsilon}, not a number`);
+  }
   if (
     Number.isFinite(actual) !== true ||
     Math.abs(actual - expected) > epsilon
