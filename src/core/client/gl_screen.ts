@@ -247,6 +247,15 @@ export function SCR_SetAgentHook(fn: ((str: string) => void) | null) {
   scr_agent_hook = fn;
 }
 
+// Web-only: the accessibility mirror's listener, for centerprints and for
+// SCR_ModalMessage's questions (prompt). The agent's hook above is set and
+// cleared by Agent_Attach and Agent_Detach, so it can't be shared
+type A11yHook = (str: string, prompt: boolean) => void;
+let scr_a11y_hook: A11yHook | null = null;
+export function SCR_SetA11yHook(fn: A11yHook | null) {
+  scr_a11y_hook = fn;
+}
+
 /**
  * Ironwail SCR_GetCenterPrintWrapLimit: the maximum number of chars to be
  * printed on a single line. Ironwail measures the CANVAS_MENU width; the port
@@ -264,6 +273,7 @@ export function SCR_GetCenterPrintWrapLimit() {
 
 export function SCR_CenterPrint(str: string) {
   if (scr_agent_hook !== null) scr_agent_hook(str);
+  if (scr_a11y_hook !== null) scr_a11y_hook(str, false);
 
   // 2021 rerelease (Ironwail): word-wrap when scr_usekfont is set
   const cols = scr_usekfont.value !== 0 ? SCR_GetCenterPrintWrapLimit() : 0;
@@ -863,12 +873,14 @@ export function SCR_ModalMessage(
     return;
   }
 
+  if (scr_a11y_hook !== null) scr_a11y_hook(text, true);
   scr_notifystring = text;
 
   // draw a fresh screen
   scr_drawdialog = true;
 
   Key_BeginModal(function (yes) {
+    if (scr_a11y_hook !== null) scr_a11y_hook("", true); // answered
     scr_drawdialog = false;
     callback(yes);
   });

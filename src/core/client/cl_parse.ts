@@ -2248,8 +2248,17 @@ function CL_Parse_svc_disconnect(_cmd: number) {
   Host_EndGame("Server disconnected\n");
 }
 
+// Web-only: the accessibility mirror reads what the server prints (pickups,
+// deaths, chat), without the rest of the console
+let cl_print_hook: ((str: string) => void) | null = null;
+export function CL_SetPrintHook(fn: ((str: string) => void) | null) {
+  cl_print_hook = fn;
+}
+
 function CL_Parse_svc_print(_cmd: number) {
-  Con_Printf("%s", MSG_ReadString());
+  const str = MSG_ReadString();
+  if (cl_print_hook !== null) cl_print_hook(str);
+  Con_Printf("%s", str);
 }
 
 function CL_Parse_svc_centerprint(_cmd: number) {
