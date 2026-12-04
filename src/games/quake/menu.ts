@@ -815,8 +815,6 @@ function M_DrawPic(x: number, y: number, pic: ClientPic) {
   }
 }
 
-export { M_DrawPic as M_DrawPic_export };
-
 function M_DrawTransPicTranslate(x: number, y: number, pic: ClientPic) {
   if (pic != null) {
     qc_services.Draw_TransPicTranslate(
