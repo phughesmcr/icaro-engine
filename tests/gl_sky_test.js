@@ -10,7 +10,11 @@ import {
   Sky_NewMap,
   Sky_SkyCommand_f,
 } from "../src/render/gl_sky.ts";
-import { COM_AddPack } from "../src/core/pak.ts";
+import {
+  COM_AddPack,
+  COM_GetLooseFileBasePaths,
+  COM_SetLooseFileBasePaths,
+} from "../src/core/pak.ts";
 import { Con_SetPrintFunctions } from "../src/core/common.ts";
 import { Cmd_TokenizeString } from "../src/core/cmd.ts";
 import { r_state } from "../src/render/r_state.ts";
@@ -435,8 +439,8 @@ Deno.test("Sky_NewMap frees the cached box when the next map uses another one", 
   }
 });
 
-// The sky command doesn't return its fetch: the faces are already in the
-// pak, so it settles within one macrotask
+// The sky command doesn't return its fetch: with the faces in the pak and no
+// loose paths to read from disk, it settles within one macrotask
 function settle() {
   return new Promise((resolve) => setTimeout(resolve, 0));
 }
@@ -444,6 +448,8 @@ function settle() {
 Deno.test("The sky command reports, loads, and retries a box that failed", async () => {
   const printed = [];
   Con_SetPrintFunctions((fmt) => printed.push(fmt), () => {});
+  const loosePaths = COM_GetLooseFileBasePaths();
+  COM_SetLooseFileBasePaths([]); // the missing faces fail without a disk read
   try {
     Cmd_TokenizeString("sky __test_none/n_");
     Sky_SkyCommand_f();
@@ -472,6 +478,7 @@ Deno.test("The sky command reports, loads, and retries a box that failed", async
     assertEqual(printed.join(""), "usage: sky <skyname>\n", "usage");
   } finally {
     Con_SetPrintFunctions(null, null);
+    COM_SetLooseFileBasePaths(loosePaths);
     Sky_ClearAll();
   }
 });

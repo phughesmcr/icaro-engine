@@ -145,7 +145,7 @@
     },
     "test-changed": {
       "description": "Tests affected since origin/dev. A change to deno.json, the lockfile, or package.json runs the full suite.",
-      "command": "deno test --quiet -P=suite --no-check --parallel --preload=tests/support/preload.js --changed=origin/dev tests/"
+      "command": "deno test --quiet --reporter=dot -P=suite --no-check --parallel --preload=tests/support/preload.js --changed=origin/dev tests/"
     },
     "ref": {
       "description": "Where a function, cvar, command or builtin is defined, in the pinned reference engines and in Icaro.",

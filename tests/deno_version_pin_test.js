@@ -55,16 +55,11 @@ Deno.test("server is a workspace member and the suite skips a second type-check"
   ]);
   assertEqualTask(denoJson.tasks["test-changed"].command, [
     "--quiet",
+    "--reporter=dot",
     "-P=suite",
     "--no-check",
     "--changed=origin/dev",
   ]);
-  assert(
-    denoJson.tasks["test-changed"].command.split(" ").includes(
-      "--reporter=dot",
-    ) === false,
-    "test-changed keeps the pretty reporter",
-  );
   assertEqualTask(denoJson.tasks.game.command, [
     "--quiet",
     "-P=game",
