@@ -12,7 +12,7 @@ const sound = await import("../src/core/sound.ts");
 cmd.Cbuf_Init();
 cmd.Cmd_Init();
 
-// a stand-in for HTMLAudioElement; play() always succeeds
+// a stand-in for HTMLAudioElement
 class FakeAudio {
   constructor() {
     this.src = "";
@@ -24,11 +24,26 @@ class FakeAudio {
     this.error = null;
     this.plays = [];
     this.pauses = 0;
+    // what the next play() does: 'ok', 'blocked' or 'missing'
+    this.next = "ok";
     FakeAudio.last = this;
   }
 
   play() {
     this.plays.push(this.src);
+    const outcome = this.next;
+    if (outcome === "blocked") {
+      const e = new Error("autoplay");
+      e.name = "NotAllowedError";
+      return Promise.reject(e);
+    }
+
+    if (outcome === "missing") {
+      const e = new Error("no source");
+      e.name = "NotSupportedError";
+      return Promise.reject(e);
+    }
+
     return Promise.resolve();
   }
 
@@ -598,116 +613,13 @@ Deno.test("music stopped while its pak entry is read does not start", async () =
   });
 });
 
-// 8-bit mono PCM WAV; loopstart >= 0 adds the cue chunk GetWavinfo reads
-function makeWav(rate, samples, loopstart) {
-  const cue = loopstart >= 0 ? 8 + 28 : 0;
-  const bytes = new Uint8Array(12 + 8 + 16 + cue + 8 + samples + (samples & 1));
-  const view = new DataView(bytes.buffer);
-  const tag = (ofs, s) => {
-    for (let i = 0; i < 4; i++) bytes[ofs + i] = s.charCodeAt(i);
-  };
-
-  tag(0, "RIFF");
-  view.setUint32(4, bytes.length - 8, true);
-  tag(8, "WAVE");
-  let p = 12;
-  tag(p, "fmt ");
-  view.setUint32(p + 4, 16, true);
-  view.setUint16(p + 8, 1, true); // PCM
-  view.setUint16(p + 10, 1, true); // mono
-  view.setUint32(p + 12, rate, true);
-  view.setUint32(p + 16, rate, true);
-  view.setUint16(p + 20, 1, true);
-  view.setUint16(p + 22, 8, true);
-  p += 24;
-  if (cue) {
-    tag(p, "cue ");
-    view.setUint32(p + 4, 28, true);
-    view.setUint32(p + 8, 1, true);
-    view.setUint32(p + 32, loopstart, true); // sampleOffset, read at chunk + 32
-    p += cue;
-  }
-
-  tag(p, "data");
-  view.setUint32(p + 4, samples, true);
-  for (let i = 0; i < samples; i++) {
-    bytes[p + 8 + i] = i & 0xff;
-  }
-
-  return bytes;
-}
-
-// A pak in memory holding the given files
-function addFakePack(files) {
-  let size = 0;
-  for (const f of files) size += f.data.length;
-  const data = new Uint8Array(size);
-  const entries = [];
-  let pos = 0;
-  for (const f of files) {
-    data.set(f.data, pos);
-    entries.push({ name: f.name, filepos: pos, filelen: f.data.length });
-    pos += f.data.length;
-  }
-
-  pak.COM_AddPack({ filename: "test.pak", files: entries, data: data.buffer });
-}
-
-addFakePack([
-  { name: "sound/test/tone11.wav", data: makeWav(11025, 1000, -1) },
-  { name: "sound/test/tone22.wav", data: makeWav(22050, 1000, -1) },
-  { name: "sound/ambience/water1.wav", data: makeWav(11025, 400, 0) },
-  { name: "sound/ambience/wind2.wav", data: makeWav(11025, 400, 0) },
-]);
-
-// CD MUSIC
-
-class FakeAudioZzSplit {
-  constructor() {
-    this.src = "";
-    this.loop = false;
-    this.volume = 1;
-    this.currentTime = 0;
-    this.onerror = null;
-    this.onended = null;
-    this.error = null;
-    this.plays = [];
-    this.pauses = 0;
-    // what the next play() does: 'ok', 'blocked' or 'missing'
-    this.next = "ok";
-    FakeAudioZzSplit.last = this;
-  }
-
-  play() {
-    this.plays.push(this.src);
-    const outcome = this.next;
-    if (outcome === "blocked") {
-      const e = new Error("autoplay");
-      e.name = "NotAllowedError";
-      return Promise.reject(e);
-    }
-
-    if (outcome === "missing") {
-      const e = new Error("no source");
-      e.name = "NotSupportedError";
-      return Promise.reject(e);
-    }
-
-    return Promise.resolve();
-  }
-
-  pause() {
-    this.pauses++;
-  }
-}
-
 // let promise callbacks run
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 Deno.test("CD tracks fall through missing files and retry autoplay on a user gesture", async () => {
   const hadAudio = "Audio" in globalThis;
   const oldAudio = globalThis.Audio;
-  globalThis.Audio = FakeAudioZzSplit;
+  globalThis.Audio = FakeAudio;
 
   try {
     // two candidates per directory
@@ -719,7 +631,7 @@ Deno.test("CD tracks fall through missing files and retry autoplay on a user ges
 
     // the rogue ogg is missing: the mp3 next to it plays
     cd_audio.CDAudio_Play(2, true);
-    const el = FakeAudioZzSplit.last;
+    const el = FakeAudio.last;
     assertEqual(el.src, "static/rogue/music/track02.ogg", "first candidate");
     el.onerror();
     assertEqual(el.src, "static/rogue/music/track02.mp3", "second candidate");

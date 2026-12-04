@@ -140,7 +140,7 @@ Deno.test("PR_SetStatements keeps pr_code in step with pr_statements", () => {
   }
 });
 
-// OP_EQ_S and OP_NE_S compare the table bytes. PR_strcmp over PR_GetString
+// OP_EQ_S and OP_NE_S compare the table bytes. strcmp over PR_GetString
 // gives the reference result for every pair, including offsets outside the table.
 Deno.test("OP_EQ_S and OP_NE_S compare strings in the table", () => {
   const saved = {

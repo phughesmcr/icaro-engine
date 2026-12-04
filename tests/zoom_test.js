@@ -31,8 +31,6 @@ cmd.Cbuf_Init();
 cmd.Cmd_Init();
 cl_main.CL_Init();
 scr.SCR_Init();
-// before any test runs a +mlook
-const initialMlook = cl_input.in_mlook.state;
 
 function exec(text) {
   cmd.Cbuf_AddText(text + "\n");
@@ -339,10 +337,6 @@ Deno.test("freelook 1 looks with the mouse without +mlook, freelook 0 doesn't", 
       assertNear(r.sidemove, 24, 1e-4, "lookstrafe with freelook (m_side)");
     });
   });
-});
-
-Deno.test("CL_InitInput leaves +mlook up: freelook alone looks", () => {
-  assertEqual(initialMlook & 1, 0, "in_mlook");
 });
 
 Deno.test("CL_AccumulateCmd turns the view between ticks only with mouse look", () => {

@@ -149,7 +149,7 @@ Deno.test("per-side channel gain clamps at 255", () => {
   assertEqual(snd_dma.SND_ChannelGain(-3), 0, "negative");
 });
 
-Deno.test("volume defaults to 0.7", () => {
+Deno.test("volume defaults to id's 0.7 (snd_dma.c)", () => {
   assertEqual(sound.volume.string, "0.7", "volume string");
   assertEqual(sound.volume.value, 0.7, "volume value");
 });

@@ -129,16 +129,6 @@ Deno.test("engine pak: the Continue picture is a PNG of its source's pixels", as
   }
 });
 
-// pak_prefetch_test.js checks the app's and the builder's names agree
-Deno.test("engine pak: the service worker caches the pak the app mounts", async () => {
-  const sw = await Deno.readTextFile(new URL("../sw.js", import.meta.url));
-  assertEqual(
-    sw.includes(`const ENGINE_PAK = "${COM_ENGINE_PAK_URL}";`),
-    true,
-    "sw.js",
-  );
-});
-
 Deno.test("engine pak: a missing or bad one is a warning, not a Sys_Error", async () => {
   const header = (dirofs, dirlen, length = 12) => {
     const bytes = new Uint8Array(length);

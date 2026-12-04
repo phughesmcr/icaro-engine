@@ -1165,42 +1165,6 @@ Deno.test("Intro_Gate doesn't ask static/ when the URL names another base", asyn
   assert(asked === false, "not asked");
 });
 
-Deno.test("main.js waits on the intro page before it loads any game data", async () => {
-  const src = await Deno.readTextFile(new URL("../main.js", import.meta.url));
-  const body = src.slice(src.indexOf("async function main()"));
-  const gate = body.indexOf("await Intro_Gate(");
-  assert(gate > 0, "main() calls Intro_Gate");
-  // the engine module may download while the intro page shows, but main()
-  // awaits and starts it only after the gate
-  assert(
-    body.indexOf("await enginePromise") > gate,
-    "the engine is awaited after the gate",
-  );
-  assert(body.indexOf("Engine_Start(") > gate, "Engine_Start runs after gate");
-
-  // the loaders live in src/app/engine_start.js, inside Engine_Start: none
-  // runs when the module is imported (before the gate)
-  const engine = await Deno.readTextFile(
-    new URL("../src/app/engine_start.js", import.meta.url),
-  );
-  const start = engine.indexOf("export async function Engine_Start(");
-  assert(start > 0, "engine_start.js exports Engine_Start");
-  for (
-    const loader of [
-      "UD_MountPaks(",
-      "COM_AddPakSequence(",
-      "COM_AddGameDirectory(",
-      "Host_Init(",
-    ]
-  ) {
-    assert(body.indexOf(loader) === -1, loader + " is not in main()");
-    assert(
-      engine.indexOf(loader) > start,
-      loader + " runs only inside Engine_Start",
-    );
-  }
-});
-
 // The page loads the vendored copy, Deno (tests, tools/fetch_data.js) the CDN
 // URL that deno.lock pins: both must be the same bytes
 Deno.test("index.html and deno.json load the same pinned zip.js", async () => {

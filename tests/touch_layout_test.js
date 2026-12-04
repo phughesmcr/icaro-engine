@@ -1,6 +1,7 @@
 import { assertEqual } from "./assert.js";
 import { menu_state } from "../src/games/quake/menu_state.ts";
 import { cmd_state } from "../src/core/cmd_state.ts";
+import { cvar_state } from "../src/core/cvar_state.ts";
 import { tl_state } from "../src/platform/browser/touch_layout_state.ts";
 import { key_state } from "../src/core/key_state.ts"; // Touch HUD layout profiles (touch_layout.ts), the touch controls placing
 // buttons from them (touch.ts), and the layout editor (touch_editor.ts)
@@ -493,11 +494,12 @@ Deno.test("touch_layout switches profiles", () => {
   }
 });
 
-Deno.test("Touch Controls menu: Enter on Edit Layout opens the editor", async () => {
+Deno.test("Touch Controls menu: Enter on Edit Layout opens the editor, the arrows don't", async () => {
   const keys = await import("../src/core/keys.ts");
   const menu = await import("../src/games/quake/menu.ts");
   const hadWindow = "window" in globalThis;
   if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };
+  const savedCvars = [];
   try {
     cmd.Cbuf_Init();
     cmd.Cmd_Init();
@@ -519,26 +521,30 @@ Deno.test("Touch Controls menu: Enter on Edit Layout opens the editor", async ()
     menu.M_Keydown(keys.K_ENTER);
     assertEqual(menu_state.m_state, menu.m_touch, "Touch Controls open");
 
-    // The row's index, from the table's source (other rows may come and go)
-    const text = await Deno.readTextFile(
-      new URL("../src/games/quake/menu.ts", import.meta.url),
-    );
-    const table = text.slice(text.indexOf("const touchItems = ["));
-    const labels = table.slice(0, table.indexOf("];")).match(/label: "[^"]*"/g);
-    const row = labels.findIndex((l) => l.includes("Edit Layout"));
-    assertEqual(row >= 0, true, "Edit Layout row in the table");
-    for (let i = 0; i < 64 && menu.M_AgentState().cursor !== row; i++) {
-      menu.M_Keydown(keys.K_DOWNARROW);
+    // Find the row by what Enter does (other rows may come and go). Enter
+    // steps the cvars of the rows it passes, put back in finally
+    for (let v = cvar_state.cvar_vars; v !== null; v = v.next) {
+      savedCvars.push([v.name, v.string]);
     }
-    assertEqual(menu.M_AgentState().cursor, row, "Edit Layout row reached");
+    let row = -1;
+    for (let i = 0; i < 64 && row < 0; i++) {
+      menu.M_Keydown(keys.K_ENTER);
+      cmd.Cbuf_Execute();
+      if (opened > 0) row = menu.M_AgentState().cursor;
+      else menu.M_Keydown(keys.K_DOWNARROW);
+    }
+    assertEqual(opened, 1, "a row opens the editor");
+    assertEqual(menu_state.m_state, menu.m_touch, "still in Touch Controls");
     menu.M_Keydown(keys.K_LEFTARROW);
     menu.M_Keydown(keys.K_RIGHTARROW);
     cmd.Cbuf_Execute();
-    assertEqual(opened, 0, "arrows don't open it");
+    assertEqual(opened, 1, "arrows don't open it");
+    assertEqual(menu.M_AgentState().cursor, row, "arrows don't move the row");
     menu.M_Keydown(keys.K_ENTER);
     cmd.Cbuf_Execute();
-    assertEqual(opened, 1, "Enter opens it");
+    assertEqual(opened, 2, "Enter opens it again");
   } finally {
+    for (const [name, value] of savedCvars) cvar.Cvar_Set(name, value);
     key_state.key_dest = keys.key_game;
     if (!hadWindow) delete globalThis.window;
   }

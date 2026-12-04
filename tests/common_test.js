@@ -67,14 +67,6 @@ cmd.Cmd_Init();
 
 host_cmd.Host_InitCommands(quakeGame);
 
-// a command that records its arguments
-const ran = [];
-
-cmd.Cmd_AddCommand(
-  "zz_record",
-  () => ran.push(cmd.Cmd_Args() === null ? "" : cmd.Cmd_Args()),
-);
-
 Deno.test("COM_Parse: a colon splits only at the start of a token, and /* */ is a comment (QuakeSpasm)", () => {
   const tokens = [];
   let data =

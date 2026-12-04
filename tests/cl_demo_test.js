@@ -583,14 +583,6 @@ cmd.Cmd_Init();
 
 host_cmd.Host_InitCommands(quakeGame);
 
-// a command that records its arguments
-const ran = [];
-
-cmd.Cmd_AddCommand(
-  "zz_record",
-  () => ran.push(cmd.Cmd_Args() === null ? "" : cmd.Cmd_Args()),
-);
-
 Deno.test("a demo message with a negative or oversized length is a Host_Error, not a Sys_Error", () => {
   const oldMessage = msg_state.net_message;
   const message = new common.sizebuf_t();
