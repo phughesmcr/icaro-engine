@@ -25,10 +25,10 @@ const distAssetsDir = resolve(rootDir, "cloudflare/client/dist/assets");
 const fromRoot = (rel: string) => fileURLToPath(new URL(rel, import.meta.url));
 
 /**
- * Adapts `index.html` for Vite:
+ * Adapts `web/index.html` for Vite:
  * - Strips the dev-only `<script type="importmap">` (and its comment) so Vite
  *   resolves bare specifiers directly and the production page has zero inline
- *   `<script>` tags. Source `index.html` keeps it as the list of vendored
+ *   `<script>` tags. Source `web/index.html` keeps it as the list of vendored
  *   libraries and their integrity hashes.
  * - During builds, preserves `static/*` and `manifest.webmanifest` `<link>`
  *   hrefs at their canonical paths; `cloudflare/client/build.js` copies those
@@ -84,7 +84,7 @@ function icaroHtmlRestorePlugin(): Plugin {
 }
 
 /**
- * main.js loads the engine (src/app/engine_start.js and everything it pulls in,
+ * src/app/main.ts loads the engine (src/app/engine_start.js and everything it pulls in,
  * three.js included) with a dynamic import() so the intro page doesn't wait
  * for it. Vite adds modulepreload links only for static imports, so this adds
  * links for the engine chunk and its static imports to the built index.html:
@@ -430,6 +430,10 @@ function icaroAudioWorkletPlugin(): Plugin {
 }
 
 export default defineConfig({
+  // web/ is what the site serves at its root (index.html, sw.js, the manifest
+  // and static/); the page's modules are in src/, outside it
+  root: fromRoot("./web"),
+  cacheDir: fromRoot("./node_modules/.vite"),
   base: "./",
   // No SPA fallback: a missing file must be a 404, as from the client Worker
   // (not_found_handling "none"). The engine probes for loose game files
@@ -437,6 +441,9 @@ export default defineConfig({
   // read as the map.
   appType: "mpa",
   publicDir: false,
+  server: {
+    fs: { allow: [rootDir] },
+  },
   plugins: [
     icaroHtmlPlugin(),
     icaroHtmlRestorePlugin(),
@@ -450,6 +457,10 @@ export default defineConfig({
   ],
   resolve: {
     alias: [
+      // web/index.html loads ../src/app/main.ts, which the browser asks for as
+      // /src/app/main.ts: that and every module under it are the repository's
+      // src/, outside Vite's root (web/)
+      { find: /^\/src\//, replacement: fromRoot("./src/") },
       // Route bare "three" to three/webgpu so Vite never bundles the unused
       // legacy WebGLRenderer + GLSL ShaderLib alongside WebGPURenderer + TSL.
       {
@@ -458,18 +469,18 @@ export default defineConfig({
       },
       {
         find: "nipplejs",
-        replacement: fromRoot("./static/vendor/nipplejs-1.0.4/index.mjs"),
+        replacement: fromRoot("./web/static/vendor/nipplejs-1.0.4/index.mjs"),
       },
       {
         find: "@zip.js/zip.js",
         replacement: fromRoot(
-          "./static/vendor/zip.js-2.25.0/zip-core-external.min.js",
+          "./web/static/vendor/zip.js-2.25.0/zip-core-external.min.js",
         ),
       },
       {
         find: "libopenmpt",
         replacement: fromRoot(
-          "./static/vendor/chiptune3-0.8.10/libopenmpt.worklet.js",
+          "./web/static/vendor/chiptune3-0.8.10/libopenmpt.worklet.js",
         ),
       },
     ],
@@ -490,7 +501,7 @@ export default defineConfig({
     },
   },
   build: {
-    outDir: "cloudflare/client/dist",
+    outDir: resolve(rootDir, "cloudflare/client/dist"),
     emptyOutDir: true,
     sourcemap: true,
     assetsInlineLimit: 0,

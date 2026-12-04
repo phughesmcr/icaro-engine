@@ -147,7 +147,7 @@ export function Pak_TakePrefetched(
 
 /**
  * Calls listener with each URL whose prefetch has arrived, or does later:
- * main.js has the service worker store them. One listener.
+ * src/app/main.ts has the service worker store them. One listener.
  */
 export function Pak_OnPrefetched(listener: (url: string) => void): void {
   onArrived = listener;

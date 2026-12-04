@@ -7,7 +7,7 @@ import {
 } from "../cloudflare/client/build.js";
 
 const root = new URL("../", import.meta.url);
-const vendor = new URL("static/vendor/", root);
+const vendor = new URL("web/static/vendor/", root);
 
 async function digest(algorithm, path) {
   return new Uint8Array(
@@ -40,7 +40,7 @@ Deno.test("vendored files match the SHA-256 record in their README", async () =>
     "files and rows differ: " + files.join(", "),
   );
   for (const file of files) {
-    const bytes = await digest("SHA-256", "static/vendor/" + file);
+    const bytes = await digest("SHA-256", "web/static/vendor/" + file);
     const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0"))
       .join("");
     assert(hex === record.get(file), file + " is " + hex);
@@ -48,7 +48,7 @@ Deno.test("vendored files match the SHA-256 record in their README", async () =>
 });
 
 async function importMap() {
-  const html = await Deno.readTextFile(new URL("index.html", root));
+  const html = await Deno.readTextFile(new URL("web/index.html", root));
   return JSON.parse(
     /<script type="importmap">([\s\S]*?)<\/script>/.exec(html)[1],
   );
@@ -65,16 +65,15 @@ Deno.test("index.html's vendored modules match their integrity and are deployed"
   );
 
   // every vendored module has a hash, the ones imports name and those they
-  // import in turn
+  // import in turn. The map's URLs are relative to web/index.html.
+  const web = new URL("web/", root);
   const needed = new Set(local);
   for (const url of needed) {
     assert(hashed.includes(url), "no integrity for " + url);
-    const source = await Deno.readTextFile(new URL(url, root));
+    const source = await Deno.readTextFile(new URL(url, web));
     for (const m of source.matchAll(/\bfrom\s*["'](\.[^"']+)["']/g)) {
       needed.add(
-        "./" + new URL(m[1], new URL(url, root)).href.slice(
-          root.href.length,
-        ),
+        "./" + new URL(m[1], new URL(url, web)).href.slice(web.href.length),
       );
     }
   }
@@ -82,9 +81,11 @@ Deno.test("index.html's vendored modules match their integrity and are deployed"
 
   for (const url of hashed) {
     const hash = "sha384-" +
-      btoa(String.fromCharCode(...await digest("SHA-384", url)));
+      btoa(
+        String.fromCharCode(...await digest("SHA-384", "web/" + url.slice(2))),
+      );
     assert(map.integrity[url] === hash, url + " is " + hash);
-    const path = url.slice(2);
+    const path = "web/" + url.slice(2);
     assert(Client_Allowed(path), "client build skips " + path);
     assert(Client_DenyReason(path) === null, "client build denies " + path);
   }
@@ -93,7 +94,10 @@ Deno.test("index.html's vendored modules match their integrity and are deployed"
 // The image's fetch stage has no static/, which is fine while nothing under Deno
 // imports libopenmpt; zip.js, which it does, stays on a URL (intro_test.js)
 Deno.test("both deno.json files map libopenmpt to the file index.html loads", async () => {
-  const page = new URL((await importMap()).imports.libopenmpt, root).href;
+  const page = new URL(
+    (await importMap()).imports.libopenmpt,
+    new URL("web/", root),
+  ).href;
   for (const path of ["deno.json", "server/deno.json"]) {
     const url = new URL(path, root);
     const json = JSON.parse(await Deno.readTextFile(url));

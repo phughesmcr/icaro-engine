@@ -1327,7 +1327,7 @@ Deno.test("Intro_Gate doesn't ask static/ when the URL names another base", asyn
 // URL that deno.lock pins: both must be the same bytes
 Deno.test("index.html and deno.json load the same pinned zip.js", async () => {
   const html = await Deno.readTextFile(
-    new URL("../index.html", import.meta.url),
+    new URL("../web/index.html", import.meta.url),
   );
   const map = JSON.parse(
     /<script type="importmap">([\s\S]*?)<\/script>/.exec(html)[1],
@@ -1344,7 +1344,7 @@ Deno.test("index.html and deno.json load the same pinned zip.js", async () => {
     "/dist/" + vendored[2];
   const digest = await crypto.subtle.digest(
     "SHA-256",
-    await Deno.readFile(new URL("../" + local, import.meta.url)),
+    await Deno.readFile(new URL("../web/" + local, import.meta.url)),
   );
   const sha256 = Array.from(
     new Uint8Array(digest),
@@ -1457,7 +1457,7 @@ Deno.test("Intro_Gate doesn't ask static/ for LibreQuake when it's stored or not
   assert(asked === 0, "asked " + asked + " times");
 });
 
-// ?game= through url_config.ts (URLCfg_Game), as main.js reads it: a name
+// ?game= through url_config.ts (URLCfg_Game), as src/app/main.ts reads it: a name
 // url_config.ts ignores asks the intro page for nothing, so the page neither
 // says the link needs id's data nor names a pack.
 

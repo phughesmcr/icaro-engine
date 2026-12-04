@@ -29,26 +29,30 @@ coverage/
 # tracked).
 # The data folders have no trailing slash, so a symlink to one matches too.
 *.[pP][aA][kK]
-static/hipnotic
-static/rogue
-static/quoth
-static/ad
+web/static/hipnotic
+web/static/rogue
+web/static/quoth
+web/static/ad
 # 2021 rerelease data (?base=rerelease) and its add-ons; id1/ for a C-style layout
-static/rerelease
-static/id1
-static/mg1
-static/mg3
-static/dopa
-static/ctf
+web/static/rerelease
+web/static/id1
+web/static/mg1
+web/static/mg3
+web/static/dopa
+web/static/ctf
 # A player's CD rips (music/trackNN.ogg or .mp3)
-static/music
+web/static/music
 # LibreQuake (?base=librequake): a developer's unpacked copy and the release
 # zips. Players download it into browser storage; it is never committed or
 # deployed with the client (cloudflare/client/build.js denies the folder).
-static/librequake
+web/static/librequake
 # Icaro's own base pak (deno task base-build writes it to the data folder;
 # docs/base-content.md). Built from base/, never committed.
-static/icaro
+web/static/icaro
+
+# The served files moved from static/ to web/static/; a checkout from before
+# that may still hold game data in a root static/ folder
+/static/
 
 # Wrangler local state and secrets (tools/archive/do_cpu_probe)
 .wrangler/

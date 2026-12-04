@@ -1,5 +1,5 @@
 // The layer ratchet from docs/archive/architecture-plan-2026-11.md (step 1):
-// src/, main.js and server/ may not gain an import that breaks the layer rule,
+// src/ and server/ may not gain an import that breaks the layer rule,
 // and the baseline in tools/layer_baseline.txt must drop the ones that have
 // gone.
 
@@ -38,7 +38,7 @@ function makeTree(files) {
 }
 
 const TREE = {
-  "main.js": 'import "./src/game.js";\nimport "./src/web.js";\n',
+  "server/entry.js": 'import "../src/game.js";\nimport "../src/web.js";\n',
   "src/sys.js": "export const x = 1;\n",
   "src/core.js": 'import { g } from "./game.js";\nimport "./sys.js";\n' +
     'export { w } from "./web.js";\n',
@@ -52,7 +52,7 @@ const TREE = {
 };
 
 const TREE_LAYERS = {
-  "main.js": "app",
+  "server/entry.js": "app",
   "src/sys.js": "platform",
   "src/core.js": "core",
   "src/game.js": "game",
@@ -167,8 +167,8 @@ Deno.test("layer graph derives src/ layers from directory paths for .js and .ts"
   }
 
   const root = makeTree({
-    "main.js":
-      'import "./src/games/quake/host.js";\nimport "./src/platform/desktop/host.ts";\n',
+    "server/entry.js":
+      'import "../src/games/quake/host.js";\nimport "../src/platform/desktop/host.ts";\n',
     "src/platform/sys.ts": "export const x: number = 1;\n",
     "src/platform/desktop/host.ts": "export const d: number = 1;\n",
     "src/core/mathlib.ts":
@@ -178,7 +178,10 @@ Deno.test("layer graph derives src/ layers from directory paths for .js and .ts"
     "server/srv.ts": "export const s: number = 1;\n",
   });
   try {
-    const r = analyse(root, { "main.js": "app", "server/srv.ts": "deno" });
+    const r = analyse(root, {
+      "server/entry.js": "app",
+      "server/srv.ts": "deno",
+    });
     const keys = r.violations.map(violationKey);
     const want = ["target src/core/mathlib.ts -> src/platform/desktop/host.ts"];
     if (JSON.stringify(keys) !== JSON.stringify(want)) {
@@ -191,7 +194,7 @@ Deno.test("layer graph derives src/ layers from directory paths for .js and .ts"
 
 Deno.test("layer graph keeps render apart from core, game, platform and server", () => {
   const root = makeTree({
-    "main.js": 'import "./src/app/a.js";\n',
+    "server/entry.js": 'import "../src/app/a.js";\n',
     "src/platform/sys.ts": "export const x: number = 1;\n",
     "src/platform/p.js": 'import "../render/r.js";\n',
     "src/platform/browser/web.js": "export const w = 1;\n",
@@ -206,7 +209,7 @@ Deno.test("layer graph keeps render apart from core, game, platform and server",
   });
   try {
     const res = analyse(root, {
-      "main.js": "app",
+      "server/entry.js": "app",
       "server/srv.js": "app",
     });
     const keys = res.violations.map(violationKey);

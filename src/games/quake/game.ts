@@ -1,5 +1,5 @@
 // Quake's GameModule (src/core/game_module.ts): what the engine gets from
-// Quake. The entry points (main.js, server/game_server.ts,
+// Quake. The entry points (src/app/main.ts, server/game_server.ts,
 // server/headless_host.ts) pass it to the host. Not in C, where these were
 // linked in; docs/design/engine-interfaces.md 2.7.
 //

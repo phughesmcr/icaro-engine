@@ -238,7 +238,7 @@ export function Cvar_SetCompletion(
 // the entry, so the player's own value is saved as usual.
 const cvar_server_saved = new Map<string, string>();
 
-// Web-only: the cvars a URL parameter set for this page load (main.js,
+// Web-only: the cvars a URL parameter set for this page load (src/app/main.ts,
 // ?cfg.<cvar>= in url_config.ts), each with the player's value from before.
 // As with a server's value, the URL's value is used but never saved, and a
 // change by the player drops the entry. Unlike a server's, it stays after a

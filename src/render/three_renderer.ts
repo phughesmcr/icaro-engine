@@ -137,7 +137,7 @@ const renderer: Renderer = {
 };
 
 /**
- * The three.js renderer: the port, plus the camera and scene main.js hands
+ * The three.js renderer: the port, plus the camera and scene src/app/main.ts hands
  * to WebXR (2.3: no three.js type appears in the port). Both are null until
  * renderer.init has run.
  */

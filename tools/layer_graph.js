@@ -1,4 +1,4 @@
-// Measures the import graph of src/, main.js and server/ against the layer plan
+// Measures the import graph of src/ and server/ against the layer plan
 // in docs/archive/architecture-plan-2026-11.md (step 1, "Checker and ratchet").
 // Web-only tooling, no C source.
 //
@@ -38,7 +38,7 @@ import { parse } from "@babel/parser";
 
 /**
  * Explicit layers for entry points and files outside src/'s layer directories
- * (main.js and server/*). Files under src/ derive their layer from their
+ * (server/*). Files under src/ derive their layer from their
  * directory path (deriveSrcLayer):
  *   src/platform/browser/  browser   platform, browser-only
  *   src/platform/deno/     deno      platform, Deno-only
@@ -57,7 +57,6 @@ export const LAYERS = {
   "server/quic_listen.ts": "deno",
   "server/sys_server.ts": "deno",
   // entry points, and the lobby's helpers that import nothing from src/
-  "main.js": "app",
   "server/agent_mcp.ts": "app",
   "server/dev_mcp.ts": "app",
   // Not in the plan: the default game data config for servers and tests.
@@ -142,13 +141,6 @@ function listFiles(root) {
       else if (e.isFile && SOURCE_EXT.test(e.name)) out.push(p);
     }
   };
-  for (const name of ["main.js"]) {
-    try {
-      if (Deno.statSync(`${root}/${name}`).isFile) out.push(name);
-    } catch (e) {
-      if (!(e instanceof Deno.errors.NotFound)) throw e;
-    }
-  }
   walk("src");
   walk("server");
   return out.sort();

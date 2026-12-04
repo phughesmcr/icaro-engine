@@ -62,7 +62,7 @@ const OPFS_DIR = "icaro-userdata";
 const IDB_NAME = "icaro-userdata";
 const IDB_STORE = "files";
 
-// Store keys: a pak's is the URL main.js would fetch it from (lower case), a
+// Store keys: a pak's is the URL src/app/main.ts would fetch it from (lower case), a
 // demo's "demos/<name>.dem"
 const DEMO_PREFIX = "demos/";
 
@@ -115,7 +115,7 @@ export interface UD_PakClass {
 /** A game UD_PlayOptions offers */
 export interface UD_PlayOption {
   label: string;
-  /** the query string main.js starts it with */
+  /** the query string src/app/main.ts starts it with */
   query: string;
 }
 
@@ -189,7 +189,7 @@ export function UD_ClassifyPak(names: ReadonlySet<string>): UD_PakClass | null {
   return null;
 }
 
-/** The store key, and so the URL main.js fetches, of a pak in dir. */
+/** The store key, and so the URL src/app/main.ts fetches, of a pak in dir. */
 export function UD_PakKey(dir: string): string {
   if (dir === "id1/pak0") return "static/pak0.pak";
   const name = dir === "id1" ? "pak1.pak" : "pak0.pak";
@@ -240,7 +240,7 @@ const UD_MISSION_DIRS = new Set(["hipnotic", "rogue"]);
 
 /**
  * The games a set of stored keys can start, each { label, query } with the
- * query string for main.js. A rerelease add-on needs the rerelease's id1.
+ * query string for src/app/main.ts. A rerelease add-on needs the rerelease's id1.
  * id's own data is ?base=id1, since a launch without ?base plays the content
  * the intro last started (src/intro.ts). Quake and the mission packs need
  * id1's pak0.pak (every mission pack loads id1 under its own files), so
@@ -487,7 +487,7 @@ export function UD_OpenStore(): Promise<StorageStore | null> {
 }
 
 /**
- * Called by main.js before the paks load: hands the stored paks and loose
+ * Called by src/app/main.ts before the paks load: hands the stored paks and loose
  * files to pak.ts, the stored CD tracks to cd_audio.ts, and adds the stored
  * demos as loose files. Never throws: without storage, or with a store it
  * can't read, the game starts with the server's data. store stands in for
@@ -1065,7 +1065,7 @@ function UD_OpenLauncher(): void {
   location.href = UD_LauncherURL(location.pathname, location.search);
 }
 
-/** Registers menu_gamedata and menu_launcher (main.js, after Host_Init). */
+/** Registers menu_gamedata and menu_launcher (src/app/main.ts, after Host_Init). */
 export function UD_Init(): void {
   Cmd_AddCommand("menu_gamedata", UD_OpenPanel);
   Cmd_AddCommand("menu_launcher", UD_OpenLauncher);

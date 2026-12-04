@@ -6,27 +6,27 @@
 // loading at once but runs only after Intro_Gate, so the intro is drawn
 // without waiting for them (docs/perf/perf-bundle-2026-12.md).
 
-import { Sys_Error, Sys_Init, Sys_Printf } from "./src/platform/sys.ts";
-import "./src/platform/browser/sys_browser.ts";
+import { Sys_Error, Sys_Init, Sys_Printf } from "../platform/sys.ts";
+import "../platform/browser/sys_browser.ts";
 import {
   Desktop_Init,
   Desktop_IsPresent,
-} from "./src/platform/desktop/adapter.ts";
+} from "../platform/desktop/adapter.ts";
 import {
   URLCfg_Argv,
   URLCfg_BaseDirs,
   URLCfg_Parse,
-} from "./src/platform/browser/url_config.ts";
-import { Intro_Gate } from "./src/platform/browser/intro.ts";
-import { PWA_InitLaunchQueue } from "./src/platform/browser/pwa_launch.ts";
-import { Pak_OnPrefetched } from "./src/platform/pak_prefetch.ts";
+} from "../platform/browser/url_config.ts";
+import { Intro_Gate } from "../platform/browser/intro.ts";
+import { PWA_InitLaunchQueue } from "../platform/browser/pwa_launch.ts";
+import { Pak_OnPrefetched } from "../platform/pak_prefetch.ts";
 
 // The engine starts downloading now, in parallel with the intro page. A
 // failure is reported where main() awaits it, not as an unhandled rejection
 // here.
-const enginePromise = import("./src/app/engine_start.js");
+const enginePromise = import("./engine_start.js");
 enginePromise.catch(() => {});
-let engine = null;
+let engine: typeof import("./engine_start.js") | null = null;
 enginePromise.then((module) => {
   engine = module;
 }, () => {});
@@ -144,7 +144,7 @@ async function main() {
     });
   } catch (e) {
     console.error("Icaro Engine Fatal Error:", e);
-    Sys_Error(e.message);
+    Sys_Error((e as Error).message);
   }
 }
 

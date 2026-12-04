@@ -149,7 +149,7 @@ and docs are merged by hand if two touch them).
   and server together. Protocols 15, 666 and 999 and demo playback don't change.
 - Server physics stays NetQuake, and prediction mismatches are fixed on the
   client, unless the answer to question 4 says otherwise for G2.
-- The dev security rules hold: nothing reachable from `main.js` or
+- The dev security rules hold: nothing reachable from `src/app/main.ts` or
   `server/game_server.ts` imports `src/app/dev/` or `tools/netplay/`. Fake
   latency and loss touch only the player's own connection and are never set by a
   URL parameter or a remote `stuffcmd`.

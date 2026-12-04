@@ -1,4 +1,4 @@
-// Types for the parts of nipplejs 1.0.4 (static/vendor/nipplejs-1.0.4/index.mjs)
+// Types for the parts of nipplejs 1.0.4 (web/static/vendor/nipplejs-1.0.4/index.mjs)
 // that touch.ts calls. The vendored module ships no declarations (the npm
 // package's own are in a separate file this repo doesn't vendor).
 

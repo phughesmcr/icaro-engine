@@ -54,7 +54,7 @@ Each npm tarball's sha512 matched the registry's `dist.integrity`.
 
   Both `deno.json` files map `libopenmpt` to this copy. Nothing under Deno
   imports it (only the page does, once it finds a tracker file), so the server
-  image, which has no `static/vendor/`, doesn't need it.
+  image, which has no `web/static/vendor/`, doesn't need it.
 
 ## SHA-256
 

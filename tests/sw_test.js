@@ -6,7 +6,9 @@
 import { MUSIC_HANDLERS } from "../src/platform/browser/cd_audio.ts";
 import { PAK_BASE_URL, PAK_ENGINE_URL } from "../src/platform/pak_prefetch.ts";
 
-const SW_SOURCE = await Deno.readTextFile(new URL("../sw.js", import.meta.url));
+const SW_SOURCE = await Deno.readTextFile(
+  new URL("../web/sw.js", import.meta.url),
+);
 const ORIGIN = "https://play.example.test";
 const SCOPE = ORIGIN + "/game/";
 
@@ -196,7 +198,7 @@ function navigation(url) {
 const FILES = {
   "/game/": "<html>shell</html>",
   "/game/index.html": "<html>shell</html>",
-  "/game/main.js": "main",
+  "/game/src/app/main.ts": "main",
   "/game/manifest.webmanifest": "{}",
   "/game/static/pak0.pak": "PACK-from-an-old-deploy",
   "/game/src/host.js": "host",
@@ -340,8 +342,8 @@ Deno.test("sw: install precaches the shell but no pak, and an offline launch sti
     fail("offline navigation");
   }
 
-  const main = await w.fetch(new Request(SCOPE + "main.js"));
-  if (await main.text() !== "main") fail("offline main.js");
+  const main = await w.fetch(new Request(SCOPE + "src/app/main.ts"));
+  if (await main.text() !== "main") fail("offline src/app/main.ts");
 
   const unknown = await w.fetch(new Request(SCOPE + "src/never_loaded.js"));
   if (unknown.status !== 404) {
@@ -425,7 +427,9 @@ Deno.test("sw: this origin's code revalidates the HTTP cache; other fetches keep
 
   await w.lifecycle("install");
   let seen = modes();
-  for (const path of ["", "index.html", "main.js", "manifest.webmanifest"]) {
+  for (
+    const path of ["", "index.html", "src/app/main.ts", "manifest.webmanifest"]
+  ) {
     expect(seen, SCOPE + path, "no-cache");
   }
 
@@ -774,8 +778,8 @@ Deno.test("sw: ?sw=off unregisters and leaves requests to the network", async ()
   if (!w.self.registration.unregistered) fail("not unregistered");
   // the page it opens is still controlled until it closes: its scripts and
   // later navigations come from the network, not a cache that may be broken
-  if (await w.fetch(new Request(SCOPE + "main.js")) !== null) {
-    fail("main.js answered after ?sw=off");
+  if (await w.fetch(new Request(SCOPE + "src/app/main.ts")) !== null) {
+    fail("src/app/main.ts answered after ?sw=off");
   }
   if (await w.fetch(navigation(SCOPE)) !== null) {
     fail("navigation answered after ?sw=off");

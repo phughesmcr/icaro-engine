@@ -160,8 +160,10 @@ export async function startServer(
       "--logLevel",
       "warn",
     ]);
+    // what Vite doesn't build, from web/ (cloudflare/client/build.js copies
+    // the same)
     for (const name of ["static", "manifest.webmanifest", "sw.js"]) {
-      symlinkSync(ROOT + name, join(outDir, name));
+      symlinkSync(ROOT + "web/" + name, join(outDir, name));
     }
     SERVER.mode = "prod";
     SERVER.outDir = outDir;
@@ -244,7 +246,7 @@ export async function startBuiltServer() {
     ROOT + "node_modules/vite/bin/vite.js",
     "preview",
     "--outDir",
-    "cloudflare/client/dist",
+    ROOT + "cloudflare/client/dist",
     "--host",
     HOST,
     "--port",
@@ -600,7 +602,7 @@ export async function openGame(page, query, timeout) {
 /**
  * Waits until the client is fully signed on to `map` (what the agent API
  * calls ready: src/games/quake/agent.ts Agent_Ready) and the renderer has
- * drawn frames since. src/app/engine_start.js (the engine half of main.js)
+ * drawn frames since. src/app/engine_start.js (the engine half of src/app/main.ts)
  * exposes cls, cl, sv, scene and renderer on window for debugging;
  * renderer.info counts the frames three.js has rendered.
  */

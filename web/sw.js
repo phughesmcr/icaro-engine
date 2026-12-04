@@ -1,6 +1,6 @@
 // Icaro Engine service worker: offline play and instant repeat launches
 // (docs/mobile-roadmap.md, item 9). Web-only addition with no Quake
-// equivalent. main.js registers it.
+// equivalent. src/app/main.ts registers it.
 //
 // What it caches, and how:
 // - Music in static/music/ (a player's own static/music/trackNN.<ext>, in any
@@ -41,7 +41,7 @@
 //   build id into CACHE_NAME, so stale hashed chunks from older deploys are
 //   purged automatically on activate while repeat visits load instantly with
 //   zero network round-trips.
-// - Everything else on this origin (index.html, main.js, src/, icons, loose
+// - Everything else on this origin (index.html, src/, icons, loose
 //   maps): network first, so a deploy reaches players on their next online
 //   launch and every module of one load comes from the same version. A
 //   successful response is copied into the cache; offline, the cached copy is
@@ -69,7 +69,7 @@
 // after the launcher is drawn, unless the browser asks to save data; every
 // other one only after a person acts). The first page load runs before
 // this worker controls it, so once the page has loaded it posts the URLs it
-// fetched (main.js, src/*.js, three's files) and the worker caches those
+// fetched (src/app/main.ts, src/*, three's files) and the worker caches those
 // too, music last. No file list is kept here, so new modules need no change to
 // this file.
 //
@@ -91,13 +91,13 @@ const BASE_PAK = "static/icaro/id1/pak0.pak";
 // and its engine pak (tools/base/engine_pak.js ENGINE_PAK_PATH), kept with it
 const ENGINE_PAK = "static/icaro/engine.pak";
 
-// A built client (cloudflare/client/build.js) replaces "main.js" here with
+// A built client (cloudflare/client/build.js) replaces "src/app/main.ts" here with
 // Vite's content-hashed entry and preloaded assets from dist/index.html, and
 // appends a build id to CACHE_NAME so older deploy caches purge on activate.
 const SHELL = [
   "./",
   "index.html",
-  "main.js",
+  "src/app/main.ts",
   "manifest.webmanifest",
   "static/icon.svg",
   "static/icon.png",
@@ -675,8 +675,8 @@ self.addEventListener("activate", (event) => {
   })());
 });
 
-// ?sw=off on a navigation turns the worker off here as well as in main.js:
-// a broken cached shell or main.js could otherwise keep the way out from
+// ?sw=off on a navigation turns the worker off here as well as in src/app/main.ts:
+// a broken cached shell or entry module could otherwise keep the way out from
 // running. The worker unregisters and leaves the requests it sees after that
 // to the network (until the browser stops it: a restarted worker has
 // forgotten, but is gone once the page closes); its caches stay, for a later

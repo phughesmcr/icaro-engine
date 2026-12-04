@@ -13,7 +13,9 @@ export interface PWALaunchParams {
 export interface PWALaunchWindow {
   location: { href: string; assign(url: string): void };
   performance?: {
-    getEntriesByType(type: string): { type?: string }[];
+    // PerformanceNavigationTiming entries have a type; the DOM types say
+    // PerformanceEntry, which doesn't
+    getEntriesByType(type: string): ArrayLike<object>;
   };
   launchQueue?: {
     setConsumer?: (consumer: (params: PWALaunchParams) => void) => void;
@@ -70,8 +72,10 @@ export function PWA_InitLaunchQueue(
 
   // A reloaded page may be handed the launch it already acted on (unverified),
   // so its first one is ignored too. If it was a new tap, the next one works.
-  const reloaded = win.performance?.getEntriesByType("navigation")[0]?.type ===
-    "reload";
+  const nav = win.performance?.getEntriesByType("navigation")[0] as
+    | { type?: string }
+    | undefined;
+  const reloaded = nav?.type === "reload";
 
   let first = true;
   win.launchQueue.setConsumer((params: PWALaunchParams): void => {

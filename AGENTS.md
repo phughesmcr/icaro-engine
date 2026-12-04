@@ -47,7 +47,7 @@ Icaro Engine is a web-native, general-purpose indie game engine based on modern 
 - Comments: `/** */` for declarations; `//` for notes/deviations. No `====` banners or blank `//` padding lines.
 - **Golden Rule #2**: explicit null checks (`x !== null`), not falsy checks.
 - **Golden Rule #4**: no allocations in per-frame/per-call hot paths; pre-allocate module-level scratch buffers.
-- Prefer established GPL-2.0-compatible libraries (pinned in `deno.lock` or versioned CDN URL or `static/vendor/` copy with SRI, listed in `THIRD_PARTY.md`). Relative imports with `.js`/`.ts`.
+- Prefer established GPL-2.0-compatible libraries (pinned in `deno.lock` or versioned CDN URL or `web/static/vendor/` copy with SRI, listed in `THIRD_PARTY.md`). Relative imports with `.js`/`.ts`.
 - **Tests**: `Deno.test` with the asserts in `tests/support/assert.js` (plain `Error`s, no framework); shared helpers and fakes go in `tests/support/`, data in `tests/fixtures/`; restore cvars in `finally`. A test goes in the test file of the module it covers (`tests/<module>_test.js`), not a new file per fix or PR. Start a file only for a module that has none, or when the test needs module state set up unlike the rest of that file (each file gets fresh modules). Name tests by behaviour, without review IDs.
 - **Module-export globals**: write via owning `set_*` setters; check for duplicated copies across files (e.g. `host_frametime` in `host.ts` and `sv_phys.ts`) and duplicated state (`glquake.ts` vs `gl_rmain.ts`).
 - **Import cycles**: top-level `new Class()` across cycles throws TDZ errors; use hoisted functions or lazy init.

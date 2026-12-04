@@ -1,5 +1,5 @@
-// The engine half of the browser entry point (main.js): everything that runs
-// once a person has passed the intro page. main.js starts loading this module
+// The engine half of the browser entry point (main.ts): everything that runs
+// once a person has passed the intro page. main.ts starts loading this module
 // as soon as the page does, but awaits it only after Intro_Gate, so the intro
 // page is drawn without waiting for the engine, three.js and the game modules
 // to download, parse and run. Equivalent to the rest of
@@ -259,7 +259,7 @@ function Agent_ExposeAPI() {
 }
 
 /**
- * Starts the engine. main.js has parsed the URL, run the desktop bridge and
+ * Starts the engine. main.ts has parsed the URL, run the desktop bridge and
  * waited for the intro page; this loads the paks, starts the host and the
  * frame loop.
  * - desktop: what Desktop_Init returned (null in a standard browser tab)
@@ -405,7 +405,7 @@ export async function Engine_Start(
   });
 
   // `game <dir>` reloads the page (host_cmd.ts Host_Game_f). Not on desktop:
-  // its command line, not the URL, picks the game (main.js).
+  // its command line, not the URL, picks the game (main.ts).
   if (desktop === null) {
     Host_SetGameSwitcher((dir) => {
       location.assign(URLCfg_GameSwitchSearch(location.search, base, dir));

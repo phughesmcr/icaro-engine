@@ -3,14 +3,14 @@
 //
 // Keeps a room hosted in this browser (net_rtclobby.ts) running while its
 // tab is hidden, or shown but starved of animation frames. The frame loop is
-// requestAnimationFrame (main.js), which stops in a hidden tab, so the
+// requestAnimationFrame (src/app/main.ts), which stops in a hidden tab, so the
 // listen server stops and every joiner sees a frozen game. Measured in
 // desktop Chrome 158 with the tab behind another tab
 // (docs/design/browser-hosted-rooms.md, "Hidden host"): a hidden page's own
 // setInterval( 50 ) runs once a second, while a dedicated Worker's runs
 // every 50 ms and its messages reach the page at once. So while the host is
 // hidden a Worker (host_tick_worker.js) ticks at sys_ticrate's 20 Hz, as the
-// dedicated server does, and each tick runs main.js's frame function, the
+// dedicated server does, and each tick runs src/app/main.ts's frame function, the
 // same one the animation loop runs, with one clock between them.
 //
 // A browser can also all but stop requestAnimationFrame while the page still
@@ -99,11 +99,11 @@ export const HOSTHIDDEN_AWAY_MESSAGE =
 /** What the joiners are told when it is shown again. */
 export const HOSTHIDDEN_BACK_MESSAGE = "The host's game is back\n";
 
-/** The ticker that backs up main.js's animation loop (HostHidden_ChooseDriver). */
+/** The ticker that backs up src/app/main.ts's animation loop (HostHidden_ChooseDriver). */
 export type HostHiddenDriver = "raf" | "worker" | "timer";
 
 /**
- * main.js's frame function: timestamp in ms on performance.now()'s clock;
+ * src/app/main.ts's frame function: timestamp in ms on performance.now()'s clock;
  * false when it ran no frame.
  */
 export type HostHiddenFrame = (timestamp: number) => boolean;
@@ -128,7 +128,7 @@ export interface HostStall_t {
 }
 
 /**
- * Which ticker backs up main.js's animation loop: "raf" (none: the loop is on
+ * Which ticker backs up src/app/main.ts's animation loop: "raf" (none: the loop is on
  * its own), "worker" (host_tick_worker.js) or "timer" (the page's own
  * setTimeout, which a hidden page runs at most once a second). Only a page
  * that hosts a room needs one.
@@ -248,7 +248,7 @@ export function HostHidden_ReturnMessage(
   return line + "\n";
 }
 
-let hosthidden_frame: HostHiddenFrame | null = null; // main.js's frame function
+let hosthidden_frame: HostHiddenFrame | null = null; // src/app/main.ts's frame function
 let hosthidden_hosting = false;
 let hosthidden_hidden = false;
 let hosthidden_driver: HostHiddenDriver = "raf";
@@ -269,7 +269,7 @@ function _HostHidden_LoopFrame(timestamp: number): boolean {
 }
 
 /**
- * main.js: frame( timestamp ) is the animation loop's body, with timestamps
+ * src/app/main.ts: frame( timestamp ) is the animation loop's body, with timestamps
  * on performance.now()'s clock. Returns the function to give that loop, so
  * its frames can be told from the ticker's. Safe to call more than once.
  */

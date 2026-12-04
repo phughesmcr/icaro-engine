@@ -277,7 +277,7 @@ function Host_InitLocal(game: GameModule): void {
 /**
  * Mirrors WinQuake/host.c Host_FindMaxClients, without -dedicated: the
  * dedicated room is server/game_server.ts, which never runs Host_Init. In the
- * browser, main.js passes -listen from ?listen=N.
+ * browser, src/app/main.ts passes -listen from ?listen=N.
  */
 export function Host_FindMaxClients() {
   svs.maxclients = 1;
@@ -853,7 +853,7 @@ function _Host_Frame_Internal(time: number): void {
   // process console commands
   Cbuf_Execute();
 
-  // Web-only: once quake.rc and the saved config have run (main.js: a URL's
+  // Web-only: once quake.rc and the saved config have run (src/app/main.ts: a URL's
   // ?cfg. settings go on top of them)
   if (host_configdone !== null && Cbuf_IsEmpty()) {
     const callback = host_configdone;

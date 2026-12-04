@@ -958,7 +958,7 @@ try {
 const report = {
   startedAt,
   commit: git("rev-parse", "HEAD"),
-  dirty: (git("status", "--porcelain", "--", "src", "main.js") ?? "") !== "",
+  dirty: (git("status", "--porcelain", "--", "src", "web") ?? "") !== "",
   browser: `${browser.browserType().name()} ${browser.version()}`,
   machine: {
     platform: `${platform()} ${release()}`,

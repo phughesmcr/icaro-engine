@@ -3,7 +3,7 @@
 Status (checked at `dev` `3603119`, 2026-11-27): built.
 `src/platform/browser/intro.ts` (the launcher),
 `src/platform/browser/librequake.js` (download, check, unpack) and the hooks in
-`main.js`, `src/platform/browser/userdata.js`, `src/core/pak.js`,
+`src/app/main.ts`, `src/platform/browser/userdata.js`, `src/core/pak.js`,
 `src/platform/browser/cd_audio.js` and `sw.js`. The release zips are served from
 R2 by `cloudflare/librequake/` (see Hosting). The maintainer reports the live
 site deployed and verified; on 2026-11-27 a range request for `full.zip` on
@@ -23,7 +23,7 @@ instead; the site serves no id pak.
 
 ## The launcher and the gate
 
-`main.js` waits on `Intro_Gate` before it loads any game data. Once the launcher
+`src/app/main.ts` waits on `Intro_Gate` before it loads any game data. Once the launcher
 is painted, the page fetches Icaro's own paks: the engine pak
 (`static/icaro/engine.pak`), and the base pak (`static/icaro/id1/pak0.pak`) when
 the base's Play is on the page. It fetches neither when the browser reports
@@ -228,7 +228,7 @@ unpacks it into `~/.quake/librequake/id1/` for the tests and servers
 ## Content Security Policy
 
 Since (checked at `dev` `409254d`, 2026-11-28): zip.js is vendored in
-`static/vendor/` (#332), with its `zip-module.wasm`, which it fetches when the
+`web/static/vendor/` (#332), with its `zip-module.wasm`, which it fetches when the
 browser can't inflate natively, and #334 removed jsDelivr from `script-src`.
 Both load from this origin. #332 read CRC-checked entries from a local
 `lite.zip`, natively and through the wasm, in the desktop app's browser pane on

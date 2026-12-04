@@ -1,8 +1,9 @@
 // Builds dist/ for the icaro-client Worker (README.md): the browser client's
 // files from an allowlist, never the working tree as a whole. Vite 8
-// (Rolldown) bundles main.js, src/ (including Workers), and static/vendor/
-// into content-hashed assets under dist/assets/ and strips the dev-only import
-// map from dist/index.html.
+// (Rolldown) bundles src/ (the entry src/app/main.ts and its Workers) and
+// web/static/vendor/ into content-hashed assets under dist/assets/ and strips
+// the dev-only import map from dist/index.html. The rest of web/ is copied to
+// dist/ as it is laid out there (web/sw.js to dist/sw.js).
 //
 //   deno task client-build [--allow-dirty]
 //
@@ -33,22 +34,32 @@ import {
   LauncherArt_Paths,
 } from "../../tools/base/launcher_art.js";
 
-/** Files the build needs: the root files the page loads, and static/llms.txt. */
+/**
+ * The folder that holds what the site serves at its root: a file at
+ * web/<path> lands at dist/<path> (Client_DistPath).
+ */
+export const CLIENT_WEB = "web/";
+
+/** Files the build needs: the files the page loads, and web/static/llms.txt. */
 export const CLIENT_FILES = [
-  "index.html",
-  "main.js",
-  "sw.js",
-  "manifest.webmanifest",
+  "web/index.html",
+  "src/app/main.ts",
+  "web/sw.js",
+  "web/manifest.webmanifest",
   "LICENSE",
   // index.html links it (the play surface, for agents): a build without it fails
-  "static/llms.txt",
+  "web/static/llms.txt",
 ];
 
 /** Folders whose tracked files are copied whole or consumed by Vite. */
-export const CLIENT_DIRS = ["src/", "static/"];
+export const CLIENT_DIRS = ["src/", "web/static/"];
 
-/** The engine's entry point. */
-export const CLIENT_BUNDLE = "main.js";
+/**
+ * The engine's entry point: its repository path, and the URL sw.js's SHELL
+ * names it by before a build replaces it (web/index.html loads it as
+ * ../src/app/main.ts, which the dev server serves at /src/app/main.ts).
+ */
+export const CLIENT_BUNDLE = "src/app/main.ts";
 
 /** The .paks dist/ may hold, built here from base/, never copied. */
 export const CLIENT_BASE_PAK = "static/" + BASE_PAK_PATH;
@@ -90,6 +101,11 @@ const SECRET_FILE = /\.(pem|key|crt)$/i;
 const ENV_FILE = /^(\.env(\..*)?|\.dev\.vars)$/;
 const VITE_ASSET = /^assets\/[^/]+\.(js|js\.map|css|css\.map|wasm)$/;
 const CACHE_NAME_RE = /(const CACHE_NAME = "icaro-v\d+)(";)/;
+
+/** The path in dist/ (and on the site) of a selected repository file. */
+export function Client_DistPath(path) {
+  return path.startsWith(CLIENT_WEB) ? path.slice(CLIENT_WEB.length) : path;
+}
 
 /** Whether a repository path is on the allowlist (before the deny check). */
 export function Client_Allowed(path) {
@@ -201,8 +217,8 @@ export async function Client_Art(tracked, read) {
  * rather than copied raw into dist/.
  */
 export function Client_IsBundleInput(path) {
-  return path === CLIENT_BUNDLE || path === "index.html" ||
-    path.startsWith("src/") || path.startsWith("static/vendor/");
+  return path === CLIENT_BUNDLE || path === CLIENT_WEB + "index.html" ||
+    path.startsWith("src/") || path.startsWith(CLIENT_WEB + "static/vendor/");
 }
 
 /** Whether a path emitted by Vite is allowed in dist/. */
@@ -290,7 +306,7 @@ function replaceOnce(text, find, replacement, what) {
 }
 
 /**
- * sw.js updated for a production build: replaces "main.js" in SHELL with the
+ * sw.js updated for a production build: replaces CLIENT_BUNDLE in SHELL with the
  * content-hashed entry/preload assets, and appends buildId to CACHE_NAME so
  * stale deploy caches are purged automatically on activate.
  */
@@ -528,7 +544,7 @@ async function main() {
   const copies = files.filter((path) => Client_IsBundleInput(path) === false);
   for (const path of copies) {
     const from = new URL(path, root);
-    const to = new URL(path, dist);
+    const to = new URL(Client_DistPath(path), dist);
     await Deno.mkdir(new URL(".", to), { recursive: true });
     try {
       await Deno.copyFile(from, to);
@@ -607,7 +623,7 @@ async function main() {
 
   // Check what actually landed in dist/, not just what was meant to
   const expected = [
-    ...copies,
+    ...copies.map(Client_DistPath),
     ...viteFiles,
     CLIENT_HEADERS_FILE,
     ...CLIENT_PAKS,

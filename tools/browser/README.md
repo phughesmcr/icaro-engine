@@ -240,7 +240,7 @@ Read the values with these caveats:
 `deno task perf --prod` (or `PERF_MODE=prod`) runs `vite build` into a new
 folder in the system temp directory (`--outDir`, `--sourcemap false`; the build
 options are on the command line, so `vite.config.ts` is read as it is), links
-`static/`, `manifest.webmanifest` and `sw.js` into it (the page loads them by
+`web/`'s `static/`, `manifest.webmanifest` and `sw.js` into it (the page loads them by
 URL; the Worker's build copies them, `cloudflare/client/build.js`), and serves
 it with `vite preview` on a free port. The folder is removed when the run ends.
 `ICARO_URL` overrides this: the harness then tests that server, whatever it
@@ -252,7 +252,7 @@ time (`server.buildMs`).
 
 `tools/browser/out/perf-<time>.json`, or `PERF_OUT` (absolute or relative to the
 working directory; the folder is created). A report has `startedAt`, `commit`,
-`dirty` (local changes in `src/` or `main.js`), `content` (the base and game),
+`dirty` (local changes in `src/` or `src/app/main.ts`), `content` (the base and game),
 `browser`, `machine`, `server`, `method` (what each field means), `profiles` and
 `results`: one per profile, backend and path. Each result has:
 
