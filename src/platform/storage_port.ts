@@ -373,10 +373,6 @@ export function URLCfg_RegisterMenuPages(
   }
 }
 
-export function URLCfg_GetMenuPages(): readonly URLCfgMenuPage[] | null {
-  return _urlMenuPages;
-}
-
 export function URLCfg_OnMenuPages(
   listener: (pages: readonly URLCfgMenuPage[]) => void,
 ): void {

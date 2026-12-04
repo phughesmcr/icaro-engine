@@ -2218,11 +2218,6 @@ function IN_XR_Move(cmd: MoveCmd): void {
   }
 }
 
-/** Helper for browser-specific pointer lock state check */
-export function IN_IsPointerLocked(): boolean {
-  return pointerLocked;
-}
-
 /**
  * Request pointer lock from a user gesture context (e.g. menu selection).
  * Only applies with mouse controls; touch mode uses fullscreen instead.

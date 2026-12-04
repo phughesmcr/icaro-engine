@@ -261,8 +261,3 @@ export function WorldArrays_Reset(): void {
   _open.clear();
   _refs.clear();
 }
-
-/** The classes built so far, for tests and the census. */
-export function WorldArrays_Classes(): readonly WorldTextureClass[] {
-  return _classes;
-}
