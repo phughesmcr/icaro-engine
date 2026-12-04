@@ -250,6 +250,41 @@ Deno.test({
   },
 });
 
+// id-style QuakeC renames doors, secret ones too, and lifts as they spawn
+Deno.test({
+  name: "agent map: renamed doors and lifts are listed and drawn",
+  ...ENGINE_TEST,
+  fn: async () => {
+    // lq_e3m1 starts the player among doors, with a lift down the way
+    await call("start", { map: "lq_e3m1", skill: 1, seed: 1 });
+    await call("step", { tics: 16 }); // the entities arrive
+    const kinds = Agent_Entities(200).map((e) => e.kind);
+    assert(kinds.includes("door"), "no door in " + kinds);
+    assert(kinds.includes("lift"), "no lift in " + kinds);
+    const truth = Agent_Map(MAP_MAX_SIZE).rows.join("\n");
+    assert(truth.includes("D"), "D with truth:\n" + truth);
+    const blind = Agent_Map(MAP_MAX_SIZE, false).rows.join("\n");
+    assert(!blind.includes("D"), "D without truth:\n" + blind);
+  },
+});
+
+Deno.test({
+  name: "agent map: a renamed secret door is listed as one and stays a wall",
+  ...ENGINE_TEST,
+  fn: async () => {
+    // lq_e4m1 starts beside two secret doors, with no other door in reach of
+    // the map
+    await call("start", { map: "lq_e4m1", skill: 1, seed: 1 });
+    await call("step", { tics: 16 }); // the entities arrive
+    const near = Agent_Entities(200).filter((e) => e.dist < 200);
+    const kinds = near.map((e) => e.kind);
+    assert(kinds.filter((k) => k === "secret_door").length === 2, "" + kinds);
+    assert(!kinds.includes("door"), "" + kinds);
+    const text = Agent_Map(MAP_MAX_SIZE).rows.join("\n");
+    assert(!text.includes("D"), "a secret door drawn:\n" + text);
+  },
+});
+
 Deno.test({
   name: "agent map: the start platform, a drop beside it, nothing behind",
   ...ENGINE_TEST,
