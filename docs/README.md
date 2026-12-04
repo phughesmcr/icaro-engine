@@ -81,9 +81,9 @@ numbers quoted with them weren't rechecked, except where a doc says so.
   introspection, security rules, and the maintainer's decisions. Not built.
 - `csqc-design-2026-12.md`: design for a HUD-only CSQC (Phase 7, step 7.9): a
   second progs beside the server's, the builtins, what a remote server can reach
-  through it, custom stats, and the cut of step 7.10. Parts a to d of 7.10
-  (shared builtins, the second VM, custom stats, the 2D draw functions) are
-  built; the HUD is not.
+  through it, custom stats, and the cut of step 7.10. Parts a to e of 7.10
+  (shared builtins, the second VM, custom stats, the 2D draw functions, the HUD)
+  are built; loose files (f) and Arcane Dimensions' extras (g) are not.
 - `perf-baseline-2026-12.md`: low-end performance measured on `dev` `d92d4b9`
   (frame time on `lq_e1m1`, `lqdm2` and `lqdm4`, both backends, both profiles;
   where the time goes; bench checksums; the harness's limits) and the raw data

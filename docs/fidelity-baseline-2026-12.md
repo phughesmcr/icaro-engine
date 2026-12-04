@@ -86,8 +86,9 @@ or mods use; **Low** is narrow or cosmetic.
   here.
 - Reference: Ironwail `host.c` `CL_LoadCSProgs`, `pr_cmds.c`, `sbar.c`.
   QuakeSpasm has no CSQC, so Icaro matches it today.
-- **Partly addressed (#502):** custom stats are sent to clients; no client
-  program draws them yet.
+- **Partly addressed (#502, #510):** custom stats are sent to clients (#502),
+  and the HUD set is built (7.10 e, #510). Copper and Arcane Dimensions still
+  wait for parts f and g.
 
 ### F3. The server never sends `U_LERPFINISH` (Medium)
 
@@ -99,8 +100,8 @@ or mods use; **Low** is narrow or cosmetic.
   no place there: it needs an Icaro extension, client and server together.
 - Reference: QuakeSpasm and Ironwail `sv_phys.c` `SV_Physics`
   (`ent->sendinterval`), `sv_main.c` `SV_WriteEntitiesToClient`.
-- **Addressed for `PROTOCOL_ICARO` (#469).** The view weapon still doesn't take
-  the player's `lerpfinish` (QuakeSpasm `view.c` `V_CalcRefdef`).
+- **Addressed for `PROTOCOL_ICARO` (#469).** The view weapon takes the player's
+  `lerpfinish` too (#507; QuakeSpasm `view.c` `V_CalcRefdef`).
 
 ### F4. Lightstyles are not interpolated (Medium)
 
@@ -233,7 +234,7 @@ or mods use; **Low** is narrow or cosmetic.
 - Done since: `snd_waterfx` (#466), `sv_autoload`, `sv_autosave` and
   `sv_autosave_interval` (#467), `r_flatlightstyles` and `r_lerplightstyles`
   (#471), `freelook`, `zoom_fov` and `zoom_speed` (#476), `external_ents` and
-  `external_vis` (#477).
+  `external_vis` (#477), `cl_nocsqc` (#510).
 - Not meaningful on the web: `gl_compress_textures`, `gl_lodbias`, `gl_zfix`,
   `r_simd`, mixer rate cvars, `vid_*`, `joy_*`.
 
