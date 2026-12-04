@@ -229,10 +229,10 @@ fixed tool will (#462, #466, #485).
   is local only; CI uses the base and LibreQuake.
 - **bench A/B** (`deno task bench-ab <bench> --ref <commit>`): alternate the two
   trees, report medians, spread and whether checksums match.
-- **ref** (`deno task ref <name>`): whether a cvar, command or builtin exists in
-  id's Quake, QuakeSpasm, Ironwail and Icaro, its default and `file:line`. It
-  reads pinned commits with `git grep` from bare clones in a cache outside the
-  repo, never a shared working checkout.
+- **ref** (`deno task ref <name>`): whether a function, cvar, command or builtin
+  exists in id's Quake, QuakeSpasm, Ironwail and Icaro, a cvar's default and
+  `file:line`. It reads pinned commits with `git grep` from the
+  `quake-c-reference` skill's clones, never what they have checked out.
 - **MCP** (`server/dev_mcp.ts`, 8.11): `open`, `map`, `cmd`, `step`, `log`,
   `shot` and the dev modules, not `eval`. Separate from `agent_mcp.ts`, so a
   playing agent never sees write tools. It needs a row in

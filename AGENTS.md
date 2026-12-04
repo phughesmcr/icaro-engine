@@ -37,6 +37,8 @@ QuakeWorld-style client prediction.
 - `deno task dev-tour [maps]`: loads each map (or every one) of `--base` and
   `--game`, headless or `--browser`, and fails on errors
   (`tools/dev/README.md`).
+- `deno task ref <name>`: where a function, cvar, command or builtin is defined
+  in the pinned reference engines and in Icaro (`tools/dev/README.md`).
 - `deno task perf [--base <name>] [--game <dir>]`: browser frame times, on
   LibreQuake by default (`tools/browser/README.md`).
 - `deno task agent-mcp`: stdio MCP server over `server/headless_host.js`.
