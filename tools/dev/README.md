@@ -155,9 +155,155 @@ engine console from the moment `open` has the game up, so lines `Con_Printf`
 printed during startup are missing.
 
 `shot` first draws the screen without a tic, waiting out a level's pipeline
-warm-up, so the picture isn't the loading plaque. A relative name goes under
+warm-up, so the picture isn't the loading plaque. It draws through
+`src/app/dev/view.ts`, so a freeze holds ([Capture](#capture)); a `ref` or
+`checkout` from before that module gets a plain draw. A relative name goes under
 `tools/dev/out/` (gitignored) and may not leave it. `luminance` is the mean of
 the picture, 0 to 255. Never commit or publish a shot of registered content.
+
+## Capture
+
+`src/app/dev/view.ts` gives the same picture from the same build:
+
+| Call                                          | Does                                                          |
+| --------------------------------------------- | ------------------------------------------------------------- |
+| `dev("view", "set", { origin, angles, fov })` | Puts the player there in noclip and steps 8 or 10 tics        |
+| `dev("view", "freeze", { time, seed, hide })` | Seeds the random numbers, runs to `cl.time`, holds the clocks |
+| `dev("view", "draw")`                         | Draws without a tic, frozen if frozen; returns the view drawn |
+| `dev("view", "thaw")`                         | Releases the clocks and random numbers                        |
+
+```js
+await s.map("lq_e1m2");
+await s.dev("view", "set", { origin: [128, -391, -160], angles: [0, 90, 0] });
+await s.dev("view", "freeze", { time: 8 });
+await s.shot("water.png");
+```
+
+`set` takes the player's origin, as `setpos` does, and answers
+`{ origin, angles, fov, eye, contents }` (`contents` -3 is water), throwing if
+the view isn't where it was asked. At least one of the three is given.
+
+`freeze` seeds `Sys_Random` and swaps `Math.random` for a seeded one (`seed`,
+default 1; each freeze in a session takes a new `Math.random` stream, as
+three.js makes its cache keys from it), removes the particles, sets every
+entity's `syncbase` to 0 and then runs the game until `cl.time` is `time` (at
+most a minute on; left out, the game stays where it is). Give a `time` to
+compare two sessions: it lands on the same tic however long the level took to
+load, and particles and effects from the run are the same ones. Monsters keep
+what they did during the load, so where they are in view set
+`sv_freezenonclients 1`, or `nomonsters 1` before `map`. `hide` (default `true`)
+leaves out the view weapon, notify lines and FPS counter; the HUD stays.
+
+While frozen, a draw sees `realtime` equal to `cl.time` (so the underwater warp
+stops with the game), no frame time and `gl_clear 1` (else a pixel the world
+doesn't cover keeps and blends earlier frames); all are put back after it.
+three.js keeps a clock of its own, which only its `time` and `deltaTime` nodes
+read, and the engine uses neither. `set`, `freeze` and a frozen draw (so `shot`
+too) refuse a guest or a remote server ([Writes](#writes)). `thaw` always works;
+it leaves the view, the particles and `syncbase` as they are.
+
+### Noise floor
+
+**0: every pixel identical**, at a spawn and underwater (LibreQuake `lq_e1m2`,
+1280x720), on WebGPU and on WebGL2. Measured 2026-12-04 in headless Chromium 159
+on an Apple M4 Pro (ANGLE Metal), with the script below: four fresh sessions
+(two of them 30 tics further on before the freeze, as a slower load leaves one),
+two shots of each view in each, every pair of the eight compared (share of
+pixels that differ and that differ by more than 2 levels in a channel, mean and
+maximum difference, all 0). `start`'s spawn was also byte-identical in three
+sessions on both renderers. Without `gl_clear 1` the underwater view differed by
+up to 9 levels in 0.007% of pixels. The floor holds on one machine and browser:
+measure again on another before relying on it.
+
+```bash
+deno task dev-run --backend browser --renderer webgl "$TMPDIR/floor.js"
+```
+
+```js
+// $TMPDIR/floor.js
+import { readFile } from "node:fs/promises";
+import { Buffer } from "node:buffer";
+
+const SESSIONS = 4;
+const UNDERWATER = { origin: [128, -391, -160], angles: [0, 90, 0] };
+
+// in the page: decodes both PNGs and compares them pixel by pixel
+const diff = async (_load, [a, b]) => {
+  const pixels = async (base64) => {
+    const blob = await (await fetch("data:image/png;base64," + base64)).blob();
+    const image = await createImageBitmap(blob);
+    const canvas = new OffscreenCanvas(image.width, image.height);
+    const context = canvas.getContext("2d");
+    context.drawImage(image, 0, 0);
+    return context.getImageData(0, 0, image.width, image.height).data;
+  };
+  const [x, y] = [await pixels(a), await pixels(b)];
+  let sum = 0, max = 0, any = 0, over2 = 0;
+  for (let i = 0; i < x.length; i += 4) {
+    let d = 0;
+    for (let c = 0; c < 3; c++) {
+      const e = Math.abs(x[i + c] - y[i + c]);
+      sum += e;
+      d = Math.max(d, e);
+    }
+    max = Math.max(max, d);
+    if (d > 0) any++;
+    if (d > 2) over2++;
+  }
+  const n = x.length / 4;
+  return {
+    mean: sum / (3 * n),
+    max,
+    any: 100 * any / n,
+    over2: 100 * over2 / n,
+  };
+};
+
+export default async function ({ open }) {
+  const shots = { spawn: [], water: [] };
+  const info = [];
+  let last = null;
+  for (let n = 0; n < SESSIONS; n++) {
+    const s = await open({ base: "librequake" });
+    await s.map("lq_e1m2");
+    if (n % 2 === 1) await s.step(30); // as a slower load would leave it
+    const spawn = await s.dev("view", "freeze", { time: 5 });
+    shots.spawn.push(await s.shot("floor-spawn-" + n + ".png"));
+    shots.spawn.push(await s.shot("floor-spawn-" + n + "-again.png"));
+    const view = await s.dev("view", "set", UNDERWATER);
+    const water = await s.dev("view", "freeze", { time: 8 });
+    shots.water.push(await s.shot("floor-water-" + n + ".png"));
+    shots.water.push(await s.shot("floor-water-" + n + "-again.png"));
+    info.push({
+      spawn: spawn.time,
+      water: water.time,
+      contents: view.contents,
+    });
+    const bad = (await s.log()).filter((e) =>
+      e.kind === "error" || e.kind === "gpu"
+    );
+    if (bad.length > 0) throw new Error(bad.map((e) => e.text).join("\n"));
+    if (last !== null) await last.close();
+    last = s;
+  }
+  const out = { info };
+  for (const [name, files] of Object.entries(shots)) {
+    const data = [];
+    for (const f of files) {
+      data.push(Buffer.from(await readFile(f)).toString("base64"));
+    }
+    const worst = { mean: 0, max: 0, any: 0, over2: 0 };
+    for (let i = 0; i < data.length; i++) {
+      for (let j = i + 1; j < data.length; j++) {
+        const d = await last.eval(diff, [data[i], data[j]]);
+        for (const k of Object.keys(worst)) worst[k] = Math.max(worst[k], d[k]);
+      }
+    }
+    out[name] = worst;
+  }
+  return out;
+}
+```
 
 ## Writes
 

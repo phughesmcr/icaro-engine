@@ -12,7 +12,7 @@
  */
 
 import { Console } from "node:console";
-import { realpathSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, resolve, sep } from "node:path";
 import process from "node:process";
@@ -164,6 +164,9 @@ let lib = null; // tools/browser/lib.js
 let browser = null;
 let page = null;
 let stop_server = null;
+// whether the tree being served has src/app/dev/view.ts: a ref from before it
+// still gets shot, with no freeze
+let has_view = false;
 let closing = false;
 
 function record(kind, text) {
@@ -295,6 +298,7 @@ async function open(options, dir) {
   }
   // Vite compares real paths (macOS's temporary folder is behind a link)
   root = realpathSync(root) + sep;
+  has_view = existsSync(join(root, "src/app/dev/view.ts"));
 
   lib = await import("../browser/lib.js");
   await lib.startServer({
@@ -451,23 +455,29 @@ async function evaluate([source, ...rest]) {
   return JSON.parse(json);
 }
 
-// Draws the screen as it stands now, without a tic. Lockstep's tics run in one
-// task, so a level's pipeline warm-up (gl_warmup.ts), which holds the loading
-// plaque over the view, may not have ended yet.
-async function redraw() {
+// Draws the screen as it stands now, without a tic, through view.ts so that a
+// freeze holds. Lockstep's tics run in one task, so a level's pipeline warm-up
+// (gl_warmup.ts), which holds the loading plaque over the view, may not have
+// ended yet.
+async function redraw(has_view) {
   const warmup = await import("/src/render/gl_warmup.ts");
   while (warmup.R_WarmupPending() === true) {
     await new Promise((done) => setTimeout(done, 20));
   }
-  const screen = await import("/src/core/client/gl_screen.ts");
   await new Promise((done) => requestAnimationFrame(done));
-  screen.SCR_UpdateScreen();
+  if (has_view === true) {
+    const view = await import("/src/app/dev/view.ts");
+    view.draw();
+  } else {
+    const screen = await import("/src/core/client/gl_screen.ts");
+    screen.SCR_UpdateScreen();
+  }
 }
 
 // PNG of the page: the game's view and its 2D overlay
 async function shot(file) {
   const path = Dev_ShotPath(file);
-  await page.evaluate(redraw);
+  await page.evaluate(redraw, has_view);
   const png = await page.screenshot({ type: "png" });
   await mkdir(dirname(path), { recursive: true });
   await writeFile(path, png);
