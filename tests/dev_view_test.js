@@ -1,0 +1,154 @@
+// src/app/dev/view.ts: the exact view and the freeze, through the session
+// runner (tools/dev/) on Icaro's base, each session in a child process. What
+// the pictures differ by is measured in a browser (tools/dev/README.md).
+
+import { assert, assertJson } from "./assert.js";
+import { dev_open } from "../tools/dev/session.ts";
+import { GD_BASE_MAPS } from "../server/game_data.js";
+
+async function assertRejects(promise, pattern, message) {
+  try {
+    await promise;
+  } catch (err) {
+    assert(
+      pattern.test(err.message),
+      `${message}: wrong error: ${err.message}`,
+    );
+    return;
+  }
+  throw new Error(message + ": did not reject");
+}
+
+const view = (s, fn, ...args) => s.dev("view", fn, ...args);
+
+/** What a freeze changes or a frozen draw substitutes */
+function state(s) {
+  return s.eval(async (load) => {
+    const { cl, cl_entities } = await load("src/core/client/client.ts");
+    const { host_timing } = await load("src/core/host_state.ts");
+    const { Cvar_VariableValue } = await load("src/core/cvar.ts");
+    const kept = (globalThis.__random ??= Math.random);
+    return {
+      time: cl.time,
+      oldtime: cl.oldtime,
+      realtime: host_timing.realtime,
+      frametime: host_timing.host_frametime,
+      cvars: ["gl_clear", "r_drawviewmodel", "con_notifytime", "scr_showfps"]
+        .map(Cvar_VariableValue),
+      syncbases: cl_entities.filter((e) => e.syncbase !== 0).length,
+      swapped: Math.random !== kept,
+    };
+  });
+}
+
+const random = (s) => s.eval(() => [Math.random(), Math.random()]);
+
+Deno.test("dev view: the player is put at an exact view", async () => {
+  const s = await dev_open({ base: "icaro" });
+  try {
+    await assertRejects(
+      view(s, "set", { fov: 90 }),
+      /view set refused: this process runs no server/,
+      "a view before a map",
+    );
+    await assertRejects(
+      view(s, "freeze", {}),
+      /view freeze refused: this process runs no server/,
+      "a freeze before a map",
+    );
+    await s.map(GD_BASE_MAPS.hub);
+    await s.step(8);
+    for (
+      const [arg, error] of [
+        [{}, /view set wants/],
+        [{ origin: [1, 2] }, /origin wants three numbers/],
+        [{ angles: [0, "north", 0] }, /angles wants three numbers/],
+        [{ fov: 200 }, /fov is from 10 to 170/],
+      ]
+    ) {
+      await assertRejects(view(s, "set", arg), error, JSON.stringify(arg));
+    }
+
+    const start = await view(s, "set", { fov: 90 });
+    const origin = [
+      start.origin[0] + 16,
+      start.origin[1],
+      start.origin[2] + 40,
+    ];
+    const at = await view(s, "set", { origin, angles: [20, 135, 0], fov: 100 });
+    assert(
+      at.origin.every((n, i) => Math.abs(n - origin[i]) <= 0.2),
+      "origin " + at.origin,
+    );
+    assertJson([at.angles, at.fov], [[20, 135, 0], 100], "angles and fov");
+    assertJson(at.eye[2] - at.origin[2], 22, "the eye above the origin");
+
+    // noclip with no velocity: it stays
+    await s.step(72);
+    assertJson((await view(s, "set", { fov: 100 })).origin, at.origin, "stays");
+    assertJson(await view(s, "draw"), null, "nothing renders headless");
+  } finally {
+    await s.close();
+  }
+});
+
+Deno.test("dev view: a freeze runs to a time with the same randoms", async () => {
+  const a = await dev_open({ base: "icaro" });
+  const b = await dev_open({ base: "icaro" });
+  try {
+    await a.map(GD_BASE_MAPS.hub);
+    await b.map(GD_BASE_MAPS.hub);
+    await b.step(30); // as a slower load would leave it
+    const before = await state(a);
+
+    await assertRejects(
+      view(a, "freeze", { time: before.time - 1 }),
+      /time is from cl\.time/,
+      "a time already past",
+    );
+    await assertRejects(
+      view(a, "freeze", { seed: 1.5 }),
+      /seed is a whole number/,
+      "a seed",
+    );
+    assertJson((await state(a)).swapped, false, "refused before any change");
+
+    const [one, two] = [
+      await view(a, "freeze", { time: 4 }),
+      await view(b, "freeze", { time: 4 }),
+    ];
+    assertJson(one.time, two.time, "the same tic");
+    assert(Math.abs(one.time - 4) <= 1 / 72, "at " + one.time);
+    assertJson(await random(a), await random(b), "the same randoms");
+
+    const frozen = await state(a);
+    assertJson([frozen.syncbases, frozen.swapped], [0, true], "frozen");
+    await view(a, "draw");
+    assertJson(await state(a), frozen, "a frozen draw puts everything back");
+
+    await a.step(8);
+    assert((await state(a)).time > one.time, "the game still runs");
+
+    await view(a, "thaw");
+    assertJson((await state(a)).swapped, false, "Math.random is back");
+
+    // a guest, as a hosted room has: active, and not on the loopback socket
+    await b.eval(async (load) => {
+      const { svs } = await load("src/core/server/server.ts");
+      svs.clients[1] ??= { ...svs.clients[0] };
+      svs.clients[1].active = true;
+      svs.clients[1].netconnection = null;
+    });
+    for (const [fn, arg] of [["set", { fov: 90 }], ["freeze", {}], ["draw"]]) {
+      await assertRejects(
+        view(b, fn, ...(arg === undefined ? [] : [arg])),
+        new RegExp(`view ${fn} refused: client 1 is not the loopback one`),
+        fn + " with a guest",
+      );
+    }
+    await view(b, "thaw");
+  } finally {
+    await a.close();
+    await b.close();
+  }
+});
