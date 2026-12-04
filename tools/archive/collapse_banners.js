@@ -1,8 +1,8 @@
 // Collapse the C-style comment banners (tier 2 of docs/archive/style-cleanup-plan.md).
 //
 // Usage, from the repository root:
-//   deno run --allow-read --allow-write --allow-run=git tools/collapse_banners.js [--dry] [<file>...]
-//   deno run --allow-read --allow-run=git tools/collapse_banners.js --verify <base-ref> [<file>...]
+//   deno run --allow-read --allow-write --allow-run=git tools/archive/collapse_banners.js [--dry] [<file>...]
+//   deno run --allow-read --allow-run=git tools/archive/collapse_banners.js --verify <base-ref> [<file>...]
 //
 // With no files it takes every tracked .js and .ts file that deno fmt
 // formats. Run deno fmt afterwards. Running it twice changes nothing.
@@ -366,7 +366,7 @@ async function defaultFiles(ref) {
     ["ls-tree", "-r", "--name-only", ref, "--", ...roots];
   return (await git(args)).split("\n").filter((f) =>
     /\.(js|ts)$/.test(f) && !f.startsWith("tests/fixtures/") &&
-    f !== "tools/collapse_banners.js"
+    f !== "tools/archive/collapse_banners.js"
   );
 }
 
@@ -374,7 +374,7 @@ async function main(args) {
   if (args[0] === "--verify") {
     if (args.length < 2) {
       console.error(
-        "usage: tools/collapse_banners.js --verify <base-ref> [<file>...]",
+        "usage: tools/archive/collapse_banners.js --verify <base-ref> [<file>...]",
       );
       return 2;
     }

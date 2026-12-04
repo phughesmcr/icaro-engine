@@ -25,12 +25,12 @@ It lists gaps only. It fixes nothing.
   and which file a name is mentioned in, weren't rechecked.
 - C: [id-Software/Quake](https://github.com/id-Software/Quake) `WinQuake/` at
   `bf4ac42`, the same tree `docs/archive/port-review.md` used.
-- Script: [`tools/port_inventory.py`](../../tools/port_inventory.py) (Python 3,
+- Script: [`tools/archive/port_inventory.py`](../../tools/archive/port_inventory.py) (Python 3,
   standard library only). To regenerate the raw tables:
 
   ```bash
-  python3 tools/port_inventory.py <path>/WinQuake . > inventory.tsv
-  python3 tools/port_inventory.py <path>/WinQuake . --platform > platform.tsv
+  python3 tools/archive/port_inventory.py <path>/WinQuake . > inventory.tsv
+  python3 tools/archive/port_inventory.py <path>/WinQuake . --platform > platform.tsv
   ```
 
 ## Method

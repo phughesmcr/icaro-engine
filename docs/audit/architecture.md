@@ -388,7 +388,7 @@ Beyond A2: `src/render/gl_warmup.js` and `gl_contextloss.js` have tests that
 stub the renderer; `docs/` holds nine status files that `AGENTS.md` itself calls
 snapshots (`port-review.md` alone is 800+ lines), a recurring merge-conflict
 source (#242 exists to refresh them). Move live status into a short generated
-table (`tools/port_inventory.py` already regenerates tables) and archive the
+table (`tools/archive/port_inventory.py` already regenerates tables) and archive the
 prose.
 
 The tool `tools/` set (not linted or run in CI) has bit-rot risk: `deno check`
