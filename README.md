@@ -64,6 +64,7 @@ with HTTP Range, so large paks load lazily. Pick content with `?base=`
 - `cloudflare/`: the client, lobby and LibreQuake Workers.
 - `desktop/`: the Electron app (`deno task desktop`).
 - `base/`: Icaro's own base content and QuakeC; `tools/base/` builds it.
+- `templates/game/`: a starter game directory to copy (`GAMEDEV.md`).
 - `tools/`: developer tools (`tools/dev/README.md`, `tools/browser/README.md`).
 - `tests/`: Deno tests for the engine's logic.
 - `docs/`: vision, plans, designs and audits ([docs/README.md](docs/README.md)).

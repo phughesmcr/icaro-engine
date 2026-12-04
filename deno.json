@@ -219,6 +219,10 @@
       "description": "PNG and WAV previews of the base, written into the given folder. Never commit them.",
       "command": "deno run --quiet --no-prompt --allow-read --allow-write tools/base/render.js"
     },
+    "pak": {
+      "description": "Pack a folder into a pak: deno task pak <folder> <out.pak>. Leaves out dot files and .pak files; refuses to write into the repository.",
+      "command": "deno run --quiet --no-prompt --allow-read --allow-write --allow-env=INIT_CWD tools/base/pak_folder.js"
+    },
     "fetch-data": {
       "description": "Fetch the pinned LibreQuake into the data folder.",
       "command": "deno run --quiet --no-prompt --allow-net=github.com,release-assets.githubusercontent.com --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE tools/fetch_data.js"

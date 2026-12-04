@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { dev_run, dev_script_path } from "../tools/dev/run.ts";
 import { dev_open } from "../tools/dev/session.ts";
 import { analyse } from "../tools/layer_graph.js";
+import { Pak_Write } from "../tools/base/pak.js";
 import { GD_BASE_MAPS, GD_MAPS } from "../server/game_data.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
@@ -340,6 +341,59 @@ Deno.test("deno task dev-run runs a script with its own permissions", async () =
     const decoder = new TextDecoder();
     assert(output.success, decoder.decode(output.stderr));
     assertJson(decoder.decode(output.stdout), "done\n", "its output");
+  });
+});
+
+Deno.test("dev-run: a game directory beside Icaro's base", async () => {
+  const task = JSON.parse(await Deno.readTextFile(ROOT + "deno.json"))
+    .tasks["dev-run"].command.split(" ");
+  // the data folder holds only the game: the base is the session's own build
+  const script = `export default async function ({ open }) {
+    let missing = "";
+    try {
+      await open({ base: "icaro", game: "nosuch" });
+    } catch (err) {
+      missing = err.message;
+    }
+    const s = await open({ base: "icaro", game: "mygame" });
+    await s.map("${GD_BASE_MAPS.hub}");
+    return {
+      missing,
+      said: await s.cmd("exec mygame.cfg"),
+      maps: await s.dev("files", "maps"),
+    };
+  }`;
+  await withScript(script, async (dir) => {
+    await Deno.mkdir(dir + "/data/icaro/mygame", { recursive: true });
+    const cfg = new TextEncoder().encode("echo from mygame\n");
+    await Deno.writeFile(
+      dir + "/data/icaro/mygame/pak0.pak",
+      Pak_Write([
+        { name: "mygame.cfg", data: cfg },
+        { name: "maps/mine.bsp", data: new Uint8Array(4) },
+      ]),
+    );
+    const output = await new Deno.Command(Deno.execPath(), {
+      args: [...task.slice(1), "script.js"],
+      cwd: ROOT,
+      env: { INIT_CWD: dir, ICARO_DATA: dir + "/data" },
+    }).output();
+    const decoder = new TextDecoder();
+    assert(output.success, decoder.decode(output.stderr));
+    const { missing, said, maps } = JSON.parse(
+      decoder.decode(output.stdout),
+    );
+    assert(
+      /icaro\/nosuch\/pak0\.pak not found/.test(missing),
+      "a missing game: " + missing,
+    );
+    assert(/^from mygame$/m.test(said), "the game's pak is mounted: " + said);
+    // the tour tours a game's own maps, the ones not in the base
+    assertJson(
+      maps.filter((m) => m.base === false).map((m) => m.name),
+      ["mine"],
+      "the game's maps",
+    );
   });
 });
 

@@ -82,8 +82,10 @@ git fetch upstream && git merge upstream/dev
 
 ## Make content
 
-None of these tools are in this repository; the user installs the ones they
-need.
+The map and QuakeC tools aren't in this repository; the user installs the ones
+they need. To start, copy [templates/game/](templates/game/README.md) to
+`games/<game>/` in the fork: a room map, a little QuakeC on top of `base/qc/`,
+and the commands that build, pack and open it.
 
 - **Maps**: an editor such as [TrenchBroom](https://trenchbroom.github.io/),
   compiled with [ericw-tools](https://github.com/ericwa/ericw-tools) (`qbsp`,
@@ -94,9 +96,13 @@ need.
   README); LibreQuake's QuakeC is a full game. `deno task base-qc` compiles
   only `base/qc/`; for a game directory, run FTEQCC on your own sources.
 - **Packing**: a game directory needs a `pak0.pak` (in the browser a game is
-  found by its `pak0.pak`, because HTTP can't list a folder). Use any Quake pak
-  tool. Loose files in the game directory, such as a map you're working on, are
-  found after the paks, so you needn't repack for every change; keep
+  found by its `pak0.pak`, because HTTP can't list a folder).
+  `deno task pak <folder> <out.pak>` packs every file under a folder, leaving
+  out dot files and `.pak` files, and refuses to write into the repository:
+  `deno task pak build <data>/icaro/<game>/pak0.pak`. Loose files in the game
+  directory, such as a map you're working on, are found after the paks, so you
+  needn't repack for every change; but a file in the pak hides a loose one of
+  the same name, so repack after rebuilding a file the pak holds. Keep
   `progs.dat` in the pak. Only the paks are deployed to the web, so everything
   the game needs goes in them in the end.
 
@@ -124,9 +130,10 @@ Tools for checking a game, for you and the agent:
 - **`deno task dev-run`, `deno task dev-mcp`** (the `icaro-dev` MCP server in
   `.mcp.json`), **`deno task dev-tour`**: scripted sessions, headless or in a
   browser, that load maps, step the game and take screenshots
-  ([tools/dev/README.md](tools/dev/README.md)). Their `game` option doesn't yet
-  work with the `icaro` base; it does with `librequake`, which looks for the
-  game in `<data>/librequake/<game>/`.
+  ([tools/dev/README.md](tools/dev/README.md)). With the `icaro` base, their
+  `game` option finds your game in `<data>/icaro/<game>/`, beside a base built
+  from the checkout: `open({ base: "icaro", game: "<game>" })`, or
+  `deno task dev-tour --base icaro --game <game>` to load each of your maps.
 - **`deno task smoke`**: a headless Chromium check of both renderers
   ([tools/browser/README.md](tools/browser/README.md)).
 
@@ -181,8 +188,6 @@ The engine is GPL-2 ([README.md](README.md#license) has the details):
   it with `?game=<dir>` over id's data, and keeps its paks as
   `static/<dir>/pakN.pak`, where the `icaro` base never looks (it loads
   `static/icaro/<dir>/`). Deploy the game with the site instead.
-- The developer tools' `game` option with the `icaro` base.
-- A starter template for a game directory, and a pak-packing command.
 - Installer packaging for the desktop app, and mobile builds.
 - A game module other than Quake's: a game is a Quake-format game for now.
 

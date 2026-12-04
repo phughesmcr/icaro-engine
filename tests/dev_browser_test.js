@@ -76,7 +76,6 @@ Deno.test("dev browser: open refuses what the page can't be given", () => {
       [{ args: ["-nomonsters"] }, /no engine args/],
       [{ game: ["a", "b"] }, /one game directory/],
       [{ game: "../id1" }, /bad game directory/],
-      [{ base: "icaro", game: "ad" }, /with base "icaro"/],
       [{ renderer: "webgl2" }, /renderer is one of/],
       [{ size: [640] }, /size is/],
       [{ ref: "HEAD", checkout: "/tmp" }, /not both/],
@@ -101,6 +100,16 @@ Deno.test("dev browser: the paks a base and game need", () => {
     Dev_ContentPaks("librequake", null),
     ["static/librequake/id1/pak0.pak"],
     "a base's id1",
+  );
+  assertJson(
+    Dev_ContentPaks("icaro", "mygame"),
+    ["static/icaro/id1/pak0.pak", "static/icaro/mygame/pak0.pak"],
+    "a game beside Icaro's base",
+  );
+  assertJson(
+    Dev_BrowserOptions({ base: "icaro", game: "mygame" }).game,
+    "mygame",
+    "a game on Icaro's base",
   );
 });
 
