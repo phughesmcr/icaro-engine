@@ -292,8 +292,14 @@ The maintainer approved the cut of 7.10 into parts a to g, and decided:
 
 Checked for part g, with AD 1.81 from the data folder:
 
-- AD's `CSQC_Init` sends `cmd` with its own ping. Its server's
-  `SV_ParseClientCommand` sets `self.ext_csqc` for that and passes every other
-  command to `clientcommand`. The ping arrives before `spawn`, which clears the
-  player's fields in Ironwail's `Host_Spawn_f` as in Icaro's.
+- AD's `CSQC_Init` sends `cmd csqcping`. Its server's `SV_ParseClientCommand`
+  sets `self.ext_csqc` for that and passes every other command to
+  `clientcommand`.
+- The ping arrives before `spawn`, whose `Host_Spawn_f` clears the player's
+  fields, flag included. So AD refuses its custom-HUD impulse (178) with "Custom
+  HUDS not supported!". From their source (not run), Ironwail and
+  Quakespasm-Spiked clear the fields too, and Ironwail loads CSQC just before
+  `prespawn`. Typing `cmd csqcping` after spawning enables the HUDs until the
+  next map. Open for the maintainer: keep this, or hold a `cmd` from `CSQC_Init`
+  until signon has finished.
 - Its `csprogs.dat` names only `.lmp` HUD pics, no TGA or PNG.
