@@ -1,0 +1,339 @@
+/**
+ * MCP server for building the engine: the sessions of tools/dev/session.ts and
+ * the dev modules they call, as tools over stdio (Phase 8 step 8.11,
+ * docs/agent-tools-design-2026-12.md). Web-only: no C counterpart.
+ *
+ *   deno task dev-mcp          (stdio; .mcp.json names it)
+ *
+ * This process holds no engine. Each session is a child process of its own, so
+ * the writes of a dev module meet guard.ts there, as under dev-run.
+ *
+ * There is no eval tool, and no tool passes on an op that the caller names. A
+ * session runs this checkout (open takes no ref or checkout), and a shot is a
+ * file name under tools/dev/out/. server/agent_mcp.ts, which a playing agent
+ * talks to, has none of this.
+ *
+ * The protocol is as in agent_mcp.ts: the official SDK, its serveStdio, and
+ * tool calls queued to run one at a time, in arrival order.
+ */
+
+import { McpServer } from "@modelcontextprotocol/server";
+import {
+  serveStdio,
+  StdioServerTransport,
+} from "@modelcontextprotocol/server/stdio";
+import type { StdioServerHandle } from "@modelcontextprotocol/server/stdio";
+import type { Readable, Writable } from "node:stream";
+import * as z from "zod";
+import { dev_open, type DevSession } from "../tools/dev/session.ts";
+
+export const SERVER_INFO = { name: "icaro-dev", version: "0.1.0" };
+
+const INSTRUCTIONS =
+  "Tools for building Icaro Engine: inspect, drive and verify it in sessions of their own. " +
+  "Call open first; it returns the session id that the other tools take. close ends a session. " +
+  "A headless session runs in lockstep: it advances only in map, cmd, step and some dev calls. " +
+  "Writes (edicts set, view set and freeze) need a loaded map. See tools/dev/README.md.";
+
+// SESSIONS
+
+const sessions = new Map<string, DevSession>();
+let next_session = 1;
+
+function session_of(id: string): DevSession {
+  const session = sessions.get(id);
+  if (session === undefined) {
+    throw new Error(
+      "no session " + JSON.stringify(id) + " (open: " +
+        ([...sessions.keys()].join(", ") || "none") + ")",
+    );
+  }
+  return session;
+}
+
+// Calls run one at a time, in arrival order
+let call_queue: Promise<unknown> = Promise.resolve();
+
+function queued<T>(body: () => Promise<T>): Promise<T> {
+  const run = call_queue.then(body);
+  call_queue = run.catch(() => {});
+  return run;
+}
+
+/** Ends every session, after the calls already queued */
+export function dev_mcp_close_all(): Promise<void> {
+  return queued(async () => {
+    const open = [...sessions.values()];
+    sessions.clear();
+    await Promise.all(open.map((session) => session.close()));
+  });
+}
+
+// TOOLS
+
+// A string result as it is, anything else as JSON
+function tool<A>(body: (args: A) => Promise<unknown>) {
+  return (args: A) =>
+    queued(async () => {
+      try {
+        const result = await body(args);
+        const text = typeof result === "string" ?
+          result :
+          JSON.stringify(result ?? null);
+        return { content: [{ type: "text" as const, text }] };
+      } catch (err) {
+        const text = "error: " +
+          (err instanceof Error ? err.message : String(err));
+        return { content: [{ type: "text" as const, text }], isError: true };
+      }
+    });
+}
+
+const SESSION = z.string().describe("The id that open returned");
+
+// A plain file name, so that it stays under tools/dev/out/
+const SHOT_FILE = z.string().regex(/^[A-Za-z0-9_][A-Za-z0-9_.-]*\.png$/)
+  .describe("A .png file name, without folders; it goes under tools/dev/out/");
+
+const OPEN_ARGS = z.strictObject({
+  backend: z.enum(["headless", "browser"]).optional().describe(
+    "headless (default), or browser for rendering",
+  ),
+  base: z.string().optional().describe(
+    "id1, rerelease, librequake (default) or icaro",
+  ),
+  game: z.union([z.string(), z.array(z.string())]).optional().describe(
+    "Game directories, as -game",
+  ),
+  args: z.array(z.string()).optional().describe(
+    "Further engine arguments; headless only",
+  ),
+  renderer: z.enum(["webgpu", "webgl"]).optional().describe("Browser only"),
+  size: z.array(z.number().int().positive()).length(2).optional().describe(
+    "Viewport [width, height]; browser only",
+  ),
+});
+
+const LOCAL = { destructiveHint: false, openWorldHint: false };
+const READS = { ...LOCAL, readOnlyHint: true };
+
+/**
+ * Builds the server with the tools. serveStdio calls it once per connection.
+ */
+export function dev_mcp_server(): McpServer {
+  const server = new McpServer(SERVER_INFO, { instructions: INSTRUCTIONS });
+
+  server.registerTool(
+    "open",
+    {
+      description:
+        "Starts a session: an engine in a process of its own, with fresh storage. Returns its id.",
+      inputSchema: OPEN_ARGS,
+      annotations: LOCAL,
+    },
+    tool(async (options: z.infer<typeof OPEN_ARGS>) => {
+      const session = await dev_open(
+        options as Parameters<typeof dev_open>[0],
+      );
+      const id = "s" + next_session++;
+      sessions.set(id, session);
+      return id;
+    }),
+  );
+
+  server.registerTool(
+    "map",
+    {
+      description: "Starts a new game on a map and waits for sign-on.",
+      inputSchema: z.strictObject({ session: SESSION, name: z.string() }),
+      annotations: LOCAL,
+    },
+    tool(async ({ session, name }: { session: string; name: string }) => {
+      await session_of(session).map(name);
+      return "ok";
+    }),
+  );
+
+  server.registerTool(
+    "cmd",
+    {
+      description: "Runs console text and returns the lines it printed.",
+      inputSchema: z.strictObject({ session: SESSION, text: z.string() }),
+      annotations: LOCAL,
+    },
+    tool(({ session, text }: { session: string; text: string }) =>
+      session_of(session).cmd(text)
+    ),
+  );
+
+  const STEP_ARGS = z.strictObject({
+    session: SESSION,
+    tics: z.number().int().min(0).optional().describe(
+      "Tics of 1/72 s (default 1)",
+    ),
+    action: z.record(z.string(), z.unknown()).optional().describe(
+      'Held while stepping, as Agent_Step takes it: { "buttons": "forward" }',
+    ),
+  });
+  server.registerTool(
+    "step",
+    {
+      description: "Runs lockstep tics and returns the observation.",
+      inputSchema: STEP_ARGS,
+      annotations: LOCAL,
+    },
+    tool(({ session, tics, action }: z.infer<typeof STEP_ARGS>) =>
+      session_of(session).step(tics, action)
+    ),
+  );
+
+  const DEV_ARGS = z.strictObject({
+    session: SESSION,
+    module: z.string().regex(/^[a-z0-9_]+$/).describe(
+      "cvars, commands, files, edicts or view",
+    ),
+    fn: z.string().describe("An exported function of the module"),
+    args: z.array(z.unknown()).optional().describe("Its arguments, as JSON"),
+  });
+  server.registerTool(
+    "dev",
+    {
+      description: "Calls a developer module in the engine. " +
+        "Reads: cvars get(name), find(pattern); commands get(name), find(pattern); " +
+        "files find(name), searchPath(), maps(); edicts get(num, fields?), " +
+        "find({ classname?, field?, value?, limit? }). " +
+        "Writes: edicts set(num, { field: value }); " +
+        "view set({ origin?, angles?, fov? }), freeze({ time?, seed?, hide? }), thaw().",
+      inputSchema: DEV_ARGS,
+      annotations: { openWorldHint: false },
+    },
+    tool(({ session, module, fn, args = [] }: z.infer<typeof DEV_ARGS>) =>
+      session_of(session).dev(module, fn, ...args)
+    ),
+  );
+
+  server.registerTool(
+    "mark",
+    {
+      description: "The log's position now, for log's since.",
+      inputSchema: z.strictObject({ session: SESSION }),
+      annotations: READS,
+    },
+    tool(({ session }: { session: string }) => session_of(session).mark()),
+  );
+
+  const LOG_ARGS = z.strictObject({
+    session: SESSION,
+    since: z.number().int().min(0).optional().describe(
+      "A mark; left out, the whole log",
+    ),
+  });
+  server.registerTool(
+    "log",
+    {
+      description: "Console lines, warnings and errors since a mark.",
+      inputSchema: LOG_ARGS,
+      annotations: READS,
+    },
+    tool(({ session, since }: z.infer<typeof LOG_ARGS>) =>
+      session_of(session).log(since)
+    ),
+  );
+
+  const SHOT_ARGS = z.strictObject({ session: SESSION, file: SHOT_FILE });
+  server.registerTool(
+    "shot",
+    {
+      description:
+        "Browser only: writes a PNG of the view and overlay and returns its path.",
+      inputSchema: SHOT_ARGS,
+      annotations: LOCAL,
+    },
+    tool(({ session, file }: z.infer<typeof SHOT_ARGS>) =>
+      session_of(session).shot(file)
+    ),
+  );
+
+  server.registerTool(
+    "stats",
+    {
+      description:
+        "Browser only: the size and mean luminance (0 to 255) of a shot.",
+      inputSchema: SHOT_ARGS,
+      annotations: READS,
+    },
+    tool(({ session, file }: z.infer<typeof SHOT_ARGS>) =>
+      session_of(session).stats(file)
+    ),
+  );
+
+  server.registerTool(
+    "close",
+    {
+      description: "Ends a session and its process.",
+      inputSchema: z.strictObject({ session: SESSION }),
+      annotations: LOCAL,
+    },
+    tool(async ({ session }: { session: string }) => {
+      const closing = session_of(session);
+      sessions.delete(session);
+      await closing.close();
+      return "ok";
+    }),
+  );
+
+  return server;
+}
+
+/** Serves the tools on a pair of streams (stdin and stdout, or a test's) */
+export function dev_mcp_serve(
+  input: Readable,
+  output: Writable,
+): StdioServerHandle {
+  return serveStdio(dev_mcp_server, {
+    transport: new StdioServerTransport(input, output),
+    onerror: (err: Error) => console.error("dev_mcp: " + err.message),
+  });
+}
+
+// Resolves once every queued call has finished and its reply has had a turn
+// to be written
+async function drain(): Promise<void> {
+  let q;
+  do {
+    q = call_queue;
+    await q;
+    await new Promise((r) => setTimeout(r, 0));
+  } while (q !== call_queue);
+}
+
+if (import.meta.main) {
+  // stdout carries only protocol messages
+  console.log = console.error;
+  console.info = console.error;
+  console.debug = console.error;
+  const process = (await import("node:process")).default;
+  const { PassThrough } = await import("node:stream");
+
+  const exit = () => {
+    dev_mcp_close_all().finally(() => {
+      process.stdout.write("", () => Deno.exit(0));
+    });
+  };
+  // a client may signal rather than close stdin: the sessions' folders go too
+  Deno.addSignalListener("SIGINT", exit);
+  if (Deno.build.os !== "windows") Deno.addSignalListener("SIGTERM", exit);
+
+  // At end of input the SDK drops replies still owed (agent_mcp.ts), so input
+  // ends here only after the queued calls have answered. exit runs from here
+  // too, as a client that never spoke leaves no connection to close.
+  const input = new PassThrough();
+  process.stdin.pipe(input, { end: false });
+  process.stdin.on("end", () => {
+    drain().then(() => {
+      input.end();
+      exit();
+    });
+  });
+  dev_mcp_serve(input, process.stdout);
+}

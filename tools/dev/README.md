@@ -82,6 +82,26 @@ After a failed map the next one gets a new session. A script can use
 Headless tours check the game side only. Content other than LibreQuake and
 Icaro's base is for local runs: never name it in tests or commit its files.
 
+## Look up a name
+
+```bash
+deno task ref zoom_fov
+```
+
+`ref.ts` takes a function, cvar, command or builtin name (case-sensitive; a
+cvar's C identifier works too) and shows where id's Quake `bf4ac42`, QuakeSpasm
+`13f16f2`, Ironwail `3fa96fe` and this checkout's `src/` and `server/` define
+it, as `file:line`, with a cvar's default and a builtin's number. "Not there"
+means no line has the name. Where lines have it but none is a definition it
+knows, it lists the first ones: it reads text, so a name built at run time or by
+a macro is only a mention.
+
+The references are the `quake-c-reference` skill's clones (`/tmp/idquake`,
+`/tmp/quakespasm`, `/tmp/ironwail`, else under `$TMPDIR`), cloned if missing. It
+reads only the pinned commits, whatever a clone has checked out, and fetches one
+a clone lacks. A reference it can't get is reported as unavailable, and the exit
+code is 1.
+
 ## `open(options)`
 
 Each session is a child process with its own engine and fresh storage (no saved
@@ -362,6 +382,31 @@ compare against one from before `view.ts` needs a script with only `map`, `cmd`,
 `step` and `shot`, and has no freeze. The task has `--allow-env` and may run
 `git`, `tar`, `cp` and `npm` for the export, and the script runs with those
 permissions.
+
+## MCP server
+
+`server/dev_mcp.ts` serves these sessions as MCP tools over stdio, for a client
+that would rather call tools than write a script. `.mcp.json` names it
+`icaro-dev`; by hand:
+
+```bash
+deno task dev-mcp
+```
+
+| Tool            | Arguments after `session`                                       |
+| --------------- | --------------------------------------------------------------- |
+| `open`          | no `session`; `open`'s options but `ref`, `checkout`, `timeout` |
+| `map`, `cmd`    | `name`; `text`                                                  |
+| `step`          | `tics`, `action`                                                |
+| `dev`           | `module`, `fn`, `args` (a list)                                 |
+| `mark`, `log`   | `log` takes `since`                                             |
+| `shot`, `stats` | `file`: a `.png` name without folders, under `tools/dev/out/`   |
+| `close`         |                                                                 |
+
+`open` returns the id (`s1`, `s2`, ...) that the others take. Calls run one at a
+time, in arrival order, and every session ends with the server. There is no
+`eval` tool: for that, write a script. `server/agent_mcp.ts`, the server for
+playing, has none of these tools.
 
 ## Writes
 
