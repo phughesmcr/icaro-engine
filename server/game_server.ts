@@ -1,4 +1,3 @@
-// @ts-nocheck: renamed from .js; typed in the next PR.
 // Icaro Engine Game Server for Deno
 // Uses the existing JavaScript game modules from src/
 //
@@ -50,11 +49,12 @@ import {
   R_InitTextures,
 } from "../src/core/model.ts";
 import { NET_Init } from "../src/core/net_main.ts";
-import { net_drivers } from "../src/core/net.ts";
+import { net_drivers, qsocket_t } from "../src/core/net.ts";
 import { net_state } from "../src/core/net_state.ts";
 
 // Import WebTransport server driver
 import {
+  type QSocket as WT_QSocket,
   WT_CanSendMessage,
   WT_CanSendUnreliableMessage,
   WT_CheckNewConnections,
@@ -76,6 +76,7 @@ import {
 // WebSocket server driver (-wsport), for browsers without WebTransport and
 // HTTP-only proxies such as a Cloudflare Tunnel
 import {
+  type QSocket as WS_QSocket,
   WS_CanSendMessage,
   WS_CanSendUnreliableMessage,
   WS_CheckNewConnections,
@@ -101,11 +102,38 @@ import {
   MAX_PLAYERS_LIMIT,
 } from "./room_process_manager.ts";
 import { GD_DATA_DIR, GD_MAPS, GD_PAK } from "./game_data.ts";
+import type { GameOptionName, GameOptions } from "./room_config.ts";
 import { host_timing } from "../src/core/host_state.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
 
+/** The game flags that load <basedir>/<name> (COM_GameDirArgs). */
+export type GameFlag = "-rogue" | "-hipnotic" | "-quoth";
+
+/** The server's settings, from the command line (parseArgs). */
+export interface GameServerConfig {
+  pakPath: string;
+  port: number;
+  certFile: string;
+  keyFile: string;
+  maxClients: number;
+  defaultMap: string;
+  roomId: string | null;
+  directMode: boolean;
+  idleTimeout: number;
+  statusNonce: string | null;
+  parentWatch: boolean;
+  gameFlags: GameFlag[];
+  gameDir: string | null;
+  wsPort: number | null;
+  wsHost: string;
+  wsTls: boolean;
+  noWebTransport: boolean;
+  trustProxy: boolean;
+  gameOptions: GameOptions;
+}
+
 // Server configuration
-export function createConfig() {
+export function createConfig(): GameServerConfig {
   return {
     pakPath: GD_PAK,
     port: 4433,
@@ -134,14 +162,17 @@ const CONFIG = createConfig();
  * Clamp -maxclients to 1..MAX_PLAYERS_LIMIT (MAX_SCOREBOARD), like
  * Host_Maxplayers_f / NET_Init do in the original engine.
  */
-function clampMaxClients(value) {
+function clampMaxClients(value: string): number {
   const n = parseInt(value, 10);
   if (Number.isFinite(n) === false) return DEFAULT_MAX_PLAYERS;
   return Math.max(1, Math.min(MAX_PLAYERS_LIMIT, n));
 }
 
 // Parse command line arguments into config (exported for tests)
-export function parseArgs(args = Deno.args, config = CONFIG) {
+export function parseArgs(
+  args: readonly string[] = Deno.args,
+  config: GameServerConfig = CONFIG,
+): GameServerConfig {
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (arg === "-port" && args[i + 1]) {
@@ -193,7 +224,7 @@ export function parseArgs(args = Deno.args, config = CONFIG) {
     ) {
       // The lobby has already clamped these; this re-checks them (a
       // room can also be started by hand) and ignores anything else.
-      const name = arg.slice(1);
+      const name = arg.slice(1) as GameOptionName;
       const text = args[++i];
       if (/^[0-9]{1,6}$/.test(text)) {
         const [min, max] = GAME_OPTION_RANGES[name];
@@ -221,7 +252,7 @@ export function parseArgs(args = Deno.args, config = CONFIG) {
  * Why config can't start, or null. A room needs at least one listener, so
  * -nowt needs -wsport.
  */
-export function configError(config) {
+export function configError(config: GameServerConfig): string | null {
   if (config.noWebTransport && config.wsPort === null) {
     return "-nowt needs -wsport: the room would have no listener";
   }
@@ -235,7 +266,7 @@ export function configError(config) {
  * peer isn't loopback (a Cloudflare Container behind its Durable Object): the
  * forwarded address is then trusted from any peer.
  */
-export function wsTrustConfig(config) {
+export function wsTrustConfig(config: GameServerConfig) {
   return {
     trustQueryIp: config.roomId !== null || config.trustProxy,
     trustAnyPeer: config.trustProxy,
@@ -246,7 +277,7 @@ export function wsTrustConfig(config) {
  * A -game directory name the browser would take too (common.ts
  * COM_GameDirIsValid: one path component, not id1 or a base).
  */
-export function isGameDirName(dir) {
+export function isGameDirName(dir: string): boolean {
   return COM_GameDirIsValid(dir);
 }
 
@@ -254,7 +285,7 @@ export function isGameDirName(dir) {
  * Whether config runs Rogue (-rogue, or -game rogue as in QuakeSpasm's
  * COM_InitFilesystem), whose teamplay has modes 3 to 6.
  */
-export function configIsRogue(config) {
+export function configIsRogue(config: GameServerConfig): boolean {
   return config.gameFlags.includes("-rogue") ||
     (config.gameDir !== null && config.gameDir.toLowerCase() === "rogue");
 }
@@ -263,7 +294,7 @@ export function configIsRogue(config) {
  * The COM_InitArgv arguments for config: only the game ones, since the rest
  * are this server's own and NET_Init would read -port from com_argv.
  */
-export function gameArgv(config) {
+export function gameArgv(config: GameServerConfig): string[] {
   return [
     "game_server",
     ...config.gameFlags,
@@ -279,7 +310,10 @@ export function gameArgv(config) {
  * <data>/librequake/); otherwise it is the directory holding the -pak file.
  * Either separator is accepted so a Windows-style path works too.
  */
-export function gameDirectories(pakPath, names) {
+export function gameDirectories(
+  pakPath: string,
+  names: readonly string[],
+): string[] {
   const basedir = gameBaseDirectory(pakPath);
   return names.map((name) => basedir + "/" + name);
 }
@@ -287,7 +321,7 @@ export function gameDirectories(pakPath, names) {
 /**
  * The basedir that gameDirectories resolves game directories in.
  */
-export function gameBaseDirectory(pakPath) {
+export function gameBaseDirectory(pakPath: string): string {
   const dir = pakDirectory(pakPath);
   const name = dir.slice(
     Math.max(dir.lastIndexOf("/"), dir.lastIndexOf("\\")) + 1,
@@ -298,9 +332,38 @@ export function gameBaseDirectory(pakPath) {
 /**
  * The directory holding path (a file), or '.'.
  */
-function pakDirectory(path) {
+function pakDirectory(path: string): string {
   const cut = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
   return cut >= 0 ? path.slice(0, cut) : ".";
+}
+
+/** A server driver's socket functions, over its own QSocket shape S. */
+interface ServerDriverSockets<S> {
+  CheckNewConnections: () => S | null;
+  QGetMessage: (sock: S) => number;
+  QSendMessage: (
+    sock: S,
+    data: { data: Uint8Array; cursize: number },
+  ) => number;
+  SendUnreliableMessage: (
+    sock: S,
+    data: { data: Uint8Array; cursize: number },
+  ) => number;
+  CanSendMessage: (sock: S) => boolean;
+  CanSendUnreliableMessage: (sock: S) => boolean;
+  Close: (sock: S) => void;
+}
+
+/**
+ * The server drivers type their sockets by their own QSocket shape (its
+ * driverdata is their ClientConnection); the sockets themselves are the
+ * engine's qsocket_t from NET_NewQSocket. Only these functions are cast, so
+ * the rest of each net_drivers entry is still checked.
+ */
+function serverDriverSockets<S>(
+  sockets: ServerDriverSockets<S>,
+): ServerDriverSockets<qsocket_t> {
+  return sockets as unknown as ServerDriverSockets<qsocket_t>;
 }
 
 // Globals for game loop
@@ -314,14 +377,14 @@ let lastActiveTime = 0;
 // Structured status reporting to the lobby (room mode)
 const STATUS_INTERVAL = 5; // Seconds between unchanged status lines
 let lastStatusPlayers = -1;
-let lastStatusActive = null;
+let lastStatusActive: boolean | null = null;
 let lastStatusTime = 0;
 
 /**
  * Write a status line for the lobby. Bypasses Sys_Printf (and so the quiet
  * log filter): the lobby relies on these to know player counts.
  */
-function Room_ReportStatus(force) {
+function Room_ReportStatus(force?: boolean) {
   if (CONFIG.statusNonce === null) return;
   const players = countActivePlayers();
   const active = sv.active === true;
@@ -432,23 +495,28 @@ async function Host_Init_Server() {
   // Register server WebTransport driver (driver 1). With -nowt it is never
   // initialized, so the net loops skip it; it still replaces the client
   // driver NET_Init put in this slot.
+  // The sockets the server drivers are given are the engine's qsocket_t
+  // (serverDriverSockets), hence the casts on the allocators and freers
+  // below. Nothing reads controlSock; 0 is net_driver_t's default.
   net_state.net_numdrivers = 2;
   net_drivers[1] = {
     name: "WebTransport Server",
     initialized: false,
-    controlSock: null,
+    controlSock: 0,
     Init: WT_Server_Init,
     Listen: WT_Listen,
     SearchForHosts: WT_SearchForHosts,
     Connect: () => null, // Server doesn't connect out
-    CheckNewConnections: WT_CheckNewConnections,
-    QGetMessage: WT_QGetMessage,
-    QSendMessage: WT_QSendMessage,
-    SendUnreliableMessage: WT_SendUnreliableMessage,
-    CanSendMessage: WT_CanSendMessage,
-    CanSendUnreliableMessage: WT_CanSendUnreliableMessage,
-    Close: WT_Close,
     Shutdown: WT_Shutdown,
+    ...serverDriverSockets({
+      CheckNewConnections: WT_CheckNewConnections,
+      QGetMessage: WT_QGetMessage,
+      QSendMessage: WT_QSendMessage,
+      SendUnreliableMessage: WT_SendUnreliableMessage,
+      CanSendMessage: WT_CanSendMessage,
+      CanSendUnreliableMessage: WT_CanSendUnreliableMessage,
+      Close: WT_Close,
+    }),
   };
 
   // Initialize the server driver
@@ -466,9 +534,11 @@ async function Host_Init_Server() {
   // the shared pool. Each driver's allocator also counts the other's sockets
   // still waiting to be accepted (NET-1).
   WT_SetSocketAllocator((pending = 0) =>
-    NET_NewQSocket(pending + WS_GetPendingConnectionCount())
+    NET_NewQSocket(
+      pending + WS_GetPendingConnectionCount(),
+    ) as unknown as WT_QSocket | null
   );
-  WT_SetSocketFreer(NET_FreeQSocket);
+  WT_SetSocketFreer((sock) => NET_FreeQSocket(sock as unknown as qsocket_t));
 
   // Register the WebSocket server driver (driver 2) when -wsport is given
   if (CONFIG.wsPort !== null) {
@@ -484,28 +554,32 @@ async function Host_Init_Server() {
     net_drivers[2] = {
       name: "WebSocket Server",
       initialized: false,
-      controlSock: null,
+      controlSock: 0,
       Init: WS_Server_Init,
       Listen: WS_Listen,
       SearchForHosts: WS_SearchForHosts,
       Connect: () => null, // Server doesn't connect out
-      CheckNewConnections: WS_CheckNewConnections,
-      QGetMessage: WS_QGetMessage,
-      QSendMessage: WS_QSendMessage,
-      SendUnreliableMessage: WS_SendUnreliableMessage,
-      CanSendMessage: WS_CanSendMessage,
-      CanSendUnreliableMessage: WS_CanSendUnreliableMessage,
-      Close: WS_Close,
       Shutdown: WS_Shutdown,
+      ...serverDriverSockets({
+        CheckNewConnections: WS_CheckNewConnections,
+        QGetMessage: WS_QGetMessage,
+        QSendMessage: WS_QSendMessage,
+        SendUnreliableMessage: WS_SendUnreliableMessage,
+        CanSendMessage: WS_CanSendMessage,
+        CanSendUnreliableMessage: WS_CanSendUnreliableMessage,
+        Close: WS_Close,
+      }),
     };
     if (net_drivers[2].Init() !== -1) {
       net_drivers[2].initialized = true;
     }
     WS_SetDriverLevel(2);
     WS_SetSocketAllocator((pending = 0) =>
-      NET_NewQSocket(pending + WT_GetPendingConnectionCount())
+      NET_NewQSocket(
+        pending + WT_GetPendingConnectionCount(),
+      ) as unknown as WS_QSocket | null
     );
-    WS_SetSocketFreer(NET_FreeQSocket);
+    WS_SetSocketFreer((sock) => NET_FreeQSocket(sock as unknown as qsocket_t));
   }
 
   // Initialize server systems
@@ -553,7 +627,7 @@ async function Host_Init_Server() {
   // basedir, then the data folder's id1/ (a player's loose maps, as static/
   // was)
   COM_SetLooseFileBasePaths([
-    ...gameDirs.reverse().map((dir) => dir + "/"),
+    ...gameDirs.reverse().map((dir: string) => dir + "/"),
     ...(gameBaseDirectory(CONFIG.pakPath) !== pakDirectory(CONFIG.pakPath) ?
       [pakDirectory(CONFIG.pakPath) + "/"] :
       []),
@@ -612,9 +686,11 @@ async function Host_Init_Server() {
  * Count active players
  */
 function countActivePlayers() {
+  const clients = svs.clients;
+  if (clients === null) return 0;
   let count = 0;
   for (let i = 0; i < svs.maxclients; i++) {
-    if (svs.clients[i].active) {
+    if (clients[i].active) {
       count++;
     }
   }
@@ -786,7 +862,7 @@ async function runServerLoop() {
  */
 async function main() {
   // Reduce log write volume in production. Keep only allowlisted lines.
-  globalThis.__ICARO_QUIET_LOGS = true;
+  (globalThis as { __ICARO_QUIET_LOGS?: boolean }).__ICARO_QUIET_LOGS = true;
 
   // Global unhandled rejection handler - prevent server crashes from async errors
   globalThis.addEventListener("unhandledrejection", (event) => {

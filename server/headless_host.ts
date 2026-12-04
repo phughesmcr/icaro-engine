@@ -1,4 +1,3 @@
-// @ts-nocheck: renamed from .js; typed in the next PR.
 // Headless single-player host for Deno: the whole engine (Host_Init, a local
 // server, and a client signed on over the loopback driver, net_loop.ts) with
 // no browser, no WebGL and no audio, stepped as fast as the caller likes.
@@ -105,8 +104,17 @@ const STATIC_DIR = GD_DATA_DIR + "id1/";
 
 let headless_initialized = false;
 
+/** headless_init's and headless_search_paths' options (see headless_init). */
+export interface HeadlessOptions {
+  pak?: string;
+  pak_sequence?: boolean;
+  base?: string;
+  argv?: string[];
+  game_dirs?: string[];
+}
+
 /** A directory path without its trailing slash */
-function _trimSlash(dir) {
+function _trimSlash(dir: string): string {
   return dir.length > 1 && dir.endsWith("/") ? dir.slice(0, -1) : dir;
 }
 
@@ -114,7 +122,7 @@ function _trimSlash(dir) {
  * game_server.ts gameBaseDirectory: the pak's directory, or its parent when
  * that directory is named id1 (common.c's basedir).
  */
-function _gameBaseDirectory(pak) {
+function _gameBaseDirectory(pak: string): string {
   const dir = pak.lastIndexOf("/") >= 0 ?
     pak.slice(0, pak.lastIndexOf("/")) :
     ".";
@@ -137,12 +145,12 @@ const _fakeRect = {
 };
 
 // A 2D canvas context that accepts every call and draws nothing
-const _fake2D = new Proxy({}, {
+const _fake2D = new Proxy<Record<string | symbol, unknown>>({}, {
   get(target, prop) {
     if (prop in target) return target[prop];
     if (prop === "measureText") return () => ({ width: 0 });
     if (prop === "getImageData" || prop === "createImageData") {
-      return (a, b, w, h) => {
+      return (a: number, b: number, w?: number, h?: number) => {
         const width = w !== undefined ? w : a;
         const height = h !== undefined ? h : b;
         return {
@@ -160,18 +168,18 @@ const _fake2D = new Proxy({}, {
   },
 });
 
-function fakeElement(tag) {
+function fakeElement(tag: string) {
   return {
     tagName: String(tag).toUpperCase(),
     style: {},
     dataset: {},
-    children: [],
+    children: [] as unknown[],
     width: 640,
     height: 480,
     classList: { add: noop, remove: noop, toggle: noop, contains: () => false },
-    appendChild: (child) => child,
-    removeChild: (child) => child,
-    insertBefore: (child) => child,
+    appendChild: <T>(child: T) => child,
+    removeChild: <T>(child: T) => child,
+    insertBefore: <T>(child: T) => child,
     remove: noop,
     addEventListener: noop,
     removeEventListener: noop,
@@ -187,17 +195,18 @@ function fakeElement(tag) {
 }
 
 function memoryStorage() {
-  const items = new Map();
+  const items = new Map<string, string>();
   return {
-    getItem: (key) => items.has(String(key)) ? items.get(String(key)) : null,
-    setItem: (key, value) => {
+    getItem: (key: unknown) => items.get(String(key)) ?? null,
+    setItem: (key: unknown, value: unknown) => {
       items.set(String(key), String(value));
     },
-    removeItem: (key) => {
+    removeItem: (key: unknown) => {
       items.delete(String(key));
     },
     clear: () => items.clear(),
-    key: (index) => index < items.size ? [...items.keys()][index] : null,
+    key: (index: number) =>
+      index < items.size ? [...items.keys()][index] : null,
     get length() {
       return items.size;
     },
@@ -217,8 +226,10 @@ export function headless_install_globals() {
     writable: true,
   });
 
-  if (globalThis.document === undefined) {
-    globalThis.document = {
+  // The fakes cover only what the engine reaches, not the DOM's types
+  const g = globalThis as unknown as { document?: unknown; window?: unknown };
+  if (g.document === undefined) {
+    g.document = {
       body: fakeElement("body"),
       head: fakeElement("head"),
       documentElement: fakeElement("html"),
@@ -234,8 +245,8 @@ export function headless_install_globals() {
     };
   }
 
-  if (globalThis.window === undefined) {
-    globalThis.window = {
+  if (g.window === undefined) {
+    g.window = {
       innerWidth: 640,
       innerHeight: 480,
       devicePixelRatio: 1,
@@ -258,7 +269,7 @@ export function headless_install_globals() {
 }
 
 // headless_init's message for an id1 pak it couldn't load
-function _pakMissing(pak) {
+function _pakMissing(pak: string): string {
   return "headless_init: could not load " + pak +
     (pak === GD_BASE_PAK ? " (run deno task base-build)" : "");
 }
@@ -269,7 +280,7 @@ function _pakMissing(pak) {
  * first), game_dirs (in mount order), loose_dirs (in search order, each
  * ending in '/') }. Throws on a -game name that isn't one path component.
  */
-export function headless_search_paths(opts = {}) {
+export function headless_search_paths(opts: HeadlessOptions = {}) {
   const base = opts.base !== undefined ? _trimSlash(opts.base) : null;
   const pak = opts.pak !== undefined ?
     opts.pak :
@@ -335,7 +346,7 @@ export function headless_search_paths(opts = {}) {
  * id1 pak, then in the data folder's id1/ when opts.base is set (as main.js does with
  * static/).
  */
-export async function headless_init(opts = {}) {
+export async function headless_init(opts: HeadlessOptions = {}) {
   if (headless_initialized === true) {
     throw new Error("headless_init: the host is already running");
   }
@@ -443,7 +454,7 @@ export async function headless_wait_signon(
  * or a Host_Error while spawning, which the frame loop prints and swallows).
  */
 export async function headless_map(
-  name,
+  name: string,
   max_frames = 1000,
   dt = HEADLESS_FRAMETIME,
 ) {

@@ -1,4 +1,3 @@
-// @ts-nocheck: renamed from .js; typed in the next PR.
 // Cloudflare Turnstile checks for lobby room creation, shared by the Deno
 // lobby (server/lobby_server.ts) and the Cloudflare lobby Worker
 // (cloudflare/lobby/). New module, with no C counterpart.
@@ -27,12 +26,33 @@ export const TURNSTILE_ACTION_CREATE_ROOM = "create_room";
 export const TURNSTILE_MAX_TOKEN_LENGTH = 2048;
 export const TURNSTILE_TIMEOUT_MS = 10 * 1000;
 
+/** The check's settings (Turnstile_ConfigFrom). */
+export interface TurnstileConfig {
+  sitekey: string;
+  secret: string;
+  hostnames: Set<string>;
+}
+
+/** Turnstile_Check's answer: null to go on, a challenge, or a refusal. */
+export type TurnstileOutcome =
+  | null
+  | { challenge: { sitekey: string; action: string } }
+  | { error: string };
+
+/** The fetch the caller passes: the runtime's own, or a test's stand-in. */
+export type TurnstileFetch = (
+  url: string,
+  init: RequestInit,
+) => Promise<{ ok: boolean; json(): Promise<unknown> }>;
+
 /**
  * The check's settings from get( name ), which returns a variable's value
  * or undefined. Resolves to null (no check) when there is no sitekey.
  */
-export function Turnstile_ConfigFrom(get) {
-  const read = (name) => {
+export function Turnstile_ConfigFrom(
+  get: (name: string) => unknown,
+): TurnstileConfig | null {
+  const read = (name: string): string => {
     const value = get(name);
     return typeof value === "string" ? value.trim() : "";
   };
@@ -50,7 +70,13 @@ export function Turnstile_ConfigFrom(get) {
  * { challenge: { sitekey, action } } if it carried no token, or
  * { error: text } if the token was refused. Never rejects.
  */
-export async function Turnstile_Check(config, token, ip, action, fetchFn) {
+export async function Turnstile_Check(
+  config: TurnstileConfig | null,
+  token: unknown,
+  ip: string,
+  action: string,
+  fetchFn: TurnstileFetch,
+): Promise<TurnstileOutcome> {
   if (config === null) return null;
   if (token === undefined || token === null || token === "") {
     return { challenge: { sitekey: config.sitekey, action } };
@@ -66,7 +92,13 @@ export async function Turnstile_Check(config, token, ip, action, fetchFn) {
  * `action` and for one of config.hostnames; any other answer, a network
  * error or a timeout is false.
  */
-export async function Turnstile_Verify(config, token, ip, action, fetchFn) {
+export async function Turnstile_Verify(
+  config: TurnstileConfig,
+  token: unknown,
+  ip: string,
+  action: string,
+  fetchFn: TurnstileFetch,
+): Promise<boolean> {
   if (
     typeof token !== "string" || token.length === 0 ||
     token.length > TURNSTILE_MAX_TOKEN_LENGTH
@@ -78,7 +110,7 @@ export async function Turnstile_Verify(config, token, ip, action, fetchFn) {
     body.set("remoteip", ip);
   }
 
-  let result;
+  let result: unknown;
   try {
     const response = await fetchFn(TURNSTILE_SITEVERIFY_URL, {
       method: "POST",
@@ -92,9 +124,9 @@ export async function Turnstile_Verify(config, token, ip, action, fetchFn) {
     return false;
   }
 
-  return result !== null && typeof result === "object" &&
-    result.success === true &&
-    result.action === action &&
-    typeof result.hostname === "string" &&
-    config.hostnames.has(result.hostname.toLowerCase());
+  if (result === null || typeof result !== "object") return false;
+  const r = result as Record<string, unknown>;
+  return r.success === true && r.action === action &&
+    typeof r.hostname === "string" &&
+    config.hostnames.has(r.hostname.toLowerCase());
 }

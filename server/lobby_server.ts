@@ -1,4 +1,3 @@
-// @ts-nocheck: renamed from .js; typed in the next PR.
 // Icaro Engine Lobby Server for Deno
 // Lightweight server that only handles room management
 // Spawns separate game server processes for each room
@@ -33,10 +32,13 @@ import {
   RTC_ROOM_CODE_PATTERN,
   RtcLobby,
 } from "./lobby_rtc.ts";
+import type { LobbyFrame } from "./lobby_rtc.ts";
 import {
   TURNSTILE_ACTION_CREATE_ROOM,
   Turnstile_Check,
   Turnstile_ConfigFrom,
+  type TurnstileConfig,
+  type TurnstileFetch,
 } from "./turnstile.ts";
 import {
   BASE_PORT,
@@ -59,9 +61,61 @@ import {
 } from "./room_process_manager.ts";
 import { GD_PAK } from "./game_data.ts";
 import { COM_GameDirIsValid } from "../src/core/common.ts";
+import type { GameOptions } from "./room_config.ts";
+
+/** A lobby request or reply: its type and payload. */
+export interface LobbyMessage {
+  type: number;
+  data: Uint8Array;
+}
+
+/** A LOBBY_CREATE payload, checked (parseCreateConfig). */
+export interface CreateConfig {
+  map: string;
+  maxPlayers?: number;
+  hostName: string;
+  gameOptions?: GameOptions;
+  /** Turnstile token (server/turnstile.ts); not part of the room's config */
+  turnstile?: string;
+}
+
+/** A running room, as RoomManager_GetRoom returns it. */
+type LobbyRoom = NonNullable<ReturnType<typeof RoomManager_GetRoom>>;
+
+/** The parts of a WebTransport session the lobby uses. */
+interface LobbyWebTransport {
+  ready: Promise<unknown>;
+  incomingBidirectionalStreams: ReadableStream<{
+    readable: ReadableStream<Uint8Array>;
+    writable: WritableStream<Uint8Array>;
+  }>;
+  close(): void;
+}
+
+type FrameReader = ReadableStreamDefaultReader<Uint8Array>;
+
+/** Which endpoint a WebSocket request path asks for (routeLobbyRequest). */
+export type LobbyRoute =
+  | { kind: "lobby" }
+  | { kind: "room"; roomId: string }
+  | { kind: "other" };
+
+/** The lobby's settings, from the command line (parseArgs). */
+interface LobbyConfig {
+  port: number;
+  certFile: string;
+  keyFile: string;
+  pakPath: string;
+  denoPath: string | null;
+  gameFlags: string[];
+  gameDir: string | null;
+  wsPort: number | null;
+  wsHost: string;
+  wsTls: boolean;
+}
 
 // Server configuration
-const CONFIG = {
+const CONFIG: LobbyConfig = {
   port: 4433,
   certFile: "cert.pem",
   keyFile: "key.pem",
@@ -150,10 +204,10 @@ const TOO_MANY_CREATES = "Too many rooms created. Wait a minute and try again.";
  * request already spent its per-IP budget (before Siteverify).
  */
 export function checkCreateAllowed(
-  ip,
+  ip: string,
   now = Date.now(),
   ipBudgetTaken = false,
-) {
+): string | null {
   if (RoomManager_GetRoomCount() >= MAX_ROOMS) {
     return "Server room limit reached (" + MAX_ROOMS +
       " rooms). Try again later.";
@@ -177,25 +231,25 @@ export function checkCreateAllowed(
 
 // Turnstile check on room creation (server/turnstile.ts). Off (null) unless
 // main() finds TURNSTILE_SITEKEY; tests set it with Lobby_SetTurnstile.
-let turnstileConfig = null;
-let turnstileFetch = (...args) => globalThis.fetch(...args);
+let turnstileConfig: TurnstileConfig | null = null;
+let turnstileFetch: TurnstileFetch = (url, init) => globalThis.fetch(url, init);
 
 /** Set the Turnstile settings (null turns the check off) and the fetch it uses. */
 export function Lobby_SetTurnstile(
-  config,
-  fetchFn = (...args) => globalThis.fetch(...args),
-) {
+  config: TurnstileConfig | null,
+  fetchFn: TurnstileFetch = (url, init) => globalThis.fetch(url, init),
+): void {
   turnstileConfig = config;
   turnstileFetch = fetchFn;
 }
 
-function Lobby_Turnstile(token, ip, action) {
+function Lobby_Turnstile(token: unknown, ip: string, action: string) {
   return Turnstile_Check(turnstileConfig, token, ip, action, turnstileFetch);
 }
 
 // The settings from the environment. Needs --allow-env for the three
 // TURNSTILE_* names; without it the check stays off.
-function Lobby_TurnstileConfigFromEnv() {
+function Lobby_TurnstileConfigFromEnv(): TurnstileConfig | null {
   try {
     return Turnstile_ConfigFrom((name) => Deno.env.get(name));
   } catch (error) {
@@ -203,7 +257,7 @@ function Lobby_TurnstileConfigFromEnv() {
     // set, so say plainly that rooms are unprotected
     Sys_Printf(
       "WARNING: Turnstile is OFF, room creation is unprotected: cannot read TURNSTILE_* (%s). Run with --allow-env=TURNSTILE_SITEKEY,TURNSTILE_SECRET,TURNSTILE_HOSTNAMES (deno task lobby does).\n",
-      error.message,
+      (error as Error).message,
     );
     return null;
   }
@@ -213,22 +267,24 @@ function Lobby_TurnstileConfigFromEnv() {
  * Validate a LOBBY_CREATE payload. Returns the room config to use, or
  * throws an Error whose message is safe to send to the client.
  */
-export function parseCreateConfig(data) {
-  let config;
+export function parseCreateConfig(data: Uint8Array): CreateConfig {
+  let raw: unknown;
   try {
-    config = JSON.parse(new TextDecoder().decode(data));
+    raw = JSON.parse(new TextDecoder().decode(data));
   } catch {
     throw new Error("Invalid room config");
   }
-  if (config === null || typeof config !== "object" || Array.isArray(config)) {
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
     throw new Error("Invalid room config");
   }
+  const config = raw as Record<string, unknown>;
   let map = DEFAULT_MAP;
   if (config.map != null && config.map !== "") {
-    map = RoomManager_SanitizeMapName(config.map);
-    if (map === null) throw new Error("Invalid map name");
+    const named = RoomManager_SanitizeMapName(config.map);
+    if (named === null) throw new Error("Invalid map name");
+    map = named;
   }
-  const parsed = {
+  const parsed: CreateConfig = {
     map,
     maxPlayers: config.maxPlayers == null ?
       undefined :
@@ -254,17 +310,20 @@ export const rtcLobby = new RtcLobby({
   turnstile: (token, ip, action) => Lobby_Turnstile(token, ip, action),
 });
 // Session id -> socket, for the long-lived lobby sockets rtcLobby knows
-const rtcSockets = new Map();
+const rtcSockets = new Map<string, WebSocket>();
 let rtcNextSession = 1;
-let rtcPruneTimer = null;
+let rtcPruneTimer: ReturnType<typeof setInterval> | null = null;
 
 // QUIC endpoints (IPv6 and/or IPv4, see quic_listen.ts)
-let quicEndpoints = null;
+let quicEndpoints: Deno.QuicEndpoint[] | null = null;
 
 // Per-reader buffer storage for leftover bytes
-const _readerBuffers = new WeakMap();
+const _readerBuffers = new WeakMap<
+  FrameReader,
+  { data: Uint8Array | null; offset: number }
+>();
 
-function _getReaderBuffer(reader) {
+function _getReaderBuffer(reader: FrameReader) {
   let buf = _readerBuffers.get(reader);
   if (buf == null) {
     buf = { data: null, offset: 0 };
@@ -276,7 +335,10 @@ function _getReaderBuffer(reader) {
 /**
  * Read exactly n bytes from a reader, with proper buffering
  */
-async function readExact(reader, n) {
+async function readExact(
+  reader: FrameReader,
+  n: number,
+): Promise<Uint8Array | null> {
   const result = new Uint8Array(n);
   let offset = 0;
   const buf = _getReaderBuffer(reader);
@@ -318,7 +380,9 @@ async function readExact(reader, n) {
 /**
  * Read a framed message: [type:1][length:2][data:N]
  */
-async function readFramedMessage(reader) {
+async function readFramedMessage(
+  reader: FrameReader,
+): Promise<LobbyMessage | null> {
   const header = await readExact(reader, 3);
   if (header === null) return null;
 
@@ -338,16 +402,24 @@ async function readFramedMessage(reader) {
 /**
  * Send a framed message
  */
-async function sendFramedMessage(writer, type, data) {
+async function sendFramedMessage(
+  writer: WritableStreamDefaultWriter<Uint8Array>,
+  type: number,
+  data: Uint8Array,
+) {
   await writer.write(encodeFrame(type, data));
 }
 
 /**
  * Await `promise`, rejecting after `ms` with `message`. Clears its timer.
  */
-async function withTimeout(promise, ms, message) {
-  let timer;
-  const timeout = new Promise((_, reject) => {
+async function withTimeout<T>(
+  promise: Promise<T>,
+  ms: number,
+  message: string,
+): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(() => reject(new Error(message)), ms);
   });
   try {
@@ -357,7 +429,7 @@ async function withTimeout(promise, ms, message) {
   }
 }
 
-function roomInfoFor(room) {
+function roomInfoFor(room: LobbyRoom) {
   return {
     id: room.id,
     port: room.port,
@@ -367,18 +439,18 @@ function roomInfoFor(room) {
   };
 }
 
-function errorReply(message) {
+function errorReply(message: string): LobbyMessage {
   return { type: LOBBY_ERROR, data: new TextEncoder().encode(message) };
 }
 
-function verifyReply(challenge) {
+function verifyReply(challenge: unknown): LobbyMessage {
   return {
     type: LOBBY_VERIFY,
     data: new TextEncoder().encode(JSON.stringify(challenge)),
   };
 }
 
-function roomInfoReply(room) {
+function roomInfoReply(room: LobbyRoom): LobbyMessage {
   return {
     type: LOBBY_ROOMS,
     data: new TextEncoder().encode(JSON.stringify(roomInfoFor(room))),
@@ -390,7 +462,11 @@ function roomInfoReply(room) {
  * transport it came on. Resolves to the reply frame's { type, data }, or
  * null for an unknown request type (no reply).
  */
-export async function handleLobbyRequest(msg, ip, address) {
+export async function handleLobbyRequest(
+  msg: LobbyMessage,
+  ip: string,
+  address: string,
+): Promise<LobbyMessage | null> {
   if (msg.data.length > LIMITS.maxRequestBytes) {
     Sys_Printf(
       "Oversized lobby request (%d bytes) from %s\n",
@@ -403,7 +479,7 @@ export async function handleLobbyRequest(msg, ip, address) {
   switch (msg.type) {
     case LOBBY_LIST: {
       // Send room list
-      const rooms = RoomManager_ListRooms();
+      const rooms: unknown[] = RoomManager_ListRooms();
       if (Lobby_WantsRtcRooms(msg.data)) {
         rooms.push(...rtcLobby.listRooms(Date.now()));
       }
@@ -415,15 +491,18 @@ export async function handleLobbyRequest(msg, ip, address) {
     }
 
     case LOBBY_CREATE: {
-      let config;
+      let parsed: CreateConfig;
       try {
-        config = parseCreateConfig(msg.data);
+        parsed = parseCreateConfig(msg.data);
       } catch (e) {
-        Sys_Printf("CREATE from %s rejected: %s\n", address, e.message);
-        return errorReply(e.message);
+        Sys_Printf(
+          "CREATE from %s rejected: %s\n",
+          address,
+          (e as Error).message,
+        );
+        return errorReply((e as Error).message);
       }
-      const { turnstile, ...roomConfig } = config;
-      config = roomConfig;
+      const { turnstile, ...config } = parsed;
 
       // A request with a token spends its per-IP budget before
       // Siteverify sees it, so bad tokens can't make the lobby call
@@ -451,11 +530,11 @@ export async function handleLobbyRequest(msg, ip, address) {
           Sys_Printf(
             "CREATE from %s: %s\n",
             address,
-            gate.challenge !== undefined ?
+            "challenge" in gate ?
               "Turnstile token requested" :
               "Turnstile token refused",
           );
-          return gate.challenge !== undefined ?
+          return "challenge" in gate ?
             verifyReply(gate.challenge) :
             errorReply(gate.error);
         }
@@ -581,7 +660,11 @@ export async function handleLobbyRequest(msg, ip, address) {
 /**
  * Handle a WebTransport session
  */
-async function handleSession(wt, address, ip) {
+async function handleSession(
+  wt: LobbyWebTransport,
+  address: string,
+  ip: string,
+) {
   try {
     await wt.ready;
 
@@ -609,7 +692,7 @@ async function handleSession(wt, address, ip) {
     const reader = stream.readable.getReader();
 
     // Read lobby message with timeout
-    let msg;
+    let msg: LobbyMessage | null;
     try {
       msg = await withTimeout(
         readFramedMessage(reader),
@@ -617,7 +700,11 @@ async function handleSession(wt, address, ip) {
         "Message read timeout",
       );
     } catch (e) {
-      Sys_Printf("Message read error from %s: %s\n", address, e.message);
+      Sys_Printf(
+        "Message read error from %s: %s\n",
+        address,
+        (e as Error).message,
+      );
       wt.close();
       return;
     }
@@ -638,7 +725,11 @@ async function handleSession(wt, address, ip) {
     await new Promise((resolve) => setTimeout(resolve, 100));
     wt.close();
   } catch (error) {
-    Sys_Printf("Session error from %s: %s\n", address, error.message);
+    Sys_Printf(
+      "Session error from %s: %s\n",
+      address,
+      (error as Error).message,
+    );
     try {
       wt.close();
     } catch { /* ignore */ }
@@ -648,13 +739,16 @@ async function handleSession(wt, address, ip) {
 // Concurrent session tracking (for LIMITS.maxSessions / maxSessionsPerIp),
 // over WebTransport and WebSocket together
 let activeSessions = 0;
-const activeSessionsByIp = new Map();
+const activeSessionsByIp = new Map<string, number>();
 
 /**
  * Count a lobby session from `ip`. Returns its release function, or null
  * (and logs) when a session limit is reached.
  */
-function reserveLobbySession(ip, address) {
+function reserveLobbySession(
+  ip: string,
+  address: string,
+): (() => void) | null {
   const ipSessions = activeSessionsByIp.get(ip) ?? 0;
   if (
     activeSessions >= LIMITS.maxSessions ||
@@ -684,7 +778,9 @@ function reserveLobbySession(ip, address) {
 /**
  * Accept connections
  */
-async function acceptConnections(listener) {
+async function acceptConnections(
+  listener: ReturnType<Deno.QuicEndpoint["listen"]>,
+) {
   while (quicEndpoints !== null) {
     try {
       const conn = await listener.accept();
@@ -703,10 +799,15 @@ async function acceptConnections(listener) {
       // Handle in background
       (async () => {
         try {
-          const wt = await Deno.upgradeWebTransport(conn);
+          // @ts-ignore - unstable API
+          const wt = await Deno.upgradeWebTransport(conn) as LobbyWebTransport;
           await handleSession(wt, address, ip);
         } catch (error) {
-          Sys_Printf("Connection error from %s: %s\n", address, error.message);
+          Sys_Printf(
+            "Connection error from %s: %s\n",
+            address,
+            (error as Error).message,
+          );
           try {
             conn.close();
           } catch { /* ignore */ }
@@ -716,7 +817,7 @@ async function acceptConnections(listener) {
       })();
     } catch (error) {
       if (quicEndpoints !== null) {
-        Sys_Printf("Accept error: %s\n", error.message);
+        Sys_Printf("Accept error: %s\n", (error as Error).message);
         // Delay before retrying to prevent 100% CPU spin if accept() fails repeatedly
         await new Promise((resolve) => setTimeout(resolve, 100));
       }
@@ -756,17 +857,17 @@ const WS_PROXY_MAX_QUEUED = 16;
 const WS_PROXY_UNRELIABLE_BUFFERED = 64 * 1024;
 const WS_PROXY_HARD_BUFFERED = 4 * 1024 * 1024;
 
-let wsAbort = null;
+let wsAbort: AbortController | null = null;
 
 // Proxied room connections (LIMITS.maxProxies / maxProxiesPerIp)
 let activeProxies = 0;
-const activeProxiesByIp = new Map();
+const activeProxiesByIp = new Map<string, number>();
 
 /**
  * Which endpoint a request path asks for: { kind: 'lobby' },
  * { kind: 'room', roomId }, or { kind: 'other' }.
  */
-export function routeLobbyRequest(pathname) {
+export function routeLobbyRequest(pathname: string): LobbyRoute {
   const room = /\/room\/([A-Za-z0-9]{1,16})\/?$/.exec(pathname);
   if (room !== null) return { kind: "room", roomId: room[1].toUpperCase() };
   if (/\/lobby\/?$/.test(pathname)) return { kind: "lobby" };
@@ -777,7 +878,7 @@ export function routeLobbyRequest(pathname) {
  * Close `socket` once its queued messages have gone (or after
  * WS_CLOSE_FLUSH_MS), so a final reply or disconnect reason is not cut off.
  */
-function closeWhenDrained(socket, code = 1000, reason = "") {
+function closeWhenDrained(socket: WebSocket, code = 1000, reason = "") {
   const deadline = Date.now() + WS_CLOSE_FLUSH_MS;
   const poll = () => {
     if (socket.readyState !== WS_OPEN) return;
@@ -796,7 +897,7 @@ function closeWhenDrained(socket, code = 1000, reason = "") {
  * True if a first lobby frame is for rtcLobby: hosting, signalling, or
  * joining a room whose code is a browser-hosted room's.
  */
-function isRtcRequest(type, data) {
+function isRtcRequest(type: number, data: Uint8Array): boolean {
   if (
     type === LOBBY_HOST || type === LOBBY_SIGNAL || type === LOBBY_HEARTBEAT
   ) return true;
@@ -807,13 +908,13 @@ function isRtcRequest(type, data) {
 }
 
 // A text message (not an ArrayBuffer) is malformed too
-function decodeLobbyFrame(raw) {
+function decodeLobbyFrame(raw: unknown): LobbyMessage | null {
   return Lobby_DecodeFrame(
     raw instanceof ArrayBuffer ? new Uint8Array(raw) : null,
   );
 }
 
-function sendRtcFrames(frames) {
+function sendRtcFrames(frames: LobbyFrame[]) {
   for (const frame of frames) {
     const socket = rtcSockets.get(frame.to);
     if (socket === undefined || socket.readyState !== WS_OPEN) continue;
@@ -840,10 +941,15 @@ export function pruneRtcSessions(now = Date.now()) {
  * (LOBBY_HOST) or a joiner of a browser-hosted room keeps its socket open
  * instead, and rtcLobby handles everything it sends from then on.
  */
-export function serveLobbySocket(socket, ip, address, release) {
+export function serveLobbySocket(
+  socket: WebSocket,
+  ip: string,
+  address: string,
+  release: () => void,
+): void {
   socket.binaryType = "arraybuffer";
   let done = false;
-  let sid = null;
+  let sid: string | null = null;
   const finish = () => {
     if (done) return;
     done = true;
@@ -864,14 +970,15 @@ export function serveLobbySocket(socket, ip, address, release) {
     } catch { /* ignore */ }
   }, WS_LOBBY_REQUEST_TIMEOUT_MS);
 
-  socket.onclose = () => {
+  const onClose = () => {
     finish();
     endRtc();
   };
-  socket.onerror = socket.onclose;
+  socket.onclose = onClose;
+  socket.onerror = onClose;
 
   // Every frame after the first on a host's or joiner's socket
-  const onRtcMessage = async (event) => {
+  const onRtcMessage = async (event: MessageEvent) => {
     const msg = decodeLobbyFrame(event.data);
     if (msg === null) {
       Sys_Printf(
@@ -890,7 +997,7 @@ export function serveLobbySocket(socket, ip, address, release) {
     );
   };
 
-  socket.onmessage = async (event) => {
+  socket.onmessage = async (event: MessageEvent) => {
     socket.onmessage = null;
     clearTimeout(timer);
     const msg = decodeLobbyFrame(event.data);
@@ -935,7 +1042,11 @@ export function serveLobbySocket(socket, ip, address, release) {
         );
         sendRtcFrames(frames ?? []);
       } catch (error) {
-        Sys_Printf("Session error from %s: %s\n", address, error.message);
+        Sys_Printf(
+          "Session error from %s: %s\n",
+          address,
+          (error as Error).message,
+        );
       }
       if (sid !== null && rtcLobby.isLongLived(sid)) {
         Sys_Printf(
@@ -958,7 +1069,11 @@ export function serveLobbySocket(socket, ip, address, release) {
         socket.send(encodeFrame(reply.type, reply.data));
       }
     } catch (error) {
-      Sys_Printf("Session error from %s: %s\n", address, error.message);
+      Sys_Printf(
+        "Session error from %s: %s\n",
+        address,
+        (error as Error).message,
+      );
     }
     finish();
     closeWhenDrained(socket);
@@ -969,18 +1084,23 @@ export function serveLobbySocket(socket, ip, address, release) {
  * Answer a game connection's hello with a handshake reject, then close.
  * Used when the room asked for is not running.
  */
-function rejectGameSocket(socket, reason, release) {
+function rejectGameSocket(
+  socket: WebSocket,
+  reason: string,
+  release: () => void,
+) {
   socket.binaryType = "arraybuffer";
   const timer = setTimeout(() => {
     try {
       socket.close(1000);
     } catch { /* ignore */ }
   }, WS_LOBBY_REQUEST_TIMEOUT_MS);
-  socket.onclose = () => {
+  const onClose = () => {
     clearTimeout(timer);
     release();
   };
-  socket.onerror = socket.onclose;
+  socket.onclose = onClose;
+  socket.onerror = onClose;
   socket.onmessage = () => {
     socket.onmessage = null;
     clearTimeout(timer);
@@ -993,7 +1113,7 @@ function rejectGameSocket(socket, reason, release) {
   };
 }
 
-function reserveProxy(ip, address) {
+function reserveProxy(ip: string, address: string): (() => void) | null {
   const n = activeProxiesByIp.get(ip) ?? 0;
   if (activeProxies >= LIMITS.maxProxies || n >= LIMITS.maxProxiesPerIp) {
     Sys_Printf(
@@ -1024,16 +1144,16 @@ function reserveProxy(ip, address) {
  * `openUpstream` makes the room socket (tests pass a fake).
  */
 export function proxyGameSocket(
-  client,
-  upstreamUrl,
-  address,
-  release,
-  openUpstream = (url) => new WebSocket(url),
-) {
+  client: WebSocket,
+  upstreamUrl: string,
+  address: string,
+  release: () => void,
+  openUpstream: (url: string) => WebSocket = (url) => new WebSocket(url),
+): void {
   client.binaryType = "arraybuffer";
-  const queued = [];
+  const queued: ArrayBuffer[] = [];
   let closed = false;
-  let upstream = null;
+  let upstream: WebSocket | null = null;
 
   const closeBoth = () => {
     if (closed) return;
@@ -1063,21 +1183,26 @@ export function proxyGameSocket(
   try {
     upstream = openUpstream(upstreamUrl);
   } catch (error) {
-    Sys_Printf("Room connection for %s failed: %s\n", address, error.message);
+    Sys_Printf(
+      "Room connection for %s failed: %s\n",
+      address,
+      (error as Error).message,
+    );
     closeBoth();
     return;
   }
-  upstream.binaryType = "arraybuffer";
+  const room = upstream;
+  room.binaryType = "arraybuffer";
 
   client.onmessage = (event) => {
     if (!(event.data instanceof ArrayBuffer)) {
       closeBoth();
       return;
     }
-    if (upstream.readyState === WS_OPEN) {
-      upstream.send(event.data);
+    if (room.readyState === WS_OPEN) {
+      room.send(event.data);
     } else if (
-      upstream.readyState === WS_CONNECTING &&
+      room.readyState === WS_CONNECTING &&
       queued.length < WS_PROXY_MAX_QUEUED
     ) {
       queued.push(event.data);
@@ -1086,13 +1211,13 @@ export function proxyGameSocket(
     }
   };
 
-  upstream.onopen = () => {
+  room.onopen = () => {
     clearTimeout(connectTimer);
-    for (const data of queued) upstream.send(data);
+    for (const data of queued) room.send(data);
     queued.length = 0;
   };
 
-  upstream.onmessage = (event) => {
+  room.onmessage = (event) => {
     const data = event.data;
     if (!(data instanceof ArrayBuffer)) {
       closeBoth();
@@ -1119,14 +1244,17 @@ export function proxyGameSocket(
 
   client.onclose = closeBoth;
   client.onerror = closeBoth;
-  upstream.onclose = closeBoth;
-  upstream.onerror = closeBoth;
+  room.onclose = closeBoth;
+  room.onerror = closeBoth;
 }
 
 /**
  * HTTP handler for the WebSocket listener.
  */
-export function handleLobbyHttpRequest(req, info) {
+export function handleLobbyHttpRequest(
+  req: Request,
+  info: Deno.ServeHandlerInfo,
+): Response {
   const url = new URL(req.url);
   const route = routeLobbyRequest(url.pathname);
   const isUpgrade =
@@ -1145,7 +1273,7 @@ export function handleLobbyHttpRequest(req, info) {
     });
   }
 
-  const remote = info.remoteAddr;
+  const remote = info.remoteAddr as Deno.NetAddr;
   const ip = WS_ClientAddress(url, req.headers, remote.hostname, false);
   const address = ip + ":" + remote.port;
 
@@ -1210,8 +1338,8 @@ export function handleLobbyHttpRequest(req, info) {
 }
 
 async function startWebSocketListener() {
-  const options = {
-    port: CONFIG.wsPort,
+  const options: Deno.ServeTcpOptions & { cert?: string; key?: string } = {
+    port: CONFIG.wsPort as number,
     hostname: CONFIG.wsHost,
     onListen: ({ hostname, port }) => {
       Sys_Printf(
@@ -1221,8 +1349,8 @@ async function startWebSocketListener() {
         port,
       );
     },
-    onError: (error) => {
-      Sys_Printf("WebSocket request error: %s\n", error.message);
+    onError: (error: unknown) => {
+      Sys_Printf("WebSocket request error: %s\n", (error as Error).message);
       return new Response("Internal Server Error\n", { status: 500 });
     },
   };
@@ -1245,7 +1373,7 @@ async function startServer() {
   Sys_Printf("========================================\n\n");
 
   // Configure room manager
-  const roomConfig = {
+  const roomConfig: Parameters<typeof RoomManager_SetConfig>[0] = {
     certFile: CONFIG.certFile,
     keyFile: CONFIG.keyFile,
     pakPath: CONFIG.pakPath,
@@ -1304,7 +1432,7 @@ async function startServer() {
   await Promise.all(listeners.map((listener) => acceptConnections(listener)));
 }
 
-function shutdown(reason, code) {
+function shutdown(reason: string, code: number) {
   Sys_Printf("%s, shutting down...\n", reason);
   RoomManager_ShutdownAll();
   if (quicEndpoints !== null) {
@@ -1356,7 +1484,7 @@ async function main() {
   // Kill room processes on shutdown. Room servers also exit by themselves
   // when the lobby dies (their stdin pipe closes), which covers SIGKILL
   // and crashes.
-  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
+  for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const) {
     try {
       Deno.addSignalListener(signal, () => shutdown("Received " + signal, 0));
     } catch { /* signal not supported on this platform */ }

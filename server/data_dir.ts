@@ -1,4 +1,3 @@
-// @ts-nocheck: renamed from .js; typed in the next PR.
 // Where the game data on this machine lives (web-only, no C counterpart): one
 // folder outside the repository, shared by every checkout and worktree, laid
 // out as a Quake install:
@@ -34,9 +33,12 @@ export const DATA_HOME_NAME = ".quake";
  * against cwd), else <HOME or USERPROFILE>/.quake. Returns a path with forward
  * slashes and a trailing slash, or null when none of them is set.
  */
-export function DataDir_Resolve(get, cwd) {
+export function DataDir_Resolve(
+  get: (name: string) => string | undefined,
+  cwd: string,
+): string | null {
   const named = get(DATA_ENV);
-  let dir = null;
+  let dir: string | null = null;
   if (named !== undefined && named !== "") {
     dir = isAbsolute(named) ? named : resolve(cwd, named);
   } else {
@@ -48,7 +50,7 @@ export function DataDir_Resolve(get, cwd) {
   return dir.endsWith("/") ? dir : dir + "/";
 }
 
-function nonEmpty(value) {
+function nonEmpty(value: string | undefined): string | null {
   return value !== undefined && value !== "" ? value : null;
 }
 
@@ -60,8 +62,8 @@ function nonEmpty(value) {
 export function DataDir_Get() {
   const deno = globalThis.Deno;
   const get = deno !== undefined ?
-    (name) => deno.env.get(name) :
-    (name) => globalThis.process.env[name];
+    (name: string) => deno.env.get(name) :
+    (name: string) => globalThis.process.env[name];
   const cwd = deno !== undefined ? deno.cwd() : globalThis.process.cwd();
   const dir = DataDir_Resolve(get, cwd);
   if (dir === null) {

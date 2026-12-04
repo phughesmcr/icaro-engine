@@ -12,6 +12,7 @@ import {
   Room_SanitizeHostName,
   Room_SanitizeMapName,
 } from "./room_config.ts";
+import type { GameOptions } from "./room_config.ts";
 import { DATA_ENV } from "./data_dir.ts";
 import { GD_DATA_DIR, GD_PAK } from "./game_data.ts";
 import { COM_GameDirIsValid } from "../src/core/common.ts";
@@ -126,18 +127,8 @@ export function RoomManager_SetConfig(config: {
 
 // ROOM CONFIG VALIDATION
 
-/**
- * Game options a client may request for a new room: the Game Options menu's
- * rows (WinQuake/menu.c M_GameOptions_Key). Each field maps to the cvar of
- * the same name; GAME_OPTION_RANGES (room_config.ts) has the ranges.
- */
-export interface GameOptions {
-  coop?: number;
-  teamplay?: number;
-  skill?: number;
-  fraglimit?: number;
-  timelimit?: number;
-}
+// GameOptions is in room_config.ts, which the Cloudflare lobby shares
+export type { GameOptions };
 
 /** Room_ClampMaxPlayers in room_config.ts. */
 export function RoomManager_ClampMaxPlayers(value: unknown): number {
@@ -363,7 +354,8 @@ function absolutePath(p: string): string {
  */
 export async function RoomManager_CreateRoom(config: {
   map: string;
-  maxPlayers: number;
+  /** clamped by RoomManager_ClampMaxPlayers; the default when absent */
+  maxPlayers?: number;
   hostName: string;
   gameOptions?: GameOptions;
   owner?: string;
