@@ -505,8 +505,8 @@ function Host_StartupConfigsEnd_f(): void {
 
   // inserted in reverse: the web defaults run first
   const saved = Host_ExecFilter("config.cfg", null);
-  if (saved !== null) Cbuf_InsertText(saved);
-  if (web) Cbuf_InsertText(WEB_DEFAULTS);
+  if (saved !== null) Cbuf_InsertText(saved, "config.cfg");
+  if (web) Cbuf_InsertText(WEB_DEFAULTS, "default.cfg");
 }
 
 /**
