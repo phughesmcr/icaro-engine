@@ -16,6 +16,74 @@ LibreQuake (`deno task fetch-data`). The result is JSON on stdout.
 
 Nothing the game or the servers run may import this folder.
 
+## Browser-hosted room
+
+`browser.ts` (Phase 9 step 9.6) plays a room hosted in a browser: a host page
+(`?listen=4`) and a guest page, each in a headless Chromium of its own, over
+WebRTC, with Vite and a lobby on `127.0.0.1` and LibreQuake's `lqdm1`. The
+guest sets `net_fakelag 100` and `net_fakeloss 5` (seed 3) from the console,
+then connects by room code.
+
+```bash
+deno task netplay-browser
+```
+
+It needs Node, Playwright's Chromium (`deno task smoke`) and LibreQuake, so it
+is not in `deno task test-net`; it is a task of its own, not a `netplay`
+script, because Playwright runs under Node. A run takes about two minutes and exits nonzero
+if a check fails. `--seconds=<s>` is the first window (default 10) and
+`--hidden=<s>` the second (default 60).
+
+The JSON on stdout is a script's result (above), with the guest as its only
+client, and:
+
+- `hostShown`, `hostHidden.snapshots`: what the guest received: snapshots per
+  second, the longest gap between two, and how far the server's time moved.
+- `hostHidden`: the second window (audit finding S2), with another tab in front
+  of the host page. `client` is the guest again; `host` says the page stayed
+  hidden, how many animation frames it ran, and its server seconds per second.
+- `candidatePair`: the kind of ICE candidates the connection used.
+- `pageErrors`: uncaught errors in either page.
+
+The run fails if the guest disconnects, dies, doesn't move or has no move
+acknowledged, if the server's time moves less than 90 % of the wall clock or
+two snapshots are more than 2 s apart, or if the host page was not hidden or
+kept animating.
+
+Differences from the headless clients: `bytes` are data channel payloads,
+without DTLS, SCTP or the lobby's socket; the guest walks a small square
+(0.4 s a side) from where it spawned, and the host stands still, so
+`remoteSteps` are zero.
+
+Hiding covers desktop headless Chromium only: another browser, a minimised or
+covered window of a real one, and any phone are not covered (9.15). The host's
+Chromium is started by the script and attached with `noDefaults`, because
+Playwright otherwise makes every page act focused and it never reports hidden.
+
+Measured 2026-12-04, three runs of seed 3 on a 12-core Apple Silicon Mac:
+
+| guest                 | host shown (10 s)      | host hidden (60 s)       |
+| --------------------- | ---------------------- | ------------------------ |
+| mean prediction error | 2.84 to 3.15 units     | 5.01 to 6.23 units       |
+| p95 prediction error  | 9.0 to 9.3 units       | 11.2 to 15.2 units       |
+| max prediction error  | 16.5 to 21.5 units     | 24.4 to 38.8 units       |
+| bytes up              | 17040 to 17160         | 101580                   |
+| bytes down            | 53549 to 55112         | 106274 to 117268         |
+| snapshots per second  | 40.6 to 41.6           | 19.0                     |
+| longest snapshot gap  | 67 to 102 ms           | 168 to 169 ms            |
+| server time           | keeps the wall clock's | 1.000 s per wall second  |
+
+A hidden host ticks at 20 Hz (`HOSTHIDDEN_TICK_MS`), so the guest gets half the
+snapshots and predicts about twice as far off.
+
+**Addresses.** Vite and the lobby listen on `127.0.0.1` only, the lobby is
+`server/lobby_server.ts`'s request handler without its WebTransport listener,
+and it gives no outside STUN server; neither Chromium can resolve an outside
+name. WebRTC itself is Chromium's: while a run
+lasts, it binds UDP sockets on every interface and announces `.local` names by
+mDNS, as any page with a peer connection does. No Chromium switch limits them
+to loopback.
+
 ## Scripts
 
 A script is a local JS module. Its default export is one run description, or a

@@ -196,6 +196,10 @@
       "description": "One room on 127.0.0.1 and N headless clients with their own latency and loss, run by a script; prints their metrics (tools/netplay/README.md).",
       "command": "deno run --quiet --no-prompt --allow-net=127.0.0.1 --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE,INIT_CWD --allow-run=deno tools/netplay/run.ts"
     },
+    "netplay-browser": {
+      "description": "A host page and a lagged guest page in headless Chromium play a browser-hosted room through a local lobby, then with the host hidden; prints the guest's metrics (tools/netplay/README.md).",
+      "command": "node tools/netplay/browser.ts"
+    },
     "dev-mcp": {
       "description": "Stdio MCP server over dev-run's sessions, without eval. Named in .mcp.json.",
       "command": "deno run --quiet --no-prompt --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-run=deno,node server/dev_mcp.ts"
