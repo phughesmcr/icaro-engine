@@ -30,6 +30,7 @@ import {
   CLIENT_PAK_TYPE,
   Client_PakEntries,
   CLIENT_PAKS,
+  Client_ReadGame,
   Client_ScriptHash,
   Client_SelectFiles,
   Client_ServiceWorker,
@@ -444,6 +445,107 @@ Deno.test("client build: a game's pak may not repeat a file of id's or commercia
     own,
   );
   assert(nothing.length === 0, "matched with no commercial paks");
+});
+
+// A data folder in a temporary directory: files { path: bytes }, links
+// { path: target }. Resolves to the folder, ending in "/".
+async function dataDirOf(files, links = {}) {
+  const dir = await Deno.makeTempDir({ prefix: "icaro-client-build-" });
+  for (const [path, bytes] of Object.entries(files)) {
+    await Deno.mkdir(dir + "/" + path.slice(0, path.lastIndexOf("/") + 1), {
+      recursive: true,
+    });
+    await Deno.writeFile(dir + "/" + path, bytes);
+  }
+  for (const [path, target] of Object.entries(links)) {
+    await Deno.mkdir(dir + "/" + path.slice(0, path.lastIndexOf("/") + 1), {
+      recursive: true,
+    });
+    await Deno.symlink(target, dir + "/" + path);
+  }
+  return dir + "/";
+}
+
+// Resolves to Client_ReadGame's error message, or null when it accepts
+async function readGameError(dataDir, game = "mygame") {
+  try {
+    await Client_ReadGame(dataDir, game, []);
+    return null;
+  } catch (e) {
+    return e.message;
+  }
+}
+
+Deno.test("client build: a game is read from the data folder, and id's data in it refused", async () => {
+  const id1 = pakOf({ "progs/player.mdl": bytesOf(1) });
+  const game = pakOf({ "maps/start.bsp": bytesOf(11, 9000) });
+  const copied = pakOf({ "progs/hero.mdl": bytesOf(1) });
+  const dirs = [];
+  try {
+    // a clean game: its paks, in dist/ paths, and what it left out
+    const clean = await dataDirOf({
+      "id1/pak0.pak": id1,
+      "icaro/mygame/pak0.pak": game,
+      "icaro/mygame/notes.txt": bytesOf(0, 4),
+    });
+    dirs.push(clean);
+    const read = await Client_ReadGame(clean, "mygame", []);
+    assert(
+      read.paks.map((p) => p.path).join() === "static/icaro/mygame/pak0.pak" &&
+        read.skipped.join() === "notes.txt" && read.compared === 1,
+      JSON.stringify({ ...read, paks: read.paks.map((p) => p.path) }),
+    );
+
+    // a file of id's pak0, also when id1/ or its pak is a symlink
+    const store = await dataDirOf({ "id1/pak0.pak": id1 });
+    dirs.push(store);
+    const cases = [
+      [{ "id1/pak0.pak": id1 }, {}],
+      [{}, { id1: store + "id1" }],
+      [{}, { "id1/PAK0.PAK": store + "id1/pak0.pak" }],
+      [{}, { "rerelease/id1": store + "id1" }],
+    ];
+    for (const [files, links] of cases) {
+      const dir = await dataDirOf(
+        { ...files, "icaro/mygame/pak0.pak": copied },
+        links,
+      );
+      dirs.push(dir);
+      const error = await readGameError(dir);
+      assert(
+        error !== null &&
+          /progs\/hero\.mdl is .*progs\/player\.mdl/.test(error),
+        `${JSON.stringify(links)}: ${error}`,
+      );
+    }
+
+    // a symlinked game folder, icaro/ folder or pak, which could be id's
+    const linked = [
+      { "icaro/mygame": store + "id1" },
+      { icaro: store },
+      { "icaro/mygame/pak0.pak": store + "id1/pak0.pak" },
+    ];
+    for (const links of linked) {
+      const dir = await dataDirOf({}, links);
+      dirs.push(dir);
+      const error = await readGameError(dir);
+      assert(
+        error !== null && /symlink/.test(error),
+        `${JSON.stringify(links)}: ${error}`,
+      );
+    }
+
+    // a name of id's data, a missing folder, a file that isn't a pak
+    assert(/won't deploy/.test(await readGameError(clean, "id1")), "id1");
+    assert(/doesn't exist/.test(await readGameError(clean, "other")), "none");
+    const zip = await dataDirOf({
+      "icaro/mygame/pak0.pak": new TextEncoder().encode("PK\x03\x04"),
+    });
+    dirs.push(zip);
+    assert(/not a pak/.test(await readGameError(zip)), "a zip");
+  } finally {
+    for (const dir of dirs) await Deno.remove(dir, { recursive: true });
+  }
 });
 
 Deno.test("client build: a pak's directory is read, and a bad one refused", () => {

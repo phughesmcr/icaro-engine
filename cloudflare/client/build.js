@@ -735,16 +735,28 @@ async function readAt(file, offset, length) {
   return out;
 }
 
-// The .pak files under dir, two folders deep (rerelease/<add-on>/)
+// The .pak files under dir, two folders deep (rerelease/<add-on>/). Symlinks
+// are followed: id's data linked into the data folder is still id's data.
 async function findPaks(dir, depth, out) {
+  let entries;
   try {
-    for await (const entry of Deno.readDir(dir)) {
-      const path = dir + "/" + entry.name;
-      if (entry.isDirectory && depth < 2) await findPaks(path, depth + 1, out);
-      else if (entry.isFile && /\.pak$/i.test(entry.name)) out.push(path);
-    }
+    entries = await Array.fromAsync(Deno.readDir(dir));
   } catch (e) {
-    if ((e instanceof Deno.errors.NotFound) === false) throw e;
+    if (e instanceof Deno.errors.NotFound) return out;
+    throw e;
+  }
+  for (const entry of entries) {
+    const path = dir + "/" + entry.name;
+    let info = entry;
+    if (entry.isSymlink) {
+      try {
+        info = await Deno.stat(path);
+      } catch {
+        continue; // a broken link
+      }
+    }
+    if (info.isDirectory && depth < 2) await findPaks(path, depth + 1, out);
+    else if (info.isFile && /\.pak$/i.test(entry.name)) out.push(path);
   }
   return out;
 }
@@ -783,17 +795,21 @@ async function commercialPaks(dataDir) {
 }
 
 /**
- * A game directory's paks from <dataDir>/icaro/<game>/, checked: the name
- * (Client_GameDenyReason), the listing (Client_GamePaks), no symlink on the
- * way, each a pak under the asset limit, and none repeating a file of id's or
- * commercial data in the same data folder (Client_CommercialMatches; own are
- * Icaro's own paks). Returns [{ path, from, bytes }], path in dist/. Exits on
- * a problem.
+ * A game directory's paks from <dataDir>/icaro/<game>/ (dataDir ending in
+ * "/"), checked: the name (Client_GameDenyReason), the listing
+ * (Client_GamePaks), no symlink on the way, each a pak under the asset limit,
+ * and none repeating a file of id's or commercial data in the same data folder
+ * (Client_CommercialMatches; own are Icaro's own paks). Resolves to { paks,
+ * skipped, compared }: paks [{ path, from, bytes }] with path in dist/,
+ * skipped the names left out, compared how many commercial paks were read.
+ * Throws on a problem. Needs --allow-read for the data folder.
  */
-async function readGame(dataDir, game, own) {
+export async function Client_ReadGame(dataDir, game, own) {
   const reason = Client_GameDenyReason(game);
   if (reason !== null) {
-    fail("won't deploy game " + JSON.stringify(game) + ": " + reason);
+    throw new Error(
+      "won't deploy game " + JSON.stringify(game) + ": " + reason,
+    );
   }
   const icaroDir = dataDir + "icaro";
   const gameDir = icaroDir + "/" + game;
@@ -802,33 +818,31 @@ async function readGame(dataDir, game, own) {
     try {
       info = await Deno.lstat(dir);
     } catch (e) {
-      if (e instanceof Deno.errors.NotFound) fail(dir + "/ doesn't exist");
+      if (e instanceof Deno.errors.NotFound) {
+        throw new Error(dir + "/ doesn't exist");
+      }
       throw e;
     }
     if (info.isSymlink) {
-      fail(dir + " is a symlink: a game's paks must be in its own folder");
+      throw new Error(
+        dir + " is a symlink: a game's paks must be in its own folder",
+      );
     }
-    if (info.isDirectory === false) fail(dir + " is not a folder");
+    if (info.isDirectory === false) throw new Error(dir + " is not a folder");
   }
 
-  const entries = [];
-  for await (const entry of Deno.readDir(gameDir)) entries.push(entry);
-  const { paks, skipped, error } = Client_GamePaks(entries);
-  if (error !== null) fail(gameDir + "/: " + error);
-  if (skipped.length > 0) {
-    console.log(
-      "client-build: not shipped (only " + gameDir + "/'s paks are): " +
-        skipped.join(", "),
-    );
-  }
+  const { paks: names, skipped, error } = Client_GamePaks(
+    await Array.fromAsync(Deno.readDir(gameDir)),
+  );
+  if (error !== null) throw new Error(gameDir + "/: " + error);
 
-  const out = [];
-  for (let i = 0; i < paks.length; i++) {
-    const from = gameDir + "/" + paks[i];
+  const paks = [];
+  for (let i = 0; i < names.length; i++) {
+    const from = gameDir + "/" + names[i];
     const info = await Deno.lstat(from);
-    if (info.isFile === false) fail(from + " is not a file");
+    if (info.isFile === false) throw new Error(from + " is not a file");
     if (info.size > CLIENT_MAX_FILE_BYTES) {
-      fail(
+      throw new Error(
         from + " is " + info.size + " bytes, over the 25 MiB asset limit: " +
           "split it into more paks",
       );
@@ -837,20 +851,20 @@ async function readGame(dataDir, game, own) {
     try {
       Client_PakEntries(bytes);
     } catch (e) {
-      fail(from + ": " + e.message);
+      throw new Error(from + ": " + e.message);
     }
-    out.push({ path: Client_GamePakPath(game, i), from, bytes });
+    paks.push({ path: Client_GamePakPath(game, i), from, bytes });
   }
 
   const commercial = await commercialPaks(dataDir);
   try {
     const matches = await Client_CommercialMatches(
-      out.map((p) => ({ path: p.from, bytes: p.bytes })),
+      paks.map((p) => ({ path: p.from, bytes: p.bytes })),
       commercial,
       own,
     );
     if (matches.length > 0) {
-      fail(
+      throw new Error(
         "refusing to deploy files of id's or commercial data:\n" +
           matches.map((m) => "  " + m).join("\n"),
       );
@@ -858,12 +872,31 @@ async function readGame(dataDir, game, own) {
   } finally {
     for (const pak of commercial) pak.file.close();
   }
+  return { paks, skipped, compared: commercial.length };
+}
+
+// Client_ReadGame for the build: reports what it left out and compared, and
+// exits on a problem
+async function readGame(dataDir, game, own) {
+  let result;
+  try {
+    result = await Client_ReadGame(dataDir, game, own);
+  } catch (e) {
+    fail(e instanceof Error ? e.message : String(e));
+  }
+  const { paks, skipped, compared } = result;
+  if (skipped.length > 0) {
+    console.log(
+      "client-build: not shipped (only " + dataDir + "icaro/" + game +
+        "/'s paks are): " + skipped.join(", "),
+    );
+  }
   console.log(
-    "client-build: game " + game + ": " + out.length + " pak(s), compared " +
-      "with " + commercial.length + " pak(s) of id's and commercial data in " +
-      dataDir + (commercial.length === 0 ? " (none found)" : ""),
+    "client-build: game " + game + ": " + paks.length + " pak(s), compared " +
+      "with " + compared + " pak(s) of id's and commercial data in " +
+      dataDir + (compared === 0 ? " (none found)" : ""),
   );
-  return out;
+  return paks;
 }
 
 /** Throws if dist/ has a file over the asset limit; returns its size. */
