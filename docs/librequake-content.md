@@ -33,7 +33,8 @@ previews and other bots that load the page download neither the zip nor id's
 paks (on a local development host the gate may send a HEAD for the id1 paks and
 for LibreQuake that the dev server finds in the data folder; see below). `sw.js`
 caches no pak of LibreQuake's or a player's: those live in the browser's
-storage. The only paks it keeps are Icaro's own two.
+storage. The only paks it keeps are Icaro's own two, and on a fork's
+`client-build-game` build the game directory's paks it lists in `GAME_PAKS`.
 
 What a launch starts (`Intro_Want`):
 

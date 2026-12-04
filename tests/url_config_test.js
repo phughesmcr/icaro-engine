@@ -10,6 +10,7 @@ import {
   URLCfg_Argv,
   URLCfg_BaseDirs,
   URLCFG_CVARS,
+  URLCfg_DefaultGameSearch,
   URLCfg_Game,
   URLCfg_GameSwitchSearch,
   URLCfg_Launcher,
@@ -481,6 +482,27 @@ Deno.test("?launcher=1 is the only launcher value", () => {
     "?base=icaro",
     "`game` drops it",
   );
+});
+
+Deno.test("URLCfg_DefaultGameSearch: a built game fills in a URL that names no content", () => {
+  assert(
+    URLCfg_DefaultGameSearch("", "mygame") === "?base=icaro&game=mygame",
+    "bare",
+  );
+  // the other parameters stay
+  assert(
+    URLCfg_DefaultGameSearch("?map=start&dpr=1", "mygame") ===
+      "?map=start&dpr=1&base=icaro&game=mygame",
+    "keeps parameters",
+  );
+  // a URL that names a base or a game is left as it is
+  assert(URLCfg_DefaultGameSearch("?base=id1", "mygame") === null, "base");
+  assert(URLCfg_DefaultGameSearch("?game=rogue", "mygame") === null, "game");
+  // a page built without a game, or with a name ?game= refuses
+  assert(URLCfg_DefaultGameSearch("", null) === null, "no game");
+  assert(URLCfg_DefaultGameSearch("", "../id1") === null, "refused");
+  assert(URLCfg_DefaultGameSearch("", "icaro") === null, "reserved");
+  assert(URLCfg_DefaultGameSearch("", "quoth") === null, "a mission pack");
 });
 
 Deno.test("URLCfg_GameSwitchSearch: `game` keeps the base and the safe parameters", () => {

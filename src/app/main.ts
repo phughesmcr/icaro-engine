@@ -15,11 +15,32 @@ import {
 import {
   URLCfg_Argv,
   URLCfg_BaseDirs,
+  URLCfg_DefaultGameSearch,
   URLCfg_Parse,
 } from "../platform/browser/url_config.ts";
 import { Intro_Gate } from "../platform/browser/intro.ts";
 import { PWA_InitLaunchQueue } from "../platform/browser/pwa_launch.ts";
 import { Pak_OnPrefetched } from "../platform/pak_prefetch.ts";
+
+// Web-only: a page built for a fork's game directory (cloudflare/client/
+// build.js client-build-game) names it in a <meta>; a URL that names no
+// content gets ?base=icaro&game=<game> before anything reads it
+// (URLCfg_DefaultGameSearch), so the launcher, a reload and a shared link all
+// see the game
+function DefaultGame_Apply() {
+  const meta = document.querySelector('meta[name="icaro-game"]');
+  const search = URLCfg_DefaultGameSearch(
+    location.search,
+    meta !== null ? meta.getAttribute("content") : null,
+  );
+  if (search === null) return;
+  history.replaceState(
+    history.state,
+    "",
+    location.pathname + search + location.hash,
+  );
+}
+DefaultGame_Apply();
 
 // The engine starts downloading now, in parallel with the intro page. A
 // failure is reported where main() awaits it, not as an unhandled rejection

@@ -288,7 +288,8 @@ choose before the engine commits to a basedir. See open questions 1 and 2.
   progress bar divides by `Content-Length`.
 - After the first paint, fetch the two Icaro paks (open question 2), unless the
   browser reports Save-Data.
-- Offline: `sw.js` must keep exactly those two paths, and answer their range
+- Offline: `sw.js` must keep exactly those two paths (and a built game's
+  `GAME_PAKS`), and answer their range
   request from the cached copy. Today it passes every `Range` request and every
   `.pak` through, so caching the file alone is not enough. Cache them when they
   are fetched, not through `SHELL`, so that open question 2 alone decides what a
