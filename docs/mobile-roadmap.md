@@ -142,8 +142,8 @@ Later changes (up to `dev` `eac77a1`), none checked on a phone:
   Chrome only. A phone is expected to freeze the hidden page and its Workers;
   joiners then see "Waiting for the host…".
 - FLAC, Opus, WAV and tracker music play (#300), tried in no mobile browser. The
-  player's stored tracks and the service worker's offline music (#232) still
-  take only `.ogg` and `.mp3`.
+  player's stored tracks and the service worker's offline music (#232) take
+  every format that plays (**Done (#537)**); no mobile browser was tried.
 - The "C-faithful defaults" below predate #245: compatibility now has a
   reference for each layer of the engine (AGENTS.md, Compatibility and
   fidelity).

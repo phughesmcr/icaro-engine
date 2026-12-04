@@ -8,7 +8,11 @@ import * as commands from "../src/app/dev/commands.ts";
 import * as cvars from "../src/app/dev/cvars.ts";
 import * as files from "../src/app/dev/files.ts";
 import {
+  Cbuf_AddServerText,
+  Cbuf_AddText,
+  Cbuf_Execute,
   Cbuf_Init,
+  Cbuf_IsEmpty,
   Cmd_AddCommand,
   Cmd_ExecuteString,
   Cmd_Init,
@@ -17,7 +21,10 @@ import {
 import {
   Cvar_Create,
   Cvar_RegisterVariable,
+  Cvar_RestoreServerChanges,
   Cvar_Set,
+  Cvar_SetTransient,
+  Cvar_StorageKey,
 } from "../src/core/cvar.ts";
 import {
   COM_AddPack,
@@ -29,6 +36,7 @@ import {
   COM_Mounts,
   COM_SetLooseFileBasePaths,
 } from "../src/core/pak.ts";
+import { com_args_state } from "../src/core/com_args_state.ts";
 import { CLIENT_OK, SERVER_OK, URL_SAFE } from "../src/platform/trust.ts";
 
 function assertEquals(actual, expected, message) {
@@ -71,6 +79,7 @@ Deno.test("dev cvars: default and trust flags match the registration", () => {
     archive: false,
     server: false,
     userDefined: false,
+    source: "code",
     trust: ["SERVER_OK", "URL_SAFE"],
   }, "devtest_a");
 
@@ -92,6 +101,163 @@ Deno.test("dev cvars: default and trust flags match the registration", () => {
   );
   assertEquals(cvars.find("devtest_?").length, 2, "one character");
   assertEquals(cvars.find("devtest_").length, 0, "whole name");
+});
+
+const source = (name) => cvars.get(name).source;
+
+/** Runs the command buffer dry */
+function drain() {
+  while (!Cbuf_IsEmpty()) Cbuf_Execute();
+}
+
+Deno.test("dev cvars: source is code, a saved setting or a URL", () => {
+  const key = Cvar_StorageKey(null, "devsrc_saved");
+  try {
+    localStorage.setItem(key, "7");
+    Cvar_RegisterVariable({
+      name: "devsrc_saved",
+      string: "1",
+      archive: true,
+    });
+    Cvar_RegisterVariable({ name: "devsrc_url", string: "1", flags: URL_SAFE });
+    assertEquals(source("devsrc_saved"), "stored", "saved setting");
+    assertEquals(source("devsrc_url"), "code", "registered");
+
+    Cvar_SetTransient("devsrc_url", "2");
+    assertEquals(source("devsrc_url"), "url", "URL");
+
+    // the engine's, the game's, QuakeC's cvar_set, the menu's
+    Cvar_Set("devsrc_url", "3");
+    assertEquals(source("devsrc_url"), "code", "a call");
+  } finally {
+    localStorage.removeItem(key);
+  }
+});
+
+Deno.test("dev cvars: source is the console for every cvar command", () => {
+  Cbuf_Init();
+  Cmd_Init();
+  Cvar_RegisterVariable({ name: "devsrc_cmd", string: "0" });
+  Cvar_RegisterVariable({ name: "devsrc_arch", string: "0", archive: true });
+  try {
+    for (
+      const command of [
+        "devsrc_cmd 1",
+        "set devsrc_cmd 2",
+        "seta devsrc_cmd 2",
+        "toggle devsrc_cmd",
+        "inc devsrc_cmd",
+        "inc devsrc_cmd 2",
+        "cycle devsrc_cmd 1 2",
+        "cycleback devsrc_cmd 1 2",
+        "reset devsrc_cmd",
+        "resetall",
+        "alias devsrc_a devsrc_cmd 4; devsrc_a",
+      ]
+    ) {
+      Cvar_Set("devsrc_cmd", "0");
+      Cbuf_AddText(command + "\n");
+      drain();
+      assertEquals(source("devsrc_cmd"), "console", command);
+    }
+
+    Cvar_Set("devsrc_arch", "1");
+    Cbuf_AddText("resetcfg\n");
+    drain();
+    assertEquals(source("devsrc_arch"), "console", "resetcfg");
+
+    // a set by code while another command runs, as a map's QuakeC does
+    Cmd_AddCommand("devsrc_code", () => Cvar_Set("devsrc_cmd", "5"));
+    Cbuf_AddText("devsrc_code\n");
+    drain();
+    assertEquals(source("devsrc_cmd"), "code", "code under a command");
+  } finally {
+    // resetall and resetcfg save the archived cvars they reset
+    localStorage.removeItem(Cvar_StorageKey(null, "devsrc_arch"));
+  }
+});
+
+Deno.test("dev cvars: source is the file exec read the command from", () => {
+  Cbuf_Init();
+  Cmd_Init();
+  for (const name of ["a", "b", "c", "d", "e"]) {
+    Cvar_RegisterVariable({ name: "devsrc_file_" + name, string: "0" });
+  }
+  const add = (name, text) =>
+    COM_AddVirtualFile(name, new TextEncoder().encode(text));
+  // no newline at the end; an alias, a nested exec and a command after it
+  add(
+    "devsrc_outer.cfg",
+    "devsrc_file_a 1; devsrc_file_b 1\n" +
+      'alias devsrc_al "devsrc_file_c 1"\ndevsrc_al\n' +
+      "exec devsrc_inner.cfg\ndevsrc_file_e 1",
+  );
+  add("devsrc_inner.cfg", "devsrc_file_d 1");
+
+  Cbuf_AddText("exec DevSrc_Outer.cfg\ndevsrc_file_after 1\n");
+  Cvar_RegisterVariable({ name: "devsrc_file_after", string: "0" });
+  drain();
+
+  assertEquals(
+    ["a", "b", "c", "d", "e", "after"].map((n) => source("devsrc_file_" + n)),
+    [
+      "devsrc_outer.cfg",
+      "devsrc_outer.cfg",
+      "devsrc_outer.cfg",
+      "devsrc_inner.cfg",
+      "devsrc_outer.cfg",
+      "console",
+    ],
+    "sources",
+  );
+});
+
+Deno.test("dev cvars: source is console for the command line's +cvar", () => {
+  Cbuf_Init();
+  Cmd_Init();
+  Cvar_RegisterVariable({ name: "devsrc_argv", string: "0" });
+  COM_AddVirtualFile(
+    "devsrc_rc.cfg",
+    new TextEncoder().encode("stuffcmds\n"),
+  );
+  const { com_argc, com_argv } = com_args_state;
+  try {
+    com_args_state.com_argv = ["quake", "+devsrc_argv", "1"];
+    com_args_state.com_argc = 3;
+    Cbuf_AddText("exec devsrc_rc.cfg\n");
+    drain();
+    assertEquals(cvars.get("devsrc_argv").value, "1", "set");
+    assertEquals(source("devsrc_argv"), "console", "not the file's");
+  } finally {
+    com_args_state.com_argc = com_argc;
+    com_args_state.com_argv = com_argv;
+  }
+});
+
+Deno.test("dev cvars: a server's source lasts until its value does", () => {
+  Cbuf_Init();
+  Cmd_Init();
+  Cvar_RegisterVariable({
+    name: "devsrc_server",
+    string: "0",
+    flags: SERVER_OK,
+  });
+  try {
+    Cbuf_AddText("devsrc_server 1\n");
+    drain();
+    // two commands on one line are both the server's
+    Cbuf_AddServerText("devsrc_server 2; devsrc_server 3\n");
+    drain();
+    assertEquals(cvars.get("devsrc_server").value, "3", "set");
+    assertEquals(source("devsrc_server"), "stuffcmd", "server");
+    Cbuf_AddServerText("toggle devsrc_server\n");
+    drain();
+    assertEquals(source("devsrc_server"), "stuffcmd", "server's command");
+  } finally {
+    Cvar_RestoreServerChanges();
+  }
+  assertEquals(cvars.get("devsrc_server").value, "1", "restored");
+  assertEquals(source("devsrc_server"), "console", "restored source");
 });
 
 Deno.test("dev commands: commands and aliases with their trust flags", () => {

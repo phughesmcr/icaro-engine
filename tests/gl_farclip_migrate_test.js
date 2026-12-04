@@ -180,3 +180,35 @@ Deno.test("other far clips, and a 4096 from autoexec.cfg, are kept", () => {
     assertEqual(gl_farclip.string, "4096", "autoexec.cfg");
   });
 });
+
+// last: the directory stays mounted
+Deno.test("a migration in a game directory fixes id1's setting too", async () => {
+  const root = await Deno.makeTempDir();
+  try {
+    await Deno.mkdir(root + "/farmod");
+    // an empty pak: header only
+    const bytes = new Uint8Array(12);
+    bytes.set([0x50, 0x41, 0x43, 0x4B, 12], 0);
+    await Deno.writeFile(root + "/farmod/pak0.pak", bytes);
+    assertEqual(await COM_AddGameDirectory(root + "/farmod"), 1, "mounted");
+  } finally {
+    await Deno.remove(root, { recursive: true });
+  }
+
+  withStored({ [CVAR]: "4096" }, () => {
+    try {
+      gl_farclip.string = "4096"; // as registration read id1's
+      gl_farclip.value = 4096;
+      Host_QueueStartupConfigs();
+      run("");
+      assertEqual(gl_farclip.string, "65536", "this directory");
+      assertEqual(
+        localStorage.getItem(CVAR) === "4096",
+        false,
+        "id1's setting",
+      );
+    } finally {
+      localStorage.removeItem("quake_cvar_farmod/gl_farclip");
+    }
+  });
+});

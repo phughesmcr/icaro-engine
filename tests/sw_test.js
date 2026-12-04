@@ -3,6 +3,7 @@
 // Icaro's base pak kept for offline play, network-first code, music cached
 // whole and served by Range, and the page's cache-urls message.
 
+import { MUSIC_HANDLERS } from "../src/platform/browser/cd_audio.ts";
 import { PAK_BASE_URL, PAK_ENGINE_URL } from "../src/platform/pak_prefetch.ts";
 
 const SW_SOURCE = await Deno.readTextFile(new URL("../sw.js", import.meta.url));
@@ -16,6 +17,10 @@ function fail(msg) {
 class FakeCache {
   constructor() {
     this.entries = new Map(); // url -> { body, status, statusText, headers }
+  }
+
+  delete(key) {
+    return Promise.resolve(this.entries.delete(FakeCache.keyOf(key)));
   }
 
   static keyOf(key) {
@@ -198,6 +203,18 @@ const FILES = {
   "/game/src/late.js": "late",
   "/game/static/maps/mymap.bsp": "bsp",
 };
+
+Deno.test("sw: caches music in every format the game plays", () => {
+  const w = loadWorker(FILES);
+  const exts = MUSIC_HANDLERS.map((h) => h.ext);
+  const copied = w.self.SW_MUSIC_EXTENSIONS.join(" ");
+  if (copied !== exts.join(" ")) fail("sw.js's list differs: " + copied);
+  for (const ext of exts) {
+    const url = SCOPE + "static/music/track02." + ext;
+    const route = w.self.SW_Route(new Request(url));
+    if (route !== "music") fail(ext + " routed " + route);
+  }
+});
 
 Deno.test("sw: routes each kind of request", () => {
   const w = loadWorker(FILES);
@@ -720,6 +737,23 @@ Deno.test("sw: a page claimed mid-load is network first until reloaded", async (
   // offline, the cache is all there is
   again.net.online = false;
   await expectResponse(await again.fetch(range(), "first-visit"), 206, "0123");
+});
+
+Deno.test("sw: updating from an older claimed list claims every open page", async () => {
+  const w = loadWorker(MUSIC_FILES);
+  const music = await w.caches.open(w.self.SW_MUSIC_CACHE_NAME);
+  const old = SCOPE + "sw-claimed-pages";
+  await music.put(old, new Response("[]"));
+  // its worker passed some formats this one answers on to the network
+  w.windows.open = ["controlled"];
+  w.windows.controlled = ["controlled"];
+  await w.lifecycle("activate");
+
+  const spy = spyNetwork(w);
+  const got = await w.fetch(trackRequest("bytes=0-3"), "controlled");
+  if (got !== spy.last) fail("not the network's own response");
+  await w.settle();
+  if ((await musicEntries(w)).has(old)) fail("old list kept");
 });
 
 Deno.test("sw: ?sw=off unregisters and leaves requests to the network", async () => {
