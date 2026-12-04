@@ -1,11 +1,18 @@
 // Local performance harness: frame times, main-thread time, GC, heap, load
-// time and a scene census on reference LibreQuake maps and a LibreQuake demo,
-// on the WebGPU and WebGL2 backends, for a high-end and an approximate
+// time and a scene census on reference LibreQuake maps and a LibreQuake demo
+// (or another base's or game's maps), on the WebGPU and WebGL2 backends, for a high-end and an approximate
 // low-end profile, against the Vite dev server or the production bundle.
 // Writes JSON to tools/browser/out/ (gitignored) so a PR can quote before and
 // after numbers. Not run in CI: it needs a real GPU. See README.md.
 //
-// Usage (Node, from the repository root): deno task perf [--prod]
+// Usage (Node, from the repository root):
+//   deno task perf [--prod] [--base name] [--game dir]
+//   --base id1 --game <dir>     other content, from the data folder (also
+//                               PERF_BASE, PERF_GAME): the base is id1,
+//                               rerelease, librequake (default) or icaro. It
+//                               needs PERF_MAPS; combat and the sustained run
+//                               default to the first of them, and the demo
+//                               path runs only with PERF_DEMOS
 //   PERF_MAPS=lq_e1m1,lqdm2     maps for the spin path (default: lq_e1m1,
 //                               lqdm2, lqdm4)
 //   PERF_RENDERERS=webgpu       backends (default: webgpu, webgl)
@@ -37,9 +44,13 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { cpus, platform, release } from "node:os";
 import { dirname, resolve } from "node:path";
+import { parseArgs } from "node:util";
 
+import { DataDir_Get } from "../../server/data_dir.js";
+import { Dev_BrowserOptions, Dev_ContentPaks } from "../dev/browser_backend.js";
 import { androidInfo, androidThermals, connectAndroid } from "./android.js";
 import {
+  allowed404,
   closePage,
   launchBrowser,
   loadDemo,
@@ -67,19 +78,52 @@ function check(what, names, known) {
   }
 }
 
+const { values: ARGS } = parseArgs({
+  options: {
+    prod: { type: "boolean" },
+    base: { type: "string" },
+    game: { type: "string" },
+  },
+});
+// checked as a developer-tool session checks them
+const { base: BASE, game: GAME } = Dev_BrowserOptions({
+  base: ARGS.base ?? process.env.PERF_BASE,
+  game: ARGS.game ?? process.env.PERF_GAME,
+});
+/** LibreQuake itself: the reference content, with the default maps and demo */
+const REFERENCE = BASE === "librequake" && GAME === null;
+// the content whose expected 404s lib.js ALLOWED_404 lists
+const LISTED_404 = REFERENCE || BASE === "icaro";
+const CONTENT_QUERY = `base=${BASE}` + (GAME === null ? "" : `&game=${GAME}`);
+
 // lqdm4 is the heavy map: README.md says how it was picked
-const MAPS = list(process.env.PERF_MAPS, "lq_e1m1,lqdm2,lqdm4");
+const MAPS = list(
+  process.env.PERF_MAPS,
+  REFERENCE ? "lq_e1m1,lqdm2,lqdm4" : "",
+);
+if (MAPS.length === 0) {
+  throw new Error("PERF_MAPS: name the maps to measure on this content");
+}
 const RENDERERS = list(process.env.PERF_RENDERERS, "webgpu,webgl");
-const PATHS = list(process.env.PERF_PATHS, "spin,demo,combat");
-const COMBAT_MAPS = list(process.env.PERF_COMBAT_MAPS, "lq_e1m1");
-const DEMOS = list(process.env.PERF_DEMOS, "demo3");
+const PATHS = list(
+  process.env.PERF_PATHS,
+  REFERENCE || process.env.PERF_DEMOS !== undefined ?
+    "spin,demo,combat" :
+    "spin,combat",
+);
+const COMBAT_MAPS = list(
+  process.env.PERF_COMBAT_MAPS,
+  REFERENCE ? "lq_e1m1" : MAPS[0],
+);
+const DEMOS = list(process.env.PERF_DEMOS, REFERENCE ? "demo3" : "");
+if (PATHS.includes("demo") && DEMOS.length === 0) {
+  throw new Error("PERF_DEMOS: name the demos to play on this content");
+}
 const FRAMES = Number(process.env.PERF_FRAMES ?? 480);
 const GPU_PASS = process.env.PERF_GPU !== "0";
 const GPU_SAMPLES = Number(process.env.PERF_GPU_SAMPLES ?? 50);
 const GPU_MAX_PASSES = 8;
-const MODE = process.argv.includes("--prod") ?
-  "prod" :
-  (process.env.PERF_MODE ?? "dev");
+const MODE = ARGS.prod === true ? "prod" : (process.env.PERF_MODE ?? "dev");
 check("PERF_MODE", [MODE], ["dev", "prod"]);
 check("PERF_PATHS", PATHS, ["spin", "demo", "combat"]);
 check("PERF_RENDERERS", RENDERERS, ["webgpu", "webgl"]);
@@ -128,7 +172,8 @@ const PROFILE_NAMES = DEVICE !== null ?
 check("PERF_PROFILES", PROFILE_NAMES, Object.keys(PROFILES));
 const UNCAPPED = DEVICE !== null && process.env.PERF_UNCAPPED !== "0";
 const SUSTAIN = Number(process.env.PERF_SUSTAIN ?? 0);
-const SUSTAIN_MAP = process.env.PERF_SUSTAIN_MAP ?? "lqdm4";
+const SUSTAIN_MAP = process.env.PERF_SUSTAIN_MAP ??
+  (REFERENCE ? "lqdm4" : MAPS[0]);
 const BUCKET_S = 10;
 
 // Runs in the page: what is in the scene and what the last frame drew. The
@@ -485,7 +530,7 @@ function mean(samples) {
 
 /** The page's query: the phone keeps its pixel ratio unless told. */
 function queryFor(profile, renderer) {
-  let query = `renderer=${renderer}`;
+  let query = `${CONTENT_QUERY}&renderer=${renderer}`;
   if (profile.dpr !== null) query += `&dpr=${profile.dpr}`;
   // the default context can't block service workers, and sw.js would fill the
   // phone's storage and answer later loads from its cache
@@ -499,6 +544,15 @@ async function requireLandscape(page) {
   if (DEVICE !== null && !landscape) {
     throw new Error("turn the phone to landscape (auto-rotate on)");
   }
+}
+
+/** A page that records problems; other content's 404s aren't among them. */
+function newPage(context, problems) {
+  return openPage(context, problems, {
+    allowed: LISTED_404 ?
+      allowed404 :
+      (url) => new URL(url, ORIGIN).origin === ORIGIN,
+  });
 }
 
 /** Closes a run's page; on the phone, clears what its origin stored first. */
@@ -528,7 +582,7 @@ async function endPage(page, cdp, problems) {
  */
 async function runOne(context, profile, renderer, path) {
   const problems = [];
-  const page = await openPage(context, problems);
+  const page = await newPage(context, problems);
   const cdp = await context.newCDPSession(page);
   await cdp.send("Performance.enable");
   // Before the navigation, so the load is measured under the throttle too
@@ -550,7 +604,7 @@ async function runOne(context, profile, renderer, path) {
   page.on("requestfinished", onFinished);
   const query = queryFor(profile, renderer);
   const loaded = path.kind === "demo" ?
-    await loadDemo(page, `base=librequake&${query}`) :
+    await loadDemo(page, query) :
     await loadMap(page, `map=${path.map}&${query}`, path.map);
   page.off("requestfinished", onFinished);
   await Promise.all(sizes);
@@ -715,7 +769,7 @@ async function runOne(context, profile, renderer, path) {
  */
 async function runSustain(context, profile, renderer) {
   const problems = [];
-  const page = await openPage(context, problems);
+  const page = await newPage(context, problems);
   const cdp = await context.newCDPSession(page);
   const thermals = () => DEVICE !== null ? androidThermals() : null;
   const before = thermals();
@@ -846,8 +900,24 @@ async function runProfile(browser, name, deviceContext) {
   return results;
 }
 
-requireLibreQuake();
-const stopServer = await startServer({ production: MODE === "prod" });
+if (REFERENCE) requireLibreQuake();
+// other content is served from the data folder
+const stopServer = await startServer({
+  production: MODE === "prod",
+  data: REFERENCE ? null : DataDir_Get(),
+});
+// looked for first, so that the launcher never offers to download one
+if (!REFERENCE) {
+  for (const pak of Dev_ContentPaks(BASE, GAME)) {
+    const response = await fetch(`${ORIGIN}/${pak}`, { method: "HEAD" });
+    if (response.ok === false) {
+      stopServer();
+      throw new Error(
+        `the server has no ${pak} (data folder ${DataDir_Get()})`,
+      );
+    }
+  }
+}
 // Uncapped requestAnimationFrame: without these, headless Chromium paces
 // frames to 60 Hz and a fast frame reads as 16.7 ms
 // A phone's Chrome takes no flags: its frames stay paced by the display
@@ -896,6 +966,7 @@ const report = {
     cores: cpus().length,
   },
   ...(phone !== null ? { device: phone } : {}),
+  content: { base: BASE, game: GAME },
   server: {
     mode: SERVER.mode,
     buildMs: SERVER.buildMs,
@@ -910,7 +981,8 @@ const report = {
         "(dynamic lights, particles) and smoke trails, at host_framerate " +
         "1/72 (one tic a frame) so the same number are fired at any " +
         "frame rate",
-      demo: "a LibreQuake demo played as timedemo (one demo message per " +
+      demo:
+        "a demo of the content's played as timedemo (one demo message per " +
         "drawn frame), from the first frame it advances to its end; played " +
         "once to warm up, once timed",
     },

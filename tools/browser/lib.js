@@ -191,7 +191,9 @@ export async function startServer(
     [vite, "--host", HOST, "--port", String(port), "--strictPort"];
   // Vite allows one dev server per checkout. A developer tool's session runs
   // beside others of its script, and beside a `deno task serve`.
-  if (data !== null && hasBypassLock(root)) args.push("--bypass-lock");
+  if (data !== null && !production && hasBypassLock(root)) {
+    args.push("--bypass-lock");
+  }
   const child = spawnVite(args, dataDir, root);
   const exited = new Promise((resolve) => child.process.on("exit", resolve));
   const stop = () => {
@@ -444,9 +446,14 @@ export function gpuErrorProbe() {
  * console errors, uncaught page errors, failed requests and 404s outside
  * ALLOWED_404, and WebGPU warnings and errors from the console. Call
  * checkGpuErrors(page, problems) to collect the WebGPU errors the in-page
- * probe saw.
+ * probe saw. `allowed(url)` says which 404s are expected, for content whose
+ * probes ALLOWED_404 doesn't list.
  */
-export async function openPage(context, problems) {
+export async function openPage(
+  context,
+  problems,
+  { allowed = allowed404 } = {},
+) {
   const page = await context.newPage();
   await page.addInitScript(gpuErrorProbe);
   page.on("console", (msg) => {
@@ -456,7 +463,7 @@ export async function openPage(context, problems) {
       // The browser's "Failed to load resource" line for a 404 carries the
       // URL only in its location; the response handler below judges it
       const url = msg.location()?.url ?? "";
-      if (/^Failed to load resource/.test(text) && allowed404(url)) return;
+      if (/^Failed to load resource/.test(text) && allowed(url)) return;
       problems.push(`console.error: ${text}${url !== "" ? ` (${url})` : ""}`);
     } else if (type === "warning" && isGpuWarning(text)) {
       problems.push(`console.warning: ${text}`);
@@ -467,7 +474,7 @@ export async function openPage(context, problems) {
   });
   page.on("response", (response) => {
     const status = response.status();
-    if (status >= 400 && !(status === 404 && allowed404(response.url()))) {
+    if (status >= 400 && !(status === 404 && allowed(response.url()))) {
       problems.push(`HTTP ${status}: ${response.url()}`);
     }
   });
