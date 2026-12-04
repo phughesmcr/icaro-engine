@@ -1564,7 +1564,7 @@ function R_MarkLightmapRect(fa: msurface_t): void {
  * The second half of R_RenderDynamicLightmaps: rewrites the surface's part of
  * the dlight plane when a dynamic light is on it or has just left. A changed
  * lightstyle needs nothing: the shader reads the styles' values (id compares
- * them with cached_light and rebuilds the surface). Lit water
+ * them with its cached_light and rebuilds the surface). Lit water
  * (R_DrawTurbSurface) uses this alone: its polys are warp polygons, not
  * lightmap chain polys.
  */

@@ -40,6 +40,96 @@ deno task dev-run --backend browser --renderer webgl "$TMPDIR/hub.js"
 The two flags are defaults for `open`; the options a script passes win, and
 `--renderer` reaches only browser sessions.
 
+## Tour any content
+
+```bash
+deno task dev-tour
+```
+
+```bash
+deno task dev-tour --base id1 --game ad --renderer webgpu ad_tears
+```
+
+`tour.ts` loads each map named, or else every map of the content, turns once
+around over 72 tics, and prints each map's load time, errors and warnings. It
+exits with 1 if a map had an error, and with 2 for a bad command line.
+
+| Flag         | Meaning                                                  |
+| ------------ | -------------------------------------------------------- |
+| `--base`     | As `open`'s (`librequake`)                               |
+| `--game`     | A game directory; headless takes the flag more than once |
+| `--browser`  | The browser backend; without it the tour is headless     |
+| `--renderer` | `webgpu` or `webgl`; implies `--browser`                 |
+| `--tics`     | Tics each map runs, 1/72 s each (72)                     |
+| `--timeout`  | Seconds a call may take (120), for very large maps       |
+
+The map list is the engine's, with its small maps and without id's `b_` item
+models; with `--game` it leaves out the maps only id1's paks have. A headless
+session lists them for a browser tour too, which can't see loose files it hasn't
+loaded. A browser tour also takes a shot at each quarter turn, which waits for
+the pipeline warm-up and draws the view, and its load time runs to the first of
+them. Some maps hold the view still at the start, so the turn does nothing
+there.
+
+An error is a `console.error` or uncaught error, a WebGPU error or warning, a
+`Host_Error`, a map that doesn't start, or a failed request. Warnings (the
+console's and the engine's `Warning:` lines) are counted and listed, not failed.
+A 404 fails LibreQuake and Icaro's base, whose expected ones are left out
+already (but for a map's missing `.lit`); on other content it is only listed.
+After a failed map the next one gets a new session. A script can use
+`dev_tour(options, { each })`, which runs `each(session, map)` on every map.
+
+Headless tours check the game side only. Content other than LibreQuake and
+Icaro's base is for local runs: never name it in tests or commit its files.
+
+## Bench A/B
+
+```bash
+deno task bench-ab server --ref origin/dev
+```
+
+```bash
+deno task bench-ab build --ref HEAD~1 --rounds 10 -- -maps start,lq_e1m1
+```
+
+`bench_ab.ts` exports the commit `--ref` names (`checkout.js`) and runs
+`tools/bench/<bench>_bench.js` on it and on the working tree, uncommitted
+changes included: base, tree, base, tree, one fresh process at a time. After a
+warm-up run each it times `--rounds` runs a side (5), then prints each timing's
+median, lowest and highest on both sides and the tree's median against the
+base's. Everything after `--` goes to the bench. Each side runs its own tree's
+bench script, and the table says when the two differ. The benches are `build`,
+`model`, `net`, `render`, `server` and `world`; `load` has no `-json` output to
+read.
+
+It exits with 1 if a run fails or a checksum (`checksum`, `hash` or `*_check`)
+isn't the same in every run on both sides, and with 2 for a bad command line.
+`render` and `world` have no checksum, which it says. Other values that differ,
+such as counts, are listed without failing.
+
+A delta inside the two sides' spread says nothing. Close what else is using the
+machine first.
+
+## Look up a name
+
+```bash
+deno task ref zoom_fov
+```
+
+`ref.ts` takes a function, cvar, command or builtin name (case-sensitive; a
+cvar's C identifier works too) and shows where id's Quake `bf4ac42`, QuakeSpasm
+`13f16f2`, Ironwail `3fa96fe` and this checkout's `src/` and `server/` define
+it, as `file:line`, with a cvar's default and a builtin's number. "Not there"
+means no line has the name. Where lines have it but none is a definition it
+knows, it lists the first ones: it reads text, so a name built at run time or by
+a macro is only a mention.
+
+The references are the `quake-c-reference` skill's clones (`/tmp/idquake`,
+`/tmp/quakespasm`, `/tmp/ironwail`, else under `$TMPDIR`), cloned if missing. It
+reads only the pinned commits, whatever a clone has checked out, and fetches one
+a clone lacks. A reference it can't get is reported as unavailable, and the exit
+code is 1.
+
 ## `open(options)`
 
 Each session is a child process with its own engine and fresh storage (no saved
@@ -113,9 +203,238 @@ engine console from the moment `open` has the game up, so lines `Con_Printf`
 printed during startup are missing.
 
 `shot` first draws the screen without a tic, waiting out a level's pipeline
-warm-up, so the picture isn't the loading plaque. A relative name goes under
+warm-up, so the picture isn't the loading plaque. It draws through
+`src/app/dev/view.ts`, so a freeze holds ([Capture](#capture)); a `ref` or
+`checkout` from before that module gets a plain draw. A relative name goes under
 `tools/dev/out/` (gitignored) and may not leave it. `luminance` is the mean of
 the picture, 0 to 255. Never commit or publish a shot of registered content.
+
+## Capture
+
+`src/app/dev/view.ts` gives the same picture from the same build:
+
+| Call                                          | Does                                                          |
+| --------------------------------------------- | ------------------------------------------------------------- |
+| `dev("view", "set", { origin, angles, fov })` | Puts the player there in noclip and steps 8 or 10 tics        |
+| `dev("view", "freeze", { time, seed, hide })` | Seeds the random numbers, runs to `cl.time`, holds the clocks |
+| `dev("view", "draw")`                         | Draws without a tic, frozen if frozen; returns the view drawn |
+| `dev("view", "thaw")`                         | Releases the clocks and random numbers                        |
+
+```js
+await s.map("lq_e1m2");
+await s.dev("view", "set", { origin: [128, -391, -160], angles: [0, 90, 0] });
+await s.dev("view", "freeze", { time: 8 });
+await s.shot("water.png");
+```
+
+`set` takes the player's origin, as `setpos` does, and answers
+`{ origin, angles, fov, eye, contents }` (`contents` -3 is water), throwing if
+the view isn't where it was asked. At least one of the three is given.
+
+`freeze` seeds `Sys_Random` and swaps `Math.random` for a seeded one (`seed`,
+default 1; each freeze in a session takes a new `Math.random` stream, as
+three.js makes its cache keys from it), removes the particles, sets every
+entity's `syncbase` to 0 and then runs the game until `cl.time` is `time` (at
+most a minute on; left out, the game stays where it is). Give a `time` to
+compare two sessions: it lands on the same tic however long the level took to
+load, and particles and effects from the run are the same ones. Monsters keep
+what they did during the load, so where they are in view set
+`sv_freezenonclients 1`, or `nomonsters 1` before `map`. `hide` (default `true`)
+leaves out the view weapon, notify lines and FPS counter; the HUD stays.
+
+While frozen, a draw sees `realtime` equal to `cl.time` (so the underwater warp
+stops with the game), no frame time and `gl_clear 1` (else a pixel the world
+doesn't cover keeps and blends earlier frames); all are put back after it.
+three.js keeps a clock of its own, which only its `time` and `deltaTime` nodes
+read, and the engine uses neither. `set`, `freeze` and a frozen draw (so `shot`
+too) refuse a guest or a remote server ([Writes](#writes)). `thaw` always works;
+it leaves the view, the particles and `syncbase` as they are.
+
+### Noise floor
+
+**0: every pixel identical**, at a spawn and underwater (LibreQuake `lq_e1m2`,
+1280x720), on WebGPU and on WebGL2. Measured 2026-12-04 in headless Chromium 159
+on an Apple M4 Pro (ANGLE Metal), with the script below: four fresh sessions
+(two of them 30 tics further on before the freeze, as a slower load leaves one),
+two shots of each view in each, every pair of the eight compared (share of
+pixels that differ and that differ by more than 2 levels in a channel, mean and
+maximum difference, all 0). `start`'s spawn was also byte-identical in three
+sessions on both renderers. Without `gl_clear 1` the underwater view differed by
+up to 9 levels in 0.007% of pixels. The floor holds on one machine and browser:
+measure again on another before relying on it.
+
+```bash
+deno task dev-run --backend browser --renderer webgl "$TMPDIR/floor.js"
+```
+
+```js
+// $TMPDIR/floor.js
+import { readFile } from "node:fs/promises";
+import { Buffer } from "node:buffer";
+
+const SESSIONS = 4;
+const UNDERWATER = { origin: [128, -391, -160], angles: [0, 90, 0] };
+
+// in the page: decodes both PNGs and compares them pixel by pixel
+const diff = async (_load, [a, b]) => {
+  const pixels = async (base64) => {
+    const blob = await (await fetch("data:image/png;base64," + base64)).blob();
+    const image = await createImageBitmap(blob);
+    const canvas = new OffscreenCanvas(image.width, image.height);
+    const context = canvas.getContext("2d");
+    context.drawImage(image, 0, 0);
+    return context.getImageData(0, 0, image.width, image.height).data;
+  };
+  const [x, y] = [await pixels(a), await pixels(b)];
+  let sum = 0, max = 0, any = 0, over2 = 0;
+  for (let i = 0; i < x.length; i += 4) {
+    let d = 0;
+    for (let c = 0; c < 3; c++) {
+      const e = Math.abs(x[i + c] - y[i + c]);
+      sum += e;
+      d = Math.max(d, e);
+    }
+    max = Math.max(max, d);
+    if (d > 0) any++;
+    if (d > 2) over2++;
+  }
+  const n = x.length / 4;
+  return {
+    mean: sum / (3 * n),
+    max,
+    any: 100 * any / n,
+    over2: 100 * over2 / n,
+  };
+};
+
+export default async function ({ open }) {
+  const shots = { spawn: [], water: [] };
+  const info = [];
+  let last = null;
+  for (let n = 0; n < SESSIONS; n++) {
+    const s = await open({ base: "librequake" });
+    await s.map("lq_e1m2");
+    if (n % 2 === 1) await s.step(30); // as a slower load would leave it
+    const spawn = await s.dev("view", "freeze", { time: 5 });
+    shots.spawn.push(await s.shot("floor-spawn-" + n + ".png"));
+    shots.spawn.push(await s.shot("floor-spawn-" + n + "-again.png"));
+    const view = await s.dev("view", "set", UNDERWATER);
+    const water = await s.dev("view", "freeze", { time: 8 });
+    shots.water.push(await s.shot("floor-water-" + n + ".png"));
+    shots.water.push(await s.shot("floor-water-" + n + "-again.png"));
+    info.push({
+      spawn: spawn.time,
+      water: water.time,
+      contents: view.contents,
+    });
+    const bad = (await s.log()).filter((e) =>
+      e.kind === "error" || e.kind === "gpu"
+    );
+    if (bad.length > 0) throw new Error(bad.map((e) => e.text).join("\n"));
+    if (last !== null) await last.close();
+    last = s;
+  }
+  const out = { info };
+  for (const [name, files] of Object.entries(shots)) {
+    const data = [];
+    for (const f of files) {
+      data.push(Buffer.from(await readFile(f)).toString("base64"));
+    }
+    const worst = { mean: 0, max: 0, any: 0, over2: 0 };
+    for (let i = 0; i < data.length; i++) {
+      for (let j = i + 1; j < data.length; j++) {
+        const d = await last.eval(diff, [data[i], data[j]]);
+        for (const k of Object.keys(worst)) worst[k] = Math.max(worst[k], d[k]);
+      }
+    }
+    out[name] = worst;
+  }
+  return out;
+}
+```
+
+## Compare against a commit
+
+```bash
+deno task dev-compare --ref origin/dev "$TMPDIR/capture.js"
+```
+
+`compare.ts` runs one capture script on a commit and on the working tree, in
+browsers, on both renderers (`--renderer webgl` for one), and reports each shot.
+The commit is exported to a temporary folder (`checkout.js`) and served from
+there; no worktree is added and no baseline image is kept. The script's default
+export gets `{ open, side, renderer }`:
+
+```js
+// $TMPDIR/capture.js
+export default async function ({ open }) {
+  const s = await open({ base: "librequake" });
+  await s.map("lq_e1m2");
+  await s.dev("view", "freeze", { time: 5 });
+  await s.shot("spawn.png");
+}
+```
+
+`open` is [`open`](#openoptions) with the backend, renderer and served checkout
+chosen for it, so naming `renderer`, `ref`, `checkout` or a headless backend
+throws. Each shot is a view, matched between the runs by its name, which is a
+relative `.png`, used once. Follow [Capture](#capture) so that a build gives the
+same picture twice.
+
+The commit is captured twice (`side` is `"ref"`, then `"again"`), then the
+working tree once (`"tree"`): three runs of the script for each renderer. What
+the commit's two runs differ by is that view's floor. The figures, from
+`diff.js`, take a pixel's difference as its largest in any channel:
+
+| Figure | Meaning                                                    |
+| ------ | ---------------------------------------------------------- |
+| `over` | % of pixels that differ by more than the floor's `max`     |
+| `any`  | % of pixels that differ at all                             |
+| `mean` | Mean difference over every channel of every pixel (levels) |
+| `max`  | Largest difference (levels)                                |
+| `box`  | `left,top,right,bottom` around the `over` pixels           |
+
+A view is `same` if `any`, `mean` and `max` are all no more than the floor's,
+else `differs`, with a diff picture: the commit's in dim grey, the `over` pixels
+magenta and the others that differ yellow. It is `missing` if one side didn't
+take it and `size` if the pictures differ in size. A floor above 0 comes from
+one pair of runs, so look at the figures before believing a small difference;
+fix the capture rather than rely on it. The task exits with 0 if every view is
+`same`, 1 if not, and 2 for a bad command line or a run that failed, which
+includes the commit taking different shots in its two runs.
+
+The shots are in `tools/dev/out/compare-*/<renderer>/{ref,again,tree,diff}/`
+(gitignored; never commit or publish registered content). Each side loads its
+own tree's `src/app/dev/` modules: a commit from before one can't use it, so a
+compare against one from before `view.ts` needs a script with only `map`, `cmd`,
+`step` and `shot`, and has no freeze. The task has `--allow-env` and may run
+`git`, `tar`, `cp` and `npm` for the export, and the script runs with those
+permissions.
+
+## MCP server
+
+`server/dev_mcp.ts` serves these sessions as MCP tools over stdio, for a client
+that would rather call tools than write a script. `.mcp.json` names it
+`icaro-dev`; by hand:
+
+```bash
+deno task dev-mcp
+```
+
+| Tool            | Arguments after `session`                                       |
+| --------------- | --------------------------------------------------------------- |
+| `open`          | no `session`; `open`'s options but `ref`, `checkout`, `timeout` |
+| `map`, `cmd`    | `name`; `text`                                                  |
+| `step`          | `tics`, `action`                                                |
+| `dev`           | `module`, `fn`, `args` (a list)                                 |
+| `mark`, `log`   | `log` takes `since`                                             |
+| `shot`, `stats` | `file`: a `.png` name without folders, under `tools/dev/out/`   |
+| `close`         |                                                                 |
+
+`open` returns the id (`s1`, `s2`, ...) that the others take. Calls run one at a
+time, in arrival order, and every session ends with the server. There is no
+`eval` tool: for that, write a script. `server/agent_mcp.ts`, the server for
+playing, has none of these tools.
 
 ## Writes
 

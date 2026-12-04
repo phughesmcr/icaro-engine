@@ -257,22 +257,24 @@ export function CDAudio_SetTrackURLProvider(
 // Tracks kept in the browser's storage (src/userdata.ts UD_MountPaks): the
 // lower-case URL CDAudio_TrackURLs would give, to a blob: URL of the file
 let storedTracks = new Map<string, string>();
-// Each stored track's blob: URL to its file's extension, which the blob:
-// URL doesn't carry
-let storedExtensions = new Map<string, string>();
+// Each stored track's blob: URL to its file, and to the file's extension,
+// which the blob: URL doesn't carry
+let storedFiles = new Map<string, { ext: string; file: Blob }>();
 
 /** Web-only: sets the stored tracks, which play in place of their URLs. */
-export function CDAudio_SetStoredTracks(tracks: Map<string, string>): void {
-  storedTracks = tracks;
-  storedExtensions = new Map<string, string>();
-  for (const [url, blobURL] of tracks) {
-    storedExtensions.set(blobURL, CDAudio_FileExtension(url));
+export function CDAudio_SetStoredTracks(tracks: Map<string, Blob>): void {
+  storedTracks = new Map<string, string>();
+  storedFiles = new Map<string, { ext: string; file: Blob }>();
+  for (const [url, file] of tracks) {
+    const blobURL = URL.createObjectURL(file);
+    storedTracks.set(url, blobURL);
+    storedFiles.set(blobURL, { ext: CDAudio_FileExtension(url), file });
   }
 }
 
 /** The format of a candidate URL: its extension, or a stored file's */
 function CDAudio_URLExtension(url: string): string {
-  return storedExtensions.get(url) ?? CDAudio_FileExtension(url);
+  return storedFiles.get(url)?.ext ?? CDAudio_FileExtension(url);
 }
 
 function CDAudio_StoredOr(url: string): string {
@@ -603,8 +605,13 @@ async function CDAudio_PlayBytes(
   let bytes: Uint8Array<ArrayBuffer>;
   try {
     const pakFile = pakFiles.get(url);
+    const stored = storedFiles.get(url);
     if (pakFile !== undefined) {
       bytes = await pakFile();
+    } else if (stored !== undefined) {
+      // read from the file, not fetched: the client build's CSP connect-src
+      // doesn't allow fetch() of a blob: URL
+      bytes = new Uint8Array(await stored.file.arrayBuffer());
     } else {
       const response = await fetch(url);
       if (attempt !== playAttempt) {

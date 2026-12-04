@@ -292,7 +292,7 @@ export async function Engine_Start(
   if (id1dir !== "static") looseDirs.push("static");
   COM_SetLooseFileBasePaths(looseDirs.map((dir) => dir + "/"));
 
-  // CD tracks play from music/trackNN.ogg or .mp3 (QuakeSpasm/Ironwail
+  // CD tracks play from music/trackNN.<ext> (QuakeSpasm/Ironwail
   // BGM_PlayCDtrack), looked up in the game directory first, then in
   // id1's (static/, or static/rerelease/id1)
   const musicDirs = [...gameDirs, id1dir];

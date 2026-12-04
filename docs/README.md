@@ -65,7 +65,7 @@ numbers quoted with them weren't rechecked, except where a doc says so.
 - `intro-design-2026-12.md`: the intro page and first run as measured before
   step 1, a recommended HTML launcher that starts in Icaro's base, the engine
   pak below `id1`, the options, ordered steps and the maintainer's answers
-  (2026-12-03) to its questions. Steps 1 to 6 and 10 are built; the others are
+  (2026-12-03) to its questions. Steps 1 to 8 and 10 are built; the others are
   design.
 - `style-cleanup-plan.md`: the decision to adopt `deno fmt` (two-space indent,
   80 columns) and collapse the C-style comment banners, and the status of each
@@ -80,6 +80,10 @@ numbers quoted with them weren't rechecked, except where a doc says so.
   7's PRs, a scripted headless or browser session, capture and compare,
   introspection, security rules, and the maintainer's decisions. Steps 8.1, 8.2,
   8.6 and 8.7 are built (`tools/dev/README.md`).
+- `multiplayer-design-2026-12.md`: the evidence for Phase 9 (proposed): how the
+  transports, `PROTOCOL_ICARO`, the server, prediction and rooms work; gaps
+  against QW, QuakeSpasm and Ironwail; open audit findings; a baseline and what
+  wasn't checked. Found by reading on `dev` `d40509a`; nothing is built.
 - `csqc-design-2026-12.md`: design for a HUD-only CSQC (Phase 7, step 7.9): a
   second progs beside the server's, the builtins, what a remote server can reach
   through it, custom stats, and the cut of step 7.10. All of 7.10 is built:

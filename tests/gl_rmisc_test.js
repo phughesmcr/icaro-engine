@@ -366,7 +366,6 @@ Deno.test("map teardown invalidates cached brush entity groups", () => {
   const surface = {
     flags: 0,
     styles: new Uint8Array([255, 255, 255, 255]),
-    cached_light: new Int32Array(4),
     dlightframe: -1,
     dlightbits: new Uint32Array(2),
     cached_dlight: false,

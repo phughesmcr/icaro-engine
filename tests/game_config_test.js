@@ -36,7 +36,7 @@ for (
   ]
 ) {
   if (cvar.Cvar_FindVar(name) === null) {
-    cvar.Cvar_RegisterVariable(new cvar.cvar_t(name, value));
+    cvar.Cvar_RegisterVariable(new cvar.cvar_t(name, value, true));
   }
 }
 
@@ -87,7 +87,7 @@ function clearStorage() {
   const stale = [];
   for (let i = 0; i < localStorage.length; i++) {
     const key = localStorage.key(i);
-    if (/^(quake_config|icaro_file_)/.test(key)) stale.push(key);
+    if (/^(quake_config|quake_cvar_|icaro_file_)/.test(key)) stale.push(key);
   }
   for (const key of stale) localStorage.removeItem(key);
 }
@@ -233,19 +233,86 @@ Deno.test("a mod's default.cfg wins, at first run and on reset to defaults", asy
 
   menu.M_Init();
   TC_BindClient({ S_LocalSound: () => {}, IN_RequestPointerLock: () => {} });
+  // in no default.cfg: one archived, one not
+  cvar.Cvar_RegisterVariable(new cvar.cvar_t("test_reset_saved", "3", true));
+  cvar.Cvar_RegisterVariable(new cvar.cvar_t("test_reset_plain", "3"));
+  const changes = [
+    ["gamma", "0.5", "1"],
+    ["volume", "0.1", "0.7"],
+    // resetcfg first, then the web defaults' value
+    ["cl_forwardspeed", "300", "400"],
+    ["test_reset_saved", "9", "3"],
+  ];
+  const values = () => changes.map(([name]) => cvar.Cvar_VariableString(name));
+
+  const reset = (answer) => {
+    cmd.Cmd_ExecuteString("menu_options");
+    menu.M_Keydown(keys.K_DOWNARROW);
+    menu.M_Keydown(keys.K_DOWNARROW);
+    menu.M_Keydown(keys.K_ENTER); // Reset to defaults
+    keys.Key_Event(answer.charCodeAt(0), true);
+    keys.Key_Event(answer.charCodeAt(0), false);
+    run("");
+    menu.M_Keydown(keys.K_UPARROW);
+    menu.M_Keydown(keys.K_UPARROW);
+  };
+
   startup(
     { quake_config: 'bind "w" "+jump"\nbind "MOUSE1" "+attack"\n' },
     () => {
-      cvar.Cvar_Set("gamma", "0.5");
-      cmd.Cmd_ExecuteString("menu_options");
-      menu.M_Keydown(keys.K_DOWNARROW);
-      menu.M_Keydown(keys.K_DOWNARROW);
-      menu.M_Keydown(keys.K_ENTER); // Reset to defaults
-      run("");
-      check("reset: no web binds over the mod's");
-      assertJson(cvar.Cvar_VariableString("gamma"), "1", "gamma");
+      try {
+        for (const [name, value] of changes) cvar.Cvar_Set(name, value);
+        cvar.Cvar_Set("test_reset_plain", "9");
+
+        reset("n");
+        assertJson(values(), changes.map((c) => c[1]), "no: cvars kept");
+        assertJson(bind("w"), "+jump", "no: binds kept");
+
+        reset("y");
+        check("reset: no web binds over the mod's");
+        assertJson(values(), changes.map((c) => c[2]), "yes: reset");
+        assertJson(
+          cvar.Cvar_VariableString("test_reset_plain"),
+          "9",
+          "not archived: kept",
+        );
+      } finally {
+        for (const name of ["gamma", "volume", "test_reset_saved"]) {
+          cvar.Cvar_Reset(name);
+        }
+      }
     },
   );
+});
+
+Deno.test("a saved cvar belongs to its game directory and the ones above", () => {
+  // quoth is searched first, hipnotic below it; elsewhere isn't mounted
+  const register = (name) => {
+    const variable = new cvar.cvar_t(name, "1", true);
+    cvar.Cvar_RegisterVariable(variable);
+    return variable;
+  };
+  startup({
+    "quake_cvar_elsewhere/test_dir_other": "5",
+    quake_cvar_test_dir_id1: "2",
+    quake_cvar_test_dir_below: "2",
+    "quake_cvar_hipnotic/test_dir_below": "3",
+    quake_cvar_test_dir_own: "2",
+    "quake_cvar_quoth/test_dir_own": "4",
+  }, () => {
+    assertJson(register("test_dir_other").string, "1", "not another's");
+    assertJson(register("test_dir_id1").string, "2", "id1's");
+    assertJson(register("test_dir_below").string, "3", "the one below");
+    assertJson(register("test_dir_own").string, "4", "its own");
+
+    cvar.Cvar_Set("test_dir_id1", "6");
+    assertJson(
+      localStorage.getItem("quake_cvar_quoth/test_dir_id1"),
+      "6",
+      "saved to the running directory",
+    );
+    assertJson(localStorage.getItem("quake_cvar_test_dir_id1"), "2", "id1's");
+  });
 });
 
 Deno.test("a game directory's own config.cfg beats a saved one below it", async () => {

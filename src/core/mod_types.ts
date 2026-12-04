@@ -244,10 +244,10 @@ export class glpoly_t {
 }
 
 // Bytes of typed-array storage per msurface_t slab slot, in the order
-// texturemins (Int32 x2), cached_light (Int32 x MAXLIGHTMAPS), dlightbits
-// (Uint32 words), extents (Int16 x2), styles (Uint8 x MAXLIGHTMAPS)
+// texturemins (Int32 x2), dlightbits (Uint32 words), extents (Int16 x2),
+// styles (Uint8 x MAXLIGHTMAPS)
 export function MSURFACE_SLAB_BYTES(): number {
-  return 8 + MAXLIGHTMAPS * 4 + ((MAX_DLIGHTS + 31) >> 5) * 4 + 4 +
+  return 8 + ((MAX_DLIGHTS + 31) >> 5) * 4 + 4 +
     ((MAXLIGHTMAPS + 3) & ~3);
 }
 
@@ -261,7 +261,6 @@ export class msurface_t {
   numedges = 0; // are backwards edges
 
   texturemins: Int32Array;
-  cached_light: Int32Array;
   dlightbits: Uint32Array;
   extents: Int16Array;
   styles: Uint8Array;
@@ -275,6 +274,9 @@ export class msurface_t {
   texinfo: mtexinfo_t | null = null;
 
   // lighting info
+  // Not ported: id's cached_light (gl_model.h), the style values a lightmap
+  // was built with, which gl_rsurf.c compares to rebuild it. The world shader
+  // reads the styles' values itself, as Ironwail (no cached_light) does.
   dlightframe = 0;
   // QuakeSpasm: one bit per dynamic light, in 32-bit words (dlightbits, above)
 
@@ -295,25 +297,19 @@ export class msurface_t {
     const dlightwords = (MAX_DLIGHTS + 31) >> 5;
     if (buffer !== null) {
       this.texturemins = new Int32Array(buffer, byteOffset, 2);
-      this.cached_light = new Int32Array(buffer, byteOffset + 8, MAXLIGHTMAPS); // values currently used in lightmap
-      this.dlightbits = new Uint32Array(
-        buffer,
-        byteOffset + 8 + MAXLIGHTMAPS * 4,
-        dlightwords,
-      );
+      this.dlightbits = new Uint32Array(buffer, byteOffset + 8, dlightwords);
       this.extents = new Int16Array(
         buffer,
-        byteOffset + 8 + MAXLIGHTMAPS * 4 + dlightwords * 4,
+        byteOffset + 8 + dlightwords * 4,
         2,
       );
       this.styles = new Uint8Array(
         buffer,
-        byteOffset + 12 + MAXLIGHTMAPS * 4 + dlightwords * 4,
+        byteOffset + 12 + dlightwords * 4,
         MAXLIGHTMAPS,
       );
     } else {
       this.texturemins = new Int32Array(2);
-      this.cached_light = new Int32Array(MAXLIGHTMAPS);
       this.dlightbits = new Uint32Array(dlightwords);
       this.extents = new Int16Array(2);
       this.styles = new Uint8Array(MAXLIGHTMAPS);

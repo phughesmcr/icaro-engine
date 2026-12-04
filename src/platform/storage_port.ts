@@ -39,6 +39,8 @@ export interface StoragePort {
   cvarWriteVariables: () => string;
   /** The settings key of the running game's saved config (host.ts) */
   configKey: () => string;
+  /** The game directories' names, first searched first (host.ts) */
+  gameDirs: () => string[];
 }
 
 export interface UserdataDriver {
@@ -223,6 +225,7 @@ export const storage_port: StoragePort = {
   keyWriteBindings: () => "",
   cvarWriteVariables: () => "",
   configKey: () => "quake_config",
+  gameDirs: () => [],
 };
 
 export function STORAGE_RegisterPort(hooks: Partial<StoragePort>): void {

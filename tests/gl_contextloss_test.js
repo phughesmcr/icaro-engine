@@ -43,7 +43,6 @@ function makeSurface() {
     extents: new Int16Array([16, 16]),
     texturemins: new Int16Array([0, 0]),
     styles: new Uint8Array([0, 255, 255, 255]),
-    cached_light: new Int32Array(4),
     cached_dlight: false,
     dlightframe: -1,
     dlightbits: new Uint32Array(2),
