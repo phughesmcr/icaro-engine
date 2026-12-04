@@ -5,7 +5,12 @@
 import { URL_SAFE } from "../../platform/trust.ts";
 import { Cbuf_AddText } from "../../core/cmd.ts";
 import { Storage_GetSetting } from "../../platform/storage_port.ts";
-import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "../../core/cmd.ts";
+import {
+  Cmd_AddCommand,
+  Cmd_Argc,
+  Cmd_Argv,
+  Cmd_Exists,
+} from "../../core/cmd.ts";
 import { Con_Printf, Con_ToggleConsole_f } from "../../core/console.ts";
 import {
   K_BACKSPACE,
@@ -940,6 +945,15 @@ let m_main_cursor = 0;
 const MAIN_ITEMS = 6;
 // mainmenu.lmp's rows above the Mods row, in pixels
 const MAIN_SPLIT = 60;
+// Not in C: a Launcher row below Quit, where the app registers menu_launcher
+// (platform/browser/userdata.ts: the browser and desktop app, not the headless
+// host or a dedicated server), so the rows above keep their places
+const LAUNCHER_COMMAND = "menu_launcher";
+
+// The main menu's rows below Continue
+function M_Main_Count() {
+  return Cmd_Exists(LAUNCHER_COMMAND) ? MAIN_ITEMS + 1 : MAIN_ITEMS;
+}
 // Whether the content has the two rows Ironwail adds (M_CheckMods)
 let m_main_modsgfx = false;
 
@@ -1042,6 +1056,10 @@ function M_Main_Draw() {
     M_Main_DrawRows(32, mainPic);
   }
 
+  if (Cmd_Exists(LAUNCHER_COMMAND)) {
+    M_Print(74, (inGame ? 52 : 32) + MAIN_ITEMS * 20 + 6, "LAUNCHER");
+  }
+
   const f = Math.floor(host_timing.host_time * 10) % 6;
   M_DrawTransPic(
     54,
@@ -1052,7 +1070,7 @@ function M_Main_Draw() {
 
 function M_Main_Key(key: number) {
   const inGame = M_InGame();
-  const itemCount = inGame ? MAIN_ITEMS + 1 : MAIN_ITEMS;
+  const itemCount = M_Main_Count() + (inGame ? 1 : 0);
 
   switch (key) {
     case K_ESCAPE:
@@ -1111,6 +1129,15 @@ function M_Main_Key(key: number) {
           // Exit fullscreen when entering quit menu
           Touch_ExitFullscreen();
           M_Menu_Quit_f();
+          break;
+        case 6:
+          // a game in progress is asked about first, as Quit does
+          if (inGame) {
+            M_Menu_Quit_f();
+            m_quit_launcher = true;
+          } else {
+            Cbuf_AddText(LAUNCHER_COMMAND + "\n");
+          }
           break;
       }
 
@@ -3580,7 +3607,11 @@ let m_quit_yes = false;
 const QUIT_YESNO_X = 160; // centre and top of the choice, in menu space
 const QUIT_YESNO_Y = 108; // the text box's last line
 
+// Not in C: the quit box was opened by the Launcher row, and asks about that
+let m_quit_launcher = false;
+
 function M_Menu_Quit_f() {
+  m_quit_launcher = false;
   setKeyDest(key_menu);
   menu_state.m_state = m_quit;
   menu_state.m_entersound = true;
@@ -3590,8 +3621,13 @@ function M_Menu_Quit_f() {
 
 function M_Quit_Draw() {
   M_DrawTextBox(56, 76, 24, 4);
-  M_Print(64, 84, "  Are you sure you want");
-  M_Print(64, 92, "  to quit? (Y/N)");
+  if (m_quit_launcher) {
+    M_Print(64, 84, "  Leave this game for");
+    M_Print(64, 92, "  the launcher? (Y/N)");
+  } else {
+    M_Print(64, 84, "  Are you sure you want");
+    M_Print(64, 92, "  to quit? (Y/N)");
+  }
   SCR_DrawYesNo(
     QUIT_YESNO_X + ((_vid.width - 320) >> 1),
     QUIT_YESNO_Y + ((_vid.height - 200) >> 1),
@@ -3606,6 +3642,12 @@ function M_Quit_Draw() {
  * screen's demo loop is not a game, so it keeps playing.
  */
 function M_Quit_Yes() {
+  if (m_quit_launcher) {
+    // the page loads again, which ends the game
+    Cbuf_AddText(LAUNCHER_COMMAND + "\n");
+    M_Menu_Main_f();
+    return;
+  }
   if (sv.active || (cls.state === 2 && cls.demoplayback === false)) { // ca_connected
     Cbuf_AddText("disconnect\n");
   }
@@ -4628,7 +4670,7 @@ export function M_MenuRowAt(vx: number, vy: number, slack = 0) {
         vy,
         32,
         20,
-        M_InGame() ? MAIN_ITEMS + 1 : MAIN_ITEMS,
+        M_Main_Count() + (M_InGame() ? 1 : 0),
         slack,
       );
     case m_singleplayer:

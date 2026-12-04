@@ -15,21 +15,22 @@ for Quake's data, downloaded only when you press its button
 ([docs/librequake-content.md](docs/librequake-content.md)). After that the page
 starts your last pick; `?launcher=1` shows the launcher again. To play id's
 Quake, shareware or registered, add the `pak0.pak` (and `pak1.pak`) from your
-copy's `id1` folder in Options, Game data; they stay in your browser. On a local
-development host (`localhost`, `127.0.0.1` or `[::1]`) the launcher also finds
-the id1 paks in your data folder (below) when none are stored and the URL names
-no other `?base=`, so they start without adding them. The tests, benchmarks and
-servers use LibreQuake too: `deno task fetch-data` downloads the pinned release
-into `<data folder>/librequake/`. The client and the room server load
-`pak0.pak`, `pak1.pak`, ... until one is missing. A pak over 64 MB (such as the
-2021 rerelease's) is not downloaded whole: the client reads its directory and
-the files the engine needs at startup with HTTP Range requests, and fetches each
-map when it is first loaded and each `music/` track when it plays. That needs a
-web server that honours Range, such as `deno task serve` (Vite's dev server on
-http://localhost:8137/, after `npm ci`); `python3 -m http.server` doesn't, so it
-sends the whole pak instead, which still works. The room server reads big paks
-from disk as needed. No pak may be committed (CI fails if one is tracked), and
-id's data must not be deployed publicly; `.gitignore` excludes every `.pak`.
+copy's `id1` folder on the launcher or in Options, Game data; they stay in your
+browser. On a local development host (`localhost`, `127.0.0.1` or `[::1]`) the
+launcher also finds the id1 paks in your data folder (below) when none are
+stored and the URL names no other `?base=`, so they start without adding them.
+The tests, benchmarks and servers use LibreQuake too: `deno task fetch-data`
+downloads the pinned release into `<data folder>/librequake/`. The client and
+the room server load `pak0.pak`, `pak1.pak`, ... until one is missing. A pak
+over 64 MB (such as the 2021 rerelease's) is not downloaded whole: the client
+reads its directory and the files the engine needs at startup with HTTP Range
+requests, and fetches each map when it is first loaded and each `music/` track
+when it plays. That needs a web server that honours Range, such as
+`deno task serve` (Vite's dev server on http://localhost:8137/, after `npm ci`);
+`python3 -m http.server` doesn't, so it sends the whole pak instead, which still
+works. The room server reads big paks from disk as needed. No pak may be
+committed (CI fails if one is tracked), and id's data must not be deployed
+publicly; `.gitignore` excludes every `.pak`.
 
 #### Data folder
 
@@ -129,13 +130,16 @@ flag.
 
 #### Your own data in the browser
 
-Where there is no data folder to copy into (the public site, or a phone),
-**Options → Game data** (or the `menu_gamedata` command) adds your own paks from
-a file picker. They are kept in this browser's storage on this device only, are
-recognised by what they hold rather than their names, and load at the next start
-in place of the files the game would fetch. Its Play buttons start each game the
-stored paks allow. The panel also imports and exports saves, `config.cfg` and
-demos.
+Where there is no data folder to copy into (the public site, or a phone), the
+launcher's **Your Quake data** card and **Options → Game data** (or the
+`menu_gamedata` command) add your own paks from a file picker, and the launcher
+takes them dropped on the page too. They are kept in this browser's storage on
+this device only, are recognised by what they hold rather than their names, and
+load at the next start in place of the files the game would fetch. For a mod,
+type its folder name first; a mod needs the registered Quake. Both list each
+game the stored paks can start. The panel also imports and exports saves,
+`config.cfg` and demos. The main menu's **Launcher** row goes back to the
+launcher.
 
 ### Mobile
 

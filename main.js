@@ -123,9 +123,14 @@ async function main() {
     const { basedir, id1dir, message: baseMessage } = URLCfg_BaseDirs(base);
     if (baseMessage !== null) Sys_Printf("%s\n", baseMessage);
 
-    const argv = desktop !== null && desktop.argv.length > 0 ?
+    // The desktop's command line picks the game when it has flags (argv[0] is
+    // the program's name); without any, the page's ?game= does, as the
+    // launcher's and the Game data panel's Play buttons set it
+    const urlArgv = URLCfg_Argv(urlCfg, withGame);
+    const argv = desktop !== null && desktop.argv.length > 0 &&
+        (desktop.argv.length > 1 || urlArgv.length === 0) ?
       [...desktop.argv] :
-      URLCfg_Argv(urlCfg, withGame);
+      urlArgv;
 
     const { Engine_Start } = await enginePromise;
     await Engine_Start({

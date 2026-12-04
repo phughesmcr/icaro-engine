@@ -10,6 +10,10 @@
 // configs and demos can be exported and imported too, since a phone has no
 // game folder to copy them from.
 //
+// A mod's pak holds nothing that names its game directory, so the player types
+// the mod's folder name, and its paks are kept as static/<folder>/pakN.pak,
+// where ?game=<folder> looks for them.
+//
 // Storage is the origin private file system (OPFS) where the browser can
 // write a file there from the page (FileSystemFileHandle.createWritable), else
 // IndexedDB, which keeps a Blob without reading it into memory. Either way a
@@ -33,6 +37,7 @@ import {
   type StorageStoreItem,
 } from "../storage_port.ts";
 import { key_menu } from "../input_port.ts";
+import { COM_GameDirIsValid } from "../sys.ts";
 import { CDAudio_SetStoredTracks } from "./cd_audio.ts";
 
 const COM_AddVirtualFile = (name: string, data: Uint8Array) =>
@@ -212,12 +217,30 @@ export async function UD_ReadPakNames(blob: Blob): Promise<Set<string> | null> {
 }
 
 /**
+ * A mod's folder name as a person typed it, lower-cased as the stored keys
+ * are, or null when it can't be a game directory (COM_GameDirIsValid).
+ */
+export function UD_ModName(name: string): string | null {
+  const dir = name.trim().toLowerCase();
+  return COM_GameDirIsValid(dir) ? dir : null;
+}
+
+// A mod's first pak among the stored keys: static/<dir>/pak0.pak
+const UD_MOD_KEY = /^static\/([^/]+)\/pak0\.pak$/;
+// The name COM_AddPakSequence loads a mod's pak under
+const UD_PAK_NAME = /^pak(0|[1-9]\d?)\.pak$/;
+// the mission packs UD_PlayOptions names itself
+const UD_MISSION_DIRS = new Set(["hipnotic", "rogue"]);
+
+/**
  * The games a set of stored keys can start, each { label, query } with the
  * query string for main.js. A rerelease add-on needs the rerelease's id1.
  * id's own data is ?base=id1, since a launch without ?base plays the content
  * the intro last started (src/intro.ts). Quake and the mission packs need
  * id1's pak0.pak (every mission pack loads id1 under its own files), so
- * without it only LibreQuake and the rerelease are offered.
+ * without it only LibreQuake and the rerelease are offered. A mod is offered
+ * with the registered game (pak0.pak and pak1.pak) alone: the shareware game
+ * stops on modified content (common.c COM_CheckRegistered).
  */
 export function UD_PlayOptions(keys: ReadonlySet<string>): UD_PlayOption[] {
   const has = (dir: string) => keys.has(UD_PakKey(dir));
@@ -236,6 +259,19 @@ export function UD_PlayOptions(keys: ReadonlySet<string>): UD_PlayOption[] {
     if (has("rogue")) {
       out.push({ label: "Dissolution of Eternity", query: "?game=rogue" });
     }
+    if (has("id1")) {
+      for (const key of [...keys].sort()) {
+        const dir = UD_MOD_KEY.exec(key)?.[1];
+        if (
+          dir === undefined || UD_MISSION_DIRS.has(dir) ||
+          UD_ModName(dir) !== dir
+        ) continue;
+        out.push({
+          label: dir === "quoth" ? "Quoth" : "Mod: " + dir,
+          query: "?game=" + dir,
+        });
+      }
+    }
   }
   if (!has("rerelease/id1")) return out;
   out.push({ label: "Quake (2021 rerelease)", query: "?base=rerelease" });
@@ -253,6 +289,48 @@ export function UD_PlayOptions(keys: ReadonlySet<string>): UD_PlayOption[] {
     }
   }
   return out;
+}
+
+/**
+ * The page's address for a UD_PlayOptions query, keeping the other parameters
+ * (lobby, quality...) but the content's own and ?launcher=1, which would show
+ * the launcher again.
+ */
+export function UD_LaunchURL(
+  pathname: string,
+  search: string,
+  query: string,
+): string {
+  const params = new URLSearchParams(search);
+  params.delete("game");
+  params.delete("base");
+  params.delete("launcher");
+  for (const [k, v] of new URLSearchParams(query)) params.set(k, v);
+  const q = params.toString();
+  return pathname + (q !== "" ? "?" + q : "");
+}
+
+// what names a launch's content or connects it somewhere
+const UD_LAUNCH_PARAMS = [
+  "base",
+  "game",
+  "map",
+  "skill",
+  "room",
+  "server",
+  "transport",
+  "listen",
+];
+
+/**
+ * The launcher's address from a running page: ?launcher=1 without the
+ * parameters that name content or a connection, so that it shows every card.
+ */
+export function UD_LauncherURL(pathname: string, search: string): string {
+  const params = new URLSearchParams(search);
+  for (const name of UD_LAUNCH_PARAMS) params.delete(name);
+  params.set("launcher", "1");
+  return pathname + "?" + params.toString();
 }
 
 /**
@@ -498,12 +576,22 @@ async function UD_FreeSpace(): Promise<number> {
  * Imports files a player picked: paks into the store (by what they hold, not
  * their names, since every mission pack is a pak0.pak), .sav files into the
  * save slots, .cfg files run as console commands, and .dem files kept as
- * demos. Returns one line per file saying what happened, and whether a pak
- * was added (which needs a restart).
+ * demos. With a mod's folder name (UD_ModName), every pak goes into that
+ * folder instead, whatever it holds: a file named pakN.pak keeps its number,
+ * any other name is its pak0.pak. Returns one line per file saying what
+ * happened (and for a mod, what it still needs), and how many paks were added
+ * (which needs a restart).
  */
 export async function UD_Import(
   files: Iterable<File>,
+  mod: string | null = null,
 ): Promise<{ lines: string[]; paks: number }> {
+  const dir = mod !== null ? UD_ModName(mod) : null;
+  if (mod !== null && dir === null) {
+    return { lines: [mod + ": not a mod's folder name"], paks: 0 };
+  }
+  // the mod's paks this call has written, so two files can't share one
+  const modPaks = new Set<string>();
   const store = await UD_OpenStore();
   const lines: string[] = [];
   let paks = 0;
@@ -542,12 +630,29 @@ export async function UD_Import(
         lines.push(file.name + ": not a pak, save, config or demo");
         continue;
       }
-      const what = UD_ClassifyPak(names);
-      if (what === null) {
-        lines.push(
-          file.name + ": a pak this can't place",
-        );
-        continue;
+      let what: { key: string; label: string };
+      if (dir !== null) {
+        const pak = UD_PAK_NAME.test(lower) ? lower : "pak0.pak";
+        if (modPaks.has(pak)) {
+          lines.push(
+            file.name + ": " + pak + " was already added; name it pak1.pak",
+          );
+          continue;
+        }
+        what = {
+          key: "static/" + dir + "/" + pak,
+          label: "mod " + dir + " (" + pak + ")",
+        };
+      } else {
+        const found = UD_ClassifyPak(names);
+        if (found === null) {
+          lines.push(
+            file.name + ": a pak this can't place. For a mod, give its " +
+              "folder name and add it again",
+          );
+          continue;
+        }
+        what = { key: UD_PakKey(found.dir), label: found.label };
       }
       if (store === null) {
         lines.push(file.name + ": this browser has no storage for it");
@@ -557,11 +662,34 @@ export async function UD_Import(
         lines.push(file.name + ": not enough storage space");
         continue;
       }
-      await store.put(UD_PakKey(what.dir), file);
+      await store.put(what.key, file);
+      if (dir !== null) {
+        modPaks.add(what.key.slice(what.key.lastIndexOf("/") + 1));
+      }
       paks++;
       lines.push(file.name + ": " + what.label);
     } catch (e) {
       lines.push(file.name + ": " + UD_ErrorProp(e, "message"));
+    }
+  }
+
+  if (dir !== null && paks > 0 && store !== null) {
+    try {
+      const keys = new Set((await store.list()).map((i) => i.key));
+      if (keys.has(UD_PakKey(dir)) === false) {
+        lines.push("Mod " + dir + " needs a pak0.pak too.");
+      }
+      // not mission packs: they are listed with pak0.pak alone, as before
+      if (
+        UD_MISSION_DIRS.has(dir) === false &&
+        keys.has("static/pak1.pak") === false
+      ) {
+        lines.push(
+          "A mod needs the registered Quake: id1's pak0.pak and pak1.pak.",
+        );
+      }
+    } catch {
+      // can't list: nothing to add
     }
   }
 
@@ -598,6 +726,11 @@ export async function UD_Export(
   return "downloaded";
 }
 
+/** Why UD_ModName refused a name */
+export const UD_MOD_NAME_RULE =
+  "A mod's folder name is up to 32 letters, digits, _ and -, and not a name " +
+  "Icaro uses (such as id1).";
+
 // The panel
 
 const UD_STYLE = `
@@ -616,6 +749,8 @@ const UD_STYLE = `
   padding: 2px 0; }
 .ud-row span { flex: 1 1 12em; }
 .ud-status { white-space: pre-wrap; color: #cfc; }
+.ud-panel input[type="text"] { font: inherit; min-height: 44px; padding: 0 8px;
+  color: #fff; background: #222; border: 1px solid #a76; border-radius: 6px; }
 `;
 
 let ud_panel: HTMLDivElement | null = null;
@@ -736,14 +871,11 @@ async function UD_Fill(body: HTMLElement, status: HTMLElement): Promise<void> {
       // a plain launch plays this from now on (src/intro.ts)
       const base = new URLSearchParams(opt.query).get("base");
       if (base === "librequake" || base === "id1") UD_RememberChoice(base);
-      // keep the other parameters (lobby, quality...) but the game's own
-      const params = new URLSearchParams(location.search);
-      params.delete("game");
-      params.delete("base");
-      params.delete("launcher"); // it would show the launcher again
-      for (const [k, v] of new URLSearchParams(opt.query)) params.set(k, v);
-      const q = params.toString();
-      location.href = location.pathname + (q !== "" ? "?" + q : "");
+      location.href = UD_LaunchURL(
+        location.pathname,
+        location.search,
+        opt.query,
+      );
     });
   }
 
@@ -856,9 +988,9 @@ export function UD_OpenPanel(): void {
     "p",
     "Add your own Quake files: pak0.pak and pak1.pak from Quake's id1 " +
       "folder, a mission pack's pak0.pak, or the 2021 rerelease's paks " +
-      "(Quake and the mission packs need id1's pak0.pak). They are copied " +
-      "into " +
-      "this browser's storage on this device and are never uploaded. " +
+      "(Quake and the mission packs need id1's pak0.pak). For a mod, type " +
+      "its folder name first; it needs the registered Quake. All are copied " +
+      "into this browser's storage on this device and are never uploaded. " +
       "Saves (.sav), configs (.cfg) and demos (.dem) can be added too.",
     panel,
   );
@@ -868,6 +1000,14 @@ export function UD_OpenPanel(): void {
   input.type = "file";
   input.multiple = true;
   input.hidden = true;
+
+  const modLabel = UD_El("label", "Mod folder name (only for a mod) ", panel);
+  const mod = UD_El("input", null, modLabel);
+  mod.type = "text";
+  mod.maxLength = 32;
+  mod.autocomplete = "off";
+  mod.spellcheck = false;
+  mod.setAttribute("autocapitalize", "none");
 
   const top = UD_El("div", null, panel);
   top.className = "ud-row";
@@ -883,9 +1023,14 @@ export function UD_OpenPanel(): void {
     const files = [...input.files!]; // a file input always has a FileList
     input.value = "";
     if (files.length === 0) return;
+    const name = mod.value.trim();
+    if (name !== "" && UD_ModName(name) === null) {
+      status.textContent = UD_MOD_NAME_RULE;
+      return;
+    }
     add.disabled = true;
     status.textContent = "Copying " + files.length + " file(s)…";
-    const result = await UD_Import(files);
+    const result = await UD_Import(files, name !== "" ? name : null);
     add.disabled = false;
     status.textContent = result.lines.join("\n") +
       (result.paks > 0 ? "\nPick a game under Play to start with them." : "");
@@ -896,9 +1041,17 @@ export function UD_OpenPanel(): void {
   add.focus();
 }
 
-/** Registers menu_gamedata (main.js, after Host_Init). */
+// Leaves the game for the launcher (the main menu's Launcher row); the page
+// loads again there. No remote server may run it (no SERVER_OK flag).
+function UD_OpenLauncher(): void {
+  if (typeof location === "undefined") return;
+  location.href = UD_LauncherURL(location.pathname, location.search);
+}
+
+/** Registers menu_gamedata and menu_launcher (main.js, after Host_Init). */
 export function UD_Init(): void {
   Cmd_AddCommand("menu_gamedata", UD_OpenPanel);
+  Cmd_AddCommand("menu_launcher", UD_OpenLauncher);
   UD_OpenStore();
 }
 
