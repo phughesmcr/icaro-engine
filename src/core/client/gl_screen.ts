@@ -880,6 +880,7 @@ export function SCR_ModalMessage(
   scr_drawdialog = true;
 
   Key_BeginModal(function (yes) {
+    if (scr_a11y_hook !== null) scr_a11y_hook("", true); // answered
     scr_drawdialog = false;
     callback(yes);
   });

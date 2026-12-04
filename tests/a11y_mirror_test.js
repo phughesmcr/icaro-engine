@@ -287,9 +287,15 @@ Deno.test("a y/n question is said at once, in a demo too", () => {
   const { state, alert } = setup();
   state.demo = true;
   A11y_Prompt("Are you sure you want to\nstart a new game?\n");
+  A11y_Prompt(""); // answered
+  A11y_Prompt("Are you sure you want to\nstart a new game?\n");
+  A11y_Prompt("");
   A11y_Prompt("Reset all controls. Continue? (y/n)\n");
   assertEquals(alert.history, [
     "Are you sure you want to start a new game? Press y or n.",
+    "",
+    "Are you sure you want to start a new game? Press y or n.",
+    "",
     "Reset all controls. Continue? (y/n)",
   ]);
 });
@@ -335,6 +341,8 @@ Deno.test("the menu is a listbox whose active option follows the cursor", () => 
   state.menu = null;
   A11y_Frame(A11Y_MENU_POLL_MS * 2);
   assertEquals(list.hidden, true);
+  assertEquals(list.children.length, 0);
+  assertEquals(list.attributes["aria-label"], undefined);
   assert(doc.activeElement === doc.body);
 });
 

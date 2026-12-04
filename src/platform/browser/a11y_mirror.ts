@@ -299,12 +299,13 @@ export function A11y_CenterPrint(text: string): void {
 
 /**
  * A y/n question (SCR_ModalMessage), said at once: the game waits for the
- * answer. Also in a demo, which plays behind the menu that asks.
+ * answer. Also in a demo, which plays behind the menu that asks. "" once it is
+ * answered, so that the same question asked again is a change.
  */
 export function A11y_Prompt(text: string): void {
   if (sources === null) return;
   let out = A11y_OneLine(sources.clean(text));
-  if (out.includes("y/n") === false) out += " Press y or n.";
+  if (out !== "" && out.includes("y/n") === false) out += " Press y or n.";
   A11y_Alert(out);
 }
 
@@ -378,11 +379,15 @@ function A11y_ForgetMenu(): void {
   menu_active = "";
 }
 
+// Empties it too: a reader of the DOM may list hidden elements, and would
+// show a closed menu
 function A11y_HideList(): void {
   if (list!.hidden) return;
   if (doc!.activeElement === list) list!.blur();
   list!.removeAttribute("aria-activedescendant");
+  list!.removeAttribute("aria-label");
   list!.hidden = true;
+  A11y_SyncRows([]);
   menu_active = "";
 }
 
