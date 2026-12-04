@@ -145,6 +145,7 @@ export interface RtcLobbyOptions {
   randomBytes?: (n: number) => Uint8Array;
   limits?: RtcLobbyLimits;
   turnstile?: RtcTurnstile | null;
+  blockedHosts?: string;
 }
 
 export const LOBBY_LIST = 0x01;
@@ -179,6 +180,7 @@ export const RTC_DEFAULT_ICE_SERVERS: IceServer[] = [{
 export const RTC_LOBBY_LIMITS = {
   maxSessions: 1000, // Open lobby sockets, all clients
   maxSessionsPerIp: 16, // Open lobby sockets per client IP
+  maxIdleSessionsPerIp: 4, // Of those, ones that haven't hosted or joined
   maxRooms: 500, // Browser-hosted rooms, all clients
   maxHostsPerIp: 2, // Rooms hosted from one client IP
   maxJoinersPerIp: 8, // Joiners still signalling, per client IP
@@ -209,6 +211,37 @@ const ICE_RETRY_MS = 60 * 1000;
 export const LOBBY_TIMED_OUT = "The lobby timed out. Try again.";
 
 const ROOM_NOT_FOUND = "Room not found. The game may have ended.";
+
+// A public room's name is its host's player name, so the error says so
+const NAME_NOT_ALLOWED =
+  "That name can't be listed. Change your player name, or host a private room.";
+const HOST_BLOCKED = "This lobby doesn't allow rooms from your network.";
+
+// A link in a name: a scheme, "www." or a host name under a common ending
+const ROOM_NAME_LINK =
+  /:\/\/|\bwww\.|[a-z0-9-]\.(?:com|net|org|gg|io|xyz|ru|ly|tv|me|co|info|link|site|online|top|shop|app|dev)(?![a-z0-9])/;
+
+// Words refused in a public room's name. Only whole words match (and their
+// plurals), so a word that merely contains one passes. Short on purpose: it
+// stops the obvious, and BLOCKED_HOSTS is for whoever gets around it.
+const ROOM_NAME_BLOCKED_WORDS = new Set([
+  "asshole",
+  "bitch",
+  "cunt",
+  "faggot",
+  "fuck",
+  "fucker",
+  "fucking",
+  "kike",
+  "motherfucker",
+  "nigga",
+  "nigger",
+  "porn",
+  "retard",
+  "shit",
+  "slut",
+  "whore",
+]);
 
 const SIGNAL_KINDS = new Set(["offer", "answer", "candidate"]);
 const PEER_ID_PATTERN = /^p[A-HJ-NP-Z2-9]{12}$/;
@@ -302,6 +335,34 @@ export function createRateLimiter(
 }
 
 /**
+ * True if the public room list may show `name` (a sanitised host name): no
+ * link and no blocked word, whatever the case, accents or width.
+ */
+export function Lobby_RoomNameAllowed(name: string): boolean {
+  const plain = name.normalize("NFKD").replace(/[\p{M}\p{Cf}]/gu, "")
+    .toLowerCase();
+  if (ROOM_NAME_LINK.test(plain)) return false;
+  return plain.split(/[^a-z]+/).every((word) =>
+    ROOM_NAME_BLOCKED_WORDS.has(word) === false &&
+    (word.endsWith("s") === false ||
+      ROOM_NAME_BLOCKED_WORDS.has(word.slice(0, -1)) === false)
+  );
+}
+
+/**
+ * BLOCKED_HOSTS as a set: comma-separated client IP addresses that may not
+ * host rooms, lowercased. Unset or empty blocks nobody.
+ */
+export function Lobby_ParseBlockedHosts(value: unknown): Set<string> {
+  if (typeof value !== "string") return new Set();
+  return new Set(
+    value.split(",")
+      .map((ip) => ip.trim().toLowerCase())
+      .filter((ip) => ip.length > 0),
+  );
+}
+
+/**
  * True if a LOBBY_LIST payload asks for rooms hosted in browsers too. Older
  * clients send an empty LIST and would try to reach a listed room on a port.
  */
@@ -385,6 +446,8 @@ export class RtcLobby {
   isCodeTaken: (code: string) => boolean;
   randomBytes: (n: number) => Uint8Array;
   limits: RtcLobbyLimits;
+  /** client IPs that may not host (BLOCKED_HOSTS) */
+  blockedHosts: Set<string>;
   /** session id -> session */
   sessions: Map<string, RtcSession>;
   /** room code -> host session */
@@ -407,6 +470,7 @@ export class RtcLobby {
    * iceRefreshMs: once a host's ICE servers are this old, its next
    * heartbeat mints fresh ones and sends them as LOBBY_ICE (null: never,
    * for STUN only or credentials that outlast any room).
+   * blockedHosts: the BLOCKED_HOSTS setting (Lobby_ParseBlockedHosts).
    */
   constructor({
     iceServers = () => RTC_DEFAULT_ICE_SERVERS,
@@ -415,7 +479,9 @@ export class RtcLobby {
     randomBytes = (n: number) => crypto.getRandomValues(new Uint8Array(n)),
     limits = RTC_LOBBY_LIMITS,
     turnstile = null,
+    blockedHosts = "",
   }: RtcLobbyOptions = {}) {
+    this.blockedHosts = Lobby_ParseBlockedHosts(blockedHosts);
     this.iceServers = iceServers;
     this.iceRefreshMs = iceRefreshMs;
     this.turnstile = turnstile;
@@ -447,7 +513,16 @@ export class RtcLobby {
   /** True if client `ip` may open another lobby socket. */
   canOpen(ip: string): boolean {
     if (this.sessions.size >= this.limits.maxSessions) return false;
+    // Idle sockets have their own, smaller cap, so one IP can't hold its
+    // whole share of the slots without hosting or joining anything
+    const idle = this._count((s) => s.ip === ip && s.role === null);
+    if (idle >= this.limits.maxIdleSessionsPerIp) return false;
     return this._count((s) => s.ip === ip) < this.limits.maxSessionsPerIp;
+  }
+
+  /** True if client `ip` may not host rooms (BLOCKED_HOSTS). */
+  isBlockedHost(ip: string): boolean {
+    return this.blockedHosts.has(ip.toLowerCase());
   }
 
   /** A new lobby socket. */
@@ -467,13 +542,15 @@ export class RtcLobby {
 
   /**
    * Bring back a session from its record(), after the caller lost this
-   * object's memory (a Durable Object waking from hibernation).
+   * object's memory (a Durable Object waking from hibernation). False for a
+   * blocked host's room, which stays gone: the caller closes its socket.
    */
-  restore(sid: string, stored: unknown): void {
-    if (stored === null || typeof stored !== "object") return;
+  restore(sid: string, stored: unknown): boolean {
+    if (stored === null || typeof stored !== "object") return true;
     // A stored record is only trusted as far as these checks go
     const record = stored as Record<string, unknown>;
-    if (typeof record.ip !== "string") return;
+    if (typeof record.ip !== "string") return true;
+    if (record.role === "host" && this.isBlockedHost(record.ip)) return false;
     const session: RtcSession = {
       sid,
       ip: record.ip,
@@ -513,6 +590,7 @@ export class RtcLobby {
       session.role = null;
     }
     this.sessions.set(sid, session);
+    return true;
   }
 
   /** What restore() needs for session `sid`: a plain object, or null. */
@@ -750,6 +828,8 @@ export class RtcLobby {
     if (s.role !== null) {
       return [_error(s.sid, "This connection already has a room")];
     }
+    // Before Turnstile, so a blocked host costs no Siteverify call
+    if (this.isBlockedHost(s.ip)) return [_error(s.sid, HOST_BLOCKED)];
     this._expire(now, s.sid);
     const config = _parseJson(data);
     if (config === null) return [_error(s.sid, "Invalid room config")];
@@ -759,6 +839,12 @@ export class RtcLobby {
       const named = Room_SanitizeMapName(config.map);
       if (named === null) return [_error(s.sid, "Invalid map name")];
       map = named;
+    }
+    // Only the public list shows a name to strangers
+    const hostName = Room_SanitizeHostName(config.hostName);
+    const isPublic = config.public === true;
+    if (isPublic && Lobby_RoomNameAllowed(hostName) === false) {
+      return [_error(s.sid, NAME_NOT_ALLOWED)];
     }
 
     // A request with a token spends host budget before Siteverify sees
@@ -840,8 +926,8 @@ export class RtcLobby {
       map,
       maxPlayers: Room_ClampMaxPlayers(config.maxPlayers),
       players: 1,
-      hostName: Room_SanitizeHostName(config.hostName),
-      public: config.public === true,
+      hostName,
+      public: isPublic,
       lastHeartbeat: now,
       iceAt: now,
     };

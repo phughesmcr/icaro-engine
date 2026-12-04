@@ -104,6 +104,7 @@
         "TURNSTILE_SITEKEY",
         "TURNSTILE_SECRET",
         "TURNSTILE_HOSTNAMES",
+        "BLOCKED_HOSTS",
         "ICARO_DATA",
         "HOME",
         "USERPROFILE"

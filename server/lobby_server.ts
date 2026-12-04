@@ -23,6 +23,7 @@ import {
   LOBBY_HOST,
   LOBBY_JOIN,
   LOBBY_LIST,
+  Lobby_ParseBlockedHosts,
   LOBBY_ROOMS,
   LOBBY_SIGNAL,
   LOBBY_VERIFY,
@@ -260,6 +261,20 @@ function Lobby_TurnstileConfigFromEnv(): TurnstileConfig | null {
       (error as Error).message,
     );
     return null;
+  }
+}
+
+// BLOCKED_HOSTS: client IPs that may not host a browser room, as the
+// Cloudflare lobby's var of that name. Needs --allow-env=BLOCKED_HOSTS.
+function Lobby_BlockedHostsFromEnv(): string | undefined {
+  try {
+    return Deno.env.get("BLOCKED_HOSTS");
+  } catch (error) {
+    Sys_Printf(
+      "WARNING: BLOCKED_HOSTS is ignored: cannot read it (%s). Run with --allow-env=BLOCKED_HOSTS (deno task lobby does).\n",
+      (error as Error).message,
+    );
+    return undefined;
   }
 }
 
@@ -1463,6 +1478,7 @@ async function main() {
 
   parseArgs();
 
+  rtcLobby.blockedHosts = Lobby_ParseBlockedHosts(Lobby_BlockedHostsFromEnv());
   Lobby_SetTurnstile(Lobby_TurnstileConfigFromEnv());
   if (turnstileConfig === null) {
     Sys_Printf(

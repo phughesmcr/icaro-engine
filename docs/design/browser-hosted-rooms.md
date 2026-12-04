@@ -319,7 +319,10 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
   live host with a heartbeat once a quarter of their lifetime has passed (#302).
   The Cloudflare lobby also refuses other sites' pages and upgrades with no
   `Origin` (#297), and caps connections and TURN credentials per IP
-  (`cloudflare/lobby/README.md`, "Abuse limits").
+  (`cloudflare/lobby/README.md`, "Abuse limits"). Both lobbies cap each IP's
+  sockets, rooms and joins, refuse a public room whose name holds a link or a
+  blocked word, and refuse to host for an IP in `BLOCKED_HOSTS` (same README,
+  "Room names and blocked hosts").
 
   Lobby sockets become long-lived for hosts and for joiners until they connect.
   List and create requests still open one socket each [code:
