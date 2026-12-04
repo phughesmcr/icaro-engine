@@ -1,13 +1,9 @@
 # Phase 8: agent and MCP interfaces for engine development
 
 Design note, 2026-12-03, on `dev` `9c808ac`. Nothing here was built then. Since,
-**Done (#516):** step 8.1, the headless session and scenario runner
-(`tools/dev/README.md`), **Done (#514):** step 8.6, inspection of cvars,
-commands and files, **Done (#523):** step 8.2, the browser backend and the
-base-commit checkout helper (`tools/dev/README.md`), and **Done (#522):** step
-8.7, the edict tool (`src/app/dev/edicts.ts`). The steps are Phase 8 in
-`../archive/architecture-phases-2026-12.md`; the maintainer's decisions are at
-the end.
+all of Phase 8 (steps 8.1 to 8.14) is built (#578). The step table and each
+step's progress are in `../archive/architecture-phases-2026-12.md`; the
+maintainer's decisions are at the end.
 
 This is about the tools an agent uses to **build** Icaro: to inspect, drive and
 verify it. `agent-interface.md` is about agents **playing** it, and its

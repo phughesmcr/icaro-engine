@@ -26,7 +26,8 @@ from them:
   its scale, so the Maps and Mods rows are only 16 to 20 CSS px apart (#506).
   Music in paks (#485) needed no change (#537).
 
-Phase 9, multiplayer, is proposed (below).
+Phase 9, multiplayer, is decided (below): 9.1 to 9.7 and 9.16 are approved,
+and 9.8 to 9.15 wait for 9.5's numbers (#579).
 
 ## Target, 2026-12
 
