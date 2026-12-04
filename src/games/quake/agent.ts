@@ -51,6 +51,7 @@ import {
   Cbuf_AddText,
   Cbuf_Execute,
   Cmd_ExecuteString,
+  Cmd_Exists,
   src_command,
 } from "../../core/cmd.ts";
 import { Cvar_FindVar } from "../../core/cvar.ts";
@@ -2037,7 +2038,10 @@ function Agent_MenuItems(): string[] | null {
   if (key_state.key_dest !== key_menu) return null;
   const ms = M_AgentState();
   if (ms.state === m_main) {
-    return ms.in_game ? ["Continue", ...MAIN_ITEMS] : MAIN_ITEMS;
+    const items = Cmd_Exists("menu_launcher") ?
+      [...MAIN_ITEMS, "Launcher"] :
+      MAIN_ITEMS;
+    return ms.in_game ? ["Continue", ...items] : items;
   }
   return Object.hasOwn(MENU_ITEMS, ms.state) ? MENU_ITEMS[ms.state] : null;
 }

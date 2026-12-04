@@ -21,12 +21,20 @@ import {
 import {
   UD_ClassifyPak,
   UD_DemoName,
+  UD_Import,
+  UD_LauncherURL,
+  UD_LaunchURL,
+  UD_ModName,
   UD_MountPaks,
   UD_PakKey,
   UD_PlayOptions,
   UD_ReadPakNames,
   UD_SaveSlot,
 } from "../src/platform/browser/userdata.ts";
+import {
+  Storage_GetStoreOpener,
+  Storage_RegisterStoreOpener,
+} from "../src/platform/storage_port.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
 
 function assertEqual(actual, expected, message) {
@@ -323,4 +331,139 @@ Deno.test("UD_MountPaks mounts LibreQuake's loose files and music only once its 
     COM_SetUserFiles(new Map());
     CDAudio_SetStoredTracks(new Map());
   }
+});
+
+Deno.test("UD_PlayOptions offers a stored mod with the registered game", () => {
+  const options = (...keys) =>
+    UD_PlayOptions(new Set(keys)).map((o) => o.label + " " + o.query)
+      .join(" | ");
+  const registered = ["static/pak0.pak", "static/pak1.pak"];
+  assertEqual(
+    options("static/pak0.pak", "static/mymod/pak0.pak"),
+    "Quake (shareware) ?base=id1",
+    "shareware stops on a mod",
+  );
+  assertEqual(
+    options(
+      ...registered,
+      "static/quoth/pak0.pak",
+      "static/mymod/pak0.pak",
+      "static/mymod/pak1.pak",
+      "static/hipnotic/pak0.pak",
+    ),
+    "Quake (registered) ?base=id1 | Scourge of Armagon ?game=hipnotic | " +
+      "Mod: mymod ?game=mymod | Quoth ?game=quoth",
+    "mods, each once",
+  );
+  assertEqual(
+    options(
+      ...registered,
+      "static/only1/pak1.pak",
+      "static/id1/pak0.pak",
+      "static/librequake/id1/pak0.pak",
+      "static/a b/pak0.pak",
+    ),
+    "Quake (registered) ?base=id1",
+    "no pak0, or not a game directory",
+  );
+});
+
+Deno.test("UD_ModName is a game directory's name, lower-cased", () => {
+  assertEqual(UD_ModName(" MyMod "), "mymod", "trimmed");
+  for (const bad of ["", "id1", "Rerelease", "a/b", "..", "-x", "a b"]) {
+    assertEqual(UD_ModName(bad), null, bad);
+  }
+});
+
+Deno.test("UD_LaunchURL and UD_LauncherURL keep what isn't content", () => {
+  assertEqual(
+    UD_LaunchURL("/", "?launcher=1&base=id1&renderer=webgl", "?game=mymod"),
+    "/?renderer=webgl&game=mymod",
+    "a library pick",
+  );
+  assertEqual(
+    UD_LauncherURL(
+      "/",
+      "?base=rerelease&game=mg1&map=e1m1&skill=2&room=a&server=b" +
+        "&transport=c&listen=4&renderer=webgl",
+    ),
+    "/?renderer=webgl&launcher=1",
+    "the launcher shows every card",
+  );
+});
+
+// Runs UD_Import against a store in memory; returns its result and keys
+async function importInto(files, mod, keys = []) {
+  const map = new Map(keys.map((k) => [k, new Blob(["PACK"])]));
+  const saved = Storage_GetStoreOpener();
+  Storage_RegisterStoreOpener(() =>
+    Promise.resolve({
+      kind: "memory",
+      list: () =>
+        Promise.resolve([...map].map(([key, b]) => ({ key, size: b.size }))),
+      get: (key) => Promise.resolve(map.get(key) ?? null),
+      put: (key, blob) => {
+        map.set(key, blob);
+        return Promise.resolve();
+      },
+      remove: (key) => {
+        map.delete(key);
+        return Promise.resolve();
+      },
+    })
+  );
+  try {
+    const result = await UD_Import(files, mod);
+    return { ...result, keys: [...map.keys()].sort().join(" ") };
+  } finally {
+    Storage_RegisterStoreOpener(saved);
+  }
+}
+
+const pakFile = (name, entries = [["autoexec.cfg", "echo mod"]]) =>
+  new File([makePak(entries)], name);
+
+Deno.test("UD_Import puts a mod's paks in its folder", async () => {
+  const registered = ["static/pak0.pak", "static/pak1.pak"];
+  let r = await importInto(
+    [pakFile("MyStuff.pak"), pakFile("PAK1.PAK")],
+    "MyMod",
+    registered,
+  );
+  assertEqual(r.paks, 2, "both");
+  assertEqual(
+    r.keys,
+    "static/mymod/pak0.pak static/mymod/pak1.pak " + registered.join(" "),
+    "keys",
+  );
+  assertEqual(r.lines.length, 2, "nothing more is needed: " + r.lines);
+
+  // a pak that looks like id1's goes to the mod too, never over id1's own
+  r = await importInto(
+    [pakFile("pak0.pak", [["progs.dat", ""], ["maps/e1m1.bsp", ""]])],
+    "tc",
+  );
+  assertEqual(r.keys, "static/tc/pak0.pak", "the mod's");
+  assertEqual(
+    r.lines.some((l) => l.includes("registered")),
+    true,
+    "says what it needs",
+  );
+
+  r = await importInto([pakFile("a.pak"), pakFile("b.pak")], "m", registered);
+  assertEqual(r.paks, 1, "two can't be pak0");
+  assertEqual(r.lines[0], "a.pak: mod m (pak0.pak)", "new");
+  r = await importInto([pakFile("b.pak")], "m", ["static/m/pak0.pak"]);
+  assertEqual(
+    r.lines[0],
+    "b.pak: mod m (pak0.pak), replacing the one stored",
+    "added later under another name",
+  );
+  r = await importInto([pakFile("pak1.pak")], "m", registered);
+  assertEqual(r.lines.at(-1), "Mod m needs a pak0.pak too.", "no pak0");
+  r = await importInto([pakFile("pak0.pak")], "../x");
+  assertEqual(r.keys, "", "not a folder name");
+  r = await importInto([pakFile("pak0.pak")], null);
+  assertEqual(r.keys, "", "a mod's pak without its name is not placed");
+  assertEqual(r.lines[0].includes("folder name"), true, "says how");
 });

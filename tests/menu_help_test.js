@@ -190,6 +190,56 @@ stateTest(
 );
 
 stateTest(
+  "the main menu has a Launcher row where menu_launcher is registered",
+  () => {
+    const hadWindow = "window" in globalThis;
+    if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };
+    let ran = 0;
+    try {
+      cmd.Cmd_ExecuteString("menu_main");
+      draw();
+      assertEqual(characters.includes("LAUNCHER"), false, "no row without it");
+
+      cmd.Cmd_AddCommand("menu_launcher", () => ran++);
+      draw();
+      assertEqual(characters.includes("LAUNCHER"), true, "the row");
+      // below Quit, so the other rows keep their places
+      menu.M_Keydown(keys.K_UPARROW);
+      while (mainCursor() !== 6) menu.M_Keydown(keys.K_DOWNARROW);
+      menu.M_Keydown(keys.K_ENTER);
+      cmd.Cbuf_Execute();
+      assertEqual(ran, 1, "at once without a game");
+
+      // a game in progress is asked about first
+      FILE_STATE.sv.active = true;
+      TC_SetState(FILE_STATE);
+      cmd.Cmd_ExecuteString("menu_main");
+      while (mainCursor() !== 7) menu.M_Keydown(keys.K_DOWNARROW);
+      menu.M_Keydown(keys.K_ENTER);
+      draw();
+      assertEqual(characters.includes("the launcher?"), true, "asks");
+      menu.M_Keydown("n".charCodeAt(0));
+      cmd.Cbuf_Execute();
+      assertEqual(ran, 1, "no");
+      while (mainCursor() !== 7) menu.M_Keydown(keys.K_DOWNARROW);
+      menu.M_Keydown(keys.K_ENTER);
+      menu.M_Keydown("y".charCodeAt(0));
+      cmd.Cbuf_Execute();
+      assertEqual(ran, 2, "yes");
+
+      cmd.Cmd_ExecuteString("menu_quit");
+      draw();
+      assertEqual(characters.includes("to quit?"), true, "Quit asks its own");
+      menu.M_Keydown(keys.K_ESCAPE);
+    } finally {
+      FILE_STATE.sv.active = false;
+      cmd.Cmd_RemoveCommand("menu_launcher");
+      if (!hadWindow) delete globalThis.window;
+    }
+  },
+);
+
+stateTest(
   "G4: Game Options has frag limit and time limit rows that step and wrap as in C",
   () => {
     const oldFrag = host.fraglimit.string;
