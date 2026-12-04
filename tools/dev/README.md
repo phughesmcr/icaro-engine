@@ -45,7 +45,9 @@ config), so one script can hold several.
 | `timeout` | Milliseconds a call may take before the session is killed (2 m) |
 
 `base: "icaro"` is built from the checkout's `base/` when the session opens; the
-other bases are read from the data folder. Headless has no renderer and no sound
+other bases are read from the data folder. For now `game` can't be used with
+`base: "icaro"`: its base folder is the session's temporary one, which has no
+game directories. Headless has no renderer and no sound
 (`server/headless_host.js`), and the game is in lockstep: it advances only
 inside `map`, `cmd` and `step`.
 
