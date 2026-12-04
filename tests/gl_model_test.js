@@ -518,7 +518,7 @@ Deno.test("a sky texture too small to split loads no sky", () => {
 // TEX-2: GL_Upload8 copies d_8to24table[ p ] for every texel, so an
 // alpha texture's index 255 keeps the palette RGB and has alpha 0, while a
 // solid texture keeps index 255 opaque.
-Deno.test("TEX-2: GL_LoadTexture keeps index 255 colour with alpha 0 for alpha textures only", () => {
+Deno.test("GL_LoadTexture keeps index 255 colour with alpha 0 for alpha textures only", () => {
   const palette = new Uint8Array(768);
   palette.fill(40);
   palette[765] = 159;

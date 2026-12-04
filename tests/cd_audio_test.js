@@ -66,7 +66,7 @@ function cdCommand(args) {
   cmd.Cmd_ExecuteString("cd " + args, cmd.src_command);
 }
 
-Deno.test("CD-1: a stopped track does not come back on unpause", async () => {
+Deno.test("a stopped track does not come back on unpause", async () => {
   await withCD(() => {
     cd_audio.CDAudio_Play(2, true);
     const el = FakeAudio.last;
@@ -78,7 +78,7 @@ Deno.test("CD-1: a stopped track does not come back on unpause", async () => {
   });
 });
 
-Deno.test("CD-1: stopping while paused keeps the paused track for Resume", async () => {
+Deno.test("stopping while paused keeps the paused track for Resume", async () => {
   await withCD(() => {
     cd_audio.CDAudio_Play(2, true);
     const el = FakeAudio.last;
@@ -97,7 +97,7 @@ Deno.test("CD-1: stopping while paused keeps the paused track for Resume", async
   });
 });
 
-Deno.test("CD-1: a load falling through its candidates while paused survives Stop", async () => {
+Deno.test("a load falling through its candidates while paused survives Stop", async () => {
   await withCD(() => {
     cd_audio.CDAudio_Play(2, true);
     const el = FakeAudio.last;
@@ -114,7 +114,7 @@ Deno.test("CD-1: a load falling through its candidates while paused survives Sto
   });
 });
 
-Deno.test("CD-2: a bad track keeps the current music playing", async () => {
+Deno.test("a bad track keeps the current music playing", async () => {
   await withCD(() => {
     cd_audio.CDAudio_Play(2, true);
     const el = FakeAudio.last;
@@ -132,7 +132,7 @@ Deno.test("CD-2: a bad track keeps the current music playing", async () => {
   });
 });
 
-Deno.test("CD-2: a track with no URL keeps the current music playing", async () => {
+Deno.test("a track with no URL keeps the current music playing", async () => {
   await withCD(() => {
     cd_audio.CDAudio_Play(2, true);
     const el = FakeAudio.last;
@@ -146,7 +146,7 @@ Deno.test("CD-2: a track with no URL keeps the current music playing", async () 
   });
 });
 
-Deno.test("CD-3: the track number wraps to a byte, as in C", async () => {
+Deno.test("the track number wraps to a byte, as in C", async () => {
   await withCD(() => {
     cd_audio.CDAudio_Play(258, true);
     const el = FakeAudio.last;
@@ -162,7 +162,7 @@ Deno.test("CD-3: the track number wraps to a byte, as in C", async () => {
   });
 });
 
-Deno.test("CD-3: cd subcommands ignore case, as Q_strcasecmp does", async () => {
+Deno.test("cd subcommands ignore case, as Q_strcasecmp does", async () => {
   await withCD(() => {
     cdCommand("LOOP 3");
     const el = FakeAudio.last;
@@ -249,7 +249,7 @@ async function withSound(mode, fn) {
   }
 }
 
-Deno.test("CD-3: routed through the gain node, the node alone sets the level", async () => {
+Deno.test("routed through the gain node, the node alone sets the level", async () => {
   await withSound("ok", (gains) => {
     sound.bgmvolume.value = 0.5;
     cd_audio.CDAudio_Play(2, true);
@@ -265,7 +265,7 @@ Deno.test("CD-3: routed through the gain node, the node alone sets the level", a
   });
 });
 
-Deno.test("CD-3: unrouted (routing throws), the element volume follows bgmvolume", async () => {
+Deno.test("unrouted (routing throws), the element volume follows bgmvolume", async () => {
   await withSound("throws", () => {
     sound.bgmvolume.value = 0.5;
     cd_audio.CDAudio_Play(2, true);
@@ -278,7 +278,7 @@ Deno.test("CD-3: unrouted (routing throws), the element volume follows bgmvolume
   });
 });
 
-Deno.test("CD-3: unrouted (no AudioContext), the element volume follows bgmvolume", async () => {
+Deno.test("unrouted (no AudioContext), the element volume follows bgmvolume", async () => {
   await withSound("nocontext", () => {
     sound.bgmvolume.value = 0.75;
     cd_audio.CDAudio_Play(2, true);
@@ -291,7 +291,7 @@ Deno.test("CD-3: unrouted (no AudioContext), the element volume follows bgmvolum
   });
 });
 
-Deno.test("CD-3: an unrouted element pauses with the hidden tab and resumes with it", async () => {
+Deno.test("an unrouted element pauses with the hidden tab and resumes with it", async () => {
   await withSound("throws", () => {
     cd_audio.CDAudio_Play(2, true);
     const el = FakeAudio.last;
@@ -310,7 +310,7 @@ Deno.test("CD-3: an unrouted element pauses with the hidden tab and resumes with
   });
 });
 
-Deno.test("CD-3: a hidden tab leaves a routed element and a paused track alone", async () => {
+Deno.test("a hidden tab leaves a routed element and a paused track alone", async () => {
   await withSound("ok", () => {
     cd_audio.CDAudio_Play(2, true);
     const el = FakeAudio.last;
@@ -339,7 +339,7 @@ Deno.test("CD-3: a hidden tab leaves a routed element and a paused track alone",
   });
 });
 
-Deno.test("CD-3: cd eject stops the playing track, cd close does nothing", async () => {
+Deno.test("cd eject stops the playing track, cd close does nothing", async () => {
   await withCD(() => {
     cd_audio.CDAudio_Play(2, true);
     const el = FakeAudio.last;
@@ -353,7 +353,7 @@ Deno.test("CD-3: cd eject stops the playing track, cd close does nothing", async
   });
 });
 
-Deno.test("CD-3: a track started or resumed while hidden waits for the tab to return", async () => {
+Deno.test("a track started or resumed while hidden waits for the tab to return", async () => {
   await withSound("throws", () => {
     cd_audio.CDAudio_Play(2, true);
     const el = FakeAudio.last;

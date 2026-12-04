@@ -63,11 +63,11 @@ function exec(text) {
   return printed.join("");
 }
 
-Deno.test("6i: vibrate is a registered command", () => {
+Deno.test("vibrate is a registered command", () => {
   assertEqual(cmd.Cmd_Exists("vibrate"), true, "Cmd_Exists");
 });
 
-Deno.test("6i: vibrate with or without arguments prints nothing", () => {
+Deno.test("vibrate with or without arguments prints nothing", () => {
   // Control: the capture sees an unregistered command's error
   assertEqual(
     exec("vibrate_not_a_command\n"),

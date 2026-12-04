@@ -64,7 +64,7 @@ function fillChannels(paintedtime) {
   }
 }
 
-Deno.test("SP-7: SND_PickChannel picks the channel nearest completion", () => {
+Deno.test("SND_PickChannel picks the channel nearest completion", () => {
   cl.viewentity = 1;
   fillChannels(50000);
   channels[FIRST + 5].end = 50000 + 5; // about to finish
@@ -77,7 +77,7 @@ Deno.test("SP-7: SND_PickChannel picks the channel nearest completion", () => {
   resetChannels();
 });
 
-Deno.test("SP-7: SND_PickChannel takes an empty channel even when it is the only one", () => {
+Deno.test("SND_PickChannel takes an empty channel even when it is the only one", () => {
   cl.viewentity = 1;
   fillChannels(50000);
   channels[FIRST + 7].sfx = null;
@@ -91,7 +91,7 @@ Deno.test("SP-7: SND_PickChannel takes an empty channel even when it is the only
   resetChannels();
 });
 
-Deno.test("SP-7: SND_PickChannel treats a channel with no live source as finished", () => {
+Deno.test("SND_PickChannel treats a channel with no live source as finished", () => {
   cl.viewentity = 1;
   fillChannels(50000);
   // player sound whose playback never started: not protected, end counts as 0
@@ -105,7 +105,7 @@ Deno.test("SP-7: SND_PickChannel treats a channel with no live source as finishe
   resetChannels();
 });
 
-Deno.test("SP-7: SND_PickChannel keeps player sounds from monsters", () => {
+Deno.test("SND_PickChannel keeps player sounds from monsters", () => {
   cl.viewentity = 1;
   fillChannels(50000);
   channels[FIRST + 4].entnum = cl.viewentity;
@@ -119,7 +119,7 @@ Deno.test("SP-7: SND_PickChannel keeps player sounds from monsters", () => {
   resetChannels();
 });
 
-Deno.test("SP-7: SND_PickChannel overrides the same entity and channel", () => {
+Deno.test("SND_PickChannel overrides the same entity and channel", () => {
   cl.viewentity = 1;
   fillChannels(50000);
   channels[FIRST + 6].entnum = 7;
@@ -132,19 +132,19 @@ Deno.test("SP-7: SND_PickChannel overrides the same entity and channel", () => {
   resetChannels();
 });
 
-Deno.test("C-20: per-side channel gain clamps at 255", () => {
+Deno.test("per-side channel gain clamps at 255", () => {
   assertEqual(snd_dma.SND_ChannelGain(510), 1, "hard-panned side");
   assertEqual(snd_dma.SND_ChannelGain(255), 1, "full volume");
   assertEqual(snd_dma.SND_ChannelGain(0), 0, "silent side");
   assertEqual(snd_dma.SND_ChannelGain(-3), 0, "negative");
 });
 
-Deno.test("C-21: volume defaults to 0.7", () => {
+Deno.test("volume defaults to 0.7", () => {
   assertEqual(sound.volume.string, "0.7", "volume string");
   assertEqual(sound.volume.value, 0.7, "volume value");
 });
 
-Deno.test("C-22: _sprintf truncates %i/%d and supports %x", () => {
+Deno.test("_sprintf truncates %i/%d and supports %x", () => {
   assertEqual(console_._sprintf("%i", -2.7), "-2", "%i negative");
   assertEqual(console_._sprintf("%d", 2.7), "2", "%d positive");
   assertEqual(console_._sprintf("%i", -0.5), "0", "%i toward zero");
@@ -154,7 +154,7 @@ Deno.test("C-22: _sprintf truncates %i/%d and supports %x", () => {
   assertEqual(console_._sprintf("%x", -1), "ffffffff", "%x negative");
 });
 
-Deno.test("MP-3: messagemode2 sets team_message, messagemode clears it", () => {
+Deno.test("messagemode2 sets team_message, messagemode clears it", () => {
   console_.Con_MessageMode2_f();
   assertEqual(key_state.key_dest, keys.key_message, "messagemode2 key_dest");
   assertEqual(key_state.team_message, true, "messagemode2 team_message");
@@ -165,7 +165,7 @@ Deno.test("MP-3: messagemode2 sets team_message, messagemode clears it", () => {
   key_state.key_dest = keys.key_game;
 });
 
-Deno.test("C-14: Con_ToggleConsole_f resets key_linepos", () => {
+Deno.test("Con_ToggleConsole_f resets key_linepos", () => {
   console_.Con_SetExternals({ cls: { state: 2, signon: 0 } }); // ca_connected
   key_state.key_dest = keys.key_console;
   keys.key_lines[key_state.edit_line][1] = 104;
@@ -179,7 +179,7 @@ Deno.test("C-14: Con_ToggleConsole_f resets key_linepos", () => {
   assertEqual(key_state.key_linepos, 1, "key_linepos");
 });
 
-Deno.test("C-13: chat input draws a blinking cursor", () => {
+Deno.test("chat input draws a blinking cursor", () => {
   const drawn = [];
   console_.Con_SetExternals({
     getRealtime: () => 0,
@@ -228,7 +228,7 @@ function sbarDraws(num, digits) {
   return drawn;
 }
 
-Deno.test("C-10: Sbar_DrawNum keeps the rightmost digits", () => {
+Deno.test("Sbar_DrawNum keeps the rightmost digits", () => {
   const drawn = sbarDraws(1234, 3);
   assertEqual(
     JSON.stringify(drawn),
@@ -237,7 +237,7 @@ Deno.test("C-10: Sbar_DrawNum keeps the rightmost digits", () => {
   );
 });
 
-Deno.test("C-10: Sbar_DrawNum draws the minus sign inside the digit cells", () => {
+Deno.test("Sbar_DrawNum draws the minus sign inside the digit cells", () => {
   const drawn = sbarDraws(-5, 3);
   assertEqual(
     JSON.stringify(drawn),
@@ -246,7 +246,7 @@ Deno.test("C-10: Sbar_DrawNum draws the minus sign inside the digit cells", () =
   );
 });
 
-Deno.test("C-8: sizeup/sizedown go through Cvar_SetValue", () => {
+Deno.test("sizeup/sizedown go through Cvar_SetValue", () => {
   gl_screen.SCR_Init();
   cvar.Cvar_Set("viewsize", "100");
 
@@ -276,7 +276,7 @@ function serverActive() {
   };
 }
 
-Deno.test("C-11: New Game asks for confirmation while a server is active", () => {
+Deno.test("New Game asks for confirmation while a server is active", () => {
   issued.length = 0;
   menu.M_Init();
   const restore = serverActive();
@@ -307,7 +307,7 @@ Deno.test("C-11: New Game asks for confirmation while a server is active", () =>
   }
 });
 
-Deno.test("C-11: Escape cancels the New Game confirmation", () => {
+Deno.test("Escape cancels the New Game confirmation", () => {
   issued.length = 0;
 
   menu.M_Init();
@@ -377,7 +377,7 @@ function withNewGameMenu(fn) {
   }
 }
 
-Deno.test("C-11: touch answers the dialog on YES or NO, but not straight after it opens", () => {
+Deno.test("touch answers the dialog on YES or NO, but not straight after it opens", () => {
   withNewGameMenu((clock) => {
     cmd.Cmd_ExecuteString("menu_singleplayer");
     menu.M_Keydown(keys.K_ENTER);
@@ -416,7 +416,7 @@ Deno.test("C-11: touch answers the dialog on YES or NO, but not straight after i
   });
 });
 
-Deno.test("C-11: arrows and Enter (gamepad d-pad and A) answer the dialog", () => {
+Deno.test("arrows and Enter (gamepad d-pad and A) answer the dialog", () => {
   withNewGameMenu(() => {
     cmd.Cmd_ExecuteString("menu_singleplayer");
 
@@ -581,7 +581,7 @@ Deno.test("quit YES on the title screen leaves the demo loop alone", () => {
   });
 });
 
-Deno.test("C-12: the Options menu has a CD Music Volume slider", () => {
+Deno.test("the Options menu has a CD Music Volume slider", () => {
   menu.M_Init();
   cvar.Cvar_RegisterVariable(sound.bgmvolume);
   cvar.Cvar_Set("bgmvolume", "0.5");
@@ -599,7 +599,7 @@ Deno.test("C-12: the Options menu has a CD Music Volume slider", () => {
   menu.M_Keydown(keys.K_ESCAPE);
 });
 
-Deno.test("C-12: the Keys menu refuses to bind backtick", () => {
+Deno.test("the Keys menu refuses to bind backtick", () => {
   const oldBindings = keys.keybindings.slice();
 
   try {

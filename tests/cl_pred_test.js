@@ -252,7 +252,7 @@ Deno.test("CL_ResetPrediction clears carried player state", () => {
   });
 });
 
-Deno.test("CL_SetSolidEntities uses the PE_SOLID info, brush entities first (PRED-5)", () => {
+Deno.test("CL_SetSolidEntities uses the PE_SOLID info, brush entities first", () => {
   init();
   withClient(() => {
     // an inline submodel: hull 1 has a non-zero headnode

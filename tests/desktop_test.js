@@ -583,7 +583,7 @@ Deno.test("desktop store: atomic settings.json & userdata persistence and traver
 
 // desktop/preload.js & desktop/preload.cjs
 
-Deno.test("desktop preload: exposes only the 7 frozen IPC methods and preload.cjs matches", async () => {
+Deno.test("desktop preload: exposes only the frozen IPC methods and preload.cjs matches", async () => {
   const invoked = [];
   const fakeIpcRenderer = {
     invoke(channel, ...args) {
@@ -667,7 +667,7 @@ Deno.test("desktop preload: exposes only the 7 frozen IPC methods and preload.cj
   assertEquals(
     Object.keys(cjsExposed).sort(),
     [...DESKTOP_BRIDGE_METHODS].sort(),
-    "cjs exposes exact same 8 methods",
+    "cjs exposes exactly the same methods",
   );
   await cjsExposed.getBootConfig();
   assertEquals(

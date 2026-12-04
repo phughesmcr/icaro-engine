@@ -821,7 +821,7 @@ Deno.test("COM_EnsureFile looks for loose files in each base path in order", asy
   }
 });
 
-Deno.test("MOD-2: COM_CheckRegistered sets registered from gfx/pop.lmp", () => {
+Deno.test("COM_CheckRegistered sets registered from gfx/pop.lmp", () => {
   // big-endian dump of the pop[] table from common.c, as stored in pak1
   // A table kept in rows: deno fmt would give each entry its own line
   // deno-fmt-ignore
@@ -881,7 +881,7 @@ Deno.test("MOD-2: COM_CheckRegistered sets registered from gfx/pop.lmp", () => {
   }
 });
 
-Deno.test("MOD-2: a modified pak is a Sys_Error on shareware (common.c com_modified)", () => {
+Deno.test("a modified pak is a Sys_Error on shareware (common.c com_modified)", () => {
   try {
     com_args_state.com_modified = false;
     COM_Init(); // shareware (no gfx/pop.lmp), unmodified: fine
@@ -913,7 +913,7 @@ Deno.test("MOD-2: a modified pak is a Sys_Error on shareware (common.c com_modif
 // common.c). Two name bytes of the last entry are chosen to reach the CRC;
 // the names are otherwise empty. A player's own id1 pak0 must not count as
 // modified, or the registered check refuses it.
-Deno.test("MOD-2: a pak with id1 pak0's directory is not modified", () => {
+Deno.test("a pak with id1 pak0's directory is not modified", () => {
   const count = 339;
   const dirlen = count * 64;
   const buf = new Uint8Array(12 + dirlen);
@@ -963,7 +963,7 @@ const haveLibreQuake = (() => {
 })();
 
 Deno.test({
-  name: "MOD-2: LibreQuake's pak0.pak is not id1's (com_modified)",
+  name: "LibreQuake's pak0.pak is not id1's (com_modified)",
   ignore: !haveLibreQuake,
 }, () => {
   com_args_state.com_modified = false;

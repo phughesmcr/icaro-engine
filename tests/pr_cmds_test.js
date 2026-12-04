@@ -886,7 +886,7 @@ Deno.test("PF_sound raises Host_Error for a bad volume, attenuation or channel",
   }
 });
 
-Deno.test("MOD-1: find() with an empty string matches an empty field", () => {
+Deno.test("find() with an empty string matches an empty field", () => {
   const oldSV = server_context.sv;
   const oldStrings = qcvm.pr_strings_data;
   const oldGlobals = qcvm.pr_globals_int;
@@ -917,7 +917,7 @@ Deno.test("MOD-1: find() with an empty string matches an empty field", () => {
   }
 });
 
-Deno.test("MOD-4: ftos/vtos padding and OP_NE_S strcmp", () => {
+Deno.test("ftos/vtos padding and OP_NE_S strcmp", () => {
   assertEqual(PF_Format5_1f(1.5), "  1.5", "%5.1f pads");
   assertEqual(PF_Format5_1f(-12.34), "-12.3", "%5.1f negative");
   assertEqual(PF_Format5_1f(12345.5), "12345.5", "%5.1f wider than field");

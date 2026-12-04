@@ -236,7 +236,7 @@ Deno.test("R_VrectToViewport gives the same viewport at every render scale", () 
 // session is presenting.
 
 // vid.ts alone hits a pre-existing import cycle; load the renderer graph first.
-Deno.test("TEX-2: palette index 255 keeps its colour and loses only its alpha", () => {
+Deno.test("palette index 255 keeps its colour and loses only its alpha", () => {
   const palette = new Uint8Array(768);
   for (let i = 0; i < 256; i++) {
     palette[i * 3] = i;
@@ -278,7 +278,7 @@ Deno.test("TEX-2: palette index 255 keeps its colour and loses only its alpha", 
   assertEqual(sky.solidTexture.image.data[3], 255, "back layer is opaque");
 });
 
-Deno.test("XR-3: the resize handler skips a presenting session and resyncs afterwards", () => {
+Deno.test("the resize handler skips a presenting session and resyncs afterwards", () => {
   const calls = [];
   const renderer = {
     xr: { isPresenting: true },
