@@ -3,6 +3,7 @@
 // test fails if anything is fetched before the click, and the page runs
 // against a minimal stand-in for the DOM.
 
+import { BACKDROPS } from "../tools/base/launcher_art.js";
 import { assert } from "./assert.js";
 import {
   Intro_AfterPaint,
@@ -486,6 +487,23 @@ Deno.test("Intro_Gate: a first visit has the base's Play focused, and one press 
     env.document.viewport.getAttribute("content") === GAME_VIEWPORT,
     "the game's viewport is back",
   );
+});
+
+Deno.test("Intro_Gate: the style draws both of the art's backdrops, or none when contrast is asked for", async () => {
+  const env = fakeEnv();
+  const gate = await open("", env);
+  const style = env.document.getElementById("intro-style").textContent;
+  for (const path of Object.keys(BACKDROPS)) {
+    assert(style.includes('url("' + path + '")'), "no " + path);
+  }
+  assert(
+    /\(prefers-contrast: more\) \{\s*#intro \{ background-image: none;/.test(
+      style,
+    ),
+    "the backdrop stays under more contrast",
+  );
+  env.document.focused.click();
+  await gate.done;
 });
 
 Deno.test("Intro_Gate: with LibreQuake evicted its button has the focus", async () => {

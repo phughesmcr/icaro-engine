@@ -6,6 +6,7 @@
 import { assert } from "./assert.js";
 import {
   Client_Allowed,
+  Client_Art,
   CLIENT_BASE_PAK,
   Client_BasePak,
   Client_CheckDist,
@@ -26,6 +27,10 @@ import {
 } from "../cloudflare/client/build.js";
 import { Base_Build, Base_Progs } from "../tools/base/build.js";
 import { EnginePak_Build } from "../tools/base/engine_pak.js";
+import {
+  LauncherArt_Build,
+  LauncherArt_Paths,
+} from "../tools/base/launcher_art.js";
 import { Base_ReadSources } from "../tools/base/sources.js";
 
 const root = new URL("../", import.meta.url);
@@ -51,7 +56,7 @@ Deno.test("client build: allowlist takes the client and nothing else", () => {
       "server/cert.pem",
       "tests/client_build_test.js",
       "docs/README.md",
-      "tools/make_splash.py",
+      "tools/base/launcher_art.js",
       "cloudflare/lobby/wrangler.jsonc",
       "deno.json",
       "package.json",
@@ -148,11 +153,13 @@ Deno.test("client build: sw.js precache list and index.html links are deployable
     .filter((ref) => /^[a-z]+:|^\/\/|^#/i.test(ref) === false);
   assert(linked.length > 0, "no local links in index.html");
 
+  // tracked files, or the art that client-build draws
+  const art = new Set(LauncherArt_Paths());
   for (const path of [...precached, ...linked]) {
     assert(Client_Allowed(path), `${path} is not on the allowlist`);
     const reason = Client_DenyReason(path);
     assert(reason === null, `${path} denied: ${reason}`);
-    await Deno.stat(new URL(path, root));
+    if (art.has(path) === false) await Deno.stat(new URL(path, root));
   }
 });
 
@@ -233,6 +240,23 @@ Deno.test("client build: the engine pak is built from tracked sources", async ()
     (path) => Deno.readFile(new URL(path, root)),
   );
   assert(built.join() === EnginePak_Build(sources).join(), "not the same pak");
+});
+
+Deno.test("client build: the launcher's art is built from tracked sources", async () => {
+  const sources = Base_ReadSources(new URL("base", root).pathname);
+  const built = await Client_Art(
+    [...sources.keys()].map((name) => "base/" + name),
+    (path) => Deno.readFile(new URL(path, root)),
+  );
+  assert(
+    built.map(([path]) => path).join() === LauncherArt_Paths().join(),
+    "not every file",
+  );
+  for (const [path, bytes] of built.slice(0, 2)) {
+    assert(bytes.join() === LauncherArt_Build(path, sources).join(), path);
+  }
+  // and the deny check lets each into dist/
+  for (const [path] of built) assert(Client_DenyReason(path) === null, path);
 });
 
 Deno.test("client build: _headers hashes inline scripts and sets immutable caching for /assets/*", async () => {
@@ -347,7 +371,7 @@ Deno.test("client build: Vite consumes main.js, index.html, src/ and static/vend
       "manifest.webmanifest",
       "LICENSE",
       "static/icon.svg",
-      "static/splash/750x1334.png",
+      "static/screenshots/e1m1.jpg",
     ]
   ) {
     assert(
