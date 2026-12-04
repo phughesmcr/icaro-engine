@@ -1,16 +1,22 @@
 // Ported from: WinQuake/gl_screen.c, Ironwail Quake/gl_screen.c -- the HUD's
 // part of the screen: how many lines the status bar takes from the view, the
-// HUD cvars' registration, and the status bar's canvas. The rest of
+// HUD cvars' registration, the status bar's canvas and the tiles beside it
+// (Ironwail Quake/sbar.c Sbar_Draw, as in QuakeSpasm). The rest of
 // gl_screen.c (the console, centre print, loading plaque and modal prompts)
 // is the engine's, in gl_screen.ts. The engine reaches these through Quake's
 // GameClient (cl_game.ts).
 
+import { cl } from "../../core/client/client.ts";
 import { CL_HasCSQCHud } from "../../core/client/cl_csqc.ts";
 import { Cvar_RegisterVariable } from "../../core/cvar.ts";
 import {
   Draw_GetCanvasScale,
+  Draw_GetVirtualHeight,
+  Draw_GetVirtualWidth,
   Draw_SetCanvasScale,
+  Draw_TileClear,
 } from "../../core/gl_draw.ts";
+import { GAME_DEATHMATCH } from "../../core/protocol_defs.ts";
 import {
   Sbar_Draw,
   scr_hudstyle,
@@ -25,6 +31,13 @@ let oldsbaralpha = 1;
 let oldsbarscale = 0;
 let oldhudstyle = 0;
 let oldcsqchud = false;
+
+// SCR_HudLines' last result: the status bar's rows that the view leaves
+// free, in the default canvas's units (C's sb_lines)
+let hud_lines = 0;
+
+/** SCR_SbarStrips' result: x and width of each strip beside the status bar */
+export const sbar_strips = new Float64Array(4);
 
 /** SCR_Init's HUD cvars, registered where gl_screen.c registered them */
 export function SCR_InitHud() {
@@ -98,13 +111,59 @@ export function SCR_HudLines(size: number, vrectScale: number) {
 
   // Ironwail SCR_CalcRefdef: the status bar is sb_lines * scr_sbarscale
   // physical pixels tall; convert that to the UI-scale units used here
-  return Math.floor(
+  hud_lines = Math.floor(
     sb_lines * Draw_GetCanvasScale(scr_sbarscale.value) / vrectScale,
   );
+  return hud_lines;
 }
 
-/** Sbar_Draw on the status bar canvas (Ironwail CANVAS_SBAR, scr_sbarscale) */
+/**
+ * Sbar_Draw's Draw_TileClear calls: the parts of the status bar's rows that
+ * the 320-wide bar leaves uncovered, one either side of it, or one to its
+ * right in deathmatch. Writes them to sbar_strips in the default canvas's
+ * units and returns how many there are. There are none when the view takes
+ * those rows (scr_sbaralpha below 1, the modern or CSQC HUD, viewsize 120).
+ * Sbar_Draw's other call, the whole row when scr_sbaralpha is below 1, never
+ * runs: sb_lines is 0 then.
+ */
+export function SCR_SbarStrips() {
+  if (hud_lines === 0 || cl.intermission) return 0;
+
+  // the bar's canvas, to place its edges as Sbar_DrawPic does
+  Draw_SetCanvasScale(scr_sbarscale.value);
+  const canvasWidth = Draw_GetVirtualWidth();
+  Draw_SetCanvasScale(0);
+  if (canvasWidth <= 320) return 0;
+
+  const deathmatch = cl.gametype === GAME_DEATHMATCH;
+  const left = deathmatch ? 0 : (canvasWidth - 320) >> 1;
+  const ratio = Draw_GetCanvasScale(scr_sbarscale.value) /
+    Draw_GetCanvasScale(0);
+  const barEnd = (left + 320) * ratio;
+
+  let n = 0;
+  if (!deathmatch) {
+    sbar_strips[n++] = 0;
+    sbar_strips[n++] = left * ratio;
+  }
+  sbar_strips[n++] = barEnd;
+  sbar_strips[n++] = Draw_GetVirtualWidth() - barEnd;
+  return n >> 1;
+}
+
+/**
+ * Sbar_Draw: the tiles beside the status bar on the default canvas, then the
+ * bar on its own (Ironwail CANVAS_SBAR, scr_sbarscale)
+ */
 export function SCR_DrawSbar() {
+  const strips = SCR_SbarStrips();
+  if (strips > 0) {
+    // the same canvas, so the same tile pattern, as SCR_TileClear's borders
+    const y = Draw_GetVirtualHeight() - hud_lines;
+    for (let i = 0; i < strips * 2; i += 2) {
+      Draw_TileClear(sbar_strips[i], y, sbar_strips[i + 1], hud_lines);
+    }
+  }
   Draw_SetCanvasScale(scr_sbarscale.value);
   try {
     Sbar_Draw();
