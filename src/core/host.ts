@@ -24,7 +24,9 @@ import {
 import { svc_disconnect } from "./protocol_defs.ts";
 import { MAX_SCOREBOARD } from "./engine_defs.ts";
 import {
+  Cvar_FindVar,
   Cvar_RegisterVariable,
+  Cvar_Reset,
   Cvar_SetServerBroadcast,
   Cvar_SetValue,
   cvar_t,
@@ -395,6 +397,34 @@ function Host_StoredFile(
   return Storage_GetSetting(keyFor(null));
 }
 
+// Deviation (Icaro), once: gl_farclip's default was id's 4096 until it went to
+// QuakeSpasm's 65536, and the cvar is archived, so an older install has "4096"
+// saved, in its cvar setting and in its config. Far sky is then clipped, and
+// with gl_clear 0 shows earlier frames. Only the exact old default is dropped,
+// and a 4096 chosen afterwards (the Draw distance menu) is kept: the settings
+// key marks the cvar setting as done, the comment line marks a config as
+// written since.
+
+const OLD_FARCLIP = "4096";
+const FARCLIP_DONE_KEY = "icaro_farclip_migrated";
+const FARCLIP_DONE_LINE = "// gl_farclip default migrated\n";
+
+/** Resets a cvar that registration loaded from the old default's setting */
+function Host_MigrateFarclipCvar(): void {
+  const farclip = Cvar_FindVar("gl_farclip");
+  if (farclip === null || Storage_GetSetting(FARCLIP_DONE_KEY) !== null) return;
+  if (farclip.string === OLD_FARCLIP) {
+    Cvar_Reset(farclip.name);
+  }
+  Storage_SetSetting(FARCLIP_DONE_KEY, "1");
+}
+
+/** A saved config from before the marker, without its old default line */
+function Host_MigrateFarclipConfig(config: string): string {
+  if (config.includes(FARCLIP_DONE_LINE)) return config;
+  return config.replace(`gl_farclip "${OLD_FARCLIP}"\n`, "");
+}
+
 /**
  * Web-only: what exec runs for the startup configs (Cmd_SetExecFilter).
  *
@@ -432,10 +462,11 @@ function Host_ExecFilter(name: string, text: string | null): string | null {
   const lower = name.toLowerCase();
   if (lower === "config.cfg") {
     host_savedconfig_done = true;
+    Host_MigrateFarclipCvar();
     const saved = Host_StoredFile(lower, text !== null, Host_ConfigKeyFor);
     if (saved !== null) {
       Con_Printf("Loaded saved config from localStorage\n");
-      return saved;
+      return Host_MigrateFarclipConfig(saved);
     }
   }
 
@@ -1319,7 +1350,8 @@ export function Host_WriteConfiguration(): boolean {
     return false;
   }
 
-  const config = Key_WriteBindings() + Cvar_WriteVariables();
+  const config = FARCLIP_DONE_LINE + Key_WriteBindings() +
+    Cvar_WriteVariables();
 
   if (Storage_SetSetting(Host_ConfigKey(), config) === false) {
     Con_Printf("Couldn't save config.\n");
