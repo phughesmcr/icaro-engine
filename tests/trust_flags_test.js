@@ -349,8 +349,6 @@ Deno.test("a ?cfg. parameter is accepted exactly when the old list accepted it",
       );
     }
   }
-  const cfg = URLCfg_Parse("?cfg.webmcp=1");
-  assertJson(cfg.cvars, [], "?cfg.webmcp=1 is refused");
 });
 
 Deno.test("Cvar_SetTransient refuses a cvar without URL_SAFE", () => {

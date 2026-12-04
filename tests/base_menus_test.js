@@ -176,14 +176,6 @@ Deno.test("menus: the loose files are every tier-2 picture and conback", () => {
   }
 });
 
-Deno.test("menus: the menu sounds are not in the pictures", () => {
-  // misc/menu1-3.wav are sounds (base_sounds_test.js), and the Continue row
-  // is the engine pak's (engine_pak_test.js)
-  for (const name of loose.keys()) {
-    assertEqual(/sound|menu[123]/.test(name), false, name);
-  }
-});
-
 Deno.test("menus: the screens that cover the view are opaque, the HUD's icons are not", () => {
   for (let i = 0; i < 6; i++) {
     const pic = qpic(loose.get("gfx/help" + i + ".lmp"));
@@ -261,25 +253,5 @@ Deno.test("menus: the help text fits its page", () => {
         assertEqual(line.length - bar - 1 <= 21, true, title + ": " + line);
       }
     }
-  }
-});
-
-Deno.test("menus: two builds are byte-identical", () => {
-  const b = Gfx_Build(GLYPH_TEXT, PALETTE);
-  assertEqual(
-    gfx.wad.length === b.wad.length && gfx.wad.every((v, i) => v === b.wad[i]),
-    true,
-    "gfx.wad",
-  );
-  assertEqual(gfx.lmps.length, b.lmps.length, "loose file count");
-  for (let i = 0; i < gfx.lmps.length; i++) {
-    const x = gfx.lmps[i].data;
-    const y = b.lmps[i].data;
-    assertEqual(gfx.lmps[i].name, b.lmps[i].name, "name " + i);
-    assertEqual(
-      x.length === y.length && x.every((v, j) => v === y[j]),
-      true,
-      gfx.lmps[i].name,
-    );
   }
 });

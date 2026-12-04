@@ -317,28 +317,31 @@ Deno.test("strzone keeps a string until strunzone, which recycles its block", ()
   }
 });
 
-Deno.test("tokenize, argv and argc", () => {
+Deno.test("tokenize and tokenize_console, then argv and argc", () => {
   const restore = setup();
   const argcNumber = 1268; // Ironwail's eleventh numberless builtin
 
   try {
-    call(441, '  say "hello there" 42 ');
-    assertEqual(retF(), 3, "tokenize count");
-    qcvm.pr_builtins[argcNumber]();
-    assertEqual(retF(), 3, "argc");
-    call(442, 1);
-    assertEqual(retS(), "hello there", "argv 1");
-    call(442, -1);
-    assertEqual(retS(), "42", "argv -1 counts from the end");
-    call(442, 3);
-    assertEqual(
-      qcvm.pr_globals_int[OFS_RETURN],
-      0,
-      "argv past the end is the null string",
-    );
+    for (const tokenize of [441, 514]) {
+      const label = "builtin " + tokenize + ": ";
+      call(tokenize, '  say "hello there" 42 ');
+      assertEqual(retF(), 3, label + "token count");
+      qcvm.pr_builtins[argcNumber]();
+      assertEqual(retF(), 3, label + "argc");
+      call(442, 1);
+      assertEqual(retS(), "hello there", label + "argv 1");
+      call(442, -1);
+      assertEqual(retS(), "42", label + "argv -1 counts from the end");
+      call(442, 3);
+      assertEqual(
+        qcvm.pr_globals_int[OFS_RETURN],
+        0,
+        label + "argv past the end is the null string",
+      );
 
-    call(441, "x ".repeat(70));
-    assertEqual(retF(), 64, "at most MAXQCTOKENS tokens");
+      call(tokenize, "x ".repeat(70));
+      assertEqual(retF(), 64, label + "at most MAXQCTOKENS tokens");
+    }
   } finally {
     restore();
   }
@@ -815,23 +818,6 @@ Deno.test("strconv changes case and colour as FTE_STRINGS does (#224)", () => {
     assertEqual(bytes(), "10,138", "special chars unchanged");
     call(224, 0, 0, 0, "a\xa1");
     assertEqual(bytes(), "97,161", "0 0 0 changes nothing");
-  } finally {
-    restore();
-  }
-});
-
-Deno.test("tokenize_console splits as tokenize does (#514)", () => {
-  const restore = setup();
-
-  try {
-    call(514, 'say "hello there" 3');
-    assertEqual(retF(), 3, "token count");
-    call(442, 1);
-    assertEqual(retS(), "hello there", "a quoted token");
-    call(442, -1);
-    assertEqual(retS(), "3", "the last token");
-    call(1268); // argc, Ironwail's eleventh numberless builtin
-    assertEqual(retF(), 3, "argc");
   } finally {
     restore();
   }

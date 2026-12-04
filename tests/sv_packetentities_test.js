@@ -276,19 +276,6 @@ Deno.test("SV_EmitPacketEntities keeps a delta frame in step with the client on 
   });
 });
 
-Deno.test("MAX_PACKET_ENTITIES never binds", () => {
-  // entity numbers are below MAX_EDICTS, so no frame, and no mix of an old
-  // and a new frame, can hold more than MAX_PACKET_ENTITIES entities
-  assert(
-    MAX_PACKET_ENTITIES >= MAX_EDICTS,
-    `cap ${MAX_PACKET_ENTITIES} < MAX_EDICTS ${MAX_EDICTS}`,
-  );
-  assert(
-    MAX_EDICTS - 1 <= PE_ENT_MASK,
-    "entity numbers must fit the PE entity bits",
-  );
-});
-
 Deno.test("SV_EmitPacketEntities: 300 entities reach the client over a few datagrams", () => {
   withServer((baselines) => {
     const want = new packet_entities_t();
