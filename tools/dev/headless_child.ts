@@ -147,18 +147,16 @@ async function headless_options(options: Record<string, unknown>, dir: string) {
   }
   argv.push(...args as string[]);
 
-  // The base pak is the session's own build, but the game directories are
-  // the data folder's icaro/<game>, as they are for -base icaro. Mounted as a
-  // sequence (the folder holds only pak0.pak), so its folder is the first game
-  // directory, id1's, as the maps listing expects
+  // The base pak is the session's own build. With a game, the game
+  // directories are the data folder's icaro/<game>, as they are for -base
+  // icaro, and the base is mounted as a sequence (its folder holds only
+  // pak0.pak) so that its folder is the first game directory, id1's, as the
+  // maps listing expects. Without one, only the built pak is mounted.
   if (chosen === "icaro") {
+    const pak = await build_base(dir);
+    if (games.length === 0) return { pak, pak_sequence: false, argv };
     const { GD_ICARO_DIR } = await import("../../server/game_data.ts");
-    return {
-      pak: await build_base(dir),
-      pak_sequence: true,
-      base: GD_ICARO_DIR,
-      argv,
-    };
+    return { pak, pak_sequence: true, base: GD_ICARO_DIR, argv };
   }
   return mcp.agent_mcp_headless_options({
     base: chosen,
