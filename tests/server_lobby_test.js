@@ -1,6 +1,6 @@
 // Tests for the Deno lobby/room server (server/lobby_server.ts,
-// server/room_process_manager.ts, server/sys_server.ts) and the quiet-log
-// filter in src/sys.js.
+// server/room_process_manager.ts) and the quiet-log filter in
+// src/platform/sys.ts.
 
 import assert from "node:assert/strict";
 import {
@@ -32,20 +32,21 @@ import {
   MAX_HOST_NAME_BYTES,
   MAX_PLAYERS_LIMIT,
   parseRoomStatusLine,
-  RoomManager_ClampMaxPlayers,
   RoomManager_CleanupIdleRooms,
   RoomManager_CreateRoom,
   RoomManager_GetRoom,
   RoomManager_HasRoom,
   RoomManager_SanitizeGameOptions,
-  RoomManager_SanitizeHostName,
-  RoomManager_SanitizeMapName,
   RoomManager_SetConfig,
   RoomManager_ShutdownAll,
   RoomManager_TerminateRoom,
 } from "../server/room_process_manager.ts";
-import { Sys_Printf as Sys_Printf_Server } from "../server/sys_server.ts";
-import { Sys_Printf as Sys_Printf_Engine } from "../src/platform/sys.ts";
+import {
+  Room_ClampMaxPlayers,
+  Room_SanitizeHostName,
+  Room_SanitizeMapName,
+} from "../server/room_config.ts";
+import { Sys_Printf } from "../src/platform/sys.ts";
 
 const encoder = new TextEncoder();
 
@@ -84,40 +85,40 @@ Deno.test("encodeFrame rejects payloads over 65535 bytes", () => {
 });
 
 Deno.test("maxPlayers is clamped to an integer in 1..16", () => {
-  assert.equal(RoomManager_ClampMaxPlayers(1e9), MAX_PLAYERS_LIMIT);
-  assert.equal(RoomManager_ClampMaxPlayers(-5), 1);
-  assert.equal(RoomManager_ClampMaxPlayers(0), 1);
-  assert.equal(RoomManager_ClampMaxPlayers(2.7), 2);
-  assert.equal(RoomManager_ClampMaxPlayers("8"), 8);
-  assert.equal(RoomManager_ClampMaxPlayers(NaN), 4);
-  assert.equal(RoomManager_ClampMaxPlayers(Infinity), 4);
-  assert.equal(RoomManager_ClampMaxPlayers("abc"), 4);
-  assert.equal(RoomManager_ClampMaxPlayers({ valueOf: () => 1e9 }), 4);
+  assert.equal(Room_ClampMaxPlayers(1e9), MAX_PLAYERS_LIMIT);
+  assert.equal(Room_ClampMaxPlayers(-5), 1);
+  assert.equal(Room_ClampMaxPlayers(0), 1);
+  assert.equal(Room_ClampMaxPlayers(2.7), 2);
+  assert.equal(Room_ClampMaxPlayers("8"), 8);
+  assert.equal(Room_ClampMaxPlayers(NaN), 4);
+  assert.equal(Room_ClampMaxPlayers(Infinity), 4);
+  assert.equal(Room_ClampMaxPlayers("abc"), 4);
+  assert.equal(Room_ClampMaxPlayers({ valueOf: () => 1e9 }), 4);
 });
 
 Deno.test("hostName is sanitised and capped by UTF-8 bytes", () => {
   assert.equal(
-    RoomManager_SanitizeHostName("x".repeat(60000)),
+    Room_SanitizeHostName("x".repeat(60000)),
     "x".repeat(MAX_HOST_NAME_BYTES),
   );
-  assert.equal(RoomManager_SanitizeHostName("a\u0000b\nc\u001bd e"), "abcde");
-  assert.equal(RoomManager_SanitizeHostName("  two   words "), "two words");
-  assert.equal(RoomManager_SanitizeHostName(""), "Player");
-  assert.equal(RoomManager_SanitizeHostName(42), "Player");
+  assert.equal(Room_SanitizeHostName("a\u0000b\nc\u001bd e"), "abcde");
+  assert.equal(Room_SanitizeHostName("  two   words "), "two words");
+  assert.equal(Room_SanitizeHostName(""), "Player");
+  assert.equal(Room_SanitizeHostName(42), "Player");
   // 4-byte code points must not be split
   const emoji = "\u{1F600}".repeat(20);
-  const out = RoomManager_SanitizeHostName(emoji);
+  const out = Room_SanitizeHostName(emoji);
   assert.ok(encoder.encode(out).length <= MAX_HOST_NAME_BYTES);
   assert.equal(out, "\u{1F600}".repeat(MAX_HOST_NAME_BYTES / 4));
 });
 
 Deno.test("map names are validated", () => {
-  assert.equal(RoomManager_SanitizeMapName("e1m1"), "e1m1");
-  assert.equal(RoomManager_SanitizeMapName("../e1m1"), null);
-  assert.equal(RoomManager_SanitizeMapName("-flag"), null);
-  assert.equal(RoomManager_SanitizeMapName("a".repeat(33)), null);
-  assert.equal(RoomManager_SanitizeMapName(""), null);
-  assert.equal(RoomManager_SanitizeMapName(7), null);
+  assert.equal(Room_SanitizeMapName("e1m1"), "e1m1");
+  assert.equal(Room_SanitizeMapName("../e1m1"), null);
+  assert.equal(Room_SanitizeMapName("-flag"), null);
+  assert.equal(Room_SanitizeMapName("a".repeat(33)), null);
+  assert.equal(Room_SanitizeMapName(""), null);
+  assert.equal(Room_SanitizeMapName(7), null);
 });
 
 Deno.test("parseCreateConfig validates LOBBY_CREATE payloads", () => {
@@ -308,9 +309,9 @@ Deno.test("status lines need the prefix at line start and the right nonce", () =
   );
 });
 
-Deno.test("server Sys_Printf does not expand $& in arguments", () => {
+Deno.test("Sys_Printf does not expand $& in arguments", () => {
   const lines = captureConsoleLog(() =>
-    Sys_Printf_Server("Room %s for %s", "$&$1$$", "$'")
+    Sys_Printf("Room %s for %s", "$&$1$$", "$'")
   );
   assert.deepEqual(lines, ["Room $&$1$$ for $'"]);
 });
@@ -320,11 +321,10 @@ Deno.test("quiet logs keep [Heartbeat] lines", () => {
   globalThis.__ICARO_QUIET_LOGS = true;
   try {
     const lines = captureConsoleLog(() => {
-      Sys_Printf_Engine("[Heartbeat] time=30 frames=600 players=2\n");
-      Sys_Printf_Engine("[GameLoop] Call #1\n");
+      Sys_Printf("[Heartbeat] time=30 frames=600 players=2\n");
+      Sys_Printf("[GameLoop] Call #1\n");
     });
-    assert.equal(lines.length, 1);
-    assert.match(lines[0], /^\[Heartbeat\]/);
+    assert.deepEqual(lines, ["[Heartbeat] time=30 frames=600 players=2"]);
   } finally {
     globalThis.__ICARO_QUIET_LOGS = previous;
   }

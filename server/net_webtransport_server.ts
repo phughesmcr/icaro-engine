@@ -1,7 +1,7 @@
 // WebTransport server driver for Deno
 // Handles incoming client connections via WebTransport/HTTP3
 
-import { Sys_Printf } from "./sys_server.ts";
+import { Sys_Printf } from "../src/platform/sys.ts";
 import { QUIC_CloseEndpoints, QUIC_OpenEndpoints } from "./quic_listen.ts";
 import {
   NET_MAXMESSAGE,
@@ -172,8 +172,6 @@ const MAX_PENDING_WRITES_RELIABLE = 64;
 const MAX_UNRELIABLE_ON_RELIABLE = 8;
 const WT_DATAGRAM_STALL_MS = 1000;
 const WT_DATAGRAM_COOLDOWN_MS = 5000;
-
-const USE_OUTBOUND_DATAGRAMS: boolean = true;
 
 // Yield to the macrotask queue so setInterval (game loop) can run.
 // reader.read() resolves via microtasks which can cascade without yielding.
@@ -1404,7 +1402,6 @@ function _pumpReliableWrites(conn: ClientConnection): void {
 
 function _datagramLaneUsable(conn: ClientConnection): boolean {
   if (
-    USE_OUTBOUND_DATAGRAMS === false ||
     conn.outboundDatagramsEnabled === false ||
     conn.datagramWriter === null
   ) {

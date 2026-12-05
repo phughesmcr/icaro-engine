@@ -49,6 +49,7 @@ import {
 import {
   DEFAULT_MAP,
   Room_ClampMaxPlayers,
+  Room_RandomCode,
   Room_SanitizeGameOptions,
   Room_SanitizeHostName,
   Room_SanitizeMapName,
@@ -175,7 +176,6 @@ export const MAX_FRAME_PAYLOAD = 0xffff;
 // doesn't make the Deno lobby start a room under it (its JOIN re-creates
 // unknown 6-character codes). A private room's code is all that keeps it
 // private: 32^8 is about 10^12.
-export const RTC_ROOM_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 export const RTC_ROOM_CODE_LENGTH = 8;
 export const RTC_ROOM_CODE_PATTERN = /^[A-HJ-NP-Z2-9]{8}$/;
 
@@ -818,22 +818,13 @@ export class RtcLobby {
     return n;
   }
 
-  _randomCode(length: number, alphabet: string): string {
-    const bytes = this.randomBytes(length);
-    let code = "";
-    // 256 is a multiple of 32, so this has no modulo bias
-    for (let i = 0; i < length; i++) {
-      code += alphabet[bytes[i] % alphabet.length];
-    }
-    return code;
+  _randomCode(length: number): string {
+    return Room_RandomCode(length, this.randomBytes(length));
   }
 
   _newRoomCode(): string | null {
     for (let attempt = 0; attempt < 10; attempt++) {
-      const code = this._randomCode(
-        RTC_ROOM_CODE_LENGTH,
-        RTC_ROOM_CODE_ALPHABET,
-      );
+      const code = this._randomCode(RTC_ROOM_CODE_LENGTH);
       if (this.rooms.has(code) === false && this.isCodeTaken(code) !== true) {
         return code;
       }
@@ -843,7 +834,7 @@ export class RtcLobby {
 
   _newPeerId(): string | null {
     for (let attempt = 0; attempt < 10; attempt++) {
-      const id = "p" + this._randomCode(12, RTC_ROOM_CODE_ALPHABET);
+      const id = "p" + this._randomCode(12);
       if (this.peers.has(id) === false) return id;
     }
     return null;
