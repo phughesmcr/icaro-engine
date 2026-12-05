@@ -42,7 +42,11 @@ export async function Desktop_Main() {
   // Settings changes wait a moment before reaching settings.json; write any
   // still waiting before the process exits.
   app.on("will-quit", () => {
-    host.store.flushSettingsSync();
+    try {
+      host.store.flushSettings();
+    } catch (e) {
+      console.warn("Desktop settings write failed: " + e.message);
+    }
   });
   return host;
 }

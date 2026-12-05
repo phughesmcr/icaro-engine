@@ -260,7 +260,7 @@
         "cloudflare/client/build.js",
         "cloudflare/client/dist/index.html",
         "vite.config.ts",
-        "desktop/files.js",
+        "desktop/paths.js",
         "server/data_dir.ts",
         "server/data_files.ts",
         "src/**",

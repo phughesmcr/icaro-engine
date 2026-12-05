@@ -253,7 +253,12 @@ Deno.test("desktop release: the host gives its server Electron's net.fetch", asy
           },
         },
         BrowserWindow: class {
-          webContents = {};
+          webContents = {
+            session: { webRequest: { onBeforeSendHeaders() {} } },
+            on() {},
+            setWindowOpenHandler() {},
+          };
+          on() {}
           loadURL() {
             return Promise.resolve();
           }

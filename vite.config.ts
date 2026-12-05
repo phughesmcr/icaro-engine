@@ -8,7 +8,7 @@ import {
   Desktop_IsAllowedGameFile,
   Desktop_ParseRange,
   Desktop_SafePath,
-} from "./desktop/files.js";
+} from "./desktop/paths.js";
 import { DataDir_Get } from "./server/data_dir.ts";
 import { DataDir_Candidates } from "./server/data_files.ts";
 import { BASE_PAK_PATH } from "./tools/base/build.js";

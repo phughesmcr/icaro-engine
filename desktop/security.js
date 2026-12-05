@@ -104,41 +104,6 @@ export function Desktop_BuildWebPreferences(preloadPath) {
   });
 }
 
-/**
- * Asserts that an Electron webPreferences object satisfies mandatory desktop
- * security invariants. Throws an Error if any invariant is violated.
- */
-export function Desktop_ValidateWebPreferences(prefs) {
-  if (prefs === null || typeof prefs !== "object") {
-    throw new Error("webPreferences must be an object");
-  }
-  if (prefs.contextIsolation !== true) {
-    throw new Error("webPreferences.contextIsolation must be true");
-  }
-  if (prefs.sandbox !== true) {
-    throw new Error("webPreferences.sandbox must be true");
-  }
-  if (prefs.nodeIntegration !== false) {
-    throw new Error("webPreferences.nodeIntegration must be false");
-  }
-  if (prefs.nodeIntegrationInWorker === true) {
-    throw new Error("webPreferences.nodeIntegrationInWorker must be false");
-  }
-  if (prefs.nodeIntegrationInSubFrames === true) {
-    throw new Error("webPreferences.nodeIntegrationInSubFrames must be false");
-  }
-  if (prefs.webSecurity !== true) {
-    throw new Error("webPreferences.webSecurity must be true");
-  }
-  if (prefs.allowRunningInsecureContent !== false) {
-    throw new Error("webPreferences.allowRunningInsecureContent must be false");
-  }
-  if (prefs.webviewTag === true) {
-    throw new Error("webPreferences.webviewTag must be false");
-  }
-  return true;
-}
-
 // The Turnstile widget's script and iframe (src/turnstile.ts), as in the
 // client Worker's CSP (cloudflare/client/build.js CSP_SCRIPT_HOSTS and
 // CSP_FRAME_HOSTS); tests/desktop_test.js checks the two agree.

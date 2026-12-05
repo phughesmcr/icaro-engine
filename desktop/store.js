@@ -4,7 +4,7 @@
 //
 // Settings change in memory at once and reach settings.json a moment later,
 // so writing a config (one setting per cvar) rewrites the file once, not once
-// per key. desktop/main.js calls flushSettingsSync when the app quits.
+// per key. desktop/main.js calls flushSettings when the app quits.
 
 import { renameSync, unlinkSync, writeFileSync } from "node:fs";
 import {
@@ -17,9 +17,9 @@ import {
   unlink,
   writeFile,
 } from "node:fs/promises";
-import { homedir } from "node:os";
-import { join, sep } from "node:path";
+import { join } from "node:path";
 import { randomBytes } from "node:crypto";
+import { Desktop_IsPathWithinRoot } from "./paths.js";
 
 const MAX_KEY_LENGTH = 256;
 // deno-lint-ignore no-control-regex
@@ -32,21 +32,6 @@ const FORBIDDEN_SETTING_KEYS = new Set([
 const TEMP_FILE_PREFIX = ".tmp-";
 /** How long settings changes wait to be written together (ms). */
 export const DESKTOP_SETTINGS_WRITE_DELAY = 250;
-
-/** Default platform app-data directory when not supplied by Electron app.getPath. */
-export function Desktop_DefaultDataDir(appName = "icaro-engine") {
-  const platform = globalThis.process?.platform ?? "linux";
-  const env = globalThis.process?.env ?? {};
-  if (platform === "darwin") {
-    return join(homedir(), "Library", "Application Support", appName);
-  }
-  if (platform === "win32") {
-    const base = env.APPDATA ?? join(homedir(), "AppData", "Roaming");
-    return join(base, appName);
-  }
-  const base = env.XDG_DATA_HOME ?? join(homedir(), ".local", "share");
-  return join(base, appName);
-}
 
 /**
  * Validates a userdata store key (e.g. "static/pak0.pak", "demos/run1.dem").
@@ -118,11 +103,6 @@ function atomicWriteFileSync(targetPath, dir, data) {
   }
 }
 
-function isWithinDir(realFile, realDir) {
-  const prefix = realDir.endsWith(sep) ? realDir : realDir + sep;
-  return realFile.startsWith(prefix);
-}
-
 /**
  * Creates a disk-backed store in dataDir:
  * - settings.json: atomic JSON key/value map
@@ -141,39 +121,28 @@ export function Desktop_CreateStore(
 
   const settings = Object.create(null);
   let settingsLoaded = false;
-  let writeChain = Promise.resolve();
   // settings differ from settings.json
   let dirty = false;
   let writeTimer = null;
 
-  const serializeSettings = () => JSON.stringify(settings, null, 2) + "\n";
-
-  /** Writes settings.json now if anything changed; resolves once written. */
+  /**
+   * Writes the current settings to settings.json before returning, if they
+   * changed. The one writer: the debounce timer and the app's quit both call
+   * it, so no older snapshot can land after a newer one. A failed write
+   * leaves the settings dirty for the next call, and throws.
+   */
   function flushSettings() {
     if (writeTimer !== null) {
       clearTimeout(writeTimer);
       writeTimer = null;
     }
-    if (dirty === true) {
-      dirty = false;
-      const snapshot = serializeSettings();
-      writeChain = writeChain.catch(() => {}).then(() =>
-        atomicWriteFile(settingsPath, dataDir, snapshot)
-      );
-    }
-    return writeChain;
-  }
-
-  /** Writes settings.json before returning, for the app's quit event. */
-  function flushSettingsSync() {
-    if (writeTimer !== null) {
-      clearTimeout(writeTimer);
-      writeTimer = null;
-    }
-    if (dirty === true) {
-      dirty = false;
-      atomicWriteFileSync(settingsPath, dataDir, serializeSettings());
-    }
+    if (dirty === false) return;
+    atomicWriteFileSync(
+      settingsPath,
+      dataDir,
+      JSON.stringify(settings, null, 2) + "\n",
+    );
+    dirty = false;
   }
 
   const scheduleSettingsWrite = () => {
@@ -181,9 +150,11 @@ export function Desktop_CreateStore(
     if (writeTimer === null) {
       writeTimer = setTimeout(() => {
         writeTimer = null;
-        flushSettings().catch((e) => {
+        try {
+          flushSettings();
+        } catch (e) {
           console.warn("Desktop settings write failed: " + e.message);
-        });
+        }
       }, writeDelay);
     }
   };
@@ -276,7 +247,7 @@ export function Desktop_CreateStore(
       const fullPath = join(userdataDir, name);
       try {
         const realFile = await realpath(fullPath);
-        if (isWithinDir(realFile, realBase) === false) continue;
+        if (Desktop_IsPathWithinRoot(realFile, realBase) === false) continue;
         const info = await stat(realFile);
         if (info.isFile()) out.push({ key, size: info.size });
       } catch {
@@ -298,7 +269,8 @@ export function Desktop_CreateStore(
       if (e?.code === "ENOENT") return null;
       throw e;
     }
-    if (isWithinDir(realFile, realBase) === false) {
+    // the directory itself is never a key: encodedPath names a file inside it
+    if (Desktop_IsPathWithinRoot(realFile, realBase) === false) {
       throw new Error("Store key escaped userdata directory");
     }
     const buf = await readFile(realFile);
@@ -337,7 +309,6 @@ export function Desktop_CreateStore(
     setSetting,
     removeSetting,
     flushSettings,
-    flushSettingsSync,
     list,
     get,
     put,
