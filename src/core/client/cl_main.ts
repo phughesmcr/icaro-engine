@@ -1117,12 +1117,10 @@ function CL_LinkPlayers(frac: number): void {
       _lpAngles[0] = -cl.viewangles[0] / 3;
       _lpAngles[1] = cl.viewangles[1];
       _lpAngles[2] = 0;
-    } else if (pplayer.cmd != null) {
-      _lpAngles[0] = -pplayer.cmd.angles[0] / 3;
-      _lpAngles[1] = pplayer.cmd.angles[1];
-      _lpAngles[2] = 0;
     } else {
-      VectorCopy(ent.angles, _lpAngles);
+      _lpAngles[0] = -pplayer.angles[0] / 3;
+      _lpAngles[1] = pplayer.angles[1];
+      _lpAngles[2] = 0;
     }
 
     // spawn light flashes, even ones coming from invisible objects
@@ -1200,9 +1198,10 @@ function CL_LinkPlayers(frac: number): void {
       VectorCopy(origin, ent.origin);
     }
 
-    // Set angles from movement command (like QW CL_LinkPlayers).
+    // Set angles from movement command (like QW CL_LinkPlayers), as
+    // CL_SetUpPlayerPrediction drew them.
     // The view entity's angles are set by V_CalcRefdef, as in WinQuake.
-    if (isView === false && pplayer.cmd != null) {
+    if (isView === false) {
       VectorCopy(_lpAngles, ent.angles);
     }
 
@@ -1276,7 +1275,7 @@ export function CL_RelinkEntities() {
     // QW path: predict player positions and add them to visedicts.
     // Don't extrapolate other players during demo playback: the demo
     // already holds every frame the server sent.
-    CL_SetUpPlayerPrediction(cls.demoplayback === false);
+    CL_SetUpPlayerPrediction(cls.demoplayback === false, frac);
     CL_LinkPlayers(frac);
   }
 

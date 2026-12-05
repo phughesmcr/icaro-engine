@@ -346,8 +346,8 @@ directions.
 | `svc_packetentities`      | 47         | 97             | 47 is KEX `svc_updatesocial`          |
 | `svc_deltapacketentities` | 48         | 98             | 48 is KEX `svc_updateplinfo`          |
 | `svc_serversequence`      | 49         | 99             | 49 is KEX `svc_rawprint`              |
-| `svc_icaro_baseline`      | (new)      | 100            | Delta-from-null baseline, revision 2  |
-| `svc_icaro_static`        | (new)      | 101            | Delta-from-null static, revision 2    |
+| `svc_icaro_baseline`      | (new)      | 100            | Delta-from-null baseline, planned     |
+| `svc_icaro_static`        | (new)      | 101            | Delta-from-null static, planned       |
 | (reserved)                |            | 102 to 126     | Allocated here, one row per message   |
 | `svc_icaro_ext`           | (new)      | 127            | Length-prefixed escape                |
 | `svc_achievement`         | 52         | 52             | Quake profile, KEX number             |
@@ -402,6 +402,10 @@ string  sounds[]...   then a 0 byte
   client that doesn't know the bit skips them by length.
 - **Two bit spaces.** Required and optional capabilities are numbered
   separately. A capability is one or the other, for good.
+- **Revision 2 has revision 1's layout.** Its `svc_playerinfo` usercmd also
+  carries the jump button (`CM_BUTTONS`, bit 2), set while a held button can
+  still act (not yet used on the ground, or swimming). Revision 1 never set it,
+  so one table reads both.
 - **Revision 1 has today's features**, on the new numbers. It includes 32-bit
   coordinates, short model and sound indexes, packet entities, `svc_playerinfo`,
   the SU and SND extension bits, and entity alpha. These are not capabilities.
@@ -457,7 +461,7 @@ Allocated engine escape ids:
 bytes, 16 is 1.0) in revision 1. The server sets it only when the progs declares
 a `scale` field. `0x0001` lists every entity and player in the datagram whose
 scale isn't the default; a datagram without it means all are the default.
-Revision 2's `ICAP_ENTITY_EXTRAS` is the planned home for scale on the entity
+A later revision's `ICAP_ENTITY_EXTRAS` is the planned home for scale on the entity
 paths, which would retire these ids.
 
 `ICAP_OPT_LERPFINISH` carries Ironwail's and QuakeSpasm's `U_LERPFINISH` in
@@ -489,7 +493,7 @@ as 1.
   (`src/core/protocol_defs.ts:62-68`). Bit 31 is Ironwail's `SU_EXTEND3`.
   `svc_clientdata` is a game-layer message, so a profile that needs a different
   layout defines its own (see Hexen II).
-- **Baselines (revision 2).** `svc_icaro_baseline` (100) and `svc_icaro_static`
+- **Baselines (a later revision).** `svc_icaro_baseline` (100) and `svc_icaro_static`
   (101) send an entity as a packet-entity delta from a null state, the way
   `SVFTE_EmitBaseline` does (`fteqw/engine/server/sv_ents.c:1453`). Every field
   added to `PE_*` then has a baseline without a new message. Under 1015 the
@@ -703,11 +707,11 @@ the PR can't play together, and a demo recorded before it may stop playing.
      up.
    - Files: a new `src/game_profile.js`, `src/core/client/cl_parse.js`,
      `src/games/quake/cl_tent.js`, `src/core/server/sv_main.js`.
-5. **Revision 2: delta baselines and entity extras.** Wire break, and the first
+5. **A later revision: delta baselines and entity extras.** Wire break, and the first
    required capability.
    - Add `svc_icaro_baseline` and `svc_icaro_static`, `PE_EXTEND2` and
      `PF_EXTEND`, and `ICAP_ENTITY_EXTRAS` with scale and colormod.
-   - The client keeps the revision 1 table, so revision 1 demos still play.
+   - The client keeps the older table, so revision 1 and 2 demos still play.
    - Files: `src/core/protocol_defs.ts`, `src/core/server/sv_main.js`
      (`SV_CreateBaseline`, `SV_WriteEntitiesToClient`, the player writer),
      `src/core/client/cl_parse.js`, the renderer (scale),
@@ -760,7 +764,7 @@ it. Step 3 also comes after step 1, and before step 5.
    one) or a registered number?
 7. **`clc_delta`.** Move it to 96 for one rule in both directions (proposed), or
    leave it at QW's 5, where nothing collides?
-8. **Revision 2 timing.** Ship the delta baselines with the renumber (one wire
+8. **Delta baseline timing.** Ship the delta baselines with the renumber (one wire
    break) or separately (smaller PRs, two breaks)? This plan separates them and
    keeps the revision 1 table for demos.
 9. **Rerelease svcs in demos.** End the demo on 38, 45 to 51 and 53 to 55, as

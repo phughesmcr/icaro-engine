@@ -130,11 +130,15 @@ export interface netplay_steps_t {
 }
 
 export interface netplay_drawn_t {
-  /** As the client draws it today */
+  /**
+   * As the client draws it (interpolated, or extrapolated with
+   * cl_predict_players 1)
+   */
   extrapolated: netplay_steps_t;
   /**
    * Worked out from the same snapshots: interpolated by server time, one
-   * server frame behind (the engine does not do this)
+   * server frame behind with a steady clock (the engine's own interpolation
+   * is in `extrapolated`, the drawn positions)
    */
   interpolated: netplay_steps_t;
 }

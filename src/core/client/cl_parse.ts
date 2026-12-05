@@ -2876,14 +2876,14 @@ const cl_reader_icaro_rev0: cl_reader_t = {
 };
 
 /**
- * PROTOCOL_ICARO revision 1, the one the server sends: Icaro's svcs in the
+ * PROTOCOL_ICARO revisions 1 and 2 (the one the server sends): Icaro's svcs in the
  * engine layer (96 to 127, protocol.ts), with the svc_icaro_ext escape. The
  * server never sends fast updates, so 128 to 255 are illegible
  * (docs/design/protocol-design.md, "Two layers").
  */
 const cl_reader_icaro: cl_reader_t = {
   protocol: PROTOCOL_ICARO,
-  revision: 1,
+  revision: 2,
   setmodes: CL_SetCoordModesIcaro,
   handlers: CL_BuildHandlers([
     ...CL_IcaroHandlers(),
@@ -2920,14 +2920,11 @@ function CL_FindReader(
     case PROTOCOL_RMQ:
       return cl_reader_rmq;
     case PROTOCOL_ICARO:
-      switch (revision) {
-        case 0:
-          return cl_reader_icaro_rev0;
-        case 1:
-          return cl_reader_icaro;
-        default:
-          return null;
+      if (revision === 0) {
+        return cl_reader_icaro_rev0;
       }
+      // revision 2 has revision 1's layout, which demos still use
+      return revision === 1 || revision === 2 ? cl_reader_icaro : null;
     default:
       return null;
   }

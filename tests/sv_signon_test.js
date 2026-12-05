@@ -414,7 +414,7 @@ Deno.test("SV_SendServerinfo opens with the versioned hello", () => {
       assert(got === value, `${what}: expected ${value}, got ${got}`);
       o += size;
     }
-    assert(ICARO_REVISION === 1, "revision 1");
+    assert(ICARO_REVISION === 2, "revision 2");
     const game = new TextDecoder().decode(m.subarray(o, m.indexOf(0, o)));
     assert(game === "quake", `game profile ${game}`);
     o += game.length + 1;

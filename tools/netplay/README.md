@@ -230,7 +230,7 @@ wall time inside the server frame), and per client:
 | `errors` | every prediction error behind `predictionError`                                                                                                       |
 | `ping`   | the client's own round trip estimate, ms (`CL_CalcPing`)                                                                                              |
 | `frames` | client frames in the window                                                                                                                           |
-| `drawn`  | units another moving player moved on screen per frame: `extrapolated` (as drawn) and `interpolated` (worked out: one server frame behind), `metrics.ts` |
+| `drawn`  | units another moving player moved on screen per frame: `extrapolated` (as drawn, whatever `cl_predict_players` selects) and `interpolated` (worked out: one server frame behind), `metrics.ts` |
 | `inputs` | with a `probe`: `impulse`, `tap`, `hold` as `sent` and `arrived` (seen in the server's state), and `effects`, seconds to each, -1 if never             |
 
 `scenarios/baseline.js` is the Phase 9 baseline's matrix; its header says how to

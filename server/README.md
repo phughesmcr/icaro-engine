@@ -371,6 +371,15 @@ deno run '--allow-net=0.0.0.0:8080' --allow-read --allow-env=ICARO_DATA,HOME,USE
   "WebSocket server listening on ...", followed by "Server initialized!" once
   the map has spawned.
 
+## How other players are drawn
+
+A client draws the other players one server snapshot behind (50 ms at the
+dedicated server's 20 Hz), moving between the last two as other entities do
+(Ironwail `cl_main.c` `CL_LerpPoint`). `cl_nolerp 1` draws the newest snapshot
+instead. `cl_predict_players` (QuakeWorld's name; Icaro's default is `0`, not
+QW's `1`) set to `1` extrapolates them ahead from the newest snapshot, as QW
+does: less delay, more overshoot. Neither is saved.
+
 ## Testing a bad network
 
 The client can make its own connection to a server worse. These cvars (Icaro;
@@ -458,7 +467,7 @@ network loss.
     acknowledgments for client prediction.
   - **Connect handshake** (defined in `../src/net.ts`): the first reliable frame
     each way. The client sends `"ICARO"` plus a version byte
-    (`WT_PROTOCOL_VERSION`, currently 2; it is bumped with every
+    (`WT_PROTOCOL_VERSION`, currently 3; it is bumped with every
     `PROTOCOL_ICARO` revision). The server replies `"ICARO"`, its version, a
     status byte (accept/reject) and a UTF-8 reason. A client slot is allocated
     only after a valid hello. A wrong version, missing datagram support or no
