@@ -1,7 +1,8 @@
 # Architecture plan
 
 The current plan: the layers `src/` is in, what is left from earlier phases, how
-steps are run, and the next phase. `deno task layers` checks the layer rule; its
+steps are run, and Phase 9 (multiplayer, done). No later phase is decided yet.
+`deno task layers` checks the layer rule; its
 baseline (`tools/layer_baseline.txt`) is empty.
 
 History, in `archive/`:
@@ -69,8 +70,9 @@ layer rule alone.
 
 ## Phase 9, decided 2026-12-04: multiplayer
 
-Decided 2026-12-04 (the decisions are below): 9.1 to 9.7 and 9.16 are approved;
-9.8 to 9.15 are decided once 9.5 has numbers.
+Done 2026-12-05: every step below is done (see Status above). Decided
+2026-12-04 (the decisions are below): 9.1 to 9.7 and 9.16 were approved first;
+9.8 to 9.15 were decided after 9.5's numbers (decision 10).
 
 **Goal.** Multiplayer that works really well (`vision.md` priority 4), measured
 rather than assumed: a phone or a laptop hosts, a friend joins by link, and
@@ -104,9 +106,9 @@ for one loopback player). In short:
 Each step is one session and one PR, at most about 20 files. Each keeps
 `deno task ci`, `deno task layers` and `deno task smoke` green; a step that
 adds or changes a network test also runs `deno task test-net` and gives its
-count in the PR body. 9.1 to 9.7 and 9.16 are approved. 9.8 to 9.15 are the
-proposed homes for the gaps and findings, to be decided once 9.5 has numbers; their "done when" names the
-measurement, and 9.5 sets its threshold.
+count in the PR body. 9.1 to 9.7 and 9.16 were approved first. 9.8 to 9.15,
+the homes for the gaps and findings, were decided after 9.5's numbers; their
+"done when" names the measurement, and 9.5 set its threshold.
 
 | id    | step (goal)                                                                                                                                                                             | files                                                                                                                                                                                                                                                                                                                   | reference                                                                                                                                      | done when                                                                                                                                                                                                                                                                                                    | size |
 | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---- |
