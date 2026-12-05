@@ -40,7 +40,7 @@ import {
   svc_updatename,
   svc_updatestat,
 } from "./protocol_defs.ts";
-import { Q_atof } from "./common.ts";
+import { Q_atof, Q_atoi } from "./common.ts";
 import {
   MAX_LIGHTSTYLES,
   SAVEGAME_COMMENT_LENGTH,
@@ -107,6 +107,9 @@ import {
   PRESPAWN_FLUSH,
   PRESPAWN_SIGNONBUFS,
   sv,
+  SV_RATE_DEFAULT,
+  SV_RATE_MAX,
+  SV_RATE_MIN,
   svs,
 } from "./server/server.ts";
 import {
@@ -119,7 +122,7 @@ import {
 } from "./client_host.ts";
 import { key_game, Key_ModalActive, MAXCMDLINE } from "./keys.ts";
 import { hostname } from "./net_main.ts";
-import { NET_DiagLoss } from "./net_diag.ts";
+import { NET_DiagChoke, NET_DiagLoss } from "./net_diag.ts";
 import { SV_LinkEdict } from "./server/world.ts";
 import { SV_BroadcastPrintf, SV_ClientPrintf } from "./server/sv_send.ts";
 import { server_context } from "./server_context.ts";
@@ -152,6 +155,7 @@ import type { GameModule } from "./game_module.ts";
 // _cl_name and _cl_color with no client, and the slot autosave.ts saves to
 const no_cl_name = { string: "player" };
 const no_cl_color = { value: 0 };
+const no_cl_rate = { value: SV_RATE_DEFAULT };
 const AUTOSAVE_SLOT = "autosave";
 
 /** cls.state == ca_dedicated: no client, or one set dedicated (tools, tests) */
@@ -182,6 +186,12 @@ function Host_ClName() {
 function Host_ClColor() {
   const clhost = client_host_state.host;
   return clhost !== null ? clhost.cl_color : no_cl_color;
+}
+
+/** cl_rate, the client's _cl_rate cvar */
+function Host_ClRate() {
+  const clhost = client_host_state.host;
+  return clhost !== null ? clhost.cl_rate : no_cl_rate;
 }
 
 /** The page's autosave (autosave.ts), or null */
@@ -432,6 +442,7 @@ export function Host_InitCommands(game: GameModule): void {
   Cmd_AddCommand("tell", Host_Tell_f, CLIENT_OK);
   // SERVER_OK: quakec_rogue and quakec_ctf teamplay.qc: team colours
   Cmd_AddCommand("color", Host_Color_f, CLIENT_OK | SERVER_OK);
+  Cmd_AddCommand("rate", Host_Rate_f, CLIENT_OK);
   Cmd_AddCommand("kill", Host_Kill_f, CLIENT_OK);
   Cmd_AddCommand("god", Host_God_f, CLIENT_OK);
   Cmd_AddCommand("notarget", Host_Notarget_f, CLIENT_OK);
@@ -1313,6 +1324,41 @@ function Host_Tell_f() {
   host_state.host_client = save;
 }
 
+/**
+ * QW's `rate` (QW/server/sv_user.c SV_Rate_f): the bytes a second the server
+ * may send this player. NetQuake has no userinfo, so as with `name` and
+ * `color` the client keeps it in _cl_rate, forwards it, and sends it again at
+ * signon (cl_main.ts CL_SignonReply). Deviations: the clamp (server.ts), and
+ * setting it prints nothing, as every signon would.
+ */
+function Host_Rate_f() {
+  const client_side = cmd_state.cmd_source === src_command;
+  if (Cmd_Argc() !== 2) {
+    if (client_side) {
+      Con_Printf('"rate" is "%i"\n', Host_ClRate().value);
+    } else {
+      SV_ClientPrintf(
+        "Current rate is " + host_state.host_client!.rate + "\n",
+      );
+    }
+    return;
+  }
+
+  const rate = Math.min(
+    SV_RATE_MAX,
+    Math.max(SV_RATE_MIN, Q_atoi(Cmd_Argv(1))),
+  );
+  if (client_side) {
+    Cvar_SetValue("_cl_rate", rate);
+    if (Host_ClientConnected()) {
+      Cmd_ForwardToServer();
+    }
+    return;
+  }
+
+  host_state.host_client!.rate = rate;
+}
+
 function Host_Color_f() {
   if (Cmd_Argc() === 1) {
     Con_Printf(
@@ -1563,6 +1609,8 @@ function Host_Ping_f() {
     if (Host_ClientConnected() && !Host_DemoPlayback()) {
       const loss = NET_DiagLoss(client_host_state.host!.cls.netcon);
       if (loss >= 0) Con_Printf("packet loss from server: %i%%\n", loss);
+      const choke = NET_DiagChoke(client_host_state.host!.cls.netcon);
+      if (choke > 0) Con_Printf("choked by server: %i%%\n", choke);
     }
     Cmd_ForwardToServer();
     return;

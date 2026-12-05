@@ -522,6 +522,10 @@ for (const spec of MAPS) {
 
       arenaPos = 0;
       sendCount = 0;
+      // frames run back to back here: no client's rate budget holds one back
+      for (const c of svs.clients) {
+        c.cleartime = 0;
+      }
       const t = performance.now();
       SV_SendClientMessages();
       total += performance.now() - t;

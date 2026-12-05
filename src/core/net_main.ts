@@ -197,7 +197,8 @@ export function NET_SetTransportUnreachable(value: boolean): void {
 let slistStartTime = 0;
 let slistLastShown = 0;
 
-const net_messagetimeout = new cvar_t("net_messagetimeout", "300");
+// QW/server/sv_main.c timeout (65 s); WinQuake's net_main.c has 300
+const net_messagetimeout = new cvar_t("net_messagetimeout", "65");
 // hostname is net.ts's (net.h extern's it), with net_message
 
 // Fake network conditions (Icaro; no reference in id, QuakeSpasm or Ironwail).

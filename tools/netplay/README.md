@@ -127,6 +127,8 @@ export default {
   connects. `lag` is added each way: `100` adds 200 ms to the round trip. Loss
   takes only unreliable messages, and delays round up to the client's 72 Hz
   frame.
+- `flood` sends that many empty moves in each frame of the window, besides the
+  client's own, to test the room's flood limit.
 - `join` and `moves` are lists of `{ at, cmd }`: a console command and when to
   give it, in seconds. Anything the console takes works (`+attack`,
   `impulse 2`). A command is given on the first frame at or after `at`.
@@ -147,7 +149,8 @@ export default {
 
 Each run description gives
 `{ map, seconds, settle, seed, runs, results }`, and `results` has one
-`{ port, clients }` per run. Each client has:
+`{ port, room, flooded, clients }` per run (`flooded`: the clients whose moves the
+room's flood limit has refused). Each client has:
 
 | field             | what                                                                                                       |
 | ----------------- | ---------------------------------------------------------------------------------------------------------- |
@@ -160,6 +163,8 @@ Each run description gives
 | `remoteSteps`     | the same for how far each other player moved between snapshots, with `maxGap` in snapshots                 |
 | `travelled`       | the path through the server's origins for this player: whether the script moved it                         |
 | `health`          | health at the end of the window                                                                            |
+| `snapshots`       | `count` of new server snapshots seen, and `maxGapMs`, the longest the window went without one (its ends count; to a client frame, 14 ms)        |
+| `choked`          | snapshots the server said it held back (`rate`, or a backed-up transport). A client sets its `rate` with a `join` command: `{ at: 0, cmd: "rate 2000" }`                             |
 | `bytes`           | `up`, `down`: WebSocket payload bytes, without WebSocket or TCP framing                                    |
 | `loss`            | unreliable messages `sent` and `received`, `sentDropped` and `receivedDropped`, `up` and `down` in percent |
 

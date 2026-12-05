@@ -36,6 +36,8 @@ import {
   SV_CopyServerDatagram,
   SV_DropClient,
   SV_FatPVS,
+  SV_RateCanPacket,
+  SV_RateCharge,
   SV_StartParticle,
   SV_StartSound,
   SV_WriteClientdataToMessage,
@@ -791,4 +793,52 @@ Deno.test("sv_main gives the renderer's debug view the server's player", () => {
   } finally {
     host_state.sv_player = prev;
   }
+});
+
+/** Snapshots of `size` bytes a client takes from a 20 Hz server */
+function paced(rate, size, seconds) {
+  const client = new client_t();
+  client.netconnection = { driver: 1 };
+  client.rate = rate;
+  let bytes = 0;
+  let last = 100;
+  let longest = 0;
+  for (let tick = 0; tick < seconds * 20; tick++) {
+    const now = 100 + tick / 20;
+    if (SV_RateCanPacket(client, now) === false) continue;
+    SV_RateCharge(client, size, now);
+    bytes += size + 10; // the transport's header is charged too
+    longest = Math.max(longest, now - last);
+    last = now;
+  }
+  return { rate: bytes / seconds, longest };
+}
+
+Deno.test("a client's rate holds its bytes down without long gaps (QW Netchan_CanPacket)", () => {
+  const low = paced(2000, 190, 100);
+  assert(low.rate <= 2020 && low.rate > 1800, "bytes a second " + low.rate);
+  assert(low.longest < 0.151, "longest gap " + low.longest);
+
+  const free = paced(100000, 1390, 10);
+  assertEqual(free.rate, 28000, "the default holds back nothing");
+});
+
+Deno.test("loopback has no budget, and a paused server owes nothing", () => {
+  const client = new client_t();
+  client.rate = 500;
+  client.netconnection = { driver: 0 };
+  SV_RateCharge(client, 5000, 100);
+  assertEqual(client.cleartime, 0, "loopback");
+
+  client.netconnection = { driver: 1 };
+  SV_RateCharge(client, 5000, 100);
+  assertEqual(client.cleartime, 110.02, "owed");
+  const paused = sv.paused;
+  sv.paused = true;
+  try {
+    SV_RateCharge(client, 5000, 101);
+  } finally {
+    sv.paused = paused;
+  }
+  assertEqual(client.cleartime, 101, "paused");
 });

@@ -18,6 +18,10 @@ import {
 } from "../../src/core/client/cl_pred.ts";
 import { ca_connected } from "../../src/core/client_host.ts";
 import { net_counts } from "../../src/core/net.ts";
+import { NET_SendUnreliableMessage } from "../../src/core/net_main.ts";
+import { MSG_WriteByte, sizebuf_t, SZ_Alloc } from "../../src/core/common.ts";
+import { clc_move } from "../../src/core/protocol_defs.ts";
+import { NET_DiagGet } from "../../src/core/net_diag.ts";
 import {
   MAX_SCOREBOARD,
   STAT_ACTIVEWEAPON,
@@ -30,6 +34,8 @@ import {
   type netplay_inputs_t,
   type netplay_probe_t,
   type netplay_sample_t,
+  type netplay_snapshots_t,
+  snapshot_gaps,
 } from "./metrics.ts";
 
 import {
@@ -71,6 +77,8 @@ export interface netplay_client_config_t {
   join: netplay_move_command_t[];
   moves: netplay_move_command_t[];
   probe?: netplay_probe_t;
+  /** Extra empty moves sent each frame of the window */
+  flood: number;
   /** The room's server frame, seconds */
   ticrate: number;
   seconds: number;
@@ -111,6 +119,10 @@ export interface netplay_client_result_t {
   ping: number;
   /** Frames the client ran in the window */
   frames: number;
+  /** New server snapshots, and the longest wait for one */
+  snapshots: netplay_snapshots_t;
+  /** Snapshots the server said it held back (svc_chokecount) */
+  choked: number;
   /** How far another player moved on screen per client frame */
   drawn: netplay_drawn_t;
   /** What the probe sent and saw take effect */
@@ -209,6 +221,21 @@ function lossCounts() {
   };
 }
 
+/**
+ * One message of `count` empty clc_moves (cl_input.ts CL_SendMove's layout),
+ * for a client that floods the server, or null for none
+ */
+function flood_message(count: number): sizebuf_t | null {
+  if (count === 0) return null;
+  const buf = new sizebuf_t();
+  SZ_Alloc(buf, count * 21);
+  for (let i = 0; i < count; i++) {
+    MSG_WriteByte(buf, clc_move);
+    for (let j = 0; j < 20; j++) MSG_WriteByte(buf, 0);
+  }
+  return buf;
+}
+
 async function measure(
   config: netplay_client_config_t,
 ): Promise<netplay_client_result_t> {
@@ -281,12 +308,22 @@ async function measure(
     frames++;
   };
 
+  const snapshot_times: number[] = [];
+  let snapshot_time = cl.mtime[0];
+
+  const choked = NET_DiagGet(cls.netcon)?.choked ?? 0;
   const counts = lossCounts();
   const bytes = { ...socket_bytes };
   const start = performance.now();
   let next_collect = 1;
+  const flood = flood_message(config.flood);
   await play(config.moves, config.seconds, (time) => {
+    if (flood !== null) NET_SendUnreliableMessage(cls.netcon, flood);
     sample(time);
+    if (cl.mtime[0] !== snapshot_time) {
+      snapshot_time = cl.mtime[0];
+      snapshot_times.push(time);
+    }
     if (time >= next_collect) {
       collect();
       next_collect++;
@@ -319,6 +356,8 @@ async function measure(
     replays: replays.map((c) => Math.round(c * 1000) / 1000),
     ping: CL_CalcPing(),
     frames,
+    snapshots: snapshot_gaps(snapshot_times, seconds),
+    choked: (NET_DiagGet(cls.netcon)?.choked ?? 0) - choked,
     drawn: drawn_steps(samples.filter(Boolean), config.ticrate),
     inputs: probe === null ? null : probe.result(),
     remoteSteps: { ...summary(steps, dropped.moves), maxGap: max_gap },

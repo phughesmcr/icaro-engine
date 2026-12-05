@@ -865,10 +865,10 @@ cmd.Cmd_Init();
 cmd.Cmd_AddCommand("say", () => {}, CLIENT_OK);
 const ran = [];
 cmd.Cmd_AddCommand("zz_qc_command", () => {});
-// starts with "say", so a client may send it
 cmd.Cmd_AddCommand(
   "sayzz_qc",
   () => ran.push([host_state.host_client, cmd.Cmd_Argv(1)]),
+  CLIENT_OK,
 );
 cmd.Cmd_ExecuteString("alias zz_qc_alias echo", cmd.src_command);
 Cvar_RegisterVariable(new cvar_t("zz_qc_cvar", "1"));

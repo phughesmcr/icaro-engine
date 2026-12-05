@@ -150,6 +150,7 @@ import {
   svc_bf,
   svc_cdtrack,
   svc_centerprint,
+  svc_chokecount,
   svc_clientdata,
   svc_cutscene,
   svc_damage,
@@ -271,6 +272,7 @@ import { Host_EndGame, Host_Error, sv } from "../host.ts";
 import { Q_FloatToInt } from "../pr_sprintf.ts";
 import { NET_SendMessage } from "../net_main.ts";
 import {
+  NET_DiagChoked,
   NET_DiagClearWindow,
   NET_DiagSetInvalid,
   NET_DiagSetLatency,
@@ -2547,6 +2549,15 @@ function CL_Parse_svc_moveack(_cmd: number) {
   cl_moveack = MSG_ReadShort() & 0xffff;
 }
 
+/**
+ * QW/client/cl_parse.c svc_chokecount: snapshots the server held back before
+ * this one, for r_netgraph, showdrop and ping
+ */
+function CL_Parse_svc_chokecount(_cmd: number) {
+  const count = MSG_ReadByte();
+  if (cls.demoplayback === false) NET_DiagChoked(cls.netcon, count);
+}
+
 function CL_Parse_svc_packetentities(_cmd: number) {
   CL_ParsePacketEntities(false);
 }
@@ -2893,14 +2904,14 @@ const cl_reader_icaro_rev0: cl_reader_t = {
 };
 
 /**
- * PROTOCOL_ICARO revisions 1 to 3 (3 is the one the server sends): Icaro's
+ * PROTOCOL_ICARO revisions 1 to 4 (4 is the one the server sends): Icaro's
  * svcs in the engine layer (96 to 127, protocol.ts), with the svc_icaro_ext escape. The
  * server never sends fast updates, so 128 to 255 are illegible
  * (docs/design/protocol-design.md, "Two layers").
  */
 const cl_reader_icaro: cl_reader_t = {
   protocol: PROTOCOL_ICARO,
-  revision: 3,
+  revision: 4,
   setmodes: CL_SetCoordModesIcaro,
   handlers: CL_BuildHandlers([
     ...CL_IcaroHandlers(),
@@ -2910,6 +2921,7 @@ const cl_reader_icaro: cl_reader_t = {
     [svc_deltapacketentities, CL_Parse_svc_deltapacketentities],
     [svc_serversequence, CL_Parse_svc_serversequence],
     [svc_moveack, CL_Parse_svc_moveack],
+    [svc_chokecount, CL_Parse_svc_chokecount],
     [svc_icaro_ext, CL_Parse_svc_icaro_ext],
   ], CL_ParseIllegible),
 };
@@ -2941,8 +2953,8 @@ function CL_FindReader(
       if (revision === 0) {
         return cl_reader_icaro_rev0;
       }
-      // demos use revisions 1 and 2: 3 only adds to them
-      return revision >= 1 && revision <= 3 ? cl_reader_icaro : null;
+      // demos use revisions 1 to 3: 4 only adds to them
+      return revision >= 1 && revision <= 4 ? cl_reader_icaro : null;
     default:
       return null;
   }

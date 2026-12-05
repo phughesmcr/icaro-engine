@@ -349,7 +349,8 @@ directions.
 | `svc_icaro_baseline`      | (new)      | 100            | Delta-from-null baseline, planned     |
 | `svc_icaro_static`        | (new)      | 101            | Delta-from-null static, planned       |
 | `svc_moveack`             | (new)      | 102            | Revision 3: the newest move read      |
-| (reserved)                |            | 103 to 126     | Allocated here, one row per message   |
+| `svc_chokecount`          | (new)      | 103            | Revision 4: snapshots held back       |
+| (reserved)                |            | 104 to 126     | Allocated here, one row per message   |
 | `svc_icaro_ext`           | (new)      | 127            | Length-prefixed escape                |
 | `svc_achievement`         | 52         | 52             | Quake profile, KEX number             |
 | `svc_localsound`          | 56         | 56             | Quake profile, KEX number             |
@@ -414,6 +415,14 @@ string  sounds[]...   then a 0 byte
   client sends it, and takes the acknowledgement from `svc_moveack`, only on a
   revision 3 stream; revisions 1 and 2 hold no `svc_moveack`, so one table reads
   all three.
+- **Revision 4 counts choke.** `svc_chokecount` (103, `byte`) says how many
+  snapshots the server held back for this client since the last one it sent,
+  for its byte budget or a backed-up transport (reference:
+  `QW/server/sv_send.c`; QuakeWorld's number, 42, is FitzQuake's
+  `svc_spawnbaseline2`). It comes before `svc_clientdata` and is never sent on
+  loopback. Revisions 1 to 3 hold none, so the same table still reads them. The
+  `rate` client command that sets the budget is a `clc_stringcmd` like `color`;
+  the client sends it only on a revision 4 stream.
 - **Revision 1 has today's features**, on the new numbers. It includes 32-bit
   coordinates, short model and sound indexes, packet entities, `svc_playerinfo`,
   the SU and SND extension bits, and entity alpha. These are not capabilities.
@@ -619,8 +628,9 @@ adds escape ids from `0x8000`, or registers its own profile id.
   turns a stale client (for example a cached PWA joining a newer
   browser-hosted room) away with "Protocol version N not supported"
   (`src/platform/browser/net_webrtc.js:636-637`) before the hello. Revisions 1
-  and 2 bumped it. Revision 3 left it alone, as the transport hello didn't
-  change: a stale client is refused by the `svc_serverinfo` revision instead.
+  and 2 bumped it. Revisions 3 and 4 left it alone, as the transport hello
+  didn't change: a stale client is refused by the `svc_serverinfo` revision
+  instead.
 - **Loopback and demos.** These have no transport hello. The hello is their only
   source of truth, and the capability check is the backstop for everyone.
 - **Unused constants.** `NET_PROTOCOL_VERSION` and `CCREQ_CONNECT` belong to

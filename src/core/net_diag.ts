@@ -30,6 +30,8 @@ export const NET_COLUMN_OK = 1;
 export const NET_COLUMN_DROPPED = 2;
 /** QW's "invalid delta": arrived, but its entities couldn't be used */
 export const NET_COLUMN_INVALID = 3;
+/** A snapshot the server held back (svc_chokecount) */
+export const NET_COLUMN_CHOKED = 4;
 
 /** A socket's counters, indexed by sequence & (NET_TIMINGS - 1) */
 export class net_diag_t {
@@ -41,6 +43,10 @@ export class net_diag_t {
   filled = 0;
   /** dropped columns among them */
   lost = 0;
+  /** snapshots held back before the columns' packets */
+  windowChoked = 0;
+  /** snapshots held back since the connection began */
+  choked = 0;
   /** packets showdrop would report, since the connection began */
   dropped = 0;
   outOfOrder = 0;
@@ -50,11 +56,18 @@ export class net_diag_t {
   latency = 0;
   readonly state = new Uint8Array(NET_TIMINGS);
   readonly latencies = new Float32Array(NET_TIMINGS);
+  /**
+   * snapshots held back just before each column's packet. They have no
+   * sequence of their own, so no column either (NET_DiagGraph gives them one)
+   */
+  readonly chokes = new Uint8Array(NET_TIMINGS);
 
   /** Empties the window; the totals stay */
   clearWindow(): void {
     this.filled = 0;
     this.lost = 0;
+    this.windowChoked = 0;
+    this.chokes.fill(0);
     this.state.fill(0);
     this.latencies.fill(0);
   }
@@ -73,6 +86,7 @@ function NET_DiagFor(sock: qsocket_t): net_diag_t {
     diag.connecttime = sock.connecttime;
     diag.clearWindow();
     diag.dropped = 0;
+    diag.choked = 0;
     diag.outOfOrder = 0;
     diag.sent = -1;
     diag.latency = 0;
@@ -94,6 +108,8 @@ function NET_DiagColumn(diag: net_diag_t, sequence: number, state: number) {
   if (state === NET_COLUMN_DROPPED) diag.lost++;
   diag.state[i] = state;
   diag.latencies[i] = diag.latency;
+  diag.windowChoked -= diag.chokes[i];
+  diag.chokes[i] = 0;
 }
 
 /**
@@ -168,6 +184,63 @@ export function NET_DiagIncoming(
   NET_DiagColumn(diag, sequence, NET_COLUMN_OK);
   diag.highest = sequence;
   diag.filled = Math.min(diag.filled + ahead, NET_TIMINGS);
+}
+
+/**
+ * QW/client/cl_parse.c svc_chokecount: `count` snapshots were held back before
+ * the newest packet. showdrop says so too, which QW's doesn't. They are not
+ * counted as loss.
+ */
+export function NET_DiagChoked(sock: qsocket_t | null, count: number): void {
+  const diag = NET_DiagGet(sock);
+  if (diag === null || count <= 0) return;
+  const i = diag.highest & NET_TIMINGSMASK;
+  const added = Math.min(count, 255 - diag.chokes[i]);
+  diag.chokes[i] += added;
+  diag.windowChoked += added;
+  diag.choked += count;
+  if (showdrop.value !== 0) {
+    Con_Printf(
+      "%s:Choked %i packets at %i\n",
+      sock!.address,
+      count,
+      diag.highest,
+    );
+  }
+}
+
+/**
+ * Percentage of the window's snapshots the server held back, or -1 without a
+ * window
+ */
+export function NET_DiagChoke(sock: qsocket_t | null): number {
+  const diag = NET_DiagGet(sock);
+  if (diag === null) return -1;
+  const total = diag.filled + diag.windowChoked;
+  return Math.round(100 * diag.windowChoked / total);
+}
+
+/**
+ * The netgraph's columns, oldest first, filled from the right: each packet's,
+ * with one to its left for every snapshot held back before it. Unused columns
+ * are 0.
+ */
+export function NET_DiagGraph(
+  diag: net_diag_t,
+  states: Uint8Array,
+  latencies: Float32Array,
+): void {
+  states.fill(0);
+  let column = states.length - 1;
+  for (let age = 0; age < diag.filled && column >= 0; age++) {
+    const i = (diag.highest - age) & NET_TIMINGSMASK;
+    states[column] = diag.state[i];
+    latencies[column] = diag.latencies[i];
+    column--;
+    for (let k = 0; k < diag.chokes[i] && column >= 0; k++) {
+      states[column--] = NET_COLUMN_CHOKED;
+    }
+  }
 }
 
 /**

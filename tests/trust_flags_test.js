@@ -120,13 +120,13 @@ function newServerMayRun(line) {
   return Cmd_ServerMayRun(Cmd_Argv(0));
 }
 
-/** id's Q_strncasecmp test over the old list, as sv_user.ts had it */
-function oldClientCommandAllowed(s) {
-  for (const name of OLD_CLIENT_PREFIXES) {
+/** id's list and QW's rate, but matching a whole word, not a prefix (#294) */
+function listedClientCommand(s) {
+  return [...OLD_CLIENT_PREFIXES, "rate"].some((name) => {
     const n = name.length;
-    if (s.substring(0, n).toLowerCase() === name.substring(0, n)) return true;
-  }
-  return false;
+    return s.substring(0, n).toLowerCase() === name &&
+      (s.length === n || s.charCodeAt(n) <= 32 || "{}()':".includes(s[n]));
+  });
 }
 
 /** The registered commands and cvars that carry flag, sorted */
@@ -159,6 +159,7 @@ Deno.test("CLIENT_OK is on exactly id's client list, but ban", () => {
   const expected = [
     ...OLD_CLIENT_PREFIXES.filter((n) => n !== "ban"),
     "setpos",
+    "rate", // QW's
   ].sort();
   assertJson(flagged(CLIENT_OK), expected, "flagged");
   assertJson([...Cmd_ClientNames()].sort(), expected, "Cmd_ClientNames");
@@ -223,7 +224,7 @@ Deno.test("a stuffcmd line passes the new gate exactly when the old", () => {
   }
 });
 
-Deno.test("a client's stringcmd is allowed exactly when id's list allowed it", () => {
+Deno.test("a client's stringcmd is allowed when its whole first word is listed", () => {
   const corpus = [
     ...OLD_CLIENT_PREFIXES,
     ...OLD_CLIENT_PREFIXES.map((n) => n.toUpperCase()),
@@ -264,7 +265,7 @@ Deno.test("a client's stringcmd is allowed exactly when id's list allowed it", (
   for (const s of corpus) {
     assertJson(
       SV_ClientCommandAllowed(s),
-      oldClientCommandAllowed(s),
+      listedClientCommand(s),
       JSON.stringify(s),
     );
   }

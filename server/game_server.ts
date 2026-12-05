@@ -763,6 +763,9 @@ function Host_ServerFrame() {
 
   // Set frametime for physics modules
   host_timing.host_frametime = host_frametime;
+  // host.c Host_FilterTime's realtime: SV_SendClientMessages times its
+  // keepalive nops with it
+  host_timing.realtime = realtime;
 
   // Heartbeat logging — runs before sv.active check so we can detect
   // whether the game loop is alive even when the server is inactive

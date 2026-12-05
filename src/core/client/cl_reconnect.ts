@@ -23,7 +23,7 @@
 // While connected, it also tells the player when the server goes quiet
 // (CLR_StallCheck): a browser-hosted room stops when its host's tab is hidden
 // or the host's phone locks, and the joiner would otherwise see a frozen game
-// with no word until net_messagetimeout (300 s) ends it.
+// with no word until net_messagetimeout (65 s) ends it.
 //
 // The module touches no browser global at import time: CL_Init calls
 // CLR_Init, which registers the page listeners if the page has them.
