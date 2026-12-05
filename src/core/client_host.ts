@@ -12,6 +12,7 @@
 // import it without joining a cycle or changing which modules load.
 
 import type { sizebuf_t } from "./sz.ts";
+import type { qsocket_t } from "./net.ts";
 import type { model_t } from "./mod_types.ts";
 
 // client.h cactive_t, the connection state (client.ts re-exports them)
@@ -26,6 +27,8 @@ export const MAX_DEMOS = 8;
 
 /** The fields of client.h's client_static_t (cls) the host reads and writes. */
 export interface ClientStatic {
+  /** the connection to the server, or null */
+  readonly netcon: qsocket_t | null;
   state: number;
   /** 0 to SIGNONS */
   signon: number;

@@ -241,6 +241,8 @@ import {
   CL_AcknowledgeTransportSequence,
   CL_FindAcknowledgedSequence,
   CL_GetEntityFrame,
+  CL_GetFrame,
+  CL_GetIncomingSequence,
   CL_GetServerSequence,
   CL_SetPlayerInfo,
   CL_SetServerSequence,
@@ -264,6 +266,11 @@ import { R_ClearLeafEfrags } from "../gl_refrag.ts";
 import { Host_EndGame, Host_Error, sv } from "../host.ts";
 import { Q_FloatToInt } from "../pr_sprintf.ts";
 import { NET_SendMessage } from "../net_main.ts";
+import {
+  NET_DiagClearWindow,
+  NET_DiagSetInvalid,
+  NET_DiagSetLatency,
+} from "../net_diag.ts";
 import { Loop_IsClientSocket } from "../net_loop.ts";
 import { CL_DemoFetchFile, CL_GetMessage } from "./cl_demo.ts";
 import { cl_shownet } from "./cl_shared.ts";
@@ -887,6 +894,7 @@ function FlushEntityPacket() {
 
   const seq = CL_GetServerSequence();
   CL_GetEntityFrame(seq).invalid = true;
+  NET_DiagSetInvalid(cls.netcon); // QW's netgraph shows it blue
 
   // read it all, but ignore it
   while (true) {
@@ -1763,6 +1771,12 @@ export function CL_ParseClientdata(
       }
     }
 
+    // r_netgraph's column height: the newest acknowledged move's round trip
+    const acked = CL_GetFrame(CL_GetIncomingSequence());
+    if (acked.receivedtime !== -1) {
+      NET_DiagSetLatency(cls.netcon, acked.receivedtime - acked.senttime);
+    }
+
     // Then set the server state on the newly acknowledged frame
     // This provides the base position/velocity for prediction replay
     const ent = cl_entities[cl.viewentity];
@@ -2400,6 +2414,8 @@ function CL_Parse_svc_signonnum(_cmd: number) {
     Host_Error("Received signon %i when at %i", i, cls.signon);
   }
   cls.signon = i;
+  // a level load's stall isn't packet loss
+  NET_DiagClearWindow(cls.netcon);
   cl_state.CL_SignonReply();
 }
 

@@ -33,6 +33,12 @@ import {
 import type { SizeBufLike } from "../platform/net_framing.ts";
 import { NET_FreeQSocket, NET_NewQSocket } from "./net_qsocket.ts";
 import { net_state } from "./net_state.ts";
+import {
+  NET_DiagIncoming,
+  NET_DiagSent,
+  showdrop,
+  showpackets,
+} from "./net_diag.ts";
 import { server_context } from "./server_context.ts";
 
 export { hostname, NET_FreeQSocket, NET_NewQSocket };
@@ -391,6 +397,20 @@ function NET_FakeLost(q: net_fake_queue_t): boolean {
   return NET_FakeRandom(q.lossState) * 100 < net_fakeloss.value;
 }
 
+/**
+ * Whether net_fakeloss takes the message the driver has just handed over. One
+ * that survives is counted now, while the socket holds its sequence.
+ */
+function NET_FakeArrival(
+  sock: qsocket_t,
+  q: net_fake_queue_t,
+  r: number,
+): boolean {
+  if (r === 2 && NET_FakeLost(q)) return true;
+  NET_DiagIncoming(sock, r, net_message.cursize);
+  return false;
+}
+
 /** When a direction's next message is due */
 function NET_FakeRelease(q: net_fake_queue_t): number {
   q.jitterState = (q.jitterState + 0x6d2b79f5) >>> 0;
@@ -424,6 +444,7 @@ function NET_FakeFlush(all: boolean): boolean {
     const r = q.reliable[slot] === 1 ?
       driver.QSendMessage(sock, buf) :
       driver.SendUnreliableMessage(sock, buf);
+    NET_DiagSent(sock, q.reliable[slot] === 1, buf.cursize);
     if (r === -1 && NET_ConnectionDead(sock) === true) {
       sock.lost = true; // web-only, see NET_GetMessage
       net_fake_send_failed = true;
@@ -492,7 +513,7 @@ function NET_FakeGetMessage(sock: qsocket_t): number {
       closed = r === -1;
       break;
     }
-    if (r === 2 && NET_FakeLost(q)) {
+    if (NET_FakeArrival(sock, q, r)) {
       net_counts.fakeDroppedReceived++;
       continue;
     }
@@ -1370,7 +1391,8 @@ export function NET_GetMessage(sock: qsocket_t | null): number {
 
   SetNetTime();
 
-  const ret = NET_Faked(sock) ?
+  const faked = NET_Faked(sock);
+  const ret = faked ?
     NET_FakeGetMessage(sock) :
     net_drivers[sock.driver].QGetMessage(sock);
 
@@ -1392,6 +1414,10 @@ export function NET_GetMessage(sock: qsocket_t | null): number {
   if (ret > 0) {
     if (sock.driver) {
       sock.lastMessageTime = net_state.net_time;
+      // a faked socket's were counted as the driver handed them over
+      if (faked === false) {
+        NET_DiagIncoming(sock, ret, net_message.cursize);
+      }
       if (ret === 1) {
         net_counts.messagesReceived++;
       } else if (ret === 2) {
@@ -1431,6 +1457,7 @@ export function NET_SendMessage(
     sock.lost = true; // web-only, see NET_GetMessage
   }
   if (r === 1 && sock.driver) net_counts.messagesSent++;
+  if (r === 1) NET_DiagSent(sock, true, data.cursize);
 
   return r;
 }
@@ -1463,6 +1490,7 @@ export function NET_SendUnreliableMessage(
     sock.lost = true; // web-only, see NET_GetMessage
   }
   if (r === 1 && sock.driver) net_counts.unreliableMessagesSent++;
+  if (r === 1) NET_DiagSent(sock, false, data.cursize);
 
   return r;
 }
@@ -1654,6 +1682,8 @@ export function NET_Init(): void {
   Cvar_RegisterVariable(net_fakejitter);
   Cvar_RegisterVariable(net_fakeloss);
   Cvar_RegisterVariable(net_fakeseed);
+  Cvar_RegisterVariable(showpackets);
+  Cvar_RegisterVariable(showdrop);
 
   Cmd_AddCommand("slist", NET_Slist_f);
   Cmd_AddCommand("listen", NET_Listen_f);

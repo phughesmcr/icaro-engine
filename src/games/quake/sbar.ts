@@ -37,7 +37,8 @@ import {
 } from "./quakedef.ts";
 import { host_timing } from "../../core/host_state.ts";
 import { sbar_state } from "./sbar_state.ts";
-import { cl } from "../../core/client/client.ts";
+import { cl, cls } from "../../core/client/client.ts";
+import { NET_DiagLoss } from "../../core/net_diag.ts";
 import {
   CL_CanDrawCSQCHud,
   CL_CanDrawCSQCScores,
@@ -1114,7 +1115,36 @@ function Sbar_DeathmatchOverlay() {
       qc_services.Draw_Character(x + 64 + j * 8, y, s.name.charCodeAt(j));
     }
 
+    if (k === cl.viewentity - 1) Sbar_DrawLoss(x + 192, y);
+
     y += 10;
+  }
+}
+
+// the string is rebuilt only when the figure changes (Golden Rule #4)
+let sbar_loss = -1;
+let sbar_lossstring = "";
+
+/**
+ * QW/client/sbar.c Sbar_DeathmatchOverlay's pl column, for our own row only:
+ * the protocol carries no one else's. Over 25 % it is in the other charset,
+ * as in QW. Nothing on loopback or in a demo.
+ */
+function Sbar_DrawLoss(x: number, y: number) {
+  if (cls.demoplayback) return;
+  const loss = NET_DiagLoss(cls.netcon);
+  if (loss < 0) return;
+  if (loss !== sbar_loss) {
+    sbar_loss = loss;
+    sbar_lossstring = String(loss).padStart(3, " ") + "%pl";
+  }
+  const high = loss > 25 ? 128 : 0;
+  for (let i = 0; i < sbar_lossstring.length; i++) {
+    qc_services.Draw_Character(
+      x + i * 8,
+      y,
+      sbar_lossstring.charCodeAt(i) | high,
+    );
   }
 }
 
