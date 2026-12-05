@@ -12,9 +12,35 @@ import {
 import { read } from "../../src/app/dev/netplay.ts";
 import { Cbuf_AddText } from "../../src/core/cmd.ts";
 import { cl, cls } from "../../src/core/client/client.ts";
+import {
+  CL_CalcPing,
+  CL_GetPredictedPlayer,
+} from "../../src/core/client/cl_pred.ts";
 import { ca_connected } from "../../src/core/client_host.ts";
 import { net_counts } from "../../src/core/net.ts";
-import { STAT_HEALTH } from "../../src/core/engine_defs.ts";
+import {
+  MAX_SCOREBOARD,
+  STAT_ACTIVEWEAPON,
+  STAT_HEALTH,
+} from "../../src/core/engine_defs.ts";
+import {
+  drawn_steps,
+  type netplay_drawn_t,
+  netplay_input_probe,
+  type netplay_inputs_t,
+  type netplay_probe_t,
+  type netplay_sample_t,
+} from "./metrics.ts";
+
+import {
+  type netplay_impair_counts_t,
+  netplay_impair_websocket,
+} from "./impair.ts";
+
+export type { netplay_drawn_t, netplay_inputs_t, netplay_probe_t };
+
+/** Where a profile is applied: the engine's cvars, or the socket (impair.ts) */
+export type netplay_impair_t = "cvars" | "socket";
 
 /** The line prefix of a report: the engine's console shares the pipes */
 export const NETPLAY_PREFIX = "@netplay ";
@@ -41,8 +67,12 @@ export interface netplay_client_config_t {
   name: string;
   profile: Required<netplay_profile_t>;
   seed: number;
+  impair: netplay_impair_t;
   join: netplay_move_command_t[];
   moves: netplay_move_command_t[];
+  probe?: netplay_probe_t;
+  /** The room's server frame, seconds */
+  ticrate: number;
   seconds: number;
   settle: number;
 }
@@ -65,6 +95,19 @@ export interface netplay_client_result_t {
   seconds: number;
   /** Distance between predicted and server origin per acknowledged move */
   predictionError: netplay_summary_t;
+  /** Every prediction error behind predictionError, for pooling */
+  errors: number[];
+  /**
+   * The client's own round trip estimate at the window's end, ms, from the
+   * transport acks (CL_CalcPing); -1 without one
+   */
+  ping: number;
+  /** Frames the client ran in the window */
+  frames: number;
+  /** How far another player moved on screen per client frame */
+  drawn: netplay_drawn_t;
+  /** What the probe sent and saw take effect */
+  inputs: netplay_inputs_t | null;
   /** How far another player moved between the snapshots that held them */
   remoteSteps: netplay_summary_t & { maxGap: number };
   /** The path through the server origins of the acknowledged moves */
@@ -143,6 +186,22 @@ async function play(
   });
 }
 
+/** The socket's counts, when the profile is applied there */
+let socket_impaired: netplay_impair_counts_t | null = null;
+
+/** Unreliable messages and what the profile has taken of them, so far */
+function lossCounts() {
+  if (socket_impaired !== null) return { ...socket_impaired };
+  return {
+    sent: net_counts.unreliableMessagesSent,
+    sentDropped: net_counts.fakeDroppedSent,
+    // received counts what got through: the dropped are added below
+    received: net_counts.unreliableMessagesReceived +
+      net_counts.fakeDroppedReceived,
+    receivedDropped: net_counts.fakeDroppedReceived,
+  };
+}
+
 async function measure(
   config: netplay_client_config_t,
 ): Promise<netplay_client_result_t> {
@@ -176,11 +235,44 @@ async function measure(
     }
   };
 
-  const counts = { ...net_counts };
+  const probe = config.probe === undefined ?
+    null :
+    netplay_input_probe(config.probe, config.seconds);
+  const samples: netplay_sample_t[][] = [];
+  let frames = 0;
+
+  /** The last frame's drawn and server origins of the other players */
+  const sample = (time: number) => {
+    for (let j = 0; j < MAX_SCOREBOARD; j++) {
+      const player = CL_GetPredictedPlayer(j);
+      if (player === null) continue;
+      if (j + 1 === cl.viewentity) {
+        const commands = probe?.frame(
+          time,
+          cl.stats[STAT_ACTIVEWEAPON],
+          player.state_origin[2],
+        );
+        for (const command of commands ?? []) Cbuf_AddText(command + "\n");
+        continue;
+      }
+      (samples[j] ??= []).push({
+        frame: frames,
+        time,
+        serverTime: cl.mtime[0],
+        drawn: Array.from(player.origin),
+        server: Array.from(player.state_origin),
+        speed: Math.hypot(...player.state_velocity),
+      });
+    }
+    frames++;
+  };
+
+  const counts = lossCounts();
   const bytes = { ...socket_bytes };
   const start = performance.now();
   let next_collect = 1;
   await play(config.moves, config.seconds, (time) => {
+    sample(time);
     if (time >= next_collect) {
       collect();
       next_collect++;
@@ -192,13 +284,11 @@ async function measure(
     throw new Error("lost the connection during the measured window");
   }
 
-  const sent = net_counts.unreliableMessagesSent -
-    counts.unreliableMessagesSent;
-  const sentDropped = net_counts.fakeDroppedSent - counts.fakeDroppedSent;
-  const received = net_counts.unreliableMessagesReceived -
-    counts.unreliableMessagesReceived;
-  const receivedDropped = net_counts.fakeDroppedReceived -
-    counts.fakeDroppedReceived;
+  const now = lossCounts();
+  const sent = now.sent - counts.sent;
+  const sentDropped = now.sentDropped - counts.sentDropped;
+  const receivedDropped = now.receivedDropped - counts.receivedDropped;
+  const received = now.received - counts.received - receivedDropped;
   const percent = (part: number, whole: number) =>
     whole > 0 ? 100 * part / whole : 0;
 
@@ -208,6 +298,11 @@ async function measure(
     seed: config.seed,
     seconds,
     predictionError: summary(errors, dropped.errors),
+    errors: errors.map((e) => Math.round(e * 1000) / 1000),
+    ping: CL_CalcPing(),
+    frames,
+    drawn: drawn_steps(samples.filter(Boolean), config.ticrate),
+    inputs: probe === null ? null : probe.result(),
     remoteSteps: { ...summary(steps, dropped.moves), maxGap: max_gap },
     travelled,
     health: cl.stats[STAT_HEALTH],
@@ -251,6 +346,11 @@ async function main() {
   console.log = console.error; // the engine's console: stdout is for reports
   readOrders();
   countSocketBytes();
+  const { lag, jitter, loss } = config.profile;
+  if (config.impair === "socket") {
+    // Above countSocketBytes: it counts what really goes on the socket
+    socket_impaired = netplay_impair_websocket(config.profile, config.seed);
+  }
   await headless_init({
     pak: config.pak,
     pak_sequence: true,
@@ -258,14 +358,15 @@ async function main() {
   });
 
   // Before connect: the seed restarts per connection, and signon is delayed too
-  const { lag, jitter, loss } = config.profile;
-  Cbuf_AddText(
-    'name "' + config.name + '"\n' +
+  Cbuf_AddText('name "' + config.name + '"\n');
+  if (config.impair === "cvars") {
+    Cbuf_AddText(
       "net_fakeseed " + config.seed + "\n" +
-      "net_fakelag " + lag + "\n" +
-      "net_fakejitter " + jitter + "\n" +
-      "net_fakeloss " + loss + "\n",
-  );
+        "net_fakelag " + lag + "\n" +
+        "net_fakejitter " + jitter + "\n" +
+        "net_fakeloss " + loss + "\n",
+    );
+  }
   await headless_connect(config.url);
   // The next client joins after this: get out of its way
   if (config.join.length > 0) {

@@ -97,3 +97,28 @@ Deno.test("a client that fails stops the room and every client", async () => {
     );
   });
 });
+
+// LibreQuake: Icaro's base has neither weapons to switch nor deathmatch spawns
+Deno.test("a 72 Hz room reports its frames, a socket-lagged client its true ping, and inputs take effect", async () => {
+  const client = { profile: { lag: 100 }, probe: { every: 1 } };
+  const result = await netplay_run({
+    map: "lqdm7",
+    ticrate: 0.0139,
+    register_deathmatch: true,
+    impair: "socket",
+    seconds: 4,
+    clients: [client, client],
+  });
+  assertEqual(result.impair, "socket");
+  const [{ room, clients }] = result.results;
+  assert(room.ticks > 200 && room.cpuMs > 0, "room: " + room.ticks);
+  assert(room.tickP95Ms >= room.tickMeanMs / 2, "tick times");
+  for (const { health, ping, inputs, errors, frames, loss } of clients) {
+    assert(health > 0, "alive on a spawn of its own: " + health);
+    assert(ping >= 200 && ping < 300, "the round trip it measures: " + ping);
+    assertEqual(inputs.impulse.arrived, inputs.impulse.sent, "impulses");
+    assertEqual(inputs.tap.arrived + inputs.hold.arrived, 2, "jumps");
+    assert(errors.length > 100 && frames > 200, "samples");
+    assert(loss.sent > 0 && loss.received > 0, "socket counts");
+  }
+});

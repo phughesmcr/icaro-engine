@@ -10,13 +10,24 @@ import { pathToFileURL } from "node:url";
 import {
   type netplay_client_config_t,
   type netplay_client_result_t,
+  type netplay_impair_t,
   type netplay_move_command_t,
   NETPLAY_PREFIX,
+  type netplay_probe_t,
   type netplay_profile_t,
 } from "./client_child.ts";
-import { NETPLAY_ROOT, netplay_start_room } from "./room.ts";
+import {
+  type netplay_room_stats_t,
+  NETPLAY_ROOT,
+  netplay_start_room,
+} from "./room.ts";
 
-export type { netplay_client_result_t, netplay_profile_t };
+export type {
+  netplay_client_result_t,
+  netplay_probe_t,
+  netplay_profile_t,
+  netplay_room_stats_t,
+};
 
 export interface netplay_client_t {
   profile?: netplay_profile_t;
@@ -24,11 +35,26 @@ export interface netplay_client_t {
   join?: netplay_move_command_t[];
   /** Played in the measured window */
   moves?: netplay_move_command_t[];
+  /** Impulses and jump taps sent in the window, and how many took effect */
+  probe?: netplay_probe_t;
 }
 
 /** A script's default export (or each entry of it, if it is a list) */
 export interface netplay_script_t {
   map?: string;
+  /** The room's -ticrate, seconds per server frame; 0.05 by default */
+  ticrate?: number;
+  /**
+   * Register the room's deathmatch cvar, so QuakeC reads deathmatch 1 and
+   * uses the map's deathmatch spawns (room_preload.ts); off by default
+   */
+  register_deathmatch?: boolean;
+  /**
+   * Where the profiles are applied: "cvars" (default) sets net_fakelag and
+   * the like in the client; "socket" holds and drops frames below the
+   * transport driver (impair.ts), so sequences and acks behave as on a network
+   */
+  impair?: netplay_impair_t;
   /** A coop room, where spawn points are taken in a fixed order */
   coop?: boolean;
   /** The measured window */
@@ -44,12 +70,20 @@ export interface netplay_script_t {
 
 export interface netplay_result_t {
   map: string;
+  ticrate: number;
+  impair: netplay_impair_t;
+  register_deathmatch: boolean;
   seconds: number;
   settle: number;
   seed: number;
   runs: number;
   /** One entry per run */
-  results: { port: number; clients: netplay_client_result_t[] }[];
+  results: {
+    port: number;
+    /** The room's CPU and frame times over the window */
+    room: netplay_room_stats_t;
+    clients: netplay_client_result_t[];
+  }[];
 }
 
 const SIGNON_TIMEOUT_MS = 60000;
@@ -66,10 +100,14 @@ function checkScript(script: netplay_script_t) {
     seed = 1,
     runs = 1,
   } = script;
+  const { ticrate = 0.05, register_deathmatch = false } = script;
+  const { impair = "cvars" } = script;
   const fail = (what: string) => {
     throw new Error("netplay script: " + what);
   };
   if (/^[\w-]+$/.test(map) === false) fail("bad map name");
+  if (!(ticrate >= 0.001 && ticrate <= 0.1)) fail("ticrate is 0.001 to 0.1");
+  if (impair !== "cvars" && impair !== "socket") fail("bad impair");
   if (!(seconds > 0)) fail("seconds must be above 0");
   if (!(settle >= 0)) fail("settle can't be below 0");
   if (Number.isInteger(seed) === false) fail("seed must be an integer");
@@ -80,13 +118,25 @@ function checkScript(script: netplay_script_t) {
     const { lag = 0, jitter = 0, loss = 0, ...unknown } = client.profile ?? {};
     const keys = Object.keys(unknown);
     if (keys.length > 0) fail("unknown profile key " + keys[0]);
-    const { join = [], moves = [] } = client;
+    const { join = [], moves = [], probe } = client;
+    if (probe !== undefined && !(probe.every > 0)) fail("bad probe");
     for (const move of [...join, ...moves]) {
       if (!(move.at >= 0) || typeof move.cmd !== "string") fail("bad move");
     }
-    return { profile: { lag, jitter, loss }, join, moves };
+    return { profile: { lag, jitter, loss }, join, moves, probe };
   });
-  return { map, coop, seconds, settle, seed, runs, clients };
+  return {
+    map,
+    coop,
+    ticrate,
+    register_deathmatch,
+    impair,
+    seconds,
+    settle,
+    seed,
+    runs,
+    clients,
+  };
 }
 
 /** A client_child.ts process and its two reports */
@@ -192,6 +242,9 @@ async function within<T>(
   }
 }
 
+const delay = (ms: number) =>
+  new Promise<void>((resolve) => setTimeout(resolve, ms));
+
 async function runOnce(
   script: ReturnType<typeof checkScript>,
   pak: string | undefined,
@@ -201,6 +254,8 @@ async function runOnce(
     maxclients: script.clients.length,
     coop: script.coop,
     pak,
+    ticrate: script.ticrate,
+    register_deathmatch: script.register_deathmatch,
   });
   const clients: ReturnType<typeof spawnClient>[] = [];
   try {
@@ -212,8 +267,11 @@ async function runOnce(
         name: "netplay" + i,
         profile: client.profile,
         seed: script.seed + i,
+        impair: script.impair,
         join: client.join,
         moves: client.moves,
+        probe: client.probe,
+        ticrate: script.ticrate,
         seconds: script.seconds,
         settle: script.settle,
       });
@@ -225,9 +283,16 @@ async function runOnce(
       );
     }
     for (const client of clients) client.tell("go");
+    // The clients settle, then measure: the room's window is the same
+    const gathered = Promise.all(clients.map((c) => c.result));
+    gathered.catch(() => {}); // awaited below
+    await delay(script.settle * 1000);
+    room.measureStart();
+    await delay(script.seconds * 1000);
+    const stats = await room.measureEnd();
     const results = await within(
-      Promise.all(clients.map((c) => c.result)),
-      (script.settle + script.seconds) * 1000 + SPARE_TIMEOUT_MS,
+      gathered,
+      SPARE_TIMEOUT_MS,
       "every client's metrics",
     );
     if (room.exited() === true) {
@@ -247,7 +312,7 @@ async function runOnce(
           clients[failed].log().slice(-4000),
       );
     }
-    return { port: room.port, clients: results };
+    return { port: room.port, room: stats, clients: results };
   } finally {
     // Clients first, so none outlives its server
     await Promise.all(clients.map((c) => c.stop()));
@@ -270,8 +335,8 @@ export async function netplay_run(
   for (let run = 0; run < checked.runs; run++) {
     results.push(await runOnce(checked, pak));
   }
-  const { map, seconds, settle, seed, runs } = checked;
-  return { map, seconds, settle, seed, runs, results };
+  const { clients: _, ...ran } = checked;
+  return { ...ran, results };
 }
 
 async function main() {

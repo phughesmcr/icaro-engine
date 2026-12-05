@@ -450,3 +450,13 @@ Deno.test("-ip without a valid address is fatal", () => {
     "a name",
   );
 });
+
+Deno.test("-ticrate takes a server frame period from 1 to 100 ms", () => {
+  const ticrate = (...args) => parseArgs(args, createConfig()).ticrate;
+  assertEqual(ticrate(), null, "unset");
+  assertEqual(ticrate("-ticrate", "0.0139"), 0.0139);
+  assertEqual(ticrate("-ticrate", "0.1"), 0.1, "the longest frame");
+  assertEqual(ticrate("-ticrate", "0"), null, "zero");
+  assertEqual(ticrate("-ticrate", "1"), null, "a second");
+  assertEqual(ticrate("-ticrate", "fast"), null, "not a number");
+});
