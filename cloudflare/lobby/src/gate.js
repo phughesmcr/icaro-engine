@@ -4,6 +4,8 @@
 // run it. A request turned away here never wakes the Durable Object, so it
 // costs one Worker request and no Durable Object request.
 
+import { Lobby_IpKey } from "../../../server/lobby_rtc.ts";
+
 /**
  * Whether `origin` (a request's Origin header, or null) may open a socket.
  * An empty list accepts every request. A set list accepts only those
@@ -77,7 +79,9 @@ export async function Lobby_Gate(request, env) {
   // Set by Cloudflare's edge, so a client can't forge it. Absent only under
   // wrangler dev, where every client shares the "unknown" bucket.
   const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
-  if (await Lobby_RateLimitOk(env.LOBBY_CONNECT_LIMIT, ip) === false) {
+  if (
+    await Lobby_RateLimitOk(env.LOBBY_CONNECT_LIMIT, Lobby_IpKey(ip)) === false
+  ) {
     return new Response("Too many requests\n", {
       status: 429,
       headers: { "retry-after": "60" },

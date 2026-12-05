@@ -325,7 +325,8 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
   The Cloudflare lobby also refuses other sites' pages and upgrades with no
   `Origin` (#297), and caps connections and TURN credentials per IP
   (`cloudflare/lobby/README.md`, "Abuse limits"). Both lobbies cap each IP's
-  sockets, rooms and joins, refuse a public room whose name holds a link or a
+  sockets, rooms and joins (an IPv6 /64 counting as one IP, and 2 pending joins
+  per room), refuse a public room whose name holds a link or a
   blocked word, and refuse to host for an IP in `BLOCKED_HOSTS` (same README,
   "Room names and blocked hosts").
 

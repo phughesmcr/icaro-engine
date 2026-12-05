@@ -21,6 +21,7 @@ import {
   Lobby_EncodeFrame,
   LOBBY_ERROR,
   LOBBY_HOST,
+  Lobby_IpKey,
   LOBBY_JOIN,
   LOBBY_LIST,
   LOBBY_ROOMS,
@@ -214,7 +215,8 @@ export class LobbyCore {
    */
   async iceServers(ip, _role) {
     if (this._turnConfigured() === false) return [];
-    if (await Lobby_RateLimitOk(this.env.LOBBY_TURN_LIMIT, ip) === false) {
+    const key = Lobby_IpKey(ip);
+    if (await Lobby_RateLimitOk(this.env.LOBBY_TURN_LIMIT, key) === false) {
       return [];
     }
 

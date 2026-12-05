@@ -180,3 +180,18 @@ Deno.test("lobby gate: TURN minting over the per-IP limit falls back to STUN", a
     "another IP",
   );
 });
+
+Deno.test("the connect limit counts an IPv6 /64 as one client", async () => {
+  const keys = [];
+  const limiter = {
+    limit({ key }) {
+      keys.push(key);
+      return Promise.resolve({ success: true });
+    },
+  };
+  const request = new Request("https://lobby.test/lobby", {
+    headers: { upgrade: "websocket", "cf-connecting-ip": "2001:db8::7" },
+  });
+  await Lobby_Gate(request, { LOBBY_CONNECT_LIMIT: limiter });
+  assertEqual(keys.join(), "2001:db8:0:0::/64", "binding key");
+});
