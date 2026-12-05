@@ -104,7 +104,6 @@ Deno.test("a 72 Hz room reports its frames, a socket-lagged client its true ping
   const result = await netplay_run({
     map: "lqdm7",
     ticrate: 0.0139,
-    register_deathmatch: true,
     impair: "socket",
     seconds: 4,
     clients: [client, client],

@@ -204,7 +204,6 @@ More that a script can ask for. All are off unless asked.
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `ticrate`             | the room's `-ticrate`: seconds per server frame, 0.05 by default                                                                                                                                                               |
 | `impair`              | where profiles are applied: `"cvars"` (default, as above) or `"socket"`                                                                                                                                                        |
-| `register_deathmatch` | registers the `deathmatch` cvar in the room (`room_preload.ts`). The dedicated room leaves it unregistered, so QuakeC reads 0: LibreQuake spawns everyone on `info_player_start` and they telefrag                               |
 | client `probe`        | `{ every }`: sends an impulse or a jump every `every` seconds, which must exceed the round trip plus a server frame. For a player standing still, with no `moves`; needs an axe and a shotgun (LibreQuake, not Icaro's base) |
 
 **Use `impair: "socket"` for anything about prediction.** `net_fakelag` queues

@@ -3,11 +3,7 @@
 // child process, WebSocket only, bound to 127.0.0.1.
 
 import { fileURLToPath } from "node:url";
-import {
-  DEATHMATCH_ARG,
-  type netplay_room_stats_t,
-  ROOM_PREFIX,
-} from "./room_preload.ts";
+import { type netplay_room_stats_t, ROOM_PREFIX } from "./room_preload.ts";
 
 export type { netplay_room_stats_t };
 
@@ -27,8 +23,6 @@ export interface netplay_room_options_t {
   pak?: string;
   /** -ticrate, seconds per server frame; the room's 0.05 without one */
   ticrate?: number;
-  /** Register the deathmatch cvar, which the room leaves unregistered */
-  register_deathmatch?: boolean;
 }
 
 export interface netplay_room_t {
@@ -82,7 +76,6 @@ export async function netplay_start_room(
     "-parentwatch",
   ];
   if (opts.pak !== undefined) args.push("-pak", opts.pak);
-  if (opts.register_deathmatch === true) args.push(DEATHMATCH_ARG);
   if (opts.ticrate !== undefined) args.push("-ticrate", String(opts.ticrate));
   if (opts.coop === true) args.push("-coop", "1");
 

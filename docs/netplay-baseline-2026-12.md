@@ -7,9 +7,10 @@ design note's (`design/multiplayer-design-2026-12.md`).
 **Read this first:**
 
 - Every table except the `stock` row is from a room with the `deathmatch` cvar
-  **registered by the harness** (`register_deathmatch`). A production room never
-  registers it, and on these maps its players telefrag each other (finding 1
-  below).
+  **registered by the harness**, which production rooms did not do when these
+  were measured: on these maps their players telefragged each other (finding 1
+  below). Rooms now register it, and the harness no longer has the option or
+  the `stock` cell.
 - Latency and loss are applied **at the client's WebSocket** (`impair:
   "socket"`), not by the `net_fakelag` cvars, which distort prediction (finding
   2). This departs from decision 5; keeping it is the maintainer's call.
@@ -207,7 +208,7 @@ today's run-to-run range. Rerun the same cells before and after on one machine.
 ## Gaps ranked
 
 1. **G1:** most weapon switches and jump taps are lost on a 20 Hz room (9.8).
-2. **Dedicated rooms ignore deathmatch** (finding 1, in no step yet).
+2. **Dedicated rooms ignored deathmatch** (finding 1, since fixed).
 3. **G3:** remote players move in 20 Hz jumps at any real latency (9.9).
 4. **G4:** jitter mispredicts; the snap is unmeasured (9.11).
 5. **G2:** about 5 units of error at p95 on a 20 Hz room, always (9.10).
@@ -219,13 +220,13 @@ play-tested these.
 
 ## Other findings
 
-1. **A dedicated room never registers `deathmatch`.** `server/game_server.ts`
-   sets the cvar's value only, so QuakeC's `cvar("deathmatch")` and the
-   `deathmatch` global read 0. On LibreQuake every player spawns on
-   `info_player_start` and they kill each other: in the `stock` cell all 12
-   clients died. Rechecked
-   with `dev` `8f79df9` (#605's spawn selection included) merged: `stock` again
-   lost all 12, and the reference cell gave p95 5.0 (4.5 to 5.5).
+1. **A dedicated room never registered `deathmatch`** (since fixed).
+   `server/game_server.ts` set the cvar's value only, so QuakeC's
+   `cvar("deathmatch")` read 0. On LibreQuake every player spawned on
+   `info_player_start` and they killed each other: in the `stock` cell all 12
+   clients died. Rechecked with `dev` `8f79df9` (#605's spawn selection
+   included) merged: `stock` again lost all 12, and the reference cell gave p95
+   5.0 (4.5 to 5.5).
 2. **`net_fakelag` distorts prediction.** It queues a move above the driver,
    but `CL_SendMove` records `cls.netcon.sendSequence` before the driver
    advances it, so acks map to newer moves. 4 clients, clean:
