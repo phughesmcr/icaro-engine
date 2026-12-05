@@ -1,9 +1,9 @@
 // Web-only developer tool, no Quake equivalent: the netplay harness's own
 // latency, jitter and loss, at the client's WebSocket, below the transport
 // driver (tools/netplay/README.md). A frame is held with the sequence and ack
-// the driver stamped on it, as on a real network, which the engine's
-// net_fakelag cvars, queueing above the driver, don't do. Loss takes only
-// unreliable data frames, as datagram transports would; TCP itself would stall.
+// the driver stamped on it, as on a real network; the engine's net_fakelag
+// cvars queue above the driver. Loss takes only unreliable data frames, as
+// datagram transports would; TCP itself would stall.
 
 import {
   WS_CHANNEL_UNRELIABLE,
