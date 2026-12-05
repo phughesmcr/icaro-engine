@@ -89,7 +89,10 @@ What it refuses, before it touches `dist/`:
   pak of id's or commercial data in the same data folder: the paks under
   `id1/`, `hipnotic/`, `rogue/`, `rerelease/`, `mg1/`, `mg3/`, `dopa/` and
   `ctf/`. Files of Icaro's own paks are allowed. LibreQuake's aren't compared:
-  its licences let a game ship them, with their credits.
+  its licences let a game ship them, with their credits. A `.pak` there
+  that can't be read (cut short, a bad directory, no permission) stops the
+  build, since it couldn't be compared; only a file without a pak's `PACK`
+  header is passed over.
 
 The comparison only sees the data that is on the build machine, and only inside
 paks: loose files in id's or commercial folders (an unpacked `id1/maps/`) aren't
@@ -118,8 +121,9 @@ three. `deno task serve` runs Vite's dev server on the unbundled modules.
 - **No import map.** The source `web/index.html` keeps its import map as the list of
   vendored libraries and their integrity hashes; the Vite plugin strips it, and
   the build fails if the built page still has one.
-- **Workers.** The build fails unless Vite emitted `host_tick_worker` and
-  `bgm_tracker_worklet` assets, and if the page links an asset that isn't in
+- **Workers.** The build fails unless Vite emitted `host_tick_worker`,
+  `bgm_tracker_worklet` and `snd_waterfx_worklet` assets
+  (`CLIENT_WORKER_ASSETS`), and if the page links an asset that isn't in
   `dist/`.
 - **Engine chunk.** `src/app/main.ts` loads the engine (`src/app/engine_start.ts`, with
   three.js) by dynamic `import()` after the intro page. Vite adds no preload for
