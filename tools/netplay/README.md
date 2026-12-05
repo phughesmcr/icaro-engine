@@ -243,4 +243,5 @@ wall time inside the server frame), and per client:
 | `inputs` | with a `probe`: `impulse`, `tap`, `hold` as `sent` and `arrived` (seen in the server's state), and `effects`, seconds to each, -1 if never             |
 
 `scenarios/baseline.js` is the Phase 9 baseline's matrix; its header says how to
-run it and print its tables.
+run it and print its tables. `scenarios/movers.js` measures prediction on a lift
+and at a pair of sliding doors; its header says how to run it.

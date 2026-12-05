@@ -6,7 +6,13 @@ import {
   assertNear,
 } from "./support/assert.js";
 import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../src/core/bspfile.ts";
-import { ca_connected, cl, cls, SIGNONS } from "../src/core/client/client.ts";
+import {
+  ca_connected,
+  cl,
+  cl_entities,
+  cls,
+  SIGNONS,
+} from "../src/core/client/client.ts";
 import { pmove } from "../src/core/client/pmove.ts";
 import {
   PF_FLY,
@@ -27,6 +33,7 @@ import {
   CL_GetOutgoingSequence,
   CL_GetPredictedPlayer,
   CL_InitPrediction,
+  cl_nopred,
   cl_playermoves,
   cl_prederrors,
   cl_predict_players,
@@ -1189,5 +1196,210 @@ Deno.test("a reset or a dead player leaves no view offset", () => {
   corrected(4, () => {
     CL_ResetPrediction();
     assertEquals(cl_simsmooth[1], 0, "reset");
+  });
+});
+
+// A brush entity solid on the low side of a plane across axis: a lift's floor
+// (axis 2) or a door's face (axis 0), at its origin (hull 1: reach further)
+function brushModel(axis, reach) {
+  const hull = (dist) => {
+    const normal = new Float32Array(3);
+    normal[axis] = 1;
+    const out = floorHull(dist);
+    out.clipnodes[0].children = new Int16Array([
+      CONTENTS_EMPTY,
+      CONTENTS_SOLID,
+    ]);
+    out.planes[0] = { type: axis, dist, normal, signbits: 0 };
+    return out;
+  };
+  return { name: "*1", clipbox: true, hulls: [hull(0), hull(reach)] };
+}
+
+/**
+ * One server message in cl_parse.ts's order: its time, the view player's
+ * state, then the packet entities holding brush entity 2 at brush
+ */
+function brushMessage(seq, time, player, brush) {
+  cl.mtime[1] = cl.mtime[0];
+  cl.mtime[0] = time;
+  CL_SetServerState(player, [0, 0, 0], true);
+  CL_SetValidSequence(seq);
+  const pak = CL_GetEntityFrame(seq).packet_entities;
+  pak.num_entities = 1;
+  const state = pak.state(0);
+  state.number = 2;
+  state.modelindex = 1;
+  state.solid = PS_BSP;
+  state.origin.set(brush);
+  // the client frame that reads the message predicts from it
+  CL_PredictMove();
+}
+
+/** Predicts three idle moves of 14 ms, and returns the third's origin */
+function idleThree() {
+  while (CL_GetOutgoingSequence() < 4) {
+    const cmd = idleCmd();
+    cmd.msec = 14;
+    CL_StoreCommand(cmd, -1);
+  }
+  CL_PredictMove();
+  return Array.from(CL_GetFrame(3).playerstate.origin);
+}
+
+/** A client standing on, or beside, a brush entity of model */
+function withBrush(model, world, fn) {
+  init();
+  withClient(() => {
+    cl.worldmodel = world;
+    cl.model_precache[1] = model;
+    cl.stats[0] = 100; // STAT_HEALTH
+    fn();
+  });
+}
+
+// nothing but the brush underfoot
+const pit = {
+  name: "maps/pit.bsp",
+  hulls: [floorHull(-1000), floorHull(-1000)],
+};
+
+// a lift whose top is at its origin; the player rests 24 above it
+const onLift = (z) => [0, 0, z + 24.03125];
+
+for (const [name, speed] of [["rising", 100], ["descending", -400]]) {
+  Deno.test(`a rider is predicted where a ${name} lift will be`, () => {
+    withBrush(brushModel(2, 24), pit, () => {
+      const z = speed * 0.05;
+      brushMessage(1, 1, onLift(0), [0, 0, 0]);
+      brushMessage(2, 1.05, onLift(z), [0, 0, z]);
+      const predicted = idleThree();
+      assertNear(predicted[2], onLift(z + speed * 0.042)[2], 0.1);
+      // each replay starts from the snapshot again
+      assertNear(idleThree()[2], predicted[2], 1e-4);
+      assertNear(pmove.physents[1].origin[2], z, 1e-4);
+    });
+  });
+}
+
+Deno.test("a lift is left where it is until it is seen to move", () => {
+  withBrush(brushModel(2, 24), pit, () => {
+    brushMessage(1, 1, onLift(0), [0, 0, 0]);
+    assertNear(idleThree()[2], onLift(0)[2], 0.1);
+    brushMessage(2, 1.05, onLift(5), [0, 0, 5]);
+    assert(idleThree()[2] > onLift(5)[2] + 1, "moving");
+    brushMessage(3, 1.1, onLift(5), [0, 0, 5]);
+    assertNear(idleThree()[2], onLift(5)[2], 0.1);
+  });
+});
+
+Deno.test("a brush that jumps or comes back after a gap isn't moved on", () => {
+  withBrush(brushModel(2, 24), pit, () => {
+    brushMessage(1, 1, onLift(0), [0, 0, 0]);
+    brushMessage(2, 1.05, onLift(500), [0, 0, 500]);
+    assertNear(idleThree()[2], onLift(500)[2], 0.1);
+    brushMessage(3, 2, onLift(530), [0, 0, 530]);
+    assertNear(idleThree()[2], onLift(530)[2], 0.1);
+  });
+});
+
+Deno.test("a fast lift is moved on 48 units at most", () => {
+  withBrush(brushModel(2, 24), pit, () => {
+    brushMessage(1, 1, onLift(0), [0, 0, 0]);
+    brushMessage(2, 1.05, onLift(20), [0, 0, 20]);
+    // 400 u/s, and 20 moves of 14 ms ahead
+    while (CL_GetOutgoingSequence() < 21) {
+      const cmd = idleCmd();
+      cmd.msec = 14;
+      CL_StoreCommand(cmd, -1);
+    }
+    CL_PredictMove();
+    assertNear(CL_GetFrame(20).playerstate.origin[2], onLift(68)[2], 0.1);
+  });
+});
+
+Deno.test("a closing door is predicted to push the player", () => {
+  // the face is at the brush's x; the player's box reaches 16 to either side
+  withBrush(brushModel(0, 16), worldmodel, () => {
+    const player = [16.03125, 0, 24.03125];
+    brushMessage(1, 1, player, [-10, 0, 0]);
+    brushMessage(2, 1.05, player, [0, 0, 0]);
+    // 200 u/s for 42 ms
+    assertNear(idleThree()[0], player[0] + 8.4, 0.1);
+    assertNear(idleThree()[2], player[2], 0.1);
+  });
+});
+
+/**
+ * Draws the lift's entity, predicts, and checks the floor drawn is the one the
+ * view stands on; returns its height
+ */
+function drawnLift() {
+  const ent = cl_entities[2];
+  ent.model = cl.model_precache[1];
+  ent.origin.fill(0); // where CL_RelinkEntities would have lerped it
+  CL_PredictMove();
+  assertNear(cl_simorg[2] - ent.origin[2], onLift(0)[2], 0.1);
+  return ent.origin[2];
+}
+
+Deno.test("a rider's lift is drawn where the view stands on it", () => {
+  withBrush(brushModel(2, 24), pit, () => {
+    const realtime = host_timing.realtime;
+    const accum = host_timing.host_netaccum;
+    const interval = host_timing.host_netinterval;
+    try {
+      host_timing.realtime = 100;
+      host_timing.host_netinterval = 0;
+      brushMessage(1, 1, onLift(0), [0, 0, 0]);
+      brushMessage(2, 1.05, onLift(5), [0, 0, 5]);
+      // move 0 is the acknowledged one; halfway between the second and third
+      // after it, at 100 u/s from 5
+      for (const senttime of [99, 99, 99, 101]) {
+        const cmd = idleCmd();
+        cmd.msec = 14;
+        CL_StoreCommand(cmd, senttime);
+      }
+      assertNear(drawnLift(), 5 + 100 * 0.035, 0.1);
+
+      // all three moves, and 7 ms of the next
+      for (let seq = 1; seq <= 3; seq++) CL_GetFrame(seq).senttime = 99;
+      host_timing.host_netinterval = 1 / 72;
+      host_timing.host_netaccum = 0.007;
+      assertNear(drawnLift(), 5 + 100 * 0.049, 0.1);
+
+      // not predicting: left where it was linked
+      cl_nopred.value = 1;
+      cl_entities[2].origin.fill(0);
+      CL_PredictMove();
+      assertNear(cl_entities[2].origin[2], 0, 0);
+    } finally {
+      cl_nopred.value = 0;
+      cl_entities[2].model = null;
+      host_timing.realtime = realtime;
+      host_timing.host_netaccum = accum;
+      host_timing.host_netinterval = interval;
+    }
+  });
+});
+
+Deno.test("a lift is drawn with the view against a 20 Hz server", () => {
+  withBrush(brushModel(2, 24), pit, () => {
+    const interval = host_timing.host_netinterval;
+    try {
+      host_timing.host_netinterval = 0;
+      for (let n = 0; n <= 6; n++) {
+        brushMessage(1, 1 + n * 0.05, onLift(5 * n), [0, 0, 5 * n]);
+      }
+      for (let i = 0; i < 3; i++) {
+        const cmd = idleCmd();
+        cmd.msec = 14;
+        CL_StoreCommand(cmd, -1);
+      }
+      assert(drawnLift() > 30, "moved on past the snapshot");
+    } finally {
+      cl_entities[2].model = null;
+      host_timing.host_netinterval = interval;
+    }
   });
 });

@@ -8,21 +8,24 @@ import { Q_atof } from "../common.ts";
 import { Cvar_RegisterVariable, cvar_t } from "../cvar.ts";
 import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "../cmd.ts";
 import {
+  MAX_PHYSENTS,
   movevars,
   player_maxs,
   player_mins,
   PlayerMove,
   PM_GetOnGround,
   PM_GetWaterType,
+  PM_HullPointContents,
   PM_MOVETYPE_FLY,
   PM_MOVETYPE_NOCLIP,
   PM_MOVETYPE_WALK,
   PM_NQ_CheckGround,
+  PM_PlayerMove,
   pmove,
   Pmove_Init,
 } from "./pmove.ts";
 import type { pm_usercmd_t } from "./pmove.ts";
-import { CONTENTS_EMPTY } from "../bspfile.ts";
+import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../bspfile.ts";
 import { cl, cl_entities, packet_entities_t } from "./client.ts";
 import { STAT_HEALTH } from "../engine_defs.ts";
 import {
@@ -178,6 +181,8 @@ export class player_state_t {
   declare movedir: Float32Array;
   declare teleporttime: number;
   declare punchangle: Float32Array;
+  /** msec past the snapshot's server time, which places moving brushes */
+  declare movertime: number;
 
   constructor() {
     this.origin = new Float32Array(3);
@@ -194,6 +199,7 @@ export class player_state_t {
     this.movedir = new Float32Array(3);
     this.teleporttime = 0; // seconds of ent->v.teleport_time left
     this.punchangle = new Float32Array(3);
+    this.movertime = 0;
   }
 
   copyFrom(other: player_state_t) {
@@ -210,6 +216,7 @@ export class player_state_t {
     VectorCopy(other.movedir, this.movedir);
     this.teleporttime = other.teleporttime;
     VectorCopy(other.punchangle, this.punchangle);
+    this.movertime = other.movertime;
   }
 
   clear() {
@@ -226,6 +233,7 @@ export class player_state_t {
     this.movedir.fill(0);
     this.teleporttime = 0;
     this.punchangle.fill(0);
+    this.movertime = 0;
   }
 }
 
@@ -395,6 +403,7 @@ export function CL_GetIncomingSequence() {
  * Set to 0 to invalidate (e.g., on error or disconnect).
  */
 export function CL_SetValidSequence(seq: number) {
+  _valid_time = cl.mtime[0];
   validsequence = seq;
 }
 
@@ -883,6 +892,234 @@ function CL_PlayerSnaps(pplayer: predicted_player_t, origin: Vec3Read) {
     Math.abs(origin[0] - pplayer.state_origin[0]) > 100 ||
     Math.abs(origin[1] - pplayer.state_origin[1]) > 100 ||
     Math.abs(origin[2] - pplayer.state_origin[2]) > 100;
+}
+
+// Moving brush entities (lifts, doors, trains). Not in QW, whose
+// CL_SetSolidEntities leaves every one at its snapshot origin, so a replay
+// that runs past the snapshot is off by the brush's travel in that time. Here
+// the last two snapshots give each one a velocity, and the replay moves it on
+// as the NQ server does (WinQuake sv_phys.c): the player moves first, then
+// the pusher, which takes along a rider or whatever it moves into
+// (SV_PushMove). Turning brushes (SV_PushRotate) are not predicted.
+
+// Server time of the packet entities in validsequence: CL_SetServerState runs
+// on svc_playerinfo, before they are parsed
+let _valid_time = 0;
+
+// A snapshot further than this from the last one says nothing about velocity
+const MOVER_MAX_GAP = 0.5;
+// sv_maxvelocity's default: faster than this is a teleport, not a move
+const MOVER_MAX_SPEED = 2000;
+// How far past the snapshot a brush is moved on, in time and in units. A lift
+// that stops is overshot by up to this travel, which has to stay within what
+// the view smooths (SMOOTH_SNAP)
+const MOVER_MAX_MSEC = 500;
+const MOVER_MAX_TRAVEL = 48;
+
+// The brush entities of the last two snapshots, in entity number order, and
+// the newer one's velocities (Golden Rule #4)
+const _brush_num = [
+  new Int32Array(MAX_PHYSENTS),
+  new Int32Array(MAX_PHYSENTS),
+];
+const _brush_origin = [
+  new Float32Array(3 * MAX_PHYSENTS),
+  new Float32Array(3 * MAX_PHYSENTS),
+];
+const _brush_velocity = new Float32Array(3 * MAX_PHYSENTS);
+const _brush_count = [0, 0];
+let _brush_flip = 0; // which holds the newer one
+let _brush_time = -1; // its server time
+
+// The physents in motion during CL_PredictMove, and their snapshot origins
+const _mover_physent = new Int32Array(MAX_PHYSENTS);
+const _mover_brush = new Int32Array(MAX_PHYSENTS);
+const _mover_base = new Float32Array(3 * MAX_PHYSENTS);
+const _mover_limit = new Float64Array(MAX_PHYSENTS); // msec it is moved on
+let _mover_count = 0;
+const _mover_point = new Float32Array(3);
+
+function CL_ResetMovers() {
+  _brush_count[0] = 0;
+  _brush_count[1] = 0;
+  _brush_time = -1;
+  _mover_count = 0;
+}
+
+/** Takes each brush entity's velocity from the snapshot at server time time */
+function CL_TrackMovers(time: number) {
+  const delta = time - _brush_time;
+  if (delta === 0) {
+    return;
+  }
+  const usable = _brush_time >= 0 && delta > 0 && delta <= MOVER_MAX_GAP;
+  _brush_time = time;
+
+  const last = _brush_flip;
+  _brush_flip ^= 1;
+  const num = _brush_num[_brush_flip];
+  const origin = _brush_origin[_brush_flip];
+  let count = 0;
+  let old = 0;
+
+  const eframe = entity_frames[validsequence & UPDATE_MASK];
+  const pak = eframe.packet_entities;
+  const total = validsequence === 0 || eframe.invalid ? 0 : pak.num_entities;
+  for (let i = 0; i < total && count < MAX_PHYSENTS; i++) {
+    const state = pak.entities[i];
+    if ((state.solid & PS_BSP) === 0) {
+      continue;
+    }
+
+    while (old < _brush_count[last] && _brush_num[last][old] < state.number) {
+      old++;
+    }
+    const known = usable && old < _brush_count[last] &&
+      _brush_num[last][old] === state.number;
+    let speed = 0;
+    for (let j = 0; j < 3; j++) {
+      const at = 3 * count + j;
+      origin[at] = state.origin[j];
+      _brush_velocity[at] = known ?
+        (origin[at] - _brush_origin[last][3 * old + j]) / delta :
+        0;
+      speed = Math.max(speed, Math.abs(_brush_velocity[at]));
+    }
+    if (speed > MOVER_MAX_SPEED) {
+      _brush_velocity.fill(0, 3 * count, 3 * count + 3);
+    }
+    num[count++] = state.number;
+  }
+  _brush_count[_brush_flip] = count;
+}
+
+/** Lists the physents in motion, after CL_SetupPMove built them */
+function CL_FindMovers() {
+  _mover_count = 0;
+  const num = _brush_num[_brush_flip];
+  const count = _brush_count[_brush_flip];
+  for (let i = 1; i < pmove.numphysent; i++) {
+    const pent = pmove.physents[i];
+    if (pent.model === null) {
+      continue;
+    }
+    let brush = 0;
+    while (brush < count && num[brush] !== pent.info) {
+      brush++;
+    }
+    if (brush === count) {
+      continue;
+    }
+    const at = 3 * brush;
+    const x = _brush_velocity[at];
+    const y = _brush_velocity[at + 1];
+    const z = _brush_velocity[at + 2];
+    const speed = Math.sqrt(x * x + y * y + z * z);
+    if (speed === 0) {
+      continue;
+    }
+    _mover_limit[_mover_count] = Math.min(
+      MOVER_MAX_MSEC,
+      MOVER_MAX_TRAVEL / speed * 1000,
+    );
+    _mover_physent[_mover_count] = i;
+    _mover_brush[_mover_count] = brush;
+    for (let j = 0; j < 3; j++) {
+      _mover_base[3 * _mover_count + j] = pent.origin[j];
+    }
+    _mover_count++;
+  }
+}
+
+/** Puts moving brush i where it is msec past the snapshot */
+function CL_PlaceMover(i: number, msec: number) {
+  const origin = pmove.physents[_mover_physent[i]].origin;
+  const brush = 3 * _mover_brush[i];
+  const seconds = Math.min(msec, _mover_limit[i]) / 1000;
+  for (let j = 0; j < 3; j++) {
+    origin[j] = _mover_base[3 * i + j] + _brush_velocity[brush + j] * seconds;
+  }
+}
+
+function CL_PlaceMovers(msec: number) {
+  for (let i = 0; i < _mover_count; i++) {
+    CL_PlaceMover(i, msec);
+  }
+}
+
+/**
+ * Draws the first count moving brushes msec past the snapshot, the time of the
+ * view, so a rider stays on the floor it was predicted on. CL_RelinkEntities,
+ * which runs first, has lerped them between the last two snapshots.
+ */
+function CL_DrawMovers(count: number, msec: number) {
+  for (let i = 0; i < count; i++) {
+    const pent = pmove.physents[_mover_physent[i]];
+    const ent = cl_entities[pent.info];
+    if (ent.model !== pent.model) {
+      continue; // not drawn this frame
+    }
+    CL_PlaceMover(i, msec);
+    VectorCopy(pent.origin, ent.origin);
+    CL_PlaceMover(i, 0);
+  }
+}
+
+/**
+ * After the player's move, from msec to msec past the snapshot: each brush
+ * moves on, taking the player along if they stand on it or it moves into them.
+ * Anything else stops the player where it is (SV_PushMove would reverse the
+ * brush instead, which the next snapshot shows).
+ */
+function CL_RunMovers(from: number, to: number) {
+  for (let i = 0; i < _mover_count; i++) {
+    const travel = (Math.min(to, _mover_limit[i]) -
+      Math.min(from, _mover_limit[i])) / 1000;
+    if (travel <= 0) {
+      continue;
+    }
+
+    const index = _mover_physent[i];
+    // The ground a unit down, not pmove's onground: a step too short for
+    // gravity to reach the floor again leaves that unset
+    let carried = false;
+    if (pmove.velocity[2] <= 180) {
+      VectorCopy(pmove.origin, _mover_point);
+      _mover_point[2] -= 1;
+      const trace = PM_PlayerMove(pmove.origin, _mover_point);
+      carried = trace.ent === index && trace.plane.normal[2] >= 0.7;
+    }
+
+    CL_PlaceMover(i, to);
+    const pent = pmove.physents[index];
+    if (!carried) {
+      const hull = pent.model!.hulls[1];
+      VectorSubtract(pmove.origin, pent.origin, _mover_point);
+      if (
+        PM_HullPointContents(hull, hull.firstclipnode, _mover_point) !==
+          CONTENTS_SOLID
+      ) {
+        continue;
+      }
+    }
+
+    // SV_PushEntity: the move is traced without the pusher, so a player on
+    // its very surface still goes with it
+    const brush = 3 * _mover_brush[i];
+    for (let j = 0; j < 3; j++) {
+      _mover_point[j] = pmove.origin[j] + _brush_velocity[brush + j] * travel;
+    }
+    const end = --pmove.numphysent;
+    pmove.physents[index] = pmove.physents[end];
+    pmove.physents[end] = pent;
+    const trace = PM_PlayerMove(pmove.origin, _mover_point);
+    pmove.physents[end] = pmove.physents[index];
+    pmove.physents[index] = pent;
+    pmove.numphysent++;
+    if (!trace.allsolid) {
+      VectorCopy(trace.endpos, pmove.origin);
+    }
+  }
 }
 
 /**
@@ -1451,7 +1688,18 @@ function CL_PredictUsercmdStep(
   pmove.cmd.upmove = cmd.upmove;
   pmove.cmd.buttons = cmd.buttons;
 
+  const start = from.movertime;
+  to.movertime = start + msec;
+  const movers = _mover_count > 0 && spectator !== true;
+  if (movers) {
+    CL_PlaceMovers(start);
+  }
+
   PlayerMove();
+
+  if (movers) {
+    CL_RunMovers(start, start + msec);
+  }
 
   to.waterjumptime = pmove.waterjumptime;
   VectorCopy(pmove.origin, to.origin);
@@ -1836,6 +2084,8 @@ export function CL_PredictMove() {
   // Set up pmove for collision: world and brush entities, then the
   // other players, which are dropped again afterwards (QW oldphysent)
   CL_SetupPMove();
+  CL_TrackMovers(_valid_time);
+  CL_FindMovers();
   const oldphysent = pmove.numphysent;
   CL_SetSolidPlayers(cl.viewentity - 1);
 
@@ -1978,6 +2228,9 @@ export function CL_PredictMove() {
     partial = true;
   }
 
+  const movers = _mover_count;
+  CL_PlaceMovers(0);
+  _mover_count = 0;
   pmove.numphysent = oldphysent;
   _cl_predmovetype = PM_MOVETYPE_WALK;
 
@@ -1996,6 +2249,7 @@ export function CL_PredictMove() {
         CL_RecordView(VIEW_LERP, newest, 1, _partialstate.origin);
       }
     }
+    CL_DrawMovers(movers, _partialstate.movertime);
     VectorCopy(_partialstate.velocity, cl_simvel);
     VectorCopy(_partialstate.origin, cl_simorg);
     cl_state.cl_simonground = _partialstate.onground ? 0 : -1;
@@ -2009,6 +2263,7 @@ export function CL_PredictMove() {
     if (to === null) {
       CL_RecordView(VIEW_LERP, newest, 1, cl_simorg);
     }
+    CL_DrawMovers(movers, 0);
     return;
   }
 
@@ -2028,6 +2283,7 @@ export function CL_PredictMove() {
       Math.abs(lastFrom.playerstate.origin[i] - to.playerstate.origin[i]) > 128
     ) {
       // Teleported, so don't lerp
+      CL_DrawMovers(movers, to.playerstate.movertime);
       VectorCopy(to.playerstate.velocity, cl_simvel);
       VectorCopy(to.playerstate.origin, cl_simorg);
       cl_state.cl_simonground = to.playerstate.onground ? 0 : -1;
@@ -2036,6 +2292,9 @@ export function CL_PredictMove() {
       return;
     }
   }
+
+  const start = lastFrom.playerstate.movertime;
+  CL_DrawMovers(movers, start + f * (to.playerstate.movertime - start));
 
   // Interpolate position and velocity
   for (let i = 0; i < 3; i++) {
@@ -2073,6 +2332,7 @@ export function CL_SetServerState(
   VectorCopy(cl.punchangle, frame.playerstate.punchangle);
   has_server_state = true;
   _view_snapshot = true;
+  frame.playerstate.movertime = 0;
   CL_TrackServerFrame(cl.mtime[0]);
 }
 
@@ -2089,6 +2349,7 @@ export function CL_InitPrediction() {
 
 /** Called on level change or disconnect */
 export function CL_ResetPrediction() {
+  CL_ResetMovers();
   outgoing_sequence = 0;
   incoming_sequence = 0;
   validsequence = 0;
