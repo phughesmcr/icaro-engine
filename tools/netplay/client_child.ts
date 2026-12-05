@@ -97,6 +97,10 @@ export interface netplay_client_result_t {
   predictionError: netplay_summary_t;
   /** Every prediction error behind predictionError, for pooling */
   errors: number[];
+  /** How far a correction moved the drawn view, per predicted frame */
+  viewCorrection: netplay_summary_t;
+  /** Every frame's value behind viewCorrection, for pooling */
+  corrections: number[];
   /**
    * The client's own round trip estimate at the window's end, ms, from the
    * transport acks (CL_CalcPing); -1 without one
@@ -207,7 +211,8 @@ async function measure(
 ): Promise<netplay_client_result_t> {
   const errors: number[] = [];
   const steps: number[] = [];
-  const dropped = { errors: 0, moves: 0 };
+  const corrections: number[] = [];
+  const dropped = { errors: 0, moves: 0, corrections: 0 };
   let max_gap = 0;
   let travelled = 0;
   let last_origin: number[] | null = null;
@@ -218,6 +223,10 @@ async function measure(
     cursor = records.next;
     dropped.errors += records.dropped.errors;
     dropped.moves += records.dropped.moves;
+    dropped.corrections += records.dropped.corrections;
+    for (const record of records.corrections) {
+      corrections.push(record.distance);
+    }
     for (const record of records.errors) {
       errors.push(record.error);
       if (last_origin !== null) {
@@ -299,6 +308,8 @@ async function measure(
     seconds,
     predictionError: summary(errors, dropped.errors),
     errors: errors.map((e) => Math.round(e * 1000) / 1000),
+    viewCorrection: summary(corrections, dropped.corrections),
+    corrections: corrections.map((c) => Math.round(c * 1000) / 1000),
     ping: CL_CalcPing(),
     frames,
     drawn: drawn_steps(samples.filter(Boolean), config.ticrate),

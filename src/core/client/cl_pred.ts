@@ -2,7 +2,7 @@
 // Client-side prediction for smooth movement with low server tick rates
 
 import { SERVER_OK } from "../../platform/trust.ts";
-import { VectorCopy } from "../mathlib.ts";
+import { VectorCopy, VectorSubtract } from "../mathlib.ts";
 import type { Vec3Read } from "../mathlib.ts";
 import { Q_atof } from "../common.ts";
 import { Cvar_RegisterVariable, cvar_t } from "../cvar.ts";
@@ -322,6 +322,12 @@ export const cl_prederrors = new netmetric_ring_t(1024, 8);
  * distance between the server origins]
  */
 export const cl_playermoves = new netmetric_ring_t(4096, 5);
+
+/**
+ * Per predicted frame: [realtime, how far a correction moved the drawn view,
+ * beyond the player's own movement]
+ */
+export const cl_viewcorrections = new netmetric_ring_t(1024, 2);
 
 // The command CL_PredictMove last predicted into each frame's playerstate
 const _predicted_sequence = new Int32Array(UPDATE_BACKUP).fill(-1);
@@ -1533,6 +1539,124 @@ function CL_PredictStepView(count: number, time: number, rest: pm_usercmd_t) {
   _partialstate.copyFrom(state);
 }
 
+// What the last frame's view showed, so that a replay from a newer snapshot
+// can predict the same instant again: the difference is the correction
+const VIEW_NONE = 0; // nothing to compare
+const VIEW_LERP = 1; // fraction _view_param of the way into command _view_seq
+const VIEW_PARTIAL = 2; // _view_param msec past command _view_seq
+const VIEW_STEP = 3; // server frames, _view_param msec past _view_seq's end
+let _view_mode = VIEW_NONE;
+let _view_seq = 0;
+let _view_param = 0;
+const _view_origin = new Float32Array(3);
+// The command VIEW_PARTIAL and VIEW_STEP ran past the stored ones (Golden
+// Rule #4)
+const _view_cmd = {
+  msec: 0,
+  angles: new Float32Array(3),
+  forwardmove: 0,
+  sidemove: 0,
+  upmove: 0,
+  buttons: 0,
+};
+let _view_snapshot = false; // a server state arrived since that view
+const _view_moved = new Float32Array(3);
+const _view_states = [new player_state_t(), new player_state_t()];
+
+function CL_RecordView(
+  mode: number,
+  seq: number,
+  param: number,
+  origin: Vec3Read,
+  cmd: pm_usercmd_t | null = null,
+) {
+  _view_mode = mode;
+  _view_seq = seq;
+  _view_param = param;
+  VectorCopy(origin, _view_origin);
+  if (cmd !== null) {
+    _view_cmd.msec = cmd.msec;
+    VectorCopy(cmd.angles, _view_cmd.angles);
+    _view_cmd.forwardmove = cmd.forwardmove;
+    _view_cmd.sidemove = cmd.sidemove;
+    _view_cmd.upmove = cmd.upmove;
+    _view_cmd.buttons = cmd.buttons;
+  }
+}
+
+/**
+ * The state of command seq under this frame's replay, which reached command
+ * last: seq is run on from there if the replay stopped short of it
+ */
+function CL_ViewState(seq: number, last: number): player_state_t {
+  let state = frames[Math.min(seq, last) & UPDATE_MASK].playerstate;
+  for (let s = last + 1; s <= seq; s++) {
+    const to = _view_states[s & 1];
+    CL_PredictUsercmd(state, to, frames[s & UPDATE_MASK].cmd, false);
+    state = to;
+  }
+  return state;
+}
+
+/**
+ * Into _view_moved: where this frame's replay puts the instant the last view
+ * showed, less where that view was. Zero without a newer server state.
+ */
+function CL_ViewMoved(last: number, step: number) {
+  _view_moved.fill(0);
+  const snapshot = _view_snapshot;
+  _view_snapshot = false;
+  const seq = _view_seq;
+  if (
+    !snapshot || _view_mode === VIEW_NONE ||
+    (_view_mode === VIEW_STEP) !== (step > 0) ||
+    seq < incoming_sequence || seq >= outgoing_sequence
+  ) {
+    return;
+  }
+
+  if (_view_mode === VIEW_STEP) {
+    let elapsed = 0;
+    for (let s = incoming_sequence + 1; s <= seq; s++) {
+      elapsed += frames[s & UPDATE_MASK].cmd.msec;
+    }
+    CL_PredictStepView(
+      seq - incoming_sequence,
+      elapsed + _view_param - _step_phase,
+      _view_cmd,
+    );
+    VectorSubtract(_partialstate.origin, _view_origin, _view_moved);
+    return;
+  }
+
+  const state = CL_ViewState(seq, last);
+  if (_view_mode === VIEW_PARTIAL) {
+    const to = _view_states[(seq + 1) & 1];
+    CL_PredictUsercmd(state, to, _view_cmd, false);
+    VectorSubtract(to.origin, _view_origin, _view_moved);
+  } else if (seq === incoming_sequence) {
+    VectorSubtract(state.origin, _view_origin, _view_moved);
+  } else {
+    const from = frames[(seq - 1) & UPDATE_MASK].playerstate.origin;
+    for (let i = 0; i < 3; i++) {
+      _view_moved[i] = from[i] + _view_param * (state.origin[i] - from[i]) -
+        _view_origin[i];
+    }
+  }
+}
+
+/** Takes the frame's correction, and records how far the view moved for it */
+function CL_CorrectView(last: number, step: number) {
+  CL_ViewMoved(last, step);
+  const at = cl_viewcorrections.next();
+  cl_viewcorrections.data[at] = host_timing.realtime;
+  cl_viewcorrections.data[at + 1] = Math.hypot(
+    _view_moved[0],
+    _view_moved[1],
+    _view_moved[2],
+  );
+}
+
 /**
  * Main prediction function - called each frame to predict local player position
  */
@@ -1554,6 +1678,7 @@ export function CL_PredictMove() {
   }
 
   if (cl.intermission !== 0) {
+    _view_mode = VIEW_NONE;
     return;
   }
 
@@ -1564,6 +1689,7 @@ export function CL_PredictMove() {
 
   // Check if we have valid frames to predict from
   if (outgoing_sequence - incoming_sequence >= UPDATE_BACKUP - 1) {
+    _view_mode = VIEW_NONE;
     return;
   }
 
@@ -1584,6 +1710,7 @@ export function CL_PredictMove() {
     VectorCopy(from.playerstate.origin, cl_simorg);
     cl_state.cl_simonground = from.playerstate.onground ? 0 : -1;
     cl_state.cl_prediction_active = true;
+    _view_mode = VIEW_NONE;
     return;
   }
 
@@ -1653,16 +1780,26 @@ export function CL_PredictMove() {
     lastFrom = to;
   }
 
+  // Before the view below, which shares the scratch state
+  const newest = to !== null ? to.sequence : incoming_sequence;
+  if (i !== UPDATE_BACKUP - 1) {
+    CL_CorrectView(newest, step);
+  } else {
+    _view_mode = VIEW_NONE;
+  }
+
   // Between isolated ticks, run on from the newest command. If the server
   // has acknowledged it already (no command to predict), from the
   // acknowledged state, whose command is the newest.
   let partial = false;
+  let partialMsec = 0;
   if (host_timing.host_netinterval > 0 && i !== UPDATE_BACKUP - 1) {
     const last = to !== null ? to : from;
     // sequence is -1 in a slot no command has used (after a reset)
     if (last.sequence >= 0 && last.sequence === outgoing_sequence - 1) {
       if (step === 0) {
         CL_PredictPartialMove(last);
+        partialMsec = Math.max(0, host_timing.host_netaccum * 1000);
       }
       partial = true;
     }
@@ -1679,10 +1816,14 @@ export function CL_PredictMove() {
     } else if (last.senttime > cl_predtime) {
       time -= (last.senttime - cl_predtime) * 1000;
     }
-    CL_PredictStepView(
-      to !== null ? to.sequence - incoming_sequence : 0,
-      time,
-      partial ? CL_PartialCmd(last, 0) : last.cmd,
+    const rest = partial ? CL_PartialCmd(last, 0) : last.cmd;
+    CL_PredictStepView(newest - incoming_sequence, time, rest);
+    CL_RecordView(
+      VIEW_STEP,
+      newest,
+      time + _step_phase - elapsed,
+      _partialstate.origin,
+      rest,
     );
     partial = true;
   }
@@ -1691,6 +1832,20 @@ export function CL_PredictMove() {
   _cl_predmovetype = PM_MOVETYPE_WALK;
 
   if (partial) {
+    if (step === 0) {
+      // no time to predict leaves _partialcmd stale: the command's own state
+      if (partialMsec > 0) {
+        CL_RecordView(
+          VIEW_PARTIAL,
+          newest,
+          partialMsec,
+          _partialstate.origin,
+          _partialcmd,
+        );
+      } else {
+        CL_RecordView(VIEW_LERP, newest, 1, _partialstate.origin);
+      }
+    }
     VectorCopy(_partialstate.velocity, cl_simvel);
     VectorCopy(_partialstate.origin, cl_simorg);
     cl_state.cl_simonground = _partialstate.onground ? 0 : -1;
@@ -1700,6 +1855,10 @@ export function CL_PredictMove() {
 
   // net hasn't delivered packets in a long time...
   if (i === UPDATE_BACKUP - 1 || to == null) {
+    // every command acknowledged: the view stays on the server's state
+    if (to === null) {
+      CL_RecordView(VIEW_LERP, newest, 1, cl_simorg);
+    }
     return;
   }
 
@@ -1723,6 +1882,7 @@ export function CL_PredictMove() {
       VectorCopy(to.playerstate.origin, cl_simorg);
       cl_state.cl_simonground = to.playerstate.onground ? 0 : -1;
       cl_state.cl_prediction_active = true;
+      _view_mode = VIEW_NONE;
       return;
     }
   }
@@ -1734,6 +1894,8 @@ export function CL_PredictMove() {
     cl_simvel[i] = lastFrom.playerstate.velocity[i] +
       f * (to.playerstate.velocity[i] - lastFrom.playerstate.velocity[i]);
   }
+
+  CL_RecordView(VIEW_LERP, newest, f, cl_simorg);
 
   // Set predicted onground state (use the latest predicted frame)
   cl_state.cl_simonground = to.playerstate.onground ? 0 : -1;
@@ -1759,6 +1921,7 @@ export function CL_SetServerState(
   frame.playerstate.teleporttime = _cl_serverteleport;
   VectorCopy(cl.punchangle, frame.playerstate.punchangle);
   has_server_state = true;
+  _view_snapshot = true;
   CL_TrackServerFrame(cl.mtime[0]);
 }
 
@@ -1793,6 +1956,8 @@ export function CL_ResetPrediction() {
   _step_msec = 0;
   _step_phase = 0;
   _step_acked = 0;
+  _view_mode = VIEW_NONE;
+  _view_snapshot = false;
 
   // sequences restart; the metric rings keep their records
   _predicted_sequence.fill(-1);

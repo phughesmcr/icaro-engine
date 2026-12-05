@@ -375,6 +375,11 @@ function summarize(records) {
   const errors = clients.flatMap((c) => c.errors).sort((a, b) => a - b);
   const over = (limit) =>
     100 * errors.filter((e) => e > limit).length / (errors.length || 1);
+  const corrections = clients.flatMap((c) => c.corrections ?? [])
+    .sort((a, b) => a - b);
+  const snapped = (limit) =>
+    100 * corrections.filter((d) => d > limit).length /
+    (corrections.length || 1);
   const perRun = (pick) =>
     runs.map((r) => {
       const ok = r.clients.filter(counts);
@@ -423,6 +428,12 @@ function summarize(records) {
     over4: over(4),
     over16: over(16),
     travelled: mean(clients.map((c) => c.travelled)),
+    snapFrames: corrections.length,
+    snapP95: rank(corrections, 0.95),
+    snapP99: rank(corrections, 0.99),
+    snapMax: rank(corrections, 1),
+    snapOver1: snapped(1),
+    snapOver4: snapped(4),
     stepP50: mean(seen.map((c) => c.remoteSteps.p50)),
     seen: seen.length,
     frames: sum(drawn("extrapolated", "count")),
@@ -635,6 +646,20 @@ async function report(path) {
       fix(c.max),
       fix(c.over1, 0),
       fix(c.over4),
+    ]),
+  );
+
+  table(
+    "View correction per frame",
+    [...head, "frames", "p95", "p99", "max", ">1 %", ">4 %"],
+    moves.map((c) => [
+      ...key(c),
+      c.snapFrames,
+      fix(c.snapP95, 2),
+      fix(c.snapP99, 2),
+      fix(c.snapMax),
+      fix(c.snapOver1),
+      fix(c.snapOver4, 2),
     ]),
   );
 

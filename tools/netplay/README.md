@@ -155,6 +155,7 @@ Each run description gives
 | `profile`, `seed` | what it ran with                                                                                           |
 | `seconds`         | the window's actual length                                                                                 |
 | `predictionError` | `count`, `mean`, `p50`, `p95`, `max` (Quake units) per acknowledged move, and `dropped` records            |
+| `viewCorrection`  | per predicted frame, how far a correction moved the drawn view beyond the player's own movement, same fields|
 | `remoteSteps`     | the same for how far each other player moved between snapshots, with `maxGap` in snapshots                 |
 | `travelled`       | the path through the server's origins for this player: whether the script moved it                         |
 | `health`          | health at the end of the window                                                                            |
@@ -228,6 +229,7 @@ wall time inside the server frame), and per client:
 | field    | what                                                                                                                                                  |
 | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `errors` | every prediction error behind `predictionError`                                                                                                       |
+| `corrections` | every frame's value behind `viewCorrection`                                                                                                           |
 | `ping`   | the client's own round trip estimate, ms (`CL_CalcPing`)                                                                                              |
 | `frames` | client frames in the window                                                                                                                           |
 | `drawn`  | units another moving player moved on screen per frame: `extrapolated` (as drawn, whatever `cl_predict_players` selects) and `interpolated` (worked out: one server frame behind), `metrics.ts` |
