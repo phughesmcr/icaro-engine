@@ -69,9 +69,11 @@ deadline included) and S8 notes at `409254d`, and the S1 note since #348 at
   addresses as `hidden`. Neither is NetQuake's behaviour. Deno tests only: no
   live room or browser check, and no mod that forces team colours back with
   `stuffcmd color` was tried.
-- S5: partly done (#302, #297). TURN credentials last 3 hours, not the 1 or less
-  recommended, and a live host gets fresh ones for new connections. In-band ICE
-  restart and the other recommendations aren't done. An allowlisting lobby
+- S5: addressed (#302, #297, #618). TURN credentials last 1 hour; a joiner
+  renews them and restarts ICE over the data channel, and a host answers with
+  its newest. One credential per session, a Turnstile token on repeated joins
+  and usage alerts aren't done; real expiry, a real relay and a real
+  `restartIce` weren't tried. An allowlisting lobby
   refuses an upgrade with no `Origin`, which can still be forged. Real expiry
   wasn't tried.
 - S6: addressed in part (#609). Both browser-room lobbies refuse a public room

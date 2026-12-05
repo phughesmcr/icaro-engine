@@ -19,8 +19,10 @@ browsers. At `dev` `eac77a1` (2026-11-28): a room keeps running while its host's
 tab is hidden (#304; measured in desktop Chrome only, see "Hidden host"); guests
 can't `kick` or `pause`, their cheats need the host's `sv_guestcheats 1`, and
 their chat and name changes are limited (#294; not tried in a live room at that
-revision); TURN credentials last 3 hours, and a live host gets fresh ones for
-new connections (#302; tested with fakes); the Cloudflare lobby refuses an
+revision); TURN credentials last 1 hour, a live host gets fresh ones for new
+connections (#302), and a joiner renews its own and restarts ICE over the data
+channel (#618; tested with fakes only, and the lobby needs a redeploy, the
+client first or with it); the Cloudflare lobby refuses an
 upgrade with no `Origin`, and the client checks a join link's `?server=` and the
 world model's path the host sends (#297); and a host no longer reads a null
 `usercmd` as a guest joins (#307; it froze a room once in a live two-player
