@@ -60,7 +60,7 @@ cells and `--only=<regex>` for some of them.
 ### G1, input edges: confirmed
 
 Share that took effect on the server, over all `lqdm7` cells (2, 4 and 8
-clients, lag 0 to 200):
+clients, lag 0 to 200; the loss-only and 72 Hz rows are 4 clients only):
 
 | room  | profile   | impulse            | jump tap, one frame | jump held 100 ms |
 | ----- | --------- | ------------------ | ------------------- | ---------------- |
@@ -71,7 +71,9 @@ clients, lag 0 to 200):
 | 72 Hz | loss only | 359/384 (93 %)     | 186/192 (97 %)      | 192/192          |
 
 At 20 Hz about seven impulses in ten never happen, with no loss at all. A faster
-room hides most of it but not all: a few still vanish at 72 Hz without loss.
+room hides most of it. At 72 Hz without loss all arrive at lag 0, and a few
+vanish once the delay line is in use (94/96 at lags 50 to 200), which may be the
+harness bunching moves rather than the room.
 
 ### G2, server and client step differently: confirmed
 
@@ -103,12 +105,14 @@ p95 in units, at 20 Hz. Even motion would be about 4.4.
 | bad, 50 to 200  | 18.0 to 21.1 | 71 to 74 %        | 5.7 to 6.9  | 4 to 6 %          |
 
 The design note says remote players are extrapolated as in QW. Above a short
-round trip they are not: `CL_SetPlayerInfo` stamps `msgtime` from the time the
+round trip they are not. Found by reading, and consistent with the table rather than
+instrumented: `CL_SetPlayerInfo` stamps `msgtime` from the time the
 snapshot **arrived** (`cl_pred.ts`, `host_timing.realtime - msec`), while QW's
 `CL_ParsePlayerinfo` (`cl_ents.c`) stamps `state_time` from `parsecounttime`,
-the time the acknowledged command was **sent**. `CL_SetUpPlayerPrediction` then
-subtracts the latency a second time, the prediction time comes out negative and
-the player stays where the last snapshot put it. At lag 50 and up, 71 % of
+the time the acknowledged command was **sent**. `CL_SetUpPlayerPrediction`, as
+in QW, takes the latency off the current time. QW's stamp is as far back, so the
+two cancel; an arrival stamp isn't, so the interval to predict comes out
+negative and the player stays where the last snapshot put it. At lag 50 and up, 71 % of
 frames are still: one jump every 3.5 frames. 9.9 should settle this deviation,
 whether it interpolates (decision 6) or not. Found here, not changed.
 
@@ -125,8 +129,9 @@ whether it interpolates (decision 6) or not. Found here, not changed.
 | 72 Hz | jitter only | 4.9 to 5.0 | 12 %              |
 | 72 Hz | loss only   | 0.8 to 1.2 | 1.6 to 2.9 %      |
 
-Jitter, not loss or latency, is what breaks prediction: about one 13.9 ms move
-of travel. That fits a replay that starts from a guessed move, but jitter also
+Latency alone costs little. At 72 Hz, jitter is what breaks prediction, by
+about one 13.9 ms move of travel, and loss costs far less. At 20 Hz, on top of
+G2's error, loss alone raises it nearly as much as jitter does. That fits a replay that starts from a guessed move, but jitter also
 bunches moves on the server, which keeps only the newest (G1), and the harness
 does not separate the two. The view snap was not measured.
 
@@ -180,11 +185,12 @@ today's run-to-run range. Rerun the same cells before and after on one machine.
 | step | cells | today | done when |
 | ---- | ----- | ----- | --------- |
 | 9.8  | `input`, 20 Hz, clean, 2/4/8 clients, every lag | impulse 29 %, tap 25 % | every impulse, tap and held jump arrives (100 %) |
-| 9.8  | `input`, 20 Hz, loss only | impulse 31 %, tap 21 % | impulse and tap at least 90 % (today's 72 Hz room reaches 93 and 97 %) |
+| 9.8  | `input`, 20 Hz, loss only | impulse 31 %, tap 21 % | impulse and tap at least 85 %, pooled over the lags (today's 72 Hz room: 93 and 97 %, its worst cell 90 %) |
 | 9.9  | `move`, 20 Hz, clean, every lag | per-frame step p95 13 to 18, up to 72 % of frames still | p95 at most 7 units per client frame, at most 5 % still |
 | 9.9  | the same, bad | 14 to 21, up to 74 % still | p95 at most 8, at most 10 % still |
 | 9.10 | `move`, 20 Hz, clean, lag 100, 2/4/8 | error p95 4.9 to 5.1 | p95 at most 1.5 units |
-| 9.11 | `move`, 72 Hz (apart from G2), jitter only and bad, lag 100 | p95 5.0 to 5.3, 12 to 15 % of acks over 4 units | p95 at most 1.5, at most 3 % over 4 units; after 9.10, the same at 20 Hz |
+| 9.11 | `move`, 72 Hz (apart from G2), jitter only, lag 100 | p95 5.0, 12 % of acks over 4 units | p95 at most 1.5, at most 3 % over 4 units; after 9.10, the same at 20 Hz |
+| 9.11 | the same, bad (loss alone costs p95 0.9 and 2.6 %) | p95 5.1 to 5.3, 13 to 15 % over 4 units | p95 at most 2, at most 5 % over 4 units |
 | 9.13 | `move`, 8 clients, 20 Hz | 2.8 to 4.3 KB/s down per client, 2.0 to 2.2 up | default rate: down stays in that range; a lower `rate`: down at most 1.1 times it |
 
 - **9.9** is measured on the **per-frame drawn step** (the report's "today"
