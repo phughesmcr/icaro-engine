@@ -56,7 +56,8 @@ deadline included) and S8 notes at `409254d`, and the S1 note since #348 at
   Chromium (2026-12-04): with the host page hidden for 60 s the guest stayed in
   the game, server time kept the wall clock, snapshots came at 19 a second with
   gaps up to 169 ms, and the guest's mean prediction error was about twice that
-  with the host shown. Phones are still unchecked (9.15).
+  with the host shown. The maintainer checked phones on
+  2026-12-05 (9.15) and reported it working, without numbers.
 - S4: done (#294). Guests can't `kick` or `pause`, cheats need
   `sv_guestcheats 1` (never in deathmatch), and chat and name changes are
   limited as in QuakeWorld, not by the token bucket this audit suggested. #315's
