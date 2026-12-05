@@ -29,6 +29,7 @@ import {
   cl_prederrors,
   cl_predict_players,
   CL_PredictMove,
+  CL_PredictUsercmd,
   CL_ResetPrediction,
   CL_SetPlayerInfo,
   CL_SetServerSequence,
@@ -37,6 +38,7 @@ import {
   CL_SetValidSequence,
   cl_simorg,
   CL_StoreCommand,
+  player_state_t,
 } from "../src/core/client/cl_pred.ts";
 import { read as readNetplay } from "../src/app/dev/netplay.ts";
 import {
@@ -907,5 +909,189 @@ Deno.test("the metric rings keep the newest records in the same buffers", () => 
     assertEqual(readNetplay(next).moves.length, 0);
     assert(cl_prederrors.data === buffers[0], "no new error buffer");
     assert(cl_playermoves.data === buffers[1], "no new move buffer");
+  });
+});
+
+// Server frames: against a slow server the replay moves once per server frame,
+// as WinQuake's SV_RunClients and SV_Physics do
+
+const START = [0, 0, 24];
+
+/** Snapshots frame seconds apart, then the acknowledged state at START */
+function withSnapshots(frame, fn, times = [0, 1, 2, 3, 4, 5, 6]) {
+  withClient(() => {
+    const oldRealtime = host_timing.realtime;
+    const oldAccum = host_timing.host_netaccum;
+    const oldInterval = host_timing.host_netinterval;
+    const oldMtime = cl.mtime[0];
+    try {
+      host_timing.realtime = 100;
+      host_timing.host_netinterval = 0;
+      cl.stats[0] = 100;
+      for (const n of times) {
+        cl.mtime[0] = 10 + n * frame;
+        CL_SetServerState(START, [0, 0, 0], true);
+      }
+      CL_StoreCommand(idleCmd(), 98); // the baseline's own slot
+      fn();
+    } finally {
+      host_timing.realtime = oldRealtime;
+      host_timing.host_netaccum = oldAccum;
+      host_timing.host_netinterval = oldInterval;
+      cl.mtime[0] = oldMtime;
+    }
+  });
+}
+
+function runMove(msec = 1000 / 72, buttons = 0) {
+  const cmd = idleCmd();
+  cmd.msec = msec;
+  cmd.forwardmove = 200;
+  cmd.buttons = buttons;
+  return CL_StoreCommand(cmd, 99);
+}
+
+/** The state after moving forward through moves of these lengths */
+function moved(...lengths) {
+  let state = new player_state_t();
+  state.origin.set(START);
+  state.onground = true;
+  state.waterlevel = -1;
+  for (const msec of lengths) {
+    const cmd = idleCmd();
+    cmd.msec = msec;
+    cmd.forwardmove = 200;
+    const to = new player_state_t();
+    CL_PredictUsercmd(state, to, cmd, false, false);
+    state = to;
+  }
+  return state;
+}
+
+function originOf(sequence) {
+  return Array.from(CL_GetFrame(sequence).playerstate.origin);
+}
+
+Deno.test("three or four moves since the ack are one 50 ms server frame", () => {
+  withSnapshots(0.05, () => {
+    for (let i = 0; i < 4; i++) {
+      runMove();
+    }
+    CL_PredictMove();
+    const frame = Array.from(moved(50).origin);
+    assertJson(originOf(3), frame);
+    assertJson(originOf(4), frame);
+  });
+});
+
+Deno.test("later moves run further server frames", () => {
+  withSnapshots(0.05, () => {
+    for (let i = 0; i < 11; i++) {
+      runMove();
+    }
+    CL_PredictMove();
+    assertJson(originOf(7), Array.from(moved(50, 50).origin));
+    assertJson(originOf(11), Array.from(moved(50, 50, 50).origin));
+  });
+});
+
+Deno.test("a move longer than a server frame runs several", () => {
+  withSnapshots(0.05, () => {
+    runMove(150);
+    CL_PredictMove();
+    assertJson(originOf(1), Array.from(moved(50, 50, 50).origin));
+  });
+});
+
+Deno.test("a jump tapped inside a server frame is held for it", () => {
+  withSnapshots(0.05, () => {
+    runMove();
+    runMove(1000 / 72, 2);
+    runMove();
+    CL_PredictMove();
+    assert(
+      CL_GetFrame(3).playerstate.velocity[2] > 100,
+      "the frame's last move had the button up, but it still jumps",
+    );
+  });
+});
+
+Deno.test("a lost snapshot does not lengthen the server frame", () => {
+  withSnapshots(0.05, () => {
+    for (let i = 0; i < 3; i++) {
+      runMove();
+    }
+    CL_PredictMove();
+    assertJson(originOf(3), Array.from(moved(50).origin));
+  }, [0, 1, 3, 4, 5, 7, 8]);
+});
+
+Deno.test("a 72 Hz server is replayed move by move", () => {
+  withSnapshots(1 / 72, () => {
+    for (let i = 0; i < 3; i++) {
+      runMove();
+    }
+    CL_PredictMove();
+    const msec = 1000 / 72;
+    assertJson(originOf(3), Array.from(moved(msec, msec, msec).origin));
+  });
+});
+
+Deno.test("the view moves evenly through server frames", () => {
+  withSnapshots(0.05, () => {
+    host_timing.host_netinterval = 1 / 72;
+    const msec = 1000 / 72;
+    let last = 0;
+    // each move seen with no and with half a move's time unsent: across
+    // three frame ends
+    for (let sent = 1; sent <= 12; sent++) {
+      runMove();
+      for (const unsent of [0, 0.5]) {
+        host_timing.host_netaccum = unsent / 72;
+        CL_PredictMove();
+        const step = cl_simorg[0] - last;
+        assert(step > 0, `the view moved on after ${sent + unsent}`);
+        // 200 units a second for half a move, and what ending a frame adds
+        assert(step < 4, `${step} after ${sent + unsent}`);
+        last = cl_simorg[0];
+      }
+    }
+    // three whole frames, then the commands since, half a command ahead
+    const ahead = 12 * msec + msec / 2 + msec / 2 - 150;
+    const expected = moved(50, 50, 50, ahead).origin[0];
+    assert(Math.abs(last - expected) < 1.5, `${last}, not ${expected}`);
+  });
+});
+
+Deno.test("with every move acknowledged, the view runs into the next frame", () => {
+  withSnapshots(0.05, () => {
+    host_timing.host_netinterval = 1 / 72;
+    runMove();
+    CL_AcknowledgeCommand(1);
+    CL_SetServerState(START, [0, 0, 0], true);
+    // half a move unsent, and half a move ahead of the server's frame
+    host_timing.host_netaccum = 0.5 / 72;
+    CL_PredictMove();
+    assertNear(cl_simorg[0], moved(1000 / 72).origin[0], 1e-3);
+  });
+});
+
+Deno.test("acknowledged moves set where the server's frames start", () => {
+  withSnapshots(0.05, () => {
+    for (let i = 0; i < 14; i++) {
+      runMove();
+    }
+    // snapshots 50 ms apart that acknowledge three moves (41.7 ms): the
+    // frames run ever later after their last move, up to one move
+    for (let n = 1; n <= 2; n++) {
+      CL_AcknowledgeCommand(3 * n);
+      cl.mtime[0] = 10 + (6 + n) * 0.05;
+      CL_SetServerState(START, [0, 0, 0], true);
+    }
+    CL_PredictMove();
+    // phase one move, so a frame reads moves up to 50 + 2 * 13.9 ms on:
+    // five of them
+    assertJson(originOf(11), Array.from(moved(50).origin));
+    assert(originOf(12)[0] > originOf(11)[0], "the sixth is the next frame");
   });
 });

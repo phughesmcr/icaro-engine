@@ -1170,6 +1170,114 @@ function CL_RecordPlayerMove(
   data[at + 4] = Math.sqrt(dx * dx + dy * dy + dz * dz);
 }
 
+// The NQ server (WinQuake SV_RunClients, then SV_Physics) moves a player once
+// per server frame, by the frame's length and with the newest move's input,
+// however many moves it read. QW/server/sv_user.c SV_RunCmd moves once per
+// command, by its msec, so there QW's CL_PredictUsercmd per command matches.
+// Not in QW: against a slow server (longer than STEP_MIN_MSEC a frame) the
+// replay moves once per server frame too. No wire change: the frame's length
+// comes from the snapshots' server times, and where it starts from the moves
+// each one acknowledges.
+
+// Frames this short or shorter are replayed per command: 72 Hz and up
+const STEP_MIN_MSEC = 1500 / 72;
+const STEP_SAMPLES = 16;
+const STEP_MIN_SAMPLES = 4;
+
+// Seconds between the server times of successive snapshots
+const _step_samples = new Float64Array(STEP_SAMPLES);
+const _step_sorted = new Float64Array(STEP_SAMPLES);
+let _step_count = 0;
+let _step_next = 0;
+let _step_time = -1; // server time of the last snapshot
+// The server's frame in msec, or 0 to replay per command
+let _step_msec = 0;
+// How long after the acknowledged command, in msec of commands, the server
+// frame that read it ran: between 0 and one command
+let _step_phase = 0;
+let _step_acked = 0; // the acknowledged command of the last snapshot
+
+/** Takes the frame length and phase from the snapshot at server time time */
+function CL_TrackServerFrame(time: number) {
+  const delta = time - _step_time;
+  const first = _step_time < 0;
+  if (delta === 0) {
+    return;
+  }
+  _step_time = time;
+  const acked = _step_acked;
+  _step_acked = incoming_sequence;
+  if (first || delta < 0 || delta > 0.5) {
+    return;
+  }
+
+  _step_samples[_step_next] = delta;
+  _step_next = (_step_next + 1) % STEP_SAMPLES;
+  if (_step_count < STEP_SAMPLES) {
+    _step_count++;
+  }
+  if (_step_count < STEP_MIN_SAMPLES) {
+    return;
+  }
+
+  // The median, so a lost snapshot (twice the frame) doesn't count
+  for (let i = 0; i < _step_count; i++) {
+    const value = _step_samples[i];
+    let at = i;
+    while (at > 0 && _step_sorted[at - 1] > value) {
+      _step_sorted[at] = _step_sorted[at - 1];
+      at--;
+    }
+    _step_sorted[at] = value;
+  }
+  // host_frametime is clamped to 0.1 (WinQuake Host_FilterTime)
+  const msec = Math.min(_step_sorted[(_step_count - 1) >> 1] * 1000, 100);
+  _step_msec = msec > STEP_MIN_MSEC ? msec : 0;
+  if (_step_msec === 0 || incoming_sequence - acked >= UPDATE_BACKUP) {
+    return;
+  }
+
+  // The server ran whole frames while the acknowledgement moved on by the
+  // commands between; the difference moves the phase, within its bounds
+  let moved = 0;
+  for (let seq = acked + 1; seq <= incoming_sequence; seq++) {
+    moved += frames[seq & UPDATE_MASK].cmd.msec;
+  }
+  const ran = Math.round(delta * 1000 / _step_msec) * _step_msec;
+  const limit = frames[incoming_sequence & UPDATE_MASK].cmd.msec;
+  _step_phase = Math.max(0, Math.min(limit, _step_phase + ran - moved));
+}
+
+// The command a server frame runs, or part of one (Golden Rule #4)
+const _stepcmd = {
+  msec: 0,
+  angles: new Float32Array(3),
+  forwardmove: 0,
+  sidemove: 0,
+  upmove: 0,
+  buttons: 0,
+};
+// Scratch states: frames no stored command ends, and the view's
+const _stepstates = [new player_state_t(), new player_state_t()];
+const _viewstates = [new player_state_t(), new player_state_t()];
+
+/** cmd's input for msec, with the buttons in pressed held too */
+function CL_PredictStep(
+  from: player_state_t,
+  to: player_state_t,
+  cmd: pm_usercmd_t,
+  msec: number,
+  pressed: number,
+) {
+  _stepcmd.msec = msec;
+  VectorCopy(cmd.angles, _stepcmd.angles);
+  _stepcmd.forwardmove = cmd.forwardmove;
+  _stepcmd.sidemove = cmd.sidemove;
+  _stepcmd.upmove = cmd.upmove;
+  _stepcmd.buttons = cmd.buttons | pressed;
+  CL_PredictUsercmd(from, to, _stepcmd, false);
+}
+
 /**
  * Predict the result of a single user command
  *
@@ -1343,6 +1451,16 @@ function CL_PredictPartialMove(last: frame_t) {
     return;
   }
 
+  CL_PredictUsercmd(
+    last.playerstate,
+    _partialstate,
+    CL_PartialCmd(last, msec),
+    false,
+  );
+}
+
+/** The command the next tick would send, msec long so far */
+function CL_PartialCmd(last: frame_t, msec: number): pm_usercmd_t {
   const cmd = _partialcmd;
   cmd.msec = msec < 255 ? msec : 255;
   const angles = CL_MoveAngles();
@@ -1353,8 +1471,66 @@ function CL_PredictPartialMove(last: frame_t) {
   cmd.sidemove = last.cmd.sidemove;
   cmd.upmove = last.cmd.upmove;
   cmd.buttons = last.cmd.buttons;
+  return cmd;
+}
 
-  CL_PredictUsercmd(last.playerstate, _partialstate, cmd, false);
+/**
+ * The view against a slow server, time msec past the acknowledged state, into
+ * _partialstate: whole server frames as far as a later command shows they are
+ * over, then command by command, since which one a frame ends with is not yet
+ * known. count commands follow the acknowledged one; rest is the input for
+ * time they don't cover.
+ */
+function CL_PredictStepView(count: number, time: number, rest: pm_usercmd_t) {
+  let state = frames[incoming_sequence & UPDATE_MASK].playerstate;
+  let prev = frames[incoming_sequence & UPDATE_MASK];
+  let flip = 0;
+  let steps = 0;
+  let elapsed = 0;
+  let start = 0; // elapsed before the first command of the unfinished frame
+  let first = 1; // that command
+  let pressed = 0;
+
+  for (let i = 1; i <= count; i++) {
+    const frame = frames[(incoming_sequence + i) & UPDATE_MASK];
+    const end = (steps + 1) * _step_msec;
+    if (
+      elapsed + frame.cmd.msec > end + _step_phase + 0.01 && end <= time
+    ) {
+      CL_PredictStep(
+        state,
+        _viewstates[flip],
+        prev.cmd,
+        _step_msec,
+        pressed,
+      );
+      state = _viewstates[flip];
+      flip ^= 1;
+      steps++;
+      pressed = 0;
+      start = elapsed;
+      first = i;
+    }
+    pressed |= frame.cmd.buttons & ~prev.cmd.buttons;
+    elapsed += frame.cmd.msec;
+    prev = frame;
+  }
+
+  let left = time - steps * _step_msec;
+  elapsed = start;
+  for (let i = first; i <= count && left > 0; i++) {
+    const cmd = frames[(incoming_sequence + i) & UPDATE_MASK].cmd;
+    const msec = Math.min(cmd.msec, left);
+    CL_PredictStep(state, _viewstates[flip], cmd, msec, 0);
+    state = _viewstates[flip];
+    flip ^= 1;
+    left -= msec;
+  }
+  if (left > 0) {
+    CL_PredictStep(state, _viewstates[flip], rest, Math.min(left, 255), 0);
+    state = _viewstates[flip];
+  }
+  _partialstate.copyFrom(state);
 }
 
 /**
@@ -1425,13 +1601,49 @@ export function CL_PredictMove() {
   let lastFrom = from;
   let i;
 
+  // Against a slow server, each command's state is the one the server would
+  // send on acknowledging it: whole frames past the acknowledged state.
+  // steps counts them, base is the state the newest started from, prev the
+  // command before this one.
+  const step = nq ? _step_msec : 0;
+  let steps = 0;
+  let base = from.playerstate;
+  let prev = from;
+  let pressed = 0;
+  let elapsed = 0;
+
   for (
     i = 1;
     i < UPDATE_BACKUP - 1 && incoming_sequence + i < outgoing_sequence;
     i++
   ) {
     to = frames[(incoming_sequence + i) & UPDATE_MASK];
-    CL_PredictUsercmd(lastFrom.playerstate, to.playerstate, to.cmd, false);
+    if (step > 0) {
+      elapsed += to.cmd.msec;
+      // A frame reads the commands sent before it runs, and may find one
+      // more than the phase says (jitter). An acknowledgement means at
+      // least one frame has run.
+      const late = Math.min(to.cmd.msec, 1000 / 72);
+      const frame = Math.max(
+        1,
+        Math.ceil((elapsed - _step_phase - late - 0.01) / step),
+      );
+      if (frame > steps) {
+        base = prev.playerstate;
+        pressed = 0;
+        // frames a command longer than one covers alone
+        for (let s = steps + 1; s < frame; s++) {
+          CL_PredictStep(base, _stepstates[s & 1], to.cmd, step, 0);
+          base = _stepstates[s & 1];
+        }
+        steps = frame;
+      }
+      pressed |= to.cmd.buttons & ~prev.cmd.buttons;
+      CL_PredictStep(base, to.playerstate, to.cmd, step, pressed);
+      prev = to;
+    } else {
+      CL_PredictUsercmd(lastFrom.playerstate, to.playerstate, to.cmd, false);
+    }
     _predicted_sequence[(incoming_sequence + i) & UPDATE_MASK] = to.sequence;
 
     if (to.senttime >= cl_predtime) {
@@ -1449,9 +1661,30 @@ export function CL_PredictMove() {
     const last = to !== null ? to : from;
     // sequence is -1 in a slot no command has used (after a reset)
     if (last.sequence >= 0 && last.sequence === outgoing_sequence - 1) {
-      CL_PredictPartialMove(last);
+      if (step === 0) {
+        CL_PredictPartialMove(last);
+      }
       partial = true;
     }
+  }
+
+  // Against a slow server the view runs from the acknowledged state: as far
+  // as the commands and the unsent time reach, less the phase, plus half a
+  // command (the phase's mean)
+  if (step > 0 && i !== UPDATE_BACKUP - 1 && (to !== null || partial)) {
+    const last = to !== null ? to : from;
+    let time = elapsed + last.cmd.msec / 2 - _step_phase;
+    if (partial) {
+      time += Math.min(host_timing.host_netaccum * 1000, 255);
+    } else if (last.senttime > cl_predtime) {
+      time -= (last.senttime - cl_predtime) * 1000;
+    }
+    CL_PredictStepView(
+      to !== null ? to.sequence - incoming_sequence : 0,
+      time,
+      partial ? CL_PartialCmd(last, 0) : last.cmd,
+    );
+    partial = true;
   }
 
   pmove.numphysent = oldphysent;
@@ -1526,6 +1759,7 @@ export function CL_SetServerState(
   frame.playerstate.teleporttime = _cl_serverteleport;
   VectorCopy(cl.punchangle, frame.playerstate.punchangle);
   has_server_state = true;
+  CL_TrackServerFrame(cl.mtime[0]);
 }
 
 export function CL_InitPrediction() {
@@ -1553,6 +1787,12 @@ export function CL_ResetPrediction() {
   _cl_predmovetype = PM_MOVETYPE_WALK;
   _cl_servermovetype = PM_MOVETYPE_WALK;
   _cl_serverteleport = 0;
+  _step_count = 0;
+  _step_next = 0;
+  _step_time = -1;
+  _step_msec = 0;
+  _step_phase = 0;
+  _step_acked = 0;
 
   // sequences restart; the metric rings keep their records
   _predicted_sequence.fill(-1);
