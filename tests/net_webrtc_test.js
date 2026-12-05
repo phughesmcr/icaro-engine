@@ -1231,6 +1231,39 @@ Deno.test("RTC: a string on the reliable channel that is no signal drops the pee
   }
 });
 
+Deno.test("RTC: a host ignores ICE restarts that come too close together", async () => {
+  const teardown = setup();
+  try {
+    rtc.RTC_SetTimeouts({ iceRestartMinMs: 60000 });
+    const { guestPc, hostPc } = await connectPair();
+    await failAndRecover(guestPc, hostPc);
+    const taken = hostPc.remoteDescription.sdp;
+
+    guestPc.disconnect();
+    await waitFor(() => guestPc.restarts === 2, 2000, "second offer");
+    await delay(30);
+    assertEqual(hostPc.remoteDescription.sdp, taken, "not applied");
+  } finally {
+    await teardown();
+  }
+});
+
+Deno.test("RTC: a flood of in-band signals drops the peer", async () => {
+  const teardown = setup();
+  try {
+    const { sock, serverSock } = await connectPair();
+    const signal = JSON.stringify({ kind: "candidate", id: 0, data: null });
+    const { output } = await captureOutput(async () => {
+      for (let i = 0; i <= 128; i++) sock.driverdata.reliable.send(signal);
+      await delay(30);
+    });
+    assert(output.includes("bad signal"), "logged: " + output);
+    assertEqual(rtc.RTC_QGetMessage(serverSock), -1, "dropped");
+  } finally {
+    await teardown();
+  }
+});
+
 const turnServers = (name) => [{
   urls: "turn:turn.example.test",
   username: name,

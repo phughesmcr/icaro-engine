@@ -79,6 +79,7 @@ const LOBBY_HOST = 0x04;
 const LOBBY_SIGNAL = 0x05;
 const LOBBY_HEARTBEAT = 0x06;
 const LOBBY_RENEW = 0x07;
+const RTCLOBBY_MAX_ICE_TTL = 60 * 60; // seconds
 const LOBBY_ROOMS = 0x81;
 const LOBBY_ERROR = 0x82;
 const LOBBY_ICE = 0x84;
@@ -371,11 +372,12 @@ const rtclobby_signaller: rtc_signaller_t = {
       RTCLOBBY_DEFAULT_ICE_SERVERS;
   },
 
-  // How long a joining player's ICE servers last (a lobby with TURN says)
+  // How long a joining player's ICE servers last (a lobby with TURN says),
+  // kept between a second and an hour: the lobby sets a timer's delay with it
   iceLifetimeMs() {
     const ttl = join_session?.room?.iceTtl;
-    return typeof ttl === "number" && Number.isFinite(ttl) && ttl > 0 ?
-      ttl * 1000 :
+    return typeof ttl === "number" && ttl >= 1 ?
+      Math.min(ttl, RTCLOBBY_MAX_ICE_TTL) * 1000 :
       null;
   },
 
