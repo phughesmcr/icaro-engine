@@ -27,6 +27,10 @@ with them weren't rechecked, except where a doc says so.
   built but the store wrappers (item 23); tested on one phone, tier 3 only in
   emulation.
 
+- `netplay-baseline-2026-12.md`: step 9.5's measurements of netplay before the
+  Phase 9 fixes (inputs, prediction error, remote players, cost), the gaps
+  ranked, and the thresholds for 9.8 to 9.13.
+
 ## design/
 
 Design notes for a phase or a feature, with the evidence and the maintainer's
