@@ -33,6 +33,7 @@
 // the game directory don't ship.
 
 import { COM_GameDirIsValid } from "../../src/platform/sys.ts";
+import { URLCFG_MISSION_PACKS } from "../../src/platform/browser/url_config.ts";
 import { DataDir_Get } from "../../server/data_dir.ts";
 import {
   Base_Build,
@@ -94,22 +95,28 @@ export const CLIENT_PAK_TYPE = "application/x-protobuf";
 /** Workers static assets refuse a file over 25 MiB. */
 export const CLIENT_MAX_FILE_BYTES = 25 * 1024 * 1024;
 
-// Folders that hold registered or commercial data, a player's CD rips, or
-// LibreQuake, whose paks are over the asset size limit and are served from
-// elsewhere (src/librequake.ts LQ_DOWNLOAD_BASE) (.gitignore, AGENTS.md "Game
-// data"). Matched on any folder name in a path, in any case.
-const DENIED_DIRS = new Set([
-  "librequake",
-  "hipnotic",
-  "rogue",
-  "rerelease",
-  "id1",
-  "mg1",
-  "mg3",
-  "dopa",
-  "ctf",
-  "music",
+// The data folder names the build guards against, one row each (.gitignore,
+// AGENTS.md "Game data"). Every one is refused as a folder anywhere in a
+// deployed path (Client_DenyReason) and as a game directory's name
+// (Client_GameDenyReason), in any case. commercial marks id's or other
+// commercial data, whose paks a game's may not repeat a file of
+// (Client_CommercialMatches); LibreQuake isn't commercial (its licences let a
+// game ship its files) but its paks are over the asset size limit and are
+// served from elsewhere (src/librequake.ts LQ_DOWNLOAD_BASE), and music/ holds
+// a player's CD rips.
+const DATA_DIRS = Object.freeze([
+  { name: "id1", commercial: true },
+  { name: "hipnotic", commercial: true },
+  { name: "rogue", commercial: true },
+  { name: "rerelease", commercial: true },
+  { name: "mg1", commercial: true },
+  { name: "mg3", commercial: true },
+  { name: "dopa", commercial: true },
+  { name: "ctf", commercial: true },
+  { name: "librequake", commercial: false },
+  { name: "music", commercial: false },
 ]);
+const DENIED_DIRS = new Set(DATA_DIRS.map((row) => row.name));
 
 const SECRET_FILE = /\.(pem|key|crt)$/i;
 const ENV_FILE = /^(\.env(\..*)?|\.dev\.vars)$/;
@@ -188,6 +195,20 @@ export function Client_CheckDist(landed, files, paks = CLIENT_PAKS) {
   );
 }
 
+/**
+ * The game named by --game <game> in args (the build's command line), or null
+ * without --game. Throws if --game isn't followed by a name.
+ */
+export function Client_GameArg(args) {
+  const at = args.indexOf("--game");
+  if (at === -1) return null;
+  const game = args[at + 1];
+  if (game === undefined || game.startsWith("--")) {
+    throw new Error("--game needs a game directory's name");
+  }
+  return game;
+}
+
 /** Where a game directory's paks go in dist/, beside Icaro's base. */
 export const CLIENT_GAME_ROOT = "static/icaro/";
 
@@ -196,15 +217,11 @@ export function Client_GamePakPath(game, index) {
   return CLIENT_GAME_ROOT + game + "/pak" + index + ".pak";
 }
 
-// The names ?game= reads as a mission pack's flag, not a game directory
-// (src/platform/browser/url_config.ts URLCFG_MISSION_PACKS)
-const MISSION_DIRS = new Set(["rogue", "hipnotic", "quoth"]);
-
 /**
  * Why game can't be deployed as a game directory, or null if it may be: a
  * name the engine takes as a game directory (COM_GameDirIsValid, which also
- * refuses the reserved ones), and none of DENIED_DIRS or the mission packs',
- * in any case.
+ * refuses the reserved ones), and none of DATA_DIRS or the mission packs'
+ * ?game= reads as a flag (URLCFG_MISSION_PACKS), in any case.
  */
 export function Client_GameDenyReason(game) {
   if (COM_GameDirIsValid(game) === false) {
@@ -215,7 +232,9 @@ export function Client_GameDenyReason(game) {
   if (DENIED_DIRS.has(lower)) {
     return "registered data or CD rips (" + game + ")";
   }
-  if (MISSION_DIRS.has(lower)) return "a mission pack's name (" + game + ")";
+  if (URLCFG_MISSION_PACKS.includes(lower)) {
+    return "a mission pack's name (" + game + ")";
+  }
   return null;
 }
 
@@ -274,6 +293,12 @@ const PAK_HEADER_BYTES = 12;
 const PAK_ENTRY_BYTES = 64;
 const PAK_NAME_BYTES = 56;
 
+/** Whether header (a pak's first 12 bytes, or more) starts with "PACK". */
+export function Client_IsPak(header) {
+  return header.byteLength >= PAK_HEADER_BYTES &&
+    String.fromCharCode(header[0], header[1], header[2], header[3]) === "PACK";
+}
+
 /**
  * A pak's directory from its 12-byte header, the directory's bytes (null to
  * get only where it is) and the file's size: { dirofs, dirlen, entries }, each
@@ -281,12 +306,7 @@ const PAK_NAME_BYTES = 56;
  * entries all lie inside the file.
  */
 export function Client_PakDirectory(header, dir, fileSize) {
-  if (
-    header.byteLength < PAK_HEADER_BYTES ||
-    String.fromCharCode(header[0], header[1], header[2], header[3]) !== "PACK"
-  ) {
-    throw new Error("not a pak");
-  }
+  if (Client_IsPak(header) === false) throw new Error("not a pak");
   const view = new DataView(header.buffer, header.byteOffset, 12);
   const dirofs = view.getInt32(4, true);
   const dirlen = view.getInt32(8, true);
@@ -326,20 +346,12 @@ export function Client_PakEntries(bytes) {
 
 /**
  * The folders under the data folder whose paks hold id's or other commercial
- * data (AGENTS.md "Game data"): a game's paks may not repeat a file of theirs
- * (Client_CommercialMatches). LibreQuake isn't among them: its licences let a
- * game ship its files.
+ * data (DATA_DIRS rows marked commercial): a game's paks may not repeat a file
+ * of theirs (Client_CommercialMatches).
  */
-export const CLIENT_COMMERCIAL_DIRS = [
-  "id1",
-  "hipnotic",
-  "rogue",
-  "rerelease",
-  "mg1",
-  "mg3",
-  "dopa",
-  "ctf",
-];
+export const CLIENT_COMMERCIAL_DIRS = Object.freeze(
+  DATA_DIRS.filter((row) => row.commercial).map((row) => row.name),
+);
 
 /**
  * Files smaller than this aren't compared: a few bytes of config could match
@@ -525,6 +537,38 @@ export function Client_SourceMap(map, mapURL, rootURL, inputs) {
     );
   });
   return { ...map, sources };
+}
+
+/**
+ * The Workers and worklets Vite emits beside the page's own assets, which the
+ * service worker precaches so they also work offline: the hidden-tab host
+ * tick, the tracker music and the underwater sound filter. Each is loaded by
+ * URL at run time, so the build fails if one is missing rather than ship a
+ * client that silently loses it offline.
+ */
+export const CLIENT_WORKER_ASSETS = Object.freeze([
+  "host_tick_worker",
+  "bgm_tracker_worklet",
+  "snd_waterfx_worklet",
+]);
+
+/**
+ * The emitted files of CLIENT_WORKER_ASSETS among viteFiles (paths in dist/):
+ * { assets, missing }, missing the names Vite emitted nothing for.
+ */
+export function Client_WorkerAssets(viteFiles) {
+  const assets = [];
+  const missing = [];
+  for (const name of CLIENT_WORKER_ASSETS) {
+    const prefix = "assets/" + name + "-";
+    const found = viteFiles.filter((path) =>
+      path.startsWith(prefix) && path.endsWith(".js") &&
+      path.includes("/", prefix.length) === false
+    );
+    if (found.length === 0) missing.push(name);
+    assets.push(...found);
+  }
+  return { assets, missing };
 }
 
 /**
@@ -777,29 +821,58 @@ async function commercialPaks(dataDir) {
       await findPaks(dataDir + name, 0, paths);
     }
   }
+  // Only a file without a pak's magic is passed over. Any other failure (a
+  // short read, a bad directory, a permissions error) stops the build: a pak
+  // that isn't read can't be compared, so the check would pass it
   const paks = [];
-  for (const path of paths) {
-    const file = await Deno.open(path);
-    try {
-      const size = (await file.stat()).size;
-      const header = await readAt(file, 0, 12);
-      const { dirofs, dirlen } = Client_PakDirectory(header, null, size);
-      const { entries } = Client_PakDirectory(
-        header,
-        await readAt(file, dirofs, dirlen),
-        size,
-      );
-      paks.push({
-        path,
-        entries,
-        read: (entry) => readAt(file, entry.offset, entry.size),
-        file,
-      });
-    } catch {
-      file.close(); // not a pak: nothing in it to compare
+  try {
+    for (const path of paths) {
+      const pak = await commercialPak(path);
+      if (pak !== null) paks.push(pak);
     }
+  } catch (e) {
+    for (const pak of paks) pak.file.close();
+    throw e;
   }
   return paks;
+}
+
+// One commercial pak opened for Client_CommercialMatches, or null for a file
+// that isn't a pak at all (no "PACK" magic). Throws, naming path, on anything
+// else that stops it being read.
+async function commercialPak(path) {
+  let file = null;
+  try {
+    file = await Deno.open(path);
+    const size = (await file.stat()).size;
+    if (size < PAK_HEADER_BYTES) {
+      file.close();
+      return null;
+    }
+    const header = await readAt(file, 0, PAK_HEADER_BYTES);
+    if (Client_IsPak(header) === false) {
+      file.close();
+      return null;
+    }
+    const { dirofs, dirlen } = Client_PakDirectory(header, null, size);
+    const { entries } = Client_PakDirectory(
+      header,
+      await readAt(file, dirofs, dirlen),
+      size,
+    );
+    return {
+      path,
+      entries,
+      read: (entry) => readAt(file, entry.offset, entry.size),
+      file,
+    };
+  } catch (e) {
+    if (file !== null) file.close();
+    throw new Error(
+      "can't read " + path + " to compare a game's paks with it: " +
+        (e instanceof Error ? e.message : String(e)),
+    );
+  }
 }
 
 /**
@@ -1000,10 +1073,8 @@ async function main() {
   // a game directory's paks, checked before dist/ is touched
   let game = null;
   let gamePaks = [];
-  const gameArg = Deno.args.indexOf("--game");
-  if (gameArg !== -1) {
-    // the first argument that isn't a flag, wherever it is
-    game = Deno.args.find((arg) => arg.startsWith("--") === false) ?? "";
+  game = Client_GameArg(Deno.args);
+  if (game !== null) {
     gamePaks = await readGame(DataDir_Get(), game, [pak, enginePak]);
   }
 
@@ -1062,28 +1133,11 @@ async function main() {
       fail("built index.html references missing asset: " + asset);
     }
   }
-  const hostTickAssets = viteFiles.filter((path) =>
-    /^assets\/host_tick_worker-.*\.js$/.test(path)
-  );
-  if (hostTickAssets.length === 0) {
-    fail("vite did not emit host_tick_worker asset");
+  const workers = Client_WorkerAssets(viteFiles);
+  if (workers.missing.length > 0) {
+    fail("vite did not emit " + workers.missing.join(", ") + " asset");
   }
-  const trackerWorkletAssets = viteFiles.filter((path) =>
-    /^assets\/bgm_tracker_worklet-.*\.js$/.test(path)
-  );
-  if (trackerWorkletAssets.length === 0) {
-    fail("vite did not emit bgm_tracker_worklet asset");
-  }
-  // the underwater sound filter, so it also works offline
-  const waterfxWorkletAssets = viteFiles.filter((path) =>
-    /^assets\/snd_waterfx_worklet-.*\.js$/.test(path)
-  );
-  const precacheAssets = [
-    ...indexAssets,
-    ...hostTickAssets,
-    ...trackerWorkletAssets,
-    ...waterfxWorkletAssets,
-  ];
+  const precacheAssets = [...indexAssets, ...workers.assets];
   const buildId = (await Client_Sha256(
     new TextEncoder().encode(page + "\n" + viteFiles.join("\n")),
   )).slice(0, 12);
