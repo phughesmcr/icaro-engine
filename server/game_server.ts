@@ -108,6 +108,7 @@ import {
   formatRoomStatusLine,
   GAME_OPTION_RANGES,
   MAX_PLAYERS_LIMIT,
+  ROOM_STATUS_INTERVAL_S,
 } from "./room_process_manager.ts";
 import { GD_DATA_DIR, GD_MAPS, GD_PAK } from "./game_data.ts";
 import type { GameOptionName, GameOptions } from "./room_config.ts";
@@ -404,7 +405,6 @@ let oldrealtime = 0;
 let lastActiveTime = 0;
 
 // Structured status reporting to the lobby (room mode)
-const STATUS_INTERVAL = 5; // Seconds between unchanged status lines
 let lastStatusPlayers = -1;
 let lastStatusActive: boolean | null = null;
 let lastStatusTime = 0;
@@ -420,7 +420,7 @@ function Room_ReportStatus(force?: boolean) {
   if (
     force !== true && players === lastStatusPlayers &&
     active === lastStatusActive &&
-    realtime - lastStatusTime < STATUS_INTERVAL
+    realtime - lastStatusTime < ROOM_STATUS_INTERVAL_S
   ) {
     return;
   }
@@ -447,19 +447,6 @@ async function Room_WatchParent() {
 let frameCount = 0;
 let lastHeartbeat = 0;
 const HEARTBEAT_INTERVAL = 30; // Log every 30 seconds
-
-// Watchdog: logs to stderr every 5 seconds to detect event loop freezes
-// If this stops printing, the event loop is completely blocked
-let watchdogCount = 0;
-function startWatchdog() {
-  setInterval(() => {
-    watchdogCount++;
-    console.error(
-      "[WATCHDOG] tick=" + watchdogCount + " time=" +
-        Math.floor(performance.now() / 1000),
-    );
-  }, 5000);
-}
 
 /**
  * Initialize the game server
@@ -672,11 +659,10 @@ async function Host_Init_Server() {
     GD_DATA_DIR + "id1/",
   ]);
 
-  // Start listening for connections. The WebSocket listener starts first, so
-  // "WebTransport server listening" (what the lobby waits for) still means
-  // every listener is up. With -nowt there is no such line, so the lobby
-  // can't start that room; "WebSocket server listening" is the last one.
-  // Each resolves false when it can't bind or load its cert.
+  // Start listening for connections. Each resolves false when it can't bind
+  // or load its cert. The lobby counts the room ready at its first status
+  // line with active: true, which main() writes only after this function
+  // returns, so with every listener up and the map loaded.
   if (CONFIG.wsPort !== null && await net_drivers[2].Listen(true) === false) {
     throw new Error(
       "WebSocket listener failed to start on port " + CONFIG.wsPort,
@@ -917,7 +903,6 @@ async function main() {
     console.error("Fatal error: " + configProblem);
     Deno.exit(1);
   }
-  startWatchdog();
 
   if (CONFIG.parentWatch) {
     Room_WatchParent();

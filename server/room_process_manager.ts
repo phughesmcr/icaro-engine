@@ -38,12 +38,23 @@ export {
 //   @@ICARO_STATUS <nonce> {"players":N,"active":true|false}
 // The nonce is a per-room random token passed via -statusnonce, so text that
 // some other code path prints can't forge a status line.
+//
+// The status line is the room's only signal to the lobby. The first one comes
+// after every listener is up and the map is loaded, so `active: true` is
+// readiness; a line at least every ROOM_STATUS_INTERVAL_S is liveness; the
+// process exiting is failure. Nothing else the room prints is parsed.
 export const STATUS_PREFIX = "@@ICARO_STATUS";
+
+/** Most seconds a live room goes between status lines (game_server.ts). */
+export const ROOM_STATUS_INTERVAL_S = 5;
+const ROOM_STATUS_INTERVAL_MS = ROOM_STATUS_INTERVAL_S * 1000;
 
 const ROOM_STARTUP_TIMEOUT_MS = 15 * 1000;
 const ROOM_STARTUP_GRACE_MS = 30 * 1000;
-const ROOM_WATCHDOG_TIMEOUT_MS = 30 * 1000;
-const ROOM_JOIN_STALE_MS = 12 * 1000;
+// A room that misses this many status lines is wedged and is killed...
+const ROOM_STATUS_TIMEOUT_MS = 6 * ROOM_STATUS_INTERVAL_MS;
+// ...and one that has missed two is not offered to joining players.
+const ROOM_JOIN_STALE_MS = 2 * ROOM_STATUS_INTERVAL_MS + 2000;
 const ROOM_KILL_ESCALATION_MS = 5 * 1000;
 
 interface RoomProcess {
@@ -59,20 +70,19 @@ interface RoomProcess {
   playerCount: number;
   statusActive: boolean; // Last `active` value reported on the status channel
   lastActiveTime: number; // Last time room had players (for idle cleanup)
-  lastOutputTime: number; // Last stdout/stderr line seen from room process
-  lastWatchdogTime: number; // Last watchdog tick seen from room stderr
+  lastStatusTime: number; // Last status line seen from the room
   ready: boolean; // Startup finished; only ready rooms are listed or joinable
   exited: boolean;
   killTimer: ReturnType<typeof setTimeout> | null;
 }
 
 function isRoomResponsive(room: RoomProcess, now: number): boolean {
-  // Give freshly-created rooms time to boot before enforcing watchdog freshness.
+  // Give freshly-created rooms time to boot before enforcing status freshness.
   if (now - room.createdAt < ROOM_STARTUP_GRACE_MS) {
     return true;
   }
 
-  return (now - room.lastWatchdogTime) <= ROOM_JOIN_STALE_MS;
+  return (now - room.lastStatusTime) <= ROOM_JOIN_STALE_MS;
 }
 
 // Active (listed) room processes
@@ -288,6 +298,7 @@ function applyRoomStatus(
   }
   room.playerCount = players;
   room.statusActive = status.active;
+  room.lastStatusTime = now;
   if (players > 0) {
     room.lastActiveTime = now;
   }
@@ -497,8 +508,7 @@ export async function RoomManager_CreateRoom(config: {
     playerCount: 0,
     statusActive: false,
     lastActiveTime: now, // Initialize to creation time
-    lastOutputTime: now,
-    lastWatchdogTime: now,
+    lastStatusTime: now,
     ready: false,
     exited: false,
     killTimer: null,
@@ -506,9 +516,8 @@ export async function RoomManager_CreateRoom(config: {
   roomProcesses.set(id, roomInfo);
   liveRooms.add(roomInfo);
 
-  // Startup completes when the room has bound its port ("WebTransport server
-  // listening") and reported an active server on the status channel.
-  let sawListening = false;
+  // Startup completes when the room reports an active server on the status
+  // channel; it fails if the room reports an inactive one or exits first.
   let settled = false;
   let resolveReady: () => void = () => {};
   let rejectReady: (e: Error) => void = () => {};
@@ -523,7 +532,7 @@ export async function RoomManager_CreateRoom(config: {
   };
   const checkReady = () => {
     if (settled) return;
-    if (sawListening && roomInfo.statusActive) {
+    if (roomInfo.statusActive) {
       settled = true;
       resolveReady();
     }
@@ -532,12 +541,10 @@ export async function RoomManager_CreateRoom(config: {
   // Parse stdout: status lines update the room; everything else is relayed.
   const stdoutSplitter = createLineSplitter((line) => {
     if (line.trim() === "") return;
-    const t = Date.now();
-    roomInfo.lastOutputTime = t;
 
     const status = parseRoomStatusLine(line, nonce);
     if (status !== null) {
-      applyRoomStatus(roomInfo, status, t);
+      applyRoomStatus(roomInfo, status, Date.now());
       if (status.active === false && settled === false) {
         failStartup("Room reported an inactive server");
       }
@@ -546,23 +553,10 @@ export async function RoomManager_CreateRoom(config: {
     }
 
     Sys_Printf("[Room %s] %s\n", id, line);
-
-    if (line.startsWith("WebTransport server listening")) {
-      sawListening = true;
-      checkReady();
-    } else if (line.startsWith("Failed to start WebTransport listener")) {
-      failStartup(line);
-    }
   });
 
   const stderrSplitter = createLineSplitter((line) => {
     if (line.trim() === "") return;
-    const t = Date.now();
-    roomInfo.lastOutputTime = t;
-    if (line.startsWith("[WATCHDOG]")) {
-      roomInfo.lastWatchdogTime = t;
-      return; // One every 5s per room: too noisy to relay
-    }
     Sys_Printf("[Room %s ERR] %s\n", id, line);
   });
 
@@ -716,26 +710,25 @@ export function RoomManager_CountRoomsByOwner(owner: string): number {
 }
 
 /**
- * Clean up unhealthy rooms (event loop freeze / no watchdog output).
- * Room servers emit watchdog lines every 5s. If we stop receiving watchdog
- * ticks for too long after startup, the process is considered wedged.
+ * Kill wedged rooms: a room that has sent no status line for
+ * ROOM_STATUS_TIMEOUT_MS after its startup grace has a stuck game loop.
  */
 export function RoomManager_CleanupUnhealthyRooms(): number {
   const now = Date.now();
   let cleaned = 0;
 
   for (const [id, room] of roomProcesses) {
-    // Allow time for startup before enforcing watchdog checks.
+    // Allow time for startup before enforcing status freshness.
     if (now - room.createdAt < ROOM_STARTUP_GRACE_MS) {
       continue;
     }
 
-    const watchdogGapMs = now - room.lastWatchdogTime;
-    if (watchdogGapMs > ROOM_WATCHDOG_TIMEOUT_MS) {
+    const statusGapMs = now - room.lastStatusTime;
+    if (statusGapMs > ROOM_STATUS_TIMEOUT_MS) {
       Sys_Printf(
-        "Room %s has no watchdog output for %ds, terminating stuck process\n",
+        "Room %s has sent no status for %ds, terminating stuck process\n",
         id,
-        Math.floor(watchdogGapMs / 1000),
+        Math.floor(statusGapMs / 1000),
       );
       RoomManager_TerminateRoom(id);
       cleaned++;
