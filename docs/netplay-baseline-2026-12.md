@@ -227,7 +227,10 @@ play-tested these.
    clients died. Rechecked with `dev` `8f79df9` (#605's spawn selection
    included) merged: `stock` again lost all 12, and the reference cell gave p95
    5.0 (4.5 to 5.5).
-2. **`net_fakelag` distorts prediction.** It queues a move above the driver,
+2. **`net_fakelag` distorts prediction** (since fixed, #614: a delayed move is
+   recorded with the sequence the driver sends it with, and each ack is held
+   back with the snapshot it came on; the cvar numbers in the table below
+   predate the fix). It queues a move above the driver,
    but `CL_SendMove` records `cls.netcon.sendSequence` before the driver
    advances it, so acks map to newer moves. 4 clients, clean:
 
@@ -239,6 +242,9 @@ play-tested these.
    | 72 Hz, cvars     | 0.5 / 1.0 / 4.1                | 45 to 46                    |
 
    Any lagged prediction or ping number taken with the cvars is affected.
+   After the fix, rerun at lag 200, 4 clients, clean, `cvars` against `socket`:
+   error p95 5.4 against 4.8 at 20 Hz (0.5 against 1.5 at 72 Hz, where the
+   socket also meets finding 3), client ping 426 to 446 ms against 415 to 423.
 3. **The WebSocket server drops snapshots at high latency and tick rate.**
    `WS_MAX_UNACKED_PACKETS = 20` is about 280 ms at 72 Hz: at a 400 ms round
    trip, acks fall from about 65 a second to 46 (clean) and one-behind drawing

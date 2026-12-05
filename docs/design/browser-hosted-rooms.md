@@ -513,6 +513,12 @@ final build's cold-load run and are unexplained. A loop whose frames start more
 than 100 ms apart but leave the page idle for under 40 ms is never treated as
 stalled, and the timer fallback can lose time to long frames.
 
+**Checked by `deno task netplay-browser`** (#606), in desktop headless Chromium
+(2026-12-04): with the host page hidden for 60 s the guest stayed in the game,
+server time kept the wall clock, snapshots came at 19 a second with gaps up to
+169 ms, and the guest's mean prediction error was about twice that with the
+host shown. Phones are still unchecked (9.15).
+
 **Still to run, on the maintainer's devices:**
 
 - test 3 in desktop Chrome, Firefox and Safari;
