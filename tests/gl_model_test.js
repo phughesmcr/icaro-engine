@@ -1,6 +1,6 @@
 // gl_model.ts and gl_model_upload.ts: texture loading, filtering,
 // subdivision and sky sizes.
-import { assertEqual } from "./support/assert.js";
+import { assertEqual, assertThrows } from "./support/assert.js";
 import { gl_texfilter } from "../src/core/gl_texfilter_state.ts";
 
 // Load the renderer's module cycle in its safe order.
@@ -495,19 +495,6 @@ Deno.test("GL_LoadTexture keeps index 255 colour with alpha 0 for alpha textures
   assertEqual(solidData[0], 159, "solid texture 255 red");
   assertEqual(solidData[3], 255, "solid texture 255 is opaque");
 });
-
-function assertThrows(fn, pattern, message) {
-  try {
-    fn();
-  } catch (e) {
-    if (!pattern.test(e.message)) {
-      throw new Error(`${message}: wrong error "${e.message}"`);
-    }
-    return;
-  }
-
-  throw new Error(`${message}: did not throw`);
-}
 
 // Synthetic BSP29 builder
 

@@ -2,7 +2,7 @@
 // Icaro's base and synthetic data. The search path can't be unmounted, so one
 // test mounts the base, and cvars and commands use names of their own.
 
-import { assert } from "./support/assert.js";
+import { assert, assertJson } from "./support/assert.js";
 import { TD_MountBase } from "./support/test_data.js";
 import * as commands from "../src/app/dev/commands.ts";
 import * as cvars from "../src/app/dev/cvars.ts";
@@ -39,15 +39,9 @@ import {
 import { com_args_state } from "../src/core/com_args_state.ts";
 import { CLIENT_OK, SERVER_OK, URL_SAFE } from "../src/platform/trust.ts";
 
-function assertEquals(actual, expected, message) {
-  const a = JSON.stringify(actual);
-  const e = JSON.stringify(expected);
-  if (a !== e) throw new Error(`${message}: ${a} !== ${e}`);
-}
-
 /** A dev result must reach a session unchanged (it crosses as JSON) */
-function assertJson(result) {
-  assertEquals(JSON.parse(JSON.stringify(result)), result, "not plain JSON");
+function resultJson(result) {
+  assertJson(JSON.parse(JSON.stringify(result)), result, "not plain JSON");
   return result;
 }
 
@@ -70,7 +64,7 @@ Deno.test("dev cvars: default and trust flags match the registration", () => {
   Cvar_Set("devtest_a", "2");
   assert(Cvar_Create("devtest_set", "5") !== null, "not created");
 
-  assertEquals(assertJson(cvars.get("devtest_a")), {
+  assertJson(resultJson(cvars.get("devtest_a")), {
     name: "devtest_a",
     registered: true,
     value: "2",
@@ -83,24 +77,24 @@ Deno.test("dev cvars: default and trust flags match the registration", () => {
     trust: ["SERVER_OK", "URL_SAFE"],
   }, "devtest_a");
 
-  const b = assertJson(cvars.get("devtest_b"));
-  assertEquals([b.archive, b.server, b.trust], [false, false, []], "devtest_b");
+  const b = resultJson(cvars.get("devtest_b"));
+  assertJson([b.archive, b.server, b.trust], [false, false, []], "devtest_b");
 
-  const made = assertJson(cvars.get("devtest_set"));
-  assertEquals([made.registered, made.userDefined], [false, true], "set cvar");
+  const made = resultJson(cvars.get("devtest_set"));
+  assertJson([made.registered, made.userDefined], [false, true], "set cvar");
 
-  assertEquals(
-    assertJson(cvars.get("devtest_none")),
+  assertJson(
+    resultJson(cvars.get("devtest_none")),
     { name: "devtest_none", registered: false },
     "absent",
   );
-  assertEquals(
-    assertJson(cvars.find("devtest_*")).map((v) => v.name),
+  assertJson(
+    resultJson(cvars.find("devtest_*")).map((v) => v.name),
     ["devtest_a", "devtest_b", "devtest_set"],
     "pattern",
   );
-  assertEquals(cvars.find("devtest_?").length, 2, "one character");
-  assertEquals(cvars.find("devtest_").length, 0, "whole name");
+  assertJson(cvars.find("devtest_?").length, 2, "one character");
+  assertJson(cvars.find("devtest_").length, 0, "whole name");
 });
 
 const source = (name) => cvars.get(name).source;
@@ -120,15 +114,15 @@ Deno.test("dev cvars: source is code, a saved setting or a URL", () => {
       archive: true,
     });
     Cvar_RegisterVariable({ name: "devsrc_url", string: "1", flags: URL_SAFE });
-    assertEquals(source("devsrc_saved"), "stored", "saved setting");
-    assertEquals(source("devsrc_url"), "code", "registered");
+    assertJson(source("devsrc_saved"), "stored", "saved setting");
+    assertJson(source("devsrc_url"), "code", "registered");
 
     Cvar_SetTransient("devsrc_url", "2");
-    assertEquals(source("devsrc_url"), "url", "URL");
+    assertJson(source("devsrc_url"), "url", "URL");
 
     // the engine's, the game's, QuakeC's cvar_set, the menu's
     Cvar_Set("devsrc_url", "3");
-    assertEquals(source("devsrc_url"), "code", "a call");
+    assertJson(source("devsrc_url"), "code", "a call");
   } finally {
     localStorage.removeItem(key);
   }
@@ -158,19 +152,19 @@ Deno.test("dev cvars: source is the console for every cvar command", () => {
       Cvar_Set("devsrc_cmd", "0");
       Cbuf_AddText(command + "\n");
       drain();
-      assertEquals(source("devsrc_cmd"), "console", command);
+      assertJson(source("devsrc_cmd"), "console", command);
     }
 
     Cvar_Set("devsrc_arch", "1");
     Cbuf_AddText("resetcfg\n");
     drain();
-    assertEquals(source("devsrc_arch"), "console", "resetcfg");
+    assertJson(source("devsrc_arch"), "console", "resetcfg");
 
     // a set by code while another command runs, as a map's QuakeC does
     Cmd_AddCommand("devsrc_code", () => Cvar_Set("devsrc_cmd", "5"));
     Cbuf_AddText("devsrc_code\n");
     drain();
-    assertEquals(source("devsrc_cmd"), "code", "code under a command");
+    assertJson(source("devsrc_cmd"), "code", "code under a command");
   } finally {
     // resetall and resetcfg save the archived cvars they reset
     localStorage.removeItem(Cvar_StorageKey(null, "devsrc_arch"));
@@ -198,7 +192,7 @@ Deno.test("dev cvars: source is the file exec read the command from", () => {
   Cvar_RegisterVariable({ name: "devsrc_file_after", string: "0" });
   drain();
 
-  assertEquals(
+  assertJson(
     ["a", "b", "c", "d", "e", "after"].map((n) => source("devsrc_file_" + n)),
     [
       "devsrc_outer.cfg",
@@ -226,8 +220,8 @@ Deno.test("dev cvars: source is console for the command line's +cvar", () => {
     com_args_state.com_argc = 3;
     Cbuf_AddText("exec devsrc_rc.cfg\n");
     drain();
-    assertEquals(cvars.get("devsrc_argv").value, "1", "set");
-    assertEquals(source("devsrc_argv"), "console", "not the file's");
+    assertJson(cvars.get("devsrc_argv").value, "1", "set");
+    assertJson(source("devsrc_argv"), "console", "not the file's");
   } finally {
     com_args_state.com_argc = com_argc;
     com_args_state.com_argv = com_argv;
@@ -248,16 +242,16 @@ Deno.test("dev cvars: a server's source lasts until its value does", () => {
     // two commands on one line are both the server's
     Cbuf_AddServerText("devsrc_server 2; devsrc_server 3\n");
     drain();
-    assertEquals(cvars.get("devsrc_server").value, "3", "set");
-    assertEquals(source("devsrc_server"), "stuffcmd", "server");
+    assertJson(cvars.get("devsrc_server").value, "3", "set");
+    assertJson(source("devsrc_server"), "stuffcmd", "server");
     Cbuf_AddServerText("toggle devsrc_server\n");
     drain();
-    assertEquals(source("devsrc_server"), "stuffcmd", "server's command");
+    assertJson(source("devsrc_server"), "stuffcmd", "server's command");
   } finally {
     Cvar_RestoreServerChanges();
   }
-  assertEquals(cvars.get("devsrc_server").value, "1", "restored");
-  assertEquals(source("devsrc_server"), "console", "restored source");
+  assertJson(cvars.get("devsrc_server").value, "1", "restored");
+  assertJson(source("devsrc_server"), "console", "restored source");
 });
 
 Deno.test("dev commands: commands and aliases with their trust flags", () => {
@@ -267,26 +261,26 @@ Deno.test("dev commands: commands and aliases with their trust flags", () => {
   Cmd_AddCommand("devtest_plain", () => {});
   Cmd_ExecuteString("alias devtest_alias echo hi", src_command);
 
-  assertEquals(assertJson(commands.get("DevTest_Cmd")), {
+  assertJson(resultJson(commands.get("DevTest_Cmd")), {
     name: "DevTest_Cmd",
     command: { name: "devtest_cmd", trust: ["SERVER_OK", "CLIENT_OK"] },
     alias: null,
     serverMayRun: true,
   }, "command");
 
-  const alias = assertJson(commands.get("devtest_alias"));
-  assertEquals(alias.command, null, "no command");
-  assertEquals(alias.alias.trust, [], "alias trust");
+  const alias = resultJson(commands.get("devtest_alias"));
+  assertJson(alias.command, null, "no command");
+  assertJson(alias.alias.trust, [], "alias trust");
   assert(alias.alias.value.startsWith("echo hi"), "alias value");
-  assertEquals(alias.serverMayRun, false, "a server never runs an alias");
+  assertJson(alias.serverMayRun, false, "a server never runs an alias");
 
-  const found = assertJson(commands.find("devtest_*"));
-  assertEquals(
+  const found = resultJson(commands.find("devtest_*"));
+  assertJson(
     found.commands.map((c) => [c.name, c.trust.length]),
     [["devtest_cmd", 2], ["devtest_plain", 0]],
     "commands",
   );
-  assertEquals(
+  assertJson(
     found.aliases.map((a) => a.name),
     ["devtest_alias"],
     "aliases",
@@ -308,50 +302,50 @@ Deno.test("dev files: places, winner, size and hash, without writing", async () 
     COM_SetLooseFileBasePaths(loose);
 
     // a loose progs.dat the base pak's hides, never loaded
-    const found = assertJson(await files.find("progs.dat"));
-    assertEquals(found.places.map((p) => p.kind), ["pak", "loose"], "kinds");
-    assertEquals(found.winner, 0, "the pak wins");
+    const found = resultJson(await files.find("progs.dat"));
+    assertJson(found.places.map((p) => p.kind), ["pak", "loose"], "kinds");
+    assertJson(found.winner, 0, "the pak wins");
     const upper = await files.find("PROGS.DAT");
-    assertEquals(upper.places[0].sha256, found.places[0].sha256, "pak case");
-    assertEquals(found.places[0].where, base.filename, "pak named");
-    assertEquals(found.places[1].where, loose[0] + "progs.dat", "loose named");
-    assertEquals(found.places[1].size, progs.length, "loose size");
-    assertEquals(found.places[1].sha256, await sha256(progs), "loose hash");
+    assertJson(upper.places[0].sha256, found.places[0].sha256, "pak case");
+    assertJson(found.places[0].where, base.filename, "pak named");
+    assertJson(found.places[1].where, loose[0] + "progs.dat", "loose named");
+    assertJson(found.places[1].size, progs.length, "loose size");
+    assertJson(found.places[1].sha256, await sha256(progs), "loose hash");
     const bytes = new Uint8Array(COM_LoadFile("progs.dat"));
-    assertEquals(found.places[0].size, bytes.length, "pak size");
-    assertEquals(found.places[0].sha256, await sha256(bytes), "pak hash");
+    assertJson(found.places[0].size, bytes.length, "pak size");
+    assertJson(found.places[0].sha256, await sha256(bytes), "pak hash");
     assert(!COM_Mounts().loaded.has("progs.dat"), "find loaded a file");
 
     // a loose quake.rc, preloaded as configs are, behind the base pak's
     COM_AddVirtualFile("quake.rc", cfg);
-    const config = assertJson(await files.find("quake.rc"));
-    assertEquals(
+    const config = resultJson(await files.find("quake.rc"));
+    assertJson(
       config.places.map((p) => p.kind),
       ["pak", "loaded", "loose"],
       "kinds",
     );
-    assertEquals(config.places[2].where, loose[1] + "quake.rc", "disk copy");
-    assertEquals(config.winner, 0, "the pak wins");
+    assertJson(config.places[2].where, loose[1] + "quake.rc", "disk copy");
+    assertJson(config.winner, 0, "the pak wins");
     assert(COM_FileExists("quake.rc") > 0, "the engine reads the pak's");
 
     // only loose: the engine doesn't find it until something loads it
     await Deno.writeFile(dir + "/mod/devtest.txt", cfg);
-    const unloaded = assertJson(await files.find("devtest.txt"));
-    assertEquals(unloaded.winner, null, "nothing found yet");
-    assertEquals(unloaded.places.map((p) => p.kind), ["loose"], "kinds");
-    assertEquals(COM_FileExists("devtest.txt"), -1, "still not loaded");
+    const unloaded = resultJson(await files.find("devtest.txt"));
+    assertJson(unloaded.winner, null, "nothing found yet");
+    assertJson(unloaded.places.map((p) => p.kind), ["loose"], "kinds");
+    assertJson(COM_FileExists("devtest.txt"), -1, "still not loaded");
     COM_AddVirtualFile("devtest.txt", cfg);
     const loaded = await files.find("devtest.txt");
-    assertEquals(loaded.winner, 0, "loaded wins");
-    assertEquals(loaded.places[0].kind, "loaded", "kind");
+    assertJson(loaded.winner, 0, "loaded wins");
+    assertJson(loaded.places[0].kind, "loaded", "kind");
 
-    assertEquals((await files.find("devtest.none")).places, [], "absent");
+    assertJson((await files.find("devtest.none")).places, [], "absent");
 
     // a pak added later is searched first
     const later = Dev_SyntheticPak("quake.rc", cfg);
     COM_AddPack(later);
     const two = await files.find("quake.rc");
-    assertEquals(
+    assertJson(
       two.places.slice(0, 2).map((
         p,
       ) => [p.where, p.sha256 === config.places[0].sha256]),
@@ -359,13 +353,13 @@ Deno.test("dev files: places, winner, size and hash, without writing", async () 
       "search order",
     );
 
-    const path = assertJson(files.searchPath());
-    assertEquals(
+    const path = resultJson(files.searchPath());
+    assertJson(
       path.paks.map((p) => p.where),
       ["later.pak", base.filename],
       "paks",
     );
-    assertEquals(path.loose, loose, "loose paths");
+    assertJson(path.loose, loose, "loose paths");
     assert(path.loaded.includes("quake.rc"), "loaded names");
   } finally {
     COM_SetLooseFileBasePaths(loosePaths);

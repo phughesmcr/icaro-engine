@@ -15,17 +15,7 @@ import {
   Dev_DiffImages,
   Dev_WithinFloor,
 } from "../tools/dev/diff.js";
-import { assert, assertJson } from "./support/assert.js";
-
-const assertThrows = (fn, text = "") => {
-  try {
-    fn();
-  } catch (err) {
-    assert(err.message.includes(text), "threw " + err.message);
-    return;
-  }
-  throw new Error("expected a throw");
-};
+import { assert, assertJson, assertThrows } from "./support/assert.js";
 
 const assertRejects = async (fn, text = "") => {
   try {
@@ -77,7 +67,11 @@ Deno.test("compare figures count, measure and box the pixels that differ", () =>
     "check 12",
   );
   assertJson(same.box, null, "check 13");
-  assertThrows(() => Dev_DiffImages(a, picture(2, 3, a.rgb)));
+  assertThrows(
+    () => Dev_DiffImages(a, picture(2, 3, a.rgb)),
+    /the pictures differ in size/,
+    "different sizes",
+  );
 });
 
 Deno.test("compare holds a view to every figure of the floor", () => {
@@ -227,7 +221,11 @@ Deno.test("compare's command line wants a ref and one script", () => {
       ["--ref", "HEAD", "--nope", "a.js"],
     ]
   ) {
-    assertThrows(() => dev_compare_args(bad));
+    assertThrows(
+      () => dev_compare_args(bad),
+      /--ref names|--renderer is|Unknown option|give one capture script/,
+      `args ${bad.join(" ")}`,
+    );
   }
 });
 
@@ -250,13 +248,21 @@ Deno.test("compare chooses each session's browser, renderer and checkout", () =>
       { checkout: "/x" },
     ]
   ) {
-    assertThrows(() => dev_compare_options(options, "webgpu", null));
+    assertThrows(
+      () => dev_compare_options(options, "webgpu", null),
+      /^dev-compare/,
+      `options ${JSON.stringify(options)}`,
+    );
   }
 });
 
 Deno.test("compare keeps a view's name inside its folder", () => {
   assertJson(dev_compare_view("./water/a.png"), "water/a.png", "check 27");
   for (const bad of ["/tmp/a.png", "../a.png", "a/../../b.png", "a.jpg"]) {
-    assertThrows(() => dev_compare_view(bad));
+    assertThrows(
+      () => dev_compare_view(bad),
+      /shot takes a relative \.png name/,
+      `view ${bad}`,
+    );
   }
 });

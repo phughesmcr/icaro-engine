@@ -3,7 +3,7 @@
 // engine's own GetWavinfo reads each clip (rate, width, loop points), the
 // ambient loops join at their seam, and the synthesiser is deterministic.
 
-import { assertEqual } from "./support/assert.js";
+import { assertEqual, assertThrows } from "./support/assert.js";
 import { fileURLToPath } from "node:url";
 import { GetWavinfo } from "../src/core/snd_mem.ts";
 import { COM_LoadPackFile } from "../src/core/pak.ts";
@@ -15,19 +15,6 @@ import { Synth_Render, Synth_Sine } from "../tools/base/synth.js";
 import { Wav_Write } from "../tools/base/wav.js";
 
 const BASE_DIR = fileURLToPath(new URL("../base", import.meta.url));
-
-function assertThrows(fn, pattern, message) {
-  let error = null;
-  try {
-    fn();
-  } catch (e) {
-    error = e;
-  }
-  if (error === null) throw new Error(message + ": did not throw");
-  if (pattern.test(error.message) === false) {
-    throw new Error(message + ": threw " + error.message);
-  }
-}
 
 const sources = Base_ReadSources(BASE_DIR);
 const pakBytes = Base_Build(sources);

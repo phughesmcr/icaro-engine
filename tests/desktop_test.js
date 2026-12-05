@@ -3,7 +3,7 @@
 // store.js (atomic disk persistence & traversal rejection), preload.js/cjs,
 // and host.js lifecycle + IPC origin checks.
 
-import { assert } from "./support/assert.js";
+import { assert, assertJson, assertThrows } from "./support/assert.js";
 import { Desktop_ParseArgs } from "../desktop/args.js";
 import {
   Desktop_Candidates,
@@ -38,22 +38,6 @@ import {
 } from "../desktop/preload.js";
 import { Desktop_StartHost } from "../desktop/host.js";
 
-function assertEquals(actual, expected, what) {
-  const a = JSON.stringify(actual);
-  const e = JSON.stringify(expected);
-  if (a !== e) throw new Error(`${what}: expected ${e}, got ${a}`);
-}
-
-function assertThrows(fn, what) {
-  let threw = false;
-  try {
-    fn();
-  } catch {
-    threw = true;
-  }
-  if (!threw) throw new Error(`Expected throw: ${what}`);
-}
-
 async function assertRejects(fn, what) {
   let threw = false;
   try {
@@ -86,19 +70,19 @@ Deno.test("desktop args: parses native Quake CLI flags and +commands without URL
     "+m_pitch",
     "-0.022",
   ]);
-  assertEquals(
+  assertJson(
     parsed.argv,
     ["icaro", "-hipnotic", "-particles", "8192", "-listen", "4"],
     "native argv",
   );
-  assertEquals(
+  assertJson(
     parsed.startupCommands,
     ["map hip1m1", "skill 2", "fov 100", "m_pitch -0.022"],
     "startupCommands",
   );
-  assertEquals(parsed.renderer, "webgl", "renderer");
-  assertEquals(parsed.trustedCertHashes, ["aabbcc"], "cert hashes");
-  assertEquals(
+  assertJson(parsed.renderer, "webgl", "renderer");
+  assertJson(parsed.trustedCertHashes, ["aabbcc"], "cert hashes");
+  assertJson(
     [parsed.basedir, parsed.lqMirror, parsed.base, parsed.messages],
     [null, null, null, []],
     "rest",
@@ -113,9 +97,9 @@ Deno.test("desktop args: reports missing values, invalid renderer, and unknown a
     "-window",
     "stray",
   ]);
-  assertEquals(parsed.argv, ["icaro"], "argv");
-  assertEquals(parsed.renderer, null, "renderer");
-  assertEquals(parsed.messages, [
+  assertJson(parsed.argv, ["icaro"], "argv");
+  assertJson(parsed.renderer, null, "renderer");
+  assertJson(parsed.messages, [
     "-game needs a value",
     'Ignoring renderer "dx12" (expected webgpu, webgl)',
     "Ignoring argument -window",
@@ -125,27 +109,27 @@ Deno.test("desktop args: reports missing values, invalid renderer, and unknown a
 
 Deno.test("desktop args: -basedir defaults base to id1 unless -base overrides", () => {
   const a = Desktop_ParseArgs(["-basedir", "/q"]);
-  assertEquals([a.basedir, a.base], ["/q", "id1"], "alone");
+  assertJson([a.basedir, a.base], ["/q", "id1"], "alone");
   const b = Desktop_ParseArgs(["-base", "rerelease", "-basedir", "/q"]);
-  assertEquals([b.basedir, b.base], ["/q", "rerelease"], "with -base");
+  assertJson([b.basedir, b.base], ["/q", "rerelease"], "with -base");
 });
 
 // desktop/security.js
 
 Deno.test("desktop security: webPreferences enforce sandbox, contextIsolation, and no nodeIntegration", () => {
   const prefs = Desktop_BuildWebPreferences("/app/desktop/preload.cjs");
-  assertEquals(prefs.contextIsolation, true, "contextIsolation");
-  assertEquals(prefs.sandbox, true, "sandbox");
-  assertEquals(prefs.nodeIntegration, false, "nodeIntegration");
-  assertEquals(prefs.nodeIntegrationInWorker, false, "nodeIntegrationInWorker");
-  assertEquals(prefs.webSecurity, true, "webSecurity");
-  assertEquals(
+  assertJson(prefs.contextIsolation, true, "contextIsolation");
+  assertJson(prefs.sandbox, true, "sandbox");
+  assertJson(prefs.nodeIntegration, false, "nodeIntegration");
+  assertJson(prefs.nodeIntegrationInWorker, false, "nodeIntegrationInWorker");
+  assertJson(prefs.webSecurity, true, "webSecurity");
+  assertJson(
     prefs.allowRunningInsecureContent,
     false,
     "allowRunningInsecureContent",
   );
-  assertEquals(prefs.webviewTag, false, "webviewTag");
-  assertEquals(Desktop_ValidateWebPreferences(prefs), true, "valid");
+  assertJson(prefs.webviewTag, false, "webviewTag");
+  assertJson(Desktop_ValidateWebPreferences(prefs), true, "valid");
 
   for (
     const bad of [
@@ -157,7 +141,11 @@ Deno.test("desktop security: webPreferences enforce sandbox, contextIsolation, a
       { ...prefs, webviewTag: true },
     ]
   ) {
-    assertThrows(() => Desktop_ValidateWebPreferences(bad), "weak prefs");
+    assertThrows(
+      () => Desktop_ValidateWebPreferences(bad),
+      /^webPreferences\./,
+      "weak prefs",
+    );
   }
 });
 
@@ -172,8 +160,8 @@ Deno.test("desktop security: strips dangerous Chromium switches", () => {
     "+map",
     "e1m1",
   ]);
-  assertEquals(safeArgv, ["-hipnotic", "+map", "e1m1"], "safeArgv");
-  assertEquals(
+  assertJson(safeArgv, ["-hipnotic", "+map", "e1m1"], "safeArgv");
+  assertJson(
     stripped,
     [
       "--remote-debugging-port=9222",
@@ -302,8 +290,8 @@ Deno.test("desktop security: CSP, launch token, host/origin/token validation, an
 // desktop/files.js
 
 Deno.test("desktop files: paths cannot escape their folder", () => {
-  assertEquals(Desktop_SafePath("/"), "index.html", "root");
-  assertEquals(Desktop_SafePath("/static/a%20b.pak"), "static/a b.pak", "ok");
+  assertJson(Desktop_SafePath("/"), "index.html", "root");
+  assertJson(Desktop_SafePath("/static/a%20b.pak"), "static/a b.pak", "ok");
   for (
     const bad of [
       "/..",
@@ -318,7 +306,7 @@ Deno.test("desktop files: paths cannot escape their folder", () => {
       "/%zz",
     ]
   ) {
-    assertEquals(Desktop_SafePath(bad), null, bad);
+    assertJson(Desktop_SafePath(bad), null, bad);
   }
 });
 
@@ -329,12 +317,12 @@ Deno.test("desktop files: candidates and extension allowlist", () => {
   assert(!Desktop_IsAllowedGameFile("cert.pem"), "pem denied");
 
   const roots = { dist: "/d/", basedir: "/q", lqMirror: null };
-  assertEquals(
+  assertJson(
     Desktop_Candidates("static/pak0.pak", roots),
     ["/q/id1/pak0.pak"],
     "id1's pak",
   );
-  assertEquals(
+  assertJson(
     Desktop_Candidates("static/hipnotic/pak0.pak", roots),
     [
       "/d/static/hipnotic/pak0.pak",
@@ -343,7 +331,7 @@ Deno.test("desktop files: candidates and extension allowlist", () => {
     ],
     "game folder",
   );
-  assertEquals(
+  assertJson(
     Desktop_Candidates("static/id_rsa", roots),
     ["/d/static/id_rsa"],
     "non-game file",
@@ -351,26 +339,26 @@ Deno.test("desktop files: candidates and extension allowlist", () => {
 
   const lqRoots = { dist: "/d", basedir: null, lqMirror: "/m" };
   const prefix = "static/librequake/v0.09-beta/";
-  assertEquals(
+  assertJson(
     Desktop_Candidates(prefix + "lite.zip", lqRoots),
     ["/m/lite.zip"],
     "zip",
   );
-  assertEquals(Desktop_Candidates(prefix + "key.pem", lqRoots), [], "other");
-  assertEquals(Desktop_Candidates(prefix + "a/b.zip", lqRoots), [], "nested");
+  assertJson(Desktop_Candidates(prefix + "key.pem", lqRoots), [], "other");
+  assertJson(Desktop_Candidates(prefix + "a/b.zip", lqRoots), [], "nested");
 });
 
 Deno.test("desktop files: ranges and _headers parser", () => {
-  assertEquals(Desktop_ParseRange(null, 10), null, "none");
-  assertEquals(Desktop_ParseRange("bytes=2-4", 10), { start: 2, end: 4 }, "a");
-  assertEquals(Desktop_ParseRange("bytes=8-", 10), { start: 8, end: 9 }, "b");
-  assertEquals(Desktop_ParseRange("bytes=-3", 10), { start: 7, end: 9 }, "c");
-  assertEquals(Desktop_ParseRange("bytes=0-99", 10), { start: 0, end: 9 }, "d");
-  assertEquals(Desktop_ParseRange("bytes=10-", 10), false, "past the end");
-  assertEquals(Desktop_ParseRange("bytes=0-1,3-4", 10), null, "two ranges");
+  assertJson(Desktop_ParseRange(null, 10), null, "none");
+  assertJson(Desktop_ParseRange("bytes=2-4", 10), { start: 2, end: 4 }, "a");
+  assertJson(Desktop_ParseRange("bytes=8-", 10), { start: 8, end: 9 }, "b");
+  assertJson(Desktop_ParseRange("bytes=-3", 10), { start: 7, end: 9 }, "c");
+  assertJson(Desktop_ParseRange("bytes=0-99", 10), { start: 0, end: 9 }, "d");
+  assertJson(Desktop_ParseRange("bytes=10-", 10), false, "past the end");
+  assertJson(Desktop_ParseRange("bytes=0-1,3-4", 10), null, "two ranges");
 
   const text = "# c\n/*\n  X-A: 1\n  CSP: a: b\n/x.js\n  X-B: 2\n";
-  assertEquals(
+  assertJson(
     Desktop_ParseHeaders(text),
     [["X-A", "1"], ["CSP", "a: b"]],
     "headers",
@@ -415,53 +403,53 @@ Deno.test("desktop files: handler enforces host, token, ranges, and blocks symli
       );
 
     const whole = await get("/");
-    assertEquals(
+    assertJson(
       [whole.status, whole.headers.get("x-test"), await whole.text()],
       [200, "yes", "0123456789"],
       "whole",
     );
     const part = await get("/index.html", { range: "bytes=2-4" });
-    assertEquals(
+    assertJson(
       [part.status, part.headers.get("content-range"), await part.text()],
       [206, "bytes 2-4/10", "234"],
       "range",
     );
     const head = await get("/", {}, "HEAD");
-    assertEquals(
+    assertJson(
       [head.status, head.headers.get("content-length"), head.body],
       [200, "10", null],
       "HEAD",
     );
     const pak0 = await get("/static/pak0.pak");
-    assertEquals([pak0.status, await pak0.text()], [200, "PACKDATA"], "pak0");
+    assertJson([pak0.status, await pak0.text()], [200, "PACKDATA"], "pak0");
     const basePak = await get("/static/icaro/id1/pak0.pak", {
       range: "bytes=0-3",
     });
-    assertEquals(
+    assertJson(
       [basePak.status, await basePak.text()],
       [206, "PACK"],
       "bundled base pak",
     );
     const enginePak = await get("/static/icaro/engine.pak");
-    assertEquals(
+    assertJson(
       [enginePak.status, await enginePak.text()],
       [200, "PACKENG"],
       "bundled engine pak",
     );
     // Symlink escaping basedir MUST be rejected
     const escape = await get("/static/pak1.pak");
-    assertEquals(escape.status, 404, "symlink escape blocked");
+    assertJson(escape.status, 404, "symlink escape blocked");
 
-    assertEquals((await get("/", { range: "bytes=20-" })).status, 416, "416");
-    assertEquals((await get("/", { host: "evil:4321" })).status, 403, "host");
-    assertEquals(
+    assertJson((await get("/", { range: "bytes=20-" })).status, 416, "416");
+    assertJson((await get("/", { host: "evil:4321" })).status, 403, "host");
+    assertJson(
       (await get("/", { "x-icaro-token": "bad" })).status,
       403,
       "bad token",
     );
-    assertEquals((await get("/", {}, "POST")).status, 405, "POST");
-    assertEquals((await get("/_headers")).status, 404, "_headers");
-    assertEquals((await get("/none")).status, 404, "missing");
+    assertJson((await get("/", {}, "POST")).status, 405, "POST");
+    assertJson((await get("/_headers")).status, 404, "_headers");
+    assertJson((await get("/none")).status, 404, "missing");
   } finally {
     await Deno.remove(dir, { recursive: true });
     await Deno.remove(basedir, { recursive: true });
@@ -475,12 +463,12 @@ Deno.test("desktop store: atomic settings.json & userdata persistence and traver
   const dataDir = await Deno.makeTempDir();
   try {
     const store = Desktop_CreateStore(dataDir);
-    assertEquals(store.kind, "desktop", "kind");
-    assertEquals(await store.loadSettings(), {}, "empty initial settings");
+    assertJson(store.kind, "desktop", "kind");
+    assertJson(await store.loadSettings(), {}, "empty initial settings");
 
     store.setSetting("quake_cvar_fov", "110");
     store.setSetting("icaro_played", "1");
-    assertEquals(
+    assertJson(
       store.getSettingsSnapshot(),
       { quake_cvar_fov: "110", icaro_played: "1" },
       "settings snapshot",
@@ -491,14 +479,14 @@ Deno.test("desktop store: atomic settings.json & userdata persistence and traver
     } catch {
       fileThere = false;
     }
-    assertEquals(fileThere, false, "settings.json waits for the write timer");
+    assertJson(fileThere, false, "settings.json waits for the write timer");
     await store.flushSettings();
 
     const pakBytes = new Uint8Array([0x50, 0x41, 0x43, 0x4b, 1, 2, 3, 4]);
     await store.put("static/pak0.pak", pakBytes);
     await store.put("demos/run1.dem", new Uint8Array([9, 8, 7]));
 
-    assertEquals(
+    assertJson(
       await store.list(),
       [
         { key: "demos/run1.dem", size: 3 },
@@ -506,7 +494,7 @@ Deno.test("desktop store: atomic settings.json & userdata persistence and traver
       ],
       "listed",
     );
-    assertEquals(
+    assertJson(
       Array.from(await store.get("static/pak0.pak")),
       Array.from(pakBytes),
       "read back pak",
@@ -522,26 +510,26 @@ Deno.test("desktop store: atomic settings.json & userdata persistence and traver
 
     // Reload from disk in a fresh store instance
     const reloaded = Desktop_CreateStore(dataDir);
-    assertEquals(
+    assertJson(
       await reloaded.loadSettings(),
       { quake_cvar_fov: "110", icaro_played: "1" },
       "reloaded settings",
     );
     reloaded.removeSetting("icaro_played");
-    assertEquals(
+    assertJson(
       reloaded.getSettingsSnapshot(),
       { quake_cvar_fov: "110" },
       "setting removed",
     );
     // the quit path writes synchronously
     reloaded.flushSettingsSync();
-    assertEquals(
+    assertJson(
       JSON.parse(await Deno.readTextFile(reloaded.settingsPath)),
       { quake_cvar_fov: "110" },
       "removal written by flushSettingsSync",
     );
     await reloaded.remove("demos/run1.dem");
-    assertEquals(await reloaded.get("demos/run1.dem"), null, "demo removed");
+    assertJson(await reloaded.get("demos/run1.dem"), null, "demo removed");
 
     // Traversal / invalid key rejection
     for (
@@ -560,6 +548,7 @@ Deno.test("desktop store: atomic settings.json & userdata persistence and traver
     ) {
       assertThrows(
         () => Desktop_SafeStoreKey(badKey),
+        /^Invalid store key/,
         `bad store key ${badKey}`,
       );
       await assertRejects(
@@ -573,6 +562,7 @@ Deno.test("desktop store: atomic settings.json & userdata persistence and traver
     ) {
       assertThrows(
         () => Desktop_SafeSettingKey(badSetting),
+        /^Invalid setting key/,
         `bad setting key ${badSetting}`,
       );
     }
@@ -602,11 +592,12 @@ Deno.test("desktop preload: exposes only the frozen IPC methods and preload.cjs 
 
   assertThrows(
     () => Desktop_CreateBridge(null),
+    /valid ipcRenderer is required/,
     "rejects missing ipcRenderer",
   );
   const bridge = Desktop_ExposeBridge(fakeContextBridge, fakeIpcRenderer);
-  assertEquals(exposedName, "__icaroDesktop", "global name");
-  assertEquals(
+  assertJson(exposedName, "__icaroDesktop", "global name");
+  assertJson(
     Object.keys(exposedApi).sort(),
     [...DESKTOP_BRIDGE_METHODS].sort(),
     "exact 7 methods",
@@ -625,7 +616,7 @@ Deno.test("desktop preload: exposes only the frozen IPC methods and preload.cjs 
     "storePut rejects strings",
   );
 
-  assertEquals(
+  assertJson(
     invoked.map((x) => x[0]),
     [
       DESKTOP_IPC_CHANNELS.bootConfig,
@@ -646,11 +637,11 @@ Deno.test("desktop preload: exposes only the frozen IPC methods and preload.cjs 
   let cjsExposed = null;
   const cjsInvoked = [];
   const fakeRequire = (mod) => {
-    assertEquals(mod, "electron", "preload.cjs requires only electron");
+    assertJson(mod, "electron", "preload.cjs requires only electron");
     return {
       contextBridge: {
         exposeInMainWorld(name, api) {
-          assertEquals(name, "__icaroDesktop", "cjs global name");
+          assertJson(name, "__icaroDesktop", "cjs global name");
           cjsExposed = api;
         },
       },
@@ -664,13 +655,13 @@ Deno.test("desktop preload: exposes only the frozen IPC methods and preload.cjs 
   };
   new Function("require", cjsCode)(fakeRequire);
   assert(cjsExposed !== null && Object.isFrozen(cjsExposed), "cjs frozen api");
-  assertEquals(
+  assertJson(
     Object.keys(cjsExposed).sort(),
     [...DESKTOP_BRIDGE_METHODS].sort(),
     "cjs exposes exactly the same methods",
   );
   await cjsExposed.getBootConfig();
-  assertEquals(
+  assertJson(
     cjsInvoked[0][0],
     DESKTOP_IPC_CHANNELS.bootConfig,
     "cjs channel matches",
@@ -748,13 +739,13 @@ Deno.test("desktop host: boots loopback server, validates webPreferences, and en
     });
 
     assert(loadedUrl === host.url, "window loaded loopback URL");
-    assertEquals(
+    assertJson(
       Desktop_ValidateWebPreferences(createdOpts.webPreferences),
       true,
       "hardened webPreferences used",
     );
     assert(beforeSendHook !== null, "token injector registered");
-    assertEquals(windowOpenHandler(), { action: "deny" }, "popups denied");
+    assertJson(windowOpenHandler(), { action: "deny" }, "popups denied");
 
     // Verify will-navigate blocks external URLs
     let prevented = false;
@@ -762,7 +753,7 @@ Deno.test("desktop host: boots loopback server, validates webPreferences, and en
       { preventDefault: () => (prevented = true) },
       "https://evil.example/",
     );
-    assertEquals(prevented, true, "external navigation blocked");
+    assertJson(prevented, true, "external navigation blocked");
 
     // Verify IPC accepts trusted loopback origin and rejects untrusted origins
     const trustedEvent = { senderFrame: { url: host.url } };
@@ -770,12 +761,13 @@ Deno.test("desktop host: boots loopback server, validates webPreferences, and en
 
     assertThrows(
       () => handlers.get(DESKTOP_IPC_CHANNELS.bootConfig)(untrustedEvent),
+      /untrusted origin/,
       "untrusted IPC rejected",
     );
 
     const boot = handlers.get(DESKTOP_IPC_CHANNELS.bootConfig)(trustedEvent);
-    assertEquals(boot.argv, ["icaro", "-hipnotic"], "boot argv");
-    assertEquals(boot.startupCommands, ["map hip1m1"], "boot startupCommands");
+    assertJson(boot.argv, ["icaro", "-hipnotic"], "boot argv");
+    assertJson(boot.startupCommands, ["map hip1m1"], "boot startupCommands");
 
     await handlers.get(DESKTOP_IPC_CHANNELS.settingsSet)(
       trustedEvent,
@@ -783,7 +775,7 @@ Deno.test("desktop host: boots loopback server, validates webPreferences, and en
       "100",
     );
     const boot2 = handlers.get(DESKTOP_IPC_CHANNELS.bootConfig)(trustedEvent);
-    assertEquals(
+    assertJson(
       boot2.initialSettings.quake_cvar_fov,
       "100",
       "setting persisted",
@@ -794,13 +786,13 @@ Deno.test("desktop host: boots loopback server, validates webPreferences, and en
     const onDisk = JSON.parse(
       await Deno.readTextFile(dataDir + "/settings.json"),
     );
-    assertEquals(onDisk.quake_cvar_fov, "100", "setting written to disk");
+    assertJson(onDisk.quake_cvar_fov, "100", "setting written to disk");
 
     // Verify request token validation via the wired handler
     const noTok = await handleReq(
       new Request(host.url, { headers: { host: host.host } }),
     );
-    assertEquals(noTok.status, 403, "missing token rejected");
+    assertJson(noTok.status, 403, "missing token rejected");
 
     let injectedHeaders = null;
     beforeSendHook({ requestHeaders: {} }, ({ requestHeaders }) => {
@@ -811,8 +803,8 @@ Deno.test("desktop host: boots loopback server, validates webPreferences, and en
         headers: { host: host.host, ...injectedHeaders },
       }),
     );
-    assertEquals(withTok.status, 200, "injected token accepted");
-    assertEquals(await withTok.text(), "<!doctype html>ok", "body matches");
+    assertJson(withTok.status, 200, "injected token accepted");
+    assertJson(await withTok.text(), "<!doctype html>ok", "body matches");
   } finally {
     if (host !== null) await host.shutdown();
     await Deno.remove(distDir, { recursive: true });
