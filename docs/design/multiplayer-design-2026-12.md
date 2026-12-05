@@ -46,7 +46,13 @@ host's frames, about 72 Hz.
 (`src/core/client/cl_pred.ts:1167`) replays unacknowledged moves from the last
 acknowledged state with `PM_NQ_PlayerMove` (`pmove.ts:2292`, `cl_nqpmove` 1), a
 port of NetQuake's physics inside QW's pmove. Its "not modelled" list is at
-`pmove.ts:2283-2290`. Acks come from the transport ack plus a latency average
+`pmove.ts:2283-2290`. Against a server whose frames are longer than 1/48 s (the
+median difference between snapshot times), each move's predicted state is whole
+server frames past the acknowledged one, with the newest move's input, as
+`SV_RunClients` and `SV_Physics` run them; where those frames start comes from
+how far each snapshot's ack moved. The view runs the frames that later moves
+show are over, then move by move. Acks come from the transport ack plus a
+latency average
 (`cl_pred.ts:451,492`), since `clc_move` has no sequence. Other players are
 drawn one snapshot behind, between the last two (Ironwail `cl_main.c`
 `CL_LerpPoint`); with `cl_predict_players` 1 they are extrapolated half their
