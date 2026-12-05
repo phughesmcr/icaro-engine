@@ -16,6 +16,11 @@
 // LOBBY_HOST needs a Turnstile token (server/turnstile.ts).
 
 import {
+  LOBBY_TIMED_OUT,
+  Lobby_WantsRtcRooms,
+  RtcLobby,
+} from "../../../server/lobby_rtc.ts";
+import {
   LOBBY_CREATE,
   Lobby_DecodeFrame,
   Lobby_EncodeFrame,
@@ -25,10 +30,7 @@ import {
   LOBBY_JOIN,
   LOBBY_LIST,
   LOBBY_ROOMS,
-  LOBBY_TIMED_OUT,
-  Lobby_WantsRtcRooms,
-  RtcLobby,
-} from "../../../server/lobby_rtc.ts";
+} from "../../../server/lobby_protocol.ts";
 import { Lobby_RateLimitOk } from "./gate.js";
 import {
   Turnstile_Check,

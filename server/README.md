@@ -478,11 +478,12 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
 
 - **WebTransport over HTTP/3 (QUIC)** via `Deno.QuicEndpoint` and
   `Deno.upgradeWebTransport`.
-- **Lobby protocol (`lobby_server.ts`)**: Single bidirectional stream per
-  request using `[type:1][length:2][payload:N]` frames (`LOBBY_LIST`,
+- **Lobby protocol (`lobby_protocol.ts`, handled in `lobby_requests.ts`)**:
+  Single bidirectional stream per request using `[type:1][length:2][payload:N]`
+  frames (`LOBBY_LIST`,
   `LOBBY_JOIN`, `LOBBY_CREATE`, `LOBBY_ROOMS`, `LOBBY_ERROR`, and `LOBBY_VERIFY`
   when [Turnstile](#turnstile) is on). Requests over 4 KB are rejected.
-- **Lobby limits** (`LIMITS` in `lobby_server.ts`):
+- **Lobby limits** (`LIMITS` in `lobby_requests.ts`):
   - 64 concurrent lobby sessions, 8 per client IP.
   - Room creation (including re-creating a shared room on join) is limited to 3
     per minute per IP and 10 per minute overall. Attempts whose room fails to
@@ -587,12 +588,19 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
 
 **Live server:**
 
-- `lobby_server.ts` — WebTransport (and, with `-wsport`, WebSocket) lobby server
-  for room listing, creation, and joining; proxies WebSocket game connections to
-  rooms
+- `lobby_server.ts` — The lobby's entry point: command line, the WebTransport
+  (QUIC) lobby, and starting the WebSocket one with `-wsport`
+- `lobby_requests.ts` — Lobby request handling both front ends share: room
+  listing, creation and joining, creation limits, Turnstile and the session cap
+- `lobby_websocket.ts` — The WebSocket lobby, browser-room lobby sockets, and
+  the proxy from players' WebSockets to room processes
+- `lobby_protocol.ts` — Lobby frames and type bytes, the per-IP key and rate
+  limiter, the public room-name filter and the room-creation admission order.
+  Pure, shared with `../cloudflare/lobby/`
 - `lobby_rtc.ts` — The lobby side of rooms hosted in browsers: room table,
   joins, WebRTC signal relay and their limits. Pure, so `../cloudflare/lobby/`
   runs it too
+- `session_slots.ts` — Per-IP and total connection caps for the lobby
 - `room_config.ts` — Room-config checks (max players, map and host names, game
   options), shared by the room manager and `lobby_rtc.ts`
 - `room_process_manager.ts` — Spawns, monitors, and cleans up isolated

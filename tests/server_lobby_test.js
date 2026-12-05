@@ -1,23 +1,27 @@
-// Tests for the Deno lobby/room server (server/lobby_server.ts,
-// server/room_process_manager.ts) and the quiet-log filter in
-// src/platform/sys.ts.
+// Tests for the Deno lobby/room server (server/lobby_requests.ts,
+// server/lobby_websocket.ts, server/room_process_manager.ts) and the
+// quiet-log filter in src/platform/sys.ts.
 
 import assert from "node:assert/strict";
 import {
   checkCreateAllowed,
-  createRateLimiter,
-  encodeFrame,
   handleLobbyRequest,
   LIMITS,
   Lobby_SetTurnstile,
-  MAX_FRAME_PAYLOAD,
   parseCreateConfig,
+  rtcLobby,
+} from "../server/lobby_requests.ts";
+import {
   proxyGameSocket,
   pruneRtcSessions,
   routeLobbyRequest,
-  rtcLobby,
   serveLobbySocket,
-} from "../server/lobby_server.ts";
+} from "../server/lobby_websocket.ts";
+import {
+  createRateLimiter,
+  Lobby_EncodeFrame as encodeFrame,
+  MAX_FRAME_PAYLOAD,
+} from "../server/lobby_protocol.ts";
 import { RTC_LOBBY_LIMITS } from "../server/lobby_rtc.ts";
 import { WS_ClientAddress } from "../server/client_address.ts";
 import { GD_PAK } from "../server/game_data.ts";

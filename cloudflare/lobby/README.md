@@ -138,7 +138,7 @@ A public room's name is its host's player name, and the public room list sends
 it to anyone who asks. A
 `LOBBY_HOST` for a public room is refused if the name holds a link (a scheme,
 `www.`, or a host name under a common ending) or one of a short list of words
-(`ROOM_NAME_BLOCKED_WORDS` in `server/lobby_rtc.ts`, whole words only).
+(`ROOM_NAME_BLOCKED_WORDS` in `server/lobby_protocol.ts`, whole words only).
 Private rooms aren't checked. This stops the obvious, not a determined spammer, and
 there is no report button.
 
