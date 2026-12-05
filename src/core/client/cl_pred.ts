@@ -1468,7 +1468,7 @@ const STEP_MIN_MSEC = 1500 / 72;
 const STEP_SAMPLES = 16;
 const STEP_MIN_SAMPLES = 4;
 
-// Seconds between the server times of successive snapshots
+// Seconds per server frame between successive snapshots
 const _step_samples = new Float64Array(STEP_SAMPLES);
 const _step_sorted = new Float64Array(STEP_SAMPLES);
 let _step_count = 0;
@@ -1480,6 +1480,7 @@ let _step_msec = 0;
 // frame that read it ran: between 0 and one command
 let _step_phase = 0;
 let _step_acked = 0; // the acknowledged command of the last snapshot
+let _step_choked = 0; // frames held back before the snapshot being read
 
 // Against a fast server (replayed move by move), jitter makes a frame read no
 // move or several, yet it still moves the player once. So the state a snapshot
@@ -1518,10 +1519,17 @@ function CL_TrackAhead(ran: number, moved: number) {
   _ahead_msec = Math.min(_ahead_offset - least, AHEAD_MAX_MSEC);
 }
 
+/** svc_chokecount: count snapshots were held back before the one being read */
+export function CL_SetChokeCount(count: number) {
+  _step_choked = count;
+}
+
 /** Takes the frame length and phase from the snapshot at server time time */
 function CL_TrackServerFrame(time: number) {
   const delta = time - _step_time;
   const first = _step_time < 0;
+  const choked = _step_choked;
+  _step_choked = 0;
   if (delta === 0) {
     return;
   }
@@ -1547,7 +1555,9 @@ function CL_TrackServerFrame(time: number) {
     CL_ResetAhead();
   }
 
-  _step_samples[_step_next] = delta;
+  // The gap spans the frames choked in it too (rate), which would otherwise
+  // read as one long frame
+  _step_samples[_step_next] = delta / (1 + choked);
   _step_next = (_step_next + 1) % STEP_SAMPLES;
   if (_step_count < STEP_SAMPLES) {
     _step_count++;
@@ -2368,6 +2378,7 @@ export function CL_ResetPrediction() {
   _step_msec = 0;
   _step_phase = 0;
   _step_acked = 0;
+  _step_choked = 0;
   _frame_msec = 0;
   CL_ResetAhead();
   CL_DropView();
