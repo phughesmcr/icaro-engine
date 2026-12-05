@@ -408,7 +408,9 @@ the deathmatch scoreboard and is printed by `ping`.
 
 The loss is server to you only: the protocol carries no figure for the other
 direction or for other players. A packet also counts as lost when the receiver
-read too slowly and the transport kept only the newest unreliable message. A
+read too slowly and the transport kept only the newest unreliable message. So a
+client whose frame rate is below the server's send rate reads high (31 % at
+15 fps against a 20 Hz room, with no network loss), as does a background tab. A
 server does that to most moves, so `showdrop` on a server isn't a measure of
 network loss.
 
