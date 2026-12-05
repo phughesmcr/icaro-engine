@@ -1,3 +1,4 @@
+import { assert, assertEqual } from "./support/assert.js";
 import { key_state } from "../src/core/key_state.ts"; // Lifecycle tests for the browser driver (src/net_webtransport.ts), connected
 // to the real server driver through in-memory WebTransport pairs.
 
@@ -6,8 +7,6 @@ const {
   net,
   net_state,
   net_message,
-  assert,
-  assertEqual,
   FrameReader,
   openSession,
   svCheckForNewClients,
@@ -15,6 +14,7 @@ const {
   drainMessages,
   message,
   svs,
+  captureOutput,
 } = await import("./support/webtransport_test_env.js");
 const client = await import("../src/platform/browser/net_webtransport.ts");
 const { qsocket_t } = net;
@@ -74,19 +74,6 @@ function useServerDriver(options = {}) {
     return session.pair.client;
   };
   return pairs;
-}
-
-// Capture console output (Con_Printf) while fn runs.
-async function captureOutput(fn) {
-  const lines = [];
-  const original = console.log;
-  console.log = (...args) => lines.push(args.join(" "));
-  try {
-    const result = await fn();
-    return { result, output: lines.join("\n") };
-  } finally {
-    console.log = original;
-  }
 }
 
 async function connectClient() {

@@ -15,8 +15,6 @@ const { NET_RegisterBrowserTransports } = await import(
 );
 NET_RegisterBrowserTransports();
 const net = await import("../src/core/net.ts");
-const { net_state } = await import("../src/core/net_state.ts");
-const { svs } = await import("../src/core/server/server.ts");
 const { SV_ReadClientMessage } = await import(
   "../src/core/server/sv_user.ts"
 );
@@ -34,38 +32,16 @@ const {
   CLOSED,
 } = await import("./support/fake_websocket.js");
 
-const { net_message } = net;
-
-function delay(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-async function waitFor(predicate, timeoutMs = 2000, label = "condition") {
-  const start = performance.now();
-  while (predicate() !== true) {
-    if (performance.now() - start > timeoutMs) {
-      throw new Error("Timed out waiting for " + label);
-    }
-    await delay(2);
-  }
-}
-
-function message(bytes) {
-  return { data: new Uint8Array(bytes), cursize: bytes.length };
-}
-
-// Capture console output (Con_Printf, Sys_Printf) while fn runs.
-async function captureOutput(fn) {
-  const lines = [];
-  const original = console.log;
-  console.log = (...args) => lines.push(args.join(" "));
-  try {
-    const result = await fn();
-    return { result, output: lines.join("\n") };
-  } finally {
-    console.log = original;
-  }
-}
+const {
+  captureOutput,
+  delay,
+  freeSocketCount,
+  message,
+  net_message,
+  setupNetServer,
+  svCheckForNewClients,
+  waitFor,
+} = await import("./support/net_driver.js");
 
 // The client driver registers its page-hide handler on window; capture it.
 const pageHandlers = {};
@@ -94,8 +70,7 @@ client.WS_SetTimeouts({
   closeFlushMs: 300,
 });
 
-// Server setup, as setupServer in webtransport_test_env.js but with the
-// WebSocket server driver in slot 1.
+// The shared net server, with the WebSocket server driver in slot 1.
 const DEFAULT_CONFIG = {
   maxSessionsPerIp: 8,
   maxHandshakingSessions: 16,
@@ -107,47 +82,12 @@ const DEFAULT_CONFIG = {
 };
 
 function setupServer({ maxclients = 2, sockets = 8, config = {} } = {}) {
-  const saved = {
-    maxclients: svs.maxclients,
-    clients: svs.clients,
-    data: net_message.data,
-    maxsize: net_message.maxsize,
-    cursize: net_message.cursize,
-    numdrivers: net_state.net_numdrivers,
-    drivers: net.net_drivers.slice(0, 2),
-    activeconnections: net_state.net_activeconnections,
-  };
-
-  net_state.net_activeSockets = null;
-  let free = null;
-  for (let i = 0; i < sockets; i++) {
-    const s = new net.qsocket_t();
-    s.next = free;
-    s.disconnected = true;
-    free = s;
-  }
-
-  net_state.net_freeSockets = free;
-  net_state.net_activeconnections = 0;
-
-  svs.maxclients = maxclients;
-  svs.clients = [];
-  for (let i = 0; i < maxclients; i++) {
-    svs.clients.push({ active: false, netconnection: null });
-  }
-
-  net_message.data = new Uint8Array(net.NET_MAXMESSAGE);
-  net_message.maxsize = net.NET_MAXMESSAGE;
-  net_message.cursize = 0;
-
-  net_state.net_numdrivers = 2;
-  net.net_drivers[0] = { initialized: false };
-  net.net_drivers[1] = {
-    initialized: true,
-    CheckNewConnections: server.WS_CheckNewConnections,
-  };
+  const restore = setupNetServer({
+    checkNewConnections: server.WS_CheckNewConnections,
+    maxclients,
+    sockets,
+  });
   server.WS_SetDriverLevel(1);
-  net_state.listening = true;
 
   server.WS_SetSocketAllocator(netMain.NET_NewQSocket);
   server.WS_SetSocketFreer(netMain.NET_FreeQSocket);
@@ -176,50 +116,8 @@ function setupServer({ maxclients = 2, sockets = 8, config = {} } = {}) {
     server.WS_SetSocketAllocator(null);
     server.WS_SetSocketFreer(null);
     server.WS_SetDriverLevel(0);
-    net_state.listening = false;
-    net_state.net_numdrivers = saved.numdrivers;
-    net.net_drivers[0] = saved.drivers[0];
-    net.net_drivers[1] = saved.drivers[1];
-    net_state.net_activeconnections = saved.activeconnections;
-    net_state.net_activeSockets = null;
-    net_state.net_freeSockets = null;
-    svs.maxclients = saved.maxclients;
-    svs.clients = saved.clients;
-    net_message.data = saved.data;
-    net_message.maxsize = saved.maxsize;
-    net_message.cursize = saved.cursize;
+    restore();
   };
-}
-
-// What SV_CheckForNewClients does, minus SV_ConnectClient.
-function svCheckForNewClients() {
-  const accepted = [];
-  while (true) {
-    const ret = netMain.NET_CheckNewConnections();
-    if (ret == null) break;
-
-    let i;
-    for (i = 0; i < svs.maxclients; i++) {
-      if (!svs.clients[i].active) break;
-    }
-
-    if (i === svs.maxclients) {
-      throw new Error("Host_CheckForNewClients: no free clients");
-    }
-
-    svs.clients[i].active = true;
-    svs.clients[i].netconnection = ret;
-    net_state.net_activeconnections++;
-    accepted.push(ret);
-  }
-
-  return accepted;
-}
-
-function freeSocketCount() {
-  let n = 0;
-  for (let s = net_state.net_freeSockets; s != null; s = s.next) n++;
-  return n;
 }
 
 let nextAddress = 1;
