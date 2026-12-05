@@ -2,12 +2,13 @@
 // Spawns and manages isolated Deno processes for each game room
 // This matches how original Quake handled multiple games: separate server processes
 
-import { basename, dirname, resolve as resolvePath } from "node:path";
+import { resolve as resolvePath } from "node:path";
 import { fileURLToPath as fromFileUrl } from "node:url";
 import { Sys_Printf } from "../src/platform/sys.ts";
 import {
   GAME_OPTION_RANGES,
   Room_ClampMaxPlayers,
+  Room_IsRogue,
   Room_RandomCode,
   Room_SanitizeGameOptions,
   Room_SanitizeHostName,
@@ -15,7 +16,12 @@ import {
 } from "./room_config.ts";
 import type { GameOptions } from "./room_config.ts";
 import { DATA_ENV } from "./data_dir.ts";
-import { GD_DATA_DIR, GD_PAK } from "./game_data.ts";
+import {
+  GD_DATA_DIR,
+  GD_GameBaseDirectory,
+  GD_PAK,
+  GD_PakDirectory,
+} from "./game_data.ts";
 import { COM_GameDirIsValid } from "../src/core/common.ts";
 
 // Port range for room servers (main lobby is on 4433)
@@ -148,10 +154,7 @@ export type { GameOptions };
 export function RoomManager_SanitizeGameOptions(
   value: unknown,
 ): GameOptions | undefined {
-  // -game rogue runs Rogue too (game_server.ts configIsRogue)
-  const isRogue = gameFlags.includes("-rogue") ||
-    (gameDir !== null && gameDir.toLowerCase() === "rogue");
-  return Room_SanitizeGameOptions(value, isRogue);
+  return Room_SanitizeGameOptions(value, Room_IsRogue(gameFlags, gameDir));
 }
 
 /** -coop N -skill N ... for sanitized options (integers only). */
@@ -416,12 +419,9 @@ export async function RoomManager_CreateRoom(config: {
     const absCert = absolutePath(certFile);
     const absKey = absolutePath(keyFile);
     // game_server.ts gameDirectories loads <basedir>/rogue, hipnotic, quoth
-    // or the -game dir, where basedir is the pak's directory, or its parent when
-    // that directory is id1
-    const pakDir = dirname(absPak);
-    const basedir = basename(pakDir).toLowerCase() === "id1" ?
-      dirname(pakDir) :
-      pakDir;
+    // or the -game dir
+    const pakDir = GD_PakDirectory(absPak);
+    const basedir = GD_GameBaseDirectory(absPak);
     const gameNames = gameFlags.map((f) => f.slice(1));
     if (gameDir !== null) gameNames.push(gameDir);
     const gameDirs = gameNames.map((name) => basedir + "/" + name);

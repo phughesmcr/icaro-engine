@@ -110,7 +110,14 @@ import {
   MAX_PLAYERS_LIMIT,
   ROOM_STATUS_INTERVAL_S,
 } from "./room_process_manager.ts";
-import { GD_DATA_DIR, GD_MAPS, GD_PAK } from "./game_data.ts";
+import {
+  GD_DATA_DIR,
+  GD_GameBaseDirectory,
+  GD_MAPS,
+  GD_PAK,
+  GD_PakDirectory,
+} from "./game_data.ts";
+import { Room_IsRogue } from "./room_config.ts";
 import type { GameOptionName, GameOptions } from "./room_config.ts";
 import { host_timing } from "../src/core/host_state.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
@@ -256,7 +263,10 @@ export function parseArgs(
     }
   }
   const teamplay = config.gameOptions.teamplay;
-  if (teamplay !== undefined && configIsRogue(config) === false) {
+  if (
+    teamplay !== undefined &&
+    Room_IsRogue(config.gameFlags, config.gameDir) === false
+  ) {
     config.gameOptions.teamplay = Math.min(
       teamplay,
       GAME_OPTION_RANGES.teamplay[1],
@@ -312,15 +322,6 @@ export function isGameDirName(dir: string): boolean {
 }
 
 /**
- * Whether config runs Rogue (-rogue, or -game rogue as in QuakeSpasm's
- * COM_InitFilesystem), whose teamplay has modes 3 to 6.
- */
-export function configIsRogue(config: GameServerConfig): boolean {
-  return config.gameFlags.includes("-rogue") ||
-    (config.gameDir !== null && config.gameDir.toLowerCase() === "rogue");
-}
-
-/**
  * The COM_InitArgv arguments for config: only the game ones, since the rest
  * are this server's own and NET_Init would read -port from com_argv.
  */
@@ -344,27 +345,8 @@ export function gameDirectories(
   pakPath: string,
   names: readonly string[],
 ): string[] {
-  const basedir = gameBaseDirectory(pakPath);
+  const basedir = GD_GameBaseDirectory(pakPath);
   return names.map((name) => basedir + "/" + name);
-}
-
-/**
- * The basedir that gameDirectories resolves game directories in.
- */
-export function gameBaseDirectory(pakPath: string): string {
-  const dir = pakDirectory(pakPath);
-  const name = dir.slice(
-    Math.max(dir.lastIndexOf("/"), dir.lastIndexOf("\\")) + 1,
-  );
-  return name.toLowerCase() === "id1" ? pakDirectory(dir) : dir;
-}
-
-/**
- * The directory holding path (a file), or '.'.
- */
-function pakDirectory(path: string): string {
-  const cut = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
-  return cut >= 0 ? path.slice(0, cut) : ".";
 }
 
 /** A server driver's socket functions, over its own QSocket shape S. */
@@ -653,8 +635,9 @@ async function Host_Init_Server() {
   // was)
   COM_SetLooseFileBasePaths([
     ...gameDirs.reverse().map((dir: string) => dir + "/"),
-    ...(gameBaseDirectory(CONFIG.pakPath) !== pakDirectory(CONFIG.pakPath) ?
-      [pakDirectory(CONFIG.pakPath) + "/"] :
+    ...(GD_GameBaseDirectory(CONFIG.pakPath) !==
+        GD_PakDirectory(CONFIG.pakPath) ?
+      [GD_PakDirectory(CONFIG.pakPath) + "/"] :
       []),
     GD_DATA_DIR + "id1/",
   ]);
