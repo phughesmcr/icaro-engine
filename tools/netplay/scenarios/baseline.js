@@ -57,11 +57,13 @@ function cell(kind, fields) {
     impair = "socket",
     seconds = kind === "input" ? 24 : 9.6,
     lift_speed,
+    rate,
     runs = kind === "input" ? 2 : 3,
     tag = "",
   } = fields;
   const id = [
-    (tag || kind) + (lift_speed === undefined ? "" : "-" + lift_speed),
+    (tag || kind) + (lift_speed === undefined ? "" : "-" + lift_speed) +
+    (rate === undefined ? "" : "-" + rate),
     map,
     count + "c",
     "lag" + lag,
@@ -72,6 +74,7 @@ function cell(kind, fields) {
     profile: { lag, ...PROFILES[profile] },
     ...(kind === "input" ? { probe: { every: PROBE_EVERY } } : {}),
     ...(kind === "move" ? { moves: pacing(seconds) } : {}),
+    ...(rate === undefined ? {} : { join: [{ at: 0, cmd: "rate " + rate }] }),
   };
   return {
     id,
@@ -84,6 +87,7 @@ function cell(kind, fields) {
     impair,
     runs,
     lift_speed,
+    rate,
     script: {
       map,
       ticrate,
@@ -169,6 +173,16 @@ function matrix() {
             seconds,
             runs: 5,
           }),
+        );
+      }
+    }
+  }
+  // G10: a client's rate below what its snapshots take, so some are choked
+  for (const rate of [2000, 5000, 10000]) {
+    for (const ticrate of TICRATES) {
+      for (const lag of [0, 100]) {
+        cells.push(
+          cell("move", { count: 8, lag, ticrate, rate, tag: "rate" }),
         );
       }
     }
@@ -480,6 +494,8 @@ function summarize(records) {
       mean(r.clients.map((c) => c.bytes.down / c.seconds))
     ),
     acks: mean(clients.map((c) => c.predictionError.count / c.seconds)),
+    choked: mean(clients.map((c) => c.choked / c.seconds)),
+    gaps: clients.map((c) => c.snapshots?.maxGapMs ?? 0),
     fps: mean(all.map((c) => c.frames / c.seconds)),
     cpu: runs.map((r) => r.room.cpuMs / r.room.seconds / 10),
     cpuTick: runs.map((r) => r.room.cpuMs / (r.room.ticks || 1)),
@@ -678,6 +694,30 @@ async function report(path) {
       fix(c.max),
       fix(c.over1, 0),
       fix(c.over4),
+    ]),
+  );
+
+  table(
+    "Low rate",
+    [
+      "rate",
+      ...head,
+      "snapshots choked / s",
+      "longest gap ms, mean/worst",
+      "error mean",
+      "p95",
+      "view correction p95",
+      "replay correction p95",
+    ],
+    of("rate").map((c) => [
+      c.rate,
+      ...key(c),
+      fix(c.choked),
+      fix(mean(c.gaps), 0) + "/" + fix(Math.max(0, ...c.gaps), 0),
+      fix(c.mean, 2),
+      fix(c.p95, 2),
+      fix(c.snapP95, 2),
+      fix(c.replayP95, 2),
     ]),
   );
 

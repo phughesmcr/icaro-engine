@@ -248,6 +248,7 @@ import {
   CL_GetIncomingSequence,
   CL_GetServerSequence,
   cl_moveacks,
+  CL_SetChokeCount,
   CL_SetMoveAcks,
   CL_SetPlayerInfo,
   CL_SetServerSequence,
@@ -2551,10 +2552,11 @@ function CL_Parse_svc_moveack(_cmd: number) {
 
 /**
  * QW/client/cl_parse.c svc_chokecount: snapshots the server held back before
- * this one, for r_netgraph, showdrop and ping
+ * this one, for r_netgraph, showdrop, ping and prediction's server frame
  */
 function CL_Parse_svc_chokecount(_cmd: number) {
   const count = MSG_ReadByte();
+  CL_SetChokeCount(count);
   if (cls.demoplayback === false) NET_DiagChoked(cls.netcon, count);
 }
 

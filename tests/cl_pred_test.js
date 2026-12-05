@@ -40,6 +40,7 @@ import {
   CL_PredictMove,
   CL_PredictUsercmd,
   CL_ResetPrediction,
+  CL_SetChokeCount,
   CL_SetPlayerInfo,
   CL_SetServerSequence,
   CL_SetServerState,
@@ -927,8 +928,16 @@ Deno.test("the metric rings keep the newest records in the same buffers", () => 
 
 const START = [0, 0, 24];
 
-/** Snapshots frame seconds apart, then the acknowledged state at START */
-function withSnapshots(frame, fn, times = [0, 1, 2, 3, 4, 5, 6]) {
+/**
+ * Snapshots frame seconds apart, then the acknowledged state at START. choked
+ * is each snapshot's svc_chokecount, or 0 for none.
+ */
+function withSnapshots(
+  frame,
+  fn,
+  times = [0, 1, 2, 3, 4, 5, 6],
+  choked = [],
+) {
   withClient(() => {
     const oldRealtime = host_timing.realtime;
     const oldAccum = host_timing.host_netaccum;
@@ -938,7 +947,8 @@ function withSnapshots(frame, fn, times = [0, 1, 2, 3, 4, 5, 6]) {
       host_timing.realtime = 100;
       host_timing.host_netinterval = 0;
       cl.stats[0] = 100;
-      for (const n of times) {
+      for (const [i, n] of times.entries()) {
+        if (choked[i] > 0) CL_SetChokeCount(choked[i]);
         cl.mtime[0] = 10 + n * frame;
         CL_SetServerState(START, [0, 0, 0], true);
       }
@@ -1034,6 +1044,25 @@ Deno.test("a lost snapshot does not lengthen the server frame", () => {
     CL_PredictMove();
     assertJson(originOf(3), Array.from(moved(50).origin));
   }, [0, 1, 3, 4, 5, 7, 8]);
+});
+
+Deno.test("choked snapshots do not lengthen the server frame", () => {
+  const check = () => {
+    for (let i = 0; i < 3; i++) {
+      runMove();
+    }
+    CL_PredictMove();
+    assertJson(originOf(3), Array.from(moved(50).origin));
+  };
+  // every third frame's snapshot sent (a low rate)
+  withSnapshots(
+    0.05,
+    check,
+    [0, 3, 6, 9, 12, 15, 18],
+    [0, 2, 2, 2, 2, 2, 2],
+  );
+  // a count is for its own snapshot only
+  withSnapshots(0.05, check, [0, 3, 4, 5, 6, 7, 8], [0, 2]);
 });
 
 Deno.test("a 72 Hz server is replayed move by move", () => {
