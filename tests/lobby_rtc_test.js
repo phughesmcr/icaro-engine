@@ -11,6 +11,7 @@ import {
   LOBBY_HEARTBEAT,
   LOBBY_HOST,
   LOBBY_ICE,
+  Lobby_IpKey,
   LOBBY_JOIN,
   LOBBY_LIST,
   Lobby_ParseBlockedHosts,
@@ -1079,4 +1080,35 @@ Deno.test("LOBBY_RENEW refuses unknown rooms, is rate limited with joins, and ne
     body(limited[0]),
     "renewals and joins share the limit",
   );
+});
+
+Deno.test("per-IP limits count an IPv6 /64 as one client", () => {
+  assertEqual(Lobby_IpKey("2001:DB8:0:1::5"), "2001:db8:0:1::/64", "short");
+  assertEqual(
+    Lobby_IpKey("2001:db8:0:1:aaaa:bbbb:cccc:dddd"),
+    "2001:db8:0:1::/64",
+    "full",
+  );
+  for (const whole of ["10.0.0.1", "::ffff:10.0.0.1", "::ffff:a00:1", "x"]) {
+    assertEqual(Lobby_IpKey(whole), whole, whole);
+  }
+  const lobby = makeLobby({ limits: { maxSessionsPerIp: 1 } });
+  lobby.open("a", "2001:db8::1", 0);
+  assertEqual(lobby.canOpen("2001:db8::2"), false, "same /64");
+  assertEqual(lobby.canOpen("2001:db8:0:1::2"), true, "next /64");
+});
+
+Deno.test("LOBBY_JOIN: one client can hold only two pending joins to a room", async () => {
+  const lobby = makeLobby();
+  const room = (await host(lobby, "h1", "10.0.0.1", { maxPlayers: 8 })).room;
+  await join(lobby, "j1", "10.0.0.2", room.id);
+  await join(lobby, "j2", "10.0.0.2", room.id);
+  const third = await join(lobby, "j3", "10.0.0.2", room.id);
+  assertEqual(
+    body(third[0]),
+    "Too many joins in progress. Try again shortly.",
+    "third",
+  );
+  const other = await join(lobby, "j4", "10.0.0.3", room.id);
+  assertEqual(other[0].type, LOBBY_ROOMS, "another client");
 });

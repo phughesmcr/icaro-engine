@@ -191,6 +191,7 @@ export const RTC_LOBBY_LIMITS = {
   maxRooms: 500, // Browser-hosted rooms, all clients
   maxHostsPerIp: 2, // Rooms hosted from one client IP
   maxJoinersPerIp: 8, // Joiners still signalling, per client IP
+  maxJoinersPerIpPerRoom: 2, // Of those, ones joining the same room
   hostsPerIpPerWindow: 5, // LOBBY_HOST per IP per window
   hostWindowMs: 60 * 1000,
   joinMissesPerIpPerWindow: 20, // JOINs for unknown room codes per IP per window
@@ -286,6 +287,31 @@ export function Lobby_DecodeFrame(
   const length = bytes[1] | (bytes[2] << 8);
   if (bytes.length !== 3 + length) return null;
   return { type: bytes[0], data: bytes.subarray(3) };
+}
+
+/**
+ * What the per-IP limits count `ip` under: an IPv6 address's /64, since one
+ * client usually has all of it, and anything else (IPv4, IPv4-mapped IPv6,
+ * "unknown") as it is. BLOCKED_HOSTS and Turnstile take the whole address.
+ */
+export function Lobby_IpKey(ip: string): string {
+  if (ip.includes(":") === false || ip.includes(".")) return ip;
+  const halves = ip.toLowerCase().split("::");
+  if (halves.length > 2) return ip;
+  const head = halves[0] === "" ? [] : halves[0].split(":");
+  const tail = halves.length < 2 || halves[1] === "" ?
+    [] :
+    halves[1].split(":");
+  const zeros = 8 - head.length - tail.length;
+  if (halves.length === 1 ? zeros !== 0 : zeros < 1) return ip;
+  const groups = [...head, ...new Array(zeros).fill("0"), ...tail]
+    .map((g) => Number.parseInt(g, 16));
+  if (groups.some((g) => Number.isNaN(g) || g > 0xffff)) return ip;
+  // IPv4-mapped written in hex: its /64 would be every IPv4 address
+  if (groups.slice(0, 5).every((g) => g === 0) && groups[5] === 0xffff) {
+    return ip;
+  }
+  return groups.slice(0, 4).map((g) => g.toString(16)).join(":") + "::/64";
 }
 
 /**
@@ -527,9 +553,13 @@ export class RtcLobby {
     if (this.sessions.size >= this.limits.maxSessions) return false;
     // Idle sockets have their own, smaller cap, so one IP can't hold its
     // whole share of the slots without hosting or joining anything
-    const idle = this._count((s) => s.ip === ip && s.role === null);
+    const key = Lobby_IpKey(ip);
+    const idle = this._count((s) =>
+      Lobby_IpKey(s.ip) === key && s.role === null
+    );
     if (idle >= this.limits.maxIdleSessionsPerIp) return false;
-    return this._count((s) => s.ip === ip) < this.limits.maxSessionsPerIp;
+    return this._count((s) => Lobby_IpKey(s.ip) === key) <
+      this.limits.maxSessionsPerIp;
   }
 
   /** True if client `ip` may not host rooms (BLOCKED_HOSTS). */
@@ -772,13 +802,13 @@ export class RtcLobby {
     now: number,
     keep: string | null,
   ): RtcSession | string {
-    if (this.joinMissLimiter.canTake(ip, now) === false) {
+    if (this.joinMissLimiter.canTake(Lobby_IpKey(ip), now) === false) {
       return "Too many attempts. Wait a minute and try again.";
     }
     this._expire(now, keep);
     const host = this.rooms.get(code);
     if (host !== undefined) return host;
-    this.joinMissLimiter.tryTake(ip, now);
+    this.joinMissLimiter.tryTake(Lobby_IpKey(ip), now);
     return ROOM_NOT_FOUND;
   }
 
@@ -868,7 +898,7 @@ export class RtcLobby {
     let budgetTaken = false;
     if (this.turnstile !== null) {
       if (typeof config.turnstile === "string" && config.turnstile !== "") {
-        if (this.hostLimiter.tryTake(s.ip, now) === false) {
+        if (this.hostLimiter.tryTake(Lobby_IpKey(s.ip), now) === false) {
           return [
             _error(
               s.sid,
@@ -910,7 +940,9 @@ export class RtcLobby {
       ];
     }
     if (
-      this._count((o) => o.ip === s.ip && o.role === "host") >=
+      this._count((o) =>
+        Lobby_IpKey(o.ip) === Lobby_IpKey(s.ip) && o.role === "host"
+      ) >=
         this.limits.maxHostsPerIp
     ) {
       return [
@@ -922,7 +954,8 @@ export class RtcLobby {
       ];
     }
     if (
-      budgetTaken === false && this.hostLimiter.tryTake(s.ip, now) === false
+      budgetTaken === false &&
+      this.hostLimiter.tryTake(Lobby_IpKey(s.ip), now) === false
     ) {
       return [
         _error(s.sid, "Too many rooms created. Wait a minute and try again."),
@@ -984,13 +1017,17 @@ export class RtcLobby {
         ),
       ];
     }
+    const key = Lobby_IpKey(s.ip);
+    const mine = (o: RtcSession) =>
+      o.role === "joiner" && Lobby_IpKey(o.ip) === key;
     if (
-      this._count((o) => o.ip === s.ip && o.role === "joiner") >=
-        this.limits.maxJoinersPerIp
+      this._count(mine) >= this.limits.maxJoinersPerIp ||
+      this._count((o) => mine(o) && o.joined === code) >=
+        this.limits.maxJoinersPerIpPerRoom
     ) {
       return [_error(s.sid, "Too many joins in progress. Try again shortly.")];
     }
-    if (this.joinLimiter.tryTake(s.ip, now) === false) {
+    if (this.joinLimiter.tryTake(Lobby_IpKey(s.ip), now) === false) {
       return [_error(s.sid, "Too many joins. Wait a minute and try again.")];
     }
     const peerId = this._newPeerId();
@@ -1037,7 +1074,7 @@ export class RtcLobby {
     }
     const host = this._findRoom(code, s.ip, now, s.sid);
     if (typeof host === "string") return [_error(s.sid, host)];
-    if (this.joinLimiter.tryTake(s.ip, now) === false) {
+    if (this.joinLimiter.tryTake(Lobby_IpKey(s.ip), now) === false) {
       return [_error(s.sid, "Too many joins. Wait a minute and try again.")];
     }
     const room = host.room!;

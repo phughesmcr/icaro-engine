@@ -36,15 +36,14 @@ data in `static/` included.
 cd cloudflare/lobby && npx wrangler deploy
 ```
 
-The Worker is then at `https://icaro-lobby.<account>.workers.dev/lobby`, and at
-`https://quake.anglezarke.games/mp/lobby`, the lobby the game page there uses by
-default, through the route in `wrangler.jsonc`. Clients elsewhere reach it with
-`?server=wss://icaro-lobby.<account>.workers.dev`. For another zone, change the
-route's `pattern` and `zone_name`. The route needs a proxied DNS record for the
-hostname; the client Worker's Custom Domain (`../client/`) is one. While a
-Cloudflare Tunnel still serves that hostname, the route takes `/mp/lobby` from
-it as soon as it is deployed, and the Deno lobby behind the tunnel stops
-receiving lobby connections.
+The Worker is then at `https://quake.anglezarke.games/mp/lobby`, the lobby the
+game page there uses by default, through the route in `wrangler.jsonc`. It has
+no `workers.dev` URL, which a zone WAF rule wouldn't cover. For another zone,
+change the route's `pattern` and `zone_name`. The route needs a proxied DNS
+record for the hostname; the client Worker's Custom Domain (`../client/`) is
+one. While a Cloudflare Tunnel still serves that hostname, the route takes
+`/mp/lobby` from it as soon as it is deployed, and the Deno lobby behind the
+tunnel stops receiving lobby connections.
 
 ## TURN
 
@@ -106,19 +105,22 @@ Three layers, from the edge in:
 3. **The Durable Object** (`server/lobby_rtc.ts`, `RTC_LOBBY_LIMITS`): per IP,
    16 open sockets (`maxSessionsPerIp`), of which 4 may be ones that haven't
    hosted or joined (`maxIdleSessionsPerIp`; past either, 503), 2 rooms
-   (`maxHostsPerIp`) and 8 joiners still signalling (`maxJoinersPerIp`); per IP
+   (`maxHostsPerIp`) and 8 joiners still signalling (`maxJoinersPerIp`), 2 of
+   them for one room (`maxJoinersPerIpPerRoom`); per IP
    per minute, 5 rooms created (`hostsPerIpPerWindow`), 10 joins
    (`joinsPerIpPerWindow`) and 20 missed joins (`joinMissesPerIpPerWindow`);
    and 400 frames per socket per 10 s (`messagesPerSessionPerWindow`).
    Requests over 4 KB are refused (a `LOBBY_SIGNAL`, over 16 KB). The per-minute
    limits live in its memory and start again when it hibernates, which is why
    the two bindings exist. The caps on open sockets, rooms and joiners per IP
-   always hold, since they count live sockets. "IP" means one address: an IPv6
-   client with a whole prefix has many.
+   always hold, since they count live sockets. "IP" means one IPv4 address, or an
+   IPv6 /64 (`Lobby_IpKey`), in the bindings too.
 
 The bindings' counts are approximate and kept per Cloudflare location. Many
 players behind one address (a school, a mobile carrier's NAT) share a limit;
-raise `limit` in `wrangler.jsonc` if they hit it. Each binding needs a
+raise `limit` in `wrangler.jsonc` if they hit it. Only 2 of them can be connecting to one room at once
+(a joiner stops counting once its connection is made or refused); a third is
+told to try again. Each binding needs a
 `namespace_id` unused elsewhere in the account. The code treats a missing or
 failing binding as "allowed", so if a deploy refuses the `ratelimits` block (for
 example, if the account's plan lacks the binding), removing it leaves the Origin

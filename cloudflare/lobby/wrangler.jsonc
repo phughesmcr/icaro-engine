@@ -14,14 +14,15 @@
   // The game page's default lobby is /mp/lobby on its own host
   // (WS_DefaultServer). Workers on routes run in front of a Custom Domain's
   // Worker, here the client's (cloudflare/client/).
-  // workers.dev stays on for ?server=wss://icaro-lobby.<account>.workers.dev.
+  // No workers.dev URL: a zone WAF rule wouldn't cover it.
   "routes": [
     {
       "pattern": "quake.anglezarke.games/mp/lobby*",
       "zone_name": "anglezarke.games"
     }
   ],
-  "workers_dev": true,
+  "workers_dev": false,
+  "preview_urls": false,
   "vars": {
     // Turnstile on LOBBY_HOST (server/turnstile.ts): the game page's
     // hostnames, never localhost here. The check is on only while the
