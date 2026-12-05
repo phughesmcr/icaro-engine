@@ -120,6 +120,13 @@ function probe() {
   requestAnimationFrame(frame);
 }
 
+/** The ?server= lobby the page still waits for a yes to, or null */
+async function unconfirmedLobby() {
+  const src = (globalThis as unknown as page_state_t).__icaroDevSrc;
+  const net = await import(src + "core/net_main.ts");
+  return net.NET_UnconfirmedLobby() as string | null;
+}
+
 /** As M_HostInBrowser (menu.ts) does for Start Game, and walks off the spawn */
 async function hostRoom(map: string) {
   const page = globalThis as unknown as page_state_t;
@@ -516,7 +523,10 @@ async function launchHostBrowser() {
   return await chromium.connectOverCDP("http://" + HOST + ":" + port, options);
 }
 
-/** Opens the game in a new page of the browser's, and collects its errors */
+/**
+ * Opens the game in a new page of the browser's, answers its question about
+ * the local lobby, and collects its errors
+ */
 async function openPage(
   browser: Browser,
   query: URLSearchParams,
@@ -539,6 +549,17 @@ async function openPage(
     { timeout: OPEN_TIMEOUT, polling: 100 },
   );
   await lib.waitFrames(page, 30); // quake.rc runs on the first frames
+  // The page asks before using a ?server= that isn't its default
+  // (engine_start.ts): press Y, as a player does
+  const asked = await page.evaluate(unconfirmedLobby);
+  if (asked !== query.get("server")) {
+    throw new Error("the page asked about the lobby " + asked);
+  }
+  await page.keyboard.press("y");
+  await lib.waitFrames(page, 2);
+  if (await page.evaluate(unconfirmedLobby) !== null) {
+    throw new Error("the page didn't take the yes to its lobby");
+  }
   return page;
 }
 
