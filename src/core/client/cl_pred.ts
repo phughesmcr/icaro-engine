@@ -4,7 +4,7 @@
 import { SERVER_OK } from "../../platform/trust.ts";
 import { VectorCopy, VectorSubtract } from "../mathlib.ts";
 import type { Vec3Read } from "../mathlib.ts";
-import { Q_atof } from "../common.ts";
+import { Con_Printf, Q_atof } from "../common.ts";
 import { Cvar_RegisterVariable, cvar_t } from "../cvar.ts";
 import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "../cmd.ts";
 import {
@@ -26,7 +26,16 @@ import {
 } from "./pmove.ts";
 import type { pm_usercmd_t } from "./pmove.ts";
 import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../bspfile.ts";
-import { cl, cl_entities, packet_entities_t } from "./client.ts";
+import {
+  ca_connected,
+  cl,
+  cl_entities,
+  cls,
+  packet_entities_t,
+} from "./client.ts";
+import { key_state } from "../key_state.ts";
+import { key_console, key_menu } from "../../platform/input_port.ts";
+import { NET_DiagChoke, NET_DiagLoss } from "../net_diag.ts";
 import { STAT_HEALTH } from "../engine_defs.ts";
 import {
   PF_FLY,
@@ -313,8 +322,8 @@ export class netmetric_ring_t {
   }
 }
 
-// Netcode metrics (Icaro, no reference), read by src/app/dev/netplay.ts. Only
-// the view player's and the others' svc_playerinfo feed them, so protocols
+// Netcode metrics (Icaro, no reference), read by src/app/dev/netplay.ts and
+// summed up by netstats. Only the view player's and the others' svc_playerinfo feed them, so protocols
 // without it record nothing. They are kept across CL_ResetPrediction, so a
 // script can read them after a level change or a disconnect.
 
@@ -1419,7 +1428,135 @@ export function CL_SetPlayerInfo(
   }
 }
 
+// netstats (Icaro, no reference): the rings' figures in a build without
+// src/app/dev/. The rings go on filling behind the console and the menu (the
+// view's holds 17 s at 60 fps), so the figures are also taken just before the
+// first record written there.
+
+/** Per metric in CL_NetStats: count, mean, p95, seconds the records span */
+const NETSTATS_STRIDE = 4;
+const NETSTATS_NAMES = ["pred error", "view corr", "remote step"] as const;
+const _netstats_sorted = new Float64Array(cl_playermoves.capacity);
+const _netstats_live = new Float64Array(
+  NETSTATS_NAMES.length * NETSTATS_STRIDE,
+);
+const _netstats_held = new Float64Array(_netstats_live.length);
+let _netstats_has_held = false;
+/** No record has been written with the console or the menu up */
+let _netstats_playing = false;
+
+function CL_NetStatsMenuUp(): boolean {
+  return key_state.key_dest === key_console ||
+    key_state.key_dest === key_menu;
+}
+
+/**
+ * One ring's figures into out at at. valueAt is the record's field to sum up,
+ * or -1 for the distance from the predicted origin to the server's.
+ */
+function CL_NetStat(
+  out: Float64Array,
+  at: number,
+  ring: netmetric_ring_t,
+  timeAt: number,
+  valueAt: number,
+) {
+  const data = ring.data;
+  const count = Math.min(ring.total, ring.capacity);
+  let sum = 0;
+  let oldest = Infinity;
+  let newest = -Infinity;
+  for (let i = 0; i < count; i++) {
+    const r = i * ring.stride;
+    const value = valueAt >= 0 ? data[r + valueAt] : Math.hypot(
+      data[r + 5] - data[r + 2],
+      data[r + 6] - data[r + 3],
+      data[r + 7] - data[r + 4],
+    );
+    _netstats_sorted[i] = value;
+    sum += value;
+    oldest = Math.min(oldest, data[r + timeAt]);
+    newest = Math.max(newest, data[r + timeAt]);
+  }
+
+  // unused slots sort to the end
+  _netstats_sorted.fill(Infinity, count);
+  _netstats_sorted.sort();
+
+  out[at] = count;
+  out[at + 1] = count > 0 ? sum / count : 0;
+  // nearest rank, as tools/netplay's summaries
+  out[at + 2] = count > 0 ? _netstats_sorted[Math.ceil(0.95 * count) - 1] : 0;
+  out[at + 3] = count > 0 ? newest - oldest : 0;
+}
+
+function CL_SumNetStats(out: Float64Array) {
+  CL_NetStat(out, 0, cl_prederrors, 1, -1);
+  CL_NetStat(out, NETSTATS_STRIDE, cl_viewcorrections, 0, 1);
+  CL_NetStat(out, 2 * NETSTATS_STRIDE, cl_playermoves, 2, 4);
+}
+
+/** Called before each record is written */
+function CL_WatchNetStats() {
+  if (!CL_NetStatsMenuUp()) {
+    _netstats_playing = true;
+  } else if (_netstats_playing) {
+    _netstats_playing = false;
+    _netstats_has_held = true;
+    CL_SumNetStats(_netstats_held);
+  }
+}
+
+/**
+ * What netstats prints, for prediction error, drawn-view correction and
+ * remote-player step in turn: count, mean, p95 and seconds spanned. With the
+ * console or the menu up, as they were when it opened. The array is reused.
+ */
+export function CL_NetStats(): Float64Array {
+  if (CL_NetStatsMenuUp() && !_netstats_playing && _netstats_has_held) {
+    return _netstats_held;
+  }
+
+  CL_SumNetStats(_netstats_live);
+  return _netstats_live;
+}
+
+function CL_NetStats_f() {
+  const stats = CL_NetStats();
+  Con_Printf(
+    stats === _netstats_held ?
+      "netcode, in units, before the menu\n" :
+      "netcode, in units\n",
+  );
+  Con_Printf("            count   mean    p95  secs\n");
+  for (let i = 0; i < NETSTATS_NAMES.length; i++) {
+    const at = i * NETSTATS_STRIDE;
+    if (stats[at] === 0) {
+      Con_Printf("%-11s%6i\n", NETSTATS_NAMES[i], 0);
+      continue;
+    }
+
+    Con_Printf(
+      "%-11s%6i%7.2f%7.2f%6.0f\n",
+      NETSTATS_NAMES[i],
+      stats[at],
+      stats[at + 1],
+      stats[at + 2],
+      stats[at + 3],
+    );
+  }
+
+  if (cls.state !== ca_connected || cls.demoplayback) return;
+  // -1 on loopback, which isn't counted: a host's own client prints no more
+  const loss = NET_DiagLoss(cls.netcon);
+  if (loss < 0) return;
+  const ping = CL_CalcPing();
+  if (ping >= 0) Con_Printf("ping %i ms\n", ping);
+  Con_Printf("loss %i%%, choked %i%%\n", loss, NET_DiagChoke(cls.netcon));
+}
+
 function CL_RecordPredictionError(origin: Vec3Read) {
+  CL_WatchNetStats();
   const data = cl_prederrors.data;
   const at = cl_prederrors.next();
   data[at] = _acksequence;
@@ -1445,6 +1582,7 @@ function CL_RecordPlayerMove(
   const dx = origin[0] - pplayer.state_origin[0];
   const dy = origin[1] - pplayer.state_origin[1];
   const dz = origin[2] - pplayer.state_origin[2];
+  CL_WatchNetStats();
   const data = cl_playermoves.data;
   const at = cl_playermoves.next();
   data[at] = playernum;
@@ -2014,6 +2152,7 @@ function CL_CorrectView(last: number, step: number) {
     ox = oy = oz = 0;
   }
 
+  CL_WatchNetStats();
   const at = cl_viewcorrections.next();
   cl_viewcorrections.data[at] = host_timing.realtime;
   cl_viewcorrections.data[at + 1] = Math.hypot(
@@ -2354,6 +2493,7 @@ export function CL_InitPrediction() {
   Cvar_RegisterVariable(cl_nqpmove);
   // SERVER_OK: sv_main.ts SV_WriteMovevars, every signon (prediction)
   Cmd_AddCommand("_movevars", CL_Movevars_f, SERVER_OK);
+  Cmd_AddCommand("netstats", CL_NetStats_f);
   Pmove_Init();
 }
 
