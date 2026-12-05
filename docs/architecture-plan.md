@@ -121,6 +121,7 @@ measurement, and 9.5 sets its threshold.
 | 9.14c | **Untrusted names** (S7): confirm a non-default `?server=`, and check the `sky` and MD5 mesh fetches                                                                                    | `src/platform/browser/url_config.ts`, the `sky` and MD5 fetch sites, tests                                                                                                                                                                                                                                              | none (Icaro)                                                                                                                                   | Tests for each; the confirm in a browser check                                                                                                                                                                                                                                                               | S-M  |
 | 9.15  | **Real devices and networks**: a phone hosts and a laptop joins over cellular; `mobile-roadmap.md`'s multiplayer checks; the #315 guest drop                                            | new `docs/netplay-device-2026-12.md`                                                                                                                                                                                                                                                                                    | none (Icaro)                                                                                                                                   | The checks pass or are recorded with numbers from 9.3's metrics                                                                                                                                                                                                                                              | M    |
 | 9.16  | **Fuzz malformed input** (S10): seeded malformed messages into the server's client-message parser and the client's server-message parser **Done (#601)**: the server held. Open: a `TypeError` instead of a `Host_Error` when a message ends where a lightstyle, scoreboard or colormap index goes, and when `svc_damage` follows an `svc_setview` that names no entity. | new `tests/support/fuzz.js`, `tests/sv_user_test.js`, `tests/cl_parse_test.js`; a parser fix goes in its own PR                                                                                                                                                                                                         | none (`audit/multiplayer-security.md` S10)                                                                                                     | Each parser takes a few thousand seeded cases on Icaro's base: no throw escapes, no hang, a bad client is dropped and a bad server message disconnects; every failure prints its seed                                                                                                                        | S    |
+| 9.17  | **Brush entities in prediction** (G11): lifts and doors are predicted where they will be, not at their snapshot origin                                                                                                                                                                                                                                                   | `src/core/client/cl_pred.ts`, `src/core/client/cl_ents.ts` (if the physents are built there), `tests/cl_pred_test.js`, `tools/netplay/scenarios/` (a lift scenario)                                                                                                                                                     | `QW/client/cl_pred.c`, `QW/client/cl_ents.c` (`CL_SetSolidEntities`); Ironwail and QuakeSpasm have no client prediction                        | The baseline's lift cells (speeds 100, 150 and 400) meet the threshold `netplay-baseline-2026-12.md` sets, at the same seeds; doors checked the same way                                                                                                                                                     | M    |
 
 **Order and parallelism.** Steps in one wave share no source files (`deno.json`
 and docs are merged by hand if two touch them).
@@ -137,7 +138,7 @@ and docs are merged by hand if two touch them).
     after 9.14b: the lobby files).
   - **Wave F:** 9.11 (after 9.10).
   - **Wave G:** 9.13 (after 9.11: `sv_user.ts`, `sv_main.ts` and the protocol
-    files; after 9.12: `cl_parse.ts`).
+    files; after 9.12: `cl_parse.ts`) and 9.17 (after 9.11: `cl_pred.ts`).
   - **Last:** 9.15, or earlier as a second baseline if a device is at hand.
 
 **Rules.**
@@ -197,3 +198,23 @@ and docs are merged by hand if two touch them).
    network; a session writes its checklist first.
 9. **Harness home.** `tools/netplay/` and `deno task netplay`, kept apart from
    `tools/dev/`.
+
+**Decisions, 2026-12-05,** after 9.5's numbers
+(`netplay-baseline-2026-12.md`):
+
+10. **Fixes approved.** 9.8 to 9.13 and 9.14a run in the waves above; 9.15
+    stays the maintainer's. Each "done when" uses the baseline's thresholds.
+11. **G2 (decision 4): option (c).** The server and its 20 Hz step stay; the
+    client replays in server-tick steps (9.10). 9.5 measured a p95 of about 5
+    units, small next to a 32-unit player, and a 72 Hz room costs about 3.6
+    times the CPU. Revisit only if 9.10 can't meet its threshold.
+12. **G3 (decision 6) stands.** 9.9 also stamps `msgtime` with the server's
+    send time, as QW does (`QW/client/cl_ents.c` `CL_ParsePlayerinfo`); 9.5
+    found it uses the arrival time, so remote players are barely extrapolated.
+13. **G11 gets a row** (9.17), confirmed by 9.5.
+14. **Two bugs 9.5 found are fixed outside the step table:** dedicated rooms
+    never register `deathmatch`, so LibreQuake players all spawn on
+    `info_player_start`; and the `net_fakelag` cvars record a move's sequence
+    before the delayed send, so they report about twice the error that socket
+    latency does. Until that fix lands, measure with the harness's socket
+    impairment.

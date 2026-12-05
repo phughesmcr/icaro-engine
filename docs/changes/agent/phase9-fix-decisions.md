@@ -1,0 +1,1 @@
+- `architecture-plan.md`, Status: after 9.5's numbers, 9.8 to 9.13, 9.14a and the new 9.17 are approved (decisions 10 to 14); 9.15 stays the maintainer's.
