@@ -2,7 +2,7 @@
 // lobby_core.js) with a fake ctx: one-request sockets, hosts and joiners
 // that stay, waking from hibernation, the alarm, and TURN credentials.
 
-import { assertEqual } from "./support/assert.js";
+import { assert, assertEqual } from "./support/assert.js";
 import {
   ALARM_INTERVAL_MS,
   LobbyCore,
@@ -19,6 +19,7 @@ import {
   LOBBY_ICE,
   LOBBY_JOIN,
   LOBBY_LIST,
+  LOBBY_RENEW,
   LOBBY_ROOMS,
   LOBBY_SIGNAL,
   LOBBY_SIGNAL_RELAY,
@@ -602,4 +603,39 @@ Deno.test("Cloudflare lobby: an IP with too many idle sockets can't open another
   }
   assertEqual(core.canAccept("10.0.0.1"), false, "refused");
   assertEqual(core.canAccept("10.0.0.2"), true, "another IP");
+});
+
+Deno.test("Cloudflare lobby: TURN credentials last an hour at most, and a joiner can renew them", async () => {
+  assert(TURN_TTL_SECONDS <= 3600, "an hour or less");
+  const bodies = [];
+  const fetch = (_url, init) => {
+    bodies.push(JSON.parse(init.body));
+    return Promise.resolve(
+      new Response(
+        JSON.stringify({
+          iceServers: [{
+            urls: ["turn:turn.cloudflare.com:3478?transport=udp"],
+            username: "u" + bodies.length,
+            credential: "c",
+          }],
+        }),
+        { status: 201 },
+      ),
+    );
+  };
+  const env = {
+    TURN_KEY_ID: "id",
+    TURN_KEY_API_TOKEN: "token",
+    TURN_TTL_SECONDS: "86400",
+  };
+  const core = new LobbyCore(fakeCtx(), env, { fetch, now: () => 0 });
+  const hostWs = await connect(core, "10.0.0.1");
+  await core.message(hostWs, frame(LOBBY_HOST, {}));
+  assertEqual(bodies[0].ttl, TURN_TTL_SECONDS, "the var can't lengthen it");
+
+  const renewWs = await connect(core, "10.0.0.2");
+  await core.message(renewWs, frame(LOBBY_RENEW, hostWs.sent[0].body.id));
+  assertEqual(renewWs.sent[0].body.iceTtl, TURN_TTL_SECONDS, "lifetime");
+  assertEqual(renewWs.sent[1].body[0].username, "u2", "fresh credentials");
+  assertEqual(renewWs.closed.code, 1000, "one request per socket");
 });

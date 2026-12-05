@@ -299,10 +299,12 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
   - `LOBBY_SIGNAL`: `{ to, from, kind: offer | answer | candidate, data }`,
     relayed by peer id. The lobby never parses SDP.
   - `LOBBY_ICE`: the ICE server list for this client (see NAT traversal).
+  - `LOBBY_RENEW`: a connected joiner asks for fresh ICE servers.
   - `LOBBY_HEARTBEAT` from the host, carrying the player count, every 30 s.
 
   As built (`server/lobby_rtc.ts`): `LOBBY_HOST` is 0x04, `LOBBY_SIGNAL` 0x05
-  and `LOBBY_HEARTBEAT` 0x06; the lobby replies with `LOBBY_ICE` (0x84) after
+  `LOBBY_HEARTBEAT` 0x06 and `LOBBY_RENEW` 0x07; the lobby replies with
+  `LOBBY_ICE` (0x84) after
   `LOBBY_ROOMS`, and relays signals as `LOBBY_SIGNAL_RELAY` (0x85,
   `{ from, kind, data }`). With Turnstile on, a `LOBBY_HOST` must carry a
   `turnstile` token, and one without gets `LOBBY_VERIFY` (0x86,
@@ -315,8 +317,9 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
   `{ "rtc": true }`, since older clients would look for a port. A joiner may
   signal only the room it joined, a host only that room's joiners, and failed
   joins of browser-room codes are rate limited per IP. ICE servers (and TURN
-  credentials) go to a client that has just hosted or joined, and again to a
-  live host with a heartbeat once a quarter of their lifetime has passed (#302).
+  credentials) go to a client that has just hosted or joined, again to a live
+  host with a heartbeat once a quarter of their lifetime has passed, and to a
+  joiner that asks (see "TURN credentials and ICE restart").
   The Cloudflare lobby also refuses other sites' pages and upgrades with no
   `Origin` (#297), and caps connections and TURN credentials per IP
   (`cloudflare/lobby/README.md`, "Abuse limits"). Both lobbies cap each IP's
@@ -362,6 +365,31 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
     ([credentials](https://developers.cloudflare.com/realtime/turn/generate-credentials/)).
   - Offer `turns:turn.cloudflare.com:443?transport=tcp` for networks that block
     UDP.
+- **TURN credentials and ICE restart:**
+  - Credentials last 1 hour; `TURN_TTL_SECONDS` can shorten that, not lengthen
+    it. Cloudflare drops a relay soon after its credentials expire [docs].
+  - A joiner's `LOBBY_ROOMS` carries `iceTtl` (seconds) when the lobby has TURN.
+    Halfway through it, the joiner opens a socket, sends `LOBBY_RENEW` with the
+    room code and gets `LOBBY_ROOMS` and `LOBBY_ICE`, then the socket closes. A
+    full room allows it. It shares the join limits, and gives an error rather
+    than a STUN-only list; the joiner then retries each minute.
+  - The joiner passes the fresh servers to `setConfiguration`, calls
+    `restartIce` and sends a new offer. The host applies its own newest
+    servers before it answers. The peer connection, data channels and socket
+    stay, so nothing reconnects and queued reliable messages are not lost.
+  - By then the lobby socket is gone, so the offer, answer and candidates cross
+    the reliable channel as string messages `{ kind, id, data }` (game packets
+    are binary). Both ends must have said `restart: true` in the first offer and
+    answer; an older build gets the behaviour without restarts.
+  - A joiner also restarts when its connection stays `disconnected` for 3 s or
+    turns `failed`. Either end then waits 10 s for a `failed` connection to come
+    back before closing it, after which the joiner reconnects as below.
+  - **Limit:** the restart is signalled over the connection it repairs. It
+    renews a working relay, and helps where the channel still carries data. On
+    a dead path (a Wi-Fi to cellular switch, say) the offer can't arrive: the
+    connection closes after the wait, 10 s later than without restarts.
+  - A room that has left the lobby can't be renewed, so a relayed player drops
+    when the credentials expire.
 - **How often TURN is needed:** older studies put it at about 15–22% of
   connections [docs: studies from 2015–16]. Mobile carriers' NATs often behave
   as symmetric NATs [unverified]. Without TURN, a share of mobile players

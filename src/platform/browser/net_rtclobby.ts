@@ -9,6 +9,8 @@
 //     The driver's offer, answer and candidates then go through that
 //     socket, and the driver calls leave() once the host has accepted or
 //     the connect has failed, so a joiner never holds a lobby socket.
+//     Later, renewIce( code ) opens one for LOBBY_RENEW's fresh TURN
+//     credentials and closes it.
 //   - hosting: RTCLobby_HostRoom waits for the listen server the caller has
 //     started, then registers it with LOBBY_HOST and keeps that socket open
 //     for joiners' signals and the heartbeat. The room ends (its socket
@@ -37,6 +39,8 @@ const Cvar_Set = (name: string, val: string) => net_port.cvarSet(name, val);
 export interface rtclobby_room_t {
   readonly [key: string]: unknown;
   id: string;
+  /** to a joiner: how long its ICE servers last, in seconds */
+  iceTtl?: number;
 }
 
 /** One lobby WebSocket: a host's room, or a joiner's connect */
@@ -74,6 +78,7 @@ const LOBBY_JOIN = 0x02;
 const LOBBY_HOST = 0x04;
 const LOBBY_SIGNAL = 0x05;
 const LOBBY_HEARTBEAT = 0x06;
+const LOBBY_RENEW = 0x07;
 const LOBBY_ROOMS = 0x81;
 const LOBBY_ERROR = 0x82;
 const LOBBY_ICE = 0x84;
@@ -327,8 +332,8 @@ function _RTCLobby_Request(
 /**
  * A LOBBY_ICE after the request settled: a host's fresh ICE servers, sent
  * before its TURN credentials expire (server/lobby_rtc.ts _refreshIce). The
- * signaller's iceServers() hands them to joiners' connections from now on;
- * connections already open keep the servers they started with. True if the
+ * signaller's iceServers() hands them to joiners' connections from now on,
+ * and to an open connection at its next ICE restart. True if the
  * frame was a LOBBY_ICE (an empty or malformed one keeps the old servers).
  */
 function _RTCLobby_TakeLateIce(
@@ -364,6 +369,24 @@ const rtclobby_signaller: rtc_signaller_t = {
     return session !== null && session.iceServers !== null ?
       session.iceServers :
       RTCLOBBY_DEFAULT_ICE_SERVERS;
+  },
+
+  // How long a joining player's ICE servers last (a lobby with TURN says)
+  iceLifetimeMs() {
+    const ttl = join_session?.room?.iceTtl;
+    return typeof ttl === "number" && Number.isFinite(ttl) && ttl > 0 ?
+      ttl * 1000 :
+      null;
+  },
+
+  // A connected joiner's fresh ICE servers, on a socket of their own
+  async renewIce(code: string): Promise<RTCIceServer[]> {
+    const url = rtclobby_url !== null ? rtclobby_url() : null;
+    if (url === null) throw _RTCLobby_Error("No WebSocket lobby");
+    const session = await _RTCLobby_Request(url, "joiner", LOBBY_RENEW, code);
+    _RTCLobby_Close(session);
+    // _RTCLobby_Request resolves once LOBBY_ICE has set them
+    return session.iceServers!;
   },
 
   // Before a joiner's offer: find the room through the lobby

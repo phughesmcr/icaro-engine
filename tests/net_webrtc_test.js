@@ -91,6 +91,10 @@ const TIMEOUTS = {
   hostHelloMs: 5000,
   pendingAcceptMs: 5000,
   closeFlushMs: 300,
+  iceDisconnectMs: 100,
+  iceRestartMs: 1000,
+  iceRestartMinMs: 1,
+  iceRetryMs: 50,
 };
 const SHORT_HANDSHAKE_MS = 300;
 const SHORT_PENDING_ACCEPT_MS = 400;
@@ -1066,22 +1070,249 @@ Deno.test("RTC: page hide sends clc_disconnect and closes", async () => {
   }
 });
 
-Deno.test("RTC: a failed peer connection ends the socket; disconnected does not", async () => {
+// connect(), with each end's peer connection
+async function connectPair(lobby = makeLobby()) {
+  const link = await connect(lobby);
+  return {
+    ...link,
+    guestPc: link.sock.driverdata.pc,
+    hostPc: link.serverSock.driverdata.pc,
+  };
+}
+
+// The first byte of each reliable message queued on sock, in order, once
+// there are n of them
+async function reliableBytes(sock, n) {
+  await waitFor(
+    () => sock.driverdata.pendingMessages.length >= n,
+    2000,
+    n + " messages",
+  );
+  return drain(sock).slice(0, -1).map((m) => m.ret + ":" + m.payload[0]).join();
+}
+
+// Both ends see the path fail; returns once the joiner's restart reconnects
+async function failAndRecover(guestPc, hostPc, during = () => {}) {
+  const restarts = guestPc.restarts;
+  hostPc.fail();
+  guestPc.fail();
+  during();
+  await waitFor(
+    () =>
+      guestPc.restarts === restarts + 1 &&
+      guestPc.connectionState === "connected" &&
+      hostPc.connectionState === "connected",
+    2000,
+    "ICE restart",
+  );
+}
+
+Deno.test("RTC: an ICE restart keeps the session: same socket, no reconnect, no lost reliable messages", async () => {
   const teardown = setup();
   try {
-    const { serverSock } = await connect();
-    const hostPc = serverSock.driverdata.pc;
+    const { sock, serverSock, guestPc, hostPc, lobby } = await connectPair();
+    await delay(10); // the first candidates
+    const signalled = lobby.log.length;
+    const send = (n) => {
+      assertEqual(rtc.RTC_QSendMessage(sock, message([n])), 1, "guest send");
+      assertEqual(
+        rtc.RTC_QSendMessage(serverSock, message([n + 10])),
+        1,
+        "host send",
+      );
+    };
 
-    hostPc.connectionState = "disconnected";
-    hostPc.onconnectionstatechange();
-    assertEqual(
-      rtc.RTC_QGetMessage(serverSock),
-      0,
-      "disconnected is transient",
+    send(1);
+    await failAndRecover(guestPc, hostPc, () => send(2));
+    send(3);
+
+    assertEqual(await reliableBytes(serverSock, 3), "1:1,1:2,1:3", "to host");
+    assertEqual(await reliableBytes(sock, 3), "1:11,1:12,1:13", "to guest");
+    assertEqual(sock.driverdata.pc, guestPc, "same guest peer connection");
+    assertEqual(serverSock.driverdata.pc, hostPc, "same host peer connection");
+    assertEqual(FakeRTCPeerConnection.instances.length, 2, "no new ones");
+    assertEqual(svCheckForNewClients().length, 0, "no new client");
+    assertEqual(lobby.log.length, signalled, "nothing through the lobby");
+    assert(
+      hostPc.candidatesAdded.length >= 2 && guestPc.candidatesAdded.length >= 2,
+      "restart candidates crossed the data channel",
     );
 
-    await captureOutput(() => hostPc.fail());
+    // The failure no longer counts down once the connection is back
+    await delay(1100);
+    assertEqual(rtc.RTC_QGetMessage(sock), 0, "guest still connected");
+    assertEqual(rtc.RTC_QGetMessage(serverSock), 0, "host still connected");
+
+    await failAndRecover(guestPc, hostPc);
+    send(4);
+    assertEqual(await reliableBytes(serverSock, 1), "1:4", "after a second");
+  } finally {
+    await teardown();
+  }
+});
+
+Deno.test("RTC: a joiner disconnected for a while restarts ICE; one that recovers first does not", async () => {
+  const teardown = setup();
+  try {
+    const { guestPc, hostPc } = await connectPair();
+
+    guestPc.disconnect();
+    guestPc._setState("connected");
+    await delay(150);
+    assertEqual(guestPc.restarts, 0, "recovered by itself");
+
+    // The host never offers: only the joiner does
+    hostPc.disconnect();
+    await delay(150);
+    assertEqual(hostPc.restarts, 0, "host waits for the joiner");
+
+    guestPc.disconnect();
+    await waitFor(
+      () => guestPc.connectionState === "connected" && guestPc.restarts === 1,
+      2000,
+      "restart",
+    );
+  } finally {
+    await teardown();
+  }
+});
+
+Deno.test("RTC: on a dead path the ICE restart is given up and the connection ends", async () => {
+  const teardown = setup();
+  try {
+    rtc.RTC_SetTimeouts({ iceRestartMs: 100 });
+    const { sock, serverSock, guestPc, hostPc } = await connectPair();
+    for (const end of [sock, serverSock]) {
+      end.driverdata.reliable.pathDown = true;
+      end.driverdata.unreliable.pathDown = true;
+    }
+
+    await captureOutput(async () => {
+      hostPc.fail();
+      guestPc.fail();
+      assertEqual(rtc.RTC_QGetMessage(serverSock), 0, "waits for a restart");
+      await delay(150);
+    });
+    assertEqual(guestPc.restarts, 1, "the joiner tried");
+    assertEqual(rtc.RTC_QGetMessage(sock), -1, "guest ends");
+    assertEqual(rtc.RTC_QGetMessage(serverSock), -1, "host ends");
+  } finally {
+    await teardown();
+  }
+});
+
+Deno.test("RTC: a peer that can't restart ICE is dropped as soon as it fails", async () => {
+  const teardown = setup();
+  try {
+    const lobby = makeLobby({ relay: false });
+    rtc.RTC_SetSignaller(lobby);
+    const peer = await rawJoiner("old", lobby);
+    peer.reliable.send(helloBytes());
+    await waitFor(() => peer.received.length === 1, 1000, "reply");
+    const [serverSock] = svCheckForNewClients();
+    await captureOutput(() => serverSock.driverdata.pc.fail());
     assertEqual(rtc.RTC_QGetMessage(serverSock), -1, "failed ends it");
+  } finally {
+    await teardown();
+  }
+});
+
+Deno.test("RTC: a string on the reliable channel that is no signal drops the peer", async () => {
+  const teardown = setup();
+  try {
+    const { sock, serverSock } = await connectPair();
+    const { output } = await captureOutput(async () => {
+      sock.driverdata.reliable.send("not a signal");
+      await delay(20);
+    });
+    assert(output.includes("bad signal"), "logged: " + output);
+    assertEqual(rtc.RTC_QGetMessage(serverSock), -1, "dropped");
+  } finally {
+    await teardown();
+  }
+});
+
+const turnServers = (name) => [{
+  urls: "turn:turn.example.test",
+  username: name,
+  credential: "c",
+}];
+
+// A fake lobby with TURN: credentials last lifetimeMs, and renewals are
+// numbered. fail makes that many renewals reject first.
+function makeTurnLobby(lifetimeMs, fail = 0) {
+  const lobby = makeLobby();
+  lobby.renewals = [];
+  lobby.iceServers = () => turnServers("u" + lobby.renewals.length);
+  lobby.iceLifetimeMs = () => lifetimeMs;
+  lobby.renewIce = (code) => {
+    lobby.renewals.push({ code, at: performance.now() });
+    if (fail-- > 0) return Promise.reject(new Error("lobby unreachable"));
+    return Promise.resolve(turnServers("u" + lobby.renewals.length));
+  };
+  return lobby;
+}
+
+Deno.test("RTC: a joiner renews TURN credentials before they expire and restarts ICE onto them", async () => {
+  const teardown = setup();
+  try {
+    const lifetimeMs = 800;
+    const lobby = makeTurnLobby(lifetimeMs);
+    const started = performance.now();
+    const { sock, serverSock, guestPc, hostPc } = await connectPair(lobby);
+    assertEqual(guestPc.config.iceServers[0].username, "u0", "first ones");
+
+    await waitFor(() => guestPc.restarts === 1, 2000, "renewal");
+    assert(
+      performance.now() - started < lifetimeMs,
+      "before the credentials expired",
+    );
+    assertEqual(lobby.renewals[0].code, ROOM, "for this room");
+    assertEqual(
+      guestPc.configurations[0].iceServers[0].username,
+      "u1",
+      "joiner moved to the fresh ones",
+    );
+    await waitFor(
+      () => hostPc.configurations.length === 1,
+      1000,
+      "host config",
+    );
+    assertEqual(
+      hostPc.configurations[0].iceServers[0].username,
+      "u1",
+      "host answers with its newest",
+    );
+
+    assertEqual(rtc.RTC_QSendMessage(sock, message([7])), 1, "send");
+    assertEqual(await reliableBytes(serverSock, 1), "1:7", "same session");
+    await waitFor(() => guestPc.restarts === 2, 2000, "and again");
+    assertEqual(FakeRTCPeerConnection.instances.length, 2, "no reconnect");
+
+    rtc.RTC_Close(sock);
+    const renewals = lobby.renewals.length;
+    await delay(lifetimeMs);
+    assertEqual(lobby.renewals.length, renewals, "stops with the connection");
+  } finally {
+    await teardown();
+  }
+});
+
+Deno.test("RTC: a failed credential renewal is retried and keeps the old servers meanwhile", async () => {
+  const teardown = setup();
+  try {
+    const lobby = makeTurnLobby(600, 1);
+    const { guestPc } = await connectPair(lobby);
+    await waitFor(() => lobby.renewals.length === 1, 2000, "first try");
+    await delay(5);
+    assertEqual(guestPc.configurations.length, 0, "old servers kept");
+    assertEqual(guestPc.restarts, 0, "no restart without fresh ones");
+    await waitFor(() => guestPc.restarts === 1, 2000, "retry");
+    assertEqual(
+      guestPc.configurations[0].iceServers[0].username,
+      "u2",
+      "the retry's credentials",
+    );
   } finally {
     await teardown();
   }

@@ -27,11 +27,14 @@
 //   LOBBY_LIST       { rtc: true }               to list public rooms hosted in
 //                                                browsers; an empty LIST doesn't
 //   LOBBY_JOIN       the room code as text
+//   LOBBY_RENEW      the room code as text: a connected joiner's fresh ICE
+//                    servers, answered with LOBBY_ROOMS and LOBBY_ICE
 // Replies:
-//   LOBBY_ROOMS          the room record, after LOBBY_HOST or LOBBY_JOIN
+//   LOBBY_ROOMS          the room record, after LOBBY_HOST or LOBBY_JOIN; a
+//                        joiner's has iceTtl (seconds) with TURN configured
 //   LOBBY_ICE            RTCIceServer[] for this client, after LOBBY_ROOMS;
 //                        a host may get fresh ones later, in reply to a
-//                        heartbeat, for the connections it opens next
+//                        heartbeat, for new connections and ICE restarts
 //   LOBBY_SIGNAL_RELAY   { from, kind, data }
 //   LOBBY_VERIFY         { sitekey, action }: send the request again with a
 //                        Turnstile token in `turnstile` (server/turnstile.ts)
@@ -93,6 +96,8 @@ export interface RtcRoomRecord {
   hostName: string;
   public: boolean;
   options?: GameOptions;
+  /** to a joiner: how long its ICE servers last, in seconds */
+  iceTtl?: number;
 }
 
 /** One lobby socket's state. A host's session always has a room. */
@@ -144,6 +149,7 @@ export interface RtcLobbyOptions {
   isCodeTaken?: (code: string) => boolean;
   randomBytes?: (n: number) => Uint8Array;
   limits?: RtcLobbyLimits;
+  iceTtlSeconds?: number | null;
   turnstile?: RtcTurnstile | null;
   blockedHosts?: string;
 }
@@ -154,6 +160,7 @@ export const LOBBY_CREATE = 0x03;
 export const LOBBY_HOST = 0x04;
 export const LOBBY_SIGNAL = 0x05;
 export const LOBBY_HEARTBEAT = 0x06;
+export const LOBBY_RENEW = 0x07;
 export const LOBBY_ROOMS = 0x81;
 export const LOBBY_ERROR = 0x82;
 export const LOBBY_ICE = 0x84;
@@ -442,6 +449,7 @@ function _roomRecord(room: RtcRoom): RtcRoomRecord {
 export class RtcLobby {
   iceServers: (ip: string, role: RtcRole) => unknown;
   iceRefreshMs: number | null;
+  iceTtlSeconds: number | null;
   turnstile: RtcTurnstile | null;
   isCodeTaken: (code: string) => boolean;
   randomBytes: (n: number) => Uint8Array;
@@ -465,6 +473,8 @@ export class RtcLobby {
    * iceServers( ip, role ): RTCIceServer[] (or a Promise of one) for a
    * client that has just hosted or joined. isCodeTaken( code ): true if the
    * caller already uses a room code. randomBytes( n ): n random bytes.
+   * iceTtlSeconds: how long those servers' credentials last, which a joiner
+   * is told so it can renew them (null: they don't expire).
    * turnstile( token, ip, action ): Turnstile_Check's answer for a
    * LOBBY_HOST's token (server/turnstile.ts), or null for no check.
    * iceRefreshMs: once a host's ICE servers are this old, its next
@@ -475,6 +485,7 @@ export class RtcLobby {
   constructor({
     iceServers = () => RTC_DEFAULT_ICE_SERVERS,
     iceRefreshMs = null,
+    iceTtlSeconds = null,
     isCodeTaken = () => false,
     randomBytes = (n: number) => crypto.getRandomValues(new Uint8Array(n)),
     limits = RTC_LOBBY_LIMITS,
@@ -484,6 +495,7 @@ export class RtcLobby {
     this.blockedHosts = Lobby_ParseBlockedHosts(blockedHosts);
     this.iceServers = iceServers;
     this.iceRefreshMs = iceRefreshMs;
+    this.iceTtlSeconds = iceTtlSeconds;
     this.turnstile = turnstile;
     this.isCodeTaken = isCodeTaken;
     this.randomBytes = randomBytes;
@@ -699,6 +711,8 @@ export class RtcLobby {
         return this._signal(s, data);
       case LOBBY_HEARTBEAT:
         return this._heartbeat(s, data, now);
+      case LOBBY_RENEW:
+        return await this._renew(s, data, now);
       default:
         return null;
     }
@@ -991,8 +1005,50 @@ export class RtcLobby {
     s.openedAt = now; // joinerLifetimeMs counts from the join
     this.peers.set(peerId, s);
     return [
-      _frame(s.sid, LOBBY_ROOMS, _roomRecord(room)),
+      this._joinerRoomFrame(s, room),
       await this._iceFrame(s, "joiner"),
+    ];
+  }
+
+  // The room as a joiner sees it: iceTtl, when the ICE servers expire,
+  // tells it how long its TURN credentials last
+  _joinerRoomFrame(s: RtcSession, room: RtcRoom): LobbyFrame {
+    const record = _roomRecord(room);
+    if (this.iceTtlSeconds !== null) record.iceTtl = this.iceTtlSeconds;
+    return _frame(s.sid, LOBBY_ROOMS, record);
+  }
+
+  // A connected joiner's fresh ICE servers, on a one-request socket. It
+  // isn't a join: the player is already counted, so a full room allows it.
+  // It spends the join limit, so renewing mints no more than joining could.
+  // With nothing fresh to give it is an error, so the joiner keeps the
+  // credentials it has.
+  async _renew(
+    s: RtcSession,
+    data: Uint8Array,
+    now: number,
+  ): Promise<LobbyFrame[]> {
+    if (s.role !== null) {
+      return [_error(s.sid, "Not available on this connection")];
+    }
+    const code = _decoder.decode(data).trim().toUpperCase();
+    if (RTC_ROOM_CODE_PATTERN.test(code) === false) {
+      return [_error(s.sid, ROOM_NOT_FOUND)];
+    }
+    const host = this._findRoom(code, s.ip, now, s.sid);
+    if (typeof host === "string") return [_error(s.sid, host)];
+    if (this.joinLimiter.tryTake(s.ip, now) === false) {
+      return [_error(s.sid, "Too many joins. Wait a minute and try again.")];
+    }
+    const room = host.room!;
+    const servers = await this._mintIce(s, "joiner");
+    if (this.sessions.get(s.sid) !== s) return [];
+    if (servers.some((server) => server.username !== undefined) === false) {
+      return [_error(s.sid, "No new ICE servers. Try again later.")];
+    }
+    return [
+      this._joinerRoomFrame(s, room),
+      _frame(s.sid, LOBBY_ICE, servers),
     ];
   }
 
@@ -1057,7 +1113,8 @@ export class RtcLobby {
   // A host keeps its ICE servers for every joiner's new connection, for as
   // long as the room lasts, so a room open past the TURN credentials' TTL
   // would hand joiners expired ones. Mint fresh ones now and then; they
-  // reach connections made after this, not ones already relaying. A failed
+  // reach connections made after this, and an open one at its next ICE
+  // restart (net_webrtc.ts). A failed
   // mint keeps the old ones (STUN only would replace credentials that still
   // work) and tries again a minute later.
   async _refreshIce(s: RtcSession, now: number): Promise<LobbyFrame[]> {
