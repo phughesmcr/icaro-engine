@@ -35,7 +35,8 @@ prediction follow-up, #627) and 9.17 (#625). Decisions 10 to 14 were taken after
 register `deathmatch`, `coop`, `teamplay` and `skill` (#613), and `net_fakelag`
 records a move's sequence as the driver sends it (#614). 9.15, real devices
 and networks, was checked by the maintainer on 2026-12-05, without recorded
-numbers.
+numbers. The `netstats` console command (#629) prints 9.3's metrics, with ping,
+loss and choke, in any build, so real devices can record them.
 
 ## Target, 2026-12
 
