@@ -17,8 +17,12 @@ NET_RegisterBrowserTransports();
 const net = await import("../src/core/net.ts");
 const { net_state } = await import("../src/core/net_state.ts");
 const { svs } = await import("../src/core/server/server.ts");
+const { SV_ReadClientMessage } = await import(
+  "../src/core/server/sv_user.ts"
+);
+const { host_state } = await import("../src/core/host_state.ts");
 const keys = await import("../src/core/keys.ts");
-const { svc_disconnect, clc_disconnect, clc_nop } = await import(
+const { svc_disconnect, clc_disconnect, clc_move, clc_nop } = await import(
   "../src/games/quake/protocol.ts"
 );
 const {
@@ -406,6 +410,48 @@ Deno.test("WS: consecutive unreliable messages are coalesced and stale ones drop
 
     client.WS_Close(sock);
   } finally {
+    await teardown();
+  }
+});
+
+// One clc_move as CL_SendMove writes it: no look angles or movement
+function move(buttons, impulse) {
+  return message([clc_move, ...new Array(16).fill(0), buttons, impulse]);
+}
+
+Deno.test("WS: a server reads every queued move, so an impulse and a jump tap survive", async () => {
+  const teardown = setupServer({ maxclients: 4, sockets: 10 });
+  const savedClient = host_state.host_client;
+  try {
+    const { sock, serverSock } = await connectClient();
+    const edict = { v: { v_angle: new Float32Array(3) } };
+    host_state.host_client = {
+      active: true,
+      netconnection: serverSock,
+      edict,
+      cmd: { forwardmove: 0, sidemove: 0, upmove: 0 },
+      ping_times: new Float32Array(16),
+      num_pings: 0,
+    };
+    // NET_GetMessage reads through the socket's driver
+    net.net_drivers[serverSock.driver].QGetMessage = server.WS_QGetMessage;
+
+    client.WS_SendUnreliableMessage(sock, move(2, 7));
+    client.WS_SendUnreliableMessage(sock, move(0, 0));
+    await waitFor(
+      () => serverSock.driverdata.pendingMessages.length === 2,
+      1000,
+      "both moves queued",
+    );
+    assert(SV_ReadClientMessage(), "client kept");
+
+    assertEqual(edict.v.impulse, 7, "impulse");
+    assertEqual(edict.v.button2, 1, "jump tap");
+    assertEqual(serverSock.driverdata.pendingMessages.length, 0, "all read");
+
+    client.WS_Close(sock);
+  } finally {
+    host_state.host_client = savedClient;
     await teardown();
   }
 });

@@ -12,7 +12,11 @@ import { sv_altnoclip, SV_ClientThink } from "../src/core/server/sv_user.ts";
 import { SV_TestState } from "./support/sv_test_state.js";
 import { sizebuf_t, SZ_Clear } from "../src/core/common.ts";
 import { Cmd_ExecuteString, src_command } from "../src/core/cmd.ts";
-import { svc_stufftext } from "../src/games/quake/protocol.ts";
+import {
+  clc_move,
+  clc_nop,
+  svc_stufftext,
+} from "../src/games/quake/protocol.ts";
 import { SV_WriteMovevars } from "../src/core/server/sv_main.ts";
 import {
   movevars,
@@ -345,6 +349,115 @@ function clientCorpus({ FZ_Bytes }, common, protocol, names) {
     captured: [],
   };
 }
+
+// Runs SV_ReadClientMessage once over queued messages: moves are unreliable
+// (NET_GetMessage 2) and anything else here is reliable (1).
+async function reader() {
+  const net = await import("../src/core/net.ts");
+  const { SZ_Write } = await import("../src/core/common.ts");
+  const { SV_ReadClientMessage } = await import(
+    "../src/core/server/sv_user.ts"
+  );
+  const queue = [];
+  const driver = net.MAX_NET_DRIVERS - 1;
+  const sock = new net.qsocket_t();
+  sock.disconnected = false;
+  sock.driver = driver;
+  sock.lastMessageTime = Infinity; // never times out
+  const edict = { v: { v_angle: new Float32Array(3) } };
+  const client = {
+    active: true,
+    netconnection: sock,
+    edict,
+    cmd: { forwardmove: 0, sidemove: 0, upmove: 0 },
+    ping_times: new Float32Array(16),
+    num_pings: 0,
+  };
+  return {
+    queue,
+    edict,
+    read() {
+      const savedDriver = net.net_drivers[driver];
+      const savedData = net.net_message.data;
+      const savedMaxsize = net.net_message.maxsize;
+      const savedClient = host_state.host_client;
+      net.net_drivers[driver] = {
+        initialized: true,
+        QGetMessage() {
+          if (queue.length === 0) return 0;
+          const bytes = queue.shift();
+          SZ_Clear(net.net_message);
+          SZ_Write(net.net_message, bytes, bytes.length);
+          return bytes[0] === clc_move ? 2 : 1;
+        },
+      };
+      net.net_message.data = new Uint8Array(64);
+      net.net_message.maxsize = 64;
+      host_state.host_client = client;
+      try {
+        assert(SV_ReadClientMessage(), "client kept");
+      } finally {
+        host_state.host_client = savedClient;
+        net.net_message.data = savedData;
+        net.net_message.maxsize = savedMaxsize;
+        net.net_drivers[driver] = savedDriver;
+      }
+    },
+  };
+}
+
+// One clc_move as CL_SendMove writes it: no look angles or movement
+function move(buttons, impulse = 0) {
+  return Uint8Array.of(clc_move, ...new Array(16).fill(0), buttons, impulse);
+}
+
+Deno.test("a button pressed by any move of a read is held for that frame", async () => {
+  const { queue, edict, read } = await reader();
+
+  queue.push(move(3), move(0));
+  read();
+  assert(queue.length === 0, "both moves read");
+  assert(edict.v.button0 === 1 && edict.v.button2 === 1, "taps kept");
+
+  queue.push(move(0));
+  read();
+  assert(edict.v.button0 === 0 && edict.v.button2 === 0, "taps over");
+});
+
+Deno.test("a held button's release takes effect in the read that has it", async () => {
+  const { queue, edict, read } = await reader();
+
+  queue.push(move(2));
+  read();
+  queue.push(move(2), move(0));
+  read();
+  assert(edict.v.button2 === 0, "released");
+
+  queue.push(move(2));
+  read();
+  queue.push(move(0), move(2), move(0));
+  read();
+  assert(edict.v.button2 === 1, "a new press between releases is held");
+});
+
+Deno.test("one read takes at most 32 moves and leaves the rest queued", async () => {
+  const { queue, edict, read } = await reader();
+
+  for (let i = 1; i <= 40; i++) queue.push(move(0, i));
+  read();
+  assert(queue.length === 8, "left " + queue.length);
+  assert(edict.v.impulse === 32, "last impulse read " + edict.v.impulse);
+  read();
+  assert(queue.length === 0, "drained");
+});
+
+Deno.test("one read takes at most 10 reliable messages", async () => {
+  const { queue, read } = await reader();
+
+  for (let i = 0; i < 12; i++) queue.push(Uint8Array.of(clc_nop));
+  read();
+  assert(queue.length === 2, "left " + queue.length);
+});
 
 Deno.test("fuzzed client messages never throw, and a bad client is dropped", async () => {
   const fuzz = await import("./support/fuzz.js");

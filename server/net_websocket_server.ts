@@ -42,6 +42,7 @@ import {
 } from "../src/platform/net_framing.ts";
 import {
   MAX_PENDING_MESSAGES_SERVER,
+  MAX_UNRELIABLE_RUN_SERVER,
   NetChannel_BuildHandshakeReply,
   NetChannel_EnsureSequencer,
   NetChannel_InitSocketSequence,
@@ -144,7 +145,8 @@ let WS_CLOSE_FLUSH_MS = 1000;
 const WS_CLOSE_POLL_MS = 20;
 
 // Inbound queue. A WebSocket can't be paused, so past this many queued
-// messages (consecutive unreliable ones are coalesced) the client is dropped.
+// messages the client is dropped. A run of unreliable ones (moves) counts for
+// at most MAX_UNRELIABLE_RUN_SERVER.
 const MAX_PENDING_MESSAGES = MAX_PENDING_MESSAGES_SERVER;
 
 // Outbound backpressure in bytes queued on the socket. Deno's bufferedAmount
@@ -391,6 +393,7 @@ function _acceptSocket(
 
   const sequencer = new NetChannel_Sequencer({
     maxPendingMessages: MAX_PENDING_MESSAGES,
+    maxUnreliableRun: MAX_UNRELIABLE_RUN_SERVER,
   });
   const conn: ClientConnection = {
     id: nextConnectionId++,
