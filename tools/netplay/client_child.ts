@@ -101,6 +101,9 @@ export interface netplay_client_result_t {
   viewCorrection: netplay_summary_t;
   /** Every frame's value behind viewCorrection, for pooling */
   corrections: number[];
+  /** The same before the view's smoothing: what the replay moved */
+  replayCorrection: netplay_summary_t;
+  replays: number[];
   /**
    * The client's own round trip estimate at the window's end, ms, from the
    * transport acks (CL_CalcPing); -1 without one
@@ -212,6 +215,7 @@ async function measure(
   const errors: number[] = [];
   const steps: number[] = [];
   const corrections: number[] = [];
+  const replays: number[] = [];
   const dropped = { errors: 0, moves: 0, corrections: 0 };
   let max_gap = 0;
   let travelled = 0;
@@ -226,6 +230,7 @@ async function measure(
     dropped.corrections += records.dropped.corrections;
     for (const record of records.corrections) {
       corrections.push(record.distance);
+      replays.push(record.replay);
     }
     for (const record of records.errors) {
       errors.push(record.error);
@@ -310,6 +315,8 @@ async function measure(
     errors: errors.map((e) => Math.round(e * 1000) / 1000),
     viewCorrection: summary(corrections, dropped.corrections),
     corrections: corrections.map((c) => Math.round(c * 1000) / 1000),
+    replayCorrection: summary(replays, dropped.corrections),
+    replays: replays.map((c) => Math.round(c * 1000) / 1000),
     ping: CL_CalcPing(),
     frames,
     drawn: drawn_steps(samples.filter(Boolean), config.ticrate),

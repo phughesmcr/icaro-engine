@@ -304,6 +304,7 @@ function clientCorpus({ FZ_Bytes }, common, protocol, names) {
     for (let i = 0; i < 3; i++) MSG_WriteShort(m, 200);
     MSG_WriteByte(m, 3);
     MSG_WriteByte(m, 10);
+    MSG_WriteShort(m, 0x1234); // the move's sequence
   });
   const ext = (length, payload) =>
     FZ_Bytes((m) => {
@@ -376,6 +377,7 @@ async function reader() {
   return {
     queue,
     edict,
+    client,
     read() {
       const savedDriver = net.net_drivers[driver];
       const savedData = net.net_message.data;
@@ -407,9 +409,18 @@ async function reader() {
 }
 
 // One clc_move as CL_SendMove writes it: no look angles or movement
-function move(buttons, impulse = 0) {
-  return Uint8Array.of(clc_move, ...new Array(16).fill(0), buttons, impulse);
+function move(buttons, impulse = 0, sequence = 0) {
+  const body = [...new Array(16).fill(0), buttons, impulse];
+  return Uint8Array.of(clc_move, ...body, sequence & 0xff, sequence >> 8);
 }
+
+Deno.test("a read keeps the sequence of the newest move", async () => {
+  const { queue, client, read } = await reader();
+
+  queue.push(move(0, 0, 0x0102), move(0, 0, 0xfffe));
+  read();
+  assert(client.move_sequence === 0xfffe, `got ${client.move_sequence}`);
+});
 
 Deno.test("a button pressed by any move of a read is held for that frame", async () => {
   const { queue, edict, read } = await reader();

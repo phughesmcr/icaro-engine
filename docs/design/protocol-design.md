@@ -348,7 +348,8 @@ directions.
 | `svc_serversequence`      | 49         | 99             | 49 is KEX `svc_rawprint`              |
 | `svc_icaro_baseline`      | (new)      | 100            | Delta-from-null baseline, planned     |
 | `svc_icaro_static`        | (new)      | 101            | Delta-from-null static, planned       |
-| (reserved)                |            | 102 to 126     | Allocated here, one row per message   |
+| `svc_moveack`             | (new)      | 102            | Revision 3: the newest move read      |
+| (reserved)                |            | 103 to 126     | Allocated here, one row per message   |
 | `svc_icaro_ext`           | (new)      | 127            | Length-prefixed escape                |
 | `svc_achievement`         | 52         | 52             | Quake profile, KEX number             |
 | `svc_localsound`          | 56         | 56             | Quake profile, KEX number             |
@@ -406,6 +407,13 @@ string  sounds[]...   then a 0 byte
   carries the jump button (`CM_BUTTONS`, bit 2), set while a held button can
   still act (not yet used on the ground, or swimming). Revision 1 never set it,
   so one table reads both.
+- **Revision 3 numbers the moves.** `clc_move` ends with a `short`, the low 16
+  bits of the move's sequence, and `svc_moveack` (102, `short`) names the newest
+  one the server has read, before `svc_clientdata` (reference:
+  `QW/client/net_chan.c`). The server reads the field from every move. The
+  client sends it, and takes the acknowledgement from `svc_moveack`, only on a
+  revision 3 stream; revisions 1 and 2 hold no `svc_moveack`, so one table reads
+  all three.
 - **Revision 1 has today's features**, on the new numbers. It includes 32-bit
   coordinates, short model and sound indexes, packet entities, `svc_playerinfo`,
   the SU and SND extension bits, and entity alpha. These are not capabilities.
@@ -607,11 +615,12 @@ adds escape ids from `0x8000`, or registers its own profile id.
 ### Transports, loopback and demos
 
 - **Network clients.** `WT_PROTOCOL_VERSION` (`src/net.js:271` at `bbcb183`)
-  gates WebTransport, WebSocket and WebRTC before any game data. Bump it
-  whenever the revision changes, so a stale client (for example a cached PWA
-  joining a newer browser-hosted room) is turned away with "Protocol version N
-  not supported" (`src/platform/browser/net_webrtc.js:636-637`) before the
-  hello. Don't rely on the hello for that.
+  gates WebTransport, WebSocket and WebRTC before any game data. Bumping it
+  turns a stale client (for example a cached PWA joining a newer
+  browser-hosted room) away with "Protocol version N not supported"
+  (`src/platform/browser/net_webrtc.js:636-637`) before the hello. Revisions 1
+  and 2 bumped it. Revision 3 left it alone, as the transport hello didn't
+  change: a stale client is refused by the `svc_serverinfo` revision instead.
 - **Loopback and demos.** These have no transport hello. The hello is their only
   source of truth, and the capability check is the backstop for everyone.
 - **Unused constants.** `NET_PROTOCOL_VERSION` and `CCREQ_CONNECT` belong to

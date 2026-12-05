@@ -227,6 +227,8 @@ export class client_t {
   declare oldstats_f: Float32Array;
   declare oldstats_s: string[];
   declare delta_sequence: number;
+  /** The newest clc_move's sequence (16 bits), or -1 before one */
+  declare move_sequence: number;
   declare outgoing_sequence: number;
   declare pe_cursor: number;
   declare frames: client_frame_t[];
@@ -294,6 +296,7 @@ export class client_t {
 
     // QW-style delta compression
     this.delta_sequence = -1; // -1 = no compression
+    this.move_sequence = -1;
     this.outgoing_sequence = 0; // incremented each frame we send to this client
     this.pe_cursor = 0; // entity number the next packetentities starts at after an overflow
     this.frames = [];

@@ -632,6 +632,9 @@ export function SV_ReadClientMove(move: client_t["cmd"]): void {
     host_state.host_client!.edict!.v.impulse = impulse;
   }
 
+  // Not in C: PROTOCOL_ICARO revision 3, sent back as svc_moveack
+  host_state.host_client!.move_sequence = MSG_ReadShort() & 0xffff;
+
   // Save the command for SV_WritePlayersToClient (player angle broadcasting)
   if (host_state.host_client!.lastcmd == null) {
     host_state.host_client!.lastcmd = {

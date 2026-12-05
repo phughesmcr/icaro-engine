@@ -97,6 +97,7 @@ const {
   svc_spawnbaseline,
   svc_spawnstatic,
   svc_spawnstaticsound,
+  svc_moveack,
   svc_serversequence,
   svc_sound,
   svc_clientdata,
@@ -123,6 +124,7 @@ const { cl, cls, cl_entities, cl_static_entities, scoreboard_t, SIGNONS } =
 const { CL_ParseServerMessage, CL_SetProtocol, cl_icaro } = await import(
   "../src/core/client/cl_parse.ts"
 );
+const pred = await import("../src/core/client/cl_pred.ts");
 const { LERP_FINISH } = await import("../src/core/render.ts");
 const { Fog_GetState, Fog_Update } = await import("../src/core/gl_fog.ts");
 const { Sky_GetSkyBox, Sky_LoadSkyBox } = await import(
@@ -1825,3 +1827,30 @@ function replaceServerinfo(msg, protocol, flags) {
   out.set(msg.subarray(p), head + 5);
   return out;
 }
+
+Deno.test("revision 3 reads svc_moveack; revisions 1 and 2 still parse", () => {
+  for (const revision of [1, 2, 3]) {
+    clientParse(
+      PROTOCOL_ICARO,
+      (m) => {
+        common.MSG_WriteByte(m, svc_serversequence);
+        common.MSG_WriteLong(m, 4000 + revision);
+        if (revision === 3) {
+          common.MSG_WriteByte(m, svc_moveack);
+          common.MSG_WriteShort(m, 0xfffe);
+        }
+      },
+      () => {
+        assertEqual(CL_GetServerSequence(), 4000 + revision, "sequence");
+        assertEqual(pred.cl_moveacks, revision === 3, `moves at ${revision}`);
+      },
+      0,
+      revision,
+    );
+  }
+  assertEqual(ICARO_REVISION, 3, "the revision the server sends");
+  assertEqual(CL_SetProtocol(PROTOCOL_ICARO, 0, 4), false, "revision 4");
+  CL_SetProtocol(PROTOCOL_VERSION, 0);
+  assertEqual(pred.cl_moveacks, false, "no move sequences under 15");
+  CL_SetProtocol(PROTOCOL_ICARO, 0);
+});

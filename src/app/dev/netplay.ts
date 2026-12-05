@@ -43,8 +43,10 @@ export interface netplay_move_t {
 export interface netplay_correction_t {
   /** The client's realtime of the frame */
   time: number;
-  /** How far a correction moved the drawn view in it, in Quake units */
+  /** How far corrections moved the drawn view in it, in Quake units */
   distance: number;
+  /** The same before smoothing: what the frame's replay moved */
+  replay: number;
 }
 
 export interface netplay_read_t {
@@ -106,7 +108,11 @@ export function read(
   const corrections = readRing(
     cl_viewcorrections,
     since.corrections,
-    (data, at) => ({ time: data[at], distance: data[at + 1] }),
+    (data, at) => ({
+      time: data[at],
+      distance: data[at + 1],
+      replay: data[at + 2],
+    }),
   );
   return {
     errors: errors.records,

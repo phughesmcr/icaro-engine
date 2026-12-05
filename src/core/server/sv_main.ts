@@ -124,6 +124,7 @@ import {
   svc_deltapacketentities,
   svc_disconnect,
   svc_icaro_ext,
+  svc_moveack,
   svc_nop,
   svc_packetentities,
   svc_playerinfo,
@@ -325,6 +326,9 @@ export function SV_SendServerinfo(client: client_t): void {
   MSG_WriteByte(client.message, svc_print);
   const message = "\x02\nVERSION 1.09 SERVER (" + qcvm.pr_crc + " CRC)";
   MSG_WriteString(client.message, message);
+
+  // the client restarts its move sequences with the level
+  client.move_sequence = -1;
 
   MSG_WriteByte(client.message, svc_serverinfo);
   MSG_WriteLong(client.message, PROTOCOL_ICARO); // C: PROTOCOL_VERSION (see protocol.ts)
@@ -2087,6 +2091,12 @@ function SV_SendClientDatagram(client: client_t): boolean {
   // Write server sequence number for delta compression
   MSG_WriteByte(_scdMsg, svc_serversequence);
   MSG_WriteLong(_scdMsg, client.outgoing_sequence);
+
+  // before svc_clientdata, whose reader takes the acknowledgement
+  if (client.move_sequence >= 0) {
+    MSG_WriteByte(_scdMsg, svc_moveack);
+    MSG_WriteShort(_scdMsg, client.move_sequence);
+  }
 
   SV_WriteClientdataToMessage(client.edict!, _scdMsg);
 

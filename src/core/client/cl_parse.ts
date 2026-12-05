@@ -164,6 +164,7 @@ import {
   svc_killedmonster,
   svc_lightstyle,
   svc_localsound,
+  svc_moveack,
   svc_nop,
   svc_packetentities,
   svc_packetentities_rev0,
@@ -238,12 +239,15 @@ import {
 import { Mod_ForName } from "../gl_model.ts";
 import {
   CL_AcknowledgeCommand,
+  CL_AcknowledgeMove,
   CL_AcknowledgeTransportSequence,
   CL_FindAcknowledgedSequence,
   CL_GetEntityFrame,
   CL_GetFrame,
   CL_GetIncomingSequence,
   CL_GetServerSequence,
+  cl_moveacks,
+  CL_SetMoveAcks,
   CL_SetPlayerInfo,
   CL_SetServerSequence,
   CL_SetServerState,
@@ -1758,8 +1762,14 @@ export function CL_ParseClientdata(
     // QuakeWorld-style reconciliation baseline:
     // use the latest transport-level ack from server.
     if (cls.netcon != null) {
-      // hasAck, not a sign test: ackSequence is an int32 that wraps
-      if (cls.netcon.hasAck === true) {
+      // A stream that numbers moves acknowledges them itself; revisions 1
+      // and 2 fall back to the transport's ack
+      if (cl_moveacks === true) {
+        if (cl_moveack >= 0) {
+          CL_AcknowledgeMove(cl_moveack);
+        }
+      } else if (cls.netcon.hasAck === true) {
+        // hasAck, not a sign test: ackSequence is an int32 that wraps
         CL_AcknowledgeTransportSequence(cls.netcon.ackSequence | 0);
       } else {
         const fallbackAckSeq = CL_FindAcknowledgedSequence(
@@ -2530,6 +2540,13 @@ function CL_Parse_svc_serversequence(_cmd: number) {
   CL_SetServerSequence(MSG_ReadLong());
 }
 
+// This message's svc_moveack, or -1: svc_clientdata takes it
+let cl_moveack = -1;
+
+function CL_Parse_svc_moveack(_cmd: number) {
+  cl_moveack = MSG_ReadShort() & 0xffff;
+}
+
 function CL_Parse_svc_packetentities(_cmd: number) {
   CL_ParsePacketEntities(false);
 }
@@ -2876,14 +2893,14 @@ const cl_reader_icaro_rev0: cl_reader_t = {
 };
 
 /**
- * PROTOCOL_ICARO revisions 1 and 2 (the one the server sends): Icaro's svcs in the
- * engine layer (96 to 127, protocol.ts), with the svc_icaro_ext escape. The
+ * PROTOCOL_ICARO revisions 1 to 3 (3 is the one the server sends): Icaro's
+ * svcs in the engine layer (96 to 127, protocol.ts), with the svc_icaro_ext escape. The
  * server never sends fast updates, so 128 to 255 are illegible
  * (docs/design/protocol-design.md, "Two layers").
  */
 const cl_reader_icaro: cl_reader_t = {
   protocol: PROTOCOL_ICARO,
-  revision: 2,
+  revision: 3,
   setmodes: CL_SetCoordModesIcaro,
   handlers: CL_BuildHandlers([
     ...CL_IcaroHandlers(),
@@ -2892,6 +2909,7 @@ const cl_reader_icaro: cl_reader_t = {
     [svc_packetentities, CL_Parse_svc_packetentities],
     [svc_deltapacketentities, CL_Parse_svc_deltapacketentities],
     [svc_serversequence, CL_Parse_svc_serversequence],
+    [svc_moveack, CL_Parse_svc_moveack],
     [svc_icaro_ext, CL_Parse_svc_icaro_ext],
   ], CL_ParseIllegible),
 };
@@ -2923,8 +2941,8 @@ function CL_FindReader(
       if (revision === 0) {
         return cl_reader_icaro_rev0;
       }
-      // revision 2 has revision 1's layout, which demos still use
-      return revision === 1 || revision === 2 ? cl_reader_icaro : null;
+      // demos use revisions 1 and 2: 3 only adds to them
+      return revision >= 1 && revision <= 3 ? cl_reader_icaro : null;
     default:
       return null;
   }
@@ -2979,6 +2997,7 @@ export function CL_SetProtocol(
   if (protocol === PROTOCOL_ICARO) {
     cl_icaro.revision = revision;
   }
+  CL_SetMoveAcks(protocol === PROTOCOL_ICARO && revision >= 3);
   reader.setmodes(flags);
   return true;
 }
@@ -2992,6 +3011,7 @@ export function CL_ParseServerMessage() {
   }
 
   cl.onground = false; // unless the server says otherwise
+  cl_moveack = -1;
 
   // parse the message
   MSG_BeginReading();

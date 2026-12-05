@@ -324,10 +324,20 @@ export const cl_prederrors = new netmetric_ring_t(1024, 8);
 export const cl_playermoves = new netmetric_ring_t(4096, 5);
 
 /**
- * Per predicted frame: [realtime, how far a correction moved the drawn view,
- * beyond the player's own movement]
+ * Per predicted frame: [realtime, how far corrections moved the drawn view,
+ * beyond the player's own movement, and how far this frame's replay moved
+ * what the last view showed, before smoothing]
  */
-export const cl_viewcorrections = new netmetric_ring_t(1024, 2);
+export const cl_viewcorrections = new netmetric_ring_t(1024, 3);
+
+/**
+ * What the view adds to cl_simorg so that a correction decays instead of
+ * snapping (Icaro, no reference). Prediction never reads it.
+ */
+export const cl_simsmooth = new Float32Array(3);
+const SMOOTH_MSEC = 100; // time constant of the decay
+const SMOOTH_SNAP = 64; // further out than this, the view snaps
+let _smooth_time = 0;
 
 // The command CL_PredictMove last predicted into each frame's playerstate
 const _predicted_sequence = new Int32Array(UPDATE_BACKUP).fill(-1);
@@ -454,6 +464,37 @@ export function CL_AcknowledgeCommand(sequence: number) {
         cls_latency = cls_latency * 0.75 + observedRTT * 0.25;
       }
     }
+  }
+}
+
+// Whether the stream numbers moves (PROTOCOL_ICARO revision 3 and up):
+// CL_SetProtocol sets it, and CL_SendMove and the acknowledgement read it
+export let cl_moveacks = true;
+export function CL_SetMoveAcks(value: boolean) {
+  cl_moveacks = value;
+}
+
+/**
+ * svc_moveack: the server names the newest move it read, as QW's netchan
+ * acknowledges a sequence (QW/client/net_chan.c), so nothing is guessed.
+ * low is its low 16 bits; now is the ack's arrival time (realtime).
+ */
+export function CL_AcknowledgeMove(
+  low: number,
+  now: number = host_timing.realtime,
+) {
+  const newestSent = outgoing_sequence - 1;
+  // below the acknowledged one: stale, or from before a level change
+  const sequence = newestSent - ((newestSent - low) & 0xffff);
+  if (newestSent < 0 || sequence <= incoming_sequence) {
+    return;
+  }
+
+  CL_AcknowledgeCommand(sequence);
+  // QW/client/cl_parse.c CL_ParseClientdata: frame->receivedtime = realtime
+  const frame = frames[sequence & UPDATE_MASK];
+  if (incoming_sequence === sequence && frame.receivedtime === -1) {
+    frame.receivedtime = now;
   }
 }
 
@@ -1203,6 +1244,43 @@ let _step_msec = 0;
 let _step_phase = 0;
 let _step_acked = 0; // the acknowledged command of the last snapshot
 
+// Against a fast server (replayed move by move), jitter makes a frame read no
+// move or several, yet it still moves the player once. So the state a snapshot
+// holds can be further on than its acknowledged move: by how much more server
+// time than command time has passed since the least delayed recent ack.
+const AHEAD_SAMPLES = 32; // about half a second of snapshots
+const AHEAD_MAX_MSEC = 250;
+// Server time less acknowledged command time, summed since a reset
+const _ahead_samples = new Float64Array(AHEAD_SAMPLES);
+let _ahead_count = 0;
+let _ahead_next = 0;
+let _ahead_offset = 0;
+// That time in msec, and the server's frame
+let _ahead_msec = 0;
+let _frame_msec = 0;
+
+function CL_ResetAhead() {
+  _ahead_count = 0;
+  _ahead_next = 0;
+  _ahead_offset = 0;
+  _ahead_msec = 0;
+}
+
+/** ran msec of server time passed while the acknowledgement moved moved msec */
+function CL_TrackAhead(ran: number, moved: number) {
+  _ahead_offset += ran - moved;
+  _ahead_samples[_ahead_next] = _ahead_offset;
+  _ahead_next = (_ahead_next + 1) % AHEAD_SAMPLES;
+  if (_ahead_count < AHEAD_SAMPLES) {
+    _ahead_count++;
+  }
+  let least = _ahead_offset;
+  for (let i = 0; i < _ahead_count; i++) {
+    least = Math.min(least, _ahead_samples[i]);
+  }
+  _ahead_msec = Math.min(_ahead_offset - least, AHEAD_MAX_MSEC);
+}
+
 /** Takes the frame length and phase from the snapshot at server time time */
 function CL_TrackServerFrame(time: number) {
   const delta = time - _step_time;
@@ -1214,7 +1292,22 @@ function CL_TrackServerFrame(time: number) {
   const acked = _step_acked;
   _step_acked = incoming_sequence;
   if (first || delta < 0 || delta > 0.5) {
+    CL_ResetAhead();
     return;
+  }
+
+  // The msec of the commands the acknowledgement moved on by
+  let moved = 0;
+  const comparable = incoming_sequence - acked < UPDATE_BACKUP;
+  if (comparable) {
+    for (let seq = acked + 1; seq <= incoming_sequence; seq++) {
+      moved += frames[seq & UPDATE_MASK].cmd.msec;
+    }
+  }
+  if (comparable && acked > 0) {
+    CL_TrackAhead(delta * 1000, moved);
+  } else {
+    CL_ResetAhead();
   }
 
   _step_samples[_step_next] = delta;
@@ -1238,17 +1331,14 @@ function CL_TrackServerFrame(time: number) {
   }
   // host_frametime is clamped to 0.1 (WinQuake Host_FilterTime)
   const msec = Math.min(_step_sorted[(_step_count - 1) >> 1] * 1000, 100);
+  _frame_msec = msec;
   _step_msec = msec > STEP_MIN_MSEC ? msec : 0;
-  if (_step_msec === 0 || incoming_sequence - acked >= UPDATE_BACKUP) {
+  if (_step_msec === 0 || !comparable) {
     return;
   }
 
   // The server ran whole frames while the acknowledgement moved on by the
   // commands between; the difference moves the phase, within its bounds
-  let moved = 0;
-  for (let seq = acked + 1; seq <= incoming_sequence; seq++) {
-    moved += frames[seq & UPDATE_MASK].cmd.msec;
-  }
   const ran = Math.round(delta * 1000 / _step_msec) * _step_msec;
   const limit = frames[incoming_sequence & UPDATE_MASK].cmd.msec;
   _step_phase = Math.max(0, Math.min(limit, _step_phase + ran - moved));
@@ -1645,16 +1735,45 @@ function CL_ViewMoved(last: number, step: number) {
   }
 }
 
-/** Takes the frame's correction, and records how far the view moved for it */
+/**
+ * Takes the frame's correction into the view's offset, which decays, and
+ * records both the correction and how far it moved the drawn view
+ */
 function CL_CorrectView(last: number, step: number) {
   CL_ViewMoved(last, step);
+  const msec = Math.max(0, (host_timing.realtime - _smooth_time) * 1000);
+  _smooth_time = host_timing.realtime;
+  const keep = Math.exp(-msec / SMOOTH_MSEC);
+
+  const x = _view_moved[0];
+  const y = _view_moved[1];
+  const z = _view_moved[2];
+  // the older corrections' offset decays; this one is hidden whole at first
+  let ox = cl_simsmooth[0] * keep - x;
+  let oy = cl_simsmooth[1] * keep - y;
+  let oz = cl_simsmooth[2] * keep - z;
+  if (Math.hypot(ox, oy, oz) > SMOOTH_SNAP) {
+    ox = oy = oz = 0;
+  }
+
   const at = cl_viewcorrections.next();
   cl_viewcorrections.data[at] = host_timing.realtime;
   cl_viewcorrections.data[at + 1] = Math.hypot(
-    _view_moved[0],
-    _view_moved[1],
-    _view_moved[2],
+    x + ox - cl_simsmooth[0],
+    y + oy - cl_simsmooth[1],
+    z + oz - cl_simsmooth[2],
   );
+  cl_viewcorrections.data[at + 2] = Math.hypot(x, y, z);
+
+  cl_simsmooth[0] = ox;
+  cl_simsmooth[1] = oy;
+  cl_simsmooth[2] = oz;
+}
+
+/** The view has nothing to carry on from: no comparison and no offset */
+function CL_DropView() {
+  _view_mode = VIEW_NONE;
+  cl_simsmooth.fill(0);
 }
 
 /**
@@ -1678,7 +1797,7 @@ export function CL_PredictMove() {
   }
 
   if (cl.intermission !== 0) {
-    _view_mode = VIEW_NONE;
+    CL_DropView();
     return;
   }
 
@@ -1689,7 +1808,7 @@ export function CL_PredictMove() {
 
   // Check if we have valid frames to predict from
   if (outgoing_sequence - incoming_sequence >= UPDATE_BACKUP - 1) {
-    _view_mode = VIEW_NONE;
+    CL_DropView();
     return;
   }
 
@@ -1710,7 +1829,7 @@ export function CL_PredictMove() {
     VectorCopy(from.playerstate.origin, cl_simorg);
     cl_state.cl_simonground = from.playerstate.onground ? 0 : -1;
     cl_state.cl_prediction_active = true;
-    _view_mode = VIEW_NONE;
+    CL_DropView();
     return;
   }
 
@@ -1738,6 +1857,11 @@ export function CL_PredictMove() {
   let prev = from;
   let pressed = 0;
   let elapsed = 0;
+
+  // Against a fast one, the msec the acknowledged state holds beyond its
+  // command, and how far past that state the replay has reached
+  const ahead = nq && step === 0 && _frame_msec > 0 ? _ahead_msec : 0;
+  let reached = 0;
 
   for (
     i = 1;
@@ -1768,6 +1892,32 @@ export function CL_PredictMove() {
       pressed |= to.cmd.buttons & ~prev.cmd.buttons;
       CL_PredictStep(base, to.playerstate, to.cmd, step, pressed);
       prev = to;
+    } else if (ahead > 0) {
+      // A command the state already covers shows as the next server frame
+      // from it; later ones run on only past what it covers
+      elapsed += to.cmd.msec;
+      const at = elapsed - ahead;
+      pressed |= to.cmd.buttons & ~prev.cmd.buttons;
+      if (at <= _frame_msec) {
+        CL_PredictStep(
+          from.playerstate,
+          to.playerstate,
+          to.cmd,
+          _frame_msec,
+          pressed,
+        );
+        reached = _frame_msec;
+      } else {
+        CL_PredictStep(
+          lastFrom.playerstate,
+          to.playerstate,
+          to.cmd,
+          at - reached,
+          0,
+        );
+        reached = at;
+      }
+      prev = to;
     } else {
       CL_PredictUsercmd(lastFrom.playerstate, to.playerstate, to.cmd, false);
     }
@@ -1785,7 +1935,7 @@ export function CL_PredictMove() {
   if (i !== UPDATE_BACKUP - 1) {
     CL_CorrectView(newest, step);
   } else {
-    _view_mode = VIEW_NONE;
+    CL_DropView();
   }
 
   // Between isolated ticks, run on from the newest command. If the server
@@ -1882,7 +2032,7 @@ export function CL_PredictMove() {
       VectorCopy(to.playerstate.origin, cl_simorg);
       cl_state.cl_simonground = to.playerstate.onground ? 0 : -1;
       cl_state.cl_prediction_active = true;
-      _view_mode = VIEW_NONE;
+      CL_DropView();
       return;
     }
   }
@@ -1895,7 +2045,8 @@ export function CL_PredictMove() {
       f * (to.playerstate.velocity[i] - lastFrom.playerstate.velocity[i]);
   }
 
-  CL_RecordView(VIEW_LERP, newest, f, cl_simorg);
+  // with the commands run out the view is the newest one's state, though f is 0
+  CL_RecordView(VIEW_LERP, newest, to === lastFrom ? 1 : f, cl_simorg);
 
   // Set predicted onground state (use the latest predicted frame)
   cl_state.cl_simonground = to.playerstate.onground ? 0 : -1;
@@ -1956,8 +2107,11 @@ export function CL_ResetPrediction() {
   _step_msec = 0;
   _step_phase = 0;
   _step_acked = 0;
-  _view_mode = VIEW_NONE;
+  _frame_msec = 0;
+  CL_ResetAhead();
+  CL_DropView();
   _view_snapshot = false;
+  _smooth_time = 0;
 
   // sequences restart; the metric rings keep their records
   _predicted_sequence.fill(-1);

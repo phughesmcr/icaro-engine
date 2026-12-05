@@ -416,7 +416,8 @@ Deno.test("WS: consecutive unreliable messages are coalesced and stale ones drop
 
 // One clc_move as CL_SendMove writes it: no look angles or movement
 function move(buttons, impulse) {
-  return message([clc_move, ...new Array(16).fill(0), buttons, impulse]);
+  // a move sequence of 0 ends it
+  return message([clc_move, ...new Array(16).fill(0), buttons, impulse, 0, 0]);
 }
 
 Deno.test("WS: a server reads every queued move, so an impulse and a jump tap survive", async () => {

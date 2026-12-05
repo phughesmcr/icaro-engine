@@ -380,6 +380,11 @@ function summarize(records) {
   const snapped = (limit) =>
     100 * corrections.filter((d) => d > limit).length /
     (corrections.length || 1);
+  // before the view's smoothing; a record from before it has none
+  const replays = clients.flatMap((c) => c.replays ?? [])
+    .sort((a, b) => a - b);
+  const replayed = (limit) =>
+    100 * replays.filter((d) => d > limit).length / (replays.length || 1);
   const perRun = (pick) =>
     runs.map((r) => {
       const ok = r.clients.filter(counts);
@@ -434,6 +439,10 @@ function summarize(records) {
     snapMax: rank(corrections, 1),
     snapOver1: snapped(1),
     snapOver4: snapped(4),
+    replayP95: rank(replays, 0.95),
+    replayP99: rank(replays, 0.99),
+    replayOver1: replayed(1),
+    replayOver4: replayed(4),
     stepP50: mean(seen.map((c) => c.remoteSteps.p50)),
     seen: seen.length,
     frames: sum(drawn("extrapolated", "count")),
@@ -660,6 +669,18 @@ async function report(path) {
       fix(c.snapMax),
       fix(c.snapOver1),
       fix(c.snapOver4, 2),
+    ]),
+  );
+
+  table(
+    "Replay correction per frame, before smoothing",
+    [...head, "p95", "p99", ">1 %", ">4 %"],
+    moves.map((c) => [
+      ...key(c),
+      fix(c.replayP95, 2),
+      fix(c.replayP99, 2),
+      fix(c.replayOver1),
+      fix(c.replayOver4, 2),
     ]),
   );
 
