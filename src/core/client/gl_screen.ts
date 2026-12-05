@@ -19,12 +19,20 @@ import {
 import { GAME_DEATHMATCH } from "../protocol_defs.ts";
 import { COM_WordWrap } from "../common.ts";
 import { COM_ErrorMessage } from "../pak.ts";
+import {
+  NET_COLUMN_DROPPED,
+  NET_COLUMN_INVALID,
+  NET_DiagGet,
+  NET_DiagLoss,
+  NET_TIMINGS,
+} from "../net_diag.ts";
 
 import {
   Draw_BeginFrame,
   Draw_CachePic,
   Draw_Character,
   Draw_FadeScreen,
+  Draw_Fill,
   Draw_GetCanvasScale,
   Draw_GetUIScale,
   Draw_GetVirtualHeight,
@@ -41,6 +49,7 @@ import {
   Cvar_RegisterVariable,
   Cvar_Set,
   Cvar_SetValue,
+  cvar_t,
   Cvar_VariableValue,
 } from "../cvar.ts";
 import { Cmd_AddCommand } from "../cmd.ts";
@@ -657,6 +666,7 @@ export function SCR_Init() {
   Cvar_RegisterVariable(gl_triplebuffer);
   Cvar_RegisterVariable(scr_showfps);
   Cvar_RegisterVariable(scr_clock);
+  Cvar_RegisterVariable(r_netgraph);
   // The game's HUD cvars (Quake: scr_sbaralpha, scr_sbarscale, hudstyle)
   const client = game_client_state.client;
   if (client !== null) client.initScreen();
@@ -721,6 +731,84 @@ function SCR_DrawNet() {
   }
 
   Draw_Pic(scr_vrect.x + 64, scr_vrect.y, scr_net);
+}
+
+/** QW/client/gl_rmain.c r_netgraph */
+export const r_netgraph = new cvar_t("r_netgraph", "0");
+
+const NET_GRAPHHEIGHT = 32;
+// QW/client/gl_ngraph.c R_LineGraph's palette colours
+const NET_COLOR_OK = 0xfe; // white
+const NET_COLOR_DROPPED = 0x4f; // red
+const NET_COLOR_INVALID = 0xd0; // blue
+
+// the label is rebuilt only when the figure changes (Golden Rule #4)
+let netgraph_loss = -1;
+let netgraph_label = "";
+
+/**
+ * QW/client/gl_ngraph.c R_NetGraph: the last NET_TIMINGS incoming packets,
+ * newest on the right, 1 pixel per 50 ms of round trip, full height in red
+ * for one that never arrived, and the loss percentage above (net_diag.ts says
+ * how the columns differ from QW's). Deviations: columns are solid, not
+ * stippled, drawn as runs of equal ones, on a plain box rather than a menu
+ * text box; there is no choke (yellow) without QW's rate limit.
+ */
+function SCR_DrawNetGraph() {
+  if (r_netgraph.value === 0 || cls.demoplayback) return;
+
+  const diag = NET_DiagGet(cls.netcon);
+  const loss = Math.max(NET_DiagLoss(cls.netcon), 0);
+  if (loss !== netgraph_loss) {
+    netgraph_loss = loss;
+    netgraph_label = String(loss).padStart(3, " ") + "% packet loss";
+  }
+
+  const x = 8;
+  const y = _vid.height - sb_lines - 24 - NET_GRAPHHEIGHT - 1;
+  Draw_Fill(x - 4, y - 4, NET_TIMINGS + 8, NET_GRAPHHEIGHT + 16, 0);
+  for (let i = 0; i < netgraph_label.length; i++) {
+    Draw_Character(x + i * 8, y, netgraph_label.charCodeAt(i));
+  }
+  if (diag === null) return;
+
+  const bottom = y + 8 + NET_GRAPHHEIGHT;
+  let runStart = 0;
+  let runHeight = 0;
+  let runColor = 0;
+  // one past the end flushes the last run
+  for (let column = 0; column <= NET_TIMINGS; column++) {
+    let height = 0;
+    let color = 0;
+    const age = NET_TIMINGS - 1 - column;
+    if (column < NET_TIMINGS && age < diag.filled) {
+      const i = (diag.highest - age) & (NET_TIMINGS - 1);
+      const state = diag.state[i];
+      if (state === NET_COLUMN_DROPPED) {
+        height = NET_GRAPHHEIGHT;
+        color = NET_COLOR_DROPPED;
+      } else if (state === NET_COLUMN_INVALID) {
+        height = NET_GRAPHHEIGHT;
+        color = NET_COLOR_INVALID;
+      } else {
+        height = Math.min((diag.latencies[i] * 20) | 0, NET_GRAPHHEIGHT);
+        color = NET_COLOR_OK;
+      }
+    }
+    if (height === runHeight && color === runColor) continue;
+    if (runHeight > 0) {
+      Draw_Fill(
+        x + runStart,
+        bottom - runHeight,
+        column - runStart,
+        runHeight,
+        runColor,
+      );
+    }
+    runStart = column;
+    runHeight = height;
+    runColor = color;
+  }
 }
 
 /**
@@ -1360,6 +1448,7 @@ export function SCR_UpdateScreen() {
     SCR_DrawPause();
     SCR_CheckDrawCenterString();
     if (client !== null) client.drawHud();
+    SCR_DrawNetGraph();
     SCR_DrawFPS(); //johnfitz
     SCR_DrawGPU();
     SCR_DrawClock(); //johnfitz

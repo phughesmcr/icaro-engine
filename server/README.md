@@ -388,6 +388,30 @@ Delays end on a frame, so they are rounded up to the next one. `net_stats`
 prints the messages sent and received over remote connections, and how many
 `net_fakeloss` dropped.
 
+## Network diagnostics
+
+QuakeWorld's names (`QW/client/net_chan.c`, `r_netgraph`), read off the
+sequence numbers the remote transports put on every message, so none of them
+sees loopback (single player, or a host's own client) or demos.
+
+| cvar          | default | effect                                                      |
+| ------------- | ------- | ----------------------------------------------------------- |
+| `showpackets` | `0`     | Prints each packet sent (`-->`) and received (`<--`)        |
+| `showdrop`    | `0`     | Prints packets that never arrived, and ones that came late  |
+| `r_netgraph`  | `0`     | Client only: a graph of the last 256 packets from the server |
+
+In the netgraph each column is a packet the server sent, newest on the right: a
+white bar of 1 pixel per 50 ms of round trip (none under 50 ms), full height in
+red if it never arrived, or blue if its entity delta couldn't be used. The
+figure above it is the percentage lost. The same figure is on your own row of
+the deathmatch scoreboard and is printed by `ping`.
+
+The loss is server to you only: the protocol carries no figure for the other
+direction or for other players. A packet also counts as lost when the receiver
+read too slowly and the transport kept only the newest unreliable message. A
+server does that to most moves, so `showdrop` on a server isn't a measure of
+network loss.
+
 ## Architecture
 
 ### Transport & Protocol
