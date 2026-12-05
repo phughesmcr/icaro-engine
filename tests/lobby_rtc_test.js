@@ -14,6 +14,7 @@ import {
   LOBBY_JOIN,
   LOBBY_LIST,
   Lobby_ParseBlockedHosts,
+  LOBBY_RENEW,
   Lobby_RoomNameAllowed,
   LOBBY_ROOMS,
   LOBBY_SIGNAL,
@@ -1001,4 +1002,81 @@ Deno.test("one IP's sockets that haven't hosted or joined are capped", async () 
   // Hosting frees an idle slot
   await lobby.handle("s0", LOBBY_HOST, json({}), 0);
   assertEqual(lobby.canOpen("10.0.0.1"), true, "after hosting");
+});
+
+function renew(lobby, sid, ip, code, now = 0) {
+  lobby.open(sid, ip, now);
+  return lobby.handle(sid, LOBBY_RENEW, encoder.encode(code), now);
+}
+
+const turnList = (name) => [{
+  urls: ["turn:turn.example.test:3478"],
+  username: name,
+  credential: "c",
+}];
+
+Deno.test("LOBBY_RENEW gives a connected joiner fresh ICE servers, even in a full room", async () => {
+  let minted = 0;
+  const lobby = makeLobby({
+    iceServers: () => turnList("u" + ++minted),
+    iceTtlSeconds: 3600,
+  });
+  const { frames, room } = await host(lobby, "h", "10.0.0.1", {
+    maxPlayers: 2,
+  });
+  assertEqual(body(frames[0]).iceTtl, undefined, "a host isn't told");
+  const joined = await join(lobby, "j", "10.0.0.2", room.id);
+  assertEqual(body(joined[0]).iceTtl, 3600, "a joiner is told the lifetime");
+  lobby.close("j");
+  await lobby.handle("h", LOBBY_HEARTBEAT, json({ players: 2 }), 0);
+  assertEqual(
+    (await join(lobby, "late", "10.0.0.3", room.id))[0].type,
+    LOBBY_ERROR,
+    "the room is full",
+  );
+
+  const fresh = await renew(lobby, "r", "10.0.0.2", room.id.toLowerCase());
+  assertEqual(fresh.map((f) => f.type).join(), [LOBBY_ROOMS, LOBBY_ICE].join());
+  assertEqual(body(fresh[0]).iceTtl, 3600, "lifetime again");
+  assertEqual(body(fresh[1])[0].username, "u3", "new credentials");
+  assertEqual(lobby.isLongLived("r"), false, "a one-request socket");
+
+  assertEqual(
+    (await lobby.handle("h", LOBBY_RENEW, encoder.encode(room.id), 0))[0].type,
+    LOBBY_ERROR,
+    "not on a host's socket",
+  );
+});
+
+Deno.test("LOBBY_RENEW refuses unknown rooms, is rate limited with joins, and never hands out STUN only", async () => {
+  let servers = turnList("u");
+  const lobby = makeLobby({
+    iceServers: () => servers,
+    iceTtlSeconds: 3600,
+    limits: { joinsPerIpPerWindow: 2 },
+  });
+  const { room } = await host(lobby, "h", "10.0.0.1");
+  assertEqual(
+    (await renew(lobby, "a", "10.0.0.2", "ABCDEFGH"))[0].type,
+    LOBBY_ERROR,
+    "unknown room",
+  );
+
+  servers = [];
+  const none = await renew(lobby, "b", "10.0.0.2", room.id);
+  assertEqual(body(none[0]), "No new ICE servers. Try again later.");
+
+  servers = turnList("u");
+  assertEqual(
+    (await renew(lobby, "c", "10.0.0.2", room.id))[0].type,
+    LOBBY_ROOMS,
+    "the window's second",
+  );
+  const limited = await renew(lobby, "d", "10.0.0.2", room.id);
+  assert(body(limited[0]).startsWith("Too many joins"), body(limited[0]));
+  assertEqual(
+    body((await join(lobby, "e", "10.0.0.2", room.id))[0]),
+    body(limited[0]),
+    "renewals and joins share the limit",
+  );
 });

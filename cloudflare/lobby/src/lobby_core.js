@@ -36,19 +36,17 @@ import {
 
 export const ALARM_INTERVAL_MS = 30 * 1000;
 
-// How long TURN credentials last (the TURN_TTL_SECONDS var overrides it).
-// A trade-off: a leaked credential relays through the account for up to
-// this long, and Cloudflare drops a relay soon after its credentials expire
-// (developers.cloudflare.com/realtime/turn/faq/). A relay in use can't take
-// new credentials without an ICE restart, which this client doesn't do, so
-// a relayed connection drops when its credentials expire. Cloudflare
-// advises a TTL longer than a session; 3 h covers a long game, where 1 h
-// would drop relayed players about hourly.
-export const TURN_TTL_SECONDS = 3 * 60 * 60;
-// A host keeps its credentials for every joiner's new connection, so it gets
+// How long TURN credentials last, and the most the TURN_TTL_SECONDS var may
+// set. A leaked credential relays through the account for up to this long,
+// and Cloudflare drops a relay soon after its credentials expire
+// (developers.cloudflare.com/realtime/turn/faq/), so a joiner fetches fresh
+// ones (LOBBY_RENEW) and restarts ICE halfway through their life
+// (src/platform/browser/net_webrtc.ts).
+export const TURN_TTL_SECONDS = 60 * 60;
+// A host keeps its credentials for every joiner's connection, so it gets
 // fresh ones (RtcLobby iceRefreshMs) once this fraction of the TTL has
-// passed: a connection made just before a refresh still has three quarters
-// of the TTL. The TTL bounds one relayed connection, not the room's life.
+// passed. It uses its newest at each ICE restart, so with a joiner
+// restarting every half TTL, neither side's relay outlives its credentials.
 export const TURN_REFRESH_FRACTION = 0.25;
 const TURN_TIMEOUT_MS = 5000;
 
@@ -73,12 +71,15 @@ export class LobbyCore {
     // TURNSTILE_HOSTNAMES is a var; TURNSTILE_SITEKEY and TURNSTILE_SECRET are secrets
     this.turnstileConfig = Turnstile_ConfigFrom((name) => env[name]);
     const ttl = Number.parseInt(env.TURN_TTL_SECONDS ?? "", 10);
-    this.turnTtl = Number.isInteger(ttl) && ttl > 0 ? ttl : TURN_TTL_SECONDS;
+    this.turnTtl = Number.isInteger(ttl) && ttl > 0 ?
+      Math.min(ttl, TURN_TTL_SECONDS) :
+      TURN_TTL_SECONDS;
     this.lobby = new RtcLobby({
       iceServers: (ip, role) => this.iceServers(ip, role),
       iceRefreshMs: this._turnConfigured() ?
         Math.round(this.turnTtl * 1000 * TURN_REFRESH_FRACTION) :
         null,
+      iceTtlSeconds: this._turnConfigured() ? this.turnTtl : null,
       turnstile: (token, ip, action) =>
         Turnstile_Check(this.turnstileConfig, token, ip, action, this.fetch),
       blockedHosts: env.BLOCKED_HOSTS,
@@ -204,9 +205,9 @@ export class LobbyCore {
    * ICE servers for a client that has just hosted or joined: Cloudflare
    * TURN credentials when TURN_KEY_ID and TURN_KEY_API_TOKEN are set (as
    * secrets), else STUN only (lobby_rtc.ts falls back to it on any
-   * failure). The lobby only asks after a LOBBY_HOST or LOBBY_JOIN passes
-   * its limits, or for a live host's refresh, so a client can't mint
-   * credentials by connecting alone.
+   * failure). The lobby only asks after a LOBBY_HOST, LOBBY_JOIN or
+   * LOBBY_RENEW passes its limits, or for a live host's refresh, so a client
+   * can't mint credentials by connecting alone.
    * Those limits live in memory and start again when the object
    * hibernates, so the LOBBY_TURN_LIMIT binding also caps minting per IP;
    * past it, the client gets STUN only.

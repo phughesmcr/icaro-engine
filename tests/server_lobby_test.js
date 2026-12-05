@@ -1012,6 +1012,25 @@ Deno.test("serveLobbySocket keeps a host's and a joiner's sockets open and relay
   });
 });
 
+Deno.test("serveLobbySocket answers a browser room's LOBBY_RENEW and closes", async () => {
+  await captureConsoleLogAsync(async () => {
+    const host = lobbyClient("10.0.0.21");
+    host.send(0x04, { hostName: "Tab", maxPlayers: 4 });
+    await waitUntil(() => host.replies.length === 2, "host reply");
+
+    // This lobby gives STUN only, which never replaces TURN servers
+    const joiner = lobbyClient("10.0.0.22");
+    joiner.send(0x07, host.replies[0].body.id);
+    await waitUntil(
+      () => joiner.pair.client.readyState === WS_CLOSED,
+      "renewal",
+    );
+    assert.equal(joiner.replies[0].type, 0x82, "an error");
+    assert.match(String(joiner.replies[0].body), /No new ICE servers/);
+    host.pair.client.close();
+  });
+});
+
 Deno.test("pruneRtcSessions closes a silent host that another request dropped first", async () => {
   await captureConsoleLogAsync(async () => {
     const host = lobbyClient("10.9.0.1");

@@ -54,7 +54,7 @@
   // Secrets (wrangler secret put, never in this file): TURNSTILE_SITEKEY
   // and TURNSTILE_SECRET, and TURN_KEY_ID and TURN_KEY_API_TOKEN for TURN
   // credentials.
-  // Optional var: TURN_TTL_SECONDS.
+  // Optional var: TURN_TTL_SECONDS (3600 at most, the default).
   // Optional secret: BLOCKED_HOSTS, client IPs that may not host a room,
   // comma-separated (README.md, "Room names and blocked hosts").
 }

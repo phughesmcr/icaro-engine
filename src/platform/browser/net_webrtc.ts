@@ -25,6 +25,8 @@
 //   RTC_SetSignaller( {
 //     send( to, kind, data ),   // kind: 'offer' | 'answer' | 'candidate'
 //     iceServers(),             // optional: RTCIceServer[] or a Promise of one
+//     iceLifetimeMs(),          // optional: how long a joiner's last, or null
+//     renewIce( code ),         // optional: a Promise of a joiner's fresh ones
 //     join( code ),             // optional: before a joiner's offer; resolves
 //                               // to a session, or rejects (error.lobby: shown)
 //     leave( session )          // optional: the joiner's connect is over
@@ -34,6 +36,16 @@
 // signals to the joiner with from = that room code. The host addresses each
 // joiner by the id the lobby gives it. offer and answer data is
 // { type, sdp }; candidate data is an RTCIceCandidateInit.
+//
+// ICE restart: a connected joiner restarts ICE (RTCPeerConnection.restartIce)
+// when its connection is disconnected or fails, and after renewing TURN
+// credentials, before the old ones expire. The lobby socket is gone by then,
+// so the offer, answer and candidates cross the open reliable channel as
+// string messages (game packets are binary): { kind, id, data }. The channels,
+// the socket and queued reliable messages are untouched. It needs a path that
+// still carries data: on a dead one the offer never arrives and the
+// connection closes as before. Both ends say they can do this with
+// `restart: true` in the first offer and answer.
 //
 // Peers are untrusted: offers are ignored unless listening, handshaking peers
 // are capped, a peer that sends no hello in time is dropped, and channel
@@ -82,6 +94,10 @@ export type rtc_signal_kind_t = "offer" | "answer" | "candidate";
 export interface rtc_signaller_t {
   send(to: string, kind: rtc_signal_kind_t, data: unknown): void;
   iceServers?(): RTCIceServer[] | Promise<RTCIceServer[]>;
+  /** how long the servers iceServers() gives a joiner last; null: forever */
+  iceLifetimeMs?(): number | null;
+  /** a connected joiner's fresh ICE servers for room `code` */
+  renewIce?(code: string): Promise<RTCIceServer[]>;
   /** resolves to a session that leave() takes */
   join?(code: string): Promise<unknown>;
   leave?(session: unknown): void;
@@ -161,6 +177,18 @@ let RTC_PENDING_ACCEPT_TIMEOUT_MS = 30000;
 let RTC_CLOSE_FLUSH_MS = 1000;
 const RTC_CLOSE_POLL_MS = 20;
 
+// ICE restart. A joiner restarts if still disconnected after the first;
+// either end gives a failed connection the second to come back before closing
+// it, which also bounds the wait for a restart's answer. The host ignores
+// restarts closer together than the third, and a joiner whose renewal fails
+// tries again after the fourth.
+let RTC_ICE_DISCONNECT_MS = 3000;
+let RTC_ICE_RESTART_TIMEOUT_MS = 10000;
+let RTC_ICE_RESTART_MIN_MS = 2000;
+let RTC_ICE_RETRY_MS = 60000;
+// A joiner renews its TURN credentials this far through their life
+const RTC_ICE_RENEW_FRACTION = 0.5;
+
 // Host: peer connections that have offered but not yet sent a valid hello.
 // Each offer costs a peer connection, so a flood of them is refused.
 const RTC_MAX_HANDSHAKING = 8;
@@ -170,6 +198,9 @@ const RTC_MAX_HANDSHAKING = 8;
 const RTC_MAX_CANDIDATES = 64;
 const RTC_MAX_SDP_BYTES = 64 * 1024;
 const RTC_MAX_CANDIDATE_BYTES = 1024;
+// In-band signals: one's length, and how many per restart
+const RTC_MAX_CONTROL_LENGTH = RTC_MAX_SDP_BYTES + 1024;
+const RTC_MAX_CONTROLS = 2 * RTC_MAX_CANDIDATES;
 
 // Inbound queue. A data channel can't be paused, so a peer that stops reading
 // (a hidden tab) bounds each run of unreliable messages (coalesced on a guest,
@@ -260,6 +291,22 @@ class RTCConnection {
   declare pendingAcceptTimer: ReturnType<typeof setTimeout> | null;
   declare oversizedLogged: boolean;
   declare oversizedSendLogged: boolean;
+  /** the other end can restart ICE over the reliable channel */
+  declare restartPeer: boolean;
+  /** a restart is under way */
+  declare restartPending: boolean;
+  /** joiner: the latest restart offer's id */
+  declare restartId: number;
+  /** host: when it last took a restart offer */
+  declare restartAt: number;
+  /** in-band signals received since the last restart */
+  declare controlCount: number;
+  /** joiner: how long its TURN credentials last */
+  declare iceLifetimeMs: number | null;
+  declare restartTimer: ReturnType<typeof setTimeout> | null;
+  declare disconnectTimer: ReturnType<typeof setTimeout> | null;
+  declare failTimer: ReturnType<typeof setTimeout> | null;
+  declare renewTimer: ReturnType<typeof setTimeout> | null;
 
   constructor(role: "host" | "client", remoteId: string, address: string) {
     this.role = role; // 'host' or 'client'
@@ -303,12 +350,38 @@ class RTCConnection {
 
     this.oversizedLogged = false;
     this.oversizedSendLogged = false;
+
+    // ICE restart
+    this.restartPeer = false;
+    this.restartPending = false;
+    this.restartId = 0;
+    this.restartAt = -Infinity;
+    this.controlCount = 0;
+    this.iceLifetimeMs = null;
+    this.restartTimer = null;
+    this.disconnectTimer = null;
+    this.failTimer = null;
+    this.renewTimer = null;
   }
 }
 
 // Configuration
 export function RTC_SetTimeouts(
-  { connectMs, handshakeMs, hostHelloMs, pendingAcceptMs, closeFlushMs }: {
+  {
+    connectMs,
+    handshakeMs,
+    hostHelloMs,
+    pendingAcceptMs,
+    closeFlushMs,
+    iceDisconnectMs,
+    iceRestartMs,
+    iceRestartMinMs,
+    iceRetryMs,
+  }: {
+    iceDisconnectMs?: number;
+    iceRestartMs?: number;
+    iceRestartMinMs?: number;
+    iceRetryMs?: number;
     connectMs?: number;
     handshakeMs?: number;
     hostHelloMs?: number;
@@ -330,6 +403,18 @@ export function RTC_SetTimeouts(
   }
   if (closeFlushMs !== undefined && closeFlushMs > 0) {
     RTC_CLOSE_FLUSH_MS = closeFlushMs;
+  }
+  if (iceDisconnectMs !== undefined && iceDisconnectMs > 0) {
+    RTC_ICE_DISCONNECT_MS = iceDisconnectMs;
+  }
+  if (iceRestartMs !== undefined && iceRestartMs > 0) {
+    RTC_ICE_RESTART_TIMEOUT_MS = iceRestartMs;
+  }
+  if (iceRestartMinMs !== undefined && iceRestartMinMs > 0) {
+    RTC_ICE_RESTART_MIN_MS = iceRestartMinMs;
+  }
+  if (iceRetryMs !== undefined && iceRetryMs > 0) {
+    RTC_ICE_RETRY_MS = iceRetryMs;
   }
 }
 
@@ -593,22 +678,275 @@ function _RTC_CreatePeerConnection(
       event.candidate === null || event.candidate === undefined ||
       conn.closing === true
     ) return;
-    _RTC_Signal(
-      conn.remoteId,
-      "candidate",
-      _RTC_CandidateInit(event.candidate),
-    );
-  };
-
-  // 'disconnected' can recover by itself; only 'failed' and 'closed' end it
-  pc.onconnectionstatechange = () => {
-    const state = pc.connectionState;
-    if (state === "failed" || state === "closed") {
-      _RTC_OnTransportClosed(conn);
+    const init = _RTC_CandidateInit(event.candidate);
+    // After the handshake the joiner has left the lobby
+    if (conn.accepted === true && conn.restartPeer === true) {
+      _RTC_SendControl(conn, "candidate", conn.restartId, init);
+    } else {
+      _RTC_Signal(conn.remoteId, "candidate", init);
     }
   };
 
+  // 'disconnected' can recover by itself, and a restart may recover 'failed'
+  pc.onconnectionstatechange = () => {
+    const state = pc.connectionState;
+    if (state === "connected") _RTC_ClearRecovery(conn);
+    else if (state === "disconnected") _RTC_OnIceDisconnected(conn);
+    else if (state === "failed") _RTC_OnIceFailed(conn);
+    else if (state === "closed") _RTC_OnTransportClosed(conn);
+  };
+
   return pc;
+}
+
+function _RTC_CanRestart(conn: RTCConnection): boolean {
+  return conn.restartPeer === true && conn.connected === true &&
+    conn.closing !== true && conn.dead !== true &&
+    _RTC_ChannelOpen(conn.reliable);
+}
+
+function _RTC_ClearRecovery(conn: RTCConnection) {
+  if (conn.disconnectTimer !== null) {
+    clearTimeout(conn.disconnectTimer);
+    conn.disconnectTimer = null;
+  }
+  if (conn.failTimer !== null) {
+    clearTimeout(conn.failTimer);
+    conn.failTimer = null;
+  }
+}
+
+function _RTC_OnIceDisconnected(conn: RTCConnection) {
+  // Only the joiner offers, so the two ends never offer at once
+  if (conn.role !== "client" || conn.disconnectTimer !== null) return;
+  if (_RTC_CanRestart(conn) === false) return;
+  conn.disconnectTimer = setTimeout(() => {
+    conn.disconnectTimer = null;
+    if (conn.pc!.connectionState === "disconnected") _RTC_RestartIce(conn);
+  }, RTC_ICE_DISCONNECT_MS);
+}
+
+function _RTC_OnIceFailed(conn: RTCConnection) {
+  if (_RTC_CanRestart(conn) === false) {
+    _RTC_OnTransportClosed(conn);
+    return;
+  }
+  if (conn.failTimer === null) {
+    conn.failTimer = setTimeout(() => {
+      conn.failTimer = null;
+      _RTC_OnTransportClosed(conn);
+    }, RTC_ICE_RESTART_TIMEOUT_MS);
+  }
+  if (conn.role === "client") _RTC_RestartIce(conn);
+}
+
+// A signal over the reliable channel, outside the game's packet sequence
+function _RTC_SendControl(
+  conn: RTCConnection,
+  kind: rtc_signal_kind_t,
+  id: number,
+  data: unknown,
+) {
+  if (conn.closing === true || _RTC_ChannelOpen(conn.reliable) === false) {
+    return;
+  }
+  try {
+    conn.reliable!.send(JSON.stringify({ kind, id, data }));
+  } catch (error) {
+    Con_DPrintf(
+      "WebRTC: signal to " + conn.address + " failed: " +
+        (error as Error).message + "\n",
+    );
+  }
+}
+
+// New TURN credentials, for the next ICE restart. A STUN-only list (the
+// lobby's fallback) never replaces servers that may still work.
+function _RTC_SetIceServers(
+  pc: RTCPeerConnection,
+  iceServers: RTCIceServer[],
+): boolean {
+  if (_RTC_HasTurn(iceServers) === false) return false;
+  try {
+    pc.setConfiguration({ iceServers });
+    return true;
+  } catch (error) {
+    Con_DPrintf(
+      "WebRTC: setConfiguration failed: " + (error as Error).message + "\n",
+    );
+    return false;
+  }
+}
+
+function _RTC_HasTurn(iceServers: RTCIceServer[]): boolean {
+  return iceServers.some((server) => typeof server.username === "string");
+}
+
+// Joiner: offer an ICE restart. A restart still unanswered is left to run.
+async function _RTC_RestartIce(conn: RTCConnection) {
+  if (conn.restartPending === true || _RTC_CanRestart(conn) === false) return;
+  conn.restartPending = true;
+  const id = ++conn.restartId;
+  conn.candidateCount = 0;
+  conn.controlCount = 0;
+  conn.restartTimer = setTimeout(() => {
+    conn.restartTimer = null;
+    conn.restartPending = false;
+    // Renewed credentials may not be in use yet: try again soon
+    if (conn.iceLifetimeMs !== null) _RTC_ScheduleRenew(conn, RTC_ICE_RETRY_MS);
+  }, RTC_ICE_RESTART_TIMEOUT_MS);
+
+  // A connected client has its peer connection
+  const pc = conn.pc!;
+  const stale = () => conn.closing === true || conn.restartId !== id;
+  try {
+    Con_DPrintf("WebRTC: restarting ICE\n");
+    pc.restartIce();
+    const offer = await pc.createOffer();
+    if (stale() === true) return;
+    await pc.setLocalDescription(offer);
+    if (stale() === true) return;
+    _RTC_SendControl(conn, "offer", id, { type: offer.type, sdp: offer.sdp });
+  } catch (error) {
+    Con_DPrintf(
+      "WebRTC: ICE restart failed: " + (error as Error).message + "\n",
+    );
+  }
+}
+
+// Host: answer a joiner's restart with its newest ICE servers
+async function _RTC_AnswerRestart(
+  conn: RTCConnection,
+  id: number,
+  offer: rtc_description_t,
+) {
+  const now = performance.now();
+  if (
+    conn.restartPending === true ||
+    now - conn.restartAt < RTC_ICE_RESTART_MIN_MS
+  ) return;
+  conn.restartPending = true;
+  conn.restartAt = now;
+  conn.restartId = id;
+  conn.candidateCount = 0;
+  conn.controlCount = 0;
+
+  // An accepted host connection has its peer connection
+  const pc = conn.pc!;
+  const closed = () => conn.closing === true;
+  try {
+    const iceServers = await _RTC_IceServers();
+    if (closed() === true) return;
+    _RTC_SetIceServers(pc, iceServers);
+    // Candidates arriving meanwhile queue behind this in the browser
+    await pc.setRemoteDescription({ type: offer.type, sdp: offer.sdp });
+    const answer = await pc.createAnswer();
+    if (closed() === true) return;
+    await pc.setLocalDescription(answer);
+    _RTC_SendControl(conn, "answer", id, {
+      type: answer.type,
+      sdp: answer.sdp,
+    });
+  } catch (error) {
+    Con_DPrintf(
+      "WebRTC: ICE restart from " + conn.address + " failed: " +
+        (error as Error).message + "\n",
+    );
+  } finally {
+    conn.restartPending = false;
+  }
+}
+
+function _RTC_OnRestartAnswer(
+  conn: RTCConnection,
+  id: number,
+  answer: rtc_description_t,
+) {
+  if (conn.restartPending !== true || conn.restartId !== id) return;
+  // An accepted client connection has its peer connection
+  conn.pc!.setRemoteDescription({ type: answer.type, sdp: answer.sdp }).then(
+    () => {
+      if (conn.restartId !== id) return;
+      conn.restartPending = false;
+      if (conn.restartTimer !== null) {
+        clearTimeout(conn.restartTimer);
+        conn.restartTimer = null;
+      }
+    },
+    (error) => {
+      Con_DPrintf("WebRTC: bad restart answer: " + error.message + "\n");
+    },
+  );
+}
+
+// An in-band signal from the other end, which is untrusted
+function _RTC_OnControl(conn: RTCConnection, text: string) {
+  if (conn.closing === true || conn.dead === true) return;
+
+  let signal:
+    | { kind?: unknown; id?: unknown; data?: rtc_signal_data_t }
+    | null = null;
+  if (
+    text.length <= RTC_MAX_CONTROL_LENGTH &&
+    ++conn.controlCount <= RTC_MAX_CONTROLS
+  ) {
+    try {
+      signal = JSON.parse(text);
+    } catch { /* refused below */ }
+  }
+  if (
+    signal === null || typeof signal !== "object" ||
+    typeof signal.id !== "number"
+  ) {
+    _RTC_ProtocolError(conn, "bad signal");
+    return;
+  }
+
+  const data = signal.data ?? null;
+  if (signal.kind === "candidate") {
+    _RTC_AddCandidate(conn, data);
+  } else if (signal.kind === "offer" && conn.role === "host") {
+    if (_RTC_ValidDescription(data, "offer") === true) {
+      _RTC_AnswerRestart(conn, signal.id, data);
+    }
+  } else if (signal.kind === "answer" && conn.role === "client") {
+    if (_RTC_ValidDescription(data, "answer") === true) {
+      _RTC_OnRestartAnswer(conn, signal.id, data);
+    }
+  }
+}
+
+function _RTC_ScheduleRenew(conn: RTCConnection, ms: number) {
+  if (conn.renewTimer !== null) clearTimeout(conn.renewTimer);
+  conn.renewTimer = setTimeout(() => {
+    conn.renewTimer = null;
+    _RTC_RenewIce(conn);
+  }, ms);
+}
+
+// Joiner: fetch fresh TURN credentials and move onto them with an ICE restart,
+// so a relayed connection outlives the ones it started with
+async function _RTC_RenewIce(conn: RTCConnection) {
+  let iceServers: RTCIceServer[] = [];
+  try {
+    iceServers = await rtc_signaller!.renewIce!(conn.remoteId);
+  } catch (error) {
+    Con_DPrintf(
+      "WebRTC: no fresh ICE servers: " + (error as Error).message + "\n",
+    );
+  }
+  if (conn.closing === true || conn.dead === true) return;
+
+  // An accepted client connection has its peer connection and lifetime
+  if (
+    _RTC_SetIceServers(conn.pc!, iceServers) === false ||
+    conn.restartPending === true
+  ) {
+    _RTC_ScheduleRenew(conn, RTC_ICE_RETRY_MS);
+    return;
+  }
+  _RTC_ScheduleRenew(conn, conn.iceLifetimeMs! * RTC_ICE_RENEW_FRACTION);
+  _RTC_RestartIce(conn);
 }
 
 function _RTC_AttachChannel(conn: RTCConnection, channel: RTCDataChannel) {
@@ -666,6 +1004,7 @@ function _RTC_OnOffer(from: string, data: rtc_signal_data_t) {
   }
 
   const conn = new RTCConnection("host", from, "rtc:peer" + (rtc_nextPeer++));
+  conn.restartPeer = data.restart === true;
   rtc_peers.set(from, conn);
 
   conn.handshakeTimer = setTimeout(() => {
@@ -725,7 +1064,11 @@ async function _RTC_AnswerOffer(
   await pc.setLocalDescription(answer);
   if ((conn.closing as boolean) === true) return;
 
-  _RTC_Signal(conn.remoteId, "answer", { type: answer.type, sdp: answer.sdp });
+  _RTC_Signal(conn.remoteId, "answer", {
+    type: answer.type,
+    sdp: answer.sdp,
+    restart: true,
+  });
 }
 
 /**
@@ -734,6 +1077,10 @@ async function _RTC_AnswerOffer(
  */
 function _RTC_OnReliable(conn: RTCConnection, raw: unknown) {
   if (conn.accepted === true) {
+    if (typeof raw === "string" && conn.restartPeer === true) {
+      _RTC_OnControl(conn, raw);
+      return;
+    }
     _RTC_OnMessage(conn, raw, true);
     return;
   }
@@ -1005,6 +1352,8 @@ async function _RTC_ConnectAttempt(
   try {
     await attempt.wait(_RTC_LobbyJoin(attempt, code));
     const iceServers = await attempt.wait(_RTC_IceServers());
+    // Read now: the signaller forgets them once the connect is over
+    const lifetimeMs = rtc_signaller?.iceLifetimeMs?.() ?? null;
 
     if (rtc_client !== null) _RTC_FinishClose(rtc_client);
     rtc_client = conn;
@@ -1027,7 +1376,11 @@ async function _RTC_ConnectAttempt(
     const answered = new Promise<void>((resolve, reject) => {
       conn.answerWaiter = { resolve, reject, received: false };
     });
-    _RTC_Signal(code, "offer", { type: offer.type, sdp: offer.sdp });
+    _RTC_Signal(code, "offer", {
+      type: offer.type,
+      sdp: offer.sdp,
+      restart: true,
+    });
 
     await attempt.wait(answered);
     await attempt.wait(_RTC_WaitOpen(conn));
@@ -1087,6 +1440,17 @@ async function _RTC_ConnectAttempt(
     sock.driverdata = conn;
     rtc_connections.set(sock, conn);
 
+    // Renew TURN credentials before they expire. A joiner given STUN only (the
+    // lobby's fallback) renews too: the host's relay needs the restart.
+    if (
+      conn.restartPeer === true && lifetimeMs !== null &&
+      rtc_signaller !== null &&
+      typeof rtc_signaller.renewIce === "function"
+    ) {
+      conn.iceLifetimeMs = lifetimeMs;
+      _RTC_ScheduleRenew(conn, lifetimeMs * RTC_ICE_RENEW_FRACTION);
+    }
+
     // Connected: a later failure no longer returns to the Join menu
     M_ClearReturnOnError();
     return sock;
@@ -1144,6 +1508,7 @@ function _RTC_OnAnswer(conn: RTCConnection, data: rtc_signal_data_t) {
   }
   if (_RTC_ValidDescription(data, "answer") === false) return;
   waiter.received = true;
+  conn.restartPeer = data.restart === true;
 
   // The answer waiter is set after the peer connection is made
   conn.pc!.setRemoteDescription({ type: data.type, sdp: data.sdp }).then(() => {
@@ -1537,6 +1902,18 @@ function _RTC_ClearTimers(conn: RTCConnection) {
     clearTimeout(conn.closeTimer);
     conn.closeTimer = null;
   }
+
+  if (conn.restartTimer !== null) {
+    clearTimeout(conn.restartTimer);
+    conn.restartTimer = null;
+  }
+
+  if (conn.renewTimer !== null) {
+    clearTimeout(conn.renewTimer);
+    conn.renewTimer = null;
+  }
+
+  _RTC_ClearRecovery(conn);
 }
 
 /**

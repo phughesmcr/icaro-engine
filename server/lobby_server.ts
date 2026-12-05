@@ -24,6 +24,7 @@ import {
   LOBBY_JOIN,
   LOBBY_LIST,
   Lobby_ParseBlockedHosts,
+  LOBBY_RENEW,
   LOBBY_ROOMS,
   LOBBY_SIGNAL,
   LOBBY_VERIFY,
@@ -914,7 +915,8 @@ function closeWhenDrained(socket: WebSocket, code = 1000, reason = "") {
  */
 function isRtcRequest(type: number, data: Uint8Array): boolean {
   if (
-    type === LOBBY_HOST || type === LOBBY_SIGNAL || type === LOBBY_HEARTBEAT
+    type === LOBBY_HOST || type === LOBBY_SIGNAL ||
+    type === LOBBY_HEARTBEAT || type === LOBBY_RENEW
   ) return true;
   return type === LOBBY_JOIN &&
     RTC_ROOM_CODE_PATTERN.test(

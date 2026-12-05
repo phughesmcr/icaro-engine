@@ -14,6 +14,10 @@
 // remote ends see their channels close. send() throws, as browsers do, for a
 // message over MAX_MESSAGE_SIZE. FakeRTCPeerConnection.neverLink makes that
 // many of the next connections never open, as when ICE finds no path.
+// An ICE restart (restartIce, then an offer and answer) reconnects the same
+// pair with the same channels. fail() and disconnect() change one end's state
+// and leave the channels carrying; pathDown on a channel drops what it sends,
+// as a dead path does (SCTP would retransmit it; the fake does not).
 
 const DEFAULT_DELAY_MS = 1;
 
@@ -40,6 +44,7 @@ export class FakeRTCDataChannel {
     this.peer = null;
     this.sent = []; // every message passed to send(), as copies
     this.dropNext = 0; // drop this many of the next sends
+    this.pathDown = false; // drop every send while set
     this.extraDelayMs = 0; // added to each delivery while set
     this.sendError = null; // thrown by send() while set
     this.inFlight = new Set(); // deliveries not yet run, in send order
@@ -67,6 +72,7 @@ export class FakeRTCDataChannel {
       copy = bytes.buffer;
     }
 
+    if (this.pathDown === true) return;
     if (this.dropNext > 0) {
       this.dropNext--;
       return;
@@ -136,7 +142,23 @@ export class FakeRTCPeerConnection {
     this.remote = null;
     this.closed = false;
     this.delayMs = DEFAULT_DELAY_MS;
+    this.restarts = 0; // restartIce() calls
+    this.configurations = []; // setConfiguration() calls, in order
     FakeRTCPeerConnection.instances.push(this);
+  }
+
+  restartIce() {
+    this.restarts++;
+  }
+
+  setConfiguration(config) {
+    this.config = config;
+    this.configurations.push(config);
+  }
+
+  // A restarted pair's SDP differs, as its ICE credentials do
+  _generation() {
+    return this.restarts === 0 ? "" : "-r" + this.restarts;
   }
 
   createDataChannel(label, options = {}) {
@@ -146,7 +168,10 @@ export class FakeRTCPeerConnection {
   }
 
   createOffer() {
-    return Promise.resolve({ type: "offer", sdp: "v=0 fake-offer-" + this.id });
+    return Promise.resolve({
+      type: "offer",
+      sdp: "v=0 fake-offer-" + this.id + this._generation(),
+    });
   }
 
   createAnswer() {
@@ -157,7 +182,7 @@ export class FakeRTCPeerConnection {
     }
     return Promise.resolve({
       type: "answer",
-      sdp: "v=0 fake-answer-" + this.id,
+      sdp: "v=0 fake-answer-" + this.id + this.remoteDescription.sdp,
     });
   }
 
@@ -229,7 +254,16 @@ export class FakeRTCPeerConnection {
 
   // Test helper: the ICE transport fails
   fail() {
-    this.connectionState = "failed";
+    this._setState("failed");
+  }
+
+  // Test helper: consent checks stop getting answers
+  disconnect() {
+    this._setState("disconnected");
+  }
+
+  _setState(state) {
+    this.connectionState = state;
     if (this.onconnectionstatechange !== null) this.onconnectionstatechange();
   }
 }
@@ -239,6 +273,12 @@ FakeRTCPeerConnection.neverLink = 0;
 
 function _link(offerer, answerer) {
   if (offerer.closed === true || answerer.closed === true) return;
+  // An ICE restart: the same channels carry on
+  if (offerer.remote === answerer) {
+    offerer._setState("connected");
+    answerer._setState("connected");
+    return;
+  }
   offerer.remote = answerer;
   answerer.remote = offerer;
   offerer.connectionState = "connected";

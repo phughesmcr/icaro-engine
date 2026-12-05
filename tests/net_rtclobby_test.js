@@ -482,6 +482,43 @@ Deno.test("RTC lobby: a host's fresh ICE servers from a heartbeat go to joiners 
   }
 });
 
+Deno.test("RTC lobby: a joiner renews its TURN credentials through the lobby and restarts ICE", async () => {
+  let minted = 0;
+  const iceServers = (_ip, role) => [{
+    urls: ["turn:turn.example.test:3478"],
+    username: role + ++minted,
+    credential: "c",
+  }];
+  const { lobbyServer, teardown } = setup({ iceServers });
+  try {
+    lobbyServer.lobby.iceTtlSeconds = 1; // renews after half a second
+    const { sock, serverSock } = await hostAndJoin();
+    const guestPc = sock.driverdata.pc;
+    const hostPc = serverSock.driverdata.pc;
+    const first = guestPc.config.iceServers[0].username;
+    const sockets = lobbyServer.opened;
+
+    await waitFor(
+      () => guestPc.restarts === 1 && hostPc.configurations.length === 1,
+      2000,
+      "renewal and restart",
+    );
+    assertEqual(lobbyServer.opened, sockets + 1, "one lobby socket for it");
+    const fresh = guestPc.configurations[0].iceServers[0].username;
+    assert(fresh.startsWith("joiner") && fresh !== first, "fresh: " + fresh);
+    assertEqual(sock.driverdata.pc, guestPc, "same connection");
+    assertEqual(svCheckForNewClients().length, 0, "no new client");
+    await waitFor(
+      () => !roles(lobbyServer.lobby).includes(null),
+      1000,
+      "the renewal's socket closes",
+    );
+    rtc.RTC_Close(sock);
+  } finally {
+    await teardown();
+  }
+});
+
 Deno.test("RTC lobby: a lobby error ends the join and closes its socket", async () => {
   const { lobbyServer, teardown } = setup();
   try {
