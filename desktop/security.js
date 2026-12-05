@@ -140,7 +140,7 @@ export function Desktop_ValidateWebPreferences(prefs) {
 }
 
 // The Turnstile widget's script and iframe (src/turnstile.ts), as in the
-// client Worker's CSP (cloudflare/client/build.js CSP_SCRIPT_HOSTS and
+// client Worker's CSP (cloudflare/client/bundle.js CSP_SCRIPT_HOSTS and
 // CSP_FRAME_HOSTS); tests/desktop_test.js checks the two agree.
 const CSP_TURNSTILE_HOST = "https://challenges.cloudflare.com";
 

@@ -7,7 +7,7 @@ import {
   Client_NewNonce,
   Client_WithNonce,
 } from "../cloudflare/client/src/nonce.js";
-import { Client_Headers } from "../cloudflare/client/build.js";
+import { Client_Headers } from "../cloudflare/client/bundle.js";
 
 const CSP = "default-src 'self'; script-src 'self' 'sha256-abc='; " +
   "object-src 'none'";
