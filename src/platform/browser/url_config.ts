@@ -478,7 +478,7 @@ export function URLCfg_Game(gameArg: string | null): URLCfg_GameArg | null {
 
 /**
  * Not in Quake. The search string a page built for a fork's game directory
- * starts with (game: the name cloudflare/client/build.js Client_GamePage
+ * starts with (game: the name cloudflare/client/bundle.js Client_GamePage
  * writes into its <meta name="icaro-game">, null for none): search with
  * ?base=icaro&game=<game> added when it names neither a base nor a game, so a
  * bare visit, a ?map= or a ?room= link plays that game; null when search

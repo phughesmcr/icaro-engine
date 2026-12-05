@@ -257,7 +257,7 @@
       "description": "Build cloudflare/client/dist/. Run wrangler only from inside a Worker's folder. Skipped when its inputs are unchanged.",
       "command": "deno run --quiet --allow-read=. --allow-write=cloudflare/client/dist --allow-run=git,node cloudflare/client/build.js",
       "files": [
-        "cloudflare/client/build.js",
+        "cloudflare/client/*.js",
         "cloudflare/client/dist/index.html",
         "vite.config.ts",
         "desktop/paths.js",

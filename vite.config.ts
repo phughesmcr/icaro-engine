@@ -90,7 +90,7 @@ function icaroHtmlRestorePlugin(): Plugin {
  * links for the engine chunk and its static imports to the built index.html:
  * - the browser fetches them while it fetches the entry chunk, not after
  *   running it;
- * - cloudflare/client/build.js reads modulepreload links to fill sw.js's SHELL,
+ * - cloudflare/client/bundle.js reads modulepreload links to fill sw.js's SHELL,
  *   so the install step precaches the engine and offline play still works.
  */
 function icaroEnginePreloadPlugin(): Plugin {

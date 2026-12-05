@@ -1,42 +1,49 @@
-// The client Worker's build (cloudflare/client/build.js): what the allowlist
+// The client Worker's build (cloudflare/client/: build.js, policy.js,
+// game_ship.js, bundle.js): what the allowlist
 // takes, what the deny check refuses, and that everything the page loads by
 // name is on the allowlist, and that no pak is deployed but Icaro's own, built
 // from base/, and a fork's game directory's, checked. Vite itself isn't run
 // here (that needs --allow-run=node); what the build does around it is.
 
 import { assert, assertThrows } from "./support/assert.js";
+import { Client_BaseProducts } from "../cloudflare/client/build.js";
 import {
-  Client_Allowed,
-  Client_Art,
-  CLIENT_BASE_PAK,
-  Client_BasePak,
   CLIENT_BUNDLE,
-  Client_CheckDist,
-  Client_CommercialMatches,
-  Client_DenyReason,
-  Client_DistPath,
-  CLIENT_ENGINE_PAK,
-  Client_EnginePak,
-  CLIENT_FILES,
-  Client_GameDenyReason,
   Client_GamePage,
-  Client_GamePakPath,
-  Client_GamePaks,
   Client_Headers,
   Client_IndexAssets,
   Client_InlineScripts,
   Client_IsBundleInput,
   Client_IsViteAsset,
   CLIENT_PAK_TYPE,
-  Client_PakEntries,
-  CLIENT_PAKS,
-  Client_ReadGame,
   Client_ScriptHash,
-  Client_SelectFiles,
   Client_ServiceWorker,
   Client_SourceMap,
   Client_ViteArgs,
-} from "../cloudflare/client/build.js";
+  CLIENT_WORKER_ASSETS,
+  Client_WorkerAssets,
+} from "../cloudflare/client/bundle.js";
+import {
+  CLIENT_COMMERCIAL_DIRS,
+  Client_CommercialMatches,
+  Client_GameArg,
+  Client_GameDenyReason,
+  Client_GamePakPath,
+  Client_GamePaks,
+  Client_PakEntries,
+  Client_ReadGame,
+} from "../cloudflare/client/game_ship.js";
+import {
+  Client_Allowed,
+  CLIENT_BASE_PAK,
+  Client_CheckDist,
+  Client_DenyReason,
+  Client_DistPath,
+  CLIENT_ENGINE_PAK,
+  CLIENT_FILES,
+  CLIENT_PAKS,
+  Client_SelectFiles,
+} from "../cloudflare/client/policy.js";
 import { Base_Build, Base_Progs } from "../tools/base/build.js";
 import { EnginePak_Build } from "../tools/base/engine_pak.js";
 import {
@@ -278,10 +285,38 @@ Deno.test("client build: a game directory may not take a name of id's, commercia
   ) {
     assert(Client_GameDenyReason(game) !== null, `${game} was allowed`);
   }
-  // every reserved game directory, and every mission pack ?game= takes
-  for (const game of [...COM_RESERVED_GAMEDIRS, ...URLCFG_MISSION_PACKS]) {
+  // every reserved game directory, every mission pack ?game= takes, and
+  // every folder of commercial data
+  for (
+    const game of [
+      ...COM_RESERVED_GAMEDIRS,
+      ...URLCFG_MISSION_PACKS,
+      ...CLIENT_COMMERCIAL_DIRS,
+    ]
+  ) {
     assert(Client_GameDenyReason(game) !== null, `${game} was allowed`);
   }
+});
+
+Deno.test("client build: --game takes the name after it, and only that", () => {
+  assert(Client_GameArg([]) === null, "no --game");
+  assert(Client_GameArg(["--allow-dirty"]) === null, "no --game, a flag");
+  assert(Client_GameArg(["--game", "mygame"]) === "mygame", "--game mygame");
+  assert(
+    Client_GameArg(["other", "--allow-dirty", "--game", "mygame"]) ===
+      "mygame",
+    "a positional before --game",
+  );
+  assertThrows(
+    () => Client_GameArg(["--game"]),
+    /needs a game/,
+    "--game with no name",
+  );
+  assertThrows(
+    () => Client_GameArg(["--game", "--allow-dirty"]),
+    /needs a game/,
+    "--game followed by a flag",
+  );
 });
 
 Deno.test("client build: a game ships pak0.pak, pak1.pak, ... in order, and nothing else", () => {
@@ -545,6 +580,29 @@ Deno.test("client build: a game is read from the data folder, and id's data in i
     });
     dirs.push(zip);
     assert(/not a pak/.test(await readGameError(zip)), "a zip");
+
+    // a commercial pak that can't be read stops the build; a file in a
+    // commercial folder that isn't a pak at all is passed over
+    const truncated = id1.subarray(0, id1.byteLength - 100);
+    const broken = await dataDirOf({
+      "id1/pak0.pak": truncated,
+      "icaro/mygame/pak0.pak": game,
+    });
+    dirs.push(broken);
+    const error = await readGameError(broken);
+    assert(
+      error !== null && error.includes("can't read") &&
+        error.includes("id1/pak0.pak"),
+      `truncated id1 pak: ${error}`,
+    );
+    const notPak = await dataDirOf({
+      "id1/pak0.pak": id1,
+      "id1/readme.pak": new TextEncoder().encode("not a pak at all"),
+      "icaro/mygame/pak0.pak": game,
+    });
+    dirs.push(notPak);
+    const passed = await Client_ReadGame(notPak, "mygame", []);
+    assert(passed.compared === 1, `compared ${passed.compared}`);
   } finally {
     for (const dir of dirs) await Deno.remove(dir, { recursive: true });
   }
@@ -619,44 +677,40 @@ Deno.test("client build: a game's build names it in index.html, sw.js and _heade
   );
 });
 
-Deno.test("client build: the base pak is base-build's, from tracked sources only", async () => {
+Deno.test("client build: the base pak, engine pak and launcher's art are built from tracked sources only", async () => {
   const sources = Base_ReadSources(new URL("base", root).pathname);
   const tracked = [...sources.keys()].map((name) => "base/" + name);
-  const read = (path) => Deno.readFile(new URL(path, root));
-  const built = await Client_BasePak(
+  const reads = [];
+  const read = (path) => {
+    reads.push(path);
+    return Deno.readFile(new URL(path, root));
+  };
+  const built = await Client_BaseProducts(
     // dot files and files outside base/ are left out
     [...tracked, "base/.DS_Store", "src/core/pak.ts"],
     read,
   );
+  assert(reads.length === tracked.length, "base/ read once, tracked only");
+
   const expected = Base_Build(sources, Base_Progs(sources));
-  assert(built.byteLength === expected.byteLength, "size differs");
-  assert(built.every((b, i) => b === expected[i]), "bytes differ");
-});
-
-Deno.test("client build: the engine pak is built from tracked sources", async () => {
-  const sources = Base_ReadSources(new URL("base", root).pathname);
-  const built = await Client_EnginePak(
-    [...sources.keys()].map((name) => "base/" + name),
-    (path) => Deno.readFile(new URL(path, root)),
-  );
-  assert(built.join() === EnginePak_Build(sources).join(), "not the same pak");
-});
-
-Deno.test("client build: the launcher's art is built from tracked sources", async () => {
-  const sources = Base_ReadSources(new URL("base", root).pathname);
-  const built = await Client_Art(
-    [...sources.keys()].map((name) => "base/" + name),
-    (path) => Deno.readFile(new URL(path, root)),
-  );
+  assert(built.pak.byteLength === expected.byteLength, "size differs");
+  assert(built.pak.every((b, i) => b === expected[i]), "bytes differ");
   assert(
-    built.map(([path]) => path).join() === LauncherArt_Paths().join(),
+    built.enginePak.join() === EnginePak_Build(sources).join(),
+    "not the same engine pak",
+  );
+
+  assert(
+    built.art.map(([path]) => path).join() === LauncherArt_Paths().join(),
     "not every file",
   );
-  for (const [path, bytes] of built.slice(0, 2)) {
+  for (const [path, bytes] of built.art.slice(0, 2)) {
     assert(bytes.join() === LauncherArt_Build(path, sources).join(), path);
   }
   // and the deny check lets each into dist/
-  for (const [path] of built) assert(Client_DenyReason(path) === null, path);
+  for (const [path] of built.art) {
+    assert(Client_DenyReason(path) === null, path);
+  }
 });
 
 Deno.test("client build: _headers hashes inline scripts and sets immutable caching for /assets/*", async () => {
@@ -846,6 +900,30 @@ Deno.test("client build: source map names repository paths, selected ones only",
       /the bundle holds a file the build didn't select/,
       source + " passed",
     );
+  }
+});
+
+Deno.test("client build: every Worker and worklet is precached, and a missing one fails", () => {
+  const all = [
+    "assets/index-abc.js",
+    "assets/host_tick_worker-a1.js",
+    "assets/host_tick_worker-a1.js.map",
+    "assets/bgm_tracker_worklet-b2.js",
+    "assets/snd_waterfx_worklet-c3.js",
+  ];
+  const found = Client_WorkerAssets(all);
+  assert(
+    found.missing.length === 0 &&
+      found.assets.join() ===
+        "assets/host_tick_worker-a1.js,assets/bgm_tracker_worklet-b2.js," +
+          "assets/snd_waterfx_worklet-c3.js",
+    JSON.stringify(found),
+  );
+  for (const name of CLIENT_WORKER_ASSETS) {
+    const without = Client_WorkerAssets(
+      all.filter((path) => path.includes(name) === false),
+    );
+    assert(without.missing.join() === name, `${name}: ${without.missing}`);
   }
 });
 
