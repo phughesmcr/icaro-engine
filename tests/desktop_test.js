@@ -5,14 +5,13 @@
 
 import { assert } from "./support/assert.js";
 import { Desktop_ParseArgs } from "../desktop/args.js";
+import { Desktop_CandidateEntries, Desktop_Handler } from "../desktop/files.js";
 import {
-  Desktop_Candidates,
-  Desktop_Handler,
   Desktop_IsAllowedGameFile,
-  Desktop_ParseHeaders,
+  Desktop_IsPathWithinRoot,
   Desktop_ParseRange,
   Desktop_SafePath,
-} from "../desktop/files.js";
+} from "../desktop/paths.js";
 import {
   Desktop_BuildCSP,
   Desktop_BuildWebPreferences,
@@ -23,7 +22,6 @@ import {
   Desktop_SecurityHeaders,
   Desktop_StripDangerousSwitches,
   Desktop_ValidateRequest,
-  Desktop_ValidateWebPreferences,
 } from "../desktop/security.js";
 import {
   Desktop_CreateStore,
@@ -36,7 +34,7 @@ import {
   Desktop_ExposeBridge,
   DESKTOP_IPC_CHANNELS,
 } from "../desktop/preload.js";
-import { Desktop_StartHost } from "../desktop/host.js";
+import { DESKTOP_PRELOAD_PATH, Desktop_StartHost } from "../desktop/host.js";
 
 function assertEquals(actual, expected, what) {
   const a = JSON.stringify(actual);
@@ -132,33 +130,26 @@ Deno.test("desktop args: -basedir defaults base to id1 unless -base overrides", 
 
 // desktop/security.js
 
+/** The whole BrowserWindow webPreferences policy, every key pinned. */
+const DESKTOP_WEB_PREFERENCES = {
+  preload: "/app/desktop/preload.cjs",
+  contextIsolation: true,
+  sandbox: true,
+  nodeIntegration: false,
+  nodeIntegrationInWorker: false,
+  nodeIntegrationInSubFrames: false,
+  webSecurity: true,
+  allowRunningInsecureContent: false,
+  webviewTag: false,
+  enableRemoteModule: false,
+  spellcheck: false,
+};
+
 Deno.test("desktop security: webPreferences enforce sandbox, contextIsolation, and no nodeIntegration", () => {
   const prefs = Desktop_BuildWebPreferences("/app/desktop/preload.cjs");
-  assertEquals(prefs.contextIsolation, true, "contextIsolation");
-  assertEquals(prefs.sandbox, true, "sandbox");
-  assertEquals(prefs.nodeIntegration, false, "nodeIntegration");
-  assertEquals(prefs.nodeIntegrationInWorker, false, "nodeIntegrationInWorker");
-  assertEquals(prefs.webSecurity, true, "webSecurity");
-  assertEquals(
-    prefs.allowRunningInsecureContent,
-    false,
-    "allowRunningInsecureContent",
-  );
-  assertEquals(prefs.webviewTag, false, "webviewTag");
-  assertEquals(Desktop_ValidateWebPreferences(prefs), true, "valid");
-
-  for (
-    const bad of [
-      { ...prefs, contextIsolation: false },
-      { ...prefs, sandbox: false },
-      { ...prefs, nodeIntegration: true },
-      { ...prefs, webSecurity: false },
-      { ...prefs, allowRunningInsecureContent: true },
-      { ...prefs, webviewTag: true },
-    ]
-  ) {
-    assertThrows(() => Desktop_ValidateWebPreferences(bad), "weak prefs");
-  }
+  assertEquals(prefs, DESKTOP_WEB_PREFERENCES, "exact policy");
+  assert(Object.isFrozen(prefs), "frozen");
+  assertThrows(() => Desktop_BuildWebPreferences(""), "preload required");
 });
 
 Deno.test("desktop security: strips dangerous Chromium switches", () => {
@@ -187,7 +178,7 @@ Deno.test("desktop security: strips dangerous Chromium switches", () => {
 });
 
 Deno.test("desktop CSP allows the same script and frame hosts as the client Worker", async () => {
-  const { Client_Headers } = await import("../cloudflare/client/build.js");
+  const { Client_Headers } = await import("../cloudflare/client/bundle.js");
   const headers = await Client_Headers("<html></html>");
   const clientCsp = headers.split("\n").find((l) =>
     l.trim().startsWith("Content-Security-Policy:")
@@ -328,6 +319,8 @@ Deno.test("desktop files: candidates and extension allowlist", () => {
   assert(!Desktop_IsAllowedGameFile("id_rsa"), "id_rsa denied");
   assert(!Desktop_IsAllowedGameFile("cert.pem"), "pem denied");
 
+  const Desktop_Candidates = (path, roots) =>
+    Desktop_CandidateEntries(path, roots).map((e) => e.filePath);
   const roots = { dist: "/d/", basedir: "/q", lqMirror: null };
   assertEquals(
     Desktop_Candidates("static/pak0.pak", roots),
@@ -360,7 +353,7 @@ Deno.test("desktop files: candidates and extension allowlist", () => {
   assertEquals(Desktop_Candidates(prefix + "a/b.zip", lqRoots), [], "nested");
 });
 
-Deno.test("desktop files: ranges and _headers parser", () => {
+Deno.test("desktop files: byte ranges", () => {
   assertEquals(Desktop_ParseRange(null, 10), null, "none");
   assertEquals(Desktop_ParseRange("bytes=2-4", 10), { start: 2, end: 4 }, "a");
   assertEquals(Desktop_ParseRange("bytes=8-", 10), { start: 8, end: 9 }, "b");
@@ -368,13 +361,14 @@ Deno.test("desktop files: ranges and _headers parser", () => {
   assertEquals(Desktop_ParseRange("bytes=0-99", 10), { start: 0, end: 9 }, "d");
   assertEquals(Desktop_ParseRange("bytes=10-", 10), false, "past the end");
   assertEquals(Desktop_ParseRange("bytes=0-1,3-4", 10), null, "two ranges");
+});
 
-  const text = "# c\n/*\n  X-A: 1\n  CSP: a: b\n/x.js\n  X-B: 2\n";
-  assertEquals(
-    Desktop_ParseHeaders(text),
-    [["X-A", "1"], ["CSP", "a: b"]],
-    "headers",
-  );
+Deno.test("desktop paths: containment needs a separator after the root", () => {
+  assert(Desktop_IsPathWithinRoot("/q/id1/pak0.pak", "/q"), "inside");
+  assert(Desktop_IsPathWithinRoot("/q/a", "/q/"), "root with slash");
+  assert(Desktop_IsPathWithinRoot("/q", "/q"), "the root itself");
+  assert(!Desktop_IsPathWithinRoot("/qq/a", "/q"), "sibling prefix");
+  assert(!Desktop_IsPathWithinRoot("/etc/passwd", "/q"), "outside");
 });
 
 Deno.test("desktop files: handler enforces host, token, ranges, and blocks symlink escapes", async () => {
@@ -492,7 +486,7 @@ Deno.test("desktop store: atomic settings.json & userdata persistence and traver
       fileThere = false;
     }
     assertEquals(fileThere, false, "settings.json waits for the write timer");
-    await store.flushSettings();
+    store.flushSettings();
 
     const pakBytes = new Uint8Array([0x50, 0x41, 0x43, 0x4b, 1, 2, 3, 4]);
     await store.put("static/pak0.pak", pakBytes);
@@ -533,12 +527,12 @@ Deno.test("desktop store: atomic settings.json & userdata persistence and traver
       { quake_cvar_fov: "110" },
       "setting removed",
     );
-    // the quit path writes synchronously
-    reloaded.flushSettingsSync();
+    // the quit path writes before returning
+    reloaded.flushSettings();
     assertEquals(
       JSON.parse(await Deno.readTextFile(reloaded.settingsPath)),
       { quake_cvar_fov: "110" },
-      "removal written by flushSettingsSync",
+      "removal written by flushSettings",
     );
     await reloaded.remove("demos/run1.dem");
     assertEquals(await reloaded.get("demos/run1.dem"), null, "demo removed");
@@ -581,6 +575,44 @@ Deno.test("desktop store: atomic settings.json & userdata persistence and traver
   }
 });
 
+Deno.test("desktop store: the write timer writes the latest settings", async () => {
+  const dataDir = await Deno.makeTempDir();
+  try {
+    const store = Desktop_CreateStore(dataDir, 5);
+    await store.loadSettings();
+    store.setSetting("a", "1");
+    store.setSetting("a", "2");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assertEquals(
+      JSON.parse(await Deno.readTextFile(store.settingsPath)),
+      { a: "2" },
+      "timer wrote the newest value",
+    );
+  } finally {
+    await Deno.remove(dataDir, { recursive: true });
+  }
+});
+
+Deno.test("desktop store: a failed settings write is retried by the next flush", async () => {
+  const dataDir = await Deno.makeTempDir();
+  try {
+    const store = Desktop_CreateStore(dataDir);
+    await store.loadSettings();
+    store.setSetting("a", "1");
+    await Deno.remove(dataDir, { recursive: true });
+    assertThrows(() => store.flushSettings(), "write into a missing folder");
+    await Deno.mkdir(dataDir);
+    store.flushSettings();
+    assertEquals(
+      JSON.parse(await Deno.readTextFile(store.settingsPath)),
+      { a: "1" },
+      "still dirty after the failure, written by the next flush",
+    );
+  } finally {
+    await Deno.remove(dataDir, { recursive: true });
+  }
+});
+
 // desktop/preload.js & desktop/preload.cjs
 
 Deno.test("desktop preload: exposes only the frozen IPC methods and preload.cjs matches", async () => {
@@ -613,30 +645,42 @@ Deno.test("desktop preload: exposes only the frozen IPC methods and preload.cjs 
   );
   assert(Object.isFrozen(bridge), "bridge is frozen");
 
-  await bridge.getBootConfig();
-  await bridge.settingsSet("k", "v");
-  await bridge.settingsRemove("k");
-  await bridge.storeList();
-  await bridge.storeGet("static/pak0.pak");
-  await bridge.storePut("static/pak0.pak", new Uint8Array([1, 2]));
-  await bridge.storeRemove("static/pak0.pak");
-  await assertRejects(
-    () => bridge.storePut("static/pak0.pak", "not-bytes"),
-    "storePut rejects strings",
-  );
-
+  // Every method, with keys and values that need String() and both byte
+  // types; the log is each invoke's channel and arguments.
+  const exercise = async (api, log) => {
+    await api.getBootConfig();
+    await api.settingsSet(7, 1.5);
+    await api.settingsRemove(7);
+    await api.storeList();
+    await api.storeGet(8);
+    await api.storePut(9, new Uint8Array([1, 2]));
+    await api.storePut("static/b.dat", new Uint8Array([3, 4]).buffer);
+    await api.storeRemove(10);
+    await assertRejects(
+      () => api.storePut("static/pak0.pak", "not-bytes"),
+      "storePut rejects strings",
+    );
+    return log.map((call) =>
+      call.map((arg) =>
+        arg instanceof Uint8Array ? { u8: Array.from(arg) } : [typeof arg, arg]
+      )
+    );
+  };
+  const esmLog = await exercise(bridge, invoked);
+  const C = DESKTOP_IPC_CHANNELS;
   assertEquals(
-    invoked.map((x) => x[0]),
+    esmLog,
     [
-      DESKTOP_IPC_CHANNELS.bootConfig,
-      DESKTOP_IPC_CHANNELS.settingsSet,
-      DESKTOP_IPC_CHANNELS.settingsRemove,
-      DESKTOP_IPC_CHANNELS.storeList,
-      DESKTOP_IPC_CHANNELS.storeGet,
-      DESKTOP_IPC_CHANNELS.storePut,
-      DESKTOP_IPC_CHANNELS.storeRemove,
+      [["string", C.bootConfig]],
+      [["string", C.settingsSet], ["string", "7"], ["string", "1.5"]],
+      [["string", C.settingsRemove], ["string", "7"]],
+      [["string", C.storeList]],
+      [["string", C.storeGet], ["string", "8"]],
+      [["string", C.storePut], ["string", "9"], { u8: [1, 2] }],
+      [["string", C.storePut], ["string", "static/b.dat"], { u8: [3, 4] }],
+      [["string", C.storeRemove], ["string", "10"]],
     ],
-    "channels match",
+    "ESM bridge invokes",
   );
 
   // Verify desktop/preload.cjs mirrors desktop/preload.js identically
@@ -669,15 +713,60 @@ Deno.test("desktop preload: exposes only the frozen IPC methods and preload.cjs 
     [...DESKTOP_BRIDGE_METHODS].sort(),
     "cjs exposes exactly the same methods",
   );
-  await cjsExposed.getBootConfig();
   assertEquals(
-    cjsInvoked[0][0],
-    DESKTOP_IPC_CHANNELS.bootConfig,
-    "cjs channel matches",
+    await exercise(cjsExposed, cjsInvoked),
+    esmLog,
+    "cjs invokes the same channels with the same arguments",
   );
 });
 
 // desktop/host.js end-to-end with injected Electron primitives
+
+Deno.test("desktop host: a window without the popup or navigation hook fails to start", async () => {
+  const dataDir = await Deno.makeTempDir();
+  const fullContents = () => ({
+    session: { webRequest: { onBeforeSendHeaders() {} } },
+    on() {},
+    setWindowOpenHandler() {},
+  });
+  try {
+    for (const missing of ["on", "setWindowOpenHandler"]) {
+      let loaded = false;
+      await assertRejects(
+        () =>
+          Desktop_StartHost({
+            argv: [],
+            distDir: dataDir,
+            dataDir,
+            electron: {
+              ipcMain: { handle() {}, removeHandler() {} },
+              BrowserWindow: class {
+                constructor() {
+                  this.webContents = fullContents();
+                  delete this.webContents[missing];
+                }
+                on() {}
+                loadURL() {
+                  loaded = true;
+                  return Promise.resolve();
+                }
+              },
+            },
+            createServer: () =>
+              Promise.resolve({
+                host: "127.0.0.1:41337",
+                url: "http://127.0.0.1:41337/",
+                close: () => Promise.resolve(),
+              }),
+          }),
+        "no webContents." + missing,
+      );
+      assertEquals(loaded, false, "page not loaded without " + missing);
+    }
+  } finally {
+    await Deno.remove(dataDir, { recursive: true });
+  }
+});
 
 Deno.test("desktop host: boots loopback server, validates webPreferences, and enforces IPC origin", async () => {
   const distDir = await Deno.makeTempDir();
@@ -749,8 +838,8 @@ Deno.test("desktop host: boots loopback server, validates webPreferences, and en
 
     assert(loadedUrl === host.url, "window loaded loopback URL");
     assertEquals(
-      Desktop_ValidateWebPreferences(createdOpts.webPreferences),
-      true,
+      createdOpts.webPreferences,
+      { ...DESKTOP_WEB_PREFERENCES, preload: DESKTOP_PRELOAD_PATH },
       "hardened webPreferences used",
     );
     assert(beforeSendHook !== null, "token injector registered");
@@ -790,7 +879,7 @@ Deno.test("desktop host: boots loopback server, validates webPreferences, and en
     );
 
     // settings.json is written on a timer, or by shutdown / quit
-    await host.store.flushSettings();
+    host.store.flushSettings();
     const onDisk = JSON.parse(
       await Deno.readTextFile(dataDir + "/settings.json"),
     );

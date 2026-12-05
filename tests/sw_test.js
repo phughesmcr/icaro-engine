@@ -5,7 +5,7 @@
 
 import { MUSIC_HANDLERS } from "../src/platform/browser/cd_audio.ts";
 import { PAK_BASE_URL, PAK_ENGINE_URL } from "../src/platform/pak_prefetch.ts";
-import { Client_ServiceWorker } from "../cloudflare/client/build.js";
+import { Client_ServiceWorker } from "../cloudflare/client/bundle.js";
 
 const SW_SOURCE = await Deno.readTextFile(
   new URL("../web/sw.js", import.meta.url),

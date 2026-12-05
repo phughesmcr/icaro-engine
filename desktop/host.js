@@ -13,7 +13,6 @@ import {
   Desktop_IsAllowedNavigation,
   Desktop_SecurityHeaders,
   Desktop_StripDangerousSwitches,
-  Desktop_ValidateWebPreferences,
 } from "./security.js";
 import { Desktop_CreateStore } from "./store.js";
 
@@ -140,7 +139,6 @@ export async function Desktop_StartHost({
 
   const allowedOrigin = new URL(server.url).origin;
   const webPreferences = Desktop_BuildWebPreferences(preloadPath);
-  Desktop_ValidateWebPreferences(webPreferences);
 
   const bootConfig = {
     argv: parsed.argv,
@@ -166,47 +164,41 @@ export async function Desktop_StartHost({
     webPreferences,
   });
 
+  // The window's security hooks are installed unconditionally: an Electron
+  // without one of these methods throws here rather than loading the page
+  // without that policy.
   // Attach the per-launch token strictly to requests for our loopback origin.
-  const webRequest = win.webContents?.session?.webRequest;
-  if (
-    webRequest != null && typeof webRequest.onBeforeSendHeaders === "function"
-  ) {
-    webRequest.onBeforeSendHeaders(
-      { urls: [allowedOrigin + "/*"] },
-      (details, callback) => {
-        const requestHeaders = {
-          ...(details.requestHeaders ?? {}),
-          "X-Icaro-Token": token,
-        };
-        callback({ requestHeaders });
-      },
-    );
-  }
+  win.webContents.session.webRequest.onBeforeSendHeaders(
+    { urls: [allowedOrigin + "/*"] },
+    (details, callback) => {
+      const requestHeaders = {
+        ...(details.requestHeaders ?? {}),
+        "X-Icaro-Token": token,
+      };
+      callback({ requestHeaders });
+    },
+  );
 
   // Block navigation away from the local loopback origin and deny popups.
-  if (typeof win.webContents?.on === "function") {
-    win.webContents.on("will-navigate", (event, targetUrl) => {
-      if (Desktop_IsAllowedNavigation(targetUrl, allowedOrigin) === false) {
-        event.preventDefault();
-      }
-    });
-  }
-  if (typeof win.webContents?.setWindowOpenHandler === "function") {
-    win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
-  }
+  win.webContents.on("will-navigate", (event, targetUrl) => {
+    if (Desktop_IsAllowedNavigation(targetUrl, allowedOrigin) === false) {
+      event.preventDefault();
+    }
+  });
+  win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
 
   const shutdown = async () => {
     unregisterIpc();
-    await store.flushSettings();
+    store.flushSettings();
     await server.close();
   };
 
-  if (typeof win.on === "function") {
-    win.on("closed", () => {
-      win = null;
-      shutdown().catch(() => {});
+  win.on("closed", () => {
+    win = null;
+    shutdown().catch((e) => {
+      console.warn("Desktop shutdown failed: " + e.message);
     });
-  }
+  });
 
   await win.loadURL(server.url);
   return { win, url: server.url, host: server.host, token, store, shutdown };

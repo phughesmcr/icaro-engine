@@ -200,6 +200,28 @@ Deno.test("Cloudflare lobby: host, join and relay survive hibernation", async ()
   assertEqual(second.lobby.hasRoom(room.id), false, "room gone");
 });
 
+Deno.test("Cloudflare lobby: on waking, a socket that can't be restored is closed", async () => {
+  const ctx = fakeCtx();
+  const clock = { t: 0 };
+  const first = new LobbyCore(ctx, {}, { now: () => clock.t });
+  const kept = await connect(first, "10.0.0.1");
+
+  // no attachment, no record, a record without an ip
+  const bare = new FakeHibernatableSocket();
+  const noRecord = new FakeHibernatableSocket();
+  noRecord.serializeAttachment({ sid: "s-none" });
+  const noIp = new FakeHibernatableSocket();
+  noIp.serializeAttachment({ sid: "s-noip", record: { role: "host" } });
+  ctx.sockets.push(bare, noRecord, noIp);
+
+  const second = new LobbyCore(ctx, {}, { now: () => clock.t });
+  assertEqual(bare.closed?.code, 1011, "no attachment");
+  assertEqual(noRecord.closed?.code, 1011, "no record");
+  assertEqual(noIp.closed?.code, 1011, "no ip");
+  assertEqual(kept.closed, null, "a restored socket stays open");
+  assertEqual(second.sockets.size, 1, "only it is tracked");
+});
+
 Deno.test("Cloudflare lobby: the alarm drops silent hosts and stops once no socket is open", async () => {
   const ctx = fakeCtx();
   const clock = { t: 0 };

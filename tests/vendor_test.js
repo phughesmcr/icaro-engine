@@ -4,7 +4,7 @@ import { assert } from "./support/assert.js";
 import {
   Client_Allowed,
   Client_DenyReason,
-} from "../cloudflare/client/build.js";
+} from "../cloudflare/client/policy.js";
 
 const root = new URL("../", import.meta.url);
 const vendor = new URL("web/static/vendor/", root);

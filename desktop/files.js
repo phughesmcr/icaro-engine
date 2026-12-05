@@ -7,17 +7,15 @@
 
 import { open, realpath } from "node:fs/promises";
 import { createServer } from "node:http";
-import { sep } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import {
+  Desktop_IsAllowedGameFile,
+  Desktop_IsPathWithinRoot,
+  Desktop_ParseRange,
+  Desktop_SafePath,
+} from "./paths.js";
 import { Desktop_ValidateRequest } from "./security.js";
-
-/** A Quake folder serves only these extensions, whatever folder -basedir names. */
-const GAME_FILE = new RegExp(
-  "\\.(pak|bsp|lit|vis|ent|mdl|spr|wav|ogg|mp3|dat|cfg|rc|lmp|wad|tga|png|" +
-    "jpg|loc|way|nav|txt|json|dem|mod|s3m|xm|it|umx)$",
-  "i",
-);
 
 const CONTENT_TYPES = {
   html: "text/html; charset=utf-8",
@@ -44,34 +42,6 @@ const LQ_PREFIX = "static/librequake/v0.09-beta/";
 const LQ_RELEASE_URL =
   "https://github.com/lavenderdotpet/LibreQuake/releases/download/v0.09-beta/";
 const LQ_RELEASE_FILES = new Set(["full.zip", "lite.zip"]);
-
-/** Whether a relative path under static/ has an allowed Quake game extension. */
-export function Desktop_IsAllowedGameFile(relPath) {
-  return GAME_FILE.test(relPath);
-}
-
-/**
- * A request path as a relative file path, or null when it could leave the
- * folder it is joined to: no empty, dot or dot-dot segment, backslash, colon
- * or NUL, before or after percent-decoding.
- */
-export function Desktop_SafePath(pathname) {
-  let path;
-  try {
-    path = decodeURIComponent(pathname);
-  } catch {
-    return null;
-  }
-  if (path === "/") return "index.html";
-  if (path.startsWith("/") === false) return null;
-  const parts = path.slice(1).split("/");
-  for (const part of parts) {
-    if (part === "" || part.startsWith(".") || /[\\:\0]/.test(part)) {
-      return null;
-    }
-  }
-  return parts.join("/");
-}
 
 const joinPath = (dir, rel) => dir.replace(/[\\/]+$/, "") + "/" + rel;
 
@@ -122,7 +92,7 @@ async function fetchRelease(url, request, headers, releaseFetch) {
 export function Desktop_CandidateEntries(path, roots) {
   const dist = roots.dist;
   const basedir = roots.basedir ?? null;
-  const lqMirror = roots.lqMirror ?? roots.lqmirror ?? null;
+  const lqMirror = roots.lqMirror ?? null;
 
   if (lqMirror !== null && path.startsWith(LQ_PREFIX)) {
     const name = path.slice(LQ_PREFIX.length);
@@ -144,58 +114,6 @@ export function Desktop_CandidateEntries(path, roots) {
     { filePath: joinPath(basedir, rest), rootDir: basedir },
     { filePath: joinPath(basedir, "id1/" + rest), rootDir: basedir },
   ];
-}
-
-/** The file paths that could answer path, first match wins. */
-export function Desktop_Candidates(path, roots) {
-  return Desktop_CandidateEntries(path, roots).map((e) => e.filePath);
-}
-
-/**
- * One byte range of a file of size bytes: { start, end } (inclusive), null to
- * send the whole file (no header, or one this doesn't read), or false when the
- * range starts past the end.
- */
-export function Desktop_ParseRange(header, size) {
-  if (header === null) return null;
-  const m = /^bytes=(\d*)-(\d*)$/.exec(header);
-  if (m === null || (m[1] === "" && m[2] === "")) return null;
-  let start;
-  let end = size - 1;
-  if (m[1] === "") {
-    start = Math.max(0, size - Number(m[2]));
-  } else {
-    start = Number(m[1]);
-    if (m[2] !== "") end = Math.min(end, Number(m[2]));
-  }
-  return start >= size || start > end ? false : { start, end };
-}
-
-/** The "/*" headers of a _headers file (cloudflare/client/build.js). */
-export function Desktop_ParseHeaders(text) {
-  const headers = [];
-  let all = false;
-  for (const line of text.split("\n")) {
-    if (line.startsWith("#") || line.trim() === "") continue;
-    if (line.startsWith(" ") === false) {
-      all = line.trim() === "/*";
-      continue;
-    }
-    const colon = line.indexOf(":");
-    if (all && colon > 0) {
-      headers.push([
-        line.slice(0, colon).trim(),
-        line.slice(colon + 1).trim(),
-      ]);
-    }
-  }
-  return headers;
-}
-
-/** Whether realFile is strictly contained inside realRoot. */
-export function Desktop_IsPathWithinRoot(realFile, realRoot) {
-  const prefix = realRoot.endsWith(sep) ? realRoot : realRoot + sep;
-  return realFile === realRoot || realFile.startsWith(prefix);
 }
 
 async function openContainedFile(filePath, rootDir) {
@@ -299,7 +217,7 @@ export function Desktop_Handler(
       return new Response("Not found\n", { status: 404 });
     }
 
-    const mirror = roots.lqMirror ?? roots.lqmirror ?? null;
+    const mirror = roots.lqMirror ?? null;
     const releaseURL = mirror === null ? Desktop_ReleaseURL(path) : null;
     if (releaseURL !== null && releaseFetch !== null) {
       return await fetchRelease(releaseURL, request, headers, releaseFetch);
