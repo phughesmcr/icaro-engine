@@ -7,6 +7,7 @@ const {
   configIsRogue,
   createConfig,
   gameArgv,
+  Room_RegisterRuleCvars,
   parseArgs,
   gameDirectories,
   configError,
@@ -331,33 +332,43 @@ Deno.test("room options are parsed as clamped integers and applied as cvars befo
     "rogue teamplay modes",
   );
 
-  const savedDeathmatch = [host.deathmatch.value, host.deathmatch.string];
   const saved = names.map((
     n,
   ) => [n, cvar.Cvar_FindVar(n) === null ? null : cvar.Cvar_VariableString(n)]);
   try {
-    applyGameOptions({});
-    assertEqual(
-      host.deathmatch.value,
-      savedDeathmatch[0],
-      "no options: deathmatch untouched",
-    );
-
     applyGameOptions(config.gameOptions);
     assertEqual(host.coop.value, 1, "coop");
     assertEqual(host.teamplay.value, 2, "teamplay");
     assertEqual(host.skill.value, 2, "skill");
     assertEqual(host.fraglimit.value, 40, "fraglimit");
     assertEqual(host.timelimit.value, 0, "timelimit untouched");
-    assertEqual(host.deathmatch.value, 0, "coop clears deathmatch");
   } finally {
     // registration can't be undone; an unregistered cvar goes back to its default
     for (const [n, v] of saved) {
       const now = cvar.Cvar_FindVar(n);
       if (now !== null) cvar.Cvar_Set(n, v === null ? now.default_string : v);
     }
-    host.deathmatch.value = savedDeathmatch[0];
-    host.deathmatch.string = savedDeathmatch[1];
+  }
+});
+
+Deno.test("a dedicated room's rule cvars are registered, so QuakeC reads a deathmatch game", async () => {
+  const cvar = await import("../src/core/cvar.ts");
+  const names = ["deathmatch", "coop", "teamplay", "skill"];
+
+  try {
+    Room_RegisterRuleCvars();
+    // PF_cvar reads Cvar_VariableValue, which is 0 for an unregistered cvar
+    assertEqual(
+      names.map((n) => cvar.Cvar_VariableValue(n)).join(),
+      "1,0,0,1",
+      names.join(),
+    );
+  } finally {
+    // registration can't be undone; put the defaults back
+    for (const n of names) {
+      const found = cvar.Cvar_FindVar(n);
+      if (found !== null) cvar.Cvar_Set(n, found.default_string);
+    }
   }
 });
 

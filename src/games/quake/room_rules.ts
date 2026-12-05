@@ -18,7 +18,6 @@ import {
 import type { RoomOptions } from "../../core/game_module.ts";
 import {
   coop,
-  deathmatch,
   fraglimit,
   noexit,
   samelevel,
@@ -39,9 +38,8 @@ const ROOM_GAME_OPTIONS: readonly (keyof RoomOptions)[] = [
 /**
  * menu.c M_GameOptions_Key sets coop, teamplay, skill, fraglimit and timelimit
  * before "map". Same here. Only the options given are touched; with none, the
- * room is exactly as before. In the dedicated room these cvars are not
- * registered (Host_InitLocal never runs there), so register them first or
- * Cvar_SetValue finds nothing.
+ * room is exactly as before. Host_InitLocal never runs in the dedicated room,
+ * so register any it hasn't, or Cvar_SetValue finds nothing.
  */
 export function Room_ApplyGameOptions(options: RoomOptions): void {
   const cvars: Record<keyof RoomOptions, cvar_t> = {
@@ -55,13 +53,6 @@ export function Room_ApplyGameOptions(options: RoomOptions): void {
     if (Object.hasOwn(options, name) === false) continue;
     if (Cvar_FindVar(name) === null) Cvar_RegisterVariable(cvars[name]);
     Cvar_SetValue(name, options[name]!); // given: hasOwn above
-  }
-
-  // SV_SpawnServer zeroes deathmatch when coop is set, but only through the
-  // cvar list, where the dedicated room keeps deathmatch unregistered.
-  if (options.coop === 1) {
-    deathmatch.value = 0;
-    deathmatch.string = "0";
   }
 }
 

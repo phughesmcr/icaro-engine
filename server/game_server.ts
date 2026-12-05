@@ -23,13 +23,20 @@ import { Cbuf_Execute, Cbuf_Init, Cmd_Init } from "../src/core/cmd.ts";
 import { Host_InitCommands } from "../src/core/host_cmd.ts";
 import {
   campaign,
+  coop,
   deathmatch,
   horde,
   Host_ShutdownServer,
+  skill,
   sv_cheats,
   sys_ticrate,
+  teamplay,
 } from "../src/core/host.ts";
-import { Cvar_RegisterVariable } from "../src/core/cvar.ts";
+import {
+  Cvar_FindVar,
+  Cvar_RegisterVariable,
+  Cvar_SetValue,
+} from "../src/core/cvar.ts";
 import { quakeGame } from "../src/games/quake/game.ts";
 import { server_context } from "../src/core/server_context.ts";
 import { Memory_Init } from "../src/core/zone.ts";
@@ -456,6 +463,19 @@ function startWatchdog() {
 /**
  * Initialize the game server
  */
+/**
+ * Registers the rule cvars Host_InitLocal would (this process never calls it)
+ * and starts the room in deathmatch, so respawn() doesn't restart the server.
+ * QuakeC's cvar() and Cvar_SetValue find only registered cvars. SV_SpawnServer
+ * sets deathmatch back to 0 when coop is set.
+ */
+export function Room_RegisterRuleCvars(): void {
+  for (const rule of [deathmatch, coop, teamplay, skill]) {
+    if (Cvar_FindVar(rule.name) === null) Cvar_RegisterVariable(rule);
+  }
+  Cvar_SetValue("deathmatch", 1);
+}
+
 async function Host_Init_Server() {
   Sys_Printf("========================================\n");
   if (CONFIG.roomId !== null) {
@@ -616,10 +636,7 @@ async function Host_Init_Server() {
   Cvar_RegisterVariable(horde);
   Cvar_RegisterVariable(sv_cheats);
 
-  // Set deathmatch mode - this ensures respawn() doesn't restart the entire server
-  // We set the value directly on the imported cvar object (same object that sv_main.ts uses)
-  deathmatch.value = 1;
-  deathmatch.string = "1";
+  Room_RegisterRuleCvars();
   Sys_Printf("Deathmatch mode enabled (deathmatch=%d)\n", deathmatch.value);
 
   // Load PAK file
