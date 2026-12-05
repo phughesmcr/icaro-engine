@@ -1,4 +1,5 @@
 import { assertEqual } from "./support/assert.js";
+import { makeInputDom, withFakeGlobals } from "./support/fake_input_dom.js";
 import { menu_state } from "../src/games/quake/menu_state.ts";
 import { cmd_state } from "../src/core/cmd_state.ts";
 import { cvar_state } from "../src/core/cvar_state.ts";
@@ -157,81 +158,8 @@ Deno.test("layouts: saved to and read from storage", () => {
 
 // TOUCH CONTROLS AND EDITOR (fake DOM)
 
-function makeElement(tag) {
-  const listeners = new Map();
-  const el = {
-    tagName: tag || "DIV",
-    style: {},
-    children: [],
-    parent: null,
-    listeners,
-    textContent: "",
-    attributes: {},
-    appendChild(child) {
-      child.parent = this;
-      this.children.push(child);
-      return child;
-    },
-    insertBefore(child, ref) {
-      child.parent = this;
-      const i = this.children.indexOf(ref);
-      if (i < 0) this.children.push(child);
-      else this.children.splice(i, 0, child);
-      return child;
-    },
-    remove() {
-      if (this.parent === null) return;
-      const list = this.parent.children;
-      list.splice(list.indexOf(this), 1);
-      this.parent = null;
-    },
-    contains(other) {
-      for (let n = other; n !== null && n !== undefined; n = n.parent) {
-        if (n === this) return true;
-      }
-      return false;
-    },
-    setAttribute(name, value) {
-      this.attributes[name] = String(value);
-    },
-    addEventListener(type, listener) {
-      if (!listeners.has(type)) listeners.set(type, []);
-      const list = listeners.get(type);
-      if (!list.includes(listener)) list.push(listener);
-    },
-    removeEventListener(type, listener) {
-      const list = listeners.get(type);
-      if (list && list.includes(listener)) {
-        list.splice(list.indexOf(listener), 1);
-      }
-    },
-    getBoundingClientRect() {
-      return {
-        left: 0,
-        top: 0,
-        right: 640,
-        bottom: 480,
-        width: 640,
-        height: 480,
-      };
-    },
-    fire(type, event) {
-      for (const l of (listeners.get(type) || []).slice()) l(event);
-    },
-  };
-  return el;
-}
-
-const documentTarget = makeElement("DOCUMENT");
-const body = makeElement("BODY");
-documentTarget.body = body;
-documentTarget.activeElement = null;
-documentTarget.visibilityState = "visible";
-documentTarget.fullscreenElement = null;
-documentTarget.createElement = (tag) => makeElement(tag.toUpperCase());
-const windowTarget = makeElement("WINDOW");
-windowTarget.innerWidth = 640;
-windowTarget.innerHeight = 480;
+const dom = makeInputDom();
+const { window: windowTarget, body } = dom;
 
 function byId(id, root = body) {
   for (const c of root.children) {
@@ -259,30 +187,7 @@ function run() {
 }
 
 function withFakeDom(fn) {
-  const saved = {};
-  for (const name of ["document", "window", "matchMedia"]) {
-    saved[name] = Object.getOwnPropertyDescriptor(globalThis, name);
-  }
-  Object.defineProperty(globalThis, "document", {
-    configurable: true,
-    value: documentTarget,
-  });
-  Object.defineProperty(globalThis, "window", {
-    configurable: true,
-    value: windowTarget,
-  });
-  Object.defineProperty(globalThis, "matchMedia", {
-    configurable: true,
-    value: (q) => ({ matches: q === "(pointer: coarse)" }),
-  });
-  try {
-    return fn();
-  } finally {
-    for (const name in saved) {
-      if (saved[name] === undefined) delete globalThis[name];
-      else Object.defineProperty(globalThis, name, saved[name]);
-    }
-  }
+  return withFakeGlobals(dom, fn, { pointer: "(pointer: coarse)" });
 }
 
 const touchEvent = (type, id) => ({
