@@ -1,0 +1,137 @@
+// What the client build may deploy (build.js). Only files git tracks are
+// copied or allowed into the bundle's source maps, so gitignored data (paks,
+// CD rips, certs) can't get in, and every file that lands in dist/ goes
+// through a deny check as a second guard, as tools/check_container_image.sh
+// does for the room image.
+
+import { BASE_PAK_PATH } from "../../tools/base/build.js";
+import { ENGINE_PAK_PATH } from "../../tools/base/engine_pak.js";
+
+/**
+ * The folder that holds what the site serves at its root: a file at
+ * web/<path> lands at dist/<path> (Client_DistPath).
+ */
+export const CLIENT_WEB = "web/";
+
+/** Files the build needs: the files the page loads, and web/static/llms.txt. */
+export const CLIENT_FILES = [
+  "web/index.html",
+  "src/app/main.ts",
+  "web/sw.js",
+  "web/manifest.webmanifest",
+  "LICENSE",
+  // index.html links it (the play surface, for agents): a build without it fails
+  "web/static/llms.txt",
+];
+
+/** Folders whose tracked files are copied whole or consumed by Vite. */
+export const CLIENT_DIRS = ["src/", "web/static/"];
+
+/** The .paks dist/ may hold, built here from base/, never copied. */
+export const CLIENT_BASE_PAK = "static/" + BASE_PAK_PATH;
+export const CLIENT_ENGINE_PAK = "static/" + ENGINE_PAK_PATH;
+export const CLIENT_PAKS = [CLIENT_BASE_PAK, CLIENT_ENGINE_PAK];
+
+/** What the paks are built from: their sources and their builders. */
+export const CLIENT_PAK_DIRS = ["base/", "tools/base/"];
+
+/** Workers static assets refuse a file over 25 MiB. */
+export const CLIENT_MAX_FILE_BYTES = 25 * 1024 * 1024;
+
+// The data folder names the build guards against, one row each (.gitignore,
+// AGENTS.md "Game data"). Every one is refused as a folder anywhere in a
+// deployed path (Client_DenyReason) and as a game directory's name
+// (Client_GameDenyReason), in any case. commercial marks id's or other
+// commercial data, whose paks a game's may not repeat a file of
+// (Client_CommercialMatches); LibreQuake isn't commercial (its licences let a
+// game ship its files) but its paks are over the asset size limit and are
+// served from elsewhere (src/librequake.ts LQ_DOWNLOAD_BASE), and music/ holds
+// a player's CD rips.
+export const CLIENT_DATA_DIRS = Object.freeze([
+  { name: "id1", commercial: true },
+  { name: "hipnotic", commercial: true },
+  { name: "rogue", commercial: true },
+  { name: "rerelease", commercial: true },
+  { name: "mg1", commercial: true },
+  { name: "mg3", commercial: true },
+  { name: "dopa", commercial: true },
+  { name: "ctf", commercial: true },
+  { name: "librequake", commercial: false },
+  { name: "music", commercial: false },
+]);
+const DENIED_DIRS = new Set(CLIENT_DATA_DIRS.map((row) => row.name));
+
+const SECRET_FILE = /\.(pem|key|crt)$/i;
+const ENV_FILE = /^(\.env(\..*)?|\.dev\.vars)$/;
+
+/** The path in dist/ (and on the site) of a selected repository file. */
+export function Client_DistPath(path) {
+  return path.startsWith(CLIENT_WEB) ? path.slice(CLIENT_WEB.length) : path;
+}
+
+/** Whether a repository path is on the allowlist (before the deny check). */
+export function Client_Allowed(path) {
+  if (CLIENT_FILES.includes(path)) return true;
+  return CLIENT_DIRS.some((dir) => path.startsWith(dir));
+}
+
+/**
+ * Why a path must never be deployed, or null if it may be. The allowlist
+ * decides what is copied; this catches what should never have got onto it.
+ */
+export function Client_DenyReason(path) {
+  if (path.length === 0 || path.startsWith("/") || path.includes("\\")) {
+    return "not a relative repository path";
+  }
+  const parts = path.split("/");
+  if (parts.some((part) => part === "" || part === "." || part === "..")) {
+    return "not a normalised path";
+  }
+  const name = parts[parts.length - 1];
+  if (/\.pak$/i.test(name)) return "a pak (no game data is deployed)";
+  for (const dir of parts.slice(0, -1)) {
+    if (DENIED_DIRS.has(dir.toLowerCase())) {
+      return "registered data or CD rips (" + dir + "/)";
+    }
+  }
+  if (SECRET_FILE.test(name) || ENV_FILE.test(name)) {
+    return "a key, certificate or env file";
+  }
+  if (parts.some((part) => part.startsWith("."))) return "a dotfile";
+  return null;
+}
+
+/**
+ * The files to deploy from git's list of tracked paths: { files, denied,
+ * missing }. denied lists allowlisted paths that failed the deny check, with
+ * the reason; missing lists CLIENT_FILES that git doesn't track. The build
+ * goes ahead only when both are empty.
+ */
+export function Client_SelectFiles(tracked) {
+  const files = [];
+  const denied = [];
+  for (const path of tracked) {
+    if (Client_Allowed(path) === false) continue;
+    const reason = Client_DenyReason(path);
+    if (reason !== null) denied.push({ path, reason });
+    else files.push(path);
+  }
+  files.sort();
+  const missing = CLIENT_FILES.filter((path) => files.includes(path) === false);
+  return { files, denied, missing };
+}
+
+/**
+ * Paths found in dist/ that shouldn't be there: denied, or not among the
+ * selected files. paks (CLIENT_PAKS, and a game's Client_GamePakPath paths),
+ * by those exact paths, are the only exceptions to the deny check. A count
+ * mismatch with no stray means a selected file is missing, which the caller
+ * reports.
+ */
+export function Client_CheckDist(landed, files, paks = CLIENT_PAKS) {
+  const selected = new Set(files);
+  return landed.filter((path) =>
+    selected.has(path) === false ||
+    (paks.includes(path) === false && Client_DenyReason(path) !== null)
+  );
+}

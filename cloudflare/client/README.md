@@ -16,7 +16,13 @@ per file and 20,000 files per version.
 
 - `build.js`: fills `dist/` from an allowlist and bundles the engine
   (`deno task client-build`, or `deno task client-build-game <game>` for a
-  fork's game directory).
+  fork's game directory). It runs the steps; the rules are in three modules
+  that `tests/client_build_test.js` drives:
+  - `policy.js`: what may be deployed (the allowlist, the deny check, the
+    `dist/` check);
+  - `game_ship.js`: whether a fork's game directory may ship, and its paks;
+  - `bundle.js`: Vite's inputs and output, source maps, `sw.js`, the page's
+    game and `_headers`.
 - `wrangler.jsonc`: the Worker, its assets folder (`dist/`) and the Custom
   Domain.
 - `src/worker.js` and `src/nonce.js`: the script that adds a nonce to the page's
@@ -193,7 +199,7 @@ browsers.
 
 ## Headers and caching
 
-`build.js` writes `dist/_headers`, which Workers static assets apply to every
+`build.js` writes `dist/_headers` (`bundle.js`), which Workers static assets apply to every
 response (`Client_Headers`):
 
 - `Content-Security-Policy`: scripts from this origin and Turnstile only, plus a

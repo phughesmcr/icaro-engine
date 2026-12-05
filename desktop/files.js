@@ -171,7 +171,7 @@ export function Desktop_ParseRange(header, size) {
   return start >= size || start > end ? false : { start, end };
 }
 
-/** The "/*" headers of a _headers file (cloudflare/client/build.js). */
+/** The "/*" headers of a _headers file (cloudflare/client/bundle.js). */
 export function Desktop_ParseHeaders(text) {
   const headers = [];
   let all = false;
