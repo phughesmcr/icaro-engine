@@ -17,8 +17,9 @@ refute before anything is fixed.
 **Wire and transports.** Icaro has no QW netchan and no NetQuake datagram
 retransmit: the transport is reliable or not. Each packet carries a magic byte,
 a sequence and an ack (`src/platform/net_framing.ts`), and
-`NetChannel_Sequencer` (`src/platform/net_channel.ts:183`) drops stale
-unreliables and keeps only the newest of a run of them. WebTransport uses a QUIC
+`NetChannel_Sequencer` (`src/platform/net_channel.ts`) drops stale
+unreliables. A client keeps only the newest of a run of them; a server keeps
+up to 32 (`MAX_UNRELIABLE_RUN_SERVER`). WebTransport uses a QUIC
 stream for reliable messages and datagrams for the rest, client moves included;
 WebSocket is one TCP stream with a channel byte, so loss stalls rather than
 drops; WebRTC has a reliable and an unreliable (`maxRetransmits: 0`) data
@@ -34,8 +35,9 @@ drives a room from Deno through `src/platform/browser/net_websocket.ts`.
 extensions. `clc_move` carries no msec, sequence or checksum
 (`src/core/client/cl_input.ts:539-632`).
 
-**Server.** NetQuake physics. One `SV_ClientThink` per server frame on the
-newest `clc_move` (`src/core/server/sv_user.ts`). The dedicated server ticks at
+**Server.** NetQuake physics. Each frame reads every queued `clc_move`, then
+runs one `SV_ClientThink` on the newest, with the last non-zero impulse and
+any button pressed since the previous read (`src/core/server/sv_user.ts`). The dedicated server ticks at
 `sys_ticrate` 0.05, 20 Hz, from a `setInterval` (`server/game_server.ts:752`),
 with dt clamped to 1 to 100 ms; a browser-hosted (listen) server ticks with the
 host's frames, about 72 Hz.

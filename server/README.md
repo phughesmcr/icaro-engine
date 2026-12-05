@@ -266,8 +266,10 @@ TCP segment delays every later message (head-of-line blocking): on a lossy link
 the game stutters where WebTransport would drop the odd update. To stop stale
 updates piling up, senders drop unreliable messages while their socket is backed
 up, the server also drops them while the client is more than 20 packets (about a
-second) behind in acknowledging, and receivers deliver only the newest of
-consecutive queued unreliable messages.
+second) behind in acknowledging, and a client delivers only the newest of
+consecutive queued unreliable messages. A server, on every transport, reads
+each queued move (up to 32 in a row), so that no impulse or button press is
+lost between two server frames.
 
 ### Cloudflare Tunnel
 

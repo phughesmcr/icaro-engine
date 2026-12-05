@@ -11,6 +11,7 @@ import {
 } from "../src/platform/net_framing.ts";
 import {
   MAX_PENDING_MESSAGES_WT_SERVER,
+  MAX_UNRELIABLE_RUN_SERVER,
   NetChannel_BuildAcceptReply,
   NetChannel_BuildRejectReply,
   NetChannel_EnsureSequencer,
@@ -154,7 +155,8 @@ const sessionsByIp = new Map<string, number>();
 
 // Inbound queue. Readers pause (QUIC flow control then throttles the peer)
 // instead of disconnecting when the game loop falls behind, for example
-// during a map load. Consecutive unreliable messages are coalesced on push.
+// during a map load. A run of unreliable messages (moves) is kept up to
+// MAX_UNRELIABLE_RUN_SERVER long.
 const MAX_PENDING_MESSAGES = MAX_PENDING_MESSAGES_WT_SERVER;
 const RESUME_PENDING_MESSAGES = 128;
 
@@ -548,7 +550,9 @@ function _newConnection(
   address: string,
   ip: string,
 ): ClientConnection {
-  const sequencer = new NetChannel_Sequencer();
+  const sequencer = new NetChannel_Sequencer({
+    maxUnreliableRun: MAX_UNRELIABLE_RUN_SERVER,
+  });
   return {
     id: nextConnectionId++,
     webTransport: wt,

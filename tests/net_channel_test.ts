@@ -227,6 +227,23 @@ Deno.test("NetChannel_Sequencer handles sequence wrap, stale drops, ack tracking
   assertEqual(clientSock.hasAck, true, "client hasAck set");
 });
 
+Deno.test("NetChannel_Sequencer keeps a run of unreliables up to maxUnreliableRun", () => {
+  const seq = new NetChannel_Sequencer({ maxUnreliableRun: 3 });
+  const push = (reliable: boolean, byte: number) =>
+    assert(seq.push(reliable, new Uint8Array([byte])), "push " + byte);
+  for (let byte = 1; byte <= 5; byte++) push(false, byte);
+  push(true, 6);
+  push(false, 7);
+  push(false, 8);
+
+  const got: number[] = [];
+  for (let msg = seq.shift(); msg !== null; msg = seq.shift()) {
+    got.push(msg.data[0]);
+  }
+  // The run before the reliable is full at 3, so 4 then 5 replace its last
+  assertEqual(got.join(), "1,2,5,6,7,8", "delivered");
+});
+
 Deno.test("NetChannel_Sequencer enforces maxPendingMessages cap and wraps plain fixtures", () => {
   const seq = new NetChannel_Sequencer({ maxPendingMessages: 2 });
   assert(seq.push(true, new Uint8Array([1])), "1st fits");

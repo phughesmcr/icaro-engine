@@ -33,12 +33,13 @@ Deno.test({
   fn: async () => {
     await call("start", { map: GD_MAPS.level, skill: 1, seed: 1 });
     // The client's first two moves after a load aren't sent, so step past
-    // them: from then on a server command waits behind each tic's move
+    // them: from then on each tic's move is queued ahead of a server command,
+    // and the server reads both in one frame
     await call("step", { tics: 4 });
     let tic = Agent_Tics();
     const on = await call("cmd", { text: "god" });
     assert(on.includes("godmode ON"), "god:\n" + on);
-    assert(Agent_Tics() - tic === 2, "god ran " + (Agent_Tics() - tic));
+    assert(Agent_Tics() - tic === 1, "god ran " + (Agent_Tics() - tic));
     tic = Agent_Tics();
     const echo = await call("cmd", { text: "echo lockstep-echo" });
     assert(echo.includes("lockstep-echo"), "echo:\n" + echo);
