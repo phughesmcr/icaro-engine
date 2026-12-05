@@ -77,10 +77,10 @@ A hidden host ticks at 20 Hz (`HOSTHIDDEN_TICK_MS`), so the guest gets half the
 snapshots, and its measured error is higher.
 
 Don't take these prediction errors as what a player on a real 100 ms link sees:
-`net_fakelag` delays a message before the driver numbers it, so the guest
-matches the host's acknowledgements to newer moves than the host has, which
-raises the error (found by 9.5 on the headless clients; not separated from the
-rest here).
+they were measured while `net_fakelag` still matched the host's
+acknowledgements to newer moves than the host had, which raises the error
+(found by 9.5 on the headless clients; not separated from the rest here, and
+not rerun since the fix).
 
 **Addresses.** Vite and the lobby listen on `127.0.0.1` only, the lobby is
 `server/lobby_server.ts`'s request handler without its WebTransport listener,
@@ -206,15 +206,19 @@ More that a script can ask for. All are off unless asked.
 | `impair`              | where profiles are applied: `"cvars"` (default, as above) or `"socket"`                                                                                                                                                        |
 | client `probe`        | `{ every }`: sends an impulse or a jump every `every` seconds, which must exceed the round trip plus a server frame. For a player standing still, with no `moves`; needs an axe and a shotgun (LibreQuake, not Icaro's base) |
 
-**Use `impair: "socket"` for anything about prediction.** `net_fakelag` queues
-sends above the transport driver, but `CL_SendMove` records the sequence the
-driver has reached, so under fake lag the client takes the server's acks to
-cover newer moves than they do: its ping estimate reads about 40 ms at
-`lag: 100`, and prediction error is inflated
-(`docs/netplay-baseline-2026-12.md`). `"socket"` (`impair.ts`) holds and drops
-WebSocket frames below the driver. Its `lag` isn't rounded up to a client frame.
-A WebSocket would stall rather than lose a frame: its `loss` stands for the
-datagram transports'.
+The two differ in where they act. `"cvars"` holds a move above the transport
+driver: the client records the sequence it goes with when it is sent, and holds
+each ack back with the snapshot it came on. Each delay still ends on a client
+frame, and the driver's own counts (such as the WebSocket server's unacked
+packet limit) see a client that reads on time. `"socket"` (`impair.ts`) holds
+and drops WebSocket frames below the driver, and its `lag` isn't rounded up. A
+WebSocket would stall rather than lose a frame: its `loss` stands for the
+datagram transports'. The two are close, not equal: at 20 Hz, 4 clients and
+`lag: 100` or `200`, error p95 was 5.5 and 5.4 units with the cvars against
+5.0 and 4.8 with the socket, and ping about 16 to 20 ms higher, so use
+`"socket"` where that matters. The prediction and ping numbers taken with the cvars in
+`docs/netplay-baseline-2026-12.md` (finding 2) predate that recording and are
+too high and too low respectively.
 
 Results also give `room` per run (`seconds`, `ticks`, `cpuMs`, `tickMeanMs`,
 `tickP95Ms`, `tickMaxMs`: the whole process's CPU time over the window, and the
