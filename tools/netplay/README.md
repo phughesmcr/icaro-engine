@@ -20,9 +20,10 @@ Nothing the game or the servers run may import this folder.
 
 `browser.ts` (Phase 9 step 9.6) plays a room hosted in a browser: a host page
 (`?listen=4`) and a guest page, each in a headless Chromium of its own, over
-WebRTC, with Vite and a lobby on `127.0.0.1` and LibreQuake's `lqdm1`. The
-guest sets `net_fakelag 100` and `net_fakeloss 5` (seed 3) from the console,
-then connects by room code.
+WebRTC, with Vite and a lobby on `127.0.0.1` and LibreQuake's `lqdm1`. That
+lobby is named by `?server=`, so each page first asks about it, and the tool
+presses Y. The guest sets `net_fakelag 100` and `net_fakeloss 5` (seed 3) from
+the console, then connects by room code.
 
 ```bash
 deno task netplay-browser
