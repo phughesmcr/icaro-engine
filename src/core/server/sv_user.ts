@@ -68,6 +68,8 @@ import { PR_ExecuteProgram } from "../pr_exec.ts";
 import { EDICT_TO_PROG, G_INT_SET } from "../progs.ts";
 import { qcvm } from "../progs_state.ts";
 import type { client_t } from "./server.ts";
+import { SV_MOVE_FLOOD_BURST, SV_MOVE_FLOOD_RATE } from "./server.ts";
+import { net_state } from "../net_state.ts";
 
 // host_state.sv_player, host_client, host_client.edict and svs.clients carry
 // "!": C reads these globals unchecked. SV_RunClients sets the first three;
@@ -150,23 +152,34 @@ function SV_EnsureClientCmd(client: client_t): client_t["cmd"] {
   return client.cmd;
 }
 
+/**
+ * Whether s begins with the command word name, in any case: what follows must
+ * end the word as COM_Parse would
+ */
+function SV_CommandIs(s: string, name: string): boolean {
+  if (!Q_strncasecmp(s, name, name.length)) return false;
+  return s.length === name.length || s.charCodeAt(name.length) <= 32 ||
+    "{}()':".includes(s[name.length]);
+}
+
 function Q_strncasecmp(s1: string, s2: string, n: number): boolean {
   return s1.substring(0, n).toLowerCase() === s2.substring(0, n).toLowerCase();
 }
 
 /**
- * The commands a client may send (id's list in SV_ReadClientMessage, matched
- * as prefixes). Also checked by PF_clientcommand, which runs a command as if a
- * client had sent it. Web-only: the list is the commands registered with the
- * CLIENT_OK flag (platform/trust.ts), each matched as id matched its name:
- * any text that starts with it in any case, so "sayfoo" passes on say's
- * flag. Host_Init and game_server.ts register them before NET_Init, so
- * before any client message.
+ * The commands a client may send (id's list in SV_ReadClientMessage). Also
+ * checked by PF_clientcommand, which runs a command as if a client had sent
+ * it. Web-only: the list is the commands registered with the CLIENT_OK flag
+ * (platform/trust.ts). Deliberate deviation: id matches each name as a
+ * prefix, so "sayfoo" passed on say's flag and a command that merely started
+ * with a listed name would have too (#294); here the whole word must match,
+ * in any case. Host_Init and game_server.ts register them before NET_Init,
+ * so before any client message.
  */
 export function SV_ClientCommandAllowed(s: string): boolean {
   const names = Cmd_ClientNames();
   for (let i = 0; i < names.length; i++) {
-    if (Q_strncasecmp(s, names[i], names[i].length)) return true;
+    if (SV_CommandIs(s, names[i])) return true;
   }
 
   // id's list also names ban (net_dgrm.c NET_Ban_f, built with BAN_TEST),
@@ -174,7 +187,7 @@ export function SV_ClientCommandAllowed(s: string): boolean {
   // as id had it: a client's "ban..." line passes here, and Cmd_ExecuteString
   // then finds no command and, for src_client, runs no alias or cvar
   // (QuakeSpasm).
-  return Q_strncasecmp(s, "ban", 3);
+  return SV_CommandIs(s, "ban");
 }
 
 /**
@@ -590,9 +603,53 @@ export function SV_ClientThink(): void {
 // Buttons pressed by any move of the current SV_ReadClientMessage (not in C)
 let _pressedButtons = 0;
 
+/**
+ * The move flood limit (server.ts SV_MOVE_FLOOD_RATE): takes one move from the
+ * client's bucket at `now`, or returns false if it is empty. Not in C.
+ */
+export function SV_MoveAllowed(client: client_t, now: number): boolean {
+  const filled = client.move_tokens +
+    Math.max(0, now - client.move_time) * SV_MOVE_FLOOD_RATE;
+  client.move_tokens = Math.min(filled, SV_MOVE_FLOOD_BURST);
+  client.move_time = now;
+  if (client.move_tokens < 1) return false;
+  client.move_tokens--;
+  return true;
+}
+
+/**
+ * Reads past a clc_move the flood limit refused: it changes nothing, so its
+ * buttons and impulse are lost and svc_moveack doesn't name it
+ */
+function SV_SkipClientMove(): void {
+  MSG_ReadFloat(); // ping time
+  for (let i = 0; i < 3; i++) {
+    MSG_ReadAngle16();
+    MSG_ReadShort(); // forward, side, up
+  }
+  MSG_ReadByte(); // buttons
+  MSG_ReadByte(); // impulse
+  MSG_ReadShort(); // sequence
+}
+
 export function SV_ReadClientMove(move: client_t["cmd"]): void {
   // Use cached buffer instead of allocating per-call
   const angle = _readclientmove_angle;
+
+  // Not in C. Loopback is the player at this machine, who may run faster
+  // than the wall clock (lockstep dev tools)
+  const client = host_state.host_client!;
+  const sock = client.netconnection;
+  if (
+    sock !== null && sock !== undefined && sock.driver !== 0 &&
+    !SV_MoveAllowed(client, net_state.net_time)
+  ) {
+    SV_SkipClientMove();
+    if (client.moves_limited++ === 0) {
+      Sys_Printf("%s is flooding moves; ignoring the excess\n", client.name);
+    }
+    return;
+  }
 
   // read ping time
   host_state.host_client!

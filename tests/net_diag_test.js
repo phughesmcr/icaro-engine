@@ -268,3 +268,39 @@ Deno.test("showdrop and showpackets print QW's lines", () => {
     assert(lines.includes("--> s=1(1) a=4 8"), lines);
   });
 });
+
+Deno.test("held back snapshots are counted apart from loss and graphed", () => {
+  const sock = socket();
+  assertEqual(diag.NET_DiagChoke(sock), -1, "nothing yet");
+  diag.NET_DiagChoked(sock, 3); // no window yet: ignored
+  arrive(sock, 0);
+  arrive(sock, 2); // one lost
+  cvar.Cvar_Set("showdrop", "1");
+  let said;
+  try {
+    said = capture(() => diag.NET_DiagChoked(sock, 2));
+  } finally {
+    cvar.Cvar_Set("showdrop", "0");
+  }
+  assertEqual(said, "peer:Choked 2 packets at 2\n");
+  const d = diag.NET_DiagGet(sock);
+  assertEqual(d.choked, 2, "total");
+  assertEqual(d.dropped, 1, "loss unchanged");
+  assertEqual(diag.NET_DiagLoss(sock), 33, "loss over packets");
+  assertEqual(diag.NET_DiagChoke(sock), 40, "2 of 5 snapshots");
+
+  const states = new Uint8Array(8);
+  diag.NET_DiagGraph(d, states, new Float32Array(8));
+  const ok = diag.NET_COLUMN_OK;
+  const held = diag.NET_COLUMN_CHOKED;
+  assertJson(
+    Array.from(states),
+    [0, 0, 0, ok, diag.NET_COLUMN_DROPPED, held, held, ok],
+    "the held ones left of the packet that said so",
+  );
+
+  // they leave the window with their packet
+  for (let i = 3; i < 3 + diag.NET_TIMINGS; i++) arrive(sock, i);
+  assertEqual(diag.NET_DiagChoke(sock), 0);
+  assertEqual(d.choked, 2, "the total stays");
+});

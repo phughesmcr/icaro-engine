@@ -408,14 +408,15 @@ sees loopback (single player, or a host's own client) or demos.
 | cvar          | default | effect                                                      |
 | ------------- | ------- | ----------------------------------------------------------- |
 | `showpackets` | `0`     | Prints each packet sent (`-->`) and received (`<--`)        |
-| `showdrop`    | `0`     | Prints packets that never arrived, and ones that came late  |
+| `showdrop`    | `0`     | Prints packets that never arrived, late ones and held ones   |
 | `r_netgraph`  | `0`     | Client only: a graph of the last 256 packets from the server |
 
 In the netgraph each column is a packet the server sent, newest on the right: a
 white bar of 1 pixel per 50 ms of round trip (none under 50 ms), full height in
-red if it never arrived, or blue if its entity delta couldn't be used. The
-figure above it is the percentage lost. The same figure is on your own row of
-the deathmatch scoreboard and is printed by `ping`.
+red if it never arrived, or blue if its entity delta couldn't be used. A full
+height yellow column is a snapshot the server held back ("Rate and choke"). The
+figures above it are the percentage lost and, if any, held back. The lost one is
+also on your own row of the deathmatch scoreboard, and `ping` prints both.
 
 The loss is server to you only: the protocol carries no figure for the other
 direction or for other players. A packet also counts as lost when the receiver
@@ -424,6 +425,33 @@ client whose frame rate is below the server's send rate reads high (31 % at
 15 fps against a 20 Hz room, with no network loss), as does a background tab. A
 server does that to most moves, so `showdrop` on a server isn't a measure of
 network loss.
+
+## Rate and choke
+
+QuakeWorld's byte budget (`QW/client/net_chan.c` `Netchan_CanPacket`). A player
+types `rate <bytes>` to ask for at most that many bytes a second from the server,
+or `rate` to see the value. The client keeps it in `_cl_rate` (saved) and sends
+it when it joins. The default and the most is `100000`, which holds nothing
+back in an ordinary room; the least is `500`. There is no server setting.
+
+When a client's budget is spent, or its transport is backed up, the server skips
+that frame's snapshot and tells the client with the next one
+(`svc_chokecount`). What happened only in that frame (a sound, a particle burst,
+a temporary entity) is lost to that client, as with a dropped packet. Reliable
+messages and the signon are never held back, and the player on the host's own
+machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
+8 players on LibreQuake's `lqdm7` take 2.8 to 4.3 KB/s each at 20 Hz.
+
+## Limits on a client
+
+- **Moves.** A client may send 90 moves a second, with a burst of 144 (a client
+  sends at most 72). Moves over that are ignored, buttons and impulses and all,
+  and the server prints `<name> is flooding moves; ignoring the excess` once.
+- **Commands.** A client may run only the commands on id's list, by their whole
+  name (`sayfoo` is not `say`).
+- **Silence.** `net_messagetimeout` (65 s, QuakeWorld's server `timeout`) ends a
+  connection with nothing received, at either end. A browser tab or phone that
+  stays suspended longer than that is dropped.
 
 ## Architecture
 

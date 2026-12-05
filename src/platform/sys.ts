@@ -350,6 +350,7 @@ const _quietLogAllowPatterns: readonly RegExp[] = [
   /^\[Heartbeat\]/,
   /^Host_Error/,
   /^Room .* (shutting down|exiting)/,
+  / is flooding moves; ignoring the excess$/,
 ];
 
 function _isDenoRuntime(): boolean {

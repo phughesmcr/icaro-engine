@@ -1,6 +1,10 @@
 // The netplay harness's own sums (tools/netplay/metrics.ts): the input probe
 // and how far other players move on screen per frame.
-import { drawn_steps, netplay_input_probe } from "../tools/netplay/metrics.ts";
+import {
+  drawn_steps,
+  netplay_input_probe,
+  snapshot_gaps,
+} from "../tools/netplay/metrics.ts";
 import { assert, assertEqual } from "./support/assert.js";
 
 Deno.test("the input probe cycles impulse, tap, impulse, hold and counts what took effect", () => {
@@ -60,4 +64,12 @@ Deno.test("slow players and teleports are not counted", () => {
   const jumped = samples(false).slice(0, 2);
   jumped[1] = { ...jumped[1], server: [500, 0, 0] };
   assertEqual(drawn_steps([jumped], 0.05).extrapolated.count, 0);
+});
+
+Deno.test("the longest snapshot gap counts the window's ends", () => {
+  const inside = snapshot_gaps([0.05, 0.1, 0.35, 0.4], 0.45);
+  assertEqual(inside.count, 4, "snapshots");
+  assertEqual(inside.maxGapMs, 250, "between two snapshots");
+  assertEqual(snapshot_gaps([0.05, 0.1], 1).maxGapMs, 900, "at the end");
+  assertEqual(snapshot_gaps([], 2).maxGapMs, 2000, "none at all");
 });

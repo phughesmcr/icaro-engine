@@ -37,7 +37,13 @@ import {
 } from "../cvar.ts";
 import { Cmd_AddCommand } from "../cmd.ts";
 import { Cbuf_InsertText } from "../cmd.ts";
-import { clc_disconnect, clc_stringcmd, PS_NOLERP } from "../protocol_defs.ts";
+import {
+  clc_disconnect,
+  clc_stringcmd,
+  PROTOCOL_ICARO,
+  PS_NOLERP,
+} from "../protocol_defs.ts";
+import { SV_RATE_DEFAULT } from "../server/server.ts";
 import {
   CL_GetMessage,
   CL_PlayDemo_f,
@@ -50,6 +56,7 @@ import {
   CL_ClearStuffText,
   CL_EntityLerpFinish,
   CL_EntityScale,
+  cl_icaro,
   CL_ParseServerMessage,
 } from "./cl_parse.ts";
 import {
@@ -137,6 +144,8 @@ export { cl_nopred, cl_simangles, cl_simorg, cl_simvel };
 // these two are not intended to be set directly
 export const cl_name = new cvar_t("_cl_name", "player", true);
 export const cl_color = new cvar_t("_cl_color", "0", true);
+// QW's rate, as NetQuake keeps name and color (host_cmd.ts Host_Rate_f)
+export const cl_rate = new cvar_t("_cl_rate", String(SV_RATE_DEFAULT), true);
 
 export const cl_nolerp = new cvar_t("cl_nolerp", "0");
 
@@ -548,6 +557,13 @@ export function CL_SignonReply() {
         "color " + ((cl_color.value | 0) >> 4) + " " +
           ((cl_color.value | 0) & 15) + "\n",
       );
+
+      // Not in C: QW sends rate in the userinfo. Only a revision 4 server
+      // has the command.
+      if (cl.protocol === PROTOCOL_ICARO && cl_icaro.revision >= 4) {
+        MSG_WriteByte(cls.message, clc_stringcmd);
+        MSG_WriteString(cls.message, "rate " + (cl_rate.value | 0) + "\n");
+      }
 
       MSG_WriteByte(cls.message, clc_stringcmd);
       MSG_WriteString(cls.message, "spawn " + cls.spawnparms);
@@ -1598,6 +1614,7 @@ export function CL_Init() {
   // register our commands
   Cvar_RegisterVariable(cl_name);
   Cvar_RegisterVariable(cl_color);
+  Cvar_RegisterVariable(cl_rate);
   Cvar_RegisterVariable(cl_nocsqc); // host.c's
   // Deviation: QS registers these in gl_rmisc.c R_Init. CL_RelinkEntities
   // reads them, and the headless host has no renderer to register them.

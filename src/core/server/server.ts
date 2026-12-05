@@ -35,6 +35,27 @@ export const PRESPAWN_FLUSH = 1;
 export const PRESPAWN_SIGNONBUFS = 2;
 export const PRESPAWN_SIGNONMSG = 3;
 
+/**
+ * A client's byte budget (client_t.rate), bytes a second: the clamp on its
+ * `rate` command, and the default for one that sends none. QW/server/sv_user.c
+ * SV_Rate_f clamps to 500..10000 and QW's default is 2500; deliberate
+ * deviation, as that would hold back an ordinary Icaro room (up to 15 KB/s a
+ * player at 72 Hz). The default is a full datagram (1400 bytes) at 72 Hz, so
+ * it holds nothing back until a player asks for less.
+ */
+export const SV_RATE_MIN = 500;
+export const SV_RATE_MAX = 100000;
+export const SV_RATE_DEFAULT = 100000;
+
+/**
+ * The move flood limit, a token bucket per client: moves a second, and how
+ * many may arrive at once. Not in C. A client sends at most 72 a second
+ * (host.ts HOST_NETINTERVAL); the burst is two seconds of them, for a stall or
+ * jitter that bunches them.
+ */
+export const SV_MOVE_FLOOD_RATE = 90;
+export const SV_MOVE_FLOOD_BURST = 144;
+
 // server_static_t -- persistant server info
 
 export class server_static_t {
@@ -229,6 +250,17 @@ export class client_t {
   declare delta_sequence: number;
   /** The newest clc_move's sequence (16 bits), or -1 before one */
   declare move_sequence: number;
+  /** The byte budget, bytes a second (the `rate` command) */
+  declare rate: number;
+  /** QW netchan_t.cleartime: when the bytes sent have drained, net_time */
+  declare cleartime: number;
+  /** Snapshots held back since the last one sent (svc_chokecount) */
+  declare chokecount: number;
+  /** The flood limit's bucket: moves allowed now, and when it was filled */
+  declare move_tokens: number;
+  declare move_time: number;
+  /** Moves the flood limit has ignored */
+  declare moves_limited: number;
   declare outgoing_sequence: number;
   declare pe_cursor: number;
   declare frames: client_frame_t[];
@@ -297,6 +329,12 @@ export class client_t {
     // QW-style delta compression
     this.delta_sequence = -1; // -1 = no compression
     this.move_sequence = -1;
+    this.rate = SV_RATE_DEFAULT;
+    this.cleartime = 0;
+    this.chokecount = 0;
+    this.move_tokens = SV_MOVE_FLOOD_BURST;
+    this.move_time = 0;
+    this.moves_limited = 0;
     this.outgoing_sequence = 0; // incremented each frame we send to this client
     this.pe_cursor = 0; // entity number the next packetentities starts at after an overflow
     this.frames = [];

@@ -448,7 +448,7 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
     back-forward cache, not only on close.
   - Data sent then may not flush.
   - So joiners rely on the data channel's `close` event. The fallback,
-    `net_messagetimeout`, defaults to 300 s [code: `src/core/net_main.js:69`],
+    `net_messagetimeout`, defaults to 65 s [code: `src/core/net_main.ts`],
     which is too long to wait. Neither the lobby nor the closed lobby socket
     tells joiners anything, since game traffic is peer to peer.
 

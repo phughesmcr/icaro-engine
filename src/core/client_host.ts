@@ -95,6 +95,8 @@ export interface ClientHost {
   readonly cl: ClientState;
   /** cl_main.c's _cl_name cvar (Host_Name_f, Host_Kick_f) */
   readonly cl_name: { readonly string: string };
+  /** The _cl_rate cvar (Host_Rate_f) */
+  cl_rate: { value: number };
   /** cl_main.c's _cl_color cvar (Host_Color_f) */
   readonly cl_color: { readonly value: number };
   /** The page's autosave, or null for a host with none */

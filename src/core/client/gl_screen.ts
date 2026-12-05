@@ -20,9 +20,12 @@ import { GAME_DEATHMATCH } from "../protocol_defs.ts";
 import { COM_WordWrap } from "../common.ts";
 import { COM_ErrorMessage } from "../pak.ts";
 import {
+  NET_COLUMN_CHOKED,
   NET_COLUMN_DROPPED,
   NET_COLUMN_INVALID,
+  NET_DiagChoke,
   NET_DiagGet,
+  NET_DiagGraph,
   NET_DiagLoss,
   NET_TIMINGS,
 } from "../net_diag.ts";
@@ -738,30 +741,38 @@ export const r_netgraph = new cvar_t("r_netgraph", "0");
 
 const NET_GRAPHHEIGHT = 32;
 // QW/client/gl_ngraph.c R_LineGraph's palette colours
+const NET_COLOR_CHOKED = 0x6f; // yellow
 const NET_COLOR_OK = 0xfe; // white
 const NET_COLOR_DROPPED = 0x4f; // red
 const NET_COLOR_INVALID = 0xd0; // blue
 
-// the label is rebuilt only when the figure changes (Golden Rule #4)
+// the label is rebuilt only when a figure changes (Golden Rule #4)
 let netgraph_loss = -1;
+let netgraph_choke = -1;
 let netgraph_label = "";
+const netgraph_states = new Uint8Array(NET_TIMINGS);
+const netgraph_latencies = new Float32Array(NET_TIMINGS);
 
 /**
  * QW/client/gl_ngraph.c R_NetGraph: the last NET_TIMINGS incoming packets,
  * newest on the right, 1 pixel per 50 ms of round trip, full height in red
- * for one that never arrived, and the loss percentage above (net_diag.ts says
+ * for one that never arrived and in yellow for one the server held back, and
+ * the loss percentage above, then the held back one if any (net_diag.ts says
  * how the columns differ from QW's). Deviations: columns are solid, not
  * stippled, drawn as runs of equal ones, on a plain box rather than a menu
- * text box; there is no choke (yellow) without QW's rate limit.
+ * text box.
  */
 function SCR_DrawNetGraph() {
   if (r_netgraph.value === 0 || cls.demoplayback) return;
 
   const diag = NET_DiagGet(cls.netcon);
   const loss = Math.max(NET_DiagLoss(cls.netcon), 0);
-  if (loss !== netgraph_loss) {
+  const choke = Math.max(NET_DiagChoke(cls.netcon), 0);
+  if (loss !== netgraph_loss || choke !== netgraph_choke) {
     netgraph_loss = loss;
-    netgraph_label = String(loss).padStart(3, " ") + "% packet loss";
+    netgraph_choke = choke;
+    netgraph_label = String(loss).padStart(3, " ") + "% packet loss" +
+      (choke > 0 ? "  " + choke + "% choke" : "");
   }
 
   const x = 8;
@@ -771,6 +782,7 @@ function SCR_DrawNetGraph() {
     Draw_Character(x + i * 8, y, netgraph_label.charCodeAt(i));
   }
   if (diag === null) return;
+  NET_DiagGraph(diag, netgraph_states, netgraph_latencies);
 
   const bottom = y + 8 + NET_GRAPHHEIGHT;
   let runStart = 0;
@@ -780,18 +792,22 @@ function SCR_DrawNetGraph() {
   for (let column = 0; column <= NET_TIMINGS; column++) {
     let height = 0;
     let color = 0;
-    const age = NET_TIMINGS - 1 - column;
-    if (column < NET_TIMINGS && age < diag.filled) {
-      const i = (diag.highest - age) & (NET_TIMINGS - 1);
-      const state = diag.state[i];
-      if (state === NET_COLUMN_DROPPED) {
+    if (column < NET_TIMINGS && netgraph_states[column] !== 0) {
+      const state = netgraph_states[column];
+      if (state === NET_COLUMN_CHOKED) {
+        height = NET_GRAPHHEIGHT;
+        color = NET_COLOR_CHOKED;
+      } else if (state === NET_COLUMN_DROPPED) {
         height = NET_GRAPHHEIGHT;
         color = NET_COLOR_DROPPED;
       } else if (state === NET_COLUMN_INVALID) {
         height = NET_GRAPHHEIGHT;
         color = NET_COLOR_INVALID;
       } else {
-        height = Math.min((diag.latencies[i] * 20) | 0, NET_GRAPHHEIGHT);
+        height = Math.min(
+          (netgraph_latencies[column] * 20) | 0,
+          NET_GRAPHHEIGHT,
+        );
         color = NET_COLOR_OK;
       }
     }

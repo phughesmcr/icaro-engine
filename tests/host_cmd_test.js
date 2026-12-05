@@ -1,5 +1,5 @@
 // host_cmd.ts: cheat arguments and vibrate.
-import { assertEqual } from "./support/assert.js";
+import { assert, assertEqual } from "./support/assert.js";
 import { TD_MountBase } from "./support/test_data.js";
 import { host_state } from "../src/core/host_state.ts";
 import { qcvm } from "../src/core/progs_state.ts";
@@ -472,5 +472,27 @@ Deno.test("game switches on Icaro's base without the registered version", async 
     host_cmd.Host_SetGameSwitcher(null);
     com_args_state.registered = oldRegistered;
     common.COM_InitArgv(argv ?? []);
+  }
+});
+
+Deno.test("rate sets a client's budget within the clamp (QW SV_Rate_f)", () => {
+  const saved = host_state.host_client;
+  const client = new server.client_t();
+  client.message.data = client.msgbuf;
+  client.message.maxsize = client.msgbuf.length;
+  host_state.host_client = client;
+  try {
+    assertEqual(client.rate, server.SV_RATE_DEFAULT, "default");
+    for (
+      const [text, rate] of [["2500", 2500], ["1", 500], ["9999999", 100000]]
+    ) {
+      cmd.Cmd_ExecuteString("rate " + text, cmd.src_client);
+      assertEqual(client.rate, rate, "rate " + text);
+    }
+    assertEqual(client.message.cursize, 0, "setting it says nothing");
+    cmd.Cmd_ExecuteString("rate", cmd.src_client);
+    assert(client.message.cursize > 0, "asking is answered");
+  } finally {
+    host_state.host_client = saved;
   }
 });

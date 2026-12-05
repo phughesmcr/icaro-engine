@@ -28,7 +28,7 @@ WebSocket (`src/core/net_main.ts:443`). The remote client drivers are registered
 by `src/app/net_browser.ts` only, though `tools/room/room_bench.js` already
 drives a room from Deno through `src/platform/browser/net_websocket.ts`.
 
-**Protocol.** `PROTOCOL_ICARO` is 1015, revision 3
+**Protocol.** `PROTOCOL_ICARO` is 1015, revision 4
 (`src/core/protocol_defs.ts:37,45`): QW-style `svc_playerinfo`,
 `svc_packetentities` and `svc_deltapacketentities` with PVS culling
 (`sv_main.ts`, `PE_UPDATE_BACKUP` 64), `clc_delta`, and length-prefixed

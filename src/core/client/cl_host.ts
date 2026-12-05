@@ -34,6 +34,7 @@ import {
   CL_Init,
   cl_name,
   CL_NextDemo,
+  cl_rate,
   CL_ReadFromServer,
   CL_SendCmd,
 } from "./cl_main.ts";
@@ -195,6 +196,7 @@ export function CL_Host_Register(platform: ClientPlatform = {}): ClientHost {
     cl,
     cl_name,
     cl_color,
+    cl_rate,
     autosave,
 
     clearMemory: () => {

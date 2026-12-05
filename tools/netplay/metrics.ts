@@ -226,3 +226,29 @@ export function drawn_steps(
     interpolated: steps(interpolated, ideal),
   };
 }
+
+export interface netplay_snapshots_t {
+  /** Snapshots seen in the window */
+  count: number;
+  /** The longest the window went without a new one, ms */
+  maxGapMs: number;
+}
+
+/**
+ * The longest gap between snapshots. `times` are the client seconds into a
+ * window of `seconds` at which a frame first saw a newer one, in order; the
+ * window's own ends count, so a stall at either end shows.
+ */
+export function snapshot_gaps(
+  times: number[],
+  seconds: number,
+): netplay_snapshots_t {
+  let last = 0;
+  let longest = 0;
+  for (const time of times) {
+    longest = Math.max(longest, time - last);
+    last = time;
+  }
+  longest = Math.max(longest, seconds - last);
+  return { count: times.length, maxGapMs: Math.round(longest * 1000) };
+}

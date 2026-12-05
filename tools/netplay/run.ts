@@ -37,6 +37,11 @@ export interface netplay_client_t {
   moves?: netplay_move_command_t[];
   /** Impulses and jump taps sent in the window, and how many took effect */
   probe?: netplay_probe_t;
+  /**
+   * Empty moves sent in each frame of the window besides the client's own
+   * (72 frames a second): a client that floods the room
+   */
+  flood?: number;
 }
 
 /** A script's default export (or each entry of it, if it is a list) */
@@ -76,6 +81,8 @@ export interface netplay_result_t {
     port: number;
     /** The room's CPU and frame times over the window */
     room: netplay_room_stats_t;
+    /** The clients the room's move flood limit has refused moves from */
+    flooded: string[];
     clients: netplay_client_result_t[];
   }[];
 }
@@ -112,12 +119,15 @@ function checkScript(script: netplay_script_t) {
     const { lag = 0, jitter = 0, loss = 0, ...unknown } = client.profile ?? {};
     const keys = Object.keys(unknown);
     if (keys.length > 0) fail("unknown profile key " + keys[0]);
-    const { join = [], moves = [], probe } = client;
+    const { join = [], moves = [], probe, flood = 0 } = client;
+    if (!(Number.isInteger(flood) && flood >= 0 && flood <= 32)) {
+      fail("flood must be 0 to 32");
+    }
     if (probe !== undefined && !(probe.every > 0)) fail("bad probe");
     for (const move of [...join, ...moves]) {
       if (!(move.at >= 0) || typeof move.cmd !== "string") fail("bad move");
     }
-    return { profile: { lag, jitter, loss }, join, moves, probe };
+    return { profile: { lag, jitter, loss }, join, moves, probe, flood };
   });
   return {
     map,
@@ -263,6 +273,7 @@ async function runOnce(
         join: client.join,
         moves: client.moves,
         probe: client.probe,
+        flood: client.flood,
         ticrate: script.ticrate,
         seconds: script.seconds,
         settle: script.settle,
@@ -304,7 +315,15 @@ async function runOnce(
           clients[failed].log().slice(-4000),
       );
     }
-    return { port: room.port, room: stats, clients: results };
+    return {
+      port: room.port,
+      room: stats,
+      flooded: Array.from(
+        room.log().matchAll(/(\S+) is flooding moves/g),
+        (match) => match[1],
+      ),
+      clients: results,
+    };
   } finally {
     // Clients first, so none outlives its server
     await Promise.all(clients.map((c) => c.stop()));

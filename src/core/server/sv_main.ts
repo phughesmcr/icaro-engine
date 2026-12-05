@@ -119,6 +119,7 @@ import {
   SU_WEAPONFRAME,
   SU_WEAPONFRAME2,
   svc_cdtrack,
+  svc_chokecount,
   svc_clientdata,
   svc_damage,
   svc_deltapacketentities,
@@ -329,6 +330,9 @@ export function SV_SendServerinfo(client: client_t): void {
 
   // the client restarts its move sequences with the level
   client.move_sequence = -1;
+  // and its budget: the last level's bytes are long gone
+  client.cleartime = 0;
+  client.chokecount = 0;
 
   MSG_WriteByte(client.message, svc_serverinfo);
   MSG_WriteLong(client.message, PROTOCOL_ICARO); // C: PROTOCOL_VERSION (see protocol.ts)
@@ -627,8 +631,14 @@ export function SV_SendClientMessages() {
       if (client.dropasap) {
         SV_DropClient(false); // went to another level
       } else {
+        // Reliable bytes count against the budget but are never held back
+        // (QW chokes them with the packet). The signon isn't counted, or a
+        // low rate would stall the first snapshots behind it.
+        const length = client.message.cursize;
         if (NET_SendMessage(client.netconnection, client.message) === -1) {
           SV_DropClient(true);
+        } else if (client.spawned) {
+          SV_RateCharge(client, length);
         }
         SZ_Clear(client.message);
         client.last_message = host_timing.realtime;
@@ -2069,10 +2079,68 @@ export function SV_ClientDatagramSize(sock: qsocket_t): number {
   return Math.min(DATAGRAM_MTU, Math.max(MAX_DATAGRAM_ID, Math.floor(size)));
 }
 
+/** QW/client/net_chan.c MAX_BACKUP: the bytes that may be owed */
+const RATE_MAX_BACKUP = 200;
+/**
+ * Bytes a message costs beyond its payload: the channel byte and
+ * [magic][sequence][ack] header (net_framing.ts), as QW counts its netchan
+ * header and not UDP's
+ */
+const RATE_PACKET_OVERHEAD = 10;
+
+/**
+ * QW/client/net_chan.c Netchan_CanPacket: whether the client's budget allows
+ * another packet at `now`
+ */
+export function SV_RateCanPacket(client: client_t, now: number): boolean {
+  return client.cleartime < now + RATE_MAX_BACKUP / client.rate;
+}
+
+/**
+ * QW/client/net_chan.c Netchan_Transmit's cleartime: charges a message of
+ * `length` bytes to a network client's budget. A paused server owes nothing,
+ * as in C; loopback is memory and has no budget.
+ */
+export function SV_RateCharge(
+  client: client_t,
+  length: number,
+  now: number = net_state.net_time,
+): void {
+  const sock = client.netconnection;
+  if (sock === null || sock.driver === 0) return;
+  if (sv.paused) {
+    client.cleartime = now;
+    return;
+  }
+  const time = (length + RATE_PACKET_OVERHEAD) / client.rate;
+  client.cleartime = Math.max(client.cleartime, now) + time;
+}
+
+/**
+ * Whether this frame's snapshot is held back, counting it if so
+ * (QW/server/sv_send.c SV_SendClientMessages): the transport is backed up, or
+ * the client's budget is spent. Loopback has no budget and counts nothing.
+ */
+function SV_ChokeClient(client: client_t): boolean {
+  const sock = client.netconnection!;
+  // refreshes net_time, the budget's clock
+  const ready = NET_CanSendUnreliableMessage(sock);
+  if (sock.driver === 0) return ready === false;
+  if (
+    ready === true &&
+    (sv.paused || SV_RateCanPacket(client, net_state.net_time))
+  ) {
+    return false;
+  }
+  client.chokecount++;
+  return true;
+}
+
 function SV_SendClientDatagram(client: client_t): boolean {
-  // QW-style send gating: if transport is choked/backed up, skip building
-  // expensive per-frame datagrams and try again next frame.
-  if (!NET_CanSendUnreliableMessage(client.netconnection)) {
+  // QW-style send gating: skip building expensive per-frame datagrams and try
+  // again next frame. What the frame's sv.datagram held is lost to a choked
+  // client, as with a dropped packet (QW keeps a datagram per client).
+  if (SV_ChokeClient(client)) {
     return true;
   }
 
@@ -2096,6 +2164,13 @@ function SV_SendClientDatagram(client: client_t): boolean {
   if (client.move_sequence >= 0) {
     MSG_WriteByte(_scdMsg, svc_moveack);
     MSG_WriteShort(_scdMsg, client.move_sequence);
+  }
+
+  // Not in a loopback stream: nothing there counts it
+  if (client.chokecount > 0) {
+    MSG_WriteByte(_scdMsg, svc_chokecount);
+    MSG_WriteByte(_scdMsg, Math.min(client.chokecount, 255));
+    client.chokecount = 0;
   }
 
   SV_WriteClientdataToMessage(client.edict!, _scdMsg);
@@ -2142,6 +2217,7 @@ function SV_SendClientDatagram(client: client_t): boolean {
     SV_DropClient(true);
     return false;
   }
+  SV_RateCharge(client, _scdMsg.cursize);
 
   return true;
 }

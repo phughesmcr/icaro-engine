@@ -19,6 +19,37 @@ const cmd = await import("../src/core/cmd.ts");
 const sys = await import("../src/platform/sys.ts");
 const { net_state } = await import("../src/core/net_state.ts");
 
+Deno.test("a connection silent for over net_messagetimeout's 65 s is closed", () => {
+  const FAKE_DRIVER = net.MAX_NET_DRIVERS - 1;
+  const savedDriver = net.net_drivers[FAKE_DRIVER];
+  net.net_drivers[FAKE_DRIVER] = {
+    initialized: true,
+    QGetMessage: () => 0,
+    Close: () => {},
+  };
+  const savedActive = net_state.net_activeSockets;
+  const savedFree = net_state.net_freeSockets;
+  const socket = (quiet) => {
+    const sock = new net.qsocket_t();
+    sock.disconnected = false;
+    sock.next = null;
+    net_state.net_activeSockets = sock; // as NET_NewQSocket links it
+    sock.driver = FAKE_DRIVER;
+    sock.lastMessageTime = netMain.SetNetTime() - quiet;
+    return sock;
+  };
+  try {
+    assertEqual(NET_GetMessage(socket(60)), 0, "60 s");
+    const dead = socket(70);
+    assertEqual(NET_GetMessage(dead), -1, "70 s");
+    assertEqual(dead.lost, true, "lost");
+  } finally {
+    net_state.net_activeSockets = savedActive;
+    net_state.net_freeSockets = savedFree;
+    net.net_drivers[FAKE_DRIVER] = savedDriver;
+  }
+});
+
 // NET_GetMessage and NET_Send* flag a socket whose connection died with
 // sock.lost, which CL_Disconnect uses to tell a lost connection (reconnect)
 // from a deliberate disconnect (src/cl_reconnect.ts).

@@ -97,6 +97,7 @@ const {
   svc_spawnbaseline,
   svc_spawnstatic,
   svc_spawnstaticsound,
+  svc_chokecount,
   svc_moveack,
   svc_serversequence,
   svc_sound,
@@ -1848,9 +1849,32 @@ Deno.test("revision 3 reads svc_moveack; revisions 1 and 2 still parse", () => {
       revision,
     );
   }
-  assertEqual(ICARO_REVISION, 3, "the revision the server sends");
-  assertEqual(CL_SetProtocol(PROTOCOL_ICARO, 0, 4), false, "revision 4");
+  assertEqual(CL_SetProtocol(PROTOCOL_ICARO, 0, 5), false, "revision 5");
   CL_SetProtocol(PROTOCOL_VERSION, 0);
   assertEqual(pred.cl_moveacks, false, "no move sequences under 15");
+  CL_SetProtocol(PROTOCOL_ICARO, 0);
+});
+
+Deno.test("revision 4 reads svc_chokecount, and older revisions still parse", () => {
+  assertEqual(ICARO_REVISION, 4, "the revision the server sends");
+  for (const revision of [1, 2, 3, 4]) {
+    clientParse(
+      PROTOCOL_ICARO,
+      (m) => {
+        if (revision === 4) {
+          common.MSG_WriteByte(m, svc_chokecount);
+          common.MSG_WriteByte(m, 7);
+        }
+        common.MSG_WriteByte(m, svc_serversequence);
+        common.MSG_WriteLong(m, 5000 + revision);
+      },
+      () => {
+        assertEqual(CL_GetServerSequence(), 5000 + revision, "sequence");
+        assertEqual(pred.cl_moveacks, revision >= 3, `moves at ${revision}`);
+      },
+      0,
+      revision,
+    );
+  }
   CL_SetProtocol(PROTOCOL_ICARO, 0);
 });

@@ -8,10 +8,24 @@ import {
   sv_maxspeed,
   SV_Physics_Noclip,
 } from "../src/core/server/sv_phys.ts";
-import { sv_altnoclip, SV_ClientThink } from "../src/core/server/sv_user.ts";
+import {
+  sv_altnoclip,
+  SV_ClientCommandAllowed,
+  SV_ClientThink,
+  SV_MoveAllowed,
+} from "../src/core/server/sv_user.ts";
+import {
+  SV_MOVE_FLOOD_BURST,
+  SV_MOVE_FLOOD_RATE,
+} from "../src/core/server/server.ts";
+import { CLIENT_OK } from "../src/platform/trust.ts";
 import { SV_TestState } from "./support/sv_test_state.js";
 import { sizebuf_t, SZ_Clear } from "../src/core/common.ts";
-import { Cmd_ExecuteString, src_command } from "../src/core/cmd.ts";
+import {
+  Cmd_AddCommand,
+  Cmd_ExecuteString,
+  src_command,
+} from "../src/core/cmd.ts";
 import {
   clc_move,
   clc_nop,
@@ -368,6 +382,8 @@ async function reader() {
   const edict = { v: { v_angle: new Float32Array(3) } };
   const client = {
     active: true,
+    move_tokens: SV_MOVE_FLOOD_BURST,
+    move_time: 0,
     netconnection: sock,
     edict,
     cmd: { forwardmove: 0, sidemove: 0, upmove: 0 },
@@ -565,4 +581,90 @@ Deno.test("fuzzed client messages never throw, and a bad client is dropped", asy
     net.net_drivers[driver] = savedDriver;
     client.netconnection = loopback;
   }
+});
+
+Deno.test("a client's command must be a listed word, not only start with one", () => {
+  Cmd_AddCommand("say", () => {}, CLIENT_OK);
+  Cmd_AddCommand("say_team", () => {}, CLIENT_OK);
+  for (const text of ["say hi", "SAY hi", "say", 'say"', "say\n", "ban x"]) {
+    // COM_Parse ends a word at white space and at {}()':
+    const expected = text !== 'say"';
+    assert(SV_ClientCommandAllowed(text) === expected, JSON.stringify(text));
+  }
+  for (const text of ["say_team hi", "say:x", "say(x)"]) {
+    assert(SV_ClientCommandAllowed(text), "allowed " + text);
+  }
+  for (const text of ["sayfoo", "say_teams", "banana", " say", "kickban"]) {
+    assert(SV_ClientCommandAllowed(text) === false, "refused " + text);
+  }
+});
+
+/** Moves `client` is allowed from arrivals, a list of { at, count } */
+function allowed(client, arrivals) {
+  let taken = 0;
+  let sent = 0;
+  for (const { at, count } of arrivals) {
+    for (let i = 0; i < count; i++) {
+      sent++;
+      if (SV_MoveAllowed(client, at)) taken++;
+    }
+  }
+  return { taken, sent };
+}
+
+Deno.test("the flood limit passes 72 moves a second, bunched by jitter", () => {
+  // a minute of a 72 Hz client read by a 20 Hz server, which gets nothing for
+  // a second and a half in every five and then all of it at once
+  const arrivals = [];
+  let due = 0;
+  for (let tick = 1; tick <= 1200; tick++) {
+    due += 72 / 20;
+    if (tick % 100 >= 70) continue;
+    arrivals.push({ at: 100 + tick / 20, count: Math.floor(due) });
+    due -= Math.floor(due);
+  }
+  const { taken, sent } = allowed(new client_t(), arrivals);
+  assert(sent > 4200, "sent " + sent);
+  assert(taken === sent, `${sent - taken} of ${sent} refused`);
+});
+
+Deno.test("the flood limit holds a flooding client to its rate", () => {
+  // ten seconds of 640 a second, all that a 20 Hz server reads
+  const arrivals = [];
+  for (let tick = 1; tick <= 200; tick++) {
+    arrivals.push({ at: 100 + tick / 20, count: 32 });
+  }
+  const { taken } = allowed(new client_t(), arrivals);
+  const most = SV_MOVE_FLOOD_BURST + 10 * SV_MOVE_FLOOD_RATE;
+  assert(taken <= most && taken > most - 10, `took ${taken}, limit ${most}`);
+});
+
+Deno.test("a move over the flood limit changes nothing", async () => {
+  const { queue, edict, client, read } = await reader();
+  client.move_tokens = 1;
+  client.move_time = Infinity; // no refill
+  client.moves_limited = 0;
+  client.name = "flood";
+
+  queue.push(move(0, 3, 1), move(2, 7, 2));
+  // a dedicated server prints only the lines its quiet filter lets through
+  const printed = [];
+  const log = console.log; // Sys_Printf
+  const quiet = globalThis.__ICARO_QUIET_LOGS;
+  console.log = (line) => printed.push(line);
+  globalThis.__ICARO_QUIET_LOGS = true;
+  try {
+    read();
+  } finally {
+    console.log = log;
+    globalThis.__ICARO_QUIET_LOGS = quiet;
+  }
+  assert(
+    printed.some((line) => line.startsWith("flood is flooding moves")),
+    "printed " + JSON.stringify(printed),
+  );
+  assert(edict.v.impulse === 3, "impulse " + edict.v.impulse);
+  assert(edict.v.button2 === 0, "the refused jump");
+  assert(client.move_sequence === 1, "sequence " + client.move_sequence);
+  assert(client.moves_limited === 1, "counted " + client.moves_limited);
 });

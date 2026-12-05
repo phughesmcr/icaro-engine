@@ -44,8 +44,9 @@ export const PROTOCOL_ICARO = 1015;
 // the jump button (sv_main.ts SV_WritePlayersToClient), which revision 1
 // never set. Revision 3 numbers the moves: clc_move ends with the move's
 // sequence and svc_moveack names the newest one read. The client reads
-// revisions 1 to 3 with one table (1 and 2 hold no svc_moveack).
-export const ICARO_REVISION = 3;
+// Revision 4 adds svc_chokecount. The client reads revisions 1 to 4 with one
+// table (1 and 2 hold no svc_moveack, 1 to 3 no svc_chokecount).
+export const ICARO_REVISION = 4;
 export const ICARO_HELLO_MARKER = 0;
 // The capability bits this build knows, one 32-bit word per entry, word 0
 // first. Revision 1 defines no required bits; a stream that sets a required bit
@@ -291,6 +292,10 @@ export const svc_serversequence = 99; // [long] server frame sequence number
 // Revision 3. [short] the low 16 bits of the sequence of the newest clc_move
 // the server has read, as QW/client/net_chan.c acknowledges a sequence
 export const svc_moveack = 102;
+// Revision 4. [byte] snapshots the server held back for this client since the
+// last one it sent: QuakeWorld's svc_chokecount (QW/server/sv_send.c), under
+// an Icaro number, since 42 is FitzQuake's svc_spawnbaseline2
+export const svc_chokecount = 103;
 
 // [short id] [short length] [length bytes]: an optional extension. id and
 // length are unsigned. Ids 0x0000 to 0x7fff are the engine's, 0x8000 to
