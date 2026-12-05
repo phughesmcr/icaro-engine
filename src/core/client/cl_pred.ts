@@ -642,6 +642,18 @@ export function CL_StoreCommand(
   return sequence;
 }
 
+/**
+ * Records the transport sequence of a stored command that the net_fakelag cvars
+ * delayed: -1 until the driver sends it (Icaro; no reference).
+ */
+export function CL_SetCommandNetSequence(
+  sequence: number,
+  netsequence: number,
+): void {
+  const frame = frames[sequence & UPDATE_MASK];
+  if (frame.sequence === sequence) frame.netsequence = netsequence;
+}
+
 // Movetype for the local prediction run: the view player's movetype from its
 // last playerinfo (PF_NOCLIP / PF_FLY)
 let _cl_predmovetype = PM_MOVETYPE_WALK;
