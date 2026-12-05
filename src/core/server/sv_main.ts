@@ -146,6 +146,7 @@ import {
   coop,
   deathmatch,
   EF_MUZZLEFLASH,
+  FL_JUMPRELEASED,
   FL_ONGROUND,
   MAX_SIGNON_BUFFERS,
   MOVETYPE_FLY,
@@ -1945,7 +1946,14 @@ export function SV_WritePlayersToClient(
       _playerCmd.forwardmove = cl.lastcmd != null ? cl.lastcmd.forwardmove : 0;
       _playerCmd.sidemove = cl.lastcmd != null ? cl.lastcmd.sidemove : 0;
       _playerCmd.upmove = cl.lastcmd != null ? cl.lastcmd.upmove : 0;
-      _playerCmd.buttons = 0;
+      // Deviation: QW's server never sends buttons. The jump bit (2) is
+      // set while a held jump button can still act: not yet used (QC
+      // clears FL_JUMPRELEASED when it jumps), or swimming. So the
+      // client's extrapolation, which starts with the button released,
+      // doesn't jump again for a held button.
+      const jumps = ent.v.button2 !== 0 && ent.v.health > 0 &&
+        ((ent.v.flags & FL_JUMPRELEASED) !== 0 || ent.v.waterlevel >= 2);
+      _playerCmd.buttons = jumps ? 2 : 0;
       _playerCmd.impulse = 0;
       const cmd = _playerCmd;
 

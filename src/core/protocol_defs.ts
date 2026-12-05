@@ -40,8 +40,10 @@ export const PROTOCOL_ICARO = 1015;
 // server sends ICARO_REVISION. Revision 0 is the 1015 stream from before the
 // versioned hello (svc_serverinfo had maxclients where the marker is now,
 // and Icaro's svcs had the *_rev0 numbers); the client still reads it for
-// demos.
-export const ICARO_REVISION = 1;
+// demos. Revision 2 has revision 1's layout; svc_playerinfo's usercmd carries
+// the jump button (sv_main.ts SV_WritePlayersToClient), which revision 1
+// never set. The client reads revision 1 the same way.
+export const ICARO_REVISION = 2;
 export const ICARO_HELLO_MARKER = 0;
 // The capability bits this build knows, one 32-bit word per entry, word 0
 // first. Revision 1 defines no required bits; a stream that sets a required bit

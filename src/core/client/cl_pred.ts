@@ -72,7 +72,13 @@ export function CL_MoveAngles(): Float32Array {
 export const cl_nopred = new cvar_t("cl_nopred", "0");
 export const cl_pushlatency = new cvar_t("pushlatency", "-999");
 export const cl_solid_players = new cvar_t("cl_solid_players", "1");
-export const cl_predict_players = new cvar_t("cl_predict_players", "1");
+/**
+ * QW's name. Deviation from QW, which defaults it to 1: at 0 other players are
+ * drawn one snapshot behind, between the last two (Ironwail cl_main.c
+ * CL_LerpPoint), since Icaro's server sends only 20 a second. At 1 they are
+ * extrapolated from the newest, as QW's CL_LinkPlayers does.
+ */
+export const cl_predict_players = new cvar_t("cl_predict_players", "0");
 // 1 = predict with pmove's NetQuake-physics mode, which mirrors what the
 // server runs (sv_user.ts / sv_phys.ts). 0 = original QuakeWorld pmove.
 export const cl_nqpmove = new cvar_t("cl_nqpmove", "1");
@@ -93,7 +99,10 @@ class predicted_player_t {
   declare velocity: Float32Array;
   declare state_origin: Float32Array;
   declare state_velocity: Float32Array;
+  declare prev_origin: Float32Array;
+  declare prev_angles: Float32Array;
   declare angles: Float32Array;
+  declare mtime: number;
   declare modelindex: number;
   declare msgtime: number;
   declare frame: number;
@@ -114,9 +123,14 @@ class predicted_player_t {
     // here (QW keeps it in frame->playerstate), never from .origin.
     this.state_origin = new Float32Array(3);
     this.state_velocity = new Float32Array(3);
-    this.angles = new Float32Array(3);
+    // What interpolation starts from: the previous snapshot's state_origin
+    // and cmd.angles
+    this.prev_origin = new Float32Array(3);
+    this.prev_angles = new Float32Array(3);
+    this.angles = new Float32Array(3); // Command angles to draw with
+    this.mtime = -1; // Server time (cl.mtime[0]) of the last update
     this.modelindex = 0;
-    this.msgtime = 0; // Last update time
+    this.msgtime = 0; // When the state was valid, in realtime
     this.frame = 0;
     this.flags = 0; // PF_DEAD, PF_GIB, etc.
     this.skin = 0;
@@ -671,8 +685,12 @@ const _splitTemp = [new player_state_t(), new player_state_t()];
  * so the result does not depend on whatever the last CL_PredictMove left in
  * pmove (it also includes the player being predicted), and it also works on
  * a listen server, where CL_PredictMove never runs.
+ *
+ * Not in QW: unless cl_predict_players is set, other players are not
+ * extrapolated but put `frac` (CL_LerpPoint's) of the way from the previous
+ * snapshot to the newest. dopred = false gives the newest (demo playback).
  */
-export function CL_SetUpPlayerPrediction(dopred: boolean) {
+export function CL_SetUpPlayerPrediction(dopred: boolean, frac: number = 1) {
   // Calculate player time - slightly ahead to compensate for latency
   let playertime = host_timing.realtime - cls_latency + 0.02;
   if (playertime > host_timing.realtime) {
@@ -717,11 +735,21 @@ export function CL_SetUpPlayerPrediction(dopred: boolean) {
 
     VectorCopy(pplayer.state_origin, pplayer.origin);
     VectorCopy(pplayer.state_velocity, pplayer.velocity);
+    VectorCopy(pplayer.cmd.angles, pplayer.angles);
+
+    if (dopred === false) {
+      continue;
+    }
+
+    if (cl_predict_players.value === 0) {
+      CL_InterpolatePlayer(pplayer, frac);
+      continue;
+    }
 
     // Only predict half the move to minimize overruns (QW: msec = 500 * dt)
     let msec = (500 * (playertime - pplayer.msgtime)) | 0;
 
-    if (msec <= 0 || cl_predict_players.value === 0 || dopred === false) {
+    if (msec <= 0) {
       continue; // No prediction - keep svc_playerinfo origin as-is
     }
 
@@ -764,6 +792,38 @@ export function CL_SetUpPlayerPrediction(dopred: boolean) {
     // Use the predicted result
     VectorCopy(_predTo.origin, pplayer.origin);
   }
+}
+
+/**
+ * Ironwail cl_main.c CL_RelinkEntities' lerp of origin and angles, for a
+ * player: CL_SetPlayerInfo has made prev equal the newest where there is
+ * nothing to lerp from.
+ */
+function CL_InterpolatePlayer(pplayer: predicted_player_t, frac: number) {
+  for (let i = 0; i < 3; i++) {
+    pplayer.origin[i] = pplayer.prev_origin[i] +
+      frac * (pplayer.state_origin[i] - pplayer.prev_origin[i]);
+
+    let d = pplayer.cmd.angles[i] - pplayer.prev_angles[i];
+    if (d > 180) {
+      d -= 360;
+    } else if (d < -180) {
+      d += 360;
+    }
+    pplayer.angles[i] = pplayer.prev_angles[i] + frac * d;
+  }
+}
+
+/**
+ * Whether the new snapshot has nothing to be lerped from: the player was not
+ * in the previous message (Ironwail CL_ParseUpdate's forcelink), or moved over
+ * 100 units on an axis, a teleport (CL_RelinkEntities).
+ */
+function CL_PlayerSnaps(pplayer: predicted_player_t, origin: Vec3Read) {
+  return pplayer.mtime !== cl.mtime[1] ||
+    Math.abs(origin[0] - pplayer.state_origin[0]) > 100 ||
+    Math.abs(origin[1] - pplayer.state_origin[1]) > 100 ||
+    Math.abs(origin[2] - pplayer.state_origin[2]) > 100;
 }
 
 /**
@@ -968,8 +1028,26 @@ export function CL_SetPlayerInfo(
     CL_RecordPlayerMove(playernum, pplayer, origin);
   }
 
+  // QW cl_ents.c CL_ParsePlayerinfo's parsecounttime: when the acknowledged
+  // command was sent, so CL_SetUpPlayerPrediction's latency cancels out.
+  // Arrival time where no command is acknowledged (demos).
+  const acked = frames[incoming_sequence & UPDATE_MASK];
+  const sent = acked.sequence === incoming_sequence && acked.senttime > 0 ?
+    acked.senttime :
+    host_timing.realtime;
+
+  // What to lerp from, before the state is overwritten. A second message
+  // with the same server time (paused) leaves it.
+  const repeat = pplayer.mtime === cl.mtime[0];
+  const snap = repeat === false && CL_PlayerSnaps(pplayer, origin);
+  if (repeat === false && snap === false) {
+    VectorCopy(pplayer.state_origin, pplayer.prev_origin);
+    VectorCopy(pplayer.cmd.angles, pplayer.prev_angles);
+  }
+
   pplayer.active = true;
-  pplayer.msgtime = host_timing.realtime - msec * 0.001;
+  pplayer.msgtime = sent - msec * 0.001;
+  pplayer.mtime = cl.mtime[0];
   pplayer.serverSequence = server_sequence;
 
   if (playernum + 1 === cl.viewentity) {
@@ -1007,6 +1085,11 @@ export function CL_SetPlayerInfo(
     pplayer.cmd.upmove = cmd.upmove;
     pplayer.cmd.buttons = cmd.buttons;
     pplayer.cmd.impulse = cmd.impulse;
+  }
+
+  if (snap) {
+    VectorCopy(origin, pplayer.prev_origin);
+    VectorCopy(pplayer.cmd.angles, pplayer.prev_angles);
   }
 
   // If this is the local player, bridge QW-style svc_playerinfo data
@@ -1492,5 +1575,10 @@ export function CL_ResetPrediction() {
     pplayer.velocity.fill(0);
     pplayer.state_origin.fill(0);
     pplayer.state_velocity.fill(0);
+    pplayer.prev_origin.fill(0);
+    pplayer.prev_angles.fill(0);
+    pplayer.angles.fill(0);
+    pplayer.mtime = -1;
+    pplayer.cmd.angles.fill(0);
   }
 }

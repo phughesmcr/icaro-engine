@@ -27,7 +27,7 @@ WebSocket (`src/core/net_main.ts:443`). The remote client drivers are registered
 by `src/app/net_browser.ts` only, though `tools/room/room_bench.js` already
 drives a room from Deno through `src/platform/browser/net_websocket.ts`.
 
-**Protocol.** `PROTOCOL_ICARO` is 1015, revision 1
+**Protocol.** `PROTOCOL_ICARO` is 1015, revision 2
 (`src/core/protocol_defs.ts:37,45`): QW-style `svc_playerinfo`,
 `svc_packetentities` and `svc_deltapacketentities` with PVS culling
 (`sv_main.ts`, `PE_UPDATE_BACKUP` 64), `clc_delta`, and length-prefixed
@@ -46,8 +46,10 @@ acknowledged state with `PM_NQ_PlayerMove` (`pmove.ts:2292`, `cl_nqpmove` 1), a
 port of NetQuake's physics inside QW's pmove. Its "not modelled" list is at
 `pmove.ts:2283-2290`. Acks come from the transport ack plus a latency average
 (`cl_pred.ts:451,492`), since `clc_move` has no sequence. Other players are
-extrapolated half their age (`cl_predict_players`, `cl_pred.ts:619`), as
-`QW/client/cl_ents.c` `CL_LinkPlayers` does; weapons, projectiles and the view
+drawn one snapshot behind, between the last two (Ironwail `cl_main.c`
+`CL_LerpPoint`); with `cl_predict_players` 1 they are extrapolated half their
+age instead, as `QW/client/cl_ents.c` `CL_LinkPlayers` does
+(`CL_SetUpPlayerPrediction`, `cl_pred.ts`). Weapons, projectiles and the view
 model aren't predicted, as in QW. Prediction is off on a listen host and for
 dead players. There is no error smoothing and no error counter. Debug cvars:
 `cl_nopred`, `pushlatency`, `cl_nolerp`.

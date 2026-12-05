@@ -27,6 +27,7 @@ import {
   CL_InitPrediction,
   cl_playermoves,
   cl_prederrors,
+  cl_predict_players,
   CL_PredictMove,
   CL_ResetPrediction,
   CL_SetPlayerInfo,
@@ -122,43 +123,155 @@ function init() {
   }
 }
 
+/** Runs fn with cl_predict_players at value */
+function withPredictPlayers(value, fn) {
+  const saved = cl_predict_players.value;
+  try {
+    cl_predict_players.value = value;
+    fn();
+  } finally {
+    cl_predict_players.value = saved;
+  }
+}
+
+/**
+ * Player 2's svc_playerinfo in a message of server time `time`, after the one
+ * of time `previous`
+ */
+function snapshot(previous, time, origin, yaw = 0) {
+  const cmd = idleCmd();
+  cmd.angles[1] = yaw;
+  cl.mtime[1] = previous;
+  cl.mtime[0] = time;
+  CL_SetPlayerInfo(1, origin, [0, 0, 0], 0, 0, 0, 0, 0, 0, cmd, 1, 0);
+}
+
+Deno.test("other players are drawn between the last two snapshots by default", () => {
+  assertEqual(cl_predict_players.string, "0", "default");
+  withClient(() => {
+    const oldMtime = cl.mtime.slice();
+    const draw = (frac) => {
+      CL_SetUpPlayerPrediction(true, frac);
+      return CL_GetPredictedPlayer(1);
+    };
+    try {
+      snapshot(0.95, 1, [0, 0, 500], 350);
+      assertEqual(draw(0).origin[0], 0, "first sight is not lerped");
+
+      snapshot(1, 1.05, [20, 0, 500], 10);
+      assertNear(draw(0).origin[0], 0, 0, "start of the interval");
+      assertNear(draw(0.25).origin[0], 5, 1e-5, "a quarter in");
+      assertNear(draw(0.25).angles[1], 355, 1e-5, "yaw, the short way");
+      assertNear(draw(1).origin[0], 20, 0, "the newest snapshot");
+      assertEqual(
+        CL_GetPredictedPlayer(1).state_origin[0],
+        20,
+        "state_origin stays the server's",
+      );
+
+      // demo playback passes dopred false
+      CL_SetUpPlayerPrediction(false, 0.25);
+      assertEqual(CL_GetPredictedPlayer(1).origin[0], 20, "not in demos");
+
+      // the same server time again (paused) keeps what it lerps from
+      snapshot(1.05, 1.05, [20, 0, 500], 10);
+      assertNear(draw(0.5).origin[0], 10, 1e-5, "repeated message");
+
+      // over 100 units on an axis is a teleport
+      snapshot(1.05, 1.1, [20, 101, 500]);
+      assertEqual(draw(0).origin[1], 101, "teleport snaps");
+
+      // not in the previous message: nothing to lerp from
+      snapshot(1.15, 1.2, [40, 101, 500]);
+      assertEqual(draw(0).origin[0], 40, "reappearance snaps");
+    } finally {
+      cl.mtime[0] = oldMtime[0];
+      cl.mtime[1] = oldMtime[1];
+    }
+  });
+});
+
+Deno.test("a snapshot is stamped with the acknowledged command's send time", () => {
+  withClient(() => {
+    const oldRealtime = host_timing.realtime;
+    try {
+      host_timing.realtime = 9.9;
+      const sequence = forwardCommand(9.9);
+      host_timing.realtime = 10; // 100 ms round trip
+      CL_AcknowledgeCommand(sequence);
+      CL_SetPlayerInfo(
+        1,
+        [0, 0, 500],
+        [300, 0, 0],
+        0,
+        0,
+        0,
+        0,
+        0,
+        30,
+        null,
+        1,
+        0,
+      );
+      assertNear(
+        CL_GetPredictedPlayer(1).msgtime,
+        9.87,
+        1e-9,
+        "send time less msec",
+      );
+      withPredictPlayers(1, () => {
+        CL_SetUpPlayerPrediction(true);
+        // half of the 50 ms since then, less latency, plus QW's 20 ms
+        assert(
+          CL_GetPredictedPlayer(1).origin[0] > 0,
+          "extrapolated at latency",
+        );
+      });
+    } finally {
+      host_timing.realtime = oldRealtime;
+    }
+  });
+});
+
 Deno.test("CL_SetUpPlayerPrediction extrapolates from the server state every call", () => {
   init();
-  withClient(() => {
-    const cmd = idleCmd();
-    cmd.forwardmove = 0;
-    // player 2, in the air moving +x, last update 100 ms ago
-    CL_SetPlayerInfo(
-      1,
-      new Float32Array([0, 0, 500]),
-      new Float32Array([300, 0, 0]),
-      0,
-      0,
-      0,
-      0,
-      0,
-      100,
-      cmd,
-      1,
-    );
+  withClient(() =>
+    withPredictPlayers(1, () => {
+      const cmd = idleCmd();
+      cmd.forwardmove = 0;
+      // player 2, in the air moving +x, last update 100 ms ago
+      CL_SetPlayerInfo(
+        1,
+        new Float32Array([0, 0, 500]),
+        new Float32Array([300, 0, 0]),
+        0,
+        0,
+        0,
+        0,
+        0,
+        100,
+        cmd,
+        1,
+      );
 
-    CL_SetUpPlayerPrediction(true);
-    const first = CL_GetPredictedPlayer(1).origin.slice();
-    CL_SetUpPlayerPrediction(true);
-    CL_SetUpPlayerPrediction(true);
-    const third = CL_GetPredictedPlayer(1).origin;
+      CL_SetUpPlayerPrediction(true);
+      const first = CL_GetPredictedPlayer(1).origin.slice();
+      CL_SetUpPlayerPrediction(true);
+      CL_SetUpPlayerPrediction(true);
+      const third = CL_GetPredictedPlayer(1).origin;
 
-    if (first[0] <= 0) {
-      throw new Error(`expected forward extrapolation, got x ${first[0]}`);
-    }
-    for (let i = 0; i < 3; i++) {
-      assertNear(third[i], first[i], 0, `repeat call axis ${i}`);
-    }
+      if (first[0] <= 0) {
+        throw new Error(`expected forward extrapolation, got x ${first[0]}`);
+      }
+      for (let i = 0; i < 3; i++) {
+        assertNear(third[i], first[i], 0, `repeat call axis ${i}`);
+      }
 
-    // dopred = false gives back the server position
-    CL_SetUpPlayerPrediction(false);
-    assertNear(CL_GetPredictedPlayer(1).origin[0], 0, 0, "unpredicted x");
-  });
+      // dopred = false gives back the server position
+      CL_SetUpPlayerPrediction(false);
+      assertNear(CL_GetPredictedPlayer(1).origin[0], 0, 0, "unpredicted x");
+    })
+  );
 });
 
 Deno.test("CL_PredictMove leaves cl.time alone and survives a full physents list", () => {

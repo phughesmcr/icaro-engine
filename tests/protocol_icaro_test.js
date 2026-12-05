@@ -145,7 +145,9 @@ const {
 const { PR_AllocEdicts, ED_Alloc, ED_Free } = await import(
   "../src/core/pr_edict.ts"
 );
-const { sv, svs } = await import("../src/core/server/server.ts");
+const { FL_JUMPRELEASED, sv, svs } = await import(
+  "../src/core/server/server.ts"
+);
 const {
   SV_EmitPacketEntities,
   SV_WritePlayersToClient,
@@ -477,8 +479,8 @@ Deno.test("svc_version under revision 1 must name 1015; revision 0 keeps Ironwai
     common.MSG_WriteByte(m, svc_serversequence);
     common.MSG_WriteLong(m, 77);
   }, () => {
-    assertEqual(cl_icaro.revision, 1, "revision kept");
-    assertEqual(CL_GetServerSequence(), 77, "revision 1 sequence");
+    assertEqual(cl_icaro.revision, ICARO_REVISION, "revision kept");
+    assertEqual(CL_GetServerSequence(), 77, "current revision sequence");
   });
 
   // revision 0: svc_version 1015 keeps revision 0's numbers
@@ -1508,6 +1510,87 @@ Deno.test("clientdata SU_WEAPONFRAME2 and SU_WEAPONALPHA ride on SU_EXTEND1 and 
   } finally {
     cl.stats[STAT_WEAPONFRAME] = savedFrame;
     cl.viewent.alpha = savedAlpha;
+  }
+});
+
+Deno.test("another player's usercmd carries the jump button while it can act", () => {
+  const oldClients = svs.clients;
+  const oldMaxclients = svs.maxclients;
+  const oldPrecache = sv.model_precache;
+  const oldTime = sv.time;
+  const edicts = PR_AllocEdicts(3, 105);
+
+  try {
+    sv.model_precache = ["", "progs/player.mdl"];
+    sv.time = 1;
+    svs.maxclients = 2;
+    for (const e of [edicts[1], edicts[2]]) {
+      e.v.modelindex = 1;
+      e.v.health = 100;
+      e.num_leafs = 1;
+      e.leafnums[0] = 0; // the one leaf in the PVS below
+    }
+    svs.clients = [
+      { active: true, spawned: true, edict: edicts[1], localtime: 1 },
+      {
+        active: true,
+        spawned: true,
+        edict: edicts[2],
+        localtime: 1,
+        lastcmd: {
+          angles: [0, 90, 0],
+          forwardmove: 200,
+          sidemove: 0,
+          upmove: 0,
+        },
+      },
+    ];
+
+    const cases = [
+      // button0, button2, flags, waterlevel, health, buttons sent
+      [0, 1, FL_JUMPRELEASED, 0, 100, 2, "pressed, not yet used"],
+      [1, 0, FL_JUMPRELEASED, 0, 100, 0, "attack is not sent"],
+      [0, 1, 0, 0, 100, 0, "held after the jump"],
+      [0, 1, 0, 2, 100, 2, "swimming"],
+      [0, 1, FL_JUMPRELEASED, 0, 0, 0, "dead"],
+    ];
+    for (const revision of [ICARO_REVISION, 1]) {
+      for (const [b0, b2, flags, water, health, buttons, what] of cases) {
+        Object.assign(edicts[2].v, {
+          button0: b0,
+          button2: b2,
+          flags,
+          waterlevel: water,
+          health,
+        });
+        const msg = makeMsg(200);
+        SV_WritePlayersToClient(
+          svs.clients[0],
+          edicts[1],
+          new Uint8Array([3]),
+          msg,
+        );
+        clientParse(
+          PROTOCOL_ICARO,
+          (m) => {
+            cl.maxclients = 2;
+            copyInto(m, msg);
+          },
+          () => {
+            const p = CL_GetPredictedPlayer(1);
+            assertEqual(p.cmd.buttons, buttons, what);
+            assertEqual(p.cmd.forwardmove, 200, `${what}: forwardmove`);
+          },
+          0,
+          revision, // a revision 1 demo has the same layout
+        );
+      }
+    }
+  } finally {
+    svs.clients = oldClients;
+    svs.maxclients = oldMaxclients;
+    sv.model_precache = oldPrecache;
+    sv.time = oldTime;
   }
 });
 
