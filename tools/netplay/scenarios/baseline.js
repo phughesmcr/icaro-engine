@@ -91,7 +91,6 @@ function cell(kind, fields) {
       seconds,
       // a lift ride starts at the spawn: don't settle through it
       ...(kind === "lift" ? { settle: 0 } : {}),
-      register_deathmatch: tag !== "stock",
       clients: Array.from({ length: count }, () => client),
     },
   };
@@ -174,8 +173,6 @@ function matrix() {
       }
     }
   }
-  // The room as it is: deathmatch unregistered (every other cell registers it)
-  cells.push(cell("move", { count: 4, lag: 0, ticrate: 0.05, tag: "stock" }));
   cells.push(reference("reference-end"));
   return cells;
 }
@@ -490,7 +487,6 @@ async function report(path) {
     "reference-start",
     "reference-middle",
     "reference-end",
-    "stock",
   );
   const kindOf = (c) => c.kind === "move" ? [] : [c.kind];
 

@@ -587,6 +587,9 @@ export function SV_ClientThink(): void {
   SV_AirMove();
 }
 
+// Buttons pressed by any move of the current SV_ReadClientMessage (not in C)
+let _pressedButtons = 0;
+
 export function SV_ReadClientMove(move: client_t["cmd"]): void {
   // Use cached buffer instead of allocating per-call
   const angle = _readclientmove_angle;
@@ -614,8 +617,15 @@ export function SV_ReadClientMove(move: client_t["cmd"]): void {
 
   // read buttons
   const bits = MSG_ReadByte();
-  host_state.host_client!.edict!.v.button0 = bits & 1;
-  host_state.host_client!.edict!.v.button2 = (bits & 2) >> 1;
+  // Deliberate deviation from WinQuake's SV_ReadClientMove, where the last
+  // move's buttons win: a press made by an earlier move of the same read is
+  // held for this frame, so QuakeC sees a tap shorter than a server frame. A
+  // release still takes effect at once.
+  const lastcmd = host_state.host_client!.lastcmd;
+  _pressedButtons |= bits & ~(lastcmd == null ? 0 : lastcmd.buttons);
+  const held = bits | _pressedButtons;
+  host_state.host_client!.edict!.v.button0 = held & 1;
+  host_state.host_client!.edict!.v.button2 = (held & 2) >> 1;
 
   const impulse = MSG_ReadByte();
   if (impulse) {
@@ -638,6 +648,7 @@ export function SV_ReadClientMove(move: client_t["cmd"]): void {
   host_state.host_client!.lastcmd.forwardmove = move.forwardmove;
   host_state.host_client!.lastcmd.sidemove = move.sidemove;
   host_state.host_client!.lastcmd.upmove = move.upmove;
+  host_state.host_client!.lastcmd.buttons = bits;
 }
 
 // SV_ReadClientMessage
@@ -647,30 +658,39 @@ export function SV_ReadClientMove(move: client_t["cmd"]): void {
 // Maximum messages to process per client per frame.
 // Prevents infinite loops from async message queuing (WebTransport) and
 // protects against malicious clients spamming messages to freeze the server.
-const MAX_MESSAGES_PER_CLIENT = 10;
+const MAX_RELIABLE_PER_CLIENT = 10;
+// Moves: the transports' MAX_UNRELIABLE_RUN_SERVER (net_channel.ts)
+const MAX_UNRELIABLE_PER_CLIENT = 32;
 
 let _msgLoopCount = 0;
 const MAX_MSG_LOOP_WARN = 100;
 
 export function SV_ReadClientMessage(): boolean {
   let ret;
-  let messagesProcessed = 0;
+  let reliableProcessed = 0;
+  let unreliableProcessed = 0;
   _msgLoopCount = 0;
+  _pressedButtons = 0;
 
-  do {
+  // C's `goto nextmsg` reads on until NET_GetMessage returns 0, whatever the
+  // last message's type
+  for (;;) {
     _msgLoopCount++;
     if (_msgLoopCount > MAX_MSG_LOOP_WARN) {
       Sys_Printf(
         "SV_ReadClientMessage: RUNAWAY loop count %d (msgProcessed=%d, ret=%d)\n",
         _msgLoopCount,
-        messagesProcessed,
+        reliableProcessed + unreliableProcessed,
         ret,
       );
       return false; // Force abort
     }
 
     // Hard limit to prevent infinite loops and spam attacks
-    if (messagesProcessed >= MAX_MESSAGES_PER_CLIENT) {
+    if (
+      reliableProcessed >= MAX_RELIABLE_PER_CLIENT ||
+      unreliableProcessed >= MAX_UNRELIABLE_PER_CLIENT
+    ) {
       return true;
     }
 
@@ -685,7 +705,8 @@ export function SV_ReadClientMessage(): boolean {
       return true;
     }
 
-    messagesProcessed++;
+    if (ret === 2) unreliableProcessed++;
+    else reliableProcessed++;
 
     MSG_BeginReading();
 
@@ -695,7 +716,7 @@ export function SV_ReadClientMessage(): boolean {
     // Reset delta_sequence — no delta unless client requests it
     host_state.host_client!.delta_sequence = -1;
 
-    let continueOuter = false;
+    let nextmsg = false;
     while (true) {
       if (!host_state.host_client!.active) {
         return false; // a command caused an error
@@ -710,7 +731,7 @@ export function SV_ReadClientMessage(): boolean {
 
       switch (cmdByte) {
         case -1:
-          continueOuter = true;
+          nextmsg = true;
           break; // end of message (goto nextmsg)
 
         default:
@@ -777,11 +798,9 @@ export function SV_ReadClientMessage(): boolean {
           break;
       }
 
-      if (continueOuter) break;
+      if (nextmsg) break;
     }
-  } while (ret === 1);
-
-  return true;
+  }
 }
 
 export function SV_RunClients(): void {

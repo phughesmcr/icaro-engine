@@ -16,6 +16,12 @@ const { SERVER_OK, URL_SAFE } = await import("../src/platform/trust.ts");
 const { URLCfg_Parse } = await import(
   "../src/platform/browser/url_config.ts"
 );
+const { cl, cls } = await import("../src/core/client/client.ts");
+const { CL_SendMove } = await import("../src/core/client/cl_input.ts");
+const pred = await import("../src/core/client/cl_pred.ts");
+const { host_timing } = await import("../src/core/host_state.ts");
+const { clc_move } = await import("../src/core/protocol_defs.ts");
+const { server_context } = await import("../src/core/server_context.ts");
 
 const FAKE_CVARS = [
   "net_fakelag",
@@ -45,23 +51,37 @@ const driver = {
     incoming = null;
     return sock;
   },
-  QGetMessage: () => {
+  QGetMessage: (sock) => {
     const message = inbox.shift();
     if (message === undefined) return remoteClosed ? -1 : 0;
     common.SZ_Clear(net.net_message);
     common.SZ_Write(net.net_message, message.data, message.data.length);
+    if (message.ack !== undefined) {
+      // as a sequenced transport reads the peer's ack off each packet
+      sock.ackSequence = message.ack;
+      sock.hasAck = true;
+    }
     return message.type;
   },
-  QSendMessage: (_sock, data) => record(1, data),
-  SendUnreliableMessage: (_sock, data) => record(2, data),
+  QSendMessage: (sock, data) => record(sock, 1, data),
+  SendUnreliableMessage: (sock, data) => record(sock, 2, data),
   CanSendMessage: () => true,
   CanSendUnreliableMessage: () => true,
   Close: () => outbox.push({ type: "close" }),
   Shutdown: () => {},
 };
 
-function record(type, data) {
-  outbox.push({ type, id: id(data.data), size: data.cursize, time: now });
+function record(sock, type, data) {
+  const sequence = sock.sendSequence;
+  sock.sendSequence = (sequence + 1) | 0;
+  outbox.push({
+    type,
+    id: id(data.data),
+    size: data.cursize,
+    time: now,
+    sequence,
+    bytes: data.data.slice(0, data.cursize),
+  });
   return 1;
 }
 
@@ -86,6 +106,12 @@ function quietly(fn) {
   return lines.join("\n");
 }
 
+// cl_input.ts loads the server state, with no client slots until Host_Init:
+// NET_NewQSocket would refuse every connection
+if (server_context.svs !== null) {
+  server_context.svs.maxclients = 4;
+  server_context.svs.maxclientslimit = 4;
+}
 sys.Sys_SetClockOverride(() => now);
 netMain.NET_SetBrowserTransports({
   ws: {
@@ -290,6 +316,108 @@ Deno.test("a connection that completes later is faked too", async () => {
     quietly(() => netMain.NET_Close(sock));
     setFake(0, 0, 0, 1);
   }
+});
+
+/**
+ * CL_SendMove every 20 ms for a second, to a server with no delay of its own
+ * that answers each move with a snapshot acknowledging its transport sequence.
+ * cl.mtime[0], which clc_move echoes, carries the command's sequence. Calls
+ * onSnapshot with the command the delivered snapshot answers.
+ */
+function playMoves(sock, onSnapshot) {
+  const old = {
+    netcon: cls.netcon,
+    movemessages: cl.movemessages,
+    mtime: cl.mtime[0],
+    cmd: cl.cmd,
+    realtime: host_timing.realtime,
+  };
+  const cmd = {
+    forwardmove: 0,
+    sidemove: 0,
+    upmove: 0,
+  };
+  try {
+    pred.CL_ResetPrediction();
+    cls.netcon = sock;
+    cl.movemessages = 2; // the first two are never sent
+    let answered = 0;
+    for (let i = 0; i < 50; i++) {
+      now += 0.02;
+      host_timing.realtime = now;
+      netMain.NET_Poll();
+      // a reliable takes a transport sequence too
+      if (i % 7 === 0) netMain.NET_SendMessage(sock, message(0x100));
+      cl.mtime[0] = pred.CL_GetOutgoingSequence();
+      CL_SendMove(cmd);
+      for (; answered < outbox.length; answered++) {
+        const sent = outbox[answered];
+        if (sent.bytes[0] !== clc_move) continue;
+        const move = new DataView(sent.bytes.buffer).getFloat32(1, true);
+        inbox.push({ type: 2, data: message(move).data, ack: sent.sequence });
+      }
+      while (netMain.NET_GetMessage(sock) === 2) {
+        onSnapshot(id(net.net_message.data));
+      }
+    }
+  } finally {
+    cls.netcon = old.netcon;
+    cl.movemessages = old.movemessages;
+    cl.mtime[0] = old.mtime;
+    cl.cmd = old.cmd;
+    host_timing.realtime = old.realtime;
+    pred.CL_ResetPrediction();
+  }
+}
+
+/** The stored commands' transport sequences against the ones the driver used */
+function checkMoveSequences() {
+  let checked = 0;
+  for (const sent of outbox) {
+    if (sent.bytes[0] !== clc_move) continue;
+    const move = new DataView(sent.bytes.buffer).getFloat32(1, true);
+    assertEqual(
+      pred.CL_GetFrame(move).netsequence,
+      sent.sequence,
+      "move " + move,
+    );
+    checked++;
+  }
+  assert(checked > 30, "moves sent: " + checked);
+}
+
+Deno.test("a delayed move is acknowledged by the snapshot that answers it", () => {
+  withConnection((sock) => {
+    setFake(100, 0, 0);
+    let snapshots = 0;
+    playMoves(sock, (move) => {
+      // as CL_RelinkEntities does on parsing a snapshot
+      pred.CL_AcknowledgeTransportSequence(
+        sock.ackSequence,
+        host_timing.realtime,
+      );
+      assertEqual(pred.CL_GetIncomingSequence(), move, "acknowledged move");
+      snapshots++;
+      if (snapshots === 30) {
+        checkMoveSequences();
+        const ping = pred.CL_CalcPing();
+        assert(ping >= 200 && ping <= 240, "round trip: " + ping);
+      }
+    });
+    assert(snapshots >= 30, "snapshots: " + snapshots);
+  });
+});
+
+Deno.test("with the fake cvars off a move records the sequence it goes with", () => {
+  withConnection((sock) => {
+    let snapshots = 0;
+    playMoves(sock, () => {
+      assertEqual(sock.hasAck, true, "ack at once");
+      snapshots++;
+      if (snapshots === 40) checkMoveSequences();
+    });
+    assert(snapshots >= 40, "snapshots: " + snapshots);
+  });
 });
 
 Deno.test("loopback is untouched", () => {

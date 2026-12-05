@@ -64,6 +64,7 @@ import {
 import {
   MAX_PENDING_MESSAGES_CLIENT,
   MAX_PENDING_MESSAGES_SERVER,
+  MAX_UNRELIABLE_RUN_SERVER,
   NetChannel_BuildHandshakeReply,
   NetChannel_BuildHello,
   NetChannel_EnsureSequencer,
@@ -171,8 +172,9 @@ const RTC_MAX_SDP_BYTES = 64 * 1024;
 const RTC_MAX_CANDIDATE_BYTES = 1024;
 
 // Inbound queue. A data channel can't be paused, so a peer that stops reading
-// (a hidden tab) can only coalesce unreliable messages; past this many queued
-// reliable messages the connection is dropped. Host and client values follow
+// (a hidden tab) bounds each run of unreliable messages (coalesced on a guest,
+// MAX_UNRELIABLE_RUN_SERVER kept on a host); past this many queued messages
+// the connection is dropped. Host and client values follow
 // the WebSocket server and client drivers.
 const RTC_MAX_PENDING_MESSAGES_HOST = MAX_PENDING_MESSAGES_SERVER;
 const RTC_MAX_PENDING_MESSAGES_CLIENT = MAX_PENDING_MESSAGES_CLIENT;
@@ -285,6 +287,8 @@ class RTCConnection {
       maxPendingMessages: role === "host" ?
         RTC_MAX_PENDING_MESSAGES_HOST :
         RTC_MAX_PENDING_MESSAGES_CLIENT,
+      // A host keeps its guest's moves; a guest wants only the newest update
+      maxUnreliableRun: role === "host" ? MAX_UNRELIABLE_RUN_SERVER : 1,
     });
     this.pendingMessages = this.sequencer.pendingMessages;
 

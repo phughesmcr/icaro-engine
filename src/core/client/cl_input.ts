@@ -37,6 +37,7 @@ import {
   CL_GetValidSequence,
   CL_MoveAngles,
   CL_QuantizeAngle,
+  CL_SetCommandNetSequence,
   CL_StoreCommand,
 } from "./cl_pred.ts";
 import { host_timing } from "../host_state.ts";
@@ -601,7 +602,11 @@ export function CL_SendMove(cmd: usercmd_t): void {
   _sendmove_predCmd.upmove = cmd.upmove;
   _sendmove_predCmd.buttons = bits;
   const netSequence = cls.netcon != null ? (cls.netcon.sendSequence | 0) : -1;
-  CL_StoreCommand(_sendmove_predCmd, host_timing.realtime, netSequence);
+  const cmdSequence = CL_StoreCommand(
+    _sendmove_predCmd,
+    host_timing.realtime,
+    netSequence,
+  );
 
   if (USE_QW_COMMAND_EXTENSIONS === true) {
     // Request delta compression of entities (QW-style).
@@ -626,7 +631,14 @@ export function CL_SendMove(cmd: usercmd_t): void {
     return;
   }
 
-  if (NET_SendUnreliableMessage(cls.netcon, buf) === -1) {
+  // net_fakelag may send it later, with another sequence than netSequence
+  const sent = NET_SendUnreliableMessage(
+    cls.netcon,
+    buf,
+    cmdSequence,
+    CL_SetCommandNetSequence,
+  );
+  if (sent === -1) {
     Con_Printf("CL_SendMove: lost server connection\n");
     cl_state.CL_Disconnect();
   }

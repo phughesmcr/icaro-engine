@@ -8,8 +8,6 @@ import process from "node:process";
 
 /** The line prefix of the report: the room's console shares the pipe */
 export const ROOM_PREFIX = "@room ";
-/** The harness's own room argument; game_server.ts ignores it */
-export const DEATHMATCH_ARG = "-netplaydm";
 
 export interface netplay_room_stats_t {
   /** The window's length, wall clock */
@@ -75,20 +73,7 @@ function install() {
   }) as typeof setInterval;
 }
 
-/**
- * The room never registers deathmatch, so QuakeC's cvar("deathmatch") reads
- * 0 and LibreQuake plays single-player rules: one spawn, and players telefrag
- * each other. A run with register_deathmatch registers it, before the room
- * sets it to 1.
- */
-async function registerDeathmatch() {
-  const { Cvar_RegisterVariable } = await import("../../src/core/cvar.ts");
-  const { deathmatch } = await import("../../src/core/host.ts");
-  Cvar_RegisterVariable(deathmatch);
-}
-
 // Only as a preload: room.ts imports the types and the prefix
 if (Deno.mainModule.endsWith("/server/game_server.ts")) {
-  if (Deno.args.includes(DEATHMATCH_ARG)) await registerDeathmatch();
   install();
 }

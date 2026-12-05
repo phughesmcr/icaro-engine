@@ -437,7 +437,7 @@ Deno.test("a slow server loop pauses the reader instead of dropping the client",
     assertEqual(conn.pendingMessages.length, 256, "reader paused at the cap");
     assert(conn.connected === true, "client still connected");
 
-    // Many datagrams while paused collapse into the newest one.
+    // A server keeps 32 moves of a run; later ones replace the last.
     const dgWriter = client.pair.client.datagrams.writable.getWriter();
     for (let i = 0; i < 50; i++) {
       await dgWriter.write(
@@ -445,15 +445,15 @@ Deno.test("a slow server loop pauses the reader instead of dropping the client",
       );
     }
     await waitFor(
-      () => conn.pendingMessages.length === 257,
+      () => conn.pendingMessages.length === 288,
       2000,
-      "datagram queued",
+      "datagrams queued",
     );
     await delay(30);
     assertEqual(
       conn.pendingMessages.length,
-      257,
-      "consecutive datagrams coalesced",
+      288,
+      "run of datagrams bounded",
     );
 
     const reliable = [];

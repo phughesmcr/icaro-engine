@@ -45,11 +45,6 @@ export interface netplay_script_t {
   /** The room's -ticrate, seconds per server frame; 0.05 by default */
   ticrate?: number;
   /**
-   * Register the room's deathmatch cvar, so QuakeC reads deathmatch 1 and
-   * uses the map's deathmatch spawns (room_preload.ts); off by default
-   */
-  register_deathmatch?: boolean;
-  /**
    * Where the profiles are applied: "cvars" (default) sets net_fakelag and
    * the like in the client; "socket" holds and drops frames below the
    * transport driver (impair.ts), so sequences and acks behave as on a network
@@ -72,7 +67,6 @@ export interface netplay_result_t {
   map: string;
   ticrate: number;
   impair: netplay_impair_t;
-  register_deathmatch: boolean;
   seconds: number;
   settle: number;
   seed: number;
@@ -100,7 +94,7 @@ function checkScript(script: netplay_script_t) {
     seed = 1,
     runs = 1,
   } = script;
-  const { ticrate = 0.05, register_deathmatch = false } = script;
+  const { ticrate = 0.05 } = script;
   const { impair = "cvars" } = script;
   const fail = (what: string) => {
     throw new Error("netplay script: " + what);
@@ -129,7 +123,6 @@ function checkScript(script: netplay_script_t) {
     map,
     coop,
     ticrate,
-    register_deathmatch,
     impair,
     seconds,
     settle,
@@ -255,7 +248,6 @@ async function runOnce(
     coop: script.coop,
     pak,
     ticrate: script.ticrate,
-    register_deathmatch: script.register_deathmatch,
   });
   const clients: ReturnType<typeof spawnClient>[] = [];
   try {

@@ -16,6 +16,7 @@ import {
   SZ_Alloc,
 } from "./common.ts";
 import { NET_RegisterPort } from "../platform/net_framing.ts";
+import { NetChannel_IsNewerSequence } from "../platform/net_channel.ts";
 import { Cbuf_AddText, Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "./cmd.ts";
 import { Cvar_RegisterVariable, Cvar_Set, cvar_t } from "./cvar.ts";
 import {
@@ -32,6 +33,12 @@ import {
 import type { SizeBufLike } from "../platform/net_framing.ts";
 import { NET_FreeQSocket, NET_NewQSocket } from "./net_qsocket.ts";
 import { net_state } from "./net_state.ts";
+import {
+  NET_DiagIncoming,
+  NET_DiagSent,
+  showdrop,
+  showpackets,
+} from "./net_diag.ts";
 import { server_context } from "./server_context.ts";
 
 export { hostname, NET_FreeQSocket, NET_NewQSocket };
@@ -223,6 +230,11 @@ class net_fake_queue_t {
   readonly length = new Int32Array(NET_FAKE_SLOTS);
   readonly reliable = new Uint8Array(NET_FAKE_SLOTS);
   readonly release = new Float64Array(NET_FAKE_SLOTS);
+  /** Outgoing: the sender's tag for the sequence callback, or -1 */
+  readonly tag = new Int32Array(NET_FAKE_SLOTS);
+  /** Incoming: the socket's ackSequence and hasAck as the driver read it */
+  readonly ack = new Int32Array(NET_FAKE_SLOTS);
+  readonly hasAck = new Uint8Array(NET_FAKE_SLOTS);
   head = 0;
   count = 0;
   lastRelease = 0;
@@ -254,13 +266,13 @@ class net_fake_queue_t {
     return size <= first ? 0 : -1;
   }
 
-  /** Copies a message in; the caller has checked fit() */
+  /** Copies a message in and returns its slot; the caller has checked fit() */
   push(
     src: Uint8Array,
     len: number,
     reliable: number,
     release: number,
-  ): void {
+  ): number {
     const at = this.fit(len);
     const slot = (this.head + this.count) % NET_FAKE_SLOTS;
     for (let i = 0; i < len; i++) this.data[at + i] = src[i];
@@ -270,7 +282,9 @@ class net_fake_queue_t {
     // jitter never reorders: no transport here delivers out of order
     this.lastRelease = Math.max(release, this.lastRelease);
     this.release[slot] = this.lastRelease;
+    this.tag[slot] = -1;
     this.count++;
+    return slot;
   }
 
   due(time: number): boolean {
@@ -289,6 +303,14 @@ class net_fake_queue_t {
     return slot;
   }
 }
+
+/**
+ * Told the transport sequence of a delayed unreliable message: -1 when it is
+ * taken for the delay queue, then the number the driver sends it with. A
+ * message that fake loss or a full queue drops keeps -1.
+ */
+export type net_sequenced_t = (tag: number, sequence: number) => void;
+let net_fake_sequenced: net_sequenced_t | null = null;
 
 /** The sockets NET_Connect made to another machine */
 const net_fake_clients = new WeakSet<qsocket_t>();
@@ -375,6 +397,20 @@ function NET_FakeLost(q: net_fake_queue_t): boolean {
   return NET_FakeRandom(q.lossState) * 100 < net_fakeloss.value;
 }
 
+/**
+ * Whether net_fakeloss takes the message the driver has just handed over. One
+ * that survives is counted now, while the socket holds its sequence.
+ */
+function NET_FakeArrival(
+  sock: qsocket_t,
+  q: net_fake_queue_t,
+  r: number,
+): boolean {
+  if (r === 2 && NET_FakeLost(q)) return true;
+  NET_DiagIncoming(sock, r, net_message.cursize);
+  return false;
+}
+
 /** When a direction's next message is due */
 function NET_FakeRelease(q: net_fake_queue_t): number {
   q.jitterState = (q.jitterState + 0x6d2b79f5) >>> 0;
@@ -401,9 +437,14 @@ function NET_FakeFlush(all: boolean): boolean {
   const driver = net_drivers[sock.driver];
   while (q.count > 0 && (all === true || q.due(net_state.net_time))) {
     const slot = q.shift(buf);
+    if (q.tag[slot] !== -1 && net_fake_sequenced !== null) {
+      // the number the driver takes next
+      net_fake_sequenced(q.tag[slot], sock.sendSequence | 0);
+    }
     const r = q.reliable[slot] === 1 ?
       driver.QSendMessage(sock, buf) :
       driver.SendUnreliableMessage(sock, buf);
+    NET_DiagSent(sock, q.reliable[slot] === 1, buf.cursize);
     if (r === -1 && NET_ConnectionDead(sock) === true) {
       sock.lost = true; // web-only, see NET_GetMessage
       net_fake_send_failed = true;
@@ -417,8 +458,14 @@ function NET_FakeSend(
   sock: qsocket_t,
   data: SizeBufLike,
   reliable: boolean,
+  tag = -1,
+  sequenced: net_sequenced_t | null = null,
 ): number {
   const q = net_fake_out!;
+  if (sequenced !== null) {
+    net_fake_sequenced = sequenced;
+    sequenced(tag, -1); // not sent yet
+  }
   if (NET_FakeFlush(false)) return -1;
 
   if (reliable === false && NET_FakeLost(q)) {
@@ -437,7 +484,13 @@ function NET_FakeSend(
     return net_drivers[sock.driver].QSendMessage(sock, data);
   }
 
-  q.push(data.data, len, reliable === true ? 1 : 0, NET_FakeRelease(q));
+  const slot = q.push(
+    data.data,
+    len,
+    reliable === true ? 1 : 0,
+    NET_FakeRelease(q),
+  );
+  if (sequenced !== null) q.tag[slot] = tag;
   return NET_FakeFlush(false) ? -1 : 1;
 }
 
@@ -447,6 +500,11 @@ function NET_FakeGetMessage(sock: qsocket_t): number {
   NET_FakeFlush(false);
 
   const driver = net_drivers[sock.driver];
+  // The driver reads the peer's ack off each packet as it takes it. Hold that
+  // back with the message, or the client sees an ack before the snapshot it
+  // came with and matches it to a newer move than that snapshot has run.
+  const ackSequence = sock.ackSequence;
+  const hasAck = sock.hasAck;
   let closed = false;
   // with no room, the driver keeps what it has, under its own limits
   while (q.fit(net_message.maxsize) !== -1) {
@@ -455,20 +513,28 @@ function NET_FakeGetMessage(sock: qsocket_t): number {
       closed = r === -1;
       break;
     }
-    if (r === 2 && NET_FakeLost(q)) {
+    if (NET_FakeArrival(sock, q, r)) {
       net_counts.fakeDroppedReceived++;
       continue;
     }
-    q.push(
+    const slot = q.push(
       net_message.data,
       net_message.cursize,
       r === 1 ? 1 : 0,
       NET_FakeRelease(q),
     );
+    q.ack[slot] = sock.ackSequence;
+    q.hasAck[slot] = sock.hasAck === true ? 1 : 0;
   }
+  sock.ackSequence = ackSequence;
+  sock.hasAck = hasAck;
 
   if (q.due(net_state.net_time)) {
     const slot = q.shift(net_message);
+    if (NetChannel_IsNewerSequence(q.ack[slot], sock.ackSequence)) {
+      sock.ackSequence = q.ack[slot];
+    }
+    if (q.hasAck[slot] === 1) sock.hasAck = true;
     return q.reliable[slot] === 1 ? 1 : 2;
   }
 
@@ -1325,7 +1391,8 @@ export function NET_GetMessage(sock: qsocket_t | null): number {
 
   SetNetTime();
 
-  const ret = NET_Faked(sock) ?
+  const faked = NET_Faked(sock);
+  const ret = faked ?
     NET_FakeGetMessage(sock) :
     net_drivers[sock.driver].QGetMessage(sock);
 
@@ -1347,6 +1414,10 @@ export function NET_GetMessage(sock: qsocket_t | null): number {
   if (ret > 0) {
     if (sock.driver) {
       sock.lastMessageTime = net_state.net_time;
+      // a faked socket's were counted as the driver handed them over
+      if (faked === false) {
+        NET_DiagIncoming(sock, ret, net_message.cursize);
+      }
       if (ret === 1) {
         net_counts.messagesReceived++;
       } else if (ret === 2) {
@@ -1386,13 +1457,21 @@ export function NET_SendMessage(
     sock.lost = true; // web-only, see NET_GetMessage
   }
   if (r === 1 && sock.driver) net_counts.messagesSent++;
+  if (r === 1) NET_DiagSent(sock, true, data.cursize);
 
   return r;
 }
 
+/**
+ * `sequenced`, with `tag`, is for a sender that records the message's transport
+ * sequence: it is only called when the fake cvars delay the message, as the
+ * driver otherwise numbers it now, with sock.sendSequence.
+ */
 export function NET_SendUnreliableMessage(
   sock: qsocket_t | null,
   data: SizeBufLike,
+  tag = -1,
+  sequenced: net_sequenced_t | null = null,
 ): number {
   if (!sock) {
     return -1;
@@ -1405,12 +1484,13 @@ export function NET_SendUnreliableMessage(
 
   SetNetTime();
   const r = NET_Faked(sock) ?
-    NET_FakeSend(sock, data, false) :
+    NET_FakeSend(sock, data, false, tag, sequenced) :
     net_drivers[sock.driver].SendUnreliableMessage(sock, data);
   if (r === -1 && NET_ConnectionDead(sock) === true) {
     sock.lost = true; // web-only, see NET_GetMessage
   }
   if (r === 1 && sock.driver) net_counts.unreliableMessagesSent++;
+  if (r === 1) NET_DiagSent(sock, false, data.cursize);
 
   return r;
 }
@@ -1602,6 +1682,8 @@ export function NET_Init(): void {
   Cvar_RegisterVariable(net_fakejitter);
   Cvar_RegisterVariable(net_fakeloss);
   Cvar_RegisterVariable(net_fakeseed);
+  Cvar_RegisterVariable(showpackets);
+  Cvar_RegisterVariable(showdrop);
 
   Cmd_AddCommand("slist", NET_Slist_f);
   Cmd_AddCommand("listen", NET_Listen_f);

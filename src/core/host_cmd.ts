@@ -119,6 +119,7 @@ import {
 } from "./client_host.ts";
 import { key_game, Key_ModalActive, MAXCMDLINE } from "./keys.ts";
 import { hostname } from "./net_main.ts";
+import { NET_DiagLoss } from "./net_diag.ts";
 import { SV_LinkEdict } from "./server/world.ts";
 import { SV_BroadcastPrintf, SV_ClientPrintf } from "./server/sv_send.ts";
 import { server_context } from "./server_context.ts";
@@ -1557,6 +1558,12 @@ function Host_SetPos_f() {
 
 function Host_Ping_f() {
   if (cmd_state.cmd_source === src_command) {
+    // web-only: our own loss, which the server can't know without a protocol
+    // change (QW sends it in clc_move). Nothing on loopback or in a demo.
+    if (Host_ClientConnected() && !Host_DemoPlayback()) {
+      const loss = NET_DiagLoss(client_host_state.host!.cls.netcon);
+      if (loss >= 0) Con_Printf("packet loss from server: %i%%\n", loss);
+    }
     Cmd_ForwardToServer();
     return;
   }

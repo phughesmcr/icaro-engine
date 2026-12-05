@@ -54,10 +54,18 @@ export type HandshakeReplyCheck =
   }
   | { ok: false; error: string };
 
-/** Default inbound queue caps (reliable messages; consecutive unreliables coalesce). */
+/**
+ * Default inbound queue caps. A run of consecutive unreliables counts for at
+ * most SequencerOptions.maxUnreliableRun of them.
+ */
 export const MAX_PENDING_MESSAGES_CLIENT = 4096;
 export const MAX_PENDING_MESSAGES_SERVER = 1024;
 export const MAX_PENDING_MESSAGES_WT_SERVER = 256;
+/**
+ * Consecutive client moves a server queues between two reads, about 0.4 s at
+ * 72 a second. SV_ReadClientMessage reads as many in one frame.
+ */
+export const MAX_UNRELIABLE_RUN_SERVER = 32;
 
 /** Signed 32-bit wrap-safe sequence comparison (sequence > current). */
 export function NetChannel_IsNewerSequence(
@@ -167,6 +175,12 @@ export function NetChannel_FramePacket(packet: Uint8Array): Uint8Array {
 export interface SequencerOptions {
   /** Cap on queued messages (0 disables hard overflow rejection; streams pause instead). */
   maxPendingMessages?: number;
+  /**
+   * Consecutive unreliables to keep. 1 (the default, for a client reading
+   * server updates) keeps only the newest. A server keeps more, so that every
+   * move, with its impulse and buttons, reaches SV_ReadClientMessage.
+   */
+  maxUnreliableRun?: number;
   /** Existing pending queue array to wrap (preserves external references in tests). */
   queue?: PendingPacket[];
 }
@@ -183,6 +197,7 @@ export interface NextSequencedPacket {
 export class NetChannel_Sequencer {
   readonly pendingMessages: PendingPacket[];
   readonly maxPendingMessages: number;
+  readonly maxUnreliableRun: number;
   peerSequenced = false;
   reliableSequenceValid = false;
   unreliableSequenceValid = false;
@@ -196,6 +211,7 @@ export class NetChannel_Sequencer {
 
   constructor(options: SequencerOptions = {}) {
     this.maxPendingMessages = options.maxPendingMessages ?? 0;
+    this.maxUnreliableRun = options.maxUnreliableRun ?? 1;
     this.pendingMessages = options.queue ?? [];
   }
 
@@ -204,15 +220,21 @@ export class NetChannel_Sequencer {
   }
 
   /**
-   * Queues an inbound packet. Consecutive unreliable packets coalesce in place
-   * so stale updates never grow the queue. Returns false if maxPendingMessages
-   * is positive and the queue is at capacity.
+   * Queues an inbound packet. Past maxUnreliableRun consecutive unreliables,
+   * the new one replaces the last, so a stalled reader never grows the queue
+   * without bound. Returns false if maxPendingMessages is positive and the
+   * queue is at capacity.
    */
   push(reliable: boolean, data: Uint8Array): boolean {
     const queue = this.pendingMessages;
-    if (!reliable && queue.length > 0 && !queue[queue.length - 1].reliable) {
-      queue[queue.length - 1].data = data;
-      return true;
+    if (!reliable) {
+      let run = 0;
+      for (let i = queue.length - 1; i >= 0 && !queue[i].reliable; i--) {
+        if (++run === this.maxUnreliableRun) {
+          queue[queue.length - 1].data = data;
+          return true;
+        }
+      }
     }
     if (
       this.maxPendingMessages > 0 && queue.length >= this.maxPendingMessages
@@ -224,15 +246,15 @@ export class NetChannel_Sequencer {
   }
 
   /**
-   * Dequeues the next packet. For unreliable packets, advances past any
-   * immediately following unreliable packets to deliver only the newest one
+   * Dequeues the next packet. With maxUnreliableRun 1, an unreliable packet
+   * advances past any immediately following ones, to deliver only the newest
    * before the next reliable packet.
    */
   shift(): PendingPacket | null {
     const queue = this.pendingMessages;
     if (queue.length === 0) return null;
     let msg = queue.shift()!;
-    if (!msg.reliable) {
+    if (!msg.reliable && this.maxUnreliableRun === 1) {
       while (queue.length > 0 && !queue[0].reliable) {
         msg = queue.shift()!;
       }
@@ -325,7 +347,7 @@ export class NetChannel_Sequencer {
   /**
    * Drains the queue until a non-stale packet is parsed, or null when empty.
    * The result is the same object every call: read it before calling again.
-   * onAfterShift(ctx) runs after each coalesced shift (for stream
+   * onAfterShift(ctx) runs after each shift (for stream
    * flow-control resume); pass a module-level function and its context
    * rather than a new closure each call.
    */
