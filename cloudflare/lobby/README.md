@@ -23,8 +23,9 @@ that points its `/mp/lobby` here lists only rooms hosted in browsers.
   state, the alarm that closes silent hosts and other stale sockets, TURN
   credentials. A request can drop stale sessions too; the next alarm closes
   their sockets, and a `LOBBY_HOST` or `LOBBY_JOIN` from one before then gets an
-  error and a close. `tests/cloudflare_lobby_test.js` runs it under Deno with a
-  fake `ctx`.
+  error and a close. On waking, a socket whose session can't be restored is
+  closed. `tests/cloudflare_lobby_test.js` runs it under Deno with a fake
+  `ctx`.
 
 ## Deploy
 
