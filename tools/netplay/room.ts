@@ -3,12 +3,20 @@
 // child process, WebSocket only, bound to 127.0.0.1.
 
 import { fileURLToPath } from "node:url";
+import {
+  DEATHMATCH_ARG,
+  type netplay_room_stats_t,
+  ROOM_PREFIX,
+} from "./room_preload.ts";
+
+export type { netplay_room_stats_t };
 
 export const NETPLAY_ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
 /** The only address the harness listens on or connects to */
 const HOST = "127.0.0.1";
 const START_TIMEOUT_MS = 60000;
+const REPORT_TIMEOUT_MS = 10000;
 
 export interface netplay_room_options_t {
   map: string;
@@ -17,6 +25,10 @@ export interface netplay_room_options_t {
   coop?: boolean;
   /** A pak file's path; the room's default data without one */
   pak?: string;
+  /** -ticrate, seconds per server frame; the room's 0.05 without one */
+  ticrate?: number;
+  /** Register the deathmatch cvar, which the room leaves unregistered */
+  register_deathmatch?: boolean;
 }
 
 export interface netplay_room_t {
@@ -25,6 +37,10 @@ export interface netplay_room_t {
   /** Everything the room has printed */
   log(): string;
   exited(): boolean;
+  /** Starts a window of CPU and frame times */
+  measureStart(): void;
+  /** Ends the window and resolves with what the room measured in it */
+  measureEnd(): Promise<netplay_room_stats_t>;
   /** Kills the room and resolves once it has exited */
   stop(): Promise<void>;
 }
@@ -50,6 +66,8 @@ export async function netplay_start_room(
     "--allow-net=" + HOST + ":" + port,
     "--allow-read",
     "--allow-env=ICARO_DATA,HOME,USERPROFILE",
+    "--preload",
+    "tools/netplay/room_preload.ts",
     "server/game_server.ts",
     "-nowt",
     "-wsport",
@@ -64,6 +82,8 @@ export async function netplay_start_room(
     "-parentwatch",
   ];
   if (opts.pak !== undefined) args.push("-pak", opts.pak);
+  if (opts.register_deathmatch === true) args.push(DEATHMATCH_ARG);
+  if (opts.ticrate !== undefined) args.push("-ticrate", String(opts.ticrate));
   if (opts.coop === true) args.push("-coop", "1");
 
   const child = new Deno.Command(Deno.execPath(), {
@@ -108,6 +128,23 @@ export async function netplay_start_room(
     url: "ws://" + HOST + ":" + port,
     log: () => log,
     exited: () => exited,
+    measureStart: () => child.kill("SIGUSR1"),
+    measureEnd: async () => {
+      const from = log.length;
+      child.kill("SIGUSR2");
+      const deadline = performance.now() + REPORT_TIMEOUT_MS;
+      for (;;) {
+        const at = log.indexOf(ROOM_PREFIX, from);
+        const end = at === -1 ? -1 : log.indexOf("\n", at);
+        if (end !== -1) {
+          return JSON.parse(log.slice(at + ROOM_PREFIX.length, end));
+        }
+        if (exited === true || performance.now() > deadline) {
+          throw new Error("netplay: the room gave no report");
+        }
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+    },
     stop,
   };
 }
