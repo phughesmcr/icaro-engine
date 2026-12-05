@@ -52,6 +52,11 @@ deadline included) and S8 notes at `409254d`, and the S1 note since #348 at
   while its animation loop is stalled (outside WebXR). Tried in the app's pane
   with synthetic throttling only, not with real occlusion in a normal browser;
   its other limits are in `../archive/browser-check-2026-11-28.md`, follow-up 4.
+  Since #606, `deno task netplay-browser` checked it in desktop headless
+  Chromium (2026-12-04): with the host page hidden for 60 s the guest stayed in
+  the game, server time kept the wall clock, snapshots came at 19 a second with
+  gaps up to 169 ms, and the guest's mean prediction error was about twice that
+  with the host shown. Phones are still unchecked (9.15).
 - S4: done (#294). Guests can't `kick` or `pause`, cheats need
   `sv_guestcheats 1` (never in deathmatch), and chat and name changes are
   limited as in QuakeWorld, not by the token bucket this audit suggested. #315's
@@ -69,10 +74,22 @@ deadline included) and S8 notes at `409254d`, and the S1 note since #348 at
   restart and the other recommendations aren't done. An allowlisting lobby
   refuses an upgrade with no `Origin`, which can still be forged. Real expiry
   wasn't tried.
-- S7: partly done (#297). `?server=` is limited to public DNS names and local or
-  private hosts (`ws://` only to the latter), and the world model's path is
-  checked before it's fetched. There is no confirm for a non-default `?server=`,
-  and sky and MD5 mesh fetches aren't checked this way.
+- S6: addressed in part (#609). Both browser-room lobbies refuse a public room
+  whose name holds a link or a blocked word, refuse to host for an IP in
+  `BLOCKED_HOSTS`, and cap each IP's idle sockets at 4. No sharding, report
+  button or durable per-minute limits; the WAF rule is still a dashboard step.
+- S7: partly done (#297, #610). `?server=` is limited to public DNS names and
+  local or private hosts (`ws://` only to the latter), and the world model's
+  path is checked before it's fetched. Since #610 a `?server=` other than the
+  page's default is asked about once per page load, on the engine's yes/no
+  prompt with its whole host, and `NET_LobbyServer` refuses it until a yes.
+  Skybox names and model names whose MD5 files would be fetched are refused if
+  they could leave their folder or name a scheme or origin
+  (`URLCfg_AssetPathIsSafe`). Not done: the lobby host isn't shown on the
+  connect screen itself, and the other names a server gives that are fetched
+  aren't checked this way.
+- S10: the client's two `TypeError`s found by the fuzz (9.16) are closed (#607).
+  The lobby and RTC framing limits are still not fuzzed.
 - S8: the client build's CSP gained `'wasm-unsafe-eval'` in `script-src`, for
   tracker music (#301). Since #332 and #334, three, nipplejs, zip.js and
   libopenmpt are served from `static/vendor/`; the built CSP's `script-src` no

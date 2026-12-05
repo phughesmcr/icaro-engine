@@ -579,12 +579,17 @@ step 7 wires `?base=`.
 5. **Maps** (about 15 files). Move `tests/synthetic_bsp.js` under `tools/base/`
    (its five test importers follow), the room generator, generated textures and
    lightmap, `start` and the second room; tests load both with the stub module's
-   progs.
+   progs. The rooms have 15 `info_player_coop` spawns besides
+   `info_player_start`, and 16 `info_player_deathmatch`; `next`'s start moved to
+   (144, 48) (#605).
 6. **`progs.dat` and `player.mdl`** (about 10 files). `base/qc/`, compiled by a
    compiler at hand (at first at build time; since the later 2026-12-03 decision
    the compiled file is committed), packed by `base-build`; the exemption by
    marker file instead of the pinned hash. The model generator; a test that
-   starts `start` with the Quake module, walks, jumps and changes level.
+   starts `start` with the Quake module, walks, jumps and changes level. The
+   base QuakeC picks a spawn point for each player (`SelectSpawnPoint`, after
+   id's QW `client.qc`) and moves a player who is in an arrival's way to a clear
+   one (`spawn_tdeath`) (#605).
 7. **Wiring** (about 12 files). `?base=icaro` (`url_config.ts`), the Vite
    plugin's in-memory build, `server/game_data.ts` and `TD_MountBase`,
    `headless_init`'s `opts.base` path, `docs/librequake-content.md` and
