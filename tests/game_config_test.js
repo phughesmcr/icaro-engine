@@ -14,9 +14,11 @@ const keys = await import("../src/core/keys.ts");
 const { CL_InitInput } = await import("../src/core/client/cl_input.ts");
 const { COM_AddGameDirectory } = await import("../src/core/pak.ts");
 const { quakeGame } = await import("../src/games/quake/game.ts");
-const { Host_QueueStartupConfigs, Host_WriteConfiguration } = await import(
-  "../src/core/host.ts"
-);
+const {
+  Host_AddPageListeners,
+  Host_QueueStartupConfigs,
+  Host_WriteConfiguration,
+} = await import("../src/core/host.ts");
 const { host_state } = await import("../src/core/host_state.ts");
 const { storage_port } = await import("../src/platform/storage_port.ts");
 const menu = await import("../src/games/quake/menu.ts");
@@ -219,6 +221,47 @@ Deno.test("a directory over a mission pack with no default.cfg of its own keeps 
   await mount("plainmod", { "progs.dat": "x" });
 
   startup({}, () => assertJson(moveBinds(), WEB, "the pack's, then web"));
+});
+
+Deno.test("hiding or leaving the page saves the config, but not before the startup configs have run", () => {
+  const stored = 'bind "w" "impulse 7"\n';
+  const win = new EventTarget();
+  const doc = Object.assign(new EventTarget(), { visibilityState: "visible" });
+  Host_AddPageListeners(win, doc);
+  const hide = () => {
+    doc.visibilityState = "hidden";
+    doc.dispatchEvent(new Event("visibilitychange"));
+  };
+  const saved = () => localStorage.getItem(storage_port.configKey());
+  const leave = () => win.dispatchEvent(new Event("pagehide"));
+  const initialized = host_state.host_initialized;
+
+  startup({}, () => {
+    host_state.host_initialized = true;
+    try {
+      // queued but not yet run, as between Host_Init and the first frame
+      localStorage.setItem(storage_port.configKey(), stored);
+      Host_QueueStartupConfigs();
+      hide();
+      leave();
+      assertJson(saved(), stored, "left alone");
+      run("");
+
+      for (const [name, fire] of [["hidden", hide], ["pagehide", leave]]) {
+        keys.Key_SetBinding("w".charCodeAt(0), "impulse 9");
+        localStorage.removeItem(storage_port.configKey());
+        fire();
+        assertJson(saved()?.includes("impulse 9"), true, name);
+      }
+
+      localStorage.removeItem(storage_port.configKey());
+      doc.visibilityState = "visible";
+      doc.dispatchEvent(new Event("visibilitychange"));
+      assertJson(saved(), null, "becoming visible");
+    } finally {
+      host_state.host_initialized = initialized;
+    }
+  });
 });
 
 const MOD_CFG = "unbindall\nbind w impulse10\nbind a +lookup\n";
