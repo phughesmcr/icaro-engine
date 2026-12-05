@@ -42,8 +42,10 @@ export const PROTOCOL_ICARO = 1015;
 // and Icaro's svcs had the *_rev0 numbers); the client still reads it for
 // demos. Revision 2 has revision 1's layout; svc_playerinfo's usercmd carries
 // the jump button (sv_main.ts SV_WritePlayersToClient), which revision 1
-// never set. The client reads revision 1 the same way.
-export const ICARO_REVISION = 2;
+// never set. Revision 3 numbers the moves: clc_move ends with the move's
+// sequence and svc_moveack names the newest one read. The client reads
+// revisions 1 to 3 with one table (1 and 2 hold no svc_moveack).
+export const ICARO_REVISION = 3;
 export const ICARO_HELLO_MARKER = 0;
 // The capability bits this build knows, one 32-bit word per entry, word 0
 // first. Revision 1 defines no required bits; a stream that sets a required bit
@@ -222,7 +224,8 @@ export const svc_localsound = 56;
 export const clc_bad = 0;
 export const clc_nop = 1;
 export const clc_disconnect = 2;
-export const clc_move = 3; // [usercmd_t]
+// [usercmd_t]; under PROTOCOL_ICARO revision 3 a [short] move sequence follows
+export const clc_move = 3;
 export const clc_stringcmd = 4; // [string] message
 
 // Icaro's engine layer (docs/design/protocol-design.md, "Two layers"): svcs and
@@ -285,6 +288,9 @@ export const CM_ANGLE2 = 1 << 7;
 export const svc_packetentities = 97; // [...]
 export const svc_deltapacketentities = 98; // [...]
 export const svc_serversequence = 99; // [long] server frame sequence number
+// Revision 3. [short] the low 16 bits of the sequence of the newest clc_move
+// the server has read, as QW/client/net_chan.c acknowledges a sequence
+export const svc_moveack = 102;
 
 // [short id] [short length] [length bytes]: an optional extension. id and
 // length are unsigned. Ids 0x0000 to 0x7fff are the engine's, 0x8000 to

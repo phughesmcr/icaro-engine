@@ -142,9 +142,9 @@ export const WT_PACKET_HEADER_BYTES = 9; // [magic:u8][sequence:u32][acknowledge
 // plus the sequencing header.
 export const WT_MAX_FRAME_PAYLOAD = NET_MAXMESSAGE + WT_PACKET_HEADER_BYTES;
 
-// Bumped with every PROTOCOL_ICARO revision (protocol.ts), so a stale client
-// is turned away here, before the hello: 2 is revision 1 (the versioned
-// hello), 3 is revision 2 (remote players' jump button).
+// A bump turns a stale client away here, before the svc_serverinfo hello: 2
+// came with PROTOCOL_ICARO revision 1 (the versioned hello), 3 with revision 2
+// (remote players' jump button). Revision 3 did not bump it.
 export const WT_PROTOCOL_VERSION = 3;
 export const WT_HANDSHAKE_ACCEPT = 0;
 export const WT_HANDSHAKE_REJECT = 1;

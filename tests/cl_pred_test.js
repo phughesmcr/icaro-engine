@@ -17,11 +17,13 @@ import {
 } from "../src/games/quake/protocol.ts";
 import {
   CL_AcknowledgeCommand,
+  CL_AcknowledgeMove,
   CL_AcknowledgeTransportSequence,
   CL_CalcPing,
   CL_GetDisplayPing,
   CL_GetEntityFrame,
   CL_GetFrame,
+  CL_GetIncomingSequence,
   CL_GetOutgoingSequence,
   CL_GetPredictedPlayer,
   CL_InitPrediction,
@@ -37,6 +39,7 @@ import {
   CL_SetUpPlayerPrediction,
   CL_SetValidSequence,
   cl_simorg,
+  cl_simsmooth,
   CL_StoreCommand,
   player_state_t,
 } from "../src/core/client/cl_pred.ts";
@@ -1093,5 +1096,98 @@ Deno.test("acknowledged moves set where the server's frames start", () => {
     // five of them
     assertJson(originOf(11), Array.from(moved(50).origin));
     assert(originOf(12)[0] > originOf(11)[0], "the sixth is the next frame");
+  });
+});
+
+Deno.test("a move acknowledgement names the move by its low 16 bits", () => {
+  withClient(() => {
+    // across the 16-bit wrap: moves 0 to 65539
+    for (let i = 0; i < 65540; i++) {
+      CL_StoreCommand(idleCmd(), 99);
+    }
+    CL_AcknowledgeMove(65534, 100);
+    assertEquals(CL_GetIncomingSequence(), 65534, "before the wrap");
+    CL_AcknowledgeMove(2, 100);
+    assertEquals(CL_GetIncomingSequence(), 65538, "past the wrap");
+    assertEquals(CL_GetFrame(65538).receivedtime, 100, "stamped");
+    // an older one, and one from before a level change, change nothing
+    CL_AcknowledgeMove(65535, 101);
+    CL_AcknowledgeMove(400, 101);
+    assertEquals(CL_GetIncomingSequence(), 65538, "stale");
+  });
+});
+
+Deno.test("a state further on than its acknowledged move replays past it", () => {
+  const frame = 1000 / 72;
+  withSnapshots(1 / 72, () => {
+    for (let i = 0; i < 3; i++) {
+      runMove();
+    }
+    // the last snapshot holds two server frames for one more move
+    for (const [sequence, frames] of [[1, 1], [2, 1], [3, 2]]) {
+      CL_AcknowledgeCommand(sequence);
+      cl.mtime[0] += frames / 72;
+      CL_SetServerState(START, [0, 0, 0], true);
+    }
+    for (let i = 0; i < 3; i++) {
+      runMove(12);
+    }
+    CL_PredictMove();
+    // two moves the state's frames cover show as the next frame from it
+    const next = moved(frame).origin[0];
+    assertNear(originOf(4)[0], next, 1e-3);
+    assertNear(originOf(5)[0], next, 1e-3);
+    const past = moved(frame, 36 - 2 * frame).origin[0];
+    assertNear(originOf(6)[0], past, 1e-3);
+  });
+});
+
+/** Predicts three moves, then hands back a state off to the side by y */
+function corrected(y, fn) {
+  withSnapshots(1 / 72, () => {
+    for (let i = 0; i < 3; i++) {
+      runMove();
+    }
+    CL_PredictMove();
+    const since = readNetplay().next;
+    cl.mtime[0] += 1 / 72;
+    CL_SetServerState([START[0], START[1] + y, START[2]], [0, 0, 0], true);
+    CL_PredictMove();
+    fn(() => readNetplay(since).corrections);
+  });
+}
+
+Deno.test("a correction decays in the view instead of snapping", () => {
+  corrected(4, (records) => {
+    // the prediction takes it at once, the drawn view not yet
+    assertNear(cl_simorg[1], START[1] + 4, 1e-3);
+    assertNear(cl_simsmooth[1], -4, 1e-3);
+    assertNear(records()[0].replay, 4, 1e-3);
+    assertNear(records()[0].distance, 0, 1e-3);
+
+    host_timing.realtime += 0.1; // one time constant
+    CL_PredictMove();
+    assertNear(cl_simsmooth[1], -4 / Math.E, 1e-3);
+    assertNear(records()[1].replay, 0, 1e-3);
+    assertNear(records()[1].distance, 4 - 4 / Math.E, 1e-3);
+  });
+});
+
+Deno.test("a correction too large to smooth snaps", () => {
+  corrected(100, (records) => {
+    assertEquals(cl_simsmooth[1], 0, "no offset");
+    assertNear(records()[0].distance, 100, 1e-3);
+  });
+});
+
+Deno.test("a reset or a dead player leaves no view offset", () => {
+  corrected(4, () => {
+    cl.stats[0] = 0;
+    CL_PredictMove();
+    assertEquals(cl_simsmooth[1], 0, "dead");
+  });
+  corrected(4, () => {
+    CL_ResetPrediction();
+    assertEquals(cl_simsmooth[1], 0, "reset");
   });
 });

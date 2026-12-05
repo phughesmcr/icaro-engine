@@ -35,6 +35,7 @@ import { NET_SendUnreliableMessage } from "../net_main.ts";
 import {
   CL_GetServerSequence,
   CL_GetValidSequence,
+  cl_moveacks,
   CL_MoveAngles,
   CL_QuantizeAngle,
   CL_SetCommandNetSequence,
@@ -607,6 +608,12 @@ export function CL_SendMove(cmd: usercmd_t): void {
     host_timing.realtime,
     netSequence,
   );
+
+  // PROTOCOL_ICARO revision 3 (not in C): the server acknowledges the move
+  // by this number (QW's netchan sequence)
+  if (cl_moveacks === true) {
+    MSG_WriteShort(buf, cmdSequence);
+  }
 
   if (USE_QW_COMMAND_EXTENSIONS === true) {
     // Request delta compression of entities (QW-style).

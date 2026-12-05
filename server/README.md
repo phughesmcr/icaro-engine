@@ -464,11 +464,13 @@ network loss.
     updates, clientdata, `clc_move`).
   - **Sequencing header** (`0x71`, 4-byte sequence, 4-byte ack) with separate
     reliable and datagram receive sequence lanes and transport-level
-    acknowledgments for client prediction.
+    acknowledgments. Client prediction takes its acknowledgement from the game
+    stream (`svc_moveack`, `PROTOCOL_ICARO` revision 3), and from this header
+    only for older revisions.
   - **Connect handshake** (defined in `../src/net.ts`): the first reliable frame
     each way. The client sends `"ICARO"` plus a version byte
-    (`WT_PROTOCOL_VERSION`, currently 3; it is bumped with every
-    `PROTOCOL_ICARO` revision). The server replies `"ICARO"`, its version, a
+    (`WT_PROTOCOL_VERSION`, currently 3; the
+    `PROTOCOL_ICARO` revision is checked later, from `svc_serverinfo`). The server replies `"ICARO"`, its version, a
     status byte (accept/reject) and a UTF-8 reason. A client slot is allocated
     only after a valid hello. A wrong version, missing datagram support or no
     free slot gets a reject with a reason (for example "Server is full"), which

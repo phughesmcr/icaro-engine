@@ -8,6 +8,7 @@
 import {
   cl_playermoves,
   cl_prederrors,
+  cl_viewcorrections,
   type netmetric_ring_t,
 } from "../../core/client/cl_pred.ts";
 
@@ -15,6 +16,7 @@ import {
 export interface netplay_cursor_t {
   errors: number;
   moves: number;
+  corrections: number;
 }
 
 export interface netplay_error_t {
@@ -38,9 +40,20 @@ export interface netplay_move_t {
   distance: number;
 }
 
+export interface netplay_correction_t {
+  /** The client's realtime of the frame */
+  time: number;
+  /** How far corrections moved the drawn view in it, in Quake units */
+  distance: number;
+  /** The same before smoothing: what the frame's replay moved */
+  replay: number;
+}
+
 export interface netplay_read_t {
   errors: netplay_error_t[];
   moves: netplay_move_t[];
+  /** One per predicted frame */
+  corrections: netplay_correction_t[];
   /** Records overwritten before this read */
   dropped: netplay_cursor_t;
   next: netplay_cursor_t;
@@ -88,14 +101,32 @@ function moveRecord(data: Float64Array, at: number): netplay_move_t {
 
 /** The records since the cursor (all that are held, without one), as copies */
 export function read(
-  since: netplay_cursor_t = { errors: 0, moves: 0 },
+  since: netplay_cursor_t = { errors: 0, moves: 0, corrections: 0 },
 ): netplay_read_t {
   const errors = readRing(cl_prederrors, since.errors, errorRecord);
   const moves = readRing(cl_playermoves, since.moves, moveRecord);
+  const corrections = readRing(
+    cl_viewcorrections,
+    since.corrections,
+    (data, at) => ({
+      time: data[at],
+      distance: data[at + 1],
+      replay: data[at + 2],
+    }),
+  );
   return {
     errors: errors.records,
     moves: moves.records,
-    dropped: { errors: errors.dropped, moves: moves.dropped },
-    next: { errors: cl_prederrors.total, moves: cl_playermoves.total },
+    corrections: corrections.records,
+    dropped: {
+      errors: errors.dropped,
+      moves: moves.dropped,
+      corrections: corrections.dropped,
+    },
+    next: {
+      errors: cl_prederrors.total,
+      moves: cl_playermoves.total,
+      corrections: cl_viewcorrections.total,
+    },
   };
 }

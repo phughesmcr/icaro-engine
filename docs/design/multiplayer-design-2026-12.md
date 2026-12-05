@@ -28,11 +28,11 @@ WebSocket (`src/core/net_main.ts:443`). The remote client drivers are registered
 by `src/app/net_browser.ts` only, though `tools/room/room_bench.js` already
 drives a room from Deno through `src/platform/browser/net_websocket.ts`.
 
-**Protocol.** `PROTOCOL_ICARO` is 1015, revision 2
+**Protocol.** `PROTOCOL_ICARO` is 1015, revision 3
 (`src/core/protocol_defs.ts:37,45`): QW-style `svc_playerinfo`,
 `svc_packetentities` and `svc_deltapacketentities` with PVS culling
 (`sv_main.ts`, `PE_UPDATE_BACKUP` 64), `clc_delta`, and length-prefixed
-extensions. `clc_move` carries no msec, sequence or checksum
+extensions. `clc_move` carries a sequence, but no msec or checksum
 (`src/core/client/cl_input.ts:539-632`).
 
 **Server.** NetQuake physics. Each frame reads every queued `clc_move`, then
@@ -51,9 +51,12 @@ median difference between snapshot times), each move's predicted state is whole
 server frames past the acknowledged one, with the newest move's input, as
 `SV_RunClients` and `SV_Physics` run them; where those frames start comes from
 how far each snapshot's ack moved. The view runs the frames that later moves
-show are over, then move by move. Acks come from the transport ack plus a
-latency average
-(`cl_pred.ts:451,492`), since `clc_move` has no sequence. Other players are
+show are over, then move by move. Against a faster server, the replay also
+runs past the acknowledged state by the time it holds beyond its move (a frame
+that read no move still moved the player). Each move carries a sequence that
+the server sends back (`svc_moveack`, revision 3); older streams use the
+transport ack plus a latency average. A correction decays in the drawn view
+(`cl_simsmooth`, about 100 ms; further than 64 units snaps). Other players are
 drawn one snapshot behind, between the last two (Ironwail `cl_main.c`
 `CL_LerpPoint`); with `cl_predict_players` 1 they are extrapolated half their
 age instead, as `QW/client/cl_ents.c` `CL_LinkPlayers` does

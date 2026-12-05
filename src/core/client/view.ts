@@ -52,6 +52,7 @@ import {
   cl_nopred,
   cl_simangles,
   cl_simorg,
+  cl_simsmooth,
   cl_simvel,
 } from "./cl_pred.ts";
 import { PF_NOCLIP } from "../protocol_defs.ts";
@@ -184,6 +185,7 @@ const _calcrefdef_forward = new Float32Array(3);
 const _calcrefdef_right = new Float32Array(3);
 const _calcrefdef_up = new Float32Array(3);
 const _calcrefdef_angles = new Float32Array(3);
+const _calcrefdef_origin = new Float32Array(3);
 
 /**
  * True when the view should follow the QuakeWorld-style predicted state
@@ -849,7 +851,12 @@ export function V_CalcRefdef() {
   // Use predicted position for local player when running remotely (QuakeWorld-style prediction)
   // Use server-interpolated position when running locally, during demos, or if prediction is disabled
   const usePrediction = V_UsePrediction();
-  const playerorg = usePrediction ? cl_simorg : ent.origin;
+  // a prediction correction decays in the view (Icaro, cl_pred.ts)
+  let playerorg = ent.origin;
+  if (usePrediction) {
+    VectorAdd(cl_simorg, cl_simsmooth, _calcrefdef_origin);
+    playerorg = _calcrefdef_origin;
+  }
   const xr = isXRActive();
 
   // transform the view offset by the model's matrix to get the offset from

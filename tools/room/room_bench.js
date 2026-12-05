@@ -213,6 +213,7 @@ for (let i = 0; i < opts.bots; i++) {
     nextThink: 0,
     nextImpulse: 0,
     impulse: 0,
+    moves: 0,
     unreliable: 0,
   });
 }
@@ -265,7 +266,7 @@ function botFrame(now) {
     }
     bot.yaw = (bot.yaw + bot.turn + 360) % 360;
 
-    // clc_move (CL_SendMove): time, 3 x angle16, forward/side/up, buttons, impulse, clc_delta
+    // clc_move (CL_SendMove): time, 3 x angle16, forward/side/up, buttons, impulse, sequence, clc_delta
     let o = 0;
     moveBuf[o++] = 3;
     moveView.setFloat32(o, bot.time, true);
@@ -285,6 +286,8 @@ function botFrame(now) {
     moveBuf[o++] = 1 | (Math.random() < 0.05 ? 2 : 0); // attack, sometimes jump
     moveBuf[o++] = bot.impulse;
     bot.impulse = 0;
+    moveView.setUint16(o, bot.moves++ & 0xffff, true);
+    o += 2;
     if (bot.seq !== 0) {
       moveBuf[o++] = clc_delta;
       moveBuf[o++] = bot.seq & 255;
