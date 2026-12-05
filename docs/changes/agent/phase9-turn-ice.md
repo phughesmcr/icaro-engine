@@ -16,3 +16,4 @@
 - `design/browser-hosted-rooms.md`, Status: TURN credentials last 1 hour; a
   joiner renews them and restarts ICE over the data channel (tested with fakes
   only). The lobby needs a redeploy, the client first or with it.
+- `architecture-plan.md`, Phase 9, "Still to come": 9.14a is done; drop it.

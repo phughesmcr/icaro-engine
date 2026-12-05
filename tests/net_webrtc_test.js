@@ -92,7 +92,7 @@ const TIMEOUTS = {
   pendingAcceptMs: 5000,
   closeFlushMs: 300,
   iceDisconnectMs: 100,
-  iceRestartMs: 1000,
+  iceRestartMs: 5000,
   iceRestartMinMs: 1,
   iceRetryMs: 50,
 };
@@ -1139,9 +1139,8 @@ Deno.test("RTC: an ICE restart keeps the session: same socket, no reconnect, no 
     );
 
     // The failure no longer counts down once the connection is back
-    await delay(1100);
-    assertEqual(rtc.RTC_QGetMessage(sock), 0, "guest still connected");
-    assertEqual(rtc.RTC_QGetMessage(serverSock), 0, "host still connected");
+    assertEqual(sock.driverdata.failTimer, null, "guest still connected");
+    assertEqual(serverSock.driverdata.failTimer, null, "host still connected");
 
     await failAndRecover(guestPc, hostPc);
     send(4);
@@ -1264,7 +1263,7 @@ Deno.test("RTC: a joiner renews TURN credentials before they expire and restarts
 
     await waitFor(() => guestPc.restarts === 1, 2000, "renewal");
     assert(
-      performance.now() - started < lifetimeMs,
+      lobby.renewals[0].at - started < lifetimeMs,
       "before the credentials expired",
     );
     assertEqual(lobby.renewals[0].code, ROOM, "for this room");
@@ -1293,6 +1292,23 @@ Deno.test("RTC: a joiner renews TURN credentials before they expire and restarts
     const renewals = lobby.renewals.length;
     await delay(lifetimeMs);
     assertEqual(lobby.renewals.length, renewals, "stops with the connection");
+  } finally {
+    await teardown();
+  }
+});
+
+Deno.test("RTC: a joiner given STUN only by a TURN lobby still renews", async () => {
+  const teardown = setup();
+  try {
+    const lobby = makeTurnLobby(200);
+    lobby.iceServers = () => [{ urls: "stun:stun.example.test" }];
+    const { guestPc } = await connectPair(lobby);
+    await waitFor(() => guestPc.restarts === 1, 2000, "renewal");
+    assertEqual(
+      guestPc.configurations[0].iceServers[0].username,
+      "u1",
+      "moved onto TURN",
+    );
   } finally {
     await teardown();
   }

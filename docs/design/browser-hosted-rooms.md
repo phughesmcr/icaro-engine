@@ -388,8 +388,9 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
     renews a working relay, and helps where the channel still carries data. On
     a dead path (a Wi-Fi to cellular switch, say) the offer can't arrive: the
     connection closes after the wait, 10 s later than without restarts.
-  - A room that has left the lobby can't be renewed, so a relayed player drops
-    when the credentials expire.
+  - If renewals keep failing (the room has left the lobby, say), no restart
+    follows, so a relayed connection drops when its credentials expire, the
+    host's side included.
 - **How often TURN is needed:** older studies put it at about 15–22% of
   connections [docs: studies from 2015–16]. Mobile carriers' NATs often behave
   as symmetric NATs [unverified]. Without TURN, a share of mobile players

@@ -803,9 +803,9 @@ async function _RTC_RestartIce(conn: RTCConnection) {
     Con_DPrintf("WebRTC: restarting ICE\n");
     pc.restartIce();
     const offer = await pc.createOffer();
-    if (stale()) return;
+    if (stale() === true) return;
     await pc.setLocalDescription(offer);
-    if (stale()) return;
+    if (stale() === true) return;
     _RTC_SendControl(conn, "offer", id, { type: offer.type, sdp: offer.sdp });
   } catch (error) {
     Con_DPrintf(
@@ -836,12 +836,12 @@ async function _RTC_AnswerRestart(
   const closed = () => conn.closing === true;
   try {
     const iceServers = await _RTC_IceServers();
-    if (closed()) return;
+    if (closed() === true) return;
     _RTC_SetIceServers(pc, iceServers);
     // Candidates arriving meanwhile queue behind this in the browser
     await pc.setRemoteDescription({ type: offer.type, sdp: offer.sdp });
     const answer = await pc.createAnswer();
-    if (closed()) return;
+    if (closed() === true) return;
     await pc.setLocalDescription(answer);
     _RTC_SendControl(conn, "answer", id, {
       type: answer.type,
@@ -906,11 +906,11 @@ function _RTC_OnControl(conn: RTCConnection, text: string) {
   if (signal.kind === "candidate") {
     _RTC_AddCandidate(conn, data);
   } else if (signal.kind === "offer" && conn.role === "host") {
-    if (_RTC_ValidDescription(data, "offer")) {
+    if (_RTC_ValidDescription(data, "offer") === true) {
       _RTC_AnswerRestart(conn, signal.id, data);
     }
   } else if (signal.kind === "answer" && conn.role === "client") {
-    if (_RTC_ValidDescription(data, "answer")) {
+    if (_RTC_ValidDescription(data, "answer") === true) {
       _RTC_OnRestartAnswer(conn, signal.id, data);
     }
   }
@@ -1440,10 +1440,11 @@ async function _RTC_ConnectAttempt(
     sock.driverdata = conn;
     rtc_connections.set(sock, conn);
 
-    // Renew TURN credentials before they expire
+    // Renew TURN credentials before they expire. A joiner given STUN only (the
+    // lobby's fallback) renews too: the host's relay needs the restart.
     if (
       conn.restartPeer === true && lifetimeMs !== null &&
-      _RTC_HasTurn(iceServers) && rtc_signaller !== null &&
+      rtc_signaller !== null &&
       typeof rtc_signaller.renewIce === "function"
     ) {
       conn.iceLifetimeMs = lifetimeMs;
