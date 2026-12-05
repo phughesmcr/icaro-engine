@@ -376,10 +376,10 @@ days, L a week or more.
   reproduced and its cause is unknown (follow-up 1 in
   `../archive/browser-check-2026-11-28.md`).
 - TURN credentials last 6 hours, and non-browser clients skip the Origin check.
-  S, **read**. **Partly done (#297, #302):** they last 3 hours (finding S5 in
-  `multiplayer-security.md` asked for 1 or less), and a live host gets fresh
-  ones for new connections; an open relayed connection drops when its
-  credentials expire. S5's other recommendations aren't done. A lobby with an
+  S, **read**. **Partly done (#297, #302, #618):** they last 1 hour, a joiner
+  renews them and restarts ICE in band, and a live host gets fresh ones for new
+  connections. One credential per session, a Turnstile token on repeated joins
+  and usage alerts aren't done. A lobby with an
   Origin allowlist (the Cloudflare one) now refuses an upgrade with no `Origin`,
   which a non-browser client can still forge. These need a lobby redeploy, with
   the client deployed first or at the same time, and weren't checked on a
