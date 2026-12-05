@@ -356,5 +356,8 @@ Android phone in Chrome. On each:
 - background the app for 10 s and for 5 min, in single player and in
   multiplayer;
 - switch from Wi-Fi to cellular in multiplayer;
+- in multiplayer, after a minute of moving, record what `netstats` prints on each
+  device, `secs` included, reloading the page before another network
+  (`server/README.md`, "Network diagnostics");
 - pair a Bluetooth controller;
 - tap each menu item.

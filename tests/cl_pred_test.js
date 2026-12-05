@@ -33,6 +33,7 @@ import {
   CL_GetOutgoingSequence,
   CL_GetPredictedPlayer,
   CL_InitPrediction,
+  CL_NetStats,
   cl_nopred,
   cl_playermoves,
   cl_prederrors,
@@ -49,6 +50,7 @@ import {
   cl_simorg,
   cl_simsmooth,
   CL_StoreCommand,
+  cl_viewcorrections,
   player_state_t,
 } from "../src/core/client/cl_pred.ts";
 import { read as readNetplay } from "../src/app/dev/netplay.ts";
@@ -59,6 +61,12 @@ import {
   host_timescale,
 } from "../src/core/host.ts";
 import { host_timing } from "../src/core/host_state.ts";
+import { key_state } from "../src/core/key_state.ts";
+import { key_console, key_game } from "../src/platform/input_port.ts";
+import { Cmd_ExecuteString, src_command } from "../src/core/cmd.ts";
+import { Con_SetPrintFunctions } from "../src/core/common.ts";
+import { _sprintf } from "../src/core/console.ts";
+import { NET_DiagIncoming } from "../src/core/net_diag.ts";
 import { CL_SendCmd } from "../src/core/client/cl_main.ts";
 import { TC_BindClientHost } from "./support/client_host_bind.js";
 
@@ -920,6 +928,147 @@ Deno.test("the metric rings keep the newest records in the same buffers", () => 
     assertEqual(readNetplay(next).moves.length, 0);
     assert(cl_prederrors.data === buffers[0], "no new error buffer");
     assert(cl_playermoves.data === buffers[1], "no new move buffer");
+  });
+});
+
+/** Empties the three rings, then fills each from [time, value] pairs */
+function fillRings(errors, corrections, moves) {
+  const fill = (ring, records, write) => {
+    ring.total = 0;
+    for (const [time, value] of records) {
+      write(ring.data, ring.next(), time, value);
+    }
+  };
+  fill(cl_prederrors, errors, (data, at, time, value) => {
+    // predicted (1, 2, 3), the server's value units away along x
+    data.set([0, time, 1, 2, 3, 1 + value, 2, 3], at);
+  });
+  fill(cl_viewcorrections, corrections, (data, at, time, value) => {
+    data.set([time, value, 1000], at); // the replay's figure isn't summed
+  });
+  fill(cl_playermoves, moves, (data, at, time, value) => {
+    data.set([1, 0, time, 1, value], at);
+  });
+}
+
+/** The pairs [i, i] for i from 1 to count, newest first */
+function ramp(count) {
+  return Array.from({ length: count }, (_, i) => [count - i, count - i]);
+}
+
+Deno.test("netstats gives count, mean, p95 and span of each ring", () => {
+  withClient(() => {
+    fillRings([], [], []);
+    const buffer = CL_NetStats();
+    assertJson([...buffer], new Array(12).fill(0));
+
+    // wrapped: the first 5 moves are overwritten
+    const capacity = cl_playermoves.capacity;
+    const moves = Array.from(
+      { length: capacity + 5 },
+      (_, i) => [i, i < 5 ? 1e6 : 2],
+    );
+    fillRings(ramp(20), [[10, 4]], moves);
+    const stats = CL_NetStats();
+    assert(stats === buffer, "no new buffer");
+    assertJson([...stats], [
+      ...[20, 10.5, 19, 19],
+      ...[1, 4, 4, 0],
+      ...[capacity, 2, 2, capacity - 1],
+    ]);
+
+    // fewer records than last time: nothing is left over from them
+    fillRings(ramp(2), [], []);
+    assertJson([...CL_NetStats().slice(0, 4)], [2, 1.5, 2, 1]);
+  });
+});
+
+/** What the netstats command prints */
+function runNetStats() {
+  const printed = [];
+  Con_SetPrintFunctions(
+    (fmt, ...args) =>
+      printed.push(args.length === 0 ? fmt : _sprintf(fmt, ...args)),
+    null,
+  );
+  try {
+    Cmd_ExecuteString("netstats", src_command);
+  } finally {
+    Con_SetPrintFunctions(null, null);
+  }
+  return printed.join("");
+}
+
+Deno.test("netstats prints a line per metric", () => {
+  withClient(() => {
+    init();
+    fillRings(ramp(20), [[10, 0.25]], []);
+    assertEqual(
+      runNetStats(),
+      "netcode, in units\n" +
+        "            count   mean    p95  secs\n" +
+        "pred error     20  10.50  19.00    19\n" +
+        "view corr       1   0.25   0.25     0\n" +
+        "remote step     0\n",
+    );
+  });
+});
+
+Deno.test("netstats adds loss and choke on a remote connection only", () => {
+  withClient(() => {
+    init();
+    const state = cls.state;
+    const netcon = cls.netcon;
+    try {
+      cls.state = ca_connected;
+      cls.netcon = { driver: 0 }; // loopback
+      assert(!runNetStats().includes("loss"), "nothing on loopback");
+
+      cls.netcon = { driver: 1, connecttime: 1 };
+      for (const sequence of [1, 2, 4]) { // 3 never arrives
+        cls.netcon.unreliableReceiveSequence = sequence;
+        NET_DiagIncoming(cls.netcon, 2, 8);
+      }
+      assert(
+        runNetStats().endsWith("loss 25%, choked 0%\n"),
+        "loss and choke, and no ping without a sample",
+      );
+    } finally {
+      cls.state = state;
+      cls.netcon = netcon;
+    }
+  });
+});
+
+Deno.test("netstats leaves out what is recorded behind the console", () => {
+  withClient(() => {
+    const dest = key_state.key_dest;
+    try {
+      fillRings([], [], []);
+      let sequence = 10;
+      const move = (x) => {
+        CL_SetServerSequence(sequence++);
+        playerInfo(2, [x, 0, 24]);
+      };
+      const moves = () => [...CL_NetStats().slice(8, 10)];
+
+      key_state.key_dest = key_game;
+      move(0); // first sight
+      move(8);
+      move(16);
+      key_state.key_dest = key_console;
+      assertJson(moves(), [2, 8]); // nothing recorded behind it yet
+      move(16);
+      move(16);
+      assertJson(moves(), [2, 8]);
+
+      key_state.key_dest = key_game; // a bound key reads the rings as they are
+      assertJson(moves(), [4, 4]);
+      move(16);
+      assertJson(moves(), [5, 3.2]);
+    } finally {
+      key_state.key_dest = dest;
+    }
   });
 });
 

@@ -426,6 +426,25 @@ client whose frame rate is below the server's send rate reads high (31 % at
 server does that to most moves, so `showdrop` on a server isn't a measure of
 network loss.
 
+`netstats` (Icaro; not `net_stats`, which counts messages) prints the client's
+netcode metrics, in Quake units: the count, mean, 95th percentile (`p95`) and
+seconds spanned of
+
+- `pred error`: how far each acknowledged move's predicted origin was from the
+  server's, over the last 1024 moves;
+- `view corr`: how far corrections moved the drawn view in each predicted frame,
+  over the last 1024 frames (17 s at 60 fps, 8 s at 120);
+- `remote step`: how far each other player moved between the snapshots that sent
+  them, over the last 4096.
+
+In a remote connection it then prints `ping` as the client measures it, loss and
+choke. The host of its own room has only `remote step`: its client is on
+loopback, which predicts nothing to compare. Run from the console or with a menu up, the first three are as they were
+when it opened, since the game keeps recording behind it; `bind n netstats`
+reads them mid-game. The records are kept across level changes and connections
+until the page is reloaded: reload before measuring another network, and note the
+`secs` column with the figures.
+
 ## Rate and choke
 
 QuakeWorld's byte budget (`QW/client/net_chan.c` `Netchan_CanPacket`). A player
