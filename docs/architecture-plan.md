@@ -99,6 +99,13 @@ read the arguments. Quake's is in `src/games/quake/content.ts`, with the `rogue`
 to check, `registered` stays 0 and any game directory runs, from the arguments or
 the `game` command. The baseline has no names left.
 
+10.6a is done (#698): the menu toolkit (`menu_list`, `menu_draw`, `menu_state`,
+`menu_cvars`, `menu_touch`, `menu_advanced`, `menu_maps`), `cl_tent`,
+`room_rules`, `qc_services` and `protocol` are in `src/games/shared/`. The Levels
+and Mods menus take their titles from the game (`MapsMenuGame`,
+`M_Maps_SetGame`); Quake's are in `menu_levels.ts`. The layer test fails if a
+folder in `src/games/` imports another game's, or if `games/shared/` imports any.
+
 ## Target, 2026-12
 
 Layers, with imports pointing downward only:
