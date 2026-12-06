@@ -70,7 +70,7 @@ type Ops = {
   attach(): void;
   map(name: unknown): Promise<"ok" | "missing" | "failed">;
   cmd(text: unknown): Promise<string>;
-  step(action: unknown, tics: unknown): Promise<unknown>;
+  step(action: unknown, tics: unknown, opts: unknown): Promise<unknown>;
   dev(module: unknown, fn: unknown, rest: unknown[]): Promise<string>;
   eval(source: unknown, rest: unknown[]): Promise<string>;
 };
@@ -205,7 +205,7 @@ async function run(
     case "cmd":
       return await ops().cmd(args[0]);
     case "step":
-      return await ops().step(args[1] ?? {}, args[0]);
+      return await ops().step(args[1] ?? {}, args[0], args[2] ?? {});
     case "dev":
       return JSON.parse(await ops().dev(args[0], args[1], args.slice(2)));
     case "eval":

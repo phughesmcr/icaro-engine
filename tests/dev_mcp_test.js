@@ -3,7 +3,12 @@
 // that server/agent_mcp.ts, which a playing agent talks to, has no write tool.
 
 import { PassThrough } from "node:stream";
-import { dev_mcp_close_all, dev_mcp_serve } from "../server/dev_mcp.ts";
+import {
+  dev_mcp_close_all,
+  dev_mcp_serve,
+  DEV_READS,
+  DEV_WRITES,
+} from "../server/dev_mcp.ts";
 import { GD_BASE_MAPS } from "../server/game_data.ts";
 import { mcp_session } from "./support/agent_mcp_client.js";
 import { assert, assertJson } from "./support/assert.js";
@@ -121,7 +126,13 @@ Deno.test("dev-mcp: no eval tool, and no way to one", async () => {
 Deno.test("dev-mcp: a client opens a session, inspects it and closes", async () => {
   const c = await connect();
   try {
-    const session = await c.call("open", { base: "icaro" });
+    const opened = JSON.parse(await c.call("open", { base: "icaro" }));
+    const session = opened.session;
+    assert(Number.isInteger(opened.mark) && opened.mark > 0, "open's mark");
+    const startup = JSON.parse(
+      await c.call("log", { session, since: opened.mark }),
+    );
+    assertJson(startup.length, 0, "the log after open's mark");
     const dev = async (module, fn, ...args) =>
       JSON.parse(await c.call("dev", { session, module, fn, args }));
 
@@ -149,6 +160,34 @@ Deno.test("dev-mcp: a client opens a session, inspects it and closes", async () 
     await c.call("step", { session, tics: 2 });
     const log = JSON.parse(await c.call("log", { session, since: mark }));
     assert(log.some((e) => e.text === "over mcp"), "the log since the mark");
+
+    const obs = JSON.parse(
+      await c.call("step", {
+        session,
+        action: { face: 0 },
+        format: "json",
+        ents: 3,
+        map: 5,
+      }),
+    );
+    assert(obs.entities.length <= 3, "a json step lists at most ents");
+    for (const e of obs.entities) {
+      assert(Number.isInteger(e.id) && typeof e.x === "number", "an entity");
+    }
+    assertJson(obs.map.size, 5, "a json step's map");
+    const turned = JSON.parse(
+      await c.call("step", { session, action: { yaw: 90 }, format: "json" }),
+    );
+    assert(/ yaw=90 /.test(turned.status), "yaw turns: " + turned.status);
+    const text = await c.call("step", { session });
+    assert(/ pos=/.test(text), "a step is text by default");
+    await refused(
+      c.call("step", { session, action: { button: "forward" } }),
+      /button/,
+      "an action field step doesn't take",
+    );
+    const netplay = await dev("netplay", "read");
+    assert(Array.isArray(netplay.errors), "netplay read: " + netplay);
     await refused(
       dev("edicts", "nothing"),
       /exports no function/,
@@ -159,6 +198,28 @@ Deno.test("dev-mcp: a client opens a session, inspects it and closes", async () 
     await refused(c.call("mark", { session }), /no session/, "after close");
   } finally {
     await c.close();
+  }
+});
+
+Deno.test("dev-mcp: dev's description lists every dev function", async () => {
+  const listed = (table, module) =>
+    (table[module] ?? []).map((fn) => fn.slice(0, fn.indexOf("(")));
+  for await (const entry of Deno.readDir(ROOT + "src/app/dev")) {
+    const module = entry.name.replace(/\.ts$/, "");
+    if (module === "guard" || module === entry.name) continue;
+    const source = await Deno.readTextFile(
+      ROOT + "src/app/dev/" + entry.name,
+    );
+    // Dev_ exports are helpers for the engine's own callers
+    const exported = [
+      ...source.matchAll(/^export (?:async )?function (\w+)/gm),
+    ].map((m) => m[1]).filter((name) => name.startsWith("Dev_") === false)
+      .sort();
+    const described = [
+      ...listed(DEV_READS, module),
+      ...listed(DEV_WRITES, module),
+    ].sort();
+    assertJson(described, exported, module + "'s functions");
   }
 });
 
@@ -232,7 +293,8 @@ Deno.test("deno task dev-mcp serves on stdio and ends its sessions", async () =>
     const replies = decoder.decode(output.stdout).trim().split("\n")
       .map((line) => JSON.parse(line)); // stdout is the protocol's alone
     assertJson(
-      replies.find((r) => r.id === 2).result.content[0].text,
+      JSON.parse(replies.find((r) => r.id === 2).result.content[0].text)
+        .session,
       "s1",
       "the session opened",
     );

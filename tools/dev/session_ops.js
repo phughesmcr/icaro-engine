@@ -95,11 +95,19 @@ export async function Dev_SessionOps(src, repo, line) {
         said = null;
       }
     },
-    async step(action, tics) {
+    /** The observation text, or with format "json" its object */
+    async step(action, tics, opts) {
       if (Number.isInteger(tics) === false || tics < 0 || tics > MAX_TICS) {
         throw new Error("step: tics is a whole number from 0 to " + MAX_TICS);
       }
-      return await agent.Agent_Step(action, tics);
+      // only the observation's options: render and the rest stay the engine's
+      const { format, ents, map } = opts ?? {};
+      if (format !== undefined && format !== "text" && format !== "json") {
+        throw new Error("step: format is text or json");
+      }
+      const obs = await agent.Agent_Step(action, tics, { format, ents, map });
+      // as JSON alike from both backends, as dev's results are
+      return format === "json" ? JSON.parse(JSON.stringify(obs)) : obs;
     },
     // dev and eval answer with the JSON of their result, made here, so that
     // both backends turn values into JSON alike
