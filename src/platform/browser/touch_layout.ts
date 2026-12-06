@@ -648,7 +648,7 @@ export function TL_SetActive(name: string): boolean {
 export function TL_AddProfile(): string | null {
   const s = TL_Store();
   if (s.profiles.length >= TL_MAX_PROFILES) return null;
-  const copy = TL_CheckProfile(JSON.parse(JSON.stringify(TL_Active())), "");
+  const copy = TL_CheckProfile(structuredClone(TL_Active()), "");
   copy.name = TL_UniqueName(
     s.profiles,
     "Layout " + (s.profiles.length + 1),
