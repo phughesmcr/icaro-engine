@@ -179,7 +179,7 @@ so the per-IP limits are unchanged for them.
 | `-wsport <port>`                                                                  | off                              | Also accept game clients over WebSocket on this TCP port. A room started by the lobby gets its own port here                                                                                                                                                                                                                                                                                                                                                                 |
 | `-wshost <addr>`                                                                  | `-ip`'s address, else `127.0.0.1` | WebSocket listen address                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `-wstls`                                                                          | off                              | Serve `wss://` with `-cert`/`-key` instead of plain `ws://`                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `-nowt`                                                                           | off                              | No WebTransport listener: WebSocket only. Needs `-wsport`; without `-wstls` no cert or key is read and `--unstable-net` isn't needed. Not for rooms the lobby starts: it waits for the WebTransport listener's startup line (see [WebSocket-only rooms](#websocket-only-rooms))                                                                                                                                                                                              |
+| `-nowt`                                                                           | off                              | No WebTransport listener: WebSocket only. Needs `-wsport`; without `-wstls` no cert or key is read and `--unstable-net` isn't needed. The lobby never passes it: its rooms always listen for WebTransport (see [WebSocket-only rooms](#websocket-only-rooms))                                                                                                                                                                                              |
 | `-trustproxy`                                                                     | off                              | Take the client's address from `CF-Connecting-IP`, then `?ip=`, whatever the peer, not only from loopback. Only for a listener that nothing but the proxy can reach (see [WebSocket-only rooms](#websocket-only-rooms))                                                                                                                                                                                                                                                      |
 
 ## Connecting from Browser
@@ -365,10 +365,11 @@ deno run '--allow-net=0.0.0.0:8080' --allow-read --allow-env=ICARO_DATA,HOME,USE
 - Use `-trustproxy` only when the proxy is the only way to reach the port.
   Anyone who can connect directly can claim any address and get round the per-IP
   limits.
-- The lobby can't start these rooms: it waits for the "WebTransport server
-  listening" line, which a `-nowt` room never prints. Its listener line is
-  "WebSocket server listening on ...", followed by "Server initialized!" once
-  the map has spawned.
+- The lobby never starts these rooms: its rooms always listen for
+  WebTransport. A `-nowt` room's listener line is "WebSocket server listening
+  on ...", followed by "Server initialized!" once the map has spawned. Started
+  with `-statusnonce`, it reports readiness on the status line as any room
+  does.
 
 ## How other players are drawn
 
@@ -556,17 +557,20 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
   its directory, then each file from disk when it is loaded. Supports on-demand
   loose map files via `COM_EnsureFile`.
 - In room mode, reports its player count to the lobby on a structured stdout
-  status line (`@@ICARO_STATUS`), on every change and every 5s. It also emits
-  `[Heartbeat]` log lines every 30s and `[WATCHDOG]` stderr ticks every 5s,
-  which `room_process_manager.ts` uses to hide or terminate wedged processes.
+  status line (`@@ICARO_STATUS`), on every change and at least every 5s
+  (`ROOM_STATUS_INTERVAL_S`). That line is the lobby's only signal from the
+  room: the first one with `active: true` means it has started, and a room
+  that stops sending them is hidden from joins and then terminated. It also
+  emits `[Heartbeat]` log lines every 30s.
 
 ### Room lifecycle
 
-- A room counts as started once it has bound its port and spawned its map. A
+- A room counts as started at its first status line with `active: true`,
+  written once it has bound its ports and spawned its map. A
   missing map or a port that is already in use fails room creation instead of
   listing a dead room.
 - The lobby reaps rooms that have reported no players for 5 minutes, and rooms
-  whose watchdog stops. Rooms that report players are never reaped as idle.
+  that send no status line for 30 seconds. Rooms that report players are never reaped as idle.
 - A room exits by itself after `-idletimeout` seconds with no players (whether
   or not anyone ever joined), when its server shuts down after a `Host_Error`,
   or when the lobby goes away (its stdin pipe closes).
@@ -577,7 +581,7 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
   only reused once its process has exited.
 - The lobby logs its own operational lines unfiltered. Room processes keep the
   quiet allowlist (`__ICARO_QUIET_LOGS`), and the lobby relays what they print,
-  except status and watchdog lines.
+  except status lines.
 
 ### Files
 
