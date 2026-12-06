@@ -10,7 +10,9 @@ await import("../src/render/gl_rsurf.ts");
 const gl_model = await import("../src/core/gl_model.ts");
 await import("../src/core/client/client.ts");
 const { COM_AddPack } = await import("../src/core/pak.ts");
-const { writeMap, smallMap } = await import("../tools/base/synthetic_bsp.js");
+const { writeMap, smallMap } = await import(
+  "../tools/formats/synthetic_bsp.js"
+);
 const { TR_AsDedicated, TR_BindClient } = await import(
   "./support/render_bind.js"
 );

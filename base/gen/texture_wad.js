@@ -16,13 +16,13 @@ import {
   Maptex_Trigger,
   Maptex_Wall,
 } from "./maptex.js";
-import { PakFolder_IsInside } from "./pak_folder.js";
+import { PakFolder_IsInside } from "../../tools/formats/pak_folder.js";
 import {
   MIPTEX_BODY_BYTES,
   Miptex_Write,
   WAD_TYP_MIPTEX,
   Wad_Write,
-} from "./wad.js";
+} from "../../tools/formats/wad.js";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 

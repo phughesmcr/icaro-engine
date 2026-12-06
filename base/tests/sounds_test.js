@@ -3,18 +3,18 @@
 // engine's own GetWavinfo reads each clip (rate, width, loop points), the
 // ambient loops join at their seam, and the synthesiser is deterministic.
 
-import { assertEqual, assertThrows } from "./support/assert.js";
+import { assertEqual, assertThrows } from "../../tests/support/assert.js";
 import { fileURLToPath } from "node:url";
-import { GetWavinfo } from "../src/core/snd_mem.ts";
-import { COM_LoadPackFile } from "../src/core/pak.ts";
-import { Base_Build } from "../tools/base/build.js";
-import { BASE_SOUND_NAMES, Sound_Build } from "../tools/base/sound.js";
-import { Render_Sounds } from "../tools/base/render.js";
-import { Base_ReadSources } from "../tools/base/sources.js";
-import { Synth_Render, Synth_Sine } from "../tools/base/synth.js";
-import { Wav_Write } from "../tools/base/wav.js";
+import { GetWavinfo } from "../../src/core/snd_mem.ts";
+import { COM_LoadPackFile } from "../../src/core/pak.ts";
+import { Base_Build } from "../gen/build.js";
+import { BASE_SOUND_NAMES, Sound_Build } from "../gen/sound.js";
+import { Render_Sounds } from "../gen/render.js";
+import { Base_ReadSources } from "../gen/sources.js";
+import { Synth_Render, Synth_Sine } from "../gen/synth.js";
+import { Wav_Write } from "../../tools/formats/wav.js";
 
-const BASE_DIR = fileURLToPath(new URL("../base", import.meta.url));
+const BASE_DIR = fileURLToPath(new URL("../", import.meta.url));
 
 const sources = Base_ReadSources(BASE_DIR);
 const pakBytes = Base_Build(sources);
@@ -44,7 +44,7 @@ Deno.test("base sounds: every sound the engine names is in the pak", async () =>
     ]
   ) {
     const text = await Deno.readTextFile(
-      fileURLToPath(new URL("../" + file, import.meta.url)),
+      fileURLToPath(new URL("../../" + file, import.meta.url)),
     );
     for (const m of text.matchAll(/"([a-z0-9_]+\/[a-z0-9_]+\.wav)"/g)) {
       found.add("sound/" + m[1]);
@@ -200,9 +200,15 @@ Deno.test("base sounds: the sine is a sine, and uses no Math.sin", async () => {
   // machines: the generators use + - * / and exact functions only
   const forbidden =
     /Math\.(sin|cos|tan|pow|exp|sqrt|log|atan2?|hypot|random)\b|\*\*/;
-  for (const file of ["synth.js", "sound.js", "wav.js"]) {
+  for (
+    const file of [
+      "base/gen/synth.js",
+      "base/gen/sound.js",
+      "tools/formats/wav.js",
+    ]
+  ) {
     const text = await Deno.readTextFile(
-      fileURLToPath(new URL("../tools/base/" + file, import.meta.url)),
+      fileURLToPath(new URL("../../" + file, import.meta.url)),
     );
     const code = text.split("\n").filter((l) =>
       /^\s*(\/\/|\/\*|\*)/.test(l) === false

@@ -2,36 +2,36 @@
 // names server/game_data.ts, url_config.ts and the Vite dev server give it,
 // TD_MountBase, headless_init's opts.base, and the dev server's in-memory pak.
 
-import { assert } from "./support/assert.js";
+import { assert } from "../../tests/support/assert.js";
 import { fileURLToPath } from "node:url";
 import {
   agent_mcp_headless_options,
   agent_mcp_parse_args,
-} from "../server/agent_mcp.ts";
-import { DataDir_Candidates } from "../server/data_files.ts";
+} from "../../server/agent_mcp.ts";
+import { DataDir_Candidates } from "../../server/data_files.ts";
 import {
   GD_BASE_MAPS,
   GD_BASE_PAK,
   GD_DATA_DIR,
   GD_ICARO_DIR,
-} from "../server/game_data.ts";
-import { headless_search_paths } from "../server/headless_host.ts";
-import { com_args_state } from "../src/core/com_args_state.ts";
-import { COM_CheckRegistered } from "../src/core/common.ts";
+} from "../../server/game_data.ts";
+import { headless_search_paths } from "../../server/headless_host.ts";
+import { com_args_state } from "../../src/core/com_args_state.ts";
+import { COM_CheckRegistered } from "../../src/core/common.ts";
 import {
   COM_AddPack,
   COM_FindFile,
   COM_IcaroBaseMounted,
   COM_LoadPackFile,
-} from "../src/core/pak.ts";
-import { Pak_Write } from "../tools/base/pak.js";
-import { BASE_PAK_PATH } from "../tools/base/build.js";
-import { Base_DevPak } from "../tools/base/dev_pak.js";
-import { BASE_MAP_NAMES } from "../tools/base/map.js";
-import { Base_ReadSources } from "../tools/base/sources.js";
-import { TD_MountBase } from "./support/test_data.js";
+} from "../../src/core/pak.ts";
+import { Pak_Write } from "../../tools/formats/pak.js";
+import { BASE_PAK_PATH } from "../gen/build.js";
+import { Base_DevPak } from "../gen/dev_pak.js";
+import { BASE_MAP_NAMES } from "../gen/map.js";
+import { Base_ReadSources } from "../gen/sources.js";
+import { TD_MountBase } from "../../tests/support/test_data.js";
 
-const BASE_DIR = fileURLToPath(new URL("../base", import.meta.url));
+const BASE_DIR = fileURLToPath(new URL("../", import.meta.url));
 
 function same(actual, expected, what) {
   assert(

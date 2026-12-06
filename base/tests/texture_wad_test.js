@@ -1,8 +1,12 @@
-// icaro.wad (tools/base/texture_wad.js): Icaro's map textures as a WAD2 for
+// icaro.wad (base/gen/texture_wad.js): Icaro's map textures as a WAD2 for
 // qbsp, its miptex lumps, its determinism, the starter template's use of it,
 // and the refusal to write it into the repository.
 
-import { assert, assertEqual, assertThrows } from "./support/assert.js";
+import {
+  assert,
+  assertEqual,
+  assertThrows,
+} from "../../tests/support/assert.js";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
@@ -12,16 +16,16 @@ import {
   MAPTEX_SKIP,
   MAPTEX_TRIGGER,
   MAPTEX_WALL,
-} from "../tools/base/maptex.js";
+} from "../gen/maptex.js";
 import {
   TEXTURE_WAD_PATH,
   TextureWad_Build,
   TextureWad_Textures,
   TextureWad_Write,
-} from "../tools/base/texture_wad.js";
-import { WAD_TYP_MIPTEX } from "../tools/base/wad.js";
+} from "../gen/texture_wad.js";
+import { WAD_TYP_MIPTEX } from "../../tools/formats/wad.js";
 
-const ROOT = fileURLToPath(new URL("../", import.meta.url));
+const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 
 /** The lumps of a WAD2: [ { name, type, data } ], in directory order */
 function readWad(wad) {

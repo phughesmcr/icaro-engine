@@ -16,7 +16,11 @@ import { Glyphs_Parse } from "./glyphs.js";
 import { Help_Build } from "./help.js";
 import { Hud_Build } from "./hud.js";
 import { Menus_Build } from "./menus.js";
-import { WAD_TYP_MIPTEX, WAD_TYP_QPIC, Wad_Write } from "./wad.js";
+import {
+  WAD_TYP_MIPTEX,
+  WAD_TYP_QPIC,
+  Wad_Write,
+} from "../../tools/formats/wad.js";
 
 /**
  * glyphText: the contents of base/fonts/small.glyphs; palette: the 768-byte

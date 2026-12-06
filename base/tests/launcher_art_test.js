@@ -1,4 +1,4 @@
-// tools/base/launcher_art.js: the launcher's backdrops, the icons and the iOS
+// base/gen/launcher_art.js: the launcher's backdrops, the icons and the iOS
 // launch images.
 
 import {
@@ -7,12 +7,12 @@ import {
   LauncherArt_Build,
   LauncherArt_Paths,
   LauncherArt_Splashes,
-} from "../tools/base/launcher_art.js";
-import { Base_ReadSources } from "../tools/base/sources.js";
-import { assert, assertThrows } from "./support/assert.js";
+} from "../gen/launcher_art.js";
+import { Base_ReadSources } from "../gen/sources.js";
+import { assert, assertThrows } from "../../tests/support/assert.js";
 
 const sources = Base_ReadSources(
-  new URL("../base", import.meta.url).pathname,
+  new URL("../", import.meta.url).pathname,
 );
 
 async function sha256(bytes) {

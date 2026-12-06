@@ -2,14 +2,14 @@
 // format, conchars, the WAD2 writer (round-tripped through src/core/wad.ts),
 // the generated pics, their determinism, and the PNG renderer.
 
-import { assertEqual } from "./support/assert.js";
+import { assertEqual } from "../../tests/support/assert.js";
 import { fileURLToPath } from "node:url";
 import {
   W_CleanupName,
   W_GetLumpinfo,
   W_GetLumpName,
   W_LoadWadFile,
-} from "../src/core/wad.ts";
+} from "../../src/core/wad.ts";
 import {
   COLOUR_INK,
   Conchars_Build,
@@ -18,15 +18,15 @@ import {
   GOLD_INK,
   INK,
   SHADOW,
-} from "../tools/base/conchars.js";
-import { Gfx_Build } from "../tools/base/gfx.js";
-import { Glyphs_Parse } from "../tools/base/glyphs.js";
-import { Png_Encode } from "../tools/base/png.js";
-import { Render_Art } from "../tools/base/render.js";
-import { Base_ReadSources } from "../tools/base/sources.js";
-import { WAD_TYP_QPIC, Wad_Write } from "../tools/base/wad.js";
+} from "../gen/conchars.js";
+import { Gfx_Build } from "../gen/gfx.js";
+import { Glyphs_Parse } from "../gen/glyphs.js";
+import { Png_Encode } from "../../tools/formats/png.js";
+import { Render_Art } from "../gen/render.js";
+import { Base_ReadSources } from "../gen/sources.js";
+import { WAD_TYP_QPIC, Wad_Write } from "../../tools/formats/wad.js";
 
-const BASE_DIR = fileURLToPath(new URL("../base", import.meta.url));
+const BASE_DIR = fileURLToPath(new URL("../", import.meta.url));
 
 function throws(fn, pattern, message) {
   try {
@@ -442,7 +442,7 @@ function qpic(bytes) {
 
 Deno.test("gfx: gfx.wad holds conchars and the four pics, with the engine's sizes", () => {
   const gfx = Gfx_Build(GLYPH_TEXT, PALETTE);
-  // the HUD lumps of step 3 are in it too (base_menus_test.js)
+  // the HUD lumps of step 3 are in it too (menus_test.js)
   const names = entryNames(gfx.wad);
   for (const name of ["backtile", "conchars", "disc", "net", "turtle"]) {
     assertEqual(names.includes(name), true, name + " is in gfx.wad");
@@ -464,7 +464,7 @@ Deno.test("gfx: gfx.wad holds conchars and the four pics, with the engine's size
     assertEqual(new Set(pic.data).size > 2, true, name + " has detail");
   }
 
-  // the menu, screen and help pictures follow it (base_menus_test.js)
+  // the menu, screen and help pictures follow it (menus_test.js)
   assertEqual(gfx.lmps[0].name, "gfx/conback.lmp", "first loose file");
   const conback = qpic(gfx.lmps[0].data);
   assertEqual(conback.width + "x" + conback.height, "320x200", "conback");

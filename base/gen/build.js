@@ -12,7 +12,7 @@ import {
   Map_SourceName,
 } from "./map.js";
 import { ENGINE_SOURCE_PREFIX } from "./engine_pak.js";
-import { Pak_Write } from "./pak.js";
+import { Pak_Write } from "../../tools/formats/pak.js";
 import { PLAYER_MDL_NAME, PlayerMdl_Build } from "./player_mdl.js";
 import {
   BASE_SOUND_NAMES,
@@ -27,7 +27,7 @@ import {
  * -game <mod> stacks on it as on LibreQuake. The name and layout were decided
  * on 2026-12-03 (docs/base-content.md, Decisions). server/game_data.ts
  * (GD_BASE_PAK) and url_config.ts (?base=icaro) repeat them, because neither can
- * import tools/; tests/base_wiring_test.js checks that they agree.
+ * import tools/; base/tests/wiring_test.js checks that they agree.
  */
 export const BASE_PAK_PATH = "icaro/id1/pak0.pak";
 
@@ -47,7 +47,7 @@ export const BASE_COPIED_FILES = [
 
 /**
  * base/qc/ holds the QuakeC, its README, the committed progs.dat compiled from
- * it (deno task base-qc) and the sources' hash (tools/base/qc.js). Only
+ * it (deno task base-qc) and the sources' hash (base/gen/qc.js). Only
  * progs.dat goes in the pak, as Base_Build's second argument (Base_Progs); the
  * repository holds the rest.
  */
@@ -72,14 +72,14 @@ export function Base_Progs(sources) {
 
 /**
  * The file that marks the pak as Icaro's own, which src/core/pak.ts exempts
- * from com_modified (BASE_PAK_MARKER there, which tests/base_build_test.js
+ * from com_modified (BASE_PAK_MARKER there, which base/tests/build_test.js
  * checks against this).
  */
 export const BASE_PAK_MARKER = "icaro-base.txt";
 
 /**
  * The sources a generator reads, which are not in the pak themselves: the
- * console font's glyphs (tools/base/glyphs.js), from which conchars and the
+ * console font's glyphs (base/gen/glyphs.js), from which conchars and the
  * text on conback are built. Like BASE_COPIED_FILES, each must exist and
  * nothing else may.
  */

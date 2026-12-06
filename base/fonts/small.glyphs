@@ -4,10 +4,10 @@
 ;
 ; Construction rule: capitals and digits are 5 wide by 7 high, in columns 1-5
 ; and rows 0-6; lowercase is 5 wide with an x-height of 5 (rows 2-6) and
-; ascenders to row 0; descenders (g, j, p, q, y) drop to row 7. tools/base/
+; ascenders to row 0; descenders (g, j, p, q, y) drop to row 7. base/gen/
 ; conchars.js adds a one-pixel shadow down and to the right where there is
 ; room, so columns 6-7 and row 7 stay free of ink except for descenders.
-; Format: tools/base/glyphs.js ('#' is ink, '.' is not).
+; Format: base/gen/glyphs.js ('#' is ink, '.' is not).
 
 glyph 0x20 space
 ........

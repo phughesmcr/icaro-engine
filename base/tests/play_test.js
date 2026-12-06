@@ -5,7 +5,7 @@
 // trigger_changelevel. Host_Init runs once per process, so this is its own
 // file and its tests run in order.
 
-import { assert, assertEqual } from "./support/assert.js";
+import { assert, assertEqual } from "../../tests/support/assert.js";
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,16 +14,16 @@ import {
   headless_init,
   headless_map,
   headless_wait_signon,
-} from "../server/headless_host.ts";
-import { Cbuf_AddText } from "../src/core/cmd.ts";
-import { Con_SetAgentHook } from "../src/core/console.ts";
-import { PR_GetString } from "../src/core/progs.ts";
-import { FL_ONGROUND, sv, svs } from "../src/core/server/server.ts";
-import { Base_Build, Base_Progs } from "../tools/base/build.js";
-import { Base_ReadSources } from "../tools/base/sources.js";
-import { BASE_MAP_NAMES, Map_Describe } from "../tools/base/map.js";
+} from "../../server/headless_host.ts";
+import { Cbuf_AddText } from "../../src/core/cmd.ts";
+import { Con_SetAgentHook } from "../../src/core/console.ts";
+import { PR_GetString } from "../../src/core/progs.ts";
+import { FL_ONGROUND, sv, svs } from "../../src/core/server/server.ts";
+import { Base_Build, Base_Progs } from "../gen/build.js";
+import { Base_ReadSources } from "../gen/sources.js";
+import { BASE_MAP_NAMES, Map_Describe } from "../gen/map.js";
 
-const BASE_DIR = fileURLToPath(new URL("../base", import.meta.url));
+const BASE_DIR = fileURLToPath(new URL("../", import.meta.url));
 
 // progs.dat's FRAME_STAND and FRAME_AIR (base/qc/defs.qc)
 const FRAME_STAND = 0;

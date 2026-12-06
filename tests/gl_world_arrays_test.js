@@ -348,7 +348,9 @@ Deno.test("R_MergeBatchDraws skips the walk when nothing changed", () => {
 const gl_model = await import("../src/core/gl_model.ts");
 const { cl } = await import("../src/core/client/client.ts");
 const { COM_AddPack } = await import("../src/core/pak.ts");
-const { writeMap, smallMap } = await import("../tools/base/synthetic_bsp.js");
+const { writeMap, smallMap } = await import(
+  "../tools/formats/synthetic_bsp.js"
+);
 const { r_state } = await import("../src/render/r_state.ts");
 
 let mapSerial = 0;

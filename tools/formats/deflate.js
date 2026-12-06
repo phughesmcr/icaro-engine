@@ -1,5 +1,5 @@
 // A deflate compressor (RFC 1951, one block of fixed Huffman codes, greedy
-// LZ77) in a zlib stream (RFC 1950), for the PNGs tools/base/ ships
+// LZ77) in a zlib stream (RFC 1950), for the PNGs base/gen/ ships
 // (web-only tooling). CompressionStream's bytes differ between runtimes and
 // zlib versions; these are integer arithmetic only, so the same everywhere.
 

@@ -1,7 +1,7 @@
 // deno task base-qc: recompiles base/qc/ into base/qc/progs.dat and records the
 // sources' hash in base/qc/progs.sha256 (web-only tooling). Run it after any
 // change to the QuakeC and commit both files with the change. Needs a QuakeC
-// compiler: $FTEQCC, else <data folder>/fteqcc (tools/base/qc.js).
+// compiler: $FTEQCC, else <data folder>/fteqcc (base/gen/qc.js).
 
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -26,7 +26,7 @@ if (compiler === null) {
 // hashed before the compile, so a source saved while it runs leaves a stale
 // hash and not a stale progs.dat that passes
 const hash = Qc_SourcesHash(
-  Base_ReadSources(fileURLToPath(new URL("../../base", import.meta.url))),
+  Base_ReadSources(fileURLToPath(new URL("../", import.meta.url))),
 );
 const { bytes, log } = Qc_Compile(compiler);
 

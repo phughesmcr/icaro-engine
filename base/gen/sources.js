@@ -6,17 +6,30 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+/** The folders of base/ that hold its code, not content. */
+const BASE_CODE_DIRS = ["gen", "tests"];
+
 /**
- * dir: the base/ folder. Returns a Map from each file's path under it (forward
- * slashes) to its bytes. Skips dot files (.DS_Store and the like).
+ * path: a file or folder under base/ (forward slashes). False for the
+ * generators, their tests, and dot files (.DS_Store and the like).
+ */
+export function Base_IsSource(path) {
+  const parts = path.split("/");
+  return BASE_CODE_DIRS.includes(parts[0]) === false &&
+    parts.some((part) => part.startsWith(".")) === false;
+}
+
+/**
+ * dir: the base/ folder. Returns a Map from each source's path under it
+ * (forward slashes) to its bytes: the files Base_IsSource accepts.
  */
 export function Base_ReadSources(dir) {
   const sources = new Map();
   const walk = (rel) => {
     const entries = readdirSync(join(dir, rel), { withFileTypes: true });
     for (const entry of entries) {
-      if (entry.name.startsWith(".")) continue;
       const path = rel === "" ? entry.name : rel + "/" + entry.name;
+      if (Base_IsSource(path) === false) continue;
       if (entry.isDirectory()) walk(path);
       else if (entry.isFile()) {
         sources.set(path, new Uint8Array(readFileSync(join(dir, path))));

@@ -3,7 +3,7 @@
 // JavaScript with no Deno or Node API.
 
 import { Synth_Render } from "./synth.js";
-import { Wav_Write } from "./wav.js";
+import { Wav_Write } from "../../tools/formats/wav.js";
 
 /**
  * The sounds the engine and the Quake game module name outside the game's own

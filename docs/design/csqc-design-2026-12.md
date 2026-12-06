@@ -263,7 +263,7 @@ Ironwail.
 Each part is one PR of at most about 20 files, keeps `deno task ci`, `layers`
 and `smoke` green and the bench checksums unchanged. CI has no QuakeC compiler,
 so the "small test progs" is built by a synthetic progs writer in `tests/`, as
-`tools/base/synthetic_bsp.js` does for maps; no `.dat` is committed.
+`tools/formats/synthetic_bsp.js` does for maps; no `.dat` is committed.
 
 | Part | What                                                                                                                                                                          | Files (about)                                                                                             | Tests                                                                                                                  | Browser check                              |
 | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |

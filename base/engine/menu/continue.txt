@@ -1,4 +1,4 @@
-; The main menu's Continue row (tools/base/engine_pak.js): Icaro's own plain
+; The main menu's Continue row (base/gen/engine_pak.js): Icaro's own plain
 ; lettering, since neither id's data nor LibreQuake has a Continue graphic.
 ; One line per pixel row; a short line is transparent to its end.
 size 240 21

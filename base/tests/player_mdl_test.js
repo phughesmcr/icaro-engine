@@ -3,17 +3,17 @@
 // Quake's are, the skin has the player's colour ranges, and the engine's
 // alias model loader reads it (mesh and skin) as the client does.
 
-import { assert, assertEqual } from "./support/assert.js";
+import { assert, assertEqual } from "../../tests/support/assert.js";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../src/render/gl_rsurf.ts");
+await import("../../src/render/gl_rsurf.ts");
 
-const gl_model = await import("../src/core/gl_model.ts");
-const { COM_AddPack } = await import("../src/core/pak.ts");
-const { TR_BindClient } = await import("./support/render_bind.js");
+const gl_model = await import("../../src/core/gl_model.ts");
+const { COM_AddPack } = await import("../../src/core/pak.ts");
+const { TR_BindClient } = await import("../../tests/support/render_bind.js");
 TR_BindClient();
 const { Mdl_Parse, Mdl_SignedVolume } = await import(
-  "../tools/base/mdlview.js"
+  "../gen/mdlview.js"
 );
 const {
   PLAYER_MDL_FRAMES,
@@ -21,7 +21,7 @@ const {
   PLAYER_SKIN_HEIGHT,
   PLAYER_SKIN_WIDTH,
   PlayerMdl_Build,
-} = await import("../tools/base/player_mdl.js");
+} = await import("../gen/player_mdl.js");
 
 Deno.test("base player.mdl: two builds give identical bytes, named as the pak has it", () => {
   const a = PlayerMdl_Build();

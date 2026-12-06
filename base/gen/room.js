@@ -22,7 +22,7 @@
 import * as bspfile from "../../src/core/bspfile.ts";
 import { Maptex_Floor, Maptex_Wall } from "./maptex.js";
 import { Image } from "./raster.js";
-import { writeMap } from "./synthetic_bsp.js";
+import { writeMap } from "../../tools/formats/synthetic_bsp.js";
 
 /** Units per face tile: its lightmap is 9 x 9 samples at most */
 export const ROOM_TILE = 128;

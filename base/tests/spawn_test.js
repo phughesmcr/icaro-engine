@@ -1,32 +1,32 @@
 // Where the base's QuakeC (base/qc/client.qc) puts players in a game with more
 // than one: spawn selection and the telefrag. A file of its own because the
-// host needs 16 client slots (base_play_test.js plays alone). The loopback
+// host needs 16 client slots (play_test.js plays alone). The loopback
 // client is player 0; the others are guests with no connection, spawned as
 // Host_Spawn_f does and moved by SV_ClientThink and SV_Physics, so no host
 // frame runs while they are in. Host_Init runs once per process, so the tests
 // run in order.
 
-import { assert, assertEqual } from "./support/assert.js";
+import { assert, assertEqual } from "../../tests/support/assert.js";
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { headless_init, headless_map } from "../server/headless_host.ts";
-import { Cvar_SetValue } from "../src/core/cvar.ts";
-import { Con_SetAgentHook } from "../src/core/console.ts";
-import { host_state } from "../src/core/host_state.ts";
-import { EDICT_TO_PROG, PR_GetString } from "../src/core/progs.ts";
-import { ED_NewString } from "../src/core/pr_edict.ts";
-import { PR_ExecuteProgram } from "../src/core/pr_exec.ts";
-import { qcvm } from "../src/core/progs_state.ts";
-import { client_t, sv, svs } from "../src/core/server/server.ts";
-import { SV_LinkEdict } from "../src/core/server/world.ts";
-import { SV_Physics } from "../src/core/server/sv_phys.ts";
-import { SV_ClientThink } from "../src/core/server/sv_user.ts";
-import { Base_Build, Base_Progs } from "../tools/base/build.js";
-import { Base_ReadSources } from "../tools/base/sources.js";
-import { BASE_MAP_NAMES, Map_Describe } from "../tools/base/map.js";
+import { headless_init, headless_map } from "../../server/headless_host.ts";
+import { Cvar_SetValue } from "../../src/core/cvar.ts";
+import { Con_SetAgentHook } from "../../src/core/console.ts";
+import { host_state } from "../../src/core/host_state.ts";
+import { EDICT_TO_PROG, PR_GetString } from "../../src/core/progs.ts";
+import { ED_NewString } from "../../src/core/pr_edict.ts";
+import { PR_ExecuteProgram } from "../../src/core/pr_exec.ts";
+import { qcvm } from "../../src/core/progs_state.ts";
+import { client_t, sv, svs } from "../../src/core/server/server.ts";
+import { SV_LinkEdict } from "../../src/core/server/world.ts";
+import { SV_Physics } from "../../src/core/server/sv_phys.ts";
+import { SV_ClientThink } from "../../src/core/server/sv_user.ts";
+import { Base_Build, Base_Progs } from "../gen/build.js";
+import { Base_ReadSources } from "../gen/sources.js";
+import { BASE_MAP_NAMES, Map_Describe } from "../gen/map.js";
 
-const BASE_DIR = fileURLToPath(new URL("../base", import.meta.url));
+const BASE_DIR = fileURLToPath(new URL("../", import.meta.url));
 const MAX_PLAYERS = 16;
 
 const sources = Base_ReadSources(BASE_DIR);

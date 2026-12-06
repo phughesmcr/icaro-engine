@@ -44,14 +44,14 @@ import {
   CLIENT_PAKS,
   Client_SelectFiles,
 } from "../cloudflare/client/policy.js";
-import { Base_Build, Base_Progs } from "../tools/base/build.js";
-import { EnginePak_Build } from "../tools/base/engine_pak.js";
+import { Base_Build, Base_Progs } from "../base/gen/build.js";
+import { EnginePak_Build } from "../base/gen/engine_pak.js";
 import {
   LauncherArt_Build,
   LauncherArt_Paths,
-} from "../tools/base/launcher_art.js";
-import { Base_ReadSources } from "../tools/base/sources.js";
-import { Pak_Write } from "../tools/base/pak.js";
+} from "../base/gen/launcher_art.js";
+import { Base_ReadSources } from "../base/gen/sources.js";
+import { Pak_Write } from "../tools/formats/pak.js";
 import { COM_RESERVED_GAMEDIRS } from "../src/platform/sys.ts";
 import { URLCFG_MISSION_PACKS } from "../src/platform/browser/url_config.ts";
 
@@ -78,7 +78,7 @@ Deno.test("client build: allowlist takes the client and nothing else", () => {
       "server/cert.pem",
       "tests/client_build_test.js",
       "docs/README.md",
-      "tools/base/launcher_art.js",
+      "base/gen/launcher_art.js",
       "cloudflare/lobby/wrangler.jsonc",
       "deno.json",
       "package.json",
@@ -687,7 +687,13 @@ Deno.test("client build: the base pak, engine pak and launcher's art are built f
   };
   const built = await Client_BaseProducts(
     // dot files and files outside base/ are left out
-    [...tracked, "base/.DS_Store", "src/core/pak.ts"],
+    [
+      ...tracked,
+      "base/.DS_Store",
+      "base/gen/build.js",
+      "base/tests/build_test.js",
+      "src/core/pak.ts",
+    ],
     read,
   );
   assert(reads.length === tracked.length, "base/ read once, tracked only");

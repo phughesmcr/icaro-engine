@@ -32,8 +32,8 @@ import {
   waitForMap,
   waitFrames,
 } from "./lib.js";
-import { BASE_PAK_PATH } from "../base/build.js";
-import { ENGINE_PAK_PATH } from "../base/engine_pak.js";
+import { BASE_PAK_PATH } from "../../base/gen/build.js";
+import { ENGINE_PAK_PATH } from "../../base/gen/engine_pak.js";
 
 const OUT = ROOT + "tools/browser/out/";
 // software rendering (CI) draws a smaller window in reasonable time

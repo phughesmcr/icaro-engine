@@ -10,7 +10,7 @@
 import { Colormap_Build } from "./colormap.js";
 import { MARK_SUN, MARK_WING, MARK_WING_R } from "./gfx2d.js";
 import { Maptex_Floor, Maptex_Wall } from "./maptex.js";
-import { Png_EncodeIndexed } from "./png.js";
+import { Png_EncodeIndexed } from "../../tools/formats/png.js";
 import { inCircle, inPolygon } from "./raster.js";
 import { Room_Light, Room_Parse, Room_TexCoord } from "./room.js";
 

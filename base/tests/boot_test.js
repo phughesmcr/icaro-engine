@@ -7,21 +7,21 @@
 // booted engine's own search path and read with its GetWavinfo; headless has no
 // Web Audio, so none is played.
 
-import { assertEqual } from "./support/assert.js";
+import { assertEqual } from "../../tests/support/assert.js";
 import { fileURLToPath } from "node:url";
-import { headless_frame, headless_init } from "../server/headless_host.ts";
-import { Con_SetAgentHook } from "../src/core/console.ts";
-import { con_state } from "../src/core/con_state.ts";
-import { COM_FindFile } from "../src/core/pak.ts";
-import { GetWavinfo } from "../src/core/snd_mem.ts";
-import { BASE_SOUND_NAMES } from "../tools/base/sound.js";
-import { W_GetLumpName } from "../src/core/wad.ts";
-import { Draw_PicFromWad } from "../src/core/gl_draw.ts";
-import { Sys_SetErrorDisplay } from "../src/platform/sys.ts";
-import { Base_Build } from "../tools/base/build.js";
-import { Base_ReadSources } from "../tools/base/sources.js";
+import { headless_frame, headless_init } from "../../server/headless_host.ts";
+import { Con_SetAgentHook } from "../../src/core/console.ts";
+import { con_state } from "../../src/core/con_state.ts";
+import { COM_FindFile } from "../../src/core/pak.ts";
+import { GetWavinfo } from "../../src/core/snd_mem.ts";
+import { BASE_SOUND_NAMES } from "../gen/sound.js";
+import { W_GetLumpName } from "../../src/core/wad.ts";
+import { Draw_PicFromWad } from "../../src/core/gl_draw.ts";
+import { Sys_SetErrorDisplay } from "../../src/platform/sys.ts";
+import { Base_Build } from "../gen/build.js";
+import { Base_ReadSources } from "../gen/sources.js";
 
-const BASE_DIR = fileURLToPath(new URL("../base", import.meta.url));
+const BASE_DIR = fileURLToPath(new URL("../", import.meta.url));
 
 // Lines that name a problem, in the engine's own words
 const PROBLEM = /not found|couldn't|can't|cannot|failed|warning|missing|error/i;
@@ -84,7 +84,7 @@ Deno.test("base boot: tiers 1 to 3 load with nothing missing", () => {
   assertEqual(problems.join(""), "", "console warnings");
 });
 
-// base_menus_test.js and base_gfx_test.js check each picture's size and
+// menus_test.js and gfx_test.js check each picture's size and
 // pixels; these check the booted engine finds and reads them
 Deno.test("base boot: the HUD and step 2 pictures load through the wad", () => {
   const before = lines.length;
@@ -142,7 +142,7 @@ Deno.test("base boot: every tier 1 to 3 sound is found and read by the engine", 
       file.data.byteOffset,
       file.size,
     );
-    // base_sounds_test.js checks the format and loop points
+    // sounds_test.js checks the format and loop points
     const info = GetWavinfo(name, wav, file.size);
     assertEqual(info !== null && info.samples > 0, true, name + " is read");
   }

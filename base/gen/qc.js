@@ -31,7 +31,7 @@ export const QC_COMPILER_ARGS = ["-Tid", "-O1"];
 
 /** The QuakeC sources: base/qc/ */
 export const QC_SOURCE_DIR = fileURLToPath(
-  new URL("../../base/qc", import.meta.url),
+  new URL("../qc", import.meta.url),
 );
 
 /** Beside progs.dat: the hash of the sources it was compiled from */
@@ -43,7 +43,7 @@ const QC_SOURCE_FILE = /\.(qc|src)$/;
 /**
  * sources: the Map Base_ReadSources returns for base/. Returns the SHA-256, in
  * hex, of every .qc and .src file under qc/, by name and bytes. `base-qc`
- * records it, and tests/base_qc_test.js compares it, so that a QuakeC edit
+ * records it, and base/tests/qc_test.js compares it, so that a QuakeC edit
  * without a recompile fails without needing a compiler.
  */
 export function Qc_SourcesHash(sources) {

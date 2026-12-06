@@ -16,8 +16,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { Base_ReadSources } from "./sources.js";
 import { Gfx_Build } from "./gfx.js";
-import { WAD_TYP_QPIC } from "./wad.js";
-import { Png_Encode, Png_Expand } from "./png.js";
+import { WAD_TYP_QPIC } from "../../tools/formats/wad.js";
+import { Png_Encode, Png_Expand } from "../../tools/formats/png.js";
 import { BASE_MAP_NAMES, Map_Describe } from "./map.js";
 import { Maptex_Floor, Maptex_Wall } from "./maptex.js";
 import { Mdl_Parse, Mdl_Render } from "./mdlview.js";
@@ -243,7 +243,7 @@ if (import.meta.main) {
     Deno.exit(2);
   }
   const sources = Base_ReadSources(
-    fileURLToPath(new URL("../../base", import.meta.url)),
+    fileURLToPath(new URL("../", import.meta.url)),
   );
   mkdirSync(dir, { recursive: true });
   const files = {

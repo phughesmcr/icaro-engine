@@ -7,20 +7,20 @@ pak are designed in
 [design/intro-design-2026-12.md](design/intro-design-2026-12.md) (#482), and the
 engine pak is built (its step 3, **Done (#496)**).
 
-- **Step 1 Done (#438)** (builder and the core files): `tools/base/` writes a
+- **Step 1 Done (#438)** (builder and the core files): `base/gen/` writes a
   deterministic pak from `base/` (LibreQuake's palette and licence, `quake.rc`,
   a generated colormap) with `deno task base-build` into
   `<data>/icaro/id1/pak0.pak`, 19 KB of the 2 MiB budget. `pak.ts` pinned its
   SHA-256 and exempted it from the modified check (since #450 the exemption is
   by the marker file `icaro-base.txt` and the pin is gone).
 - **Step 2 Done (#439)** (console and 2D): Icaro's own 8x8 glyphs as text
-  bitmaps (`base/fonts/small.glyphs`, `tools/base/glyphs.js`), generated
+  bitmaps (`base/fonts/small.glyphs`, `base/gen/glyphs.js`), generated
   `conchars`, `conback`, `backtile`, `disc`, `net` and `turtle`, and a WAD2
-  writer (`tools/base/wad.js`) that puts `gfx.wad` and `gfx/conback.lmp` into
+  writer (`tools/formats/wad.js`) that puts `gfx.wad` and `gfx/conback.lmp` into
   the pak: 104 KB of the 2 MiB budget. `deno task base-render <folder>` renders
   them to PNG. A headless client boots on the base alone; the only boot-time
   lumps still missing are the HUD's (`Sbar_Init`, step 3), which
-  `tests/base_boot_test.js` lists by name.
+  `base/tests/boot_test.js` lists by name.
 - **Step 3 Done (#442)** (menus and HUD): the base holds every tier-2 picture:
   the menu pics (`ttl_*`, `mainmenu`, `sp_menu`, `mp_menu`, `menudot1`–`6`,
   `qplaque`, `bigbox`, `menuplyr` drawn in the shirt and pants colour ranges,
@@ -28,53 +28,53 @@ engine pak is built (its step 3, **Done (#496)**).
   (`help0`–`5`), and every `gfx.wad` lump `Sbar_Init` loads for standard Quake
   (bars, digits, weapon sets, ammo, armour, keys, powerups, sigils, faces). The
   art is Icaro's own and generated
-  (`tools/base/{bigfont,icons,hud,menus,help}.js`); the "large font" is not a
+  (`base/gen/{bigfont,icons,hud,menus,help}.js`); the "large font" is not a
   lump, it is the console font's glyphs scaled and baked into the pics. The
   `-rogue`/`-hipnotic` lumps and a Continue row are left out. The pak is 690,360
-  bytes of the 2 MiB budget. `tests/base_boot_test.js` expects nothing missing,
-  and `tests/base_menus_test.js` covers every tier-2 picture name and size.
+  bytes of the 2 MiB budget. `base/tests/boot_test.js` expects nothing missing,
+  and `base/tests/menus_test.js` covers every tier-2 picture name and size.
 - **Step 4 Done (#443)** (sounds): the 13 sounds that tiers 1 to 3 name outside
   the progs: `misc/talk`, `misc/menu1`–`3`, the looping `ambience/water1` and
   `wind2` (each with a `cue` chunk), and the temporary entities'
   `weapons/ric1`–`3`, `tink1`, `r_exp3`, `wizard/hit` and `hknight/hit`. A small
-  synthesiser (`tools/base/synth.js`: tones, noise, envelopes, filters) renders
-  each from a JSON description in `base/sound/`, and `tools/base/wav.js` writes
+  synthesiser (`base/gen/synth.js`: tones, noise, envelopes, filters) renders
+  each from a JSON description in `base/sound/`, and `tools/formats/wav.js` writes
   the 11,025 Hz mono 8-bit WAV. The sounds the progs precache, among them the
   two `sv_phys.ts` plays by name (`misc/h2ohit1`, `demon/dland2`), are step 6's;
   the draft's "about 17" did not list its sounds, so the extra four are unknown.
   The pak is 758,544 bytes (68 KB of it sounds).
   `deno task base-render
   <folder>` also writes the clips as `.wav` files.
-  `tests/base_sounds_test.js` reads the sound names from the engine's sources
-  and each clip through `GetWavinfo`, and `tests/base_boot_test.js` finds each
+  `base/tests/sounds_test.js` reads the sound names from the engine's sources
+  and each clip through `GetWavinfo`, and `base/tests/boot_test.js` finds each
   through the booted engine's search path.
 - **Step 5 Done (#445)** (maps): `maps/start.bsp` (512×512×256, the start room,
   with `info_player_start` and a `trigger_changelevel` brush model to `next`)
   and `maps/next.bsp` (384×384×192, the second room, no exit).
-  `tools/base/room.js` builds a closed axis-aligned BSP29 room from a JSON
+  `base/gen/room.js` builds a closed axis-aligned BSP29 room from a JSON
   description in `base/maps/` (six planes and nodes, a solid and an empty leaf,
   faces tiled at 128 units, two generated 64×64 textures with four mips from
-  `tools/base/maptex.js`, a falloff lightmap, no vis, clip nodes for hulls 1 and
-  2). `tests/synthetic_bsp.js` moved to `tools/base/synthetic_bsp.js` (and grew
+  `base/gen/maptex.js`, a falloff lightmap, no vis, clip nodes for hulls 1 and
+  2). `tests/synthetic_bsp.js` moved to `tools/formats/synthetic_bsp.js` (and grew
   optional planes, texinfos, texture pixels, entities and models). The pak is
   797,776 bytes (39 KB of it maps). `deno task base-render <folder>` also writes
   the textures' mips (`maptex.png`) and a top-down sketch of each room.
-  `tests/base_maps_test.js` loads both maps with a stub game's progs: the player
+  `base/tests/maps_test.js` loads both maps with a stub game's progs: the player
   spawns inside, stands on the floor, is stopped by every wall, floor and
   ceiling in hulls 0 to 2, and the changelevel trigger touches.
 - **Step 6 Done (#450)** (`progs.dat` and `player.mdl`): `base/qc/` is Icaro's
   own QuakeC (a player who walks, jumps and changes map, no weapons or monsters;
   `defs.qc` follows id's system layout, header CRC 5927), compiled at build time
   by whatever compiler is at hand (`$FTEQCC`, else `<data>/fteqcc`), with no
-  committed binary and no pinned compiler or pak hash. `tools/base/qc.js`
+  committed binary and no pinned compiler or pak hash. `base/gen/qc.js`
   compiles it in a temporary copy, `deno task base-build` packs the result as
-  `progs.dat` (and fails without a compiler), and `tests/base_qc_test.js` and
-  `tests/base_play_test.js` (then `deno task base-test`, run by `deno task ci`)
+  `progs.dat` (and fails without a compiler), and `base/tests/qc_test.js` and
+  `base/tests/play_test.js` (then `deno task base-test`, run by `deno task ci`)
   load it and play `map start` on the base alone: spawn, stand, walk, jump and
   `next` through the trigger. They ignore themselves without a compiler or
   `--allow-run`, as under `deno task test`; the map tests keep the stub game's
   progs. `pak.ts` exempts the pak from the modified check by the marker file
-  `icaro-base.txt`, and `src/core/sha256.ts` is gone. `tools/base/player_mdl.js`
+  `icaro-base.txt`, and `src/core/sha256.ts` is gone. `base/gen/player_mdl.js`
   generates `progs/player.mdl` (a winged pilot, 216 vertices, 108 triangles,
   `stand` and `air` frames, a 128×96 skin in the shirt and trousers colour
   ranges, 18,480 bytes), and `deno task base-render` also writes its skin and
@@ -83,13 +83,13 @@ engine pak is built (its step 3, **Done (#496)**).
   compiled `progs.dat` is committed beside its sources (`base/qc/progs.dat`,
   with the sources' hash in `base/qc/progs.sha256`) and recompiled by
   `deno task base-qc`. `deno task base-build`, the dev server and the tests take
-  the committed file; `tests/base_qc_test.js` and `tests/base_play_test.js` run
+  the committed file; `base/tests/qc_test.js` and `base/tests/play_test.js` run
   under `deno task test`, so in CI, and `deno task base-test` is gone. No
   compiler for CI is needed any more. Steps 9 and 10 (shipping the pak and the
   smoke run) are below.
 - **Step 7 Done (#457)** (wiring): `?base=icaro` (`url_config.ts`), the Vite dev
   server's in-memory build of `/static/icaro/id1/pak0.pak`
-  (`tools/base/dev_pak.js`, rebuilt when `base/` changes), `GD_ICARO_DIR`,
+  (`base/gen/dev_pak.js`, rebuilt when `base/` changes), `GD_ICARO_DIR`,
   `GD_BASE_PAK` and `GD_BASE_MAPS` in `server/game_data.ts`, `-base icaro` for
   the agent MCP server, and `TD_MountBase` in `tests/support/test_data.js`.
   `client-build`, `sw.js` and the desktop host don't ship the pak yet (step 9),
@@ -112,7 +112,7 @@ engine pak is built (its step 3, **Done (#496)**).
   `autosave`, `changelevel_missing_map`, `guest_powers`, `host_cheat_args`,
   `host_cmd_ironwail_fixes` and `trust_flags` run on the base.
   `pr_precache_lazy_pak` needs no game data: its brush model over 32k is a room
-  it builds with `tools/base/room.js` (the base's own maps are about 20 KB).
+  it builds with `base/gen/room.js` (the base's own maps are about 20 KB).
   `sv_engine_fixes` needs no data but for one test, "LibreQuake's pak0.pak is
   not id1's (com_modified)", which stays on LibreQuake and is ignored without
   it: it is about that pak's own directory, and the base's pak is exempt from
@@ -287,7 +287,7 @@ did not list its sounds, so which four more it meant is not known. Two more are
 named in `sv_phys.ts` (`misc/h2ohit1` and `demon/dland2`), and `SV_StartSound`
 plays a sound only if the progs precached it. Step 6's progs precache no sound,
 so those two are still left out: the base has no water splash or hard landing to
-play them for. `base_sounds_test.js` reads the 13 from the engine's own sources,
+play them for. `sounds_test.js` reads the 13 from the engine's own sources,
 so it fails if one of them changes.
 
 ### Measured sizes for comparison
@@ -320,15 +320,15 @@ the room image does).
 | `gfx/pop.lmp`                          | None: Icaro's own pak is exempt from the modified check (decided).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | —                      |
 | `conchars`                             | Icaro's own 8×8 glyphs, committed as a text bitmap (one `#`/`.` grid per glyph); the coloured half (128–255) and Quake's special glyphs (console separators, slider, brackets, gold digits) generated by recolouring and drawing.                                                                                                                                                                                                                                                                                                                                                                       | Icaro's                |
 | `gfx/conback.lmp`, `backtile`          | Generated (gradient, noise and the Icaro mark drawn from `web/static/icon.svg`'s shapes).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Icaro's                |
-| Menu titles, rows, `menudot*`, `box_*` | Generated (`tools/base/menus.js`, `bigfont.js`): text set from the console font's glyphs scaled up with a proportional advance, an outline and a colour ramp (the large font is not a lump: the engine draws these as pics, so the text is baked into them), frames and the spinning coin drawn by code. Row pitch and sizes follow what `menu.ts` assumes (20 px rows, 320×200 virtual screen).                                                                                                                                                                                                        | Icaro's                |
-| HUD lumps                              | Generated (`tools/base/hud.js`, `icons.js`): digits from the large font, icons drawn in tones (outline, dark, mid, light, white, accent) that a colour key maps to palette indices, so one drawing gives a weapon's `inv`, `inv2` and `inva1`–`5` pics and the three armour colours; faces are a drawn winged pilot with five damage levels, a pain variant and the four powerup faces.                                                                                                                                                                                                                 | Icaro's                |
-| `help0`–`5`, intermission pics         | Generated (`tools/base/help.js`, `menus.js`): six 320×200 text pages (Icaro, Moving, Fighting, Keys, Multiplayer, Console) stating the default bindings of `default_cfg.ts`, and the `complete`, `inter`, `ranking` and `finale` pics.                                                                                                                                                                                                                                                                                                                                                                  | Icaro's                |
-| Sounds (13 WAVs)                       | A small synthesiser in the builder (`tools/base/synth.js`: tones, noise, envelopes, one-pole filters; `wav.js` writes the file), 11,025 Hz mono 8-bit, with a `cue` chunk for the two ambient loops. Each clip is a small JSON description in `base/sound/<name>.json` (layers of waves with sweeps, envelopes and filters; no samples), built into `sound/<name>.wav`. The loops are made to join: their tones and tremolo are whole cycles per clip, and their noise and filters run round twice. The clips name roles (a click, a chime, a ricochet, an explosion), not id's or LibreQuake's sounds. |                        |
+| Menu titles, rows, `menudot*`, `box_*` | Generated (`base/gen/menus.js`, `bigfont.js`): text set from the console font's glyphs scaled up with a proportional advance, an outline and a colour ramp (the large font is not a lump: the engine draws these as pics, so the text is baked into them), frames and the spinning coin drawn by code. Row pitch and sizes follow what `menu.ts` assumes (20 px rows, 320×200 virtual screen).                                                                                                                                                                                                        | Icaro's                |
+| HUD lumps                              | Generated (`base/gen/hud.js`, `icons.js`): digits from the large font, icons drawn in tones (outline, dark, mid, light, white, accent) that a colour key maps to palette indices, so one drawing gives a weapon's `inv`, `inv2` and `inva1`–`5` pics and the three armour colours; faces are a drawn winged pilot with five damage levels, a pain variant and the four powerup faces.                                                                                                                                                                                                                 | Icaro's                |
+| `help0`–`5`, intermission pics         | Generated (`base/gen/help.js`, `menus.js`): six 320×200 text pages (Icaro, Moving, Fighting, Keys, Multiplayer, Console) stating the default bindings of `default_cfg.ts`, and the `complete`, `inter`, `ranking` and `finale` pics.                                                                                                                                                                                                                                                                                                                                                                  | Icaro's                |
+| Sounds (13 WAVs)                       | A small synthesiser in the builder (`base/gen/synth.js`: tones, noise, envelopes, one-pole filters; `tools/formats/wav.js` writes the file), 11,025 Hz mono 8-bit, with a `cue` chunk for the two ambient loops. Each clip is a small JSON description in `base/sound/<name>.json` (layers of waves with sweeps, envelopes and filters; no samples), built into `sound/<name>.wav`. The loops are made to join: their tones and tremolo are whole cycles per clip, and their noise and filters run round twice. The clips name roles (a click, a chime, a ricochet, an explosion), not id's or LibreQuake's sounds. |                        |
 | `quake.rc`                             | Written for Icaro: `exec default.cfg`, `exec config.cfg`, `exec autoexec.cfg`, `stuffcmds`; no `startdemos` until the base has a demo.                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Icaro's                |
 | `default.cfg`                          | None: the engine's embedded copy runs. Ship one only if the base needs different binds.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | (QuakeSpasm's, GPL-2)  |
 | `progs.dat`                            | Icaro's own QuakeC in `base/qc/`, compiled with FTEQCC and committed beside its sources, with Quake's `progdefs.ts` field layout and header CRC (built, see below).                                                                                                                                                                                                                                                                                                                                                                                                                                     | Icaro's                |
-| `progs/player.mdl`                     | Generated (`tools/base/player_mdl.js`, built): a low-poly winged pilot in the look of the HUD face, one 128×96 skin drawn in the player colour ranges (shirt 16–31, trousers 96–111) so `menuplyr`-style translation works, two frames (`stand` and `air`, the QuakeC's).                                                                                                                                                                                                                                                                                                                               | Icaro's                |
-| Maps                                   | Generated BSP29 from a room description (`tools/base/room.js`, on `tools/base/synthetic_bsp.js`; built, see below).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Icaro's                |
+| `progs/player.mdl`                     | Generated (`base/gen/player_mdl.js`, built): a low-poly winged pilot in the look of the HUD face, one 128×96 skin drawn in the player colour ranges (shirt 16–31, trousers 96–111) so `menuplyr`-style translation works, two frames (`stand` and `air`, the QuakeC's).                                                                                                                                                                                                                                                                                                                               | Icaro's                |
+| Maps                                   | Generated BSP29 from a room description (`base/gen/room.js`, on `tools/formats/synthetic_bsp.js`; built, see below).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Icaro's                |
 
 Not used: a font from elsewhere. An 8×8 public-domain set (for example
 `font8x8`) would save drawing time, but its licence would have to be checked;
@@ -352,36 +352,36 @@ that spawns a player who can walk, jump and change map, nothing more.
   and no monsters.
 - **Compiler**: FTEQCC, `-Tid -O1` (id's format, version 6): `$FTEQCC`, else
   `<data>/fteqcc`. `deno task base-qc` compiles a copy of `base/qc/` in a
-  temporary folder (`tools/base/qc.js`) and writes `base/qc/progs.dat`, which is
+  temporary folder (`base/gen/qc.js`) and writes `base/qc/progs.dat`, which is
   committed, and `base/qc/progs.sha256`; without a compiler it fails with a
   message. Nothing else runs a compiler. `base/qc/README.md` records the version
   the committed file was built with and its licence. FTEQCC is not in the
   repository, and no version is pinned.
 - **Staleness**: `progs.sha256` is the SHA-256 of the `.qc` and `.src` files, by
-  name and bytes. `tests/base_qc_test.js` fails when the sources no longer match
+  name and bytes. `base/tests/qc_test.js` fails when the sources no longer match
   it, so a QuakeC edit without a recompile fails in CI. It doesn't check the
   compiled bytes.
-- **Checks**: `tests/base_qc_test.js` also loads the committed `progs.dat`
+- **Checks**: `base/tests/qc_test.js` also loads the committed `progs.dat`
   through the engine's loader, compares its header CRC and every system def's
   offset with `progdefs.ts`, and checks the pak built with it against the
-  budget; `tests/base_play_test.js` runs `map start` on the base alone: the
+  budget; `base/tests/play_test.js` runs `map start` on the base alone: the
   player spawns, stands, walks, jumps and reaches `next` through the trigger.
   Both run under `deno task test`, so in CI. The map tests
-  (`tests/base_maps_test.js`) use the stub game's progs.
+  (`base/tests/maps_test.js`) use the stub game's progs.
 
 ### Maps
 
-`tools/base/synthetic_bsp.js` (moved from `tests/`) writes BSP29, BSP2 and 2PSB
-from lump descriptions. The room generator (`tools/base/room.js`) builds a
+`tools/formats/synthetic_bsp.js` (moved from `tests/`) writes BSP29, BSP2 and 2PSB
+from lump descriptions. The room generator (`base/gen/room.js`) builds a
 closed, axis-aligned room from a description (`base/maps/<name>.json`: `title`,
 `size`, a `light` range, the `start` origin and angle, an optional list of
 further `spawns`, and an optional `exit` box naming the map it leads to). The room is a chain of six nodes, one per wall,
 over a solid and an empty leaf, with the faces tiled at 128 units (the loader
 refuses surface extents over 2000), two generated textures
-(`tools/base/maptex.js`: `icaro_floor`, also the ceiling, and `icaro_wall`,
+(`base/gen/maptex.js`: `icaro_floor`, also the ceiling, and `icaro_wall`,
 64×64 with four mip levels, in the look of the menu art; `deno task wad`
 writes them, with a `trigger` and a `skip` texture, to `<data>/icaro/icaro.wad`
-for map authors, `tools/base/texture_wad.js`), a simple-falloff
+for map authors, `base/gen/texture_wad.js`), a simple-falloff
 lightmap (brightest under a light three quarters of the way up), no vis (the
 world model has one visible leaf), and clip nodes for hulls 1 and 2 by moving
 the planes inward by Quake's hull sizes. The exit is a `trigger_changelevel`
@@ -401,16 +401,20 @@ for hand-made maps, if the base ever has them.
 
 ### Sources and builder
 
-- `base/`: the committed sources, laid out like the pak (`base/gfx/`,
+- `base/`, except `gen/` and `tests/` (`Base_IsSource`, `base/gen/sources.js`):
+  the committed sources, laid out like the pak (`base/gfx/`,
   `base/sound/`, `base/maps/`, `base/quake.rc`), as text: palettes and bitmaps
   as text grids, sounds and maps as small JSON-like descriptions, and the
   licence texts of anything third-party.
-- `tools/base/`: the builder, plain JavaScript with no Deno or Node API in its
+- `base/gen/`: the builder, plain JavaScript with no Deno or Node API in its
   core (like `server/data_dir.ts`), so tests (Deno), the Vite plugin (Node) and
   the task can all import it. One pure function, sources in and pak bytes out,
   plus thin I/O shims. The pak writer sorts entries and writes no timestamps, so
   the same sources (and the same `progs.dat`) always give the same bytes. The
   pak's own hash is not pinned: `progs.dat` changes with whoever recompiles it.
+- `tools/formats/`: the pak, WAD, WAV, PNG and BSP writers the builder uses,
+  which engine tests and other tools use too.
+- `base/tests/`: the base's tests, run by `deno task test`.
 - A test checks the pak's size against the budget, and another checks that every
   file, lump and sound the engine and the Quake game module name in tiers 1–3 is
   in the pak.
@@ -556,7 +560,7 @@ Each step is one PR of about 20 files or fewer. File counts are estimates. Steps
 1 to 5 used `icaro` as a working name; it was confirmed on 2026-12-03, before
 step 7 wires `?base=`.
 
-1. **Builder and the core files** (about 13 files). `tools/base/` (pak writer,
+1. **Builder and the core files** (about 13 files). `base/gen/` (pak writer,
    build function, task shim), `base/` with LibreQuake's palette and licence
    text, `quake.rc`, the generated colormap, the `base-build` task in
    `deno.json`, `.gitignore`, `icaro` in `COM_RESERVED_GAMEDIRS`, and the
@@ -576,7 +580,7 @@ step 7 wires `?base=`.
    chunks, the 13 clips as descriptions in `base/sound/`,
    `deno task base-render` writing them as `.wav` files, and a test that reads
    each through the engine's `GetWavinfo`.
-5. **Maps** (about 15 files). Move `tests/synthetic_bsp.js` under `tools/base/`
+5. **Maps** (about 15 files). Move `tests/synthetic_bsp.js` under `tools/formats/`
    (its five test importers follow), the room generator, generated textures and
    lightmap, `start` and the second room; tests load both with the stub module's
    progs. The rooms have 15 `info_player_coop` spawns besides

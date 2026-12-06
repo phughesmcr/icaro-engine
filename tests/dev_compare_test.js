@@ -2,7 +2,7 @@
 // command line. The browser runs themselves need a browser: see
 // tools/dev/README.md.
 
-import { Png_Encode, Png_EncodeStored } from "../tools/base/png.js";
+import { Png_Encode, Png_EncodeStored } from "../tools/formats/png.js";
 import {
   dev_compare_args,
   dev_compare_line,

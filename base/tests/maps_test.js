@@ -8,34 +8,34 @@
 // (solid trigger, setmodel, touch), whose touch function counts. The pak is
 // built in memory and mounted, so no data folder is needed.
 
-import { assert, assertEqual } from "./support/assert.js";
+import { assert, assertEqual } from "../../tests/support/assert.js";
 import { fileURLToPath } from "node:url";
 import {
   COM_AddPack,
   COM_EnsureFile,
   COM_LoadPackFile,
-} from "../src/core/pak.ts";
-import { COM_InitArgv, LOC_Init } from "../src/core/common.ts";
-import { Cbuf_Init, Cmd_Init } from "../src/core/cmd.ts";
-import { Host_InitCommands } from "../src/core/host_cmd.ts";
-import { campaign, horde, sv_cheats } from "../src/core/host.ts";
-import { Cvar_RegisterVariable } from "../src/core/cvar.ts";
-import { server_context } from "../src/core/server_context.ts";
-import { Memory_Init } from "../src/core/zone.ts";
-import { PR_Init } from "../src/core/pr_edict.ts";
-import { PR_GetString } from "../src/core/progs.ts";
+} from "../../src/core/pak.ts";
+import { COM_InitArgv, LOC_Init } from "../../src/core/common.ts";
+import { Cbuf_Init, Cmd_Init } from "../../src/core/cmd.ts";
+import { Host_InitCommands } from "../../src/core/host_cmd.ts";
+import { campaign, horde, sv_cheats } from "../../src/core/host.ts";
+import { Cvar_RegisterVariable } from "../../src/core/cvar.ts";
+import { server_context } from "../../src/core/server_context.ts";
+import { Memory_Init } from "../../src/core/zone.ts";
+import { PR_Init } from "../../src/core/pr_edict.ts";
+import { PR_GetString } from "../../src/core/progs.ts";
 import {
   PR_InitBuiltins,
   PR_InitProgsBuiltins,
-} from "../src/core/server/pr_cmds.ts";
-import { SV_Init, SV_SpawnServer } from "../src/core/server/sv_main.ts";
-import { SV_Physics } from "../src/core/server/sv_phys.ts";
+} from "../../src/core/server/pr_cmds.ts";
+import { SV_Init, SV_SpawnServer } from "../../src/core/server/sv_main.ts";
+import { SV_Physics } from "../../src/core/server/sv_phys.ts";
 import {
   SV_HullPointContents,
   SV_LinkEdict,
   SV_PointContents,
   SV_TestEntityPosition,
-} from "../src/core/server/world.ts";
+} from "../../src/core/server/world.ts";
 import {
   client_t,
   FL_ONGROUND,
@@ -45,12 +45,12 @@ import {
   SOLID_TRIGGER,
   sv,
   svs,
-} from "../src/core/server/server.ts";
+} from "../../src/core/server/server.ts";
 import {
   ENTVARS_COUNT,
   entvars_t_fields,
   globalvars_t_fields,
-} from "../src/core/server/progdefs.ts";
+} from "../../src/core/server/progdefs.ts";
 import {
   ev_entity,
   ev_float,
@@ -72,28 +72,23 @@ import {
   OP_STOREP_F,
   OP_STOREP_FNC,
   PROG_VERSION,
-} from "../src/core/pr_comp.ts";
+} from "../../src/core/pr_comp.ts";
 import {
   Mod_Init,
   Mod_SetLoadClientAssets,
   R_InitTextures,
-} from "../src/core/model.ts";
-import { qcvm } from "../src/core/progs_state.ts";
-import { host_state, host_timing } from "../src/core/host_state.ts";
-import * as bspfile from "../src/core/bspfile.ts";
-import { SURF_PLANEBACK } from "../src/core/mod_types.ts";
-import { Base_Build } from "../tools/base/build.js";
-import { BASE_MAP_NAMES, Map_Describe } from "../tools/base/map.js";
-import {
-  Room_Build,
-  ROOM_HULLS,
-  Room_Parse,
-  ROOM_TILE,
-} from "../tools/base/room.js";
-import { Base_ReadSources } from "../tools/base/sources.js";
-import { MAPTEX_FLOOR, MAPTEX_WALL } from "../tools/base/maptex.js";
+} from "../../src/core/model.ts";
+import { qcvm } from "../../src/core/progs_state.ts";
+import { host_state, host_timing } from "../../src/core/host_state.ts";
+import * as bspfile from "../../src/core/bspfile.ts";
+import { SURF_PLANEBACK } from "../../src/core/mod_types.ts";
+import { Base_Build } from "../gen/build.js";
+import { BASE_MAP_NAMES, Map_Describe } from "../gen/map.js";
+import { Room_Build, ROOM_HULLS, Room_Parse, ROOM_TILE } from "../gen/room.js";
+import { Base_ReadSources } from "../gen/sources.js";
+import { MAPTEX_FLOOR, MAPTEX_WALL } from "../gen/maptex.js";
 
-const BASE_DIR = fileURLToPath(new URL("../base", import.meta.url));
+const BASE_DIR = fileURLToPath(new URL("../", import.meta.url));
 
 /** Not progdefs.ts's PROGHEADER_CRC, as the stub game's */
 const CRC = 0x5eb0;
@@ -743,7 +738,7 @@ for (const name of ["start", "next"]) {
   });
 }
 
-// base_play_test.js walks into start's exit with the base's own progs
+// play_test.js walks into start's exit with the base's own progs
 Deno.test("base maps: next has no exit to walk into", async () => {
   const next = await spawn("next");
   sizePlayer(next.player, 1);

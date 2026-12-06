@@ -14,7 +14,7 @@ import { ENGINE_PAK_PATH, EnginePak_Build } from "./engine_pak.js";
 import { Base_ReadSources } from "./sources.js";
 
 const sources = Base_ReadSources(
-  fileURLToPath(new URL("../../base", import.meta.url)),
+  fileURLToPath(new URL("../", import.meta.url)),
 );
 const paks = [
   [BASE_PAK_PATH, Base_Build(sources, Base_Progs(sources))],

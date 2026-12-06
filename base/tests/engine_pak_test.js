@@ -1,12 +1,12 @@
 // Icaro's engine pak (docs/design/intro-design-2026-12.md, "The engine pak"):
-// what tools/base/engine_pak.js builds and how src/core/pak.ts COM_AddEnginePak
+// what base/gen/engine_pak.js builds and how src/core/pak.ts COM_AddEnginePak
 // mounts it. The search path is module state with no reset, so the tests of
 // this file share one and run in order.
 
-import { assertEqual, assertThrows } from "./support/assert.js";
+import { assertEqual, assertThrows } from "../../tests/support/assert.js";
 import { fileURLToPath } from "node:url";
-import { com_args_state } from "../src/core/com_args_state.ts";
-import { COM_Init } from "../src/core/common.ts";
+import { com_args_state } from "../../src/core/com_args_state.ts";
+import { COM_Init } from "../../src/core/common.ts";
 import {
   COM_AddEnginePak,
   COM_AddPack,
@@ -16,18 +16,18 @@ import {
   COM_LoadPackFile,
   COM_ModDirs,
   COM_SearchPathLines,
-} from "../src/core/pak.ts";
-import { M_CONTINUE_PIC } from "../src/games/quake/menu.ts";
-import { Base_Build, BASE_PAK_MARKER } from "../tools/base/build.js";
+} from "../../src/core/pak.ts";
+import { M_CONTINUE_PIC } from "../../src/games/quake/menu.ts";
+import { Base_Build, BASE_PAK_MARKER } from "../gen/build.js";
 import {
   ENGINE_PAK_BUDGET,
   EnginePak_Build,
   Picture_Parse,
-} from "../tools/base/engine_pak.js";
-import { Pak_Write } from "../tools/base/pak.js";
-import { Base_ReadSources } from "../tools/base/sources.js";
+} from "../gen/engine_pak.js";
+import { Pak_Write } from "../../tools/formats/pak.js";
+import { Base_ReadSources } from "../gen/sources.js";
 
-const BASE_DIR = fileURLToPath(new URL("../base", import.meta.url));
+const BASE_DIR = fileURLToPath(new URL("../", import.meta.url));
 const URL_ = "https://icaro.test/" + COM_ENGINE_PAK_URL;
 
 const sources = Base_ReadSources(BASE_DIR);

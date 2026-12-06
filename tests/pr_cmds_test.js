@@ -42,7 +42,7 @@ import { server_context } from "../src/core/server_context.ts";
 import { Mod_PointInLeaf } from "../src/core/gl_model.ts";
 import { msg_state } from "../src/core/msg_state.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
-import { Room_Build, Room_Parse } from "../tools/base/room.js";
+import { Room_Build, Room_Parse } from "../base/gen/room.js";
 import { sizebuf_t, SZ_Alloc } from "../src/core/common.ts";
 import { MAX_LIGHTSTYLES } from "../src/games/quake/quakedef.ts";
 import { PF_Format5_1f } from "../src/core/pr_builtins.ts";
@@ -492,7 +492,7 @@ Deno.test("the client parses svc_localsound and goes on to the next message", ()
 // QuakeC's precache_model loads a brush model synchronously, so a lazily
 // opened pak must have fetched it at load (pak.ts COM_PakEntryIsDeferred):
 // Arcane Dimensions' maps/ad_brk/rock25.bsp on ad_tears. The model is a room
-// from the base's builder (tools/base/room.js), big enough to pass 32k: the
+// from the base's builder (base/gen/room.js), big enough to pass 32k: the
 // base's own maps are smaller.
 const PF_PRECACHE_MODEL = 20;
 

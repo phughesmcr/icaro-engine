@@ -1,13 +1,13 @@
 // Icaro's own base pak (docs/base-content.md step 1): the builder fits its
 // budget and holds the core files, and src/core/pak.ts exempts a pak that holds
 // the base's marker file, and no other, from com_modified. The pak here is
-// built without progs.dat; tests/base_qc_test.js builds it with the committed
+// built without progs.dat; base/tests/qc_test.js builds it with the committed
 // one.
 
-import { assertEqual, assertThrows } from "./support/assert.js";
+import { assertEqual, assertThrows } from "../../tests/support/assert.js";
 import { fileURLToPath } from "node:url";
-import { com_args_state } from "../src/core/com_args_state.ts";
-import { BASE_PAK_MARKER, COM_LoadPackFile } from "../src/core/pak.ts";
+import { com_args_state } from "../../src/core/com_args_state.ts";
+import { BASE_PAK_MARKER, COM_LoadPackFile } from "../../src/core/pak.ts";
 import {
   Base_Build,
   BASE_COPIED_FILES,
@@ -15,12 +15,12 @@ import {
   BASE_PAK_BUDGET,
   BASE_PAK_MARKER as BUILD_MARKER,
   BASE_PAK_PATH,
-} from "../tools/base/build.js";
-import { Colormap_Build } from "../tools/base/colormap.js";
-import { Pak_Write } from "../tools/base/pak.js";
-import { Base_ReadSources } from "../tools/base/sources.js";
+} from "../gen/build.js";
+import { Colormap_Build } from "../gen/colormap.js";
+import { Pak_Write } from "../../tools/formats/pak.js";
+import { Base_ReadSources } from "../gen/sources.js";
 
-const BASE_DIR = fileURLToPath(new URL("../base", import.meta.url));
+const BASE_DIR = fileURLToPath(new URL("../", import.meta.url));
 
 // LibreQuake's gfx/palette.lmp, which is also byte-identical to id's
 const PALETTE_SHA256 =
@@ -151,9 +151,9 @@ Deno.test("base: the pak holds the core files", () => {
     "progs/player.mdl",
     "quake.rc",
   ];
-  // plus the loose menu, screen and help pictures (base_menus_test.js lists
-  // them all), the sounds (base_sounds_test.js) and the two maps
-  // (base_maps_test.js): they are the only other files, under gfx/, sound/
+  // plus the loose menu, screen and help pictures (menus_test.js lists
+  // them all), the sounds (sounds_test.js) and the two maps
+  // (maps_test.js): they are the only other files, under gfx/, sound/
   // and maps/
   const core = names.filter((n) => want.includes(n));
   assertEqual(core.join(","), want.join(","), "core files, sorted");

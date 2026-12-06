@@ -40,14 +40,14 @@ deno task base-qc                            # compiles base/qc/ in place
 FTEQCC=/path/to/fteqcc deno task base-qc     # with a compiler elsewhere
 ```
 
-`tests/base_qc_test.js` (`deno task test`, so CI too) fails when the `.qc` or
+`base/tests/qc_test.js` (`deno task test`, so CI too) fails when the `.qc` or
 `.src` files no longer match `progs.sha256`. It checks the sources only: it
 can't tell which compiler built `progs.dat`, or whether the file was replaced.
 After a merge conflict in `progs.dat` or `progs.sha256`, run the task again.
 
 ## The compiler
 
-`tools/base/qc.js` runs whatever QuakeC compiler is at hand: `$FTEQCC`, else
+`base/gen/qc.js` runs whatever QuakeC compiler is at hand: `$FTEQCC`, else
 `<data folder>/fteqcc` (`~/.quake/fteqcc`). Nothing pins its version or checks
 its hash.
 
@@ -70,7 +70,7 @@ its hash.
   `-Tid` writes id's format (version 6, the CRC the Quake module wants); `-O1`
   is the optimisation level.
 - FTEQCC writes `progs.lno` and other files beside the sources, so
-  `tools/base/qc.js` compiles in a temporary copy and never in `base/qc/`.
+  `base/gen/qc.js` compiles in a temporary copy and never in `base/qc/`.
 - Licence: FTEQCC is GPL-2.0 (the `LICENSE` file of `fte-team/fteqw`). No part
   of it is in the repository, so `THIRD_PARTY.md` has no entry for it. FTEQCC's
   site (fteqcc.org) offers a Linux x86_64 build,
