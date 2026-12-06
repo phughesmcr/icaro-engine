@@ -131,8 +131,6 @@ const NAME_CHECKED = new Set(["core", "render"]);
 const BOOT_FILE = "every game supplies it: the engine loads it at start";
 const SCREEN_PIC = "every game supplies it: the engine draws it on any screen";
 const ENGINE_SOUND = "every game supplies it: the engine plays it in any game";
-const PHYSICS_SOUND =
-  "played by sv_phys.ts, as in C, and only if the game's progs precaches it";
 
 /**
  * Names the check finds that the engine keeps, each with its reason. A game is
@@ -151,8 +149,6 @@ export const ENGINE_NAMES = {
   "ambience/water1.wav": ENGINE_SOUND,
   "ambience/wind2.wav": ENGINE_SOUND,
   "misc/talk.wav": ENGINE_SOUND,
-  "demon/dland2.wav": PHYSICS_SOUND,
-  "misc/h2ohit1.wav": PHYSICS_SOUND,
 };
 
 /**
