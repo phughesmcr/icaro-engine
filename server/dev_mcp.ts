@@ -222,9 +222,8 @@ export function dev_mcp_server(): McpServer {
     ),
     action: STEP_ACTION.optional(),
     format: z.enum(["text", "json"]).optional().describe(
-      "text (default), or json: { status, ui, mode, tics, entities, more, " +
-        "events, map }, each entity as { id, kind, dist, yaw, pitch, dz, " +
-        "visible, hp, x, y, z }",
+      "text (default), or json: the same observation as fields " +
+        "(AgentObservation, src/games/quake/agent_core.ts)",
     ),
     ents: z.number().int().min(0).max(64).optional().describe(
       "Entities to list, nearest first (default 10)",
