@@ -9,12 +9,7 @@ import type {
   mnode_t,
   model_t,
 } from "./model/mod_types.ts";
-import type {
-  DebugEdict,
-  DebugServerView,
-  EntitySlots,
-} from "./render_port.ts";
-import { R_SetDebugServer } from "./r_bind.ts";
+import type { EntitySlots } from "./render_port.ts";
 
 export const VERSION = 1.09;
 export const GLQUAKE_VERSION = 1.00;
@@ -306,42 +301,4 @@ export class entity_t {
     this.previousangles = new Float32Array(slab, 8 * VEC3_BYTES, 3);
     this.currentangles = new Float32Array(slab, 9 * VEC3_BYTES, 3);
   }
-}
-
-/** What sv_main.ts registers: its live server objects and SV_FatPVS. */
-export interface DebugServerHooks {
-  getSv: () => {
-    active: boolean;
-    num_edicts: number;
-    edicts: DebugEdict[] | null;
-    models: (model_t | null | undefined)[];
-  };
-  getSvPlayer: () => DebugEdict | null;
-  SV_FatPVS: (org: Float32Array) => Uint8Array;
-}
-
-/**
- * Registers the local server for r_showbboxes (gl_rdebug.ts) as a
- * DebugServerView (docs/design/engine-interfaces.md 2.2): the renderer sees the
- * server only through it. sv_main.ts calls this once at import. Edicts are
- * the server's own objects, not wrappers, so the view allocates nothing.
- */
-export function R_SetDebugServerHooks(hooks: DebugServerHooks): void {
-  const { getSv, getSvPlayer, SV_FatPVS } = hooks;
-  const view: DebugServerView = {
-    active: () => {
-      const sv = getSv();
-      return sv.active === true && sv.edicts !== null;
-    },
-    numEdicts: () => getSv().num_edicts,
-    edict: (n: number) => (getSv().edicts as DebugEdict[])[n],
-    player: () => getSvPlayer(),
-    model: (index: number) => {
-      const models = getSv().models;
-      const m = index >= 0 && index < models.length ? models[index] : null;
-      return m !== null && m !== undefined ? m : null;
-    },
-    fatPVS: (org: Float32Array) => SV_FatPVS(org),
-  };
-  R_SetDebugServer(view);
 }

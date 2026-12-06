@@ -10,7 +10,6 @@ import {
   LERP_RESETANIM,
   LERP_RESETANIM2,
   LERP_RESETMOVE,
-  R_SetDebugServerHooks,
 } from "./engine_defs.ts";
 import { type CvarDesc, vrect_t } from "../platform/vid_state.ts";
 
@@ -23,7 +22,6 @@ export {
   LERP_RESETANIM,
   LERP_RESETANIM2,
   LERP_RESETMOVE,
-  R_SetDebugServerHooks,
 };
 
 // Constants
