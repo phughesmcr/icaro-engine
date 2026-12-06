@@ -1079,6 +1079,8 @@ Deno.test("R_WaterSurfaceGeometry uses DrawGLPoly's winding and the unwarped s/t
   const uv = g.attributes.uv.array;
   assertEqual(pos.length, 2 * 3 * 3, "two triangles");
   assertEqual(g.attributes.uv1, undefined, "no lightmap coordinates unlit");
+  // BatchedMesh's shader transforms the normal, and warns without one
+  assertEqual(g.attributes.normal.array.length, pos.length, "normals");
   // fan 0, i+2, i+1: (0,0) (64,64) (64,0), then (0,0) (0,64) (64,64)
   const xy = [0, 0, 64, 64, 64, 0, 0, 0, 0, 64, 64, 64];
   for (let i = 0; i < 6; i++) {

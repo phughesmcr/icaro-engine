@@ -757,6 +757,13 @@ export function R_WaterSurfaceGeometry(
       "position",
       new THREE.BufferAttribute(new Float32Array(tris * 9), 3),
     );
+    // Left at zero: no water material reads it, but Three.js's BatchedMesh
+    // shader transforms the normal whether or not one does, and warns when
+    // the geometry has none
+    geometry.setAttribute(
+      "normal",
+      new THREE.BufferAttribute(new Float32Array(tris * 9), 3),
+    );
     geometry.setAttribute(
       "uv",
       new THREE.BufferAttribute(new Float32Array(tris * 6), 2),
