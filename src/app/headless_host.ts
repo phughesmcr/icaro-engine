@@ -45,7 +45,7 @@
 // A room runs in real time, so such a client is stepped on the wall clock
 // (headless_run), not as fast as it can go:
 //
-//   await headless_init({ websocket: true });
+//   await headless_init(defaultGame, { websocket: true });
 //   await headless_connect('ws://127.0.0.1:27500'); // sv.active stays false
 //   await headless_run(5);                          // 5 s of play
 //

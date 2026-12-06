@@ -1,4 +1,4 @@
-// Origin: WinQuake/common.c; QuakeSpasm Quake/common.c
+// Origin: Icaro; WinQuake/common.c; QuakeSpasm Quake/common.c
 // Quake's GameContent (src/core/game_module.ts): id's mission packs and Quoth,
 // and the picture that only the registered version has. The entry points
 // install it before they read the arguments (COM_SetContent), whichever game

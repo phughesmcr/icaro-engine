@@ -699,10 +699,12 @@ export function Host_GameName(): string {
 /**
  * COM_Game_f's shareware check: whether `game` needs the registered version
  * here. Deliberate deviation from QuakeSpasm: not over Icaro's own base, where
- * COM_CheckRegistered lets a game directory run (common.ts)
+ * COM_CheckRegistered lets a game directory run (common.ts), nor for content
+ * with no registered version
  */
 function Host_GameNeedsRegistered(): boolean {
-  const registered = com_args_state.registered;
+  const { content, registered } = com_args_state;
+  if (content === null || content.registeredPic === null) return false;
   return (registered === null || registered.value === 0) &&
     COM_IcaroBaseMounted() === false;
 }
