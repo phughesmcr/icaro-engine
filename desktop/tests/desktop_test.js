@@ -8,15 +8,15 @@ import {
   assertJson,
   assertRejects,
   assertThrows,
-} from "./support/assert.js";
-import { Desktop_ParseArgs } from "../desktop/args.js";
-import { Desktop_CandidateEntries, Desktop_Handler } from "../desktop/files.js";
+} from "../../tests/support/assert.js";
+import { Desktop_ParseArgs } from "../args.js";
+import { Desktop_CandidateEntries, Desktop_Handler } from "../files.js";
 import {
   Desktop_IsAllowedGameFile,
   Desktop_IsPathWithinRoot,
   Desktop_ParseRange,
   Desktop_SafePath,
-} from "../desktop/paths.js";
+} from "../paths.js";
 import {
   Desktop_BuildCSP,
   Desktop_BuildWebPreferences,
@@ -27,19 +27,19 @@ import {
   Desktop_SecurityHeaders,
   Desktop_StripDangerousSwitches,
   Desktop_ValidateRequest,
-} from "../desktop/security.js";
+} from "../security.js";
 import {
   Desktop_CreateStore,
   Desktop_SafeSettingKey,
   Desktop_SafeStoreKey,
-} from "../desktop/store.js";
+} from "../store.js";
 import {
   DESKTOP_BRIDGE_METHODS,
   Desktop_CreateBridge,
   Desktop_ExposeBridge,
   DESKTOP_IPC_CHANNELS,
-} from "../desktop/preload.js";
-import { DESKTOP_PRELOAD_PATH, Desktop_StartHost } from "../desktop/host.js";
+} from "../preload.js";
+import { DESKTOP_PRELOAD_PATH, Desktop_StartHost } from "../host.js";
 
 // desktop/args.js
 
@@ -161,7 +161,7 @@ Deno.test("desktop security: strips dangerous Chromium switches", () => {
 });
 
 Deno.test("desktop CSP allows the same script and frame hosts as the client Worker", async () => {
-  const { Client_Headers } = await import("../web/build/bundle.js");
+  const { Client_Headers } = await import("../../web/build/bundle.js");
   const headers = await Client_Headers("<html></html>");
   const clientCsp = headers.split("\n").find((l) =>
     l.trim().startsWith("Content-Security-Policy:")
@@ -677,7 +677,7 @@ Deno.test("desktop preload: exposes only the frozen IPC methods and preload.cjs 
 
   // Verify desktop/preload.cjs mirrors desktop/preload.js identically
   const cjsCode = await Deno.readTextFile(
-    new URL("../desktop/preload.cjs", import.meta.url),
+    new URL("../preload.cjs", import.meta.url),
   );
   let cjsExposed = null;
   const cjsInvoked = [];

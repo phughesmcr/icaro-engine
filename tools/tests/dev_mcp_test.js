@@ -8,12 +8,12 @@ import {
   dev_mcp_serve,
   DEV_READS,
   DEV_WRITES,
-} from "../tools/dev/dev_mcp.ts";
-import { GD_BASE_MAPS } from "../gamedata/game_data.ts";
-import { mcp_session } from "./support/agent_mcp_client.js";
-import { assert, assertJson } from "./support/assert.js";
+} from "../dev/dev_mcp.ts";
+import { GD_BASE_MAPS } from "../../gamedata/game_data.ts";
+import { mcp_session } from "../../tests/support/agent_mcp_client.js";
+import { assert, assertJson } from "../../tests/support/assert.js";
 
-const ROOT = decodeURIComponent(new URL("../", import.meta.url).pathname);
+const ROOT = decodeURIComponent(new URL("../../", import.meta.url).pathname);
 
 const TOOLS = [
   "close",

@@ -1,7 +1,4 @@
-import {
-  modulesMatchLock,
-  selectLinkEntries,
-} from "../tools/worktree_setup.js";
+import { modulesMatchLock, selectLinkEntries } from "../worktree_setup.js";
 
 Deno.test("worktree setup links server certificates, not game data", () => {
   const got = selectLinkEntries([

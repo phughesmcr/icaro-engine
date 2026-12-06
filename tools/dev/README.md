@@ -473,7 +473,7 @@ call `Dev_CheckWrite` first.
 
 Dev tools are never console commands, cvars, QuakeC builtins or protocol
 messages; nothing `src/app/main.ts`, `server/game_server.ts` or `server/agent_mcp.ts`
-reaches may import `src/app/dev/` (`tests/dev_run_test.js`); they are not on
+reaches may import `src/app/dev/` (`tools/tests/dev_run_test.js`); they are not on
 `window.icaro` or WebMCP, and no URL parameter loads them.
 
 ## The protocol

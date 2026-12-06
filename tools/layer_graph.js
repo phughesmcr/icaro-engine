@@ -22,7 +22,7 @@
 // Cycles (static imports only) are reported but not ratcheted: the plan
 // allows them inside a layer.
 //
-// tests/layer_graph_test.js fails when a violation appears that is not in
+// tools/tests/layer_graph_test.js fails when a violation appears that is not in
 // tools/layer_baseline.txt, when one listed there has gone, or when a file is
 // missing from LAYERS. Each step of the plan lowers the baseline.
 //
@@ -138,7 +138,12 @@ const SOURCE_EXT = /\.(js|ts)$/;
 const OPTIONAL_DIRS = ["gamedata", "lobby"];
 
 /** Tests, and the lobby's Cloudflare Worker, which imports no engine code. */
-const UNCHECKED_DIRS = ["gamedata/tests", "lobby/tests", "lobby/worker"];
+const UNCHECKED_DIRS = [
+  "gamedata/tests",
+  "lobby/tests",
+  "lobby/worker",
+  "server/tests",
+];
 
 /**
  * Lists the analysed files under root, as sorted root-relative paths. Skips
@@ -370,7 +375,7 @@ export function formatBaseline(result) {
   return [
     "# Import edges that break the layer rule today (tools/layer_graph.js).",
     `# Written by \`${UPDATE_COMMAND}\`; don't edit by hand.`,
-    "# tests/layer_graph_test.js fails if an edge is added to or gone from",
+    "# tools/tests/layer_graph_test.js fails if an edge is added to or gone from",
     "# this list; each step of docs/architecture-plan.md lowers it.",
     `# upward ${counts.upward}, target ${counts.target}, ` +
     `across ${counts.across}`,

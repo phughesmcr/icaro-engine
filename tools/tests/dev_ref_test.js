@@ -10,8 +10,8 @@ import {
   REFERENCES,
   searchIcaro,
   searchReference,
-} from "../tools/dev/ref.ts";
-import { assert, assertEqual, assertJson } from "./support/assert.js";
+} from "../dev/ref.ts";
+import { assert, assertEqual, assertJson } from "../../tests/support/assert.js";
 
 const SCREEN_C = [
   "/*",

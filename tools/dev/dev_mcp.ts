@@ -39,7 +39,7 @@ const INSTRUCTIONS =
 
 /**
  * The functions of each src/app/dev/ module, for dev's description:
- * tests/dev_mcp_test.js checks them against the modules' exports.
+ * tools/tests/dev_mcp_test.js checks them against the modules' exports.
  */
 export const DEV_READS: Record<string, string[]> = {
   cvars: ["get(name)", "find(pattern)"],

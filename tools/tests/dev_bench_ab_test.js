@@ -1,14 +1,18 @@
 // Bench A/B (tools/dev/bench_ab.ts, deno task bench-ab): the order of the runs,
 // the medians and the checksum verdict, on synthetic bench output.
 
-import { assert, assertJson, assertThrows } from "./support/assert.js";
+import {
+  assert,
+  assertJson,
+  assertThrows,
+} from "../../tests/support/assert.js";
 import {
   bench_ab,
   bench_ab_args,
   bench_ab_format,
   bench_ab_parse,
   bench_ab_stat,
-} from "../tools/dev/bench_ab.ts";
+} from "../dev/bench_ab.ts";
 
 const output = (ms, checksum, extra = {}) =>
   JSON.stringify({ start: { load_ms: ms, checksum, ...extra } }, null, "\t");

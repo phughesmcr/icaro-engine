@@ -1,13 +1,13 @@
 // server/room_config.ts: the room settings sanitisers.
 
-import { assert, assertEqual } from "./support/assert.js";
+import { assert, assertEqual } from "../../tests/support/assert.js";
 import {
   MAX_HOST_NAME_BYTES,
   MAX_PLAYERS_LIMIT,
   Room_ClampMaxPlayers,
   Room_SanitizeHostName,
   Room_SanitizeMapName,
-} from "../server/room_config.ts";
+} from "../room_config.ts";
 
 const encoder = new TextEncoder();
 

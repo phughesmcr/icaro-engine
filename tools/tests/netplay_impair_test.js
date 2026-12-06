@@ -1,7 +1,7 @@
 // The netplay harness's delay line (tools/netplay/impair.ts). The socket it
 // wraps is covered by tests/net/netplay_run_test.js.
-import { netplay_delay_line } from "../tools/netplay/impair.ts";
-import { assert, assertEqual } from "./support/assert.js";
+import { netplay_delay_line } from "../netplay/impair.ts";
+import { assert, assertEqual } from "../../tests/support/assert.js";
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 

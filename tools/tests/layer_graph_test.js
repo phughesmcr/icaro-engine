@@ -13,7 +13,7 @@ import {
   readBaseline,
   UPDATE_COMMAND,
   violationKey,
-} from "../tools/layer_graph.js";
+} from "../layer_graph.js";
 
 Deno.test("layer graph matches tools/layer_baseline.txt", () => {
   const problems = check(analyse(), readBaseline());

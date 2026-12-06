@@ -74,7 +74,8 @@ with HTTP Range, so large paks load lazily. Pick content with `?base=`
   (`deno task fetch-data`). Code only: the data itself is outside the repository.
 - `templates/game/`: a starter game directory to copy (`GAMEDEV.md`).
 - `tools/`: developer tools (`tools/dev/README.md`, `tools/browser/README.md`).
-- `tests/`: Deno tests for the engine's logic, the servers and the tools.
+- `tests/`: Deno tests for the engine's logic, the network tests and the helpers
+  all tests share. The other folders' tests are in their own `tests/`.
 - `docs/`: vision, plans, designs and audits ([docs/README.md](docs/README.md)).
 
 `deno task` lists the commands, each with what it does. [AGENTS.md](AGENTS.md)

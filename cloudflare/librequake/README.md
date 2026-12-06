@@ -15,7 +15,7 @@ from GitHub.
   `icaro-librequake`) and the `quake.anglezarke.games/static/librequake/*`
   route. No assets, no `workers.dev` URL.
 - `src/worker.js`: hands each request to `serve.js` with the bucket.
-- `src/serve.js`: the request handling. `tests/cloudflare_librequake_test.js`
+- `src/serve.js`: the request handling. `cloudflare/librequake/tests/serve_test.js`
   runs it under Deno against a fake bucket, and checks that its allowlist is the
   client's URLs.
 

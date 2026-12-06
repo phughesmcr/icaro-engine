@@ -3,15 +3,19 @@
 // base and on LibreQuake, each in a child process, and the import graph that
 // keeps the dev tools out of the game and the servers.
 
-import { assert, assertJson, assertRejects } from "./support/assert.js";
+import {
+  assert,
+  assertJson,
+  assertRejects,
+} from "../../tests/support/assert.js";
 import { fileURLToPath } from "node:url";
-import { dev_run, dev_script_path } from "../tools/dev/run.ts";
-import { dev_open } from "../tools/dev/session.ts";
-import { analyse } from "../tools/layer_graph.js";
-import { Pak_Write } from "../tools/formats/pak.js";
-import { GD_BASE_MAPS, GD_MAPS } from "../gamedata/game_data.ts";
+import { dev_run, dev_script_path } from "../dev/run.ts";
+import { dev_open } from "../dev/session.ts";
+import { analyse } from "../layer_graph.js";
+import { Pak_Write } from "../formats/pak.js";
+import { GD_BASE_MAPS, GD_MAPS } from "../../gamedata/game_data.ts";
 
-const ROOT = fileURLToPath(new URL("../", import.meta.url));
+const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 
 async function withScript(source, fn) {
   const dir = await Deno.makeTempDir({ prefix: "icaro-dev-test-" });

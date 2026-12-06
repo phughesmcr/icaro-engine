@@ -2,20 +2,20 @@
 // command line. The browser runs themselves need a browser: see
 // tools/dev/README.md.
 
-import { Png_Encode, Png_EncodeStored } from "../tools/formats/png.js";
+import { Png_Encode, Png_EncodeStored } from "../formats/png.js";
 import {
   dev_compare_args,
   dev_compare_line,
   dev_compare_options,
   dev_compare_shots,
   dev_compare_view,
-} from "../tools/dev/compare.ts";
+} from "../dev/compare.ts";
+import { Dev_DecodePng, Dev_DiffImages, Dev_WithinFloor } from "../dev/diff.js";
 import {
-  Dev_DecodePng,
-  Dev_DiffImages,
-  Dev_WithinFloor,
-} from "../tools/dev/diff.js";
-import { assert, assertJson, assertThrows } from "./support/assert.js";
+  assert,
+  assertJson,
+  assertThrows,
+} from "../../tests/support/assert.js";
 
 const assertRejects = async (fn, text = "") => {
   try {

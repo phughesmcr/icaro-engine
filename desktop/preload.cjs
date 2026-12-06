@@ -1,6 +1,6 @@
 // Sandboxed Electron preload script (CommonJS required by Electron sandbox: true
 // when the repository package.json uses "type": "module").
-// Mirrors desktop/preload.js exactly; tests/desktop_test.js verifies parity.
+// Mirrors desktop/preload.js exactly; desktop/tests/desktop_test.js verifies parity.
 "use strict";
 
 // deno-lint-ignore no-undef

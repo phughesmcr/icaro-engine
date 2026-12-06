@@ -1,5 +1,5 @@
 #!/bin/sh
-# Stand-in for `deno run ... game_server.ts` used by tests/room_process_manager_test.js.
+# Stand-in for `deno run ... game_server.ts` used by server/tests/room_process_manager_test.js.
 # Ignores the deno flags and writes a status line every 0.1s, as the game
 # loop does: the first is the readiness room_process_manager.ts waits for,
 # and the player count comes from FAKE_ROOM_PLAYERS_FILE (0 if unset). Exits shortly after SIGTERM, or when stdin closes.

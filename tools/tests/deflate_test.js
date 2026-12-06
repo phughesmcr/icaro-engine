@@ -1,5 +1,5 @@
-import { Deflate_Zlib } from "../tools/formats/deflate.js";
-import { assert } from "./support/assert.js";
+import { Deflate_Zlib } from "../formats/deflate.js";
+import { assert } from "../../tests/support/assert.js";
 
 async function inflate(bytes) {
   const stream = new Blob([bytes]).stream().pipeThrough(

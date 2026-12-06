@@ -1,9 +1,9 @@
-import { assertEqual } from "./support/assert.js";
+import { assertEqual } from "../../tests/support/assert.js";
 import {
   QUIC_CloseEndpoints,
   QUIC_OpenEndpoints,
   type QuicEndpointFactory,
-} from "../server/quic_listen.ts";
+} from "../quic_listen.ts";
 
 interface FakeEndpoint {
   hostname: string;

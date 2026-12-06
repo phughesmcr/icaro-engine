@@ -1,7 +1,7 @@
 // server/client_address.ts: whose forwarded addresses are trusted.
 
-import { assertEqual } from "./support/assert.js";
-import { WS_ClientAddress } from "../server/client_address.ts";
+import { assertEqual } from "../../tests/support/assert.js";
+import { WS_ClientAddress } from "../client_address.ts";
 
 Deno.test("WS_ClientAddress trusts forwarded addresses only from loopback", () => {
   const url = new URL("ws://127.0.0.1:4500/?ip=203.0.113.9");

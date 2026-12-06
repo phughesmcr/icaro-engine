@@ -105,7 +105,7 @@ const CLOCK_BASE = 1;
 const MISSION_PACK_FLAGS = ["-rogue", "-hipnotic", "-quoth"];
 
 // -base names: src/app/main.ts's ?base= (URLCFG_BASE_DIRS in src/url_config.ts, plus
-// id1; tests/agent_mcp_content_test.js checks that they agree)
+// id1; server/tests/agent_mcp_content_test.js checks that they agree)
 export const AGENT_MCP_BASES = [
   "id1",
   "rerelease",

@@ -6,8 +6,8 @@ import {
   assertEqual,
   assertJson,
   assertThrows,
-} from "./support/assert.js";
-import { agent_mcp_server } from "../server/agent_mcp.ts";
+} from "../../tests/support/assert.js";
+import { agent_mcp_server } from "../agent_mcp.ts";
 import {
   agent_mcp_http_args,
   agent_mcp_http_handler,
@@ -17,8 +17,11 @@ import {
   HTTP_DEFAULT_PORT,
   HTTP_IDLE_MS,
   HTTP_TOKEN_FILE,
-} from "../server/agent_mcp_http.ts";
-import { MODERN_META, MODERN_VERSION } from "./support/agent_mcp_client.js";
+} from "../agent_mcp_http.ts";
+import {
+  MODERN_META,
+  MODERN_VERSION,
+} from "../../tests/support/agent_mcp_client.js";
 
 const TOKEN = "t".repeat(64);
 const PORT = HTTP_DEFAULT_PORT;
@@ -337,7 +340,9 @@ Deno.test({
     // No remote transports (and here no net permission): no public room
     await call("cmd", { text: "connect wss://rooms.example/room/1" });
     await call("step", { tics: 8 });
-    const { cls, ca_connected } = await import("../src/core/client/client.ts");
+    const { cls, ca_connected } = await import(
+      "../../src/core/client/client.ts"
+    );
     assert(cls.state !== ca_connected, "joined a remote server");
     await refused("observe", { map: 5 });
   },

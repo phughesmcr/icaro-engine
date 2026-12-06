@@ -2,19 +2,19 @@
 // release URL, Range, and the page's install (LQ_Install) through the host,
 // with its SHA-256 check. The release site is a stand-in; nothing is fetched.
 
-import { assert } from "./support/assert.js";
+import { assert } from "../../tests/support/assert.js";
 import * as zip from "@zip.js/zip.js";
-import { Desktop_Handler, Desktop_ReleaseURL } from "../desktop/files.js";
-import { Desktop_StartHost } from "../desktop/host.js";
+import { Desktop_Handler, Desktop_ReleaseURL } from "../files.js";
+import { Desktop_StartHost } from "../host.js";
 import {
   LQ_DOWNLOAD_BASE,
   LQ_Error,
   LQ_Install,
   LQ_Installed,
   LQ_RELEASES,
-} from "../src/platform/browser/librequake.ts";
-import { UD_LQ_PREFIX } from "../src/platform/browser/userdata.ts";
-import { FD_RELEASE_URL } from "../gamedata/fetch_data.js";
+} from "../../src/platform/browser/librequake.ts";
+import { UD_LQ_PREFIX } from "../../src/platform/browser/userdata.ts";
+import { FD_RELEASE_URL } from "../../gamedata/fetch_data.js";
 
 const HOST = "127.0.0.1:41337";
 const TOKEN = "t".repeat(64);
@@ -286,7 +286,7 @@ Deno.test("desktop main: the entry module doesn't await the app's start", async 
   // Electron emits "ready" only once the entry module has loaded, so
   // `await Desktop_Main()` there opens no window at all
   const source = await Deno.readTextFile(
-    new URL("../desktop/main.js", import.meta.url),
+    new URL("../main.js", import.meta.url),
   );
   assert(!/await[\s(]*Desktop_Main\b/.test(source), "top-level await");
   assert(/\n {2}Desktop_Main\(\)\.catch\(/.test(source), "started and caught");

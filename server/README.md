@@ -63,7 +63,7 @@ beside the WebTransport one (UDP) on the same port number.
 
 Running from the repository root picks up the root `deno.json`, which maps
 `"three"` to `npm:three` (the real package; the server graph never imports it,
-and `tests/dedicated_server_graph_test.js` checks that). (Pass
+and `server/tests/dedicated_server_graph_test.js` checks that). (Pass
 `--config deno.json` if you run it from elsewhere.)
 
 ### 3. Run the Lobby Server (Multi-Room)
@@ -645,7 +645,7 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
 
 - `../tests/net_webtransport_test.js` — Unit tests for WebTransport packet
   sequencing on both sides (`deno task test` from the repository root)
-- `../tests/net_webtransport_server_lifecycle_test.js` and
+- `tests/net_webtransport_server_lifecycle_test.js` and
   `../tests/net_webtransport_client_lifecycle_test.js` — Handshake,
   session-limit, timeout and close-path tests for both drivers, run against
   in-memory transports (`../tests/support/fake_webtransport.js`,
@@ -655,9 +655,9 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
   rejects, acks, backpressure and close paths
 - `../tests/headless_client_test.js` — `../src/app/headless_host.ts` loads the maps of
   Icaro's base (`../docs/base-content.md`), signs the client on and steps frames
-- `../tests/agent_mcp_http_test.js` — `agent_mcp_http.ts`'s request handler,
+- `tests/agent_mcp_http_test.js` — `agent_mcp_http.ts`'s request handler,
   without a socket
-- `../tests/agent_mcp_test.js` — `agent_mcp.ts` through the SDK's stdio entry
+- `tests/agent_mcp_test.js` — `agent_mcp.ts` through the SDK's stdio entry
   over in-memory streams (`../tests/support/agent_mcp_client.js`): both protocol eras,
   tool schemas, stdio framing, calls running one at a time, and a seeded action
   log replayed to the same state hash
@@ -675,7 +675,7 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
 - `../lobby/tests/gate_test.js` — The Cloudflare lobby Worker's
   checks before the Durable Object (`../lobby/worker/src/gate.js`: path,
   upgrade, Origin, per-IP connection limit) and its TURN minting limit
-- `../tests/quic_listen_test.ts` — IPv6/IPv4 bind fallback tests for
+- `tests/quic_listen_test.ts` — IPv6/IPv4 bind fallback tests for
   `quic_listen.ts`
 - `../tests/net/headless_remote_test.js` — A room bound to `127.0.0.1` in its
   own process and a headless client that joins it over WebSocket, moves and
@@ -684,10 +684,10 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
   (`../tools/netplay/README.md`): a room and three clients, one lagged and
   lossy, run twice (`deno task test-net`)
 - `../lobby/tests/lobby_server_test.js` — Lobby tests
-- `../tests/room_config_test.js` — Room settings sanitiser tests
-- `../tests/room_process_manager_test.js` — Room-manager tests
+- `tests/room_config_test.js` — Room settings sanitiser tests
+- `tests/room_process_manager_test.js` — Room-manager tests
   (`deno task test` from the repository root). The room-process tests need run
-  access to `tests/fixtures/fake_room_server.sh`, write access and the
+  access to `server/tests/fixtures/fake_room_server.sh`, write access and the
   `FAKE_ROOM_*` env vars (the task grants them), and are skipped without them.
 
 ## Container Image

@@ -2,17 +2,17 @@
 // fake R2 bucket: the allowlist, methods, byte ranges and conditional
 // requests the client's resumed download relies on.
 
-import { assertEqual } from "./support/assert.js";
+import { assertEqual } from "../../../tests/support/assert.js";
 import {
   LQ_R2_NoneMatch,
   LQ_R2_OBJECTS,
   LQ_R2_ParseRange,
   LQ_R2_Serve,
-} from "../cloudflare/librequake/src/serve.js";
+} from "../src/serve.js";
 import {
   LQ_DOWNLOAD_BASE,
   LQ_RELEASES,
-} from "../src/platform/browser/librequake.ts";
+} from "../../../src/platform/browser/librequake.ts";
 
 const FULL = "/static/librequake/v0.09-beta/full.zip";
 const ORIGIN = "https://quake.anglezarke.games";

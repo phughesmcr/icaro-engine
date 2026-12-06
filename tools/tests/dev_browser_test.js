@@ -3,14 +3,18 @@
 // shot writes, and the runner's flags. Sessions in a browser are checked by
 // hand (tools/dev/README.md).
 
-import { assert, assertJson, assertThrows } from "./support/assert.js";
+import {
+  assert,
+  assertJson,
+  assertThrows,
+} from "../../tests/support/assert.js";
 import {
   Dev_BrowserOptions,
   Dev_ContentPaks,
   Dev_LoopbackOrigin,
   Dev_ShotPath,
-} from "../tools/dev/browser_backend.js";
-import { dev_args, dev_options } from "../tools/dev/run.ts";
+} from "../dev/browser_backend.js";
+import { dev_args, dev_options } from "../dev/run.ts";
 
 Deno.test("dev browser: ICARO_URL names this machine or is refused", () => {
   for (

@@ -1,17 +1,21 @@
 // The map tour (tools/dev/tour.ts, deno task dev-tour): what fails it, and
 // headless tours of Icaro's base and LibreQuake, each session a child process.
 
-import { assert, assertJson, assertThrows } from "./support/assert.js";
+import {
+  assert,
+  assertJson,
+  assertThrows,
+} from "../../tests/support/assert.js";
 import { fileURLToPath } from "node:url";
 import {
   dev_tour,
   dev_tour_args,
   dev_tour_failed,
   dev_tour_judge,
-} from "../tools/dev/tour.ts";
-import { GD_BASE_MAPS, GD_MAPS } from "../gamedata/game_data.ts";
+} from "../dev/tour.ts";
+import { GD_BASE_MAPS, GD_MAPS } from "../../gamedata/game_data.ts";
 
-const ROOT = fileURLToPath(new URL("../", import.meta.url));
+const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 
 const failed = (results) =>
   results.filter((r) => r.errors.length > 0).map((r) => r.map);

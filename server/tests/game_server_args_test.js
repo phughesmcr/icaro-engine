@@ -1,5 +1,5 @@
-import { assertEqual } from "./support/assert.js";
-import { com_args_state } from "../src/core/com_args_state.ts";
+import { assertEqual } from "../../tests/support/assert.js";
+import { com_args_state } from "../../src/core/com_args_state.ts";
 // game_server.ts command line: -rogue / -hipnotic / -quoth / -game parsing
 // and the game directories they add (common.c COM_InitFilesystem).
 
@@ -11,10 +11,10 @@ const {
   gameDirectories,
   configError,
   wsTrustConfig,
-} = await import("../server/game_server.ts");
-const common = await import("../src/core/common.ts");
-const { Room_IsRogue } = await import("../server/room_config.ts");
-const { GD_GameBaseDirectory } = await import("../gamedata/game_data.ts");
+} = await import("../game_server.ts");
+const common = await import("../../src/core/common.ts");
+const { Room_IsRogue } = await import("../room_config.ts");
+const { GD_GameBaseDirectory } = await import("../../gamedata/game_data.ts");
 
 // The directories Host_Init_Server mounts for args, after id1
 function dirsFor(pakPath, args) {
@@ -291,10 +291,10 @@ Deno.test("-trustproxy trusts the forwarded client address from any peer; -room 
 
 Deno.test("room options are parsed as clamped integers and applied as cvars before the map spawns", async () => {
   const { Room_ApplyGameOptions: applyGameOptions } = await import(
-    "../src/games/quake/room_rules.ts"
+    "../../src/games/quake/room_rules.ts"
   );
-  const host = await import("../src/core/host.ts");
-  const cvar = await import("../src/core/cvar.ts");
+  const host = await import("../../src/core/host.ts");
+  const cvar = await import("../../src/core/cvar.ts");
   const names = ["coop", "teamplay", "skill", "fraglimit", "timelimit"];
 
   const none = parseArgs(["-port", "4500"], createConfig());
@@ -357,7 +357,7 @@ Deno.test("room options are parsed as clamped integers and applied as cvars befo
 });
 
 Deno.test("a dedicated room's rule cvars are registered, so QuakeC reads a deathmatch game", async () => {
-  const cvar = await import("../src/core/cvar.ts");
+  const cvar = await import("../../src/core/cvar.ts");
   const names = ["deathmatch", "coop", "teamplay", "skill"];
 
   try {
@@ -379,9 +379,9 @@ Deno.test("a dedicated room's rule cvars are registered, so QuakeC reads a death
 
 Deno.test("room exit rules reach QuakeC through the cvar list: noexit/samelevel on in deathmatch, off in co-op", async () => {
   const { Room_ApplyExitRules: applyExitRules } = await import(
-    "../src/games/quake/room_rules.ts"
+    "../../src/games/quake/room_rules.ts"
   );
-  const cvar = await import("../src/core/cvar.ts");
+  const cvar = await import("../../src/core/cvar.ts");
   const names = ["noexit", "samelevel"];
 
   const saved = names.map((

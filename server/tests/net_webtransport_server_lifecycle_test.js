@@ -1,4 +1,4 @@
-import { assert, assertEqual } from "./support/assert.js";
+import { assert, assertEqual } from "../../tests/support/assert.js";
 // Session lifecycle tests for server/net_webtransport_server.ts, driven
 // through in-memory WebTransport pairs (tests/support/fake_webtransport.js).
 
@@ -18,12 +18,12 @@ const {
   message,
   packetAck,
   packetSequence,
-} = await import("./support/webtransport_test_env.js");
+} = await import("../../tests/support/webtransport_test_env.js");
 const { svc_disconnect, clc_nop, clc_disconnect } = await import(
-  "../src/games/quake/protocol.ts"
+  "../../src/games/quake/protocol.ts"
 );
 const { frame, sequencedPacket, delay, waitFor } = await import(
-  "./support/fake_webtransport.js"
+  "../../tests/support/fake_webtransport.js"
 );
 
 Deno.test("simultaneous connects beyond maxclients are rejected instead of reaching Sys_Error", async () => {

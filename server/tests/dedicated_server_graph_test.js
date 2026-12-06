@@ -8,9 +8,9 @@
 // module either.
 
 import { parse } from "@babel/parser";
-import { analyse } from "../tools/layer_graph.js";
+import { analyse } from "../../tools/layer_graph.js";
 
-const ROOT = new URL("../", import.meta.url).pathname;
+const ROOT = new URL("../../", import.meta.url).pathname;
 
 /** The files reachable from `entry`: path -> the file that first imported it. */
 function reachable(edges, entry) {

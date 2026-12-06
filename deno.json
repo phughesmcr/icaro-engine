@@ -22,8 +22,12 @@
     "include": [
       "tests/",
       "base/tests/",
+      "cloudflare/librequake/tests/",
+      "desktop/tests/",
       "gamedata/tests/",
       "lobby/tests/",
+      "server/tests/",
+      "tools/tests/",
       "web/tests/"
     ]
   },
@@ -44,13 +48,14 @@
       "tools/formats/",
       "tools/dev/",
       "tools/netplay/",
+      "tools/tests/",
       "tools/layer_graph.js",
       "tools/worktree_setup.js"
     ],
     "exclude": [
       "web/static/",
       "docs/",
-      "tests/fixtures/",
+      "server/tests/fixtures/",
       "web/dist/",
       "desktop/build/",
       "node_modules/",
@@ -79,7 +84,7 @@
     "newLineKind": "lf",
     "exclude": [
       "web/static/",
-      "tests/fixtures/",
+      "server/tests/fixtures/",
       "web/dist/",
       "desktop/build/",
       "node_modules/",
@@ -139,7 +144,7 @@
         "HOME",
         "USERPROFILE"
       ],
-      "run": ["./tests/fixtures/fake_room_server.sh", "deno"]
+      "run": ["./server/tests/fixtures/fake_room_server.sh", "deno"]
     }
   },
   "tasks": {
@@ -221,7 +226,7 @@
     },
     "check": {
       "description": "Type-check the engine, servers, desktop shell, tools and typed tests.",
-      "command": "deno check --quiet src/app/main.ts src/app/headless_host.ts src/platform/*.ts src/platform/browser/*.ts src/platform/desktop/*.ts src/core/*.ts src/render/*.ts src/games/quake/*.ts src/app/dev/*.ts tools/dev/*.ts tools/netplay/*.ts server/*.ts gamedata/*.ts lobby/*.ts desktop/main.js web/build/build.js base/gen/main.js base/gen/qc_main.js base/gen/render.js base/gen/texture_wad.js gamedata/fetch_data.js tools/layer_graph.js tools/worktree_setup.js tests/net_channel_test.ts tests/quic_listen_test.ts tests/desktop_adapter_test.ts"
+      "command": "deno check --quiet src/app/main.ts src/app/headless_host.ts src/platform/*.ts src/platform/browser/*.ts src/platform/desktop/*.ts src/core/*.ts src/render/*.ts src/games/quake/*.ts src/app/dev/*.ts tools/dev/*.ts tools/netplay/*.ts server/*.ts gamedata/*.ts lobby/*.ts desktop/main.js web/build/build.js base/gen/main.js base/gen/qc_main.js base/gen/render.js base/gen/texture_wad.js gamedata/fetch_data.js tools/layer_graph.js tools/worktree_setup.js tests/net_channel_test.ts server/tests/quic_listen_test.ts tests/desktop_adapter_test.ts"
     },
     "fmt-check": {
       "description": "Check formatting. Zero diffs.",
