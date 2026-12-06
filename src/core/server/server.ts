@@ -19,7 +19,7 @@ import { server_context } from "../server_context.ts";
 import { cvar_t } from "../cvar.ts";
 import { SERVER_OK } from "../../platform/trust.ts";
 import { INPUT_RegisterPort } from "../../platform/input_port.ts";
-import { HOSTHIDDEN_RegisterPort } from "../../platform/storage_port.ts";
+import { HOSTHIDDEN_RegisterPort } from "../../platform/host_hidden_port.ts";
 
 // Server state enum
 

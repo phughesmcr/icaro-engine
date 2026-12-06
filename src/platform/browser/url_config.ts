@@ -50,7 +50,7 @@ import {
   URLCfg_OnMenuPages,
   type URLCfgMenuPage,
   type URLCfgMenuRow,
-} from "../storage_port.ts";
+} from "../url_config_port.ts";
 
 export { URLCfg_MapPathIsSafe };
 

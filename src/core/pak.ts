@@ -4,7 +4,7 @@
 // Directory entries: 56-byte filename + 4-byte offset + 4-byte length
 
 import { Sys_Error, Sys_Printf } from "../platform/sys.ts";
-import { STORAGE_RegisterPort } from "../platform/storage_port.ts";
+import { STORAGE_RegisterPort } from "../platform/userdata_port.ts";
 import {
   AUDIO_RegisterPort,
   type PakFileRead,

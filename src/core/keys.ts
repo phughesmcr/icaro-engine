@@ -14,9 +14,9 @@ import { NET_RegisterPort } from "../platform/net_framing.ts";
 import {
   Storage_GetSetting,
   Storage_HasCustomSettings,
-  STORAGE_RegisterPort,
   Storage_SetSetting,
 } from "../platform/storage_port.ts";
+import { STORAGE_RegisterPort } from "../platform/userdata_port.ts";
 import {
   INPUT_RegisterPort,
   K_ABUTTON,

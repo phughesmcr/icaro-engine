@@ -30,12 +30,11 @@ import {
   Storage_GetStoreOpener,
   Storage_GetStoreOpenerVersion,
   Storage_ListSettingKeys,
-  storage_port,
-  STORAGE_RegisterUserdata,
   Storage_SetSetting,
   type StorageStore,
   type StorageStoreItem,
 } from "../storage_port.ts";
+import { storage_port, STORAGE_RegisterUserdata } from "../userdata_port.ts";
 import { key_menu } from "../input_port.ts";
 import { COM_GameDirIsValid } from "../sys.ts";
 import { CDAudio_SetStoredTracks, MUSIC_HANDLERS } from "./cd_audio.ts";

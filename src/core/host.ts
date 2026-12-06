@@ -6,10 +6,10 @@ import { Sys_Error, Sys_FloatTime, Sys_Printf } from "../platform/sys.ts";
 import { INPUT_RegisterPort } from "../platform/input_port.ts";
 import {
   Storage_GetSetting,
-  STORAGE_RegisterPort,
   Storage_RemoveSetting,
   Storage_SetSetting,
 } from "../platform/storage_port.ts";
+import { STORAGE_RegisterPort } from "../platform/userdata_port.ts";
 import {
   COM_CheckParm,
   COM_Init,

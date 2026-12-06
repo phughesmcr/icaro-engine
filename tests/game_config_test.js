@@ -20,7 +20,7 @@ const {
   Host_WriteConfiguration,
 } = await import("../src/core/host.ts");
 const { host_state } = await import("../src/core/host_state.ts");
-const { storage_port } = await import("../src/platform/storage_port.ts");
+const { storage_port } = await import("../src/platform/userdata_port.ts");
 const menu = await import("../src/games/quake/menu.ts");
 const { TC_BindClient } = await import("./support/client_bind.js");
 

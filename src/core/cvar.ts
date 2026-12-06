@@ -5,10 +5,12 @@ import type { CvarDesc } from "../platform/vid_state.ts";
 import {
   Storage_GetSetting,
   Storage_HasSettings,
-  storage_port,
-  STORAGE_RegisterPort,
   Storage_SetSetting,
 } from "../platform/storage_port.ts";
+import {
+  storage_port,
+  STORAGE_RegisterPort,
+} from "../platform/userdata_port.ts";
 
 // cvar_t variables are used to hold scalar or string variables that can be
 // changed or displayed at the console or prog code as well as accessed directly

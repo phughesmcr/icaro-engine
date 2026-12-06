@@ -36,7 +36,7 @@
 // No browser global is touched at import time.
 
 import type { SizeBufLike } from "../net_framing.ts";
-import { type DynResStateLike, host_hidden_port } from "../storage_port.ts";
+import { type DynResStateLike, host_hidden_port } from "../host_hidden_port.ts";
 import { VID_SetDynamicScale } from "./vid.ts";
 import { WakeLock_Hold, WakeLock_Release } from "./wake_lock.ts";
 import { isXRActive } from "./webxr.ts";
