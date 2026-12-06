@@ -9,6 +9,7 @@ import {
   TURN_REFRESH_FRACTION,
   TURN_TTL_SECONDS,
 } from "../cloudflare/lobby/src/lobby_core.js";
+import { TURN_USAGE_TTL_MS } from "../cloudflare/lobby/src/turn_budget.js";
 import {
   LOBBY_CREATE,
   Lobby_DecodeFrame,
@@ -244,9 +245,37 @@ Deno.test("Cloudflare lobby: the alarm drops silent hosts and stops once no sock
   assertEqual(ctx.alarm, null, "no alarm with no sockets");
 });
 
+// The analytics secrets, and a fetch that answers the usage query with
+// `bytes` and passes everything else to `mint`
+const BUDGET_ENV = {
+  TURN_ANALYTICS_ACCOUNT_ID: "account",
+  TURN_ANALYTICS_API_TOKEN: "analytics",
+};
+function withUsage(mint, bytes = () => 0) {
+  return (url, init) =>
+    url.endsWith("/graphql") ?
+      Promise.resolve(Response.json({
+        data: {
+          viewer: {
+            accounts: [{
+              callsTurnUsageAdaptiveGroups: [{
+                sum: { egressBytes: bytes() },
+              }],
+            }],
+          },
+        },
+        errors: null,
+      })) :
+      mint(url, init);
+}
+
 Deno.test("Cloudflare lobby: TURN credentials from the TURN key, filtered; STUN when minting fails", async () => {
   const requests = [];
-  const env = { TURN_KEY_ID: "key id", TURN_KEY_API_TOKEN: "token" };
+  const env = {
+    ...BUDGET_ENV,
+    TURN_KEY_ID: "key id",
+    TURN_KEY_API_TOKEN: "token",
+  };
   const fetch = (url, init) => {
     requests.push({ url, init });
     return Promise.resolve(
@@ -273,7 +302,10 @@ Deno.test("Cloudflare lobby: TURN credentials from the TURN key, filtered; STUN 
       ),
     );
   };
-  const core = new LobbyCore(fakeCtx(), env, { fetch, now: () => 0 });
+  const core = new LobbyCore(fakeCtx(), env, {
+    fetch: withUsage(fetch),
+    now: () => 0,
+  });
   const bare = await connect(core, "10.0.0.1");
   await core.message(bare, frame(LOBBY_LIST));
   assertEqual(requests.length, 0, "nothing minted for a LIST");
@@ -300,7 +332,9 @@ Deno.test("Cloudflare lobby: TURN credentials from the TURN key, filtered; STUN 
   assertEqual(servers[1].credential, "c", "credential passed on");
 
   const down = new LobbyCore(fakeCtx(), env, {
-    fetch: () => Promise.resolve(new Response("no", { status: 500 })),
+    fetch: withUsage(() =>
+      Promise.resolve(new Response("no", { status: 500 }))
+    ),
     now: () => 0,
   });
   const ws = await connect(down, "10.0.0.1");
@@ -333,19 +367,26 @@ Deno.test("Cloudflare lobby: a host's TURN credentials are refreshed over its so
   };
   const clock = { t: 0 };
   const env = {
+    ...BUDGET_ENV,
     TURN_KEY_ID: "id",
     TURN_KEY_API_TOKEN: "token",
     TURN_TTL_SECONDS: "1200",
   };
   const ctx = fakeCtx();
-  const core = new LobbyCore(ctx, env, { fetch, now: () => clock.t });
+  const core = new LobbyCore(ctx, env, {
+    fetch: withUsage(fetch),
+    now: () => clock.t,
+  });
   const hostWs = await connect(core, "10.0.0.1");
   await core.message(hostWs, frame(LOBBY_HOST, {}));
   assertEqual(bodies[0].ttl, 1200, "TURN_TTL_SECONDS overrides");
   assertEqual(hostWs.sent[1].body[0].username, "u1", "first credentials");
 
   // Waking from hibernation keeps the time they were minted
-  const woken = new LobbyCore(ctx, env, { fetch, now: () => clock.t });
+  const woken = new LobbyCore(ctx, env, {
+    fetch: withUsage(fetch),
+    now: () => clock.t,
+  });
   const refreshAt = 1200 * 1000 * TURN_REFRESH_FRACTION;
   clock.t = refreshAt - 1;
   await woken.message(hostWs, frame(LOBBY_HEARTBEAT, { players: 1 }));
@@ -646,11 +687,15 @@ Deno.test("Cloudflare lobby: TURN credentials last an hour at most, and a joiner
     );
   };
   const env = {
+    ...BUDGET_ENV,
     TURN_KEY_ID: "id",
     TURN_KEY_API_TOKEN: "token",
     TURN_TTL_SECONDS: "86400",
   };
-  const core = new LobbyCore(fakeCtx(), env, { fetch, now: () => 0 });
+  const core = new LobbyCore(fakeCtx(), env, {
+    fetch: withUsage(fetch),
+    now: () => 0,
+  });
   const hostWs = await connect(core, "10.0.0.1");
   await core.message(hostWs, frame(LOBBY_HOST, {}));
   assertEqual(bodies[0].ttl, TURN_TTL_SECONDS, "the var can't lengthen it");
@@ -660,4 +705,55 @@ Deno.test("Cloudflare lobby: TURN credentials last an hour at most, and a joiner
   assertEqual(renewWs.sent[0].body.iceTtl, TURN_TTL_SECONDS, "lifetime");
   assertEqual(renewWs.sent[1].body[0].username, "u2", "fresh credentials");
   assertEqual(renewWs.closed.code, 1000, "one request per socket");
+});
+
+Deno.test("Cloudflare lobby: TURN stops at the usage cap, and when usage is unknown", async () => {
+  let minted = 0;
+  let bytes = 0;
+  const clock = { t: 0 };
+  const mint = () => {
+    minted++;
+    return Promise.resolve(Response.json({
+      iceServers: [{ urls: ["turn:turn.example:3478"], username: "u" }],
+    }));
+  };
+  const keys = { TURN_KEY_ID: "id", TURN_KEY_API_TOKEN: "token" };
+  const servers = async (env, fetch) => {
+    const core = new LobbyCore({ getWebSockets: () => [] }, env, {
+      fetch,
+      now: () => clock.t,
+    });
+    return { core, n: (await core.iceServers("10.0.0.1", "host")).length };
+  };
+  const env = { ...keys, ...BUDGET_ENV, TURN_CAP_GB: "2" };
+  const usage = withUsage(mint, () => bytes);
+
+  const { core, n } = await servers(env, usage);
+  assertEqual(n, 1, "under the cap");
+  bytes = 2e9;
+  assertEqual(
+    (await core.iceServers("10.0.0.1", "host")).length,
+    1,
+    "the answer is reused",
+  );
+  clock.t += TURN_USAGE_TTL_MS;
+  assertEqual(
+    (await core.iceServers("10.0.0.1", "host")).length,
+    0,
+    "at the cap",
+  );
+  assertEqual(minted, 2, "nothing minted at the cap");
+
+  assertEqual((await servers(keys, usage)).n, 0, "no analytics token");
+  for (
+    const answer of [
+      () => new Response("no", { status: 403 }),
+      () => Response.json({ data: null, errors: [{ message: "bad" }] }),
+      () => Response.json({ data: { viewer: { accounts: [] } } }),
+    ]
+  ) {
+    const failed = await servers(env, () => Promise.resolve(answer()));
+    assertEqual(failed.n, 0, "unknown usage");
+  }
+  assertEqual(minted, 2, "nothing minted without usage");
 });

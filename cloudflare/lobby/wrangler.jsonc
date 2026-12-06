@@ -32,7 +32,10 @@
     // While it is set, a request with no Origin is refused too. Add
     // "http://localhost:8137" to test a local page against this lobby, or
     // pass --var LOBBY_ORIGINS: to wrangler dev to accept anything.
-    "LOBBY_ORIGINS": "https://quake.anglezarke.games"
+    "LOBBY_ORIGINS": "https://quake.anglezarke.games",
+    // TURN credentials last 10 minutes, so little can be relayed past the
+    // spending cutoff (src/turn_budget.js)
+    "TURN_TTL_SECONDS": "600"
   },
   // Per-IP limits that survive the Durable Object's hibernation (its own
   // limits are in memory). Approximate and per Cloudflare location. Each
@@ -54,8 +57,9 @@
   ]
   // Secrets (wrangler secret put, never in this file): TURNSTILE_SITEKEY
   // and TURNSTILE_SECRET, and TURN_KEY_ID and TURN_KEY_API_TOKEN for TURN
-  // credentials.
-  // Optional var: TURN_TTL_SECONDS (3600 at most, the default).
+  // credentials, with TURN_ANALYTICS_ACCOUNT_ID and TURN_ANALYTICS_API_TOKEN
+  // for the spending cutoff (without them there is no TURN).
+  // Optional var: TURN_CAP_GB (500, the default; README.md, "TURN").
   // Optional secret: BLOCKED_HOSTS, client IPs that may not host a room,
   // comma-separated (README.md, "Room names and blocked hosts").
 }
