@@ -1,6 +1,7 @@
 // in_web.ts: raw mouse pointer lock (unadjustedMovement, its retry and the
 // fullscreen fallback) and the browser input handlers.
 import { assertEqual } from "./support/assert.js";
+import { makeInputDom, withInputDom } from "./support/fake_input_dom.js";
 import { key_state } from "../src/core/key_state.ts";
 
 // Load the renderer's module cycle in its safe order.
@@ -10,36 +11,6 @@ const cvar = await import("../src/core/cvar.ts");
 const keys = await import("../src/core/keys.ts");
 const input = await import("../src/platform/browser/in_web.ts");
 const { sensitivity } = await import("../src/core/client/cl_main.ts");
-
-function makeElement(tag) {
-  const listeners = new Map();
-  return {
-    tagName: tag,
-    style: {},
-    children: [],
-    textContent: "",
-    appendChild(child) {
-      this.children.push(child);
-      return child;
-    },
-    addEventListener(type, listener) {
-      if (!listeners.has(type)) listeners.set(type, []);
-      listeners.get(type).push(listener);
-    },
-    removeEventListener(type, listener) {
-      const list = listeners.get(type);
-      if (list && list.includes(listener)) {
-        list.splice(list.indexOf(listener), 1);
-      }
-    },
-    getBoundingClientRect() {
-      return { left: 0, top: 0, width: 640, height: 480 };
-    },
-    fire(type, event) {
-      for (const l of (listeners.get(type) || []).slice()) l(event);
-    },
-  };
-}
 
 function makeEvent(props) {
   return Object.assign({
@@ -62,18 +33,8 @@ cmd.Cmd_Init();
 // records the options of each requestPointerLock call. lockResult( options )
 // returns what requestPointerLock returns.
 async function withFakeDom(lockResult, fn) {
-  const saved = {};
-  for (const name of ["document", "window", "matchMedia"]) {
-    saved[name] = Object.getOwnPropertyDescriptor(globalThis, name);
-  }
-
-  const doc = makeElement("DOCUMENT");
-  const body = makeElement("BODY");
-  doc.body = body;
-  doc.pointerLockElement = null;
-  doc.visibilityState = "visible";
-  doc.fullscreenElement = null;
-  doc.createElement = (tag) => makeElement(tag.toUpperCase());
+  const dom = makeInputDom();
+  const { document: doc, window: win, body } = dom;
   let fullscreenRequests = 0;
   doc.documentElement = {
     requestFullscreen() {
@@ -81,9 +42,6 @@ async function withFakeDom(lockResult, fn) {
       return Promise.resolve();
     },
   };
-  const win = makeElement("WINDOW");
-  win.innerWidth = 640;
-  win.innerHeight = 480;
 
   const requests = [];
   body.requestPointerLock = (options) => {
@@ -91,39 +49,22 @@ async function withFakeDom(lockResult, fn) {
     return lockResult(options);
   };
 
-  Object.defineProperty(globalThis, "document", {
-    configurable: true,
-    value: doc,
-  });
-  Object.defineProperty(globalThis, "window", {
-    configurable: true,
-    value: win,
-  });
-  Object.defineProperty(globalThis, "matchMedia", {
-    configurable: true,
-    value: (q) => ({ matches: q === "(any-pointer: fine)" }),
-  });
-
   const oldRaw = cvar.Cvar_FindVar("in_rawmouse")?.string ?? null;
 
   try {
-    input.IN_Init(body);
-    key_state.key_dest = keys.key_game;
-    await fn({
-      doc,
-      body,
-      win,
-      requests,
-      fullscreen: () => fullscreenRequests,
-    });
+    await withInputDom(input, async () => {
+      key_state.key_dest = keys.key_game;
+      await fn({
+        doc,
+        body,
+        win,
+        requests,
+        fullscreen: () => fullscreenRequests,
+      });
+    }, { dom });
   } finally {
     if (oldRaw !== null) cvar.Cvar_Set("in_rawmouse", oldRaw);
-    input.IN_Shutdown();
     cmd.Cbuf_Execute();
-    for (const name in saved) {
-      if (saved[name] === undefined) delete globalThis[name];
-      else Object.defineProperty(globalThis, name, saved[name]);
-    }
   }
 }
 

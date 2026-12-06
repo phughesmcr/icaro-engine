@@ -22,17 +22,7 @@ import {
   WT_PACKET_MAGIC,
   WT_PROTOCOL_VERSION,
 } from "../src/platform/net_framing.ts";
-import { assertThrows } from "./support/assert.js";
-
-function assert(cond: unknown, msg: string): void {
-  if (!cond) throw new Error(msg);
-}
-
-function assertEqual(actual: unknown, expected: unknown, msg: string): void {
-  if (actual !== expected) {
-    throw new Error(`${msg}: expected ${expected}, got ${actual}`);
-  }
-}
+import { assert, assertEqual, assertThrows } from "./support/assert.js";
 
 function makeSocket(): SequencedSocket {
   const sock: SequencedSocket = {

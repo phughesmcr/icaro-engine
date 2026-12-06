@@ -1,6 +1,6 @@
 // gl_mesh.ts: alias model colour, light, index and material helpers, and
 // the gun's FOV scale.
-import { assertEqual, assertNear } from "./support/assert.js";
+import { assertEqual, assertNear, assertThrows } from "./support/assert.js";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
@@ -287,19 +287,6 @@ Deno.test("SCR_Init registers cl_gun_fovscale and r_waterwarp", () => {
     throw new Error("r_waterwarp is not registered");
   }
 });
-
-function assertThrows(fn, pattern, message) {
-  try {
-    fn();
-  } catch (e) {
-    if (!pattern.test(e.message)) {
-      throw new Error(`${message}: wrong error "${e.message}"`);
-    }
-    return;
-  }
-
-  throw new Error(`${message}: did not throw`);
-}
 
 let pakSerial = 0;
 

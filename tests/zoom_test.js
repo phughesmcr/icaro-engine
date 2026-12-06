@@ -3,6 +3,7 @@
 // IN_MouseMove, view.c V_DriftPitch).
 
 import { assertEqual, assertNear } from "./support/assert.js";
+import { withInputDom } from "./support/fake_input_dom.js";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../src/render/gl_rsurf.ts");
@@ -209,83 +210,19 @@ Deno.test("CL_RelinkEntities advances the zoom and CL_ClearState drops it", () =
   });
 });
 
-function makeElement(tag) {
-  const listeners = new Map();
-  return {
-    tagName: tag,
-    id: "",
-    style: {},
-    children: [],
-    textContent: "",
-    classList: {
-      add() {},
-      remove() {},
-      toggle() {},
-      contains: () => false,
-    },
-    setAttribute() {},
-    appendChild(child) {
-      this.children.push(child);
-      return child;
-    },
-    addEventListener(type, listener) {
-      if (!listeners.has(type)) listeners.set(type, []);
-      listeners.get(type).push(listener);
-    },
-    removeEventListener(type, listener) {
-      const list = listeners.get(type);
-      if (list && list.includes(listener)) {
-        list.splice(list.indexOf(listener), 1);
-      }
-    },
-    getBoundingClientRect() {
-      return { left: 0, top: 0, width: 640, height: 480 };
-    },
-    fire(type, event) {
-      for (const l of (listeners.get(type) || []).slice()) l(event);
-    },
-  };
-}
-
 // A desktop with a mouse, pointer locked; fn( body ) with the game focused
 function withPointerLock(fn) {
-  const saved = {};
-  for (const name of ["document", "window", "matchMedia"]) {
-    saved[name] = Object.getOwnPropertyDescriptor(globalThis, name);
-  }
-  const doc = makeElement("DOCUMENT");
-  const body = makeElement("BODY");
-  doc.body = body;
-  doc.visibilityState = "visible";
-  doc.fullscreenElement = null;
-  doc.pointerLockElement = null;
-  doc.createElement = (tag) => makeElement(tag.toUpperCase());
-  const win = makeElement("WINDOW");
-  win.innerWidth = 640;
-  win.innerHeight = 480;
-  for (
-    const [name, value] of [["document", doc], ["window", win], [
-      "matchMedia",
-      (q) => ({ matches: q === "(any-pointer: fine)" }),
-    ]]
-  ) {
-    Object.defineProperty(globalThis, name, { configurable: true, value });
-  }
-  try {
-    input.IN_Init(body);
-    key_state.key_dest = keys.key_game;
-    doc.pointerLockElement = body;
-    doc.fire("pointerlockchange", {});
-    fn(body);
-  } finally {
-    doc.pointerLockElement = null;
-    input.IN_Shutdown();
-    cmd.Cbuf_Execute();
-    for (const name in saved) {
-      if (saved[name] === undefined) delete globalThis[name];
-      else Object.defineProperty(globalThis, name, saved[name]);
+  withInputDom(input, ({ document, body }) => {
+    try {
+      key_state.key_dest = keys.key_game;
+      document.pointerLockElement = body;
+      document.fire("pointerlockchange", {});
+      fn(body);
+    } finally {
+      document.pointerLockElement = null;
     }
-  }
+  });
+  cmd.Cbuf_Execute();
 }
 
 // Moves the mouse by 10, 10 and runs IN_Move from level, facing yaw 90

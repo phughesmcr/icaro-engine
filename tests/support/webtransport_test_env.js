@@ -1,31 +1,27 @@
 // Shared setup for the WebTransport driver lifecycle tests: the server
 // driver wired to the real net_main socket pool, plus raw-client helpers.
 
-// Bootstrap the renderer's existing circular module graph in its safe order.
-await import("../../src/render/gl_rsurf.ts");
-
+// net_driver.js comes first: it bootstraps the module graph.
+const {
+  net,
+  netMain,
+  net_message,
+  setupNetServer,
+  delay,
+  waitFor,
+} = await import("./net_driver.js");
+export {
+  captureOutput,
+  message,
+  net,
+  net_message,
+  net_state,
+  netMain,
+  svCheckForNewClients,
+  svs,
+} from "./net_driver.js";
 export const server = await import("../../server/net_webtransport_server.ts");
-export const netMain = await import("../../src/core/net_main.ts");
-export const net = await import("../../src/core/net.ts");
-export const { net_state } = await import("../../src/core/net_state.ts");
-export const { svs } = await import("../../src/core/server/server.ts");
-const { createFakeWebTransportPair, delay, waitFor } = await import(
-  "./fake_webtransport.js"
-);
-
-export const { net_message } = net;
-
-export function assertEqual(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
-
-export function assert(condition, message) {
-  if (condition !== true) {
-    throw new Error(message);
-  }
-}
+const { createFakeWebTransportPair } = await import("./fake_webtransport.js");
 
 // Reads [len:u16le][payload] frames from a raw stream reader.
 export class FrameReader {
@@ -114,32 +110,6 @@ export async function connectRaw(ip = null) {
   return { ...client, reply };
 }
 
-// What SV_CheckForNewClients does, minus SV_ConnectClient. Throws where the
-// real one would call Sys_Error.
-export function svCheckForNewClients() {
-  const accepted = [];
-  while (true) {
-    const ret = netMain.NET_CheckNewConnections();
-    if (ret == null) break;
-
-    let i;
-    for (i = 0; i < svs.maxclients; i++) {
-      if (!svs.clients[i].active) break;
-    }
-
-    if (i === svs.maxclients) {
-      throw new Error("Host_CheckForNewClients: no free clients");
-    }
-
-    svs.clients[i].active = true;
-    svs.clients[i].netconnection = ret;
-    net_state.net_activeconnections++;
-    accepted.push(ret);
-  }
-
-  return accepted;
-}
-
 const DEFAULT_CONFIG = {
   maxSessionsPerIp: 8,
   maxHandshakingSessions: 16,
@@ -149,46 +119,11 @@ const DEFAULT_CONFIG = {
 };
 
 export function setupServer({ maxclients = 2, sockets = 8, config = {} } = {}) {
-  const saved = {
-    maxclients: svs.maxclients,
-    clients: svs.clients,
-    data: net_message.data,
-    maxsize: net_message.maxsize,
-    cursize: net_message.cursize,
-    numdrivers: net_state.net_numdrivers,
-    drivers: net.net_drivers.slice(0, 2),
-    activeconnections: net_state.net_activeconnections,
-  };
-
-  net_state.net_activeSockets = null;
-  let free = null;
-  for (let i = 0; i < sockets; i++) {
-    const s = new net.qsocket_t();
-    s.next = free;
-    s.disconnected = true;
-    free = s;
-  }
-
-  net_state.net_freeSockets = free;
-  net_state.net_activeconnections = 0;
-
-  svs.maxclients = maxclients;
-  svs.clients = [];
-  for (let i = 0; i < maxclients; i++) {
-    svs.clients.push({ active: false, netconnection: null });
-  }
-
-  net_message.data = new Uint8Array(net.NET_MAXMESSAGE);
-  net_message.maxsize = net.NET_MAXMESSAGE;
-  net_message.cursize = 0;
-
-  net_state.net_numdrivers = 2;
-  net.net_drivers[0] = { initialized: false };
-  net.net_drivers[1] = {
-    initialized: true,
-    CheckNewConnections: server.WT_CheckNewConnections,
-  };
-  net_state.listening = true;
+  const restore = setupNetServer({
+    checkNewConnections: server.WT_CheckNewConnections,
+    maxclients,
+    sockets,
+  });
 
   server.WT_SetSocketAllocator(netMain.NET_NewQSocket);
   server.WT_SetSocketFreer(netMain.NET_FreeQSocket);
@@ -217,18 +152,7 @@ export function setupServer({ maxclients = 2, sockets = 8, config = {} } = {}) {
     server.WT_SetConfig(DEFAULT_CONFIG);
     server.WT_SetSocketAllocator(null);
     server.WT_SetSocketFreer(null);
-    net_state.listening = false;
-    net_state.net_numdrivers = saved.numdrivers;
-    net.net_drivers[0] = saved.drivers[0];
-    net.net_drivers[1] = saved.drivers[1];
-    net_state.net_activeconnections = saved.activeconnections;
-    net_state.net_activeSockets = null;
-    net_state.net_freeSockets = null;
-    svs.maxclients = saved.maxclients;
-    svs.clients = saved.clients;
-    net_message.data = saved.data;
-    net_message.maxsize = saved.maxsize;
-    net_message.cursize = saved.cursize;
+    restore();
   };
 }
 
@@ -246,10 +170,6 @@ export function drainMessages(sock) {
       payload: net_message.data.slice(0, net_message.cursize),
     });
   }
-}
-
-export function message(bytes) {
-  return { data: new Uint8Array(bytes), cursize: bytes.length };
 }
 
 export function packetAck(packet) {

@@ -1,5 +1,5 @@
 // host_cmd.ts: cheat arguments and vibrate.
-import { assert, assertEqual } from "./support/assert.js";
+import { assert, assertEqual, assertThrows } from "./support/assert.js";
 import { TD_MountBase } from "./support/test_data.js";
 import { host_state } from "../src/core/host_state.ts";
 import { qcvm } from "../src/core/progs_state.ts";
@@ -219,23 +219,6 @@ Deno.test("god, notarget and give follow Ironwail on the base's start", async ()
   }
 });
 
-function assertThrows(fn, prefix, message) {
-  try {
-    fn();
-  } catch (e) {
-    if (String(e.message).startsWith(prefix) !== true) {
-      throw new Error(
-        `${message}: expected an error starting ${
-          JSON.stringify(prefix)
-        }, got ${JSON.stringify(e.message)}`,
-      );
-    }
-    return;
-  }
-
-  throw new Error(`${message}: nothing thrown`);
-}
-
 common.Con_SetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
@@ -415,7 +398,7 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
     output(() =>
       assertThrows(
         () => cmd.Cmd_ExecuteString("load bad", cmd.src_command),
-        "Host_Error: First token isn't a brace",
+        /^Host_Error: First token isn't a brace/,
         "bad file",
       )
     );

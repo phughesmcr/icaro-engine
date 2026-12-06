@@ -1,7 +1,7 @@
 // r_lerpmodels and r_lerpmove: FitzQuake/QuakeSpasm interpolation of
 // alias-model animation (R_SetupAliasFrame) and MOVETYPE_STEP movement
 // (R_SetupEntityTransform), and the lerpflags the client sets for them.
-import { assertNear } from "./support/assert.js";
+import { assertEqual, assertNear } from "./support/assert.js";
 
 // Bootstrap the client renderer graph in its established safe import order.
 await import("../src/render/gl_rsurf.ts");
@@ -36,12 +36,6 @@ const { MOD_NOLERP, nameInList, mod_alias } = await import(
 );
 const { TR_BindClient } = await import("./support/render_bind.js");
 TR_BindClient();
-
-function assertEq(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 function setCvar(cvar, value) {
   cvar.value = value;
@@ -99,26 +93,26 @@ Deno.test("R_SetupAliasFrame blends to a new pose over 0.1 s", () =>
 
     // a new entity starts with LERP_RESETANIM: nothing to lerp from
     frame(e, hdr, 0, 10.0, ld);
-    assertEq(ld.pose1, 0, "first pose1");
-    assertEq(ld.pose2, 0, "first pose2");
-    assertEq(ld.blend, 1, "first blend");
-    assertEq(e.lerpflags & LERP_RESETANIM, 0, "reset flag cleared");
+    assertEqual(ld.pose1, 0, "first pose1");
+    assertEqual(ld.pose2, 0, "first pose2");
+    assertEqual(ld.blend, 1, "first blend");
+    assertEqual(e.lerpflags & LERP_RESETANIM, 0, "reset flag cleared");
 
     frame(e, hdr, 1, 10.0, ld);
-    assertEq(ld.pose1, 0, "start pose1");
-    assertEq(ld.pose2, 1, "start pose2");
+    assertEqual(ld.pose1, 0, "start pose1");
+    assertEqual(ld.pose2, 1, "start pose2");
     assertNear(ld.blend, 0, 1e-4, "start blend");
 
     frame(e, hdr, 1, 10.05, ld);
     assertNear(ld.blend, 0.5, 1e-4, "halfway blend");
 
     frame(e, hdr, 1, 10.2, ld);
-    assertEq(ld.blend, 1, "finished blend");
-    assertEq(ld.pose1, 1, "finished lerp drops the old pose");
+    assertEqual(ld.blend, 1, "finished blend");
+    assertEqual(ld.pose1, 1, "finished lerp drops the old pose");
 
     // a pose group lerps over its own interval
     frame(e, hdr, 2, 10.0, ld); // pose 2 + ( 10.0 / 0.2 | 0 ) % 2 = 2
-    assertEq(ld.pose2, 2, "group pose");
+    assertEqual(ld.pose2, 2, "group pose");
     assertNear(e.lerptime, 0.2, 1e-4, "group lerptime");
     frame(e, hdr, 2, 10.1, ld);
     assertNear(ld.blend, 0.5, 1e-4, "group halfway");
@@ -131,12 +125,12 @@ Deno.test("R_SetupAliasFrame with r_lerpmodels 0 draws id's pose", () =>
     const ld = new lerpdata_t();
     frame(e, hdr, 0, 10.0, ld);
     frame(e, hdr, 1, 10.01, ld);
-    assertEq(ld.pose1, 1, "pose1");
-    assertEq(ld.pose2, 1, "pose2");
-    assertEq(ld.blend, 1, "blend");
+    assertEqual(ld.pose1, 1, "pose1");
+    assertEqual(ld.pose2, 1, "pose2");
+    assertEqual(ld.blend, 1, "blend");
     frame(e, hdr, 2, 10.3, ld); // 2 + ( 10.3 / 0.2 | 0 ) % 2 = 3
-    assertEq(ld.pose2, 3, "group pose");
-    assertEq(ld.pose1, 3, "group pose1");
+    assertEqual(ld.pose2, 3, "group pose");
+    assertEqual(ld.pose1, 3, "group pose1");
   }));
 
 Deno.test("LERP_RESETANIM, LERP_RESETANIM2 and model changes stop the blend", () =>
@@ -148,25 +142,25 @@ Deno.test("LERP_RESETANIM, LERP_RESETANIM2 and model changes stop the blend", ()
 
     e.lerpflags |= LERP_RESETANIM;
     frame(e, hdr, 1, 10.0, ld);
-    assertEq(ld.pose1, 1, "RESETANIM pose1");
-    assertEq(ld.blend, 1, "RESETANIM blend");
+    assertEqual(ld.pose1, 1, "RESETANIM pose1");
+    assertEqual(ld.blend, 1, "RESETANIM blend");
 
     // muzzle flash: no lerping for two frames
     e.lerpflags |= LERP_RESETANIM | LERP_RESETANIM2;
     frame(e, hdr, 0, 10.5, ld);
-    assertEq(ld.blend, 1, "first frame after flash");
+    assertEqual(ld.blend, 1, "first frame after flash");
     frame(e, hdr, 1, 10.5, ld);
-    assertEq(ld.pose1, 1, "second frame after flash pose1");
-    assertEq(ld.blend, 1, "second frame after flash");
+    assertEqual(ld.pose1, 1, "second frame after flash pose1");
+    assertEqual(ld.blend, 1, "second frame after flash");
     frame(e, hdr, 0, 11.0, ld);
-    assertEq(ld.pose1, 1, "third frame lerps from pose1");
+    assertEqual(ld.pose1, 1, "third frame lerps from pose1");
     assertNear(ld.blend, 0, 1e-4, "third frame lerps");
 
     // a new model under the entity (view.ts, cl_tent.ts set e.model directly)
     const hdr2 = makeHdr();
     frame(e, hdr2, 1, 11.0, ld);
-    assertEq(ld.pose1, 1, "new model pose1");
-    assertEq(ld.blend, 1, "new model blend");
+    assertEqual(ld.pose1, 1, "new model pose1");
+    assertEqual(ld.blend, 1, "new model blend");
   }));
 
 Deno.test("r_nolerp_list models (MOD_NOLERP) lerp only with r_lerpmodels 2", () => {
@@ -181,19 +175,23 @@ Deno.test("r_nolerp_list models (MOD_NOLERP) lerp only with r_lerpmodels 2", () 
       if ((e.model.flags & MOD_NOLERP) === 0) {
         throw new Error("flame2 should get MOD_NOLERP");
       }
-      assertEq(ld.blend, 1, "nolerp model at 1");
-      assertEq(ld.pose1, 1, "nolerp model pose1");
+      assertEqual(ld.blend, 1, "nolerp model at 1");
+      assertEqual(ld.pose1, 1, "nolerp model pose1");
 
       setCvar(r_lerpmodels, 2);
       frame(e, hdr, 0, 10.1, ld);
-      assertEq(ld.pose1, 1, "nolerp model at 2 pose1");
+      assertEqual(ld.pose1, 1, "nolerp model at 2 pose1");
       assertNear(ld.blend, 0, 1e-4, "nolerp model at 2 lerps");
 
       // a changed list takes effect without a reload
       setCvar(r_lerpmodels, 1);
       r_nolerp_list.string = "progs/flame.mdl";
       frame(e, hdr, 1, 10.3, ld);
-      assertEq(e.model.flags & MOD_NOLERP, 0, "flag cleared when list changes");
+      assertEqual(
+        e.model.flags & MOD_NOLERP,
+        0,
+        "flag cleared when list changes",
+      );
       assertNear(ld.blend, 0, 1e-4, "lerps once off the list");
     });
   } finally {
@@ -202,23 +200,27 @@ Deno.test("r_nolerp_list models (MOD_NOLERP) lerp only with r_lerpmodels 2", () 
 });
 
 Deno.test("nameInList matches whole comma-separated entries", () => {
-  assertEq(
+  assertEqual(
     nameInList("progs/flame.mdl,progs/flame2.mdl", "progs/flame2.mdl"),
     true,
     "second entry",
   );
-  assertEq(
+  assertEqual(
     nameInList("progs/flame.mdl,progs/flame2.mdl", "progs/flame.mdl"),
     true,
     "first entry",
   );
-  assertEq(nameInList("progs/flame2.mdl", "progs/flame.mdl"), false, "prefix");
-  assertEq(
+  assertEqual(
+    nameInList("progs/flame2.mdl", "progs/flame.mdl"),
+    false,
+    "prefix",
+  );
+  assertEqual(
     nameInList("progs/flame.mdl,,progs/x.mdl", "progs/x.mdl"),
     true,
     "double comma",
   );
-  assertEq(nameInList("", "progs/x.mdl"), false, "empty list");
+  assertEqual(nameInList("", "progs/x.mdl"), false, "empty list");
 });
 
 Deno.test("R_SetupEntityTransform slides MOVETYPE_STEP entities over 0.1 s", () =>
@@ -230,7 +232,7 @@ Deno.test("R_SetupEntityTransform slides MOVETYPE_STEP entities over 0.1 s", () 
     e.angles[1] = 350;
     cl.time = 5.0;
     R_SetupEntityTransform(e, ld); // LERP_RESETMOVE from the constructor
-    assertEq(e.lerpflags & LERP_RESETMOVE, 0, "reset flag cleared");
+    assertEqual(e.lerpflags & LERP_RESETMOVE, 0, "reset flag cleared");
     assertNear(ld.origin[0], 100, 1e-4, "first origin");
 
     // the server moves it a step
@@ -364,17 +366,17 @@ Deno.test("CL_LinkPacketEntities sets lerpflags from the packet", () =>
       CL_RelinkEntities();
 
       // first appearance: nothing to lerp from
-      assertEq(
+      assertEqual(
         cl_entities[2].lerpflags & (LERP_RESETMOVE | LERP_RESETANIM),
         LERP_RESETMOVE | LERP_RESETANIM,
         "new entity resets",
       );
-      assertEq(
+      assertEqual(
         cl_entities[2].lerpflags & LERP_MOVESTEP,
         LERP_MOVESTEP,
         "PS_NOLERP sets LERP_MOVESTEP",
       );
-      assertEq(
+      assertEqual(
         cl_entities[3].lerpflags & LERP_MOVESTEP,
         0,
         "no PS_NOLERP, no LERP_MOVESTEP",
@@ -387,12 +389,12 @@ Deno.test("CL_LinkPacketEntities sets lerpflags from the packet", () =>
       cl.time = 1.1;
       sendPacket(2, 8, 0x0002); // EF_MUZZLEFLASH
       CL_RelinkEntities();
-      assertEq(
+      assertEqual(
         cl_entities[2].lerpflags & LERP_RESETMOVE,
         0,
         "a step is not a teleport",
       );
-      assertEq(
+      assertEqual(
         cl_entities[2].lerpflags & (LERP_RESETANIM | LERP_RESETANIM2),
         LERP_RESETANIM | LERP_RESETANIM2,
         "muzzle flash stops the anim lerp",
@@ -412,14 +414,14 @@ Deno.test("CL_LinkPacketEntities sets lerpflags from the packet", () =>
       cl.time = 1.2;
       sendPacket(3, 16, 0x0002);
       CL_RelinkEntities();
-      assertEq(
+      assertEqual(
         cl_entities[2].lerpflags & LERP_RESETANIM2,
         0,
         "r_lerpmodels 2 ignores the flash",
       );
       // CL_RelinkEntities's NQ loop clears ent.model at every packet on
       // this path; that mustn't count as a model change or a removal
-      assertEq(
+      assertEqual(
         cl_entities[2].lerpflags & (LERP_RESETANIM | LERP_RESETMOVE),
         0,
         "a new packet keeps the lerps",
@@ -431,12 +433,12 @@ Deno.test("CL_LinkPacketEntities sets lerpflags from the packet", () =>
       cl.time = 1.3;
       sendPacket(4, 500, 0);
       CL_RelinkEntities();
-      assertEq(
+      assertEqual(
         cl_entities[2].lerpflags & LERP_RESETMOVE,
         LERP_RESETMOVE,
         "teleport resets the move lerp",
       );
-      assertEq(
+      assertEqual(
         cl_entities[3].lerpflags & LERP_RESETMOVE,
         LERP_RESETMOVE,
         "teleport (not MOVESTEP)",
@@ -476,7 +478,7 @@ Deno.test("CL_RelinkEntities (NQ) resets the lerp on teleport and removal", () =
       e.msg_origins[1][0] = 0;
       e.msg_origins[0][0] = 500;
       CL_RelinkEntities();
-      assertEq(e.lerpflags & LERP_RESETMOVE, LERP_RESETMOVE, "teleport");
+      assertEqual(e.lerpflags & LERP_RESETMOVE, LERP_RESETMOVE, "teleport");
       assertNear(e.origin[0], 500, 1e-4, "teleport snaps");
 
       // a MOVETYPE_STEP entity isn't cl_lerped when r_lerpmove will lerp it
@@ -492,8 +494,8 @@ Deno.test("CL_RelinkEntities (NQ) resets the lerp on teleport and removal", () =
       // left out of the last message: removed, and reset for the next user
       e.msgtime = 1.0;
       CL_RelinkEntities();
-      assertEq(e.model, null, "removed");
-      assertEq(
+      assertEqual(e.model, null, "removed");
+      assertEqual(
         e.lerpflags & (LERP_RESETMOVE | LERP_RESETANIM),
         LERP_RESETMOVE | LERP_RESETANIM,
         "removal resets",
@@ -516,13 +518,13 @@ Deno.test("CL_EntityNum and CL_NoLerpMuzzleFlash set the reset flags", async () 
     cl_entities[2].lerpflags = 0;
     cl_entities[3].lerpflags = 0;
     CL_EntityNum(3);
-    assertEq(cl.num_entities, 4, "slots grow to the number");
-    assertEq(
+    assertEqual(cl.num_entities, 4, "slots grow to the number");
+    assertEqual(
       cl_entities[2].lerpflags,
       LERP_RESETMOVE | LERP_RESETANIM,
       "skipped slot reset",
     );
-    assertEq(
+    assertEqual(
       cl_entities[3].lerpflags,
       LERP_RESETMOVE | LERP_RESETANIM,
       "new slot reset",
@@ -531,7 +533,7 @@ Deno.test("CL_EntityNum and CL_NoLerpMuzzleFlash set the reset flags", async () 
     // An existing slot keeps its flags.
     cl_entities[3].lerpflags = LERP_MOVESTEP;
     CL_EntityNum(3);
-    assertEq(
+    assertEqual(
       cl_entities[3].lerpflags,
       LERP_MOVESTEP,
       "existing slot untouched",
@@ -542,18 +544,18 @@ Deno.test("CL_EntityNum and CL_NoLerpMuzzleFlash set the reset flags", async () 
     cl.viewentity = 2;
     cl.viewent.lerpflags = 0;
     CL_NoLerpMuzzleFlash(2);
-    assertEq(
+    assertEqual(
       cl.viewent.lerpflags,
       LERP_RESETANIM | LERP_RESETANIM2,
       "gun reset",
     );
-    assertEq(
+    assertEqual(
       cl_entities[2].lerpflags & LERP_RESETANIM2,
       0,
       "view entity itself untouched",
     );
     CL_NoLerpMuzzleFlash(3);
-    assertEq(
+    assertEqual(
       cl_entities[3].lerpflags,
       LERP_MOVESTEP | LERP_RESETANIM | LERP_RESETANIM2,
       "other entity reset",
@@ -770,7 +772,7 @@ async function lerpFinishRoundTrip(
       common.SZ_Clear(net.net_message);
       common.SZ_Write(net.net_message, bytes, bytes.length);
       CL_ParseServerMessage();
-      assertEq(
+      assertEqual(
         msg_state.msg_readcount,
         bytes.length,
         "the client read the whole message",
@@ -833,27 +835,31 @@ Deno.test("a 0.2 s think reaches the client as lerpfinish, if it has the capabil
     [[ICAP_OPT_LERPFINISH], [], [ICAP_OPT_ENTSCALE]],
     (bytes, optional, protocol) => {
       runs++;
-      assertEq(hasLerpFinishExt(bytes, protocol), true, "the escape is sent");
+      assertEqual(
+        hasLerpFinishExt(bytes, protocol),
+        true,
+        "the escape is sent",
+      );
       const known = ((optional[0] ?? 0) & ICAP_OPT_LERPFINISH) !== 0;
       for (const num of [1, 2, 3]) {
         const ent = cl_entities[num];
-        assertEq(
+        assertEqual(
           (ent.lerpflags & LERP_FINISH) !== 0,
           known,
           `entity ${num} LERP_FINISH`,
         );
         if (!known) {
-          assertEq(ent.lerpfinish, 0, `entity ${num} lerpfinish untouched`);
+          assertEqual(ent.lerpfinish, 0, `entity ${num} lerpfinish untouched`);
           continue;
         }
         // thought at time 10, so the next one is due at 10 + interval;
         // the byte is in 1/255 s
         const error = Math.abs(ent.lerpfinish - (10 + plans[num].interval));
-        assertEq(error <= 0.5 / 255 + 1e-4, true, `entity ${num} time`);
+        assertEqual(error <= 0.5 / 255 + 1e-4, true, `entity ${num} time`);
       }
     },
   );
-  assertEq(runs, 3, "each client checked");
+  assertEqual(runs, 3, "each client checked");
 });
 
 Deno.test("a 0.1 s think sends nothing", async () => {
@@ -869,9 +875,9 @@ Deno.test("a 0.1 s think sends nothing", async () => {
     },
     [[ICAP_OPT_LERPFINISH]],
     (bytes, _optional, protocol) => {
-      assertEq(hasLerpFinishExt(bytes, protocol), false, "no escape");
+      assertEqual(hasLerpFinishExt(bytes, protocol), false, "no escape");
       for (const num of [1, 2, 3, 4]) {
-        assertEq(
+        assertEqual(
           cl_entities[num].lerpflags & LERP_FINISH,
           0,
           `entity ${num} LERP_FINISH`,
@@ -889,14 +895,14 @@ Deno.test("an entity whose think interval returns to 0.1 s loses LERP_FINISH", a
     { 1: { interval: 0.1 }, 2: { interval: 0.2 } },
     [[ICAP_OPT_LERPFINISH]],
     () => {
-      assertEq(cl_entities[2].lerpflags & LERP_FINISH, LERP_FINISH, "set");
+      assertEqual(cl_entities[2].lerpflags & LERP_FINISH, LERP_FINISH, "set");
     },
   );
   await lerpFinishRoundTrip(
     { 1: { interval: 0.1 }, 2: { interval: 0.1 } },
     [[ICAP_OPT_LERPFINISH]],
     () => {
-      assertEq(cl_entities[2].lerpflags & LERP_FINISH, 0, "cleared");
+      assertEqual(cl_entities[2].lerpflags & LERP_FINISH, 0, "cleared");
     },
     LERP_FINISH,
   );
@@ -952,13 +958,17 @@ Deno.test("the view weapon blends over the time to the player's lerpfinish", asy
           cl.stats[STAT_WEAPON] = 1;
           cl.stats[STAT_WEAPONFRAME] = 0;
           V_CalcRefdef();
-          assertEq(
+          assertEqual(
             view.lerpflags,
             known ? LERP_FINISH | LERP_RESETANIM2 : LERP_RESETANIM2,
             "gun lerpflags",
           );
           if (known) {
-            assertEq(view.lerpfinish, cl_entities[1].lerpfinish, "lerpfinish");
+            assertEqual(
+              view.lerpfinish,
+              cl_entities[1].lerpfinish,
+              "lerpfinish",
+            );
           }
 
           view.lerpflags &= ~LERP_RESETANIM2;
@@ -977,7 +987,11 @@ Deno.test("the view weapon blends over the time to the player's lerpfinish", asy
             1e-4,
             "gun blend 0.1 s after the frame change",
           );
-          assertEq(known && ld.blend > 0.6, false, "slower than 0.1 s frames");
+          assertEqual(
+            known && ld.blend > 0.6,
+            false,
+            "slower than 0.1 s frames",
+          );
         } finally {
           cl.viewent = old.viewent;
           cl.stats[STAT_WEAPON] = old.weapon;
@@ -987,5 +1001,5 @@ Deno.test("the view weapon blends over the time to the player's lerpfinish", asy
         }
       }),
   );
-  assertEq(runs, 2, "both clients checked");
+  assertEqual(runs, 2, "both clients checked");
 });

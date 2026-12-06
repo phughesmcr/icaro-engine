@@ -1,5 +1,5 @@
 // cl_demo.ts: demo playback, map fetches and pausing.
-import { assertEqual, assertNear } from "./support/assert.js";
+import { assertEqual, assertNear, assertThrows } from "./support/assert.js";
 import { msg_state } from "../src/core/msg_state.ts";
 
 // Load the renderer's module cycle in its safe order.
@@ -544,23 +544,6 @@ Deno.test("pause during a demo freezes it, and a second pause resumes", () => {
   }
 });
 
-function assertThrows(fn, prefix, message) {
-  try {
-    fn();
-  } catch (e) {
-    if (String(e.message).startsWith(prefix) !== true) {
-      throw new Error(
-        `${message}: expected an error starting ${
-          JSON.stringify(prefix)
-        }, got ${JSON.stringify(e.message)}`,
-      );
-    }
-    return;
-  }
-
-  throw new Error(`${message}: nothing thrown`);
-}
-
 common.Con_SetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
@@ -601,7 +584,7 @@ Deno.test("a demo message with a negative or oversized length is a Host_Error, n
       output(() =>
         assertThrows(
           () => demo.CL_GetMessage(),
-          "Host_Error: Demo message",
+          /^Host_Error: Demo message/,
           "size " + size,
         )
       );
