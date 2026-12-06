@@ -394,6 +394,44 @@ Deno.test("browser default actions", () => {
   });
 });
 
+Deno.test("a focused page button gets Tab, Enter and Space unless the game owns the keyboard", () => {
+  withFakeDom((dom) => {
+    unbindAll();
+    bind(" ", "+ta");
+    run();
+    key_state.key_dest = keys.key_game;
+    const space = { code: "Space", key: " ", target: makeElement("BUTTON") };
+
+    for (const code of ["Space", "Tab", "Enter"]) {
+      const down = makeEvent({ ...space, code, key: code });
+      dom.document.fire("keydown", down);
+      assertEqual(down.defaultPrevented, false, code + " on a button");
+    }
+    assertEqual(run().join(","), "", "not sent to the game");
+
+    // Pressed in the game, released after focus moved to a button
+    dom.document.fire("keydown", makeEvent({ code: "Space", key: " " }));
+    dom.document.fire("keyup", makeEvent(space));
+    assertEqual(run().join(","), "+ta,-ta", "held key is released");
+
+    key_state.key_dest = keys.key_game;
+    dom.document.pointerLockElement = dom.body;
+    dom.document.fire("pointerlockchange", {});
+    const locked = makeEvent(space);
+    dom.document.fire("keydown", locked);
+    dom.document.fire("keyup", makeEvent(space));
+    assertEqual(locked.defaultPrevented, true, "Space with pointer lock");
+    assertEqual(run().join(","), "+ta,-ta", "reaches the game");
+
+    key_state.key_dest = keys.key_console;
+    dom.document.pointerLockElement = null;
+    dom.document.fire("pointerlockchange", {});
+    key_state.key_dest = keys.key_game;
+    unbindAll();
+    run();
+  });
+});
+
 Deno.test("a phone with a stylus counts as touch-first, a tablet with a trackpad doesn't", () => {
   withFakeDom(() => {
     const attached = new Set(["(pointer: coarse)", "(any-pointer: fine)"]);
@@ -1190,6 +1228,17 @@ Deno.test("touch: on-screen keyboard input is forwarded as Quake keys", () => {
 
     field.fire("input", { inputType: "deleteContentBackward", data: null });
     assertEqual(line(), before + "h", "backspace");
+
+    field.fire("keydown", {
+      key: "Enter",
+      isComposing: true,
+      preventDefault() {},
+    });
+    assertEqual(line(), before + "h", "an input method's Enter is not sent");
+
+    for (const id of ["touch-back", "touch-keyboard"]) {
+      assertEqual(byId(id).tagName, "BUTTON", id + " is a button");
+    }
 
     // Backspace on the (always empty) field only arrives as keydown
     field.fire("keydown", { key: "Backspace", preventDefault() {} });

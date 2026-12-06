@@ -500,6 +500,9 @@ function Host_ExecFilter(name: string, text: string | null): string | null {
  * must not be lost, since Host_WriteConfiguration overwrites the latter.
  */
 function Host_StartupConfigsEnd_f(): void {
+  // inserted first, so it runs after whatever is inserted below
+  Cbuf_InsertText("__configsloaded\n");
+
   const web = host_webdefaults_done === false;
   if (web === false && host_savedconfig_done === true) return;
 
@@ -509,6 +512,14 @@ function Host_StartupConfigsEnd_f(): void {
   if (web) Cbuf_InsertText(WEB_DEFAULTS, "default.cfg");
 }
 
+// Web-only: false until the startup configs have run. Until then the bindings
+// and cvars are not the player's, and saving them would lose the saved config.
+let host_configs_loaded = false;
+
+function Host_ConfigsLoaded_f(): void {
+  host_configs_loaded = true;
+}
+
 /**
  * id's host.c Host_Init queues "exec quake.rc", which runs default.cfg,
  * config.cfg, autoexec.cfg and stuffcmds. Exported for the tests.
@@ -516,13 +527,43 @@ function Host_StartupConfigsEnd_f(): void {
 export function Host_QueueStartupConfigs(): void {
   host_webdefaults_done = false;
   host_savedconfig_done = false;
+  host_configs_loaded = false;
   Cmd_SetExecFilter(Host_ExecFilter);
   if (Cmd_Exists("__startupconfigs") === false) {
     Cmd_AddCommand("__startupconfigs", Host_StartupConfigsEnd_f);
   }
+  if (Cmd_Exists("__configsloaded") === false) {
+    Cmd_AddCommand("__configsloaded", Host_ConfigsLoaded_f);
+  }
 
   Cbuf_InsertText("exec quake.rc\n");
   Cbuf_AddText("__startupconfigs\n");
+}
+
+/**
+ * Web-only: saves the config when the page is hidden or going away, once the
+ * startup configs have run.
+ */
+function Host_SaveConfigOnHide(): void {
+  if (host_configs_loaded === true) Host_WriteConfiguration();
+}
+
+/**
+ * Web-only: the page events Host_Init listens for. Phones can discard a hidden
+ * tab with no further event, so the config is saved on hiding as well as on
+ * pagehide. Exported for the tests.
+ */
+export function Host_AddPageListeners(
+  win: EventTarget,
+  doc: EventTarget & { readonly visibilityState: string },
+): void {
+  doc.addEventListener("visibilitychange", () => {
+    if (doc.visibilityState === "hidden") Host_SaveConfigOnHide();
+  });
+  win.addEventListener("pagehide", () => {
+    Host_SaveConfigOnHide();
+    Host_PageHide();
+  });
 }
 
 // Host_Init
@@ -609,13 +650,8 @@ export async function Host_Init(
 
   Host_QueueStartupConfigs();
 
-  // Save config on page unload
   if (typeof window !== "undefined") {
-    window.addEventListener("beforeunload", function () {
-      Host_WriteConfiguration();
-    });
-
-    window.addEventListener("pagehide", Host_PageHide);
+    Host_AddPageListeners(window, document);
   }
 
   LOC_Init(); // for 2021 rerelease support (Ironwail host.c)

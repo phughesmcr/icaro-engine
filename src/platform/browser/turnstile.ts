@@ -46,7 +46,7 @@ declare global {
 
 /** One request's widget on screen */
 interface turnstile_request_t {
-  overlay: HTMLDivElement;
+  overlay: HTMLDialogElement;
   box: HTMLDivElement;
   widgetId: string | null | undefined;
   /** a null error resolves the request with token */
@@ -86,16 +86,61 @@ function _Turnstile_LoadScript(): Promise<turnstile_api_t> {
   return turnstile_script;
 }
 
+const TURNSTILE_STYLE = `
+@media (hover: hover) { #turnstile-dialog button:hover:not(:disabled) {
+  box-shadow: inset 0 0 0 100em rgba(255, 255, 255, 0.12); } }
+#turnstile-dialog button:active:not(:disabled) {
+  box-shadow: inset 0 0 0 100em rgba(255, 255, 255, 0.25); }
+`;
+
+/**
+ * The overlay is a modal <dialog> where the browser has showModal, and a
+ * dialog by role elsewhere (older headset and TV browsers).
+ */
 function _Turnstile_BuildOverlay(
   onCancel: () => void,
-): { overlay: HTMLDivElement; box: HTMLDivElement } {
-  const overlay = document.createElement("div");
+): { overlay: HTMLDialogElement; box: HTMLDivElement } {
+  if (document.getElementById("turnstile-style") === null) {
+    const style = document.createElement("style");
+    style.id = "turnstile-style";
+    style.textContent = TURNSTILE_STYLE;
+    document.head.appendChild(style);
+  }
+
+  const overlay = document.createElement("dialog");
+  // not "turnstile": window.turnstile would then name this element
+  overlay.id = "turnstile-dialog";
+  overlay.tabIndex = -1;
+  overlay.setAttribute("aria-labelledby", "turnstile-label");
+  if (typeof overlay.showModal !== "function") {
+    overlay.setAttribute("role", "dialog");
+    overlay.setAttribute("aria-modal", "true");
+  }
+  // the margin, border, padding and size undo the browser's dialog style
   overlay.style.cssText = "position: fixed; inset: 0; z-index: " +
     TURNSTILE_Z_INDEX + ";" +
     " display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;" +
-    " background: rgba( 0, 0, 0, 0.7 ); color: #ddd; font: 16px sans-serif; text-align: center;";
+    " background: rgba( 0, 0, 0, 0.7 ); color: #ddd; font: 16px sans-serif; text-align: center;" +
+    " margin: 0; border: 0; padding: 0; width: 100%; height: 100%; max-width: 100%; max-height: 100%;";
+
+  // keys stay out of the game's handlers on document; keyup passes, so a key
+  // held as the dialog opened is still released
+  overlay.addEventListener("keydown", (e) => {
+    e.stopPropagation();
+    if (e.key === "Escape") {
+      e.preventDefault();
+      onCancel();
+    }
+  });
+  // closed by the browser (Android's back gesture)
+  overlay.addEventListener("cancel", (e) => {
+    e.preventDefault();
+    onCancel();
+  });
+  overlay.addEventListener("close", onCancel);
 
   const label = document.createElement("div");
+  label.id = "turnstile-label";
   label.textContent = "Checking you are human before starting a room";
   overlay.appendChild(label);
 
@@ -128,6 +173,7 @@ export function Turnstile_GetToken(
     const built = _Turnstile_BuildOverlay(() =>
       state.finish(new Error("Verification cancelled"))
     );
+    const opener = document.activeElement;
     const state: turnstile_request_t = {
       overlay: built.overlay,
       box: built.box,
@@ -142,7 +188,11 @@ export function Turnstile_GetToken(
           } catch { /* already gone */ }
         }
 
+        if (typeof state.overlay.close === "function") state.overlay.close();
         state.overlay.remove();
+        if (opener instanceof HTMLElement && opener.isConnected) {
+          opener.focus();
+        }
         if (error !== null) reject(error);
         // A null error comes only from the widget's callback, with its token
         else resolve(token!);
@@ -159,6 +209,11 @@ export function Turnstile_GetToken(
     }
 
     document.body.appendChild(state.overlay);
+    if (typeof state.overlay.showModal === "function") {
+      state.overlay.showModal();
+    }
+    // the dialog, not Cancel: a repeating Enter from the menu would cancel
+    state.overlay.focus();
 
     _Turnstile_LoadScript().then((turnstile) => {
       if (turnstile_active !== state) return;

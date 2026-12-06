@@ -1012,7 +1012,7 @@ function Host_Changelevel_f() {
   SV_SaveSpawnparms();
   SV_SpawnServer(level);
   // Note: SV_SpawnServer handles client reconnection internally via SV_SendReconnect
-  // which calls Host_Reconnect_f to reset cls.signon. We do NOT call CL_EstablishConnection
+  // which runs Host_Reconnect_f at once. We do NOT call CL_EstablishConnection
   // here because the client is already connected - it just needs new signon messages.
 }
 

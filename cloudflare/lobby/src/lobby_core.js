@@ -32,6 +32,7 @@ import {
   LOBBY_ROOMS,
 } from "../../../server/lobby_protocol.ts";
 import { Lobby_RateLimitOk } from "./gate.js";
+import { TurnBudget } from "./turn_budget.js";
 import {
   Turnstile_Check,
   Turnstile_ConfigFrom,
@@ -55,6 +56,10 @@ const TURN_TIMEOUT_MS = 5000;
 
 const _encoder = new TextEncoder();
 
+function _errorFrame(to, message) {
+  return { to, type: LOBBY_ERROR, data: _encoder.encode(message) };
+}
+
 export class LobbyCore {
   /**
    * ctx and env as a Durable Object gets them. fetch is for TURN
@@ -71,6 +76,7 @@ export class LobbyCore {
     this.env = env;
     this.fetch = fetch;
     this.now = now;
+    this.turnBudget = new TurnBudget(env, { fetch, now });
     // TURNSTILE_HOSTNAMES is a var; TURNSTILE_SITEKEY and TURNSTILE_SECRET are secrets
     this.turnstileConfig = Turnstile_ConfigFrom((name) => env[name]);
     const ttl = Number.parseInt(env.TURN_TTL_SECONDS ?? "", 10);
@@ -89,18 +95,22 @@ export class LobbyCore {
     });
     this.sockets = new Map(); // session id -> WebSocket
 
+    // Every socket is adopted or closed here: one left open untracked would
+    // wait for its next frame (_refuseUnknown), as the alarm can't see it
     for (const ws of ctx.getWebSockets()) {
-      const attachment = ws.deserializeAttachment();
-      if (
-        attachment === null || typeof attachment !== "object" ||
-        typeof attachment.sid !== "string"
-      ) continue;
-      if (this.lobby.restore(attachment.sid, attachment.record) === false) {
-        this._close(ws, 1008, "Blocked");
+      const sid = this._attachedSid(ws);
+      if (sid === null) {
+        this._close(ws, 1011, "Unknown session");
         continue;
       }
-      if (this.lobby.sessions.has(attachment.sid)) {
-        this.sockets.set(attachment.sid, ws);
+      const record = ws.deserializeAttachment().record;
+      if (this.lobby.restore(sid, record) === false) {
+        this._close(ws, 1008, "Blocked");
+      } else if (this.lobby.sessions.has(sid)) {
+        this.sockets.set(sid, ws);
+      } else {
+        // no record, or one restore() can't trust
+        this._close(ws, 1011, "Unknown session");
       }
     }
   }
@@ -134,40 +144,7 @@ export class LobbyCore {
       return;
     }
 
-    const now = this.now();
-    // A host's or joiner's socket sends everything through handle(),
-    // which rate limits it; LIST and CREATE belong to one-request sockets
-    const longLived = this.lobby.isLongLived(sid);
-    const listOrCreate = longLived === false &&
-      (frame.type === LOBBY_LIST || frame.type === LOBBY_CREATE);
-    if (
-      listOrCreate &&
-      frame.data.length > this.lobby.maxRequestBytes(frame.type)
-    ) {
-      this._sendError(sid, "Request too large");
-    } else if (listOrCreate && frame.type === LOBBY_LIST) {
-      const rooms = Lobby_WantsRtcRooms(frame.data) ?
-        this.lobby.listRooms(now, sid) :
-        [];
-      this._send(sid, LOBBY_ROOMS, _encoder.encode(JSON.stringify(rooms)));
-    } else if (listOrCreate) {
-      this._sendError(
-        sid,
-        "This lobby can't start rooms. Host one in your browser instead.",
-      );
-    } else if (longLived) {
-      this._sendFrames(
-        await this.lobby.handleLongLived(sid, frame.type, frame.data, now),
-      );
-    } else {
-      const frames = await this.lobby.handle(sid, frame.type, frame.data, now);
-      if (frames === null) {
-        // LOBBY_JOIN for a code that isn't a browser-hosted room's
-        this._sendError(sid, "Room not found. The game may have ended.");
-      } else {
-        this._sendFrames(frames);
-      }
-    }
+    this._sendFrames(await this._answer(sid, frame, this.now()));
 
     if (this.lobby.isLongLived(sid)) {
       this._save(ws, sid);
@@ -175,6 +152,43 @@ export class LobbyCore {
     } else {
       // One request per socket, as the Deno lobby does
       this._end(sid, 1000, "");
+    }
+  }
+
+  // The frames that answer one request. A host's or joiner's socket sends
+  // everything through handleLongLived(), which rate limits it and refuses
+  // LIST and CREATE; any other socket's request goes to handle(), which caps
+  // its size and leaves to this object the ones it returns null for.
+  async _answer(sid, frame, now) {
+    if (this.lobby.isLongLived(sid)) {
+      return await this.lobby.handleLongLived(
+        sid,
+        frame.type,
+        frame.data,
+        now,
+      );
+    }
+    const frames = await this.lobby.handle(sid, frame.type, frame.data, now);
+    if (frames !== null) return frames;
+    switch (frame.type) {
+      case LOBBY_LIST: {
+        const rooms = Lobby_WantsRtcRooms(frame.data) ?
+          this.lobby.listRooms(now, sid) :
+          [];
+        return [{
+          to: sid,
+          type: LOBBY_ROOMS,
+          data: _encoder.encode(JSON.stringify(rooms)),
+        }];
+      }
+      case LOBBY_CREATE:
+        return [_errorFrame(
+          sid,
+          "This lobby can't start rooms. Host one in your browser instead.",
+        )];
+      default:
+        // LOBBY_JOIN for a code that isn't a browser-hosted room's
+        return [_errorFrame(sid, "Room not found. The game may have ended.")];
     }
   }
 
@@ -213,7 +227,8 @@ export class LobbyCore {
    * can't mint credentials by connecting alone.
    * Those limits live in memory and start again when the object
    * hibernates, so the LOBBY_TURN_LIMIT binding also caps minting per IP;
-   * past it, the client gets STUN only.
+   * past it, the client gets STUN only, as it does once the account's
+   * relayed bytes reach the cap or can't be read (turn_budget.js).
    */
   async iceServers(ip, _role) {
     if (this._turnConfigured() === false) return [];
@@ -221,6 +236,8 @@ export class LobbyCore {
     if (await Lobby_RateLimitOk(this.env.LOBBY_TURN_LIMIT, key) === false) {
       return [];
     }
+    // The spending cutoff (turn_budget.js)
+    if (await this.turnBudget.allows() === false) return [];
 
     const keyId = this.env.TURN_KEY_ID;
     const token = this.env.TURN_KEY_API_TOKEN;
