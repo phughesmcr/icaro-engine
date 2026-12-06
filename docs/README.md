@@ -11,8 +11,8 @@ with them weren't rechecked, except where a doc says so.
 - `vision.md`: the project's goals and direction. Kept current.
 - `architecture-plan.md`: the current plan: the five layers of `src/`
   (`platform/`, `core/`, `render/`, `games/quake/`, `app/`), what is left of
-  Phases 2 to 8, how steps are run, and Phase 9
-  (multiplayer, done).
+  Phases 2 to 8, how steps are run, Phase 9 (multiplayer, done) and Phase 10
+  (Icaro apart from Quake, decided).
 - `changes/`: change notes, one per PR branch, waiting to be folded into the
   status sections; its README says what counts as one.
 - `audit/`: the November 2026 audit against `vision.md` (runtime and standard

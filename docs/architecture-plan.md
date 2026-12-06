@@ -1,7 +1,8 @@
 # Architecture plan
 
 The current plan: the layers `src/` is in, what is left from earlier phases, how
-steps are run, and Phase 9 (multiplayer, done). No later phase is decided yet.
+steps are run, Phase 9 (multiplayer, done) and Phase 10 (Icaro apart from
+Quake, decided).
 `deno task layers` checks the layer rule; its
 baseline (`tools/layer_baseline.txt`) is empty.
 
@@ -240,3 +241,132 @@ and docs are merged by hand if two touch them).
     `info_player_start`; and the `net_fakelag` cvars record a move's sequence
     before the delayed send, so they report about twice the error that socket
     latency does. Both are fixed (#613, #614).
+
+## Phase 10, decided 2026-12-06: Icaro apart from Quake
+
+The maintainer approved every step below on 2026-12-06 (the decisions are
+below).
+
+**Goal.** Icaro is an engine other people build their own games on, and the code
+shows it: a reader can tell which files are Icaro's own and which are ported,
+and from where; a game chooses its own menus and HUD without editing the engine;
+and what only Quake needs is in `games/quake/`. Quake, its mods and the
+rerelease play as they do now.
+
+**Evidence,** read at `dev` `b2a24a6`. The import rule already holds (the
+baseline is empty), so what is left is knowledge, not imports:
+
+- **Quake's is the only module that can be chosen.** `src/app/engine_start.ts`,
+  `src/app/headless_host.ts` and `server/game_server.ts` import `quakeGame` by
+  name, and `engine_start.ts` also imports `games/quake/menu.ts` and the agent. A
+  game on Icaro's base gets Quake's menus and status bar; a `csprogs.dat` can
+  replace the HUD but not the menus.
+- **The stub game is server-only.** `tests/stub_game_test.js` boots no client, so
+  nothing shows that a client runs without `games/quake/`.
+- **`core/` and `render/` know Quake's content,** in few places:
+  - model names: `progs/player.mdl` (`cl_parse.ts`, `sv_main.ts`),
+    `progs/eyes.mdl` (`gl_mesh.ts`), `progs/flame.mdl` and `flame2.mdl`
+    (`gl_rmain.ts`), and the default of `r_nolerp_list` (`render.ts`);
+  - mission packs: `com_args.ts`, `com_args_state.ts`, `host.ts`, `host_cmd.ts`,
+    and `standard_quake` in `cl_parse.ts` and `sv_main.ts`;
+  - pictures: `gfx/pop.lmp`, the registered check (`common.ts`), and
+    `gfx/menuplyr.lmp` (`gl_draw.ts`).
+- **`platform/browser/` knows Quake's products:** `userdata.ts` tells the mission
+  packs and the rerelease apart by their maps, and `intro.ts` and
+  `url_config.ts` name the bases and packs.
+- **The agent is Icaro's but is in `games/quake/agent/`,** because four of its
+  files read Quake's item bits (`IT_*`) and three read its menus.
+- **Origin is only in comments.** Of 230 files in `src/`, 32 name two or more
+  engines in their header and 94 name none, whether they are Icaro's or not (a
+  text match on the headers, so approximate).
+
+**Target.** The layers stay. `games/` gets two more folders:
+
+| Folder          | Holds                                                                                                                                                                                              |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `games/shared/` | What any Quake-format game can use: the menu toolkit, the options, keys, video, touch, advanced, maps, save and room screens, temp entities, room rules. Imports neither of the others.            |
+| `games/icaro/`  | Icaro's own module: a plain main menu and a small HUD. The default for a game on Icaro's base, and the one a fork copies.                                                                           |
+| `games/quake/`  | What only Quake needs: its main and single-player menus, status bars (`sbar.ts`, `sbar2.ts`), item bits, `give`, mission packs, the registered check, and the facts about its products and models. |
+
+`games/icaro/` and `games/quake/` don't import each other.
+
+There are no folders by origin (`winquake/`, `ironwail/`): one function often
+mixes id's code with a QuakeSpasm or Ironwail change, so origin goes in each
+file's header (10.1).
+
+Each step is one session and one PR. Each keeps `deno task ci`,
+`deno task layers` and `deno task smoke` green.
+
+| id    | step                                                                                                                                                                                                                                                                                                                                       | main files                                                                                                                         | done when                                                                                                                                                                         |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 10.1  | **Origins**: one header line in every `src/` file, `// Origin: Icaro` or `// Origin: WinQuake/sv_phys.c; Ironwail Quake/sv_phys.c`, replacing "Ported from", "Not in C" and the like there. Inline notes stay. `deno task layers --origins` prints files and lines by origin and folder, and the files without the line; it is a report, not a check. Comments only                                      | every file in `src/`, `tools/layer_graph.js`, `AGENTS.md`                                                                          | every file has the line; the report covers all of them; no code changes                                                                                                           |
+| 10.2  | **Name check**: the layer test also fails on a new Quake name in code (not comments) in `core/` or `render/`: a content file, a mission pack, an item bit. Today's are in the baseline, and each later step removes some. Names the engine keeps (decision 1, and the `id1` directory) are listed in the checker, each with its reason                                | `tools/layer_graph.js`, `tools/layer_baseline.txt`, `tools/tests/layer_graph_test.js`                                              | a test tree with `"progs/ogre.mdl"` in `core/` fails, and the same name in a comment or in `games/` passes                                                                        |
+| 10.3  | **Entry points take a game**: one table of server halves and one of client halves, so the dedicated server still loads no client module. What `engine_start.ts` takes from `menu.ts` goes through `GameClient`. `headless_host.ts` takes the modules as arguments, and only the outermost entry files import the tables, so a test can pass a stub. Quake's is the only row                                                                                                     | new `src/app/games.ts` and `src/app/client_games.ts`, `engine_start.ts`, `headless_host.ts` and its callers, `game_server.ts`, `game_module.ts`                                     | the entry points name no game (the agent waits for 10.9b); a stub `ClientGame` boots a headless client and runs a map with nothing from `src/games/` loaded                        |
+| 10.4  | **Model and picture names** come from the game: the player model, the models drawn double size or fully lit, the `r_nolerp_list` default, the recoloured menu picture. Looked up when a model loads, not per frame                                                                                                                          | `game_module.ts`, `cl_parse.ts`, `sv_main.ts`, `gl_mesh.ts`, `gl_rmain.ts`, `render.ts`, `gl_draw.ts`, `games/quake/`              | those names have left the baseline; bench checksums and Quake screenshots are unchanged                                                                                           |
+| 10.5  | **Mission packs and the registered check** come from Quake's module. The check (`gfx/pop.lmp` and its table) is passed in by the entry point, because it depends on the base's content and not on the module chosen (decision 4). When it runs doesn't change yet. The flags and their directories are a table the entry point passes in, because arguments are read before any pak. `rogue`, `hipnotic` and `standard_quake` move to `games/quake/`                                                                                            | `com_args.ts`, `com_args_state.ts`, `common.ts`, `host.ts`, `host_cmd.ts`, `cl_parse.ts`, `sv_main.ts`, `games/quake/`, `AGENTS.md` | the baseline has no names left; `-rogue`, `-hipnotic`, `-quoth` and `-game` give the same search path, config and HUD                                                            |
+| 10.6a | **Shared menu toolkit**: `menu_list`, `menu_draw`, `menu_state`, `menu_cvars`, `menu_touch`, `menu_advanced`, `menu_maps`, and `cl_tent`, `room_rules`, `qc_services` and `protocol`, move to `games/shared/`. `menu_levels` (Quake's episodes) and `menu_maps`' mission-pack checks stay in `games/quake/`, passed in. The layer test holds the three folders to the imports above (decision 6).                                                | `games/quake/menu_*.ts`, new `games/shared/`, `tools/layer_graph.js`, `server/tests/dedicated_server_graph_test.js` (it lists these paths)                                                               | nothing in `games/shared/` imports `games/quake/`; menu tests pass                                                                                                                |
+| 10.6b | **Shared screens**: options, keys, video, setup, load and save, and the room screens leave `menu.ts` (3,414 lines) for `games/shared/`. Each takes its title picture and parent menu from the game                                                                                                                                          | `games/quake/menu.ts`, `games/shared/`                                                                                             | Quake's menus draw and navigate as before (browser check, keyboard and touch)                                                                                                     |
+| 10.7  | **`games/icaro/`**: a main menu (start or continue, load, save, rooms, options, quit) and a HUD of health and messages, both from the base's own art. A `csprogs.dat` HUD still replaces it. Same QuakeC profile and protocol id as Quake, since the message set is the same. Not chosen by default yet                                     | new `src/games/icaro/`, the tables of 10.3, `base/` art if needed                                                                  | Icaro's base plays with it headless and in a browser, and `games/icaro/` imports nothing from `games/quake/`; the PR lists what it had to work around                |
+| 10.8  | **A game chooses its module** (decision 3), and Icaro's base chooses `icaro`: the file goes in the base pak (`icaro/id1/pak0.pak`), never in `icaro/engine.pak`, which is mounted under every base. The dedicated server mounts its paks before it picks the game (today it sets the game first). The same file ends the need for `pop.lmp` (decision 4) and replaces the marker `icaro-base.txt` (`BASE_PAK_MARKER`, `COM_IcaroBaseMounted`). The template and the guide follow; the guide still says the `game` command needs the registered version on Icaro's base, which it doesn't                                                                                                                              | the entry points, `pak.ts`, `base/gen/`, `templates/game/`, `common.ts`, `host_cmd.ts`, `AGENTS.md`, `GAMEDEV.md`, `docs/base-content.md`                                   | browser, desktop, headless and dedicated server choose alike; Quake, LibreQuake and the rerelease still get `quake`; an unknown name warns and gets `quake`; a base of one's own with the file boots without `pop.lmp`, and so does a game directory on it; a modified game on id's shareware still stops, even if the game directory has the file                       |
+| 10.9a | **Split the agent in place**: what it knows of Quake (weapons, items, keys, the game part of the RL view, the menu text) goes to files of its own in `games/quake/`, behind a part of `ClientGame`. `games/icaro/` supplies its own small one | `games/quake/agent/`, `game_module.ts`, `cl_game.ts`, `games/icaro/` | `games/quake/agent/` imports nothing else from `games/quake/`; `window.icaro` and the MCP tools answer the same on LibreQuake, and work on Icaro's base |
+| 10.9b | **Move the agent** to `core/agent/`. Mechanical | `games/quake/agent/` and its importers in `src/app/`, `server/`, `tools/` and the tests | no code changes but paths; the dedicated server doesn't load `core/agent/` |
+| 10.10 | **Content facts leave `platform/`**: which packs and bases exist, how each is recognised, its title and its licence notice become a data-only file in `games/quake/`, passed to the launcher, URL settings and game-data import by `app/`                                                                                                   | `intro.ts`, `userdata.ts`, `url_config.ts`, `librequake.ts`, `platform/sys.ts`, `src/app/main.ts`, new `games/quake/content.ts`, `tools/layer_graph.js`    | the launcher and Game data panel behave as before; the intro's bundle holds the data file and nothing else from `games/`; the name check covers `platform/` (decision 6)                                                          |
+| 10.11 | **Measure again**: rerun 10.1's and 10.2's reports, write up what 10.7 worked around, and say whether the engine is ready to be a package that games depend on                                                                                                                                                                              | docs                                                                                                                               | this section and `vision.md` say what is left                                                                                                                                     |
+
+**Order.**
+
+- 10.1 runs alone, with no other PR open on `src/`: it touches every file.
+- 10.2, then 10.3, 10.4 and 10.5 in turn: they share `game_module.ts`, and the
+  last two share `cl_parse.ts` and `sv_main.ts`.
+- 10.6a after 10.3; 10.6b can then run beside 10.4 and 10.5.
+- 10.7 after 10.5 and 10.6b, then 10.8.
+- 10.9a after 10.7, then 10.9b. 10.10 after 10.5, but not beside 10.9b: both edit
+  `src/app/`.
+- 10.6a and 10.9b are moves that rewrite importers, so each goes in while no other
+  PR touches `src/`.
+
+**Rules.**
+
+- Quake's behaviour doesn't change: cvar and command names, QuakeC builtins and
+  fields, the `id1` directory, saves, configs and URL parameters stay. Bench
+  checksums don't change.
+- Protocols 15, 666 and 999 and demo playback don't change, and no step needs a
+  `PROTOCOL_ICARO` change.
+- What the game supplies is bound once, at start or at model load. No lookups by
+  name and no allocations per frame.
+- Code that moves keeps its C names and its origin line.
+- A directory move is its own mechanical PR (AGENTS.md, Git workflow). If 10.6a
+  needs code changes before its files can move, they go in a PR before it.
+- 10.4, 10.6b, 10.7, 10.8 and 10.10 need the `icaro-browser-check` skill.
+
+**Decisions, 2026-12-06.** The maintainer's:
+
+1. **A game is still a Quake-format game, for now:** QuakeC, BSP and Quake's
+   entity fields. So `entvars_t`, `globalvars_t`, the `STAT_*` numbers and the
+   ammo and weapon fields of `svc_clientdata` stay in `core/`, as
+   `design/engine-interfaces.md` decided, and the name check allows them.
+2. **The boundary is enforced** by extending the existing layer test (10.2), for
+   `core/` and `render/`.
+3. **A game chooses its module with a one-line file in its pak,**
+   `icaro-module.txt`, holding `icaro` or `quake`, found through the normal
+   search path. Icaro's base has one, so a game on it gets `icaro` unless its own
+   pak says `quake` (for one built on LibreQuake's QuakeC, with its weapons and
+   ammo). Content without the file gets `quake`, so no Quake mod changes. The
+   name is looked up in 10.3's table, so a pak can't load code.
+4. **The same file settles `pop.lmp`.** A base whose own pak has
+   `icaro-module.txt` is not id's data: neither it nor a game directory on it
+   needs `gfx/pop.lmp`, whichever module is chosen, and `registered` stays 0. So
+   a game with its own base needs neither id's picture nor Icaro's base. Only the
+   base's file counts here. One in a game directory chooses the module but
+   doesn't lift the check, so id's rule that modified games need the registered
+   version still holds over its shareware. Over a base without the file, the
+   check is id's and QuakeSpasm's, as now.
+5. **Icaro's base may look different.** From 10.8 a first visit shows Icaro's own
+   menus and HUD.
+6. **The layer test covers more than decision 2:** Quake names in `platform/`
+   once 10.10 has emptied it, and the imports between `games/shared/`,
+   `games/icaro/` and `games/quake/` from 10.6a on.
+
+**Not planned here.** Game logic in TypeScript, other map or model formats, and
+the engine as a package: the first two reopen decision 1, and the third needs a
+second game to show which interfaces are stable (10.11).
