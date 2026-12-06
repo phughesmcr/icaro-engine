@@ -1,4 +1,4 @@
-// Origin: WinQuake/world.c; WinQuake/world.h
+// Origin: WinQuake/world.c; WinQuake/world.h; Ironwail Quake/world.c
 // world query functions
 
 // entities never clip against themselves, or their owner

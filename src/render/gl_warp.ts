@@ -1,4 +1,4 @@
-// Origin: WinQuake/gl_warp.c
+// Origin: WinQuake/gl_warp.c; WinQuake/gl_warp_sin.h; QuakeSpasm Quake/gl_warp.c; QuakeSpasm Quake/gl_sky.c
 // sky and water polygons
 
 import * as THREE from "three";

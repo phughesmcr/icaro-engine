@@ -1,4 +1,4 @@
-// Origin: Icaro
+// Origin: Icaro; WinQuake/keys.h; QuakeSpasm Quake/keys.h; Ironwail Quake/keys.h
 // Target-neutral input constants and driver/engine port
 // (docs/archive/architecture-plan-2026-11.md step 11, P2).
 // Owns the K_* keycodes and key destination constants (re-exported by keys.ts),

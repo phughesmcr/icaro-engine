@@ -1,4 +1,4 @@
-// Origin: WinQuake/render.h
+// Origin: WinQuake/render.h; QuakeSpasm Quake/gl_rmain.c; Ironwail Quake/gl_rmain.c
 // public interface to refresh functions
 
 import { URL_SAFE } from "../platform/trust.ts";

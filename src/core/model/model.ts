@@ -1,4 +1,4 @@
-// Origin: WinQuake/gl_model.c
+// Origin: WinQuake/gl_model.c; WinQuake/gl_rmisc.c; QuakeSpasm Quake/gl_texmgr.c; Ironwail Quake/gl_texmgr.c
 // The model cache: Mod_Init, Mod_ClearAll, Mod_LoadModel, Mod_ForName,
 // Mod_Print; Mod_FindName, the PVS helpers and what the loaders share are in
 // mod_shared.ts, which this module re-exports.

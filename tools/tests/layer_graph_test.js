@@ -11,6 +11,8 @@ import {
   formatBaseline,
   parseBaseline,
   readBaseline,
+  readOrigins,
+  summariseOrigins,
   UPDATE_COMMAND,
   violationKey,
 } from "../layer_graph.js";
@@ -235,6 +237,55 @@ Deno.test("layer graph keeps render apart from core, game, platform and server",
     if (!formatBaseline(res).includes("# upward 2, target 1, across 4\n")) {
       throw new Error("the baseline header should count across violations");
     }
+  } finally {
+    Deno.removeSync(root, { recursive: true });
+  }
+});
+
+Deno.test("origin summary counts Icaro-only files and each engine's files and lines", () => {
+  const root = makeTree({
+    "src/core/a.ts": "// Origin: Icaro\nx\ny\n",
+    "src/core/b.ts": "// Origin: WinQuake/cmd.c\nx\n",
+    "src/core/c.ts":
+      "// Origin: Icaro; WinQuake/host.c; QW/server/sv_ents.c; " +
+      "Ironwail Quake/sv_main.c\n1\n2\n3\n",
+    "src/core/d.ts":
+      "// Origin: QuakeSpasm Quake/image.c; QuakeSpasm Misc/qs_pak/default.cfg\n",
+    "src/core/e.ts":
+      "// Origin: cmd.c; Ironwail/x.c; QuakeWorld/cl_pred.c\nz\n",
+    "src/core/f.ts": "no origin line\n",
+    "server/g.js": "// Origin: WinQuake/not_under_src.c\n",
+  });
+  try {
+    const { entries, missing } = readOrigins(root);
+    if (missing.join() !== "src/core/f.ts") {
+      throw new Error(`missing ${missing.join()}`);
+    }
+    const sum = summariseOrigins(entries);
+    const got = JSON.stringify([
+      sum.files,
+      sum.lines,
+      sum.icaroOnly,
+      sum.engines,
+      sum.unrecognised,
+    ]);
+    const want = JSON.stringify([
+      5,
+      3 + 2 + 4 + 1 + 2,
+      { files: 1, lines: 3 },
+      {
+        WinQuake: { files: 2, lines: 6 },
+        QW: { files: 1, lines: 4 },
+        QuakeSpasm: { files: 1, lines: 1 },
+        Ironwail: { files: 1, lines: 4 },
+      },
+      [
+        { file: "src/core/e.ts", source: "cmd.c" },
+        { file: "src/core/e.ts", source: "Ironwail/x.c" },
+        { file: "src/core/e.ts", source: "QuakeWorld/cl_pred.c" },
+      ],
+    ]);
+    if (got !== want) throw new Error(`summary ${got}`);
   } finally {
     Deno.removeSync(root, { recursive: true });
   }

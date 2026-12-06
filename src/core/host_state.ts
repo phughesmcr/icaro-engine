@@ -1,4 +1,4 @@
-// Origin: host.c; host_cmd.c; sv_user.c; quakedef.h; server.h
+// Origin: WinQuake/host.c; WinQuake/host_cmd.c; WinQuake/sv_user.c; WinQuake/quakedef.h; WinQuake/server.h; QuakeSpasm Quake/host.c; Ironwail Quake/host.c
 // The host's globals: what host.c, host_cmd.c and sv_user.c define and
 // quakedef.h and server.h extern's. In C each is a plain global; here they are
 // the fields of two objects this module owns, under the C names, so the code

@@ -1,5 +1,5 @@
 // Origin: Icaro
-// Web-only developer tool, : which file wins (Phase 8 step
+// Web-only developer tool: which file wins (Phase 8 step
 // 8.6, docs/design/agent-tools-design-2026-12.md). A dev session calls these as
 // dev("files", "searchPath") or dev("files", "find", "progs.dat"), headless or
 // on the Vite dev server, so arguments and results are plain JSON. Nothing the

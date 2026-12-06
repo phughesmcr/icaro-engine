@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-// Origin: WinQuake/host_cmd.c
+// Origin: WinQuake/host_cmd.c; QW/server/sv_ccmds.c; QW/server/sv_main.c; QW/server/sv_user.c; QuakeSpasm Quake/host_cmd.c; Ironwail Quake/host_cmd.c
 
 import { CLIENT_OK, SERVER_OK } from "../platform/trust.ts";
 import {

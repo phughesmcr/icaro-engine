@@ -1,4 +1,4 @@
-// Origin: WinQuake/protocol.h
+// Origin: WinQuake/protocol.h; QuakeSpasm Quake/protocol.h; Ironwail Quake/protocol.h
 // communications protocols
 // The engine half of protocol.h: protocol versions, the svc and clc numbers,
 // and the entity, client data, sound and baseline bits the engine's parse and

@@ -1,4 +1,4 @@
-// Origin: WinQuake/common.c
+// Origin: WinQuake/common.c; QuakeSpasm Quake/common.c; Ironwail Quake/common.c
 // MESSAGE IO FUNCTIONS
 // Split out of common.ts (docs/archive/architecture-plan-2026-11.md step 12).
 

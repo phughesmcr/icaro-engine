@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-// Origin: WinQuake/console.c; WinQuake/console.h
+// Origin: WinQuake/console.c; WinQuake/console.h; QuakeSpasm Quake/console.c; Ironwail Quake/console.c
 // developer console
 
 import { URL_SAFE } from "../platform/trust.ts";

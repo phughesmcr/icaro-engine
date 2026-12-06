@@ -1,5 +1,5 @@
-// Origin: Icaro
-// Dynamic resolution (web-only, ). With vid_dynres 1, the 3D
+// Origin: Icaro; Ironwail Quake/gl_rmain.c; Ironwail Quake/gl_screen.c
+// Dynamic resolution (web-only). With vid_dynres 1, the 3D
 // view's drawing buffer shrinks in coarse steps while frames come slower than
 // they should, and grows back when they keep up, so a phone that can't hold
 // its frame rate in a big room trades sharpness for smoothness instead. The

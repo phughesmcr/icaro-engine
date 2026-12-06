@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-// Origin: WinQuake/keys.c; WinQuake/keys.h
+// Origin: WinQuake/keys.c; WinQuake/keys.h; QuakeSpasm Quake/keys.c; Ironwail Quake/keys.c
 // keyboard input handling
 
 import { Cbuf_AddText } from "./cmd.ts";

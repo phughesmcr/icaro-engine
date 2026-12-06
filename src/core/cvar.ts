@@ -1,4 +1,4 @@
-// Origin: WinQuake/cvar.c
+// Origin: WinQuake/cvar.c; QuakeSpasm Quake/cvar.c; Ironwail Quake/cvar.c
 // dynamic variable tracking
 
 import { INPUT_RegisterPort } from "../platform/input_port.ts";

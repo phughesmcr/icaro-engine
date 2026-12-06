@@ -1,4 +1,4 @@
-// Origin: WinQuake/view.c
+// Origin: WinQuake/view.c; QuakeSpasm Quake/view.c; Ironwail Quake/view.c
 // player eye positioning
 
 import { SERVER_OK, URL_SAFE } from "../../platform/trust.ts";

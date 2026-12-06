@@ -1,4 +1,4 @@
-// Origin: WinQuake/sv_user.c
+// Origin: WinQuake/sv_user.c; QuakeSpasm Quake/sv_user.c; Ironwail Quake/sv_user.c
 // server code for moving users
 
 import { Sys_Printf } from "../../platform/sys.ts";

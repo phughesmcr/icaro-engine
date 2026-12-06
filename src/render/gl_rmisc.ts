@@ -1,4 +1,4 @@
-// Origin: WinQuake/gl_rmisc.c
+// Origin: WinQuake/gl_rmisc.c; QuakeSpasm Quake/gl_rmisc.c; Ironwail Quake/gl_rmisc.c
 // GL misc rendering functions
 
 import * as THREE from "three";

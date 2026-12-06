@@ -1,5 +1,5 @@
 // Origin: Icaro
-// Web-only (): what an installed app does when it is launched
+// Web-only: what an installed app does when it is launched
 // again while it is already open. manifest.webmanifest asks for
 // "focus-existing", so the browser focuses the open window and leaves the
 // page alone; this module then decides whether to load the launched URL.

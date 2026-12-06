@@ -1,6 +1,6 @@
 // Origin: QuakeSpasm Quake/snd_umx.c
-// Unreal UMX container support (O. Sezer, GPL-2.0-or-later; UPKG parsing partially based on Andy Ward's
-// Unreal Media Ripper). https://github.com/sezero/quakespasm
+// Unreal UMX container support (O. Sezer, GPL-2.0-or-later; UPKG parsing
+// partially based on Andy Ward's Unreal Media Ripper). https://github.com/sezero/quakespasm
 //
 // A .umx is an Unreal package whose one export is a tracker module (or a
 // WAV/MP2 stream). This finds that export, as S_UMX_CodecOpenStream does,

@@ -1,4 +1,4 @@
-// Origin: WinQuake/chase.c
+// Origin: WinQuake/chase.c; Ironwail Quake/chase.c
 // chase camera code
 
 import { URL_SAFE } from "../../platform/trust.ts";

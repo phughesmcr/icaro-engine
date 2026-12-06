@@ -1,4 +1,4 @@
-// Origin: WinQuake/gl_rmain.c; WinQuake/glquake.h; Ironwail Quake/r_alias.c
+// Origin: WinQuake/gl_rmain.c; WinQuake/glquake.h; WinQuake/r_sprite.c; QuakeSpasm Quake/gl_rmain.c; QuakeSpasm Quake/r_alias.c; QuakeSpasm Quake/r_sprite.c; Ironwail Quake/gl_rmain.c; Ironwail Quake/r_alias.c
 // Main GL renderer, and the GL definitions.
 // gl_overbright_models: Ironwail Quake/r_alias.c (R_SetupAliasLighting)
 

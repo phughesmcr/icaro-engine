@@ -1,4 +1,4 @@
-// Origin: cmd.c; cmd.h
+// Origin: WinQuake/cmd.c; WinQuake/cmd.h
 // The command globals cmd.c defines and cmd.h extern's, and the two linked
 // list heads console tab completion walks. In C each is a plain global; here
 // they are the fields of one object cmd.ts owns, under the C names, so the

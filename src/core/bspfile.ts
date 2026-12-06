@@ -1,4 +1,4 @@
-// Origin: WinQuake/bspfile.h
+// Origin: WinQuake/bspfile.h; Ironwail Quake/bspfile.h
 // BSP file format definitions
 
 // upper design bounds

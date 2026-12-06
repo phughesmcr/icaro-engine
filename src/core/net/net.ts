@@ -1,4 +1,4 @@
-// Origin: WinQuake/net.h
+// Origin: WinQuake/net.h; WinQuake/net_main.c
 // quake's interface to the networking layer
 
 import { MAX_DATAGRAM } from "../engine_defs.ts";

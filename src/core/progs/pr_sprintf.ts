@@ -1,4 +1,5 @@
 // Origin: Ironwail Quake/pr_cmds.c
+// PF_sprintf_internal (Ironwail Quake/pr_cmds.c, from
 // DarkPlaces' VM_sprintf), plus the C printf conversions it hands to
 // q_snprintf. Not in id's Quake: this backs the sprintf (#627) extension
 // builtin.

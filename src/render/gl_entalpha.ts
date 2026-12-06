@@ -1,4 +1,4 @@
-// Origin: Ironwail/gl_rmain.c; Ironwail/r_brush.c; Ironwail/r_alias.c; Ironwail/r_sprite.c
+// Origin: Ironwail Quake/r_brush.c; Ironwail Quake/r_alias.c; Ironwail Quake/r_sprite.c; Ironwail Quake/gl_rmain.c
 // entity alpha
 //
 // FitzQuake added an alpha field to entities (protocol.ts ENTALPHA_*);

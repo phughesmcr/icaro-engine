@@ -1,4 +1,4 @@
-// Origin: WinQuake/progs.h
+// Origin: WinQuake/progs.h; QuakeSpasm Quake/progs.h; Ironwail Quake/progs.h; Ironwail Quake/pr_cmds.c
 // program execution definitions
 
 import { link_t } from "../common.ts";

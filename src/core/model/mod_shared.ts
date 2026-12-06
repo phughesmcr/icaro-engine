@@ -1,4 +1,4 @@
-// Origin: WinQuake/gl_model.c
+// Origin: WinQuake/gl_model.c; QuakeSpasm Quake/gl_model.c; Ironwail Quake/gl_model.c
 // what the model cache (model.ts) and the
 // per-format loaders (mod_brush.ts, mod_alias.ts, mod_sprite.ts) share: the
 // known-model table (Mod_FindName), the PVS rows (Mod_AllocVisBuffers,

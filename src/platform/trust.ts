@@ -1,5 +1,5 @@
 // Origin: Icaro
-// Web-only addition, : the trust flags of commands and
+// Web-only addition: the trust flags of commands and
 // cvars. This module imports nothing, so any layer can import it and a
 // module can use the flags in a top-level cvar definition without an
 // import-cycle (TDZ) problem.

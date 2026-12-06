@@ -1,4 +1,4 @@
-// Origin: WinQuake/sv_phys.c
+// Origin: WinQuake/sv_phys.c; QuakeSpasm Quake/sv_phys.c; Ironwail Quake/sv_phys.c
 // server physics
 
 import { Sys_Error } from "../../platform/sys.ts";

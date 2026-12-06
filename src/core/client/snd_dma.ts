@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-// Origin: WinQuake/snd_dma.c; Ironwail/snd_dma.c; Ironwail/snd_mix.c
+// Origin: WinQuake/snd_dma.c; WinQuake/snd_win.c; Ironwail Quake/snd_dma.c; Ironwail Quake/snd_mix.c
 // main sound system using Web Audio API
 // The underwater filter (snd_waterfx) is Ironwail's: snd_dma.c
 // S_UnderwaterIntensityForContents and snd_mix.c S_SetUnderwaterIntensity.

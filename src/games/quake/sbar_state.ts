@@ -1,4 +1,4 @@
-// Origin: sbar.c
+// Origin: WinQuake/sbar.c
 // The status bar globals sbar.c defines that more than one module uses. In C
 // they are plain globals; here they are fields of one object, under the C
 // names, so the code still reads against the reference.

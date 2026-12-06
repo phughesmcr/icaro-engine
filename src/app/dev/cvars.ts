@@ -1,5 +1,5 @@
 // Origin: Icaro
-// Web-only developer tool, : read-only cvar inspection
+// Web-only developer tool: read-only cvar inspection
 // (Phase 8 step 8.6, docs/design/agent-tools-design-2026-12.md). A dev session
 // calls these as dev("cvars", "find", "r_*") or dev("cvars", "get", "fov"),
 // headless or on the Vite dev server, so arguments and results are plain JSON.

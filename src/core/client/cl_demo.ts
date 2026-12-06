@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-// Origin: WinQuake/cl_demo.c
+// Origin: WinQuake/cl_demo.c; QuakeSpasm Quake/cl_demo.c
 // demo recording and playback
 
 import { MAX_MSGLEN } from "../engine_defs.ts";

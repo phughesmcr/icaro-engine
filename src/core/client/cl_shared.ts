@@ -1,4 +1,4 @@
-// Origin: cl_main.c; cl_input.c; client.h
+// Origin: WinQuake/cl_main.c; WinQuake/cl_input.c; WinQuake/client.h; Ironwail Quake/cl_main.c
 // the cl_main.c and cl_input.c cvars that the client's lower
 // modules (cl_input.ts, cl_parse.ts, view.ts) use. In C they are extern'd in
 // client.h. Here they live in this leaf, so those modules don't import

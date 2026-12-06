@@ -1,4 +1,4 @@
-// Origin: QuakeWorld/client/net_chan.c; QuakeWorld/client/cl_parse.c
+// Origin: Icaro; QW/client/net_chan.c; QW/client/cl_parse.c
 /**
  * Per-socket packet counters for showpackets, showdrop, r_netgraph and the
  * loss in ping and the scoreboard.

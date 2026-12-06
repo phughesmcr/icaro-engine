@@ -1,4 +1,4 @@
-// Origin: QuakeWorld/client/cl_pred.c
+// Origin: Icaro; QW/client/cl_pred.c; QW/client/cl_ents.c; QW/client/cl_parse.c; QW/server/sv_main.c; Ironwail Quake/cl_main.c
 // Client-side prediction for smooth movement with low server tick rates
 
 import { SERVER_OK } from "../../platform/trust.ts";

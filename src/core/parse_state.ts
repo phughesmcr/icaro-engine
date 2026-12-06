@@ -1,4 +1,4 @@
-// Origin: common.c
+// Origin: WinQuake/common.c
 // common.c's com_token: the token the last COM_Parse call read. In C it is a
 // plain global; here it is the field of an object sz.ts owns, under the C
 // name, so the code still reads against the reference. Every COM_Parse call

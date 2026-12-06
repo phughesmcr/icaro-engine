@@ -1,6 +1,7 @@
 // Origin: Ironwail Quake/gl_texmgr.c; Ironwail Quake/gl_shaders.h
-// GLPalette_UpdateLookupTable, GLPalette_Postprocess) and Quake/gl_shaders.h
-// (palette_init_compute_shader, NOISE_FUNCTIONS, postprocess_fragment_shader)
+// r_softemu, r_softemu_metric, GLPalette_UpdateLookupTable and
+// GLPalette_Postprocess (gl_texmgr.c), and palette_init_compute_shader,
+// NOISE_FUNCTIONS and postprocess_fragment_shader (gl_shaders.h).
 //
 // r_softemu, software renderer emulation: the finished 3D view is reduced to
 // the 256-colour palette, as the software renderer drew it. Each colour is

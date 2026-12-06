@@ -1,5 +1,6 @@
-// Origin: WinQuake/common.c
-// argv, mission-pack flags, game-dir args, and console print forwarders (split from common.ts, step 12).
+// Origin: WinQuake/common.c; WinQuake/console.c; QuakeSpasm Quake/console.c; Ironwail Quake/console.c
+// argv, mission-pack flags, game-dir args, and console print forwarders
+// (split from common.ts, step 12).
 
 import {
   COM_GameDirIsValid,

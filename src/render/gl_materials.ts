@@ -1,4 +1,4 @@
-// Origin: Icaro
+// Origin: Icaro; WinQuake/gl_warp.c; WinQuake/gl_rsurf.c; QuakeSpasm Quake/gl_rmain.c; Ironwail Quake/gl_shaders.h
 // Unified Three.js r187 TSL NodeMaterial system for WebGPURenderer
 // (WebGPU WGSL + automatic WebGL2 GLSL fallback).
 // Replaces all legacy onBeforeCompile / GL_PatchShader / raw GLSL ShaderMaterial
