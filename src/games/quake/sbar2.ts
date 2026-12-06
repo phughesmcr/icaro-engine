@@ -13,7 +13,7 @@ import {
   Draw_GetCanvasScale,
   Draw_GetOverlayCanvas,
   Draw_SetCanvasScale,
-} from "../../core/gl_draw.ts";
+} from "../../core/client/gl_draw.ts";
 import { scr_viewsize } from "../../core/client/scr_state.ts";
 import { vid, VID_GetPixelRatio } from "../../platform/vid_state.ts";
 import {

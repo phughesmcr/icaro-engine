@@ -7,7 +7,7 @@
 
 import * as THREE from "three";
 import { r_state } from "./r_state.ts";
-import type { msurface_t, texture_t } from "../core/mod_types.ts";
+import type { msurface_t, texture_t } from "../core/model/mod_types.ts";
 import type { QuakeTexture } from "./glquake.ts";
 
 /** A world mirror surface (R_BuildWorldMeshes), drawn by gl_rmirror.ts. */

@@ -8,17 +8,17 @@ import * as common from "../src/core/common.ts";
 import { Cvar_Set, Cvar_VariableString } from "../src/core/cvar.ts";
 import { COM_AddPack } from "../src/core/pak.ts";
 import { PR_InitBuiltins } from "../src/core/server/pr_cmds.ts";
-import { OFS_PARM0 } from "../src/core/pr_comp.ts";
+import { OFS_PARM0 } from "../src/core/progs/pr_comp.ts";
 import {
   PR_AppendString,
   PR_ClearZoneStrings,
   PR_SetStringsData,
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
-} from "../src/core/progs.ts";
+} from "../src/core/progs/progs.ts";
 import { svs } from "../src/core/server/server.ts";
 import { svc_centerprint, svc_print } from "../src/games/quake/protocol.ts";
-import { qcvm } from "../src/core/progs_state.ts";
+import { qcvm } from "../src/core/progs/progs_state.ts";
 import { server_context } from "../src/core/server_context.ts";
 
 // %s and %d are the only conversions these messages use

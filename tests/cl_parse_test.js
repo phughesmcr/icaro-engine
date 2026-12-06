@@ -14,7 +14,7 @@ const {
 const { cl, cls, ca_connected, ca_disconnected } = await import(
   "../src/core/client/client.ts"
 );
-const net = await import("../src/core/net.ts");
+const net = await import("../src/core/net/net.ts");
 const common = await import("../src/core/common.ts");
 const { TC_BindClient, TC_InitClMain } = await import(
   "./support/client_bind.js"
@@ -24,7 +24,7 @@ const { SV_SendServerinfo } = await import("../src/core/server/sv_main.ts");
 const { client_t, sv, svs } = await import("../src/core/server/server.ts");
 const { server_context } = await import("../src/core/server_context.ts");
 const { quakeGame } = await import("../src/games/quake/game.ts");
-const { net_state } = await import("../src/core/net_state.ts");
+const { net_state } = await import("../src/core/net/net_state.ts");
 const { SZ_Alloc } = await import("../src/core/common.ts");
 const { COM_SetLooseFileBasePath } = await import("../src/core/pak.ts");
 const {

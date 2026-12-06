@@ -20,7 +20,7 @@ const {
   R_ParticleExplosion,
   R_DrawParticles,
 } = await import("../../src/render/r_part.ts");
-const draw = await import("../../src/core/gl_draw.ts");
+const draw = await import("../../src/core/client/gl_draw.ts");
 // What CL_Host_Register does through Renderer.bind: particles read the clock
 // from the client's frame
 const { R_BindScene } = await import("../../src/core/r_bind.ts");
@@ -158,7 +158,7 @@ const { GD_PAK_PATH } = await import("../../gamedata/game_data.ts");
 const { COM_AddPakSequence, COM_LoadFile } = await import(
   "../../src/core/pak.ts"
 );
-const { W_LoadWadFile } = await import("../../src/core/wad.ts");
+const { W_LoadWadFile } = await import("../../src/core/client/wad.ts");
 const { VID_SetPalette } = await import("../../src/platform/vid_state.ts");
 const realLog = console.log;
 console.log = () => {};

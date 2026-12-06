@@ -13,7 +13,7 @@ import {
   edict_t,
   MAX_ENT_LEAFS,
   PR_SetStringsData,
-} from "../src/core/progs.ts";
+} from "../src/core/progs/progs.ts";
 import {
   DEFAULT_VIEWHEIGHT,
   SU_ITEMS,
@@ -25,8 +25,11 @@ import {
 } from "../src/games/quake/protocol.ts";
 import { client_t, sv, svs } from "../src/core/server/server.ts";
 import { r_bound } from "../src/core/r_bind.ts";
-import { net_state } from "../src/core/net_state.ts";
-import { GetEdictFieldValue, PR_AllocEdicts } from "../src/core/pr_edict.ts";
+import { net_state } from "../src/core/net/net_state.ts";
+import {
+  GetEdictFieldValue,
+  PR_AllocEdicts,
+} from "../src/core/progs/pr_edict.ts";
 import { sv_edgefriction, sv_maxvelocity } from "../src/core/server/sv_phys.ts";
 import { sv_altnoclip } from "../src/core/server/sv_user.ts";
 import {
@@ -47,13 +50,13 @@ import {
 } from "../src/core/server/sv_main.ts";
 import { server_context } from "../src/core/server_context.ts";
 import { host_state } from "../src/core/host_state.ts";
-import { qcvm } from "../src/core/progs_state.ts";
+import { qcvm } from "../src/core/progs/progs_state.ts";
 import {
   DATAGRAM_MTU,
   MAX_DATAGRAM,
   MAX_DATAGRAM_ID,
 } from "../src/games/quake/quakedef.ts";
-import { qsocket_t } from "../src/core/net.ts";
+import { qsocket_t } from "../src/core/net/net.ts";
 import { CONTENTS_EMPTY } from "../src/core/bspfile.ts";
 import {
   Host_ClearMemory,

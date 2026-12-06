@@ -11,7 +11,7 @@ import { COM_CheckParm, Con_Printf, Q_atof } from "../common.ts";
 import { Cvar_RegisterVariable } from "../cvar.ts";
 import { vid_dprcap, vid_vsync } from "../../platform/vid_state.ts";
 import { COM_LoadFile } from "../pak.ts";
-import { W_LoadWadFile } from "../wad.ts";
+import { W_LoadWadFile } from "./wad.ts";
 import { Key_SetExternals } from "../keys.ts";
 import { Con_SetExternals } from "../console.ts";
 import {
@@ -24,7 +24,7 @@ import {
   NET_MultiplayerAvailable,
   NET_QueryRooms,
   NET_RoomURL,
-} from "../net_main.ts";
+} from "../net/net_main.ts";
 import { cl, cls, SIGNONS } from "./client.ts";
 import {
   cl_color,
@@ -49,7 +49,7 @@ import {
   S_SetListener,
   S_Shutdown,
   S_Update,
-} from "../snd_dma.ts";
+} from "./snd_dma.ts";
 import {
   Draw_CachePic,
   Draw_Character,
@@ -67,7 +67,7 @@ import {
   Draw_SubPic,
   Draw_TransPic,
   Draw_TransPicTranslate,
-} from "../gl_draw.ts";
+} from "./gl_draw.ts";
 import {
   scr_conscale,
   SCR_EndLoadingPlaque,
@@ -76,13 +76,13 @@ import {
 } from "./gl_screen.ts";
 import { scr_state } from "./scr_state.ts";
 import { R_Efrag_SetExternals } from "../gl_refrag.ts";
-import { Fog_Init } from "../gl_fog.ts";
+import { Fog_Init } from "./gl_fog.ts";
 import { vec3_origin, VectorCopy } from "../mathlib.ts";
 import { cl_frame, cl_listener, cl_world } from "./cl_frame.ts";
 import { cl_state } from "./cl_state.ts";
 import { com_args_state } from "../com_args_state.ts";
 import { game_client_state } from "../game_client.ts";
-import type { DrawVid } from "../gl_draw.ts";
+import type { DrawVid } from "./gl_draw.ts";
 import type { ClientAutosave, ClientHost } from "../client_host.ts";
 import type { ClientGame } from "../game_module.ts";
 import type { Renderer } from "../render_port.ts";

@@ -20,7 +20,7 @@ export async function Dev_SessionOps(src, repo, line) {
   const MAX_TICS = 72 * 60;
   const engine = (path) => import(src + path);
   const con = await engine("core/console.ts");
-  const agent = await engine("games/quake/agent.ts");
+  const agent = await engine("games/quake/agent/agent.ts");
 
   // The console has one hook. Every line goes to line() and to a running cmd,
   // and on to the agent's events once it is attached.

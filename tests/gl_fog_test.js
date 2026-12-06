@@ -18,7 +18,7 @@ import {
   Fog_SetClock,
   r_skyfog,
   Sky_ParseSkyfog,
-} from "../src/core/gl_fog.ts";
+} from "../src/core/client/gl_fog.ts";
 import { GL_GetSkyFog } from "../src/render/gl_materials.ts";
 
 // Bootstrap the renderer's circular module graph in its safe order.

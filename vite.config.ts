@@ -378,8 +378,8 @@ const AUDIO_WORKLETS = [
     loader: "src/platform/browser/bgm_tracker.ts",
   },
   {
-    worklet: "src/core/snd_waterfx_worklet.js",
-    loader: "src/core/snd_dma.ts",
+    worklet: "src/core/client/snd_waterfx_worklet.js",
+    loader: "src/core/client/snd_dma.ts",
   },
 ];
 

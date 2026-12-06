@@ -10,7 +10,7 @@ import type {
   model_t,
   msurface_t,
   texture_t,
-} from "./mod_types.ts";
+} from "./model/mod_types.ts";
 
 /** Structural view of `refdef_t` (render.ts); `r_refdef` satisfies it. */
 export interface RefDef {

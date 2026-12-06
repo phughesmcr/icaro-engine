@@ -18,15 +18,18 @@ import {
   OP_LOAD_V,
   OP_STATE,
   OP_STOREP_F,
-} from "../src/core/pr_comp.ts";
+} from "../src/core/progs/pr_comp.ts";
 import {
   ED_FieldAtOfs,
   ED_ParseEdict,
   ED_ParseEpair,
   PR_AllocEdicts,
-} from "../src/core/pr_edict.ts";
-import { PR_ExecuteProgram } from "../src/core/pr_exec.ts";
-import { PR_SetStatements, PR_SetStringsData } from "../src/core/progs.ts";
+} from "../src/core/progs/pr_edict.ts";
+import { PR_ExecuteProgram } from "../src/core/progs/pr_exec.ts";
+import {
+  PR_SetStatements,
+  PR_SetStringsData,
+} from "../src/core/progs/progs.ts";
 import {
   MOVETYPE_STEP,
   SOLID_BBOX,
@@ -42,7 +45,7 @@ import {
   SV_LinkEdict,
   SV_Move,
 } from "../src/core/server/world.ts";
-import { qcvm } from "../src/core/progs_state.ts";
+import { qcvm } from "../src/core/progs/progs_state.ts";
 import { TP_InitPrEdict } from "./support/pr_bind.js";
 import { SV_StartSound } from "../src/core/server/sv_main.ts";
 

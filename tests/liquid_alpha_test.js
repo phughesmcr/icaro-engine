@@ -6,7 +6,7 @@ import { assertEqual } from "./support/assert.js";
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../src/render/gl_rsurf.ts");
 const gl_water = await import("../src/render/gl_water.ts");
-const gl_model = await import("../src/core/gl_model.ts");
+const gl_model = await import("../src/core/model/gl_model.ts");
 const { cl } = await import("../src/core/client/client.ts");
 const { r_wateralpha, r_novis } = await import("../src/render/glquake.ts");
 const bspfile = await import("../src/core/bspfile.ts");

@@ -173,7 +173,7 @@ stayed at 16.6 ms.
 
 The controller compares the average frame interval with the display's refresh
 interval, which it takes to be the shortest interval it has ever seen
-(`DynRes_Sample`, `src/core/vid_dynres.ts`). Two things make that too short:
+(`DynRes_Sample`, `src/render/vid_dynres.ts`). Two things make that too short:
 
 1. **Clock jitter.** The interval is timed with `Sys_FloatTime()` when
    `VID_DynResFrame` runs, not with the frame's timestamp. With every
@@ -196,7 +196,7 @@ before expecting it, or forget old minima), so it is not in this pass. A better
 clock alone would not fix it, because of the second cause. `vid_dynres` is off
 by default.
 
-**Fixed (#456):** the estimate fault is fixed (`src/core/vid_dynres.ts`'s header
+**Fixed (#456):** the estimate fault is fixed (`src/render/vid_dynres.ts`'s header
 describes the new estimate). Measured again on the phone (75 s of DevTools touch
 and a 65 s spin on `lqdm4`, WebGPU and WebGL2): the scale stayed at 1, with no
 full second at 120 Hz, and it also stayed at 1 in real touch play at 120 Hz and

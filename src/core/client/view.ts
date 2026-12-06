@@ -42,7 +42,7 @@ import {
   NUM_CSHIFTS,
 } from "./client.ts";
 import { cl_forwardspeed, lookspring } from "./cl_shared.ts";
-import { Fog_FillFrame } from "../gl_fog.ts";
+import { Fog_FillFrame } from "./gl_fog.ts";
 import { con_state } from "../con_state.ts";
 import { scr_viewsize } from "./scr_state.ts";
 import { game_client_state } from "../game_client.ts";

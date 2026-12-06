@@ -12,7 +12,7 @@ const {
   DYNRES_TOUCH_REFRESH,
   DYNRES_UP_DELAY,
   DYNRES_UP_DELAY_MAX,
-} = await import("../src/core/vid_dynres.ts");
+} = await import("../src/render/vid_dynres.ts");
 const { vid_state } = await import("../src/platform/vid_state.ts");
 
 /**
@@ -350,7 +350,7 @@ Deno.test("a reset keeps the level, the back-off and the refresh interval", () =
 
 const { VID_SetTestRenderer } = await import("../src/platform/browser/vid.ts");
 const { VID_DynResFrame, dynres_state, vid_dynres } = await import(
-  "../src/core/vid_dynres.ts"
+  "../src/render/vid_dynres.ts"
 );
 
 /** A renderer stub that records setPixelRatio, with a DPR 2 window. */

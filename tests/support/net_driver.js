@@ -5,9 +5,9 @@
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../../src/render/gl_rsurf.ts");
 
-export const netMain = await import("../../src/core/net_main.ts");
-export const net = await import("../../src/core/net.ts");
-export const { net_state } = await import("../../src/core/net_state.ts");
+export const netMain = await import("../../src/core/net/net_main.ts");
+export const net = await import("../../src/core/net/net.ts");
+export const { net_state } = await import("../../src/core/net/net_state.ts");
 export const { svs } = await import("../../src/core/server/server.ts");
 export const { delay, waitFor } = await import("./fake_webtransport.js");
 

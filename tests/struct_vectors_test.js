@@ -2,7 +2,7 @@
 // ArrayBuffer (web-only, for memory): each must still be its own storage.
 
 const { entity_state_t, entity_t } = await import("../src/core/engine_defs.ts");
-const { mtexinfo_t } = await import("../src/core/mod_types.ts");
+const { mtexinfo_t } = await import("../src/core/model/mod_types.ts");
 
 function assertSeparate(name, vectors) {
   for (let i = 0; i < vectors.length; i++) {

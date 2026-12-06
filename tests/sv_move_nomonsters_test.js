@@ -7,7 +7,7 @@
 
 import { assert } from "./support/assert.js";
 import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../src/core/bspfile.ts";
-import { PR_AllocEdicts } from "../src/core/pr_edict.ts";
+import { PR_AllocEdicts } from "../src/core/progs/pr_edict.ts";
 import {
   FL_ONGROUND,
   MOVETYPE_PUSH,

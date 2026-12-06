@@ -10,7 +10,7 @@ import type {
   model_t,
   msurface_t,
   texture_t,
-} from "../core/mod_types.ts";
+} from "../core/model/mod_types.ts";
 import type { SkySurface } from "./glquake.ts";
 
 /** A cached water or sky geometry (EmitWaterPolysQuake, EmitSkyPolysQuake). */

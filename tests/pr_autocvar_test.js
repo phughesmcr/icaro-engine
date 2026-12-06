@@ -12,26 +12,26 @@ import {
   OP_STORE_ENT,
   OP_STORE_F,
   OP_STORE_S,
-} from "../src/core/pr_comp.ts";
+} from "../src/core/progs/pr_comp.ts";
 import {
   PR_AllocEdicts,
   PR_EnableAutocvars,
   PR_LoadClientProgs,
   PR_LoadProgs,
-} from "../src/core/pr_edict.ts";
+} from "../src/core/progs/pr_edict.ts";
 import {
   EDICT_NUM,
   EDICT_TO_PROG,
   PR_GetString,
   pr_profile,
-} from "../src/core/progs.ts";
+} from "../src/core/progs/progs.ts";
 import {
   cl_qcvm,
   PR_ClearProgs,
   PR_SwitchQCVM,
   qcvm,
   sv_qcvm,
-} from "../src/core/progs_state.ts";
+} from "../src/core/progs/progs_state.ts";
 import "../src/core/server/progdefs.ts";
 import { server_context } from "../src/core/server_context.ts";
 import {
@@ -43,11 +43,11 @@ import {
   cvar_t,
 } from "../src/core/cvar.ts";
 import { cmd_state } from "../src/core/cmd_state.ts";
-import { pr_checkextension } from "../src/core/pr_builtins.ts";
+import { pr_checkextension } from "../src/core/progs/pr_builtins.ts";
 import { host_state } from "../src/core/host_state.ts";
 import { msg_state } from "../src/core/msg_state.ts";
-import * as net from "../src/core/net.ts";
-import * as net_loop from "../src/core/net_loop.ts";
+import * as net from "../src/core/net/net.ts";
+import * as net_loop from "../src/core/net/net_loop.ts";
 import { clc_stringcmd } from "../src/core/protocol_defs.ts";
 import { SV_ReadClientMessage } from "../src/core/server/sv_user.ts";
 import { TP_InitPrEdict } from "./support/pr_bind.js";

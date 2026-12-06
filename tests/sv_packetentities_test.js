@@ -11,7 +11,7 @@ import {
   MAX_MSGLEN,
   packet_entities_t,
 } from "../src/games/quake/quakedef.ts";
-import { qsocket_t } from "../src/core/net.ts";
+import { qsocket_t } from "../src/core/net/net.ts";
 import {
   MAX_PACKET_ENTITIES,
   PE_ALPHA,
@@ -38,8 +38,8 @@ import {
   svc_packetentities,
   svc_playerinfo,
 } from "../src/games/quake/protocol.ts";
-import "../src/core/progs.ts";
-import { PR_AllocEdicts } from "../src/core/pr_edict.ts";
+import "../src/core/progs/progs.ts";
+import { PR_AllocEdicts } from "../src/core/progs/pr_edict.ts";
 import {
   MOVETYPE_STEP,
   SOLID_BBOX,
@@ -59,7 +59,7 @@ import {
   LOOP_QUEUE_BYTES,
   Loop_SendMessage,
   Loop_SendUnreliableMessage,
-} from "../src/core/net_loop.ts";
+} from "../src/core/net/net_loop.ts";
 import { server_context } from "../src/core/server_context.ts";
 
 function makeMsg(size) {

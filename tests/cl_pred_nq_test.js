@@ -14,7 +14,7 @@ import {
   SZ_Clear,
 } from "../src/core/common.ts";
 import { AngleVectors, DotProduct } from "../src/core/mathlib.ts";
-import { edict_t } from "../src/core/progs.ts";
+import { edict_t } from "../src/core/progs/progs.ts";
 import { SV_RecursiveHullCheck, trace_t } from "../src/core/server/world.ts";
 import {
   SV_AddGravity,

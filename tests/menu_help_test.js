@@ -28,7 +28,7 @@ const drawn = [];
 let characters = ""; // what the menu printed in text
 const pic = (name) => ({ name: name, width: 320, height: 200 });
 // as menu.c coordinates: undo the port's centring of the 320x200 menu
-const gl_draw = await import("../src/core/gl_draw.ts");
+const gl_draw = await import("../src/core/client/gl_draw.ts");
 const mx = (x) => x - ((gl_draw.Draw_GetVirtualWidth() - 320) >> 1);
 const my = (y) => y - ((gl_draw.Draw_GetVirtualHeight() - 200) >> 1);
 const record = (x, y, p) => drawn.push(p.name + "@" + mx(x) + "," + my(y));

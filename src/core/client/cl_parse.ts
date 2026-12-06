@@ -237,7 +237,7 @@ import {
   V_StopPitchDrift,
   V_UpdatePunchAngles,
 } from "./view.ts";
-import { Mod_ForName } from "../gl_model.ts";
+import { Mod_ForName } from "../model/gl_model.ts";
 import {
   CL_AcknowledgeCommand,
   CL_AcknowledgeMove,
@@ -270,31 +270,27 @@ import {
 } from "../render.ts";
 import { R_ClearLeafEfrags } from "../gl_refrag.ts";
 import { Host_EndGame, Host_Error, sv } from "../host.ts";
-import { Q_FloatToInt } from "../pr_sprintf.ts";
-import { NET_SendMessage } from "../net_main.ts";
+import { Q_FloatToInt } from "../progs/pr_sprintf.ts";
+import { NET_SendMessage } from "../net/net_main.ts";
 import {
   NET_DiagChoked,
   NET_DiagClearWindow,
   NET_DiagSetInvalid,
   NET_DiagSetLatency,
-} from "../net_diag.ts";
-import { Loop_IsClientSocket } from "../net_loop.ts";
+} from "../net/net_diag.ts";
+import { Loop_IsClientSocket } from "../net/net_loop.ts";
 import { CL_DemoFetchFile, CL_GetMessage } from "./cl_demo.ts";
 import { cl_shownet } from "./cl_shared.ts";
 import { CLR_PrepareRejoin } from "./cl_reconnect.ts";
 import { game_client_state } from "../game_client.ts";
-import {
-  Fog_FillFrame,
-  Fog_NewMap,
-  Fog_ParseServerMessage,
-} from "../gl_fog.ts";
+import { Fog_FillFrame, Fog_NewMap, Fog_ParseServerMessage } from "./gl_fog.ts";
 import {
   S_LocalSound,
   S_PrecacheSound,
   S_StartSound,
   S_StaticSound,
   S_StopSound,
-} from "../snd_dma.ts";
+} from "./snd_dma.ts";
 import {
   CDAudio_Pause,
   CDAudio_Play,

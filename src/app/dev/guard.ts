@@ -10,7 +10,7 @@
  * the import graph). Web-only: no C counterpart.
  */
 
-import { Loop_IsServerSocket } from "../../core/net_loop.ts";
+import { Loop_IsServerSocket } from "../../core/net/net_loop.ts";
 import { sv, svs } from "../../core/server/server.ts";
 
 /** Why a write is refused now, or null when it may go ahead */

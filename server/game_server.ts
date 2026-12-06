@@ -40,7 +40,7 @@ import {
 import { quakeGame } from "../src/games/quake/game.ts";
 import { server_context } from "../src/core/server_context.ts";
 import { Memory_Init } from "../src/core/zone.ts";
-import { PR_Init } from "../src/core/pr_edict.ts";
+import { PR_Init } from "../src/core/progs/pr_edict.ts";
 import {
   SV_CheckForNewClients,
   SV_ClearDatagram,
@@ -55,10 +55,10 @@ import {
   Mod_Init,
   Mod_SetLoadClientAssets,
   R_InitTextures,
-} from "../src/core/model.ts";
-import { NET_Init } from "../src/core/net_main.ts";
-import { net_drivers } from "../src/core/net.ts";
-import { net_state } from "../src/core/net_state.ts";
+} from "../src/core/model/model.ts";
+import { NET_Init } from "../src/core/net/net_main.ts";
+import { net_drivers } from "../src/core/net/net.ts";
+import { net_state } from "../src/core/net/net_state.ts";
 
 // Import WebTransport server driver
 import {
@@ -100,7 +100,7 @@ import {
   WS_SetSocketFreer,
   WS_Shutdown,
 } from "./net_websocket_server.ts";
-import { NET_FreeQSocket, NET_NewQSocket } from "../src/core/net_main.ts";
+import { NET_FreeQSocket, NET_NewQSocket } from "../src/core/net/net_main.ts";
 import {
   DEFAULT_MAX_PLAYERS,
   formatRoomStatusLine,

@@ -137,7 +137,7 @@ None of these is reachable from `main.js` alone. Raw bytes of the module in the
 
 | Module(s)                                                         | Raw     | Why it can't move here                                                                                                         |
 | ----------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| `games/quake/agent.ts`, `nav.ts` (`window.icaro`)                 | 55.3 KB | `Agent_Lockstep` runs in the frame loop and `icaro` calls return values synchronously: lazy loading changes the API.           |
+| `games/quake/agent/agent.ts`, `games/quake/agent/nav.ts`          | 55.3 KB | `Agent_Lockstep` runs in the frame loop and `icaro` calls return values synchronously: lazy loading changes the API.           |
 | `net_webtransport`, `net_webrtc`, `net_websocket`, `net_rtclobby` | 49.6 KB | registered before `Host_Init` by `NET_RegisterBrowserTransports`: needs a lazy transport registry in `src/app/net_browser.ts`. |
 | `touch.ts`, `touch_editor.ts`, `touch_layout.ts`                  | 35.7 KB | imported statically by `in_web.ts`; only touch devices need them.                                                              |
 | `webmcp.ts`                                                       | 6.3 KB  | `WebMCP_Frame` runs every frame (the cvar can turn it on).                                                                     |

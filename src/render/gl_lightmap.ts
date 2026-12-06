@@ -37,7 +37,7 @@ import {
   SURF_DRAWSKY,
   SURF_DRAWTILED,
   SURF_DRAWTURB,
-} from "../core/mod_types.ts";
+} from "../core/model/mod_types.ts";
 import { DotProduct } from "../core/mathlib.ts";
 import {
   type RendererBackendLike,

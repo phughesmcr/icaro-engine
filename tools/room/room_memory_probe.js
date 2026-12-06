@@ -49,15 +49,15 @@ const { deathmatch, campaign, horde, sv_cheats } = await import(
 );
 const { Cvar_RegisterVariable } = await import("../../src/core/cvar.ts");
 const { Memory_Init } = await import("../../src/core/zone.ts");
-const { PR_Init } = await import("../../src/core/pr_edict.ts");
+const { PR_Init } = await import("../../src/core/progs/pr_edict.ts");
 const { SV_Init, SV_SpawnServer } = await import(
   "../../src/core/server/sv_main.ts"
 );
 const { svs, sv, client_t } = await import("../../src/core/server/server.ts");
 const { Mod_Init, Mod_SetLoadClientAssets, R_InitTextures } = await import(
-  "../../src/core/gl_model.ts"
+  "../../src/core/model/gl_model.ts"
 );
-const { NET_Init } = await import("../../src/core/net_main.ts");
+const { NET_Init } = await import("../../src/core/net/net_main.ts");
 sample("engine modules imported");
 
 const quiet = console.log;

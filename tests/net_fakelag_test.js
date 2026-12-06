@@ -5,9 +5,9 @@ import { assert, assertEqual, assertJson } from "./support/assert.js";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
-const net = await import("../src/core/net.ts");
-const netMain = await import("../src/core/net_main.ts");
-const { net_state } = await import("../src/core/net_state.ts");
+const net = await import("../src/core/net/net.ts");
+const netMain = await import("../src/core/net/net_main.ts");
+const { net_state } = await import("../src/core/net/net_state.ts");
 const common = await import("../src/core/common.ts");
 const cmd = await import("../src/core/cmd.ts");
 const cvar = await import("../src/core/cvar.ts");

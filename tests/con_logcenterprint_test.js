@@ -13,7 +13,7 @@ const { CL_ParseServerMessage } = await import(
 );
 const { cl: client_cl } = await import("../src/core/client/client.ts");
 import { TC_StateTest } from "./support/client_bind.js";
-const net = await import("../src/core/net.ts");
+const net = await import("../src/core/net/net.ts");
 const common = await import("../src/core/common.ts");
 
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the console from it

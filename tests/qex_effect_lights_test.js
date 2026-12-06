@@ -4,19 +4,22 @@
 // otherwise, and the client gives quad and pent coloured dlights.
 
 import { assert } from "./support/assert.js";
-import { EF_DIMLIGHT } from "../src/core/mod_types.ts";
+import { EF_DIMLIGHT } from "../src/core/model/mod_types.ts";
 import { sizebuf_t } from "../src/core/common.ts";
 import {
   ddef_t,
   DEF_SAVEGLOBAL,
   ev_float,
   ev_string,
-} from "../src/core/pr_comp.ts";
+} from "../src/core/progs/pr_comp.ts";
 import {
   PR_AllocEdicts,
   PR_FindSupportedEffects,
-} from "../src/core/pr_edict.ts";
-import { EdictFieldAccessor, PR_SetStringsData } from "../src/core/progs.ts";
+} from "../src/core/progs/pr_edict.ts";
+import {
+  EdictFieldAccessor,
+  PR_SetStringsData,
+} from "../src/core/progs/progs.ts";
 import {
   client_t,
   EF_QEX_CANDLELIGHT,
@@ -30,7 +33,7 @@ import {
   SV_WriteEntitiesToClient,
   SV_WritePlayersToClient,
 } from "../src/core/server/sv_main.ts";
-import { qcvm } from "../src/core/progs_state.ts";
+import { qcvm } from "../src/core/progs/progs_state.ts";
 import { server_context } from "../src/core/server_context.ts";
 
 // Bootstrap the client renderer graph in its established safe import order.

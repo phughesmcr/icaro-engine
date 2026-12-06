@@ -21,7 +21,7 @@ const sbar_common = await import("../src/games/quake/sbar_common.ts");
 const { cl } = await import("../src/core/client/client.ts");
 const { vid } = await import("../src/platform/vid_state.ts");
 import { TC_Set } from "./support/client_bind.js";
-const draw = await import("../src/core/gl_draw.ts");
+const draw = await import("../src/core/client/gl_draw.ts");
 
 // Keep the tests off Deno's own localStorage, which persists on disk
 const memoryStorage = new Map();

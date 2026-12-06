@@ -5,17 +5,17 @@
 
 import { assertEqual } from "./support/assert.js";
 import { server_context } from "../src/core/server_context.ts";
-import { qcvm } from "../src/core/progs_state.ts";
+import { qcvm } from "../src/core/progs/progs_state.ts";
 const common = await import("../src/core/common.ts");
 const cmd = await import("../src/core/cmd.ts");
 const cvar = await import("../src/core/cvar.ts");
-const progs = await import("../src/core/progs.ts");
+const progs = await import("../src/core/progs/progs.ts");
 const server = await import("../src/core/server/server.ts");
 const client = await import("../src/core/client/client.ts");
 const zone = await import("../src/core/zone.ts");
 await import("../src/core/client/view.ts");
 const sv_phys = await import("../src/core/server/sv_phys.ts");
-const gl_model = await import("../src/core/gl_model.ts");
+const gl_model = await import("../src/core/model/gl_model.ts");
 const host = await import("../src/core/host.ts");
 const host_cmd = await import("../src/core/host_cmd.ts");
 const { quakeGame } = await import("../src/games/quake/game.ts");

@@ -47,7 +47,7 @@ import {
   OFS_PARM3,
   OFS_PARM4,
   OFS_RETURN,
-} from "../pr_comp.ts";
+} from "../progs/pr_comp.ts";
 import {
   EDICT_NUM,
   EDICT_TO_PROG,
@@ -65,16 +65,16 @@ import {
   PR_strcmp_ofs,
   PROG_TO_EDICT,
   RETURN_EDICT,
-} from "../progs.ts";
-import { Q_FloatToInt } from "../pr_sprintf.ts";
+} from "../progs/progs.ts";
+import { Q_FloatToInt } from "../progs/pr_sprintf.ts";
 import {
   ED_Alloc,
   ED_Free,
   ED_Print,
   ED_PrintEdicts,
   ED_PrintNum,
-} from "../pr_edict.ts";
-import { PR_HostError, PR_RunError } from "../pr_exec.ts";
+} from "../progs/pr_edict.ts";
+import { PR_HostError, PR_RunError } from "../progs/pr_exec.ts";
 import {
   MOVE_NORMAL,
   SV_LeafTree,
@@ -85,7 +85,7 @@ import {
   trace_t,
 } from "./world.ts";
 import type { leaftree_t } from "./world.ts";
-import type { model_t } from "../mod_types.ts";
+import type { model_t } from "../model/mod_types.ts";
 import {
   SV_CheckBottom,
   SV_movestep,
@@ -112,7 +112,7 @@ import {
   svs,
   teamplay,
 } from "./server.ts";
-import { Mod_ForName, Mod_LeafPVS, Mod_PointInLeaf } from "../model.ts";
+import { Mod_ForName, Mod_LeafPVS, Mod_PointInLeaf } from "../model/model.ts";
 import {
   svc_centerprint,
   svc_lightstyle,
@@ -121,7 +121,7 @@ import {
   svc_spawnstaticsound,
   svc_stufftext,
 } from "../protocol_defs.ts";
-import { type builtin_t, qcvm } from "../progs_state.ts";
+import { type builtin_t, qcvm } from "../progs/progs_state.ts";
 import { server_context } from "../server_context.ts";
 import { host_state } from "../host_state.ts";
 import {
@@ -180,7 +180,7 @@ import {
   PF_vlen,
   PF_vtos,
   PR_ClearQCTokens,
-} from "../pr_builtins.ts";
+} from "../progs/pr_builtins.ts";
 
 // BUILT-IN FUNCTIONS
 

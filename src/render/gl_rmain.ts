@@ -39,7 +39,7 @@ import {
   R_ShowTris,
   r_showtris,
 } from "./gl_rdebug.ts";
-import { VID_DynResInit } from "../core/vid_dynres.ts";
+import { VID_DynResInit } from "./vid_dynres.ts";
 import {
   entity_t,
   r_nolerp_list,
@@ -95,12 +95,12 @@ import {
   mod_brush,
   mod_sprite,
   mplane_t,
-} from "../core/mod_types.ts";
+} from "../core/model/mod_types.ts";
 import type {
   msprite_t,
   mspriteframe_t,
   mspritegroup_t,
-} from "../core/mod_types.ts";
+} from "../core/model/mod_types.ts";
 import type { RenderFog } from "../core/render_port.ts";
 import type {
   CvarDesc,
@@ -132,7 +132,7 @@ import {
   SPR_VP_PARALLEL,
   SPR_VP_PARALLEL_ORIENTED,
   SPR_VP_PARALLEL_UPRIGHT,
-} from "../core/gl_model.ts";
+} from "../core/model/gl_model.ts";
 import {
   lightcolor,
   lightspot,

@@ -15,7 +15,7 @@ const consolejs = await import("../src/core/console.ts");
 const { Cvar_FindVar, Cvar_Set } = await import("../src/core/cvar.ts");
 const vid = await import("../src/platform/browser/vid.ts");
 const { R_ScaleDivisor, r_scale, VID_DynResFrame, vid_dynres } = await import(
-  "../src/core/vid_dynres.ts"
+  "../src/render/vid_dynres.ts"
 );
 const softemu = await import("../src/render/gl_softemu.ts");
 const pp = await import("../src/render/gl_postprocess.ts");
@@ -28,7 +28,7 @@ const { R_GammaCorrect, R_PostprocessOwnsBlend } = await import(
 await import("../src/core/client/view.ts");
 const { gl_polyblend } = await import("../src/render/glquake.ts");
 const { mod_alias, mod_brush, mod_sprite } = await import(
-  "../src/core/mod_types.ts"
+  "../src/core/model/mod_types.ts"
 );
 await import("../src/core/server/sv_main.ts");
 await import(

@@ -15,9 +15,9 @@ import {
 import { INPUT_RegisterPort } from "../../platform/input_port.ts";
 import { packet_entities_t } from "../protocol_defs.ts";
 import { sizebuf_t } from "../common.ts";
-import type { model_t } from "../mod_types.ts";
-import type { qsocket_t } from "../net.ts";
-import type { sfx_t } from "../sound.ts";
+import type { model_t } from "../model/mod_types.ts";
+import type { qsocket_t } from "../net/net.ts";
+import type { sfx_t } from "./sound.ts";
 import { ca_connected, ca_disconnected, MAX_DEMOS } from "../client_host.ts";
 
 export { dlight_t, efrag_t, entity_t, MAX_DLIGHTS, MAX_VISEDICTS };

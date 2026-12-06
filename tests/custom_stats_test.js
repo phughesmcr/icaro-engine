@@ -17,15 +17,15 @@ import {
 import { Cbuf_AddText, Cmd_AddCommand } from "../src/core/cmd.ts";
 import { cl, cls } from "../src/core/client/client.ts";
 import { CL_ParseStuffText } from "../src/core/client/cl_parse.ts";
-import * as net from "../src/core/net.ts";
-import { EDICT_TO_PROG, PR_AppendString } from "../src/core/progs.ts";
-import { ED_FindField } from "../src/core/pr_edict.ts";
+import * as net from "../src/core/net/net.ts";
+import { EDICT_TO_PROG, PR_AppendString } from "../src/core/progs/progs.ts";
+import { ED_FindField } from "../src/core/progs/pr_edict.ts";
 import {
   ev_entity,
   ev_float,
   ev_string,
   ev_vector,
-} from "../src/core/pr_comp.ts";
+} from "../src/core/progs/pr_comp.ts";
 import { sv, sv_customstats, svs } from "../src/core/server/server.ts";
 import {
   MAX_CL_STATS,

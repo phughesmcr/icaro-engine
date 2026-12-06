@@ -15,7 +15,7 @@
 import { assertEqual } from "./support/assert.js";
 import { TD_Mount } from "./support/test_data.js";
 import { server_context } from "../src/core/server_context.ts";
-import { qcvm } from "../src/core/progs_state.ts";
+import { qcvm } from "../src/core/progs/progs_state.ts";
 import { host_state } from "../src/core/host_state.ts";
 import { msg_state } from "../src/core/msg_state.ts";
 
@@ -23,8 +23,8 @@ import { msg_state } from "../src/core/msg_state.ts";
 await import("../src/render/gl_rsurf.ts");
 
 const common = await import("../src/core/common.ts");
-const net = await import("../src/core/net.ts");
-const net_loop = await import("../src/core/net_loop.ts");
+const net = await import("../src/core/net/net.ts");
+const net_loop = await import("../src/core/net/net_loop.ts");
 const pak = await import("../src/core/pak.ts");
 const {
   MIN_EDICTS,
@@ -127,7 +127,9 @@ const { CL_ParseServerMessage, CL_SetProtocol, cl_icaro } = await import(
 );
 const pred = await import("../src/core/client/cl_pred.ts");
 const { LERP_FINISH } = await import("../src/core/render.ts");
-const { Fog_GetState, Fog_Update } = await import("../src/core/gl_fog.ts");
+const { Fog_GetState, Fog_Update } = await import(
+  "../src/core/client/gl_fog.ts"
+);
 const { Sky_GetSkyBox, Sky_LoadSkyBox } = await import(
   "../src/render/gl_sky.ts"
 );
@@ -144,9 +146,9 @@ const { cl_shownet } = await import("../src/core/client/cl_main.ts");
 const {
   edict_t,
   PR_SetStringsData,
-} = await import("../src/core/progs.ts");
+} = await import("../src/core/progs/progs.ts");
 const { PR_AllocEdicts, ED_Alloc, ED_Free } = await import(
-  "../src/core/pr_edict.ts"
+  "../src/core/progs/pr_edict.ts"
 );
 const { FL_JUMPRELEASED, sv, svs } = await import(
   "../src/core/server/server.ts"

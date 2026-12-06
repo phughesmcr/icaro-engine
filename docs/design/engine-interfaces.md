@@ -485,7 +485,7 @@ import type {
   model_t,
   msurface_t,
   texture_t,
-} from "./mod_types.ts";
+} from "./model/mod_types.ts";
 
 /** What a map hands the renderer at signon (R_NewMap, R_WarmupStart). */
 export interface RenderWorld {

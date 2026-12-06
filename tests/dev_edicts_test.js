@@ -181,7 +181,7 @@ Deno.test("dev edicts: find, read and write on Icaro's base", async () => {
 
     // a free edict has no fields and takes none
     await s.eval(async (load, num) => {
-      const { ED_Free } = await load("src/core/pr_edict.ts");
+      const { ED_Free } = await load("src/core/progs/pr_edict.ts");
       const { sv } = await load("src/core/server/server.ts");
       ED_Free(sv.edicts[num]);
     }, trigger.num);

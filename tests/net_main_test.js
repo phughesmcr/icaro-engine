@@ -4,10 +4,10 @@ import { assertEqual } from "./support/assert.js";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
-const net = await import("../src/core/net.ts");
+const net = await import("../src/core/net/net.ts");
 const { NET_GetMessage, NET_SendUnreliableMessage, NET_SendMessage } =
-  await import("../src/core/net_main.ts");
-const netMain = await import("../src/core/net_main.ts");
+  await import("../src/core/net/net_main.ts");
+const netMain = await import("../src/core/net/net_main.ts");
 const { NET_RegisterBrowserTransports } = await import(
   "../src/app/net_browser.ts"
 );
@@ -17,7 +17,7 @@ const common = await import("../src/core/common.ts");
 const consolejs = await import("../src/core/console.ts");
 const cmd = await import("../src/core/cmd.ts");
 const sys = await import("../src/platform/sys.ts");
-const { net_state } = await import("../src/core/net_state.ts");
+const { net_state } = await import("../src/core/net/net_state.ts");
 
 Deno.test("a connection silent for over net_messagetimeout's 65 s is closed", () => {
   const FAKE_DRIVER = net.MAX_NET_DRIVERS - 1;
@@ -179,7 +179,7 @@ Deno.test("NET_MultiplayerAvailable counts the WebRTC driver", async () => {
 
 // The listen, port and slist commands (WinQuake/net_main.c NET_Listen_f,
 // NET_Port_f, NET_Slist_f, Slist_Send, Slist_Poll, PrintSlist) against
-// net_state (src/core/net_state.ts), with stub drivers and a fake clock: no
+// net_state (src/core/net/net_state.ts), with stub drivers and a fake clock: no
 // network. Its own file because NET_Init registers the commands once per
 // process, and the transport tests rely on it not having run.
 const printed = [];

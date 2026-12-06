@@ -1,7 +1,7 @@
 // Ported from: WinQuake/sv_main.c -- server main program
 
 import { Sys_Error, Sys_Printf } from "../../platform/sys.ts";
-import { EF_MUZZLEFLASH } from "../mod_types.ts";
+import { EF_MUZZLEFLASH } from "../model/mod_types.ts";
 import {
   Con_DPrintf,
   Con_Printf,
@@ -45,8 +45,8 @@ import {
   STAT_NONCLIENT,
   STAT_PING,
 } from "../engine_defs.ts";
-import { ev_entity, ev_float, ev_string, ev_vector } from "../pr_comp.ts";
-import { Q_FloatToInt, Q_FormatFloat } from "../pr_sprintf.ts";
+import { ev_entity, ev_float, ev_string, ev_vector } from "../progs/pr_comp.ts";
+import { Q_FloatToInt, Q_FormatFloat } from "../progs/pr_sprintf.ts";
 import "./progdefs.ts";
 import {
   CM_ANGLE1,
@@ -171,7 +171,7 @@ import {
   sv_customstats,
   svs,
 } from "./server.ts";
-import { hostname } from "../net_main.ts";
+import { hostname } from "../net/net_main.ts";
 import {
   NET_CanSendMessage,
   NET_CanSendUnreliableMessage,
@@ -180,14 +180,14 @@ import {
   NET_SendMessage,
   NET_SendToAll,
   NET_SendUnreliableMessage,
-} from "../net_main.ts";
-import { net_state } from "../net_state.ts";
+} from "../net/net_main.ts";
+import { net_state } from "../net/net_state.ts";
 import { server_context } from "../server_context.ts";
 import { ca_dedicated, client_host_state } from "../client_host.ts";
 import { SV_ClearDatagramMarks, SV_CopyServerDatagram } from "./sv_send.ts";
 import { COM_LoadFile } from "../pak.ts";
 import { DotProduct, VectorAdd, VectorCopy } from "../mathlib.ts";
-import { Mod_ForName, Mod_LeafPVS } from "../model.ts";
+import { Mod_ForName, Mod_LeafPVS } from "../model/model.ts";
 import {
   ED_ClearEdict,
   ED_LoadFromFile,
@@ -198,7 +198,7 @@ import {
   pr_extfields,
   PR_LoadProgs,
   PR_SetDeathmatch,
-} from "../pr_edict.ts";
+} from "../progs/pr_edict.ts";
 import {
   EDICT_NUM,
   EDICT_TO_PROG,
@@ -207,7 +207,7 @@ import {
   NUM_FOR_EDICT,
   PR_GetString,
   PROG_TO_EDICT,
-} from "../progs.ts";
+} from "../progs/progs.ts";
 import { SV_ClearWorld } from "./world.ts";
 import {
   sv_accelerate,
@@ -222,18 +222,18 @@ import {
   SV_Physics,
   sv_stopspeed,
 } from "./sv_phys.ts";
-import { PR_ExecuteProgram } from "../pr_exec.ts";
+import { PR_ExecuteProgram } from "../progs/pr_exec.ts";
 import { sv_altnoclip, SV_SetIdealPitch } from "./sv_user.ts";
 import { host_state, host_timing } from "../host_state.ts";
 import { Perf_Mark, Perf_Measure } from "../../platform/perf_marks.ts";
-import { qcvm } from "../progs_state.ts";
+import { qcvm } from "../progs/progs_state.ts";
 import { com_args_state } from "../com_args_state.ts";
-import type { edict_t } from "../progs.ts";
+import type { edict_t } from "../progs/progs.ts";
 import type { entity_state_t } from "../engine_defs.ts";
 import type { packet_entities_t } from "../protocol_defs.ts";
 import type { server_t } from "./server.ts";
-import type { mleaf_t, mnode_t, model_t } from "../mod_types.ts";
-import type { qsocket_t } from "../net.ts";
+import type { mleaf_t, mnode_t, model_t } from "../model/mod_types.ts";
+import type { qsocket_t } from "../net/net.ts";
 import type { Vec3Read } from "../mathlib.ts";
 
 // Moved to sv_send.ts; re-exported under their old home

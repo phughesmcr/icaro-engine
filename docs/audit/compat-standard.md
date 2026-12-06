@@ -344,7 +344,7 @@ prediction (below).
 | Lit water                       | yes             | yes            | yes             | no                                                |
 | Fence (`{`) textures            | yes             | yes            | yes             | no (?)                                            |
 | External textures (tga/png)     | yes             | yes            | yes             | ? (not checked)                                   |
-| Sprites                         | yes             | yes            | yes             | yes (`src/core/mod_types.ts:48-51`)               |
+| Sprites                         | yes             | yes            | yes             | yes (`src/core/model/mod_types.ts:48-51`)         |
 | MD3, IQM                        | no              | yes            | no              | no                                                |
 | MD5 replacements                | no              | no             | yes             | yes (#146)                                        |
 | Music ogg/mp3                   | yes             | yes            | yes             | yes                                               |

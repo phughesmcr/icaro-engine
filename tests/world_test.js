@@ -13,9 +13,9 @@ import {
   SV_RecursiveHullCheck,
   trace_t,
 } from "../src/core/server/world.ts";
-import { OP_CALL0, OP_DONE } from "../src/core/pr_comp.ts";
-import { ED_Free, PR_AllocEdicts } from "../src/core/pr_edict.ts";
-import { PR_SetStatements } from "../src/core/progs.ts";
+import { OP_CALL0, OP_DONE } from "../src/core/progs/pr_comp.ts";
+import { ED_Free, PR_AllocEdicts } from "../src/core/progs/pr_edict.ts";
+import { PR_SetStatements } from "../src/core/progs/progs.ts";
 import {
   SOLID_SLIDEBOX,
   SOLID_TRIGGER,
@@ -23,7 +23,7 @@ import {
   svs,
 } from "../src/core/server/server.ts";
 import { server_context } from "../src/core/server_context.ts";
-import { qcvm } from "../src/core/progs_state.ts";
+import { qcvm } from "../src/core/progs/progs_state.ts";
 
 Deno.test("SV_RecursiveHullCheck supports hulls deeper than the scratch pool", () => {
   const nodeCount = 64;

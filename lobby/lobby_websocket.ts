@@ -9,7 +9,7 @@ import {
   WS_CHANNEL_UNRELIABLE,
   WT_BuildHandshakeReplyFrame,
   WT_HANDSHAKE_REJECT,
-} from "../src/core/net.ts";
+} from "../src/core/net/net.ts";
 import { RTC_ROOM_CODE_PATTERN } from "./lobby_rtc.ts";
 import {
   Lobby_DecodeFrame,

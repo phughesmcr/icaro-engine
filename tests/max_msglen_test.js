@@ -22,13 +22,13 @@ import {
 import { COM_AddPack } from "../src/core/pak.ts";
 import { Con_SetAgentHook } from "../src/core/console.ts";
 import { MAX_MSGLEN, MAX_SOUNDS } from "../src/games/quake/quakedef.ts";
-import { NET_MAXMESSAGE, net_message } from "../src/core/net.ts";
+import { NET_MAXMESSAGE, net_message } from "../src/core/net/net.ts";
 import {
   Loop_GetMessage,
   LOOP_QUEUE_BYTES,
   Loop_SendMessage,
   Loop_SendUnreliableMessage,
-} from "../src/core/net_loop.ts";
+} from "../src/core/net/net_loop.ts";
 import {
   svc_disconnect,
   svc_nop,

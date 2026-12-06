@@ -24,7 +24,7 @@ stream for reliable messages and datagrams for the rest, client moves included;
 WebSocket is one TCP stream with a channel byte, so loss stalls rather than
 drops; WebRTC has a reliable and an unreliable (`maxRetransmits: 0`) data
 channel, signalled by `net_rtclobby.ts`. `NET_Connect` tries WebTransport, then
-WebSocket (`src/core/net_main.ts:443`). The remote client drivers are registered
+WebSocket (`src/core/net/net_main.ts:443`). The remote client drivers are registered
 by `src/app/net_browser.ts` only, though `tools/room/room_bench.js` already
 drives a room from Deno through `src/platform/browser/net_websocket.ts`.
 
@@ -203,8 +203,8 @@ export default async function ({ open }) {
     const s = await open({ base });
     await s.map(map);
     await s.eval(async (load) => {
-      const net = await load("src/core/net.ts");
-      const loop = await load("src/core/net_loop.ts");
+      const net = await load("src/core/net/net.ts");
+      const loop = await load("src/core/net/net_loop.ts");
       const d = net.net_drivers[0];
       const g = globalThis;
       g.__bw = { rel: [], unrel: [], up: 0, upn: 0 };

@@ -36,8 +36,8 @@ import {
   maliasframedesc_t,
   MAX_SKINS,
   MF_HOLEY,
-} from "../core/gl_model.ts";
-import type { model_t } from "../core/mod_types.ts";
+} from "../core/model/gl_model.ts";
+import type { model_t } from "../core/model/mod_types.ts";
 import type { RenderAliasHeader } from "./glquake.ts";
 
 // Ironwail iqmvert_t: weight[4], idx[4]

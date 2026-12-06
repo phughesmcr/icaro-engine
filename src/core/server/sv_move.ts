@@ -19,11 +19,11 @@ import {
   SV_PointContents,
 } from "./sv_phys.ts";
 import { MOVE_NOMONSTERS, MOVE_NORMAL, SV_MoveInto, trace_t } from "./world.ts";
-import { G_FLOAT, G_FLOAT_SET } from "../progs.ts";
+import { G_FLOAT, G_FLOAT_SET } from "../progs/progs.ts";
 import { server_context } from "../server_context.ts";
-import type { edict_t } from "../progs.ts";
+import type { edict_t } from "../progs/progs.ts";
 import type { globalvars_t } from "./progdefs.ts";
-import { qcvm } from "../progs_state.ts";
+import { qcvm } from "../progs/progs_state.ts";
 
 const STEPSIZE = 18;
 

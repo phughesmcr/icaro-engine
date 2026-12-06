@@ -3,7 +3,7 @@
 // Imported by main.ts and browser-transport tests; dedicated servers and
 // headless hosts do not import this module.
 
-import { NET_SetBrowserTransports } from "../core/net_main.ts";
+import { NET_SetBrowserTransports } from "../core/net/net_main.ts";
 import { URLCfg_LobbyServer } from "../platform/browser/url_config.ts";
 import { Turnstile_GetToken } from "../platform/browser/turnstile.ts";
 import {

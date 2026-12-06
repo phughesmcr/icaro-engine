@@ -42,15 +42,15 @@ import {
   ev_function,
   ev_string,
   ev_vector,
-} from "../../core/pr_comp.ts";
+} from "../../core/progs/pr_comp.ts";
 import {
   ED_FieldAtOfs,
   ED_FindField,
   ED_FindFunction,
   ED_ParseEpair,
-} from "../../core/pr_edict.ts";
-import { type edict_t, PR_GetString } from "../../core/progs.ts";
-import { qcvm } from "../../core/progs_state.ts";
+} from "../../core/progs/pr_edict.ts";
+import { type edict_t, PR_GetString } from "../../core/progs/progs.ts";
+import { qcvm } from "../../core/progs/progs_state.ts";
 import { sv } from "../../core/server/server.ts";
 import { SV_LinkEdict } from "../../core/server/world.ts";
 import { Dev_Matches } from "./cvars.ts";

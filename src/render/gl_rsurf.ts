@@ -36,9 +36,9 @@ import {
   SURF_PLANEBACK,
   SURF_UNDERWATER,
   type texture_t,
-} from "../core/mod_types.ts";
+} from "../core/model/mod_types.ts";
 import { DotProduct, VectorCopy, VectorNormalize } from "../core/mathlib.ts";
-import { Mod_LeafPVS } from "../core/gl_model.ts";
+import { Mod_LeafPVS } from "../core/model/gl_model.ts";
 import { GL_CheckAnisotropy } from "./gl_model_upload.ts";
 import { R_MirrorGate } from "./gl_rmirror.ts";
 import { isXRActive } from "../platform/vid_state.ts";

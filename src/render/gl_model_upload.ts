@@ -12,7 +12,7 @@ import {
   gl_texture_anisotropy,
   Mod_RegisterUploader,
   TexMgr_AlphaEdgeFix,
-} from "../core/model.ts";
+} from "../core/model/model.ts";
 import { d_8to24table, vid, vid_state } from "../platform/vid_state.ts";
 import { Cvar_RegisterVariable, Cvar_SetValue } from "../core/cvar.ts";
 import {
@@ -37,13 +37,13 @@ import {
   GL_UnregisterTexture,
   r_novis,
 } from "./glquake.ts";
-import { model_state } from "../core/model_state.ts";
+import { model_state } from "../core/model/model_state.ts";
 import type {
   aliashdr_t,
   model_t,
   msurface_t,
   texture_t,
-} from "../core/mod_types.ts";
+} from "../core/model/mod_types.ts";
 import type { GpuTexture, ModelUploader } from "../core/render_port.ts";
 import type { QuakeTexture } from "./glquake.ts";
 

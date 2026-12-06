@@ -9,9 +9,9 @@ const cmd = await import("../src/core/cmd.ts");
 const zone = await import("../src/core/zone.ts");
 const host_cmd = await import("../src/core/host_cmd.ts");
 const { quakeGame } = await import("../src/games/quake/game.ts");
-const net = await import("../src/core/net.ts");
-const { net_state } = await import("../src/core/net_state.ts");
-const netMain = await import("../src/core/net_main.ts");
+const net = await import("../src/core/net/net.ts");
+const { net_state } = await import("../src/core/net/net_state.ts");
+const netMain = await import("../src/core/net/net_main.ts");
 const { NET_RegisterBrowserTransports } = await import(
   "../src/app/net_browser.ts"
 );

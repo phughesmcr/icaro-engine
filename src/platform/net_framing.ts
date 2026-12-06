@@ -2,7 +2,7 @@
 // (docs/archive/architecture-plan-2026-11.md step 11, P1).
 // Shared by Deno server drivers (server/net_*_server.ts), browser client
 // drivers (src/platform/browser/net_web*.js, net_rtclobby.ts), and core
-// networking (src/core/net.ts).
+// networking (src/core/net/net.ts).
 
 import { Sys_Printf } from "./sys.ts";
 
@@ -15,7 +15,7 @@ export interface SizeBufLike {
 }
 
 /**
- * net.h qsocket_t, as the drivers and the port see it (core/net.ts's
+ * net.h qsocket_t, as the drivers and the port see it (core/net/net.ts's
  * qsocket_t implements it).
  */
 export interface QSocket {
@@ -115,7 +115,7 @@ export const NET_MAXMESSAGE = 64000;
 /**
  * Shared incoming network message buffer (sizebuf_t layout, allocated by
  * NET_Init via SZ_Alloc). Owned here so target-specific drivers write into it
- * without importing core/net.ts.
+ * without importing core/net/net.ts.
  */
 export const net_message: SizeBufLike = {
   allowoverflow: false,

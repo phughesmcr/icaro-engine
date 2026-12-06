@@ -15,7 +15,7 @@ import {
 // vid.ts alone hits a pre-existing import cycle (render.ts vrect_t TDZ), as in
 // vid_dynres_test.js
 await import("../src/render/gl_rsurf.ts");
-const { DynRes_Held } = await import("../src/core/vid_dynres.ts");
+const { DynRes_Held } = await import("../src/render/vid_dynres.ts");
 
 Deno.test("vid_vsync: the uncapped loop only with 0, visible and outside XR", () => {
   assertEqual(VID_FrameMode(0, false, false), VSYNC_UNCAPPED, "0, visible");

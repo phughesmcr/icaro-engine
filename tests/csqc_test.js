@@ -39,8 +39,8 @@ import {
 } from "../src/core/cvar.ts";
 import { Con_SetAgentHook } from "../src/core/console.ts";
 import { COM_AddVirtualFile } from "../src/core/pak.ts";
-import { pr_checkextension } from "../src/core/pr_builtins.ts";
-import { cl_qcvm, qcvm, sv_qcvm } from "../src/core/progs_state.ts";
+import { pr_checkextension } from "../src/core/progs/pr_builtins.ts";
+import { cl_qcvm, qcvm, sv_qcvm } from "../src/core/progs/progs_state.ts";
 import { PROGHEADER_CRC } from "../src/core/server/progdefs.ts";
 import { K_F11, K_F12, key_menu, keybindings } from "../src/core/keys.ts";
 import { key_state } from "../src/core/key_state.ts";
@@ -51,7 +51,7 @@ import {
   OP_DONE,
   OP_STORE_F,
   OP_STORE_S,
-} from "../src/core/pr_comp.ts";
+} from "../src/core/progs/pr_comp.ts";
 import {
   Sbar_Draw,
   Sbar_GetFootprint,

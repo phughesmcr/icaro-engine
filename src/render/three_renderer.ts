@@ -34,7 +34,7 @@ import { GL_UpdateTextureFiltering } from "./glquake.ts";
 import { GL_ModelUploader } from "./gl_model_upload.ts";
 import { R_WarpScreen } from "./gl_screenwarp.ts";
 import { R_GammaCorrect } from "./gl_gamma.ts";
-import { DynRes_Held, VID_DynResFrame } from "../core/vid_dynres.ts";
+import { DynRes_Held, VID_DynResFrame } from "./vid_dynres.ts";
 import { isXRActive, vid_vsync } from "../platform/vid_state.ts";
 import { r_state } from "./r_state.ts";
 import { R_ReadViewBuffers } from "./gl_viewbuffers.ts";

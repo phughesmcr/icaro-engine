@@ -4,7 +4,7 @@ import { assertEqual } from "./support/assert.js";
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
 const THREE = await import("three");
-const gl_model = await import("../src/core/gl_model.ts");
+const gl_model = await import("../src/core/model/gl_model.ts");
 const gl_mesh = await import("../src/render/gl_mesh.ts");
 const { entity_t } = await import("../src/core/client/client.ts");
 const { COM_AddPack } = await import("../src/core/pak.ts");

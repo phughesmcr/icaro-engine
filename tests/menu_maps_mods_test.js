@@ -12,7 +12,7 @@ const cvar = await import("../src/core/cvar.ts");
 const keys = await import("../src/core/keys.ts");
 const pak = await import("../src/core/pak.ts");
 const host_cmd = await import("../src/core/host_cmd.ts");
-const draw = await import("../src/core/gl_draw.ts");
+const draw = await import("../src/core/client/gl_draw.ts");
 const menu = await import("../src/games/quake/menu.ts");
 import { menu_state } from "../src/games/quake/menu_state.ts";
 import { key_state } from "../src/core/key_state.ts";

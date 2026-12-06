@@ -38,10 +38,10 @@ import {
   PICFLAG_AUTO,
   PICFLAG_BLOCK,
   PICFLAG_NOLOAD,
-} from "../gl_draw.ts";
+} from "./gl_draw.ts";
 import { host_timing } from "../host_state.ts";
 import { COM_LoadFile } from "../pak.ts";
-import * as pf from "../pr_builtins.ts";
+import * as pf from "../progs/pr_builtins.ts";
 import {
   DEF_SAVEGLOBAL,
   ev_float,
@@ -53,14 +53,14 @@ import {
   OFS_PARM5,
   OFS_PARM6,
   OFS_RETURN,
-} from "../pr_comp.ts";
+} from "../progs/pr_comp.ts";
 import {
   ED_FindFunction,
   ED_FindGlobal,
   PR_EnableAutocvars,
   PR_LoadClientProgs,
-} from "../pr_edict.ts";
-import { PR_ExecuteProgram } from "../pr_exec.ts";
+} from "../progs/pr_edict.ts";
+import { PR_ExecuteProgram } from "../progs/pr_exec.ts";
 import {
   EDICT_NUM,
   G_FLOAT,
@@ -72,7 +72,7 @@ import {
   PR_AppendString,
   PR_GetString,
   PR_SetTempString,
-} from "../progs.ts";
+} from "../progs/progs.ts";
 import {
   type builtin_t,
   cl_qcvm,
@@ -80,7 +80,7 @@ import {
   PR_SwitchQCVM,
   qcvm,
   sv_qcvm,
-} from "../progs_state.ts";
+} from "../progs/progs_state.ts";
 import { GAME_COOP } from "../protocol_defs.ts";
 import { SOLID_BSP } from "../server/server.ts";
 import { Q_atof } from "../sz.ts";

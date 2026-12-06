@@ -1,5 +1,5 @@
 // Writes a Quake WAD2 file (web-only tooling; the format is id's wad.h, read
-// by src/core/wad.ts): "WAD2", the lump count and the directory's offset, the
+// by src/core/client/wad.ts): "WAD2", the lump count and the directory's offset, the
 // lumps' bytes, then 32-byte directory entries (file position, size on disk,
 // size, type, compression, 2 pad bytes, 16-byte name).
 //

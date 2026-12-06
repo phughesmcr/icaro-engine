@@ -9,7 +9,7 @@
 import { assertEqual } from "./support/assert.js";
 import { TD_MountBase } from "./support/test_data.js";
 import { host_state } from "../src/core/host_state.ts";
-import { qcvm } from "../src/core/progs_state.ts";
+import { qcvm } from "../src/core/progs/progs_state.ts";
 
 await import("../src/render/gl_rsurf.ts");
 const common = await import("../src/core/common.ts");
@@ -20,18 +20,18 @@ const zone = await import("../src/core/zone.ts");
 await import("../src/core/host.ts");
 const host_cmd = await import("../src/core/host_cmd.ts");
 const { quakeGame } = await import("../src/games/quake/game.ts");
-const pr_edict = await import("../src/core/pr_edict.ts");
-const progs = await import("../src/core/progs.ts");
+const pr_edict = await import("../src/core/progs/pr_edict.ts");
+const progs = await import("../src/core/progs/progs.ts");
 const sv_main = await import("../src/core/server/sv_main.ts");
 await import("../src/core/server/sv_phys.ts");
 const sv_user = await import("../src/core/server/sv_user.ts");
-const gl_model = await import("../src/core/gl_model.ts");
+const gl_model = await import("../src/core/model/gl_model.ts");
 const server = await import("../src/core/server/server.ts");
 const client = await import("../src/core/client/client.ts");
-const net = await import("../src/core/net.ts");
-const { net_state } = await import("../src/core/net_state.ts");
-const net_main = await import("../src/core/net_main.ts");
-const net_loop = await import("../src/core/net_loop.ts");
+const net = await import("../src/core/net/net.ts");
+const { net_state } = await import("../src/core/net/net_state.ts");
+const net_main = await import("../src/core/net/net_main.ts");
+const net_loop = await import("../src/core/net/net_loop.ts");
 const consolejs = await import("../src/core/console.ts");
 
 const printed = [];

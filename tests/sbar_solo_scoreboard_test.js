@@ -12,7 +12,7 @@ const { cl } = await import("../src/core/client/client.ts");
 import { TC_BindClient, TC_StateTest } from "./support/client_bind.js";
 const host = await import("../src/core/host.ts");
 const { Draw_GetVirtualWidth, Draw_GetVirtualHeight } = await import(
-  "../src/core/gl_draw.ts"
+  "../src/core/client/gl_draw.ts"
 );
 const { STAT_MONSTERS, STAT_TOTALMONSTERS, STAT_SECRETS, STAT_TOTALSECRETS } =
   await import("../src/games/quake/quakedef.ts");
@@ -141,7 +141,7 @@ stateTest(
   "Sbar_DrawScrollString clips to the bar and keeps save/restore balanced",
   async () => {
     const { Draw_Init, Draw_SetClipRect, Draw_ResetClipping } = await import(
-      "../src/core/gl_draw.ts"
+      "../src/core/client/gl_draw.ts"
     );
     const calls = [];
     const ctx = {

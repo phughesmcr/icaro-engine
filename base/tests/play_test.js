@@ -17,7 +17,7 @@ import {
 } from "../../src/app/headless_host.ts";
 import { Cbuf_AddText } from "../../src/core/cmd.ts";
 import { Con_SetAgentHook } from "../../src/core/console.ts";
-import { PR_GetString } from "../../src/core/progs.ts";
+import { PR_GetString } from "../../src/core/progs/progs.ts";
 import { FL_ONGROUND, sv, svs } from "../../src/core/server/server.ts";
 import { Base_Build, Base_Progs } from "../gen/build.js";
 import { Base_ReadSources } from "../gen/sources.js";

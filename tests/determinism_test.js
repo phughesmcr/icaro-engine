@@ -19,15 +19,15 @@ import {
 } from "../src/core/host.ts";
 import { Cvar_RegisterVariable } from "../src/core/cvar.ts";
 import { Memory_Init } from "../src/core/zone.ts";
-import { ED_FindFunction, PR_Init } from "../src/core/pr_edict.ts";
-import { PR_ExecuteProgram } from "../src/core/pr_exec.ts";
+import { ED_FindFunction, PR_Init } from "../src/core/progs/pr_edict.ts";
+import { PR_ExecuteProgram } from "../src/core/progs/pr_exec.ts";
 import {
   OFS_PARM0,
   OFS_PARM1,
   OFS_PARM2,
   OFS_PARM3,
-} from "../src/core/pr_comp.ts";
-import { EDICT_TO_PROG } from "../src/core/progs.ts";
+} from "../src/core/progs/pr_comp.ts";
+import { EDICT_TO_PROG } from "../src/core/progs/progs.ts";
 import {
   SV_ClearDatagram,
   SV_Init,
@@ -35,7 +35,7 @@ import {
 } from "../src/core/server/sv_main.ts";
 import { SV_Physics } from "../src/core/server/sv_phys.ts";
 import { FL_MONSTER, sv, svs } from "../src/core/server/server.ts";
-import { Mod_Init, R_InitTextures } from "../src/core/gl_model.ts";
+import { Mod_Init, R_InitTextures } from "../src/core/model/gl_model.ts";
 import {
   Sys_DoubleTime,
   Sys_FloatTime,
@@ -45,7 +45,7 @@ import {
 } from "../src/platform/sys.ts";
 import { GD_DATA_DIR, GD_ID1_DIR, GD_MAPS } from "../gamedata/game_data.ts";
 import { TD_Mount } from "./support/test_data.js";
-import { qcvm } from "../src/core/progs_state.ts";
+import { qcvm } from "../src/core/progs/progs_state.ts";
 import { host_timing } from "../src/core/host_state.ts";
 
 const FRAMES = 300; // 30 seconds of game time at 0.1 s per frame

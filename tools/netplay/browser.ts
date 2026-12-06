@@ -127,7 +127,7 @@ function probe() {
 /** The ?server= lobby the page still waits for a yes to, or null */
 async function unconfirmedLobby() {
   const src = (globalThis as unknown as page_state_t).__icaroDevSrc;
-  const net = await import(src + "core/net_main.ts");
+  const net = await import(src + "core/net/net_main.ts");
   return net.NET_UnconfirmedLobby() as string | null;
 }
 
@@ -136,7 +136,7 @@ async function hostRoom(map: string) {
   const page = globalThis as unknown as page_state_t;
   const src = page.__icaroDevSrc;
   const { svs } = await import(src + "core/server/server.ts");
-  const net = await import(src + "core/net_main.ts");
+  const net = await import(src + "core/net/net_main.ts");
   if (net.NET_CanHostInBrowser() !== true) {
     throw new Error("this page can't host a room");
   }
@@ -220,7 +220,7 @@ async function measure(
   const src = page.__icaroDevSrc;
   const { read } = await import(src + "app/dev/netplay.ts");
   const { cl, cls, SIGNONS } = await import(src + "core/client/client.ts");
-  const { net_counts } = await import(src + "core/net.ts");
+  const { net_counts } = await import(src + "core/net/net.ts");
   const { ca_connected } = await import(src + "core/client_host.ts");
   const { STAT_HEALTH } = await import(src + "core/engine_defs.ts");
 

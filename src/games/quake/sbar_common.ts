@@ -6,7 +6,7 @@
 import {
   Draw_GetVirtualHeight,
   Draw_GetVirtualWidth,
-} from "../../core/gl_draw.ts";
+} from "../../core/client/gl_draw.ts";
 import { URL_SAFE } from "../../platform/trust.ts";
 import {
   HIT_LASER_CANNON_BIT,

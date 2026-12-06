@@ -6,7 +6,7 @@ import { assertEqual } from "./support/assert.js";
 await import("../src/render/gl_rsurf.ts");
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the virtual screen from it
 
-const draw = await import("../src/core/gl_draw.ts");
+const draw = await import("../src/core/client/gl_draw.ts");
 const scr = await import("../src/core/client/gl_screen.ts");
 const sbar_common = await import("../src/games/quake/sbar_common.ts");
 const hud = await import("../src/games/quake/gl_screen_hud.ts");
