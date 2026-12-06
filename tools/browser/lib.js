@@ -601,6 +601,19 @@ export async function loadDemo(page, query, { timeout = 120_000 } = {}) {
   return { backend: await backendOf(page), ms: Date.now() - start, map };
 }
 
+/** Waits until the engine has started and is drawing frames. */
+export async function waitForEngine(page, timeout = 60_000) {
+  await page.waitForFunction(
+    () =>
+      globalThis.icaro !== undefined && globalThis.cls !== undefined &&
+      globalThis.renderer !== undefined,
+    null,
+    { timeout, polling: 100 },
+  );
+  // quake.rc runs on the first frames
+  await waitFrames(page, 30);
+}
+
 export function backendOf(page) {
   return page.evaluate(() =>
     globalThis.renderer.backend.isWebGPUBackend === true ? "webgpu" : "webgl"

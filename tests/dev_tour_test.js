@@ -62,7 +62,7 @@ Deno.test("dev-tour: reads its command line", () => {
       base: "id1",
       game: ["mod"],
       renderer: "webgl",
-      browser: true,
+      backend: "browser",
       tics: 36,
       timeout: 300000,
     },

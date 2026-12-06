@@ -176,6 +176,10 @@ for (const map of maps) {
 }
 
 console.log = realLog;
+if (rows.length === 0) {
+  console.log("nothing built");
+  Deno.exit(0);
+}
 const cols = Object.keys(rows[0]);
 console.log(`grid=${opts.grid} runs=${RUNS} (ms)`);
 console.log(

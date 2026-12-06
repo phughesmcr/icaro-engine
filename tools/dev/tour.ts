@@ -12,13 +12,18 @@
 
 import { join } from "node:path";
 import { parseArgs } from "node:util";
-import { dev_open, type DevLogEntry, type DevSession } from "./session.ts";
+import {
+  dev_open,
+  type DevLogEntry,
+  type DevOpenOptions,
+  type DevSession,
+} from "./session.ts";
 
 export type DevTourOptions = {
   base?: string; // as open's; default "librequake"
   game?: string[];
   maps?: string[]; // default: every map of the content
-  browser?: boolean;
+  backend?: DevOpenOptions["backend"]; // as open's; default "headless"
   renderer?: "webgpu" | "webgl"; // a browser's
   tics?: number; // lockstep tics a map runs, 1/72 s each (default 72)
   timeout?: number; // ms a request may take
@@ -101,7 +106,7 @@ export async function dev_tour(
   const {
     base = "librequake",
     game = [],
-    browser = false,
+    backend = "headless",
     renderer,
     tics = 72,
     timeout,
@@ -110,7 +115,7 @@ export async function dev_tour(
     (base === "librequake" || base === "icaro");
   const open = () =>
     dev_open({
-      backend: browser === true ? "browser" : "headless",
+      backend,
       base,
       ...(game.length === 0 ? {} : { game }),
       ...(renderer === undefined ? {} : { renderer }),
@@ -158,14 +163,14 @@ export async function dev_tour(
     await s.map(map);
     // in a browser a shot waits out the pipeline warm-up and draws the view
     const shot = join(shots, "view.png");
-    if (browser === true) await s.shot(shot);
+    if (backend === "browser") await s.shot(shot);
     into.load_ms = Math.round(performance.now() - from);
     await hooks.each?.(s, map);
     // a full turn in four steps, so more than the spawn's view is drawn
     for (let i = 0; i < 4; i++) {
       const n = Math.floor(tics * (i + 1) / 4) - Math.floor(tics * i / 4);
       await s.step(n, { yaw: 90 });
-      if (browser === true) await s.shot(shot);
+      if (backend === "browser") await s.shot(shot);
     }
   };
 
@@ -219,13 +224,13 @@ export function dev_tour_args(args: string[]): DevTourOptions {
   const options: DevTourOptions = { maps: positionals };
   if (values.base !== undefined) options.base = values.base;
   if (values.game !== undefined) options.game = values.game;
-  if (values.browser === true) options.browser = true;
+  if (values.browser === true) options.backend = "browser";
   if (values.renderer !== undefined) {
     if (values.renderer !== "webgpu" && values.renderer !== "webgl") {
       throw new Error("--renderer is webgpu or webgl");
     }
     options.renderer = values.renderer;
-    options.browser = true;
+    options.backend = "browser";
   }
   const number = (flag: string, value: string) => {
     const n = Number(value);

@@ -47,7 +47,7 @@ import { dirname, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
 import { DataDir_Get } from "../../server/data_dir.ts";
-import { Dev_BrowserOptions, Dev_ContentPaks } from "../dev/browser_backend.js";
+import { Dev_ContentOptions, Dev_RequirePaks } from "../dev/browser_backend.js";
 import { androidInfo, androidThermals, connectAndroid } from "./android.js";
 import {
   allowed404,
@@ -86,10 +86,11 @@ const { values: ARGS } = parseArgs({
   },
 });
 // checked as a developer-tool session checks them
-const { base: BASE, game: GAME } = Dev_BrowserOptions({
-  base: ARGS.base ?? process.env.PERF_BASE,
-  game: ARGS.game ?? process.env.PERF_GAME,
-});
+const { base: BASE, game: GAME } = Dev_ContentOptions(
+  ARGS.base ?? process.env.PERF_BASE,
+  ARGS.game ?? process.env.PERF_GAME,
+  "perf",
+);
 /** LibreQuake itself: the reference content, with the default maps and demo */
 const REFERENCE = BASE === "librequake" && GAME === null;
 // the content whose expected 404s lib.js ALLOWED_404 lists
@@ -906,16 +907,12 @@ const stopServer = await startServer({
   production: MODE === "prod",
   data: REFERENCE ? null : DataDir_Get(),
 });
-// looked for first, so that the launcher never offers to download one
 if (!REFERENCE) {
-  for (const pak of Dev_ContentPaks(BASE, GAME)) {
-    const response = await fetch(`${ORIGIN}/${pak}`, { method: "HEAD" });
-    if (response.ok === false) {
-      stopServer();
-      throw new Error(
-        `the server has no ${pak} (data folder ${DataDir_Get()})`,
-      );
-    }
+  try {
+    await Dev_RequirePaks(ORIGIN, BASE, GAME, "perf");
+  } catch (error) {
+    stopServer();
+    throw error;
   }
 }
 // Uncapped requestAnimationFrame: without these, headless Chromium paces

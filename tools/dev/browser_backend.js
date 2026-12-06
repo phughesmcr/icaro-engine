@@ -20,13 +20,14 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 
 import { DataDir_Get } from "../../server/data_dir.ts";
+import { COM_GameDirIsValid } from "../../src/platform/sys.ts";
 import { Dev_Checkout } from "./checkout.js";
+import { Dev_DecodePng } from "./diff.js";
+import { Dev_SessionOps } from "./session_ops.js";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const SHOT_DIR = join(ROOT, "tools", "dev", "out");
 
-// Highest step in one call: Agent_Step clamps to it, this refuses instead
-const MAX_TICS = 72 * 60;
 const OPEN_TIMEOUT = 90_000;
 const CLOSE_TIMEOUT = 3_000;
 const LOOPBACK_HOSTS = ["127.0.0.1", "localhost", "[::1]"];
@@ -56,6 +57,27 @@ export function Dev_LoopbackOrigin(url) {
 }
 
 /**
+ * A base and game directory as the page's URL takes them: one of BASES, and at
+ * most one directory (a name or a list), null for none. Errors start with who.
+ */
+export function Dev_ContentOptions(base = "librequake", game, who = "open") {
+  if (BASES.includes(base) === false) {
+    throw new Error(
+      who + ": base is one of " + BASES.join(", ") + ", not " +
+        JSON.stringify(base),
+    );
+  }
+  const games = game === undefined ? [] : Array.isArray(game) ? game : [game];
+  if (games.length > 1) {
+    throw new Error(who + ": the browser takes one game directory (?game=)");
+  }
+  if (games.length === 1 && COM_GameDirIsValid(games[0]) === false) {
+    throw new Error(who + ": bad game directory " + JSON.stringify(games[0]));
+  }
+  return { base, game: games.length === 0 ? null : games[0] };
+}
+
+/**
  * session.ts DevOpenOptions checked for the browser: { base, game, renderer,
  * size, ref, checkout }, null where not asked for.
  */
@@ -77,27 +99,11 @@ export function Dev_BrowserOptions(options) {
         Object.keys(unknown).join(", "),
     );
   }
-  if (BASES.includes(base) === false) {
-    throw new Error(
-      "open: base is one of " + BASES.join(", ") + ", not " +
-        JSON.stringify(base),
-    );
-  }
+  const content = Dev_ContentOptions(base, game);
   // the page takes its command line from the URL, which has no room for any
   // more (and gets none for these tools)
   if (Array.isArray(args) === false || args.length > 0) {
     throw new Error("open: the browser backend takes no engine args");
-  }
-  const games = game === undefined ? [] : Array.isArray(game) ? game : [game];
-  if (games.length > 1) {
-    throw new Error("open: the browser takes one game directory (?game=)");
-  }
-  if (
-    games.length === 1 &&
-    (typeof games[0] !== "string" ||
-      /^[A-Za-z0-9_-]{1,32}$/.test(games[0]) === false)
-  ) {
-    throw new Error("open: bad game directory " + JSON.stringify(games[0]));
   }
   if (renderer !== null && RENDERERS.includes(renderer) === false) {
     throw new Error(
@@ -118,8 +124,7 @@ export function Dev_BrowserOptions(options) {
     throw new Error("open: checkout is an absolute path");
   }
   return {
-    base,
-    game: games.length === 0 ? null : games[0],
+    ...content,
     renderer,
     size,
     ref,
@@ -135,6 +140,22 @@ export function Dev_ContentPaks(base, game) {
   const paks = [id1dir + "/pak0.pak"];
   if (game !== null) paks.push(basedir + "/" + game + "/pak0.pak");
   return paks;
+}
+
+/**
+ * Throws unless the server at origin has the content's paks. Looked for before
+ * the page opens, so that the launcher never offers to download one.
+ */
+export async function Dev_RequirePaks(origin, base, game, who = "open") {
+  for (const pak of Dev_ContentPaks(base, game)) {
+    const response = await fetch(origin + "/" + pak, { method: "HEAD" });
+    if (response.ok === false) {
+      throw new Error(
+        who + ": the server has no " + pak + " (data folder " + DataDir_Get() +
+          ")",
+      );
+    }
+  }
 }
 
 /**
@@ -225,56 +246,21 @@ async function flush() {
   for (const error of errors) record("gpu", error);
 }
 
-// Runs in the page, once the game is up: lockstep, the console tap and eval's
-// load
-async function setup(mark) {
-  const con = await import(globalThis.__icaroDevSrc + "core/console.ts");
-  const agent = await import(globalThis.__icaroDevSrc + "games/quake/agent.ts");
-  let partial = "";
-  let lines = [];
-  // The console has one hook. Every line goes to the log (as a console.debug
-  // the backend knows) and on to the agent's events.
-  const tap = (text) => {
-    agent.Agent_ConsoleHook(text);
-    partial += agent.Agent_CleanText(text);
-    const end = partial.lastIndexOf("\n");
-    if (end < 0) return;
-    for (const line of partial.slice(0, end).split("\n")) {
-      if (line.trim() === "") continue;
-      lines.push(line.trimEnd());
-      console.debug(mark + line);
-    }
-    partial = partial.slice(end + 1);
-  };
-  globalThis.__icaroDev = {
-    // again before each op: Agent_Detach and Agent_Attach take the hook
-    hook: () => con.Con_SetAgentHook(tap),
-    take: () => {
-      const taken = lines;
-      lines = [];
-      return taken.join("\n");
-    },
-    load: (path) => {
-      if (/^[a-z][a-z0-9+.-]*:/i.test(path) === true) {
-        throw new Error(
-          "load takes a path in the repository, not a URL: " + path,
-        );
-      }
-      // "//host/x" and "\\host\x" would be another origin. The checkout's
-      // files are where the page loads its own modules from (lib.devSrcUrl).
-      const repo = globalThis.__icaroDevSrc.slice(0, -"src/".length);
-      const url = new URL(
-        repo + path.replace(/^[\\/]+/, ""),
-        globalThis.location.origin + "/",
+// Once the game is up: the session's operations, in the page (session_ops.js),
+// and lockstep. The console's lines come back as console.debug lines the
+// backend knows.
+async function setup() {
+  await page.evaluate(
+    `(async (mark) => {
+      const src = new URL(globalThis.__icaroDevSrc, location.origin).href;
+      await (${Dev_SessionOps})(
+        src,
+        src.slice(0, -"src/".length),
+        (line) => console.debug(mark + line),
       );
-      if (url.origin !== globalThis.location.origin) {
-        throw new Error("load: " + path + " is outside the repository");
-      }
-      return import(url.href);
-    },
-  };
-  agent.Agent_Attach("lockstep");
-  globalThis.__icaroDev.hook();
+      globalThis.__icaroDev.attach();
+    })(${JSON.stringify(CONSOLE_MARK)})`,
+  );
 }
 
 async function open(options, dir) {
@@ -306,17 +292,8 @@ async function open(options, dir) {
     started: (stop) => stop_server = stop,
   });
 
-  // looked for first, so that the launcher never offers to download one
+  await Dev_RequirePaks(lib.ORIGIN, opts.base, opts.game);
   const paks = Dev_ContentPaks(opts.base, opts.game);
-  for (const pak of paks) {
-    const response = await fetch(lib.ORIGIN + "/" + pak, { method: "HEAD" });
-    if (response.ok === false) {
-      throw new Error(
-        "open: the server has no " + pak + " (data folder " + DataDir_Get() +
-          ")",
-      );
-    }
-  }
 
   browser = await lib.launchBrowser({
     headless: process.env.HEADED !== "1",
@@ -349,15 +326,7 @@ async function open(options, dir) {
     if (new URL(page.url()).origin !== lib.ORIGIN) {
       throw new Error("open: the server sent the page to " + page.url());
     }
-    await page.waitForFunction(
-      () =>
-        globalThis.icaro !== undefined && globalThis.cls !== undefined &&
-        globalThis.renderer !== undefined,
-      null,
-      { timeout: OPEN_TIMEOUT, polling: 100 },
-    );
-    // quake.rc runs on the first frames
-    await lib.waitFrames(page, 30);
+    await lib.waitForEngine(page, OPEN_TIMEOUT);
   })();
   await Promise.race([ready, fatal]);
 
@@ -383,39 +352,18 @@ async function open(options, dir) {
     }
   }
 
-  await page.evaluate(setup, CONSOLE_MARK);
+  await setup();
 }
 
 // OPS
 
 async function map(name) {
-  if (typeof name !== "string" || /^[^"\s;]+$/.test(name) === false) {
-    throw new Error("map: bad map name " + JSON.stringify(name));
-  }
   await flush();
   const from = log.length;
-  const state = await page.evaluate(async (name) => {
-    const pak = await import(globalThis.__icaroDevSrc + "core/pak.ts");
-    // checked before the running game ends
-    if (await pak.COM_EnsureFile("maps/" + name + ".bsp") !== true) {
-      return "missing";
-    }
-    const cmd = await import(globalThis.__icaroDevSrc + "core/cmd.ts");
-    // so that the level counts as loaded only once the new one is
-    cmd.Cmd_ExecuteString("disconnect", cmd.src_command);
-    await globalThis.icaro.cmd("map " + name);
-    const { sv } = await import(
-      globalThis.__icaroDevSrc + "core/server/server.ts"
-    );
-    const client = await import(
-      globalThis.__icaroDevSrc + "core/client/client.ts"
-    );
-    return sv.active === true &&
-        sv.name.toLowerCase() === name.toLowerCase() &&
-        client.cls.signon === client.SIGNONS ?
-      "ok" :
-      "failed";
-  }, name);
+  const state = await page.evaluate(
+    (name) => globalThis.__icaroDev.map(name),
+    name,
+  );
   if (state === "missing") throw new Error('map: no map "' + name + '"');
   if (state !== "ok") {
     await flush();
@@ -426,38 +374,19 @@ async function map(name) {
   }
 }
 
-// dev and eval answer with the JSON of their result, made in the page, so that
-// both backends turn values into JSON alike
 async function dev([module, fn, ...rest]) {
-  if (typeof module !== "string" || /^[a-z0-9_]+$/.test(module) !== true) {
-    throw new Error("dev: bad module name " + JSON.stringify(module));
-  }
-  const json = await page.evaluate(async ({ module, fn, rest }) => {
-    const mod = await import(
-      globalThis.__icaroDevSrc + "app/dev/" + module + ".ts"
-    );
-    if (
-      typeof fn !== "string" || Object.hasOwn(mod, fn) === false ||
-      typeof mod[fn] !== "function"
-    ) {
-      throw new Error(
-        "dev: " + module + " exports no function " + JSON.stringify(fn),
-      );
-    }
-    return JSON.stringify(await mod[fn](...rest)) ?? "null";
-  }, { module, fn, rest });
+  const json = await page.evaluate(
+    ({ module, fn, rest }) => globalThis.__icaroDev.dev(module, fn, rest),
+    { module, fn, rest },
+  );
   return JSON.parse(json);
 }
 
 async function evaluate([source, ...rest]) {
-  const json = await page.evaluate(async ({ source, rest }) => {
-    const guard = await import(globalThis.__icaroDevSrc + "app/dev/guard.ts");
-    guard.Dev_CheckWrite("eval");
-    const fn = (0, eval)("(" + source + "\n)");
-    if (typeof fn !== "function") throw new Error("eval takes a function");
-    const result = await fn(globalThis.__icaroDev.load, ...rest);
-    return JSON.stringify(result) ?? "null";
-  }, { source, rest: rest.slice(0, 1) });
+  const json = await page.evaluate(
+    ({ source, rest }) => globalThis.__icaroDev.eval(source, rest),
+    { source, rest: rest.slice(0, 1) },
+  );
   return JSON.parse(json);
 }
 
@@ -495,28 +424,19 @@ async function shot(file) {
 // Mean luminance (0 to 255, Rec. 709 weights) of a picture shot wrote
 async function stats(file) {
   const png = await readFile(Dev_ShotPath(file));
-  return await page.evaluate(async (base64) => {
-    const blob = await (await fetch("data:image/png;base64," + base64)).blob();
-    const image = await createImageBitmap(blob);
-    const canvas = new OffscreenCanvas(image.width, image.height);
-    const context = canvas.getContext("2d");
-    context.drawImage(image, 0, 0);
-    const { data } = context.getImageData(0, 0, image.width, image.height);
-    let sum = 0;
-    for (let i = 0; i < data.length; i += 4) {
-      sum += 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
-    }
-    return {
-      width: image.width,
-      height: image.height,
-      luminance: sum / (data.length / 4),
-    };
-  }, png.toString("base64"));
+  const { width, height, rgb } = await Dev_DecodePng(png);
+  let sum = 0;
+  for (let i = 0; i < rgb.length; i += 3) {
+    sum += 0.2126 * rgb[i] + 0.7152 * rgb[i + 1] + 0.0722 * rgb[i + 2];
+  }
+  return { width, height, luminance: sum / (width * height) };
 }
 
 async function run(op, args, dir) {
   if (op === "open") return await open(args[0] ?? {}, dir);
   if (page === null) throw new Error(op + ": open the session first");
+  // reads the file, so it outlives a reloaded page
+  if (op === "stats") return await stats(args[0]);
   const alive = await page.evaluate(() => {
     globalThis.__icaroDev?.hook();
     return globalThis.__icaroDev !== undefined;
@@ -529,29 +449,21 @@ async function run(op, args, dir) {
     case "map":
       return await map(args[0]);
     case "cmd":
-      return await page.evaluate(async (text) => {
-        globalThis.__icaroDev.take();
-        await globalThis.icaro.cmd(text);
-        return globalThis.__icaroDev.take();
-      }, args[0]);
-    case "step": {
-      const tics = args[0];
-      if (Number.isInteger(tics) === false || tics < 0 || tics > MAX_TICS) {
-        throw new Error("step: tics is a whole number from 0 to " + MAX_TICS);
-      }
       return await page.evaluate(
-        ({ action, tics }) => globalThis.icaro.step(action, tics),
-        { action: args[1] ?? {}, tics },
+        (text) => globalThis.__icaroDev.cmd(text),
+        args[0],
       );
-    }
+    case "step":
+      return await page.evaluate(
+        ({ action, tics }) => globalThis.__icaroDev.step(action, tics),
+        { action: args[1] ?? {}, tics: args[0] },
+      );
     case "dev":
       return await dev(args);
     case "eval":
       return await evaluate(args);
     case "shot":
       return await shot(args[0]);
-    case "stats":
-      return await stats(args[0]);
     case "mark":
       await flush();
       return log.length;

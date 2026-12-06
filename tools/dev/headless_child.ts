@@ -11,9 +11,7 @@ import { Console } from "node:console";
 import { Writable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { dev_lines, type DevLogEntry, type DevRequest } from "./session.ts";
-
-// Highest step in one call: Agent_Step clamps to it, this refuses instead
-const MAX_TICS = 72 * 60;
+import { Dev_SessionOps } from "./session_ops.js";
 
 const log: DevLogEntry[] = [];
 const encoder = new TextEncoder();
@@ -66,30 +64,19 @@ globalThis.addEventListener("error", (e) => {
 
 const ROOT = new URL("../../", import.meta.url);
 
-/** eval's load: an engine module by its path from the repository root */
-function load(path: string) {
-  if (/^[a-z][a-z0-9+.-]*:/i.test(path) === true) {
-    throw new Error("load takes a path in the repository, not a URL: " + path);
-  }
-  const url = new URL(path.replace(/^\/+/, ""), ROOT);
-  if (url.href.startsWith(ROOT.href) === false) {
-    throw new Error("load: " + path + " is outside the repository");
-  }
-  return import(url.href);
-}
-
-type Engine = {
-  agent: typeof import("../../src/games/quake/agent.ts");
-  client: typeof import("../../src/core/client/client.ts");
-  cmd: typeof import("../../src/core/cmd.ts");
-  console: typeof import("../../src/core/console.ts");
-  guard: typeof import("../../src/app/dev/guard.ts");
-  pak: typeof import("../../src/core/pak.ts");
-  server: typeof import("../../src/core/server/server.ts");
-  tap: (text: string) => void;
+// session_ops.js's, as globalThis.__icaroDev once it has run
+type Ops = {
+  hook(): void;
+  attach(): void;
+  map(name: unknown): Promise<"ok" | "missing" | "failed">;
+  cmd(text: unknown): Promise<string>;
+  step(action: unknown, tics: unknown): Promise<unknown>;
+  dev(module: unknown, fn: unknown, rest: unknown[]): Promise<string>;
+  eval(source: unknown, rest: unknown[]): Promise<string>;
 };
+const ops = () => (globalThis as unknown as { __icaroDev: Ops }).__icaroDev;
 
-let engine: Engine | null = null;
+let opened = false;
 
 // The base pak, built from this checkout's base/ into the session's folder, so
 // base: "icaro" needs no task run first and shows the sources as they are
@@ -166,26 +153,15 @@ async function headless_options(options: Record<string, unknown>, dir: string) {
 }
 
 async function open(options: Record<string, unknown>, dir: string) {
-  if (engine !== null) throw new Error("open: the engine is already running");
+  if (opened === true) throw new Error("open: the engine is already running");
 
   const opts = await headless_options(options, dir);
-  const con = await import("../../src/core/console.ts");
-  const agent = await import("../../src/games/quake/agent.ts");
+  await Dev_SessionOps(
+    new URL("src/", ROOT).href,
+    ROOT.href,
+    (line: string) => record("console", line),
+  );
   const headless = await import("../../server/headless_host.ts");
-
-  // The console has one hook. Every line goes to the log, and on to the
-  // agent's events once it is attached.
-  let partial = "";
-  let attached = false;
-  const tap = (text: string) => {
-    if (attached === true) agent.Agent_ConsoleHook(text);
-    partial += agent.Agent_CleanText(text);
-    const end = partial.lastIndexOf("\n");
-    if (end < 0) return;
-    record("console", partial.slice(0, end));
-    partial = partial.slice(end + 1);
-  };
-  con.Con_SetAgentHook(tap);
 
   await headless.headless_init(opts);
   // quake.rc runs on the first frames
@@ -193,41 +169,18 @@ async function open(options: Record<string, unknown>, dir: string) {
     headless.headless_frame();
     await new Promise((resolve) => setTimeout(resolve, 0));
   }
-  agent.Agent_Attach("lockstep");
-  attached = true;
-  con.Con_SetAgentHook(tap);
+  ops().attach();
 
-  engine = {
-    agent,
-    client: await import("../../src/core/client/client.ts"),
-    cmd: await import("../../src/core/cmd.ts"),
-    console: con,
-    guard: await import("../../src/app/dev/guard.ts"),
-    pak: await import("../../src/core/pak.ts"),
-    server: await import("../../src/core/server/server.ts"),
-    tap,
-  };
+  opened = true;
 }
 
 // OPS
 
-async function map(e: Engine, name: unknown) {
-  if (typeof name !== "string" || /^[^"\s;]+$/.test(name) === false) {
-    throw new Error("map: bad map name " + JSON.stringify(name));
-  }
-  // checked before the running game ends
-  if (await e.pak.COM_EnsureFile("maps/" + name + ".bsp") !== true) {
-    throw new Error('map: no map "' + name + '"');
-  }
+async function map(name: unknown) {
   const from = log.length;
-  // so that the level counts as loaded only once the new one is
-  e.cmd.Cmd_ExecuteString("disconnect", e.cmd.src_command);
-  await e.agent.Agent_Command("map " + name);
-  const { sv } = e.server;
-  if (
-    sv.active !== true || sv.name.toLowerCase() !== name.toLowerCase() ||
-    e.client.cls.signon !== e.client.SIGNONS
-  ) {
+  const state = await ops().map(name);
+  if (state === "missing") throw new Error('map: no map "' + name + '"');
+  if (state !== "ok") {
     throw new Error(
       'map: "' + name + '" did not start\n' +
         log.slice(from).map((entry) => entry.text).join("\n"),
@@ -243,56 +196,20 @@ async function run(
   if (op === "open") {
     return await open((args[0] ?? {}) as Record<string, unknown>, dir);
   }
-  const e = engine;
-  if (e === null) throw new Error(op + ": open the session first");
-  // again each time: Agent_Detach and Agent_Attach take the hook
-  e.console.Con_SetAgentHook(e.tap);
+  if (opened === false) throw new Error(op + ": open the session first");
+  ops().hook();
 
   switch (op) {
     case "map":
-      return await map(e, args[0]);
-    case "cmd": {
-      const from = log.length;
-      await e.agent.Agent_Command(args[0]);
-      return log.slice(from).filter((entry) => entry.kind === "console")
-        .map((entry) => entry.text).join("\n");
-    }
-    case "step": {
-      const tics = args[0] as number;
-      if (Number.isInteger(tics) === false || tics < 0 || tics > MAX_TICS) {
-        throw new Error("step: tics is a whole number from 0 to " + MAX_TICS);
-      }
-      return await e.agent.Agent_Step(
-        (args[1] ?? {}) as Record<string, unknown>,
-        tics,
-      );
-    }
-    case "dev": {
-      const [module, fn, ...rest] = args;
-      if (typeof module !== "string" || /^[a-z0-9_]+$/.test(module) !== true) {
-        throw new Error("dev: bad module name " + JSON.stringify(module));
-      }
-      const mod = await import(
-        new URL("src/app/dev/" + module + ".ts", ROOT).href
-      );
-      if (
-        typeof fn !== "string" || Object.hasOwn(mod, fn) === false ||
-        typeof mod[fn] !== "function"
-      ) {
-        throw new Error(
-          "dev: " + module + " exports no function " + JSON.stringify(fn),
-        );
-      }
-      return await mod[fn](...rest);
-    }
-    case "eval": {
-      e.guard.Dev_CheckWrite("eval");
-      const fn = (0, eval)("(" + args[0] + "\n)");
-      if (typeof fn !== "function") {
-        throw new Error("eval takes a function");
-      }
-      return await fn(load, args[1]);
-    }
+      return await map(args[0]);
+    case "cmd":
+      return await ops().cmd(args[0]);
+    case "step":
+      return await ops().step(args[1] ?? {}, args[0]);
+    case "dev":
+      return JSON.parse(await ops().dev(args[0], args[1], args.slice(2)));
+    case "eval":
+      return JSON.parse(await ops().eval(args[0], args.slice(1, 2)));
     case "mark":
       return log.length;
     case "log":
