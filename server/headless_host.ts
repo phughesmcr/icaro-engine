@@ -124,6 +124,7 @@ import {
 import {
   GD_BASE_PAK,
   GD_DATA_DIR,
+  GD_GameBaseDirectory,
   GD_PAK_PATH,
   GD_PAK_SEQUENCE,
 } from "./game_data.ts";
@@ -188,19 +189,6 @@ function _registerWebSocket() {
 /** A directory path without its trailing slash */
 function _trimSlash(dir: string): string {
   return dir.length > 1 && dir.endsWith("/") ? dir.slice(0, -1) : dir;
-}
-
-/**
- * game_server.ts gameBaseDirectory: the pak's directory, or its parent when
- * that directory is named id1 (common.c's basedir).
- */
-function _gameBaseDirectory(pak: string): string {
-  const dir = pak.lastIndexOf("/") >= 0 ?
-    pak.slice(0, pak.lastIndexOf("/")) :
-    ".";
-  const name = dir.slice(dir.lastIndexOf("/") + 1);
-  if (name.toLowerCase() !== "id1") return dir;
-  return dir.lastIndexOf("/") >= 0 ? dir.slice(0, dir.lastIndexOf("/")) : ".";
 }
 
 function noop() {}
@@ -361,7 +349,7 @@ export function headless_search_paths(opts: HeadlessOptions = {}) {
     opts.pak_sequence :
     (base !== null || (opts.pak === undefined && GD_PAK_SEQUENCE));
   const argv = ["quake", ...(opts.argv !== undefined ? opts.argv : [])];
-  const basedir = base !== null ? base : _gameBaseDirectory(pak);
+  const basedir = base !== null ? base : GD_GameBaseDirectory(pak);
 
   // common.c COM_InitFilesystem: rogue, hipnotic, quoth, then each -game
   for (let i = 1; i < argv.length; i++) {

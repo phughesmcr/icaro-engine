@@ -4,7 +4,6 @@ import { com_args_state } from "../src/core/com_args_state.ts";
 // and the game directories they add (common.c COM_InitFilesystem).
 
 const {
-  configIsRogue,
   createConfig,
   gameArgv,
   Room_RegisterRuleCvars,
@@ -14,6 +13,8 @@ const {
   wsTrustConfig,
 } = await import("../server/game_server.ts");
 const common = await import("../src/core/common.ts");
+const { Room_IsRogue } = await import("../server/room_config.ts");
+const { GD_GameBaseDirectory } = await import("../server/game_data.ts");
 
 // The directories Host_Init_Server mounts for args, after id1
 function dirsFor(pakPath, args) {
@@ -158,7 +159,11 @@ Deno.test("-game rogue widens teamplay to Rogue's modes", () => {
     ["-game", "Rogue", "-teamplay", "5"],
     createConfig(),
   );
-  assertEqual(configIsRogue(config), true, "-game Rogue is Rogue");
+  assertEqual(
+    Room_IsRogue(config.gameFlags, config.gameDir),
+    true,
+    "-game Rogue is Rogue",
+  );
   assertEqual(config.gameOptions.teamplay, 5, "teamplay 5 kept");
   // the lobby passes the game options before -game
   assertEqual(
@@ -470,4 +475,12 @@ Deno.test("-ticrate takes a server frame period from 1 to 100 ms", () => {
   assertEqual(ticrate("-ticrate", "0"), null, "zero");
   assertEqual(ticrate("-ticrate", "1"), null, "a second");
   assertEqual(ticrate("-ticrate", "fast"), null, "not a number");
+});
+
+Deno.test("the basedir is the pak's directory, or its parent when that is id1", () => {
+  assertEqual(GD_GameBaseDirectory("data/pak0.pak"), "data", "plain");
+  assertEqual(GD_GameBaseDirectory("q/ID1/pak0.pak"), "q", "id1, any case");
+  assertEqual(GD_GameBaseDirectory("C:\\q\\id1\\pak0.pak"), "C:\\q", "Windows");
+  assertEqual(GD_GameBaseDirectory("pak0.pak"), ".", "no directory");
+  assertEqual(GD_GameBaseDirectory("id1/pak0.pak"), ".", "bare id1");
 });

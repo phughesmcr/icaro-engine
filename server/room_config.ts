@@ -72,6 +72,18 @@ export const GAME_OPTION_RANGES: Readonly<
 };
 
 /**
+ * Whether a room runs Rogue (Dissolution of Eternity): -rogue, or -game rogue,
+ * in any case. Rogue widens teamplay's range (GAME_OPTION_RANGES).
+ */
+export function Room_IsRogue(
+  gameFlags: readonly string[],
+  gameDir: string | null,
+): boolean {
+  return gameFlags.includes("-rogue") ||
+    (gameDir !== null && gameDir.toLowerCase() === "rogue");
+}
+
+/**
  * Whitelist and clamp a client's requested game options. Only the known
  * fields are read, only finite numbers are accepted (truncated to integers
  * and clamped to the menu's range); anything else is dropped so the room
