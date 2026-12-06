@@ -16,6 +16,7 @@ that points its `/mp/lobby` here lists only rooms hosted in browsers.
   the game page is the client Worker's (`../client/`).
 - `src/worker.js`: routes `<prefix>/lobby` to the Durable Object and upgrades
   the WebSocket. Workers-only code.
+- `src/turn_budget.js`: the TURN spending cutoff (see TURN).
 - `src/gate.js`: the checks before the Durable Object (path, upgrade, Origin,
   connection rate; see Abuse limits). `tests/cloudflare_lobby_gate_test.js`
   covers it.
@@ -63,8 +64,8 @@ cd cloudflare/lobby && npx wrangler secret put TURN_KEY_API_TOKEN
 
 The lobby mints credentials only for a client that has just hosted a room or
 joined one, for a live host's refresh, and for a joiner's renewal
-(`LOBBY_RENEW`), within the lobby's rate limits. They last 1 hour
-(`TURN_TTL_SECONDS` shortens that; a longer value is cut to 1 hour). Anyone
+(`LOBBY_RENEW`), within the lobby's rate limits. They last 10 minutes
+here (`TURN_TTL_SECONDS` in `wrangler.jsonc`; unset or longer means 1 hour). Anyone
 holding them can relay through the account until they expire, and Cloudflare
 drops a relay soon after they do. So a joiner renews its own halfway through and
 restarts ICE onto them (`docs/design/browser-hosted-rooms.md`, "NAT
@@ -74,6 +75,34 @@ a quarter of the TTL has passed its next heartbeat brings fresh ones
 restarts; a failed refresh keeps the old ones and tries again a minute later.
 Each refresh and renewal counts toward `LOBBY_TURN_LIMIT`, and a renewal toward
 the join limit too. If minting fails at host or join time, clients get STUN only.
+
+### Spending cutoff
+
+TURN is billed past 1,000 GB a month, so the lobby mints credentials only while
+the account's TURN egress over the last 31 days (every key, whatever the billing
+period) is known to be under 500 GB (`TURN_CAP_GB` changes that; `0` turns TURN
+off). It reads it from Cloudflare's GraphQL Analytics API
+(`src/turn_budget.js`), at most every 5 minutes while the object stays in
+memory. It needs the account id and an API token with only **Account
+Analytics: Read**:
+
+```bash
+cd cloudflare/lobby && wrangler secret put TURN_ANALYTICS_ACCOUNT_ID
+```
+
+```bash
+cd cloudflare/lobby && wrangler secret put TURN_ANALYTICS_API_TOKEN
+```
+
+Without both, or when a check fails, there is no TURN: clients get STUN only.
+`wrangler tail` shows each check (`TURN usage: …` or `TURN off: …`).
+
+The cutoff isn't a billing guarantee. Credentials already handed out keep
+relaying until they expire (10 minutes), each at up to 50-100 Mbps (about 7.5 GB
+in that time), so about 66 flat out would use up the other half of the
+allowance. Cloudflare also says
+its analytics aren't the measure it bills by, and the allowance is shared with
+Realtime SFU, which this doesn't count.
 
 Deploy the client before, or with, the Worker: an older client doesn't renew, so
 its relayed connections would drop after about an hour.
