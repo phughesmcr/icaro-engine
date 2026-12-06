@@ -3,7 +3,12 @@
 // steps 7-8, G1/G2/G5). Imports nothing from the renderer or game layer so both
 // core and dedicated servers can import it without pulling in Three.js or gl_*.
 
-import type { aliashdr_t, mleaf_t, mnode_t, model_t } from "./mod_types.ts";
+import type {
+  aliashdr_t,
+  mleaf_t,
+  mnode_t,
+  model_t,
+} from "./model/mod_types.ts";
 import type {
   DebugEdict,
   DebugServerView,

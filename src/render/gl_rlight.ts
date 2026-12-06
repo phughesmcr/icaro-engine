@@ -3,7 +3,7 @@
 // interpolation and flat lightstyles.
 
 import * as THREE from "three";
-import { SURF_DRAWTILED } from "../core/mod_types.ts";
+import { SURF_DRAWTILED } from "../core/model/mod_types.ts";
 import {
   DotProduct,
   Length,
@@ -28,7 +28,7 @@ import type {
   mnode_t,
   model_t,
   msurface_t,
-} from "../core/mod_types.ts";
+} from "../core/model/mod_types.ts";
 import type {
   LightStyle,
   RenderFrame,

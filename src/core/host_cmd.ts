@@ -56,8 +56,8 @@ import {
   EDICT_TO_PROG,
   NUM_FOR_EDICT,
   PR_GetString,
-} from "./progs.ts";
-import { PR_ExecuteProgram } from "./pr_exec.ts";
+} from "./progs/progs.ts";
+import { PR_ExecuteProgram } from "./progs/pr_exec.ts";
 import {
   ED_NewString,
   ED_ParseEdict,
@@ -65,7 +65,7 @@ import {
   ED_Write,
   ED_WriteGlobals,
   nomonsters,
-} from "./pr_edict.ts";
+} from "./progs/pr_edict.ts";
 import {
   Cvar_FindVar,
   Cvar_RegisterVariable,
@@ -75,7 +75,7 @@ import {
   Cvar_VariableString,
   Cvar_VariableValue,
 } from "./cvar.ts";
-import { net_state } from "./net_state.ts";
+import { net_state } from "./net/net_state.ts";
 import {
   Cbuf_AddText,
   Cbuf_Execute,
@@ -119,12 +119,12 @@ import {
   SIGNONS,
 } from "./client_host.ts";
 import { key_game, Key_ModalActive, MAXCMDLINE } from "./keys.ts";
-import { hostname } from "./net_main.ts";
-import { NET_DiagChoke, NET_DiagLoss } from "./net_diag.ts";
+import { hostname } from "./net/net_main.ts";
+import { NET_DiagChoke, NET_DiagLoss } from "./net/net_diag.ts";
 import { SV_LinkEdict } from "./server/world.ts";
 import { SV_BroadcastPrintf, SV_ClientPrintf } from "./server/sv_send.ts";
 import { server_context } from "./server_context.ts";
-import { Loop_IsServerSocket } from "./net_loop.ts";
+import { Loop_IsServerSocket } from "./net/net_loop.ts";
 import {
   COM_EnsureFile,
   COM_FindFile,
@@ -136,10 +136,10 @@ import {
 } from "./pak.ts";
 import { COM_GameDirArgs } from "./com_args.ts";
 import { com_args_state } from "./com_args_state.ts";
-import { mod_alias, type model_t } from "./mod_types.ts";
-import { Mod_Extradata, Mod_ForName, Mod_Print } from "./model.ts";
+import { mod_alias, type model_t } from "./model/mod_types.ts";
+import { Mod_Extradata, Mod_ForName, Mod_Print } from "./model/model.ts";
 import { host_state } from "./host_state.ts";
-import { qcvm } from "./progs_state.ts";
+import { qcvm } from "./progs/progs_state.ts";
 import { cmd_state } from "./cmd_state.ts";
 import { key_state } from "./key_state.ts";
 import { parse_state } from "./parse_state.ts";

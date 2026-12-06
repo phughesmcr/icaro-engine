@@ -12,7 +12,7 @@ const con = await import("../src/core/console.ts");
 const { COM_AddPack } = await import("../src/core/pak.ts");
 globalThis.window = { devicePixelRatio: 1 };
 const scr = await import("../src/core/client/gl_screen.ts");
-const draw = await import("../src/core/gl_draw.ts");
+const draw = await import("../src/core/client/gl_draw.ts");
 cmd.Cbuf_Init();
 cmd.Cmd_Init();
 keys.Key_Init();

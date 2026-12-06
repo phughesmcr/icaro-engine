@@ -16,7 +16,7 @@ const { r_refdef } = await import("../src/core/render.ts");
 const { SCR_Init } = await import("../src/core/client/gl_screen.ts");
 const { r_waterwarp } = await import("../src/render/glquake.ts");
 const { Cvar_FindVar } = await import("../src/core/cvar.ts");
-const gl_model = await import("../src/core/gl_model.ts");
+const gl_model = await import("../src/core/model/gl_model.ts");
 const { COM_AddPack } = await import("../src/core/pak.ts");
 
 function floatBits(f) {

@@ -10,13 +10,13 @@ await import("../src/render/gl_rsurf.ts");
 
 const { watchConnectFailure } = await import("./support/net_failure.js");
 const rtc = await import("../src/platform/browser/net_webrtc.ts");
-const netMain = await import("../src/core/net_main.ts");
+const netMain = await import("../src/core/net/net_main.ts");
 const { NET_RegisterBrowserTransports } = await import(
   "../src/app/net_browser.ts"
 );
 NET_RegisterBrowserTransports();
-const net = await import("../src/core/net.ts");
-const { net_state } = await import("../src/core/net_state.ts");
+const net = await import("../src/core/net/net.ts");
+const { net_state } = await import("../src/core/net/net_state.ts");
 const { svs } = await import("../src/core/server/server.ts");
 const { svc_disconnect, clc_disconnect } = await import(
   "../src/games/quake/protocol.ts"

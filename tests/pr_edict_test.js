@@ -15,14 +15,14 @@ import {
   PR_GlobalString,
   PR_GlobalStringNoContents,
   PR_LoadProgs,
-} from "../src/core/pr_edict.ts";
+} from "../src/core/progs/pr_edict.ts";
 import {
   EDICT_NUM,
   NUM_FOR_EDICT,
   PR_GetString,
   PR_SetStringsData,
-} from "../src/core/progs.ts";
-import * as pr from "../src/core/progs.ts";
+} from "../src/core/progs/progs.ts";
+import * as pr from "../src/core/progs/progs.ts";
 import { server_context } from "../src/core/server_context.ts";
 import {
   ddef_t,
@@ -32,8 +32,8 @@ import {
   ev_float,
   ev_function,
   ev_vector,
-} from "../src/core/pr_comp.ts";
-import { qcvm } from "../src/core/progs_state.ts";
+} from "../src/core/progs/pr_comp.ts";
+import { qcvm } from "../src/core/progs/progs_state.ts";
 import { ClearLink, InsertLinkBefore, link_t } from "../src/core/common.ts";
 import * as common from "../src/core/common.ts";
 import "../src/core/server/sv_phys.ts";

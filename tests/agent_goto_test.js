@@ -13,8 +13,8 @@ import {
   Agent_Use,
   GOTO_DEFAULT_TICS,
   GOTO_MAX_TICS,
-} from "../src/games/quake/agent.ts";
-import { NAV_NODE_EXIT } from "../src/games/quake/nav.ts";
+} from "../src/games/quake/agent/agent.ts";
+import { NAV_NODE_EXIT } from "../src/games/quake/agent/nav.ts";
 import { sv } from "../src/core/server/server.ts";
 import { SV_LinkEdict } from "../src/core/server/world.ts";
 import { GD_MAPS } from "../gamedata/game_data.ts";

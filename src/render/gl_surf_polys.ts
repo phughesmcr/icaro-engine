@@ -5,7 +5,7 @@
 
 import * as THREE from "three";
 import { MAXLIGHTMAPS, VERTEXSIZE } from "./glquake.ts";
-import { glpoly_t, type msurface_t } from "../core/mod_types.ts";
+import { glpoly_t, type msurface_t } from "../core/model/mod_types.ts";
 import type { Vec3Read } from "../core/mathlib.ts";
 
 // DrawGLPoly

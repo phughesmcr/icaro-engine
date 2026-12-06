@@ -46,7 +46,7 @@ changes their HUD, their message stream or the bench checksums.
 
 ## A second progs beside the server's
 
-`src/core/progs_state.ts` holds a VM in one `qcvm_t`, modelled on Ironwail's.
+`src/core/progs/progs_state.ts` holds a VM in one `qcvm_t`, modelled on Ironwail's.
 Icaro follows Ironwail: two `qcvm_t` objects (`sv_qcvm`, `cl_qcvm`) and a
 switch.
 
@@ -212,7 +212,7 @@ Ironwail's whole client table (`pr_cmds.c`):
   `getstats` 332, `getplayerkeyvalue` 348, `getplayerkeyfloat` (bound by name),
   `registercommand` 352.
 - Shared with the server: the math, string, cvar, token and `sprintf` builtins
-  Ironwail registers for both VMs. Icaro has them in `src/core/pr_builtins.ts`,
+  Ironwail registers for both VMs. Icaro has them in `src/core/progs/pr_builtins.ts`,
   for both tables to use.
 - Everything else, the world and entity builtins included, is `PF_Fixme`.
 

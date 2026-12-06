@@ -38,7 +38,7 @@ import {
   SURF_PLANEBACK,
   SURF_UNDERWATER,
   type texture_t,
-} from "../core/mod_types.ts";
+} from "../core/model/mod_types.ts";
 import { r_bound } from "../core/r_bind.ts";
 import type { Vec3Read } from "../core/mathlib.ts";
 import {

@@ -28,7 +28,7 @@ import {
   NET_DiagGraph,
   NET_DiagLoss,
   NET_TIMINGS,
-} from "../net_diag.ts";
+} from "../net/net_diag.ts";
 
 import {
   Draw_BeginFrame,
@@ -47,7 +47,7 @@ import {
   GL_Set2D,
   type qpic_t,
   scr_conalpha,
-} from "../gl_draw.ts";
+} from "./gl_draw.ts";
 import {
   Cvar_RegisterVariable,
   Cvar_Set,
@@ -76,7 +76,7 @@ import {
   r_refdef as _r_refdef,
   r_waterwarp,
 } from "../render.ts";
-import { S_StopAllSounds } from "../snd_dma.ts";
+import { S_StopAllSounds } from "./snd_dma.ts";
 import { cl, cls } from "./client.ts";
 import { V_RenderView, V_UpdatePalette } from "./view.ts";
 import { game_client_state } from "../game_client.ts";

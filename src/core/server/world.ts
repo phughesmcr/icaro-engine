@@ -36,11 +36,11 @@ import {
   CONTENTS_WATER,
 } from "../bspfile.ts";
 import { MAX_EDICTS } from "../engine_defs.ts";
-import { PR_ExecuteProgram } from "../pr_exec.ts";
-import { EDICT_TO_PROG, PROG_TO_EDICT } from "../progs.ts";
-import { qcvm } from "../progs_state.ts";
-import type { edict_t } from "../progs.ts";
-import type { mleaf_t, mnode_t, model_t } from "../mod_types.ts";
+import { PR_ExecuteProgram } from "../progs/pr_exec.ts";
+import { EDICT_TO_PROG, PROG_TO_EDICT } from "../progs/progs.ts";
+import { qcvm } from "../progs/progs_state.ts";
+import type { edict_t } from "../progs/progs.ts";
+import type { mleaf_t, mnode_t, model_t } from "../model/mod_types.ts";
 import type { Vec3Read, Vec3Write } from "../mathlib.ts";
 
 // Pre-allocated scratch vectors for SV_RecursiveHullCheck (indexed by recursion depth).

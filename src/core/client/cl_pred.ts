@@ -35,7 +35,7 @@ import {
 } from "./client.ts";
 import { key_state } from "../key_state.ts";
 import { key_console, key_menu } from "../../platform/input_port.ts";
-import { NET_DiagChoke, NET_DiagLoss } from "../net_diag.ts";
+import { NET_DiagChoke, NET_DiagLoss } from "../net/net_diag.ts";
 import { STAT_HEALTH } from "../engine_defs.ts";
 import {
   PF_DEAD,

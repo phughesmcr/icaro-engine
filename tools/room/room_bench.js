@@ -11,10 +11,10 @@
 
 const client = await import("../../src/platform/browser/net_websocket.ts");
 // registers the net port's hooks, newQSocket among them
-await import("../../src/core/net_main.ts");
+await import("../../src/core/net/net_main.ts");
 const { ROOM_PREFIX } = await import("../netplay/room_preload.ts");
-const net = await import("../../src/core/net.ts");
-const { net_state } = await import("../../src/core/net_state.ts");
+const net = await import("../../src/core/net/net.ts");
+const { net_state } = await import("../../src/core/net/net_state.ts");
 const { clc_delta, svc_serversequence } = await import(
   "../../src/games/quake/protocol.ts"
 );

@@ -25,7 +25,7 @@ import {
   HostStall_TickDue,
   HostStall_TickFrame,
 } from "../src/platform/browser/host_hidden.ts";
-import { dynres_state } from "../src/core/vid_dynres.ts";
+import { dynres_state } from "../src/render/vid_dynres.ts";
 import { sizebuf_t, SZ_Alloc } from "../src/core/common.ts";
 import { svc_print } from "../src/games/quake/protocol.ts";
 import { svs } from "../src/core/server/server.ts";

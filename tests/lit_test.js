@@ -8,7 +8,7 @@ const gl_rsurf = await import("../src/render/gl_rsurf.ts");
 const gl_lightmap = await import("../src/render/gl_lightmap.ts");
 const gl_water = await import("../src/render/gl_water.ts");
 await import("../src/render/gl_rmain.ts");
-const gl_model = await import("../src/core/gl_model.ts");
+const gl_model = await import("../src/core/model/gl_model.ts");
 const gl_rlight = await import("../src/render/gl_rlight.ts");
 const glquake = await import("../src/render/glquake.ts");
 const { cl, cl_dlights } = await import("../src/core/client/client.ts");

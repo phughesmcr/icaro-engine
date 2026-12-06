@@ -5,7 +5,7 @@
 
 import { assertEqual, assertThrows } from "../../tests/support/assert.js";
 import { fileURLToPath } from "node:url";
-import { GetWavinfo } from "../../src/core/snd_mem.ts";
+import { GetWavinfo } from "../../src/core/client/snd_mem.ts";
 import { COM_LoadPackFile } from "../../src/core/pak.ts";
 import { Base_Build } from "../gen/build.js";
 import { BASE_SOUND_NAMES, Sound_Build } from "../gen/sound.js";
@@ -38,7 +38,7 @@ Deno.test("base sounds: every sound the engine names is in the pak", async () =>
   for (
     const file of [
       "src/core/console.ts",
-      "src/core/snd_dma.ts",
+      "src/core/client/snd_dma.ts",
       "src/games/quake/menu.ts",
       "src/games/quake/cl_tent.ts",
     ]

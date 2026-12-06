@@ -64,7 +64,7 @@ import {
   NET_LobbyJoinURL,
   NET_LobbyServer,
   NET_UnconfirmedLobby,
-} from "../core/net_main.ts";
+} from "../core/net/net_main.ts";
 import { NET_RegisterBrowserTransports } from "./net_browser.ts";
 import { ca_connected, cl, cls } from "../core/client/client.ts";
 import { sv } from "../core/server/server.ts";
@@ -83,7 +83,7 @@ import {
 import {
   Draw_CachePicFromPNG,
   Draw_GetOverlayCanvas,
-} from "../core/gl_draw.ts";
+} from "../core/client/gl_draw.ts";
 import "../platform/browser/gl_contextloss.ts";
 import { isXRActive, XR_Init } from "../platform/browser/webxr.ts";
 import {
@@ -137,7 +137,7 @@ import {
   Agent_UIText,
   Agent_Use,
   Agent_ViewBuffers,
-} from "../games/quake/agent.ts";
+} from "../games/quake/agent/agent.ts";
 import { vid_state } from "../platform/vid_state.ts";
 import type { RendererLike } from "../platform/vid_state.ts";
 import type { DesktopSessionConfig } from "../platform/desktop/adapter.ts";

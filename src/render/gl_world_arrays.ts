@@ -18,7 +18,7 @@
 
 import * as THREE from "three";
 import { uniformArray } from "three/tsl";
-import type { texture_t } from "../core/mod_types.ts";
+import type { texture_t } from "../core/model/mod_types.ts";
 import {
   GL_RegisterTexture,
   GL_SetTextureFilter,

@@ -10,14 +10,14 @@ import {
   Agent_StateHash,
   MAP_DEFAULT_SIZE,
   MAP_MAX_SIZE,
-} from "../src/games/quake/agent.ts";
+} from "../src/games/quake/agent/agent.ts";
 import { cl, cl_entities } from "../src/core/client/client.ts";
-import { Agent_NavGraph } from "../src/games/quake/agent.ts";
+import { Agent_NavGraph } from "../src/games/quake/agent/agent.ts";
 import {
   NAV_NODE_BUTTON,
   NAV_NODE_EXIT,
   NAV_NODE_TELEPORT,
-} from "../src/games/quake/nav.ts";
+} from "../src/games/quake/agent/nav.ts";
 import { YAW } from "../src/games/quake/quakedef.ts";
 import { GD_MAPS } from "../gamedata/game_data.ts";
 

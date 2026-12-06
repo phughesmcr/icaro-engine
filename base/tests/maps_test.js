@@ -22,8 +22,8 @@ import { campaign, horde, sv_cheats } from "../../src/core/host.ts";
 import { Cvar_RegisterVariable } from "../../src/core/cvar.ts";
 import { server_context } from "../../src/core/server_context.ts";
 import { Memory_Init } from "../../src/core/zone.ts";
-import { PR_Init } from "../../src/core/pr_edict.ts";
-import { PR_GetString } from "../../src/core/progs.ts";
+import { PR_Init } from "../../src/core/progs/pr_edict.ts";
+import { PR_GetString } from "../../src/core/progs/progs.ts";
 import {
   PR_InitBuiltins,
   PR_InitProgsBuiltins,
@@ -72,16 +72,16 @@ import {
   OP_STOREP_F,
   OP_STOREP_FNC,
   PROG_VERSION,
-} from "../../src/core/pr_comp.ts";
+} from "../../src/core/progs/pr_comp.ts";
 import {
   Mod_Init,
   Mod_SetLoadClientAssets,
   R_InitTextures,
-} from "../../src/core/model.ts";
-import { qcvm } from "../../src/core/progs_state.ts";
+} from "../../src/core/model/model.ts";
+import { qcvm } from "../../src/core/progs/progs_state.ts";
 import { host_state, host_timing } from "../../src/core/host_state.ts";
 import * as bspfile from "../../src/core/bspfile.ts";
-import { SURF_PLANEBACK } from "../../src/core/mod_types.ts";
+import { SURF_PLANEBACK } from "../../src/core/model/mod_types.ts";
 import { Base_Build } from "../gen/build.js";
 import { BASE_MAP_NAMES, Map_Describe } from "../gen/map.js";
 import { Room_Build, ROOM_HULLS, Room_Parse, ROOM_TILE } from "../gen/room.js";

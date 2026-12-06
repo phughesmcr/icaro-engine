@@ -1,5 +1,5 @@
 // The base's 2D art tooling (docs/base-content.md, step 2): the glyph source
-// format, conchars, the WAD2 writer (round-tripped through src/core/wad.ts),
+// format, conchars, the WAD2 writer (round-tripped through src/core/client/wad.ts),
 // the generated pics, their determinism, and the PNG renderer.
 
 import { assertEqual } from "../../tests/support/assert.js";
@@ -9,7 +9,7 @@ import {
   W_GetLumpinfo,
   W_GetLumpName,
   W_LoadWadFile,
-} from "../../src/core/wad.ts";
+} from "../../src/core/client/wad.ts";
 import {
   COLOUR_INK,
   Conchars_Build,
@@ -341,7 +341,7 @@ function entryNames(wad) {
   return names;
 }
 
-Deno.test("wad: Wad_Write round-trips through src/core/wad.ts", () => {
+Deno.test("wad: Wad_Write round-trips through src/core/client/wad.ts", () => {
   const lumps = [
     { name: "zeta", type: WAD_TYP_QPIC, data: new Uint8Array([1, 2, 3]) },
     { name: "alpha", type: 68, data: new Uint8Array([9, 8, 7, 6, 5]) },

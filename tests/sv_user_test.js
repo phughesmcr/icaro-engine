@@ -5,7 +5,7 @@ import {
   MOVETYPE_NOCLIP,
   MOVETYPE_WALK,
 } from "../src/core/server/server.ts";
-import { edict_t } from "../src/core/progs.ts";
+import { edict_t } from "../src/core/progs/progs.ts";
 import { sv_maxspeed, SV_Physics_Noclip } from "../src/core/server/sv_phys.ts";
 import {
   sv_altnoclip,
@@ -367,7 +367,7 @@ function clientCorpus({ FZ_Bytes }, common, protocol, names) {
 // Runs SV_ReadClientMessage once over queued messages: moves are unreliable
 // (NET_GetMessage 2) and anything else here is reliable (1).
 async function reader() {
-  const net = await import("../src/core/net.ts");
+  const net = await import("../src/core/net/net.ts");
   const { SZ_Write } = await import("../src/core/common.ts");
   const { SV_ReadClientMessage } = await import(
     "../src/core/server/sv_user.ts"
@@ -494,7 +494,7 @@ Deno.test("fuzzed client messages never throw, and a bad client is dropped", asy
   await TD_WithBasePak((pak) => headless_init({ pak }));
   await headless_map("start");
 
-  const net = await import("../src/core/net.ts");
+  const net = await import("../src/core/net/net.ts");
   const common = await import("../src/core/common.ts");
   const protocol = await import("../src/games/quake/protocol.ts");
   const { Cmd_ClientNames } = await import("../src/core/cmd.ts");
@@ -502,7 +502,7 @@ Deno.test("fuzzed client messages never throw, and a bad client is dropped", asy
   const { SV_ConnectClient } = await import("../src/core/server/sv_main.ts");
   const { SV_RunClients } = await import("../src/core/server/sv_user.ts");
   const { msg_state } = await import("../src/core/msg_state.ts");
-  const { net_state } = await import("../src/core/net_state.ts");
+  const { net_state } = await import("../src/core/net/net_state.ts");
 
   const corpus = clientCorpus(fuzz, common, protocol, Cmd_ClientNames());
 

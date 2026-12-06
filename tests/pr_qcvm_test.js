@@ -18,34 +18,34 @@ import {
   OP_STORE_F,
   OP_STORE_S,
   OP_STOREP_F,
-} from "../src/core/pr_comp.ts";
+} from "../src/core/progs/pr_comp.ts";
 import {
   PF_etos,
   PF_Fixme,
   PF_ftos,
   PF_strzone,
   PF_Tokenize,
-} from "../src/core/pr_builtins.ts";
+} from "../src/core/progs/pr_builtins.ts";
 import {
   ED_FindFunction,
   PR_AllocEdicts,
   PR_LoadClientProgs,
   PR_LoadProgs,
-} from "../src/core/pr_edict.ts";
-import { PR_ExecuteProgram } from "../src/core/pr_exec.ts";
+} from "../src/core/progs/pr_edict.ts";
+import { PR_ExecuteProgram } from "../src/core/progs/pr_exec.ts";
 import {
   EDICT_NUM,
   G_VECTOR,
   PR_GetString,
   pr_profile,
-} from "../src/core/progs.ts";
+} from "../src/core/progs/progs.ts";
 import {
   cl_qcvm,
   PR_ClearProgs,
   PR_SwitchQCVM,
   qcvm,
   sv_qcvm,
-} from "../src/core/progs_state.ts";
+} from "../src/core/progs/progs_state.ts";
 import { server_context } from "../src/core/server_context.ts";
 import "../src/core/server/progdefs.ts";
 import { TP_InitPrEdict } from "./support/pr_bind.js";

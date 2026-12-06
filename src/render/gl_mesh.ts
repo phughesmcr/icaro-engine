@@ -13,8 +13,12 @@ import {
   aliashdr_t,
   MAXALIASTRIS,
   POSEVERT_MISSING,
-} from "../core/mod_types.ts";
-import type { model_t, mtriangle_t, stvert_t } from "../core/mod_types.ts";
+} from "../core/model/mod_types.ts";
+import type {
+  model_t,
+  mtriangle_t,
+  stvert_t,
+} from "../core/model/mod_types.ts";
 import { Con_DPrintf, Con_Printf } from "../core/common.ts";
 import { ENTSCALE_DECODE } from "../core/engine_defs.ts";
 import {
@@ -48,7 +52,11 @@ import {
   r_nolerp_list,
   r_refdef,
 } from "../core/render.ts";
-import { MF_HOLEY, MOD_NOLERP, Mod_SetExtraFlags } from "../core/gl_model.ts";
+import {
+  MF_HOLEY,
+  MOD_NOLERP,
+  Mod_SetExtraFlags,
+} from "../core/model/gl_model.ts";
 import { r_bound } from "../core/r_bind.ts";
 // ALIAS MODEL DISPLAY LIST GENERATION
 

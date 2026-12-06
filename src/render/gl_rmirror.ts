@@ -24,7 +24,7 @@ import {
   type MirrorNodeMaterial,
 } from "./gl_materials.ts";
 import type { RendererLike } from "../platform/vid_state.ts";
-import type { mplane_t } from "../core/mod_types.ts";
+import type { mplane_t } from "../core/model/mod_types.ts";
 import type { MirrorItem } from "./gl_mirrorchain.ts";
 
 /** A column-major matrix, vector or plane: plain, Float32 or Float64 array. */

@@ -25,7 +25,7 @@ await import("../src/render/gl_rmain.ts");
 const { gl_texsort } = await import("../src/render/glquake.ts");
 const { cl } = await import("../src/core/client/client.ts");
 const { SURF_DRAWSKY, SURF_DRAWTILED, SURF_PLANEBACK } = await import(
-  "../src/core/mod_types.ts"
+  "../src/core/model/mod_types.ts"
 );
 const { r_refdef } = await import("../src/core/render.ts");
 const { ENTSCALE_DEFAULT, ENTSCALE_ENCODE } = await import(

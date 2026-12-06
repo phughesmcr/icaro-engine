@@ -25,13 +25,13 @@ import {
   sv_cheats,
 } from "../../src/core/host.ts";
 import { Cvar_RegisterVariable } from "../../src/core/cvar.ts";
-import { PR_Init } from "../../src/core/pr_edict.ts";
-import { PR_ExecuteProgram } from "../../src/core/pr_exec.ts";
+import { PR_Init } from "../../src/core/progs/pr_edict.ts";
+import { PR_ExecuteProgram } from "../../src/core/progs/pr_exec.ts";
 import {
   EDICT_NUM,
   EDICT_TO_PROG,
   PR_GetString,
-} from "../../src/core/progs.ts";
+} from "../../src/core/progs/progs.ts";
 import {
   SV_ClearDatagram,
   SV_FatPVS,
@@ -46,15 +46,15 @@ import {
   SV_TestEntityPosition,
 } from "../../src/core/server/world.ts";
 import { client_t, sv, svs } from "../../src/core/server/server.ts";
-import { MAX_NET_DRIVERS, net_drivers } from "../../src/core/net.ts";
+import { MAX_NET_DRIVERS, net_drivers } from "../../src/core/net/net.ts";
 import {
   Mod_Init,
   Mod_RegisterUploader,
   R_InitTextures,
-} from "../../src/core/gl_model.ts";
+} from "../../src/core/model/gl_model.ts";
 import { GD_BENCH_MAPS } from "../../gamedata/game_data.ts";
 import { host_state, host_timing } from "../../src/core/host_state.ts";
-import { qcvm } from "../../src/core/progs_state.ts";
+import { qcvm } from "../../src/core/progs/progs_state.ts";
 import { msg_state } from "../../src/core/msg_state.ts";
 import { arg, median, mulberry32 } from "./args.js";
 import { bench_mount } from "./mount.js";

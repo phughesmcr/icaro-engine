@@ -15,7 +15,7 @@ import {
   Mod_ForName,
   Mod_Init,
   R_InitTextures,
-} from "../../src/core/gl_model.ts";
+} from "../../src/core/model/gl_model.ts";
 import { GD_BENCH_MAPS } from "../../gamedata/game_data.ts";
 import { r_state } from "../../src/render/r_state.ts";
 import { arg, median } from "./args.js";
@@ -45,7 +45,7 @@ const { cl_frame, cl_world } = await import(
 const { GL_ModelUploader } = await import(
   "../../src/render/gl_model_upload.ts"
 );
-const { Mod_RegisterUploader } = await import("../../src/core/model.ts");
+const { Mod_RegisterUploader } = await import("../../src/core/model/model.ts");
 R_BindScene(cl_frame, cl_world);
 Mod_RegisterUploader(GL_ModelUploader);
 

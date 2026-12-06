@@ -8,13 +8,13 @@ import { key_state } from "../src/core/key_state.ts"; // Lobby signaller tests (
 await import("../src/render/gl_rsurf.ts");
 
 const rtc = await import("../src/platform/browser/net_webrtc.ts");
-const netMain = await import("../src/core/net_main.ts");
+const netMain = await import("../src/core/net/net_main.ts");
 const { NET_RegisterBrowserTransports } = await import(
   "../src/app/net_browser.ts"
 );
 NET_RegisterBrowserTransports();
-const net = await import("../src/core/net.ts");
-const { net_state } = await import("../src/core/net_state.ts");
+const net = await import("../src/core/net/net.ts");
+const { net_state } = await import("../src/core/net/net_state.ts");
 const { sv, svs } = await import("../src/core/server/server.ts");
 const { cvar_t, Cvar_FindVar, Cvar_RegisterVariable, Cvar_Set } = await import(
   "../src/core/cvar.ts"

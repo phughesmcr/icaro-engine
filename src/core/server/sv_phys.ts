@@ -23,9 +23,9 @@ import {
   NEXT_EDICT,
   PR_GetString,
   PROG_TO_EDICT,
-} from "../progs.ts";
-import { PR_ExecuteProgram } from "../pr_exec.ts";
-import { GetEdictFieldValue as _GetEdictFieldValue } from "../pr_edict.ts";
+} from "../progs/progs.ts";
+import { PR_ExecuteProgram } from "../progs/pr_exec.ts";
+import { GetEdictFieldValue as _GetEdictFieldValue } from "../progs/pr_edict.ts";
 import {
   FL_FLY,
   FL_ONGROUND,
@@ -61,8 +61,8 @@ import {
 } from "./world.ts";
 import { SV_StartSound } from "./sv_send.ts";
 import { host_state, host_timing } from "../host_state.ts";
-import { qcvm } from "../progs_state.ts";
-import type { edict_t } from "../progs.ts";
+import { qcvm } from "../progs/progs_state.ts";
+import type { edict_t } from "../progs/progs.ts";
 import type { trace_t } from "./world.ts";
 import type { Vec3Read, Vec3Write } from "../mathlib.ts";
 
@@ -201,8 +201,8 @@ export const sv_freezenonclients = new cvar_t("sv_freezenonclients", "0");
 export { sv, svs } from "./server.ts";
 
 // Re-exported for the modules that import them from this one.
-export { NEXT_EDICT, PROG_TO_EDICT } from "../progs.ts";
-export { PR_ExecuteProgram } from "../pr_exec.ts";
+export { NEXT_EDICT, PROG_TO_EDICT } from "../progs/progs.ts";
+export { PR_ExecuteProgram } from "../progs/pr_exec.ts";
 export { SV_TestEntityPosition } from "./world.ts";
 export { SV_StartSound } from "./sv_send.ts";
 

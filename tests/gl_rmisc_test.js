@@ -6,14 +6,16 @@ import { r_state } from "../src/render/r_state.ts";
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
 const gl_rmain = await import("../src/render/gl_rmain.ts");
-const { mod_alias, mod_sprite } = await import("../src/core/mod_types.ts");
+const { mod_alias, mod_sprite } = await import(
+  "../src/core/model/mod_types.ts"
+);
 const gl_rmisc = await import("../src/render/gl_rmisc.ts");
 const gl_rsurf = await import("../src/render/gl_rsurf.ts");
 const gl_brush = await import("../src/render/gl_brush.ts");
 const { cl, cl_static_entities, cl_visedicts, cl_entities } = await import(
   "../src/core/client/client.ts"
 );
-const { SPR_SINGLE } = await import("../src/core/gl_model.ts");
+const { SPR_SINGLE } = await import("../src/core/model/gl_model.ts");
 const { TR_BindClient, cl_world } = await import("./support/render_bind.js");
 TR_BindClient();
 const glquake = await import("../src/render/glquake.ts");

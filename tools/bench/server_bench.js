@@ -25,7 +25,7 @@ import {
   sv_cheats,
 } from "../../src/core/host.ts";
 import { Cvar_RegisterVariable } from "../../src/core/cvar.ts";
-import { PR_Init } from "../../src/core/pr_edict.ts";
+import { PR_Init } from "../../src/core/progs/pr_edict.ts";
 import {
   SV_ClearDatagram,
   SV_Init,
@@ -38,7 +38,7 @@ import {
   Mod_Init,
   Mod_SetLoadClientAssets,
   R_InitTextures,
-} from "../../src/core/gl_model.ts";
+} from "../../src/core/model/gl_model.ts";
 import { GD_BENCH_MAPS } from "../../gamedata/game_data.ts";
 import { host_timing } from "../../src/core/host_state.ts";
 import { arg, median, mulberry32 } from "./args.js";

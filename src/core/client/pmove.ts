@@ -17,7 +17,7 @@ import {
   VectorSubtract,
 } from "../mathlib.ts";
 import type { Vec3Read, Vec3Write } from "../mathlib.ts";
-import type { model_t } from "../mod_types.ts";
+import type { model_t } from "../model/mod_types.ts";
 import {
   CONTENTS_CURRENT_0,
   CONTENTS_CURRENT_DOWN,

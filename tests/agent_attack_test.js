@@ -8,7 +8,7 @@ import {
   Agent_Entities,
   ATTACK_DEFAULT_TICS,
   ATTACK_MAX_TICS,
-} from "../src/games/quake/agent.ts";
+} from "../src/games/quake/agent/agent.ts";
 import { cl } from "../src/core/client/client.ts";
 import { STAT_SHELLS } from "../src/games/quake/quakedef.ts";
 import { GD_MAPS } from "../gamedata/game_data.ts";

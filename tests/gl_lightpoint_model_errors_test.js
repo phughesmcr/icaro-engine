@@ -10,8 +10,8 @@ const gl_rsurf = await import("../src/render/gl_rsurf.ts");
 const gl_surf_anim = await import("../src/render/gl_surf_anim.ts");
 
 await import("../src/render/gl_rmain.ts");
-const mod_types = await import("../src/core/mod_types.ts");
-const gl_model = await import("../src/core/gl_model.ts");
+const mod_types = await import("../src/core/model/mod_types.ts");
+const gl_model = await import("../src/core/model/gl_model.ts");
 const gl_rlight = await import("../src/render/gl_rlight.ts");
 const glquake = await import("../src/render/glquake.ts");
 const bspfile = await import("../src/core/bspfile.ts");

@@ -5,7 +5,7 @@
 import { assert } from "./support/assert.js";
 import { sizebuf_t, SZ_Write } from "../src/core/common.ts";
 import { MAX_MSGLEN } from "../src/games/quake/quakedef.ts";
-import * as net from "../src/core/net.ts";
+import * as net from "../src/core/net/net.ts";
 import {
   ICAP_OPT_LERPFINISH,
   ICARO_REVISION,
@@ -36,10 +36,10 @@ import {
   OFS_PARM1,
   OFS_PARM2,
   OFS_PARM3,
-} from "../src/core/pr_comp.ts";
-import { PR_SetStringsData } from "../src/core/progs.ts";
+} from "../src/core/progs/pr_comp.ts";
+import { PR_SetStringsData } from "../src/core/progs/progs.ts";
 import { host_state } from "../src/core/host_state.ts";
-import { qcvm } from "../src/core/progs_state.ts";
+import { qcvm } from "../src/core/progs/progs_state.ts";
 import { server_context } from "../src/core/server_context.ts";
 import { quakeGame } from "../src/games/quake/game.ts";
 

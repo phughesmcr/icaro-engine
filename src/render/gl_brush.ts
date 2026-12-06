@@ -38,7 +38,7 @@ import {
   SURF_DRAWTURB,
   SURF_PLANEBACK,
   type texture_t,
-} from "../core/mod_types.ts";
+} from "../core/model/mod_types.ts";
 import { type Vec3Read, VectorMA } from "../core/mathlib.ts";
 import { r_state } from "./r_state.ts";
 import { r_bound } from "../core/r_bind.ts";

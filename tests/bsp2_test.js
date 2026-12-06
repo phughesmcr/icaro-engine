@@ -7,7 +7,7 @@ import { assertEqual, assertThrows } from "./support/assert.js";
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../src/render/gl_rsurf.ts");
 
-const gl_model = await import("../src/core/gl_model.ts");
+const gl_model = await import("../src/core/model/gl_model.ts");
 const bspfile = await import("../src/core/bspfile.ts");
 const { writeMap, smallMap } = await import(
   "../tools/formats/synthetic_bsp.js"
@@ -17,7 +17,7 @@ const { SV_HullPointContents, SV_FindTouchedLeafs } = await import(
   "../src/core/server/world.ts"
 );
 const { PM_HullPointContents } = await import("../src/core/client/pmove.ts");
-const { edict_t } = await import("../src/core/progs.ts");
+const { edict_t } = await import("../src/core/progs/progs.ts");
 
 let pakSerial = 0;
 

@@ -8,13 +8,13 @@ await import("../src/render/gl_rsurf.ts");
 
 const server = await import("../server/net_websocket_server.ts");
 const client = await import("../src/platform/browser/net_websocket.ts");
-const netMain = await import("../src/core/net_main.ts");
+const netMain = await import("../src/core/net/net_main.ts");
 const { watchConnectFailure } = await import("./support/net_failure.js");
 const { NET_RegisterBrowserTransports } = await import(
   "../src/app/net_browser.ts"
 );
 NET_RegisterBrowserTransports();
-const net = await import("../src/core/net.ts");
+const net = await import("../src/core/net/net.ts");
 const { SV_ReadClientMessage } = await import(
   "../src/core/server/sv_user.ts"
 );

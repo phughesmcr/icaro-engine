@@ -29,7 +29,7 @@ import {
   SURF_DRAWTILED,
   SURF_DRAWTURB,
   type texture_t,
-} from "../core/mod_types.ts";
+} from "../core/model/mod_types.ts";
 import {
   r_lavaalpha,
   r_slimealpha,
@@ -38,7 +38,7 @@ import {
   SURF_DRAWSLIME,
   SURF_DRAWTELE,
   SURF_DRAWWATER,
-} from "../core/gl_model.ts";
+} from "../core/model/gl_model.ts";
 import { COM_Parse } from "../core/common.ts";
 import { r_state } from "./r_state.ts";
 import { r_bound } from "../core/r_bind.ts";

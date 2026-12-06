@@ -6,14 +6,14 @@
 
 import { assertEqual } from "./support/assert.js";
 import { server_context } from "../src/core/server_context.ts";
-import { qcvm } from "../src/core/progs_state.ts";
+import { qcvm } from "../src/core/progs/progs_state.ts";
 import { msg_state } from "../src/core/msg_state.ts";
 
 // Bootstrap the client renderer graph in its established safe import order.
 await import("../src/render/gl_rsurf.ts");
 
 const common = await import("../src/core/common.ts");
-const net = await import("../src/core/net.ts");
+const net = await import("../src/core/net/net.ts");
 const { MAX_MSGLEN, entity_state_t } = await import(
   "../src/games/quake/quakedef.ts"
 );
@@ -41,9 +41,9 @@ const { CL_GetEntityFrame, CL_ResetPrediction } = await import(
   "../src/core/client/cl_pred.ts"
 );
 const { PR_AllocEdicts, pr_extfields } = await import(
-  "../src/core/pr_edict.ts"
+  "../src/core/progs/pr_edict.ts"
 );
-const { PR_SetStringsData } = await import("../src/core/progs.ts");
+const { PR_SetStringsData } = await import("../src/core/progs/progs.ts");
 const { client_t, sv, svs } = await import("../src/core/server/server.ts");
 const {
   SV_EntScale,

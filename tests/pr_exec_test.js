@@ -1,10 +1,18 @@
 // pr_exec.ts: the QuakeC interpreter's opcodes and addresses.
-import { PR_ExecuteProgram, PR_RunError } from "../src/core/pr_exec.ts";
+import { PR_ExecuteProgram, PR_RunError } from "../src/core/progs/pr_exec.ts";
 import { server_context } from "../src/core/server_context.ts";
-import { PR_SetStatements, PR_SetStringsData } from "../src/core/progs.ts";
-import { qcvm } from "../src/core/progs_state.ts";
-import { OP_ADDRESS, OP_DONE, OP_EQ_S, OP_NE_S } from "../src/core/pr_comp.ts";
-import * as pr_comp from "../src/core/pr_comp.ts";
+import {
+  PR_SetStatements,
+  PR_SetStringsData,
+} from "../src/core/progs/progs.ts";
+import { qcvm } from "../src/core/progs/progs_state.ts";
+import {
+  OP_ADDRESS,
+  OP_DONE,
+  OP_EQ_S,
+  OP_NE_S,
+} from "../src/core/progs/pr_comp.ts";
+import * as pr_comp from "../src/core/progs/pr_comp.ts";
 import { ss_active, ss_loading } from "../src/core/server/server.ts";
 import { TP_InitPrEdict } from "./support/pr_bind.js";
 
@@ -68,7 +76,7 @@ Deno.test("QuakeC runtime failures use Host_Error", () => {
 // every label against pr_comp.ts, so a renumbered opcode can't go unnoticed.
 Deno.test("pr_exec.ts case labels match the OP_ constants in pr_comp.ts", () => {
   const source = Deno.readTextFileSync(
-    new URL("../src/core/pr_exec.ts", import.meta.url),
+    new URL("../src/core/progs/pr_exec.ts", import.meta.url),
   );
 
   // the body of the interpreter switch, by brace matching. The patterns

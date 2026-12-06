@@ -10,7 +10,7 @@
 // server, which imports the GameModule, loads no client module.
 
 import type { cvar_t } from "./cvar.ts";
-import type { qpic_t } from "./gl_draw.ts";
+import type { qpic_t } from "./client/gl_draw.ts";
 import type {
   NET_CanHostInBrowser,
   NET_CreateRoom,
@@ -21,7 +21,7 @@ import type {
   NET_MultiplayerAvailable,
   NET_QueryRooms,
   NET_RoomURL,
-} from "./net_main.ts";
+} from "./net/net_main.ts";
 import type { Renderer } from "./render_port.ts";
 
 /**

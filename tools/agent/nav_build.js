@@ -24,7 +24,7 @@ import {
   Mod_ForName,
   Mod_Init,
   Mod_SetLoadClientAssets,
-} from "../../src/core/gl_model.ts";
+} from "../../src/core/model/gl_model.ts";
 import {
   Nav_Build,
   Nav_Components,
@@ -33,7 +33,7 @@ import {
   NAV_LINK_PLAT,
   NAV_LINK_TELEPORT,
   NAV_NODE_EXIT,
-} from "../../src/games/quake/nav.ts";
+} from "../../src/games/quake/agent/nav.ts";
 import { arg, median } from "../bench/args.js";
 import { GD_ID1_DIR, GD_PAK_PATH } from "../../gamedata/game_data.ts";
 

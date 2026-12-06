@@ -13,7 +13,7 @@ import {
   Mod_ForName,
   Mod_Init,
   R_InitTextures,
-} from "../../src/core/gl_model.ts";
+} from "../../src/core/model/gl_model.ts";
 import { arg, median } from "./args.js";
 import { bench_mount } from "./mount.js";
 
@@ -32,7 +32,7 @@ const { MD5_SkinPose } = await import("../../src/render/gl_md5.ts");
 const { GL_ModelUploader } = await import(
   "../../src/render/gl_model_upload.ts"
 );
-const { Mod_RegisterUploader } = await import("../../src/core/model.ts");
+const { Mod_RegisterUploader } = await import("../../src/core/model/model.ts");
 Mod_RegisterUploader(GL_ModelUploader);
 
 const pakPath = await bench_mount(BASE === null ? [] : ["-base", BASE], () => {

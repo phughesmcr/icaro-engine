@@ -16,7 +16,10 @@ import {
 } from "../../core/cmd.ts";
 import { cmd_state } from "../../core/cmd_state.ts";
 import { com_args_state } from "../../core/com_args_state.ts";
-import { type eval_ptr_t, GetEdictFieldValue } from "../../core/pr_edict.ts";
+import {
+  type eval_ptr_t,
+  GetEdictFieldValue,
+} from "../../core/progs/pr_edict.ts";
 import {
   HIT_LASER_CANNON,
   HIT_MJOLNIR,
@@ -38,7 +41,7 @@ import {
   RIT_PLASMA_GUN,
 } from "./quakedef.ts";
 import { PROGHEADER_CRC } from "../../core/server/progdefs.ts";
-import { pr_checkextension } from "../../core/pr_builtins.ts";
+import { pr_checkextension } from "../../core/progs/pr_builtins.ts";
 import {
   PR_InitBuiltins,
   PR_InitProgsBuiltins,

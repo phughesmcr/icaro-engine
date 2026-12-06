@@ -18,8 +18,8 @@ const cl_input = await import("../src/core/client/cl_input.ts");
 const input = await import("../src/platform/browser/in_web.ts");
 const touch = await import("../src/platform/browser/touch.ts");
 const webxr = await import("../src/platform/browser/webxr.ts");
-const sound = await import("../src/core/snd_dma.ts");
-const { sound_state } = await import("../src/core/sound_state.ts");
+const sound = await import("../src/core/client/snd_dma.ts");
+const { sound_state } = await import("../src/core/client/sound_state.ts");
 
 function makeEvent(props) {
   const event = {
@@ -2162,7 +2162,7 @@ Deno.test("IN: hiding the page opens the menu in single player only", async () =
   // keys.ts opens the menu through the GameClient, as CL_Host_Register
   // installs it, so leaving it in place is the real app state
   const { TC_BindClient } = await import("./support/client_bind.js");
-  const agent = await import("../src/games/quake/agent.ts");
+  const agent = await import("../src/games/quake/agent/agent.ts");
   TC_BindClient();
 
   // Hides the page and returns the resulting key_dest

@@ -6,9 +6,9 @@ import { TD_MountBase } from "./support/test_data.js";
 
 await import("../src/render/gl_rsurf.ts");
 
-const draw = await import("../src/core/gl_draw.ts");
+const draw = await import("../src/core/client/gl_draw.ts");
 const pak = await import("../src/core/pak.ts");
-const wad = await import("../src/core/wad.ts");
+const wad = await import("../src/core/client/wad.ts");
 
 // A 128x128 conchars sheet where every glyph is solid colour 1, except
 // pixel ( 0, 0 ) of each, which is 0 (transparent), and pixel ( 1, 0 ),

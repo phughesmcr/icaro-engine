@@ -14,8 +14,8 @@ import {
   MSG_WriteString,
   SZ_Write,
 } from "../common.ts";
-import { NUM_FOR_EDICT } from "../progs.ts";
-import type { edict_t } from "../progs.ts";
+import { NUM_FOR_EDICT } from "../progs/progs.ts";
+import type { edict_t } from "../progs/progs.ts";
 import type { sizebuf_t } from "../sz.ts";
 import { server_context } from "../server_context.ts";
 import { MAX_DATAGRAM, MAX_SOUNDS } from "../engine_defs.ts";

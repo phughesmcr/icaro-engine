@@ -9,7 +9,7 @@ import {
   Agent_Screenshot,
   SCREEN_MAX,
   SCREEN_MIN,
-} from "../src/games/quake/agent.ts";
+} from "../src/games/quake/agent/agent.ts";
 import { GD_MAPS } from "../gamedata/game_data.ts";
 
 // One host per process, kept across tests (see agent_mcp_test.js)

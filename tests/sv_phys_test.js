@@ -1,6 +1,6 @@
 // sv_phys.ts: server physics.
 import { assert, assertEqual, assertNear } from "./support/assert.js";
-import { edict_t, PR_SetStatements } from "../src/core/progs.ts";
+import { edict_t, PR_SetStatements } from "../src/core/progs/progs.ts";
 import {
   SV_AddGravity,
   sv_edgefriction,
@@ -19,8 +19,8 @@ import {
   Cvar_RegisterVariable,
   Cvar_Set,
 } from "../src/core/cvar.ts";
-import { OFS_RETURN, OP_CALL0, OP_DONE } from "../src/core/pr_comp.ts";
-import { PR_AllocEdicts } from "../src/core/pr_edict.ts";
+import { OFS_RETURN, OP_CALL0, OP_DONE } from "../src/core/progs/pr_comp.ts";
+import { PR_AllocEdicts } from "../src/core/progs/pr_edict.ts";
 import {
   client_t,
   FL_ONGROUND,
@@ -36,7 +36,7 @@ import {
   svs as server_svs,
 } from "../src/core/server/server.ts";
 import { SV_TestState } from "./support/sv_test_state.js";
-import { qcvm } from "../src/core/progs_state.ts";
+import { qcvm } from "../src/core/progs/progs_state.ts";
 import { server_context } from "../src/core/server_context.ts";
 import { sizebuf_t } from "../src/core/common.ts";
 import {

@@ -2,7 +2,11 @@
 // tools/formats/synthetic_bsp.js writes maps: CI has no QuakeC compiler, and no
 // .dat is committed. Not a test; no test-only imports.
 
-import { MAX_PARMS, OFS_PARM0, PROG_VERSION } from "../../src/core/pr_comp.ts";
+import {
+  MAX_PARMS,
+  OFS_PARM0,
+  PROG_VERSION,
+} from "../../src/core/progs/pr_comp.ts";
 
 /** The first global slot past the system globals (progdefs.h globalvars_t) */
 const FIRST_FREE_GLOBAL = 128;

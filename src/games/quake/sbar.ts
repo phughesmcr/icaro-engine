@@ -12,7 +12,7 @@ import {
   Draw_SetCanvasScale,
   Draw_SetClipRect,
   Draw_SetExternals,
-} from "../../core/gl_draw.ts";
+} from "../../core/client/gl_draw.ts";
 import { COM_SkipPath, COM_StripExtension } from "../../core/common.ts";
 import { scr_viewsize } from "../../core/client/scr_state.ts";
 import { vid, VID_GetPixelRatio } from "../../platform/vid_state.ts";
@@ -38,7 +38,7 @@ import {
 import { host_timing } from "../../core/host_state.ts";
 import { sbar_state } from "./sbar_state.ts";
 import { cl, cls } from "../../core/client/client.ts";
-import { NET_DiagLoss } from "../../core/net_diag.ts";
+import { NET_DiagLoss } from "../../core/net/net_diag.ts";
 import {
   CL_CanDrawCSQCHud,
   CL_CanDrawCSQCScores,
@@ -51,7 +51,7 @@ import { key_state } from "../../core/key_state.ts";
 import { com_args_state } from "../../core/com_args_state.ts";
 import { qc_services } from "./qc_services.ts";
 import type { ClientPic } from "../../core/game_module.ts";
-import type { model_t } from "../../core/gl_model.ts";
+import type { model_t } from "../../core/model/gl_model.ts";
 import {
   _vid,
   fragsort,

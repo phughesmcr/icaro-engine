@@ -2,7 +2,7 @@
 import { assert, assertEqual, assertThrows } from "./support/assert.js";
 import { TD_MountBase } from "./support/test_data.js";
 import { host_state } from "../src/core/host_state.ts";
-import { qcvm } from "../src/core/progs_state.ts";
+import { qcvm } from "../src/core/progs/progs_state.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
 
 // Load the renderer's module cycle in its safe order.
@@ -17,10 +17,10 @@ const pak = await import("../src/core/pak.ts");
 const cvar = await import("../src/core/cvar.ts");
 const host = await import("../src/core/host.ts");
 const { game_client_state } = await import("../src/core/game_client.ts");
-const pr_edict = await import("../src/core/pr_edict.ts");
-const progs = await import("../src/core/progs.ts");
+const pr_edict = await import("../src/core/progs/pr_edict.ts");
+const progs = await import("../src/core/progs/progs.ts");
 const sv_main = await import("../src/core/server/sv_main.ts");
-const gl_model = await import("../src/core/gl_model.ts");
+const gl_model = await import("../src/core/model/gl_model.ts");
 const server = await import("../src/core/server/server.ts");
 const client = await import("../src/core/client/client.ts");
 const q = await import("../src/games/quake/quakedef.ts");

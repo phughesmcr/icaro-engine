@@ -21,7 +21,7 @@ const { r_avertexnormal_dots } = await import("../src/render/anorm_dots.ts");
 const { VectorSubtract, Length } = await import("../src/core/mathlib.ts");
 const gl_rlight = await import("../src/render/gl_rlight.ts");
 const THREE = await import("three");
-const gl_model = await import("../src/core/gl_model.ts");
+const gl_model = await import("../src/core/model/gl_model.ts");
 const { r_origin, vpn, vright, vup } = await import("../src/core/render.ts");
 const { Con_SetPrintFunctions } = await import("../src/core/common.ts");
 

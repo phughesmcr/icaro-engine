@@ -48,7 +48,7 @@ import {
   m_pitch,
   sensitivity,
 } from "../../core/client/cl_main.ts";
-import { bgmvolume, volume } from "../../core/sound.ts";
+import { bgmvolume, volume } from "../../core/client/sound.ts";
 import {
   Cvar_FindVar,
   Cvar_RegisterVariable,
@@ -89,7 +89,7 @@ import {
   Draw_GetVirtualHeight,
   Draw_GetVirtualWidth,
   Draw_SetCanvasScale,
-} from "../../core/gl_draw.ts";
+} from "../../core/client/gl_draw.ts";
 import { SAVEGAME_COMMENT_LENGTH } from "./quakedef.ts";
 import {
   COM_FileExists,
@@ -133,7 +133,7 @@ import { host_timing } from "../../core/host_state.ts";
 import { qc_services } from "./qc_services.ts";
 import { com_args_state } from "../../core/com_args_state.ts";
 import type { ClientPic } from "../../core/game_module.ts";
-import type { net_room_t } from "../../core/net_main.ts";
+import type { net_room_t } from "../../core/net/net_main.ts";
 
 // MENU STATES
 

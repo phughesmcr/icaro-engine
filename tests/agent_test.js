@@ -12,7 +12,7 @@ const keys = await import("../src/core/keys.ts");
 const menu = await import("../src/games/quake/menu.ts");
 const input = await import("../src/core/client/cl_input.ts");
 const client = await import("../src/core/client/client.ts");
-const agent = await import("../src/games/quake/agent.ts");
+const agent = await import("../src/games/quake/agent/agent.ts");
 import {
   TC_BindClient,
   TC_RestoreState,

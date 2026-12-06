@@ -64,8 +64,8 @@ import {
   Con_Printf as RealConPrintf,
   USER_FILE_PREFIX,
 } from "./console.ts";
-import { PR_Init } from "./pr_edict.ts";
-import { Mod_ClearAll, Mod_Init, R_InitTextures } from "./model.ts";
+import { PR_Init } from "./progs/pr_edict.ts";
+import { Mod_ClearAll, Mod_Init, R_InitTextures } from "./model/model.ts";
 import {
   NET_CanSendMessage,
   NET_GetMessage,
@@ -74,7 +74,7 @@ import {
   NET_SendMessage,
   NET_SendToAll,
   NET_Shutdown,
-} from "./net_main.ts";
+} from "./net/net_main.ts";
 import {
   SV_CheckForNewClients,
   SV_ClearDatagram,
@@ -119,7 +119,7 @@ import {
   PR_SwitchQCVM,
   qcvm,
   sv_qcvm,
-} from "./progs_state.ts";
+} from "./progs/progs_state.ts";
 import { key_state } from "./key_state.ts";
 import { com_args_state } from "./com_args_state.ts";
 

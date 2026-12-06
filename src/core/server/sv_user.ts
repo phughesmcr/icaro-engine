@@ -10,7 +10,7 @@ import {
   src_client,
 } from "../cmd.ts";
 import { key_game } from "../keys.ts";
-import { NET_GetMessage } from "../net_main.ts";
+import { NET_GetMessage } from "../net/net_main.ts";
 import { server_context } from "../server_context.ts";
 import { V_CalcRoll as _V_CalcRoll } from "../v_roll.ts";
 import {
@@ -57,11 +57,11 @@ import {
 import { host_state, host_timing } from "../host_state.ts";
 import { key_state } from "../key_state.ts";
 import { msg_state } from "../msg_state.ts";
-import { OFS_PARM0 } from "../pr_comp.ts";
-import { CLIENT_COMMAND_SIZE, pr_extfuncs } from "../pr_edict.ts";
-import { PR_ExecuteProgram } from "../pr_exec.ts";
-import { EDICT_TO_PROG, G_INT_SET } from "../progs.ts";
-import { qcvm } from "../progs_state.ts";
+import { OFS_PARM0 } from "../progs/pr_comp.ts";
+import { CLIENT_COMMAND_SIZE, pr_extfuncs } from "../progs/pr_edict.ts";
+import { PR_ExecuteProgram } from "../progs/pr_exec.ts";
+import { EDICT_TO_PROG, G_INT_SET } from "../progs/progs.ts";
+import { qcvm } from "../progs/progs_state.ts";
 import type { client_t } from "./server.ts";
 import {
   FL_ONGROUND,
@@ -72,7 +72,7 @@ import {
   SV_MOVE_FLOOD_BURST,
   SV_MOVE_FLOOD_RATE,
 } from "./server.ts";
-import { net_state } from "../net_state.ts";
+import { net_state } from "../net/net_state.ts";
 
 // host_state.sv_player, host_client, host_client.edict and svs.clients carry
 // "!": C reads these globals unchecked. SV_RunClients sets the first three;

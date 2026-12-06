@@ -14,7 +14,7 @@ import {
   Mod_ForName,
   Mod_Init,
   R_InitTextures,
-} from "../../src/core/gl_model.ts";
+} from "../../src/core/model/gl_model.ts";
 import { cl } from "../../src/core/client/client.ts";
 import { r_origin, r_refdef, vpn, vright, vup } from "../../src/core/render.ts";
 import { AngleVectors } from "../../src/core/mathlib.ts";
@@ -46,7 +46,7 @@ const { cl_frame, cl_world } = await import(
 const { GL_ModelUploader } = await import(
   "../../src/render/gl_model_upload.ts"
 );
-const { Mod_RegisterUploader } = await import("../../src/core/model.ts");
+const { Mod_RegisterUploader } = await import("../../src/core/model/model.ts");
 R_BindScene(cl_frame, cl_world);
 Mod_RegisterUploader(GL_ModelUploader);
 

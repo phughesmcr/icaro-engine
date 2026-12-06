@@ -4,12 +4,12 @@
 // (SV_Phys_TestHooks, SV_User_TestHooks), and returns a function that puts
 // everything back, for the test's finally.
 
-import "../../src/core/progs.ts";
+import "../../src/core/progs/progs.ts";
 import { sv, svs } from "../../src/core/server/server.ts";
 import { SV_Phys_TestHooks } from "../../src/core/server/sv_phys.ts";
 import { SV_User_TestHooks } from "../../src/core/server/sv_user.ts";
 import { host_state, host_timing } from "../../src/core/host_state.ts";
-import { qcvm } from "../../src/core/progs_state.ts";
+import { qcvm } from "../../src/core/progs/progs_state.ts";
 
 function assignSaved(target, fields) {
   const saved = {};

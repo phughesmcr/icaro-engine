@@ -12,7 +12,7 @@ import {
   PF_Fixme,
   pr_checkextension,
   pr_extnames,
-} from "../src/core/pr_builtins.ts";
+} from "../src/core/progs/pr_builtins.ts";
 import {
   pr_extbuiltins,
   PR_InitBuiltins,
@@ -28,8 +28,8 @@ import {
   OP_CALL1,
   OP_CALL3,
   OP_DONE,
-} from "../src/core/pr_comp.ts";
-import { PR_ExecuteProgram } from "../src/core/pr_exec.ts";
+} from "../src/core/progs/pr_comp.ts";
+import { PR_ExecuteProgram } from "../src/core/progs/pr_exec.ts";
 import { CLIENT_OK } from "../src/platform/trust.ts";
 import {
   PR_AppendString,
@@ -39,8 +39,8 @@ import {
   PR_SetStringsData,
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
-} from "../src/core/progs.ts";
-import { qcvm } from "../src/core/progs_state.ts";
+} from "../src/core/progs/progs.ts";
+import { qcvm } from "../src/core/progs/progs_state.ts";
 import { host_state } from "../src/core/host_state.ts";
 import { TP_InitPrEdict } from "./support/pr_bind.js";
 

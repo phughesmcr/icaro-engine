@@ -32,7 +32,7 @@ const {
   LERP_RESETMOVE,
 } = await import("../src/core/render.ts");
 const { MOD_NOLERP, nameInList, mod_alias } = await import(
-  "../src/core/gl_model.ts"
+  "../src/core/model/gl_model.ts"
 );
 const { TR_BindClient } = await import("./support/render_bind.js");
 TR_BindClient();
@@ -581,11 +581,11 @@ async function lerpFinishRoundTrip(
   staleFlags = 0,
 ) {
   const { OFS_RETURN, OP_CALL0, OP_DONE } = await import(
-    "../src/core/pr_comp.ts"
+    "../src/core/progs/pr_comp.ts"
   );
-  const { PR_AllocEdicts } = await import("../src/core/pr_edict.ts");
-  const { PR_SetStatements } = await import("../src/core/progs.ts");
-  const { qcvm } = await import("../src/core/progs_state.ts");
+  const { PR_AllocEdicts } = await import("../src/core/progs/pr_edict.ts");
+  const { PR_SetStatements } = await import("../src/core/progs/progs.ts");
+  const { qcvm } = await import("../src/core/progs/progs_state.ts");
   const { server_context } = await import("../src/core/server_context.ts");
   const { svs } = await import("../src/core/server/server.ts");
   const { SV_Physics } = await import("../src/core/server/sv_phys.ts");
@@ -599,7 +599,7 @@ async function lerpFinishRoundTrip(
   const { cl_state } = await import("../src/core/client/cl_state.ts");
   const common = await import("../src/core/common.ts");
   const { msg_state } = await import("../src/core/msg_state.ts");
-  const net = await import("../src/core/net.ts");
+  const net = await import("../src/core/net/net.ts");
   const protocol = await import("../src/games/quake/protocol.ts");
   const { packet_entities_t } = await import(
     "../src/games/quake/quakedef.ts"

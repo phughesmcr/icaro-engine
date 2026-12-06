@@ -9,7 +9,7 @@ const gl_brush = await import("../src/render/gl_brush.ts");
 const gl_lightmap = await import("../src/render/gl_lightmap.ts");
 const glquake = await import("../src/render/glquake.ts");
 await import("../src/render/gl_rmain.ts");
-const mod_types = await import("../src/core/mod_types.ts");
+const mod_types = await import("../src/core/model/mod_types.ts");
 const gl_rlight = await import("../src/render/gl_rlight.ts");
 const view = await import("../src/core/client/view.ts");
 const THREE = await import("three");

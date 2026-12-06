@@ -75,9 +75,9 @@ import { CL_Host_Register } from "../core/client/cl_host.ts";
 import { quakeGame } from "../games/quake/game.ts";
 import { quakeClientGame } from "../games/quake/cl_game.ts";
 import { Cbuf_AddText } from "../core/cmd.ts";
-import { Mod_SetLoadClientAssets } from "../core/model.ts";
+import { Mod_SetLoadClientAssets } from "../core/model/model.ts";
 import { ca_connected, cls, SIGNONS } from "../core/client/client.ts";
-import { NET_SetBrowserTransports } from "../core/net_main.ts";
+import { NET_SetBrowserTransports } from "../core/net/net_main.ts";
 import {
   WS_CanSendMessage,
   WS_CanSendUnreliableMessage,

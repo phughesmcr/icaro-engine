@@ -14,7 +14,7 @@ const {
   CL_Disconnect,
 } = await import("../src/core/client/cl_main.ts");
 const { Mod_FindName, mod_brush, mod_alias } = await import(
-  "../src/core/gl_model.ts"
+  "../src/core/model/gl_model.ts"
 );
 const { sv } = await import("../src/core/server/server.ts");
 const { cls, cl, cl_entities } = await import("../src/core/client/client.ts");
@@ -417,9 +417,9 @@ Deno.test("CL_LinkPlayers fills in the view entity without drawing it", async ()
 
 const { ca_connected, ca_disconnected } = client;
 
-const net = await import("../src/core/net.ts");
+const net = await import("../src/core/net/net.ts");
 
-const { net_state } = await import("../src/core/net_state.ts");
+const { net_state } = await import("../src/core/net/net_state.ts");
 
 const { SZ_Alloc, SZ_Clear, SZ_Write } = await import("../src/core/common.ts");
 

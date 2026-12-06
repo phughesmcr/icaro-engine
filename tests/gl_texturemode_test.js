@@ -8,7 +8,7 @@ import { com_args_state } from "../src/core/com_args_state.ts";
 // Bootstrap the renderer's circular module graph in its safe order.
 await import("../src/render/gl_rsurf.ts");
 
-const gl_draw = await import("../src/core/gl_draw.ts");
+const gl_draw = await import("../src/core/client/gl_draw.ts");
 const glquake = await import("../src/render/glquake.ts");
 const cmd = await import("../src/core/cmd.ts");
 const THREE = await import("three");
@@ -154,7 +154,7 @@ Deno.test("gl_texturemode ignores a bad filter name and the old 0/1 values", () 
 Deno.test("gl_texturemode re-filters a loaded alias model skin", async () => {
   await import("../src/core/pak.ts");
   await import("../src/core/common.ts");
-  const gl_model = await import("../src/core/gl_model.ts");
+  const gl_model = await import("../src/core/model/gl_model.ts");
   const oldRegistry = glquake._allGameTextures.slice();
   const oldMin = gl_texfilter.gl_filter_min;
   const oldMax = gl_texfilter.gl_filter_max;

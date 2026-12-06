@@ -5,7 +5,7 @@ import { gl_texfilter } from "../src/core/gl_texfilter_state.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
-const gl_model = await import("../src/core/gl_model.ts");
+const gl_model = await import("../src/core/model/gl_model.ts");
 const glquake = await import("../src/render/glquake.ts");
 await import("../src/render/gl_rsurf.ts");
 const gl_surf_anim = await import("../src/render/gl_surf_anim.ts");
@@ -19,7 +19,7 @@ const { VID_SetPalette } = await import(
 );
 const gl_warp = await import("../src/render/gl_warp.ts");
 const { Cmd_ExecuteString, src_command } = await import("../src/core/cmd.ts");
-const { model_state } = await import("../src/core/model_state.ts");
+const { model_state } = await import("../src/core/model/model_state.ts");
 const bspfile = await import("../src/core/bspfile.ts");
 const { COM_AddPack } = await import("../src/core/pak.ts");
 const { GL_LoadTexture } = await import("../src/render/gl_model_upload.ts");

@@ -22,9 +22,9 @@ import {
   RL_MAX_RAYS,
   RL_MAX_TICS,
   RL_REWARD,
-} from "../src/games/quake/agent.ts";
+} from "../src/games/quake/agent/agent.ts";
 import { Cbuf_AddText } from "../src/core/cmd.ts";
-import { EDICT_NUM, PR_GetString } from "../src/core/progs.ts";
+import { EDICT_NUM, PR_GetString } from "../src/core/progs/progs.ts";
 import { sv } from "../src/core/server/server.ts";
 import { SV_LinkEdict } from "../src/core/server/world.ts";
 import { cl_state } from "../src/core/client/cl_state.ts";

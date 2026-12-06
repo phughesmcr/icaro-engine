@@ -17,11 +17,11 @@ import {
   CL_GetPredictedPlayer,
 } from "../../src/core/client/cl_pred.ts";
 import { ca_connected } from "../../src/core/client_host.ts";
-import { net_counts } from "../../src/core/net.ts";
-import { NET_SendUnreliableMessage } from "../../src/core/net_main.ts";
+import { net_counts } from "../../src/core/net/net.ts";
+import { NET_SendUnreliableMessage } from "../../src/core/net/net_main.ts";
 import { MSG_WriteByte, sizebuf_t, SZ_Alloc } from "../../src/core/common.ts";
 import { clc_move } from "../../src/core/protocol_defs.ts";
-import { NET_DiagGet } from "../../src/core/net_diag.ts";
+import { NET_DiagGet } from "../../src/core/net/net_diag.ts";
 import {
   MAX_SCOREBOARD,
   STAT_ACTIVEWEAPON,

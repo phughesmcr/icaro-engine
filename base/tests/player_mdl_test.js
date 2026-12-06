@@ -8,7 +8,7 @@ import { assert, assertEqual } from "../../tests/support/assert.js";
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../../src/render/gl_rsurf.ts");
 
-const gl_model = await import("../../src/core/gl_model.ts");
+const gl_model = await import("../../src/core/model/gl_model.ts");
 const { COM_AddPack } = await import("../../src/core/pak.ts");
 const { TR_BindClient } = await import("../../tests/support/render_bind.js");
 TR_BindClient();

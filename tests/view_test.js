@@ -26,7 +26,7 @@ const {
 } = await import("../src/core/client/view.ts");
 const sbar = await import("../src/games/quake/sbar.ts");
 const { Draw_GetVirtualWidth, Draw_GetVirtualHeight } = await import(
-  "../src/core/gl_draw.ts"
+  "../src/core/client/gl_draw.ts"
 );
 const { CSHIFT_DAMAGE, NUM_CSHIFTS } = await import(
   "../src/core/client/client.ts"
@@ -35,7 +35,7 @@ const { Cvar_SetValue, Cvar_RegisterVariable } = await import(
   "../src/core/cvar.ts"
 );
 const { CL_ParseClientdata } = await import("../src/core/client/cl_parse.ts");
-const net = await import("../src/core/net.ts");
+const net = await import("../src/core/net/net.ts");
 const common = await import("../src/core/common.ts");
 const { SU_PUNCH1 } = await import("../src/games/quake/protocol.ts");
 

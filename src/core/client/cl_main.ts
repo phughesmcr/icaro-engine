@@ -18,8 +18,8 @@ import {
   NET_SendMessage,
   NET_SendUnreliableMessage,
   NET_SetQuietConnect,
-} from "../net_main.ts";
-import type { qsocket_t } from "../net.ts";
+} from "../net/net_main.ts";
+import type { qsocket_t } from "../net/net.ts";
 import { COM_ErrorMessage } from "../pak.ts";
 import {
   CLR_Cancel,
@@ -116,7 +116,7 @@ import {
   SCR_EndLoadingPlaque,
   SCR_UpdateZoom,
 } from "./gl_screen.ts";
-import { S_StopAllSounds } from "../snd_dma.ts";
+import { S_StopAllSounds } from "./snd_dma.ts";
 import { key_menu } from "../keys.ts";
 import { V_ResetEffects, V_ResetPunchAngles, V_UsePrediction } from "./view.ts";
 import { Sys_FloatTime, Sys_PageURL } from "../../platform/sys.ts";

@@ -18,7 +18,7 @@ import type {
   glpoly_t,
   msurface_t,
   texture_t,
-} from "../core/mod_types.ts";
+} from "../core/model/mod_types.ts";
 import type { GpuTexture } from "../core/render_port.ts";
 import type { AliasMaterial } from "./gl_materials.ts";
 import type { AliasPoseTemplate, MD5Model } from "./gl_md5.ts";
@@ -174,7 +174,7 @@ export const TEXTURE1_SGIS = 0x835F;
 
 // glpoly_t and lightmap sizes, defined in core with the types that use them
 export { MAXLIGHTMAPS } from "../core/bspfile.ts";
-export { VERTEXSIZE } from "../core/mod_types.ts";
+export { VERTEXSIZE } from "../core/model/mod_types.ts";
 
 /** glquake.h */
 export const BACKFACE_EPSILON = 0.01;
@@ -185,7 +185,7 @@ export const texture_mode = 0; // GL_LINEAR_MIPMAP_NEAREST equivalent
 
 // POLYGON STRUCTURE (canonical definition in mod_types.js)
 
-export { glpoly_t } from "../core/mod_types.ts";
+export { glpoly_t } from "../core/model/mod_types.ts";
 
 // GL VERTEX TYPE
 

@@ -9,9 +9,9 @@ import { fileURLToPath } from "node:url";
 import { COM_InitArgv } from "../../src/core/common.ts";
 import { Cbuf_Init, Cmd_Init } from "../../src/core/cmd.ts";
 import { Memory_Init } from "../../src/core/zone.ts";
-import { PR_Init, PR_LoadProgs } from "../../src/core/pr_edict.ts";
-import { PR_GetString } from "../../src/core/progs.ts";
-import { qcvm } from "../../src/core/progs_state.ts";
+import { PR_Init, PR_LoadProgs } from "../../src/core/progs/pr_edict.ts";
+import { PR_GetString } from "../../src/core/progs/progs.ts";
+import { qcvm } from "../../src/core/progs/progs_state.ts";
 import { quakeGame } from "../../src/games/quake/game.ts";
 import {
   ENTVARS_COUNT,
@@ -19,7 +19,7 @@ import {
   globalvars_t_fields,
   PROGHEADER_CRC,
 } from "../../src/core/server/progdefs.ts";
-import { ev_entity, PROG_VERSION } from "../../src/core/pr_comp.ts";
+import { ev_entity, PROG_VERSION } from "../../src/core/progs/pr_comp.ts";
 import { Base_Build, BASE_PAK_BUDGET, Base_Progs } from "../gen/build.js";
 import { QC_HASH_NAME, Qc_SourcesHash } from "../gen/qc.js";
 import { Base_ReadSources } from "../gen/sources.js";
