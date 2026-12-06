@@ -260,7 +260,7 @@ Start with start {map: "${names.level}", skill: 1}. Each result is an observatio
 - events since the last call (pickups, damage, messages, level changes);
 - with map: N (step, goto, turn_to, attack, observe), an N x N ASCII map of 32-unit cells around you, turned so you are "^" at the centre facing up (left is left): . floor at your height, + higher (a ledge or stairs up), - lower (a drop), # wall, ~ water, ! slime or lava, blank nothing to stand on or not in view; D door, L lift, B button, E exit, T teleporter, M monster, P player, w weapon, k key, i other item, x explosive box, * projectile;
 - "tic=N hash=H": tics since start and a hash of the game state.
-step holds buttons for N tics, then releases them: buttons forward back moveleft moveright left right lookup lookdown jump attack speed up down strafe use. yaw: degrees, + turns left. pitch: + looks down. face: absolute yaw. impulse 1-8 selects a weapon.
+step holds buttons for N tics, then releases them; with hold: true they stay down until a step names buttons (buttons: "" releases): buttons forward back moveleft moveright left right lookup lookdown jump attack speed up down strafe use. yaw: degrees, + turns left. pitch: + looks down. face: absolute yaw. impulse 1-8 selects a weapon.
 Quake has no use key: walk into buttons and doors; shoot some buttons. "exit" entities are level exits: walk into them.
 goto {id} or goto {pos: [x, y, z]} walks there along the level's walk graph (doors, lifts, teleporters, drops and jumps included) and stops early when hurt; when blocked it names what blocks the way and how it opens (a key, a button #id, shoot it).
 turn_to {id} faces an entity (or {yaw} an absolute yaw) without advancing the game. attack {id} aims at it every tic and fires while it is in sight, until it is killed, gone, out of sight, you are out of ammo (or have only the axe and are out of reach), hurt to death, or max_tics; it doesn't move.
@@ -270,7 +270,7 @@ rl_spec and rl_step are for RL programs, not for reading: a fixed-size numeric o
 screenshot has no pixels here (no renderer headless): it says so. Read the observation's text instead.`;
 
 const BUTTONS_DESC =
-  "Buttons held for the step, comma separated: forward back moveleft moveright left right lookup lookdown jump attack speed up down strafe use";
+  'Buttons held for the step, comma separated: forward back moveleft moveright left right lookup lookdown jump attack speed up down strafe use. Left out, the ones a hold left down stay held; "" releases them';
 
 // Out-of-range values are errors, not clamped, so a logged call replays as
 // it was written
@@ -323,7 +323,9 @@ const STEP_ARGS = z.strictObject({
   tics: int(0, 72 * 60).optional().describe(
     "Tics to run (default 1; 72 = 1 s)",
   ),
-  hold: z.boolean().optional().describe("Keep the buttons held after the step"),
+  hold: z.boolean().optional().describe(
+    "Keep the buttons held after the step, until a step names buttons",
+  ),
   ents,
   map,
 });

@@ -415,7 +415,8 @@ Points about the tiers:
   pretty JSON. A `format: 'json'` option serves programmatic clients with the
   same facts as fields (`AgentObservation`): `state`, `ui` (`focus`, `menu`),
   `level`, `player` (position as precise as the protocol sends it, absolute angles, velocity, ground,
-  health, armor, weapon and ammo, keys, powerups), entities with their own
+  health, armor, weapon and ammo, keys, powerups, the buttons still held and,
+  with a local server, the impulse not yet acted on), entities with their own
   `facing`, events and the map. A step's adds `moved`, the distance the player
   got across the floor, so a client can tell a walk from a wall.
 - **Ground truth.** When `sv.active` (single player or listen server), the

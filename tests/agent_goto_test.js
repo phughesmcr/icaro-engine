@@ -115,9 +115,48 @@ Deno.test({
       ents: 0,
       format: "json",
     });
-    await Agent_Step({}, 1, { ents: 0 }); // releases forward
     const speed = Math.hypot(held.player.vx, held.player.vy);
     assert(speed > 100, "velocity while walking: " + speed);
+    assert(held.player.held.join() === "forward", "held: " + held.player.held);
+
+    // a step that names no buttons keeps walking; buttons "" stops
+    const kept = await Agent_Step({ yaw: 5 }, 12, { ents: 0, format: "json" });
+    assert(kept.moved > 20, "still walking after the hold: " + kept.moved);
+    const stopped = await Agent_Step({ buttons: "" }, 36, {
+      ents: 0,
+      format: "json",
+    });
+    assert(stopped.player.held.length === 0, "released");
+    const after = await Agent_Step({}, 12, { ents: 0, format: "json" });
+    assert(after.moved < 1, "standing after the release: " + after.moved);
+  },
+});
+
+Deno.test({
+  name: "agent: an impulse the game hasn't acted on yet is an event",
+  ...ENGINE_TEST,
+  fn: async () => {
+    await start(1, true, GRUNT_MAP);
+    // a shot: the weapon can't change until attack_finished (W_WeaponFrame)
+    await Agent_Step({ buttons: "attack" }, 2, { ents: 0 });
+    const queued = await Agent_Step({ impulse: 1, buttons: "" }, 1, {
+      ents: 0,
+      format: "json",
+    });
+    assert(
+      queued.events.some((e) => e.startsWith("impulse 1: still queued")),
+      "events: " + queued.events.join(" | "),
+    );
+    assert(queued.player.impulse === 1, "impulse " + queued.player.impulse);
+    const later = await Agent_Step({}, 72, { ents: 0, format: "json" });
+    assert(later.player.weapon === "axe", "weapon " + later.player.weapon);
+    assert(later.player.impulse === 0, "acted on");
+    const hidden = await Agent_Step({}, 1, {
+      ents: 0,
+      format: "json",
+      truth: false,
+    });
+    assert(hidden.player.impulse === null, "no impulse without truth");
   },
 });
 

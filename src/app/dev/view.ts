@@ -165,11 +165,12 @@ export async function set(view: dev_view_t): Promise<dev_view_result_t> {
   SV_LinkEdict(edict, false);
   if (fov !== null) Cvar_SetValue("fov", fov);
 
-  await Agent_Step({}, SET_TICS);
+  // buttons "": a held step's buttons would walk the player off the spot
+  await Agent_Step({ buttons: "" }, SET_TICS);
   if (angles !== null) {
     // svc_setangle rounds to the protocol's angle steps
     for (let i = 0; i < 3; i++) cl.viewangles[i] = angles[i];
-    await Agent_Step({}, 2);
+    await Agent_Step({ buttons: "" }, 2);
   }
 
   const at = Array.from(cl_entities[cl.viewentity].origin);
@@ -242,7 +243,7 @@ export async function freeze(
   }
   frozen = { hide };
 
-  if (tics > 0) await Agent_Step({}, tics);
+  if (tics > 0) await Agent_Step({ buttons: "" }, tics);
   if (time !== undefined && Math.abs(cl.time - time) > TIC) {
     throw new Error(
       "view freeze: the game is at " + cl.time.toFixed(3) +

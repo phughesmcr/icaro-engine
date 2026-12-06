@@ -95,8 +95,14 @@ Deno.test("agent: held buttons press and release the client buttons", async () =
       /"fly"/,
       "unknown button rejected",
     );
-    await agent.Agent_Step({}, 0, { ents: 0 }); // not held: released after the step
+    // a step that names no buttons leaves the held ones down
+    await agent.Agent_Step({ yaw: 10 }, 0, { ents: 0 });
+    assert((input.in_attack.state & 1) === 1, "a step without buttons keeps");
+    await agent.Agent_Step({ buttons: "attack" }, 0, { ents: 0 });
     assert((input.in_attack.state & 1) === 0, "released when not held");
+    await agent.Agent_Step({ buttons: "attack", hold: true }, 0, { ents: 0 });
+    await agent.Agent_Step({ buttons: "" }, 0, { ents: 0 });
+    assert((input.in_attack.state & 1) === 0, 'buttons "" releases');
     await agent.Agent_Step({ buttons: "jump", hold: true }, 0, { ents: 0 });
   } finally {
     agent.Agent_Detach();
