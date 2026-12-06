@@ -8,6 +8,9 @@ import { assertJson } from "./support/assert.js";
 await import("../src/render/gl_rsurf.ts");
 
 const common = await import("../src/core/common.ts");
+common.COM_SetContent(
+  (await import("../src/games/quake/content.ts")).quakeContent,
+);
 const cmd = await import("../src/core/cmd.ts");
 const cvar = await import("../src/core/cvar.ts");
 const keys = await import("../src/core/keys.ts");

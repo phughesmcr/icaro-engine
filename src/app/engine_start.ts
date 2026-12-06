@@ -7,7 +7,11 @@
 // WinQuake/sys_win.c WinMain() + main() after the arguments are known.
 
 import { Sys_Error, Sys_Printf } from "../platform/sys.ts";
-import { COM_GameDirArgs, COM_InitArgv } from "../core/common.ts";
+import {
+  COM_GameDirArgs,
+  COM_InitArgv,
+  COM_SetContent,
+} from "../core/common.ts";
 import { Perf_Mark, Perf_Measure } from "../platform/perf_marks.ts";
 import {
   Host_Init,
@@ -338,6 +342,7 @@ export async function Engine_Start(
   Perf_Mark("engine-start");
   parms.argv = argv;
   parms.argc = parms.argv.length;
+  COM_SetContent(defaultGame.content);
   COM_InitArgv(parms.argv);
 
   // ?cfg.<cvar>= settings (transient, never saved) and trusted desktop CLI
@@ -399,7 +404,7 @@ export async function Engine_Start(
 
   // common.c COM_InitFilesystem: the mission pack's or -game directory
   // after id1, so its progs.dat, gfx.wad and maps are found first. Taken
-  // from the arguments, not the flags: -quoth sets the hipnotic flag but
+  // from the arguments, not Quake's flags: -quoth sets the hipnotic flag but
   // mounts only quoth. A directory must have a pak0.pak: HTTP has no
   // directory listing, so without one a mistyped name would quietly play
   // id1 (Ironwail stops on a missing directory too).

@@ -471,7 +471,9 @@ Deno.test("game switches on Icaro's base without the registered version", async 
   const argv = com_args_state.com_argv;
   const oldRegistered = com_args_state.registered;
   const switches = [];
+  const { quakeContent } = await import("../src/games/quake/content.ts");
   try {
+    common.COM_SetContent(quakeContent); // it has a registered version
     common.COM_InitArgv(["quake", "-game", "mygame"]);
     com_args_state.registered = new cvar.cvar_t("registered", "0");
     com_args_state.registered.value = 0;
@@ -485,6 +487,7 @@ Deno.test("game switches on Icaro's base without the registered version", async 
     assertEqual(JSON.stringify(switches), "[null]", "switched");
   } finally {
     host_cmd.Host_SetGameSwitcher(null);
+    common.COM_SetContent(null);
     com_args_state.registered = oldRegistered;
     common.COM_InitArgv(argv ?? []);
   }

@@ -49,7 +49,7 @@ import {
 } from "../../core/client/cl_csqc.ts";
 import { key_menu } from "../../core/keys.ts";
 import { key_state } from "../../core/key_state.ts";
-import { com_args_state } from "../../core/com_args_state.ts";
+import { quake_args_state } from "./content.ts";
 import { qc_services } from "./qc_services.ts";
 import type { ClientPic } from "../../core/game_module.ts";
 import type { model_t } from "../../core/model/mod_types.ts";
@@ -223,7 +223,7 @@ export function Sbar_Init() {
   sb_scorebar = qc_services.Draw_PicFromWad("scorebar");
 
   //MED 01/04/97 added new hipnotic weapons
-  if (com_args_state.hipnotic) {
+  if (quake_args_state.hipnotic) {
     hsb_weapons[0][0] = qc_services.Draw_PicFromWad("inv_laser");
     hsb_weapons[0][1] = qc_services.Draw_PicFromWad("inv_mjolnir");
     hsb_weapons[0][2] = qc_services.Draw_PicFromWad("inv_gren_prox");
@@ -258,7 +258,7 @@ export function Sbar_Init() {
     hsb_items[1] = qc_services.Draw_PicFromWad("sb_eshld");
   }
 
-  if (com_args_state.rogue) {
+  if (quake_args_state.rogue) {
     rsb_invbar[0] = qc_services.Draw_PicFromWad("r_invbar1");
     rsb_invbar[1] = qc_services.Draw_PicFromWad("r_invbar2");
 
@@ -369,7 +369,7 @@ export function Sbar_DrawNum(
 }
 
 function Sbar_DrawInventory() {
-  if (com_args_state.rogue) {
+  if (quake_args_state.rogue) {
     if (cl.stats[STAT_ACTIVEWEAPON] >= RIT_LAVA_NAILGUN) {
       Sbar_DrawPicAlpha(0, -24, rsb_invbar[0], scr_sbaralpha.value); //johnfitz -- scr_sbaralpha
     } else {
@@ -408,7 +408,7 @@ function Sbar_DrawInventory() {
 
   // MED 01/04/97
   // hipnotic weapons
-  if (com_args_state.hipnotic) {
+  if (quake_args_state.hipnotic) {
     let grenadeflashing = 0;
     for (let i = 0; i < 4; i++) {
       if (cl.items & (1 << hipweapons[i])) {
@@ -453,7 +453,7 @@ function Sbar_DrawInventory() {
     }
   }
 
-  if (com_args_state.rogue) {
+  if (quake_args_state.rogue) {
     // check for powered up weapon.
     if (cl.stats[STAT_ACTIVEWEAPON] >= RIT_LAVA_NAILGUN) {
       for (let i = 0; i < 5; i++) {
@@ -490,7 +490,7 @@ function Sbar_DrawInventory() {
         sbar_state.sb_updates = 0;
       } else {
         //MED 01/04/97 changed keys
-        if (!com_args_state.hipnotic || (i > 1)) {
+        if (!quake_args_state.hipnotic || (i > 1)) {
           Sbar_DrawPic(192 + i * 16, -16, sb_items[i]);
         }
       }
@@ -503,7 +503,7 @@ function Sbar_DrawInventory() {
 
   //MED 01/04/97 added hipnotic items
   // hipnotic items
-  if (com_args_state.hipnotic) {
+  if (quake_args_state.hipnotic) {
     for (let i = 0; i < 2; i++) {
       if (cl.items & (1 << (24 + i))) {
         const time = cl.item_gettime[24 + i];
@@ -521,7 +521,7 @@ function Sbar_DrawInventory() {
     }
   }
 
-  if (com_args_state.rogue) {
+  if (quake_args_state.rogue) {
     // new rogue items
     for (let i = 0; i < 2; i++) {
       if (cl.items & (1 << (29 + i))) {
@@ -759,7 +759,7 @@ function Sbar_DrawFace() {
   // PGM 01/19/97 - team color drawing
   // PGM 03/02/97 - fixed so color swatch only appears in CTF modes
   if (
-    com_args_state.rogue &&
+    quake_args_state.rogue &&
     (cl.maxclients !== 1) &&
     (teamplay.value > 3) &&
     (teamplay.value < 7)
@@ -897,8 +897,8 @@ export function Sbar_GetFootprint() {
         n = Sbar_FootprintRect(n, k, x, bottom - 9, 192, 9);
       }
       let y = Math.floor((bottom - 148) * 0.5 + 16 * 7 * 0.5 + 0.5);
-      if (com_args_state.hipnotic) y += 12;
-      const rows = com_args_state.hipnotic ? 11 : 7;
+      if (quake_args_state.hipnotic) y += 12;
+      const rows = quake_args_state.hipnotic ? 11 : 7;
       // Sbar2_DrawPic's +24: row i is drawn at y - 16 * i + 24
       const y0 = y + 24 - 16 * (rows - 1);
       n = Sbar_FootprintRect(n, k, right - 24, y0, 24, 16 * rows);
@@ -976,7 +976,7 @@ export function Sbar_Draw() {
 
     // keys (hipnotic only)
     //MED 01/04/97 moved keys here so they would not be overwritten
-    if (com_args_state.hipnotic) {
+    if (quake_args_state.hipnotic) {
       if (cl.items & IT_KEY1) {
         Sbar_DrawPic(209, 3, sb_items[0]);
       }

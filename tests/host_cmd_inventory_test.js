@@ -7,6 +7,8 @@ import { assertEqual } from "./support/assert.js";
 import { server_context } from "../src/core/server_context.ts";
 import { qcvm } from "../src/core/progs/progs_state.ts";
 const common = await import("../src/core/common.ts");
+const { quakeContent } = await import("../src/games/quake/content.ts");
+common.COM_SetContent(quakeContent);
 const cmd = await import("../src/core/cmd.ts");
 const cvar = await import("../src/core/cvar.ts");
 const progs = await import("../src/core/progs/progs.ts");
@@ -436,6 +438,19 @@ Deno.test("game with no argument prints the current game (COM_Game_f)", async ()
     assertEqual(run("game"), '"game" is "mymod"\n', "-game");
     common.COM_InitArgv(["quake"]);
     assertEqual(run("game"), '"game" is "id1"\n', "no game directory");
+  });
+});
+
+Deno.test("game needs no registered version when the content has none", async () => {
+  await withGame("0", () => {
+    const shareware = "Mods need the registered version.";
+    assertEqual(host_cmd.Host_GameSwitchRefusal(), shareware, "Quake's");
+    try {
+      common.COM_SetContent({ ...quakeContent, registeredPic: null });
+      assertEqual(host_cmd.Host_GameSwitchRefusal(), null, "no picture");
+    } finally {
+      common.COM_SetContent(quakeContent);
+    }
   });
 });
 

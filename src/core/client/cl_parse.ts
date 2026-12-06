@@ -1694,7 +1694,7 @@ export function CL_ParseClientdata(
 
   i = MSG_ReadByte();
 
-  if (com_args_state.standard_quake) {
+  if (com_args_state.mission_pack === false) {
     if (cl.stats[STAT_ACTIVEWEAPON] !== i) {
       cl.stats[STAT_ACTIVEWEAPON] = i;
       // Sbar_Changed();

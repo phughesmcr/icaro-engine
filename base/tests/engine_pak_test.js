@@ -6,7 +6,8 @@
 import { assertEqual, assertThrows } from "../../tests/support/assert.js";
 import { fileURLToPath } from "node:url";
 import { com_args_state } from "../../src/core/com_args_state.ts";
-import { COM_Init } from "../../src/core/common.ts";
+import { COM_Init, COM_SetContent } from "../../src/core/common.ts";
+import { quakeContent } from "../../src/games/quake/content.ts";
 import {
   COM_AddEnginePak,
   COM_AddPack,
@@ -26,6 +27,8 @@ import {
 } from "../gen/engine_pak.js";
 import { Pak_Write } from "../../tools/formats/pak.js";
 import { Base_ReadSources } from "../gen/sources.js";
+
+COM_SetContent(quakeContent);
 
 const BASE_DIR = fileURLToPath(new URL("../", import.meta.url));
 const URL_ = "https://icaro.test/" + COM_ENGINE_PAK_URL;

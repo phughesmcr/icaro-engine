@@ -40,7 +40,7 @@ import {
 } from "./quakedef.ts";
 import { sbar_state } from "./sbar_state.ts";
 import { cl } from "../../core/client/client.ts";
-import { com_args_state } from "../../core/com_args_state.ts";
+import { quake_args_state } from "./content.ts";
 import type { ClientPic } from "../../core/game_module.ts";
 
 // STATUS BAR CONSTANTS
@@ -225,7 +225,7 @@ export function Sbar_FacePic() {
 /** Ironwail Sbar_ArmorPic: the armour icon, the disc when invulnerable */
 export function Sbar_ArmorPic() {
   if ((cl.items & IT_INVULNERABILITY) !== 0) return sb_pics.sb_disc;
-  if (com_args_state.rogue) {
+  if (quake_args_state.rogue) {
     if ((cl.items & RIT_ARMOR3) !== 0) return sb_armor[2];
     if ((cl.items & RIT_ARMOR2) !== 0) return sb_armor[1];
     if ((cl.items & RIT_ARMOR1) !== 0) return sb_armor[0];
@@ -239,7 +239,7 @@ export function Sbar_ArmorPic() {
 
 /** Ironwail Sbar_AmmoPic: the icon of the current ammo type */
 export function Sbar_AmmoPic() {
-  if (com_args_state.rogue) {
+  if (quake_args_state.rogue) {
     if ((cl.items & RIT_SHELLS) !== 0) return sb_ammo[0];
     if ((cl.items & RIT_NAILS) !== 0) return sb_ammo[1];
     if ((cl.items & RIT_ROCKETS) !== 0) return sb_ammo[2];
@@ -258,7 +258,7 @@ export function Sbar_AmmoPic() {
 
 /** Ironwail Sbar_InventoryBarPic */
 export function Sbar_InventoryBarPic() {
-  if (com_args_state.rogue) {
+  if (quake_args_state.rogue) {
     return rsb_invbar[cl.stats[STAT_ACTIVEWEAPON] < RIT_LAVA_NAILGUN ? 1 : 0];
   }
   return sb_pics.sb_ibar;

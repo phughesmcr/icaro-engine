@@ -80,6 +80,40 @@ export interface GameAssets {
   readonly splashSound: string | null;
 }
 
+/** A game directory with an argument of its own: -<dir>. */
+export interface MissionPack {
+  /** Its directory, in lower case */
+  readonly dir: string;
+  /**
+   * Its own default.cfg is id's 1996 one, which drops WASD, so the web's
+   * default binds run after it (host.ts Host_ExecFilter)
+   */
+  readonly stockConfig: boolean;
+}
+
+/**
+ * What the engine must know of the content before a pak is mounted. Not part of
+ * GameModule: it belongs to the data, whichever module runs on it. The entry
+ * point installs it with COM_SetContent, before COM_InitArgv.
+ */
+export interface GameContent {
+  /** In mount order. With one on, the active weapon is sent as a bit number. */
+  readonly missionPacks: readonly MissionPack[];
+  /**
+   * The picture only the registered version has, as big-endian words
+   * (COM_CheckRegistered), or null for content with no such version
+   */
+  readonly registeredPic: {
+    readonly path: string;
+    readonly words: Uint16Array;
+  } | null;
+  /**
+   * COM_InitArgv: the game directories the arguments mount, in lower case, for
+   * the game's own flags
+   */
+  readonly setGameDirs: (dirs: readonly string[]) => void;
+}
+
 /** Everything a game supplies to the engine's server and host. */
 export interface GameModule {
   /** "quake" */
@@ -307,8 +341,10 @@ export interface ClientGame {
   };
 }
 
-/** Both halves of a game, for a host with a client. */
+/** Both halves of a game and its content, for a host with a client. */
 export interface PlayableGame {
+  /** Null for a game with no mission packs and no registered version */
+  readonly content: GameContent | null;
   readonly game: GameModule;
   readonly clientGame: ClientGame;
 }

@@ -1690,10 +1690,10 @@ export function SV_WriteClientdataToMessage(
   MSG_WriteByte(msg, ent.v.ammo_rockets);
   MSG_WriteByte(msg, ent.v.ammo_cells);
 
-  if (com_args_state.standard_quake) {
+  if (com_args_state.mission_pack === false) {
     MSG_WriteByte(msg, ent.v.weapon);
   } else {
-    // Mission pack (Rogue/Hipnotic): send weapon as bit index
+    // Mission pack: send weapon as bit index
     for (let i = 0; i < 32; i++) {
       if ((ent.v.weapon | 0) & (1 << i)) {
         MSG_WriteByte(msg, i);

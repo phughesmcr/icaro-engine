@@ -232,8 +232,8 @@ as a modified game that needs the registered version, and this port keeps that.
 LibreQuake carries a `pop.lmp` (GPL-2) in its `pak1.pak` for this reason, and
 `server/Dockerfile` keeps that pak for the same one; the browser's LibreQuake
 runs from loose files, which never set `com_modified`. The base could have
-generated the file from the `pop[]` table in `src/core/common.ts`, at the cost
-of setting the `registered` cvar to 1. The maintainer chose the other way
+generated the file from the `pop[]` table in `src/games/quake/content.ts`, at the
+cost of setting the `registered` cvar to 1. The maintainer chose the other way
 (Decisions): Icaro's own pak doesn't set `com_modified`, so the base ships no
 `pop.lmp` and `registered` stays 0. `COM_LoadPackDirectory` needs a way to
 recognise that pak (its path under the base's directory, or a marker entry the

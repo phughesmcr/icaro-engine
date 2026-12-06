@@ -932,7 +932,8 @@ why. A game hands the engine two objects, and the engine hands the host a third:
   means a dedicated server.
 
 `src/core/game_module.ts` holds the game types (`GameModule`, `ProgsProfile`,
-`RoomRules`, `ClientGame`, `ClientServices`, `GameClient`, `TempEntities`).
+`RoomRules`, `ClientGame`, `ClientServices`, `GameClient`, `TempEntities`) and
+`GameContent`, what the engine must know of the content before a pak is mounted.
 `src/core/game_client.ts` declares no game type: it holds `game_client_state`,
 where `CL_Host_Register` installs the game's client half.
 `src/core/client_host.ts` holds the `ClientHost` port and `client_host_state`.
@@ -1109,7 +1110,14 @@ What changed from the first sketch:
 Both halves come from a table of games: `src/app/games.ts` has the server halves
 and `src/app/client_games.ts` the client halves, so the dedicated server loads
 no client module. The entry points read the tables and name no game.
-`headless_init` takes both halves as its first argument (`PlayableGame`).
+`headless_init` takes both halves and the content as its first argument
+(`PlayableGame`).
+
+`games.ts` also has the `GameContent`: the mission packs and the registered
+version's picture. It isn't in a row of the table, because it belongs to the data
+and not to the module that runs on it. Each entry point installs it with
+`COM_SetContent` before `COM_InitArgv`. `COM_InitArgv` hands it the game
+directories, from which Quake sets `rogue`, `hipnotic` and `standard_quake`.
 
 Where each half goes at run time:
 

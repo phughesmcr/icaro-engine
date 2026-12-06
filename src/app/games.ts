@@ -5,13 +5,20 @@
 // client_games.ts, so the dedicated server (server/game_server.ts), which
 // imports this file, loads no client module.
 
-import type { GameModule } from "../core/game_module.ts";
+import type { GameContent, GameModule } from "../core/game_module.ts";
+import { quakeContent } from "../games/quake/content.ts";
 import { quakeGame } from "../games/quake/game.ts";
 
 /** The server half of each game. */
 export const games = {
   quake: quakeGame,
 } satisfies Record<string, GameModule>;
+
+/**
+ * The content rules the entry points install before they read the arguments:
+ * not a row of the table, because they hold whichever game runs.
+ */
+export const gameContent: GameContent = quakeContent;
 
 /** A game in the table. */
 export type GameName = keyof typeof games;

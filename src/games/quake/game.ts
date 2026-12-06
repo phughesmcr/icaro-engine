@@ -17,7 +17,7 @@ import {
   src_command,
 } from "../../core/cmd.ts";
 import { cmd_state } from "../../core/cmd_state.ts";
-import { com_args_state } from "../../core/com_args_state.ts";
+import { quake_args_state } from "./content.ts";
 import {
   type eval_ptr_t,
   GetEdictFieldValue,
@@ -109,7 +109,7 @@ function Host_Give_f() {
     case "8":
     case "9":
       // MED 01/04/97 added hipnotic give stuff
-      if (com_args_state.hipnotic) {
+      if (quake_args_state.hipnotic) {
         if (c0 === "6") {
           if (t.charAt(1) === "a") {
             sv_player.v.items = (sv_player.v.items | 0) |
@@ -138,7 +138,7 @@ function Host_Give_f() {
       break;
 
     case "s":
-      if (com_args_state.rogue) {
+      if (quake_args_state.rogue) {
         val = GetEdictFieldValue(sv_player, "ammo_shells1");
         if (val) {
           val.accessor.setFloat(val.ofs, v);
@@ -149,7 +149,7 @@ function Host_Give_f() {
       break;
 
     case "n":
-      if (com_args_state.rogue) {
+      if (quake_args_state.rogue) {
         val = GetEdictFieldValue(sv_player, "ammo_nails1");
         if (val) {
           val.accessor.setFloat(val.ofs, v);
@@ -164,7 +164,7 @@ function Host_Give_f() {
       break;
 
     case "l":
-      if (com_args_state.rogue) {
+      if (quake_args_state.rogue) {
         val = GetEdictFieldValue(sv_player, "ammo_lava_nails");
         if (val) {
           val.accessor.setFloat(val.ofs, v);
@@ -177,7 +177,7 @@ function Host_Give_f() {
       break;
 
     case "r":
-      if (com_args_state.rogue) {
+      if (quake_args_state.rogue) {
         val = GetEdictFieldValue(sv_player, "ammo_rockets1");
         if (val) {
           val.accessor.setFloat(val.ofs, v);
@@ -192,7 +192,7 @@ function Host_Give_f() {
       break;
 
     case "m":
-      if (com_args_state.rogue) {
+      if (quake_args_state.rogue) {
         val = GetEdictFieldValue(sv_player, "ammo_multi_rockets");
         if (val) {
           val.accessor.setFloat(val.ofs, v);
@@ -209,7 +209,7 @@ function Host_Give_f() {
       break;
 
     case "c":
-      if (com_args_state.rogue) {
+      if (quake_args_state.rogue) {
         val = GetEdictFieldValue(sv_player, "ammo_cells1");
         if (val) {
           val.accessor.setFloat(val.ofs, v);
@@ -224,7 +224,7 @@ function Host_Give_f() {
       break;
 
     case "p":
-      if (com_args_state.rogue) {
+      if (quake_args_state.rogue) {
         val = GetEdictFieldValue(sv_player, "ammo_plasma");
         if (val) {
           val.accessor.setFloat(val.ofs, v);
@@ -271,15 +271,15 @@ function Host_Give_f() {
       sv_player.v.currentammo = sv_player.v.ammo_cells;
       break;
     case RIT_LAVA_NAILGUN: // same as IT_AXE
-      if (com_args_state.rogue) {
+      if (quake_args_state.rogue) {
         sv_player.v.currentammo = sv_player.v.ammo_nails;
       }
       break;
     case RIT_PLASMA_GUN: // same as HIT_PROXIMITY_GUN
-      if (com_args_state.rogue) {
+      if (quake_args_state.rogue) {
         sv_player.v.currentammo = sv_player.v.ammo_cells;
       }
-      if (com_args_state.hipnotic) {
+      if (quake_args_state.hipnotic) {
         sv_player.v.currentammo = sv_player.v.ammo_rockets;
       }
       break;

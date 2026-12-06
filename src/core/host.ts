@@ -122,6 +122,7 @@ import {
   sv_qcvm,
 } from "./progs/progs_state.ts";
 import { key_state } from "./key_state.ts";
+import { COM_MissionPacks } from "./com_args.ts";
 import { com_args_state } from "./com_args_state.ts";
 
 // A server can always be started, even if the system started out as a client
@@ -350,9 +351,6 @@ let host_savedconfig_done = false;
 
 const CONFIG_STORAGE_KEY = "quake_config";
 
-/** id's own mission packs, whose 1996 default.cfg drops WASD */
-const MISSION_PACKS_WITH_STOCK_CONFIG = ["hipnotic", "rogue"];
-
 /** The settings key of a directory's config.cfg; null is id1 */
 function Host_ConfigKeyFor(dir: string | null): string {
   return dir === null || dir === "id1" ?
@@ -441,7 +439,7 @@ function Host_MigrateFarclipConfig(config: string): string {
  * default.cfg gets WEB_DEFAULTS after the base's copy (or the embedded one),
  * which unbinds all and binds id's keys, and before a game directory's own, so
  * a mod's binds and cvars win. A mod's default.cfg that starts with unbindall
- * therefore drops them. Deviation: hipnotic's and rogue's own default.cfg,
+ * therefore drops them. Deviation: id's mission packs' own default.cfg,
  * id's 1996 binds after an unbindall, gets WEB_DEFAULTS after it too.
  *
  * config.cfg is the saved config in the settings store when there is one
@@ -460,11 +458,11 @@ function Host_ExecFilter(name: string, text: string | null): string | null {
     if (file === null || file.path_id <= BASE_PATH_ID) {
       return text + "\n" + WEB_DEFAULTS;
     }
-    // by the directory the file is in: -quoth sets the hipnotic flag, and a
-    // -game directory over -hipnotic may have no default.cfg of its own
+    // by the directory the file is in: a -game directory over a mission pack
+    // may have no default.cfg of its own
     const dir = COM_ModDirs().find((d) => d.path_id === file.path_id);
     return dir !== undefined &&
-        MISSION_PACKS_WITH_STOCK_CONFIG.includes(dir.name) ?
+        COM_MissionPacks().some((p) => p.stockConfig && p.dir === dir.name) ?
       text + "\n" + WEB_DEFAULTS :
       WEB_DEFAULTS + text;
   }
