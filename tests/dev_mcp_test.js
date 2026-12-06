@@ -178,7 +178,10 @@ Deno.test("dev-mcp: a client opens a session, inspects it and closes", async () 
     const turned = JSON.parse(
       await c.call("step", { session, action: { yaw: 90 }, format: "json" }),
     );
-    assert(/ yaw=90 /.test(turned.status), "yaw turns: " + turned.status);
+    assert(
+      Math.abs(turned.player.yaw - 90) < 1,
+      "yaw turns: " + turned.player.yaw,
+    );
     const text = await c.call("step", { session });
     assert(/ pos=/.test(text), "a step is text by default");
     await refused(
