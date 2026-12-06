@@ -2,7 +2,7 @@
 
 The current plan: the layers `src/` is in, what is left from earlier phases, how
 steps are run, Phase 9 (multiplayer, done) and Phase 10 (Icaro apart from
-Quake, decided).
+Quake, under way).
 `deno task layers` checks the layer rule; its
 baseline (`tools/layer_baseline.txt`) is empty.
 
@@ -24,9 +24,11 @@ from them:
 - Phase 6: a low-end device is still unmeasured; 6.D measured a flagship phone
   (`perf/perf-device-2026-12.md`).
 - Found in Phase 7, not yet steps: listening to `snd_waterfx`, which needs a
-  person; larger lightmap blocks (#497); in portrait, the menu's width limits
-  its scale, so the Maps and Mods rows are only 16 to 20 CSS px apart (#506).
-  Music in paks (#485) needed no change (#537).
+  person; in portrait, the menu's width limits its scale, so the Maps and Mods
+  rows are only 16 to 20 CSS px apart (#506). Music in paks (#485) needed no
+  change (#537). Larger lightmap blocks (#497) are done (#685): they are 256 by
+  256 luxels, not 128 by 128 (`BLOCK_WIDTH` in `gl_lightmap.ts`), so a map holds
+  about a quarter as many (`lq_e1m1` 37 to 9, `lq_e2m3` 48 to 12).
 
 Phase 9, multiplayer, is done. Waves A to C are done: 9.1 (#600),
 9.2 (#597), 9.3 (#598), 9.7 (#599), 9.16 (#601; the two client bugs it found
@@ -53,6 +55,17 @@ loads, are in `core/client/`, and the agent code is in `games/quake/agent/`
 (#675). The LibreQuake release that `gamedata/fetch_data.js` reads is in
 `platform/`, so the script loads no browser module (#676). The storage, user
 data, hidden-tab and URL-config ports each have a file in `platform/` (#677).
+
+Phase 10, Icaro apart from Quake, has started: 10.1 is done (#687, corrected in
+#688). Every `src/` file has an `// Origin:` line that lists what the file
+ports, with `Icaro` first when it is Icaro's own with ported parts. Each source
+is its engine and its path in that engine's repository (`WinQuake/cmd.c`,
+`QW/client/pmove.c`, `QuakeSpasm Quake/image.c`, `Ironwail Quake/gl_fog.c`,
+`Quakespasm-Spiked Quake/cvar.c`). `deno task layers --origins` starts with
+totals: the files and lines that are Icaro only, and those citing each engine (a
+file citing several counts under each). Then come the unrecognised sources, the
+detail by Origin line and folder, and any file without the line. It is a report,
+not a check.
 
 ## Target, 2026-12
 
