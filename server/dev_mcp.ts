@@ -225,7 +225,20 @@ export function dev_mcp_server(): McpServer {
     action: STEP_ACTION.optional(),
     format: z.enum(["text", "json"]).optional().describe(
       "text (default), or json: the same observation as fields " +
-        "(AgentObservation, src/games/quake/agent_core.ts)",
+        "(AgentObservation, src/games/quake/agent_core.ts). " +
+        "state (game, loading, disconnected, demo); " +
+        "ui { focus (game, menu, console, chat), menu { menu, cursor, rows } " +
+        "or null }; mode; tics; " +
+        "level { map, time, intermission, kills, total_kills, secrets, " +
+        "total_secrets } or null; " +
+        "player { x, y, z, yaw, pitch, vx, vy, vz, ground, water, dead, hp, " +
+        "armor, armor_type, weapon, ammo, shells, nails, rockets, cells, " +
+        "keys, powerups, impulse (queued and not acted on; 0 none), " +
+        "held (buttons still down) } or null; " +
+        "moved (floor distance this step); " +
+        "entities [{ id, kind, dist, yaw, pitch, dz, visible, hp, facing, " +
+        "x, y, z }]; more; events; " +
+        "map { size, cell, yaw, x, y, z, rows } or null",
     ),
     ents: z.number().int().min(0).max(64).optional().describe(
       "Entities to list, nearest first (default 10)",
@@ -263,7 +276,11 @@ export function dev_mcp_server(): McpServer {
     {
       description: "Calls a developer module in the engine. " +
         "Reads: " + dev_list(DEV_READS) + ". " +
-        "Writes: " + dev_list(DEV_WRITES) + ".",
+        "Writes: " + dev_list(DEV_WRITES) + ". " +
+        "edicts set returns the fields it wrote, read back, with the " +
+        "edict's linked and alpha; view draw returns { drawn, vieworg, " +
+        "viewangles }, drawn false headless. A function that returns " +
+        'nothing answers "ok".',
       inputSchema: DEV_ARGS,
       annotations: { openWorldHint: false },
     },

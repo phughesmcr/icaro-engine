@@ -199,7 +199,11 @@ default none). Positions in either are rounded to whole units; `dev("edicts",
 "get", ...)` has exact ones.
 
 Arguments and results are JSON (a typed array arrives as an object, `NaN` as
-`null`). `eval`'s function is sent as its source, so it takes no closures: write
+`null`). A `dev` function that returns nothing answers `"ok"`, so `null` is
+only ever a value the function returned. `dev("edicts", "set", ...)` returns
+the fields it wrote, read back, with the edict's `linked` and `alpha`;
+`dev("edicts", "get", ...)` has the rest. `eval`'s function is sent as its
+source, so it takes no closures: write
 it as an arrow or a `function`, and pass values as `arg`. `load(path)` imports
 an engine module by its path from the repository root, giving the running
 instances. Log kinds are `console`, `warn` and `error` (`console.error`,
@@ -224,8 +228,8 @@ the picture, 0 to 255. Never commit or publish a shot of registered content.
 | --------------------------------------------- | ------------------------------------------------------------- |
 | `dev("view", "set", { origin, angles, fov })` | Puts the player there in noclip and steps 8 or 10 tics        |
 | `dev("view", "freeze", { time, seed, hide })` | Seeds the random numbers, runs to `cl.time`, holds the clocks |
-| `dev("view", "draw")`                         | Draws without a tic, frozen if frozen; returns the view drawn |
-| `dev("view", "thaw")`                         | Releases the clocks and random numbers                        |
+| `dev("view", "draw")`                         | Draws without a tic, frozen if frozen; returns `{ drawn, vieworg, viewangles }` (headless: `drawn` false, the view `null`) |
+| `dev("view", "thaw")`                         | Releases the clocks and random numbers; returns `"ok"`        |
 
 ```js
 await s.map("lq_e1m2");

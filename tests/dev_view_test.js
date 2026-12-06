@@ -77,7 +77,12 @@ Deno.test("dev view: the player is put at an exact view", async () => {
     // noclip with no velocity: it stays
     await s.step(72);
     assertJson((await view(s, "set", { fov: 100 })).origin, at.origin, "stays");
-    assertJson(await view(s, "draw"), null, "nothing renders headless");
+    assertJson(
+      await view(s, "draw"),
+      { drawn: false, vieworg: null, viewangles: null },
+      "nothing renders headless",
+    );
+    assertJson(await view(s, "thaw"), "ok", "a function returning nothing");
   } finally {
     await s.close();
   }

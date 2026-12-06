@@ -296,18 +296,26 @@ function drawFrozen(hide: boolean): void {
 }
 
 /**
- * Draws the screen without a tic, frozen if freeze was called. Returns the
- * view it drew, or null where nothing renders (headless).
+ * Draws the screen without a tic, frozen if freeze was called. Returns whether
+ * anything drew, and the view it drew; headless, drawn is false and the view
+ * null.
  */
-export function draw(): { vieworg: number[]; viewangles: number[] } | null {
+export function draw(): {
+  drawn: boolean;
+  vieworg: number[] | null;
+  viewangles: number[] | null;
+} {
   if (frozen === null) {
     SCR_UpdateScreen();
   } else {
     Dev_CheckWrite("view draw");
     drawFrozen(frozen.hide);
   }
-  if (cl_state.cl_renderer === null) return null;
+  if (cl_state.cl_renderer === null) {
+    return { drawn: false, vieworg: null, viewangles: null };
+  }
   return {
+    drawn: true,
     vieworg: Array.from(r_refdef.vieworg),
     viewangles: Array.from(r_refdef.viewangles),
   };
