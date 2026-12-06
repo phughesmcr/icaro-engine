@@ -14,7 +14,7 @@ import {
   headless_init,
   headless_map,
   headless_wait_signon,
-} from "../../server/headless_host.ts";
+} from "../../src/app/headless_host.ts";
 import { Cbuf_AddText } from "../../src/core/cmd.ts";
 import { Con_SetAgentHook } from "../../src/core/console.ts";
 import { PR_GetString } from "../../src/core/progs.ts";

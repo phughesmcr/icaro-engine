@@ -38,7 +38,7 @@ const LQ_PREFIX = "static/librequake/v0.09-beta/";
 // The release's zips as GitHub serves them (redirects to release-assets). The
 // page can't read them cross-origin, so the host does; the page still checks
 // their size and SHA-256 (src/platform/browser/librequake.ts LQ_RELEASES).
-// tests/desktop_test.js checks these agree with LQ_RELEASES.
+// desktop/tests/desktop_test.js checks these agree with LQ_RELEASES.
 const LQ_RELEASE_URL =
   "https://github.com/lavenderdotpet/LibreQuake/releases/download/v0.09-beta/";
 const LQ_RELEASE_FILES = new Set(["full.zip", "lite.zip"]);

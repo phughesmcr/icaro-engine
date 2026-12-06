@@ -9,7 +9,7 @@ it has one, says how to run it; `deno.json` has a task for the common ones.
 - `browser/`: the Playwright smoke test and performance harness
   (`deno task smoke`, `deno task perf`).
 - `dev/`: scripted engine sessions and their tools (`dev-run`, `dev-tour`,
-  `dev-compare`, `bench-ab`, `ref`).
+  `dev-compare`, `bench-ab`, `ref`), and the MCP server over them (`dev-mcp`).
 - `formats/`: writers for Quake's file formats and PNG, used by the base's
   generators (`base/gen/`), the client build and tests; `pak_folder.js` packs a
   folder (`deno task pak`).
@@ -17,6 +17,7 @@ it has one, says how to run it; `deno.json` has a task for the common ones.
   loss, and what each measured (`deno task netplay`); a browser-hosted room in
   two headless pages (`deno task netplay-browser`).
 - `room/`: room-server load and memory probes.
+- `tests/`: the tools' tests.
 - `archive/`: the WebRTC spike (`docs/design/browser-hosted-rooms.md`).
 - `layer_graph.js` and `layer_baseline.txt` (`deno task layers`), `worktree_setup.js`
   (`deno task worktree-setup`) and `check_container_image.sh`

@@ -12,7 +12,7 @@ import {
   headless_init,
   headless_map,
   headless_wait_signon,
-} from "../server/headless_host.ts";
+} from "../src/app/headless_host.ts";
 import { ca_connected, cl, cls } from "../src/core/client/client.ts";
 import { sv, svs } from "../src/core/server/server.ts";
 import { Cbuf_AddText, Cbuf_Execute } from "../src/core/cmd.ts";

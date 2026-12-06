@@ -77,7 +77,7 @@ Turnstile gates creation. Browser-hosted rooms are signalled by
 there is no bind option. Game traffic has no rate limit beyond session and queue
 caps.
 
-**Headless and MCP.** `server/headless_host.ts` is one engine per process (its
+**Headless and MCP.** `src/app/headless_host.ts` is one engine per process (its
 header: `Host_Init` can't run twice), a loopback single-player host. No headless
 client connects to a remote server, and no process holds a server and several
 clients. `server/agent_mcp.ts` is stdio only. The Phase 8 runner (`tools/dev/`)

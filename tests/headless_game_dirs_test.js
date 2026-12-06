@@ -1,4 +1,4 @@
-// server/headless_host.ts with game directories: opts.base, -game in
+// src/app/headless_host.ts with game directories: opts.base, -game in
 // opts.argv and opts.game_dirs mount before Host_Init, in common.c's order,
 // over Icaro's base (docs/base-content.md). The fixture game directories are
 // built in a temp directory at run time: no pak may be tracked.
@@ -8,7 +8,7 @@ import {
   headless_init,
   headless_map,
   headless_search_paths,
-} from "../server/headless_host.ts";
+} from "../src/app/headless_host.ts";
 import {
   COM_EnsureFile,
   COM_LoadFile,

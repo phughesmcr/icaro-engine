@@ -15,7 +15,7 @@ import {
   GD_DATA_DIR,
   GD_ICARO_DIR,
 } from "../../gamedata/game_data.ts";
-import { headless_search_paths } from "../../server/headless_host.ts";
+import { headless_search_paths } from "../../src/app/headless_host.ts";
 import { com_args_state } from "../../src/core/com_args_state.ts";
 import { COM_CheckRegistered } from "../../src/core/common.ts";
 import {

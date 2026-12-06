@@ -4,11 +4,11 @@
 // send) and url_config.ts MENU_CVARS / OWN_CVARS (what a ?cfg. link may set).
 // The old lists are frozen here, as they were before the flags, and a corpus
 // runs through the old predicate and the new path: both must accept and
-// refuse the same. The engine runs headless (server/headless_host.ts), so the
+// refuse the same. The engine runs headless (src/app/headless_host.ts), so the
 // flags are the ones the real registrations carry.
 
 import { assertJson } from "./support/assert.js";
-import { headless_frame, headless_init } from "../server/headless_host.ts";
+import { headless_frame, headless_init } from "../src/app/headless_host.ts";
 import {
   Cbuf_IsEmpty,
   Cmd_Argc,

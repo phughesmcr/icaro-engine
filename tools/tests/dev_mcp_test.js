@@ -1,0 +1,314 @@
+// The developer MCP server (tools/dev/dev_mcp.ts): its tools over the real
+// protocol, headless sessions on Icaro's base, and the deno.json task. Also
+// that server/agent_mcp.ts, which a playing agent talks to, has no write tool.
+
+import { PassThrough } from "node:stream";
+import {
+  dev_mcp_close_all,
+  dev_mcp_serve,
+  DEV_READS,
+  DEV_WRITES,
+} from "../dev/dev_mcp.ts";
+import { GD_BASE_MAPS } from "../../gamedata/game_data.ts";
+import { mcp_session } from "../../tests/support/agent_mcp_client.js";
+import { assert, assertJson } from "../../tests/support/assert.js";
+
+const ROOT = decodeURIComponent(new URL("../../", import.meta.url).pathname);
+
+const TOOLS = [
+  "close",
+  "cmd",
+  "dev",
+  "log",
+  "map",
+  "mark",
+  "open",
+  "shot",
+  "stats",
+  "step",
+];
+
+const INITIALIZE = {
+  protocolVersion: "2025-06-18",
+  capabilities: {},
+  clientInfo: { name: "icaro-test", version: "1" },
+};
+
+const names = (listed) => listed.result.tools.map((t) => t.name).sort();
+
+// A client on in-memory streams, one JSON-RPC message per line
+async function connect() {
+  const input = new PassThrough();
+  const output = new PassThrough();
+  const handle = dev_mcp_serve(input, output);
+  const waiting = new Map();
+  let buf = "";
+  let next_id = 1;
+  output.setEncoding("utf8");
+  output.on("data", (chunk) => {
+    buf += chunk;
+    let nl;
+    while ((nl = buf.indexOf("\n")) >= 0) {
+      const msg = JSON.parse(buf.slice(0, nl));
+      buf = buf.slice(nl + 1);
+      waiting.get(msg.id)?.(msg);
+    }
+  });
+  const send = (msg) =>
+    input.write(JSON.stringify({ jsonrpc: "2.0", ...msg }) + "\n");
+  const request = (method, params) => {
+    const id = next_id++;
+    return new Promise((resolve) => {
+      waiting.set(id, resolve);
+      send({ id, method, params });
+    });
+  };
+
+  await request("initialize", INITIALIZE);
+  send({ method: "notifications/initialized" });
+
+  // The result's text; a tool error or a protocol error throws
+  const call = async (name, args = {}) => {
+    const r = await request("tools/call", { name, arguments: args });
+    if (r.result === undefined) throw new Error(r.error.message);
+    if (r.result.isError === true) throw new Error(r.result.content[0].text);
+    return r.result.content[0].text;
+  };
+  const close = async () => {
+    await dev_mcp_close_all();
+    input.end();
+    await handle.close();
+  };
+
+  return { request, call, close };
+}
+
+async function refused(promise, pattern, what) {
+  try {
+    await promise;
+  } catch (err) {
+    assert(pattern.test(err.message), what + ": " + err.message);
+    return;
+  }
+  throw new Error(what + ": was not refused");
+}
+
+Deno.test("dev-mcp: no eval tool, and no way to one", async () => {
+  const c = await connect();
+  try {
+    assertJson(names(await c.request("tools/list", {})), TOOLS, "the tools");
+    await refused(c.call("eval", { fn: "() => 1" }), /eval/, "eval");
+    await refused(
+      c.call("open", { backend: "browser", checkout: "/tmp" }),
+      /Unrecognized key.*checkout/s,
+      "another checkout",
+    );
+    await refused(
+      c.call("open", { backend: "browser", ref: "HEAD" }),
+      /Unrecognized key.*ref/s,
+      "another commit",
+    );
+    await refused(
+      c.call("dev", { session: "s0", module: "../guard", fn: "x" }),
+      /module/,
+      "a module outside the dev folder",
+    );
+    await refused(
+      c.call("shot", { session: "s0", file: "/tmp/a.png" }),
+      /file/,
+      "a shot outside tools/dev/out/",
+    );
+  } finally {
+    await c.close();
+  }
+});
+
+Deno.test("dev-mcp: a client opens a session, inspects it and closes", async () => {
+  const c = await connect();
+  try {
+    const opened = JSON.parse(await c.call("open", { base: "icaro" }));
+    const session = opened.session;
+    assert(Number.isInteger(opened.mark) && opened.mark > 0, "open's mark");
+    const startup = JSON.parse(
+      await c.call("log", { session, since: opened.mark }),
+    );
+    assertJson(startup.length, 0, "the log after open's mark");
+    const dev = async (module, fn, ...args) =>
+      JSON.parse(await c.call("dev", { session, module, fn, args }));
+
+    await refused(
+      dev("edicts", "set", 1, { health: 50 }),
+      /edicts set refused: this process runs no server/,
+      "a write before a map",
+    );
+    await c.call("map", { session, name: GD_BASE_MAPS.hub });
+
+    const [fov] = await dev("cvars", "find", "fov");
+    assertJson(fov.name, "fov", "a cvar");
+    const file = await dev("files", "find", "progs.dat");
+    assert(file.winner !== null, "progs.dat is found");
+    const found = await dev("edicts", "find", { classname: "player" });
+    assertJson(found.total, 1, "the player's edict");
+
+    const written = await dev("edicts", "set", found.edicts[0].num, {
+      health: 50,
+    });
+    assertJson(written.fields.health.value, 50, "a write on a local game");
+
+    const mark = Number(await c.call("mark", { session }));
+    await c.call("cmd", { session, text: "echo over mcp" });
+    await c.call("step", { session, tics: 2 });
+    const log = JSON.parse(await c.call("log", { session, since: mark }));
+    assert(log.some((e) => e.text === "over mcp"), "the log since the mark");
+
+    const obs = JSON.parse(
+      await c.call("step", {
+        session,
+        action: { face: 0 },
+        format: "json",
+        ents: 3,
+        map: 5,
+      }),
+    );
+    assert(obs.entities.length <= 3, "a json step lists at most ents");
+    for (const e of obs.entities) {
+      assert(Number.isInteger(e.id) && typeof e.x === "number", "an entity");
+    }
+    assertJson(obs.map.size, 5, "a json step's map");
+    const turned = JSON.parse(
+      await c.call("step", { session, action: { yaw: 90 }, format: "json" }),
+    );
+    assert(
+      Math.abs(turned.player.yaw - 90) < 1,
+      "yaw turns: " + turned.player.yaw,
+    );
+    const text = await c.call("step", { session });
+    assert(/ pos=/.test(text), "a step is text by default");
+    await refused(
+      c.call("step", { session, action: { button: "forward" } }),
+      /button/,
+      "an action field step doesn't take",
+    );
+    const netplay = await dev("netplay", "read");
+    assert(Array.isArray(netplay.errors), "netplay read: " + netplay);
+    await refused(
+      dev("edicts", "nothing"),
+      /exports no function/,
+      "an unknown function",
+    );
+
+    assertJson(await c.call("close", { session }), "ok", "close");
+    await refused(c.call("mark", { session }), /no session/, "after close");
+  } finally {
+    await c.close();
+  }
+});
+
+Deno.test("dev-mcp: dev's description lists every dev function", async () => {
+  const listed = (table, module) =>
+    (table[module] ?? []).map((fn) => fn.slice(0, fn.indexOf("(")));
+  for await (const entry of Deno.readDir(ROOT + "src/app/dev")) {
+    const module = entry.name.replace(/\.ts$/, "");
+    if (module === "guard" || module === entry.name) continue;
+    const source = await Deno.readTextFile(
+      ROOT + "src/app/dev/" + entry.name,
+    );
+    // Dev_ exports are helpers for the engine's own callers
+    const exported = [
+      ...source.matchAll(/^export (?:async )?function (\w+)/gm),
+    ].map((m) => m[1]).filter((name) => name.startsWith("Dev_") === false)
+      .sort();
+    const described = [
+      ...listed(DEV_READS, module),
+      ...listed(DEV_WRITES, module),
+    ].sort();
+    assertJson(described, exported, module + "'s functions");
+  }
+});
+
+Deno.test("dev-mcp: agent_mcp has no write tool", async () => {
+  // A new play tool goes in this list; one that writes engine state (as eval
+  // or the dev modules do) belongs in dev_mcp.ts instead
+  const agent = await mcp_session();
+  try {
+    assertJson(
+      names(await agent.request("tools/list", {})),
+      [
+        "attack",
+        "cmd",
+        "goto",
+        "key",
+        "menu",
+        "observe",
+        "rl_spec",
+        "rl_step",
+        "screenshot",
+        "start",
+        "step",
+        "turn_to",
+      ],
+      "the playing agent's tools",
+    );
+  } finally {
+    await agent.close();
+  }
+});
+
+Deno.test("deno task dev-mcp serves on stdio and ends its sessions", async () => {
+  const task = JSON.parse(await Deno.readTextFile(ROOT + "deno.json"))
+    .tasks["dev-mcp"].command.split(" ");
+  assertJson(task.slice(0, 2), ["deno", "run"], "the task");
+  assert(
+    task.some((a) => a.startsWith("--allow-net")) === false,
+    "the server has no network",
+  );
+
+  // the sessions' folders go here, so that one left behind shows
+  const tmp = await Deno.makeTempDir({ prefix: "icaro-dev-mcp-test-" });
+  try {
+    const child = new Deno.Command(Deno.execPath(), {
+      args: task.slice(1),
+      cwd: ROOT,
+      env: { TMPDIR: tmp, TMP: tmp, TEMP: tmp },
+      stdin: "piped",
+      stdout: "piped",
+      stderr: "piped",
+    }).spawn();
+    const messages = [
+      { id: 1, method: "initialize", params: INITIALIZE },
+      { method: "notifications/initialized" },
+      {
+        id: 2,
+        method: "tools/call",
+        params: { name: "open", arguments: { base: "icaro" } },
+      },
+    ];
+    const writer = child.stdin.getWriter();
+    await writer.write(new TextEncoder().encode(
+      messages.map((m) => JSON.stringify({ jsonrpc: "2.0", ...m }) + "\n")
+        .join(""),
+    ));
+    await writer.close(); // with the session still open
+
+    const output = await child.output();
+    const decoder = new TextDecoder();
+    assert(output.success, decoder.decode(output.stderr));
+    const replies = decoder.decode(output.stdout).trim().split("\n")
+      .map((line) => JSON.parse(line)); // stdout is the protocol's alone
+    assertJson(
+      JSON.parse(replies.find((r) => r.id === 2).result.content[0].text)
+        .session,
+      "s1",
+      "the session opened",
+    );
+    const left = [];
+    for await (const entry of Deno.readDir(tmp)) left.push(entry.name);
+    assertJson(
+      left.filter((name) => name.startsWith("icaro-dev-")),
+      [],
+      "session folders left behind",
+    );
+  } finally {
+    await Deno.remove(tmp, { recursive: true });
+  }
+});

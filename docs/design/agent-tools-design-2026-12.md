@@ -14,7 +14,7 @@ fair-play rule (no truth tiers on a remote server) stands.
 - **Play surface** (`src/games/quake/agent.ts`): lockstep stepping, `goto`,
   `turn_to`, `attack`, observations, RL, `cmd`, menu, screenshots.
   `window.icaro`, the MCP server (`server/agent_mcp.ts`) and WebMCP wrap it.
-- **Headless engine** (`server/headless_host.ts`): one engine per process, no
+- **Headless engine** (`src/app/headless_host.ts`): one engine per process, no
   renderer, no sound.
 - **Browser harness** (`tools/browser/`, Node and Playwright): `smoke` and
   `perf`, with fixed scenarios, and a temporary data folder that holds only
@@ -231,7 +231,7 @@ fixed tool will (#462, #466, #485).
   exists in id's Quake, QuakeSpasm, Ironwail and Icaro, a cvar's default and
   `file:line`. It reads pinned commits with `git grep` from the
   `quake-c-reference` skill's clones, never what they have checked out.
-- **MCP** (`server/dev_mcp.ts`, 8.11): `open`, `map`, `cmd`, `step`, `log`,
+- **MCP** (`tools/dev/dev_mcp.ts`, 8.11): `open`, `map`, `cmd`, `step`, `log`,
   `shot` and the dev modules, not `eval`. Separate from `agent_mcp.ts`, so a
   playing agent never sees write tools. It needs a row in
   `tools/layer_graph.js`.

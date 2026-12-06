@@ -1,5 +1,5 @@
 # Import edges that break the layer rule today (tools/layer_graph.js).
 # Written by `deno task layers --update`; don't edit by hand.
-# tests/layer_graph_test.js fails if an edge is added to or gone from
+# tools/tests/layer_graph_test.js fails if an edge is added to or gone from
 # this list; each step of docs/architecture-plan.md lowers it.
 # upward 0, target 0, across 0

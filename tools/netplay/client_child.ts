@@ -8,7 +8,7 @@ import {
   headless_connect,
   headless_init,
   headless_run,
-} from "../../server/headless_host.ts";
+} from "../../src/app/headless_host.ts";
 import { read } from "../../src/app/dev/netplay.ts";
 import { Cbuf_AddText } from "../../src/core/cmd.ts";
 import { cl, cls } from "../../src/core/client/client.ts";

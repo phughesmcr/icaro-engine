@@ -10,7 +10,7 @@ import { assert, assertEqual } from "../../tests/support/assert.js";
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { headless_init, headless_map } from "../../server/headless_host.ts";
+import { headless_init, headless_map } from "../../src/app/headless_host.ts";
 import { Cvar_SetValue } from "../../src/core/cvar.ts";
 import { Con_SetAgentHook } from "../../src/core/console.ts";
 import { host_state } from "../../src/core/host_state.ts";

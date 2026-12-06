@@ -2,10 +2,10 @@
 // in cmd.ts run, never a bind, alias, exec, connect or file write, and the
 // cvars it changes are not saved. Text from the player's own local server (a
 // loopback client of an active server) runs as in id's C. The engine runs
-// headless (server/headless_host.ts), so the commands are the real ones.
+// headless (src/app/headless_host.ts), so the commands are the real ones.
 
 import { assert } from "./support/assert.js";
-import { headless_init, headless_map } from "../server/headless_host.ts";
+import { headless_init, headless_map } from "../src/app/headless_host.ts";
 import {
   CL_ClearStuffText,
   CL_ParseServerMessage,

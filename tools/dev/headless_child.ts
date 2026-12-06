@@ -1,6 +1,6 @@
 /**
  * The headless backend's child (session.ts): one engine on
- * server/headless_host.ts, in lockstep, answering the session protocol on its
+ * src/app/headless_host.ts, in lockstep, answering the session protocol on its
  * pipes. Its storage is in memory, so every session starts fresh. Web-only: no
  * C counterpart.
  *
@@ -161,7 +161,7 @@ async function open(options: Record<string, unknown>, dir: string) {
     ROOT.href,
     (line: string) => record("console", line),
   );
-  const headless = await import("../../server/headless_host.ts");
+  const headless = await import("../../src/app/headless_host.ts");
 
   await headless.headless_init(opts);
   // quake.rc runs on the first frames

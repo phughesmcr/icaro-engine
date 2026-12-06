@@ -2,7 +2,7 @@
 
 The multiplayer harness (`docs/architecture-plan.md`, Phase 9): one room
 (`server/game_server.ts`) and 1 to 16 headless clients
-(`server/headless_host.ts`), each in a process of its own with its own latency
+(`src/app/headless_host.ts`), each in a process of its own with its own latency
 and loss, run a script and report what each measured. They talk over a real
 WebSocket on `127.0.0.1`; nothing listens on another address, and there is no
 WebTransport. The room and the clients exit when the run ends, however it ends.

@@ -1,4 +1,4 @@
-// MCP server for agents: plays Quake headless (server/headless_host.ts) and
+// MCP server for agents: plays Quake headless (src/app/headless_host.ts) and
 // exposes the agent API of src/agent.ts (window.icaro in the browser) as MCP
 // tools, so Claude Code and other MCP clients can play without a browser.
 // Web-only addition: no C counterpart. The design is
@@ -105,7 +105,7 @@ const CLOCK_BASE = 1;
 const MISSION_PACK_FLAGS = ["-rogue", "-hipnotic", "-quoth"];
 
 // -base names: src/app/main.ts's ?base= (URLCFG_BASE_DIRS in src/url_config.ts, plus
-// id1; tests/agent_mcp_content_test.js checks that they agree)
+// id1; server/tests/agent_mcp_content_test.js checks that they agree)
 export const AGENT_MCP_BASES = [
   "id1",
   "rerelease",
@@ -431,7 +431,7 @@ export function agent_mcp_engine(): Promise<Engine> {
   if (engine !== null) return engine;
   const chosen = content;
   engine = (async () => {
-    const headless = await import("./headless_host.ts");
+    const headless = await import("../src/app/headless_host.ts");
     await headless.headless_init(agent_mcp_headless_options(chosen));
     const e: Engine = {
       agent: await import("../src/games/quake/agent.ts"),

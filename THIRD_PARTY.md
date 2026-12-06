@@ -275,7 +275,7 @@ package.
 - **`@babel/parser` 8.1.3,** with `@babel/types` 8.1.3,
   `@babel/helper-string-parser` 8.1.3 and `@babel/helper-validator-identifier`
   8.0.6. Loaded by `tools/layer_graph.js`, `tests/stub_game_test.js` and
-  `tests/dedicated_server_graph_test.js`. Licence:
+  `server/tests/dedicated_server_graph_test.js`. Licence:
   [MIT](https://github.com/babel/babel/blob/v8.1.3/LICENSE). Source:
   [babel/babel](https://github.com/babel/babel).
 - **Deno 2.9.8 and the room image's base.** The image built from

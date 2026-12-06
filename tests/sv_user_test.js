@@ -490,7 +490,7 @@ Deno.test("fuzzed client messages never throw, and a bad client is dropped", asy
   const fuzz = await import("./support/fuzz.js");
   const { TD_WithBasePak } = await import("./support/test_data.js");
   const { headless_init, headless_map } = await import(
-    "../server/headless_host.ts"
+    "../src/app/headless_host.ts"
   );
   await TD_WithBasePak((pak) => headless_init({ pak }));
   await headless_map("start");

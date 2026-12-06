@@ -106,7 +106,7 @@ export function Desktop_BuildWebPreferences(preloadPath) {
 
 // The Turnstile widget's script and iframe (src/turnstile.ts), as in the
 // client Worker's CSP (web/build/bundle.js CSP_SCRIPT_HOSTS and
-// CSP_FRAME_HOSTS); tests/desktop_test.js checks the two agree.
+// CSP_FRAME_HOSTS); desktop/tests/desktop_test.js checks the two agree.
 const CSP_TURNSTILE_HOST = "https://challenges.cloudflare.com";
 
 /** Builds the strict Content-Security-Policy for the desktop loopback origin. */
