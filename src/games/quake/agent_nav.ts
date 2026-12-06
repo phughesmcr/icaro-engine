@@ -3,6 +3,12 @@
 // walk the graph of nav.ts.
 
 import {
+  ATTACK_DEFAULT_TICS,
+  ATTACK_MAX_TICS,
+  GOTO_DEFAULT_TICS,
+  GOTO_MAX_TICS,
+} from "./agent_limits.ts";
+import {
   cl,
   cl_entities,
   cls,
@@ -94,8 +100,6 @@ import {
 
 // NAVIGATION AND MACROS
 
-export const GOTO_MAX_TICS = 72 * 120;
-export const GOTO_DEFAULT_TICS = 72 * 30;
 const GOTO_RADIUS = 20; // a waypoint counts as reached within this, flat
 const GOTO_STUCK_TICS = 36; // no progress for this long is stuck
 const GOTO_STUCK_DIST = 8;
@@ -1061,8 +1065,6 @@ function Agent_EnemyReason(num: number, truth: boolean): string {
 
 // TURN_TO AND ATTACK
 
-export const ATTACK_MAX_TICS = 72 * 60;
-export const ATTACK_DEFAULT_TICS = 72 * 10;
 const ATTACK_LOST_TICS = 36; // out of sight this long ends an attack
 const ATTACK_AXE_REACH = 80; // the axe's trace is 64 units from the eye
 const aim_eye = new Float32Array(3);
