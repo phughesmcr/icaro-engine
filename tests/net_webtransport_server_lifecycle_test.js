@@ -1,3 +1,4 @@
+import { assert, assertEqual } from "./support/assert.js";
 // Session lifecycle tests for server/net_webtransport_server.ts, driven
 // through in-memory WebTransport pairs (tests/support/fake_webtransport.js).
 
@@ -8,8 +9,6 @@ const {
   net_state,
   svs,
   net_message,
-  assert,
-  assertEqual,
   rawClient,
   openSession,
   connectRaw,

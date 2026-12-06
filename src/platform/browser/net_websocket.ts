@@ -266,9 +266,8 @@ export function WS_Init(): number {
   }
 
   if (ws_initialized === false && typeof window !== "undefined") {
-    // Send a clean disconnect when the page unloads (browser only)
+    // Send a clean disconnect when the page is hidden for good (browser only)
     window.addEventListener("pagehide", _onPageHide);
-    window.addEventListener("beforeunload", _onPageHide);
   }
 
   ws_initialized = true;

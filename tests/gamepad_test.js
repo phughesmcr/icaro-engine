@@ -1,5 +1,6 @@
 // Gamepads: deadzones and rumble.
 import { assert, assertNear } from "./support/assert.js";
+import { makeInputDom, withInputDom } from "./support/fake_input_dom.js";
 import { host_timing } from "../src/core/host_state.ts";
 import { key_state } from "../src/core/key_state.ts";
 
@@ -82,66 +83,8 @@ function withPad(settings, fn) {
   }
 }
 
-// IN_Init registers in_web.ts's cvars. Run it once against a minimal fake
-// DOM (as in in_web_input_test.js), then put the globals back.
-function makeElement(tag) {
-  return {
-    tagName: tag,
-    style: {},
-    children: [],
-    textContent: "",
-    appendChild(child) {
-      this.children.push(child);
-      return child;
-    },
-    addEventListener() {},
-    removeEventListener() {},
-    getBoundingClientRect() {
-      return { left: 0, top: 0, width: 640, height: 480 };
-    },
-  };
-}
-
-{
-  const saved = {};
-  for (const name of ["document", "window", "matchMedia"]) {
-    saved[name] = Object.getOwnPropertyDescriptor(globalThis, name);
-  }
-
-  const doc = makeElement("DOCUMENT");
-  const body = makeElement("BODY");
-  doc.body = body;
-  doc.pointerLockElement = null;
-  doc.visibilityState = "visible";
-  doc.fullscreenElement = null;
-  doc.createElement = (tag) => makeElement(tag.toUpperCase());
-  const win = makeElement("WINDOW");
-  win.innerWidth = 640;
-  win.innerHeight = 480;
-
-  Object.defineProperty(globalThis, "document", {
-    configurable: true,
-    value: doc,
-  });
-  Object.defineProperty(globalThis, "window", {
-    configurable: true,
-    value: win,
-  });
-  Object.defineProperty(globalThis, "matchMedia", {
-    configurable: true,
-    value: (q) => ({ matches: q === "(any-pointer: fine)" }),
-  });
-
-  try {
-    input.IN_Init(body);
-    input.IN_Shutdown();
-  } finally {
-    for (const name in saved) {
-      if (saved[name] === undefined) delete globalThis[name];
-      else Object.defineProperty(globalThis, name, saved[name]);
-    }
-  }
-}
+// IN_Init registers in_web.ts's cvars
+withInputDom(input, () => {});
 
 Deno.test("gamepad cvars are registered with Ironwail's names and the old feel as default", () => {
   for (const [name, value] of Object.entries(JOY_CVARS)) {
@@ -310,75 +253,23 @@ const pad_rumble = {
   },
 };
 
-// the input handlers IN_Init registers, by event type
-const handlers = {};
+// the page, kept for its handlers and for those that read document
+const page = makeInputDom();
 
-function makeElementRumble(tag) {
-  return {
-    tagName: tag,
-    style: {},
-    children: [],
-    textContent: "",
-    appendChild(child) {
-      this.children.push(child);
-      return child;
-    },
-    addEventListener(type, fn) {
-      (handlers[type] ??= []).push(fn);
-    },
-    removeEventListener() {},
-    getBoundingClientRect() {
-      return { left: 0, top: 0, width: 640, height: 480 };
-    },
-  };
+/** The input handlers IN_Init registered on the page for `type`. */
+function handlersFor(type) {
+  return [page.document, page.window, page.body].flatMap((target) =>
+    target.listeners.get(type) ?? []
+  );
 }
 
 cmd.Cbuf_Init();
 
 cmd.Cmd_Init();
 
-// the fake page, kept for the handlers that read document
-let fakeDocument = null;
-
-// IN_Init registers in_web.ts's cvars and lets IN_Commands run; do it once
-// against a fake DOM
-{
-  const saved = {};
-  for (const name of ["document", "window", "matchMedia"]) {
-    saved[name] = Object.getOwnPropertyDescriptor(globalThis, name);
-  }
-
-  const doc = makeElementRumble("DOCUMENT");
-  doc.body = makeElementRumble("BODY");
-  doc.pointerLockElement = null;
-  doc.visibilityState = "visible";
-  doc.fullscreenElement = null;
-  doc.createElement = (tag) => makeElementRumble(tag.toUpperCase());
-  fakeDocument = doc;
-  const win = makeElementRumble("WINDOW");
-  win.innerWidth = 640;
-  win.innerHeight = 480;
-  const fakes = {
-    document: doc,
-    window: win,
-    matchMedia: (q) => ({ matches: q === "(any-pointer: fine)" }),
-  };
-  for (const name in fakes) {
-    Object.defineProperty(globalThis, name, {
-      configurable: true,
-      value: fakes[name],
-    });
-  }
-
-  try {
-    input.IN_Init(doc.body);
-  } finally {
-    for (const name in saved) {
-      if (saved[name] === undefined) delete globalThis[name];
-      else Object.defineProperty(globalThis, name, saved[name]);
-    }
-  }
-}
+// IN_Init registers in_web.ts's cvars and lets IN_Commands run; do it once,
+// with no IN_Shutdown
+withInputDom(input, () => {}, { dom: page, shutdown: false });
 
 let connected = true;
 
@@ -544,7 +435,7 @@ Deno.test("keys, mouse buttons, the wheel and touches take over from the pad", (
   const oldDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
   Object.defineProperty(globalThis, "document", {
     configurable: true,
-    value: fakeDocument,
+    value: page.document,
   });
   try {
     const others = ["keydown", "keyup", "mouseup", "wheel", "pointerdown"];
@@ -554,8 +445,9 @@ Deno.test("keys, mouse buttons, the wheel and touches take over from the pad", (
         useStick();
         for (let i = 0; i < 10; i++) frame();
         assert(effects.length > 0, "no rumble");
-        assert(handlers[type] !== undefined, `no ${type} handler`);
-        for (const handler of handlers[type]) handler(event);
+        const handlers = handlersFor(type);
+        assert(handlers.length > 0, `no ${type} handler`);
+        for (const handler of handlers) handler(event);
         const count = effects.length;
         for (let i = 0; i < 5; i++) frame();
         assert(effects.length === count, `still rumbling after ${type}`);
@@ -567,7 +459,7 @@ Deno.test("keys, mouse buttons, the wheel and touches take over from the pad", (
       ctx.amplitude = 0.7;
       useStick();
       for (let i = 0; i < 10; i++) frame();
-      for (const handler of handlers.mousemove) {
+      for (const handler of handlersFor("mousemove")) {
         handler({ movementX: 5, movementY: 0, pointerType: "mouse" });
       }
       const count = effects.length;

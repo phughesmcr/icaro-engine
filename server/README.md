@@ -600,7 +600,8 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
 - `lobby_rtc.ts` — The lobby side of rooms hosted in browsers: room table,
   joins, WebRTC signal relay and their limits. Pure, so `../cloudflare/lobby/`
   runs it too
-- `session_slots.ts` — Per-IP and total connection caps for the lobby
+- `session_slots.ts` — Per-IP and total connection caps for the lobby and the
+  game drivers
 - `room_config.ts` — Room-config checks (max players, map and host names, game
   options), shared by the room manager and `lobby_rtc.ts`
 - `room_process_manager.ts` — Spawns, monitors, and cleans up isolated
@@ -609,6 +610,9 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
   and protocol from `../src/`
 - `net_webtransport_server.ts` — Deno WebTransport server network driver
 - `net_websocket_server.ts` — Deno WebSocket server network driver (`-wsport`)
+- `net_server_accept.ts` — The accept path both game drivers share: handshake
+  and per-IP session limits, handing sockets to the engine, CheckNewConnections
+  and QGetMessage
 - `client_address.ts` — Client address behind a proxy (`CF-Connecting-IP`, the
   lobby proxy's `?ip=`): from loopback peers, or from any peer with
   `-trustproxy`
@@ -683,7 +687,9 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
 - `../tests/net/netplay_run_test.js` — The netplay harness
   (`../tools/netplay/README.md`): a room and three clients, one lagged and
   lossy, run twice (`deno task test-net`)
-- `../tests/server_lobby_test.js` — Lobby and room-manager tests
+- `../tests/lobby_server_test.js` — Lobby tests
+- `../tests/room_config_test.js` — Room settings sanitiser tests
+- `../tests/room_process_manager_test.js` — Room-manager tests
   (`deno task test` from the repository root). The room-process tests need run
   access to `tests/fixtures/fake_room_server.sh`, write access and the
   `FAKE_ROOM_*` env vars (the task grants them), and are skipped without them.

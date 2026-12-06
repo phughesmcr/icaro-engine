@@ -68,6 +68,7 @@ added a Worker room host and #344 removed it unused. The goal is free
 multiplayer that doesn't depend on the maintainer's Mac or a paid server, on
 desktop and mobile. One player's browser tab hosts the room, the way a NetQuake
 listen server does, and the other players join it directly over WebRTC.
+**Done (#643):** the deployed lobby's TURN credentials last 10 minutes.
 
 Tags, as in [always-on-hosting.md](../archive/always-on-hosting.md):
 

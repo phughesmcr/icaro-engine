@@ -2,7 +2,7 @@
 // state each VM keeps, and the non-fatal load of a second progs. The progs are
 // built by synthetic_progs.js.
 
-import { assertEqual } from "./support/assert.js";
+import { assertEqual, assertThrows } from "./support/assert.js";
 import * as common from "../src/core/common.ts";
 import {
   ev_float,
@@ -65,16 +65,6 @@ const ENTITYFIELDS = 128;
 const SELF = 28; // progdefs.h globalvars_t
 const MARK_FIELD = 110;
 const SS_ACTIVE = 1;
-
-function assertThrows(fn, text, message) {
-  try {
-    fn();
-  } catch (e) {
-    if (!String(e.message).includes(text)) throw e;
-    return;
-  }
-  throw new Error(`${message}: did not throw`);
-}
 
 /**
  * A progs whose main() tokenizes and zones its own strings, records etos(self)
@@ -273,7 +263,7 @@ Deno.test("two progs run alternately with their own stacks, strings and edicts",
       const world = EDICT_NUM(0);
       assertEqual(world === sv.edicts[0], false, "client's own world");
       assertEqual(world._floatView[MARK_FIELD], 22, "client world written");
-      assertThrows(() => EDICT_NUM(1), "EDICT_NUM: bad number 1", "client");
+      assertThrows(() => EDICT_NUM(1), /EDICT_NUM: bad number 1/, "client");
     });
   });
 });
@@ -347,7 +337,7 @@ Deno.test("a run error in the second VM leaves the server's state", () => {
             qcvm.pr_global_struct.self = self;
             PR_ExecuteProgram(client.main.number);
           }),
-        "Program error",
+        /Program error/,
         "client error",
       );
 
@@ -372,7 +362,7 @@ Deno.test("PR_SwitchQCVM switches only from the server's VM", () => {
   try {
     assertThrows(
       () => PR_SwitchQCVM(cl_qcvm),
-      "already active",
+      /already active/,
       "switch from the client's",
     );
   } finally {
@@ -381,7 +371,7 @@ Deno.test("PR_SwitchQCVM switches only from the server's VM", () => {
   assertEqual(qcvm, sv_qcvm, "back");
   assertThrows(
     () => PR_LoadClientProgs(null, "csprogs.dat"),
-    "server's qcvm",
+    /server's qcvm/,
     "client load over the server",
   );
 });
@@ -451,7 +441,11 @@ Deno.test("a bad server progs is still a Host_Error", () => {
         "field def": "PR_LoadProgs: pr_fielddefs[i].type & DEF_SAVEGLOBAL",
       }[name];
       errors.length = 0;
-      assertThrows(() => PR_LoadProgs(data), expected, `${name} ${message}`);
+      assertThrows(
+        () => PR_LoadProgs(data),
+        new RegExp(RegExp.escape(expected)),
+        `${name} ${message}`,
+      );
       assertEqual(errors.join(), expected, name);
     }
   });

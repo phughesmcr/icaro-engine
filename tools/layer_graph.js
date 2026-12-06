@@ -55,6 +55,7 @@ export const LAYERS = {
   "server/net_websocket_server.ts": "deno",
   "server/net_webtransport_server.ts": "deno",
   "server/quic_listen.ts": "deno",
+  "server/net_server_accept.ts": "deno",
   "server/session_slots.ts": "deno",
   // entry points, and the lobby's helpers that import nothing from src/
   "server/agent_mcp.ts": "app",

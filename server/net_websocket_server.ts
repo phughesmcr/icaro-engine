@@ -31,7 +31,7 @@ import { Sys_Printf } from "../src/platform/sys.ts";
 import { WS_ClientAddress } from "./client_address.ts";
 import {
   NET_MAXMESSAGE,
-  net_message,
+  type QSocket,
   WS_CHANNEL_BYTES,
   WS_CHANNEL_RELIABLE,
   WS_CHANNEL_UNRELIABLE,
@@ -50,6 +50,12 @@ import {
   NetChannel_ValidateClientHello,
   type PendingPacket,
 } from "../src/platform/net_channel.ts";
+import {
+  ServerAccept,
+  type SessionReservation,
+  type SocketAllocator,
+  type SocketFreer,
+} from "./net_server_accept.ts";
 
 // Server configuration (WS_SetConfig)
 let serverPort = 0;
@@ -107,24 +113,7 @@ interface ClientConnection {
   releaseSession: (() => void) | null;
 }
 
-// Socket structure compatible with Quake's qsocket_t (see
-// net_webtransport_server.ts); only the fields this driver uses.
-export interface QSocket {
-  disconnected: boolean;
-  driver: number;
-  driverdata: ClientConnection | null;
-  connecttime: number;
-  lastMessageTime: number;
-  ackSequence: number;
-  sendSequence: number;
-  receiveSequence: number;
-  unreliableReceiveSequence: number;
-  address: string;
-  maxdatagram: number;
-}
-
 // Sockets handed out for connections that SV_CheckForNewClients has not accepted
-const pendingConnections: QSocket[] = [];
 
 // Every connection from upgrade until its close finishes
 const liveConnections = new Set<ClientConnection>();
@@ -133,10 +122,6 @@ let nextConnectionId = 1;
 let net_driverlevel = 0;
 
 // Session limits, as in net_webtransport_server.ts
-let maxHandshakingSessions = 16;
-let maxSessionsPerIp = 8;
-let handshakingSessions = 0;
-const sessionsByIp = new Map<string, number>();
 
 // Timeouts (WS_SetConfig can shorten them; tests do)
 let WS_HANDSHAKE_TIMEOUT_MS = 10000;
@@ -173,31 +158,18 @@ export { WS_ClientAddress };
 let listenAbort: AbortController | null = null;
 let listenServer: Deno.HttpServer | null = null;
 
-// Socket allocation callbacks (injected from game_server.ts), as in
-// net_webtransport_server.ts. The allocator receives the number of sockets
-// still waiting in pendingConnections (NET-1).
-let _NET_NewQSocket: ((pendingConnections?: number) => QSocket | null) | null =
-  null;
-let _NET_FreeQSocket: ((sock: QSocket) => void) | null = null;
+// Session limits, the socket allocator and the sockets handed out but not
+// yet accepted (net_server_accept.ts, shared with the WebTransport driver)
+const accept = new ServerAccept<ClientConnection>((conn) =>
+  _closeConnection(conn)
+);
 
-export function WS_SetSocketAllocator(
-  allocator: ((pendingConnections?: number) => QSocket | null) | null,
-): void {
-  _NET_NewQSocket = allocator;
+export function WS_SetSocketAllocator(allocator: SocketAllocator | null): void {
+  accept.allocator = allocator;
 }
 
-export function WS_SetSocketFreer(
-  freer: ((sock: QSocket) => void) | null,
-): void {
-  _NET_FreeQSocket = freer;
-}
-
-function _freeQSocket(sock: QSocket): void {
-  if (_NET_FreeQSocket !== null) {
-    _NET_FreeQSocket(sock);
-  } else {
-    sock.disconnected = true;
-  }
+export function WS_SetSocketFreer(freer: SocketFreer | null): void {
+  accept.freer = freer;
 }
 
 /**
@@ -205,7 +177,7 @@ function _freeQSocket(sock: QSocket): void {
  * allocator adds them to its own count.
  */
 export function WS_GetPendingConnectionCount(): number {
-  return pendingConnections.length;
+  return accept.pending.length;
 }
 
 export function WS_Init(): number {
@@ -304,8 +276,8 @@ export function WS_HandleRequest(
   );
   const address = ip + ":" + remote.port;
 
-  const release = _reserveSession(ip, address);
-  if (release === null) {
+  const slot = accept.reserve(ip, address);
+  if (slot === null) {
     return new Response("Too many connections\n", { status: 503 });
   }
 
@@ -313,7 +285,7 @@ export function WS_HandleRequest(
   try {
     upgraded = Deno.upgradeWebSocket(req);
   } catch (error) {
-    release();
+    slot.release();
     Sys_Printf(
       "WebSocket upgrade failed for %s: %s\n",
       address,
@@ -327,67 +299,16 @@ export function WS_HandleRequest(
     upgraded.socket as unknown as WebSocketLike,
     address,
     ip,
-    release,
+    slot,
   );
   return upgraded.response;
-}
-
-/**
- * Session limits, as in net_webtransport_server.ts: a connection counts as
- * handshaking until it is accepted or closed, and against its IP until its
- * close finishes. Returns the release function, or null if over a limit.
- */
-function _reserveSession(
-  ip: string,
-  address: string,
-): ((endHandshakeOnly?: boolean) => void) | null {
-  if (handshakingSessions >= maxHandshakingSessions) {
-    Sys_Printf(
-      "Rejecting %s: %d sessions already handshaking\n",
-      address,
-      handshakingSessions,
-    );
-    return null;
-  }
-
-  const perIp = sessionsByIp.get(ip) ?? 0;
-  if (perIp >= maxSessionsPerIp) {
-    Sys_Printf(
-      "Rejecting %s: %d sessions already open from %s\n",
-      address,
-      perIp,
-      ip,
-    );
-    return null;
-  }
-
-  handshakingSessions++;
-  sessionsByIp.set(ip, perIp + 1);
-
-  let handshaking = true;
-  let released = false;
-  const release = (endHandshakeOnly = false) => {
-    if (handshaking) {
-      handshaking = false;
-      handshakingSessions--;
-    }
-    if (endHandshakeOnly || released) return;
-    released = true;
-    const n = (sessionsByIp.get(ip) ?? 1) - 1;
-    if (n <= 0) {
-      sessionsByIp.delete(ip);
-    } else {
-      sessionsByIp.set(ip, n);
-    }
-  };
-  return release;
 }
 
 function _acceptSocket(
   socket: WebSocketLike,
   address: string,
   ip: string,
-  release: (endHandshakeOnly?: boolean) => void,
+  slot: SessionReservation,
 ): void {
   socket.binaryType = "arraybuffer";
 
@@ -415,7 +336,7 @@ function _acceptSocket(
     pendingAcceptTimer: null,
     lastWrittenSequence: -1,
     oversizedInboundLogged: false,
-    releaseSession: () => release(),
+    releaseSession: () => slot.release(),
   };
   liveConnections.add(conn);
 
@@ -428,7 +349,7 @@ function _acceptSocket(
 
   socket.onmessage = (event: MessageEvent) => {
     if (!conn.accepted) {
-      _onHello(conn, event.data, release);
+      _onHello(conn, event.data, slot);
     } else {
       _onMessage(conn, event.data);
     }
@@ -459,7 +380,7 @@ function _rejectConnection(conn: ClientConnection, reason: string): void {
 function _onHello(
   conn: ClientConnection,
   raw: unknown,
-  release: (endHandshakeOnly?: boolean) => void,
+  slot: SessionReservation,
 ): void {
   if (conn.closing) return;
 
@@ -477,20 +398,17 @@ function _onHello(
 
   // The allocator counts sockets still waiting to be accepted, so it never
   // hands out more sockets than there are free client slots (NET-1).
-  const sock = _NET_NewQSocket !== null ?
-    _NET_NewQSocket(pendingConnections.length) :
-    null;
+  const sock = accept.newSocket(net_driverlevel);
   if (sock === null) {
     Sys_Printf("No free client slots for %s\n", conn.address);
     _rejectConnection(conn, "Server is full");
     return;
   }
 
-  release(true);
+  slot.endHandshake();
   conn.accepted = true;
   conn.connected = true;
 
-  sock.driver = net_driverlevel;
   sock.address = conn.address;
   sock.driverdata = conn;
   sock.connecttime = performance.now() / 1000;
@@ -504,18 +422,7 @@ function _onHello(
 
   _sendHandshakeReply(conn, WT_HANDSHAKE_ACCEPT, "");
 
-  pendingConnections.push(sock);
-  conn.pendingAcceptTimer = setTimeout(() => {
-    conn.pendingAcceptTimer = null;
-    const idx = pendingConnections.indexOf(sock);
-    if (idx === -1 || sock.driverdata !== conn) return;
-    Sys_Printf("Connection %s was never accepted, closing\n", conn.address);
-    pendingConnections.splice(idx, 1);
-    sock.driverdata = null;
-    conn.sock = null;
-    _freeQSocket(sock);
-    _closeConnection(conn);
-  }, WS_PENDING_ACCEPT_TIMEOUT_MS);
+  accept.handOut(sock, conn, WS_PENDING_ACCEPT_TIMEOUT_MS);
 }
 
 function _protocolError(conn: ClientConnection, reason: string): void {
@@ -581,12 +488,12 @@ function _onTransportClosed(conn: ClientConnection): void {
     return;
   }
 
-  const pendingIdx = pendingConnections.indexOf(sock);
+  const pendingIdx = accept.pending.indexOf(sock);
   if (pendingIdx !== -1) {
-    pendingConnections.splice(pendingIdx, 1);
+    accept.pending.splice(pendingIdx, 1);
     sock.driverdata = null;
     conn.sock = null;
-    _freeQSocket(sock);
+    accept.free(sock);
     _finishClose(conn);
   }
 }
@@ -689,74 +596,14 @@ export function WS_Connect(_host: string): null {
  * Check for new incoming connections
  */
 export function WS_CheckNewConnections(): QSocket | null {
-  while (pendingConnections.length > 0) {
-    const sock = pendingConnections.shift()!;
-    const conn = sock.driverdata;
-    if (sock.disconnected) continue;
-    if (conn === null || !conn.connected) {
-      Sys_Printf("Skipped disconnected socket in pending queue\n");
-      sock.driverdata = null;
-      if (conn !== null) {
-        conn.sock = null;
-        _closeConnection(conn);
-      }
-      _freeQSocket(sock);
-      continue;
-    }
-    if (conn.pendingAcceptTimer !== null) {
-      clearTimeout(conn.pendingAcceptTimer);
-      conn.pendingAcceptTimer = null;
-    }
-    return sock;
-  }
-  return null;
+  return accept.checkNewConnections();
 }
 
 /**
  * Get a message: 0 = none, 1 = reliable, 2 = unreliable, -1 = dead
  */
 export function WS_QGetMessage(sock: QSocket): number {
-  const conn = sock.driverdata;
-  if (conn === null) return -1;
-
-  const seq = NetChannel_EnsureSequencer(conn);
-  if (!conn.connected && seq.pendingCount === 0) return -1;
-
-  for (;;) {
-    const next = seq.nextPacket(sock, false);
-    if (next === null) break;
-
-    if (next.payload.length > net_message.maxsize) {
-      if (!next.reliable) {
-        if (!conn.oversizedInboundLogged) {
-          conn.oversizedInboundLogged = true;
-          Sys_Printf(
-            "Dropping oversized message (%d bytes) from %s\n",
-            next.payload.length,
-            conn.address,
-          );
-        }
-        continue;
-      }
-      Sys_Printf(
-        "Oversized reliable message (%d bytes) from %s, disconnecting\n",
-        next.payload.length,
-        conn.address,
-      );
-      conn.connected = false;
-      seq.clear();
-      return -1;
-    }
-
-    net_message.data.set(next.payload, 0);
-    net_message.cursize = next.payload.length;
-
-    sock.lastMessageTime = performance.now() / 1000;
-
-    return next.reliable ? 1 : 2;
-  }
-
-  return conn.connected ? 0 : -1;
+  return accept.getMessage(sock);
 }
 
 // Common checks before a send; false if the connection can't send.
@@ -807,7 +654,7 @@ export function WS_QSendMessage(
   sock: QSocket,
   data: { data: Uint8Array; cursize: number },
 ): number {
-  const conn = sock.driverdata;
+  const conn = accept.conn(sock);
   if (conn === null || !_checkSendable(conn)) return -1;
 
   if (data.cursize > NET_MAXMESSAGE) {
@@ -849,7 +696,7 @@ export function WS_SendUnreliableMessage(
   sock: QSocket,
   data: { data: Uint8Array; cursize: number },
 ): number {
-  const conn = sock.driverdata;
+  const conn = accept.conn(sock);
   if (conn === null || !_checkSendable(conn)) return -1;
 
   if (data.cursize > NET_MAXMESSAGE || _unreliableBlocked(sock, conn)) {
@@ -866,7 +713,7 @@ export function WS_SendUnreliableMessage(
 }
 
 export function WS_CanSendMessage(sock: QSocket): boolean {
-  const conn = sock.driverdata;
+  const conn = accept.conn(sock);
   return conn !== null && conn.connected &&
     conn.socket.readyState === WS_OPEN &&
     _bufferedAmount(conn) < WS_MAX_RELIABLE_BUFFERED;
@@ -879,7 +726,7 @@ export function WS_CanSendMessage(sock: QSocket): boolean {
  * port's SV_SendClientDatagram gates on it QW-style, as for WebTransport.
  */
 export function WS_CanSendUnreliableMessage(sock: QSocket): boolean {
-  const conn = sock.driverdata;
+  const conn = accept.conn(sock);
   if (conn === null || !conn.connected) return false;
   if (conn.socket.readyState !== WS_OPEN) return false;
   return !_unreliableBlocked(sock, conn);
@@ -891,13 +738,13 @@ export function WS_CanSendUnreliableMessage(sock: QSocket): boolean {
  * still drain in the background, bounded by WS_CLOSE_FLUSH_MS.
  */
 export function WS_Close(sock: QSocket): void {
-  const conn = sock.driverdata;
+  const conn = accept.conn(sock);
   if (conn === null) return;
 
   sock.driverdata = null;
   conn.sock = null;
-  const pendingIdx = pendingConnections.indexOf(sock);
-  if (pendingIdx !== -1) pendingConnections.splice(pendingIdx, 1);
+  const pendingIdx = accept.pending.indexOf(sock);
+  if (pendingIdx !== -1) accept.pending.splice(pendingIdx, 1);
 
   _closeConnection(conn);
 }
@@ -929,10 +776,10 @@ export function WS_SetConfig(config: {
   if (config.trustQueryIp !== undefined) trustQueryIp = config.trustQueryIp;
   if (config.trustAnyPeer !== undefined) trustAnyPeer = config.trustAnyPeer;
   if (config.maxSessionsPerIp && config.maxSessionsPerIp > 0) {
-    maxSessionsPerIp = config.maxSessionsPerIp;
+    accept.maxPerIp = config.maxSessionsPerIp;
   }
   if (config.maxHandshakingSessions && config.maxHandshakingSessions > 0) {
-    maxHandshakingSessions = config.maxHandshakingSessions;
+    accept.maxHandshaking = config.maxHandshakingSessions;
   }
   if (config.handshakeTimeoutMs && config.handshakeTimeoutMs > 0) {
     WS_HANDSHAKE_TIMEOUT_MS = config.handshakeTimeoutMs;
@@ -967,9 +814,9 @@ export function WS_AcceptSocketForTest(
   address: string,
   ip: string,
 ): boolean {
-  const release = _reserveSession(ip, address);
-  if (release === null) return false;
-  _acceptSocket(socket, address, ip, release);
+  const slot = accept.reserve(ip, address);
+  if (slot === null) return false;
+  _acceptSocket(socket, address, ip, slot);
   return true;
 }
 
@@ -982,12 +829,5 @@ export function WS_GetSessionStatsForTest(): {
   pending: number;
   live: number;
 } {
-  let perIp = 0;
-  for (const n of sessionsByIp.values()) perIp += n;
-  return {
-    handshaking: handshakingSessions,
-    sessionsByIp: perIp,
-    pending: pendingConnections.length,
-    live: liveConnections.size,
-  };
+  return { ...accept.stats(), live: liveConnections.size };
 }

@@ -1,6 +1,6 @@
 // net_webtransport.ts and server/net_webtransport_server.ts: receive
 // sequences on both sides, and a load test of client moves over datagrams.
-import { assertEqual } from "./support/assert.js";
+import { assert, assertEqual } from "./support/assert.js";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
@@ -10,7 +10,6 @@ const clientTransport = await import(
 const { qsocket_t, net_message } = await import("../src/core/net.ts");
 const {
   server,
-  assert,
   openSession,
   svCheckForNewClients,
   setupServer,

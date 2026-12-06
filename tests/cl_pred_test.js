@@ -526,12 +526,6 @@ function idleCmdClPing() {
   };
 }
 
-function assertEquals(actual, expected, message) {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
-
 Deno.test("CL_CalcPing: averages senttime to transport ack, QW SV_CalcPing style", () => {
   CL_ResetPrediction();
   try {
@@ -540,26 +534,26 @@ Deno.test("CL_CalcPing: averages senttime to transport ack, QW SV_CalcPing style
     CL_StoreCommand(cmd, host_timing.realtime - 0.050, 10); // sequence 0
     CL_StoreCommand(cmd, host_timing.realtime - 0.040, 11); // sequence 1
     CL_StoreCommand(cmd, host_timing.realtime - 0.030, 12); // sequence 2
-    assertEquals(CL_CalcPing(), -1, "no ack yet");
+    assertEqual(CL_CalcPing(), -1, "no ack yet");
 
     // The ack names packet 11: command 1 is the newest it covers
     CL_AcknowledgeTransportSequence(11);
-    assertEquals(
+    assertEqual(
       CL_GetFrame(0).receivedtime,
       -1,
       "command 0 was superseded, never stamped",
     );
-    assertEquals(
+    assertEqual(
       CL_GetFrame(1).receivedtime,
       host_timing.realtime,
       "command 1 stamped",
     );
-    assertEquals(CL_CalcPing(), 40, "one sample");
+    assertEqual(CL_CalcPing(), 40, "one sample");
 
     // A later datagram acking the same packet doesn't restamp it
     CL_GetFrame(1).receivedtime = host_timing.realtime - 0.001;
     CL_AcknowledgeTransportSequence(11);
-    assertEquals(
+    assertEqual(
       CL_GetFrame(1).receivedtime,
       host_timing.realtime - 0.001,
       "not restamped",
@@ -567,7 +561,7 @@ Deno.test("CL_CalcPing: averages senttime to transport ack, QW SV_CalcPing style
     CL_GetFrame(1).receivedtime = host_timing.realtime;
 
     CL_AcknowledgeTransportSequence(12);
-    assertEquals(CL_CalcPing(), 35, "average of 40 and 30 ms");
+    assertEqual(CL_CalcPing(), 35, "average of 40 and 30 ms");
   } finally {
     CL_ResetPrediction();
   }
@@ -580,12 +574,12 @@ Deno.test("CL_CalcPing: QW odd-latency samples are ignored", () => {
     CL_StoreCommand(cmd, host_timing.realtime - 2, 0); // sequence 0 counts as acknowledged
     CL_StoreCommand(cmd, host_timing.realtime - 1.5, 1);
     CL_AcknowledgeTransportSequence(1);
-    assertEquals(CL_GetFrame(1).receivedtime, host_timing.realtime, "stamped");
-    assertEquals(CL_CalcPing(), -1, "over 1 s is dropped");
+    assertEqual(CL_GetFrame(1).receivedtime, host_timing.realtime, "stamped");
+    assertEqual(CL_CalcPing(), -1, "over 1 s is dropped");
 
     CL_StoreCommand(cmd, host_timing.realtime - 0.020, 2);
     CL_AcknowledgeTransportSequence(2);
-    assertEquals(CL_CalcPing(), 20, "only the sane sample");
+    assertEqual(CL_CalcPing(), 20, "only the sane sample");
   } finally {
     CL_ResetPrediction();
   }
@@ -600,10 +594,10 @@ Deno.test("CL_CalcPing: the guessed-ack fallback gives no sample", () => {
     CL_StoreCommand(cmd, host_timing.realtime - 0.2, -1);
     CL_StoreCommand(cmd, host_timing.realtime - 0.1, -1);
     CL_AcknowledgeCommand(1);
-    assertEquals(CL_GetFrame(1).sequence, 1, "command 1 stored");
+    assertEqual(CL_GetFrame(1).sequence, 1, "command 1 stored");
 
-    assertEquals(CL_CalcPing(), -1, "CL_CalcPing");
-    assertEquals(CL_GetDisplayPing(100), -1, "CL_GetDisplayPing");
+    assertEqual(CL_CalcPing(), -1, "CL_CalcPing");
+    assertEqual(CL_GetDisplayPing(100), -1, "CL_GetDisplayPing");
   } finally {
     CL_ResetPrediction();
   }
@@ -616,11 +610,11 @@ Deno.test("CL_ResetPrediction clears the measurement and the HUD value", () => {
     CL_StoreCommand(idleCmdClPing(), host_timing.realtime - 0.025, 0);
     CL_StoreCommand(idleCmdClPing(), host_timing.realtime - 0.025, 1);
     CL_AcknowledgeTransportSequence(1);
-    assertEquals(CL_GetDisplayPing(10), 25, "measured");
+    assertEqual(CL_GetDisplayPing(10), 25, "measured");
 
     CL_ResetPrediction();
-    assertEquals(CL_CalcPing(), -1, "CL_CalcPing after reset");
-    assertEquals(
+    assertEqual(CL_CalcPing(), -1, "CL_CalcPing after reset");
+    assertEqual(
       CL_GetDisplayPing(10.5),
       -1,
       "display after reset, inside the old 2 s window",
@@ -1291,14 +1285,14 @@ Deno.test("a move acknowledgement names the move by its low 16 bits", () => {
       CL_StoreCommand(idleCmd(), 99);
     }
     CL_AcknowledgeMove(65534, 100);
-    assertEquals(CL_GetIncomingSequence(), 65534, "before the wrap");
+    assertEqual(CL_GetIncomingSequence(), 65534, "before the wrap");
     CL_AcknowledgeMove(2, 100);
-    assertEquals(CL_GetIncomingSequence(), 65538, "past the wrap");
-    assertEquals(CL_GetFrame(65538).receivedtime, 100, "stamped");
+    assertEqual(CL_GetIncomingSequence(), 65538, "past the wrap");
+    assertEqual(CL_GetFrame(65538).receivedtime, 100, "stamped");
     // an older one, and one from before a level change, change nothing
     CL_AcknowledgeMove(65535, 101);
     CL_AcknowledgeMove(400, 101);
-    assertEquals(CL_GetIncomingSequence(), 65538, "stale");
+    assertEqual(CL_GetIncomingSequence(), 65538, "stale");
   });
 });
 
@@ -1360,7 +1354,7 @@ Deno.test("a correction decays in the view instead of snapping", () => {
 
 Deno.test("a correction too large to smooth snaps", () => {
   corrected(100, (records) => {
-    assertEquals(cl_simsmooth[1], 0, "no offset");
+    assertEqual(cl_simsmooth[1], 0, "no offset");
     assertNear(records()[0].distance, 100, 1e-3);
   });
 });
@@ -1369,11 +1363,11 @@ Deno.test("a reset or a dead player leaves no view offset", () => {
   corrected(4, () => {
     cl.stats[0] = 0;
     CL_PredictMove();
-    assertEquals(cl_simsmooth[1], 0, "dead");
+    assertEqual(cl_simsmooth[1], 0, "dead");
   });
   corrected(4, () => {
     CL_ResetPrediction();
-    assertEquals(cl_simsmooth[1], 0, "reset");
+    assertEqual(cl_simsmooth[1], 0, "reset");
   });
 });
 

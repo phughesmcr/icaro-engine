@@ -79,7 +79,7 @@ Deno.test("lobby frames: encode, decode, and reject short ones", () => {
   assertEqual(decoder.decode(decoded.data), "hi", "payload");
   assertEqual(Lobby_DecodeFrame(new Uint8Array([1, 5, 0])), null, "short");
   assertEqual(Lobby_DecodeFrame(new Uint8Array([1])), null, "no header");
-  // server_lobby_test.js checks the 65535-byte cap
+  // lobby_server_test.js checks the 65535-byte cap
 });
 
 Deno.test("LOBBY_HOST registers a private room by default and replies with its record and ICE servers", async () => {

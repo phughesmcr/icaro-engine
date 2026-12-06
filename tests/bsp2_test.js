@@ -2,7 +2,7 @@
 // edge, face, marksurface, leaf, node and clipnode loaders). Every map here is
 // synthetic: commercial BSP2 data must never be committed.
 
-import { assertEqual } from "./support/assert.js";
+import { assertEqual, assertThrows } from "./support/assert.js";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../src/render/gl_rsurf.ts");
@@ -16,19 +16,6 @@ const { SV_HullPointContents, SV_FindTouchedLeafs } = await import(
 );
 const { PM_HullPointContents } = await import("../src/core/client/pmove.ts");
 const { edict_t } = await import("../src/core/progs.ts");
-
-function assertThrows(fn, pattern, message) {
-  try {
-    fn();
-  } catch (e) {
-    if (!pattern.test(e.message)) {
-      throw new Error(`${message}: wrong error "${e.message}"`);
-    }
-    return;
-  }
-
-  throw new Error(`${message}: did not throw`);
-}
 
 let pakSerial = 0;
 

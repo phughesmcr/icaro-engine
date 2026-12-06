@@ -1,6 +1,6 @@
 // common.ts: COM_Parse, Q_atof and Q_atoi, SZ_GetSpace overflow, and
 // MSG_WriteCoord.
-import { assertEqual } from "./support/assert.js";
+import { assertEqual, assertThrows } from "./support/assert.js";
 import { parse_state } from "../src/core/parse_state.ts";
 
 // Load the renderer's module cycle in its safe order.
@@ -25,23 +25,6 @@ TC_BindClientHost({
   CL_StopPlayback: demo.CL_StopPlayback,
 });
 const consolejs = await import("../src/core/console.ts");
-
-function assertThrows(fn, prefix, message) {
-  try {
-    fn();
-  } catch (e) {
-    if (String(e.message).startsWith(prefix) !== true) {
-      throw new Error(
-        `${message}: expected an error starting ${
-          JSON.stringify(prefix)
-        }, got ${JSON.stringify(e.message)}`,
-      );
-    }
-    return;
-  }
-
-  throw new Error(`${message}: nothing thrown`);
-}
 
 const printed = [];
 
@@ -106,7 +89,7 @@ Deno.test("SZ_GetSpace overflow without allowoverflow is a Host_Error and Host_E
   output(() =>
     assertThrows(
       () => common.SZ_GetSpace(buf, 2),
-      "Host_Error: SZ_GetSpace: overflow",
+      /^Host_Error: SZ_GetSpace: overflow/,
       "Host_Error",
     )
   );

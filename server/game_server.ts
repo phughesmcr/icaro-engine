@@ -57,12 +57,11 @@ import {
   R_InitTextures,
 } from "../src/core/model.ts";
 import { NET_Init } from "../src/core/net_main.ts";
-import { net_drivers, qsocket_t } from "../src/core/net.ts";
+import { net_drivers } from "../src/core/net.ts";
 import { net_state } from "../src/core/net_state.ts";
 
 // Import WebTransport server driver
 import {
-  type QSocket as WT_QSocket,
   WT_CanSendMessage,
   WT_CanSendUnreliableMessage,
   WT_CheckNewConnections,
@@ -84,7 +83,6 @@ import {
 // WebSocket server driver (-wsport), for browsers without WebTransport and
 // HTTP-only proxies such as a Cloudflare Tunnel
 import {
-  type QSocket as WS_QSocket,
   WS_CanSendMessage,
   WS_CanSendUnreliableMessage,
   WS_CheckNewConnections,
@@ -349,35 +347,6 @@ export function gameDirectories(
   return names.map((name) => basedir + "/" + name);
 }
 
-/** A server driver's socket functions, over its own QSocket shape S. */
-interface ServerDriverSockets<S> {
-  CheckNewConnections: () => S | null;
-  QGetMessage: (sock: S) => number;
-  QSendMessage: (
-    sock: S,
-    data: { data: Uint8Array; cursize: number },
-  ) => number;
-  SendUnreliableMessage: (
-    sock: S,
-    data: { data: Uint8Array; cursize: number },
-  ) => number;
-  CanSendMessage: (sock: S) => boolean;
-  CanSendUnreliableMessage: (sock: S) => boolean;
-  Close: (sock: S) => void;
-}
-
-/**
- * The server drivers type their sockets by their own QSocket shape (its
- * driverdata is their ClientConnection); the sockets themselves are the
- * engine's qsocket_t from NET_NewQSocket. Only these functions are cast, so
- * the rest of each net_drivers entry is still checked.
- */
-function serverDriverSockets<S>(
-  sockets: ServerDriverSockets<S>,
-): ServerDriverSockets<qsocket_t> {
-  return sockets as unknown as ServerDriverSockets<qsocket_t>;
-}
-
 // Globals for game loop
 let host_frametime = 0;
 let realtime = 0;
@@ -501,9 +470,7 @@ async function Host_Init_Server() {
   // Register server WebTransport driver (driver 1). With -nowt it is never
   // initialized, so the net loops skip it; it still replaces the client
   // driver NET_Init put in this slot.
-  // The sockets the server drivers are given are the engine's qsocket_t
-  // (serverDriverSockets), hence the casts on the allocators and freers
-  // below. Nothing reads controlSock; 0 is net_driver_t's default.
+  // Nothing reads controlSock; 0 is net_driver_t's default.
   net_state.net_numdrivers = 2;
   net_drivers[1] = {
     name: "WebTransport Server",
@@ -514,15 +481,13 @@ async function Host_Init_Server() {
     SearchForHosts: WT_SearchForHosts,
     Connect: () => null, // Server doesn't connect out
     Shutdown: WT_Shutdown,
-    ...serverDriverSockets({
-      CheckNewConnections: WT_CheckNewConnections,
-      QGetMessage: WT_QGetMessage,
-      QSendMessage: WT_QSendMessage,
-      SendUnreliableMessage: WT_SendUnreliableMessage,
-      CanSendMessage: WT_CanSendMessage,
-      CanSendUnreliableMessage: WT_CanSendUnreliableMessage,
-      Close: WT_Close,
-    }),
+    CheckNewConnections: WT_CheckNewConnections,
+    QGetMessage: WT_QGetMessage,
+    QSendMessage: WT_QSendMessage,
+    SendUnreliableMessage: WT_SendUnreliableMessage,
+    CanSendMessage: WT_CanSendMessage,
+    CanSendUnreliableMessage: WT_CanSendUnreliableMessage,
+    Close: WT_Close,
   };
 
   // Initialize the server driver
@@ -539,12 +504,10 @@ async function Host_Init_Server() {
   // Pass the socket allocator and freer to the WebTransport driver so it uses
   // the shared pool. Each driver's allocator also counts the other's sockets
   // still waiting to be accepted (NET-1).
-  WT_SetSocketAllocator((pending = 0) =>
-    NET_NewQSocket(
-      pending + WS_GetPendingConnectionCount(),
-    ) as unknown as WT_QSocket | null
+  WT_SetSocketAllocator((pending) =>
+    NET_NewQSocket(pending + WS_GetPendingConnectionCount())
   );
-  WT_SetSocketFreer((sock) => NET_FreeQSocket(sock as unknown as qsocket_t));
+  WT_SetSocketFreer(NET_FreeQSocket);
 
   // Register the WebSocket server driver (driver 2) when -wsport is given
   if (CONFIG.wsPort !== null) {
@@ -566,26 +529,22 @@ async function Host_Init_Server() {
       SearchForHosts: WS_SearchForHosts,
       Connect: () => null, // Server doesn't connect out
       Shutdown: WS_Shutdown,
-      ...serverDriverSockets({
-        CheckNewConnections: WS_CheckNewConnections,
-        QGetMessage: WS_QGetMessage,
-        QSendMessage: WS_QSendMessage,
-        SendUnreliableMessage: WS_SendUnreliableMessage,
-        CanSendMessage: WS_CanSendMessage,
-        CanSendUnreliableMessage: WS_CanSendUnreliableMessage,
-        Close: WS_Close,
-      }),
+      CheckNewConnections: WS_CheckNewConnections,
+      QGetMessage: WS_QGetMessage,
+      QSendMessage: WS_QSendMessage,
+      SendUnreliableMessage: WS_SendUnreliableMessage,
+      CanSendMessage: WS_CanSendMessage,
+      CanSendUnreliableMessage: WS_CanSendUnreliableMessage,
+      Close: WS_Close,
     };
     if (net_drivers[2].Init() !== -1) {
       net_drivers[2].initialized = true;
     }
     WS_SetDriverLevel(2);
-    WS_SetSocketAllocator((pending = 0) =>
-      NET_NewQSocket(
-        pending + WT_GetPendingConnectionCount(),
-      ) as unknown as WS_QSocket | null
+    WS_SetSocketAllocator((pending) =>
+      NET_NewQSocket(pending + WT_GetPendingConnectionCount())
     );
-    WS_SetSocketFreer((sock) => NET_FreeQSocket(sock as unknown as qsocket_t));
+    WS_SetSocketFreer(NET_FreeQSocket);
   }
 
   // Initialize server systems

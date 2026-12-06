@@ -37,7 +37,8 @@ import {
   Agent_StatusText,
   Agent_UIText,
 } from "./agent_text.ts";
-import { Agent_Map, Agent_MapText, MAP_DEFAULT_SIZE } from "./agent_map.ts";
+import { Agent_Map, Agent_MapText } from "./agent_map.ts";
+import { MAP_DEFAULT_SIZE } from "./agent_limits.ts";
 
 // OBSERVATIONS
 
@@ -53,6 +54,21 @@ export function set_event_read(value: number) {
  * `tics` tics (1/72 s each) and released after. Look changes apply at once.
  * Returns the observation text (with the events since the last observation).
  */
+export function Agent_Step(
+  action: AgentAction | undefined,
+  tics: number | undefined,
+  opts: AgentStepOpts & { format: "json" },
+): Promise<AgentObservation>;
+export function Agent_Step(
+  action?: AgentAction,
+  tics?: number,
+  opts?: AgentStepOpts & { format?: "text" },
+): Promise<string>;
+export function Agent_Step(
+  action?: AgentAction,
+  tics?: number,
+  opts?: AgentStepOpts,
+): Promise<string | AgentObservation>;
 export function Agent_Step(
   action: AgentAction = {},
   tics = 1,

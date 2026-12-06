@@ -70,30 +70,35 @@ import {
   GD_MAPS,
   GD_TITLE,
 } from "./game_data.ts";
+// A leaf module with no engine state: the schemas need the limits before the
+// engine loads
+import {
+  ATTACK_DEFAULT_TICS,
+  ATTACK_MAX_TICS,
+  GOTO_DEFAULT_TICS,
+  GOTO_MAX_TICS,
+  MAP_MAX_SIZE,
+  RL_DEFAULT_TICS,
+  RL_MAX_ENTS,
+  RL_MAX_RAYS,
+  RL_MAX_TICS,
+} from "../src/games/quake/agent_limits.ts";
+import type { AgentAction } from "../src/games/quake/agent.ts";
 
-// deno-lint-ignore no-explicit-any
-type Engine = { agent: any; sys: any; cmd: any; pak: any; server: any };
+/** The engine modules the tools call, loaded on the first call. */
+type Engine = {
+  agent: typeof import("../src/games/quake/agent.ts");
+  sys: typeof import("../src/platform/sys.ts");
+  cmd: typeof import("../src/core/cmd.ts");
+  pak: typeof import("../src/core/pak.ts");
+  server: typeof import("../src/core/server/server.ts");
+};
 
 export const SERVER_INFO = { name: "icaro-engine", version: "0.2.0" };
 
 // Virtual clock origin, seconds (any constant works; it only has to be the
 // same on every seeded start)
 const CLOCK_BASE = 1;
-
-// Highest goto max_tics: GOTO_MAX_TICS in src/agent.ts. The engine loads on
-// the first call, so it can't be read here; tests/agent_goto_test.js checks
-// that the two agree.
-const GOTO_MAX_TICS = 8640;
-const GOTO_DEFAULT_TICS = 72 * 30;
-
-// attack's max_tics: ATTACK_MAX_TICS and ATTACK_DEFAULT_TICS in src/agent.ts
-// (tests/agent_attack_test.js checks that they agree)
-const ATTACK_MAX_TICS = 4320;
-const ATTACK_DEFAULT_TICS = 72 * 10;
-
-// Largest map tier: MAP_MAX_SIZE in src/agent.ts (tests/agent_map_test.js
-// checks that the two agree)
-const MAP_MAX_SIZE = 41;
 
 // CONTENT
 
@@ -362,13 +367,6 @@ const ATTACK_ARGS = z.strictObject({
   map,
 });
 
-// rl limits: RL_MAX_ENTS, RL_MAX_RAYS, RL_MAX_TICS and RL_DEFAULT_TICS in
-// src/agent.ts (tests/agent_rl_test.js checks that they agree)
-const RL_MAX_ENTS = 64;
-const RL_MAX_RAYS = 128;
-const RL_MAX_TICS = 72 * 60;
-const RL_DEFAULT_TICS = 4;
-
 const RL_LAYOUT = {
   ents: int(0, RL_MAX_ENTS).optional().describe(
     "Entity slots, nearest first (default 16)",
@@ -575,19 +573,13 @@ export function agent_mcp_server(): McpServer {
       annotations: { ...LOCAL, idempotentHint: false },
     },
     tool((e, args: z.infer<typeof STEP_ARGS>) => {
-      const action: Record<string, unknown> = {};
-      for (
-        const k of [
-          "buttons",
-          "yaw",
-          "pitch",
-          "face",
-          "impulse",
-          "hold",
-        ] as const
-      ) {
-        if (args[k] !== undefined) action[k] = args[k];
-      }
+      const action: AgentAction = {};
+      if (args.buttons !== undefined) action.buttons = args.buttons;
+      if (args.yaw !== undefined) action.yaw = args.yaw;
+      if (args.pitch !== undefined) action.pitch = args.pitch;
+      if (args.face !== undefined) action.face = args.face;
+      if (args.impulse !== undefined) action.impulse = args.impulse;
+      if (args.hold !== undefined) action.hold = args.hold;
       return e.agent.Agent_Step(action, args.tics ?? 1, {
         ents: args.ents ?? 10,
         map: args.map ?? 0,
@@ -604,10 +596,14 @@ export function agent_mcp_server(): McpServer {
       annotations: { ...LOCAL, idempotentHint: false },
     },
     tool((e, args: z.infer<typeof GOTO_ARGS>) => {
+      const target = args.id ?? args.pos;
       if (
-        (args.id === undefined) === (args.pos === undefined)
-      ) throw new Error("goto takes id or pos (one of them)");
-      return e.agent.Agent_Goto(args.id ?? args.pos, {
+        target === undefined ||
+        (args.id !== undefined) === (args.pos !== undefined)
+      ) {
+        throw new Error("goto takes id or pos (one of them)");
+      }
+      return e.agent.Agent_Goto(target, {
         max_tics: args.max_tics ?? GOTO_DEFAULT_TICS,
         stop_on_damage: args.stop_on_damage !== false,
         stop_on_enemy: args.stop_on_enemy !== false,
@@ -626,10 +622,15 @@ export function agent_mcp_server(): McpServer {
       annotations: { ...LOCAL, idempotentHint: true },
     },
     tool((e, args: z.infer<typeof TURN_TO_ARGS>) => {
+      const target = args.id ??
+        (args.yaw !== undefined ? { yaw: args.yaw } : undefined);
       if (
-        (args.id === undefined) === (args.yaw === undefined)
-      ) throw new Error("turn_to takes id or yaw (one of them)");
-      return e.agent.Agent_TurnTo(args.id ?? { yaw: args.yaw }, {
+        target === undefined ||
+        (args.id !== undefined) === (args.yaw !== undefined)
+      ) {
+        throw new Error("turn_to takes id or yaw (one of them)");
+      }
+      return e.agent.Agent_TurnTo(target, {
         ents: args.ents ?? 10,
         map: args.map ?? 0,
       });

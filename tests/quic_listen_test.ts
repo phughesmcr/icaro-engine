@@ -1,18 +1,9 @@
+import { assertEqual } from "./support/assert.js";
 import {
   QUIC_CloseEndpoints,
   QUIC_OpenEndpoints,
   type QuicEndpointFactory,
 } from "../server/quic_listen.ts";
-
-function assertEqual(
-  actual: unknown,
-  expected: unknown,
-  message: string,
-): void {
-  if (actual !== expected) {
-    throw new Error(`${message}: expected ${expected}, got ${actual}`);
-  }
-}
 
 interface FakeEndpoint {
   hostname: string;
@@ -46,7 +37,8 @@ function fakeFactory(outcomes: Record<string, Error | null>): {
   return { create, calls, made };
 }
 
-function assertThrows(fn: () => unknown, expected: Error, message: string) {
+/** Throws unless `fn` throws `expected` itself. */
+function assertThrowsSame(fn: () => unknown, expected: Error, message: string) {
   try {
     fn();
   } catch (error) {
@@ -98,19 +90,23 @@ Deno.test("QUIC_OpenEndpoints: no IPv6 falls back to IPv4", () => {
 Deno.test("QUIC_OpenEndpoints: port in use on [::] fails", () => {
   const error = inUse();
   const f = fakeFactory({ "::": error, "0.0.0.0": null });
-  assertThrows(() => QUIC_OpenEndpoints(4433, f.create), error, "rethrown");
+  assertThrowsSame(() => QUIC_OpenEndpoints(4433, f.create), error, "rethrown");
   assertEqual(f.calls.join(","), "::", "IPv4 not tried");
 });
 
 Deno.test("QUIC_OpenEndpoints: missing --allow-net grant fails", () => {
   const v6Denied = new Deno.errors.NotCapable("Requires net access");
   const f1 = fakeFactory({ "::": v6Denied, "0.0.0.0": null });
-  assertThrows(() => QUIC_OpenEndpoints(4433, f1.create), v6Denied, "[::]");
+  assertThrowsSame(() => QUIC_OpenEndpoints(4433, f1.create), v6Denied, "[::]");
   assertEqual(f1.calls.join(","), "::", "IPv4 not tried");
 
   const v4Denied = new Deno.errors.NotCapable("Requires net access");
   const f2 = fakeFactory({ "::": null, "0.0.0.0": v4Denied });
-  assertThrows(() => QUIC_OpenEndpoints(4433, f2.create), v4Denied, "0.0.0.0");
+  assertThrowsSame(
+    () => QUIC_OpenEndpoints(4433, f2.create),
+    v4Denied,
+    "0.0.0.0",
+  );
   assertEqual(f2.made[0].closed, true, "[::] closed again");
 });
 
@@ -123,7 +119,7 @@ Deno.test("QUIC_OpenEndpoints: a given address is the only bind", () => {
 
   const error = inUse();
   const f2 = fakeFactory({ "::1": error, "::": null, "0.0.0.0": null });
-  assertThrows(
+  assertThrowsSame(
     () => QUIC_OpenEndpoints(4433, f2.create, "::1"),
     error,
     "rethrown",
@@ -134,5 +130,5 @@ Deno.test("QUIC_OpenEndpoints: a given address is the only bind", () => {
 Deno.test("QUIC_OpenEndpoints: nothing bound fails", () => {
   const error = inUse();
   const f = fakeFactory({ "::": new Error("no IPv6"), "0.0.0.0": error });
-  assertThrows(() => QUIC_OpenEndpoints(4433, f.create), error, "rethrown");
+  assertThrowsSame(() => QUIC_OpenEndpoints(4433, f.create), error, "rethrown");
 });

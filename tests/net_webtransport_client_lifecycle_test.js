@@ -1,3 +1,4 @@
+import { assert, assertEqual } from "./support/assert.js";
 import { key_state } from "../src/core/key_state.ts"; // Lifecycle tests for the browser driver (src/net_webtransport.ts), connected
 // to the real server driver through in-memory WebTransport pairs.
 
@@ -6,8 +7,6 @@ const {
   net,
   net_state,
   net_message,
-  assert,
-  assertEqual,
   FrameReader,
   openSession,
   svCheckForNewClients,
@@ -15,6 +14,7 @@ const {
   drainMessages,
   message,
   svs,
+  captureOutput,
 } = await import("./support/webtransport_test_env.js");
 const client = await import("../src/platform/browser/net_webtransport.ts");
 const { qsocket_t } = net;
@@ -52,6 +52,11 @@ assert(
   typeof pageHandlers.pagehide === "function",
   "pagehide handler registered",
 );
+// beforeunload would keep the page out of the back/forward cache
+assert(
+  pageHandlers.beforeunload === undefined,
+  "no beforeunload handler",
+);
 
 client.WT_SetTimeouts({
   connectMs: 2000,
@@ -74,19 +79,6 @@ function useServerDriver(options = {}) {
     return session.pair.client;
   };
   return pairs;
-}
-
-// Capture console output (Con_Printf) while fn runs.
-async function captureOutput(fn) {
-  const lines = [];
-  const original = console.log;
-  console.log = (...args) => lines.push(args.join(" "));
-  try {
-    const result = await fn();
-    return { result, output: lines.join("\n") };
-  } finally {
-    console.log = original;
-  }
 }
 
 async function connectClient() {
@@ -657,5 +649,38 @@ Deno.test("a NET_MAXMESSAGE (64000-byte) reliable message crosses both ways; a b
     client.WT_Close(sock);
   } finally {
     await teardown();
+  }
+});
+
+// A lobby that answers any request with a LOBBY_ROOMS frame of text
+function lobbyReplying(text) {
+  const data = new TextEncoder().encode(text);
+  const frame = new Uint8Array([0x81, data.length, 0, ...data]);
+  return () => ({
+    ready: Promise.resolve(),
+    createBidirectionalStream: () =>
+      Promise.resolve({
+        readable: new ReadableStream({
+          start(controller) {
+            controller.enqueue(frame);
+            controller.close();
+          },
+        }),
+        writable: new WritableStream(),
+      }),
+    close() {},
+  });
+}
+
+Deno.test("an unparsable lobby reply keeps the parse error as the cause", async () => {
+  transportFactory = lobbyReplying("{not json");
+  for (
+    const request of [
+      () => client.WT_QueryRooms("https://127.0.0.1:4433"),
+      () => client.WT_CreateRoom("https://127.0.0.1:4433", {}),
+    ]
+  ) {
+    const error = await request().then(() => null, (e) => e);
+    assert(error?.cause instanceof SyntaxError, "cause is the parse error");
   }
 });
