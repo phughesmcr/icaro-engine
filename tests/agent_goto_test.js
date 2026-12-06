@@ -86,6 +86,42 @@ Deno.test({
 });
 
 Deno.test({
+  name: "agent: a json step gives the player as fields and how far they moved",
+  ...ENGINE_TEST,
+  fn: async () => {
+    await start(1, true, GRUNT_MAP);
+    const still = await Agent_Step({}, 1, { ents: 0, format: "json" });
+    assert(still.state === "game", "state: " + still.state);
+    assert(still.level.map === GRUNT_MAP, "level: " + still.level.map);
+    assert(still.player.hp === 100 && still.player.dead === false, "hp");
+    assert(still.moved < 1, "standing still moved " + still.moved);
+
+    const walked = await Agent_Step({ buttons: "forward" }, 36, {
+      ents: 3,
+      format: "json",
+    });
+    const across = Math.hypot(
+      walked.player.x - still.player.x,
+      walked.player.y - still.player.y,
+    );
+    assert(walked.moved > 50, "walking moved " + walked.moved);
+    assert(
+      Math.abs(walked.moved - across) < 0.01,
+      "moved " + walked.moved + " is the distance between positions " + across,
+    );
+
+    // still holding forward: the client's velocity is the walk's
+    const held = await Agent_Step({ buttons: "forward", hold: true }, 12, {
+      ents: 0,
+      format: "json",
+    });
+    await Agent_Step({}, 1, { ents: 0 }); // releases forward
+    const speed = Math.hypot(held.player.vx, held.player.vy);
+    assert(speed > 100, "velocity while walking: " + speed);
+  },
+});
+
+Deno.test({
   name:
     "agent goto: a closed secret door is blocked and says to shoot it; after it, goto arrives",
   ...ENGINE_TEST,

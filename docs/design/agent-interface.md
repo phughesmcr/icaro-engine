@@ -412,7 +412,12 @@ Points about the tiers:
   `maps/b_shell0.bsp` to `shells`, with one table per game (id1, hipnotic,
   rogue). Health per entity is server-only knowledge (see "Fair play").
 - **Text format.** The default is one line per item with fixed field order, not
-  pretty JSON. A `format: 'json'` option serves programmatic clients.
+  pretty JSON. A `format: 'json'` option serves programmatic clients with the
+  same facts as fields (`AgentObservation`): `state`, `ui` (`focus`, `menu`),
+  `level`, `player` (position as precise as the protocol sends it, absolute angles, velocity, ground,
+  health, armor, weapon and ammo, keys, powerups), entities with their own
+  `facing`, events and the map. A step's adds `moved`, the distance the player
+  got across the floor, so a client can tell a walk from a wall.
 - **Ground truth.** When `sv.active` (single player or listen server), the
   `ents` and `map` tiers may read server edicts (classname, health) directly.
   Against a remote room they must use only what the client received (see "Fair

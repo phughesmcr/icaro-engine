@@ -1,7 +1,7 @@
 // Icaro Engine: agent interface, observe and step
 // Web-only, no C counterpart.
 
-import { cl } from "../../core/client/client.ts";
+import { cl, cl_entities } from "../../core/client/client.ts";
 import { Cmd_ExecuteString, src_command } from "../../core/cmd.ts";
 import { sv } from "../../core/server/server.ts";
 import { qcvm } from "../../core/progs_state.ts";
@@ -34,7 +34,11 @@ import {
 import {
   Agent_Entities,
   Agent_EntityLine,
+  Agent_Level,
+  Agent_Player,
+  Agent_State,
   Agent_StatusText,
+  Agent_UI,
   Agent_UIText,
 } from "./agent_text.ts";
 import { Agent_Map, Agent_MapText } from "./agent_map.ts";
@@ -52,7 +56,9 @@ export function set_event_read(value: number) {
  * action: { buttons: 'forward,attack', yaw: deg (+ turns left), pitch: deg
  * (+ looks down), face: absolute yaw, impulse: n }. The buttons are held for
  * `tics` tics (1/72 s each) and released after. Look changes apply at once.
- * Returns the observation text (with the events since the last observation).
+ * Returns the observation text (with the events since the last observation),
+ * or with opts.format 'json' its object, whose moved says how far the player
+ * got across the floor.
  */
 export function Agent_Step(
   action: AgentAction | undefined,
@@ -98,6 +104,13 @@ async function Agent_StepNow(
   }
   Agent_SetButtons(names);
 
+  // where the player starts, for a json observation's moved
+  const world = cl.worldmodel;
+  const before = cl_entities[cl.viewentity];
+  const known = world !== null && before !== undefined && before !== null;
+  const x0 = known ? before.origin[0] : 0;
+  const y0 = known ? before.origin[1] : 0;
+
   if (agent_mode === "lockstep") {
     for (let i = 0; i < tics; i++) {
       Agent_Tic();
@@ -116,7 +129,14 @@ async function Agent_StepNow(
   }
 
   if (action.hold !== true) Agent_ReleaseButtons();
-  return Agent_Observe(opts);
+  const obs = Agent_Observe(opts);
+  if (typeof obs !== "string" && known && cl.worldmodel === world) {
+    const after = cl_entities[cl.viewentity];
+    if (after !== undefined && after !== null) {
+      obs.moved = Math.hypot(after.origin[0] - x0, after.origin[1] - y0);
+    }
+  }
+  return obs;
 }
 
 export function Agent_EventsSince(seq: number): string[] {
@@ -130,8 +150,8 @@ export function Agent_EventsSince(seq: number): string[] {
 /**
  * opts: { ents: max entities (default 10, 0 for none), events: true,
  * truth: true, map: false | true | cells across (Agent_Map; true is 21),
- * format: 'text' | 'json' }. Text is the compact default; json returns an
- * object for programs.
+ * format: 'text' | 'json' }. Text is the compact default; json returns the
+ * same facts as fields for programs (AgentObservation), the player's not rounded.
  */
 export function Agent_Observe(
   opts: AgentObserveOpts & { format: "json" },
@@ -152,8 +172,6 @@ export function Agent_Observe(
     [];
   const events = opts.events === false ? [] : Agent_EventsSince(event_read);
   if (opts.events !== false) event_read = event_seq;
-  const status = Agent_StatusText();
-  const ui = Agent_UIText();
   const want_map = opts.map === true ||
     (typeof opts.map === "number" && opts.map > 0);
   const map = want_map ?
@@ -165,10 +183,13 @@ export function Agent_Observe(
 
   if (opts.format === "json") {
     return {
-      status,
-      ui,
+      state: Agent_State(),
+      ui: Agent_UI(),
       mode: agent_mode,
       tics: agent_tics,
+      level: Agent_Level(),
+      player: Agent_Player(),
+      moved: null,
       entities: ents,
       more: ents.more ?? 0,
       events,
@@ -176,6 +197,8 @@ export function Agent_Observe(
     };
   }
 
+  const status = Agent_StatusText();
+  const ui = Agent_UIText();
   let s = status;
   if (ui !== "ui=game") s += "\n" + ui;
   if (map !== null) s += "\n" + Agent_MapText(map);

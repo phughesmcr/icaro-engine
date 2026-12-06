@@ -19,13 +19,17 @@ export {
   type AgentEntities,
   type AgentEntity,
   type AgentGotoOpts,
+  type AgentLevel,
   type AgentMapView,
   type AgentMenu,
   type AgentMode,
   type AgentObservation,
   type AgentObserveOpts,
+  type AgentPlayer,
   type AgentRLResult,
+  type AgentState,
   type AgentStepOpts,
+  type AgentUI,
   type AgentXYZ,
 } from "./agent_core.ts";
 export { Agent_NavGraph } from "./agent_nav_graph.ts";
@@ -40,8 +44,12 @@ export {
 } from "./agent_clock.ts";
 export {
   Agent_Entities,
+  Agent_Level,
   Agent_Menu,
+  Agent_Player,
+  Agent_State,
   Agent_StatusText,
+  Agent_UI,
   Agent_UIText,
 } from "./agent_text.ts";
 export { Agent_Map } from "./agent_map.ts";
@@ -135,6 +143,11 @@ Buffers: await icaro.view_buffers(84)  // { width, height, depth, labels }, row 
         the top left: depth in units along the view (0: nothing), label = entity #id (0: world)
 Skip:   step and rl_step take { render: false } (lockstep): their tics draw nothing
 Options: icaro.observe({ ents: 20, map: 21, format: 'json', truth: false })
+        json: { state, ui: { focus, menu }, mode, tics, level, player, moved, entities,
+        more, events, map }. player: x y z (not rounded), yaw pitch (absolute), vx vy vz,
+        ground, water, dead, hp, armor, armor_type, weapon, ammo, shells nails rockets
+        cells, keys, powerups. An entity adds facing (its own yaw; null for brushes).
+        moved: step's distance across the floor (null from observe): 0 when blocked.
 RL:     icaro.rl_spec({ ents: 16, rays: 32, map: 0 })  // fixed-size vector layout and action space
         await icaro.rl_step([1, 0, 5, 2, 0, 0, 1, 0], 4)  // -> { obs, reward, terminated, why }
         icaro.rl_observe(opts)  // the vector now (Float32Array, reused: slice() to keep)`;
