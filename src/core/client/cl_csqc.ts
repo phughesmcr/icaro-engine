@@ -20,7 +20,11 @@ import {
 import { Con_DPrintf, Con_Printf } from "../com_args.ts";
 import { Cvar_Set, Cvar_SetFromServer, cvar_t } from "../cvar.ts";
 import { cvar_state } from "../cvar_state.ts";
-import { MAX_SCOREBOARD, STAT_TOTALMONSTERS } from "../engine_defs.ts";
+import {
+  MAX_SCOREBOARD,
+  SOLID_BSP,
+  STAT_TOTALMONSTERS,
+} from "../engine_defs.ts";
 import { STAT_TOTALSECRETS, VERSION } from "../engine_defs.ts";
 import {
   Draw_CachePicQC,
@@ -82,7 +86,6 @@ import {
   sv_qcvm,
 } from "../progs/progs_state.ts";
 import { GAME_COOP } from "../protocol_defs.ts";
-import { SOLID_BSP } from "../server/server.ts";
 import { Q_atof } from "../sz.ts";
 import { d_8to24table } from "../../platform/vid_state.ts";
 import { cl } from "./client.ts";

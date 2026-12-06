@@ -41,14 +41,12 @@ import {
 import "../src/core/progs/progs.ts";
 import { PR_AllocEdicts } from "../src/core/progs/pr_edict.ts";
 import {
-  MOVETYPE_STEP,
   SOLID_BBOX,
   SOLID_BSP,
   SOLID_NOT,
   SOLID_SLIDEBOX,
-  sv,
-  svs,
-} from "../src/core/server/server.ts";
+} from "../src/core/engine_defs.ts";
+import { MOVETYPE_STEP, sv, svs } from "../src/core/server/server.ts";
 import {
   SV_ClientDatagramSize,
   SV_EmitPacketEntities,

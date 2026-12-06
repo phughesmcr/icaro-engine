@@ -29,6 +29,14 @@ export const MAX_OSPATH = 128; // max length of a filesystem pathname
 
 export const ON_EPSILON = 0.1; // point on plane side epsilon
 
+// edict->solid values (server.h)
+
+export const SOLID_NOT = 0; // no interaction with other objects
+export const SOLID_TRIGGER = 1; // touch on edge, but not blocking
+export const SOLID_BBOX = 2; // touch on edge, block
+export const SOLID_SLIDEBOX = 3; // touch on edge, but not an onground
+export const SOLID_BSP = 4; // bsp clip, touch on edge, block
+
 /**
  * Deliberate deviation, QuakeSpasm's and Ironwail's size (id: 8000). Big
  * mods need it: an Arcane Dimensions map's serverinfo (the precache lists)

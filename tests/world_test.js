@@ -16,12 +16,8 @@ import {
 import { OP_CALL0, OP_DONE } from "../src/core/progs/pr_comp.ts";
 import { ED_Free, PR_AllocEdicts } from "../src/core/progs/pr_edict.ts";
 import { PR_SetStatements } from "../src/core/progs/progs.ts";
-import {
-  SOLID_SLIDEBOX,
-  SOLID_TRIGGER,
-  sv,
-  svs,
-} from "../src/core/server/server.ts";
+import { SOLID_SLIDEBOX, SOLID_TRIGGER } from "../src/core/engine_defs.ts";
+import { sv, svs } from "../src/core/server/server.ts";
 import { server_context } from "../src/core/server_context.ts";
 import { qcvm } from "../src/core/progs/progs_state.ts";
 

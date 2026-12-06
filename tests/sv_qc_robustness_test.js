@@ -30,10 +30,9 @@ import {
   PR_SetStatements,
   PR_SetStringsData,
 } from "../src/core/progs/progs.ts";
+import { SOLID_BBOX, SOLID_BSP } from "../src/core/engine_defs.ts";
 import {
   MOVETYPE_STEP,
-  SOLID_BBOX,
-  SOLID_BSP,
   ss_active,
   sv,
   svs,
