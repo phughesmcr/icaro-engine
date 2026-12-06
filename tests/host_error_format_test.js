@@ -132,7 +132,15 @@ Deno.test("Host_EndGame formats its arguments, and only then", () => {
 Deno.test("Sys_Error shows markup in its message as text", () => {
   const children = ["canvas"];
   const document = {
-    createElement: (tag) => ({ tag, style: {}, textContent: "" }),
+    createElement: (tag) => ({
+      tag,
+      style: {},
+      textContent: "",
+      attributes: {},
+      setAttribute(name, value) {
+        this.attributes[name] = value;
+      },
+    }),
     body: {
       replaceChildren: (...nodes) => {
         children.splice(0, children.length, ...nodes);
@@ -154,6 +162,7 @@ Deno.test("Sys_Error shows markup in its message as text", () => {
     assertEqual(error.message, name + " not found", "thrown");
     assertEqual(children.length, 1, "body children");
     assertEqual(children[0].tag, "pre", "element");
+    assertEqual(children[0].attributes.role, "alert", "announced");
     assertEqual(
       children[0].textContent,
       "Sys_Error: " + name + " not found",

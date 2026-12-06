@@ -10,6 +10,7 @@ export function Sys_BrowserErrorDisplay(error: string): void {
   if (typeof document === "undefined" || document.body === null) return;
   const pre = document.createElement("pre");
   pre.style.cssText = "color:red;padding:20px;font-size:16px;";
+  pre.setAttribute("role", "alert");
   pre.textContent = "Sys_Error: " + error;
   document.body.replaceChildren(pre);
 }

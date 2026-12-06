@@ -483,6 +483,10 @@ const INTRO_STYLE = `
   border: 1px solid #a76; border-radius: 6px; cursor: pointer; }
 #intro button.intro-main { background: #842; border-color: #fc8; }
 #intro button:disabled { opacity: 0.5; cursor: default; }
+@media (hover: hover) { #intro button:hover:not(:disabled) {
+  box-shadow: inset 0 0 0 100em rgba(255, 255, 255, 0.12); } }
+#intro button:active:not(:disabled) {
+  box-shadow: inset 0 0 0 100em rgba(255, 255, 255, 0.25); }
 #intro :focus-visible, #intro.intro-nav :focus {
   outline: 3px solid #fff; outline-offset: 2px; }
 #intro label { display: block; margin: 8px 0; }

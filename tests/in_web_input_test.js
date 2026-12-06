@@ -1191,6 +1191,17 @@ Deno.test("touch: on-screen keyboard input is forwarded as Quake keys", () => {
     field.fire("input", { inputType: "deleteContentBackward", data: null });
     assertEqual(line(), before + "h", "backspace");
 
+    field.fire("keydown", {
+      key: "Enter",
+      isComposing: true,
+      preventDefault() {},
+    });
+    assertEqual(line(), before + "h", "an input method's Enter is not sent");
+
+    for (const id of ["touch-back", "touch-keyboard"]) {
+      assertEqual(byId(id).tagName, "BUTTON", id + " is a button");
+    }
+
     // Backspace on the (always empty) field only arrives as keydown
     field.fire("keydown", { key: "Backspace", preventDefault() {} });
     assertEqual(line(), before, "backspace from keydown");

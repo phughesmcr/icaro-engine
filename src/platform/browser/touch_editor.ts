@@ -318,6 +318,13 @@ const CONTROL_CSS = `
 	font: 14px sans-serif;
 `;
 
+const TE_STYLE = `
+@media (hover: hover) { #touch-layout-editor button:hover:not(:disabled) {
+  box-shadow: inset 0 0 0 100em rgba(255, 255, 255, 0.12); } }
+#touch-layout-editor button:active:not(:disabled) {
+  box-shadow: inset 0 0 0 100em rgba(255, 255, 255, 0.25); }
+`;
+
 function TE_Element<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   css: string,
@@ -411,6 +418,7 @@ function TE_Build(): void {
 
   const profiles = TE_Row(toolbar);
   profileSelect = TE_Element("select", CONTROL_CSS, profiles);
+  profileSelect.setAttribute("aria-label", "Layout");
   profileSelect.addEventListener("change", () => {
     TL_SetActive(profileSelect.value);
     TE_Deselect();
@@ -510,6 +518,11 @@ function TE_Build(): void {
     "text-align: center; opacity: 0.8; font-size: 13px;",
     toolbar,
   );
+  hintLine.setAttribute("role", "status");
+
+  // hover and pressed, which the inline styles can't say
+  const style = TE_Element("style", "", layer);
+  style.textContent = TE_STYLE;
 
   document.body.appendChild(layer);
 }

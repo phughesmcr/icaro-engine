@@ -755,13 +755,19 @@ const UD_STYLE = `
   background: rgba(0, 0, 0, 0.92); color: #ddd; font: 15px/1.4 system-ui,
   sans-serif; padding: max(16px, env(safe-area-inset-top))
   max(16px, env(safe-area-inset-right)) 16px max(16px, env(safe-area-inset-left));
-  touch-action: pan-y; -webkit-user-select: text; user-select: text; }
+  touch-action: pan-y; -webkit-user-select: text; user-select: text;
+  box-sizing: border-box; margin: 0; border: 0; width: 100%; height: 100%;
+  max-width: 100%; max-height: 100%; }
 .ud-panel h2 { margin: 0 0 8px; font-size: 20px; color: #fc8; }
 .ud-panel h3 { margin: 16px 0 6px; font-size: 16px; color: #fc8; }
 .ud-panel p { margin: 6px 0; max-width: 40em; }
 .ud-panel button { font: inherit; min-height: 44px; min-width: 44px;
   padding: 6px 14px; margin: 3px 6px 3px 0; color: #fff; background: #533;
   border: 1px solid #a76; border-radius: 6px; }
+@media (hover: hover) { .ud-panel button:hover:not(:disabled) {
+  box-shadow: inset 0 0 0 100em rgba(255, 255, 255, 0.12); } }
+.ud-panel button:active:not(:disabled) {
+  box-shadow: inset 0 0 0 100em rgba(255, 255, 255, 0.25); }
 .ud-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px;
   padding: 2px 0; }
 .ud-row span { flex: 1 1 12em; }
@@ -770,7 +776,8 @@ const UD_STYLE = `
   color: #fff; background: #222; border: 1px solid #a76; border-radius: 6px; }
 `;
 
-let ud_panel: HTMLDivElement | null = null;
+let ud_panel: HTMLDialogElement | null = null;
+let ud_opener: Element | null = null; // focused when the panel opened
 
 function UD_El<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -794,6 +801,34 @@ function UD_Button(
   return b;
 }
 
+// A row's button, named for its row as well as its visible word
+function UD_RowButton(
+  text: string,
+  item: string,
+  parent: Node,
+  onClick: () => void,
+): void {
+  UD_Button(text, parent, onClick).setAttribute(
+    "aria-label",
+    text + " " + item,
+  );
+}
+
+// A Remove button goes with its row: the focus moves to the section's heading
+async function UD_Refill(
+  body: HTMLElement,
+  status: HTMLElement,
+  section: string,
+): Promise<void> {
+  await UD_Fill(body, status);
+  const headings = [...body.querySelectorAll("h3")];
+  const heading = headings.find((h) => h.textContent === section) ??
+    headings[0];
+  if (heading === undefined) return;
+  heading.tabIndex = -1;
+  heading.focus();
+}
+
 function UD_Size(bytes: number): string {
   if (bytes < 1024 * 1024) return Math.ceil(bytes / 1024) + " KB";
   return (bytes / (1024 * 1024)).toFixed(1) + " MB";
@@ -813,8 +848,14 @@ function UD_KeyGuard(e: KeyboardEvent): void {
 
 function UD_Close(): void {
   if (ud_panel === null) return;
-  ud_panel.remove();
+  const panel = ud_panel;
   ud_panel = null;
+  if (typeof panel.close === "function") panel.close();
+  panel.remove();
+  if (ud_opener instanceof HTMLElement && ud_opener.isConnected) {
+    ud_opener.focus();
+  }
+  ud_opener = null;
   window.removeEventListener("keydown", UD_KeyGuard, true);
   window.removeEventListener("keyup", UD_KeyGuard, true);
 }
@@ -847,14 +888,14 @@ async function UD_Fill(body: HTMLElement, status: HTMLElement): Promise<void> {
         UD_Size(bytes) + ")",
       row,
     );
-    UD_Button("Remove", row, async () => {
+    UD_RowButton("Remove", "LibreQuake", row, async () => {
       // the manifest first, so a removal cut short leaves nothing mounted
       // items is empty without a store
       await store!.remove(UD_LQ_MANIFEST);
       for (const item of lqItems) await store!.remove(item.key);
       status.textContent = "Removed LibreQuake. Restart the game to stop " +
         "using it.";
-      UD_Fill(body, status);
+      UD_Refill(body, status, "LibreQuake");
     });
   }
 
@@ -871,11 +912,11 @@ async function UD_Fill(body: HTMLElement, status: HTMLElement): Promise<void> {
     const row = UD_El("div", null, body);
     row.className = "ud-row";
     UD_El("span", item.key.slice(7) + " (" + UD_Size(item.size) + ")", row);
-    UD_Button("Remove", row, async () => {
+    UD_RowButton("Remove", item.key.slice(7), row, async () => {
       await store!.remove(item.key); // items is empty without a store
       status.textContent = "Removed " + item.key.slice(7) +
         ". Restart the game to stop using it.";
-      UD_Fill(body, status);
+      UD_Refill(body, status, "Your paks");
     });
   }
 
@@ -907,7 +948,7 @@ async function UD_Fill(body: HTMLElement, status: HTMLElement): Promise<void> {
     const row = UD_El("div", null, body);
     row.className = "ud-row";
     UD_El("span", slot + ".sav", row);
-    UD_Button("Export", row, async () => {
+    UD_RowButton("Export", slot + ".sav", row, async () => {
       const text = Storage_GetSetting(k);
       if (text === null) return;
       status.textContent = slot + ".sav " +
@@ -933,15 +974,20 @@ async function UD_Fill(body: HTMLElement, status: HTMLElement): Promise<void> {
     const row = UD_El("div", null, body);
     row.className = "ud-row";
     UD_El("span", name + " (" + UD_Size(item.size) + ")", row);
-    UD_Button("Play", row, () => UD_CloseAndRun('playdemo "' + name + '"\n'));
-    UD_Button("Export", row, async () => {
+    UD_RowButton(
+      "Play",
+      name,
+      row,
+      () => UD_CloseAndRun('playdemo "' + name + '"\n'),
+    );
+    UD_RowButton("Export", name, row, async () => {
       const blob = await store!.get(item.key); // items is empty without a store
       if (blob === null) return;
       status.textContent = name + " " + await UD_Export(name, blob);
     });
-    UD_Button("Remove", row, async () => {
+    UD_RowButton("Remove", name, row, async () => {
       await store!.remove(item.key); // items is empty without a store
-      UD_Fill(body, status);
+      UD_Refill(body, status, "Demos");
     });
   }
 
@@ -970,9 +1016,14 @@ export function UD_OpenPanel(): void {
     style.id = "ud-style";
   }
 
-  const panel = UD_El("div", null, document.body);
+  // a modal <dialog> where there is showModal, else a dialog by role
+  ud_opener = document.activeElement;
+  const panel = UD_El("dialog", null, document.body);
   panel.className = "ud-panel";
-  panel.setAttribute("role", "dialog");
+  if (typeof panel.showModal !== "function") {
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-modal", "true");
+  }
   panel.setAttribute("aria-label", "Game data");
   ud_panel = panel;
   window.addEventListener("keydown", UD_KeyGuard, true);
@@ -996,9 +1047,21 @@ export function UD_OpenPanel(): void {
       e.stopPropagation();
       if (
         type === "keydown" && e instanceof KeyboardEvent && e.key === "Escape"
-      ) UD_Close();
+      ) {
+        e.preventDefault();
+        UD_Close();
+      }
     });
   }
+  // closed by the browser (Android's back gesture); close comes late, so
+  // only for the panel still open
+  const closed = (e: Event) => {
+    e.preventDefault();
+    if (ud_panel === panel) UD_Close();
+  };
+  panel.addEventListener("cancel", closed);
+  panel.addEventListener("close", closed);
+  if (typeof panel.showModal === "function") panel.showModal();
 
   UD_El("h2", "Game data", panel);
   UD_El(
@@ -1034,6 +1097,9 @@ export function UD_OpenPanel(): void {
   const status = UD_El("div", null, panel);
   status.className = "ud-status";
   status.setAttribute("aria-live", "polite");
+  status.id = "ud-status";
+  mod.setAttribute("aria-describedby", status.id);
+  mod.addEventListener("input", () => mod.removeAttribute("aria-invalid"));
   const body = UD_El("div", null, panel);
 
   input.addEventListener("change", async () => {
@@ -1041,8 +1107,11 @@ export function UD_OpenPanel(): void {
     input.value = "";
     if (files.length === 0) return;
     const name = mod.value.trim();
-    if (name !== "" && UD_ModName(name) === null) {
+    const bad = name !== "" && UD_ModName(name) === null;
+    mod.setAttribute("aria-invalid", String(bad));
+    if (bad) {
       status.textContent = UD_MOD_NAME_RULE;
+      mod.focus();
       return;
     }
     add.disabled = true;
