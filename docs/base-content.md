@@ -276,6 +276,8 @@ so.
   `face1`–`5`, `face_p1`–`p5`, `face_invis`, `face_invul2`, `face_inv2`,
   `face_quad`, `disc`. The `r_*`, `inv*_laser`, `inv*_mjolnir`, `*_prox*` and
   `sb_eshld` lumps load only for `-rogue` or `-hipnotic` and are left out.
+  Icaro's HUD (`src/games/icaro/hud.ts`) uses `num_0`–`9`, `anum_0`–`9`,
+  `face1`–`5` and `face_p1`–`p5`.
 - **Intermission** (`sbar.ts`): `gfx/complete.lmp`, `inter.lmp`, `ranking.lmp`,
   `finale.lmp`.
 - **Menu sounds** (`menu*.ts`): `misc/menu1.wav`, `menu2.wav`, `menu3.wav`.
