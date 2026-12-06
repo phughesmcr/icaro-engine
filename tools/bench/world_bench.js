@@ -8,14 +8,8 @@
 // Not part of the engine or the test suite. Prints median microseconds per
 // call so changes can be compared before and after on the same machine.
 
-import {
-  COM_AddPakSequence,
-  COM_EnsureFile,
-  COM_SetLooseFileBasePaths,
-} from "../../src/core/pak.ts";
-import { COM_InitArgv, LOC_Init } from "../../src/core/common.ts";
-import { Cbuf_Init, Cmd_Init } from "../../src/core/cmd.ts";
-import { Memory_Init } from "../../src/core/zone.ts";
+import { COM_EnsureFile } from "../../src/core/pak.ts";
+import { Cmd_Init } from "../../src/core/cmd.ts";
 import {
   Mod_ForName,
   Mod_Init,
@@ -24,27 +18,17 @@ import {
 import { cl } from "../../src/core/client/client.ts";
 import { r_origin, r_refdef, vpn, vright, vup } from "../../src/core/render.ts";
 import { AngleVectors } from "../../src/core/mathlib.ts";
-import {
-  GD_BENCH_MAPS,
-  GD_DATA_DIR,
-  GD_ID1_DIR,
-  GD_PAK_PATH,
-} from "../../server/game_data.ts";
+import { GD_BENCH_MAPS } from "../../server/game_data.ts";
 import { r_state } from "../../src/render/r_state.ts";
+import { arg, median } from "./args.js";
+import { bench_mount } from "./mount.js";
 
 const args = Deno.args;
-function arg(name, def) {
-  const i = args.indexOf(name);
-  return i >= 0 && i + 1 < args.length ? args[i + 1] : def;
-}
-
 const ITERS = Number(arg("-iters", "300"));
 const RUNS = Number(arg("-runs", "7"));
 const MAPS = arg("-maps", GD_BENCH_MAPS.world.join(",")).split(",");
 const JSON_OUT = args.includes("-json");
 
-// id1's loose files, which static/ itself was in the browser's layout
-const looseRoot = GD_DATA_DIR + "id1/";
 const realLog = console.log;
 globalThis.__ICARO_QUIET_LOGS = true;
 console.log = () => {};
@@ -66,25 +50,11 @@ const { Mod_RegisterUploader } = await import("../../src/core/model.ts");
 R_BindScene(cl_frame, cl_world);
 Mod_RegisterUploader(GL_ModelUploader);
 
-COM_InitArgv(["bench"]);
-Memory_Init();
-Cbuf_Init();
-Cmd_Init();
-Mod_Init();
-R_InitTextures();
-if (await COM_AddPakSequence(GD_PAK_PATH) === 0) {
-  throw new Error(GD_PAK_PATH + " missing");
-}
-LOC_Init();
-COM_SetLooseFileBasePaths([
-  ...(GD_ID1_DIR !== looseRoot ? [GD_ID1_DIR] : []),
-  looseRoot,
-]);
-
-function median(a) {
-  const s = [...a].sort((x, y) => x - y);
-  return s[s.length >> 1];
-}
+await bench_mount([], () => {
+  Cmd_Init();
+  Mod_Init();
+  R_InitTextures();
+});
 
 function time(fn) {
   const t = performance.now();

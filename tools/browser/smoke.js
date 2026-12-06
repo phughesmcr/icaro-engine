@@ -14,6 +14,7 @@ import { mkdirSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 
 import {
+  backendOf,
   checkGpuErrors,
   closePage,
   haveLibreQuake,
@@ -27,6 +28,7 @@ import {
   ROOT,
   startBuiltServer,
   startServer,
+  waitForEngine,
   waitForMap,
   waitFrames,
 } from "./lib.js";
@@ -124,18 +126,6 @@ function baseStep(name, problems, page, fn) {
   });
 }
 
-/** Waits until the engine has started and is drawing frames. */
-async function waitForEngine(page) {
-  await page.waitForFunction(
-    () =>
-      globalThis.icaro !== undefined && globalThis.cls !== undefined &&
-      globalThis.renderer !== undefined,
-    null,
-    { timeout: 60_000 },
-  );
-  await waitFrames(page, 30);
-}
-
 /** Waits for the observation's `ui=` line: "menu:main", or null in game. */
 async function waitForUI(page, ui) {
   await page.waitForFunction(
@@ -175,9 +165,7 @@ async function playBase(page, problems, renderer) {
     );
     await play.click();
     await waitForEngine(page);
-    const backend = await page.evaluate(() =>
-      globalThis.renderer.backend.isWebGPUBackend === true ? "webgpu" : "webgl"
-    );
+    const backend = await backendOf(page);
     if (backend !== renderer) {
       problems.push(
         `asked for ${renderer} but three.js runs the ${backend} backend`,

@@ -34,14 +34,10 @@ import {
   NAV_LINK_TELEPORT,
   NAV_NODE_EXIT,
 } from "../../src/games/quake/nav.ts";
+import { arg, median } from "../bench/args.js";
 import { GD_ID1_DIR, GD_PAK_PATH } from "../../server/game_data.ts";
 
 const args = Deno.args;
-function arg(name, def) {
-  const i = args.indexOf(name);
-  return i >= 0 && i + 1 < args.length ? args[i + 1] : def;
-}
-
 const RUNS = Math.max(1, Number(arg("-runs", "1")));
 const JSON_DIR = arg("-json", null);
 const opts = {
@@ -73,11 +69,6 @@ if (maps !== null) {
   for (const f of COM_ListFiles("maps", "bsp", 32768)) {
     maps.push(f);
   }
-}
-
-function median(a) {
-  const s = [...a].sort((x, y) => x - y);
-  return s[s.length >> 1];
 }
 
 function count_flag(arr, n, flag) {
@@ -176,6 +167,10 @@ for (const map of maps) {
 }
 
 console.log = realLog;
+if (rows.length === 0) {
+  console.log("nothing built");
+  Deno.exit(0);
+}
 const cols = Object.keys(rows[0]);
 console.log(`grid=${opts.grid} runs=${RUNS} (ms)`);
 console.log(

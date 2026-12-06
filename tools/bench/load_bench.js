@@ -4,46 +4,29 @@
 //
 //   deno run --allow-read tools/bench/load_bench.js [-runs N]
 
-import {
-  COM_AddPakSequence,
-  COM_EnsureFile,
-  COM_SetLooseFileBasePaths,
-} from "../../src/core/pak.ts";
-import { COM_InitArgv } from "../../src/core/common.ts";
-import { Cbuf_Init, Cmd_Init } from "../../src/core/cmd.ts";
-import { Memory_Init } from "../../src/core/zone.ts";
+import { COM_EnsureFile } from "../../src/core/pak.ts";
+import { Cmd_Init } from "../../src/core/cmd.ts";
 import {
   Mod_FindName,
   Mod_ForName,
   Mod_Init,
   R_InitTextures,
 } from "../../src/core/gl_model.ts";
-import {
-  GD_BENCH_MAPS,
-  GD_DATA_DIR,
-  GD_ID1_DIR,
-  GD_PAK_PATH,
-} from "../../server/game_data.ts";
+import { GD_BENCH_MAPS } from "../../server/game_data.ts";
+import { median } from "./args.js";
+import { bench_mount } from "./mount.js";
 
 const args = Deno.args;
 const i = args.indexOf("-runs");
 const RUNS = i >= 0 ? Number(args[i + 1]) : 15;
-// id1's loose files, which static/ itself was in the browser's layout
-const looseRoot = GD_DATA_DIR + "id1/";
 const realLog = console.log;
 globalThis.__ICARO_QUIET_LOGS = true;
 console.log = () => {};
-COM_InitArgv(["bench"]);
-Memory_Init();
-Cbuf_Init();
-Cmd_Init();
-Mod_Init();
-R_InitTextures();
-await COM_AddPakSequence(GD_PAK_PATH);
-COM_SetLooseFileBasePaths([
-  ...(GD_ID1_DIR !== looseRoot ? [GD_ID1_DIR] : []),
-  looseRoot,
-]);
+await bench_mount([], () => {
+  Cmd_Init();
+  Mod_Init();
+  R_InitTextures();
+});
 
 const names = [
   ...GD_BENCH_MAPS.load,
@@ -66,10 +49,9 @@ for (const n of names) {
   }
 
   const first = t[0];
-  t.sort((a, b) => a - b);
   out[n] = {
     first_ms: +first.toFixed(2),
-    median_ms: +t[t.length >> 1].toFixed(2),
+    median_ms: +median(t).toFixed(2),
   };
 }
 

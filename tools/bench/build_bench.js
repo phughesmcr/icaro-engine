@@ -9,63 +9,23 @@
 // Not part of the engine or the test suite. Needs the gitignored game data
 // for the rerelease, mission packs and -game dirs (see server_bench.js).
 
-import {
-  COM_AddGameDirectory,
-  COM_AddPakSequence,
-  COM_EnsureFile,
-  COM_SetLooseFileBasePaths,
-} from "../../src/core/pak.ts";
-import { COM_InitArgv, LOC_Init } from "../../src/core/common.ts";
-import { Cbuf_Init, Cmd_Init } from "../../src/core/cmd.ts";
-import { Memory_Init } from "../../src/core/zone.ts";
+import { COM_EnsureFile } from "../../src/core/pak.ts";
+import { Cmd_Init } from "../../src/core/cmd.ts";
 import {
   Mod_ForName,
   Mod_Init,
   R_InitTextures,
 } from "../../src/core/gl_model.ts";
-import {
-  GD_BASE_DIR,
-  GD_BENCH_MAPS,
-  GD_DATA_DIR,
-  GD_ID1_DIR,
-  GD_PAK_PATH,
-} from "../../server/game_data.ts";
+import { GD_BENCH_MAPS } from "../../server/game_data.ts";
 import { r_state } from "../../src/render/r_state.ts";
+import { arg, median } from "./args.js";
+import { bench_mount } from "./mount.js";
 
 const args = Deno.args;
-function arg(name, def) {
-  const i = args.indexOf(name);
-  return i >= 0 && i + 1 < args.length ? args[i + 1] : def;
-}
-
 const RUNS = Number(arg("-runs", "5"));
 const MAPS = arg("-maps", GD_BENCH_MAPS.build.join(",")).split(",");
 const NOHASH = args.includes("-nohash"); // skip hashing in the timed loop (for profiling)
 const JSON_OUT = args.includes("-json");
-const BASE = arg("-base", null);
-const GAME = arg("-game", null);
-
-// the game data folder (server/data_dir.ts), which -base names a folder of
-const root = GD_DATA_DIR;
-// id1's loose files, which static/ itself was in the browser's layout
-const looseRoot = GD_DATA_DIR + "id1/";
-// without -base, the repository's data (server/game_data.ts)
-const basedir = BASE !== null ? root + BASE + "/" : GD_BASE_DIR;
-const pak0 = BASE !== null ? basedir + "id1/pak0.pak" : GD_PAK_PATH;
-const id1dir = BASE !== null ? basedir + "id1/" : GD_ID1_DIR;
-const gameFlags = [];
-const gameDirs = [];
-for (const flag of ["-rogue", "-hipnotic"]) {
-  if (args.includes(flag)) {
-    gameFlags.push(flag);
-    gameDirs.push(basedir + flag.slice(1));
-  }
-}
-
-if (GAME !== null) {
-  gameFlags.push("-game", GAME);
-  gameDirs.push(basedir + GAME);
-}
 
 const realLog = console.log;
 globalThis.__ICARO_QUIET_LOGS = true;
@@ -89,32 +49,12 @@ const { Mod_RegisterUploader } = await import("../../src/core/model.ts");
 R_BindScene(cl_frame, cl_world);
 Mod_RegisterUploader(GL_ModelUploader);
 
-COM_InitArgv(["bench", ...gameFlags]);
-Memory_Init();
-Cbuf_Init();
-Cmd_Init();
-Mod_Init();
-R_InitTextures();
-if (await COM_AddPakSequence(pak0) === 0) {
-  throw new Error(pak0 + " missing");
-}
-for (const dir of gameDirs) {
-  if (await COM_AddGameDirectory(dir) === 0) {
-    throw new Error(dir + "/pak0.pak missing");
-  }
-}
-LOC_Init();
+await bench_mount(args, () => {
+  Cmd_Init();
+  Mod_Init();
+  R_InitTextures();
+});
 gl_rmain.R_Init();
-COM_SetLooseFileBasePaths([
-  ...gameDirs.toReversed().map((d) => d + "/"),
-  ...(id1dir !== looseRoot ? [id1dir] : []),
-  looseRoot,
-]);
-
-function median(a) {
-  const s = [...a].sort((x, y) => x - y);
-  return s[s.length >> 1];
-}
 
 // FNV-1a over bytes
 function hashBytes(h, u8) {

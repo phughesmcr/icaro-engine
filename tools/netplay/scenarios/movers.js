@@ -22,7 +22,7 @@ import {
   spawnOnLift,
   spawns,
   withEntities,
-} from "./baseline.js";
+} from "./map_patch.js";
 
 const SPEEDS = [100, 150, 400];
 const TICRATES = [0.05, 0.0139];

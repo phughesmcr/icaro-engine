@@ -48,6 +48,17 @@ function drawText(image, conchars, text, x, y, scale, colour) {
 }
 
 /**
+ * The mark on the 32-unit grid of the status bar's sigils and the menus'
+ * plaque, a sun above two raised wings: whether a point is in its sun, or in a
+ * wing. Their shading is their own.
+ */
+const SIGIL_WING = [14.5, 15, 1.5, 7, 4, 5.5, 5, 9, 9, 7, 10, 11, 13, 13];
+const SIGIL_WING_R = SIGIL_WING.map((v, i) => i % 2 === 0 ? 32 - v : v);
+export const inSigilSun = (x, y) => inCircle(x, y, 16, 6, 5.2);
+export const inSigilWings = (x, y) =>
+  inPolygon(x, y, SIGIL_WING) || inPolygon(x, y, SIGIL_WING_R);
+
+/**
  * The Icaro mark's shapes, as web/static/icon.svg draws them (512x512, its group
  * moved down 36): the sun's [ x, y, radius ] and each wing's polygon.
  */

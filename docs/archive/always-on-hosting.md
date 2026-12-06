@@ -91,10 +91,10 @@ Tools added for this (not part of the game or CI, not linted):
 
 - `tools/room/room_bench.js` starts a real `game_server.ts` room and connects
   headless bots over WebSocket through the real client driver
-  (`src/platform/browser/net_websocket.js`). Each bot completes the signon, then
+  (`src/platform/browser/net_websocket.ts`). Each bot completes the signon, then
   sends a `clc_move` at 72 Hz (as `host_maxfps`) with `clc_delta` acks: it runs,
   turns, strafes, jumps now and then, fires constantly and switches weapons
-  every few seconds. `tools/room/room_bench_preload.js` is preloaded into the
+  every few seconds. `tools/netplay/room_preload.ts` is preloaded into the
   room and reports its memory, CPU time and the wall time of each tick.
 - `tools/room/room_memory_probe.js` runs the room's init stages without
   networking and records memory after a forced GC at each stage.

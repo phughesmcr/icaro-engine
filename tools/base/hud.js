@@ -30,12 +30,14 @@ import {
   Weapon_Draw,
   WEAPON_NAMES,
 } from "./icons.js";
+import { inSigilSun, inSigilWings } from "./gfx2d.js";
 import {
   Dither,
   Hash2,
   Image,
   inCircle,
   inPolygon,
+  paintMask,
   Qpic_Make,
   TRANSPARENT,
 } from "./raster.js";
@@ -57,30 +59,12 @@ function shapeFill(image, inside, ramp, y0, y1, outline) {
       if (inside(x + 0.5, y + 0.5)) mask[y * image.width + x] = 1;
     }
   }
-  for (let y = 0; y < image.height; y++) {
-    for (let x = 0; x < image.width; x++) {
-      if (mask[y * image.width + x] === 0) continue;
-      for (let dy = -1; dy <= 1; dy++) {
-        for (let dx = -1; dx <= 1; dx++) {
-          const nx = x + dx;
-          const ny = y + dy;
-          if (nx < 0 || ny < 0 || nx >= image.width || ny >= image.height) {
-            continue;
-          }
-          if (mask[ny * image.width + nx] === 0) image.set(nx, ny, outline);
-        }
-      }
-    }
-  }
-  for (let y = 0; y < image.height; y++) {
-    for (let x = 0; x < image.width; x++) {
-      if (mask[y * image.width + x] === 0) continue;
-      let r = Math.floor((y - y0) * ramp.length / (y1 - y0));
-      if (r < 0) r = 0;
-      if (r >= ramp.length) r = ramp.length - 1;
-      image.set(x, y, ramp[r]);
-    }
-  }
+  paintMask(image, mask, outline, (_x, y) => {
+    let r = Math.floor((y - y0) * ramp.length / (y1 - y0));
+    if (r < 0) r = 0;
+    if (r >= ramp.length) r = ramp.length - 1;
+    return ramp[r];
+  });
 }
 
 /**
@@ -511,21 +495,16 @@ function sigilLumps() {
   const emblem = new Image(32, 16, TRANSPARENT);
   shapeFill(
     emblem,
-    (x, y) => inCircle(x, y, 16, 6, 5.2),
+    inSigilSun,
     [193, 195, 197, 199],
     1,
     11,
     206,
   );
-  const wingL = [14.5, 15, 1.5, 7, 4, 5.5, 5, 9, 9, 7, 10, 11, 13, 13];
-  const wingR = [];
-  for (let i = 0; i < wingL.length; i += 2) {
-    wingR.push(32 - wingL[i], wingL[i + 1]);
-  }
   const wings = new Image(32, 16, TRANSPARENT);
   shapeFill(
     wings,
-    (x, y) => inPolygon(x, y, wingL) || inPolygon(x, y, wingR),
+    inSigilWings,
     [15, 13, 11, 9, 7],
     5,
     15,

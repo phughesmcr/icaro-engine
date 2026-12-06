@@ -30,14 +30,15 @@ export function Gfx_Build(glyphText, palette) {
 
   // id's wad types: conchars is a raw 128x128 image, which qlumpy filed as
   // type 68; the pics are qpics (66). The engine looks at neither.
-  const wad = Wad_Write([
+  const wadLumps = [
     { name: "conchars", type: WAD_TYP_MIPTEX, data: conchars },
     { name: "backtile", type: WAD_TYP_QPIC, data: Backtile_Build() },
     { name: "disc", type: WAD_TYP_QPIC, data: Disc_Build() },
     { name: "net", type: WAD_TYP_QPIC, data: Net_Build() },
     { name: "turtle", type: WAD_TYP_QPIC, data: Turtle_Build() },
     ...Hud_Build(glyphs, palette),
-  ]);
+  ];
+  const wad = Wad_Write(wadLumps);
 
   const lmps = [
     { name: "gfx/conback.lmp", data: Conback_Build(conchars) },
@@ -45,5 +46,5 @@ export function Gfx_Build(glyphText, palette) {
     ...Help_Build(glyphs, conchars),
   ];
 
-  return { conchars, wad, lmps };
+  return { conchars, wad, wadLumps, lmps };
 }

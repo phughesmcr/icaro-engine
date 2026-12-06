@@ -63,6 +63,8 @@ Deno.test("dev browser: open refuses what the page can't be given", () => {
       [{ args: ["-nomonsters"] }, /no engine args/],
       [{ game: ["a", "b"] }, /one game directory/],
       [{ game: "../id1" }, /bad game directory/],
+      [{ game: "-hipnotic" }, /bad game directory/],
+      [{ game: "music" }, /bad game directory/],
       [{ renderer: "webgl2" }, /renderer is one of/],
       [{ size: [640] }, /size is/],
       [{ ref: "HEAD", checkout: "/tmp" }, /not both/],

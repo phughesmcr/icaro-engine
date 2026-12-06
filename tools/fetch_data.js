@@ -1,7 +1,7 @@
 // Fetches LibreQuake, the game data tests, benchmarks and the servers run on,
 // into the game data folder outside the repository (server/data_dir.ts:
 // $ICARO_DATA, else ~/.quake; web-only, no C source). The release is the one
-// the browser downloads, pinned in src/librequake.ts's LQ_RELEASES (version,
+// the browser downloads, pinned in src/platform/browser/librequake.ts's LQ_RELEASES (version,
 // size and SHA-256), and the files land where ?base=librequake fetches them
 // (the dev server maps /static/librequake/ onto <data>/librequake/):
 //
@@ -164,7 +164,7 @@ export async function FetchData_Run(opts = {}) {
       await Deno.remove(zipPath);
       throw new Error(
         release.file + " doesn't match the SHA-256 and size pinned in " +
-          "src/librequake.ts (LQ_RELEASES); deleted",
+          "src/platform/browser/librequake.ts (LQ_RELEASES); deleted",
       );
     }
   }

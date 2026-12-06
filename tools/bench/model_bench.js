@@ -7,43 +7,21 @@
 //
 // Not part of the engine or the test suite.
 
-import {
-  COM_AddPakSequence,
-  COM_SetLooseFileBasePaths,
-} from "../../src/core/pak.ts";
-import { COM_InitArgv, LOC_Init } from "../../src/core/common.ts";
-import { Cbuf_Init, Cmd_Init } from "../../src/core/cmd.ts";
-import { Memory_Init } from "../../src/core/zone.ts";
+import { Cmd_Init } from "../../src/core/cmd.ts";
 import {
   Mod_FindName,
   Mod_ForName,
   Mod_Init,
   R_InitTextures,
 } from "../../src/core/gl_model.ts";
-import {
-  GD_BASE_DIR,
-  GD_DATA_DIR,
-  GD_ID1_DIR,
-  GD_PAK_PATH,
-} from "../../server/game_data.ts";
+import { arg, median } from "./args.js";
+import { bench_mount } from "./mount.js";
 
 const args = Deno.args;
-function arg(name, def) {
-  const i = args.indexOf(name);
-  return i >= 0 && i + 1 < args.length ? args[i + 1] : def;
-}
-
 const RUNS = Number(arg("-runs", "5"));
 const BASE = arg("-base", null);
 const JSON_OUT = args.includes("-json");
-// the game data folder (server/data_dir.ts), which -base names a folder of
-const root = GD_DATA_DIR;
-// id1's loose files, which static/ itself was in the browser's layout
-const looseRoot = GD_DATA_DIR + "id1/";
 // without -base, the repository's data (server/game_data.ts)
-const basedir = BASE !== null ? root + BASE + "/" : GD_BASE_DIR;
-const pakPath = BASE !== null ? basedir + "id1/pak0.pak" : GD_PAK_PATH;
-const id1dir = BASE !== null ? basedir + "id1/" : GD_ID1_DIR;
 
 const realLog = console.log;
 globalThis.__ICARO_QUIET_LOGS = true;
@@ -57,20 +35,11 @@ const { GL_ModelUploader } = await import(
 const { Mod_RegisterUploader } = await import("../../src/core/model.ts");
 Mod_RegisterUploader(GL_ModelUploader);
 
-COM_InitArgv(["bench"]);
-Memory_Init();
-Cbuf_Init();
-Cmd_Init();
-Mod_Init();
-R_InitTextures();
-if (await COM_AddPakSequence(pakPath) === 0) {
-  throw new Error(pakPath + " missing");
-}
-LOC_Init();
-COM_SetLooseFileBasePaths([
-  ...(id1dir !== looseRoot ? [id1dir] : []),
-  looseRoot,
-]);
+const pakPath = await bench_mount(BASE === null ? [] : ["-base", BASE], () => {
+  Cmd_Init();
+  Mod_Init();
+  R_InitTextures();
+});
 
 // model names from the pak directory
 const pak = await Deno.readFile(pakPath);
@@ -83,11 +52,6 @@ for (let o = dirofs; o < dirofs + dirlen; o += 64) {
     n += String.fromCharCode(pak[o + k]);
   }
   if (n.startsWith("progs/") && n.endsWith(".mdl")) names.push(n);
-}
-
-function median(a) {
-  const s = [...a].sort((x, y) => x - y);
-  return s[s.length >> 1];
 }
 
 function hashNum(h, v) {

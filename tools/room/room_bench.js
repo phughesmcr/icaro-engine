@@ -1,7 +1,7 @@
 // Room load bench: starts one game_server.ts room and drives it with headless
 // WebSocket bots that run, turn, jump, switch weapons and fire, through the
-// real client driver (src/net_websocket.ts). Reports the room's memory, CPU
-// per tick (tools/room/room_bench_preload.js) and the bytes and messages on the
+// real client driver (src/platform/browser/net_websocket.ts). Reports the room's memory, CPU
+// per tick (tools/netplay/room_preload.ts) and the bytes and messages on the
 // wire. Used for docs/archive/always-on-hosting.md; not part of the game or CI.
 //
 //   deno run -A --unstable-net tools/room/room_bench.js -map <map> -bots 4 -seconds 60
@@ -9,8 +9,10 @@
 // Needs a certificate for the room's WebTransport listener (any self-signed
 // one): -cert/-key, default server/cert.pem and server/key.pem.
 
-await import("../../src/render/gl_rsurf.ts"); // the renderer's module graph, in its safe order (as the tests do)
 const client = await import("../../src/platform/browser/net_websocket.ts");
+// registers the net port's hooks, newQSocket among them
+await import("../../src/core/net_main.ts");
+const { ROOM_PREFIX } = await import("../netplay/room_preload.ts");
 const net = await import("../../src/core/net.ts");
 const { net_state } = await import("../../src/core/net_state.ts");
 const { clc_delta, svc_serversequence } = await import(
@@ -78,7 +80,7 @@ console.log = () => {}; // the client driver's Con_Printf
 if (client.WS_Init() !== 0) throw new Error("WS_Init failed");
 
 // Start the room
-const preload = new URL("./room_bench_preload.js", import.meta.url).pathname;
+const preload = new URL("../netplay/room_preload.ts", import.meta.url).pathname;
 const room = new Deno.Command(Deno.execPath(), {
   args: [
     "run",
@@ -111,21 +113,12 @@ const room = new Deno.Command(Deno.execPath(), {
   stdin: "null",
 }).spawn();
 
-const reports = [];
+let report = null;
 let ready = false;
 (async () => {
-  let buf = "";
   for await (const chunk of room.stderr.pipeThrough(new TextDecoderStream())) {
-    buf += chunk;
-    let nl;
-    while ((nl = buf.indexOf("\n")) >= 0) {
-      const line = buf.slice(0, nl);
-      buf = buf.slice(nl + 1);
-      if (line.startsWith("ROOM_BENCH ")) {
-        const r = JSON.parse(line.slice(11));
-        reports.push(r);
-        if (r.kind === "init") ready = true;
-      } else if (line.startsWith("Fatal") || line.includes("Error")) {
+    for (const line of chunk.split("\n")) {
+      if (line.startsWith("Fatal") || line.includes("Error")) {
         quietLog("[room] " + line);
       }
     }
@@ -144,22 +137,17 @@ let mapLoads = 0;
     while ((nl = buf.indexOf("\n")) >= 0) {
       const line = buf.slice(0, nl);
       buf = buf.slice(nl + 1);
-      if (line.startsWith("SpawnServer:")) {
+      if (line.startsWith(ROOM_PREFIX)) {
+        report = JSON.parse(line.slice(ROOM_PREFIX.length));
+      } else if (line.includes("Server initialized!")) {
+        ready = true;
+      } else if (line.startsWith("SpawnServer:")) {
         mapLoads++;
         if (mapLoads > 1) quietLog("[room] level changed: " + line);
       }
     }
   }
 })();
-
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const startWait = performance.now();
-while (ready === false) {
-  if (performance.now() - startWait > 60000) {
-    throw new Error("room did not start");
-  }
-  await sleep(50);
-}
 
 // Bots
 function angle16(view, off, deg) {
@@ -195,28 +183,6 @@ function findSignon(data, len, n) {
 }
 
 const bots = [];
-for (let i = 0; i < opts.bots; i++) {
-  const sock = await client.WS_Connect(
-    "ws://127.0.0.1:" + opts.wsport + "/?ip=10.0.0." + (i + 1),
-  );
-  if (sock === null) throw new Error("bot " + i + " could not connect");
-  bots.push({
-    n: i,
-    sock,
-    signon: 0,
-    dead: false,
-    seq: 0,
-    time: 0,
-    yaw: Math.random() * 360,
-    turn: 0,
-    side: 0,
-    nextThink: 0,
-    nextImpulse: 0,
-    impulse: 0,
-    moves: 0,
-    unreliable: 0,
-  });
-}
 
 function botFrame(now) {
   for (const bot of bots) {
@@ -301,64 +267,104 @@ function botFrame(now) {
   }
 }
 
-// 72 Hz client frames (host_maxfps)
-const frameTimer = setInterval(() => botFrame(performance.now()), 1000 / 72);
+let frameTimer = null;
+try {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const startWait = performance.now();
+  while (ready === false) {
+    if (performance.now() - startWait > 60000) {
+      throw new Error("room did not start");
+    }
+    await sleep(50);
+  }
 
-const signal = (s) => room.kill(s);
-await sleep(opts.warmup * 1000);
-const spawned = bots.filter((b) => b.signon === 3 && b.dead === false).length;
-signal("SIGUSR1");
-const w0 = { ...wire, unreliable: bots.reduce((a, b) => a + b.unreliable, 0) };
-await sleep(opts.seconds * 1000);
-signal("SIGUSR2");
-const w1 = { ...wire, unreliable: bots.reduce((a, b) => a + b.unreliable, 0) };
-const perBot = bots.map((b) => b.unreliable);
-await sleep(300);
+  for (let i = 0; i < opts.bots; i++) {
+    const sock = await client.WS_Connect(
+      "ws://127.0.0.1:" + opts.wsport + "/?ip=10.0.0." + (i + 1),
+    );
+    if (sock === null) throw new Error("bot " + i + " could not connect");
+    bots.push({
+      n: i,
+      sock,
+      signon: 0,
+      dead: false,
+      seq: 0,
+      time: 0,
+      yaw: Math.random() * 360,
+      turn: 0,
+      side: 0,
+      nextThink: 0,
+      nextImpulse: 0,
+      impulse: 0,
+      moves: 0,
+      unreliable: 0,
+    });
+  }
 
-clearInterval(frameTimer);
-room.kill("SIGTERM");
-await room.status;
+  // 72 Hz client frames (host_maxfps)
+  frameTimer = setInterval(() => botFrame(performance.now()), 1000 / 72);
 
-const start = reports.findLast((r) => r.kind === "window-start");
-const end = reports.findLast((r) => r.kind === "window-end");
-const init = reports.find((r) => r.kind === "init");
-const secs = (end.t - start.t) / 1000;
-const cpuMs = (end.cpuUserMs + end.cpuSystemMs) -
-  (start.cpuUserMs + start.cpuSystemMs);
-const ticks = end.ticks - start.ticks;
-const mb = (x) => +(x / 1048576).toFixed(1);
-quietLog(JSON.stringify({
-  map: opts.map,
-  bots: opts.bots,
-  spawned,
-  alive: bots.filter((b) => b.dead === false).length,
-  initMs: init.tickStartMs,
-  initRssMB: mb(init.rss),
-  initHeapUsedMB: mb(init.heapUsed),
-  initExternalMB: mb(init.external),
-  rssMB: mb(end.rss),
-  heapUsedMB: mb(end.heapUsed),
-  heapTotalMB: mb(end.heapTotal),
-  externalMB: mb(end.external),
-  peakRssMB: mb(end.peakRss),
-  peakIsolateMB: mb(end.peakIsolate),
-  windowS: +secs.toFixed(1),
-  ticks,
-  cpuPct: +(cpuMs / (secs * 1000) * 100).toFixed(1),
-  cpuMsPerTick: +(cpuMs / ticks).toFixed(2),
-  tickMeanMs: +end.tickMeanMs.toFixed(2),
-  tickP95Ms: +end.tickP95Ms.toFixed(2),
-  tickP99Ms: +end.tickP99Ms.toFixed(2),
-  tickMaxMs: +end.tickMaxMs.toFixed(2),
-  serverToClientsKBps: +((w1.rxBytes - w0.rxBytes) / secs / 1024).toFixed(1),
-  clientsToServerKBps: +((w1.txBytes - w0.txBytes) / secs / 1024).toFixed(1),
-  serverMsgsOutPerS: Math.round((w1.rxMsgs - w0.rxMsgs) / secs),
-  serverMsgsInPerS: Math.round((w1.txMsgs - w0.txMsgs) / secs),
-  unreliablePerBotPerS:
-    +((w1.unreliable - w0.unreliable) / secs / Math.max(1, opts.bots)).toFixed(
-      1,
-    ),
-  unreliableTotalsPerBot: perBot,
-  mapLoads,
-}));
+  const signal = (s) => room.kill(s);
+  await sleep(opts.warmup * 1000);
+  const spawned = bots.filter((b) => b.signon === 3 && b.dead === false).length;
+  signal("SIGUSR1");
+  const w0 = {
+    ...wire,
+    unreliable: bots.reduce((a, b) => a + b.unreliable, 0),
+  };
+  await sleep(opts.seconds * 1000);
+  signal("SIGUSR2");
+  const w1 = {
+    ...wire,
+    unreliable: bots.reduce((a, b) => a + b.unreliable, 0),
+  };
+  const perBot = bots.map((b) => b.unreliable);
+  await sleep(300);
+  if (report === null) throw new Error("the room gave no report");
+
+  const secs = report.seconds;
+  const { cpuMs, ticks, init, memory } = report;
+  const mb = (x) => +(x / 1048576).toFixed(1);
+  quietLog(JSON.stringify({
+    map: opts.map,
+    bots: opts.bots,
+    spawned,
+    alive: bots.filter((b) => b.dead === false).length,
+    initMs: report.initMs,
+    initRssMB: mb(init.rss),
+    initHeapUsedMB: mb(init.heapUsed),
+    initExternalMB: mb(init.external),
+    rssMB: mb(memory.rss),
+    heapUsedMB: mb(memory.heapUsed),
+    heapTotalMB: mb(memory.heapTotal),
+    externalMB: mb(memory.external),
+    peakRssMB: mb(report.peakRss),
+    peakIsolateMB: mb(report.peakIsolate),
+    windowS: +secs.toFixed(1),
+    ticks,
+    cpuPct: +(cpuMs / (secs * 1000) * 100).toFixed(1),
+    cpuMsPerTick: +(cpuMs / ticks).toFixed(2),
+    tickMeanMs: +report.tickMeanMs.toFixed(2),
+    tickP95Ms: +report.tickP95Ms.toFixed(2),
+    tickP99Ms: +report.tickP99Ms.toFixed(2),
+    tickMaxMs: +report.tickMaxMs.toFixed(2),
+    serverToClientsKBps: +((w1.rxBytes - w0.rxBytes) / secs / 1024).toFixed(1),
+    clientsToServerKBps: +((w1.txBytes - w0.txBytes) / secs / 1024).toFixed(1),
+    serverMsgsOutPerS: Math.round((w1.rxMsgs - w0.rxMsgs) / secs),
+    serverMsgsInPerS: Math.round((w1.txMsgs - w0.txMsgs) / secs),
+    unreliablePerBotPerS:
+      +((w1.unreliable - w0.unreliable) / secs / Math.max(1, opts.bots))
+        .toFixed(
+          1,
+        ),
+    unreliableTotalsPerBot: perBot,
+    mapLoads,
+  }));
+} finally {
+  clearInterval(frameTimer);
+  try {
+    room.kill("SIGTERM");
+  } catch { /* it has already exited */ }
+  await room.status;
+}
 Deno.exit(0);

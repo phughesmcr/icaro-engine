@@ -16,7 +16,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { Base_ReadSources } from "./sources.js";
 import { Gfx_Build } from "./gfx.js";
-import { WEAPON_NAMES } from "./icons.js";
+import { WAD_TYP_QPIC } from "./wad.js";
 import { Png_Encode, Png_Expand } from "./png.js";
 import { BASE_MAP_NAMES, Map_Describe } from "./map.js";
 import { Maptex_Floor, Maptex_Wall } from "./maptex.js";
@@ -35,25 +35,6 @@ function qpic(lump) {
     height: view.getInt32(4, true),
     data: lump.subarray(8),
   };
-}
-
-/** The qpic lumps of a WAD, by name */
-function wadPics(wad) {
-  const view = new DataView(wad.buffer, wad.byteOffset, wad.byteLength);
-  const count = view.getInt32(4, true);
-  const dir = view.getInt32(8, true);
-  const out = new Map();
-  for (let i = 0; i < count; i++) {
-    const e = dir + i * 32;
-    if (wad[e + 12] !== 66) continue;
-    let name = "";
-    for (let j = 0; j < 16 && wad[e + 16 + j] !== 0; j++) {
-      name += String.fromCharCode(wad[e + 16 + j]);
-    }
-    const pos = view.getInt32(e, true);
-    out.set(name, qpic(wad.subarray(pos, pos + view.getInt32(e + 8, true))));
-  }
-  return out;
 }
 
 /**
@@ -137,72 +118,38 @@ export async function Render_Art(sources) {
     Png_Expand(conback.width, conback.height, conback.data, palette, 3, -1, BG),
   );
 
-  const lumps = wadPics(gfx.wad);
-  const get = (name) => {
-    const pic = lumps.get(name);
-    if (pic === undefined) throw new Error("no lump " + name);
-    return pic;
-  };
-  const getAll = (names) => names.map(get);
-
-  out["pics.png"] = await sheet(
-    getAll(["backtile", "disc", "net", "turtle"]),
-    4,
-    800,
-    palette,
+  // gfx.wad's qpics by name; every one lands on a sheet
+  const rest = new Map(
+    gfx.wadLumps.filter((l) => l.type === WAD_TYP_QPIC)
+      .map((l) => [l.name, qpic(l.data)]),
   );
+  /** The pictures whose names match, in the WAD's order, taken off rest */
+  const take = (pattern) => {
+    const names = [...rest.keys()].filter((name) => pattern.test(name));
+    if (names.length === 0) throw new Error("no lump " + pattern);
+    return names.map((name) => {
+      const pic = rest.get(name);
+      rest.delete(name);
+      return pic;
+    });
+  };
+  const bars = take(/^(sbar|ibar|scorebar)$/);
+  const digits = take(/^a?num_/);
+  const icons = take(/^(inva?\d?|sb)_/);
+  const faces = take(/^face/);
+  const others = [...rest.values()];
+
+  out["pics.png"] = await sheet(others, 4, 800, palette);
 
   const loose = gfx.lmps.filter((l) =>
     l.name !== "gfx/conback.lmp" && /^gfx\/help\d\.lmp$/.test(l.name) === false
   ).map((l) => qpic(l.data));
   out["menus.png"] = await sheet(loose, 2, 1000, palette);
 
-  out["hud-bars.png"] = await sheet(
-    getAll(["sbar", "ibar", "scorebar"]),
-    3,
-    980,
-    palette,
-  );
-
-  const digits = [];
-  for (const prefix of ["num_", "anum_"]) {
-    for (let d = 0; d < 10; d++) digits.push(prefix + d);
-    digits.push(prefix + "minus", prefix + "colon", prefix + "slash");
-  }
-  out["hud-numbers.png"] = await sheet(getAll(digits), 4, 1100, palette);
-
-  const icons = [];
-  for (
-    const prefix of ["inv", "inv2", "inva1", "inva2", "inva3", "inva4", "inva5"]
-  ) {
-    for (const w of WEAPON_NAMES) icons.push(prefix + "_" + w);
-  }
-  icons.push(
-    "sb_shells",
-    "sb_nails",
-    "sb_rocket",
-    "sb_cells",
-    "sb_armor1",
-    "sb_armor2",
-    "sb_armor3",
-    "sb_key1",
-    "sb_key2",
-    "sb_invis",
-    "sb_invuln",
-    "sb_suit",
-    "sb_quad",
-    "sb_sigil1",
-    "sb_sigil2",
-    "sb_sigil3",
-    "sb_sigil4",
-  );
-  out["hud-icons.png"] = await sheet(getAll(icons), 4, 1100, palette);
-
-  const faces = [];
-  for (let n = 1; n <= 5; n++) faces.push("face" + n);
-  for (let n = 1; n <= 5; n++) faces.push("face_p" + n);
-  faces.push("face_invis", "face_invul2", "face_inv2", "face_quad");
-  out["faces.png"] = await sheet(getAll(faces), 8, 1000, palette);
+  out["hud-bars.png"] = await sheet(bars, 3, 980, palette);
+  out["hud-numbers.png"] = await sheet(digits, 4, 1100, palette);
+  out["hud-icons.png"] = await sheet(icons, 4, 1100, palette);
+  out["faces.png"] = await sheet(faces, 8, 1000, palette);
 
   for (const l of gfx.lmps) {
     const m = /^gfx\/help(\d)\.lmp$/.exec(l.name);

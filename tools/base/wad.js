@@ -71,3 +71,23 @@ export function Wad_Write(lumps) {
 
   return out;
 }
+
+/** A miptex's header: name, width, height and four mip offsets */
+export const MIPTEX_BODY_BYTES = 40;
+
+/**
+ * Writes a miptex into bytes at at: its header, then pixels, its four mips one
+ * after another.
+ */
+export function Miptex_Write(bytes, at, name, width, height, pixels) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset + at);
+  bytes.set(new TextEncoder().encode(name), at);
+  view.setUint32(16, width, true);
+  view.setUint32(20, height, true);
+  let ofs = MIPTEX_BODY_BYTES;
+  for (let level = 0; level < 4; level++) {
+    view.setUint32(24 + level * 4, ofs, true);
+    ofs += (width >> level) * (height >> level);
+  }
+  bytes.set(pixels, at + MIPTEX_BODY_BYTES);
+}

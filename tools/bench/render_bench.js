@@ -28,6 +28,7 @@ const { cl_frame, cl_world } = await import(
   "../../src/core/client/cl_frame.ts"
 );
 R_BindScene(cl_frame, cl_world);
+import { median } from "./args.js";
 
 const args = Deno.args;
 const RUNS = Number(
@@ -35,11 +36,6 @@ const RUNS = Number(
 );
 const JSON_OUT = args.includes("-json");
 const results = {};
-
-function median(a) {
-  a = a.slice().sort((x, y) => x - y);
-  return a[a.length >> 1];
-}
 
 // fn is called iters times per run; reports microseconds per call
 function bench(name, iters, fn, setup = null) {

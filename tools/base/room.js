@@ -53,6 +53,15 @@ const TEXINFOS = [
   { miptex: 0, s: [0, 1], t: [1, 1] },
 ];
 
+/**
+ * The s (st "s") or t texture coordinate of a point on a wall whose plane is
+ * normal to axis, as the room's texinfos map it
+ */
+export function Room_TexCoord(axis, st, x, y, z) {
+  const [i, sign] = TEXINFOS[axis][st];
+  return sign * (i === 0 ? x : i === 1 ? y : z);
+}
+
 function fail(name, message) {
   throw new Error("Room_Parse: " + name + ": " + message);
 }
