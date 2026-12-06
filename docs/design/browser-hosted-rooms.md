@@ -4,7 +4,9 @@ Design notes, 2026-11-25, against `dev` at `11e5cbd`. Status, 2026-11-26: the
 WebRTC driver, the listen-server rules, the lobby (Deno, and the Cloudflare
 Worker, which the maintainer has deployed), the client's lobby signaller
 (`src/platform/browser/net_rtclobby.js`) and the menus are built and unit
-tested. See PR 5 below for what a browser has been checked for. Since then
+tested. The lobby's code is in `lobby/` since #667, with the Worker in
+`lobby/worker/` (it was `cloudflare/lobby/`) and the tests in `lobby/tests/`.
+See PR 5 below for what a browser has been checked for. Since then
 (checked at `dev` `694b2cc`): on a page that isn't local and has no `?server=`,
 Start Game's _Host on_ starts at "This browser" (#235,
 `NET_DefaultHostInBrowser`; not checked on the deployed site), and a joiner that

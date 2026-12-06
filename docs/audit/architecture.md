@@ -30,6 +30,11 @@ the `innerHTML` and B2 notes at `409254d`, and the A1 and B2 notes since #341 at
 
 - A4 and H5: the `innerHTML` write is gone; `Sys_Error` uses `textContent`
   (#327). The rest of both wasn't rechecked.
+- Moved files: the client build (B3, B4) is now in `web/build/`, with its output
+  in `web/dist/`, its Cloudflare Worker in `web/worker/` and their tests in
+  `web/tests/` (#668), and `server/headless_host.ts` is
+  `src/app/headless_host.ts` (#669). The entries below name the files where they
+  were at the time.
 
 - A1 is open; `../archive/architecture-plan-2026-11.md` (#260) plans the
   layering. The `gl_model.js` split A1 asks for first is done (#280), as is the

@@ -10,7 +10,8 @@ Checked at `dev` `eac77a1` (2026-11-28), with findings 1 and 4 to 8 updated at
 `409254d`. The rest of this file is the older snapshot.
 
 - Finding 1 is fixed in `headless_host` (#252), and the MCP server takes content
-  arguments (#325).
+  arguments (#325). `server/headless_host.ts` is now `src/app/headless_host.ts`
+  (#669).
 - Findings 4 to 7: #324 changed no code for them, and put 4, 6 and 7 down to the
   data and 5 to parity with Ironwail. Finding 8: `stop` after `record` no longer
   throws (#324), and since #333 the headless host keeps the demo in memory, so
