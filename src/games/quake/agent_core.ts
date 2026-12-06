@@ -79,7 +79,10 @@ export interface AgentStepOpts extends AgentObserveOpts {
   render?: boolean;
 }
 export interface AgentAction {
-  /** 'forward,attack' or [ 'forward', 'attack' ] */
+  /**
+   * 'forward,attack' or [ 'forward', 'attack' ]. Left out, the buttons held
+   * stay as they are; '', [] or null releases them.
+   */
   buttons?: string | string[] | null;
   /** degrees, + turns left */
   yaw?: number;
@@ -88,7 +91,7 @@ export interface AgentAction {
   /** absolute yaw */
   face?: number;
   impulse?: number;
-  /** leave the buttons held after the step */
+  /** leave the buttons held after the step, until a step names buttons */
   hold?: boolean;
 }
 
@@ -203,6 +206,13 @@ export interface AgentPlayer {
   cells: number;
   keys: string[];
   powerups: string[];
+  /**
+   * An impulse queued on the player's edict that the game hasn't acted on yet
+   * (0: none). null without a local server, or with truth off.
+   */
+  impulse: number | null;
+  /** buttons still held after the step (a held step's) */
+  held: string[];
 }
 
 /**

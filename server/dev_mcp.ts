@@ -199,7 +199,8 @@ export function dev_mcp_server(): McpServer {
   const STEP_ACTION = z.strictObject({
     buttons: z.union([z.string(), z.array(z.string())]).optional().describe(
       "Held for the step, comma separated or a list: forward back moveleft " +
-        "moveright left right lookup lookdown jump attack speed up down strafe use",
+        "moveright left right lookup lookdown jump attack speed up down strafe use. " +
+        'Left out, the ones a hold left down stay held; "" releases them',
     ),
     yaw: z.number().optional().describe(
       "Turn by this many degrees first; + turns left",
@@ -209,10 +210,11 @@ export function dev_mcp_server(): McpServer {
     ),
     face: z.number().optional().describe("Face this absolute yaw first"),
     impulse: z.number().int().min(1).max(255).optional().describe(
-      "1-8 select a weapon (1 axe, 2 shotgun, ...)",
+      "1-8 select a weapon (1 axe, 2 shotgun, ...). One the game hasn't " +
+        "acted on by the step's end adds an event",
     ),
     hold: z.boolean().optional().describe(
-      "Keep the buttons held after the step",
+      "Keep the buttons held after the step, until a step names buttons",
     ),
   });
   const STEP_ARGS = z.strictObject({

@@ -7,6 +7,7 @@ import { sv } from "../../core/server/server.ts";
 import { qcvm } from "../../core/progs_state.ts";
 import {
   agent_events,
+  Agent_PushEvent,
   type AgentAction,
   type AgentEntities,
   type AgentObservation,
@@ -32,6 +33,7 @@ import {
   agent_tics,
 } from "./agent_clock.ts";
 import {
+  Agent_Edict,
   Agent_Entities,
   Agent_EntityLine,
   Agent_Level,
@@ -54,8 +56,11 @@ export function set_event_read(value: number) {
 
 /**
  * action: { buttons: 'forward,attack', yaw: deg (+ turns left), pitch: deg
- * (+ looks down), face: absolute yaw, impulse: n }. The buttons are held for
- * `tics` tics (1/72 s each) and released after. Look changes apply at once.
+ * (+ looks down), face: absolute yaw, impulse: n, hold }. The buttons are held
+ * for `tics` tics (1/72 s each) and released after, or with hold left down
+ * until a step names buttons: one that names none leaves them as they are,
+ * and buttons '' releases them. Look changes apply at once. An impulse the
+ * game hasn't acted on by the end of the step adds an event.
  * Returns the observation text (with the events since the last observation),
  * or with opts.format 'json' its object, whose moved says how far the player
  * got across the floor.
@@ -94,15 +99,18 @@ async function Agent_StepNow(
 
   if (Agent_Loading()) await Agent_Settle();
 
-  const names = Agent_ParseButtons(action.buttons);
+  // A step that names no buttons leaves the held ones as they are: none, or
+  // what a held step left down. buttons "" (or [] or null) releases them.
+  const names = action.buttons === undefined ?
+    null :
+    Agent_ParseButtons(action.buttons);
   Agent_ApplyLook(action);
-  if (
-    Number.isInteger(action.impulse) && action.impulse! > 0 && // isInteger rules out undefined
-    action.impulse! < 256
-  ) {
-    Cmd_ExecuteString("impulse " + action.impulse, src_command);
-  }
-  Agent_SetButtons(names);
+  const impulse = Number.isInteger(action.impulse) && action.impulse! > 0 && // isInteger rules out undefined
+      action.impulse! < 256 ?
+    action.impulse! :
+    0;
+  if (impulse !== 0) Cmd_ExecuteString("impulse " + impulse, src_command);
+  if (names !== null) Agent_SetButtons(names);
 
   // where the player starts, for a json observation's moved
   const world = cl.worldmodel;
@@ -128,7 +136,18 @@ async function Agent_StepNow(
     }
   }
 
-  if (action.hold !== true) Agent_ReleaseButtons();
+  if (names !== null && action.hold !== true) Agent_ReleaseButtons();
+  // QuakeC clears an impulse once it acts on it (ImpulseCommands): one still
+  // on the player's edict was queued and not acted on, as for a weapon the
+  // player hasn't got, or while a shot is still cooling down
+  if (impulse !== 0 && opts.truth !== false && sv.active === true) {
+    const ed = Agent_Edict(cl.viewentity);
+    if (ed !== null && ed.v.impulse === impulse) {
+      Agent_PushEvent(
+        "impulse " + impulse + ": still queued, the game hasn't acted on it",
+      );
+    }
+  }
   const obs = Agent_Observe(opts);
   if (typeof obs !== "string" && known && cl.worldmodel === world) {
     const after = cl_entities[cl.viewentity];
@@ -188,7 +207,7 @@ export function Agent_Observe(
       mode: agent_mode,
       tics: agent_tics,
       level: Agent_Level(),
-      player: Agent_Player(),
+      player: Agent_Player(opts.truth !== false),
       moved: null,
       entities: ents,
       more: ents.more ?? 0,

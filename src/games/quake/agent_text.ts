@@ -60,7 +60,7 @@ import {
   TRIGGER_KINDS,
   WEAPON_NAMES,
 } from "./agent_core.ts";
-import { Agent_Ready } from "./agent_clock.ts";
+import { Agent_Ready, held_buttons } from "./agent_clock.ts";
 
 // OBSERVATIONS
 
@@ -107,6 +107,7 @@ export function Agent_HoldsAxe() {
 function Agent_Weapon() {
   const w = cl.stats[STAT_ACTIVEWEAPON];
   if (Agent_HoldsAxe()) return "axe";
+  if (w === 0) return "none"; // no weapon, and not the axe
   for (const [bit, name] of WEAPON_NAMES) {
     if (w === bit) return name;
   }
@@ -170,12 +171,18 @@ export function Agent_Level(): AgentLevel | null {
   };
 }
 
-/** The status line's player facts, as fields, not rounded; null until a game */
-export function Agent_Player(): AgentPlayer | null {
+/**
+ * The status line's player facts, as fields, not rounded; null until a game.
+ * With truth and a local server, impulse is the one the game hasn't acted on.
+ */
+export function Agent_Player(truth = true): AgentPlayer | null {
   if (Agent_State() !== "game") return null;
   const me = cl_entities[cl.viewentity];
   if (me === undefined || me === null) return null;
   const st = cl.stats;
+  const ed = truth === true && sv.active === true ?
+    Agent_Edict(cl.viewentity) :
+    null;
   return {
     x: me.origin[0],
     y: me.origin[1],
@@ -199,6 +206,8 @@ export function Agent_Player(): AgentPlayer | null {
     cells: st[STAT_CELLS],
     keys: Agent_KeyList(cl.items),
     powerups: Agent_PowerupList(cl.items),
+    impulse: ed !== null ? ed.v.impulse : null,
+    held: [...held_buttons],
   };
 }
 

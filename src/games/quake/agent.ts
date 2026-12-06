@@ -107,7 +107,9 @@ Clock:  icaro.attach('lockstep')  // game frozen between steps (best for agents)
         icaro.attach('realtime')  // game runs; steps wait in real time
         icaro.mode(), icaro.detach()  // current mode; stop (game runs again)
 Act:    await icaro.step({ buttons: 'forward,attack', yaw: 30, pitch: 0, impulse: 2 }, 18)
-        buttons held for N tics (72 tics = 1 s), then released.
+        buttons held for N tics (72 tics = 1 s), then released. hold: true keeps them
+        down until a step names buttons: a step without buttons leaves them held,
+        buttons: '' releases them. An impulse the game didn't act on adds an event.
         buttons: ${Object.keys(AGENT_BUTTONS).join(" ")}
         yaw: degrees, + turns left. pitch: + looks down. face: absolute yaw.
         impulse: 1-8 weapon select (1 axe, 2 shotgun, 3 super shotgun, 4 nailgun, ...).
@@ -146,7 +148,9 @@ Options: icaro.observe({ ents: 20, map: 21, format: 'json', truth: false })
         json: { state, ui: { focus, menu }, mode, tics, level, player, moved, entities,
         more, events, map }. player: x y z (not rounded), yaw pitch (absolute), vx vy vz,
         ground, water, dead, hp, armor, armor_type, weapon, ammo, shells nails rockets
-        cells, keys, powerups. An entity adds facing (its own yaw; null for brushes).
+        cells, keys, powerups, held (buttons still down), impulse (queued and not acted
+        on; null without a local server). An entity adds facing (its own yaw; null for
+        brushes).
         moved: step's distance across the floor (null from observe): 0 when blocked.
 RL:     icaro.rl_spec({ ents: 16, rays: 32, map: 0 })  // fixed-size vector layout and action space
         await icaro.rl_step([1, 0, 5, 2, 0, 0, 1, 0], 4)  // -> { obs, reward, terminated, why }
