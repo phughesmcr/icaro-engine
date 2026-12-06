@@ -74,6 +74,15 @@ baseline has the 32 there were, in the 12 files that 10.4 and 10.5 name. The
 names the engine keeps are in `ENGINE_NAMES` (`tools/layer_graph.js`), each with
 its reason: `id1`, and the pictures and sounds every Quake-format game supplies.
 
+10.3 is done (#692): the games are in two tables, `src/app/games.ts` (server
+halves) and `src/app/client_games.ts` (client halves), each with Quake's as its
+only row. `engine_start.ts` and `server/game_server.ts` take the default game
+from them, `headless_init` takes both halves as its first argument, and
+`engine_start.ts` reaches the menus only through `GameClient` (`menuState`,
+`loadPics`). It still imports the agent, until 10.9b.
+`tests/stub_client_game_test.js` boots a headless client with a stub game and
+runs a map with nothing from `src/games/` loaded.
+
 ## Target, 2026-12
 
 Layers, with imports pointing downward only:
