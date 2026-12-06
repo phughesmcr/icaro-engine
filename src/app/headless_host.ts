@@ -4,7 +4,7 @@
 // Web-only: no C counterpart. A dedicated server (game_server.ts) has no
 // client; this keeps the client and turns only its output off.
 //
-//   import { headless_init, headless_map, headless_frame } from './server/headless_host.ts';
+//   import { headless_init, headless_map, headless_frame } from './src/app/headless_host.ts';
 //   await headless_init();                // mounts the repository's data, runs Host_Init
 //   await headless_map(GD_MAPS.level);    // resolves once the client has signed on
 //   for (let i = 0; i < 720; i++) headless_frame(); // 10 s of game time

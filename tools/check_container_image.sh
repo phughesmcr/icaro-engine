@@ -9,8 +9,9 @@
 #   sh tools/check_container_image.sh --no-run # skip starting a room
 #
 # 1. The build context of this working tree, as .dockerignore filters it,
-#    holds only the allowlist (deno.json, deno.lock, package.json, server/,
-#    src/ and gamedata/, the last and server/ without their tests), no .pak at all and no TLS or env files.
+#    holds only the allowlist (deno.json, deno.lock, package.json, src/, and
+#    server/ and gamedata/ but their tests), no .pak at all and no TLS or env
+#    files.
 #    package.json is copied into both stages so --frozen-lockfile matches
 #    deno.lock. Read-only: works with registered data present.
 # 2. The same for a copy of the tracked and untracked (not ignored) files with
