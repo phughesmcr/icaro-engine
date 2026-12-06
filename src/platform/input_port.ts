@@ -364,7 +364,7 @@ export function Touch_ExitFullscreen(): void {
   _driver.touchExitFullscreen();
 }
 
-/** True while the touch menu overlay is up (menu.ts touch-fit scale). */
+/** True while the touch menu overlay is up (menu_draw.ts touch-fit scale). */
 export function Touch_MenuShown(): boolean {
   return _driver.touchMenuShown();
 }
