@@ -434,7 +434,7 @@ function TE_Build(): void {
     TE_Hint(
       TL_AddProfile() === null ?
         TL_MAX_PROFILES + " layouts at most" :
-        "A copy of the last layout: change it as you like",
+        "Copied the last layout",
     );
     TE_Refresh();
   });

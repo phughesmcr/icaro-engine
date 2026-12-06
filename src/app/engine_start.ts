@@ -356,13 +356,13 @@ export async function Engine_Start(
     });
   }
 
-  // Loading bar
+  // index.html's <progress>. Each pak reports its own fraction, 0 to 1.
   const loadingProgress = document.getElementById("loading-progress");
   const loadingOverlay = document.getElementById("loading");
 
   const setProgress = (value: number) => {
-    if (loadingProgress) {
-      loadingProgress.style.width = (value * 100) + "%";
+    if (loadingProgress instanceof HTMLProgressElement) {
+      loadingProgress.value = value;
     }
   };
 

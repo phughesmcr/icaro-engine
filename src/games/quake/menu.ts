@@ -3654,7 +3654,7 @@ function M_Credits_Draw() {
   M_Print(16, 108, " Tim Willits        Todd Hollenshead\n");
   M_PrintWhite(16, 124, "Support            Id Mom\n");
   M_Print(16, 132, " Barrett Alexander  Shawn Green\n");
-  M_PrintWhite(16, 148, "Icaro Engine (Three.js port)\n");
+  M_PrintWhite(16, 148, "Icaro Engine\n");
   M_Print(16, 156, " Based on three-quake by mrdoob\n");
   M_PrintWhite(16, 172, "Source code\n");
   M_Print(16, 180, " github.com/phughesmcr/icaro-engine\n");
@@ -4296,6 +4296,7 @@ const MOD_TITLES: Record<string, string> = {
   dopa: "Dimension of the Past",
   hipnotic: "Scourge of Armagon",
   mg1: "Dimension of the Machine",
+  mg3: "Dimension of the Doomed",
   quoth: "Quoth",
   rogue: "Dissolution of Eternity",
 };

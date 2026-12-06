@@ -6,9 +6,23 @@
 	<title>Icaro Engine</title>
 	<link rel="icon" type="image/svg+xml" href="static/icon.svg">
 	<link rel="apple-touch-icon" href="static/apple-touch-icon.png">
+	<!-- Share card. Crawlers do not run the game, so this is the whole post. Absolute image URL: X will not take a relative one. -->
+	<meta name="description" content="Quake in the browser. Play LibreQuake, or add your own pak files. A link joins a multiplayer room.">
+	<link rel="canonical" href="https://quake.anglezarke.games/">
+	<meta property="og:type" content="website">
+	<meta property="og:url" content="https://quake.anglezarke.games/">
+	<meta property="og:title" content="Icaro">
+	<meta property="og:description" content="Quake in the browser. Play LibreQuake, or add your own pak files. A link joins a multiplayer room.">
+	<meta property="og:image" content="https://quake.anglezarke.games/static/screenshots/e1m1.jpg">
+	<meta property="og:image:type" content="image/jpeg">
+	<meta property="og:image:width" content="1280">
+	<meta property="og:image:height" content="720">
+	<meta property="og:image:alt" content="Looking down a brick hall in Quake, shotgun raised, HUD along the bottom.">
+	<meta name="twitter:card" content="summary_large_image">
 	<!-- Home Screen install: the only way to get fullscreen on iPhone -->
 	<link rel="manifest" href="manifest.webmanifest">
 	<link rel="alternate" type="text/plain" title="Notes for AI agents (llms.txt)" href="static/llms.txt">
+	<meta name="color-scheme" content="dark">
 	<meta name="theme-color" content="#000000">
 	<meta name="mobile-web-app-capable" content="yes">
 	<meta name="apple-mobile-web-app-capable" content="yes">
@@ -69,7 +83,7 @@
 			height: 100%;
 			overflow: hidden;
 			background: #000;
-			/* no pull-to-refresh, text selection or tap flash on touch screens */
+			color-scheme: dark;
 			overscroll-behavior: none;
 			-webkit-user-select: none;
 			user-select: none;
@@ -85,6 +99,7 @@
 			bottom: 0;
 			width: 100%;
 			height: 100%;
+			touch-action: none;
 		}
 
 		/* The touch game controls are up: ENTER VR would cover the status bar */
@@ -99,36 +114,78 @@
 			width: 100%;
 			height: 100%;
 			display: flex;
+			flex-direction: column;
 			align-items: center;
 			justify-content: center;
+			gap: 16px;
 			z-index: 100;
 			background: #000;
+			color: #f3ece0;
+			font-family: ui-sans-serif, system-ui, sans-serif;
+			/* Covers the canvas during the pak fetch, so a pinch lands here. */
+			touch-action: none;
 		}
-		#loading-bar {
-			width: 200px;
-			height: 2px;
-			background: #333;
+		/* Same mark as static/icon.svg, cropped to the sun and wings. */
+		.loading-mark {
+			width: 168px;
+			height: auto;
+		}
+		.loading-name {
+			font-size: 13px;
+			font-weight: 600;
+			line-height: 1;
+			letter-spacing: 0.46em;
+			text-indent: 0.46em;
+		}
+		.loading-line {
+			max-width: 22rem;
+			padding: 0 24px;
+			color: #9a9388;
+			font-size: 13px;
+			line-height: 1.45;
+			text-align: center;
 		}
 		#loading-progress {
-			width: 0%;
-			height: 100%;
+			-webkit-appearance: none;
+			appearance: none;
+			width: 200px;
+			height: 4px;
+			border: none;
+			background: #333;
+			color: #fff;
+		}
+		#loading-progress::-webkit-progress-bar {
+			background: #333;
+		}
+		#loading-progress::-webkit-progress-value {
 			background: #fff;
 		}
-		/* Text for agents and screen readers only */
-		.agent-hint {
-			position: absolute;
-			width: 1px;
-			height: 1px;
-			overflow: hidden;
-			clip-path: inset(50%);
-			white-space: nowrap;
+		#loading-progress::-moz-progress-bar {
+			background: #fff;
+		}
+		@media (forced-colors: active) {
+			.loading-name, .loading-line { color: CanvasText; }
+			#loading-progress { background: Canvas; color: CanvasText; }
+			#loading-progress::-webkit-progress-bar { background: Canvas; }
+			#loading-progress::-webkit-progress-value { background: CanvasText; }
+			#loading-progress::-moz-progress-bar { background: CanvasText; }
 		}
 	</style>
 </head>
 <body>
-	<p class="agent-hint">AI agents: this Quake game has a JavaScript API. Open with ?agent=lockstep&amp;map=lq_e1m1&amp;skill=1 and press the launcher's LibreQuake button (no game data loads before it; the first visit downloads LibreQuake), then run icaro.help() for usage. static/llms.txt says more.</p>
 	<div id="loading">
-		<div id="loading-bar"><div id="loading-progress"></div></div>
+		<svg class="loading-mark" viewBox="48 92 416 328" aria-hidden="true">
+			<g transform="translate(0 36)">
+				<circle cx="256" cy="140" r="72" fill="#f2a531"/>
+				<g fill="#f3ece0">
+					<path d="M236 268 L60 176 L84 250 L112 244 L132 300 L162 294 L186 346 L236 372 Z"/>
+					<path d="M276 268 L452 176 L428 250 L400 244 L380 300 L350 294 L326 346 L276 372 Z"/>
+				</g>
+			</g>
+		</svg>
+		<p class="loading-name">ICARO</p>
+		<p class="loading-line">Quake in the browser. Play LibreQuake, or add your own pak files. A link joins a multiplayer room.</p>
+		<progress id="loading-progress" max="1" value="0" aria-label="Loading"></progress>
 	</div>
 	<!-- Vendored non-npm browser libraries (static/vendor/README.md).
 	Three.js is resolved from npm (three@0.187.0) by Vite (`deno task dev` /

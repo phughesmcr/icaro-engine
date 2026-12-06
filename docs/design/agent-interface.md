@@ -529,8 +529,8 @@ document it. A useful `goto` needs a graph. Options, in order:
     the launcher's button (`src/platform/browser/intro.ts`; no game starts
     before it).
   - Discovery (as built): `static/llms.txt` describes the play surface.
-    `index.html` links it with a `<link rel="alternate">` tag and names it in a
-    visually hidden line, and the deployed client ships it.
+    `index.html` links it with a `<link rel="alternate">` tag, and the deployed
+    client ships it.
 - **MCP server on Deno** (`server/agent_mcp.ts`):
   - Runs the same core headless, with stdio and Streamable HTTP transports.
   - Tools stay few and coarse, as in doom-mcp: `start`, `step`, `act`, `observe`
