@@ -37,7 +37,7 @@ import {
   YAW,
 } from "./quakedef.ts";
 import { Cmd_ExecuteString, src_command } from "../../core/cmd.ts";
-import { sv } from "../../core/server/server.ts";
+import { FL_MONSTER, sv } from "../../core/server/server.ts";
 import { PR_GetString } from "../../core/progs.ts";
 import { CL_ClampPitch } from "../../core/client/cl_input.ts";
 import {
@@ -45,7 +45,6 @@ import {
   Agent_MapName,
   type AgentObserveOpts,
   type AgentRLResult,
-  FL_MONSTER,
   TRIGGER_KINDS,
   WEAPON_NAMES,
 } from "./agent_core.ts";

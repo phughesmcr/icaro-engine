@@ -453,14 +453,9 @@ Deno.test("alias cull sphere holds every pose, not just the first", () => {
 
 // Limits
 
-Deno.test("alias model limits match QuakeSpasm and gl_mesh.ts", () => {
+Deno.test("alias model limits match QuakeSpasm", () => {
   assertEqual(gl_model.MAXALIASVERTS, 2400, "MAXALIASVERTS");
   assertEqual(gl_model.MAXALIASFRAMES, 1024, "MAXALIASFRAMES");
   assertEqual(gl_model.MAXALIASTRIS, 4096, "MAXALIASTRIS");
-  assertEqual(
-    gl_mesh.MAXALIASTRIS,
-    gl_model.MAXALIASTRIS,
-    "gl_mesh.ts copy of MAXALIASTRIS",
-  );
   assertEqual(gl_model.MAX_SURFACE_EXTENTS, 2000, "surface extents");
 });

@@ -344,7 +344,6 @@ export const MODEL_KINDS: Record<string, string | undefined> = {
   zom_gib: "zombie_gib_proj",
   lavaball: "lavaball",
 };
-export const FL_MONSTER = 32; // server.h
 export const ARMOR_SKINS = ["green_armor", "yellow_armor", "red_armor"];
 
 // Models never worth listing: gibs, heads, sprites, the view model

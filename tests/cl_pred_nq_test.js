@@ -17,11 +17,6 @@ import { AngleVectors, DotProduct } from "../src/core/mathlib.ts";
 import { edict_t } from "../src/core/progs.ts";
 import { SV_RecursiveHullCheck, trace_t } from "../src/core/server/world.ts";
 import {
-  FL_JUMPRELEASED,
-  FL_ONGROUND,
-  MOVETYPE_WALK,
-  SOLID_BSP,
-  SOLID_SLIDEBOX,
   SV_AddGravity,
   SV_CheckVelocity,
   SV_CheckWater,
@@ -29,7 +24,14 @@ import {
   SV_WalkMove,
 } from "../src/core/server/sv_phys.ts";
 import { SV_ClientThink } from "../src/core/server/sv_user.ts";
-import { sv } from "../src/core/server/server.ts";
+import {
+  FL_JUMPRELEASED,
+  FL_ONGROUND,
+  MOVETYPE_WALK,
+  SOLID_BSP,
+  SOLID_SLIDEBOX,
+  sv,
+} from "../src/core/server/server.ts";
 import { SV_TestState } from "./support/sv_test_state.js";
 import { movevars, pmove } from "../src/core/client/pmove.ts";
 import {

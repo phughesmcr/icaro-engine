@@ -4,7 +4,7 @@
 import { MAP_DEFAULT_SIZE, MAP_MAX_SIZE } from "./agent_limits.ts";
 import { cl, cl_entities } from "../../core/client/client.ts";
 import { YAW } from "./quakedef.ts";
-import { sv } from "../../core/server/server.ts";
+import { FL_MONSTER, sv } from "../../core/server/server.ts";
 import { PR_GetString } from "../../core/progs.ts";
 import { SV_HullPointContents } from "../../core/server/world.ts";
 import {
@@ -19,7 +19,6 @@ import type { Vec3Read } from "../../core/mathlib.ts";
 import {
   Agent_BrushKind,
   type AgentMapView,
-  FL_MONSTER,
   TRIGGER_KINDS,
 } from "./agent_core.ts";
 import { Agent_Nav } from "./agent_nav_graph.ts";

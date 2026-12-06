@@ -67,13 +67,6 @@ import {
   nomonsters,
 } from "./pr_edict.ts";
 import {
-  FL_GODMODE,
-  FL_NOTARGET,
-  MOVETYPE_FLY,
-  MOVETYPE_NOCLIP,
-  MOVETYPE_WALK,
-} from "./server/sv_phys.ts";
-import {
   Cvar_FindVar,
   Cvar_RegisterVariable,
   Cvar_Set,
@@ -102,6 +95,11 @@ import {
 } from "./server/sv_main.ts";
 import {
   type client_t,
+  FL_GODMODE,
+  FL_NOTARGET,
+  MOVETYPE_FLY,
+  MOVETYPE_NOCLIP,
+  MOVETYPE_WALK,
   NUM_PING_TIMES,
   NUM_SPAWN_PARMS,
   PRESPAWN_FLUSH,
