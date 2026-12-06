@@ -2,9 +2,10 @@
 
 Status (checked at `dev` `3603119`, 2026-11-27): built.
 `src/platform/browser/intro.ts` (the launcher),
-`src/platform/browser/librequake.js` (download, check, unpack) and the hooks in
-`src/app/main.ts` (#571), `src/platform/browser/userdata.js`, `src/core/pak.js`,
-`src/platform/browser/cd_audio.js` and `sw.js`. The release zips are served from
+`src/platform/librequake_release.ts` (the pinned release and its unpacking, split
+out in #676), `src/platform/browser/librequake.ts` (download, check, install) and
+the hooks in `src/app/main.ts` (#571), `src/platform/browser/userdata.ts`,
+`src/core/pak.ts`, `src/platform/browser/cd_audio.ts` and `sw.js`. The release zips are served from
 R2 by `cloudflare/librequake/` (see Hosting). The maintainer reports the live
 site deployed and verified; on 2026-11-27 a range request for `full.zip` on
 `quake.anglezarke.games` answered 206 with its pinned size, and a `HEAD` for

@@ -8,7 +8,11 @@ a snapshot, so check engine claims against the code.
 
 ## Status
 
-Phase 1 is built: `src/games/quake/agent.js`, exposed as `window.icaro` by
+Phase 1 is built: `src/games/quake/agent/agent.ts`, which re-exports the agent
+modules beside it (in `agent/` since #675): `Agent_Step` is in
+`agent_observe.ts`, menu and movement commands in `agent_nav.ts`, the `rl` tier
+in `agent_rl.ts` and screenshots in `agent_screen.ts`. It is exposed as
+`window.icaro` by
 `src/app/engine_start.ts` (#428; `main.js` before it; TypeScript since #572)
 (`icaro.help()` prints the
 usage). How it differs from the design below:
@@ -16,8 +20,8 @@ usage). How it differs from the design below:
 - Buttons go through the client's own `+forward`/`-forward` commands with a
   reserved key number, and look changes write `cl.viewangles`. So there is no
   hook in `CL_SendCmd`.
-- Events come from two hooks, `Con_SetAgentHook` (`src/core/console.js`) and
-  `SCR_SetAgentHook` (`src/core/client/gl_screen.js`), plus stat changes
+- Events come from two hooks, `Con_SetAgentHook` (`src/core/console.ts`) and
+  `SCR_SetAgentHook` (`src/core/client/gl_screen.ts`), plus stat changes
   compared after each tic. There is no hook in `cl_parse.js`.
 - `cmd( text )` returns its own call's output (#286). It runs the text at once;
   in a game it then runs one tic in lockstep (or waits for a host frame in
@@ -129,7 +133,7 @@ Parts of phases 2 and 3 are built too (status checked against the code at `dev`
   both opt-in. `tests/determinism_test.js` checks them (#190).
 - `turn_to( id | { yaw }, { ents, map } )` and
   `attack( id, { max_tics, stop_on_enemy, ents, map } )`: in
-  `src/games/quake/agent.js` (`Agent_TurnTo`, `Agent_Attack`, and the MCP
+  `src/games/quake/agent/agent_nav.ts` (`Agent_TurnTo`, `Agent_Attack`, and the MCP
   `turn_to` and `attack` tools). Look changes in this API are immediate, so
   `turn_to` sets the view at once (yaw and pitch at the entity's centre) and
   doesn't advance the game. `attack` (lockstep only) aims at the target's centre
@@ -143,14 +147,14 @@ Parts of phases 2 and 3 are built too (status checked against the code at `dev`
   first, so a killing shot reads `killed`. It aims for the agent, so it is aim
   assistance; the benchmark profile that would turn it off isn't built.
   `tests/agent_attack_test.js` covers both on LibreQuake's lq_e1m2.
-- Navigation: `src/games/quake/nav.js` builds a walk graph from the BSP and
+- Navigation: `src/games/quake/agent/nav.ts` builds a walk graph from the BSP and
   answers A* path queries; `tools/agent/nav_build.js` builds graphs offline
-  (#194). `src/games/quake/agent.js` marks the graph stale on each level event
+  (#194). `agent_nav_graph.ts` marks the graph stale on each level event
   while an agent is attached and builds it the first time a query needs it
   (`Agent_NavGraph()`, `goto`, `map`), with the server's skill and deathmatch
   filters as of the level event.
 - `goto( id | [x, y, z], { max_tics, stop_on_damage, stop_on_enemy, ents, map } )`:
-  in `src/games/quake/agent.js` (`icaro.goto`, and the MCP `goto` tool),
+  in `src/games/quake/agent/agent_nav.ts` (`icaro.goto`, and the MCP `goto` tool),
   lockstep only. It follows the graph's path one tic at a time: yaw toward the
   next waypoint, `forward` held, jump tapped on jump links, swim up on swim
   links, standing still while a plat rises. The first line of the result is one
@@ -179,7 +183,8 @@ Parts of phases 2 and 3 are built too (status checked against the code at `dev`
   inside, the shoot-to-open secret door #50 doesn't open to shots, and door #65
   is "opened by a trigger elsewhere" (its trigger isn't in the graph's
   activators).
-- The `rl` tier (#243), the "RL TIER" section of `src/games/quake/agent.js`:
+- The `rl` tier (#243), the "RL TIER" section of
+  `src/games/quake/agent/agent_rl.ts`:
   `icaro.rl_spec( opts )`, `rl_observe( opts )` and
   `rl_step( action, tics = 4, opts )`, and the MCP `rl_spec` and `rl_step`
   tools. It is numeric, not the design's render targets:
