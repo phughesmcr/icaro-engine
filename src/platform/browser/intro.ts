@@ -367,7 +367,7 @@ const INTRO_GAME_LABELS: Readonly<Record<string, string>> = {
   rogue: "Dissolution of Eternity",
   quoth: "Quoth",
   mg1: "Dimension of the Machine",
-  mg3: "Add-on mg3",
+  mg3: "Dimension of the Doomed",
   dopa: "Dimension of the Past",
   ctf: "Capture the Flag",
 };
@@ -465,7 +465,8 @@ const INTRO_STYLE = `
   padding: max(16px, env(safe-area-inset-top))
   max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom))
   max(16px, env(safe-area-inset-left));
-  -webkit-user-select: text; user-select: text; }
+  -webkit-user-select: text; user-select: text;
+  -webkit-touch-callout: default; }
 #intro .intro-box { margin: auto; width: 100%; max-width: 46em;
   min-width: 0; }
 #intro h1 { font-size: 1.75rem; line-height: 1.2; color: #fc8; }
@@ -496,6 +497,7 @@ const INTRO_STYLE = `
   font: inherit; min-height: 44px; margin: 0 0 4px; }
 #intro input[type="text"] { display: block; padding: 0 8px; color: #fff;
   background: #222; border: 1px solid #a76; border-radius: 6px; }
+#intro input[aria-invalid="true"] { border-color: #f66; }
 #intro h3 { font-size: 1rem; margin: 12px 0 4px; }
 #intro input.intro-code { text-transform: uppercase; width: 12em; }
 #intro .intro-bar { height: 4px; background: #333; margin: 12px 0 4px; }
@@ -511,6 +513,7 @@ const INTRO_STYLE = `
 }
 @media (forced-colors: active) {
   #intro .intro-bar div { background: CanvasText; }
+  #intro input[aria-invalid="true"] { border-color: CanvasText; }
 }
 @media (prefers-reduced-motion: reduce) {
   #intro, #intro * { animation: none !important; transition: none !important;
@@ -675,8 +678,7 @@ function Intro_Why(params: URLSearchParams, want: Intro_Wanted): string {
         "lobby rooms use its maps.";
     }
     if (params.has("map")) {
-      return "This link starts a map by name, and the name is one of " +
-        "LibreQuake's.";
+      return "This link starts a map by name. LibreQuake runs it.";
     }
   }
   return "This link starts " + Intro_Describe(params) + ".";
@@ -705,8 +707,10 @@ function Intro_Show(
     const gameViewport = viewport?.getAttribute("content") ?? null;
     viewport?.setAttribute("content", INTRO_VIEWPORT);
 
-    // no aria-modal: nothing behind can be focused, and it would hide
-    // index.html's note to agents while the launcher is the thing to press
+    // no aria-modal: nothing behind can be focused. The loading shell is
+    // covered, so it leaves the tree until the launcher does.
+    const loading = doc.getElementById("loading");
+    if (loading !== null) loading.setAttribute("aria-hidden", "true");
     const page = Intro_El(doc, "div", null, doc.body);
     page.id = "intro";
     page.setAttribute("role", "dialog");
@@ -715,12 +719,12 @@ function Intro_Show(
     const box = Intro_El(doc, "main", null, page);
     box.className = "intro-box";
 
-    Intro_El(doc, "h1", "Icaro Engine", box).id = "intro-title";
+    Intro_El(doc, "h1", "Icaro", box).id = "intro-title";
     Intro_El(
       doc,
       "p",
-      "A web game engine grown from Quake. Plays Quake, its mods and the " +
-        "rerelease with your files.",
+      "Quake in the browser. Play LibreQuake, or add your own pak files. " +
+        "A link joins a multiplayer room.",
       box,
     ).id = "intro-about";
 
@@ -734,8 +738,7 @@ function Intro_Show(
         "p",
         want.missing === true ?
           "This link starts Quake from id Software's own files, which aren't " +
-          "in this browser. Add them below, or play LibreQuake, a free and " +
-          "open replacement, instead." :
+          "in this browser. Add them below, or play LibreQuake." :
           Intro_Why(params, want),
         box,
       );
@@ -807,6 +810,7 @@ function Intro_Show(
         viewport?.setAttribute("content", gameViewport);
       }
       up = false;
+      if (loading !== null) loading.removeAttribute("aria-hidden");
       page.remove();
       resolve(base);
     };
@@ -820,11 +824,21 @@ function Intro_Show(
     };
     // The one button that has the focus, and Enter, when the page opens
     let main: HTMLButtonElement | null = null;
-    const setMain = (b: HTMLButtonElement) => {
+    const setMain = (b: HTMLButtonElement, scroll = true) => {
       if (main !== null) main.className = "";
       main = b;
       b.className = "intro-main";
-      b.focus?.();
+      // a link's reason is above the button; the first focus must not scroll
+      // it away, and the button has to say it, since the dialog is not modal
+      if (why !== null) {
+        const have = b.getAttribute("aria-describedby");
+        if (have === null) b.setAttribute("aria-describedby", "intro-why");
+        else if (have.split(" ").includes("intro-why") === false) {
+          b.setAttribute("aria-describedby", have + " intro-why");
+        }
+      }
+      if (scroll) b.focus?.();
+      else b.focus?.({ preventScroll: true });
     };
     let wanted: HTMLButtonElement | null = null;
     const busy = (on: boolean) => {
@@ -844,8 +858,7 @@ function Intro_Show(
         Intro_El(
           doc,
           "p",
-          "Icaro's own base content: a few small rooms. Nothing large to " +
-            "download.",
+          "A few small rooms, included with the page.",
           section,
         );
       }
@@ -860,11 +873,8 @@ function Intro_Show(
       const about = Intro_El(
         doc,
         "p",
-        "A free and open replacement for Quake's game data, made by its own " +
-          "community. " +
-          (installed ?
-            "It is ready to play. " :
-            "It downloads once and stays in this browser. "),
+        "Quake's game data, free to download. " +
+          (installed ? "" : "It downloads once and stays in this browser. "),
         section,
       );
       const more = Intro_El(doc, "a", "About LibreQuake", about);
@@ -895,6 +905,14 @@ function Intro_Show(
       const tell = (text: string, aloud = text) => {
         status.textContent = text;
         if (spoken.textContent !== aloud) spoken.textContent = aloud;
+      };
+      // The bar can hold the focus once Pause hides. Its value changes only
+      // with the coarse line, or a reader hears every percent as well.
+      const mark = (text: string, aloud: string, value: number) => {
+        tell(text, aloud);
+        if (bar.getAttribute("aria-valuetext") === aloud) return;
+        bar.setAttribute("aria-valuenow", String(value));
+        bar.setAttribute("aria-valuetext", aloud);
       };
       needsPress(more, (text) => aside.textContent = text, "open that page");
       let controller: AbortController | null = null;
@@ -929,30 +947,33 @@ function Intro_Show(
             signal: controller.signal,
             onProgress: (phase, done, total) => {
               const percent = total > 0 ? done / total * 100 : 0;
+              const value = Math.floor(percent);
               fill.style.width = percent + "%";
-              bar.setAttribute("aria-valuenow", String(Math.floor(percent)));
-              // the text at most every 100 ms; the bar every time
+              // the width every time; the text, and the bar's value, at
+              // most every 100 ms
               const now = Date.now();
               if (phase === "download" && now - last < 100 && done < total) {
                 return;
               }
               last = now;
               if (phase === "download") {
-                tell(
+                mark(
                   "Downloading LibreQuake: " + Intro_MB(done) + " of " +
                     Intro_MB(total),
                   "Downloading LibreQuake: " + Math.floor(percent / 25) * 25 +
                     "%",
+                  value,
                 );
               } else if (phase === "verify") {
                 // Pause goes away: don't let the focus go with it
                 if (doc.activeElement === cancel) bar.focus?.();
                 cancel.hidden = true;
-                tell("Checking the download…");
+                mark("Checking the download…", "Checking the download…", value);
               } else {
-                tell(
-                  "Unpacking: " + Math.floor(percent) + "%",
+                mark(
+                  "Unpacking: " + value + "%",
                   "Unpacking LibreQuake…",
+                  value,
                 );
               }
             },
@@ -992,14 +1013,17 @@ function Intro_Show(
       } else {
         const full = LQ_RELEASES.full;
         const lite = LQ_RELEASES.lite;
+        const held = (release: LQ_Release) =>
+          Intro_MB(release.size) + ", " + Intro_MB(release.unpacked) +
+          " stored";
         first = button(
           actions,
-          "Download LibreQuake (" + Intro_MB(full.size) + ") and play",
+          "Download LibreQuake (" + held(full) + ") and play",
           () => download(full, first),
         );
         const second = button(
           actions,
-          "First episode only (" + Intro_MB(lite.size) + ")",
+          "First episode only (" + held(lite) + ")",
           () => download(lite, second),
         );
       }
@@ -1033,7 +1057,10 @@ function Intro_Show(
       mod.autocomplete = "off";
       mod.spellcheck = false;
       mod.setAttribute("autocapitalize", "none");
-      mod.setAttribute("aria-describedby", "intro-add-status");
+      mod.addEventListener("input", () => {
+        mod.removeAttribute("aria-invalid");
+        mod.removeAttribute("aria-errormessage");
+      });
       const fileLabel = Intro_El(doc, "label", "Pak files ", section);
       // no accept attribute: some phones grey out files whose type they
       // don't know
@@ -1055,7 +1082,12 @@ function Intro_Show(
       });
 
       const add = async (chosen: File[]) => {
-        if (working || chosen.length === 0) return;
+        if (chosen.length === 0) return;
+        if (working) {
+          status.textContent =
+            "Wait for this to finish, then drop the paks again.";
+          return;
+        }
         const picked = chosen.filter((f) =>
           f.name.toLowerCase().endsWith(".pak")
         );
@@ -1067,10 +1099,12 @@ function Intro_Show(
         const bad = name !== "" && UD_ModName(name) === null;
         mod.setAttribute("aria-invalid", String(bad));
         if (bad) {
+          mod.setAttribute("aria-errormessage", status.id);
           status.textContent = UD_MOD_NAME_RULE;
           mod.focus?.();
           return;
         }
+        mod.removeAttribute("aria-errormessage");
         status.textContent = "Adding…";
         busy(true);
         env.persist();
@@ -1174,7 +1208,7 @@ function Intro_Show(
         const options = Intro_Library(keys);
         const item = () => Intro_El(doc, "li", null, list);
         if (options.length === 0) {
-          small("Nothing of yours to play is stored here yet.", item());
+          small("None yet.", item());
         }
         for (const option of options) {
           const b = button(
@@ -1222,6 +1256,9 @@ function Intro_Show(
       input.setAttribute("autocapitalize", "characters");
       input.setAttribute("enterkeyhint", "go");
       input.setAttribute("aria-describedby", "intro-room-status");
+      input.addEventListener("input", () => {
+        input.removeAttribute("aria-invalid");
+      });
       fields.push(input);
       const status = statusLine(null);
       status.id = "intro-room-status";
@@ -1267,9 +1304,12 @@ function Intro_Show(
       );
     }
 
-    small("Nothing large is downloaded until you press a button.", box);
+    small(
+      "LibreQuake and your paks download when you press a button.",
+      box,
+    );
 
-    setMain(wanted ?? buttons[0]);
+    setMain(wanted ?? buttons[0], false);
 
     // What the keys and the pad move through, in the page's order
     const controls = () =>

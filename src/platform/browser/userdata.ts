@@ -178,7 +178,7 @@ export function UD_ClassifyPak(names: ReadonlySet<string>): UD_PakClass | null {
     return { dir: "rerelease/dopa", label: "Dimension of the Past" };
   }
   if (has("mg-dawn.nfo")) {
-    return { dir: "rerelease/mg3", label: "Add-on mg3" };
+    return { dir: "rerelease/mg3", label: "Dimension of the Doomed" };
   }
   if (has("maps/horde1.bsp")) {
     return { dir: "rerelease/mg1", label: "Dimension of the Machine" };
@@ -285,7 +285,7 @@ export function UD_PlayOptions(keys: ReadonlySet<string>): UD_PlayOption[] {
     ["hipnotic", "Scourge of Armagon (rerelease)"],
     ["rogue", "Dissolution of Eternity (rerelease)"],
     ["mg1", "Dimension of the Machine"],
-    ["mg3", "Add-on mg3"],
+    ["mg3", "Dimension of the Doomed"],
     ["dopa", "Dimension of the Past"],
     ["ctf", "Capture the Flag (rerelease)"],
   ];
@@ -756,6 +756,7 @@ const UD_STYLE = `
   sans-serif; padding: max(16px, env(safe-area-inset-top))
   max(16px, env(safe-area-inset-right)) 16px max(16px, env(safe-area-inset-left));
   touch-action: pan-y; -webkit-user-select: text; user-select: text;
+  -webkit-touch-callout: default;
   box-sizing: border-box; margin: 0; border: 0; width: 100%; height: 100%;
   max-width: 100%; max-height: 100%; }
 .ud-panel h2 { margin: 0 0 8px; font-size: 20px; color: #fc8; }
@@ -996,9 +997,8 @@ async function UD_Fill(body: HTMLElement, status: HTMLElement): Promise<void> {
       const est = await navigator.storage.estimate();
       UD_El(
         "p",
-        "Stored in " + store.kind + ": " + UD_Size(est.usage ?? 0) +
-          " used of " +
-          UD_Size(est.quota ?? 0) + " available to this site.",
+        "Stored on this device: " + UD_Size(est.usage ?? 0) + " used of " +
+          UD_Size(est.quota ?? 0) + " for this site.",
         body,
       );
     } catch {
@@ -1115,7 +1115,8 @@ export function UD_OpenPanel(): void {
       return;
     }
     add.disabled = true;
-    status.textContent = "Copying " + files.length + " file(s)…";
+    status.textContent = "Copying " + files.length +
+      (files.length === 1 ? " file…" : " files…");
     const result = await UD_Import(files, name !== "" ? name : null);
     add.disabled = false;
     status.textContent = result.lines.join("\n") +

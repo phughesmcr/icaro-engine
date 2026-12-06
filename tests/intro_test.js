@@ -81,6 +81,9 @@ class FakeElement {
   focus() {
     this.doc.focused = this;
   }
+  removeAttribute(name) {
+    this.attributes.delete(name);
+  }
   // tag names only, as the launcher's "a, button, input"
   querySelectorAll(selector) {
     const tags = selector.split(",").map((s) => s.trim().toUpperCase());
@@ -455,7 +458,11 @@ async function open(q, env) {
 
 Deno.test("Intro_Gate: a first visit has the base's Play focused, and one press starts it", async () => {
   const env = fakeEnv();
+  const loading = env.document.createElement("div");
+  loading.id = "loading";
+  env.document.body.appendChild(loading);
   const gate = await open("", env);
+  assert(loading.getAttribute("aria-hidden") === "true", "shell hidden");
   assert(
     headings(env).join("|") ===
       "Icaro|LibreQuake|Your Quake data|Multiplayer",
@@ -470,6 +477,7 @@ Deno.test("Intro_Gate: a first visit has the base's Play focused, and one press 
     "the launcher can be zoomed",
   );
   play.click();
+  assert(loading.getAttribute("aria-hidden") === null, "shell back");
   assert(await gate.done === "icaro", "Icaro's base");
   assert(env.installs.length === 0, "no download");
   assert(env.local.get(UD_CHOICE_KEY) === "icaro", "remembered");
@@ -610,6 +618,17 @@ Deno.test("Intro_Gate: an import and a download can't overlap", async () => {
 
   const done = download.click();
   assert(input.disabled, "no import during a download");
+  const page = env.document.getElementById("intro");
+  page.listeners.get("drop")({
+    preventDefault: () => {},
+    dataTransfer: { files: [{ name: "pak0.pak" }] },
+  });
+  assert(
+    /drop the paks again/.test(
+      env.document.getElementById("intro-add-status").textContent,
+    ),
+    "a drop during a download says to wait",
+  );
   fail(new DOMException("paused", "AbortError"));
   await done;
   await settle();
@@ -942,7 +961,8 @@ Deno.test("Intro_Gate downloads LibreQuake only when its button is pressed", asy
     await settle();
     await settle();
     assert(env.installs.length === 0, "no download before the click");
-    env.document.button(/^Download LibreQuake \(116 MB\)/).click();
+    env.document.button(/^Download LibreQuake \(116 MB, 249 MB stored\)/)
+      .click();
     assert(await gate === "librequake", "LibreQuake starts");
     assert(env.installs[0] === LQ_RELEASES.full, "the full release");
     assert(calls.length === 0, "fetches go through env.install");
@@ -955,7 +975,7 @@ Deno.test("Intro_Gate offers the first episode alone as the smaller download", a
   const gate = Intro_Gate(params(""), env);
   await settle();
   await settle();
-  env.document.button(/^First episode only \(56 MB\)/).click();
+  env.document.button(/^First episode only \(56 MB, 79 MB stored\)/).click();
   assert(await gate === "librequake", "starts");
   assert(env.installs[0] === LQ_RELEASES.lite, "the lite release");
 });
@@ -1122,7 +1142,7 @@ Deno.test("Intro_Gate: an empty library says so", async () => {
   const env = fakeEnv();
   await open("", env);
   assert(library(env).length === 0, library(env).join("|"));
-  assert(/Nothing of yours to play/.test(env.document.text()), "says so");
+  assert(/None yet\./.test(env.document.text()), "says so");
 });
 
 Deno.test("Intro_Gate: a mod or the rerelease loads the page again", async () => {
@@ -1872,7 +1892,7 @@ Deno.test("Intro_Gate: the page, its cards and its fields are named for screen r
   const page = env.document.body.children[0];
   assert(attr(page, "role") === "dialog", "role");
   assert(
-    byId(attr(page, "aria-labelledby")).textContent === "Icaro Engine",
+    byId(attr(page, "aria-labelledby")).textContent === "Icaro",
     "name",
   );
   assert(byId(attr(page, "aria-describedby")) !== null, "description");
@@ -1914,6 +1934,8 @@ Deno.test("Intro_Gate: the page, its cards and its fields are named for screen r
     /6 or 8/.test(byId(attr(code, "aria-describedby")).textContent),
     "why",
   );
+  code.listeners.get("input")();
+  assert(attr(code, "aria-invalid") === null, "cleared while typing");
   code.value = "ABC123";
   env.document.button(/^Join room$/).click();
   assert(attr(code, "aria-invalid") === "false", "fixed");
@@ -1923,6 +1945,10 @@ Deno.test("Intro_Gate: the page, its cards and its fields are named for screen r
   file.files = [{ name: "pak0.pak" }];
   await file.listeners.get("change")();
   assert(attr(mod, "aria-invalid") === "true", "invalid mod name");
+  assert(attr(mod, "aria-errormessage") === "intro-add-status", "the rule");
+  mod.listeners.get("input")();
+  assert(attr(mod, "aria-invalid") === null, "cleared while typing");
+  assert(attr(mod, "aria-errormessage") === null, "not the import log");
 });
 
 Deno.test("Intro_Gate: a download is read out in quarters, not every tick", async () => {
