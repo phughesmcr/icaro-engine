@@ -83,6 +83,14 @@ from them, `headless_init` takes both halves as its first argument, and
 `tests/stub_client_game_test.js` boots a headless client with a stub game and
 runs a map with nothing from `src/games/` loaded.
 
+10.4 is done (#694): the models, picture and sounds that id's C names in the
+engine come from the game. `GameModule.assets` has the player model and the
+landing and splash sounds. `ClientGame.assets` has the player model, the models
+drawn double size or fully lit, the `r_nolerp_list` default and the recoloured
+menu picture. Quake's are in `src/games/quake/assets.ts`, and a game may leave
+any of them out. The renderer reads marks set when a model loads, so it compares
+no names per frame. The baseline has 15 names left, all for 10.5.
+
 ## Target, 2026-12
 
 Layers, with imports pointing downward only:
