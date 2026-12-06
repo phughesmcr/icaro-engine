@@ -16,7 +16,7 @@ import {
 } from "../src/core/pak.ts";
 import { Cvar_FindVar, Cvar_Set } from "../src/core/cvar.ts";
 import { server_context } from "../src/core/server_context.ts";
-import { smallMap, writeMap } from "../tools/base/synthetic_bsp.js";
+import { smallMap, writeMap } from "../tools/formats/synthetic_bsp.js";
 
 Mod_SetLoadClientAssets(false);
 Mod_Init();

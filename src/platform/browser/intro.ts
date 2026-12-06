@@ -453,7 +453,7 @@ export function Intro_Describe(params: URLSearchParams): string {
 }
 
 // The backdrop is a still of the base's start room, one for each orientation
-// (tools/base/launcher_art.js, which dims it so text on it stays readable): a
+// (base/gen/launcher_art.js, which dims it so text on it stays readable): a
 // plain file, fetched after the style applies, over black. No animation or
 // transition, and none for anyone who asks for less motion.
 const INTRO_STYLE = `

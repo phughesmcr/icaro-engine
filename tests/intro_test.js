@@ -3,7 +3,7 @@
 // test fails if anything is fetched before the click, and the page runs
 // against a minimal stand-in for the DOM.
 
-import { BACKDROPS } from "../tools/base/launcher_art.js";
+import { BACKDROPS } from "../base/gen/launcher_art.js";
 import { assert } from "./support/assert.js";
 import {
   Intro_AfterPaint,

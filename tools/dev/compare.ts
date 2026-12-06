@@ -15,7 +15,7 @@
 import { dirname, isAbsolute, join, normalize } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
-import { Png_Encode } from "../base/png.js";
+import { Png_Encode } from "../formats/png.js";
 import { Dev_Checkout } from "./checkout.js";
 import { Dev_DecodePng, Dev_DiffImages, Dev_WithinFloor } from "./diff.js";
 import { dev_script_path } from "./run.ts";

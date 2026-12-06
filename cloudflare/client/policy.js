@@ -4,8 +4,8 @@
 // through a deny check as a second guard, as tools/check_container_image.sh
 // does for the room image.
 
-import { BASE_PAK_PATH } from "../../tools/base/build.js";
-import { ENGINE_PAK_PATH } from "../../tools/base/engine_pak.js";
+import { BASE_PAK_PATH } from "../../base/gen/build.js";
+import { ENGINE_PAK_PATH } from "../../base/gen/engine_pak.js";
 
 /**
  * The folder that holds what the site serves at its root: a file at
@@ -33,7 +33,7 @@ export const CLIENT_ENGINE_PAK = "static/" + ENGINE_PAK_PATH;
 export const CLIENT_PAKS = [CLIENT_BASE_PAK, CLIENT_ENGINE_PAK];
 
 /** What the paks are built from: their sources and their builders. */
-export const CLIENT_PAK_DIRS = ["base/", "tools/base/"];
+export const CLIENT_PAK_DIRS = ["base/", "tools/formats/"];
 
 /** Workers static assets refuse a file over 25 MiB. */
 export const CLIENT_MAX_FILE_BYTES = 25 * 1024 * 1024;

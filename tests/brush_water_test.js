@@ -24,7 +24,9 @@ const {
   ENTSCALE_DEFAULT,
 } = await import("../src/core/engine_defs.ts");
 const { SURF_DRAWTURB } = await import("../src/core/mod_types.ts");
-const { writeMap, smallMap } = await import("../tools/base/synthetic_bsp.js");
+const { writeMap, smallMap } = await import(
+  "../tools/formats/synthetic_bsp.js"
+);
 const { TR_BindClient } = await import("./support/render_bind.js");
 TR_BindClient();
 

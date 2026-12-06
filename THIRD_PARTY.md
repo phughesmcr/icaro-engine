@@ -85,7 +85,7 @@ Software's art.
   `static/apple-touch-icon.png`, `static/splash/*.png` and
   `static/backdrop-{wide,tall}.png` are not in the repository: the build and the
   development server draw them
-  ([tools/base/launcher_art.js](tools/base/launcher_art.js)) and the client
+  ([base/gen/launcher_art.js](base/gen/launcher_art.js)) and the client
   ships them. The icons and launch images are renderings of `icon.svg`'s shapes
   (the maskable one scaled to fit the safe zone), under the same licence. The
   backdrops are the base's start room through the base's palette,
@@ -93,9 +93,9 @@ Software's art.
 - **Menu label: `base/engine/menu/continue.txt`.** The main menu's Continue row,
   which Icaro adds above Quake's rows while in a game, in plain block letters
   drawn for Icaro as a text bitmap and built into the engine pak
-  (`tools/base/engine_pak.js`). Icaro's own, under the repository's licence. The
+  (`base/gen/engine_pak.js`). Icaro's own, under the repository's licence. The
   other menu rows and graphics come from the loaded game data.
-- **The base pak's console art: `base/fonts/small.glyphs`, `tools/base/`.**
+- **The base pak's console art: `base/fonts/small.glyphs`, `base/gen/`.**
   Icaro's own 8x8 console font (printable ASCII, drawn as text bitmaps for this
   repository, not traced from or copied from id's, LibreQuake's or any other
   font) and the code that draws `conchars`' other glyphs, `conback`, `backtile`,

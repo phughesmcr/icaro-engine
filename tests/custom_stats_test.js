@@ -38,8 +38,8 @@ import {
   MSG_WriteLong,
   MSG_WriteString,
 } from "../src/core/common.ts";
-import { Base_Build, Base_Progs } from "../tools/base/build.js";
-import { Base_ReadSources } from "../tools/base/sources.js";
+import { Base_Build, Base_Progs } from "../base/gen/build.js";
+import { Base_ReadSources } from "../base/gen/sources.js";
 
 const BASE_DIR = fileURLToPath(new URL("../base", import.meta.url));
 const ev_ext_integer = 8;

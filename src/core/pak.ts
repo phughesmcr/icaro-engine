@@ -48,7 +48,7 @@ const PAK0_CRC = 32981;
 /**
  * Not in id's common.c. The file that marks a pak as Icaro's own base pak
  * (docs/base-content.md), which `deno task base-build` puts in it
- * (BASE_PAK_MARKER in tools/base/build.js, which tests/base_build_test.js
+ * (BASE_PAK_MARKER in base/gen/build.js, which base/tests/build_test.js
  * checks against this). COM_LoadPackDirectory exempts a pak that holds it from
  * com_modified. It is a marker, not a check: any pak that holds the file is
  * exempt.
@@ -261,7 +261,7 @@ export function COM_AddGameDirectory(
   return COM_AddPakSequence(dir + "/pak0.pak", onProgress);
 }
 
-/** Where the app keeps Icaro's engine pak (tools/base/engine_pak.js) */
+/** Where the app keeps Icaro's engine pak (base/gen/engine_pak.js) */
 export const COM_ENGINE_PAK_URL = PAK_ENGINE_URL;
 
 // Why bytes can't be mounted as a pak, or null. COM_LoadPackFile and

@@ -1,4 +1,4 @@
-// deno task pak (tools/base/pak_folder.js): a folder packed into a pak the
+// deno task pak (tools/formats/pak_folder.js): a folder packed into a pak the
 // engine reads, the same bytes each time, and never a pak in the repository.
 
 import { assert, assertEqual, assertThrows } from "./support/assert.js";
@@ -10,7 +10,7 @@ import {
   PakFolder_Entries,
   PakFolder_IsInside,
   PakFolder_Write,
-} from "../tools/base/pak_folder.js";
+} from "../tools/formats/pak_folder.js";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 
@@ -86,7 +86,7 @@ Deno.test("pak folder: never into the repository, a path through a link included
     assert(!PakFolder_IsInside(ROOT + "../x.pak", ROOT), "beside it");
 
     await Deno.symlink(ROOT, dir + "/repo");
-    const out = dir + "/repo/tools/base/out-" + crypto.randomUUID() + ".pak";
+    const out = dir + "/repo/base/gen/out-" + crypto.randomUUID() + ".pak";
     assertThrows(
       () => PakFolder_Write(dir + "/game", out),
       /is in the repository/,

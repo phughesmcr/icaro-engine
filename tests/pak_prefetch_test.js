@@ -23,9 +23,9 @@ import {
   Pak_Prefetch,
   Pak_TakePrefetched,
 } from "../src/platform/pak_prefetch.ts";
-import { BASE_PAK_PATH } from "../tools/base/build.js";
-import { ENGINE_PAK_PATH } from "../tools/base/engine_pak.js";
-import { Pak_Write } from "../tools/base/pak.js";
+import { BASE_PAK_PATH } from "../base/gen/build.js";
+import { ENGINE_PAK_PATH } from "../base/gen/engine_pak.js";
+import { Pak_Write } from "../tools/formats/pak.js";
 
 // absolute, so the loaders take the browser's path under Deno
 const BASE_URL = "https://icaro.test/" + PAK_BASE_URL;

@@ -21,7 +21,9 @@ const {
   COM_LAZY_PAK_SIZE,
   COM_SetLooseFileBasePaths,
 } = await import("../src/core/pak.ts");
-const { writeMap, smallMap } = await import("../tools/base/synthetic_bsp.js");
+const { writeMap, smallMap } = await import(
+  "../tools/formats/synthetic_bsp.js"
+);
 const { TR_AsDedicated, TR_BindClient } = await import(
   "./support/render_bind.js"
 );

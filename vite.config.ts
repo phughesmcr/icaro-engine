@@ -11,14 +11,14 @@ import {
 } from "./desktop/paths.js";
 import { DataDir_Get } from "./server/data_dir.ts";
 import { DataDir_Candidates } from "./server/data_files.ts";
-import { BASE_PAK_PATH } from "./tools/base/build.js";
-import { Base_DevPak } from "./tools/base/dev_pak.js";
-import { ENGINE_PAK_PATH, EnginePak_Build } from "./tools/base/engine_pak.js";
+import { BASE_PAK_PATH } from "./base/gen/build.js";
+import { Base_DevPak } from "./base/gen/dev_pak.js";
+import { ENGINE_PAK_PATH, EnginePak_Build } from "./base/gen/engine_pak.js";
 import {
   LauncherArt_Build,
   LauncherArt_Paths,
-} from "./tools/base/launcher_art.js";
-import { Base_ReadSources } from "./tools/base/sources.js";
+} from "./base/gen/launcher_art.js";
+import { Base_ReadSources } from "./base/gen/sources.js";
 
 const rootDir = fileURLToPath(new URL("./", import.meta.url));
 const distAssetsDir = resolve(rootDir, "cloudflare/client/dist/assets");
@@ -205,10 +205,10 @@ function sendRanged(
 /**
  * Icaro's own two paks in the dev server: answers /static/icaro/id1/pak0.pak
  * (?base=icaro) and /static/icaro/engine.pak with builds of base/ held in
- * memory (tools/base/dev_pak.js), each made on the first request and again
+ * memory (base/gen/dev_pak.js), each made on the first request and again
  * after base/ changes, so no task has to run first. progs.dat is the committed
  * base/qc/progs.dat: after a QuakeC change, run `deno task base-qc`. A change
- * to the generators in tools/base/ restarts the server, as they are imported
+ * to the generators in base/gen/ restarts the server, as they are imported
  * here. The preview server and the built client don't use this: client-build
  * writes the paks into dist/.
  */
@@ -253,7 +253,7 @@ function icaroBasePakPlugin(): Plugin {
 }
 
 /**
- * Serves the launcher's art (tools/base/launcher_art.js: backdrops, icons and
+ * Serves the launcher's art (base/gen/launcher_art.js: backdrops, icons and
  * launch images) in the dev and preview servers, each file drawn from base/
  * when first asked for. client-build writes the same files into dist/.
  */

@@ -22,12 +22,13 @@
 // folder.
 
 import { DataDir_Get } from "../../server/data_dir.ts";
-import { Base_Build, Base_Progs } from "../../tools/base/build.js";
-import { EnginePak_Build } from "../../tools/base/engine_pak.js";
+import { Base_Build, Base_Progs } from "../../base/gen/build.js";
+import { EnginePak_Build } from "../../base/gen/engine_pak.js";
 import {
   LauncherArt_Build,
   LauncherArt_Paths,
-} from "../../tools/base/launcher_art.js";
+} from "../../base/gen/launcher_art.js";
+import { Base_IsSource } from "../../base/gen/sources.js";
 import {
   Client_GamePage,
   Client_Headers,
@@ -54,15 +55,14 @@ import {
   Client_SelectFiles,
 } from "./policy.js";
 
-// The tracked files under base/, as tools/base/sources.js Base_ReadSources
+// The tracked files under base/, as base/gen/sources.js Base_ReadSources
 // returns them (so a stray file in a checkout can't get in)
 async function baseSources(tracked, read) {
   const sources = new Map();
   for (const path of tracked) {
     if (path.startsWith("base/") === false) continue;
     const name = path.slice("base/".length);
-    // as tools/base/sources.js Base_ReadSources
-    if (name.split("/").some((part) => part.startsWith("."))) continue;
+    if (Base_IsSource(name) === false) continue;
     sources.set(name, await read(path));
   }
   return sources;

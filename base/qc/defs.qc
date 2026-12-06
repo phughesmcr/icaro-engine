@@ -155,7 +155,7 @@ vector VEC_HULL_MAX = '16 16 32';
 vector VEC_VIEW_OFS = '0 0 22';
 float JUMP_SPEED = 270;
 
-// the player model's frames (progs/player.mdl, tools/base/player_mdl.js)
+// the player model's frames (progs/player.mdl, base/gen/player_mdl.js)
 float FRAME_STAND = 0;
 float FRAME_AIR = 1;
 

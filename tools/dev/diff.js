@@ -18,7 +18,7 @@ function paeth(left, up, corner) {
 
 /**
  * Decodes an 8-bit RGB or RGBA PNG, not interlaced (what Chromium's
- * screenshots and tools/base/png.js are), to { width, height, rgb }, 3 bytes a
+ * screenshots and tools/formats/png.js are), to { width, height, rgb }, 3 bytes a
  * pixel. Alpha is dropped: a shot is opaque. Throws on any other PNG.
  */
 export async function Dev_DecodePng(bytes) {

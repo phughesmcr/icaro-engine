@@ -38,7 +38,7 @@ is a pak (no game data is copied), sits in a registered-data or music folder
 (`hipnotic`, `rogue`, `rerelease`, `id1`, `mg1`, `mg3`, `dopa`, `ctf`,
 `librequake`, `music`), or is a key, certificate, env file or dotfile. It then
 checks what landed in `dist/` against the same rules. It refuses to run while a
-client file, `base/` or `tools/base/` has uncommitted changes, so a deploy is
+client file, `base/` or `tools/formats/` has uncommitted changes, so a deploy is
 what `HEAD` holds; `--allow-dirty` overrides that for a test deploy.
 `tests/client_build_test.js` covers the rules and checks that every file `sw.js`
 precaches and `index.html` links is on the allowlist. `web/static/llms.txt` (the

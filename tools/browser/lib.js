@@ -38,7 +38,7 @@ import { gzipSync } from "node:zlib";
 import { chromium } from "playwright";
 
 import { DataDir_Get } from "../../server/data_dir.ts";
-import { BASE_PAK_PATH } from "../base/build.js";
+import { BASE_PAK_PATH } from "../../base/gen/build.js";
 
 export const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const HOST = "127.0.0.1";
@@ -225,7 +225,7 @@ export async function startServer(
   return stop;
 }
 
-/** Icaro's base pak under the site's root (tools/base/build.js). */
+/** Icaro's base pak under the site's root (base/gen/build.js). */
 const BASE_PAK_URL = "/static/" + BASE_PAK_PATH;
 
 /**

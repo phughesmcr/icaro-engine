@@ -81,8 +81,8 @@ let opened = false;
 // The base pak, built from this checkout's base/ into the session's folder, so
 // base: "icaro" needs no task run first and shows the sources as they are
 async function build_base(dir: string): Promise<string> {
-  const { Base_Build, Base_Progs } = await import("../base/build.js");
-  const { Base_ReadSources } = await import("../base/sources.js");
+  const { Base_Build, Base_Progs } = await import("../../base/gen/build.js");
+  const { Base_ReadSources } = await import("../../base/gen/sources.js");
   const sources = Base_ReadSources(fileURLToPath(new URL("base", ROOT)));
   await Deno.mkdir(dir + "/id1");
   const pak = dir + "/id1/pak0.pak";

@@ -4,8 +4,8 @@
 
 import { fileURLToPath } from "node:url";
 import { GD_PAK_PATH, GD_PAK_SEQUENCE } from "../../server/game_data.ts";
-import { Base_Build, Base_Progs } from "../../tools/base/build.js";
-import { Base_ReadSources } from "../../tools/base/sources.js";
+import { Base_Build, Base_Progs } from "../../base/gen/build.js";
+import { Base_ReadSources } from "../../base/gen/sources.js";
 
 /**
  * Icaro's base pak, built from base/ in memory, so it needs no data folder and

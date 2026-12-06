@@ -52,7 +52,7 @@ Start on `icaro`. A game can live in one of two places:
    game apart from the engine, and it runs in the browser, on the desktop and
    on the servers, and the web build can ship it (see "Ship it").
 2. **Replacing the base itself** (`base/`): what the web build deploys today.
-   But `base/` is text sources that generators in `tools/base/` turn into the
+   But `base/` is text sources that generators in `base/gen/` turn into the
    pak (bitmaps as text grids, maps and sounds as small descriptions), it has a
    2 MiB budget, and the engine's tests rely on what it holds
    ([docs/base-content.md](docs/base-content.md)). Suited to a small game made
