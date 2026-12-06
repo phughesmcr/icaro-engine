@@ -46,6 +46,13 @@ client is `src/app/headless_host.ts`, and the server's, the tools' and the
 desktop app's tests are in `server/tests/`, `tools/tests/` and `desktop/tests/`
 (#669). Phase 9's rows name the files where they were when each step was built.
 
+Inside `src/`, `core/` has folders for `model/`, `net/` and `progs/` beside
+`client/` and `server/`; drawing, fog and sound, which the dedicated server never
+loads, are in `core/client/`, and the agent code is in `games/quake/agent/`
+(#675). The LibreQuake release that `gamedata/fetch_data.js` reads is in
+`platform/`, so the script loads no browser module (#676). The storage, user
+data, hidden-tab and URL-config ports each have a file in `platform/` (#677).
+
 ## Target, 2026-12
 
 Layers, with imports pointing downward only:
