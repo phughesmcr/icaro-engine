@@ -1,0 +1,1 @@
+- `architecture-plan.md`, Status: lightmap blocks are 256 by 256 luxels, not 128 by 128 (`BLOCK_WIDTH` in `gl_lightmap.ts`), so a map holds about a quarter as many blocks (`lq_e1m1` 37 to 9, `lq_e2m3` 48 to 12). Larger lightmap blocks are no longer a left-over.

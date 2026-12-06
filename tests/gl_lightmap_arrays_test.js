@@ -45,8 +45,12 @@ function bigWorld(count) {
       plane: { normal: new Float32Array([0, 0, 1]) },
       texinfo,
       texturemins: [0, 0],
-      // a 126x126 lightmap: no room for a second one in the block
-      extents: new Int16Array([2000, 2000]),
+      // a lightmap of the block's size less 5 luxels: no room for a second
+      // one in the block (real extents stop at 2000, 126 luxels)
+      extents: new Int16Array([
+        (gl_lightmap.BLOCK_WIDTH - 6) * 16,
+        (gl_lightmap.BLOCK_WIDTH - 6) * 16,
+      ]),
       styles: new Uint8Array([255, 255, 255, 255]),
       cached_dlight: false,
       dlightframe: -1,
