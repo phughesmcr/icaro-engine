@@ -1,3 +1,4 @@
+import { scr_state } from "../src/core/client/scr_state.ts";
 import { assertEqual } from "./support/assert.js";
 import { key_state } from "../src/core/key_state.ts"; // The web multiplayer menus and the page's ?server= link: the lobby address
 // is checked before it reaches the command buffer, it is kept in the page
@@ -480,6 +481,23 @@ Deno.test("Start Game refuses an invalid ?server= without sending a request", as
         "still on Start Game",
       );
     } finally {
+      key_state.key_dest = keys.key_game;
+    }
+  });
+});
+
+Deno.test("a refused Start Game takes the loading plaque down", async () => {
+  await withGlobals(startGameGlobals(), async () => {
+    try {
+      initMenu();
+      menu.M_Keydown(keys.K_ENTER);
+      // SCR_BeginLoadingPlaque sets this only in a running game
+      scr_state.scr_disabled_for_loading = true;
+      createCalls[0].d.reject(new Error("This lobby can't start rooms."));
+      await settle();
+      assertEqual(scr_state.scr_disabled_for_loading, false, "plaque down");
+    } finally {
+      scr_state.scr_disabled_for_loading = false;
       key_state.key_dest = keys.key_game;
     }
   });
