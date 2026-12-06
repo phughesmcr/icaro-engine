@@ -9,7 +9,6 @@
 // Needs a certificate for the room's WebTransport listener (any self-signed
 // one): -cert/-key, default server/cert.pem and server/key.pem.
 
-await import("../../src/render/gl_rsurf.ts"); // the renderer's module graph, in its safe order (as the tests do)
 const client = await import("../../src/platform/browser/net_websocket.ts");
 // registers the net port's hooks, newQSocket among them
 await import("../../src/core/net_main.ts");

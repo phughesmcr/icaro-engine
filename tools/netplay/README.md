@@ -230,7 +230,8 @@ too high and too low respectively.
 
 Results also give `room` per run (`seconds`, `ticks`, `cpuMs`, `tickMeanMs`,
 `tickP95Ms`, `tickMaxMs`: the whole process's CPU time over the window, and the
-wall time inside the server frame), and per client:
+wall time inside the server frame; `room_preload.ts` also reports `tickP99Ms` and
+the room's memory, for `tools/room/room_bench.js`), and per client:
 
 | field    | what                                                                                                                                                  |
 | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
