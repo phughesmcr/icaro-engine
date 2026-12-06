@@ -10,18 +10,18 @@ import {
   IT_QUAD,
   IT_SUIT,
 } from "./quakedef.ts";
+import { M_Init, M_LoadPics, M_Menu_Main_f } from "./menu.ts";
 import {
   M_AgentState,
-  M_ConnectionError,
   M_Draw,
-  M_Init,
   M_Keydown,
   M_KeyRepeats,
-  M_LoadPics,
-  M_Menu_Main_f,
-  M_ShouldReturnOnError,
   M_ToggleMenu_f,
-} from "./menu.ts";
+} from "../shared/menu_dispatch.ts";
+import {
+  M_ConnectionError,
+  M_ShouldReturnOnError,
+} from "../shared/menu_join.ts";
 import {
   Sbar_Changed,
   Sbar_FinaleOverlay,

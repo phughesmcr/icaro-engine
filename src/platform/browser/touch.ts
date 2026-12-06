@@ -1171,7 +1171,7 @@ function Touch_HideKeyboard() {
 // A tap (released without dragging) selects the menu item under the finger.
 // Dragging sends arrow keys, one per MENU_DRAG_STEP pixels along the first
 // axis moved: up/down moves the cursor, left/right adjusts sliders and
-// options. menu.ts only takes taps, so drags go through Key_Event.
+// options. The menus only take taps, so drags go through Key_Event.
 
 function findTouch(list: TouchList, id: number): Touch | null {
   for (let i = 0; i < list.length; i++) {

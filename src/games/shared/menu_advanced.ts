@@ -35,10 +35,11 @@ import {
   m_advpage,
   M_Row,
   M_Screen,
-  menu_calls,
   menu_state,
   setKeyDest,
 } from "./menu_state.ts";
+import { M_UpdateHover } from "./menu_dispatch.ts";
+import { menu_game } from "./menu_game.ts";
 import {
   M_DrawCharacter,
   M_DrawEllipsisBar,
@@ -61,8 +62,8 @@ import {
 // archived ones are saved with the config. Long pages scroll like the Keys
 // menu, with "more" rows that a tap pages.
 
-export const ADV_TOP = 48;
-export const ADV_VIEWSIZE = 17; // rows 48 to 183; the "more" row below is at 184
+const ADV_TOP = 48;
+const ADV_VIEWSIZE = 17; // rows 48 to 183; the "more" row below is at 184
 const ADV_LABEL_RIGHT = 136; // labels are right-aligned to here
 const ADV_CURSOR_X = 144;
 const ADV_VALUE_X = 156; // up to 6 characters, clear of the slider at 212
@@ -85,10 +86,10 @@ const adv_vars: (cvar_t | null)[] = new Array(ADV_MAX).fill(null);
 // The value each row's text was made for, so the text is made only on a change
 const adv_shown_value = new Float64Array(ADV_MAX);
 const adv_shown_text: string[] = new Array(ADV_MAX).fill("");
-export let adv_count = 0;
+let adv_count = 0;
 let adv_page = 0;
 let adv_cursor = 0;
-export let adv_scroll = 0;
+let adv_scroll = 0;
 
 // Connected to an online server: not this browser's server, nor a demo
 function M_Advanced_Remote() {
@@ -132,9 +133,9 @@ export function M_Menu_Advanced_f() {
 // labels reach x 16, where the plaque is drawn
 function M_Advanced_DrawHeader(title: string, plaque: boolean) {
   if (plaque === true) {
-    M_DrawTransPic(16, 4, qc_services.Draw_CachePic("gfx/qplaque.lmp"));
+    M_DrawTransPic(16, 4, qc_services.Draw_CachePic(menu_game.pics.plaque));
   }
-  const p = qc_services.Draw_CachePic("gfx/p_option.lmp");
+  const p = qc_services.Draw_CachePic(menu_game.pics.options);
   M_DrawPic((320 - (p ? p.width : 0)) / 2, 4, p);
   M_PrintWhite((320 - title.length * 8) >> 1, 32, title);
 }
@@ -159,7 +160,7 @@ function M_Advanced_Key(key: number) {
 
   switch (key) {
     case K_ESCAPE:
-      menu_calls.M_Menu_Options_f();
+      menu_game.M_Menu_Options_f();
       break;
     case K_ENTER:
     case K_RIGHTARROW:
@@ -220,17 +221,35 @@ function M_AdvPage_AutoScroll() {
 }
 
 // Scroll by rows, keeping the cursor on screen (as M_Keys_Scroll)
-export function M_AdvPage_Scroll(rows: number) {
+function M_AdvPage_Scroll(rows: number) {
   adv_scroll = Math.min(
     Math.max(adv_scroll + rows, 0),
     Math.max(adv_count - ADV_VIEWSIZE, 0),
   );
-  menu_calls.M_UpdateHover();
+  M_UpdateHover();
   if (adv_cursor < adv_scroll) {
     adv_cursor = adv_scroll;
   } else if (adv_cursor >= adv_scroll + ADV_VIEWSIZE) {
     adv_cursor = adv_scroll + ADV_VIEWSIZE - 1;
   }
+}
+
+// The "more" rows page the list, as in the keys menu
+function M_AdvPage_ClickScroll(_vx: number, vy: number) {
+  if (vy >= ADV_TOP - 8 && vy < ADV_TOP && adv_scroll > 0) {
+    M_AdvPage_Scroll(-ADV_VIEWSIZE);
+    return true;
+  }
+
+  const bottom = ADV_TOP + ADV_VIEWSIZE * 8;
+  if (
+    vy >= bottom && vy < bottom + 8 && adv_scroll + ADV_VIEWSIZE < adv_count
+  ) {
+    M_AdvPage_Scroll(ADV_VIEWSIZE);
+    return true;
+  }
+
+  return false;
 }
 
 function M_AdvPage_Draw() {
@@ -415,6 +434,7 @@ export const advancedScreen = M_Screen({
 export const advPageScreen = M_Screen({
   draw: M_AdvPage_Draw,
   key: M_AdvPage_Key,
+  clickScroll: M_AdvPage_ClickScroll,
   rowAt: (vy, slack) => {
     const row = M_RowAt(
       vy,

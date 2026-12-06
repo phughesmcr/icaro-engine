@@ -7,7 +7,7 @@
 // This module imports only a type, so menu.ts, sbar.ts and tests can import
 // it without changing which modules load, or in which order. Until a client
 // is created every draw and sound member is a no-op, as a host with no screen
-// needs, and the lobby is null (menu.ts then says multiplayer is unavailable).
+// needs, and the lobby is null (menu_join.ts then says multiplayer is unavailable).
 
 import type { ClientServices } from "../../core/game_module.ts";
 

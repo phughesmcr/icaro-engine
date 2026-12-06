@@ -1673,13 +1673,13 @@ function CL_UpdateTEnts() {
   if (te !== null) te.update();
 }
 
-/** Web-only menu.ts M_ShouldReturnOnError */
+/** Web-only menu_join.ts M_ShouldReturnOnError */
 function M_ShouldReturnOnError() {
   const client = game_client_state.client;
   return client !== null && client.shouldReturnOnError();
 }
 
-/** Web-only menu.ts M_ConnectionError */
+/** Web-only menu_join.ts M_ConnectionError */
 function M_ConnectionError(reason: string): void {
   const client = game_client_state.client;
   if (client !== null) client.connectionError(reason);

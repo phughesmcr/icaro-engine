@@ -5,7 +5,7 @@
 // still reads against the reference.
 //
 // It also holds scr_viewsize (screen.h extern), which view.ts, sbar.ts and
-// menu.ts read as well as gl_screen.ts.
+// the menus read as well as gl_screen.ts.
 //
 // This module imports only trust.ts, which imports nothing, so gl_screen.ts, menu.ts and the other client
 // modules (which import each other) can all import it without joining that
