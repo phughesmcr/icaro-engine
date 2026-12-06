@@ -74,12 +74,12 @@ Deno.test("client build: allowlist takes the client and nothing else", () => {
   }
   for (
     const path of [
-      "server/lobby_server.ts",
+      "lobby/lobby_server.ts",
       "server/cert.pem",
       "tests/client_build_test.js",
       "docs/README.md",
       "base/gen/launcher_art.js",
-      "cloudflare/lobby/wrangler.jsonc",
+      "lobby/worker/wrangler.jsonc",
       "deno.json",
       "package.json",
       "vite.config.ts",

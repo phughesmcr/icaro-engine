@@ -4,7 +4,7 @@
 // listener on 127.0.0.1. lobby_server.ts starts it with -wsport.
 
 import { Sys_Printf } from "../src/platform/sys.ts";
-import { WS_ClientAddress } from "./client_address.ts";
+import { WS_ClientAddress } from "../server/client_address.ts";
 import {
   WS_CHANNEL_UNRELIABLE,
   WT_BuildHandshakeReplyFrame,
@@ -22,8 +22,8 @@ import {
   LOBBY_SIGNAL,
 } from "./lobby_protocol.ts";
 import type { LobbyFrame } from "./lobby_rtc.ts";
-import { RoomManager_GetRoom } from "./room_process_manager.ts";
-import { createSessionSlots } from "./session_slots.ts";
+import { RoomManager_GetRoom } from "../server/room_process_manager.ts";
+import { createSessionSlots } from "../server/session_slots.ts";
 import {
   handleLobbyRequest,
   LIMITS,

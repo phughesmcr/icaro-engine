@@ -1,6 +1,6 @@
 // Cloudflare Turnstile checks for lobby room creation, shared by the Deno
-// lobby (server/lobby_server.ts) and the Cloudflare lobby Worker
-// (cloudflare/lobby/). New module, with no C counterpart.
+// lobby (lobby/lobby_server.ts) and the Cloudflare lobby Worker
+// (lobby/worker/). New module, with no C counterpart.
 //
 // A lobby with a sitekey answers a room request that carries no token with
 // LOBBY_VERIFY { sitekey, action }; the client shows the widget

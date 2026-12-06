@@ -1,16 +1,16 @@
-// The lobby Worker's gate (cloudflare/lobby/src/gate.js): path, upgrade,
+// The lobby Worker's gate (lobby/worker/src/gate.js): path, upgrade,
 // Origin and the per-IP connection limit, and the TURN minting limit in
 // lobby_core.js. The rate-limit bindings are fakes with the binding's
 // limit({ key }) -> { success } shape.
 
-import { assertEqual } from "./support/assert.js";
+import { assertEqual } from "../../tests/support/assert.js";
 import {
   Lobby_Gate,
   Lobby_OriginAllowed,
   Lobby_ParseOrigins,
   Lobby_RateLimitOk,
-} from "../cloudflare/lobby/src/gate.js";
-import { LobbyCore } from "../cloudflare/lobby/src/lobby_core.js";
+} from "../worker/src/gate.js";
+import { LobbyCore } from "../worker/src/lobby_core.js";
 
 // A rate-limit binding that allows `limit` calls per key
 function fakeLimiter(limit) {

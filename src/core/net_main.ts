@@ -1121,7 +1121,7 @@ function _NET_IsVerifyError(e: unknown): e is net_verify_error_t {
 }
 
 // A lobby that checks room creation answers a first request with
-// LOBBY_VERIFY (server/turnstile.ts): show the widget, then ask once more
+// LOBBY_VERIFY (lobby/turnstile.ts): show the widget, then ask once more
 // with its token.
 export async function NET_CreateRoom(
   serverUrl: string,
@@ -1245,7 +1245,7 @@ export function NET_CanHostInBrowser(): boolean {
  * Whether Start Game's Host on starts at "This browser", from its inputs:
  * whether this browser can host, and the page's ?server= (null when absent)
  * and whether the page is local (WS_PageIsLocal). Off localhost with no
- * ?server=, the lobby is the Cloudflare one (cloudflare/lobby/), which can't
+ * ?server=, the lobby is the Cloudflare one (lobby/worker/), which can't
  * start rooms on a server, so "Lobby server" would fail there. An empty
  * ?server= counts as absent, as in NET_LobbyServer.
  */

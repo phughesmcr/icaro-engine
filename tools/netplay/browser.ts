@@ -54,14 +54,14 @@ const MIN_SERVER_TIME_SHARE = 0.9;
 // THE LOBBY (Deno)
 
 /**
- * The lobby's WebSocket request handler (server/lobby_websocket.ts) on
+ * The lobby's WebSocket request handler (lobby/lobby_websocket.ts) on
  * 127.0.0.1 only: lobby_server.ts's main also listens for WebTransport on
  * every address. Exits when stdin closes.
  */
 async function serveLobby(port: number) {
-  const { rtcLobby } = await import("../../server/lobby_requests.ts");
+  const { rtcLobby } = await import("../../lobby/lobby_requests.ts");
   const { handleLobbyHttpRequest } = await import(
-    "../../server/lobby_websocket.ts"
+    "../../lobby/lobby_websocket.ts"
   );
   // Nothing may leave this machine: not the default public STUN server
   rtcLobby.iceServers = () => [{ urls: ["stun:127.0.0.1:9"] }];

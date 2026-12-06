@@ -148,7 +148,7 @@ Deno.test("the lobby server and the fetch-data graph import no three module", ()
   const result = analyse();
   for (
     const entry of [
-      "server/lobby_server.ts",
+      "lobby/lobby_server.ts",
       "src/platform/browser/librequake.ts",
     ]
   ) {

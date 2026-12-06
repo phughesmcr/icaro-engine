@@ -1,5 +1,5 @@
 // Client address behind a proxy (no C counterpart)
-// Shared by the WebSocket listeners in lobby_server.ts and
+// Shared by the WebSocket listeners in lobby/lobby_server.ts and
 // net_websocket_server.ts.
 
 const IP_TEXT = /^[0-9A-Fa-f:.]{2,45}$/;

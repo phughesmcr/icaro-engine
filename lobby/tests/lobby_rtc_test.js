@@ -1,8 +1,8 @@
-// Tests for the browser-hosted room lobby (server/lobby_rtc.ts): hosting,
+// Tests for the browser-hosted room lobby (lobby/lobby_rtc.ts): hosting,
 // listing, joining, the signal relay and who may use it, limits, pruning,
 // and restoring sessions after a Durable Object hibernates.
 
-import { assert, assertEqual } from "./support/assert.js";
+import { assert, assertEqual } from "../../tests/support/assert.js";
 import {
   Lobby_FilterIceServers,
   LOBBY_TIMED_OUT,
@@ -11,7 +11,7 @@ import {
   RTC_LOBBY_LIMITS,
   RTC_ROOM_CODE_PATTERN,
   RtcLobby,
-} from "../server/lobby_rtc.ts";
+} from "../lobby_rtc.ts";
 import {
   Lobby_DecodeFrame,
   Lobby_EncodeFrame,
@@ -29,7 +29,7 @@ import {
   LOBBY_SIGNAL,
   LOBBY_SIGNAL_RELAY,
   LOBBY_VERIFY,
-} from "../server/lobby_protocol.ts";
+} from "../lobby_protocol.ts";
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -118,7 +118,7 @@ Deno.test("LOBBY_HOST registers a private room by default and replies with its r
 
   // A bad map is refused before anything is registered
   lobby.open("h2", "10.0.0.2", 0);
-  const bad = await lobby.handle("h2", LOBBY_HOST, json({ map: "../x" }), 0);
+  const bad = await lobby.handle("h2", LOBBY_HOST, json({ map: "../../x" }), 0);
   assertEqual(body(bad[0]), "Invalid map name", "bad map");
   assertEqual(lobby.isLongLived("h2"), false, "not a host");
 });

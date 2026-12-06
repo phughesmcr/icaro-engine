@@ -97,7 +97,7 @@ const WS_HARD_BUFFERED = 1024 * 1024;
 const WS_DEFAULT_LOCAL_LOBBY = "ws://127.0.0.1:4433";
 const WS_DEFAULT_LOBBY_PATH = "/mp";
 
-// Lobby message types (must match server/lobby_server.ts)
+// Lobby message types (must match lobby/lobby_server.ts)
 const LOBBY_LIST = 0x01;
 const LOBBY_JOIN = 0x02;
 const LOBBY_CREATE = 0x03;
@@ -459,7 +459,7 @@ export async function WS_QueryRooms(serverUrl: string): Promise<unknown[]> {
 
   try {
     // Ask for rooms hosted in browsers too when this browser can join them
-    // (server/lobby_rtc.ts Lobby_WantsRtcRooms)
+    // (lobby/lobby_rtc.ts Lobby_WantsRtcRooms)
     const request = typeof RTCPeerConnection !== "undefined" ?
       new TextEncoder().encode('{"rtc":true}') :
       new Uint8Array(0);

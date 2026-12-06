@@ -282,17 +282,17 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
   ([DO WebSockets](https://developers.cloudflare.com/durable-objects/best-practices/websockets/)).
   Hibernation works on the Free plan with SQLite-backed classes [docs].
 - **Shared state machine:** the lobby's logic goes in a plain module that both
-  the DO and `server/lobby_server.ts` import. The module handles room records,
+  the DO and `lobby/lobby_server.ts` import. The module handles room records,
   the room-code rules, `parseCreateConfig`, rate limits and the signal relay.
-  (As built, that module is `server/lobby_rtc.ts`, with the frames, rate
-  limiter, name filter and creation admission in `server/lobby_protocol.ts`;
-  `parseCreateConfig`, for Deno rooms, is in `server/lobby_requests.ts`, and
+  (As built, that module is `lobby/lobby_rtc.ts`, with the frames, rate
+  limiter, name filter and creation admission in `lobby/lobby_protocol.ts`;
+  `parseCreateConfig`, for Deno rooms, is in `lobby/lobby_requests.ts`, and
   the room checks both lobbies use are in `server/room_config.ts`.) `deno task test` has no network, so pure
   functions are the only way this gets tested in CI. The self-hosted lobby gains
   the same signalling for local development.
 - **Protocol:** it keeps the existing `[type u8][len u16le][payload]` frames and
   `LOBBY_LIST`, `LOBBY_JOIN`, `LOBBY_CREATE` (for Deno rooms) and
-  `LOBBY_ROOMS`/`LOBBY_ERROR` [code: `server/lobby_protocol.ts`], and adds:
+  `LOBBY_ROOMS`/`LOBBY_ERROR` [code: `lobby/lobby_protocol.ts`], and adds:
   - `LOBBY_HOST`: the host registers a room and keeps its socket open. The room
     disappears when that socket closes (`webSocketClose`), or when its last
     heartbeat is more than 90 s old. `webSocketClose` doesn't always fire when a
@@ -306,7 +306,7 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
   - `LOBBY_RENEW`: a connected joiner asks for fresh ICE servers.
   - `LOBBY_HEARTBEAT` from the host, carrying the player count, every 30 s.
 
-  As built (`server/lobby_protocol.ts`): `LOBBY_HOST` is 0x04, `LOBBY_SIGNAL` 0x05
+  As built (`lobby/lobby_protocol.ts`): `LOBBY_HOST` is 0x04, `LOBBY_SIGNAL` 0x05
   `LOBBY_HEARTBEAT` 0x06 and `LOBBY_RENEW` 0x07; the lobby replies with
   `LOBBY_ICE` (0x84) after
   `LOBBY_ROOMS`, and relays signals as `LOBBY_SIGNAL_RELAY` (0x85,
@@ -326,7 +326,7 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
   joiner that asks (see "TURN credentials and ICE restart").
   The Cloudflare lobby also refuses other sites' pages and upgrades with no
   `Origin` (#297), and caps connections and TURN credentials per IP
-  (`cloudflare/lobby/README.md`, "Abuse limits"). Both lobbies cap each IP's
+  (`lobby/worker/README.md`, "Abuse limits"). Both lobbies cap each IP's
   sockets, rooms and joins (an IPv6 /64 counting as one IP, and 2 pending joins
   per room), refuse a public room whose name holds a link or a
   blocked word, and refuse to host for an IP in `BLOCKED_HOSTS` (same README,
@@ -374,7 +374,7 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
   - Credentials last 1 hour at most; `TURN_TTL_SECONDS` can shorten that, not
     lengthen it (the deployed Worker sets 10 minutes). Cloudflare drops a relay soon after its credentials expire [docs].
   - The Cloudflare lobby stops minting them once the account's relayed bytes
-    reach a cap, or can't be read (`cloudflare/lobby/README.md`, "Spending
+    reach a cap, or can't be read (`lobby/worker/README.md`, "Spending
     cutoff").
   - A joiner's `LOBBY_ROOMS` carries `iceTtl` (seconds) when the lobby has TURN.
     Halfway through it, the joiner opens a socket, sends `LOBBY_RENEW` with the

@@ -38,14 +38,14 @@ import {
   RoomManager_HasRoom,
   RoomManager_ListRooms,
   RoomManager_SanitizeGameOptions,
-} from "./room_process_manager.ts";
+} from "../server/room_process_manager.ts";
 import {
   Room_ClampMaxPlayers,
   Room_SanitizeHostName,
   Room_SanitizeMapName,
-} from "./room_config.ts";
-import type { GameOptions } from "./room_config.ts";
-import { createSessionSlots } from "./session_slots.ts";
+} from "../server/room_config.ts";
+import type { GameOptions } from "../server/room_config.ts";
+import { createSessionSlots } from "../server/session_slots.ts";
 
 /** A lobby request or reply: its type and payload. */
 export interface LobbyMessage {
@@ -59,7 +59,7 @@ export interface CreateConfig {
   maxPlayers?: number;
   hostName: string;
   gameOptions?: GameOptions;
-  /** Turnstile token (server/turnstile.ts); not part of the room's config */
+  /** Turnstile token (lobby/turnstile.ts); not part of the room's config */
   turnstile?: string;
 }
 
@@ -133,7 +133,7 @@ function createCapsDenied(ip: string, now: number): string | null {
   return null;
 }
 
-// Turnstile check on room creation (server/turnstile.ts). Off (null) unless
+// Turnstile check on room creation (lobby/turnstile.ts). Off (null) unless
 // lobby_server.ts main() finds TURNSTILE_SITEKEY; tests set it with
 // Lobby_SetTurnstile.
 export let turnstileConfig: TurnstileConfig | null = null;
@@ -183,7 +183,7 @@ export function parseCreateConfig(data: Uint8Array): CreateConfig {
   // Game Options menu rows: whitelisted and clamped; absent when not sent
   const gameOptions = RoomManager_SanitizeGameOptions(config.options);
   if (gameOptions !== undefined) parsed.gameOptions = gameOptions;
-  // Turnstile token (server/turnstile.ts); not part of the room's config
+  // Turnstile token (lobby/turnstile.ts); not part of the room's config
   if (typeof config.turnstile === "string") parsed.turnstile = config.turnstile;
   return parsed;
 }

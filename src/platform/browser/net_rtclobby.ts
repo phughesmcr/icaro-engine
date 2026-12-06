@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 // Web addition: the client side of the lobby for rooms hosted in browsers
-// (docs/design/browser-hosted-rooms.md). The lobby is server/lobby_rtc.ts, served by
-// the Deno lobby's WebSocket listener and by cloudflare/lobby/.
+// (docs/design/browser-hosted-rooms.md). The lobby is lobby/lobby_rtc.ts, served by
+// the Deno lobby's WebSocket listener and by lobby/worker/.
 //
 // It is the WebRTC driver's signaller (src/net_webrtc.ts):
 //   - joining: `connect rtc:<CODE>` asks join( code ), which opens a lobby
@@ -35,7 +35,7 @@ const Con_DPrintf = (...args: Parameters<NetPort["conDPrintf"]>) =>
   net_port.conDPrintf(...args);
 const Cvar_Set = (name: string, val: string) => net_port.cvarSet(name, val);
 
-/** The lobby's record of a room (server/lobby_rtc.ts); id is its code */
+/** The lobby's record of a room (lobby/lobby_rtc.ts); id is its code */
 export interface rtclobby_room_t {
   readonly [key: string]: unknown;
   id: string;
@@ -73,7 +73,7 @@ type rtclobby_token_source_t = (
   action: string,
 ) => Promise<string>;
 
-// Frame types, as in server/lobby_rtc.ts
+// Frame types, as in lobby/lobby_rtc.ts
 const LOBBY_JOIN = 0x02;
 const LOBBY_HOST = 0x04;
 const LOBBY_SIGNAL = 0x05;
@@ -86,10 +86,10 @@ const LOBBY_ICE = 0x84;
 const LOBBY_SIGNAL_RELAY = 0x85;
 const LOBBY_VERIFY = 0x86;
 
-// A browser-hosted room's code (server/lobby_rtc.ts RTC_ROOM_CODE_PATTERN)
+// A browser-hosted room's code (lobby/lobby_rtc.ts RTC_ROOM_CODE_PATTERN)
 export const RTCLOBBY_ROOM_CODE = /^[A-HJ-NP-Z2-9]{8}$/;
 
-// How the lobby's LOBBY_ERROR for a missing room begins (server/lobby_rtc.ts
+// How the lobby's LOBBY_ERROR for a missing room begins (lobby/lobby_rtc.ts
 // _join and _signal): the room's host has left, so a reconnect to it gives up
 // (net_webrtc.ts). tests/net_rtclobby_test.js checks it against the lobby.
 export const RTCLOBBY_ROOM_GONE = "Room not found";
@@ -332,7 +332,7 @@ function _RTCLobby_Request(
 
 /**
  * A LOBBY_ICE after the request settled: a host's fresh ICE servers, sent
- * before its TURN credentials expire (server/lobby_rtc.ts _refreshIce). The
+ * before its TURN credentials expire (lobby/lobby_rtc.ts _refreshIce). The
  * signaller's iceServers() hands them to joiners' connections from now on,
  * and to an open connection at its next ICE restart. True if the
  * frame was a LOBBY_ICE (an empty or malformed one keeps the old servers).
@@ -588,7 +588,7 @@ export async function RTCLobby_HostRoom(
 }
 
 /**
- * Send LOBBY_HOST. A lobby that checks room creation (server/turnstile.ts)
+ * Send LOBBY_HOST. A lobby that checks room creation (lobby/turnstile.ts)
  * answers the first request with LOBBY_VERIFY: show the widget, then ask once
  * more with its token, as NET_CreateRoom does for lobby rooms. token is the
  * HostRoom's, to notice a cancel while the widget is up.

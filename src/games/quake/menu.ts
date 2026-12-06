@@ -300,7 +300,7 @@ function M_ValidRooms(reply: unknown): MenuRoom[] {
     if (room === null || typeof room !== "object") continue;
     if (typeof room.id !== "string" || typeof room.map !== "string") continue;
     if (room.transport === "rtc") {
-      // A room hosted in a browser (server/lobby_rtc.ts) counts
+      // A room hosted in a browser (lobby/lobby_rtc.ts) counts
       // "players" and names its "hostName"
       if (
         Number.isFinite(room.players) === false ||
@@ -1655,7 +1655,7 @@ function M_LanConfig_JoinSelected() {
 }
 
 // Web addition: lobby rooms have 6-character codes and rooms hosted in
-// browsers 8 (server/lobby_rtc.ts)
+// browsers 8 (lobby/lobby_rtc.ts)
 function M_LanConfig_JoinCode() {
   if (slist_code.length !== 6 && slist_code.length !== 8) {
     qc_services.S_LocalSound("misc/menu2.wav");
@@ -2093,7 +2093,7 @@ function M_CreateRoomFailed(reason: string) {
   // No map is coming to take the plaque down, and it hides the menu
   SCR_EndLoadingPlaque();
   // A lobby that only lists rooms hosted in browsers refuses with this
-  // (cloudflare/lobby/src/lobby_core.js): choose the way that works there
+  // (lobby/worker/src/lobby_core.js): choose the way that works there
   if (reason.includes("can't start rooms") && M_CanHostInBrowser()) {
     m_host_in_browser = true;
     // Lobby server rooms are listed, as the Listed row said

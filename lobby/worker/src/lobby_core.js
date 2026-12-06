@@ -1,6 +1,6 @@
 // The lobby Durable Object's logic, without the Workers-only parts
 // (worker.js holds those), so Deno tests can drive it with a fake ctx.
-// The room table and the signal relay are server/lobby_rtc.ts, which the
+// The room table and the signal relay are lobby/lobby_rtc.ts, which the
 // Deno lobby shares. Design: docs/design/browser-hosted-rooms.md, "Signalling and
 // the lobby".
 //
@@ -13,13 +13,13 @@
 //
 // This lobby only knows rooms hosted in browsers. LOBBY_CREATE is refused,
 // since nothing here can start a Deno room. With TURNSTILE_SITEKEY set, a
-// LOBBY_HOST needs a Turnstile token (server/turnstile.ts).
+// LOBBY_HOST needs a Turnstile token (lobby/turnstile.ts).
 
 import {
   LOBBY_TIMED_OUT,
   Lobby_WantsRtcRooms,
   RtcLobby,
-} from "../../../server/lobby_rtc.ts";
+} from "../../lobby_rtc.ts";
 import {
   LOBBY_CREATE,
   Lobby_DecodeFrame,
@@ -30,13 +30,10 @@ import {
   LOBBY_JOIN,
   LOBBY_LIST,
   LOBBY_ROOMS,
-} from "../../../server/lobby_protocol.ts";
+} from "../../lobby_protocol.ts";
 import { Lobby_RateLimitOk } from "./gate.js";
 import { TurnBudget } from "./turn_budget.js";
-import {
-  Turnstile_Check,
-  Turnstile_ConfigFrom,
-} from "../../../server/turnstile.ts";
+import { Turnstile_Check, Turnstile_ConfigFrom } from "../../turnstile.ts";
 
 export const ALARM_INTERVAL_MS = 30 * 1000;
 

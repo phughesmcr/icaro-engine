@@ -64,7 +64,7 @@ let useTls = false;
 let certFile = "cert.pem";
 let keyFile = "key.pem";
 // Trust ?ip=: set for lobby-spawned rooms, whose WebSocket clients all
-// arrive through the lobby's proxy (lobby_server.ts), and with -trustproxy.
+// arrive through the lobby's proxy (lobby/lobby_server.ts), and with -trustproxy.
 // Only from loopback peers unless trustAnyPeer is set.
 let trustQueryIp = false;
 // Trust the forwarded address from any peer (a room's -trustproxy): for a

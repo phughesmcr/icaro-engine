@@ -48,7 +48,7 @@ hostname (Cloudflare's
 "Interaction with Routes"). So `/static/librequake/*` reaches this Worker, and
 every other path still reaches the client Worker (`../client/`), whose static
 assets never hold `static/librequake/` (`build.js` denies it). The lobby's
-`/mp/lobby*` route (`../lobby/`) works the same way.
+`/mp/lobby*` route (`../../lobby/worker/`) works the same way.
 
 ## Deploy
 

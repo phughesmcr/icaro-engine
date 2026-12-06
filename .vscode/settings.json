@@ -3,7 +3,7 @@
 	"deno.lint": true,
 	// The Worker entry imports cloudflare:workers, which Deno can't resolve
 	// (tests run src/lobby_core.js instead).
-	"deno.disablePaths": ["cloudflare/lobby/src/worker.js"],
+	"deno.disablePaths": ["lobby/worker/src/worker.js"],
 	"editor.insertSpaces": true,
 	"editor.tabSize": 2,
 	"editor.detectIndentation": true,
