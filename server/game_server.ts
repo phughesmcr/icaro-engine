@@ -2,7 +2,7 @@
 // Uses the existing JavaScript game modules from src/
 //
 // Local dev:  deno task game   (from the repository root; see server/README.md)
-// Rooms are normally spawned by lobby_server.ts via room_process_manager.ts,
+// Rooms are normally spawned by lobby/lobby_server.ts via room_process_manager.ts,
 // which passes scoped --allow-net/--allow-read flags.
 
 import { isIP } from "node:net";

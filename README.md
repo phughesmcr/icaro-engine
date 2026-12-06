@@ -59,9 +59,11 @@ with HTTP Range, so large paks load lazily. Pick content with `?base=`
   `src/app/main.ts` is the page's entry.
 - `web/`: what the site serves as it is, and Vite's root: `index.html`,
   `sw.js`, `manifest.webmanifest`, and `static/` (icons, vendored libraries).
-- `server/`: the lobby, room server and headless host
-  ([server/README.md](server/README.md)).
-- `cloudflare/`: the client, lobby and LibreQuake Workers.
+- `server/`: the room server and headless host
+  ([server/README.md](server/README.md), which covers the lobby too).
+- `lobby/`: the lobby server, and the lobby for browser-hosted rooms as a
+  Cloudflare Worker ([lobby/worker/README.md](lobby/worker/README.md)).
+- `cloudflare/`: the client and LibreQuake Workers.
 - `desktop/`: the Electron app (`deno task desktop`).
 - `base/`: Icaro's own base content and QuakeC, the generators that build it
   (`base/gen/`) and their tests (`base/tests/`).

@@ -2,7 +2,7 @@
 
 A Cloudflare Worker with static assets that serves the browser client at
 `https://quake.anglezarke.games`. The lobby for rooms hosted in browsers is a
-separate Worker (`../lobby/`), routed at `/mp/lobby` on the same hostname, so
+separate Worker (`../../lobby/worker/`), routed at `/mp/lobby` on the same hostname, so
 the page's default lobby (`wss://<host>/mp/lobby`) needs no `?server=`. Nothing
 here depends on a home machine.
 
@@ -179,7 +179,7 @@ path. Cloudflare can't create it while the hostname has another record, such as
 the CNAME a Cloudflare Tunnel adds. To move `quake.anglezarke.games` off a
 tunnel:
 
-1. Deploy the lobby with its route first (`../lobby/README.md`) and store its
+1. Deploy the lobby with its route first (`../../lobby/worker/README.md`) and store its
    secrets (Turnstile, TURN). The route takes `/mp/lobby` from the tunnel at
    once.
 2. In the dashboard (DNS, Records for `anglezarke.games`), delete the
@@ -266,7 +266,7 @@ navigation to `/index.html` while offline would use it.
   with Workers Scripts edit (and Zone, Workers Routes and DNS edit for the first
   deploy's Custom Domain) and a `CLOUDFLARE_ACCOUNT_ID` secret. Never commit
   either.
-- The optional WAF rate-limiting rule on `/mp/lobby` (`../lobby/README.md`,
+- The optional WAF rate-limiting rule on `/mp/lobby` (`../../lobby/worker/README.md`,
   "Abuse limits"); the lobby's own limits are in its code and config.
 
 ## Dashboard settings

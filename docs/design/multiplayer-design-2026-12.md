@@ -66,14 +66,14 @@ model aren't predicted, as in QW. Prediction is off on a listen host and for
 dead players. There is no error smoothing and no error counter. Debug cvars:
 `cl_nopred`, `pushlatency`, `cl_nolerp`.
 
-**Servers and rooms.** `server/lobby_server.ts` (port 4433) spawns one Deno
+**Servers and rooms.** `lobby/lobby_server.ts` (port 4433) spawns one Deno
 process per room (`room_process_manager.ts`, ports from 4434, `MAX_ROOMS` 10),
 each with scoped `--allow-net`; a room exits after 300 s idle. Rooms hold up to
 16 players, 4 by default (`room_config.ts`). The lobby caps sessions (64, 8 per
 IP), rooms (3 per IP) and creates (3 per IP and 10 in all per minute), and
 Turnstile gates creation. Browser-hosted rooms are signalled by
-`server/lobby_rtc.ts` and, in production, one Cloudflare Durable Object
-(`cloudflare/lobby`). The servers bind every address (`server/quic_listen.ts`);
+`lobby/lobby_rtc.ts` and, in production, one Cloudflare Durable Object
+(`lobby/worker`). The servers bind every address (`server/quic_listen.ts`);
 there is no bind option. Game traffic has no rate limit beyond session and queue
 caps.
 
@@ -132,7 +132,7 @@ From `../audit/multiplayer-security.md` (S1 and S4 are done):
   recommendations (one credential per session, a Turnstile token on join, usage
   alerts) and a forged `Origin`, which still gets through.
 - **S6, room-creation abuse.** The browser-hosted lobby is one Durable Object
-  (`cloudflare/lobby/src/worker.js:52`). It has a name filter and a
+  (`lobby/worker/src/worker.js:52`). It has a name filter and a
   `BLOCKED_HOSTS` kill switch (#609); sharding, report and ban are open.
 - **S7, `?server=` and host-named files.** Partly done (#297, #610): a
   non-default `?server=` is confirmed, and the `sky` and MD5 mesh names are

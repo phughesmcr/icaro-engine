@@ -7,7 +7,7 @@ Tunnel.
 
 The live server uses a two-tier multi-process architecture:
 
-- **`lobby_server.ts`** handles room listing, creation, and joining on port
+- **`../lobby/lobby_server.ts`** handles room listing, creation, and joining on port
   `4433`, spawning isolated room processes via `room_process_manager.ts`.
 - **`game_server.ts`** runs a full Quake dedicated server per room (or
   standalone) by importing the engine modules directly from `../src/` —
@@ -78,7 +78,7 @@ which runs:
 
 ```bash
 deno run --quiet -P=lobby --unstable-net \
-  server/lobby_server.ts -cert server/cert.pem -key server/key.pem -wsport 4433
+  lobby/lobby_server.ts -cert server/cert.pem -key server/key.pem -wsport 4433
 ```
 
 `-P=lobby` is the `lobby` permission set in the root `deno.json`: listen on 4433 and on 127.0.0.1 ports 4434–4443, reach `challenges.cloudflare.com:443`, read the cert and key, run `deno`, and the Turnstile and data-folder environment variables.
@@ -184,7 +184,7 @@ so the per-IP limits are unchanged for them.
 
 ## Connecting from Browser
 
-- **Multiplayer menu (lobby mode):** Queries `lobby_server.ts` on port `4433` to
+- **Multiplayer menu (lobby mode):** Queries `../lobby/lobby_server.ts` on port `4433` to
   list, create, or join rooms, then connects directly to the assigned room's
   `game_server.ts` port (`4434`–`4443`). A WebSocket client instead connects to
   the lobby's `<prefix>/room/<id>` path, which the lobby proxies to the room, so
@@ -192,14 +192,14 @@ so the per-IP limits are unchanged for them.
   shared room code for an expired room re-creates it, subject to the same limits
   as creating a room (not when [Turnstile](#turnstile) is on).
 - **Rooms hosted in browsers:** the WebSocket lobby also serves the lobby side
-  of rooms that a player's tab hosts over WebRTC (`lobby_rtc.ts`, shared with
-  `cloudflare/lobby/`): a host registers with `LOBBY_HOST` and keeps its lobby
+  of rooms that a player's tab hosts over WebRTC (`../lobby/lobby_rtc.ts`, shared with
+  `lobby/worker/`): a host registers with `LOBBY_HOST` and keeps its lobby
   socket open, joiners `LOBBY_JOIN` its 8-character code, and the lobby relays
   their signals. The lobby gives these clients STUN only; TURN credentials come
   from the Cloudflare lobby. Like that lobby, it caps each IP's sockets, rooms
   and joins, refuses a public room whose name holds a link or a blocked word,
   and refuses to host for an IP listed in `BLOCKED_HOSTS` (comma-separated, read
-  at startup; see `cloudflare/lobby/README.md`). The client's WebRTC driver is
+  at startup; see `lobby/worker/README.md`). The client's WebRTC driver is
   `src/net_webrtc.ts` and its lobby signaller `src/net_rtclobby.ts`; Start Game's _Host on: This
   browser_ hosts such a room and Join Game takes its code (see
   `docs/design/browser-hosted-rooms.md`). Over WebTransport, a `LOBBY_JOIN` of such a
@@ -237,7 +237,7 @@ choose otherwise:
 Without `?server=`, a WebSocket client on a `localhost` page uses
 `ws://127.0.0.1:4433` (`deno task lobby`); a page on any other host uses
 `wss://<that host>/mp` (or `ws://` for an `http:` page): the Cloudflare Tunnel
-layout below, or the lobby Worker's `/mp/lobby` route (`../cloudflare/lobby/`)
+layout below, or the lobby Worker's `/mp/lobby` route (`../lobby/worker/`)
 where the page is the client Worker (`../cloudflare/client/`). These parameters
 are kept in the page URL when a room code is added, so a shared link joins over
 the same transport.
@@ -478,12 +478,12 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
 
 - **WebTransport over HTTP/3 (QUIC)** via `Deno.QuicEndpoint` and
   `Deno.upgradeWebTransport`.
-- **Lobby protocol (`lobby_protocol.ts`, handled in `lobby_requests.ts`)**:
+- **Lobby protocol (`../lobby/lobby_protocol.ts`, handled in `../lobby/lobby_requests.ts`)**:
   Single bidirectional stream per request using `[type:1][length:2][payload:N]`
   frames (`LOBBY_LIST`,
   `LOBBY_JOIN`, `LOBBY_CREATE`, `LOBBY_ROOMS`, `LOBBY_ERROR`, and `LOBBY_VERIFY`
   when [Turnstile](#turnstile) is on). Requests over 4 KB are rejected.
-- **Lobby limits** (`LIMITS` in `lobby_requests.ts`):
+- **Lobby limits** (`LIMITS` in `../lobby/lobby_requests.ts`):
   - 64 concurrent lobby sessions, 8 per client IP.
   - Room creation (including re-creating a shared room on join) is limited to 3
     per minute per IP and 10 per minute overall. Attempts whose room fails to
@@ -588,22 +588,22 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
 
 **Live server:**
 
-- `lobby_server.ts` — The lobby's entry point: command line, the WebTransport
+- `../lobby/lobby_server.ts` — The lobby's entry point: command line, the WebTransport
   (QUIC) lobby, and starting the WebSocket one with `-wsport`
-- `lobby_requests.ts` — Lobby request handling both front ends share: room
+- `../lobby/lobby_requests.ts` — Lobby request handling both front ends share: room
   listing, creation and joining, creation limits, Turnstile and the session cap
-- `lobby_websocket.ts` — The WebSocket lobby, browser-room lobby sockets, and
+- `../lobby/lobby_websocket.ts` — The WebSocket lobby, browser-room lobby sockets, and
   the proxy from players' WebSockets to room processes
-- `lobby_protocol.ts` — Lobby frames and type bytes, the per-IP key and rate
+- `../lobby/lobby_protocol.ts` — Lobby frames and type bytes, the per-IP key and rate
   limiter, the public room-name filter and the room-creation admission order.
-  Pure, shared with `../cloudflare/lobby/`
-- `lobby_rtc.ts` — The lobby side of rooms hosted in browsers: room table,
-  joins, WebRTC signal relay and their limits. Pure, so `../cloudflare/lobby/`
+  Pure, shared with `../lobby/worker/`
+- `../lobby/lobby_rtc.ts` — The lobby side of rooms hosted in browsers: room table,
+  joins, WebRTC signal relay and their limits. Pure, so `../lobby/worker/`
   runs it too
 - `session_slots.ts` — Per-IP and total connection caps for the lobby and the
   game drivers
 - `room_config.ts` — Room-config checks (max players, map and host names, game
-  options), shared by the room manager and `lobby_rtc.ts`
+  options), shared by the room manager and `../lobby/lobby_rtc.ts`
 - `room_process_manager.ts` — Spawns, monitors, and cleans up isolated
   `game_server.ts` room processes (ports `4434`–`4443`)
 - `game_server.ts` — Dedicated game server running the full Quake VM, physics,
@@ -672,12 +672,12 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
 - `../tests/agent_rl_test.js` — the `rl` tier (`rl_spec`, `rl_observe`,
   `rl_step`) on lq_e1m1: the spec against the vector, replay by seed, `truth`,
   the rewards and episode ends, and the Gymnasium env's call sequence over MCP
-- `../tests/lobby_rtc_test.js` — `lobby_rtc.ts`: hosting, listing, joining, who
+- `../lobby/tests/lobby_rtc_test.js` — `../lobby/lobby_rtc.ts`: hosting, listing, joining, who
   may signal whom, limits, pruning and restoring after hibernation
-- `../tests/cloudflare_lobby_test.js` — The Cloudflare lobby's Durable Object
-  logic (`../cloudflare/lobby/src/lobby_core.js`) with a fake `ctx`
-- `../tests/cloudflare_lobby_gate_test.js` — The Cloudflare lobby Worker's
-  checks before the Durable Object (`../cloudflare/lobby/src/gate.js`: path,
+- `../lobby/tests/lobby_core_test.js` — The Cloudflare lobby's Durable Object
+  logic (`../lobby/worker/src/lobby_core.js`) with a fake `ctx`
+- `../lobby/tests/gate_test.js` — The Cloudflare lobby Worker's
+  checks before the Durable Object (`../lobby/worker/src/gate.js`: path,
   upgrade, Origin, per-IP connection limit) and its TURN minting limit
 - `../tests/quic_listen_test.ts` — IPv6/IPv4 bind fallback tests for
   `quic_listen.ts`
@@ -687,7 +687,7 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
 - `../tests/net/netplay_run_test.js` — The netplay harness
   (`../tools/netplay/README.md`): a room and three clients, one lagged and
   lossy, run twice (`deno task test-net`)
-- `../tests/lobby_server_test.js` — Lobby tests
+- `../lobby/tests/lobby_server_test.js` — Lobby tests
 - `../tests/room_config_test.js` — Room settings sanitiser tests
 - `../tests/room_process_manager_test.js` — Room-manager tests
   (`deno task test` from the repository root). The room-process tests need run
@@ -756,7 +756,7 @@ the image; publishing it is a later step of the hosting plan.
 
 The lobby can require a
 [Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/) token to
-create a room, against spam rooms and automated clients (`server/turnstile.ts`).
+create a room, against spam rooms and automated clients (`lobby/turnstile.ts`).
 It is off unless `TURNSTILE_SITEKEY` is set:
 
 | Variable              | Value                                                                                                                                                                                                                                                   |
@@ -810,7 +810,7 @@ deno run --unstable-net \
   --allow-run="$(command -v deno)" \
   '--allow-net=challenges.cloudflare.com:443' \
   --allow-env=TURNSTILE_SITEKEY,TURNSTILE_SECRET,TURNSTILE_HOSTNAMES,BLOCKED_HOSTS,ICARO_DATA,HOME,USERPROFILE \
-  /opt/icaro-engine/server/lobby_server.ts \
+  /opt/icaro-engine/lobby/lobby_server.ts \
   -port 4433 \
   -cert /etc/letsencrypt/live/your-domain.com/fullchain.pem \
   -key /etc/letsencrypt/live/your-domain.com/privkey.pem \

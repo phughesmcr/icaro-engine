@@ -153,7 +153,7 @@ aren't saved; see the status above for its limits.
   default on iOS) kills the room. Thermal and battery were not measured
   **[unverified: no devices]**. Joiners see a host that goes silent; the
   datagram path has no heartbeat to the lobby after hide, so the lobby keeps the
-  room listed up to `heartbeatTimeoutMs` (90 s, `server/lobby_rtc.ts` limits).
+  room listed up to `heartbeatTimeoutMs` (90 s, `lobby/lobby_rtc.ts` limits).
 - Effort: S for the wake lock, M for the rest. Recommendation:
   1. `navigator.wakeLock.request("screen")` while hosting (Safari 16.4+, Chrome,
      Firefox); re-acquire on `visibilitychange`. Show a "keep this screen on"
@@ -169,11 +169,11 @@ aren't saved; see the status above for its limits.
 
 ### S3 (High) The "permanent servers" goal is not built
 
-- Exists: `cloudflare/lobby/` (Worker + one Durable Object named `lobby`,
+- Exists: `lobby/worker/` (Worker + one Durable Object named `lobby`,
   signalling and room table for browser-hosted rooms, TURN credentials,
   Turnstile, per-IP limits, Origin check) and `cloudflare/client/` (static
   assets on `quake.anglezarke.games`, CSP via `_headers`). `LOBBY_CREATE` is
-  refused (`cloudflare/lobby/src/lobby_core.js`, "can't start rooms").
+  refused (`lobby/worker/src/lobby_core.js`, "can't start rooms").
 - Missing: any always-on game room. The Deno `lobby_server.ts` +
   `game_server.ts` path needs a machine.
 - Options (prices from `docs/archive/always-on-hosting.md`, not re-checked online:
@@ -205,9 +205,9 @@ status above for its limits.
 ### S5 (Medium) TURN credentials can be farmed
 
 - Evidence: `iceServers()` mints credentials with a 6 h TTL
-  (`cloudflare/lobby/src/lobby_core.js`, `TURN_TTL_SECONDS`), limited by
+  (`lobby/worker/src/lobby_core.js`, `TURN_TTL_SECONDS`), limited by
   `LOBBY_TURN_LIMIT` 10 per minute per IP "per Cloudflare location"
-  (`cloudflare/lobby/wrangler.jsonc`). The Origin check is bypassed by
+  (`lobby/worker/wrangler.jsonc`). The Origin check is bypassed by
   non-browser clients (`gate.js`, `Lobby_OriginAllowed` accepts no Origin). A
   joiner needs a valid room code, but a bot can host its own room (one Turnstile
   solve) and join it repeatedly. Anyone holding credentials can use TURN as a
@@ -221,7 +221,7 @@ status above for its limits.
 ### S6 (Medium) Room creation abuse
 
 - Good: Turnstile with action and hostname check, fail closed
-  (`server/turnstile.ts`), `maxRooms` 500, `maxHostsPerIp` 2,
+  (`lobby/turnstile.ts`), `maxRooms` 500, `maxHostsPerIp` 2,
   `hostsPerIpPerWindow` 5, signal size caps, `RTC_ROOM_CODE` 8 chars from a
   32-letter alphabet (about 10^12). Room names are sanitised
   (`server/room_config.ts`).
@@ -283,7 +283,7 @@ status above for its limits.
 
 - Good: `cloudflare/client/build.js` copies git-tracked files only, rejects any
   `.pak` but `static/pak0.pak`, and checks its SHA-256 (`:24-30`, `:74`,
-  `:284`). Dockerfile uses an allowlist. `cloudflare/lobby` has no assets. Keep.
+  `:284`). Dockerfile uses an allowlist. `lobby/worker` has no assets. Keep.
 - Gap: the lobby's `workers.dev` stays on (`workers_dev: true`) and its Origin
   list covers only the main hostname, fine; the client Worker disables it. No
   finding beyond this. **Done (#632):** the lobby Worker no longer has a

@@ -1,4 +1,4 @@
-// The lobby (server/lobby_requests.ts, lobby_websocket.ts and
+// The lobby (lobby/lobby_requests.ts, lobby_websocket.ts and
 // lobby_protocol.ts): request parsing and limits, lobby and proxy sockets,
 // browser rooms and Turnstile.
 
@@ -7,7 +7,7 @@ import {
   assertEqual,
   assertJson,
   assertThrows,
-} from "./support/assert.js";
+} from "../../tests/support/assert.js";
 import {
   checkCreateAllowed,
   handleLobbyRequest,
@@ -15,31 +15,31 @@ import {
   Lobby_SetTurnstile,
   parseCreateConfig,
   rtcLobby,
-} from "../server/lobby_requests.ts";
+} from "../lobby_requests.ts";
 import {
   proxyGameSocket,
   pruneRtcSessions,
   routeLobbyRequest,
   serveLobbySocket,
-} from "../server/lobby_websocket.ts";
+} from "../lobby_websocket.ts";
 import {
   createRateLimiter,
   Lobby_EncodeFrame as encodeFrame,
   MAX_FRAME_PAYLOAD,
-} from "../server/lobby_protocol.ts";
-import { RTC_LOBBY_LIMITS } from "../server/lobby_rtc.ts";
+} from "../lobby_protocol.ts";
+import { RTC_LOBBY_LIMITS } from "../lobby_rtc.ts";
 import {
   CLOSED as WS_CLOSED,
   createFakeWebSocketPair,
   OPEN as WS_OPEN,
-} from "./support/fake_websocket.js";
+} from "../../tests/support/fake_websocket.js";
 import {
   MAX_HOST_NAME_BYTES,
   RoomManager_HasRoom,
   RoomManager_SanitizeGameOptions,
   RoomManager_SetConfig,
-} from "../server/room_process_manager.ts";
-import { waitFor } from "./support/fake_webtransport.js";
+} from "../../server/room_process_manager.ts";
+import { waitFor } from "../../tests/support/fake_webtransport.js";
 
 const encoder = new TextEncoder();
 

@@ -1,7 +1,7 @@
 // The lobby wire protocol and the policy both lobbies share: frames, their
 // type bytes, the per-IP key and rate limiter, and the public room-name
 // filter. Used by the Deno lobby (lobby_server.ts), the browser-room state
-// machine (lobby_rtc.ts) and the Cloudflare lobby Worker (cloudflare/lobby/).
+// machine (lobby_rtc.ts) and the Cloudflare lobby Worker (lobby/worker/).
 // New module, with no C counterpart. Nothing here uses Deno, Worker or socket
 // APIs.
 //

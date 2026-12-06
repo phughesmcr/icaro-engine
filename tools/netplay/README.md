@@ -84,7 +84,7 @@ acknowledgements to newer moves than the host had, which raises the error
 not rerun since the fix).
 
 **Addresses.** Vite and the lobby listen on `127.0.0.1` only, the lobby is
-`server/lobby_server.ts`'s request handler without its WebTransport listener,
+`lobby/lobby_server.ts`'s request handler without its WebTransport listener,
 and it gives no outside STUN server; neither Chromium can resolve an outside
 name. WebRTC itself is Chromium's: while a run
 lasts, it binds UDP sockets on every interface and announces `.local` names by

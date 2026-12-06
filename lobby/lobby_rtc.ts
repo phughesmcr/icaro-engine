@@ -1,6 +1,6 @@
 // Lobby for browser-hosted rooms: the state machine shared by the Deno lobby
-// (server/lobby_server.ts) and the Cloudflare lobby Worker
-// (cloudflare/lobby/). The design is docs/design/browser-hosted-rooms.md,
+// (lobby/lobby_server.ts) and the Cloudflare lobby Worker
+// (lobby/worker/). The design is docs/design/browser-hosted-rooms.md,
 // "Signalling and the lobby". New module, with no C counterpart.
 //
 // A browser tab hosts a room by sending LOBBY_HOST on a lobby socket it keeps
@@ -36,7 +36,7 @@
 //                        heartbeat, for new connections and ICE restarts
 //   LOBBY_SIGNAL_RELAY   { from, kind, data }
 //   LOBBY_VERIFY         { sitekey, action }: send the request again with a
-//                        Turnstile token in `turnstile` (server/turnstile.ts)
+//                        Turnstile token in `turnstile` (lobby/turnstile.ts)
 //   LOBBY_ERROR          text
 // A joiner sees signals from the room under the code it addressed them to; a
 // host sees each joiner under a peer id the lobby made up.
@@ -67,8 +67,8 @@ import {
   Room_SanitizeGameOptions,
   Room_SanitizeHostName,
   Room_SanitizeMapName,
-} from "./room_config.ts";
-import type { GameOptions } from "./room_config.ts";
+} from "../server/room_config.ts";
+import type { GameOptions } from "../server/room_config.ts";
 
 /** A frame to send: the session it goes to, its type and its payload. */
 export interface LobbyFrame {
@@ -330,7 +330,7 @@ export class RtcLobby {
    * iceTtlSeconds: how long those servers' credentials last, which a joiner
    * is told so it can renew them (null: they don't expire).
    * turnstile( token, ip, action ): Turnstile_Check's answer for a
-   * LOBBY_HOST's token (server/turnstile.ts), or null for no check.
+   * LOBBY_HOST's token (lobby/turnstile.ts), or null for no check.
    * iceRefreshMs: once a host's ICE servers are this old, its next
    * heartbeat mints fresh ones and sends them as LOBBY_ICE (null: never,
    * for STUN only or credentials that outlast any room).

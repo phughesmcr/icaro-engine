@@ -1,5 +1,5 @@
 // Room config limits, validation and join codes, shared by the Deno lobby
-// and the Cloudflare lobby Worker (cloudflare/lobby/). Pure functions with no
+// and the Cloudflare lobby Worker (lobby/worker/). Pure functions with no
 // Deno or Worker APIs, so both can import this file.
 
 export const MAX_PLAYERS_LIMIT = 16; // MAX_SCOREBOARD in quakedef.h

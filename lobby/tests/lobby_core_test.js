@@ -1,20 +1,20 @@
-// Tests for the lobby Durable Object's logic (cloudflare/lobby/src/
+// Tests for the lobby Durable Object's logic (lobby/worker/src/
 // lobby_core.js) with a fake ctx: one-request sockets, hosts and joiners
 // that stay, waking from hibernation, the alarm, and TURN credentials.
 
-import { assert, assertEqual } from "./support/assert.js";
+import { assert, assertEqual } from "../../tests/support/assert.js";
 import {
   ALARM_INTERVAL_MS,
   LobbyCore,
   TURN_REFRESH_FRACTION,
   TURN_TTL_SECONDS,
-} from "../cloudflare/lobby/src/lobby_core.js";
-import { TURN_USAGE_TTL_MS } from "../cloudflare/lobby/src/turn_budget.js";
+} from "../worker/src/lobby_core.js";
+import { TURN_USAGE_TTL_MS } from "../worker/src/turn_budget.js";
 import {
   LOBBY_TIMED_OUT,
   RTC_DEFAULT_ICE_SERVERS,
   RTC_LOBBY_LIMITS,
-} from "../server/lobby_rtc.ts";
+} from "../lobby_rtc.ts";
 import {
   LOBBY_CREATE,
   Lobby_DecodeFrame,
@@ -29,7 +29,7 @@ import {
   LOBBY_ROOMS,
   LOBBY_SIGNAL,
   LOBBY_SIGNAL_RELAY,
-} from "../server/lobby_protocol.ts";
+} from "../lobby_protocol.ts";
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();

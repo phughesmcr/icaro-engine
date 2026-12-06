@@ -1,8 +1,8 @@
-// Tests for the lobby's Turnstile check (server/turnstile.ts): settings,
+// Tests for the lobby's Turnstile check (lobby/turnstile.ts): settings,
 // the challenge for a request without a token, and Siteverify's answer,
 // with a fake fetch (the test task has no network).
 
-import { assert, assertEqual } from "./support/assert.js";
+import { assert, assertEqual } from "../../tests/support/assert.js";
 import {
   TURNSTILE_ACTION_CREATE_ROOM,
   Turnstile_Check,
@@ -10,7 +10,7 @@ import {
   TURNSTILE_MAX_TOKEN_LENGTH,
   TURNSTILE_SITEVERIFY_URL,
   Turnstile_Verify,
-} from "../server/turnstile.ts";
+} from "../turnstile.ts";
 
 const CONFIG = Turnstile_ConfigFrom((name) =>
   ({

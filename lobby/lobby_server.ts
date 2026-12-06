@@ -6,7 +6,10 @@
 // permission flags, or `deno task lobby` from the repository root.
 
 import { Sys_Printf } from "../src/platform/sys.ts";
-import { QUIC_CloseEndpoints, QUIC_OpenEndpoints } from "./quic_listen.ts";
+import {
+  QUIC_CloseEndpoints,
+  QUIC_OpenEndpoints,
+} from "../server/quic_listen.ts";
 import {
   Lobby_EncodeFrame as encodeFrame,
   Lobby_ParseBlockedHosts,
@@ -19,7 +22,7 @@ import {
   RoomManager_CleanupUnhealthyRooms,
   RoomManager_SetConfig,
   RoomManager_ShutdownAll,
-} from "./room_process_manager.ts";
+} from "../server/room_process_manager.ts";
 import { GD_PAK } from "../gamedata/game_data.ts";
 import { COM_GameDirIsValid } from "../src/core/common.ts";
 import {
