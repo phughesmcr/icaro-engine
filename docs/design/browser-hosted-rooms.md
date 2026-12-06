@@ -369,8 +369,11 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
   - Offer `turns:turn.cloudflare.com:443?transport=tcp` for networks that block
     UDP.
 - **TURN credentials and ICE restart:**
-  - Credentials last 1 hour; `TURN_TTL_SECONDS` can shorten that, not lengthen
-    it. Cloudflare drops a relay soon after its credentials expire [docs].
+  - Credentials last 1 hour at most; `TURN_TTL_SECONDS` can shorten that, not
+    lengthen it (the deployed Worker sets 10 minutes). Cloudflare drops a relay soon after its credentials expire [docs].
+  - The Cloudflare lobby stops minting them once the account's relayed bytes
+    reach a cap, or can't be read (`cloudflare/lobby/README.md`, "Spending
+    cutoff").
   - A joiner's `LOBBY_ROOMS` carries `iceTtl` (seconds) when the lobby has TURN.
     Halfway through it, the joiner opens a socket, sends `LOBBY_RENEW` with the
     room code and gets `LOBBY_ROOMS` and `LOBBY_ICE`, then the socket closes. A

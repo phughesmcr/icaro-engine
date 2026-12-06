@@ -147,7 +147,12 @@ Deno.test("lobby gate: a missing or failing binding lets requests through", asyn
 
 Deno.test("lobby gate: TURN minting over the per-IP limit falls back to STUN", async () => {
   let minted = 0;
-  const fetch = () => {
+  const fetch = (url) => {
+    if (url.endsWith("/graphql")) {
+      return Promise.resolve(Response.json({
+        data: { viewer: { accounts: [{ callsTurnUsageAdaptiveGroups: [] }] } },
+      }));
+    }
     minted++;
     return Promise.resolve(
       new Response(
@@ -160,6 +165,8 @@ Deno.test("lobby gate: TURN minting over the per-IP limit falls back to STUN", a
   };
   const limiter = fakeLimiter(1);
   const env = {
+    TURN_ANALYTICS_ACCOUNT_ID: "account",
+    TURN_ANALYTICS_API_TOKEN: "analytics",
     TURN_KEY_ID: "id",
     TURN_KEY_API_TOKEN: "token",
     LOBBY_TURN_LIMIT: limiter,

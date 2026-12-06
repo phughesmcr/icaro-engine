@@ -30,6 +30,7 @@ import {
   RtcLobby,
 } from "../../../server/lobby_rtc.ts";
 import { Lobby_RateLimitOk } from "./gate.js";
+import { TurnBudget } from "./turn_budget.js";
 import {
   Turnstile_Check,
   Turnstile_ConfigFrom,
@@ -73,6 +74,7 @@ export class LobbyCore {
     this.env = env;
     this.fetch = fetch;
     this.now = now;
+    this.turnBudget = new TurnBudget(env, { fetch, now });
     // TURNSTILE_HOSTNAMES is a var; TURNSTILE_SITEKEY and TURNSTILE_SECRET are secrets
     this.turnstileConfig = Turnstile_ConfigFrom((name) => env[name]);
     const ttl = Number.parseInt(env.TURN_TTL_SECONDS ?? "", 10);
@@ -223,7 +225,8 @@ export class LobbyCore {
    * can't mint credentials by connecting alone.
    * Those limits live in memory and start again when the object
    * hibernates, so the LOBBY_TURN_LIMIT binding also caps minting per IP;
-   * past it, the client gets STUN only.
+   * past it, the client gets STUN only, as it does once the account's
+   * relayed bytes reach the cap or can't be read (turn_budget.js).
    */
   async iceServers(ip, _role) {
     if (this._turnConfigured() === false) return [];
@@ -231,6 +234,8 @@ export class LobbyCore {
     if (await Lobby_RateLimitOk(this.env.LOBBY_TURN_LIMIT, key) === false) {
       return [];
     }
+    // The spending cutoff (turn_budget.js)
+    if (await this.turnBudget.allows() === false) return [];
 
     const keyId = this.env.TURN_KEY_ID;
     const token = this.env.TURN_KEY_API_TOKEN;
