@@ -117,6 +117,7 @@ Layers, with imports pointing downward only:
 | `render/`      | The three.js implementation of the `Renderer` port, model GPU upload, particles.                                                                                                     |
 | `games/shared/` | What any Quake-format game can use: the menu toolkit, the screens a game shares (options, keys, setup, saves, rooms, quit) and their dispatch, temp entities, room rules and their protocol numbers. It imports no game's folder, and a game imports no other's.              |
 | `games/quake/` | Quake's `GameModule`: HUD, its own menus (main, single player, help, credits) and what the shared ones show, progdefs and QuakeC profile, default.cfg, mission packs and the registered check.                                                                  |
+| `games/icaro/` | Icaro's `GameModule`: its own main menu, rooms and credits, a HUD of health and messages, and default.cfg, for a game that isn't Quake. It uses Quake's QuakeC profile. |
 | `app/`         | Composition roots. The browser passes a `render/` renderer to the host; the dedicated server and headless hosts pass none.                                                           |
 
 The client calls the renderer only through the port it is handed, so nothing in

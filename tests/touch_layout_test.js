@@ -17,6 +17,9 @@ const touch = await import("../src/platform/browser/touch.ts");
 const editor = await import("../src/platform/browser/touch_editor.ts");
 import { sbar_state } from "../src/games/quake/sbar_state.ts";
 const sbar = await import("../src/games/quake/sbar.ts");
+const { INPUT_RegisterPort } = await import("../src/platform/input_port.ts");
+// as Sbar_Init does
+INPUT_RegisterPort({ sbarGetFootprint: sbar.Sbar_GetFootprint });
 const sbar_common = await import("../src/games/quake/sbar_common.ts");
 const { cl } = await import("../src/core/client/client.ts");
 const { vid } = await import("../src/platform/vid_state.ts");

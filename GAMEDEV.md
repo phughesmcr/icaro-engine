@@ -29,8 +29,12 @@ Codex, Cursor and the like) and reads as well for a person. The README's
 
 ## What a game is here
 
-Icaro runs games through its Quake game module (`src/games/quake/`, the only one
-so far, on the parts any game can use in `src/games/shared/`), so a game uses Quake's formats: maps (`.bsp`), game logic in QuakeC
+Icaro runs games through a game module, the menus and HUD around them. Every
+game gets Quake's (`src/games/quake/`) for now. `src/games/icaro/` is a small one
+to start your own from: a main menu, rooms, and a HUD of health and messages, on
+the parts any game can use in `src/games/shared/`. A game can't choose its module
+yet; in a fork, `DEFAULT_GAME` in `src/app/games.ts` sets it for the whole engine,
+and some tests expect Quake's. With either, a game uses Quake's formats: maps (`.bsp`), game logic in QuakeC
 (`progs.dat`), models (`.mdl`), sounds (`.wav`) and graphics, packed into paks
 (`.pak`). The engine supports what modern Quake maps and mods use: BSP2,
 coloured lighting (`.lit`), fog, skyboxes, alpha and raised limits, as
@@ -196,7 +200,7 @@ The engine is GPL-2 ([README.md](README.md#license) has the details):
   `static/<dir>/pakN.pak`, where the `icaro` base never looks (it loads
   `static/icaro/<dir>/`). Deploy the game with the site instead.
 - Installer packaging for the desktop app, and mobile builds.
-- A game module other than Quake's: a game is a Quake-format game for now.
+- Formats other than Quake's, and a game choosing its own game module.
 
 ## More
 
