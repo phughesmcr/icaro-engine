@@ -130,6 +130,8 @@ export interface AgentEntity {
   dz: number;
   visible: boolean | null;
   hp: number | null;
+  /** the way a model entity faces (absolute yaw, 0 to 359); null for brushes */
+  facing: number | null;
   x: number;
   y: number;
   z: number;
@@ -149,12 +151,72 @@ export interface AgentMapView {
   rows: string[];
 }
 
-/** Agent_Observe with format 'json'. */
+/** Whether a game is up, as the text status line's state= says. */
+export type AgentState = "game" | "loading" | "disconnected" | "demo";
+
+/** What has keyboard focus, and the menu that is open. */
+export interface AgentUI {
+  focus: "game" | "menu" | "console" | "chat";
+  menu: AgentMenu | null;
+}
+
+/** The level's facts, as the client knows them. */
+export interface AgentLevel {
+  map: string;
+  /** cl.time, seconds */
+  time: number;
+  intermission: boolean;
+  kills: number;
+  total_kills: number;
+  secrets: number;
+  total_secrets: number;
+}
+
+/** The player, as the client knows them: unrounded, with absolute angles. */
+export interface AgentPlayer {
+  x: number;
+  y: number;
+  z: number;
+  /** view angles in degrees: yaw absolute (+ turns left), pitch + looks down */
+  yaw: number;
+  pitch: number;
+  /** velocity, units a second */
+  vx: number;
+  vy: number;
+  vz: number;
+  ground: boolean;
+  water: boolean;
+  dead: boolean;
+  hp: number;
+  armor: number;
+  armor_type: "green" | "yellow" | "red" | null;
+  weapon: string;
+  /** the held weapon's ammo, then each kind */
+  ammo: number;
+  shells: number;
+  nails: number;
+  rockets: number;
+  cells: number;
+  keys: string[];
+  powerups: string[];
+}
+
+/**
+ * Agent_Observe with format 'json': the text observation's facts as fields.
+ * level and player are null until a game is up.
+ */
 export interface AgentObservation {
-  status: string;
-  ui: string;
+  state: AgentState;
+  ui: AgentUI;
   mode: AgentMode;
   tics: number;
+  level: AgentLevel | null;
+  player: AgentPlayer | null;
+  /**
+   * Agent_Step: how far the player got across the floor (x and y) during the
+   * step. null from Agent_Observe, and after a level change.
+   */
+  moved: number | null;
   entities: AgentEntities;
   more: number;
   events: string[];
@@ -427,9 +489,14 @@ export function Agent_MapName() {
   return mapname;
 }
 
-export function Agent_Keys(items: number): string {
+/** The keys held: silver, gold */
+export function Agent_KeyList(items: number): string[] {
   const k = [];
   if (items & IT_KEY1) k.push("silver");
   if (items & IT_KEY2) k.push("gold");
+  return k;
+}
+export function Agent_Keys(items: number): string {
+  const k = Agent_KeyList(items);
   return k.length > 0 ? k.join("+") : "-";
 }

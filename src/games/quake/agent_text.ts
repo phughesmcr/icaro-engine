@@ -42,11 +42,16 @@ import { key_state } from "../../core/key_state.ts";
 import type { Vec3Read } from "../../core/mathlib.ts";
 import {
   Agent_BrushKind,
+  Agent_KeyList,
   Agent_Keys,
   Agent_MapName,
   type AgentEntities,
   type AgentEntity,
+  type AgentLevel,
   type AgentMenu,
+  type AgentPlayer,
+  type AgentState,
+  type AgentUI,
   ARMOR_SKINS,
   FL_MONSTER,
   MENU_NAMES,
@@ -107,19 +112,94 @@ function Agent_Weapon() {
   }
   return String(w);
 }
-function Agent_Powerups(items: number): string {
+function Agent_PowerupList(items: number): string[] {
   const p = [];
   if (items & IT_QUAD) p.push("quad");
   if (items & IT_INVULNERABILITY) p.push("pent");
   if (items & IT_INVISIBILITY) p.push("ring");
   if (items & IT_SUIT) p.push("suit");
-  return p.join("+");
+  return p;
 }
-function Agent_ArmorType(items: number): string {
+function Agent_ArmorType(items: number): "green" | "yellow" | "red" | null {
   if (items & IT_ARMOR3) return "red";
   if (items & IT_ARMOR2) return "yellow";
   if (items & IT_ARMOR1) return "green";
-  return "";
+  return null;
+}
+
+/** Whether a game is up: what the status line's state= says, or "game" */
+export function Agent_State(): AgentState {
+  if (cls.demoplayback) return "demo";
+  if (cls.state !== ca_connected) return "disconnected";
+  if (cls.signon !== SIGNONS || cl.worldmodel === null) return "loading";
+  return "game";
+}
+
+/** Agent_UIText's focus and menu, as fields */
+export function Agent_UI(): AgentUI {
+  if (key_state.key_dest === key_menu) {
+    // a menu without rows still has its name and cursor, as in Agent_UIText
+    const ms = M_AgentState();
+    const menu = Agent_Menu() ??
+      {
+        menu: MENU_NAMES[ms.state] ?? String(ms.state),
+        cursor: ms.cursor,
+        rows: [],
+      };
+    return { focus: "menu", menu };
+  }
+  if (key_state.key_dest === key_console) {
+    return { focus: "console", menu: null };
+  }
+  if (key_state.key_dest === key_message) return { focus: "chat", menu: null };
+  return { focus: "game", menu: null };
+}
+
+/** The status line's level facts, as fields; null until a game is up */
+export function Agent_Level(): AgentLevel | null {
+  if (Agent_State() !== "game") return null;
+  const st = cl.stats;
+  return {
+    map: Agent_MapName(),
+    time: cl.time,
+    intermission: cl.intermission !== 0,
+    kills: st[STAT_MONSTERS],
+    total_kills: st[STAT_TOTALMONSTERS],
+    secrets: st[STAT_SECRETS],
+    total_secrets: st[STAT_TOTALSECRETS],
+  };
+}
+
+/** The status line's player facts, as fields, unrounded; null until a game */
+export function Agent_Player(): AgentPlayer | null {
+  if (Agent_State() !== "game") return null;
+  const me = cl_entities[cl.viewentity];
+  if (me === undefined || me === null) return null;
+  const st = cl.stats;
+  return {
+    x: me.origin[0],
+    y: me.origin[1],
+    z: me.origin[2],
+    yaw: cl.viewangles[YAW],
+    pitch: cl.viewangles[PITCH],
+    vx: cl.velocity[0],
+    vy: cl.velocity[1],
+    vz: cl.velocity[2],
+    ground: cl.onground,
+    water: cl.inwater,
+    dead: st[STAT_HEALTH] <= 0,
+    hp: st[STAT_HEALTH],
+    armor: st[STAT_ARMOR],
+    armor_type: Agent_ArmorType(cl.items),
+    weapon: Agent_Weapon(),
+    ammo: st[STAT_AMMO],
+    shells: st[STAT_SHELLS],
+    nails: st[STAT_NAILS],
+    rockets: st[STAT_ROCKETS],
+    cells: st[STAT_CELLS],
+    keys: Agent_KeyList(cl.items),
+    powerups: Agent_PowerupList(cl.items),
+  };
 }
 
 // Status line: one line of numbers that matter every turn
@@ -136,12 +216,12 @@ export function Agent_StatusText() {
   const me = cl_entities[cl.viewentity];
   const org = me !== undefined && me !== null ? me.origin : null;
   const armor = Agent_ArmorType(cl.items);
-  const pu = Agent_Powerups(cl.items);
+  const pu = Agent_PowerupList(cl.items).join("+");
   let s = Agent_MapName() + " t=" + cl.time.toFixed(1);
   if (cl.intermission !== 0) s += " INTERMISSION";
   else if (st[STAT_HEALTH] <= 0) s += " DEAD";
   s += " hp=" + st[STAT_HEALTH] + " armor=" + st[STAT_ARMOR] +
-    (armor !== "" ? "(" + armor + ")" : "");
+    (armor !== null ? "(" + armor + ")" : "");
   s += " weapon=" + Agent_Weapon() + " ammo=" + st[STAT_AMMO];
   s += " [sh" + st[STAT_SHELLS] + " nl" + st[STAT_NAILS] + " rk" +
     st[STAT_ROCKETS] + " ce" + st[STAT_CELLS] + "]";
@@ -212,6 +292,7 @@ export function Agent_Entities(max = 10, truth = true): AgentEntities {
 
     const ed = useTruth ? Agent_Edict(i) : null;
     let hp: number | null = null;
+    let facing: number | null = null;
     if (kind === null) {
       // Brush entity: report doors, buttons and lifts at their centre
       if (ed === null) continue;
@@ -226,13 +307,14 @@ export function Agent_Entities(max = 10, truth = true): AgentEntities {
       los_end[0] = ent.origin[0] + (m.mins[0] + m.maxs[0]) / 2;
       los_end[1] = ent.origin[1] + (m.mins[1] + m.maxs[1]) / 2;
       los_end[2] = ent.origin[2] + (m.mins[2] + m.maxs[2]) / 2;
+      facing = ent.angles[YAW];
       if (ed !== null && (ed.v.flags & FL_MONSTER) !== 0) {
         if (ed.v.health <= 0) continue; // corpse
         hp = Math.round(ed.v.health);
       }
     }
 
-    list.push(Agent_Describe(i, kind, los_end, hp, true));
+    list.push(Agent_Describe(i, kind, los_end, hp, true, facing));
   }
 
   if (useTruth) {
@@ -259,6 +341,7 @@ export function Agent_Describe(
   pos: Vec3Read,
   hp: number | null,
   check_los: boolean,
+  facing: number | null = null,
 ): AgentEntity {
   const dx = pos[0] - los_start[0];
   const dy = pos[1] - los_start[1];
@@ -277,6 +360,7 @@ export function Agent_Describe(
     dz: Math.round(dz),
     visible: check_los ? Agent_LineOfSight(los_start, pos) : null,
     hp: hp,
+    facing: facing === null ? null : (Math.round(facing) % 360 + 360) % 360,
     x: Math.round(pos[0]),
     y: Math.round(pos[1]),
     z: Math.round(pos[2]),

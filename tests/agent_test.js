@@ -245,6 +245,12 @@ Deno.test("agent: menus are described as text", () => {
       ),
       agent.Agent_UIText(),
     );
+    const ui = agent.Agent_UI();
+    assert(
+      ui.focus === "menu" && ui.menu.menu === "singleplayer" &&
+        ui.menu.rows[0].label === "New Game",
+      "json ui: " + JSON.stringify(ui),
+    );
   } finally {
     key_state.key_dest = keys.key_game;
     TC_RestoreState();
@@ -349,6 +355,28 @@ Deno.test("agent: entities are listed nearest first with the yaw that faces them
 
     const text = agent.Agent_Observe({ events: false });
     assert(text.includes("#2 grunt 300u yaw-90"), text);
+
+    // json: the same facts as fields, the player's unrounded
+    cl_entities[1].origin.set([0.25, -0.5, 24.125]);
+    cl_entities[2].angles[1] = -90;
+    const obs = agent.Agent_Observe({ events: false, format: "json" });
+    assert(obs.state === "game" && obs.ui.focus === "game", "in game");
+    assert(obs.level.map === "test", "level: " + JSON.stringify(obs.level));
+    assert(
+      obs.player.x === 0.25 && obs.player.y === -0.5 &&
+        obs.player.z === 24.125 && obs.player.yaw === 90,
+      "player: " + JSON.stringify(obs.player),
+    );
+    assert(
+      Array.isArray(obs.player.keys) && Array.isArray(obs.player.powerups),
+      "keys and powerups are lists",
+    );
+    assert(obs.moved === null, "observe has no moved");
+    assert(
+      obs.entities[0].kind === "grunt" && obs.entities[0].facing === 270,
+      "the grunt faces 270: " + JSON.stringify(obs.entities[0]),
+    );
+    assert(!("status" in obs), "no text left in json");
   } finally {
     cls.state = saved.state;
     cls.signon = saved.signon;
