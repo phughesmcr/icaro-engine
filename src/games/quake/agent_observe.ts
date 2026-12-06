@@ -109,7 +109,14 @@ async function Agent_StepNow(
       action.impulse! < 256 ?
     action.impulse! :
     0;
-  if (impulse !== 0) Cmd_ExecuteString("impulse " + impulse, src_command);
+  // id's CL_SendMove drops a level's first two moves (cl.movemessages), and
+  // an impulse goes out in one move only: in lockstep it waits for the first
+  // tic whose move is sent, so a step right after a map doesn't lose it
+  let impulse_due = impulse;
+  if (impulse_due !== 0 && agent_mode !== "lockstep") {
+    Cmd_ExecuteString("impulse " + impulse_due, src_command);
+    impulse_due = 0;
+  }
   if (names !== null) Agent_SetButtons(names);
 
   // where the player starts, for a json observation's moved
@@ -121,6 +128,10 @@ async function Agent_StepNow(
 
   if (agent_mode === "lockstep") {
     for (let i = 0; i < tics; i++) {
+      if (impulse_due !== 0 && cl.movemessages >= 2) {
+        Cmd_ExecuteString("impulse " + impulse_due, src_command);
+        impulse_due = 0;
+      }
       Agent_Tic();
       // A level change mid-step: finish loading before counting on
       if (Agent_Loading()) await Agent_Settle();
@@ -136,6 +147,11 @@ async function Agent_StepNow(
     }
   }
 
+  // too few tics for a move to go out: it goes with the next one sent
+  if (impulse_due !== 0) {
+    Cmd_ExecuteString("impulse " + impulse_due, src_command);
+    Agent_PushEvent("impulse " + impulse_due + ": not sent yet, step on");
+  }
   if (names !== null && action.hold !== true) Agent_ReleaseButtons();
   // QuakeC clears an impulse once it acts on it (ImpulseCommands): one still
   // on the player's edict was queued and not acted on, as for a weapon the

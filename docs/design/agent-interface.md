@@ -434,7 +434,10 @@ Points about the tiers:
     `src/core/client/cl_input.js:75-93`).
   - **Look and impulse:** the agent adds view-angle deltas and the impulse
     between `CL_BaseMove` and `CL_SendMove` in `CL_SendCmd`
-    (`src/core/client/cl_main.js:1470-1476`).
+    (`src/core/client/cl_main.js:1470-1476`). `CL_SendMove` drops a level's
+    first two moves, as id's does, so in lockstep a step's impulse waits for
+    the first tic whose move is sent. A step too short for that says so in an
+    event, and the impulse goes with the next move.
   - **Result:** the server sees an ordinary `usercmd_t`, so NQ physics are
     untouched.
   - **Granularity:** tics are 1/72 s, matching `host_maxfps`.

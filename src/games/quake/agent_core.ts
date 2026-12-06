@@ -90,6 +90,7 @@ export interface AgentAction {
   pitch?: number;
   /** absolute yaw */
   face?: number;
+  /** sent once, in the step's first move that goes out (a level drops two) */
   impulse?: number;
   /** leave the buttons held after the step, until a step names buttons */
   hold?: boolean;
