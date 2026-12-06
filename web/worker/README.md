@@ -179,27 +179,23 @@ data) can be played.
 The Custom Domain makes the Worker the hostname's origin and creates its DNS
 record. Workers on routes run in front of it (Cloudflare's Custom Domains page,
 "Interaction with Routes"), which is how the lobby's `/mp/lobby*` route gets its
-path. Cloudflare can't create it while the hostname has another record, such as
-the CNAME a Cloudflare Tunnel adds. To move `quake.anglezarke.games` off a
-tunnel:
+path. Cloudflare can't create it while the hostname has another DNS record.
+`quake.anglezarke.games` is set up this way already; for another hostname, change
+it in both Workers' `wrangler.jsonc`, then:
 
-1. Deploy the lobby with its route first (`../../lobby/worker/README.md`) and store its
-   secrets (Turnstile, TURN). The route takes `/mp/lobby` from the tunnel at
-   once.
-2. In the dashboard (DNS, Records for `anglezarke.games`), delete the
-   `quake.anglezarke.games` CNAME that points at the tunnel.
-3. Run the two commands above. Wrangler creates the Custom Domain and its
-   record. The site is unreachable between steps 2 and 3.
-4. Check `https://quake.anglezarke.games/` loads, and that
-   `curl -i https://quake.anglezarke.games/mp/lobby` answers 426 "WebSocket
-   only" (the lobby Worker) rather than 404 (this Worker: the route isn't
-   running). Then check that hosting a room works (the Turnstile widget's
-   hostnames must include `quake.anglezarke.games`).
-5. Remove the tunnel's ingress rules for the hostname, or the tunnel itself.
+1. In the dashboard (DNS, Records for the zone), delete any record the hostname
+   has. If it served a site, that site is unreachable until step 2.
+2. Run the two commands above. Wrangler creates the Custom Domain and its
+   record.
+3. Deploy the lobby (`../../lobby/worker/README.md`) and store its secrets
+   (Turnstile, TURN). Its route needs the record from step 2.
+4. Check that the page loads, and that `curl -i https://<hostname>/mp/lobby`
+   answers 426 "WebSocket only" (the lobby Worker) rather than 404 (this Worker:
+   the route isn't running). Then check that hosting a room works (the Turnstile
+   widget's hostnames must include the hostname).
 
-Rooms on the Deno lobby (`deno task lobby`) are no longer reachable from that
-page once its `/mp/lobby` is the Worker's: it lists only rooms hosted in
-browsers.
+The page's `/mp/lobby` is the lobby Worker, which lists only rooms hosted in
+browsers, not those of a Deno lobby (`deno task lobby`).
 
 ## Headers and caching
 
@@ -288,6 +284,4 @@ Settings outside the repository that matter for this hostname:
   before TURN relay traffic passes the free allowance (not checked which
   notification types the account offers).
 - API tokens: a deploy token scoped to this account's Workers (and the zone's
-  Workers Routes for the first deploy), nothing wider. Once the tunnel is gone,
-  delete it in the dashboard and its credentials file
-  (`~/.cloudflared/<id>.json`): anyone holding that file can run the tunnel.
+  Workers Routes for the first deploy), nothing wider.
