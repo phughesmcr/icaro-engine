@@ -1,4 +1,4 @@
-// Origin: WinQuake/gl_model.c; QuakeSpasm Quake/gl_model.c; Ironwail Quake/gl_model.c
+// Origin: WinQuake/gl_model.c; QuakeSpasm Quake/gl_model.c; Ironwail Quake/gl_model.c; Quakespasm-Spiked Quake/gl_model.c
 // Parses a .bsp into model_t data, with QuakeSpasm's external .ent and .vis. Textures, sky layers and warp polygons
 // are made through gl_model_upload.ts; this module does not import three.
 

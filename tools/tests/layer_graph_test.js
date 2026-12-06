@@ -248,7 +248,7 @@ Deno.test("origin summary counts Icaro-only files and each engine's files and li
     "src/core/b.ts": "// Origin: WinQuake/cmd.c\nx\n",
     "src/core/c.ts":
       "// Origin: Icaro; WinQuake/host.c; QW/server/sv_ents.c; " +
-      "Ironwail Quake/sv_main.c\n1\n2\n3\n",
+      "Ironwail Quake/sv_main.c; Quakespasm-Spiked Quake/cvar.c\n1\n2\n3\n",
     "src/core/d.ts":
       "// Origin: QuakeSpasm Quake/image.c; QuakeSpasm Misc/qs_pak/default.cfg\n",
     "src/core/e.ts":
@@ -278,6 +278,7 @@ Deno.test("origin summary counts Icaro-only files and each engine's files and li
         QW: { files: 1, lines: 4 },
         QuakeSpasm: { files: 1, lines: 1 },
         Ironwail: { files: 1, lines: 4 },
+        "Quakespasm-Spiked": { files: 1, lines: 4 },
       },
       [
         { file: "src/core/e.ts", source: "cmd.c" },

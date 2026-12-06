@@ -554,7 +554,13 @@ export function readOrigins(root = DEFAULT_ROOT) {
 }
 
 /** The engines an Origin source can name, in the order the summary lists them. */
-export const ORIGIN_ENGINES = ["WinQuake", "QW", "QuakeSpasm", "Ironwail"];
+export const ORIGIN_ENGINES = [
+  "WinQuake",
+  "QW",
+  "QuakeSpasm",
+  "Ironwail",
+  "Quakespasm-Spiked",
+];
 
 const PATH = "[\\w.-]+(?:/[\\w.-]+)*";
 const SOURCE_FORMATS = [
@@ -562,12 +568,14 @@ const SOURCE_FORMATS = [
   ["QW", new RegExp(`^QW/(?:client|server)/${PATH}$`)],
   ["QuakeSpasm", new RegExp(`^QuakeSpasm (?:Quake|Misc)/${PATH}$`)],
   ["Ironwail", new RegExp(`^Ironwail Quake/${PATH}$`)],
+  ["Quakespasm-Spiked", new RegExp(`^Quakespasm-Spiked Quake/${PATH}$`)],
 ];
 
 /**
  * The engine an Origin source names, or null when it doesn't fit
  * `<engine> <path in its repository>`: `WinQuake/cmd.c`,
- * `QW/client/pmove.c`, `QuakeSpasm Quake/image.c`, `Ironwail Quake/gl_fog.c`.
+ * `QW/client/pmove.c`, `QuakeSpasm Quake/image.c`, `Ironwail Quake/gl_fog.c`,
+ * `Quakespasm-Spiked Quake/cvar.c`.
  */
 export function originEngine(source) {
   for (const [engine, re] of SOURCE_FORMATS) {
@@ -633,7 +641,7 @@ function reportOrigins(root) {
   p(`src files: ${entries.length + missing.length}, ${sum.lines} lines`);
   const row = (name, t) =>
     p(
-      `  ${name.padEnd(12)}${String(t.files).padStart(4)} files ` +
+      `  ${name.padEnd(18)}${String(t.files).padStart(4)} files ` +
         `${String(t.lines).padStart(7)} lines`,
     );
   row("Icaro only", sum.icaroOnly);
