@@ -68,6 +68,12 @@ file citing several counts under each). Then come the unrecognised sources, the
 detail by Origin line and folder, and any file without the line. It is a report,
 not a check.
 
+10.2 is done (#690): the layer test also fails on a new Quake name (a content
+file, a mission pack, an item bit) in the code of `core/` or `render/`. The
+baseline has the 32 there were, in the 12 files that 10.4 and 10.5 name. The
+names the engine keeps are in `ENGINE_NAMES` (`tools/layer_graph.js`), each with
+its reason: `id1`, and the pictures and sounds every Quake-format game supplies.
+
 ## Target, 2026-12
 
 Layers, with imports pointing downward only:
