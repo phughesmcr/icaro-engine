@@ -106,6 +106,15 @@ and Mods menus take their titles from the game (`MapsMenuGame`,
 `M_Maps_SetGame`); Quake's are in `menu_levels.ts`. The layer test fails if a
 folder in `src/games/` imports another game's, or if `games/shared/` imports any.
 
+10.6b is done (#700): the options, video, keys, setup, load, save, multiplayer,
+join, game options and quit screens are in `src/games/shared/`
+(`menu_options.ts`, `menu_keys.ts`, ...), with the dispatch that every menu's
+keys, drawing, mouse and touch go through (`menu_dispatch.ts`). A game gives them
+one `MenuGame` (`menu_game.ts`) from its `M_Init`: its screens, the menus they go
+back to, the pictures, the key rows, the levels and the teamplay names.
+`games/quake/menu.ts` keeps the main, single player, help and credits screens
+(about 730 lines, from 3,431).
+
 ## Target, 2026-12
 
 Layers, with imports pointing downward only:
