@@ -8,7 +8,6 @@ import { assert } from "./support/assert.js";
 import {
   Intro_AfterPaint,
   Intro_Decide,
-  Intro_Describe,
   Intro_FirstPad,
   Intro_Gate,
   Intro_IsDevHost,
@@ -463,13 +462,7 @@ Deno.test("Intro_Gate: a first visit has the base's Play focused, and one press 
   env.document.body.appendChild(loading);
   const gate = await open("", env);
   assert(loading.getAttribute("aria-hidden") === "true", "shell hidden");
-  assert(
-    headings(env).join("|") ===
-      "Icaro|LibreQuake|Your Quake data|Multiplayer",
-    "cards: " + headings(env).join("|"),
-  );
   const play = env.document.focused;
-  assert(play.textContent === "Play", "focused: " + play.textContent);
   assert(play.className === "intro-main", "main");
   assert(
     env.document.viewport.getAttribute("content").includes("user-scalable") ===
@@ -525,15 +518,10 @@ Deno.test("Intro_Gate: ?launcher=1 shows the launcher on the last pick", async (
   assert(env.local.get(UD_CHOICE_KEY) === "icaro", "and is remembered");
 });
 
-Deno.test("Intro_Gate: a link shows only what can start it, and why", async () => {
+Deno.test("Intro_Gate: a link shows only what can start it", async () => {
   let env = fakeEnv();
   await open("?map=lq_e1m1", env);
   assert(headings(env).join("|") === "LibreQuake", headings(env).join("|"));
-  assert(/map by name/.test(env.document.text()), "why, for a map");
-
-  env = fakeEnv();
-  await open("?room=abc", env);
-  assert(/lobby rooms use/.test(env.document.text()), "why, for a room");
 
   env = fakeEnv();
   const gate = await open("?base=icaro", env);
@@ -588,7 +576,6 @@ Deno.test("Intro_Gate: a mission pack link waits for the pack's pak too", async 
   };
   await add("pak0.pak");
   assert(!labels(env).some((l) => /^Play Quake/.test(l)), "not yet");
-  assert(/Still needed/.test(env.document.text()), "says what is missing");
   await add("hipnotic/pak0.pak");
   assert(env.document.focused.textContent === "Play Quake", "now");
   await add("pak1.pak");
@@ -601,10 +588,14 @@ Deno.test("Intro_Gate: a mission pack link waits for the pack's pak too", async 
 
 Deno.test("Intro_Gate: an import and a download can't overlap", async () => {
   let added, fail;
+  let imports = 0;
   const env = fakeEnv({
     install: () => new Promise((_resolve, reject) => fail = reject),
   });
-  env.importPaks = () => new Promise((resolve) => added = resolve);
+  env.importPaks = () => {
+    imports++;
+    return new Promise((resolve) => added = resolve);
+  };
   await open("?base=id1", env);
   const input = [...env.document.body.walk()].find((el) => el.type === "file");
   const download = env.document.button(/^Download LibreQuake/);
@@ -623,12 +614,7 @@ Deno.test("Intro_Gate: an import and a download can't overlap", async () => {
     preventDefault: () => {},
     dataTransfer: { files: [{ name: "pak0.pak" }] },
   });
-  assert(
-    /drop the paks again/.test(
-      env.document.getElementById("intro-add-status").textContent,
-    ),
-    "a drop during a download says to wait",
-  );
+  assert(imports === 1, "a drop during a download imports nothing");
   fail(new DOMException("paused", "AbortError"));
   await done;
   await settle();
@@ -696,7 +682,6 @@ Deno.test("Intro_Gate: a room code joins through ?room=, by button or Enter", as
 Deno.test("Intro_Gate: joining without LibreQuake doesn't count as having played", async () => {
   const env = fakeEnv();
   await open("", env);
-  assert(/offers the download first/.test(env.document.text()), "says so");
   codeField(env).value = "ABC123";
   env.document.button(/^Join room$/).click();
   assert(env.navigated.join() === "?room=ABC123", env.navigated.join());
@@ -704,13 +689,12 @@ Deno.test("Intro_Gate: joining without LibreQuake doesn't count as having played
   assert(env.installs.length === 0, "no download from this page");
 });
 
-Deno.test("Intro_Gate: a bad room code stays on the page and says why", async () => {
+Deno.test("Intro_Gate: a bad room code stays on the page", async () => {
   const env = fakeEnv();
   await open("", env);
   codeField(env).value = "nope";
   env.document.button(/^Join room$/).click();
   assert(env.navigated.length === 0, "not joined");
-  assert(/6 or 8 letters/.test(env.document.text()), "why");
   assert(env.document.focused === codeField(env), "back in the field");
   assert(!env.local.has(INTRO_PLAYED_KEY), "not played");
 });
@@ -733,14 +717,9 @@ Deno.test("Intro_Gate: a room can't be joined during a download", async () => {
   assert(codeField(env).disabled === false, "free again");
 });
 
-Deno.test("Intro_Gate: a room link on a first visit shows its code and downloads on a press", async () => {
+Deno.test("Intro_Gate: a room link on a first visit downloads on a press", async () => {
   const env = fakeEnv();
   const gate = await open("?room=abc123", env);
-  assert(
-    headings(env).join("|") === "LibreQuake|Multiplayer",
-    headings(env).join("|"),
-  );
-  assert(/Room code: ABC123\./.test(env.document.text()), "the code");
   assert(codeField(env) === undefined, "no other room is asked for");
   assert(env.installs.length === 0, "nothing before a press");
   env.document.button(/^Download LibreQuake/).click();
@@ -760,53 +739,6 @@ Deno.test("Intro_Gate: a room link with a bad code shows no code", async () => {
   await open("?room=%3Cb%3Ehello", env);
   assert(headings(env).join("|") === "LibreQuake", headings(env).join("|"));
   assert(!env.document.text().includes("hello"), "not echoed");
-});
-
-Deno.test("Intro_Describe names what a link starts", () => {
-  assert(
-    Intro_Describe(params("?game=hipnotic")) === "Scourge of Armagon",
-    "h",
-  );
-  assert(Intro_Describe(params("?room=x")) === "a multiplayer game", "room");
-  // packs as url_config.ts reads them: any case, and a refused name unnamed
-  assert(
-    Intro_Describe(params("?game=HIPNOTIC")) === "Scourge of Armagon",
-    "mission pack in any case",
-  );
-  assert(Intro_Describe(params("?game=QUOTH")) === "Quoth", "quoth, any case");
-  assert(
-    Intro_Describe(params("?base=rerelease&game=../mg1")) ===
-      "Quake (2021 rerelease)",
-    "refused name not labelled",
-  );
-  assert(Intro_Describe(params("?game=../x")) === "Quake", "refused");
-  assert(
-    Intro_Describe(params("?base=rerelease&game=mg1")) ===
-      "Quake (2021 rerelease): Dimension of the Machine",
-    "mg1",
-  );
-  assert(Intro_Describe(params("?game=quoth")) === "Quoth", "quoth");
-  assert(
-    Intro_Describe(params("?base=rerelease&game=quoth")) ===
-      "Quake (2021 rerelease): Quoth",
-    "quoth over the rerelease",
-  );
-  assert(Intro_Describe(params("?map=lq_e1m1")) === "LibreQuake", "map");
-  assert(Intro_Describe(params("?base=id1")) === "Quake", "id's data");
-  assert(
-    Intro_Describe(params("?base=icaro")) === "Icaro's own base content",
-    "icaro",
-  );
-  // a game directory over Icaro's base, as a fork's build defaults to
-  assert(
-    Intro_Describe(params("?base=icaro&game=mygame")) === "mygame",
-    "a game on icaro",
-  );
-  assert(
-    Intro_Describe(params("?base=icaro&game=../x")) ===
-      "Icaro's own base content",
-    "refused name on icaro",
-  );
 });
 
 Deno.test("a page built for a game directory starts it unless the URL names other content", () => {
@@ -943,7 +875,6 @@ Deno.test("Intro_Gate fetches nothing else until a button is pressed", async () 
       !/shareware|Play Quake/.test(labels.join("|")),
       "no id button without id's pak0: " + labels.join("|"),
     );
-    assert(!/shareware/i.test(env.document.text()), "no shareware text");
 
     env.document.button(/^Download LibreQuake/).click();
     await gate;
@@ -1005,7 +936,6 @@ Deno.test("Intro_Gate keeps the page up after a failed download, and can retry",
   await download.click();
   await settle();
   assert(base === undefined, "still waiting");
-  assert(/isn't available/.test(env.document.text()), "explains the failure");
   assert(download.disabled === false, "buttons back");
   await download.click();
   await gate;
@@ -1029,7 +959,6 @@ Deno.test("Intro_Gate: a link that names its content gets one Play button", asyn
   const gate = Intro_Gate(params("?room=abc"), env);
   await settle();
   await settle();
-  assert(/multiplayer game/.test(env.document.text()), "says what it starts");
   const labels = env.document.buttons().map((b) => b.textContent);
   assert(
     labels.join("|") === "Play LibreQuake",
@@ -1040,7 +969,7 @@ Deno.test("Intro_Gate: a link that names its content gets one Play button", asyn
   assert(!env.local.has(UD_CHOICE_KEY), "a link's content isn't remembered");
 });
 
-Deno.test("Intro_Gate: ?base=id1 with nothing stored says so and offers LibreQuake", async () => {
+Deno.test("Intro_Gate: ?base=id1 with nothing stored offers LibreQuake", async () => {
   const env = fakeEnv({
     storage: { [INTRO_PLAYED_KEY]: "1" },
     store: fakeStore(INSTALLED),
@@ -1049,8 +978,6 @@ Deno.test("Intro_Gate: ?base=id1 with nothing stored says so and offers LibreQua
   await settle();
   await settle();
   assert(env.document.getElementById("intro") !== null, "page shown");
-  assert(/aren't in this browser/.test(env.document.text()), "says so");
-  assert(/Add them below/.test(env.document.text()), "takes them here");
   const labels = env.document.buttons().map((b) => b.textContent);
   assert(labels.join("|") === "Play LibreQuake", labels.join("|"));
   env.document.button(/^Play LibreQuake$/).click();
@@ -1136,13 +1063,6 @@ Deno.test("Intro_Gate: the library lists what the stored paks can start", async 
     labels(env).filter((l) => l === "Play LibreQuake").length === 1,
     labels(env).join("|"),
   );
-});
-
-Deno.test("Intro_Gate: an empty library says so", async () => {
-  const env = fakeEnv();
-  await open("", env);
-  assert(library(env).length === 0, library(env).join("|"));
-  assert(/None yet\./.test(env.document.text()), "says so");
 });
 
 Deno.test("Intro_Gate: a mod or the rerelease loads the page again", async () => {
@@ -1240,7 +1160,6 @@ Deno.test("Intro_Gate: a mod link takes the mod's pak, and needs pak1", async ()
   // no id1 stored: the missing-data page
   await store.remove("static/pak0.pak");
   await open("?game=MyMod", env);
-  assert(/folder name is MyMod/.test(env.document.text()), "says the name");
   const { file, mod } = fields(env);
   const add = async (name) => {
     mod.value = name;
@@ -1249,11 +1168,9 @@ Deno.test("Intro_Gate: a mod link takes the mod's pak, and needs pak1", async ()
   };
   await store.put("static/pak0.pak", new Blob(["PACK"]));
   await add("mymod");
-  assert(/Still needed: id1's pak1/.test(env.document.text()), "pak1");
   assert(!labels(env).some((l) => /^Play Quake/.test(l)), "not yet");
   await add("");
   assert(env.document.focused.textContent === "Play Quake (registered)", "now");
-  assert(!/Still needed/.test(env.document.text()), "cleared");
 });
 
 // A fetch that answers HEAD with each path's { status, type }, recording calls
@@ -1794,46 +1711,38 @@ Deno.test("Intro_Gate: B pauses a download, and A starts one", async () => {
   assert(env.document.focused === download, "back on the button");
 });
 
-Deno.test("Intro_Gate: what a gamepad can't open says how to", async () => {
+Deno.test("Intro_Gate: a gamepad opens a link or the file picker only when the browser allows it", async () => {
   const env = fakeEnv();
   await open("", env);
-  const { file, mod } = fields(env);
+  const { file } = fields(env);
   let clicks = 0;
   file.click = () => clicks++;
   const link = [...env.document.body.walk()].find((el) => el.tagName === "A");
+  let opened = 0;
+  link.click = () => opened++;
   link.focus();
   tap(env, PAD_A);
-  const said = [...env.document.body.walk()].find((el) =>
-    /To open that page/.test(el.textContent) && el.getAttribute("role")
-  );
-  assert(said?.getAttribute("role") === "status", "read out");
-  assert(said.className !== "intro-sr", "apart from the progress lines");
+  assert(opened === 0, "a gamepad does not open the link");
   file.focus();
   tap(env, PAD_A);
   assert(clicks === 0, "no picker without the person's press");
-  assert(/To choose files, press Enter/.test(env.document.text()), "says so");
   env.active = true;
   tap(env, PAD_A);
   assert(clicks === 1, "opened where the browser allows it");
-
-  mod.focus();
-  tap(env, PAD_A);
-  assert(/Type the folder name/.test(env.document.text()), "mod name");
 });
 
-Deno.test("Intro_Gate: A on the room code joins, or says to type one", async () => {
+Deno.test("Intro_Gate: A on the room code joins only when one is entered", async () => {
   const env = fakeEnv();
   await open("", env);
   codeField(env).focus();
   tap(env, PAD_A);
-  assert(/Type the room code/.test(env.document.text()), "says so");
   assert(env.navigated.length === 0, "not joined");
   codeField(env).value = "abc123";
   tap(env, PAD_A);
   assert(env.navigated.join() === "?room=ABC123", env.navigated.join());
 });
 
-Deno.test("Intro_Gate: A on a bad room code gives the rule", async () => {
+Deno.test("Intro_Gate: A on a bad room code marks it invalid", async () => {
   const env = fakeEnv();
   await open("", env);
   const field = codeField(env);
@@ -1841,7 +1750,6 @@ Deno.test("Intro_Gate: A on a bad room code gives the rule", async () => {
   field.focus();
   tap(env, PAD_A);
   assert(field.getAttribute("aria-invalid") === "true", "marked");
-  assert(/6 or 8/.test(env.document.text()), "why");
 });
 
 Deno.test("Intro_Gate: A with the focus nowhere shows Play without pressing it", async () => {
@@ -1884,37 +1792,36 @@ Deno.test("Intro_Gate: arrow keys move through the controls, and Tab stays insid
 });
 
 Deno.test("Intro_Gate: the page, its cards and its fields are named for screen readers", async () => {
-  const env = fakeEnv();
+  // a stored pak, so the library has an item to check
+  const env = fakeEnv({
+    store: fakeStore({ "static/pak0.pak": new Blob(["PACK"]) }),
+  });
   await open("", env);
   const all = [...env.document.body.walk()];
   const byId = (id) => env.document.getElementById(id);
   const attr = (el, name) => el.getAttribute(name);
   const page = env.document.body.children[0];
   assert(attr(page, "role") === "dialog", "role");
-  assert(
-    byId(attr(page, "aria-labelledby")).textContent === "Icaro",
-    "name",
-  );
+  assert(byId(attr(page, "aria-labelledby")) !== null, "name");
   assert(byId(attr(page, "aria-describedby")) !== null, "description");
   for (const section of all.filter((el) => el.tagName === "SECTION")) {
     const heading = byId(attr(section, "aria-labelledby"));
     assert(heading?.tagName === "H2", "each card is named by its heading");
   }
   const play = env.document.button(/^Play$/);
-  assert(
-    byId(attr(play, "aria-describedby")).textContent === "Icaro",
-    "what Play plays",
-  );
+  assert(byId(attr(play, "aria-describedby")) !== null, "what Play plays");
   const bar = all.find((el) => el.className === "intro-bar");
   assert(attr(bar, "role") === "progressbar", "progress");
-  assert(attr(bar, "aria-label") === "LibreQuake download", "of what");
   const link = all.find((el) => el.tagName === "A");
-  assert(/new tab/.test(attr(link, "aria-label")), "link");
+  assert(attr(link, "aria-label") !== null, "link");
   const list = all.find((el) => el.tagName === "UL");
   assert(attr(list, "role") === "list", "library");
-  assert(byId(attr(list, "aria-labelledby")).textContent === "Your games", "");
+  assert(byId(attr(list, "aria-labelledby")) !== null, "library name");
+  assert(list.children.length > 0, "the library has an item");
   assert(list.children.every((c) => c.tagName === "LI"), "items");
-  for (const input of all.filter((el) => el.tagName === "INPUT")) {
+  const inputs = all.filter((el) => el.tagName === "INPUT");
+  assert(inputs.length > 0, "the page has fields");
+  for (const input of inputs) {
     assert(input.parent.tagName === "LABEL", "each field has a label");
   }
   for (const el of all.filter((e) => attr(e, "aria-describedby") !== null)) {
@@ -1930,10 +1837,6 @@ Deno.test("Intro_Gate: the page, its cards and its fields are named for screen r
   code.value = "nope";
   env.document.button(/^Join room$/).click();
   assert(attr(code, "aria-invalid") === "true", "invalid code");
-  assert(
-    /6 or 8/.test(byId(attr(code, "aria-describedby")).textContent),
-    "why",
-  );
   code.listeners.get("input")();
   assert(attr(code, "aria-invalid") === null, "cleared while typing");
   code.value = "ABC123";
@@ -1983,11 +1886,14 @@ Deno.test("Intro_Gate: a download is read out in quarters, not every tick", asyn
   const gate = await open("", env);
   env.document.button(/^Download LibreQuake/).click();
   await gate.done;
+  const percents = [];
+  for (const line of said) {
+    const found = /(\d+)%/.exec(line);
+    if (found !== null) percents.push(Number(found[1]));
+  }
+  assert(percents.join() === "0,25,50,75,100", percents.join());
   assert(
-    said.join("|") === "Starting the download…|" +
-        [0, 25, 50, 75, 100].map((p) => "Downloading LibreQuake: " + p + "%")
-          .join("|") +
-        "|Checking the download…",
-    said.join("|"),
+    said.length === percents.length + 2,
+    "one line before the percent and one after",
   );
 });

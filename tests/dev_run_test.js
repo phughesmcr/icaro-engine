@@ -3,7 +3,7 @@
 // base and on LibreQuake, each in a child process, and the import graph that
 // keeps the dev tools out of the game and the servers.
 
-import { assert, assertJson } from "./support/assert.js";
+import { assert, assertJson, assertRejects } from "./support/assert.js";
 import { fileURLToPath } from "node:url";
 import { dev_run, dev_script_path } from "../tools/dev/run.ts";
 import { dev_open } from "../tools/dev/session.ts";
@@ -12,19 +12,6 @@ import { Pak_Write } from "../tools/base/pak.js";
 import { GD_BASE_MAPS, GD_MAPS } from "../server/game_data.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
-
-async function assertRejects(promise, pattern, message) {
-  try {
-    await promise;
-  } catch (err) {
-    assert(
-      pattern.test(err.message),
-      `${message}: wrong error: ${err.message}`,
-    );
-    return;
-  }
-  throw new Error(message + ": did not reject");
-}
 
 async function withScript(source, fn) {
   const dir = await Deno.makeTempDir({ prefix: "icaro-dev-test-" });
@@ -107,7 +94,7 @@ Deno.test("dev-run: two sessions with different content at once", async () => {
     assertJson(b.map, GD_MAPS.level, "LibreQuake's map");
 
     await assertRejects(
-      base.map(GD_MAPS.level),
+      () => base.map(GD_MAPS.level),
       /no map/,
       "the base has no LibreQuake map",
     );
@@ -152,7 +139,7 @@ Deno.test("dev-run: a script URL or a network share is refused", async () => {
       "\\\\host\\share\\script.js",
     ]
   ) {
-    await assertRejects(dev_run(script, ROOT), /local script/, script);
+    await assertRejects(() => dev_run(script, ROOT), /local script/, script);
   }
   // a Windows drive is not a URL scheme: the file is looked for
   let error = null;
@@ -166,22 +153,22 @@ Deno.test("dev-run: a script URL or a network share is refused", async () => {
 
 Deno.test("dev session: what open, load, dev and eval refuse", async () => {
   await assertRejects(
-    dev_open({ backend: "nope" }),
+    () => dev_open({ backend: "nope" }),
     /no backend/,
     "unknown backend",
   );
   await assertRejects(
-    dev_open({ base: "https://example.com/id1" }),
+    () => dev_open({ base: "https://example.com/id1" }),
     /base is one of/,
     "a URL for a base",
   );
   await assertRejects(
-    dev_open({ base: "icaro", game: "../x" }),
+    () => dev_open({ base: "icaro", game: "../x" }),
     /bad game directory/,
     "a path for a game",
   );
   await assertRejects(
-    dev_open({ base: "icaro", renderer: "webgpu" }),
+    () => dev_open({ base: "icaro", renderer: "webgpu" }),
     /no option renderer/,
     "a browser option headless",
   );
@@ -190,32 +177,32 @@ Deno.test("dev session: what open, load, dev and eval refuse", async () => {
   try {
     await s.map(GD_BASE_MAPS.hub);
     await assertRejects(
-      s.eval((load) => load("https://example.com/x.js")),
+      () => s.eval((load) => load("https://example.com/x.js")),
       /not a URL/,
       "load of a URL",
     );
     await assertRejects(
-      s.eval((load) => load("../outside.js")),
+      () => s.eval((load) => load("../outside.js")),
       /outside the repository/,
       "load above the root",
     );
     await assertRejects(
-      s.dev("../../core/host", "Host_Frame"),
+      () => s.dev("../../core/host", "Host_Frame"),
       /bad module name/,
       "dev outside src/app/dev",
     );
     await assertRejects(
-      s.dev("guard", "toString"),
+      () => s.dev("guard", "toString"),
       /no function/,
       "dev of no export",
     );
     const local = 1;
     await assertRejects(
-      s.eval(() => local),
+      () => s.eval(() => local),
       /local is not defined/,
       "a closure",
     );
-    await assertRejects(s.step(1.5), /whole number/, "half a tic");
+    await assertRejects(() => s.step(1.5), /whole number/, "half a tic");
     assertJson(await s.eval((_load, n) => n * 2, 21), 42, "arg and result");
     assertJson(
       await s.eval((_load, o = {}) => o.x ?? "default"),
@@ -267,12 +254,12 @@ Deno.test("dev guard: a write needs a local game with no guest", async () => {
   const s = await dev_open({ base: "icaro" });
   try {
     await assertRejects(
-      s.eval(() => 1),
+      () => s.eval(() => 1),
       /eval refused: this process runs no server/,
       "before a map",
     );
     await assertRejects(
-      s.dev("guard", "Dev_CheckWrite", "edit"),
+      () => s.dev("guard", "Dev_CheckWrite", "edit"),
       /edit refused/,
       "a dev write before a map",
     );
@@ -286,7 +273,7 @@ Deno.test("dev guard: a write needs a local game with no guest", async () => {
       svs.clients[1].netconnection = null;
     });
     await assertRejects(
-      s.eval(() => 1),
+      () => s.eval(() => 1),
       /eval refused: client 1 is not the loopback one/,
       "with a guest",
     );
@@ -307,13 +294,14 @@ Deno.test("dev session: a request that hangs ends the session", async () => {
   try {
     await s.map(GD_BASE_MAPS.hub);
     await assertRejects(
-      s.eval(() => {
-        for (;;);
-      }),
+      () =>
+        s.eval(() => {
+          for (;;);
+        }),
       /no reply after/,
       "an endless eval",
     );
-    await assertRejects(s.mark(), /no reply after/, "and after it");
+    await assertRejects(() => s.mark(), /no reply after/, "and after it");
   } finally {
     await s.close();
   }

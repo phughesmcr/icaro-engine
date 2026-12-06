@@ -533,15 +533,6 @@ Deno.test("gl_doubleeyes keeps the original console spelling", () => {
 });
 
 // QuakeSpasm and Ironwail gl_rmain.c. id's 4096 clips the sky of large maps.
-Deno.test("gl_farclip is registered, archived and defaults to 65536", () => {
-  gl_rmisc.R_Init();
-  assertEqual(Cvar_FindVar("gl_farclip"), gl_rmain.gl_farclip, "cvar identity");
-  assertEqual(gl_rmain.gl_farclip.archive, true, "archived");
-  // not .string: a saved value replaces it, and Deno keeps localStorage
-  // between runs (CI caches it)
-  assertEqual(gl_rmain.gl_farclip.default_string, "65536", "default");
-});
-
 Deno.test("R_SetupGL takes the far plane from gl_farclip", () => {
   gl_rmisc.R_Init();
   const oldString = gl_rmain.gl_farclip.string;

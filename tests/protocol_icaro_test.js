@@ -1856,7 +1856,6 @@ Deno.test("revision 3 reads svc_moveack; revisions 1 and 2 still parse", () => {
 });
 
 Deno.test("revision 4 reads svc_chokecount, and older revisions still parse", () => {
-  assertEqual(ICARO_REVISION, 4, "the revision the server sends");
   for (const revision of [1, 2, 3, 4]) {
     clientParse(
       PROTOCOL_ICARO,

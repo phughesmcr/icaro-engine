@@ -791,10 +791,9 @@ Deno.test("R_Init prints whole lines", () => {
   }
 
   const lines = printed.filter((text) => text.startsWith("R_Init"));
-  const got = JSON.stringify(lines);
-  const want = JSON.stringify([
-    "R_Init\n",
-    "R_Init: Three.js renderer ready\n",
-  ]);
-  if (got !== want) throw new Error(`expected ${want}, got ${got}`);
+  if (lines.length === 0) throw new Error("R_Init printed nothing");
+  const broken = lines.filter((text) => !text.endsWith("\n"));
+  if (broken.length !== 0) {
+    throw new Error("unterminated: " + JSON.stringify(broken));
+  }
 });

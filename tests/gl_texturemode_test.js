@@ -1,6 +1,6 @@
 // gl_draw.c Draw_TextureMode_f: the gl_texturemode console command.
 
-import { assertEqual } from "./support/assert.js";
+import { assertEqual, assertThrows } from "./support/assert.js";
 import { TD_MountBase } from "./support/test_data.js";
 import { gl_texfilter } from "../src/core/gl_texfilter_state.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
@@ -202,12 +202,9 @@ Deno.test("gl_texturemode re-filters a loaded alias model skin", async () => {
 });
 
 Deno.test("GL_ThreeFilter rejects a value outside gl_draw.c modes[]", () => {
-  let threw = false;
-  try {
-    glquake.GL_ThreeFilter(0x1234);
-  } catch (_e) {
-    threw = true;
-  }
-
-  assertEqual(threw, true, "unknown GL filter throws");
+  assertThrows(
+    () => glquake.GL_ThreeFilter(0x1234),
+    /0x1234/,
+    "unknown GL filter throws",
+  );
 });

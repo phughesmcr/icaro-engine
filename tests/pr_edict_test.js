@@ -1,5 +1,5 @@
 // pr_edict.ts: edicts, their lookup and indices, and ED_ParseGlobals.
-import { assertEqual } from "./support/assert.js";
+import { assertEqual, assertThrows } from "./support/assert.js";
 import {
   ED_Alloc,
   ED_FindField,
@@ -392,14 +392,11 @@ Deno.test("ED_ParseGlobals raises a Host_Error on EOF or a } in the value positi
   try {
     qcvm.progs = { numglobaldefs: 0 };
     for (const text of ['"a" "1"\n', '"a"\n', '"a" }\n']) {
-      let threw = false;
-      try {
-        ED_ParseGlobals(text);
-      } catch (_e) {
-        threw = true;
-      }
-
-      assertEqual(threw, true, `threw for ${JSON.stringify(text)}`);
+      assertThrows(
+        () => ED_ParseGlobals(text),
+        /^host error$/,
+        `Host_Error for ${JSON.stringify(text)}`,
+      );
     }
 
     assertEqual(

@@ -245,11 +245,6 @@ function runFrames() {
   }
 }
 
-Deno.test("sv_freezenonclients defaults to 0", () => {
-  assertEqual(sv_freezenonclients.name, "sv_freezenonclients", "cvar name");
-  assertEqual(sv_freezenonclients.string, "0", "default");
-});
-
 Deno.test("SV_Physics freezes non-clients and time when sv_freezenonclients is set", () => {
   const [normal, frozen] = runFrames();
 

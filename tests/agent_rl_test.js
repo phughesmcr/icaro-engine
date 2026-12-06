@@ -3,7 +3,7 @@
 // the vector's contents, the reward and episode ends, and determinism under a
 // seed.
 
-import { assert } from "./support/assert.js";
+import { assert, assertThrows } from "./support/assert.js";
 import { mcp_session } from "./support/agent_mcp_client.js";
 import {
   Agent_Attach,
@@ -119,13 +119,11 @@ Deno.test({
         map: 43,
       }]
     ) {
-      let threw = false;
-      try {
-        Agent_RLSpec(bad);
-      } catch {
-        threw = true;
-      }
-      assert(threw, "accepted " + JSON.stringify(bad));
+      assertThrows(
+        () => Agent_RLSpec(bad),
+        new RegExp("rl: " + Object.keys(bad)[0]),
+        "accepted " + JSON.stringify(bad),
+      );
     }
   },
 });
@@ -314,6 +312,7 @@ Deno.test({
       "no server-only kinds with truth",
     );
     const f = slots(false);
+    assert(f.length > 0, "no slots without truth");
     assert(f.every((s) => s.hp === -1), "hp without truth");
     assert(
       !f.some((s) =>

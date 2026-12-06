@@ -4,7 +4,7 @@
 // built without progs.dat; tests/base_qc_test.js builds it with the committed
 // one.
 
-import { assertEqual } from "./support/assert.js";
+import { assertEqual, assertThrows } from "./support/assert.js";
 import { fileURLToPath } from "node:url";
 import { com_args_state } from "../src/core/com_args_state.ts";
 import { BASE_PAK_MARKER, COM_LoadPackFile } from "../src/core/pak.ts";
@@ -89,23 +89,11 @@ Deno.test("base: the build refuses an over-budget pak or a stray source", () => 
   const sources = Base_ReadSources(BASE_DIR);
   const big = new Map(sources);
   big.set("quake.rc", new Uint8Array(BASE_PAK_BUDGET));
-  let threw = false;
-  try {
-    Base_Build(big);
-  } catch {
-    threw = true;
-  }
-  assertEqual(threw, true, "over budget");
+  assertThrows(() => Base_Build(big), /budget/, "over budget");
 
   const stray = new Map(sources);
   stray.set("stray.dat", new Uint8Array(4));
-  threw = false;
-  try {
-    Base_Build(stray);
-  } catch {
-    threw = true;
-  }
-  assertEqual(threw, true, "unexpected source");
+  assertThrows(() => Base_Build(stray), /stray\.dat/, "unexpected source");
 });
 
 Deno.test("base: a generator's source is required, and the glyph source is not copied", () => {
@@ -279,21 +267,17 @@ Deno.test("base: Pak_Write sorts, packs and refuses bad names", () => {
   assertEqual(a.length, 12 + 1 + 1 + 2 + 3 * 64, "no padding");
 
   for (const bad of ["", "x".repeat(56), "sp ace", "café"]) {
-    let threw = false;
-    try {
-      Pak_Write([entry(bad, "x")]);
-    } catch {
-      threw = true;
-    }
-    assertEqual(threw, true, "refuses " + JSON.stringify(bad));
+    assertThrows(
+      () => Pak_Write([entry(bad, "x")]),
+      /bad entry name/,
+      "refuses " + JSON.stringify(bad),
+    );
   }
-  let threw = false;
-  try {
-    Pak_Write([entry("a", "1"), entry("a", "2")]);
-  } catch {
-    threw = true;
-  }
-  assertEqual(threw, true, "refuses a duplicate");
+  assertThrows(
+    () => Pak_Write([entry("a", "1"), entry("a", "2")]),
+    /duplicate/,
+    "refuses a duplicate",
+  );
 });
 
 Deno.test("base: Icaro's own pak is not a modified game", () => {

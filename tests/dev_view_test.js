@@ -2,22 +2,9 @@
 // runner (tools/dev/) on Icaro's base, each session in a child process. What
 // the pictures differ by is measured in a browser (tools/dev/README.md).
 
-import { assert, assertJson } from "./support/assert.js";
+import { assert, assertJson, assertRejects } from "./support/assert.js";
 import { dev_open } from "../tools/dev/session.ts";
 import { GD_BASE_MAPS } from "../server/game_data.ts";
-
-async function assertRejects(promise, pattern, message) {
-  try {
-    await promise;
-  } catch (err) {
-    assert(
-      pattern.test(err.message),
-      `${message}: wrong error: ${err.message}`,
-    );
-    return;
-  }
-  throw new Error(message + ": did not reject");
-}
 
 const view = (s, fn, ...args) => s.dev("view", fn, ...args);
 
@@ -47,12 +34,12 @@ Deno.test("dev view: the player is put at an exact view", async () => {
   const s = await dev_open({ base: "icaro" });
   try {
     await assertRejects(
-      view(s, "set", { fov: 90 }),
+      () => view(s, "set", { fov: 90 }),
       /view set refused: this process runs no server/,
       "a view before a map",
     );
     await assertRejects(
-      view(s, "freeze", {}),
+      () => view(s, "freeze", {}),
       /view freeze refused: this process runs no server/,
       "a freeze before a map",
     );
@@ -66,7 +53,11 @@ Deno.test("dev view: the player is put at an exact view", async () => {
         [{ fov: 200 }, /fov is from 10 to 170/],
       ]
     ) {
-      await assertRejects(view(s, "set", arg), error, JSON.stringify(arg));
+      await assertRejects(
+        () => view(s, "set", arg),
+        error,
+        JSON.stringify(arg),
+      );
     }
 
     const start = await view(s, "set", { fov: 90 });
@@ -102,12 +93,12 @@ Deno.test("dev view: a freeze runs to a time with the same randoms", async () =>
     const before = await state(a);
 
     await assertRejects(
-      view(a, "freeze", { time: before.time - 1 }),
+      () => view(a, "freeze", { time: before.time - 1 }),
       /time is from cl\.time/,
       "a time already past",
     );
     await assertRejects(
-      view(a, "freeze", { seed: 1.5 }),
+      () => view(a, "freeze", { seed: 1.5 }),
       /seed is a whole number/,
       "a seed",
     );
@@ -141,7 +132,7 @@ Deno.test("dev view: a freeze runs to a time with the same randoms", async () =>
     });
     for (const [fn, arg] of [["set", { fov: 90 }], ["freeze", {}], ["draw"]]) {
       await assertRejects(
-        view(b, fn, ...(arg === undefined ? [] : [arg])),
+        () => view(b, fn, ...(arg === undefined ? [] : [arg])),
         new RegExp(`view ${fn} refused: client 1 is not the loopback one`),
         fn + " with a guest",
       );
