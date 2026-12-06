@@ -491,7 +491,8 @@ Deno.test("fuzzed client messages never throw, and a bad client is dropped", asy
   const { headless_init, headless_map } = await import(
     "../src/app/headless_host.ts"
   );
-  await TD_WithBasePak((pak) => headless_init({ pak }));
+  const { defaultGame } = await import("../src/app/client_games.ts");
+  await TD_WithBasePak((pak) => headless_init(defaultGame, { pak }));
   await headless_map("start");
 
   const net = await import("../src/core/net/net.ts");

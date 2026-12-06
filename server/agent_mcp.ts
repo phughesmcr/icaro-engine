@@ -434,7 +434,11 @@ export function agent_mcp_engine(): Promise<Engine> {
   const chosen = content;
   engine = (async () => {
     const headless = await import("../src/app/headless_host.ts");
-    await headless.headless_init(agent_mcp_headless_options(chosen));
+    const { defaultGame } = await import("../src/app/client_games.ts");
+    await headless.headless_init(
+      defaultGame,
+      agent_mcp_headless_options(chosen),
+    );
     const e: Engine = {
       agent: await import("../src/games/quake/agent/agent.ts"),
       pak: await import("../src/core/pak.ts"),

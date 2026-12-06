@@ -11,6 +11,7 @@ import {
   headless_init,
   headless_run,
 } from "../../src/app/headless_host.ts";
+import { defaultGame } from "../../src/app/client_games.ts";
 import { Cbuf_AddText } from "../../src/core/cmd.ts";
 import { cl, cls } from "../../src/core/client/client.ts";
 import { ca_connected } from "../../src/core/client_host.ts";
@@ -106,7 +107,7 @@ Deno.test("a headless client joins a room over WebSocket, moves and predicts", a
         "listens on -ip's address",
       );
 
-      await headless_init({ pak, websocket: true });
+      await headless_init(defaultGame, { pak, websocket: true });
       await headless_connect("ws://127.0.0.1:" + port);
       assertEqual(sv.active, false, "no local server");
       assertEqual(cls.state, ca_connected, "connected");

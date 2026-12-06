@@ -9,13 +9,14 @@ import {
   headless_map,
   headless_wait_signon,
 } from "../src/app/headless_host.ts";
+import { defaultGame } from "../src/app/client_games.ts";
 import { cl, cls } from "../src/core/client/client.ts";
 import { Cbuf_AddText } from "../src/core/cmd.ts";
 import { GD_BASE_MAPS } from "../gamedata/game_data.ts";
 import { TD_WithBasePak } from "./support/test_data.js";
 
 Deno.test("headless: playdemo plays a demo record and stop made", async () => {
-  await TD_WithBasePak((pak) => headless_init({ pak }));
+  await TD_WithBasePak((pak) => headless_init(defaultGame, { pak }));
   await headless_map(GD_BASE_MAPS.hub);
 
   Cbuf_AddText("record headless_stop " + GD_BASE_MAPS.hub + "\n");

@@ -1,0 +1,160 @@
+// Step 10.3 (docs/architecture-plan.md, Phase 10): the headless host runs a
+// client with a stub game, both halves, and no src/games/ code. The data is
+// Icaro's base (docs/base-content.md) with its own progs.dat, so the stub
+// server half has Quake's progs profile. stub_game_test.js is the dedicated
+// server's test, with a progs.dat of the stub's own.
+
+import { assert } from "./support/assert.js";
+import { gameChains, reachableFrom } from "./support/import_graph.js";
+import { TD_WithBasePak } from "./support/test_data.js";
+import { analyse } from "../tools/layer_graph.js";
+import { GD_BASE_MAPS } from "../gamedata/game_data.ts";
+import {
+  headless_frame,
+  headless_init,
+  headless_map,
+} from "../src/app/headless_host.ts";
+import { Cmd_AddCommand, Cmd_Exists } from "../src/core/cmd.ts";
+import { cl, cls } from "../src/core/client/client.ts";
+import { ca_connected, SIGNONS } from "../src/core/client_host.ts";
+import {
+  SCR_BeginLoadingPlaque,
+  SCR_EndLoadingPlaque,
+  SCR_ModalMessage,
+  SCR_UpdateScreen,
+} from "../src/core/client/gl_screen.ts";
+import { game_client_state } from "../src/core/game_client.ts";
+import { K_ESCAPE, Key_Event, key_game, key_menu } from "../src/core/keys.ts";
+import { key_state } from "../src/core/key_state.ts";
+import { pr_checkextension } from "../src/core/progs/pr_builtins.ts";
+import {
+  PR_InitBuiltins,
+  PR_InitProgsBuiltins,
+} from "../src/core/server/pr_cmds.ts";
+import { PROGHEADER_CRC } from "../src/core/server/progdefs.ts";
+import { sv } from "../src/core/server/server.ts";
+
+const ROOT = decodeURIComponent(new URL("../", import.meta.url).pathname);
+const SELF = "tests/stub_client_game_test.js";
+
+/** How often the engine called each member of the stub's client half. */
+const calls = {};
+const count = (name, result) => () => {
+  calls[name] = (calls[name] ?? 0) + 1;
+  return result;
+};
+
+/** A menu with nothing in it: escape opens and closes it. */
+function toggleMenu() {
+  count("toggleMenu")();
+  key_state.key_dest = key_state.key_dest === key_menu ? key_game : key_menu;
+}
+
+const stubClient = {
+  initMenus: count("initMenus"),
+  initScreen: count("initScreen"),
+  initHud: count("initHud"),
+  keydown: (key) => {
+    if (key === K_ESCAPE) toggleMenu();
+  },
+  keyRepeats: () => false,
+  toggleMenu,
+  menuMain: count("menuMain"),
+  menuState: () => ({ cursor: -1, grab: false }),
+  loadPics: () => Promise.resolve(),
+  shouldReturnOnError: () => false,
+  connectionError: count("connectionError"),
+  hudLines: count("hudLines", 0),
+  hudLayoutChanged: () => false,
+  hudChanged: count("hudChanged"),
+  drawHud: count("drawHud"),
+  drawIntermission: count("drawIntermission"),
+  drawFinale: count("drawFinale"),
+  drawMenu: count("drawMenu"),
+  powerupCshift: (_items, cshift) => {
+    cshift.percent = 0;
+  },
+  hidesViewModel: () => false,
+  updateScreen: SCR_UpdateScreen,
+  beginLoadingPlaque: SCR_BeginLoadingPlaque,
+  endLoadingPlaque: SCR_EndLoadingPlaque,
+  modalMessage: SCR_ModalMessage,
+};
+
+const stub = {
+  game: {
+    name: "stub",
+    protocolId: "stub",
+    progs: {
+      headerCrc: PROGHEADER_CRC,
+      initBuiltins: PR_InitBuiltins,
+      initProgsBuiltins: PR_InitProgsBuiltins,
+      checkextensionCvar: pr_checkextension,
+    },
+    defaultCfg: null,
+    roomRules: null,
+    initCommands() {
+      Cmd_AddCommand("stub_game", () => {});
+    },
+  },
+  clientGame: {
+    createClient: () => stubClient,
+    protocol: {
+      id: "stub",
+      tempEntities: {
+        init: count("tempEntities.init"),
+        parse: count("tempEntities.parse"),
+        update: count("tempEntities.update"),
+      },
+    },
+  },
+};
+
+Deno.test("a stub game boots a headless client and runs a map", async () => {
+  await TD_WithBasePak((pak) => headless_init(stub, { pak }));
+
+  assert(game_client_state.client === stubClient, "the stub's GameClient");
+  assert(game_client_state.protocolId === "stub", "the stub's protocol id");
+  assert(Cmd_Exists("stub_game"), "the stub's command");
+  for (const name of ["give", "menu_main", "+showscores"]) {
+    assert(!Cmd_Exists(name), name + " is Quake's, not the engine's");
+  }
+  for (
+    const name of ["initMenus", "initScreen", "initHud", "tempEntities.init"]
+  ) {
+    assert(calls[name] === 1, name + " ran " + calls[name] + " times");
+  }
+
+  await headless_map(GD_BASE_MAPS.hub);
+  assert(cls.state === ca_connected, "cls.state " + cls.state);
+  assert(cls.signon === SIGNONS, "cls.signon " + cls.signon);
+  assert(sv.active === true && sv.name === GD_BASE_MAPS.hub, "map " + sv.name);
+
+  const time = cl.time;
+  const hud = calls.drawHud ?? 0;
+  const te = calls["tempEntities.update"] ?? 0;
+  for (let i = 0; i < 72; i++) headless_frame();
+  assert(cl.time - time > 0.9, "a second of frames ran " + (cl.time - time));
+  assert((calls.drawHud ?? 0) > hud, "the stub's HUD is drawn");
+  assert(calls["tempEntities.update"] > te, "the stub's temp entities update");
+
+  Key_Event(K_ESCAPE, true);
+  Key_Event(K_ESCAPE, false);
+  headless_frame();
+  assert(key_state.key_dest === key_menu, "escape opens the stub's menu");
+  assert(calls.drawMenu > 0, "the stub's menu is drawn");
+  Key_Event(K_ESCAPE, true);
+  Key_Event(K_ESCAPE, false);
+  assert(key_state.key_dest === key_game, "escape closes it");
+});
+
+Deno.test("the stub client test's import graph has no src/games/ module", () => {
+  const self = Deno.readTextFileSync(ROOT + SELF);
+  const graph = analyse();
+  const seen = reachableFrom(graph, SELF, self);
+  for (const f of ["src/app/headless_host.ts", "src/core/client/cl_main.ts"]) {
+    assert(seen.has(f), "the walk from " + SELF + " misses " + f);
+  }
+  const bad = gameChains(seen);
+  assert(bad.length === 0, "game modules loaded:\n  " + bad.join("\n  "));
+});

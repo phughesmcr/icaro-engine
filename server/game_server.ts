@@ -37,7 +37,7 @@ import {
   Cvar_RegisterVariable,
   Cvar_SetValue,
 } from "../src/core/cvar.ts";
-import { quakeGame } from "../src/games/quake/game.ts";
+import { DEFAULT_GAME, games } from "../src/app/games.ts";
 import { server_context } from "../src/core/server_context.ts";
 import { Memory_Init } from "../src/core/zone.ts";
 import { PR_Init } from "../src/core/progs/pr_edict.ts";
@@ -426,13 +426,14 @@ async function Host_Init_Server() {
 
   // Only the game arguments go to COM_InitArgv (see gameArgv)
   COM_InitArgv(gameArgv(CONFIG));
-  server_context.game = quakeGame;
+  const game = games[DEFAULT_GAME];
+  server_context.game = game;
 
   // Initialize subsystems in order (from host.ts)
   Memory_Init();
   Cbuf_Init();
-  Cmd_Init(quakeGame.defaultCfg);
-  Host_InitCommands(quakeGame); // Register prespawn, spawn, begin commands
+  Cmd_Init(game.defaultCfg);
+  Host_InitCommands(game); // Register prespawn, spawn, begin commands
 
   // Dedicated: no ClientHost (client_host.ts) is installed, so Host_Map_f
   // connects no local client, and no client module loads
@@ -548,7 +549,7 @@ async function Host_Init_Server() {
   }
 
   // Initialize server systems
-  PR_Init(quakeGame.progs);
+  PR_Init(game.progs);
   Mod_Init();
   R_InitTextures();
   SV_Init();
@@ -626,7 +627,7 @@ async function Host_Init_Server() {
   if (await COM_EnsureFile("maps/" + CONFIG.defaultMap + ".bsp") !== true) {
     throw new Error("Map not found: maps/" + CONFIG.defaultMap + ".bsp");
   }
-  const roomRules = quakeGame.roomRules;
+  const roomRules = game.roomRules;
   if (roomRules !== null) {
     roomRules.applyGameOptions(CONFIG.gameOptions);
     roomRules.applyExitRules(CONFIG.gameOptions);

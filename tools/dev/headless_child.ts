@@ -162,8 +162,9 @@ async function open(options: Record<string, unknown>, dir: string) {
     (line: string) => record("console", line),
   );
   const headless = await import("../../src/app/headless_host.ts");
+  const { defaultGame } = await import("../../src/app/client_games.ts");
 
-  await headless.headless_init(opts);
+  await headless.headless_init(defaultGame, opts);
   // quake.rc runs on the first frames
   for (let i = 0; i < 10; i++) {
     headless.headless_frame();

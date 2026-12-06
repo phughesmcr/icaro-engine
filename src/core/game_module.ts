@@ -1,10 +1,11 @@
 // Origin: Icaro
 // What a game supplies to the engine: docs/design/engine-interfaces.md 2.7,
 // as amended by docs/archive/architecture-phases-2026-12.md "Phase 4, decided
-// 2026-12-01". The entry points (src/app/main.ts, server/game_server.ts,
-// src/app/headless_host.ts) pass the game's module to the host, which hands each
-// part to the engine code that uses it. Core never imports a game;
-// src/games/quake/game.ts is Quake's module.
+// 2026-12-01". The entry points (src/app/engine_start.ts, server/game_server.ts,
+// src/app/headless_host.ts's callers) take the game from a table (src/app/games.ts,
+// client_games.ts) and pass its module to the host, which hands each part to the
+// engine code that uses it. Core never imports a game; src/games/quake/game.ts is
+// Quake's module.
 //
 // GameModule is the server half and the host's. The client half (ClientGame:
 // createClient and the temp entities) is a separate object, so the dedicated
@@ -154,6 +155,14 @@ export interface ClientCshift {
  * bound once when the client is created, so the frame loop's calls allocate
  * nothing.
  */
+/** The open menu's cursor, for the accessibility mirror */
+export interface ClientMenuState {
+  /** The cursor's row, or -1 when the menu has none */
+  readonly cursor: number;
+  /** The menu takes the next key as a binding */
+  readonly grab: boolean;
+}
+
 export interface GameClient {
   /** M_Init (Host_Init's initMenus step) */
   initMenus(): void;
@@ -170,6 +179,15 @@ export interface GameClient {
   toggleMenu(): void;
   /** M_Menu_Main_f (Con_ToggleConsole_f with no map running) */
   menuMain(): void;
+  /** Web-only: the open menu's cursor (the accessibility mirror reads it) */
+  menuState(): ClientMenuState;
+  /**
+   * Web-only: loads the menus' PNG pictures, once, after Host_Init and before
+   * the first frame. `load` finds a path in the mounted paks and decodes it, or
+   * gives null when it is missing or damaged. Only the browser calls this:
+   * other hosts can't decode a PNG.
+   */
+  loadPics(load: (path: string) => Promise<ClientPic>): Promise<void>;
 
   /** Web-only M_ShouldReturnOnError: a failed connect goes back to a menu */
   shouldReturnOnError(): boolean;
@@ -248,4 +266,10 @@ export interface ClientGame {
     readonly id: string;
     readonly tempEntities: TempEntities;
   };
+}
+
+/** Both halves of a game, for a host with a client. */
+export interface PlayableGame {
+  readonly game: GameModule;
+  readonly clientGame: ClientGame;
 }

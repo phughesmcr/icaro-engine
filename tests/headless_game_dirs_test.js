@@ -9,6 +9,7 @@ import {
   headless_map,
   headless_search_paths,
 } from "../src/app/headless_host.ts";
+import { defaultGame } from "../src/app/client_games.ts";
 import {
   COM_EnsureFile,
   COM_LoadFile,
@@ -223,7 +224,7 @@ await Deno.writeTextFile(
 
 // Host_Init runs once per process, so every test shares this host and they
 // run in order
-await headless_init({
+await headless_init(defaultGame, {
   base: tmp,
   argv: ["-game", "fixa"],
   game_dirs: [tmp + "/elsewhere/fixb/"],

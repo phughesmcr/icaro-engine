@@ -6,7 +6,8 @@
 // client; this keeps the client and turns only its output off.
 //
 //   import { headless_init, headless_map, headless_frame } from './src/app/headless_host.ts';
-//   await headless_init();                // mounts the repository's data, runs Host_Init
+//   import { defaultGame } from './src/app/client_games.ts';
+//   await headless_init(defaultGame);     // mounts the repository's data, runs Host_Init
 //   await headless_map(GD_MAPS.level);    // resolves once the client has signed on
 //   for (let i = 0; i < 720; i++) headless_frame(); // 10 s of game time
 //
@@ -14,9 +15,12 @@
 // game data mounts before Host_Init, as common.c does, so a mission
 // pack's gfx.wad is the one loaded:
 //
-//   await headless_init({ argv: ['-hipnotic'], pak_sequence: true });
-//   await headless_init({ base: '/home/me/.quake/rerelease', argv: ['-game', 'mg1'] });
-//   await headless_init({ game_dirs: ['/path/to/quoth'] });
+//   await headless_init(defaultGame, { argv: ['-hipnotic'], pak_sequence: true });
+//   await headless_init(defaultGame, { base: '/home/me/.quake/rerelease', argv: ['-game', 'mg1'] });
+//   await headless_init(defaultGame, { game_dirs: ['/path/to/quoth'] });
+//
+// The caller passes the game, so this file imports none and a test can pass a
+// stub (tests/stub_client_game_test.js).
 //
 // Client state is then in src/core/client/client.ts (cl.time, cl.stats,
 // cl_entities) and
@@ -74,8 +78,7 @@ import {
 } from "../core/pak.ts";
 import { Host_Frame, Host_Init } from "../core/host.ts";
 import { CL_Host_Register } from "../core/client/cl_host.ts";
-import { quakeGame } from "../games/quake/game.ts";
-import { quakeClientGame } from "../games/quake/cl_game.ts";
+import type { PlayableGame } from "../core/game_module.ts";
 import { Cbuf_AddText } from "../core/cmd.ts";
 import { Mod_SetLoadClientAssets } from "../core/model/model.ts";
 import { ca_connected, cls, SIGNONS } from "../core/client/client.ts";
@@ -382,6 +385,7 @@ export function headless_search_paths(opts: HeadlessOptions = {}) {
  * minus its demo loop) and turns the 3D view off. Resolves once the host is
  * ready for commands and frames.
  *
+ * playable: both halves of the game to run (src/app/client_games.ts has them).
  * opts.pak: path of the pak to mount (default gamedata/game_data.ts's GD_PAK, the
  *   repository's data, or <opts.base>/id1/pak0.pak). Only that file is
  *   mounted, so a local pak1.pak doesn't change what runs, unless
@@ -410,7 +414,10 @@ export function headless_search_paths(opts: HeadlessOptions = {}) {
  * id1 pak, then in the data folder's id1/ when opts.base is set (as src/app/main.ts does with
  * static/).
  */
-export async function headless_init(opts: HeadlessOptions = {}) {
+export async function headless_init(
+  playable: PlayableGame,
+  opts: HeadlessOptions = {},
+) {
   if (headless_initialized === true) {
     throw new Error("headless_init: the host is already running");
   }
@@ -445,8 +452,8 @@ export async function headless_init(opts: HeadlessOptions = {}) {
   const clhost = CL_Host_Register({
     vid,
     renderer: null,
-    // Quake's client half: its menus, HUD and temp entities
-    game: quakeClientGame,
+    // The game's client half: its menus, HUD and temp entities
+    game: playable.clientGame,
     getPaletteTable: () => d_8to24table,
     VID_Init: (palette, gammaparm) =>
       VID_Init(palette, gammaparm, { headless: true }),
@@ -469,7 +476,7 @@ export async function headless_init(opts: HeadlessOptions = {}) {
 
   await Host_Init(
     { argv, argc: argv.length, basedir: "" },
-    quakeGame,
+    playable.game,
     clhost,
   );
 

@@ -10,6 +10,7 @@
 import { assertEqual } from "../../tests/support/assert.js";
 import { fileURLToPath } from "node:url";
 import { headless_frame, headless_init } from "../../src/app/headless_host.ts";
+import { defaultGame } from "../../src/app/client_games.ts";
 import { Con_SetAgentHook } from "../../src/core/console.ts";
 import { con_state } from "../../src/core/con_state.ts";
 import { COM_FindFile } from "../../src/core/pak.ts";
@@ -47,7 +48,7 @@ try {
     tmp + "/id1/pak0.pak",
     Base_Build(Base_ReadSources(BASE_DIR)),
   );
-  await headless_init({ pak: tmp + "/id1/pak0.pak" });
+  await headless_init(defaultGame, { pak: tmp + "/id1/pak0.pak" });
   // Host_Init only queues quake.rc: it runs, with default.cfg, on the first
   // frames
   for (let i = 0; i < 10; i++) headless_frame();

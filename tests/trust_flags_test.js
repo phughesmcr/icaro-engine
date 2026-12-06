@@ -9,6 +9,7 @@
 
 import { assertJson } from "./support/assert.js";
 import { headless_frame, headless_init } from "../src/app/headless_host.ts";
+import { defaultGame } from "../src/app/client_games.ts";
 import {
   Cbuf_IsEmpty,
   Cmd_Argc,
@@ -141,7 +142,7 @@ function flagged(flag) {
   return names.sort();
 }
 
-await TD_WithBasePak((pak) => headless_init({ pak }));
+await TD_WithBasePak((pak) => headless_init(defaultGame, { pak }));
 // The headless host has no renderer (docs/design/engine-interfaces.md decision 4),
 // so the renderer's cvars and commands (R_Init) are registered here, as the
 // browser client's Renderer.init does.

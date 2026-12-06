@@ -7,6 +7,7 @@ import {
   headless_init,
   headless_map,
 } from "../src/app/headless_host.ts";
+import { defaultGame } from "../src/app/client_games.ts";
 import { ca_disconnected, cls } from "../src/core/client/client.ts";
 import { Con_SetPrintFunctions } from "../src/core/common.ts";
 import { Cbuf_AddText } from "../src/core/cmd.ts";
@@ -16,7 +17,7 @@ import { TD_WithBasePak } from "./support/test_data.js";
 import { _sprintf } from "../src/core/console.ts";
 
 Deno.test("changelevel: a missing map ends the game with Host_Error", async () => {
-  await TD_WithBasePak((pak) => headless_init({ pak }));
+  await TD_WithBasePak((pak) => headless_init(defaultGame, { pak }));
   await headless_map(GD_BASE_MAPS.hub);
 
   let output = "";

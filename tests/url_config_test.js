@@ -6,6 +6,7 @@
 
 import { assert, assertJson } from "./support/assert.js";
 import { headless_frame, headless_init } from "../src/app/headless_host.ts";
+import { defaultGame } from "../src/app/client_games.ts";
 import { TD_WithBasePak } from "./support/test_data.js";
 import {
   URLCfg_Argv,
@@ -305,7 +306,7 @@ Deno.test("URLCFG_CVARS entries are well formed", () => {
 });
 
 // The engine, for the checks against real cvars
-await TD_WithBasePak((pak) => headless_init({ pak }));
+await TD_WithBasePak((pak) => headless_init(defaultGame, { pak }));
 // The headless host has no renderer (docs/design/engine-interfaces.md decision 4),
 // so the renderer's cvars and commands (R_Init) are registered here, as the
 // browser client's Renderer.init does.

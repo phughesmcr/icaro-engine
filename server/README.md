@@ -620,7 +620,8 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
   for the lobby and rooms, or a room's one `-ip` address
 - `../src/app/headless_host.ts` — Runs the whole game (host, local server and a client over
   the loopback driver) under Deno with no browser, WebGL or audio, for scripted
-  play; its header shows how to start a map and step frames. With the
+  play. The caller passes it the game; its header shows how to start a map and
+  step frames. With the
   `websocket` option the client can also join a room over WebSocket
   (`headless_connect`)
 - `agent_mcp.ts` — MCP server (stdio, on the official MCP TypeScript SDK,
