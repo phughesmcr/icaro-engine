@@ -14,7 +14,7 @@ const {
 } = await import("../server/game_server.ts");
 const common = await import("../src/core/common.ts");
 const { Room_IsRogue } = await import("../server/room_config.ts");
-const { GD_GameBaseDirectory } = await import("../server/game_data.ts");
+const { GD_GameBaseDirectory } = await import("../gamedata/game_data.ts");
 
 // The directories Host_Init_Server mounts for args, after id1
 function dirsFor(pakPath, args) {

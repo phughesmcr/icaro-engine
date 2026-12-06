@@ -52,7 +52,7 @@ import {
   Mod_RegisterUploader,
   R_InitTextures,
 } from "../../src/core/gl_model.ts";
-import { GD_BENCH_MAPS } from "../../server/game_data.ts";
+import { GD_BENCH_MAPS } from "../../gamedata/game_data.ts";
 import { host_state, host_timing } from "../../src/core/host_state.ts";
 import { qcvm } from "../../src/core/progs_state.ts";
 import { msg_state } from "../../src/core/msg_state.ts";

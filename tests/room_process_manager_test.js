@@ -2,7 +2,7 @@
 
 import { assert, assertEqual, assertJson } from "./support/assert.js";
 import { parseCreateConfig } from "../server/lobby_requests.ts";
-import { GD_PAK } from "../server/game_data.ts";
+import { GD_PAK } from "../gamedata/game_data.ts";
 import {
   createLineSplitter,
   formatRoomStatusLine,

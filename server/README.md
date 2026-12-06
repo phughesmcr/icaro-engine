@@ -20,7 +20,7 @@ The live server uses a two-tier multi-process architecture:
   / `Deno.upgradeWebTransport`)
 - Game data: `deno task fetch-data` (run once, with network) puts LibreQuake in
   `librequake/` of the data folder (`$ICARO_DATA`, else `~/.quake/`;
-  `server/data_dir.ts`), and the servers default to its `id1/pak0.pak`. The
+  `gamedata/data_dir.ts`), and the servers default to its `id1/pak0.pak`. The
   repository holds no pak. `-pak` takes another `pak0.pak`, such as your own
   copy of Quake's (`~/.quake/id1/pak0.pak`); any `pak1.pak`, `pak2.pak`, ...
   next to it is loaded too (see below). Every server needs
@@ -710,7 +710,7 @@ Cloudflare Containers run `linux/amd64`; on an Apple Silicon Mac add
 
 The image is the pinned `denoland/deno` Debian image (the Deno version in
 `.tool-versions`) plus an allowlist: `deno.json`, `deno.lock`, `package.json`,
-`server/`, `src/` and `tools/fetch_data.js`. Both stages copy `deno.lock` and
+`server/`, `src/` and `gamedata/` (code only, without its tests). Both stages copy `deno.lock` and
 `package.json` so `--frozen-lockfile` matches the lock (it records the root
 package's npm dependencies, and nothing from `package.json` is installed). A
 first build stage runs `deno task fetch-data`

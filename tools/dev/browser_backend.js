@@ -19,7 +19,7 @@ import process from "node:process";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 
-import { DataDir_Get } from "../../server/data_dir.ts";
+import { DataDir_Get } from "../../gamedata/data_dir.ts";
 import { COM_GameDirIsValid } from "../../src/platform/sys.ts";
 import { Dev_Checkout } from "./checkout.js";
 import { Dev_DecodePng } from "./diff.js";

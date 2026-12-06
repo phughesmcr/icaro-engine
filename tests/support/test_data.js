@@ -1,9 +1,9 @@
-// The repository's game data (server/game_data.ts), and Icaro's own base, for
+// The repository's game data (gamedata/game_data.ts), and Icaro's own base, for
 // tests that set up the engine's modules themselves rather than through
 // headless_init.
 
 import { fileURLToPath } from "node:url";
-import { GD_PAK_PATH, GD_PAK_SEQUENCE } from "../../server/game_data.ts";
+import { GD_PAK_PATH, GD_PAK_SEQUENCE } from "../../gamedata/game_data.ts";
 import { Base_Build, Base_Progs } from "../../base/gen/build.js";
 import { Base_ReadSources } from "../../base/gen/sources.js";
 

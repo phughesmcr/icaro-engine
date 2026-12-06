@@ -20,7 +20,7 @@ import {
 import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { DataDir_Get } from "../../server/data_dir.ts";
+import { DataDir_Get } from "../../gamedata/data_dir.ts";
 import { BASE_QC_PREFIX } from "./build.js";
 
 /**
@@ -62,7 +62,7 @@ export function Qc_SourcesHash(sources) {
 
 /**
  * env: the value of $FTEQCC (or undefined); dataDir: the data folder
- * (server/data_dir.ts), with its trailing slash. Returns the path of the
+ * (gamedata/data_dir.ts), with its trailing slash. Returns the path of the
  * compiler to use, or null when there is none.
  */
 export function Qc_FindCompiler(env, dataDir) {

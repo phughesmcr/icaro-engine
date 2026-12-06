@@ -21,7 +21,7 @@ const args = Deno.args;
 const RUNS = Number(arg("-runs", "5"));
 const BASE = arg("-base", null);
 const JSON_OUT = args.includes("-json");
-// without -base, the repository's data (server/game_data.ts)
+// without -base, the repository's data (gamedata/game_data.ts)
 
 const realLog = console.log;
 globalThis.__ICARO_QUIET_LOGS = true;

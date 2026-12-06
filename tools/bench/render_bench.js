@@ -1,6 +1,6 @@
 // CPU-side benchmark of the client's per-frame render paths: particles, the
 // rocket trail, and the 2D overlay draw calls into a stub canvas context. The
-// 2D rows run on the repository's real gfx.wad and palette (server/game_data.ts,
+// 2D rows run on the repository's real gfx.wad and palette (gamedata/game_data.ts,
 // run deno task fetch-data first), so the charset and pics are really built.
 //
 //   deno run --allow-read tools/bench/render_bench.js [-runs N] [-json]
@@ -153,8 +153,8 @@ function stubCanvas() {
 globalThis.document = { createElement: () => stubCanvas() };
 
 // The charset and pics come from gfx.wad, the palette from gfx/palette.lmp,
-// as Host_Init loads them (server/game_data.ts names the data)
-const { GD_PAK_PATH } = await import("../../server/game_data.ts");
+// as Host_Init loads them (gamedata/game_data.ts names the data)
+const { GD_PAK_PATH } = await import("../../gamedata/game_data.ts");
 const { COM_AddPakSequence, COM_LoadFile } = await import(
   "../../src/core/pak.ts"
 );

@@ -206,14 +206,18 @@ Deno.test("layer graph keeps render apart from core, game, platform and server",
     "src/games/quake/g.js": 'import "../../render/r.js";\n',
     "src/app/a.js": 'import "../render/r.js";\n',
     "server/srv.js": 'import "../src/render/r.js";\n',
+    "gamedata/gd.js": 'import "../src/render/r.js";\n',
+    "gamedata/tests/gd_test.js": 'import "../../src/render/r.js";\n',
   });
   try {
     const res = analyse(root, {
       "server/entry.js": "app",
       "server/srv.js": "app",
+      "gamedata/gd.js": "app",
     });
     const keys = res.violations.map(violationKey);
     const want = [
+      "across gamedata/gd.js -> src/render/r.js",
       "across server/srv.js -> src/render/r.js",
       "across src/games/quake/g.js -> src/render/r.js",
       "across src/render/r.js -> src/games/quake/g.js",
@@ -225,10 +229,10 @@ Deno.test("layer graph keeps render apart from core, game, platform and server",
       throw new Error(`render violations ${JSON.stringify(keys)}`);
     }
     const counts = countByKind(res.violations);
-    if (counts.upward !== 2 || counts.target !== 1 || counts.across !== 3) {
+    if (counts.upward !== 2 || counts.target !== 1 || counts.across !== 4) {
       throw new Error(`counts ${JSON.stringify(counts)}`);
     }
-    if (!formatBaseline(res).includes("# upward 2, target 1, across 3\n")) {
+    if (!formatBaseline(res).includes("# upward 2, target 1, across 4\n")) {
       throw new Error("the baseline header should count across violations");
     }
   } finally {

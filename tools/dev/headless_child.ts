@@ -142,7 +142,7 @@ async function headless_options(options: Record<string, unknown>, dir: string) {
   if (chosen === "icaro") {
     const pak = await build_base(dir);
     if (games.length === 0) return { pak, pak_sequence: false, argv };
-    const { GD_ICARO_DIR } = await import("../../server/game_data.ts");
+    const { GD_ICARO_DIR } = await import("../../gamedata/game_data.ts");
     return { pak, pak_sequence: true, base: GD_ICARO_DIR, argv };
   }
   return mcp.agent_mcp_headless_options({

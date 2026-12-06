@@ -114,7 +114,7 @@ import {
   GD_MAPS,
   GD_PAK,
   GD_PakDirectory,
-} from "./game_data.ts";
+} from "../gamedata/game_data.ts";
 import { Room_IsRogue } from "./room_config.ts";
 import type { GameOptionName, GameOptions } from "./room_config.ts";
 import { host_timing } from "../src/core/host_state.ts";

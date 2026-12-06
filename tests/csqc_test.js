@@ -5,7 +5,7 @@
 
 import { assert, assertEqual } from "./support/assert.js";
 import { headless_init, headless_map } from "../server/headless_host.ts";
-import { GD_BASE_MAPS } from "../server/game_data.ts";
+import { GD_BASE_MAPS } from "../gamedata/game_data.ts";
 import { TD_WithBasePak } from "./support/test_data.js";
 import { parm, ProgsWriter } from "./support/synthetic_progs.js";
 import { TC_BindClient } from "./support/client_bind.js";

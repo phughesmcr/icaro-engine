@@ -10,7 +10,7 @@
 #
 # 1. The build context of this working tree, as .dockerignore filters it,
 #    holds only the allowlist (deno.json, deno.lock, package.json, server/,
-#    src/, tools/fetch_data.js), no .pak at all and no TLS or env files.
+#    src/, and gamedata/ but its tests), no .pak at all and no TLS or env files.
 #    package.json is copied into both stages so --frozen-lockfile matches
 #    deno.lock. Read-only: works with registered data present.
 # 2. The same for a copy of the tracked and untracked (not ignored) files with
@@ -57,11 +57,11 @@ check_context() {
 	label=$1
 	ctx=$2
 	top=$(cd "$ctx" && find . -mindepth 1 -maxdepth 1 | sed 's|^\./||' | sort | tr '\n' ' ')
-	[ "$top" = "deno.json deno.lock package.json server src tools " ] ||
-		fail "$label: build context top level is '$top', expected 'deno.json deno.lock package.json server src tools '"
-	tools=$(cd "$ctx/tools" && find . -mindepth 1 | sed 's|^\./||' | tr '\n' ' ')
-	[ "$tools" = "fetch_data.js " ] ||
-		fail "$label: build context tools/ holds '$tools', expected only fetch_data.js"
+	[ "$top" = "deno.json deno.lock gamedata package.json server src " ] ||
+		fail "$label: build context top level is '$top', expected 'deno.json deno.lock gamedata package.json server src '"
+	gamedata=$(cd "$ctx/gamedata" && find . -type f | sed 's|^\./||' | sort | tr '\n' ' ')
+	[ "$gamedata" = "data_dir.ts data_files.ts fetch_data.js game_data.ts " ] ||
+		fail "$label: build context gamedata/ holds '$gamedata', expected only its four code files"
 	paks=$(cd "$ctx" && find . -iname '*.pak' | sed 's|^\./||' | sort | tr '\n' ' ')
 	[ -z "$paks" ] ||
 		fail "$label: build context holds paks: $paks"
@@ -92,7 +92,7 @@ for f in \
 	data/librequake/id1/pak0.pak data/id1/PAK0.PAK data/rerelease/id1/pak0.pak \
 	.quake/id1/PAK0.PAK .quake/hipnotic/pak0.pak \
 	web/static/pak0.pak web/static/id1/pak0.pak web/static/rerelease/id1/pak0.pak \
-	static/maps/decoy.pak server/decoy.pak server/decoy.PAK src/decoy.pak \
+	static/maps/decoy.pak server/decoy.pak server/decoy.PAK src/decoy.pak gamedata/decoy.pak \
 	decoy.pak \
 	server/cert.pem server/key.pem server/decoy.key server/decoy.crt \
 	server/.env .env; do

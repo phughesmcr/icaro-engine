@@ -6,7 +6,7 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { DataDir_Get } from "../../server/data_dir.ts";
+import { DataDir_Get } from "../../gamedata/data_dir.ts";
 import {
   Qc_Compile,
   Qc_FindCompiler,

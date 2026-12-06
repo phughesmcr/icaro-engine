@@ -46,7 +46,7 @@ import { cpus, platform, release } from "node:os";
 import { dirname, resolve } from "node:path";
 import { parseArgs } from "node:util";
 
-import { DataDir_Get } from "../../server/data_dir.ts";
+import { DataDir_Get } from "../../gamedata/data_dir.ts";
 import { Dev_ContentOptions, Dev_RequirePaks } from "../dev/browser_backend.js";
 import { androidInfo, androidThermals, connectAndroid } from "./android.js";
 import {

@@ -16,7 +16,7 @@ import {
   Mod_Init,
   R_InitTextures,
 } from "../../src/core/gl_model.ts";
-import { GD_BENCH_MAPS } from "../../server/game_data.ts";
+import { GD_BENCH_MAPS } from "../../gamedata/game_data.ts";
 import { r_state } from "../../src/render/r_state.ts";
 import { arg, median } from "./args.js";
 import { bench_mount } from "./mount.js";

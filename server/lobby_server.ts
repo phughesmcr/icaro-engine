@@ -20,7 +20,7 @@ import {
   RoomManager_SetConfig,
   RoomManager_ShutdownAll,
 } from "./room_process_manager.ts";
-import { GD_PAK } from "./game_data.ts";
+import { GD_PAK } from "../gamedata/game_data.ts";
 import { COM_GameDirIsValid } from "../src/core/common.ts";
 import {
   handleLobbyRequest,

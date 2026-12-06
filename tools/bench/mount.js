@@ -13,11 +13,11 @@ import {
   GD_DATA_DIR,
   GD_ID1_DIR,
   GD_PAK_PATH,
-} from "../../server/game_data.ts";
+} from "../../gamedata/game_data.ts";
 
 /**
  * Starts the engine and mounts the content args ask for. -base names a folder
- * of the data folder (server/data_dir.ts), else the repository's data is used;
+ * of the data folder (gamedata/data_dir.ts), else the repository's data is used;
  * -rogue, -hipnotic and -game <dir> mount game directories on top. setup runs
  * after Cbuf_Init, before any pak is added: Cmd_Init, Mod_Init and whatever
  * else the benchmark needs. Returns id1's pak0.pak.

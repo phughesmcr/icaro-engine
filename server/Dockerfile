@@ -8,7 +8,7 @@
 # Only the allowlist below is copied from the build context, which holds no
 # pak at all: registered and rerelease data (hipnotic/, rogue/, rerelease/,
 # id1/, mg1/, ...) must never reach an image or a registry. The game data is
-# LibreQuake, fetched at build time by the first stage (tools/fetch_data.js:
+# LibreQuake, fetched at build time by the first stage (gamedata/fetch_data.js:
 # the release pinned in src/librequake.ts, SHA-256 checked, so the build needs
 # network access) and only its two id1 paks, loose maps and licence texts are
 # copied into the final stage. Don't COPY more and then delete files in a later
@@ -22,7 +22,7 @@
 FROM denoland/deno:debian-2.9.8@sha256:a0d88a7fcbd44f062cba2748e19df67d30290ad12aa203c7c1e0b12462c483f0 AS data
 
 # Stage 1: fetch LibreQuake into the game data folder, ICARO_DATA
-# (server/data_dir.ts). The task's network access is limited to GitHub; zip.js
+# (gamedata/data_dir.ts). The task's network access is limited to GitHub; zip.js
 # comes from the import map (pinned in deno.lock).
 WORKDIR /fetch
 ENV ICARO_DATA=/fetch/data
@@ -30,8 +30,8 @@ ENV ICARO_DATA=/fetch/data
 # package's npm dependencies. Without it, Deno tries to drop them from the lock.
 COPY deno.json deno.lock package.json ./
 COPY src/ src/
-COPY server/deno.json server/data_dir.ts server/
-COPY tools/fetch_data.js tools/
+COPY server/deno.json server/
+COPY gamedata/ gamedata/
 RUN deno task --frozen-lockfile fetch-data
 
 FROM denoland/deno:debian-2.9.8@sha256:a0d88a7fcbd44f062cba2748e19df67d30290ad12aa203c7c1e0b12462c483f0
@@ -46,6 +46,8 @@ ENV ICARO_DATA=/app/data
 # is installed.
 COPY deno.json deno.lock package.json ./
 COPY server/ server/
+# Code that finds and fetches game data; it holds none itself.
+COPY gamedata/ gamedata/
 COPY src/ src/
 # LibreQuake's id1: both paks (pak1.pak holds gfx/pop.lmp, without which the
 # engine refuses a modified game), the loose maps (lqdm1 to lqdm13, with

@@ -1,5 +1,5 @@
 // Fetches LibreQuake, the game data tests, benchmarks and the servers run on,
-// into the game data folder outside the repository (server/data_dir.ts:
+// into the game data folder outside the repository (gamedata/data_dir.ts:
 // $ICARO_DATA, else ~/.quake; web-only, no C source). The release is the one
 // the browser downloads, pinned in src/platform/browser/librequake.ts's LQ_RELEASES (version,
 // size and SHA-256), and the files land where ?base=librequake fetches them
@@ -12,7 +12,7 @@
 //   deno task fetch-data                     (full, into <data>/librequake)
 //   deno run --allow-net=github.com,release-assets.githubusercontent.com \
 //     --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE \
-//     tools/fetch_data.js [--variant full|lite] [--out <dir>] [--print-sha]
+//     gamedata/fetch_data.js [--variant full|lite] [--out <dir>] [--print-sha]
 //
 // A zip whose size or SHA-256 differs from the pin is deleted and refused.
 // Entries are stored as the browser stores them (LQ_EntryPath: lower-cased,
@@ -31,7 +31,7 @@ import {
   LQ_RELEASES,
 } from "../src/platform/browser/librequake.ts";
 import { UD_LQ_PREFIX } from "../src/platform/browser/userdata.ts";
-import { DataDir_Get } from "../server/data_dir.ts";
+import { DataDir_Get } from "./data_dir.ts";
 
 /** Where GitHub serves a release's assets (redirects to release-assets). */
 export const FD_RELEASE_URL =

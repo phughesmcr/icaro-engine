@@ -65,6 +65,8 @@ with HTTP Range, so large paks load lazily. Pick content with `?base=`
 - `desktop/`: the Electron app (`deno task desktop`).
 - `base/`: Icaro's own base content and QuakeC, the generators that build it
   (`base/gen/`) and their tests (`base/tests/`).
+- `gamedata/`: where game data is on this machine, and the LibreQuake download
+  (`deno task fetch-data`). Code only: the data itself is outside the repository.
 - `templates/game/`: a starter game directory to copy (`GAMEDEV.md`).
 - `tools/`: developer tools (`tools/dev/README.md`, `tools/browser/README.md`).
 - `tests/`: Deno tests for the engine's logic, the servers and the tools.

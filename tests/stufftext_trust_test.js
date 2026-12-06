@@ -36,7 +36,7 @@ import { K_F11, K_F12, keybindings } from "../src/core/keys.ts";
 import { in_attack } from "../src/core/client/cl_input.ts";
 import { Fog_GetState } from "../src/core/gl_fog.ts";
 import { sv } from "../src/core/server/server.ts";
-import { GD_BASE_MAPS } from "../server/game_data.ts";
+import { GD_BASE_MAPS } from "../gamedata/game_data.ts";
 import { TD_WithBasePak } from "./support/test_data.js";
 import { cmd_state } from "../src/core/cmd_state.ts";
 

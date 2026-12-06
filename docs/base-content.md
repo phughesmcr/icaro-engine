@@ -407,7 +407,7 @@ for hand-made maps, if the base ever has them.
   as text grids, sounds and maps as small JSON-like descriptions, and the
   licence texts of anything third-party.
 - `base/gen/`: the builder, plain JavaScript with no Deno or Node API in its
-  core (like `server/data_dir.ts`), so tests (Deno), the Vite plugin (Node) and
+  core (like `gamedata/data_dir.ts`), so tests (Deno), the Vite plugin (Node) and
   the task can all import it. One pure function, sources in and pak bytes out,
   plus thin I/O shims. The pak writer sorts entries and writes no timestamps, so
   the same sources (and the same `progs.dat`) always give the same bytes. The
@@ -452,7 +452,7 @@ inside it keeps Quake's search path (`GAMENAME`), so `-game <mod>` and
   tools find it there, as they find `<data>/librequake/`.
 - **Tests**: build it in memory and mount it with `COM_OpenBlobPak`
   (`tests/support/test_data.js` gets a `TD_MountBase` beside `TD_Mount`), so they need
-  no data folder and no task run first. `server/game_data.ts` gains the base's
+  no data folder and no task run first. `gamedata/game_data.ts` gains the base's
   constants (`GD_BASE_PAK`, its map roles) beside LibreQuake's.
 - **Browser**: `?base=icaro` (a new `URLCFG_BASE_DIRS` entry, `static/icaro`).
   In dev, the Vite plugin answers `/static/icaro/id1/pak0.pak` from an in-memory
@@ -496,7 +496,7 @@ that; it was not measured.
 
 ### Tests
 
-32 test files read game data (`server/game_data.ts`, `TD_Mount` or
+32 test files read game data (`gamedata/game_data.ts`, `TD_Mount` or
 `headless_init`). Classified by what each names; each is checked again when it
 moves.
 

@@ -10,8 +10,8 @@
 
 const lazy = Deno.args.includes("--lazy");
 const args = Deno.args.filter((a) => a !== "--lazy");
-// the repository's data by default (server/game_data.ts)
-const { GD_MAPS, GD_PAK } = await import("../../server/game_data.ts");
+// the repository's data by default (gamedata/game_data.ts)
+const { GD_MAPS, GD_PAK } = await import("../../gamedata/game_data.ts");
 const map = args[0] ?? GD_MAPS.hub;
 const pak = args[1] ?? GD_PAK;
 const rows = [];

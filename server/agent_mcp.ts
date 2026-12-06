@@ -9,9 +9,9 @@
 //   claude mcp add icaro -- deno run --no-prompt --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE server/agent_mcp.ts
 //
 // Both run from the repository root. They read the game data folder
-// (data_dir.ts: $ICARO_DATA, else ~/.quake), wherever it is, hence the
+// (gamedata/data_dir.ts: $ICARO_DATA, else ~/.quake), wherever it is, hence the
 // unscoped --allow-read (a task can't name a folder resolved at run time).
-// With no arguments the repository's data (game_data.ts) is mounted.
+// With no arguments the repository's data (gamedata/game_data.ts) is mounted.
 // Arguments after the command choose other content in that folder (see
 // agent_mcp_parse_args). They are arguments of the process, not of the start
 // tool, because content mounts before Host_Init, which runs once. The SDK
@@ -69,7 +69,7 @@ import {
   GD_ICARO_DIR,
   GD_MAPS,
   GD_TITLE,
-} from "./game_data.ts";
+} from "../gamedata/game_data.ts";
 // A leaf module with no engine state: the schemas need the limits before the
 // engine loads
 import {
@@ -116,7 +116,7 @@ type Base = typeof AGENT_MCP_BASES[number];
 
 /** The content the process's arguments chose */
 export type AgentMcpContent = {
-  base: Base | null; // null: the repository's data (game_data.ts)
+  base: Base | null; // null: the repository's data (gamedata/game_data.ts)
   argv: string[]; // the engine's game flags: -hipnotic, -game <dir>...
   gamedirs: string[]; // -gamedir names: <data>/<name>
 };
@@ -134,7 +134,7 @@ export const AGENT_MCP_USAGE = `arguments: [--http [--port <n>]] [-base ${
  *   <data>/id1/, with game directories in <data>. rerelease and librequake are
  *   <data>/<name>, holding id1/ and the game directories, and so is icaro
  *   (Icaro's own base, `deno task base-build`). Without -base, the
- *   repository's data (game_data.ts).
+ *   repository's data (gamedata/game_data.ts).
  * -rogue, -hipnotic, -quoth, -game <name>: common.c COM_InitFilesystem's game
  *   directories, <basedir>/<name>, with their mission-pack flags.
  * -gamedir <name>: mounts <data>/<name> over those, whatever the base
