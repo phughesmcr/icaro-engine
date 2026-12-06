@@ -87,6 +87,11 @@ assert(
   typeof pageHandlers.pagehide === "function",
   "pagehide handler registered",
 );
+// beforeunload would keep the page out of the back/forward cache
+assert(
+  pageHandlers.beforeunload === undefined,
+  "no beforeunload handler",
+);
 
 client.WS_SetTimeouts({
   connectMs: 2000,
