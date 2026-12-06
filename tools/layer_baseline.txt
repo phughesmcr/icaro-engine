@@ -1,5 +1,38 @@
-# Import edges that break the layer rule today (tools/layer_graph.js).
+# Import edges that break the layer rule today, and Quake names in the code
+# of src/core/ and src/render/ (tools/layer_graph.js).
 # Written by `deno task layers --update`; don't edit by hand.
-# tools/tests/layer_graph_test.js fails if an edge is added to or gone from
+# tools/tests/layer_graph_test.js fails if one is added to or gone from
 # this list; each step of docs/architecture-plan.md lowers it.
-# upward 0, target 0, across 0
+# upward 0, target 0, across 0, names 32
+name src/core/client/cl_parse.ts: progs/player.mdl
+name src/core/client/cl_parse.ts: standard_quake
+name src/core/client/gl_draw.ts: gfx/menuplyr.lmp
+name src/core/com_args.ts: hipnotic
+name src/core/com_args.ts: quoth
+name src/core/com_args.ts: rogue
+name src/core/com_args.ts: standard_quake
+name src/core/com_args_state.ts: hipnotic
+name src/core/com_args_state.ts: rogue
+name src/core/com_args_state.ts: standard_quake
+name src/core/common.ts: gfx/pop.lmp
+name src/core/host.ts: hipnotic
+name src/core/host.ts: rogue
+name src/core/host_cmd.ts: hipnotic
+name src/core/host_cmd.ts: quoth
+name src/core/host_cmd.ts: rogue
+name src/core/render.ts: progs/brazshrt.mdl
+name src/core/render.ts: progs/braztall.mdl
+name src/core/render.ts: progs/flame.mdl
+name src/core/render.ts: progs/flame2.mdl
+name src/core/render.ts: progs/flame_pyre.mdl
+name src/core/render.ts: progs/h2stuff/newfire.mdl
+name src/core/render.ts: progs/longtrch.mdl
+name src/core/render.ts: progs/v_saw.mdl
+name src/core/render.ts: progs/v_xfist.mdl
+name src/core/server/sv_main.ts: progs/player.mdl
+name src/core/server/sv_main.ts: standard_quake
+name src/core/server/sv_phys.ts: demon/dland2.wav
+name src/core/server/sv_phys.ts: misc/h2ohit1.wav
+name src/render/gl_mesh.ts: progs/eyes.mdl
+name src/render/gl_rmain.ts: progs/flame.mdl
+name src/render/gl_rmain.ts: progs/flame2.mdl

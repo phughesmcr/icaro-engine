@@ -22,12 +22,17 @@
 // Cycles (static imports only) are reported but not ratcheted: the plan
 // allows them inside a layer.
 //
-// tools/tests/layer_graph_test.js fails when a violation appears that is not in
-// tools/layer_baseline.txt, when one listed there has gone, or when a file is
-// missing from LAYERS. Each step of the plan lowers the baseline.
+// Quake's names are counted too, as unique (file, name) pairs: a content file,
+// a mission pack or an item bit named by code (not comments) in core or render
+// (docs/architecture-plan.md, Phase 10). Those belong in src/games/quake/.
+// ENGINE_NAMES below lists the ones the engine keeps.
+//
+// tools/tests/layer_graph_test.js fails when a violation or a name appears that
+// is not in tools/layer_baseline.txt, when one listed there has gone, or when a
+// file is missing from LAYERS. Each step of the plan lowers the baseline.
 //
 // Usage, from the repository root:
-//   deno task layers             report violations and cycles
+//   deno task layers             report violations, Quake names and cycles
 //   deno task layers --check     the test's checks; exits 1 on a problem
 //   deno task layers --update    rewrite tools/layer_baseline.txt
 //   deno task layers --json      the analysis as JSON
@@ -120,6 +125,47 @@ const NEUTRAL = new Set(["core", "render", "game"]);
 /** Layers of the same rank that may not import each other: [from, to]. */
 const SIBLINGS = [["render", "game"], ["game", "render"]];
 
+/** Layers whose code may not name Quake's content. */
+const NAME_CHECKED = new Set(["core", "render"]);
+
+const BOOT_FILE = "every game supplies it: the engine loads it at start";
+const SCREEN_PIC = "every game supplies it: the engine draws it on any screen";
+const ENGINE_SOUND = "every game supplies it: the engine plays it in any game";
+
+/**
+ * Names the check finds that the engine keeps, each with its reason. A game is
+ * a Quake-format game (docs/architecture-plan.md, Phase 10, decision 1), so the
+ * files that format needs stay. entvars_t, globalvars_t, STAT_* and the ammo and
+ * weapon fields stay too, but no pattern below matches them.
+ */
+export const ENGINE_NAMES = {
+  id1: "the base game directory, whatever game is in it",
+  "gfx.wad": BOOT_FILE,
+  "gfx/colormap.lmp": BOOT_FILE,
+  "gfx/conback.lmp": BOOT_FILE,
+  "gfx/palette.lmp": BOOT_FILE,
+  "gfx/loading.lmp": SCREEN_PIC,
+  "gfx/pause.lmp": SCREEN_PIC,
+  "ambience/water1.wav": ENGINE_SOUND,
+  "ambience/wind2.wav": ENGINE_SOUND,
+  "misc/talk.wav": ENGINE_SOUND,
+};
+
+/**
+ * A content file's path inside a string. A bare extension (".bsp") and a
+ * format's ("maps/%s.bsp") name no file, so they don't match.
+ */
+const CONTENT_FILE =
+  /(?<![\w%-])[\w-]+(?:\/[\w-]+)*\.(?:bsp|lmp|md5anim|md5mesh|mdl|spr|wad|wav)\b/gi;
+
+/** A game directory of Quake's, or the flag that says none of its packs is on. */
+const GAME_NAME =
+  /(?<![a-z0-9])(?:id1|hipnotic|rogue|quoth|mg1|dopa|standard_quake)(?![a-z0-9])/gi;
+
+/** quakedef.h's item bits, with Rogue's (RIT_) and Hipnotic's (HIT_). */
+const ITEM_BIT =
+  /^(?:R?IT_[A-Z0-9_]+|HIT_(?:PROXIMITY_GUN|MJOLNIR|LASER_CANNON|WETSUIT|EMPATHY_SHIELDS)(?:_BIT)?)$/;
+
 /** True when an import breaks the across rule. */
 function isAcross(from, fromLayer, toLayer) {
   if (from.startsWith("src/") === false && toLayer === "render") return true;
@@ -202,12 +248,16 @@ function walkAst(node, fn) {
   }
 }
 
-/** The imports of one file: [{ spec, kind, names }]. */
-function readImports(path, text) {
-  const ast = parse(text, {
+/** Parses one file's text. */
+function parseSource(path, text) {
+  return parse(text, {
     sourceType: "module",
     plugins: path.endsWith(".ts") ? ["typescript"] : [],
   });
+}
+
+/** The imports of one parsed file: [{ spec, kind, names }]. */
+function readImports(ast) {
   const out = [];
   for (const n of ast.program.body) {
     if (n.type === "ImportDeclaration") {
@@ -239,6 +289,56 @@ function readImports(path, text) {
     }
   });
   return out;
+}
+
+/**
+ * The Quake names in one parsed file's code, sorted, without ENGINE_NAMES.
+ * Comments and import paths don't count.
+ */
+function readQuakeNames(ast) {
+  const found = new Set();
+  const importPaths = new Set();
+  const addMatches = (text, pattern) => {
+    for (const [name] of text.matchAll(pattern)) {
+      const key = name.toLowerCase();
+      if (!Object.hasOwn(ENGINE_NAMES, key)) found.add(key);
+    }
+  };
+  const addText = (text) => {
+    addMatches(text, CONTENT_FILE);
+    addMatches(text, GAME_NAME);
+  };
+  walkAst(ast.program, (n) => {
+    switch (n.type) {
+      case "ImportDeclaration":
+      case "ImportExpression":
+      case "ExportAllDeclaration":
+      case "ExportNamedDeclaration":
+        importPaths.add(n.source);
+        break;
+      case "StringLiteral":
+        if (!importPaths.has(n)) addText(n.value);
+        break;
+      case "TemplateElement":
+        addText(n.value.cooked ?? n.value.raw);
+        break;
+      case "RegExpLiteral":
+        // "\/" and "\." are the characters; other escapes end a name
+        addText(
+          n.pattern.replace(
+            /\\(.)/g,
+            (_, c) => c === "/" || c === "." ? c : " ",
+          ),
+        );
+        break;
+      case "Identifier":
+        if (ITEM_BIT.test(n.name)) found.add(n.name);
+        // rogueHud and RogueHud name the pack as rogue_hud does
+        addMatches(n.name.replace(/([a-z0-9])([A-Z])/g, "$1_$2"), GAME_NAME);
+        break;
+    }
+  });
+  return [...found].sort();
 }
 
 /** Tarjan's strongly connected components of size > 1, largest first. */
@@ -290,9 +390,14 @@ export function violationKey(v) {
   return `${v.kind} ${v.from} -> ${v.to}`;
 }
 
+/** The baseline line for a Quake name. */
+export function quakeNameKey(q) {
+  return `name ${q.file}: ${q.name}`;
+}
+
 /**
  * Reads the import graph under root and classifies it with layers.
- * Returns { files, edges, unassigned, stale, violations, cycles,
+ * Returns { files, edges, unassigned, stale, violations, quakeNames, cycles,
  * layerCycles, three }.
  */
 export function analyse(root = DEFAULT_ROOT, layers = LAYERS) {
@@ -300,9 +405,17 @@ export function analyse(root = DEFAULT_ROOT, layers = LAYERS) {
   const known = new Set(files);
   const pairs = new Map();
   const three = [];
+  const quakeNames = [];
+  const layerOf = (f) =>
+    Object.hasOwn(layers, f) ? layers[f] : deriveSrcLayer(f);
   for (const f of files) {
-    const text = Deno.readTextFileSync(`${root}/${f}`);
-    for (const imp of readImports(f, text)) {
+    const ast = parseSource(f, Deno.readTextFileSync(`${root}/${f}`));
+    if (NAME_CHECKED.has(layerOf(f))) {
+      for (const name of readQuakeNames(ast)) {
+        quakeNames.push({ file: f, name });
+      }
+    }
+    for (const imp of readImports(ast)) {
       if (imp.spec === "three" || imp.spec.startsWith("three/")) {
         if (!three.includes(f)) three.push(f);
         continue;
@@ -320,8 +433,6 @@ export function analyse(root = DEFAULT_ROOT, layers = LAYERS) {
     }
   }
   const edges = [...pairs.values()];
-  const layerOf = (f) =>
-    Object.hasOwn(layers, f) ? layers[f] : deriveSrcLayer(f);
   const unassigned = files.filter((f) => layerOf(f) === null);
   const stale = Object.keys(layers).filter((f) => !known.has(f)).sort();
 
@@ -360,13 +471,14 @@ export function analyse(root = DEFAULT_ROOT, layers = LAYERS) {
     unassigned,
     stale,
     violations,
+    quakeNames,
     cycles,
     layerCycles,
     three: three.sort(),
   };
 }
 
-/** Parses baseline text into its sorted violation lines. */
+/** Parses baseline text into its sorted violation and name lines. */
 export function parseBaseline(text) {
   return text.split("\n").map((l) => l.trim())
     .filter((l) => l !== "" && !l.startsWith("#")).sort();
@@ -374,16 +486,15 @@ export function parseBaseline(text) {
 
 /** The baseline text for an analysis. */
 export function formatBaseline(result) {
-  const lines = result.violations.map(violationKey);
-  const counts = countByKind(result.violations);
   return [
-    "# Import edges that break the layer rule today (tools/layer_graph.js).",
+    "# Import edges that break the layer rule today, and Quake names in the code",
+    "# of src/core/ and src/render/ (tools/layer_graph.js).",
     `# Written by \`${UPDATE_COMMAND}\`; don't edit by hand.`,
-    "# tools/tests/layer_graph_test.js fails if an edge is added to or gone from",
+    "# tools/tests/layer_graph_test.js fails if one is added to or gone from",
     "# this list; each step of docs/architecture-plan.md lowers it.",
-    `# upward ${counts.upward}, target ${counts.target}, ` +
-    `across ${counts.across}`,
-    ...lines,
+    `# ${describeCounts(result)}`,
+    ...result.violations.map(violationKey),
+    ...result.quakeNames.map(quakeNameKey),
     "",
   ].join("\n");
 }
@@ -393,6 +504,13 @@ export function countByKind(violations) {
   const out = { upward: 0, target: 0, across: 0 };
   for (const v of violations) out[v.kind]++;
   return out;
+}
+
+/** An analysis' counts, as the baseline and the command line print them. */
+function describeCounts(result) {
+  const counts = countByKind(result.violations);
+  return `upward ${counts.upward}, target ${counts.target}, ` +
+    `across ${counts.across}, names ${result.quakeNames.length}`;
 }
 
 function describe(v) {
@@ -435,10 +553,24 @@ export function check(result, baselineText) {
         `with \`${UPDATE_COMMAND}\` and say why in the PR.`,
     );
   }
-  for (const k of base) {
-    if (now.has(k)) continue;
+  const names = new Set(result.quakeNames.map(quakeNameKey));
+  for (const q of result.quakeNames) {
+    if (base.has(quakeNameKey(q))) continue;
     problems.push(
-      `Violation gone: ${k}. Lower the baseline: run \`${UPDATE_COMMAND}\` ` +
+      `New Quake name in the engine: ${q.file} names ${q.name}. Keep it in ` +
+        "src/games/quake/ and have the game module supply it " +
+        "(src/core/game_module.ts); see docs/architecture-plan.md, Phase 10. " +
+        "If every game needs it, add it to ENGINE_NAMES in " +
+        "tools/layer_graph.js with the reason. If it can't be avoided yet, " +
+        `record it with \`${UPDATE_COMMAND}\` and say why in the PR.`,
+    );
+  }
+  for (const k of base) {
+    if (now.has(k) || names.has(k)) continue;
+    problems.push(
+      `${
+        k.startsWith("name ") ? "Quake name" : "Violation"
+      } gone: ${k}. Lower the baseline: run \`${UPDATE_COMMAND}\` ` +
         `and commit ${BASELINE_FILE}.`,
     );
   }
@@ -494,6 +626,9 @@ function report(result) {
       if (v.kind === kind) p(`  ${describe(v).slice(kind.length + 1)}`);
     }
   }
+  p();
+  p(`Quake names in core and render: ${result.quakeNames.length}`);
+  for (const q of result.quakeNames) p(`  ${q.file}: ${q.name}`);
   p();
   p(`Cycles (static imports): ${
     result.cycles.map((c) => c.length).join(", ") || "none"
@@ -697,10 +832,8 @@ if (import.meta.main) {
       const text = formatBaseline(result);
       Deno.writeTextFileSync(`${root}/${BASELINE_FILE}`, text);
       const after = parseBaseline(text);
-      const counts = countByKind(result.violations);
       console.log(
-        `${BASELINE_FILE}: upward ${counts.upward}, target ${counts.target}, ` +
-          `across ${counts.across} ` +
+        `${BASELINE_FILE}: ${describeCounts(result)} ` +
           `(${after.filter((l) => !before.includes(l)).length} added, ` +
           `${before.filter((l) => !after.includes(l)).length} removed)`,
       );
@@ -708,11 +841,7 @@ if (import.meta.main) {
       const problems = check(result, readBaseline(root));
       for (const msg of problems) console.error(msg);
       if (problems.length > 0) Deno.exit(1);
-      const counts = countByKind(result.violations);
-      console.log(
-        `layers ok: upward ${counts.upward}, target ${counts.target}, ` +
-          `across ${counts.across}`,
-      );
+      console.log(`layers ok: ${describeCounts(result)}`);
     } else {
       report(result);
     }
