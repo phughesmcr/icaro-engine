@@ -283,14 +283,15 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
 - **Shared state machine:** the lobby's logic goes in a plain module that both
   the DO and `server/lobby_server.ts` import. The module handles room records,
   the room-code rules, `parseCreateConfig`, rate limits and the signal relay.
-  (As built, that module is `server/lobby_rtc.ts`; `parseCreateConfig`, for Deno
-  rooms, stayed in `server/lobby_server.ts`, and the room checks both lobbies
-  use are in `server/room_config.ts`.) `deno task test` has no network, so pure
+  (As built, that module is `server/lobby_rtc.ts`, with the frames, rate
+  limiter, name filter and creation admission in `server/lobby_protocol.ts`;
+  `parseCreateConfig`, for Deno rooms, is in `server/lobby_requests.ts`, and
+  the room checks both lobbies use are in `server/room_config.ts`.) `deno task test` has no network, so pure
   functions are the only way this gets tested in CI. The self-hosted lobby gains
   the same signalling for local development.
 - **Protocol:** it keeps the existing `[type u8][len u16le][payload]` frames and
   `LOBBY_LIST`, `LOBBY_JOIN`, `LOBBY_CREATE` (for Deno rooms) and
-  `LOBBY_ROOMS`/`LOBBY_ERROR` [code: `server/lobby_server.ts`], and adds:
+  `LOBBY_ROOMS`/`LOBBY_ERROR` [code: `server/lobby_protocol.ts`], and adds:
   - `LOBBY_HOST`: the host registers a room and keeps its socket open. The room
     disappears when that socket closes (`webSocketClose`), or when its last
     heartbeat is more than 90 s old. `webSocketClose` doesn't always fire when a
@@ -304,7 +305,7 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
   - `LOBBY_RENEW`: a connected joiner asks for fresh ICE servers.
   - `LOBBY_HEARTBEAT` from the host, carrying the player count, every 30 s.
 
-  As built (`server/lobby_rtc.ts`): `LOBBY_HOST` is 0x04, `LOBBY_SIGNAL` 0x05
+  As built (`server/lobby_protocol.ts`): `LOBBY_HOST` is 0x04, `LOBBY_SIGNAL` 0x05
   `LOBBY_HEARTBEAT` 0x06 and `LOBBY_RENEW` 0x07; the lobby replies with
   `LOBBY_ICE` (0x84) after
   `LOBBY_ROOMS`, and relays signals as `LOBBY_SIGNAL_RELAY` (0x85,

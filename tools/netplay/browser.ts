@@ -54,18 +54,22 @@ const MIN_SERVER_TIME_SHARE = 0.9;
 // THE LOBBY (Deno)
 
 /**
- * server/lobby_server.ts's own request handler on 127.0.0.1 only: its main
- * also listens for WebTransport on every address. Exits when stdin closes.
+ * The lobby's WebSocket request handler (server/lobby_websocket.ts) on
+ * 127.0.0.1 only: lobby_server.ts's main also listens for WebTransport on
+ * every address. Exits when stdin closes.
  */
 async function serveLobby(port: number) {
-  const lobby = await import("../../server/lobby_server.ts");
+  const { rtcLobby } = await import("../../server/lobby_requests.ts");
+  const { handleLobbyHttpRequest } = await import(
+    "../../server/lobby_websocket.ts"
+  );
   // Nothing may leave this machine: not the default public STUN server
-  lobby.rtcLobby.iceServers = () => [{ urls: ["stun:127.0.0.1:9"] }];
+  rtcLobby.iceServers = () => [{ urls: ["stun:127.0.0.1:9"] }];
   Deno.serve({
     hostname: HOST,
     port,
     onListen: () => console.log(LOBBY_READY),
-  }, lobby.handleLobbyHttpRequest);
+  }, handleLobbyHttpRequest);
   for await (const _ of Deno.stdin.readable) {
     // nothing is sent: the pipe only tells that the parent is alive
   }

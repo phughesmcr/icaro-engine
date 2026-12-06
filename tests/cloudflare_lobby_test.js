@@ -11,6 +11,11 @@ import {
 } from "../cloudflare/lobby/src/lobby_core.js";
 import { TURN_USAGE_TTL_MS } from "../cloudflare/lobby/src/turn_budget.js";
 import {
+  LOBBY_TIMED_OUT,
+  RTC_DEFAULT_ICE_SERVERS,
+  RTC_LOBBY_LIMITS,
+} from "../server/lobby_rtc.ts";
+import {
   LOBBY_CREATE,
   Lobby_DecodeFrame,
   Lobby_EncodeFrame,
@@ -24,10 +29,7 @@ import {
   LOBBY_ROOMS,
   LOBBY_SIGNAL,
   LOBBY_SIGNAL_RELAY,
-  LOBBY_TIMED_OUT,
-  RTC_DEFAULT_ICE_SERVERS,
-  RTC_LOBBY_LIMITS,
-} from "../server/lobby_rtc.ts";
+} from "../server/lobby_protocol.ts";
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();

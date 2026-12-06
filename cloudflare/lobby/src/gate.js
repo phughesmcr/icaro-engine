@@ -4,7 +4,7 @@
 // run it. A request turned away here never wakes the Durable Object, so it
 // costs one Worker request and no Durable Object request.
 
-import { Lobby_IpKey } from "../../../server/lobby_rtc.ts";
+import { Lobby_IpKey } from "../../../server/lobby_protocol.ts";
 
 /**
  * Whether `origin` (a request's Origin header, or null) may open a socket.

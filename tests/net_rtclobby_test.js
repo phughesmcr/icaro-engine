@@ -29,8 +29,9 @@ const {
   RTCLobby_SetTurnstileTokenSource,
   RTCLOBBY_ROOM_CODE,
 } = await import("../src/platform/browser/net_rtclobby.ts");
-const { RtcLobby, Lobby_DecodeFrame, Lobby_EncodeFrame } = await import(
-  "../server/lobby_rtc.ts"
+const { RtcLobby } = await import("../server/lobby_rtc.ts");
+const { Lobby_DecodeFrame, Lobby_EncodeFrame } = await import(
+  "../server/lobby_protocol.ts"
 );
 const clr = await import("../src/core/client/cl_reconnect.ts");
 const keys = await import("../src/core/keys.ts");
