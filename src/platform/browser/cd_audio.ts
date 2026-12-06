@@ -1,7 +1,8 @@
 /// <reference lib="dom" />
-// Ported from: WinQuake/cd_audio.c -- CD audio playback
-// In browser port: uses Web Audio API (HTML5 Audio element) for music tracks
-// Also: QuakeSpasm/Ironwail bgmusic.c -- external music (music/trackNN.<ext>
+// Origin: WinQuake/cd_audio.c; QuakeSpasm/bgmusic.c; Ironwail/bgmusic.c
+// CD audio playback
+// In browser port: uses Web Audio API (HTML5 Audio element) for music tracks.
+// External music (music/trackNN.<ext>
 // for CD tracks, from a game directory's paks or its loose files, the music
 // command and its music_* companions, and the bgm_extmusic cvar). The
 // browser decodes ogg, opus, mp3, flac and wav; tracker modules (it, s3m, xm,

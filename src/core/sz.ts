@@ -1,4 +1,5 @@
-// Ported from: WinQuake/common.c -- sizebuf, linked lists, number parsing,
+// Origin: WinQuake/common.c
+// sizebuf, linked lists, number parsing,
 // path utilities, word wrap, and COM_Parse (split from common.ts, step 12).
 
 import { Sys_ConPrintf, Sys_Error } from "../platform/sys.ts";

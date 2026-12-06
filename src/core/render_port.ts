@@ -1,3 +1,4 @@
+// Origin: Icaro
 // The Renderer port (docs/design/engine-interfaces.md, sections 2.1 to 2.4). Types
 // only: core/ defines the port and the client fills it; the three.js
 // implementation (src/render/three_renderer.ts) reads only these types. The

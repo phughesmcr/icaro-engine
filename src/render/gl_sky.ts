@@ -1,4 +1,5 @@
-// Ported from: Ironwail Quake/gl_sky.c -- skyboxes (Sky_LoadSkyBox,
+// Origin: Ironwail Quake/gl_sky.c
+// skyboxes (Sky_LoadSkyBox,
 // Sky_NewMap, Sky_SkyCommand_f, Sky_ClearAll)
 //
 // Not in WinQuake: id's GLQuake draws only the scrolling sky (gl_warp.c).

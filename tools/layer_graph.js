@@ -31,6 +31,8 @@
 //   deno task layers --check     the test's checks; exits 1 on a problem
 //   deno task layers --update    rewrite tools/layer_baseline.txt
 //   deno task layers --json      the analysis as JSON
+//   deno task layers --origins   files and lines in src/ by Origin line.
+//                                A report: it exits 0 even when a file lacks one.
 // --root=<dir> analyses another checkout (needs --allow-read for it).
 
 import { parse } from "@babel/parser";
@@ -508,42 +510,126 @@ function report(result) {
   p(`three importers (${result.three.length}): ${result.three.join(" ")}`);
 }
 
+const ORIGIN_LINE = /^\/\/ Origin: (.*)$/;
+
+/**
+ * Every src/ file's Origin line. { entries, missing }.
+ * entries: { file, origin, line, lines, folder } in path order.
+ * A file whose first 15 lines have no `// Origin:` is missing. Lines is the
+ * file's line count. Not a check: missing files are listed, not an error.
+ */
+export function readOrigins(root = DEFAULT_ROOT) {
+  const entries = [];
+  const missing = [];
+  for (const f of listFiles(root)) {
+    if (!f.startsWith("src/")) continue;
+    const text = Deno.readTextFileSync(`${root}/${f}`);
+    const rows = text.split("\n");
+    const lines = text.endsWith("\n") ? rows.length - 1 : rows.length;
+    let hit = null;
+    const stop = Math.min(rows.length, 15);
+    for (let i = 0; i < stop; i++) {
+      const m = rows[i].match(ORIGIN_LINE);
+      if (m !== null) {
+        hit = { origin: m[1], line: i + 1 };
+        break;
+      }
+    }
+    if (hit === null) {
+      missing.push(f);
+      continue;
+    }
+    const slash = f.lastIndexOf("/");
+    entries.push({
+      file: f,
+      origin: hit.origin,
+      line: hit.line,
+      lines,
+      folder: f.slice(0, slash + 1),
+    });
+  }
+  return { entries, missing };
+}
+
+/** Prints files and lines grouped by origin, then by folder. Exits 0. */
+function reportOrigins(root) {
+  const { entries, missing } = readOrigins(root);
+  const byOrigin = new Map();
+  for (const e of entries) {
+    if (!byOrigin.has(e.origin)) byOrigin.set(e.origin, []);
+    byOrigin.get(e.origin).push(e);
+  }
+  const origins = [...byOrigin.keys()].sort((a, b) => {
+    if (a === "Icaro") return -1;
+    if (b === "Icaro") return 1;
+    return a.localeCompare(b);
+  });
+  const p = (s = "") => console.log(s);
+  p(`src files: ${entries.length + missing.length}`);
+  for (const origin of origins) {
+    p();
+    p(origin);
+    const files = byOrigin.get(origin);
+    const byFolder = new Map();
+    for (const e of files) {
+      if (!byFolder.has(e.folder)) byFolder.set(e.folder, []);
+      byFolder.get(e.folder).push(e);
+    }
+    for (const folder of [...byFolder.keys()].sort()) {
+      const group = byFolder.get(folder);
+      const n = group.reduce((sum, e) => sum + e.lines, 0);
+      const word = group.length === 1 ? "file" : "files";
+      p(`  ${folder} ${group.length} ${word}, ${n} lines`);
+      for (const e of group) {
+        p(`    ${e.file}:${e.line} (${e.lines} lines)`);
+      }
+    }
+  }
+  p();
+  p(`without an Origin line (${missing.length}):`);
+  for (const f of missing) p(`  ${f}`);
+}
+
 if (import.meta.main) {
   const args = Deno.args;
   const rootArg = args.find((a) => a.startsWith("--root="));
   const root = rootArg !== undefined ? rootArg.slice(7) : DEFAULT_ROOT;
-  const result = analyse(root);
-  if (args.includes("--json")) {
-    console.log(JSON.stringify(result, null, 2));
-  } else if (args.includes("--update")) {
-    if (result.unassigned.length > 0 || result.stale.length > 0) {
-      for (const msg of check(result, formatBaseline(result))) {
-        console.error(msg);
-      }
-      console.error("Baseline not written: fix LAYERS first.");
-      Deno.exit(1);
-    }
-    const before = parseBaseline(readBaseline(root));
-    const text = formatBaseline(result);
-    Deno.writeTextFileSync(`${root}/${BASELINE_FILE}`, text);
-    const after = parseBaseline(text);
-    const counts = countByKind(result.violations);
-    console.log(
-      `${BASELINE_FILE}: upward ${counts.upward}, target ${counts.target}, ` +
-        `across ${counts.across} ` +
-        `(${after.filter((l) => !before.includes(l)).length} added, ` +
-        `${before.filter((l) => !after.includes(l)).length} removed)`,
-    );
-  } else if (args.includes("--check")) {
-    const problems = check(result, readBaseline(root));
-    for (const msg of problems) console.error(msg);
-    if (problems.length > 0) Deno.exit(1);
-    const counts = countByKind(result.violations);
-    console.log(
-      `layers ok: upward ${counts.upward}, target ${counts.target}, ` +
-        `across ${counts.across}`,
-    );
+  if (args.includes("--origins")) {
+    reportOrigins(root);
   } else {
-    report(result);
+    const result = analyse(root);
+    if (args.includes("--json")) {
+      console.log(JSON.stringify(result, null, 2));
+    } else if (args.includes("--update")) {
+      if (result.unassigned.length > 0 || result.stale.length > 0) {
+        for (const msg of check(result, formatBaseline(result))) {
+          console.error(msg);
+        }
+        console.error("Baseline not written: fix LAYERS first.");
+        Deno.exit(1);
+      }
+      const before = parseBaseline(readBaseline(root));
+      const text = formatBaseline(result);
+      Deno.writeTextFileSync(`${root}/${BASELINE_FILE}`, text);
+      const after = parseBaseline(text);
+      const counts = countByKind(result.violations);
+      console.log(
+        `${BASELINE_FILE}: upward ${counts.upward}, target ${counts.target}, ` +
+          `across ${counts.across} ` +
+          `(${after.filter((l) => !before.includes(l)).length} added, ` +
+          `${before.filter((l) => !after.includes(l)).length} removed)`,
+      );
+    } else if (args.includes("--check")) {
+      const problems = check(result, readBaseline(root));
+      for (const msg of problems) console.error(msg);
+      if (problems.length > 0) Deno.exit(1);
+      const counts = countByKind(result.violations);
+      console.log(
+        `layers ok: upward ${counts.upward}, target ${counts.target}, ` +
+          `across ${counts.across}`,
+      );
+    } else {
+      report(result);
+    }
   }
 }

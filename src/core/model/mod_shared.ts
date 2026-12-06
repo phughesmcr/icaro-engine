@@ -1,4 +1,5 @@
-// Ported from: WinQuake/gl_model.c -- what the model cache (model.ts) and the
+// Origin: WinQuake/gl_model.c
+// what the model cache (model.ts) and the
 // per-format loaders (mod_brush.ts, mod_alias.ts, mod_sprite.ts) share: the
 // known-model table (Mod_FindName), the PVS rows (Mod_AllocVisBuffers,
 // Mod_DecompressVis, Mod_LeafPVS), the calls into the renderer's

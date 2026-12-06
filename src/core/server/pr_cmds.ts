@@ -1,4 +1,5 @@
-// Ported from: WinQuake/pr_cmds.c -- QuakeC built-in functions
+// Origin: WinQuake/pr_cmds.c
+// QuakeC built-in functions
 // The server VM's builtin table and the builtins that need server state. The
 // ones Ironwail shares with its client VM are in ../pr_builtins.ts.
 

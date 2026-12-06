@@ -1,4 +1,5 @@
-// Ported from: WinQuake/menu.c -- the episode and level tables
+// Origin: WinQuake/menu.c
+// the episode and level tables
 // LibreQuake's are Icaro's own.
 
 import { COM_FileExists } from "../../core/pak.ts";

@@ -1,4 +1,5 @@
 /// <reference lib="dom" />
+// Origin: Icaro
 // Target-neutral video, WebXR, and WebGL context-loss state and driver port
 // (docs/archive/architecture-plan-2026-11.md step 11, P4).
 // Browser implementations (vid.ts, vid_vsync.ts, webxr.ts, gl_contextloss.ts)

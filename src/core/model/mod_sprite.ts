@@ -1,4 +1,4 @@
-// Ported from: WinQuake/gl_model.c (SPRITE MODELS)
+// Origin: WinQuake/gl_model.c
 // Parses a .spr into an msprite_t. Frame textures are made through
 // gl_model_upload.ts; this module does not import three.
 

@@ -1,4 +1,5 @@
-// Ported from: WinQuake/protocol.h -- communications protocols
+// Origin: WinQuake/protocol.h
+// communications protocols
 // The game half of protocol.h: Quake's temp-entity table (cl_tent.ts) and
 // its game profile id. The engine half (protocol versions, svc and clc
 // numbers, update bits) is src/core/protocol_defs.ts, re-exported here with

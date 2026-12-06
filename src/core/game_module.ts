@@ -1,4 +1,5 @@
-// Not in C. What a game supplies to the engine: docs/design/engine-interfaces.md 2.7,
+// Origin: Icaro
+// What a game supplies to the engine: docs/design/engine-interfaces.md 2.7,
 // as amended by docs/archive/architecture-phases-2026-12.md "Phase 4, decided
 // 2026-12-01". The entry points (src/app/main.ts, server/game_server.ts,
 // src/app/headless_host.ts) pass the game's module to the host, which hands each

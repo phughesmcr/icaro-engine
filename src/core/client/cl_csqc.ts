@@ -1,3 +1,4 @@
+// Origin: Ironwail/host.c; Ironwail/pr_cmds.c; Ironwail/sbar.c
 // CSQC, the HUD set: Ironwail (3fa96fe) host.c CL_LoadCSProgs, pr_cmds.c's
 // client builtins and their rows of the builtin table, and the CSQC calls of
 // sbar.c Sbar_Draw and Sbar_IntermissionOverlay. The design, with the trust

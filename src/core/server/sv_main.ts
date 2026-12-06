@@ -1,4 +1,5 @@
-// Ported from: WinQuake/sv_main.c -- server main program
+// Origin: WinQuake/sv_main.c
+// server main program
 
 import { Sys_Error, Sys_Printf } from "../../platform/sys.ts";
 import { EF_MUZZLEFLASH } from "../model/mod_types.ts";

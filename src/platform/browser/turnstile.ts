@@ -1,6 +1,6 @@
 /// <reference lib="dom" />
-// Cloudflare Turnstile widget for lobby room requests. Web-only addition,
-// with no C counterpart.
+// Origin: Icaro
+// Cloudflare Turnstile widget for lobby room requests.
 //
 // A lobby that checks room creation answers a request without a token with
 // LOBBY_VERIFY { sitekey, action } (lobby/turnstile.ts). NET_CreateRoom

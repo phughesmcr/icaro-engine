@@ -1,4 +1,5 @@
-// Ported from: WinQuake/view.c -- player eye positioning
+// Origin: WinQuake/view.c
+// player eye positioning
 
 import { SERVER_OK, URL_SAFE } from "../../platform/trust.ts";
 import {

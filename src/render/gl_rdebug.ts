@@ -1,4 +1,4 @@
-// Ported from: Ironwail Quake/gl_rmain.c (R_ShowTris, R_ShowBoundingBoxes,
+// Origin: Ironwail Quake/gl_rmain.c
 // R_EmitWireBox, R_EmitWirePoint) -- johnfitz's debug views
 //
 // r_showtris draws every triangle of the 3D view as white lines; 1 shows

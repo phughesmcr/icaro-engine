@@ -1,4 +1,5 @@
-// Ported from: WinQuake/sv_move.c -- monster movement
+// Origin: WinQuake/sv_move.c
+// monster movement
 
 import {
   anglemod,

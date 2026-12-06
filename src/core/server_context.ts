@@ -1,4 +1,5 @@
-// Not in C. The running server's state and the host services it calls up
+// Origin: Icaro
+// The running server's state and the host services it calls up
 // into (docs/design/engine-interfaces.md 3.3, decision 2).
 //
 // In C these are globals of host.c and sv_main.c that every server file

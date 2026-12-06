@@ -1,7 +1,8 @@
+// Origin: Icaro
 // Touch HUD layouts: saved profiles of where the touch buttons sit, how big
 // they are, which are hidden, and the player's own command buttons.
 //
-// Web-only, no C counterpart. touch.ts places its buttons from the active
+// Web-only. touch.ts places its buttons from the active
 // profile, and touch_editor.ts edits it. Profiles live in localStorage as
 // JSON; whatever is read back is checked and clamped, and a bad copy falls
 // back to the defaults instead of throwing.

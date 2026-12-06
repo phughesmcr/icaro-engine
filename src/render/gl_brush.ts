@@ -1,4 +1,5 @@
-// Ported from: WinQuake/gl_rsurf.c -- R_DrawBrushModel
+// Origin: WinQuake/gl_rsurf.c; QuakeSpasm Quake/gl_rmain.c; QuakeSpasm Quake/gl_sky.c; Ironwail Quake/r_brush.c
+// R_DrawBrushModel
 // Culling and rotation: QuakeSpasm Quake/gl_rmain.c (R_CullModelForEntity,
 // R_RotateForEntity)
 // Brush sky: QuakeSpasm Quake/gl_sky.c Sky_ProcessEntities, scaled as Ironwail

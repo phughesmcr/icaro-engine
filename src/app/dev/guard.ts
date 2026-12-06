@@ -1,3 +1,4 @@
+// Origin: Icaro
 /**
  * The one write check of the developer tools (src/app/dev/, tools/dev/). A
  * write goes ahead only while this process runs the server and every client
@@ -7,7 +8,7 @@
  *
  * Nothing the game reaches may import this folder: no console command, cvar,
  * QuakeC builtin or protocol message leads here (tools/tests/dev_run_test.js walks
- * the import graph). Web-only: no C counterpart.
+ * the import graph). Web-only.
  */
 
 import { Loop_IsServerSocket } from "../../core/net/net_loop.ts";

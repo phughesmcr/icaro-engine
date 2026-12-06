@@ -1,4 +1,5 @@
 /// <reference lib="dom" />
+// Origin: Icaro
 // Web addition: the client side of the lobby for rooms hosted in browsers
 // (docs/design/browser-hosted-rooms.md). The lobby is lobby/lobby_rtc.ts, served by
 // the Deno lobby's WebSocket listener and by lobby/worker/.

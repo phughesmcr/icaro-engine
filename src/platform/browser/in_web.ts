@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
-// Ported from: WinQuake/in_win.c, WinQuake/input.h -- browser input system
+// Origin: WinQuake/in_win.c; WinQuake/input.h
+// browser input system
 // Adapted for web: uses Pointer Lock API for mouse, DOM keyboard events
 
 import { URL_SAFE } from "../trust.ts";

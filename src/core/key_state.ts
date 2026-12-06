@@ -1,3 +1,4 @@
+// Origin: keys.c; keys.h
 // The key and line-edit globals keys.c defines and keys.h extern's, plus the
 // QuakeSpasm/Ironwail line-edit cursor and insert toggle. In C each is a plain
 // global; here they are the fields of one object keys.ts owns, under the C

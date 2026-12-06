@@ -1,4 +1,5 @@
-// Ported from: WinQuake/mathlib.c -- math primitives
+// Origin: WinQuake/mathlib.c
+// math primitives
 
 import { PITCH, ROLL, YAW } from "./engine_defs.ts";
 import { Sys_Error } from "../platform/sys.ts";

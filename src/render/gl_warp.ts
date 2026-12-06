@@ -1,4 +1,5 @@
-// Ported from: WinQuake/gl_warp.c -- sky and water polygons
+// Origin: WinQuake/gl_warp.c
+// sky and water polygons
 
 import * as THREE from "three";
 import { Sys_Error } from "../platform/sys.ts";

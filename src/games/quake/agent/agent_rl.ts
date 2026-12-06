@@ -1,5 +1,6 @@
+// Origin: Icaro
 // Icaro Engine: agent interface, RL tier
-// Web-only, no C counterpart: the numeric observation and action spec.
+// Web-only: the numeric observation and action spec.
 
 import {
   MAP_MAX_SIZE,

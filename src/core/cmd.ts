@@ -1,4 +1,5 @@
-// Ported from: WinQuake/cmd.c -- Quake script command processing module
+// Origin: WinQuake/cmd.c
+// Quake script command processing module
 
 import { CLIENT_OK, SERVER_OK } from "../platform/trust.ts";
 import { sizebuf_t, SZ_Alloc, SZ_Clear, SZ_Print, SZ_Write } from "./sz.ts";

@@ -1,4 +1,4 @@
-// Ported from: Ironwail Quake/unicode_translit.h
+// Origin: Ironwail Quake/unicode_translit.h
 //
 // Single-character and two-character transliterations of Unicode code points
 // to ASCII (based on Unidecode), used by UTF8_ToQuake in common.ts. Ironwail

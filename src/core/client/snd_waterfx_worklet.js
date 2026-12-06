@@ -1,4 +1,4 @@
-// Ported from: Ironwail snd_mix.c S_UnderwaterFilter (3fa96fe), the one-pole
+// Origin: Ironwail/snd_mix.c
 // low-pass over the sound effects while the listener is in a liquid.
 //
 // Deviation (web-only): there is no software mixer and so no paintbuffer, and

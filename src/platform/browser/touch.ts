@@ -1,4 +1,5 @@
 /// <reference lib="dom" />
+// Origin: Icaro
 // Touch controls for mobile devices
 //
 // In game: a floating move stick on the left (nipplejs), drag-to-look on the

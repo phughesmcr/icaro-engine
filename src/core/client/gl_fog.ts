@@ -1,5 +1,4 @@
-// Ported from: Ironwail Quake/gl_fog.c (FitzQuake's global fog), with the
-// skyfog parts of Quake/gl_sky.c
+// Origin: Ironwail Quake/gl_fog.c; Ironwail Quake/gl_sky.c
 //
 // Deliberate deviation: WinQuake and GLQuake have no fog. The 2021 rerelease
 // maps set it with the worldspawn "fog" key and (mg1, mg3, dopa) with

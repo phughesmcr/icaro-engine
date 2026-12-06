@@ -1,4 +1,5 @@
-// Ported from: WinQuake/quakedef.h -- primary header for client
+// Origin: WinQuake/quakedef.h
+// primary header for client
 // The game half of quakedef.h: Quake's default game directory and item bits
 // (IT_*, RIT_*, HIT_*). The engine half (limits, the stats layout,
 // quakeparms_t) is src/core/engine_defs.ts; packet_entities_t is in

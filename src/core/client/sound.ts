@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
-// Ported from: WinQuake/sound.h -- client sound i/o definitions
+// Origin: WinQuake/sound.h
+// client sound i/o definitions
 
 // SOUND CONSTANTS
 

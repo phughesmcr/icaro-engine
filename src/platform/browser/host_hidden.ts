@@ -1,6 +1,5 @@
 /// <reference lib="dom" />
-// Web-only addition: no C equivalent.
-//
+// Origin: Icaro
 // Keeps a room hosted in this browser (net_rtclobby.ts) running while its
 // tab is hidden, or shown but starved of animation frames. The frame loop is
 // requestAnimationFrame (src/app/main.ts), which stops in a hidden tab, so the

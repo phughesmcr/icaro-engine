@@ -1,3 +1,4 @@
+// Origin: WinQuake/sbar.c; Ironwail Quake/sbar.c
 // What the classic status bar (sbar.ts, WinQuake sbar.c) and the modern HUD
 // (sbar2.ts, Ironwail Quake/sbar.c) share: the HUD cvars, the loaded pics, the
 // face, armour and ammo pickers, the frag sort and the big numbers. In C these

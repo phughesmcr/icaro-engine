@@ -1,4 +1,5 @@
-// Web-only: no C counterpart (WinQuake/GLQuake never lost its GPU context).
+// Origin: Icaro
+// Web-only (WinQuake/GLQuake never lost its GPU context).
 //
 // WebGL context loss/restore and WebGPU device loss handling. The browser may
 // drop the GPU context/device at any time (GPU reset, a phone backgrounding the

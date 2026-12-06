@@ -1,4 +1,5 @@
-// Ported from: WinQuake/net_main.c -- network main module
+// Origin: WinQuake/net_main.c
+// network main module
 
 import {
   Sys_CommandArgIsSafe,

@@ -1,5 +1,4 @@
-// Web-only addition: no C equivalent.
-//
+// Origin: Icaro
 // One Screen Wake Lock for every feature that wants the screen kept on: touch
 // play (touch.ts) and hosting a room in this browser (host_hidden.ts). Each
 // holds it under its own reason, and the lock is released when the last

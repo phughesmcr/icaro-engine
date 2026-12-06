@@ -1,3 +1,4 @@
+// Origin: Icaro
 // The launcher (web-only, no C source): the first screen, drawn by the entry
 // chunk before the engine. src/app/main.ts waits on Intro_Gate before it loads any
 // game data. Once it is painted it fetches Icaro's own two paks, about 100 kB

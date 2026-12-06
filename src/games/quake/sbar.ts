@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
-// Ported from: WinQuake/sbar.c, WinQuake/sbar.h -- status bar / HUD code
+// Origin: WinQuake/sbar.c; WinQuake/sbar.h
+// status bar / HUD code
 // The modern HUD (hudstyle 1 and 2, Ironwail) is sbar2.ts; what the two bars
 // share is sbar_common.ts.
 

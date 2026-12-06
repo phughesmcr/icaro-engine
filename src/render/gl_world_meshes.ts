@@ -1,3 +1,4 @@
+// Origin: WinQuake/gl_rsurf.c; Ironwail Quake/gl_shaders.h; QuakeSpasm Quake/r_world.c
 // The world's BatchedMeshes: R_BuildWorldMeshes builds them from the world
 // model's surfaces, R_UpdateWorldTextureAnimations and
 // R_UpdateWorldBatchVisibility update them each frame and R_DisposeWorldBatches

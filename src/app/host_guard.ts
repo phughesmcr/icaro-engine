@@ -1,5 +1,4 @@
-// Web-only addition: no C equivalent.
-//
+// Origin: Icaro
 // Keeps the browser's frame loop alive when something other than Quake's own
 // error handling throws inside a frame. Host_Error and Host_EndGame are
 // caught inside Host_Frame (host.ts, C's longjmp to host_abortserver). Any

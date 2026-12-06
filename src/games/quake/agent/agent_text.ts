@@ -1,5 +1,6 @@
+// Origin: Icaro
 // Icaro Engine: agent interface, what the caller reads
-// Web-only, no C counterpart: the status line, ui and entity lines.
+// Web-only: the status line, ui and entity lines.
 
 import {
   ca_connected,

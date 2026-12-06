@@ -1,4 +1,5 @@
-// Ported from: WinQuake/gl_warp.c -- EmitSkyPolys, EmitBothSkyLayers,
+// Origin: WinQuake/gl_warp.c
+// EmitSkyPolys, EmitBothSkyLayers,
 // R_DrawSkyChain (the skychain R_RecursiveWorldNode in gl_rsurf.c builds)
 //
 // Split out of gl_rsurf.ts: the sky layer and skybox materials, the sky

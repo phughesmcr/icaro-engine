@@ -1,5 +1,6 @@
+// Origin: Icaro
 // Icaro Engine: agent interface, limits
-// Web-only, no C counterpart: the agent API's argument limits. A leaf module
+// Web-only: the agent API's argument limits. A leaf module
 // with no engine state, so server/agent_mcp.ts builds its tool schemas from
 // them before the engine loads.
 

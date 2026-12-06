@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-// Ported from: WinQuake/host_cmd.c
+// Origin: WinQuake/host_cmd.c
 
 import { CLIENT_OK, SERVER_OK } from "../platform/trust.ts";
 import {

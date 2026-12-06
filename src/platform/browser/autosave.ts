@@ -1,4 +1,5 @@
-// Web-only addition, no Quake equivalent (mobile roadmap Tier 2 item 14).
+// Origin: Icaro
+// Web-only addition,  (mobile roadmap Tier 2 item 14).
 //
 // iOS discards background tabs, so a single-player game is lost when the
 // player switches apps. host_cmd.ts Host_AutoSave writes the game into a

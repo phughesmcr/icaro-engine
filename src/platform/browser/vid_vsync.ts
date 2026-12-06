@@ -1,4 +1,5 @@
 /// <reference lib="dom" />
+// Origin: QuakeSpasm/gl_vidsdl.c; Ironwail/gl_vidsdl.c
 // vid_vsync (QuakeSpasm/Ironwail gl_vidsdl.c): nonzero waits for the
 // display's refresh, 0 draws frames as fast as host_maxfps allows. A browser
 // has no swap interval to set, so here it picks what drives Host_Frame:

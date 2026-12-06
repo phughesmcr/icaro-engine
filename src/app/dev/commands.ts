@@ -1,4 +1,5 @@
-// Web-only developer tool, no Quake equivalent: read-only inspection of
+// Origin: Icaro
+// Web-only developer tool, : read-only inspection of
 // console commands and aliases (Phase 8 step 8.6,
 // docs/design/agent-tools-design-2026-12.md). A dev session calls these as
 // dev("commands", "find", "cl_*") or dev("commands", "get", "say"), headless

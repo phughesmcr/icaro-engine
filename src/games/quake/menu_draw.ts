@@ -1,4 +1,5 @@
-// Ported from: WinQuake/menu.c -- what the menu screens draw with
+// Origin: WinQuake/menu.c
+// what the menu screens draw with
 // Also where a row is under the mouse or a finger, for the screens' rowAt.
 
 import { URL_SAFE } from "../../platform/trust.ts";

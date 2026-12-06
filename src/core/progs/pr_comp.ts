@@ -1,4 +1,5 @@
-// Ported from: WinQuake/pr_comp.h -- defs shared with qcc
+// Origin: WinQuake/pr_comp.h
+// defs shared with qcc
 
 // type definitions (C: typedef int func_t; typedef int string_t;)
 // In JS these are just number values used as indices

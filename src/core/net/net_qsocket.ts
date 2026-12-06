@@ -1,4 +1,5 @@
-// Ported from: WinQuake/net_main.c -- the qsocket pool (NET_NewQSocket,
+// Origin: WinQuake/net_main.c
+// the qsocket pool (NET_NewQSocket,
 // NET_FreeQSocket) the drivers call. Split out of net_main.ts, which
 // re-exports it, so net_loop.ts can call it without importing net_main.ts
 // (net_main.ts imports net_loop.ts to fill the loopback driver's table).

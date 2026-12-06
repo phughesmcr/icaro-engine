@@ -1,3 +1,4 @@
+// Origin: Icaro
 // AudioWorkletProcessor that decodes tracker modules (mod, s3m, xm, it, umx)
 // off the main thread via libopenmpt inside the Web Audio rendering thread.
 // Loaded by bgm_tracker.ts when audioContext.audioWorklet is available;

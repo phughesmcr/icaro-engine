@@ -1,5 +1,5 @@
-// Ported from: WinQuake/gl_rsurf.c -- DrawGLPoly, DrawGLWaterPoly
-// lmStyles attributes: Ironwail Quake/r_brush.c GL_FillSurfaceLightmap
+// Origin: WinQuake/gl_rsurf.c; Ironwail Quake/r_brush.c
+// DrawGLPoly, DrawGLWaterPoly lmStyles attributes: Ironwail Quake/r_brush.c GL_FillSurfaceLightmap
 //
 // Split out of gl_rsurf.ts: BufferGeometry from glpoly_t vertices.
 

@@ -1,4 +1,5 @@
-// Browser remote transport registration for net_main.ts (no C counterpart;
+// Origin: Icaro
+// Browser remote transport registration for net_main.ts (
 // analogous to WinQuake/net_win.c selecting the platform's driver table).
 // Imported by main.ts and browser-transport tests; dedicated servers and
 // headless hosts do not import this module.

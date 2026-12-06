@@ -1,3 +1,4 @@
+// Origin: Icaro
 // The client state the renderer modules read, bound once through the port
 // (Renderer.bind, docs/design/engine-interfaces.md 2.1 and 2.2). Replaces r_scene.
 // Null until bound, as r_scene.cl was null until client.ts set it: tests and

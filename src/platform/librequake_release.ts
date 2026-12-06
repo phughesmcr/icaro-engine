@@ -1,3 +1,4 @@
+// Origin: Icaro
 // The pinned LibreQuake release and how a verified zip is unpacked
 // (web-only, no C source). Shared by the browser installer
 // (src/platform/browser/librequake.ts), which downloads, resumes, checks

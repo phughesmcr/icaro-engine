@@ -1,6 +1,7 @@
+// Origin: Icaro
 // The services the engine gave Quake's client half (createQuakeClient,
 // cl_game.ts): the 2D draw functions, the menu sounds, pointer lock and the
-// lobby that menu.ts and sbar.ts call. Not in C, where menu.c and sbar.c call
+// lobby that menu.ts and sbar.ts call. In C, menu.c and sbar.c call
 // draw.h and sound.h directly.
 //
 // This module imports only a type, so menu.ts, sbar.ts and tests can import

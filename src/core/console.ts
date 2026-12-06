@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
-// Ported from: WinQuake/console.c, WinQuake/console.h -- developer console
+// Origin: WinQuake/console.c; WinQuake/console.h
+// developer console
 
 import { URL_SAFE } from "../platform/trust.ts";
 import {

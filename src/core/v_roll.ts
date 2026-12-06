@@ -1,4 +1,4 @@
-// Ported from: WinQuake/view.c (V_CalcRoll, cl_rollspeed, cl_rollangle)
+// Origin: WinQuake/view.c
 // Shared by the client view and server player movement (sv_user.ts) so the
 // dedicated server does not import view.ts or the renderer.
 

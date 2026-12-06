@@ -1,4 +1,5 @@
-// Ported from: Ironwail gl_rmain.c / r_brush.c / r_alias.c -- entity alpha
+// Origin: Ironwail/gl_rmain.c; Ironwail/r_brush.c; Ironwail/r_alias.c; Ironwail/r_sprite.c
+// entity alpha
 //
 // FitzQuake added an alpha field to entities (protocol.ts ENTALPHA_*);
 // Ironwail's R_DrawBrushModel draws an entity whose ENTALPHA_DECODE( alpha )

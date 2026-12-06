@@ -1,4 +1,5 @@
-// Ported from: WinQuake/glquake.h -- GL definitions and state variables
+// Origin: WinQuake/glquake.h
+// GL definitions and state variables
 
 import { URL_SAFE } from "../platform/trust.ts";
 import * as THREE from "three";

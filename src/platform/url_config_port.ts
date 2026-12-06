@@ -1,3 +1,4 @@
+// Origin: Icaro
 // URL-config menu-cvar pages port (menu_cvars.ts -> url_config.ts)
 // (docs/archive/architecture-plan-2026-11.md step 11, P5).
 // The page list and its listeners live here, once.

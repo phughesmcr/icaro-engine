@@ -1,4 +1,4 @@
-// Ported from: Ironwail Quake/gl_texmgr.c (r_softemu, r_softemu_metric,
+// Origin: Ironwail Quake/gl_texmgr.c; Ironwail Quake/gl_shaders.h
 // GLPalette_UpdateLookupTable, GLPalette_Postprocess) and Quake/gl_shaders.h
 // (palette_init_compute_shader, NOISE_FUNCTIONS, postprocess_fragment_shader)
 //

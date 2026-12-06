@@ -1,4 +1,5 @@
-// Ported from: Ironwail Quake/common.c -- LOCALIZATION (2021 rerelease)
+// Origin: Ironwail Quake/common.c
+// LOCALIZATION (2021 rerelease)
 // Split out of common.ts (docs/archive/architecture-plan-2026-11.md step 12).
 
 import { Sys_GetPreferredLanguages } from "../platform/sys.ts";

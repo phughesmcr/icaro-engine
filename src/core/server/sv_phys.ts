@@ -1,4 +1,5 @@
-// Ported from: WinQuake/sv_phys.c -- server physics
+// Origin: WinQuake/sv_phys.c
+// server physics
 
 import { Sys_Error } from "../../platform/sys.ts";
 import { CONTENTS_EMPTY, CONTENTS_WATER } from "../bspfile.ts";

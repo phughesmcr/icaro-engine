@@ -1,3 +1,4 @@
+// Origin: Icaro
 // Target-neutral settings and userdata-store ports
 // (docs/archive/architecture-plan-2026-11.md step 11, P5).
 // The userdata hooks, the host-hidden port and the URL-config menu pages

@@ -1,8 +1,7 @@
+// Origin: QuakeWorld/client/net_chan.c; QuakeWorld/client/cl_parse.c
 /**
  * Per-socket packet counters for showpackets, showdrop, r_netgraph and the
  * loss in ping and the scoreboard.
- * Ported from: QW/client/net_chan.c (showpackets, showdrop, net_drop) and
- * QW/client/cl_parse.c CL_CalcNet (the packet loss figure).
  *
  * Deviations: QW sends one packet per frame each way and its netgraph has a
  * column per client command, lost if no reply came back. Our server sends

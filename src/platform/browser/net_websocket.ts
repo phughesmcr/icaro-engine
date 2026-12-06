@@ -1,5 +1,6 @@
+// Origin: Icaro; Ironwail Quake/net_dgrm.c; Ironwail Quake/net_main.c
 // WebSocket network driver for multiplayer support
-// New module (no C counterpart): browser WebSocket client connections, for
+// New module: browser WebSocket client connections, for
 // browsers without WebTransport and for HTTP-only proxies such as a
 // Cloudflare Tunnel. It sits beside
 // src/platform/browser/net_webtransport.ts in net_drivers and speaks the same

@@ -1,4 +1,4 @@
-// Ported from: QuakeWorld/client/cl_pred.c
+// Origin: QuakeWorld/client/cl_pred.c
 // Client-side prediction for smooth movement with low server tick rates
 
 import { SERVER_OK } from "../../platform/trust.ts";

@@ -1,5 +1,5 @@
-// Ported from: WinQuake/common.c -- misc functions used in client and server
-// + WinQuake/common.h -- general definitions
+// Origin: WinQuake/common.c; WinQuake/common.h
+// Misc functions used in client and server, and general definitions.
 // Facade re-exporting sz.js, msg.js, com_args.js, and loc.js (step 12).
 
 import { Sys_Error } from "../platform/sys.ts";

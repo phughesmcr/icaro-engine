@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
-// Ported from: WinQuake/cl_demo.c -- demo recording and playback
+// Origin: WinQuake/cl_demo.c
+// demo recording and playback
 
 import { MAX_MSGLEN } from "../engine_defs.ts";
 import {

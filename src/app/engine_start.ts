@@ -1,3 +1,4 @@
+// Origin: WinQuake/sys_win.c
 // The engine half of the browser entry point (main.ts): everything that runs
 // once a person has passed the intro page. main.ts starts loading this module
 // as soon as the page does, but awaits it only after Intro_Gate, so the intro

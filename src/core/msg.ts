@@ -1,4 +1,5 @@
-// Ported from: WinQuake/common.c -- MESSAGE IO FUNCTIONS
+// Origin: WinQuake/common.c
+// MESSAGE IO FUNCTIONS
 // Split out of common.ts (docs/archive/architecture-plan-2026-11.md step 12).
 
 import { SZ_GetSpace, SZ_Write } from "./sz.ts";

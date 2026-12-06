@@ -1,4 +1,5 @@
-// Ported from: WinQuake/chase.c -- chase camera code
+// Origin: WinQuake/chase.c
+// chase camera code
 
 import { URL_SAFE } from "../../platform/trust.ts";
 import { PITCH } from "../engine_defs.ts";

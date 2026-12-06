@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
+// Origin: Icaro
 // Icaro Engine: agent interface, screen tier
-// Web-only, no C counterpart: the view buffers and the view and menu images.
+// Web-only: the view buffers and the view and menu images.
 
 import { SCR_UpdateScreen } from "../../../core/client/gl_screen.ts";
 import { cl_state } from "../../../core/client/cl_state.ts";

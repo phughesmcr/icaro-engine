@@ -1,5 +1,4 @@
-// Ported from: ironwail Quake/gl_rmain.c (R_SetupView water_warp, R_WarpScaleView)
-// and Quake/gl_shaders.h (warpscale_fragment_shader)
+// Origin: Ironwail Quake/gl_rmain.c; Ironwail Quake/gl_shaders.h
 //
 // r_waterwarp 1 warps the 3D view while the eye is in water, slime or lava,
 // as software WinQuake did (r_misc.c R_SetupFrame, D_WarpScreen), or while

@@ -1,4 +1,5 @@
-// Ported from: WinQuake/cl_parse.c -- parse a message received from the server
+// Origin: WinQuake/cl_parse.c
+// parse a message received from the server
 
 import {
   ENTALPHA_DEFAULT,

@@ -1,4 +1,4 @@
-// Ported from: WinQuake/anorm_dots.h, WinQuake/anorms.h
+// Origin: WinQuake/anorm_dots.h; WinQuake/anorms.h
 // Pre-calculated dot products for quantized light directions + vertex normals
 
 /**

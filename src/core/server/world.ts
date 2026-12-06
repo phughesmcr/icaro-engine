@@ -1,4 +1,5 @@
-// Ported from: WinQuake/world.c + world.h -- world query functions
+// Origin: WinQuake/world.c; WinQuake/world.h
+// world query functions
 
 // entities never clip against themselves, or their owner
 //

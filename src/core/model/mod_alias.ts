@@ -1,5 +1,4 @@
-// Ported from: WinQuake/gl_model.c (ALIAS MODELS), with Mod_SetExtraFlags
-// and the MD5 replacement lookup from QuakeSpasm/Ironwail gl_model.c
+// Origin: WinQuake/gl_model.c; QuakeSpasm/gl_model.c; Ironwail/gl_model.c
 // Parses a .mdl into an aliashdr_t. Skins, display lists and MD5 meshes are
 // made through gl_model_upload.ts; this module does not import three.
 

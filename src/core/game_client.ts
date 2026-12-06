@@ -1,10 +1,11 @@
+// Origin: Icaro
 // The installed client half of the game module (docs/design/engine-interfaces.md 2.7,
 // as phase 4 decided it in docs/archive/architecture-phases-2026-12.md). The
 // engine client (cl_*, client.ts, view.ts, the engine half of gl_screen.ts) and
 // core's keys.ts and console.ts call game code only through the GameClient and
 // the temp-entity table held here; their types are game_module.ts's.
 //
-// Not in C: Quake's client calls menu.c, sbar.c and cl_tent.c directly.
+// Quake's client calls menu.c, sbar.c and cl_tent.c directly.
 //
 // This module imports only types, so any module can import it without joining
 // a cycle or changing which modules load, or in which order.

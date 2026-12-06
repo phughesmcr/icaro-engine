@@ -1,3 +1,4 @@
+// Origin: Icaro
 // Web addition: the game rules a multiplayer room applies before its map
 // spawns. server/game_server.ts uses them for lobby rooms. A room hosted in a
 // browser (docs/design/browser-hosted-rooms.md) takes its exit rules from

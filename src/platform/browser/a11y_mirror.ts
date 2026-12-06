@@ -1,5 +1,4 @@
-// Web-only addition: no C equivalent.
-//
+// Origin: Icaro
 // The accessibility mirror. The game draws to a canvas, which a screen reader
 // can't see, so this keeps a visually hidden copy of what it would need:
 // - a polite live region (role="status") for level names, centerprints, the

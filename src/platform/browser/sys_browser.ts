@@ -1,3 +1,4 @@
+// Origin: Icaro
 // Browser-specific system hooks registered into target-neutral sys.js (P5).
 // Imported by src/app/main.ts so sys.js itself stays free of DOM access.
 

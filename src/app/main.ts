@@ -1,3 +1,4 @@
+// Origin: WinQuake/sys_win.c
 // Icaro Engine entry point
 // Equivalent to WinQuake/sys_win.c WinMain() + main()
 //
