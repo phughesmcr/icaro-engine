@@ -13,7 +13,7 @@ import {
 import { headless_search_paths } from "../server/headless_host.ts";
 import { URLCFG_BASE_DIRS } from "../src/platform/browser/url_config.ts";
 import { COM_GetLooseFileBasePaths } from "../src/core/pak.ts";
-import { GD_BASE_DIR, GD_DATA_DIR, GD_MAPS } from "../server/game_data.ts";
+import { GD_BASE_DIR, GD_DATA_DIR, GD_MAPS } from "../gamedata/game_data.ts";
 import { mcp_connect, mcp_session } from "./support/agent_mcp_client.js";
 
 function same(actual, expected, what) {

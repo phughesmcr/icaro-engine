@@ -1,5 +1,5 @@
 // Navigation graph (src/nav.ts) on the data's level map (GD_MAPS.level in
-// server/game_data.ts; the expectations are LibreQuake's lq_e1m1): build
+// gamedata/game_data.ts; the expectations are LibreQuake's lq_e1m1): build
 // time, paths from the player start to the exit and to items, and waypoint
 // sanity. The teleporter is on another map, TELEPORT_MAP.
 
@@ -7,7 +7,7 @@
 import { assert } from "./support/assert.js";
 const nav = await import("../src/games/quake/nav.ts");
 const { COM_EnsureFile } = await import("../src/core/pak.ts");
-const { GD_MAPS } = await import("../server/game_data.ts");
+const { GD_MAPS } = await import("../gamedata/game_data.ts");
 const { TD_Mount } = await import("./support/test_data.js");
 const { COM_InitArgv } = await import("../src/core/common.ts");
 const { Memory_Init } = await import("../src/core/zone.ts");

@@ -1,6 +1,6 @@
 // Headless benchmark of the CPU side of world rendering: R_MarkLeaves, the
 // BSP walk (R_RecursiveWorldNode) and the PVS-to-batch visibility pass, on
-// the repository's data (server/game_data.ts). No GPU: BatchedMesh is replaced by a stub that counts
+// the repository's data (gamedata/game_data.ts). No GPU: BatchedMesh is replaced by a stub that counts
 // setVisibleAt calls.
 //
 //   deno run --allow-read tools/bench/world_bench.js [-iters N] [-runs N] [-maps a,b] [-json]
@@ -18,7 +18,7 @@ import {
 import { cl } from "../../src/core/client/client.ts";
 import { r_origin, r_refdef, vpn, vright, vup } from "../../src/core/render.ts";
 import { AngleVectors } from "../../src/core/mathlib.ts";
-import { GD_BENCH_MAPS } from "../../server/game_data.ts";
+import { GD_BENCH_MAPS } from "../../gamedata/game_data.ts";
 import { r_state } from "../../src/render/r_state.ts";
 import { arg, median } from "./args.js";
 import { bench_mount } from "./mount.js";

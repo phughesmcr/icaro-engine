@@ -5,7 +5,7 @@
 //   Every link is checked against this worktree's .gitignore and removed if git
 //   would track it. Game data is not linked: it lives outside the repository,
 //   in the data folder every checkout reads ($ICARO_DATA, else ~/.quake;
-//   server/data_dir.ts), so a worktree needs nothing copied for it.
+//   gamedata/data_dir.ts), so a worktree needs nothing copied for it.
 // - Gives the worktree its own `node_modules`. When the main checkout's
 //   installed packages match the worktree's package-lock.json, it is a copy of
 //   them (`cp -c`, a copy-on-write clone on APFS, so it is fast and takes no

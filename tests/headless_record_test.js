@@ -11,7 +11,7 @@ import {
 } from "../server/headless_host.ts";
 import { cl, cls } from "../src/core/client/client.ts";
 import { Cbuf_AddText } from "../src/core/cmd.ts";
-import { GD_BASE_MAPS } from "../server/game_data.ts";
+import { GD_BASE_MAPS } from "../gamedata/game_data.ts";
 import { TD_WithBasePak } from "./support/test_data.js";
 
 Deno.test("headless: playdemo plays a demo record and stop made", async () => {

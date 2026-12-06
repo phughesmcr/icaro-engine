@@ -569,7 +569,7 @@ async function openPage(
 
 async function run(seconds: number, hidden: number) {
   const lib = await browserLib();
-  const { DataDir_Get } = await import("../../server/data_dir.ts");
+  const { DataDir_Get } = await import("../../gamedata/data_dir.ts");
   lib.requireLibreQuake();
 
   const lobbyPort = await startLobby();

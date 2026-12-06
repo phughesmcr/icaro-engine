@@ -9,7 +9,7 @@ import {
   dev_tour_failed,
   dev_tour_judge,
 } from "../tools/dev/tour.ts";
-import { GD_BASE_MAPS, GD_MAPS } from "../server/game_data.ts";
+import { GD_BASE_MAPS, GD_MAPS } from "../gamedata/game_data.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 

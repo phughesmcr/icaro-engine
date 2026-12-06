@@ -11,7 +11,7 @@ import { ca_disconnected, cls } from "../src/core/client/client.ts";
 import { Con_SetPrintFunctions } from "../src/core/common.ts";
 import { Cbuf_AddText } from "../src/core/cmd.ts";
 import { sv } from "../src/core/server/server.ts";
-import { GD_BASE_MAPS } from "../server/game_data.ts";
+import { GD_BASE_MAPS } from "../gamedata/game_data.ts";
 import { TD_WithBasePak } from "./support/test_data.js";
 import { _sprintf } from "../src/core/console.ts";
 

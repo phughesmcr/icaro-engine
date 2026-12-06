@@ -34,7 +34,7 @@ import {
   svc_nop,
   svc_print,
 } from "../src/games/quake/protocol.ts";
-import { GD_BASE_MAPS } from "../server/game_data.ts";
+import { GD_BASE_MAPS } from "../gamedata/game_data.ts";
 import { TD_WithBasePak } from "./support/test_data.js";
 
 // Host_Init runs once per process, so the tests share this host and run in

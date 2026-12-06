@@ -4,7 +4,7 @@
 
 import { assert, assertJson, assertRejects } from "./support/assert.js";
 import { dev_open } from "../tools/dev/session.ts";
-import { GD_BASE_MAPS, GD_MAPS } from "../server/game_data.ts";
+import { GD_BASE_MAPS, GD_MAPS } from "../gamedata/game_data.ts";
 
 /** An edict's origin and the abs box SV_LinkEdict alone writes */
 const BOX = ["origin", "absmin", "absmax"];

@@ -46,8 +46,8 @@ jobs:
           fi
           files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[].filename')
           own='^(\.github/workflows/runtime\.yml|\.tool-versions|deno\.json|deno\.lock)$'
-          smoke='^(src/|web/|base/|tools/formats/|tools/browser/|cloudflare/client/|vite\.config\.ts$|package(-lock)?\.json$|server/(data_dir|game_data)\.js$|tools/fetch_data\.js$)'
-          image='^(src/|server/|\.dockerignore$|tools/check_container_image\.sh$|tools/fetch_data\.js$|package\.json$)'
+          smoke='^(src/|web/|base/|tools/formats/|tools/browser/|cloudflare/client/|vite\.config\.ts$|package(-lock)?\.json$|gamedata/)'
+          image='^(src/|server/|\.dockerignore$|tools/check_container_image\.sh$|gamedata/|package\.json$)'
           if printf '%s\n' "$files" | grep -q -E "$own|$smoke"; then
             echo "smoke=true" >> "$GITHUB_OUTPUT"
           else
@@ -91,7 +91,7 @@ jobs:
       - name: LibreQuake pin
         id: librequake
         run: |
-          sha256=$(deno run --no-prompt --frozen-lockfile tools/fetch_data.js --print-sha)
+          sha256=$(deno run --no-prompt --frozen-lockfile gamedata/fetch_data.js --print-sha)
           echo "sha256=$sha256" >> "$GITHUB_OUTPUT"
 
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

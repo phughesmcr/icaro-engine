@@ -9,7 +9,7 @@ import { dev_run, dev_script_path } from "../tools/dev/run.ts";
 import { dev_open } from "../tools/dev/session.ts";
 import { analyse } from "../tools/layer_graph.js";
 import { Pak_Write } from "../tools/formats/pak.js";
-import { GD_BASE_MAPS, GD_MAPS } from "../server/game_data.ts";
+import { GD_BASE_MAPS, GD_MAPS } from "../gamedata/game_data.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
 

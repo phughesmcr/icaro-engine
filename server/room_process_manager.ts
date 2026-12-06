@@ -15,13 +15,13 @@ import {
   Room_SanitizeMapName,
 } from "./room_config.ts";
 import type { GameOptions } from "./room_config.ts";
-import { DATA_ENV } from "./data_dir.ts";
+import { DATA_ENV } from "../gamedata/data_dir.ts";
 import {
   GD_DATA_DIR,
   GD_GameBaseDirectory,
   GD_PAK,
   GD_PakDirectory,
-} from "./game_data.ts";
+} from "../gamedata/game_data.ts";
 import { COM_GameDirIsValid } from "../src/core/common.ts";
 
 // Port range for room servers (main lobby is on 4433)
@@ -445,7 +445,7 @@ export async function RoomManager_CreateRoom(config: {
     // for the lobby's WebSocket proxy, read the pak and its directory, the
     // TLS files, loose files in the data folder's id1/ and the game
     // directories (in the pak's basedir, which may be outside the data
-    // folder). The room reads ICARO_DATA (data_dir.ts) and nothing else.
+    // folder). The room reads ICARO_DATA (gamedata/data_dir.ts) and nothing else.
     const command = new Deno.Command(denoPath, {
       args: [
         "run",

@@ -68,7 +68,7 @@ import {
 } from "../src/core/model.ts";
 import { qcvm } from "../src/core/progs_state.ts";
 import { host_timing } from "../src/core/host_state.ts";
-import { GD_BASE_MAPS } from "../server/game_data.ts";
+import { GD_BASE_MAPS } from "../gamedata/game_data.ts";
 import { TD_MountBase } from "./support/test_data.js";
 
 const ROOT = decodeURIComponent(new URL("../", import.meta.url).pathname);
@@ -474,7 +474,7 @@ Deno.test("the stub game test's import graph has no src/games/ module", () => {
       "src/core/server/sv_main.ts",
       "tests/support/test_data.js",
       "src/core/pak.ts",
-      "server/game_data.ts",
+      "gamedata/game_data.ts",
     ]
   ) {
     assert(seen.has(f), "the walk from " + SELF + " misses " + f);

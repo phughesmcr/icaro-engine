@@ -2,14 +2,14 @@
 // textures (maptex.js: icaro_floor, icaro_wall, trigger, skip), for a map
 // compiler such as ericw-tools' qbsp (GAMEDEV.md, templates/game/README.md).
 // It goes to <data folder>/icaro/icaro.wad (the data folder is
-// server/data_dir.ts's: $ICARO_DATA, else ~/.quake) unless an output path is
+// gamedata/data_dir.ts's: $ICARO_DATA, else ~/.quake) unless an output path is
 // given; like a pak it is never committed, so it refuses a path in the
 // repository. The same sources always give the same bytes (maptex.js, wad.js).
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { DataDir_Get } from "../../server/data_dir.ts";
+import { DataDir_Get } from "../../gamedata/data_dir.ts";
 import {
   Maptex_Floor,
   Maptex_Skip,

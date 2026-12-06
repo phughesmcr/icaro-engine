@@ -1,25 +1,24 @@
-// Measures the import graph of src/ and server/ against the layer plan
-// in docs/archive/architecture-plan-2026-11.md (step 1, "Checker and ratchet").
+// Measures the import graph of src/, server/ and gamedata/ against the layer
+// plan in docs/archive/architecture-plan-2026-11.md (step 1, "Checker and ratchet").
 // Web-only tooling, no C source.
 //
 // Layers, lowest first: platform, core, then render (the three.js renderer)
 // and game (games/quake) side by side, then app (entry points). A module may
 // import its own layer or a lower one, except that render and game may not
-// import each other and no server/ file may import render: only app/ wires
-// the renderer in, for the browser client. Core, render and game may import
-// only target-neutral platform modules; the browser-only and Deno-only ones
-// are imported by entry points, which register them. LAYERS
-// below says where each file goes once the plan's moves are done, not where
-// it is now. A file the plan splits is listed under the layer most of it
-// goes to.
+// import each other and no server/ or gamedata/ file may import render: only
+// app/ wires the renderer in, for the browser client. Core, render and game may
+// import only target-neutral platform modules; the browser-only and Deno-only
+// ones are imported by entry points, which register them. LAYERS below says
+// where each file goes once the plan's moves are done, not where it is now. A
+// file the plan splits is listed under the layer most of it goes to.
 //
 // Three kinds of violation are counted, as unique (importer, imported) file
 // pairs; static imports, re-exports and string-literal import() count,
 // `import type` does not:
 //   upward  an import from a lower layer to a higher one
 //   target  core, render or game importing a browser-only or Deno-only module
-//   across  render and game importing each other, or a server/ file
-//           importing render
+//   across  render and game importing each other, or a server/ or gamedata/
+//           file importing render
 // Cycles (static imports only) are reported but not ratcheted: the plan
 // allows them inside a layer.
 //
@@ -38,7 +37,7 @@ import { parse } from "@babel/parser";
 
 /**
  * Explicit layers for entry points and files outside src/'s layer directories
- * (server/*). Files under src/ derive their layer from their
+ * (server/*, gamedata/*). Files under src/ derive their layer from their
  * directory path (deriveSrcLayer):
  *   src/platform/browser/  browser   platform, browser-only
  *   src/platform/deno/     deno      platform, Deno-only
@@ -61,10 +60,11 @@ export const LAYERS = {
   "server/agent_mcp.ts": "app",
   "server/agent_mcp_http.ts": "app",
   "server/dev_mcp.ts": "app",
-  // Not in the plan: the default game data config for servers and tests.
-  "server/data_dir.ts": "app",
-  "server/data_files.ts": "app",
-  "server/game_data.ts": "app",
+  // Not in the plan: where game data is, and the LibreQuake download.
+  "gamedata/data_dir.ts": "app",
+  "gamedata/data_files.ts": "app",
+  "gamedata/fetch_data.js": "app",
+  "gamedata/game_data.ts": "app",
   "server/game_server.ts": "app",
   "server/headless_host.ts": "app",
   "server/lobby_protocol.ts": "app",
@@ -120,7 +120,7 @@ const SIBLINGS = [["render", "game"], ["game", "render"]];
 
 /** True when an import breaks the across rule. */
 function isAcross(from, fromLayer, toLayer) {
-  if (from.startsWith("server/") && toLayer === "render") return true;
+  if (/^(server|gamedata)\//.test(from) && toLayer === "render") return true;
   return SIBLINGS.some(([a, b]) => a === fromLayer && b === toLayer);
 }
 
@@ -136,18 +136,25 @@ const DEFAULT_ROOT = decodeURIComponent(
 
 const SOURCE_EXT = /\.(js|ts)$/;
 
-/** Lists the analysed files under root, as sorted root-relative paths. */
+/**
+ * Lists the analysed files under root, as sorted root-relative paths. Skips
+ * gamedata/tests/, and gamedata/ where a root (an older checkout) has none.
+ */
 function listFiles(root) {
   const out = [];
   const walk = (dir) => {
     for (const e of Deno.readDirSync(`${root}/${dir}`)) {
       const p = `${dir}/${e.name}`;
+      if (p === "gamedata/tests") continue;
       if (e.isDirectory) walk(p);
       else if (e.isFile && SOURCE_EXT.test(e.name)) out.push(p);
     }
   };
   walk("src");
   walk("server");
+  for (const e of Deno.readDirSync(root)) {
+    if (e.isDirectory && e.name === "gamedata") walk(e.name);
+  }
   return out.sort();
 }
 
@@ -464,7 +471,8 @@ function report(result) {
     upward: "Upward imports:",
     target:
       "Browser-only or Deno-only modules imported by core, render or game:",
-    across: "Imports between render and game, or from server/ into render:",
+    across:
+      "Imports between render and game, or from server/ or gamedata/ into render:",
   };
   for (const kind of ["upward", "target", "across"]) {
     p();

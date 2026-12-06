@@ -9,7 +9,7 @@ import {
   DEV_READS,
   DEV_WRITES,
 } from "../server/dev_mcp.ts";
-import { GD_BASE_MAPS } from "../server/game_data.ts";
+import { GD_BASE_MAPS } from "../gamedata/game_data.ts";
 import { mcp_session } from "./support/agent_mcp_client.js";
 import { assert, assertJson } from "./support/assert.js";
 

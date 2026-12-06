@@ -42,7 +42,7 @@ import {
   Autosave_UrlBlocksOffer,
 } from "../src/platform/browser/autosave.ts";
 import { Storage_ListSettingKeys } from "../src/platform/storage_port.ts";
-import { GD_BASE_MAPS } from "../server/game_data.ts";
+import { GD_BASE_MAPS } from "../gamedata/game_data.ts";
 import { TD_WithBasePak } from "./support/test_data.js";
 
 // --- pure rules ---

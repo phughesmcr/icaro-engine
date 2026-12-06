@@ -21,7 +21,7 @@
 // CLIENT_ENGINE_PAK. Neither is ever copied from the repository or the data
 // folder.
 
-import { DataDir_Get } from "../../server/data_dir.ts";
+import { DataDir_Get } from "../../gamedata/data_dir.ts";
 import { Base_Build, Base_Progs } from "../../base/gen/build.js";
 import { EnginePak_Build } from "../../base/gen/engine_pak.js";
 import {

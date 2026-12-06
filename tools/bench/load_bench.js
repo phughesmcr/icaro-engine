@@ -1,5 +1,5 @@
 // Cold model-load benchmark: Mod_ForName on brush/alias/sprite models from the
-// repository's data (server/game_data.ts),
+// repository's data (gamedata/game_data.ts),
 // forcing a reload each run.
 //
 //   deno run --allow-read tools/bench/load_bench.js [-runs N]
@@ -12,7 +12,7 @@ import {
   Mod_Init,
   R_InitTextures,
 } from "../../src/core/gl_model.ts";
-import { GD_BENCH_MAPS } from "../../server/game_data.ts";
+import { GD_BENCH_MAPS } from "../../gamedata/game_data.ts";
 import { median } from "./args.js";
 import { bench_mount } from "./mount.js";
 

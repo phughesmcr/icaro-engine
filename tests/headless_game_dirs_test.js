@@ -22,7 +22,7 @@ import {
   GD_ID1_DIR,
   GD_PAK_PATH,
   GD_PAK_SEQUENCE,
-} from "../server/game_data.ts";
+} from "../gamedata/game_data.ts";
 import { host_state } from "../src/core/host_state.ts";
 import { qcvm } from "../src/core/progs_state.ts";
 import { CRC_Init, CRC_ProcessByte, CRC_Value } from "../src/core/crc.ts";

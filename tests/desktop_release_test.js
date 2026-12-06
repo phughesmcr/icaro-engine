@@ -14,7 +14,7 @@ import {
   LQ_RELEASES,
 } from "../src/platform/browser/librequake.ts";
 import { UD_LQ_PREFIX } from "../src/platform/browser/userdata.ts";
-import { FD_RELEASE_URL } from "../tools/fetch_data.js";
+import { FD_RELEASE_URL } from "../gamedata/fetch_data.js";
 
 const HOST = "127.0.0.1:41337";
 const TOKEN = "t".repeat(64);

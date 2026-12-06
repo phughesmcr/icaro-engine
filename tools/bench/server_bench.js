@@ -1,11 +1,11 @@
 // Headless engine benchmark: map load, server physics + QuakeC, and hull
-// traces, on the repository's data (server/game_data.ts).
+// traces, on the repository's data (gamedata/game_data.ts).
 //
 //   deno run --allow-read tools/bench/server_bench.js [-frames N] [-traces N] [-runs N] [-maps a,b] [-json]
 //       [-base rerelease] [-hipnotic | -rogue | -game <dir>] [-dedicated]
 //
 // -base rerelease mounts <data>/rerelease/id1 instead of LibreQuake (as
-// ?base=rerelease does in the client; <data> is server/data_dir.ts's folder); -hipnotic, -rogue and -game mount that
+// ?base=rerelease does in the client; <data> is gamedata/data_dir.ts's folder); -hipnotic, -rogue and -game mount that
 // game directory on top, as game_server.ts does. The gitignored data must be
 // present for these.
 //
@@ -39,7 +39,7 @@ import {
   Mod_SetLoadClientAssets,
   R_InitTextures,
 } from "../../src/core/gl_model.ts";
-import { GD_BENCH_MAPS } from "../../server/game_data.ts";
+import { GD_BENCH_MAPS } from "../../gamedata/game_data.ts";
 import { host_timing } from "../../src/core/host_state.ts";
 import { arg, median, mulberry32 } from "./args.js";
 import { bench_mount } from "./mount.js";

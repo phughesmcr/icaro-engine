@@ -1,5 +1,5 @@
 // How the engine finds Icaro's own base (docs/base-content.md, step 7): the
-// names server/game_data.ts, url_config.ts and the Vite dev server give it,
+// names gamedata/game_data.ts, url_config.ts and the Vite dev server give it,
 // TD_MountBase, headless_init's opts.base, and the dev server's in-memory pak.
 
 import { assert } from "../../tests/support/assert.js";
@@ -8,13 +8,13 @@ import {
   agent_mcp_headless_options,
   agent_mcp_parse_args,
 } from "../../server/agent_mcp.ts";
-import { DataDir_Candidates } from "../../server/data_files.ts";
+import { DataDir_Candidates } from "../../gamedata/data_files.ts";
 import {
   GD_BASE_MAPS,
   GD_BASE_PAK,
   GD_DATA_DIR,
   GD_ICARO_DIR,
-} from "../../server/game_data.ts";
+} from "../../gamedata/game_data.ts";
 import { headless_search_paths } from "../../server/headless_host.ts";
 import { com_args_state } from "../../src/core/com_args_state.ts";
 import { COM_CheckRegistered } from "../../src/core/common.ts";

@@ -4,7 +4,7 @@
 //
 // The smoke test's first part plays Icaro's own base from the built client
 // (startBuiltServer) and needs no game data. For everything else the page is the Vite dev server with LibreQuake from `deno task fetch-data`
-// in the game data folder (server/data_dir.ts: $ICARO_DATA, else ~/.quake),
+// in the game data folder (gamedata/data_dir.ts: $ICARO_DATA, else ~/.quake),
 // which Vite serves as /static/librequake/. The run's Vite is given a data
 // folder holding only LibreQuake (a temp folder linking <data>/librequake), so
 // the intro page doesn't find a developer's own Quake data and the run is the
@@ -37,7 +37,7 @@ import { gzipSync } from "node:zlib";
 
 import { chromium } from "playwright";
 
-import { DataDir_Get } from "../../server/data_dir.ts";
+import { DataDir_Get } from "../../gamedata/data_dir.ts";
 import { BASE_PAK_PATH } from "../../base/gen/build.js";
 
 export const ROOT = fileURLToPath(new URL("../../", import.meta.url));

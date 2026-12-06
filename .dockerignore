@@ -11,9 +11,8 @@
 !package.json
 !server/
 !src/
-!tools/
-tools/*
-!tools/fetch_data.js
+!gamedata/
+gamedata/tests/
 
 # TLS files and env files, even inside the allowlisted directories
 # (server/README.md generates server/cert.pem and server/key.pem).

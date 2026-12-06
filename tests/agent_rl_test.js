@@ -30,7 +30,7 @@ import { SV_LinkEdict } from "../src/core/server/world.ts";
 import { cl_state } from "../src/core/client/cl_state.ts";
 import { scr_state } from "../src/core/client/scr_state.ts";
 import { r_refdef } from "../src/core/render.ts";
-import { GD_MAPS } from "../server/game_data.ts";
+import { GD_MAPS } from "../gamedata/game_data.ts";
 
 // One host per process, kept across tests (see agent_mcp_test.js)
 const ENGINE_TEST = { sanitizeResources: false, sanitizeOps: false };

@@ -4,7 +4,7 @@
 
 import { assert, assertJson, assertRejects } from "./support/assert.js";
 import { dev_open } from "../tools/dev/session.ts";
-import { GD_BASE_MAPS } from "../server/game_data.ts";
+import { GD_BASE_MAPS } from "../gamedata/game_data.ts";
 
 const view = (s, fn, ...args) => s.dev("view", fn, ...args);
 

@@ -18,7 +18,6 @@ it has one, says how to run it; `deno.json` has a task for the common ones.
   two headless pages (`deno task netplay-browser`).
 - `room/`: room-server load and memory probes.
 - `archive/`: the WebRTC spike (`docs/design/browser-hosted-rooms.md`).
-- `fetch_data.js` (`deno task fetch-data`), `layer_graph.js` and
-  `layer_baseline.txt` (`deno task layers`), `worktree_setup.js`
+- `layer_graph.js` and `layer_baseline.txt` (`deno task layers`), `worktree_setup.js`
   (`deno task worktree-setup`) and `check_container_image.sh`
   (`deno task image-check`).
