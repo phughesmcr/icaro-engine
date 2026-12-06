@@ -365,15 +365,17 @@ Deno.test("lightmap upload on WebGPUBackend uses needsUpdate instead of copyText
   }
 });
 
-// A surface whose lightmap fills a whole 128x128 block (2000-unit extents give
-// 126x126 luxels), so each one needs a block of its own.
+// A surface whose lightmap nearly fills a whole block, so each one needs a
+// block of its own. Real extents stop at 2000 (126 luxels); this one is
+// fabricated at the block's size less 5 luxels.
+const FULL_LUXELS = gl_lightmap.BLOCK_WIDTH - 5;
 function makeBlockSizedSurface() {
   return {
     flags: 0,
     numedges: 0,
     firstedge: 0,
     polys: null,
-    extents: new Int16Array([2000, 2000]),
+    extents: new Int16Array([(FULL_LUXELS - 1) * 16, (FULL_LUXELS - 1) * 16]),
     styles: new Uint8Array([255, 255, 255, 255]),
     cached_dlight: false,
     dlightframe: -1,
@@ -452,7 +454,8 @@ Deno.test("lightmap blocks grow past MAX_LIGHTMAPS at map load", () => {
     const surfaces = [];
     for (let i = 0; i < count; i++) surfaces.push(makeBlockSizedSurface());
     surfaces[count - 1].styles[0] = 0;
-    surfaces[count - 1].samples = new Uint8Array(126 * 126).fill(200);
+    surfaces[count - 1].samples = new Uint8Array(FULL_LUXELS * FULL_LUXELS)
+      .fill(200);
     cl.worldmodel = null;
     cl.model_precache[1] = {
       name: "maps/big.bsp",
@@ -477,14 +480,18 @@ Deno.test("lightmap blocks grow past MAX_LIGHTMAPS at map load", () => {
     assertEqual(last.light_s, 0, "last surface s");
     assertEqual(last.light_t, 0, "last surface t");
 
-    // The surface's 126x126 samples are in its own rect of the first style
+    // The surface's samples are in its own rect of the first style
     // plane; texels outside it stay cleared.
     const data = gl_lightmap.lightmapTextures[count - 1].image.data;
     const BW = gl_lightmap.BLOCK_WIDTH;
     assertEqual(data[0], 200, "surface texel in the grown block");
-    assertEqual(data[(125 * BW + 125) * 4], 200, "last surface texel");
-    assertEqual(data[126 * 4], 0, "texel right of the surface");
-    assertEqual(data[(126 * BW) * 4], 0, "texel below the surface");
+    assertEqual(
+      data[((FULL_LUXELS - 1) * BW + FULL_LUXELS - 1) * 4],
+      200,
+      "last surface texel",
+    );
+    assertEqual(data[FULL_LUXELS * 4], 0, "texel right of the surface");
+    assertEqual(data[(FULL_LUXELS * BW) * 4], 0, "texel below the surface");
 
     // The next map starts again from block 0 and reuses the grown blocks.
     cl.model_precache[1].numsurfaces = 1;
@@ -554,7 +561,7 @@ Deno.test("grown lightmap blocks upload changed rows, not for r_fullbright", asy
     // buffer.
     gl_lightmap.R_UploadLightmapRect(
       last,
-      { l: 0, t: 120, w: BW, h: 8 },
+      { l: 0, t: BW - 8, w: BW, h: 8 },
       fakeRenderer,
     );
     assertEqual(calls.length, 1, "copy calls");
@@ -564,9 +571,9 @@ Deno.test("grown lightmap blocks upload changed rows, not for r_fullbright", asy
       tex.image,
       "source shares the grown block image",
     );
-    assertEqual(calls[0].minY, 120, "region min y");
-    assertEqual(calls[0].maxY, 128, "region max y");
-    assertEqual(calls[0].y, 120, "destination y");
+    assertEqual(calls[0].minY, BW - 8, "region min y");
+    assertEqual(calls[0].maxY, BW, "region max y");
+    assertEqual(calls[0].y, BW - 8, "destination y");
 
     // r_fullbright is a shader uniform: no block is written or sent again
     gl_lightmap.R_BlendLightmaps(); // flush anything the build left marked
