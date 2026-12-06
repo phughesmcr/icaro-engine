@@ -480,7 +480,7 @@ export async function WT_CreateRoom(
 
   try {
     // Create the WebTransport connection. transport.ready has no timeout
-    // of its own, and Start Game waits on this promise (menu.ts).
+    // of its own, and Start Game waits on this promise (menu_gameoptions.ts).
     transport = _WT_CreateTransport(url);
     const ready = await NET_WithTimeout(
       transport.ready.then(() => true),

@@ -5,10 +5,15 @@
 import { COM_FileExists } from "../../core/pak.ts";
 import { com_args_state } from "../../core/com_args_state.ts";
 import { quake_args_state } from "./content.ts";
+import type {
+  MenuEpisode,
+  MenuLevel,
+  RoomMenuGame,
+} from "../shared/menu_game.ts";
 import type { MapsMenuGame } from "../shared/menu_maps.ts";
 
 // Level data (menu.c levels[]): the shareware Episode 1, then registered
-export const levels = [
+const levels = [
   { name: "start", description: "Entrance" }, // 0
 
   { name: "e1m1", description: "Slipgate Complex" }, // 1
@@ -72,7 +77,7 @@ const episodes = [
 const SHAREWARE_EPISODES = 2;
 
 //MED 01/06/97 added hipnotic levels
-export const hipnoticlevels = [
+const hipnoticlevels = [
   { name: "start", description: "Command HQ" }, // 0
 
   { name: "hip1m1", description: "The Pumping Station" }, // 1
@@ -100,7 +105,7 @@ export const hipnoticlevels = [
 
 //PGM 01/07/97 added rogue levels
 //PGM 03/02/97 added dmatch level
-export const roguelevels = [
+const roguelevels = [
   { name: "start", description: "Split Decision" },
   { name: "r1m1", description: "Deviant's Domain" },
   { name: "r1m2", description: "Dread Portal" },
@@ -223,19 +228,6 @@ const LQ_EPISODES = [
   },
 ];
 
-/** A level of the game options menu (menu.c level_t) */
-export interface MenuLevel {
-  name: string;
-  description: string;
-}
-
-/** An episode of the game options menu (menu.c episode_t) */
-interface MenuEpisode {
-  description: string;
-  firstLevel: number;
-  levels: number;
-}
-
 // The levels and episodes (in the shapes of levels[] and episodes[]) of the
 // LibreQuake that is mounted, or null while it is not. Maps in its paks are
 // checked by name, so the lite release (the start map and episode 0) offers
@@ -248,11 +240,11 @@ let m_lq: { levels: MenuLevel[]; episodes: MenuEpisode[] } | null = null;
 let m_lq_checked = false;
 
 /** Makes M_LibreQuake look again: the mounted data may have changed. */
-export function M_LibreQuake_Recheck() {
+function M_LibreQuake_Recheck() {
   m_lq_checked = false;
 }
 
-export function M_LibreQuake() {
+function M_LibreQuake() {
   if (m_lq_checked) return m_lq;
   m_lq_checked = true;
   m_lq = null;
@@ -286,7 +278,7 @@ export function M_LibreQuake() {
  * The episode list for the running game (menu.c picks hipnotic, then rogue,
  * then id1 at each use; Icaro adds LibreQuake before id1).
  */
-export function M_GameEpisodes() {
+function M_GameEpisodes() {
   if (quake_args_state.hipnotic) return hipnoticepisodes;
   if (quake_args_state.rogue) return rogueepisodes;
   const lq = M_LibreQuake();
@@ -345,4 +337,36 @@ export const quakeMapsMenu: MapsMenuGame = {
     if (dir === "id1") return M_LibreQuake() !== null ? "LibreQuake" : "Quake";
     return Object.hasOwn(MOD_TITLES, dir) ? MOD_TITLES[dir] : "";
   },
+};
+
+// menu.c M_GameOptions_Draw's teamplay names; Rogue's add four
+const teamplaynames = ["Off", "No Friendly Fire", "Friendly Fire"];
+const rogueteamplaynames = [
+  ...teamplaynames,
+  "Tag",
+  "Capture the Flag",
+  "One Flag CTF",
+  "Three Team CTF",
+];
+
+/** Quake's episodes, levels and teamplay names for the game options menu. */
+export const quakeRoomMenu: RoomMenuGame = {
+  recheck: M_LibreQuake_Recheck,
+  episodes: M_GameEpisodes,
+  numEpisodes: M_NumEpisodes,
+  level(index) {
+    const lq = quake_args_state.hipnotic || quake_args_state.rogue ?
+      null :
+      M_LibreQuake();
+    const list = quake_args_state.hipnotic ?
+      hipnoticlevels :
+      quake_args_state.rogue ?
+      roguelevels :
+      lq !== null ?
+      lq.levels :
+      levels;
+    return list[index];
+  },
+  teamplayNames: () =>
+    quake_args_state.rogue ? rogueteamplaynames : teamplaynames,
 };

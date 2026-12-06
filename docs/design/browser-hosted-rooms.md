@@ -426,9 +426,9 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
   - The listen flag changes start-up defaults (`maxclients` N, `deathmatch 1`).
     Single player still works, because the menu's new game runs `maxplayers 1`,
     which drops `listen` and sets `deathmatch 0` [code:
-    `src/games/quake/menu.js:971`, `MaxPlayers_f` in `src/core/net_main.js`].
+    `src/games/quake/menu.ts`, `MaxPlayers_f` in `src/core/net_main.js`].
   - Slots can't grow after start-up, so Start Game's _Max players_ is capped at
-    `svs.maxclientslimit` [code: `src/games/quake/menu.js:1695`]. To host more
+    `svs.maxclientslimit` [code: `src/games/shared/menu_gameoptions.ts`]. To host more
     players, open the page with `?listen=N`. Loading every page with
     `-listen 16` would avoid that but start every player in deathmatch mode,
     which the C never does without the flag.
@@ -442,7 +442,7 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
 - **Menu:** Start Game sent every game to `_NET_CreateRoom`; the local
   `listen`/`maxplayers`/`map` path ran only when no lobby existed. PR 5 added
   the _Host on_ and _Listed_ rows (`M_HostInBrowser` in
-  `src/games/quake/menu.js`) and Join Game's _Room code_ field. A lobby that
+  `src/games/shared/menu_gameoptions.ts`) and Join Game's _Room code_ field. A lobby that
   can't start rooms refuses a _Lobby server_ game, and the menu then switches to
   _This browser_, listed.
   `NET_MultiplayerAvailable` counts the WebRTC driver too
@@ -592,7 +592,7 @@ Paste each run's _Copy results_ JSON into this section.
    it; a host registers once its map is up, heartbeats when its player count
    changes and every 30 s, and its room ends with `Host_ShutdownServer`) and
    Start Game's _Host on_ and _Listed_ rows and Join Game's _Room code_ field in
-   `src/games/quake/menu.js`. Hosting in the browser needs a WebSocket lobby,
+   `src/games/shared/` (`menu_gameoptions.ts`, `menu_join.ts`). Hosting in the browser needs a WebSocket lobby,
    which a page that isn't local uses by default (a local page with both drivers
    needs `?server=ws://…` or `wss://…`, or `?transport=ws`); the room's exit
    rules are set only for it and reset when it ends. Players are capped at

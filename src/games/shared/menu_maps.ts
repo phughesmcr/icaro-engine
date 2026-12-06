@@ -49,11 +49,12 @@ import {
   m_none,
   M_Screen,
   type m_state_t,
-  menu_calls,
   menu_state,
   type MenuScreen,
   setKeyDest,
 } from "./menu_state.ts";
+import { M_Keydown, M_UpdateHover } from "./menu_dispatch.ts";
+import { menu_game } from "./menu_game.ts";
 import {
   M_DrawCharacter,
   M_DrawEllipsisBar,
@@ -258,7 +259,7 @@ function M_ListMenu_RowAt(vy: number, slack: number) {
 
 // A click or tap on the scrollbar jumps there; one on the dots above or below
 // the rows scrolls a page (touch has no wheel)
-export function M_ListMenu_ClickScroll(vx: number, vy: number) {
+function M_ListMenu_ClickScroll(vx: number, vy: number) {
   const menu = M_ListMenu();
   const list = menu.list;
   M_ListMenu_Layout(menu);
@@ -434,7 +435,7 @@ function M_ListMenu_Key(menu: ListMenu, key: number) {
   if (M_List_Key(menu.list, key, M_LocalSound)) {
     // Ironwail M_List_UpdateMouseSelection: the row now under the mouse
     if (key === K_MWHEELUP || key === K_MWHEELDOWN) {
-      menu_calls.M_UpdateHover();
+      M_UpdateHover();
     }
     return true;
   }
@@ -579,7 +580,7 @@ function M_Maps_Key(key: number) {
 
   switch (key) {
     case K_ESCAPE:
-      menu_calls.M_Menu_SinglePlayer_f();
+      menu_game.M_Menu_SinglePlayer_f();
       break;
     case K_ENTER: {
       const item = M_ListMenu_Choose(mapsmenu);
@@ -660,7 +661,7 @@ function M_Mods_Key(key: number) {
       }
       // the running game needs no command
       if (!item.active) Cbuf_AddText('game "' + item.name + '"\n');
-      menu_calls.M_Menu_Main_f();
+      menu_game.M_Menu_Main_f();
       break;
     }
   }
@@ -668,6 +669,8 @@ function M_Mods_Key(key: number) {
 
 // Ironwail's Levels and Mods are one list menu
 const listMenuMembers: Partial<MenuScreen> = {
+  clickScroll: M_ListMenu_ClickScroll,
+  wheel: "keys",
   draw: M_ListMenu_Draw,
   rowAt: M_ListMenu_RowAt,
   hover: (row) => {
@@ -675,7 +678,7 @@ const listMenuMembers: Partial<MenuScreen> = {
   },
   click: (row) => {
     M_ListMenu().list.cursor = row;
-    menu_calls.M_Keydown(K_ENTER);
+    M_Keydown(K_ENTER);
   },
   cursor: () => M_ListMenu().list.cursor,
   dense: true,

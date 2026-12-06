@@ -21,10 +21,10 @@ import {
   M_Row,
   M_Screen,
   m_touch,
-  menu_calls,
   menu_state,
   setKeyDest,
 } from "./menu_state.ts";
+import { menu_game } from "./menu_game.ts";
 import {
   M_DrawCharacter,
   M_DrawCheckbox,
@@ -242,8 +242,8 @@ function M_TouchItem_Adjust(item: TouchItem, dir: number) {
 }
 
 function M_Touch_Draw() {
-  M_DrawTransPic(16, 4, qc_services.Draw_CachePic("gfx/qplaque.lmp"));
-  const p = qc_services.Draw_CachePic("gfx/p_option.lmp");
+  M_DrawTransPic(16, 4, qc_services.Draw_CachePic(menu_game.pics.plaque));
+  const p = qc_services.Draw_CachePic(menu_game.pics.options);
   M_DrawPic((320 - (p ? p.width : 0)) / 2, 4, p);
 
   M_PrintWhite(112, 32, "Touch Controls");
@@ -278,7 +278,7 @@ function M_Touch_Draw() {
 function M_Touch_Key(key: number) {
   switch (key) {
     case K_ESCAPE:
-      menu_calls.M_Menu_Options_f();
+      menu_game.M_Menu_Options_f();
       break;
     case K_ENTER:
       menu_state.m_entersound = true;

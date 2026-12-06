@@ -2163,7 +2163,7 @@ Deno.test("IN: hiding the page opens the menu in single player only", async () =
   // installs it, so leaving it in place is the real app state
   const { TC_BindClient } = await import("./support/client_bind.js");
   const agent = await import("../src/games/quake/agent/agent.ts");
-  TC_BindClient();
+  TC_BindClient().initMenus();
 
   // Hides the page and returns the resulting key_dest
   const hide = (dom, setup) => {
