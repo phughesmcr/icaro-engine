@@ -59,6 +59,8 @@ web/static/icaro
 .dev.vars
 # The built client (deno task client-build)
 web/dist/
+# Where it was before; a checkout from then may still hold it
+cloudflare/client/
 # The desktop build's output (deno task desktop)
 desktop/build/
 

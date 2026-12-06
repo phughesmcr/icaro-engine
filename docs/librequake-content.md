@@ -237,7 +237,7 @@ Both load from this origin. #332 read CRC-checked entries from a local
 install, and neither load was tried under the built CSP or on the deployed site,
 which needs a client redeploy. The next paragraph is as first written.
 
-No change was needed (`web/build/build.js`, `Client_Headers`).
+No change was needed (`cloudflare/client/build.js`, `Client_Headers`).
 `connect-src 'self' https: wss:` covers the download from this origin or any
 `https:` host. zip.js comes from jsDelivr through the import map with an
 integrity hash, which `script-src` already allows, and the import map's own hash
