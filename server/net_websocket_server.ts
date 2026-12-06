@@ -27,7 +27,7 @@
 //   whether close() flushes queued sends, or TCP_NODELAY, so the close path
 //   below waits for bufferedAmount to reach 0 itself, bounded by a deadline.
 
-import { Sys_Printf } from "./sys_server.ts";
+import { Sys_Printf } from "../src/platform/sys.ts";
 import { WS_ClientAddress } from "./client_address.ts";
 import {
   NET_MAXMESSAGE,

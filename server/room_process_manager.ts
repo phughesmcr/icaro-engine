@@ -4,10 +4,11 @@
 
 import { basename, dirname, resolve as resolvePath } from "node:path";
 import { fileURLToPath as fromFileUrl } from "node:url";
-import { Sys_Printf } from "./sys_server.ts";
+import { Sys_Printf } from "../src/platform/sys.ts";
 import {
   GAME_OPTION_RANGES,
   Room_ClampMaxPlayers,
+  Room_RandomCode,
   Room_SanitizeGameOptions,
   Room_SanitizeHostName,
   Room_SanitizeMapName,
@@ -130,11 +131,6 @@ export function RoomManager_SetConfig(config: {
 // GameOptions is in room_config.ts, which the Cloudflare lobby shares
 export type { GameOptions };
 
-/** Room_ClampMaxPlayers in room_config.ts. */
-export function RoomManager_ClampMaxPlayers(value: unknown): number {
-  return Room_ClampMaxPlayers(value);
-}
-
 /**
  * Room_SanitizeGameOptions in room_config.ts, with teamplay's range widened
  * when the lobby serves Rogue.
@@ -157,16 +153,6 @@ function gameOptionArgs(options: GameOptions | undefined): string[] {
     if (n !== undefined) args.push("-" + key, String(n));
   }
   return args;
-}
-
-/** Room_SanitizeHostName in room_config.ts. */
-export function RoomManager_SanitizeHostName(value: unknown): string {
-  return Room_SanitizeHostName(value);
-}
-
-/** Room_SanitizeMapName in room_config.ts. */
-export function RoomManager_SanitizeMapName(value: unknown): string | null {
-  return Room_SanitizeMapName(value);
 }
 
 // CHILD STDOUT PARSING
@@ -264,18 +250,6 @@ export function formatRoomStatusLine(
 
 // ROOM LIFECYCLE
 
-/**
- * Generate a short room ID
- */
-function generateRoomId(): string {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  let id = "";
-  for (let i = 0; i < 6; i++) {
-    id += chars[Math.floor(Math.random() * chars.length)];
-  }
-  return id;
-}
-
 function generateNonce(): string {
   const bytes = new Uint8Array(12);
   crypto.getRandomValues(bytes);
@@ -354,7 +328,7 @@ function absolutePath(p: string): string {
  */
 export async function RoomManager_CreateRoom(config: {
   map: string;
-  /** clamped by RoomManager_ClampMaxPlayers; the default when absent */
+  /** clamped by Room_ClampMaxPlayers; the default when absent */
   maxPlayers?: number;
   hostName: string;
   gameOptions?: GameOptions;
@@ -372,7 +346,7 @@ export async function RoomManager_CreateRoom(config: {
 
   // Validate config (callers should already have done this; this is the
   // last line of defence before the values reach a child's argv)
-  const safeMap = RoomManager_SanitizeMapName(config.map);
+  const safeMap = Room_SanitizeMapName(config.map);
   if (safeMap === null) {
     Sys_Printf(
       "Invalid map name: %s\n",
@@ -380,8 +354,8 @@ export async function RoomManager_CreateRoom(config: {
     );
     return null;
   }
-  const maxPlayers = RoomManager_ClampMaxPlayers(config.maxPlayers);
-  const hostName = RoomManager_SanitizeHostName(config.hostName);
+  const maxPlayers = Room_ClampMaxPlayers(config.maxPlayers);
+  const hostName = Room_SanitizeHostName(config.hostName);
   // Re-validated here too: only whitelisted integers reach the child's argv
   const gameOptions = RoomManager_SanitizeGameOptions(config.gameOptions);
 
@@ -402,9 +376,9 @@ export async function RoomManager_CreateRoom(config: {
     }
     id = config.specificId.toUpperCase();
   } else {
-    id = generateRoomId();
+    id = Room_RandomCode(6);
     while (roomProcesses.has(id)) {
-      id = generateRoomId();
+      id = Room_RandomCode(6);
     }
   }
 
@@ -769,19 +743,6 @@ export function RoomManager_CleanupUnhealthyRooms(): number {
   }
 
   return cleaned;
-}
-
-/**
- * Update player count for a room (called via IPC or health check)
- */
-export function RoomManager_UpdatePlayerCount(id: string, count: number): void {
-  const room = roomProcesses.get(id);
-  if (room != null) {
-    applyRoomStatus(room, {
-      players: Math.max(0, Math.floor(count)),
-      active: room.statusActive,
-    }, Date.now());
-  }
 }
 
 /**

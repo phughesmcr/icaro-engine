@@ -16,6 +16,7 @@ const { quakeGame } = await import("../src/games/quake/game.ts");
 const pak = await import("../src/core/pak.ts");
 const cvar = await import("../src/core/cvar.ts");
 const host = await import("../src/core/host.ts");
+const { game_client_state } = await import("../src/core/game_client.ts");
 const pr_edict = await import("../src/core/pr_edict.ts");
 const progs = await import("../src/core/progs.ts");
 const sv_main = await import("../src/core/server/sv_main.ts");
@@ -431,6 +432,37 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
     } else {
       Object.defineProperty(globalThis, "localStorage", oldStorage);
     }
+  }
+});
+
+Deno.test("a level change asks for the loading plaque while still signed on (sv_main.c SV_SendReconnect)", async () => {
+  const old = { state: client.cls.state, signon: client.cls.signon };
+  const oldClient = game_client_state.client;
+  const plaques = [];
+  try {
+    await TD_MountBase();
+    client.cls.state = client.ca_dedicated;
+    server.svs.maxclients = 1;
+    server.svs.maxclientslimit = 1;
+    server.svs.clients = [new server.client_t()];
+    output(() => {
+      pr_edict.PR_Init(quakeGame.progs);
+      gl_model.Mod_Init();
+      sv_main.SV_Init();
+      cmd.Cmd_ExecuteString("map start", cmd.src_command);
+    });
+    client.cls.state = client.ca_connected;
+    client.cls.signon = 4;
+    game_client_state.client = {
+      beginLoadingPlaque: () => plaques.push(client.cls.signon),
+    };
+    output(() => sv_main.SV_SpawnServer("start"));
+    assertEqual(JSON.stringify(plaques), "[4]", "asked during the spawn");
+  } finally {
+    game_client_state.client = oldClient;
+    client.cls.state = old.state;
+    client.cls.signon = old.signon;
+    server.sv.active = false;
   }
 });
 

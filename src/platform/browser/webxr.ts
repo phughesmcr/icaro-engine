@@ -774,6 +774,13 @@ export function XR_GetAimAngles(outAngles: Float32Array | number[]): boolean {
 
 // Internal: start a VR session
 //
+const XR_ENTER_STYLE = `
+@media (hover: hover) { #xr-enter:hover:not(:disabled) {
+  box-shadow: inset 0 0 0 100em rgba(255, 255, 255, 0.12); } }
+#xr-enter:active:not(:disabled) {
+  box-shadow: inset 0 0 0 100em rgba(255, 255, 255, 0.25); }
+`;
+
 // Wherever immersive VR is supported, an "ENTER VR" button on the page calls
 // requestSession from its click (a user activation). Browsers with
 // navigator.xr.offerSession (Quest Browser) also get their own "Enter VR"
@@ -846,6 +853,11 @@ function _createEnterButton() {
     if (xrSessionActive) _enterButton.style.display = "none";
 
     _enterButton.addEventListener("click", _onEnterButtonClick);
+
+    // hover and pressed, which the inline style can't say
+    const style = document.createElement("style");
+    style.textContent = XR_ENTER_STYLE;
+    document.head?.appendChild(style);
 
     document.body.appendChild(_enterButton);
   }).catch(function () {});

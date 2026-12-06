@@ -483,6 +483,15 @@ const SYS_BUTTON_CSS = `
 	justify-content: center;
 `;
 
+// Hover and pressed for the DOM buttons, which inline styles can't say
+const TOUCH_STYLE = `
+@media (hover: hover) {
+  #touch-sysbar button:hover, #touch-portrait button:hover {
+  box-shadow: inset 0 0 0 100em rgba(255, 255, 255, 0.12); } }
+#touch-sysbar button:active, #touch-portrait button:active {
+  box-shadow: inset 0 0 0 100em rgba(255, 255, 255, 0.25); }
+`;
+
 function Touch_CreateUI(container: HTMLElement): void {
   overlay = makeDiv(
     "touch-controls",
@@ -973,6 +982,12 @@ function Touch_CreatePortraitPrompt(container: HTMLElement): void {
   portraitPrompt.appendChild(icon);
   portraitPrompt.appendChild(title);
   portraitPrompt.appendChild(hint);
+  // its click reaches the card's listener; this is for keys and screen readers
+  const proceed = document.createElement("button");
+  proceed.type = "button";
+  proceed.textContent = "Continue";
+  proceed.style.cssText = SYS_BUTTON_CSS + "margin-top: 16px;";
+  portraitPrompt.appendChild(proceed);
 
   portraitPrompt.addEventListener("click", () => {
     portraitDismissed = true;
@@ -1023,10 +1038,10 @@ function Touch_CreateSysBar(container: HTMLElement): void {
 	`,
   );
 
-  backButton = makeDiv("touch-back", SYS_BUTTON_CSS);
-  backButton.textContent = "← Back";
-  keyboardButton = makeDiv("touch-keyboard", SYS_BUTTON_CSS);
-  keyboardButton.textContent = "⌨";
+  backButton = makeSysButton("touch-back", "← Back");
+  keyboardButton = makeSysButton("touch-keyboard", "⌨");
+  keyboardButton.setAttribute &&
+    keyboardButton.setAttribute("aria-label", "Keyboard");
   sysBar.appendChild(backButton);
   sysBar.appendChild(keyboardButton);
 
@@ -1042,6 +1057,8 @@ function Touch_CreateSysBar(container: HTMLElement): void {
   keyboardInput = document.createElement("input");
   keyboardInput.id = "touch-keyboard-input";
   keyboardInput.type = "text";
+  keyboardInput.setAttribute &&
+    keyboardInput.setAttribute("aria-label", "Text to send to the game");
   keyboardInput.setAttribute &&
     keyboardInput.setAttribute("autocapitalize", "off");
   keyboardInput.setAttribute &&
@@ -1067,6 +1084,22 @@ function Touch_CreateSysBar(container: HTMLElement): void {
 
   container.appendChild(sysBar);
   container.appendChild(keyboardInput);
+
+  const style = document.createElement("style");
+  style.textContent = TOUCH_STYLE;
+  document.head?.appendChild(style);
+}
+
+// A button that leaves the focus where it is: one that took it on a tap would
+// close the soft keyboard before its click could see the field focused
+function makeSysButton(id: string, text: string): HTMLElement {
+  const el = document.createElement("button");
+  el.type = "button";
+  el.id = id;
+  el.style.cssText = SYS_BUTTON_CSS + "margin: 0;";
+  el.textContent = text;
+  el.addEventListener("mousedown", (e) => e.preventDefault());
+  return el;
 }
 
 // ON-SCREEN KEYBOARD
@@ -1097,6 +1130,8 @@ function onKeyboardInput(e: KeyboardInputEvent): void {
 
 function onKeyboardKeyDown(e: KeyboardEvent): void {
   if (e.key === "Enter") {
+    // an input method's Enter ends the composition, not the line
+    if (e.isComposing) return;
     e.preventDefault();
     pressKey(K_ENTER);
   } else if (e.key === "Backspace" && keyboardInput.value === "") {

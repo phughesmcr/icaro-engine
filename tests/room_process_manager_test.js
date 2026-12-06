@@ -1,5 +1,4 @@
-// server/room_process_manager.ts: sanitisers, room status lines and the room
-// processes.
+// server/room_process_manager.ts: room status lines and the room processes.
 
 import { assert, assertEqual, assertJson } from "./support/assert.js";
 import { parseCreateConfig } from "../server/lobby_server.ts";
@@ -7,16 +6,11 @@ import { GD_PAK } from "../server/game_data.ts";
 import {
   createLineSplitter,
   formatRoomStatusLine,
-  MAX_HOST_NAME_BYTES,
-  MAX_PLAYERS_LIMIT,
   parseRoomStatusLine,
-  RoomManager_ClampMaxPlayers,
   RoomManager_CleanupIdleRooms,
   RoomManager_CreateRoom,
   RoomManager_GetRoom,
   RoomManager_HasRoom,
-  RoomManager_SanitizeHostName,
-  RoomManager_SanitizeMapName,
   RoomManager_SetConfig,
   RoomManager_ShutdownAll,
   RoomManager_TerminateRoom,
@@ -24,123 +18,6 @@ import {
 import { waitFor } from "./support/fake_webtransport.js";
 
 const encoder = new TextEncoder();
-
-Deno.test("maxPlayers is clamped to an integer in 1..16", () => {
-  assertEqual(
-    RoomManager_ClampMaxPlayers(1e9),
-    MAX_PLAYERS_LIMIT,
-    "RoomManager_ClampMaxPlayers(1e9)",
-  );
-  assertEqual(
-    RoomManager_ClampMaxPlayers(-5),
-    1,
-    "RoomManager_ClampMaxPlayers(-5)",
-  );
-  assertEqual(
-    RoomManager_ClampMaxPlayers(0),
-    1,
-    "RoomManager_ClampMaxPlayers(0)",
-  );
-  assertEqual(
-    RoomManager_ClampMaxPlayers(2.7),
-    2,
-    "RoomManager_ClampMaxPlayers(2.7)",
-  );
-  assertEqual(
-    RoomManager_ClampMaxPlayers("8"),
-    8,
-    'RoomManager_ClampMaxPlayers("8")',
-  );
-  assertEqual(
-    RoomManager_ClampMaxPlayers(NaN),
-    4,
-    "RoomManager_ClampMaxPlayers(NaN)",
-  );
-  assertEqual(
-    RoomManager_ClampMaxPlayers(Infinity),
-    4,
-    "RoomManager_ClampMaxPlayers(Infinity)",
-  );
-  assertEqual(
-    RoomManager_ClampMaxPlayers("abc"),
-    4,
-    'RoomManager_ClampMaxPlayers("abc")',
-  );
-  assertEqual(
-    RoomManager_ClampMaxPlayers({ valueOf: () => 1e9 }),
-    4,
-    "RoomManager_ClampMaxPlayers({ valueOf: () => 1e9 })",
-  );
-});
-
-Deno.test("hostName is sanitised and capped by UTF-8 bytes", () => {
-  assertEqual(
-    RoomManager_SanitizeHostName("x".repeat(60000)),
-    "x".repeat(MAX_HOST_NAME_BYTES),
-    'RoomManager_SanitizeHostName("x".repeat(60000))',
-  );
-  assertEqual(
-    RoomManager_SanitizeHostName("a\u0000b\nc\u001bd e"),
-    "abcde",
-    'RoomManager_SanitizeHostName("a\\u0000b\\nc\\u001bd e")',
-  );
-  assertEqual(
-    RoomManager_SanitizeHostName("  two   words "),
-    "two words",
-    'RoomManager_SanitizeHostName(" two words ")',
-  );
-  assertEqual(
-    RoomManager_SanitizeHostName(""),
-    "Player",
-    'RoomManager_SanitizeHostName("")',
-  );
-  assertEqual(
-    RoomManager_SanitizeHostName(42),
-    "Player",
-    "RoomManager_SanitizeHostName(42)",
-  );
-  // 4-byte code points must not be split
-  const emoji = "\u{1F600}".repeat(20);
-  const out = RoomManager_SanitizeHostName(emoji);
-  assert(
-    encoder.encode(out).length <= MAX_HOST_NAME_BYTES,
-    "encoder.encode(out).length <= MAX_HOST_NAME_BYTES",
-  );
-  assertEqual(out, "\u{1F600}".repeat(MAX_HOST_NAME_BYTES / 4), "out");
-});
-
-Deno.test("map names are validated", () => {
-  assertEqual(
-    RoomManager_SanitizeMapName("e1m1"),
-    "e1m1",
-    'RoomManager_SanitizeMapName("e1m1")',
-  );
-  assertEqual(
-    RoomManager_SanitizeMapName("../e1m1"),
-    null,
-    'RoomManager_SanitizeMapName("../e1m1")',
-  );
-  assertEqual(
-    RoomManager_SanitizeMapName("-flag"),
-    null,
-    'RoomManager_SanitizeMapName("-flag")',
-  );
-  assertEqual(
-    RoomManager_SanitizeMapName("a".repeat(33)),
-    null,
-    'RoomManager_SanitizeMapName("a".repeat(33))',
-  );
-  assertEqual(
-    RoomManager_SanitizeMapName(""),
-    null,
-    'RoomManager_SanitizeMapName("")',
-  );
-  assertEqual(
-    RoomManager_SanitizeMapName(7),
-    null,
-    "RoomManager_SanitizeMapName(7)",
-  );
-});
 
 Deno.test("line splitter handles split lines and split UTF-8", () => {
   const lines = [];

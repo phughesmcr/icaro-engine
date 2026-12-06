@@ -126,7 +126,6 @@ export interface GameServerConfig {
   maxClients: number;
   defaultMap: string;
   roomId: string | null;
-  directMode: boolean;
   idleTimeout: number;
   statusNonce: string | null;
   parentWatch: boolean;
@@ -152,7 +151,6 @@ export function createConfig(): GameServerConfig {
     maxClients: 4,
     defaultMap: GD_MAPS.hub,
     roomId: null, // Room ID if spawned by lobby server
-    directMode: false, // Skip lobby protocol, accept connections directly
     idleTimeout: 300, // Seconds to wait before exiting when empty (room mode)
     statusNonce: null, // Token for structured status lines to the lobby (room mode)
     parentWatch: false, // Exit when stdin closes (the lobby holds the other end)
@@ -202,9 +200,6 @@ export function parseArgs(
       config.keyFile = args[++i];
     } else if (arg === "-room" && args[i + 1]) {
       config.roomId = args[++i];
-      config.directMode = true; // Room servers use direct mode
-    } else if (arg === "-direct") {
-      config.directMode = true;
     } else if (arg === "-idletimeout" && args[i + 1]) {
       const t = parseInt(args[++i], 10);
       if (Number.isFinite(t)) config.idleTimeout = t;
@@ -526,12 +521,6 @@ async function Host_Init_Server() {
       certFile: CONFIG.certFile,
       keyFile: CONFIG.keyFile,
     });
-  }
-
-  // Room servers accept connections directly (no lobby protocol); the
-  // driver has no separate mode for it.
-  if (CONFIG.directMode) {
-    Sys_Printf("Direct mode enabled (room server)\n");
   }
 
   // Initialize base networking (sets up loopback driver 0)

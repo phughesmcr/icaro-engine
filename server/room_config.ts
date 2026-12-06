@@ -1,5 +1,4 @@
-// Room config limits and validation, shared by the Deno lobby
-// (room_process_manager.ts re-exports these under its RoomManager_ names)
+// Room config limits, validation and join codes, shared by the Deno lobby
 // and the Cloudflare lobby Worker (cloudflare/lobby/). Pure functions with no
 // Deno or Worker APIs, so both can import this file.
 
@@ -9,6 +8,25 @@ export const DEFAULT_MAP = "start";
 export const DEFAULT_HOST_NAME = "Player";
 export const MAX_HOST_NAME_BYTES = 32;
 export const MAX_MAP_NAME_LENGTH = 32;
+
+/** Join-code characters: no 0, O, 1 or I, which are easily confused. */
+export const ROOM_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+/**
+ * A code of bytes.length characters from ROOM_CODE_ALPHABET, one per byte;
+ * bytes defaults to length fresh crypto-random bytes. 256 is a multiple of
+ * the alphabet's 32, so taking each byte modulo 32 has no bias.
+ */
+export function Room_RandomCode(
+  length: number,
+  bytes: Uint8Array = crypto.getRandomValues(new Uint8Array(length)),
+): string {
+  let code = "";
+  for (let i = 0; i < length; i++) {
+    code += ROOM_CODE_ALPHABET[bytes[i] % ROOM_CODE_ALPHABET.length];
+  }
+  return code;
+}
 
 /**
  * Clamp a requested player limit to an integer in 1..MAX_PLAYERS_LIMIT.

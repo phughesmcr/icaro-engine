@@ -1119,6 +1119,21 @@ function isEditableTarget(
   return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
 }
 
+/**
+ * Web-only: Tab, Enter and Space on a focused page button or link (an overlay's
+ * Cancel, ENTER VR) are the browser's, so it can be reached and pressed from the
+ * keyboard. While the game owns the keyboard they stay game keys.
+ */
+function isControlKey(event: KeyboardEvent): boolean {
+  const tag = (event.target as { tagName?: string } | null)?.tagName;
+  if (tag !== "BUTTON" && tag !== "A") return false;
+  const c = event.code;
+  if (
+    c !== "Tab" && c !== "Enter" && c !== "NumpadEnter" && c !== "Space"
+  ) return false;
+  return !gameOwnsKeyboard();
+}
+
 function isMetaKey(event: KeyboardEvent): boolean {
   return event.code === "MetaLeft" || event.code === "MetaRight" ||
     event.code === "OSLeft" || event.code === "OSRight" || event.key === "Meta";
@@ -1149,7 +1164,8 @@ function isDevToolsShortcut(event: KeyboardEvent): boolean {
  * Ctrl+-, Ctrl+F...). Alt+Left and every other browser Back are not shortcuts
  * we can cancel: once armed, the back button guard turns them into Escape (see
  * IN_ArmBackGuard). Plain mapped keys (F1-F11, Tab, Space, Backspace,
- * arrows, '/' and '\'' for Firefox quick find) are always the game's.
+ * arrows, '/' and '\'' for Firefox quick find) are the game's, except as
+ * isControlKey says.
  *
  * Cannot be overridden by any page: Ctrl+W, Ctrl+T, Ctrl+N, Ctrl+Tab, Ctrl+Shift+W/T/N
  * and Cmd+Q/W/T/N (reserved by Chrome, Firefox and Safari, and no keydown is
@@ -1225,6 +1241,7 @@ function updateKeyboardLock(): void {
 function handleKeyDown(event: KeyboardEvent): void {
   if (!in_initialized) return;
   if (isEditableTarget(event.target)) return;
+  if (isControlKey(event)) return;
 
   // Unlock audio on first user gesture
   S_UnlockAudio();
@@ -1292,6 +1309,8 @@ function handleKeyDown(event: KeyboardEvent): void {
 function handleKeyUp(event: KeyboardEvent): void {
   if (!in_initialized) return;
   if (isEditableTarget(event.target)) return;
+  // A key the game saw go down is still released, wherever focus went
+  if (isControlKey(event) && !keyForCode.has(event.code)) return;
   gamepadLastActive = false;
   if (isMetaKey(event)) return;
 
