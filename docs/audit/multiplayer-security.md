@@ -285,7 +285,9 @@ status above for its limits.
   `:284`). Dockerfile uses an allowlist. `cloudflare/lobby` has no assets. Keep.
 - Gap: the lobby's `workers.dev` stays on (`workers_dev: true`) and its Origin
   list covers only the main hostname, fine; the client Worker disables it. No
-  finding beyond this.
+  finding beyond this. **Done (#632):** the lobby Worker no longer has a
+  `workers.dev` URL; its per-IP limits count an IPv6 /64 as one client, and one
+  client may hold only 2 pending joins to a room.
 
 ### S10 (Low) Malformed or oversized input
 
