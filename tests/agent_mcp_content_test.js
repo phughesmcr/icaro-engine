@@ -3,7 +3,7 @@
 // host started on LibreQuake through them. The commercial layouts are checked
 // as paths only (headless_search_paths touches no file).
 
-import { assert } from "./support/assert.js";
+import { assert, assertRejects, assertThrows } from "./support/assert.js";
 import {
   AGENT_MCP_BASES,
   agent_mcp_headless_options,
@@ -96,14 +96,13 @@ Deno.test("agent_mcp content: bad arguments throw", async () => {
     bad.push([flag]);
     for (const name of names) bad.push([flag, name]);
   }
+  // each refusal names the argument it refused
   for (const args of bad) {
-    let threw = false;
-    try {
-      await agent_mcp_parse_args(args);
-    } catch {
-      threw = true;
-    }
-    assert(threw === true, "accepted " + JSON.stringify(args));
+    await assertRejects(
+      () => agent_mcp_parse_args(args),
+      new RegExp(args[0]),
+      "accepted " + JSON.stringify(args),
+    );
   }
 });
 
@@ -220,12 +219,10 @@ Deno.test({
       COM_GetLooseFileBasePaths().includes(DATA + "id1/"),
       "loose dirs: " + COM_GetLooseFileBasePaths(),
     );
-    let threw = false;
-    try {
-      agent_mcp_set_content(content);
-    } catch {
-      threw = true;
-    }
-    assert(threw === true, "content changed under a running engine");
+    assertThrows(
+      () => agent_mcp_set_content(content),
+      /already loaded/,
+      "content changed under a running engine",
+    );
   },
 });

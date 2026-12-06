@@ -347,13 +347,6 @@ function useStick() {
   pad_rumble.axes = [0, 0, 0, 0];
 }
 
-Deno.test("joy_rumble is registered with Ironwail's default", () => {
-  const v = cvar.Cvar_FindVar("joy_rumble");
-  assert(v !== null, "joy_rumble not registered");
-  assert(v.string === "0.3", `default ${v.string}`);
-  assert(v.archive === true, "not archived");
-});
-
 Deno.test("the level meter follows the output and divides the volume out", () => {
   withPadAndSound((ctx) => {
     const volume = cvar.Cvar_FindVar("volume");

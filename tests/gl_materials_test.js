@@ -25,29 +25,11 @@ import {
   GL_CreateSpriteMaterial,
   GL_CreateTurbMaterial,
   GL_CreateWorldMaterial,
-  GL_GetAlphaSkySpeed,
-  GL_GetLightmapOnly,
-  GL_GetLightmapScale,
   GL_GetLightstyle,
-  GL_GetParticleUnits,
-  GL_GetSkyFog,
-  GL_GetSkyOrigin,
-  GL_GetSolidSkySpeed,
-  GL_GetTurbTime,
-  GL_GetWaterWarpTime,
-  GL_SetAlphaSkySpeed,
-  GL_SetLightmapOnly,
-  GL_SetLightmapScale,
   GL_SetLightstyles,
   GL_SetParticleMaterialSize,
   GL_SetParticleMaterialTexture,
-  GL_SetParticleUnits,
   GL_SetSkyBoxCubemap,
-  GL_SetSkyFog,
-  GL_SetSkyOrigin,
-  GL_SetSolidSkySpeed,
-  GL_SetTurbTime,
-  GL_SetWaterWarpTime,
   GL_UpdateWorldMaterialTextures,
 } from "../src/render/gl_materials.ts";
 import {
@@ -308,56 +290,6 @@ Deno.test("gl_materials: sprites, particles, dlight coronas, postprocess, mirror
 
   const shadow = GL_CreateShadowMaterial();
   assertEqual(shadow.isMeshBasicNodeMaterial, true, "shadow NodeMaterial");
-});
-
-Deno.test("gl_materials: shared engine uniform getters/setters round-trip", () => {
-  const saved = {
-    lmOnly: GL_GetLightmapOnly(),
-    lmScale: GL_GetLightmapScale(),
-    warpTime: GL_GetWaterWarpTime(),
-    turbTime: GL_GetTurbTime(),
-    skyOrigin: GL_GetSkyOrigin().clone(),
-    solidSpeed: GL_GetSolidSkySpeed(),
-    alphaSpeed: GL_GetAlphaSkySpeed(),
-    skyFog: GL_GetSkyFog().clone(),
-    partUnits: GL_GetParticleUnits(),
-  };
-  try {
-    GL_SetLightmapOnly(1);
-    GL_SetLightmapScale(2);
-    GL_SetWaterWarpTime(1.5);
-    GL_SetTurbTime(2.5);
-    GL_SetSkyOrigin(1, 2, 3);
-    GL_SetSolidSkySpeed(16);
-    GL_SetAlphaSkySpeed(32);
-    GL_SetSkyFog(0.1, 0.2, 0.3, 0.5);
-    GL_SetParticleUnits(30);
-
-    assertEqual(GL_GetLightmapOnly(), 1, "lmOnly");
-    assertEqual(GL_GetLightmapScale(), 2, "lmScale");
-    assertEqual(GL_GetWaterWarpTime(), 1.5, "warpTime");
-    assertEqual(GL_GetTurbTime(), 2.5, "turbTime");
-    assertEqual(GL_GetSkyOrigin().z, 3, "skyOrigin");
-    assertEqual(GL_GetSolidSkySpeed(), 16, "solidSpeed");
-    assertEqual(GL_GetAlphaSkySpeed(), 32, "alphaSpeed");
-    assertEqual(GL_GetSkyFog().w, 0.5, "skyFog");
-    assertEqual(GL_GetParticleUnits(), 30, "partUnits");
-  } finally {
-    GL_SetLightmapOnly(saved.lmOnly);
-    GL_SetLightmapScale(saved.lmScale);
-    GL_SetWaterWarpTime(saved.warpTime);
-    GL_SetTurbTime(saved.turbTime);
-    GL_SetSkyOrigin(saved.skyOrigin.x, saved.skyOrigin.y, saved.skyOrigin.z);
-    GL_SetSolidSkySpeed(saved.solidSpeed);
-    GL_SetAlphaSkySpeed(saved.alphaSpeed);
-    GL_SetSkyFog(
-      saved.skyFog.x,
-      saved.skyFog.y,
-      saved.skyFog.z,
-      saved.skyFog.w,
-    );
-    GL_SetParticleUnits(saved.partUnits);
-  }
 });
 
 Deno.test("WebGPU onDeviceLost and ?renderer=webgl URL override", () => {

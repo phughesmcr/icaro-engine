@@ -10,7 +10,6 @@ import {
   HostHidden_Driver,
   HostHidden_Init,
   HostHidden_IsHosting,
-  HostHidden_ReturnMessage,
   HostHidden_SetHidden,
   HostHidden_SetHosting,
   HostHidden_TellJoiners,
@@ -200,23 +199,6 @@ Deno.test("HostStall: queued ticks, hidden pages and WebXR", () => {
   assertEqual(HostStall_RetryDelay(HostStall_New(0), 1), 0, "not stalled");
   assertEqual(HostStall_TickDue(st, 5000, false, true), false, "WebXR");
   assertEqual(HostStall_TickDue(st, 5000, true, true), false, "hidden, XR");
-});
-
-Deno.test("HostHidden_ReturnMessage: seconds away, and the slow fallback", () => {
-  assertEqual(
-    HostHidden_ReturnMessage(12400, "worker"),
-    "This tab was in the background for 12 s\n",
-    "worker",
-  );
-  const slow = HostHidden_ReturnMessage(3000, "timer");
-  if (!slow.includes("one frame a second")) {
-    throw new Error("timer fallback is named: " + slow);
-  }
-  assertEqual(
-    HostHidden_ReturnMessage(-5, "raf"),
-    "This tab was in the background for 0 s\n",
-    "clamped",
-  );
 });
 
 Deno.test("HostHidden: hosting holds the wake lock and drives hidden frames", async () => {

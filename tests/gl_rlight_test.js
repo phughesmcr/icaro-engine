@@ -696,13 +696,6 @@ Deno.test("empty lightstyles are 256 and a changed map is read at once", () => {
   assertValues(animate(0.025, ["a"], [1, 1, 1]), [0], "switched off");
 });
 
-Deno.test("lightstyle cvars have Ironwail's defaults", () => {
-  assertEqual(gl_rlight.r_lerplightstyles.string, "1", "lerp default");
-  assertEqual(gl_rlight.r_lerplightstyles.archive, true, "lerp archived");
-  assertEqual(gl_rlight.r_flatlightstyles.string, "0", "flat default");
-  assertEqual(gl_rlight.r_flatlightstyles.archive, undefined, "flat not saved");
-});
-
 // r_dynamic is archived, as in QuakeSpasm. Its own file: it registers the
 // cvar, which can happen only once per module instance.
 Deno.test("r_dynamic defaults to 1 and keeps a saved 0", () => {

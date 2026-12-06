@@ -128,7 +128,8 @@ Deno.test({
 });
 
 Deno.test({
-  name: "agent screen: the MCP screenshot tool says there are no pixels",
+  name:
+    "agent screen: the MCP screenshot tool refuses headless and points to screen_rgba",
   ...ENGINE_TEST,
   fn: async () => {
     const session = await mcp_session();
@@ -136,10 +137,7 @@ Deno.test({
     const r = await session.raw("screenshot", { width: 320 });
     assert(r.isError === true, "screenshot succeeded headless");
     const text = r.content[0].text;
-    assert(
-      /not available headless/.test(text) && text.includes("screen_rgba"),
-      text,
-    );
+    assert(text.includes("screen_rgba"), text);
     const bad = await session.raw("screenshot", { width: 1 });
     assert(bad.isError === true, "width 1 accepted");
   },

@@ -53,6 +53,9 @@ function makePak(files) {
 }
 
 const tmp = await Deno.makeTempDir({ prefix: "pak_gamedir_loose_" });
+globalThis.addEventListener("unload", () => {
+  Deno.removeSync(tmp, { recursive: true });
+});
 
 /** Writes <tmp>/<name>/pak0.pak holding packed, and the loose files beside it */
 async function gameDir(name, packed, loose = {}) {
@@ -134,12 +137,8 @@ Deno.test("loose progs: the player's stored file is read first", async () => {
     assertEqual(progs(), "upper pak, stored hud", "stored");
   } finally {
     COM_SetUserFiles(new Map());
+    com_args_state.com_modified = wasModified; // the last loose progs test
   }
-});
-
-Deno.test("loose progs: remove the directories", async () => {
-  com_args_state.com_modified = wasModified;
-  await Deno.remove(tmp, { recursive: true });
 });
 
 // Lazily opened paks: COM_FetchPak reads only the directory of a pak bigger

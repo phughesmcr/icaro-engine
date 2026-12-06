@@ -11,7 +11,7 @@ import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { headless_init, headless_map } from "../server/headless_host.ts";
-import { Cvar_SetValue, Cvar_VariableValue } from "../src/core/cvar.ts";
+import { Cvar_SetValue } from "../src/core/cvar.ts";
 import { Con_SetAgentHook } from "../src/core/console.ts";
 import { host_state } from "../src/core/host_state.ts";
 import { EDICT_TO_PROG, PR_GetString } from "../src/core/progs.ts";
@@ -31,6 +31,9 @@ const MAX_PLAYERS = 16;
 
 const sources = Base_ReadSources(BASE_DIR);
 const dir = Deno.makeTempDirSync({ prefix: "icaro-base-spawn-" });
+globalThis.addEventListener("unload", () => {
+  rmSync(dir, { recursive: true, force: true });
+});
 const pakPath = join(dir, "pak0.pak");
 writeFileSync(pakPath, Base_Build(sources, Base_Progs(sources)));
 const start = Map_Describe(sources, BASE_MAP_NAMES[0]);
@@ -47,10 +50,6 @@ try {
   console.log = realLog;
   globalThis.__ICARO_QUIET_LOGS = quiet;
 }
-
-const saved = ["coop", "deathmatch"].map((
-  name,
-) => [name, Cvar_VariableValue(name)]);
 
 /** Loads a map with player 0 alone in it */
 async function load(map, coop) {
@@ -233,9 +232,4 @@ Deno.test("base spawn: a player who left doesn't hold a spawn point", async () =
   run_qc(0, qcvm.pr_global_struct.ClientDisconnect);
   join_guest(2);
   assert(at(2, start.start.origin), "the start is free again");
-});
-
-Deno.test("base spawn: cleanup", () => {
-  for (const [name, value] of saved) Cvar_SetValue(name, value);
-  rmSync(dir, { recursive: true, force: true });
 });

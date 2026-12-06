@@ -3,7 +3,12 @@
 // store.js (atomic disk persistence & traversal rejection), preload.js/cjs,
 // and host.js lifecycle + IPC origin checks.
 
-import { assert, assertJson, assertThrows } from "./support/assert.js";
+import {
+  assert,
+  assertJson,
+  assertRejects,
+  assertThrows,
+} from "./support/assert.js";
 import { Desktop_ParseArgs } from "../desktop/args.js";
 import { Desktop_CandidateEntries, Desktop_Handler } from "../desktop/files.js";
 import {
@@ -35,16 +40,6 @@ import {
   DESKTOP_IPC_CHANNELS,
 } from "../desktop/preload.js";
 import { DESKTOP_PRELOAD_PATH, Desktop_StartHost } from "../desktop/host.js";
-
-async function assertRejects(fn, what) {
-  let threw = false;
-  try {
-    await fn();
-  } catch {
-    threw = true;
-  }
-  if (!threw) throw new Error(`Expected rejection: ${what}`);
-}
 
 // desktop/args.js
 
@@ -547,6 +542,7 @@ Deno.test("desktop store: atomic settings.json & userdata persistence and traver
       );
       await assertRejects(
         () => reloaded.put(badKey, new Uint8Array([1])),
+        /^Invalid store key/,
         badKey,
       );
     }
@@ -653,6 +649,7 @@ Deno.test("desktop preload: exposes only the frozen IPC methods and preload.cjs 
     await api.storeRemove(10);
     await assertRejects(
       () => api.storePut("static/pak0.pak", "not-bytes"),
+      /expects Uint8Array/,
       "storePut rejects strings",
     );
     return log.map((call) =>
@@ -754,6 +751,8 @@ Deno.test("desktop host: a window without the popup or navigation hook fails to 
                 close: () => Promise.resolve(),
               }),
           }),
+        // the TypeError of calling the missing method
+        new RegExp("\\b" + missing + " is not a function"),
         "no webContents." + missing,
       );
       assertJson(loaded, false, "page not loaded without " + missing);

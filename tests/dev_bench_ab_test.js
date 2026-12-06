@@ -1,7 +1,7 @@
 // Bench A/B (tools/dev/bench_ab.ts, deno task bench-ab): the order of the runs,
 // the medians and the checksum verdict, on synthetic bench output.
 
-import { assert, assertJson } from "./support/assert.js";
+import { assert, assertJson, assertThrows } from "./support/assert.js";
 import {
   bench_ab,
   bench_ab_args,
@@ -172,21 +172,19 @@ Deno.test("bench-ab: reads its command line", () => {
     "flags after --",
   );
   for (
-    const argv of [
-      ["--ref", "HEAD"],
-      ["../server", "--ref", "HEAD"],
-      ["server"],
-      ["server", "net", "--ref", "HEAD"],
-      ["server", "--ref", "HEAD", "--rounds", "0"],
-      ["server", "--ref", "HEAD", "-maps", "start"],
+    const [argv, refusal] of [
+      [["--ref", "HEAD"], /bench/],
+      [["../server", "--ref", "HEAD"], /bench/],
+      [["server"], /--ref/],
+      [["server", "net", "--ref", "HEAD"], /bench/],
+      [["server", "--ref", "HEAD", "--rounds", "0"], /--rounds/],
+      [["server", "--ref", "HEAD", "-maps", "start"], /'-m'/],
     ]
   ) {
-    let threw = false;
-    try {
-      bench_ab_args(argv, known);
-    } catch {
-      threw = true;
-    }
-    assert(threw, "accepted " + argv.join(" "));
+    assertThrows(
+      () => bench_ab_args(argv, known),
+      refusal,
+      "accepted " + argv.join(" "),
+    );
   }
 });

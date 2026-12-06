@@ -3,7 +3,7 @@
 // over Icaro's base (docs/base-content.md). The fixture game directories are
 // built in a temp directory at run time: no pak may be tracked.
 
-import { assert } from "./support/assert.js";
+import { assert, assertThrows } from "./support/assert.js";
 import {
   headless_init,
   headless_map,
@@ -94,13 +94,11 @@ Deno.test("headless search paths: base sets the id1 pak sequence", () => {
 
 Deno.test("headless search paths: a -game name must be one component", () => {
   for (const argv of [["-game"], ["-game", "../x"], ["-game", "a/b"]]) {
-    let threw = false;
-    try {
-      headless_search_paths({ argv });
-    } catch {
-      threw = true;
-    }
-    assert(threw === true, "accepted " + JSON.stringify(argv));
+    assertThrows(
+      () => headless_search_paths({ argv }),
+      /-game/,
+      "accepted " + JSON.stringify(argv),
+    );
   }
 });
 

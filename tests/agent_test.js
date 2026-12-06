@@ -1,4 +1,4 @@
-import { assert } from "./support/assert.js";
+import { assert, assertRejects, assertThrows } from "./support/assert.js";
 import { key_state } from "../src/core/key_state.ts"; // Tests for src/agent.ts, the web-only agent API (docs/design/agent-interface.md):
 // console and centerprint events, held buttons, lockstep cvars, call
 // ordering, menu text and the egocentric entity list.
@@ -90,14 +90,11 @@ Deno.test("agent: held buttons press and release the client buttons", async () =
     await agent.Agent_Step({ buttons: ["attack"], hold: true }, 0, { ents: 0 });
     assert((input.in_forward.state & 1) === 0, "forward released");
     assert((input.in_attack.state & 1) === 1, "attack still down");
-    let threw = false;
-    try {
-      await agent.Agent_Step({ buttons: "fly" }, 0, { ents: 0 });
-    } catch {
-      threw = true;
-    }
-
-    assert(threw, "unknown button rejected");
+    await assertRejects(
+      () => agent.Agent_Step({ buttons: "fly" }, 0, { ents: 0 }),
+      /"fly"/,
+      "unknown button rejected",
+    );
     await agent.Agent_Step({}, 0, { ents: 0 }); // not held: released after the step
     assert((input.in_attack.state & 1) === 0, "released when not held");
     await agent.Agent_Step({ buttons: "jump", hold: true }, 0, { ents: 0 });
@@ -209,14 +206,11 @@ Deno.test("agent: async calls run one at a time in call order", async () => {
   });
 
   await a;
-  let failed = false;
-  try {
-    await b;
-  } catch {
-    failed = true;
-  }
-
-  assert(failed, "a failed call rejects its own promise");
+  await assertRejects(
+    () => b,
+    /^b failed$/,
+    "a failed call rejects its own promise",
+  );
   assert(await c === "c", "later calls still run after a failure");
   assert(order.join("") === "abc", "order " + order.join(""));
 });
@@ -273,13 +267,11 @@ Deno.test("agent: menu rows are read and selected by id or label", () => {
     assert(agent.Agent_Menu().menu === "keys", agent.Agent_UIText());
     // enter on a binding row waits for a key: menu() must not feed it arrows
     agent.Agent_MenuSelect("keys.attack");
-    let refused = false;
-    try {
-      agent.Agent_MenuSelect("keys.jump");
-    } catch {
-      refused = true;
-    }
-    assert(refused, "selecting while a key is awaited");
+    assertThrows(
+      () => agent.Agent_MenuSelect("keys.jump"),
+      /waiting for a key/,
+      "selecting while a key is awaited",
+    );
     menu.M_Keydown(keys.K_ESCAPE);
   } finally {
     key_state.key_dest = keys.key_game;

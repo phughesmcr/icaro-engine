@@ -9,7 +9,7 @@ import {
   LauncherArt_Splashes,
 } from "../tools/base/launcher_art.js";
 import { Base_ReadSources } from "../tools/base/sources.js";
-import { assert } from "./support/assert.js";
+import { assert, assertThrows } from "./support/assert.js";
 
 const sources = Base_ReadSources(
   new URL("../base", import.meta.url).pathname,
@@ -84,11 +84,9 @@ Deno.test("the art's paths are the backdrops, icons and launch images", () => {
         Object.keys(ICONS).length + LauncherArt_Splashes().length,
     `${paths.length} paths`,
   );
-  let threw = false;
-  try {
-    LauncherArt_Build("static/other.png", sources);
-  } catch {
-    threw = true;
-  }
-  assert(threw, "an unknown path was drawn");
+  assertThrows(
+    () => LauncherArt_Build("static/other.png", sources),
+    /static\/other\.png/,
+    "an unknown path was drawn",
+  );
 });

@@ -3,7 +3,7 @@
 // mounts it. The search path is module state with no reset, so the tests of
 // this file share one and run in order.
 
-import { assertEqual } from "./support/assert.js";
+import { assertEqual, assertThrows } from "./support/assert.js";
 import { fileURLToPath } from "node:url";
 import { com_args_state } from "../src/core/com_args_state.ts";
 import { COM_Init } from "../src/core/common.ts";
@@ -79,13 +79,11 @@ Deno.test("engine pak: every name is under icaro/, with no marker, in budget", (
 
 Deno.test("engine pak: the builder refuses strays, and the base pak leaves its sources out", () => {
   const stray = new Map(sources).set("engine/stray.txt", new Uint8Array(1));
-  let threw = false;
-  try {
-    EnginePak_Build(stray);
-  } catch {
-    threw = true;
-  }
-  assertEqual(threw, true, "a stray source");
+  assertThrows(
+    () => EnginePak_Build(stray),
+    /engine\/stray\.txt/,
+    "a stray source",
+  );
   const names = directory(Base_Build(sources));
   assertEqual(
     names.filter((n) => n.startsWith("engine") || n.startsWith("icaro/"))

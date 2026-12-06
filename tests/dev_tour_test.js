@@ -1,7 +1,7 @@
 // The map tour (tools/dev/tour.ts, deno task dev-tour): what fails it, and
 // headless tours of Icaro's base and LibreQuake, each session a child process.
 
-import { assert, assertJson } from "./support/assert.js";
+import { assert, assertJson, assertThrows } from "./support/assert.js";
 import { fileURLToPath } from "node:url";
 import {
   dev_tour,
@@ -69,13 +69,11 @@ Deno.test("dev-tour: reads its command line", () => {
     "every flag",
   );
   for (const bad of [["--renderer", "x"], ["--tics", "-1"], ["--what"]]) {
-    let threw = false;
-    try {
-      dev_tour_args(bad);
-    } catch {
-      threw = true;
-    }
-    assert(threw, "refused: " + bad.join(" "));
+    assertThrows(
+      () => dev_tour_args(bad),
+      new RegExp(bad[0]),
+      "refused: " + bad.join(" "),
+    );
   }
 });
 

@@ -65,3 +65,17 @@ export function assertThrows(fn, pattern, message) {
   }
   throw new Error(`${message}: didn't throw`);
 }
+
+/** assertThrows for an async `fn`: it must reject, as `pattern` says. */
+export async function assertRejects(fn, pattern, message) {
+  try {
+    await fn();
+  } catch (e) {
+    const text = e instanceof Error ? e.message : String(e);
+    if (pattern.test(text) !== true) {
+      throw new Error(`${message}: rejected ${show(text)}, not ${pattern}`);
+    }
+    return;
+  }
+  throw new Error(`${message}: didn't reject`);
+}

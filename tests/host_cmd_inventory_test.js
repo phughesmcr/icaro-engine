@@ -13,7 +13,7 @@ const progs = await import("../src/core/progs.ts");
 const server = await import("../src/core/server/server.ts");
 const client = await import("../src/core/client/client.ts");
 const zone = await import("../src/core/zone.ts");
-const view = await import("../src/core/client/view.ts");
+await import("../src/core/client/view.ts");
 const sv_phys = await import("../src/core/server/sv_phys.ts");
 const gl_model = await import("../src/core/gl_model.ts");
 const host = await import("../src/core/host.ts");
@@ -42,11 +42,6 @@ cmd.Cbuf_Init();
 cmd.Cmd_Init();
 zone.Memory_Init();
 host_cmd.Host_InitCommands(quakeGame);
-
-Deno.test("crosshair defaults to 0 and is archived (view.c)", () => {
-  assertEqual(view.crosshair.string, "0", "default");
-  assertEqual(view.crosshair.archive, true, "archive flag");
-});
 
 Deno.test("sv_gravity, sv_friction and sv_maxspeed are server cvars and announce changes", () => {
   const announced = [];

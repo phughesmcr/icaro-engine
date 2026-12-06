@@ -32,6 +32,9 @@ const FRAME_AIR = 1;
 // The base pak in a temporary folder, the file headless_init mounts
 const sources = Base_ReadSources(BASE_DIR);
 const dir = Deno.makeTempDirSync({ prefix: "icaro-base-play-" });
+globalThis.addEventListener("unload", () => {
+  rmSync(dir, { recursive: true, force: true });
+});
 const pakPath = join(dir, "pak0.pak");
 writeFileSync(pakPath, Base_Build(sources, Base_Progs(sources)));
 const start = Map_Describe(sources, BASE_MAP_NAMES[0]);
@@ -153,8 +156,4 @@ Deno.test("base play: walking into the exit changes the map to next", async () =
   assertEqual(q.v.health, 100, "health through SetChangeParms");
   assert((q.v.flags & FL_ONGROUND) !== 0, "standing in next");
   assertEqual(problems().join("\n"), "", "no problem lines changing map");
-});
-
-Deno.test("base play: cleanup", () => {
-  rmSync(dir, { recursive: true, force: true });
 });

@@ -2,22 +2,9 @@
 // session runner (tools/dev/), on Icaro's base and on LibreQuake, each in a
 // child process, and what keeps the game from reaching it.
 
-import { assert, assertJson } from "./support/assert.js";
+import { assert, assertJson, assertRejects } from "./support/assert.js";
 import { dev_open } from "../tools/dev/session.ts";
 import { GD_BASE_MAPS, GD_MAPS } from "../server/game_data.ts";
-
-async function assertRejects(promise, pattern, message) {
-  try {
-    await promise;
-  } catch (err) {
-    assert(
-      pattern.test(err.message),
-      `${message}: wrong error: ${err.message}`,
-    );
-    return;
-  }
-  throw new Error(message + ": did not reject");
-}
 
 /** An edict's origin and the abs box SV_LinkEdict alone writes */
 const BOX = ["origin", "absmin", "absmax"];
@@ -42,12 +29,16 @@ Deno.test("dev edicts: find, read and write on Icaro's base", async () => {
   const { find, get, set } = edicts(s);
   try {
     await assertRejects(
-      set(1, { health: 1 }),
+      () => set(1, { health: 1 }),
       /edicts set refused: this process runs no server/,
       "a write before a map",
     );
-    await assertRejects(get(1), /runs no server/, "a read before a map");
-    await assertRejects(find(), /runs no server/, "a search before a map");
+    await assertRejects(() => get(1), /runs no server/, "a read before a map");
+    await assertRejects(
+      () => find(),
+      /runs no server/,
+      "a search before a map",
+    );
 
     await s.map(GD_BASE_MAPS.hub);
     await s.step(8);
@@ -82,8 +73,16 @@ Deno.test("dev edicts: find, read and write on Icaro's base", async () => {
       "empty parts",
     );
     assertJson(await get(1, null), await get(1), "no names");
-    await assertRejects(find({ limit: -1 }), /limit wants/, "a bad limit");
-    await assertRejects(find({ value: 1 }), /needs a field/, "a value alone");
+    await assertRejects(
+      () => find({ limit: -1 }),
+      /limit wants/,
+      "a bad limit",
+    );
+    await assertRejects(
+      () => find({ value: 1 }),
+      /needs a field/,
+      "a value alone",
+    );
 
     // reading: fields typed from the progs, and the client's entity
     const player = await get(1);
@@ -163,12 +162,16 @@ Deno.test("dev edicts: find, read and write on Icaro's base", async () => {
         [{}, /set wants/],
       ]
     ) {
-      await assertRejects(set(1, values), error, JSON.stringify(values));
+      await assertRejects(() => set(1, values), error, JSON.stringify(values));
     }
     assertJson((await get(1)).fields.health.value, 100, "nothing was written");
-    await assertRejects(get(all.count), /no edict/, "past the last");
-    await assertRejects(get(-1), /no edict/, "before the first");
-    await assertRejects(set(1.5, { health: 1 }), /no edict/, "not a number");
+    await assertRejects(() => get(all.count), /no edict/, "past the last");
+    await assertRejects(() => get(-1), /no edict/, "before the first");
+    await assertRejects(
+      () => set(1.5, { health: 1 }),
+      /no edict/,
+      "not a number",
+    );
 
     // a free edict has no fields and takes none
     await s.eval(async (load, num) => {
@@ -178,7 +181,11 @@ Deno.test("dev edicts: find, read and write on Icaro's base", async () => {
     }, trigger.num);
     const freed = await get(trigger.num);
     assertJson([freed.free, freed.fields], [true, {}], "freed");
-    await assertRejects(set(trigger.num, { health: 1 }), /is free/, "freed");
+    await assertRejects(
+      () => set(trigger.num, { health: 1 }),
+      /is free/,
+      "freed",
+    );
     assert(
       (await find()).edicts.every((e) => e.num !== trigger.num),
       "a free edict isn't found",
@@ -191,7 +198,7 @@ Deno.test("dev edicts: find, read and write on Icaro's base", async () => {
       svs.clients[1].netconnection = null;
     });
     await assertRejects(
-      set(1, { health: 1 }),
+      () => set(1, { health: 1 }),
       /edicts set refused: client 1 is not the loopback one/,
       "with a guest",
     );
