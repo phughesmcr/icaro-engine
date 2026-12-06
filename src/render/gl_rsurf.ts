@@ -663,6 +663,11 @@ export function R_WarmupMeshes(
         "position",
         new THREE.BufferAttribute(new Float32Array(9), 3),
       );
+      // as R_WaterSurfaceGeometry's: BatchedMesh's shader needs it
+      geometry.setAttribute(
+        "normal",
+        new THREE.BufferAttribute(new Float32Array(9), 3),
+      );
       geometry.setAttribute(
         "uv",
         new THREE.BufferAttribute(new Float32Array(6), 2),
