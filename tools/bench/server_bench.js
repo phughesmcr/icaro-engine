@@ -12,14 +12,8 @@
 // Not part of the engine or the test suite. Prints median milliseconds per
 // stage so changes can be compared before and after on the same machine.
 
-import {
-  COM_AddGameDirectory,
-  COM_AddPakSequence,
-  COM_EnsureFile,
-  COM_SetLooseFileBasePaths,
-} from "../../src/core/pak.ts";
-import { COM_InitArgv, LOC_Init } from "../../src/core/common.ts";
-import { Cbuf_Init, Cmd_Init } from "../../src/core/cmd.ts";
+import { COM_EnsureFile } from "../../src/core/pak.ts";
+import { Cmd_Init } from "../../src/core/cmd.ts";
 import { Host_InitCommands } from "../../src/core/host_cmd.ts";
 import { quakeGame } from "../../src/games/quake/game.ts";
 import {
@@ -31,7 +25,6 @@ import {
   sv_cheats,
 } from "../../src/core/host.ts";
 import { Cvar_RegisterVariable } from "../../src/core/cvar.ts";
-import { Memory_Init } from "../../src/core/zone.ts";
 import { PR_Init } from "../../src/core/pr_edict.ts";
 import {
   SV_ClearDatagram,
@@ -46,21 +39,12 @@ import {
   Mod_SetLoadClientAssets,
   R_InitTextures,
 } from "../../src/core/gl_model.ts";
-import {
-  GD_BASE_DIR,
-  GD_BENCH_MAPS,
-  GD_DATA_DIR,
-  GD_ID1_DIR,
-  GD_PAK_PATH,
-} from "../../server/game_data.ts";
+import { GD_BENCH_MAPS } from "../../server/game_data.ts";
 import { host_timing } from "../../src/core/host_state.ts";
+import { arg, median, mulberry32 } from "./args.js";
+import { bench_mount } from "./mount.js";
 
 const args = Deno.args;
-function arg(name, def) {
-  const i = args.indexOf(name);
-  return i >= 0 && i + 1 < args.length ? args[i + 1] : def;
-}
-
 const FRAMES = Number(arg("-frames", "2000"));
 const RUNS = Number(arg("-runs", "5"));
 const TRACES = Number(arg("-traces", "200000"));
@@ -74,78 +58,22 @@ if (args.includes("-dedicated")) {
   Mod_SetLoadClientAssets(false);
 }
 
-// the game data folder (server/data_dir.ts), which -base names a folder of
-const root = GD_DATA_DIR;
-// id1's loose files, which static/ itself was in the browser's layout
-const looseRoot = GD_DATA_DIR + "id1/";
-const BASE = arg("-base", null);
-// without -base, the repository's data (server/game_data.ts)
-const basedir = BASE !== null ? root + BASE + "/" : GD_BASE_DIR;
-const pak0 = BASE !== null ? basedir + "id1/pak0.pak" : GD_PAK_PATH;
-const id1dir = BASE !== null ? basedir + "id1/" : GD_ID1_DIR;
-const gameFlags = [];
-const gameDirs = [];
-for (const flag of ["-rogue", "-hipnotic"]) {
-  if (args.includes(flag)) {
-    gameFlags.push(flag);
-    gameDirs.push(basedir + flag.slice(1));
-  }
-}
-
-const GAME = arg("-game", null);
-if (GAME !== null) {
-  gameFlags.push("-game", GAME);
-  gameDirs.push(basedir + GAME);
-}
-
 // Quiet the engine's console output
 const realLog = console.log;
 globalThis.__ICARO_QUIET_LOGS = true;
 console.log = () => {};
 
-COM_InitArgv(["bench", ...gameFlags]);
-Memory_Init();
-Cbuf_Init();
-Cmd_Init(quakeGame.defaultCfg);
-Host_InitCommands(quakeGame);
-PR_Init(quakeGame.progs);
-Mod_Init();
-R_InitTextures();
-SV_Init();
-Cvar_RegisterVariable(campaign);
-Cvar_RegisterVariable(horde);
-Cvar_RegisterVariable(sv_cheats);
-
-if (await COM_AddPakSequence(pak0) === 0) {
-  throw new Error(pak0 + " missing");
-}
-for (const dir of gameDirs) {
-  if (await COM_AddGameDirectory(dir) === 0) {
-    throw new Error(dir + "/pak0.pak missing");
-  }
-}
-LOC_Init();
-COM_SetLooseFileBasePaths([
-  ...gameDirs.toReversed().map((d) => d + "/"),
-  ...(id1dir !== looseRoot ? [id1dir] : []),
-  looseRoot,
-]);
-
-function median(a) {
-  const s = [...a].sort((x, y) => x - y);
-  return s[s.length >> 1];
-}
-
-// Deterministic PRNG so trace endpoints are the same every run
-function mulberry32(seed) {
-  return function () {
-    seed |= 0;
-    seed = seed + 0x6D2B79F5 | 0;
-    let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
-    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
-    return ((t ^ t >>> 14) >>> 0) / 4294967296;
-  };
-}
+await bench_mount(args, () => {
+  Cmd_Init(quakeGame.defaultCfg);
+  Host_InitCommands(quakeGame);
+  PR_Init(quakeGame.progs);
+  Mod_Init();
+  R_InitTextures();
+  SV_Init();
+  Cvar_RegisterVariable(campaign);
+  Cvar_RegisterVariable(horde);
+  Cvar_RegisterVariable(sv_cheats);
+});
 
 const results = {};
 const start = new Float32Array(3), end = new Float32Array(3);
