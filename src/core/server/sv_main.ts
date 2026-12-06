@@ -41,7 +41,6 @@ import {
   MAX_MSGLEN,
   MAX_SOUNDS,
   MIN_EDICTS,
-  R_SetDebugServerHooks,
   SOLID_BBOX,
   SOLID_BSP,
   SOLID_SLIDEBOX,
@@ -230,6 +229,7 @@ import { qcvm } from "../progs/progs_state.ts";
 import { com_args_state } from "../com_args_state.ts";
 import type { edict_t } from "../progs/progs.ts";
 import type { entity_state_t } from "../engine_defs.ts";
+import { R_SetDebugServerHooks } from "../r_bind.ts";
 import type { packet_entities_t } from "../protocol_defs.ts";
 import type { server_t } from "./server.ts";
 import type { mleaf_t, mnode_t, model_t } from "../model/mod_types.ts";
