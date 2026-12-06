@@ -2,7 +2,7 @@
 // the pages driven by keys and taps.
 
 import { assertEqual } from "./support/assert.js";
-import { menu_state } from "../src/games/quake/menu_state.ts";
+import { menu_state } from "../src/games/shared/menu_state.ts";
 import { TC_RestoreState, TC_SetState } from "./support/client_bind.js";
 import {
   ADV_WHEN,
@@ -15,7 +15,7 @@ import {
   M_CvarItem_Snap,
   M_CvarItem_Step,
   M_CvarWhen_Applies,
-} from "../src/games/quake/menu_cvars.ts";
+} from "../src/games/shared/menu_cvars.ts";
 
 const bob = {
   label: "View bob",

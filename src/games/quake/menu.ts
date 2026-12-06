@@ -74,12 +74,12 @@ import { SAVEGAME_COMMENT_LENGTH } from "./quakedef.ts";
 import { COM_FindFile } from "../../core/pak.ts";
 import { Sys_PageURL } from "../../platform/sys.ts";
 import { NET_RegisterPort } from "../../platform/net_framing.ts";
-import { Room_ExitRuleValues } from "./room_rules.ts";
+import { Room_ExitRuleValues } from "../shared/room_rules.ts";
 import { gl_texfilter } from "../../core/gl_texfilter_state.ts";
 import { scr_state, scr_viewsize } from "../../core/client/scr_state.ts";
 import { cl, cls } from "../../core/client/client.ts";
 import { host_timing } from "../../core/host_state.ts";
-import { qc_services } from "./qc_services.ts";
+import { qc_services } from "../shared/qc_services.ts";
 import { quake_args_state } from "./content.ts";
 import type { ClientPic } from "../../core/game_module.ts";
 import type { net_room_t } from "../../core/net/net_main.ts";
@@ -120,7 +120,7 @@ import {
   type MenuRow,
   type MenuScreen,
   setKeyDest,
-} from "./menu_state.ts";
+} from "../shared/menu_state.ts";
 import {
   _vid,
   M_BuildTranslationTable,
@@ -141,7 +141,7 @@ import {
   M_TableRowAt,
   scr_menuscale,
   SLIDER_TAP_LEFT,
-} from "./menu_draw.ts";
+} from "../shared/menu_draw.ts";
 import {
   hipnoticlevels,
   levels,
@@ -149,6 +149,7 @@ import {
   M_LibreQuake,
   M_LibreQuake_Recheck,
   M_NumEpisodes,
+  quakeMapsMenu,
   roguelevels,
 } from "./menu_levels.ts";
 import {
@@ -160,16 +161,17 @@ import {
   advPageScreen,
   M_AdvPage_Scroll,
   M_Menu_Advanced_f,
-} from "./menu_advanced.ts";
+} from "../shared/menu_advanced.ts";
 import {
   M_ListMenu_ClickScroll,
+  M_Maps_SetGame,
   M_Menu_Maps_f,
   M_Menu_Mods_f,
   M_MenuMaps_Cmd,
   mapsScreen,
   modsScreen,
-} from "./menu_maps.ts";
-import { M_Menu_Touch_f, touchScreen } from "./menu_touch.ts";
+} from "../shared/menu_maps.ts";
+import { M_Menu_Touch_f, touchScreen } from "../shared/menu_touch.ts";
 
 // The tests read these as menu.ts's own; the engine imports them from the files
 // that define them.
@@ -191,12 +193,12 @@ export {
   m_setup,
   m_singleplayer,
   m_touch,
-} from "./menu_state.ts";
+} from "../shared/menu_state.ts";
 
-export { scr_menuscale } from "./menu_draw.ts";
+export { scr_menuscale } from "../shared/menu_draw.ts";
 
 export { M_NumEpisodes } from "./menu_levels.ts";
-export { M_TouchRow } from "./menu_touch.ts";
+export { M_TouchRow } from "../shared/menu_touch.ts";
 
 let m_recursiveDraw = false;
 
@@ -2692,6 +2694,8 @@ function M_Video_Key(key: number) {
 // PUBLIC API
 
 export function M_Init() {
+  M_Maps_SetGame(quakeMapsMenu);
+
   // menu.c starts at the first episode. A host that ran M_Init before (the
   // tests do) may have left the selection past a mission pack's lists
   if (quake_args_state.standard_quake === false) {

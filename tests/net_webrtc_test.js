@@ -20,7 +20,7 @@ const net = await import("../src/core/net/net.ts");
 const { net_state } = await import("../src/core/net/net_state.ts");
 const { svs } = await import("../src/core/server/server.ts");
 const { svc_disconnect, clc_disconnect } = await import(
-  "../src/games/quake/protocol.ts"
+  "../src/games/shared/protocol.ts"
 );
 const {
   FakeRTCPeerConnection,
@@ -1419,7 +1419,7 @@ Deno.test("RTC: a guest whose map download is slow, and whose first rejoin fails
   await (await import("./support/client_bind.js")).TC_InitClMain();
   const clr = await import("../src/core/client/cl_reconnect.ts");
   const { PROTOCOL_VERSION, svc_serverinfo } = await import(
-    "../src/games/quake/protocol.ts"
+    "../src/games/shared/protocol.ts"
   );
 
   const MAP = "maps/__slow_rejoin.bsp";

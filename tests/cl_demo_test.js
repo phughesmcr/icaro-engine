@@ -21,7 +21,7 @@ const {
   svc_intermission,
   svc_finale,
   svc_cutscene,
-} = await import("../src/games/quake/protocol.ts");
+} = await import("../src/games/shared/protocol.ts");
 const consolejs = await import("../src/core/console.ts");
 const { CL_ParseServerMessage } = await import(
   "../src/core/client/cl_parse.ts"

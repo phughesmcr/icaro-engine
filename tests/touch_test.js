@@ -1,6 +1,6 @@
 // touch.ts: aim assist and the weapon wheel.
 import { assertEqual, assertNear } from "./support/assert.js";
-import { menu_state } from "../src/games/quake/menu_state.ts";
+import { menu_state } from "../src/games/shared/menu_state.ts";
 import { key_state } from "../src/core/key_state.ts";
 
 // Load the renderer's module cycle in its safe order.

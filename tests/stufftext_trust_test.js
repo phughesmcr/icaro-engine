@@ -29,7 +29,7 @@ import {
   SZ_Clear,
 } from "../src/core/common.ts";
 import { net_message } from "../src/core/net/net.ts";
-import { svc_stufftext } from "../src/games/quake/protocol.ts";
+import { svc_stufftext } from "../src/games/shared/protocol.ts";
 import { Cvar_FindVar, Cvar_WriteVariables } from "../src/core/cvar.ts";
 import { Con_SetAgentHook } from "../src/core/console.ts";
 import { Host_WriteConfiguration } from "../src/core/host.ts";

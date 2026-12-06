@@ -56,7 +56,7 @@ const { OFS_PARM1 } = await import("../src/core/progs/pr_comp.ts");
 const progs = await import("../src/core/progs/progs.ts");
 const server = await import("../src/core/server/server.ts");
 const { cl } = await import("../src/core/client/client.ts");
-const { svc_localsound } = await import("../src/games/quake/protocol.ts");
+const { svc_localsound } = await import("../src/games/shared/protocol.ts");
 const { CL_ParseServerMessage } = await import(
   "../src/core/client/cl_parse.ts"
 );

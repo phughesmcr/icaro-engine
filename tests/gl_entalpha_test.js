@@ -9,7 +9,7 @@ const { R_EntAlpha_ApplyMesh, R_EntAlpha_IsClone } = await import(
   "../src/render/gl_entalpha.ts"
 );
 const { ENTALPHA_DEFAULT, ENTALPHA_ONE, ENTALPHA_ENCODE, ENTALPHA_DECODE } =
-  await import("../src/games/quake/protocol.ts");
+  await import("../src/games/shared/protocol.ts");
 
 // The shim's Material has no clone(); this stands in for AliasMaterial
 class FakeAliasMaterial extends THREE.Material {

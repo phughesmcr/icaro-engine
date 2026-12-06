@@ -20,7 +20,7 @@ const {
   packetSequence,
 } = await import("../../tests/support/webtransport_test_env.js");
 const { svc_disconnect, clc_nop, clc_disconnect } = await import(
-  "../../src/games/quake/protocol.ts"
+  "../../src/games/shared/protocol.ts"
 );
 const { frame, sequencedPacket, delay, waitFor } = await import(
   "../../tests/support/fake_webtransport.js"

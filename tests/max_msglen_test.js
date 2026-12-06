@@ -34,7 +34,7 @@ import {
   svc_disconnect,
   svc_nop,
   svc_print,
-} from "../src/games/quake/protocol.ts";
+} from "../src/games/shared/protocol.ts";
 import { GD_BASE_MAPS } from "../gamedata/game_data.ts";
 import { TD_WithBasePak } from "./support/test_data.js";
 

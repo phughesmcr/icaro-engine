@@ -48,7 +48,7 @@ import {
   SV_CheckMovevars,
   SV_UpdateToReliableMessages,
 } from "../src/core/server/sv_main.ts";
-import { svc_stufftext } from "../src/games/quake/protocol.ts";
+import { svc_stufftext } from "../src/games/shared/protocol.ts";
 import { CONTENTS_EMPTY, CONTENTS_WATER } from "../src/core/bspfile.ts";
 import { quakeGame } from "../src/games/quake/game.ts";
 import { SV_ClearWorld, SV_LinkEdict } from "../src/core/server/world.ts";

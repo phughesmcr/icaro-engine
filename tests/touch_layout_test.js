@@ -1,6 +1,6 @@
 import { assertEqual } from "./support/assert.js";
 import { makeInputDom, withFakeGlobals } from "./support/fake_input_dom.js";
-import { menu_state } from "../src/games/quake/menu_state.ts";
+import { menu_state } from "../src/games/shared/menu_state.ts";
 import { cmd_state } from "../src/core/cmd_state.ts";
 import { cvar_state } from "../src/core/cvar_state.ts";
 import { tl_state } from "../src/platform/browser/touch_layout_state.ts";

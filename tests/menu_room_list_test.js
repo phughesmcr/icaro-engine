@@ -6,7 +6,7 @@ import { key_state } from "../src/core/key_state.ts"; // MENU-4 (docs/archive/po
 const cmd = await import("../src/core/cmd.ts");
 const common = await import("../src/core/common.ts");
 const keys = await import("../src/core/keys.ts");
-import { menu_state } from "../src/games/quake/menu_state.ts";
+import { menu_state } from "../src/games/shared/menu_state.ts";
 const menu = await import("../src/games/quake/menu.ts");
 const { cl_name } = await import("../src/core/client/cl_main.ts");
 import { TC_BindClient, TC_StateTest } from "./support/client_bind.js";

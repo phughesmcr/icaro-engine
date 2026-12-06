@@ -22,7 +22,7 @@ import {
   svc_particle,
   svc_sound,
   svc_stufftext,
-} from "../src/games/quake/protocol.ts";
+} from "../src/games/shared/protocol.ts";
 import { client_t, sv, svs } from "../src/core/server/server.ts";
 import { r_bound } from "../src/core/r_bind.ts";
 import { net_state } from "../src/core/net/net_state.ts";

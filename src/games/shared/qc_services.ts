@@ -1,8 +1,8 @@
 // Origin: Icaro
-// The services the engine gave Quake's client half (createQuakeClient,
-// cl_game.ts): the 2D draw functions, the menu sounds, pointer lock and the
-// lobby that menu.ts and sbar.ts call. In C, menu.c and sbar.c call
-// draw.h and sound.h directly.
+// The services the engine gave the game's client half (ClientGame.createClient;
+// Quake's is in games/quake/cl_game.ts): the 2D draw functions, the menu sounds,
+// pointer lock and the lobby that the menus and status bars call. In C, menu.c
+// and sbar.c call draw.h and sound.h directly.
 //
 // This module imports only a type, so menu.ts, sbar.ts and tests can import
 // it without changing which modules load, or in which order. Until a client
@@ -15,7 +15,7 @@ function noop(): void {}
 function nopic(): null {
   return null;
 }
-/** Quake's client services; createQuakeClient copies the engine's in. */
+/** The client services; the game's createClient copies the engine's in. */
 export const qc_services: ClientServices = {
   renderer: null,
   Draw_CachePic: nopic,

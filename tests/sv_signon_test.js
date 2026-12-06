@@ -13,7 +13,7 @@ import {
   svc_print,
   svc_serverinfo,
   svc_signonnum,
-} from "../src/games/quake/protocol.ts";
+} from "../src/games/shared/protocol.ts";
 import {
   client_t,
   PRESPAWN_DONE,

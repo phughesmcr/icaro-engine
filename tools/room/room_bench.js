@@ -16,7 +16,7 @@ const { ROOM_PREFIX } = await import("../netplay/room_preload.ts");
 const net = await import("../../src/core/net/net.ts");
 const { net_state } = await import("../../src/core/net/net_state.ts");
 const { clc_delta, svc_serversequence } = await import(
-  "../../src/games/quake/protocol.ts"
+  "../../src/games/shared/protocol.ts"
 );
 const { svs } = await import("../../src/core/server/server.ts");
 const { GD_MAPS, GD_PAK } = await import("../../gamedata/game_data.ts");

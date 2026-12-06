@@ -50,7 +50,7 @@ import {
 import { key_menu } from "../../core/keys.ts";
 import { key_state } from "../../core/key_state.ts";
 import { quake_args_state } from "./content.ts";
-import { qc_services } from "./qc_services.ts";
+import { qc_services } from "../shared/qc_services.ts";
 import type { ClientPic } from "../../core/game_module.ts";
 import type { model_t } from "../../core/model/mod_types.ts";
 import {

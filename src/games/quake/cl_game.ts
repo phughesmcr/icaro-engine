@@ -40,9 +40,9 @@ import {
   SCR_ModalMessage,
   SCR_UpdateScreen,
 } from "../../core/client/gl_screen.ts";
-import { qc_services } from "./qc_services.ts";
-import { quakeTempEntities } from "./cl_tent.ts";
-import { ICARO_GAME_QUAKE } from "./protocol.ts";
+import { qc_services } from "../shared/qc_services.ts";
+import { quakeTempEntities } from "../shared/cl_tent.ts";
+import { ICARO_GAME_QUAKE } from "../shared/protocol.ts";
 import { quakeClientAssets } from "./assets.ts";
 import type {
   ClientCshift,

@@ -38,7 +38,7 @@ import {
   svc_deltapacketentities,
   svc_packetentities,
   svc_playerinfo,
-} from "../src/games/quake/protocol.ts";
+} from "../src/games/shared/protocol.ts";
 import "../src/core/progs/progs.ts";
 import { PR_AllocEdicts } from "../src/core/progs/pr_edict.ts";
 import {

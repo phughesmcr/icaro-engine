@@ -11,8 +11,8 @@ import {
   createQuakeClient,
   quakeClientGame,
 } from "../../src/games/quake/cl_game.ts";
-import { quakeTempEntities } from "../../src/games/quake/cl_tent.ts";
-import { qc_services } from "../../src/games/quake/qc_services.ts";
+import { quakeTempEntities } from "../../src/games/shared/cl_tent.ts";
+import { qc_services } from "../../src/games/shared/qc_services.ts";
 import { cl, cls } from "../../src/core/client/client.ts";
 import { sv } from "../../src/core/server/server.ts";
 import { host_timing } from "../../src/core/host_state.ts";

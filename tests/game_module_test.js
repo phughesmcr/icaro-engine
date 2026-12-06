@@ -13,7 +13,7 @@ const { quakeGame } = await import("../src/games/quake/game.ts");
 const { quakeClientGame } = await import("../src/games/quake/cl_game.ts");
 const { PROGHEADER_CRC } = await import("../src/core/server/progdefs.ts");
 const { default_cfg } = await import("../src/games/quake/default_cfg.ts");
-const room_rules = await import("../src/games/quake/room_rules.ts");
+const room_rules = await import("../src/games/shared/room_rules.ts");
 
 common.Con_SetPrintFunctions(() => {}, () => {});
 cmd.Cbuf_Init();

@@ -37,7 +37,7 @@ const { Cvar_SetValue, Cvar_RegisterVariable } = await import(
 const { CL_ParseClientdata } = await import("../src/core/client/cl_parse.ts");
 const net = await import("../src/core/net/net.ts");
 const common = await import("../src/core/common.ts");
-const { SU_PUNCH1 } = await import("../src/games/quake/protocol.ts");
+const { SU_PUNCH1 } = await import("../src/games/shared/protocol.ts");
 
 const { cl, cls } = client;
 
@@ -51,7 +51,7 @@ const { CONTENTS_EMPTY, CONTENTS_SOLID } = await import(
   "../src/core/bspfile.ts"
 );
 
-const { PF_NOCLIP } = await import("../src/games/quake/protocol.ts");
+const { PF_NOCLIP } = await import("../src/games/shared/protocol.ts");
 
 const { CL_SetPlayerInfo, CL_GetPredictedPlayer } = await import(
   "../src/core/client/cl_pred.ts"

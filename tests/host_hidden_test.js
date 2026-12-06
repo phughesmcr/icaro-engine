@@ -28,7 +28,7 @@ import {
 } from "../src/platform/browser/host_hidden.ts";
 import { dynres_state } from "../src/render/vid_dynres.ts";
 import { sizebuf_t, SZ_Alloc } from "../src/core/common.ts";
-import { svc_print } from "../src/games/quake/protocol.ts";
+import { svc_print } from "../src/games/shared/protocol.ts";
 import { svs } from "../src/core/server/server.ts";
 import {
   WakeLock_IsHeldFor,

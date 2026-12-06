@@ -5,7 +5,7 @@ import { cl_state } from "../src/core/client/cl_state.ts";
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
 const { CL_TEntSRand, CL_TEntRand, CL_UpdateTEnts } = await import(
-  "../src/games/quake/cl_tent.ts"
+  "../src/games/shared/cl_tent.ts"
 );
 const client = await import("../src/core/client/client.ts");
 

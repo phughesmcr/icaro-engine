@@ -20,7 +20,7 @@ import {
   PS_BOX,
   PS_BSP,
   PS_NOLERP,
-} from "../src/games/quake/protocol.ts";
+} from "../src/games/shared/protocol.ts";
 import {
   CL_AcknowledgeCommand,
   CL_AcknowledgeMove,

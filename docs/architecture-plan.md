@@ -108,7 +108,8 @@ Layers, with imports pointing downward only:
 | `platform/`    | Engine-agnostic I/O ports and drivers: browser, desktop, server.                                                                                                                     |
 | `core/`        | Common, file system, cmd and cvar, QuakeC VM, net channel, model data, host loop, server simulation, client. Defines the `Renderer` port and the frame types. Never imports `three`. |
 | `render/`      | The three.js implementation of the `Renderer` port, model GPU upload, particles.                                                                                                     |
-| `games/quake/` | Quake's `GameModule`: HUD, menus, progdefs and QuakeC profile, temp entities, default.cfg, room rules, protocol extensions.                                                          |
+| `games/shared/` | What any Quake-format game can use: the menu toolkit, temp entities, room rules and their protocol numbers. It imports no game's folder, and a game imports no other's.              |
+| `games/quake/` | Quake's `GameModule`: HUD, menus, progdefs and QuakeC profile, default.cfg, mission packs and the registered check.                                                                  |
 | `app/`         | Composition roots. The browser passes a `render/` renderer to the host; the dedicated server and headless hosts pass none.                                                           |
 
 The client calls the renderer only through the port it is handed, so nothing in

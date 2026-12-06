@@ -119,7 +119,7 @@ const {
   ENTALPHA_DECODE,
   ENTALPHA_TOSAVE,
   ENTSCALE_DEFAULT,
-} = await import("../src/games/quake/protocol.ts");
+} = await import("../src/games/shared/protocol.ts");
 const { cl, cls, cl_entities, cl_static_entities, scoreboard_t, SIGNONS } =
   await import("../src/core/client/client.ts");
 const { CL_ParseServerMessage, CL_SetProtocol, cl_icaro } = await import(

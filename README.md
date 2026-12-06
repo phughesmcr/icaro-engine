@@ -55,7 +55,7 @@ with HTTP Range, so large paks load lazily. Pick content with `?base=`
 ## Where things are
 
 - `src/`: the engine, in layers: `platform/`, `core/`, `render/`,
-  `games/quake/`, `app/` ([docs/architecture-plan.md](docs/architecture-plan.md)).
+  `games/`, `app/` ([docs/architecture-plan.md](docs/architecture-plan.md)).
   `src/app/main.ts` is the page's entry.
 - `web/`: the browser client. What the site serves as it is (`index.html`,
   `sw.js`, `manifest.webmanifest`, and `static/`: icons, vendored libraries),

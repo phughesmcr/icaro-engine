@@ -49,12 +49,12 @@ import {
   PR_InitProgsBuiltins,
 } from "../../core/server/pr_cmds.ts";
 import { default_cfg } from "./default_cfg.ts";
-import { ICARO_GAME_QUAKE } from "./protocol.ts";
+import { ICARO_GAME_QUAKE } from "../shared/protocol.ts";
 import {
   Room_ApplyExitRules,
   Room_ApplyGameOptions,
   Room_ExitRuleValues,
-} from "./room_rules.ts";
+} from "../shared/room_rules.ts";
 import { Host_CheatAllowed } from "../../core/host_cmd.ts";
 import { host_state } from "../../core/host_state.ts";
 import type { GameModule } from "../../core/game_module.ts";
