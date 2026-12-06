@@ -1,7 +1,7 @@
 // The layer ratchet from docs/archive/architecture-plan-2026-11.md (step 1):
-// src/ and server/ may not gain an import that breaks the layer rule,
-// and the baseline in tools/layer_baseline.txt must drop the ones that have
-// gone.
+// src/ and server/ may not gain an import that breaks the layer rule, nor
+// src/core/ and src/render/ a Quake name (docs/architecture-plan.md, 10.2), and
+// the baseline in tools/layer_baseline.txt must drop the ones that have gone.
 
 import {
   analyse,
@@ -10,6 +10,7 @@ import {
   deriveSrcLayer,
   formatBaseline,
   parseBaseline,
+  quakeNameKey,
   readBaseline,
   readOrigins,
   summariseOrigins,
@@ -22,7 +23,7 @@ Deno.test("layer graph matches tools/layer_baseline.txt", () => {
   if (problems.length > 0) {
     throw new Error(
       `${problems.length} layer problem(s):\n${problems.join("\n")}\n` +
-        `After fixing LAYERS or the imports, \`${UPDATE_COMMAND}\` ` +
+        `After fixing LAYERS, the imports or the names, \`${UPDATE_COMMAND}\` ` +
         "rewrites the baseline.",
     );
   }
@@ -234,7 +235,8 @@ Deno.test("layer graph keeps render apart from core, game, platform and server",
     if (counts.upward !== 2 || counts.target !== 1 || counts.across !== 4) {
       throw new Error(`counts ${JSON.stringify(counts)}`);
     }
-    if (!formatBaseline(res).includes("# upward 2, target 1, across 4\n")) {
+    const header = "# upward 2, target 1, across 4, names 0\n";
+    if (!formatBaseline(res).includes(header)) {
       throw new Error("the baseline header should count across violations");
     }
   } finally {
@@ -290,4 +292,85 @@ Deno.test("origin summary counts Icaro-only files and each engine's files and li
   } finally {
     Deno.removeSync(root, { recursive: true });
   }
+});
+
+/** The baseline lines for the Quake names in a tree of files. */
+function quakeNamesIn(files) {
+  const root = makeTree({ "server/entry.js": "", ...files });
+  try {
+    return analyse(root, { "server/entry.js": "app" }).quakeNames
+      .map(quakeNameKey);
+  } finally {
+    Deno.removeSync(root, { recursive: true });
+  }
+}
+
+Deno.test("layer check fails on a new or gone Quake name in core and render", () => {
+  const root = makeTree({
+    "server/entry.js": "",
+    "src/core/a.ts": 'export const m: string = "progs/ogre.mdl";\n',
+    "src/render/b.js": "export const hud = (s) => s.items & IT_QUAD;\n",
+  });
+  try {
+    const r = analyse(root, { "server/entry.js": "app" });
+    const baseline = formatBaseline(r);
+    if (check(r, baseline).length !== 0) {
+      throw new Error(`recorded: ${check(r, baseline).join("\n")}`);
+    }
+    const added = check(r, "");
+    if (
+      added.length !== 2 ||
+      !added[0].includes("src/core/a.ts names progs/ogre.mdl") ||
+      !added[1].includes("src/render/b.js names IT_QUAD")
+    ) {
+      throw new Error(`added: ${added.join("\n")}`);
+    }
+    const gone = check(r, `${baseline}name src/core/a.ts: rogue\n`);
+    if (gone.length !== 1 || !gone[0].startsWith("Quake name gone")) {
+      throw new Error(`gone: ${gone.join("\n")}`);
+    }
+  } finally {
+    Deno.removeSync(root, { recursive: true });
+  }
+});
+
+Deno.test("layer check finds Quake names in strings, templates, patterns and identifiers", () => {
+  const got = quakeNamesIn({
+    "src/core/a.ts": 'const list = "progs/flame.mdl,progs/h2/Fire.mdl";\n' +
+      "const t = `sound/${x}/dogs/bark.wav`;\n" +
+      "const p = /^maps\\/e1m1\\.bsp$/;\n",
+    "src/core/b.ts": 'const a = ["-rogue", "mg1"];\n' +
+      "if (s.standard_quake || isHipnotic) f(RIT_SHIELD, HIT_MJOLNIR_BIT);\n",
+  });
+  const want = [
+    "name src/core/a.ts: dogs/bark.wav",
+    "name src/core/a.ts: maps/e1m1.bsp",
+    "name src/core/a.ts: progs/flame.mdl",
+    "name src/core/a.ts: progs/h2/fire.mdl",
+    "name src/core/b.ts: HIT_MJOLNIR_BIT",
+    "name src/core/b.ts: RIT_SHIELD",
+    "name src/core/b.ts: hipnotic",
+    "name src/core/b.ts: mg1",
+    "name src/core/b.ts: rogue",
+    "name src/core/b.ts: standard_quake",
+  ];
+  if (JSON.stringify(got) !== JSON.stringify(want)) {
+    throw new Error(`names ${JSON.stringify(got)}`);
+  }
+});
+
+Deno.test("layer check passes Quake names in comments, games and the engine's own list", () => {
+  const got = quakeNamesIn({
+    "src/core/comments.ts": "// progs/ogre.mdl, rogue and IT_QUAD\n" +
+      "/** progs/ogre.mdl */\nexport const x = 1; /* hipnotic */\n",
+    "src/core/kept.ts": 'const a = ["id1", "gfx.wad", "gfx/palette.lmp"];\n',
+    "src/core/formats.ts":
+      'const a = [".bsp", "maps/", "maps/%s.bsp", "progs.dat", "progue"];\n' +
+      "const b = `maps/${a}.bsp`;\nconst c = [HIT_TEST, EXIT_CODE, arrogue];\n",
+    "src/core/paths.ts": 'import { x } from "./rogue.ts";\n' +
+      'export * from "./rogue.ts";\nconst l = () => import("./rogue.ts");\n',
+    "src/games/quake/a.ts": 'const m = "progs/ogre.mdl";\nf(IT_QUAD, rogue);\n',
+    "src/app/a.ts": 'const d = "hipnotic";\n',
+  });
+  if (got.length !== 0) throw new Error(`names ${JSON.stringify(got)}`);
 });

@@ -3,8 +3,9 @@
 The current plan: the layers `src/` is in, what is left from earlier phases, how
 steps are run, Phase 9 (multiplayer, done) and Phase 10 (Icaro apart from
 Quake, under way).
-`deno task layers` checks the layer rule; its
-baseline (`tools/layer_baseline.txt`) is empty.
+`deno task layers` checks the layer rule and the Quake names in `core/` and
+`render/`; its baseline (`tools/layer_baseline.txt`) has no imports, only the
+names that Phase 10 has still to move.
 
 History, in `archive/`:
 
