@@ -1,4 +1,4 @@
-// Origin: gl_rsurf.c; gl_warp.c
+// Origin: WinQuake/gl_rsurf.c; WinQuake/gl_warp.c
 // State of gl_rsurf.ts that more than one of the modules split from it uses
 // (gl_world_meshes.ts, gl_water.ts, gl_skychain.ts, gl_brush.ts). C keeps
 // the like as globals of gl_rsurf.c and gl_warp.c. A leaf, so those modules

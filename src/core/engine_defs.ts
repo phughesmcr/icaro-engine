@@ -1,4 +1,4 @@
-// Origin: quakedef.h; server.h; Ironwail Quake/protocol.h; QuakeSpasm Quake/protocol.h
+// Origin: WinQuake/quakedef.h; WinQuake/server.h; QuakeSpasm Quake/quakedef.h; QuakeSpasm Quake/protocol.h; Ironwail Quake/quakedef.h; Ironwail Quake/protocol.h
 // Core engine limits, entity encoding, canonical render/entity structures, and
 // the shared render scene contract (docs/archive/architecture-plan-2026-11.md
 // steps 7-8, G1/G2/G5). Imports nothing from the renderer or game layer so both

@@ -1,4 +1,4 @@
-// Origin: WinQuake/gl_model.c; QuakeSpasm/gl_model.c; Ironwail/gl_model.c
+// Origin: WinQuake/gl_model.c; QuakeSpasm Quake/gl_model.c; Ironwail Quake/gl_model.c
 // Parses a .mdl into an aliashdr_t. Skins, display lists and MD5 meshes are
 // made through gl_model_upload.ts; this module does not import three.
 

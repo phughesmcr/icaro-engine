@@ -1,4 +1,4 @@
-// Origin: cl_main.c; client.h; QuakeWorld/cl_parse.c
+// Origin: WinQuake/cl_main.c; WinQuake/client.h; QW/client/cl_parse.c
 // The client globals the client modules share: cl_numvisedicts (cl_main.c,
 // extern'd in client.h) and QuakeWorld's cl_playerindex (QW cl_parse.c), plus
 // two Icaro prediction flags, the renderer the client was registered with, and

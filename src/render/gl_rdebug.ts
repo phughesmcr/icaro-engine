@@ -1,5 +1,6 @@
 // Origin: Ironwail Quake/gl_rmain.c
-// R_EmitWireBox, R_EmitWirePoint) -- johnfitz's debug views
+// johnfitz's debug views: R_ShowTris, R_ShowBoundingBoxes, R_EmitWireBox and
+// R_EmitWirePoint.
 //
 // r_showtris draws every triangle of the 3D view as white lines; 1 shows
 // them through walls, 2 only where visible. r_showbboxes draws the local

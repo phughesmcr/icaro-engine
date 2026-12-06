@@ -1,4 +1,4 @@
-// Origin: WinQuake/cl_input.c
+// Origin: WinQuake/cl_input.c; QuakeSpasm Quake/cl_input.c; QuakeSpasm Quake/cl_main.c; Ironwail Quake/cl_input.c; Ironwail Quake/cl_main.c
 // builds an intended movement command to send to the server
 
 import { SERVER_OK, URL_SAFE } from "../../platform/trust.ts";

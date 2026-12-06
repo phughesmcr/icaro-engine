@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-// Origin: Ironwail/gl_draw.c
+// Origin: Icaro; Ironwail Quake/gl_draw.c
 // Web-only. Ironwail gl_draw.c (3fa96fe) GL_SetCanvasColor multiplies every
 // texel by a canvas colour as it draws; a 2D context cannot, so the overlay
 // draws from tinted copies of the pic's canvas (gl_draw.ts).

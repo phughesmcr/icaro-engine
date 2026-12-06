@@ -1,4 +1,4 @@
-// Origin: WinQuake/cmd.c
+// Origin: WinQuake/cmd.c; QuakeSpasm Quake/cmd.c; Ironwail Quake/cmd.c
 // Quake script command processing module
 
 import { CLIENT_OK, SERVER_OK } from "../platform/trust.ts";

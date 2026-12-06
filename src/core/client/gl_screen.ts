@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-// Origin: WinQuake/gl_screen.c
+// Origin: WinQuake/gl_screen.c; QW/client/gl_ngraph.c; QW/client/gl_rmain.c; QuakeSpasm Quake/gl_screen.c; Ironwail Quake/gl_screen.c; Ironwail Quake/in_sdl.c
 // GL screen management
 // Master for refresh, status bar, console, chat, notify, etc
 //

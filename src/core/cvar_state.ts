@@ -1,4 +1,4 @@
-// Origin: cvar.c; cvar.h
+// Origin: WinQuake/cvar.c; WinQuake/cvar.h
 // The cvar global cvar.c defines and cvar.h extern's. In C it is a plain
 // global; here it is the field of one object cvar.ts owns, under the C name,
 // so the code still reads against the reference.

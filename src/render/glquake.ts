@@ -1,4 +1,4 @@
-// Origin: WinQuake/glquake.h
+// Origin: WinQuake/glquake.h; WinQuake/gl_rmain.c; QuakeSpasm Quake/gl_rmain.c
 // GL definitions and state variables
 
 import { URL_SAFE } from "../platform/trust.ts";

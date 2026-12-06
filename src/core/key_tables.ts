@@ -1,4 +1,4 @@
-// Origin: WinQuake/keys.c
+// Origin: WinQuake/keys.c; QuakeSpasm Quake/keys.c; Ironwail Quake/keys.c
 // the key tables console.c reads: the edit
 // lines, the bindings and the key names (Key_StringToKeynum,
 // Key_KeynumToString). Split out of keys.ts, which re-exports them, so

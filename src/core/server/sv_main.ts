@@ -1,4 +1,4 @@
-// Origin: WinQuake/sv_main.c
+// Origin: WinQuake/sv_main.c; QW/server/sv_ents.c; QW/server/sv_send.c; QW/client/net_chan.c; QuakeSpasm Quake/sv_main.c; Ironwail Quake/sv_main.c
 // server main program
 
 import { Sys_Error, Sys_Printf } from "../../platform/sys.ts";

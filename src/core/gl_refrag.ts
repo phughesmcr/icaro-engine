@@ -1,4 +1,4 @@
-// Origin: WinQuake/gl_refrag.c
+// Origin: WinQuake/gl_refrag.c; WinQuake/gl_rmisc.c; QuakeSpasm Quake/gl_refrag.c
 // entity fragment functions
 
 import { CONTENTS_SOLID } from "./bspfile.ts";

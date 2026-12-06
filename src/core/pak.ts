@@ -1,4 +1,4 @@
-// Origin: Icaro
+// Origin: Icaro; WinQuake/common.c; QuakeSpasm Quake/common.c; QuakeSpasm Quake/host_cmd.c; Ironwail Quake/common.c; Ironwail Quake/host_cmd.c
 // PAK file loader -- new module for browser-based asset loading
 // Quake stores all game data in pak0.pak (and optionally pak1.pak)
 // PAK format: 4-byte magic "PACK", 4-byte directory offset, 4-byte directory length

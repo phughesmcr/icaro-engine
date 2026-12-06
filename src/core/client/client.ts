@@ -1,4 +1,4 @@
-// Origin: WinQuake/client.h
+// Origin: WinQuake/client.h; Ironwail Quake/client.h
 // client structures and definitions
 
 import {

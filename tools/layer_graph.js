@@ -31,8 +31,10 @@
 //   deno task layers --check     the test's checks; exits 1 on a problem
 //   deno task layers --update    rewrite tools/layer_baseline.txt
 //   deno task layers --json      the analysis as JSON
-//   deno task layers --origins   files and lines in src/ by Origin line.
-//                                A report: it exits 0 even when a file lacks one.
+//   deno task layers --origins   totals (Icaro only, and per engine), then
+//                                files and lines in src/ by Origin line.
+//                                A report: it exits 0 even when a file lacks
+//                                one or a source doesn't fit the format.
 // --root=<dir> analyses another checkout (needs --allow-read for it).
 
 import { parse } from "@babel/parser";
@@ -551,7 +553,77 @@ export function readOrigins(root = DEFAULT_ROOT) {
   return { entries, missing };
 }
 
-/** Prints files and lines grouped by origin, then by folder. Exits 0. */
+/** The engines an Origin source can name, in the order the summary lists them. */
+export const ORIGIN_ENGINES = [
+  "WinQuake",
+  "QW",
+  "QuakeSpasm",
+  "Ironwail",
+  "Quakespasm-Spiked",
+];
+
+const PATH = "[\\w.-]+(?:/[\\w.-]+)*";
+const SOURCE_FORMATS = [
+  ["WinQuake", new RegExp(`^WinQuake/${PATH}$`)],
+  ["QW", new RegExp(`^QW/(?:client|server)/${PATH}$`)],
+  ["QuakeSpasm", new RegExp(`^QuakeSpasm (?:Quake|Misc)/${PATH}$`)],
+  ["Ironwail", new RegExp(`^Ironwail Quake/${PATH}$`)],
+  ["Quakespasm-Spiked", new RegExp(`^Quakespasm-Spiked Quake/${PATH}$`)],
+];
+
+/**
+ * The engine an Origin source names, or null when it doesn't fit
+ * `<engine> <path in its repository>`: `WinQuake/cmd.c`,
+ * `QW/client/pmove.c`, `QuakeSpasm Quake/image.c`, `Ironwail Quake/gl_fog.c`,
+ * `Quakespasm-Spiked Quake/cvar.c`.
+ */
+export function originEngine(source) {
+  for (const [engine, re] of SOURCE_FORMATS) {
+    if (re.test(source)) return engine;
+  }
+  return null;
+}
+
+/**
+ * Totals over readOrigins' entries: files and lines that are Icaro only, and
+ * files and lines citing each engine. A file citing several engines counts
+ * under each. unrecognised lists the sources that don't fit originEngine's
+ * format, as { file, source }. Not a check.
+ */
+export function summariseOrigins(entries) {
+  const sum = {
+    files: entries.length,
+    lines: 0,
+    icaroOnly: { files: 0, lines: 0 },
+    engines: {},
+    unrecognised: [],
+  };
+  for (const name of ORIGIN_ENGINES) sum.engines[name] = { files: 0, lines: 0 };
+  for (const e of entries) {
+    sum.lines += e.lines;
+    const seen = new Set();
+    let ported = false;
+    for (const part of e.origin.split(";")) {
+      const source = part.trim();
+      if (source === "Icaro") continue;
+      ported = true;
+      const engine = originEngine(source);
+      if (engine === null) sum.unrecognised.push({ file: e.file, source });
+      else seen.add(engine);
+    }
+    if (!ported) {
+      sum.icaroOnly.files++;
+      sum.icaroOnly.lines += e.lines;
+    }
+    for (const engine of seen) {
+      sum.engines[engine].files++;
+      sum.engines[engine].lines += e.lines;
+    }
+  }
+  return sum;
+}
+
+/** Prints totals, then files and lines by origin and folder. Exits 0. */
 function reportOrigins(root) {
   const { entries, missing } = readOrigins(root);
   const byOrigin = new Map();
@@ -565,7 +637,20 @@ function reportOrigins(root) {
     return a.localeCompare(b);
   });
   const p = (s = "") => console.log(s);
-  p(`src files: ${entries.length + missing.length}`);
+  const sum = summariseOrigins(entries);
+  p(`src files: ${entries.length + missing.length}, ${sum.lines} lines`);
+  const row = (name, t) =>
+    p(
+      `  ${name.padEnd(18)}${String(t.files).padStart(4)} files ` +
+        `${String(t.lines).padStart(7)} lines`,
+    );
+  row("Icaro only", sum.icaroOnly);
+  for (const name of ORIGIN_ENGINES) row(name, sum.engines[name]);
+  p("A file citing several engines counts under each, so the rows overlap.");
+  p(`unrecognised sources (${sum.unrecognised.length}):`);
+  for (const u of sum.unrecognised) p(`  ${u.file}: ${u.source}`);
+  p();
+  p("By Origin line:");
   for (const origin of origins) {
     p();
     p(origin);

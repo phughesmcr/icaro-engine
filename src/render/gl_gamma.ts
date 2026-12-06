@@ -1,6 +1,5 @@
-// Origin: QuakeSpasm Quake/gl_rmain.c; Ironwail Quake/gl_rmain.c; Ironwail Quake/gl_shaders.h; QuakeSpasm/gl_vidsdl.c
-//
-// gamma and contrast (QuakeSpasm gl_vidsdl.c vid_gamma and vid_contrast).
+// Origin: QuakeSpasm Quake/gl_rmain.c; Ironwail Quake/gl_rmain.c; Ironwail Quake/gl_shaders.h; QuakeSpasm Quake/gl_vidsdl.c
+// Gamma and contrast (QuakeSpasm gl_vidsdl.c vid_gamma and vid_contrast).
 // GLQuake's gamma cvar did nothing: VID_ShiftPalette (gl_vidnt.c) is an empty
 // stub, and the only gamma is Check_Gamma's, baked into the palette (vid.ts).
 // QuakeSpasm 0.92 and Ironwail apply both cvars to the finished frame with a

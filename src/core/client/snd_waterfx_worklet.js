@@ -1,4 +1,5 @@
-// Origin: Ironwail/snd_mix.c
+// Origin: Ironwail Quake/snd_mix.c
+// Ironwail snd_mix.c S_UnderwaterFilter (3fa96fe), the one-pole
 // low-pass over the sound effects while the listener is in a liquid.
 //
 // Deviation (web-only): there is no software mixer and so no paintbuffer, and

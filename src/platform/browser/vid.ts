@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-// Origin: WinQuake/vid.h
+// Origin: WinQuake/vid.h; WinQuake/gl_vidnt.c
 // video driver defs (browser/Three.js)
 
 import * as THREE from "three";

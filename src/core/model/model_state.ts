@@ -1,4 +1,4 @@
-// Origin: gl_model.c; gl_rmain.c; gl_warp.c
+// Origin: WinQuake/gl_model.c; WinQuake/gl_rmain.c; WinQuake/gl_warp.c
 // The model-loading globals gl_model.c defines (loadmodel) and the texture
 // globals gl_rmain.c and gl_warp.c keep for it (r_notexture_mip and the two
 // sky layers). In C each is a plain global; here they are the fields of one

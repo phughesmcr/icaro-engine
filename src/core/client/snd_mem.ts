@@ -1,4 +1,4 @@
-// Origin: WinQuake/snd_mem.c
+// Origin: WinQuake/snd_mem.c; QuakeSpasm Quake/snd_mem.c; QuakeSpasm Quake/snd_wave.c; Ironwail Quake/snd_mem.c; Ironwail Quake/snd_wave.c
 // sound caching and WAV loading
 
 import { Con_Printf } from "../console.ts";

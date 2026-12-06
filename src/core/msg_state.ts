@@ -1,4 +1,4 @@
-// Origin: common.c; net_main.c
+// Origin: WinQuake/common.c; WinQuake/net_main.c; Ironwail Quake/common.c
 // The message-reading globals: common.c's msg_readcount and msg_badread, the
 // net_message pointer MSG_Read* read from (net_main.c's net_message in C), and
 // the coordinate and angle encodings Ironwail takes from cl.protocolflags. In

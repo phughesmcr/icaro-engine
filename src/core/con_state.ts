@@ -1,4 +1,4 @@
-// Origin: console.c; console.h
+// Origin: WinQuake/console.c; WinQuake/console.h
 // The console globals console.c defines and console.h extern's. In C each is
 // a plain global; here they are the fields of one object console.ts owns,
 // under the C names, so the code still reads against the reference.

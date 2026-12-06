@@ -1,4 +1,4 @@
-// Origin: GLQuake/gl_rmain.c; GLQuake/gl_rsurf.c
+// Origin: WinQuake/gl_rmain.c; WinQuake/gl_rsurf.c
 // Mirror surfaces -- Three.js port of GLQuake's R_Mirror (gl_rmain.c) and
 // R_MirrorChain (gl_rsurf.c).
 //

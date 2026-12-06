@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-// Origin: WinQuake/in_win.c; WinQuake/input.h
+// Origin: WinQuake/in_win.c; WinQuake/input.h; QuakeSpasm Quake/in_sdl.c; Ironwail Quake/in_sdl.c
 // browser input system
 // Adapted for web: uses Pointer Lock API for mouse, DOM keyboard events
 

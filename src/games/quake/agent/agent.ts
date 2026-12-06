@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 // Origin: Icaro
 // Icaro Engine: agent interface
-// Web-only addition with  It lets an LLM agent or an RL
+// Web-only addition. It lets an LLM agent or an RL
 // harness play: compact text observations, an event log, held buttons and
 // look deltas, and a lockstep clock so the game only advances when the agent
 // steps it. The design is in docs/design/agent-interface.md. src/app/main.ts exposes it as

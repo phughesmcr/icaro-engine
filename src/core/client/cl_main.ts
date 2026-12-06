@@ -1,4 +1,4 @@
-// Origin: WinQuake/cl_main.c
+// Origin: WinQuake/cl_main.c; QW/client/cl_ents.c; QuakeSpasm Quake/cl_main.c; Ironwail Quake/cl_main.c
 // client main loop
 
 import { SERVER_OK, URL_SAFE } from "../../platform/trust.ts";

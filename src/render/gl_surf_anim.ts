@@ -1,4 +1,4 @@
-// Origin: WinQuake/gl_rsurf.c; gl_warp.c
+// Origin: WinQuake/gl_rsurf.c; WinQuake/gl_warp.c
 // R_TextureAnimation
 //
 // Split out of gl_rsurf.ts: texture animation and the frame clock that the

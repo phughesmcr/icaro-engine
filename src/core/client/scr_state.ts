@@ -1,4 +1,4 @@
-// Origin: gl_screen.c; screen.h
+// Origin: WinQuake/gl_screen.c; WinQuake/screen.h
 // The screen globals gl_screen.c defines (screen.h extern's scr_con_current
 // and scr_disabled_for_loading). In C each is a plain global; here they are
 // the fields of one object gl_screen.ts owns, under the C names, so the code

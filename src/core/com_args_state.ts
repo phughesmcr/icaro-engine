@@ -1,4 +1,4 @@
-// Origin: common.c; common.h
+// Origin: WinQuake/common.c; WinQuake/common.h
 // The command-line and registration globals common.c defines and common.h
 // extern's: argv, the mission-pack flags, com_modified, com_cmdline and the
 // "registered" / "cmdline" cvars. In C each is a plain global; here they are

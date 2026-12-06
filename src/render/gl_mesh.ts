@@ -1,4 +1,4 @@
-// Origin: WinQuake/gl_mesh.c; Ironwail Quake/gl_shaders.h
+// Origin: WinQuake/gl_mesh.c; QuakeSpasm Quake/r_alias.c; Ironwail Quake/r_alias.c; Ironwail Quake/gl_shaders.h
 // Triangle model functions (alias models).
 // gl_overbright_models: Ironwail Quake/gl_shaders.h (the alias shaders)
 

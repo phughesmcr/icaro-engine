@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-// Origin: WinQuake/gl_draw.c; Ironwail Quake/gl_draw.c; Ironwail Quake/pr_cmds.c
+// Origin: WinQuake/gl_draw.c; Ironwail Quake/gl_draw.c; Ironwail Quake/pr_cmds.c; Quakespasm-Spiked Quake/gl_draw.c
 // GL 2D drawing functions
 // In browser port: uses a canvas 2D overlay context for HUD/menu/console drawing
 // The CSQC drawing functions follow Ironwail (3fa96fe) Quake/gl_draw.c and the

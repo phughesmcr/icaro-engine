@@ -1,4 +1,4 @@
-// Origin: WinQuake/r_part.c
+// Origin: WinQuake/r_part.c; WinQuake/gl_rmisc.c; QuakeSpasm Quake/r_part.c
 // particle system
 
 import { URL_SAFE } from "../platform/trust.ts";

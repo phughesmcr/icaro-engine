@@ -1,4 +1,4 @@
-// Origin: keys.c; keys.h
+// Origin: WinQuake/keys.c; WinQuake/keys.h; QuakeSpasm Quake/keys.c; Ironwail Quake/keys.c
 // The key and line-edit globals keys.c defines and keys.h extern's, plus the
 // QuakeSpasm/Ironwail line-edit cursor and insert toggle. In C each is a plain
 // global; here they are the fields of one object keys.ts owns, under the C

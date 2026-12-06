@@ -1,4 +1,4 @@
-// Origin: net_main.c; net.h
+// Origin: WinQuake/net_main.c; WinQuake/net.h
 // The network layer's globals: what net_main.c defines and net.h extern's,
 // plus net_main.c's static `listening`. In C each is a plain global; here they
 // are the fields of one object this module owns, under the C names, so the

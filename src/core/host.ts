@@ -1,4 +1,4 @@
-// Origin: WinQuake/host.c
+// Origin: WinQuake/host.c; QuakeSpasm Quake/host.c; Ironwail Quake/host.c
 // coordinates spawning and killing of local servers
 
 import { URL_SAFE } from "../platform/trust.ts";

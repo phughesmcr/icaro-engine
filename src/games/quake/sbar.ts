@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-// Origin: WinQuake/sbar.c; WinQuake/sbar.h
+// Origin: WinQuake/sbar.c; WinQuake/sbar.h; QW/client/sbar.c; QuakeSpasm Quake/sbar.c; Ironwail Quake/sbar.c; Ironwail Quake/gl_model.c
 // status bar / HUD code
 // The modern HUD (hudstyle 1 and 2, Ironwail) is sbar2.ts; what the two bars
 // share is sbar_common.ts.

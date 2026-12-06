@@ -1,4 +1,4 @@
-// Origin: WinQuake/gl_rsurf.c
+// Origin: WinQuake/gl_rsurf.c; QuakeSpasm Quake/gl_sky.c
 // surface-related refresh code: the world
 // walk (R_RecursiveWorldNode, R_DrawWorld, DrawTextureChains, R_MarkLeaves),
 // R_RenderBrushPoly, R_DrawSequentialPoly, R_DrawWaterSurfaces,

@@ -1,6 +1,5 @@
 // Origin: WinQuake/gl_screen.c; Ironwail Quake/gl_screen.c; Ironwail Quake/sbar.c
-// the HUD's
-// part of the screen: how many lines the status bar takes from the view, the
+// The HUD's part of the screen: how many lines the status bar takes from the view, the
 // HUD cvars' registration, the status bar's canvas and the tiles beside it
 // (Ironwail Quake/sbar.c Sbar_Draw, as in QuakeSpasm). The rest of
 // gl_screen.c (the console, centre print, loading plaque and modal prompts)

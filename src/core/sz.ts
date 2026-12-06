@@ -1,4 +1,4 @@
-// Origin: WinQuake/common.c
+// Origin: WinQuake/common.c; Ironwail Quake/common.c
 // sizebuf, linked lists, number parsing,
 // path utilities, word wrap, and COM_Parse (split from common.ts, step 12).
 

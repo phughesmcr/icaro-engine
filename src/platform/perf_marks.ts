@@ -1,5 +1,5 @@
 // Origin: Icaro
-// Web-only addition, : User Timing marks for the load
+// Web-only addition: User Timing marks for the load
 // phases (pak open, map models, world build, warm-up), which tools/browser/
 // perf.js reads as `phases` and a DevTools performance trace shows. Names
 // start with "icaro:". A mark is a few microseconds and is not called per

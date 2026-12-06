@@ -1,4 +1,4 @@
-// Origin: Ironwail Quake/default_cfg.h; QuakeSpasm/Misc/qs_pak/default.cfg
+// Origin: Ironwail Quake/default_cfg.h; QuakeSpasm Misc/qs_pak/default.cfg
 //
 // The 2021 re-release's id1/pak0.pak has no default.cfg, though its quake.rc
 // runs "exec default.cfg". Ironwail embeds QuakeSpasm's default.cfg and

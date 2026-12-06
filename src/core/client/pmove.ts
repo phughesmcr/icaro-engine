@@ -1,4 +1,4 @@
-// Origin: QuakeWorld/client/pmove.c; QuakeWorld/client/pmovetst.c
+// Origin: QW/client/pmove.c; QW/client/pmovetst.c; WinQuake/sv_user.c; WinQuake/sv_phys.c; WinQuake/world.c; WinQuake/view.c; QuakeSpasm Quake/sv_user.c; Ironwail Quake/sv_user.c
 // Shared player movement physics for client-side prediction
 // This code runs identically on both client and server
 
