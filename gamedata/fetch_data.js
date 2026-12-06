@@ -1,9 +1,10 @@
 // Fetches LibreQuake, the game data tests, benchmarks and the servers run on,
 // into the game data folder outside the repository (gamedata/data_dir.ts:
 // $ICARO_DATA, else ~/.quake; web-only, no C source). The release is the one
-// the browser downloads, pinned in src/platform/browser/librequake.ts's LQ_RELEASES (version,
-// size and SHA-256), and the files land where ?base=librequake fetches them
-// (the dev server maps /static/librequake/ onto <data>/librequake/):
+// the browser downloads, pinned in src/platform/librequake_release.ts's
+// LQ_RELEASES (version, size and SHA-256), and the files land where
+// ?base=librequake fetches them (the dev server maps /static/librequake/
+// onto <data>/librequake/):
 //
 //   <data>/librequake/v0.09-beta/full.zip   the release zip, kept
 //   <data>/librequake/id1/                   its id1 folder, unpacked
@@ -29,8 +30,8 @@ import {
   LQ_DOWNLOAD_BASE,
   LQ_Extract,
   LQ_RELEASES,
-} from "../src/platform/browser/librequake.ts";
-import { UD_LQ_PREFIX } from "../src/platform/browser/userdata.ts";
+  UD_LQ_PREFIX,
+} from "../src/platform/librequake_release.ts";
 import { DataDir_Get } from "./data_dir.ts";
 
 /** Where GitHub serves a release's assets (redirects to release-assets). */
@@ -164,7 +165,7 @@ export async function FetchData_Run(opts = {}) {
       await Deno.remove(zipPath);
       throw new Error(
         release.file + " doesn't match the SHA-256 and size pinned in " +
-          "src/platform/browser/librequake.ts (LQ_RELEASES); deleted",
+          "src/platform/librequake_release.ts (LQ_RELEASES); deleted",
       );
     }
   }

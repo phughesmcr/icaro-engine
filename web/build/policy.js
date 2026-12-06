@@ -45,8 +45,8 @@ export const CLIENT_MAX_FILE_BYTES = 25 * 1024 * 1024;
 // commercial data, whose paks a game's may not repeat a file of
 // (Client_CommercialMatches); LibreQuake isn't commercial (its licences let a
 // game ship its files) but its paks are over the asset size limit and are
-// served from elsewhere (src/librequake.ts LQ_DOWNLOAD_BASE), and music/ holds
-// a player's CD rips.
+// served from elsewhere (src/platform/librequake_release.ts LQ_DOWNLOAD_BASE),
+// and music/ holds a player's CD rips.
 export const CLIENT_DATA_DIRS = Object.freeze([
   { name: "id1", commercial: true },
   { name: "hipnotic", commercial: true },

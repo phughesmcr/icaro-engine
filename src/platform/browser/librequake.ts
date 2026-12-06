@@ -1,13 +1,15 @@
-// LibreQuake as the game's standard content (web-only, no C source).
-// LibreQuake (https://github.com/lavenderdotpet/LibreQuake) is a free
-// replacement for id1's data: art and maps under the BSD 3-clause licence,
-// QuakeC under the GPL-2. Its paks are too big for the client Worker's
-// static assets (25 MiB a file), so a pinned release's zip is downloaded
-// once, when a person asks for it on the intro page (src/intro.ts), checked
-// against its SHA-256, unpacked with zip.js and kept in the browser's storage
-// (src/userdata.ts's store) under the URLs ?base=librequake would fetch.
-// docs/librequake-content.md covers the choices: hosting, full or lite,
-// resume, quota and the CSP.
+// LibreQuake's browser installer (web-only, no C source): download, resume,
+// hash check, quota and the manifest. The pinned release, the paths its
+// entries are stored under, and the unpacking are in
+// src/platform/librequake_release.ts. LibreQuake
+// (https://github.com/lavenderdotpet/LibreQuake) is a free replacement for
+// id1's data: art and maps under the BSD 3-clause licence, QuakeC under the
+// GPL-2. Its paks are too big for the client Worker's static assets (25 MiB
+// a file), so a pinned release's zip is downloaded once, when a person asks
+// for it on the intro page, checked against its SHA-256, unpacked with
+// zip.js and kept in the browser's storage under the URLs ?base=librequake
+// would fetch. docs/librequake-content.md covers the choices: hosting, full
+// or lite, resume, quota and the CSP.
 //
 // zip.js is loaded with import() when a download is unpacked, so a page
 // that never downloads never fetches it. Nothing here touches window,
@@ -16,26 +18,21 @@
 /// <reference lib="dom" />
 
 import type { StorageStore } from "../storage_port.ts";
-// @ts-types="./zipjs.d.ts"
+// @ts-types="../zipjs.d.ts"
 import type * as LQ_ZipModule from "@zip.js/zip.js";
+import {
+  LQ_DOWNLOAD_BASE,
+  LQ_Extract,
+  type LQ_Release,
+  type LQ_Zip,
+  UD_LQ_PREFIX,
+} from "../librequake_release.ts";
 import {
   UD_ErrorField,
   UD_LQ_MANIFEST,
   UD_LQ_PARTS,
-  UD_LQ_PREFIX,
   UD_OpenStore,
 } from "./userdata.ts";
-
-/** A pinned release (LQ_RELEASES) */
-export interface LQ_Release {
-  readonly variant: string;
-  readonly version: string;
-  readonly file: string;
-  readonly size: number;
-  readonly sha256: string;
-  readonly unpacked: number;
-  readonly root: string;
-}
 
 /** The manifest LQ_Install writes; LQ_Installed checks only its version */
 export interface LQ_Manifest {
@@ -58,9 +55,6 @@ export type LQ_ErrorKind = "http" | "hash" | "quota";
 /** The phase LQ_Install's onProgress reports */
 export type LQ_Phase = "download" | "verify" | "unpack";
 
-/** The zip.js module LQ_Extract unpacks with */
-export type LQ_Zip = typeof LQ_ZipModule;
-
 /** LQ_Download's options */
 export interface LQ_DownloadOpts {
   readonly fetch?: typeof fetch | undefined;
@@ -81,54 +75,10 @@ export interface LQ_InstallOpts {
 }
 
 /**
- * Where the release zips are served from: the one setting to change when the
- * hosting moves (docs/librequake-content.md, "Hosting"). GitHub's release
- * downloads can't be read cross-origin (their redirect has no CORS headers),
- * so they are served from this site's own origin, at a path the client
- * Worker's static assets don't hold, or from any https: host that sends CORS
- * headers for this origin. Relative to the page.
- */
-export const LQ_DOWNLOAD_BASE = "static/librequake/v0.09-beta/";
-
-/**
- * The pinned releases: full (all five episodes and the deathmatch maps) and
- * lite (episode 0 only). size and sha256 are the zip's; unpacked is what the
- * stored files take; root is the folder inside the zip that holds id1.
- */
-export const LQ_RELEASES = Object.freeze({
-  full: Object.freeze({
-    variant: "full",
-    version: "v0.09-beta",
-    file: "full.zip",
-    size: 115678161,
-    sha256: "623e463b35811216244f9ba15e0c45abc1765288650b5e3d36a899b35e4bcf3d",
-    unpacked: 248939038,
-    root: "full/id1/",
-  }),
-  lite: Object.freeze({
-    variant: "lite",
-    version: "v0.09-beta",
-    file: "lite.zip",
-    size: 55987573,
-    sha256: "428e736b2f01d953e09a08c60bee975bdc4a0ac2219e97fa095c8af41754da83",
-    unpacked: 79089126,
-    root: "lite/id1/",
-  }),
-});
-
-/**
  * A download is kept in parts of this size, so a failed or cancelled one
  * resumes from its last whole part and memory holds one part at a time.
  */
 export const LQ_PART_BYTES = 8 * 1024 * 1024;
-
-// Files in the zip that aren't kept: the project's branding images (logos
-// and store art, 3.6 MB). Its licence texts in docs/ are kept.
-const LQ_SKIP_PREFIX = "docs/branding/";
-
-// A stored path: lower-case segments of letters, digits, _ . -, none starting
-// with a dot, so a name can't climb out of the prefix
-const LQ_SAFE_PATH = /^[a-z0-9_-][a-z0-9_.-]*(\/[a-z0-9_-][a-z0-9_.-]*)*$/;
 
 /** An error the intro page explains: kind is "http", "hash" or "quota". */
 export class LQ_Error extends Error {
@@ -147,23 +97,6 @@ export function LQ_DownloadURL(
   base: string | undefined,
 ): string {
   return new URL(LQ_DOWNLOAD_BASE + release.file, base).href;
-}
-
-/**
- * The path a zip entry is stored under (below UD_LQ_PREFIX), or null when it
- * isn't kept: outside the release's id1 folder, a folder, branding, or a
- * name that isn't a plain relative path.
- */
-export function LQ_EntryPath(
-  name: string,
-  release: LQ_Release,
-): string | null {
-  if (name.startsWith(release.root) === false) return null;
-  const rel = name.slice(release.root.length).toLowerCase();
-  if (rel === "" || rel.endsWith("/")) return null;
-  if (rel.startsWith(LQ_SKIP_PREFIX)) return null;
-  if (LQ_SAFE_PATH.test(rel) === false) return null;
-  return rel;
 }
 
 /** The stored manifest ({ version, variant, files }), or null. */
@@ -373,43 +306,6 @@ export async function LQ_Sha256(blob: Blob): Promise<string> {
   return Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/**
- * Unpacks a verified release zip into the store: each kept entry (see
- * LQ_EntryPath) under UD_LQ_PREFIX. zip is the zip.js module. Returns the
- * stored keys. Workers are off: the CSP's worker-src allows only this
- * origin, and the browser's own DecompressionStream inflates on the page.
- */
-export async function LQ_Extract(
-  blob: Blob,
-  release: LQ_Release,
-  store: StorageStore,
-  zip: LQ_Zip,
-  onProgress?: (done: number, total: number) => void,
-): Promise<string[]> {
-  zip.configure({ useWebWorkers: false });
-  const reader = new zip.ZipReader(new zip.BlobReader(blob));
-  const keys: string[] = [];
-  try {
-    const entries = (await reader.getEntries()).filter((e) =>
-      e.directory === false && LQ_EntryPath(e.filename, release) !== null
-    );
-    const total = entries.reduce((n, e) => n + e.uncompressedSize, 0);
-    let done = 0;
-    for (const entry of entries) {
-      const key = UD_LQ_PREFIX + LQ_EntryPath(entry.filename, release);
-      // a pak at a time in memory: BlobWriter keeps the entry as one Blob
-      const data = await entry.getData(new zip.BlobWriter());
-      await store.put(key, data);
-      keys.push(key);
-      done += entry.uncompressedSize;
-      if (onProgress !== undefined) onProgress(done, total);
-    }
-  } finally {
-    await reader.close();
-  }
-  return keys;
-}
-
 // Free space the browser will give this origin, or Infinity if it won't say
 async function LQ_FreeSpace(): Promise<number> {
   try {
@@ -472,7 +368,7 @@ export async function LQ_Install(
 
   // the old install stops counting before its files are replaced
   await store.remove(UD_LQ_MANIFEST);
-  const zip = opts.zip ?? await import("@zip.js/zip.js");
+  const zip: typeof LQ_ZipModule = opts.zip ?? await import("@zip.js/zip.js");
   let keys: string[];
   try {
     keys = await LQ_Extract(

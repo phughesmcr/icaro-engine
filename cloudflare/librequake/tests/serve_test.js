@@ -12,7 +12,7 @@ import {
 import {
   LQ_DOWNLOAD_BASE,
   LQ_RELEASES,
-} from "../../../src/platform/browser/librequake.ts";
+} from "../../../src/platform/librequake_release.ts";
 
 const FULL = "/static/librequake/v0.09-beta/full.zip";
 const ORIGIN = "https://quake.anglezarke.games";

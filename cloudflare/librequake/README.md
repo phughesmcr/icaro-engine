@@ -3,7 +3,7 @@
 A Cloudflare Worker that serves LibreQuake's pinned release zips from an R2
 bucket at `https://quake.anglezarke.games/static/librequake/v0.09-beta/full.zip`
 and `lite.zip`, the URLs the intro page downloads from (`LQ_DOWNLOAD_BASE` and
-`LQ_RELEASES` in `src/librequake.ts`). The design is
+`LQ_RELEASES` in `src/platform/librequake_release.ts`). The design is
 [docs/librequake-content.md](../../docs/librequake-content.md), Hosting. The
 zips are too big for the client Worker's static assets (25 MiB a file), and
 GitHub's release downloads send no CORS headers, so the page can't fetch them
@@ -66,8 +66,8 @@ data in `static/` included.
    ```
 
 2. Check each file's SHA-256 against `sha256` in `LQ_RELEASES`
-   (`src/librequake.ts`): `623e463b…` for `full.zip`, `428e736b…` for
-   `lite.zip`. A zip with another hash fails the client's check after the whole
+   (`src/platform/librequake_release.ts`): `623e463b…` for `full.zip`,
+   `428e736b…` for `lite.zip`. A zip with another hash fails the client's check after the whole
    download.
 
    ```bash

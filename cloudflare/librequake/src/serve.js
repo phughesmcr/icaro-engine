@@ -1,7 +1,8 @@
 // The LibreQuake zip Worker's request handling, without the Workers-only
 // parts (worker.js holds those), so Deno tests can drive it with a fake
-// bucket. It serves the pinned release zips (src/librequake.ts,
-// LQ_RELEASES) from R2 at the path the client downloads them from
+// bucket. It serves the pinned release zips
+// (src/platform/librequake_release.ts, LQ_RELEASES) from R2 at the path the
+// client downloads them from
 // (LQ_DOWNLOAD_BASE): GET and HEAD only, an allowlist of keys, single byte
 // ranges for resumed downloads, and the validators a browser cache uses.
 //

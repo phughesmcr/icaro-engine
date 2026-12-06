@@ -21,8 +21,9 @@ Each npm tarball's sha512 matched the registry's `dist.integrity`.
   [zip.js-2.25.0.tgz](https://registry.npmjs.org/@zip.js/zip.js/-/zip.js-2.25.0.tgz)
   (`dist/`, `LICENSE`). zip.js fetches `zip-module.wasm` from beside itself when
   the browser can't inflate natively. Its web worker script isn't vendored:
-  `src/librequake.ts` turns workers off. Under Deno, `deno.json` still imports
-  the same bytes from jsDelivr, pinned in `deno.lock`. The wasm is built from
+  `src/platform/librequake_release.ts` turns workers off. Under Deno,
+  `deno.json` still imports the same bytes from jsDelivr, pinned in
+  `deno.lock`. The wasm is built from
   [zlib-streams](https://github.com/gildas-lormeau/zlib-streams);
   `LICENSE-zlib-streams` is
   [its licence at ff804b0](https://raw.githubusercontent.com/gildas-lormeau/zlib-streams/ff804b00e19b92715b86951c6847dc4ae65f6f87/LICENSE)
