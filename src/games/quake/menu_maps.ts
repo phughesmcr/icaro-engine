@@ -42,7 +42,6 @@ import {
 import { cl, cls } from "../../core/client/client.ts";
 import { host_timing } from "../../core/host_state.ts";
 import { qc_services } from "./qc_services.ts";
-import { quake_args_state } from "./content.ts";
 import {
   getKeyDest,
   m_maps,
@@ -63,14 +62,6 @@ import {
   M_PrintWhite,
   M_RowAt,
 } from "./menu_draw.ts";
-import {
-  hipnoticlevels,
-  levels,
-  M_LibreQuake,
-  M_LibreQuake_Recheck,
-  type MenuLevel,
-  roguelevels,
-} from "./menu_levels.ts";
 
 // LEVELS AND MODS MENUS
 //
@@ -80,13 +71,37 @@ import {
 // Deviations: both are laid out inside the 320x200 menu (at most 38 columns
 // and 19 rows), where taps outside it go back; Ironwail uses the whole screen.
 // There is no Skill menu, so choosing a map starts it at the current skill.
-// Level titles come from menu_levels.ts, not each map's worldspawn message,
-// and the dots between a name and its title are left out. Mods can't be
+// Level titles come from the game (MapsMenuGame), not each map's worldspawn
+// message, and the dots between a name and its title are left out. Mods can't be
 // downloaded.
 //
 // Web-only: while the menu takes taps (Touch_MenuShown) the rows are twice as
 // far apart, so fewer show, and the "x-y of n" counter follows the title: at
 // the right, the touch Back button covers it.
+
+/** What the two menus show that depends on the game's content. */
+export interface MapsMenuGame {
+  /** A menu is opening: the mounted data may have changed */
+  recheck(): void;
+  /** Heads the base's levels when others are listed above them */
+  baseHeading(): string;
+  /** A level's title, or "". base: it is in the base, not a game directory */
+  levelTitle(name: string, base: boolean): string;
+  /** A game directory's title (its name in lower case, id1 included), or "" */
+  dirTitle(dir: string): string;
+}
+
+let maps_game: MapsMenuGame = {
+  recheck() {},
+  baseHeading: () => "Base levels",
+  levelTitle: () => "",
+  dirTitle: () => "",
+};
+
+/** The game's M_Init calls it. Without it, levels and mods have no titles. */
+export function M_Maps_SetGame(game: MapsMenuGame): void {
+  maps_game = game;
+}
 
 /** A row of a list menu; a heading, message or blank line isn't selectable */
 interface MenuListItem {
@@ -461,24 +476,9 @@ function M_MapType(name: string, base: boolean) {
   return 1;
 }
 
-// The level's title in the game options menu's tables, or ""
-function M_MapDescription(name: string, base: boolean) {
-  const lower = name.toLowerCase();
-  const lq = M_LibreQuake();
-  let table: readonly MenuLevel[] = [];
-  if (lq !== null && (base || lower.startsWith("lq"))) table = lq.levels;
-  else if (base) table = levels;
-  else if (quake_args_state.hipnotic) table = hipnoticlevels;
-  else if (quake_args_state.rogue) table = roguelevels;
-  for (const level of table) {
-    if (level.name === lower) return level.description;
-  }
-  return "";
-}
-
 function M_Maps_Init() {
   M_ListMenu_Clear(mapsmenu);
-  M_LibreQuake_Recheck();
+  maps_game.recheck();
 
   const running = cls.state === 2 ? Host_ClientMapName(cl) : ""; // ca_connected
   const maps = COM_ListMaps()
@@ -499,10 +499,9 @@ function M_Maps_Init() {
     if (prev >= 0 && prev !== map.type && map.type >= MAP_ID_START) {
       if (prev < MAP_ID_START) {
         M_ListMenu_AddDecoration(mapsmenu, "");
-        const game = M_LibreQuake() !== null ? "LibreQuake" : "Original Quake";
         M_ListMenu_AddDecoration(
           mapsmenu,
-          QBAR + " " + game + " levels " + QBAR,
+          QBAR + " " + maps_game.baseHeading() + " " + QBAR,
         );
       }
       M_ListMenu_AddDecoration(mapsmenu, "");
@@ -521,7 +520,7 @@ function M_Maps_Init() {
     M_ListMenu_Add(
       mapsmenu,
       map.name,
-      M_MapDescription(map.name, map.base),
+      maps_game.levelTitle(map.name, map.base),
       isActive,
     );
   }
@@ -594,22 +593,9 @@ function M_Maps_Key(key: number) {
   }
 }
 
-// Ironwail Modlist_GetFullName, for the directories known here
-const MOD_TITLES: Record<string, string> = {
-  ad: "Arcane Dimensions",
-  copper: "Copper",
-  ctf: "Capture the Flag",
-  dopa: "Dimension of the Past",
-  hipnotic: "Scourge of Armagon",
-  mg1: "Dimension of the Machine",
-  mg3: "Dimension of the Doomed",
-  quoth: "Quoth",
-  rogue: "Dissolution of Eternity",
-};
-
 function M_Mods_Init() {
   M_ListMenu_Clear(modsmenu);
-  M_LibreQuake_Recheck();
+  maps_game.recheck();
 
   const current = Host_GameName().toLowerCase();
   const names = COM_ListGameDirs();
@@ -624,12 +610,7 @@ function M_Mods_Init() {
     const active = lower === current;
     if (active) cursor = modsmenu.items.length;
     else others = true; // id1 too, which is the way back
-    const title = lower === "id1" ?
-      (M_LibreQuake() !== null ? "LibreQuake" : "Quake") :
-      Object.hasOwn(MOD_TITLES, lower) ?
-      MOD_TITLES[lower] :
-      "";
-    M_ListMenu_Add(modsmenu, name, title, active);
+    M_ListMenu_Add(modsmenu, name, maps_game.dirTitle(lower), active);
   }
 
   // Not in Ironwail, whose list also offers downloads: say why there is

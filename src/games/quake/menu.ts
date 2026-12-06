@@ -149,6 +149,7 @@ import {
   M_LibreQuake,
   M_LibreQuake_Recheck,
   M_NumEpisodes,
+  quakeMapsMenu,
   roguelevels,
 } from "./menu_levels.ts";
 import {
@@ -163,6 +164,7 @@ import {
 } from "./menu_advanced.ts";
 import {
   M_ListMenu_ClickScroll,
+  M_Maps_SetGame,
   M_Menu_Maps_f,
   M_Menu_Mods_f,
   M_MenuMaps_Cmd,
@@ -2692,6 +2694,8 @@ function M_Video_Key(key: number) {
 // PUBLIC API
 
 export function M_Init() {
+  M_Maps_SetGame(quakeMapsMenu);
+
   // menu.c starts at the first episode. A host that ran M_Init before (the
   // tests do) may have left the selection past a mission pack's lists
   if (quake_args_state.standard_quake === false) {

@@ -1,10 +1,11 @@
-// Origin: WinQuake/menu.c
+// Origin: WinQuake/menu.c; Ironwail Quake/menu.c
 // the episode and level tables
 // LibreQuake's are Icaro's own.
 
 import { COM_FileExists } from "../../core/pak.ts";
 import { com_args_state } from "../../core/com_args_state.ts";
 import { quake_args_state } from "./content.ts";
+import type { MapsMenuGame } from "./menu_maps.ts";
 
 // Level data (menu.c levels[]): the shareware Episode 1, then registered
 export const levels = [
@@ -307,3 +308,41 @@ export function M_NumEpisodes() {
     episodes.length :
     SHAREWARE_EPISODES;
 }
+
+// Ironwail Modlist_GetFullName, for the directories known here
+const MOD_TITLES: Record<string, string> = {
+  ad: "Arcane Dimensions",
+  copper: "Copper",
+  ctf: "Capture the Flag",
+  dopa: "Dimension of the Past",
+  hipnotic: "Scourge of Armagon",
+  mg1: "Dimension of the Machine",
+  mg3: "Dimension of the Doomed",
+  quoth: "Quoth",
+  rogue: "Dissolution of Eternity",
+};
+
+/** The Levels and Mods menus' titles (menu_maps.ts). */
+export const quakeMapsMenu: MapsMenuGame = {
+  recheck: M_LibreQuake_Recheck,
+  baseHeading: () =>
+    M_LibreQuake() !== null ? "LibreQuake levels" : "Original Quake levels",
+  // from the game options menu's tables
+  levelTitle(name, base) {
+    const lower = name.toLowerCase();
+    const lq = M_LibreQuake();
+    let table: readonly MenuLevel[] = [];
+    if (lq !== null && (base || lower.startsWith("lq"))) table = lq.levels;
+    else if (base) table = levels;
+    else if (quake_args_state.hipnotic) table = hipnoticlevels;
+    else if (quake_args_state.rogue) table = roguelevels;
+    for (const level of table) {
+      if (level.name === lower) return level.description;
+    }
+    return "";
+  },
+  dirTitle(dir) {
+    if (dir === "id1") return M_LibreQuake() !== null ? "LibreQuake" : "Quake";
+    return Object.hasOwn(MOD_TITLES, dir) ? MOD_TITLES[dir] : "";
+  },
+};
