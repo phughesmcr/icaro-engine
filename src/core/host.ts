@@ -1,6 +1,7 @@
 // Ported from: WinQuake/host.c -- coordinates spawning and killing of local servers
 
 import { URL_SAFE } from "../platform/trust.ts";
+import { CONTENTS_LAVA, CONTENTS_SLIME } from "./bspfile.ts";
 import { Sys_Error, Sys_FloatTime, Sys_Printf } from "../platform/sys.ts";
 import { INPUT_RegisterPort } from "../platform/input_port.ts";
 import {
@@ -82,20 +83,16 @@ import {
   SV_SendClientMessages,
 } from "./server/sv_main.ts";
 import { SV_RunClients } from "./server/sv_user.ts";
-import {
-  CONTENTS_LAVA,
-  CONTENTS_SLIME,
-  FL_GODMODE,
-  FL_NOTARGET,
-  MOVETYPE_NOCLIP,
-  MOVETYPE_NONE,
-  SV_Physics,
-} from "./server/sv_phys.ts";
+import { SV_Physics } from "./server/sv_phys.ts";
 import {
   client_t,
   coop,
   deathmatch,
+  FL_GODMODE,
+  FL_NOTARGET,
   fraglimit,
+  MOVETYPE_NOCLIP,
+  MOVETYPE_NONE,
   server_t,
   skill,
   sv,

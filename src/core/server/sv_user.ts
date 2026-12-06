@@ -1,6 +1,7 @@
 // Ported from: WinQuake/sv_user.c -- server code for moving users
 
 import { Sys_Printf } from "../../platform/sys.ts";
+import { MOVE_NOMONSTERS } from "./world.ts";
 import { cvar_t } from "../cvar.ts";
 import {
   Cbuf_InsertText,
@@ -43,12 +44,6 @@ import {
 } from "../mathlib.ts";
 import { ON_EPSILON, PITCH, ROLL, YAW } from "../engine_defs.ts";
 import {
-  FL_ONGROUND,
-  FL_WATERJUMP,
-  MOVE_NOMONSTERS,
-  MOVETYPE_NOCLIP,
-  MOVETYPE_NONE,
-  MOVETYPE_WALK,
   sv,
   sv_accelerate,
   sv_edgefriction,
@@ -68,7 +63,15 @@ import { PR_ExecuteProgram } from "../pr_exec.ts";
 import { EDICT_TO_PROG, G_INT_SET } from "../progs.ts";
 import { qcvm } from "../progs_state.ts";
 import type { client_t } from "./server.ts";
-import { SV_MOVE_FLOOD_BURST, SV_MOVE_FLOOD_RATE } from "./server.ts";
+import {
+  FL_ONGROUND,
+  FL_WATERJUMP,
+  MOVETYPE_NOCLIP,
+  MOVETYPE_NONE,
+  MOVETYPE_WALK,
+  SV_MOVE_FLOOD_BURST,
+  SV_MOVE_FLOOD_RATE,
+} from "./server.ts";
 import { net_state } from "../net_state.ts";
 
 // host_state.sv_player, host_client, host_client.edict and svs.clients carry

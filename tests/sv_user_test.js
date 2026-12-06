@@ -1,13 +1,12 @@
 // sv_user.ts: client commands and movement on the server.
 import { assert, assertNear } from "./support/assert.js";
-import { client_t } from "../src/core/server/server.ts";
-import { edict_t } from "../src/core/progs.ts";
 import {
+  client_t,
   MOVETYPE_NOCLIP,
   MOVETYPE_WALK,
-  sv_maxspeed,
-  SV_Physics_Noclip,
-} from "../src/core/server/sv_phys.ts";
+} from "../src/core/server/server.ts";
+import { edict_t } from "../src/core/progs.ts";
+import { sv_maxspeed, SV_Physics_Noclip } from "../src/core/server/sv_phys.ts";
 import {
   sv_altnoclip,
   SV_ClientCommandAllowed,

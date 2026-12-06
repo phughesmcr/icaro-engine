@@ -6,9 +6,6 @@ import type { EdictFieldAccessor } from "../progs.ts";
 
 export const PROGHEADER_CRC = 5927;
 
-// NUM_SPAWN_PARMS - number of parm fields (parm1 through parm16)
-export const NUM_SPAWN_PARMS = 16;
-
 // globalvars_t field name-to-offset mapping
 // In C this is a struct overlaid on pr_globals.
 // The first 28 ints are pad (RESERVED_OFS).

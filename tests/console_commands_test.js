@@ -21,8 +21,11 @@ import {
 import { Con_SetAgentHook } from "../src/core/console.ts";
 import { cl, cl_entities, cls } from "../src/core/client/client.ts";
 import { CL_Disconnect } from "../src/core/client/cl_main.ts";
-import { svs } from "../src/core/server/server.ts";
-import { MOVETYPE_NOCLIP, MOVETYPE_WALK } from "../src/core/server/sv_phys.ts";
+import {
+  MOVETYPE_NOCLIP,
+  MOVETYPE_WALK,
+  svs,
+} from "../src/core/server/server.ts";
 import { qcvm } from "../src/core/progs_state.ts";
 import { host_state } from "../src/core/host_state.ts";
 import { K_F11, keybindings } from "../src/core/keys.ts";

@@ -9,7 +9,8 @@ import { r_state } from "../src/render/r_state.ts";
 const gl_rsurf = await import("../src/render/gl_rsurf.ts");
 const gl_surf_anim = await import("../src/render/gl_surf_anim.ts");
 
-const gl_rmain = await import("../src/render/gl_rmain.ts");
+await import("../src/render/gl_rmain.ts");
+const mod_types = await import("../src/core/mod_types.ts");
 const gl_model = await import("../src/core/gl_model.ts");
 const gl_rlight = await import("../src/render/gl_rlight.ts");
 const glquake = await import("../src/render/glquake.ts");
@@ -318,7 +319,7 @@ Deno.test("water turbulence follows cl.time, so it stops while paused", async ()
     dispose() {},
   };
   const surf = {
-    flags: gl_rmain.SURF_DRAWTURB,
+    flags: mod_types.SURF_DRAWTURB,
     polys: {},
     texinfo: {
       texture: {

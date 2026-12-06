@@ -90,7 +90,12 @@ import {
   MAX_DLIGHTS,
   MAX_VISEDICTS,
 } from "../core/engine_defs.ts";
-import { mplane_t } from "../core/mod_types.ts";
+import {
+  mod_alias,
+  mod_brush,
+  mod_sprite,
+  mplane_t,
+} from "../core/mod_types.ts";
 import type {
   msprite_t,
   mspriteframe_t,
@@ -218,9 +223,6 @@ export {
 
 // glquake.h constants
 
-export const ALIAS_BASE_SIZE_RATIO = 1.0 / 11.0;
-export const MAX_LBM_HEIGHT = 480;
-
 export const TILE_SIZE = 128;
 
 /**
@@ -244,20 +246,6 @@ export const SKYMASK = SKYSIZE - 1;
 
 // plane types for fast side tests (canonical values in bspfile.js)
 export { PLANE_ANYZ, PLANE_X, PLANE_Y, PLANE_Z };
-
-// model types
-export const mod_brush = 0;
-export const mod_sprite = 1;
-export const mod_alias = 2;
-
-// surface flags
-export const SURF_PLANEBACK = 2;
-export const SURF_DRAWSKY = 4;
-export const SURF_DRAWSPRITE = 8;
-export const SURF_DRAWTURB = 0x10;
-export const SURF_DRAWTILED = 0x20;
-export const SURF_DRAWBACKGROUND = 0x40;
-export const SURF_UNDERWATER = 0x80;
 
 // max dlights; MAX_DLIGHTS and MAX_VISEDICTS are defined in engine_defs.js
 export { MAX_DLIGHTS, MAX_VISEDICTS };

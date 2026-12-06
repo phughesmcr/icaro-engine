@@ -19,7 +19,7 @@ const {
   GL_UpdateCull,
 } = await import("../src/render/glquake.ts");
 const gl_rmisc = await import("../src/render/gl_rmisc.ts");
-const { mod_alias } = await import("../src/render/gl_rmain.ts");
+const { mod_alias } = await import("../src/core/mod_types.ts");
 const { cl, cl_entities } = await import("../src/core/client/client.ts");
 const { TR_BindClient } = await import("./support/render_bind.js");
 TR_BindClient();

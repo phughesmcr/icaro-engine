@@ -14,7 +14,15 @@ import {
   headless_wait_signon,
 } from "../src/app/headless_host.ts";
 import { ca_connected, cl, cls } from "../src/core/client/client.ts";
-import { sv, svs } from "../src/core/server/server.ts";
+import {
+  FL_GODMODE,
+  FL_NOTARGET,
+  MOVETYPE_NOCLIP,
+  MOVETYPE_NONE,
+  MOVETYPE_WALK,
+  sv,
+  svs,
+} from "../src/core/server/server.ts";
 import { Cbuf_AddText, Cbuf_Execute } from "../src/core/cmd.ts";
 import { Cvar_FindVar, Cvar_SetValue } from "../src/core/cvar.ts";
 import {
@@ -25,13 +33,6 @@ import {
 import { Host_CheckAutosave } from "../src/core/host.ts";
 import { host_timing } from "../src/core/host_state.ts";
 import { qcvm } from "../src/core/progs_state.ts";
-import {
-  FL_GODMODE,
-  FL_NOTARGET,
-  MOVETYPE_NOCLIP,
-  MOVETYPE_NONE,
-  MOVETYPE_WALK,
-} from "../src/core/server/sv_phys.ts";
 import { Key_Event, Key_ModalActive } from "../src/core/keys.ts";
 import {
   Autosave_EncodeMeta,

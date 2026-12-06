@@ -16,8 +16,6 @@ import {
 } from "../platform/audio_port.ts";
 import { INPUT_RegisterPort } from "../platform/input_port.ts";
 import {
-  AMBIENT_SKY,
-  AMBIENT_WATER,
   bgmvolume,
   type channel_t,
   channels,
@@ -28,7 +26,6 @@ import {
   loadas8bit,
   MAX_CHANNELS,
   MAX_DYNAMIC_CHANNELS,
-  NUM_AMBIENTS,
   sfx_t,
   type sfxcache_t,
   sn,
@@ -38,7 +35,14 @@ import {
 import { sound_state } from "./sound_state.ts";
 import { S_LoadSound } from "./snd_mem.ts";
 import { Mod_PointInLeaf } from "./gl_model.ts";
-import { CONTENTS_LAVA, CONTENTS_SLIME, CONTENTS_WATER } from "./bspfile.ts";
+import {
+  AMBIENT_SKY,
+  AMBIENT_WATER,
+  CONTENTS_LAVA,
+  CONTENTS_SLIME,
+  CONTENTS_WATER,
+  NUM_AMBIENTS,
+} from "./bspfile.ts";
 import type { SoundListener } from "./render_port.ts";
 
 // WEB AUDIO STATE

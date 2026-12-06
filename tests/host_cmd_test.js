@@ -20,7 +20,6 @@ const { game_client_state } = await import("../src/core/game_client.ts");
 const pr_edict = await import("../src/core/pr_edict.ts");
 const progs = await import("../src/core/progs.ts");
 const sv_main = await import("../src/core/server/sv_main.ts");
-const sv_phys = await import("../src/core/server/sv_phys.ts");
 const gl_model = await import("../src/core/gl_model.ts");
 const server = await import("../src/core/server/server.ts");
 const client = await import("../src/core/client/client.ts");
@@ -141,14 +140,14 @@ Deno.test("god, notarget and give follow Ironwail on the base's start", async ()
 
     v.flags = 0;
     run("god");
-    assertEqual(has(sv_phys.FL_GODMODE), true, "god toggles on");
+    assertEqual(has(server.FL_GODMODE), true, "god toggles on");
     run("god");
-    assertEqual(has(sv_phys.FL_GODMODE), false, "god toggles off");
+    assertEqual(has(server.FL_GODMODE), false, "god toggles off");
     run("god 1");
     run("god 1");
-    assertEqual(has(sv_phys.FL_GODMODE), true, "god 1 stays on");
+    assertEqual(has(server.FL_GODMODE), true, "god 1 stays on");
     run("god 0");
-    assertEqual(has(sv_phys.FL_GODMODE), false, "god 0");
+    assertEqual(has(server.FL_GODMODE), false, "god 0");
     assertEqual(
       run("god 1 2"),
       "god [value] : toggle god mode. values: 0 = off, 1 = on\n",
@@ -156,7 +155,7 @@ Deno.test("god, notarget and give follow Ironwail on the base's start", async ()
     );
 
     run("god abc"); // Q_atof gives 0
-    assertEqual(has(sv_phys.FL_GODMODE), false, "god abc is off");
+    assertEqual(has(server.FL_GODMODE), false, "god abc is off");
 
     // id's deathmatch gate stays: an unprivileged player can't cheat
     const pr_global_struct = qcvm.pr_global_struct;
@@ -165,7 +164,7 @@ Deno.test("god, notarget and give follow Ironwail on the base's start", async ()
       pr_global_struct.deathmatch = 1;
       c.privileged = false;
       run("god 1");
-      assertEqual(has(sv_phys.FL_GODMODE), false, "deathmatch blocks god");
+      assertEqual(has(server.FL_GODMODE), false, "deathmatch blocks god");
     } finally {
       pr_global_struct.deathmatch = oldDeathmatch;
       c.privileged = true;
@@ -173,11 +172,11 @@ Deno.test("god, notarget and give follow Ironwail on the base's start", async ()
 
     run("notarget 1");
     run("notarget 1");
-    assertEqual(has(sv_phys.FL_NOTARGET), true, "notarget 1");
+    assertEqual(has(server.FL_NOTARGET), true, "notarget 1");
     run("notarget");
-    assertEqual(has(sv_phys.FL_NOTARGET), false, "notarget toggles");
+    assertEqual(has(server.FL_NOTARGET), false, "notarget toggles");
     run("notarget 0");
-    assertEqual(has(sv_phys.FL_NOTARGET), false, "notarget 0 stays off");
+    assertEqual(has(server.FL_NOTARGET), false, "notarget 0 stays off");
 
     // give a: armour type follows the amount, replacing the old armour bit
     const armor = q.IT_ARMOR1 | q.IT_ARMOR2 | q.IT_ARMOR3;

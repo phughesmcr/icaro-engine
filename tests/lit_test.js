@@ -29,7 +29,6 @@ const { TR_AsDedicated, TR_BindClient } = await import(
 );
 const { TL_PlaneData, TL_Texel } = await import("./support/lightmap_sample.js");
 TR_BindClient();
-const gl_rmain = await import("../src/render/gl_rmain.ts");
 const bspfile = await import("../src/core/bspfile.ts");
 
 // Mod_LoadLighting
@@ -754,7 +753,7 @@ Deno.test("a liquid face with samples and no TEX_SPECIAL is lit water", () => {
     gl_model.SURF_DRAWTURB,
     "turb",
   );
-  assertEqual(water.flags & gl_rmain.SURF_DRAWTILED, 0, "not tiled");
+  assertEqual(water.flags & gl_model.SURF_DRAWTILED, 0, "not tiled");
   assertEqual(
     water.flags & gl_model.SURF_DRAWWATER,
     gl_model.SURF_DRAWWATER,
@@ -768,8 +767,8 @@ Deno.test("a liquid face with samples and no TEX_SPECIAL is lit water", () => {
 
   const slime = mod.surfaces[1];
   assertEqual(
-    slime.flags & gl_rmain.SURF_DRAWTILED,
-    gl_rmain.SURF_DRAWTILED,
+    slime.flags & gl_model.SURF_DRAWTILED,
+    gl_model.SURF_DRAWTILED,
     "TEX_SPECIAL is tiled",
   );
   assertEqual(slime.extents[0], 16384, "tiled s extent");

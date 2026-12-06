@@ -1,6 +1,7 @@
 // Ported from: WinQuake/sv_main.c -- server main program
 
 import { Sys_Error, Sys_Printf } from "../../platform/sys.ts";
+import { EF_MUZZLEFLASH } from "../mod_types.ts";
 import {
   Con_DPrintf,
   Con_Printf,
@@ -147,7 +148,6 @@ import {
   client_t,
   coop,
   deathmatch,
-  EF_MUZZLEFLASH,
   FL_JUMPRELEASED,
   FL_ONGROUND,
   MAX_SIGNON_BUFFERS,

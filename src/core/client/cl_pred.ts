@@ -38,6 +38,7 @@ import { key_console, key_menu } from "../../platform/input_port.ts";
 import { NET_DiagChoke, NET_DiagLoss } from "../net_diag.ts";
 import { STAT_HEALTH } from "../engine_defs.ts";
 import {
+  PF_DEAD,
   PF_FLY,
   PF_NOCLIP,
   PF_TELEPORT,
@@ -94,10 +95,6 @@ export const cl_predict_players = new cvar_t("cl_predict_players", "0");
 // 1 = predict with pmove's NetQuake-physics mode, which mirrors what the
 // server runs (sv_user.ts / sv_phys.ts). 0 = original QuakeWorld pmove.
 export const cl_nqpmove = new cvar_t("cl_nqpmove", "1");
-
-// Player flags from QuakeWorld protocol
-export const PF_DEAD = 1 << 9; // Don't block movement any more
-export const PF_GIB = 1 << 10; // Offset the view height differently
 
 /** QW usercmd_t as svc_playerinfo carries it: pmove's fields and the impulse */
 export interface player_usercmd_t extends pm_usercmd_t {

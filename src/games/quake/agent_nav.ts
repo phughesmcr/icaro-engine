@@ -24,7 +24,7 @@ import {
 import { NET_CanSendMessage } from "../../core/net_main.ts";
 import { M_AgentState } from "./menu.ts";
 import { K_DOWNARROW, K_ENTER, Key_Event } from "../../core/keys.ts";
-import { sv } from "../../core/server/server.ts";
+import { FL_MONSTER, sv } from "../../core/server/server.ts";
 import { type edict_t, PR_GetString } from "../../core/progs.ts";
 import { MOVE_NORMAL, SV_MoveInto, trace_t } from "../../core/server/world.ts";
 import { CL_ClampPitch } from "../../core/client/cl_input.ts";
@@ -50,7 +50,6 @@ import {
   type AgentXYZ,
   BRUSH_KINDS,
   event_seq,
-  FL_MONSTER,
   TRIGGER_KINDS,
 } from "./agent_core.ts";
 import {

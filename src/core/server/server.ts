@@ -357,6 +357,8 @@ export const MOVETYPE_PUSH = 7; // no clip to world, push and crush
 export const MOVETYPE_NOCLIP = 8;
 export const MOVETYPE_FLYMISSILE = 9; // extra size to monsters
 export const MOVETYPE_BOUNCE = 10;
+export const MOVETYPE_BOUNCEMISSILE = 11; // QUAKE2
+export const MOVETYPE_FOLLOW = 12; // QUAKE2 - stuck to aiment entity
 
 // edict->solid values
 
@@ -392,12 +394,8 @@ export const FL_PARTIALGROUND = 1024; // not all corners are valid
 export const FL_WATERJUMP = 2048; // player jumping out of water
 export const FL_JUMPRELEASED = 4096; // for jump debouncing
 
-// entity effects
+// entity effects (server.h's other four are in mod_types.ts, from gl_model.h)
 
-export const EF_BRIGHTFIELD = 1;
-export const EF_MUZZLEFLASH = 2;
-export const EF_BRIGHTLIGHT = 4;
-export const EF_DIMLIGHT = 8;
 export const EF_QEX_QUADLIGHT = 16; // 2021 rerelease (Ironwail server.h)
 export const EF_QEX_PENTALIGHT = 32; // 2021 rerelease
 export const EF_QEX_CANDLELIGHT = 64; // 2021 rerelease

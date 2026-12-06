@@ -116,8 +116,6 @@ let waterchain: msurface_t | null = null;
 export const gl_solid_format = 3;
 export const gl_alpha_format = 4;
 
-export const gl_mtexable = false;
-
 // external references
 let r_pcurrentvertbase: mvertex_t[] | null = null;
 let currentmodel: model_t | null = null;

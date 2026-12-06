@@ -3,6 +3,7 @@
 // interpolation and flat lightstyles.
 
 import * as THREE from "three";
+import { SURF_DRAWTILED } from "../core/mod_types.ts";
 import {
   DotProduct,
   Length,
@@ -36,9 +37,6 @@ import type {
 
 // canonical definitions in engine_defs.js
 export { dlight_t, MAX_DLIGHTS };
-
-// Surface flags
-export const SURF_DRAWTILED = 0x20;
 
 // Plane types for axial optimization
 const PLANE_X = 0;

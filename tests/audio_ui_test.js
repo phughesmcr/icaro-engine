@@ -7,6 +7,7 @@ const cvar = await import("../src/core/cvar.ts");
 const keys = await import("../src/core/keys.ts");
 import { sound_state } from "../src/core/sound_state.ts";
 const sound = await import("../src/core/sound.ts");
+const { NUM_AMBIENTS } = await import("../src/core/bspfile.ts");
 const snd_dma = await import("../src/core/snd_dma.ts");
 const console_ = await import("../src/core/console.ts");
 const sbar = await import("../src/games/quake/sbar.ts");
@@ -34,7 +35,7 @@ for (const name of ["disconnect", "maxplayers", "map"]) {
   cmd.Cmd_AddCommand(name, () => issued.push(name));
 }
 
-const { channels, NUM_AMBIENTS, MAX_DYNAMIC_CHANNELS } = sound;
+const { channels, MAX_DYNAMIC_CHANNELS } = sound;
 const FIRST = NUM_AMBIENTS;
 const LAST = NUM_AMBIENTS + MAX_DYNAMIC_CHANNELS;
 const fakeSfx = { name: "test.wav", cache: null };

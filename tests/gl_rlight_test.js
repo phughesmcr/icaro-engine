@@ -8,7 +8,8 @@ const gl_rsurf = await import("../src/render/gl_rsurf.ts");
 const gl_brush = await import("../src/render/gl_brush.ts");
 const gl_lightmap = await import("../src/render/gl_lightmap.ts");
 const glquake = await import("../src/render/glquake.ts");
-const gl_rmain = await import("../src/render/gl_rmain.ts");
+await import("../src/render/gl_rmain.ts");
+const mod_types = await import("../src/core/mod_types.ts");
 const gl_rlight = await import("../src/render/gl_rlight.ts");
 const view = await import("../src/core/client/view.ts");
 const THREE = await import("three");
@@ -209,7 +210,7 @@ Deno.test("inline brush models receive dynamic light marks", () => {
       children: [leaf0, leaf1],
     };
     const brushSurface = nodeSurface(0, {
-      flags: gl_rmain.SURF_DRAWSKY,
+      flags: mod_types.SURF_DRAWSKY,
       dlightframe: -7,
       dlightbits: new Uint32Array([0x80, 0]),
     });

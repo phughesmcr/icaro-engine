@@ -7,24 +7,18 @@ import {
   VectorAdd,
   VectorCopy,
 } from "../mathlib.ts";
+import { FL_FLY, FL_ONGROUND, FL_PARTIALGROUND, FL_SWIM } from "./server.ts";
+import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../bspfile.ts";
 import { YAW } from "../engine_defs.ts";
 import { Sys_Random } from "../../platform/sys.ts";
 import {
-  CONTENTS_EMPTY,
-  CONTENTS_SOLID,
   EDICT_TO_PROG,
-  FL_FLY,
-  FL_ONGROUND,
-  FL_PARTIALGROUND,
-  FL_SWIM,
-  MOVE_NOMONSTERS,
-  MOVE_NORMAL,
   PROG_TO_EDICT,
   sv,
   SV_LinkEdict,
   SV_PointContents,
 } from "./sv_phys.ts";
-import { SV_MoveInto, trace_t } from "./world.ts";
+import { MOVE_NOMONSTERS, MOVE_NORMAL, SV_MoveInto, trace_t } from "./world.ts";
 import { G_FLOAT, G_FLOAT_SET } from "../progs.ts";
 import { server_context } from "../server_context.ts";
 import type { edict_t } from "../progs.ts";

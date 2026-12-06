@@ -4,6 +4,7 @@ import { assert, assertEqual } from "./support/assert.js";
 const snd_dma = await import("../src/core/snd_dma.ts");
 const cmd = await import("../src/core/cmd.ts");
 const sound = await import("../src/core/sound.ts");
+const { NUM_AMBIENTS } = await import("../src/core/bspfile.ts");
 const pak = await import("../src/core/pak.ts");
 const { cl } = await import("../src/core/client/client.ts");
 cmd.Cbuf_Init();
@@ -266,7 +267,7 @@ function withSound(fn) {
 const zero = new Float32Array(3);
 
 function staticChannel(n) {
-  return sound.channels[sound.NUM_AMBIENTS + sound.MAX_DYNAMIC_CHANNELS + n];
+  return sound.channels[NUM_AMBIENTS + sound.MAX_DYNAMIC_CHANNELS + n];
 }
 
 function hasSource(ch) {
@@ -360,8 +361,8 @@ Deno.test("combining searches back past other sfx, and leaves dynamic channels a
 
     let dynamic = 0;
     for (
-      let i = sound.NUM_AMBIENTS;
-      i < sound.NUM_AMBIENTS + sound.MAX_DYNAMIC_CHANNELS;
+      let i = NUM_AMBIENTS;
+      i < NUM_AMBIENTS + sound.MAX_DYNAMIC_CHANNELS;
       i++
     ) {
       const ch = sound.channels[i];

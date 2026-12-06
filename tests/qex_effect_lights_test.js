@@ -4,6 +4,7 @@
 // otherwise, and the client gives quad and pent coloured dlights.
 
 import { assert } from "./support/assert.js";
+import { EF_DIMLIGHT } from "../src/core/mod_types.ts";
 import { sizebuf_t } from "../src/core/common.ts";
 import {
   ddef_t,
@@ -18,7 +19,6 @@ import {
 import { EdictFieldAccessor, PR_SetStringsData } from "../src/core/progs.ts";
 import {
   client_t,
-  EF_DIMLIGHT,
   EF_QEX_CANDLELIGHT,
   EF_QEX_PENTALIGHT,
   EF_QEX_QUADLIGHT,

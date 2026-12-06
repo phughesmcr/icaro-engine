@@ -9,7 +9,11 @@ import type {
   RenderAliasHeader,
   RenderEntity,
 } from "./glquake.ts";
-import { aliashdr_t, POSEVERT_MISSING } from "../core/mod_types.ts";
+import {
+  aliashdr_t,
+  MAXALIASTRIS,
+  POSEVERT_MISSING,
+} from "../core/mod_types.ts";
 import type { model_t, mtriangle_t, stvert_t } from "../core/mod_types.ts";
 import { Con_DPrintf, Con_Printf } from "../core/common.ts";
 import { ENTSCALE_DECODE } from "../core/engine_defs.ts";
@@ -49,10 +53,6 @@ import { r_bound } from "../core/r_bind.ts";
 // ALIAS MODEL DISPLAY LIST GENERATION
 
 let paliashdr: RenderAliasHeader = new aliashdr_t(); // aliashdr_t *
-
-// Copy of gl_model.ts MAXALIASTRIS: gl_model.ts imports this module, so it
-// can't be imported here at load time. Keep the two equal.
-export const MAXALIASTRIS = 4096;
 
 // Deliberate deviation (QuakeSpasm): the buffers below are sized from
 // MAXALIASTRIS. GLQuake's fixed 8192 commands and 128-long strips overflow

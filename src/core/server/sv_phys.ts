@@ -1,6 +1,7 @@
 // Ported from: WinQuake/sv_phys.c -- server physics
 
 import { Sys_Error } from "../../platform/sys.ts";
+import { CONTENTS_EMPTY, CONTENTS_WATER } from "../bspfile.ts";
 import { Con_DPrintf, Con_Printf } from "../common.ts";
 import { cvar_t } from "../cvar.ts";
 import { sv_gravity } from "../phys_cvars.ts";
@@ -25,8 +26,34 @@ import {
 } from "../progs.ts";
 import { PR_ExecuteProgram } from "../pr_exec.ts";
 import { GetEdictFieldValue as _GetEdictFieldValue } from "../pr_edict.ts";
-import { sv, svs } from "./server.ts";
 import {
+  FL_FLY,
+  FL_ONGROUND,
+  FL_SWIM,
+  FL_WATERJUMP,
+  MOVETYPE_BOUNCE,
+  MOVETYPE_BOUNCEMISSILE,
+  MOVETYPE_FLY,
+  MOVETYPE_FLYMISSILE,
+  MOVETYPE_FOLLOW,
+  MOVETYPE_NOCLIP,
+  MOVETYPE_NONE,
+  MOVETYPE_PUSH,
+  MOVETYPE_STEP,
+  MOVETYPE_TOSS,
+  MOVETYPE_WALK,
+  SOLID_BBOX,
+  SOLID_BSP,
+  SOLID_NOT,
+  SOLID_SLIDEBOX,
+  SOLID_TRIGGER,
+  sv,
+  svs,
+} from "./server.ts";
+import {
+  MOVE_MISSILE,
+  MOVE_NOMONSTERS,
+  MOVE_NORMAL,
   SV_LinkEdict as _SV_LinkEdict,
   SV_Move as _SV_Move,
   SV_PointContents as _SV_PointContents,
@@ -53,56 +80,6 @@ import type { Vec3Read, Vec3Write } from "../mathlib.ts";
 // flying/floating monsters are SOLID_SLIDEBOX and MOVETYPE_FLY
 //
 // solid_edge items only clip against bsp models.
-
-// Movetype constants (from progs.h / server.h)
-export const MOVETYPE_NONE = 0;
-export const MOVETYPE_ANGLENOCLIP = 1;
-export const MOVETYPE_ANGLECLIP = 2;
-export const MOVETYPE_WALK = 3;
-export const MOVETYPE_STEP = 4;
-export const MOVETYPE_FLY = 5;
-export const MOVETYPE_TOSS = 6;
-export const MOVETYPE_PUSH = 7;
-export const MOVETYPE_NOCLIP = 8;
-export const MOVETYPE_FLYMISSILE = 9;
-export const MOVETYPE_BOUNCE = 10;
-export const MOVETYPE_BOUNCEMISSILE = 11; // QUAKE2
-export const MOVETYPE_FOLLOW = 12; // QUAKE2 - stuck to aiment entity
-
-// Solid type constants
-export const SOLID_NOT = 0;
-export const SOLID_TRIGGER = 1;
-export const SOLID_BBOX = 2;
-export const SOLID_SLIDEBOX = 3;
-export const SOLID_BSP = 4;
-
-// Entity flags
-export const FL_FLY = 1;
-export const FL_SWIM = 2;
-export const FL_CONVEYOR = 4;
-export const FL_CLIENT = 8;
-export const FL_INWATER = 16;
-export const FL_MONSTER = 32;
-export const FL_GODMODE = 64;
-export const FL_NOTARGET = 128;
-export const FL_ITEM = 256;
-export const FL_ONGROUND = 512;
-export const FL_PARTIALGROUND = 1024;
-export const FL_WATERJUMP = 2048;
-export const FL_JUMPRELEASED = 4096;
-
-// Move type for SV_Move
-export const MOVE_NORMAL = 0;
-export const MOVE_NOMONSTERS = 1;
-export const MOVE_MISSILE = 2;
-
-// Contents
-export const CONTENTS_EMPTY = -1;
-export const CONTENTS_SOLID = -2;
-export const CONTENTS_WATER = -3;
-export const CONTENTS_SLIME = -4;
-export const CONTENTS_LAVA = -5;
-export const CONTENTS_SKY = -6;
 
 const STOP_EPSILON = 0.1;
 const MAX_CLIP_PLANES = 5;

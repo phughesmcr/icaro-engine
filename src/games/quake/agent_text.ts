@@ -35,7 +35,7 @@ import {
 } from "./quakedef.ts";
 import { M_AgentState, M_MenuRows } from "./menu.ts";
 import { key_console, key_menu, key_message } from "../../core/keys.ts";
-import { sv } from "../../core/server/server.ts";
+import { FL_MONSTER, sv } from "../../core/server/server.ts";
 import { type edict_t, PR_GetString } from "../../core/progs.ts";
 import { SV_RecursiveHullCheck, trace_t } from "../../core/server/world.ts";
 import { key_state } from "../../core/key_state.ts";
@@ -53,7 +53,6 @@ import {
   type AgentState,
   type AgentUI,
   ARMOR_SKINS,
-  FL_MONSTER,
   MENU_NAMES,
   MODEL_KINDS,
   SKIP_MODEL,

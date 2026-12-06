@@ -23,7 +23,7 @@ const { quakeGame } = await import("../src/games/quake/game.ts");
 const pr_edict = await import("../src/core/pr_edict.ts");
 const progs = await import("../src/core/progs.ts");
 const sv_main = await import("../src/core/server/sv_main.ts");
-const sv_phys = await import("../src/core/server/sv_phys.ts");
+await import("../src/core/server/sv_phys.ts");
 const sv_user = await import("../src/core/server/sv_user.ts");
 const gl_model = await import("../src/core/gl_model.ts");
 const server = await import("../src/core/server/server.ts");
@@ -126,7 +126,7 @@ function reset() {
     c.spawned = true;
     c.privileged = false;
     c.edict.v.flags = 0;
-    c.edict.v.movetype = sv_phys.MOVETYPE_WALK;
+    c.edict.v.movetype = server.MOVETYPE_WALK;
     c.lockedtill = 0;
     c.whensaid.fill(0);
     c.whensaidhead = 0;
@@ -258,7 +258,7 @@ Deno.test("guests get no cheats in co-op unless sv_guestcheats is 1", async () =
     assertEqual(v.flags | 0, 0, "no god or notarget");
     runAs(guestClient, "fly");
     runAs(guestClient, "noclip");
-    assertEqual(v.movetype, sv_phys.MOVETYPE_WALK, "no fly or noclip");
+    assertEqual(v.movetype, server.MOVETYPE_WALK, "no fly or noclip");
     runAs(guestClient, "give 8");
     assertEqual(v.items, items, "no give");
     const x = v.origin[0];
@@ -273,14 +273,14 @@ Deno.test("guests get no cheats in co-op unless sv_guestcheats is 1", async () =
     // the loopback player keeps them
     runAs(hostClient, "god");
     assertEqual(
-      ((hostClient.edict.v.flags | 0) & sv_phys.FL_GODMODE) !== 0,
+      ((hostClient.edict.v.flags | 0) & server.FL_GODMODE) !== 0,
       true,
       "host god",
     );
 
     cvar.Cvar_Set("sv_guestcheats", "1");
     runAs(guestClient, "god");
-    assertEqual(((v.flags | 0) & sv_phys.FL_GODMODE) !== 0, true, "opt-in god");
+    assertEqual(((v.flags | 0) & server.FL_GODMODE) !== 0, true, "opt-in god");
 
     // id's deathmatch gate still holds with sv_guestcheats 1
     v.flags = 0;

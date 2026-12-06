@@ -6,6 +6,7 @@ import { r_state } from "../src/render/r_state.ts";
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
 const gl_rmain = await import("../src/render/gl_rmain.ts");
+const { mod_alias, mod_sprite } = await import("../src/core/mod_types.ts");
 const gl_rmisc = await import("../src/render/gl_rmisc.ts");
 const gl_rsurf = await import("../src/render/gl_rsurf.ts");
 const gl_brush = await import("../src/render/gl_brush.ts");
@@ -15,7 +16,6 @@ const { cl, cl_static_entities, cl_visedicts, cl_entities } = await import(
 const { SPR_SINGLE } = await import("../src/core/gl_model.ts");
 const { TR_BindClient, cl_world } = await import("./support/render_bind.js");
 TR_BindClient();
-const { mod_alias, mod_sprite } = await import("../src/render/gl_rmain.ts");
 const glquake = await import("../src/render/glquake.ts");
 const { d_8to24table } = await import("../src/platform/vid_state.ts");
 const { Cmd_ExecuteString, src_command } = await import("../src/core/cmd.ts");
@@ -278,7 +278,7 @@ Deno.test("map teardown retains owners after entities leave the PVS", () => {
     angles: new Float32Array(3),
     frame: 0,
     syncbase: 0,
-    model: { type: gl_rmain.mod_sprite, cache: { data: sprite } },
+    model: { type: mod_sprite, cache: { data: sprite } },
   };
   const worldmodel = {
     numleafs: 1,

@@ -6,6 +6,7 @@ const cmd = await import("../src/core/cmd.ts");
 const cvar = await import("../src/core/cvar.ts");
 import { sound_state } from "../src/core/sound_state.ts";
 const sound = await import("../src/core/sound.ts");
+const { AMBIENT_WATER, NUM_AMBIENTS } = await import("../src/core/bspfile.ts");
 const snd_dma = await import("../src/core/snd_dma.ts");
 const snd_mem = await import("../src/core/snd_mem.ts");
 const pak = await import("../src/core/pak.ts");
@@ -197,7 +198,7 @@ Deno.test("channel limits: 8 dynamic channels as in WinQuake, 1024 in all as in 
   withSound(() => {
     assertEqual(
       sound_state.total_channels,
-      sound.NUM_AMBIENTS + 8,
+      NUM_AMBIENTS + 8,
       "statics start after 8 dynamic channels",
     );
 
@@ -209,7 +210,7 @@ Deno.test("channel limits: 8 dynamic channels as in WinQuake, 1024 in all as in 
     }
     assertEqual(
       sound_state.total_channels,
-      sound.NUM_AMBIENTS + 8 + 200,
+      NUM_AMBIENTS + 8 + 200,
       "statics kept",
     );
 
@@ -219,12 +220,12 @@ Deno.test("channel limits: 8 dynamic channels as in WinQuake, 1024 in all as in 
       snd_dma.S_StartSound(100 + e, 1, tone, origin, 1, 0);
     }
     let busy = 0;
-    for (let i = sound.NUM_AMBIENTS; i < sound.NUM_AMBIENTS + 8; i++) {
+    for (let i = NUM_AMBIENTS; i < NUM_AMBIENTS + 8; i++) {
       if (sound.channels[i].sfx !== null) busy++;
     }
     assertEqual(busy, 8, "eight dynamic channels in use");
     let ninth = false;
-    for (let i = sound.NUM_AMBIENTS; i < sound.NUM_AMBIENTS + 8; i++) {
+    for (let i = NUM_AMBIENTS; i < NUM_AMBIENTS + 8; i++) {
       if (sound.channels[i].entnum === 109) ninth = true;
     }
     assertEqual(ninth, true, "the ninth entity's sound has a channel");
@@ -254,7 +255,7 @@ Deno.test("ambient_level 0 stops the ambient loops, and they come back at their 
   try {
     withSound(() => {
       // S_Init precached ambience/water1.wav and wind2.wav
-      const water = sound.channels[sound.AMBIENT_WATER];
+      const water = sound.channels[AMBIENT_WATER];
 
       snd_dma.S_Update(v, v, v, v);
       const first = water._audioSource;

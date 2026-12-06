@@ -188,7 +188,7 @@ Deno.test("cached water materials track fractional opacity changes", () => {
     dispose() {},
   };
   const surface = {
-    flags: gl_rmain.SURF_DRAWTURB | gl_rmain.SURF_DRAWTILED, // unlit (TEX_SPECIAL)
+    flags: mod_types.SURF_DRAWTURB | mod_types.SURF_DRAWTILED, // unlit (TEX_SPECIAL)
     polys: {},
     texinfo: {
       texture: { anim_total: 0, gl_texture: { id: 987654 } },
@@ -715,7 +715,7 @@ Deno.test("R_WorldSurfaceGeometry matches DrawGLPoly", () => {
   const pn = new Float32Array([0.6, -0.8, 0]);
   const plane = { normal: pn };
   const styles = new Uint8Array([0, 5, 255, 3]);
-  for (const flags of [0, gl_rmain.SURF_PLANEBACK]) {
+  for (const flags of [0, mod_types.SURF_PLANEBACK]) {
     const surf = { flags, polys: p, plane, styles };
     const flipped = flags !== 0 ? [-pn[0], -pn[1], -pn[2]] : pn;
     const want = gl_surf_polys.DrawGLPoly(p, flipped);
@@ -830,8 +830,8 @@ Deno.test("underwater surfaces get their own unculled world batches", () => {
     lightmaptexturenum: 3,
   });
   const dry = makeSurf(0);
-  const wet = makeSurf(gl_rmain.SURF_UNDERWATER);
-  const wet2 = makeSurf(gl_rmain.SURF_UNDERWATER);
+  const wet = makeSurf(mod_types.SURF_UNDERWATER);
+  const wet2 = makeSurf(mod_types.SURF_UNDERWATER);
   const leaf = { contents: -3 };
   const worldmodel = {
     firstmodelsurface: 0,
@@ -947,7 +947,7 @@ Deno.test("rebuilding lightmaps disposes water geometry no longer in the scene",
   const oldModels = cl.model_precache.slice();
   const oldFrame = r_state.r_framecount;
   const surface = {
-    flags: gl_rmain.SURF_DRAWTURB | gl_rmain.SURF_DRAWTILED, // unlit (TEX_SPECIAL)
+    flags: mod_types.SURF_DRAWTURB | mod_types.SURF_DRAWTILED, // unlit (TEX_SPECIAL)
     polys: {
       next: null,
       numverts: 3,
@@ -1037,7 +1037,7 @@ function waterBatchWorld(count, flagsOf) {
 Deno.test("R_CollectWaterBatchGroups groups liquids by texture, skipping the rest", () => {
   const { worldmodel, surfaceToLeaves, surfaces } = waterBatchWorld(
     6,
-    (i) => i === 5 ? 0 : gl_rmain.SURF_DRAWTURB | gl_rmain.SURF_DRAWTILED,
+    (i) => i === 5 ? 0 : mod_types.SURF_DRAWTURB | mod_types.SURF_DRAWTILED,
   );
   const groups = [
     ...gl_water.R_CollectWaterBatchGroups(worldmodel, surfaceToLeaves).values(),
@@ -1056,7 +1056,7 @@ Deno.test("R_CollectWaterBatchGroups groups liquids by texture, skipping the res
   assertEqual(surfaces[5].polys !== null, true, "sanity");
 
   // lit liquids split by lightmap block
-  const lit = waterBatchWorld(4, () => gl_rmain.SURF_DRAWTURB);
+  const lit = waterBatchWorld(4, () => mod_types.SURF_DRAWTURB);
   lit.surfaces[2].lightmaptexturenum = 1;
   lit.surfaces[3].lightmaptexturenum = 1;
   const litGroups = gl_water.R_CollectWaterBatchGroups(
@@ -1072,7 +1072,7 @@ Deno.test("R_CollectWaterBatchGroups groups liquids by texture, skipping the res
 Deno.test("R_WaterSurfaceGeometry uses DrawGLPoly's winding and the unwarped s/t", () => {
   const { surfaces } = waterBatchWorld(
     1,
-    () => gl_rmain.SURF_DRAWTURB | gl_rmain.SURF_DRAWTILED,
+    () => mod_types.SURF_DRAWTURB | mod_types.SURF_DRAWTILED,
   );
   const g = gl_water.R_WaterSurfaceGeometry(surfaces[0], false);
   const pos = g.attributes.position.array;
@@ -1104,7 +1104,7 @@ Deno.test("world liquids draw as batches whose material follows the alpha cvars"
   const { worldmodel, surfaces, leaf } = waterBatchWorld(
     4,
     (i) =>
-      SURF_DRAWTURB | gl_rmain.SURF_DRAWTILED |
+      SURF_DRAWTURB | mod_types.SURF_DRAWTILED |
       (i % 2 === 0 ? SURF_DRAWWATER : mod_types.SURF_DRAWLAVA),
   );
   leaf.firstmarksurface = surfaces;
