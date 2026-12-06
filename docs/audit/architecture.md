@@ -56,7 +56,11 @@ the `innerHTML` and B2 notes at `409254d`, and the A1 and B2 notes since #341 at
   the duplicate-export test wasn't added. Still so at `a04d782`, where both
   files are in `src/render/` and `src/core/mod_types.ts` and
   `src/core/bspfile.ts` hold a third copy of `VERTEXSIZE` and `MAXLIGHTMAPS`
-  respectively.
+  respectively. **Since (#672, #673):** `VERTEXSIZE` and `MAXLIGHTMAPS` are each
+  defined once, in those two files; `glquake.ts` re-exports them and
+  `gl_rmain.ts`'s unused copies are gone (#672). No constant is exported from
+  more than one file in `src/` any more (#673). The duplicate-export test still
+  wasn't added.
 - B3 and B4: no pak is tracked or deployed, so the client build's SHA-256 pin
   and the service worker's cache-first `pak0.pak` are gone (#270). The community
   maps were removed (#259). The client build also denies `static/librequake/`.
