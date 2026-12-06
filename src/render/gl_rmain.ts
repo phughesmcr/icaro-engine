@@ -242,8 +242,6 @@ export const SKYSHIFT = 7;
 export const SKYSIZE = 1 << SKYSHIFT;
 export const SKYMASK = SKYSIZE - 1;
 
-export const VERTEXSIZE = 7; // x, y, z, s, t, lightmap_s, lightmap_t
-
 // plane types for fast side tests (canonical values in bspfile.js)
 export { PLANE_ANYZ, PLANE_X, PLANE_Y, PLANE_Z };
 
@@ -263,7 +261,6 @@ export const SURF_UNDERWATER = 0x80;
 
 // max dlights; MAX_DLIGHTS and MAX_VISEDICTS are defined in engine_defs.js
 export { MAX_DLIGHTS, MAX_VISEDICTS };
-export const MAXLIGHTMAPS = 4;
 
 // Globals from gl_rmain.c (the mutable ones, r_worldentity, currententity,
 // r_viewleaf and the rest, are fields of r_state in r_state.ts)
