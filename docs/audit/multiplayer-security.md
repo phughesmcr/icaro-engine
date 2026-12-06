@@ -76,7 +76,8 @@ deadline included) and S8 notes at `409254d`, and the S1 note since #348 at
   and usage alerts aren't done; real expiry, a real relay and a real
   `restartIce` weren't tried. An allowlisting lobby
   refuses an upgrade with no `Origin`, which can still be forged. Real expiry
-  wasn't tried.
+  wasn't tried. **Done (#643):** the lobby Worker stops minting TURN
+  credentials once 31 days of relayed bytes reach a cap, or can't be read.
 - S6: addressed in part (#609). Both browser-room lobbies refuse a public room
   whose name holds a link or a blocked word, refuse to host for an IP in
   `BLOCKED_HOSTS`, and cap each IP's idle sockets at 4. No sharding, report
