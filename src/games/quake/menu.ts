@@ -71,6 +71,7 @@ import {
   SCR_BeginLoadingPlaque,
   SCR_CenterPrint,
   SCR_DrawYesNo,
+  SCR_EndLoadingPlaque,
   SCR_ModalMessage,
   SCR_ModalYesNoAt,
   SCR_YesNoHit,
@@ -2067,8 +2068,7 @@ function M_CancelCreateRoom() {
   m_createroom_pending = false;
   m_createroom_token++;
   Turnstile_Cancel();
-  // No SCR_EndLoadingPlaque here: the old M_SetExternals hook for it was
-  // never wired, so the menu has never ended the plaque (open question)
+  SCR_EndLoadingPlaque();
 }
 
 // True when the reply for token should still be acted on.
@@ -2082,6 +2082,7 @@ function M_CreateRoomCurrent(token: number) {
 function M_CreateRoomStale(token: number) {
   if (token === m_createroom_token) {
     m_createroom_pending = false;
+    SCR_EndLoadingPlaque();
   }
 }
 
@@ -2089,8 +2090,16 @@ function M_CreateRoomFailed(reason: string) {
   Con_Printf("Failed to create room: " + reason + "\n");
   m_createroom_pending = false;
   m_return_reason = reason;
-  // No SCR_EndLoadingPlaque here: the old M_SetExternals hook for it was
-  // never wired, so the menu has never ended the plaque (open question)
+  // No map is coming to take the plaque down, and it hides the menu
+  SCR_EndLoadingPlaque();
+  // A lobby that only lists rooms hosted in browsers refuses with this
+  // (cloudflare/lobby/src/lobby_core.js): choose the way that works there
+  if (reason.includes("can't start rooms") && M_CanHostInBrowser()) {
+    m_host_in_browser = true;
+    // Lobby server rooms are listed, as the Listed row said
+    m_host_public = true;
+    m_return_reason = "Press begin to host in this browser";
+  }
 }
 
 function M_GameOptions_Key(key: number) {
