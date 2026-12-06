@@ -28,7 +28,7 @@ import { Cvar_FindVar } from "../src/core/cvar.ts";
 import { r_nolerp_list } from "../src/core/render.ts";
 import { game_client_state } from "../src/core/game_client.ts";
 import { createQuakeClient } from "../src/games/quake/cl_game.ts";
-import { quakeTempEntities } from "../src/games/quake/cl_tent.ts";
+import { quakeTempEntities } from "../src/games/shared/cl_tent.ts";
 import { cl_state } from "../src/core/client/cl_state.ts";
 import {
   CL_ClearState,

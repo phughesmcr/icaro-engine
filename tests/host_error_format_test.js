@@ -16,7 +16,7 @@ const { cls } = await import("../src/core/client/client.ts");
 const net = await import("../src/core/net/net.ts");
 const common = await import("../src/core/common.ts");
 const { SND_LARGEENTITY, svc_signonnum, svc_sound } = await import(
-  "../src/games/quake/protocol.ts"
+  "../src/games/shared/protocol.ts"
 );
 
 /** Runs fn, which must throw: what it threw and what it logged */

@@ -38,20 +38,21 @@ function chain(seen, file) {
   return out.join(" -> ");
 }
 
-// The game's client half: Quake's GameClient, menus, HUD and temp entities
+// The game's client half: Quake's GameClient, menus and HUD, and the menu
+// toolkit and temp entities in games/shared/
 const GAME_CLIENT_FILES = [
   "src/games/quake/cl_game.ts",
-  "src/games/quake/cl_tent.ts",
   "src/games/quake/gl_screen_hud.ts",
   "src/games/quake/menu.ts",
-  "src/games/quake/menu_advanced.ts",
-  "src/games/quake/menu_draw.ts",
   "src/games/quake/menu_levels.ts",
-  "src/games/quake/menu_maps.ts",
-  "src/games/quake/menu_state.ts",
-  "src/games/quake/menu_touch.ts",
-  "src/games/quake/qc_services.ts",
   "src/games/quake/sbar.ts",
+  "src/games/shared/cl_tent.ts",
+  "src/games/shared/menu_advanced.ts",
+  "src/games/shared/menu_draw.ts",
+  "src/games/shared/menu_maps.ts",
+  "src/games/shared/menu_state.ts",
+  "src/games/shared/menu_touch.ts",
+  "src/games/shared/qc_services.ts",
 ];
 
 /** `file`'s relative imports: static, re-exports and string-literal import(). */

@@ -359,6 +359,33 @@ Deno.test("layer check finds Quake names in strings, templates, patterns and ide
   }
 });
 
+Deno.test("a game's folder imports only itself and games/shared/", () => {
+  const root = makeTree({
+    "server/srv.js": "export const s = 1;\n",
+    "src/games/shared/s.ts": 'import "./s2.ts";\nimport "../quake/q.ts";\n',
+    "src/games/shared/s2.ts": "export const s = 1;\n",
+    "src/games/quake/q.ts":
+      'import "./agent/a.ts";\nimport "../shared/s2.ts";\nimport "../icaro/i.ts";\n',
+    "src/games/quake/agent/a.ts": 'import "../q.ts";\n',
+    "src/games/icaro/i.ts":
+      'import "../shared/s2.ts";\nimport "../quake/agent/a.ts";\n',
+  });
+  try {
+    const keys = analyse(root, { "server/srv.js": "app" }).violations
+      .map(violationKey);
+    const want = [
+      "across src/games/icaro/i.ts -> src/games/quake/agent/a.ts",
+      "across src/games/quake/q.ts -> src/games/icaro/i.ts",
+      "across src/games/shared/s.ts -> src/games/quake/q.ts",
+    ];
+    if (JSON.stringify(keys) !== JSON.stringify(want)) {
+      throw new Error(`game folders: ${JSON.stringify(keys)}`);
+    }
+  } finally {
+    Deno.removeSync(root, { recursive: true });
+  }
+});
+
 Deno.test("layer check passes Quake names in comments, games and the engine's own list", () => {
   const got = quakeNamesIn({
     "src/core/comments.ts": "// progs/ogre.mdl, rogue and IT_QUAD\n" +

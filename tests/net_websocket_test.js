@@ -21,7 +21,7 @@ const { SV_ReadClientMessage } = await import(
 const { host_state } = await import("../src/core/host_state.ts");
 const keys = await import("../src/core/keys.ts");
 const { svc_disconnect, clc_disconnect, clc_move, clc_nop } = await import(
-  "../src/games/quake/protocol.ts"
+  "../src/games/shared/protocol.ts"
 );
 const {
   createFakeWebSocketPair,

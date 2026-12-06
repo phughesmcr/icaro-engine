@@ -19,7 +19,7 @@ const {
 const client = await import("../src/platform/browser/net_webtransport.ts");
 const { qsocket_t } = net;
 const { svc_disconnect, clc_disconnect, clc_nop } = await import(
-  "../src/games/quake/protocol.ts"
+  "../src/games/shared/protocol.ts"
 );
 const keys = await import("../src/core/keys.ts");
 const { watchConnectFailure } = await import("./support/net_failure.js");

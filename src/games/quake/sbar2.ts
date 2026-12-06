@@ -32,7 +32,7 @@ import {
 import { sbar_state } from "./sbar_state.ts";
 import { cl } from "../../core/client/client.ts";
 import { quake_args_state } from "./content.ts";
-import { qc_services } from "./qc_services.ts";
+import { qc_services } from "../shared/qc_services.ts";
 import type { ClientPic } from "../../core/game_module.ts";
 import {
   _vid,

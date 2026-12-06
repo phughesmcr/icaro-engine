@@ -7,7 +7,7 @@ const cmd = await import("../src/core/cmd.ts");
 const con = await import("../src/core/console.ts");
 const scr = await import("../src/core/client/gl_screen.ts");
 const { GAME_DEATHMATCH, svc_centerprint, svc_finale, svc_cutscene } =
-  await import("../src/games/quake/protocol.ts");
+  await import("../src/games/shared/protocol.ts");
 const { CL_ParseServerMessage } = await import(
   "../src/core/client/cl_parse.ts"
 );

@@ -5,7 +5,7 @@
 import { COM_FileExists } from "../../core/pak.ts";
 import { com_args_state } from "../../core/com_args_state.ts";
 import { quake_args_state } from "./content.ts";
-import type { MapsMenuGame } from "./menu_maps.ts";
+import type { MapsMenuGame } from "../shared/menu_maps.ts";
 
 // Level data (menu.c levels[]): the shareware Episode 1, then registered
 export const levels = [

@@ -40,10 +40,10 @@ Deno.test("base sounds: every sound the engine names is in the pak", async () =>
       "src/core/console.ts",
       "src/core/client/snd_dma.ts",
       "src/games/quake/menu.ts",
-      "src/games/quake/menu_advanced.ts",
-      "src/games/quake/menu_maps.ts",
-      "src/games/quake/menu_touch.ts",
-      "src/games/quake/cl_tent.ts",
+      "src/games/shared/menu_advanced.ts",
+      "src/games/shared/menu_maps.ts",
+      "src/games/shared/menu_touch.ts",
+      "src/games/shared/cl_tent.ts",
     ]
   ) {
     const text = await Deno.readTextFile(

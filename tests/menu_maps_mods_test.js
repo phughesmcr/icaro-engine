@@ -17,7 +17,9 @@ const pak = await import("../src/core/pak.ts");
 const host_cmd = await import("../src/core/host_cmd.ts");
 const draw = await import("../src/core/client/gl_draw.ts");
 const menu = await import("../src/games/quake/menu.ts");
-import { menu_state } from "../src/games/quake/menu_state.ts";
+import { menu_state } from "../src/games/shared/menu_state.ts";
+import { M_Maps_SetGame } from "../src/games/shared/menu_maps.ts";
+import { quakeMapsMenu } from "../src/games/quake/menu_levels.ts";
 import { key_state } from "../src/core/key_state.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
 import { host_timing } from "../src/core/host_state.ts";
@@ -328,6 +330,31 @@ menuTest(
     assertEqual(selected(), "mystart", "Page Up");
   },
 );
+
+menuTest("Levels and Mods take their titles from the game", async () => {
+  await mount();
+  let rechecks = 0;
+  M_Maps_SetGame({
+    recheck: () => rechecks++,
+    baseHeading: () => "Our levels",
+    levelTitle: (name, base) => base && name === "e1m1" ? "First Steps" : "",
+    dirTitle: (dir) => dir === "other" ? "Another Game" : "",
+  });
+  try {
+    cmd.Cmd_ExecuteString("menu_maps");
+    press(keys.K_END);
+    const shown = text();
+    for (const title of ["Our levels", "First Steps"]) {
+      assertEqual(shown.includes(title), true, title + " in\n" + shown);
+    }
+    assertEqual(shown.includes("Quake"), false, shown);
+    cmd.Cmd_ExecuteString("menu_mods");
+    assertEqual(text().includes("Another Game"), true, text());
+    assertEqual(rechecks, 2, "once as each menu opens");
+  } finally {
+    M_Maps_SetGame(quakeMapsMenu);
+  }
+});
 
 menuTest(
   "typing searches the Levels list, as Ironwail's list box does",

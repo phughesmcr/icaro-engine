@@ -261,7 +261,7 @@ async function initClient() {
     client: await import("../../src/core/client/client.ts"),
     pred: await import("../../src/core/client/cl_pred.ts"),
     common: await import("../../src/core/common.ts"),
-    protocol: await import("../../src/games/quake/protocol.ts"),
+    protocol: await import("../../src/games/shared/protocol.ts"),
   };
   const msg = new C.common.sizebuf_t();
   msg.data = new Uint8Array(65536);

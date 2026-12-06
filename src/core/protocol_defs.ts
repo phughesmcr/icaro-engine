@@ -4,7 +4,7 @@
 // and the entity, client data, sound and baseline bits the engine's parse and
 // send code use, with Icaro's own engine-layer messages. The game half (the
 // temp-entity table and the game profile id) is
-// src/games/quake/protocol.ts.
+// src/games/shared/protocol.ts.
 
 import { entity_state_t } from "./engine_defs.ts";
 

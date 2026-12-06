@@ -31,7 +31,7 @@ const {
   svc_serversequence,
   svc_spawnstatic,
   svc_version,
-} = await import("../src/games/quake/protocol.ts");
+} = await import("../src/games/shared/protocol.ts");
 const client = await import("../src/core/client/client.ts");
 const { cl, cls, cl_static_entities, SIGNONS } = client;
 const render = await import("../src/core/render.ts");

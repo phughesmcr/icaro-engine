@@ -14,7 +14,7 @@ const { cl, cls, cl_entities, entity_t } = await import(
   "../src/core/client/client.ts"
 );
 const { sv } = await import("../src/core/server/server.ts");
-const { PS_NOLERP, PS_BOX } = await import("../src/games/quake/protocol.ts");
+const { PS_NOLERP, PS_BOX } = await import("../src/games/shared/protocol.ts");
 const {
   CL_ResetPrediction,
   CL_SetValidSequence,
@@ -628,7 +628,7 @@ async function lerpFinishRoundTrip(
   const common = await import("../src/core/common.ts");
   const { msg_state } = await import("../src/core/msg_state.ts");
   const net = await import("../src/core/net/net.ts");
-  const protocol = await import("../src/games/quake/protocol.ts");
+  const protocol = await import("../src/games/shared/protocol.ts");
   const { packet_entities_t } = await import(
     "../src/games/quake/quakedef.ts"
   );
@@ -849,7 +849,7 @@ const MOVETYPE_STEP = 4;
 
 Deno.test("a 0.2 s think reaches the client as lerpfinish, if it has the capability", async () => {
   const { ICAP_OPT_ENTSCALE, ICAP_OPT_LERPFINISH } = await import(
-    "../src/games/quake/protocol.ts"
+    "../src/games/shared/protocol.ts"
   );
   // 1: the player; 2: a walking monster; 3: an animating MOVETYPE_NONE
   const plans = {
@@ -892,7 +892,7 @@ Deno.test("a 0.2 s think reaches the client as lerpfinish, if it has the capabil
 
 Deno.test("a 0.1 s think sends nothing", async () => {
   const { ICAP_OPT_LERPFINISH } = await import(
-    "../src/games/quake/protocol.ts"
+    "../src/games/shared/protocol.ts"
   );
   await lerpFinishRoundTrip(
     {
@@ -917,7 +917,7 @@ Deno.test("a 0.1 s think sends nothing", async () => {
 
 Deno.test("an entity whose think interval returns to 0.1 s loses LERP_FINISH", async () => {
   const { ICAP_OPT_LERPFINISH } = await import(
-    "../src/games/quake/protocol.ts"
+    "../src/games/shared/protocol.ts"
   );
   await lerpFinishRoundTrip(
     { 1: { interval: 0.1 }, 2: { interval: 0.2 } },
@@ -953,7 +953,7 @@ Deno.test("R_SetupAliasFrame blends over the time to lerpfinish", () =>
 // lerpfinish, so its frames blend over the player's think interval.
 Deno.test("the view weapon blends over the time to the player's lerpfinish", async () => {
   const { ICAP_OPT_LERPFINISH } = await import(
-    "../src/games/quake/protocol.ts"
+    "../src/games/shared/protocol.ts"
   );
   const { V_CalcRefdef } = await import("../src/core/client/view.ts");
   const { r_refdef } = await import("../src/core/render.ts");

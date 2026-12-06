@@ -34,7 +34,7 @@ const {
 const { Cvar_FindVar, Cvar_RegisterVariable } = await import(
   "../src/core/cvar.ts"
 );
-const { PS_NOLERP, PS_BOX } = await import("../src/games/quake/protocol.ts");
+const { PS_NOLERP, PS_BOX } = await import("../src/games/shared/protocol.ts");
 const view = await import("../src/core/client/view.ts");
 const { CL_KeepaliveMessage } = await import("../src/core/client/cl_parse.ts");
 const client = await import("../src/core/client/client.ts");
@@ -427,7 +427,7 @@ const { net_state } = await import("../src/core/net/net_state.ts");
 const { SZ_Alloc, SZ_Clear, SZ_Write } = await import("../src/core/common.ts");
 
 const { svc_nop, svc_time, svc_print, clc_nop } = await import(
-  "../src/games/quake/protocol.ts"
+  "../src/games/shared/protocol.ts"
 );
 
 Deno.test("CL_Disconnect clears the intermission and colour shifts", () => {

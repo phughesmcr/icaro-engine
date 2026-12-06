@@ -16,7 +16,7 @@ const {
   drainMessages,
   message,
 } = await import("./support/webtransport_test_env.js");
-const { clc_nop, clc_move } = await import("../src/games/quake/protocol.ts");
+const { clc_nop, clc_move } = await import("../src/games/shared/protocol.ts");
 const { delay, waitFor } = await import("./support/fake_webtransport.js");
 globalThis.window = { addEventListener() {} };
 

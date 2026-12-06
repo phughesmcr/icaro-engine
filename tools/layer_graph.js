@@ -3,10 +3,11 @@
 // Web-only tooling, no C source.
 //
 // Layers, lowest first: platform, core, then render (the three.js renderer)
-// and game (games/quake) side by side, then app (entry points). A module may
+// and game (games/) side by side, then app (entry points). A module may
 // import its own layer or a lower one, except that render and game may not
 // import each other and no file outside src/ may import render: only
-// app/ wires the renderer in, for the browser client. Core, render and game may
+// app/ wires the renderer in, for the browser client. In games/, a folder may
+// import only itself and games/shared/, which imports no other. Core, render and game may
 // import only target-neutral platform modules; the browser-only and Deno-only
 // ones are imported by entry points, which register them. LAYERS below says
 // where each file goes once the plan's moves are done, not where it is now. A
@@ -17,8 +18,8 @@
 // `import type` does not:
 //   upward  an import from a lower layer to a higher one
 //   target  core, render or game importing a browser-only or Deno-only module
-//   across  render and game importing each other, or a file outside
-//           src/ importing render
+//   across  render and game importing each other, a file outside src/
+//           importing render, or a game's folder importing another's
 // Cycles (static imports only) are reported but not ratcheted: the plan
 // allows them inside a layer.
 //
@@ -166,9 +167,18 @@ const GAME_NAME =
 const ITEM_BIT =
   /^(?:R?IT_[A-Z0-9_]+|HIT_(?:PROXIMITY_GUN|MJOLNIR|LASER_CANNON|WETSUIT|EMPATHY_SHIELDS)(?:_BIT)?)$/;
 
+/** A file's folder under src/games/, or null outside it. */
+function gameFolder(path) {
+  const match = /^src\/games\/([^/]+)\//.exec(path);
+  return match !== null ? match[1] : null;
+}
+
 /** True when an import breaks the across rule. */
-function isAcross(from, fromLayer, toLayer) {
+function isAcross(from, to, fromLayer, toLayer) {
   if (from.startsWith("src/") === false && toLayer === "render") return true;
+  const a = gameFolder(from);
+  const b = gameFolder(to);
+  if (a !== null && b !== null && a !== b && b !== "shared") return true;
   return SIBLINGS.some(([a, b]) => a === fromLayer && b === toLayer);
 }
 
@@ -453,7 +463,9 @@ export function analyse(root = DEFAULT_ROOT, layers = LAYERS) {
     if (NEUTRAL.has(a) && TARGET_SPECIFIC.has(b)) {
       violations.push({ kind: "target", ...base });
     }
-    if (isAcross(e.from, a, b)) violations.push({ kind: "across", ...base });
+    if (isAcross(e.from, e.to, a, b)) {
+      violations.push({ kind: "across", ...base });
+    }
   }
   violations.sort((x, y) => violationKey(x).localeCompare(violationKey(y)));
 
@@ -617,7 +629,8 @@ function report(result) {
     target:
       "Browser-only or Deno-only modules imported by core, render or game:",
     across:
-      "Imports between render and game, or from outside src/ into render:",
+      "Imports between render and game or between games, or from outside src/ " +
+      "into render:",
   };
   for (const kind of ["upward", "target", "across"]) {
     p();

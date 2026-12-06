@@ -37,7 +37,7 @@ TC_BindClientHost({
   CL_NextDemo: cl_main.CL_NextDemo,
   CL_StopPlayback: demo.CL_StopPlayback,
 });
-const { svc_setangle } = await import("../src/games/quake/protocol.ts");
+const { svc_setangle } = await import("../src/games/shared/protocol.ts");
 
 // The 2021 re-release's `vibrate` command (docs/archive/rerelease-gaps.md 6i). It is
 // a no-op: run from the command buffer with its argument, it prints nothing.

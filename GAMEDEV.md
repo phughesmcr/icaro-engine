@@ -30,7 +30,7 @@ Codex, Cursor and the like) and reads as well for a person. The README's
 ## What a game is here
 
 Icaro runs games through its Quake game module (`src/games/quake/`, the only one
-so far), so a game uses Quake's formats: maps (`.bsp`), game logic in QuakeC
+so far, on the parts any game can use in `src/games/shared/`), so a game uses Quake's formats: maps (`.bsp`), game logic in QuakeC
 (`progs.dat`), models (`.mdl`), sounds (`.wav`) and graphics, packed into paks
 (`.pak`). The engine supports what modern Quake maps and mods use: BSP2,
 coloured lighting (`.lit`), fog, skyboxes, alpha and raised limits, as

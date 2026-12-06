@@ -41,7 +41,7 @@ import {
   m_touch,
   m_video,
   type MenuRow,
-} from "../menu_state.ts";
+} from "../../shared/menu_state.ts";
 import {
   K_BACKSPACE,
   K_DOWNARROW,

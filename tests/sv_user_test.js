@@ -29,7 +29,7 @@ import {
   clc_move,
   clc_nop,
   svc_stufftext,
-} from "../src/games/quake/protocol.ts";
+} from "../src/games/shared/protocol.ts";
 import { SV_WriteMovevars } from "../src/core/server/sv_main.ts";
 import {
   movevars,
@@ -497,7 +497,7 @@ Deno.test("fuzzed client messages never throw, and a bad client is dropped", asy
 
   const net = await import("../src/core/net/net.ts");
   const common = await import("../src/core/common.ts");
-  const protocol = await import("../src/games/quake/protocol.ts");
+  const protocol = await import("../src/games/shared/protocol.ts");
   const { Cmd_ClientNames } = await import("../src/core/cmd.ts");
   const { sv, svs } = await import("../src/core/server/server.ts");
   const { SV_ConnectClient } = await import("../src/core/server/sv_main.ts");

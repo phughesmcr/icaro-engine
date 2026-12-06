@@ -35,13 +35,13 @@ const {
   svc_signonnum,
   clc_disconnect,
   ICAP_OPT_LERPFINISH,
-} = await import("../src/games/quake/protocol.ts");
+} = await import("../src/games/shared/protocol.ts");
 const client = await import("../src/core/client/client.ts");
 
 const { MSG_WriteByte, MSG_WriteLong, MSG_WriteString, SZ_Clear } = common;
 
 const { svc_achievement, svc_updatestat } = await import(
-  "../src/games/quake/protocol.ts"
+  "../src/games/shared/protocol.ts"
 );
 
 const { STAT_TOTALSECRETS } = await import("../src/games/quake/quakedef.ts");
@@ -338,7 +338,7 @@ Deno.test("svc_clientdata stops pitch drift during signon", () => {
   }
 });
 
-const { svc_lightstyle } = await import("../src/games/quake/protocol.ts");
+const { svc_lightstyle } = await import("../src/games/shared/protocol.ts");
 
 const { MSG_WriteShort } = common;
 
@@ -818,7 +818,7 @@ function serverinfo(fuzz, protocol, flags, level, defs) {
 async function fuzzServerMessages(protocol, flagList, count) {
   const fuzz = await import("./support/fuzz.js");
   const { captured, level } = await fuzzClient();
-  const defs = await import("../src/games/quake/protocol.ts");
+  const defs = await import("../src/games/shared/protocol.ts");
   const { CL_ClearState } = await import("../src/core/client/cl_main.ts");
   const { SIGNONS } = await import("../src/core/client/client.ts");
 
@@ -949,7 +949,7 @@ Deno.test(fuzzName(666), async () => {
 
 Deno.test(fuzzName(999), async () => {
   const { PRFL_INT32COORD, PRFL_SHORTANGLE } = await import(
-    "../src/games/quake/protocol.ts"
+    "../src/games/shared/protocol.ts"
   );
   await fuzzServerMessages(
     999,

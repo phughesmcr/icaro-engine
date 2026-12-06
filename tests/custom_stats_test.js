@@ -33,7 +33,7 @@ import {
   STAT_ITEMS,
   STAT_PING,
 } from "../src/core/engine_defs.ts";
-import { svc_stufftext, svc_updatestat } from "../src/games/quake/protocol.ts";
+import { svc_stufftext, svc_updatestat } from "../src/games/shared/protocol.ts";
 import {
   MSG_WriteByte,
   MSG_WriteLong,

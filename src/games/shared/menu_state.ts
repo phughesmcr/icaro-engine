@@ -86,9 +86,9 @@ export const menu_state: menu_state_t = {
 };
 
 /**
- * What a menu screen calls back in menu.ts: the menu it returns to, and the
- * input dispatch. In C the menus call each other directly; here the screens
- * go through this object, so that one in a file of its own needn't import
+ * What a menu screen calls back in the game's menu.ts: the menu it returns to,
+ * and the input dispatch. In C the menus call each other directly; the screens
+ * here go through this object, so that one in a file of its own needn't import
  * menu.ts, which imports it.
  */
 export interface menu_calls_t {
@@ -101,10 +101,10 @@ export interface menu_calls_t {
 }
 
 function M_NotRegistered(): never {
-  throw new Error("menu_calls: menu.ts isn't loaded");
+  throw new Error("menu_calls: the game's menus aren't loaded");
 }
 
-/** menu.ts fills it as it loads (M_RegisterMenuCalls). */
+/** The game's menu.ts fills it as it loads (M_RegisterMenuCalls). */
 export const menu_calls: menu_calls_t = {
   M_Menu_Main_f: M_NotRegistered,
   M_Menu_SinglePlayer_f: M_NotRegistered,
