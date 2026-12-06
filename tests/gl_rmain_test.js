@@ -13,6 +13,7 @@ const { cl, cl_dlights, MAX_DLIGHTS } = await import(
   "../src/core/client/client.ts"
 );
 const view = await import("../src/core/client/view.ts");
+const { quakeClientAssets } = await import("../src/games/quake/assets.ts");
 const { TR_BindClient, cl_frame } = await import("./support/render_bind.js");
 const { game_client_state } = await import("../src/core/game_client.ts");
 const { createQuakeClient } = await import("../src/games/quake/cl_game.ts");
@@ -223,7 +224,11 @@ function aliasEntityAliasTint(name = "progs/test.mdl") {
   return {
     origin: new Float32Array([0, 0, 10]),
     angles: new Float32Array([0, 45, 0]),
-    model: { name: name, maxs: new Float32Array([16, 16, 16]) },
+    model: {
+      name: name,
+      fulllight: quakeClientAssets.fullLightModels.includes(name),
+      maxs: new Float32Array([16, 16, 16]),
+    },
   };
 }
 

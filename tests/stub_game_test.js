@@ -90,6 +90,7 @@ const stubGame = {
     initProgsBuiltins: PR_InitProgsBuiltins,
     checkextensionCvar: null,
   },
+  assets: { playerModel: null, landSound: null, splashSound: null },
   defaultCfg: null,
   roomRules: null,
   initCommands() {
@@ -128,8 +129,8 @@ const DEF_TYPES = {
 
 /**
  * Builds the stub's progs.dat (pr_comp.h dprograms_t, version 6): the engine
- * field layout, a worldspawn that precaches progs/player.mdl (SV_CreateBaseline
- * looks it up for every client slot), a StartFrame that counts frames in
+ * field layout, a worldspawn that precaches a model, to show that it ran (the
+ * engine asks for none), a StartFrame that counts frames in
  * G_FRAMES, and an empty function for each other entry point.
  */
 function buildStubProgs() {

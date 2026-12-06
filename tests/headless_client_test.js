@@ -25,6 +25,7 @@ import { GD_BASE_MAPS } from "../gamedata/game_data.ts";
 import { TD_WithBasePak } from "./support/test_data.js";
 import { key_state } from "../src/core/key_state.ts";
 import { Cvar_FindVar } from "../src/core/cvar.ts";
+import { r_nolerp_list } from "../src/core/render.ts";
 import { game_client_state } from "../src/core/game_client.ts";
 import { createQuakeClient } from "../src/games/quake/cl_game.ts";
 import { quakeTempEntities } from "../src/games/quake/cl_tent.ts";
@@ -147,6 +148,11 @@ Deno.test("headless: frames advance client time, stats and entities", () => {
   assert(
     player.model !== null && player.model.name === "progs/player.mdl",
     "player model",
+  );
+  // CL_Host_Register gives the cvar the game's list before it registers
+  assert(
+    r_nolerp_list.string.startsWith("progs/flame.mdl,progs/flame2.mdl,"),
+    "r_nolerp_list: " + r_nolerp_list.string,
   );
   assert(player.msgtime === cl.mtime[0], "player not in the latest update");
 });

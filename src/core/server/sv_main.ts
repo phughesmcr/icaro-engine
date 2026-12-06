@@ -1831,7 +1831,9 @@ export function SV_WritePlayersToClient(
 ): void {
   // Find player model index if not cached
   if (sv_playermodel === 0) {
-    sv_playermodel = SV_ModelIndex("progs/player.mdl");
+    // -1, no model's number, without a player model: each player's is sent
+    const playerModel = SV_PlayerModel();
+    sv_playermodel = playerModel !== null ? SV_ModelIndex(playerModel) : -1;
   }
 
   sv_scale_count = 0; // the scale list starts here (SV_WriteEntScale)
@@ -2340,6 +2342,12 @@ export function SV_ModelIndex(name: string): number {
   return 0;
 }
 
+/** The game's player model (C: "progs/player.mdl"), or null without one */
+function SV_PlayerModel(): string | null {
+  const game = server_context.game;
+  return game !== null ? game.assets.playerModel : null;
+}
+
 /** Tell all the clients that the server is changing levels */
 function SV_SendReconnect() {
   // Use cached buffer instead of allocating per-call
@@ -2431,7 +2439,7 @@ function SV_CreateBaseline() {
 
       if (entnum > 0 && entnum <= svs.maxclients) {
         svent.baseline.colormap = entnum;
-        svent.baseline.modelindex = SV_ModelIndex("progs/player.mdl");
+        svent.baseline.modelindex = SV_ModelIndex(SV_PlayerModel() ?? "");
 
         svent.baseline.alpha = ENTALPHA_DEFAULT; //johnfitz -- alpha support
       } else {

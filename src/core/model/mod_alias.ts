@@ -36,6 +36,7 @@ import { Sys_Error, URLCfg_AssetPathIsSafe } from "../../platform/sys.ts";
 import { COM_StripExtension, Con_DPrintf, Con_Printf } from "../common.ts";
 import { COM_EnsureFile, COM_FileExists, COM_FindFile } from "../pak.ts";
 import { model_state } from "./model_state.ts";
+import { game_client_state } from "../game_client.ts";
 
 // Alias model globals
 /** A pose's trivertx_t data in the .mdl: numverts 4-byte records at offset. */
@@ -711,7 +712,8 @@ export function nameInList(list: string, name: string): boolean {
 // the fullbright hack are not ported). QS reruns it from a cvar callback when
 // r_nolerp_list changes; this port's cvars have no callbacks, so gl_mesh.ts
 // R_SetupAliasFrame reruns it when the list string differs from the one the
-// flags were built from.
+// flags were built from. It also marks the models that GLQuake's
+// R_DrawAliasModel knows by name, so drawing compares no names.
 export function Mod_SetExtraFlags(mod: model_t | null): void {
   if (mod == null || mod.type !== mod_alias) {
     return;
@@ -726,4 +728,8 @@ export function Mod_SetExtraFlags(mod: model_t | null): void {
   }
 
   mod.extraflags_list = nolerpList;
+
+  const assets = game_client_state.assets;
+  mod.doublesize = assets.doubleSizeModels.includes(mod.name);
+  mod.fulllight = assets.fullLightModels.includes(mod.name);
 }

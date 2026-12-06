@@ -543,6 +543,8 @@ export class model_t {
   synctype = 0;
 
   flags = 0;
+  doublesize = false; // in the game's doubleSizeModels (Mod_SetExtraFlags)
+  fulllight = false; // in the game's fullLightModels (Mod_SetExtraFlags)
   extraflags_list: string | null = null; // r_nolerp_list the MOD_ flags were built from (Mod_SetExtraFlags)
 
   // alias model: the .md5mesh replacement (Mod_LoadMD5Replacement)

@@ -64,6 +64,22 @@ export interface RoomRules {
   applyExitRules(options: RoomOptions): void;
 }
 
+/**
+ * The content files the engine's server uses by name. Quake's C has the names
+ * in the engine. A game without one gives null.
+ */
+export interface GameAssets {
+  /**
+   * The model of a client's baseline (SV_CreateBaseline), which the game's
+   * worldspawn must precache. Players with it are sent without a model number.
+   */
+  readonly playerModel: string | null;
+  /** SV_Physics_Step: a monster lands after a fall */
+  readonly landSound: string | null;
+  /** SV_CheckWaterTransition: an entity enters or leaves a liquid */
+  readonly splashSound: string | null;
+}
+
 /** Everything a game supplies to the engine's server and host. */
 export interface GameModule {
   /** "quake" */
@@ -76,6 +92,8 @@ export interface GameModule {
   readonly protocolId: string;
   /** The game's QuakeC profile, given to PR_Init */
   readonly progs: ProgsProfile;
+  /** The content files the server uses by name */
+  readonly assets: GameAssets;
   /** default.cfg text for a pak that has none (cmd.ts Cmd_Exec_f) */
   readonly defaultCfg: string | null;
   /** Lobby room rules, or null for a game without rooms */
@@ -251,6 +269,26 @@ export interface TempEntities {
 }
 
 /**
+ * The content files the engine's client and renderer treat specially. Read at
+ * start and when a model or picture loads, never per frame.
+ */
+export interface ClientAssets {
+  /**
+   * The model of a player sent without a model number: the server's
+   * GameAssets.playerModel
+   */
+  readonly playerModel: string | null;
+  /** R_DrawAliasModel: drawn at double size with gl_doubleeyes */
+  readonly doubleSizeModels: readonly string[];
+  /** R_DrawAliasModel: drawn fully lit without gl_overbright_models */
+  readonly fullLightModels: readonly string[];
+  /** The default of r_nolerp_list: models whose frames aren't blended */
+  readonly noLerpModels: readonly string[];
+  /** The picture Draw_TransPicTranslate recolours */
+  readonly translatedPic: string | null;
+}
+
+/**
  * The game's client half, which the browser and headless entry points pass
  * to CL_Host_Register. Not a GameModule member: server/game_server.ts
  * imports the GameModule, and the dedicated server loads no client module
@@ -258,6 +296,7 @@ export interface TempEntities {
  */
 export interface ClientGame {
   createClient: ((services: ClientServices) => GameClient) | null;
+  readonly assets: ClientAssets;
   readonly protocol: {
     /**
      * The game profile id the client accepts in PROTOCOL_ICARO's hello, the

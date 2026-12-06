@@ -3,12 +3,14 @@ import { assert, assertEqual, assertNear } from "./support/assert.js";
 import { edict_t, PR_SetStatements } from "../src/core/progs/progs.ts";
 import {
   SV_AddGravity,
+  SV_CheckWaterTransition,
   sv_edgefriction,
   sv_freezenonclients,
   sv_gravity,
   SV_Phys_TestHooks,
   SV_Physics,
   SV_Physics_Client,
+  SV_Physics_Step,
   SV_PushMove,
   SV_PushRotate,
 } from "../src/core/server/sv_phys.ts";
@@ -23,6 +25,7 @@ import { OFS_RETURN, OP_CALL0, OP_DONE } from "../src/core/progs/pr_comp.ts";
 import { PR_AllocEdicts } from "../src/core/progs/pr_edict.ts";
 import {
   SOLID_BBOX,
+  SOLID_BSP,
   SOLID_NOT,
   SOLID_SLIDEBOX,
   SOLID_TRIGGER,
@@ -46,7 +49,8 @@ import {
   SV_UpdateToReliableMessages,
 } from "../src/core/server/sv_main.ts";
 import { svc_stufftext } from "../src/games/quake/protocol.ts";
-import { CONTENTS_EMPTY } from "../src/core/bspfile.ts";
+import { CONTENTS_EMPTY, CONTENTS_WATER } from "../src/core/bspfile.ts";
+import { quakeGame } from "../src/games/quake/game.ts";
 import { SV_ClearWorld, SV_LinkEdict } from "../src/core/server/world.ts";
 
 Deno.test("SV_AddGravity reads a custom gravity field", () => {
@@ -537,6 +541,90 @@ Deno.test("SV_PushMove and SV_PushRotate leave a pusher with its own solid", () 
       }
     } finally {
       restore();
+    }
+  });
+});
+
+// The precache number of each svc_sound that `fn` writes, with sounds 1 and 2
+// precached. A sound here is 17 bytes: no optional fields, 3 int32 coords.
+function soundsOf(game, fn) {
+  const old = {
+    game: server_context.game,
+    precache: sv.sound_precache,
+    data: sv.datagram.data,
+    maxsize: sv.datagram.maxsize,
+    cursize: sv.datagram.cursize,
+  };
+  try {
+    server_context.game = game;
+    sv.sound_precache = ["", "demon/dland2.wav", "misc/h2ohit1.wav", null];
+    sv.datagram.data = new Uint8Array(1024);
+    sv.datagram.maxsize = 1024;
+    sv.datagram.cursize = 0;
+    fn();
+    const sounds = [];
+    for (let i = 0; i < sv.datagram.cursize; i += 17) {
+      sounds.push(sv.datagram.data[i + 4]);
+    }
+    return sounds.join();
+  } finally {
+    server_context.game = old.game;
+    sv.sound_precache = old.precache;
+    sv.datagram.data = old.data;
+    sv.datagram.maxsize = old.maxsize;
+    sv.datagram.cursize = old.cursize;
+  }
+}
+
+Deno.test("physics plays the game's landing and splash sounds, or none", () => {
+  const silent = {
+    ...quakeGame,
+    assets: { playerModel: null, landSound: null, splashSound: null },
+  };
+  withSavedServer(() => {
+    const ent = setupWorld(2)[1];
+    const oldGlobals = qcvm.pr_global_struct;
+    qcvm.pr_global_struct = { self: 0, other: 0, time: 0 }; // SV_Impact
+    let contents = CONTENTS_EMPTY;
+    const prev = SV_Phys_TestHooks({
+      SV_PointContents: () => contents,
+      GetEdictFieldValue: () => null, // no custom gravity
+      SV_LinkEdict: () => {},
+      // a floor under the entity
+      SV_Move: (start) => ({
+        allsolid: false,
+        startsolid: false,
+        inopen: true,
+        inwater: false,
+        fraction: 0,
+        endpos: new Float32Array(start),
+        plane: { normal: new Float32Array([0, 0, 1]), dist: 0 },
+        ent: sv.edicts[0],
+      }),
+    });
+    const splash = () => {
+      ent.v.watertype = CONTENTS_EMPTY;
+      contents = CONTENTS_WATER;
+      SV_CheckWaterTransition(ent); // in
+      contents = CONTENTS_EMPTY;
+      SV_CheckWaterTransition(ent); // out
+    };
+    const land = () => {
+      ent.v.flags = 0;
+      ent.v.watertype = CONTENTS_EMPTY;
+      ent.v.velocity[2] = -400;
+      SV_Physics_Step(ent);
+    };
+    try {
+      sv.edicts[0].v.solid = SOLID_BSP;
+      assertEqual(soundsOf(quakeGame, splash), "2,2", "Quake's splashes");
+      assertEqual(soundsOf(quakeGame, land), "1", "Quake's landing");
+      assertEqual(soundsOf(silent, splash), "", "no splash sound");
+      assertEqual(soundsOf(silent, land), "", "no landing sound");
+      assert((ent.v.flags & FL_ONGROUND) !== 0, "it still lands");
+    } finally {
+      qcvm.pr_global_struct = oldGlobals;
+      SV_Phys_TestHooks(prev);
     }
   });
 });

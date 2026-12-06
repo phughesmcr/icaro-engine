@@ -23,7 +23,10 @@ import {
   SCR_ModalMessage,
   SCR_UpdateScreen,
 } from "../src/core/client/gl_screen.ts";
-import { game_client_state } from "../src/core/game_client.ts";
+import {
+  game_client_state,
+  NO_CLIENT_ASSETS,
+} from "../src/core/game_client.ts";
 import { K_ESCAPE, Key_Event, key_game, key_menu } from "../src/core/keys.ts";
 import { key_state } from "../src/core/key_state.ts";
 import { pr_checkextension } from "../src/core/progs/pr_builtins.ts";
@@ -91,6 +94,7 @@ const stub = {
       initProgsBuiltins: PR_InitProgsBuiltins,
       checkextensionCvar: pr_checkextension,
     },
+    assets: { playerModel: null, landSound: null, splashSound: null },
     defaultCfg: null,
     roomRules: null,
     initCommands() {
@@ -99,6 +103,7 @@ const stub = {
   },
   clientGame: {
     createClient: () => stubClient,
+    assets: NO_CLIENT_ASSETS,
     protocol: {
       id: "stub",
       tempEntities: {

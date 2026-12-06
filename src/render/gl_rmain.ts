@@ -1151,10 +1151,7 @@ export function R_SetupAliasLighting(
   // fullbright pixels light the flames.
   // model is not null: only entities with a model are drawn
   const clmodel = e.model!;
-  if (
-    overbright === false &&
-    (clmodel.name === "progs/flame2.mdl" || clmodel.name === "progs/flame.mdl")
-  ) {
+  if (overbright === false && clmodel.fulllight === true) {
     ambientlight = shadelight = 256;
     shadecolor[0] = shadecolor[1] = shadecolor[2] = 256;
   }

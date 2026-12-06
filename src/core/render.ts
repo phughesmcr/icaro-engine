@@ -59,8 +59,7 @@ export const r_lerpmove: CvarDesc = {
 };
 export const r_nolerp_list: CvarDesc = {
   name: "r_nolerp_list",
-  string:
-    "progs/flame.mdl,progs/flame2.mdl,progs/braztall.mdl,progs/brazshrt.mdl,progs/longtrch.mdl,progs/flame_pyre.mdl,progs/v_saw.mdl,progs/v_xfist.mdl,progs/h2stuff/newfire.mdl",
+  string: "", // the game's noLerpModels (CL_Host_Register)
   value: 0,
 };
 

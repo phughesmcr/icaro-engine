@@ -34,9 +34,13 @@ const {
 const { MOD_NOLERP, mod_alias } = await import(
   "../src/core/model/mod_types.ts"
 );
-const { nameInList } = await import(
+const { Mod_SetExtraFlags, nameInList } = await import(
   "../src/core/model/mod_alias.ts"
 );
+const { game_client_state, NO_CLIENT_ASSETS } = await import(
+  "../src/core/game_client.ts"
+);
+const { quakeClientAssets } = await import("../src/games/quake/assets.ts");
 const { TR_BindClient } = await import("./support/render_bind.js");
 TR_BindClient();
 
@@ -166,9 +170,30 @@ Deno.test("LERP_RESETANIM, LERP_RESETANIM2 and model changes stop the blend", ()
     assertEqual(ld.blend, 1, "new model blend");
   }));
 
+Deno.test("Mod_SetExtraFlags marks the game's double size and full light models", () => {
+  const oldAssets = game_client_state.assets;
+  const flags = (name) => {
+    const mod = makeEntity(name).model;
+    Mod_SetExtraFlags(mod);
+    return [mod.doublesize, mod.fulllight].join();
+  };
+  try {
+    game_client_state.assets = quakeClientAssets;
+    assertEqual(flags("progs/eyes.mdl"), "true,false", "eyes");
+    assertEqual(flags("progs/flame.mdl"), "false,true", "flame");
+    assertEqual(flags("progs/flame2.mdl"), "false,true", "flame2");
+    assertEqual(flags("progs/ogre.mdl"), "false,false", "ogre");
+    game_client_state.assets = NO_CLIENT_ASSETS;
+    assertEqual(flags("progs/eyes.mdl"), "false,false", "eyes, no game");
+  } finally {
+    game_client_state.assets = oldAssets;
+  }
+});
+
 Deno.test("r_nolerp_list models (MOD_NOLERP) lerp only with r_lerpmodels 2", () => {
   const oldList = r_nolerp_list.string;
   try {
+    r_nolerp_list.string = quakeClientAssets.noLerpModels.join(",");
     withLerp(1, 0, () => {
       const hdr = makeHdr();
       const e = makeEntity("progs/flame2.mdl");

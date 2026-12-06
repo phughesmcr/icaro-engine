@@ -671,7 +671,7 @@ export function CL_ParseServerInfo() {
 
     model_precache[nummodels] = s;
 
-    if (s === "progs/player.mdl") {
+    if (s === game_client_state.assets.playerModel) {
       cl_state.cl_playerindex = nummodels;
     }
   }
