@@ -39,6 +39,13 @@ and networks, was checked by the maintainer on 2026-12-05, without recorded
 numbers. The `netstats` console command (#629) prints 9.3's metrics, with ping,
 loss and choke, in any build, so real devices can record them.
 
+Since Phase 9, each area of the repository has one folder, with its tests:
+`base/` (#665), `gamedata/` (#666), `lobby/` with its Worker in `lobby/worker/`
+(#667), and `web/` with the client build and its Worker (#668). The headless
+client is `src/app/headless_host.ts`, and the server's, the tools' and the
+desktop app's tests are in `server/tests/`, `tools/tests/` and `desktop/tests/`
+(#669). Phase 9's rows name the files where they were when each step was built.
+
 ## Target, 2026-12
 
 Layers, with imports pointing downward only:

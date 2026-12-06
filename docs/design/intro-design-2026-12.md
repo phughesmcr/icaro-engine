@@ -4,7 +4,8 @@ Design, 2026-12-03, checked at `dev` `36ff57f`. Step 1 (ship the base) is built
 (**Done (#488)**): the built client ships the base pak, and `?base=icaro`
 replays offline instead of stopping with `W_GetLumpinfo: conchars not found`.
 Step 2 (smoke) is built too (**Done (#493)**), and so is step 3, the engine pak
-(**Done (#496)**): it is built (`tools/base/engine_pak.js`), mounted below every
+(**Done (#496)**): it is built (`base/gen/engine_pak.js`; it and `launcher_art.js` were in
+`tools/base/` until #665), mounted below every
 game's paks by `COM_AddEnginePak`, and draws the main menu's Continue row; it is
 served in dev, deployed by `client-build` and kept offline by `sw.js`. Step 4,
 the launcher, is built (**Done (#503)**, `src/platform/browser/intro.ts`): Play

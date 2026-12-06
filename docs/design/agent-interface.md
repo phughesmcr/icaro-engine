@@ -77,9 +77,9 @@ usage). How it differs from the design below:
 Parts of phases 2 and 3 are built too (status checked against the code at `dev`
 `694b2cc`; measurements are the PRs', not rerun):
 
-- Headless play: `server/headless_host.ts` runs the host, a local server and a
-  loopback client under Deno with no rendering (#191). Its header gives the
-  usage.
+- Headless play: `src/app/headless_host.ts` (in `server/` until #669) runs the
+  host, a local server and a loopback client under Deno with no rendering (#191).
+  Its header gives the usage.
 - MCP server: `server/agent_mcp.ts` serves stdio (`deno task agent-mcp`) and
   Streamable HTTP on `127.0.0.1` (`--http`, `server/agent_mcp_http.ts`, the 2025
   revisions only, **Done (#599)**). It runs the
@@ -95,12 +95,12 @@ Parts of phases 2 and 3 are built too (status checked against the code at `dev`
   `serveStdio` serves both the initialize-based versions (2024-11-05 to
   2025-11-25) and 2026-07-28. It has no `act` yet; HTTP uses
   the SDK's `WebStandardStreamableHTTPServerTransport`, tested in
-  `tests/agent_mcp_http_test.js`. `tests/agent_mcp_test.js`
+  `server/tests/agent_mcp_http_test.js`. `server/tests/agent_mcp_test.js`
   replays a seeded action log (moving, firing, a console command) against the
   process's first game and gets the same hash.
 - MCP content: with no arguments the server mounts the repository's LibreQuake
-  (`server/game_data.ts`). Arguments choose other local data in the data folder
-  (`$ICARO_DATA`, else `~/.quake/`; `server/data_dir.ts`). They belong to the
+  (`gamedata/game_data.ts`, #666). Arguments choose other local data in the data folder
+  (`$ICARO_DATA`, else `~/.quake/`; `gamedata/data_dir.ts`). They belong to the
   process, not to `start`, because content mounts before `Host_Init`, which runs
   once; to change content, restart the server.
   - `-base id1|rerelease|librequake|icaro`: as the browser's `?base=`. `id1`

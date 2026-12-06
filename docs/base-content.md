@@ -7,6 +7,12 @@ pak are designed in
 [design/intro-design-2026-12.md](design/intro-design-2026-12.md) (#482), and the
 engine pak is built (its step 3, **Done (#496)**).
 
+The base is one folder since #665: `tools/base/` is now `base/gen/`, the base's
+tests are in `base/tests/` without their `base_` prefix, and the pak, WAD, WAV,
+PNG and BSP writers are in `tools/formats/`. `game_data.ts` is in `gamedata/`
+(#666). The step entries below name the files where they were when each step was
+built.
+
 - **Step 1 Done (#438)** (builder and the core files): `tools/base/` writes a
   deterministic pak from `base/` (LibreQuake's palette and licence, `quake.rc`,
   a generated colormap) with `deno task base-build` into
