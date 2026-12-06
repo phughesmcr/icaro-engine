@@ -17,7 +17,14 @@ import {
   VectorSubtract,
 } from "../mathlib.ts";
 import "./progdefs.ts";
-import { MAX_EDICTS } from "../engine_defs.ts";
+import {
+  MAX_EDICTS,
+  SOLID_BBOX,
+  SOLID_BSP,
+  SOLID_NOT,
+  SOLID_SLIDEBOX,
+  SOLID_TRIGGER,
+} from "../engine_defs.ts";
 import {
   EDICT_TO_PROG as _EDICT_TO_PROG,
   NEXT_EDICT,
@@ -42,11 +49,6 @@ import {
   MOVETYPE_STEP,
   MOVETYPE_TOSS,
   MOVETYPE_WALK,
-  SOLID_BBOX,
-  SOLID_BSP,
-  SOLID_NOT,
-  SOLID_SLIDEBOX,
-  SOLID_TRIGGER,
   sv,
   svs,
 } from "./server.ts";

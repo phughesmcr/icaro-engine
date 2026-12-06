@@ -19,15 +19,7 @@ import {
   VectorCopy,
   VectorSubtract,
 } from "../mathlib.ts";
-import {
-  FL_ITEM,
-  FL_MONSTER,
-  MOVETYPE_PUSH,
-  SOLID_BSP,
-  SOLID_NOT,
-  SOLID_TRIGGER,
-  sv,
-} from "./server.ts";
+import { FL_ITEM, FL_MONSTER, MOVETYPE_PUSH, sv } from "./server.ts";
 import {
   CONTENTS_CURRENT_0,
   CONTENTS_CURRENT_DOWN,
@@ -35,7 +27,12 @@ import {
   CONTENTS_SOLID,
   CONTENTS_WATER,
 } from "../bspfile.ts";
-import { MAX_EDICTS } from "../engine_defs.ts";
+import {
+  MAX_EDICTS,
+  SOLID_BSP,
+  SOLID_NOT,
+  SOLID_TRIGGER,
+} from "../engine_defs.ts";
 import { PR_ExecuteProgram } from "../progs/pr_exec.ts";
 import { EDICT_TO_PROG, PROG_TO_EDICT } from "../progs/progs.ts";
 import { qcvm } from "../progs/progs_state.ts";

@@ -8,13 +8,12 @@
 import { assert } from "./support/assert.js";
 import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../src/core/bspfile.ts";
 import { PR_AllocEdicts } from "../src/core/progs/pr_edict.ts";
+import { SOLID_BSP, SOLID_SLIDEBOX } from "../src/core/engine_defs.ts";
 import {
   FL_ONGROUND,
   MOVETYPE_PUSH,
   MOVETYPE_STEP,
   MOVETYPE_WALK,
-  SOLID_BSP,
-  SOLID_SLIDEBOX,
   sv,
 } from "../src/core/server/server.ts";
 import { SV_ClearWorld, SV_LinkEdict } from "../src/core/server/world.ts";

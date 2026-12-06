@@ -36,13 +36,12 @@ import {
   SV_PointContents,
   SV_TestEntityPosition,
 } from "../../src/core/server/world.ts";
+import { SOLID_SLIDEBOX, SOLID_TRIGGER } from "../../src/core/engine_defs.ts";
 import {
   client_t,
   FL_ONGROUND,
   MOVETYPE_FLY,
   MOVETYPE_WALK,
-  SOLID_SLIDEBOX,
-  SOLID_TRIGGER,
   sv,
   svs,
 } from "../../src/core/server/server.ts";

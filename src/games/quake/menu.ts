@@ -126,7 +126,7 @@ import { NET_RegisterPort } from "../../platform/net_framing.ts";
 import { Room_ExitRuleValues } from "./room_rules.ts";
 import { gl_texfilter } from "../../core/gl_texfilter_state.ts";
 import { key_state } from "../../core/key_state.ts";
-import { menu_state } from "./menu_state.ts";
+import { M_RegisterMenuCalls, menu_calls, menu_state } from "./menu_state.ts";
 import { scr_state, scr_viewsize } from "../../core/client/scr_state.ts";
 import { cl, cls } from "../../core/client/client.ts";
 import { host_timing } from "../../core/host_state.ts";
@@ -604,6 +604,11 @@ interface MenuEpisode {
 // COM_FileExists walks every pak's directory.
 let m_lq: { levels: MenuLevel[]; episodes: MenuEpisode[] } | null = null;
 let m_lq_checked = false;
+
+/** Makes M_LibreQuake look again: the mounted data may have changed. */
+function M_LibreQuake_Recheck() {
+  m_lq_checked = false;
+}
 
 function M_LibreQuake() {
   if (m_lq_checked) return m_lq;
@@ -1703,7 +1708,7 @@ function M_LanConfig_Join(roomId: string) {
 
 function M_Menu_GameOptions_f() {
   M_CancelCreateRoom();
-  m_lq_checked = false; // the mounted data may have changed (M_LibreQuake)
+  M_LibreQuake_Recheck();
   // so may the episode list: keep the selection inside it
   const gameEpisodes = M_GameEpisodes();
   if (startepisode >= gameEpisodes.length) {
@@ -2829,7 +2834,7 @@ function M_Touch_Draw() {
 function M_Touch_Key(key: number) {
   switch (key) {
     case K_ESCAPE:
-      M_Menu_Options_f();
+      menu_calls.M_Menu_Options_f();
       break;
     case K_ENTER:
       menu_state.m_entersound = true;
@@ -2854,6 +2859,20 @@ function M_Touch_Key(key: number) {
       break;
   }
 }
+
+// The Touch Controls menu in menuScreens
+const touchScreen = M_Screen({
+  draw: M_Touch_Draw,
+  key: M_Touch_Key,
+  rowAt: (vy, slack) => M_RowAt(vy, TOUCH_TOP, 8, TOUCH_ITEMS, slack),
+  hover: (row) => {
+    m_touch_cursor = row;
+  },
+  click: (row, vx) => M_Touch_Touch(vx, row),
+  cursor: () => m_touch_cursor,
+  dense: true,
+  rows: () => touchItems.map(M_TouchMenuRow),
+});
 
 // ADVANCED MENU
 //
@@ -2962,7 +2981,7 @@ function M_Advanced_Key(key: number) {
 
   switch (key) {
     case K_ESCAPE:
-      M_Menu_Options_f();
+      menu_calls.M_Menu_Options_f();
       break;
     case K_ENTER:
     case K_RIGHTARROW:
@@ -3028,7 +3047,7 @@ function M_AdvPage_Scroll(rows: number) {
     Math.max(adv_scroll + rows, 0),
     Math.max(adv_count - ADV_VIEWSIZE, 0),
   );
-  M_UpdateHover();
+  menu_calls.M_UpdateHover();
   if (adv_cursor < adv_scroll) {
     adv_cursor = adv_scroll;
   } else if (adv_cursor >= adv_scroll + ADV_VIEWSIZE) {
@@ -3164,6 +3183,45 @@ function M_AdvPage_Touch(vx: number, i: number) {
     M_AdvPage_Key(K_ENTER);
   }
 }
+
+// The Advanced list and its pages in menuScreens
+const advancedScreen = M_Screen({
+  draw: M_Advanced_Draw,
+  key: M_Advanced_Key,
+  rowAt: (vy, slack) => M_RowAt(vy, ADV_TOP, 8, adv_page_count, slack),
+  hover: (row) => {
+    m_advanced_cursor = row;
+  },
+  click: (row) => {
+    m_advanced_cursor = row;
+    M_Advanced_Key(K_ENTER);
+  },
+  cursor: () => m_advanced_cursor,
+  dense: true,
+  rows: M_AdvancedRows,
+});
+
+const advPageScreen = M_Screen({
+  draw: M_AdvPage_Draw,
+  key: M_AdvPage_Key,
+  rowAt: (vy, slack) => {
+    const row = M_RowAt(
+      vy,
+      ADV_TOP,
+      8,
+      Math.min(ADV_VIEWSIZE, adv_count - adv_scroll),
+      slack,
+    );
+    return row < 0 ? -1 : adv_scroll + row;
+  },
+  hover: (row) => {
+    adv_cursor = row;
+  },
+  click: (row, vx) => M_AdvPage_Touch(vx, row),
+  cursor: () => adv_cursor,
+  dense: true,
+  rows: M_AdvPageRows,
+});
 
 // KEYS MENU (key binding)
 
@@ -4126,7 +4184,9 @@ function M_ListMenu_Key(menu: ListMenu, key: number) {
   M_ListMenu_Layout(menu); // PgUp and PgDn move by the rows shown
   if (M_List_Key(menu.list, key, M_LocalSound)) {
     // Ironwail M_List_UpdateMouseSelection: the row now under the mouse
-    if (key === K_MWHEELUP || key === K_MWHEELDOWN) M_UpdateHover();
+    if (key === K_MWHEELUP || key === K_MWHEELDOWN) {
+      menu_calls.M_UpdateHover();
+    }
     return true;
   }
   if (M_Ticker_Key(menu.ticker, key, M_LocalSound)) {
@@ -4184,7 +4244,7 @@ function M_MapDescription(name: string, base: boolean) {
 
 function M_Maps_Init() {
   M_ListMenu_Clear(mapsmenu);
-  m_lq_checked = false;
+  M_LibreQuake_Recheck();
 
   const running = cls.state === 2 ? Host_ClientMapName(cl) : ""; // ca_connected
   const maps = COM_ListMaps()
@@ -4286,7 +4346,7 @@ function M_Maps_Key(key: number) {
 
   switch (key) {
     case K_ESCAPE:
-      M_Menu_SinglePlayer_f();
+      menu_calls.M_Menu_SinglePlayer_f();
       break;
     case K_ENTER: {
       const item = M_ListMenu_Choose(mapsmenu);
@@ -4315,7 +4375,7 @@ const MOD_TITLES: Record<string, string> = {
 
 function M_Mods_Init() {
   M_ListMenu_Clear(modsmenu);
-  m_lq_checked = false;
+  M_LibreQuake_Recheck();
 
   const current = Host_GameName().toLowerCase();
   const names = COM_ListGameDirs();
@@ -4385,11 +4445,29 @@ function M_Mods_Key(key: number) {
       }
       // the running game needs no command
       if (!item.active) Cbuf_AddText('game "' + item.name + '"\n');
-      M_Menu_Main_f();
+      menu_calls.M_Menu_Main_f();
       break;
     }
   }
 }
+
+// Ironwail's Levels and Mods are one list menu
+const listMenuMembers: Partial<MenuScreen> = {
+  draw: M_ListMenu_Draw,
+  rowAt: M_ListMenu_RowAt,
+  hover: (row) => {
+    M_ListMenu().list.cursor = row;
+  },
+  click: (row) => {
+    M_ListMenu().list.cursor = row;
+    menu_calls.M_Keydown(K_ENTER);
+  },
+  cursor: () => M_ListMenu().list.cursor,
+  dense: true,
+};
+
+const mapsScreen = M_Screen({ ...listMenuMembers, key: M_Maps_Key });
+const modsScreen = M_Screen({ ...listMenuMembers, key: M_Mods_Key });
 
 // VIDEO MENU (stub)
 
@@ -4472,6 +4550,14 @@ interface MenuScreen {
   rows?: () => MenuRow[];
 }
 
+M_RegisterMenuCalls({
+  M_Menu_Main_f,
+  M_Menu_SinglePlayer_f,
+  M_Menu_Options_f,
+  M_Keydown,
+  M_UpdateHover,
+});
+
 function M_NoRowAt() {
   return -1;
 }
@@ -4487,21 +4573,6 @@ const savegameMembers: Partial<MenuScreen> = {
     load_cursor = row;
   },
   cursor: () => load_cursor,
-  dense: true,
-};
-
-// Ironwail's Levels and Mods are one list menu
-const listMenuMembers: Partial<MenuScreen> = {
-  draw: M_ListMenu_Draw,
-  rowAt: M_ListMenu_RowAt,
-  hover: (row) => {
-    M_ListMenu().list.cursor = row;
-  },
-  click: (row) => {
-    M_ListMenu().list.cursor = row;
-    M_Keydown(K_ENTER);
-  },
-  cursor: () => M_ListMenu().list.cursor,
   dense: true,
 };
 
@@ -4702,56 +4773,11 @@ const menuScreens: Record<m_state_t, MenuScreen> = {
     key: M_Credits_Key,
     clickPage: M_Credits_Touch,
   }),
-  [m_touch]: M_Screen({
-    draw: M_Touch_Draw,
-    key: M_Touch_Key,
-    rowAt: (vy, slack) => M_RowAt(vy, TOUCH_TOP, 8, TOUCH_ITEMS, slack),
-    hover: (row) => {
-      m_touch_cursor = row;
-    },
-    click: (row, vx) => M_Touch_Touch(vx, row),
-    cursor: () => m_touch_cursor,
-    dense: true,
-    rows: () => touchItems.map(M_TouchMenuRow),
-  }),
-  [m_advanced]: M_Screen({
-    draw: M_Advanced_Draw,
-    key: M_Advanced_Key,
-    rowAt: (vy, slack) => M_RowAt(vy, ADV_TOP, 8, adv_page_count, slack),
-    hover: (row) => {
-      m_advanced_cursor = row;
-    },
-    click: (row) => {
-      m_advanced_cursor = row;
-      M_Advanced_Key(K_ENTER);
-    },
-    cursor: () => m_advanced_cursor,
-    dense: true,
-    rows: M_AdvancedRows,
-  }),
-  [m_advpage]: M_Screen({
-    draw: M_AdvPage_Draw,
-    key: M_AdvPage_Key,
-    rowAt: (vy, slack) => {
-      const row = M_RowAt(
-        vy,
-        ADV_TOP,
-        8,
-        Math.min(ADV_VIEWSIZE, adv_count - adv_scroll),
-        slack,
-      );
-      return row < 0 ? -1 : adv_scroll + row;
-    },
-    hover: (row) => {
-      adv_cursor = row;
-    },
-    click: (row, vx) => M_AdvPage_Touch(vx, row),
-    cursor: () => adv_cursor,
-    dense: true,
-    rows: M_AdvPageRows,
-  }),
-  [m_maps]: M_Screen({ ...listMenuMembers, key: M_Maps_Key }),
-  [m_mods]: M_Screen({ ...listMenuMembers, key: M_Mods_Key }),
+  [m_touch]: touchScreen,
+  [m_advanced]: advancedScreen,
+  [m_advpage]: advPageScreen,
+  [m_maps]: mapsScreen,
+  [m_mods]: modsScreen,
 };
 
 // M_Keydown

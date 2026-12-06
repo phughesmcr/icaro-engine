@@ -4,6 +4,7 @@
 import { MAP_DEFAULT_SIZE, MAP_MAX_SIZE } from "./agent_limits.ts";
 import { cl, cl_entities } from "../../../core/client/client.ts";
 import { YAW } from "../quakedef.ts";
+import { SOLID_BSP } from "../../../core/engine_defs.ts";
 import { FL_MONSTER, sv } from "../../../core/server/server.ts";
 import { PR_GetString } from "../../../core/progs/progs.ts";
 import { SV_HullPointContents } from "../../../core/server/world.ts";
@@ -307,7 +308,7 @@ export function Agent_MapFill(size: number, truth: boolean): number {
       const ed = Agent_Edict(e);
       if (ed === null) continue;
       const kind = Agent_BrushKind(ed);
-      if (kind === undefined && ed.v.solid !== 4) continue; // SOLID_BSP
+      if (kind === undefined && ed.v.solid !== SOLID_BSP) continue;
       if (kind !== undefined) glyph = Agent_MapGlyph(kind);
     }
     map_a[0] = ent.origin[0] + ent.model.mins[0];
