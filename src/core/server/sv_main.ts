@@ -17,7 +17,7 @@ import {
   SZ_Clear,
   SZ_Write,
 } from "../common.ts";
-import { Cbuf_InsertText } from "../cmd.ts";
+import { Cmd_ExecuteString, src_command } from "../cmd.ts";
 import {
   Cvar_RegisterVariable,
   Cvar_Set,
@@ -183,6 +183,7 @@ import {
 } from "../net_main.ts";
 import { net_state } from "../net_state.ts";
 import { server_context } from "../server_context.ts";
+import { ca_dedicated, client_host_state } from "../client_host.ts";
 import { SV_ClearDatagramMarks, SV_CopyServerDatagram } from "./sv_send.ts";
 import { COM_LoadFile } from "../pak.ts";
 import { DotProduct, VectorAdd, VectorCopy } from "../mathlib.ts";
@@ -2347,7 +2348,13 @@ function SV_SendReconnect() {
   MSG_WriteString(_sendReconnectMsg, "reconnect\n");
   NET_SendToAll(_sendReconnectMsg, 5);
 
-  Cbuf_InsertText("reconnect\n");
+  // sv_main.c: run now, not queued, so the local client draws the loading
+  // plaque while still signed on, before Host_ClearMemory resets signon. It
+  // re-tokenizes, so a caller reads no Cmd_Argv after SV_SpawnServer
+  const clhost = client_host_state.host;
+  if (clhost !== null && clhost.cls.state !== ca_dedicated) {
+    Cmd_ExecuteString("reconnect", src_command);
+  }
 }
 
 /**
