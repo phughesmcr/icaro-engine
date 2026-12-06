@@ -62,7 +62,7 @@ with HTTP Range, so large paks load lazily. Pick content with `?base=`
   the build (`web/build/`, into `web/dist/`), the Cloudflare Worker that serves
   it ([web/worker/README.md](web/worker/README.md)) and their tests. It is
   Vite's root; `vite.config.ts` is at the top of the repository.
-- `server/`: the room server and headless host
+- `server/`: the room server and the MCP server for playing agents
   ([server/README.md](server/README.md), which covers the lobby too).
 - `lobby/`: the lobby server, and the lobby for browser-hosted rooms as a
   Cloudflare Worker ([lobby/worker/README.md](lobby/worker/README.md)).

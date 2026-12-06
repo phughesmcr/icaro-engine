@@ -618,14 +618,14 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
   `-trustproxy`
 - `quic_listen.ts` — Binds the dual-stack (`[::]` and `0.0.0.0`) QUIC endpoints
   for the lobby and rooms, or a room's one `-ip` address
-- `headless_host.ts` — Runs the whole game (host, local server and a client over
+- `../src/app/headless_host.ts` — Runs the whole game (host, local server and a client over
   the loopback driver) under Deno with no browser, WebGL or audio, for scripted
   play; its header shows how to start a map and step frames. With the
   `websocket` option the client can also join a room over WebSocket
   (`headless_connect`)
 - `agent_mcp.ts` — MCP server (stdio, on the official MCP TypeScript SDK,
   `@modelcontextprotocol/server`) for agents: plays headless through
-  `headless_host.ts` and exposes `../src/agent.ts` as tools (`start`, `step`,
+  `../src/app/headless_host.ts` and exposes `../src/agent.ts` as tools (`start`, `step`,
   `goto`, `turn_to`, `attack`, `observe`, `rl_spec`, `rl_step`, `cmd`, `key`,
   `menu`, and `screenshot`, which always errors here: no renderer); `start`
   takes a `seed` for reproducible runs. `deno task agent-mcp` from the
@@ -634,12 +634,8 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
   (`deno task agent-mcp --http`): bearer token in the data folder, `Origin`
   check, one session, rate limit (`../docs/design/agent-interface.md`, "MCP
   server on Deno")
-- `dev_mcp.ts` — MCP server (stdio) for building the engine: the developer
-  tools' sessions, without `eval` (`deno task dev-mcp`,
-  `../tools/dev/README.md`)
-  (`__ICARO_QUIET_LOGS`)
 - `deno.json` — Workspace member. Maps `"three"` to `npm:three`, and the MCP
-  SDK and zod for `agent_mcp.ts` and `dev_mcp.ts`, when running from `server/`
+  SDK and zod for `agent_mcp.ts`, when running from `server/`
   (the root `deno.json` has the same map; keep the two in step). Its
   `compilerOptions.lib` is `deno.window`, which is what `deno check` uses for
   files under `server/`. The lockfile is the workspace root `deno.lock`
@@ -657,7 +653,7 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
 - `../tests/net_websocket_test.js` — WebSocket client and server drivers against
   each other over in-memory sockets (`../tests/support/fake_websocket.js`): handshake,
   rejects, acks, backpressure and close paths
-- `../tests/headless_client_test.js` — `headless_host.ts` loads the maps of
+- `../tests/headless_client_test.js` — `../src/app/headless_host.ts` loads the maps of
   Icaro's base (`../docs/base-content.md`), signs the client on and steps frames
 - `../tests/agent_mcp_http_test.js` — `agent_mcp_http.ts`'s request handler,
   without a socket

@@ -1,4 +1,4 @@
-// The developer MCP server (server/dev_mcp.ts): its tools over the real
+// The developer MCP server (tools/dev/dev_mcp.ts): its tools over the real
 // protocol, headless sessions on Icaro's base, and the deno.json task. Also
 // that server/agent_mcp.ts, which a playing agent talks to, has no write tool.
 
@@ -8,7 +8,7 @@ import {
   dev_mcp_serve,
   DEV_READS,
   DEV_WRITES,
-} from "../server/dev_mcp.ts";
+} from "../tools/dev/dev_mcp.ts";
 import { GD_BASE_MAPS } from "../gamedata/game_data.ts";
 import { mcp_session } from "./support/agent_mcp_client.js";
 import { assert, assertJson } from "./support/assert.js";

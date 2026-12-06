@@ -6,7 +6,7 @@ import {
   headless_frame,
   headless_init,
   headless_map,
-} from "../server/headless_host.ts";
+} from "../src/app/headless_host.ts";
 import { ca_disconnected, cls } from "../src/core/client/client.ts";
 import { Con_SetPrintFunctions } from "../src/core/common.ts";
 import { Cbuf_AddText } from "../src/core/cmd.ts";

@@ -1,6 +1,6 @@
 // The game data the repository's own code runs on when nobody names other
 // data (web-only, no C counterpart): the tests, the benchmarks in
-// tools/bench/, the headless host (server/headless_host.ts) and the agent MCP
+// tools/bench/, the headless host (src/app/headless_host.ts) and the agent MCP
 // server, the servers' default -pak, the nav graphs (tools/agent/nav_build.js)
 // and the room benchmarks. One place, so a change of data is one edit here
 // and in the tests' expectations. A player's own data (id1, the mission

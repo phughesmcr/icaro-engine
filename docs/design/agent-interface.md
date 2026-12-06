@@ -546,7 +546,7 @@ document it. A useful `goto` needs a graph. Options, in order:
     and `screenshot`. Each returns the default text observation. As built, the
     headless `screenshot` returns an error instead (see Status).
   - The headless loopback client this needed is built
-    (`server/headless_host.ts`), and the stdio server is (`server/agent_mcp.ts`;
+    (`src/app/headless_host.ts`), and the stdio server is (`server/agent_mcp.ts`;
     see Status).
   - Without rendering, the `screen` and `rl` pixel tiers are unavailable, but
     the text tiers work, and this is where uncapped speed matters.

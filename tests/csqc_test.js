@@ -4,7 +4,7 @@
 // built by synthetic_progs.js; the engine runs headless.
 
 import { assert, assertEqual } from "./support/assert.js";
-import { headless_init, headless_map } from "../server/headless_host.ts";
+import { headless_init, headless_map } from "../src/app/headless_host.ts";
 import { GD_BASE_MAPS } from "../gamedata/game_data.ts";
 import { TD_WithBasePak } from "./support/test_data.js";
 import { parm, ProgsWriter } from "./support/synthetic_progs.js";

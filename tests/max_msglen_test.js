@@ -10,7 +10,7 @@ import {
   headless_init,
   headless_map,
   headless_wait_signon,
-} from "../server/headless_host.ts";
+} from "../src/app/headless_host.ts";
 import { cls, SIGNONS } from "../src/core/client/client.ts";
 import { sv, svs } from "../src/core/server/server.ts";
 import { SV_SendServerinfo } from "../src/core/server/sv_main.ts";

@@ -148,7 +148,7 @@ other bases are read from the data folder. With `base: "icaro"`, `game` is
 looked for in `<data>/icaro/<game>/`, beside the built base, as `-base icaro`
 does, and needs a `pak0.pak` there (`GAMEDEV.md`). Headless has no renderer and
 no sound
-(`server/headless_host.ts`). On both backends the game is in lockstep: it
+(`src/app/headless_host.ts`). On both backends the game is in lockstep: it
 advances only inside `map`, `cmd` and `step`.
 
 ## The browser backend
@@ -428,7 +428,7 @@ permissions.
 
 ## MCP server
 
-`server/dev_mcp.ts` serves these sessions as MCP tools over stdio, for a client
+`tools/dev/dev_mcp.ts` serves these sessions as MCP tools over stdio, for a client
 that would rather call tools than write a script. `.mcp.json` names it
 `icaro-dev`; by hand:
 

@@ -1,4 +1,4 @@
-// server/headless_host.ts: the whole engine (Host_Init, a local server and a
+// src/app/headless_host.ts: the whole engine (Host_Init, a local server and a
 // client over the loopback driver) runs under Deno on Icaro's base pak, with
 // no browser and no WebGL, and the client's state advances frame by frame.
 
@@ -8,7 +8,7 @@ import {
   HEADLESS_FRAMETIME,
   headless_init,
   headless_map,
-} from "../server/headless_host.ts";
+} from "../src/app/headless_host.ts";
 import {
   ca_connected,
   cl,

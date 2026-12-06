@@ -746,7 +746,7 @@ function fuzzClient() {
   fuzzSession ??= (async () => {
     const { TD_WithBasePak } = await import("./support/test_data.js");
     const { headless_frame, headless_init, headless_map } = await import(
-      "../server/headless_host.ts"
+      "../src/app/headless_host.ts"
     );
     const { Cbuf_AddText } = await import("../src/core/cmd.ts");
     const quiet = (await import("./support/fuzz.js")).FZ_Quiet();

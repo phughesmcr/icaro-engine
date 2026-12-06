@@ -59,14 +59,12 @@ export const LAYERS = {
   // entry points, and the lobby's helpers that import nothing from src/
   "server/agent_mcp.ts": "app",
   "server/agent_mcp_http.ts": "app",
-  "server/dev_mcp.ts": "app",
   // Not in the plan: where game data is, and the LibreQuake download.
   "gamedata/data_dir.ts": "app",
   "gamedata/data_files.ts": "app",
   "gamedata/fetch_data.js": "app",
   "gamedata/game_data.ts": "app",
   "server/game_server.ts": "app",
-  "server/headless_host.ts": "app",
   "lobby/lobby_protocol.ts": "app",
   "lobby/lobby_rtc.ts": "app",
   "lobby/lobby_requests.ts": "app",

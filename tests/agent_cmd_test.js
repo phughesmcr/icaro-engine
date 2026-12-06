@@ -9,7 +9,7 @@ import {
   Agent_Command,
   Agent_Tics,
 } from "../src/games/quake/agent.ts";
-import { headless_frame } from "../server/headless_host.ts";
+import { headless_frame } from "../src/app/headless_host.ts";
 import "../src/core/host.ts";
 import { GD_MAPS } from "../gamedata/game_data.ts";
 import { host_timing } from "../src/core/host_state.ts";

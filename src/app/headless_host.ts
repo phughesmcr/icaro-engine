@@ -62,22 +62,22 @@ import {
   COM_GameDirArgs,
   COM_GameDirIsValid,
   COM_InitArgv,
-} from "../src/core/common.ts";
+} from "../core/common.ts";
 import {
   COM_AddGameDirectory,
   COM_AddPack,
   COM_AddPakSequence,
   COM_FetchPak,
   COM_SetLooseFileBasePaths,
-} from "../src/core/pak.ts";
-import { Host_Frame, Host_Init } from "../src/core/host.ts";
-import { CL_Host_Register } from "../src/core/client/cl_host.ts";
-import { quakeGame } from "../src/games/quake/game.ts";
-import { quakeClientGame } from "../src/games/quake/cl_game.ts";
-import { Cbuf_AddText } from "../src/core/cmd.ts";
-import { Mod_SetLoadClientAssets } from "../src/core/model.ts";
-import { ca_connected, cls, SIGNONS } from "../src/core/client/client.ts";
-import { NET_SetBrowserTransports } from "../src/core/net_main.ts";
+} from "../core/pak.ts";
+import { Host_Frame, Host_Init } from "../core/host.ts";
+import { CL_Host_Register } from "../core/client/cl_host.ts";
+import { quakeGame } from "../games/quake/game.ts";
+import { quakeClientGame } from "../games/quake/cl_game.ts";
+import { Cbuf_AddText } from "../core/cmd.ts";
+import { Mod_SetLoadClientAssets } from "../core/model.ts";
+import { ca_connected, cls, SIGNONS } from "../core/client/client.ts";
+import { NET_SetBrowserTransports } from "../core/net_main.ts";
 import {
   WS_CanSendMessage,
   WS_CanSendUnreliableMessage,
@@ -100,35 +100,35 @@ import {
   WS_ServerBase,
   WS_Shutdown,
   WS_ToWebSocketURL,
-} from "../src/platform/browser/net_websocket.ts";
+} from "../platform/browser/net_websocket.ts";
 import {
   d_8to24table,
   vid,
   VID_Init,
   VID_Shutdown,
-} from "../src/platform/browser/vid.ts";
+} from "../platform/browser/vid.ts";
 import {
   IN_Commands,
   IN_Init,
   IN_RequestPointerLock,
   IN_Shutdown,
   IN_UpdateTouch,
-} from "../src/platform/browser/in_web.ts";
+} from "../platform/browser/in_web.ts";
 import {
   Autosave_Consume,
   Autosave_OfferDecision,
   Autosave_ReadMeta,
   AUTOSAVE_SLOT,
   Autosave_WriteMeta,
-} from "../src/platform/browser/autosave.ts";
+} from "../platform/browser/autosave.ts";
 import {
   GD_BASE_PAK,
   GD_DATA_DIR,
   GD_GameBaseDirectory,
   GD_PAK_PATH,
   GD_PAK_SEQUENCE,
-} from "../gamedata/game_data.ts";
-import { host_timing } from "../src/core/host_state.ts";
+} from "../../gamedata/game_data.ts";
+import { host_timing } from "../core/host_state.ts";
 
 // One host frame per 72 Hz game tick. The margin keeps a frame whose summed
 // realtime came out a rounding error short of 1/72 from being skipped (with

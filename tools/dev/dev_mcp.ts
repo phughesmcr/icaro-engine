@@ -25,8 +25,8 @@ import {
 import type { StdioServerHandle } from "@modelcontextprotocol/server/stdio";
 import type { Readable, Writable } from "node:stream";
 import * as z from "zod";
-import { MAP_MAX_SIZE } from "../src/games/quake/agent_limits.ts";
-import { dev_open, type DevSession } from "../tools/dev/session.ts";
+import { MAP_MAX_SIZE } from "../../src/games/quake/agent_limits.ts";
+import { dev_open, type DevSession } from "./session.ts";
 
 export const SERVER_INFO = { name: "icaro-dev", version: "0.1.0" };
 
