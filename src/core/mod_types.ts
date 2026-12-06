@@ -112,8 +112,7 @@ export const SIDE_FRONT = 0;
 export const SIDE_BACK = 1;
 export const SIDE_ON = 2;
 
-// GL poly vertex size
-
+/** Floats per glpoly_t vertex: x, y, z, s, t, lightmap s, lightmap t. */
 export const VERTEXSIZE = 7;
 
 // Model types

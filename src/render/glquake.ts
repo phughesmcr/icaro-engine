@@ -172,10 +172,9 @@ export type RenderEntity = entity_t;
 export const TEXTURE0_SGIS = 0x835E;
 export const TEXTURE1_SGIS = 0x835F;
 
-// VERTEXSIZE for glpoly_t verts: x y z s t (lightmap s) (lightmap t)
-export const VERTEXSIZE = 7;
-
-export const MAXLIGHTMAPS = 4;
+// glpoly_t and lightmap sizes, defined in core with the types that use them
+export { MAXLIGHTMAPS } from "../core/bspfile.ts";
+export { VERTEXSIZE } from "../core/mod_types.ts";
 
 /** glquake.h */
 export const BACKFACE_EPSILON = 0.01;
