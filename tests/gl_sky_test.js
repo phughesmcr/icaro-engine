@@ -34,7 +34,8 @@ const { ENTSCALE_DEFAULT, ENTSCALE_ENCODE } = await import(
 const { TR_BindClient } = await import("./support/render_bind.js");
 TR_BindClient();
 
-// Tests for src/image.ts (QuakeSpasm Image_LoadTGA) and src/gl_sky.ts
+// Tests for src/core/image.ts (QuakeSpasm Image_LoadTGA) and
+// src/render/gl_sky.ts
 // (Ironwail skyboxes): targa decoding, the worldspawn "sky" key and loading
 // the six faces. Every image here is synthetic: commercial data must never be
 // committed.

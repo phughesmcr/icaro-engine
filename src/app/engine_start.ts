@@ -369,7 +369,7 @@ export async function Engine_Start(
   // The player's own paks (id1's pak0.pak and pak1.pak, mission packs,
   // rerelease), copied into this browser's storage from the Game data
   // panel, load in place of the URL the game would fetch: the site serves
-  // no pak of id's (see src/userdata.ts)
+  // no pak of id's (see src/platform/browser/userdata.ts)
   await UD_MountPaks();
   Perf_Mark("paks-start");
 
@@ -552,9 +552,10 @@ export async function Engine_Start(
   // callers get their errors). VID_StartFrameLoop
   // drives it from renderer.setAnimationLoop (requestAnimationFrame, which
   // Three.js swaps for the XR session's during WebXR) or, with vid_vsync 0,
-  // from an uncapped loop (src/vid_vsync.ts). While a room's host tab is
-  // hidden, or its animation frames stall, src/host_hidden.ts runs the same
-  // function from a Worker's ticks, so all of them share one clock.
+  // from an uncapped loop (src/platform/browser/vid_vsync.ts). While a room's
+  // host tab is hidden, or its animation frames stall,
+  // src/platform/browser/host_hidden.ts runs the same function from a Worker's
+  // ticks, so all of them share one clock.
   // timestamp is in ms; returns false when it ran no frame. host_guard.ts
   // keeps a throw from ending any of them.
   const guardedHostFrame = HostGuard_Create();
@@ -572,7 +573,8 @@ export async function Engine_Start(
     // Before it too: the menu is mirrored while an agent drives
     A11y_Frame(timestamp);
 
-    // In lockstep the agent runs the frames (src/agent.ts Agent_Step)
+    // In lockstep the agent runs the frames
+    // (src/games/quake/agent/agent_observe.ts Agent_Step)
     if (Agent_Lockstep()) return false;
 
     return guardedHostFrame(time);

@@ -1,4 +1,5 @@
-// Builds navigation graphs (src/nav.ts) for maps in the repository's data
+// Builds navigation graphs (src/games/quake/agent/nav.ts) for maps in the
+// repository's data
 // (gamedata/game_data.ts) and prints node and link counts and build times.
 //
 //   deno run --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE tools/agent/nav_build.js [-maps a,b] [-grid 32] [-runs N]

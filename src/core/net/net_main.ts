@@ -66,7 +66,8 @@ import { msg_state } from "../msg_state.ts";
 // net_main.c's static `listening` is net_state.listening (net_state.ts).
 
 // Browser remote transports and lobby helpers registered by the browser entry
-// (src/net_browser.ts). Dedicated servers and headless runs leave this empty
+// (src/app/net_browser.ts). Dedicated servers and headless runs leave this
+// empty
 // and register only their own drivers (or use loopback alone).
 /** The function table a browser transport fills its net_drivers slot with */
 export type net_driver_table_t = Partial<net_driver_t>;
@@ -1194,7 +1195,7 @@ export function NET_LobbyJoinURL(
   if (serverUrl === null) return null;
 
   // A room hosted in a browser: the WebRTC driver joins it through the
-  // lobby (src/net_rtclobby.ts)
+  // lobby (src/platform/browser/net_rtclobby.ts)
   if (
     _browser.rtc !== null &&
     _browser.rtc.roomCodePattern.test(String(roomId))
@@ -1232,7 +1233,8 @@ export function NET_RtcLobbyURL(): string | null {
 
 // NET_CanHostInBrowser / NET_HostRoom
 //
-// Web addition: host a room in this browser (src/net_rtclobby.ts). The caller
+// Web addition: host a room in this browser
+// (src/platform/browser/net_rtclobby.ts). The caller
 // starts the listen server; NET_HostRoom registers it with the lobby once its
 // map is up.
 export function NET_CanHostInBrowser(): boolean {

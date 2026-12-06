@@ -143,7 +143,7 @@ for (let i = 0; i < FIXTURE_COLORMAP.length; i++) {
 // common.c COM_CheckRegistered: on shareware data a modified game (any
 // game directory) is a Sys_Error, as in C, so the fixture carries the
 // registered version's gfx/pop.lmp, the 128 big-endian shorts of the pop
-// table in src/common.ts
+// table in src/core/common.ts
 // A table kept in rows: deno fmt would give each entry its own line
 // deno-fmt-ignore
 const POP = [

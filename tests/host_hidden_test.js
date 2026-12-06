@@ -1,4 +1,5 @@
-// Tests for the host's backup frame driver (src/host_hidden.ts): which ticker
+// Tests for the host's backup frame driver
+// (src/platform/browser/host_hidden.ts): which ticker
 // runs, when its ticks run frames (a hidden tab, or a shown one whose
 // animation loop stalls), the wake lock it holds while hosting, the flush on
 // hide and the fallback to the page's timer.

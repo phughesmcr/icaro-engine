@@ -1,4 +1,4 @@
-// Determinism hooks (src/sys.js): Sys_SetRandomSeed makes the server's
+// Determinism hooks (src/platform/sys.ts): Sys_SetRandomSeed makes the server's
 // gameplay randomness reproducible, and Sys_SetClockOverride replaces the wall
 // clock. A seeded headless e1m1 run must end in the same state every time,
 // and a different seed must give a different one.

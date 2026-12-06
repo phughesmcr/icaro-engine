@@ -40,8 +40,8 @@ that two branches adding entries rarely touch the same lines:
   (dated June 21, 1996). A player may still add their own copy, or registered
   Quake's paks, in Options, Game data; those stay in that player's browser.
 - **LibreQuake v0.09-beta.** Loaded: the browser's default game data, a free
-  replacement for id1's. [src/librequake.ts](src/librequake.ts) downloads the
-  pinned `full.zip` or `lite.zip` when a player asks for it and keeps the files,
+  replacement for id1's. [src/platform/browser/librequake.ts](src/platform/browser/librequake.ts) downloads the
+  pinned `full.zip` or `lite.zip` (`LQ_RELEASES` in [src/platform/librequake_release.ts](src/platform/librequake_release.ts)) when a player asks for it and keeps the files,
   its `docs/` licence files included, in that player's browser storage.
   **Shipped in the game-room image:** `server/Dockerfile` fetches `full.zip`
   (SHA-256 checked) while building and keeps `id1/pak0.pak`, `id1/pak1.pak` and
@@ -207,7 +207,7 @@ same npm package (`npm:three`), and zip.js comes from jsDelivr.
 - **libopenmpt 0.8.10, from chiptune3 0.8.10** (`libopenmpt.worklet.js`, an
   Emscripten build with the WebAssembly inlined). Plays tracker music (`.mod`,
   `.s3m`, `.xm`, `.it`, and the module in a `.umx`) through
-  [src/bgm_tracker.ts](src/bgm_tracker.ts); imported only when such a file is
+  [src/platform/browser/bgm_tracker.ts](src/platform/browser/bgm_tracker.ts); imported only when such a file is
   found. Icaro loads only this file, not chiptune3's player. Licences:
   libopenmpt is
   [BSD 3-clause](web/static/vendor/chiptune3-0.8.10/LICENSE-libopenmpt); chiptune3's

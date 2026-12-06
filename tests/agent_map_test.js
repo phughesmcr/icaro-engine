@@ -1,4 +1,5 @@
-// src/agent.ts map tier over the headless host (through server/agent_mcp.ts):
+// src/games/quake/agent/agent_map.ts map tier over the headless host (through
+// server/agent_mcp.ts):
 // the egocentric ASCII grid on LibreQuake maps. A seeded start makes each run
 // the same game.
 

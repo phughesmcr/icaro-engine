@@ -1,4 +1,5 @@
-// src/agent.ts turn_to and attack over the headless host (through
+// src/games/quake/agent/agent_nav.ts turn_to and attack over the headless host
+// (through
 // server/agent_mcp.ts), on LibreQuake's lq_e1m2. A seeded start makes each run
 // the same game: the first goto toward the health pack is stopped by a grunt.
 

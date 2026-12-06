@@ -466,7 +466,8 @@ function Agent_OpensText(rec: NavEnt): string {
 
 /**
  * Walks to an entity (#id, as in observations) or a point along the level's
- * walk graph (src/nav.ts), one lockstep tic at a time. opts: { max_tics (30 s),
+ * walk graph (src/games/quake/agent/nav.ts), one lockstep tic at a time. opts:
+ * { max_tics (30 s),
  * stop_on_damage (true), stop_on_enemy (true), ents, map }. The first line of
  * the result says how it ended: arrived, blocked (with what to try), took
  * damage, new enemy (a monster came into sight: Agent_EnemyScan), died, level

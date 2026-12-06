@@ -47,7 +47,7 @@ jobs:
       # The game data folder (gamedata/data_dir.ts), outside the workspace so
       # that deno fmt doesn't read LibreQuake's docs. LibreQuake (deno task
       # fetch-data) goes into its librequake/. The release zip is cached under
-      # the SHA-256 pinned in src/librequake.ts (LQ_RELEASES); the fetch checks
+      # the SHA-256 pinned in src/platform/librequake_release.ts (LQ_RELEASES); the fetch checks
       # it either way and unpacks it.
       - name: Game data folder
         run: echo "ICARO_DATA=$RUNNER_TEMP/icaro-data" >> "$GITHUB_ENV"

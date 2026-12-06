@@ -1,7 +1,7 @@
 // Wire framing constants/helpers and target-neutral network driver port
 // (docs/archive/architecture-plan-2026-11.md step 11, P1).
 // Shared by Deno server drivers (server/net_*_server.ts), browser client
-// drivers (src/platform/browser/net_web*.js, net_rtclobby.ts), and core
+// drivers (src/platform/browser/net_web*.ts, net_rtclobby.ts), and core
 // networking (src/core/net/net.ts).
 
 import { Sys_Printf } from "./sys.ts";

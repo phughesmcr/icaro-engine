@@ -1,5 +1,5 @@
 import { assert, assertEqual } from "./support/assert.js";
-import { key_state } from "../src/core/key_state.ts"; // Lobby signaller tests (src/net_rtclobby.ts): this tab hosts a room and joins
+import { key_state } from "../src/core/key_state.ts"; // Lobby signaller tests (src/platform/browser/net_rtclobby.ts): this tab hosts a room and joins
 // it, through the real lobby (lobby/lobby_rtc.ts) behind in-memory
 // WebSockets (tests/support/fake_websocket.js) and the WebRTC driver over in-memory
 // peer connections (tests/support/fake_webrtc.js).
@@ -182,7 +182,8 @@ async function hostAndJoin() {
   return { room, address, sock, serverSock };
 }
 
-// The reconnect controller (src/cl_reconnect.ts) with a connect that runs the
+// The reconnect controller (src/core/client/cl_reconnect.ts) with a connect
+// that runs the
 // driver quietly, as CL_EstablishConnection( host, true ) does, and timers the
 // test fires by hand
 function makeReconnect() {

@@ -1,4 +1,5 @@
-// Navigation graph (src/nav.ts) on the data's level map (GD_MAPS.level in
+// Navigation graph (src/games/quake/agent/nav.ts) on the data's level map
+// (GD_MAPS.level in
 // gamedata/game_data.ts; the expectations are LibreQuake's lq_e1m1): build
 // time, paths from the player start to the exit and to items, and waypoint
 // sanity. The teleporter is on another map, TELEPORT_MAP.

@@ -1,4 +1,5 @@
-// src/agent.ts rl tier over the headless host (through server/agent_mcp.ts),
+// src/games/quake/agent/agent_rl.ts rl tier over the headless host (through
+// server/agent_mcp.ts),
 // on LibreQuake (lq_e1m1, and lq_e1m2 where a grunt is needed): the layout,
 // the vector's contents, the reward and episode ends, and determinism under a
 // seed.

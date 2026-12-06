@@ -403,7 +403,8 @@ async function acceptConnections(
 // drop WebSockets when it restarts servers
 // (https://developers.cloudflare.com/network/websockets/). A game connection
 // carries server updates every frame, and a dropped one ends like any lost
-// connection (the client returns to the menu; the room link rejoins). src/net_websocket.ts is the client side.
+// connection (the client returns to the menu; the room link rejoins).
+// src/platform/browser/net_websocket.ts is the client side.
 
 /**
  * Start the lobby server

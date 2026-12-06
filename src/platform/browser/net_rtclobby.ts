@@ -3,7 +3,7 @@
 // (docs/design/browser-hosted-rooms.md). The lobby is lobby/lobby_rtc.ts, served by
 // the Deno lobby's WebSocket listener and by lobby/worker/.
 //
-// It is the WebRTC driver's signaller (src/net_webrtc.ts):
+// It is the WebRTC driver's signaller (src/platform/browser/net_webrtc.ts):
 //   - joining: `connect rtc:<CODE>` asks join( code ), which opens a lobby
 //     socket, sends LOBBY_JOIN and waits for the room and its ICE servers.
 //     The driver's offer, answer and candidates then go through that
@@ -17,7 +17,7 @@
 //     closes) when Host_ShutdownServer calls RTCLobby_ServerShutdown.
 //
 // Lobby frames are [type:1][length:2 LE][data], one per WebSocket message,
-// as in src/net_websocket.ts.
+// as in src/platform/browser/net_websocket.ts.
 
 import { net_port, type NetPort } from "../net_framing.ts";
 import {
@@ -118,7 +118,8 @@ let host_armed = false; // the hosted room's map has spawned
 let rules_set = false; // the hosted room set noexit/samelevel
 let host_verifying = false; // the host is waiting on the Turnstile widget
 
-// Where a host gets a Turnstile token (src/turnstile.ts); tests replace it
+// Where a host gets a Turnstile token (src/platform/browser/turnstile.ts);
+// tests replace it
 let rtclobby_turnstile_token: rtclobby_token_source_t = Turnstile_GetToken;
 
 export function RTCLobby_SetTurnstileTokenSource(

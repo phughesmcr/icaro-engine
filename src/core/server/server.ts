@@ -73,7 +73,8 @@ export class server_static_t {
     this.serverflags = 0; // episode completion information
     this.changelevel_issued = false; // cleared when at SV_SpawnServer
     // QW/server/server.h: servers spawned since start. NetQuake has no
-    // such count; src/net_rtclobby.ts uses it to tell its room's map
+    // such count; src/platform/browser/net_rtclobby.ts uses it to tell its
+    // room's map
     // from a server that was already running.
     this.spawncount = 0;
   }

@@ -4,7 +4,8 @@
 //
 // A lobby with a sitekey answers a room request that carries no token with
 // LOBBY_VERIFY { sitekey, action }; the client shows the widget
-// (src/turnstile.ts) and sends the request again with the token in its
+// (src/platform/browser/turnstile.ts) and sends the request again with the
+// token in its
 // `turnstile` field. The lobby redeems the token at Siteverify and goes on
 // only if Cloudflare reports success for the expected action and for one of
 // the page hostnames it serves. Tokens are single-use.

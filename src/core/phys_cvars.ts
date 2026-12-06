@@ -1,8 +1,8 @@
 // Ported from: WinQuake/sv_phys.c (sv_gravity)
 // Physics cvars the client reads as well as the server. They live here, not
-// in server/sv_phys.ts, so client code (cl_frame.ts, for particle fall) does
-// not import the server. sv_phys.ts re-exports them and SV_Init still
-// registers them.
+// in src/core/server/sv_phys.ts, so client code
+// (src/core/client/cl_frame.ts, for particle fall) does not import the
+// server. sv_phys.ts re-exports them and SV_Init still registers them.
 
 import { cvar_t } from "./cvar.ts";
 

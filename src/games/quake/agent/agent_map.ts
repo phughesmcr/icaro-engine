@@ -162,7 +162,8 @@ function Agent_MapOpen(a: number, b: number): boolean {
 /**
  * The map tier: an n x n ASCII grid of 32-unit cells around the player,
  * egocentric (you are '^' at the centre, facing up; left is left). Floors
- * come from the walk graph (src/nav.ts), walls and liquids from the world's
+ * come from the walk graph (src/games/quake/agent/nav.ts), walls and liquids
+ * from the world's
  * hull 0, and doors, lifts and walls from brush entities' boxes. Only cells
  * a flood from your cell reaches (through cells open at body height, with no
  * wall between) are drawn, so rooms behind walls stay hidden. Entities in
