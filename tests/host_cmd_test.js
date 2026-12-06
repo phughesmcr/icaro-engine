@@ -22,6 +22,7 @@ const progs = await import("../src/core/progs/progs.ts");
 const sv_main = await import("../src/core/server/sv_main.ts");
 const gl_model = await import("../src/core/model/gl_model.ts");
 const server = await import("../src/core/server/server.ts");
+const { SV_RATE_DEFAULT } = await import("../src/core/protocol_defs.ts");
 const client = await import("../src/core/client/client.ts");
 const q = await import("../src/games/quake/quakedef.ts");
 await import("../src/core/server/sv_phys.ts");
@@ -496,7 +497,7 @@ Deno.test("rate sets a client's budget within the clamp (QW SV_Rate_f)", () => {
   client.message.maxsize = client.msgbuf.length;
   host_state.host_client = client;
   try {
-    assertEqual(client.rate, server.SV_RATE_DEFAULT, "default");
+    assertEqual(client.rate, SV_RATE_DEFAULT, "default");
     for (
       const [text, rate] of [["2500", 2500], ["1", 500], ["9999999", 100000]]
     ) {

@@ -30,6 +30,9 @@ import {
   SZ_Clear,
 } from "./common.ts";
 import {
+  SV_RATE_DEFAULT,
+  SV_RATE_MAX,
+  SV_RATE_MIN,
   svc_lightstyle,
   svc_setangle,
   svc_setpause,
@@ -105,9 +108,6 @@ import {
   PRESPAWN_FLUSH,
   PRESPAWN_SIGNONBUFS,
   sv,
-  SV_RATE_DEFAULT,
-  SV_RATE_MAX,
-  SV_RATE_MIN,
   svs,
 } from "./server/server.ts";
 import {

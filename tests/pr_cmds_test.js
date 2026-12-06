@@ -20,10 +20,9 @@ import {
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
 } from "../src/core/progs/progs.ts";
+import { SOLID_BBOX, SOLID_BSP } from "../src/core/engine_defs.ts";
 import {
   MOVETYPE_PUSH,
-  SOLID_BBOX,
-  SOLID_BSP,
   ss_active,
   sv,
   svs,

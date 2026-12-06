@@ -22,14 +22,16 @@ import {
 import { OFS_RETURN, OP_CALL0, OP_DONE } from "../src/core/progs/pr_comp.ts";
 import { PR_AllocEdicts } from "../src/core/progs/pr_edict.ts";
 import {
-  client_t,
-  FL_ONGROUND,
-  MOVETYPE_NONE,
-  MOVETYPE_WALK,
   SOLID_BBOX,
   SOLID_NOT,
   SOLID_SLIDEBOX,
   SOLID_TRIGGER,
+} from "../src/core/engine_defs.ts";
+import {
+  client_t,
+  FL_ONGROUND,
+  MOVETYPE_NONE,
+  MOVETYPE_WALK,
   sv,
   sv as server_sv,
   svs,

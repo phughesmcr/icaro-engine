@@ -24,12 +24,11 @@ import {
   SV_WalkMove,
 } from "../src/core/server/sv_phys.ts";
 import { SV_ClientThink } from "../src/core/server/sv_user.ts";
+import { SOLID_BSP, SOLID_SLIDEBOX } from "../src/core/engine_defs.ts";
 import {
   FL_JUMPRELEASED,
   FL_ONGROUND,
   MOVETYPE_WALK,
-  SOLID_BSP,
-  SOLID_SLIDEBOX,
   sv,
 } from "../src/core/server/server.ts";
 import { SV_TestState } from "./support/sv_test_state.js";

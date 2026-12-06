@@ -9,7 +9,11 @@ import {
   MAX_MSGLEN,
   MAX_SOUNDS,
 } from "../engine_defs.ts";
-import { packet_entities_t, PE_UPDATE_BACKUP } from "../protocol_defs.ts";
+import {
+  packet_entities_t,
+  PE_UPDATE_BACKUP,
+  SV_RATE_DEFAULT,
+} from "../protocol_defs.ts";
 import { sizebuf_t } from "../common.ts";
 import type { edict_t } from "../progs/progs.ts";
 import type { model_t } from "../model/mod_types.ts";
@@ -34,18 +38,6 @@ export const PRESPAWN_DONE = 0;
 export const PRESPAWN_FLUSH = 1;
 export const PRESPAWN_SIGNONBUFS = 2;
 export const PRESPAWN_SIGNONMSG = 3;
-
-/**
- * A client's byte budget (client_t.rate), bytes a second: the clamp on its
- * `rate` command, and the default for one that sends none. QW/server/sv_user.c
- * SV_Rate_f clamps to 500..10000 and QW's default is 2500; deliberate
- * deviation, as that would hold back an ordinary Icaro room (up to 15 KB/s a
- * player at 72 Hz). The default is a full datagram (1400 bytes) at 72 Hz, so
- * it holds nothing back until a player asks for less.
- */
-export const SV_RATE_MIN = 500;
-export const SV_RATE_MAX = 100000;
-export const SV_RATE_DEFAULT = 100000;
 
 /**
  * The move flood limit, a token bucket per client: moves a second, and how
@@ -360,14 +352,6 @@ export const MOVETYPE_FLYMISSILE = 9; // extra size to monsters
 export const MOVETYPE_BOUNCE = 10;
 export const MOVETYPE_BOUNCEMISSILE = 11; // QUAKE2
 export const MOVETYPE_FOLLOW = 12; // QUAKE2 - stuck to aiment entity
-
-// edict->solid values
-
-export const SOLID_NOT = 0; // no interaction with other objects
-export const SOLID_TRIGGER = 1; // touch on edge, but not blocking
-export const SOLID_BBOX = 2; // touch on edge, block
-export const SOLID_SLIDEBOX = 3; // touch on edge, but not an onground
-export const SOLID_BSP = 4; // bsp clip, touch on edge, block
 
 // edict->deadflag values
 

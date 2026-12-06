@@ -42,8 +42,8 @@ import {
   clc_stringcmd,
   PROTOCOL_ICARO,
   PS_NOLERP,
+  SV_RATE_DEFAULT,
 } from "../protocol_defs.ts";
-import { SV_RATE_DEFAULT } from "../server/server.ts";
 import {
   CL_GetMessage,
   CL_PlayDemo_f,

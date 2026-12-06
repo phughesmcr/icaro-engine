@@ -24,6 +24,7 @@ import {
 import { NET_CanSendMessage } from "../../../core/net/net_main.ts";
 import { M_AgentState } from "../menu.ts";
 import { K_DOWNARROW, K_ENTER, Key_Event } from "../../../core/keys.ts";
+import { SOLID_BSP } from "../../../core/engine_defs.ts";
 import { FL_MONSTER, sv } from "../../../core/server/server.ts";
 import { type edict_t, PR_GetString } from "../../../core/progs/progs.ts";
 import {
@@ -937,7 +938,6 @@ async function Agent_UseNow(target: number | null, opts: AgentGotoOpts) {
 const enemy_eye = new Float32Array(3);
 const enemy_at = new Float32Array(3);
 const enemy_best_at = new Float32Array(3); // centre of Agent_EnemyScan's result
-const SOLID_BSP = 4; // server.h
 let enemy_new = 0; // how many the last Agent_EnemyScan announced
 function Agent_IsMonsterModel(ent: entity_t): boolean {
   const name = ent.model!.name; // callers skip entities with no model
