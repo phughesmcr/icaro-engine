@@ -53,6 +53,7 @@ export type DevOpenOptions = {
   // browser only:
   renderer?: "webgpu" | "webgl"; // default: the engine's choice
   size?: [number, number]; // viewport, default [1280, 720]
+  headed?: boolean; // show the window (default false, unless HEADED=1)
   ref?: string; // serve this commit instead of the working tree
   checkout?: string; // serve the checkout in this folder (absolute path)
   timeout?: number; // ms a request may take (default 120000); not sent on

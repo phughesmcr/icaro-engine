@@ -91,6 +91,7 @@ export function Dev_BrowserOptions(options) {
     size = [1280, 720],
     ref = null,
     checkout = null,
+    headed = false,
     ...unknown
   } = options;
   if (Object.keys(unknown).length > 0) {
@@ -123,12 +124,16 @@ export function Dev_BrowserOptions(options) {
   if (checkout !== null && isAbsolute(String(checkout)) === false) {
     throw new Error("open: checkout is an absolute path");
   }
+  if (typeof headed !== "boolean") {
+    throw new Error("open: headed is true or false");
+  }
   return {
     ...content,
     renderer,
     size,
     ref,
     checkout,
+    headed,
   };
 }
 
@@ -296,7 +301,7 @@ async function open(options, dir) {
   const paks = Dev_ContentPaks(opts.base, opts.game);
 
   browser = await lib.launchBrowser({
-    headless: process.env.HEADED !== "1",
+    headless: opts.headed === false && process.env.HEADED !== "1",
     extraArgs: ["--mute-audio"],
   });
   const [width, height] = opts.size;
@@ -393,10 +398,19 @@ async function evaluate([source, ...rest]) {
 // Draws the screen as it stands now, without a tic, through view.ts so that a
 // freeze holds. Lockstep's tics run in one task, so a level's pipeline warm-up
 // (gl_warmup.ts), which holds the loading plaque over the view, may not have
-// ended yet.
+// ended yet. A plaque left up without a warm-up (one that never started)
+// still hides the view, and lockstep's clock never reaches the engine's minute
+// that drops it, so that wait gives up after 5 s and shoots the plaque.
 async function redraw(has_view) {
-  const warmup = await import(globalThis.__icaroDevSrc + "render/gl_warmup.ts");
-  while (warmup.R_WarmupPending() === true) {
+  const src = globalThis.__icaroDevSrc;
+  const warmup = await import(src + "render/gl_warmup.ts");
+  const { scr_state } = await import(src + "core/client/scr_state.ts");
+  const deadline = performance.now() + 5000;
+  while (
+    warmup.R_WarmupPending() === true ||
+    (scr_state.scr_disabled_for_loading === true &&
+      performance.now() < deadline)
+  ) {
     await new Promise((done) => setTimeout(done, 20));
   }
   await new Promise((done) => requestAnimationFrame(done));

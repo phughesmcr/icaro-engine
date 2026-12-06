@@ -48,6 +48,7 @@ Deno.test("dev browser: open refuses what the page can't be given", () => {
       size: [1280, 720],
       ref: null,
       checkout: null,
+      headed: false,
     },
     "the defaults",
   );
@@ -69,6 +70,7 @@ Deno.test("dev browser: open refuses what the page can't be given", () => {
       [{ size: [640] }, /size is/],
       [{ ref: "HEAD", checkout: "/tmp" }, /not both/],
       [{ checkout: "other" }, /absolute path/],
+      [{ headed: "yes" }, /headed is true or false/],
     ]
   ) {
     assertThrows(

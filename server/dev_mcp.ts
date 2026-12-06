@@ -139,6 +139,11 @@ const OPEN_ARGS = z.strictObject({
   size: z.array(z.number().int().positive()).length(2).optional().describe(
     "Viewport [width, height]; browser only",
   ),
+  headed: z.boolean().optional().describe(
+    "Browser only: show the window on this machine's screen, to watch the " +
+      "session (default false). Lockstep still holds: it moves only on " +
+      "map, cmd, step and dev calls.",
+  ),
 });
 
 const LOCAL = { destructiveHint: false, openWorldHint: false };
@@ -322,13 +327,17 @@ export function dev_mcp_server(): McpServer {
     "shot",
     {
       description:
-        "Browser only: writes a PNG of the view and overlay and returns its path.",
+        "Browser only: writes a PNG of the view and overlay. Returns " +
+        "{ path, width, height, luminance }, the mean luminance 0 to 255: " +
+        "near 0 is a black view. It waits out a level's loading plaque.",
       inputSchema: SHOT_ARGS,
       annotations: LOCAL,
     },
-    tool(({ session, file }: z.infer<typeof SHOT_ARGS>) =>
-      session_of(session).shot(file)
-    ),
+    tool(async ({ session, file }: z.infer<typeof SHOT_ARGS>) => {
+      const s = session_of(session);
+      const path = await s.shot(file);
+      return { path, ...await s.stats(file) };
+    }),
   );
 
   server.registerTool(
