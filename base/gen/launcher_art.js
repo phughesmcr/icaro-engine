@@ -3,7 +3,7 @@
 // the page and app icons; and the iOS launch images. Plain files beside the
 // page, not in a pak (the intro has no pak reader), built here and never
 // committed: vite.config.ts serves them in development and
-// cloudflare/client/build.js writes them into dist/. Plain JavaScript with no
+// web/build/build.js writes them into dist/. Plain JavaScript with no
 // Deno or Node API, and only + - * / and comparisons on the way to a pixel, so
 // the bytes are the same on every platform.
 

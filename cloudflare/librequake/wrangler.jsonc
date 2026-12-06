@@ -11,7 +11,7 @@
   // The client downloads from static/librequake/ on the page's own origin
   // (LQ_DOWNLOAD_BASE in src/librequake.ts), so no CORS is needed. Workers
   // on routes run in front of a Custom Domain's Worker, here the client's
-  // (cloudflare/client/), whose static assets never hold this path.
+  // (web/worker/), whose static assets never hold this path.
   "routes": [
     {
       "pattern": "quake.anglezarke.games/static/librequake/*",

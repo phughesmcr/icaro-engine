@@ -84,7 +84,7 @@ Deno.test("server is a workspace member and the suite skips a second type-check"
   );
   assert(denoJson.minimumDependencyAge === "P7D", "npm installs wait 7 days");
   assert(
-    denoJson.tasks["client-build"].output[0] === "cloudflare/client/dist",
+    denoJson.tasks["client-build"].output[0] === "web/dist",
     "client-build restores its dist on a cache hit",
   );
   let lockGone = false;

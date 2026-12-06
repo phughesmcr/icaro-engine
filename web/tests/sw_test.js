@@ -3,12 +3,15 @@
 // Icaro's base pak kept for offline play, network-first code, music cached
 // whole and served by Range, and the page's cache-urls message.
 
-import { MUSIC_HANDLERS } from "../src/platform/browser/cd_audio.ts";
-import { PAK_BASE_URL, PAK_ENGINE_URL } from "../src/platform/pak_prefetch.ts";
-import { Client_ServiceWorker } from "../cloudflare/client/bundle.js";
+import { MUSIC_HANDLERS } from "../../src/platform/browser/cd_audio.ts";
+import {
+  PAK_BASE_URL,
+  PAK_ENGINE_URL,
+} from "../../src/platform/pak_prefetch.ts";
+import { Client_ServiceWorker } from "../build/bundle.js";
 
 const SW_SOURCE = await Deno.readTextFile(
-  new URL("../web/sw.js", import.meta.url),
+  new URL("../sw.js", import.meta.url),
 );
 const ORIGIN = "https://play.example.test";
 const SCOPE = ORIGIN + "/game/";
@@ -551,7 +554,7 @@ Deno.test("sw: the engine pak is kept beside the base pak, each by its own path"
 });
 
 // sw.js as a build for the game directory "mygame" writes it
-// (cloudflare/client/build.js client-build-game)
+// (web/build/build.js client-build-game)
 const GAME_PAKS = [
   "static/icaro/mygame/pak0.pak",
   "static/icaro/mygame/pak1.pak",

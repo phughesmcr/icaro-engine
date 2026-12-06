@@ -1,12 +1,9 @@
 // static/vendor/ holds published library builds that index.html's import map
 // loads: their bytes must match the record and the map.
-import { assert } from "./support/assert.js";
-import {
-  Client_Allowed,
-  Client_DenyReason,
-} from "../cloudflare/client/policy.js";
+import { assert } from "../../tests/support/assert.js";
+import { Client_Allowed, Client_DenyReason } from "../build/policy.js";
 
-const root = new URL("../", import.meta.url);
+const root = new URL("../../", import.meta.url);
 const vendor = new URL("web/static/vendor/", root);
 
 async function digest(algorithm, path) {

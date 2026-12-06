@@ -209,7 +209,7 @@ is needed. The host should also send
 Content-Range`; without it, a 206 is trusted as
 starting at the right place and the hash check catches a bad resume.
 
-`cloudflare/client/build.js` denies `static/librequake/` (it is gitignored too),
+`web/build/build.js` denies `static/librequake/` (it is gitignored too),
 so the zips and unpacked files never reach the static assets, and `sw.js` passes
 `static/librequake/` through without caching (the store already keeps it).
 

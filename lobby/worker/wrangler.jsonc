@@ -13,7 +13,7 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Lobby"] }],
   // The game page's default lobby is /mp/lobby on its own host
   // (WS_DefaultServer). Workers on routes run in front of a Custom Domain's
-  // Worker, here the client's (cloudflare/client/).
+  // Worker, here the client's (web/worker/).
   // No workers.dev URL: a zone WAF rule wouldn't cover it.
   "routes": [
     {

@@ -3,7 +3,7 @@
 Published npm builds, byte for byte, that `index.html`'s import map loads, so the
 page needs no CDN for them. [THIRD_PARTY.md](../../THIRD_PARTY.md) lists their
 licences. `.gitattributes` keeps git from rewriting them.
-`tests/vendor_test.js` checks each file against the SHA-256 below, and each
+`web/tests/vendor_test.js` checks each file against the SHA-256 below, and each
 module against its import-map integrity hash.
 
 ## Sources

@@ -1,5 +1,5 @@
 // Loopback static file server for the Electron desktop host.
-// Serves cloudflare/client/dist/ plus optional read-only -basedir game files
+// Serves web/dist/ plus optional read-only -basedir game files
 // and -lqmirror zips with HTTP Range support, strict extension allowlist,
 // path-traversal rejection, realpath symlink containment, and Host/Origin/token
 // validation. Without -lqmirror the two pinned LibreQuake zips are streamed

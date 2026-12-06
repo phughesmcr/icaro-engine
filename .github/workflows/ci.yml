@@ -76,7 +76,7 @@ jobs:
       - name: Type check
         run: deno task --frozen-lockfile check
 
-      # The browser client is a Vite bundle (cloudflare/client/build.js), run
+      # The browser client is a Vite bundle (web/build/build.js), run
       # with the runner's own Node; package-lock.json pins Vite and three.
       - name: Install Node packages
         run: npm ci --ignore-scripts --no-audit --no-fund

@@ -13,7 +13,7 @@ that points its `/mp/lobby` here lists only rooms hosted in browsers.
 
 - `wrangler.jsonc`: the Worker, its Durable Object binding (`LOBBY`) and the
   SQLite migration the Free plan needs, and the `/mp/lobby` route. No assets:
-  the game page is the client Worker's (`../../cloudflare/client/`).
+  the game page is the client Worker's (`../../web/worker/`).
 - `src/worker.js`: routes `<prefix>/lobby` to the Durable Object and upgrades
   the WebSocket. Workers-only code.
 - `src/turn_budget.js`: the TURN spending cutoff (see TURN).
@@ -42,7 +42,7 @@ The Worker is then at `https://quake.anglezarke.games/mp/lobby`, the lobby the
 game page there uses by default, through the route in `wrangler.jsonc`. It has
 no `workers.dev` URL, which a zone WAF rule wouldn't cover. For another zone,
 change the route's `pattern` and `zone_name`. The route needs a proxied DNS
-record for the hostname; the client Worker's Custom Domain (`../../cloudflare/client/`) is
+record for the hostname; the client Worker's Custom Domain (`../../web/worker/`) is
 one. While a Cloudflare Tunnel still serves that hostname, the route takes
 `/mp/lobby` from it as soon as it is deployed, and the Deno lobby behind the
 tunnel stops receiving lobby connections.

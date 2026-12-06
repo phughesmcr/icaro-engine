@@ -171,7 +171,7 @@ aren't saved; see the status above for its limits.
 
 - Exists: `lobby/worker/` (Worker + one Durable Object named `lobby`,
   signalling and room table for browser-hosted rooms, TURN credentials,
-  Turnstile, per-IP limits, Origin check) and `cloudflare/client/` (static
+  Turnstile, per-IP limits, Origin check) and `web/worker/` (static
   assets on `quake.anglezarke.games`, CSP via `_headers`). `LOBBY_CREATE` is
   refused (`lobby/worker/src/lobby_core.js`, "can't start rooms").
 - Missing: any always-on game room. The Deno `lobby_server.ts` +
@@ -245,7 +245,7 @@ status above for its limits.
 - `?server=wss://anything` is accepted if it looks like a lobby
   (`Sys_ParseLobbyURL`, `src/platform/sys.ts`), and the CSP allows
   `connect-src https:
-  wss:` (`cloudflare/client/build.js:177`). A crafted link
+  wss:` (`web/build/build.js:177`). A crafted link
   `?server=wss://evil/mp/lobby&room=X` sends the player to an attacker lobby.
   With S1 fixed the impact is the same as joining any hostile host, but the page
   looks like the official one (phishing for chat or the Turnstile widget is not
@@ -264,7 +264,7 @@ status above for its limits.
 
 ### S8 (Low) CSP and service worker
 
-- CSP lives only in the generated `_headers` (`cloudflare/client/build.js:171`),
+- CSP lives only in the generated `_headers` (`web/build/build.js:171`),
   not in `index.html`, so local dev and any other host serve no CSP. Uses script
   hashes, `style-src 'unsafe-inline'`, `connect-src https: wss:` (needed for
   `?server=`, a trade-off), `frame-ancestors 'none'`, `object-src 'none'`, HSTS.
@@ -281,7 +281,7 @@ status above for its limits.
 
 ### S9 (Low) Data hygiene
 
-- Good: `cloudflare/client/build.js` copies git-tracked files only, rejects any
+- Good: `web/build/build.js` copies git-tracked files only, rejects any
   `.pak` but `static/pak0.pak`, and checks its SHA-256 (`:24-30`, `:74`,
   `:284`). Dockerfile uses an allowlist. `lobby/worker` has no assets. Keep.
 - Gap: the lobby's `workers.dev` stays on (`workers_dev: true`) and its Origin

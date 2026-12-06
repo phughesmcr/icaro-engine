@@ -43,7 +43,7 @@ screenshots and perf JSON go to `tools/browser/out/` (gitignored).
 
 Runs first, and needs no game data and no network. It builds the client as it is
 deployed (`deno task client-build --allow-dirty`, which overwrites
-`cloudflare/client/dist/`; uncommitted changes are built, but `git add` a new
+`web/dist/`; uncommitted changes are built, but `git add` a new
 file first: the build fails, naming it, if the bundle holds a file git doesn't
 track) and serves `dist/` with `vite preview` from an empty data folder.
 `ICARO_URL` doesn't apply to it. A base that can't be built, or a server that
@@ -241,7 +241,7 @@ Read the values with these caveats:
 folder in the system temp directory (`--outDir`, `--sourcemap false`; the build
 options are on the command line, so `vite.config.ts` is read as it is), links
 `web/`'s `static/`, `manifest.webmanifest` and `sw.js` into it (the page loads them by
-URL; the Worker's build copies them, `cloudflare/client/build.js`), and serves
+URL; the Worker's build copies them, `web/build/build.js`), and serves
 it with `vite preview` on a free port. The folder is removed when the run ends.
 `ICARO_URL` overrides this: the harness then tests that server, whatever it
 serves. The report's `server.mode` says which it was, and for `prod` lists the

@@ -5,10 +5,10 @@ import {
   LauncherArt_Build,
   LauncherArt_Paths,
   LauncherArt_Splashes,
-} from "../base/gen/launcher_art.js";
-import { Base_ReadSources } from "../base/gen/sources.js";
-import { assert } from "./support/assert.js";
-const root = new URL("../", import.meta.url);
+} from "../../base/gen/launcher_art.js";
+import { Base_ReadSources } from "../../base/gen/sources.js";
+import { assert } from "../../tests/support/assert.js";
+const root = new URL("../../", import.meta.url);
 // what the site serves at its root: manifest and page paths are relative to it
 const web = new URL("web/", root);
 

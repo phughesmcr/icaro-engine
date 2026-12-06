@@ -1,4 +1,5 @@
-// Builds dist/ for the icaro-client Worker (README.md): the browser client's
+// Builds web/dist/ for the icaro-client Worker (../worker/README.md) and the
+// desktop app: the browser client's
 // files from an allowlist, never the working tree as a whole. Vite 8
 // (Rolldown) bundles src/ (the entry src/app/main.ts and its Workers) and
 // web/static/vendor/ into content-hashed assets under dist/assets/ and strips
@@ -191,7 +192,7 @@ async function bundle(root, dist, inputs) {
 
 async function main() {
   const root = new URL("../../", import.meta.url);
-  const dist = new URL("./dist/", import.meta.url);
+  const dist = new URL("../dist/", import.meta.url);
   const allowDirty = Deno.args.includes("--allow-dirty");
 
   const tracked = (await git(root, ["ls-files", "-z"])).split("\0")
@@ -334,7 +335,7 @@ async function main() {
   console.log(
     "client-build: " + landed.length + " files, " +
       (bytes / (1024 * 1024)).toFixed(1) +
-      " MiB in cloudflare/client/dist/ (build " + buildId + "), " +
+      " MiB in web/dist/ (build " + buildId + "), " +
       CLIENT_BASE_PAK + " " + pak.byteLength + " bytes, " +
       CLIENT_ENGINE_PAK + " " + enginePak.byteLength + " bytes",
   );

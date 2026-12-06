@@ -20,7 +20,7 @@ import { Desktop_CreateStore } from "./store.js";
 export const DESKTOP_DEFAULT_PORT = 0;
 
 export const DESKTOP_DIST_DIR = fileURLToPath(
-  new URL("../cloudflare/client/dist", import.meta.url),
+  new URL("../web/dist", import.meta.url),
 );
 
 export const DESKTOP_PRELOAD_PATH = fileURLToPath(

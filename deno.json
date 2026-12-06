@@ -19,11 +19,20 @@
     "lobby/worker/src/worker.js"
   ],
   "test": {
-    "include": ["tests/", "base/tests/", "gamedata/tests/", "lobby/tests/"]
+    "include": [
+      "tests/",
+      "base/tests/",
+      "gamedata/tests/",
+      "lobby/tests/",
+      "web/tests/"
+    ]
   },
   "lint": {
     "include": [
       "web/sw.js",
+      "web/build/",
+      "web/worker/",
+      "web/tests/",
       "src/",
       "server/",
       "desktop/",
@@ -42,7 +51,7 @@
       "web/static/",
       "docs/",
       "tests/fixtures/",
-      "cloudflare/client/dist/",
+      "web/dist/",
       "desktop/build/",
       "node_modules/",
       "!lobby/worker/src/worker.js"
@@ -71,7 +80,7 @@
     "exclude": [
       "web/static/",
       "tests/fixtures/",
-      "cloudflare/client/dist/",
+      "web/dist/",
       "desktop/build/",
       "node_modules/",
       "package-lock.json",
@@ -212,7 +221,7 @@
     },
     "check": {
       "description": "Type-check the engine, servers, desktop shell, tools and typed tests.",
-      "command": "deno check --quiet src/app/main.ts src/platform/*.ts src/platform/browser/*.ts src/platform/desktop/*.ts src/core/*.ts src/render/*.ts src/games/quake/*.ts src/app/dev/*.ts tools/dev/*.ts tools/netplay/*.ts server/*.ts gamedata/*.ts lobby/*.ts desktop/main.js cloudflare/client/build.js base/gen/main.js base/gen/qc_main.js base/gen/render.js base/gen/texture_wad.js gamedata/fetch_data.js tools/layer_graph.js tools/worktree_setup.js tests/net_channel_test.ts tests/quic_listen_test.ts tests/desktop_adapter_test.ts"
+      "command": "deno check --quiet src/app/main.ts src/platform/*.ts src/platform/browser/*.ts src/platform/desktop/*.ts src/core/*.ts src/render/*.ts src/games/quake/*.ts src/app/dev/*.ts tools/dev/*.ts tools/netplay/*.ts server/*.ts gamedata/*.ts lobby/*.ts desktop/main.js web/build/build.js base/gen/main.js base/gen/qc_main.js base/gen/render.js base/gen/texture_wad.js gamedata/fetch_data.js tools/layer_graph.js tools/worktree_setup.js tests/net_channel_test.ts tests/quic_listen_test.ts tests/desktop_adapter_test.ts"
     },
     "fmt-check": {
       "description": "Check formatting. Zero diffs.",
@@ -259,17 +268,20 @@
       "command": "sh tools/check_container_image.sh"
     },
     "client-build": {
-      "description": "Build cloudflare/client/dist/. Run wrangler only from inside a Worker's folder. Skipped when its inputs are unchanged.",
-      "command": "deno run --quiet --allow-read=. --allow-write=cloudflare/client/dist --allow-run=git,node cloudflare/client/build.js",
+      "description": "Build web/dist/. Run wrangler only from inside a Worker's folder. Skipped when its inputs are unchanged.",
+      "command": "deno run --quiet --allow-read=. --allow-write=web/dist --allow-run=git,node web/build/build.js",
       "files": [
-        "cloudflare/client/*.js",
-        "cloudflare/client/dist/index.html",
+        "web/build/*.js",
+        "web/dist/index.html",
         "vite.config.ts",
         "desktop/paths.js",
         "gamedata/data_dir.ts",
         "gamedata/data_files.ts",
         "src/**",
-        "web/**",
+        "web/index.html",
+        "web/sw.js",
+        "web/manifest.webmanifest",
+        "web/static/**",
         "base/**",
         "tools/formats/**",
         "package.json",
@@ -277,11 +289,11 @@
         "deno.json",
         "LICENSE"
       ],
-      "output": ["cloudflare/client/dist"]
+      "output": ["web/dist"]
     },
     "client-build-game": {
-      "description": "Build cloudflare/client/dist/ with a game directory: deno task client-build-game <game> ships <data>/icaro/<game>/pak*.pak and plays it by default (GAMEDEV.md). Reads the data folder, so it is never skipped.",
-      "command": "deno run --quiet --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-write=cloudflare/client/dist --allow-run=git,node cloudflare/client/build.js --game"
+      "description": "Build web/dist/ with a game directory: deno task client-build-game <game> ships <data>/icaro/<game>/pak*.pak and plays it by default (GAMEDEV.md). Reads the data folder, so it is never skipped.",
+      "command": "deno run --quiet --allow-read --allow-env=ICARO_DATA,HOME,USERPROFILE --allow-write=web/dist --allow-run=git,node web/build/build.js --game"
     },
     "desktop": {
       "description": "Build the client and open it in Electron.",
