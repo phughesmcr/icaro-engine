@@ -61,7 +61,7 @@ Deno.test("Con_Printf before the console starts formats its arguments", () => {
   }
   assertEqual(lines.length, 1, "lines logged");
   assertEqual(lines[0].length, 1, "arguments to console.log");
-  assertEqual(lines[0][0], "LibreQuake in OPFS\n", "line");
+  assertEqual(lines[0][0], "LibreQuake in OPFS", "line");
 });
 
 Deno.test("loose *.cfg files in the browser's storage load before exec", async () => {

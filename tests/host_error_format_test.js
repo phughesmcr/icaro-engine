@@ -73,7 +73,7 @@ function parseServerMessage(write) {
 function assertHostError(result, text) {
   assertEqual(result.error.message, "Host_Error: " + text, "thrown");
   assertEqual(
-    result.printed.includes("Host_Error: " + text + "\n"),
+    result.printed.includes("Host_Error: " + text),
     true,
     "printed (got " + result.printed + ")",
   );

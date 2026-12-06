@@ -349,6 +349,7 @@ const _quietLogAllowPatterns: readonly RegExp[] = [
   /^NET_Init complete/,
   /^\[Heartbeat\]/,
   /^Host_Error/,
+  /^Failed to start WebTransport listener/,
   /^Room .* (shutting down|exiting)/,
   / is flooding moves; ignoring the excess$/,
 ];
@@ -405,7 +406,8 @@ function _shouldPrintLine(line: string): boolean {
 export function Sys_Printf(fmt: string, ...args: unknown[]): void {
   const line = _formatPrintf(fmt, args);
   if (_shouldPrintLine(line) !== true) return;
-  console.log(line);
+  // console.log adds its own newline, so drop the one the caller ended with
+  console.log(line.endsWith("\n") ? line.slice(0, -1) : line);
 }
 
 export function Sys_Quit(): void {

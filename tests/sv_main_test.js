@@ -202,7 +202,7 @@ Deno.test("SV_DropClient logs the removal with Sys_Printf, as WinQuake's host.c 
     net_state.net_activeconnections = oldConnections;
   }
 
-  assertEqual(logged.join("|"), "Client 100%s removed\n", "system log");
+  assertEqual(logged.join("|"), "Client 100%s removed", "system log");
   assertEqual(printed.length, 0, "nothing in the game console");
 });
 

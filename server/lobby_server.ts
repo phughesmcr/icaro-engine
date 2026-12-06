@@ -5,7 +5,7 @@
 // Usage: see server/README.md ("Run the Lobby Server") for the scoped
 // permission flags, or `deno task lobby` from the repository root.
 
-import { Sys_Printf } from "./sys_server.ts";
+import { Sys_Printf } from "../src/platform/sys.ts";
 import { QUIC_CloseEndpoints, QUIC_OpenEndpoints } from "./quic_listen.ts";
 import { WS_ClientAddress } from "./client_address.ts";
 import {
@@ -46,7 +46,6 @@ import {
   BASE_PORT,
   DEFAULT_MAP,
   MAX_ROOMS,
-  RoomManager_ClampMaxPlayers,
   RoomManager_CleanupIdleRooms,
   RoomManager_CleanupUnhealthyRooms,
   RoomManager_CountRoomsByOwner,
@@ -56,13 +55,16 @@ import {
   RoomManager_HasRoom,
   RoomManager_ListRooms,
   RoomManager_SanitizeGameOptions,
-  RoomManager_SanitizeHostName,
-  RoomManager_SanitizeMapName,
   RoomManager_SetConfig,
   RoomManager_ShutdownAll,
 } from "./room_process_manager.ts";
 import { GD_PAK } from "./game_data.ts";
 import { COM_GameDirIsValid } from "../src/core/common.ts";
+import {
+  Room_ClampMaxPlayers,
+  Room_SanitizeHostName,
+  Room_SanitizeMapName,
+} from "./room_config.ts";
 import type { GameOptions } from "./room_config.ts";
 
 /** A lobby request or reply: its type and payload. */
@@ -296,7 +298,7 @@ export function parseCreateConfig(data: Uint8Array): CreateConfig {
   const config = raw as Record<string, unknown>;
   let map = DEFAULT_MAP;
   if (config.map != null && config.map !== "") {
-    const named = RoomManager_SanitizeMapName(config.map);
+    const named = Room_SanitizeMapName(config.map);
     if (named === null) throw new Error("Invalid map name");
     map = named;
   }
@@ -304,8 +306,8 @@ export function parseCreateConfig(data: Uint8Array): CreateConfig {
     map,
     maxPlayers: config.maxPlayers == null ?
       undefined :
-      RoomManager_ClampMaxPlayers(config.maxPlayers),
-    hostName: RoomManager_SanitizeHostName(config.hostName),
+      Room_ClampMaxPlayers(config.maxPlayers),
+    hostName: Room_SanitizeHostName(config.hostName),
   };
   // Game Options menu rows: whitelisted and clamped; absent when not sent
   const gameOptions = RoomManager_SanitizeGameOptions(config.options);
