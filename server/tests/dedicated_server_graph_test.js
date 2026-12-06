@@ -38,9 +38,12 @@ function chain(seen, file) {
   return out.join(" -> ");
 }
 
-// The game's client half: Quake's GameClient, menus and HUD, and the menu
+// The games' client halves: their GameClients, menus and HUDs, and the menu
 // toolkit and temp entities in games/shared/
 const GAME_CLIENT_FILES = [
+  "src/games/icaro/cl_game.ts",
+  "src/games/icaro/hud.ts",
+  "src/games/icaro/menu.ts",
   "src/games/quake/cl_game.ts",
   "src/games/quake/gl_screen_hud.ts",
   "src/games/quake/menu.ts",
@@ -54,6 +57,7 @@ const GAME_CLIENT_FILES = [
   "src/games/shared/menu_gameoptions.ts",
   "src/games/shared/menu_join.ts",
   "src/games/shared/menu_keys.ts",
+  "src/games/shared/menu_main.ts",
   "src/games/shared/menu_maps.ts",
   "src/games/shared/menu_multiplayer.ts",
   "src/games/shared/menu_options.ts",
@@ -138,6 +142,7 @@ Deno.test("the dedicated server's import graph has no client module", () => {
       "src/core/host_cmd.ts",
       "src/core/server/sv_main.ts",
       "src/core/server/world.ts",
+      "src/games/icaro/game.ts",
       "src/games/quake/game.ts",
     ]
   ) {

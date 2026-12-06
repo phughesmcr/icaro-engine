@@ -92,15 +92,8 @@ export function SCR_ModernHud() {
   return style === HUD_MODERN_CENTERAMMO || style === HUD_MODERN_SIDEAMMO;
 }
 
-// FitzQuake/Ironwail HUD scale, in physical pixels per 320x200 pixel.
-// Deviation: Ironwail defaults it to 1; 0 here keeps the automatic UI scale.
-export const scr_sbarscale = {
-  name: "scr_sbarscale",
-  string: "0",
-  value: 0,
-  archive: true,
-  flags: URL_SAFE,
-};
+// every game's HUD has this one
+export { scr_sbarscale } from "../shared/hud_cvars.ts";
 
 // PICS, loaded by Sbar_Init (sbar.ts)
 

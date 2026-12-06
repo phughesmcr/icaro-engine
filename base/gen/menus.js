@@ -9,6 +9,7 @@
 //   titles       28 high, drawn centred at y = 4 (menu rows start at y = 32)
 //   mainmenu     five rows of 20 at (72, 32); sp_menu and mp_menu three rows;
 //                the cursor menudot1-6 (16x20) is drawn at x = 54
+//   icaro_main   games/icaro/menu.ts's rows, 20 each, drawn one at a time
 //   qplaque      32x144 at (16, 4)
 //   bigbox       72x72 at (160, 48); menuplyr 48x56 inside it at (172, 56)
 //   box_*        the text box's 8x8 corners and edges, 16x8 middles
@@ -343,6 +344,7 @@ export function Menus_Build(glyphs) {
   add("p_load", title(glyphs, "Load Game"));
   add("p_save", title(glyphs, "Save Game"));
   add("p_multi", title(glyphs, "Multiplayer"));
+  add("ttl_rooms", title(glyphs, "Rooms"));
   add("p_option", title(glyphs, "Options"));
   add("ttl_cstm", title(glyphs, "Customize"));
 
@@ -352,6 +354,20 @@ export function Menus_Build(glyphs) {
   );
   add("sp_menu", rows(glyphs, ["New Game", "Load", "Save"]));
   add("mp_menu", rows(glyphs, ["Join Game", "New Game", "Setup"]));
+  // games/icaro's main menu: one row for each of menu.ts's mainRows
+  add(
+    "icaro_main",
+    rows(glyphs, [
+      "Continue",
+      "New Game",
+      "Load",
+      "Save",
+      "Rooms",
+      "Options",
+      "Quit",
+      "Launcher",
+    ]),
+  );
   for (let f = 0; f < 6; f++) add("menudot" + (f + 1), menudot(f));
 
   add("bigbox", Qpic_Make(boxCanvas(72, 72, 0)));

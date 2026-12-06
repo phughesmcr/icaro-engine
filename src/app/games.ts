@@ -6,12 +6,14 @@
 // imports this file, loads no client module.
 
 import type { GameContent, GameModule } from "../core/game_module.ts";
+import { icaroGame } from "../games/icaro/game.ts";
 import { quakeContent } from "../games/quake/content.ts";
 import { quakeGame } from "../games/quake/game.ts";
 
 /** The server half of each game. */
 export const games = {
   quake: quakeGame,
+  icaro: icaroGame,
 } satisfies Record<string, GameModule>;
 
 /**

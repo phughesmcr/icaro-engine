@@ -123,6 +123,8 @@ export function Sbar_Changed() {
 
 export function Sbar_Init() {
   Draw_SetExternals({ Sbar_Changed });
+  // not at import: the other games' HUDs are loaded too (client_games.ts)
+  INPUT_RegisterPort({ sbarGetFootprint: Sbar_GetFootprint });
 
   for (let i = 0; i < 10; i++) {
     sb_nums[0][i] = qc_services.Draw_PicFromWad("num_" + i);
@@ -1356,5 +1358,3 @@ export function Sbar_FinaleOverlay() {
     qc_services.Draw_TransPic((_vid.width - pic.width) / 2, 16, pic);
   }
 }
-
-INPUT_RegisterPort({ sbarGetFootprint: Sbar_GetFootprint });

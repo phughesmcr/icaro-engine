@@ -169,7 +169,7 @@ Deno.test("base: the pak holds the core files", () => {
   }
   assertEqual(
     names.length,
-    want.length + 29 + 6 + 6 + 13 + 2,
+    want.length + 31 + 6 + 6 + 13 + 2,
     "directory size",
   );
   for (const name of BASE_COPIED_FILES) {

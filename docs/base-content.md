@@ -146,7 +146,8 @@ the tests that don't depend on Quake's gameplay, with no LibreQuake or id data
 present.
 
 The base is a floor, not a game: one or two rooms, no monsters, no weapons. It
-targets the Quake game module (`src/games/quake/`), the only one there is, so it
+plays with the Quake game module (`src/games/quake/`), the default, and with
+Icaro's own (`src/games/icaro/`), which has the same QuakeC profile, so it
 uses Quake's file formats, palette and `progs.dat` header CRC, and Quake content
 (LibreQuake, id1, mods) keeps working on the engine unchanged.
 
@@ -263,7 +264,8 @@ so.
   `mr`/`bl`/`bm`/`br`, `help0`–`5`. Icaro's Continue row
   (`icaro/menu/continue.png`) comes from the engine pak
   ([design/intro-design-2026-12.md](design/intro-design-2026-12.md), "The engine
-  pak").
+  pak"). Icaro's game module (`src/games/icaro/menu.ts`) also draws `icaro_main`,
+  its main menu's rows, and `ttl_rooms`.
 - **Screen** (`client/gl_screen.ts`): `gfx/loading.lmp`, `gfx/pause.lmp`, and
   the `net` and `turtle` lumps.
 - **HUD** (`src/games/quake/sbar.ts`, `gfx.wad` lumps): `sbar`, `ibar`,
@@ -274,6 +276,8 @@ so.
   `face1`–`5`, `face_p1`–`p5`, `face_invis`, `face_invul2`, `face_inv2`,
   `face_quad`, `disc`. The `r_*`, `inv*_laser`, `inv*_mjolnir`, `*_prox*` and
   `sb_eshld` lumps load only for `-rogue` or `-hipnotic` and are left out.
+  Icaro's HUD (`src/games/icaro/hud.ts`) uses `num_0`–`9`, `anum_0`–`9`,
+  `face1`–`5` and `face_p1`–`p5`.
 - **Intermission** (`sbar.ts`): `gfx/complete.lmp`, `inter.lmp`, `ranking.lmp`,
   `finale.lmp`.
 - **Menu sounds** (`menu*.ts`): `misc/menu1.wav`, `menu2.wav`, `menu3.wav`.
@@ -548,8 +552,8 @@ on the base, but their numbers would change; that is a separate decision.
 engine, with Quake as the first game module. The base is the first content that
 belongs to the engine: it lets the engine start, be tested and be shown without
 a game's data, and it is the seed of "its own standard, later". It is still
-Quake-shaped, because the Quake module is the only one; a later game module
-would bring its own base, built the same way. `vision.md`'s Content section
+Quake-shaped, because both game modules (`games/quake/` and `games/icaro/`) read
+Quake's formats; one that didn't would bring its own base, built the same way. `vision.md`'s Content section
 would gain a sentence once this is decided.
 
 The intro page (`src/platform/browser/intro.ts`) asks before downloading
