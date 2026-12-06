@@ -54,6 +54,11 @@ assert(
   typeof pageHandlers.pagehide === "function",
   "pagehide handler registered",
 );
+// beforeunload would keep the page out of the back/forward cache
+assert(
+  pageHandlers.beforeunload === undefined,
+  "no beforeunload handler",
+);
 
 // The handshake and pending-accept timers run from the offer and the hello, so
 // a slow CI runner can stall past a short one and drop a joiner a test is

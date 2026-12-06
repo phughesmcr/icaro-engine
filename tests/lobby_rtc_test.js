@@ -4,10 +4,18 @@
 
 import { assert, assertEqual } from "./support/assert.js";
 import {
+  Lobby_FilterIceServers,
+  LOBBY_TIMED_OUT,
+  Lobby_WantsRtcRooms,
+  RTC_DEFAULT_ICE_SERVERS,
+  RTC_LOBBY_LIMITS,
+  RTC_ROOM_CODE_PATTERN,
+  RtcLobby,
+} from "../server/lobby_rtc.ts";
+import {
   Lobby_DecodeFrame,
   Lobby_EncodeFrame,
   LOBBY_ERROR,
-  Lobby_FilterIceServers,
   LOBBY_HEARTBEAT,
   LOBBY_HOST,
   LOBBY_ICE,
@@ -20,14 +28,8 @@ import {
   LOBBY_ROOMS,
   LOBBY_SIGNAL,
   LOBBY_SIGNAL_RELAY,
-  LOBBY_TIMED_OUT,
   LOBBY_VERIFY,
-  Lobby_WantsRtcRooms,
-  RTC_DEFAULT_ICE_SERVERS,
-  RTC_LOBBY_LIMITS,
-  RTC_ROOM_CODE_PATTERN,
-  RtcLobby,
-} from "../server/lobby_rtc.ts";
+} from "../server/lobby_protocol.ts";
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();

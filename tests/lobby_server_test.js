@@ -1,5 +1,6 @@
-// server/lobby_server.ts: request parsing and limits, lobby and proxy
-// sockets, browser rooms and Turnstile.
+// The lobby (server/lobby_requests.ts, lobby_websocket.ts and
+// lobby_protocol.ts): request parsing and limits, lobby and proxy sockets,
+// browser rooms and Turnstile.
 
 import {
   assert,
@@ -9,19 +10,23 @@ import {
 } from "./support/assert.js";
 import {
   checkCreateAllowed,
-  createRateLimiter,
-  encodeFrame,
   handleLobbyRequest,
   LIMITS,
   Lobby_SetTurnstile,
-  MAX_FRAME_PAYLOAD,
   parseCreateConfig,
+  rtcLobby,
+} from "../server/lobby_requests.ts";
+import {
   proxyGameSocket,
   pruneRtcSessions,
   routeLobbyRequest,
-  rtcLobby,
   serveLobbySocket,
-} from "../server/lobby_server.ts";
+} from "../server/lobby_websocket.ts";
+import {
+  createRateLimiter,
+  Lobby_EncodeFrame as encodeFrame,
+  MAX_FRAME_PAYLOAD,
+} from "../server/lobby_protocol.ts";
 import { RTC_LOBBY_LIMITS } from "../server/lobby_rtc.ts";
 import {
   CLOSED as WS_CLOSED,

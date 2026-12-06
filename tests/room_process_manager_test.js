@@ -1,7 +1,7 @@
 // server/room_process_manager.ts: room status lines and the room processes.
 
 import { assert, assertEqual, assertJson } from "./support/assert.js";
-import { parseCreateConfig } from "../server/lobby_server.ts";
+import { parseCreateConfig } from "../server/lobby_requests.ts";
 import { GD_PAK } from "../server/game_data.ts";
 import {
   createLineSplitter,

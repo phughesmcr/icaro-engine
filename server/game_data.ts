@@ -109,3 +109,28 @@ export const GD_BENCH_MAPS = Object.freeze({
     "maps/lq_e0m1.bsp",
   ]),
 });
+
+/**
+ * The directory holding path (a file), or "." when it has none. Either
+ * separator is accepted, so a Windows-style path works too.
+ */
+export function GD_PakDirectory(path: string): string {
+  const cut = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
+  return cut >= 0 ? path.slice(0, cut) : ".";
+}
+
+/**
+ * common.c's basedir for a -pak file: the directory holding it, or that
+ * directory's parent when it is named id1 (as in C, and the rerelease's
+ * rerelease/id1/pak0.pak; LibreQuake's <data>/librequake/id1/pak0.pak gives
+ * <data>/librequake). Game directories (rogue, -game ...) are found in it.
+ * The dedicated server, the lobby's --allow-read list for a room and the
+ * headless host all use this, so they agree on which directories exist.
+ */
+export function GD_GameBaseDirectory(pakPath: string): string {
+  const dir = GD_PakDirectory(pakPath);
+  const name = dir.slice(
+    Math.max(dir.lastIndexOf("/"), dir.lastIndexOf("\\")) + 1,
+  );
+  return name.toLowerCase() === "id1" ? GD_PakDirectory(dir) : dir;
+}
