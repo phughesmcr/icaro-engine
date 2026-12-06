@@ -443,9 +443,8 @@ export function RTC_Init(): number {
   }
 
   if (rtc_initialized === false && typeof window !== "undefined") {
-    // Send a clean disconnect when the page unloads (browser only)
+    // Send a clean disconnect when the page is hidden for good (browser only)
     window.addEventListener("pagehide", _onPageHide);
-    window.addEventListener("beforeunload", _onPageHide);
   }
 
   rtc_initialized = true;
@@ -1388,9 +1387,9 @@ async function _RTC_ConnectAttempt(
     Con_Printf("WebRTC connection established\n");
 
     // Connect handshake: the host assigns a client slot or says why not
-    const replyPromise = new Promise<Uint8Array | null>((resolve) => {
-      conn.replyResolve = resolve;
-    });
+    const { promise: replyPromise, resolve: replyResolve } = Promise
+      .withResolvers<Uint8Array | null>();
+    conn.replyResolve = replyResolve;
     // Created above, and _RTC_WaitOpen saw it open
     conn.reliable!.send(NetChannel_BuildHello(false));
     const payload = await attempt.wait(

@@ -34,7 +34,7 @@ export class NetConnectAttempt<Pipe extends { close(): void }> {
   declare aborted: boolean;
   declare quiet: boolean;
   declare pipes: Set<Pipe>;
-  /** set by abortPromise's executor, which runs inside the constructor */
+  /** rejects abortPromise */
   declare _reject: (error: Error) => void;
   declare abortPromise: Promise<never>;
   declare _timer: ReturnType<typeof setTimeout> | null;
@@ -48,9 +48,9 @@ export class NetConnectAttempt<Pipe extends { close(): void }> {
     this.aborted = false;
     this.quiet = quiet;
     this.pipes = new Set();
-    this.abortPromise = new Promise<never>((_, reject) => {
-      this._reject = reject;
-    });
+    const { promise, reject } = Promise.withResolvers<never>();
+    this.abortPromise = promise;
+    this._reject = reject;
     this.abortPromise.catch(() => {});
     this._timer = setTimeout(() => {
       this._timer = null;

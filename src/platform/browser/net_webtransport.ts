@@ -253,9 +253,8 @@ export function WT_Init(): number {
   }
 
   if (wt_initialized === false && typeof window !== "undefined") {
-    // Send clean disconnect when page unloads (browser only)
+    // Send a clean disconnect when the page is hidden for good (browser only)
     window.addEventListener("pagehide", _onPageHide);
-    window.addEventListener("beforeunload", _onPageHide);
   }
 
   wt_initialized = true;
@@ -427,7 +426,9 @@ export async function WT_QueryRooms(serverUrl: string): Promise<unknown[]> {
         rooms = parsedRooms;
       } catch (e) {
         const parseError = e instanceof Error ? e.message : String(e);
-        throw new Error("Failed to parse room list: " + parseError);
+        throw new Error("Failed to parse room list: " + parseError, {
+          cause: e,
+        });
       }
     }
 
@@ -579,7 +580,9 @@ export async function WT_CreateRoom(
       }
     } catch (e) {
       const parseError = e instanceof Error ? e.message : String(e);
-      throw new Error("Failed to parse room create response: " + parseError);
+      throw new Error("Failed to parse room create response: " + parseError, {
+        cause: e,
+      });
     }
 
     if (
@@ -1245,9 +1248,9 @@ function _WT_StartBackgroundReaders(
 
         // Backpressure: stop reading until the game loop catches up
         if (conn.pendingMessages.length >= WT_MAX_PENDING_MESSAGES) {
-          await new Promise<void>((resolve) => {
-            conn.readResume = resolve;
-          });
+          const { promise, resolve } = Promise.withResolvers<void>();
+          conn.readResume = resolve;
+          await promise;
           continue;
         }
 
