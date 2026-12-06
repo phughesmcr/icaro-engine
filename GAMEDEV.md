@@ -22,7 +22,7 @@ Codex, Cursor and the like) and reads as well for a person. The README's
   owner decides its branches and process.
 - **Say what isn't built yet.** "Not yet" below lists what this guide can't do
   for them. Don't route around the deploy build's safety checks
-  (`cloudflare/client/build.js`) to ship a game it refuses.
+  (`web/build/build.js`) to ship a game it refuses.
 - **Check your work by running it.** The engine has an agent API and
   developer tools ("Run and check it", below). Load the map and look before you
   tell the user something works.
@@ -161,8 +161,8 @@ The lobby, certificates, WebSocket and browser-hosted rooms are in
 - **Desktop**: `deno task desktop` builds the client and opens it in Electron
   (`desktop/`). There's no installer packaging in the repository yet.
 - **Web**: `deno task client-build-game <game>`, then `npx wrangler deploy`
-  from `cloudflare/client/`, to the user's own Cloudflare account
-  ([cloudflare/client/README.md](cloudflare/client/README.md), "A fork's game
+  from `web/worker/`, to the user's own Cloudflare account
+  ([web/worker/README.md](web/worker/README.md), "A fork's game
   directory"). The build ships Icaro's two paks, built from `base/`, and the
   game's `pak0.pak`, `pak1.pak`, ... from `<data>/icaro/<game>/` (loose files
   in that folder don't ship; each pak must be under 25 MiB), and makes the
@@ -173,7 +173,7 @@ The lobby, certificates, WebSocket and browser-hosted rooms are in
   refusal. On that build, the launcher (`?launcher=1`) offers only the game;
   other content needs a link that names its `?base=`. A game in `base/` deploys with plain
   `deno task client-build`. The Workers' `wrangler.jsonc` files
-  (`cloudflare/client/`, `lobby/`, `librequake/`) name this project's domain in
+  (`web/worker/`, `lobby/worker/`, `cloudflare/librequake/`) name this project's domain in
   their routes and settings; change them to the user's before the first
   deploy.
 

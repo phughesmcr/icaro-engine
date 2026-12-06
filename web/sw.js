@@ -24,7 +24,7 @@
 // - Icaro's own two paks: the base, static/icaro/id1/pak0.pak
 //   (docs/base-content.md), and the engine pak, static/icaro/engine.pak
 //   (docs/design/intro-design-2026-12.md), and the paks of a game directory a
-//   fork's build ships (GAME_PAKS, which cloudflare/client/build.js fills in
+//   fork's build ships (GAME_PAKS, which web/build/build.js fills in
 //   for client-build-game; empty otherwise): network first, as code is, in
 //   a cache of their own that a deploy doesn't purge, so ?base=icaro still
 //   starts offline after an update and every game keeps the
@@ -92,11 +92,11 @@ const BASE_PAK = "static/icaro/id1/pak0.pak";
 // and its engine pak (base/gen/engine_pak.js ENGINE_PAK_PATH), kept with it
 const ENGINE_PAK = "static/icaro/engine.pak";
 // A game directory's paks under the scope, as a build for one names them
-// (cloudflare/client/bundle.js Client_ServiceWorker), kept with Icaro's. A pak
+// (web/build/bundle.js Client_ServiceWorker), kept with Icaro's. A pak
 // the build didn't name (the engine's probe for the next one) isn't kept.
 const GAME_PAKS = [];
 
-// A built client (cloudflare/client/build.js) replaces "src/app/main.ts" here with
+// A built client (web/build/build.js) replaces "src/app/main.ts" here with
 // Vite's content-hashed entry and preloaded assets from dist/index.html, and
 // appends a build id to CACHE_NAME so older deploy caches purge on activate.
 const SHELL = [
@@ -115,7 +115,7 @@ const SHELL = [
 ];
 
 // The formats the game plays: the extensions of cd_audio.ts MUSIC_HANDLERS,
-// copied because this classic worker imports nothing (tests/sw_test.js checks
+// copied because this classic worker imports nothing (web/tests/sw_test.js checks
 // that the two agree)
 const MUSIC_EXTENSIONS = [
   "ogg",
@@ -728,7 +728,7 @@ self.addEventListener("message", (event) => {
   event.waitUntil(SW_CacheURLs(data.urls));
 });
 
-// For tests (tests/sw_test.js)
+// For tests (web/tests/sw_test.js)
 self.SW_Route = SW_Route;
 self.SW_CACHE_NAME = CACHE_NAME;
 self.SW_MUSIC_CACHE_NAME = MUSIC_CACHE_NAME;

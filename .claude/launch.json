@@ -24,7 +24,7 @@
     {
       "name": "client-worker",
       "runtimeExecutable": "sh",
-      "runtimeArgs": ["-c", "cd cloudflare/client && npx --yes wrangler@4 dev --port 8788"],
+      "runtimeArgs": ["-c", "cd web/worker && npx --yes wrangler@4 dev --port 8788"],
       "port": 8788
     }
   ]

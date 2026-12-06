@@ -46,7 +46,7 @@ A Worker on a route runs in front of a Worker on a Custom Domain for the same
 hostname (Cloudflare's
 [Custom Domains page](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/),
 "Interaction with Routes"). So `/static/librequake/*` reaches this Worker, and
-every other path still reaches the client Worker (`../client/`), whose static
+every other path still reaches the client Worker (`../../web/worker/`), whose static
 assets never hold `static/librequake/` (`build.js` denies it). The lobby's
 `/mp/lobby*` route (`../../lobby/worker/`) works the same way.
 
@@ -96,7 +96,7 @@ data in `static/` included.
 
 5. Deploy the Worker and its route. The route needs a proxied DNS record for the
    hostname; the client Worker's Custom Domain is one, so deploy the client
-   first (`../client/README.md`).
+   first (`../../web/worker/README.md`).
 
    ```bash
    cd cloudflare/librequake && npx wrangler deploy

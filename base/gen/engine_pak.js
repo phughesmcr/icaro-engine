@@ -12,7 +12,7 @@ import { Png_EncodeStored } from "../../tools/formats/png.js";
  * Where the pak goes, under the data folder and static/: outside any id1/, so
  * no game directory holds it. src/core/pak.ts (COM_ENGINE_PAK_URL) and sw.js
  * repeat it, because neither can import tools/; tests/pak_prefetch_test.js and
- * tests/sw_test.js check that they agree.
+ * web/tests/sw_test.js check that they agree.
  */
 export const ENGINE_PAK_PATH = "icaro/engine.pak";
 

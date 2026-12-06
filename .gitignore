@@ -44,7 +44,7 @@ web/static/ctf
 web/static/music
 # LibreQuake (?base=librequake): a developer's unpacked copy and the release
 # zips. Players download it into browser storage; it is never committed or
-# deployed with the client (cloudflare/client/build.js denies the folder).
+# deployed with the client (web/build/build.js denies the folder).
 web/static/librequake
 # Icaro's own base pak (deno task base-build writes it to the data folder;
 # docs/base-content.md). Built from base/, never committed.
@@ -54,11 +54,11 @@ web/static/icaro
 # that may still hold game data in a root static/ folder
 /static/
 
-# Wrangler local state and secrets (the Workers in cloudflare/)
+# Wrangler local state and secrets (the Workers in web/, lobby/ and cloudflare/)
 .wrangler/
 .dev.vars
-# The client Worker's build output (deno task client-build)
-cloudflare/client/dist/
+# The built client (deno task client-build)
+web/dist/
 # The desktop build's output (deno task desktop)
 desktop/build/
 

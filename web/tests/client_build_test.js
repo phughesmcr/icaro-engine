@@ -1,12 +1,11 @@
-// The client Worker's build (cloudflare/client/: build.js, policy.js,
-// game_ship.js, bundle.js): what the allowlist
-// takes, what the deny check refuses, and that everything the page loads by
+// The client's build (web/build/: build.js, policy.js, game_ship.js,
+// bundle.js): what the allowlist takes, what the deny check refuses, and that everything the page loads by
 // name is on the allowlist, and that no pak is deployed but Icaro's own, built
 // from base/, and a fork's game directory's, checked. Vite itself isn't run
 // here (that needs --allow-run=node); what the build does around it is.
 
-import { assert, assertThrows } from "./support/assert.js";
-import { Client_BaseProducts } from "../cloudflare/client/build.js";
+import { assert, assertThrows } from "../../tests/support/assert.js";
+import { Client_BaseProducts } from "../build/build.js";
 import {
   CLIENT_BUNDLE,
   Client_GamePage,
@@ -22,7 +21,7 @@ import {
   Client_ViteArgs,
   CLIENT_WORKER_ASSETS,
   Client_WorkerAssets,
-} from "../cloudflare/client/bundle.js";
+} from "../build/bundle.js";
 import {
   CLIENT_COMMERCIAL_DIRS,
   Client_CommercialMatches,
@@ -32,7 +31,7 @@ import {
   Client_GamePaks,
   Client_PakEntries,
   Client_ReadGame,
-} from "../cloudflare/client/game_ship.js";
+} from "../build/game_ship.js";
 import {
   Client_Allowed,
   CLIENT_BASE_PAK,
@@ -43,19 +42,19 @@ import {
   CLIENT_FILES,
   CLIENT_PAKS,
   Client_SelectFiles,
-} from "../cloudflare/client/policy.js";
-import { Base_Build, Base_Progs } from "../base/gen/build.js";
-import { EnginePak_Build } from "../base/gen/engine_pak.js";
+} from "../build/policy.js";
+import { Base_Build, Base_Progs } from "../../base/gen/build.js";
+import { EnginePak_Build } from "../../base/gen/engine_pak.js";
 import {
   LauncherArt_Build,
   LauncherArt_Paths,
-} from "../base/gen/launcher_art.js";
-import { Base_ReadSources } from "../base/gen/sources.js";
-import { Pak_Write } from "../tools/formats/pak.js";
-import { COM_RESERVED_GAMEDIRS } from "../src/platform/sys.ts";
-import { URLCFG_MISSION_PACKS } from "../src/platform/browser/url_config.ts";
+} from "../../base/gen/launcher_art.js";
+import { Base_ReadSources } from "../../base/gen/sources.js";
+import { Pak_Write } from "../../tools/formats/pak.js";
+import { COM_RESERVED_GAMEDIRS } from "../../src/platform/sys.ts";
+import { URLCFG_MISSION_PACKS } from "../../src/platform/browser/url_config.ts";
 
-const root = new URL("../", import.meta.url);
+const root = new URL("../../", import.meta.url);
 
 Deno.test("client build: allowlist takes the client and nothing else", () => {
   for (
@@ -76,7 +75,7 @@ Deno.test("client build: allowlist takes the client and nothing else", () => {
     const path of [
       "lobby/lobby_server.ts",
       "server/cert.pem",
-      "tests/client_build_test.js",
+      "web/tests/client_build_test.js",
       "docs/README.md",
       "base/gen/launcher_art.js",
       "lobby/worker/wrangler.jsonc",
@@ -88,6 +87,10 @@ Deno.test("client build: allowlist takes the client and nothing else", () => {
       "index.html",
       "static/icon.svg",
       "web/README.md",
+      "web/build/build.js",
+      "web/dist/index.html",
+      "web/worker/src/worker.js",
+      "web/worker/wrangler.jsonc",
     ]
   ) {
     assert(Client_Allowed(path) === false, `${path} should not be allowed`);
@@ -872,7 +875,7 @@ Deno.test("client build: Vite output allowlist accepts index.html and hashed ass
 Deno.test("client build: source map names repository paths, selected ones only", () => {
   const repo = new URL("file:///home/someone/engine/");
   const mapURL = new URL(
-    "file:///home/someone/engine/cloudflare/client/dist/assets/index-abc.js.map",
+    "file:///home/someone/engine/web/dist/assets/index-abc.js.map",
   );
   const inputs = [
     "src/app/main.ts",
@@ -883,12 +886,12 @@ Deno.test("client build: source map names repository paths, selected ones only",
   const map = {
     version: 3,
     sources: [
-      "../../../../src/games/quake/host.js",
-      "../../../../src/platform/sys.ts",
-      "../../../../src/app/main.ts",
-      "../../../../web/static/vendor/nipplejs-1.0.4/index.mjs",
-      "../../../../node_modules/three/build/three.module.js",
-      "../../../../__vite-browser-external",
+      "../../../src/games/quake/host.js",
+      "../../../src/platform/sys.ts",
+      "../../../src/app/main.ts",
+      "../../../web/static/vendor/nipplejs-1.0.4/index.mjs",
+      "../../../node_modules/three/build/three.module.js",
+      "../../../__vite-browser-external",
     ],
   };
   const out = Client_SourceMap(map, mapURL, repo, inputs);
@@ -899,7 +902,7 @@ Deno.test("client build: source map names repository paths, selected ones only",
   );
   assert(out.version === 3, "fields lost");
   for (
-    const source of ["../../../../server/x.js", "../../../../../other/y.js"]
+    const source of ["../../../server/x.js", "../../../../other/y.js"]
   ) {
     assertThrows(
       () => Client_SourceMap({ sources: [source] }, mapURL, repo, inputs),

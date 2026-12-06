@@ -14,20 +14,24 @@ per file and 20,000 files per version.
 
 ## Files
 
-- `build.js`: fills `dist/` from an allowlist and bundles the engine
+- `../build/build.js`: fills `../dist/` from an allowlist and bundles the engine
   (`deno task client-build`, or `deno task client-build-game <game>` for a
   fork's game directory). It runs the steps; the rules are in three modules
-  that `tests/client_build_test.js` drives:
+  that `web/tests/client_build_test.js` drives:
   - `policy.js`: what may be deployed (the allowlist, the deny check, the
     `dist/` check);
   - `game_ship.js`: whether a fork's game directory may ship, and its paks;
   - `bundle.js`: Vite's inputs and output, source maps, `sw.js`, the page's
     game and `_headers`.
-- `wrangler.jsonc`: the Worker, its assets folder (`dist/`) and the Custom
+- `wrangler.jsonc`: the Worker, its assets folder (`../dist/`) and the Custom
   Domain.
 - `src/worker.js` and `src/nonce.js`: the script that adds a nonce to the page's
   policy. It lives outside `dist/`, so it is never served.
-- `dist/`: build output, gitignored. Never edit it by hand.
+- `../dist/`: build output, gitignored. Never edit it by hand. The desktop app
+  runs it too.
+
+Below, `dist/` is `web/dist/`, and `build.js`, `policy.js`, `game_ship.js` and
+`bundle.js` are in `web/build/`.
 
 ## What gets deployed
 
@@ -40,7 +44,7 @@ is a pak (no game data is copied), sits in a registered-data or music folder
 checks what landed in `dist/` against the same rules. It refuses to run while a
 client file, `base/` or `tools/formats/` has uncommitted changes, so a deploy is
 what `HEAD` holds; `--allow-dirty` overrides that for a test deploy.
-`tests/client_build_test.js` covers the rules and checks that every file `sw.js`
+`web/tests/client_build_test.js` covers the rules and checks that every file `sw.js`
 precaches and `index.html` links is on the allowlist. `web/static/llms.txt` (the
 play surface, for agents on the page) is copied as it is, and the build fails
 without it.
@@ -152,7 +156,7 @@ deno task client-build
 ```
 
 ```bash
-cd cloudflare/client && npx wrangler deploy
+cd web/worker && npx wrangler deploy
 ```
 
 Each deploy uploads only files that changed. Players get the new version on
@@ -164,7 +168,7 @@ its base and its engine pak, and a fork's game directory's when it builds with
 data live in the player's browser storage.
 
 LibreQuake's release zips are too big for static assets (25 MiB a file) and
-aren't deployed here: `../librequake/` serves `/static/librequake/v0.09-beta/`
+aren't deployed here: `../../cloudflare/librequake/` serves `/static/librequake/v0.09-beta/`
 from R2 on a route in front of this Worker (see `docs/librequake-content.md`,
 Hosting). Until it is deployed the intro page's download button reports the
 download isn't available, and only a player's own Quake files (Options, Game

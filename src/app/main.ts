@@ -22,8 +22,8 @@ import { Intro_Gate } from "../platform/browser/intro.ts";
 import { PWA_InitLaunchQueue } from "../platform/browser/pwa_launch.ts";
 import { Pak_OnPrefetched } from "../platform/pak_prefetch.ts";
 
-// Web-only: a page built for a fork's game directory (cloudflare/client/
-// build.js client-build-game) names it in a <meta>; a URL that names no
+// Web-only: a page built for a fork's game directory (web/build/build.js
+// client-build-game) names it in a <meta>; a URL that names no
 // content gets ?base=icaro&game=<game> before anything reads it
 // (URLCfg_DefaultGameSearch), so the launcher, a reload and a shared link all
 // see the game

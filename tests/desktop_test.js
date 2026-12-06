@@ -161,7 +161,7 @@ Deno.test("desktop security: strips dangerous Chromium switches", () => {
 });
 
 Deno.test("desktop CSP allows the same script and frame hosts as the client Worker", async () => {
-  const { Client_Headers } = await import("../cloudflare/client/bundle.js");
+  const { Client_Headers } = await import("../web/build/bundle.js");
   const headers = await Client_Headers("<html></html>");
   const clientCsp = headers.split("\n").find((l) =>
     l.trim().startsWith("Content-Security-Policy:")

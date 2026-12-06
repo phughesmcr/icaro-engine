@@ -57,13 +57,16 @@ with HTTP Range, so large paks load lazily. Pick content with `?base=`
 - `src/`: the engine, in layers: `platform/`, `core/`, `render/`,
   `games/quake/`, `app/` ([docs/architecture-plan.md](docs/architecture-plan.md)).
   `src/app/main.ts` is the page's entry.
-- `web/`: what the site serves as it is, and Vite's root: `index.html`,
-  `sw.js`, `manifest.webmanifest`, and `static/` (icons, vendored libraries).
+- `web/`: the browser client. What the site serves as it is (`index.html`,
+  `sw.js`, `manifest.webmanifest`, and `static/`: icons, vendored libraries),
+  the build (`web/build/`, into `web/dist/`), the Cloudflare Worker that serves
+  it ([web/worker/README.md](web/worker/README.md)) and their tests. It is
+  Vite's root; `vite.config.ts` is at the top of the repository.
 - `server/`: the room server and headless host
   ([server/README.md](server/README.md), which covers the lobby too).
 - `lobby/`: the lobby server, and the lobby for browser-hosted rooms as a
   Cloudflare Worker ([lobby/worker/README.md](lobby/worker/README.md)).
-- `cloudflare/`: the client and LibreQuake Workers.
+- `cloudflare/`: the Worker that serves LibreQuake's downloads.
 - `desktop/`: the Electron app (`deno task desktop`).
 - `base/`: Icaro's own base content and QuakeC, the generators that build it
   (`base/gen/`) and their tests (`base/tests/`).

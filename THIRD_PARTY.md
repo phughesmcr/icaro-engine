@@ -11,7 +11,7 @@ marks what couldn't be checked.
 
 - **Shipped** means a file or code in this repository, so also in the deployed
   client or the room image if their file lists include it
-  ([cloudflare/client/build.js](cloudflare/client/build.js),
+  ([web/build/build.js](web/build/build.js),
   [server/Dockerfile](server/Dockerfile)).
 - **Loaded** means fetched or installed to run the game, a server or a tool, but
   not kept in this repository.
@@ -292,7 +292,7 @@ package.
   in `node_modules`; not shipped in this repository or the web client). Replaces
   the earlier Deno Desktop 2.9.8 / `laufey` 0.7.0 prototype, removing the
   Apache-2.0 (`laufey`) vs GPL-2.0 compatibility blocker. Runs the built client
-  (`cloudflare/client/dist/`) in a sandboxed `BrowserWindow`
+  (`web/dist/`) in a sandboxed `BrowserWindow`
   (`contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`) with
   disk-backed settings/userdata IPC. Licences: Electron
   [MIT](https://github.com/electron/electron/blob/main/LICENSE), Chromium

@@ -120,8 +120,8 @@ export const SERVER = {
  * on the command line: vite.config.ts is not edited for this), then serves it
  * with `vite preview`. The build holds only what Vite bundles, so the files
  * the page loads by URL (static/, the manifest, sw.js) are linked in from the
- * checkout, as the client Worker's build copies them (cloudflare/client/
- * build.js). The temp folder is removed when the returned function is called.
+ * checkout, as the client Worker's build copies them (web/build/build.js).
+ * The temp folder is removed when the returned function is called.
  *
  * For the developer tools' browser backend (tools/dev/browser_backend.js):
  * `root` serves another checkout (a path ending in a separator, without
@@ -162,7 +162,7 @@ export async function startServer(
       "--logLevel",
       "warn",
     ]);
-    // what Vite doesn't build, from web/ (cloudflare/client/build.js copies
+    // what Vite doesn't build, from web/ (web/build/build.js copies
     // the same)
     for (const name of ["static", "manifest.webmanifest", "sw.js"]) {
       symlinkSync(ROOT + "web/" + name, join(outDir, name));
@@ -230,7 +230,7 @@ const BASE_PAK_URL = "/static/" + BASE_PAK_PATH;
 
 /**
  * Builds the client as it is deployed (`deno task client-build`, into
- * cloudflare/client/dist/: Vite's bundle, sw.js with its precache list, and
+ * web/dist/: Vite's bundle, sw.js with its precache list, and
  * Icaro's base pak built from base/) and serves it with `vite preview` from an
  * empty data folder, so only what dist/ holds is served. Uncommitted changes
  * are built too (--allow-dirty), but a new file must be `git add`ed first: the
@@ -248,7 +248,7 @@ export async function startBuiltServer() {
     ROOT + "node_modules/vite/bin/vite.js",
     "preview",
     "--outDir",
-    ROOT + "cloudflare/client/dist",
+    ROOT + "web/dist",
     "--host",
     HOST,
     "--port",

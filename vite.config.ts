@@ -21,7 +21,7 @@ import {
 import { Base_ReadSources } from "./base/gen/sources.js";
 
 const rootDir = fileURLToPath(new URL("./", import.meta.url));
-const distAssetsDir = resolve(rootDir, "cloudflare/client/dist/assets");
+const distAssetsDir = resolve(rootDir, "web/dist/assets");
 const fromRoot = (rel: string) => fileURLToPath(new URL(rel, import.meta.url));
 
 /**
@@ -31,7 +31,7 @@ const fromRoot = (rel: string) => fileURLToPath(new URL(rel, import.meta.url));
  *   `<script>` tags. Source `web/index.html` keeps it as the list of vendored
  *   libraries and their integrity hashes.
  * - During builds, preserves `static/*` and `manifest.webmanifest` `<link>`
- *   hrefs at their canonical paths; `cloudflare/client/build.js` copies those
+ *   hrefs at their canonical paths; `web/build/build.js` copies those
  *   git-tracked allowlisted files directly into `dist/`.
  */
 function icaroHtmlPlugin(): Plugin {
@@ -90,7 +90,7 @@ function icaroHtmlRestorePlugin(): Plugin {
  * links for the engine chunk and its static imports to the built index.html:
  * - the browser fetches them while it fetches the entry chunk, not after
  *   running it;
- * - cloudflare/client/bundle.js reads modulepreload links to fill sw.js's SHELL,
+ * - web/build/bundle.js reads modulepreload links to fill sw.js's SHELL,
  *   so the install step precaches the engine and offline play still works.
  */
 function icaroEnginePreloadPlugin(): Plugin {
@@ -492,7 +492,7 @@ export default defineConfig({
     rolldownOptions: {
       output: {
         // Vite's worker sub-build computes relative sourcemap paths from a
-        // temporary dist/assets/ depth instead of cloudflare/client/dist/assets/.
+        // temporary dist/assets/ depth instead of web/dist/assets/.
         // Rebase real repository files onto distAssetsDir so Client_SourceMap
         // verifies every worker input identically to main chunks.
         sourcemapPathTransform(rel) {
@@ -503,7 +503,9 @@ export default defineConfig({
     },
   },
   build: {
-    outDir: resolve(rootDir, "cloudflare/client/dist"),
+    // Relative to root (web/): the dev server's dependency scan skips the
+    // output folder by this name, which an absolute path wouldn't match.
+    outDir: "dist",
     emptyOutDir: true,
     sourcemap: true,
     assetsInlineLimit: 0,
