@@ -124,7 +124,9 @@ export async function Dev_SessionOps(src, repo, line) {
           "dev: " + module + " exports no function " + JSON.stringify(fn),
         );
       }
-      return JSON.stringify(await mod[fn](...rest)) ?? "null";
+      // a function that returns nothing answers "ok", so null is only ever a
+      // value the function returned
+      return JSON.stringify(await mod[fn](...rest)) ?? JSON.stringify("ok");
     },
     async eval(source, rest) {
       const guard = await engine("app/dev/guard.ts");

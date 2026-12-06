@@ -168,6 +168,17 @@ export interface dev_edict_t {
   client: dev_client_entity_t | null;
 }
 
+/** set's reply: the fields it wrote, read back, and whether the edict is linked */
+export interface dev_edict_written_t {
+  num: number;
+  fields: Record<string, dev_field_t>;
+  server: {
+    linked: boolean;
+    /** the ENTALPHA_* byte */
+    alpha: number;
+  };
+}
+
 const DEFAULT_LIMIT = 100;
 
 function Dev_CheckServer(): void {
@@ -483,12 +494,13 @@ export function find(query?: dev_query_t | null): dev_found_t {
 /**
  * Writes fields of edict num and relinks it, all or none: every name and value
  * is checked before the first write. "alpha" is accepted whether or not the
- * progs has the field, as in a map. Returns the edict with the fields written.
+ * progs has the field, as in a map. Returns the fields written, read back,
+ * and the edict's link and alpha: get has the rest.
  */
 export function set(
   num: number,
   values: Record<string, unknown>,
-): dev_edict_t {
+): dev_edict_written_t {
   Dev_CheckWrite("edicts set");
 
   const ed = Dev_Edict(num);
@@ -521,5 +533,10 @@ export function set(
   }
   SV_LinkEdict(ed, false);
 
-  return get(num, names);
+  const written = get(num, names);
+  return {
+    num,
+    fields: written.fields,
+    server: { linked: written.server.linked, alpha: written.server.alpha },
+  };
 }

@@ -114,6 +114,12 @@ Deno.test("dev edicts: find, read and write on Icaro's base", async () => {
       ["origin"],
       "set returns its writes",
     );
+    assertJson(
+      Object.keys(after),
+      ["num", "fields", "server"],
+      "and nothing of the client's",
+    );
+    assertJson(Object.keys(after.server), ["linked", "alpha"], "set's server");
     assertJson(after.server.linked, true, "still linked");
     assertJson(
       moved(before, await get(trigger.num, BOX)),
