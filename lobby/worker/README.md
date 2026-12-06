@@ -43,9 +43,7 @@ game page there uses by default, through the route in `wrangler.jsonc`. It has
 no `workers.dev` URL, which a zone WAF rule wouldn't cover. For another zone,
 change the route's `pattern` and `zone_name`. The route needs a proxied DNS
 record for the hostname; the client Worker's Custom Domain (`../../web/worker/`) is
-one. While a Cloudflare Tunnel still serves that hostname, the route takes
-`/mp/lobby` from it as soon as it is deployed, and the Deno lobby behind the
-tunnel stops receiving lobby connections.
+one.
 
 ## TURN
 
