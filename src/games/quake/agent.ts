@@ -44,7 +44,21 @@ export {
   Agent_StatusText,
   Agent_UIText,
 } from "./agent_text.ts";
-export { Agent_Map, MAP_DEFAULT_SIZE, MAP_MAX_SIZE } from "./agent_map.ts";
+export { Agent_Map } from "./agent_map.ts";
+export {
+  ATTACK_DEFAULT_TICS,
+  ATTACK_MAX_TICS,
+  GOTO_DEFAULT_TICS,
+  GOTO_MAX_TICS,
+  MAP_DEFAULT_SIZE,
+  MAP_MAX_SIZE,
+  RL_DEFAULT_ENTS,
+  RL_DEFAULT_RAYS,
+  RL_DEFAULT_TICS,
+  RL_MAX_ENTS,
+  RL_MAX_RAYS,
+  RL_MAX_TICS,
+} from "./agent_limits.ts";
 export {
   Agent_EventsSince,
   Agent_Observe,
@@ -61,10 +75,6 @@ export {
   Agent_StartsLoad,
   Agent_TurnTo,
   Agent_Use,
-  ATTACK_DEFAULT_TICS,
-  ATTACK_MAX_TICS,
-  GOTO_DEFAULT_TICS,
-  GOTO_MAX_TICS,
 } from "./agent_nav.ts";
 export {
   Agent_RLObserve,
@@ -72,12 +82,6 @@ export {
   Agent_RLStep,
   type AgentRLOpts,
   RL_CLASSES,
-  RL_DEFAULT_ENTS,
-  RL_DEFAULT_RAYS,
-  RL_DEFAULT_TICS,
-  RL_MAX_ENTS,
-  RL_MAX_RAYS,
-  RL_MAX_TICS,
   RL_REWARD,
   RL_VERSION,
 } from "./agent_rl.ts";

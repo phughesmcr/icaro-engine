@@ -1,6 +1,15 @@
 // Icaro Engine: agent interface, RL tier
 // Web-only, no C counterpart: the numeric observation and action spec.
 
+import {
+  MAP_MAX_SIZE,
+  RL_DEFAULT_ENTS,
+  RL_DEFAULT_RAYS,
+  RL_DEFAULT_TICS,
+  RL_MAX_ENTS,
+  RL_MAX_RAYS,
+  RL_MAX_TICS,
+} from "./agent_limits.ts";
 import { cl, cl_entities, type entity_t } from "../../core/client/client.ts";
 import {
   IT_ARMOR1,
@@ -61,7 +70,6 @@ import {
 import {
   Agent_MapFill,
   map_glyph,
-  MAP_MAX_SIZE,
   MAP_REACHED,
   map_state,
   MONSTER_KINDS,
@@ -72,12 +80,6 @@ import {
 
 /** Layout version of the rl observation and action (Agent_RLSpec). */
 export const RL_VERSION = 1;
-export const RL_DEFAULT_ENTS = 16;
-export const RL_MAX_ENTS = 64;
-export const RL_DEFAULT_RAYS = 32;
-export const RL_MAX_RAYS = 128;
-export const RL_DEFAULT_TICS = 4;
-export const RL_MAX_TICS = 72 * 60;
 const RL_RANGE = 4096; // ray length, units
 const RL_COORD = 16384; // bound on map coordinates
 const RL_ENT_FIELDS = 8;

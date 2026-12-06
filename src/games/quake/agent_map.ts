@@ -1,6 +1,7 @@
 // Icaro Engine: agent interface, map tier
 // Web-only, no C counterpart: the ASCII map over the walk grid.
 
+import { MAP_DEFAULT_SIZE, MAP_MAX_SIZE } from "./agent_limits.ts";
 import { cl, cl_entities } from "../../core/client/client.ts";
 import { YAW } from "./quakedef.ts";
 import { sv } from "../../core/server/server.ts";
@@ -31,8 +32,6 @@ import {
 
 // MAP TIER
 
-export const MAP_DEFAULT_SIZE = 21;
-export const MAP_MAX_SIZE = 41;
 const MAP_CELL = 32; // units per cell: the walk graph's grid
 const MAP_STEP = 18; // STEPSIZE: floor this much off your height is level
 const MAP_LEDGE = 64; // higher floor drawn as '+'; above that the cell is a wall
