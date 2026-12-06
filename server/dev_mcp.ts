@@ -25,15 +25,42 @@ import {
 import type { StdioServerHandle } from "@modelcontextprotocol/server/stdio";
 import type { Readable, Writable } from "node:stream";
 import * as z from "zod";
+import { MAP_MAX_SIZE } from "../src/games/quake/agent_limits.ts";
 import { dev_open, type DevSession } from "../tools/dev/session.ts";
 
 export const SERVER_INFO = { name: "icaro-dev", version: "0.1.0" };
 
 const INSTRUCTIONS =
   "Tools for building Icaro Engine: inspect, drive and verify it in sessions of their own. " +
-  "Call open first; it returns the session id that the other tools take. close ends a session. " +
+  "Call open first; it returns the session id that the other tools take, and the log's mark. close ends a session. " +
+  "Calls run one at a time, in the order they arrive, so a step sent before a read is done by the time the read runs. " +
   "A headless session runs in lockstep: it advances only in map, cmd, step and some dev calls. " +
   "Writes (edicts set, view set and freeze) need a loaded map. See tools/dev/README.md.";
+
+/**
+ * The functions of each src/app/dev/ module, for dev's description:
+ * tests/dev_mcp_test.js checks them against the modules' exports.
+ */
+export const DEV_READS: Record<string, string[]> = {
+  cvars: ["get(name)", "find(pattern)"],
+  commands: ["get(name)", "find(pattern)"],
+  files: ["find(name)", "searchPath()", "maps()"],
+  edicts: ["get(num, fields?)", "find({ classname?, field?, value?, limit? })"],
+  netplay: ["read(next?)"],
+};
+export const DEV_WRITES: Record<string, string[]> = {
+  edicts: ["set(num, { field: value })"],
+  view: [
+    "set({ origin?, angles?, fov? })",
+    "freeze({ time?, seed?, hide? })",
+    "thaw()",
+    "draw()",
+  ],
+};
+
+const dev_list = (table: Record<string, string[]>) =>
+  Object.entries(table).map(([module, fns]) => module + " " + fns.join(", "))
+    .join("; ");
 
 // SESSIONS
 
@@ -127,7 +154,8 @@ export function dev_mcp_server(): McpServer {
     "open",
     {
       description:
-        "Starts a session: an engine in a process of its own, with fresh storage. Returns its id.",
+        "Starts a session: an engine in a process of its own, with fresh storage. " +
+        "Returns { session, mark }: its id, and the log's position after start-up, for log's since.",
       inputSchema: OPEN_ARGS,
       annotations: LOCAL,
     },
@@ -137,7 +165,7 @@ export function dev_mcp_server(): McpServer {
       );
       const id = "s" + next_session++;
       sessions.set(id, session);
-      return id;
+      return { session: id, mark: await session.mark() };
     }),
   );
 
@@ -166,31 +194,64 @@ export function dev_mcp_server(): McpServer {
     ),
   );
 
+  // Agent_Step's action and observation options, by name: an unknown one is
+  // an error rather than a step without it
+  const STEP_ACTION = z.strictObject({
+    buttons: z.union([z.string(), z.array(z.string())]).optional().describe(
+      "Held for the step, comma separated or a list: forward back moveleft " +
+        "moveright left right lookup lookdown jump attack speed up down strafe use",
+    ),
+    yaw: z.number().optional().describe(
+      "Turn by this many degrees first; + turns left",
+    ),
+    pitch: z.number().optional().describe(
+      "Look by this many degrees first; + looks down",
+    ),
+    face: z.number().optional().describe("Face this absolute yaw first"),
+    impulse: z.number().int().min(1).max(255).optional().describe(
+      "1-8 select a weapon (1 axe, 2 shotgun, ...)",
+    ),
+    hold: z.boolean().optional().describe(
+      "Keep the buttons held after the step",
+    ),
+  });
   const STEP_ARGS = z.strictObject({
     session: SESSION,
     tics: z.number().int().min(0).optional().describe(
       "Tics of 1/72 s (default 1)",
     ),
-    action: z.record(z.string(), z.unknown()).optional().describe(
-      'Held while stepping, as Agent_Step takes it: { "buttons": "forward" }',
+    action: STEP_ACTION.optional(),
+    format: z.enum(["text", "json"]).optional().describe(
+      "text (default), or json: the same observation as fields " +
+        "(AgentObservation, src/games/quake/agent_core.ts)",
+    ),
+    ents: z.number().int().min(0).max(64).optional().describe(
+      "Entities to list, nearest first (default 10)",
+    ),
+    map: z.number().int().min(0).max(MAP_MAX_SIZE).optional().describe(
+      "Add an ASCII map this many 32-unit cells across (odd; default 0, none)",
     ),
   });
   server.registerTool(
     "step",
     {
-      description: "Runs lockstep tics and returns the observation.",
+      description: "Runs lockstep tics and returns the observation. " +
+        "An entity's yaw and pitch are the turn that would face it, not its " +
+        "own facing: step with { yaw } to turn to it. " +
+        "Positions are rounded to whole units; edicts get has exact ones.",
       inputSchema: STEP_ARGS,
       annotations: LOCAL,
     },
-    tool(({ session, tics, action }: z.infer<typeof STEP_ARGS>) =>
-      session_of(session).step(tics, action)
-    ),
+    tool((
+      { session, tics, action, format, ents, map }: z.infer<typeof STEP_ARGS>,
+    ) => session_of(session).step(tics, action, { format, ents, map })),
   );
 
   const DEV_ARGS = z.strictObject({
     session: SESSION,
     module: z.string().regex(/^[a-z0-9_]+$/).describe(
-      "cvars, commands, files, edicts or view",
+      [...new Set([...Object.keys(DEV_READS), ...Object.keys(DEV_WRITES)])]
+        .join(", "),
     ),
     fn: z.string().describe("An exported function of the module"),
     args: z.array(z.unknown()).optional().describe("Its arguments, as JSON"),
@@ -199,11 +260,8 @@ export function dev_mcp_server(): McpServer {
     "dev",
     {
       description: "Calls a developer module in the engine. " +
-        "Reads: cvars get(name), find(pattern); commands get(name), find(pattern); " +
-        "files find(name), searchPath(), maps(); edicts get(num, fields?), " +
-        "find({ classname?, field?, value?, limit? }). " +
-        "Writes: edicts set(num, { field: value }); " +
-        "view set({ origin?, angles?, fov? }), freeze({ time?, seed?, hide? }), thaw().",
+        "Reads: " + dev_list(DEV_READS) + ". " +
+        "Writes: " + dev_list(DEV_WRITES) + ".",
       inputSchema: DEV_ARGS,
       annotations: { openWorldHint: false },
     },

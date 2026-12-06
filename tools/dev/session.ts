@@ -37,6 +37,13 @@ export type DevReply =
  */
 export type DevLogEntry = { seq: number; kind: string; text: string };
 
+/** step's observation options, as Agent_Step takes them */
+export type DevStepOpts = {
+  format?: "text" | "json"; // "text" (default) or "json", an object
+  ents?: number; // entities listed (default 10)
+  map?: number; // an ASCII map this many cells across (default 0, none)
+};
+
 /** open's options. A backend refuses one it doesn't know. */
 export type DevOpenOptions = {
   backend?: string; // "headless" (default) or "browser"
@@ -234,10 +241,31 @@ export class DevSession {
 
   /**
    * Runs lockstep tics (1/72 s each) with Agent_Step's action held, and
-   * resolves with the observation text
+   * resolves with the observation: its text, or with format "json" its object
    */
-  step(tics = 1, action: Record<string, unknown> = {}): Promise<string> {
-    return this.request("step", tics, action) as Promise<string>;
+  step(
+    tics?: number,
+    action?: Record<string, unknown>,
+    opts?: DevStepOpts & { format?: "text" },
+  ): Promise<string>;
+  step(
+    tics: number | undefined,
+    action: Record<string, unknown> | undefined,
+    opts: DevStepOpts & { format: "json" },
+  ): Promise<Record<string, unknown>>;
+  step(
+    tics?: number,
+    action?: Record<string, unknown>,
+    opts?: DevStepOpts,
+  ): Promise<string | Record<string, unknown>>;
+  step(
+    tics = 1,
+    action: Record<string, unknown> = {},
+    opts: DevStepOpts = {},
+  ): Promise<string | Record<string, unknown>> {
+    return this.request("step", tics, action, opts) as Promise<
+      string | Record<string, unknown>
+    >;
   }
 
   /** Calls an export of src/app/dev/<module>.ts in the engine */

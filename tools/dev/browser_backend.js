@@ -455,8 +455,9 @@ async function run(op, args, dir) {
       );
     case "step":
       return await page.evaluate(
-        ({ action, tics }) => globalThis.__icaroDev.step(action, tics),
-        { action: args[1] ?? {}, tics: args[0] },
+        ({ action, tics, opts }) =>
+          globalThis.__icaroDev.step(action, tics, opts),
+        { action: args[1] ?? {}, tics: args[0], opts: args[2] ?? {} },
       );
     case "dev":
       return await dev(args);
