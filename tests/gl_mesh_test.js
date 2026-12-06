@@ -16,7 +16,8 @@ const { r_refdef } = await import("../src/core/render.ts");
 const { SCR_Init } = await import("../src/core/client/gl_screen.ts");
 const { r_waterwarp } = await import("../src/render/glquake.ts");
 const { Cvar_FindVar } = await import("../src/core/cvar.ts");
-const gl_model = await import("../src/core/model/gl_model.ts");
+const types_mod = await import("../src/core/model/mod_types.ts");
+const model_mod = await import("../src/core/model/model.ts");
 const { COM_AddPack } = await import("../src/core/pak.ts");
 
 function floatBits(f) {
@@ -307,8 +308,8 @@ function buildMdl(tris, frames, numtrisOverride) {
 
   const bytes = new Uint8Array(size);
   const view = new DataView(bytes.buffer);
-  view.setUint32(0, gl_model.IDPOLYHEADER, true);
-  view.setInt32(4, gl_model.ALIAS_VERSION, true);
+  view.setUint32(0, types_mod.IDPOLYHEADER, true);
+  view.setInt32(4, types_mod.ALIAS_VERSION, true);
   for (let i = 0; i < 3; i++) view.setFloat32(8 + i * 4, 1, true); // scale
   view.setInt32(48, 1, true); // numskins
   view.setInt32(52, 8, true); // skinwidth
@@ -345,13 +346,13 @@ function buildMdl(tris, frames, numtrisOverride) {
 
   for (const f of frames) {
     if (f.group === undefined) {
-      view.setInt32(pos, gl_model.ALIAS_SINGLE, true);
+      view.setInt32(pos, types_mod.ALIAS_SINGLE, true);
       pos += 4;
       writePose(f);
       continue;
     }
 
-    view.setInt32(pos, gl_model.ALIAS_GROUP, true);
+    view.setInt32(pos, types_mod.ALIAS_GROUP, true);
     view.setInt32(pos + 4, f.group.length, true);
     pos += 4 + 12;
     for (let i = 0; i < f.group.length; i++, pos += 4) {
@@ -369,7 +370,7 @@ function loadMdl(bytes) {
     files: [{ name: name, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
   });
-  return gl_model.Mod_Extradata(gl_model.Mod_ForName(name, true));
+  return model_mod.Mod_Extradata(model_mod.Mod_ForName(name, true));
 }
 
 const TRI = [1, 0, 1, 2];
@@ -399,19 +400,19 @@ Deno.test("alias models past GLQuake's triangle and command buffers mesh whole",
 
 Deno.test("alias model triangle and frame counts are bounds checked", () => {
   assertThrows(
-    () => loadMdl(buildMdl([TRI], [POSE], gl_model.MAXALIASTRIS + 1)),
+    () => loadMdl(buildMdl([TRI], [POSE], types_mod.MAXALIASTRIS + 1)),
     /too many triangles/,
     "numtris",
   );
 
-  const poses = new Array(gl_model.MAXALIASFRAMES + 1).fill(POSE);
+  const poses = new Array(types_mod.MAXALIASFRAMES + 1).fill(POSE);
   assertThrows(
     () => loadMdl(buildMdl([TRI], [{ group: poses }])),
     /posenum >= MAXALIASFRAMES/,
     "group frames",
   );
 
-  const singles = new Array(gl_model.MAXALIASFRAMES + 1).fill(POSE);
+  const singles = new Array(types_mod.MAXALIASFRAMES + 1).fill(POSE);
   assertThrows(
     () => loadMdl(buildMdl([TRI], singles)),
     /posenum >= MAXALIASFRAMES/,
@@ -420,7 +421,7 @@ Deno.test("alias model triangle and frame counts are bounds checked", () => {
 
   // exactly MAXALIASFRAMES poses still load
   const hdr = loadMdl(buildMdl([TRI], [{ group: poses.slice(1) }]));
-  assertEqual(hdr.numposes, gl_model.MAXALIASFRAMES, "numposes at the limit");
+  assertEqual(hdr.numposes, types_mod.MAXALIASFRAMES, "numposes at the limit");
 });
 
 Deno.test("alias cull sphere holds every pose, not just the first", () => {
@@ -454,8 +455,8 @@ Deno.test("alias cull sphere holds every pose, not just the first", () => {
 // Limits
 
 Deno.test("alias model limits match QuakeSpasm", () => {
-  assertEqual(gl_model.MAXALIASVERTS, 2400, "MAXALIASVERTS");
-  assertEqual(gl_model.MAXALIASFRAMES, 1024, "MAXALIASFRAMES");
-  assertEqual(gl_model.MAXALIASTRIS, 4096, "MAXALIASTRIS");
-  assertEqual(gl_model.MAX_SURFACE_EXTENTS, 2000, "surface extents");
+  assertEqual(types_mod.MAXALIASVERTS, 2400, "MAXALIASVERTS");
+  assertEqual(types_mod.MAXALIASFRAMES, 1024, "MAXALIASFRAMES");
+  assertEqual(types_mod.MAXALIASTRIS, 4096, "MAXALIASTRIS");
+  assertEqual(types_mod.MAX_SURFACE_EXTENTS, 2000, "surface extents");
 });

@@ -13,7 +13,7 @@ const gl_water = await import("../src/render/gl_water.ts");
 await import("../src/render/gl_rmain.ts");
 const { R_EntAlpha_Apply } = await import("../src/render/gl_entalpha.ts");
 const { r_wateralpha } = await import("../src/render/glquake.ts");
-const gl_model = await import("../src/core/model/gl_model.ts");
+const model_mod = await import("../src/core/model/model.ts");
 const bspfile = await import("../src/core/bspfile.ts");
 const { cl } = await import("../src/core/client/client.ts");
 const { COM_AddPack } = await import("../src/core/pak.ts");
@@ -51,7 +51,7 @@ function loadLiquidMap() {
     files: [{ name: name, filepos: 0, filelen: bytes.length }],
     data: new Uint8Array(bytes).buffer,
   });
-  return gl_model.Mod_ForName(name, true);
+  return model_mod.Mod_ForName(name, true);
 }
 
 /** Runs fn with the map loaded, as the world and as a brush entity's model. */

@@ -8,7 +8,8 @@ const gl_rsurf = await import("../src/render/gl_rsurf.ts");
 const gl_lightmap = await import("../src/render/gl_lightmap.ts");
 const gl_water = await import("../src/render/gl_water.ts");
 await import("../src/render/gl_rmain.ts");
-const gl_model = await import("../src/core/model/gl_model.ts");
+const types_mod = await import("../src/core/model/mod_types.ts");
+const model_mod = await import("../src/core/model/model.ts");
 const gl_rlight = await import("../src/render/gl_rlight.ts");
 const glquake = await import("../src/render/glquake.ts");
 const { cl, cl_dlights } = await import("../src/core/client/client.ts");
@@ -79,7 +80,7 @@ function loadMap(lit, litFirst = false) {
   if (lit !== null && litFirst) addFile(name + ".lit", lit);
   addFile(name + ".bsp", writeMap(false, map));
   if (lit !== null && !litFirst) addFile(name + ".lit", lit);
-  return gl_model.Mod_ForName(name + ".bsp", true);
+  return model_mod.Mod_ForName(name + ".bsp", true);
 }
 
 function assertMono(mod, message) {
@@ -551,16 +552,16 @@ Deno.test("paks of one game directory share a search path; a .lit from a lower d
     );
 
     assertEqual(
-      gl_model.Mod_ForName("maps/__seq_a.bsp", true).litfile,
+      model_mod.Mod_ForName("maps/__seq_a.bsp", true).litfile,
       true,
       ".lit in pak1 for a map in pak0",
     );
     assertMono(
-      gl_model.Mod_ForName("maps/__seq_b.bsp", true),
+      model_mod.Mod_ForName("maps/__seq_b.bsp", true),
       ".lit in a lower directory",
     );
     assertEqual(
-      gl_model.Mod_ForName("maps/__seq_c.bsp", true).litfile,
+      model_mod.Mod_ForName("maps/__seq_c.bsp", true).litfile,
       true,
       ".lit in a higher directory",
     );
@@ -740,7 +741,7 @@ function loadMapWater(map) {
     files: [{ name: name, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
   });
-  return gl_model.Mod_ForName(name, true);
+  return model_mod.Mod_ForName(name, true);
 }
 
 Deno.test("a liquid face with samples and no TEX_SPECIAL is lit water", () => {
@@ -749,14 +750,14 @@ Deno.test("a liquid face with samples and no TEX_SPECIAL is lit water", () => {
 
   const water = mod.surfaces[0];
   assertEqual(
-    water.flags & gl_model.SURF_DRAWTURB,
-    gl_model.SURF_DRAWTURB,
+    water.flags & types_mod.SURF_DRAWTURB,
+    types_mod.SURF_DRAWTURB,
     "turb",
   );
-  assertEqual(water.flags & gl_model.SURF_DRAWTILED, 0, "not tiled");
+  assertEqual(water.flags & types_mod.SURF_DRAWTILED, 0, "not tiled");
   assertEqual(
-    water.flags & gl_model.SURF_DRAWWATER,
-    gl_model.SURF_DRAWWATER,
+    water.flags & types_mod.SURF_DRAWWATER,
+    types_mod.SURF_DRAWWATER,
     "water flag",
   );
   assertEqual(water.extents[0], 80, "real s extent");
@@ -767,15 +768,15 @@ Deno.test("a liquid face with samples and no TEX_SPECIAL is lit water", () => {
 
   const slime = mod.surfaces[1];
   assertEqual(
-    slime.flags & gl_model.SURF_DRAWTILED,
-    gl_model.SURF_DRAWTILED,
+    slime.flags & types_mod.SURF_DRAWTILED,
+    types_mod.SURF_DRAWTILED,
     "TEX_SPECIAL is tiled",
   );
   assertEqual(slime.extents[0], 16384, "tiled s extent");
   assertEqual(slime.texturemins[1], -8192, "tiled t texturemin");
   assertEqual(
-    slime.flags & gl_model.SURF_DRAWSLIME,
-    gl_model.SURF_DRAWSLIME,
+    slime.flags & types_mod.SURF_DRAWSLIME,
+    types_mod.SURF_DRAWSLIME,
     "slime flag",
   );
   assertEqual(gl_water.R_IsLitTurb(slime), false, "TEX_SPECIAL is not lit");

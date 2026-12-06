@@ -154,7 +154,7 @@ Deno.test("gl_texturemode ignores a bad filter name and the old 0/1 values", () 
 Deno.test("gl_texturemode re-filters a loaded alias model skin", async () => {
   await import("../src/core/pak.ts");
   await import("../src/core/common.ts");
-  const gl_model = await import("../src/core/model/gl_model.ts");
+  const model_mod = await import("../src/core/model/model.ts");
   const oldRegistry = glquake._allGameTextures.slice();
   const oldMin = gl_texfilter.gl_filter_min;
   const oldMax = gl_texfilter.gl_filter_max;
@@ -163,7 +163,7 @@ Deno.test("gl_texturemode re-filters a loaded alias model skin", async () => {
   try {
     glquake._allGameTextures.length = 0;
     await TD_MountBase();
-    const player = gl_model.Mod_ForName("progs/player.mdl", true);
+    const player = model_mod.Mod_ForName("progs/player.mdl", true);
     const skin = [...player._threeTextures].find((t) =>
       t.name === "progs/player.mdl_0"
     );

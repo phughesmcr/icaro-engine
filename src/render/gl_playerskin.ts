@@ -7,7 +7,7 @@ import * as THREE from "three";
 import { gl_max_size, gl_playermip } from "./glquake.ts";
 import type { QuakeTexture, RenderAliasHeader } from "./glquake.ts";
 import { mod_alias } from "../core/model/mod_types.ts";
-import { Mod_EnhancedAliasHeader } from "../core/model/gl_model.ts";
+import { Mod_EnhancedAliasHeader } from "../core/model/mod_alias.ts";
 import { d_8to24table } from "../platform/vid_state.ts";
 import { r_bound } from "../core/r_bind.ts";
 

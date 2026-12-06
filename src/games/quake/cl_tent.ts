@@ -44,8 +44,8 @@ import {
 import { S_PrecacheSound, S_StartSound } from "../../core/client/snd_dma.ts";
 import { cl_particles } from "../../core/client/cl_frame.ts";
 import { cl_state } from "../../core/client/cl_state.ts";
-import { Mod_ForName } from "../../core/model/gl_model.ts";
-import type { model_t } from "../../core/model/gl_model.ts";
+import { Mod_ForName } from "../../core/model/model.ts";
+import type { model_t } from "../../core/model/mod_types.ts";
 import type { sfx_t } from "../../core/client/sound.ts";
 import type { TempEntities } from "../../core/game_module.ts";
 

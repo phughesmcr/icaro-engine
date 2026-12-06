@@ -64,7 +64,7 @@ export const BLOCK_WIDTH = 128;
 export const BLOCK_HEIGHT = 128;
 // Deliberate deviation, from QuakeSpasm r_brush.c: GLQuake had a fixed 64
 // blocks and Sys_Error'd "AllocBlock: full" past them, which maps with many
-// large surfaces hit now that extents go to 2000 (gl_model.ts). AllocBlock
+// large surfaces hit now that extents go to 2000 (mod_types.ts). AllocBlock
 // adds blocks on demand up to MAX_SANITY_LIGHTMAPS. MAX_LIGHTMAPS is only how
 // many blocks are allocated at start-up, so id-sized maps allocate none.
 export const MAX_LIGHTMAPS = 64;
@@ -107,7 +107,7 @@ export function R_LightmapByte(t: number, overbright: boolean): number {
 
 // Deliberate deviation: GLQuake's 18*18 only fits 256-unit extents (WinQuake's
 // limit), not GLQuake's own 512, and writes past it were dropped. Size it for
-// one whole lightmap block as QuakeSpasm does: 2000-unit extents (gl_model.ts
+// one whole lightmap block as QuakeSpasm does: 2000-unit extents (mod_types.ts
 // MAX_SURFACE_EXTENTS) give at most 126x126 luxels. Only the dynamic lights
 // are summed here. GL_BuildLightmaps makes
 // it three times bigger (r, g, b a luxel) the first time a map has a .lit.

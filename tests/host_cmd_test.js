@@ -20,7 +20,7 @@ const { game_client_state } = await import("../src/core/game_client.ts");
 const pr_edict = await import("../src/core/progs/pr_edict.ts");
 const progs = await import("../src/core/progs/progs.ts");
 const sv_main = await import("../src/core/server/sv_main.ts");
-const gl_model = await import("../src/core/model/gl_model.ts");
+const model_mod = await import("../src/core/model/model.ts");
 const server = await import("../src/core/server/server.ts");
 const client = await import("../src/core/client/client.ts");
 const q = await import("../src/games/quake/quakedef.ts");
@@ -118,7 +118,7 @@ Deno.test("god, notarget and give follow Ironwail on the base's start", async ()
     server.svs.clients = [new server.client_t()];
     output(() => {
       pr_edict.PR_Init(quakeGame.progs);
-      gl_model.Mod_Init();
+      model_mod.Mod_Init();
       sv_main.SV_Init();
       cmd.Cmd_ExecuteString("map start", cmd.src_command);
     });
@@ -345,7 +345,7 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
     server.svs.clients = [new server.client_t()];
     output(() => {
       pr_edict.PR_Init(quakeGame.progs);
-      gl_model.Mod_Init();
+      model_mod.Mod_Init();
       sv_main.SV_Init();
       cmd.Cmd_ExecuteString("map start.bsp", cmd.src_command);
     });
@@ -446,7 +446,7 @@ Deno.test("a level change asks for the loading plaque while still signed on (sv_
     server.svs.clients = [new server.client_t()];
     output(() => {
       pr_edict.PR_Init(quakeGame.progs);
-      gl_model.Mod_Init();
+      model_mod.Mod_Init();
       sv_main.SV_Init();
       cmd.Cmd_ExecuteString("map start", cmd.src_command);
     });

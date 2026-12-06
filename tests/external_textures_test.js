@@ -9,7 +9,9 @@ import { assertEqual } from "./support/assert.js";
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../src/render/gl_rsurf.ts");
 
-const gl_model = await import("../src/core/model/gl_model.ts");
+const types_mod = await import("../src/core/model/mod_types.ts");
+
+const model_mod = await import("../src/core/model/model.ts");
 const upload = await import("../src/render/gl_model_upload.ts");
 const { Image_FindExternal } = await import("../src/core/image.ts");
 const { COM_AddPack } = await import("../src/core/pak.ts");
@@ -93,7 +95,7 @@ function loadMap(base, map) {
   const oldFullbright = vid.fullbright;
   try {
     vid.fullbright = 224; // VID_SetPalette's value; tests never run it
-    return gl_model.Mod_ForName(name, true);
+    return model_mod.Mod_ForName(name, true);
   } finally {
     vid.fullbright = oldFullbright;
   }
@@ -206,7 +208,7 @@ Deno.test("an external image drops the 8-bit fullbrights", async () => {
     vid.fullbright = 0;
     const bytes = writeMap(false, map);
     addFiles([["maps/" + base + ".bsp", bytes]]);
-    mod = gl_model.Mod_ForName("maps/" + base + ".bsp", true);
+    mod = model_mod.Mod_ForName("maps/" + base + ".bsp", true);
   } finally {
     vid.fullbright = oldFullbright;
   }
@@ -301,8 +303,8 @@ function buildMdl(skin) {
   const size = 84 + 4 + 64 + numverts * 12 + 16 + 4 + 24 + numverts * 4;
   const bytes = new Uint8Array(size);
   const view = new DataView(bytes.buffer);
-  view.setUint32(0, gl_model.IDPOLYHEADER, true);
-  view.setInt32(4, gl_model.ALIAS_VERSION, true);
+  view.setUint32(0, types_mod.IDPOLYHEADER, true);
+  view.setInt32(4, types_mod.ALIAS_VERSION, true);
   for (let i = 0; i < 3; i++) view.setFloat32(8 + i * 4, 1, true); // scale
   view.setInt32(48, 1, true); // numskins
   view.setInt32(52, 8, true); // skinwidth
@@ -323,7 +325,7 @@ function buildMdl(skin) {
   view.setInt32(pos, 1, true); // facesfront
   for (let j = 0; j < 3; j++) view.setInt32(pos + 4 + j * 4, j, true);
   pos += 16;
-  view.setInt32(pos, gl_model.ALIAS_SINGLE, true);
+  view.setInt32(pos, types_mod.ALIAS_SINGLE, true);
   pos += 4 + 24;
   bytes[pos + 4] = 4;
   bytes[pos + 9] = 4;
@@ -335,7 +337,7 @@ function loadMdl(name, skin) {
   const oldFullbright = vid.fullbright;
   try {
     vid.fullbright = 224;
-    return gl_model.Mod_Extradata(gl_model.Mod_ForName(name, true));
+    return model_mod.Mod_Extradata(model_mod.Mod_ForName(name, true));
   } finally {
     vid.fullbright = oldFullbright;
   }

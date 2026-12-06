@@ -21,7 +21,7 @@ const { r_avertexnormal_dots } = await import("../src/render/anorm_dots.ts");
 const { VectorSubtract, Length } = await import("../src/core/mathlib.ts");
 const gl_rlight = await import("../src/render/gl_rlight.ts");
 const THREE = await import("three");
-const gl_model = await import("../src/core/model/gl_model.ts");
+const types_mod = await import("../src/core/model/mod_types.ts");
 const { r_origin, vpn, vright, vup } = await import("../src/core/render.ts");
 const { Con_SetPrintFunctions } = await import("../src/core/common.ts");
 
@@ -639,7 +639,7 @@ Deno.test("SPR_VP_PARALLEL uses the view axes", () => {
   withView([0.6, 0, -0.8], [0, -1, 0], [0.8, 0, 0.6], [0, 0, 0], () => {
     assertEqual(
       gl_rmain.R_SpriteAxes(
-        gl_model.SPR_VP_PARALLEL,
+        types_mod.SPR_VP_PARALLEL,
         entity([0, 0, 0], [0, 0, 0]),
         up,
         right,
@@ -657,7 +657,7 @@ Deno.test("SPR_VP_PARALLEL_UPRIGHT keeps up vertical and right in the view plane
   withView([0.8, 0, -0.6], [0, -1, 0], [0.6, 0, 0.8], [0, 0, 0], () => {
     assertEqual(
       gl_rmain.R_SpriteAxes(
-        gl_model.SPR_VP_PARALLEL_UPRIGHT,
+        types_mod.SPR_VP_PARALLEL_UPRIGHT,
         entity([0, 0, 0], [0, 0, 0]),
         up,
         right,
@@ -673,7 +673,7 @@ Deno.test("SPR_VP_PARALLEL_UPRIGHT keeps up vertical and right in the view plane
   withView([0, 0, -1], [0, -1, 0], [1, 0, 0], [0, 0, 0], () => {
     assertEqual(
       gl_rmain.R_SpriteAxes(
-        gl_model.SPR_VP_PARALLEL_UPRIGHT,
+        types_mod.SPR_VP_PARALLEL_UPRIGHT,
         entity([0, 0, 0], [0, 0, 0]),
         up,
         right,
@@ -689,7 +689,7 @@ Deno.test("SPR_FACING_UPRIGHT faces the viewer, whatever the view direction", ()
   withView([1, 0, 0], [0, -1, 0], [0, 0, 1], [0, 0, 0], () => {
     assertEqual(
       gl_rmain.R_SpriteAxes(
-        gl_model.SPR_FACING_UPRIGHT,
+        types_mod.SPR_FACING_UPRIGHT,
         entity([0, 100, 50], [0, 0, 0]),
         up,
         right,
@@ -704,7 +704,7 @@ Deno.test("SPR_FACING_UPRIGHT faces the viewer, whatever the view direction", ()
     // directly above the viewer: not drawn
     assertEqual(
       gl_rmain.R_SpriteAxes(
-        gl_model.SPR_FACING_UPRIGHT,
+        types_mod.SPR_FACING_UPRIGHT,
         entity([0, 0, 100], [0, 0, 0]),
         up,
         right,
@@ -720,7 +720,7 @@ Deno.test("SPR_ORIENTED takes its axes from the entity angles", () => {
     // yaw 90: forward +y, right +x
     assertEqual(
       gl_rmain.R_SpriteAxes(
-        gl_model.SPR_ORIENTED,
+        types_mod.SPR_ORIENTED,
         entity([0, 0, 0], [0, 90, 0]),
         up,
         right,
@@ -737,7 +737,7 @@ Deno.test("SPR_VP_PARALLEL_ORIENTED rotates the view axes by the roll", () => {
   withView([1, 0, 0], [0, -1, 0], [0, 0, 1], [0, 0, 0], () => {
     assertEqual(
       gl_rmain.R_SpriteAxes(
-        gl_model.SPR_VP_PARALLEL_ORIENTED,
+        types_mod.SPR_VP_PARALLEL_ORIENTED,
         entity([0, 0, 0], [0, 0, 90]),
         up,
         right,

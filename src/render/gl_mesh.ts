@@ -12,6 +12,8 @@ import type {
 import {
   aliashdr_t,
   MAXALIASTRIS,
+  MF_HOLEY,
+  MOD_NOLERP,
   POSEVERT_MISSING,
 } from "../core/model/mod_types.ts";
 import type {
@@ -52,11 +54,7 @@ import {
   r_nolerp_list,
   r_refdef,
 } from "../core/render.ts";
-import {
-  MF_HOLEY,
-  MOD_NOLERP,
-  Mod_SetExtraFlags,
-} from "../core/model/gl_model.ts";
+import { Mod_SetExtraFlags } from "../core/model/mod_alias.ts";
 import { r_bound } from "../core/r_bind.ts";
 // ALIAS MODEL DISPLAY LIST GENERATION
 
@@ -961,7 +959,7 @@ const _aliasShadeVec = new Float32Array(3);
  * tan( fov / 2 ), so the gun keeps its shape instead of being stretched. The
  * cvar sets how much of that correction to apply. Ironwail defaults it to 1;
  * this port defaults to 0, GLQuake's unscaled gun. Ironwail registers it in
- * SCR_Init; here gl_model.ts Mod_Init does.
+ * SCR_Init; here model.ts Mod_Init does.
  */
 export { cl_gun_fovscale };
 

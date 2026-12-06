@@ -7,7 +7,7 @@ import { assertEqual } from "./support/assert.js";
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../src/render/gl_rsurf.ts");
 
-const gl_model = await import("../src/core/model/gl_model.ts");
+const model_mod = await import("../src/core/model/model.ts");
 await import("../src/core/client/client.ts");
 const { COM_AddPack } = await import("../src/core/pak.ts");
 const { writeMap, smallMap } = await import(
@@ -50,7 +50,7 @@ function loadBytes(bytes, lit = null) {
   const name = "maps/__bspx_" + (mapSerial++);
   addFile(name + ".bsp", bytes);
   if (lit !== null) addFile(name + ".lit", lit);
-  return gl_model.Mod_ForName(name + ".bsp", true);
+  return model_mod.Mod_ForName(name + ".bsp", true);
 }
 
 function mapWith(bspx, opts = {}) {

@@ -1228,7 +1228,7 @@ const RANGE_GAP = 256 * 1024;
 // .lit coloured lighting and .ent
 // entity files, fetched with their map by COM_EnsureFile; skybox .tga faces,
 // fetched by Sky_LoadSkyBox;
-// .md5mesh and .md5anim, fetched with their .mdl by gl_model.ts
+// .md5mesh and .md5anim, fetched with their .mdl by mod_alias.ts
 // Mod_LoadMD5Replacement) or never (editor and KEX assets; archive/ is the
 // source and tools tree, about 97 MB, in the re-release ctf pak)
 const DEFERRED_EXTENSIONS = [

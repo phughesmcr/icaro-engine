@@ -12,7 +12,9 @@ const { GD_MAPS } = await import("../gamedata/game_data.ts");
 const { TD_Mount } = await import("./support/test_data.js");
 const { COM_InitArgv } = await import("../src/core/common.ts");
 const { Memory_Init } = await import("../src/core/zone.ts");
-const { Mod_Init, Mod_ForName } = await import("../src/core/model/gl_model.ts");
+const { Mod_Init, Mod_ForName } = await import(
+  "../src/core/model/model.ts"
+);
 const { cls, ca_dedicated } = await import("../src/core/client/client.ts");
 
 const MAP = GD_MAPS.level;

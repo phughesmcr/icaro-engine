@@ -15,7 +15,8 @@ const client = await import("../src/core/client/client.ts");
 const zone = await import("../src/core/zone.ts");
 await import("../src/core/client/view.ts");
 const sv_phys = await import("../src/core/server/sv_phys.ts");
-const gl_model = await import("../src/core/model/gl_model.ts");
+const types_mod = await import("../src/core/model/mod_types.ts");
+const shared_mod = await import("../src/core/model/mod_shared.ts");
 const host = await import("../src/core/host.ts");
 const host_cmd = await import("../src/core/host_cmd.ts");
 const { quakeGame } = await import("../src/games/quake/game.ts");
@@ -121,7 +122,7 @@ Deno.test("the view* commands step a viewthing through its model frames", () => 
     server.sv.num_edicts = 2;
     const frames = ["stand1", "stand2", "run1"].map((name) => ({ name: name }));
     client.cl.model_precache[3] = {
-      type: gl_model.mod_alias,
+      type: types_mod.mod_alias,
       numframes: 3,
       cache: { data: { frames: frames } },
     };
@@ -159,9 +160,9 @@ Deno.test("the view* commands step a viewthing through its model frames", () => 
     assertEqual(thing.v.frame, 1, "frame unchanged on failure");
 
     // viewmodel: swaps the viewthing's precache slot and resets its frame
-    const mdl = gl_model.Mod_FindName("progs/viewtest.mdl");
+    const mdl = shared_mod.Mod_FindName("progs/viewtest.mdl");
     mdl.needload = false;
-    mdl.type = gl_model.mod_alias;
+    mdl.type = types_mod.mod_alias;
     mdl.numframes = 2;
     mdl.cache.data = { frames: [{ name: "pose1" }, { name: "pose2" }] };
     cmd.Cmd_ExecuteString("viewmodel progs/viewtest.mdl");

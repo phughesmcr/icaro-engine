@@ -26,19 +26,17 @@ import {
   type mleaf_t,
   type model_t,
   type msurface_t,
-  SURF_DRAWTILED,
-  SURF_DRAWTURB,
-  type texture_t,
-} from "../core/model/mod_types.ts";
-import {
   r_lavaalpha,
   r_slimealpha,
   r_telealpha,
   SURF_DRAWLAVA,
   SURF_DRAWSLIME,
   SURF_DRAWTELE,
+  SURF_DRAWTILED,
+  SURF_DRAWTURB,
   SURF_DRAWWATER,
-} from "../core/model/gl_model.ts";
+  type texture_t,
+} from "../core/model/mod_types.ts";
 import { COM_Parse } from "../core/common.ts";
 import { r_state } from "./r_state.ts";
 import { r_bound } from "../core/r_bind.ts";

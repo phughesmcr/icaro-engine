@@ -11,7 +11,7 @@ const gl_surf_anim = await import("../src/render/gl_surf_anim.ts");
 
 await import("../src/render/gl_rmain.ts");
 const mod_types = await import("../src/core/model/mod_types.ts");
-const gl_model = await import("../src/core/model/gl_model.ts");
+const model_mod = await import("../src/core/model/model.ts");
 const gl_rlight = await import("../src/render/gl_rlight.ts");
 const glquake = await import("../src/render/glquake.ts");
 const bspfile = await import("../src/core/bspfile.ts");
@@ -24,12 +24,12 @@ TR_BindClient();
 
 Deno.test("a missing model with crash set is a Host_Error, not a Sys_Error", () => {
   assertThrows(
-    () => gl_model.Mod_ForName("progs/__no_such_model.mdl", true),
+    () => model_mod.Mod_ForName("progs/__no_such_model.mdl", true),
     /^Host_Error: Mod_LoadModel: progs\/__no_such_model\.mdl not found/,
     "crash true",
   );
   assertEqual(
-    gl_model.Mod_ForName("progs/__no_such_model_2.mdl", false),
+    model_mod.Mod_ForName("progs/__no_such_model_2.mdl", false),
     null,
     "crash false",
   );
@@ -131,7 +131,7 @@ Deno.test("a texture that is not 16 aligned loads with a warning", async () => {
       data: bytes.buffer,
     });
     printed.length = 0;
-    const mod = gl_model.Mod_ForName(name, true);
+    const mod = model_mod.Mod_ForName(name, true);
     return { mod: mod, text: printed.join("") };
   };
   Con_SetPrintFunctions((msg) => printed.push(msg), () => {});

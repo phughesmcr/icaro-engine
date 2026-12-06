@@ -25,7 +25,7 @@ const progs = await import("../src/core/progs/progs.ts");
 const sv_main = await import("../src/core/server/sv_main.ts");
 await import("../src/core/server/sv_phys.ts");
 const sv_user = await import("../src/core/server/sv_user.ts");
-const gl_model = await import("../src/core/model/gl_model.ts");
+const model_mod = await import("../src/core/model/model.ts");
 const server = await import("../src/core/server/server.ts");
 const client = await import("../src/core/client/client.ts");
 const net = await import("../src/core/net/net.ts");
@@ -90,7 +90,7 @@ async function setupOnce() {
 
   printed.length = 0;
   pr_edict.PR_Init(quakeGame.progs);
-  gl_model.Mod_Init();
+  model_mod.Mod_Init();
   sv_main.SV_Init();
   cmd.Cmd_ExecuteString("map start", cmd.src_command);
   assertEqual(server.sv.active, true, "map start ran");

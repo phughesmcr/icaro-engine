@@ -7,7 +7,9 @@ import { assertEqual, assertThrows } from "./support/assert.js";
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../src/render/gl_rsurf.ts");
 
-const gl_model = await import("../src/core/model/gl_model.ts");
+const types_mod = await import("../src/core/model/mod_types.ts");
+
+const model_mod = await import("../src/core/model/model.ts");
 const bspfile = await import("../src/core/bspfile.ts");
 const { writeMap, smallMap } = await import(
   "../tools/formats/synthetic_bsp.js"
@@ -27,7 +29,7 @@ function loadBsp(bytes) {
     files: [{ name: name, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
   });
-  return gl_model.Mod_ForName(name, true);
+  return model_mod.Mod_ForName(name, true);
 }
 
 // Indexes of a loaded model's objects, for comparing two loads
@@ -152,8 +154,8 @@ Deno.test("the same map loads identically from BSP29, 2PSB and BSP2", () => {
   // and the BSP2 load has the values the map describes
   assertEqual(b.numsurfaces, 2, "faces");
   assertEqual(
-    b.surfaces[1].flags & gl_model.SURF_PLANEBACK,
-    gl_model.SURF_PLANEBACK,
+    b.surfaces[1].flags & types_mod.SURF_PLANEBACK,
+    types_mod.SURF_PLANEBACK,
     "side 1",
   );
   assertEqual(b.surfaces[1].styles[0], 5, "styles");
@@ -162,8 +164,8 @@ Deno.test("the same map loads identically from BSP29, 2PSB and BSP2", () => {
   assertEqual(b.leafs[2].ambient_sound_level[3], 7, "ambient level");
   assertEqual(b.leafs[2].firstmarksurface[0], b.surfaces[1], "marksurface");
   assertEqual(
-    b.surfaces[1].flags & gl_model.SURF_UNDERWATER,
-    gl_model.SURF_UNDERWATER,
+    b.surfaces[1].flags & types_mod.SURF_UNDERWATER,
+    types_mod.SURF_UNDERWATER,
     "underwater from the water leaf",
   );
   assertEqual(b.nodes[0].children[0], b.nodes[1], "node child");

@@ -51,7 +51,7 @@ import { key_state } from "../../core/key_state.ts";
 import { com_args_state } from "../../core/com_args_state.ts";
 import { qc_services } from "./qc_services.ts";
 import type { ClientPic } from "../../core/game_module.ts";
-import type { model_t } from "../../core/model/gl_model.ts";
+import type { model_t } from "../../core/model/mod_types.ts";
 import {
   _vid,
   fragsort,
