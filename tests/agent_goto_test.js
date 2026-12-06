@@ -161,6 +161,32 @@ Deno.test({
 });
 
 Deno.test({
+  name: "agent: an impulse in the first step after a map is not dropped",
+  ...ENGINE_TEST,
+  fn: async () => {
+    await start(1, false, GRUNT_MAP);
+    // CL_SendMove drops a level's first two moves; the impulse waits them out
+    const first = await Agent_Step({ impulse: 1 }, 18, {
+      ents: 0,
+      format: "json",
+    });
+    assert(first.player.weapon === "axe", "weapon " + first.player.weapon);
+
+    // no tic for it to go out in: said, and sent with the next step
+    const none = await Agent_Step({ impulse: 2 }, 0, {
+      ents: 0,
+      format: "json",
+    });
+    assert(
+      none.events.some((e) => e.startsWith("impulse 2: not sent yet")),
+      "events: " + none.events.join(" | "),
+    );
+    const next = await Agent_Step({}, 2, { ents: 0, format: "json" });
+    assert(next.player.weapon === "shotgun", "weapon " + next.player.weapon);
+  },
+});
+
+Deno.test({
   name:
     "agent goto: a closed secret door is blocked and says to shoot it; after it, goto arrives",
   ...ENGINE_TEST,
