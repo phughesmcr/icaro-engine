@@ -128,7 +128,8 @@ addition, below Quit.
 
 ## Full or lite
 
-Both are pinned in `LQ_RELEASES`, v0.09-beta:
+Both are pinned in `LQ_RELEASES` (`src/platform/librequake_release.ts`),
+v0.09-beta:
 
 | Release    | Zip                      | Unpacked | Contents                                                     |
 | ---------- | ------------------------ | -------- | ------------------------------------------------------------ |
@@ -189,7 +190,7 @@ Chromium browser on 2026-11-26). The client Worker's static assets can't hold
 the zips either (25 MiB a file).
 
 The download URL is one constant, `LQ_DOWNLOAD_BASE` in
-`src/platform/browser/librequake.js`, relative to the page:
+`src/platform/librequake_release.ts`, relative to the page:
 `static/librequake/v0.09-beta/`, then `full.zip` or `lite.zip`. The game's own
 origin serves that path from an R2 bucket through the Worker in
 `cloudflare/librequake/` (its README gives the bucket, upload and deploy steps).

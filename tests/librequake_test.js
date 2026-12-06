@@ -1,5 +1,6 @@
-// src/librequake.ts: the LibreQuake download (resume, hash check) and its
-// unpacking with zip.js into the browser's store. The store is an in-memory
+// src/platform/browser/librequake.ts: the LibreQuake download (resume, hash
+// check) and src/platform/librequake_release.ts's unpacking with zip.js into
+// the browser's store. The store is an in-memory
 // stand-in for userdata.ts's OPFS and IndexedDB stores, and the zips are
 // built here with zip.js's own writer.
 
@@ -7,20 +8,22 @@ import { assert } from "./support/assert.js";
 import * as zip from "@zip.js/zip.js";
 import {
   LQ_Download,
-  LQ_EntryPath,
   LQ_Error,
-  LQ_Extract,
   LQ_Install,
   LQ_Installed,
   LQ_PART_BYTES,
   LQ_Parts,
-  LQ_RELEASES,
   LQ_Sha256,
 } from "../src/platform/browser/librequake.ts";
 import {
+  LQ_EntryPath,
+  LQ_Extract,
+  LQ_RELEASES,
+  UD_LQ_PREFIX,
+} from "../src/platform/librequake_release.ts";
+import {
   UD_LQ_MANIFEST,
   UD_LQ_PARTS,
-  UD_LQ_PREFIX,
 } from "../src/platform/browser/userdata.ts";
 
 // The store interface of src/userdata.ts (list, get, put, remove)

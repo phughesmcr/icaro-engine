@@ -26,7 +26,8 @@ import {
   Intro_Want,
 } from "../src/platform/browser/intro.ts";
 import { RTCLOBBY_ROOM_CODE } from "../src/platform/browser/net_rtclobby.ts";
-import { LQ_Error, LQ_RELEASES } from "../src/platform/browser/librequake.ts";
+import { LQ_Error } from "../src/platform/browser/librequake.ts";
+import { LQ_RELEASES } from "../src/platform/librequake_release.ts";
 import {
   UD_CHOICE_KEY,
   UD_LQ_MANIFEST,

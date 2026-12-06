@@ -11,9 +11,10 @@
 // it asks.
 //
 // The data is LibreQuake (docs/librequake-content.md), the full release
-// pinned in src/librequake.ts: its id1 paks and loose maps, unpacked into
-// <data>/librequake/id1/ by `deno task fetch-data`, where <data> is the game
-// data folder outside the repository (data_dir.ts: $ICARO_DATA, else ~/.quake).
+// pinned in src/platform/librequake_release.ts: its id1 paks and loose
+// maps, unpacked into <data>/librequake/id1/ by `deno task fetch-data`,
+// where <data> is the game data folder outside the repository (data_dir.ts:
+// $ICARO_DATA, else ~/.quake).
 // Running anything here needs --allow-env=ICARO_DATA,HOME,USERPROFILE.
 
 import { DataDir_Get } from "./data_dir.ts";

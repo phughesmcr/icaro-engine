@@ -39,6 +39,7 @@ import {
 import { key_menu } from "../input_port.ts";
 import { COM_GameDirIsValid } from "../sys.ts";
 import { CDAudio_SetStoredTracks, MUSIC_HANDLERS } from "./cd_audio.ts";
+import { UD_LQ_PREFIX } from "../librequake_release.ts";
 
 const COM_AddVirtualFile = (name: string, data: Uint8Array) =>
   storage_port.comAddVirtualFile(name, data);
@@ -66,8 +67,6 @@ const IDB_STORE = "files";
 // demo's "demos/<name>.dem"
 const DEMO_PREFIX = "demos/";
 
-/** Store keys of LibreQuake's files: the URLs ?base=librequake fetches. */
-export const UD_LQ_PREFIX = "static/librequake/id1/";
 /**
  * Store key of LibreQuake's manifest, written last by src/librequake.ts: its
  * files are mounted only when it is there.

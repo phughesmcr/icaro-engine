@@ -3,9 +3,8 @@
 // walks every static and dynamic (string-literal import()) edge
 // tools/layer_graph.js reads, from server/game_server.ts. The host reaches the
 // client only through the ClientHost port (src/core/client_host.ts), which
-// game_server.ts leaves unset. The lobby server and
-// src/platform/browser/librequake.ts (the fetch-data graph) import no three
-// module either.
+// game_server.ts leaves unset. The lobby server and gamedata/fetch_data.js
+// (the fetch-data graph) import no three module either.
 
 import { parse } from "@babel/parser";
 import { analyse } from "../../tools/layer_graph.js";
@@ -149,7 +148,7 @@ Deno.test("the lobby server and the fetch-data graph import no three module", ()
   for (
     const entry of [
       "lobby/lobby_server.ts",
-      "src/platform/browser/librequake.ts",
+      "gamedata/fetch_data.js",
     ]
   ) {
     const seen = reachable(result.edges, entry);

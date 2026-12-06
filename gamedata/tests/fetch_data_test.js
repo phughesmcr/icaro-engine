@@ -5,7 +5,7 @@
 import { assert } from "../../tests/support/assert.js";
 import * as zip from "@zip.js/zip.js";
 import { FD_MARKER, FetchData_Run } from "../fetch_data.js";
-import { LQ_RELEASES } from "../../src/platform/browser/librequake.ts";
+import { LQ_RELEASES } from "../../src/platform/librequake_release.ts";
 
 async function sha256(bytes) {
   const d = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));

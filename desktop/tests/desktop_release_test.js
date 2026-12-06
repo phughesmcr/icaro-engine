@@ -7,13 +7,15 @@ import * as zip from "@zip.js/zip.js";
 import { Desktop_Handler, Desktop_ReleaseURL } from "../files.js";
 import { Desktop_StartHost } from "../host.js";
 import {
-  LQ_DOWNLOAD_BASE,
   LQ_Error,
   LQ_Install,
   LQ_Installed,
-  LQ_RELEASES,
 } from "../../src/platform/browser/librequake.ts";
-import { UD_LQ_PREFIX } from "../../src/platform/browser/userdata.ts";
+import {
+  LQ_DOWNLOAD_BASE,
+  LQ_RELEASES,
+  UD_LQ_PREFIX,
+} from "../../src/platform/librequake_release.ts";
 import { FD_RELEASE_URL } from "../../gamedata/fetch_data.js";
 
 const HOST = "127.0.0.1:41337";

@@ -38,12 +38,15 @@ import {
   type StorageStore,
 } from "../storage_port.ts";
 import {
+  type LQ_Release,
+  LQ_RELEASES,
+  UD_LQ_PREFIX,
+} from "../librequake_release.ts";
+import {
   LQ_Error,
   LQ_Install,
   LQ_Installed,
   type LQ_InstallOpts,
-  type LQ_Release,
-  LQ_RELEASES,
 } from "./librequake.ts";
 import { URLCfg_Game, URLCfg_Launcher } from "./url_config.ts";
 import {
@@ -51,7 +54,6 @@ import {
   UD_ErrorField,
   UD_Import,
   UD_LaunchURL,
-  UD_LQ_PREFIX,
   UD_MOD_NAME_RULE,
   UD_ModName,
   UD_OpenStore,
