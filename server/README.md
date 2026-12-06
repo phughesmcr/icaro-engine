@@ -600,7 +600,8 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
 - `lobby_rtc.ts` — The lobby side of rooms hosted in browsers: room table,
   joins, WebRTC signal relay and their limits. Pure, so `../cloudflare/lobby/`
   runs it too
-- `session_slots.ts` — Per-IP and total connection caps for the lobby
+- `session_slots.ts` — Per-IP and total connection caps for the lobby and the
+  game drivers
 - `room_config.ts` — Room-config checks (max players, map and host names, game
   options), shared by the room manager and `lobby_rtc.ts`
 - `room_process_manager.ts` — Spawns, monitors, and cleans up isolated
@@ -609,6 +610,9 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
   and protocol from `../src/`
 - `net_webtransport_server.ts` — Deno WebTransport server network driver
 - `net_websocket_server.ts` — Deno WebSocket server network driver (`-wsport`)
+- `net_server_accept.ts` — The accept path both game drivers share: handshake
+  and per-IP session limits, handing sockets to the engine, CheckNewConnections
+  and QGetMessage
 - `client_address.ts` — Client address behind a proxy (`CF-Connecting-IP`, the
   lobby proxy's `?ip=`): from loopback peers, or from any peer with
   `-trustproxy`

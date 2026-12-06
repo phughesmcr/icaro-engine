@@ -5,7 +5,7 @@ import { Sys_Printf } from "../src/platform/sys.ts";
 import { QUIC_CloseEndpoints, QUIC_OpenEndpoints } from "./quic_listen.ts";
 import {
   NET_MAXMESSAGE,
-  net_message,
+  type QSocket,
   WT_MAX_FRAME_PAYLOAD,
   WT_PACKET_HEADER_BYTES,
 } from "../src/platform/net_framing.ts";
@@ -21,6 +21,11 @@ import {
   NetChannel_ValidateClientHello,
   type PendingPacket,
 } from "../src/platform/net_channel.ts";
+import {
+  ServerAccept,
+  type SocketAllocator,
+  type SocketFreer,
+} from "./net_server_accept.ts";
 
 // Server configuration
 let serverPort = 4433;
@@ -91,42 +96,6 @@ interface ClientConnection {
   releaseSession: (() => void) | null;
 }
 
-// Socket structure compatible with Quake's qsocket_t
-export interface QSocket {
-  next: QSocket | null;
-  connecttime: number;
-  lastMessageTime: number;
-  lastSendTime: number;
-  disconnected: boolean;
-  canSend: boolean;
-  sendNext: boolean;
-  driver: number;
-  landriver: number;
-  socket: number;
-  driverdata: ClientConnection | null;
-  ackSequence: number;
-  sendSequence: number;
-  unreliableSendSequence: number;
-  sendMessageLength: number;
-  sendMessage: Uint8Array;
-  receiveSequence: number;
-  unreliableReceiveSequence: number;
-  receiveMessageLength: number;
-  receiveMessage: Uint8Array;
-  addr: unknown;
-  address: string;
-  // Largest unreliable payload in one datagram, 0 if unknown (src/net.ts)
-  maxdatagram: number;
-}
-
-// Active sockets (fallback allocator only)
-let activeSockets: QSocket | null = null;
-let freeSockets: QSocket | null = null;
-let numSockets = 0;
-
-// Sockets handed out for sessions that SV_CheckForNewClients has not accepted
-const pendingConnections: QSocket[] = [];
-
 // Every connection that has finished the handshake and is not fully closed
 const liveConnections = new Set<ClientConnection>();
 
@@ -141,17 +110,12 @@ let net_driverlevel = 0;
 
 // Session limits (NET-2). A session is counted from QUIC accept until its
 // transport closes; "handshaking" covers the time before a slot is assigned.
-let maxHandshakingSessions = 16;
-let maxSessionsPerIp = 8;
 // Timeouts can be shortened through WT_SetConfig (tests do).
 let WT_HANDSHAKE_TIMEOUT_MS = 10000;
-// A socket waiting in pendingConnections longer than this is closed.
+// A socket handed out (accept.pending) longer than this is closed.
 let WT_PENDING_ACCEPT_TIMEOUT_MS = 30000;
 // Bounded wait for the final reliable frames (disconnect reason) on close.
 let WT_CLOSE_FLUSH_MS = 1000;
-
-let handshakingSessions = 0;
-const sessionsByIp = new Map<string, number>();
 
 // Inbound queue. Readers pause (QUIC flow control then throttles the peer)
 // instead of disconnecting when the game loop falls behind, for example
@@ -191,7 +155,7 @@ function _buildSequencedPacket(
   dataLength: number,
   forceHeader = false,
 ): Uint8Array {
-  const conn = sock.driverdata;
+  const conn = accept.conn(sock);
   if (conn === null) {
     return new NetChannel_Sequencer().buildPacket(
       sock,
@@ -227,21 +191,17 @@ function _disableOutboundDatagrams(
   );
 }
 
-// Callback for socket allocation (injected from game_server.ts)
-// This allows using the shared socket pool from net_main.ts. The allocator
-// receives the number of sockets still waiting in pendingConnections so that
-// it can count them against svs.maxclients (NET-1).
-let _NET_NewQSocket: ((pendingConnections?: number) => QSocket | null) | null =
-  null;
-let _NET_FreeQSocket: ((sock: QSocket) => void) | null = null;
+// Session limits, the socket allocator (NET_NewQSocket, injected by
+// game_server.ts) and the sockets handed out but not yet accepted
+// (net_server_accept.ts, shared with the WebSocket driver)
+const accept = new ServerAccept<ClientConnection>(
+  (conn) => _closeConnection(conn),
+  (conn) => _resumeAfterShift(conn),
+);
 
-/**
- * Set the socket allocator callback
- */
-export function WT_SetSocketAllocator(
-  allocator: ((pendingConnections?: number) => QSocket | null) | null,
-): void {
-  _NET_NewQSocket = allocator;
+/** Set the socket allocator. */
+export function WT_SetSocketAllocator(allocator: SocketAllocator | null): void {
+  accept.allocator = allocator;
 }
 
 /**
@@ -249,16 +209,12 @@ export function WT_SetSocketAllocator(
  * adds them to its own count (game_server.ts).
  */
 export function WT_GetPendingConnectionCount(): number {
-  return pendingConnections.length;
+  return accept.pending.length;
 }
 
-/**
- * Set the socket freer callback
- */
-export function WT_SetSocketFreer(
-  freer: ((sock: QSocket) => void) | null,
-): void {
-  _NET_FreeQSocket = freer;
+/** Set the socket freer. */
+export function WT_SetSocketFreer(freer: SocketFreer | null): void {
+  accept.freer = freer;
 }
 
 /**
@@ -393,57 +349,6 @@ async function _acceptConnections(
   }
 }
 
-interface SessionSlot {
-  ip: string;
-  handshaking: boolean;
-  released: boolean;
-}
-
-function _reserveSession(ip: string, address: string): SessionSlot | null {
-  if (handshakingSessions >= maxHandshakingSessions) {
-    Sys_Printf(
-      "Rejecting %s: %d sessions already handshaking\n",
-      address,
-      handshakingSessions,
-    );
-    return null;
-  }
-
-  const perIp = sessionsByIp.get(ip) ?? 0;
-  if (perIp >= maxSessionsPerIp) {
-    Sys_Printf(
-      "Rejecting %s: %d sessions already open from %s\n",
-      address,
-      perIp,
-      ip,
-    );
-    return null;
-  }
-
-  handshakingSessions++;
-  sessionsByIp.set(ip, perIp + 1);
-  return { ip, handshaking: true, released: false };
-}
-
-function _endHandshake(slot: SessionSlot): void {
-  if (slot.handshaking) {
-    slot.handshaking = false;
-    handshakingSessions--;
-  }
-}
-
-function _releaseSession(slot: SessionSlot): void {
-  _endHandshake(slot);
-  if (slot.released) return;
-  slot.released = true;
-  const perIp = (sessionsByIp.get(slot.ip) ?? 1) - 1;
-  if (perIp <= 0) {
-    sessionsByIp.delete(slot.ip);
-  } else {
-    sessionsByIp.set(slot.ip, perIp);
-  }
-}
-
 interface Deadline {
   promise: Promise<never>;
   cancel(): void;
@@ -485,7 +390,7 @@ async function _handleIncomingSession(
   ip: string,
   abortRaw: () => void,
 ): Promise<void> {
-  const slot = _reserveSession(ip, address);
+  const slot = accept.reserve(ip, address);
   if (slot === null) {
     abortRaw();
     return;
@@ -513,15 +418,15 @@ async function _handleIncomingSession(
     const session = wt;
     // Released whenever the transport ends, however that happens.
     session.closed.then(
-      () => _releaseSession(slot),
-      () => _releaseSession(slot),
+      () => slot.release(),
+      () => slot.release(),
     );
     await _handleWebTransportSession(
       session,
       address,
       ip,
       deadline,
-      () => _releaseSession(slot),
+      () => slot.release(),
     );
   } catch (error) {
     Sys_Printf(
@@ -535,11 +440,11 @@ async function _handleIncomingSession(
       } catch { /* ignore */ }
     } else {
       abortRaw();
-      _releaseSession(slot);
+      slot.release();
     }
   } finally {
     deadline.cancel();
-    _endHandshake(slot);
+    slot.endHandshake();
   }
 }
 
@@ -659,7 +564,7 @@ async function _handleWebTransportSession(
   // Create a socket for this game connection. The allocator counts sockets
   // still waiting to be accepted, so it never hands out more sockets than
   // there are free client slots (NET-1).
-  const sock = _newQSocket();
+  const sock = accept.newSocket(net_driverlevel);
   if (!sock) {
     Sys_Printf("No free client slots for %s\n", address);
     _rejectConnection(conn, "Server is full");
@@ -680,22 +585,7 @@ async function _handleWebTransportSession(
 
   _queueReliableFrame(conn, NetChannel_BuildAcceptReply(true));
 
-  pendingConnections.push(sock);
-  conn.pendingAcceptTimer = setTimeout(() => {
-    conn.pendingAcceptTimer = null;
-    const idx = pendingConnections.indexOf(sock);
-    if (idx === -1 || sock.driverdata !== conn) return;
-    Sys_Printf("Connection %s was never accepted, closing\n", address);
-    pendingConnections.splice(idx, 1);
-    sock.driverdata = null;
-    conn.sock = null;
-    if (_NET_FreeQSocket !== null) {
-      _NET_FreeQSocket(sock);
-    } else {
-      WT_FreeQSocket(sock);
-    }
-    _closeConnection(conn);
-  }, WT_PENDING_ACCEPT_TIMEOUT_MS);
+  accept.handOut(sock, conn, WT_PENDING_ACCEPT_TIMEOUT_MS);
 
   _startBackgroundReaders(conn);
 }
@@ -965,72 +855,6 @@ async function _readExact(
 }
 
 /**
- * Create a new socket
- * Uses the injected allocator from net_main.ts if available (preferred)
- * Otherwise falls back to internal allocation
- */
-function _newQSocket(): QSocket | null {
-  // If we have an external allocator (from net_main.ts), use it
-  if (_NET_NewQSocket !== null) {
-    const sock = _NET_NewQSocket(pendingConnections.length);
-    if (sock !== null) {
-      sock.driver = net_driverlevel;
-    }
-    return sock;
-  }
-
-  // Fallback to internal allocation (for standalone testing)
-  if (!freeSockets) {
-    // Allocate more sockets if needed
-    if (numSockets >= 32) return null; // Max sockets
-
-    const sock: QSocket = {
-      next: activeSockets,
-      connecttime: 0,
-      lastMessageTime: 0,
-      lastSendTime: 0,
-      disconnected: false,
-      canSend: true,
-      sendNext: false,
-      driver: net_driverlevel,
-      landriver: 0,
-      socket: 0,
-      driverdata: null,
-      ackSequence: 0,
-      sendSequence: 0,
-      unreliableSendSequence: 0,
-      sendMessageLength: 0,
-      // Only the loopback driver uses these (see qsocket_t in src/net.ts)
-      sendMessage: new Uint8Array(0),
-      receiveSequence: 0,
-      unreliableReceiveSequence: 0,
-      receiveMessageLength: 0,
-      receiveMessage: new Uint8Array(0),
-      addr: null,
-      address: "",
-      maxdatagram: 0,
-    };
-    activeSockets = sock;
-
-    numSockets++;
-    return sock;
-  }
-
-  const sock = freeSockets;
-  freeSockets = sock.next;
-
-  // Reset socket state
-  sock.next = activeSockets;
-  activeSockets = sock;
-  sock.disconnected = false;
-  sock.canSend = true;
-  sock.driverdata = null;
-  sock.maxdatagram = 0;
-
-  return sock;
-}
-
-/**
  * The transport closed or errored.
  *
  * Per original Quake design (net_main.c):
@@ -1039,7 +863,7 @@ function _newQSocket(): QSocket | null {
  * - Just set conn.connected = false, which makes WT_QGetMessage return -1
  * - This triggers SV_DropClient -> NET_Close -> WT_Close + NET_FreeQSocket
  *
- * Exception: sockets still in pendingConnections were never assigned to a client,
+ * Exception: sockets still in accept.pending were never assigned to a client,
  * so we must clean them up directly (including setting disconnected and freeing).
  *
  * The handler belongs to one connection. Socket objects are pooled and reused
@@ -1082,20 +906,16 @@ function _handleConnectionDeath(sock: QSocket, conn: ClientConnection): void {
   } catch { /* ignore */ }
 
   // Check if socket is still in pending queue (never assigned to a client)
-  const pendingIdx = pendingConnections.indexOf(sock);
+  const pendingIdx = accept.pending.indexOf(sock);
   if (pendingIdx !== -1) {
     // Socket never made it to a client slot - clean up directly
-    pendingConnections.splice(pendingIdx, 1);
+    accept.pending.splice(pendingIdx, 1);
     _clearPendingAcceptTimer(conn);
     sock.driverdata = null;
     conn.sock = null;
 
-    // Free the socket back to the pool (only for pending sockets)
-    if (_NET_FreeQSocket !== null) {
-      _NET_FreeQSocket(sock);
-    } else {
-      WT_FreeQSocket(sock);
-    }
+    // Free the socket back to the engine (only for pending sockets)
+    accept.free(sock);
     _finishClose(conn);
   }
   // For sockets already assigned to clients:
@@ -1190,30 +1010,6 @@ function _finishClose(conn: ClientConnection): void {
 }
 
 /**
- * Free a socket
- */
-export function WT_FreeQSocket(sock: QSocket): void {
-  // Remove from active list
-  if (sock === activeSockets) {
-    activeSockets = sock.next;
-  } else {
-    let s = activeSockets;
-    while (s) {
-      if (s.next === sock) {
-        s.next = sock.next;
-        break;
-      }
-      s = s.next;
-    }
-  }
-
-  // Add to free list
-  sock.next = freeSockets;
-  freeSockets = sock;
-  sock.disconnected = true;
-}
-
-/**
  * Search for hosts (server doesn't search)
  */
 export function WT_SearchForHosts(_xmit: boolean): void {
@@ -1228,93 +1024,14 @@ export function WT_Connect(_host: string): null {
   return null;
 }
 
-/**
- * Check for new incoming connections
- */
+/** The next accepted session's socket, or null. */
 export function WT_CheckNewConnections(): QSocket | null {
-  // Filter out any disconnected sockets first
-  while (pendingConnections.length > 0) {
-    const sock = pendingConnections.shift()!;
-    const conn = sock.driverdata;
-    if (sock.disconnected) {
-      // Socket was already freed
-      continue;
-    }
-    if (conn === null || !conn.connected) {
-      // Connection died before we could process it: free the socket here
-      Sys_Printf("Skipped disconnected socket in pending queue\n");
-      sock.driverdata = null;
-      if (conn !== null) {
-        conn.sock = null;
-        _closeConnection(conn);
-      }
-      if (_NET_FreeQSocket !== null) {
-        _NET_FreeQSocket(sock);
-      } else {
-        WT_FreeQSocket(sock);
-      }
-      continue;
-    }
-    _clearPendingAcceptTimer(conn);
-    return sock;
-  }
-  return null;
+  return accept.checkNewConnections();
 }
 
-/**
- * Get a message from a socket
- */
+/** Get a message: 0 = none, 1 = reliable, 2 = unreliable, -1 = dead. */
 export function WT_QGetMessage(sock: QSocket): number {
-  const conn = sock.driverdata;
-  if (conn === null) return -1;
-
-  const seq = NetChannel_EnsureSequencer(conn);
-  if (!conn.connected && seq.pendingCount === 0) {
-    return -1;
-  }
-
-  for (;;) {
-    const next = seq.nextPacket(sock, false, _resumeAfterShift, conn);
-    if (next === null) break;
-
-    if (next.payload.length > net_message.maxsize) {
-      if (!next.reliable) {
-        // Unreliable: drop it, the next update supersedes it.
-        if (!conn.oversizedInboundLogged) {
-          conn.oversizedInboundLogged = true;
-          Sys_Printf(
-            "Dropping oversized message (%d bytes) from %s\n",
-            next.payload.length,
-            conn.address,
-          );
-        }
-        continue;
-      }
-      // Reliable: the stream cannot be resynchronised; drop the client.
-      Sys_Printf(
-        "Oversized reliable message (%d bytes) from %s, disconnecting\n",
-        next.payload.length,
-        conn.address,
-      );
-      conn.connected = false;
-      seq.clear();
-      return -1;
-    }
-
-    // Copy to net_message
-    net_message.data.set(next.payload, 0);
-    net_message.cursize = next.payload.length;
-
-    sock.lastMessageTime = performance.now() / 1000;
-
-    return next.reliable ? 1 : 2;
-  }
-
-  if (conn.connected) {
-    return 0;
-  }
-
-  return -1;
+  return accept.getMessage(sock);
 }
 
 function _updatePendingWriteCounts(conn: ClientConnection): void {
@@ -1480,7 +1197,7 @@ export function WT_QSendMessage(
   sock: QSocket,
   data: { data: Uint8Array; cursize: number },
 ): number {
-  const conn = sock.driverdata;
+  const conn = accept.conn(sock);
   if (!conn || !conn.connected || !conn.reliableWriter) {
     return -1;
   }
@@ -1557,7 +1274,7 @@ export function WT_SendUnreliableMessage(
   sock: QSocket,
   data: { data: Uint8Array; cursize: number },
 ): number {
-  const conn = sock.driverdata;
+  const conn = accept.conn(sock);
   if (!conn || !conn.connected) return -1;
 
   if (!_datagramLaneUsable(conn)) {
@@ -1596,7 +1313,7 @@ export function WT_SendUnreliableMessage(
  * Check if we can send a reliable message
  */
 export function WT_CanSendMessage(sock: QSocket): boolean {
-  const conn = sock.driverdata;
+  const conn = accept.conn(sock);
   return conn !== null &&
     conn.connected &&
     conn.reliableWriter !== null &&
@@ -1607,7 +1324,7 @@ export function WT_CanSendMessage(sock: QSocket): boolean {
  * Check if we can send an unreliable message
  */
 export function WT_CanSendUnreliableMessage(sock: QSocket): boolean {
-  const conn = sock.driverdata;
+  const conn = accept.conn(sock);
   if (conn === null || conn.connected === false) {
     return false;
   }
@@ -1631,14 +1348,14 @@ export function WT_CanSendUnreliableMessage(sock: QSocket): boolean {
  * reason are still flushed in the background, bounded by WT_CLOSE_FLUSH_MS.
  */
 export function WT_Close(sock: QSocket): void {
-  const conn = sock.driverdata;
+  const conn = accept.conn(sock);
   if (!conn) return;
 
   sock.driverdata = null;
   conn.sock = null;
-  const pendingIdx = pendingConnections.indexOf(sock);
+  const pendingIdx = accept.pending.indexOf(sock);
   if (pendingIdx !== -1) {
-    pendingConnections.splice(pendingIdx, 1);
+    accept.pending.splice(pendingIdx, 1);
   }
 
   _closeConnection(conn);
@@ -1663,10 +1380,10 @@ export function WT_SetConfig(config: {
   if (config.certFile) certFile = config.certFile;
   if (config.keyFile) keyFile = config.keyFile;
   if (config.maxSessionsPerIp && config.maxSessionsPerIp > 0) {
-    maxSessionsPerIp = config.maxSessionsPerIp;
+    accept.maxPerIp = config.maxSessionsPerIp;
   }
   if (config.maxHandshakingSessions && config.maxHandshakingSessions > 0) {
-    maxHandshakingSessions = config.maxHandshakingSessions;
+    accept.maxHandshaking = config.maxHandshakingSessions;
   }
   if (config.handshakeTimeoutMs && config.handshakeTimeoutMs > 0) {
     WT_HANDSHAKE_TIMEOUT_MS = config.handshakeTimeoutMs;
@@ -1728,17 +1445,5 @@ export function WT_GetSessionStatsForTest(): {
   pending: number;
   live: number;
 } {
-  let perIp = 0;
-  for (const n of sessionsByIp.values()) perIp += n;
-  return {
-    handshaking: handshakingSessions,
-    sessionsByIp: perIp,
-    pending: pendingConnections.length,
-    live: liveConnections.size,
-  };
+  return { ...accept.stats(), live: liveConnections.size };
 }
-
-/**
- * Export socket type for external use
- */
-export type { QSocket as qsocket_t };
