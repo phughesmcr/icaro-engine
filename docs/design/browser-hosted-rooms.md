@@ -440,7 +440,9 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
 - **Menu:** Start Game sent every game to `_NET_CreateRoom`; the local
   `listen`/`maxplayers`/`map` path ran only when no lobby existed. PR 5 added
   the _Host on_ and _Listed_ rows (`M_HostInBrowser` in
-  `src/games/quake/menu.js`) and Join Game's _Room code_ field.
+  `src/games/quake/menu.js`) and Join Game's _Room code_ field. A lobby that
+  can't start rooms refuses a _Lobby server_ game, and the menu then switches to
+  _This browser_, listed.
   `NET_MultiplayerAvailable` counts the WebRTC driver too
   (`tests/net_main_test.js`).
 - **Ending the game:** when the host quits or hits `Host_Error`,
