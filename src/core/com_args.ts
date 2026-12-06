@@ -1,5 +1,5 @@
 // Origin: WinQuake/common.c; WinQuake/console.c; QuakeSpasm Quake/console.c; Ironwail Quake/console.c
-// argv, mission-pack flags, game-dir args, and console print forwarders
+// argv, the content's mission packs, game-dir args, and console print forwarders
 // (split from common.ts, step 12).
 
 import {
@@ -11,16 +11,32 @@ import {
   Sys_SetConPrintFunctions,
 } from "../platform/sys.ts";
 import { com_args_state } from "./com_args_state.ts";
+import type { GameContent, MissionPack } from "./game_module.ts";
 
 export { COM_GameDirIsValid, COM_RESERVED_GAMEDIRS };
 
 const CMDLINE_LENGTH = 256;
 
-const COM_MISSION_PACK_ARGS: readonly (readonly [string, string])[] = [
-  ["-rogue", "rogue"],
-  ["-hipnotic", "hipnotic"],
-  ["-quoth", "quoth"],
-];
+const NO_PACKS: readonly MissionPack[] = [];
+
+/**
+ * Not in C: installs what the engine must know of the content. The entry
+ * points call it before COM_InitArgv and COM_GameDirArgs, which read it.
+ */
+export function COM_SetContent(content: GameContent | null): void {
+  com_args_state.content = content;
+}
+
+/** The content's mission packs, in mount order */
+export function COM_MissionPacks(): readonly MissionPack[] {
+  const content = com_args_state.content;
+  return content !== null ? content.missionPacks : NO_PACKS;
+}
+
+/** Whether `dir`, in lower case, is a mission pack's directory */
+export function COM_IsMissionPack(dir: string): boolean {
+  return COM_MissionPacks().some((pack) => pack.dir === dir);
+}
 
 /**
  * The game directories a command line (argv, the program's name first)
@@ -28,8 +44,8 @@ const COM_MISSION_PACK_ARGS: readonly (readonly [string, string])[] = [
  */
 export function COM_GameDirArgs(argv: readonly string[]): string[] {
   const dirs: string[] = [];
-  for (const [flag, dir] of COM_MISSION_PACK_ARGS) {
-    if (argv.indexOf(flag, 1) > 0) dirs.push(dir);
+  for (const { dir } of COM_MissionPacks()) {
+    if (argv.indexOf("-" + dir, 1) > 0) dirs.push(dir);
   }
   for (let i = 1; i < argv.length - 1; i++) {
     if (argv[i] !== "-game") continue;
@@ -60,12 +76,10 @@ export function COM_InitArgv(argv: readonly string[]): void {
   com_args_state.com_cmdline = n;
 
   const dirs = COM_GameDirArgs(argv).map((dir) => dir.toLowerCase());
-  // Set from -rogue, -hipnotic and -quoth, and from -game
-  const rogue = dirs.includes("rogue");
-  const hipnotic = dirs.includes("hipnotic") || dirs.includes("quoth");
-  com_args_state.rogue = rogue;
-  com_args_state.hipnotic = hipnotic;
-  com_args_state.standard_quake = rogue === false && hipnotic === false;
+  // Set from a pack's own argument, and from -game
+  com_args_state.mission_pack = dirs.some(COM_IsMissionPack);
+  const content = com_args_state.content;
+  if (content !== null) content.setGameDirs(dirs);
 }
 
 export function COM_CheckParm(parm: string): number {

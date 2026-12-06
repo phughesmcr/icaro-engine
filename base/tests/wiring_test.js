@@ -17,7 +17,8 @@ import {
 } from "../../gamedata/game_data.ts";
 import { headless_search_paths } from "../../src/app/headless_host.ts";
 import { com_args_state } from "../../src/core/com_args_state.ts";
-import { COM_CheckRegistered } from "../../src/core/common.ts";
+import { COM_CheckRegistered, COM_SetContent } from "../../src/core/common.ts";
+import { quakeContent } from "../../src/games/quake/content.ts";
 import {
   COM_AddPack,
   COM_FindFile,
@@ -30,6 +31,8 @@ import { Base_DevPak } from "../gen/dev_pak.js";
 import { BASE_MAP_NAMES } from "../gen/map.js";
 import { Base_ReadSources } from "../gen/sources.js";
 import { TD_MountBase } from "../../tests/support/test_data.js";
+
+COM_SetContent(quakeContent);
 
 const BASE_DIR = fileURLToPath(new URL("../", import.meta.url));
 

@@ -85,6 +85,7 @@ const stubClient = {
 };
 
 const stub = {
+  content: null,
   game: {
     name: "stub",
     protocolId: "stub",

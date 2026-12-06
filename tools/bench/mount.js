@@ -5,7 +5,12 @@ import {
   COM_AddPakSequence,
   COM_SetLooseFileBasePaths,
 } from "../../src/core/pak.ts";
-import { COM_InitArgv, LOC_Init } from "../../src/core/common.ts";
+import {
+  COM_InitArgv,
+  COM_SetContent,
+  LOC_Init,
+} from "../../src/core/common.ts";
+import { gameContent } from "../../src/app/games.ts";
 import { Cbuf_Init } from "../../src/core/cmd.ts";
 import { Memory_Init } from "../../src/core/zone.ts";
 import {
@@ -47,6 +52,7 @@ export async function bench_mount(args, setup) {
     dirs.push(basedir + game);
   }
 
+  COM_SetContent(gameContent);
   COM_InitArgv(["bench", ...flags]);
   Memory_Init();
   Cbuf_Init();

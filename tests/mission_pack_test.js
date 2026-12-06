@@ -3,12 +3,14 @@ import { key_state } from "../src/core/key_state.ts"; // Mission-pack support (-
 // search order, the status bar branches and the game options menu lists.
 
 const common = await import("../src/core/common.ts");
+common.COM_SetContent(quakeContent);
 const pak = await import("../src/core/pak.ts");
 const cmd = await import("../src/core/cmd.ts");
 const cvar = await import("../src/core/cvar.ts");
 const keys = await import("../src/core/keys.ts");
 import { sbar_state } from "../src/games/quake/sbar_state.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
+import { quake_args_state, quakeContent } from "../src/games/quake/content.ts";
 const sbar = await import("../src/games/quake/sbar.ts");
 const sbar_common = await import("../src/games/quake/sbar_common.ts");
 const { cl: client_cl } = await import("../src/core/client/client.ts");
@@ -17,14 +19,61 @@ const menu = await import("../src/games/quake/menu.ts");
 const host = await import("../src/core/host.ts");
 const q = await import("../src/games/quake/quakedef.ts");
 
+Deno.test("the mission packs' arguments and directories are the content's", () => {
+  const seen = [];
+  const argv = ["quake", "-rogue", "-expansion", "-game", "mymod"];
+  try {
+    common.COM_SetContent({
+      missionPacks: [{ dir: "expansion", stockConfig: false }],
+      registeredPic: null,
+      setGameDirs: (dirs) => seen.push(dirs.join()),
+    });
+    common.COM_InitArgv(argv);
+    assertEqual(common.COM_GameDirArgs(argv).join(), "expansion,mymod", "dirs");
+    assertEqual(seen.join(";"), "expansion,mymod", "setGameDirs");
+    assertEqual(com_args_state.mission_pack, true, "its own pack");
+    common.COM_InitArgv(["quake", "-game", "rogue"]);
+    assertEqual(com_args_state.mission_pack, false, "another game's pack");
+
+    common.COM_SetContent(null);
+    common.COM_InitArgv(argv);
+    assertEqual(common.COM_GameDirArgs(argv).join(), "mymod", "no content");
+    assertEqual(com_args_state.mission_pack, false, "no packs");
+  } finally {
+    common.COM_SetContent(quakeContent);
+    common.COM_InitArgv([]);
+  }
+});
+
+Deno.test("mission_pack is C's !standard_quake for each way to start a pack", () => {
+  try {
+    for (
+      const [args, expected] of [
+        [[], false],
+        [["-rogue"], true],
+        [["-hipnotic"], true],
+        [["-quoth"], true],
+        [["-game", "Rogue"], true],
+        [["-game", "mymod"], false],
+      ]
+    ) {
+      common.COM_InitArgv(["quake", ...args]);
+      assertEqual(com_args_state.mission_pack, expected, args.join(" "));
+      assertEqual(quake_args_state.standard_quake, !expected, args.join(" "));
+    }
+  } finally {
+    common.COM_InitArgv([]);
+  }
+});
+
 Deno.test("COM_InitArgv sets rogue, hipnotic and standard_quake from -rogue and -hipnotic", () => {
   try {
     common.COM_InitArgv(["quake", "-rogue"]);
     assertEqual(
       [
-        com_args_state.rogue,
-        com_args_state.hipnotic,
-        com_args_state.standard_quake,
+        quake_args_state.rogue,
+        quake_args_state.hipnotic,
+        quake_args_state.standard_quake,
       ].join(),
       "true,false,false",
       "-rogue",
@@ -33,9 +82,9 @@ Deno.test("COM_InitArgv sets rogue, hipnotic and standard_quake from -rogue and 
     common.COM_InitArgv(["quake", "-hipnotic"]);
     assertEqual(
       [
-        com_args_state.rogue,
-        com_args_state.hipnotic,
-        com_args_state.standard_quake,
+        quake_args_state.rogue,
+        quake_args_state.hipnotic,
+        quake_args_state.standard_quake,
       ].join(),
       "false,true,false",
       "-hipnotic",
@@ -43,7 +92,7 @@ Deno.test("COM_InitArgv sets rogue, hipnotic and standard_quake from -rogue and 
 
     common.COM_InitArgv(["-rogue"]); // argv[0] is the program name, as in C
     assertEqual(
-      com_args_state.standard_quake,
+      quake_args_state.standard_quake,
       true,
       "argv[0] is not a parameter",
     );
@@ -51,9 +100,9 @@ Deno.test("COM_InitArgv sets rogue, hipnotic and standard_quake from -rogue and 
     common.COM_InitArgv([]);
     assertEqual(
       [
-        com_args_state.rogue,
-        com_args_state.hipnotic,
-        com_args_state.standard_quake,
+        quake_args_state.rogue,
+        quake_args_state.hipnotic,
+        quake_args_state.standard_quake,
       ].join(),
       "false,false,true",
       "reset",
@@ -67,9 +116,9 @@ Deno.test("-quoth and -game <mission pack> set the flags as in QuakeSpasm", () =
   const flags = (...args) => {
     common.COM_InitArgv(["quake", ...args]);
     return [
-      com_args_state.rogue,
-      com_args_state.hipnotic,
-      com_args_state.standard_quake,
+      quake_args_state.rogue,
+      quake_args_state.hipnotic,
+      quake_args_state.standard_quake,
     ].join();
   };
   try {
@@ -226,7 +275,7 @@ function drawSbar(game, clState) {
   const oldAlpha = sbar_common.scr_sbaralpha.value;
   sbar_common.scr_sbaralpha.value = 1;
   const restoreCl = TC_Set(client_cl, cl);
-  const restoreArgs = TC_Set(com_args_state, {
+  const restoreArgs = TC_Set(quake_args_state, {
     hipnotic: game === "hipnotic",
     rogue: game === "rogue",
   });

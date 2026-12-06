@@ -8,6 +8,9 @@ await import("../src/render/gl_rsurf.ts");
 
 const cmd = await import("../src/core/cmd.ts");
 const common = await import("../src/core/common.ts");
+common.COM_SetContent(
+  (await import("../src/games/quake/content.ts")).quakeContent,
+);
 const cvar = await import("../src/core/cvar.ts");
 const keys = await import("../src/core/keys.ts");
 const pak = await import("../src/core/pak.ts");

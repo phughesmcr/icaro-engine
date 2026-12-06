@@ -31,7 +31,7 @@ import {
 } from "./quakedef.ts";
 import { sbar_state } from "./sbar_state.ts";
 import { cl } from "../../core/client/client.ts";
-import { com_args_state } from "../../core/com_args_state.ts";
+import { quake_args_state } from "./content.ts";
 import { qc_services } from "./qc_services.ts";
 import type { ClientPic } from "../../core/game_module.ts";
 import {
@@ -171,7 +171,7 @@ function Sbar2_DrawInventory(style: number) {
     const ROW_HEIGHT = 16;
     const x = right + 1;
     let y = Math.floor((bottom - 148) * 0.5 + ROW_HEIGHT * 7 * 0.5 + 0.5);
-    if (com_args_state.hipnotic) y += 12; // move down a bit to accomodate the extra weapons
+    if (quake_args_state.hipnotic) y += 12; // move down a bit to accomodate the extra weapons
 
     for (let i = 0; i < 7; i++) {
       if ((cl.items & (IT_SHOTGUN << i)) === 0) continue;
@@ -179,7 +179,7 @@ function Sbar2_DrawInventory(style: number) {
       const flashon = Sbar2_FlashFrame(cl.item_gettime[i], active);
       let pic;
       if (
-        com_args_state.rogue && i >= 2 &&
+        quake_args_state.rogue && i >= 2 &&
         cl.stats[STAT_ACTIVEWEAPON] === (RIT_LAVA_NAILGUN << (i - 2))
       ) {
         pic = rsb_weapons[i - 2]; // powered up weapon
@@ -191,7 +191,7 @@ function Sbar2_DrawInventory(style: number) {
       if (flashon > 1) sbar_state.sb_updates = 0; // force update to remove flash
     }
 
-    if (com_args_state.hipnotic) {
+    if (quake_args_state.hipnotic) {
       let grenadeflashing = false;
       for (let i = 0; i < 4; i++) {
         if ((cl.items & (1 << hipweapons[i])) === 0) continue;
@@ -290,7 +290,7 @@ function Sbar2_DrawInventory(style: number) {
   }
 
   // hipnotic keys
-  if (com_args_state.hipnotic) {
+  if (quake_args_state.hipnotic) {
     for (let i = 0; i < 2; i++) {
       if ((cl.items & (IT_KEY1 << i)) !== 0 && sb_items[i] !== null) {
         Sbar2_DrawPic(x, y + 6, sb_items[i]);
@@ -313,7 +313,7 @@ function Sbar2_DrawInventory(style: number) {
     if ((cl.items & (1 << (17 + i))) !== 0) {
       const time = cl.item_gettime[17 + i];
       //MED 01/04/97 changed keys
-      if (!com_args_state.hipnotic || i > 1) {
+      if (!quake_args_state.hipnotic || i > 1) {
         Sbar2_DrawPic(x, y, sb_items[i]);
         y -= 16;
       }
@@ -322,7 +322,7 @@ function Sbar2_DrawInventory(style: number) {
   }
 
   if (full) {
-    if (com_args_state.hipnotic) {
+    if (quake_args_state.hipnotic) {
       for (let i = 0; i < 2; i++) {
         if ((cl.items & (1 << (24 + i))) !== 0) {
           const time = cl.item_gettime[24 + i];
@@ -332,7 +332,7 @@ function Sbar2_DrawInventory(style: number) {
         }
       }
     }
-    if (com_args_state.rogue) {
+    if (quake_args_state.rogue) {
       for (let i = 0; i < 2; i++) {
         if ((cl.items & (1 << (29 + i))) !== 0) {
           const time = cl.item_gettime[29 + i];
@@ -406,7 +406,7 @@ function Sbar2_DrawFrags() {
  * cl.spawntime, so a level start doesn't show them as Ironwail's does.
  */
 export function Sbar_DrawSigils(style: number) {
-  if (com_args_state.rogue || (cl.items & (15 << 28)) === 0) return;
+  if (quake_args_state.rogue || (cl.items & (15 << 28)) === 0) return;
   if (cl.stats[STAT_HEALTH] <= 0) return;
 
   let t = 0;

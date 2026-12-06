@@ -19,11 +19,14 @@ import {
   COM_SetUserFiles,
 } from "../src/core/pak.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
-import { COM_Init, COM_InitArgv } from "../src/core/common.ts";
+import { COM_Init, COM_InitArgv, COM_SetContent } from "../src/core/common.ts";
+import { quakeContent } from "../src/games/quake/content.ts";
 import { CRC_Init, CRC_ProcessByte } from "../src/core/crc.ts";
 import "../src/core/server/sv_phys.ts";
 import "../src/core/host.ts";
 import { GD_PAK_PATH } from "../gamedata/game_data.ts";
+
+COM_SetContent(quakeContent);
 
 // A game directory's loose progs.dat and csprogs.dat take common.c's place in
 // the search path: its paks, then the loose file, then the directory below.
@@ -874,6 +877,25 @@ Deno.test("COM_CheckRegistered sets registered from gfx/pop.lmp", () => {
   } finally {
     pack.files = [];
     COM_InitArgv([]);
+  }
+});
+
+Deno.test("content with no registered version runs modified and stays at 0", () => {
+  const modified = com_args_state.com_modified;
+  const registered = com_args_state.registered.value;
+  try {
+    com_args_state.registered.value = 0; // an earlier test's check sets it
+    com_args_state.com_modified = true;
+    for (const content of [null, { ...quakeContent, registeredPic: null }]) {
+      COM_SetContent(content);
+      COM_Init(); // a Sys_Error with Quake's content
+      assertEqual(com_args_state.registered.value, 0, "registered");
+      assertEqual(com_args_state.static_registered, 0, "static_registered");
+    }
+  } finally {
+    COM_SetContent(quakeContent);
+    com_args_state.com_modified = modified;
+    com_args_state.registered.value = registered;
   }
 });
 

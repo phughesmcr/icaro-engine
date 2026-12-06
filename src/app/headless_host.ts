@@ -68,6 +68,7 @@ import {
   COM_GameDirArgs,
   COM_GameDirIsValid,
   COM_InitArgv,
+  COM_SetContent,
 } from "../core/common.ts";
 import {
   COM_AddGameDirectory,
@@ -344,6 +345,7 @@ function _pakMissing(pak: string): string {
  * touching the file system: { pak, pak_sequence, argv (com_argv, "quake"
  * first), game_dirs (in mount order), loose_dirs (in search order, each
  * ending in '/') }. Throws on a -game name that isn't one path component.
+ * The mission packs' arguments are the installed content's (COM_SetContent).
  */
 export function headless_search_paths(opts: HeadlessOptions = {}) {
   const base = opts.base !== undefined ? _trimSlash(opts.base) : null;
@@ -385,7 +387,8 @@ export function headless_search_paths(opts: HeadlessOptions = {}) {
  * minus its demo loop) and turns the 3D view off. Resolves once the host is
  * ready for commands and frames.
  *
- * playable: both halves of the game to run (src/app/client_games.ts has them).
+ * playable: both halves of the game to run, and its content
+ *   (src/app/client_games.ts has them).
  * opts.pak: path of the pak to mount (default gamedata/game_data.ts's GD_PAK, the
  *   repository's data, or <opts.base>/id1/pak0.pak). Only that file is
  *   mounted, so a local pak1.pak doesn't change what runs, unless
@@ -422,6 +425,8 @@ export async function headless_init(
     throw new Error("headless_init: the host is already running");
   }
 
+  // before the arguments are read: it names the mission packs
+  COM_SetContent(playable.content);
   const { pak, pak_sequence, argv, game_dirs, loose_dirs } =
     headless_search_paths(opts);
 

@@ -4,6 +4,7 @@
 
 import { COM_FileExists } from "../../core/pak.ts";
 import { com_args_state } from "../../core/com_args_state.ts";
+import { quake_args_state } from "./content.ts";
 
 // Level data (menu.c levels[]): the shareware Episode 1, then registered
 export const levels = [
@@ -285,8 +286,8 @@ export function M_LibreQuake() {
  * then id1 at each use; Icaro adds LibreQuake before id1).
  */
 export function M_GameEpisodes() {
-  if (com_args_state.hipnotic) return hipnoticepisodes;
-  if (com_args_state.rogue) return rogueepisodes;
+  if (quake_args_state.hipnotic) return hipnoticepisodes;
+  if (quake_args_state.rogue) return rogueepisodes;
   const lq = M_LibreQuake();
   if (lq !== null) return lq.episodes;
   return episodes;
@@ -297,7 +298,7 @@ export function M_GameEpisodes() {
  * and 2 for shareware.
  */
 export function M_NumEpisodes() {
-  if (com_args_state.hipnotic || com_args_state.rogue) {
+  if (quake_args_state.hipnotic || quake_args_state.rogue) {
     return M_GameEpisodes().length;
   }
   if (M_LibreQuake() !== null) return M_GameEpisodes().length;

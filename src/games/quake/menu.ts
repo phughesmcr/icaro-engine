@@ -80,7 +80,7 @@ import { scr_state, scr_viewsize } from "../../core/client/scr_state.ts";
 import { cl, cls } from "../../core/client/client.ts";
 import { host_timing } from "../../core/host_state.ts";
 import { qc_services } from "./qc_services.ts";
-import { com_args_state } from "../../core/com_args_state.ts";
+import { quake_args_state } from "./content.ts";
 import type { ClientPic } from "../../core/game_module.ts";
 import type { net_room_t } from "../../core/net/net_main.ts";
 import {
@@ -374,12 +374,12 @@ let startlevel = 0;
 
 /** The level the game options menu points at. */
 export function M_StartLevel() {
-  const lq = com_args_state.hipnotic || com_args_state.rogue ?
+  const lq = quake_args_state.hipnotic || quake_args_state.rogue ?
     null :
     M_LibreQuake();
-  const list = com_args_state.hipnotic ?
+  const list = quake_args_state.hipnotic ?
     hipnoticlevels :
-    com_args_state.rogue ?
+    quake_args_state.rogue ?
     roguelevels :
     lq !== null ?
     lq.levels :
@@ -1274,7 +1274,7 @@ function M_GameOptions_Draw() {
       break;
   }
 
-  if (com_args_state.rogue) {
+  if (quake_args_state.rogue) {
     switch (Math.floor(teamplay.value)) {
       case 3:
         teamplayMsg = "Tag";
@@ -1385,7 +1385,7 @@ function M_NetStart_Change(dir: number) {
       break;
 
     case 3: { // Teamplay
-      const count = com_args_state.rogue ? 6 : 2;
+      const count = quake_args_state.rogue ? 6 : 2;
 
       Cvar_SetValue("teamplay", teamplay.value + dir);
       if (teamplay.value > count) {
@@ -2694,7 +2694,7 @@ function M_Video_Key(key: number) {
 export function M_Init() {
   // menu.c starts at the first episode. A host that ran M_Init before (the
   // tests do) may have left the selection past a mission pack's lists
-  if (com_args_state.standard_quake === false) {
+  if (quake_args_state.standard_quake === false) {
     startepisode = 0;
     startlevel = 0;
   }

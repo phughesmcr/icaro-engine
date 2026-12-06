@@ -134,7 +134,7 @@ import {
   COM_ListMaps,
   COM_SearchPathLines,
 } from "./pak.ts";
-import { COM_GameDirArgs } from "./com_args.ts";
+import { COM_GameDirArgs, COM_IsMissionPack } from "./com_args.ts";
 import { com_args_state } from "./com_args_state.ts";
 import { mod_alias, type model_t } from "./model/mod_types.ts";
 import { Mod_Extradata, Mod_ForName, Mod_Print } from "./model/model.ts";
@@ -690,8 +690,6 @@ export function Host_GameSettled(): Promise<void> {
   return host_gamecheck;
 }
 
-const MISSION_PACK_DIRS = ["rogue", "hipnotic", "quoth"];
-
 /** The game directory loaded after id1, or "id1" */
 export function Host_GameName(): string {
   const dirs = COM_GameDirArgs(com_args_state.com_argv);
@@ -749,12 +747,12 @@ function Host_Game_f(): void {
   }
 
   const lower = p.toLowerCase();
-  if (MISSION_PACK_DIRS.includes(lower)) p = lower;
+  if (COM_IsMissionPack(lower)) p = lower;
 
   if (Cmd_Argc() > 2) {
     const p2 = Cmd_Argv(2).toLowerCase();
     if (
-      p2.startsWith("-") === false || !MISSION_PACK_DIRS.includes(p2.slice(1))
+      p2.startsWith("-") === false || !COM_IsMissionPack(p2.slice(1))
     ) {
       Con_Printf('invalid mission pack argument to "game"\n');
       return;

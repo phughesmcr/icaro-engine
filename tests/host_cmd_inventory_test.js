@@ -7,6 +7,9 @@ import { assertEqual } from "./support/assert.js";
 import { server_context } from "../src/core/server_context.ts";
 import { qcvm } from "../src/core/progs/progs_state.ts";
 const common = await import("../src/core/common.ts");
+common.COM_SetContent(
+  (await import("../src/games/quake/content.ts")).quakeContent,
+);
 const cmd = await import("../src/core/cmd.ts");
 const cvar = await import("../src/core/cvar.ts");
 const progs = await import("../src/core/progs/progs.ts");

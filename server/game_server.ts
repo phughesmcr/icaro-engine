@@ -17,6 +17,7 @@ import {
   COM_GameDirArgs,
   COM_GameDirIsValid,
   COM_InitArgv,
+  COM_SetContent,
   LOC_Init,
 } from "../src/core/common.ts";
 import { Cbuf_Execute, Cbuf_Init, Cmd_Init } from "../src/core/cmd.ts";
@@ -37,7 +38,7 @@ import {
   Cvar_RegisterVariable,
   Cvar_SetValue,
 } from "../src/core/cvar.ts";
-import { DEFAULT_GAME, games } from "../src/app/games.ts";
+import { DEFAULT_GAME, gameContent, games } from "../src/app/games.ts";
 import { server_context } from "../src/core/server_context.ts";
 import { Memory_Init } from "../src/core/zone.ts";
 import { PR_Init } from "../src/core/progs/pr_edict.ts";
@@ -425,6 +426,7 @@ async function Host_Init_Server() {
   Sys_Printf("========================================\n\n");
 
   // Only the game arguments go to COM_InitArgv (see gameArgv)
+  COM_SetContent(gameContent);
   COM_InitArgv(gameArgv(CONFIG));
   const game = games[DEFAULT_GAME];
   server_context.game = game;

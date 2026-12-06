@@ -42,7 +42,7 @@ import {
 import { cl, cls } from "../../core/client/client.ts";
 import { host_timing } from "../../core/host_state.ts";
 import { qc_services } from "./qc_services.ts";
-import { com_args_state } from "../../core/com_args_state.ts";
+import { quake_args_state } from "./content.ts";
 import {
   getKeyDest,
   m_maps,
@@ -468,8 +468,8 @@ function M_MapDescription(name: string, base: boolean) {
   let table: readonly MenuLevel[] = [];
   if (lq !== null && (base || lower.startsWith("lq"))) table = lq.levels;
   else if (base) table = levels;
-  else if (com_args_state.hipnotic) table = hipnoticlevels;
-  else if (com_args_state.rogue) table = roguelevels;
+  else if (quake_args_state.hipnotic) table = hipnoticlevels;
+  else if (quake_args_state.rogue) table = roguelevels;
   for (const level of table) {
     if (level.name === lower) return level.description;
   }
