@@ -414,7 +414,7 @@ Points about the tiers:
 - **Text format.** The default is one line per item with fixed field order, not
   pretty JSON. A `format: 'json'` option serves programmatic clients with the
   same facts as fields (`AgentObservation`): `state`, `ui` (`focus`, `menu`),
-  `level`, `player` (unrounded position, absolute angles, velocity, ground,
+  `level`, `player` (position as precise as the protocol sends it, absolute angles, velocity, ground,
   health, armor, weapon and ammo, keys, powerups), entities with their own
   `facing`, events and the map. A step's adds `moved`, the distance the player
   got across the floor, so a client can tell a walk from a wall.

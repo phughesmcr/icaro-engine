@@ -172,7 +172,11 @@ export interface AgentLevel {
   total_secrets: number;
 }
 
-/** The player, as the client knows them: unrounded, with absolute angles. */
+/**
+ * The player, as the client knows them: not rounded here, so the position is
+ * as precise as the protocol sends it (1/8 unit under protocol 15), with
+ * absolute angles.
+ */
 export interface AgentPlayer {
   x: number;
   y: number;

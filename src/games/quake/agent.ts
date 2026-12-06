@@ -144,7 +144,7 @@ Buffers: await icaro.view_buffers(84)  // { width, height, depth, labels }, row 
 Skip:   step and rl_step take { render: false } (lockstep): their tics draw nothing
 Options: icaro.observe({ ents: 20, map: 21, format: 'json', truth: false })
         json: { state, ui: { focus, menu }, mode, tics, level, player, moved, entities,
-        more, events, map }. player: x y z (unrounded), yaw pitch (absolute), vx vy vz,
+        more, events, map }. player: x y z (not rounded), yaw pitch (absolute), vx vy vz,
         ground, water, dead, hp, armor, armor_type, weapon, ammo, shells nails rockets
         cells, keys, powerups. An entity adds facing (its own yaw; null for brushes).
         moved: step's distance across the floor (null from observe): 0 when blocked.

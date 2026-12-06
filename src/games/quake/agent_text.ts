@@ -170,7 +170,7 @@ export function Agent_Level(): AgentLevel | null {
   };
 }
 
-/** The status line's player facts, as fields, unrounded; null until a game */
+/** The status line's player facts, as fields, not rounded; null until a game */
 export function Agent_Player(): AgentPlayer | null {
   if (Agent_State() !== "game") return null;
   const me = cl_entities[cl.viewentity];

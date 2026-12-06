@@ -109,6 +109,15 @@ Deno.test({
       Math.abs(walked.moved - across) < 0.01,
       "moved " + walked.moved + " is the distance between positions " + across,
     );
+
+    // still holding forward: the client's velocity is the walk's
+    const held = await Agent_Step({ buttons: "forward", hold: true }, 12, {
+      ents: 0,
+      format: "json",
+    });
+    await Agent_Step({}, 1, { ents: 0 }); // releases forward
+    const speed = Math.hypot(held.player.vx, held.player.vy);
+    assert(speed > 100, "velocity while walking: " + speed);
   },
 });
 

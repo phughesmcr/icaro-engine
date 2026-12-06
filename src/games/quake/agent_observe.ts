@@ -151,7 +151,7 @@ export function Agent_EventsSince(seq: number): string[] {
  * opts: { ents: max entities (default 10, 0 for none), events: true,
  * truth: true, map: false | true | cells across (Agent_Map; true is 21),
  * format: 'text' | 'json' }. Text is the compact default; json returns the
- * same facts as fields for programs (AgentObservation), the player's unrounded.
+ * same facts as fields for programs (AgentObservation), the player's not rounded.
  */
 export function Agent_Observe(
   opts: AgentObserveOpts & { format: "json" },
