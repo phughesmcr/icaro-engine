@@ -82,7 +82,8 @@ import { vec3_origin, VectorCopy } from "../mathlib.ts";
 import { cl_frame, cl_listener, cl_world } from "./cl_frame.ts";
 import { cl_state } from "./cl_state.ts";
 import { com_args_state } from "../com_args_state.ts";
-import { game_client_state } from "../game_client.ts";
+import { game_client_state, NO_CLIENT_ASSETS } from "../game_client.ts";
+import { r_nolerp_list } from "../render.ts";
 import type { DrawVid } from "./gl_draw.ts";
 import type { ClientAutosave, ClientHost } from "../client_host.ts";
 import type { ClientGame } from "../game_module.ts";
@@ -164,6 +165,9 @@ export function CL_Host_Register(platform: ClientPlatform = {}): ClientHost {
     game.protocol.tempEntities :
     null;
   game_client_state.protocolId = game !== null ? game.protocol.id : "";
+  game_client_state.assets = game !== null ? game.assets : NO_CLIENT_ASSETS;
+  // Before renderer.init registers the cvar, so this is also its default
+  r_nolerp_list.string = game_client_state.assets.noLerpModels.join(",");
   game_client_state.client = game !== null && game.createClient !== null ?
     game.createClient({
       renderer,

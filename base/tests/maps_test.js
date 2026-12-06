@@ -101,6 +101,7 @@ const stubGame = {
     initProgsBuiltins: PR_InitProgsBuiltins,
     checkextensionCvar: null,
   },
+  assets: { playerModel: null, landSound: null, splashSound: null },
   defaultCfg: null,
   roomRules: null,
   initCommands() {},

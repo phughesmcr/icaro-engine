@@ -64,6 +64,7 @@ import {
 } from "./world.ts";
 import { SV_StartSound } from "./sv_send.ts";
 import { host_state, host_timing } from "../host_state.ts";
+import { server_context } from "../server_context.ts";
 import { qcvm } from "../progs/progs_state.ts";
 import type { edict_t } from "../progs/progs.ts";
 import type { trace_t } from "./world.ts";
@@ -1379,6 +1380,16 @@ export function SV_Physics_Noclip(ent: edict_t): void {
   SV_LinkEdict(ent, false);
 }
 
+/** Plays one of the game's own sounds, which C names here, if it has it. */
+function SV_StartGameSound(
+  ent: edict_t,
+  which: "landSound" | "splashSound",
+): void {
+  const game = server_context.game;
+  const sample = game !== null ? game.assets[which] : null;
+  if (sample !== null) SV_StartSound(ent, 0, sample, 255, 1);
+}
+
 // TOSS / BOUNCE
 
 export function SV_CheckWaterTransition(ent: edict_t): void {
@@ -1394,7 +1405,7 @@ export function SV_CheckWaterTransition(ent: edict_t): void {
   if (cont <= CONTENTS_WATER) {
     if (ent.v.watertype === CONTENTS_EMPTY) {
       // just crossed into water
-      SV_StartSound(ent, 0, "misc/h2ohit1.wav", 255, 1);
+      SV_StartGameSound(ent, "splashSound");
     }
 
     ent.v.watertype = cont;
@@ -1402,7 +1413,7 @@ export function SV_CheckWaterTransition(ent: edict_t): void {
   } else {
     if (ent.v.watertype !== CONTENTS_EMPTY) {
       // just crossed into water
-      SV_StartSound(ent, 0, "misc/h2ohit1.wav", 255, 1);
+      SV_StartGameSound(ent, "splashSound");
     }
 
     ent.v.watertype = CONTENTS_EMPTY;
@@ -1528,7 +1539,7 @@ export function SV_Physics_Step(ent: edict_t): void {
     if ((ent.v.flags | 0) & FL_ONGROUND) {
       // just hit ground
       if (hitsound) {
-        SV_StartSound(ent, 0, "demon/dland2.wav", 255, 1);
+        SV_StartGameSound(ent, "landSound");
       }
     }
   }

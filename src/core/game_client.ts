@@ -10,7 +10,7 @@
 // This module imports only types, so any module can import it without joining
 // a cycle or changing which modules load, or in which order.
 
-import type { GameClient, TempEntities } from "./game_module.ts";
+import type { ClientAssets, GameClient, TempEntities } from "./game_module.ts";
 
 export interface game_client_state_t {
   /** The game's client half, or null before CL_Host_Register */
@@ -22,11 +22,23 @@ export interface game_client_state_t {
    * before CL_Host_Register
    */
   protocolId: string;
+  /** The game's content names, or NO_CLIENT_ASSETS before CL_Host_Register */
+  assets: ClientAssets;
 }
+
+/** The content names of a host with no game client: none. */
+export const NO_CLIENT_ASSETS: ClientAssets = {
+  playerModel: null,
+  doubleSizeModels: [],
+  fullLightModels: [],
+  noLerpModels: [],
+  translatedPic: null,
+};
 
 /** The installed game client. CL_Host_Register writes it. */
 export const game_client_state: game_client_state_t = {
   client: null,
   tempEntities: null,
   protocolId: "",
+  assets: NO_CLIENT_ASSETS,
 };

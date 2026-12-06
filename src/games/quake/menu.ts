@@ -4,6 +4,7 @@
 // in menu_touch.ts, menu_advanced.ts and menu_maps.ts (Levels and Mods), and what
 // the screens share in menu_draw.ts, menu_levels.ts and menu_state.ts.
 
+import { MENUPLYR_PIC } from "./assets.ts";
 import { Cbuf_AddText } from "../../core/cmd.ts";
 import { Storage_GetSetting } from "../../platform/storage_port.ts";
 import { Cmd_AddCommand, Cmd_Exists } from "../../core/cmd.ts";
@@ -2351,7 +2352,7 @@ function M_Setup_Draw() {
   // Draw player color preview (bigbox + menuplyr with color translation)
   const bigbox = qc_services.Draw_CachePic("gfx/bigbox.lmp");
   M_DrawTransPic(160, 48, bigbox);
-  const menuplyr = qc_services.Draw_CachePic("gfx/menuplyr.lmp");
+  const menuplyr = qc_services.Draw_CachePic(MENUPLYR_PIC);
   M_BuildTranslationTable(setup_top * 16, setup_bottom * 16);
   M_DrawTransPicTranslate(172, 56, menuplyr);
 

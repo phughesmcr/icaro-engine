@@ -1197,7 +1197,7 @@ export function R_DrawAliasModel(
     const entscale = ENTSCALE_DECODE(entity.scale);
     if (
       gl_doubleeyes.value !== 0 && entity.model != null &&
-      entity.model.name === "progs/eyes.mdl"
+      entity.model.doublesize === true
     ) {
       mesh.scale.setScalar(2 * entscale);
       _eyesOffset.set(

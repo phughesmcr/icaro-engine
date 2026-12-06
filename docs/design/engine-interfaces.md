@@ -968,6 +968,7 @@ export interface GameModule {
   readonly name: string; // "quake"
   readonly protocolId: string; // the game profile id in PROTOCOL_ICARO's hello
   readonly progs: ProgsProfile;
+  readonly assets: GameAssets; // the player model, landing and splash sounds
   readonly defaultCfg: string | null; // default.cfg when the pak has none
   readonly roomRules: RoomRules | null;
   initCommands(): void; // the game's commands (Quake's give)
@@ -1073,6 +1074,7 @@ export interface TempEntities {
 /** The game's client half, which CL_Host_Register takes. */
 export interface ClientGame {
   createClient: ((services: ClientServices) => GameClient) | null;
+  readonly assets: ClientAssets; // the models and picture drawn specially
   readonly protocol: {
     readonly id: string; // the GameModule.protocolId the client accepts
     readonly tempEntities: TempEntities;
@@ -1154,6 +1156,7 @@ export const quakeGame = {
     initProgsBuiltins: PR_InitProgsBuiltins,
     checkextensionCvar: pr_checkextension,
   },
+  assets: quakeAssets, // src/games/quake/assets.ts
   defaultCfg: default_cfg,
   roomRules: {
     applyGameOptions: Room_ApplyGameOptions,
@@ -1168,6 +1171,7 @@ export const quakeGame = {
 // src/games/quake/cl_game.ts: loaded through src/app/client_games.ts only
 export const quakeClientGame = {
   createClient: createQuakeClient, // the menus, HUD and screen
+  assets: quakeClientAssets,
   protocol: { id: ICARO_GAME_QUAKE, tempEntities: quakeTempEntities },
 };
 ```
@@ -1255,6 +1259,7 @@ const stubGame = {
     initProgsBuiltins: PR_InitProgsBuiltins,
     checkextensionCvar: null,
   },
+  assets: { playerModel: null, landSound: null, splashSound: null },
   defaultCfg: null,
   roomRules: null,
   initCommands() {
@@ -1264,11 +1269,13 @@ const stubGame = {
 ```
 
 `PR_LoadProgs` rejects a `progs.dat` whose header CRC isn't `progs.headerCrc`,
-so the CRC is the game's to choose even though the field layout is core's. The
-stub's `worldspawn` precaches `progs/player.mdl`: `SV_CreateBaseline`
-(`sv_main.js`, as id's `sv_main.c`) looks that model up for every client slot
-and calls `Sys_Error` if the game didn't precache it, a Quake asset name core
-still assumes.
+so the CRC is the game's to choose even though the field layout is core's.
+
+The content files that id's C names in the engine come from the game: the server
+reads `GameModule.assets`, and the client and renderer `ClientGame.assets`. If a
+game names a `playerModel`, its `worldspawn` must precache it:
+`SV_CreateBaseline` (`sv_main.ts`, as id's `sv_main.c`) looks it up for every
+client slot and calls `Sys_Error` if it is missing. The stub names none.
 
 `tests/stub_client_game_test.js` does the same for the client half: it boots the
 headless client with a stub `GameModule` and `ClientGame`, runs a map of Icaro's

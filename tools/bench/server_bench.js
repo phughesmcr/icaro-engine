@@ -16,6 +16,7 @@ import { COM_EnsureFile } from "../../src/core/pak.ts";
 import { Cmd_Init } from "../../src/core/cmd.ts";
 import { Host_InitCommands } from "../../src/core/host_cmd.ts";
 import { quakeGame } from "../../src/games/quake/game.ts";
+import { server_context } from "../../src/core/server_context.ts";
 import {
   campaign,
   coop,
@@ -61,6 +62,7 @@ globalThis.__ICARO_QUIET_LOGS = true;
 console.log = () => {};
 
 await bench_mount(args, () => {
+  server_context.game = quakeGame;
   Cmd_Init(quakeGame.defaultCfg);
   Host_InitCommands(quakeGame);
   PR_Init(quakeGame.progs);

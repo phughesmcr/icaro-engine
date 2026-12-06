@@ -30,6 +30,7 @@ import {
   PE_REMOVE,
   PE_SKIN,
   PE_SOLID,
+  PF_MODEL,
   PF_TELEPORT,
   PS_BOX,
   PS_BSP,
@@ -59,6 +60,9 @@ import {
   Loop_SendUnreliableMessage,
 } from "../src/core/net/net_loop.ts";
 import { server_context } from "../src/core/server_context.ts";
+import { quakeGame } from "../src/games/quake/game.ts";
+
+server_context.game = quakeGame; // names the player model
 
 function makeMsg(size) {
   const msg = new sizebuf_t();
@@ -557,6 +561,34 @@ Deno.test("SV_EmitPacketEntities ignores a leftover sweep cursor on a full updat
       "age 0 should be a full update",
     );
   });
+});
+
+Deno.test("SV_WritePlayersToClient leaves out the model number of the game's player model", () => {
+  const old = {
+    clients: svs.clients,
+    maxclients: svs.maxclients,
+    precache: sv.model_precache,
+  };
+  const ent = PR_AllocEdicts(3, 105)[1];
+  try {
+    sv.model_precache = ["", "progs/player.mdl", "progs/eyes.mdl"];
+    svs.maxclients = 1;
+    ent.v.health = 100;
+    ent.v.mins[2] = -24;
+    svs.clients = [{ active: true, spawned: true, edict: ent, localtime: 0 }];
+    const sendsModel = (modelindex) => {
+      ent.v.modelindex = modelindex;
+      const msg = makeMsg(200);
+      SV_WritePlayersToClient(svs.clients[0], ent, new Uint8Array([1]), msg);
+      return ((msg.data[2] | (msg.data[3] << 8)) & PF_MODEL) !== 0;
+    };
+    assert(sendsModel(1) === false, "player.mdl is the default");
+    assert(sendsModel(2) === true, "eyes.mdl is sent");
+  } finally {
+    svs.clients = old.clients;
+    svs.maxclients = old.maxclients;
+    sv.model_precache = old.precache;
+  }
 });
 
 // teleport_time reaches the client through svc_playerinfo PF_TELEPORT

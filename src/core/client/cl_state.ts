@@ -23,7 +23,7 @@ export interface cl_state_t {
   cl_numvisedicts: number;
   /**
    * QW cl_parse.c (extern'd in cl_ents.c): the precache index of
-   * progs/player.mdl, or -1
+   * the game's player model, or -1
    */
   cl_playerindex: number;
   /**

@@ -46,7 +46,7 @@ built.
   synthesiser (`tools/base/synth.js`: tones, noise, envelopes, filters) renders
   each from a JSON description in `base/sound/`, and `tools/base/wav.js` writes
   the 11,025 Hz mono 8-bit WAV. The sounds the progs precache, among them the
-  two `sv_phys.ts` plays by name (`misc/h2ohit1`, `demon/dland2`), are step 6's;
+  two `sv_phys.ts` plays for Quake (`misc/h2ohit1`, `demon/dland2`), are step 6's;
   the draft's "about 17" did not list its sounds, so the extra four are unknown.
   The pak is 758,544 bytes (68 KB of it sounds).
   `deno task base-render
@@ -289,9 +289,9 @@ so.
 
 The base brings these 13 sounds: `talk`, `water1` and `wind2` (tier 1), `menu1`
 to `menu3` (tier 2) and the seven above (tier 3). The first draft's "about 17"
-did not list its sounds, so which four more it meant is not known. Two more are
-named in `sv_phys.ts` (`misc/h2ohit1` and `demon/dland2`), and `SV_StartSound`
-plays a sound only if the progs precached it. Step 6's progs precache no sound,
+did not list its sounds, so which four more it meant is not known. `sv_phys.ts`
+plays two more, which Quake's module names (`misc/h2ohit1` and `demon/dland2`),
+and `SV_StartSound` plays a sound only if the progs precached it. Step 6's progs precache no sound,
 so those two are still left out: the base has no water splash or hard landing to
 play them for. `sounds_test.js` reads the 13 from the engine's own sources,
 so it fails if one of them changes.

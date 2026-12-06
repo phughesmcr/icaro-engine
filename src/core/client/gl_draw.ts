@@ -34,6 +34,7 @@ import {
 } from "../gl_texfilter.ts";
 import { gl_texfilter } from "../gl_texfilter_state.ts";
 import { con_state } from "../con_state.ts";
+import { game_client_state } from "../game_client.ts";
 import { Image_FindExternal, Image_LoadExternal } from "../image.ts";
 import { Image_LoadTGA, type image_t } from "../image.ts";
 
@@ -736,7 +737,8 @@ export function Draw_SubPic(
 // Remaps the pic's palette indices through the translation table,
 // then draws the result. Ported from WinQuake/gl_draw.c:658-699
 
-// Cached menuplyr raw pixel data (8-bit palette indices)
+// Raw pixels (8-bit palette indices) of the game's translatedPic, C's
+// menuplyr_pixels
 let menuplyr_pixels: Uint8Array | null = null;
 let menuplyr_width = 0;
 let menuplyr_height = 0;
@@ -1515,8 +1517,8 @@ export function Draw_CachePic(path: string): qpic_t | null {
     width * height,
   );
 
-  // Save raw pixel data for menuplyr.lmp (used by Draw_TransPicTranslate)
-  if (path === "gfx/menuplyr.lmp") {
+  // Save the raw pixels Draw_TransPicTranslate recolours (C: menuplyr.lmp)
+  if (path === game_client_state.assets.translatedPic) {
     menuplyr_pixels = new Uint8Array(width * height);
     menuplyr_pixels.set(pixels);
     menuplyr_width = width;

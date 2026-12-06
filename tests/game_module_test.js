@@ -10,6 +10,7 @@ const { pr_profile } = await import("../src/core/progs/progs.ts");
 const pr_edict = await import("../src/core/progs/pr_edict.ts");
 const host_cmd = await import("../src/core/host_cmd.ts");
 const { quakeGame } = await import("../src/games/quake/game.ts");
+const { quakeClientGame } = await import("../src/games/quake/cl_game.ts");
 const { PROGHEADER_CRC } = await import("../src/core/server/progdefs.ts");
 const { default_cfg } = await import("../src/games/quake/default_cfg.ts");
 const room_rules = await import("../src/games/quake/room_rules.ts");
@@ -39,6 +40,23 @@ Deno.test("quakeGame carries Quake's default.cfg, progs CRC and room rules", () 
     rules.applyExitRules,
     room_rules.Room_ApplyExitRules,
     "applyExitRules",
+  );
+});
+
+Deno.test("quakeGame and quakeClientGame name the files id's C names", () => {
+  assertEqual(quakeGame.assets.playerModel, "progs/player.mdl", "player");
+  assertEqual(quakeGame.assets.landSound, "demon/dland2.wav", "land");
+  assertEqual(quakeGame.assets.splashSound, "misc/h2ohit1.wav", "splash");
+  const assets = quakeClientGame.assets;
+  assertEqual(assets.playerModel, quakeGame.assets.playerModel, "both halves");
+  assertEqual(assets.translatedPic, "gfx/menuplyr.lmp", "recoloured picture");
+  // QuakeSpasm's r_nolerp_list default
+  assertEqual(
+    assets.noLerpModels.join(","),
+    "progs/flame.mdl,progs/flame2.mdl,progs/braztall.mdl,progs/brazshrt.mdl," +
+      "progs/longtrch.mdl,progs/flame_pyre.mdl,progs/v_saw.mdl," +
+      "progs/v_xfist.mdl,progs/h2stuff/newfire.mdl",
+    "noLerpModels",
   );
 });
 

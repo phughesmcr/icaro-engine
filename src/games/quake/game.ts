@@ -9,6 +9,7 @@
 // bits, which stay in the game, so the game registers it.
 
 import { CLIENT_OK } from "../../platform/trust.ts";
+import { quakeAssets } from "./assets.ts";
 import {
   Cmd_AddCommand,
   Cmd_Argv,
@@ -67,6 +68,7 @@ export const quakeGame: GameModule = {
     initProgsBuiltins: PR_InitProgsBuiltins,
     checkextensionCvar: pr_checkextension,
   },
+  assets: quakeAssets,
   defaultCfg: default_cfg,
   roomRules: {
     applyGameOptions: Room_ApplyGameOptions,
