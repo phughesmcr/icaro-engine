@@ -4,8 +4,7 @@ The current plan: the layers `src/` is in, what is left from earlier phases, how
 steps are run, Phase 9 (multiplayer, done) and Phase 10 (Icaro apart from
 Quake, under way).
 `deno task layers` checks the layer rule and the Quake names in `core/` and
-`render/`; its baseline (`tools/layer_baseline.txt`) has no imports, only the
-names that Phase 10 has still to move.
+`render/`; its baseline (`tools/layer_baseline.txt`) is empty.
 
 History, in `archive/`:
 
@@ -70,7 +69,7 @@ not a check.
 
 10.2 is done (#690): the layer test also fails on a new Quake name (a content
 file, a mission pack, an item bit) in the code of `core/` or `render/`. The
-baseline has the 32 there were, in the 12 files that 10.4 and 10.5 name. The
+baseline started with the 32 there were, in the 12 files that 10.4 and 10.5 name. The
 names the engine keeps are in `ENGINE_NAMES` (`tools/layer_graph.js`), each with
 its reason: `id1`, and the pictures and sounds every Quake-format game supplies.
 
@@ -89,7 +88,16 @@ landing and splash sounds. `ClientGame.assets` has the player model, the models
 drawn double size or fully lit, the `r_nolerp_list` default and the recoloured
 menu picture. Quake's are in `src/games/quake/assets.ts`, and a game may leave
 any of them out. The renderer reads marks set when a model loads, so it compares
-no names per frame. The baseline has 15 names left, all for 10.5.
+no names per frame. That left 15 names in the baseline, all for 10.5.
+
+10.5 is done (#696): the mission packs (their arguments, directories and which
+have id's 1996 `default.cfg`) and the registered check's picture are a
+`GameContent`, which the entry points install with `COM_SetContent` before they
+read the arguments. Quake's is in `src/games/quake/content.ts`, with the `rogue`,
+`hipnotic` and `standard_quake` flags. The engine keeps one flag,
+`com_args_state.mission_pack`, for how the active weapon is sent. With no picture
+to check, `registered` stays 0 and any game directory runs, from the arguments or
+the `game` command. The baseline has no names left.
 
 ## Target, 2026-12
 
