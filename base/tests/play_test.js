@@ -15,6 +15,7 @@ import {
   headless_map,
   headless_wait_signon,
 } from "../../src/app/headless_host.ts";
+import { defaultGame } from "../../src/app/client_games.ts";
 import { Cbuf_AddText } from "../../src/core/cmd.ts";
 import { Con_SetAgentHook } from "../../src/core/console.ts";
 import { PR_GetString } from "../../src/core/progs/progs.ts";
@@ -48,7 +49,7 @@ globalThis.__ICARO_QUIET_LOGS = true;
 console.log = (...args) => lines.push(args.join(" "));
 Con_SetAgentHook((txt) => lines.push(txt));
 try {
-  await headless_init({ pak: pakPath });
+  await headless_init(defaultGame, { pak: pakPath });
 } finally {
   console.log = realLog;
   globalThis.__ICARO_QUIET_LOGS = quiet;

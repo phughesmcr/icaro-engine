@@ -21,7 +21,7 @@ export function TD_BasePakBytes() {
 /**
  * Calls fn with the path of the base pak written to a temporary folder, which
  * is removed afterwards: headless_init mounts a file
- * (`TD_WithBasePak((pak) => headless_init({ pak }))`) and reads one this small
+ * (`TD_WithBasePak((pak) => headless_init(defaultGame, { pak }))`) and reads one this small
  * whole.
  */
 export async function TD_WithBasePak(fn) {

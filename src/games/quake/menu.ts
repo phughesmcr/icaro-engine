@@ -477,13 +477,24 @@ let m_main_modsgfx = false;
 
 /** The Continue row's picture, in Icaro's engine pak */
 export const M_CONTINUE_PIC = "icaro/menu/continue.png";
-// decoded by the app (engine_start.ts); null without the engine pak
+// decoded by the app (M_LoadPics); null without the engine pak
 let m_continue_pic: ClientPic = null;
 
 /** Not in C: sets the picture of the main menu's Continue row. */
 export function M_SetContinuePic(pic: ClientPic): void {
   m_continue_pic = pic;
 }
+
+/**
+ * Not in C: GameClient.loadPics. Without the Continue picture the main menu
+ * draws the row as text.
+ */
+export async function M_LoadPics(
+  load: (path: string) => Promise<ClientPic>,
+): Promise<void> {
+  M_SetContinuePic(await load(M_CONTINUE_PIC));
+}
+
 let m_singleplayer_mapsgfx = false;
 
 /**

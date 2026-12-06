@@ -11,11 +11,13 @@ import {
   IT_SUIT,
 } from "./quakedef.ts";
 import {
+  M_AgentState,
   M_ConnectionError,
   M_Draw,
   M_Init,
   M_Keydown,
   M_KeyRepeats,
+  M_LoadPics,
   M_Menu_Main_f,
   M_ShouldReturnOnError,
   M_ToggleMenu_f,
@@ -98,6 +100,8 @@ const quakeClient: GameClient = {
   keyRepeats: M_KeyRepeats,
   toggleMenu: M_ToggleMenu_f,
   menuMain: M_Menu_Main_f,
+  menuState: M_AgentState,
+  loadPics: M_LoadPics,
   shouldReturnOnError: M_ShouldReturnOnError,
   connectionError: M_ConnectionError,
   hudLines: SCR_HudLines,
@@ -129,9 +133,8 @@ export function createQuakeClient(
 }
 
 /**
- * Quake's client half, which src/app/main.ts and src/app/headless_host.ts pass to
- * CL_Host_Register next to quakeGame (game.ts), which the dedicated server
- * also loads.
+ * Quake's client half, its row in src/app/client_games.ts. quakeGame (game.ts)
+ * is the half the dedicated server also loads.
  */
 export const quakeClientGame: ClientGame = {
   createClient: createQuakeClient,

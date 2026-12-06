@@ -14,6 +14,7 @@ import {
   headless_map,
   headless_wait_signon,
 } from "../src/app/headless_host.ts";
+import { defaultGame } from "../src/app/client_games.ts";
 import { ca_connected, cl, cls } from "../src/core/client/client.ts";
 import {
   FL_GODMODE,
@@ -117,7 +118,7 @@ Deno.test("autosave: offer decision", () => {
 
 // --- the save slot on the headless host (shares one host, runs in order) ---
 
-await TD_WithBasePak((pak) => headless_init({ pak }));
+await TD_WithBasePak((pak) => headless_init(defaultGame, { pak }));
 
 const SLOT_KEY = "quake_save_autosave";
 const MAP = GD_BASE_MAPS.hub;

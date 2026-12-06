@@ -9,6 +9,7 @@ import {
   headless_init,
   headless_map,
 } from "../src/app/headless_host.ts";
+import { defaultGame } from "../src/app/client_games.ts";
 import { GD_MAPS } from "../gamedata/game_data.ts";
 import {
   Cbuf_AddServerText,
@@ -32,7 +33,7 @@ import { K_F11, keybindings } from "../src/core/keys.ts";
 import { COM_AddGameDirectory } from "../src/core/pak.ts";
 
 // Host_Init runs once per process; the tests share this host and run in order
-await headless_init();
+await headless_init(defaultGame);
 await headless_map(GD_MAPS.level);
 
 const CONFIG_KEY = "quake_config";

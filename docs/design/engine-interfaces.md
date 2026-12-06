@@ -1039,6 +1039,8 @@ export interface GameClient {
   keyRepeats(key: number): boolean; // web-only M_KeyRepeats
   toggleMenu(): void; // M_ToggleMenu_f
   menuMain(): void; // M_Menu_Main_f
+  menuState(): ClientMenuState; // web-only: for the accessibility mirror
+  loadPics(load: (path: string) => Promise<ClientPic>): Promise<void>; // web-only
 
   shouldReturnOnError(): boolean; // web-only M_ShouldReturnOnError
   connectionError(reason: string): void; // web-only M_ConnectionError
@@ -1102,6 +1104,11 @@ What changed from the first sketch:
   4B. `ClientServices` grew from the renderer alone to the draw functions, the
   menu sound, pointer lock and the lobby.
 
+Both halves come from a table of games: `src/app/games.ts` has the server halves
+and `src/app/client_games.ts` the client halves, so the dedicated server loads
+no client module. The entry points read the tables and name no game.
+`headless_init` takes both halves as its first argument (`PlayableGame`).
+
 Where each half goes at run time:
 
 - **`GameModule`**: the entry point passes it to
@@ -1109,7 +1116,7 @@ Where each half goes at run time:
   `Cmd_Init(game.defaultCfg)` and `PR_Init(game.progs)`, and passes it to
   `Host_InitCommands`, which calls `game.initCommands()`.
   `server/game_server.ts` never calls `Host_Init`: its `Host_Init_Server` makes
-  the same calls with `quakeGame` itself.
+  the same calls with the game from `games.ts`.
 - **`ClientGame`**: the entry point passes it to `CL_Host_Register` as
   `platform.game`. `CL_Host_Register` calls `createClient(services)` once and
   writes the result, `protocol.tempEntities` and `protocol.id` to
@@ -1158,7 +1165,7 @@ export const quakeGame = {
   },
 };
 
-// src/games/quake/cl_game.js: loaded by main.js and headless_host.ts only
+// src/games/quake/cl_game.ts: loaded through src/app/client_games.ts only
 export const quakeClientGame = {
   createClient: createQuakeClient, // the menus, HUD and screen
   protocol: { id: ICARO_GAME_QUAKE, tempEntities: quakeTempEntities },
@@ -1262,6 +1269,10 @@ stub's `worldspawn` precaches `progs/player.mdl`: `SV_CreateBaseline`
 (`sv_main.js`, as id's `sv_main.c`) looks that model up for every client slot
 and calls `Sys_Error` if the game didn't precache it, a Quake asset name core
 still assumes.
+
+`tests/stub_client_game_test.js` does the same for the client half: it boots the
+headless client with a stub `GameModule` and `ClientGame`, runs a map of Icaro's
+base, and checks that its import graph reaches nothing in `src/games/`.
 
 ### 2.8 Coverage
 

@@ -20,8 +20,9 @@ import {
   URLCfg_GameSwitchSearch,
   URLCfg_LobbyPrompt,
 } from "../platform/browser/url_config.ts";
-import { quakeGame } from "../games/quake/game.ts";
-import { quakeClientGame } from "../games/quake/cl_game.ts";
+import { game_client_state } from "../core/game_client.ts";
+import type { ClientPic } from "../core/game_module.ts";
+import { defaultGame } from "./client_games.ts";
 import { HostGuard_Create } from "./host_guard.ts";
 import { Cvar_RegisterVariable, Cvar_SetTransient } from "../core/cvar.ts";
 import { Con_Printf } from "../core/console.ts";
@@ -34,11 +35,6 @@ import {
   COM_SetLooseFileBasePaths,
 } from "../core/pak.ts";
 import { Pak_DropPrefetched } from "../platform/pak_prefetch.ts";
-import {
-  M_AgentState,
-  M_CONTINUE_PIC,
-  M_SetContinuePic,
-} from "../games/quake/menu.ts";
 import { SCR_ModalMessage, SCR_SetA11yHook } from "../core/client/gl_screen.ts";
 import { CL_SetPrintHook } from "../core/client/cl_parse.ts";
 import { key_state } from "../core/key_state.ts";
@@ -213,15 +209,16 @@ function WebMCP_Frame() {
 const a11ySources = {
   menuOpen: () => key_state.key_dest === key_menu,
   menu: () => {
-    const state = M_AgentState();
+    const client = game_client_state.client;
+    const state = client !== null ? client.menuState() : null;
     const open = Agent_Menu();
     return {
       // A menu without row labels has only its name, in the ui= line
       menu: open !== null ?
         open.menu :
         /^ui=menu:(\w+)/.exec(Agent_UIText())?.[1] ?? "",
-      cursor: state.cursor,
-      grab: state.grab,
+      cursor: state !== null ? state.cursor : -1,
+      grab: state !== null && state.grab,
       rows: open !== null ? open.rows : null,
     };
   },
@@ -253,21 +250,22 @@ function A11y_Start() {
 }
 
 /**
- * Decodes the engine pak's Continue picture for the main menu. Without it the
- * menu draws the row as text.
+ * Decodes a PNG in the mounted paks, for GameClient.loadPics. Null when there
+ * is no such file or it can't be decoded.
  */
-async function Engine_LoadContinuePic() {
-  const file = COM_FindFile(M_CONTINUE_PIC);
+async function Engine_LoadPNGPic(path: string): Promise<ClientPic> {
+  const file = COM_FindFile(path);
   // COM_AddEnginePak has already warned about a pak that didn't load
-  if (file === null) return;
+  if (file === null) return null;
   const url = URL.createObjectURL(
     // a pak file's own bytes, never a SharedArrayBuffer's
     new Blob([file.data as Uint8Array<ArrayBuffer>], { type: "image/png" }),
   );
   try {
-    M_SetContinuePic(await Draw_CachePicFromPNG(M_CONTINUE_PIC, url));
+    return await Draw_CachePicFromPNG(path, url);
   } catch {
-    Sys_Printf("Warning: Could not decode %s\n", M_CONTINUE_PIC);
+    Sys_Printf("Warning: Could not decode %s\n", path);
+    return null;
   } finally {
     URL.revokeObjectURL(url);
   }
@@ -440,8 +438,8 @@ export async function Engine_Start(
   const clhost = CL_Host_Register({
     vid,
     renderer: browserRenderer.renderer,
-    // Quake's client half: its menus, HUD and temp entities
-    game: quakeClientGame,
+    // The game's client half: its menus, HUD and temp entities
+    game: defaultGame.clientGame,
     getPaletteTable: () => d_8to24table,
     VID_Init,
     VID_Shutdown,
@@ -477,7 +475,7 @@ export async function Engine_Start(
   Cvar_RegisterVariable(webmcp);
 
   Perf_Mark("host-init-start");
-  await Host_Init(parms, quakeGame, clhost);
+  await Host_Init(parms, defaultGame.game, clhost);
   Perf_Measure("host-init", "host-init-start");
   UD_Init();
 
@@ -486,7 +484,8 @@ export async function Engine_Start(
     loadingOverlay.remove();
   }
 
-  await Engine_LoadContinuePic();
+  const gameClient = game_client_state.client;
+  if (gameClient !== null) await gameClient.loadPics(Engine_LoadPNGPic);
 
   // Check URL parameters for auto-join
   const roomId = urlParams.get("room");

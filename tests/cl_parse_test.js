@@ -748,10 +748,11 @@ function fuzzClient() {
     const { headless_frame, headless_init, headless_map } = await import(
       "../src/app/headless_host.ts"
     );
+    const { defaultGame } = await import("../src/app/client_games.ts");
     const { Cbuf_AddText } = await import("../src/core/cmd.ts");
     const quiet = (await import("./support/fuzz.js")).FZ_Quiet();
     const captured = [];
-    await TD_WithBasePak((pak) => headless_init({ pak }));
+    await TD_WithBasePak((pak) => headless_init(defaultGame, { pak }));
     const loop = net.net_drivers[0]; // NET_Init fills it
     const get = loop.QGetMessage;
     try {
