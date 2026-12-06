@@ -34,11 +34,8 @@ import {
 import { SV_Physics } from "../../src/core/server/sv_phys.ts";
 import { SV_Move } from "../../src/core/server/world.ts";
 import { sv } from "../../src/core/server/server.ts";
-import {
-  Mod_Init,
-  Mod_SetLoadClientAssets,
-  R_InitTextures,
-} from "../../src/core/model/gl_model.ts";
+import { Mod_SetLoadClientAssets } from "../../src/core/model/mod_shared.ts";
+import { Mod_Init, R_InitTextures } from "../../src/core/model/model.ts";
 import { GD_BENCH_MAPS } from "../../gamedata/game_data.ts";
 import { host_timing } from "../../src/core/host_state.ts";
 import { arg, median, mulberry32 } from "./args.js";

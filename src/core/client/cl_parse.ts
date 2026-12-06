@@ -237,7 +237,7 @@ import {
   V_StopPitchDrift,
   V_UpdatePunchAngles,
 } from "./view.ts";
-import { Mod_ForName } from "../model/gl_model.ts";
+import { Mod_ForName } from "../model/model.ts";
 import {
   CL_AcknowledgeCommand,
   CL_AcknowledgeMove,
@@ -1312,7 +1312,7 @@ export function CL_ParseUpdate(bits: number) {
  * Ironwail's CL_ParseUpdate under PROTOCOL_FITZQUAKE and PROTOCOL_RMQ: the
  * U_EXTEND1 and U_EXTEND2 bytes, and alpha, scale, a second frame and model
  * byte and the lerp finish time after the angles. The model is looked up
- * after U_MODEL2, as in Ironwail. Not ported: ST_FRAMETIME (gl_model.ts has
+ * after U_MODEL2, as in Ironwail. Not ported: ST_FRAMETIME (mod_types.ts has
  * no such synctype).
  */
 function CL_ParseUpdateFitz(bits: number) {

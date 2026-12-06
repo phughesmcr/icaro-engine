@@ -1,11 +1,10 @@
 // Ported from: WinQuake/gl_model.c and gl_draw.c (GL_LoadTexture,
 // R_InitTextures), QuakeSpasm/Ironwail gl_texmgr.c (TexMgr_AlphaEdgeFix,
 // gl_texture_anisotropy) and gl_sky.c (Sky_LoadTexture, via R_InitSky)
-// The renderer side of model loading, split out of gl_model.ts so the
-// loaders (mod_brush.ts, mod_alias.ts, mod_sprite.ts) don't import three:
+// The renderer side of model loading, split out of the model code
+// (model.ts) so the loaders (mod_brush.ts, mod_alias.ts, mod_sprite.ts) don't import three:
 // Three.js textures, the sky layers, warp polygons (gl_warp.ts), alias
-// display lists (gl_mesh.ts) and MD5 meshes (gl_md5.ts). gl_model.ts
-// re-exports the names its importers use.
+// display lists (gl_mesh.ts) and MD5 meshes (gl_md5.ts).
 
 import * as THREE from "three";
 import {

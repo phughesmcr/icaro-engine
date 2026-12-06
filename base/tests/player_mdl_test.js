@@ -8,7 +8,9 @@ import { assert, assertEqual } from "../../tests/support/assert.js";
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../../src/render/gl_rsurf.ts");
 
-const gl_model = await import("../../src/core/model/gl_model.ts");
+const types_mod = await import("../../src/core/model/mod_types.ts");
+
+const model_mod = await import("../../src/core/model/model.ts");
 const { COM_AddPack } = await import("../../src/core/pak.ts");
 const { TR_BindClient } = await import("../../tests/support/render_bind.js");
 TR_BindClient();
@@ -70,9 +72,9 @@ Deno.test("base player.mdl: the engine's loader reads the mesh and the skin", ()
     files: [{ name: PLAYER_MDL_NAME, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
   });
-  const mod = gl_model.Mod_ForName(PLAYER_MDL_NAME, true);
-  assertEqual(mod.type, gl_model.mod_alias, "an alias model");
-  const hdr = gl_model.Mod_Extradata(mod);
+  const mod = model_mod.Mod_ForName(PLAYER_MDL_NAME, true);
+  assertEqual(mod.type, types_mod.mod_alias, "an alias model");
+  const hdr = model_mod.Mod_Extradata(mod);
   assertEqual(hdr.numframes, parsed.frames.length, "frames");
   assertEqual(hdr.numverts, parsed.verts.length, "verts");
   assertEqual(hdr.numtris, parsed.tris.length, "tris");

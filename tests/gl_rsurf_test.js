@@ -15,7 +15,9 @@ const gl_rmain = await import("../src/render/gl_rmain.ts");
 const { cl } = await import("../src/core/client/client.ts");
 const gl_materials = await import("../src/render/gl_materials.ts");
 const THREE = await import("three");
-const { SURF_DRAWWATER } = await import("../src/core/model/gl_model.ts");
+const { SURF_DRAWWATER } = await import(
+  "../src/core/model/mod_types.ts"
+);
 const mod_types = await import("../src/core/model/mod_types.ts");
 const { SURF_DRAWTURB } = mod_types;
 const { frustum } = await import("../src/render/gl_frustum.ts");

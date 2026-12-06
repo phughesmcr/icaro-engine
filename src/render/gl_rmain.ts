@@ -95,6 +95,12 @@ import {
   mod_brush,
   mod_sprite,
   mplane_t,
+  SPR_FACING_UPRIGHT,
+  SPR_ORIENTED,
+  SPR_SINGLE,
+  SPR_VP_PARALLEL,
+  SPR_VP_PARALLEL_ORIENTED,
+  SPR_VP_PARALLEL_UPRIGHT,
 } from "../core/model/mod_types.ts";
 import type {
   msprite_t,
@@ -123,16 +129,8 @@ import {
   R_SetupXRFrustum,
   SignbitsForPlane,
 } from "./gl_frustum.ts";
-import {
-  Mod_EnhancedAliasHeader,
-  Mod_PointInLeaf,
-  SPR_FACING_UPRIGHT,
-  SPR_ORIENTED,
-  SPR_SINGLE,
-  SPR_VP_PARALLEL,
-  SPR_VP_PARALLEL_ORIENTED,
-  SPR_VP_PARALLEL_UPRIGHT,
-} from "../core/model/gl_model.ts";
+import { Mod_PointInLeaf } from "../core/model/model.ts";
+import { Mod_EnhancedAliasHeader } from "../core/model/mod_alias.ts";
 import {
   lightcolor,
   lightspot,
@@ -1996,7 +1994,7 @@ function R_AnimateLight() {
   }
 }
 
-// Mod_PointInLeaf: imported from gl_model.ts
+// Mod_PointInLeaf: imported from model.ts
 
 function R_MarkLeaves() {
   R_MarkLeaves_impl();

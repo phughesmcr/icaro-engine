@@ -6,7 +6,9 @@ import { assertEqual } from "./support/assert.js";
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../src/render/gl_rsurf.ts");
 const gl_water = await import("../src/render/gl_water.ts");
-const gl_model = await import("../src/core/model/gl_model.ts");
+const types_mod = await import("../src/core/model/mod_types.ts");
+const model_mod = await import("../src/core/model/model.ts");
+const brush_mod = await import("../src/core/model/mod_brush.ts");
 const { cl } = await import("../src/core/client/client.ts");
 const { r_wateralpha, r_novis } = await import("../src/render/glquake.ts");
 const bspfile = await import("../src/core/bspfile.ts");
@@ -15,13 +17,13 @@ const { Con_SetPrintFunctions } = await import("../src/core/common.ts");
 const { TR_BindClient } = await import("./support/render_bind.js");
 TR_BindClient();
 
-const water = { flags: gl_model.SURF_DRAWTURB | gl_model.SURF_DRAWWATER };
-const lava = { flags: gl_model.SURF_DRAWTURB | gl_model.SURF_DRAWLAVA };
-const slime = { flags: gl_model.SURF_DRAWTURB | gl_model.SURF_DRAWSLIME };
-const tele = { flags: gl_model.SURF_DRAWTURB | gl_model.SURF_DRAWTELE };
+const water = { flags: types_mod.SURF_DRAWTURB | types_mod.SURF_DRAWWATER };
+const lava = { flags: types_mod.SURF_DRAWTURB | types_mod.SURF_DRAWLAVA };
+const slime = { flags: types_mod.SURF_DRAWTURB | types_mod.SURF_DRAWSLIME };
+const tele = { flags: types_mod.SURF_DRAWTURB | types_mod.SURF_DRAWTELE };
 
-const ALL_LIQUIDS = gl_model.SURF_DRAWWATER | gl_model.SURF_DRAWLAVA |
-  gl_model.SURF_DRAWSLIME | gl_model.SURF_DRAWTELE;
+const ALL_LIQUIDS = types_mod.SURF_DRAWWATER | types_mod.SURF_DRAWLAVA |
+  types_mod.SURF_DRAWSLIME | types_mod.SURF_DRAWTELE;
 
 function setCvar(cvar, value) {
   cvar.value = value;
@@ -32,9 +34,9 @@ function setCvar(cvar, value) {
 function withWorld(entities, fn) {
   const cvars = [
     r_wateralpha,
-    gl_model.r_lavaalpha,
-    gl_model.r_slimealpha,
-    gl_model.r_telealpha,
+    types_mod.r_lavaalpha,
+    types_mod.r_slimealpha,
+    types_mod.r_telealpha,
   ];
   const saved = cvars.map((c) => c.value);
   const oldWorld = cl.worldmodel;
@@ -49,32 +51,32 @@ function withWorld(entities, fn) {
 
 Deno.test("liquid textures get their SURF_DRAW* flag by name", () => {
   assertEqual(
-    gl_model.Mod_LiquidFlagFromName("*lava1"),
-    gl_model.SURF_DRAWLAVA,
+    brush_mod.Mod_LiquidFlagFromName("*lava1"),
+    types_mod.SURF_DRAWLAVA,
     "lava",
   );
   assertEqual(
-    gl_model.Mod_LiquidFlagFromName("*slime0"),
-    gl_model.SURF_DRAWSLIME,
+    brush_mod.Mod_LiquidFlagFromName("*slime0"),
+    types_mod.SURF_DRAWSLIME,
     "slime",
   );
   assertEqual(
-    gl_model.Mod_LiquidFlagFromName("*teleport"),
-    gl_model.SURF_DRAWTELE,
+    brush_mod.Mod_LiquidFlagFromName("*teleport"),
+    types_mod.SURF_DRAWTELE,
     "tele",
   );
   assertEqual(
-    gl_model.Mod_LiquidFlagFromName("*water1"),
-    gl_model.SURF_DRAWWATER,
+    brush_mod.Mod_LiquidFlagFromName("*water1"),
+    types_mod.SURF_DRAWWATER,
     "water",
   );
   assertEqual(
-    gl_model.Mod_LiquidFlagFromName("*04water"),
-    gl_model.SURF_DRAWWATER,
+    brush_mod.Mod_LiquidFlagFromName("*04water"),
+    types_mod.SURF_DRAWWATER,
     "other",
   );
   for (const name of ["r_lavaalpha", "r_slimealpha", "r_telealpha"]) {
-    assertEqual(gl_model[name].string, "0", name + " defaults to 0");
+    assertEqual(types_mod[name].string, "0", name + " defaults to 0");
   }
 });
 
@@ -95,8 +97,8 @@ Deno.test("by default every liquid uses r_wateralpha, as in GLQuake", () => {
 Deno.test("per-liquid cvars override r_wateralpha", () => {
   withWorld('{\n"classname" "worldspawn"\n}', () => {
     setCvar(r_wateralpha, 0.5);
-    setCvar(gl_model.r_lavaalpha, 1);
-    setCvar(gl_model.r_telealpha, 0.25);
+    setCvar(types_mod.r_lavaalpha, 1);
+    setCvar(types_mod.r_telealpha, 0.25);
     assertEqual(gl_water.GL_WaterAlphaForSurface(water), 0.5, "water");
     assertEqual(gl_water.GL_WaterAlphaForSurface(lava), 1, "lava");
     assertEqual(gl_water.GL_WaterAlphaForSurface(tele), 0.25, "tele");
@@ -148,7 +150,7 @@ Deno.test("worldspawn keys set the map alpha until a cvar changes", () => {
 Deno.test("worldspawn keys apply to liquids the vis can't see through", () => {
   setCvar(r_wateralpha, 1);
   withWorld('{\n"_wateralpha" "0.4"\n"_lavaalpha" "0.3"\n}', (world) => {
-    world.contentstransparent = gl_model.SURF_DRAWLAVA; // water isn't vised
+    world.contentstransparent = types_mod.SURF_DRAWLAVA; // water isn't vised
     assertEqual(
       gl_water.GL_WaterAlphaForSurface(water),
       0.4,
@@ -163,10 +165,10 @@ Deno.test("worldspawn keys apply to liquids the vis can't see through", () => {
 Deno.test("liquid cvars at map load apply only to liquids the vis sees through", () => {
   withWorld('{\n"classname" "worldspawn"\n}', (world) => {
     // set before the first lookup, so the map's parse sees them
-    world.contentstransparent = gl_model.SURF_DRAWLAVA; // only lava is vised
+    world.contentstransparent = types_mod.SURF_DRAWLAVA; // only lava is vised
     setCvar(r_wateralpha, 0.5);
-    setCvar(gl_model.r_lavaalpha, 0.25);
-    setCvar(gl_model.r_telealpha, 0.75);
+    setCvar(types_mod.r_lavaalpha, 0.25);
+    setCvar(types_mod.r_telealpha, 0.75);
     assertEqual(
       gl_water.GL_WaterAlphaForSurface(water),
       1,
@@ -190,7 +192,7 @@ Deno.test("liquid cvars at map load apply only to liquids the vis sees through",
 
     // R_SetWateralpha_f and its siblings only warn about the vis
     setCvar(r_wateralpha, 0.6);
-    setCvar(gl_model.r_telealpha, 0.4);
+    setCvar(types_mod.r_telealpha, 0.4);
     assertEqual(
       gl_water.GL_WaterAlphaForSurface(water),
       0.6,
@@ -318,25 +320,25 @@ function loadWaterVisBsp(name, extraLeafs = 0, vis = undefined) {
     files: [{ name: name, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
   });
-  return gl_model.Mod_ForName(name, true);
+  return model_mod.Mod_ForName(name, true);
 }
 
 Deno.test("Mod_CheckWaterVis finds the liquids the vis sees through", () => {
   const mod = loadWaterVisBsp("maps/__watervis.bsp");
   assertEqual(
-    mod.contentstransparent & gl_model.SURF_DRAWSLIME,
-    gl_model.SURF_DRAWSLIME,
+    mod.contentstransparent & types_mod.SURF_DRAWSLIME,
+    types_mod.SURF_DRAWSLIME,
     "slime sees out",
   );
   assertEqual(
-    mod.contentstransparent & gl_model.SURF_DRAWLAVA,
+    mod.contentstransparent & types_mod.SURF_DRAWLAVA,
     0,
     "lava sees only lava",
   );
   assertEqual(
     mod.contentstransparent &
-      (gl_model.SURF_DRAWWATER | gl_model.SURF_DRAWTELE),
-    gl_model.SURF_DRAWWATER | gl_model.SURF_DRAWTELE,
+      (types_mod.SURF_DRAWWATER | types_mod.SURF_DRAWTELE),
+    types_mod.SURF_DRAWWATER | types_mod.SURF_DRAWTELE,
     "liquids the map lacks count as see-through",
   );
 });
@@ -363,12 +365,12 @@ Deno.test("Mod_CheckWaterVis sizes PVS rows from visleafs, not all the leafs", (
     );
     assertEqual(mod.viswarn, false, "viswarn");
     assertEqual(
-      mod.contentstransparent & gl_model.SURF_DRAWSLIME,
-      gl_model.SURF_DRAWSLIME,
+      mod.contentstransparent & types_mod.SURF_DRAWSLIME,
+      types_mod.SURF_DRAWSLIME,
       "slime sees out",
     );
     assertEqual(
-      mod.contentstransparent & gl_model.SURF_DRAWLAVA,
+      mod.contentstransparent & types_mod.SURF_DRAWLAVA,
       0,
       "lava sees only lava",
     );

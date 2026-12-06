@@ -9,7 +9,7 @@ import { assertEqual } from "./support/assert.js";
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../src/render/gl_rsurf.ts");
 const gl_world_meshes = await import("../src/render/gl_world_meshes.ts");
-const gl_model = await import("../src/core/model/gl_model.ts");
+const model_mod = await import("../src/core/model/model.ts");
 const bspfile = await import("../src/core/bspfile.ts");
 const { COM_AddPack } = await import("../src/core/pak.ts");
 const { d_8to24table, vid } = await import("../src/platform/browser/vid.ts");
@@ -126,7 +126,7 @@ function loadTextures(textures) {
     files: [{ name: name, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
   });
-  const mod = gl_model.Mod_ForName(name, true);
+  const mod = model_mod.Mod_ForName(name, true);
   const byName = new Map();
   for (let i = 0; i < mod.numtextures; i++) {
     const t = mod.textures[i];
@@ -262,6 +262,6 @@ Deno.test("'{' textures make index 255 transparent and alpha-test it", () => {
 Deno.test("TexMgr_AlphaEdgeFix leaves a texel with no opaque neighbour", () => {
   // 2 x 1: both transparent, so nothing to average
   const data = new Uint8Array([1, 2, 3, 0, 4, 5, 6, 0]);
-  gl_model.TexMgr_AlphaEdgeFix(data, 2, 1);
+  model_mod.TexMgr_AlphaEdgeFix(data, 2, 1);
   assertEqual(data.join(","), "1,2,3,0,4,5,6,0", "unchanged");
 });

@@ -35,7 +35,7 @@ import {
 } from "../src/core/server/sv_main.ts";
 import { SV_Physics } from "../src/core/server/sv_phys.ts";
 import { FL_MONSTER, sv, svs } from "../src/core/server/server.ts";
-import { Mod_Init, R_InitTextures } from "../src/core/model/gl_model.ts";
+import { Mod_Init, R_InitTextures } from "../src/core/model/model.ts";
 import {
   Sys_DoubleTime,
   Sys_FloatTime,

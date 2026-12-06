@@ -345,7 +345,7 @@ Deno.test("R_MergeBatchDraws skips the walk when nothing changed", () => {
 });
 
 // The lightmap array's uploads (R_UploadLightmapRect) on a built world.
-const gl_model = await import("../src/core/model/gl_model.ts");
+const model_mod = await import("../src/core/model/model.ts");
 const { cl } = await import("../src/core/client/client.ts");
 const { COM_AddPack } = await import("../src/core/pak.ts");
 const { writeMap, smallMap } = await import(
@@ -366,7 +366,7 @@ function litWorld() {
     files: [{ name, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
   });
-  return gl_model.Mod_ForName(name, true);
+  return model_mod.Mod_ForName(name, true);
 }
 
 function withWorld(fn) {

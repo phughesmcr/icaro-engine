@@ -1,11 +1,13 @@
-// gl_model.ts and gl_model_upload.ts: texture loading, filtering,
+// model.ts, mod_shared.ts and gl_model_upload.ts: texture loading, filtering,
 // subdivision and sky sizes.
 import { assertEqual, assertThrows } from "./support/assert.js";
 import { gl_texfilter } from "../src/core/gl_texfilter_state.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
-const gl_model = await import("../src/core/model/gl_model.ts");
+const types_mod = await import("../src/core/model/mod_types.ts");
+const shared_mod = await import("../src/core/model/mod_shared.ts");
+const model_mod = await import("../src/core/model/model.ts");
 const glquake = await import("../src/render/glquake.ts");
 await import("../src/render/gl_rsurf.ts");
 const gl_surf_anim = await import("../src/render/gl_surf_anim.ts");
@@ -37,9 +39,9 @@ function makeTexture(name) {
 }
 
 Deno.test("model clearing disposes only map-owned Three textures", () => {
-  const brush = gl_model.Mod_FindName("__test_texture_owner.bsp");
-  const sprite = gl_model.Mod_FindName("__test_texture_owner.spr");
-  const alias = gl_model.Mod_FindName("__test_texture_owner.mdl");
+  const brush = shared_mod.Mod_FindName("__test_texture_owner.bsp");
+  const sprite = shared_mod.Mod_FindName("__test_texture_owner.spr");
+  const alias = shared_mod.Mod_FindName("__test_texture_owner.mdl");
   const brushDescriptors = Object.getOwnPropertyDescriptors(brush);
   const spriteDescriptors = Object.getOwnPropertyDescriptors(sprite);
   const aliasDescriptors = Object.getOwnPropertyDescriptors(alias);
@@ -70,21 +72,21 @@ Deno.test("model clearing disposes only map-owned Three textures", () => {
       glquake.GL_RegisterTexture(texture);
     }
 
-    brush.type = gl_model.mod_brush;
+    brush.type = types_mod.mod_brush;
     brush.needload = false;
     brush.textures = [{ gl_texture: base }];
     brush._threeTextures = new Set([base, fullbright, solidSky, alphaSky]);
 
-    sprite.type = gl_model.mod_sprite;
+    sprite.type = types_mod.mod_sprite;
     sprite.needload = false;
     sprite.cache = { data: { texture: spriteTexture } };
     sprite._threeTextures = new Set([spriteTexture]);
 
-    alias.type = gl_model.mod_alias;
+    alias.type = types_mod.mod_alias;
     alias.needload = false;
     alias._threeTextures = new Set([aliasTexture]);
 
-    gl_model.Mod_ClearAll();
+    model_mod.Mod_ClearAll();
     for (
       const texture of [base, fullbright, spriteTexture, solidSky, alphaSky]
     ) {
@@ -136,7 +138,7 @@ Deno.test("model clearing disposes only map-owned Three textures", () => {
     );
     assertEqual(base.needsUpdate, false, "disposed filtering exclusion");
 
-    gl_model.Mod_ClearAll();
+    model_mod.Mod_ClearAll();
     for (
       const texture of [base, fullbright, spriteTexture, solidSky, alphaSky]
     ) {
@@ -160,11 +162,11 @@ Deno.test("model clearing disposes only map-owned Three textures", () => {
 });
 
 Deno.test("missing textures use the persistent checkerboard", () => {
-  gl_model.Mod_Init();
-  const fallback = gl_model.R_InitTextures();
+  model_mod.Mod_Init();
+  const fallback = model_mod.R_InitTextures();
   const fallbackTexture = fallback.gl_texture;
   assertEqual(
-    gl_model.R_InitTextures(),
+    model_mod.R_InitTextures(),
     fallback,
     "idempotent fallback descriptor",
   );
@@ -182,21 +184,21 @@ Deno.test("missing textures use the persistent checkerboard", () => {
   );
   assertEqual(material.map, fallbackTexture, "renderer fallback map");
 
-  gl_model.Mod_ClearAll();
+  model_mod.Mod_ClearAll();
   assertEqual(
     fallback.gl_texture,
     fallbackTexture,
     "fallback survives map clearing",
   );
   assertEqual(
-    gl_model.R_InitTextures(),
+    model_mod.R_InitTextures(),
     fallback,
     "fallback survives reinitialization",
   );
 });
 
 Deno.test("gl_texture_anisotropy is clamped and re-applied to mipmapped textures only", () => {
-  const cvar = gl_model.gl_texture_anisotropy;
+  const cvar = model_mod.gl_texture_anisotropy;
   if (Cvar_FindVar(cvar.name) === null) Cvar_RegisterVariable(cvar);
 
   const oldString = cvar.string;
@@ -218,7 +220,7 @@ Deno.test("gl_texture_anisotropy is clamped and re-applied to mipmapped textures
     // No renderer (Deno), so the driver maximum is 1: TexMgr_Anisotropy_f
     // clamps the cvar back and re-filters the mipmapped textures.
     Cvar_Set(cvar.name, "8");
-    gl_model.GL_CheckAnisotropy();
+    shared_mod.GL_CheckAnisotropy();
     assertEqual(cvar.value, 1, "clamped to the driver maximum");
     assertEqual(mipmapped.anisotropy, 1, "mipmapped texture re-filtered");
     assertEqual(mipmapped.needsUpdate, true, "mipmapped texture re-uploaded");
@@ -230,31 +232,31 @@ Deno.test("gl_texture_anisotropy is clamped and re-applied to mipmapped textures
     );
 
     Cvar_Set(cvar.name, "0");
-    gl_model.GL_CheckAnisotropy();
+    shared_mod.GL_CheckAnisotropy();
     assertEqual(cvar.value, 1, "clamped to at least 1");
 
     // A driver maximum of 16: values within it reach the textures as set.
     Cvar_Set(cvar.name, "8");
-    gl_model.GL_CheckAnisotropy(16);
+    shared_mod.GL_CheckAnisotropy(16);
     assertEqual(cvar.value, 8, "value within the maximum kept");
     assertEqual(mipmapped.anisotropy, 8, "mipmapped texture gets 8");
     assertEqual(flat.anisotropy, 4, "texture without mipmaps still untouched");
 
     Cvar_Set(cvar.name, "32");
-    gl_model.GL_CheckAnisotropy(16);
+    shared_mod.GL_CheckAnisotropy(16);
     assertEqual(cvar.value, 16, "clamped to a maximum of 16");
     assertEqual(mipmapped.anisotropy, 16, "mipmapped texture gets 16");
 
     // Unchanged value: no sweep.
     mipmapped.anisotropy = 2;
     mipmapped.needsUpdate = false;
-    gl_model.GL_CheckAnisotropy();
+    shared_mod.GL_CheckAnisotropy();
     assertEqual(mipmapped.needsUpdate, false, "no sweep without a change");
   } finally {
     glquake.GL_UnregisterTexture(mipmapped);
     glquake.GL_UnregisterTexture(flat);
     Cvar_Set(cvar.name, oldString);
-    gl_model.GL_CheckAnisotropy();
+    shared_mod.GL_CheckAnisotropy();
     cvar.archive = oldArchive;
   }
 });
@@ -307,7 +309,7 @@ function countPolys(surface) {
 Deno.test("gl_subdivide_size console cvar controls surface subdivision", () => {
   const oldString = glquake.gl_subdivide_size.string;
   const registered = Cvar_FindVar(glquake.gl_subdivide_size.name);
-  if (registered == null) gl_model.Mod_Init();
+  if (registered == null) model_mod.Mod_Init();
   else if (registered !== glquake.gl_subdivide_size) {
     throw new Error("gl_subdivide_size name is owned by another cvar");
   }
@@ -348,7 +350,7 @@ Deno.test("gl_subdivide_size console cvar controls surface subdivision", () => {
   }
 });
 
-// gl_model.ts R_InitSky hands the sky texture's size and name to gl_warp.ts
+// gl_model_upload.ts R_InitSky hands the sky texture's size and name to gl_warp.ts
 // R_InitSky (QuakeSpasm Sky_LoadTexture), which splits it at any size and
 // returns null when it is too small to split.
 function buildBsp(lumps) {
@@ -431,7 +433,7 @@ function loadSkyBsp(name, width, height) {
     files: [{ name: name, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
   });
-  return gl_model.Mod_ForName(name, true);
+  return model_mod.Mod_ForName(name, true);
 }
 
 Deno.test("a sky texture of another size is split at its own size", () => {
@@ -464,7 +466,7 @@ Deno.test("a sky texture too small to split loads no sky", () => {
     throw new Error("the 256 x 128 sky did not load");
   }
 
-  gl_model.Mod_ClearAll(); // as Host_ClearMemory does before each map
+  model_mod.Mod_ClearAll(); // as Host_ClearMemory does before each map
   loadSkyBsp("maps/__sky_tiny.bsp", 1, 16);
   assertEqual(model_state.solidskytexture, null, "no solid sky");
   assertEqual(model_state.alphaskytexture, null, "no alpha sky");
@@ -610,7 +612,7 @@ function loadBsp(bytes) {
     files: [{ name: name, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
   });
-  return gl_model.Mod_ForName(name, true);
+  return model_mod.Mod_ForName(name, true);
 }
 
 function minimalLumps(numleafs) {
@@ -629,10 +631,14 @@ Deno.test("Mod_DecompressVis stops at the end of truncated vis data", () => {
   const model = { numleafs: 64, name: "trunc", viswarn: false };
 
   // dirty the shared row so stale bits would show
-  gl_model.Mod_DecompressVis(null, 0, model);
+  shared_mod.Mod_DecompressVis(null, 0, model);
 
   // a zero run whose count byte is missing (lump ends after the 0)
-  let row = gl_model.Mod_DecompressVis(new Uint8Array([0xaa, 0x00]), 0, model);
+  let row = shared_mod.Mod_DecompressVis(
+    new Uint8Array([0xaa, 0x00]),
+    0,
+    model,
+  );
   assertEqual(row[0], 0xaa, "literal byte before the cut");
   for (let i = 1; i < 8; i++) {
     assertEqual(row[i], 0, `byte ${i} after a cut-off run`);
@@ -640,8 +646,8 @@ Deno.test("Mod_DecompressVis stops at the end of truncated vis data", () => {
   assertEqual(model.viswarn, true, "warned once");
 
   // literal bytes that stop short of the row
-  gl_model.Mod_DecompressVis(null, 0, model);
-  row = gl_model.Mod_DecompressVis(
+  shared_mod.Mod_DecompressVis(null, 0, model);
+  row = shared_mod.Mod_DecompressVis(
     new Uint8Array([0x01, 0x02, 0x03]),
     1,
     model,
@@ -653,8 +659,8 @@ Deno.test("Mod_DecompressVis stops at the end of truncated vis data", () => {
   }
 
   // an offset already past the end of the data
-  gl_model.Mod_DecompressVis(null, 0, model);
-  row = gl_model.Mod_DecompressVis(new Uint8Array(4), 100, model);
+  shared_mod.Mod_DecompressVis(null, 0, model);
+  row = shared_mod.Mod_DecompressVis(new Uint8Array(4), 100, model);
   for (let i = 0; i < 8; i++) {
     assertEqual(row[i], 0, `byte ${i} for an offset past the data`);
   }
@@ -662,14 +668,14 @@ Deno.test("Mod_DecompressVis stops at the end of truncated vis data", () => {
 
 Deno.test("Mod_DecompressVis clamps a zero run that overruns the row", () => {
   // fill a longer row with 0xff so a write past this model's row would show
-  gl_model.Mod_DecompressVis(null, 0, {
+  shared_mod.Mod_DecompressVis(null, 0, {
     numleafs: 64,
     name: "wide",
     viswarn: false,
   });
 
   const model = { numleafs: 16, name: "overrun", viswarn: false };
-  const row = gl_model.Mod_DecompressVis(
+  const row = shared_mod.Mod_DecompressVis(
     new Uint8Array([0x00, 0xff, 0x55]),
     0,
     model,
@@ -683,7 +689,7 @@ Deno.test("Mod_DecompressVis clamps a zero run that overruns the row", () => {
 
   // a well-formed row decompresses as before
   const ok = { numleafs: 32, name: "ok", viswarn: false };
-  const r2 = gl_model.Mod_DecompressVis(
+  const r2 = shared_mod.Mod_DecompressVis(
     new Uint8Array([0x81, 0x00, 0x02, 0x42]),
     0,
     ok,
@@ -703,20 +709,20 @@ Deno.test("PVS rows fit maps with more than 8192 leafs", () => {
   assertEqual(mod.numleafs, numleafs - 1, "visleafs");
   const bytes = (mod.numleafs + 7) >> 3;
 
-  const novis = gl_model.Mod_LeafPVS(mod.leafs[0], mod);
+  const novis = shared_mod.Mod_LeafPVS(mod.leafs[0], mod);
   if (novis.length < bytes) {
     throw new Error(`mod_novis holds ${novis.length} bytes, needs ${bytes}`);
   }
   assertEqual(novis[bytes - 1], 0xff, "mod_novis last byte");
 
-  const pvs = gl_model.Mod_LeafPVS(mod.leafs[numleafs - 1], mod);
+  const pvs = shared_mod.Mod_LeafPVS(mod.leafs[numleafs - 1], mod);
   if (pvs.length < bytes) {
     throw new Error(`decompressed holds ${pvs.length} bytes, needs ${bytes}`);
   }
   assertEqual(pvs[bytes - 1], 0xff, "no-vis leaf: last byte visible");
 
   // the same row object is reused: no allocation per call
-  assertEqual(gl_model.Mod_LeafPVS(mod.leafs[1], mod), pvs, "row reused");
+  assertEqual(shared_mod.Mod_LeafPVS(mod.leafs[1], mod), pvs, "row reused");
 });
 
 Deno.test("Mod_LoadLeafs rejects more than MAX_MAP_LEAFS leafs", () => {

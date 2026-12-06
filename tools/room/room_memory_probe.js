@@ -54,8 +54,11 @@ const { SV_Init, SV_SpawnServer } = await import(
   "../../src/core/server/sv_main.ts"
 );
 const { svs, sv, client_t } = await import("../../src/core/server/server.ts");
-const { Mod_Init, Mod_SetLoadClientAssets, R_InitTextures } = await import(
-  "../../src/core/model/gl_model.ts"
+const { Mod_SetLoadClientAssets } = await import(
+  "../../src/core/model/mod_shared.ts"
+);
+const { Mod_Init, R_InitTextures } = await import(
+  "../../src/core/model/model.ts"
 );
 const { NET_Init } = await import("../../src/core/net/net_main.ts");
 sample("engine modules imported");

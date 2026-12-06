@@ -157,7 +157,7 @@ rg -il 'ironwail|quakespasm|fitzquake|johnfitz' src server
   [GPL version 2 or later](https://github.com/sezero/quakespasm/blob/13f16f2b28f288ba29a0222c28bcf1e41d60cc5a/Quake/snd_umx.c#L1-L22)
   (file header). Source:
   [sezero/quakespasm](https://github.com/sezero/quakespasm).
-- **Quakespasm-Spiked, Spike.** `gl_model.ts` cites it for two features (holey
+- **Quakespasm-Spiked, Spike.** `mod_alias.ts` and `mod_brush.ts` cite it for two features (holey
   alias skins and the water visibility check), and `world.ts` credits Spike for
   a fix taken by way of Ironwail. Licence:
   [GPL version 2 or later](https://github.com/Shpoike/Quakespasm/blob/4c0c55f7830715cf8670f586c7be01ebce262d23/Quake/gl_model.c#L1-L22)

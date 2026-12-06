@@ -4,7 +4,9 @@ import { assertEqual } from "./support/assert.js";
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
 const THREE = await import("three");
-const gl_model = await import("../src/core/model/gl_model.ts");
+const types_mod = await import("../src/core/model/mod_types.ts");
+const shared_mod = await import("../src/core/model/mod_shared.ts");
+const model_mod = await import("../src/core/model/model.ts");
 const gl_mesh = await import("../src/render/gl_mesh.ts");
 const { entity_t } = await import("../src/core/client/client.ts");
 const { COM_AddPack } = await import("../src/core/pak.ts");
@@ -21,8 +23,8 @@ function buildMdl(skin, flags = 0) {
   const size = 84 + 4 + 64 + numverts * 12 + 16 + 4 + 24 + numverts * 4;
   const bytes = new Uint8Array(size);
   const view = new DataView(bytes.buffer);
-  view.setUint32(0, gl_model.IDPOLYHEADER, true);
-  view.setInt32(4, gl_model.ALIAS_VERSION, true);
+  view.setUint32(0, types_mod.IDPOLYHEADER, true);
+  view.setInt32(4, types_mod.ALIAS_VERSION, true);
   for (let i = 0; i < 3; i++) view.setFloat32(8 + i * 4, 1, true); // scale
   view.setInt32(48, 1, true); // numskins
   view.setInt32(52, 8, true); // skinwidth
@@ -44,7 +46,7 @@ function buildMdl(skin, flags = 0) {
   view.setInt32(pos, 1, true); // facesfront
   for (let j = 0; j < 3; j++) view.setInt32(pos + 4 + j * 4, j, true);
   pos += 16;
-  view.setInt32(pos, gl_model.ALIAS_SINGLE, true);
+  view.setInt32(pos, types_mod.ALIAS_SINGLE, true);
   pos += 4 + 24;
   bytes[pos + 4] = 4;
   bytes[pos + 9] = 4;
@@ -62,8 +64,8 @@ function loadMdl(bytes) {
   const oldFullbright = vid.fullbright;
   try {
     vid.fullbright = 224; // VID_SetPalette's value; tests never run it
-    const mod = gl_model.Mod_ForName(name, true);
-    const hdr = gl_model.Mod_Extradata(mod);
+    const mod = model_mod.Mod_ForName(name, true);
+    const hdr = model_mod.Mod_Extradata(mod);
     return { mod, hdr };
   } finally {
     vid.fullbright = oldFullbright;
@@ -108,7 +110,7 @@ Deno.test("alias skins keep fullbright pixels and get a fullbright mask", () => 
     files: [{ name: name, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
   });
-  const serverHdr = gl_model.Mod_Extradata(gl_model.Mod_ForName(name, true));
+  const serverHdr = model_mod.Mod_Extradata(model_mod.Mod_ForName(name, true));
   assertEqual(
     serverHdr.gl_texturenum[0][0]._fullbright == null,
     true,
@@ -198,7 +200,7 @@ Deno.test("world textures still black out their fullbright pixels by default", (
   const oldFullbright = vid.fullbright;
   try {
     vid.fullbright = 224;
-    const world = gl_model.GL_LoadTexture(
+    const world = shared_mod.GL_LoadTexture(
       "__fb_world",
       8,
       8,
@@ -207,7 +209,7 @@ Deno.test("world textures still black out their fullbright pixels by default", (
       false,
       true,
     );
-    const skin = gl_model.GL_LoadTexture(
+    const skin = shared_mod.GL_LoadTexture(
       "__fb_skin",
       8,
       8,
@@ -284,8 +286,8 @@ function buildMdlAliasHoley(skin, flags) {
   const size = 84 + 4 + 64 + numverts * 12 + 16 + 4 + 24 + numverts * 4;
   const bytes = new Uint8Array(size);
   const view = new DataView(bytes.buffer);
-  view.setUint32(0, gl_model.IDPOLYHEADER, true);
-  view.setInt32(4, gl_model.ALIAS_VERSION, true);
+  view.setUint32(0, types_mod.IDPOLYHEADER, true);
+  view.setInt32(4, types_mod.ALIAS_VERSION, true);
   for (let i = 0; i < 3; i++) view.setFloat32(8 + i * 4, 1, true); // scale
   view.setInt32(48, 1, true); // numskins
   view.setInt32(52, 8, true); // skinwidth
@@ -307,7 +309,7 @@ function buildMdlAliasHoley(skin, flags) {
   view.setInt32(pos, 1, true); // facesfront
   for (let j = 0; j < 3; j++) view.setInt32(pos + 4 + j * 4, j, true);
   pos += 16;
-  view.setInt32(pos, gl_model.ALIAS_SINGLE, true);
+  view.setInt32(pos, types_mod.ALIAS_SINGLE, true);
   pos += 4 + 24;
   bytes[pos + 4] = 4;
   bytes[pos + 9] = 4;
@@ -323,19 +325,19 @@ function load(flags) {
     files: [{ name: name, filepos: 0, filelen: bytes.length }],
     data: bytes.buffer,
   });
-  const mod = gl_model.Mod_ForName(name, true);
-  const hdr = gl_model.Mod_Extradata(mod);
+  const mod = model_mod.Mod_ForName(name, true);
+  const hdr = model_mod.Mod_Extradata(mod);
   const e = new entity_t();
   e.model = mod;
   return { mod, hdr, e };
 }
 
 Deno.test("MF_HOLEY skins make index 255 transparent and alpha-test it", () => {
-  assertEqual(gl_model.MF_HOLEY, 1 << 14, "MF_HOLEY");
+  assertEqual(types_mod.MF_HOLEY, 1 << 14, "MF_HOLEY");
 
-  const holey = load(gl_model.MF_HOLEY);
+  const holey = load(types_mod.MF_HOLEY);
   assertEqual(
-    (holey.mod.flags & gl_model.MF_HOLEY) !== 0,
+    (holey.mod.flags & types_mod.MF_HOLEY) !== 0,
     true,
     "flag kept after Mod_SetExtraFlags",
   );
@@ -363,7 +365,7 @@ Deno.test("MF_HOLEY skins make index 255 transparent and alpha-test it", () => {
 });
 
 Deno.test("r_lerpmodels materials follow their base alpha test", () => {
-  const holey = load(gl_model.MF_HOLEY);
+  const holey = load(types_mod.MF_HOLEY);
   const plain = load(0);
   const holeyBase = gl_mesh.R_GetAliasMaterial(holey.hdr, holey.e, true, null);
   const plainBase = gl_mesh.R_GetAliasMaterial(plain.hdr, plain.e, true, null);

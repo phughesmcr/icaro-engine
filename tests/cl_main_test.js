@@ -13,8 +13,11 @@ const {
   CL_RelinkEntities,
   CL_Disconnect,
 } = await import("../src/core/client/cl_main.ts");
-const { Mod_FindName, mod_brush, mod_alias } = await import(
-  "../src/core/model/gl_model.ts"
+const { mod_brush, mod_alias } = await import(
+  "../src/core/model/mod_types.ts"
+);
+const { Mod_FindName } = await import(
+  "../src/core/model/mod_shared.ts"
 );
 const { sv } = await import("../src/core/server/server.ts");
 const { cls, cl, cl_entities } = await import("../src/core/client/client.ts");

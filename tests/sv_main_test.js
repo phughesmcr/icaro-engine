@@ -721,7 +721,7 @@ Deno.test("SV_FatPVS is sized from the world model, not a fixed MAX_MAP_LEAFS", 
       sv.worldmodel = { numleafs, leafs: [{}], nodes: [leaf] };
       const pvs = SV_FatPVS(new Float32Array(3));
       const fatbytes = (numleafs + 31) >> 3;
-      // The bits come from Mod_LeafPVS, whose buffer gl_model.ts still
+      // The bits come from Mod_LeafPVS, whose buffer mod_shared.ts still
       // sizes from MAX_MAP_LEAFS, so only check fatpvs' own size here.
       assert(
         pvs.length >= fatbytes,

@@ -6,12 +6,12 @@
 
 import { COM_EnsureFile } from "../../src/core/pak.ts";
 import { Cmd_Init } from "../../src/core/cmd.ts";
+import { Mod_FindName } from "../../src/core/model/mod_shared.ts";
 import {
-  Mod_FindName,
   Mod_ForName,
   Mod_Init,
   R_InitTextures,
-} from "../../src/core/model/gl_model.ts";
+} from "../../src/core/model/model.ts";
 import { GD_BENCH_MAPS } from "../../gamedata/game_data.ts";
 import { median } from "./args.js";
 import { bench_mount } from "./mount.js";

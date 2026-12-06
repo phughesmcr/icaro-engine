@@ -4,7 +4,7 @@
 //
 // Not in WinQuake. The 2021 rerelease ships an .md5mesh and .md5anim beside
 // most .mdl files; Ironwail draws those instead when r_enhancedmodels is on.
-// gl_model.ts Mod_LoadMD5Replacement decides when and calls in here.
+// mod_alias.ts Mod_LoadMD5Replacement decides when and calls in here.
 //
 // Deliberate deviations from Ironwail, all in how the model is drawn rather
 // than what is drawn:
@@ -32,11 +32,11 @@ import { COM_FindFile } from "../core/pak.ts";
 import { vid } from "../platform/vid_state.ts";
 import {
   aliashdr_t,
-  GL_LoadTexture,
   maliasframedesc_t,
   MAX_SKINS,
   MF_HOLEY,
-} from "../core/model/gl_model.ts";
+} from "../core/model/mod_types.ts";
+import { GL_LoadTexture } from "../core/model/mod_shared.ts";
 import type { model_t } from "../core/model/mod_types.ts";
 import type { RenderAliasHeader } from "./glquake.ts";
 
@@ -1177,7 +1177,7 @@ function MD5_LoadLMP(
  * bounds from the MD5 (Mod_CalcAliasBounds); the port's alias bounds are
  * WinQuake's fixed 16-unit box, which the server's setmodel uses.
  *
- * The caller (gl_model.ts Mod_LoadMD5Replacement) sets loadmodel, so the
+ * The caller (mod_alias.ts Mod_LoadMD5Replacement) sets loadmodel, so the
  * skins belong to mod.
  */
 export function Mod_LoadMD5MeshModel(

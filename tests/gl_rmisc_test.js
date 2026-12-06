@@ -15,7 +15,9 @@ const gl_brush = await import("../src/render/gl_brush.ts");
 const { cl, cl_static_entities, cl_visedicts, cl_entities } = await import(
   "../src/core/client/client.ts"
 );
-const { SPR_SINGLE } = await import("../src/core/model/gl_model.ts");
+const { SPR_SINGLE } = await import(
+  "../src/core/model/mod_types.ts"
+);
 const { TR_BindClient, cl_world } = await import("./support/render_bind.js");
 TR_BindClient();
 const glquake = await import("../src/render/glquake.ts");

@@ -38,7 +38,7 @@ import {
 } from "../src/core/server/world.ts";
 import { qcvm } from "../src/core/progs/progs_state.ts";
 import { server_context } from "../src/core/server_context.ts";
-import { Mod_PointInLeaf } from "../src/core/model/gl_model.ts";
+import { Mod_PointInLeaf } from "../src/core/model/model.ts";
 import { msg_state } from "../src/core/msg_state.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
 import { Room_Build, Room_Parse } from "../base/gen/room.js";

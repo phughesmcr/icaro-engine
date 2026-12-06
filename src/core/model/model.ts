@@ -4,9 +4,19 @@
 // models.c -- model loading and caching
 // models are the only shared resource between a client and server running
 // on the same machine.
-// Split out of gl_model.ts, which re-exports it. The loaders live in
-// mod_brush.ts, mod_alias.ts and mod_sprite.ts; texture and GPU work in
-// gl_model_upload.ts.
+// Where gl_model.c's sections are:
+//   mod_types.ts       constants and structs (gl_model.h, modelgen.h,
+//                      spritegn.h); it imports nothing from the loaders or
+//                      this module, and this module and mod_alias.ts build its
+//                      structs at module load
+//   model.ts           the model cache: Mod_Init, Mod_ForName, PVS helpers
+//   mod_shared.ts      what the loaders and the cache share (Mod_FindName,
+//                      Mod_LeafPVS, GL_LoadTexture and the uploader hooks)
+//   mod_brush.ts       BRUSHMODEL LOADING (Mod_LoadBrushModel)
+//   mod_alias.ts       ALIAS MODELS (Mod_LoadAliasModel, MD5 replacements)
+//   mod_sprite.ts      SPRITE MODELS (Mod_LoadSpriteModel)
+//   gl_model_upload.ts Three.js textures, sky layers and the gl_warp,
+//                      gl_mesh and gl_md5 calls the loaders make
 
 import { URL_SAFE } from "../../platform/trust.ts";
 import {

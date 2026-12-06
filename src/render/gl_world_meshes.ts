@@ -91,8 +91,9 @@ import {
 export const FENCE_ALPHATEST = 0.666;
 
 /**
- * The alphaTest for a world or brush material drawn with diffuse: gl_model.ts
- * GL_LoadTexture sets _cutout on a fence texture that has transparent texels.
+ * The alphaTest for a world or brush material drawn with diffuse:
+ * gl_model_upload.ts GL_LoadTexture sets _cutout on a fence texture that has
+ * transparent texels.
  */
 export function R_SurfaceAlphaTest(diffuse: QuakeTexture | null): number {
   return diffuse != null && diffuse._cutout === true ? FENCE_ALPHATEST : 0;

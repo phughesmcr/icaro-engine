@@ -2,8 +2,6 @@
 // Ironwail gl_model.c
 // Parses a .bsp into model_t data, with QuakeSpasm's external .ent and .vis. Textures, sky layers and warp polygons
 // are made through gl_model_upload.ts; this module does not import three.
-// Split out of gl_model.ts, which re-exports Mod_LiquidFlagFromName and
-// RadiusFromBounds.
 
 import {
   dclipnode_t,

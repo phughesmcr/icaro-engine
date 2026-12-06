@@ -1,5 +1,5 @@
-// gl_model.ts skips drawing data when there is no model uploader and client
-// assets are off (the Deno game server): alias display lists, texels, RGBA
+// The model loaders skip drawing data when there is no model uploader and
+// client assets are off (the Deno game server): alias display lists, texels, RGBA
 // textures and warp polygons.
 // A dedicated load must still give everything the server reads; a client
 // load must still give the drawing data.
@@ -8,7 +8,8 @@ import { assertEqual } from "./support/assert.js";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../src/render/gl_rsurf.ts");
-const gl_model = await import("../src/core/model/gl_model.ts");
+const types_mod = await import("../src/core/model/mod_types.ts");
+const model_mod = await import("../src/core/model/model.ts");
 const { TR_AsDedicated, TR_BindClient } = await import(
   "./support/render_bind.js"
 );
@@ -25,8 +26,8 @@ function buildMdl() {
   const size = 84 + 4 + 64 + numverts * 12 + 16 + 4 + 24 + numverts * 4;
   const bytes = new Uint8Array(size);
   const view = new DataView(bytes.buffer);
-  view.setUint32(0, gl_model.IDPOLYHEADER, true);
-  view.setInt32(4, gl_model.ALIAS_VERSION, true);
+  view.setUint32(0, types_mod.IDPOLYHEADER, true);
+  view.setInt32(4, types_mod.ALIAS_VERSION, true);
   for (let i = 0; i < 3; i++) view.setFloat32(8 + i * 4, 1, true);
   view.setInt32(48, 1, true);
   view.setInt32(52, 8, true);
@@ -49,7 +50,7 @@ function buildMdl() {
   view.setInt32(pos, 1, true);
   for (let j = 0; j < 3; j++) view.setInt32(pos + 4 + j * 4, j, true);
   pos += 16;
-  view.setInt32(pos, gl_model.ALIAS_SINGLE, true);
+  view.setInt32(pos, types_mod.ALIAS_SINGLE, true);
   pos += 4;
   bytes.set(new TextEncoder().encode("stand1"), pos + 8);
   return bytes;
@@ -65,8 +66,8 @@ function loadAlias(dedicated) {
       files: [{ name: name, filepos: 0, filelen: bytes.length }],
       data: bytes.buffer,
     });
-    const mod = gl_model.Mod_ForName(name, true);
-    return { mod, hdr: gl_model.Mod_Extradata(mod) };
+    const mod = model_mod.Mod_ForName(name, true);
+    return { mod, hdr: model_mod.Mod_Extradata(mod) };
   };
   return dedicated ? TR_AsDedicated(load) : load();
 }
@@ -119,7 +120,7 @@ Deno.test("a brush model keeps its hulls and extents in both modes, and warp pol
         files: [{ name: name, filepos: 0, filelen: bytes.length }],
         data: bytes.buffer,
       });
-      const mod = gl_model.Mod_ForName(name, true);
+      const mod = model_mod.Mod_ForName(name, true);
       let polys = 0, extents = 0;
       for (const s of mod.surfaces) {
         if (s.polys != null) polys++;

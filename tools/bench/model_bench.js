@@ -8,12 +8,12 @@
 // Not part of the engine or the test suite.
 
 import { Cmd_Init } from "../../src/core/cmd.ts";
+import { Mod_FindName } from "../../src/core/model/mod_shared.ts";
 import {
-  Mod_FindName,
   Mod_ForName,
   Mod_Init,
   R_InitTextures,
-} from "../../src/core/model/gl_model.ts";
+} from "../../src/core/model/model.ts";
 import { arg, median } from "./args.js";
 import { bench_mount } from "./mount.js";
 
