@@ -1,4 +1,5 @@
-// src/agent.ts screen tier: Agent_Screenshot and Agent_ScreenRGBA against
+// src/games/quake/agent/agent_screen.ts screen tier: Agent_Screenshot and
+// Agent_ScreenRGBA against
 // stub canvases (the headless host has no renderer), and the MCP screenshot
 // tool, which says it has no pixels headless.
 

@@ -147,7 +147,7 @@ function fakeDocument() {
   return doc;
 }
 
-// A store holding the given keys (see src/userdata.ts)
+// A store holding the given keys (see src/platform/storage_port.ts)
 function fakeStore(files = {}) {
   const map = new Map(Object.entries(files));
   return {

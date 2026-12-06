@@ -1,4 +1,5 @@
-// src/url_config.ts: the page's URL parameters, checked against an explicit
+// src/platform/browser/url_config.ts: the page's URL parameters, checked
+// against an explicit
 // allowlist. ?cfg.<cvar>= sets only allowlisted cvars, parsed into numbers and
 // clamped, and never saved. The engine runs headless for the cvar checks
 // (src/app/headless_host.ts), so the cvars are the real registered ones.

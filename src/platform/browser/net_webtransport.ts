@@ -173,7 +173,7 @@ class WebTransportConnection {
     // - Reliable bidirectional stream: signon messages, stringcmds
     // - Unreliable datagrams: entity updates, movement
     // - The first reliable frame in each direction is the connect
-    //   handshake (WT_BuildHelloFrame in src/net.ts)
+    //   handshake (WT_BuildHelloFrame in src/platform/net_framing.ts)
     this.reliableStream = null;
     this.reliableWriter = null;
     this.reliableReader = null;
@@ -963,7 +963,8 @@ async function _WT_ConnectViaLobby(
  * - Unreliable datagrams: transport_packet
  *   transport_packet: [magic:1][sequence:4][ack:4][quake_payload...]
  * - The first reliable frame each way is the connect handshake
- *   (WT_BuildHelloFrame / WT_BuildHandshakeReplyFrame in net.ts)
+ *   (WT_BuildHelloFrame / WT_BuildHandshakeReplyFrame in
+ * src/platform/net_framing.ts)
  */
 async function _WT_ConnectDirect(
   url: string,

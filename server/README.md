@@ -167,7 +167,7 @@ so the per-IP limits are unchanged for them.
 | `-map <name>`                                                                     | `start`                          | Starting map                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `-pak <path>`                                                                     | `<data>/librequake/id1/pak0.pak` | Path to `pak0.pak`                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `-rogue`, `-hipnotic`, `-quoth`                                                   | off                              | Mission pack, as WinQuake's flags and QuakeSpasm's `-quoth` (which sets `hipnotic` but loads only `quoth/`): also loads `rogue/pak0.pak`, `hipnotic/pak0.pak` or `quoth/pak0.pak` (and later paks) from the basedir, searched first. The basedir is the `-pak` file's directory, or its parent when that directory is `id1` (as in C and the 2021 rerelease, `-pak ~/.quake/rerelease/id1/pak0.pak`). Browser clients must use the matching `?game=` (and `?base=rerelease`) |
-| `-game <dir>`                                                                     | none                             | The C `-game`: also loads `<basedir>/<dir>/pak0.pak` (and later paks), searched first, e.g. the rerelease's `mg1`. One directory name that `COM_GameDirIsValid` (`src/common.ts`) accepts; the last `-game` wins. `-game rogue`, `hipnotic` or `quoth` also sets the mission-pack flags                                                                                                                                                                                      |
+| `-game <dir>`                                                                     | none                             | The C `-game`: also loads `<basedir>/<dir>/pak0.pak` (and later paks), searched first, e.g. the rerelease's `mg1`. One directory name that `COM_GameDirIsValid` (`src/core/common.ts`) accepts; the last `-game` wins. `-game rogue`, `hipnotic` or `quoth` also sets the mission-pack flags                                                                                                                                                                                      |
 | `-coop <0\|1>`, `-teamplay <n>`, `-skill <n>`, `-fraglimit <n>`, `-timelimit <n>` | off (cvar defaults)              | The Game Options values the lobby forwards from a room request, set as cvars before the map spawns. Clamped to the menu's ranges (teamplay 0–2, or 0–6 with `-rogue` or `-game rogue`; skill 0–3; fraglimit 0–100; timelimit 0–60); only the options given are set. `-coop 1` turns `deathmatch` off                                                                                                                                                                         |
 | `-ticrate <seconds>` | `0.05` (20 Hz) | `sys_ticrate`, the server frame's period, from 0.001 to 0.1; anything else is ignored. A shorter period costs more CPU and bandwidth |
 | `-cert <path>`                                                                    | `cert.pem`                       | TLS certificate file                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
@@ -200,7 +200,7 @@ so the per-IP limits are unchanged for them.
   and joins, refuses a public room whose name holds a link or a blocked word,
   and refuses to host for an IP listed in `BLOCKED_HOSTS` (comma-separated, read
   at startup; see `lobby/worker/README.md`). The client's WebRTC driver is
-  `src/net_webrtc.ts` and its lobby signaller `src/net_rtclobby.ts`; Start Game's _Host on: This
+  `src/platform/browser/net_webrtc.ts` and its lobby signaller `src/platform/browser/net_rtclobby.ts`; Start Game's _Host on: This
   browser_ hosts such a room and Join Game takes its code (see
   `docs/design/browser-hosted-rooms.md`). Over WebTransport, a `LOBBY_JOIN` of such a
   code only says to join over WebSocket, or that there is no such room; misses
@@ -232,7 +232,7 @@ choose otherwise:
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `?transport=ws`         | Use WebSocket even where WebTransport exists                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `?transport=wt`         | Use WebTransport (when the browser has it)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `?server=wss://host/mp` | The lobby. A `ws://` or `wss://` URL implies WebSocket; an `https://` or `wts://` lobby is converted (`https` becomes `wss`). Only a plain host (and port), or for `ws`/`wss` a path of plain segments, is accepted: anything else is refused rather than quoted into a `connect` command (`Sys_ParseLobbyURL` in `src/sys.js`). The host must be a public DNS name, or this machine or a private network (`localhost`, `127.x`, `10.x`, `172.16-31.x`, `192.168.x`, `[::1]`), and plain `ws://` works only for those (`URLCfg_LobbyServer` in `src/url_config.ts`). A lobby other than the one the page would use without it is asked about once per page load, on a yes/no prompt naming its host, and until a yes neither the room link nor the menus connect to it |
+| `?server=wss://host/mp` | The lobby. A `ws://` or `wss://` URL implies WebSocket; an `https://` or `wts://` lobby is converted (`https` becomes `wss`). Only a plain host (and port), or for `ws`/`wss` a path of plain segments, is accepted: anything else is refused rather than quoted into a `connect` command (`Sys_ParseLobbyURL` in `src/platform/sys.ts`). The host must be a public DNS name, or this machine or a private network (`localhost`, `127.x`, `10.x`, `172.16-31.x`, `192.168.x`, `[::1]`), and plain `ws://` works only for those (`URLCfg_LobbyServer` in `src/platform/browser/url_config.ts`). A lobby other than the one the page would use without it is asked about once per page load, on a yes/no prompt naming its host, and until a yes neither the room link nor the menus connect to it |
 
 Without `?server=`, a WebSocket client on a `localhost` page uses
 `ws://127.0.0.1:4433` (`deno task lobby`); a page on any other host uses
@@ -260,7 +260,7 @@ works under any prefix:
 
 Trade-off: WebSocket is one ordered TCP stream, so there are no unreliable
 datagrams. Each message starts with a channel byte (reliable or unreliable; see
-`WS_CHANNEL_*` in `../src/net.ts`) so both sides keep Quake's split, but a lost
+`WS_CHANNEL_*` in `../src/platform/net_framing.ts`) so both sides keep Quake's split, but a lost
 TCP segment delays every later message (head-of-line blocking): on a lossy link
 the game stutters where WebTransport would drop the odd update. To stop stale
 updates piling up, senders drop unreliable messages while their socket is backed
@@ -515,7 +515,7 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
     acknowledgments. Client prediction takes its acknowledgement from the game
     stream (`svc_moveack`, `PROTOCOL_ICARO` revision 3), and from this header
     only for older revisions.
-  - **Connect handshake** (defined in `../src/net.ts`): the first reliable frame
+  - **Connect handshake** (defined in `../src/platform/net_framing.ts`): the first reliable frame
     each way. The client sends `"ICARO"` plus a version byte
     (`WT_PROTOCOL_VERSION`, currently 3; the
     `PROTOCOL_ICARO` revision is checked later, from `svc_serverinfo`). The server replies `"ICARO"`, its version, a
@@ -625,7 +625,7 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
   (`headless_connect`)
 - `agent_mcp.ts` — MCP server (stdio, on the official MCP TypeScript SDK,
   `@modelcontextprotocol/server`) for agents: plays headless through
-  `../src/app/headless_host.ts` and exposes `../src/agent.ts` as tools (`start`, `step`,
+  `../src/app/headless_host.ts` and exposes `../src/games/quake/agent/agent.ts` as tools (`start`, `step`,
   `goto`, `turn_to`, `attack`, `observe`, `rl_spec`, `rl_step`, `cmd`, `key`,
   `menu`, and `screenshot`, which always errors here: no renderer); `start`
   takes a `seed` for reproducible runs. `deno task agent-mcp` from the
@@ -769,8 +769,8 @@ prints the state at startup.
 When it is on:
 
 - A `LOBBY_CREATE` without a `turnstile` field gets `LOBBY_VERIFY` (`0x86`),
-  `{ "sitekey": ..., "action": "create_room" }`. The client (`src/net_main.ts`,
-  `src/turnstile.ts`) shows the widget over the game and sends the request again
+  `{ "sitekey": ..., "action": "create_room" }`. The client (`src/core/net/net_main.ts`,
+  `src/platform/browser/turnstile.ts`) shows the widget over the game and sends the request again
   with the token in `turnstile`. The lobby redeems it at Siteverify and creates
   the room only if Cloudflare reports success, the action `create_room` and one
   of `TURNSTILE_HOSTNAMES`. Tokens are single-use, so each room needs a new one.
@@ -779,7 +779,7 @@ When it is on:
 - `LOBBY_JOIN` for an expired 6-character room code no longer re-creates the
   room, since a join carries no token. The player gets "Room not found".
 - `LOBBY_HOST` (a room hosted in a browser) needs a token the same way. The
-  hosting tab (`src/net_rtclobby.ts`) shows the widget over its running game,
+  hosting tab (`src/platform/browser/net_rtclobby.ts`) shows the widget over its running game,
   then registers again with the token.
 
 Listing and joining live rooms need no token.

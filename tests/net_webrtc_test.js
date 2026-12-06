@@ -1,6 +1,7 @@
 import { assert, assertEqual } from "./support/assert.js";
 import { msg_state } from "../src/core/msg_state.ts";
-// WebRTC driver tests (src/net_webrtc.ts): a joiner and a host, both roles of
+// WebRTC driver tests (src/platform/browser/net_webrtc.ts): a joiner and a
+// host, both roles of
 // the one driver in this process, connected through in-memory peer
 // connections (tests/support/fake_webrtc.js) and a fake lobby that relays signals.
 // Nothing here runs a real RTCPeerConnection.

@@ -110,11 +110,12 @@ export const URLCFG_MISSION_PACKS = Object.freeze([
  * ?base= names and their directories. ?base=rerelease stands in for -basedir:
  * the 2021 rerelease's directories, static/rerelease/id1 and
  * static/rerelease/<game>. ?base=librequake is LibreQuake, kept in the
- * browser's storage under static/librequake/id1 (src/librequake.ts).
+ * browser's storage under static/librequake/id1
+ * (src/platform/librequake_release.ts).
  * ?base=icaro is Icaro's own base (docs/base-content.md),
  * static/icaro/id1/pak0.pak. Without any of them (?base=id1), id1's paks are
  * static/pak*.pak and game directories are static/<game>. The intro page
- * (src/intro.ts) picks the base when the URL doesn't.
+ * (src/platform/browser/intro.ts) picks the base when the URL doesn't.
  */
 export const URLCFG_BASE_DIRS: Readonly<Record<string, string>> = Object.freeze(
   {
@@ -461,7 +462,8 @@ export function URLCfg_Renderer(params: URLSearchParams): string | null {
 /**
  * What a ?game= value (null when absent) asks for: { dir, mission } as
  * URLCfg_Parse's game, or null when it is absent or not a name a link may
- * use. The intro page (src/intro.ts) reads ?game= through this too.
+ * use. The intro page (src/platform/browser/intro.ts) reads ?game= through this
+ * too.
  */
 export function URLCfg_Game(gameArg: string | null): URLCfg_GameArg | null {
   if (gameArg === null) return null;

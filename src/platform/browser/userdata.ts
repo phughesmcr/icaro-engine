@@ -21,7 +21,8 @@
 // or navigator at import time: the server and the tests import pak.ts and
 // cl_demo.ts, which import this.
 //
-// LibreQuake, the game's standard content (src/librequake.ts), is kept in the
+// LibreQuake, the game's standard content (src/platform/browser/librequake.ts),
+// is kept in the
 // same store: its files under the URLs ?base=librequake fetches
 // (static/librequake/id1/...), mounted only once its manifest is stored.
 
@@ -67,7 +68,8 @@ const IDB_STORE = "files";
 const DEMO_PREFIX = "demos/";
 
 /**
- * Store key of LibreQuake's manifest, written last by src/librequake.ts: its
+ * Store key of LibreQuake's manifest, written last by
+ * src/platform/browser/librequake.ts: its
  * files are mounted only when it is there.
  */
 export const UD_LQ_MANIFEST = "librequake/manifest.json";
@@ -240,7 +242,8 @@ const UD_MISSION_DIRS = new Set(["hipnotic", "rogue"]);
  * The games a set of stored keys can start, each { label, query } with the
  * query string for src/app/main.ts. A rerelease add-on needs the rerelease's id1.
  * id's own data is ?base=id1, since a launch without ?base plays the content
- * the intro last started (src/intro.ts). Quake and the mission packs need
+ * the intro last started (src/platform/browser/intro.ts). Quake and the mission
+ * packs need
  * id1's pak0.pak (every mission pack loads id1 under its own files), so
  * without it only LibreQuake and the rerelease are offered. A mod is offered
  * with the registered game (pak0.pak and pak1.pak) alone: the shareware game
@@ -925,7 +928,7 @@ async function UD_Fill(body: HTMLElement, status: HTMLElement): Promise<void> {
   play.className = "ud-row";
   for (const opt of UD_PlayOptions(keys)) {
     UD_Button(opt.label, play, () => {
-      // a plain launch plays this from now on (src/intro.ts)
+      // a plain launch plays this from now on (src/platform/browser/intro.ts)
       const base = new URLSearchParams(opt.query).get("base");
       if (base === "librequake" || base === "id1") UD_RememberChoice(base);
       location.href = UD_LaunchURL(

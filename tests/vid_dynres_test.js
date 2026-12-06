@@ -1,4 +1,5 @@
-// Dynamic resolution controller (src/vid_dynres.ts), driven with synthetic
+// Dynamic resolution controller (src/render/vid_dynres.ts), driven with
+// synthetic
 // frame times: no renderer, no browser.
 
 // vid.ts alone hits a pre-existing import cycle (render.ts vrect_t TDZ)

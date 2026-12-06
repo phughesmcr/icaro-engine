@@ -56,9 +56,11 @@
 // - Music inside a pak needs no entry of its own: it is cached or stored when,
 //   and only when, its whole pak is.
 // - Not cached: other paks (the site serves none of id's; a player's own are kept
-//   in browser storage by src/userdata.ts, and lazy paks are read with Range
+//   in browser storage by src/platform/browser/userdata.ts, and lazy paks are
+// read with Range
 //   requests), anything under static/librequake/ (the
-//   LibreQuake download, 56 to 116 MB, which src/librequake.ts keeps in the
+//   LibreQuake download, 56 to 116 MB, which src/platform/browser/librequake.ts
+// keeps in the
 //   browser's storage itself), music in any other music/ directory (the
 //   mission packs' and the rerelease's: their paks aren't cached, so an
 //   offline launch can't use it) and any other request carrying a Range
@@ -135,7 +137,8 @@ const TRACK_FILE = new RegExp(
   "i",
 );
 const OFFLINE_MUSIC_DIR = "static/music/";
-// The LibreQuake download and a developer's unpacked copy (src/librequake.ts)
+// The LibreQuake download and a developer's unpacked copy
+// (src/platform/librequake_release.ts)
 const LIBREQUAKE_DIR = "static/librequake/";
 const MEDIA_EXT = new RegExp(
   "\\.(" + MUSIC_EXTENSIONS.join("|") + "|m4a)$",

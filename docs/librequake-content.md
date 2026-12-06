@@ -167,7 +167,7 @@ player's own paks.
 
 ## Storage and quota
 
-The store is `src/platform/browser/userdata.js`'s (OPFS, or IndexedDB where OPFS
+The store is `src/platform/browser/userdata.ts`'s (OPFS, or IndexedDB where OPFS
 is missing). Before the download, `navigator.storage.estimate()` must show room
 for the rest of the zip plus the unpacked files (full: 365 MB in all); if it
 doesn't, the page says how much is needed and nothing is fetched. A

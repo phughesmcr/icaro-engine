@@ -220,7 +220,8 @@ Deno.test({
     await call("start", { map: GD_MAPS.level, skill: 1 });
     await call("step", { tics: 50, ents: 0 });
     // Sent together: observe must wait for the new game. start does work
-    // outside src/agent.ts's own queue (the map check, the disconnect).
+    // outside src/games/quake/agent/agent_clock.ts's own queue (the map check,
+    // the disconnect).
     const [started, seen] = await Promise.all([
       call("start", { map: GD_MAPS.level, skill: 1 }),
       call("observe", { ents: 0 }),

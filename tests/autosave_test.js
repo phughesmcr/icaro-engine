@@ -1,4 +1,5 @@
-// Autosave on hide (src/autosave.ts, host_cmd.ts Host_AutoSave and
+// Autosave on hide (src/platform/browser/autosave.ts, host_cmd.ts Host_AutoSave
+// and
 // Host_MaybeOfferContinue): when to save, when to offer Continue, and the
 // save slot round trip on the headless host. Then Ironwail's autosave during
 // play (host.ts Host_CheckAutosave, sv_autosave) and autoload (host_cmd.ts

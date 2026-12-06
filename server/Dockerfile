@@ -9,7 +9,7 @@
 # pak at all: registered and rerelease data (hipnotic/, rogue/, rerelease/,
 # id1/, mg1/, ...) must never reach an image or a registry. The game data is
 # LibreQuake, fetched at build time by the first stage (gamedata/fetch_data.js:
-# the release pinned in src/librequake.ts, SHA-256 checked, so the build needs
+# the release pinned in src/platform/librequake_release.ts, SHA-256 checked, so the build needs
 # network access) and only its two id1 paks, loose maps and licence texts are
 # copied into the final stage. Don't COPY more and then delete files in a later
 # RUN: earlier layers keep them. tools/check_container_image.sh (CI) fails if

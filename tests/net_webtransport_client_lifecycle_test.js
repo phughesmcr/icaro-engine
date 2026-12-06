@@ -1,5 +1,5 @@
 import { assert, assertEqual } from "./support/assert.js";
-import { key_state } from "../src/core/key_state.ts"; // Lifecycle tests for the browser driver (src/net_webtransport.ts), connected
+import { key_state } from "../src/core/key_state.ts"; // Lifecycle tests for the browser driver (src/platform/browser/net_webtransport.ts), connected
 // to the real server driver through in-memory WebTransport pairs.
 
 const {

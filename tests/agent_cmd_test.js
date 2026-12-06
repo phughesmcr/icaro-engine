@@ -1,4 +1,5 @@
-// src/agent.ts Agent_Command over the headless host: each call returns the
+// src/games/quake/agent/agent_nav.ts Agent_Command over the headless host: each
+// call returns the
 // console output of its own command, in lockstep (through server/agent_mcp.ts)
 // and in realtime, where the host's own frames run the game.
 

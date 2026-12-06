@@ -28,7 +28,8 @@ const { TC_BindClientHost } = await import("./support/client_host_bind.js");
 // Host_Connect_f reaches the client through the ClientHost Host_Init installs
 TC_BindClientHost({ CL_Disconnect, CL_EstablishConnection });
 
-// Tests for the reconnect controller (src/cl_reconnect.ts): backoff, address
+// Tests for the reconnect controller (src/core/client/cl_reconnect.ts):
+// backoff, address
 // filtering, retry bounds, and the cases that must not reconnect.
 // Fake dependencies with a manual clock and timer list
 function makeEnv(opts = {}) {

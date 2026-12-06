@@ -1,4 +1,5 @@
-// Tests for RotatePointAroundVector and its helpers in src/mathlib.js, which
+// Tests for RotatePointAroundVector and its helpers in src/core/mathlib.ts,
+// which
 // reuse module-level scratch instead of allocating on every call.
 
 import {

@@ -1,4 +1,5 @@
-// src/agent.ts goto over the headless host (through server/agent_mcp.ts):
+// src/games/quake/agent/agent_nav.ts goto over the headless host (through
+// server/agent_mcp.ts):
 // the walk graph built at map load, and goto's outcomes on LibreQuake's
 // lq_e1m1 (a secret door) and lq_e1m2 (grunts).
 // A seeded start makes each run the same game.

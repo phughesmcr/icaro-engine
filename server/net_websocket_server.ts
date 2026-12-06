@@ -2,7 +2,8 @@
 // Accepts game clients over WebSocket (Deno.serve + Deno.upgradeWebSocket)
 // beside the WebTransport driver, for browsers without WebTransport and for
 // HTTP-only proxies such as a Cloudflare Tunnel. The wire format is in
-// src/net.ts (WS_CHANNEL_*): the WebTransport handshake, then one packet per
+// src/platform/net_framing.ts (WS_CHANNEL_*): the WebTransport handshake, then
+// one packet per
 // WebSocket message, [channel][magic][sequence][ack][quake payload].
 //
 // Trade-off: everything shares one ordered TCP stream, so a lost segment

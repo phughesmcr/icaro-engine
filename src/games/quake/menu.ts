@@ -346,7 +346,8 @@ const gameoptions_cursor_table = [
 ];
 const NUM_GAMEOPTIONS = 11;
 // Web addition: Start Game hosts the room in this browser over WebRTC
-// (src/net_rtclobby.ts) instead of on the lobby server, listed or private
+// (src/platform/browser/net_rtclobby.ts) instead of on the lobby server, listed
+// or private
 let m_host_in_browser = false;
 // Host on takes the page's default (NET_DefaultHostInBrowser) the first time
 // Start Game opens, then keeps the player's choice
@@ -1995,7 +1996,8 @@ interface HostRoomError extends Error {
  * Web addition: Start Game with Host on "This browser". Starts a listen server
  * as menu.c's begin game does, with listen 1 and the room's exit rules
  * (room_rules.ts) before the map, then registers the room with the lobby once
- * the map is up (src/net_rtclobby.ts), which resets the exit rules when the
+ * the map is up (src/platform/browser/net_rtclobby.ts), which resets the exit
+ * rules when the
  * room ends.
  */
 function M_HostInBrowser(mapName: string) {
@@ -2473,7 +2475,8 @@ const optionsRows: readonly OptionsRow[] = [
   // Web-only: the Advanced pages (M_Advanced_*) for cvars that phone and
   // tablet players could otherwise only set from the console
   { id: "options.advanced", label: "              Advanced" },
-  // Web-only: the Game data panel (src/userdata.ts), where a player adds
+  // Web-only: the Game data panel (src/platform/browser/userdata.ts), where a
+  // player adds
   // their own registered or mission-pack paks and moves saves and demos
   { id: "options.game_data", label: "             Game data" },
   // Port addition: the main menu's Help row is C's Help again, so the
@@ -5356,7 +5359,8 @@ export function M_MenuRows(): MenuRow[] | null {
 }
 
 /**
- * Web-only: the open menu's cursor row, for src/agent.ts (M_MenuRows has the
+ * Web-only: the open menu's cursor row, for src/games/quake/agent/agent_text.ts
+ * (M_MenuRows has the
  * rows' text). Rows count as the menu draws them; the main menu's first row is the
  * port's Continue row while in a game.
  */

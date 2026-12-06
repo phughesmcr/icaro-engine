@@ -1343,7 +1343,8 @@ function COM_RangeReader(url: string): pak_reader_t {
 }
 
 // pak_reader_t over a Blob: a pak the player copied into the browser's
-// storage (see src/userdata.ts). Blob.slice reads only the bytes asked for.
+// storage (see src/platform/browser/userdata.ts). Blob.slice reads only the
+// bytes asked for.
 function COM_BlobReader(blob: Blob): pak_reader_t {
   const read = async (pos: number, len: number): Promise<Uint8Array> => {
     if (len === 0) return new Uint8Array(0);
@@ -1400,7 +1401,8 @@ export async function COM_OpenBlobPak(
 }
 
 // Paks the player copied into the browser's storage, by the lower-case URL
-// COM_AddPakSequence would otherwise fetch (src/userdata.ts UD_MountPaks)
+// COM_AddPakSequence would otherwise fetch (src/platform/browser/userdata.ts
+// UD_MountPaks)
 let com_userpaks = new Map<string, Blob>();
 
 /**

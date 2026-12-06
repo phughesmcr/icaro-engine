@@ -254,7 +254,8 @@ export function CDAudio_SetTrackURLProvider(
   _getTrackURL = fn;
 }
 
-// Tracks kept in the browser's storage (src/userdata.ts UD_MountPaks): the
+// Tracks kept in the browser's storage (src/platform/browser/userdata.ts
+// UD_MountPaks): the
 // lower-case URL CDAudio_TrackURLs would give, to a blob: URL of the file
 let storedTracks = new Map<string, string>();
 // Each stored track's blob: URL to its file, and to the file's extension,

@@ -26,7 +26,7 @@ import {
   UD_LQ_PARTS,
 } from "../src/platform/browser/userdata.ts";
 
-// The store interface of src/userdata.ts (list, get, put, remove)
+// The store interface of src/platform/storage_port.ts (list, get, put, remove)
 function memoryStore(quotaBytes = Infinity) {
   const files = new Map();
   const used = () => [...files.values()].reduce((n, b) => n + b.size, 0);

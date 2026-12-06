@@ -1,4 +1,5 @@
-// net_main.ts and net.ts: the lost flag, multiplayer availability and the
+// src/core/net/net_main.ts and src/core/net/net.ts: the lost flag, multiplayer
+// availability and the
 // server list.
 import { assertEqual } from "./support/assert.js";
 
@@ -52,7 +53,7 @@ Deno.test("a connection silent for over net_messagetimeout's 65 s is closed", ()
 
 // NET_GetMessage and NET_Send* flag a socket whose connection died with
 // sock.lost, which CL_Disconnect uses to tell a lost connection (reconnect)
-// from a deliberate disconnect (src/cl_reconnect.ts).
+// from a deliberate disconnect (src/core/client/cl_reconnect.ts).
 Deno.test("a dead connection flags the socket lost", () => {
   const FAKE_DRIVER = net.MAX_NET_DRIVERS - 1;
   const savedDriver = net.net_drivers[FAKE_DRIVER];
@@ -111,7 +112,8 @@ Deno.test("a dead connection flags the socket lost", () => {
   }
 });
 
-// NET_MultiplayerAvailable (src/net_main.ts) after a real NET_Init: the menus
+// NET_MultiplayerAvailable (src/core/net/net_main.ts) after a real NET_Init:
+// the menus
 // ask it before the room list and Start Game, so a browser whose only remote
 // transport is WebRTC (rooms hosted in browsers) must count. Its own file
 // because NET_Init registers the drivers once per process, and

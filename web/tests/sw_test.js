@@ -317,7 +317,7 @@ Deno.test("sw: install precaches the shell but no pak, and an offline launch sti
   await w.lifecycle("install");
   await w.lifecycle("activate");
 
-  // a bot loading the page runs the install too (src/intro.ts)
+  // a bot loading the page runs the install too (src/platform/browser/intro.ts)
   const paks = w.net.requests.filter((r) => /\.pak$/i.test(r.url));
   if (paks.length !== 0) fail("install fetched " + paks.map((r) => r.url));
 

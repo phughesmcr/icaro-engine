@@ -1,4 +1,5 @@
-// Tests for src/gl_fog.ts (Ironwail gl_fog.c): worldspawn parsing, the fog
+// Tests for src/core/client/gl_fog.ts (Ironwail gl_fog.c): worldspawn parsing,
+// the fog
 // command's argument forms, fades and the per-frame Three.js fog.
 import { assertNear } from "./support/assert.js";
 
