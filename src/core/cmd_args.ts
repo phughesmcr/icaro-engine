@@ -1,4 +1,5 @@
-// Ported from: WinQuake/cmd.c -- the parts of the command module that cvar.c
+// Origin: WinQuake/cmd.c
+// the parts of the command module that cvar.c
 // calls: the tokenized command line (Cmd_TokenizeString, Cmd_Argc, Cmd_Argv,
 // Cmd_Args), Cmd_Exists and the web-only Cmd_FromServer. Split out of cmd.ts,
 // which re-exports them, so cvar.ts can call them without importing cmd.ts

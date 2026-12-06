@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
-// Ported from: WinQuake/vid.h -- video driver defs (browser/Three.js)
+// Origin: WinQuake/vid.h
+// video driver defs (browser/Three.js)
 
 import * as THREE from "three";
 import { WebGPURenderer } from "three/webgpu";

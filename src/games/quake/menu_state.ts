@@ -1,4 +1,5 @@
-// Ported from: WinQuake/menu.c, WinQuake/menu.h -- what the menu files share
+// Origin: WinQuake/menu.c; WinQuake/menu.h
+// what the menu files share
 //
 // The menu states, the globals of menu.c that more than one file uses, and what
 // a menu screen is made of. In C each global is a plain one; here they are the

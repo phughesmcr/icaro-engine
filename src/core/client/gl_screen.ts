@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
-// Ported from: WinQuake/gl_screen.c -- GL screen management
+// Origin: WinQuake/gl_screen.c
+// GL screen management
 // Master for refresh, status bar, console, chat, notify, etc
 //
 // The engine's half of gl_screen.c: the refdef, console, centre print,

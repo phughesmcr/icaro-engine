@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
+// Origin: Icaro
 // WebRTC network driver for browser-hosted rooms
-// New module (no C counterpart): a player's tab hosts a listen server and
+// New module: a player's tab hosts a listen server and
 // other players join it peer to peer over RTCDataChannels. The design is
 // docs/design/browser-hosted-rooms.md (added with the design PR, #195).
 //

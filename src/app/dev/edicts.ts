@@ -1,4 +1,5 @@
-// Web-only developer tool, no Quake equivalent: find, read and write the
+// Origin: Icaro
+// Web-only developer tool, : find, read and write the
 // server's edicts, with the client's entity of the same number beside each
 // (Phase 8 step 8.7, docs/design/agent-tools-design-2026-12.md). A dev session
 // calls these as dev("edicts", "find", { classname: "monster_*" }),

@@ -1,6 +1,4 @@
-// Ported from: QuakeSpasm Quake/gl_rmain.c (GLSLGamma_GammaCorrect) and
-// Ironwail Quake/gl_shaders.h (postprocess_fragment_shader) and gl_rmain.c
-// (R_Postprocess); r_softemu's palette table is gl_softemu.ts
+// Origin: QuakeSpasm Quake/gl_rmain.c; Ironwail Quake/gl_rmain.c; Ironwail Quake/gl_shaders.h; QuakeSpasm/gl_vidsdl.c
 //
 // gamma and contrast (QuakeSpasm gl_vidsdl.c vid_gamma and vid_contrast).
 // GLQuake's gamma cvar did nothing: VID_ShiftPalette (gl_vidnt.c) is an empty

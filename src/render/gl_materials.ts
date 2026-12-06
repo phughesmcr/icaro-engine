@@ -1,3 +1,4 @@
+// Origin: Icaro
 // Unified Three.js r187 TSL NodeMaterial system for WebGPURenderer
 // (WebGPU WGSL + automatic WebGL2 GLSL fallback).
 // Replaces all legacy onBeforeCompile / GL_PatchShader / raw GLSL ShaderMaterial

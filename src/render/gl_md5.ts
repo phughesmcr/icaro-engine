@@ -1,6 +1,6 @@
-// Ported from: Ironwail Quake/gl_model.c (MD5 models, "for compat with the
-// rerelease and NOT doom3": MD5_*, MD5Anim_*, Mod_LoadMD5Skins and
-// Mod_LoadMD5MeshModel) and Quake/r_alias.c (drawing them).
+// Origin: Ironwail Quake/gl_model.c; Ironwail Quake/r_alias.c
+// MD5 models, for compat with the rerelease and not doom3: MD5_*, MD5Anim_*,
+// Mod_LoadMD5Skins, Mod_LoadMD5MeshModel, and drawing them.
 //
 // Not in WinQuake. The 2021 rerelease ships an .md5mesh and .md5anim beside
 // most .mdl files; Ironwail draws those instead when r_enhancedmodels is on.

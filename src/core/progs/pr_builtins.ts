@@ -1,5 +1,5 @@
-// Ported from: WinQuake/pr_cmds.c -- QuakeC built-in functions, and Ironwail
-// Quake/pr_cmds.c (3fa96fe)
+// Origin: WinQuake/pr_cmds.c; Ironwail Quake/pr_cmds.c
+// QuakeC built-in functions, and Ironwail Quake/pr_cmds.c (3fa96fe)
 // The builtins Ironwail gives to both its server and client VMs (PF_BOTH in
 // pr_builtindefs), with what they need. None of them acts on the world or on
 // clients; what they keep (tokens, temp and zoned strings) and the edicts etos

@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
-// Ported from: WinQuake/keys.c, WinQuake/keys.h -- keyboard input handling
+// Origin: WinQuake/keys.c; WinQuake/keys.h
+// keyboard input handling
 
 import { Cbuf_AddText } from "./cmd.ts";
 import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "./cmd.ts";

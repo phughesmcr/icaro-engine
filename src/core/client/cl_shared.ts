@@ -1,4 +1,5 @@
-// Not in C: the cl_main.c and cl_input.c cvars that the client's lower
+// Origin: cl_main.c; cl_input.c; client.h
+// the cl_main.c and cl_input.c cvars that the client's lower
 // modules (cl_input.ts, cl_parse.ts, view.ts) use. In C they are extern'd in
 // client.h. Here they live in this leaf, so those modules don't import
 // cl_main.ts or cl_input.ts, which import them: the client's modules form no

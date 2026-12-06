@@ -1,3 +1,4 @@
+// Origin: Icaro
 // PAK file loader -- new module for browser-based asset loading
 // Quake stores all game data in pak0.pak (and optionally pak1.pak)
 // PAK format: 4-byte magic "PACK", 4-byte directory offset, 4-byte directory length

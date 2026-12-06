@@ -1,5 +1,6 @@
+// Origin: Icaro
 // Icaro Engine: agent interface, navigation and macros
-// Web-only, no C counterpart: goto, use, attack and the other macros. They
+// Web-only: goto, use, attack and the other macros. They
 // walk the graph of nav.ts.
 
 import {

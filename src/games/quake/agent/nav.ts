@@ -1,3 +1,4 @@
+// Origin: Icaro
 // Navigation graph for agents: walkable points sampled from a map's BSP,
 // linked where the player can walk or drop between them, with A* queries.
 //

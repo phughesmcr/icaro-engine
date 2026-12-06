@@ -1,4 +1,5 @@
-// Ported from: WinQuake/crc.c -- CRC checksums (CCITT standard CRC used by XMODEM)
+// Origin: WinQuake/crc.c
+// CRC checksums (CCITT standard CRC used by XMODEM)
 
 // this is a 16 bit, non-reflected CRC using the polynomial 0x1021
 // and the initial and final xor values shown below

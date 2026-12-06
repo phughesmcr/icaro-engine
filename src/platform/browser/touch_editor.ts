@@ -1,7 +1,8 @@
 /// <reference lib="dom" />
+// Origin: Icaro
 // Touch HUD layout editor
 //
-// Web-only, no C counterpart. An HTML layer over the touch controls (opened
+// Web-only. An HTML layer over the touch controls (opened
 // with touch_editlayout, or Edit Layout on the Touch Controls page) where the
 // player drags buttons to move them, picks one to resize, hide or bring it
 // back, adds buttons that run any console command, and keeps several layouts

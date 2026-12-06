@@ -1,5 +1,5 @@
-// Ported from: QuakeSpasm Quake/image.c (Image_LoadTGA) and Ironwail
-// Quake/image.c (Image_LoadImage) -- loading external images
+// Origin: QuakeSpasm Quake/image.c; Ironwail Quake/image.c
+// loading external images
 //
 // The skyboxes (gl_sky.ts) read targa only: the 2021 rerelease add-ons ship
 // their skyboxes as .tga. External textures (Image_FindExternal,

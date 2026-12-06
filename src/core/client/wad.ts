@@ -1,4 +1,5 @@
-// Ported from: WinQuake/wad.c + wad.h -- WAD file loading
+// Origin: WinQuake/wad.c; WinQuake/wad.h
+// WAD file loading
 
 import { Sys_Error } from "../../platform/sys.ts";
 

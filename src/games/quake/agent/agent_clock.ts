@@ -1,5 +1,5 @@
+// Origin: Icaro
 // Icaro Engine: agent interface, attach, clock and actions
-// Web-only, no C counterpart.
 
 import { ca_connected, cl, cls, SIGNONS } from "../../../core/client/client.ts";
 import {

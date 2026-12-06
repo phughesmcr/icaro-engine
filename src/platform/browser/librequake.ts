@@ -1,3 +1,4 @@
+// Origin: Icaro
 // LibreQuake's browser installer (web-only, no C source): download, resume,
 // hash check, quota and the manifest. The pinned release, the paths its
 // entries are stored under, and the unpacking are in

@@ -1,4 +1,5 @@
-// Ported from: WinQuake/zone.c + zone.h -- memory allocation
+// Origin: WinQuake/zone.c; WinQuake/zone.h
+// memory allocation
 //
 // In JavaScript we have garbage collection, so the complex hunk/zone/cache
 // memory management from C is simplified. We keep the API surface for

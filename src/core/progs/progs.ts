@@ -1,4 +1,5 @@
-// Ported from: WinQuake/progs.h -- program execution definitions
+// Origin: WinQuake/progs.h
+// program execution definitions
 
 import { link_t } from "../common.ts";
 import { Sys_Error } from "../../platform/sys.ts";

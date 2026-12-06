@@ -1,0 +1,1 @@
+- `docs/architecture-plan.md`, Status: 10.1 is done. Every `src/` file has an `// Origin:` header line (`Icaro`, or the engines and files the header already cited, semicolon-separated). `deno task layers --origins` prints files and lines by origin and folder, and any file without the line. It is a report, not a check.

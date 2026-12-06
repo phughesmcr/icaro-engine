@@ -1,5 +1,5 @@
+// Origin: Icaro
 // Icaro Engine: agent interface, observe and step
-// Web-only, no C counterpart.
 
 import { cl, cl_entities } from "../../../core/client/client.ts";
 import { Cmd_ExecuteString, src_command } from "../../../core/cmd.ts";

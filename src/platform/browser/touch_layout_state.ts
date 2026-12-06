@@ -1,4 +1,5 @@
-// Not in C. The touch layout's shared state: the version counter
+// Origin: Icaro
+// The touch layout's shared state: the version counter
 // touch_layout.ts bumps on every change and touch.ts compares against the
 // version it last laid out. A plain-data object touch_layout.ts owns, which
 // imports nothing, so touch.ts and the tests can read it with no accessor.

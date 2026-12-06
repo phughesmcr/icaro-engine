@@ -1,4 +1,5 @@
-// Ported from: WinQuake/pr_edict.c -- entity dictionary
+// Origin: WinQuake/pr_edict.c
+// entity dictionary
 
 import { Sys_Error } from "../../platform/sys.ts";
 import { COM_Parse, Con_DPrintf, Con_Printf, Q_atof } from "../common.ts";

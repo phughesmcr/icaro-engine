@@ -1,4 +1,5 @@
-// Ported from: WinQuake/host.c -- coordinates spawning and killing of local servers
+// Origin: WinQuake/host.c
+// coordinates spawning and killing of local servers
 
 import { URL_SAFE } from "../platform/trust.ts";
 import { CONTENTS_LAVA, CONTENTS_SLIME } from "./bspfile.ts";

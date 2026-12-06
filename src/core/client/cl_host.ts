@@ -1,3 +1,4 @@
+// Origin: WinQuake/host.c; WinQuake/host_cmd.c
 // Client half of WinQuake/host.c and host_cmd.c (step 6, S2/S3).
 // Makes the ClientHost (client_host.ts): the client init, frame, shutdown and
 // command calls host.ts, host_cmd.ts and cmd.ts make, which the entry point

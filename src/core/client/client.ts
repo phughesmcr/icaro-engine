@@ -1,4 +1,5 @@
-// Ported from: WinQuake/client.h -- client structures and definitions
+// Origin: WinQuake/client.h
+// client structures and definitions
 
 import {
   dlight_t,

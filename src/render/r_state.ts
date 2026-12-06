@@ -1,3 +1,4 @@
+// Origin: glquake.h; gl_rmain.c; gl_rsurf.c; gl_rlight.c; r_part.c
 // The renderer's shared state: the globals glquake.h extern's, which
 // gl_rmain.c, gl_rsurf.c, gl_rlight.c and r_part.c define. In C each is a
 // plain global; here they are the fields of one object the renderer owns,

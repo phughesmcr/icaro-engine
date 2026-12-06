@@ -1,4 +1,5 @@
-// Ported from: WinQuake/render.h -- public interface to refresh functions
+// Origin: WinQuake/render.h
+// public interface to refresh functions
 
 import { URL_SAFE } from "../platform/trust.ts";
 import {

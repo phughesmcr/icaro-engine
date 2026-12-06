@@ -1,5 +1,6 @@
+// Origin: Icaro
 // Icaro Engine: agent interface, map tier
-// Web-only, no C counterpart: the ASCII map over the walk grid.
+// Web-only: the ASCII map over the walk grid.
 
 import { MAP_DEFAULT_SIZE, MAP_MAX_SIZE } from "./agent_limits.ts";
 import { cl, cl_entities } from "../../../core/client/client.ts";

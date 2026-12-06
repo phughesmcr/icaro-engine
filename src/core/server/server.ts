@@ -1,4 +1,5 @@
-// Ported from: WinQuake/server.h -- server structures and constants
+// Origin: WinQuake/server.h
+// server structures and constants
 
 import {
   MAX_CL_STATS,

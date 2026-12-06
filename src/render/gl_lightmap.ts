@@ -1,4 +1,5 @@
-// Ported from: WinQuake/gl_rsurf.c -- the lightmap blocks: AllocBlock,
+// Origin: WinQuake/gl_rsurf.c; QuakeSpasm Quake/r_brush.c; Ironwail Quake/r_brush.c; QuakeSpasm Quake/r_world.c; Ironwail Quake/gl_shaders.h
+// the lightmap blocks: AllocBlock,
 // GL_CreateSurfaceLightmap, R_AddDynamicLights, R_BuildLightMap,
 // R_RenderDynamicLightmaps, R_BlendLightmaps
 // gl_overbright: QuakeSpasm Quake/r_brush.c (R_BuildLightMap,

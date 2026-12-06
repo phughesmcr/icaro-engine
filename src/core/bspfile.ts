@@ -1,4 +1,5 @@
-// Ported from: WinQuake/bspfile.h -- BSP file format definitions
+// Origin: WinQuake/bspfile.h
+// BSP file format definitions
 
 // upper design bounds
 

@@ -1,3 +1,4 @@
+// Origin: Icaro
 // Desktop platform adapter (Electron preload bridge -> platform storage/net seams).
 // Detects globalThis.__icaroDesktop exposed by desktop/preload.cjs via
 // Electron contextBridge, hydrates a synchronous SettingsStore mirror backed

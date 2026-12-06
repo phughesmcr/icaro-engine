@@ -1,4 +1,5 @@
-// Ported from: WinQuake/protocol.h -- communications protocols
+// Origin: WinQuake/protocol.h
+// communications protocols
 // The engine half of protocol.h: protocol versions, the svc and clc numbers,
 // and the entity, client data, sound and baseline bits the engine's parse and
 // send code use, with Icaro's own engine-layer messages. The game half (the

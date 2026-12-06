@@ -1,4 +1,4 @@
-// Web-only: no C counterpart.
+// Origin: Icaro
 //
 // Keeping a 2D canvas's contents across a lost context. The browser may
 // discard a 2D canvas's backing store (Chrome 99+, OffscreenCanvas too). It

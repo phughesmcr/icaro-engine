@@ -1,5 +1,4 @@
-// Web-only addition: no C equivalent.
-//
+// Origin: Icaro
 // A dedicated Worker that ticks for host_hidden.ts while the page hosts a
 // room, so frames still run when its animation loop doesn't: the page hidden,
 // or shown and starved of animation frames. Chrome holds a hidden page's own

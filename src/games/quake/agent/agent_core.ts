@@ -1,5 +1,6 @@
+// Origin: Icaro
 // Icaro Engine: agent interface, types, tables and the event log
-// Web-only, no C counterpart: the base of the agent_*.ts modules. agent.ts is
+// Web-only: the base of the agent_*.ts modules. agent.ts is
 // their public face; none of them imports it.
 
 import { ca_connected, cl, cls } from "../../../core/client/client.ts";

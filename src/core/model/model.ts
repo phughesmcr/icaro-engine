@@ -1,6 +1,7 @@
-// Ported from: WinQuake/gl_model.c (the model cache: Mod_Init, Mod_ClearAll,
-// Mod_LoadModel, Mod_ForName, Mod_Print; Mod_FindName, the PVS helpers and
-// what the loaders share are in mod_shared.ts, which this module re-exports)
+// Origin: WinQuake/gl_model.c
+// The model cache: Mod_Init, Mod_ClearAll, Mod_LoadModel, Mod_ForName,
+// Mod_Print; Mod_FindName, the PVS helpers and what the loaders share are in
+// mod_shared.ts, which this module re-exports.
 // models.c -- model loading and caching
 // models are the only shared resource between a client and server running
 // on the same machine.

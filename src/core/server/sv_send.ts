@@ -1,6 +1,6 @@
-// Ported from: WinQuake/sv_main.c (event messages: SV_StartParticle,
-// SV_StartSound), Ironwail sv_main.c (SV_LocalSound) and WinQuake/host.c
-// (SV_ClientPrintf, SV_BroadcastPrintf). QuakeWorld keeps these in
+// Origin: WinQuake/sv_main.c; Ironwail/sv_main.c; WinQuake/host.c
+// Event messages (SV_StartParticle, SV_StartSound), SV_LocalSound,
+// SV_ClientPrintf and SV_BroadcastPrintf. QuakeWorld keeps these in
 // QW/server/sv_send.c; they are here, apart from sv_main.ts and host.ts, so
 // sv_phys.ts, pr_cmds.ts and host_cmd.ts can import them without an import
 // cycle. sv_main.ts and host.ts re-export them under their old homes.

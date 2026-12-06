@@ -11,17 +11,17 @@ These rules are for work on the engine. Helping someone make their own game in a
   - **Community standard** (protocols 666/999, BSP2, `.lit`, fog, skyboxes, alpha, raised limits, QC extensions): [QuakeSpasm](https://github.com/sezero/quakespasm) and [Ironwail](https://github.com/andrei-drexler/ironwail) (fallback: Quakespasm-Spiked, FTEQW, DarkPlaces).
   - **2021 rerelease (KEX)**: Ironwail.
   - **Icaro features** (web platform, netplay, input, agent API): no reference; don't alter how Quake content plays.
-- Preserve player-visible and content-visible behaviour, cvar/console names, and QuakeC builtins/fields. Note deliberate deviations in a comment and PR body. Code that still mirrors C keeps its reference names and cites the file in its header; before deleting odd/dead code, verify it isn't C-parity.
+- Preserve player-visible and content-visible behaviour, cvar/console names, and QuakeC builtins/fields. Note deliberate deviations in a comment and PR body. Code that still mirrors C keeps its reference names; where it comes from is the file's Origin line. Before deleting odd/dead code, verify it isn't C-parity.
 - Server runs NetQuake physics (`sv_phys.ts`, `sv_user.ts`); client predicts with QW `pmove` (`pmove.ts`, `cl_pred.ts`). Fix prediction mismatches on the client side.
 - Compatibility targets: protocols 15, 666, 999 (for demos). `PROTOCOL_ICARO` (`protocol.ts`) is Icaro-to-Icaro only; update client and server together.
 - URL parameters and remote `stuffcmd` are untrusted: URL params use an explicit safe allowlist; remote `stuffcmd` is filtered and never saved.
 
 ## Code style & engine gotchas
 
-- **Layers**: only `src/app/` imports `src/render/`; `src/core/` has no `three`, and `server/game_server.ts` and `lobby/lobby_server.ts` never load it (`deno task layers`; a new `server/`, `lobby/` or `gamedata/` file needs a row in `LAYERS`, `tools/layer_graph.js`). `--update` rewrites `tools/layer_baseline.txt` (rerun it after merging `dev`).
+- **Layers**: only `src/app/` imports `src/render/`; `src/core/` has no `three`, and `server/game_server.ts` and `lobby/lobby_server.ts` never load it (`deno task layers`; a new `server/`, `lobby/` or `gamedata/` file needs a row in `LAYERS`, `tools/layer_graph.js`). `--update` rewrites `tools/layer_baseline.txt` (rerun it after merging `dev`). `--origins` lists `src/` files by their Origin line and does not change the check.
 - Keep the `deno.json` and `server/deno.json` import maps in step. `server/` is a workspace member, so its `compilerOptions` apply to server files (`lib` is `deno.window`) and both configs share the root `deno.lock`.
 - Base content generators (`base/gen/`, and the writers they use in `tools/formats/`) use only `+ - * /`, comparisons and integer hashing (no `sin`, `pow`, `sqrt`), so they give the same bytes on every platform.
-- Comments: `/** */` for declarations; `//` for notes/deviations. No `====` banners or blank `//` padding lines.
+- Comments: `/** */` for declarations; `//` for notes/deviations. No `====` banners or blank `//` padding lines. Every `src/` file has one header line, `// Origin: Icaro` or `// Origin:` and the engines and files it comes from, semicolon-separated (`WinQuake/sv_phys.c; Ironwail Quake/sv_phys.c`). That line is the header citation. Inline deviation notes stay in the body. `deno task layers --origins` prints files and lines by origin and folder, and any file without the line. It is a report, not a check.
 - `deno fmt` is 80 columns and double quotes; Markdown is excluded. Prefix unused C-parity params with `_`. A line-level `// deno-lint-ignore` needs a reason, and only for C-parity state.
 - **Golden Rule #2**: explicit null checks (`x !== null`), not falsy checks.
 - **Golden Rule #4**: no allocations in per-frame/per-call hot paths; pre-allocate module-level scratch buffers.

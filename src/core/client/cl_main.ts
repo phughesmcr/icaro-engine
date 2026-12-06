@@ -1,4 +1,5 @@
-// Ported from: WinQuake/cl_main.c -- client main loop
+// Origin: WinQuake/cl_main.c
+// client main loop
 
 import { SERVER_OK, URL_SAFE } from "../../platform/trust.ts";
 import { MAX_LIGHTSTYLES } from "../engine_defs.ts";

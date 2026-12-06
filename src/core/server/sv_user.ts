@@ -1,4 +1,5 @@
-// Ported from: WinQuake/sv_user.c -- server code for moving users
+// Origin: WinQuake/sv_user.c
+// server code for moving users
 
 import { Sys_Printf } from "../../platform/sys.ts";
 import { MOVE_NOMONSTERS } from "./world.ts";

@@ -1,4 +1,5 @@
-// Ported from: WinQuake/gl_rmisc.c -- GL misc rendering functions
+// Origin: WinQuake/gl_rmisc.c
+// GL misc rendering functions
 
 import * as THREE from "three";
 import { Con_Printf } from "../core/common.ts";

@@ -1,4 +1,5 @@
-// Ported from: WinQuake/sys.h + sys_win.c -- system interface (browser)
+// Origin: WinQuake/sys.h; WinQuake/sys_win.c
+// system interface (browser)
 
 export interface SysFatalError extends Error {
   sysError: true;

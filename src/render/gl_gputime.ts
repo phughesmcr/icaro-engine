@@ -1,4 +1,5 @@
-// Not in C. GPU frame time for the r_gputime cvar (Phase 6, step 6.10).
+// Origin: Icaro
+// GPU frame time for the r_gputime cvar (Phase 6, step 6.10).
 //
 // three r187 times the render passes of a frame with GPU timer queries: WebGPU
 // `timestamp-query` and WebGL2 `EXT_disjoint_timer_query_webgl2`. It does so

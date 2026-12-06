@@ -1,4 +1,5 @@
 /// <reference lib="dom" />
+// Origin: Icaro
 // WebXR support for Icaro Engine
 // Provides VR rendering via Three.js WebXR integration
 

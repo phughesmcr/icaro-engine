@@ -1,4 +1,5 @@
-// Ported from: WinQuake/cvar.c -- dynamic variable tracking
+// Origin: WinQuake/cvar.c
+// dynamic variable tracking
 
 import { INPUT_RegisterPort } from "../platform/input_port.ts";
 import type { CvarDesc } from "../platform/vid_state.ts";

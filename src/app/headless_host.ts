@@ -1,7 +1,8 @@
+// Origin: Icaro
 // Headless single-player host for Deno: the whole engine (Host_Init, a local
 // server, and a client signed on over the loopback driver, net_loop.ts) with
 // no browser, no WebGL and no audio, stepped as fast as the caller likes.
-// Web-only: no C counterpart. A dedicated server (game_server.ts) has no
+// Web-only. A dedicated server (game_server.ts) has no
 // client; this keeps the client and turns only its output off.
 //
 //   import { headless_init, headless_map, headless_frame } from './src/app/headless_host.ts';

@@ -1,6 +1,5 @@
 /// <reference lib="dom" />
-// Web-only addition: no C equivalent.
-//
+// Origin: Icaro
 // Reconnect after a lost multiplayer connection. WinQuake treats a dead
 // connection as fatal (Host_Error in CL_ReadFromServer). A browser loses its
 // connection far more often: iOS freezes a background page, or the phone

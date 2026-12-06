@@ -1,6 +1,7 @@
+// Origin: Icaro; WinQuake/host_cmd.c
 // Quake's GameModule (src/core/game_module.ts): what the engine gets from
 // Quake. The entry points (src/app/main.ts, server/game_server.ts,
-// src/app/headless_host.ts) pass it to the host. Not in C, where these were
+// src/app/headless_host.ts) pass it to the host. In C, these were
 // linked in; docs/design/engine-interfaces.md 2.7.
 //
 // Host_Give_f and Host_GiveArmor are ported from WinQuake/host_cmd.c (with

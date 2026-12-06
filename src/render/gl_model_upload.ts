@@ -1,6 +1,6 @@
-// Ported from: WinQuake/gl_model.c and gl_draw.c (GL_LoadTexture,
-// R_InitTextures), QuakeSpasm/Ironwail gl_texmgr.c (TexMgr_AlphaEdgeFix,
-// gl_texture_anisotropy) and gl_sky.c (Sky_LoadTexture, via R_InitSky)
+// Origin: WinQuake/gl_model.c; WinQuake/gl_draw.c; QuakeSpasm/gl_texmgr.c; Ironwail/gl_texmgr.c; QuakeSpasm/gl_sky.c; Ironwail/gl_sky.c
+// GL_LoadTexture, R_InitTextures, TexMgr_AlphaEdgeFix,
+// gl_texture_anisotropy and Sky_LoadTexture (via R_InitSky).
 // The renderer side of model loading, split out of the model code
 // (model.ts) so the loaders (mod_brush.ts, mod_alias.ts, mod_sprite.ts) don't import three:
 // Three.js textures, the sky layers, warp polygons (gl_warp.ts), alias

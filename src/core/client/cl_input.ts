@@ -1,4 +1,5 @@
-// Ported from: WinQuake/cl_input.c -- builds an intended movement command to send to the server
+// Origin: WinQuake/cl_input.c
+// builds an intended movement command to send to the server
 
 import { SERVER_OK, URL_SAFE } from "../../platform/trust.ts";
 import { PITCH, ROLL, YAW } from "../engine_defs.ts";

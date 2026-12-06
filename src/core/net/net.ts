@@ -1,4 +1,5 @@
-// Ported from: WinQuake/net.h -- quake's interface to the networking layer
+// Origin: WinQuake/net.h
+// quake's interface to the networking layer
 
 import { MAX_DATAGRAM } from "../engine_defs.ts";
 import { SZ_Clear, SZ_Write } from "../common.ts";

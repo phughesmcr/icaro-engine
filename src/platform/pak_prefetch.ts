@@ -1,3 +1,4 @@
+// Origin: Icaro
 // Icaro's own two paks over HTTP (web-only, no C source): their URLs, the
 // progress of a pak's download, and the fetch the launcher starts before a
 // person presses Play (docs/design/intro-design-2026-12.md, "Making Play

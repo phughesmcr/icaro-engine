@@ -1,4 +1,5 @@
-// Ported from: WinQuake/gl_mesh.c -- triangle model functions (alias models)
+// Origin: WinQuake/gl_mesh.c; Ironwail Quake/gl_shaders.h
+// Triangle model functions (alias models).
 // gl_overbright_models: Ironwail Quake/gl_shaders.h (the alias shaders)
 
 import * as THREE from "three";

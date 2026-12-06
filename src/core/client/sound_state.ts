@@ -1,3 +1,4 @@
+// Origin: snd_dma.c; sound.h
 // The sound globals snd_dma.c defines and sound.h extern's. In C each is a
 // plain global; here they are the fields of one object the sound subsystem
 // (sound.ts, snd_dma.ts) owns, under the C names, so the code still reads

@@ -1,4 +1,5 @@
-// Ported from: WinQuake/r_part.c -- particle system
+// Origin: WinQuake/r_part.c
+// particle system
 
 import { URL_SAFE } from "../platform/trust.ts";
 import * as THREE from "three";

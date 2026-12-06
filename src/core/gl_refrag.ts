@@ -1,4 +1,5 @@
-// Ported from: WinQuake/gl_refrag.c -- entity fragment functions
+// Origin: WinQuake/gl_refrag.c
+// entity fragment functions
 
 import { CONTENTS_SOLID } from "./bspfile.ts";
 import { efrag_t, type entity_t, ENTSCALE_DECODE } from "./engine_defs.ts";

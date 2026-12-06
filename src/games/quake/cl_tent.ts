@@ -1,4 +1,5 @@
-// Ported from: WinQuake/cl_tent.c -- client side temporary entities
+// Origin: WinQuake/cl_tent.c
+// client side temporary entities
 
 import { Con_Printf } from "../../core/common.ts";
 import { Host_Error } from "../../core/host.ts";

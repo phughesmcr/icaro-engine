@@ -1,4 +1,5 @@
-// Not in C. The host's port to the engine client (docs/design/engine-interfaces.md
+// Origin: Icaro
+// The host's port to the engine client (docs/design/engine-interfaces.md
 // 2.7, as phase 4 decided it in docs/archive/architecture-phases-2026-12.md):
 // what host.c, host_cmd.c and cmd.c call or read of the client. In C they reach
 // cl_main.c, cl_demo.c and client.h's cls and cl directly, and a dedicated

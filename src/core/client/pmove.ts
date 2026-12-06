@@ -1,4 +1,4 @@
-// Ported from: QuakeWorld/client/pmove.c and pmovetst.c
+// Origin: QuakeWorld/client/pmove.c; QuakeWorld/client/pmovetst.c
 // Shared player movement physics for client-side prediction
 // This code runs identically on both client and server
 

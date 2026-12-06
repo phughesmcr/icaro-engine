@@ -1,4 +1,5 @@
-// Ported from: WinQuake/snd_mem.c -- sound caching and WAV loading
+// Origin: WinQuake/snd_mem.c
+// sound caching and WAV loading
 
 import { Con_Printf } from "../console.ts";
 import { COM_LoadFile } from "../pak.ts";

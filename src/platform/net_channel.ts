@@ -1,3 +1,4 @@
+// Origin: Icaro
 // Narrow transport channel interface, shared ICARO handshake framing/validation,
 // and shared sequencing + bounded receive queue for WebRTC, WebSocket,
 // and WebTransport network drivers (platform layer, target-neutral).

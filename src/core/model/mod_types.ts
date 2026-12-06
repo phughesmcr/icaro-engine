@@ -1,4 +1,4 @@
-// Ported from: WinQuake/gl_model.h + modelgen.h + spritegn.h
+// Origin: WinQuake/gl_model.h; WinQuake/modelgen.h; WinQuake/spritegn.h
 // Model constants and the in-memory model structures (m*_t, aliashdr_t,
 // msprite_t, model_t), which the loaders and the model cache share.
 // Imports nothing from the loaders or the model cache: model.ts and

@@ -1,4 +1,5 @@
-// Ported from: WinQuake/pr_exec.c -- QuakeC bytecode interpreter
+// Origin: WinQuake/pr_exec.c
+// QuakeC bytecode interpreter
 
 import { Con_Printf } from "../common.ts";
 import {

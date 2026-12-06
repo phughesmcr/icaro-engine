@@ -1,5 +1,6 @@
+// Origin: Icaro
 // Icaro Engine: agent interface, the walk graph of the current level
-// Web-only, no C counterpart. A level event resets it, and what the macros
+// Web-only. A level event resets it, and what the macros
 // have learnt about the level.
 
 import { cl } from "../../../core/client/client.ts";

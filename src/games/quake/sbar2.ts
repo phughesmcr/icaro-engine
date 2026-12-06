@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
-// Ported from: Ironwail Quake/sbar.c -- the modern HUD (hudstyle 1 and 2):
+// Origin: Ironwail Quake/sbar.c; Ironwail Quake/gl_draw.c
+// the modern HUD (hudstyle 1 and 2):
 // Sbar_Draw's modern branch, Sbar_DrawInventory2, Sbar_DrawFrags2,
 // Sbar_DrawSigils and Sbar_DrawSmallNum; Draw_SubPic and CANVAS_SBAR2 are from
 // Quake/gl_draw.c (Draw_SubPic, GL_SetCanvas).

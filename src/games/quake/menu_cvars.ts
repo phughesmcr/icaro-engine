@@ -1,4 +1,5 @@
-// Web-only addition, no Quake equivalent: the table and value stepping
+// Origin: Icaro
+// Web-only addition, : the table and value stepping
 // behind the Options menu's Advanced pages (menu_advanced.ts). Phone and
 // tablet players have no console, so these pages expose the player-facing
 // cvars they could otherwise only set there. The cvar names are the engine's

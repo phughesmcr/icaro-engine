@@ -1,4 +1,5 @@
-// Web-only addition, no Quake equivalent: the browser page's URL parameters,
+// Origin: Icaro
+// Web-only addition, : the browser page's URL parameters,
 // read in one place. The C engine took these settings from its command line
 // (-rogue, -game, -particles, -listen) and from autoexec.cfg; a URL can come
 // from a shared link, so it is untrusted input (AGENTS.md). Every parameter

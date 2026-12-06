@@ -1,5 +1,5 @@
-// Ported from: WinQuake/gl_rmain.c -- main GL renderer
-// + WinQuake/glquake.h -- GL definitions
+// Origin: WinQuake/gl_rmain.c; WinQuake/glquake.h; Ironwail Quake/r_alias.c
+// Main GL renderer, and the GL definitions.
 // gl_overbright_models: Ironwail Quake/r_alias.c (R_SetupAliasLighting)
 
 import { URL_SAFE } from "../platform/trust.ts";

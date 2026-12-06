@@ -1,5 +1,4 @@
-// Ported from: WinQuake/gl_model.c (BRUSHMODEL LOADING), with BSP2 from
-// Ironwail gl_model.c
+// Origin: WinQuake/gl_model.c; Ironwail/gl_model.c
 // Parses a .bsp into model_t data, with QuakeSpasm's external .ent and .vis. Textures, sky layers and warp polygons
 // are made through gl_model_upload.ts; this module does not import three.
 

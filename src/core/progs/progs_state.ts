@@ -1,3 +1,4 @@
+// Origin: WinQuake/progs.h; Ironwail/progs.h; WinQuake/pr_edict.c; WinQuake/pr_exec.c
 // The QuakeC VM's state: the globals WinQuake's progs.h extern's and
 // pr_edict.c and pr_exec.c define, in one object the VM owns. The object is
 // Ironwail's qcvm_t (progs.h), which gathers the same state for its two VMs;

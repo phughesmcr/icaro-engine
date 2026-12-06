@@ -1,5 +1,6 @@
 /// <reference lib="dom" />
 /// <reference lib="dom.asynciterable" />
+// Origin: Icaro
 // Bring your own data (web-only, no C source). A player's own copy of Quake
 // (id1's pak0.pak and pak1.pak), a mission pack or the 2021 rerelease is
 // copied from a file picker into this browser's storage, on this device only,

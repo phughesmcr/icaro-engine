@@ -1,4 +1,5 @@
 /// <reference lib="dom" />
+// Origin: Icaro
 // Target-neutral CD/BGM music port (docs/archive/architecture-plan-2026-11.md
 // step 11, P3). Core sound/cmd/cvar/pak/umx hooks register into audio_port;
 // browser cd_audio.ts registers its playback driver here so cl_parse.ts and

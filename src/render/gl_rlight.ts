@@ -1,4 +1,5 @@
-// Ported from: WinQuake/gl_rlight.c -- dynamic lighting
+// Origin: WinQuake/gl_rlight.c; Ironwail Quake/gl_rlight.c
+// dynamic lighting
 // R_AnimateLight follows Ironwail Quake/gl_rlight.c (3fa96fe): lightstyle
 // interpolation and flat lightstyles.
 

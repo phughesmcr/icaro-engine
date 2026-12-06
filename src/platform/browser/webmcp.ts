@@ -1,4 +1,5 @@
 /// <reference lib="dom" />
+// Origin: Icaro
 // Progressive WebMCP adapter (Chrome 152+ standard `document.modelContext`).
 // Registers Icaro's structured agent tools (window.icaro) so in-browser AI
 // agents can discover and invoke them via JSON schemas without DOM scraping.

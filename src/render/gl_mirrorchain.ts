@@ -1,5 +1,5 @@
-// Ported from: WinQuake/gl_rsurf.c -- R_MirrorChain; gl_rmisc.c R_NewMap
-// (the mirror texture's name)
+// Origin: WinQuake/gl_rsurf.c
+// R_MirrorChain; gl_rmisc.c R_NewMap (the mirror texture's name)
 //
 // Split out of gl_rsurf.ts: the world's mirror surfaces, collected by
 // R_BuildWorldMeshes (gl_world_meshes.ts), disposed by R_ClearMirrors and
