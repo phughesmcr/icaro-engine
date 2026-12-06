@@ -5,7 +5,7 @@
 // own console names. This module is pure (no cvar or DOM access) so the
 // stepping and clamping can be tested on their own.
 
-import { URLCfg_RegisterMenuPages } from "../../platform/storage_port.ts";
+import { URLCfg_RegisterMenuPages } from "../../platform/url_config_port.ts";
 
 /** Where a page or row applies (M_CvarWhen_Applies); absent: always */
 export type MenuCvarWhen = "local" | "single";

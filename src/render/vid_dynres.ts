@@ -55,7 +55,7 @@ import {
 import {
   type DynResStateLike,
   HOSTHIDDEN_RegisterPort,
-} from "../platform/storage_port.ts";
+} from "../platform/host_hidden_port.ts";
 
 /** vid_dynres: 0 off (the default), 1 on. Archived. */
 export const vid_dynres = {

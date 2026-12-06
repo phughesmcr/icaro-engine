@@ -8,11 +8,9 @@ import {
   key_game,
   key_message,
 } from "../platform/input_port.ts";
-import {
-  HOSTHIDDEN_RegisterPort,
-  STORAGE_RegisterPort,
-  Storage_SetSetting,
-} from "../platform/storage_port.ts";
+import { HOSTHIDDEN_RegisterPort } from "../platform/host_hidden_port.ts";
+import { Storage_SetSetting } from "../platform/storage_port.ts";
+import { STORAGE_RegisterPort } from "../platform/userdata_port.ts";
 
 import {
   Cmd_AddCommand,

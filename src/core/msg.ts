@@ -2,7 +2,7 @@
 // Split out of common.ts (docs/archive/architecture-plan-2026-11.md step 12).
 
 import { SZ_GetSpace, SZ_Write } from "./sz.ts";
-import { HOSTHIDDEN_RegisterPort } from "../platform/storage_port.ts";
+import { HOSTHIDDEN_RegisterPort } from "../platform/host_hidden_port.ts";
 import type { SizeBufLike } from "../platform/net_framing.ts";
 import { msg_state } from "./msg_state.ts";
 

@@ -12,7 +12,7 @@ import {
 } from "./cvar.ts";
 import { COM_LoadFileAsString } from "./pak.ts";
 import { INPUT_RegisterPort } from "../platform/input_port.ts";
-import { STORAGE_RegisterPort } from "../platform/storage_port.ts";
+import { STORAGE_RegisterPort } from "../platform/userdata_port.ts";
 import { type cmd_function_t, cmd_state } from "./cmd_state.ts";
 import { ca_connected, client_host_state } from "./client_host.ts";
 import { clc_stringcmd } from "./protocol_defs.ts";
