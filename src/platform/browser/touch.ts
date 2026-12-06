@@ -2410,7 +2410,7 @@ export function Touch_HideMenu(): void {
 
 /**
  * True while the menu overlay is up, so menu input comes from taps
- * (menu.ts sizes and confirms its rows for fingers then)
+ * (the menus size and confirm their rows for fingers then)
  */
 export function Touch_MenuShown(): boolean {
   return menuShown;

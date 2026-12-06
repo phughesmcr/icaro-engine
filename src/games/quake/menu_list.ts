@@ -2,7 +2,7 @@
 // M_List_*) and the scrolling ticker (menuticker_t, M_Ticker_*) behind its
 // Levels and Mods menus. GPL-2.0.
 //
-// Only the state is here; menu.ts draws it. Differences from Ironwail: the
+// Only the state is here; menu_maps.ts draws it. Differences from Ironwail: the
 // scrollbar jumps to a click but can't be dragged, Ctrl+Backspace doesn't
 // clear the search, the search cursor doesn't fade, and the search timeout is
 // its default (no ui_search_timeout).

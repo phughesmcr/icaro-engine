@@ -44,6 +44,12 @@ const GAME_CLIENT_FILES = [
   "src/games/quake/cl_tent.ts",
   "src/games/quake/gl_screen_hud.ts",
   "src/games/quake/menu.ts",
+  "src/games/quake/menu_advanced.ts",
+  "src/games/quake/menu_draw.ts",
+  "src/games/quake/menu_levels.ts",
+  "src/games/quake/menu_maps.ts",
+  "src/games/quake/menu_state.ts",
+  "src/games/quake/menu_touch.ts",
   "src/games/quake/qc_services.ts",
   "src/games/quake/sbar.ts",
 ];

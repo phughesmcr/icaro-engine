@@ -256,7 +256,7 @@ All of these warn and draw nothing when missing (`Draw_PicFromWad` and
 null). The base ships all of them so that nothing is missing and a test can say
 so.
 
-- **Menus** (`src/games/quake/menu.ts`, loose `gfx/*.lmp`): `ttl_main`,
+- **Menus** (`src/games/quake/menu*.ts`, loose `gfx/*.lmp`): `ttl_main`,
   `mainmenu`, `menudot1`–`6`, `qplaque`, `ttl_sgl`, `sp_menu`, `p_load`,
   `p_save`, `p_multi`, `mp_menu`, `p_option`, `ttl_cstm`, `bigbox`, `menuplyr`
   (translated by the player colour ranges), `box_tl`/`tm`/`tr`/`ml`/`mm`/`mm2`/
@@ -276,7 +276,7 @@ so.
   `sb_eshld` lumps load only for `-rogue` or `-hipnotic` and are left out.
 - **Intermission** (`sbar.ts`): `gfx/complete.lmp`, `inter.lmp`, `ranking.lmp`,
   `finale.lmp`.
-- **Menu sounds** (`menu.ts`): `misc/menu1.wav`, `menu2.wav`, `menu3.wav`.
+- **Menu sounds** (`menu*.ts`): `misc/menu1.wav`, `menu2.wav`, `menu3.wav`.
 
 ### Tier 3: run a map
 
