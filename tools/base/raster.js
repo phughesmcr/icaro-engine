@@ -53,6 +53,33 @@ export class Image {
   }
 }
 
+/**
+ * Draws a mask (one byte per pixel of image, 0 empty): outlines it in 8
+ * directions with outline, then colours its pixels shade(x, y).
+ */
+export function paintMask(image, mask, outline, shade) {
+  for (let y = 0; y < image.height; y++) {
+    for (let x = 0; x < image.width; x++) {
+      if (mask[y * image.width + x] === 0) continue;
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const nx = x + dx;
+          const ny = y + dy;
+          if (nx < 0 || ny < 0 || nx >= image.width || ny >= image.height) {
+            continue;
+          }
+          if (mask[ny * image.width + nx] === 0) image.set(nx, ny, outline);
+        }
+      }
+    }
+  }
+  for (let y = 0; y < image.height; y++) {
+    for (let x = 0; x < image.width; x++) {
+      if (mask[y * image.width + x] !== 0) image.set(x, y, shade(x, y));
+    }
+  }
+}
+
 /** True when (x, y) is inside the circle at (cx, cy) of radius r */
 export function inCircle(x, y, cx, cy, r) {
   const dx = x - cx;

@@ -17,32 +17,25 @@ import {
   Maptex_Wall,
 } from "./maptex.js";
 import { PakFolder_IsInside } from "./pak_folder.js";
-import { WAD_TYP_MIPTEX, Wad_Write } from "./wad.js";
+import {
+  MIPTEX_BODY_BYTES,
+  Miptex_Write,
+  WAD_TYP_MIPTEX,
+  Wad_Write,
+} from "./wad.js";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 
 /** Where icaro.wad goes, under the data folder */
 export const TEXTURE_WAD_PATH = "icaro/icaro.wad";
 
-/** A miptex's header: a 16-byte name, width, height and four mip offsets */
-const MIPTEX_HEADER_BYTES = 40;
-
 /**
  * One texture as a miptex lump (id's bspfile.h miptex_t, as qbsp reads it from
  * a WAD): the header, then its four mip levels, one after the other.
  */
 export function TextureWad_Miptex(tex) {
-  const out = new Uint8Array(MIPTEX_HEADER_BYTES + tex.pixels.length);
-  const view = new DataView(out.buffer);
-  for (let i = 0; i < tex.name.length; i++) out[i] = tex.name.charCodeAt(i);
-  view.setInt32(16, tex.width, true);
-  view.setInt32(20, tex.height, true);
-  let ofs = MIPTEX_HEADER_BYTES;
-  for (let level = 0; level < tex.mips.length; level++) {
-    view.setInt32(24 + level * 4, ofs, true);
-    ofs += tex.mips[level].data.length;
-  }
-  out.set(tex.pixels, MIPTEX_HEADER_BYTES);
+  const out = new Uint8Array(MIPTEX_BODY_BYTES + tex.pixels.length);
+  Miptex_Write(out, 0, tex.name, tex.width, tex.height, tex.pixels);
   return out;
 }
 

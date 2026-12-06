@@ -2,6 +2,7 @@
 // committed, so tests build what they need from a description.
 
 import * as bspfile from "../../src/core/bspfile.ts";
+import { MIPTEX_BODY_BYTES, Miptex_Write } from "./wad.js";
 
 // Synthetic BSP builder: one description, written as BSP29, BSP2 or 2PSB.
 // bspx, if given, is [ [ name, Uint8Array ] ]: a BSPX lump table and its
@@ -92,7 +93,8 @@ export function lump(count, size, fill) {
 // bsp2: false for BSP29, true for BSP2, "2psb" for RMQ's 2PSB (BSP2 with
 // short node and leaf bounds)
 export function writeMap(bsp2, map) {
-  const psb = bsp2 === "2psb";
+  const wide = bsp2 !== false; // BSP2 index widths
+  const shortBounds = bsp2 === "2psb"; // 2PSB's node and leaf bounds
   const L = [];
   const planeList = Array.isArray(map.planes) ? map.planes : null;
   L[bspfile.LUMP_PLANES] = lump(
@@ -116,8 +118,8 @@ export function writeMap(bsp2, map) {
       v.setFloat32(o + j * 4, map.vertexes[i][j], true);
     }
   });
-  L[bspfile.LUMP_EDGES] = lump(map.edges.length, bsp2 ? 8 : 4, (v, o, i) => {
-    if (bsp2) {
+  L[bspfile.LUMP_EDGES] = lump(map.edges.length, wide ? 8 : 4, (v, o, i) => {
+    if (wide) {
       v.setUint32(o, map.edges[i][0], true);
       v.setUint32(o + 4, map.edges[i][1], true);
     } else {
@@ -170,28 +172,21 @@ export function writeMap(bsp2, map) {
     let o = 4 + n * 4;
     map.textures.forEach((t, i) => {
       v.setInt32(4 + i * 4, o, true);
-      textures.set(new TextEncoder().encode(t.name), o);
       if (t.pixels === undefined) {
+        textures.set(new TextEncoder().encode(t.name), o);
         v.setUint32(o + 16, 16, true);
         v.setUint32(o + 20, 16, true);
-        o += 40;
+        o += MIPTEX_BODY_BYTES;
         return;
       }
-      v.setUint32(o + 16, t.width, true);
-      v.setUint32(o + 20, t.height, true);
-      let ofs = 40;
-      for (let level = 0; level < bspfile.MIPLEVELS; level++) {
-        v.setUint32(o + 24 + level * 4, ofs, true);
-        ofs += (t.width >> level) * (t.height >> level);
-      }
-      textures.set(t.pixels, o + 40);
-      o += 40 + t.pixels.length;
+      Miptex_Write(textures, o, t.name, t.width, t.height, t.pixels);
+      o += MIPTEX_BODY_BYTES + t.pixels.length;
     });
     L[bspfile.LUMP_TEXTURES] = textures;
   }
-  L[bspfile.LUMP_FACES] = lump(map.faces.length, bsp2 ? 28 : 20, (v, o, i) => {
+  L[bspfile.LUMP_FACES] = lump(map.faces.length, wide ? 28 : 20, (v, o, i) => {
     const f = map.faces[i];
-    if (bsp2) {
+    if (wide) {
       v.setInt32(o, f.planenum, true);
       v.setInt32(o + 4, f.side, true);
       v.setInt32(o + 8, f.firstedge, true);
@@ -211,18 +206,18 @@ export function writeMap(bsp2, map) {
   });
   L[bspfile.LUMP_MARKSURFACES] = lump(
     map.marksurfaces.length,
-    bsp2 ? 4 : 2,
+    wide ? 4 : 2,
     (v, o, i) => {
-      if (bsp2) v.setUint32(o, map.marksurfaces[i], true);
+      if (wide) v.setUint32(o, map.marksurfaces[i], true);
       else v.setUint16(o, map.marksurfaces[i], true);
     },
   );
-  const leafsize = psb ? 32 : (bsp2 ? 44 : 28);
+  const leafsize = shortBounds ? 32 : (wide ? 44 : 28);
   L[bspfile.LUMP_LEAFS] = lump(map.leafs.length, leafsize, (v, o, i) => {
     const l = map.leafs[i];
     v.setInt32(o, l.contents, true);
     v.setInt32(o + 4, -1, true); // no vis
-    if (psb) {
+    if (shortBounds) {
       for (let j = 0; j < 3; j++) {
         v.setInt16(o + 8 + j * 2, l.mins[j], true);
         v.setInt16(o + 14 + j * 2, l.maxs[j], true);
@@ -233,7 +228,7 @@ export function writeMap(bsp2, map) {
       return;
     }
     for (let j = 0; j < 3; j++) {
-      if (bsp2) {
+      if (wide) {
         v.setFloat32(o + 8 + j * 4, l.mins[j], true);
         v.setFloat32(o + 20 + j * 4, l.maxs[j], true);
       } else {
@@ -242,7 +237,7 @@ export function writeMap(bsp2, map) {
       }
     }
 
-    if (bsp2) {
+    if (wide) {
       v.setUint32(o + 32, l.firstmark, true);
       v.setUint32(o + 36, l.nummark, true);
     } else {
@@ -251,14 +246,14 @@ export function writeMap(bsp2, map) {
     }
 
     for (let j = 0; j < 4; j++) {
-      v.setUint8(o + (bsp2 ? 40 : 24) + j, l.ambient[j]);
+      v.setUint8(o + (wide ? 40 : 24) + j, l.ambient[j]);
     }
   });
-  const nodesize = psb ? 32 : (bsp2 ? 44 : 24);
+  const nodesize = shortBounds ? 32 : (wide ? 44 : 24);
   L[bspfile.LUMP_NODES] = lump(map.nodes.length, nodesize, (v, o, i) => {
     const n = map.nodes[i];
     v.setInt32(o, n.planenum, true);
-    if (psb) {
+    if (shortBounds) {
       for (let j = 0; j < 2; j++) {
         v.setInt32(o + 4 + j * 4, n.children[j], true);
       }
@@ -271,12 +266,12 @@ export function writeMap(bsp2, map) {
       return;
     }
     for (let j = 0; j < 2; j++) {
-      if (bsp2) v.setInt32(o + 4 + j * 4, n.children[j], true);
+      if (wide) v.setInt32(o + 4 + j * 4, n.children[j], true);
       else v.setInt16(o + 4 + j * 2, n.children[j], true);
     }
 
     for (let j = 0; j < 3; j++) {
-      if (bsp2) {
+      if (wide) {
         v.setFloat32(o + 12 + j * 4, n.mins[j], true);
         v.setFloat32(o + 24 + j * 4, n.maxs[j], true);
       } else {
@@ -285,7 +280,7 @@ export function writeMap(bsp2, map) {
       }
     }
 
-    if (bsp2) {
+    if (wide) {
       v.setUint32(o + 36, n.firstface, true);
       v.setUint32(o + 40, n.numfaces, true);
     } else {
@@ -295,12 +290,12 @@ export function writeMap(bsp2, map) {
   });
   L[bspfile.LUMP_CLIPNODES] = lump(
     map.clipnodes.length,
-    bsp2 ? 12 : 8,
+    wide ? 12 : 8,
     (v, o, i) => {
       const c = map.clipnodes[i];
       v.setInt32(o, c[0], true);
       for (let j = 0; j < 2; j++) {
-        if (bsp2) v.setInt32(o + 4 + j * 4, c[1 + j], true);
+        if (wide) v.setInt32(o + 4 + j * 4, c[1 + j], true);
         else v.setInt16(o + 4 + j * 2, c[1 + j], true);
       }
     },
@@ -346,9 +341,9 @@ export function writeMap(bsp2, map) {
       v.setInt32(o + 60, map.faces.length, true);
     },
   );
-  const version = psb ?
+  const version = shortBounds ?
     bspfile.BSP2VERSION_2PSB :
-    (bsp2 ? bspfile.BSP2VERSION_BSP2 : bspfile.BSPVERSION);
+    (wide ? bspfile.BSP2VERSION_BSP2 : bspfile.BSPVERSION);
   return buildBsp(version, L, map.bspx !== undefined ? map.bspx : []);
 }
 

@@ -18,6 +18,7 @@
 //   pause, loading, ranking, finale: whatever the text needs
 
 import { Text_Pic, Text_Width } from "./bigfont.js";
+import { inSigilSun, inSigilWings } from "./gfx2d.js";
 import {
   Dither,
   Hash2,
@@ -115,16 +116,11 @@ function outlined(image, colour) {
 
 /** The Icaro mark (a sun above two raised wings) into an image, at x, y */
 function mark(image, x, y, s) {
-  const wingL = [14.5, 15, 1.5, 7, 4, 5.5, 5, 9, 9, 7, 10, 11, 13, 13];
-  const wingR = [];
-  for (let i = 0; i < wingL.length; i += 2) {
-    wingR.push(32 - wingL[i], wingL[i + 1]);
-  }
   image.shape(
     (px, py) => {
       const sx = (px - x) / s;
       const sy = (py - y) / s;
-      return inCircle(sx, sy, 16, 6, 5.2);
+      return inSigilSun(sx, sy);
     },
     (_px, py) => {
       const t = Math.floor((py - y) / s - 1);
@@ -135,7 +131,7 @@ function mark(image, x, y, s) {
     (px, py) => {
       const sx = (px - x) / s;
       const sy = (py - y) / s;
-      return inPolygon(sx, sy, wingL) || inPolygon(sx, sy, wingR);
+      return inSigilWings(sx, sy);
     },
     (_px, py) => {
       const t = Math.floor((py - y) / s - 5);

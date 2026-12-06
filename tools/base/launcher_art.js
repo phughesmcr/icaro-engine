@@ -12,7 +12,7 @@ import { MARK_SUN, MARK_WING, MARK_WING_R } from "./gfx2d.js";
 import { Maptex_Floor, Maptex_Wall } from "./maptex.js";
 import { Png_EncodeIndexed } from "./png.js";
 import { inCircle, inPolygon } from "./raster.js";
-import { Room_Light, Room_Parse } from "./room.js";
+import { Room_Light, Room_Parse, Room_TexCoord } from "./room.js";
 
 /** The room the backdrop shows: the base's first, from base/maps/ */
 const ROOM = "maps/start.json";
@@ -160,10 +160,9 @@ function backdropPixels(sources, { width, height, focal }) {
       const y = ey + dy * t;
       const z = ez + dz * t;
 
-      // as room.js's texinfos map the textures onto the walls
       const texture = axis === 2 ? floor : wall;
-      const s = Math.floor(axis === 0 ? y : x) & 63;
-      const v = Math.floor(axis === 2 ? y : -z) & 63;
+      const s = Math.floor(Room_TexCoord(axis, "s", x, y, z)) & 63;
+      const v = Math.floor(Room_TexCoord(axis, "t", x, y, z)) & 63;
       // a smaller mip as a pixel covers more units
       const units = t / focal;
       const level = units > 4 ? 3 : units > 2 ? 2 : units > 1 ? 1 : 0;

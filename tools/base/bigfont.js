@@ -6,7 +6,7 @@
 // baked into them here. Plain JavaScript with no Deno or Node API; integer
 // arithmetic only, so the pak's SHA-256 holds on every platform.
 
-import { Image, TRANSPARENT } from "./raster.js";
+import { Image, paintMask, TRANSPARENT } from "./raster.js";
 
 /** The space's width, in glyph columns, and the gap between glyphs */
 const SPACE_COLUMNS = 3;
@@ -99,30 +99,12 @@ export function Text_Draw(
     cx += (b[1] - b[0] + 1 + GAP_COLUMNS) * scale;
   }
 
-  for (let py = 0; py < image.height; py++) {
-    for (let px = 0; px < image.width; px++) {
-      if (mask[py * image.width + px] === 0) continue;
-      for (let dy = -1; dy <= 1; dy++) {
-        for (let dx = -1; dx <= 1; dx++) {
-          const nx = px + dx;
-          const ny = py + dy;
-          if (nx < 0 || ny < 0 || nx >= image.width || ny >= image.height) {
-            continue;
-          }
-          if (mask[ny * image.width + nx] === 0) image.set(nx, ny, outline);
-        }
-      }
-    }
-  }
-  for (let py = 0; py < image.height; py++) {
-    for (let px = 0; px < image.width; px++) {
-      if (mask[py * image.width + px] === 0) continue;
-      let row = Math.floor((py - y) * ramp.length / (8 * scale));
-      if (row < 0) row = 0;
-      if (row >= ramp.length) row = ramp.length - 1;
-      image.set(px, py, ramp[row]);
-    }
-  }
+  paintMask(image, mask, outline, (_px, py) => {
+    let row = Math.floor((py - y) * ramp.length / (8 * scale));
+    if (row < 0) row = 0;
+    if (row >= ramp.length) row = ramp.length - 1;
+    return ramp[row];
+  });
   return Text_Width(glyphs, text, scale);
 }
 
