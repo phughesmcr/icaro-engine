@@ -163,6 +163,7 @@ options:
 | ---------- | ----------------------------------------------------------------- |
 | `renderer` | `"webgpu"` or `"webgl"`; throws if the page ends up on the other  |
 | `size`     | `[width, height]` of the page (`[1280, 720]`)                     |
+| `headed`   | `true` shows the window, to watch the session (`HEADED=1` too)    |
 | `ref`      | Serve this commit, exported to a temporary folder (`checkout.js`) |
 | `checkout` | Serve this checkout instead (an absolute path, with its modules)  |
 
@@ -213,8 +214,11 @@ probes that find nothing, such as the pak after the last one). It logs the
 engine console from the moment `open` has the game up, so lines `Con_Printf`
 printed during startup are missing.
 
-`shot` first draws the screen without a tic, waiting out a level's pipeline
-warm-up, so the picture isn't the loading plaque. It draws through
+`map` puts the console up at once: the `disconnect` before it leaves the console
+down, and lockstep runs no frames to slide it away, so the first shots after a
+`map` were of the console. `shot` first draws the screen without a tic, waiting
+out a level's pipeline warm-up and its loading plaque (at most 5 s for a plaque
+with no warm-up), so the picture isn't the plaque. It draws through
 `src/app/dev/view.ts`, so a freeze holds ([Capture](#capture)); a `ref` or
 `checkout` from before that module gets a plain draw. A relative name goes under
 `tools/dev/out/` (gitignored) and may not leave it. `luminance` is the mean of
@@ -446,7 +450,9 @@ deno task dev-mcp
 take, and the log's position after start-up, for `log`'s `since`. `step`'s
 `action` takes `Agent_Step`'s fields by name (`buttons`, `yaw`, `pitch`,
 `face`, `impulse`, `hold`) and refuses others. `dev`'s description lists the
-functions of each module, `netplay`'s `read` among them. Calls run one at a
+functions of each module, `netplay`'s `read` among them. The `shot` tool
+returns `{ path, width, height, luminance }` (the session's `shot` and `stats`
+together), so a black view shows in its reply. Calls run one at a
 time, in arrival order, and every session ends with the server. There is no
 `eval` tool: for that, write a script. `server/agent_mcp.ts`, the server for
 playing, has none of these tools.

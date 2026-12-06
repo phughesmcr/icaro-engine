@@ -104,6 +104,17 @@ Deno.test("dev-run: two sessions with different content at once", async () => {
       "and the running game is left alone",
     );
 
+    // lockstep runs no frames to slide the console away, so map puts it up
+    const con = (lines) =>
+      base.eval(async (load, n) => {
+        const { scr_state } = await load("src/core/client/scr_state.ts");
+        if (n !== undefined) scr_state.scr_con_current = n;
+        return scr_state.scr_con_current;
+      }, lines);
+    await con(240);
+    await base.map(GD_BASE_MAPS.hub);
+    assertJson(await con(), 0, "the console is up after map");
+
     // storage and cvars are each session's own
     await base.cmd("_cl_name first");
     assert((await libre.cmd("_cl_name")).includes("first") === false, "shared");
