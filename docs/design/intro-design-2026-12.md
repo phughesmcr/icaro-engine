@@ -4,7 +4,7 @@ Design, 2026-12-03, checked at `dev` `36ff57f`. Step 1 (ship the base) is built
 (**Done (#488)**): the built client ships the base pak, and `?base=icaro`
 replays offline instead of stopping with `W_GetLumpinfo: conchars not found`.
 Step 2 (smoke) is built too (**Done (#493)**), and so is step 3, the engine pak
-(**Done (#496)**): it is built (`base/gen/engine_pak.js`), mounted below every
+(**Done (#496)**): it is built (`tools/base/engine_pak.js`), mounted below every
 game's paks by `COM_AddEnginePak`, and draws the main menu's Continue row; it is
 served in dev, deployed by `client-build` and kept offline by `sw.js`. Step 4,
 the launcher, is built (**Done (#503)**, `src/platform/browser/intro.ts`): Play
@@ -40,7 +40,7 @@ with a stand-in pad: a real gamepad and VoiceOver are still untried. Since #548
 the engine reads the pad's buttons every frame, so Start opens the menu from the
 title console after the launcher hands over; a pad-only start's audio is still
 untried, and nothing asks for a tap or key. Step 9, the art, is done (**Done
-(#555)**, `base/gen/launcher_art.js`): the launcher's backdrop is a still of
+(#555)**, `tools/base/launcher_art.js`): the launcher's backdrop is a still of
 the base's start room, one image per orientation (10 kB and 8 kB, fetched by
 CSS, kept offline), and the icons and iOS launch images are drawn at build time
 instead of committed. It adds about 0.1 kB gzip before first paint. Every step
