@@ -50,8 +50,8 @@ Deno.test("R_Init registers Ironwail's names, defaults and archive flags", () =>
       ["r_scale", "1", true],
       ["r_softemu", "0", true],
       ["r_softemu_metric", "-1", true],
-      ["r_showtris", "0", undefined],
-      ["r_showbboxes", "0", undefined],
+      ["r_showtris", "0", false],
+      ["r_showbboxes", "0", false],
     ]
   ) {
     const cvar = Cvar_FindVar(name);

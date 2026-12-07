@@ -4,19 +4,18 @@
 
 import { Q_atof } from "../sz.ts";
 import { Con_Printf } from "../com_args.ts";
-import { Cmd_Argc, Cmd_Argv } from "./cmd_args.ts";
+import { Cmd_Argc, Cmd_Argv, Cmd_TextSource } from "./cmd_args.ts";
 import type { cmd_add_command_t } from "./cmd_state.ts";
-import type { cvar_t } from "./cvar.ts";
+import type { cvar_t, CvarSetOptions } from "./cvar.ts";
 
 /** Operations provided by `cvar.ts` so `cvar_cmds.ts` stays cycle-free. */
 export interface CvarCommandOps {
   findVar(name: string): cvar_t | null;
   variableValue(name: string): number;
-  set(name: string, value: string): void;
-  setValue(name: string, value: number): void;
+  set(name: string, value: string, options?: CvarSetOptions): void;
+  setValue(name: string, value: number, options?: CvarSetOptions): void;
   create(name: string, value: string): cvar_t | null;
-  reset(name: string): void;
-  fromCommand(name: string): void;
+  reset(name: string, options?: CvarSetOptions): void;
   sortedList(): cvar_t[];
 }
 
@@ -69,8 +68,7 @@ function Cvar_Set_f(ops: CvarCommandOps): void {
     _var.archive = true;
     _var.seta = true;
   }
-  ops.set(_var.name, varvalue);
-  ops.fromCommand(_var.name);
+  ops.set(_var.name, varvalue, { source: Cmd_TextSource() });
 }
 
 // Cvar_List_f -- johnfitz
@@ -97,12 +95,14 @@ function Cvar_Inc_f(ops: CvarCommandOps): void {
   const argc = Cmd_Argc();
   if (argc === 2) {
     const name = Cmd_Argv(1);
-    ops.setValue(name, ops.variableValue(name) + 1);
-    ops.fromCommand(name);
+    ops.setValue(name, ops.variableValue(name) + 1, {
+      source: Cmd_TextSource(),
+    });
   } else if (argc === 3) {
     const name = Cmd_Argv(1);
-    ops.setValue(name, ops.variableValue(name) + Q_atof(Cmd_Argv(2)));
-    ops.fromCommand(name);
+    ops.setValue(name, ops.variableValue(name) + Q_atof(Cmd_Argv(2)), {
+      source: Cmd_TextSource(),
+    });
   } else {
     Con_Printf("inc <cvar> [amount] : increment cvar\n");
   }
@@ -115,8 +115,9 @@ function Cvar_Toggle_f(ops: CvarCommandOps): void {
     return;
   }
   const name = Cmd_Argv(1);
-  ops.set(name, ops.variableValue(name) !== 0 ? "0" : "1");
-  ops.fromCommand(name);
+  ops.set(name, ops.variableValue(name) !== 0 ? "0" : "1", {
+    source: Cmd_TextSource(),
+  });
 }
 
 // Cvar_Cycle_f -- johnfitz
@@ -164,8 +165,7 @@ function Cvar_Cycle_f(ops: CvarCommandOps): void {
     }
   }
 
-  ops.set(_var.name, Cmd_Argv(i));
-  ops.fromCommand(_var.name);
+  ops.set(_var.name, Cmd_Argv(i), { source: Cmd_TextSource() });
 }
 
 // Cvar_Reset_f -- johnfitz
@@ -175,15 +175,14 @@ function Cvar_Reset_f(ops: CvarCommandOps): void {
     return;
   }
   const name = Cmd_Argv(1);
-  ops.reset(name);
-  ops.fromCommand(name);
+  ops.reset(name, { source: Cmd_TextSource() });
 }
 
 // Cvar_ResetAll_f -- johnfitz
 function Cvar_ResetAll_f(ops: CvarCommandOps): void {
+  const source = Cmd_TextSource();
   for (const _var of ops.sortedList()) {
-    ops.reset(_var.name);
-    ops.fromCommand(_var.name);
+    ops.reset(_var.name, { source });
   }
 }
 
@@ -191,10 +190,10 @@ function Cvar_ResetAll_f(ops: CvarCommandOps): void {
 //
 // Resets the archived cvars, the ones a config saves
 function Cvar_ResetCfg_f(ops: CvarCommandOps): void {
+  const source = Cmd_TextSource();
   for (const _var of ops.sortedList()) {
     if (_var.archive === true) {
-      ops.reset(_var.name);
-      ops.fromCommand(_var.name);
+      ops.reset(_var.name, { source });
     }
   }
 }

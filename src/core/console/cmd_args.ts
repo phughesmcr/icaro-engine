@@ -17,19 +17,18 @@ const MAX_ARGS = 80;
  * Instantiable for isolated testing; `cmd_args.ts` owns the default instance.
  */
 export class CommandLine {
-  #argc = 0;
-  readonly #argv: string[] = new Array(MAX_ARGS).fill("");
+  readonly #tokens: string[] = [];
   #args: string | null = null;
 
   get argc(): number {
-    return this.#argc;
+    return this.#tokens.length;
   }
 
   argv(arg: number): string {
-    if (arg < 0 || arg >= this.#argc) {
+    if (arg < 0 || arg >= this.#tokens.length) {
       return "";
     }
-    return this.#argv[arg];
+    return this.#tokens[arg];
   }
 
   get args(): string | null {
@@ -47,8 +46,8 @@ export class CommandLine {
     }
 
     const needle = parm.toLowerCase();
-    for (let i = 1; i < this.#argc; i++) {
-      if (this.#argv[i].toLowerCase() === needle) {
+    for (let i = 1; i < this.#tokens.length; i++) {
+      if (this.#tokens[i].toLowerCase() === needle) {
         return i;
       }
     }
@@ -59,7 +58,7 @@ export class CommandLine {
   /** Parses the given string into command line tokens. */
   tokenize(text: string): void {
     // clear the args from the last string
-    this.#argc = 0;
+    this.#tokens.length = 0;
     this.#args = null;
 
     const len = text.length;
@@ -78,7 +77,7 @@ export class CommandLine {
         break;
       }
 
-      if (this.#argc === 1) {
+      if (this.#tokens.length === 1) {
         this.#args = text.substring(pos);
       }
 
@@ -157,9 +156,8 @@ export class CommandLine {
         token = text.slice(start, pos);
       }
 
-      if (this.#argc < MAX_ARGS) {
-        this.#argv[this.#argc] = token;
-        this.#argc++;
+      if (this.#tokens.length < MAX_ARGS) {
+        this.#tokens.push(token);
       }
     }
   }

@@ -1,7 +1,7 @@
 // Origin: WinQuake/cmd.c; QuakeSpasm Quake/cmd.c; Ironwail Quake/cmd.c
 // Quake script command processing module
 
-import { CLIENT_OK, SERVER_OK } from "../../platform/trust.ts";
+import { CLIENT_OK, SERVER_OK, type TrustFlags } from "../../platform/trust.ts";
 import { SZ_Print } from "../sz.ts";
 import { MSG_WriteByte } from "../msg.ts";
 import { Con_DPrintf, Con_Printf } from "../com_args.ts";
@@ -19,6 +19,7 @@ import {
   type cmd_source_t,
   cmd_state,
   type cmdalias_t,
+  type CmdExecutionContext,
   src_client,
   src_command,
   type xcommand_t,
@@ -40,13 +41,13 @@ import {
   Cbuf_AddServerText,
   Cbuf_AddText,
   Cbuf_AddUntrustedQCText,
-  Cbuf_Execute,
+  Cbuf_ExecuteWith,
   Cbuf_Init,
   Cbuf_InsertText,
   Cbuf_IsEmpty,
-  Cbuf_SetExecutor,
   Cbuf_Wait,
   type CbufMark,
+  type CbufRunLine,
   CMD_MARK_CSQC,
   CMD_MARK_NONE,
   CMD_MARK_SERVER,
@@ -56,7 +57,6 @@ export {
   Cbuf_AddServerText,
   Cbuf_AddText,
   Cbuf_AddUntrustedQCText,
-  Cbuf_Execute,
   Cbuf_Init,
   Cbuf_InsertText,
   Cbuf_IsEmpty,
@@ -69,6 +69,7 @@ export {
   Cmd_FromServer,
   type cmd_source_t,
   Cmd_TokenizeString,
+  type CmdExecutionContext,
   src_client,
   src_command,
 };
@@ -78,9 +79,6 @@ const MAX_ALIAS_NAME = 32;
 // cmd_alias, cmd_source and cmd_functions are cmd_state's (cmd_state.ts)
 // cmd_argc, cmd_argv, cmd_args and Cmd_CheckParm are cmd_args.ts's
 // command buffer (Cbuf_*) is cbuf.ts's
-
-// set with cmd_server_text while a CMD_MARK_CSQC command runs
-let cmd_csqc_text = false;
 
 // What a remote server may run is the SERVER_OK flag (platform/trust.ts),
 // declared where each command or cvar is defined with the stuffcmd that needs
@@ -174,18 +172,17 @@ function Cmd_RunBufferedLine(
   source: string,
   mark: CbufMark,
 ): void {
+  let fromServer = false;
+  let csqcUntrusted = false;
   switch (mark) {
     case CMD_MARK_NONE:
-      cmd_state.cmd_server_text = false;
-      cmd_csqc_text = false;
       break;
     case CMD_MARK_SERVER:
-      cmd_state.cmd_server_text = true;
-      cmd_csqc_text = false;
+      fromServer = true;
       break;
     case CMD_MARK_CSQC:
-      cmd_state.cmd_server_text = true;
-      cmd_csqc_text = true;
+      fromServer = true;
+      csqcUntrusted = true;
       break;
     default: {
       const _exhaustive: never = mark;
@@ -193,17 +190,20 @@ function Cmd_RunBufferedLine(
     }
   }
 
-  cmd_state.cmd_text_source = source;
-  try {
-    Cmd_ExecuteString(line, src_command);
-  } finally {
-    cmd_state.cmd_text_source = "console";
-    cmd_state.cmd_server_text = false;
-    cmd_csqc_text = false;
-  }
+  Cmd_ExecuteString(line, src_command, {
+    source: src_command,
+    textSource: source,
+    fromServer,
+    csqcUntrusted,
+  });
 }
 
-Cbuf_SetExecutor(Cmd_RunBufferedLine);
+/** Executes queued commands from the command buffer. */
+export function Cbuf_Execute(
+  runLine: CbufRunLine = Cmd_RunBufferedLine,
+): void {
+  Cbuf_ExecuteWith(runLine);
+}
 
 // COMMAND EXECUTION
 
@@ -245,7 +245,7 @@ export function Cmd_Init(defaultCfg: string | null = null): void {
 export function Cmd_AddCommand(
   cmd_name: string,
   fn: xcommand_t | null,
-  flags = 0,
+  flags: TrustFlags = 0,
 ): void {
   // fail if the command is a variable name
   if (Cvar_VariableString(cmd_name).length > 0) {
@@ -333,55 +333,81 @@ export function Cmd_CompleteCommand(partial: string): string | null {
 export function Cmd_ExecuteString(
   text: string,
   src: cmd_source_t = src_command,
+  ctx?: Partial<CmdExecutionContext>,
 ): void {
-  cmd_state.cmd_source = src;
-  Cmd_TokenizeString(text);
+  const prevSource = cmd_state.cmd_source;
+  const prevServerText = cmd_state.cmd_server_text;
+  const prevTextSource = cmd_state.cmd_text_source;
 
-  // execute the command line
-  if (Cmd_Argc() === 0) {
-    return; // no tokens
-  }
+  const resolvedSource = ctx?.source ?? src;
+  const fromServer = ctx?.fromServer ?? cmd_state.cmd_server_text;
+  const textSource = ctx?.textSource ?? cmd_state.cmd_text_source;
+  const csqcUntrusted = ctx?.csqcUntrusted ?? false;
 
-  const lower = Cmd_Argv(0).toLowerCase();
+  const execCtx: CmdExecutionContext = {
+    source: resolvedSource,
+    textSource,
+    fromServer,
+    csqcUntrusted,
+  };
 
-  // web-only: a remote server runs only the allowed commands, never an alias
-  if (
-    cmd_state.cmd_server_text === true &&
-    Cmd_ServerMayRun(Cmd_Argv(0)) === false &&
-    (cmd_csqc_text === false || lower !== "cmd")
-  ) {
-    Con_DPrintf("Server tried to %s\n", text);
-    return;
-  }
+  cmd_state.cmd_source = resolvedSource;
+  cmd_state.cmd_server_text = fromServer;
+  cmd_state.cmd_text_source = textSource;
 
-  // check functions
-  const cmd = cmdIndex.getByLower(lower);
-  if (cmd !== undefined) {
-    if (cmd.fn !== null) cmd.fn();
-    return;
-  }
+  try {
+    Cmd_TokenizeString(text);
 
-  // QuakeSpasm (cmd.c Cmd_ExecuteString): a client's command never runs an
-  // alias or sets a cvar. id's C does both, so a guest whose line passed
-  // SV_ClientCommandAllowed's prefix check ("say..." or "ban", which is no
-  // command) could run the host's alias with the host's powers.
-  if (src === src_client) {
-    Con_DPrintf("Client tried to %s\n", text);
-    return;
-  }
+    // execute the command line
+    if (Cmd_Argc() === 0) {
+      return; // no tokens
+    }
 
-  // check alias
-  if (cmd_state.cmd_server_text === false) {
-    const a = aliasIndex.getByLower(lower);
-    if (a !== undefined) {
-      Cbuf_InsertText(a.value);
+    const lower = Cmd_Argv(0).toLowerCase();
+
+    // web-only: a remote server runs only the allowed commands, never an alias
+    if (
+      fromServer === true &&
+      Cmd_ServerMayRun(Cmd_Argv(0)) === false &&
+      (csqcUntrusted === false || lower !== "cmd")
+    ) {
+      Con_DPrintf("Server tried to %s\n", text);
       return;
     }
-  }
 
-  // check cvars
-  if (Cvar_Command() === false) {
-    Con_Printf(`Unknown command "${Cmd_Argv(0)}"\n`);
+    // check functions
+    const cmd = cmdIndex.getByLower(lower);
+    if (cmd !== undefined) {
+      if (cmd.fn !== null) cmd.fn();
+      return;
+    }
+
+    // QuakeSpasm (cmd.c Cmd_ExecuteString): a client's command never runs an
+    // alias or sets a cvar. id's C does both, so a guest whose line passed
+    // SV_ClientCommandAllowed's prefix check ("say..." or "ban", which is no
+    // command) could run the host's alias with the host's powers.
+    if (resolvedSource === src_client) {
+      Con_DPrintf("Client tried to %s\n", text);
+      return;
+    }
+
+    // check alias
+    if (fromServer === false) {
+      const a = aliasIndex.getByLower(lower);
+      if (a !== undefined) {
+        Cbuf_InsertText(a.value);
+        return;
+      }
+    }
+
+    // check cvars
+    if (Cvar_Command(execCtx) === false) {
+      Con_Printf(`Unknown command "${Cmd_Argv(0)}"\n`);
+    }
+  } finally {
+    cmd_state.cmd_source = prevSource;
+    cmd_state.cmd_server_text = prevServerText;
+    cmd_state.cmd_text_source = prevTextSource;
   }
 }
 

@@ -4,9 +4,11 @@
 // plain global; here they are the fields of one object cmd.ts owns, under the
 // C names, so the code still reads against the reference.
 //
-// This module imports nothing, so cmd.ts, cmd_args.ts, cvar.ts, console.ts
+// This module imports only types, so cmd.ts, cmd_args.ts, cvar.ts, console.ts
 // and the game modules can all import it without changing which modules
 // load, or in which order.
+
+import type { TrustFlags } from "../../platform/trust.ts";
 
 // Command source types (WinQuake cmd.h cmd_source_t)
 export const src_client = 0 as const; // came in over a net connection as a clc_stringcmd
@@ -20,7 +22,7 @@ export type xcommand_t = () => void;
 export type cmd_add_command_t = (
   cmd_name: string,
   fn: xcommand_t | null,
-  flags?: number,
+  flags?: TrustFlags,
 ) => void;
 
 /** cmd.c cmd_function_t: a registered console command */
@@ -28,13 +30,21 @@ export interface cmd_function_t {
   name: string;
   fn: xcommand_t | null;
   /** web-only trust flags (platform/trust.ts SERVER_OK, CLIENT_OK) */
-  flags: number;
+  flags: TrustFlags;
 }
 
 /** cmd.c cmdalias_t: an alias made by the "alias" command */
 export interface cmdalias_t {
   name: string;
   value: string;
+}
+
+/** Explicit execution context threaded through `Cmd_ExecuteString` and `Cvar_Command`. */
+export interface CmdExecutionContext {
+  readonly source: cmd_source_t;
+  readonly textSource: string;
+  readonly fromServer: boolean;
+  readonly csqcUntrusted: boolean;
 }
 
 export interface cmd_state_t {

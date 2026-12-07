@@ -23,27 +23,15 @@ import { _sprintf } from "./sprintf.ts";
 import { ConsoleBuffer } from "./con_buffer.ts";
 import { type tab_t, TabCompleter } from "./con_tab.ts";
 import {
-  Con_DrawConsole,
-  Con_DrawNotify,
-  Con_NotifyBox,
-  Con_Scroll,
-  Con_SetDrawContext,
-  Con_SetNotifyTop,
+  conDrawConsole,
   type ConDrawExternals,
+  conDrawNotify,
+  conNotifyBox,
+  conScroll,
   defaultViewportHeightCss,
 } from "./con_draw.ts";
 
-export {
-  _sprintf,
-  Con_DrawConsole,
-  Con_DrawNotify,
-  Con_NotifyBox,
-  Con_Scroll,
-  Con_SetNotifyTop,
-  ConsoleBuffer,
-  type tab_t,
-  TabCompleter,
-};
+export { _sprintf, ConsoleBuffer, type tab_t, TabCompleter };
 
 // CONSOLE STATE
 
@@ -142,12 +130,15 @@ interface ConRuntimeState {
   inUpdate: boolean;
   // Web-only: src/core/agent/agent_core.ts sees every console line (null when no agent is attached)
   agentHook: ((txt: string) => void) | null;
+  // CSS pixels at the window top covered by the touch controls; set by touch.ts
+  notifyTopCss: number;
 }
 
 const runtime: ConRuntimeState = {
   safePrint: false,
   inUpdate: false,
   agentHook: null,
+  notifyTopCss: 0,
 };
 
 export function Con_SetExternals(externals: ConExternals): void {
@@ -255,7 +246,10 @@ export function Con_CheckResize(): void {
   conBuf.resize(con_state, ext.Draw_GetVirtualWidth());
 }
 
-export function Con_Init(): void {
+export function Con_Init(externals?: ConExternals): void {
+  if (externals !== undefined) {
+    Con_SetExternals(externals);
+  }
   conBuf.clear();
 
   con_state.con_linewidth = -1;
@@ -352,13 +346,38 @@ export function Con_TabComplete(): void {
   tab.complete();
 }
 
-Con_SetDrawContext({
-  buf: conBuf,
-  state: con_state,
-  ext,
-  notifyTime: con_notifytime,
-  printf: Con_Printf,
-});
+/** QuakeSpasm: scrolls the console back (lines > 0) or forward */
+export function Con_Scroll(lines: number): void {
+  conScroll(con_state, ext.Draw_GetVirtualHeight(), lines);
+}
+
+/** Keep the notify lines below `css_px` CSS pixels from the window top */
+export function Con_SetNotifyTop(css_px: number): void {
+  runtime.notifyTopCss = css_px;
+}
+
+/** Draws the last few lines of output transparently over the game top */
+export function Con_DrawNotify(): void {
+  conDrawNotify(
+    conBuf,
+    con_state,
+    ext,
+    runtime.notifyTopCss,
+    con_notifytime.value,
+  );
+}
+
+/**
+ * Draws the console with the solid background.
+ * The typing input line at the bottom should only be drawn if typing is allowed.
+ */
+export function Con_DrawConsole(lines: number, drawinput: boolean): void {
+  conDrawConsole(conBuf, con_state, ext, lines, drawinput);
+}
+
+export function Con_NotifyBox(text: string): void {
+  conNotifyBox(Con_Printf, text);
+}
 
 INPUT_RegisterPort({
   conPrintf: Con_Printf,

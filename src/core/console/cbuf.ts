@@ -8,9 +8,8 @@ import { cmd_state } from "./cmd_state.ts";
 // raise it for large configs full of comments.
 const CBUF_SIZE = 1 << 18;
 
-// Chunk size for String.fromCharCode.apply so 100KB lines never blow the call
-// stack while preserving 1-to-1 byte-to-UTF16 mapping (0x80..0x9F intact).
-const DECODE_CHUNK = 4096;
+// Initial ring capacity (power of two) for the chunk deque.
+const INITIAL_RING_CAPACITY = 16;
 
 // Deviation (web-only, no C equivalent): text a remote server stuffs into the
 // client (svc_stufftext) is untrusted. In id's C it went straight to
@@ -19,8 +18,7 @@ const DECODE_CHUNK = 4096;
 // Cbuf_Execute carries the mark to every ';'-separated command of the line,
 // and Cmd_ExecuteString runs a marked command only if Cmd_ServerMayRun allows
 // it (the SERVER_OK flag). Text from the player's own local server is not
-// marked and runs as in C (cl_parse.ts CL_ParseStuffText decides). Both mark
-// bytes are whitespace to COM_Parse, so a stray one changes no tokens.
+// marked and runs as in C (cl_parse.ts CL_ParseStuffText decides).
 export const CMD_MARK_NONE = 0 as const;
 export const CMD_MARK_SERVER = 1 as const;
 // The same for a CSQC program's localcmd on a server that isn't the player's
@@ -38,52 +36,30 @@ export type CbufRunLine = (
   mark: CbufMark,
 ) => void;
 
-function decodeBytes(data: Uint8Array, start: number, end: number): string {
-  const len = end - start;
-  if (len <= 0) return "";
-  if (len === 1) return String.fromCharCode(data[start]);
-  if (len <= DECODE_CHUNK) {
-    return String.fromCharCode.apply(
-      null,
-      data.subarray(start, end) as unknown as number[],
-    );
-  }
-  let out = "";
-  for (let pos = start; pos < end; pos += DECODE_CHUNK) {
-    const chunkEnd = pos + DECODE_CHUNK < end ? pos + DECODE_CHUNK : end;
-    out += String.fromCharCode.apply(
-      null,
-      data.subarray(pos, chunkEnd) as unknown as number[],
-    );
-  }
-  return out;
+interface CbufChunk {
+  text: string;
+  offset: number;
+  source: string;
+  mark: CbufMark;
 }
 
 /**
- * Windowed byte command buffer (WinQuake cmd.c Cbuf_*). Maintains active bytes
- * in `[head, tail)` over preallocated `Uint8Array` storage so executing lines
- * advances `head` in O(1), `insertText` writes into headroom when available,
- * and compaction runs lazily only when appending reaches capacity.
+ * String-chunk deque command buffer (WinQuake cmd.c Cbuf_*). Stores pending
+ * chunks in a circular ring so `addText` (back), `insertText` (front), and
+ * `execute` (front) are all amortized O(1) while preserving each chunk's exec
+ * source and trust mark without in-band control bytes or a 256-source cap.
  * Instantiable for isolated testing; `cbuf.ts` owns the default instance.
  */
 export class CommandBuffer {
-  readonly #data: Uint8Array;
-  // Web-only: where each byte of #data came from, as an index into #sources,
-  // moved along with the text. It is how a cvar's source names the config that
-  // set it (cvar.ts). The table holds each name once, so running a line
-  // allocates nothing for it.
-  readonly #tags: Uint8Array;
-  readonly #maxsize: number;
+  #ring: (CbufChunk | undefined)[] = new Array(INITIAL_RING_CAPACITY);
   #head = 0;
-  #tail = 0;
+  #count = 0;
+  #size = 0;
   #wait = false;
-  readonly #sources: string[] = ["console"];
-  readonly #sourceIds = new Map<string, number>([["console", 0]]);
+  readonly #maxsize: number;
 
   constructor(maxsize = CBUF_SIZE) {
     this.#maxsize = maxsize;
-    this.#data = new Uint8Array(maxsize);
-    this.#tags = new Uint8Array(maxsize);
   }
 
   get maxsize(): number {
@@ -91,21 +67,20 @@ export class CommandBuffer {
   }
 
   get length(): number {
-    return this.#tail - this.#head;
+    return this.#size;
   }
 
   isEmpty(): boolean {
-    return this.#head === this.#tail;
+    return this.#size === 0;
   }
 
-  /** Resets the buffer window, wait state, and source table. */
+  /** Resets the buffer queue and wait state. */
   init(): void {
+    this.#ring.fill(undefined);
     this.#head = 0;
-    this.#tail = 0;
+    this.#count = 0;
+    this.#size = 0;
     this.#wait = false;
-    this.#sources.length = 1;
-    this.#sourceIds.clear();
-    this.#sourceIds.set("console", 0);
   }
 
   /** Defers remaining buffered commands until the next execute call. */
@@ -113,105 +88,103 @@ export class CommandBuffer {
     this.#wait = true;
   }
 
-  #sourceTag(source: string): number {
-    const existing = this.#sourceIds.get(source);
-    if (existing !== undefined) return existing;
-    if (this.#sources.length > 255) return 0;
-    const id = this.#sources.length;
-    this.#sources.push(source);
-    this.#sourceIds.set(source, id);
-    return id;
+  #at(index: number): CbufChunk {
+    return this.#ring[(this.#head + index) & (this.#ring.length - 1)]!;
   }
 
-  #compact(): void {
-    const active = this.#tail - this.#head;
-    if (active > 0 && this.#head > 0) {
-      this.#data.copyWithin(0, this.#head, this.#tail);
-      this.#tags.copyWithin(0, this.#head, this.#tail);
+  #peekFront(): CbufChunk {
+    return this.#ring[this.#head]!;
+  }
+
+  #peekBack(): CbufChunk {
+    return this.#ring[
+      (this.#head + this.#count - 1) & (this.#ring.length - 1)
+    ]!;
+  }
+
+  #grow(): void {
+    const oldCap = this.#ring.length;
+    const oldMask = oldCap - 1;
+    const next: (CbufChunk | undefined)[] = new Array(oldCap * 2);
+    for (let i = 0; i < this.#count; i++) {
+      next[i] = this.#ring[(this.#head + i) & oldMask];
     }
+    this.#ring = next;
     this.#head = 0;
-    this.#tail = active;
+  }
+
+  #pushBack(chunk: CbufChunk): void {
+    if (this.#count === this.#ring.length) {
+      this.#grow();
+    }
+    const idx = (this.#head + this.#count) & (this.#ring.length - 1);
+    this.#ring[idx] = chunk;
+    this.#count++;
+  }
+
+  #pushFront(chunk: CbufChunk): void {
+    if (this.#count === this.#ring.length) {
+      this.#grow();
+    }
+    this.#head = (this.#head - 1) & (this.#ring.length - 1);
+    this.#ring[this.#head] = chunk;
+    this.#count++;
+  }
+
+  #shiftFront(): void {
+    this.#ring[this.#head] = undefined;
+    this.#head = (this.#head + 1) & (this.#ring.length - 1);
+    this.#count--;
   }
 
   /** Adds command text at the end of the buffer. */
   addText(text: string, source = "console"): void {
-    const len = text.length;
-    const active = this.#tail - this.#head;
-
-    if (active + len >= this.#maxsize) {
+    if (this.#size + text.length >= this.#maxsize) {
       Con_Printf("Cbuf_AddText: overflow\n");
       return;
     }
 
-    if (len === 0) return;
+    if (text.length === 0) return;
 
-    if (this.#tail + len > this.#maxsize) {
-      this.#compact();
-    }
-
-    const start = this.#tail;
-    const data = this.#data;
-    for (let i = 0; i < len; i++) {
-      data[start + i] = text.charCodeAt(i);
-    }
-    this.#tags.fill(this.#sourceTag(source), start, start + len);
-    this.#tail = start + len;
+    this.#pushBack({ text, offset: 0, source, mark: CMD_MARK_NONE });
+    this.#size += text.length;
   }
 
   /**
    * Web-only: appends untrusted lines from a remote server or CSQC program,
-   * prefixing each line with `mark` directly into the buffer.
+   * tagged with `mark`. Inserts a separating `\n` if prior buffered text did
+   * not end with one so an unterminated local command cannot swallow server
+   * text as arguments.
    */
   addMarkedText(text: string, mark: CbufMark): void {
-    const active = this.#tail - this.#head;
-    // a command left without its newline would take the server's text as
-    // arguments
-    const needLeadingNl = active > 0 && this.#data[this.#tail - 1] !== 0x0A;
-
-    // Cbuf_Execute always ends a command at '\n', even inside quotes, so each
-    // line starts a command
-    let lineCount = 0;
-    let scan = 0;
-    while (scan < text.length) {
-      lineCount++;
-      const nl = text.indexOf("\n", scan);
-      if (nl === -1) break;
-      scan = nl + 1;
+    let needLeadingNl = false;
+    if (this.#count > 0) {
+      const last = this.#peekBack();
+      needLeadingNl = last.text.charCodeAt(last.text.length - 1) !== 0x0A;
     }
 
-    const totalLen = (needLeadingNl ? 1 : 0) + text.length + lineCount;
-    if (active + totalLen >= this.#maxsize) {
+    const totalLen = (needLeadingNl ? 1 : 0) + text.length;
+    if (this.#size + totalLen >= this.#maxsize) {
       Con_Printf("Cbuf_AddText: overflow\n");
       return;
     }
 
     if (totalLen === 0) return;
 
-    if (this.#tail + totalLen > this.#maxsize) {
-      this.#compact();
-    }
-
-    const data = this.#data;
-    const startDst = this.#tail;
-    let dst = startDst;
-
     if (needLeadingNl) {
-      data[dst++] = 0x0A;
+      this.#pushBack({
+        text: "\n",
+        offset: 0,
+        source: "console",
+        mark: CMD_MARK_NONE,
+      });
+      this.#size += 1;
     }
 
-    let start = 0;
-    while (start < text.length) {
-      data[dst++] = mark;
-      const nl = text.indexOf("\n", start);
-      const end = nl === -1 ? text.length : nl + 1;
-      for (let i = start; i < end; i++) {
-        data[dst++] = text.charCodeAt(i);
-      }
-      start = end;
+    if (text.length > 0) {
+      this.#pushBack({ text, offset: 0, source: "console", mark });
+      this.#size += text.length;
     }
-
-    this.#tags.fill(0, startDst, dst);
-    this.#tail = dst;
   }
 
   /**
@@ -220,113 +193,131 @@ export class CommandBuffer {
    * next queued command.
    */
   insertText(text: string, source = "console"): void {
-    const len = text.length;
-    const needed = len + 1;
-    const active = this.#tail - this.#head;
-
-    if (active + needed >= this.#maxsize) {
+    const needed = text.length + 1;
+    if (this.#size + needed >= this.#maxsize) {
       Con_Printf("Cbuf_InsertText: overflow\n");
       return;
     }
 
-    const data = this.#data;
-    const tag = this.#sourceTag(source);
-
-    if (this.#head >= needed) {
-      // Fast path: write directly into reclaimed headroom in O(needed)
-      const start = this.#head - needed;
-      for (let i = 0; i < len; i++) {
-        data[start + i] = text.charCodeAt(i);
-      }
-      data[start + len] = 0x0A;
-      this.#tags.fill(tag, start, this.#head);
-      this.#head = start;
-      return;
-    }
-
-    // Shift active bytes right in place without allocating
-    if (active > 0) {
-      data.copyWithin(needed, this.#head, this.#tail);
-      this.#tags.copyWithin(needed, this.#head, this.#tail);
-    }
-
-    for (let i = 0; i < len; i++) {
-      data[i] = text.charCodeAt(i);
-    }
-    data[len] = 0x0A;
-    this.#tags.fill(tag, 0, needed);
-    this.#head = 0;
-    this.#tail = needed + active;
+    this.#pushFront({
+      text: `${text}\n`,
+      offset: 0,
+      source,
+      mark: CMD_MARK_NONE,
+    });
+    this.#size += needed;
   }
 
   /** Executes queued command lines until empty or `wait()` is called. */
   execute(runLine: CbufRunLine): void {
-    while (this.#head < this.#tail) {
-      // find a \n or ; line break
+    while (this.#count > 0) {
+      // Find a \n or ; line break across chunk boundaries.
       // Ironwail: a ; after a // comment doesn't end the line. Deviation:
       // Ironwail takes any //; here it must be outside quotes and start a
       // token, where COM_Parse sees a comment, so an unquoted
       // "connect wts://host/x; cmd" still splits.
-      const data = this.#data;
-      const head = this.#head;
-      const tail = this.#tail;
+      const first = this.#peekFront();
+      const source = first.source;
+      const mark = first.mark;
+
       let quotes = 0;
       let comment = false;
-      let i: number;
-      for (i = head; i < tail; i++) {
-        const ch = data[i];
-        if (ch === 0x22) { // '"'
-          quotes++;
-        }
-        if (
-          (quotes & 1) === 0 && ch === 0x2F && i + 1 < tail &&
-          data[i + 1] === 0x2F && // '//'
-          (i === head || data[i - 1] <= 32)
-        ) {
-          comment = true;
-        }
-        if ((quotes & 1) === 0 && comment === false && ch === 0x3B) { // ';'
-          break; // don't break if inside a quoted string
-        }
-        if (ch === 0x0A) { // '\n'
-          break;
+      let prevCh = -1;
+      let breakChar = 0; // 0 = end of buffer, 0x0A = '\n', 0x3B = ';'
+      let endChunkIdx = this.#count - 1;
+      let endOffset = this.#at(endChunkIdx).text.length;
+
+      scan: for (let chunkIdx = 0; chunkIdx < this.#count; chunkIdx++) {
+        const chunk = this.#at(chunkIdx);
+        const text = chunk.text;
+        const len = text.length;
+        for (let i = chunk.offset; i < len; i++) {
+          const ch = text.charCodeAt(i);
+          if (ch === 0x22) { // '"'
+            quotes++;
+          }
+          if (
+            (quotes & 1) === 0 && ch === 0x2F && // '/'
+            (prevCh === -1 || prevCh <= 32)
+          ) {
+            const nextCh = i + 1 < len ?
+              text.charCodeAt(i + 1) :
+              chunkIdx + 1 < this.#count ?
+              this.#at(chunkIdx + 1).text.charCodeAt(
+                this.#at(chunkIdx + 1).offset,
+              ) :
+              -1;
+            if (nextCh === 0x2F) {
+              comment = true;
+            }
+          }
+          if ((quotes & 1) === 0 && comment === false && ch === 0x3B) { // ';'
+            breakChar = 0x3B;
+            endChunkIdx = chunkIdx;
+            endOffset = i;
+            break scan;
+          }
+          if (ch === 0x0A) { // '\n'
+            breakChar = 0x0A;
+            endChunkIdx = chunkIdx;
+            endOffset = i;
+            break scan;
+          }
+          prevCh = ch;
         }
       }
 
-      // the line's source, before the buffer moves
-      const source = this.#sources[this.#tags[head]] ?? "console";
-
-      // extract the line as a string
-      const rawMark = i > head ? data[head] : CMD_MARK_NONE;
-      const mark: CbufMark = rawMark === CMD_MARK_SERVER ?
-        CMD_MARK_SERVER :
-        rawMark === CMD_MARK_CSQC ?
-        CMD_MARK_CSQC :
-        CMD_MARK_NONE;
-      const server = mark !== CMD_MARK_NONE;
-      const lineStart = server ? head + 1 : head;
-      const line = decodeBytes(data, lineStart, i);
-
-      // advance window past the consumed line
-      if (i === tail) {
-        this.#head = 0;
-        this.#tail = 0;
-      } else {
-        const semicolon = data[i] === 0x3B;
-        const nextHead = i + 1;
-        if (server && semicolon) {
-          // the rest of a server's line is the server's too: write mark into
-          // the consumed ';' slot in O(1) with zero copy
-          data[nextHead - 1] = mark;
-          if (nextHead < tail) {
-            this.#tags[nextHead - 1] = this.#tags[nextHead];
-          }
-          this.#head = nextHead - 1;
-        } else if (nextHead === tail) {
-          this.#head = 0;
-          this.#tail = 0;
+      // Extract the logical line and advance the deque before running it
+      let line: string;
+      if (endChunkIdx === 0) {
+        line = first.text.slice(first.offset, endOffset);
+        const nextOffset = breakChar !== 0 ? endOffset + 1 : endOffset;
+        this.#size -= nextOffset - first.offset;
+        if (nextOffset >= first.text.length) {
+          this.#shiftFront();
         } else {
-          this.#head = nextHead;
+          first.offset = nextOffset;
+        }
+      } else {
+        const parts: string[] = [];
+        for (let c = 0; c < endChunkIdx; c++) {
+          const chunk = this.#peekFront();
+          parts.push(
+            chunk.offset === 0 ? chunk.text : chunk.text.slice(chunk.offset),
+          );
+          this.#size -= chunk.text.length - chunk.offset;
+          this.#shiftFront();
+        }
+        const last = this.#peekFront();
+        parts.push(last.text.slice(last.offset, endOffset));
+        const nextOffset = breakChar !== 0 ? endOffset + 1 : endOffset;
+        this.#size -= nextOffset - last.offset;
+        if (nextOffset >= last.text.length) {
+          this.#shiftFront();
+        } else {
+          last.offset = nextOffset;
+        }
+        line = parts.join("");
+      }
+
+      // If a marked line split on ';', carry the mark to the remainder of the
+      // same logical line (up to '\n') even if the ';' landed in an unmarked chunk
+      if (mark !== CMD_MARK_NONE && breakChar === 0x3B && this.#count > 0) {
+        const next = this.#peekFront();
+        if (next.mark !== mark) {
+          const nl = next.text.indexOf("\n", next.offset);
+          if (nl === -1 || nl + 1 === next.text.length) {
+            next.mark = mark;
+          } else {
+            const prefix = next.text.slice(next.offset, nl + 1);
+            next.offset = nl + 1;
+            this.#pushFront({
+              text: prefix,
+              offset: 0,
+              source: next.source,
+              mark,
+            });
+          }
         }
       }
 
@@ -343,12 +334,6 @@ export class CommandBuffer {
 }
 
 const cmdBuf = new CommandBuffer();
-let _runLine: CbufRunLine | null = null;
-
-/** Registers the default line executor called by `Cbuf_Execute()`. */
-export function Cbuf_SetExecutor(fn: CbufRunLine | null): void {
-  _runLine = fn;
-}
 
 export function Cbuf_Init(): void {
   cmdBuf.init();
@@ -400,8 +385,6 @@ export function Cbuf_Wait(): void {
   cmdBuf.wait();
 }
 
-export function Cbuf_Execute(runLine: CbufRunLine | null = _runLine): void {
-  if (runLine !== null) {
-    cmdBuf.execute(runLine);
-  }
+export function Cbuf_ExecuteWith(runLine: CbufRunLine): void {
+  cmdBuf.execute(runLine);
 }
