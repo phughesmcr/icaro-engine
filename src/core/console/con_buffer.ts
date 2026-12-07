@@ -1,5 +1,11 @@
-// Origin: WinQuake/console.c; QuakeSpasm Quake/console.c
-// Console scrollback ring buffer, word wrapping, resize, and text dump.
+/**
+ * Console scrollback ring buffer (`ConsoleBuffer`), word wrapping, notify
+ * timestamps, resize reflow, and plain-text dump.
+ *
+ * Origin: WinQuake/console.c; QuakeSpasm Quake/console.c
+ *
+ * @module
+ */
 
 import type { con_state_t } from "./con_state.ts";
 

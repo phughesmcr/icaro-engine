@@ -8,7 +8,7 @@ and names, not structure").
 
 - **Behaviour and names stay**: ported code keeps its reference's observable
   behaviour, cvar/console names, QuakeC builtins/fields, C-parity state field
-  names (`cl.time`, `sv.paused`), and `// Origin:` header line.
+  names (`cl.time`, `sv.paused`), and `Origin:` provenance header line.
 - **Keep C structure where it is the behaviour**: entity link and iteration
   order, float32 rounding (`Math.fround`), QuakeC VM memory semantics, and wire,
   demo and save formats do not change.
@@ -85,6 +85,11 @@ Deferred or excluded options:
    reference-named module exports (`Con_*`, `Cmd_*`, `Cvar_*`) and zero-import
    `*_state.ts` cycle-breakers; avoid `static`-only singleton wrapper classes.
 10. **Documentation & internal naming**:
+    - Give each refactored file a top-level `/** ... @module */` JSDoc header
+      with a concise module synopsis (1–3 sentences preserving key
+      architectural, cycle-breaker, and web-deviation notes), `Origin: <sources>`
+      within the first 15 lines (`deno task layers --origins` matches both
+      `// Origin:` and JSDoc ` * Origin:`), and a `@module` tag.
     - Document every exported function, class, public class field/method,
       interface, interface field, type alias, and constant with concise `/** */`
       JSDoc (1–3 sentences covering behavior, upstream reference such as
@@ -93,7 +98,7 @@ Deferred or excluded options:
       well, and remove section banners and stale C-era comments.
     - Keep `//` for inline notes, deviation callouts, and algorithm steps; omit
       redundant `@param {T}` / `@returns {T}` JSDoc type tags (TypeScript types
-      are the source of truth) and keep `// Origin:` in the first 15 lines.
+      are the source of truth).
     - Preserve exported C-parity API names and C-parity state field names, but
       use descriptive camelCase for module-private state and internal locals
       (reserve leading `_` strictly for unused C-parity parameters and

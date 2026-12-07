@@ -1,12 +1,14 @@
-// Origin: WinQuake/cmd.c; WinQuake/cmd.h
-// The command globals cmd.c defines and cmd.h extern's, and the command and
-// alias tables console tab completion and dev tools inspect. In C each is a
-// plain global; here they are the fields of one object cmd.ts owns, under the
-// C names, so the code still reads against the reference.
-//
-// This module imports only types, so cmd.ts, cmd_args.ts, cvar.ts, console.ts
-// and the game modules can all import it without changing which modules
-// load, or in which order.
+/**
+ * Shared command state (`cmd_state`), command/alias tables, and core command
+ * types defined by `cmd.c` / `cmd.h`, collected onto one object under their C
+ * names. Imports only types so `cmd.ts`, `cmd_args.ts`, `cvar.ts`, `console.ts`,
+ * and game modules can import it without altering module load order or creating
+ * import cycles.
+ *
+ * Origin: WinQuake/cmd.c; WinQuake/cmd.h
+ *
+ * @module
+ */
 
 import type { TrustFlags } from "../../platform/trust.ts";
 

@@ -1,6 +1,12 @@
-// Origin: QuakeSpasm Quake/cvar.c; Ironwail Quake/cvar.c; Quakespasm-Spiked Quake/cvar.c
-// Console commands for inspecting and mutating cvars (cvarlist, toggle, cycle,
-// cycleback, inc, reset, resetall, resetcfg, set, seta).
+/**
+ * Console commands for inspecting and mutating cvars (`cvarlist`, `toggle`,
+ * `cycle`, `cycleback`, `inc`, `reset`, `resetall`, `resetcfg`, `set`, `seta`),
+ * decoupled from `cvar.ts` via `CvarCommandOps` to stay cycle-free.
+ *
+ * Origin: QuakeSpasm Quake/cvar.c; Ironwail Quake/cvar.c; Quakespasm-Spiked Quake/cvar.c
+ *
+ * @module
+ */
 
 import { Q_atof } from "../sz.ts";
 import { Con_Printf } from "../com_args.ts";

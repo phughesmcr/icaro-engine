@@ -1,5 +1,11 @@
-// Origin: Icaro; WinQuake/console.c
-// Printf-style formatter for console output (Con_Printf / Con_DPrintf).
+/**
+ * Printf-style formatter (`sprintf`) for console output (`Con_Printf` /
+ * `Con_DPrintf`).
+ *
+ * Origin: Icaro; WinQuake/console.c
+ *
+ * @module
+ */
 
 /**
  * Formats a Quake printf-style format string supporting flags (-, +, 0, space,

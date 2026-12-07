@@ -1,5 +1,11 @@
-// Origin: WinQuake/console.c; QuakeSpasm Quake/console.c
-// Console rendering: input line, notify overlay, full console, scroll, and notify box.
+/**
+ * Console rendering helpers: command input line, top-of-screen notify overlay,
+ * full console drop-down, scrollback clamping, and modal notify box.
+ *
+ * Origin: WinQuake/console.c; QuakeSpasm Quake/console.c
+ *
+ * @module
+ */
 
 import { key_console, key_message } from "../../platform/input_port.ts";
 import { key_lines, MAXCMDLINE } from "../key_tables.ts";

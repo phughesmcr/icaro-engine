@@ -1,5 +1,12 @@
-// Origin: WinQuake/console.c; WinQuake/console.h; QuakeSpasm Quake/console.c; Ironwail Quake/console.c
-// developer console
+/**
+ * Developer console lifecycle, printing (`Con_Printf`, `Con_DPrintf`,
+ * `Con_SafePrintf`), chat toggles, and DOM-free rendering/input externals,
+ * wiring `ConsoleBuffer`, `TabCompleter`, and `con_draw.ts` together.
+ *
+ * Origin: WinQuake/console.c; WinQuake/console.h; QuakeSpasm Quake/console.c; Ironwail Quake/console.c
+ *
+ * @module
+ */
 
 import { URL_SAFE } from "../../platform/trust.ts";
 import {

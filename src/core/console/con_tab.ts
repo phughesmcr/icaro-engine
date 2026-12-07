@@ -1,7 +1,13 @@
-// Origin: QuakeSpasm Quake/console.c; Ironwail Quake/console.c
-// Console tab completion (johnfitz/QuakeSpasm, with Ironwail's argument
-// completion). Not in id's console.c, whose Tab only completed a command or
-// cvar name. Names match by prefix, ignoring case.
+/**
+ * Console tab completion (`TabCompleter`), combining johnfitz/QuakeSpasm prefix
+ * completion with Ironwail's command-argument completion (not in id's
+ * `console.c`, whose Tab only completed a command or cvar name). Names match by
+ * case-insensitive prefix.
+ *
+ * Origin: QuakeSpasm Quake/console.c; Ironwail Quake/console.c
+ *
+ * @module
+ */
 
 import { Con_Printf } from "../com_args.ts";
 import {

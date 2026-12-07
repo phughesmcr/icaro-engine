@@ -1,10 +1,13 @@
-// Origin: WinQuake/cvar.c; WinQuake/cvar.h
-// The cvar global cvar.c defines and cvar.h extern's. In C it is a plain
-// global; here it is the field of one object cvar.ts owns, under the C name,
-// so the code still reads against the reference.
-//
-// This module imports only types, so cmd.ts, cvar.ts and console.ts can
-// import it without changing which modules load, or in which order.
+/**
+ * Shared cvar registry state (`cvar_state`), exposing the `cvar_vars` global
+ * from `cvar.c` / `cvar.h` on one object under its C name. Imports only types
+ * so `cmd.ts`, `cvar.ts`, and `console.ts` can import it without altering
+ * module load order or creating import cycles.
+ *
+ * Origin: WinQuake/cvar.c; WinQuake/cvar.h
+ *
+ * @module
+ */
 
 import type { cvar_t } from "./cvar.ts";
 

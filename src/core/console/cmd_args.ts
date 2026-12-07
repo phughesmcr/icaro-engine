@@ -1,10 +1,14 @@
-// Origin: WinQuake/cmd.c
-// the parts of the command module that cvar.c
-// calls: the tokenized command line (Cmd_TokenizeString, Cmd_Argc, Cmd_Argv,
-// Cmd_Args, Cmd_CheckParm), Cmd_Exists and the web-only Cmd_FromServer. Split
-// out of cmd.ts, which re-exports them, so cvar.ts can call them without
-// importing cmd.ts (cmd.ts imports cvar.ts for Cvar_Init, Cvar_Command and the
-// cvar lookups).
+/**
+ * Tokenized command line (`CommandLine`, `Cmd_TokenizeString`, `Cmd_Argc`,
+ * `Cmd_Argv`, `Cmd_Args`, `Cmd_CheckParm`), `Cmd_Exists`, and the web-only
+ * `Cmd_FromServer` / `Cmd_TextSource` helpers. Split out of `cmd.ts` (which
+ * re-exports them) so `cvar.ts` can call them without creating an import cycle
+ * back to `cmd.ts`.
+ *
+ * Origin: WinQuake/cmd.c
+ *
+ * @module
+ */
 
 import { Con_Printf } from "../com_args.ts";
 import { cmd_state } from "./cmd_state.ts";

@@ -1,5 +1,12 @@
-// Origin: WinQuake/cmd.c; QuakeSpasm Quake/cmd.c; Ironwail Quake/cmd.c
-// Command buffer: queues, inserts, tags, and executes console command lines.
+/**
+ * Command buffer (`Cbuf_*`): queues, inserts, trust-tags, and executes console
+ * command lines, including web-only trust marks for remote `svc_stufftext` and
+ * untrusted CSQC `localcmd` chunks.
+ *
+ * Origin: WinQuake/cmd.c; QuakeSpasm Quake/cmd.c; Ironwail Quake/cmd.c
+ *
+ * @module
+ */
 
 import { Con_Printf } from "../com_args.ts";
 import { cmd_state } from "./cmd_state.ts";

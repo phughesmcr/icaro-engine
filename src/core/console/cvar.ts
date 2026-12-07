@@ -1,5 +1,12 @@
-// Origin: WinQuake/cvar.c; QuakeSpasm Quake/cvar.c; Ironwail Quake/cvar.c; Quakespasm-Spiked Quake/cvar.c
-// dynamic variable tracking
+/**
+ * Dynamic console variable (`cvar_t`) registration, lookup, mutation, archiving,
+ * and command-line handling, with web-only `SERVER_OK` / `URL_SAFE` trust
+ * enforcement and persistent settings storage.
+ *
+ * Origin: WinQuake/cvar.c; QuakeSpasm Quake/cvar.c; Ironwail Quake/cvar.c; Quakespasm-Spiked Quake/cvar.c
+ *
+ * @module
+ */
 
 import { INPUT_RegisterPort } from "../../platform/input_port.ts";
 import type { CvarDesc } from "../../platform/vid_state.ts";

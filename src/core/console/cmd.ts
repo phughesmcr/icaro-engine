@@ -1,5 +1,12 @@
-// Origin: WinQuake/cmd.c; QuakeSpasm Quake/cmd.c; Ironwail Quake/cmd.c
-// Quake script command processing module
+/**
+ * Quake script command registry, execution, aliases, and built-in console
+ * commands (`exec`, `echo`, `alias`, `cmdlist`, `stuffcmds`, `wait`), plus
+ * web-only trust enforcement for remote `svc_stufftext` and client commands.
+ *
+ * Origin: WinQuake/cmd.c; QuakeSpasm Quake/cmd.c; Ironwail Quake/cmd.c
+ *
+ * @module
+ */
 
 import { CLIENT_OK, SERVER_OK, type TrustFlags } from "../../platform/trust.ts";
 import { SZ_Print } from "../sz.ts";
