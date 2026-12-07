@@ -38,6 +38,7 @@ import {
   m_keys,
   m_lanconfig,
   m_main,
+  M_MenuName,
   m_none,
   M_Screen,
   menu_state,
@@ -470,5 +471,7 @@ export function M_AgentState() {
     in_game: M_InGame(),
     /** the Customize controls menu takes the next key as a binding */
     grab: menu_state.m_state === m_keys && menu_state.bind_grab,
+    name: M_MenuName(menu_state.m_state),
+    rows: M_MenuRows(),
   };
 }

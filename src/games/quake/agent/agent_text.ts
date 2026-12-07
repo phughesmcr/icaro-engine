@@ -10,31 +10,17 @@ import {
   type entity_t,
   SIGNONS,
 } from "../../../core/client/client.ts";
+import { game_client_state } from "../../../core/game_client.ts";
+import type { ClientMenuState } from "../../../core/game_module.ts";
 import {
-  IT_ARMOR1,
-  IT_ARMOR2,
-  IT_ARMOR3,
-  IT_AXE,
-  IT_INVISIBILITY,
-  IT_INVULNERABILITY,
-  IT_QUAD,
-  IT_SUIT,
   PITCH,
-  STAT_ACTIVEWEAPON,
-  STAT_AMMO,
-  STAT_ARMOR,
-  STAT_CELLS,
   STAT_HEALTH,
   STAT_MONSTERS,
-  STAT_NAILS,
-  STAT_ROCKETS,
   STAT_SECRETS,
-  STAT_SHELLS,
   STAT_TOTALMONSTERS,
   STAT_TOTALSECRETS,
   YAW,
-} from "../quakedef.ts";
-import { M_AgentState, M_MenuRows } from "../menu.ts";
+} from "../../../core/engine_defs.ts";
 import { key_console, key_menu, key_message } from "../../../core/keys.ts";
 import { FL_MONSTER, sv } from "../../../core/server/server.ts";
 import { type edict_t, PR_GetString } from "../../../core/progs/progs.ts";
@@ -43,8 +29,6 @@ import { key_state } from "../../../core/key_state.ts";
 import type { Vec3Read } from "../../../core/mathlib.ts";
 import {
   Agent_BrushKind,
-  Agent_KeyList,
-  Agent_Keys,
   Agent_MapName,
   type AgentEntities,
   type AgentEntity,
@@ -53,36 +37,43 @@ import {
   type AgentPlayer,
   type AgentState,
   type AgentUI,
-  ARMOR_SKINS,
-  MENU_NAMES,
-  MODEL_KINDS,
-  SKIP_MODEL,
   TRIGGER_KINDS,
-  WEAPON_NAMES,
 } from "./agent_core.ts";
 import { Agent_Ready, held_buttons } from "./agent_clock.ts";
 
 // OBSERVATIONS
 
+const NO_MENU: ClientMenuState = {
+  cursor: -1,
+  grab: false,
+  name: "none",
+  rows: null,
+};
+
+/** The open menu, from the bound game. No game: a menu with nothing in it. */
+export function Agent_MenuState(): ClientMenuState {
+  const client = game_client_state.client;
+  if (client === null) return NO_MENU;
+  return client.menuState();
+}
+
 /**
  * The open menu as text: its name, the cursor and its rows (ids, labels, kinds
- * and values: M_MenuRows). Null when no menu has the keyboard, or the open one
- * has no rows.
+ * and values). Null when no menu has the keyboard, or the open one has no rows.
  */
 export function Agent_Menu(): AgentMenu | null {
   if (key_state.key_dest !== key_menu) return null;
-  const rows = M_MenuRows();
-  if (rows === null) return null;
-  const ms = M_AgentState();
-  return { menu: MENU_NAMES[ms.state]!, cursor: ms.cursor, rows: rows };
+  const ms = Agent_MenuState();
+  if (ms.rows === null) return null;
+  return { menu: ms.name, cursor: ms.cursor, rows: ms.rows };
 }
 
 // One line describing what has keyboard focus
 export function Agent_UIText() {
   if (key_state.key_dest === key_menu) {
-    const ms = M_AgentState();
+    const ms = Agent_MenuState();
     const open = Agent_Menu();
-    let s = "ui=menu:" + (MENU_NAMES[ms.state] ?? ms.state);
+    let s = "ui=menu:" + ms.name;
     if (open !== null) {
       s += " items=[" + open.rows.map((r, i) =>
         (i === ms.cursor ? ">" : "") + r.label +
@@ -99,35 +90,6 @@ export function Agent_UIText() {
   return "ui=game";
 }
 
-// The server sends the weapon as a byte (SV_WriteClientdataToMessage), so
-// the axe (4096) arrives as 0
-export function Agent_HoldsAxe() {
-  return cl.stats[STAT_ACTIVEWEAPON] === 0 && (cl.items & IT_AXE) !== 0;
-}
-function Agent_Weapon() {
-  const w = cl.stats[STAT_ACTIVEWEAPON];
-  if (Agent_HoldsAxe()) return "axe";
-  if (w === 0) return "none"; // no weapon, and not the axe
-  for (const [bit, name] of WEAPON_NAMES) {
-    if (w === bit) return name;
-  }
-  return String(w);
-}
-function Agent_PowerupList(items: number): string[] {
-  const p = [];
-  if (items & IT_QUAD) p.push("quad");
-  if (items & IT_INVULNERABILITY) p.push("pent");
-  if (items & IT_INVISIBILITY) p.push("ring");
-  if (items & IT_SUIT) p.push("suit");
-  return p;
-}
-function Agent_ArmorType(items: number): "green" | "yellow" | "red" | null {
-  if (items & IT_ARMOR3) return "red";
-  if (items & IT_ARMOR2) return "yellow";
-  if (items & IT_ARMOR1) return "green";
-  return null;
-}
-
 /** Whether a game is up: what the status line's state= says, or "game" */
 export function Agent_State(): AgentState {
   if (cls.demoplayback) return "demo";
@@ -140,10 +102,10 @@ export function Agent_State(): AgentState {
 export function Agent_UI(): AgentUI {
   if (key_state.key_dest === key_menu) {
     // a menu without rows still has its name and cursor, as in Agent_UIText
-    const ms = M_AgentState();
+    const ms = Agent_MenuState();
     const menu = Agent_Menu() ??
       {
-        menu: MENU_NAMES[ms.state] ?? String(ms.state),
+        menu: ms.name,
         cursor: ms.cursor,
         rows: [],
       };
@@ -183,7 +145,10 @@ export function Agent_Player(truth = true): AgentPlayer | null {
   const ed = truth === true && sv.active === true ?
     Agent_Edict(cl.viewentity) :
     null;
-  return {
+  // impulse and held are filled after the combat fields, so a kept JSON
+  // observation lists them last, as it always has. The assertion is the
+  // incomplete object; the return is complete.
+  const player = {
     x: me.origin[0],
     y: me.origin[1],
     z: me.origin[2],
@@ -196,19 +161,23 @@ export function Agent_Player(truth = true): AgentPlayer | null {
     water: cl.inwater,
     dead: st[STAT_HEALTH] <= 0,
     hp: st[STAT_HEALTH],
-    armor: st[STAT_ARMOR],
-    armor_type: Agent_ArmorType(cl.items),
-    weapon: Agent_Weapon(),
-    ammo: st[STAT_AMMO],
-    shells: st[STAT_SHELLS],
-    nails: st[STAT_NAILS],
-    rockets: st[STAT_ROCKETS],
-    cells: st[STAT_CELLS],
-    keys: Agent_KeyList(cl.items),
-    powerups: Agent_PowerupList(cl.items),
-    impulse: ed !== null ? ed.v.impulse : null,
-    held: [...held_buttons],
-  };
+  } as AgentPlayer;
+  const combat = game_client_state.agent.combat();
+  if (combat !== null) {
+    player.armor = combat.armor;
+    player.armor_type = combat.armor_type;
+    player.weapon = combat.weapon;
+    player.ammo = combat.ammo;
+    player.shells = combat.shells;
+    player.nails = combat.nails;
+    player.rockets = combat.rockets;
+    player.cells = combat.cells;
+    player.keys = combat.keys;
+    player.powerups = combat.powerups;
+  }
+  player.impulse = ed !== null ? ed.v.impulse : null;
+  player.held = [...held_buttons];
+  return player;
 }
 
 // Status line: one line of numbers that matter every turn
@@ -224,17 +193,12 @@ export function Agent_StatusText() {
   const st = cl.stats;
   const me = cl_entities[cl.viewentity];
   const org = me !== undefined && me !== null ? me.origin : null;
-  const armor = Agent_ArmorType(cl.items);
-  const pu = Agent_PowerupList(cl.items).join("+");
   let s = Agent_MapName() + " t=" + cl.time.toFixed(1);
   if (cl.intermission !== 0) s += " INTERMISSION";
   else if (st[STAT_HEALTH] <= 0) s += " DEAD";
-  s += " hp=" + st[STAT_HEALTH] + " armor=" + st[STAT_ARMOR] +
-    (armor !== null ? "(" + armor + ")" : "");
-  s += " weapon=" + Agent_Weapon() + " ammo=" + st[STAT_AMMO];
-  s += " [sh" + st[STAT_SHELLS] + " nl" + st[STAT_NAILS] + " rk" +
-    st[STAT_ROCKETS] + " ce" + st[STAT_CELLS] + "]";
-  s += " keys=" + Agent_Keys(cl.items) + (pu !== "" ? " powerups=" + pu : "");
+  s += " hp=" + st[STAT_HEALTH];
+  const combat = game_client_state.agent.combat();
+  if (combat !== null) s += combat.clause;
   s += " kills=" + st[STAT_MONSTERS] + "/" + st[STAT_TOTALMONSTERS] +
     " secrets=" + st[STAT_SECRETS] + "/" + st[STAT_TOTALSECRETS];
   if (org !== null) {
@@ -262,9 +226,7 @@ export function Agent_ModelKind(ent: entity_t): string | null {
     /\.(mdl|spr|bsp)$/,
     "",
   );
-  if (SKIP_MODEL.test(base)) return "";
-  if (base === "armor") return ARMOR_SKINS[ent.skinnum] ?? "armor";
-  return MODEL_KINDS[base] ?? base;
+  return game_client_state.agent.modelKind(base, ent.skinnum);
 }
 
 // The server's edict for a client entity, when this game runs a local server

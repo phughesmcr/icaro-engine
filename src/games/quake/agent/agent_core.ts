@@ -4,44 +4,7 @@
 // their public face; none of them imports it.
 
 import { ca_connected, cl, cls } from "../../../core/client/client.ts";
-import {
-  IT_AXE,
-  IT_GRENADE_LAUNCHER,
-  IT_KEY1,
-  IT_KEY2,
-  IT_LIGHTNING,
-  IT_NAILGUN,
-  IT_ROCKET_LAUNCHER,
-  IT_SHOTGUN,
-  IT_SUPER_NAILGUN,
-  IT_SUPER_SHOTGUN,
-} from "../quakedef.ts";
-import {
-  m_advanced,
-  m_advpage,
-  m_credits,
-  m_gameoptions,
-  m_help,
-  m_keys,
-  m_lanconfig,
-  m_load,
-  m_main,
-  m_maps,
-  m_mods,
-  m_multiplayer,
-  m_net,
-  m_none,
-  m_options,
-  m_quit,
-  m_save,
-  m_search,
-  m_setup,
-  m_singleplayer,
-  m_slist,
-  m_touch,
-  m_video,
-  type MenuRow,
-} from "../../shared/menu_state.ts";
+import type { ClientMenuRow } from "../../../core/game_module.ts";
 import {
   K_BACKSPACE,
   K_DOWNARROW,
@@ -115,7 +78,7 @@ export interface AgentMenu {
   menu: string;
   /** index into rows, or -1 (the quit menu has no cursor) */
   cursor: number;
-  rows: MenuRow[];
+  rows: readonly ClientMenuRow[];
 }
 
 /** A point for goto: [ x, y, z ] or { x, y, z }. */
@@ -197,17 +160,21 @@ export interface AgentPlayer {
   water: boolean;
   dead: boolean;
   hp: number;
-  armor: number;
-  armor_type: "green" | "yellow" | "red" | null;
-  weapon: string;
+  /**
+   * Present when the game has a combat loadout (Quake). Left out when it
+   * doesn't (Icaro's base: health and messages only).
+   */
+  armor?: number;
+  armor_type?: string | null;
+  weapon?: string;
   /** the held weapon's ammo, then each kind */
-  ammo: number;
-  shells: number;
-  nails: number;
-  rockets: number;
-  cells: number;
-  keys: string[];
-  powerups: string[];
+  ammo?: number;
+  shells?: number;
+  nails?: number;
+  rockets?: number;
+  cells?: number;
+  keys?: readonly string[];
+  powerups?: readonly string[];
   /**
    * An impulse queued on the player's edict that the game hasn't acted on yet
    * (0: none). null without a local server, or with truth off.
@@ -281,75 +248,6 @@ export const AGENT_BUTTONS: Record<string, string> = {
   use: "use",
 };
 
-// Model names (without progs/ or maps/ and the extension) to short kinds.
-// id1 only; anything else reports its file name.
-export const MODEL_KINDS: Record<string, string | undefined> = {
-  soldier: "grunt",
-  dog: "dog",
-  ogre: "ogre",
-  knight: "knight",
-  hknight: "death_knight",
-  demon: "fiend",
-  shambler: "shambler",
-  zombie: "zombie",
-  wizard: "scrag",
-  fish: "fish",
-  shalrath: "vore",
-  enforcer: "enforcer",
-  tarbaby: "spawn",
-  oldone: "shub",
-  boss: "chthon",
-  player: "player",
-  backpack: "backpack",
-  g_shot: "super_shotgun",
-  g_nail: "nailgun",
-  g_nail2: "super_nailgun",
-  g_rock: "grenade_launcher",
-  g_rock2: "rocket_launcher",
-  g_light: "thunderbolt",
-  quaddama: "quad",
-  invulner: "pentagram",
-  suit: "biosuit",
-  invisibl: "ring",
-  w_g_key: "gold_key",
-  m_g_key: "gold_key",
-  b_g_key: "gold_key",
-  w_s_key: "silver_key",
-  m_s_key: "silver_key",
-  b_s_key: "silver_key",
-  end1: "rune",
-  end2: "rune",
-  end3: "rune",
-  end4: "rune",
-  b_shell0: "shells",
-  b_shell1: "shells_big",
-  b_nail0: "nails",
-  b_nail1: "nails_big",
-  b_rock0: "rockets",
-  b_rock1: "rockets_big",
-  b_batt0: "cells",
-  b_batt1: "cells_big",
-  b_bh10: "health_small",
-  b_bh25: "health",
-  b_bh100: "megahealth",
-  b_explob: "explobox",
-  b_exbox2: "explobox",
-  missile: "rocket_proj",
-  grenade: "grenade_proj",
-  spike: "nail_proj",
-  s_spike: "nail_proj",
-  laser: "laser_proj",
-  k_spike: "knight_proj",
-  w_spike: "scrag_proj",
-  v_spike: "vore_proj",
-  zom_gib: "zombie_gib_proj",
-  lavaball: "lavaball",
-};
-export const ARMOR_SKINS = ["green_armor", "yellow_armor", "red_armor"];
-
-// Models never worth listing: gibs, heads, sprites, the view model
-export const SKIP_MODEL = /^(gib[0-9]|h_|v_|s_|bubble|flame|lavaball_sm)/;
-
 // Brush entity classnames (server truth) to kinds; others are skipped. id's
 // QuakeC renames doors (secret ones too), lifts and trains as they spawn; the
 // walk graph, read from the map file, and newer mods have the func_ names
@@ -381,43 +279,6 @@ export function Agent_BrushKind(ed: edict_t): string | undefined {
 export const TRIGGER_KINDS: Record<string, string | undefined> = {
   trigger_changelevel: "exit",
   trigger_teleport: "teleport",
-};
-export const WEAPON_NAMES: [number, string][] = [
-  [IT_AXE, "axe"],
-  [IT_SHOTGUN, "shotgun"],
-  [IT_SUPER_SHOTGUN, "super_shotgun"],
-  [IT_NAILGUN, "nailgun"],
-  [IT_SUPER_NAILGUN, "super_nailgun"],
-  [IT_GRENADE_LAUNCHER, "grenade_launcher"],
-  [IT_ROCKET_LAUNCHER, "rocket_launcher"],
-  [IT_LIGHTNING, "thunderbolt"],
-];
-
-// The menus' names, as Agent_UIText and Agent_Menu report them
-export const MENU_NAMES: Record<number, string | undefined> = {
-  [m_none]: "none",
-  [m_main]: "main",
-  [m_singleplayer]: "singleplayer",
-  [m_load]: "load",
-  [m_save]: "save",
-  [m_multiplayer]: "multiplayer",
-  [m_setup]: "setup",
-  [m_net]: "net",
-  [m_options]: "options",
-  [m_video]: "video",
-  [m_keys]: "keys",
-  [m_help]: "help",
-  [m_quit]: "quit",
-  [m_lanconfig]: "lanconfig",
-  [m_gameoptions]: "gameoptions",
-  [m_search]: "search",
-  [m_slist]: "serverlist",
-  [m_credits]: "credits",
-  [m_touch]: "touch",
-  [m_advanced]: "advanced",
-  [m_advpage]: "advanced_page",
-  [m_maps]: "maps",
-  [m_mods]: "mods",
 };
 export const AGENT_KEYS: Record<string, number> = {
   enter: K_ENTER,
@@ -502,16 +363,4 @@ export function Agent_MapName() {
   }
 
   return mapname;
-}
-
-/** The keys held: silver, gold */
-export function Agent_KeyList(items: number): string[] {
-  const k = [];
-  if (items & IT_KEY1) k.push("silver");
-  if (items & IT_KEY2) k.push("gold");
-  return k;
-}
-export function Agent_Keys(items: number): string {
-  const k = Agent_KeyList(items);
-  return k.length > 0 ? k.join("+") : "-";
 }

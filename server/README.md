@@ -628,9 +628,12 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
   `@modelcontextprotocol/server`) for agents: plays headless through
   `../src/app/headless_host.ts` and exposes `../src/games/quake/agent/agent.ts` as tools (`start`, `step`,
   `goto`, `turn_to`, `attack`, `observe`, `rl_spec`, `rl_step`, `cmd`, `key`,
-  `menu`, and `screenshot`, which always errors here: no renderer); `start`
-  takes a `seed` for reproducible runs. `deno task agent-mcp` from the
-  repository root; the header gives the `claude mcp add` line
+  `menu`, and `screenshot`, which always errors here: no renderer). The
+  combat fields of the observations and of `rl_spec` come from the game module
+  the content names: Icaro's own has health and messages, and no weapons.
+  `start` takes a `seed` for
+  reproducible runs. `deno task agent-mcp` from the repository root; the
+  header gives the `claude mcp add` line
 - `agent_mcp_http.ts` — the same tools over HTTP on `127.0.0.1`
   (`deno task agent-mcp --http`): bearer token in the data folder, `Origin`
   check, one session, rate limit (`../docs/design/agent-interface.md`, "MCP

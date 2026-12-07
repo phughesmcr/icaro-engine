@@ -31,7 +31,8 @@ run instead. `goto`, `use` and `attack` need lockstep.
 - `icaro.turn_to(id)`, `await icaro.attack(id)`: face and fight.
 - `await icaro.cmd('god')`: run console text; returns what it printed.
 
-Quake has no use key: buttons and doors fire when touched or shot.
+How a button or door opens depends on the game. `icaro.help()` says, and
+`icaro.use` walks into one or shoots it.
 
 ## Menus
 

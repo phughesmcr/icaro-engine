@@ -43,6 +43,38 @@ export const m_advpage = 22; // web-only: one Advanced page
 export const m_maps = 23; // Ironwail's Levels menu
 export const m_mods = 24; // Ironwail's Mods menu
 
+// The agent's names for the menus. A state with none is reported as its number.
+const MENU_NAMES: Record<number, string | undefined> = {
+  [m_none]: "none",
+  [m_main]: "main",
+  [m_singleplayer]: "singleplayer",
+  [m_load]: "load",
+  [m_save]: "save",
+  [m_multiplayer]: "multiplayer",
+  [m_setup]: "setup",
+  [m_net]: "net",
+  [m_options]: "options",
+  [m_video]: "video",
+  [m_keys]: "keys",
+  [m_help]: "help",
+  [m_quit]: "quit",
+  [m_lanconfig]: "lanconfig",
+  [m_gameoptions]: "gameoptions",
+  [m_search]: "search",
+  [m_slist]: "serverlist",
+  [m_credits]: "credits",
+  [m_touch]: "touch",
+  [m_advanced]: "advanced",
+  [m_advpage]: "advanced_page",
+  [m_maps]: "maps",
+  [m_mods]: "mods",
+};
+
+/** The agent's name for a menu state (M_AgentState). */
+export function M_MenuName(state: number): string {
+  return MENU_NAMES[state] ?? String(state);
+}
+
 /** A value of menu_state.m_state. */
 export type m_state_t =
   | typeof m_none

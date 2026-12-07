@@ -191,16 +191,22 @@ Parts of phases 2 and 3 are built too (status checked against the code at `dev`
   - `rl_spec` gives the layout (`version: 1`): each field's name, offset, size,
     bounds and classes, the map glyph codes, the action components and the
     default reward weights. Adapters build their spaces from it.
-  - The observation is one reused `Float32Array`: 41 status values (health,
-    ammo, weapons, items, flags, position, velocity, facing, kills and secrets,
-    time); the nearest `ents` entities (default 16, up to 64), egocentric, each
-    with present, class, forward, left, up, dist, visible and hp (−1 without
-    `truth`); `rays` horizontal world-trace distances (default 32, up to 128;
-    entities don't block them); and, with `map`, the map tier's grid as glyph
-    codes. `truth: false` hides hp and what only the server knows.
+  - The observation is one reused `Float32Array`. Quake's module has 41
+    status values: health, then the combat fields the game supplies (armour,
+    ammo, weapons, keys, powerups), then the shared pose (flags, position,
+    velocity, facing, kills, secrets, time). A game without that combat
+    loadout, Icaro's own, leaves those fields out, so its status is shorter
+    and `rl_spec` says so. Then the nearest `ents` entities (default 16, up
+    to 64), egocentric, each with present, class, forward, left, up, dist,
+    visible and hp (−1 without `truth`); `rays` horizontal world-trace
+    distances (default 32, up to 128; entities don't block them); and, with
+    `map`, the map tier's grid as glyph codes. `truth: false` hides hp and
+    what only the server knows.
   - The action is 8 integers: move, strafe, turn, look, attack, jump, speed and
-    weapon (an impulse). Buttons stay held between steps and are released when
-    the episode ends. Lockstep only, serialized with the macros.
+    weapon. Quake's weapon component is an impulse, 0 through 8. A game with
+    no weapons has a single value, 0, which changes nothing. Buttons stay held
+    between steps and are released when the episode ends. Lockstep only,
+    serialized with the macros.
   - The reward is per step: kill, secret, hurt (per hp lost), death, exit and
     tic, each overridable with `opts.reward`. It doesn't consume the event log.
     `why` is `died`, `level done`, `level changed` or `level restarted` when the

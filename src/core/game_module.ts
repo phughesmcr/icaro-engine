@@ -11,6 +11,7 @@
 // createClient and the temp entities) is a separate object, so the dedicated
 // server, which imports the GameModule, loads no client module.
 
+import type { AgentGame } from "./agent_game.ts";
 import type { cvar_t } from "./cvar.ts";
 import type { qpic_t } from "./client/gl_draw.ts";
 import type {
@@ -207,12 +208,27 @@ export interface ClientCshift {
  * bound once when the client is created, so the frame loop's calls allocate
  * nothing.
  */
-/** The open menu's cursor, for the accessibility mirror */
+/** One row of the open menu, as the agent and the accessibility mirror read it */
+export interface ClientMenuRow {
+  readonly id: string;
+  readonly label: string;
+  readonly kind: string;
+  readonly value: string | null;
+}
+
+/**
+ * The open menu, for the accessibility mirror and the agent. name and rows
+ * are what the agent used to read from the menu directly.
+ */
 export interface ClientMenuState {
   /** The cursor's row, or -1 when the menu has none */
   readonly cursor: number;
   /** The menu takes the next key as a binding */
   readonly grab: boolean;
+  /** The menu's name, as the agent reports it */
+  readonly name: string;
+  /** Rows in cursor order, or null when this menu has none */
+  readonly rows: readonly ClientMenuRow[] | null;
 }
 
 export interface GameClient {
@@ -331,6 +347,8 @@ export interface ClientAssets {
 export interface ClientGame {
   createClient: ((services: ClientServices) => GameClient) | null;
   readonly assets: ClientAssets;
+  /** What the agent knows of this game (weapons, items, the RL status) */
+  readonly agent: AgentGame;
   readonly protocol: {
     /**
      * The game profile id the client accepts in PROTOCOL_ICARO's hello, the

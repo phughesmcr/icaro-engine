@@ -4,8 +4,8 @@
 
 import { MAP_DEFAULT_SIZE, MAP_MAX_SIZE } from "./agent_limits.ts";
 import { cl, cl_entities } from "../../../core/client/client.ts";
-import { YAW } from "../quakedef.ts";
-import { SOLID_BSP } from "../../../core/engine_defs.ts";
+import { game_client_state } from "../../../core/game_client.ts";
+import { SOLID_BSP, YAW } from "../../../core/engine_defs.ts";
 import { FL_MONSTER, sv } from "../../../core/server/server.ts";
 import { PR_GetString } from "../../../core/progs/progs.ts";
 import { SV_HullPointContents } from "../../../core/server/world.ts";
@@ -55,31 +55,6 @@ const map_point = new Float32Array(3);
 const map_a = new Float32Array(3);
 const map_b = new Float32Array(3);
 const map_me = new Float32Array(3);
-export const MONSTER_KINDS = new Set([
-  "grunt",
-  "dog",
-  "ogre",
-  "knight",
-  "death_knight",
-  "fiend",
-  "shambler",
-  "zombie",
-  "scrag",
-  "fish",
-  "vore",
-  "enforcer",
-  "spawn",
-  "shub",
-  "chthon",
-]);
-export const WEAPON_KINDS = new Set([
-  "super_shotgun",
-  "nailgun",
-  "super_nailgun",
-  "grenade_launcher",
-  "rocket_launcher",
-  "thunderbolt",
-]);
 
 // Glyphs: one character per cell
 const G_FLOOR = 46; // '.' floor within a step of your height
@@ -92,19 +67,16 @@ const G_NONE = 32; // ' ' nothing to stand on, or not seen
 
 /** Glyph for an entity kind on the map tier; 0 for none. */
 function Agent_MapGlyph(kind: string): number {
-  if (MONSTER_KINDS.has(kind)) return 77; // 'M'
+  const glyph = game_client_state.agent.mapGlyph(kind);
+  if (glyph !== 0) return glyph;
   if (kind === "player") return 80; // 'P'
-  if (kind === "gold_key" || kind === "silver_key") return 107; // 'k'
-  if (WEAPON_KINDS.has(kind)) return 119; // 'w'
-  if (kind === "explobox") return 120; // 'x'
-  if (kind.endsWith("_proj") || kind === "lavaball") return 42; // '*'
   if (kind === "door") return 68; // 'D'
   if (kind === "button") return 66; // 'B'
   if (kind === "lift" || kind === "train") return 76; // 'L'
   if (kind === "exit") return 69; // 'E'
   if (kind === "teleport") return 84; // 'T'
   if (kind === "secret_door" || kind === "gate") return G_WALL;
-  return 105; // 'i': ammo, health, armour, powerups, backpacks, runes
+  return 105; // 'i': anything else the game left unnamed
 }
 
 /** The cell index of world point (x, y), or -1 outside the map. */
