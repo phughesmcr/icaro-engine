@@ -11,6 +11,13 @@ suite an engine could have. Quake is the first game module on the engine, not
 the engine itself (see
 [architecture-plan.md](architecture-plan.md#target-2026-12)).
 
+Today a game is made in a fork, with its own content and, if it needs one, its
+own game module ([GAMEDEV.md](../GAMEDEV.md)). It uses Quake's formats and
+QuakeC. The engine isn't a package that games can depend on yet: the browser and
+the dedicated server choose only from the modules built in, the launcher still
+speaks of Quake, and no interface is promised to stay the same
+([what is left](architecture-plan.md#measured-again-1011-2026-12-07)).
+
 It began as a JavaScript port of WinQuake (`mrdoob/three-quake`) and aims to be
 a modern source port: the original C is where it started, not a limit on how the
 code is written. Icaro is open source, and licensing doesn't constrain its

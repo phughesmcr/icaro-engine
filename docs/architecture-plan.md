@@ -482,3 +482,86 @@ Each step is one session and one PR. Each keeps `deno task ci`,
 **Not planned here.** Game logic in TypeScript, other map or model formats, and
 the engine as a package: the first two reopen decision 1, and the third needs a
 second game to show which interfaces are stable (10.11).
+
+### Measured again (10.11), 2026-12-07
+
+At `dev` `a6da4f4`. **The engine is ready to fork and build a game in. It is not
+ready to be a package that games depend on.**
+
+**Names.** `deno task layers` finds no Quake names in `platform/`, `core/` or
+`render/`. The same check on 10.1's merge (`932b0f3`) finds 52: 32 in `core/` and
+`render/`, 20 in `platform/`. It knows content files, pack directories and item
+bits, but not titles, `rerelease`, `librequake` or entity class names, so zero
+doesn't mean the engine knows nothing of Quake (see "What is still Quake's").
+
+**Origin.** Every file in `src/` has an Origin line the report recognises.
+
+| Folder          | Icaro only, files | Icaro only, lines | With ported code, files | With ported code, lines |
+| --------------- | ----------------: | ----------------: | ----------------------: | ----------------------: |
+| `platform/`     |                41 |            18,723 |                       8 |                   6,805 |
+| `core/`         |                22 |             7,906 |                      90 |                  58,643 |
+| `render/`       |                 7 |             1,380 |                      32 |                  17,982 |
+| `games/shared/` |                 6 |             1,493 |                      17 |                   5,210 |
+| `games/quake/`  |                 3 |               686 |                      12 |                   4,031 |
+| `games/icaro/`  |                 5 |               455 |                       2 |                     454 |
+| `app/`          |                13 |             2,455 |                       2 |                     771 |
+| Total           |                97 |            33,098 |                     163 |                  93,896 |
+
+At 10.1's merge, 85 of 233 files were Icaro's only. The line counts are of whole
+files: a file with one ported function counts as ported.
+
+**Trial: a third module.** A renamed copy of `games/icaro/` (seven files, 909
+lines), in throwaway copies of the engine, with the 13 tests of
+`tests/icaro_game_test.js` run against it on the headless host:
+
+- **In a fork:** a folder in `src/games/` and two lines in each of
+  `src/app/games.ts` and `src/app/client_games.ts`. The layer check passes, the
+  browser's and the dedicated server's entry points type-check, and the tests
+  pass.
+- **Outside the engine's folder, with no engine file changed:** the tests pass
+  too, because `headless_init` takes the game as an argument. The browser
+  (`engine_start.ts`) and the dedicated server (`game_server.ts`) don't: they
+  read the two tables.
+
+It was not run in a browser or on a dedicated server. A copy also can't show what
+a game of a different kind would need.
+
+**What 10.7 worked around.** Settled since: choosing the module and the saved
+settings (10.8), and the agent (10.9a, 10.9b). Still there:
+
+- The touch overlay always has the fire and weapon buttons, with Quake's
+  impulses.
+- `svc_sellscreen` runs `help`, a command only Quake's module has.
+- The shared screens need Quake's box pictures (`gfx/box_*.lmp`, `bigbox.lmp`)
+  and menu sounds (`misc/menu*.wav`) in the game's content.
+- `COM_ListMaps` leaves out maps of 32 KB or less unless asked, as QuakeSpasm
+  does, so the `maps` command misses a game's small maps. Icaro's room menu asks.
+- The room menu wants episodes, so Icaro's module has one, "All levels".
+- The temp entities are Quake's, sounds included (`wizard/hit.wav`,
+  `hknight/hit.wav`), and so are the mission packs and the registered check
+  (`gameContent`), whichever module runs.
+
+**What is still Quake's,** besides decision 1's formats and fields:
+
+- **The launcher and the page:** their wording, the LibreQuake installer, and the
+  Game data panel, which takes no game on Icaro's base. A fork edits
+  `intro.ts`, `userdata.ts`, `web/index.html` and `web/manifest.webmanifest`.
+  #710 lists the rest of `platform/`.
+- **Saved data:** the keys start with `quake_`. Renaming them would lose players'
+  saves and settings unless the old ones are read too.
+- **The agent's navigation:** it knows Quake's doors, lifts, buttons and
+  teleporters by class name, so a game with its own class names gets less help.
+
+**Before it can be a package:**
+
+1. The browser and the dedicated server take the game from their caller, as the
+   headless host does, along with its products and the launcher's text.
+2. A stated interface. `games/icaro/` and `games/shared/` import 154 names from 41
+   files of `core/` and `platform/`, and nothing says which of them a game may
+   rely on.
+3. Something to depend on: `package.json` is private, with no exports, version
+   or built library.
+
+None of these is planned. The first is useful to forks by itself. The second
+needs a real second game: Icaro's module was written beside the interface, so it
+can't show which parts are stable.
