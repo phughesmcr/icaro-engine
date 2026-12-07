@@ -11,7 +11,7 @@
 
 import { Q_atof } from "../sz.ts";
 import type { cmd_add_command_t } from "./cmd_state.ts";
-import type { cvar_t, CvarSetOptions } from "./cvar.ts";
+import type { cvar_t, CvarSetOptions } from "./cvar_registry.ts";
 
 /** Operations provided by `CvarRegistry` so `cvar_cmds.ts` stays cycle-free and instance-scoped. */
 export interface CvarCommandOps {

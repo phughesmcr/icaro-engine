@@ -25,7 +25,7 @@ import {
   cmd_state,
   type cmdalias_t,
 } from "./cmd_state.ts";
-import type { cvar_t } from "./cvar.ts";
+import type { cvar_t } from "./cvar_registry.ts";
 import { cvar_state } from "./cvar_state.ts";
 
 /** Ironwail's `tab_t`: a single tab-completion match. */
@@ -84,7 +84,7 @@ const DEFAULT_SOURCES: TabCompleterSources = {
 
 /**
  * QuakeSpasm/Ironwail console tab-completion state and cycling logic.
- * Instantiable for isolated testing; `console.ts` owns the default instance.
+ * Instantiable for isolated testing; `ConsoleHost` owns the live instance.
  */
 export class TabCompleter {
   /** Word prefix being cycled through; empty before the first Tab press. */

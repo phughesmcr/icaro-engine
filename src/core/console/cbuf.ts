@@ -9,7 +9,6 @@
  */
 
 import { Con_Printf } from "../com_args.ts";
-import { cmd_state } from "./cmd_state.ts";
 
 // Space for commands and script files. id's 8192; QuakeSpasm/Ironwail (Spike)
 // raise it for large configs full of comments.
@@ -64,7 +63,7 @@ interface CbufChunk {
  * chunks in a circular ring so `addText` (back), `insertText` (front), and
  * `execute` (front) are all amortized O(1) while preserving each chunk's exec
  * source and trust mark without in-band control bytes or a 256-source cap.
- * Instantiable for isolated testing; `cbuf.ts` owns the default instance.
+ * Instantiable for isolated testing; `CommandSystem` owns the live instance.
  */
 export class CommandBuffer {
   #ring: (CbufChunk | undefined)[] = new Array(INITIAL_RING_CAPACITY);
@@ -356,62 +355,4 @@ export class CommandBuffer {
       }
     }
   }
-}
-
-const cmdBuf = new CommandBuffer();
-
-/** Resets the default command buffer and clears any pending `wait` (WinQuake `cmd.c`). */
-export function Cbuf_Init(): void {
-  cmdBuf.init();
-}
-
-/**
- * Adds command text at the end of the buffer. source is Icaro's addition: the
- * file the text is from, if any.
- */
-export function Cbuf_AddText(text: string, source = "console"): void {
-  cmdBuf.addText(text, source);
-}
-
-/**
- * Web-only: adds whole lines of text from a remote server (svc_stufftext),
- * each marked so that only SERVER_OK commands and cvars run (Cmd_ServerMayRun).
- */
-export function Cbuf_AddServerText(text: string): void {
-  cmdBuf.addMarkedText(text, CMD_MARK_SERVER);
-}
-
-/**
- * Web-only: Cbuf_AddServerText for a CSQC program's localcmd where the server
- * isn't the player's own: "cmd" runs too (docs/design/csqc-design-2026-12.md).
- */
-export function Cbuf_AddUntrustedQCText(text: string): void {
-  cmdBuf.addMarkedText(text, CMD_MARK_CSQC);
-}
-
-/**
- * Adds command text immediately after the current command and appends a `\n`.
- * source is Icaro's addition, as in Cbuf_AddText. Without one the text is the
- * running command's (an alias's expansion).
- */
-export function Cbuf_InsertText(
-  text: string,
-  source = cmd_state.cmd_text_source,
-): void {
-  cmdBuf.insertText(text, source);
-}
-
-/** Web-only: true when no command text is waiting (host.ts, startup configs) */
-export function Cbuf_IsEmpty(): boolean {
-  return cmdBuf.isEmpty();
-}
-
-/** Causes execution of the remainder of the command buffer to wait a frame. */
-export function Cbuf_Wait(): void {
-  cmdBuf.wait();
-}
-
-/** Drains the default command buffer through a custom line runner (`cmd.ts` `Cbuf_Execute`). */
-export function Cbuf_ExecuteWith(runLine: CbufRunLine): void {
-  cmdBuf.execute(runLine);
 }

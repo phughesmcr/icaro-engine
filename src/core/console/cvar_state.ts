@@ -9,7 +9,7 @@
  * @module
  */
 
-import type { cvar_t } from "./cvar.ts";
+import type { cvar_t } from "./cvar_registry.ts";
 
 /** Cvar registry state (WinQuake `cvar.h` / `cvar.c`). */
 export interface cvar_state_t {

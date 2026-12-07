@@ -1,0 +1,485 @@
+/**
+ * Instantiable developer console host (`ConsoleHost`) owning scrollback
+ * state, `ConsoleBuffer`, `TabCompleter`, `con_notifytime`, printing
+ * (`printf`, `dprintf`, `safePrintf`), chat toggles, and DOM-free rendering
+ * externals.
+ *
+ * Origin: WinQuake/console.c; WinQuake/console.h; QuakeSpasm Quake/console.c; Ironwail Quake/console.c
+ *
+ * @module
+ */
+
+import { URL_SAFE } from "../../platform/trust.ts";
+import {
+  key_console,
+  key_game,
+  key_message,
+} from "../../platform/input_port.ts";
+import { Storage_SetSetting } from "../../platform/storage_port.ts";
+import { key_lines } from "../key_tables.ts";
+import { ca_connected, SIGNONS } from "../client_host.ts";
+import { key_state } from "../key_state.ts";
+import { game_client_state } from "../game_client.ts";
+import { COM_ListFiles } from "../pak.ts";
+import { type con_state_t, createConState } from "./con_state.ts";
+import { sprintf } from "./sprintf.ts";
+import { ConsoleBuffer } from "./con_buffer.ts";
+import { TabCompleter } from "./con_tab.ts";
+import {
+  conDrawConsole,
+  type ConDrawExternals,
+  conDrawNotify,
+  conNotifyBox,
+  conScroll,
+  defaultViewportHeightCss,
+} from "./con_draw.ts";
+import { cvar_t, type CvarRegistry } from "./cvar_registry.ts";
+import type { CommandSystem } from "./cmd_system.ts";
+
+/**
+ * Icaro only: the settings-store key prefix of the text files the player writes
+ * from the console, followed by the lowercased file name: condump.txt here and
+ * writeconfig's *.cfg (host.ts, which exec reads back, and which puts a game
+ * directory other than id1 before the name). They are kept where
+ * saves are: browser storage or the desktop host's settings file. The
+ * headless host's storage is in memory, so they last only for its run.
+ */
+export const USER_FILE_PREFIX = "icaro_file_";
+
+/** Subset of client static state (`cls`) inspected by the console. */
+export interface ConClientStatic {
+  /** Client connection state (`ca_dedicated`, `ca_disconnected`, `ca_connected`). */
+  state: number;
+  /** Client signon stage (`SIGNONS` when fully connected and rendering). */
+  signon: number;
+}
+
+/** Video dimensions in pixels. */
+export interface ConVid {
+  /** Width in pixels. */
+  width: number;
+  /** Height in pixels. */
+  height: number;
+}
+
+/** External callbacks and state passed to `Con_SetExternals` or `Con_Init`. */
+export interface ConExternals {
+  /** Client connection/signon state (`cls`). */
+  cls?: ConClientStatic;
+  /** Physical video size fallback when `Draw_GetVirtualWidth`/`Height` are unset. */
+  vid?: ConVid;
+  /** Returns virtual 2D width in Quake pixels for line-width calculations. */
+  Draw_GetVirtualWidth?: () => number;
+  /** Returns virtual 2D height in Quake pixels for scrollback bounds and notify scaling. */
+  Draw_GetVirtualHeight?: () => number;
+  /** Returns browser viewport height in CSS pixels for touch-control notify offset. */
+  getViewportHeightCss?: () => number;
+  /** Triggers a text file download in the browser for `condump`. */
+  downloadTextFile?: (filename: string, text: string) => void;
+  /** Returns engine realtime in seconds for notify timestamps and cursor blink. */
+  getRealtime?: () => number;
+  /** `developer` cvar reference gating `Con_DPrintf`. */
+  developer?: { value: number };
+  /** Draws a single 8x8 font glyph at `(x, y)`. */
+  Draw_Character?: (x: number, y: number, num: number) => void;
+  /** Draws a string at `(x, y)`. */
+  Draw_String?: (x: number, y: number, str: string) => void;
+  /** Draws the console background down to `lines` pixels. */
+  Draw_ConsoleBackground?: (lines: number) => void;
+  /** Plays a local UI sound (used for `\x01` chat prefix in `Con_Print`). */
+  S_LocalSound?: (name: string) => void;
+}
+
+/** Fully populated external callbacks and state read by `ConsoleHost`. */
+export interface ConExternalsResolved extends ConDrawExternals {
+  /** Client connection/signon state (`cls`). */
+  cls: ConClientStatic;
+  /** Fallback video dimensions when virtual size getters are unset. */
+  realVid: ConVid;
+  /** Returns virtual 2D width in Quake pixels. */
+  Draw_GetVirtualWidth: () => number;
+  /** Triggers a text file download in the browser for `condump`. */
+  downloadTextFile: (filename: string, text: string) => void;
+  /** `developer` cvar reference gating `dprintf`. */
+  developer: { value: number };
+  /** Plays a local UI sound (used for `\x01` chat prefix in `print`), or null. */
+  S_LocalSound: ((name: string) => void) | null;
+}
+
+/** Mutable per-instance runtime flags and hooks owned by `ConsoleHost`. */
+export interface ConRuntimeState {
+  /** Private redraw-suppression guard for `safePrintf` (separate from `scr_disabled_for_loading`). */
+  safePrint: boolean;
+  /** Re-entrancy guard for `printf` -> `updateScreen`. */
+  inUpdate: boolean;
+  /** Web-only: `src/core/agent/agent_core.ts` hook notified on every `print` call. */
+  agentHook: ((txt: string) => void) | null;
+  /** CSS pixels at the window top covered by touch controls (`touch.ts`). */
+  notifyTopCss: number;
+}
+
+/** Required sibling subsystems injected into `ConsoleHost`. */
+export interface ConsoleHostDeps {
+  /** Command system used for console command registration and tab completion. */
+  cmds: CommandSystem;
+  /** Cvar registry used for `con_notifytime` registration and tab completion. */
+  cvars: CvarRegistry;
+}
+
+/** Construction options for `ConsoleHost`. */
+export interface ConsoleHostOptions {
+  /** Backing console layout/init state (defaults to a fresh isolated `con_state_t`). */
+  state?: con_state_t;
+}
+
+interface GlobalDocumentLike {
+  document?: {
+    createElement(tag: string): {
+      href: string;
+      download: string;
+      click(): void;
+    };
+  };
+}
+
+function defaultDownloadTextFile(filename: string, text: string): void {
+  const doc = (globalThis as unknown as GlobalDocumentLike).document;
+  if (doc === undefined) return;
+  const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+  const a = doc.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+/**
+ * Instantiable Quake developer console host (`WinQuake/console.c`). Wires its
+ * own `ConsoleBuffer`, `TabCompleter`, `con_notifytime` cvar, and externals
+ * directly to the injected `CommandSystem` and `CvarRegistry`.
+ */
+export class ConsoleHost {
+  /** Backing `con_state_t` layout and initialization state. */
+  readonly state: con_state_t;
+  /** Scrollback ring buffer and notify timestamps owned by this host. */
+  readonly buffer: ConsoleBuffer;
+  /** Tab completer wired directly to this host's `cmds`, `cvars`, and `safePrintf`. */
+  readonly tab: TabCompleter;
+  /** Resolved external draw/sound/clock callbacks. */
+  readonly ext: ConExternalsResolved;
+  /** Mutable runtime flags, agent hook, and touch notify inset. */
+  readonly runtime: ConRuntimeState;
+  /** `con_notifytime` cvar (seconds to show transparent notify lines). */
+  readonly notifytime: cvar_t;
+  readonly #cmds: CommandSystem;
+  readonly #cvars: CvarRegistry;
+
+  /** Creates a `ConsoleHost` bound to `deps.cmds` and `deps.cvars`. */
+  constructor(deps: ConsoleHostDeps, options: ConsoleHostOptions = {}) {
+    this.#cmds = deps.cmds;
+    this.#cvars = deps.cvars;
+    this.state = options.state ?? createConState();
+    this.buffer = new ConsoleBuffer();
+    this.notifytime = new cvar_t(
+      "con_notifytime",
+      "3",
+      false,
+      false,
+      URL_SAFE,
+    );
+    const ext: ConExternalsResolved = {
+      cls: { state: 0, signon: 0 },
+      realVid: { width: 640, height: 480 },
+      Draw_GetVirtualWidth: (): number => ext.realVid.width,
+      Draw_GetVirtualHeight: (): number => ext.realVid.height,
+      getViewportHeightCss: defaultViewportHeightCss,
+      downloadTextFile: defaultDownloadTextFile,
+      getRealtime: (): number => 0,
+      developer: { value: 0 },
+      Draw_Character: null,
+      Draw_String: null,
+      Draw_ConsoleBackground: null,
+      S_LocalSound: null,
+    };
+    this.ext = ext;
+    this.runtime = {
+      safePrint: false,
+      inUpdate: false,
+      agentHook: null,
+      notifyTopCss: 0,
+    };
+    this.tab = new TabCompleter({
+      findVar: (name: string) => this.#cvars.findVar(name),
+      cvars: () => this.#cvars.state.cvar_vars.values(),
+      commands: () => this.#cmds.state.cmd_functions.values(),
+      aliases: () => this.#cmds.state.cmd_alias.values(),
+      listFiles: COM_ListFiles,
+      safePrintf: (fmt: string, ...args: unknown[]) =>
+        this.safePrintf(fmt, ...args),
+    });
+  }
+
+  /** Replaces any provided console external callbacks or state references. */
+  setExternals(externals: ConExternals): void {
+    if (externals.cls !== undefined) this.ext.cls = externals.cls;
+    if (externals.vid !== undefined) this.ext.realVid = externals.vid;
+    if (externals.Draw_GetVirtualWidth !== undefined) {
+      this.ext.Draw_GetVirtualWidth = externals.Draw_GetVirtualWidth;
+    }
+    if (externals.Draw_GetVirtualHeight !== undefined) {
+      this.ext.Draw_GetVirtualHeight = externals.Draw_GetVirtualHeight;
+    }
+    if (externals.getViewportHeightCss !== undefined) {
+      this.ext.getViewportHeightCss = externals.getViewportHeightCss;
+    }
+    if (externals.downloadTextFile !== undefined) {
+      this.ext.downloadTextFile = externals.downloadTextFile;
+    }
+    if (externals.getRealtime !== undefined) {
+      this.ext.getRealtime = externals.getRealtime;
+    }
+    if (externals.developer !== undefined) {
+      this.ext.developer = externals.developer;
+    }
+    if (externals.Draw_Character !== undefined) {
+      this.ext.Draw_Character = externals.Draw_Character;
+    }
+    if (externals.Draw_String !== undefined) {
+      this.ext.Draw_String = externals.Draw_String;
+    }
+    if (externals.Draw_ConsoleBackground !== undefined) {
+      this.ext.Draw_ConsoleBackground = externals.Draw_ConsoleBackground;
+    }
+    if (externals.S_LocalSound !== undefined) {
+      this.ext.S_LocalSound = externals.S_LocalSound;
+    }
+  }
+
+  /**
+   * Toggles the console open or closed (WinQuake / QuakeSpasm `console.c`).
+   * When closing while connected, clears the edit line and resets history and tab completion.
+   */
+  toggleConsole(): void {
+    const client = game_client_state.client;
+    if (key_state.key_dest === key_console) {
+      if (this.ext.cls.state === ca_connected) {
+        key_state.key_dest = key_game;
+
+        key_lines[key_state.edit_line][1] = 0; // clear any typing
+        key_state.key_linepos = 1;
+        key_state.history_line = key_state.edit_line; // johnfitz -- it should also return you to the bottom of the command history
+        this.resetTabComplete();
+      } else if (client !== null) {
+        client.menuMain();
+      }
+    } else {
+      key_state.key_dest = key_console;
+    }
+
+    if (client !== null) client.endLoadingPlaque();
+    this.buffer.clearNotify();
+  }
+
+  /** Clears the console scrollback text (`clear` command, WinQuake `console.c`). */
+  clear(): void {
+    this.buffer.clear();
+  }
+
+  /**
+   * Saves the scrollback text to `condump.txt` in settings storage and triggers
+   * a browser download (`condump`, QuakeSpasm `console.c` `Con_Dump_f`).
+   */
+  dump(): void {
+    const text = this.buffer.dumpText(this.state);
+
+    if (Storage_SetSetting(`${USER_FILE_PREFIX}condump.txt`, text) === false) {
+      this.printf("ERROR: couldn't open file %s.\n", "condump.txt");
+      return;
+    }
+
+    this.ext.downloadTextFile("condump.txt", text);
+
+    this.printf("Dumped console text to %s.\n", "condump.txt");
+  }
+
+  /** Clears all active top-of-screen notify timestamps (WinQuake `console.c`). */
+  clearNotify(): void {
+    this.buffer.clearNotify();
+  }
+
+  /** Switches keyboard input into global chat (`messagemode`, WinQuake `console.c`). */
+  messageMode(): void {
+    key_state.key_dest = key_message;
+    key_state.team_message = false;
+  }
+
+  /** Switches keyboard input into team chat (`messagemode2`, WinQuake `console.c`). */
+  messageMode2(): void {
+    key_state.key_dest = key_message;
+    key_state.team_message = true;
+  }
+
+  /** Reformats the console scrollback buffer if the line width has changed (WinQuake `console.c`). */
+  checkResize(): void {
+    this.buffer.resize(this.state, this.ext.Draw_GetVirtualWidth());
+  }
+
+  /** Initializes the console buffer, `con_notifytime`, and console commands (WinQuake `console.c`). */
+  init(externals?: ConExternals): void {
+    if (externals !== undefined) {
+      this.setExternals(externals);
+    }
+    this.buffer.clear();
+
+    this.state.con_linewidth = -1;
+    this.checkResize();
+
+    this.printf("Console initialized.\n");
+
+    // register our commands
+    this.#cvars.registerVariable(this.notifytime);
+
+    this.#cmds.addCommand("toggleconsole", () => this.toggleConsole());
+    this.#cmds.addCommand("messagemode", () => this.messageMode());
+    this.#cmds.addCommand("messagemode2", () => this.messageMode2());
+    this.#cmds.addCommand("clear", () => this.clear());
+    this.#cmds.addCommand("condump", () => this.dump());
+    this.state.con_initialized = true;
+  }
+
+  /** Web-only: registers or clears the agent callback notified on every `print` call. */
+  setAgentHook(fn: ((txt: string) => void) | null): void {
+    this.runtime.agentHook = fn;
+  }
+
+  /** Appends a pre-formatted string directly to the console buffer (WinQuake `console.c`). */
+  print(txt: string): void {
+    if (this.runtime.agentHook !== null) this.runtime.agentHook(txt);
+    this.buffer.print(
+      this.state,
+      txt,
+      this.ext.getRealtime,
+      this.ext.S_LocalSound,
+    );
+  }
+
+  /**
+   * Formats and prints a message to the console (WinQuake `console.c`).
+   * Triggers an immediate screen update while signing on unless suppressed by `safePrintf`.
+   */
+  printf(...args: [fmt: string, ...unknown[]]): void {
+    const msg = args.length === 1 ?
+      String(args[0]) :
+      sprintf(args[0], ...args.slice(1));
+
+    if (this.state.con_initialized === false) {
+      return;
+    }
+
+    // write it to the scrollable buffer
+    this.print(msg);
+
+    // update the screen if the console is displayed
+    if (this.ext.cls.signon !== SIGNONS && this.runtime.safePrint === false) {
+      // protect against infinite loop if something in SCR_UpdateScreen calls Con_Printf
+      if (this.runtime.inUpdate === false) {
+        this.runtime.inUpdate = true;
+        try {
+          const client = game_client_state.client;
+          if (client !== null) client.updateScreen();
+        } finally {
+          // web: a throw here doesn't end the program (host_guard.ts)
+          this.runtime.inUpdate = false;
+        }
+      }
+    }
+  }
+
+  /** A `printf` that only shows up if the `developer` cvar is non-zero (WinQuake `Con_DPrintf`). */
+  dprintf(...args: [fmt: string, ...unknown[]]): void {
+    if (this.ext.developer.value === 0) {
+      return; // don't confuse non-developers with techie stuff...
+    }
+
+    this.printf(...args);
+  }
+
+  /** Prints without triggering a screen redraw (WinQuake `Con_SafePrintf`). */
+  safePrintf(...args: [fmt: string, ...unknown[]]): void {
+    const prev = this.runtime.safePrint;
+    this.runtime.safePrint = true;
+    try {
+      this.printf(...args);
+    } finally {
+      this.runtime.safePrint = prev;
+    }
+  }
+
+  /** Resets the console's tab-completion cycle (QuakeSpasm `console.c`). */
+  resetTabComplete(): void {
+    this.tab.reset();
+  }
+
+  /** Adds a completion candidate to the active tab-completion list (QuakeSpasm `console.c`). */
+  addToTabList(name: string, partial: string, type: string | null): void {
+    this.tab.add(name, partial, type);
+  }
+
+  /** Runs tab completion on the current console edit line (QuakeSpasm / Ironwail `console.c`). */
+  tabComplete(): void {
+    this.tab.complete();
+  }
+
+  /** Scrolls the console back (`lines > 0`) or forward (QuakeSpasm `Con_Scroll`). */
+  scroll(lines: number): void {
+    conScroll(this.state, this.ext.Draw_GetVirtualHeight(), lines);
+  }
+
+  /** Keeps notify lines below `cssPx` CSS pixels from the window top. */
+  setNotifyTop(cssPx: number): void {
+    this.runtime.notifyTopCss = cssPx;
+  }
+
+  /** Draws the last few lines of output transparently over the top of the screen. */
+  drawNotify(): void {
+    conDrawNotify(
+      this.buffer,
+      this.state,
+      this.ext,
+      this.runtime.notifyTopCss,
+      this.notifytime.value,
+    );
+  }
+
+  /** Draws the console with a solid background and optional typing input line. */
+  drawConsole(lines: number, drawinput: boolean): void {
+    conDrawConsole(this.buffer, this.state, this.ext, lines, drawinput);
+  }
+
+  /** Prints a framed startup notification box to the console (WinQuake `Con_NotifyBox`). */
+  notifyBox(text: string): void {
+    conNotifyBox((fmt, ...args) => this.printf(fmt, ...args), text);
+  }
+
+  /** Resets buffer contents, tab completion, runtime flags, and layout state. */
+  reset(): void {
+    this.buffer.clear();
+    this.buffer.clearNotify();
+    this.buffer.current = 0;
+    this.buffer.x = 0;
+    this.buffer.cr = false;
+    this.tab.reset();
+    this.tab.clearList();
+    this.runtime.safePrint = false;
+    this.runtime.inUpdate = false;
+    this.runtime.agentHook = null;
+    this.runtime.notifyTopCss = 0;
+    this.state.con_linewidth = 0;
+    this.state.con_forcedup = false;
+    this.state.con_totallines = 0;
+    this.state.con_backscroll = 0;
+    this.state.con_vislines = 0;
+    this.state.con_initialized = false;
+    this.state.con_notifylines = 0;
+  }
+}
