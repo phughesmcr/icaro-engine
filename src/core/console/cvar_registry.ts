@@ -351,15 +351,15 @@ export class CvarRegistry {
       return;
     }
 
-    this.set(varName, value, { fromServer: true });
+    this.#setInternal(varName, value, true, "stuffcmd");
   }
 
-  /**
-   * Updates a registered cvar's string and parsed numeric value (WinQuake
-   * `cvar.c` `Cvar_Set`). Broadcasts `server` cvars, persists `archive` cvars
-   * unless set by a remote server, and notifies `autocvar` listeners.
-   */
-  set(varName: string, value: string, options?: CvarSetOptions): void {
+  #setInternal(
+    varName: string,
+    value: string,
+    fromServer: boolean,
+    source: CvarSource,
+  ): void {
     const cvar = this.findVar(varName);
     if (cvar === null) {
       // Internal error: caller referenced an unregistered cvar
@@ -369,9 +369,6 @@ export class CvarRegistry {
 
     const changed = cvar.string !== value;
 
-    const fromServer = options?.fromServer !== undefined ?
-      options.fromServer :
-      this.#isFromServer();
     if (fromServer === true) {
       if (this.#serverSaved.has(cvar.name) === false) {
         this.#serverSaved.set(cvar.name, cvar.string);
@@ -384,7 +381,7 @@ export class CvarRegistry {
 
     cvar.string = value;
     cvar.value = Q_atof(cvar.string);
-    cvar.source = fromServer ? "stuffcmd" : (options?.source ?? "code");
+    cvar.source = fromServer ? "stuffcmd" : source;
 
     if (cvar.server === true && changed) {
       if (this.#serverBroadcast !== null) {
@@ -398,6 +395,19 @@ export class CvarRegistry {
     }
 
     if (changed) this.#notifyChanged(cvar);
+  }
+
+  /**
+   * Updates a registered cvar's string and parsed numeric value (WinQuake
+   * `cvar.c` `Cvar_Set`). Broadcasts `server` cvars, persists `archive` cvars
+   * unless set by a remote server, and notifies `autocvar` listeners.
+   */
+  set(varName: string, value: string, options?: CvarSetOptions): void {
+    const fromServer = options?.fromServer !== undefined ?
+      options.fromServer :
+      this.#isFromServer();
+    const source = options?.source ?? "code";
+    this.#setInternal(varName, value, fromServer, source);
   }
 
   /**
@@ -433,11 +443,12 @@ export class CvarRegistry {
     if (changed) this.#notifyChanged(cvar);
   }
 
-  /**
-   * Formats a numeric value cleanly (no `.0` on integers, no trailing
-   * fractional zeros) and assigns it via `set` (QuakeSpasm / Ironwail `cvar.c`).
-   */
-  setValue(varName: string, value: number, options?: CvarSetOptions): void {
+  #setValueInternal(
+    varName: string,
+    value: number,
+    fromServer: boolean,
+    source: CvarSource,
+  ): void {
     // As QuakeSpasm and Ironwail Cvar_SetValue, not id's va("%f"): an integer
     // has no decimals and a fraction no trailing zeros, so that a QuakeC that
     // prints the string (AD's scores: autocvar_skill) fits it. C's value is a
@@ -447,17 +458,35 @@ export class CvarRegistry {
       froundValue === Math.trunc(froundValue) &&
       Math.abs(froundValue) < 0x80000000
     ) {
-      this.set(varName, String(Math.trunc(froundValue)), options);
+      this.#setInternal(
+        varName,
+        String(Math.trunc(froundValue)),
+        fromServer,
+        source,
+      );
     } else if (Number.isFinite(value) === true) {
       // never scientific notation, which Q_atof cannot parse
-      this.set(
+      this.#setInternal(
         varName,
         value.toFixed(6).replace(TRAILING_ZEROS, "$1"),
-        options,
+        fromServer,
+        source,
       );
     } else {
-      this.set(varName, String(value), options);
+      this.#setInternal(varName, String(value), fromServer, source);
     }
+  }
+
+  /**
+   * Formats a numeric value cleanly (no `.0` on integers, no trailing
+   * fractional zeros) and assigns it via `set` (QuakeSpasm / Ironwail `cvar.c`).
+   */
+  setValue(varName: string, value: number, options?: CvarSetOptions): void {
+    const fromServer = options?.fromServer !== undefined ?
+      options.fromServer :
+      this.#isFromServer();
+    const source = options?.source ?? "code";
+    this.#setValueInternal(varName, value, fromServer, source);
   }
 
   /** Adds a freestanding variable to the variable registry (WinQuake `cvar.c`). */
@@ -573,7 +602,7 @@ export class CvarRegistry {
       ctx.fromServer :
       this.#isFromServer();
     const source = ctx !== undefined ? ctx.textSource : this.#getTextSource();
-    this.set(cvar.name, cmdLine.argv(1), { fromServer, source });
+    this.#setInternal(cvar.name, cmdLine.argv(1), fromServer, source);
     return true;
   }
 
@@ -606,15 +635,27 @@ export class CvarRegistry {
     return lines.join("");
   }
 
-  /** Resets a single cvar to its registered `default_string` (QuakeSpasm `Cvar_Reset`). */
-  resetVariable(name: string, options?: CvarSetOptions): void {
+  #resetVariableInternal(
+    name: string,
+    fromServer: boolean,
+    source: CvarSource,
+  ): void {
     const cvar = this.findVar(name);
     if (cvar === null) {
       this.#printf(`variable "${name}" not found\n`);
     } else if (cvar.default_string !== null) {
       // default_string is set for every registered cvar
-      this.set(cvar.name, cvar.default_string, options);
+      this.#setInternal(cvar.name, cvar.default_string, fromServer, source);
     }
+  }
+
+  /** Resets a single cvar to its registered `default_string` (QuakeSpasm `Cvar_Reset`). */
+  resetVariable(name: string, options?: CvarSetOptions): void {
+    const fromServer = options?.fromServer !== undefined ?
+      options.fromServer :
+      this.#isFromServer();
+    const source = options?.source ?? "code";
+    this.#resetVariableInternal(name, fromServer, source);
   }
 
   /** Returns all registered cvars sorted lexicographically by name (matching Ironwail's list order). */
@@ -629,10 +670,27 @@ export class CvarRegistry {
     const ops: CvarCommandOps = {
       findVar: (name) => this.findVar(name),
       variableValue: (name) => this.variableValue(name),
-      set: (name, value, options) => this.set(name, value, options),
-      setValue: (name, value, options) => this.setValue(name, value, options),
+      set: (name, value, source) =>
+        this.#setInternal(
+          name,
+          value,
+          this.#isFromServer(),
+          source ?? "code",
+        ),
+      setValue: (name, value, source) =>
+        this.#setValueInternal(
+          name,
+          value,
+          this.#isFromServer(),
+          source ?? "code",
+        ),
       create: (name, value) => this.create(name, value),
-      reset: (name, options) => this.resetVariable(name, options),
+      reset: (name, source) =>
+        this.#resetVariableInternal(
+          name,
+          this.#isFromServer(),
+          source ?? "code",
+        ),
       sortedList: () => this.sortedList(),
       argc: () => this.#getCmdLine()?.argc ?? 0,
       argv: (arg) => this.#getCmdLine()?.argv(arg) ?? "",

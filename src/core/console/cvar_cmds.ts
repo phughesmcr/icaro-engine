@@ -11,7 +11,7 @@
 
 import { Q_atof } from "../sz.ts";
 import type { cmd_add_command_t } from "./cmd_state.ts";
-import type { cvar_t, CvarSetOptions } from "./cvar_registry.ts";
+import type { cvar_t, CvarSource } from "./cvar_registry.ts";
 
 /** Operations provided by `CvarRegistry` so `cvar_cmds.ts` stays cycle-free and instance-scoped. */
 export interface CvarCommandOps {
@@ -19,14 +19,14 @@ export interface CvarCommandOps {
   findVar(name: string): cvar_t | null;
   /** Returns a cvar's numeric value, or 0 if unregistered. */
   variableValue(name: string): number;
-  /** Sets a cvar's string value with optional source/server overrides. */
-  set(name: string, value: string, options?: CvarSetOptions): void;
-  /** Formats and sets a cvar's numeric value with optional source/server overrides. */
-  setValue(name: string, value: number, options?: CvarSetOptions): void;
+  /** Sets a cvar's string value with an optional recorded source label. */
+  set(name: string, value: string, source?: CvarSource): void;
+  /** Formats and sets a cvar's numeric value with an optional recorded source label. */
+  setValue(name: string, value: number, source?: CvarSource): void;
   /** Creates a user-defined cvar if missing, or returns null if `name` is a command. */
   create(name: string, value: string): cvar_t | null;
-  /** Resets a cvar to its registered default value. */
-  reset(name: string, options?: CvarSetOptions): void;
+  /** Resets a cvar to its registered default value with an optional recorded source label. */
+  reset(name: string, source?: CvarSource): void;
   /** Returns all registered cvars sorted lexicographically by name. */
   sortedList(): cvar_t[];
   /** Returns the number of tokens on the active command line. */
@@ -86,7 +86,7 @@ function Cvar_Set_f(ops: CvarCommandOps): void {
     cvar.archive = true;
     cvar.seta = true;
   }
-  ops.set(cvar.name, varvalue, { source: ops.textSource() });
+  ops.set(cvar.name, varvalue, ops.textSource());
 }
 
 /** Lists registered cvars and their values, optionally filtered by prefix (`cvarlist`, QuakeSpasm `cvar.c`). */
@@ -113,14 +113,14 @@ function Cvar_Inc_f(ops: CvarCommandOps): void {
   const argc = ops.argc();
   if (argc === 2) {
     const name = ops.argv(1);
-    ops.setValue(name, ops.variableValue(name) + 1, {
-      source: ops.textSource(),
-    });
+    ops.setValue(name, ops.variableValue(name) + 1, ops.textSource());
   } else if (argc === 3) {
     const name = ops.argv(1);
-    ops.setValue(name, ops.variableValue(name) + Q_atof(ops.argv(2)), {
-      source: ops.textSource(),
-    });
+    ops.setValue(
+      name,
+      ops.variableValue(name) + Q_atof(ops.argv(2)),
+      ops.textSource(),
+    );
   } else {
     ops.printf("inc <cvar> [amount] : increment cvar\n");
   }
@@ -133,9 +133,7 @@ function Cvar_Toggle_f(ops: CvarCommandOps): void {
     return;
   }
   const name = ops.argv(1);
-  ops.set(name, ops.variableValue(name) !== 0 ? "0" : "1", {
-    source: ops.textSource(),
-  });
+  ops.set(name, ops.variableValue(name) !== 0 ? "0" : "1", ops.textSource());
 }
 
 /** Cycles a cvar forward (`cycle`) or backward (`cycleback`) through a list of values (QuakeSpasm / Ironwail `cvar.c`). */
@@ -181,7 +179,7 @@ function Cvar_Cycle_f(ops: CvarCommandOps): void {
     }
   }
 
-  ops.set(cvar.name, ops.argv(i), { source: ops.textSource() });
+  ops.set(cvar.name, ops.argv(i), ops.textSource());
 }
 
 /** Resets a single cvar to its default value (`reset`, QuakeSpasm `cvar.c`). */
@@ -191,14 +189,14 @@ function Cvar_Reset_f(ops: CvarCommandOps): void {
     return;
   }
   const name = ops.argv(1);
-  ops.reset(name, { source: ops.textSource() });
+  ops.reset(name, ops.textSource());
 }
 
 /** Resets every registered cvar to its default value (`resetall`, QuakeSpasm `cvar.c`). */
 function Cvar_ResetAll_f(ops: CvarCommandOps): void {
   const source = ops.textSource();
   for (const cvar of ops.sortedList()) {
-    ops.reset(cvar.name, { source });
+    ops.reset(cvar.name, source);
   }
 }
 
@@ -207,7 +205,7 @@ function Cvar_ResetCfg_f(ops: CvarCommandOps): void {
   const source = ops.textSource();
   for (const cvar of ops.sortedList()) {
     if (cvar.archive === true) {
-      ops.reset(cvar.name, { source });
+      ops.reset(cvar.name, source);
     }
   }
 }

@@ -131,6 +131,14 @@ export interface CommandSystemResetOptions {
   clearState?: boolean;
 }
 
+/** Mutable internal mirror of `CmdExecutionContext` reused as scratch state. */
+interface MutableCmdExecutionContext {
+  source: cmd_source_t;
+  textSource: string;
+  fromServer: boolean;
+  csqcUntrusted: boolean;
+}
+
 /**
  * Instantiable Quake command buffer, tokenizer, and command/alias execution
  * engine (`WinQuake/cmd.c`). Operates exclusively on its own `state`, `line`,
@@ -155,6 +163,20 @@ export class CommandSystem {
   readonly #printf: (fmt: string, ...args: unknown[]) => void;
   readonly #dprintf: (fmt: string, ...args: unknown[]) => void;
   readonly #runBufferedLineBound: CbufRunLine;
+  // Golden Rule #4: pre-allocated scratch execution contexts; nested calls
+  // save and restore primitive fields on the JS call stack.
+  readonly #bufCtx: MutableCmdExecutionContext = {
+    source: src_command,
+    textSource: "console",
+    fromServer: false,
+    csqcUntrusted: false,
+  };
+  readonly #execCtx: MutableCmdExecutionContext = {
+    source: src_command,
+    textSource: "console",
+    fromServer: false,
+    csqcUntrusted: false,
+  };
 
   /** Creates a `CommandSystem` wired to `cvars` and a fresh or injected `cmd_state_t`. */
   constructor(cvars: CvarRegistry, options: CommandSystemOptions = {}) {
@@ -228,12 +250,22 @@ export class CommandSystem {
       }
     }
 
-    this.executeString(line, src_command, {
-      source: src_command,
-      textSource: source,
-      fromServer,
-      csqcUntrusted,
-    });
+    const prevBufSource = this.#bufCtx.source;
+    const prevBufTextSource = this.#bufCtx.textSource;
+    const prevBufFromServer = this.#bufCtx.fromServer;
+    const prevBufCsqc = this.#bufCtx.csqcUntrusted;
+    this.#bufCtx.source = src_command;
+    this.#bufCtx.textSource = source;
+    this.#bufCtx.fromServer = fromServer;
+    this.#bufCtx.csqcUntrusted = csqcUntrusted;
+    try {
+      this.executeString(line, src_command, this.#bufCtx);
+    } finally {
+      this.#bufCtx.source = prevBufSource;
+      this.#bufCtx.textSource = prevBufTextSource;
+      this.#bufCtx.fromServer = prevBufFromServer;
+      this.#bufCtx.csqcUntrusted = prevBufCsqc;
+    }
   }
 
   /** Executes queued commands from the command buffer (WinQuake `cmd.c` `Cbuf_Execute`). */
@@ -380,17 +412,20 @@ export class CommandSystem {
     const prevServerText = this.state.cmd_server_text;
     const prevTextSource = this.state.cmd_text_source;
 
+    const prevCtxSource = this.#execCtx.source;
+    const prevCtxTextSource = this.#execCtx.textSource;
+    const prevCtxFromServer = this.#execCtx.fromServer;
+    const prevCtxCsqc = this.#execCtx.csqcUntrusted;
+
     const resolvedSource = ctx?.source ?? src;
     const fromServer = ctx?.fromServer ?? this.state.cmd_server_text;
     const textSource = ctx?.textSource ?? this.state.cmd_text_source;
     const csqcUntrusted = ctx?.csqcUntrusted ?? false;
 
-    const execCtx: CmdExecutionContext = {
-      source: resolvedSource,
-      textSource,
-      fromServer,
-      csqcUntrusted,
-    };
+    this.#execCtx.source = resolvedSource;
+    this.#execCtx.textSource = textSource;
+    this.#execCtx.fromServer = fromServer;
+    this.#execCtx.csqcUntrusted = csqcUntrusted;
 
     this.state.cmd_source = resolvedSource;
     this.state.cmd_server_text = fromServer;
@@ -442,13 +477,17 @@ export class CommandSystem {
       }
 
       // check cvars
-      if (this.#cvars.command(execCtx) === false) {
+      if (this.#cvars.command(this.#execCtx) === false) {
         this.#printf(`Unknown command "${this.line.argv(0)}"\n`);
       }
     } finally {
       this.state.cmd_source = prevSource;
       this.state.cmd_server_text = prevServerText;
       this.state.cmd_text_source = prevTextSource;
+      this.#execCtx.source = prevCtxSource;
+      this.#execCtx.textSource = prevCtxTextSource;
+      this.#execCtx.fromServer = prevCtxFromServer;
+      this.#execCtx.csqcUntrusted = prevCtxCsqc;
     }
   }
 
@@ -502,6 +541,14 @@ export class CommandSystem {
     this.state.cmd_source = src_command;
     this.state.cmd_server_text = false;
     this.state.cmd_text_source = "console";
+    this.#bufCtx.source = src_command;
+    this.#bufCtx.textSource = "console";
+    this.#bufCtx.fromServer = false;
+    this.#bufCtx.csqcUntrusted = false;
+    this.#execCtx.source = src_command;
+    this.#execCtx.textSource = "console";
+    this.#execCtx.fromServer = false;
+    this.#execCtx.csqcUntrusted = false;
     if (options?.clearState === true) {
       this.#cmdIndex.clear();
       this.#aliasIndex.clear();
