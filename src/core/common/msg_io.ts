@@ -49,30 +49,66 @@ function flushStringChunk(chunkLen: number): string {
 
 /** Writes a signed 8-bit integer to `sb`. */
 export function MSG_WriteChar(sb: SizeBufLike, c: number): void {
-  const offset = SZ_GetSpace(sb, 1);
-  sb.data[offset] = c & 0xff;
+  const offset = sb.cursize;
+  const next = offset + 1;
+  const data = sb.data;
+  if (next <= sb.maxsize && next <= data.byteLength) {
+    sb.cursize = next;
+    data[offset] = c & 0xff;
+    return;
+  }
+  sb.data[SZ_GetSpace(sb, 1)] = c & 0xff;
 }
 
 /** Writes an unsigned 8-bit integer to `sb`. */
 export function MSG_WriteByte(sb: SizeBufLike, c: number): void {
-  const offset = SZ_GetSpace(sb, 1);
-  sb.data[offset] = c & 0xff;
+  const offset = sb.cursize;
+  const next = offset + 1;
+  const data = sb.data;
+  if (next <= sb.maxsize && next <= data.byteLength) {
+    sb.cursize = next;
+    data[offset] = c & 0xff;
+    return;
+  }
+  sb.data[SZ_GetSpace(sb, 1)] = c & 0xff;
 }
 
 /** Writes a little-endian 16-bit integer to `sb`. */
 export function MSG_WriteShort(sb: SizeBufLike, c: number): void {
-  const offset = SZ_GetSpace(sb, 2);
-  sb.data[offset] = c & 0xff;
-  sb.data[offset + 1] = (c >> 8) & 0xff;
+  const offset = sb.cursize;
+  const next = offset + 2;
+  const data = sb.data;
+  if (next <= sb.maxsize && next <= data.byteLength) {
+    sb.cursize = next;
+    data[offset] = c & 0xff;
+    data[offset + 1] = (c >> 8) & 0xff;
+    return;
+  }
+  const slowOffset = SZ_GetSpace(sb, 2);
+  const slowData = sb.data;
+  slowData[slowOffset] = c & 0xff;
+  slowData[slowOffset + 1] = (c >> 8) & 0xff;
 }
 
 /** Writes a little-endian 32-bit integer to `sb`. */
 export function MSG_WriteLong(sb: SizeBufLike, c: number): void {
-  const offset = SZ_GetSpace(sb, 4);
-  sb.data[offset] = c & 0xff;
-  sb.data[offset + 1] = (c >> 8) & 0xff;
-  sb.data[offset + 2] = (c >> 16) & 0xff;
-  sb.data[offset + 3] = (c >> 24) & 0xff;
+  const offset = sb.cursize;
+  const next = offset + 4;
+  const data = sb.data;
+  if (next <= sb.maxsize && next <= data.byteLength) {
+    sb.cursize = next;
+    data[offset] = c & 0xff;
+    data[offset + 1] = (c >> 8) & 0xff;
+    data[offset + 2] = (c >> 16) & 0xff;
+    data[offset + 3] = (c >> 24) & 0xff;
+    return;
+  }
+  const slowOffset = SZ_GetSpace(sb, 4);
+  const slowData = sb.data;
+  slowData[slowOffset] = c & 0xff;
+  slowData[slowOffset + 1] = (c >> 8) & 0xff;
+  slowData[slowOffset + 2] = (c >> 16) & 0xff;
+  slowData[slowOffset + 3] = (c >> 24) & 0xff;
 }
 
 /** Writes a little-endian IEEE 754 32-bit float to `sb`. */

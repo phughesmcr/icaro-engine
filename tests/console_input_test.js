@@ -3,6 +3,8 @@ import { assertEqual } from "./support/assert.js";
 import { key_state } from "../src/core/keys/key_state.ts";
 import { con_state } from "../src/core/console/con_state.ts";
 import { game_client_state } from "../src/core/game_client.ts";
+import { defaultViewportHeightCss } from "../src/core/console/con_draw.ts";
+import { ConsoleSystem } from "../src/core/console/console_system.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
@@ -1489,4 +1491,58 @@ Deno.test("KeySystem: paste sanitization and structural KeyClipboardHost", async
   });
   assertEqual(inputPrevented, false, "INPUT target left alone");
   assertEqual(lineText(), "map e1m1 +mlook", "line unchanged for INPUT paste");
+});
+
+Deno.test("console DOM fallbacks handle null globalThis.window and globalThis.document", () => {
+  const savedWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+  const savedDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
+  try {
+    Object.defineProperty(globalThis, "window", {
+      configurable: true,
+      writable: true,
+      value: null,
+    });
+    assertEqual(
+      defaultViewportHeightCss(),
+      0,
+      "window=null returns 0 without throwing",
+    );
+
+    Object.defineProperty(globalThis, "window", {
+      configurable: true,
+      writable: true,
+      value: { innerHeight: 720 },
+    });
+    assertEqual(
+      defaultViewportHeightCss(),
+      720,
+      "numeric window.innerHeight returned",
+    );
+
+    Object.defineProperty(globalThis, "document", {
+      configurable: true,
+      writable: true,
+      value: null,
+    });
+    const sys = new ConsoleSystem();
+    sys.con.ext.downloadTextFile("condump.txt", "hello");
+
+    Object.defineProperty(globalThis, "document", {
+      configurable: true,
+      writable: true,
+      value: {},
+    });
+    sys.con.ext.downloadTextFile("condump.txt", "hello");
+  } finally {
+    if (savedWindow !== undefined) {
+      Object.defineProperty(globalThis, "window", savedWindow);
+    } else {
+      delete globalThis.window;
+    }
+    if (savedDocument !== undefined) {
+      Object.defineProperty(globalThis, "document", savedDocument);
+    } else {
+      delete globalThis.document;
+    }
+  }
 });

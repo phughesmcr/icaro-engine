@@ -134,17 +134,22 @@ export interface ConsoleHostOptions {
 
 interface GlobalDocumentLike {
   document?: {
-    createElement(tag: string): {
+    createElement?(tag: string): {
       href: string;
       download: string;
       click(): void;
     };
-  };
+  } | null;
 }
 
 function defaultDownloadTextFile(filename: string, text: string): void {
   const doc = (globalThis as unknown as GlobalDocumentLike).document;
-  if (doc === undefined) return;
+  if (
+    typeof doc !== "object" || doc === null ||
+    typeof doc.createElement !== "function"
+  ) {
+    return;
+  }
   const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
   const a = doc.createElement("a");
   a.href = url;

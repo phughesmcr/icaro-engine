@@ -57,7 +57,7 @@ function getSpaceWithHandler(
   const dataLen = buf.data.byteLength;
   const limit = buf.maxsize < dataLen ? buf.maxsize : dataLen;
   if (buf.cursize + length > limit) {
-    if (buf.allowoverflow === false) {
+    if (buf.allowoverflow !== true) {
       if (onHostError !== null) {
         onHostError("SZ_GetSpace: overflow without allowoverflow set");
       } else if (szHooks.hostError !== null) {
@@ -124,6 +124,14 @@ export class SizeBuf implements SizeBufLike {
    * overflow without `allowoverflow` (WinQuake `SZ_GetSpace`).
    */
   getSpace(length: number): number {
+    if (length >= 0) {
+      const next = this.cursize + length;
+      if (next <= this.maxsize && next <= this.data.byteLength) {
+        const offset = this.cursize;
+        this.cursize = next;
+        return offset;
+      }
+    }
     return getSpaceWithHandler(this, length, this.#onHostError);
   }
 
@@ -160,6 +168,14 @@ export function SZ_Clear(buf: SizeBufLike): void {
  * offset, raising on negative length or overflow without `allowoverflow`.
  */
 export function SZ_GetSpace(buf: SizeBufLike, length: number): number {
+  if (length >= 0) {
+    const next = buf.cursize + length;
+    if (next <= buf.maxsize && next <= buf.data.byteLength) {
+      const offset = buf.cursize;
+      buf.cursize = next;
+      return offset;
+    }
+  }
   if (buf instanceof SizeBuf) {
     return buf.getSpace(length);
   }

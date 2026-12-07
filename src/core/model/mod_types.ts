@@ -402,7 +402,7 @@ export class texture_t {
   // Not in C: the renderer's texture (GL_LoadTexture in Mod_LoadTextures, or
   // the uploader's createFallbackTexture). Sky textures leave it unset.
   /** Renderer GPU texture handle (`null` when unset or dedicated). */
-  declare gl_texture: GpuTexture | null;
+  gl_texture: GpuTexture | null = null;
 }
 
 /** In-memory BSP edge referencing two vertex indices (`gl_model.h`). */
@@ -856,9 +856,9 @@ export class aliashdr_t {
   // Not in C: the loader's stverts and triangles, set by Mod_LoadAliasModel
   // only when a renderer will build the display lists
   /** Temporary loader `stvert_t` array used when building display lists. */
-  declare stverts?: stvert_t[];
+  stverts: stvert_t[] | undefined = undefined;
   /** Temporary loader `mtriangle_t` array used when building display lists. */
-  declare triangles?: mtriangle_t[];
+  triangles: mtriangle_t[] | undefined = undefined;
 
   /** Initializes `gl_texturenum` and `texels` slots for all `MAX_SKINS` entries. */
   constructor() {

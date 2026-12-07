@@ -1,5 +1,5 @@
 // Alias model skins: fullbright texels and holey (alpha-tested) skins.
-import { assertEqual } from "./support/assert.js";
+import { assertEqual, assertThrows } from "./support/assert.js";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
@@ -505,5 +505,115 @@ Deno.test("Mod_EnhancedAliasHeader returns aliashdr_t, md5hdr, or null without u
   } finally {
     alias_mod.r_enhancedmodels.value = savedEnhanced;
     mod.md5hdr = null;
+  }
+});
+
+Deno.test("Mod_LoadAliasModel rejects invalid skin dimensions, group counts, and truncated payloads", () => {
+  const valid = buildMdl(new Uint8Array(64).fill(15));
+  const origError = console.error;
+  console.error = () => {};
+
+  function loadRaw(bytes) {
+    const mod = new types_mod.model_t();
+    mod.name = "progs/__bad_alias.mdl";
+    alias_mod.Mod_LoadAliasModel(mod, bytes.buffer);
+  }
+
+  try {
+    // Zero and negative skinwidth / skinheight
+    for (const [w, h] of [[0, 8], [8, 0], [-8, 8], [8, -8]]) {
+      const bad = valid.slice();
+      const v = new DataView(bad.buffer);
+      v.setInt32(52, w, true);
+      v.setInt32(56, h, true);
+      assertThrows(
+        () => loadRaw(bad),
+        /^Mod_LoadAliasModel:.*invalid skin dimensions/,
+        `rejects ${w}x${h} skin`,
+      );
+    }
+
+    // Invalid skin group count (0 and -1)
+    for (const groupskins of [0, -1]) {
+      const bad = new Uint8Array(84 + 4 + 4);
+      bad.set(valid.subarray(0, 84), 0);
+      const v = new DataView(bad.buffer);
+      v.setInt32(84, types_mod.ALIAS_SKIN_GROUP, true);
+      v.setInt32(88, groupskins, true);
+      assertThrows(
+        () => loadRaw(bad),
+        /^Mod_LoadAllSkins: Invalid # of group skins/,
+        `rejects groupskins=${groupskins}`,
+      );
+    }
+
+    // Truncated skin group payload (missing intervals or pixel bytes)
+    {
+      const bad = new Uint8Array(84 + 4 + 4 + 4); // room for 1 interval, no skin pixels
+      bad.set(valid.subarray(0, 84), 0);
+      const v = new DataView(bad.buffer);
+      v.setInt32(84, types_mod.ALIAS_SKIN_GROUP, true);
+      v.setInt32(88, 1, true);
+      assertThrows(
+        () => loadRaw(bad),
+        /^Mod_LoadAllSkins:.*is truncated/,
+        "rejects truncated skin group pixels",
+      );
+    }
+
+    // Invalid frame group count (0 and -2)
+    const frameStart = 84 + 4 + 64 + 3 * 12 + 16;
+    for (const numframes of [0, -2]) {
+      const bad = new Uint8Array(frameStart + 4 + 12);
+      bad.set(valid.subarray(0, frameStart), 0);
+      const v = new DataView(bad.buffer);
+      v.setInt32(frameStart, types_mod.ALIAS_GROUP, true);
+      v.setInt32(frameStart + 4, numframes, true);
+      assertThrows(
+        () => loadRaw(bad),
+        /^Mod_LoadAliasGroup: Invalid # of frames/,
+        `rejects group numframes=${numframes}`,
+      );
+    }
+
+    // Truncated frame group payload (valid numframes=1, missing interval/pose bytes)
+    {
+      const bad = new Uint8Array(frameStart + 4 + 12 + 4); // missing frame header + verts
+      bad.set(valid.subarray(0, frameStart), 0);
+      const v = new DataView(bad.buffer);
+      v.setInt32(frameStart, types_mod.ALIAS_GROUP, true);
+      v.setInt32(frameStart + 4, 1, true);
+      v.setFloat32(frameStart + 16, 0.1, true);
+      assertThrows(
+        () => loadRaw(bad),
+        /^Mod_LoadAliasGroup:.*is truncated/,
+        "rejects truncated frame group poses",
+      );
+    }
+
+    // Truncated payloads at every section boundary:
+    // header (80), skin type (86), skin pixels (120), stverts (160),
+    // triangles (190), frame type (frameStart + 2), single frame header (frameStart + 10),
+    // single frame pose verts (valid.length - 1).
+    for (
+      const cut of [
+        80,
+        86,
+        120,
+        160,
+        190,
+        frameStart + 2,
+        frameStart + 10,
+        valid.length - 1,
+      ]
+    ) {
+      assertThrows(
+        () => loadRaw(valid.slice(0, cut)),
+        /^Mod_Load(AliasModel|AllSkins|AliasFrame):.*is truncated/,
+        `rejects truncated payload at ${cut} bytes`,
+      );
+    }
+  } finally {
+    console.error = origError;
   }
 });

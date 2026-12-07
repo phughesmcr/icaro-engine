@@ -11,13 +11,15 @@
  * @module
  */
 
-import { MIPLEVELS } from "../bspfile.ts";
+import { MAX_MAP_HULLS, MIPLEVELS } from "../bspfile.ts";
 import type { GpuTexture, ModelUploader } from "../render_port.ts";
 import {
   type aliashdr_t,
+  hull_t,
   IDPOLYHEADER,
   IDSPRITEHEADER,
   isLeafNode,
+  MD5_UNTRIED,
   type mleaf_t,
   type mnode_t,
   mod_alias,
@@ -27,6 +29,7 @@ import {
   type ModelCacheData,
   type mplane_t,
   type msurface_t,
+  ST_SYNC,
   texture_t,
 } from "./mod_types.ts";
 import { createModelState, type model_state_t } from "./model_state.ts";
@@ -100,6 +103,93 @@ export function readString(
   }
 
   return s;
+}
+
+function resetModelSlot(mod: model_t): void {
+  mod.type = mod_brush;
+  mod.numframes = 0;
+  mod.synctype = ST_SYNC;
+
+  mod.flags = 0;
+  mod.doublesize = false;
+  mod.fulllight = false;
+  mod.extraflags_list = null;
+
+  mod.md5state = MD5_UNTRIED;
+  mod.md5hdr = null;
+
+  mod.mins.fill(0);
+  mod.maxs.fill(0);
+  mod.radius = 0;
+
+  mod.clipbox = false;
+  mod.clipmins.fill(0);
+  mod.clipmaxs.fill(0);
+
+  mod.firstmodelsurface = 0;
+  mod.nummodelsurfaces = 0;
+
+  mod.numsubmodels = 0;
+  mod.submodels = null;
+
+  mod.numplanes = 0;
+  mod.planes = null;
+
+  mod.numleafs = 0;
+  mod.leafs = null;
+
+  mod.numvertexes = 0;
+  mod.vertexes = null;
+
+  mod.numedges = 0;
+  mod.edges = null;
+
+  mod.numnodes = 0;
+  mod.nodes = null;
+
+  mod.numtexinfo = 0;
+  mod.texinfo = null;
+
+  mod.numsurfaces = 0;
+  mod.surfaces = null;
+
+  mod.numsurfedges = 0;
+  mod.surfedges = null;
+
+  mod.numclipnodes = 0;
+  mod.clipnodes = null;
+
+  mod.nummarksurfaces = 0;
+  mod.marksurfaces = null;
+
+  for (let i = 0; i < MAX_MAP_HULLS; i++) {
+    const hull = mod.hulls[i];
+    if (hull === undefined) {
+      mod.hulls[i] = new hull_t();
+    } else {
+      hull.clipnodes = null;
+      hull.planes = null;
+      hull.firstclipnode = 0;
+      hull.lastclipnode = 0;
+      hull.clip_mins.fill(0);
+      hull.clip_maxs.fill(0);
+    }
+  }
+  mod.hulls.length = MAX_MAP_HULLS;
+
+  mod.numtextures = 0;
+  mod.textures = null;
+
+  mod.visdata = null;
+  mod.viswarn = false;
+  mod.lightdata = null;
+  mod.litfile = false;
+  mod.haslitwater = false;
+  mod.entities = null;
+  mod.contentstransparent = 0;
+
+  mod.cache.data = null;
+  mod._threeTextures.clear();
 }
 
 /**
@@ -424,7 +514,7 @@ export class ModelCache {
       // typed array returns undefined there and this loop never advanced,
       // so truncated vis data hung the client and server. Stop at the end
       // of the data and leave the rest of the row not visible.
-      if (pos >= inend) {
+      if (pos < 0 || pos >= inend) {
         if (model.viswarn !== true) {
           model.viswarn = true;
           this.#printf(
@@ -534,7 +624,6 @@ export class ModelCache {
     const numKnown = this.state.mod_numknown;
     const scanLimit = Math.min(numKnown, this.known.length);
     let availIndex = -1;
-    let indexStale = this.#nameIndex.size > numKnown;
     for (let i = 0; i < scanLimit; i++) {
       const entry = this.known[i];
       if (entry === undefined) continue;
@@ -542,16 +631,8 @@ export class ModelCache {
         this.#resyncIndex();
         return entry;
       }
-      if (entry.name.length === 0) {
-        if (availIndex === -1) {
-          availIndex = i;
-        }
-        indexStale = true;
-      } else if (indexStale === false) {
-        const indexed = this.#nameIndex.get(entry.name);
-        if (indexed === undefined || indexed > i) {
-          indexStale = true;
-        }
+      if (entry.name.length === 0 && availIndex === -1) {
+        availIndex = i;
       }
     }
 
@@ -571,10 +652,13 @@ export class ModelCache {
     }
 
     const mod = this.known[slotIndex];
+    if (availIndex !== -1 || mod.name.length > 0 || mod.cache.data !== null) {
+      resetModelSlot(mod);
+    }
     mod.name = name;
     mod.needload = true;
     if (
-      indexStale === true ||
+      availIndex !== -1 ||
       this.#nameIndex.size >= this.state.mod_numknown
     ) {
       this.#resyncIndex();
@@ -812,7 +896,7 @@ export class ModelCache {
     loaders?: Partial<ModelLoaders>,
   ): NonNullable<ModelCacheData> {
     const cached = mod.cache.data;
-    if (cached !== null && cached !== undefined) {
+    if (mod.needload !== true && cached !== null && cached !== undefined) {
       return cached;
     }
 

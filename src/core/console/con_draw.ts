@@ -16,13 +16,16 @@ import type { con_state_t } from "./con_state.ts";
 const con_cursorspeed = 4;
 
 interface GlobalWindowLike {
-  window?: { innerHeight?: number };
+  window?: { innerHeight?: number } | null;
 }
 
 /** Reads viewport CSS height from `globalThis.window` without requiring DOM lib types. */
 export function defaultViewportHeightCss(): number {
   const win = (globalThis as unknown as GlobalWindowLike).window;
-  if (win !== undefined && typeof win.innerHeight === "number") {
+  if (
+    typeof win === "object" && win !== null &&
+    typeof win.innerHeight === "number"
+  ) {
     return win.innerHeight;
   }
   return 0;
