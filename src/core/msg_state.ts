@@ -1,41 +1,78 @@
-// Origin: WinQuake/common.c; WinQuake/net_main.c; Ironwail Quake/common.c
-// The message-reading globals: common.c's msg_readcount and msg_badread, the
-// net_message pointer MSG_Read* read from (net_main.c's net_message in C), and
-// the coordinate and angle encodings Ironwail takes from cl.protocolflags. In
-// C each is a plain global; here they are the fields of one object msg.ts
-// owns, under the C names, so the code still reads against the reference.
-// NET_Init points net_message at its buffer; CL_SetProtocol (cl_parse.ts)
-// sets the coord and angle modes.
-//
-// Its one run-time import is net_framing.ts, for the buffer net_message
-// starts out pointing at, so that reads before NET_Init see the same object
-// as before. net_framing.ts imports only sys.ts, which imports nothing, so
-// this module still sits outside every import cycle, and msg.ts already loads
-// both. The object is plain data, every field initialised here in a fixed
-// order and none behind an accessor: every MSG_Read* call reads and writes
-// msg_readcount.
+/**
+ * Shared message-reading state (`msg_readcount`, `msg_badread`, `net_message`)
+ * and protocol coordinate/angle encoding mode constants (`MSG_COORD_*`,
+ * `MSG_ANGLE_*`).
+ *
+ * Its only runtime import is `net_framing.ts` for the initial `net_message`
+ * buffer, keeping this module outside every core import cycle.
+ *
+ * Origin: WinQuake/common.c; WinQuake/net_main.c; Ironwail Quake/common.c
+ *
+ * @module
+ */
 
 import { net_message, type SizeBufLike } from "../platform/net_framing.ts";
-import type { msg_anglemode_t, msg_coordmode_t } from "./msg.ts";
 
+export type { SizeBufLike };
+
+/** NetQuake's 13.3 fixed-point short (Ironwail `MSG_ReadCoord16`). */
+export const MSG_COORD_16 = 0 as const;
+/** Icaro's int32 in 1/8 units (`PROTOCOL_ICARO`, `MSG_WriteCoord`). */
+export const MSG_COORD_INT32_8 = 1 as const;
+/** RMQ's `PRFL_24BITCOORD`: 16.8 fixed point (Ironwail `MSG_ReadCoord24`). */
+export const MSG_COORD_24 = 2 as const;
+/** RMQ's `PRFL_FLOATCOORD`: a 32-bit float (Ironwail `MSG_ReadCoord32f`). */
+export const MSG_COORD_FLOAT = 3 as const;
+/** RMQ's `PRFL_INT32COORD`: an int32 in 1/16 units (not Icaro's 1/8). */
+export const MSG_COORD_INT32_16 = 4 as const;
+
+/** Coordinate encoding mode used by `MSG_ReadCoord`. */
+export type msg_coordmode_t =
+  | typeof MSG_COORD_16
+  | typeof MSG_COORD_INT32_8
+  | typeof MSG_COORD_24
+  | typeof MSG_COORD_FLOAT
+  | typeof MSG_COORD_INT32_16;
+
+/** NetQuake's signed byte, 256 steps per turn. */
+export const MSG_ANGLE_8 = 0 as const;
+/** RMQ's `PRFL_SHORTANGLE`: a 16-bit short, 65536 steps per turn. */
+export const MSG_ANGLE_16 = 1 as const;
+/** RMQ's `PRFL_FLOATANGLE`: a 32-bit float in degrees. */
+export const MSG_ANGLE_FLOAT = 2 as const;
+
+/** Angle encoding mode used by `MSG_ReadAngle`. */
+export type msg_anglemode_t =
+  | typeof MSG_ANGLE_8
+  | typeof MSG_ANGLE_16
+  | typeof MSG_ANGLE_FLOAT;
+
+/** Message-reading state container (WinQuake `common.c` / `net_main.c`). */
 export interface msg_state_t {
-  /** bytes of net_message read since MSG_BeginReading */
+  /** Bytes of `net_message` read since `MSG_BeginReading`. */
   msg_readcount: number;
-  /** set when a read ran past net_message.cursize */
+  /** Set when a read ran past `net_message.cursize`. */
   msg_badread: boolean;
-  /** the buffer MSG_Read* read from */
+  /** The buffer `MSG_Read*` reads from. */
   net_message: SizeBufLike;
-  /** MSG_COORD_* (msg.ts) */
+  /** Active coordinate encoding mode (`MSG_COORD_*`). */
   msg_coordmode: msg_coordmode_t;
-  /** MSG_ANGLE_* (msg.ts) */
+  /** Active angle encoding mode (`MSG_ANGLE_*`). */
   msg_anglemode: msg_anglemode_t;
 }
 
-/** The message-reading state (WinQuake common.c globals). */
-export const msg_state: msg_state_t = {
-  msg_readcount: 0,
-  msg_badread: false,
-  net_message,
-  msg_coordmode: 1, // MSG_COORD_INT32_8
-  msg_anglemode: 0, // MSG_ANGLE_8
-};
+/** Creates a fresh `msg_state_t` initialised for reading from `netMessage`. */
+export function createMsgState(
+  netMessage: SizeBufLike = net_message,
+): msg_state_t {
+  return {
+    msg_readcount: 0,
+    msg_badread: false,
+    net_message: netMessage,
+    msg_coordmode: MSG_COORD_INT32_8,
+    msg_anglemode: MSG_ANGLE_8,
+  };
+}
+
+/** The message-reading state (WinQuake `common.c` globals). */
+export const msg_state: msg_state_t = createMsgState();

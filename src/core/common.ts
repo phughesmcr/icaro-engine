@@ -1,6 +1,11 @@
-// Origin: WinQuake/common.c; WinQuake/common.h
-// Misc functions used in client and server, and general definitions.
-// Facade re-exporting sz.ts, msg.ts, com_args.ts, and loc.ts (step 12).
+/**
+ * Core common utilities facade re-exporting `sz.ts`, `msg.ts`, `com_args.ts`,
+ * `loc.ts`, and state factories, plus `COM_Init` and `COM_CheckRegistered`.
+ *
+ * Origin: WinQuake/common.c; WinQuake/common.h
+ *
+ * @module
+ */
 
 import { Sys_Error } from "../platform/sys.ts";
 import { Cvar_RegisterVariable, Cvar_Set, cvar_t } from "./console/cvar.ts";
@@ -28,10 +33,12 @@ export {
   LittleFloat,
   LittleLong,
   LittleShort,
+  type parse_state_t,
   Q_atof,
   Q_atoi,
   RemoveLink,
   sizebuf_t,
+  type SizeBufLike,
   SZ_Alloc,
   SZ_Clear,
   SZ_Free,
@@ -39,6 +46,19 @@ export {
   SZ_Print,
   SZ_Write,
 } from "./sz.ts";
+
+export { createParseState } from "./parse_state.ts";
+
+export {
+  type com_args_state_t,
+  createComArgsState,
+  type cvar_completion_t,
+  type cvar_t,
+  type CvarSource,
+  type TrustFlags,
+} from "./com_args_state.ts";
+
+export { createMsgState, type msg_state_t } from "./msg_state.ts";
 
 export {
   MSG_ANGLE_16,
@@ -84,6 +104,9 @@ export {
   Con_Printf,
   Con_SetPrintFunctions,
   Con_Warning,
+  type GameContent,
+  type MissionPack,
+  type PrintFn,
 } from "./com_args.ts";
 
 export {
@@ -104,11 +127,12 @@ export {
 // Registered version check
 
 /**
- * The picture and its contents are the entry point's (GameContent). Without one
- * there is no registered version to check for: registered stays 0, and any
- * game directory runs. Deliberate deviation from common.c: so it is over a base
- * that isn't id's data (COM_BaseIsOwnData), where a game directory is no
- * modified copy of id's shareware.
+ * Checks whether the registered version proof picture is present and intact.
+ * The picture and its contents are supplied by the entry point (`GameContent`).
+ * Without one, `registered` stays `0` and any game directory runs. Deliberate
+ * deviation from `common.c`: also skipped over a base that is not id's data
+ * (`COM_BaseIsOwnData`), where a game directory is no modified copy of id's
+ * shareware.
  */
 export function COM_CheckRegistered(): void {
   const content = com_args_state.content;
@@ -142,6 +166,7 @@ export function COM_CheckRegistered(): void {
   Con_Printf("Playing registered version.\n");
 }
 
+/** Registers the `"registered"` and `"cmdline"` cvars and runs `COM_CheckRegistered`. */
 export function COM_Init(): void {
   if (com_args_state.registered === null) {
     com_args_state.registered = new cvar_t("registered", "0");

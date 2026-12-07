@@ -17,7 +17,7 @@
 
 import { SERVER_OK } from "../../platform/trust.ts";
 import {
-  COM_Parse,
+  ComParser,
   Con_Printf,
   MSG_ReadByte,
   MSG_ReadShort,
@@ -26,7 +26,6 @@ import {
 import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "../console/cmd.ts";
 import { Cvar_RegisterVariable, cvar_t } from "../console/cvar.ts";
 import { Q_FormatFloat } from "../progs/pr_sprintf.ts";
-import { parse_state } from "../parse_state.ts";
 import type { model_t } from "../model/mod_types.ts";
 import type { RenderFog } from "../render_port.ts";
 
@@ -250,24 +249,22 @@ export function Fog_ParseWorldspawn(entities: string | null | undefined) {
     return;
   }
 
-  let data = COM_Parse(entities);
-  if (data === null) {
+  const parser = new ComParser(entities);
+  if (parser.next() === false) {
     return; // error
   }
-  if (parse_state.com_token.charAt(0) !== "{") {
+  if (parser.token.charAt(0) !== "{") {
     return; // error
   }
   while (true) {
-    data = COM_Parse(data);
-    if (data === null) {
+    if (parser.next() === false) {
       return; // error
     }
-    if (parse_state.com_token.charAt(0) === "}") {
+    if (parser.token.charAt(0) === "}") {
       break; // end of worldspawn
     }
-    const key = _worldspawnKey(parse_state.com_token);
-    data = COM_Parse(data);
-    if (data === null) {
+    const key = _worldspawnKey(parser.token);
+    if (parser.next() === false) {
       return; // error
     }
 
@@ -276,7 +273,7 @@ export function Fog_ParseWorldspawn(entities: string | null | undefined) {
       _fogScan[1] = fog_red;
       _fogScan[2] = fog_green;
       _fogScan[3] = fog_blue;
-      Fog_ScanFloats(parse_state.com_token, _fogScan);
+      Fog_ScanFloats(parser.token, _fogScan);
       fog_density = _fogScan[0];
       fog_red = _fogScan[1];
       fog_green = _fogScan[2];
@@ -297,29 +294,27 @@ export function Sky_ParseSkyfog(entities: string | null | undefined) {
     return;
   }
 
-  let data = COM_Parse(entities);
-  if (data === null) {
+  const parser = new ComParser(entities);
+  if (parser.next() === false) {
     return; // error
   }
-  if (parse_state.com_token.charAt(0) !== "{") {
+  if (parser.token.charAt(0) !== "{") {
     return; // error
   }
   while (true) {
-    data = COM_Parse(data);
-    if (data === null) {
+    if (parser.next() === false) {
       return; // error
     }
-    if (parse_state.com_token.charAt(0) === "}") {
+    if (parser.token.charAt(0) === "}") {
       break; // end of worldspawn
     }
-    const key = _worldspawnKey(parse_state.com_token);
-    data = COM_Parse(data);
-    if (data === null) {
+    const key = _worldspawnKey(parser.token);
+    if (parser.next() === false) {
       return; // error
     }
 
     if (key === "skyfog") {
-      const v = parseFloat(parse_state.com_token); // atof
+      const v = parseFloat(parser.token); // atof
       skyfog = Number.isNaN(v) ? 0 : v;
     }
   }

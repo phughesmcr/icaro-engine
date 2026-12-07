@@ -1,26 +1,48 @@
-// Origin: WinQuake/common.c; Ironwail Quake/common.c
-// sizebuf, linked lists, number parsing,
-// path utilities, word wrap, and COM_Parse (split from common.ts, step 12).
+/**
+ * Core Quake buffer and utility primitives: `sizebuf_t`, intrusive doubly-linked
+ * `link_t`, `Q_atoi`/`Q_atof`, byte-order helpers, path helpers, 2021 rerelease
+ * word wrapping, and the `COM_Parse` / `ComParser` tokenizer.
+ *
+ * Origin: WinQuake/common.c; Ironwail Quake/common.c
+ *
+ * @module
+ */
 
 import { Sys_ConPrintf, Sys_Error } from "../platform/sys.ts";
 import type { SizeBufLike } from "../platform/net_framing.ts";
 import { HostError } from "./host_error.ts";
-import { parse_state, type parse_state_t } from "./parse_state.ts";
+import {
+  createParseState,
+  parse_state,
+  type parse_state_t,
+} from "./parse_state.ts";
+
+export type { parse_state_t, SizeBufLike };
 
 // common.h types
 
+/** Growable byte buffer used for network messages and command streams (WinQuake `sizebuf_t`). */
 export class sizebuf_t implements SizeBufLike {
-  allowoverflow = false; // if false, do a Sys_Error
-  overflowed = false; // set to true if the buffer size failed
+  /** If false, overflow raises `Host_Error`/`Sys_Error` instead of clearing. */
+  allowoverflow = false;
+  /** Set to true when an overflow occurred with `allowoverflow` enabled. */
+  overflowed = false;
+  /** Backing byte storage. */
   data: Uint8Array = new Uint8Array(0);
+  /** Logical maximum capacity in bytes. */
   maxsize = 0;
+  /** Current number of bytes written. */
   cursize = 0;
 }
 
+/** Intrusive circular doubly-linked list node (WinQuake `link_t`). */
 export class link_t {
+  /** Previous node in the circular list. */
   prev: link_t;
+  /** Next node in the circular list. */
   next: link_t;
 
+  /** Creates a self-linked empty node. */
   constructor() {
     this.prev = this;
     this.next = this;
@@ -29,15 +51,18 @@ export class link_t {
 
 // Linked list operations
 
+/** Resets a `link_t` node so it points only to itself. */
 export function ClearLink(l: link_t): void {
   l.prev = l.next = l;
 }
 
+/** Unlinks `l` from its circular doubly-linked list. */
 export function RemoveLink(l: link_t): void {
   l.next.prev = l.prev;
   l.prev.next = l.next;
 }
 
+/** Inserts `l` immediately before `before` in a circular doubly-linked list. */
 export function InsertLinkBefore(l: link_t, before: link_t): void {
   l.next = before;
   l.prev = before.prev;
@@ -45,6 +70,7 @@ export function InsertLinkBefore(l: link_t, before: link_t): void {
   l.next.prev = l;
 }
 
+/** Inserts `l` immediately after `after` in a circular doubly-linked list. */
 export function InsertLinkAfter(l: link_t, after: link_t): void {
   l.next = after.next;
   l.prev = after;
@@ -52,6 +78,7 @@ export function InsertLinkAfter(l: link_t, after: link_t): void {
   l.next.prev = l;
 }
 
+/** Returns true if character code `c` is ASCII whitespace (`' '` or `0x09..0x0D`). */
 export function q_isspace(c: number): boolean {
   return c === 0x20 || (c >= 0x09 && c <= 0x0D);
 }
@@ -71,31 +98,36 @@ function Q_SkipSpace(str: string): number {
   return pos;
 }
 
+/**
+ * Parses an integer using Quake's `Q_atoi` rules: leading whitespace, optional
+ * leading `-`, `0x`/`0X` hex, single-quoted character literal (`'A'`), or
+ * base-10 digits.
+ */
 export function Q_atoi(str: string): number {
   let pos = Q_SkipSpace(str);
   let sign = 1;
   let val = 0;
 
-  if (str.charAt(pos) === "-") {
+  if (pos < str.length && str.charCodeAt(pos) === 0x2D) { // '-'
     sign = -1;
     pos++;
   }
 
   // check for hex
   if (
-    str.charAt(pos) === "0" &&
-    (str.charAt(pos + 1) === "x" || str.charAt(pos + 1) === "X")
+    pos + 1 < str.length &&
+    str.charCodeAt(pos) === 0x30 && // '0'
+    (str.charCodeAt(pos + 1) === 0x78 || str.charCodeAt(pos + 1) === 0x58) // 'x' / 'X'
   ) {
     pos += 2;
     while (pos < str.length) {
-      const c = str.charAt(pos);
-      pos++;
-      if (c >= "0" && c <= "9") {
-        val = (val << 4) + c.charCodeAt(0) - 48;
-      } else if (c >= "a" && c <= "f") {
-        val = (val << 4) + c.charCodeAt(0) - 87;
-      } else if (c >= "A" && c <= "F") {
-        val = (val << 4) + c.charCodeAt(0) - 55;
+      const c = str.charCodeAt(pos++);
+      if (c >= 0x30 && c <= 0x39) {
+        val = (val << 4) + c - 48;
+      } else if (c >= 0x61 && c <= 0x66) {
+        val = (val << 4) + c - 87;
+      } else if (c >= 0x41 && c <= 0x46) {
+        val = (val << 4) + c - 55;
       } else {
         return val * sign;
       }
@@ -105,48 +137,52 @@ export function Q_atoi(str: string): number {
   }
 
   // check for character
-  if (str.charAt(pos) === "'") {
+  if (pos < str.length && str.charCodeAt(pos) === 0x27) { // '\''
     return sign * str.charCodeAt(pos + 1);
   }
 
   // assume decimal
   while (pos < str.length) {
-    const c = str.charAt(pos);
-    pos++;
-    if (c < "0" || c > "9") {
+    const c = str.charCodeAt(pos++);
+    if (c < 0x30 || c > 0x39) {
       return val * sign;
     }
-    val = val * 10 + c.charCodeAt(0) - 48;
+    val = val * 10 + c - 48;
   }
 
   return val * sign;
 }
 
+/**
+ * Parses a floating-point number using Quake's `Q_atof` rules: leading
+ * whitespace, optional leading `-`, `0x`/`0X` hex, single-quoted character
+ * literal (`'A'`), or decimal digits with optional `.`.
+ */
 export function Q_atof(str: string): number {
   let pos = Q_SkipSpace(str);
   let sign = 1;
   let val = 0;
 
-  if (str.charAt(pos) === "-") {
+  if (pos < str.length && str.charCodeAt(pos) === 0x2D) { // '-'
     sign = -1;
     pos++;
   }
 
   // check for hex
   if (
-    str.charAt(pos) === "0" &&
-    (str.charAt(pos + 1) === "x" || str.charAt(pos + 1) === "X")
+    pos + 1 < str.length &&
+    str.charCodeAt(pos) === 0x30 && // '0'
+    (str.charCodeAt(pos + 1) === 0x78 || str.charCodeAt(pos + 1) === 0x58) // 'x' / 'X'
   ) {
     pos += 2;
     while (pos < str.length) {
-      const c = str.charAt(pos);
-      pos++;
-      if (c >= "0" && c <= "9") {
-        val = (val * 16) + c.charCodeAt(0) - 48;
-      } else if (c >= "a" && c <= "f") {
-        val = (val * 16) + c.charCodeAt(0) - 87;
-      } else if (c >= "A" && c <= "F") {
-        val = (val * 16) + c.charCodeAt(0) - 55;
+      const c = str.charCodeAt(pos++);
+      if (c >= 0x30 && c <= 0x39) {
+        val = (val * 16) + c - 48;
+      } else if (c >= 0x61 && c <= 0x66) {
+        val = (val * 16) + c - 87;
+      } else if (c >= 0x41 && c <= 0x46) {
+        val = (val * 16) + c - 55;
       } else {
         return val * sign;
       }
@@ -156,7 +192,7 @@ export function Q_atof(str: string): number {
   }
 
   // check for character
-  if (str.charAt(pos) === "'") {
+  if (pos < str.length && str.charCodeAt(pos) === 0x27) { // '\''
     return sign * str.charCodeAt(pos + 1);
   }
 
@@ -164,17 +200,16 @@ export function Q_atof(str: string): number {
   let decimal = -1;
   let total = 0;
   while (pos < str.length) {
-    const c = str.charAt(pos);
-    pos++;
-    if (c === ".") {
+    const c = str.charCodeAt(pos++);
+    if (c === 0x2E) { // '.'
       decimal = total;
       continue;
     }
 
-    if (c < "0" || c > "9") {
+    if (c < 0x30 || c > 0x39) {
       break;
     }
-    val = val * 10 + c.charCodeAt(0) - 48;
+    val = val * 10 + c - 48;
     total++;
   }
 
@@ -191,18 +226,24 @@ export function Q_atof(str: string): number {
 
 // Byte order functions
 
+/** Identity helper retained for C-parity little-endian 16-bit conversions. */
 export function LittleShort(l: number): number {
   return l;
 }
+
+/** Identity helper retained for C-parity little-endian 32-bit conversions. */
 export function LittleLong(l: number): number {
   return l;
 }
+
+/** Identity helper retained for C-parity little-endian float conversions. */
 export function LittleFloat(l: number): number {
   return l;
 }
 
 // sizebuf operations
 
+/** Allocates `buf.data` with at least 256 bytes and resets `cursize` to 0. */
 export function SZ_Alloc(buf: SizeBufLike, startsize: number): void {
   if (startsize < 256) {
     startsize = 256;
@@ -212,10 +253,12 @@ export function SZ_Alloc(buf: SizeBufLike, startsize: number): void {
   buf.cursize = 0;
 }
 
+/** Resets `buf.cursize` to 0 (WinQuake `SZ_Free`). */
 export function SZ_Free(buf: SizeBufLike): void {
   buf.cursize = 0;
 }
 
+/** Resets `buf.cursize` to 0 (WinQuake `SZ_Clear`). */
 export function SZ_Clear(buf: SizeBufLike): void {
   buf.cursize = 0;
 }
@@ -225,13 +268,14 @@ const szHooks: { hostError: ((msg: string) => never) | null } = {
   hostError: null,
 };
 
+/** Registers or clears the `Host_Error` callback invoked by `COM_HostError` and `SZ_GetSpace`. */
 export function COM_SetHostError(fn: ((msg: string) => never) | null): void {
   szHooks.hostError = fn;
 }
 
 /**
- * Raises a non-fatal Host_Error via the registered hook, or throws a
- * HostError if host.ts has not been loaded (unit tests).
+ * Raises a non-fatal `Host_Error` via the registered hook, or throws a
+ * `HostError` if `host.ts` has not been loaded (unit tests).
  */
 export function COM_HostError(msg: string): never {
   if (szHooks.hostError !== null) {
@@ -240,6 +284,10 @@ export function COM_HostError(msg: string): never {
   throw new HostError("Host_Error: " + msg);
 }
 
+/**
+ * Reserves `length` bytes at the end of `buf` and returns the starting byte
+ * offset, raising on negative length or overflow without `allowoverflow`.
+ */
 export function SZ_GetSpace(buf: SizeBufLike, length: number): number {
   if (length < 0) {
     Sys_Error("SZ_GetSpace: negative length " + length);
@@ -248,7 +296,7 @@ export function SZ_GetSpace(buf: SizeBufLike, length: number): number {
   const dataLen = buf.data.byteLength;
   const limit = buf.maxsize < dataLen ? buf.maxsize : dataLen;
   if (buf.cursize + length > limit) {
-    if (!buf.allowoverflow) {
+    if (buf.allowoverflow === false) {
       if (szHooks.hostError !== null) {
         szHooks.hostError("SZ_GetSpace: overflow without allowoverflow set");
       }
@@ -270,6 +318,7 @@ export function SZ_GetSpace(buf: SizeBufLike, length: number): number {
   return offset;
 }
 
+/** Appends `length` bytes from `data` (a string, `Uint8Array`, or array-like) to `buf`. */
 export function SZ_Write(
   buf: SizeBufLike,
   data: string | ArrayLike<number>,
@@ -280,6 +329,14 @@ export function SZ_Write(
     for (let i = 0; i < length; i++) {
       buf.data[offset + i] = data.charCodeAt(i);
     }
+  } else if (data instanceof Uint8Array) {
+    if (length === data.byteLength) {
+      buf.data.set(data, offset);
+    } else {
+      for (let i = 0; i < length; i++) {
+        buf.data[offset + i] = data[i];
+      }
+    }
   } else {
     for (let i = 0; i < length; i++) {
       buf.data[offset + i] = data[i];
@@ -287,6 +344,7 @@ export function SZ_Write(
   }
 }
 
+/** Appends a NUL-terminated string to `buf`, overwriting a trailing NUL if present. */
 export function SZ_Print(buf: SizeBufLike, data: string): void {
   const len = data.length + 1;
 
@@ -308,6 +366,7 @@ export function SZ_Print(buf: SizeBufLike, data: string): void {
 
 // Path/string utility functions
 
+/** Returns the filename component of `pathname` after the final `/`. */
 export function COM_SkipPath(pathname: string): string {
   let last = 0;
   for (let i = 0; i < pathname.length; i++) {
@@ -319,26 +378,30 @@ export function COM_SkipPath(pathname: string): string {
   return pathname.substring(last);
 }
 
-export function COM_StripExtension(_in: string): string {
-  const dot = _in.lastIndexOf(".");
-  if (dot === -1) return _in;
-  return _in.substring(0, dot);
+/** Returns `path` with its final `.ext` suffix removed, or `path` unchanged if none. */
+export function COM_StripExtension(path: string): string {
+  const dot = path.lastIndexOf(".");
+  if (dot === -1) return path;
+  return path.substring(0, dot);
 }
 
-export function COM_FileExtension(_in: string): string {
-  const dot = _in.lastIndexOf(".");
+/** Returns the extension after the final `.` in `path`, or `""` if none. */
+export function COM_FileExtension(path: string): string {
+  const dot = path.lastIndexOf(".");
   if (dot === -1) return "";
-  return _in.substring(dot + 1);
+  return path.substring(dot + 1);
 }
 
-export function COM_FileBase(_in: string): string {
-  const slash = _in.lastIndexOf("/");
-  const dot = _in.lastIndexOf(".");
+/** Returns the base filename of `path` without directory prefix or final extension. */
+export function COM_FileBase(path: string): string {
+  const slash = path.lastIndexOf("/");
+  const dot = path.lastIndexOf(".");
   const start = slash >= 0 ? slash + 1 : 0;
-  const end = dot > start ? dot : _in.length;
-  return _in.substring(start, end);
+  const end = dot > start ? dot : path.length;
+  return path.substring(start, end);
 }
 
+/** Appends `extension` to `path` unless the filename component already contains a `.`. */
 export function COM_DefaultExtension(path: string, extension: string): string {
   const slash = path.lastIndexOf("/");
   const dot = path.lastIndexOf(".");
@@ -348,10 +411,13 @@ export function COM_DefaultExtension(path: string, extension: string): string {
 
 // WORD WRAP (2021 rerelease, ported from Ironwail Quake/common.c)
 
-/** Length of the word that starts at text[start] */
+/** Scratch result reused by `advanceLineWrapped` to avoid per-line allocations. */
+const lineWrapStep = { len: 0, next: 0 };
+
+/** Returns the length of the non-whitespace word starting at `text[start]`. */
 export function COM_WordLength(text: string, start: number): number {
   let i = start;
-  while (i < text.length && !q_isspace(text.charCodeAt(i))) {
+  while (i < text.length && q_isspace(text.charCodeAt(i)) === false) {
     i++;
   }
   return i - start;
@@ -366,18 +432,25 @@ function advanceLineWrapped(
   while (i < maxchars && start + i < text.length) {
     const c = text.charCodeAt(start + i);
     if (c === 0x0A) {
-      return { len: i, next: start + i + 1 };
+      lineWrapStep.len = i;
+      lineWrapStep.next = start + i + 1;
+      return lineWrapStep;
     }
 
     if (
-      !q_isspace(c) && (i === 0 || q_isspace(text.charCodeAt(start + i - 1)))
+      q_isspace(c) === false &&
+      (i === 0 || q_isspace(text.charCodeAt(start + i - 1)))
     ) {
       const len = COM_WordLength(text, start + i);
       if (len > maxchars) {
-        return { len: maxchars, next: start + maxchars };
+        lineWrapStep.len = maxchars;
+        lineWrapStep.next = start + maxchars;
+        return lineWrapStep;
       }
       if (i + len > maxchars) {
-        return { len: i, next: start + i };
+        lineWrapStep.len = i;
+        lineWrapStep.next = start + i;
+        return lineWrapStep;
       }
       i += len;
     } else {
@@ -388,12 +461,14 @@ function advanceLineWrapped(
   const next = start + i +
     (start + i < text.length && q_isspace(text.charCodeAt(start + i)) ? 1 : 0);
 
-  return { len: i, next };
+  lineWrapStep.len = i;
+  lineWrapStep.next = next;
+  return lineWrapStep;
 }
 
 /**
- * Advances text by as much as possible until the maxchars limit is hit,
- * avoiding splitting words if possible.
+ * Advances `text` from `start` by as many characters as fit within `maxchars`,
+ * avoiding splitting words when possible.
  */
 export function COM_AdvanceLineWrapped(
   text: string,
@@ -404,8 +479,8 @@ export function COM_AdvanceLineWrapped(
 }
 
 /**
- * Returns src word-wrapped at maxcols, preserving existing linefeeds, cut to
- * dstsize - 1 characters as the C's buffer is.
+ * Returns `src` word-wrapped at `maxcols`, preserving existing linefeeds, cut
+ * to `dstsize - 1` characters as the C buffer is.
  */
 export function COM_WordWrap(
   src: string,
@@ -457,7 +532,6 @@ function scanComToken(
       if (pos >= len) {
         return -1;
       }
-
       if (data.charCodeAt(pos) > 32) break;
       pos++;
     }
@@ -526,23 +600,28 @@ function scanComToken(
 }
 
 /**
- * Cursor-based Quake token parser (common.c COM_Parse rules). Instantiable for
- * isolated parsing without touching ambient `parse_state.com_token` or slicing
- * the input string on every token.
+ * Cursor-based Quake token parser (`common.c` `COM_Parse` rules). Instantiable
+ * for isolated parsing without touching ambient `parse_state.com_token` or
+ * slicing the input string on every token.
  */
 export class ComParser {
+  /** Input string being tokenized. */
   readonly text: string;
+  /** Current character offset into `text`. */
   pos = 0;
-  readonly #state: parse_state_t = { com_token: "" };
+  readonly #state: parse_state_t = createParseState();
 
+  /** Creates a new parser positioned at the start of `text`. */
   constructor(text: string) {
     this.text = text;
   }
 
+  /** Most recently scanned token, or `""` before the first token or at EOF. */
   get token(): string {
     return this.#state.com_token;
   }
 
+  /** Advances to the next token, returning `false` (and clearing `token`) at EOF. */
   next(): boolean {
     const nextPos = scanComToken(this.text, this.pos, this.#state);
     if (nextPos === -1) {
@@ -554,6 +633,10 @@ export class ComParser {
   }
 }
 
+/**
+ * Parses one token out of `data` into `state.com_token` (defaulting to ambient
+ * `parse_state`) and returns the remaining unparsed tail, or `null` at EOF.
+ */
 export function COM_Parse(
   data: string | null | undefined,
   state: parse_state_t = parse_state,

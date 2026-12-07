@@ -7,11 +7,17 @@
 
 import { Sys_Printf } from "./sys.ts";
 
+/** Structural shape of a Quake `sizebuf_t` buffer shared across platform and core. */
 export interface SizeBufLike {
+  /** If false, overflow raises an error instead of clearing the buffer. */
   allowoverflow: boolean;
+  /** Set to true when an overflow occurred with `allowoverflow` enabled. */
   overflowed: boolean;
+  /** Backing byte storage. */
   data: Uint8Array;
+  /** Logical maximum capacity in bytes. */
   maxsize: number;
+  /** Current number of bytes written. */
   cursize: number;
 }
 

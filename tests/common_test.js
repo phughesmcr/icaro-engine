@@ -283,3 +283,233 @@ Deno.test("MSG_ReadCoord and MSG_ReadAngle handle all protocol modes, and MSG_Wr
     msg_state.msg_anglemode = savedAngle;
   }
 });
+
+Deno.test("MSG_WriteString and MSG_ReadString preserve high-bit bytes, 0xFF termination, EOF, and 2047-byte cap", () => {
+  const savedNet = msg_state.net_message;
+  try {
+    // ASCII + empty round-trip
+    const sb = new common.sizebuf_t();
+    common.SZ_Alloc(sb, 4096);
+    msg_state.net_message = sb;
+
+    common.MSG_WriteString(sb, "");
+    common.MSG_WriteString(sb, "hello quake");
+    common.MSG_BeginReading();
+    assertEqual(common.MSG_ReadString(), "", "empty");
+    assertEqual(common.MSG_ReadString(), "hello quake", "ascii");
+    assertEqual(msg_state.msg_badread, false, "no badread");
+
+    // High-bit bytes 0x80..0xFE sign-extend to -128..-2 -> ToUint16 0xFF80..0xFFFE
+    common.SZ_Clear(sb);
+    common.MSG_WriteByte(sb, 0x41); // 'A'
+    common.MSG_WriteByte(sb, 0x80);
+    common.MSG_WriteByte(sb, 0xFE);
+    common.MSG_WriteByte(sb, 0x00);
+    common.MSG_BeginReading();
+    const highBit = common.MSG_ReadString();
+    assertEqual(highBit.length, 3, "high-bit length");
+    assertEqual(highBit.charCodeAt(0), 0x41, "ascii char");
+    assertEqual(highBit.charCodeAt(1), 0xFF80, "0x80 -> 0xFF80");
+    assertEqual(highBit.charCodeAt(2), 0xFFFE, "0xFE -> 0xFFFE");
+    assertEqual(msg_state.msg_badread, false, "no badread on NUL");
+
+    // 0xFF terminates without setting msg_badread (WinQuake signed char -1)
+    common.SZ_Clear(sb);
+    common.MSG_WriteByte(sb, 0x61); // 'a'
+    common.MSG_WriteByte(sb, 0x62); // 'b'
+    common.MSG_WriteByte(sb, 0xFF);
+    common.MSG_WriteByte(sb, 0x63); // 'c'
+    common.MSG_BeginReading();
+    assertEqual(common.MSG_ReadString(), "ab", "0xFF stops string");
+    assertEqual(msg_state.msg_badread, false, "0xFF does not set badread");
+    assertEqual(msg_state.msg_readcount, 3, "0xFF consumed");
+    assertEqual(common.MSG_ReadByte(), 0x63, "next byte intact");
+
+    // EOF terminates and sets msg_badread
+    common.SZ_Clear(sb);
+    common.MSG_WriteByte(sb, 0x78); // 'x'
+    common.MSG_WriteByte(sb, 0x79); // 'y'
+    common.MSG_BeginReading();
+    assertEqual(common.MSG_ReadString(), "xy", "EOF returns prefix");
+    assertEqual(msg_state.msg_badread, true, "EOF sets badread");
+
+    // 2047-byte cap (also exercises multi-chunk decoding > 512)
+    common.SZ_Clear(sb);
+    for (let i = 0; i < 2050; i++) {
+      common.MSG_WriteByte(sb, 0x41 + (i % 26));
+    }
+    common.MSG_WriteByte(sb, 0);
+    common.MSG_BeginReading();
+    const capped = common.MSG_ReadString();
+    assertEqual(capped.length, 2047, "capped at 2047");
+    assertEqual(capped.charCodeAt(0), 0x41, "first char");
+    assertEqual(capped.charCodeAt(2046), 0x41 + (2046 % 26), "last char");
+    assertEqual(msg_state.msg_readcount, 2047, "stopped at 2047");
+    assertEqual(msg_state.msg_badread, false, "cap does not set badread");
+
+    // Float write/read round-trip using Uint8Array view scratch buffers
+    common.SZ_Clear(sb);
+    common.MSG_WriteFloat(sb, 0);
+    common.MSG_WriteFloat(sb, -42.5);
+    common.MSG_WriteFloat(sb, 1234.25);
+    common.MSG_BeginReading();
+    assertEqual(common.MSG_ReadFloat(), 0, "float 0");
+    assertEqual(common.MSG_ReadFloat(), -42.5, "float -42.5");
+    assertEqual(common.MSG_ReadFloat(), 1234.25, "float 1234.25");
+    assertEqual(common.MSG_ReadFloat(), -1, "float EOF");
+    assertEqual(msg_state.msg_badread, true, "float EOF sets badread");
+  } finally {
+    msg_state.net_message = savedNet;
+  }
+});
+
+Deno.test("Q_atoi and Q_atof handle negative, hex, char literals, whitespace, and invalid input", () => {
+  assertEqual(common.Q_atoi(""), 0, "atoi empty");
+  assertEqual(common.Q_atoi("   \t\n"), 0, "atoi whitespace only");
+  assertEqual(common.Q_atoi("abc"), 0, "atoi non-numeric");
+  assertEqual(common.Q_atoi("-"), 0, "atoi bare minus");
+  assertEqual(common.Q_atoi("42"), 42, "atoi decimal");
+  assertEqual(common.Q_atoi(" \t-123xyz"), -123, "atoi negative trailing junk");
+  assertEqual(common.Q_atoi("0x1aF"), 0x1af, "atoi lowercase 0x");
+  assertEqual(common.Q_atoi("-0X10"), -16, "atoi negative 0X");
+  assertEqual(common.Q_atoi("0x"), 0, "atoi bare 0x");
+  assertEqual(common.Q_atoi("0x1g"), 1, "atoi hex stops on invalid char");
+  assertEqual(common.Q_atoi("'A'"), 65, "atoi char literal");
+  assertEqual(common.Q_atoi("-'a'"), -97, "atoi negative char literal");
+  assertEqual(Number.isNaN(common.Q_atoi("'")), true, "atoi lone quote");
+
+  assertEqual(common.Q_atof(""), 0, "atof empty");
+  assertEqual(common.Q_atof("   "), 0, "atof whitespace only");
+  assertEqual(common.Q_atof("xyz"), 0, "atof non-numeric");
+  assertEqual(common.Q_atof("0.25"), 0.25, "atof decimal");
+  assertEqual(common.Q_atof("  -3.5abc"), -3.5, "atof negative trailing junk");
+  assertEqual(common.Q_atof(".5"), 0.5, "atof leading dot");
+  assertEqual(common.Q_atof("12."), 12, "atof trailing dot");
+  assertEqual(common.Q_atof("0x20"), 32, "atof hex");
+  assertEqual(common.Q_atof("-0X1F"), -31, "atof negative 0X");
+  assertEqual(common.Q_atof("'Z'"), 90, "atof char literal");
+  assertEqual(common.Q_atof("-'0'"), -48, "atof negative char literal");
+});
+
+Deno.test("SZ_Write handles Uint8Array full and partial, number arrays, strings, and overflow", () => {
+  const buf = new common.sizebuf_t();
+  common.SZ_Alloc(buf, 256);
+
+  const full = new Uint8Array([10, 20, 30, 40]);
+  common.SZ_Write(buf, full, full.byteLength);
+  assertEqual(buf.cursize, 4, "full Uint8Array cursize");
+  assertEqual(
+    Array.from(buf.data.subarray(0, 4)).join(","),
+    "10,20,30,40",
+    "full bytes",
+  );
+
+  const partial = new Uint8Array([50, 60, 70, 80]);
+  common.SZ_Write(buf, partial, 2);
+  assertEqual(buf.cursize, 6, "partial Uint8Array cursize");
+  assertEqual(
+    Array.from(buf.data.subarray(4, 6)).join(","),
+    "50,60",
+    "partial bytes",
+  );
+
+  common.SZ_Write(buf, [90, 100], 2);
+  assertEqual(buf.cursize, 8, "number[] cursize");
+  assertEqual(
+    Array.from(buf.data.subarray(6, 8)).join(","),
+    "90,100",
+    "number[] bytes",
+  );
+
+  common.SZ_Write(buf, "AB", 2);
+  assertEqual(buf.cursize, 10, "string cursize");
+  assertEqual(
+    Array.from(buf.data.subarray(8, 10)).join(","),
+    "65,66",
+    "string bytes",
+  );
+
+  // Overflow with allowoverflow clears and writes the new payload
+  const small = {
+    allowoverflow: true,
+    overflowed: false,
+    data: new Uint8Array(4),
+    maxsize: 4,
+    cursize: 3,
+  };
+  output(() => common.SZ_Write(small, new Uint8Array([1, 2]), 2));
+  assertEqual(small.overflowed, true, "overflowed");
+  assertEqual(small.cursize, 2, "reset + wrote 2");
+  assertEqual(
+    Array.from(small.data.subarray(0, 2)).join(","),
+    "1,2",
+    "bytes after overflow",
+  );
+});
+
+Deno.test("COM_AdvanceLineWrapped and COM_WordWrap wrap lines without scratch aliasing", () => {
+  assertEqual(
+    common.COM_AdvanceLineWrapped("hello world", 0, 8),
+    6,
+    "wraps before world",
+  );
+  assertEqual(
+    common.COM_AdvanceLineWrapped("hello\nworld", 0, 20),
+    5,
+    "stops at newline",
+  );
+  assertEqual(
+    common.COM_AdvanceLineWrapped("superlongword", 0, 5),
+    5,
+    "splits overlong word",
+  );
+  assertEqual(
+    common.COM_WordWrap("alpha beta gamma\ndelta epsilon", 64, 10),
+    "alpha beta\ngamma\ndelta \nepsilon",
+    "multi-line wrap",
+  );
+  assertEqual(
+    common.COM_WordWrap("abcdef", 4, 0),
+    "abc",
+    "maxcols <= 0 truncates to dstsize - 1",
+  );
+  assertEqual(
+    common.COM_WordWrap("abcdef", 0, 10),
+    "",
+    "dstsize <= 0 returns empty",
+  );
+});
+
+Deno.test("state factories create fresh isolated state objects", () => {
+  const p1 = common.createParseState();
+  const p2 = common.createParseState();
+  p1.com_token = "first";
+  assertEqual(p2.com_token, "", "parse states isolated");
+
+  const a1 = common.createComArgsState();
+  const a2 = common.createComArgsState();
+  a1.com_argc = 3;
+  a1.mission_pack = true;
+  assertEqual(a2.com_argc, 0, "com_args_state com_argc default");
+  assertEqual(a2.mission_pack, false, "com_args_state mission_pack default");
+  assertEqual(
+    a2.static_registered,
+    1,
+    "com_args_state static_registered default",
+  );
+
+  const customBuf = new common.sizebuf_t();
+  common.SZ_Alloc(customBuf, 256);
+  const m1 = common.createMsgState(customBuf);
+  const m2 = common.createMsgState();
+  assertEqual(m1.net_message, customBuf, "createMsgState binds custom buffer");
+  assertEqual(m1.msg_readcount, 0, "msg_readcount default");
+  assertEqual(m1.msg_badread, false, "msg_badread default");
+  assertEqual(m1.msg_coordmode, common.MSG_COORD_INT32_8, "default coordmode");
+  assertEqual(m1.msg_anglemode, common.MSG_ANGLE_8, "default anglemode");
+  assertEqual(
+    m2.net_message === customBuf,
+    false,
+    "default msg state uses default net_message",
+  );
+});

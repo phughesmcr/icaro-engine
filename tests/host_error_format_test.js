@@ -15,7 +15,9 @@ const { Host_EndGame, Host_Error, Host_Frame, host_maxfps } = await import(
 const { HostEndGame, HostError } = await import("../src/core/host_error.ts");
 const { Cbuf_AddText, Cbuf_Init, Cmd_AddCommand, Cmd_RemoveCommand } =
   await import("../src/core/console/cmd.ts");
-const { Sys_Error, Sys_IsFatalError } = await import("../src/platform/sys.ts");
+const { Sys_Error, Sys_IsFatalError, SysError } = await import(
+  "../src/platform/sys.ts"
+);
 await import("../src/platform/browser/sys_browser.ts");
 const { cls } = await import("../src/core/client/client.ts");
 const net = await import("../src/core/net/net.ts");
@@ -249,8 +251,19 @@ Deno.test("Sys_Error formats its arguments, and only then", () => {
     ]
   ) {
     const { error, printed } = capture(() => Sys_Error(...args));
+    assertEqual(error instanceof SysError, true, "instanceof SysError");
+    assertEqual(error instanceof Error, true, "instanceof Error");
+    assertEqual(error.name, "Error", "name stays Error");
+    assertEqual(error.sysError, true, "sysError flag");
     assertEqual(error.message, expected, "thrown");
     assertEqual(printed, "Sys_Error: " + expected, "printed");
     assertEqual(Sys_IsFatalError(error), true, "fatal");
   }
+  assertEqual(
+    Sys_IsFatalError(new SysError("direct")),
+    true,
+    "direct SysError",
+  );
+  assertEqual(Sys_IsFatalError({ sysError: true }), true, "legacy marker");
+  assertEqual(Sys_IsFatalError(new Error("plain")), false, "plain Error");
 });
