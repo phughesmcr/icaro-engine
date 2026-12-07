@@ -136,6 +136,17 @@ module, those in `headless_client_test.js`, `trust_flags_test.js` and
 `url_config_test.js` now ask for it, and `agent_attack_test.js` gets it from
 LibreQuake.
 
+10.9a is done (#706): what the agent knows of a game (weapons, items, keys, model
+kinds and the combat part of the RL view) is `ClientGame.agent` (`AgentGame`,
+`src/core/agent_game.ts`), and the menu's name and rows come through
+`GameClient.menuState`. Quake's is `src/games/quake/agent_game.ts` and Icaro's is
+`src/games/icaro/agent_game.ts`. `src/games/quake/agent/` imports nothing else from
+`src/games/`, so 10.9b can move it by changing only paths. On LibreQuake,
+`window.icaro` and the MCP tools answer as before. With Icaro's module they leave
+out weapons, ammo, armour and keys, and the RL status is health and the shared
+pose, so its spec is smaller. The MCP server's own text is one for both modules,
+because it is sent before the paks choose one.
+
 ## Target, 2026-12
 
 Layers, with imports pointing downward only:
