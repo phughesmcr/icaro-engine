@@ -145,7 +145,10 @@ export function Agent_Player(truth = true): AgentPlayer | null {
   const ed = truth === true && sv.active === true ?
     Agent_Edict(cl.viewentity) :
     null;
-  const player: AgentPlayer = {
+  // impulse and held are filled after the combat fields, so a kept JSON
+  // observation lists them last, as it always has. The assertion is the
+  // incomplete object; the return is complete.
+  const player = {
     x: me.origin[0],
     y: me.origin[1],
     z: me.origin[2],
@@ -158,7 +161,7 @@ export function Agent_Player(truth = true): AgentPlayer | null {
     water: cl.inwater,
     dead: st[STAT_HEALTH] <= 0,
     hp: st[STAT_HEALTH],
-  };
+  } as AgentPlayer;
   const combat = game_client_state.agent.combat();
   if (combat !== null) {
     player.armor = combat.armor;

@@ -280,10 +280,13 @@ export function Agent_RLSpec(opts: AgentRLOpts = {}) {
 }
 function Agent_RLAction() {
   const weapon = game_client_state.agent.rlWeaponValues;
+  const values: (readonly (string | number)[])[] = [];
+  for (let i = 0; i < RL_ACTION.length; i++) values.push(RL_ACTION[i][1]);
+  values.push(weapon);
   return {
     names: RL_ACTION.map((a) => a[0]).concat("weapon"),
     nvec: RL_ACTION.map((a) => a[1].length).concat(weapon.length),
-    values: RL_ACTION.map((a) => a[1]).concat([weapon]),
+    values,
     noop: [0, 0, RL_TURN.indexOf(0), RL_LOOK.indexOf(0), 0, 0, 0, 0],
   };
 }
