@@ -83,7 +83,7 @@ andrei-drexler/ironwail, compared with src/ Origin headers. December 2026.
 | `src/core/client/` | cl_*, view, chase, gl_screen, console draw path, sound, QW pmove and cl_pred. |
 | `src/core/progs/` | Interpreter, edicts, progs.dat, shared builtins, sv_qcvm and cl_qcvm. |
 | `src/core/console/` | console, cmd, cvar (`ConsoleSystem`, `CommandSystem`, `CvarRegistry`, `ConsoleHost`, `cbuf`, `cmd_args`, `con_buffer`, `con_tab`, `con_draw`, `sprintf`). |
-| `src/core/common/` | `SizeBuf` (`sizebuf.ts`), `MsgReader`/`MsgWriter` (`msg_io.ts`), `CommandArgs` (`com_args_host.ts`), `ComParser`/`COM_Parse` (`parse.ts`), `LocalizationStore` (`loc_store.ts`), `link.ts`, `path.ts`, `wordwrap.ts`, `con_print.ts`. |
+| `src/core/common/` | `SizeBuf` (`sizebuf.ts`), `MsgReader`/`MsgWriter` (`msg_io.ts`), `CommandArgs` (`com_args_host.ts`), `ComParser`/`COM_Parse` (`parse.ts`), `LocalizationStore` (`loc_store.ts`, `unicode_translit.ts`), `link.ts`, `path.ts`, `wordwrap.ts`, `con_print.ts`. |
 | `src/core/pak/` | `PakFileSystem` (`pak_fs.ts`), binary `.pak` format/validation/CRC/Latin-1 (`pak_format.ts`), lazy disk/HTTP-Range/Blob readers (`pak_readers.ts`). |
 | `src/core/keys/` | `KeySystem` (`key_system.ts`), keybinding table (`key_bindings.ts`), console/chat editor & history (`key_editor.ts`). |
 | `src/core/` | host, host_cmd, pak/common/sz/msg/com_args/loc/keys facades, key_state, key_tables, mathlib, crc, zone, net. |
@@ -451,7 +451,7 @@ symbol.
 | Split | cmd.c | Cbuf_AddText, Cbuf_Execute, tokenized args, and Cmd_AddCommand. | src/core/console/cmd.ts, cmd_system.ts, cbuf.ts, cmd_args.ts, cmd_state.ts | WinQuake; QuakeSpasm; Ironwail |
 | Split | cvar.c | Cvar_RegisterVariable, Cvar_Set, Cvar_Command, and cvar console commands. | src/core/console/cvar.ts, cvar_registry.ts, cvar_cmds.ts, cvar_state.ts | WinQuake; QuakeSpasm; Ironwail; Quakespasm-Spiked |
 | Ported | mathlib.c | AngleVectors, BoxOnPlaneSide, and anglemod. | src/core/mathlib.ts | WinQuake |
-| Split | common.c (LOC_*) | Localization strings (`LocalizationStore` + thin `LOC_*` facade, `UTF8_ToQuake`). | src/core/common/loc_store.ts, src/core/loc.ts | Ironwail |
+| Split | common.c (LOC_*) | Localization strings (`LocalizationStore` + thin `LOC_*` facade, `UTF8_ToQuake`). | src/core/common/loc_store.ts, src/core/common/unicode_translit.ts, src/core/loc.ts | Ironwail |
 | Ported | default.cfg | Stock default configuration. | src/games/quake/default_cfg.ts | WinQuake |
 
 ### Replaced, still accounted for
