@@ -8,7 +8,7 @@ a snapshot, so check engine claims against the code.
 
 ## Status
 
-Phase 1 is built: `src/games/quake/agent/agent.ts`, which re-exports the agent
+Phase 1 is built: `src/core/agent/agent.ts`, which re-exports the agent
 modules beside it (in `agent/` since #675): `Agent_Step` is in
 `agent_observe.ts`, menu and movement commands in `agent_nav.ts`, the `rl` tier
 in `agent_rl.ts` and screenshots in `agent_screen.ts`. It is exposed as
@@ -133,7 +133,7 @@ Parts of phases 2 and 3 are built too (status checked against the code at `dev`
   both opt-in. `tests/determinism_test.js` checks them (#190).
 - `turn_to( id | { yaw }, { ents, map } )` and
   `attack( id, { max_tics, stop_on_enemy, ents, map } )`: in
-  `src/games/quake/agent/agent_nav.ts` (`Agent_TurnTo`, `Agent_Attack`, and the MCP
+  `src/core/agent/agent_nav.ts` (`Agent_TurnTo`, `Agent_Attack`, and the MCP
   `turn_to` and `attack` tools). Look changes in this API are immediate, so
   `turn_to` sets the view at once (yaw and pitch at the entity's centre) and
   doesn't advance the game. `attack` (lockstep only) aims at the target's centre
@@ -147,14 +147,14 @@ Parts of phases 2 and 3 are built too (status checked against the code at `dev`
   first, so a killing shot reads `killed`. It aims for the agent, so it is aim
   assistance; the benchmark profile that would turn it off isn't built.
   `tests/agent_attack_test.js` covers both on LibreQuake's lq_e1m2.
-- Navigation: `src/games/quake/agent/nav.ts` builds a walk graph from the BSP and
+- Navigation: `src/core/agent/nav.ts` builds a walk graph from the BSP and
   answers A* path queries; `tools/agent/nav_build.js` builds graphs offline
   (#194). `agent_nav_graph.ts` marks the graph stale on each level event
   while an agent is attached and builds it the first time a query needs it
   (`Agent_NavGraph()`, `goto`, `map`), with the server's skill and deathmatch
   filters as of the level event.
 - `goto( id | [x, y, z], { max_tics, stop_on_damage, stop_on_enemy, ents, map } )`:
-  in `src/games/quake/agent/agent_nav.ts` (`icaro.goto`, and the MCP `goto` tool),
+  in `src/core/agent/agent_nav.ts` (`icaro.goto`, and the MCP `goto` tool),
   lockstep only. It follows the graph's path one tic at a time: yaw toward the
   next waypoint, `forward` held, jump tapped on jump links, swim up on swim
   links, standing still while a plat rises. The first line of the result is one
@@ -184,7 +184,7 @@ Parts of phases 2 and 3 are built too (status checked against the code at `dev`
   is "opened by a trigger elsewhere" (its trigger isn't in the graph's
   activators).
 - The `rl` tier (#243), the "RL TIER" section of
-  `src/games/quake/agent/agent_rl.ts`:
+  `src/core/agent/agent_rl.ts`:
   `icaro.rl_spec( opts )`, `rl_observe( opts )` and
   `rl_step( action, tics = 4, opts )`, and the MCP `rl_spec` and `rl_step`
   tools. It is numeric, not the design's render targets:
