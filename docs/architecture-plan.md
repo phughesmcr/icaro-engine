@@ -51,8 +51,8 @@ desktop app's tests are in `server/tests/`, `tools/tests/` and `desktop/tests/`
 
 Inside `src/`, `core/` has folders for `model/`, `net/` and `progs/` beside
 `client/` and `server/`; drawing, fog and sound, which the dedicated server never
-loads, are in `core/client/`, and the agent code is in `games/quake/agent/`
-(#675). The LibreQuake release that `gamedata/fetch_data.js` reads is in
+loads, are in `core/client/` (#675), and the agent code is in `core/agent/`
+(#708). The LibreQuake release that `gamedata/fetch_data.js` reads is in
 `platform/`, so the script loads no browser module (#676). The storage, user
 data, hidden-tab and URL-config ports each have a file in `platform/` (#677).
 
@@ -78,7 +78,7 @@ halves) and `src/app/client_games.ts` (client halves), each with Quake's as its
 only row until 10.7. `engine_start.ts`, `server/game_server.ts` and
 `headless_init` take the game from them (the default one until 10.8), and
 `engine_start.ts` reaches the menus only through `GameClient` (`menuState`,
-`loadPics`). It still imports the agent, until 10.9b.
+`loadPics`). It imports the agent too, from `core/` since 10.9b.
 `tests/stub_client_game_test.js` boots a headless client with a stub game and
 runs a map with nothing from `src/games/` loaded.
 
@@ -140,12 +140,15 @@ LibreQuake.
 kinds and the combat part of the RL view) is `ClientGame.agent` (`AgentGame`,
 `src/core/agent_game.ts`), and the menu's name and rows come through
 `GameClient.menuState`. Quake's is `src/games/quake/agent_game.ts` and Icaro's is
-`src/games/icaro/agent_game.ts`. `src/games/quake/agent/` imports nothing else from
-`src/games/`, so 10.9b can move it by changing only paths. On LibreQuake,
+`src/games/icaro/agent_game.ts`. The agent imports nothing from `src/games/`, so
+10.9b could move it by changing only paths. On LibreQuake,
 `window.icaro` and the MCP tools answer as before. With Icaro's module they leave
 out weapons, ammo, armour and keys, and the RL status is health and the shared
 pose, so its spec is smaller. The MCP server's own text is one for both modules,
 because it is sent before the paks choose one.
+
+10.9b is done (#708): the agent is in `src/core/agent/`. The dedicated server
+doesn't load it, and `server/tests/dedicated_server_graph_test.js` checks that.
 
 ## Target, 2026-12
 
