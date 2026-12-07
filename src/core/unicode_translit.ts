@@ -1,11 +1,16 @@
-// Origin: Ironwail Quake/unicode_translit.h
-//
-// Single-character and two-character transliterations of Unicode code points
-// to ASCII (based on Unidecode), used by UTF8_ToQuake in common.ts. Ironwail
-// generates the header with a Python script over the Basic Latin, Latin-1
-// Supplement, Latin Extended-A and -B, Cyrillic, Cyrillic Supplementary and
-// General Punctuation blocks; this is the same table as [ code, remap ] pairs.
+/**
+ * Single-character and two-character transliterations of Unicode code points
+ * to ASCII (based on Unidecode), used by `UTF8_ToQuake` in `loc.ts`. Ironwail
+ * generates the header with a Python script over the Basic Latin, Latin-1
+ * Supplement, Latin Extended-A and -B, Cyrillic, Cyrillic Supplementary, and
+ * General Punctuation blocks; this is the same table as `[code, remap]` pairs.
+ *
+ * Origin: Ironwail Quake/unicode_translit.h
+ *
+ * @module
+ */
 
+/** Unicode code point to 1- or 2-character ASCII transliteration pairs. */
 export const unicode_translit_src: readonly (readonly [number, string])[] = [
   [0x00A0, " "], // NO-BREAK SPACE
   [0x00A1, "!"], // INVERTED EXCLAMATION MARK

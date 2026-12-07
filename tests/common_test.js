@@ -2,9 +2,17 @@
 // MSG_WriteCoord.
 import { assertEqual, assertThrows } from "./support/assert.js";
 import { FZ_BoundReads } from "./support/fuzz.js";
+import { net_message } from "../src/platform/net_framing.ts";
 import { parse_state } from "../src/core/parse_state.ts";
 import { msg_state } from "../src/core/msg_state.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
+import { scanComToken } from "../src/core/common/parse.ts";
+import {
+  CRC_Block,
+  CRC_Init,
+  CRC_ProcessByte,
+  CRC_Value,
+} from "../src/core/crc.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
@@ -512,7 +520,17 @@ Deno.test("state factories create fresh isolated state objects", () => {
   assertEqual(
     m2.net_message === customBuf,
     false,
-    "default msg state uses default net_message",
+    "default msg state does not reuse customBuf",
+  );
+  assertEqual(
+    m2.net_message !== net_message,
+    true,
+    "createMsgState() does not alias global net_message",
+  );
+  assertEqual(
+    new common.MsgReader().state.net_message !== net_message,
+    true,
+    "new MsgReader() does not alias global net_message",
   );
 });
 
@@ -575,7 +593,7 @@ Deno.test("scanComToken, ComParser, and COM_Parse handle whitespace, comments, q
   const scanned = [];
   let pos = 0;
   while (true) {
-    const scan = common.scanComToken(input, pos);
+    const scan = scanComToken(input, pos);
     if (scan.nextPos === -1) {
       assertEqual(scan.token, "", "scanComToken clears token at EOF");
       break;
@@ -626,10 +644,48 @@ Deno.test("scanComToken, ComParser, and COM_Parse handle whitespace, comments, q
   assertEqual(comParsed.join("|"), expected.join("|"), "COM_Parse tokens");
 
   // Empty quotes followed by EOF
-  const emptyQuote = common.scanComToken('""', 0);
+  const emptyQuote = scanComToken('""', 0);
   assertEqual(emptyQuote.token, "", "empty quotes token");
   assertEqual(emptyQuote.nextPos, 2, "empty quotes nextPos");
-  assertEqual(common.scanComToken('""', 2).nextPos, -1, "EOF after quotes");
+  assertEqual(scanComToken('""', 2).nextPos, -1, "EOF after quotes");
+});
+
+Deno.test("scanComToken writes into caller-owned scratch and interleaved ComParser instances stay isolated", () => {
+  const defaultScan = scanComToken("global_tok", 0);
+  const customA = { token: "", nextPos: -1 };
+  const customB = { token: "", nextPos: -1 };
+
+  const resA = scanComToken('alpha "beta gamma"', 0, customA);
+  const resB = scanComToken("one two", 0, customB);
+  assertEqual(resA === customA, true, "returns caller scratch A");
+  assertEqual(resB === customB, true, "returns caller scratch B");
+  assertEqual(customA.token, "alpha", "customA token");
+  assertEqual(customB.token, "one", "customB token");
+  assertEqual(
+    defaultScan.token,
+    "global_tok",
+    "module scratch untouched when caller provides out",
+  );
+
+  // Advance customA without disturbing customB
+  scanComToken('alpha "beta gamma"', customA.nextPos, customA);
+  assertEqual(customA.token, "beta gamma", "customA second token");
+  assertEqual(customB.token, "one", "customB still intact");
+
+  // Interleaved ComParser stepping does not clobber either parser
+  const p1 = new common.ComParser('a {b} "c d"');
+  const p2 = new common.ComParser("x y z");
+  const out1 = [];
+  const out2 = [];
+  while (true) {
+    const ok1 = p1.next();
+    const ok2 = p2.next();
+    if (ok1) out1.push(p1.token);
+    if (ok2) out2.push(p2.token);
+    if (!ok1 && !ok2) break;
+  }
+  assertEqual(out1.join("|"), "a|{|b|}|c d", "interleaved p1 tokens");
+  assertEqual(out2.join("|"), "x|y|z", "interleaved p2 tokens");
 });
 
 Deno.test("MSG_ReadString handles 512-byte chunk boundaries and high-bit bytes across chunks", () => {
@@ -979,5 +1035,55 @@ Deno.test("CommandArgs instances parse independent argv arrays without touching 
     com_args_state.content,
     savedContent,
     "global content untouched",
+  );
+});
+
+Deno.test("CRC_Block matches CRC_Init + CRC_ProcessByte + CRC_Value across full and sliced ranges", () => {
+  function byteByByte(data, start, end) {
+    let crc = CRC_Init();
+    for (let i = start; i < end; i++) {
+      crc = CRC_ProcessByte(crc, data[i]);
+    }
+    return CRC_Value(crc);
+  }
+
+  const empty = new Uint8Array(0);
+  assertEqual(
+    CRC_Block(empty),
+    byteByByte(empty, 0, 0),
+    "empty buffer matches CRC_Value(CRC_Init())",
+  );
+
+  const single = new Uint8Array([0x5a]);
+  assertEqual(
+    CRC_Block(single),
+    byteByByte(single, 0, 1),
+    "single byte",
+  );
+
+  const payload = new Uint8Array(256);
+  for (let i = 0; i < payload.length; i++) payload[i] = (i * 37 + 13) & 0xff;
+  assertEqual(
+    CRC_Block(payload),
+    byteByByte(payload, 0, payload.length),
+    "full 256-byte buffer",
+  );
+
+  assertEqual(
+    CRC_Block(payload, 17, 113),
+    byteByByte(payload, 17, 113),
+    "subrange [17, 113)",
+  );
+
+  assertEqual(
+    CRC_Block(payload, 50, 50),
+    byteByByte(payload, 50, 50),
+    "empty subrange [50, 50)",
+  );
+
+  assertEqual(
+    CRC_Block(payload, -5, 999),
+    byteByByte(payload, 0, payload.length),
+    "out-of-bounds start/end clamped to buffer bounds",
   );
 });

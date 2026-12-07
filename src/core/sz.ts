@@ -32,13 +32,11 @@ export {
 export {
   COM_Parse,
   ComParser,
-  type ComTokenScan,
   type parse_state_t,
   Q_atof,
   Q_atoi,
   q_isspace,
   Q_SkipSpace,
-  scanComToken,
 } from "./common/parse.ts";
 
 export {

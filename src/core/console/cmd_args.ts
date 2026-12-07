@@ -8,7 +8,7 @@
  */
 
 import { Con_Printf } from "../common/con_print.ts";
-import { scanComToken } from "../common/parse.ts";
+import { type ComTokenScan, scanComToken } from "../common/parse.ts";
 
 const MAX_ARGS = 80;
 
@@ -20,6 +20,7 @@ const MAX_ARGS = 80;
 export class CommandLine {
   readonly #tokens: string[] = [];
   #args: string | null = null;
+  readonly #scan: ComTokenScan = { token: "", nextPos: -1 };
   readonly #printf: (fmt: string, ...args: unknown[]) => void;
 
   /** Creates a command-line tokenizer using `printf` for diagnostics (defaults to `Con_Printf`). */
@@ -94,7 +95,7 @@ export class CommandLine {
       }
 
       // Scan one token using COM_Parse's exact grammar (no substring slices)
-      const scan = scanComToken(text, pos);
+      const scan = scanComToken(text, pos, this.#scan);
       if (scan.nextPos === -1) return;
       pos = scan.nextPos;
 

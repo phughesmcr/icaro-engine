@@ -1,6 +1,6 @@
 /**
  * Thin C-API facade for wire-format message serialization and deserialization
- * (`MSG_Write*`, `MSG_Read*`), delegating reads to `defaultMsgReader`
+ * (`MSG_Write*`, `MSG_Read*`), owning `defaultMsgReader` over `msg_state`
  * (`src/core/common/msg_io.ts`) and registering write hooks on the host-hidden
  * platform port.
  *
@@ -22,9 +22,9 @@ import {
   MSG_COORD_INT32_16,
   MSG_COORD_INT32_8,
   type msg_coordmode_t,
+  msg_state,
 } from "./msg_state.ts";
 import {
-  defaultMsgReader,
   MSG_WriteAngle,
   MSG_WriteAngle16,
   MSG_WriteByte,
@@ -42,7 +42,6 @@ import {
 } from "./common/msg_io.ts";
 
 export {
-  defaultMsgReader,
   MSG_ANGLE_16,
   MSG_ANGLE_8,
   MSG_ANGLE_FLOAT,
@@ -69,6 +68,12 @@ export {
   type MsgWriterOptions,
   type SizeBufLike,
 };
+
+/**
+ * Single default `MsgReader` instance backing the C-named `MSG_BeginReading`
+ * and `MSG_Read*` facades, bound directly to `msg_state`.
+ */
+export const defaultMsgReader: MsgReader = new MsgReader(msg_state);
 
 /** Resets `msg_readcount` and clears `msg_badread` before reading a message. */
 export function MSG_BeginReading(): void {

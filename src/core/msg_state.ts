@@ -61,9 +61,18 @@ export interface msg_state_t {
   msg_anglemode: msg_anglemode_t;
 }
 
-/** Creates a fresh `msg_state_t` initialised for reading from `netMessage`. */
+/**
+ * Creates a fresh `msg_state_t` initialised for reading from `netMessage`
+ * (defaults to a fresh empty `SizeBufLike`).
+ */
 export function createMsgState(
-  netMessage: SizeBufLike = net_message,
+  netMessage: SizeBufLike = {
+    allowoverflow: false,
+    overflowed: false,
+    data: new Uint8Array(0),
+    maxsize: 0,
+    cursize: 0,
+  },
 ): msg_state_t {
   return {
     msg_readcount: 0,
@@ -75,4 +84,4 @@ export function createMsgState(
 }
 
 /** The message-reading state (WinQuake `common.c` globals). */
-export const msg_state: msg_state_t = createMsgState();
+export const msg_state: msg_state_t = createMsgState(net_message);
