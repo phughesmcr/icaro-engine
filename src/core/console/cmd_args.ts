@@ -1,20 +1,171 @@
 // Origin: WinQuake/cmd.c
 // the parts of the command module that cvar.c
 // calls: the tokenized command line (Cmd_TokenizeString, Cmd_Argc, Cmd_Argv,
-// Cmd_Args), Cmd_Exists and the web-only Cmd_FromServer. Split out of cmd.ts,
-// which re-exports them, so cvar.ts can call them without importing cmd.ts
-// (cmd.ts imports cvar.ts for Cvar_Init, Cvar_Command and the cvar lookups).
+// Cmd_Args, Cmd_CheckParm), Cmd_Exists and the web-only Cmd_FromServer. Split
+// out of cmd.ts, which re-exports them, so cvar.ts can call them without
+// importing cmd.ts (cmd.ts imports cvar.ts for Cvar_Init, Cvar_Command and the
+// cvar lookups).
 
-import { COM_Parse } from "../sz.ts";
+import { Con_Printf } from "../com_args.ts";
 import { cmd_state } from "./cmd_state.ts";
-import type { parse_state_t } from "../parse_state.ts";
 
 const MAX_ARGS = 80;
 
-let cmd_argc = 0;
-const cmd_argv: string[] = new Array(MAX_ARGS).fill("");
-let cmd_args: string | null = null;
-const _tokenizeState: parse_state_t = { com_token: "" };
+/**
+ * Tokenized Quake command line (WinQuake cmd.c cmd_argc/cmd_argv/cmd_args).
+ * Uses a zero-slice index scanner matching COM_Parse's exact grammar.
+ * Instantiable for isolated testing; `cmd_args.ts` owns the default instance.
+ */
+export class CommandLine {
+  #argc = 0;
+  readonly #argv: string[] = new Array(MAX_ARGS).fill("");
+  #args: string | null = null;
+
+  get argc(): number {
+    return this.#argc;
+  }
+
+  argv(arg: number): string {
+    if (arg < 0 || arg >= this.#argc) {
+      return "";
+    }
+    return this.#argv[arg];
+  }
+
+  get args(): string | null {
+    return this.#args;
+  }
+
+  /**
+   * Returns the position (1 to argc-1) in the command's argument list
+   * where the given parameter appears, or 0 if not present.
+   */
+  checkParm(parm: string | null): number {
+    if (parm === null || parm === undefined) {
+      Con_Printf("Cmd_CheckParm: NULL\n");
+      return 0;
+    }
+
+    const needle = parm.toLowerCase();
+    for (let i = 1; i < this.#argc; i++) {
+      if (this.#argv[i].toLowerCase() === needle) {
+        return i;
+      }
+    }
+
+    return 0;
+  }
+
+  /** Parses the given string into command line tokens. */
+  tokenize(text: string): void {
+    // clear the args from the last string
+    this.#argc = 0;
+    this.#args = null;
+
+    const len = text.length;
+    let pos = 0;
+
+    while (true) {
+      // skip whitespace up to a \n
+      while (pos < len) {
+        const ch = text.charCodeAt(pos);
+        if (ch > 32 || ch === 10) break;
+        pos++;
+      }
+
+      if (pos >= len || text.charCodeAt(pos) === 10) {
+        // a newline separates commands in the buffer
+        break;
+      }
+
+      if (this.#argc === 1) {
+        this.#args = text.substring(pos);
+      }
+
+      // Scan one token using COM_Parse's exact grammar (no substring slices)
+      let ch = 0;
+      while (true) {
+        while (pos < len && text.charCodeAt(pos) <= 32) {
+          pos++;
+        }
+        if (pos >= len) return;
+
+        ch = text.charCodeAt(pos);
+
+        // '//' line comment
+        if (ch === 47 && pos + 1 < len && text.charCodeAt(pos + 1) === 47) {
+          while (pos < len && text.charCodeAt(pos) !== 10) {
+            pos++;
+          }
+          continue;
+        }
+
+        // '/*' block comment
+        if (ch === 47 && pos + 1 < len && text.charCodeAt(pos + 1) === 42) {
+          pos += 2;
+          while (
+            pos < len &&
+            !(text.charCodeAt(pos) === 42 && pos + 1 < len &&
+              text.charCodeAt(pos + 1) === 47)
+          ) {
+            pos++;
+          }
+          if (pos < len) {
+            pos += 2;
+          }
+          continue;
+        }
+
+        break;
+      }
+
+      let token: string;
+      if (ch === 34) { // '"'
+        pos++;
+        const start = pos;
+        while (pos < len && text.charCodeAt(pos) !== 34) {
+          pos++;
+        }
+        token = text.slice(start, pos);
+        if (pos < len) pos++;
+      } else if (
+        ch === 123 || // '{'
+        ch === 125 || // '}'
+        ch === 41 || // ')'
+        ch === 40 || // '('
+        ch === 39 || // "'"
+        ch === 58 // ':'
+      ) {
+        token = text[pos];
+        pos++;
+      } else {
+        const start = pos;
+        while (pos < len) {
+          const c = text.charCodeAt(pos);
+          if (
+            c <= 32 ||
+            c === 123 || // '{'
+            c === 125 || // '}'
+            c === 41 || // ')'
+            c === 40 || // '('
+            c === 39 // "'"
+          ) {
+            break;
+          }
+          pos++;
+        }
+        token = text.slice(start, pos);
+      }
+
+      if (this.#argc < MAX_ARGS) {
+        this.#argv[this.#argc] = token;
+        this.#argc++;
+      }
+    }
+  }
+}
+
+const cmdLine = new CommandLine();
 
 /** Web-only: whether the command running now came from a remote server */
 export function Cmd_FromServer(): boolean {
@@ -31,56 +182,28 @@ export function Cmd_TextSource(): string {
 }
 
 export function Cmd_Argc(): number {
-  return cmd_argc;
+  return cmdLine.argc;
 }
 
 export function Cmd_Argv(arg: number): string {
-  if (arg < 0 || arg >= cmd_argc) {
-    return "";
-  }
-  return cmd_argv[arg];
+  return cmdLine.argv(arg);
 }
 
 export function Cmd_Args(): string | null {
-  return cmd_args;
+  return cmdLine.args;
 }
 
 /** Parses the given string into command line tokens. */
 export function Cmd_TokenizeString(text: string): void {
-  // clear the args from the last string
-  cmd_argc = 0;
-  cmd_args = null;
+  cmdLine.tokenize(text);
+}
 
-  let pos = 0;
-
-  while (true) {
-    // skip whitespace up to a \n
-    while (
-      pos < text.length && text.charCodeAt(pos) <= 32 &&
-      text.charAt(pos) !== "\n"
-    ) {
-      pos++;
-    }
-
-    if (pos >= text.length || text.charAt(pos) === "\n") {
-      // a newline separates commands in the buffer
-      break;
-    }
-
-    if (cmd_argc === 1) {
-      cmd_args = text.substring(pos);
-    }
-
-    const remaining = COM_Parse(text.substring(pos), _tokenizeState);
-    if (remaining === null) return;
-
-    pos = text.length - remaining.length;
-
-    if (cmd_argc < MAX_ARGS) {
-      cmd_argv[cmd_argc] = _tokenizeState.com_token;
-      cmd_argc++;
-    }
-  }
+/**
+ * Returns the position (1 to argc-1) in the command's argument list
+ * where the given parameter appears, or 0 if not present.
+ */
+export function Cmd_CheckParm(parm: string | null): number {
+  return cmdLine.checkParm(parm);
 }
 
 export function Cmd_Exists(cmd_name: string): boolean {

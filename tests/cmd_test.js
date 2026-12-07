@@ -22,6 +22,9 @@ TC_BindClientHost({
   CL_StopPlayback: demo.CL_StopPlayback,
 });
 const consolejs = await import("../src/core/console/console.ts");
+const cbuf = await import("../src/core/console/cbuf.ts");
+const cmdArgs = await import("../src/core/console/cmd_args.ts");
+const sz = await import("../src/core/sz.ts");
 
 const printed = [];
 
@@ -129,4 +132,193 @@ Deno.test("Cmd_FindCommand picks the newest registration ignoring case, and Cmd_
     cmd.Cmd_RemoveCommand("zz_casecmd");
     cmd.Cmd_RemoveCommand("zz_CaseCmd");
   }
+});
+
+Deno.test("CommandBuffer handles window advance, lazy compaction, and overflow", () => {
+  const buf = new cbuf.CommandBuffer(32);
+  const lines = [];
+
+  // Fill part of the buffer, consume first line with wait() so head > 0
+  buf.addText("alpha\nbeta\n", "a.cfg");
+  buf.execute((line, source, mark) => {
+    lines.push([line, source, mark]);
+    if (line === "alpha") buf.wait();
+  });
+  assertEqual(lines.length, 1, "stopped on wait");
+  assertEqual(lines[0][0], "alpha", "first line");
+  assertEqual(lines[0][1], "a.cfg", "source tag");
+  assertEqual(buf.isEmpty(), false, "beta remains");
+
+  // Append enough that tail + len > maxsize while active + len < maxsize -> lazy compact
+  buf.addText("0123456789012345678901\n", "b.cfg");
+  assertEqual(buf.length, 28, "compacted and appended");
+
+  // Overflow leaves buffer intact
+  const overflowOut = output(() => buf.addText("overflow!\n"));
+  assertEqual(overflowOut, "Cbuf_AddText: overflow\n", "overflow warning");
+  assertEqual(buf.length, 28, "length unchanged on overflow");
+
+  buf.execute((line, source, mark) => lines.push([line, source, mark]));
+  assertEqual(buf.isEmpty(), true, "empty after execute");
+  assertEqual(lines.length, 3, "all three lines ran");
+  assertEqual(lines[1][0], "beta", "second line");
+  assertEqual(lines[1][1], "a.cfg", "second line kept original tag");
+  assertEqual(lines[2][0], "0123456789012345678901", "third line");
+  assertEqual(lines[2][1], "b.cfg", "third line tag");
+});
+
+Deno.test("CommandBuffer insertText uses headroom when available and shifts in place otherwise", () => {
+  const buf = new cbuf.CommandBuffer(64);
+  const events = [];
+
+  // 1) Headroom path: consume a long first line, pause, then insert short line
+  buf.addText("first_long_command\ntrailing\n", "outer.cfg");
+  buf.execute((line, source) => {
+    events.push(`${source}:${line}`);
+    if (line === "first_long_command") {
+      buf.insertText("inserted", "inner.cfg");
+    }
+  });
+  assertEqual(
+    events.join("|"),
+    "outer.cfg:first_long_command|inner.cfg:inserted|outer.cfg:trailing",
+    "headroom insert order and source tags",
+  );
+
+  // 2) Shift path: head is 0, insert before existing content
+  events.length = 0;
+  buf.addText("second\n", "second.cfg");
+  buf.insertText("first", "first.cfg");
+  buf.execute((line, source) => events.push(`${source}:${line}`));
+  assertEqual(
+    events.join("|"),
+    "first.cfg:first|second.cfg:second",
+    "shift insert order and source tags",
+  );
+
+  // 3) Insert overflow guard
+  const small = new cbuf.CommandBuffer(16);
+  small.addText("1234567890\n");
+  const err = output(() => small.insertText("abcdef"));
+  assertEqual(err, "Cbuf_InsertText: overflow\n", "insert overflow warning");
+  events.length = 0;
+  small.execute((line) => events.push(line));
+  assertEqual(events.join("|"), "1234567890", "existing text preserved");
+});
+
+Deno.test("CommandBuffer propagates server and CSQC marks across semicolons and handles 0x80..0x9F + 100KB lines", () => {
+  const buf = new cbuf.CommandBuffer();
+  const ran = [];
+
+  buf.addText("local_cmd");
+  buf.addMarkedText("srv_a; srv_b; srv_c\nsrv_d\n", cbuf.CMD_MARK_SERVER);
+  buf.addMarkedText("csqc_a; csqc_b;\n", cbuf.CMD_MARK_CSQC);
+  buf.execute((line, _source, mark) => ran.push([line.trim(), mark]));
+
+  assertEqual(ran.length, 8, "line count including trailing empty after ;");
+  assertEqual(ran[0][0], "local_cmd", "local before server");
+  assertEqual(ran[0][1], cbuf.CMD_MARK_NONE, "local unmarked");
+  assertEqual(ran[1][0], "srv_a", "srv_a");
+  assertEqual(ran[1][1], cbuf.CMD_MARK_SERVER, "srv_a marked");
+  assertEqual(ran[2][0], "srv_b", "srv_b");
+  assertEqual(ran[2][1], cbuf.CMD_MARK_SERVER, "srv_b propagated");
+  assertEqual(ran[3][0], "srv_c", "srv_c");
+  assertEqual(ran[3][1], cbuf.CMD_MARK_SERVER, "srv_c propagated");
+  assertEqual(ran[4][0], "srv_d", "srv_d");
+  assertEqual(ran[4][1], cbuf.CMD_MARK_SERVER, "srv_d marked");
+  assertEqual(ran[5][0], "csqc_a", "csqc_a");
+  assertEqual(ran[5][1], cbuf.CMD_MARK_CSQC, "csqc_a marked");
+  assertEqual(ran[6][0], "csqc_b", "csqc_b");
+  assertEqual(ran[6][1], cbuf.CMD_MARK_CSQC, "csqc_b propagated");
+  assertEqual(ran[7][0], "", "empty segment after trailing semicolon");
+  assertEqual(ran[7][1], cbuf.CMD_MARK_CSQC, "trailing segment stays marked");
+
+  // 0x80..0x9F bytes must round-trip 1-to-1 (not windows-1252 decoded)
+  let raw = "echo ";
+  for (let b = 0x80; b <= 0x9F; b++) raw += String.fromCharCode(b);
+  let decoded = "";
+  buf.addText(raw + "\n");
+  buf.execute((line) => {
+    decoded = line;
+  });
+  assertEqual(decoded, raw, "0x80..0x9F preserved 1-to-1");
+
+  // 100KB line decodes without call-stack overflow
+  const huge = "say " + "z".repeat(100000);
+  let hugeOut = "";
+  buf.addText(huge + "\n");
+  buf.execute((line) => {
+    hugeOut = line;
+  });
+  assertEqual(hugeOut.length, huge.length, "100KB line length");
+  assertEqual(hugeOut, huge, "100KB line exact content");
+});
+
+Deno.test("CommandLine matches COM_Parse grammar across quotes, comments, punctuation, MAX_ARGS, and CheckParm", () => {
+  // Reference tokenizer using sz.COM_Parse directly
+  function refTokenize(text) {
+    const tokens = [];
+    let args = null;
+    let pos = 0;
+    const state = { com_token: "" };
+    while (true) {
+      while (
+        pos < text.length && text.charCodeAt(pos) <= 32 &&
+        text.charAt(pos) !== "\n"
+      ) {
+        pos++;
+      }
+      if (pos >= text.length || text.charAt(pos) === "\n") break;
+      if (tokens.length === 1) args = text.substring(pos);
+      const rem = sz.COM_Parse(text.substring(pos), state);
+      if (rem === null) break;
+      pos = text.length - rem.length;
+      if (tokens.length < 80) tokens.push(state.com_token);
+    }
+    return { tokens, args };
+  }
+
+  const samples = [
+    "",
+    "   \t  \nignored",
+    "say hello world",
+    'bind "F1" "say hello; wait"',
+    'echo "unterminated quote',
+    "foo // line comment\nbar baz",
+    "foo /* block comment */ bar /* unclosed",
+    "cmd {a}(b)'c' :leading mid:colon https://example.com:4433/room",
+    "cmd " + Array.from({ length: 85 }, (_, i) => `a${i}`).join(" "),
+  ];
+
+  const cl = new cmdArgs.CommandLine();
+  for (const sample of samples) {
+    const ref = refTokenize(sample);
+    cl.tokenize(sample);
+    assertEqual(
+      cl.argc,
+      ref.tokens.length,
+      `argc for ${JSON.stringify(sample)}`,
+    );
+    assertEqual(cl.args, ref.args, `args for ${JSON.stringify(sample)}`);
+    for (let i = 0; i < ref.tokens.length; i++) {
+      assertEqual(
+        cl.argv(i),
+        ref.tokens[i],
+        `argv(${i}) for ${JSON.stringify(sample)}`,
+      );
+    }
+    assertEqual(cl.argv(-1), "", "negative argv returns empty");
+    assertEqual(cl.argv(cl.argc), "", "out-of-range argv returns empty");
+  }
+
+  // checkParm is case-insensitive and handles null
+  cl.tokenize("prog -Game Foo -Debug");
+  assertEqual(cl.checkParm("-game"), 1, "checkParm case-insensitive");
+  assertEqual(cl.checkParm("-DEBUG"), 3, "checkParm uppercase");
+  assertEqual(cl.checkParm("prog"), 0, "checkParm skips argv(0)");
+  assertEqual(cl.checkParm("-missing"), 0, "checkParm missing");
+  const nullMsg = output(() => {
+    assertEqual(cl.checkParm(null), 0, "checkParm null returns 0");
+  });
+  assertEqual(nullMsg, "Cmd_CheckParm: NULL\n", "checkParm null warns");
 });

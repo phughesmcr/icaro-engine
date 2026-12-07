@@ -165,6 +165,33 @@ Deno.test("_sprintf truncates %i/%d and supports %x", () => {
   assertEqual(console_._sprintf("%x", -1), "ffffffff", "%x negative");
 });
 
+Deno.test("_sprintf handles literals, flags, width, precision, and all specifiers", () => {
+  assertEqual(console_._sprintf("plain text"), "plain text", "no specifiers");
+  assertEqual(console_._sprintf("trailing %"), "trailing %", "trailing %");
+  assertEqual(
+    console_._sprintf("a=%s b=%d c=%.2f%%", "hi", 7, 3.14159),
+    "a=hi b=7 c=3.14%",
+    "multi-span literals and %%",
+  );
+  assertEqual(console_._sprintf("%-5s|", "ab"), "ab   |", "left align string");
+  assertEqual(console_._sprintf("%5s|", "ab"), "   ab|", "right align string");
+  assertEqual(console_._sprintf("%.3s", "abcdef"), "abc", "string precision");
+  assertEqual(console_._sprintf("%s", null), "", "null string arg");
+  assertEqual(
+    console_._sprintf("%+d % d", 5, 5),
+    "+5  5",
+    "plus and space flags",
+  );
+  assertEqual(console_._sprintf("%05d", -42), "-0042", "zero-pad negative");
+  assertEqual(console_._sprintf("%#x", 15), "f", "# flag ignored");
+  assertEqual(console_._sprintf("%u", -1), "4294967295", "%u unsigned");
+  assertEqual(console_._sprintf("%c", 65), "A", "%c char");
+  assertEqual(console_._sprintf("%+06.1f", 2.5), "00+2.5", "float flags/width");
+  assertEqual(console_._sprintf("%f", Number.NaN), "0.000000", "NaN float");
+  assertEqual(console_._sprintf("%d", Number.NaN), "0", "NaN int");
+  assertEqual(console_._sprintf("%q", 1), "q", "unknown specifier");
+});
+
 Deno.test("messagemode2 sets team_message, messagemode clears it", () => {
   console_.Con_MessageMode2_f();
   assertEqual(key_state.key_dest, keys.key_message, "messagemode2 key_dest");

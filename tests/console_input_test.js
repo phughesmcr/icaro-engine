@@ -899,3 +899,220 @@ Deno.test("TabCompleter works as an isolated instance for sorting, dedupe and ba
   assertEqual(completer.tablist.length, 0, "cleared");
   assertEqual(completer.bash_singlematch, true, "singlematch reset");
 });
+
+Deno.test("ConsoleBuffer.print matches WinQuake character-by-character word-wrap across edge cases", () => {
+  // Reference WinQuake O(N*W) character-by-character print algorithm
+  function refPrint(state, buf, txt) {
+    state.con_backscroll = 0;
+    const lw = state.con_linewidth;
+    const total = state.con_totallines;
+    let pos = 0;
+    let mask = 0;
+    if (txt.charCodeAt(0) === 1 || txt.charCodeAt(0) === 2) {
+      mask = 128;
+      pos++;
+    }
+    while (pos < txt.length) {
+      const c = txt.charCodeAt(pos);
+      let l = 0;
+      for (; l < lw; l++) {
+        if (pos + l >= txt.length || txt.charCodeAt(pos + l) <= 32) break;
+      }
+      if (l !== lw && buf.x + l > lw) buf.x = 0;
+      pos++;
+      if (buf.cr) {
+        buf.current--;
+        buf.cr = false;
+      }
+      if (buf.x === 0) {
+        buf.x = 0;
+        buf.current++;
+        const start = (buf.current % total) * lw;
+        buf.text.fill(32, start, start + lw);
+      }
+      if (c === 10) {
+        buf.x = 0;
+      } else if (c === 13) {
+        buf.x = 0;
+        buf.cr = true;
+      } else {
+        buf.text[(buf.current % total) * lw + buf.x] = c | mask;
+        buf.x++;
+        if (buf.x >= lw) buf.x = 0;
+      }
+    }
+  }
+
+  const samples = [
+    "",
+    "hello world\n",
+    "123456 abcdefghijkl done\n", // word > linewidth starting at x > 0
+    "abcdefghij\n", // word === linewidth
+    "abcdefghijklmno\n", // word > linewidth at x === 0
+    "   leading   spaces   wrap   here   end\n",
+    "\x01chat message with a superlongwordthatwraps!\n",
+    "\x02colored\roverwritten\n",
+    "no trailing newline",
+    " continued on same line then superlongword123456\n",
+  ];
+
+  for (const vidWidth of [96, 160, 320]) { // linewidths: 10, 18, 38
+    const actualBuf = new con.ConsoleBuffer();
+    const actualState = {
+      con_linewidth: -1,
+      con_forcedup: false,
+      con_totallines: 0,
+      con_backscroll: 0,
+      con_vislines: 0,
+      con_initialized: true,
+      con_notifylines: 0,
+    };
+    actualBuf.resize(actualState, vidWidth);
+
+    const refBuf = new con.ConsoleBuffer();
+    const refState = {
+      con_linewidth: -1,
+      con_forcedup: false,
+      con_totallines: 0,
+      con_backscroll: 0,
+      con_vislines: 0,
+      con_initialized: true,
+      con_notifylines: 0,
+    };
+    refBuf.resize(refState, vidWidth);
+
+    for (const s of samples) {
+      actualBuf.print(actualState, s, () => 1, null);
+      refPrint(refState, refBuf, s);
+      assertEqual(actualBuf.current, refBuf.current, `current w=${vidWidth}`);
+      assertEqual(actualBuf.x, refBuf.x, `x w=${vidWidth}`);
+      assertEqual(actualBuf.cr, refBuf.cr, `cr w=${vidWidth}`);
+      assertEqual(
+        actualBuf.dumpText(actualState),
+        refBuf.dumpText(refState),
+        `dumpText w=${vidWidth} after ${JSON.stringify(s)}`,
+      );
+      for (let i = 0; i < actualBuf.text.length; i++) {
+        if (actualBuf.text[i] !== refBuf.text[i]) {
+          throw new Error(
+            `byte mismatch at ${i} for w=${vidWidth}: ${
+              actualBuf.text[i]
+            } !== ${refBuf.text[i]}`,
+          );
+        }
+      }
+    }
+  }
+});
+
+Deno.test("ConsoleBuffer.resize preserves wrapped ring-buffer rows on shrink and grow", () => {
+  const buf = new con.ConsoleBuffer();
+  const state = {
+    con_linewidth: -1,
+    con_forcedup: false,
+    con_totallines: 0,
+    con_backscroll: 3,
+    con_vislines: 0,
+    con_initialized: true,
+    con_notifylines: 0,
+  };
+
+  // Uninitialized width (< 1 col) defaults to 38 cols
+  buf.resize(state, 0);
+  assertEqual(state.con_linewidth, 38, "default width 38");
+
+  // Wrap around the ring buffer past con_totallines
+  for (let i = 0; i < state.con_totallines + 5; i++) {
+    buf.print(
+      state,
+      `line_${String(i).padStart(4, "0")}_tail\n`,
+      () => 1,
+      null,
+    );
+  }
+  const lastIdx = state.con_totallines + 4;
+  const lastMarker = `line_${String(lastIdx).padStart(4, "0")}`;
+
+  // Shrink to 12 cols: (112 >> 3) - 2 = 12
+  buf.resize(state, 112);
+  assertEqual(state.con_linewidth, 12, "shrunk to 12 cols");
+  assertEqual(state.con_backscroll, 0, "backscroll reset");
+  assertEqual(
+    buf.dumpText(state).includes(lastMarker),
+    true,
+    "wrapped ring row kept on shrink",
+  );
+
+  // Grow to 60 cols: (496 >> 3) - 2 = 60
+  buf.resize(state, 496);
+  assertEqual(state.con_linewidth, 60, "grown to 60 cols");
+  assertEqual(
+    buf.dumpText(state).includes(lastMarker),
+    true,
+    "row kept on grow",
+  );
+});
+
+Deno.test("TabCompleter binary-search maintains sorted unique matches and supports custom sources", () => {
+  const printed = [];
+  const completer = new con.TabCompleter({
+    findVar: () => null,
+    cvars: () => [{ name: "sv_gravity" }, { name: "sv_aim" }],
+    commands: () => [{ name: "sv_cmd" }, { name: "sv_aim" }], // duplicate name
+    aliases: () => [{ name: "sv_beta" }, { name: "sv_alpha" }],
+    listFiles: () => [],
+    safePrintf: (fmt) => printed.push(fmt),
+  });
+
+  // Direct add ordering, dedupe, and case-insensitive prefix
+  for (const name of ["m_d", "m_a", "m_c", "m_b", "m_a", "other"]) {
+    completer.add(name, "M_", "command");
+  }
+  assertEqual(
+    completer.tablist.map((t) => t.name).join(","),
+    "m_a,m_b,m_c,m_d",
+    "sorted and deduped",
+  );
+  assertEqual(completer.bash_partial, "m_", "common prefix");
+
+  // Injected sources via buildList
+  reset();
+  type("sv_");
+  completer.buildList("SV_");
+  assertEqual(
+    completer.tablist.map((t) => `${t.name}:${t.type}`).join(","),
+    "sv_aim:cvar,sv_alpha:alias,sv_beta:alias,sv_cmd:command,sv_gravity:cvar",
+    "custom sources sorted and first-wins deduped",
+  );
+  assertEqual(completer.bash_partial, "sv_", "custom common prefix");
+});
+
+Deno.test("Con_SetNotifyTop uses injected getViewportHeightCss without touching window", () => {
+  let top = -1;
+  con.Con_SetExternals({
+    Draw_Character: (_x, y) => {
+      if (top < 0 || y < top) top = y;
+    },
+    Draw_GetVirtualHeight: () => 240,
+    getViewportHeightCss: () => 600,
+    getRealtime: () => 1,
+  });
+  try {
+    con.Con_ClearNotify();
+    con.Con_Printf("pickup shells\n");
+    con.Con_SetNotifyTop(50);
+    con.Con_DrawNotify();
+    assertEqual(top, Math.ceil(50 * 240 / 600), "custom viewport height");
+  } finally {
+    con.Con_SetNotifyTop(0);
+    con.Con_SetExternals({
+      Draw_Character: (x, y, c) => {
+        const row = drawn.get(y) ?? [];
+        row[(x >> 3) - 1] = c;
+        drawn.set(y, row);
+      },
+      Draw_GetVirtualHeight: draw.Draw_GetVirtualHeight,
+      getRealtime: () => 0,
+    });
+  }
+});
