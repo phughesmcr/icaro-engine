@@ -33,6 +33,7 @@
 /// <reference lib="dom" />
 
 import { PAK_BASE_URL, PAK_ENGINE_URL, Pak_Prefetch } from "../pak_prefetch.ts";
+import { Products_Get } from "../products_port.ts";
 import {
   Storage_GetSetting,
   Storage_SetSetting,
@@ -365,16 +366,6 @@ export function Intro_RoomCode(raw: string | null): string | null {
   return INTRO_ROOM_CODE.test(code) ? code : null;
 }
 
-const INTRO_GAME_LABELS: Readonly<Record<string, string>> = {
-  hipnotic: "Scourge of Armagon",
-  rogue: "Dissolution of Eternity",
-  quoth: "Quoth",
-  mg1: "Dimension of the Machine",
-  mg3: "Dimension of the Doomed",
-  dopa: "Dimension of the Past",
-  ctf: "Capture the Flag",
-};
-
 /**
  * The content a launch wants, from its URL, the person's last pick, whether
  * they have played here before (played) and whether id1's pak0.pak is stored
@@ -436,14 +427,15 @@ export function Intro_Decide(
 
 /** What a URL that names its content starts, in words. */
 export function Intro_Describe(params: URLSearchParams): string {
+  const { intro } = Products_Get();
   const game = URLCfg_Game(params.get("game"));
-  const label = game !== null && Object.hasOwn(INTRO_GAME_LABELS, game.dir) ?
-    INTRO_GAME_LABELS[game.dir] :
+  const label = game !== null && Object.hasOwn(intro.gameLabels, game.dir) ?
+    intro.gameLabels[game.dir] :
     null;
   const base = params.get("base");
   if (params.has("room")) return "a multiplayer game";
   if (base === "rerelease") {
-    return "Quake (2021 rerelease)" + (label !== null ? ": " + label : "");
+    return intro.titles.rerelease + (label !== null ? ": " + label : "");
   }
   // a game directory over Icaro's base: a fork's game (GAMEDEV.md)
   if (base === "icaro" && game !== null && game.mission === false) {
@@ -451,8 +443,10 @@ export function Intro_Describe(params: URLSearchParams): string {
   }
   if (base === "icaro") return "Icaro's own base content";
   if (label !== null) return label;
-  if (base === "librequake" || params.has("map")) return "LibreQuake";
-  return "Quake";
+  if (base === "librequake" || params.has("map")) {
+    return intro.titles.libreQuake;
+  }
+  return intro.titles.defaultGame;
 }
 
 // The backdrop is a still of the base's start room, one for each orientation
@@ -926,11 +920,7 @@ function Intro_Show(
       padBack = () => {
         if (cancel.hidden === false) cancel.click();
       };
-      small(
-        "LibreQuake's art is under the BSD 3-clause licence and its QuakeC " +
-          "under the GPL-2.",
-        section,
-      );
+      small(Products_Get().intro.libreQuakeLicence, section);
 
       const download = async (
         release: LQ_Release,

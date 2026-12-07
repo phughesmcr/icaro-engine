@@ -24,9 +24,9 @@
 // allows them inside a layer.
 //
 // Quake's names are counted too, as unique (file, name) pairs: a content file,
-// a mission pack or an item bit named by code (not comments) in core or render
-// (docs/architecture-plan.md, Phase 10). Those belong in src/games/quake/.
-// ENGINE_NAMES below lists the ones the engine keeps.
+// a mission pack or an item bit named by code (not comments) in platform, core
+// or render (docs/architecture-plan.md, Phase 10). Those belong in
+// src/games/quake/. ENGINE_NAMES below lists the ones the engine keeps.
 //
 // tools/tests/layer_graph_test.js fails when a violation or a name appears that
 // is not in tools/layer_baseline.txt, when one listed there has gone, or when a
@@ -127,7 +127,14 @@ const NEUTRAL = new Set(["core", "render", "game"]);
 const SIBLINGS = [["render", "game"], ["game", "render"]];
 
 /** Layers whose code may not name Quake's content. */
-const NAME_CHECKED = new Set(["core", "render"]);
+const NAME_CHECKED = new Set([
+  "platform",
+  "browser",
+  "deno",
+  "desktop",
+  "core",
+  "render",
+]);
 
 const BOOT_FILE = "every game supplies it: the engine loads it at start";
 const SCREEN_PIC = "every game supplies it: the engine draws it on any screen";
@@ -640,7 +647,7 @@ function report(result) {
     }
   }
   p();
-  p(`Quake names in core and render: ${result.quakeNames.length}`);
+  p(`Quake names in platform, core and render: ${result.quakeNames.length}`);
   for (const q of result.quakeNames) p(`  ${q.file}: ${q.name}`);
   p();
   p(`Cycles (static imports): ${

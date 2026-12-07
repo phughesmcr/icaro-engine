@@ -17,6 +17,7 @@ import {
 import { headless_search_paths } from "../../src/app/headless_host.ts";
 import { COM_SetContent } from "../../src/core/common.ts";
 import { quakeContent } from "../../src/games/quake/content.ts";
+import { quakeProducts } from "../../src/games/quake/products.ts";
 import { URLCFG_BASE_DIRS } from "../../src/platform/browser/url_config.ts";
 import { COM_GetLooseFileBasePaths } from "../../src/core/pak.ts";
 import { GD_BASE_DIR, GD_DATA_DIR, GD_MAPS } from "../../gamedata/game_data.ts";
@@ -120,7 +121,11 @@ Deno.test("agent_mcp content: bad arguments throw", async () => {
 Deno.test("agent_mcp content: -base names are the browser's ?base=", () => {
   same(
     [...AGENT_MCP_BASES].sort(),
-    ["id1", ...Object.keys(URLCFG_BASE_DIRS)].sort(),
+    [
+      "id1",
+      ...Object.keys(URLCFG_BASE_DIRS),
+      ...Object.keys(quakeProducts.baseDirs),
+    ].sort(),
     "bases",
   );
 });

@@ -1,7 +1,8 @@
 // The layer ratchet from docs/archive/architecture-plan-2026-11.md (step 1):
 // src/ and server/ may not gain an import that breaks the layer rule, nor
-// src/core/ and src/render/ a Quake name (docs/architecture-plan.md, 10.2), and
-// the baseline in tools/layer_baseline.txt must drop the ones that have gone.
+// src/platform/, src/core/ and src/render/ a Quake name
+// (docs/architecture-plan.md, 10.2 and 10.10), and the baseline in
+// tools/layer_baseline.txt must drop the ones that have gone.
 
 import {
   analyse,
@@ -305,9 +306,13 @@ function quakeNamesIn(files) {
   }
 }
 
-Deno.test("layer check fails on a new or gone Quake name in core and render", () => {
+Deno.test("layer check fails on a new or gone Quake name in platform, core and render", () => {
   const root = makeTree({
     "server/entry.js": "",
+    "src/platform/p.ts": 'export const d = "hipnotic";\n',
+    "src/platform/browser/w.ts": 'export const m = "maps/r1m1.bsp";\n',
+    "src/platform/deno/d.ts": 'export const q = "quoth";\n',
+    "src/platform/desktop/k.ts": 'export const g = "mg1";\n',
     "src/core/a.ts": 'export const m: string = "progs/ogre.mdl";\n',
     "src/render/b.js": "export const hud = (s) => s.items & IT_QUAD;\n",
   });
@@ -318,10 +323,17 @@ Deno.test("layer check fails on a new or gone Quake name in core and render", ()
       throw new Error(`recorded: ${check(r, baseline).join("\n")}`);
     }
     const added = check(r, "");
+    const expected = [
+      "src/core/a.ts names progs/ogre.mdl",
+      "src/platform/browser/w.ts names maps/r1m1.bsp",
+      "src/platform/deno/d.ts names quoth",
+      "src/platform/desktop/k.ts names mg1",
+      "src/platform/p.ts names hipnotic",
+      "src/render/b.js names IT_QUAD",
+    ];
     if (
-      added.length !== 2 ||
-      !added[0].includes("src/core/a.ts names progs/ogre.mdl") ||
-      !added[1].includes("src/render/b.js names IT_QUAD")
+      added.length !== expected.length ||
+      expected.some((want, i) => !added[i].includes(want))
     ) {
       throw new Error(`added: ${added.join("\n")}`);
     }
@@ -400,4 +412,37 @@ Deno.test("layer check passes Quake names in comments, games and the engine's ow
     "src/app/a.ts": 'const d = "hipnotic";\n',
   });
   if (got.length !== 0) throw new Error(`names ${JSON.stringify(got)}`);
+});
+
+Deno.test("main.ts static imports reach only src/games/quake/products.ts in src/games/", () => {
+  const r = analyse();
+  const adj = new Map();
+  for (const e of r.edges) {
+    if (!e.static) continue;
+    let list = adj.get(e.from);
+    if (list === undefined) {
+      list = [];
+      adj.set(e.from, list);
+    }
+    list.push(e.to);
+  }
+  const seen = new Set(["src/app/main.ts"]);
+  const queue = ["src/app/main.ts"];
+  while (queue.length > 0) {
+    const cur = queue.pop();
+    for (const next of adj.get(cur) ?? []) {
+      if (seen.has(next)) continue;
+      seen.add(next);
+      queue.push(next);
+    }
+  }
+  const games = [...seen].filter((f) => f.startsWith("src/games/")).sort();
+  const want = ["src/games/quake/products.ts"];
+  if (JSON.stringify(games) !== JSON.stringify(want)) {
+    throw new Error(
+      `main.ts static imports reached ${JSON.stringify(games)}, want ${
+        JSON.stringify(want)
+      }`,
+    );
+  }
 });

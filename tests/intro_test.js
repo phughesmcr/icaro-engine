@@ -37,6 +37,10 @@ import {
   Pak_Prefetch,
 } from "../src/platform/pak_prefetch.ts";
 import { URLCfg_DefaultGameSearch } from "../src/platform/browser/url_config.ts";
+import { Products_Set } from "../src/platform/products_port.ts";
+import { quakeProducts } from "../src/games/quake/products.ts";
+
+Products_Set(quakeProducts);
 
 const GAME_VIEWPORT = "width=device-width, user-scalable=no";
 

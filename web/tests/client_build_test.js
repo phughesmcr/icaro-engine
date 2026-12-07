@@ -52,7 +52,7 @@ import {
 import { Base_ReadSources } from "../../base/gen/sources.js";
 import { Pak_Write } from "../../tools/formats/pak.js";
 import { COM_RESERVED_GAMEDIRS } from "../../src/platform/sys.ts";
-import { URLCFG_MISSION_PACKS } from "../../src/platform/browser/url_config.ts";
+import { quakeProducts } from "../../src/games/quake/products.ts";
 
 const root = new URL("../../", import.meta.url);
 
@@ -293,7 +293,7 @@ Deno.test("client build: a game directory may not take a name of id's, commercia
   for (
     const game of [
       ...COM_RESERVED_GAMEDIRS,
-      ...URLCFG_MISSION_PACKS,
+      ...quakeProducts.missionPacks,
       ...CLIENT_COMMERCIAL_DIRS,
     ]
   ) {
