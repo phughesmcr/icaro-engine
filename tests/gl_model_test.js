@@ -26,6 +26,9 @@ const { Cmd_ExecuteString, src_command } = await import(
 const { createModelState, model_state } = await import(
   "../src/core/model/model_state.ts"
 );
+const { MAX_MOD_KNOWN, ModelCache, readString } = await import(
+  "../src/core/model/model_cache.ts"
+);
 const bspfile = await import("../src/core/bspfile.ts");
 const { COM_AddPack } = await import("../src/core/pak.ts");
 const { GL_LoadTexture } = await import("../src/render/gl_model_upload.ts");
@@ -903,4 +906,339 @@ Deno.test("mod_types type guards distinguish brush, alias, sprite models and lea
   assertEqual(types_mod.isLeafNode(node), false, "internal node is not leaf");
   assertEqual(types_mod.isLeafNode(solidLeaf), true, "solid leaf is leaf");
   assertEqual(types_mod.isLeafNode(emptyLeaf), true, "empty leaf is leaf");
+});
+
+Deno.test("ModelCache instances stay isolated from each other and defaultModelCache", () => {
+  const beforeDefaultCount = model_state.mod_numknown;
+  const beforeDefaultKnown0 = shared_mod.mod_known[0];
+
+  const a = new ModelCache();
+  const b = new ModelCache({ loadClientAssets: false });
+
+  assertEqual(a.state !== b.state, true, "distinct model states");
+  assertEqual(a.state !== model_state, true, "a isolated from model_state");
+  assertEqual(a.known !== b.known, true, "distinct known tables");
+  assertEqual(
+    a.known !== shared_mod.mod_known,
+    true,
+    "a isolated from mod_known",
+  );
+  assertEqual(a.known.length, 512, "512 pre-allocated slots");
+  assertEqual(a.loadClientAssets, true, "default loadClientAssets");
+  assertEqual(b.loadClientAssets, false, "custom loadClientAssets");
+
+  const ma = a.findName("progs/isolated_a.mdl");
+  const mb = b.findName("progs/isolated_a.mdl");
+  assertEqual(ma !== mb, true, "same name yields distinct slots per cache");
+  assertEqual(a.state.mod_numknown, 1, "a mod_numknown");
+  assertEqual(b.state.mod_numknown, 1, "b mod_numknown");
+  assertEqual(
+    model_state.mod_numknown,
+    beforeDefaultCount,
+    "default model_state.mod_numknown untouched",
+  );
+  assertEqual(
+    shared_mod.mod_known[0],
+    beforeDefaultKnown0,
+    "default mod_known untouched",
+  );
+
+  a.init();
+  assertEqual(a.initialized, true, "a initialized");
+  assertEqual(b.initialized, false, "b still uninitialized");
+});
+
+Deno.test("ModelCache.findName supports O(1) hits, empty-slot reuse, and external reset resync", () => {
+  const cache = new ModelCache();
+
+  assertThrows(
+    () => cache.findName(""),
+    /Mod_ForName: NULL name/,
+    "empty name throws",
+  );
+
+  const first = cache.findName("maps/a.bsp");
+  const second = cache.findName("maps/b.bsp");
+  const third = cache.findName("maps/c.bsp");
+  assertEqual(cache.state.mod_numknown, 3, "three slots allocated");
+  assertEqual(
+    cache.findName("maps/b.bsp"),
+    second,
+    "O(1) hit returns same slot",
+  );
+  assertEqual(first.needload, true, "new slot marked needload");
+
+  // External slot clear: next new name must reuse the first empty-name slot
+  // without incrementing mod_numknown (QuakeSpasm/Ironwail avail semantics).
+  second.name = "";
+  second.needload = false;
+  const reused = cache.findName("maps/reused.bsp");
+  assertEqual(reused, second, "reuses cleared slot");
+  assertEqual(reused.name, "maps/reused.bsp", "reused slot updated name");
+  assertEqual(reused.needload, true, "reused slot marked needload");
+  assertEqual(cache.state.mod_numknown, 3, "mod_numknown unchanged on reuse");
+  assertEqual(
+    cache.findName("maps/reused.bsp"),
+    second,
+    "reused slot indexed for O(1) hit",
+  );
+
+  // External rename of an active slot: lookup finds renamed slot, old name allocates fresh
+  third.name = "maps/renamed.bsp";
+  assertEqual(
+    cache.findName("maps/renamed.bsp"),
+    third,
+    "finds externally renamed slot",
+  );
+  const freshC = cache.findName("maps/c.bsp");
+  assertEqual(
+    freshC !== third,
+    true,
+    "old name no longer aliases renamed slot",
+  );
+  assertEqual(cache.state.mod_numknown, 4, "allocated fourth slot");
+
+  // External reset of state.mod_numknown: index resyncs and starts from slot 0
+  cache.state.mod_numknown = 0;
+  const afterReset = cache.findName("maps/a.bsp");
+  assertEqual(afterReset, cache.known[0], "resynced reset starts at slot 0");
+  assertEqual(cache.state.mod_numknown, 1, "mod_numknown incremented from 0");
+  assertEqual(
+    cache.findName("maps/reused.bsp"),
+    cache.known[1],
+    "stale pre-reset index entry not returned",
+  );
+
+  // MAX_MOD_KNOWN cap enforcement
+  cache.state.mod_numknown = 0;
+  for (let i = 0; i < MAX_MOD_KNOWN; i++) {
+    cache.findName(`progs/slot_${i}.mdl`);
+  }
+  assertEqual(
+    cache.state.mod_numknown,
+    MAX_MOD_KNOWN,
+    "filled to MAX_MOD_KNOWN",
+  );
+  assertThrows(
+    () => cache.findName("progs/overflow.mdl"),
+    /mod_numknown == MAX_MOD_KNOWN/,
+    "overflow past MAX_MOD_KNOWN throws",
+  );
+  // Clearing one slot at full capacity allows reuse without overflowing
+  cache.known[10].name = "";
+  const recycledAtCap = cache.findName("progs/recycled.mdl");
+  assertEqual(recycledAtCap, cache.known[10], "reuses empty slot at cap");
+});
+
+Deno.test("ModelCache decompressVis and leafPVS handle null vis, RLE zero runs, and grow-only reuse", () => {
+  const warnings = [];
+  const cache = new ModelCache({ printf: (msg) => warnings.push(msg) });
+  const mod = new types_mod.model_t();
+  mod.name = "maps/vis_unit.bsp";
+  mod.numleafs = 24; // 3-byte row
+
+  const solidLeaf = new types_mod.mleaf_t();
+  solidLeaf.contents = bspfile.CONTENTS_SOLID;
+  const rleLeaf = new types_mod.mleaf_t();
+  rleLeaf.contents = bspfile.CONTENTS_EMPTY;
+  rleLeaf.compressed_vis = new Uint8Array([0x5a, 0x00, 0x01, 0xa5]);
+  rleLeaf.compressed_vis_offset = 0;
+  const noVisLeaf = new types_mod.mleaf_t();
+  noVisLeaf.contents = bspfile.CONTENTS_EMPTY;
+  noVisLeaf.compressed_vis = null;
+  mod.leafs = [solidLeaf, rleLeaf, noVisLeaf];
+
+  // Solid leaf 0 returns novis (all 0xff)
+  const novis = cache.leafPVS(solidLeaf, mod);
+  assertEqual(novis.length, 3, "novis sized to 3 bytes");
+  assertEqual(novis[0], 0xff, "novis[0]");
+  assertEqual(novis[1], 0xff, "novis[1]");
+  assertEqual(novis[2], 0xff, "novis[2]");
+
+  // RLE decompression with zero run
+  const pvs1 = cache.leafPVS(rleLeaf, mod);
+  assertEqual(pvs1[0], 0x5a, "literal byte 0");
+  assertEqual(pvs1[1], 0x00, "zero run byte 1");
+  assertEqual(pvs1[2], 0xa5, "literal byte 2");
+
+  // Null compressed_vis returns all 0xff in the SAME reused buffer
+  const pvsNull = cache.leafPVS(noVisLeaf, mod);
+  assertEqual(pvsNull, pvs1, "decompressed buffer reused without allocation");
+  assertEqual(pvsNull[0], 0xff, "null vis[0]");
+  assertEqual(pvsNull[1], 0xff, "null vis[1]");
+  assertEqual(pvsNull[2], 0xff, "null vis[2]");
+
+  // Growing to a larger leaf count grows both buffers and stays reusable
+  mod.numleafs = 128; // 16-byte row
+  const grownNoVis = cache.leafPVS(solidLeaf, mod);
+  assertEqual(grownNoVis.length, 16, "novis grew to 16 bytes");
+  assertEqual(grownNoVis[15], 0xff, "grown novis tail filled with 0xff");
+  assertEqual(cache.leafPVS(solidLeaf, mod), grownNoVis, "grown novis reused");
+
+  const grownVis = cache.decompressVis(
+    new Uint8Array([0x01, 0x00, 0x0e, 0x80]),
+    0,
+    mod,
+  );
+  assertEqual(grownVis.length, 16, "decompressed grew to 16 bytes");
+  assertEqual(grownVis[0], 0x01, "grown byte 0");
+  assertEqual(grownVis[14], 0x00, "grown zero run end");
+  assertEqual(grownVis[15], 0x80, "grown byte 15");
+  assertEqual(warnings.length, 0, "no warnings on valid vis");
+});
+
+Deno.test("ModelCache.pointInLeaf traverses BSP nodes via isLeafNode", () => {
+  const cache = new ModelCache();
+  assertThrows(
+    () => cache.pointInLeaf([0, 0, 0], null),
+    /Mod_PointInLeaf: bad model/,
+    "null model throws",
+  );
+
+  const mod = new types_mod.model_t();
+  assertThrows(
+    () => cache.pointInLeaf([0, 0, 0], mod),
+    /Mod_PointInLeaf: bad model/,
+    "model without nodes throws",
+  );
+
+  // Two-level tree:
+  // root splits on x = 10 -> front: leafFront, back: subNode
+  // subNode splits on y = 0 -> front: leafBackPosY, back: leafBackNegY
+  const leafFront = new types_mod.mleaf_t();
+  leafFront.contents = bspfile.CONTENTS_EMPTY;
+  leafFront._leafIndex = 1;
+
+  const leafBackPosY = new types_mod.mleaf_t();
+  leafBackPosY.contents = bspfile.CONTENTS_WATER;
+  leafBackPosY._leafIndex = 2;
+
+  const leafBackNegY = new types_mod.mleaf_t();
+  leafBackNegY.contents = bspfile.CONTENTS_SOLID;
+  leafBackNegY._leafIndex = 3;
+
+  const planeX = new types_mod.mplane_t();
+  planeX.normal.set([1, 0, 0]);
+  planeX.dist = 10;
+
+  const planeY = new types_mod.mplane_t();
+  planeY.normal.set([0, 1, 0]);
+  planeY.dist = 0;
+
+  const subNode = new types_mod.mnode_t();
+  subNode.contents = 0;
+  subNode.plane = planeY;
+  subNode.children = [leafBackPosY, leafBackNegY];
+
+  const root = new types_mod.mnode_t();
+  root.contents = 0;
+  root.plane = planeX;
+  root.children = [leafFront, subNode];
+
+  mod.nodes = [root, subNode];
+
+  assertEqual(cache.pointInLeaf([15, 0, 0], mod), leafFront, "x > 10 -> front");
+  assertEqual(
+    cache.pointInLeaf([10, 5, 0], mod),
+    leafBackPosY,
+    "x == 10 goes back, y > 0 -> backPosY",
+  );
+  assertEqual(
+    cache.pointInLeaf([-5, -1, 42], mod),
+    leafBackNegY,
+    "x < 10, y < 0 -> backNegY",
+  );
+});
+
+Deno.test("ModelCache.loadModel rejects truncated buffers and synchronizes state.loadmodel", () => {
+  const files = new Map();
+  files.set("progs/tiny0.mdl", new ArrayBuffer(0));
+  files.set("progs/tiny3.mdl", new ArrayBuffer(3));
+
+  const aliasBuf = new ArrayBuffer(8);
+  new DataView(aliasBuf).setInt32(0, types_mod.IDPOLYHEADER, true);
+  files.set("progs/valid.mdl", aliasBuf);
+
+  const spriteBuf = new ArrayBuffer(8);
+  new DataView(spriteBuf).setInt32(0, types_mod.IDSPRITEHEADER, true);
+  files.set("progs/valid.spr", spriteBuf);
+
+  const brushBuf = new ArrayBuffer(8);
+  new DataView(brushBuf).setInt32(0, bspfile.BSPVERSION, true);
+  files.set("maps/valid.bsp", brushBuf);
+
+  const seen = [];
+  const cache = new ModelCache({
+    loaders: {
+      loadFile: (name) => files.get(name) ?? null,
+      loadAlias: (mod) => {
+        seen.push(["alias", mod.name, cache.state.loadmodel === mod]);
+        mod.type = types_mod.mod_alias;
+        mod.cache.data = new types_mod.aliashdr_t();
+      },
+      loadSprite: (mod) => {
+        seen.push(["sprite", mod.name, cache.state.loadmodel === mod]);
+        mod.type = types_mod.mod_sprite;
+        mod.cache.data = new types_mod.msprite_t();
+      },
+      loadBrush: (mod) => {
+        seen.push(["brush", mod.name, cache.state.loadmodel === mod]);
+        mod.type = types_mod.mod_brush;
+      },
+    },
+  });
+
+  // Truncated (< 4 bytes) buffers fail cleanly instead of throwing RangeError
+  for (const name of ["progs/tiny0.mdl", "progs/tiny3.mdl"]) {
+    const mod = cache.findName(name);
+    assertEqual(
+      cache.loadModel(mod, false),
+      null,
+      `${name} crash=false -> null`,
+    );
+    assertEqual(mod.needload, true, `${name} stays needload after null`);
+    assertThrows(
+      () => cache.loadModel(mod, true),
+      /Host_Error: Mod_LoadModel: .* is truncated/,
+      `${name} crash=true throws Host_Error`,
+    );
+  }
+
+  // Format dispatch & state.loadmodel synchronization
+  const mAlias = cache.forName("progs/valid.mdl", true);
+  const mSprite = cache.forName("progs/valid.spr", true);
+  const mBrush = cache.forName("maps/valid.bsp", true);
+  assertEqual(seen.length, 3, "dispatched all three formats");
+  assertEqual(seen[0][0], "alias", "dispatched alias");
+  assertEqual(seen[0][2], true, "loadmodel synced for alias");
+  assertEqual(seen[1][0], "sprite", "dispatched sprite");
+  assertEqual(seen[1][2], true, "loadmodel synced for sprite");
+  assertEqual(seen[2][0], "brush", "dispatched brush");
+  assertEqual(seen[2][2], true, "loadmodel synced for brush");
+  assertEqual(cache.extraData(mAlias), mAlias.cache.data, "extraData hit");
+  assertEqual(mSprite.needload, false, "sprite loaded");
+  assertEqual(mBrush.needload, false, "brush loaded");
+
+  // Custom freeTexture hook on clearAll
+  const freed = [];
+  const tex = makeTexture("custom_free");
+  mBrush._threeTextures.add(tex);
+  cache.clearAll((t) => freed.push(t));
+  assertEqual(freed.length, 1, "custom freeTexture called once");
+  assertEqual(freed[0], tex, "custom freeTexture received texture");
+  assertEqual(
+    tex.disposals,
+    0,
+    "default dispose bypassed when freeTexture set",
+  );
+  assertEqual(mAlias.needload, false, "alias kept across clearAll");
+  assertEqual(mBrush.needload, true, "brush cleared");
+  assertEqual(mSprite.needload, true, "sprite cleared");
+
+  // readString bounds clamping and NUL termination
+  const bytes = new Uint8Array([0x71, 0x75, 0x61, 0x6b, 0x65, 0x00, 0x21]);
+  assertEqual(readString(bytes, 0, 16), "quake", "stops at NUL");
+  assertEqual(readString(bytes, 2, 2), "ak", "stops at maxLen");
+  assertEqual(readString(bytes, 6, 10), "!", "clamps to buffer end");
+  assertEqual(readString(bytes, 100, 10), "", "offset past end returns empty");
 });
