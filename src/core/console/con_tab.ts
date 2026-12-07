@@ -25,7 +25,7 @@ import {
   cmd_state,
   type cmdalias_t,
 } from "./cmd_state.ts";
-import { Cvar_FindVar, type cvar_t } from "./cvar.ts";
+import type { cvar_t } from "./cvar.ts";
 import { cvar_state } from "./cvar_state.ts";
 
 /** Ironwail's `tab_t`: a single tab-completion match. */
@@ -74,7 +74,7 @@ function lowerBound(list: readonly tab_t[], name: string): number {
 }
 
 const DEFAULT_SOURCES: TabCompleterSources = {
-  findVar: Cvar_FindVar,
+  findVar: (name: string) => cvar_state.cvar_vars.get(name) ?? null,
   cvars: () => cvar_state.cvar_vars.values(),
   commands: () => cmd_state.cmd_functions.values(),
   aliases: () => cmd_state.cmd_alias.values(),

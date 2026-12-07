@@ -18,11 +18,19 @@ const MAX_ARGS = 80;
 /**
  * Tokenized Quake command line (WinQuake cmd.c cmd_argc/cmd_argv/cmd_args).
  * Uses a zero-slice index scanner matching COM_Parse's exact grammar.
- * Instantiable for isolated testing; `cmd_args.ts` owns the default instance.
+ * Instantiable for isolated testing; `CommandSystem` owns the live instance.
  */
 export class CommandLine {
   readonly #tokens: string[] = [];
   #args: string | null = null;
+  readonly #printf: (fmt: string, ...args: unknown[]) => void;
+
+  /** Creates a command-line tokenizer using `printf` for diagnostics (defaults to `Con_Printf`). */
+  constructor(
+    printf: (fmt: string, ...args: unknown[]) => void = Con_Printf,
+  ) {
+    this.#printf = printf;
+  }
 
   /** Number of parsed tokens in the current command line. */
   get argc(): number {
@@ -48,7 +56,7 @@ export class CommandLine {
    */
   checkParm(parm: string | null): number {
     if (parm === null || parm === undefined) {
-      Con_Printf("Cmd_CheckParm: NULL\n");
+      this.#printf("Cmd_CheckParm: NULL\n");
       return 0;
     }
 

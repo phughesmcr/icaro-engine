@@ -591,6 +591,10 @@ const cvarCommandOps: CvarCommandOps = {
   create: Cvar_Create,
   reset: Cvar_Reset,
   sortedList: Cvar_SortedList,
+  argc: Cmd_Argc,
+  argv: Cmd_Argv,
+  textSource: Cmd_TextSource,
+  printf: Con_Printf,
 };
 
 /** Registers the cvar console commands (`cvarlist`, `toggle`, `cycle`, `inc`, `reset*`, `set`/`seta`, Ironwail `cvar.c`). */

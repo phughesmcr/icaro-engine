@@ -73,10 +73,15 @@ export class CommandBuffer {
   #size = 0;
   #wait = false;
   readonly #maxsize: number;
+  readonly #printf: (fmt: string, ...args: unknown[]) => void;
 
   /** Creates a command buffer capped at `maxsize` characters (defaults to 256 KiB). */
-  constructor(maxsize = CBUF_SIZE) {
+  constructor(
+    maxsize = CBUF_SIZE,
+    printf: (fmt: string, ...args: unknown[]) => void = Con_Printf,
+  ) {
     this.#maxsize = maxsize;
+    this.#printf = printf;
   }
 
   /** Maximum total character length accepted before reporting overflow. */
@@ -160,7 +165,7 @@ export class CommandBuffer {
   /** Adds command text at the end of the buffer. */
   addText(text: string, source = "console"): void {
     if (this.#size + text.length >= this.#maxsize) {
-      Con_Printf("Cbuf_AddText: overflow\n");
+      this.#printf("Cbuf_AddText: overflow\n");
       return;
     }
 
@@ -185,7 +190,7 @@ export class CommandBuffer {
 
     const totalLen = (needLeadingNl ? 1 : 0) + text.length;
     if (this.#size + totalLen >= this.#maxsize) {
-      Con_Printf("Cbuf_AddText: overflow\n");
+      this.#printf("Cbuf_AddText: overflow\n");
       return;
     }
 
@@ -215,7 +220,7 @@ export class CommandBuffer {
   insertText(text: string, source = "console"): void {
     const needed = text.length + 1;
     if (this.#size + needed >= this.#maxsize) {
-      Con_Printf("Cbuf_InsertText: overflow\n");
+      this.#printf("Cbuf_InsertText: overflow\n");
       return;
     }
 

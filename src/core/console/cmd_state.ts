@@ -83,11 +83,16 @@ export interface cmd_state_t {
   cmd_text_source: string;
 }
 
+/** Creates a fresh, empty `cmd_state_t` instance for isolated console systems. */
+export function createCmdState(): cmd_state_t {
+  return {
+    cmd_alias: new Map(),
+    cmd_source: src_command,
+    cmd_functions: new Map(),
+    cmd_server_text: false,
+    cmd_text_source: "console",
+  };
+}
+
 /** The command state (WinQuake cmd.h / cmd.c globals). */
-export const cmd_state: cmd_state_t = {
-  cmd_alias: new Map(),
-  cmd_source: src_command,
-  cmd_functions: new Map(),
-  cmd_server_text: false,
-  cmd_text_source: "console",
-};
+export const cmd_state: cmd_state_t = createCmdState();
