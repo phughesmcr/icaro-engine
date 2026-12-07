@@ -34,6 +34,7 @@ const { ConsoleSystem, defaultConsole } = await import(
 const { key_lines } = await import("../src/core/key_tables.ts");
 const { key_state } = await import("../src/core/key_state.ts");
 const sz = await import("../src/core/sz.ts");
+const { SERVER_OK } = await import("../src/platform/trust.ts");
 
 const printed = [];
 
@@ -558,4 +559,38 @@ Deno.test("CommandBuffer with injected printf routes overflow without leaking to
     "Cbuf_AddText: overflow\nCbuf_AddText: overflow\nCbuf_InsertText: overflow\n",
     "injected printf received overflow warnings",
   );
+});
+
+Deno.test("CommandSystem re-entrant cbufExecute preserves scratch buffer and execution contexts", () => {
+  const sys = new ConsoleSystem();
+  sys.cmds.init();
+  const localVar = new cvar.cvar_t("reent_local", "0");
+  const srvVar = new cvar.cvar_t("reent_srv", "0", false, false, SERVER_OK);
+  sys.cvars.registerVariable(localVar);
+  sys.cvars.registerVariable(srvVar);
+
+  const observed = [];
+  sys.cmds.addCommand("reent_trigger", () => {
+    observed.push(
+      `before:${sys.cmds.fromServer()}:${sys.cmds.textSource()}`,
+    );
+    sys.cmds.cbuf.addMarkedText("reent_srv 9\n", cbuf.CMD_MARK_SERVER);
+    sys.cmds.cbufExecute();
+    observed.push(
+      `after:${sys.cmds.fromServer()}:${sys.cmds.textSource()}`,
+    );
+  });
+
+  sys.cmds.cbuf.addText("reent_trigger; reent_local 4\n", "outer.cfg");
+  sys.cmds.cbufExecute();
+
+  assertEqual(
+    observed.join("|"),
+    "before:false:outer.cfg|after:false:outer.cfg",
+    "outer context restored after nested cbufExecute",
+  );
+  assertEqual(srvVar.string, "9", "nested server cvar set");
+  assertEqual(srvVar.source, "stuffcmd", "nested server cvar source");
+  assertEqual(localVar.string, "4", "trailing local cvar set");
+  assertEqual(localVar.source, "outer.cfg", "trailing local cvar source");
 });

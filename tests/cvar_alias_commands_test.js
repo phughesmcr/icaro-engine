@@ -456,6 +456,8 @@ Deno.test("nested Cmd_ExecuteString restores cmd_state cleanly", () => {
       source: cmd_state.cmd_source,
       textSource: cmd_state.cmd_text_source,
       fromServer: cmd_state.cmd_server_text,
+      cmdFromServer: cmd.Cmd_FromServer(),
+      cmdTextSource: cmd.Cmd_TextSource(),
     });
     cmd.Cmd_ExecuteString("zz_inner_ctx", cmd.src_client, {
       textSource: "inner.cfg",
@@ -466,6 +468,8 @@ Deno.test("nested Cmd_ExecuteString restores cmd_state cleanly", () => {
       source: cmd_state.cmd_source,
       textSource: cmd_state.cmd_text_source,
       fromServer: cmd_state.cmd_server_text,
+      cmdFromServer: cmd.Cmd_FromServer(),
+      cmdTextSource: cmd.Cmd_TextSource(),
     });
   });
   cmd.Cmd_AddCommand("zz_inner_ctx", () => {
@@ -474,6 +478,8 @@ Deno.test("nested Cmd_ExecuteString restores cmd_state cleanly", () => {
       source: cmd_state.cmd_source,
       textSource: cmd_state.cmd_text_source,
       fromServer: cmd_state.cmd_server_text,
+      cmdFromServer: cmd.Cmd_FromServer(),
+      cmdTextSource: cmd.Cmd_TextSource(),
     });
   }, SERVER_OK);
 
@@ -491,10 +497,26 @@ Deno.test("nested Cmd_ExecuteString restores cmd_state cleanly", () => {
       "outer-before textSource",
     );
     assertEqual(snapshots[0].fromServer, false, "outer-before fromServer");
+    assertEqual(
+      snapshots[0].cmdFromServer,
+      false,
+      "outer-before Cmd_FromServer",
+    );
+    assertEqual(
+      snapshots[0].cmdTextSource,
+      "outer.cfg",
+      "outer-before Cmd_TextSource",
+    );
 
     assertEqual(snapshots[1].source, cmd.src_client, "inner source");
     assertEqual(snapshots[1].textSource, "inner.cfg", "inner textSource");
     assertEqual(snapshots[1].fromServer, true, "inner fromServer");
+    assertEqual(snapshots[1].cmdFromServer, true, "inner Cmd_FromServer");
+    assertEqual(
+      snapshots[1].cmdTextSource,
+      "stuffcmd",
+      "inner Cmd_TextSource",
+    );
 
     assertEqual(snapshots[2].source, cmd.src_command, "outer-after source");
     assertEqual(
@@ -507,6 +529,16 @@ Deno.test("nested Cmd_ExecuteString restores cmd_state cleanly", () => {
       false,
       "outer-after fromServer restored",
     );
+    assertEqual(
+      snapshots[2].cmdFromServer,
+      false,
+      "outer-after Cmd_FromServer restored",
+    );
+    assertEqual(
+      snapshots[2].cmdTextSource,
+      "outer.cfg",
+      "outer-after Cmd_TextSource restored",
+    );
 
     assertEqual(cmd_state.cmd_source, cmd.src_command, "top source restored");
     assertEqual(
@@ -517,6 +549,146 @@ Deno.test("nested Cmd_ExecuteString restores cmd_state cleanly", () => {
     assertEqual(cmd_state.cmd_server_text, false, "top fromServer restored");
   } finally {
     cmd.Cmd_RemoveCommand("zz_outer_ctx");
+  }
+});
+
+Deno.test("nested executeString and throw preserve scratch context for Cvar_Command and cvar commands", () => {
+  const srvVar = new cvar.cvar_t(
+    "test_cac_reent_srv",
+    "0",
+    false,
+    false,
+    SERVER_OK,
+  );
+  const localVar = new cvar.cvar_t("test_cac_reent_local", "0");
+  cvar.Cvar_RegisterVariable(srvVar);
+  cvar.Cvar_RegisterVariable(localVar);
+
+  cmd.Cmd_AddCommand("zz_reent_throw", () => {
+    throw new Error("boom");
+  }, SERVER_OK);
+
+  cmd.Cmd_AddCommand("zz_reent_outer", () => {
+    // Nested server cvar command overwrites scratch #execCtx
+    cmd.Cmd_ExecuteString("test_cac_reent_srv 7", cmd.src_command, {
+      textSource: "inner.cfg",
+      fromServer: true,
+    });
+    // Nested throwing command under different context must also restore in finally
+    let threw = false;
+    try {
+      cmd.Cmd_ExecuteString("zz_reent_throw", cmd.src_client, {
+        textSource: "throw.cfg",
+        fromServer: true,
+        csqcUntrusted: true,
+      });
+    } catch {
+      threw = true;
+    }
+    assertEqual(threw, true, "inner throw propagated");
+    assertEqual(cmd.Cmd_FromServer(), false, "fromServer restored after throw");
+    assertEqual(
+      cmd.Cmd_TextSource(),
+      "outer.cfg",
+      "textSource restored after throw",
+    );
+    // Subsequent cvar command inherits outer.cfg and fromServer=false
+    cmd.Cmd_ExecuteString("inc test_cac_reent_local 3", cmd.src_command);
+  });
+
+  try {
+    cmd.Cmd_ExecuteString("zz_reent_outer", cmd.src_command, {
+      textSource: "outer.cfg",
+      fromServer: false,
+    });
+    assertEqual(srvVar.string, "7", "nested server cvar set");
+    assertEqual(srvVar.source, "stuffcmd", "nested server cvar source");
+    assertEqual(localVar.string, "3", "outer cvar command updated");
+    assertEqual(
+      localVar.source,
+      "outer.cfg",
+      "outer cvar command preserved outer.cfg source",
+    );
+    assertEqual(cmd.Cmd_FromServer(), false, "top fromServer clean");
+    assertEqual(cmd.Cmd_TextSource(), "console", "top textSource clean");
+  } finally {
+    cmd.Cmd_RemoveCommand("zz_reent_outer");
+    cvar.Cvar_RestoreServerChanges();
+    cvar.Cvar_Set("test_cac_reent_srv", "0");
+    cvar.Cvar_Set("test_cac_reent_local", "0");
+  }
+});
+
+Deno.test("remote server stuffcmd cvar.source parity for cvar commands, blocked commands, and SERVER_OK handlers", () => {
+  const v = new cvar.cvar_t("test_cac_srv_src", "1", true, false, SERVER_OK);
+  cvar.Cvar_RegisterVariable(v);
+
+  cmd.Cmd_AddCommand("zz_srv_set_cvar", () => {
+    cvar.Cvar_SetValue("test_cac_srv_src", 42);
+  }, SERVER_OK);
+  cmd.Cmd_AddCommand("zz_srv_reset_cvar", () => {
+    cvar.Cvar_Reset("test_cac_srv_src");
+  }, SERVER_OK);
+
+  const key = cvar.Cvar_StorageKey(null, "test_cac_srv_src");
+  try {
+    // Establish a non-default player value and config source
+    cmd.Cbuf_AddText("test_cac_srv_src 5\n", "config.cfg");
+    cmd.Cbuf_Execute();
+    assertEqual(v.string, "5", "player value");
+    assertEqual(v.source, "config.cfg", "player source");
+
+    // 1) Non-SERVER_OK cvar commands are blocked under Cbuf_AddServerText
+    for (
+      const blocked of [
+        "set test_cac_srv_src 9",
+        "seta test_cac_srv_src 9",
+        "toggle test_cac_srv_src",
+        "inc test_cac_srv_src",
+        "cycle test_cac_srv_src 1 2 5",
+        "cycleback test_cac_srv_src 1 2 5",
+        "reset test_cac_srv_src",
+        "resetall",
+        "resetcfg",
+      ]
+    ) {
+      cmd.Cbuf_AddServerText(blocked + "\n");
+      cmd.Cbuf_Execute();
+      assertEqual(v.string, "5", `blocked command kept value: ${blocked}`);
+      assertEqual(
+        v.source,
+        "config.cfg",
+        `blocked command kept source: ${blocked}`,
+      );
+    }
+
+    // 2) Direct SERVER_OK cvar command from stuffcmd sets source="stuffcmd"
+    cmd.Cbuf_AddServerText("test_cac_srv_src 9\n");
+    cmd.Cbuf_Execute();
+    assertEqual(v.string, "9", "server cvar command applied");
+    assertEqual(v.source, "stuffcmd", "server cvar command source");
+    assertEqual(localStorage.getItem(key), "5", "server value not persisted");
+
+    // 3) SERVER_OK command calling Cvar_SetValue/Cvar_Reset directly under stuffcmd
+    cmd.Cbuf_AddServerText("zz_srv_set_cvar\n");
+    cmd.Cbuf_Execute();
+    assertEqual(v.string, "42", "SERVER_OK handler Cvar_SetValue applied");
+    assertEqual(v.source, "stuffcmd", "SERVER_OK handler source is stuffcmd");
+    assertEqual(localStorage.getItem(key), "5", "handler value not persisted");
+
+    cmd.Cbuf_AddServerText("zz_srv_reset_cvar\n");
+    cmd.Cbuf_Execute();
+    assertEqual(v.string, "1", "SERVER_OK handler Cvar_Reset applied");
+    assertEqual(v.source, "stuffcmd", "SERVER_OK reset source is stuffcmd");
+
+    // 4) Restore puts back both value and pre-server source
+    cvar.Cvar_RestoreServerChanges();
+    assertEqual(v.string, "5", "restored player value");
+    assertEqual(v.source, "config.cfg", "restored player source");
+  } finally {
+    cvar.Cvar_RestoreServerChanges();
+    cvar.Cvar_Set("test_cac_srv_src", "1");
+    localStorage.removeItem(key);
   }
 });
 
