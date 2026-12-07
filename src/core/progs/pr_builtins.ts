@@ -9,7 +9,7 @@
 // (docs/design/csqc-design-2026-12.md).
 
 import {
-  COM_Parse,
+  ComParser,
   Con_DPrintf,
   Con_Printf,
   LOC_Format,
@@ -45,7 +45,6 @@ import {
   Cvar_VariableValue,
 } from "../console/cvar.ts";
 import { PR_GlobalStruct, qcvm } from "./progs_state.ts";
-import { parse_state } from "../parse_state.ts";
 import { Sys_Random } from "../../platform/sys.ts";
 
 // BUILT-IN FUNCTIONS
@@ -728,24 +727,9 @@ export function PF_ArgC() {
 function tokenizeqc(str: string): number {
   const qctoken = qcvm.qctoken;
   qctoken.length = 0;
-  let pos = 0;
-  while (qctoken.length < MAXQCTOKENS) {
-    // skip whitespace here so the token's start is accurate
-    while (pos < str.length && str.charCodeAt(pos) <= 32) {
-      pos++;
-    }
-
-    if (pos >= str.length) {
-      break;
-    }
-
-    const rest = COM_Parse(str.slice(pos));
-    if (rest === null) {
-      break;
-    }
-
-    qctoken.push(parse_state.com_token);
-    pos = str.length - rest.length;
+  const parser = new ComParser(str);
+  while (qctoken.length < MAXQCTOKENS && parser.next()) {
+    qctoken.push(parser.token);
   }
 
   return qctoken.length;
@@ -791,11 +775,11 @@ export function PF_stof() {
 }
 
 export function PF_stov() {
-  let s: string | null = G_STRING(OFS_PARM0);
+  const parser = new ComParser(G_STRING(OFS_PARM0));
   const v = G_VECTOR(OFS_RETURN);
   for (let i = 0; i < 3; i++) {
-    s = COM_Parse(s);
-    v[i] = PF_atof(parse_state.com_token);
+    parser.next();
+    v[i] = PF_atof(parser.token);
   }
 }
 

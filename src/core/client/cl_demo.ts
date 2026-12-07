@@ -6,7 +6,6 @@ import { MAX_MSGLEN } from "../engine_defs.ts";
 import {
   COM_DefaultExtension,
   Con_Printf,
-  LittleLong,
   MSG_WriteByte,
   SZ_Clear,
 } from "../common.ts";
@@ -192,7 +191,7 @@ export function CL_GetMessage() {
       cls.demodata.byteOffset + cls.demopos,
       4,
     );
-    const msgsize = LittleLong(view.getInt32(0, true)); // little-endian
+    const msgsize = view.getInt32(0, true); // little-endian
     cls.demopos += 4;
 
     // read view angles (3 floats = 12 bytes)

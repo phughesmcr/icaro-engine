@@ -16,8 +16,8 @@ import {
   Storage_SetSetting,
 } from "../platform/storage_port.ts";
 import {
-  COM_Parse,
   COM_StripExtension,
+  ComParser,
   Con_DPrintf,
   Con_Printf,
   Con_Warning,
@@ -64,8 +64,8 @@ import { PR_ExecuteProgram } from "./progs/pr_exec.ts";
 import { PR_ParmKey } from "./server/progdefs.ts";
 import {
   ED_NewString,
-  ED_ParseEdict,
-  ED_ParseGlobals,
+  ED_ParseEdictFromParser,
+  ED_ParseGlobalsFromParser,
   ED_Write,
   ED_WriteGlobals,
   nomonsters,
@@ -143,7 +143,6 @@ import { host_state } from "./host_state.ts";
 import { PR_GlobalStruct, qcvm } from "./progs/progs_state.ts";
 import { cmd_state } from "./console/cmd_state.ts";
 import { key_state } from "./key_state.ts";
-import { parse_state } from "./parse_state.ts";
 import { game_client_state } from "./game_client.ts";
 import type { GameModule } from "./game_module.ts";
 
@@ -1694,7 +1693,8 @@ function Host_Kick_f() {
     if (Cmd_Argc() > 2) {
       // message = COM_Parse( Cmd_Args() ): skip the first token (the
       // player name, or the '#')
-      let args = COM_Parse(Cmd_Args()) || "";
+      const parser = new ComParser(Cmd_Args() ?? "");
+      let args = parser.next() ? parser.text.substring(parser.pos) : "";
       if (byNumber) {
         args = args.substring(1); // skip the #
         while (args.charAt(0) === " ") { // skip white space
@@ -2128,24 +2128,23 @@ function Host_Loadgame_f() {
   // load the edicts out of the savegame file. The rest of the file is
   // parsed as one token stream, as in C, so a } inside a quoted value
   // doesn't end its block.
-  let data: string | null = allLines.slice(lineIdx).join("\n");
+  const parser = new ComParser(allLines.slice(lineIdx).join("\n"));
   let entnum = -1; // -1 is the globals
 
-  while (data !== null && data.length > 0) {
-    data = COM_Parse(data);
-    if (parse_state.com_token.length === 0) break; // end of file
-    if (parse_state.com_token !== "{") {
+  while (parser.next()) {
+    if (parser.token.length === 0) break; // end of file
+    if (parser.token !== "{") {
       server_context.Host_Error("First token isn't a brace"); // id: Sys_Error; Ironwail's Host_Error
     }
 
     if (entnum === -1) {
       // parse the global vars
-      data = ED_ParseGlobals(data);
+      ED_ParseGlobalsFromParser(parser);
     } else {
       // parse an edict
       const ent = EDICT_NUM(entnum);
       ent.free = false;
-      data = ED_ParseEdict(data, ent);
+      ED_ParseEdictFromParser(parser, ent);
 
       // link it into the bsp tree
       if (ent.free === false) {

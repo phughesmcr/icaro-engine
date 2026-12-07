@@ -7,7 +7,8 @@
  * @module
  */
 
-import { Con_Printf } from "../com_args.ts";
+import { Con_Printf } from "../common/con_print.ts";
+import { scanComToken } from "../common/parse.ts";
 
 const MAX_ARGS = 80;
 
@@ -93,82 +94,12 @@ export class CommandLine {
       }
 
       // Scan one token using COM_Parse's exact grammar (no substring slices)
-      let ch = 0;
-      while (true) {
-        while (pos < len && text.charCodeAt(pos) <= 32) {
-          pos++;
-        }
-        if (pos >= len) return;
-
-        ch = text.charCodeAt(pos);
-
-        // '//' line comment
-        if (ch === 47 && pos + 1 < len && text.charCodeAt(pos + 1) === 47) {
-          while (pos < len && text.charCodeAt(pos) !== 10) {
-            pos++;
-          }
-          continue;
-        }
-
-        // '/*' block comment
-        if (ch === 47 && pos + 1 < len && text.charCodeAt(pos + 1) === 42) {
-          pos += 2;
-          while (
-            pos < len &&
-            !(text.charCodeAt(pos) === 42 && pos + 1 < len &&
-              text.charCodeAt(pos + 1) === 47)
-          ) {
-            pos++;
-          }
-          if (pos < len) {
-            pos += 2;
-          }
-          continue;
-        }
-
-        break;
-      }
-
-      let token: string;
-      if (ch === 34) { // '"'
-        pos++;
-        const start = pos;
-        while (pos < len && text.charCodeAt(pos) !== 34) {
-          pos++;
-        }
-        token = text.slice(start, pos);
-        if (pos < len) pos++;
-      } else if (
-        ch === 123 || // '{'
-        ch === 125 || // '}'
-        ch === 41 || // ')'
-        ch === 40 || // '('
-        ch === 39 || // "'"
-        ch === 58 // ':'
-      ) {
-        token = text[pos];
-        pos++;
-      } else {
-        const start = pos;
-        while (pos < len) {
-          const c = text.charCodeAt(pos);
-          if (
-            c <= 32 ||
-            c === 123 || // '{'
-            c === 125 || // '}'
-            c === 41 || // ')'
-            c === 40 || // '('
-            c === 39 // "'"
-          ) {
-            break;
-          }
-          pos++;
-        }
-        token = text.slice(start, pos);
-      }
+      const scan = scanComToken(text, pos);
+      if (scan.nextPos === -1) return;
+      pos = scan.nextPos;
 
       if (this.#tokens.length < MAX_ARGS) {
-        this.#tokens.push(token);
+        this.#tokens.push(scan.token);
       }
     }
   }

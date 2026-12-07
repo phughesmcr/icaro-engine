@@ -2,7 +2,7 @@
 // entity dictionary
 
 import { Sys_Error } from "../../platform/sys.ts";
-import { COM_Parse, Con_DPrintf, Con_Printf, Q_atof } from "../common.ts";
+import { ComParser, Con_DPrintf, Con_Printf, Q_atof } from "../common.ts";
 import { Cmd_AddCommand, Cmd_Argv } from "../console/cmd.ts";
 import {
   Cvar_Create,
@@ -71,7 +71,6 @@ import {
   SV_Server,
   SV_ServerStatic,
 } from "../server_context.ts";
-import { parse_state } from "../parse_state.ts";
 
 // Module state
 
@@ -612,29 +611,27 @@ export function ED_WriteGlobals(lines: string[]): void {
 }
 
 /**
- * Returns the text after the closing brace, as Ironwail's does (id's returns
- * nothing; Host_Loadgame_f needs it to go on to the edicts).
+ * Parses a globals block from `parser`, stopping after the closing `}`.
  */
-export function ED_ParseGlobals(data: string | null): string | null {
+export function ED_ParseGlobalsFromParser(parser: ComParser): void {
   while (true) {
     // parse key
-    data = COM_Parse(data);
-    if (parse_state.com_token === "}") {
+    const hasKey = parser.next();
+    if (parser.token === "}") {
       break;
     }
-    if (data === null) {
+    if (hasKey === false) {
       PR_HostError("ED_ParseEntity: EOF without closing brace"); // id: Sys_Error; Ironwail's Host_Error (deliberate deviation)
     }
 
-    const keyname = parse_state.com_token;
+    const keyname = parser.token;
 
     // parse value
-    data = COM_Parse(data);
-    if (data === null) {
+    if (parser.next() === false) {
       PR_HostError("ED_ParseEntity: EOF without closing brace"); // id: Sys_Error; Ironwail's Host_Error (deliberate deviation)
     }
 
-    if (parse_state.com_token === "}") {
+    if (parser.token === "}") {
       PR_HostError("ED_ParseEntity: closing brace without data"); // id: Sys_Error; Ironwail's Host_Error (deliberate deviation)
     }
 
@@ -644,12 +641,20 @@ export function ED_ParseGlobals(data: string | null): string | null {
       continue;
     }
 
-    if (!ED_ParseEpair(qcvm.pr_globals!, key, parse_state.com_token)) {
+    if (!ED_ParseEpair(qcvm.pr_globals!, key, parser.token)) {
       PR_HostError("ED_ParseGlobals: parse error"); // Host_Error as in id
     }
   }
+}
 
-  return data;
+/**
+ * Returns the text after the closing brace, as Ironwail's does (id's returns
+ * nothing; Host_Loadgame_f needs it to go on to the edicts).
+ */
+export function ED_ParseGlobals(data: string | null): string | null {
+  const parser = new ComParser(data ?? "");
+  ED_ParseGlobalsFromParser(parser);
+  return parser.text.substring(parser.pos);
 }
 
 /**
@@ -739,14 +744,12 @@ export function ED_ParseEpair(
 }
 
 /**
- * Parses an edict out of the given string, returning the new position
- * ed should be a properly initialized empty edict.
- * Used for initial level load and for savegames.
+ * Parses an edict dictionary from `parser`, stopping after the closing `}`.
  */
-export function ED_ParseEdict(
-  data: string | null,
+export function ED_ParseEdictFromParser(
+  parser: ComParser,
   ent: edict_t,
-): string | null {
+): void {
   let init = false;
 
   // clear it
@@ -757,18 +760,18 @@ export function ED_ParseEdict(
   // go through all the dictionary pairs
   while (true) {
     // parse key
-    data = COM_Parse(data);
-    if (parse_state.com_token === "}") {
+    const hasKey = parser.next();
+    if (parser.token === "}") {
       break;
     }
-    if (data === null) {
+    if (hasKey === false) {
       PR_HostError("ED_ParseEntity: EOF without closing brace"); // id: Sys_Error; Ironwail's Host_Error (deliberate deviation)
     }
 
     // anglehack is to allow QuakeEd to write single scalar angles
     // and allow them to be turned into vectors. (FIXME...)
-    const anglehack = parse_state.com_token === "angle";
-    let keyname = anglehack ? "angles" : parse_state.com_token;
+    const anglehack = parser.token === "angle";
+    let keyname = anglehack ? "angles" : parser.token;
 
     // FIXME: change light to _light to get rid of this hack
     if (keyname === "light") {
@@ -779,12 +782,11 @@ export function ED_ParseEdict(
     keyname = keyname.trimEnd();
 
     // parse value
-    data = COM_Parse(data);
-    if (data === null) {
+    if (parser.next() === false) {
       PR_HostError("ED_ParseEntity: EOF without closing brace"); // id: Sys_Error; Ironwail's Host_Error (deliberate deviation)
     }
 
-    if (parse_state.com_token === "}") {
+    if (parser.token === "}") {
       PR_HostError("ED_ParseEntity: closing brace without data"); // id: Sys_Error; Ironwail's Host_Error (deliberate deviation)
     }
 
@@ -798,7 +800,7 @@ export function ED_ParseEdict(
 
     //johnfitz -- hack to support .alpha even when progs.dat doesn't know about it
     if (keyname === "alpha") {
-      ent.alpha = ENTALPHA_ENCODE(Q_atof(parse_state.com_token));
+      ent.alpha = ENTALPHA_ENCODE(Q_atof(parser.token));
     }
     //johnfitz
 
@@ -815,9 +817,9 @@ export function ED_ParseEdict(
       continue;
     }
 
-    let value = parse_state.com_token;
+    let value = parser.token;
     if (anglehack) {
-      value = "0 " + parse_state.com_token + " 0";
+      value = "0 " + parser.token + " 0";
     }
 
     if (!ED_ParseEpair(ent._fieldAccessor, key, value)) {
@@ -828,8 +830,20 @@ export function ED_ParseEdict(
   if (!init) {
     ent.free = true;
   }
+}
 
-  return data;
+/**
+ * Parses an edict out of the given string, returning the new position
+ * ed should be a properly initialized empty edict.
+ * Used for initial level load and for savegames.
+ */
+export function ED_ParseEdict(
+  data: string | null,
+  ent: edict_t,
+): string | null {
+  const parser = new ComParser(data ?? "");
+  ED_ParseEdictFromParser(parser, ent);
+  return parser.text.substring(parser.pos);
 }
 
 /**
@@ -849,16 +863,21 @@ export function ED_LoadFromFile(data: string | null): void {
   const current_skill = server_context.current_skill;
   PR_GlobalStruct().time = SV_Server().time;
 
+  if (data === null || data === undefined) {
+    return;
+  }
+
+  const parser = new ComParser(data);
+
   // parse ents
   while (true) {
     // parse the opening brace
-    data = COM_Parse(data);
-    if (data === null) {
+    if (parser.next() === false) {
       break;
     }
-    if (parse_state.com_token !== "{") {
+    if (parser.token !== "{") {
       PR_HostError(
-        "ED_LoadFromFile: found " + parse_state.com_token + " when expecting {",
+        "ED_LoadFromFile: found " + parser.token + " when expecting {",
       ); // id: Sys_Error; Ironwail's Host_Error (deliberate deviation)
     }
 
@@ -868,7 +887,7 @@ export function ED_LoadFromFile(data: string | null): void {
       ent = ED_Alloc();
     }
 
-    data = ED_ParseEdict(data, ent);
+    ED_ParseEdictFromParser(parser, ent);
 
     // remove things from different skill levels or deathmatch
     if (deathmatch.value !== 0) {

@@ -354,11 +354,13 @@ function q_isblank(c: number): boolean {
   return c === 0x20 || c === 0x09;
 }
 
+/** Clears existing localization entries and loads strings from `file`. */
 export function LOC_LoadFile(file: string | null): boolean {
   loc_entries.clear();
   return LOC_ParseFile(file, loc_entries);
 }
 
+/** Merges mod localization overrides from `file` into the loaded table. */
 export function LOC_LoadModFile(file: string | null): boolean {
   const entries = new Map<string, string>();
   if (!LOC_ParseFile(file, entries)) {
@@ -504,6 +506,7 @@ function LOC_ParseFile(
   return true;
 }
 
+/** Loads the active language's localization table, falling back to English. */
 export function LOC_Load(): void {
   let lang = userlang;
   if (
@@ -516,6 +519,7 @@ export function LOC_Load(): void {
   LOC_LoadModFile("localization/loc_" + lang + "_mod.txt");
 }
 
+/** Detects the preferred Quake language name from system/browser preferences. */
 export function LOC_GetSystemLanguage(): string {
   const langs = Sys_GetPreferredLanguages();
   if (!Array.isArray(langs) || langs.length === 0) {
@@ -534,6 +538,7 @@ export function LOC_GetSystemLanguage(): string {
   return "english";
 }
 
+/** Updates the active language from the `language` cvar and reloads strings. */
 export function LOC_Language_f(): void {
   if (language === null) return;
   loc_cvarstring = language.string;
@@ -553,6 +558,7 @@ function LOC_CheckLanguage(): void {
   }
 }
 
+/** Registers the `language` cvar and loads the initial localization table. */
 export function LOC_Init(): void {
   if (language === null) {
     language = new cvar_t("language", "auto", true) as LocCvar;
@@ -563,12 +569,14 @@ export function LOC_Init(): void {
   LOC_Language_f();
 }
 
+/** Clears loaded localization entries and resets initialization state. */
 export function LOC_Shutdown(): void {
   loc_entries.clear();
   loc_initialized = false;
   loc_cvarstring = null;
 }
 
+/** Looks up a `$key` localization entry, returning `null` if absent. */
 export function LOC_GetRawString(key: string | null): string | null {
   LOC_CheckLanguage();
 
@@ -583,6 +591,7 @@ export function LOC_GetRawString(key: string | null): string | null {
   return value !== undefined ? value : null;
 }
 
+/** Looks up a `$key` localization entry, falling back to `key` if absent. */
 export function LOC_GetString(key: string): string {
   const value = LOC_GetRawString(key);
   return value !== null ? value : key;
@@ -609,6 +618,7 @@ function LOC_ParseArg(str: string, pos: number): number {
   return arg;
 }
 
+/** Returns true if `str` contains `{n}` localization placeholders while entries are loaded. */
 export function LOC_HasPlaceholders(str: string): boolean {
   LOC_CheckLanguage();
 
@@ -624,6 +634,7 @@ export function LOC_HasPlaceholders(str: string): boolean {
   return false;
 }
 
+/** Formats `format` by substituting `{n}` placeholders via `getarg_fn`. */
 export function LOC_Format<T = unknown>(
   format: string,
   getarg_fn: (argindex: number, userdata: T) => string,
