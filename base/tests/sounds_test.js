@@ -32,11 +32,12 @@ const LOOPS = ["sound/ambience/water1.wav", "sound/ambience/wind2.wav"];
 
 Deno.test("base sounds: every sound the engine names is in the pak", async () => {
   // The names come from the engine's own sources, so a sound added there
-  // without one here fails: console.ts (chat), snd_dma.ts (ambience),
+  // without one here fails: con_buffer.ts (chat), snd_dma.ts (ambience),
   // the menu files (menu sounds) and cl_tent.ts (temporary entities)
   const found = new Set();
   for (
     const file of [
+      "src/core/console/con_buffer.ts",
       "src/core/console/console.ts",
       "src/core/client/snd_dma.ts",
       "src/games/icaro/menu.ts",

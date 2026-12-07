@@ -378,7 +378,7 @@ QuakeSpasm.
 | Ported | gl_screen.c | SCR_UpdateScreen, centerprint, loading plaque, and refdef size. | src/core/client/gl_screen.ts | GLQuake |
 | Split | gl_screen.c (HUD) | Quake HUD layout, split out of gl_screen.c. | src/games/quake/gl_screen_hud.ts | GLQuake |
 | Ported | sbar.c | Sbar_Draw, face, ammo, inventory, and intermission. | src/games/quake/sbar.ts | WinQuake |
-| Ported | console.c | Con_Printf, Con_Draw, notify, and toggle. Draw path sits under src/core/client/. | src/core/console/console.ts | WinQuake |
+| Split | console.c | Con_Printf, Con_Draw, notify, tab completion, buffer, and sprintf. Draw primitives sit under src/core/client/. | src/core/console/console.ts, con_buffer.ts, con_tab.ts, con_draw.ts, con_state.ts, sprintf.ts | WinQuake; QuakeSpasm; Ironwail |
 | Ported | keys.c | Key_Event, bindings, and Key_StringToKeynum. | src/core/keys.ts | WinQuake |
 | Split | menu.c | M_Draw and the option menus. Shared pages and Quake skins are separate modules. | src/games/shared/menu_*.ts, src/games/quake/menu.ts | WinQuake |
 | Ported | QW pmove.c | PlayerMove. This is the client prediction move, not the server think. | src/core/client/pmove.ts | QuakeWorld |
@@ -444,8 +444,8 @@ symbol.
 | Ported | snd_dma.c | S_Init, S_StartSound, S_StaticSound, and S_Update. Channel paint is the snd_mix replacement. | src/core/client/snd_dma.ts | WinQuake |
 | Ported | snd_mem.c | S_LoadSound and WAV load. | src/core/client/snd_mem.ts | WinQuake |
 | Split | common.c | COM_Init, COM_Parse, pak search, SZ_*, and MSG_Read / MSG_Write, split across those modules. | src/core/common.ts, com_args.ts, pak.ts, sz.ts, msg.ts | WinQuake |
-| Ported | cmd.c | Cbuf_AddText, Cbuf_Execute, and Cmd_AddCommand. | src/core/console/cmd.ts | WinQuake |
-| Ported | cvar.c | Cvar_RegisterVariable, Cvar_Set, and Cvar_Command. | src/core/console/cvar.ts | WinQuake |
+| Split | cmd.c | Cbuf_AddText, Cbuf_Execute, tokenized args, and Cmd_AddCommand. | src/core/console/cmd.ts, cbuf.ts, cmd_args.ts, cmd_state.ts | WinQuake; QuakeSpasm; Ironwail |
+| Split | cvar.c | Cvar_RegisterVariable, Cvar_Set, Cvar_Command, and cvar console commands. | src/core/console/cvar.ts, cvar_cmds.ts, cvar_state.ts | WinQuake; QuakeSpasm; Ironwail; Quakespasm-Spiked |
 | Ported | mathlib.c | AngleVectors, BoxOnPlaneSide, and anglemod. | src/core/mathlib.ts | WinQuake |
 | Ported | loc | Localization strings. | src/core/loc.ts | WinQuake |
 | Ported | default.cfg | Stock default configuration. | src/games/quake/default_cfg.ts | WinQuake |

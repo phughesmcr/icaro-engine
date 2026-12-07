@@ -44,10 +44,10 @@ Origin headers. December 2026.
 
 | Folder | Quake pieces |
 | --- | --- |
-| `src/core/console/console.ts` | Con_Printf, Con_Draw, notify, and toggle. |
-| `src/core/console/cmd.ts` | Cbuf_AddText, Cbuf_Execute, and Cmd_AddCommand. |
-| `src/core/console/cvar.ts` | Cvar_RegisterVariable, Cvar_Set, and Cvar_Command. |
-| `src/core/client/` | Console draw path. The module itself is src/core/console/console.ts. |
+| `src/core/console/console.ts`, `con_buffer.ts`, `con_tab.ts`, `con_draw.ts`, `con_state.ts`, `sprintf.ts` | Con_Printf, Con_Draw, notify, tab completion, scrollback buffer, and `_sprintf`. |
+| `src/core/console/cmd.ts`, `cbuf.ts`, `cmd_args.ts`, `cmd_state.ts` | Cbuf_AddText, Cbuf_Execute, tokenized args, and Cmd_AddCommand. |
+| `src/core/console/cvar.ts`, `cvar_cmds.ts`, `cvar_state.ts` | Cvar_RegisterVariable, Cvar_Set, Cvar_Command, and cvar console commands. |
+| `src/core/client/` | Console draw primitives (`Draw_Character`, `Draw_ConsoleBackground`). Console drawing orchestration lives in `src/core/console/con_draw.ts`. |
 
 ### Files and status
 
@@ -59,9 +59,9 @@ andrei-drexler/ironwail, compared with src/ Origin headers. December 2026.
 
 | Status | C file | Symbol | In src/ | Upstream | Note |
 | --- | --- | --- | --- | --- | --- |
-| Ported | console.c | Con_Printf, Con_Draw, notify, and toggle. Draw path sits under src/core/client/. | `src/core/console/console.ts` | WinQuake | Also: The source map lists this file with the client. cmd.c and cvar.c are the rest of this area. |
-| Ported | cmd.c | Cbuf_AddText, Cbuf_Execute, and Cmd_AddCommand. | `src/core/console/cmd.ts` | WinQuake | Also: The source map lists cmd.c and cvar.c with host, net, and sound. |
-| Ported | cvar.c | Cvar_RegisterVariable, Cvar_Set, and Cvar_Command. | `src/core/console/cvar.ts` | WinQuake |  |
+| Split | console.c | Con_Printf, Con_Draw, notify, tab completion, buffer, and sprintf. Draw primitives sit under src/core/client/. | `src/core/console/console.ts`, `con_buffer.ts`, `con_tab.ts`, `con_draw.ts`, `con_state.ts`, `sprintf.ts` | WinQuake; QuakeSpasm; Ironwail | Also: The source map lists this file with the client. cmd.c and cvar.c are the rest of this area. |
+| Split | cmd.c | Cbuf_AddText, Cbuf_Execute, tokenized args, and Cmd_AddCommand. | `src/core/console/cmd.ts`, `cbuf.ts`, `cmd_args.ts`, `cmd_state.ts` | WinQuake; QuakeSpasm; Ironwail | Also: The source map lists cmd.c and cvar.c with host, net, and sound. |
+| Split | cvar.c | Cvar_RegisterVariable, Cvar_Set, Cvar_Command, and cvar console commands. | `src/core/console/cvar.ts`, `cvar_cmds.ts`, `cvar_state.ts` | WinQuake; QuakeSpasm; Ironwail; Quakespasm-Spiked |  |
 
 ### Source-port gaps
 
