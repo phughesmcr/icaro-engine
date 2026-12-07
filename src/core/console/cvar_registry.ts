@@ -57,9 +57,15 @@ export function Cvar_StorageKey(dir: string | null, name: string): string {
 
 /**
  * Ironwail's cvarcallback-style tab completion: lists the cvar's values that
- * start with partial (Cvar_SetCompletion).
+ * start with `partial` (`Cvar_SetCompletion`). The optional `add` callback
+ * targets the active `TabCompleter` so isolated `ConsoleSystem` instances can
+ * add matches without touching `defaultConsole`.
  */
-export type cvar_completion_t = (variable: cvar_t, partial: string) => void;
+export type cvar_completion_t = (
+  variable: cvar_t,
+  partial: string,
+  add?: (name: string, partial: string, type: string | null) => void,
+) => void;
 
 /** Options for `Cvar_Set`, `Cvar_SetValue`, and `Cvar_Reset`. */
 export interface CvarSetOptions {

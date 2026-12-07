@@ -45,6 +45,8 @@ export interface ConsoleSystemResetOptions {
  * Self-contained console subsystem combining `CvarRegistry`, `CommandSystem`,
  * and `ConsoleHost`. Defaults to brand-new isolated state tables so tests or
  * tools can spin up independent consoles without touching `defaultConsole`.
+ * Call `con.init()` before `con.printf()` so the `con_initialized` gate allows
+ * output to reach the scrollback buffer.
  */
 export class ConsoleSystem {
   /** Cvar registry owned by this console system. */

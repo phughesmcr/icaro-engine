@@ -100,13 +100,14 @@ export class TabCompleter {
   /** True when the current tab list contains only a single match. */
   bash_singlematch = true;
   readonly #sources: TabCompleterSources;
-  readonly #parseLine = new CommandLine();
+  readonly #parseLine: CommandLine;
 
   /** Creates a tab completer using optional source overrides for isolated testing. */
   constructor(sources?: Partial<TabCompleterSources>) {
     this.#sources = sources !== undefined ?
       { ...DEFAULT_SOURCES, ...sources } :
       DEFAULT_SOURCES;
+    this.#parseLine = new CommandLine(this.#sources.safePrintf);
   }
 
   /** Clears the active completion cycle so the next Tab starts a fresh search. */
@@ -316,7 +317,9 @@ export class TabCompleter {
       if (cvar !== null) {
         // cvars can only have one argument
         if (this.tab_argc === 2 && typeof cvar.completion === "function") {
-          cvar.completion(cvar, partial);
+          cvar.completion(cvar, partial, (entry, p, type) => {
+            this.add(entry, p, type);
+          });
         }
         return;
       }

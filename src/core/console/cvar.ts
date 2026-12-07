@@ -163,7 +163,12 @@ export function Cvar_SortedList(): cvar_t[] {
   return defaultConsole.cvars.sortedList();
 }
 
-/** Registers the cvar console commands (`cvarlist`, `toggle`, `cycle`, `inc`, `reset*`, `set`/`seta`, Ironwail `cvar.c`). */
+/**
+ * Registers the cvar console commands (`cvarlist`, `toggle`, `cycle`, `inc`,
+ * `reset*`, `set`/`seta`, Ironwail `cvar.c`). Retained for Ironwail/QuakeSpasm
+ * API parity: `Cmd_Init` (`CommandSystem.init`) already registers these
+ * commands, so calling `Cvar_Init` again triggers duplicate-command warnings.
+ */
 export function Cvar_Init(addCommand: cmd_add_command_t): void {
   defaultConsole.cvars.registerCommands(addCommand);
 }

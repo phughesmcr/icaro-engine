@@ -31,6 +31,8 @@ const { con_state } = await import("../src/core/console/con_state.ts");
 const { ConsoleSystem, defaultConsole } = await import(
   "../src/core/console/console_system.ts"
 );
+const { key_lines } = await import("../src/core/key_tables.ts");
+const { key_state } = await import("../src/core/key_state.ts");
 const sz = await import("../src/core/sz.ts");
 
 const printed = [];
@@ -472,6 +474,41 @@ Deno.test("isolated ConsoleSystem instances do not interfere with each other or 
     "a's tab list contains a's entries",
   );
 
+  // Cvar value completion via the 3rd `add` argument populates only a's tablist
+  a.cvars.setCompletion(isoVar, (_variable, partial, add) => {
+    for (const value of ["low", "medium", "high"]) {
+      add(value, partial, "value");
+    }
+  });
+  defaultConsole.con.tab.clearList();
+  const editRow = key_lines[key_state.edit_line];
+  const savedRow = editRow.slice();
+  const savedPos = key_state.key_linepos;
+  try {
+    const inputLine = "iso_var m";
+    editRow[0] = 93; // ']'
+    for (let i = 0; i < inputLine.length; i++) {
+      editRow[1 + i] = inputLine.charCodeAt(i);
+    }
+    editRow[1 + inputLine.length] = 0;
+    key_state.key_linepos = 1 + inputLine.length;
+
+    a.con.tab.buildList("m");
+    assertEqual(
+      a.con.tab.tablist.map((t) => `${t.name}:${t.type}`).join(","),
+      "medium:value",
+      "cvar completion populated isolated ConsoleSystem tablist",
+    );
+    assertEqual(
+      defaultConsole.con.tab.tablist.length,
+      0,
+      "defaultConsole tablist left untouched by isolated cvar completion",
+    );
+  } finally {
+    for (let i = 0; i < savedRow.length; i++) editRow[i] = savedRow[i];
+    key_state.key_linepos = savedPos;
+  }
+
   // Sibling instance b remains completely untouched
   assertEqual(b.cmdState.cmd_functions.size, 0, "b has no commands");
   assertEqual(b.cmdState.cmd_alias.size, 0, "b has no aliases");
@@ -498,4 +535,27 @@ Deno.test("isolated ConsoleSystem instances do not interfere with each other or 
   assertEqual(a.cvarState.cvar_vars.size, 0, "a cvars cleared");
   assertEqual(a.conState.con_initialized, false, "a con reset");
   assertEqual(cmd_state.cmd_functions.size, globalCmdCount, "global kept");
+});
+
+Deno.test("CommandBuffer with injected printf routes overflow without leaking to Con_Printf", () => {
+  const captured = [];
+  const buf = new cbuf.CommandBuffer(16, (fmt, ...args) => {
+    captured.push(
+      args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),
+    );
+  });
+
+  const globalOut = output(() => {
+    buf.addText("1234567890\n");
+    buf.addText("overflow_add\n");
+    buf.addMarkedText("overflow_srv\n", cbuf.CMD_MARK_SERVER);
+    buf.insertText("overflow_ins");
+  });
+
+  assertEqual(globalOut, "", "global Con_Printf untouched");
+  assertEqual(
+    captured.join(""),
+    "Cbuf_AddText: overflow\nCbuf_AddText: overflow\nCbuf_InsertText: overflow\n",
+    "injected printf received overflow warnings",
+  );
 });

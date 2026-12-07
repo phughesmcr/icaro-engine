@@ -334,6 +334,8 @@ export class ConsoleHost {
     this.state.con_linewidth = -1;
     this.checkResize();
 
+    // WinQuake console.c prints before con_initialized = true so the
+    // scrollback buffer starts clean.
     this.printf("Console initialized.\n");
 
     // register our commands
@@ -365,7 +367,9 @@ export class ConsoleHost {
 
   /**
    * Formats and prints a message to the console (WinQuake `console.c`).
-   * Triggers an immediate screen update while signing on unless suppressed by `safePrintf`.
+   * Requires `init()` to have run first (`con_initialized` gate) before output
+   * writes to the scrollback buffer. Triggers an immediate screen update while
+   * signing on unless suppressed by `safePrintf`.
    */
   printf(...args: [fmt: string, ...unknown[]]): void {
     const msg = args.length === 1 ?
