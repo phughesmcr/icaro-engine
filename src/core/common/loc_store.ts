@@ -7,12 +7,17 @@
  * @module
  */
 
-import type { cvar_t } from "../console/cvar.ts";
-import { unicode_translit_src } from "../unicode_translit.ts";
+import type {
+  cvar_completion_t,
+  cvar_t,
+  CvarSource,
+  TrustFlags,
+} from "../console/cvar.ts";
 import type { PrintFn } from "./con_print.ts";
 import { q_isspace } from "./parse.ts";
+import { unicode_translit_src } from "./unicode_translit.ts";
 
-export type { cvar_t, PrintFn };
+export type { cvar_completion_t, cvar_t, CvarSource, PrintFn, TrustFlags };
 
 const QCHAR_BOX = 11;
 

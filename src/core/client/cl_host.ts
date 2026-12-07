@@ -290,8 +290,6 @@ export function CL_Host_Register(platform: ClientPlatform = {}): ClientHost {
 
       Key_SetExternals({
         cls: cls,
-        vid: vid,
-        Draw_GetVirtualWidth: Draw_GetVirtualWidth,
         Draw_GetVirtualHeight: Draw_GetVirtualHeight,
         Draw_SetCanvasScale: Draw_SetCanvasScale,
         scr_conscale: scr_conscale,

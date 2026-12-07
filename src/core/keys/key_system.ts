@@ -1,0 +1,696 @@
+/**
+ * Composable keyboard input subsystem (`KeySystem`) wiring key state,
+ * `KeyBindings`, `KeyEditor`, modal prompt handling, console scrollback
+ * scaling, and DOM-free structural paste/clipboard hooks. Contains zero ambient
+ * singleton imports so isolated instances can be constructed in tests or tools.
+ *
+ * Origin: Icaro; WinQuake/keys.c; WinQuake/keys.h; QuakeSpasm Quake/keys.c; Ironwail Quake/keys.c
+ *
+ * @module
+ */
+
+import {
+  K_BACKSPACE,
+  K_CTRL,
+  K_DEL,
+  K_DOWNARROW,
+  K_END,
+  K_ENTER,
+  K_ESCAPE,
+  K_F1,
+  K_HOME,
+  K_INS,
+  K_LEFTARROW,
+  K_MWHEELDOWN,
+  K_MWHEELUP,
+  K_PAUSE,
+  K_PGDN,
+  K_PGUP,
+  K_RIGHTARROW,
+  K_SHIFT,
+  K_TAB,
+  K_UPARROW,
+  key_console,
+  key_game,
+  key_menu,
+  key_message,
+} from "../../platform/input_port.ts";
+import { createKeyState, type key_state_t } from "../key_state.ts";
+import {
+  createKeyTables,
+  KEY_COUNT,
+  Key_KeynumToString,
+  type key_tables_t,
+} from "../key_tables.ts";
+import { type KeyBindingCommandArgs, KeyBindings } from "./key_bindings.ts";
+import { KeyEditor, type KeyHistoryDefaultStore } from "./key_editor.ts";
+
+/** Subset of `client_static_t` read by keyboard dispatch. */
+export interface KeyClientStatic {
+  /** Connection state (`0` = `ca_disconnected`). */
+  state: number;
+  /** True while playing back a recorded demo. */
+  demoplayback: boolean;
+  /** Signon stage (`0..4`). */
+  signon: number;
+}
+
+/** Optional client/screen hooks supplied to `KeySystem.setExternals` (`Key_SetExternals`). */
+export interface KeyExternals {
+  /** Client connection and demo-playback state. */
+  cls?: KeyClientStatic;
+  /** Returns the virtual 2D canvas height in pixels (used for console scroll clamping). */
+  Draw_GetVirtualHeight?: () => number;
+  /** Temporarily overrides the 2D canvas scale (`0` restores automatic scaling). */
+  Draw_SetCanvasScale?: (scale: number) => void;
+  /** Console scale cvar reference (`scr_conscale`). */
+  scr_conscale?: { value: number };
+}
+
+/** Subset of `con_state_t` read and written by keyboard dispatch and scrollback. */
+export interface KeyConsoleState {
+  /** True while the console is forced open (e.g. disconnected). */
+  con_forcedup: boolean;
+  /** Total lines available in the console scrollback buffer. */
+  con_totallines: number;
+  /** Current scrollback offset in lines (`0` = bottom). */
+  con_backscroll: number;
+  /** Visible console height in 2D pixels. */
+  con_vislines: number;
+}
+
+/** Menu and screen callbacks invoked by keyboard dispatch (`GameClient` bridge). */
+export interface KeyMenuHooks {
+  /** Dispatches a key press to the active menu (`M_Keydown`). */
+  keydown(key: number): void;
+  /** Returns true when the active menu permits autorepeat for `key`. */
+  keyRepeats(key: number): boolean;
+  /** Toggles the main menu (`M_ToggleMenu_f`). */
+  toggleMenu(): void;
+  /** Forces an immediate screen update after submitting a disconnected console line. */
+  updateScreen(): void;
+}
+
+/** Element-like target on a browser paste event. */
+export interface KeyPasteTarget {
+  /** True when the target is an editable content host. */
+  readonly isContentEditable?: boolean;
+  /** Uppercase element tag name (e.g. `"INPUT"`, `"TEXTAREA"`, `"CANVAS"`). */
+  readonly tagName?: string;
+}
+
+/** Minimal structural subset of a browser `ClipboardEvent` read on paste. */
+export interface KeyPasteEvent {
+  /** Element receiving the paste event, if any. */
+  readonly target?: KeyPasteTarget | null;
+  /** Clipboard payload carrier (`text/plain`). */
+  readonly clipboardData?: {
+    /** Returns clipboard contents for the requested MIME format. */
+    getData(format: string): string;
+  } | null;
+  /** Suppresses the host's default paste action. */
+  preventDefault(): void;
+}
+
+/** Structural document surface for registering the paste listener. */
+export interface KeyPasteDocument {
+  /** Registers a listener for `"paste"` events. */
+  addEventListener(
+    type: "paste",
+    listener: (event: KeyPasteEvent) => void,
+  ): void;
+}
+
+/** Structural subset of `navigator.clipboard` used as paste fallback. */
+export interface KeyClipboard {
+  /** Asynchronously reads plain text from the system clipboard. */
+  readText(): Promise<string>;
+}
+
+/** Structural host supplying document and clipboard access without DOM globals. */
+export interface KeyClipboardHost {
+  /** Returns the active paste-listening document, or `null` when headless. */
+  getDocument?: () => KeyPasteDocument | null;
+  /** Returns the active clipboard API, or `null` when unavailable. */
+  getClipboard?: () => KeyClipboard | null;
+  /** Schedules the fallback clipboard read (defaults to `setTimeout(fn, 0)`). */
+  scheduleFallback?: (fn: () => void) => void;
+}
+
+/** Construction options for `KeySystem`. */
+export interface KeySystemOptions {
+  /** Backing key and line-edit state (defaults to a fresh `createKeyState()`). */
+  state?: key_state_t;
+  /** Backing edit lines and binding array (defaults to a fresh `createKeyTables()`). */
+  tables?: key_tables_t;
+  /** Backing console layout/scrollback state (defaults to fresh zeroed state). */
+  conState?: KeyConsoleState;
+  /** Appends commands to the command buffer (`Cbuf_AddText`). */
+  cbufAddText?: (text: string) => void;
+  /** Registers console commands during `init()` (`Cmd_AddCommand`). */
+  addCommand?: (name: string, fn: () => void) => void;
+  /** Command argument source for `bind` / `unbind` console commands. */
+  cmdArgs?: KeyBindingCommandArgs;
+  /** Console diagnostic output sink (`Con_Printf`). */
+  printf?: (fmt: string, ...args: unknown[]) => void;
+  /** Relative console scroll handler (`Con_Scroll`). */
+  conScroll?: (lines: number) => void;
+  /** Tab completion handler (`Con_TabComplete`). */
+  tabComplete?: () => void;
+  /** Resets active tab-completion cycle (`Con_ResetTabComplete`). */
+  resetTabComplete?: () => void;
+  /** Menu and screen callbacks (`GameClient` hooks). */
+  menuHooks?: KeyMenuHooks;
+  /** Fatal error handler (`Sys_Error`; defaults to throwing `Error`). */
+  fatalError?: (message: string) => never;
+  /** Default history persistence adapter used when no custom store is set. */
+  defaultHistoryStore?: KeyHistoryDefaultStore;
+  /** Structural document/clipboard host for paste events and fallback reads. */
+  clipboardHost?: KeyClipboardHost;
+}
+
+const noopMenuHooks: KeyMenuHooks = {
+  keydown: () => {},
+  keyRepeats: () => false,
+  toggleMenu: () => {},
+  updateScreen: () => {},
+};
+
+const defaultFatalError = (message: string): never => {
+  throw new Error(message);
+};
+
+/**
+ * Self-contained keyboard input subsystem composing `KeyBindings`, `KeyEditor`,
+ * modal prompt handling, and key dispatch (`WinQuake/keys.c`,
+ * `QuakeSpasm Quake/keys.c`, `Ironwail Quake/keys.c`).
+ */
+export class KeySystem {
+  /** Shared key destination, cursor, and chat state. */
+  readonly state: key_state_t;
+  /** Shared console edit lines (`key_lines`) and binding table (`keybindings`). */
+  readonly tables: key_tables_t;
+  /** Keybinding table manager (`bind`, `unbind`, `unbindall`, `bindlist`). */
+  readonly bindings: KeyBindings;
+  /** Interactive console editor, history ring, paste sanitizer, and chat prompt. */
+  readonly editor: KeyEditor;
+  /** Auto-repeat counters per key slot (`0..255`), incremented on held presses. */
+  readonly keyRepeats: Int32Array = new Int32Array(KEY_COUNT);
+
+  readonly #consoleKeys: Uint8Array = new Uint8Array(KEY_COUNT);
+  readonly #menuBound: Uint8Array = new Uint8Array(KEY_COUNT);
+  readonly #keyShift: Uint8Array = new Uint8Array(KEY_COUNT);
+  readonly #keyDown: Uint8Array = new Uint8Array(KEY_COUNT);
+
+  readonly #conState: KeyConsoleState;
+  readonly #cbufAddText: (text: string) => void;
+  readonly #addCommand: (name: string, fn: () => void) => void;
+  readonly #printf: (fmt: string, ...args: unknown[]) => void;
+  readonly #conScroll: (lines: number) => void;
+  readonly #menuHooks: KeyMenuHooks;
+  readonly #fatalError: (message: string) => never;
+  readonly #clipboardHost: KeyClipboardHost;
+  readonly #boundPasteHandler: (event: KeyPasteEvent) => void;
+
+  // SCR_ModalMessage spins on Sys_SendKeyEvents with key_count = -1 until
+  // key_lastpress is 'y', 'n' or escape. A browser cannot block, so the dialog
+  // registers a callback here and keyEvent finishes it asynchronously.
+  #modalCallback: ((yes: boolean) => void) | null = null;
+
+  // Deliberate deviation (web-only input): the dialog also offers a YES / NO
+  // choice so gamepads, XR controllers, and touch can answer it. Starts on NO
+  // so the Enter that opened the dialog cannot confirm it.
+  #modalYes = false;
+
+  #pasteEvents = 0;
+  #pasteDocument: KeyPasteDocument | null = null;
+
+  #cls: KeyClientStatic = { state: 0, demoplayback: false, signon: 0 };
+  #getVirtualHeight: () => number = () => 480;
+  #setCanvasScale: ((scale: number) => void) | null = null;
+  #scrConscale: { value: number } = { value: 0 };
+
+  /** Creates a `KeySystem` backed by fresh or injected state tables and hooks. */
+  constructor(options: KeySystemOptions = {}) {
+    this.state = options.state ?? createKeyState();
+    this.tables = options.tables ?? createKeyTables();
+    this.#conState = options.conState ?? {
+      con_forcedup: false,
+      con_totallines: 0,
+      con_backscroll: 0,
+      con_vislines: 0,
+    };
+    this.#cbufAddText = options.cbufAddText ?? (() => {});
+    this.#addCommand = options.addCommand ?? (() => {});
+    this.#printf = options.printf ?? (() => {});
+    this.#conScroll = options.conScroll ?? (() => {});
+    this.#menuHooks = options.menuHooks ?? noopMenuHooks;
+    this.#fatalError = options.fatalError ?? defaultFatalError;
+    this.#clipboardHost = options.clipboardHost ?? {};
+
+    this.bindings = new KeyBindings({
+      bindings: this.tables.keybindings,
+      printf: this.#printf,
+      cmdArgs: options.cmdArgs,
+    });
+
+    this.editor = new KeyEditor({
+      state: this.state,
+      lines: this.tables.key_lines,
+      cbufAddText: this.#cbufAddText,
+      printf: this.#printf,
+      tabComplete: options.tabComplete,
+      resetTabComplete: options.resetTabComplete,
+      scrollConsole: (lines, top) => this.scrollConsole(lines, top),
+      resetBackscroll: () => {
+        this.#conState.con_backscroll = 0;
+      },
+      getConsoleVislines: () => this.#conState.con_vislines,
+      onSubmit: () => {
+        // Force an update when disconnected, because the command may take time.
+        if (this.#cls.state === 0) {
+          this.#menuHooks.updateScreen();
+        }
+      },
+      requestClipboardPaste: () => this.pasteFromClipboard(),
+      defaultHistoryStore: options.defaultHistoryStore,
+    });
+
+    this.#boundPasteHandler = (event: KeyPasteEvent): void => {
+      this.handlePasteEvent(event);
+    };
+  }
+
+  /** Replaces any supplied client/screen external hooks (`Key_SetExternals`). */
+  setExternals(externals: KeyExternals): void {
+    if (externals.cls !== undefined) {
+      this.#cls = externals.cls;
+    }
+    if (externals.Draw_GetVirtualHeight !== undefined) {
+      this.#getVirtualHeight = externals.Draw_GetVirtualHeight;
+    }
+    if (externals.Draw_SetCanvasScale !== undefined) {
+      this.#setCanvasScale = externals.Draw_SetCanvasScale;
+    }
+    if (externals.scr_conscale !== undefined) {
+      this.#scrConscale = externals.scr_conscale;
+    }
+  }
+
+  /** Enters modal message capture mode until answered by key or UI choice (`Key_BeginModal`). */
+  beginModal(callback: (yes: boolean) => void): void {
+    this.#modalCallback = callback;
+    this.#modalYes = false;
+    this.state.key_count = -1; // wait for a key down and up
+  }
+
+  /** Returns true while a modal message callback is awaiting an answer (`Key_ModalActive`). */
+  modalActive(): boolean {
+    return this.#modalCallback !== null;
+  }
+
+  /** Returns the currently highlighted modal choice (`true` = YES, `false` = NO). */
+  modalYes(): boolean {
+    return this.#modalYes;
+  }
+
+  /** Sets the highlighted modal choice (`Key_SetModalYes`). */
+  setModalYes(yes: boolean): void {
+    this.#modalYes = yes;
+  }
+
+  #endModal(yes: boolean): void {
+    const callback = this.#modalCallback;
+    this.#modalCallback = null;
+    if (callback !== null) {
+      callback(yes);
+    }
+  }
+
+  /** Returns true when console key editing is currently active. */
+  isConsoleActive(): boolean {
+    return this.state.key_dest === key_console ||
+      (this.state.key_dest === key_game && this.#conState.con_forcedup);
+  }
+
+  /**
+   * Handles a structural paste event from the host document when the console is
+   * active and focus is not inside an editable text field.
+   */
+  handlePasteEvent(event: KeyPasteEvent): void {
+    if (!this.isConsoleActive()) {
+      return;
+    }
+
+    // Text fields (e.g. the touch keyboard's input) take their own pastes.
+    const target = event.target;
+    if (
+      target !== null && target !== undefined &&
+      (target.isContentEditable === true || target.tagName === "INPUT" ||
+        target.tagName === "TEXTAREA")
+    ) {
+      return;
+    }
+
+    const data = event.clipboardData;
+    if (data === null || data === undefined) {
+      return;
+    }
+
+    this.#pasteEvents++;
+    event.preventDefault();
+    this.editor.pasteToConsole(data.getData("text/plain"));
+  }
+
+  /** Registers the paste listener on the host's active document once per document instance. */
+  initPaste(): void {
+    const doc = this.#clipboardHost.getDocument !== undefined ?
+      this.#clipboardHost.getDocument() :
+      null;
+    if (doc === null || this.#pasteDocument === doc) {
+      return;
+    }
+
+    this.#pasteDocument = doc;
+    doc.addEventListener("paste", this.#boundPasteHandler);
+  }
+
+  /**
+   * Schedules a fallback asynchronous clipboard read after `Ctrl+V` or
+   * `Shift+Ins`, skipped if a browser paste event already delivered the text.
+   */
+  pasteFromClipboard(): void {
+    const events = this.#pasteEvents;
+    const runFallback = (): void => {
+      if (this.#pasteEvents !== events) {
+        return; // the paste event brought it
+      }
+
+      const clipboard = this.#clipboardHost.getClipboard !== undefined ?
+        this.#clipboardHost.getClipboard() :
+        null;
+      if (clipboard === null) {
+        return;
+      }
+
+      let request: Promise<string>;
+      try {
+        request = clipboard.readText();
+      } catch {
+        return;
+      }
+
+      Promise.resolve(request).then((text) => {
+        if (this.#pasteEvents !== events || !this.isConsoleActive()) {
+          return;
+        }
+        this.editor.pasteToConsole(text);
+      }, () => {}); // permission denied: paste nothing
+    };
+
+    if (this.#clipboardHost.scheduleFallback !== undefined) {
+      this.#clipboardHost.scheduleFallback(runFallback);
+    } else {
+      setTimeout(runFallback, 0);
+    }
+  }
+
+  /**
+   * Scrolls console backscroll (`top === true` for `Ctrl+Home`, else relative
+   * `Con_Scroll(lines)`) under the console's own canvas scale (`scr_conscale`).
+   */
+  scrollConsole(lines: number, top: boolean): void {
+    if (this.#setCanvasScale !== null) {
+      this.#setCanvasScale(this.#scrConscale.value);
+    }
+    try {
+      if (top) {
+        this.#conState.con_backscroll = Math.max(
+          0,
+          this.#conState.con_totallines - (this.#getVirtualHeight() >> 3) - 1,
+        );
+      } else {
+        this.#conScroll(lines);
+      }
+    } finally {
+      if (this.#setCanvasScale !== null) {
+        this.#setCanvasScale(0);
+      }
+    }
+  }
+
+  /**
+   * Initializes history, paste listener, console/shift/menu key tables, and
+   * registers `bind`, `unbind`, `unbindall`, and `bindlist` (`WinQuake/keys.c` `Key_Init`).
+   */
+  init(): void {
+    this.editor.historyInit();
+    this.initPaste();
+
+    this.#consoleKeys.fill(0);
+    for (let i = 32; i < 128; i++) {
+      this.#consoleKeys[i] = 1;
+    }
+
+    this.#consoleKeys[K_ENTER] = 1;
+    this.#consoleKeys[K_TAB] = 1;
+    this.#consoleKeys[K_LEFTARROW] = 1;
+    this.#consoleKeys[K_RIGHTARROW] = 1;
+    this.#consoleKeys[K_UPARROW] = 1;
+    this.#consoleKeys[K_DOWNARROW] = 1;
+    this.#consoleKeys[K_BACKSPACE] = 1;
+    this.#consoleKeys[K_CTRL] = 1; // QuakeSpasm: Ctrl, Ins, Del, Home and End edit the line
+    this.#consoleKeys[K_INS] = 1;
+    this.#consoleKeys[K_DEL] = 1;
+    this.#consoleKeys[K_HOME] = 1;
+    this.#consoleKeys[K_END] = 1;
+    this.#consoleKeys[K_PGUP] = 1;
+    this.#consoleKeys[K_PGDN] = 1;
+    this.#consoleKeys[K_SHIFT] = 1;
+    this.#consoleKeys[K_MWHEELUP] = 1;
+    this.#consoleKeys[K_MWHEELDOWN] = 1;
+    this.#consoleKeys[96] = 0; // '`'
+    this.#consoleKeys[126] = 0; // '~'
+
+    for (let i = 0; i < KEY_COUNT; i++) {
+      this.#keyShift[i] = i;
+    }
+
+    for (let i = 97; i <= 122; i++) { // 'a' to 'z'
+      this.#keyShift[i] = i - 32; // to uppercase
+    }
+
+    this.#keyShift[49] = 33; // '1' -> '!'
+    this.#keyShift[50] = 64; // '2' -> '@'
+    this.#keyShift[51] = 35; // '3' -> '#'
+    this.#keyShift[52] = 36; // '4' -> '$'
+    this.#keyShift[53] = 37; // '5' -> '%'
+    this.#keyShift[54] = 94; // '6' -> '^'
+    this.#keyShift[55] = 38; // '7' -> '&'
+    this.#keyShift[56] = 42; // '8' -> '*'
+    this.#keyShift[57] = 40; // '9' -> '('
+    this.#keyShift[48] = 41; // '0' -> ')'
+    this.#keyShift[45] = 95; // '-' -> '_'
+    this.#keyShift[61] = 43; // '=' -> '+'
+    this.#keyShift[44] = 60; // ',' -> '<'
+    this.#keyShift[46] = 62; // '.' -> '>'
+    this.#keyShift[47] = 63; // '/' -> '?'
+    this.#keyShift[59] = 58; // ';' -> ':'
+    this.#keyShift[39] = 34; // '\'' -> '"'
+    this.#keyShift[91] = 123; // '[' -> '{'
+    this.#keyShift[93] = 125; // ']' -> '}'
+    this.#keyShift[96] = 126; // '`' -> '~'
+    this.#keyShift[92] = 124; // '\\' -> '|'
+
+    this.#menuBound.fill(0);
+    this.#menuBound[K_ESCAPE] = 1;
+    for (let i = 0; i < 12; i++) {
+      this.#menuBound[K_F1 + i] = 1;
+    }
+
+    this.#addCommand("bind", () => this.bindings.bindCommand());
+    this.#addCommand("unbind", () => this.bindings.unbindCommand());
+    this.#addCommand("unbindall", () => this.bindings.unbindAllCommand());
+    this.#addCommand("bindlist", () => this.bindings.bindListCommand());
+  }
+
+  /**
+   * Processes a key-down or key-up event between frames (`WinQuake/keys.c`
+   * `Key_Event`, `Ironwail Quake/keys.c` `Key_EventWithKeycode`).
+   */
+  keyEvent(key: number, down: boolean): void {
+    // Ironwail Key_EventWithKeycode: ignore stray key-up events.
+    if (!down && this.#keyDown[key] !== 1) {
+      return;
+    }
+
+    const wasDown = this.#keyDown[key] === 1;
+    this.#keyDown[key] = down ? 1 : 0;
+
+    if (!down) {
+      this.keyRepeats[key] = 0;
+    }
+
+    this.state.key_lastpress = key;
+    this.state.key_count++;
+
+    if (this.state.key_count <= 0) {
+      // SCR_ModalMessage's wait loop
+      if (this.#modalCallback !== null) {
+        // Only a fresh press moves or takes the choice: not key-up, not autorepeat.
+        const press = down && !wasDown;
+
+        if (
+          this.state.key_lastpress === 121 ||
+          this.state.key_lastpress === 110 ||
+          this.state.key_lastpress === K_ESCAPE
+        ) { // 'y', 'n'
+          this.#endModal(this.state.key_lastpress === 121);
+        } else if (press && key === K_ENTER) {
+          this.#endModal(this.#modalYes);
+        } else if (
+          press && (key === K_LEFTARROW || key === K_RIGHTARROW ||
+            key === K_UPARROW || key === K_DOWNARROW)
+        ) {
+          this.#modalYes = !this.#modalYes;
+          this.state.key_count = -1;
+        } else {
+          this.state.key_count = -1;
+        }
+      }
+
+      return; // just catching keys for Con_NotifyBox
+    }
+
+    // Update auto-repeat status.
+    if (down) {
+      this.keyRepeats[key]++;
+      if (key !== K_BACKSPACE && key !== K_PAUSE && this.keyRepeats[key] > 1) {
+        // QuakeSpasm lets console editing keys repeat; Ironwail lets menu arrows repeat.
+        if (
+          !(this.#consoleKeys[key] === 1 && this.isConsoleActive()) &&
+          !(this.state.key_dest === key_menu && this.#menuHooks.keyRepeats(key))
+        ) {
+          return; // ignore most autorepeats
+        }
+      }
+
+      if (key >= 200) {
+        const binding = this.bindings.getBinding(key);
+        if (binding === null || binding.length === 0) {
+          this.#printf(
+            Key_KeynumToString(key) + " is unbound, hit F4 to set.\n",
+          );
+        }
+      }
+    }
+
+    if (key === K_SHIFT) {
+      this.state.shift_down = down;
+    }
+
+    // Handle escape specially so the user can never unbind it.
+    if (key === K_ESCAPE) {
+      if (!down) {
+        return;
+      }
+
+      const dest = this.state.key_dest;
+      switch (dest) {
+        case key_message:
+          this.editor.handleMessageKey(key);
+          break;
+        case key_menu:
+          this.#menuHooks.keydown(key);
+          break;
+        case key_game:
+        case key_console:
+          this.#menuHooks.toggleMenu();
+          break;
+        default: {
+          const _exhaustive: never = dest;
+          this.#fatalError("Bad key_dest");
+        }
+      }
+
+      return;
+    }
+
+    // Key-up events only release button commands (leading '+'), even in console mode.
+    if (!down) {
+      const kb = this.bindings.getBinding(key);
+      if (kb !== null && kb.length > 0 && kb.charAt(0) === "+") {
+        this.#cbufAddText("-" + kb.substring(1) + " " + key + "\n");
+      }
+
+      const shifted = this.#keyShift[key];
+      if (shifted !== key) {
+        const kb2 = this.bindings.getBinding(shifted);
+        if (kb2 !== null && kb2.length > 0 && kb2.charAt(0) === "+") {
+          this.#cbufAddText("-" + kb2.substring(1) + " " + key + "\n");
+        }
+      }
+
+      return;
+    }
+
+    // During demo playback, most keys bring up the main menu.
+    if (
+      this.#cls.demoplayback && this.#consoleKeys[key] === 1 &&
+      this.state.key_dest === key_game
+    ) {
+      this.#menuHooks.toggleMenu();
+      return;
+    }
+
+    // If not a console key, send the binding to the command buffer regardless of mode.
+    if (
+      (this.state.key_dest === key_menu && this.#menuBound[key] === 1) ||
+      (this.state.key_dest === key_console && this.#consoleKeys[key] !== 1) ||
+      (this.state.key_dest === key_game &&
+        (!this.#conState.con_forcedup || this.#consoleKeys[key] !== 1))
+    ) {
+      const kb = this.bindings.getBinding(key);
+      if (kb !== null && kb.length > 0) {
+        if (kb.charAt(0) === "+") {
+          // Button commands add keynum as a parameter.
+          this.#cbufAddText(kb + " " + key + "\n");
+        } else {
+          this.#cbufAddText(kb);
+          this.#cbufAddText("\n");
+        }
+      }
+
+      return;
+    }
+
+    const translatedKey = this.state.shift_down ? this.#keyShift[key] : key;
+    const dest = this.state.key_dest;
+    switch (dest) {
+      case key_message:
+        this.editor.handleMessageKey(translatedKey);
+        break;
+      case key_menu:
+        this.#menuHooks.keydown(translatedKey);
+        break;
+      case key_game:
+      case key_console:
+        this.editor.handleConsoleKey(
+          translatedKey,
+          this.#keyDown[K_CTRL] === 1,
+          this.#keyDown[K_SHIFT] === 1,
+        );
+        break;
+      default: {
+        const _exhaustive: never = dest;
+        this.#fatalError("Bad key_dest");
+      }
+    }
+  }
+
+  /** Clears all held key flags and repeat counts (`WinQuake/keys.c` `Key_ClearStates`). */
+  clearStates(): void {
+    this.#keyDown.fill(0);
+    this.keyRepeats.fill(0);
+  }
+}

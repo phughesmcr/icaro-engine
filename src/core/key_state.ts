@@ -1,50 +1,57 @@
-// Origin: WinQuake/keys.c; WinQuake/keys.h; QuakeSpasm Quake/keys.c; Ironwail Quake/keys.c
-// The key and line-edit globals keys.c defines and keys.h extern's, plus the
-// QuakeSpasm/Ironwail line-edit cursor and insert toggle. In C each is a plain
-// global; here they are the fields of one object keys.ts owns, under the C
-// names, so the code still reads against the reference.
-//
-// This module imports nothing, so console.ts, keys.ts and the game modules
-// can all import it without changing which modules load, or in which order.
-// The object is plain data, every field initialised here in a fixed order
-// and none behind an accessor. Key_Event's handlers (the menu, console and chat) change key_dest
-// mid-event, so code that calls them reads key_dest afresh each time.
+/**
+ * Key and console line-edit state (`WinQuake/keys.c`, `WinQuake/keys.h`), plus
+ * the QuakeSpasm/Ironwail line-edit cursor and insert toggle. Keeps zero
+ * runtime imports so console, keys, and game modules can share it without
+ * perturbing load order.
+ *
+ * Origin: WinQuake/keys.c; WinQuake/keys.h; QuakeSpasm Quake/keys.c; Ironwail Quake/keys.c
+ *
+ * @module
+ */
 
+import type { keydest_t } from "../platform/input_port.ts";
+
+export type { keydest_t };
+
+/** Key and line-edit state owned by `keys.ts` (`WinQuake/keys.h` globals). */
 export interface key_state_t {
-  /** the cursor in key_lines[edit_line] (1: after the "]" prompt) */
+  /** Cursor index in `key_lines[edit_line]` (`1`: right after the `"]"` prompt). */
   key_linepos: number;
+  /** True while `K_SHIFT` is held down. */
   shift_down: boolean;
-  /** the last key pressed (SCR_ModalMessage waits on it) */
+  /** Most recent key code passed to `Key_Event` (`SCR_ModalMessage` waits on it). */
   key_lastpress: number;
-  /** johnfitz -- insert key toggle (for editing) */
+  /** Insert/overwrite editing toggle (`1` = insert, `0` = overwrite; QuakeSpasm). */
   key_insert: number;
-  /** the key_lines row being edited */
+  /** Index of the active edit row in `key_lines`. */
   edit_line: number;
-  /** the key_lines row the up and down arrows have reached */
+  /** Index of the `key_lines` row reached via Up/Down history recall. */
   history_line: number;
-  /**
-   * where key events go: key_game, key_console, key_message or key_menu
-   * (input_port.ts)
-   */
-  key_dest: number;
-  /** incremented every key event; -1 while a modal message waits */
+  /** Active keyboard destination: `key_game`, `key_console`, `key_message`, or `key_menu`. */
+  key_dest: keydest_t;
+  /** Incremented on every key event; `-1` while a modal prompt waits. */
   key_count: number;
-  /** the chat line being typed (messagemode) */
+  /** Chat line currently being composed (`messagemode` / `messagemode2`). */
   chat_buffer: string;
-  /** whether the chat line goes to the team (messagemode2) */
+  /** True when `chat_buffer` targets team chat (`messagemode2`). */
   team_message: boolean;
 }
 
-/** The key and line-edit state (WinQuake keys.h / keys.c globals). */
-export const key_state: key_state_t = {
-  key_linepos: 1,
-  shift_down: false,
-  key_lastpress: 0,
-  key_insert: 1,
-  edit_line: 0,
-  history_line: 0,
-  key_dest: 0, // key_game (input_port.ts); a literal, so nothing is imported
-  key_count: 0,
-  chat_buffer: "",
-  team_message: false,
-};
+/** Creates a fresh, isolated `key_state_t` with fixed V8 field order. */
+export function createKeyState(): key_state_t {
+  return {
+    key_linepos: 1,
+    shift_down: false,
+    key_lastpress: 0,
+    key_insert: 1,
+    edit_line: 0,
+    history_line: 0,
+    key_dest: 0, // key_game (input_port.ts); literal keeps zero runtime imports
+    key_count: 0,
+    chat_buffer: "",
+    team_message: false,
+  };
+}
+
+/** Default key and line-edit state backing the C-named `Key_*` facade. */
+export const key_state: key_state_t = createKeyState();

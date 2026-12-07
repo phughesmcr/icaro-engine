@@ -1,9 +1,14 @@
-// Origin: WinQuake/keys.c; QuakeSpasm Quake/keys.c; Ironwail Quake/keys.c
-// the key tables console.c reads: the edit
-// lines, the bindings and the key names (Key_StringToKeynum,
-// Key_KeynumToString). Split out of keys.ts, which re-exports them, so
-// console.ts can read them without importing keys.ts (keys.ts imports
-// console.ts for Con_Printf, Con_Scroll and tab completion).
+/**
+ * Shared key tables and key-name conversion helpers (`key_lines`,
+ * `keybindings`, `Key_LineString`, `Key_StringToKeynum`, `Key_KeynumToString`).
+ * Split out of `keys.ts` (which re-exports them) so console modules can read
+ * the edit line and binding table without creating an import cycle with
+ * `keys.ts`.
+ *
+ * Origin: WinQuake/keys.c; QuakeSpasm Quake/keys.c; Ironwail Quake/keys.c
+ *
+ * @module
+ */
 
 import {
   K_ABUTTON,
@@ -93,20 +98,52 @@ import {
   K_YBUTTON,
 } from "../platform/input_port.ts";
 
+/** Maximum length (in bytes, including prompt and NUL terminator) of a console line. */
 export const MAXCMDLINE = 256;
+
+/** Number of ring-buffer rows in `key_lines` (must be a power of two). */
 export const CMDLINES = 32;
 
-// key_lines[CMDLINES][MAXCMDLINE]
-export const key_lines: number[][] = [];
-for (let i = 0; i < CMDLINES; i++) {
-  key_lines[i] = new Array(MAXCMDLINE).fill(0);
+/** Number of key slots in keybinding and key-state lookup tables (`0..255`). */
+export const KEY_COUNT = 256;
+
+/** Isolated set of console edit lines and keybinding slots. */
+export interface key_tables_t {
+  /** `CMDLINES` console edit/history rows, each a NUL-terminated `Uint8Array(MAXCMDLINE)`. */
+  readonly key_lines: Uint8Array[];
+  /** `KEY_COUNT` keybinding command strings (`null` or `""` when unbound). */
+  readonly keybindings: (string | null)[];
 }
 
-export const keybindings: (string | null)[] = new Array(256).fill(null);
+/** Creates a fresh, isolated `key_tables_t` pair (`key_lines` and `keybindings`). */
+export function createKeyTables(): key_tables_t {
+  const lines: Uint8Array[] = [];
+  for (let i = 0; i < CMDLINES; i++) {
+    lines.push(new Uint8Array(MAXCMDLINE));
+  }
+  const bindings: (string | null)[] = new Array<string | null>(KEY_COUNT).fill(
+    null,
+  );
+  return {
+    key_lines: lines,
+    keybindings: bindings,
+  };
+}
 
-// KEYNAME TABLE
+const defaultKeyTables: key_tables_t = createKeyTables();
 
-const keynames = [
+/** Default `CMDLINES × MAXCMDLINE` console edit/history ring (`WinQuake/keys.c`). */
+export const key_lines: Uint8Array[] = defaultKeyTables.key_lines;
+
+/** Default 256-slot keybinding table (`WinQuake/keys.c`). */
+export const keybindings: (string | null)[] = defaultKeyTables.keybindings;
+
+interface KeyNameEntry {
+  readonly name: string;
+  readonly keynum: number;
+}
+
+const keynames: readonly KeyNameEntry[] = [
   { name: "TAB", keynum: K_TAB },
   { name: "ENTER", keynum: K_ENTER },
   { name: "ESCAPE", keynum: K_ESCAPE },
@@ -208,7 +245,30 @@ const keynames = [
   { name: "RTRIGGER", keynum: K_RTRIGGER },
 ];
 
-// The characters of line from start up to its terminator
+const keyNameToNum: ReadonlyMap<string, number> = (() => {
+  const map = new Map<string, number>();
+  for (let i = 0; i < keynames.length; i++) {
+    const entry = keynames[i];
+    const lower = entry.name.toLowerCase();
+    if (!map.has(lower)) {
+      map.set(lower, entry.keynum);
+    }
+  }
+  return map;
+})();
+
+const keyNumToName: ReadonlyMap<number, string> = (() => {
+  const map = new Map<number, string>();
+  for (let i = 0; i < keynames.length; i++) {
+    const entry = keynames[i];
+    if (!map.has(entry.keynum)) {
+      map.set(entry.keynum, entry.name);
+    }
+  }
+  return map;
+})();
+
+/** Decodes a NUL-terminated `key_lines` row from `start` into a JS string. */
 export function Key_LineString(line: ArrayLike<number>, start: number): string {
   let s = "";
   for (let i = start; i < MAXCMDLINE && line[i] !== 0; i++) {
@@ -218,12 +278,11 @@ export function Key_LineString(line: ArrayLike<number>, start: number): string {
 }
 
 /**
- * Returns a key number to be used to index keybindings[] by looking at
- * the given string. Single ascii characters return themselves, while
- * the K_* names are matched up.
+ * Resolves a key name or single ASCII character to its `keybindings[]` index,
+ * or `-1` when unknown (`WinQuake/keys.c` `Key_StringToKeynum`).
  */
 export function Key_StringToKeynum(str: string): number {
-  if (!str || str.length === 0) {
+  if (typeof str !== "string" || str.length === 0) {
     return -1;
   }
 
@@ -231,33 +290,25 @@ export function Key_StringToKeynum(str: string): number {
     return str.charCodeAt(0);
   }
 
-  for (let i = 0; i < keynames.length; i++) {
-    if (str.toLowerCase() === keynames[i].name.toLowerCase()) {
-      return keynames[i].keynum;
-    }
-  }
-
-  return -1;
+  const keynum = keyNameToNum.get(str.toLowerCase());
+  return keynum !== undefined ? keynum : -1;
 }
 
 /**
- * Returns a string (either a single ascii char, or a K_* name) for the
- * given keynum.
+ * Formats a key number as a single printable ASCII character or a `K_*` name
+ * (`WinQuake/keys.c` `Key_KeynumToString`). Printable ASCII (`33..126`) takes
+ * precedence over named aliases so `59` formats as `";"`.
  */
 export function Key_KeynumToString(keynum: number): string {
   if (keynum === -1) {
     return "<KEY NOT FOUND>";
   }
 
+  // Must run before keyNumToName so 59 (SEMICOLON) returns ";".
   if (keynum > 32 && keynum < 127) {
     return String.fromCharCode(keynum);
   }
 
-  for (let i = 0; i < keynames.length; i++) {
-    if (keynum === keynames[i].keynum) {
-      return keynames[i].name;
-    }
-  }
-
-  return "<UNKNOWN KEYNUM>";
+  const name = keyNumToName.get(keynum);
+  return name !== undefined ? name : "<UNKNOWN KEYNUM>";
 }

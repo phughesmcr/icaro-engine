@@ -393,7 +393,7 @@ export class TabCompleter {
       partialEnd--;
     }
     const partial = partialEnd > this.tab_start ?
-      String.fromCharCode.apply(null, line.slice(this.tab_start, partialEnd)) :
+      String.fromCharCode(...line.subarray(this.tab_start, partialEnd)) :
       "";
 
     // find a match
