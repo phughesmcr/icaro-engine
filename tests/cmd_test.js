@@ -100,3 +100,33 @@ Deno.test("the command buffer holds 1<<18 bytes (QuakeSpasm/Ironwail)", () => {
   assertEqual(ran.length, 1, "ran");
   assertEqual(ran[0].length, 100000, "whole argument");
 });
+
+Deno.test("Cmd_FindCommand picks the newest registration ignoring case, and Cmd_RemoveCommand restores the older twin", () => {
+  const hits = [];
+  cmd.Cmd_AddCommand("zz_CaseCmd", () => hits.push("older"));
+  cmd.Cmd_AddCommand("zz_casecmd", () => hits.push("newer"));
+  try {
+    assertEqual(
+      cmd.Cmd_FindCommand("ZZ_CASECMD")?.name,
+      "zz_casecmd",
+      "newest wins",
+    );
+    cmd.Cmd_ExecuteString("ZZ_CASECMD", cmd.src_command);
+    assertEqual(hits.join(","), "newer", "runs newest");
+
+    cmd.Cmd_RemoveCommand("zz_casecmd");
+    assertEqual(
+      cmd.Cmd_FindCommand("ZZ_CASECMD")?.name,
+      "zz_CaseCmd",
+      "older twin restored",
+    );
+    cmd.Cmd_ExecuteString("zz_casecmd", cmd.src_command);
+    assertEqual(hits.join(","), "newer,older", "runs restored twin");
+
+    cmd.Cmd_RemoveCommand("zz_CaseCmd");
+    assertEqual(cmd.Cmd_FindCommand("zz_casecmd"), null, "removed completely");
+  } finally {
+    cmd.Cmd_RemoveCommand("zz_casecmd");
+    cmd.Cmd_RemoveCommand("zz_CaseCmd");
+  }
+});

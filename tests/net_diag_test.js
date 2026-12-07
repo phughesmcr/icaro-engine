@@ -74,7 +74,6 @@ netMain.NET_SetBrowserTransports({
 capture(() => {
   cmd.Cbuf_Init();
   cmd.Cmd_Init();
-  cvar.Cvar_Init();
   netMain.NET_Init();
 });
 

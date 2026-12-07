@@ -73,7 +73,7 @@ export function Cmd_TokenizeString(text: string): void {
     const remaining = COM_Parse(text.substring(pos));
     if (remaining === null) return;
 
-    pos = text.length - (remaining ? remaining.length : 0);
+    pos = text.length - remaining.length;
 
     if (cmd_argc < MAX_ARGS) {
       cmd_argv[cmd_argc] = parse_state.com_token;
@@ -83,13 +83,5 @@ export function Cmd_TokenizeString(text: string): void {
 }
 
 export function Cmd_Exists(cmd_name: string): boolean {
-  let cmd = cmd_state.cmd_functions;
-  while (cmd) {
-    if (cmd.name === cmd_name) {
-      return true;
-    }
-    cmd = cmd.next;
-  }
-
-  return false;
+  return cmd_state.cmd_functions.has(cmd_name);
 }

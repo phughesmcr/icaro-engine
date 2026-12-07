@@ -238,8 +238,85 @@ Deno.test("alias with one argument prints it; unalias and unaliasall remove alia
     assertEqual(run("unalias"), "unalias <name> : delete alias\n", "usage");
 
     run("unaliasall");
-    assertEqual(cmd_state.cmd_alias, null, "all removed");
+    assertEqual(cmd_state.cmd_alias.size, 0, "all removed");
   } finally {
     run("unaliasall");
+  }
+});
+
+Deno.test("alias lists aliases newest-first and unalias restores a differently-cased twin", () => {
+  try {
+    run("unaliasall");
+    run("alias cac_first echo one");
+    run("alias cac_second echo two");
+    const list = run("alias");
+    assert(
+      list.indexOf("cac_second :") < list.indexOf("cac_first :"),
+      "newest-first order: " + list,
+    );
+
+    run("alias Cac_Twin echo older");
+    run("alias cac_twin echo newer");
+    assertEqual(cmd.Cmd_AliasExists("CAC_TWIN"), true, "exists");
+
+    printed.length = 0;
+    cmd.Cbuf_AddText("CAC_TWIN\n");
+    cmd.Cbuf_Execute();
+    assertEqual(printed.join(""), "newer \n", "newest twin runs");
+
+    run("unalias cac_twin");
+    assertEqual(cmd.Cmd_AliasExists("CAC_TWIN"), true, "older twin restored");
+    printed.length = 0;
+    cmd.Cbuf_AddText("cac_twin\n");
+    cmd.Cbuf_Execute();
+    assertEqual(printed.join(""), "older \n", "older twin runs");
+
+    run("unalias Cac_Twin");
+    assertEqual(cmd.Cmd_AliasExists("cac_twin"), false, "all twins gone");
+  } finally {
+    run("unaliasall");
+  }
+});
+
+Deno.test("Cvar_WriteVariables outputs newest-first and prefixes seta cvars", () => {
+  const first = new cvar.cvar_t("test_cac_order_a", "1", true);
+  const second = new cvar.cvar_t("test_cac_order_b", "2", true);
+  cvar.Cvar_RegisterVariable(first);
+  cvar.Cvar_RegisterVariable(second);
+  run("seta test_cac_order_c 3");
+
+  const written = cvar.Cvar_WriteVariables();
+  const idxC = written.indexOf('seta test_cac_order_c "3"\n');
+  const idxB = written.indexOf('test_cac_order_b "2"\n');
+  const idxA = written.indexOf('test_cac_order_a "1"\n');
+  assert(
+    idxC !== -1 && idxB !== -1 && idxA !== -1 && idxC < idxB && idxB < idxA,
+    "newest-first with seta prefix:\n" + written,
+  );
+});
+
+Deno.test("Cvar_SetServerBroadcast and Cvar_SetAutocvarCallback accept null teardown", () => {
+  const sv = new cvar.cvar_t("test_cac_srv_cb", "0", false, true);
+  sv.autocvar = true;
+  cvar.Cvar_RegisterVariable(sv);
+
+  const broadcasts = [];
+  const autos = [];
+  try {
+    cvar.Cvar_SetServerBroadcast((msg) => broadcasts.push(msg));
+    cvar.Cvar_SetAutocvarCallback((v) => autos.push(v.string));
+    cvar.Cvar_Set("test_cac_srv_cb", "1");
+    assertEqual(broadcasts.length, 1, "broadcast fired");
+    assertEqual(autos.join(","), "1", "autocvar fired");
+
+    cvar.Cvar_SetServerBroadcast(null);
+    cvar.Cvar_SetAutocvarCallback(null);
+    cvar.Cvar_Set("test_cac_srv_cb", "2");
+    assertEqual(broadcasts.length, 1, "broadcast cleared");
+    assertEqual(autos.join(","), "1", "autocvar cleared");
+  } finally {
+    cvar.Cvar_SetServerBroadcast(null);
+    cvar.Cvar_SetAutocvarCallback(null);
+    cvar.Cvar_Set("test_cac_srv_cb", "0");
   }
 });

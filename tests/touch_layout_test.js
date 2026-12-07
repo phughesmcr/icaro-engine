@@ -418,9 +418,7 @@ Deno.test("Touch Controls menu: Enter on Edit Layout opens the editor, the arrow
     // Stands in for TE_Init's command, so the test sees what the row runs
     let opened = 0;
     cmd.Cmd_AddCommand("touch_editlayout", () => {});
-    let node = cmd_state.cmd_functions;
-    while (node.name !== "touch_editlayout") node = node.next;
-    node.fn = () => opened++;
+    cmd_state.cmd_functions.get("touch_editlayout").fn = () => opened++;
 
     // Options row 14 opens Touch Controls
     cmd.Cmd_ExecuteString("menu_options");
@@ -432,7 +430,7 @@ Deno.test("Touch Controls menu: Enter on Edit Layout opens the editor, the arrow
 
     // Find the row by what Enter does (other rows may come and go). Enter
     // steps the cvars of the rows it passes, put back in finally
-    for (let v = cvar_state.cvar_vars; v !== null; v = v.next) {
+    for (const v of cvar_state.cvar_vars.values()) {
       savedCvars.push([v.name, v.string]);
     }
     let row = -1;

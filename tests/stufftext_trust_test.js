@@ -46,7 +46,7 @@ await TD_WithBasePak((pak) => headless_init(contentGame, { pak }));
 await headless_map(GD_BASE_MAPS.hub);
 
 function aliasExists(name) {
-  for (let a = cmd_state.cmd_alias; a !== null; a = a.next) {
+  for (const a of cmd_state.cmd_alias.values()) {
     if (a.name.toLowerCase() === name) return true;
   }
   return false;

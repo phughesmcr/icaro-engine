@@ -37,13 +37,15 @@ import {
   Cmd_FromServer,
   Cmd_TextSource,
 } from "./cmd_args.ts";
-import { cmd_state } from "./cmd_state.ts";
+import { type cmd_add_command_t, cmd_state } from "./cmd_state.ts";
 import { cvar_state } from "./cvar_state.ts";
 
 // Callback for broadcasting server cvar changes (injected to avoid circular deps)
 let _serverBroadcast: ((msg: string) => void) | null = null;
 
-export function Cvar_SetServerBroadcast(fn: (msg: string) => void): void {
+export function Cvar_SetServerBroadcast(
+  fn: ((msg: string) => void) | null,
+): void {
   _serverBroadcast = fn;
 }
 
@@ -119,7 +121,6 @@ export class cvar_t {
   declare seta?: boolean;
   /** Ironwail's CVAR_AUTOCVAR: a QuakeC autocvar_ global follows it */
   declare autocvar?: boolean;
-  declare next: cvar_t | null;
   /**
    * Web-only: who set the value last. "code": registration or a call (the
    * engine, the game, QuakeC, the menu, a dev tool). "stored": the saved
@@ -152,7 +153,6 @@ export class cvar_t {
     this.userdefined = false;
     this.seta = false;
     this.autocvar = false;
-    this.next = null;
     this.source = "code";
     this.source_before_server = "code";
   }
@@ -163,7 +163,7 @@ export class cvar_t {
 let _autocvarChanged: ((variable: cvar_t) => void) | null = null;
 
 export function Cvar_SetAutocvarCallback(
-  fn: (variable: cvar_t) => void,
+  fn: ((variable: cvar_t) => void) | null,
 ): void {
   _autocvarChanged = fn;
 }
@@ -176,19 +176,13 @@ function Cvar_Changed(variable: cvar_t): void {
 
 // cvar_vars is cvar_state's (cvar_state.ts)
 
-// Name lookup for Cvar_FindVar, which runs for every console command and
-// QuakeC cvar() call. C walks the cvar_vars list; this map holds the same
-// cvars.
-const cvar_map = new Map<string, cvar_t>();
-
 export function Cvar_FindVar(var_name: string): cvar_t | null {
-  const _var = cvar_map.get(var_name);
-  return _var === undefined ? null : _var;
+  return cvar_state.cvar_vars.get(var_name) ?? null;
 }
 
 export function Cvar_VariableValue(var_name: string): number {
   const _var = Cvar_FindVar(var_name);
-  if (!_var) {
+  if (_var === null) {
     return 0;
   }
   return Q_atof(_var.string);
@@ -196,7 +190,7 @@ export function Cvar_VariableValue(var_name: string): number {
 
 export function Cvar_VariableString(var_name: string): string {
   const _var = Cvar_FindVar(var_name);
-  if (!_var) {
+  if (_var === null) {
     return "";
   }
   return _var.string;
@@ -209,13 +203,13 @@ export function Cvar_CompleteVariable(partial: string): string | null {
     return null;
   }
 
-  // check functions
-  let _var = cvar_state.cvar_vars;
-  while (_var) {
-    if (_var.name.substring(0, len) === partial) {
-      return _var.name;
+  // check variables (newest first, matching WinQuake's prepended list)
+  const names = Array.from(cvar_state.cvar_vars.keys());
+  for (let i = names.length - 1; i >= 0; i--) {
+    const name = names[i];
+    if (name.substring(0, len) === partial) {
+      return name;
     }
-    _var = _var.next;
   }
 
   return null;
@@ -287,7 +281,7 @@ export function Cvar_SetFromServer(var_name: string, value: string): void {
 
 export function Cvar_Set(var_name: string, value: string): void {
   const _var = Cvar_FindVar(var_name);
-  if (!_var) {
+  if (_var === null) {
     // there is an error in C code if this happens
     Con_Printf("Cvar_Set: variable " + var_name + " not found\n");
     return;
@@ -311,8 +305,8 @@ export function Cvar_Set(var_name: string, value: string): void {
   // a cvar command names its own source afterwards (Cvar_FromCommand)
   _var.source = fromServer ? "stuffcmd" : "code";
 
-  if (_var.server && changed) {
-    if (_serverBroadcast != null) {
+  if (_var.server === true && changed) {
+    if (_serverBroadcast !== null) {
       _serverBroadcast(
         '"' + _var.name + '" changed to "' + _var.string + '"\n',
       );
@@ -320,7 +314,7 @@ export function Cvar_Set(var_name: string, value: string): void {
   }
 
   // Save to localStorage if this cvar should be archived
-  if (_var.archive && changed && fromServer === false) {
+  if (_var.archive === true && changed && fromServer === false) {
     Cvar_SaveToStorage(_var);
   }
 
@@ -390,7 +384,7 @@ export function Cvar_RegisterVariable(desc: CvarDesc): void {
     // ran before the engine registered this cvar made a stand-in. The
     // engine's cvar replaces it and takes its value, so the code doesn't
     // keep reading an unlinked cvar.
-    Cvar_Unlink(existing);
+    cvar_state.cvar_vars.delete(existing.name);
     variable.default_string = variable.string;
     variable.string = existing.string;
     if (existing.seta === true) {
@@ -401,7 +395,7 @@ export function Cvar_RegisterVariable(desc: CvarDesc): void {
     variable.autocvar = existing.autocvar;
     variable.source = existing.source;
     variable.source_before_server = existing.source_before_server;
-    Cvar_Link(variable);
+    cvar_state.cvar_vars.set(variable.name, variable);
     return;
   }
   if (existing !== null) {
@@ -426,7 +420,7 @@ export function Cvar_RegisterVariable(desc: CvarDesc): void {
   variable.source_before_server = "code";
 
   // Check for saved value in localStorage (for archived cvars)
-  if (variable.archive) {
+  if (variable.archive === true) {
     const savedValue = Cvar_LoadFromStorage(variable.name);
     if (savedValue !== null) {
       variable.string = savedValue;
@@ -437,28 +431,7 @@ export function Cvar_RegisterVariable(desc: CvarDesc): void {
   // parse the value
   variable.value = Q_atof(variable.string);
 
-  Cvar_Link(variable);
-}
-
-// link the variable in
-function Cvar_Link(variable: cvar_t): void {
-  variable.next = cvar_state.cvar_vars;
-  cvar_state.cvar_vars = variable;
-  cvar_map.set(variable.name, variable);
-}
-
-function Cvar_Unlink(variable: cvar_t): void {
-  if (cvar_state.cvar_vars === variable) {
-    cvar_state.cvar_vars = variable.next;
-  } else {
-    let prev = cvar_state.cvar_vars;
-    while (prev !== null && prev.next !== variable) {
-      prev = prev.next;
-    }
-    if (prev !== null) prev.next = variable.next;
-  }
-  variable.next = null;
-  cvar_map.delete(variable.name);
+  cvar_state.cvar_vars.set(variable.name, variable);
 }
 
 /**
@@ -533,7 +506,7 @@ function Cvar_FromCommand(name: string): void {
 /** Handles variable inspection and changing from the console */
 export function Cvar_Command(): boolean {
   const v = Cvar_FindVar(Cmd_Argv(0));
-  if (!v) {
+  if (v === null) {
     return false;
   }
 
@@ -566,9 +539,11 @@ export function Cvar_Command(): boolean {
  */
 export function Cvar_WriteVariables(): string {
   const lines: string[] = [];
-  let _var = cvar_state.cvar_vars;
-  while (_var) {
-    if (_var.archive) {
+  // Newest first, matching WinQuake's prepended cvar_vars list
+  const vars = Array.from(cvar_state.cvar_vars.values());
+  for (let i = vars.length - 1; i >= 0; i--) {
+    const _var = vars[i];
+    if (_var.archive === true) {
       // Quakespasm-Spiked: a cvar made by set or seta exists only once seta
       // runs again
       const prefix = _var.userdefined === true || _var.seta === true ?
@@ -582,7 +557,6 @@ export function Cvar_WriteVariables(): string {
       const string = saved === undefined ? _var.string : saved;
       lines.push(prefix + _var.name + ' "' + string + '"\n');
     }
-    _var = _var.next;
   }
 
   return lines.join("");
@@ -601,11 +575,9 @@ export function Cvar_Reset(name: string): void {
 
 // cvar_vars sorted by name: Ironwail keeps its list in that order
 function Cvar_SortedList(): cvar_t[] {
-  const list: cvar_t[] = [];
-  for (let _var = cvar_state.cvar_vars; _var !== null; _var = _var.next) {
-    list.push(_var);
-  }
-  return list.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  return Array.from(cvar_state.cvar_vars.values()).sort((a, b) =>
+    a.name < b.name ? -1 : a.name > b.name ? 1 : 0
+  );
 }
 
 // Cvar_List_f -- johnfitz
@@ -769,17 +741,17 @@ function Cvar_ResetCfg_f(): void {
 // Cvar_Init -- johnfitz
 //
 // Registers the cvar commands (Ironwail; id's cvar.c has none)
-export function Cvar_Init(): void {
-  cmd_state.Cmd_AddCommand("cvarlist", Cvar_List_f);
-  cmd_state.Cmd_AddCommand("toggle", Cvar_Toggle_f);
-  cmd_state.Cmd_AddCommand("cycle", Cvar_Cycle_f);
-  cmd_state.Cmd_AddCommand("cycleback", Cvar_Cycle_f);
-  cmd_state.Cmd_AddCommand("inc", Cvar_Inc_f);
-  cmd_state.Cmd_AddCommand("reset", Cvar_Reset_f);
-  cmd_state.Cmd_AddCommand("resetall", Cvar_ResetAll_f);
-  cmd_state.Cmd_AddCommand("resetcfg", Cvar_ResetCfg_f);
-  cmd_state.Cmd_AddCommand("set", Cvar_Set_f); // Quakespasm-Spiked
-  cmd_state.Cmd_AddCommand("seta", Cvar_Set_f); // Quakespasm-Spiked
+export function Cvar_Init(addCommand: cmd_add_command_t): void {
+  addCommand("cvarlist", Cvar_List_f);
+  addCommand("toggle", Cvar_Toggle_f);
+  addCommand("cycle", Cvar_Cycle_f);
+  addCommand("cycleback", Cvar_Cycle_f);
+  addCommand("inc", Cvar_Inc_f);
+  addCommand("reset", Cvar_Reset_f);
+  addCommand("resetall", Cvar_ResetAll_f);
+  addCommand("resetcfg", Cvar_ResetCfg_f);
+  addCommand("set", Cvar_Set_f); // Quakespasm-Spiked
+  addCommand("seta", Cvar_Set_f); // Quakespasm-Spiked
 }
 
 INPUT_RegisterPort({

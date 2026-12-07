@@ -133,10 +133,10 @@ function listedClientCommand(s) {
 /** The registered commands and cvars that carry flag, sorted */
 function flagged(flag) {
   const names = [];
-  for (let cmd = cmd_state.cmd_functions; cmd !== null; cmd = cmd.next) {
+  for (const cmd of cmd_state.cmd_functions.values()) {
     if ((cmd.flags & flag) !== 0) names.push(cmd.name);
   }
-  for (let v = cvar_state.cvar_vars; v !== null; v = v.next) {
+  for (const v of cvar_state.cvar_vars.values()) {
     if ((v.flags & flag) !== 0) names.push(v.name);
   }
   return names.sort();
@@ -165,7 +165,7 @@ Deno.test("CLIENT_OK is on exactly id's client list, but ban", () => {
   assertJson(flagged(CLIENT_OK), expected, "flagged");
   assertJson([...Cmd_ClientNames()].sort(), expected, "Cmd_ClientNames");
   // ban is no registered command: SV_ClientCommandAllowed names it itself
-  for (let cmd = cmd_state.cmd_functions; cmd !== null; cmd = cmd.next) {
+  for (const cmd of cmd_state.cmd_functions.values()) {
     assertJson(cmd.name.toLowerCase() === "ban", false, "ban registered");
   }
 });
@@ -362,7 +362,7 @@ Deno.test("Cvar_SetTransient refuses a cvar without URL_SAFE", () => {
 });
 
 Deno.test("URL_SAFE is on no command", () => {
-  for (let cmd = cmd_state.cmd_functions; cmd !== null; cmd = cmd.next) {
+  for (const cmd of cmd_state.cmd_functions.values()) {
     assertJson((cmd.flags & URL_SAFE) !== 0, false, cmd.name);
   }
 });

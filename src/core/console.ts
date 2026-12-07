@@ -704,15 +704,15 @@ function BuildTabList(partial: string): void {
     return;
   }
 
-  for (let cvar = cvar_state.cvar_vars; cvar !== null; cvar = cvar.next) {
+  for (const cvar of cvar_state.cvar_vars.values()) {
     Con_AddToTabList(cvar.name, partial, "cvar");
   }
 
-  for (let cmd = cmd_state.cmd_functions; cmd !== null; cmd = cmd.next) {
+  for (const cmd of cmd_state.cmd_functions.values()) {
     Con_AddToTabList(cmd.name, partial, "command");
   }
 
-  for (let alias = cmd_state.cmd_alias; alias !== null; alias = alias.next) {
+  for (const alias of cmd_state.cmd_alias.values()) {
     Con_AddToTabList(alias.name, partial, "alias");
   }
 }

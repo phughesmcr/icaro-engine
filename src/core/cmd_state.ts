@@ -1,41 +1,51 @@
 // Origin: WinQuake/cmd.c; WinQuake/cmd.h
-// The command globals cmd.c defines and cmd.h extern's, and the two linked
-// list heads console tab completion walks. In C each is a plain global; here
-// they are the fields of one object cmd.ts owns, under the C names, so the
-// code still reads against the reference.
+// The command globals cmd.c defines and cmd.h extern's, and the command and
+// alias tables console tab completion and dev tools inspect. In C each is a
+// plain global; here they are the fields of one object cmd.ts owns, under the
+// C names, so the code still reads against the reference.
 //
 // This module imports nothing, so cmd.ts, cmd_args.ts, cvar.ts, console.ts
 // and the game modules can all import it without changing which modules
-// load, or in which order. The object is plain data, every field initialised
-// here in a fixed order and none behind an accessor, except one call slot
-// (Cmd_AddCommand) that Cmd_Init fills.
+// load, or in which order.
+
+// Command source types (WinQuake cmd.h cmd_source_t)
+export const src_client = 0 as const; // came in over a net connection as a clc_stringcmd
+export const src_command = 1 as const; // from the command buffer
+export type cmd_source_t = typeof src_client | typeof src_command;
+
+/** cmd.h xcommand_t: a registered console command handler */
+export type xcommand_t = () => void;
+
+/** Signature of Cmd_AddCommand, passed into Cvar_Init to avoid an import cycle */
+export type cmd_add_command_t = (
+  cmd_name: string,
+  fn: xcommand_t | null,
+  flags?: number,
+) => void;
 
 /** cmd.c cmd_function_t: a registered console command */
 export interface cmd_function_t {
   name: string;
-  fn: (() => void) | null;
+  fn: xcommand_t | null;
   /** web-only trust flags (platform/trust.ts SERVER_OK, CLIENT_OK) */
   flags: number;
-  next: cmd_function_t | null;
 }
 
 /** cmd.c cmdalias_t: an alias made by the "alias" command */
 export interface cmdalias_t {
   name: string;
   value: string;
-  next: cmdalias_t | null;
 }
 
 export interface cmd_state_t {
-  /** the aliases, newest first */
-  cmd_alias: cmdalias_t | null;
+  /** the aliases, keyed by exact name (insertion order = oldest first) */
+  cmd_alias: Map<string, cmdalias_t>;
   /**
-   * where the running command came from: src_client (0) or src_command (1),
-   * from cmd.ts
+   * where the running command came from: src_client (0) or src_command (1)
    */
-  cmd_source: number;
-  /** the registered commands, newest first */
-  cmd_functions: cmd_function_t | null;
+  cmd_source: cmd_source_t;
+  /** the registered commands, keyed by exact name (insertion order = oldest first) */
+  cmd_functions: Map<string, cmd_function_t>;
   /**
    * Web-only: set while a command from Cbuf_AddServerText runs (cmd.ts);
    * Cmd_FromServer (cmd_args.ts) returns it
@@ -46,27 +56,13 @@ export interface cmd_state_t {
    * it from, or "console" (cmd.ts); Cmd_TextSource (cmd_args.ts) returns it
    */
   cmd_text_source: string;
-  /**
-   * cmd.c Cmd_AddCommand, for cvar.c's Cvar_Init (cvar.ts doesn't import
-   * cmd.ts, which imports it); set by Cmd_Init before it calls Cvar_Init
-   */
-  Cmd_AddCommand: (
-    cmd_name: string,
-    fn: (() => void) | null,
-    flags?: number,
-  ) => void;
-}
-
-function Cmd_NotInitialised(): void {
-  throw new Error("Cmd_AddCommand: Cmd_Init has not run");
 }
 
 /** The command state (WinQuake cmd.h / cmd.c globals). */
 export const cmd_state: cmd_state_t = {
-  cmd_alias: null,
-  cmd_source: 1, // src_command (cmd.ts); a literal, so nothing is imported
-  cmd_functions: null,
+  cmd_alias: new Map(),
+  cmd_source: src_command,
+  cmd_functions: new Map(),
   cmd_server_text: false,
   cmd_text_source: "console",
-  Cmd_AddCommand: Cmd_NotInitialised,
 };
