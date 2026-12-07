@@ -29,13 +29,18 @@ export interface con_state_t {
   con_notifylines: number;
 }
 
+/** Creates a fresh `con_state_t` instance for isolated console systems. */
+export function createConState(): con_state_t {
+  return {
+    con_linewidth: 0,
+    con_forcedup: false,
+    con_totallines: 0,
+    con_backscroll: 0,
+    con_vislines: 0,
+    con_initialized: false,
+    con_notifylines: 0,
+  };
+}
+
 /** The console state (WinQuake console.h / console.c globals). */
-export const con_state: con_state_t = {
-  con_linewidth: 0,
-  con_forcedup: false,
-  con_totallines: 0,
-  con_backscroll: 0,
-  con_vislines: 0,
-  con_initialized: false,
-  con_notifylines: 0,
-};
+export const con_state: con_state_t = createConState();

@@ -113,7 +113,7 @@ lowest-coupling core modules outward to the browser and renderer:
 
 | Wave | Order | Scope | Main refactor targets |
 | --- | --- | --- | --- |
-| 1 | 1.1 Console | `src/core/console/` (`cbuf`, `cmd`, `cmd_args`, `cmd_state`, `cvar`, `cvar_cmds`, `cvar_state`, `con_buffer`, `con_tab`, `con_draw`, `con_state`, `console`, `sprintf`) | `Map`s + `CaseInsensitiveIndex`, windowed `CommandBuffer`, zero-slice `CommandLine`, `cmd_source_t` + `CbufMark` unions, `Cvar_Init(addCommand)` + `cvar_cmds`, `Uint8Array` `ConsoleBuffer`, binary-search `TabCompleter`, DOM-free `ConExternals` |
+| 1 | 1.1 Console | `src/core/console/` (`cbuf`, `cmd`, `cmd_args`, `cmd_state`, `cmd_system`, `cvar`, `cvar_cmds`, `cvar_registry`, `cvar_state`, `con_buffer`, `con_tab`, `con_draw`, `con_state`, `console`, `console_host`, `console_system`, `sprintf`) | `ConsoleSystem` container (`CvarRegistry`, `CommandSystem`, `ConsoleHost`) + thin facades, `Map`s + `CaseInsensitiveIndex`, chunk-deque `CommandBuffer`, zero-slice `CommandLine`, `cmd_source_t` + `CbufMark` unions, `Cvar_Init(addCommand)` + `cvar_cmds`, `Uint8Array` `ConsoleBuffer`, binary-search `TabCompleter`, DOM-free `ConExternals` |
 | 1 | 1.2 Core Common | `common`, `com_args`, `pak`, `sz`, `msg`, `mathlib`, `crc`, `loc`, `zone`, `keys` | Explicit parse state over `com_token` where safe, typed error classes, tighten `Key_SetExternals` and `sizebuf_t` bounds |
 | 1 | 1.3 Model | `src/core/model/`, `bspfile`, `image` | Discriminated model/lump unions, strict typed-array parsers, remove loose casts |
 | 2 | 2.1 Net | `src/core/net/`, `protocol_defs`, `net_channel` | Replace `qsocket_t` / poll-procedure `.next` lists, type `svc_`/`clc_` unions, tighten driver contracts |

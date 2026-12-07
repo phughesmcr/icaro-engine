@@ -1,9 +1,6 @@
 /**
- * Tokenized command line (`CommandLine`, `Cmd_TokenizeString`, `Cmd_Argc`,
- * `Cmd_Argv`, `Cmd_Args`, `Cmd_CheckParm`), `Cmd_Exists`, and the web-only
- * `Cmd_FromServer` / `Cmd_TextSource` helpers. Split out of `cmd.ts` (which
- * re-exports them) so `cvar.ts` can call them without creating an import cycle
- * back to `cmd.ts`.
+ * Pure tokenized Quake command line (`CommandLine`) matching `COM_Parse`'s
+ * exact grammar without substring slicing or module globals.
  *
  * Origin: WinQuake/cmd.c
  *
@@ -11,18 +8,25 @@
  */
 
 import { Con_Printf } from "../com_args.ts";
-import { cmd_state } from "./cmd_state.ts";
 
 const MAX_ARGS = 80;
 
 /**
  * Tokenized Quake command line (WinQuake cmd.c cmd_argc/cmd_argv/cmd_args).
  * Uses a zero-slice index scanner matching COM_Parse's exact grammar.
- * Instantiable for isolated testing; `cmd_args.ts` owns the default instance.
+ * Instantiable for isolated testing; `CommandSystem` owns the live instance.
  */
 export class CommandLine {
   readonly #tokens: string[] = [];
   #args: string | null = null;
+  readonly #printf: (fmt: string, ...args: unknown[]) => void;
+
+  /** Creates a command-line tokenizer using `printf` for diagnostics (defaults to `Con_Printf`). */
+  constructor(
+    printf: (fmt: string, ...args: unknown[]) => void = Con_Printf,
+  ) {
+    this.#printf = printf;
+  }
 
   /** Number of parsed tokens in the current command line. */
   get argc(): number {
@@ -48,7 +52,7 @@ export class CommandLine {
    */
   checkParm(parm: string | null): number {
     if (parm === null || parm === undefined) {
-      Con_Printf("Cmd_CheckParm: NULL\n");
+      this.#printf("Cmd_CheckParm: NULL\n");
       return 0;
     }
 
@@ -168,53 +172,4 @@ export class CommandLine {
       }
     }
   }
-}
-
-const cmdLine = new CommandLine();
-
-/** Web-only: whether the command running now came from a remote server */
-export function Cmd_FromServer(): boolean {
-  return cmd_state.cmd_server_text;
-}
-
-/**
- * Web-only: who the command running now came from, as cvar_t.source records
- * it: "stuffcmd" for a remote server's, else the file exec read it from, else
- * "console"
- */
-export function Cmd_TextSource(): string {
-  return cmd_state.cmd_server_text ? "stuffcmd" : cmd_state.cmd_text_source;
-}
-
-/** Returns the number of tokens parsed from the current command line (WinQuake `cmd.c`). */
-export function Cmd_Argc(): number {
-  return cmdLine.argc;
-}
-
-/** Returns token `arg` from the current command line, or `""` when out of range (WinQuake `cmd.c`). */
-export function Cmd_Argv(arg: number): string {
-  return cmdLine.argv(arg);
-}
-
-/** Returns the raw argument string after the command name, or null if none (WinQuake `cmd.c`). */
-export function Cmd_Args(): string | null {
-  return cmdLine.args;
-}
-
-/** Parses the given string into command line tokens (WinQuake `cmd.c`). */
-export function Cmd_TokenizeString(text: string): void {
-  cmdLine.tokenize(text);
-}
-
-/**
- * Returns the position (1 to argc-1) in the command's argument list
- * where the given parameter appears, or 0 if not present (WinQuake `cmd.c`).
- */
-export function Cmd_CheckParm(parm: string | null): number {
-  return cmdLine.checkParm(parm);
-}
-
-/** Returns true if a command with the exact name `cmd_name` is registered (WinQuake `cmd.c`). */
-export function Cmd_Exists(cmd_name: string): boolean {
-  return cmd_state.cmd_functions.has(cmd_name);
 }
