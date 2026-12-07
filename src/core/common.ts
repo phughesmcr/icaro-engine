@@ -39,13 +39,11 @@ export {
 export {
   COM_Parse,
   ComParser,
-  type ComTokenScan,
   type parse_state_t,
   Q_atof,
   Q_atoi,
   q_isspace,
   Q_SkipSpace,
-  scanComToken,
 } from "./common/parse.ts";
 
 export {
@@ -75,10 +73,7 @@ export { createParseState } from "./parse_state.ts";
 export {
   type com_args_state_t,
   createComArgsState,
-  type cvar_completion_t,
   type cvar_t,
-  type CvarSource,
-  type TrustFlags,
 } from "./com_args_state.ts";
 
 export { createMsgState, type msg_state_t } from "./msg_state.ts";

@@ -160,7 +160,7 @@ part. The remaster-placeholder comparison is also under Undecided.
 | Status | Where | Gap | In src/ |
 | --- | --- | --- | --- |
 | partial | gl_model_upload.ts | gl_load24bit, and _pants and _shirt skin groups. | _glow and _luma are ported. |
-| partial | loc.ts | ex_centerprint, ex_bprint, and ex_sprint versus QSS {#} remaster placeholders. | The rows exist. LOC_ParseArg accepts {123}. The {#} form is not verified. |
+| partial | loc.ts | ex_centerprint, ex_bprint, and ex_sprint versus QSS {#} remaster placeholders. | The rows exist. parseArg (src/core/common/loc_store.ts) accepts {} and {123}. The {#} form is not verified. |
 
 ### QuakeSpasm-Spiked already in src/
 
@@ -449,7 +449,7 @@ symbol.
 | Split | cmd.c | Cbuf_AddText, Cbuf_Execute, tokenized args, and Cmd_AddCommand. | src/core/console/cmd.ts, cmd_system.ts, cbuf.ts, cmd_args.ts, cmd_state.ts | WinQuake; QuakeSpasm; Ironwail |
 | Split | cvar.c | Cvar_RegisterVariable, Cvar_Set, Cvar_Command, and cvar console commands. | src/core/console/cvar.ts, cvar_registry.ts, cvar_cmds.ts, cvar_state.ts | WinQuake; QuakeSpasm; Ironwail; Quakespasm-Spiked |
 | Ported | mathlib.c | AngleVectors, BoxOnPlaneSide, and anglemod. | src/core/mathlib.ts | WinQuake |
-| Ported | loc | Localization strings. | src/core/loc.ts | WinQuake |
+| Split | common.c (LOC_*) | Localization strings (`LocalizationStore` + thin `LOC_*` facade, `UTF8_ToQuake`). | src/core/common/loc_store.ts, src/core/loc.ts | Ironwail |
 | Ported | default.cfg | Stock default configuration. | src/games/quake/default_cfg.ts | WinQuake |
 
 ### Replaced, still accounted for
@@ -460,7 +460,7 @@ from that file are in the server map.
 
 | Area | C file | Original job | What replaced it | In this repo | Upstream |
 | --- | --- | --- | --- | --- | --- |
-| Platform | zone.c | Z_Malloc, Hunk_Alloc, and Cache_Alloc stay as an API. The store is the JS heap. | Same calls. The garbage-collected heap replaces the zone and hunk. | src/core/zone.ts | WinQuake |
+| Platform | zone.c | Zone, hunk, and cache allocators (`Z_Malloc`, `Hunk_Alloc`, `Cache_Alloc`). | Replaced by the JS garbage-collected heap; `zone.ts` keeps only `Memory_Init` and the no-op `flush` command for console/config parity. | src/core/zone.ts | WinQuake |
 | Platform | sys_win.c | Sys_Printf and Sys_Error. Sys_FloatTime comes from sys_determinism.ts. | The Windows process layer is the browser host. | src/platform/sys.ts, sys_determinism.ts | WinQuake |
 | Client | in_win.c, in_sdl.c | IN_Init, IN_Move, mouse, and joystick. | Pointer lock and browser mouse events replace the OS input layer. | src/platform/browser/in_web.ts | WinQuake |
 | Renderer | gl_vidnt.c | VID_Init, the window, and the GL context. | Three.js owns the context (WebGPU, with a WebGL2 fallback). | src/platform/browser/vid.ts | GLQuake |

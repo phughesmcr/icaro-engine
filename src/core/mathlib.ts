@@ -246,7 +246,6 @@ export function BoxOnPlaneSide(
         p.normal[2] * emaxs[2];
       break;
     default:
-      dist1 = dist2 = 0; // shut up compiler
       Sys_Error("BoxOnPlaneSide: Bad signbits");
   }
 
@@ -476,14 +475,16 @@ export function RotatePointAroundVector(
   im[2][0] = m[0][2];
   im[2][1] = m[1][2];
 
+  const rad = degToRad(degrees);
+  const c = Math.cos(rad);
+  const s = Math.sin(rad);
   // C memsets zrot. Nothing writes [0][2], [1][2], [2][0] or [2][1], so
   // the reused scratch keeps those zeros.
-  zrot[0][0] = zrot[1][1] = zrot[2][2] = 1.0;
-
-  zrot[0][0] = Math.cos(degToRad(degrees));
-  zrot[0][1] = Math.sin(degToRad(degrees));
-  zrot[1][0] = -Math.sin(degToRad(degrees));
-  zrot[1][1] = Math.cos(degToRad(degrees));
+  zrot[0][0] = c;
+  zrot[0][1] = s;
+  zrot[1][0] = -s;
+  zrot[1][1] = c;
+  zrot[2][2] = 1.0;
 
   R_ConcatRotations(m, zrot, tmpmat);
   R_ConcatRotations(tmpmat, im, rot);

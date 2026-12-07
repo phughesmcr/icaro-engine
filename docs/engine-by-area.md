@@ -662,8 +662,8 @@ Origin headers. December 2026.
 | `src/platform/browser/in_web.ts` | IN_Init, IN_Move, mouse, and joystick. Pointer lock replaces the OS input layer. |
 | `src/core/common.ts`, `src/core/common/` | COM_Init, COM_Parse / `ComParser`, `SizeBuf` (`SZ_*`), `MsgReader` / `MsgWriter` (`MSG_*`), `CommandArgs` (`com_args.ts`), `pak.ts`, `sz.ts`, and `msg.ts`. |
 | `src/core/mathlib.ts` | AngleVectors, BoxOnPlaneSide, and anglemod. |
-| `src/core/loc.ts` | Localization strings. |
-| `src/core/zone.ts` | Z_Malloc, Hunk_Alloc, and Cache_Alloc as an API. The store is the JS heap. |
+| `src/core/common/loc_store.ts`, `src/core/loc.ts` | Localization strings (`LocalizationStore` + thin `LOC_*` facade, `UTF8_ToQuake`). |
+| `src/core/zone.ts` | Only `Memory_Init` and the no-op `flush` command; the JS heap replaces the C zone, hunk, and cache allocators. |
 | `src/games/quake/default_cfg.ts` | Stock default configuration. |
 
 ### Files and status
@@ -680,9 +680,9 @@ andrei-drexler/ironwail, compared with src/ Origin headers. December 2026.
 | Replaced | in_win.c, in_sdl.c | IN_Init, IN_Move, mouse, and joystick. | `src/platform/browser/in_web.ts` | WinQuake | Pointer lock and browser mouse events replace the OS input layer. Also: The source map lists this with the client. IN_Move feeds client movement. |
 | Split | common.c | COM_Init, COM_Parse, pak search, SZ_*, and MSG_Read / MSG_Write, split across those modules. | `src/core/common.ts`, `src/core/common/` (`sizebuf.ts`, `msg_io.ts`, `com_args_host.ts`, `parse.ts`, `link.ts`, `path.ts`, `wordwrap.ts`, `con_print.ts`), `com_args.ts`, `pak.ts`, `sz.ts`, `msg.ts` | WinQuake | Also: MSG_Read and MSG_Write also serve net. pak search serves every area. The row stays with common. |
 | Ported | mathlib.c | AngleVectors, BoxOnPlaneSide, and anglemod. | `src/core/mathlib.ts` | WinQuake |  |
-| Ported | loc | Localization strings. | `src/core/loc.ts` | WinQuake |  |
+| Split | common.c (LOC_*) | Localization strings (`LocalizationStore` + thin `LOC_*` facade, `UTF8_ToQuake`). | `src/core/common/loc_store.ts`, `src/core/loc.ts` | Ironwail |  |
 | Ported | default.cfg | Stock default configuration. | `src/games/quake/default_cfg.ts` | WinQuake |  |
-| Replaced | zone.c | Z_Malloc, Hunk_Alloc, and Cache_Alloc stay as an API. The store is the JS heap. | `src/core/zone.ts` | WinQuake | Same calls. The garbage-collected heap replaces the zone and hunk. |
+| Replaced | zone.c | Zone, hunk, and cache allocators (`Z_Malloc`, `Hunk_Alloc`, `Cache_Alloc`). | `src/core/zone.ts` | WinQuake | Replaced by the JS garbage-collected heap; `zone.ts` keeps only `Memory_Init` and the no-op `flush` command for console/config parity. |
 | Replaced | sys_win.c | Sys_Printf and Sys_Error. Sys_FloatTime comes from sys_determinism.ts. | `src/platform/sys.ts, sys_determinism.ts` | WinQuake | The Windows process layer is the browser host. |
 | QuakeWorld | md4.c | CD-key hash. | `QW md4.c` | QuakeWorld | QuakeWorld-only. Not part of WinQuake. |
 | QuakeWorld | buildnum.c | QuakeWorld build number. | `QW buildnum.c` | QuakeWorld | QuakeWorld-only. Not part of WinQuake. |
@@ -713,7 +713,7 @@ Ironwail, and sezero QuakeSpasm passes.
 | Engine | Status | Where | Gap | In src/ |
 | --- | --- | --- | --- | --- |
 | QuakeSpasm-Spiked | Not ported | fs_zip.c | pakN.pk3, .kpf, and zip mounts. | pak.ts is .pak only. The QuakeEX.kpf loc fallback is already the sezero QuakeSpasm partial. This row is the general archive mount. |
-| QuakeSpasm-Spiked | Partial | loc.ts | ex_centerprint, ex_bprint, and ex_sprint versus QSS {#} remaster placeholders. Also: Centerprint, bprint, and sprint are client output. The open comparison is loc.ts. | The rows exist. LOC_ParseArg accepts {123}. The {#} form is not verified. |
+| QuakeSpasm-Spiked | Partial | loc.ts | ex_centerprint, ex_bprint, and ex_sprint versus QSS {#} remaster placeholders. Also: Centerprint, bprint, and sprint are client output. The open comparison is loc.ts. | The rows exist. parseArg (src/core/common/loc_store.ts) accepts {} and {123}. The {#} form is not verified. |
 
 ### Already in src/
 

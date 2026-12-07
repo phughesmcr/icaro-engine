@@ -271,6 +271,39 @@ Deno.test("UTF8_ToQuake maps Quake glyphs, two-character transliterations and as
   assertEqual(common.UTF8_ToQuake("Ж"), "Zh", "Cyrillic");
 });
 
+Deno.test("UTF8_ToQuake fast-paths pure ASCII, maps embedded NUL to QCHAR_BOX, and handles BMP and surrogate pairs", () => {
+  const box = String.fromCharCode(11);
+
+  // Pure ASCII (code units 1..127) returns the exact input string unchanged
+  const ascii = "Hello, Quake!\t\n\x01\x7f";
+  assertEqual(
+    Object.is(common.UTF8_ToQuake(ascii), ascii),
+    true,
+    "ASCII fast path returns input",
+  );
+  assertEqual(common.UTF8_ToQuake(""), "", "empty string");
+
+  // Embedded NUL (code point 0) bypasses the fast path and maps to QCHAR_BOX
+  assertEqual(common.UTF8_ToQuake("\0"), box, "bare NUL -> QCHAR_BOX");
+  assertEqual(
+    common.UTF8_ToQuake("a\0b"),
+    "a" + box + "b",
+    "embedded NUL -> QCHAR_BOX",
+  );
+
+  // Mixed ASCII prefix + BMP non-ASCII + astral surrogate pair + ASCII suffix
+  assertEqual(
+    common.UTF8_ToQuake("ok Café \u{1F600}\u{1F680}!"),
+    "ok Cafe " + box + box + "!",
+    "mixed ASCII, BMP non-ASCII, and consecutive astral surrogate pairs",
+  );
+  assertEqual(
+    common.UTF8_ToQuake("Æ\0←\u{1D11E}z"),
+    "AE" + box + String.fromCharCode(127) + box + "z",
+    "two-char translit, NUL, Quake glyph, astral musical symbol, trailing ASCII",
+  );
+});
+
 Deno.test("PF_VarString resolves keys, fills placeholders and localises the arguments", () => {
   const restoreLoc = useLanguage("zztest");
   const restore = setupProgs();

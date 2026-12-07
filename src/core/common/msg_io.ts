@@ -1,7 +1,7 @@
 /**
- * Instantiable wire-format message containers (`MsgReader`, `MsgWriter`),
- * zero-allocation `MSG_Write*` primitives, and `defaultMsgReader` backing the
- * C-named `MSG_*` facade (`src/core/msg.ts`).
+ * Instantiable wire-format message containers (`MsgReader`, `MsgWriter`) and
+ * zero-allocation `MSG_Write*` primitives backing the C-named `MSG_*` facade
+ * (`src/core/msg.ts`).
  *
  * Origin: WinQuake/common.c; QuakeSpasm Quake/common.c; Ironwail Quake/common.c
  *
@@ -22,7 +22,6 @@ import {
   MSG_COORD_INT32_16,
   MSG_COORD_INT32_8,
   type msg_coordmode_t,
-  msg_state,
   type msg_state_t,
 } from "../msg_state.ts";
 
@@ -501,9 +500,3 @@ export class MsgReader {
     }
   }
 }
-
-/**
- * Single default `MsgReader` instance backing the C-named `MSG_BeginReading`
- * and `MSG_Read*` facades (`src/core/msg.ts`), bound directly to `msg_state`.
- */
-export const defaultMsgReader: MsgReader = new MsgReader(msg_state);

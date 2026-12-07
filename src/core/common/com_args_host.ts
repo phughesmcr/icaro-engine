@@ -1,7 +1,6 @@
 /**
- * Instantiable command-line argument container (`CommandArgs`) and
- * `defaultComArgs` backing the C-named `COM_*` argument facade
- * (`src/core/com_args.ts`).
+ * Instantiable command-line argument container (`CommandArgs`) backing the
+ * C-named `COM_*` argument facade (`src/core/com_args.ts`).
  *
  * Origin: WinQuake/common.c
  *
@@ -10,7 +9,6 @@
 
 import { COM_GameDirIsValid } from "../../platform/sys.ts";
 import {
-  com_args_state,
   type com_args_state_t,
   createComArgsState,
 } from "../com_args_state.ts";
@@ -132,9 +130,3 @@ export class CommandArgs {
     return next !== undefined ? next : null;
   }
 }
-
-/**
- * Single default `CommandArgs` instance backing the C-named `COM_*` argument
- * facade (`src/core/com_args.ts`), bound directly to `com_args_state`.
- */
-export const defaultComArgs: CommandArgs = new CommandArgs(com_args_state);

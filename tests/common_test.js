@@ -2,9 +2,11 @@
 // MSG_WriteCoord.
 import { assertEqual, assertThrows } from "./support/assert.js";
 import { FZ_BoundReads } from "./support/fuzz.js";
+import { net_message } from "../src/platform/net_framing.ts";
 import { parse_state } from "../src/core/parse_state.ts";
 import { msg_state } from "../src/core/msg_state.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
+import { scanComToken } from "../src/core/common/parse.ts";
 import {
   CRC_Block,
   CRC_Init,
@@ -518,7 +520,17 @@ Deno.test("state factories create fresh isolated state objects", () => {
   assertEqual(
     m2.net_message === customBuf,
     false,
-    "default msg state uses default net_message",
+    "default msg state does not reuse customBuf",
+  );
+  assertEqual(
+    m2.net_message !== net_message,
+    true,
+    "createMsgState() does not alias global net_message",
+  );
+  assertEqual(
+    new common.MsgReader().state.net_message !== net_message,
+    true,
+    "new MsgReader() does not alias global net_message",
   );
 });
 
@@ -581,7 +593,7 @@ Deno.test("scanComToken, ComParser, and COM_Parse handle whitespace, comments, q
   const scanned = [];
   let pos = 0;
   while (true) {
-    const scan = common.scanComToken(input, pos);
+    const scan = scanComToken(input, pos);
     if (scan.nextPos === -1) {
       assertEqual(scan.token, "", "scanComToken clears token at EOF");
       break;
@@ -632,10 +644,48 @@ Deno.test("scanComToken, ComParser, and COM_Parse handle whitespace, comments, q
   assertEqual(comParsed.join("|"), expected.join("|"), "COM_Parse tokens");
 
   // Empty quotes followed by EOF
-  const emptyQuote = common.scanComToken('""', 0);
+  const emptyQuote = scanComToken('""', 0);
   assertEqual(emptyQuote.token, "", "empty quotes token");
   assertEqual(emptyQuote.nextPos, 2, "empty quotes nextPos");
-  assertEqual(common.scanComToken('""', 2).nextPos, -1, "EOF after quotes");
+  assertEqual(scanComToken('""', 2).nextPos, -1, "EOF after quotes");
+});
+
+Deno.test("scanComToken writes into caller-owned scratch and interleaved ComParser instances stay isolated", () => {
+  const defaultScan = scanComToken("global_tok", 0);
+  const customA = { token: "", nextPos: -1 };
+  const customB = { token: "", nextPos: -1 };
+
+  const resA = scanComToken('alpha "beta gamma"', 0, customA);
+  const resB = scanComToken("one two", 0, customB);
+  assertEqual(resA === customA, true, "returns caller scratch A");
+  assertEqual(resB === customB, true, "returns caller scratch B");
+  assertEqual(customA.token, "alpha", "customA token");
+  assertEqual(customB.token, "one", "customB token");
+  assertEqual(
+    defaultScan.token,
+    "global_tok",
+    "module scratch untouched when caller provides out",
+  );
+
+  // Advance customA without disturbing customB
+  scanComToken('alpha "beta gamma"', customA.nextPos, customA);
+  assertEqual(customA.token, "beta gamma", "customA second token");
+  assertEqual(customB.token, "one", "customB still intact");
+
+  // Interleaved ComParser stepping does not clobber either parser
+  const p1 = new common.ComParser('a {b} "c d"');
+  const p2 = new common.ComParser("x y z");
+  const out1 = [];
+  const out2 = [];
+  while (true) {
+    const ok1 = p1.next();
+    const ok2 = p2.next();
+    if (ok1) out1.push(p1.token);
+    if (ok2) out2.push(p2.token);
+    if (!ok1 && !ok2) break;
+  }
+  assertEqual(out1.join("|"), "a|{|b|}|c d", "interleaved p1 tokens");
+  assertEqual(out2.join("|"), "x|y|z", "interleaved p2 tokens");
 });
 
 Deno.test("MSG_ReadString handles 512-byte chunk boundaries and high-bit bytes across chunks", () => {

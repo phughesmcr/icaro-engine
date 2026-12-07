@@ -81,6 +81,8 @@ function getSpaceWithHandler(
   return offset;
 }
 
+const EMPTY_BYTES = new Uint8Array(0);
+
 /** Growable byte buffer used for network messages and command streams (WinQuake `sizebuf_t`). */
 export class SizeBuf implements SizeBufLike {
   /** If false, overflow raises `onHostError`/`Host_Error`/`Sys_Error` instead of clearing. */
@@ -88,7 +90,7 @@ export class SizeBuf implements SizeBufLike {
   /** Set to true when an overflow occurred with `allowoverflow` enabled. */
   overflowed = false;
   /** Backing byte storage. */
-  data: Uint8Array = new Uint8Array(0);
+  data: Uint8Array = EMPTY_BYTES;
   /** Logical maximum capacity in bytes. */
   maxsize = 0;
   /** Current number of bytes written. */

@@ -159,14 +159,19 @@ const comTokenScan: ComTokenScan = { token: "", nextPos: -1 };
  * grammar (`//` and block comments, quoted strings, and single-character
  * punctuation `{ } ( ) ' :`).
  *
- * Returns a shared module-level `ComTokenScan` scratch object to avoid
- * per-token allocations (Golden Rule #4); callers must read `.token` and
- * `.nextPos` before the next `scanComToken` call.
+ * Writes into `out` (defaulting to a shared module-level `ComTokenScan` scratch
+ * object to avoid per-token allocations, Golden Rule #4). When using the
+ * default scratch, callers must read `.token` and `.nextPos` before the next
+ * `scanComToken` call.
  */
-export function scanComToken(data: string, start: number): ComTokenScan {
+export function scanComToken(
+  data: string,
+  start: number,
+  out: ComTokenScan = comTokenScan,
+): Readonly<ComTokenScan> {
   let pos = start;
-  comTokenScan.token = "";
-  comTokenScan.nextPos = -1;
+  out.token = "";
+  out.nextPos = -1;
 
   const len = data.length;
   let ch = 0;
@@ -176,7 +181,7 @@ export function scanComToken(data: string, start: number): ComTokenScan {
       pos++;
     }
     if (pos >= len) {
-      return comTokenScan;
+      return out;
     }
 
     ch = data.charCodeAt(pos);
@@ -214,9 +219,9 @@ export function scanComToken(data: string, start: number): ComTokenScan {
     while (pos < len && data.charCodeAt(pos) !== 34) {
       pos++;
     }
-    comTokenScan.token = data.substring(tokenStart, pos);
-    comTokenScan.nextPos = pos < len ? pos + 1 : pos;
-    return comTokenScan;
+    out.token = data.substring(tokenStart, pos);
+    out.nextPos = pos < len ? pos + 1 : pos;
+    return out;
   }
 
   if (
@@ -227,9 +232,9 @@ export function scanComToken(data: string, start: number): ComTokenScan {
     ch === 39 || // "'"
     ch === 58 // ':'
   ) {
-    comTokenScan.token = data.substring(pos, pos + 1);
-    comTokenScan.nextPos = pos + 1;
-    return comTokenScan;
+    out.token = data.substring(pos, pos + 1);
+    out.nextPos = pos + 1;
+    return out;
   }
 
   const tokenStart = pos;
@@ -248,9 +253,9 @@ export function scanComToken(data: string, start: number): ComTokenScan {
     pos++;
   }
 
-  comTokenScan.token = data.substring(tokenStart, pos);
-  comTokenScan.nextPos = pos;
-  return comTokenScan;
+  out.token = data.substring(tokenStart, pos);
+  out.nextPos = pos;
+  return out;
 }
 
 /**
@@ -264,6 +269,7 @@ export class ComParser {
   /** Current character offset into `text`. */
   pos = 0;
   #token = "";
+  readonly #scan: ComTokenScan = { token: "", nextPos: -1 };
 
   /** Creates a new parser positioned at the start of `text`. */
   constructor(text: string) {
@@ -277,7 +283,7 @@ export class ComParser {
 
   /** Advances to the next token, returning `false` (and clearing `token`) at EOF. */
   next(): boolean {
-    const scan = scanComToken(this.text, this.pos);
+    const scan = scanComToken(this.text, this.pos, this.#scan);
     this.#token = scan.token;
     if (scan.nextPos === -1) {
       this.pos = this.text.length;
