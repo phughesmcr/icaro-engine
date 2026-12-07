@@ -1,5 +1,6 @@
 // The base's six help pages, gfx/help0.lmp-help5.lmp (web-only tooling): what
-// F1 shows (menu.ts M_Help_Draw draws them at (0, 0), full screen). Each is
+// F1 shows with Quake's game module (src/games/quake/menu.ts M_Help_Draw draws
+// them at (0, 0), full screen); Icaro's has no help screen. Each is
 // 320x200, opaque: a slate panel, a title set large (bigfont.js) and lines of
 // the console font (the conchars lump, 8x8 cells, 36 columns at most). The
 // text states the default key bindings of src/games/quake/default_cfg.ts.
