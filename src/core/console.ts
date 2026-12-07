@@ -29,7 +29,7 @@ import {
 } from "./key_tables.ts";
 import { COM_ListFiles } from "./pak.ts";
 import { ca_connected, SIGNONS } from "./client_host.ts";
-import { con_state } from "./con_state.ts";
+import { con_state, type con_state_t } from "./con_state.ts";
 import { key_state } from "./key_state.ts";
 import { game_client_state } from "./game_client.ts";
 import { cvar_state } from "./cvar_state.ts";
@@ -47,10 +47,6 @@ const NUM_CON_TIMES = 4;
 
 const con_cursorspeed = 4;
 
-let con_current = 0; // where next message will be printed
-let con_x = 0; // offset in current line for next print
-const con_text = new Uint8Array(CON_TEXTSIZE).fill(32); // ' '
-
 const con_notifytime = new cvar_t(
   "con_notifytime",
   "3",
@@ -59,7 +55,196 @@ const con_notifytime = new cvar_t(
   URL_SAFE,
 ); // seconds
 
-const con_times = new Float32Array(NUM_CON_TIMES); // realtime time the line was generated
+/**
+ * Scrollback ring buffer, cursor, and notify timestamps for the console.
+ * Instantiable for isolated testing; `console.ts` owns the default instance.
+ */
+export class ConsoleBuffer {
+  readonly text = new Uint8Array(CON_TEXTSIZE).fill(32); // ' '
+  readonly times = new Float32Array(NUM_CON_TIMES); // realtime time the line was generated
+  current = 0; // where next message will be printed
+  x = 0; // offset in current line for next print
+  cr = false; // pending carriage return from '\r'
+
+  clear(): void {
+    this.text.fill(32); // ' '
+  }
+
+  clearNotify(): void {
+    this.times.fill(0);
+  }
+
+  linefeed(state: con_state_t): void {
+    this.x = 0;
+    this.current++;
+
+    const linewidth = state.con_linewidth;
+    const start = (this.current % state.con_totallines) * linewidth;
+    this.text.fill(32, start, start + linewidth); // ' '
+  }
+
+  resize(state: con_state_t, vidWidth: number): void {
+    let width = (vidWidth >> 3) - 2;
+
+    if (width === state.con_linewidth) {
+      return;
+    }
+
+    if (width < 1) {
+      // video hasn't been initialized yet
+      width = 38;
+      state.con_linewidth = width;
+      state.con_totallines = Math.floor(
+        CON_TEXTSIZE / state.con_linewidth,
+      );
+      this.text.fill(32); // ' '
+    } else {
+      const oldwidth = state.con_linewidth;
+      state.con_linewidth = width;
+      const oldtotallines = state.con_totallines;
+      state.con_totallines = Math.floor(
+        CON_TEXTSIZE / state.con_linewidth,
+      );
+      let numlines = oldtotallines;
+
+      if (state.con_totallines < numlines) {
+        numlines = state.con_totallines;
+      }
+
+      let numchars = oldwidth;
+
+      if (state.con_linewidth < numchars) {
+        numchars = state.con_linewidth;
+      }
+
+      const tbuf = this.text.slice();
+      this.text.fill(32); // ' '
+
+      for (let i = 0; i < numlines; i++) {
+        for (let j = 0; j < numchars; j++) {
+          this.text[
+            (state.con_totallines - 1 - i) * state.con_linewidth + j
+          ] = tbuf[
+            ((this.current - i + oldtotallines) %
+                oldtotallines) * oldwidth + j
+          ];
+        }
+      }
+
+      this.clearNotify();
+    }
+
+    state.con_backscroll = 0;
+    this.current = state.con_totallines - 1;
+  }
+
+  print(
+    state: con_state_t,
+    txt: string,
+    getRealtime: () => number,
+    playSound: ((name: string) => void) | null,
+  ): void {
+    state.con_backscroll = 0;
+
+    // Nothing this loop calls (linefeed, getRealtime) resizes the console
+    const linewidth = state.con_linewidth;
+    const totallines = state.con_totallines;
+    if (linewidth <= 0 || totallines <= 0) return;
+
+    let pos = 0;
+    let mask = 0;
+
+    if (txt.charCodeAt(0) === 1) {
+      mask = 128; // go to colored text
+      // play talk wav
+      if (playSound !== null) playSound("misc/talk.wav");
+      pos++;
+    } else if (txt.charCodeAt(0) === 2) {
+      mask = 128; // go to colored text
+      pos++;
+    }
+
+    while (pos < txt.length) {
+      const c = txt.charCodeAt(pos);
+
+      // count word length
+      let l: number;
+      for (l = 0; l < linewidth; l++) {
+        if (pos + l >= txt.length || txt.charCodeAt(pos + l) <= 32) {
+          break;
+        }
+      }
+
+      // word wrap
+      if (l !== linewidth && this.x + l > linewidth) {
+        this.x = 0;
+      }
+
+      pos++;
+
+      if (this.cr) {
+        this.current--;
+        this.cr = false;
+      }
+
+      if (this.x === 0) {
+        this.linefeed(state);
+        // mark time for transparent overlay
+        if (this.current >= 0) {
+          const rt = getRealtime();
+          this.times[this.current % NUM_CON_TIMES] = rt;
+        }
+      }
+
+      if (c === 10) { // '\n'
+        // Also set timestamp when newline is processed (ensures notify works even with unusual message flow)
+        if (this.current >= 0) {
+          const rt = getRealtime();
+          if (rt > 0) {
+            this.times[this.current % NUM_CON_TIMES] = rt;
+          }
+        }
+        this.x = 0;
+      } else if (c === 13) { // '\r'
+        this.x = 0;
+        this.cr = true;
+      } else {
+        // display character and advance
+        const y = this.current % totallines;
+        this.text[y * linewidth + this.x] = c | mask;
+        this.x++;
+        if (this.x >= linewidth) {
+          this.x = 0;
+        }
+      }
+    }
+  }
+
+  dumpText(state: con_state_t): string {
+    const width = state.con_linewidth;
+    const total = state.con_totallines;
+    let text = "";
+    let started = false; // skip initial empty lines
+    for (
+      let l = Math.max(0, this.current - total + 1);
+      l <= this.current;
+      l++
+    ) {
+      const start = (l % total) * width;
+      let end = width;
+      while (end > 0 && this.text[start + end - 1] === 32) end--;
+      if (end === 0 && started === false) continue;
+      started = true;
+      for (let x = 0; x < end; x++) {
+        text += String.fromCharCode(this.text[start + x] & 0x7f);
+      }
+      text += "\n";
+    }
+    return text;
+  }
+}
+
+const conBuf = new ConsoleBuffer();
 
 // Cross-reference to other systems (set via Con_SetExternals to avoid circular imports)
 /** The parts of the client's cls the console reads */
@@ -88,58 +273,90 @@ export interface ConExternals {
   S_LocalSound?: (name: string) => void;
 }
 
-let _cls: ConClientStatic = { state: 0, signon: 0 };
-let _realVid: ConVid = { width: 640, height: 480 };
-let _Draw_GetVirtualWidth = (): number => _realVid.width;
-let _Draw_GetVirtualHeight = (): number => _realVid.height;
+interface ConExternalsResolved {
+  cls: ConClientStatic;
+  realVid: ConVid;
+  Draw_GetVirtualWidth: () => number;
+  Draw_GetVirtualHeight: () => number;
+  getRealtime: () => number;
+  developer: { value: number };
+  Draw_Character: ((x: number, y: number, num: number) => void) | null;
+  Draw_String: ((x: number, y: number, str: string) => void) | null;
+  Draw_ConsoleBackground: ((lines: number) => void) | null;
+  S_LocalSound: ((name: string) => void) | null;
+}
+
+const ext: ConExternalsResolved = {
+  cls: { state: 0, signon: 0 },
+  realVid: { width: 640, height: 480 },
+  Draw_GetVirtualWidth: (): number => ext.realVid.width,
+  Draw_GetVirtualHeight: (): number => ext.realVid.height,
+  getRealtime: (): number => 0,
+  developer: { value: 0 },
+  Draw_Character: null,
+  Draw_String: null,
+  Draw_ConsoleBackground: null,
+  S_LocalSound: null,
+};
+
 const _vid = {
   get width(): number {
-    return _Draw_GetVirtualWidth();
+    return ext.Draw_GetVirtualWidth();
   },
   get height(): number {
-    return _Draw_GetVirtualHeight();
+    return ext.Draw_GetVirtualHeight();
   },
 };
-let _getRealtime = (): number => 0;
-// Private redraw-suppression guard for Con_SafePrintf (separate from scr_state.scr_disabled_for_loading)
-let con_safe_print = false;
-let _developer = { value: 0 };
-let _Draw_Character: ((x: number, y: number, num: number) => void) | null =
-  null;
-let _Draw_String: ((x: number, y: number, str: string) => void) | null = null;
-let _Draw_ConsoleBackground: ((lines: number) => void) | null = null;
-let _S_LocalSound: ((name: string) => void) | null = null;
 
-// Static variable for Con_Print
-let cr = false;
+interface ConRuntimeState {
+  // Private redraw-suppression guard for Con_SafePrintf (separate from scr_state.scr_disabled_for_loading)
+  safePrint: boolean;
+  // Re-entrancy guard for Con_Printf -> updateScreen
+  inUpdate: boolean;
+  // Web-only: src/core/agent/agent_core.ts sees every console line (null when no agent is attached)
+  agentHook: ((txt: string) => void) | null;
+  // CSS pixels at the window top covered by the touch controls; set by touch.ts
+  notifyTopCss: number;
+}
+
+const runtime: ConRuntimeState = {
+  safePrint: false,
+  inUpdate: false,
+  agentHook: null,
+  notifyTopCss: 0,
+};
 
 export function Con_SetExternals(externals: ConExternals): void {
-  if (externals.cls !== undefined) _cls = externals.cls;
-  if (externals.vid !== undefined) _realVid = externals.vid;
+  if (externals.cls !== undefined) ext.cls = externals.cls;
+  if (externals.vid !== undefined) ext.realVid = externals.vid;
   if (externals.Draw_GetVirtualWidth !== undefined) {
-    _Draw_GetVirtualWidth = externals.Draw_GetVirtualWidth;
+    ext.Draw_GetVirtualWidth = externals.Draw_GetVirtualWidth;
   }
   if (externals.Draw_GetVirtualHeight !== undefined) {
-    _Draw_GetVirtualHeight = externals.Draw_GetVirtualHeight;
+    ext.Draw_GetVirtualHeight = externals.Draw_GetVirtualHeight;
   }
-  if (externals.getRealtime !== undefined) _getRealtime = externals.getRealtime;
-  if (externals.developer !== undefined) _developer = externals.developer;
+  if (externals.getRealtime !== undefined) {
+    ext.getRealtime = externals.getRealtime;
+  }
+  if (externals.developer !== undefined) ext.developer = externals.developer;
   if (externals.Draw_Character !== undefined) {
-    _Draw_Character = externals.Draw_Character;
+    ext.Draw_Character = externals.Draw_Character;
   }
-  if (externals.Draw_String !== undefined) _Draw_String = externals.Draw_String;
+  if (externals.Draw_String !== undefined) {
+    ext.Draw_String = externals.Draw_String;
+  }
   if (externals.Draw_ConsoleBackground !== undefined) {
-    _Draw_ConsoleBackground = externals.Draw_ConsoleBackground;
+    ext.Draw_ConsoleBackground = externals.Draw_ConsoleBackground;
   }
   if (externals.S_LocalSound !== undefined) {
-    _S_LocalSound = externals.S_LocalSound;
+    ext.S_LocalSound = externals.S_LocalSound;
   }
 }
 
 export function Con_ToggleConsole_f(): void {
   const client = game_client_state.client;
   if (key_state.key_dest === key_console) {
-    if (_cls.state === ca_connected) {
+    if (ext.cls.state === ca_connected) {
       key_state.key_dest = key_game;
 
       key_lines[key_state.edit_line][1] = 0; // clear any typing
@@ -154,11 +371,11 @@ export function Con_ToggleConsole_f(): void {
   }
 
   if (client !== null) client.endLoadingPlaque();
-  con_times.fill(0);
+  conBuf.clearNotify();
 }
 
 export function Con_Clear_f(): void {
-  con_text.fill(32); // ' '
+  conBuf.clear();
 }
 
 /**
@@ -177,21 +394,7 @@ export const USER_FILE_PREFIX = "icaro_file_";
  * it, since nothing else shows a player what is in storage.
  */
 function Con_Dump_f(): void {
-  const width = con_state.con_linewidth;
-  const total = con_state.con_totallines;
-  let text = "";
-  let started = false; // skip initial empty lines
-  for (let l = Math.max(0, con_current - total + 1); l <= con_current; l++) {
-    const start = (l % total) * width;
-    let end = width;
-    while (end > 0 && con_text[start + end - 1] === 32) end--;
-    if (end === 0 && started === false) continue;
-    started = true;
-    for (let x = 0; x < end; x++) {
-      text += String.fromCharCode(con_text[start + x] & 0x7f);
-    }
-    text += "\n";
-  }
+  const text = conBuf.dumpText(con_state);
 
   if (Storage_SetSetting(USER_FILE_PREFIX + "condump.txt", text) === false) {
     Con_Printf("ERROR: couldn't open file %s.\n", "condump.txt");
@@ -211,9 +414,7 @@ function Con_Dump_f(): void {
 }
 
 export function Con_ClearNotify(): void {
-  for (let i = 0; i < NUM_CON_TIMES; i++) {
-    con_times[i] = 0;
-  }
+  conBuf.clearNotify();
 }
 
 export function Con_MessageMode_f(): void {
@@ -228,62 +429,11 @@ export function Con_MessageMode2_f(): void {
 
 /** If the line width has changed, reformat the buffer. */
 export function Con_CheckResize(): void {
-  let width = (_vid.width >> 3) - 2;
-
-  if (width === con_state.con_linewidth) {
-    return;
-  }
-
-  if (width < 1) {
-    // video hasn't been initialized yet
-    width = 38;
-    con_state.con_linewidth = width;
-    con_state.con_totallines = Math.floor(
-      CON_TEXTSIZE / con_state.con_linewidth,
-    );
-    con_text.fill(32); // ' '
-  } else {
-    const oldwidth = con_state.con_linewidth;
-    con_state.con_linewidth = width;
-    const oldtotallines = con_state.con_totallines;
-    con_state.con_totallines = Math.floor(
-      CON_TEXTSIZE / con_state.con_linewidth,
-    );
-    let numlines = oldtotallines;
-
-    if (con_state.con_totallines < numlines) {
-      numlines = con_state.con_totallines;
-    }
-
-    let numchars = oldwidth;
-
-    if (con_state.con_linewidth < numchars) {
-      numchars = con_state.con_linewidth;
-    }
-
-    const tbuf = con_text.slice();
-    con_text.fill(32); // ' '
-
-    for (let i = 0; i < numlines; i++) {
-      for (let j = 0; j < numchars; j++) {
-        con_text[
-          (con_state.con_totallines - 1 - i) * con_state.con_linewidth + j
-        ] = tbuf[
-          ((con_current - i + oldtotallines) %
-              oldtotallines) * oldwidth + j
-        ];
-      }
-    }
-
-    Con_ClearNotify();
-  }
-
-  con_state.con_backscroll = 0;
-  con_current = con_state.con_totallines - 1;
+  conBuf.resize(con_state, _vid.width);
 }
 
 export function Con_Init(): void {
-  con_text.fill(32); // ' '
+  conBuf.clear();
 
   con_state.con_linewidth = -1;
   Con_CheckResize();
@@ -301,114 +451,24 @@ export function Con_Init(): void {
   con_state.con_initialized = true;
 }
 
-function Con_Linefeed(): void {
-  con_x = 0;
-  con_current++;
-
-  const linewidth = con_state.con_linewidth;
-  const start = (con_current % con_state.con_totallines) * linewidth;
-  con_text.fill(32, start, start + linewidth); // ' '
-}
-
 // Con_Print
 //
 // Handles cursor positioning, line wrapping, etc
 // All console printing must go through this in order to be logged to disk
 // If no console is visible, the notify window will pop up.
 
-// Web-only: src/core/agent/agent_core.ts sees every console line (null
-// when no agent is attached)
-let con_agent_hook: ((txt: string) => void) | null = null;
 export function Con_SetAgentHook(fn: ((txt: string) => void) | null): void {
-  con_agent_hook = fn;
+  runtime.agentHook = fn;
 }
 
 export function Con_Print(txt: string): void {
-  if (con_agent_hook !== null) con_agent_hook(txt);
-
-  con_state.con_backscroll = 0;
-
-  // Nothing this loop calls (Con_Linefeed, _getRealtime) resizes the console
-  const linewidth = con_state.con_linewidth;
-  const totallines = con_state.con_totallines;
-  if (linewidth <= 0 || totallines <= 0) return;
-
-  let pos = 0;
-  let mask = 0;
-
-  if (txt.charCodeAt(0) === 1) {
-    mask = 128; // go to colored text
-    // play talk wav
-    if (_S_LocalSound !== null) _S_LocalSound("misc/talk.wav");
-    pos++;
-  } else if (txt.charCodeAt(0) === 2) {
-    mask = 128; // go to colored text
-    pos++;
-  }
-
-  while (pos < txt.length) {
-    const c = txt.charCodeAt(pos);
-
-    // count word length
-    let l: number;
-    for (l = 0; l < linewidth; l++) {
-      if (pos + l >= txt.length || txt.charCodeAt(pos + l) <= 32) {
-        break;
-      }
-    }
-
-    // word wrap
-    if (
-      l !== linewidth && (con_x + l > linewidth)
-    ) {
-      con_x = 0;
-    }
-
-    pos++;
-
-    if (cr) {
-      con_current--;
-      cr = false;
-    }
-
-    if (con_x === 0) {
-      Con_Linefeed();
-      // mark time for transparent overlay
-      if (con_current >= 0) {
-        const rt = _getRealtime();
-        con_times[con_current % NUM_CON_TIMES] = rt;
-      }
-    }
-
-    if (c === 10) { // '\n'
-      // Also set timestamp when newline is processed (ensures notify works even with unusual message flow)
-      if (con_current >= 0) {
-        const rt = _getRealtime();
-        if (rt > 0) {
-          con_times[con_current % NUM_CON_TIMES] = rt;
-        }
-      }
-      con_x = 0;
-    } else if (c === 13) { // '\r'
-      con_x = 0;
-      cr = true;
-    } else {
-      // display character and advance
-      const y = con_current % totallines;
-      con_text[y * linewidth + con_x] = c | mask;
-      con_x++;
-      if (con_x >= linewidth) {
-        con_x = 0;
-      }
-    }
-  }
+  if (runtime.agentHook !== null) runtime.agentHook(txt);
+  conBuf.print(con_state, txt, ext.getRealtime, ext.S_LocalSound);
 }
 
 // Con_Printf
 //
 // Handles cursor positioning, line wrapping, etc
-let inupdate = false;
-
 export function Con_Printf(...args: [fmt: string, ...unknown[]]): void {
   // Format the message - simple concatenation since JS doesn't have vsprintf
   let msg = "";
@@ -427,16 +487,16 @@ export function Con_Printf(...args: [fmt: string, ...unknown[]]): void {
   Con_Print(msg);
 
   // update the screen if the console is displayed
-  if (_cls.signon !== SIGNONS && con_safe_print === false) {
+  if (ext.cls.signon !== SIGNONS && runtime.safePrint === false) {
     // protect against infinite loop if something in SCR_UpdateScreen calls Con_Printf
-    if (inupdate === false) {
-      inupdate = true;
+    if (runtime.inUpdate === false) {
+      runtime.inUpdate = true;
       try {
         const client = game_client_state.client;
         if (client !== null) client.updateScreen();
       } finally {
         // web: a throw here doesn't end the program (host_guard.ts)
-        inupdate = false;
+        runtime.inUpdate = false;
       }
     }
   }
@@ -444,7 +504,7 @@ export function Con_Printf(...args: [fmt: string, ...unknown[]]): void {
 
 /** A Con_Printf that only shows up if the "developer" cvar is set */
 export function Con_DPrintf(...args: [fmt: string, ...unknown[]]): void {
-  if (_developer.value === 0) {
+  if (ext.developer.value === 0) {
     return; // don't confuse non-developers with techie stuff...
   }
 
@@ -455,12 +515,12 @@ export function Con_DPrintf(...args: [fmt: string, ...unknown[]]): void {
 export function Con_SafePrintf(
   ...args: [fmt: string, ...unknown[]]
 ): void {
-  const prev = con_safe_print;
-  con_safe_print = true;
+  const prev = runtime.safePrint;
+  runtime.safePrint = true;
   try {
     Con_Printf(...args);
   } finally {
-    con_safe_print = prev;
+    runtime.safePrint = prev;
   }
 }
 
@@ -471,27 +531,11 @@ export function Con_SafePrintf(
 // prefix, ignoring case (QS compares case, Ironwail ignores it and matches
 // anywhere in the name).
 
-let key_tabpartial = ""; // the word being cycled through; empty on the first Tab
-let tab_start = 0; // QS's static c: where that word starts in the edit line
-let tab_argc = 0; // arguments up to the cursor, counting an empty one after a space
-
-// tablist is kept sorted by name
 /** Ironwail's tab_t: a tab completion match */
-interface tab_t {
+export interface tab_t {
   name: string;
   /** shown after the name ("cvar", "command", a key's binding), or null */
   type: string | null;
-}
-
-const tablist: tab_t[] = [];
-
-// bash_partial is the string that can be expanded,
-// aka Linux Bash shell. -- S.A.
-let bash_partial = "";
-let bash_singlematch = true;
-
-export function Con_ResetTabComplete(): void {
-  key_tabpartial = "";
 }
 
 function Con_Match(str: string, partial: string): boolean {
@@ -499,315 +543,360 @@ function Con_Match(str: string, partial: string): boolean {
     str.substring(0, partial.length).toLowerCase() === partial.toLowerCase();
 }
 
-// Con_AddToTabList -- johnfitz
-//
-// Adds name to the matches if it starts with partial. type is shown after it in
-// the list ('cvar', 'command', a key's binding), or null for none.
+/**
+ * QuakeSpasm/Ironwail console tab-completion state and cycling logic.
+ * Instantiable for isolated testing; `console.ts` owns the default instance.
+ */
+export class TabCompleter {
+  key_tabpartial = ""; // the word being cycled through; empty on the first Tab
+  tab_start = 0; // QS's static c: where that word starts in the edit line
+  tab_argc = 0; // arguments up to the cursor, counting an empty one after a space
+  // tablist is kept sorted by name
+  readonly tablist: tab_t[] = [];
+  // bash_partial is the string that can be expanded, aka Linux Bash shell. -- S.A.
+  bash_partial = "";
+  bash_singlematch = true;
+
+  reset(): void {
+    this.key_tabpartial = "";
+  }
+
+  clearList(): void {
+    this.tablist.length = 0;
+    this.bash_partial = "";
+    this.bash_singlematch = true;
+  }
+
+  // Con_AddToTabList -- johnfitz
+  //
+  // Adds name to the matches if it starts with partial. type is shown after it
+  // in the list ('cvar', 'command', a key's binding), or null for none.
+  add(name: string, partial: string, type: string | null): void {
+    if (!Con_Match(name, partial)) {
+      return;
+    }
+
+    let insert = 0;
+    for (; insert < this.tablist.length; insert++) {
+      if (this.tablist[insert].name === name) {
+        return; // avoid duplicates (Ironwail)
+      }
+      if (name < this.tablist[insert].name) {
+        break;
+      }
+    }
+
+    if (this.tablist.length === 0) {
+      this.bash_partial = name;
+    } else {
+      this.bash_singlematch = false;
+      // find max common between bash_partial and name
+      let n = 0;
+      while (
+        n < this.bash_partial.length && n < name.length &&
+        this.bash_partial.charAt(n).toLowerCase() ===
+          name.charAt(n).toLowerCase()
+      ) {
+        n++;
+      }
+      this.bash_partial = this.bash_partial.substring(0, n);
+    }
+
+    this.tablist.splice(insert, 0, { name: name, type: type });
+  }
+
+  // ParseCommand -- Ironwail
+  //
+  // Tokenizes the command the cursor is in, from the last ';' or quote, so the
+  // argument completions below know which command and argument they are in
+  parseCommand(): void {
+    const str = Key_LineString(key_lines[key_state.edit_line], 1).substring(
+      0,
+      key_state.key_linepos - 1,
+    );
+    let ret = 0;
+    let quote = -1;
+
+    for (let i = 0; i < str.length; i++) {
+      const c = str.charAt(i);
+      if (c === '"') {
+        if (quote === -1) {
+          quote = ret; // save previous command boundary
+          ret = i + 1; // new command
+        } else {
+          ret = quote; // restore saved cursor
+          quote = -1;
+        }
+      } else if (c === ";") {
+        ret = i + 1;
+      } else if (quote === -1 && c === "/" && str.charAt(i + 1) === "/") {
+        break;
+      }
+    }
+
+    while (str.charAt(ret) === " ") {
+      ret++;
+    }
+
+    const buf = str.substring(ret);
+    Cmd_TokenizeString(buf);
+    this.tab_argc = Cmd_Argc();
+    // last arg should always be the one we're trying to complete,
+    // so we add a new empty one if the command ends with a space
+    if (buf.length > 0 && buf.charAt(buf.length - 1) === " ") {
+      this.tab_argc++;
+    }
+  }
+
+  private completeFileList(
+    partial: string,
+    dir: string,
+    ext: string,
+    minsize: number,
+  ): void {
+    const names = COM_ListFiles(dir, ext, minsize);
+    for (let i = 0; i < names.length; i++) {
+      this.add(names[i], partial, null);
+    }
+  }
+
+  // maps over 32k, so not id's b_*.bsp item models (Ironwail ExtraMaps_Init);
+  // LibreQuake's item models are up to 42k and are listed
+  private completeMaps(partial: string): boolean {
+    if (this.tab_argc < 3) {
+      this.completeFileList(partial, "maps", "bsp", 32 * 1024);
+    }
+    return true;
+  }
+
+  private completeDemos(partial: string): boolean {
+    if (this.tab_argc < 3) {
+      this.completeFileList(partial, "", "dem", 0);
+    }
+    return true;
+  }
+
+  private completeBindKeys(partial: string): boolean {
+    // fall back to default tab completion after 1st arg (key name)
+    if (this.tab_argc > 2) {
+      return false;
+    }
+
+    for (let i = 0; i < 256; i++) {
+      const name = Key_KeynumToString(i);
+      if (name !== "<UNKNOWN KEYNUM>") {
+        this.add(name, partial, keybindings[i] ? keybindings[i] : null);
+      }
+    }
+
+    return true;
+  }
+
+  private completeUnbindKeys(partial: string): boolean {
+    // disable completion after 1st arg (key name)
+    if (this.tab_argc > 2) {
+      return true;
+    }
+
+    for (let i = 0; i < 256; i++) {
+      if (keybindings[i]) {
+        const name = Key_KeynumToString(i);
+        if (name !== "<UNKNOWN KEYNUM>") {
+          this.add(name, partial, keybindings[i]);
+        }
+      }
+    }
+
+    return true;
+  }
+
+  // Ironwail's table, less game (no mod list here), load and save (the saves
+  // are in localStorage) and sky
+  private completeArg(command: string, partial: string): boolean {
+    switch (command) {
+      case "map":
+      case "changelevel":
+        return this.completeMaps(partial);
+      case "record":
+      case "playdemo":
+      case "timedemo":
+        return this.completeDemos(partial);
+      case "bind":
+        return this.completeBindKeys(partial);
+      case "unbind":
+        return this.completeUnbindKeys(partial);
+      default:
+        return false;
+    }
+  }
+
+  // BuildTabList -- johnfitz
+  buildList(partial: string): void {
+    this.clearList();
+    this.parseCommand();
+
+    if (this.tab_argc >= 2) {
+      const name = Cmd_Argv(0);
+      const cvar = Cvar_FindVar(name);
+      if (cvar !== null) {
+        // cvars can only have one argument
+        if (this.tab_argc === 2 && typeof cvar.completion === "function") {
+          cvar.completion(cvar, partial);
+        }
+        return;
+      }
+
+      if (this.completeArg(name.toLowerCase(), partial)) {
+        return;
+      }
+    }
+
+    if (partial.length === 0) {
+      return;
+    }
+
+    for (const cvar of cvar_state.cvar_vars.values()) {
+      this.add(cvar.name, partial, "cvar");
+    }
+
+    for (const cmd of cmd_state.cmd_functions.values()) {
+      this.add(cmd.name, partial, "command");
+    }
+
+    for (const alias of cmd_state.cmd_alias.values()) {
+      this.add(alias.name, partial, "alias");
+    }
+  }
+
+  private printList(): void {
+    Con_SafePrintf("\n");
+    for (let i = 0; i < this.tablist.length; i++) {
+      const t = this.tablist[i];
+      Con_SafePrintf(
+        "   " + t.name + (t.type !== null ? " (" + t.type + ")" : "") + "\n",
+      );
+    }
+
+    Con_SafePrintf("\n");
+  }
+
+  // Con_TabComplete -- johnfitz
+  //
+  // The first Tab lists every match and extends the word to their longest
+  // common prefix; further Tabs cycle through the matches (Shift+Tab backwards).
+  complete(): void {
+    const line = key_lines[key_state.edit_line];
+
+    // if editline is empty, return
+    if (line[1] === 0) {
+      return;
+    }
+
+    // get partial string (space -> cursor)
+    if (
+      this.key_tabpartial.length === 0 ||
+      this.tab_start > key_state.key_linepos
+    ) {
+      // first time through, find new insert point. (Otherwise, use previous.)
+      // work back from cursor until you find a space, quote, semicolon, or prompt
+      let c = key_state.key_linepos - 1;
+      while (c > 0 && line[c] !== 32 && line[c] !== 34 && line[c] !== 59) {
+        c--;
+      }
+      this.tab_start = c + 1;
+    }
+
+    let partial = "";
+    for (let i = this.tab_start; i < key_state.key_linepos; i++) {
+      partial += String.fromCharCode(line[i]);
+    }
+
+    // trim trailing space becuase it screws up string comparisons
+    if (partial.length > 0 && partial.charAt(partial.length - 1) === " ") {
+      partial = partial.substring(0, partial.length - 1);
+    }
+
+    // find a match
+    let match: string;
+    if (this.key_tabpartial.length === 0) {
+      // first time through
+      this.key_tabpartial = partial;
+      this.buildList(this.key_tabpartial);
+
+      if (this.tablist.length === 0) {
+        return;
+      }
+
+      // print list if length > 1
+      if (this.tablist.length > 1) {
+        this.printList();
+      }
+
+      // First time, just show maximum matching chars -- S.A.
+      match = this.bash_singlematch ? this.tablist[0].name : this.bash_partial;
+    } else {
+      this.buildList(this.key_tabpartial);
+
+      if (this.tablist.length === 0) {
+        return;
+      }
+
+      // find current match -- can't save a pointer because the list will be rebuilt each time
+      const n = this.tablist.length;
+      match = key_state.shift_down ?
+        this.tablist[n - 1].name :
+        this.tablist[0].name;
+      for (let i = 0; i < n; i++) {
+        if (this.tablist[i].name.toLowerCase() === partial.toLowerCase()) {
+          match = key_state.shift_down ?
+            this.tablist[(i + n - 1) % n].name :
+            this.tablist[(i + 1) % n].name;
+          break;
+        }
+      }
+    }
+
+    // insert new match into edit line, then the chars after the cursor
+    const rest = match + Key_LineString(line, key_state.key_linepos);
+    let end = this.tab_start;
+    for (let i = 0; i < rest.length && end < MAXCMDLINE - 1; i++) {
+      line[end++] = rest.charCodeAt(i);
+    }
+    line[end] = 0;
+
+    let linepos = Math.min(this.tab_start + match.length, end); // set new cursor position
+
+    // if cursor is at end of string, let's append a space to make life easier
+    if (
+      linepos < MAXCMDLINE - 1 && line[linepos] === 0 && this.bash_singlematch
+    ) {
+      line[linepos] = 32; // ' '
+      linepos++;
+      line[linepos] = 0;
+      this.key_tabpartial = ""; // restart cycle (Ironwail)
+      this.tab_start = linepos;
+    }
+
+    key_state.key_linepos = linepos;
+  }
+}
+
+const tab = new TabCompleter();
+
+export function Con_ResetTabComplete(): void {
+  tab.reset();
+}
+
 export function Con_AddToTabList(
   name: string,
   partial: string,
   type: string | null,
 ): void {
-  if (!Con_Match(name, partial)) {
-    return;
-  }
-
-  let insert = 0;
-  for (; insert < tablist.length; insert++) {
-    if (tablist[insert].name === name) {
-      return; // avoid duplicates (Ironwail)
-    }
-    if (name < tablist[insert].name) {
-      break;
-    }
-  }
-
-  if (tablist.length === 0) {
-    bash_partial = name;
-  } else {
-    bash_singlematch = false;
-    // find max common between bash_partial and name
-    let n = 0;
-    while (
-      n < bash_partial.length && n < name.length &&
-      bash_partial.charAt(n).toLowerCase() === name.charAt(n).toLowerCase()
-    ) {
-      n++;
-    }
-    bash_partial = bash_partial.substring(0, n);
-  }
-
-  tablist.splice(insert, 0, { name: name, type: type });
+  tab.add(name, partial, type);
 }
 
-// ParseCommand -- Ironwail
-//
-// Tokenizes the command the cursor is in, from the last ';' or quote, so the
-// argument completions below know which command and argument they are in
-function ParseCommand(): void {
-  const str = Key_LineString(key_lines[key_state.edit_line], 1).substring(
-    0,
-    key_state.key_linepos - 1,
-  );
-  let ret = 0;
-  let quote = -1;
-
-  for (let i = 0; i < str.length; i++) {
-    const c = str.charAt(i);
-    if (c === '"') {
-      if (quote === -1) {
-        quote = ret; // save previous command boundary
-        ret = i + 1; // new command
-      } else {
-        ret = quote; // restore saved cursor
-        quote = -1;
-      }
-    } else if (c === ";") {
-      ret = i + 1;
-    } else if (quote === -1 && c === "/" && str.charAt(i + 1) === "/") {
-      break;
-    }
-  }
-
-  while (str.charAt(ret) === " ") {
-    ret++;
-  }
-
-  const buf = str.substring(ret);
-  Cmd_TokenizeString(buf);
-  tab_argc = Cmd_Argc();
-  // last arg should always be the one we're trying to complete,
-  // so we add a new empty one if the command ends with a space
-  if (buf.length > 0 && buf.charAt(buf.length - 1) === " ") {
-    tab_argc++;
-  }
-}
-
-function CompleteFileList(
-  partial: string,
-  dir: string,
-  ext: string,
-  minsize: number,
-): void {
-  const names = COM_ListFiles(dir, ext, minsize);
-  for (let i = 0; i < names.length; i++) {
-    Con_AddToTabList(names[i], partial, null);
-  }
-}
-
-// maps over 32k, so not id's b_*.bsp item models (Ironwail ExtraMaps_Init);
-// LibreQuake's item models are up to 42k and are listed
-function CompleteMaps(partial: string): boolean {
-  if (tab_argc < 3) {
-    CompleteFileList(partial, "maps", "bsp", 32 * 1024);
-  }
-  return true;
-}
-
-function CompleteDemos(partial: string): boolean {
-  if (tab_argc < 3) {
-    CompleteFileList(partial, "", "dem", 0);
-  }
-  return true;
-}
-
-function CompleteBindKeys(partial: string): boolean {
-  // fall back to default tab completion after 1st arg (key name)
-  if (tab_argc > 2) {
-    return false;
-  }
-
-  for (let i = 0; i < 256; i++) {
-    const name = Key_KeynumToString(i);
-    if (name !== "<UNKNOWN KEYNUM>") {
-      Con_AddToTabList(name, partial, keybindings[i] ? keybindings[i] : null);
-    }
-  }
-
-  return true;
-}
-
-function CompleteUnbindKeys(partial: string): boolean {
-  // disable completion after 1st arg (key name)
-  if (tab_argc > 2) {
-    return true;
-  }
-
-  for (let i = 0; i < 256; i++) {
-    if (keybindings[i]) {
-      const name = Key_KeynumToString(i);
-      if (name !== "<UNKNOWN KEYNUM>") {
-        Con_AddToTabList(name, partial, keybindings[i]);
-      }
-    }
-  }
-
-  return true;
-}
-
-// Ironwail's table, less game (no mod list here), load and save (the saves
-// are in localStorage) and sky
-const arg_completion_types = [
-  { command: "map", fn: CompleteMaps },
-  { command: "changelevel", fn: CompleteMaps },
-  { command: "record", fn: CompleteDemos },
-  { command: "playdemo", fn: CompleteDemos },
-  { command: "timedemo", fn: CompleteDemos },
-  { command: "bind", fn: CompleteBindKeys },
-  { command: "unbind", fn: CompleteUnbindKeys },
-];
-
-// BuildTabList -- johnfitz
-function BuildTabList(partial: string): void {
-  tablist.length = 0;
-  bash_partial = "";
-  bash_singlematch = true;
-
-  ParseCommand();
-
-  if (tab_argc >= 2) {
-    const name = Cmd_Argv(0);
-    const cvar = Cvar_FindVar(name);
-    if (cvar !== null) {
-      // cvars can only have one argument
-      if (tab_argc === 2 && typeof cvar.completion === "function") {
-        cvar.completion(cvar, partial);
-      }
-      return;
-    }
-
-    for (let i = 0; i < arg_completion_types.length; i++) {
-      // arg_completion contains a command we can complete the arguments
-      // for (like "map") and a list of all the maps.
-      if (name.toLowerCase() === arg_completion_types[i].command) {
-        if (arg_completion_types[i].fn(partial)) {
-          return;
-        }
-        break;
-      }
-    }
-  }
-
-  if (partial.length === 0) {
-    return;
-  }
-
-  for (const cvar of cvar_state.cvar_vars.values()) {
-    Con_AddToTabList(cvar.name, partial, "cvar");
-  }
-
-  for (const cmd of cmd_state.cmd_functions.values()) {
-    Con_AddToTabList(cmd.name, partial, "command");
-  }
-
-  for (const alias of cmd_state.cmd_alias.values()) {
-    Con_AddToTabList(alias.name, partial, "alias");
-  }
-}
-
-function Con_PrintTabList(): void {
-  Con_SafePrintf("\n");
-  for (let i = 0; i < tablist.length; i++) {
-    const t = tablist[i];
-    Con_SafePrintf(
-      "   " + t.name + (t.type !== null ? " (" + t.type + ")" : "") + "\n",
-    );
-  }
-
-  Con_SafePrintf("\n");
-}
-
-// Con_TabComplete -- johnfitz
-//
-// The first Tab lists every match and extends the word to their longest common
-// prefix; further Tabs cycle through the matches (Shift+Tab backwards).
 export function Con_TabComplete(): void {
-  const line = key_lines[key_state.edit_line];
-
-  // if editline is empty, return
-  if (line[1] === 0) {
-    return;
-  }
-
-  // get partial string (space -> cursor)
-  if (key_tabpartial.length === 0 || tab_start > key_state.key_linepos) {
-    // first time through, find new insert point. (Otherwise, use previous.)
-    // work back from cursor until you find a space, quote, semicolon, or prompt
-    let c = key_state.key_linepos - 1;
-    while (c > 0 && line[c] !== 32 && line[c] !== 34 && line[c] !== 59) {
-      c--;
-    }
-    tab_start = c + 1;
-  }
-
-  let partial = "";
-  for (let i = tab_start; i < key_state.key_linepos; i++) {
-    partial += String.fromCharCode(line[i]);
-  }
-
-  // trim trailing space becuase it screws up string comparisons
-  if (partial.length > 0 && partial.charAt(partial.length - 1) === " ") {
-    partial = partial.substring(0, partial.length - 1);
-  }
-
-  // find a match
-  let match: string;
-  if (key_tabpartial.length === 0) {
-    // first time through
-    key_tabpartial = partial;
-    BuildTabList(key_tabpartial);
-
-    if (tablist.length === 0) {
-      return;
-    }
-
-    // print list if length > 1
-    if (tablist.length > 1) {
-      Con_PrintTabList();
-    }
-
-    // First time, just show maximum matching chars -- S.A.
-    match = bash_singlematch ? tablist[0].name : bash_partial;
-  } else {
-    BuildTabList(key_tabpartial);
-
-    if (tablist.length === 0) {
-      return;
-    }
-
-    // find current match -- can't save a pointer because the list will be rebuilt each time
-    const n = tablist.length;
-    match = key_state.shift_down ? tablist[n - 1].name : tablist[0].name;
-    for (let i = 0; i < n; i++) {
-      if (tablist[i].name.toLowerCase() === partial.toLowerCase()) {
-        match = key_state.shift_down ?
-          tablist[(i + n - 1) % n].name :
-          tablist[(i + 1) % n].name;
-        break;
-      }
-    }
-  }
-
-  // insert new match into edit line, then the chars after the cursor
-  const rest = match + Key_LineString(line, key_state.key_linepos);
-  let end = tab_start;
-  for (let i = 0; i < rest.length && end < MAXCMDLINE - 1; i++) {
-    line[end++] = rest.charCodeAt(i);
-  }
-  line[end] = 0;
-
-  let linepos = Math.min(tab_start + match.length, end); // set new cursor position
-
-  // if cursor is at end of string, let's append a space to make life easier
-  if (linepos < MAXCMDLINE - 1 && line[linepos] === 0 && bash_singlematch) {
-    line[linepos] = 32; // ' '
-    linepos++;
-    line[linepos] = 0;
-    key_tabpartial = ""; // restart cycle (Ironwail)
-    tab_start = linepos;
-  }
-
-  key_state.key_linepos = linepos;
+  tab.complete();
 }
 
 // DRAWING
@@ -825,7 +914,7 @@ function Con_DrawInput(): void {
     return; // don't draw anything
   }
 
-  if (_Draw_Character === null) return;
+  if (ext.Draw_Character === null) return;
 
   const text = key_lines[key_state.edit_line];
   const y = con_state.con_vislines - 16;
@@ -842,16 +931,16 @@ function Con_DrawInput(): void {
     i < con_state.con_linewidth && ofs + i < MAXCMDLINE && text[ofs + i] !== 0;
     i++
   ) {
-    _Draw_Character((i + 1) << 3, y, text[ofs + i]);
+    ext.Draw_Character((i + 1) << 3, y, text[ofs + i]);
   }
 
   // draw the cursor
-  const blink = Math.floor(_getRealtime() * con_cursorspeed) & 1;
+  const blink = Math.floor(ext.getRealtime() * con_cursorspeed) & 1;
   const x = (key_state.key_linepos - ofs + 1) << 3;
   if (key_state.key_insert && text[key_state.key_linepos] === 0) {
-    _Draw_Character(x, y, 10 + blink);
+    ext.Draw_Character(x, y, 10 + blink);
   } else if (blink !== 0) {
-    _Draw_Character(x, y, key_state.key_insert ? 11 : 95); // '_'
+    ext.Draw_Character(x, y, key_state.key_insert ? 11 : 95); // '_'
   }
 }
 
@@ -868,39 +957,40 @@ export function Con_Scroll(lines: number): void {
   con_state.con_backscroll = bs;
 }
 
-/** CSS pixels at the window top covered by the touch controls; set by touch.ts */
-let con_notify_top_css = 0;
-
 /** Keep the notify lines below `css_px` CSS pixels from the window top */
 export function Con_SetNotifyTop(css_px: number): void {
-  con_notify_top_css = css_px;
+  runtime.notifyTopCss = css_px;
 }
 
 /** Draws the last few lines of output transparently over the game top */
 export function Con_DrawNotify(): void {
-  if (_Draw_Character === null) return;
+  if (ext.Draw_Character === null) return;
 
   // Deviation from the C: the touch controls' top buttons would hide the
   // notify lines (pickup messages), so start below them
   let v = 0;
   if (
-    con_notify_top_css > 0 && typeof window !== "undefined" &&
+    runtime.notifyTopCss > 0 && typeof window !== "undefined" &&
     window.innerHeight > 0
   ) {
     v = Math.ceil(
-      con_notify_top_css * _Draw_GetVirtualHeight() / window.innerHeight,
+      runtime.notifyTopCss * ext.Draw_GetVirtualHeight() / window.innerHeight,
     );
   }
-  const realtime = _getRealtime();
+  const realtime = ext.getRealtime();
   const linewidth = con_state.con_linewidth;
   const totallines = con_state.con_totallines;
 
-  for (let i = con_current - NUM_CON_TIMES + 1; i <= con_current; i++) {
+  for (
+    let i = conBuf.current - NUM_CON_TIMES + 1;
+    i <= conBuf.current;
+    i++
+  ) {
     if (i < 0) {
       continue;
     }
 
-    const time = con_times[i % NUM_CON_TIMES];
+    const time = conBuf.times[i % NUM_CON_TIMES];
     if (time === 0) {
       continue;
     }
@@ -913,21 +1003,21 @@ export function Con_DrawNotify(): void {
     const textStart = (i % totallines) * linewidth;
 
     for (let x = 0; x < linewidth; x++) {
-      _Draw_Character((x + 1) << 3, v, con_text[textStart + x]);
+      ext.Draw_Character((x + 1) << 3, v, conBuf.text[textStart + x]);
     }
 
     v += 8;
   }
 
   if (key_state.key_dest === key_message) {
-    if (_Draw_String !== null) _Draw_String(8, v, "say:");
+    if (ext.Draw_String !== null) ext.Draw_String(8, v, "say:");
 
     let x = 0;
     for (; x < key_state.chat_buffer.length; x++) {
-      _Draw_Character((x + 5) << 3, v, key_state.chat_buffer.charCodeAt(x));
+      ext.Draw_Character((x + 5) << 3, v, key_state.chat_buffer.charCodeAt(x));
     }
 
-    _Draw_Character(
+    ext.Draw_Character(
       (x + 5) << 3,
       v,
       10 + (Math.floor(realtime * con_cursorspeed) & 1),
@@ -951,7 +1041,7 @@ export function Con_DrawConsole(lines: number, drawinput: boolean): void {
   }
 
   // draw the background
-  if (_Draw_ConsoleBackground !== null) _Draw_ConsoleBackground(lines);
+  if (ext.Draw_ConsoleBackground !== null) ext.Draw_ConsoleBackground(lines);
 
   // draw the text
   con_state.con_vislines = lines;
@@ -962,7 +1052,11 @@ export function Con_DrawConsole(lines: number, drawinput: boolean): void {
   const totallines = con_state.con_totallines;
   const backscroll = con_state.con_backscroll;
 
-  for (let i = con_current - rows + 1; i <= con_current; i++, y += 8) {
+  for (
+    let i = conBuf.current - rows + 1;
+    i <= conBuf.current;
+    i++, y += 8
+  ) {
     let j = i - backscroll;
     if (j < 0) {
       j = 0;
@@ -970,9 +1064,9 @@ export function Con_DrawConsole(lines: number, drawinput: boolean): void {
 
     const textStart = (j % totallines) * linewidth;
 
-    if (_Draw_Character !== null) {
+    if (ext.Draw_Character !== null) {
       for (let x = 0; x < linewidth; x++) {
-        _Draw_Character((x + 1) << 3, y, con_text[textStart + x]);
+        ext.Draw_Character((x + 1) << 3, y, conBuf.text[textStart + x]);
       }
     }
   }
