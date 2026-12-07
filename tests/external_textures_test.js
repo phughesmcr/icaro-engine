@@ -4,7 +4,7 @@
 // Every map, model and image here is synthetic: commercial data must never
 // be committed.
 
-import { assertEqual } from "./support/assert.js";
+import { assertEqual, assertJson } from "./support/assert.js";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../src/render/gl_rsurf.ts");
@@ -13,7 +13,12 @@ const types_mod = await import("../src/core/model/mod_types.ts");
 
 const model_mod = await import("../src/core/model/model.ts");
 const upload = await import("../src/render/gl_model_upload.ts");
-const { Image_FindExternal } = await import("../src/core/image.ts");
+const {
+  Image_FindExternal,
+  Image_LoadExternal,
+  Image_LoadTGA,
+  TexMgr_AlphaEdgeFix,
+} = await import("../src/core/image.ts");
 const { COM_AddPack } = await import("../src/core/pak.ts");
 const { vid } = await import("../src/platform/browser/vid.ts");
 const { writeMap, smallMap } = await import(
@@ -384,4 +389,177 @@ Deno.test("GL_GlowMask scales the brightest channel by the glow's alpha", () => 
   assertEqual(mask[3], 0, "black");
   assertEqual(mask[7], 255, "bright");
   assertEqual(mask[11], 128, "half transparent");
+});
+
+Deno.test("Image_LoadTGA decodes types 1, 2, 3, and 10 and rejects zero dimensions", () => {
+  // Zero-dimension guards
+  const zeroW = new Uint8Array(18);
+  zeroW[2] = 2;
+  zeroW[14] = 2;
+  zeroW[16] = 24;
+  assertEqual(Image_LoadTGA(zeroW, "zero_w.tga"), null, "width === 0 rejected");
+
+  const zeroH = new Uint8Array(18);
+  zeroH[2] = 2;
+  zeroH[12] = 2;
+  zeroH[16] = 24;
+  assertEqual(
+    Image_LoadTGA(zeroH, "zero_h.tga"),
+    null,
+    "height === 0 rejected",
+  );
+
+  // Type 1: paletted (requires colormap_type === 1)
+  const badPal = new Uint8Array(18 + 6 + 2);
+  badPal[1] = 0; // wrong colormap_type
+  badPal[2] = 1;
+  badPal[5] = 2;
+  badPal[7] = 24;
+  badPal[12] = 2;
+  badPal[14] = 1;
+  badPal[16] = 8;
+  assertEqual(
+    Image_LoadTGA(badPal, "bad_pal.tga"),
+    null,
+    "type 1 requires colormap_type === 1",
+  );
+
+  const pal = new Uint8Array(18 + 2 * 3 + 2);
+  pal[1] = 1; // colormap_type
+  pal[2] = 1; // paletted
+  pal[5] = 2; // colormap_length = 2
+  pal[7] = 24; // colormap_size = 24
+  pal[12] = 2; // width
+  pal[14] = 1; // height
+  pal[16] = 8; // pixel_size
+  pal[17] = 0x20; // top-down
+  // Palette BGR entries: [0] = red (0, 0, 255), [1] = green (0, 255, 0)
+  pal.set([0, 0, 255, 0, 255, 0], 18);
+  // Pixel indices: 0, 1
+  pal.set([0, 1], 18 + 6);
+  const img1 = Image_LoadTGA(pal, "pal.tga");
+  assertEqual(img1 !== null, true, "type 1 decoded");
+  assertEqual(img1.width, 2, "type 1 width");
+  assertEqual(img1.height, 1, "type 1 height");
+  assertJson(
+    Array.from(img1.data),
+    [255, 0, 0, 255, 0, 255, 0, 255],
+    "type 1 RGBA",
+  );
+
+  // Type 2: uncompressed 24-bit bottom-up (2 rows x 1 col)
+  const rgb24 = new Uint8Array(18 + 2 * 3);
+  rgb24[2] = 2;
+  rgb24[12] = 1;
+  rgb24[14] = 2;
+  rgb24[16] = 24;
+  rgb24[17] = 0; // bottom-up
+  // Bottom row: blue (255, 0, 0 BGR), Top row: red (0, 0, 255 BGR)
+  rgb24.set([255, 0, 0, 0, 0, 255], 18);
+  const img2 = Image_LoadTGA(rgb24, "rgb24.tga");
+  assertEqual(img2 !== null, true, "type 2 decoded");
+  assertJson(
+    Array.from(img2.data),
+    [255, 0, 0, 255, 0, 0, 255, 255],
+    "type 2 flipped to top-down RGBA",
+  );
+
+  // Type 3: uncompressed 8-bit grayscale
+  const gray = new Uint8Array(18 + 2);
+  gray[2] = 3;
+  gray[12] = 2;
+  gray[14] = 1;
+  gray[16] = 8;
+  gray[17] = 0x20;
+  gray.set([42, 200], 18);
+  const img3 = Image_LoadTGA(gray, "gray.tga");
+  assertEqual(img3 !== null, true, "type 3 decoded");
+  assertJson(
+    Array.from(img3.data),
+    [42, 42, 42, 255, 200, 200, 200, 255],
+    "type 3 grayscale RGBA",
+  );
+
+  // Type 10: RLE 32-bit top-down (2x2: run of 3 red pixels + 1 raw blue pixel)
+  const rle = new Uint8Array(18 + (1 + 4) + (1 + 4));
+  rle[2] = 10;
+  rle[12] = 2;
+  rle[14] = 2;
+  rle[16] = 32;
+  rle[17] = 0x28;
+  // RLE packet: 0x80 | (3 - 1) = 0x82, BGRA = [10, 20, 30, 128]
+  rle.set([0x82, 10, 20, 30, 128], 18);
+  // Raw packet: 1 - 1 = 0x00, BGRA = [255, 0, 0, 255]
+  rle.set([0x00, 255, 0, 0, 255], 18 + 5);
+  const img10 = Image_LoadTGA(rle, "rle.tga");
+  assertEqual(img10 !== null, true, "type 10 decoded");
+  assertJson(
+    Array.from(img10.data),
+    [
+      30,
+      20,
+      10,
+      128,
+      30,
+      20,
+      10,
+      128,
+      30,
+      20,
+      10,
+      128,
+      0,
+      0,
+      255,
+      255,
+    ],
+    "type 10 RLE spanning rows",
+  );
+});
+
+Deno.test("Image_LoadExternal supports an injectable ImageDecoderFn for png and jpg", async () => {
+  const pngPayload = new Uint8Array([0x89, 0x50, 0x4e, 0x47]);
+  const jpgPayload = new Uint8Array([0xff, 0xd8, 0xff, 0xe0]);
+  addFiles([
+    ["textures/__inj_a.png", pngPayload],
+    ["textures/__inj_b.jpg", jpgPayload],
+  ]);
+
+  const calls = [];
+  const fakeDecoder = (buf, mimeType, filename) => {
+    calls.push({ len: buf.byteLength, mimeType, filename });
+    return Promise.resolve({
+      data: new Uint8Array([1, 2, 3, 255]),
+      width: 1,
+      height: 1,
+    });
+  };
+
+  const png = await Image_LoadExternal("textures/__inj_a.png", fakeDecoder);
+  const jpg = await Image_LoadExternal("textures/__inj_b.jpg", fakeDecoder);
+
+  assertEqual(png !== null && png.data[0] === 1, true, "png decoded");
+  assertEqual(jpg !== null && jpg.data[2] === 3, true, "jpg decoded");
+  assertEqual(calls.length, 2, "decoder invoked twice");
+  assertEqual(calls[0].mimeType, "image/png", "png mime");
+  assertEqual(calls[0].len, 4, "png length");
+  assertEqual(calls[1].mimeType, "image/jpeg", "jpg mime");
+  assertEqual(calls[1].filename, "textures/__inj_b.jpg", "jpg filename");
+});
+
+Deno.test("TexMgr_AlphaEdgeFix is shared by image.ts and model.ts with identical output", () => {
+  assertEqual(
+    model_mod.TexMgr_AlphaEdgeFix,
+    TexMgr_AlphaEdgeFix,
+    "model.ts re-exports image.ts TexMgr_AlphaEdgeFix",
+  );
+
+  // 2x1: left texel transparent with pink fringe, right texel opaque green
+  const a = new Uint8Array([255, 0, 255, 0, 20, 200, 40, 255]);
+  const b = a.slice();
+  TexMgr_AlphaEdgeFix(a, 2, 1);
+  model_mod.TexMgr_AlphaEdgeFix(b, 2, 1);
+
+  assertJson(Array.from(a), [20, 200, 40, 0, 20, 200, 40, 255], "image.ts");
+  assertJson(Array.from(b), Array.from(a), "model.ts matches image.ts");
 });
