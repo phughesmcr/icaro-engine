@@ -36,7 +36,7 @@ import {
 } from "../engine_defs.ts";
 import { PR_ExecuteProgram } from "../progs/pr_exec.ts";
 import { EDICT_TO_PROG, PROG_TO_EDICT } from "../progs/progs.ts";
-import { qcvm } from "../progs/progs_state.ts";
+import { PR_GlobalStruct } from "../progs/progs_state.ts";
 import type { edict_t } from "../progs/progs.ts";
 import type { mleaf_t, mnode_t, model_t } from "../model/mod_types.ts";
 import type { Vec3Read, Vec3Write } from "../mathlib.ts";
@@ -518,14 +518,15 @@ export function SV_TouchLinks(ent: edict_t): void {
         continue;
       }
 
-      const old_self = qcvm.pr_global_struct.self;
-      const old_other = qcvm.pr_global_struct.other;
-      qcvm.pr_global_struct.self = EDICT_TO_PROG(touch);
-      qcvm.pr_global_struct.other = EDICT_TO_PROG(ent);
-      qcvm.pr_global_struct.time = sv.time;
+      const globals = PR_GlobalStruct();
+      const old_self = globals.self;
+      const old_other = globals.other;
+      globals.self = EDICT_TO_PROG(touch);
+      globals.other = EDICT_TO_PROG(ent);
+      globals.time = sv.time;
       PR_ExecuteProgram(touch.v.touch);
-      qcvm.pr_global_struct.self = old_self;
-      qcvm.pr_global_struct.other = old_other;
+      globals.self = old_self;
+      globals.other = old_other;
     }
   } finally {
     // free this call's slots (Hunk_FreeToLowMark)

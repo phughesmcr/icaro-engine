@@ -18,11 +18,9 @@
 
 import { COM_HostError } from "./sz.ts";
 import type { GameModule } from "./game_module.ts";
+import type { edict_t } from "./progs/progs.ts";
+import type { server_static_t, server_t } from "./server/server.ts";
 import { Sys_Error } from "../platform/sys.ts";
-
-/** The server state core reads: server_t and server_static_t (server.ts). */
-// deno-lint-ignore no-explicit-any
-type ServerState = any;
 
 export interface ServerContext {
   /**
@@ -30,10 +28,17 @@ export interface ServerContext {
    * Host_Init (or the dedicated server's Host_Init_Server) sets it
    */
   game: GameModule | null;
-  /** server_t, the local server (server.ts) */
-  sv: ServerState;
-  /** server_static_t, persistent server info (server.ts) */
-  svs: ServerState;
+  /**
+   * server_t, the local server (server.ts), or null until server.ts loads.
+   * Code that runs only with a server reads it through SV_Server.
+   */
+  sv: server_t | null;
+  /**
+   * server_static_t, persistent server info (server.ts), or null until
+   * server.ts loads. Code that runs only with a server reads it through
+   * SV_ServerStatic.
+   */
+  svs: server_static_t | null;
   /**
    * host.c: the skill the current level was spawned at, which can differ from
    * the skill cvar the user changes meanwhile (SV_SpawnServer sets it,
@@ -51,8 +56,7 @@ export interface ServerContext {
   /** host.c in C, sv_main.ts here: drops host_client */
   SV_DropClient(crash: boolean): void;
   /** world.c: unlinks an edict from the areanodes (pr_edict.ts ED_Free) */
-  // deno-lint-ignore no-explicit-any
-  SV_UnlinkEdict(ed: any): void;
+  SV_UnlinkEdict(ed: edict_t): void;
   /**
    * Ironwail sv_main.c: room in the signon buffer for a spawn function's
    * writes (pr_edict.ts ED_LoadFromFile)
@@ -86,3 +90,19 @@ export const server_context: ServerContext = {
   SV_ReserveSignonSpace: () => {},
   PF_changeyaw: () => _notRegistered("PF_changeyaw"),
 };
+
+/** server_context.sv, for code that runs only once server.ts has loaded */
+export function SV_Server(): server_t {
+  const sv = server_context.sv;
+  if (sv === null) throw new Error("SV_Server: server.ts has not loaded");
+  return sv;
+}
+
+/** server_context.svs, for code that runs only once server.ts has loaded */
+export function SV_ServerStatic(): server_static_t {
+  const svs = server_context.svs;
+  if (svs === null) {
+    throw new Error("SV_ServerStatic: server.ts has not loaded");
+  }
+  return svs;
+}

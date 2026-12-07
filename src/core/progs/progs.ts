@@ -8,7 +8,7 @@ import { OFS_RETURN } from "./pr_comp.ts";
 import type { dstatement_t } from "./pr_comp.ts";
 import type { cvar_t } from "../cvar.ts";
 import type { entvars_t, globalvars_t } from "../server/progdefs.ts";
-import { server_context } from "../server_context.ts";
+import { server_context, SV_Server } from "../server_context.ts";
 import { type edict_table_t, qcvm } from "./progs_state.ts";
 
 /**
@@ -512,7 +512,14 @@ export function PR_strcmp_ofs(a: number, b: number): number {
  */
 export function PR_EdictTable(): edict_table_t {
   const table = qcvm.edict_table;
-  return table !== null ? table : server_context.sv;
+  return table !== null ? table : SV_Server();
+}
+
+/** PR_EdictTable's edicts, for code that runs only once they are allocated */
+export function PR_Edicts(): edict_t[] {
+  const edicts = PR_EdictTable().edicts;
+  if (edicts === null) throw new Error("PR_Edicts: no map loaded");
+  return edicts;
 }
 
 export function EDICT_NUM(n: number): edict_t {
@@ -522,11 +529,12 @@ export function EDICT_NUM(n: number): edict_t {
     PR_HostError("EDICT_NUM: bad number " + n);
   }
 
-  if (n >= sv.edicts.length) {
+  const edicts = PR_Edicts();
+  if (n >= edicts.length) {
     ED_GrowEdicts(n + 1);
   }
 
-  return sv.edicts[n];
+  return edicts[n];
 }
 
 /**
@@ -537,10 +545,10 @@ export function EDICT_NUM(n: number): edict_t {
  * of the last edict is a free one, as with C's fixed array.
  */
 export function ED_GrowEdicts(count: number): void {
-  const sv = PR_EdictTable();
-  const edicts = sv.edicts;
-  if (count > sv.max_edicts) {
-    count = sv.max_edicts;
+  const max_edicts = PR_EdictTable().max_edicts;
+  const edicts = PR_Edicts();
+  if (count > max_edicts) {
+    count = max_edicts;
   }
   const entityfields = edicts[0]._entityfields;
   for (let i = edicts.length; i < count; i++) {
@@ -560,7 +568,7 @@ export function NUM_FOR_EDICT(e: edict_t): number {
 }
 
 export function NEXT_EDICT(e: edict_t): edict_t {
-  return PR_EdictTable().edicts[e.index + 1];
+  return PR_Edicts()[e.index + 1];
 }
 
 export function EDICT_TO_PROG(e: edict_t): number {
@@ -576,12 +584,11 @@ export function EDICT_TO_PROG(e: edict_t): number {
  * array there, and PR_ExecuteProgram turns the TypeError into a PR_RunError.
  */
 export function PROG_TO_EDICT(e: number): edict_t {
-  const sv = PR_EdictTable();
-  const edicts = sv.edicts;
+  const edicts = PR_Edicts();
   const ed = edicts[e];
   if (
     ed !== undefined || e < edicts.length ||
-    e >= sv.max_edicts
+    e >= PR_EdictTable().max_edicts
   ) {
     return ed;
   }

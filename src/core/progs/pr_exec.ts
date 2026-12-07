@@ -3,7 +3,7 @@
 
 import { Con_Printf } from "../common.ts";
 import {
-  PR_EdictTable,
+  PR_Edicts,
   PR_GetString,
   PR_HostError,
   pr_profile,
@@ -21,8 +21,13 @@ import {
   OP_STORE_FNC,
 } from "./pr_comp.ts";
 import type { dfunction_t, dstatement_t } from "./pr_comp.ts";
-import { LOCALSTACK_SIZE, MAX_STACK_DEPTH, qcvm } from "./progs_state.ts";
-import { server_context } from "../server_context.ts";
+import {
+  LOCALSTACK_SIZE,
+  MAX_STACK_DEPTH,
+  PR_GlobalStruct,
+  qcvm,
+} from "./progs_state.ts";
+import { SV_Server } from "../server_context.ts";
 // PR_HostError lives in progs.ts; re-exported for callers
 // that import them from here.
 export { PR_HostError };
@@ -286,14 +291,14 @@ function PR_CheckBadEdict(): void {
       break;
 
     case 60: // OP_STATE
-      n = qcvm.pr_global_struct.self;
+      n = PR_GlobalStruct().self;
       break;
 
     default:
       return;
   }
 
-  if (PR_EdictTable().edicts[n] === undefined) {
+  if (PR_Edicts()[n] === undefined) {
     PR_RunError("bad edict number %i", n);
   }
 }
@@ -306,8 +311,9 @@ function PR_ExecuteProgram_Loop(fnum: number): void {
   const vm = qcvm;
 
   if (fnum === 0 || fnum >= vm.progs!.numfunctions) {
-    if (vm.pr_global_struct.self !== 0) {
-      pr_profile.ED_Print(PROG_TO_EDICT(vm.pr_global_struct.self));
+    const self = PR_GlobalStruct().self;
+    if (self !== 0) {
+      pr_profile.ED_Print(PROG_TO_EDICT(self));
     }
     PR_HostError("PR_ExecuteProgram: NULL function");
   }
@@ -331,12 +337,13 @@ function PR_ExecuteProgram_Loop(fnum: number): void {
   const gf = vm.pr_globals_float!;
   const gi = vm.pr_globals_int!;
   const code = vm.pr_code!;
-  const pr_global_struct = vm.pr_global_struct;
+  const pr_global_struct = vm.pr_global_struct!;
   const pr_functions = vm.pr_functions!;
   const pr_builtins = vm.pr_builtins!;
   const pr_numbuiltins = vm.pr_numbuiltins;
   // PR_EdictTable (progs.ts), inline: server_t for the server's VM
-  const sv = vm.edict_table !== null ? vm.edict_table : server_context.sv;
+  const sv = vm.edict_table !== null ? vm.edict_table : SV_Server();
+  const edicts = sv.edicts!; // grows in place (ED_GrowEdicts)
   let xf = vm.pr_xfunction!; // pr_xfunction, which only PR_EnterFunction and PR_LeaveFunction change
   // pr_trace, which only the traceon and traceoff builtins change (and a
   // nested PR_ExecuteProgram, which clears it), so it's re-read after a builtin
@@ -525,7 +532,7 @@ function PR_ExecuteProgram_Loop(fnum: number): void {
           const addr = gi[stB];
           const edictIndex = (addr >> 16) & 0xFFFF;
           const fieldOfs = addr & 0xFFFF;
-          sv.edicts[edictIndex]._intView[fieldOfs] = gi[stA];
+          edicts[edictIndex]._intView[fieldOfs] = gi[stA];
           break;
         }
 
@@ -533,7 +540,7 @@ function PR_ExecuteProgram_Loop(fnum: number): void {
           const addr = gi[stB];
           const edictIndex = (addr >> 16) & 0xFFFF;
           const fieldOfs = addr & 0xFFFF;
-          const iv = sv.edicts[edictIndex]._intView;
+          const iv = edicts[edictIndex]._intView;
           iv[fieldOfs] = gi[stA];
           iv[fieldOfs + 1] = gi[stA + 1];
           iv[fieldOfs + 2] = gi[stA + 2];
@@ -543,7 +550,7 @@ function PR_ExecuteProgram_Loop(fnum: number): void {
         case 30: { // OP_ADDRESS
           const ed = PROG_TO_EDICT(gi[stA]);
           if (
-            ed === sv.edicts[0] &&
+            ed === edicts[0] &&
             sv.state === pr_profile.ss_active
           ) {
             vm.pr_xstatement = s;
@@ -561,14 +568,14 @@ function PR_ExecuteProgram_Loop(fnum: number): void {
         case 27: // OP_LOAD_ENT
         case 26: // OP_LOAD_S
         case 29: { // OP_LOAD_FNC
-          let ed = sv.edicts[gi[stA]];
+          let ed = edicts[gi[stA]];
           if (ed === undefined) ed = PROG_TO_EDICT(gi[stA]);
           gi[stC] = ed._intView[gi[stB]];
           break;
         }
 
         case 25: { // OP_LOAD_V
-          let ed = sv.edicts[gi[stA]];
+          let ed = edicts[gi[stA]];
           if (ed === undefined) ed = PROG_TO_EDICT(gi[stA]);
           const fieldOfs = gi[stB];
           const fv = ed._floatView;

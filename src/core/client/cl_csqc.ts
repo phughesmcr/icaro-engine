@@ -82,6 +82,7 @@ import {
   type builtin_t,
   cl_qcvm,
   PR_ClearProgs,
+  PR_GlobalStruct,
   PR_SwitchQCVM,
   qcvm,
   sv_qcvm,
@@ -714,7 +715,7 @@ export function CL_LoadCSProgsFrom(
 function CSQC_SetWorld(): void {
   const worldmodel = cl.worldmodel;
   const modelname = worldmodel !== null ? worldmodel.name : "";
-  const g = qcvm.pr_global_struct;
+  const g = PR_GlobalStruct();
 
   CSQC_SetGlobal(CSQC_FloatGlobal("maxclients"), cl.maxclients);
   g.time = cl.time;
@@ -805,8 +806,9 @@ function CSQC_SetFrame(): void {
   CSQC_SetGlobal(csqc.cltime, host_timing.realtime);
   CSQC_SetGlobal(csqc.clframetime, host_timing.host_frametime);
   CSQC_SetGlobal(csqc.player_localentnum, cl.viewentity);
-  qcvm.pr_global_struct.time = cl.time;
-  qcvm.pr_global_struct.frametime = host_timing.host_frametime;
+  const g = PR_GlobalStruct();
+  g.time = cl.time;
+  g.frametime = host_timing.host_frametime;
   CSQC_SortFrags();
 }
 

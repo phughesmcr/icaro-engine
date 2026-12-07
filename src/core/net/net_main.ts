@@ -1558,10 +1558,12 @@ export function NET_SendToAll(data: SizeBufLike, blocktime: number): number {
   const state1 = new Array(MAX_SCOREBOARD).fill(true);
   const state2 = new Array(MAX_SCOREBOARD).fill(true);
   const svs = server_context.svs;
-  if (svs === null) return 0;
+  // clients is null until the server allocates its client slots
+  if (svs === null || svs.clients === null) return 0;
+  const clients = svs.clients;
 
   for (let i = 0; i < svs.maxclients; i++) {
-    const client = svs.clients[i];
+    const client = clients[i];
     if (!client.netconnection) {
       continue;
     }
@@ -1586,7 +1588,7 @@ export function NET_SendToAll(data: SizeBufLike, blocktime: number): number {
   while (count) {
     count = 0;
     for (let i = 0; i < svs.maxclients; i++) {
-      const client = svs.clients[i];
+      const client = clients[i];
 
       if (!state1[i]) {
         if (NET_CanSendMessage(client.netconnection)) {

@@ -65,7 +65,7 @@ import {
 import { SV_StartSound } from "./sv_send.ts";
 import { host_state, host_timing } from "../host_state.ts";
 import { server_context } from "../server_context.ts";
-import { qcvm } from "../progs/progs_state.ts";
+import { PR_GlobalStruct } from "../progs/progs_state.ts";
 import type { edict_t } from "../progs/progs.ts";
 import type { trace_t } from "./world.ts";
 import type { Vec3Read, Vec3Write } from "../mathlib.ts";
@@ -369,33 +369,35 @@ export function SV_RunThink(ent: edict_t): boolean {
   ent.oldframe = ent.v.frame;
 
   ent.v.nextthink = 0;
-  qcvm.pr_global_struct.time = thinktime;
-  qcvm.pr_global_struct.self = EDICT_TO_PROG(ent);
-  qcvm.pr_global_struct.other = EDICT_TO_PROG(sv.edicts![0]);
+  const globals = PR_GlobalStruct();
+  globals.time = thinktime;
+  globals.self = EDICT_TO_PROG(ent);
+  globals.other = EDICT_TO_PROG(sv.edicts![0]);
   PR_ExecuteProgram(ent.v.think);
   return !ent.free;
 }
 
 /** Two entities have touched, so run their touch functions */
 export function SV_Impact(e1: edict_t, e2: edict_t): void {
-  const old_self = qcvm.pr_global_struct.self;
-  const old_other = qcvm.pr_global_struct.other;
+  const globals = PR_GlobalStruct();
+  const old_self = globals.self;
+  const old_other = globals.other;
 
-  qcvm.pr_global_struct.time = sv.time;
+  globals.time = sv.time;
   if (e1.v.touch && e1.v.solid !== SOLID_NOT) {
-    qcvm.pr_global_struct.self = EDICT_TO_PROG(e1);
-    qcvm.pr_global_struct.other = EDICT_TO_PROG(e2);
+    globals.self = EDICT_TO_PROG(e1);
+    globals.other = EDICT_TO_PROG(e2);
     PR_ExecuteProgram(e1.v.touch);
   }
 
   if (e2.v.touch && e2.v.solid !== SOLID_NOT) {
-    qcvm.pr_global_struct.self = EDICT_TO_PROG(e2);
-    qcvm.pr_global_struct.other = EDICT_TO_PROG(e1);
+    globals.self = EDICT_TO_PROG(e2);
+    globals.other = EDICT_TO_PROG(e1);
     PR_ExecuteProgram(e2.v.touch);
   }
 
-  qcvm.pr_global_struct.self = old_self;
-  qcvm.pr_global_struct.other = old_other;
+  globals.self = old_self;
+  globals.other = old_other;
 }
 
 /**
@@ -794,8 +796,9 @@ export function SV_PushRotate(pusher: edict_t, movetime: number): void {
 
       // If the pusher has a "blocked" function, call it
       if (pusher.v.blocked) {
-        qcvm.pr_global_struct.self = EDICT_TO_PROG(pusher);
-        qcvm.pr_global_struct.other = EDICT_TO_PROG(check);
+        const globals = PR_GlobalStruct();
+        globals.self = EDICT_TO_PROG(pusher);
+        globals.other = EDICT_TO_PROG(check);
         PR_ExecuteProgram(pusher.v.blocked);
       }
 
@@ -936,8 +939,9 @@ export function SV_PushMove(pusher: edict_t, movetime: number): void {
       // if the pusher has a "blocked" function, call it
       // otherwise, just stay in place until the obstacle is gone
       if (pusher.v.blocked) {
-        qcvm.pr_global_struct.self = EDICT_TO_PROG(pusher);
-        qcvm.pr_global_struct.other = EDICT_TO_PROG(check);
+        const globals = PR_GlobalStruct();
+        globals.self = EDICT_TO_PROG(pusher);
+        globals.other = EDICT_TO_PROG(check);
         PR_ExecuteProgram(pusher.v.blocked);
       }
 
@@ -980,9 +984,10 @@ export function SV_Physics_Pusher(ent: edict_t): void {
 
   if (thinktime > oldltime && thinktime <= ent.v.ltime) {
     ent.v.nextthink = 0;
-    qcvm.pr_global_struct.time = sv.time;
-    qcvm.pr_global_struct.self = EDICT_TO_PROG(ent);
-    qcvm.pr_global_struct.other = EDICT_TO_PROG(sv.edicts![0]);
+    const globals = PR_GlobalStruct();
+    globals.time = sv.time;
+    globals.self = EDICT_TO_PROG(ent);
+    globals.other = EDICT_TO_PROG(sv.edicts![0]);
     PR_ExecuteProgram(ent.v.think);
     if (ent.free) {
       return;
@@ -1265,9 +1270,10 @@ export function SV_Physics_Client(ent: edict_t, num: number): void {
   }
 
   // call standard client pre-think
-  qcvm.pr_global_struct.time = sv.time;
-  qcvm.pr_global_struct.self = EDICT_TO_PROG(ent);
-  PR_ExecuteProgram(qcvm.pr_global_struct.PlayerPreThink);
+  const globals = PR_GlobalStruct();
+  globals.time = sv.time;
+  globals.self = EDICT_TO_PROG(ent);
+  PR_ExecuteProgram(globals.PlayerPreThink);
 
   // do a move
   SV_CheckVelocity(ent);
@@ -1324,9 +1330,9 @@ export function SV_Physics_Client(ent: edict_t, num: number): void {
 
   const wasunderwater = ent.v.waterlevel >= 3;
 
-  qcvm.pr_global_struct.time = sv.time;
-  qcvm.pr_global_struct.self = EDICT_TO_PROG(ent);
-  PR_ExecuteProgram(qcvm.pr_global_struct.PlayerPostThink);
+  globals.time = sv.time;
+  globals.self = EDICT_TO_PROG(ent);
+  PR_ExecuteProgram(globals.PlayerPostThink);
 
   // Ironwail: a mod that raises waterlevel to 3 in PlayerPostThink (a liquid
   // made of a brush entity) gets the client's underwater warp and sound
@@ -1552,10 +1558,11 @@ export function SV_Physics_Step(ent: edict_t): void {
 
 export function SV_Physics(): void {
   // let the progs know that a new frame has started
-  qcvm.pr_global_struct.self = EDICT_TO_PROG(sv.edicts![0]);
-  qcvm.pr_global_struct.other = EDICT_TO_PROG(sv.edicts![0]);
-  qcvm.pr_global_struct.time = sv.time;
-  PR_ExecuteProgram(qcvm.pr_global_struct.StartFrame);
+  const globals = PR_GlobalStruct();
+  globals.self = EDICT_TO_PROG(sv.edicts![0]);
+  globals.other = EDICT_TO_PROG(sv.edicts![0]);
+  globals.time = sv.time;
+  PR_ExecuteProgram(globals.StartFrame);
 
   // treat each object in turn
   //
@@ -1570,7 +1577,7 @@ export function SV_Physics(): void {
       continue;
     }
 
-    if (qcvm.pr_global_struct.force_retouch) {
+    if (globals.force_retouch) {
       SV_LinkEdict(ent, true); // force retouch even for stationary
     }
 
@@ -1601,8 +1608,8 @@ export function SV_Physics(): void {
     SV_SetSendInterval(ent);
   }
 
-  if (qcvm.pr_global_struct.force_retouch) {
-    qcvm.pr_global_struct.force_retouch--;
+  if (globals.force_retouch) {
+    globals.force_retouch--;
   }
 
   if (sv_freezenonclients.value === 0) {

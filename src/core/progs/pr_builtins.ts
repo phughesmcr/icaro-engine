@@ -35,7 +35,7 @@ import { PF_sprintf_internal, Q_FloatToInt } from "./pr_sprintf.ts";
 import { PR_RunError } from "./pr_exec.ts";
 import { Cbuf_AddText, Cmd_AliasExists, Cmd_FindCommand } from "../cmd.ts";
 import { Cvar_FindVar, Cvar_Set, cvar_t, Cvar_VariableValue } from "../cvar.ts";
-import { qcvm } from "./progs_state.ts";
+import { PR_GlobalStruct, qcvm } from "./progs_state.ts";
 import { parse_state } from "../parse_state.ts";
 import { Sys_Random } from "../../platform/sys.ts";
 
@@ -421,8 +421,8 @@ export function PF_bound() {
 }
 
 export function PF_vectorvectors() {
-  const forward = qcvm.pr_global_struct.v_forward;
-  const right = qcvm.pr_global_struct.v_right;
+  const forward = PR_GlobalStruct().v_forward;
+  const right = PR_GlobalStruct().v_right;
   VectorCopy(G_VECTOR(OFS_PARM0), forward);
   VectorNormalize(forward);
   // C's !x: zero is false, NaN is not
@@ -439,7 +439,7 @@ export function PF_vectorvectors() {
     right[2] = 0;
     VectorNormalize(right);
   }
-  CrossProduct(right, forward, qcvm.pr_global_struct.v_up);
+  CrossProduct(right, forward, PR_GlobalStruct().v_up);
 }
 
 // string stuff

@@ -61,6 +61,7 @@ import {
   PR_GetString,
 } from "./progs/progs.ts";
 import { PR_ExecuteProgram } from "./progs/pr_exec.ts";
+import { PR_ParmKey } from "./server/progdefs.ts";
 import {
   ED_NewString,
   ED_ParseEdict,
@@ -139,7 +140,7 @@ import { com_args_state } from "./com_args_state.ts";
 import { mod_alias, type model_t } from "./model/mod_types.ts";
 import { Mod_Extradata, Mod_ForName, Mod_Print } from "./model/model.ts";
 import { host_state } from "./host_state.ts";
-import { qcvm } from "./progs/progs_state.ts";
+import { PR_GlobalStruct, qcvm } from "./progs/progs_state.ts";
 import { cmd_state } from "./cmd_state.ts";
 import { key_state } from "./key_state.ts";
 import { parse_state } from "./parse_state.ts";
@@ -239,7 +240,7 @@ export function Host_ClientIsGuest(client: client_t): boolean {
  */
 export function Host_CheatAllowed(): boolean {
   if (
-    qcvm.pr_global_struct.deathmatch !== 0 &&
+    PR_GlobalStruct().deathmatch !== 0 &&
     host_state.host_client!.privileged === false
   ) {
     return false; // id's C refuses silently
@@ -1423,9 +1424,9 @@ function Host_Kill_f() {
     return;
   }
 
-  qcvm.pr_global_struct.time = sv.time;
-  qcvm.pr_global_struct.self = EDICT_TO_PROG(host_state.sv_player!);
-  PR_ExecuteProgram(qcvm.pr_global_struct.ClientKill);
+  PR_GlobalStruct().time = sv.time;
+  PR_GlobalStruct().self = EDICT_TO_PROG(host_state.sv_player!);
+  PR_ExecuteProgram(PR_GlobalStruct().ClientKill);
 }
 
 function Host_God_f() {
@@ -1637,7 +1638,7 @@ function Host_Kick_f() {
       return;
     }
   } else if (
-    qcvm.pr_global_struct.deathmatch !== 0 &&
+    PR_GlobalStruct().deathmatch !== 0 &&
     host_state.host_client!.privileged === false
   ) {
     return;
@@ -2402,7 +2403,7 @@ function Host_Spawn_f() {
     // copy spawn parms out of the client_t
     if (qcvm.pr_global_struct) {
       for (let i = 0; i < NUM_SPAWN_PARMS; i++) {
-        qcvm.pr_global_struct["parm" + (i + 1)] =
+        qcvm.pr_global_struct[PR_ParmKey(i)] =
           host_state.host_client!.spawn_parms[i];
       }
 

@@ -62,7 +62,7 @@ import { OFS_PARM0 } from "../progs/pr_comp.ts";
 import { CLIENT_COMMAND_SIZE, pr_extfuncs } from "../progs/pr_edict.ts";
 import { PR_ExecuteProgram } from "../progs/pr_exec.ts";
 import { EDICT_TO_PROG, G_INT_SET } from "../progs/progs.ts";
-import { qcvm } from "../progs/progs_state.ts";
+import { PR_GlobalStruct, qcvm } from "../progs/progs_state.ts";
 import type { client_t } from "./server.ts";
 import {
   FL_ONGROUND,
@@ -219,8 +219,8 @@ function SV_QCParseClientCommand(s: string): boolean {
   data[ofs + length] = 0;
 
   G_INT_SET(OFS_PARM0, ofs);
-  qcvm.pr_global_struct.time = sv.time;
-  qcvm.pr_global_struct.self = EDICT_TO_PROG(client.edict!);
+  PR_GlobalStruct().time = sv.time;
+  PR_GlobalStruct().self = EDICT_TO_PROG(client.edict!);
   PR_ExecuteProgram(fnum);
   host_state.host_client = client; // clientcommand may have changed it
   return true;

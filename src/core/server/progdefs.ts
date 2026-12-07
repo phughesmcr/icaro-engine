@@ -1089,6 +1089,31 @@ export class entvars_t {
   }
 }
 
+/** parm1..parm16. Index 0 is parm1; spawn-parm loops pass 0..15. */
+const PARM_KEYS = [
+  "parm1",
+  "parm2",
+  "parm3",
+  "parm4",
+  "parm5",
+  "parm6",
+  "parm7",
+  "parm8",
+  "parm9",
+  "parm10",
+  "parm11",
+  "parm12",
+  "parm13",
+  "parm14",
+  "parm15",
+  "parm16",
+] as const;
+
+/** The spawn-parm field for a 0-based index. */
+export function PR_ParmKey(index: number): (typeof PARM_KEYS)[number] {
+  return PARM_KEYS[index];
+}
+
 // The QuakeC field layout is the engine's ABI
 // (docs/archive/architecture-phases-2026-12.md "Phase 4, decided 2026-12-01"),
 // not the game's: progs.ts builds these through pr_profile until this file
