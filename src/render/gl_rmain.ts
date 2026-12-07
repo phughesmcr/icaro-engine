@@ -1649,8 +1649,6 @@ export function R_RenderScene(): void {
 
   R_DrawWorld(); // adds static entities to the list
 
-  S_ExtraUpdate(); // don't let sound get messed up if going slow
-
   R_DrawEntitiesOnList();
 
   // Remove entity meshes that were in the scene last frame but not this frame
@@ -2003,10 +2001,6 @@ function R_DrawWorld() {
 
 function R_DrawWaterSurfaces() {
   R_DrawWaterSurfaces_rsurf();
-}
-
-function S_ExtraUpdate() {
-  // Sound system updates independently via S_Update() in the frame loop
 }
 
 function R_RenderDlights() {

@@ -169,9 +169,6 @@ for (let i = 0; i < MAX_CHANNELS; i++) {
   channels[i] = new channel_t();
 }
 
-export const fakedma = false;
-export const fakedma_updates = 0;
-
 export const listener_origin = new Float32Array(3);
 export const listener_forward = new Float32Array(3);
 export const listener_right = new Float32Array(3);

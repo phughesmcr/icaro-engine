@@ -30,7 +30,6 @@ export interface QSocket {
   canSend: boolean;
   sendNext: boolean;
   driver: number;
-  landriver: number;
   socket: number;
   /** the driver's own connection state (C: void *driverdata) */
   driverdata: unknown;
