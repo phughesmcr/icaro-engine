@@ -2,16 +2,16 @@
 // Origin: WinQuake/console.c; WinQuake/console.h; QuakeSpasm Quake/console.c; Ironwail Quake/console.c
 // developer console
 
-import { URL_SAFE } from "../platform/trust.ts";
+import { URL_SAFE } from "../../platform/trust.ts";
 import {
   INPUT_RegisterPort,
   key_console,
   key_game,
   key_message,
-} from "../platform/input_port.ts";
-import { HOSTHIDDEN_RegisterPort } from "../platform/host_hidden_port.ts";
-import { Storage_SetSetting } from "../platform/storage_port.ts";
-import { STORAGE_RegisterPort } from "../platform/userdata_port.ts";
+} from "../../platform/input_port.ts";
+import { HOSTHIDDEN_RegisterPort } from "../../platform/host_hidden_port.ts";
+import { Storage_SetSetting } from "../../platform/storage_port.ts";
+import { STORAGE_RegisterPort } from "../../platform/userdata_port.ts";
 
 import {
   Cmd_AddCommand,
@@ -26,12 +26,12 @@ import {
   Key_LineString,
   keybindings,
   MAXCMDLINE,
-} from "./key_tables.ts";
-import { COM_ListFiles } from "./pak.ts";
-import { ca_connected, SIGNONS } from "./client_host.ts";
+} from "../key_tables.ts";
+import { COM_ListFiles } from "../pak.ts";
+import { ca_connected, SIGNONS } from "../client_host.ts";
 import { con_state, type con_state_t } from "./con_state.ts";
-import { key_state } from "./key_state.ts";
-import { game_client_state } from "./game_client.ts";
+import { key_state } from "../key_state.ts";
+import { game_client_state } from "../game_client.ts";
 import { cvar_state } from "./cvar_state.ts";
 import { cmd_state } from "./cmd_state.ts";
 

@@ -3,7 +3,7 @@
 
 import { URL_SAFE } from "../../platform/trust.ts";
 import { PITCH } from "../engine_defs.ts";
-import { Cvar_RegisterVariable, cvar_t } from "../cvar.ts";
+import { Cvar_RegisterVariable, cvar_t } from "../console/cvar.ts";
 import {
   AngleVectors,
   DotProduct,

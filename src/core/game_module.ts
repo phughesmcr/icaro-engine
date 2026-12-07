@@ -12,7 +12,7 @@
 // server, which imports the GameModule, loads no client module.
 
 import type { AgentGame } from "./agent_game.ts";
-import type { cvar_t } from "./cvar.ts";
+import type { cvar_t } from "./console/cvar.ts";
 import type { qpic_t } from "./client/gl_draw.ts";
 import type {
   NET_CanHostInBrowser,

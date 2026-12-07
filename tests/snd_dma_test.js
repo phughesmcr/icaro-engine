@@ -2,7 +2,7 @@
 import { assert, assertEqual } from "./support/assert.js";
 
 const snd_dma = await import("../src/core/client/snd_dma.ts");
-const cmd = await import("../src/core/cmd.ts");
+const cmd = await import("../src/core/console/cmd.ts");
 const sound = await import("../src/core/client/sound.ts");
 const { NUM_AMBIENTS } = await import("../src/core/bspfile.ts");
 const pak = await import("../src/core/pak.ts");

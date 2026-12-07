@@ -2,14 +2,14 @@ import { assertEqual } from "./support/assert.js";
 import { key_state } from "../src/core/key_state.ts"; // Tests for the sound, console, menu and status-bar fixes
 // (port review SP-7, MP-3, C-8 .. C-14, C-20 .. C-22).
 
-const cmd = await import("../src/core/cmd.ts");
-const cvar = await import("../src/core/cvar.ts");
+const cmd = await import("../src/core/console/cmd.ts");
+const cvar = await import("../src/core/console/cvar.ts");
 const keys = await import("../src/core/keys.ts");
 import { sound_state } from "../src/core/client/sound_state.ts";
 const sound = await import("../src/core/client/sound.ts");
 const { NUM_AMBIENTS } = await import("../src/core/bspfile.ts");
 const snd_dma = await import("../src/core/client/snd_dma.ts");
-const console_ = await import("../src/core/console.ts");
+const console_ = await import("../src/core/console/console.ts");
 const sbar = await import("../src/games/quake/sbar.ts");
 const gl_screen = await import("../src/core/client/gl_screen.ts");
 import { menu_state } from "../src/games/shared/menu_state.ts";

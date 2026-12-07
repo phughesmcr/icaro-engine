@@ -6,8 +6,8 @@
 // Nothing here writes engine state, and nothing the game or the room server
 // loads may import src/app/dev/.
 
-import { Cvar_FindVar, type cvar_t } from "../../core/cvar.ts";
-import { cvar_state } from "../../core/cvar_state.ts";
+import { Cvar_FindVar, type cvar_t } from "../../core/console/cvar.ts";
+import { cvar_state } from "../../core/console/cvar_state.ts";
 import { CLIENT_OK, SERVER_OK, URL_SAFE } from "../../platform/trust.ts";
 
 export interface dev_cvar_t {

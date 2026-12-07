@@ -8,7 +8,7 @@
 
 import { cl } from "../../core/client/client.ts";
 import { CL_HasCSQCHud } from "../../core/client/cl_csqc.ts";
-import { Cvar_RegisterVariable } from "../../core/cvar.ts";
+import { Cvar_RegisterVariable } from "../../core/console/cvar.ts";
 import {
   Draw_GetCanvasScale,
   Draw_GetVirtualHeight,

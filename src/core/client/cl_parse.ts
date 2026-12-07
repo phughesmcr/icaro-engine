@@ -54,9 +54,9 @@ import {
 import { Sys_FloatTime } from "../../platform/sys.ts";
 import { COM_EnsureFile, COM_FindFile } from "../pak.ts";
 import { URLCfg_MapPathIsSafe } from "../../platform/sys.ts";
-import { Cbuf_AddServerText, Cbuf_AddText } from "../cmd.ts";
-import { Cmd_ExecuteString } from "../cmd.ts";
-import { src_command } from "../cmd.ts";
+import { Cbuf_AddServerText, Cbuf_AddText } from "../console/cmd.ts";
+import { Cmd_ExecuteString } from "../console/cmd.ts";
+import { src_command } from "../console/cmd.ts";
 import {
   B_ALPHA,
   B_LARGEFRAME,

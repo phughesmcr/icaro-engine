@@ -20,8 +20,8 @@ import {
   Draw_SetCanvasScale,
 } from "../../core/client/gl_draw.ts";
 import { scr_viewsize } from "../../core/client/gl_screen.ts";
-import { Cmd_AddCommand } from "../../core/cmd.ts";
-import { Cvar_RegisterVariable } from "../../core/cvar.ts";
+import { Cmd_AddCommand } from "../../core/console/cmd.ts";
+import { Cvar_RegisterVariable } from "../../core/console/cvar.ts";
 import { MAX_SCOREBOARD, STAT_HEALTH } from "../../core/engine_defs.ts";
 import type { ClientPic } from "../../core/game_module.ts";
 import { key_state } from "../../core/key_state.ts";

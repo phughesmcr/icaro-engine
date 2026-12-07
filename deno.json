@@ -231,7 +231,7 @@
     },
     "check": {
       "description": "Type-check the engine, servers, desktop shell, tools and typed tests.",
-      "command": "deno check --quiet src/app/main.ts src/app/headless_host.ts src/platform/*.ts src/platform/browser/*.ts src/platform/desktop/*.ts src/core/*.ts src/core/model/*.ts src/core/net/*.ts src/core/progs/*.ts src/core/client/*.ts src/core/server/*.ts src/render/*.ts src/games/shared/*.ts src/games/icaro/*.ts src/games/quake/*.ts src/core/agent/*.ts src/app/dev/*.ts tools/dev/*.ts tools/netplay/*.ts server/*.ts gamedata/*.ts lobby/*.ts desktop/main.js web/build/build.js base/gen/main.js base/gen/qc_main.js base/gen/render.js base/gen/texture_wad.js gamedata/fetch_data.js tools/layer_graph.js tools/worktree_setup.js tests/net_channel_test.ts server/tests/quic_listen_test.ts tests/desktop_adapter_test.ts"
+      "command": "deno check --quiet src/app/main.ts src/app/headless_host.ts src/platform/*.ts src/platform/browser/*.ts src/platform/desktop/*.ts src/core/*.ts src/core/console/*.ts src/core/model/*.ts src/core/net/*.ts src/core/progs/*.ts src/core/client/*.ts src/core/server/*.ts src/render/*.ts src/games/shared/*.ts src/games/icaro/*.ts src/games/quake/*.ts src/core/agent/*.ts src/app/dev/*.ts tools/dev/*.ts tools/netplay/*.ts server/*.ts gamedata/*.ts lobby/*.ts desktop/main.js web/build/build.js base/gen/main.js base/gen/qc_main.js base/gen/render.js base/gen/texture_wad.js gamedata/fetch_data.js tools/layer_graph.js tools/worktree_setup.js tests/net_channel_test.ts server/tests/quic_listen_test.ts tests/desktop_adapter_test.ts"
     },
     "fmt-check": {
       "description": "Check formatting. Zero diffs.",

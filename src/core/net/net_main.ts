@@ -18,8 +18,13 @@ import {
 } from "../common.ts";
 import { NET_RegisterPort } from "../../platform/net_framing.ts";
 import { NetChannel_IsNewerSequence } from "../../platform/net_channel.ts";
-import { Cbuf_AddText, Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "../cmd.ts";
-import { Cvar_RegisterVariable, Cvar_Set, cvar_t } from "../cvar.ts";
+import {
+  Cbuf_AddText,
+  Cmd_AddCommand,
+  Cmd_Argc,
+  Cmd_Argv,
+} from "../console/cmd.ts";
+import { Cvar_RegisterVariable, Cvar_Set, cvar_t } from "../console/cvar.ts";
 import {
   hostcache,
   hostname,

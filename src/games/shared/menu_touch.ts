@@ -1,7 +1,7 @@
 // Origin: Icaro
 // The Options > Touch Controls menu (web-only)
 
-import { Cbuf_AddText } from "../../core/cmd.ts";
+import { Cbuf_AddText } from "../../core/console/cmd.ts";
 import {
   K_DOWNARROW,
   K_ENTER,
@@ -12,7 +12,7 @@ import {
   key_menu,
 } from "../../core/keys.ts";
 import { m_pitch } from "../../core/client/cl_main.ts";
-import { Cvar_SetValue, Cvar_VariableValue } from "../../core/cvar.ts";
+import { Cvar_SetValue, Cvar_VariableValue } from "../../core/console/cvar.ts";
 import { host_timing } from "../../core/host_state.ts";
 import { qc_services } from "./qc_services.ts";
 import {

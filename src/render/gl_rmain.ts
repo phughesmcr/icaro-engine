@@ -49,7 +49,7 @@ import {
   vright,
   vup,
 } from "../core/render.ts";
-import { Cvar_RegisterVariable, Cvar_SetValue } from "../core/cvar.ts";
+import { Cvar_RegisterVariable, Cvar_SetValue } from "../core/console/cvar.ts";
 import {
   AngleVectors,
   DotProduct,

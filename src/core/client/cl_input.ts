@@ -11,8 +11,8 @@ import {
   MSG_WriteShort,
   Q_atoi,
 } from "../common.ts";
-import { Cmd_AddCommand, Cmd_Argv } from "../cmd.ts";
-import { Cvar_RegisterVariable, cvar_t } from "../cvar.ts";
+import { Cmd_AddCommand, Cmd_Argv } from "../console/cmd.ts";
+import { Cvar_RegisterVariable, cvar_t } from "../console/cvar.ts";
 import { clc_delta, clc_move, PE_UPDATE_BACKUP } from "../protocol_defs.ts";
 import {
   ca_connected,

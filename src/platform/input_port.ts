@@ -8,7 +8,7 @@
 import { Sys_Printf } from "./sys.ts";
 import type { CvarDesc } from "./vid_state.ts";
 import type { usercmd_t } from "../core/client/client.ts";
-import type { cvar_t } from "../core/cvar.ts";
+import type { cvar_t } from "../core/console/cvar.ts";
 import type { model_t } from "../core/model/mod_types.ts";
 
 export interface CvarValueRef {

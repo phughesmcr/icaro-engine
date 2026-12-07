@@ -63,9 +63,9 @@ import {
 import { host_timing } from "../src/core/host_state.ts";
 import { key_state } from "../src/core/key_state.ts";
 import { key_console, key_game } from "../src/platform/input_port.ts";
-import { Cmd_ExecuteString, src_command } from "../src/core/cmd.ts";
+import { Cmd_ExecuteString, src_command } from "../src/core/console/cmd.ts";
 import { Con_SetPrintFunctions } from "../src/core/common.ts";
-import { _sprintf } from "../src/core/console.ts";
+import { _sprintf } from "../src/core/console/console.ts";
 import { NET_DiagIncoming } from "../src/core/net/net_diag.ts";
 import { CL_SendCmd } from "../src/core/client/cl_main.ts";
 import { TC_BindClientHost } from "./support/client_host_bind.js";

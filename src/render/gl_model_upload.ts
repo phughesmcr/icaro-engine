@@ -13,7 +13,7 @@ import {
   TexMgr_AlphaEdgeFix,
 } from "../core/model/model.ts";
 import { d_8to24table, vid, vid_state } from "../platform/vid_state.ts";
-import { Cvar_RegisterVariable, Cvar_SetValue } from "../core/cvar.ts";
+import { Cvar_RegisterVariable, Cvar_SetValue } from "../core/console/cvar.ts";
 import {
   GL_SubdivideSurface as GL_SubdivideSurface_warp,
   GL_Warp_SetLoadmodel,

@@ -21,7 +21,7 @@ import type { model_t } from "../model/mod_types.ts";
 import type { qsocket_t } from "../net/net.ts";
 import "./progdefs.ts"; // the QuakeC field layout (pr_profile)
 import { server_context } from "../server_context.ts";
-import { cvar_t } from "../cvar.ts";
+import { cvar_t } from "../console/cvar.ts";
 import { SERVER_OK } from "../../platform/trust.ts";
 import { INPUT_RegisterPort } from "../../platform/input_port.ts";
 import { HOSTHIDDEN_RegisterPort } from "../../platform/host_hidden_port.ts";

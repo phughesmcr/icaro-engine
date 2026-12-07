@@ -5,7 +5,7 @@
 
 import { assertEqual } from "./support/assert.js";
 import * as common from "../src/core/common.ts";
-import { Cvar_Set, Cvar_VariableString } from "../src/core/cvar.ts";
+import { Cvar_Set, Cvar_VariableString } from "../src/core/console/cvar.ts";
 import { COM_AddPack } from "../src/core/pak.ts";
 import { PR_InitBuiltins } from "../src/core/server/pr_cmds.ts";
 import { OFS_PARM0 } from "../src/core/progs/pr_comp.ts";

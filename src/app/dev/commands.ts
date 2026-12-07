@@ -11,8 +11,8 @@
 // trust flags: neither a remote server nor a remote client can run one
 // (cmd.ts Cmd_ExecuteString).
 
-import { Cmd_FindCommand, Cmd_ServerMayRun } from "../../core/cmd.ts";
-import { cmd_state } from "../../core/cmd_state.ts";
+import { Cmd_FindCommand, Cmd_ServerMayRun } from "../../core/console/cmd.ts";
+import { cmd_state } from "../../core/console/cmd_state.ts";
 import { Dev_Matches, Dev_TrustNames } from "./cvars.ts";
 
 export interface dev_command_t {

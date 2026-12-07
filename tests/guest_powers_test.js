@@ -14,8 +14,8 @@ import { qcvm } from "../src/core/progs/progs_state.ts";
 await import("../src/render/gl_rsurf.ts");
 const common = await import("../src/core/common.ts");
 await import("../src/core/pak.ts");
-const cmd = await import("../src/core/cmd.ts");
-const cvar = await import("../src/core/cvar.ts");
+const cmd = await import("../src/core/console/cmd.ts");
+const cvar = await import("../src/core/console/cvar.ts");
 const zone = await import("../src/core/zone.ts");
 await import("../src/core/host.ts");
 const host_cmd = await import("../src/core/host_cmd.ts");
@@ -32,7 +32,7 @@ const net = await import("../src/core/net/net.ts");
 const { net_state } = await import("../src/core/net/net_state.ts");
 const net_main = await import("../src/core/net/net_main.ts");
 const net_loop = await import("../src/core/net/net_loop.ts");
-const consolejs = await import("../src/core/console.ts");
+const consolejs = await import("../src/core/console/console.ts");
 
 const printed = [];
 common.Con_SetPrintFunctions(

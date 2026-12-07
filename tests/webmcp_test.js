@@ -17,8 +17,8 @@ import {
   Cvar_FindVar,
   Cvar_RegisterVariable,
   Cvar_SetTransient,
-} from "../src/core/cvar.ts";
-import { Cmd_ServerMayRun } from "../src/core/cmd.ts";
+} from "../src/core/console/cvar.ts";
+import { Cmd_ServerMayRun } from "../src/core/console/cmd.ts";
 
 Deno.test("WebMCP_Init gracefully no-ops when document.modelContext is unavailable", () => {
   const api = { observe: () => ({}) };

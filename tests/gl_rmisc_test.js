@@ -22,8 +22,10 @@ const { TR_BindClient, cl_world } = await import("./support/render_bind.js");
 TR_BindClient();
 const glquake = await import("../src/render/glquake.ts");
 const { d_8to24table } = await import("../src/platform/vid_state.ts");
-const { Cmd_ExecuteString, src_command } = await import("../src/core/cmd.ts");
-const { Cvar_FindVar, Cvar_Set } = await import("../src/core/cvar.ts");
+const { Cmd_ExecuteString, src_command } = await import(
+  "../src/core/console/cmd.ts"
+);
+const { Cvar_FindVar, Cvar_Set } = await import("../src/core/console/cvar.ts");
 const { r_refdef } = await import("../src/core/render.ts");
 
 function captureRendererState() {

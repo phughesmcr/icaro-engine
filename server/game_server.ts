@@ -20,7 +20,7 @@ import {
   COM_SetContent,
   LOC_Init,
 } from "../src/core/common.ts";
-import { Cbuf_Execute, Cbuf_Init, Cmd_Init } from "../src/core/cmd.ts";
+import { Cbuf_Execute, Cbuf_Init, Cmd_Init } from "../src/core/console/cmd.ts";
 import { Host_InitCommands } from "../src/core/host_cmd.ts";
 import {
   campaign,
@@ -37,7 +37,7 @@ import {
   Cvar_FindVar,
   Cvar_RegisterVariable,
   Cvar_SetValue,
-} from "../src/core/cvar.ts";
+} from "../src/core/console/cvar.ts";
 import { chooseGame, gameContent, games } from "../src/app/games.ts";
 import { server_context } from "../src/core/server_context.ts";
 import { Memory_Init } from "../src/core/zone.ts";

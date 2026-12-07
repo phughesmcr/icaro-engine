@@ -749,7 +749,7 @@ function fuzzClient() {
       "../src/app/headless_host.ts"
     );
     const { contentGame } = await import("../src/app/client_games.ts");
-    const { Cbuf_AddText } = await import("../src/core/cmd.ts");
+    const { Cbuf_AddText } = await import("../src/core/console/cmd.ts");
     const quiet = (await import("./support/fuzz.js")).FZ_Quiet();
     const captured = [];
     await TD_WithBasePak((pak) => headless_init(contentGame, { pak }));

@@ -4,7 +4,7 @@
 import { assertEqual } from "./support/assert.js";
 import { sound_state } from "../src/core/client/sound_state.ts";
 
-const cmd = await import("../src/core/cmd.ts");
+const cmd = await import("../src/core/console/cmd.ts");
 const cd_audio = await import("../src/platform/browser/cd_audio.ts");
 const snd_dma = await import("../src/core/client/snd_dma.ts");
 const pak = await import("../src/core/pak.ts");

@@ -22,7 +22,7 @@ const { Mod_FindName } = await import(
 const { sv } = await import("../src/core/server/server.ts");
 const { cls, cl, cl_entities } = await import("../src/core/client/client.ts");
 const { TC_BindClientHost } = await import("./support/client_host_bind.js");
-const cmd = await import("../src/core/cmd.ts");
+const cmd = await import("../src/core/console/cmd.ts");
 const { HOST_NETINTERVAL } = await import("../src/core/host.ts");
 const {
   CL_GetEntityFrame,
@@ -32,7 +32,7 @@ const {
   CL_SetValidSequence,
 } = await import("../src/core/client/cl_pred.ts");
 const { Cvar_FindVar, Cvar_RegisterVariable } = await import(
-  "../src/core/cvar.ts"
+  "../src/core/console/cvar.ts"
 );
 const { PS_NOLERP, PS_BOX } = await import("../src/games/shared/protocol.ts");
 const view = await import("../src/core/client/view.ts");
@@ -293,7 +293,7 @@ Deno.test("CL_LinkPlayers fills in the view entity without drawing it", async ()
   const { CL_SetPlayerInfo, CL_SetServerState, CL_PredictMove, cl_simorg } =
     await import("../src/core/client/cl_pred.ts");
   const { Cvar_RegisterVariable, Cvar_Set, Cvar_FindVar } = await import(
-    "../src/core/cvar.ts"
+    "../src/core/console/cvar.ts"
   );
   if (Cvar_FindVar("chase_active") === null) {
     Cvar_RegisterVariable({ name: "chase_active", string: "0", value: 0 });

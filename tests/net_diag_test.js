@@ -9,9 +9,9 @@ const net = await import("../src/core/net/net.ts");
 const netMain = await import("../src/core/net/net_main.ts");
 const diag = await import("../src/core/net/net_diag.ts");
 const common = await import("../src/core/common.ts");
-const consolejs = await import("../src/core/console.ts");
-const cmd = await import("../src/core/cmd.ts");
-const cvar = await import("../src/core/cvar.ts");
+const consolejs = await import("../src/core/console/console.ts");
+const cmd = await import("../src/core/console/cmd.ts");
+const cvar = await import("../src/core/console/cvar.ts");
 
 /** What the fake transport has waiting: { reliable, sequence, ack } */
 const inbox = [];

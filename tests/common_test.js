@@ -7,7 +7,7 @@ import { parse_state } from "../src/core/parse_state.ts";
 await import("../src/render/gl_rsurf.ts");
 const common = await import("../src/core/common.ts");
 await import("../src/core/pak.ts");
-const cmd = await import("../src/core/cmd.ts");
+const cmd = await import("../src/core/console/cmd.ts");
 const zone = await import("../src/core/zone.ts");
 const host_cmd = await import("../src/core/host_cmd.ts");
 const { quakeGame } = await import("../src/games/quake/game.ts");
@@ -24,7 +24,7 @@ TC_BindClientHost({
   CL_NextDemo: cl_main.CL_NextDemo,
   CL_StopPlayback: demo.CL_StopPlayback,
 });
-const consolejs = await import("../src/core/console.ts");
+const consolejs = await import("../src/core/console/console.ts");
 
 const printed = [];
 

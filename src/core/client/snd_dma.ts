@@ -5,9 +5,18 @@
 // S_UnderwaterIntensityForContents and snd_mix.c S_SetUnderwaterIntensity.
 
 import { URL_SAFE } from "../../platform/trust.ts";
-import { Cvar_FindVar, Cvar_RegisterVariable, Cvar_SetValue } from "../cvar.ts";
-import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv, Cmd_Exists } from "../cmd.ts";
-import { Con_DPrintf, Con_Printf } from "../console.ts";
+import {
+  Cvar_FindVar,
+  Cvar_RegisterVariable,
+  Cvar_SetValue,
+} from "../console/cvar.ts";
+import {
+  Cmd_AddCommand,
+  Cmd_Argc,
+  Cmd_Argv,
+  Cmd_Exists,
+} from "../console/cmd.ts";
+import { Con_DPrintf, Con_Printf } from "../console/console.ts";
 import { COM_CheckParm, Q_atof } from "../common.ts";
 import { COM_GetLooseFileBasePaths } from "../pak.ts";
 import { UMX_FindMusic } from "./snd_umx.ts";

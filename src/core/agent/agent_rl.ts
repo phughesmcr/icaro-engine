@@ -22,7 +22,7 @@ import {
   STAT_TOTALSECRETS,
   YAW,
 } from "../engine_defs.ts";
-import { Cmd_ExecuteString, src_command } from "../cmd.ts";
+import { Cmd_ExecuteString, src_command } from "../console/cmd.ts";
 import { FL_MONSTER, sv } from "../server/server.ts";
 import { PR_GetString } from "../progs/progs.ts";
 import { CL_ClampPitch } from "../client/cl_input.ts";

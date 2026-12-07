@@ -15,7 +15,7 @@ import {
   Cvar_RegisterVariable,
   Cvar_SetValue,
   type cvar_t,
-} from "../../core/cvar.ts";
+} from "../../core/console/cvar.ts";
 import type { RoomOptions } from "../../core/game_module.ts";
 import {
   coop,

@@ -24,7 +24,7 @@ import {
   Cmd_AddCommand,
   Cmd_ExecuteString,
   src_command,
-} from "../src/core/cmd.ts";
+} from "../src/core/console/cmd.ts";
 import {
   clc_move,
   clc_nop,
@@ -498,7 +498,7 @@ Deno.test("fuzzed client messages never throw, and a bad client is dropped", asy
   const net = await import("../src/core/net/net.ts");
   const common = await import("../src/core/common.ts");
   const protocol = await import("../src/games/shared/protocol.ts");
-  const { Cmd_ClientNames } = await import("../src/core/cmd.ts");
+  const { Cmd_ClientNames } = await import("../src/core/console/cmd.ts");
   const { sv, svs } = await import("../src/core/server/server.ts");
   const { SV_ConnectClient } = await import("../src/core/server/sv_main.ts");
   const { SV_RunClients } = await import("../src/core/server/sv_user.ts");

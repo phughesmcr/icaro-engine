@@ -35,9 +35,9 @@ import {
   Cvar_RestoreServerChanges,
   cvar_t,
   Cvar_VariableValue,
-} from "../cvar.ts";
-import { Cmd_AddCommand } from "../cmd.ts";
-import { Cbuf_InsertText } from "../cmd.ts";
+} from "../console/cvar.ts";
+import { Cmd_AddCommand } from "../console/cmd.ts";
+import { Cbuf_InsertText } from "../console/cmd.ts";
 import {
   clc_disconnect,
   clc_stringcmd,

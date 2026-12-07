@@ -7,9 +7,11 @@ await import("../src/render/gl_rsurf.ts");
 const { gl_flashblend } = await import("../src/render/glquake.ts");
 const { R_CountRenderedDlights } = await import("../src/render/gl_rmain.ts");
 const { Cvar_RegisterVariable, Cvar_Reset, Cvar_WriteVariables } = await import(
-  "../src/core/cvar.ts"
+  "../src/core/console/cvar.ts"
 );
-const { Cmd_ExecuteString, src_command } = await import("../src/core/cmd.ts");
+const { Cmd_ExecuteString, src_command } = await import(
+  "../src/core/console/cmd.ts"
+);
 
 Deno.test("gl_flashblend defaults to 0, is archived and keeps a saved 1", () => {
   assertEqual(gl_flashblend.string, "0", "default string");

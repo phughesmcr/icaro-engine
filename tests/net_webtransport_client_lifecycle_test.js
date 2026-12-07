@@ -135,7 +135,7 @@ Deno.test("client and server complete the handshake and exchange messages", asyn
 
 Deno.test("an accepted connection clears the Join menu error return", async () => {
   // Set m_return_onerror the way the player does: Join on a room list.
-  const cmd = await import("../src/core/cmd.ts");
+  const cmd = await import("../src/core/console/cmd.ts");
   const menu = await import("../src/games/quake/menu.ts");
   const sys = await import("../src/platform/sys.ts");
   const { TC_BindClient } = await import("./support/client_bind.js");

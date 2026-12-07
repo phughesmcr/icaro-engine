@@ -19,13 +19,13 @@ import {
   SZ_Clear,
   SZ_Write,
 } from "../common.ts";
-import { Cmd_ExecuteString, src_command } from "../cmd.ts";
+import { Cmd_ExecuteString, src_command } from "../console/cmd.ts";
 import {
   Cvar_RegisterVariable,
   Cvar_Set,
   Cvar_SetValue,
   cvar_t,
-} from "../cvar.ts";
+} from "../console/cvar.ts";
 import {
   DATAGRAM_MTU,
   ENTALPHA_DEFAULT,

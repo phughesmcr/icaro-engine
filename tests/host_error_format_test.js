@@ -14,7 +14,7 @@ const { Host_EndGame, Host_Error, Host_Frame, host_maxfps } = await import(
 );
 const { HostEndGame, HostError } = await import("../src/core/host_error.ts");
 const { Cbuf_AddText, Cbuf_Init, Cmd_AddCommand, Cmd_RemoveCommand } =
-  await import("../src/core/cmd.ts");
+  await import("../src/core/console/cmd.ts");
 const { Sys_Error, Sys_IsFatalError } = await import("../src/platform/sys.ts");
 await import("../src/platform/browser/sys_browser.ts");
 const { cls } = await import("../src/core/client/client.ts");

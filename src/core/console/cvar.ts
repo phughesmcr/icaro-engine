@@ -1,17 +1,17 @@
 // Origin: WinQuake/cvar.c; QuakeSpasm Quake/cvar.c; Ironwail Quake/cvar.c; Quakespasm-Spiked Quake/cvar.c
 // dynamic variable tracking
 
-import { INPUT_RegisterPort } from "../platform/input_port.ts";
-import type { CvarDesc } from "../platform/vid_state.ts";
+import { INPUT_RegisterPort } from "../../platform/input_port.ts";
+import type { CvarDesc } from "../../platform/vid_state.ts";
 import {
   Storage_GetSetting,
   Storage_HasSettings,
   Storage_SetSetting,
-} from "../platform/storage_port.ts";
+} from "../../platform/storage_port.ts";
 import {
   storage_port,
   STORAGE_RegisterPort,
-} from "../platform/userdata_port.ts";
+} from "../../platform/userdata_port.ts";
 
 // cvar_t variables are used to hold scalar or string variables that can be
 // changed or displayed at the console or prog code as well as accessed directly
@@ -27,9 +27,9 @@ import {
 // commands are executed:
 // Cvar_RegisterVariable(host_framerate);
 
-import { Q_atof } from "./sz.ts";
-import { SERVER_OK, URL_SAFE } from "../platform/trust.ts";
-import { Con_DPrintf, Con_Printf } from "./com_args.ts";
+import { Q_atof } from "../sz.ts";
+import { SERVER_OK, URL_SAFE } from "../../platform/trust.ts";
+import { Con_DPrintf, Con_Printf } from "../com_args.ts";
 import {
   Cmd_Argc,
   Cmd_Argv,

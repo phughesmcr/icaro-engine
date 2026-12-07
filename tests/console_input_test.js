@@ -1,15 +1,15 @@
 // Console input, scrolling and the console scale.
 import { assertEqual } from "./support/assert.js";
 import { key_state } from "../src/core/key_state.ts";
-import { con_state } from "../src/core/con_state.ts";
+import { con_state } from "../src/core/console/con_state.ts";
 import { game_client_state } from "../src/core/game_client.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
-const cmd = await import("../src/core/cmd.ts");
-const cvar = await import("../src/core/cvar.ts");
+const cmd = await import("../src/core/console/cmd.ts");
+const cvar = await import("../src/core/console/cvar.ts");
 const keys = await import("../src/core/keys.ts");
-const con = await import("../src/core/console.ts");
+const con = await import("../src/core/console/console.ts");
 const { COM_AddPack } = await import("../src/core/pak.ts");
 globalThis.window = { devicePixelRatio: 1 };
 const scr = await import("../src/core/client/gl_screen.ts");

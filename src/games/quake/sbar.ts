@@ -4,7 +4,7 @@
 // The modern HUD (hudstyle 1 and 2, Ironwail) is sbar2.ts; what the two bars
 // share is sbar_common.ts.
 
-import { Cmd_AddCommand } from "../../core/cmd.ts";
+import { Cmd_AddCommand } from "../../core/console/cmd.ts";
 import { skill, teamplay } from "../../core/host.ts";
 import {
   Draw_GetCanvasScale,

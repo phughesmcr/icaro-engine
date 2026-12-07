@@ -15,12 +15,12 @@ import {
   SV_PushRotate,
 } from "../src/core/server/sv_phys.ts";
 import { host_timing } from "../src/core/host_state.ts";
-import { Cmd_ExecuteString, src_command } from "../src/core/cmd.ts";
+import { Cmd_ExecuteString, src_command } from "../src/core/console/cmd.ts";
 import {
   Cvar_FindVar,
   Cvar_RegisterVariable,
   Cvar_Set,
-} from "../src/core/cvar.ts";
+} from "../src/core/console/cvar.ts";
 import { OFS_RETURN, OP_CALL0, OP_DONE } from "../src/core/progs/pr_comp.ts";
 import { PR_AllocEdicts } from "../src/core/progs/pr_edict.ts";
 import {

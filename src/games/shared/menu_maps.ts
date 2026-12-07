@@ -1,9 +1,9 @@
 // Origin: Ironwail Quake/menu.c
 // Ironwail Quake/menu.c (3fa96fe): the Levels and Mods menus
 
-import { Cbuf_AddText } from "../../core/cmd.ts";
-import { Cmd_Argc, Cmd_Argv } from "../../core/cmd.ts";
-import { Con_Printf } from "../../core/console.ts";
+import { Cbuf_AddText } from "../../core/console/cmd.ts";
+import { Cmd_Argc, Cmd_Argv } from "../../core/console/cmd.ts";
+import { Con_Printf } from "../../core/console/console.ts";
 import {
   K_ENTER,
   K_ESCAPE,

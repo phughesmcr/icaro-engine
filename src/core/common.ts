@@ -3,7 +3,7 @@
 // Facade re-exporting sz.js, msg.js, com_args.js, and loc.js (step 12).
 
 import { Sys_Error } from "../platform/sys.ts";
-import { Cvar_RegisterVariable, Cvar_Set, cvar_t } from "./cvar.ts";
+import { Cvar_RegisterVariable, Cvar_Set, cvar_t } from "./console/cvar.ts";
 import { COM_BaseIsOwnData, COM_LoadFile } from "./pak.ts";
 import { Con_Printf } from "./com_args.ts";
 import { com_args_state } from "./com_args_state.ts";

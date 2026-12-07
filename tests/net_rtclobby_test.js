@@ -17,7 +17,7 @@ const net = await import("../src/core/net/net.ts");
 const { net_state } = await import("../src/core/net/net_state.ts");
 const { sv, svs } = await import("../src/core/server/server.ts");
 const { cvar_t, Cvar_FindVar, Cvar_RegisterVariable, Cvar_Set } = await import(
-  "../src/core/cvar.ts"
+  "../src/core/console/cvar.ts"
 );
 const {
   RTCLobby_Init,

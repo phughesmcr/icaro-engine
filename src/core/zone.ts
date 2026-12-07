@@ -5,7 +5,7 @@
 // Memory_Init still prints its line, and flush is still a command, because
 // players and configs use it. It does nothing.
 
-import { Cmd_AddCommand } from "./cmd.ts";
+import { Cmd_AddCommand } from "./console/cmd.ts";
 import { Con_Printf } from "./com_args.ts";
 
 export function Memory_Init(): void {

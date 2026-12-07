@@ -32,13 +32,13 @@ import {
   Cvar_Set,
   Cvar_SetTransient,
   Cvar_WriteVariables,
-} from "../src/core/cvar.ts";
+} from "../src/core/console/cvar.ts";
 import {
   Cbuf_AddServerText,
   Cbuf_AddText,
   Cbuf_Execute,
   Cbuf_IsEmpty,
-} from "../src/core/cmd.ts";
+} from "../src/core/console/cmd.ts";
 import { Host_SetConfigDoneCallback } from "../src/core/host.ts";
 import { Products_Set } from "../src/platform/products_port.ts";
 import { quakeProducts } from "../src/games/quake/products.ts";

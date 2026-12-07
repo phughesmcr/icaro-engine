@@ -32,7 +32,7 @@ const { CSHIFT_DAMAGE, NUM_CSHIFTS } = await import(
   "../src/core/client/client.ts"
 );
 const { Cvar_SetValue, Cvar_RegisterVariable } = await import(
-  "../src/core/cvar.ts"
+  "../src/core/console/cvar.ts"
 );
 const { CL_ParseClientdata } = await import("../src/core/client/cl_parse.ts");
 const net = await import("../src/core/net/net.ts");
@@ -45,7 +45,7 @@ const { sv } = await import("../src/core/server/server.ts");
 
 const { r_refdef } = await import("../src/core/render.ts");
 
-const { Cvar_FindVar, Cvar_Set } = await import("../src/core/cvar.ts");
+const { Cvar_FindVar, Cvar_Set } = await import("../src/core/console/cvar.ts");
 
 const { CONTENTS_EMPTY, CONTENTS_SOLID } = await import(
   "../src/core/bspfile.ts"

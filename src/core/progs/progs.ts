@@ -6,7 +6,7 @@ import { Sys_Error } from "../../platform/sys.ts";
 import { entity_state_t } from "../engine_defs.ts";
 import { OFS_RETURN } from "./pr_comp.ts";
 import type { dstatement_t } from "./pr_comp.ts";
-import type { cvar_t } from "../cvar.ts";
+import type { cvar_t } from "../console/cvar.ts";
 import type { entvars_t, globalvars_t } from "../server/progdefs.ts";
 import { server_context, SV_Server } from "../server_context.ts";
 import { type edict_table_t, qcvm } from "./progs_state.ts";

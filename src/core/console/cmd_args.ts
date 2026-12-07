@@ -5,9 +5,9 @@
 // which re-exports them, so cvar.ts can call them without importing cmd.ts
 // (cmd.ts imports cvar.ts for Cvar_Init, Cvar_Command and the cvar lookups).
 
-import { COM_Parse } from "./sz.ts";
+import { COM_Parse } from "../sz.ts";
 import { cmd_state } from "./cmd_state.ts";
-import { parse_state } from "./parse_state.ts";
+import { parse_state } from "../parse_state.ts";
 
 const MAX_ARGS = 80;
 

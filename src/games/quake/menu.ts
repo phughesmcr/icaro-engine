@@ -4,7 +4,7 @@
 // (src/games/shared/menu_*.ts) take from Quake (quakeMenus). Its levels are in
 // menu_levels.ts.
 
-import { Cmd_AddCommand, Cmd_Exists } from "../../core/cmd.ts";
+import { Cmd_AddCommand, Cmd_Exists } from "../../core/console/cmd.ts";
 import { type ClientPic } from "../../core/game_module.ts";
 import { host_timing } from "../../core/host_state.ts";
 import {

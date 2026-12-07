@@ -12,13 +12,13 @@ import {
   YAW,
 } from "../engine_defs.ts";
 import { MSG_ReadByte, MSG_ReadCoord } from "../common.ts";
-import { Cmd_AddCommand, Cmd_Argv } from "../cmd.ts";
+import { Cmd_AddCommand, Cmd_Argv } from "../console/cmd.ts";
 import {
   Cvar_RegisterVariable,
   Cvar_Set,
   cvar_t,
   Cvar_VariableValue,
-} from "../cvar.ts";
+} from "../console/cvar.ts";
 import {
   anglemod,
   AngleVectors,
@@ -44,7 +44,7 @@ import {
 } from "./client.ts";
 import { cl_forwardspeed, lookspring } from "./cl_shared.ts";
 import { Fog_FillFrame } from "./gl_fog.ts";
-import { con_state } from "../con_state.ts";
+import { con_state } from "../console/con_state.ts";
 import { scr_viewsize } from "./scr_state.ts";
 import { game_client_state } from "../game_client.ts";
 import {

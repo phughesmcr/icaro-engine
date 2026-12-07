@@ -3,13 +3,13 @@
 
 import { Sys_Printf } from "../../platform/sys.ts";
 import { MOVE_NOMONSTERS } from "./world.ts";
-import { cvar_t } from "../cvar.ts";
+import { cvar_t } from "../console/cvar.ts";
 import {
   Cbuf_InsertText,
   Cmd_ClientNames,
   Cmd_ExecuteString,
   src_client,
-} from "../cmd.ts";
+} from "../console/cmd.ts";
 import { key_game } from "../keys.ts";
 import { NET_GetMessage } from "../net/net_main.ts";
 import { server_context } from "../server_context.ts";
@@ -122,7 +122,7 @@ let cmd: client_t["cmd"] = { forwardmove: 0, sidemove: 0, upmove: 0 };
 // key_game is keys.ts's and src_client cmd.ts's; re-exported here
 
 export { key_game } from "../keys.ts";
-export { src_client } from "../cmd.ts";
+export { src_client } from "../console/cmd.ts";
 
 // The roll a client's view gets (v_roll.ts), a call target tests stub
 // (SV_User_TestHooks). In C it is a plain call; production binds it once, here.

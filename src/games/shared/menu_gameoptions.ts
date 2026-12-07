@@ -8,9 +8,9 @@ import {
   SCR_CenterPrint,
   SCR_EndLoadingPlaque,
 } from "../../core/client/gl_screen.ts";
-import { Cbuf_AddText } from "../../core/cmd.ts";
-import { Con_Printf } from "../../core/console.ts";
-import { Cvar_SetValue, Cvar_VariableValue } from "../../core/cvar.ts";
+import { Cbuf_AddText } from "../../core/console/cmd.ts";
+import { Con_Printf } from "../../core/console/console.ts";
+import { Cvar_SetValue, Cvar_VariableValue } from "../../core/console/cvar.ts";
 import { host_timing } from "../../core/host_state.ts";
 import {
   K_DOWNARROW,

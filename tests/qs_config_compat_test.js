@@ -1,5 +1,5 @@
 import { assertEqual } from "./support/assert.js";
-import { con_state } from "../src/core/con_state.ts"; // QuakeSpasm-family config compatibility, for configs written for those
+import { con_state } from "../src/core/console/con_state.ts"; // QuakeSpasm-family config compatibility, for configs written for those
 // engines (LibreQuake's default.cfg and default_$generic.cfg): the
 // QuakeSpasm/Ironwail key names, Quakespasm-Spiked's set and seta, and the
 // cvars cl_alwaysrun, scr_conalpha and r_particles.
@@ -10,9 +10,9 @@ globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the virtual scr
 
 const THREE = await import("three");
 const common = await import("../src/core/common.ts");
-const cmd = await import("../src/core/cmd.ts");
-const cvar = await import("../src/core/cvar.ts");
-const consolejs = await import("../src/core/console.ts");
+const cmd = await import("../src/core/console/cmd.ts");
+const cvar = await import("../src/core/console/cvar.ts");
+const consolejs = await import("../src/core/console/console.ts");
 const keys = await import("../src/core/keys.ts");
 const cl_input = await import("../src/core/client/cl_input.ts");
 const client = await import("../src/core/client/client.ts");

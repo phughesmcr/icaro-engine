@@ -11,11 +11,11 @@ import {
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
-const cmd = await import("../src/core/cmd.ts");
+const cmd = await import("../src/core/console/cmd.ts");
 const keys = await import("../src/core/keys.ts");
 const menu = await import("../src/games/quake/menu.ts");
 globalThis.window = { devicePixelRatio: 1 };
-const cvar = await import("../src/core/cvar.ts");
+const cvar = await import("../src/core/console/cvar.ts");
 const draw = await import("../src/core/client/gl_draw.ts");
 const screen = await import("../src/core/client/gl_screen.ts");
 cmd.Cbuf_Init();
@@ -107,7 +107,7 @@ Deno.test("the game options menu offers the registered episodes only when regist
 });
 
 Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async () => {
-  const cvar = await import("../src/core/cvar.ts");
+  const cvar = await import("../src/core/console/cvar.ts");
   const touch = await import("../src/platform/browser/touch.ts");
   const sound = await import("../src/core/client/sound.ts");
   const draw = await import("../src/core/client/gl_draw.ts");
@@ -254,7 +254,7 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
 });
 
 Deno.test("touch taps on dense menus select first, then act; taps just outside a list snap to it", async () => {
-  const cvar = await import("../src/core/cvar.ts");
+  const cvar = await import("../src/core/console/cvar.ts");
   const touch = await import("../src/platform/browser/touch.ts");
   const sound = await import("../src/core/client/sound.ts");
   const draw = await import("../src/core/client/gl_draw.ts");

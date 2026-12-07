@@ -3,7 +3,7 @@ import { key_state } from "../src/core/key_state.ts"; // MENU-4 (docs/archive/po
 // only the latest reply, survives bad entries, and the Setup menu sends
 // `name` only when it changed (menu.c M_Setup_Key).
 
-const cmd = await import("../src/core/cmd.ts");
+const cmd = await import("../src/core/console/cmd.ts");
 const common = await import("../src/core/common.ts");
 const keys = await import("../src/core/keys.ts");
 import { menu_state } from "../src/games/shared/menu_state.ts";

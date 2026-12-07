@@ -28,8 +28,11 @@ import { game_client_state } from "../core/game_client.ts";
 import type { ClientPic } from "../core/game_module.ts";
 import { contentGame } from "./client_games.ts";
 import { HostGuard_Create } from "./host_guard.ts";
-import { Cvar_RegisterVariable, Cvar_SetTransient } from "../core/cvar.ts";
-import { Con_Printf } from "../core/console.ts";
+import {
+  Cvar_RegisterVariable,
+  Cvar_SetTransient,
+} from "../core/console/cvar.ts";
+import { Con_Printf } from "../core/console/console.ts";
 import {
   COM_AddEnginePak,
   COM_AddGameDirectory,
@@ -59,7 +62,7 @@ import {
   A11y_ServerPrint,
 } from "../platform/browser/a11y_mirror.ts";
 import type { A11yGame } from "../platform/browser/a11y_mirror.ts";
-import { Cbuf_AddText } from "../core/cmd.ts";
+import { Cbuf_AddText } from "../core/console/cmd.ts";
 import {
   NET_AcceptLobby,
   NET_LobbyJoinURL,

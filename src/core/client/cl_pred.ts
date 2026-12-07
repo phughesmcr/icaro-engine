@@ -5,8 +5,8 @@ import { SERVER_OK } from "../../platform/trust.ts";
 import { VectorCopy, VectorSubtract } from "../mathlib.ts";
 import type { Vec3Read } from "../mathlib.ts";
 import { Con_Printf, Q_atof } from "../common.ts";
-import { Cvar_RegisterVariable, cvar_t } from "../cvar.ts";
-import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "../cmd.ts";
+import { Cvar_RegisterVariable, cvar_t } from "../console/cvar.ts";
+import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "../console/cmd.ts";
 import {
   MAX_PHYSENTS,
   movevars,

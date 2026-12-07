@@ -25,7 +25,7 @@
 // - Sys_Error is fatal, as in C: it has replaced the page with its message,
 //   so it is rethrown and no more frames run.
 
-import { Con_SafePrintf } from "../core/console.ts";
+import { Con_SafePrintf } from "../core/console/console.ts";
 import { HostError } from "../core/host_error.ts";
 import { Host_Error, Host_Frame } from "../core/host.ts";
 import { Sys_IsFatalError } from "../platform/sys.ts";

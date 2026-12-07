@@ -78,7 +78,7 @@ import {
   cvar_t,
   Cvar_VariableString,
   Cvar_VariableValue,
-} from "./cvar.ts";
+} from "./console/cvar.ts";
 import { net_state } from "./net/net_state.ts";
 import {
   Cbuf_AddText,
@@ -90,7 +90,7 @@ import {
   Cmd_ExecuteString,
   Cmd_ForwardToServer,
   src_command,
-} from "./cmd.ts";
+} from "./console/cmd.ts";
 import {
   SV_DropClient,
   SV_SaveSpawnparms,
@@ -141,7 +141,7 @@ import { mod_alias, type model_t } from "./model/mod_types.ts";
 import { Mod_Extradata, Mod_ForName, Mod_Print } from "./model/model.ts";
 import { host_state } from "./host_state.ts";
 import { PR_GlobalStruct, qcvm } from "./progs/progs_state.ts";
-import { cmd_state } from "./cmd_state.ts";
+import { cmd_state } from "./console/cmd_state.ts";
 import { key_state } from "./key_state.ts";
 import { parse_state } from "./parse_state.ts";
 import { game_client_state } from "./game_client.ts";

@@ -5,8 +5,8 @@ import { key_state } from "../src/core/key_state.ts"; // Mission-pack support (-
 const common = await import("../src/core/common.ts");
 common.COM_SetContent(quakeContent);
 const pak = await import("../src/core/pak.ts");
-const cmd = await import("../src/core/cmd.ts");
-const cvar = await import("../src/core/cvar.ts");
+const cmd = await import("../src/core/console/cmd.ts");
+const cvar = await import("../src/core/console/cvar.ts");
 const keys = await import("../src/core/keys.ts");
 import { sbar_state } from "../src/games/quake/sbar_state.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";

@@ -33,8 +33,17 @@ import {
 } from "./progs.ts";
 import { PF_sprintf_internal, Q_FloatToInt } from "./pr_sprintf.ts";
 import { PR_RunError } from "./pr_exec.ts";
-import { Cbuf_AddText, Cmd_AliasExists, Cmd_FindCommand } from "../cmd.ts";
-import { Cvar_FindVar, Cvar_Set, cvar_t, Cvar_VariableValue } from "../cvar.ts";
+import {
+  Cbuf_AddText,
+  Cmd_AliasExists,
+  Cmd_FindCommand,
+} from "../console/cmd.ts";
+import {
+  Cvar_FindVar,
+  Cvar_Set,
+  cvar_t,
+  Cvar_VariableValue,
+} from "../console/cvar.ts";
 import { PR_GlobalStruct, qcvm } from "./progs_state.ts";
 import { parse_state } from "../parse_state.ts";
 import { Sys_Random } from "../../platform/sys.ts";

@@ -9,8 +9,8 @@ import { assertEqual } from "./support/assert.js";
 await import("../src/render/gl_rsurf.ts");
 
 const common = await import("../src/core/common.ts");
-const cmd = await import("../src/core/cmd.ts");
-const consolejs = await import("../src/core/console.ts");
+const cmd = await import("../src/core/console/cmd.ts");
+const consolejs = await import("../src/core/console/console.ts");
 const {
   COM_FindFile,
   COM_PreloadLooseConfigs,

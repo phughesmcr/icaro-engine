@@ -20,8 +20,8 @@
 import { SERVER_OK } from "../platform/trust.ts";
 import * as THREE from "three";
 import { COM_Parse, Con_Printf } from "../core/common.ts";
-import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "../core/cmd.ts";
-import {} from "../core/cvar.ts";
+import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "../core/console/cmd.ts";
+import {} from "../core/console/cvar.ts";
 import { COM_EnsureFile } from "../core/pak.ts";
 import { URLCfg_AssetPathIsSafe } from "../platform/sys.ts";
 import { Image_LoadImage, type image_t } from "../core/image.ts";

@@ -60,7 +60,7 @@ const { svc_localsound } = await import("../src/games/shared/protocol.ts");
 const { CL_ParseServerMessage } = await import(
   "../src/core/client/cl_parse.ts"
 );
-const consolejs = await import("../src/core/console.ts");
+const consolejs = await import("../src/core/console/console.ts");
 const {
   COM_AddPakSequence,
   COM_FindFile,

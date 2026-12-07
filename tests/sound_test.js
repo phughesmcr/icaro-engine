@@ -2,8 +2,8 @@
 // snd_mem.ts): the cache rate (pitch), channel limits and ambient silencing.
 
 import { assertEqual } from "./support/assert.js";
-const cmd = await import("../src/core/cmd.ts");
-const cvar = await import("../src/core/cvar.ts");
+const cmd = await import("../src/core/console/cmd.ts");
+const cvar = await import("../src/core/console/cvar.ts");
 import { sound_state } from "../src/core/client/sound_state.ts";
 const sound = await import("../src/core/client/sound.ts");
 const { AMBIENT_WATER, NUM_AMBIENTS } = await import("../src/core/bspfile.ts");

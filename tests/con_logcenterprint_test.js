@@ -1,10 +1,10 @@
-import { con_state } from "../src/core/con_state.ts";
+import { con_state } from "../src/core/console/con_state.ts";
 import { msg_state } from "../src/core/msg_state.ts"; // Tests for con_logcenterprint (johnfitz/Ironwail Con_LogCenterPrint):
 // centerprints echoed to the console between Quake bars.
 
 await import("../src/render/gl_rsurf.ts");
-const cmd = await import("../src/core/cmd.ts");
-const con = await import("../src/core/console.ts");
+const cmd = await import("../src/core/console/cmd.ts");
+const con = await import("../src/core/console/console.ts");
 const scr = await import("../src/core/client/gl_screen.ts");
 const { GAME_DEATHMATCH, svc_centerprint, svc_finale, svc_cutscene } =
   await import("../src/games/shared/protocol.ts");

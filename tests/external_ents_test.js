@@ -14,7 +14,7 @@ import {
   COM_SetLooseFileBasePaths,
   COM_SetUserFiles,
 } from "../src/core/pak.ts";
-import { Cvar_FindVar, Cvar_Set } from "../src/core/cvar.ts";
+import { Cvar_FindVar, Cvar_Set } from "../src/core/console/cvar.ts";
 import { server_context } from "../src/core/server_context.ts";
 import { smallMap, writeMap } from "../tools/formats/synthetic_bsp.js";
 

@@ -12,7 +12,7 @@ import { input_port, INPUT_RegisterPort } from "../src/platform/input_port.ts";
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../src/render/gl_rsurf.ts");
 
-const cmd = await import("../src/core/cmd.ts");
+const cmd = await import("../src/core/console/cmd.ts");
 const keys = await import("../src/core/keys.ts");
 const cl_input = await import("../src/core/client/cl_input.ts");
 const input = await import("../src/platform/browser/in_web.ts");
@@ -2336,7 +2336,7 @@ Deno.test("QuakeSpasm: the mouse back and forward buttons are MOUSE4 and MOUSE5"
 
 Deno.test("QuakeSpasm: in game, pad buttons send the controller keys while they are bound", async () => {
   const { cls, ca_connected } = await import("../src/core/client/client.ts");
-  const { Cvar_Set } = await import("../src/core/cvar.ts");
+  const { Cvar_Set } = await import("../src/core/console/cvar.ts");
   const oldDest = key_state.key_dest;
   const oldState = cls.state;
   const savedNav = Object.getOwnPropertyDescriptor(globalThis, "navigator");
@@ -2409,7 +2409,7 @@ Deno.test("pad buttons send keys from IN_Commands before signing on, and once wi
   const { cls, cl, ca_connected } = await import(
     "../src/core/client/client.ts"
   );
-  const { Cvar_Set } = await import("../src/core/cvar.ts");
+  const { Cvar_Set } = await import("../src/core/console/cvar.ts");
   const oldDest = key_state.key_dest;
   const oldState = cls.state;
   const oldSignon = cls.signon;

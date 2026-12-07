@@ -3,7 +3,7 @@
 
 import { cl } from "../../core/client/client.ts";
 import { SCR_BeginLoadingPlaque } from "../../core/client/gl_screen.ts";
-import { Cbuf_AddText } from "../../core/cmd.ts";
+import { Cbuf_AddText } from "../../core/console/cmd.ts";
 import { SAVEGAME_COMMENT_LENGTH } from "../../core/engine_defs.ts";
 import { host_timing } from "../../core/host_state.ts";
 import {
