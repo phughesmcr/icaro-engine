@@ -9,9 +9,9 @@ import {
   cls,
   type entity_t,
   SIGNONS,
-} from "../../../core/client/client.ts";
-import { game_client_state } from "../../../core/game_client.ts";
-import type { ClientMenuState } from "../../../core/game_module.ts";
+} from "../client/client.ts";
+import { game_client_state } from "../game_client.ts";
+import type { ClientMenuState } from "../game_module.ts";
 import {
   PITCH,
   STAT_HEALTH,
@@ -20,13 +20,13 @@ import {
   STAT_TOTALMONSTERS,
   STAT_TOTALSECRETS,
   YAW,
-} from "../../../core/engine_defs.ts";
-import { key_console, key_menu, key_message } from "../../../core/keys.ts";
-import { FL_MONSTER, sv } from "../../../core/server/server.ts";
-import { type edict_t, PR_GetString } from "../../../core/progs/progs.ts";
-import { SV_RecursiveHullCheck, trace_t } from "../../../core/server/world.ts";
-import { key_state } from "../../../core/key_state.ts";
-import type { Vec3Read } from "../../../core/mathlib.ts";
+} from "../engine_defs.ts";
+import { key_console, key_menu, key_message } from "../keys.ts";
+import { FL_MONSTER, sv } from "../server/server.ts";
+import { type edict_t, PR_GetString } from "../progs/progs.ts";
+import { SV_RecursiveHullCheck, trace_t } from "../server/world.ts";
+import { key_state } from "../key_state.ts";
+import type { Vec3Read } from "../mathlib.ts";
 import {
   Agent_BrushKind,
   Agent_MapName,

@@ -6,8 +6,8 @@
 // rerelease's bot .nav files are commercial data and cover only id1), so
 // the graph is generated here from the loaded world model. It runs offline
 // (tools/agent/nav_build.js, under Deno) and at map load in agent games
-// (src/games/quake/agent/agent_nav_graph.ts builds it on the level
-// event, and src/games/quake/agent/agent_nav.ts's goto follows it).
+// (src/core/agent/agent_nav_graph.ts builds it on the level
+// event, and src/core/agent/agent_nav.ts's goto follows it).
 // Nothing here touches window or document.
 //
 // How the graph is built (Nav_Build):
@@ -46,19 +46,15 @@ import {
   SV_HullPointContents,
   SV_RecursiveHullCheck,
   trace_t,
-} from "../../../core/server/world.ts";
-import type {
-  hull_t,
-  model_t,
-  msurface_t,
-} from "../../../core/model/mod_types.ts";
-import type { Vec3Read } from "../../../core/mathlib.ts";
+} from "../server/world.ts";
+import type { hull_t, model_t, msurface_t } from "../model/mod_types.ts";
+import type { Vec3Read } from "../mathlib.ts";
 import {
   CONTENTS_LAVA,
   CONTENTS_SLIME,
   CONTENTS_SOLID,
   CONTENTS_WATER,
-} from "../../../core/bspfile.ts";
+} from "../bspfile.ts";
 
 // Node flags
 export const NAV_NODE_WATER = 1; // origin is in liquid

@@ -1,4 +1,4 @@
-// src/games/quake/agent/agent_screen.ts screen tier: Agent_Screenshot and
+// src/core/agent/agent_screen.ts screen tier: Agent_Screenshot and
 // Agent_ScreenRGBA against
 // stub canvases (the headless host has no renderer), and the MCP screenshot
 // tool, which says it has no pixels headless.
@@ -10,7 +10,7 @@ import {
   Agent_Screenshot,
   SCREEN_MAX,
   SCREEN_MIN,
-} from "../src/games/quake/agent/agent.ts";
+} from "../src/core/agent/agent.ts";
 import { GD_MAPS } from "../gamedata/game_data.ts";
 
 // One host per process, kept across tests (see agent_mcp_test.js)

@@ -3,13 +3,13 @@
 // Web-only. A level event resets it, and what the macros
 // have learnt about the level.
 
-import { cl } from "../../../core/client/client.ts";
-import { MAX_EDICTS } from "../../../core/engine_defs.ts";
-import { deathmatch, skill } from "../../../core/host.ts";
+import { cl } from "../client/client.ts";
+import { MAX_EDICTS } from "../engine_defs.ts";
+import { deathmatch, skill } from "../host.ts";
 import { Nav_Build, type NavGraph } from "./nav.ts";
 import { Agent_PushEvent } from "./agent_core.ts";
 
-export let nav_graph: NavGraph | null = null; // src/games/quake/agent/nav.ts walk graph of the current level, or null
+export let nav_graph: NavGraph | null = null; // src/core/agent/nav.ts walk graph of the current level, or null
 let nav_stale = false; // a level began since the graph was built (or tried)
 let nav_skill = 0; // the skill and mode that level began with
 let nav_deathmatch = false;
@@ -55,7 +55,7 @@ export function Agent_Nav(): NavGraph | null {
   return nav_graph;
 }
 
-// The current level's walk graph (src/games/quake/agent/nav.ts), or null
+// The current level's walk graph (src/core/agent/nav.ts), or null
 export function Agent_NavGraph(): NavGraph | null {
   return Agent_Nav();
 }

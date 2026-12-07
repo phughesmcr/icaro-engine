@@ -53,7 +53,7 @@ import {
   Agent_RLObserve,
   Agent_RLSpec,
   Agent_Step,
-} from "../src/games/quake/agent/agent.ts";
+} from "../src/core/agent/agent.ts";
 import { default_cfg } from "../src/games/icaro/default_cfg.ts";
 import { M_AgentState, M_MenuRows } from "../src/games/shared/menu_dispatch.ts";
 import { menu_game } from "../src/games/shared/menu_game.ts";

@@ -9,12 +9,7 @@ import {
   GOTO_DEFAULT_TICS,
   GOTO_MAX_TICS,
 } from "./agent_limits.ts";
-import {
-  cl,
-  cl_entities,
-  cls,
-  type entity_t,
-} from "../../../core/client/client.ts";
+import { cl, cl_entities, cls, type entity_t } from "../client/client.ts";
 import {
   MAX_EDICTS,
   PITCH,
@@ -22,25 +17,21 @@ import {
   STAT_AMMO,
   STAT_HEALTH,
   YAW,
-} from "../../../core/engine_defs.ts";
-import { game_client_state } from "../../../core/game_client.ts";
+} from "../engine_defs.ts";
+import { game_client_state } from "../game_client.ts";
 import {
   Cbuf_AddText,
   Cbuf_Execute,
   Cmd_ExecuteString,
   src_command,
-} from "../../../core/cmd.ts";
-import { NET_CanSendMessage } from "../../../core/net/net_main.ts";
-import { K_DOWNARROW, K_ENTER, Key_Event } from "../../../core/keys.ts";
-import { FL_MONSTER, sv } from "../../../core/server/server.ts";
-import { type edict_t, PR_GetString } from "../../../core/progs/progs.ts";
-import {
-  MOVE_NORMAL,
-  SV_MoveInto,
-  trace_t,
-} from "../../../core/server/world.ts";
-import { CL_ClampPitch } from "../../../core/client/cl_input.ts";
-import { COM_EnsureFile } from "../../../core/pak.ts";
+} from "../cmd.ts";
+import { NET_CanSendMessage } from "../net/net_main.ts";
+import { K_DOWNARROW, K_ENTER, Key_Event } from "../keys.ts";
+import { FL_MONSTER, sv } from "../server/server.ts";
+import { type edict_t, PR_GetString } from "../progs/progs.ts";
+import { MOVE_NORMAL, SV_MoveInto, trace_t } from "../server/world.ts";
+import { CL_ClampPitch } from "../client/cl_input.ts";
+import { COM_EnsureFile } from "../pak.ts";
 import {
   Nav_FindPath,
   NAV_LINK_DOOR,
@@ -50,8 +41,8 @@ import {
   NAV_LINK_SWIM,
   type NavEnt,
 } from "./nav.ts";
-import { host_timing } from "../../../core/host_state.ts";
-import type { Vec3Read } from "../../../core/mathlib.ts";
+import { host_timing } from "../host_state.ts";
+import type { Vec3Read } from "../mathlib.ts";
 import {
   AGENT_BUTTONS,
   AGENT_KEYS,
@@ -473,7 +464,7 @@ function Agent_OpensText(rec: NavEnt): string {
 
 /**
  * Walks to an entity (#id, as in observations) or a point along the level's
- * walk graph (src/games/quake/agent/nav.ts), one lockstep tic at a time. opts:
+ * walk graph (src/core/agent/nav.ts), one lockstep tic at a time. opts:
  * { max_tics (30 s),
  * stop_on_damage (true), stop_on_enemy (true), ents, map }. The first line of
  * the result says how it ended: arrived, blocked (with what to try), took

@@ -3,21 +3,21 @@
 // Web-only: the ASCII map over the walk grid.
 
 import { MAP_DEFAULT_SIZE, MAP_MAX_SIZE } from "./agent_limits.ts";
-import { cl, cl_entities } from "../../../core/client/client.ts";
-import { game_client_state } from "../../../core/game_client.ts";
-import { SOLID_BSP, YAW } from "../../../core/engine_defs.ts";
-import { FL_MONSTER, sv } from "../../../core/server/server.ts";
-import { PR_GetString } from "../../../core/progs/progs.ts";
-import { SV_HullPointContents } from "../../../core/server/world.ts";
+import { cl, cl_entities } from "../client/client.ts";
+import { game_client_state } from "../game_client.ts";
+import { SOLID_BSP, YAW } from "../engine_defs.ts";
+import { FL_MONSTER, sv } from "../server/server.ts";
+import { PR_GetString } from "../progs/progs.ts";
+import { SV_HullPointContents } from "../server/world.ts";
 import {
   CONTENTS_LAVA,
   CONTENTS_SKY,
   CONTENTS_SLIME,
   CONTENTS_SOLID,
   CONTENTS_WATER,
-} from "../../../core/bspfile.ts";
+} from "../bspfile.ts";
 import { NAV_NODE_SLIME, NAV_NODE_WATER } from "./nav.ts";
-import type { Vec3Read } from "../../../core/mathlib.ts";
+import type { Vec3Read } from "../mathlib.ts";
 import {
   Agent_BrushKind,
   type AgentMapView,
@@ -136,7 +136,7 @@ function Agent_MapOpen(a: number, b: number): boolean {
 /**
  * The map tier: an n x n ASCII grid of 32-unit cells around the player,
  * egocentric (you are '^' at the centre, facing up; left is left). Floors
- * come from the walk graph (src/games/quake/agent/nav.ts), walls and liquids
+ * come from the walk graph (src/core/agent/nav.ts), walls and liquids
  * from the world's
  * hull 0, and doors, lifts and walls from brush entities' boxes. Only cells
  * a flood from your cell reaches (through cells open at body height, with no

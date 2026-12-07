@@ -1,10 +1,10 @@
 // Origin: Icaro
 // Icaro Engine: agent interface, observe and step
 
-import { cl, cl_entities } from "../../../core/client/client.ts";
-import { Cmd_ExecuteString, src_command } from "../../../core/cmd.ts";
-import { sv } from "../../../core/server/server.ts";
-import { qcvm } from "../../../core/progs/progs_state.ts";
+import { cl, cl_entities } from "../client/client.ts";
+import { Cmd_ExecuteString, src_command } from "../cmd.ts";
+import { sv } from "../server/server.ts";
+import { qcvm } from "../progs/progs_state.ts";
 import {
   agent_events,
   Agent_PushEvent,

@@ -637,7 +637,7 @@ export async function openGame(page, query, timeout) {
 
 /**
  * Waits until the client is fully signed on to `map` (what the agent API
- * calls ready: src/games/quake/agent/agent_clock.ts Agent_Ready) and the renderer has
+ * calls ready: src/core/agent/agent_clock.ts Agent_Ready) and the renderer has
  * drawn frames since. src/app/engine_start.ts (the engine half of src/app/main.ts)
  * exposes cls, cl, sv, scene and renderer on window for debugging;
  * renderer.info counts the frames three.js has rendered.

@@ -626,7 +626,7 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
   (`headless_connect`)
 - `agent_mcp.ts` — MCP server (stdio, on the official MCP TypeScript SDK,
   `@modelcontextprotocol/server`) for agents: plays headless through
-  `../src/app/headless_host.ts` and exposes `../src/games/quake/agent/agent.ts` as tools (`start`, `step`,
+  `../src/app/headless_host.ts` and exposes `../src/core/agent/agent.ts` as tools (`start`, `step`,
   `goto`, `turn_to`, `attack`, `observe`, `rl_spec`, `rl_step`, `cmd`, `key`,
   `menu`, and `screenshot`, which always errors here: no renderer). The
   combat fields of the observations and of `rl_spec` come from the game module

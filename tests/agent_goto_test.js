@@ -1,4 +1,4 @@
-// src/games/quake/agent/agent_nav.ts goto over the headless host (through
+// src/core/agent/agent_nav.ts goto over the headless host (through
 // server/agent_mcp.ts):
 // the walk graph built at map load, and goto's outcomes on LibreQuake's
 // lq_e1m1 (a secret door) and lq_e1m2 (grunts).
@@ -14,8 +14,8 @@ import {
   Agent_Use,
   GOTO_DEFAULT_TICS,
   GOTO_MAX_TICS,
-} from "../src/games/quake/agent/agent.ts";
-import { NAV_NODE_EXIT } from "../src/games/quake/agent/nav.ts";
+} from "../src/core/agent/agent.ts";
+import { NAV_NODE_EXIT } from "../src/core/agent/nav.ts";
 import { sv } from "../src/core/server/server.ts";
 import { SV_LinkEdict } from "../src/core/server/world.ts";
 import { GD_MAPS } from "../gamedata/game_data.ts";

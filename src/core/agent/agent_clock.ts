@@ -1,8 +1,8 @@
 // Origin: Icaro
 // Icaro Engine: agent interface, attach, clock and actions
 
-import { ca_connected, cl, cls, SIGNONS } from "../../../core/client/client.ts";
-import { game_client_state } from "../../../core/game_client.ts";
+import { ca_connected, cl, cls, SIGNONS } from "../client/client.ts";
+import { game_client_state } from "../game_client.ts";
 import {
   PITCH,
   STAT_HEALTH,
@@ -11,16 +11,16 @@ import {
   STAT_TOTALMONSTERS,
   STAT_TOTALSECRETS,
   YAW,
-} from "../../../core/engine_defs.ts";
-import { Cmd_ExecuteString, src_command } from "../../../core/cmd.ts";
-import { Cvar_FindVar, type cvar_t } from "../../../core/cvar.ts";
-import { IN_SetAgentDriven } from "../../../platform/input_port.ts";
-import { Host_Frame } from "../../../core/host.ts";
-import { Con_SetAgentHook } from "../../../core/console.ts";
-import { SCR_SetAgentHook } from "../../../core/client/gl_screen.ts";
-import { scr_state } from "../../../core/client/scr_state.ts";
-import { sv } from "../../../core/server/server.ts";
-import { CL_ClampPitch } from "../../../core/client/cl_input.ts";
+} from "../engine_defs.ts";
+import { Cmd_ExecuteString, src_command } from "../cmd.ts";
+import { Cvar_FindVar, type cvar_t } from "../cvar.ts";
+import { IN_SetAgentDriven } from "../../platform/input_port.ts";
+import { Host_Frame } from "../host.ts";
+import { Con_SetAgentHook } from "../console.ts";
+import { SCR_SetAgentHook } from "../client/gl_screen.ts";
+import { scr_state } from "../client/scr_state.ts";
+import { sv } from "../server/server.ts";
+import { CL_ClampPitch } from "../client/cl_input.ts";
 import {
   AGENT_BUTTONS,
   Agent_CenterHook,

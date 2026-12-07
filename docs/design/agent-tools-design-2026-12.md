@@ -11,7 +11,7 @@ fair-play rule (no truth tiers on a remote server) stands.
 
 ## What exists
 
-- **Play surface** (`src/games/quake/agent/agent.ts`): lockstep stepping, `goto`,
+- **Play surface** (`src/core/agent/agent.ts`): lockstep stepping, `goto`,
   `turn_to`, `attack`, observations, RL, `cmd`, menu, screenshots.
   `window.icaro`, the MCP server (`server/agent_mcp.ts`) and WebMCP wrap it.
 - **Headless engine** (`src/app/headless_host.ts`): one engine per process, no

@@ -1,4 +1,4 @@
-// Builds navigation graphs (src/games/quake/agent/nav.ts) for maps in the
+// Builds navigation graphs (src/core/agent/nav.ts) for maps in the
 // repository's data
 // (gamedata/game_data.ts) and prints node and link counts and build times.
 //
@@ -31,7 +31,7 @@ import {
   NAV_LINK_PLAT,
   NAV_LINK_TELEPORT,
   NAV_NODE_EXIT,
-} from "../../src/games/quake/agent/nav.ts";
+} from "../../src/core/agent/nav.ts";
 import { arg, median } from "../bench/args.js";
 import { GD_ID1_DIR, GD_PAK_PATH } from "../../gamedata/game_data.ts";
 

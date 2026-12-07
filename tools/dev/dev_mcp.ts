@@ -25,7 +25,7 @@ import {
 import type { StdioServerHandle } from "@modelcontextprotocol/server/stdio";
 import type { Readable, Writable } from "node:stream";
 import * as z from "zod";
-import { MAP_MAX_SIZE } from "../../src/games/quake/agent/agent_limits.ts";
+import { MAP_MAX_SIZE } from "../../src/core/agent/agent_limits.ts";
 import { dev_open, type DevSession } from "./session.ts";
 
 export const SERVER_INFO = { name: "icaro-dev", version: "0.1.0" };
@@ -230,7 +230,7 @@ export function dev_mcp_server(): McpServer {
     action: STEP_ACTION.optional(),
     format: z.enum(["text", "json"]).optional().describe(
       "text (default), or json: the same observation as fields " +
-        "(AgentObservation, src/games/quake/agent/agent_core.ts). " +
+        "(AgentObservation, src/core/agent/agent_core.ts). " +
         "state (game, loading, disconnected, demo); " +
         "ui { focus (game, menu, console, chat), menu { menu, cursor, rows } " +
         "or null }; mode; tics; " +

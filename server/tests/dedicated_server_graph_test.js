@@ -3,7 +3,8 @@
 // walks every static and dynamic (string-literal import()) edge
 // tools/layer_graph.js reads, from server/game_server.ts. The host reaches the
 // client only through the ClientHost port (src/core/client_host.ts), which
-// game_server.ts leaves unset. The lobby server and gamedata/fetch_data.js
+// game_server.ts leaves unset. The agent (src/core/agent/) is the same: the
+// dedicated server doesn't load it. The lobby server and gamedata/fetch_data.js
 // (the fetch-data graph) import no three module either.
 
 import { parse } from "@babel/parser";
@@ -122,16 +123,17 @@ function withInjected(edges, file, extra) {
   );
 }
 
-/** The client and renderer files reachable from game_server.ts, as chains. */
+/** The client, renderer and agent files reachable from game_server.ts, as chains. */
 function clientChains(edges) {
   const seen = reachable(edges, "server/game_server.ts");
   return [...seen.keys()].filter((f) =>
     f.startsWith("src/core/client/") || f.startsWith("src/render/") ||
+    f.startsWith("src/core/agent/") ||
     /(?:^|\/)gl_/.test(f) || GAME_CLIENT_FILES.includes(f)
   ).sort().map((f) => chain(seen, f));
 }
 
-Deno.test("the dedicated server's import graph has no client module", () => {
+Deno.test("the dedicated server's import graph has no client or agent module", () => {
   const result = analyse();
   const seen = reachable(result.edges, "server/game_server.ts");
 
@@ -154,7 +156,7 @@ Deno.test("the dedicated server's import graph has no client module", () => {
   const bad = clientChains(result.edges);
   if (bad.length > 0) {
     throw new Error(
-      "client modules in the dedicated server's graph:\n" +
+      "client or agent modules in the dedicated server's graph:\n" +
         bad.map((c) => "  " + c).join("\n"),
     );
   }
@@ -181,13 +183,15 @@ Deno.test("the lobby server and the fetch-data graph import no three module", ()
   }
 });
 
-Deno.test("the dedicated server graph check catches an injected client import", () => {
+Deno.test("the dedicated server graph check catches an injected client or agent import", () => {
   const { edges } = analyse();
 
   // Parsing game_server.ts here finds what layer_graph.js found, so the
   // controls below change only the injected imports
   if (clientChains(withInjected(edges, "server/game_server.ts", "")).length) {
-    throw new Error("re-parsing game_server.ts alone reaches the client");
+    throw new Error(
+      "re-parsing game_server.ts alone reaches the client or the agent",
+    );
   }
 
   const controls = [
@@ -209,6 +213,13 @@ Deno.test("the dedicated server graph check catches an injected client import", 
       'export const v = () => import("./client/view.ts");',
       "src/core/host.ts -> src/core/client/view.ts",
     ],
+    // the agent. agent_limits.ts imports nothing in src/core/client/, so this
+    // fails on the agent rule and not because the walk then reaches the client
+    [
+      "server/game_server.ts",
+      'import { MAP_MAX_SIZE } from "../src/core/agent/agent_limits.ts";',
+      "server/game_server.ts -> src/core/agent/agent_limits.ts",
+    ],
   ];
   for (const [file, extra, tail] of controls) {
     const found = clientChains(withInjected(edges, file, extra));
@@ -218,7 +229,8 @@ Deno.test("the dedicated server graph check catches an injected client import", 
       )
     ) {
       throw new Error(
-        "an injected client import in " + file + " went unnoticed: " +
+        "an injected client or agent import in " + file +
+          " went unnoticed: " +
           JSON.stringify(found),
       );
     }

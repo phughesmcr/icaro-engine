@@ -254,7 +254,7 @@ const _r_cache_thrash = false;
 // Called for important messages that should stay in the center of the screen
 // for a few moments
 
-// Web-only: src/games/quake/agent/agent_core.ts sees centerprints (null when no
+// Web-only: src/core/agent/agent_core.ts sees centerprints (null when no
 // agent is attached)
 let scr_agent_hook: ((str: string) => void) | null = null;
 export function SCR_SetAgentHook(fn: ((str: string) => void) | null) {

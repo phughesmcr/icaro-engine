@@ -454,7 +454,7 @@ export function M_MenuRows(): MenuRow[] | null {
 }
 
 /**
- * Web-only: the open menu's cursor row, for src/games/quake/agent/agent_text.ts
+ * Web-only: the open menu's cursor row, for src/core/agent/agent_text.ts
  * (M_MenuRows has the
  * rows' text). Rows count as the menu draws them; the main menu's first row is the
  * port's Continue row while in a game.
