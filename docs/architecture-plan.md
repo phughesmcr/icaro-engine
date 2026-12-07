@@ -3,8 +3,8 @@
 The current plan: the layers `src/` is in, what is left from earlier phases, how
 steps are run, Phase 9 (multiplayer, done) and Phase 10 (Icaro apart from
 Quake, under way).
-`deno task layers` checks the layer rule and the Quake names in `core/` and
-`render/`; its baseline (`tools/layer_baseline.txt`) is empty.
+`deno task layers` checks the layer rule and the Quake names in `platform/`,
+`core/` and `render/`; its baseline (`tools/layer_baseline.txt`) is empty.
 
 History, in `archive/`:
 
@@ -68,8 +68,8 @@ detail by Origin line and folder, and any file without the line. It is a report,
 not a check.
 
 10.2 is done (#690): the layer test also fails on a new Quake name (a content
-file, a mission pack, an item bit) in the code of `core/` or `render/`. The
-baseline started with the 32 there were, in the 12 files that 10.4 and 10.5 name. The
+file, a mission pack, an item bit) in the code of `core/` or `render/`
+(and of `platform/` since 10.10). The baseline started with the 32 there were, in the 12 files that 10.4 and 10.5 name. The
 names the engine keeps are in `ENGINE_NAMES` (`tools/layer_graph.js`), each with
 its reason: `id1`, and the pictures and sounds every Quake-format game supplies.
 
@@ -149,6 +149,18 @@ because it is sent before the paks choose one.
 
 10.9b is done (#708): the agent is in `src/core/agent/`. The dedicated server
 doesn't load it, and `server/tests/dedicated_server_graph_test.js` checks that.
+
+10.10 is done (#710): Quake's product facts (mission packs, the rerelease and
+LibreQuake bases, how each pak is recognised, titles, and LibreQuake's licence
+notice) are frozen data in `src/games/quake/products.ts`. `src/app/main.ts`
+installs them through `src/platform/products_port.ts`, and a test checks that its
+static imports reach no other file in `src/games/`. The data isn't in
+`games/quake/content.ts`, as the step's row has it, because that file's state and
+picture would join the launcher's bundle. `platform/sys.ts` keeps its reserved
+directory names: they guard `?game=` and `-game`, also where no products are
+installed. The name check covers `platform/`. #710 lists what there is still
+Quake's or LibreQuake's, mostly the launcher's wording and the LibreQuake
+installer, for 10.11.
 
 ## Target, 2026-12
 
