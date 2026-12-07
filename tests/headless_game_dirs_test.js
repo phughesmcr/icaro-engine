@@ -27,7 +27,7 @@ import {
 import { host_state } from "../src/core/host_state.ts";
 import { qcvm } from "../src/core/progs/progs_state.ts";
 import { CRC_Init, CRC_ProcessByte, CRC_Value } from "../src/core/crc.ts";
-import { TD_BasePakWithout } from "./support/test_data.js";
+import { TD_BasePakBytes } from "./support/test_data.js";
 
 function same(actual, expected, what) {
   assert(
@@ -154,10 +154,8 @@ globalThis.addEventListener(
   () => Deno.removeSync(tmp, { recursive: true }),
 );
 await Deno.mkdir(tmp + "/id1");
-await Deno.writeFile(
-  tmp + "/id1/pak0.pak",
-  TD_BasePakWithout("icaro-base.txt"),
-);
+const basePak = TD_BasePakBytes();
+await Deno.writeFile(tmp + "/id1/pak0.pak", basePak);
 await Deno.mkdir(tmp + "/fixa/fixture", { recursive: true });
 await Deno.writeFile(
   tmp + "/fixa/pak0.pak",
@@ -181,7 +179,7 @@ function pakEntry(pak, wanted) {
   }
   throw new Error("the pak has no " + wanted);
 }
-const base_progs = pakEntry(TD_BasePakWithout("icaro-base.txt"), "progs.dat");
+const base_progs = pakEntry(basePak, "progs.dat");
 const FIXTURE_PROGS = new Uint8Array(base_progs.length + 4);
 FIXTURE_PROGS.set(base_progs);
 FIXTURE_PROGS.set([1, 2, 3, 4], base_progs.length);
