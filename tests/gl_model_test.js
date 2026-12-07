@@ -1030,6 +1030,76 @@ Deno.test("ModelCache.findName supports O(1) hits, empty-slot reuse, and externa
   assertEqual(recycledAtCap, cache.known[10], "reuses empty slot at cap");
 });
 
+Deno.test("ModelCache prunes stale name index entries across renames, clears, and slot reuse", () => {
+  const cache = new ModelCache();
+  const s0 = cache.findName("maps/slot0.bsp");
+  const s1 = cache.findName("maps/slot1.bsp");
+  const s2 = cache.findName("maps/slot2.bsp");
+  assertEqual(cache.nameIndexSize, 3, "initial indexed count");
+
+  // Repeated clear + reallocate must reuse the exact cleared slot and never
+  // grow the name index with stale keys.
+  for (let i = 0; i < 20; i++) {
+    s1.name = "";
+    const reused = cache.findName(`maps/reused_${i}.bsp`);
+    assertEqual(reused, s1, `iteration ${i} reuses slot 1`);
+    assertEqual(cache.state.mod_numknown, 3, "mod_numknown stays 3");
+    assertEqual(cache.nameIndexSize, 3, `index pruned after reuse ${i}`);
+  }
+  const freshOld1 = cache.findName("maps/slot1.bsp");
+  assertEqual(freshOld1 !== s1, true, "old cleared name does not alias slot 1");
+  assertEqual(cache.state.mod_numknown, 4, "old cleared name gets fresh slot");
+  assertEqual(cache.nameIndexSize, 4, "index tracks four live slots");
+
+  // Repeated external rename + lookup of new name must prune prior keys.
+  for (let i = 0; i < 20; i++) {
+    s2.name = `maps/renamed_${i}.bsp`;
+    const found = cache.findName(`maps/renamed_${i}.bsp`);
+    assertEqual(found, s2, `iteration ${i} finds renamed slot 2`);
+    assertEqual(cache.state.mod_numknown, 4, "mod_numknown stays 4 on rename");
+    assertEqual(cache.nameIndexSize, 4, `index pruned after rename ${i}`);
+  }
+  const freshOld2 = cache.findName("maps/slot2.bsp");
+  assertEqual(freshOld2 !== s2, true, "old renamed name gets fresh slot");
+  assertEqual(cache.state.mod_numknown, 5, "mod_numknown increments to 5");
+  assertEqual(cache.nameIndexSize, 5, "index tracks five live slots");
+
+  // Swapping names between two live slots resolves both cleanly on mismatch.
+  const name0 = s0.name;
+  const name2 = s2.name;
+  s0.name = name2;
+  s2.name = name0;
+  assertEqual(cache.findName(name0), s2, "swapped name0 finds slot 2");
+  assertEqual(cache.findName(name2), s0, "swapped name2 finds slot 0");
+  assertEqual(cache.nameIndexSize, 5, "index stays exact after swap");
+
+  // Quiet external rename followed by unrelated allocation still prunes stale key.
+  s0.name = "maps/quiet_rename.bsp";
+  const unrelated = cache.findName("maps/unrelated.bsp");
+  assertEqual(unrelated, cache.known[5], "unrelated allocates slot 5");
+  assertEqual(cache.nameIndexSize, 6, "quiet rename pruned on miss scan");
+  assertEqual(
+    cache.findName("maps/quiet_rename.bsp"),
+    s0,
+    "quietly renamed slot is indexed for O(1) lookup",
+  );
+
+  // Clearing slots and calling clearAll prunes empty names from the index, and
+  // the next new lookup reuses the first empty slot.
+  s0.name = "";
+  s1.name = "";
+  cache.clearAll();
+  assertEqual(cache.nameIndexSize, 4, "clearAll prunes cleared slot keys");
+  const reusedAfterClear = cache.findName("maps/quiet_rename.bsp");
+  assertEqual(
+    reusedAfterClear,
+    s0,
+    "lookup of cleared name reuses first empty slot",
+  );
+  assertEqual(reusedAfterClear.needload, true, "reused slot marked needload");
+  assertEqual(cache.nameIndexSize, 5, "index reflects 5 live slots");
+});
+
 Deno.test("ModelCache decompressVis and leafPVS handle null vis, RLE zero runs, and grow-only reuse", () => {
   const warnings = [];
   const cache = new ModelCache({ printf: (msg) => warnings.push(msg) });

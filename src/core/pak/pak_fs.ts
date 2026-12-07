@@ -394,6 +394,8 @@ export class PakFileSystem {
 
       const modified = this.#getModified();
       try {
+        // One-time copy at pak load (off the per-frame path) to detach an owned
+        // ArrayBuffer from the caller's buffer.
         const pack = this.loadPackFile("engine.pak", bytes.slice().buffer);
         // Last: below everything, whatever was added before
         this.#searchpaths.push({ pack, path: url, path_id: 0 });

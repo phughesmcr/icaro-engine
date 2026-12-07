@@ -173,6 +173,11 @@ export class ModelCache {
     return this.#initialized;
   }
 
+  /** Number of live model names currently indexed in `#nameIndex` for O(1) lookup. */
+  get nameIndexSize(): number {
+    return this.#nameIndex.size;
+  }
+
   /** Merges file-reading and format-decoding callbacks used by `loadModel`. */
   setLoaders(loaders: Partial<ModelLoaders>): void {
     if (loaders.loadFile !== undefined) {
@@ -505,32 +510,48 @@ export class ModelCache {
     }
 
     const cachedIndex = this.#nameIndex.get(name);
-    if (
-      cachedIndex !== undefined &&
-      cachedIndex < this.state.mod_numknown &&
-      cachedIndex < this.known.length
-    ) {
-      const entry = this.known[cachedIndex];
-      if (entry.name === name) {
-        return entry;
+    if (cachedIndex !== undefined) {
+      if (
+        cachedIndex < this.state.mod_numknown &&
+        cachedIndex < this.known.length
+      ) {
+        const entry = this.known[cachedIndex];
+        if (entry !== undefined && entry.name === name) {
+          return entry;
+        }
       }
-      // Slot was renamed or cleared externally; rebuild index before miss scan.
+      // Slot was renamed, cleared, or out of range; drop stale key and rebuild.
+      this.#nameIndex.delete(name);
       this.#resyncIndex();
+      const resyncedIndex = this.#nameIndex.get(name);
+      if (resyncedIndex !== undefined) {
+        return this.known[resyncedIndex];
+      }
     }
 
     // Miss path: scan active slots to catch any externally renamed slot and
     // locate the first empty-name slot (`avail`) for C slot-reuse parity.
     const numKnown = this.state.mod_numknown;
+    const scanLimit = Math.min(numKnown, this.known.length);
     let availIndex = -1;
-    for (let i = 0; i < numKnown; i++) {
+    let indexStale = this.#nameIndex.size > numKnown;
+    for (let i = 0; i < scanLimit; i++) {
       const entry = this.known[i];
       if (entry === undefined) continue;
       if (entry.name === name) {
-        this.#nameIndex.set(name, i);
+        this.#resyncIndex();
         return entry;
       }
-      if (entry.name.length === 0 && availIndex === -1) {
-        availIndex = i;
+      if (entry.name.length === 0) {
+        if (availIndex === -1) {
+          availIndex = i;
+        }
+        indexStale = true;
+      } else if (indexStale === false) {
+        const indexed = this.#nameIndex.get(entry.name);
+        if (indexed === undefined || indexed > i) {
+          indexStale = true;
+        }
       }
     }
 
@@ -552,7 +573,14 @@ export class ModelCache {
     const mod = this.known[slotIndex];
     mod.name = name;
     mod.needload = true;
-    this.#nameIndex.set(name, slotIndex);
+    if (
+      indexStale === true ||
+      this.#nameIndex.size >= this.state.mod_numknown
+    ) {
+      this.#resyncIndex();
+    } else {
+      this.#nameIndex.set(name, slotIndex);
+    }
     return mod;
   }
 
@@ -647,6 +675,7 @@ export class ModelCache {
 
     this.state.solidskytexture = null;
     this.state.alphaskytexture = null;
+    this.#resyncIndex();
   }
 
   /** Ensures a slot exists for `name` and touches its cached alias data if loaded (`Mod_TouchModel`). */
@@ -814,7 +843,11 @@ export class ModelCache {
     const limit = Math.min(this.state.mod_numknown, this.known.length);
     for (let i = 0; i < limit; i++) {
       const entry = this.known[i];
-      if (entry.name.length > 0 && this.#nameIndex.has(entry.name) === false) {
+      if (
+        entry !== undefined &&
+        entry.name.length > 0 &&
+        this.#nameIndex.has(entry.name) === false
+      ) {
         this.#nameIndex.set(entry.name, i);
       }
     }
