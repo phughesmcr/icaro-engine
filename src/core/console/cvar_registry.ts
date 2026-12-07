@@ -126,7 +126,7 @@ export class cvar_t {
     flags: TrustFlags = 0,
   ) {
     this.name = name;
-    this.string = string.length > 0 ? string : "";
+    this.string = typeof string === "string" ? string : "";
     this.archive = archive;
     this.server = server;
     this.flags = flags;

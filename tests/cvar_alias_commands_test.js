@@ -714,3 +714,13 @@ Deno.test("Cvar_RegisterVariable normalizes a plain CvarDesc in place", () => {
   cvar.Cvar_Set("test_cac_plain_desc", "7");
   assertEqual(desc.value, 7, "caller reference sees updated value");
 });
+
+Deno.test("cvar_t constructor tolerates undefined or null initial string", () => {
+  const fromUndef = new cvar.cvar_t("test_cac_undef", undefined);
+  assertEqual(fromUndef.string, "", "undefined defaults to empty string");
+  assertEqual(fromUndef.value, 0, "undefined numeric value is 0");
+
+  const fromNull = new cvar.cvar_t("test_cac_null", null);
+  assertEqual(fromNull.string, "", "null defaults to empty string");
+  assertEqual(fromNull.value, 0, "null numeric value is 0");
+});

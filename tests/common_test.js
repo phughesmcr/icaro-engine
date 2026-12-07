@@ -226,6 +226,29 @@ Deno.test("SZ_GetSpace rejects negative length and enforces backing byteLength c
       /SZ_GetSpace: 8 is > full buffer size/,
       "enforces backing byteLength",
     );
+
+    // Plain JS SizeBufLike omitting allowoverflow must throw on overflow (origin/dev parity)
+    const plainNoAllow = {
+      overflowed: false,
+      data: new Uint8Array(4),
+      maxsize: 4,
+      cursize: 3,
+    };
+    output(() =>
+      assertThrows(
+        () => common.SZ_GetSpace(plainNoAllow, 2),
+        /^Host_Error: SZ_GetSpace: overflow/,
+        "plain object omitting allowoverflow throws on SZ_GetSpace overflow",
+      )
+    );
+    plainNoAllow.cursize = 3;
+    output(() =>
+      assertThrows(
+        () => common.MSG_WriteShort(plainNoAllow, 0x1234),
+        /^Host_Error: SZ_GetSpace: overflow/,
+        "plain object omitting allowoverflow throws on MSG_WriteShort overflow",
+      )
+    );
   } finally {
     console.error = origError;
   }

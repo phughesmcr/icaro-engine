@@ -125,6 +125,7 @@ interface AliasLoadContext {
   readonly mod: model_t;
   readonly view: DataView;
   readonly bytes: Uint8Array;
+  readonly byteLength: number;
   readonly header: aliashdr_t;
   readonly poseOffsets: Int32Array;
   posenum: number;
@@ -135,9 +136,18 @@ function Mod_LoadAliasFrame(
   offset: number,
   frame: maliasframedesc_t,
 ): number {
-  const { bytes, header, poseOffsets } = ctx;
+  const { mod, bytes, byteLength, header, poseOffsets } = ctx;
 
   // daliasframe_t: bboxmin (4 bytes), bboxmax (4 bytes), name (16 bytes) = 24 bytes
+  const pinframe = offset + SIZEOF_DALIASFRAME;
+  const nextOffset = pinframe + header.numverts * SIZEOF_TRIVERTX;
+  if (nextOffset > byteLength) {
+    Sys_Error(
+      "Mod_LoadAliasFrame: " + mod.name + " is truncated (need " +
+        nextOffset + " bytes, have " + byteLength + ")",
+    );
+  }
+
   frame.bboxmin.v[0] = bytes[offset];
   frame.bboxmin.v[1] = bytes[offset + 1];
   frame.bboxmin.v[2] = bytes[offset + 2];
@@ -156,11 +166,10 @@ function Mod_LoadAliasFrame(
   }
 
   // trivertx_t data follows the header
-  const pinframe = offset + SIZEOF_DALIASFRAME;
   poseOffsets[ctx.posenum] = pinframe;
   ctx.posenum++;
 
-  return pinframe + header.numverts * SIZEOF_TRIVERTX;
+  return nextOffset;
 }
 
 function Mod_LoadAliasGroup(
@@ -168,10 +177,30 @@ function Mod_LoadAliasGroup(
   offset: number,
   frame: maliasframedesc_t,
 ): number {
-  const { view, bytes, header, poseOffsets } = ctx;
+  const { mod, view, bytes, byteLength, header, poseOffsets } = ctx;
 
   // daliasgroup_t: int numframes, trivertx_t bboxmin, trivertx_t bboxmax = 12 bytes
+  if (offset + SIZEOF_DALIASGROUP > byteLength) {
+    Sys_Error(
+      "Mod_LoadAliasGroup: " + mod.name + " is truncated at offset " + offset,
+    );
+  }
+
   const numframes = view.getInt32(offset, true);
+  if (numframes < 1) {
+    Sys_Error("Mod_LoadAliasGroup: Invalid # of frames: " + numframes);
+  }
+
+  const intervalsEnd = offset + SIZEOF_DALIASGROUP +
+    numframes * SIZEOF_DALIASINTERVAL;
+  const frameStride = SIZEOF_DALIASFRAME + header.numverts * SIZEOF_TRIVERTX;
+  const groupEnd = intervalsEnd + numframes * frameStride;
+  if (groupEnd > byteLength) {
+    Sys_Error(
+      "Mod_LoadAliasGroup: " + mod.name + " is truncated (need " +
+        groupEnd + " bytes, have " + byteLength + ")",
+    );
+  }
 
   frame.firstpose = ctx.posenum;
   frame.numposes = numframes;
@@ -187,7 +216,7 @@ function Mod_LoadAliasGroup(
   frame.interval = view.getFloat32(offset + SIZEOF_DALIASGROUP, true);
 
   // Skip past all intervals
-  let ptemp = offset + SIZEOF_DALIASGROUP + numframes * SIZEOF_DALIASINTERVAL;
+  let ptemp = intervalsEnd;
 
   for (let i = 0; i < numframes; i++) {
     // Deliberate deviation (QuakeSpasm): the C has no check
@@ -198,7 +227,7 @@ function Mod_LoadAliasGroup(
     poseOffsets[ctx.posenum] = ptemp + SIZEOF_DALIASFRAME;
     ctx.posenum++;
 
-    ptemp += SIZEOF_DALIASFRAME + header.numverts * SIZEOF_TRIVERTX;
+    ptemp += frameStride;
   }
 
   return ptemp;
@@ -306,7 +335,7 @@ function Mod_LoadAllSkins(
   offset: number,
   hasUploader: boolean,
 ): number {
-  const { mod, view, bytes, header } = ctx;
+  const { mod, view, bytes, byteLength, header } = ctx;
   const numskins = header.numskins;
   if (numskins < 1 || numskins > MAX_SKINS) {
     Sys_Error("Mod_LoadAliasModel: Invalid # of skins: " + numskins);
@@ -322,6 +351,10 @@ function Mod_LoadAllSkins(
   let pos = offset;
 
   for (let i = 0; i < numskins; i++) {
+    if (pos + SIZEOF_DALIASSKINTYPE > byteLength) {
+      Sys_Error("Mod_LoadAllSkins: " + mod.name + " is truncated at skin " + i);
+    }
+
     const rawSkinType = view.getInt32(pos, true);
     const skintype: aliasskintype_t = rawSkinType === ALIAS_SKIN_SINGLE ?
       ALIAS_SKIN_SINGLE :
@@ -331,7 +364,14 @@ function Mod_LoadAllSkins(
       case ALIAS_SKIN_SINGLE: {
         // Skin data starts after the type int
         const skinDataOfs = pos + SIZEOF_DALIASSKINTYPE;
-        const skin = bytes.subarray(skinDataOfs, skinDataOfs + s);
+        const nextPos = skinDataOfs + s;
+        if (nextPos > byteLength) {
+          Sys_Error(
+            "Mod_LoadAllSkins: " + mod.name + " is truncated (need " +
+              nextPos + " bytes, have " + byteLength + ")",
+          );
+        }
+        const skin = bytes.subarray(skinDataOfs, nextPos);
 
         // with no renderer (dedicated, headless) nothing draws or remaps a skin
         if (hasUploader === true) {
@@ -363,16 +403,37 @@ function Mod_LoadAllSkins(
           Mod_LoadExternalSkinHook(gltexture, name);
         }
 
-        pos = skinDataOfs + s;
+        pos = nextPos;
         break;
       }
 
       case ALIAS_SKIN_GROUP: {
         // animating skin group
         pos += SIZEOF_DALIASSKINTYPE;
+        if (pos + SIZEOF_DALIASSKINGROUP > byteLength) {
+          Sys_Error(
+            "Mod_LoadAllSkins: " + mod.name + " is truncated at skin group " +
+              i,
+          );
+        }
         const groupskins = view.getInt32(pos, true); // daliasskingroup_t.numskins
+        if (groupskins < 1) {
+          Sys_Error(
+            "Mod_LoadAllSkins: Invalid # of group skins: " + groupskins,
+          );
+        }
 
-        pos += SIZEOF_DALIASSKINGROUP + groupskins * SIZEOF_DALIASSKININTERVAL;
+        const intervalsEnd = pos + SIZEOF_DALIASSKINGROUP +
+          groupskins * SIZEOF_DALIASSKININTERVAL;
+        const groupEnd = intervalsEnd + groupskins * s;
+        if (groupEnd > byteLength) {
+          Sys_Error(
+            "Mod_LoadAllSkins: " + mod.name + " is truncated (need " +
+              groupEnd + " bytes, have " + byteLength + ")",
+          );
+        }
+
+        pos = intervalsEnd;
 
         for (let j = 0; j < groupskins; j++) {
           const skin = bytes.subarray(pos, pos + s);
@@ -402,11 +463,9 @@ function Mod_LoadAllSkins(
         }
 
         // fill remaining texture slots
-        if (groupskins > 0) {
-          for (let j = groupskins; j < 4; j++) {
-            header.gl_texturenum[i][j & 3] =
-              header.gl_texturenum[i][j - groupskins];
-          }
+        for (let j = groupskins; j < 4; j++) {
+          header.gl_texturenum[i][j & 3] =
+            header.gl_texturenum[i][j - groupskins];
         }
         break;
       }
@@ -428,10 +487,11 @@ function Mod_LoadAllSkins(
  * Ironwail `.md5mesh` replacement (`WinQuake/gl_model.c` `Mod_LoadAliasModel`).
  */
 export function Mod_LoadAliasModel(mod: model_t, buffer: ArrayBuffer): void {
-  if (buffer.byteLength < SIZEOF_MDL) {
+  const byteLength = buffer.byteLength;
+  if (byteLength < SIZEOF_MDL) {
     Sys_Error(
       "Mod_LoadAliasModel: " + mod.name + " is truncated (" +
-        buffer.byteLength + " bytes)",
+        byteLength + " bytes)",
     );
   }
 
@@ -460,6 +520,12 @@ export function Mod_LoadAliasModel(mod: model_t, buffer: ArrayBuffer): void {
   header.numtris = view.getInt32(64, true);
   header.numframes = view.getInt32(68, true);
 
+  if (header.skinwidth <= 0 || header.skinheight <= 0) {
+    Sys_Error(
+      "Mod_LoadAliasModel: " + mod.name + " has invalid skin dimensions (" +
+        header.skinwidth + "x" + header.skinheight + ")",
+    );
+  }
   // Deliberate deviation (QuakeSpasm): a developer warning, not Sys_Error.
   // No buffer in the port is sized by MAX_LBM_HEIGHT.
   if (header.skinheight > MAX_LBM_HEIGHT) {
@@ -505,6 +571,7 @@ export function Mod_LoadAliasModel(mod: model_t, buffer: ArrayBuffer): void {
     mod,
     view,
     bytes,
+    byteLength,
     header,
     poseOffsets: getScratchPoseOffsets(),
     posenum: 0,
@@ -522,6 +589,12 @@ export function Mod_LoadAliasModel(mod: model_t, buffer: ArrayBuffer): void {
 
     // load base s and t vertices
     // stvert_t: int onseam, int s, int t = 12 bytes
+    const stvertsEnd = pos + header.numverts * SIZEOF_STVERT;
+    if (stvertsEnd > byteLength) {
+      Sys_Error(
+        "Mod_LoadAliasModel: " + mod.name + " is truncated in stverts",
+      );
+    }
     if (hasUploader === true) {
       const stverts = getScratchStverts();
       for (let i = 0; i < header.numverts; i++) {
@@ -531,10 +604,16 @@ export function Mod_LoadAliasModel(mod: model_t, buffer: ArrayBuffer): void {
         stverts[i].t = view.getInt32(o + 8, true);
       }
     }
-    pos += header.numverts * SIZEOF_STVERT;
+    pos = stvertsEnd;
 
     // load triangle lists
     // dtriangle_t: int facesfront, int vertindex[3] = 16 bytes
+    const trisEnd = pos + header.numtris * SIZEOF_DTRIANGLE;
+    if (trisEnd > byteLength) {
+      Sys_Error(
+        "Mod_LoadAliasModel: " + mod.name + " is truncated in triangles",
+      );
+    }
     if (hasUploader === true) {
       const triangles = getScratchTriangles();
       for (let i = 0; i < header.numtris; i++) {
@@ -545,10 +624,15 @@ export function Mod_LoadAliasModel(mod: model_t, buffer: ArrayBuffer): void {
         }
       }
     }
-    pos += header.numtris * SIZEOF_DTRIANGLE;
+    pos = trisEnd;
 
     // load the frames
     for (let i = 0; i < header.numframes; i++) {
+      if (pos + SIZEOF_DALIASFRAMETYPE > byteLength) {
+        Sys_Error(
+          "Mod_LoadAliasModel: " + mod.name + " is truncated at frame " + i,
+        );
+      }
       const rawFrameType = view.getInt32(pos, true);
       const frametype: aliasframetype_t = rawFrameType === ALIAS_SINGLE ?
         ALIAS_SINGLE :

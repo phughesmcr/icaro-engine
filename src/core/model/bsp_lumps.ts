@@ -1187,8 +1187,9 @@ export function loadLeafs(
     leaf.firstmarksurface = slice;
 
     const visofs = view.getInt32(base + 4, true);
-    if (visofs === -1) {
+    if (visofs < 0) {
       leaf.compressed_vis = null;
+      leaf.compressed_vis_offset = 0;
     } else {
       leaf.compressed_vis = loadmodel.visdata;
       leaf.compressed_vis_offset = visofs;
