@@ -38,7 +38,7 @@ import {
   Cvar_RegisterVariable,
   Cvar_SetValue,
 } from "../src/core/cvar.ts";
-import { DEFAULT_GAME, gameContent, games } from "../src/app/games.ts";
+import { chooseGame, gameContent, games } from "../src/app/games.ts";
 import { server_context } from "../src/core/server_context.ts";
 import { Memory_Init } from "../src/core/zone.ts";
 import { PR_Init } from "../src/core/progs/pr_edict.ts";
@@ -428,7 +428,26 @@ async function Host_Init_Server() {
   // Only the game arguments go to COM_InitArgv (see gameArgv)
   COM_SetContent(gameContent);
   COM_InitArgv(gameArgv(CONFIG));
-  const game = games[DEFAULT_GAME];
+  // The paks come first: they may name the game (icaro-module.txt)
+  Sys_Printf("Loading game data...\n");
+  // pak0.pak plus any pak1.pak, pak2.pak... next to it
+  if (await COM_AddPakSequence(CONFIG.pakPath) === 0) {
+    throw new Error("Failed to load " + CONFIG.pakPath);
+  }
+
+  const gameDirs = gameDirectories(
+    CONFIG.pakPath,
+    COM_GameDirArgs(com_args_state.com_argv),
+  );
+  for (const dir of gameDirs) {
+    if (await COM_AddGameDirectory(dir) === 0) {
+      throw new Error("The game directory " + dir + " needs its pak0.pak");
+    }
+  }
+
+  const gameName = chooseGame();
+  Sys_Printf("Game module: %s\n", gameName);
+  const game = games[gameName];
   server_context.game = game;
 
   // Initialize subsystems in order (from host.ts)
@@ -568,23 +587,6 @@ async function Host_Init_Server() {
     sys_ticrate.string = String(CONFIG.ticrate);
   }
   Sys_Printf("Deathmatch mode enabled (deathmatch=%d)\n", deathmatch.value);
-
-  // Load PAK file
-  Sys_Printf("Loading game data...\n");
-  // pak0.pak plus any pak1.pak, pak2.pak... next to it
-  if (await COM_AddPakSequence(CONFIG.pakPath) === 0) {
-    throw new Error("Failed to load " + CONFIG.pakPath);
-  }
-
-  const gameDirs = gameDirectories(
-    CONFIG.pakPath,
-    COM_GameDirArgs(com_args_state.com_argv),
-  );
-  for (const dir of gameDirs) {
-    if (await COM_AddGameDirectory(dir) === 0) {
-      throw new Error("The game directory " + dir + " needs its pak0.pak");
-    }
-  }
 
   // Ironwail host.c Host_Init: LOC_Init, once the game data is mounted. The
   // server resolves the 2021 rerelease's "$key" strings, so this process

@@ -9,7 +9,7 @@ import {
   headless_init,
   headless_run,
 } from "../../src/app/headless_host.ts";
-import { defaultGame } from "../../src/app/client_games.ts";
+import { contentGame } from "../../src/app/client_games.ts";
 import { read } from "../../src/app/dev/netplay.ts";
 import { Cbuf_AddText } from "../../src/core/cmd.ts";
 import { cl, cls } from "../../src/core/client/client.ts";
@@ -409,7 +409,7 @@ async function main() {
     // Above countSocketBytes: it counts what really goes on the socket
     socket_impaired = netplay_impair_websocket(config.profile, config.seed);
   }
-  await headless_init(defaultGame, {
+  await headless_init(contentGame, {
     pak: config.pak,
     pak_sequence: true,
     websocket: true,

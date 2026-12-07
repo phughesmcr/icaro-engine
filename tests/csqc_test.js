@@ -5,7 +5,7 @@
 
 import { assert, assertEqual } from "./support/assert.js";
 import { headless_init, headless_map } from "../src/app/headless_host.ts";
-import { defaultGame } from "../src/app/client_games.ts";
+import { contentGame } from "../src/app/client_games.ts";
 import { GD_BASE_MAPS } from "../gamedata/game_data.ts";
 import { TD_WithBasePak } from "./support/test_data.js";
 import { parm, ProgsWriter } from "./support/synthetic_progs.js";
@@ -66,7 +66,7 @@ import { sbar_state } from "../src/games/quake/sbar_state.ts";
 import { STAT_HEALTH } from "../src/games/quake/quakedef.ts";
 
 // Host_Init runs once per process; the tests share this host and run in order
-await TD_WithBasePak((pak) => headless_init(defaultGame, { pak }));
+await TD_WithBasePak((pak) => headless_init(contentGame, { pak }));
 await headless_map(GD_BASE_MAPS.hub);
 globalThis.window ??= { devicePixelRatio: 1 };
 

@@ -21,8 +21,8 @@ import { COM_CheckRegistered, COM_SetContent } from "../../src/core/common.ts";
 import { quakeContent } from "../../src/games/quake/content.ts";
 import {
   COM_AddPack,
+  COM_BaseIsOwnData,
   COM_FindFile,
-  COM_IcaroBaseMounted,
   COM_LoadPackFile,
 } from "../../src/core/pak.ts";
 import { Pak_Write } from "../../tools/formats/pak.js";
@@ -30,6 +30,7 @@ import { BASE_PAK_PATH } from "../gen/build.js";
 import { Base_DevPak } from "../gen/dev_pak.js";
 import { BASE_MAP_NAMES } from "../gen/map.js";
 import { Base_ReadSources } from "../gen/sources.js";
+import { chooseGame } from "../../src/app/games.ts";
 import { TD_MountBase } from "../../tests/support/test_data.js";
 
 COM_SetContent(quakeContent);
@@ -66,14 +67,15 @@ Deno.test("base wiring: headless_init's opts.base finds the base", async () => {
   same(paths.loose_dirs[0], GD_ICARO_DIR + "id1/", "loose files");
 });
 
-Deno.test("base wiring: TD_MountBase mounts the base as unmodified data", async () => {
+Deno.test("base wiring: TD_MountBase mounts the base, which names its module", async () => {
   const pack = await TD_MountBase();
   assert(pack.files.length > 0, "files");
   for (const map of BASE_MAP_NAMES) {
     assert(await COM_FindFile(map) !== null, map);
   }
   assert(await COM_FindFile("progs.dat") !== null, "the committed progs.dat");
-  same(com_args_state.com_modified, false, "com_modified");
+  same(chooseGame(), "icaro", "the game");
+  assert(COM_BaseIsOwnData(), "not id's data");
 });
 
 Deno.test("base wiring: a game's pak over the base passes the registered check", async () => {
@@ -85,9 +87,17 @@ Deno.test("base wiring: a game's pak over the base passes the registered check",
     ]);
     COM_AddPack(COM_LoadPackFile("mygame/pak0.pak", game.slice().buffer));
     same(com_args_state.com_modified, true, "the game's pak is modified");
-    assert(COM_IcaroBaseMounted(), "the base is mounted");
+    same(chooseGame(), "icaro", "the base's game");
     COM_CheckRegistered(); // a Sys_Error over id's shareware
     same(com_args_state.static_registered, 0, "still shareware");
+
+    const quake = Pak_Write([{
+      name: "icaro-module.txt",
+      data: new TextEncoder().encode("quake\n"),
+    }]);
+    COM_AddPack(COM_LoadPackFile("other/pak0.pak", quake.slice().buffer));
+    same(chooseGame(), "quake", "the game's own choice");
+    COM_CheckRegistered();
   } finally {
     com_args_state.com_modified = modified;
   }

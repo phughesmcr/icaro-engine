@@ -334,6 +334,8 @@ export function Sys_PageURL(roomId?: string | null): string {
 }
 
 const _quietLogAllowPatterns: readonly RegExp[] = [
+  /^Game module: /,
+  /^Warning: no game module /,
   /^Connection from /,
   /^Connection closed:/,
   /^Client .*(connected|removed)\b/,

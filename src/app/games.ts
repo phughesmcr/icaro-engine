@@ -5,7 +5,9 @@
 // client_games.ts, so the dedicated server (server/game_server.ts), which
 // imports this file, loads no client module.
 
+import { Con_Printf } from "../core/com_args.ts";
 import type { GameContent, GameModule } from "../core/game_module.ts";
+import { COM_GameModuleName, GAME_MODULE_FILE } from "../core/pak.ts";
 import { icaroGame } from "../games/icaro/game.ts";
 import { quakeContent } from "../games/quake/content.ts";
 import { quakeGame } from "../games/quake/game.ts";
@@ -25,5 +27,27 @@ export const gameContent: GameContent = quakeContent;
 /** A game in the table. */
 export type GameName = keyof typeof games;
 
-/** The game the entry points start. */
+/** The game of content that names none, which is every Quake mod. */
 export const DEFAULT_GAME: GameName = "quake";
+
+/**
+ * The game the mounted paks name (icaro-module.txt), so an entry point calls
+ * this after it mounts them. A name that isn't in the table warns and gets the
+ * default.
+ */
+export function chooseGame(): GameName {
+  const name = COM_GameModuleName();
+  if (name === null) return DEFAULT_GAME;
+  if (isGameName(name)) return name;
+  Con_Printf(
+    'Warning: no game module "%s" (%s); using "%s"\n',
+    name,
+    GAME_MODULE_FILE,
+    DEFAULT_GAME,
+  );
+  return DEFAULT_GAME;
+}
+
+function isGameName(name: string): name is GameName {
+  return Object.hasOwn(games, name);
+}

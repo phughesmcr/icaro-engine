@@ -11,7 +11,7 @@ import {
   headless_init,
   headless_map,
 } from "../src/app/headless_host.ts";
-import { playableGame } from "../src/app/client_games.ts";
+import { contentGame } from "../src/app/client_games.ts";
 import {
   CL_LoadCSProgsFrom,
   CL_ShutdownCSProgs,
@@ -36,6 +36,7 @@ import {
   key_game,
   key_menu,
 } from "../src/core/keys.ts";
+import { Host_WriteConfiguration } from "../src/core/host.ts";
 import { key_state } from "../src/core/key_state.ts";
 import { OP_ADD_F, OP_DONE } from "../src/core/progs/pr_comp.ts";
 import { cl_qcvm } from "../src/core/progs/progs_state.ts";
@@ -61,7 +62,7 @@ import { qc_services } from "../src/games/shared/qc_services.ts";
 
 const printed = [];
 Con_SetAgentHook((txt) => printed.push(txt));
-await TD_WithBasePak((pak) => headless_init(playableGame("icaro"), { pak }));
+await TD_WithBasePak((pak) => headless_init(contentGame, { pak }));
 Con_SetAgentHook(null);
 // VID_GetPixelRatio reads it; after Host_Init, which adds listeners to a window
 globalThis.window ??= { devicePixelRatio: 1 };
@@ -320,4 +321,28 @@ Deno.test("icaro: New Game asks before it ends a game", () => {
   assert(sv.active, "and does after escape");
   assertEqual(key_state.key_dest, key_menu, "back at the menu");
   press(K_ESCAPE);
+});
+
+Deno.test("icaro: a config saved under Quake's module runs, and Quake's settings outlive this one's", () => {
+  const volume = Cvar_FindVar("volume").string;
+  localStorage.setItem("quake_cvar_hudstyle", "2"); // as Quake's module leaves it
+  localStorage.setItem(
+    "quake_config",
+    'bind "1" "impulse 1"\nhudstyle "2"\nvolume "0.25"\nscr_sbaralpha "1"\n',
+  );
+  const lines = [];
+  Con_SetAgentHook((txt) => lines.push(txt));
+  try {
+    Cmd_ExecuteString("exec config.cfg", src_command);
+    Cbuf_Execute();
+    assertEqual(/unknown/i.test(lines.join("")), false, lines.join(""));
+    assertEqual(Cvar_FindVar("volume").value, 0.25, "a setting both have");
+    assertEqual(Host_WriteConfiguration(), true, "saved");
+    const config = localStorage.getItem("quake_config");
+    assert(config.includes('bind "1" "impulse 1"'), "Quake's key");
+    assertEqual(localStorage.getItem("quake_cvar_hudstyle"), "2", "hudstyle");
+  } finally {
+    Con_SetAgentHook(null);
+    Cvar_Set("volume", volume);
+  }
 });

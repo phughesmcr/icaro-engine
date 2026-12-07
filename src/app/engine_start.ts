@@ -26,7 +26,7 @@ import {
 } from "../platform/browser/url_config.ts";
 import { game_client_state } from "../core/game_client.ts";
 import type { ClientPic } from "../core/game_module.ts";
-import { defaultGame } from "./client_games.ts";
+import { contentGame } from "./client_games.ts";
 import { HostGuard_Create } from "./host_guard.ts";
 import { Cvar_RegisterVariable, Cvar_SetTransient } from "../core/cvar.ts";
 import { Con_Printf } from "../core/console.ts";
@@ -342,7 +342,7 @@ export async function Engine_Start(
   Perf_Mark("engine-start");
   parms.argv = argv;
   parms.argc = parms.argv.length;
-  COM_SetContent(defaultGame.content);
+  COM_SetContent(contentGame.content);
   COM_InitArgv(parms.argv);
 
   // ?cfg.<cvar>= settings (transient, never saved) and trusted desktop CLI
@@ -422,6 +422,7 @@ export async function Engine_Start(
   // what the launcher fetched and this launch didn't use (another base)
   Pak_DropPrefetched();
   Perf_Measure("paks", "paks-start");
+  const { game, clientGame } = contentGame.choose();
 
   // Loose files (custom maps) from the game directory, then id1's, then
   // static/ where this port has always kept them
@@ -444,7 +445,7 @@ export async function Engine_Start(
     vid,
     renderer: browserRenderer.renderer,
     // The game's client half: its menus, HUD and temp entities
-    game: defaultGame.clientGame,
+    game: clientGame,
     getPaletteTable: () => d_8to24table,
     VID_Init,
     VID_Shutdown,
@@ -480,7 +481,7 @@ export async function Engine_Start(
   Cvar_RegisterVariable(webmcp);
 
   Perf_Mark("host-init-start");
-  await Host_Init(parms, defaultGame.game, clhost);
+  await Host_Init(parms, game, clhost);
   Perf_Measure("host-init", "host-init-start");
   UD_Init();
 

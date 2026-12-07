@@ -9,7 +9,7 @@ import {
   headless_map,
   headless_search_paths,
 } from "../src/app/headless_host.ts";
-import { defaultGame } from "../src/app/client_games.ts";
+import { contentGame } from "../src/app/client_games.ts";
 import {
   COM_EnsureFile,
   COM_LoadFile,
@@ -27,7 +27,7 @@ import {
 import { host_state } from "../src/core/host_state.ts";
 import { qcvm } from "../src/core/progs/progs_state.ts";
 import { CRC_Init, CRC_ProcessByte, CRC_Value } from "../src/core/crc.ts";
-import { TD_BasePakBytes } from "./support/test_data.js";
+import { TD_BasePakWithout } from "./support/test_data.js";
 
 function same(actual, expected, what) {
   assert(
@@ -141,37 +141,10 @@ for (let i = 0; i < FIXTURE_COLORMAP.length; i++) {
   FIXTURE_COLORMAP[i] = (i * 7 + 3) & 255;
 }
 
-// common.c COM_CheckRegistered: on shareware data a modified game (any
-// game directory) is a Sys_Error, as in C, so the fixture carries the
-// registered version's gfx/pop.lmp, the 128 big-endian shorts of the pop
-// table in src/core/common.ts
-// A table kept in rows: deno fmt would give each entry its own line
-// deno-fmt-ignore
-const POP = [
-	0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000,
-	0x0000, 0x0000, 0x6600, 0x0000, 0x0000, 0x0000, 0x6600, 0x0000,
-	0x0000, 0x0066, 0x0000, 0x0000, 0x0000, 0x0000, 0x0067, 0x0000,
-	0x0000, 0x6665, 0x0000, 0x0000, 0x0000, 0x0000, 0x0065, 0x6600,
-	0x0063, 0x6561, 0x0000, 0x0000, 0x0000, 0x0000, 0x0061, 0x6563,
-	0x0064, 0x6561, 0x0000, 0x0000, 0x0000, 0x0000, 0x0061, 0x6564,
-	0x0064, 0x6564, 0x0000, 0x6469, 0x6969, 0x6400, 0x0064, 0x6564,
-	0x0063, 0x6568, 0x6200, 0x0064, 0x6864, 0x0000, 0x6268, 0x6563,
-	0x0000, 0x6567, 0x6963, 0x0064, 0x6764, 0x0063, 0x6967, 0x6500,
-	0x0000, 0x6266, 0x6769, 0x6a68, 0x6768, 0x6a69, 0x6766, 0x6200,
-	0x0000, 0x0062, 0x6566, 0x6666, 0x6666, 0x6666, 0x6562, 0x0000,
-	0x0000, 0x0000, 0x0062, 0x6364, 0x6664, 0x6362, 0x0000, 0x0000,
-	0x0000, 0x0000, 0x0000, 0x0062, 0x6662, 0x0000, 0x0000, 0x0000,
-	0x0000, 0x0000, 0x0000, 0x0061, 0x6661, 0x0000, 0x0000, 0x0000,
-	0x0000, 0x0000, 0x0000, 0x0000, 0x6500, 0x0000, 0x0000, 0x0000,
-	0x0000, 0x0000, 0x0000, 0x0000, 0x6400, 0x0000, 0x0000, 0x0000
-];
-const POP_LMP = new Uint8Array(256);
-POP.forEach((v, i) => {
-  POP_LMP[2 * i] = v >> 8;
-  POP_LMP[2 * i + 1] = v & 255;
-});
-
-// <tmp>/id1/pak0.pak is the base pak (opts.base), <tmp>/fixa is the -game
+// <tmp>/id1/pak0.pak is the base pak (opts.base), made a base of a game's own:
+// only icaro-module.txt says that it and the game directories need no
+// registered version (no pak here has gfx/pop.lmp).
+// <tmp>/fixa is the -game
 // directory, and <tmp>/elsewhere/fixb, outside the basedir, is in
 // opts.game_dirs
 const tmp = await Deno.makeTempDir({ prefix: "headless_game_dirs_" });
@@ -181,13 +154,15 @@ globalThis.addEventListener(
   () => Deno.removeSync(tmp, { recursive: true }),
 );
 await Deno.mkdir(tmp + "/id1");
-await Deno.writeFile(tmp + "/id1/pak0.pak", TD_BasePakBytes());
+await Deno.writeFile(
+  tmp + "/id1/pak0.pak",
+  TD_BasePakWithout("icaro-base.txt"),
+);
 await Deno.mkdir(tmp + "/fixa/fixture", { recursive: true });
 await Deno.writeFile(
   tmp + "/fixa/pak0.pak",
   makePak({
     "gfx/colormap.lmp": FIXTURE_COLORMAP,
-    "gfx/pop.lmp": POP_LMP,
     "fixture/a.txt": "fixa",
     "fixture/shared.txt": "fixa",
   }),
@@ -206,7 +181,7 @@ function pakEntry(pak, wanted) {
   }
   throw new Error("the pak has no " + wanted);
 }
-const base_progs = pakEntry(TD_BasePakBytes(), "progs.dat");
+const base_progs = pakEntry(TD_BasePakWithout("icaro-base.txt"), "progs.dat");
 const FIXTURE_PROGS = new Uint8Array(base_progs.length + 4);
 FIXTURE_PROGS.set(base_progs);
 FIXTURE_PROGS.set([1, 2, 3, 4], base_progs.length);
@@ -224,7 +199,7 @@ await Deno.writeTextFile(
 
 // Host_Init runs once per process, so every test shares this host and they
 // run in order
-await headless_init(defaultGame, {
+await headless_init(contentGame, {
   base: tmp,
   argv: ["-game", "fixa"],
   game_dirs: [tmp + "/elsewhere/fixb/"],

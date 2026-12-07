@@ -92,7 +92,8 @@ export function Picture_Parse(text) {
  * sources: base/ as Base_ReadSources returns it; only ENGINE_SOURCE_PREFIX is
  * read. Returns the pak's bytes. Throws when a source is missing or
  * unexpected, or the pak is over ENGINE_PAK_BUDGET. It carries no
- * BASE_PAK_MARKER: COM_AddEnginePak keeps com_modified as it was.
+ * BASE_MODULE_FILE: it is mounted under every base, so the file would choose a
+ * module for Quake too. COM_AddEnginePak keeps com_modified as it was.
  */
 export function EnginePak_Build(sources) {
   for (const name of sources.keys()) {

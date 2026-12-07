@@ -9,7 +9,7 @@ import {
   headless_init,
   headless_map,
 } from "../src/app/headless_host.ts";
-import { defaultGame } from "../src/app/client_games.ts";
+import { fixedGame } from "../src/app/client_games.ts";
 import {
   ca_connected,
   cl,
@@ -38,7 +38,7 @@ import {
 
 // Host_Init runs once per process, so every test shares this host and they
 // run in order
-await TD_WithBasePak((pak) => headless_init(defaultGame, { pak }));
+await TD_WithBasePak((pak) => headless_init(fixedGame("quake"), { pak }));
 
 function stepFrames(count) {
   let ran = 0;
