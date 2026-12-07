@@ -1,4 +1,4 @@
-// Origin: WinQuake/gl_model.c; WinQuake/gl_rmisc.c; QuakeSpasm Quake/gl_texmgr.c; Ironwail Quake/gl_texmgr.c
+// Origin: WinQuake/gl_model.c; WinQuake/gl_rmisc.c; QuakeSpasm Quake/gl_texmgr.c
 // The model cache: Mod_Init, Mod_ClearAll, Mod_LoadModel, Mod_ForName,
 // Mod_Print; Mod_FindName, the PVS helpers and what the loaders share are in
 // mod_shared.ts, which this module re-exports.
@@ -129,62 +129,7 @@ export const gl_texture_anisotropy = {
   flags: URL_SAFE,
 };
 
-/**
- * TexMgr_AlphaEdgeFix (Ironwail/QuakeSpasm gl_texmgr.c): "eliminate pink
- * edges". Pure RGBA pixel operation, shared by gl_model_upload.ts and tests.
- */
-export function TexMgr_AlphaEdgeFix(
-  data: Uint8Array,
-  width: number,
-  height: number,
-): void {
-  let n = 0;
-  let c0 = 0;
-  let c1 = 0;
-  let c2 = 0;
-  let dest = 0;
-
-  for (let i = 0; i < height; i++) {
-    const lastrow = width * 4 * ((i === 0) ? height - 1 : i - 1);
-    const thisrow = width * 4 * i;
-    const nextrow = width * 4 * ((i === height - 1) ? 0 : i + 1);
-
-    for (let j = 0; j < width; j++, dest += 4) {
-      if (data[dest + 3] !== 0) continue; // not transparent
-
-      const lastpix = 4 * ((j === 0) ? width - 1 : j - 1);
-      const thispix = 4 * j;
-      const nextpix = 4 * ((j === width - 1) ? 0 : j + 1);
-
-      // the eight neighbours: three rows by three columns, less this texel
-      for (let r = 0; r < 3; r++) {
-        const row = r === 0 ? lastrow : (r === 1 ? thisrow : nextrow);
-        for (let p = 0; p < 3; p++) {
-          if (r === 1 && p === 1) continue;
-          const b = row + (p === 0 ? lastpix : (p === 1 ? thispix : nextpix));
-          if (data[b + 3] !== 0) {
-            c0 += data[b];
-            c1 += data[b + 1];
-            c2 += data[b + 2];
-            n++;
-          }
-        }
-      }
-
-      // average all non-transparent neighbors
-      if (n !== 0) {
-        data[dest] = (c0 / n) | 0;
-        data[dest + 1] = (c1 / n) | 0;
-        data[dest + 2] = (c2 / n) | 0;
-        n =
-          c0 =
-          c1 =
-          c2 =
-            0;
-      }
-    }
-  }
-}
+export { TexMgr_AlphaEdgeFix } from "../image.ts";
 
 // R_InitTextures (CPU fallback descriptor; attaches GPU texture via hook)
 

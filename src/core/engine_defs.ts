@@ -170,23 +170,38 @@ export const LERP_FINISH = 1 << 4; // use lerpfinish time from server update ins
 // twice as much, and a client holds thousands of both.
 const VEC3_BYTES = 12;
 
-// entity_state_t - baseline state for entity
+/** Networked baseline/delta entity state (`quakedef.h`). */
 export class entity_state_t {
-  number = 0; // entity number (QW delta compression)
-  flags = 0; // PE_* delta bits (QW delta compression); PE_SOLID is carried by solid
+  /** Entity slot number (QW delta compression). */
+  number = 0;
+  /** `PE_*` delta bitmask (`PE_SOLID` is carried by `solid`). */
+  flags = 0;
+  /** World-space origin (`x, y, z`). */
   origin: Float32Array;
+  /** Euler angles (`pitch, yaw, roll`). */
   angles: Float32Array;
+  /** Precached model index. */
   modelindex = 0;
+  /** Animation frame index. */
   frame = 0;
+  /** Player colourmap index. */
   colormap = 0;
+  /** Alias model skin index. */
   skin = 0;
+  /** Entity effect flags (`EF_*`). */
   effects = 0;
-  solid = 0; // PS_* bits, sent with PE_SOLID
-  mins: Float32Array; // box for PS_BOX
+  /** `PS_*` solidity bits sent with `PE_SOLID`. */
+  solid = 0;
+  /** Minimum bounding-box corner for `PS_BOX`. */
+  mins: Float32Array;
+  /** Maximum bounding-box corner for `PS_BOX`. */
   maxs: Float32Array;
-  alpha = 0; // ENTALPHA_* byte (Ironwail entity_state_t), sent with PE_ALPHA
-  scale = ENTSCALE_DEFAULT;
+  /** `ENTALPHA_*` opacity byte (Ironwail `entity_state_t`), sent with `PE_ALPHA`. */
+  alpha = 0;
+  /** `ENTSCALE_*` scale byte (`16` = `1.0`). */
+  scale: number = ENTSCALE_DEFAULT;
 
+  /** Allocates the four vec3 fields over one shared `ArrayBuffer`. */
   constructor() {
     const slab = new ArrayBuffer(4 * VEC3_BYTES);
     this.origin = new Float32Array(slab, 0, 3);
@@ -195,6 +210,7 @@ export class entity_state_t {
     this.maxs = new Float32Array(slab, 3 * VEC3_BYTES, 3);
   }
 
+  /** Copies every scalar and vector component from `other` into `this`. */
   copyFrom(other: entity_state_t): void {
     this.number = other.number;
     this.flags = other.flags;
@@ -231,11 +247,16 @@ export class dlight_t {
   color = new Float32Array([1, 1, 1]); // johnfitz -- lit support via lordhavoc
 }
 
+/** Static entity fragment linking an `entity_t` into a BSP `mleaf_t` (`render.h`). */
 export class efrag_t {
+  /** BSP leaf containing this entity fragment. */
   leaf: mleaf_t | null = null;
-  leafnext: efrag_t | null = null; // next efrag in same leaf
-  entity: entity_t | null = null; // owning entity
-  entnext: efrag_t | null = null; // next efrag for same entity
+  /** Next entity fragment in the same leaf. */
+  leafnext: efrag_t | null = null;
+  /** Owning static entity. */
+  entity: entity_t | null = null;
+  /** Next entity fragment belonging to the same entity. */
+  entnext: efrag_t | null = null;
 }
 
 /**
@@ -244,55 +265,91 @@ export class efrag_t {
  */
 export interface entity_t extends EntitySlots {}
 
+/** Client-side renderable entity (`render.h`). */
 export class entity_t {
-  forcelink = false; // model changed
+  /** Model changed; force efrag relinking. */
+  forcelink = false;
 
+  /** Network update type tag. */
   update_type = 0;
 
-  baseline = new entity_state_t(); // to fill in defaults in updates
+  /** Baseline state used to fill defaults during server updates. */
+  baseline: entity_state_t = new entity_state_t();
 
-  msgtime = 0; // time of last update
-  msg_origins: [Float32Array, Float32Array]; // last two updates (0 is newest)
+  /** Timestamp of the most recent server update. */
+  msgtime = 0;
+  /** Last two server origin updates (`[0]` is newest). */
+  msg_origins: [Float32Array, Float32Array];
+  /** Interpolated world-space origin. */
   origin: Float32Array;
-  msg_angles: [Float32Array, Float32Array]; // last two updates (0 is newest)
+  /** Last two server angle updates (`[0]` is newest). */
+  msg_angles: [Float32Array, Float32Array];
+  /** Interpolated Euler angles. */
   angles: Float32Array;
-  model: model_t | null = null; // NULL = no model
-  efrag: efrag_t | null = null; // linked list of efrags
+  /** Assigned model (`null` means invisible/unlinked). */
+  model: model_t | null = null;
+  /** Linked list of BSP leaf efrags for static entities. */
+  efrag: efrag_t | null = null;
+  /** Current animation frame index. */
   frame = 0;
-  syncbase = 0; // for client-side animations
-  colormap: Uint8Array | null = null; // byte pointer
-  effects = 0; // light, particles, etc
-  skinnum = 0; // for Alias models
-  alpha = 0; // johnfitz -- alpha (ENTALPHA_*; 0 is opaque)
-  scale = ENTSCALE_DEFAULT; // ENTSCALE_* byte (QuakeSpasm render.h), 16 is 1.0
-  visframe = 0; // last frame this entity was found in an active leaf
+  /** Random animation phase offset for `ST_RAND` models. */
+  syncbase = 0;
+  /** Optional translated colourmap table pointer. */
+  colormap: Uint8Array | null = null;
+  /** Active entity effect flags (`EF_*`). */
+  effects = 0;
+  /** Active alias skin index. */
+  skinnum = 0;
+  /** `ENTALPHA_*` alpha byte (`0` = opaque). */
+  alpha = 0;
+  /** `ENTSCALE_*` scale byte (`16` = `1.0`). */
+  scale: number = ENTSCALE_DEFAULT;
+  /** Last frame in which this entity appeared in an active leaf. */
+  visframe = 0;
 
-  dlightframe = 0; // dynamic lighting
+  /** Last frame in which `dlightbits` was refreshed. */
+  dlightframe = 0;
+  /** Dynamic light bitmask affecting this entity. */
   dlightbits = 0;
 
-  // FIXME: could turn these into a union
+  /** Trivial-accept frustum culling hint. */
   trivial_accept = 0;
-  topnode: mnode_t | null = null; // for bmodels, first world node that splits bmodel, or NULL if not split
+  /** For brush models, first world BSP node splitting the bmodel (or `null`). */
+  topnode: mnode_t | null = null;
 
-  _lastPESeq = 0; // last server sequence this entity was updated from packet entities (for interpolation)
+  /** Last server sequence that updated this entity from packet entities. */
+  _lastPESeq = 0;
 
   // johnfitz -- lerping (FitzQuake/QuakeSpasm render.h; see LERP_*).
   // A new entity starts with nothing to lerp from.
-  lerpflags = LERP_RESETMOVE | LERP_RESETANIM;
-  lerpstart = 0; // animation lerping
-  lerptime = 0; // animation lerping
-  lerpfinish = 0; // lerping -- server sent us a more accurate interval, use it instead of 0.1
-  previouspose = 0; // animation lerping
-  currentpose = 0; // animation lerping
-  movelerpstart = 0; // transform lerping
-  previousorigin: Float32Array; // transform lerping
-  currentorigin: Float32Array; // transform lerping
-  previousangles: Float32Array; // transform lerping
-  currentangles: Float32Array; // transform lerping
-  _lerphdr: aliashdr_t | null = null; // aliashdr the poses above index (port-only guard)
-  /** cl_entities index, set by CL_EnsureEntities (C: ent - cl_entities) */
+  /** Interpolation control bitmask (`LERP_*`). */
+  lerpflags: number = LERP_RESETMOVE | LERP_RESETANIM;
+  /** Animation lerp start timestamp. */
+  lerpstart = 0;
+  /** Animation lerp duration in seconds. */
+  lerptime = 0;
+  /** Server-provided target timestamp for `LERP_FINISH`. */
+  lerpfinish = 0;
+  /** Previous alias pose index for frame interpolation. */
+  previouspose = 0;
+  /** Current alias pose index for frame interpolation. */
+  currentpose = 0;
+  /** Transform lerp start timestamp. */
+  movelerpstart = 0;
+  /** Previous origin for transform lerping. */
+  previousorigin: Float32Array;
+  /** Current origin for transform lerping. */
+  currentorigin: Float32Array;
+  /** Previous angles for transform lerping. */
+  previousangles: Float32Array;
+  /** Current angles for transform lerping. */
+  currentangles: Float32Array;
+  /** Alias header whose poses `previouspose`/`currentpose` index (port-only guard). */
+  _lerphdr: aliashdr_t | null = null;
+  /** `cl_entities` index, set by `CL_EnsureEntities` (C: `ent - cl_entities`). */
   declare _entityIndex?: number;
 
+  /** Allocates the ten vec3 fields over one shared `ArrayBuffer`. */
   constructor() {
     const slab = new ArrayBuffer(10 * VEC3_BYTES);
     this.msg_origins = [

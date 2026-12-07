@@ -23,7 +23,9 @@ const gl_warp = await import("../src/render/gl_warp.ts");
 const { Cmd_ExecuteString, src_command } = await import(
   "../src/core/console/cmd.ts"
 );
-const { model_state } = await import("../src/core/model/model_state.ts");
+const { createModelState, model_state } = await import(
+  "../src/core/model/model_state.ts"
+);
 const bspfile = await import("../src/core/bspfile.ts");
 const { COM_AddPack } = await import("../src/core/pak.ts");
 const { GL_LoadTexture } = await import("../src/render/gl_model_upload.ts");
@@ -850,4 +852,55 @@ Deno.test("texture lump skips bad offsets and clamps pixels to the lump", () => 
   assertEqual(tx.pixels[140], 0, "first byte past the lump");
   assertEqual(tx.pixels[0], 7, "copied pixel");
   assertEqual(tx.pixels[tx.pixels.length - 1], 0, "pixel past the lump left 0");
+});
+
+Deno.test("createModelState returns isolated model_state_t instances", () => {
+  const a = createModelState();
+  const b = createModelState();
+
+  assertEqual(a !== b, true, "distinct instances");
+  assertEqual(a !== model_state, true, "distinct from default singleton");
+  assertEqual(a.loadmodel, null, "initial loadmodel");
+  assertEqual(a.r_notexture_mip, null, "initial r_notexture_mip");
+  assertEqual(a.solidskytexture, null, "initial solidskytexture");
+  assertEqual(a.alphaskytexture, null, "initial alphaskytexture");
+  assertEqual(a.mod_numknown, 0, "initial mod_numknown");
+  assertEqual(a.uploader, null, "initial uploader");
+
+  a.mod_numknown = 42;
+  a.loadmodel = new types_mod.model_t();
+  assertEqual(b.mod_numknown, 0, "b mod_numknown isolated");
+  assertEqual(b.loadmodel, null, "b loadmodel isolated");
+});
+
+Deno.test("mod_types type guards distinguish brush, alias, sprite models and leaf nodes", () => {
+  const brush = new types_mod.model_t();
+  brush.type = types_mod.mod_brush;
+  const alias = new types_mod.model_t();
+  alias.type = types_mod.mod_alias;
+  const sprite = new types_mod.model_t();
+  sprite.type = types_mod.mod_sprite;
+
+  assertEqual(types_mod.isBrushModel(brush), true, "brush isBrushModel");
+  assertEqual(types_mod.isAliasModel(brush), false, "brush isAliasModel");
+  assertEqual(types_mod.isSpriteModel(brush), false, "brush isSpriteModel");
+
+  assertEqual(types_mod.isBrushModel(alias), false, "alias isBrushModel");
+  assertEqual(types_mod.isAliasModel(alias), true, "alias isAliasModel");
+  assertEqual(types_mod.isSpriteModel(alias), false, "alias isSpriteModel");
+
+  assertEqual(types_mod.isBrushModel(sprite), false, "sprite isBrushModel");
+  assertEqual(types_mod.isAliasModel(sprite), false, "sprite isAliasModel");
+  assertEqual(types_mod.isSpriteModel(sprite), true, "sprite isSpriteModel");
+
+  const node = new types_mod.mnode_t();
+  node.contents = 0;
+  const solidLeaf = new types_mod.mleaf_t();
+  solidLeaf.contents = bspfile.CONTENTS_SOLID;
+  const emptyLeaf = new types_mod.mleaf_t();
+  emptyLeaf.contents = bspfile.CONTENTS_EMPTY;
+
+  assertEqual(types_mod.isLeafNode(node), false, "internal node is not leaf");
+  assertEqual(types_mod.isLeafNode(solidLeaf), true, "solid leaf is leaf");
+  assertEqual(types_mod.isLeafNode(emptyLeaf), true, "empty leaf is leaf");
 });

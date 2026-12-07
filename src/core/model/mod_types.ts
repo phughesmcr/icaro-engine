@@ -1,12 +1,23 @@
-// Origin: WinQuake/gl_model.h; WinQuake/modelgen.h; WinQuake/spritegn.h; QuakeSpasm Quake/gl_model.h; QuakeSpasm Quake/gl_rmain.c; Ironwail Quake/gl_model.h
-// Model constants and the in-memory model structures (m*_t, aliashdr_t,
-// msprite_t, model_t), which the loaders and the model cache share.
-// Imports nothing from the loaders or the model cache: model.ts and
-// mod_alias.ts build these structs at module load, so this module has to
-// evaluate before them.
+/**
+ * Model format constants (`modelgen.h`, `spritegn.h`, `gl_model.h`) and
+ * in-memory model structures (`m*_t`, `aliashdr_t`, `msprite_t`, `model_t`)
+ * shared by the model loaders and model cache.
+ *
+ * Imports nothing from the loaders or model cache so `model.ts` and
+ * `mod_alias.ts` can instantiate these structs at module load.
+ *
+ * Origin: WinQuake/gl_model.h; WinQuake/modelgen.h; WinQuake/spritegn.h; QuakeSpasm Quake/gl_model.h; QuakeSpasm Quake/gl_rmain.c; Ironwail Quake/gl_model.h
+ *
+ * @module
+ */
 
-import { URL_SAFE } from "../../platform/trust.ts";
-import { type efrag_t, MAX_DLIGHTS } from "../engine_defs.ts";
+import { type TrustFlags, URL_SAFE } from "../../platform/trust.ts";
+import {
+  type efrag_t,
+  type entity_state_t,
+  type entity_t,
+  MAX_DLIGHTS,
+} from "../engine_defs.ts";
 import {
   MAX_MAP_HULLS,
   MAXLIGHTMAPS,
@@ -14,91 +25,179 @@ import {
   NUM_AMBIENTS,
 } from "../bspfile.ts";
 import type { CvarDesc } from "../../platform/vid_state.ts";
-import type { GpuTexture } from "../render_port.ts";
+import type {
+  EntitySlots,
+  GpuTexture,
+  gpuTexture,
+  GpuTextureSlots,
+} from "../render_port.ts";
+
+export type {
+  CvarDesc,
+  efrag_t,
+  entity_state_t,
+  entity_t,
+  EntitySlots,
+  GpuTexture,
+  gpuTexture,
+  GpuTextureSlots,
+  TrustFlags,
+};
 
 // modelgen.h constants
 
-export const ALIAS_VERSION = 6;
-export const ALIAS_ONSEAM = 0x0020;
+/** Alias model (`.mdl`) format version number. */
+export const ALIAS_VERSION: number = 6;
+
+/** Skin-coordinate vertex flag indicating a vertex lies on the back/front seam. */
+export const ALIAS_ONSEAM: number = 0x0020;
 
 // synctype_t
-export const ST_SYNC = 0;
-export const ST_RAND = 1;
+
+/** Synchronized animation timing across all entities using the model. */
+export const ST_SYNC = 0 as const;
+
+/** Randomized animation phase offset per entity. */
+export const ST_RAND = 1 as const;
+
+/** Animation synchronization mode (`ST_SYNC` or `ST_RAND`). */
+export type synctype_t = typeof ST_SYNC | typeof ST_RAND;
 
 // aliasframetype_t
-export const ALIAS_SINGLE = 0;
-export const ALIAS_GROUP = 1;
+
+/** Single-pose alias frame entry. */
+export const ALIAS_SINGLE: number = 0;
+
+/** Multi-pose animated alias frame group entry. */
+export const ALIAS_GROUP: number = 1;
 
 // aliasskintype_t
-export const ALIAS_SKIN_SINGLE = 0;
-export const ALIAS_SKIN_GROUP = 1;
 
-export const DT_FACES_FRONT = 0x0010;
+/** Single-frame alias skin entry. */
+export const ALIAS_SKIN_SINGLE: number = 0;
 
-// little-endian "IDPO"
-export const IDPOLYHEADER = ("O".charCodeAt(0) << 24) +
+/** Multi-frame animated alias skin group entry. */
+export const ALIAS_SKIN_GROUP: number = 1;
+
+/** Triangle flag indicating the triangle faces the front half of the skin. */
+export const DT_FACES_FRONT: number = 0x0010;
+
+/** Little-endian `"IDPO"` magic header for Quake `.mdl` alias models. */
+export const IDPOLYHEADER: number = ("O".charCodeAt(0) << 24) +
   ("P".charCodeAt(0) << 16) + ("D".charCodeAt(0) << 8) + "I".charCodeAt(0);
 
-export const ALIAS_BASE_SIZE_RATIO = 1.0 / 11.0;
-export const MAX_LBM_HEIGHT = 480;
+/** Scaling ratio applied to an alias model's base size metric. */
+export const ALIAS_BASE_SIZE_RATIO: number = 1.0 / 11.0;
+
+/** Maximum allowed height in pixels for an alias model skin. */
+export const MAX_LBM_HEIGHT: number = 480;
 
 // spritegn.h constants
 
-export const SPRITE_VERSION = 1;
+/** Sprite model (`.spr`) format version number. */
+export const SPRITE_VERSION: number = 1;
 
-export const SPR_VP_PARALLEL_UPRIGHT = 0;
-export const SPR_FACING_UPRIGHT = 1;
-export const SPR_VP_PARALLEL = 2;
-export const SPR_ORIENTED = 3;
-export const SPR_VP_PARALLEL_ORIENTED = 4;
+/** Sprite billboard facing the view plane while staying vertically upright. */
+export const SPR_VP_PARALLEL_UPRIGHT: number = 0;
+
+/** Sprite billboard facing the camera origin while staying vertically upright. */
+export const SPR_FACING_UPRIGHT: number = 1;
+
+/** Sprite billboard always parallel to the view plane. */
+export const SPR_VP_PARALLEL: number = 2;
+
+/** Sprite oriented according to the entity's own angles. */
+export const SPR_ORIENTED: number = 3;
+
+/** Sprite parallel to the view plane and rotated by entity roll. */
+export const SPR_VP_PARALLEL_ORIENTED: number = 4;
 
 // spriteframetype_t
-export const SPR_SINGLE = 0;
-export const SPR_GROUP = 1;
 
-// little-endian "IDSP"
-export const IDSPRITEHEADER = ("P".charCodeAt(0) << 24) +
+/** Single-image sprite frame entry. */
+export const SPR_SINGLE: number = 0;
+
+/** Multi-image animated sprite frame group entry. */
+export const SPR_GROUP: number = 1;
+
+/** Little-endian `"IDSP"` magic header for Quake `.spr` sprite models. */
+export const IDSPRITEHEADER: number = ("P".charCodeAt(0) << 24) +
   ("S".charCodeAt(0) << 16) + ("D".charCodeAt(0) << 8) + "I".charCodeAt(0);
 
 // gl_model.h -- entity effects
 
-export const EF_BRIGHTFIELD = 1;
-export const EF_MUZZLEFLASH = 2;
-export const EF_BRIGHTLIGHT = 4;
-export const EF_DIMLIGHT = 8;
+/** Entity effect flag: surround entity with floating yellow particles. */
+export const EF_BRIGHTFIELD: number = 1;
+
+/** Entity effect flag: momentary dynamic flash at the entity origin. */
+export const EF_MUZZLEFLASH: number = 2;
+
+/** Entity effect flag: large persistent dynamic light around the entity. */
+export const EF_BRIGHTLIGHT: number = 4;
+
+/** Entity effect flag: smaller persistent dynamic light around the entity. */
+export const EF_DIMLIGHT: number = 8;
 
 // Surface flags
 
-export const SURF_PLANEBACK = 2;
-export const SURF_DRAWSKY = 4;
-export const SURF_DRAWSPRITE = 8;
-export const SURF_DRAWTURB = 0x10;
-export const SURF_DRAWTILED = 0x20;
-export const SURF_DRAWBACKGROUND = 0x40;
-export const SURF_UNDERWATER = 0x80;
+/** Surface normal points opposite its BSP plane normal. */
+export const SURF_PLANEBACK: number = 2;
+
+/** Surface renders with scrolling sky layers. */
+export const SURF_DRAWSKY: number = 4;
+
+/** Surface renders as a sprite. */
+export const SURF_DRAWSPRITE: number = 8;
+
+/** Surface renders with turbulent liquid warp. */
+export const SURF_DRAWTURB: number = 0x10;
+
+/** Surface uses tiled texture coordinates. */
+export const SURF_DRAWTILED: number = 0x20;
+
+/** Surface renders as background geometry. */
+export const SURF_DRAWBACKGROUND: number = 0x40;
+
+/** Surface polygon lies underwater and receives underwater warp. */
+export const SURF_UNDERWATER: number = 0x80;
+
 // Deliberate deviation, from QuakeSpasm (gl_model.h): which liquid a
 // SURF_DRAWTURB surface is, so gl_water.ts can give lava, slime and
 // teleporters their own alpha (r_lavaalpha, r_slimealpha, r_telealpha)
-export const SURF_DRAWLAVA = 0x400;
-export const SURF_DRAWSLIME = 0x800;
-export const SURF_DRAWTELE = 0x1000;
-export const SURF_DRAWWATER = 0x2000;
+
+/** Liquid subtype flag for lava surfaces (QuakeSpasm `gl_model.h`). */
+export const SURF_DRAWLAVA: number = 0x400;
+
+/** Liquid subtype flag for slime surfaces (QuakeSpasm `gl_model.h`). */
+export const SURF_DRAWSLIME: number = 0x800;
+
+/** Liquid subtype flag for teleporter surfaces (QuakeSpasm `gl_model.h`). */
+export const SURF_DRAWTELE: number = 0x1000;
+
+/** Liquid subtype flag for water surfaces (QuakeSpasm `gl_model.h`). */
+export const SURF_DRAWWATER: number = 0x2000;
 
 // Deliberate deviation, from QuakeSpasm (gl_rmain.c): per-liquid alpha.
 // 0 means "use r_wateralpha", so the defaults keep GLQuake's look. QS
 // registers them in R_Init (gl_rmisc.c); here Mod_Init does.
+
+/** Per-liquid lava alpha override cvar (`0` falls back to `r_wateralpha`). */
 export const r_lavaalpha: CvarDesc = {
   name: "r_lavaalpha",
   string: "0",
   value: 0,
   flags: URL_SAFE,
 };
+
+/** Per-liquid slime alpha override cvar (`0` falls back to `r_wateralpha`). */
 export const r_slimealpha: CvarDesc = {
   name: "r_slimealpha",
   string: "0",
   value: 0,
   flags: URL_SAFE,
 };
+
+/** Per-liquid teleporter alpha override cvar (`0` falls back to `r_wateralpha`). */
 export const r_telealpha: CvarDesc = {
   name: "r_telealpha",
   string: "0",
@@ -108,51 +207,113 @@ export const r_telealpha: CvarDesc = {
 
 // Plane sides
 
-export const SIDE_FRONT = 0;
-export const SIDE_BACK = 1;
-export const SIDE_ON = 2;
+/** Point or polygon lies in front of a splitting plane. */
+export const SIDE_FRONT: number = 0;
 
-/** Floats per glpoly_t vertex: x, y, z, s, t, lightmap s, lightmap t. */
-export const VERTEXSIZE = 7;
+/** Point or polygon lies behind a splitting plane. */
+export const SIDE_BACK: number = 1;
+
+/** Point or polygon lies on a splitting plane. */
+export const SIDE_ON: number = 2;
+
+/** Floats per `glpoly_t` vertex: `x, y, z, s, t, lightmap s, lightmap t`. */
+export const VERTEXSIZE: number = 7;
 
 // Model types
 
-export const mod_brush = 0;
-export const mod_sprite = 1;
-export const mod_alias = 2;
+/** Brush (`.bsp` or inline `*n`) model type discriminant. */
+export const mod_brush = 0 as const;
+
+/** Sprite (`.spr`) model type discriminant. */
+export const mod_sprite = 1 as const;
+
+/** Alias (`.mdl`) model type discriminant. */
+export const mod_alias = 2 as const;
+
+/** Discriminant union for `model_t.type` (`mod_brush`, `mod_sprite`, `mod_alias`). */
+export type modtype_t =
+  | typeof mod_brush
+  | typeof mod_sprite
+  | typeof mod_alias;
+
+// MD5 replacement load states (model_t.md5state)
+
+/** MD5 replacement has not yet been searched for (`r_enhancedmodels` was `0`). */
+export const MD5_UNTRIED = 0 as const;
+
+/** MD5 replacement `.md5mesh`/`.md5anim` files are currently being fetched. */
+export const MD5_PENDING = 1 as const;
+
+/** MD5 replacement lookup finished (`md5hdr` holds the loaded header or `null`). */
+export const MD5_DONE = 2 as const;
+
+/** Lifecycle state of a model's `.md5mesh` replacement lookup. */
+export type md5state_t =
+  | typeof MD5_UNTRIED
+  | typeof MD5_PENDING
+  | typeof MD5_DONE;
 
 // Entity effect flags (model flags from MDL header)
 
-export const EF_ROCKET = 1; // leave a trail
-export const EF_GRENADE = 2; // leave a trail
-export const EF_GIB = 4; // leave a trail
-export const EF_ROTATE = 8; // rotate (bonus items)
-export const EF_TRACER = 16; // green split trail
-export const EF_ZOMGIB = 32; // small blood trail
-export const EF_TRACER2 = 64; // orange split trail + rotate
-export const EF_TRACER3 = 128; // purple trail
+/** Model flag: leave a rocket smoke trail. */
+export const EF_ROCKET: number = 1;
+
+/** Model flag: leave a grenade smoke trail. */
+export const EF_GRENADE: number = 2;
+
+/** Model flag: leave a blood gib trail. */
+export const EF_GIB: number = 4;
+
+/** Model flag: rotate continuously (bonus items). */
+export const EF_ROTATE: number = 8;
+
+/** Model flag: leave a green wizard tracer trail. */
+export const EF_TRACER: number = 16;
+
+/** Model flag: leave a small zombie gib blood trail. */
+export const EF_ZOMGIB: number = 32;
+
+/** Model flag: leave an orange tracer trail and rotate. */
+export const EF_TRACER2: number = 64;
+
+/** Model flag: leave a purple vore tracer trail. */
+export const EF_TRACER3: number = 128;
 
 // Deliberate deviation, from FitzQuake/QuakeSpasm (gl_model.h): flags that
 // aren't in the mdl, set by Mod_SetExtraFlags.
-export const MOD_NOLERP = 256; // don't lerp when animating
+
+/** Extra model flag disabling frame interpolation when animating (`Mod_SetExtraFlags`). */
+export const MOD_NOLERP: number = 256;
 
 // Deliberate deviation, from MarkV/QSS via QuakeSpasm and Ironwail
 // (gl_model.h): a model flag that makes palette index 255 transparent in
 // the mdl's skins. Mods set it in the mdl header; id's models don't.
-export const MF_HOLEY = 1 << 14;
+
+/** Model header flag making palette index 255 transparent in `.mdl` skins. */
+export const MF_HOLEY: number = 1 << 14;
 
 // Alias model limits
 
-export const MAX_SKINS = 32;
+/** Maximum number of skins per alias model. */
+export const MAX_SKINS: number = 32;
+
 // Deliberate deviation: QuakeSpasm's limits, were 1024, 256 and 2048 in
 // GLQuake. gl_mesh.ts sizes its BuildTris buffers from MAXALIASTRIS and keeps
 // its own copy of it (import cycle), so change both together.
-export const MAXALIASVERTS = 2400;
-export const MAXALIASFRAMES = 1024;
-export const MAXALIASTRIS = 4096;
+
+/** Maximum number of vertices in an alias model (QuakeSpasm limit). */
+export const MAXALIASVERTS: number = 2400;
+
+/** Maximum number of frames in an alias model (QuakeSpasm limit). */
+export const MAXALIASFRAMES: number = 1024;
+
+/** Maximum number of triangles in an alias model (QuakeSpasm limit). */
+export const MAXALIASTRIS: number = 4096;
 
 // Deliberate deviation: QuakeSpasm's surface extents limit, 512 in GLQuake
-export const MAX_SURFACE_EXTENTS = 2000;
+
+/** Maximum lightmapped surface extent in texels (QuakeSpasm limit). */
+export const MAX_SURFACE_EXTENTS: number = 2000;
 
 // In-memory model structures (m*_t)
 
@@ -160,9 +321,13 @@ export const MAX_SURFACE_EXTENTS = 2000;
 // per struct costs ~6x a view over a shared buffer in V8 (a BSP has tens of
 // thousands of structs), and each backing store adds GC work. A struct built
 // without a slab allocates its own, as before. Slab offsets are 4-aligned.
+
+/** In-memory BSP vertex position (`gl_model.h`). */
 export class mvertex_t {
+  /** 3-component world-space vertex position (`x, y, z`). */
   position: Float32Array;
 
+  /** Creates a vertex backed by `buffer` at `byteOffset` or its own `Float32Array(3)`. */
   constructor(buffer: ArrayBuffer | null = null, byteOffset = 0) {
     this.position = buffer !== null ?
       new Float32Array(buffer, byteOffset, 3) :
@@ -170,12 +335,18 @@ export class mvertex_t {
   }
 }
 
+/** In-memory BSP splitting plane (`gl_model.h`). */
 export class mplane_t {
+  /** Unit surface normal (`x, y, z`). */
   normal: Float32Array;
+  /** Plane distance from origin along `normal`. */
   dist = 0;
-  type = 0; // for texture axis selection and fast side tests
-  signbits = 0; // signx + signy<<1 + signz<<2
+  /** Axial classification (`PLANE_X..PLANE_ANYZ`) for fast side tests. */
+  type = 0;
+  /** Normal component sign bitmask (`signx + (signy << 1) + (signz << 2)`). */
+  signbits = 0;
 
+  /** Creates a plane backed by `buffer` at `byteOffset` or its own `Float32Array(3)`. */
   constructor(buffer: ArrayBuffer | null = null, byteOffset = 0) {
     this.normal = buffer !== null ?
       new Float32Array(buffer, byteOffset, 3) :
@@ -183,31 +354,49 @@ export class mplane_t {
   }
 }
 
+/** In-memory BSP miptex texture descriptor and animation chain (`gl_model.h`). */
 export class texture_t {
+  /** Texture name from the miptex header (up to 16 chars). */
   name = "";
+  /** Texture width in texels. */
   width = 0;
+  /** Texture height in texels. */
   height = 0;
+  /** Legacy numeric GL texture identifier slot. */
   gl_texturenum = 0;
-  texturechain: msurface_t | null = null; // for gl_texsort drawing
-  anim_total = 0; // total tenths in sequence ( 0 = no)
+  /** Head of per-texture surface draw chain (`gl_texsort`). */
+  texturechain: msurface_t | null = null;
+  /** Total tenths of a second in the animation sequence (`0` = non-animated). */
+  anim_total = 0;
+  /** Minimum animation tick (inclusive) for this frame. */
   anim_min = 0;
+  /** Maximum animation tick (exclusive) for this frame. */
   anim_max = 0;
-  anim_next: texture_t | null = null; // in the animation sequence
-  alternate_anims: texture_t | null = null; // bmodels in frame 1 use these
-  offsets = new Uint32Array(MIPLEVELS); // four mip maps stored
-  pixels: Uint8Array | null = null; // raw pixel data
+  /** Next texture in the primary animation sequence. */
+  anim_next: texture_t | null = null;
+  /** Alternate animation chain used by brush models in frame 1. */
+  alternate_anims: texture_t | null = null;
+  /** Byte offsets of the four mipmap levels within `pixels`. */
+  offsets: Uint32Array = new Uint32Array(MIPLEVELS);
+  /** Raw 8-bit palette-indexed mipmap pixel data, if retained. */
+  pixels: Uint8Array | null = null;
   // Not in C: the renderer's texture (GL_LoadTexture in Mod_LoadTextures, or
   // the uploader's createFallbackTexture). Sky textures leave it unset.
+  /** Renderer GPU texture handle (`null` when unset or dedicated). */
   declare gl_texture: GpuTexture | null;
 }
 
+/** In-memory BSP edge referencing two vertex indices (`gl_model.h`). */
 export class medge_t {
   // Deliberate deviation (Ironwail medge_t): unsigned int vertex
   // numbers, so BSP2 maps with more than 65535 vertexes load. The C
   // holds unsigned shorts.
+  /** Start and end vertex indices (32-bit unsigned for BSP2 compatibility). */
   v: Uint32Array;
+  /** Software-renderer edge cache offset (kept for C parity). */
   cachededgeoffset = 0;
 
+  /** Creates an edge backed by `buffer` at `byteOffset` or its own `Uint32Array(2)`. */
   constructor(buffer: ArrayBuffer | null = null, byteOffset = 0) {
     this.v = buffer !== null ?
       new Uint32Array(buffer, byteOffset, 2) :
@@ -215,12 +404,18 @@ export class medge_t {
   }
 }
 
+/** In-memory BSP texture projection descriptor (`gl_model.h`). */
 export class mtexinfo_t {
+  /** S and T projection vectors (`[sVec4, tVec4]`). */
   vecs: [Float32Array, Float32Array];
+  /** Mipmap scale adjustment factor. */
   mipadjust = 0;
+  /** Resolved `texture_t` referenced by this texinfo. */
   texture: texture_t | null = null;
+  /** Surface/texinfo flags (`TEX_SPECIAL`, etc.). */
   flags = 0;
 
+  /** Creates a texinfo backed by `buffer` at `byteOffset` or its own `Float32Array` pair. */
   constructor(buffer: ArrayBuffer | null = null, byteOffset = 0) {
     this.vecs = buffer !== null ?
       [
@@ -231,61 +426,90 @@ export class mtexinfo_t {
   }
 }
 
+/** Subdivided GL polygon vertex list for a BSP surface (`gl_model.h`). */
 export class glpoly_t {
+  /** Next polygon in the surface's subdivided polygon list. */
   next: glpoly_t | null = null;
+  /** Next polygon in a renderer draw chain. */
   chain: glpoly_t | null = null;
+  /** Number of vertices in this polygon. */
   numverts = 0;
-  flags = 0; // for SURF_UNDERWATER
+  /** Polygon flags (such as `SURF_UNDERWATER`). */
+  flags = 0;
   // VERTEXSIZE floats a vertex (xyz s1t1 s2t2): one flat array from
   // gl_rsurf.ts BuildSurfaceDisplayList, or one array per vertex from
   // gl_warp.ts SubdividePolygon
+  /** Vertex data (`VERTEXSIZE` floats per vertex, flat or per-vertex array). */
   verts: Float32Array | Float32Array[] = [];
 }
 
-// Bytes of typed-array storage per msurface_t slab slot, in the order
-// texturemins (Int32 x2), dlightbits (Uint32 words), extents (Int16 x2),
-// styles (Uint8 x MAXLIGHTMAPS)
+/**
+ * Returns the number of bytes per `msurface_t` slab slot, laid out as
+ * `texturemins` (`Int32` x 2), `dlightbits` (`Uint32` words),
+ * `extents` (`Int16` x 2), and `styles` (`Uint8` x `MAXLIGHTMAPS`, 4-aligned).
+ */
 export function MSURFACE_SLAB_BYTES(): number {
   return 8 + ((MAX_DLIGHTS + 31) >> 5) * 4 + 4 +
     ((MAXLIGHTMAPS + 3) & ~3);
 }
 
+/** In-memory BSP renderable face / surface (`gl_model.h`). */
 export class msurface_t {
-  visframe = 0; // should be drawn when node is crossed
+  /** Frame counter marking when this surface was last marked visible. */
+  visframe = 0;
 
+  /** Splitting plane on which this surface lies. */
   plane: mplane_t | null = null;
+  /** Surface flags (`SURF_*`). */
   flags = 0;
 
-  firstedge = 0; // look up in model->surfedges[], negative numbers
-  numedges = 0; // are backwards edges
+  /** First index into `model.surfedges[]` (negative entries traverse edges backwards). */
+  firstedge = 0;
+  /** Number of edges forming the surface polygon. */
+  numedges = 0;
 
+  /** Minimum S/T texture coordinates (32-bit int per Ironwail for large BSP2 maps). */
   texturemins: Int32Array;
+  /** Dynamic light bitmask words (one bit per dynamic light, QuakeSpasm). */
   dlightbits: Uint32Array;
+  /** Surface S/T extents in texels. */
   extents: Int16Array;
+  /** Lightstyle indices for up to `MAXLIGHTMAPS` lighting layers (`255` = unused). */
   styles: Uint8Array;
 
+  /** Lightmap atlas S origin in luxels. */
   light_s = 0;
-  light_t = 0; // gl lightmap coordinates
+  /** Lightmap atlas T origin in luxels. */
+  light_t = 0;
 
-  polys: glpoly_t | null = null; // multiple if warped
+  /** Head of polygon list (multiple polygons when subdivided/warped). */
+  polys: glpoly_t | null = null;
+  /** Next surface in the same texture's draw chain. */
   texturechain: msurface_t | null = null;
 
+  /** Texture projection and `texture_t` descriptor for this surface. */
   texinfo: mtexinfo_t | null = null;
 
   // lighting info
   // Not ported: id's cached_light (gl_model.h), the style values a lightmap
   // was built with, which gl_rsurf.c compares to rebuild it. The world shader
   // reads the styles' values itself, as Ironwail (no cached_light) does.
+  /** Frame number when `dlightbits` was last updated. */
   dlightframe = 0;
-  // QuakeSpasm: one bit per dynamic light, in 32-bit words (dlightbits, above)
 
+  /** Assigned lightmap atlas page index. */
   lightmaptexturenum = 0;
-  cached_dlight = false; // true if dynamic light in cache
-  samples: Uint8Array | null = null; // [numstyles*surfsize]
-  sampleOffset = 0; // offset into lightdata
+  /** True if dynamic light contribution is currently baked into the cached lightmap. */
+  cached_dlight = false;
+  /** Reference to the model's `lightdata` buffer containing this face's lightmap samples. */
+  samples: Uint8Array | null = null;
+  /** Byte offset into `samples` where this surface's lightmap data begins. */
+  sampleOffset = 0;
   // Not in C: samples are RGB triplets from a .lit (see Mod_LoadLighting)
+  /** True when `samples` holds 3-byte RGB `.lit` triplets instead of monochrome bytes. */
   rgbsamples = false;
 
+  /** Creates a surface whose typed-array fields view `buffer` at `byteOffset` or allocate independently. */
   constructor(buffer: ArrayBuffer | null = null, byteOffset = 0) {
     // Deliberate deviation (Ironwail, gl_model.h): texturemins is
     // `int`, not id's `short`. Large BSP2 maps (the rerelease's mg3
@@ -316,22 +540,32 @@ export class msurface_t {
   }
 }
 
+/** In-memory internal BSP tree node (`gl_model.h`). */
 export class mnode_t {
   // common with leaf
-  contents = 0; // 0, to differentiate from leafs
-  visframe = 0; // node needs to be traversed if current
+  /** Always `0` for internal nodes (negative values indicate `mleaf_t`). */
+  contents = 0;
+  /** Frame counter indicating this node must be traversed when equal to current `r_visframecount`. */
+  visframe = 0;
 
-  minmaxs: Float32Array; // for bounding box culling
+  /** Axis-aligned bounding box (`minx, miny, minz, maxx, maxy, maxz`) for frustum culling. */
+  minmaxs: Float32Array;
 
+  /** Parent BSP node, or `null` for the tree root. */
   parent: mnode_t | null = null;
 
   // node specific
+  /** Splitting plane separating front (`children[0]`) and back (`children[1]`). */
   plane: mplane_t | null = null;
+  /** Front and back child nodes or leafs. */
   children: [mnode_t | mleaf_t | null, mnode_t | mleaf_t | null] = [null, null];
 
+  /** Index of the first surface owned by this node. */
   firstsurface = 0;
+  /** Number of surfaces owned by this node. */
   numsurfaces = 0;
 
+  /** Creates a node backed by `buffer` at `byteOffset` or its own `Float32Array(6)`. */
   constructor(buffer: ArrayBuffer | null = null, byteOffset = 0) {
     this.minmaxs = buffer !== null ?
       new Float32Array(buffer, byteOffset, 6) :
@@ -339,32 +573,49 @@ export class mnode_t {
   }
 }
 
-// minmaxs (Float32 x6) then ambient_sound_level (Uint8 x NUM_AMBIENTS)
+/**
+ * Returns the number of bytes per `mleaf_t` slab slot: `minmaxs` (`Float32` x 6)
+ * followed by `ambient_sound_level` (`Uint8` x `NUM_AMBIENTS`, 4-aligned).
+ */
 export function MLEAF_SLAB_BYTES(): number {
   return 24 + ((NUM_AMBIENTS + 3) & ~3);
 }
 
+/** In-memory BSP tree leaf (`gl_model.h`). */
 export class mleaf_t {
   // common with node
-  contents = 0; // will be a negative contents number
-  visframe = 0; // node needs to be traversed if current
+  /** Negative `CONTENTS_*` classification differentiating leafs from `mnode_t`. */
+  contents = 0;
+  /** Frame counter indicating this leaf is visible in the current PVS traversal. */
+  visframe = 0;
 
-  minmaxs: Float32Array; // for bounding box culling
+  /** Axis-aligned bounding box (`minx, miny, minz, maxx, maxy, maxz`) for frustum culling. */
+  minmaxs: Float32Array;
 
+  /** Parent BSP node, or `null` if detached. */
   parent: mnode_t | null = null;
-  _leafIndex = 0; // set by Mod_LoadLeafs; declared here so the shape doesn't change
+  /** Leaf index assigned by `Mod_LoadLeafs`; declared up front to keep V8 hidden class fixed. */
+  _leafIndex = 0;
 
   // leaf specific
-  compressed_vis: Uint8Array | null = null; // Uint8Array slice
+  /** Model's compressed PVS buffer, or `null` when the leaf has no visibility data. */
+  compressed_vis: Uint8Array | null = null;
+  /** Byte offset into `compressed_vis` where this leaf's RLE PVS row begins. */
   compressed_vis_offset = 0;
+  /** Linked list of static entity fragments (`efrag_t`) touching this leaf. */
   efrags: efrag_t | null = null;
 
   // C: a pointer into marksurfaces; Mod_LoadLeafs stores the leaf's slice
+  /** Slice of surfaces touching this leaf (`0` before `Mod_LoadLeafs` populates it). */
   firstmarksurface: msurface_t[] | 0 = 0;
+  /** Number of marksurfaces referenced by this leaf. */
   nummarksurfaces = 0;
-  key = 0; // BSP sequence number for leaf's contents
+  /** BSP sequence key for leaf contents queries. */
+  key = 0;
+  /** Per-channel ambient sound volume levels (`NUM_AMBIENTS` bytes). */
   ambient_sound_level: Uint8Array;
 
+  /** Creates a leaf backed by `buffer` at `byteOffset` or its own typed arrays. */
   constructor(buffer: ArrayBuffer | null = null, byteOffset = 0) {
     this.minmaxs = buffer !== null ?
       new Float32Array(buffer, byteOffset, 6) :
@@ -375,13 +626,17 @@ export class mleaf_t {
   }
 }
 
+/** Collision hull clipnode (`bspfile.h` / QuakeSpasm `mclipnode_t`). */
 export class dclipnode_t {
+  /** Index of the splitting plane in `hull.planes`. */
   planenum = 0;
   // Deliberate deviation (QuakeSpasm mclipnode_t): int children, so
   // clipnode and hull 0 node indices past 32767 don't wrap. dclipnode_t
   // holds short children.
+  /** Front/back child clipnode indices (non-negative) or `CONTENTS_*` values (negative). */
   children: Int32Array;
 
+  /** Creates a clipnode backed by `buffer` at `byteOffset` or its own `Int32Array(2)`. */
   constructor(buffer: ArrayBuffer | null = null, byteOffset = 0) {
     this.children = buffer !== null ?
       new Int32Array(buffer, byteOffset, 2) :
@@ -389,128 +644,204 @@ export class dclipnode_t {
   }
 }
 
+/** BSP collision hull descriptor (`gl_model.h`). */
 export class hull_t {
+  /** Clipnode array traversed during hull point/trace tests. */
   clipnodes: dclipnode_t[] | null = null;
+  /** Planes array indexed by `clipnodes[n].planenum`. */
   planes: mplane_t[] | null = null;
+  /** Root clipnode index for this hull. */
   firstclipnode = 0;
+  /** Inclusive last valid clipnode index for this hull. */
   lastclipnode = 0;
-  clip_mins = new Float32Array(3);
-  clip_maxs = new Float32Array(3);
+  /** Minimum bounding-box extent represented by this hull. */
+  clip_mins: Float32Array = new Float32Array(3);
+  /** Maximum bounding-box extent represented by this hull. */
+  clip_maxs: Float32Array = new Float32Array(3);
 }
 
 // Sprite model structures
 
+/** Single decoded sprite image frame (`gl_model.h`). */
 export class mspriteframe_t {
+  /** Frame width in pixels. */
   width = 0;
+  /** Frame height in pixels. */
   height = 0;
+  /** Distance from sprite origin to top edge. */
   up = 0;
+  /** Distance from sprite origin to bottom edge. */
   down = 0;
+  /** Distance from sprite origin to left edge. */
   left = 0;
+  /** Distance from sprite origin to right edge. */
   right = 0;
-  gl_texturenum: GpuTexture | null | 0 = 0; // 0 until Mod_LoadSpriteFrame
+  /** Uploaded GPU texture handle (`0` until `Mod_LoadSpriteFrame`). */
+  gl_texturenum: GpuTexture | null | 0 = 0;
 }
 
+/** Animated sequence of sprite frames (`gl_model.h`). */
 export class mspritegroup_t {
+  /** Number of frames in this animated group. */
   numframes = 0;
+  /** Cumulative end-time intervals in seconds for each frame. */
   intervals: Float32Array | null = null;
+  /** Sprite frames belonging to this group. */
   frames: mspriteframe_t[] = [];
 }
 
+/** Tagged frame slot inside `msprite_t.frames` (`gl_model.h`). */
 export class mspriteframedesc_t {
-  type = 0; // spriteframetype_t
+  /** Frame kind (`SPR_SINGLE` or `SPR_GROUP`). */
+  type = 0;
+  /** Single frame or animated frame group. */
   frameptr: mspriteframe_t | mspritegroup_t | null = null;
 }
 
+/** In-memory decoded sprite model header (`gl_model.h`). */
 export class msprite_t {
+  /** Billboard orientation mode (`SPR_*`). */
   type = 0;
+  /** Maximum frame width across all frames. */
   maxwidth = 0;
+  /** Maximum frame height across all frames. */
   maxheight = 0;
+  /** Total number of frame descriptors. */
   numframes = 0;
+  /** Beam length parameter from the `.spr` header. */
   beamlength = 0;
+  /** Unused C cache pointer slot kept for parity. */
   cachespot: unknown = null;
+  /** Array of frame descriptors. */
   frames: mspriteframedesc_t[] = [];
 }
 
 // Alias model structures
 
+/** Quantized alias model vertex and normal table index (`modelgen.h`). */
 export class trivertx_t {
-  v = new Uint8Array(3);
+  /** Quantized 8-bit coordinates `[x, y, z]`. */
+  v: Uint8Array = new Uint8Array(3);
+  /** Index into the 162-entry Quake vertex normal table. */
   lightnormalindex = 0;
 }
 
+/** Alias model skin texture coordinate vertex (`modelgen.h`). */
 export class stvert_t {
+  /** Non-zero (`ALIAS_ONSEAM`) if this vertex sits on the back/front skin seam. */
   onseam = 0;
+  /** Horizontal skin coordinate in pixels. */
   s = 0;
+  /** Vertical skin coordinate in pixels. */
   t = 0;
 }
 
+/** On-disk alias model triangle descriptor (`modelgen.h`). */
 export class dtriangle_t {
+  /** Non-zero when the triangle faces the front half of the skin. */
   facesfront = 0;
-  vertindex = new Int32Array(3);
+  /** Three vertex indices into the alias vertex list. */
+  vertindex: Int32Array = new Int32Array(3);
 }
 
+/** In-memory alias model triangle descriptor (`gl_model.h`). */
 export class mtriangle_t {
+  /** Non-zero when the triangle faces the front half of the skin. */
   facesfront = 0;
-  vertindex = new Int32Array(3);
+  /** Three vertex indices into the alias vertex list. */
+  vertindex: Int32Array = new Int32Array(3);
 }
 
+/** Alias model animation frame or frame-group descriptor (`gl_model.h`). */
 export class maliasframedesc_t {
+  /** Index of the first pose in `aliashdr_t.posedata` for this frame. */
   firstpose = 0;
+  /** Number of poses in this frame (`1` for single frames, `> 1` for groups). */
   numposes = 0;
+  /** Duration in seconds per pose for animated frame groups. */
   interval = 0;
-  bboxmin = new trivertx_t();
-  bboxmax = new trivertx_t();
+  /** Quantized minimum bounding-box corner across this frame. */
+  bboxmin: trivertx_t = new trivertx_t();
+  /** Quantized maximum bounding-box corner across this frame. */
+  bboxmax: trivertx_t = new trivertx_t();
+  /** Legacy frame index slot. */
   frame = 0;
+  /** Frame name from the `.mdl` file (up to 16 chars). */
   name = "";
 }
 
 /**
- * The byte after a pose vertex's lightnormalindex marks a vertex the display
- * list names but the pose lacks (a malformed model): GL_DrawAliasFrame puts it
- * at the origin, as the C does with a null vertex. Real normal indexes are
+ * Sentinel `lightnormalindex` byte marking a vertex referenced by a display
+ * list that is missing from a malformed pose: `GL_DrawAliasFrame` places it
+ * at the origin, matching C's null-vertex behavior. Real normal indices are
  * under 162.
  */
-export const POSEVERT_MISSING = 255;
+export const POSEVERT_MISSING: number = 255;
 
+/** In-memory decoded alias (`.mdl`) or MD5 replacement model header (`gl_model.h`). */
 export class aliashdr_t {
+  /** Magic header identifier (`IDPOLYHEADER`). */
   ident = 0;
+  /** Format version (`ALIAS_VERSION`). */
   version = 0;
-  scale = new Float32Array(3);
-  scale_origin = new Float32Array(3);
+  /** Per-axis scale converting quantized `trivertx_t` coords to model units. */
+  scale: Float32Array = new Float32Array(3);
+  /** Per-axis translation added after scaling quantized vertex coords. */
+  scale_origin: Float32Array = new Float32Array(3);
+  /** Bounding sphere radius around the model origin. */
   boundingradius = 0;
-  eyeposition = new Float32Array(3);
+  /** Eye offset vector from the `.mdl` header. */
+  eyeposition: Float32Array = new Float32Array(3);
+  /** Number of skins in the model. */
   numskins = 0;
+  /** Skin texture width in pixels. */
   skinwidth = 0;
+  /** Skin texture height in pixels. */
   skinheight = 0;
+  /** Number of vertices per pose. */
   numverts = 0;
+  /** Number of triangles in the mesh. */
   numtris = 0;
+  /** Number of frame descriptors in `frames`. */
   numframes = 0;
+  /** Animation synchronization mode (`ST_SYNC` or `ST_RAND`). */
   synctype = 0;
+  /** Model effect/behaviour flags (`EF_*`, `MF_HOLEY`, etc.). */
   flags = 0;
+  /** Average triangle area metric from the `.mdl` header. */
   size = 0;
 
+  /** Total number of vertex poses across all frames and frame groups. */
   numposes = 0;
   // the C's pose vertex count; Mod_LoadAliasModel replaces it, for the
   // renderer's display lists, with one view of the model file's trivertx_t
   // bytes (v[3], lightnormalindex) per pose; gl_mesh.ts releases it
+  /** Pose vertex count, or per-pose raw `trivertx_t` views during display-list build. */
   poseverts: number | Uint8Array[] = 0;
   // One Uint8Array per pose, four bytes per vertex in display-list order
   // (v[3], lightnormalindex; POSEVERT_MISSING in the last for a vertex the
   // pose lacks), which GL_MakeAliasModelDisplayLists fills from poseverts.
   // Not objects: a model's vertexes as {v: [x, y, z], lightnormalindex}
   // were 70 bytes each, about 20 MB on lq_e1m1.
+  /** Per-pose packed 4-byte vertex streams in display-list order. */
   posedata: Uint8Array[] | null = null;
-  // gl command list with embedded s/t (gl_mesh.ts stores an Int32Array)
+  /** GL strip/fan display-list command stream with embedded `s`/`t` coordinates. */
   commands: Int32Array | number[] | null = null;
   // [MAX_SKINS][4]; unloaded slots hold 0, as in the C (gl_mesh.ts)
+  /** `[MAX_SKINS][4]` table of uploaded GPU skin textures (`0` when unloaded). */
   gl_texturenum: (GpuTexture | null | 0)[][] = [];
-  texels: (number | Uint8Array | null)[] = []; // [MAX_SKINS] - only for player skins
+  /** `[MAX_SKINS]` raw 8-bit skin pixel arrays retained for recolourable player skins (`0` when unused). */
+  texels: (number | Uint8Array | null)[] = [];
+  /** Frame descriptors indexed by entity frame number. */
   frames: maliasframedesc_t[] = [];
   // Not in C: the loader's stverts and triangles, set by Mod_LoadAliasModel
   // only when a renderer will build the display lists
+  /** Temporary loader `stvert_t` array used when building display lists. */
   declare stverts?: stvert_t[];
+  /** Temporary loader `mtriangle_t` array used when building display lists. */
   declare triangles?: mtriangle_t[];
 
+  /** Initializes `gl_texturenum` and `texels` slots for all `MAX_SKINS` entries. */
   constructor() {
     // Initialize gl_texturenum as 2D array
     for (let i = 0; i < MAX_SKINS; i++) {
@@ -522,102 +853,197 @@ export class aliashdr_t {
 
 // dmodel_t -- on-disk submodel structure
 
+/** On-disk BSP brush submodel header (`bspfile.h`). */
 export class dmodel_t {
-  mins = new Float32Array(3);
-  maxs = new Float32Array(3);
-  origin = new Float32Array(3);
-  headnode = new Int32Array(MAX_MAP_HULLS);
+  /** Minimum bounding-box corner of the submodel. */
+  mins: Float32Array = new Float32Array(3);
+  /** Maximum bounding-box corner of the submodel. */
+  maxs: Float32Array = new Float32Array(3);
+  /** Submodel origin offset. */
+  origin: Float32Array = new Float32Array(3);
+  /** Root node / clipnode index for each of `MAX_MAP_HULLS`. */
+  headnode: Int32Array = new Int32Array(MAX_MAP_HULLS);
+  /** Number of visible leafs inside this submodel (excluding solid leaf 0). */
   visleafs = 0;
+  /** First face index owned by this submodel. */
   firstface = 0;
+  /** Number of faces owned by this submodel. */
   numfaces = 0;
 }
 
+/** Payload stored in `model_t.cache.data` for cached alias and sprite models. */
+export type ModelCacheData = aliashdr_t | msprite_t | null;
+
 // Whole model
 
+/** Unified in-memory model record for brush, sprite, and alias models (`gl_model.h`). */
 export class model_t {
+  /** Model path or inline brush submodel name (`"*1"`, `"maps/e1m1.bsp"`, etc.). */
   name = "";
-  needload = false; // bmodels and sprites don't cache normally
+  /** When true, the model must be loaded from disk before use (bmodels and sprites). */
+  needload = false;
 
-  type = 0; // modtype_t
+  /** Model kind discriminant (`mod_brush`, `mod_sprite`, or `mod_alias`). */
+  type: modtype_t = mod_brush;
+  /** Number of animation frames. */
   numframes = 0;
+  /** Animation synchronization mode (`ST_SYNC` or `ST_RAND`). */
   synctype = 0;
 
+  /** Combined model header and extra flags (`EF_*`, `MOD_NOLERP`, `MF_HOLEY`). */
   flags = 0;
-  doublesize = false; // in the game's doubleSizeModels (Mod_SetExtraFlags)
-  fulllight = false; // in the game's fullLightModels (Mod_SetExtraFlags)
-  extraflags_list: string | null = null; // r_nolerp_list the MOD_ flags were built from (Mod_SetExtraFlags)
+  /** True if the active game module lists this model in `doubleSizeModels`. */
+  doublesize = false;
+  /** True if the active game module lists this model in `fullLightModels`. */
+  fulllight = false;
+  /** Snapshot of `r_nolerp_list` from which `MOD_NOLERP` was last computed. */
+  extraflags_list: string | null = null;
 
   // alias model: the .md5mesh replacement (Mod_LoadMD5Replacement)
-  md5state = 0; // MD5_UNTRIED, MD5_PENDING or MD5_DONE
-  md5hdr: aliashdr_t | null = null; // its aliashdr_t, or null when there is none
+  /** Lifecycle state of the `.md5mesh` replacement lookup (`MD5_*`). */
+  md5state: md5state_t = MD5_UNTRIED;
+  /** Loaded MD5 replacement `aliashdr_t`, or `null` when unavailable. */
+  md5hdr: aliashdr_t | null = null;
 
   // volume occupied by the model graphics
-  mins = new Float32Array(3);
-  maxs = new Float32Array(3);
+  /** Minimum graphical bounding-box corner. */
+  mins: Float32Array = new Float32Array(3);
+  /** Maximum graphical bounding-box corner. */
+  maxs: Float32Array = new Float32Array(3);
+  /** Bounding sphere radius computed from `mins`/`maxs`. */
   radius = 0;
 
   // solid volume for clipping
+  /** True when the model uses an explicit clip bounding box. */
   clipbox = false;
-  clipmins = new Float32Array(3);
-  clipmaxs = new Float32Array(3);
+  /** Minimum clip bounding-box corner. */
+  clipmins: Float32Array = new Float32Array(3);
+  /** Maximum clip bounding-box corner. */
+  clipmaxs: Float32Array = new Float32Array(3);
 
   // brush model
+  /** First surface index belonging to this brush model or inline submodel. */
   firstmodelsurface = 0;
+  /** Number of surfaces belonging to this brush model or inline submodel. */
   nummodelsurfaces = 0;
 
+  /** Total number of inline brush submodels in the BSP. */
   numsubmodels = 0;
+  /** Array of `dmodel_t` submodel headers. */
   submodels: dmodel_t[] | null = null;
 
+  /** Number of BSP planes. */
   numplanes = 0;
+  /** Array of BSP planes. */
   planes: mplane_t[] | null = null;
 
-  numleafs = 0; // number of visible leafs, not counting 0
+  /** Number of visible leafs, not counting solid leaf 0. */
+  numleafs = 0;
+  /** Array of BSP leafs (`leafs[0]` is the shared solid leaf). */
   leafs: mleaf_t[] | null = null;
 
+  /** Number of BSP vertices. */
   numvertexes = 0;
+  /** Array of BSP vertices. */
   vertexes: mvertex_t[] | null = null;
 
+  /** Number of BSP edges. */
   numedges = 0;
+  /** Array of BSP edges. */
   edges: medge_t[] | null = null;
 
+  /** Number of BSP tree nodes. */
   numnodes = 0;
+  /** Array of BSP tree nodes. */
   nodes: mnode_t[] | null = null;
 
+  /** Number of texinfo entries. */
   numtexinfo = 0;
+  /** Array of texinfo descriptors. */
   texinfo: mtexinfo_t[] | null = null;
 
+  /** Number of BSP surfaces. */
   numsurfaces = 0;
+  /** Array of BSP surfaces. */
   surfaces: msurface_t[] | null = null;
 
+  /** Number of signed surfedge entries. */
   numsurfedges = 0;
+  /** Signed edge index table for surface polygon reconstruction. */
   surfedges: Int32Array | null = null;
 
+  /** Number of BSP clipnodes. */
   numclipnodes = 0;
+  /** Array of BSP clipnodes. */
   clipnodes: dclipnode_t[] | null = null;
 
+  /** Number of marksurface entries. */
   nummarksurfaces = 0;
+  /** Flat array of surface references indexed by leaf slices. */
   marksurfaces: msurface_t[] | null = null;
 
+  /** Collision hulls (`MAX_MAP_HULLS` entries initialized in the constructor). */
   hulls: hull_t[] = [];
 
+  /** Number of miptex slots in `textures`. */
   numtextures = 0;
+  /** Array of loaded `texture_t` descriptors (`null` for missing miptex entries). */
   textures: (texture_t | null)[] | null = null;
 
+  /** Compressed PVS visibility lump bytes. */
   visdata: Uint8Array | null = null;
-  viswarn = false; // QuakeSpasm: Mod_DecompressVis warned once
+  /** QuakeSpasm flag ensuring `Mod_DecompressVis` warns at most once per model. */
+  viswarn = false;
+  /** Raw lightmap lump bytes (monochrome or `.lit` RGB). */
   lightdata: Uint8Array | null = null;
-  litfile = false; // Ironwail: lightdata is RGB from a .lit
-  haslitwater = false; // QuakeSpasm/Ironwail: a liquid face has a lightmap
+  /** Ironwail flag indicating `lightdata` holds RGB triplets from a `.lit` file. */
+  litfile = false;
+  /** QuakeSpasm/Ironwail flag indicating at least one liquid surface has lightmap data. */
+  haslitwater = false;
+  /** Entity lump text string. */
   entities: string | null = null;
-  contentstransparent = 0; // SURF_DRAW* liquids the vis sees through (Mod_CheckWaterVis)
+  /** Bitmask of `SURF_DRAW*` liquid types that vis sees through (`Mod_CheckWaterVis`). */
+  contentstransparent = 0;
 
   // additional model data
-  cache: { data: aliashdr_t | msprite_t | null } = { data: null }; // cache_user_t equivalent
-  _threeTextures = new Set<GpuTexture>();
+  /** `cache_user_t` equivalent storing decoded alias or sprite model headers. */
+  cache: { data: ModelCacheData } = { data: null };
+  /** Set of renderer GPU textures owned by this model and disposed on `Mod_ClearAll`. */
+  _threeTextures: Set<GpuTexture> = new Set<GpuTexture>();
 
+  /** Initializes all `MAX_MAP_HULLS` collision hull slots. */
   constructor() {
     for (let i = 0; i < MAX_MAP_HULLS; i++) {
       this.hulls[i] = new hull_t();
     }
   }
+}
+
+/** Zero-cost type guard returning `true` when `mod` is a brush model (`mod_brush`). */
+export function isBrushModel(
+  mod: model_t,
+): mod is model_t & { type: typeof mod_brush } {
+  return mod.type === mod_brush;
+}
+
+/** Zero-cost type guard returning `true` when `mod` is an alias model (`mod_alias`). */
+export function isAliasModel(
+  mod: model_t,
+): mod is model_t & { type: typeof mod_alias } {
+  return mod.type === mod_alias;
+}
+
+/** Zero-cost type guard returning `true` when `mod` is a sprite model (`mod_sprite`). */
+export function isSpriteModel(
+  mod: model_t,
+): mod is model_t & { type: typeof mod_sprite } {
+  return mod.type === mod_sprite;
+}
+
+/**
+ * Zero-cost type guard narrowing a BSP tree entry to `mleaf_t` when its
+ * `contents` field is negative (matching Quake's `node->contents < 0` test).
+ */
+export function isLeafNode(node: mnode_t | mleaf_t): node is mleaf_t {
+  return node.contents < 0;
 }

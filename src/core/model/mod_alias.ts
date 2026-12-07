@@ -14,6 +14,9 @@ import {
   MAXALIASFRAMES,
   MAXALIASTRIS,
   MAXALIASVERTS,
+  MD5_DONE,
+  MD5_PENDING,
+  MD5_UNTRIED,
   MF_HOLEY,
   mod_alias,
   MOD_NOLERP,
@@ -569,10 +572,8 @@ export const r_enhancedmodels = {
   archive: true,
 };
 
-// model_t.md5state
-export const MD5_UNTRIED = 0; // not looked for yet (r_enhancedmodels was 0)
-export const MD5_PENDING = 1; // its files are being fetched
-export const MD5_DONE = 2; // looked for: md5hdr is the model, or null
+// model_t.md5state (re-exported from mod_types.ts for existing callers)
+export { MD5_DONE, MD5_PENDING, MD5_UNTRIED };
 
 const md5decoder = new TextDecoder("latin1");
 

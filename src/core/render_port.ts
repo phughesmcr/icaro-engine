@@ -135,15 +135,17 @@ export interface EntitySlots {
   readonly _port?: never;
 }
 
+/** Unique nominal brand symbol for `GpuTexture`. */
+export declare const gpuTexture: unique symbol;
+
 /**
  * Brand for GPU objects core stores: the uploader mints it, so a renderer
  * texture only becomes a handle at the upload sites. Core looks inside only
- * in Mod_ClearAll (model.ts), which disposes a model's textures and drops a
- * brush texture's fullbright layer. With src/render/glquake.ts in the
- * program, the handle is a three.js texture (GpuTextureSlots) the renderer
+ * in `Mod_ClearAll` (`model.ts`), which disposes a model's textures and drops
+ * a brush texture's fullbright layer. With `src/render/glquake.ts` in the
+ * program, the handle is a three.js texture (`GpuTextureSlots`) the renderer
  * reads without a cast.
  */
-declare const gpuTexture: unique symbol;
 export type GpuTexture = {
   readonly [gpuTexture]: true;
   dispose(): void;
@@ -151,11 +153,13 @@ export type GpuTexture = {
 } & GpuTextureSlots;
 
 /**
- * Model GPU upload (replaces Mod_SetRendererHooks's 14 hooks). Model loading
+ * Model GPU upload (replaces `Mod_SetRendererHooks`'s 14 hooks). Model loading
  * is core; with no uploader, models load CPU-only.
  */
 export interface ModelUploader {
+  /** Registers renderer-side texture and subdivision cvars. */
   initCvars(): void;
+  /** Uploads an 8-bit palette-indexed texture to the GPU and returns its handle. */
   loadTexture(
     name: string,
     width: number,
@@ -167,28 +171,39 @@ export interface ModelUploader {
     keepBase: boolean,
     fence: boolean,
   ): GpuTexture | null;
+  /** Removes a disposed texture from the renderer's global texture registry. */
   unregisterTexture(texture: GpuTexture): void;
+  /** Creates and attaches the fallback checkerboard GPU texture on `tx`. */
   createFallbackTexture(tx: texture_t): void;
+  /** Asynchronously replaces a world texture (and optional glow/luma layer) from external images. */
   loadExternalTexture(
     texture: GpuTexture,
     base: string,
     glow: string | null,
     mask: boolean,
   ): void;
+  /** Asynchronously replaces an alias model skin texture from an external image. */
   loadExternalSkin(texture: GpuTexture, name: string): void;
+  /** Subdivides a turbulent/sky surface into warped GL display polygons. */
   subdivideSurface(s: msurface_t): void;
+  /** Builds packed vertex pose streams and triangle-strip/fan command lists for an alias model. */
   makeAliasModelDisplayLists(mod: model_t, hdr: aliashdr_t): void;
+  /** Parses an `.md5mesh` (and optional `.md5anim`) replacement into an `aliashdr_t`. */
   loadMD5MeshModel(
     mod: model_t,
     meshText: string,
     animText: string | null,
   ): aliashdr_t | null;
+  /** Splits and uploads the dual-layer scrolling sky texture from `tx`. */
   initSky(tx: texture_t): void;
+  /** Re-clamps and applies `gl_texture_anisotropy` against the driver maximum. */
   checkAnisotropy(maxAnisotropy: number): void;
-  // renderer cvars the loader reads
-  novis(): number; // r_novis
-  fullbright(): number; // vid.fullbright, the first fullbright palette index
-  nolerpList(): string; // r_nolerp_list
+  /** Returns the current value of `r_novis`. */
+  novis(): number;
+  /** Returns `vid.fullbright`, the first fullbright palette index. */
+  fullbright(): number;
+  /** Returns the current string value of `r_nolerp_list`. */
+  nolerpList(): string;
 }
 
 /** Map-lifetime and on-demand calls. */
