@@ -10,8 +10,10 @@
 export {
   COM_HostError,
   COM_SetHostError,
+  SizeBuf,
   sizebuf_t,
   type SizeBufLike,
+  type SizeBufOptions,
   SZ_Alloc,
   SZ_Clear,
   SZ_GetSpace,

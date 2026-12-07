@@ -660,7 +660,7 @@ Origin headers. December 2026.
 | `src/platform/sys_determinism.ts` | Sys_FloatTime. |
 | `src/platform/browser/vid.ts` | VID_Init, the window, and the GL context. Three.js owns the context. |
 | `src/platform/browser/in_web.ts` | IN_Init, IN_Move, mouse, and joystick. Pointer lock replaces the OS input layer. |
-| `src/core/common.ts` | COM_Init and COM_Parse, with com_args.ts, pak.ts, sz.ts, and msg.ts. |
+| `src/core/common.ts`, `src/core/common/` | COM_Init, COM_Parse / `ComParser`, `SizeBuf` (`SZ_*`), `MsgReader` / `MsgWriter` (`MSG_*`), `CommandArgs` (`com_args.ts`), `pak.ts`, `sz.ts`, and `msg.ts`. |
 | `src/core/mathlib.ts` | AngleVectors, BoxOnPlaneSide, and anglemod. |
 | `src/core/loc.ts` | Localization strings. |
 | `src/core/zone.ts` | Z_Malloc, Hunk_Alloc, and Cache_Alloc as an API. The store is the JS heap. |
@@ -678,7 +678,7 @@ andrei-drexler/ironwail, compared with src/ Origin headers. December 2026.
 | --- | --- | --- | --- | --- | --- |
 | Replaced | gl_vidnt.c | VID_Init, the window, and the GL context. | `src/platform/browser/vid.ts` | GLQuake | Three.js owns the context (WebGPU, with a WebGL2 fallback). Also: The source map lists this with the renderer. It is the window the renderer draws into. |
 | Replaced | in_win.c, in_sdl.c | IN_Init, IN_Move, mouse, and joystick. | `src/platform/browser/in_web.ts` | WinQuake | Pointer lock and browser mouse events replace the OS input layer. Also: The source map lists this with the client. IN_Move feeds client movement. |
-| Split | common.c | COM_Init, COM_Parse, pak search, SZ_*, and MSG_Read / MSG_Write, split across those modules. | `src/core/common.ts, com_args.ts, pak.ts, sz.ts, msg.ts` | WinQuake | Also: MSG_Read and MSG_Write also serve net. pak search serves every area. The row stays with common. |
+| Split | common.c | COM_Init, COM_Parse, pak search, SZ_*, and MSG_Read / MSG_Write, split across those modules. | `src/core/common.ts`, `src/core/common/` (`sizebuf.ts`, `msg_io.ts`, `com_args_host.ts`, `parse.ts`, `link.ts`, `path.ts`, `wordwrap.ts`, `con_print.ts`), `com_args.ts`, `pak.ts`, `sz.ts`, `msg.ts` | WinQuake | Also: MSG_Read and MSG_Write also serve net. pak search serves every area. The row stays with common. |
 | Ported | mathlib.c | AngleVectors, BoxOnPlaneSide, and anglemod. | `src/core/mathlib.ts` | WinQuake |  |
 | Ported | loc | Localization strings. | `src/core/loc.ts` | WinQuake |  |
 | Ported | default.cfg | Stock default configuration. | `src/games/quake/default_cfg.ts` | WinQuake |  |

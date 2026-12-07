@@ -1,8 +1,10 @@
 // common.ts: COM_Parse, Q_atof and Q_atoi, SZ_GetSpace overflow, and
 // MSG_WriteCoord.
 import { assertEqual, assertThrows } from "./support/assert.js";
+import { FZ_BoundReads } from "./support/fuzz.js";
 import { parse_state } from "../src/core/parse_state.ts";
 import { msg_state } from "../src/core/msg_state.ts";
+import { com_args_state } from "../src/core/com_args_state.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
@@ -664,4 +666,318 @@ Deno.test("MSG_ReadString handles 512-byte chunk boundaries and high-bit bytes a
   } finally {
     msg_state.net_message = savedNet;
   }
+});
+
+Deno.test("SizeBuf instances operate independently with isolated onHostError without mutating szHooks", () => {
+  const customErrors = [];
+  const bufA = new common.SizeBuf({
+    size: 256,
+    onHostError(msg) {
+      customErrors.push(msg);
+      throw new Error("isolated: " + msg);
+    },
+  });
+  const bufB = new common.SizeBuf({ size: 256, allowoverflow: true });
+
+  // sizebuf_t remains an alias for SizeBuf with identical zero-arg defaults
+  const legacy = new common.sizebuf_t();
+  assertEqual(legacy instanceof common.SizeBuf, true, "sizebuf_t is SizeBuf");
+  assertEqual(legacy.allowoverflow, false, "default allowoverflow");
+  assertEqual(legacy.overflowed, false, "default overflowed");
+  assertEqual(legacy.maxsize, 0, "default maxsize");
+  assertEqual(legacy.cursize, 0, "default cursize");
+  assertEqual(legacy.data.byteLength, 0, "default data length");
+
+  bufA.write(new Uint8Array([1, 2, 3]));
+  bufA.write([4, 5], 2);
+  bufA.write("AB");
+  bufA.print("ok");
+  assertEqual(bufA.cursize, 10, "bufA cursize");
+
+  bufB.print("hello");
+  bufB.clear();
+  bufB.write("XY");
+  assertEqual(bufB.cursize, 2, "bufB cursize independent");
+  assertEqual(bufA.cursize, 10, "bufA cursize untouched by bufB");
+
+  // Overflowing bufA invokes its isolated onHostError without calling global Host_Error
+  bufA.cursize = 255;
+  client.cl.intermission = 1;
+  assertThrows(
+    () => bufA.getSpace(2),
+    /^isolated: SZ_GetSpace: overflow/,
+    "bufA.getSpace uses custom onHostError",
+  );
+  assertThrows(
+    () => common.SZ_GetSpace(bufA, 2),
+    /^isolated: SZ_GetSpace: overflow/,
+    "SZ_GetSpace(bufA) also uses custom onHostError",
+  );
+  assertEqual(customErrors.length, 2, "custom handler invoked twice");
+  assertEqual(
+    client.cl.intermission,
+    1,
+    "global Host_Error was not triggered",
+  );
+  client.cl.intermission = 0;
+
+  // Overflowing bufB clears and marks overflowed without affecting bufA
+  bufB.cursize = 255;
+  assertEqual(
+    output(() => bufB.getSpace(2)),
+    "SZ_GetSpace: overflow\n",
+    "bufB overflow message",
+  );
+  assertEqual(bufB.overflowed, true, "bufB overflowed");
+  assertEqual(bufA.overflowed, false, "bufA overflowed untouched");
+});
+
+Deno.test("MsgReader and MsgWriter instances operate concurrently with independent modes without touching global msg_state", () => {
+  const savedNet = msg_state.net_message;
+  const savedReadCount = msg_state.msg_readcount;
+  const savedBadRead = msg_state.msg_badread;
+  const savedCoord = msg_state.msg_coordmode;
+  const savedAngle = msg_state.msg_anglemode;
+
+  try {
+    msg_state.msg_readcount = 77;
+    msg_state.msg_badread = true;
+    msg_state.msg_coordmode = common.MSG_COORD_INT32_8;
+    msg_state.msg_anglemode = common.MSG_ANGLE_8;
+
+    assertEqual(
+      common.defaultMsgReader.state === msg_state,
+      true,
+      "defaultMsgReader binds exact msg_state identity",
+    );
+
+    const sb1 = new common.SizeBuf({ size: 256 });
+    const sb2 = new common.SizeBuf({ size: 256 });
+    const w1 = new common.MsgWriter(sb1, {
+      coordMode: common.MSG_COORD_16,
+      angleMode: common.MSG_ANGLE_8,
+    });
+    const w2 = new common.MsgWriter(sb2, {
+      coordMode: common.MSG_COORD_FLOAT,
+      angleMode: common.MSG_ANGLE_16,
+    });
+    const r1 = new common.MsgReader(sb1, {
+      coordMode: common.MSG_COORD_16,
+      angleMode: common.MSG_ANGLE_8,
+    });
+    const r2 = new common.MsgReader(sb2, {
+      coordMode: common.MSG_COORD_FLOAT,
+      angleMode: common.MSG_ANGLE_16,
+    });
+
+    // Interleaved writes across both buffers
+    w1.writeChar(-5);
+    w2.writeChar(12);
+    w1.writeByte(200);
+    w2.writeByte(42);
+    w1.writeShort(-1024);
+    w2.writeShort(4096);
+    w1.writeLong(0x123456);
+    w2.writeLong(-987654);
+    w1.writeFloat(1.5);
+    w2.writeFloat(-3.25);
+    w1.writeString("stream1");
+    w2.writeString("stream2");
+    w1.writeCoord(12.5);
+    w2.writeCoord(1234.75);
+    w1.writeCoord16(-8.25);
+    w2.writeCoord32f(-42.5);
+    w1.writeAngle(90);
+    w2.writeAngle(45);
+    w1.writeAngle16(180);
+    w2.writeAngle16(270);
+
+    // Interleaved reads across both readers
+    r1.beginReading();
+    r2.beginReading();
+    assertEqual(r1.readChar(), -5, "r1 char");
+    assertEqual(r2.readChar(), 12, "r2 char");
+    assertEqual(r1.readByte(), 200, "r1 byte");
+    assertEqual(r2.readByte(), 42, "r2 byte");
+    assertEqual(r1.readShort(), -1024, "r1 short");
+    assertEqual(r2.readShort(), 4096, "r2 short");
+    assertEqual(r1.readLong(), 0x123456, "r1 long");
+    assertEqual(r2.readLong(), -987654, "r2 long");
+    assertEqual(r1.readFloat(), 1.5, "r1 float");
+    assertEqual(r2.readFloat(), -3.25, "r2 float");
+    assertEqual(r1.readString(), "stream1", "r1 string");
+    assertEqual(r2.readString(), "stream2", "r2 string");
+    assertEqual(r1.readCoord(), 12.5, "r1 coord16");
+    assertEqual(r2.readCoord(), 1234.75, "r2 coord float");
+    assertEqual(r1.readCoord16(), -8.25, "r1 explicit coord16");
+    assertEqual(r2.readCoord32f(), -42.5, "r2 explicit coord32f");
+    assertEqual(r1.readAngle(), 90, "r1 angle8");
+    assertEqual(r2.readAngle(), 45, "r2 angle16");
+    assertEqual(r1.readAngle16(), -180, "r1 explicit angle16 signed");
+    assertEqual(r2.readAngle16(), -90, "r2 explicit angle16 signed");
+    assertEqual(r1.state.msg_badread, false, "r1 no badread");
+    assertEqual(r2.state.msg_badread, false, "r2 no badread");
+
+    // Exercise remaining coord/angle modes (24, INT32_16, ANGLE_FLOAT) + reset(buf)
+    const sb3 = new common.SizeBuf({ size: 256 });
+    const w3 = new common.MsgWriter(sb3, {
+      coordMode: common.MSG_COORD_24,
+      angleMode: common.MSG_ANGLE_FLOAT,
+    });
+    w3.writeCoord(7.2);
+    w3.coordMode = common.MSG_COORD_INT32_16;
+    w3.writeCoord(-2.5);
+    w3.writeAngle(135.5);
+
+    r1.reset(sb3);
+    r1.state.msg_coordmode = common.MSG_COORD_24;
+    r1.state.msg_anglemode = common.MSG_ANGLE_FLOAT;
+    assertEqual(Math.abs(r1.readCoord() - 7.2) < 1e-6, true, "coord24");
+    r1.state.msg_coordmode = common.MSG_COORD_INT32_16;
+    assertEqual(r1.readCoord(), -2.5, "coord int32_16");
+    assertEqual(r1.readAngle(), 135.5, "angle float");
+
+    // Global msg_state remained completely untouched
+    assertEqual(msg_state.net_message, savedNet, "global net_message");
+    assertEqual(msg_state.msg_readcount, 77, "global msg_readcount");
+    assertEqual(msg_state.msg_badread, true, "global msg_badread");
+    assertEqual(
+      msg_state.msg_coordmode,
+      common.MSG_COORD_INT32_8,
+      "global msg_coordmode",
+    );
+    assertEqual(
+      msg_state.msg_anglemode,
+      common.MSG_ANGLE_8,
+      "global msg_anglemode",
+    );
+  } finally {
+    msg_state.net_message = savedNet;
+    msg_state.msg_readcount = savedReadCount;
+    msg_state.msg_badread = savedBadRead;
+    msg_state.msg_coordmode = savedCoord;
+    msg_state.msg_anglemode = savedAngle;
+  }
+});
+
+Deno.test("FZ_BoundReads property traps on msg_state observe MSG_Read* and defaultMsgReader", () => {
+  const savedNet = msg_state.net_message;
+  const guard = FZ_BoundReads(msg_state, 4);
+  try {
+    const sb = new common.SizeBuf({ size: 256 });
+    common.MSG_WriteByte(sb, 10);
+    common.MSG_WriteByte(sb, 20);
+    common.MSG_WriteByte(sb, 30);
+    msg_state.net_message = sb;
+
+    guard.reset();
+    // beginReading does 2 writes (msg_readcount + msg_badread);
+    // 2 reads do 2 more writes (total 4 == limit); 3rd read hits 5 > 4 and throws.
+    common.MSG_BeginReading();
+    assertEqual(common.MSG_ReadByte(), 10, "first byte");
+    assertEqual(common.MSG_ReadByte(), 20, "second byte");
+    assertThrows(
+      () => common.MSG_ReadByte(),
+      /hang: over 4 reads/,
+      "FZ_BoundReads observes msg_readcount writes",
+    );
+
+    // EOF write to msg_badread is also observed by the property trap
+    guard.reset();
+    msg_state.msg_readcount = sb.cursize;
+    msg_state.msg_badread = false;
+    assertEqual(common.MSG_ReadByte(), -1, "EOF returns -1");
+    assertEqual(msg_state.msg_badread, true, "msg_badread set via trap");
+  } finally {
+    guard.restore();
+    msg_state.net_message = savedNet;
+  }
+});
+
+Deno.test("CommandArgs instances parse independent argv arrays without touching global com_args_state", () => {
+  const savedArgc = com_args_state.com_argc;
+  const savedArgv = com_args_state.com_argv;
+  const savedCmdline = com_args_state.com_cmdline;
+  const savedMissionPack = com_args_state.mission_pack;
+  const savedContent = com_args_state.content;
+
+  assertEqual(
+    common.defaultComArgs.state === com_args_state,
+    true,
+    "defaultComArgs binds exact com_args_state identity",
+  );
+
+  const recordedDirs = [];
+  const fakeContent = {
+    missionPacks: [{ dir: "pack1", label: "Pack 1" }],
+    registeredPic: null,
+    setGameDirs(dirs) {
+      recordedDirs.push(dirs.slice());
+    },
+  };
+
+  const args1 = new common.CommandArgs();
+  args1.setContent(fakeContent);
+  args1.initArgv([
+    "quake",
+    "-pack1",
+    "-map",
+    "e1m1",
+    "-dedicated",
+    "4",
+    "-game",
+    "modA",
+  ]);
+
+  const args2 = new common.CommandArgs();
+  args2.initArgv(["quake", "-game", "modB", "-flag", "-trailing"]);
+
+  assertEqual(args1.has("-pack1"), true, "args1 has -pack1");
+  assertEqual(args1.has("-flag"), false, "args1 lacks -flag");
+  assertEqual(args1.checkParm("-map"), 2, "args1 checkParm -map");
+  assertEqual(args1.value("-map"), "e1m1", "args1 value -map");
+  assertEqual(args1.value("-dedicated"), "4", "args1 value -dedicated");
+  assertEqual(args1.value("-missing"), null, "args1 missing value");
+  assertEqual(
+    args1.gameDirArgs().join(","),
+    "pack1,modA",
+    "args1 gameDirArgs",
+  );
+  assertEqual(args1.state.mission_pack, true, "args1 mission_pack");
+  assertEqual(
+    recordedDirs[0].join(","),
+    "pack1,moda",
+    "args1 setGameDirs called",
+  );
+
+  assertEqual(args2.has("-flag"), true, "args2 has -flag");
+  assertEqual(args2.has("-pack1"), false, "args2 lacks -pack1");
+  assertEqual(args2.checkParm("-game"), 1, "args2 checkParm -game");
+  assertEqual(args2.value("-game"), "modB", "args2 value -game");
+  assertEqual(
+    args2.value("-trailing"),
+    null,
+    "args2 trailing flag has null value",
+  );
+  assertEqual(args2.gameDirArgs().join(","), "modB", "args2 gameDirArgs");
+  assertEqual(args2.state.mission_pack, false, "args2 mission_pack");
+
+  // Ambient com_args_state untouched
+  assertEqual(com_args_state.com_argc, savedArgc, "global com_argc untouched");
+  assertEqual(com_args_state.com_argv, savedArgv, "global com_argv untouched");
+  assertEqual(
+    com_args_state.com_cmdline,
+    savedCmdline,
+    "global com_cmdline untouched",
+  );
+  assertEqual(
+    com_args_state.mission_pack,
+    savedMissionPack,
+    "global mission_pack untouched",
+  );
+  assertEqual(
+    com_args_state.content,
+    savedContent,
+    "global content untouched",
+  );
 });
