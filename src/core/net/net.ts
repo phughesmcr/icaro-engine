@@ -155,84 +155,16 @@ export class qsocket_t implements QSocket {
   }
 }
 
-// net_landriver_t - low-level network driver interface
-
 /**
- * C zero-fills net_driver_t and net_landriver_t: a pointer is null until a
- * driver fills its slot (NET_Init, or the game server), and only filled
- * slots are called. The one assertion that lets the pointers be typed as
- * non-null, so the send/receive path calls them without a guard.
+ * C zero-fills net_driver_t: a pointer is null until a driver fills its slot
+ * (NET_Init, or the game server), and only filled slots are called. The one
+ * assertion that lets the pointers be typed as non-null, so the send/receive
+ * path calls them without a guard.
  */
 const NET_UNSET = null as never;
 
 /** C: struct qsockaddr, the driver's own address */
 export type qsockaddr = unknown;
-
-export class net_landriver_t {
-  // Only the fields; no LAN driver is ported (the web drivers are
-  // net_driver_t entries)
-  declare name: string;
-  declare initialized: boolean;
-  declare controlSock: number;
-  declare Init: (() => number) | null;
-  declare Shutdown: (() => void) | null;
-  declare Listen: ((state: boolean) => void) | null;
-  declare OpenSocket: ((port: number) => number) | null;
-  declare CloseSocket: ((socket: number) => number) | null;
-  declare Connect: ((socket: number, addr: qsockaddr) => number) | null;
-  declare CheckNewConnections: (() => number) | null;
-  declare Read:
-    | ((
-      socket: number,
-      buf: Uint8Array,
-      len: number,
-      addr: qsockaddr,
-    ) => number)
-    | null;
-  declare Write:
-    | ((
-      socket: number,
-      buf: Uint8Array,
-      len: number,
-      addr: qsockaddr,
-    ) => number)
-    | null;
-  declare Broadcast:
-    | ((socket: number, buf: Uint8Array, len: number) => number)
-    | null;
-  declare AddrToString: ((addr: qsockaddr) => string) | null;
-  declare StringToAddr: ((string: string, addr: qsockaddr) => number) | null;
-  declare GetSocketAddr: ((socket: number, addr: qsockaddr) => number) | null;
-  declare GetNameFromAddr: ((addr: qsockaddr, name: string) => number) | null;
-  declare GetAddrFromName: ((name: string, addr: qsockaddr) => number) | null;
-  declare AddrCompare: ((addr1: qsockaddr, addr2: qsockaddr) => number) | null;
-  declare GetSocketPort: ((addr: qsockaddr) => number) | null;
-  declare SetSocketPort: ((addr: qsockaddr, port: number) => number) | null;
-
-  constructor() {
-    this.name = "";
-    this.initialized = false;
-    this.controlSock = 0;
-    this.Init = null;
-    this.Shutdown = null;
-    this.Listen = null;
-    this.OpenSocket = null;
-    this.CloseSocket = null;
-    this.Connect = null;
-    this.CheckNewConnections = null;
-    this.Read = null;
-    this.Write = null;
-    this.Broadcast = null;
-    this.AddrToString = null;
-    this.StringToAddr = null;
-    this.GetSocketAddr = null;
-    this.GetNameFromAddr = null;
-    this.GetAddrFromName = null;
-    this.AddrCompare = null;
-    this.GetSocketPort = null;
-    this.SetSocketPort = null;
-  }
-}
 
 // net_driver_t - high-level network driver interface
 
@@ -332,19 +264,6 @@ export const net_drivers: net_driver_t[] = new Array(MAX_NET_DRIVERS);
 for (let i = 0; i < MAX_NET_DRIVERS; i++) {
   net_drivers[i] = new net_driver_t();
 }
-
-export const net_numlandrivers = 0;
-export const net_landrivers: net_landriver_t[] = new Array(MAX_NET_DRIVERS);
-for (let i = 0; i < MAX_NET_DRIVERS; i++) {
-  net_landrivers[i] = new net_landriver_t();
-}
-
-export const serialAvailable = false;
-export const ipxAvailable = false;
-export const tcpipAvailable = false;
-
-export const my_ipx_address = "";
-export const my_tcpip_address = "";
 
 /**
  * net_main.c's message counters (remote sockets only, never loopback), which

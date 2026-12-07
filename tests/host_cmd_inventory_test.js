@@ -97,7 +97,7 @@ Deno.test("version, flush and mcache are registered as in C", () => {
   ) {
     throw new Error("mcache runs Mod_Print");
   }
-  cmd.Cmd_ExecuteString("flush"); // Cache_Flush: nothing cached, must not throw
+  cmd.Cmd_ExecuteString("flush"); // flush does nothing, and must not throw
 });
 
 Deno.test("the view* commands step a viewthing through its model frames", () => {

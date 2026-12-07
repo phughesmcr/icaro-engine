@@ -106,6 +106,8 @@ const ambient_fade = {
   value: 100,
   flags: URL_SAFE,
 };
+// snd_dma.c S_ExtraUpdate mixed during a load. Nothing here does, so the cvar
+// has no effect; it stays registered because configs set it.
 const snd_noextraupdate = { name: "snd_noextraupdate", string: "0", value: 0 };
 const snd_show = { name: "snd_show", string: "0", value: 0 };
 // Ironwail snd_dma.c: scales the underwater filter, 0 (off) to 2
@@ -1088,15 +1090,6 @@ function S_UpdatePaintedtime() {
     const looplen = sc.length - sc.loopstart;
     ch.end += Math.ceil((paintedtime - ch.end + 1) / looplen) * looplen;
   }
-}
-
-/** Called from other places to update sound while loading, etc. */
-export function S_ExtraUpdate() {
-  if (snd_noextraupdate.value) {
-    return;
-  }
-
-  // In Web Audio, nothing special needed
 }
 
 /** Play a sound at full volume, no attenuation */

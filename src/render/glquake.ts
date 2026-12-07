@@ -169,20 +169,12 @@ export type RenderEntity = entity_t;
 
 // GL DEFINITIONS AND STATE
 
-// Multitexture
-export const TEXTURE0_SGIS = 0x835E;
-export const TEXTURE1_SGIS = 0x835F;
-
 // glpoly_t and lightmap sizes, defined in core with the types that use them
 export { MAXLIGHTMAPS } from "../core/bspfile.ts";
 export { VERTEXSIZE } from "../core/model/mod_types.ts";
 
 /** glquake.h */
 export const BACKFACE_EPSILON = 0.01;
-
-// TEXTURE MANAGEMENT
-
-export const texture_mode = 0; // GL_LINEAR_MIPMAP_NEAREST equivalent
 
 // POLYGON STRUCTURE (canonical definition in mod_types.js)
 
@@ -211,8 +203,6 @@ export class glvert_t {
     this.b = 0;
   }
 }
-
-export const glv = new glvert_t();
 
 // RENDER STATE VARIABLES
 
@@ -609,14 +599,4 @@ export function GL_UpdateTextureFiltering(): void {
       texture.needsUpdate = true;
     }
   }
-}
-
-// THREE.JS HELPER FUNCTIONS
-
-export function GL_DisableMultitexture(): void {
-  // no-op in Three.js
-}
-
-export function GL_EnableMultitexture(): void {
-  // no-op in Three.js
 }
