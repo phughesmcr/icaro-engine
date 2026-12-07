@@ -84,6 +84,22 @@ Deferred or excluded options:
    sub-mechanisms can be unit-tested in isolation without global state. Keep
    reference-named module exports (`Con_*`, `Cmd_*`, `Cvar_*`) and zero-import
    `*_state.ts` cycle-breakers; avoid `static`-only singleton wrapper classes.
+10. **Documentation & internal naming**:
+    - Document every exported function, class, public class field/method,
+      interface, interface field, type alias, and constant with concise `/** */`
+      JSDoc (1–3 sentences covering behavior, upstream reference such as
+      `WinQuake/cmd.c` or `Ironwail cvar.c`, and web-only deviations). Convert
+      legacy `// Foo_f -- author` headers on internal helpers to `/** */` as
+      well, and remove section banners and stale C-era comments.
+    - Keep `//` for inline notes, deviation callouts, and algorithm steps; omit
+      redundant `@param {T}` / `@returns {T}` JSDoc type tags (TypeScript types
+      are the source of truth) and keep `// Origin:` in the first 15 lines.
+    - Preserve exported C-parity API names and C-parity state field names, but
+      use descriptive camelCase for module-private state and internal locals
+      (reserve leading `_` strictly for unused C-parity parameters and
+      `_exhaustive` `never` checks).
+    - Optionally run `NO_COLOR=1 deno doc --lint <files>` on refactored areas to
+      catch missing JSDoc, private type references, and missing explicit types.
 
 ## Phased area-by-area roadmap
 

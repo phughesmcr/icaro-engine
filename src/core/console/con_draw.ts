@@ -24,11 +24,17 @@ export function defaultViewportHeightCss(): number {
 
 /** Drawing callbacks read by `con_draw.ts` on each frame. */
 export interface ConDrawExternals {
+  /** Returns the virtual 2D canvas height in Quake pixels. */
   Draw_GetVirtualHeight: () => number;
+  /** Returns the browser viewport height in CSS pixels (0 when headless). */
   getViewportHeightCss: () => number;
+  /** Returns current engine realtime in seconds for cursor blink and notify aging. */
   getRealtime: () => number;
+  /** Draws a single 8x8 console font glyph, or null when headless. */
   Draw_Character: ((x: number, y: number, num: number) => void) | null;
+  /** Draws a string at `(x, y)` in 2D coordinates, or null when headless. */
   Draw_String: ((x: number, y: number, str: string) => void) | null;
+  /** Draws the console background pic down to `lines` pixels, or null when headless. */
   Draw_ConsoleBackground: ((lines: number) => void) | null;
 }
 
@@ -225,6 +231,10 @@ export function conDrawConsole(
   }
 }
 
+/**
+ * Prints a framed startup warning box to the console (WinQuake `console.c` `Con_NotifyBox`).
+ * Web deviation: does not block waiting for a keypress.
+ */
 export function conNotifyBox(
   printf: (fmt: string, ...args: unknown[]) => void,
   text: string,

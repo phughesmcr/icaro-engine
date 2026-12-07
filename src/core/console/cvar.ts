@@ -12,21 +12,6 @@ import {
   storage_port,
   STORAGE_RegisterPort,
 } from "../../platform/userdata_port.ts";
-
-// cvar_t variables are used to hold scalar or string variables that can be
-// changed or displayed at the console or prog code as well as accessed directly
-// in C code.
-//
-// it is sufficient to initialize a cvar_t with just the first two fields, or
-// you can add a ,true flag for variables that you want saved to the configuration
-// file when the game is quit:
-//
-// Cvars must be registered before use, or they will have a 0 value instead of
-// the float interpretation of the string. Generally, all cvar_t declarations
-// should be registered in the appropriate init function before any console
-// commands are executed:
-// Cvar_RegisterVariable(host_framerate);
-
 import { Q_atof } from "../sz.ts";
 import { SERVER_OK, type TrustFlags, URL_SAFE } from "../../platform/trust.ts";
 import { Con_DPrintf, Con_Printf } from "../com_args.ts";
@@ -41,9 +26,12 @@ import type { cmd_add_command_t, CmdExecutionContext } from "./cmd_state.ts";
 import { cvar_state } from "./cvar_state.ts";
 import { Cvar_RegisterCommands, type CvarCommandOps } from "./cvar_cmds.ts";
 
+export type { CvarDesc, TrustFlags };
+
 // Callback for broadcasting server cvar changes (injected to avoid circular deps)
 let _serverBroadcast: ((msg: string) => void) | null = null;
 
+/** Registers or clears the callback used to broadcast `server`-flagged cvar changes to clients. */
 export function Cvar_SetServerBroadcast(
   fn: ((msg: string) => void) | null,
 ): void {
@@ -80,7 +68,7 @@ export function Cvar_StorageKey(dir: string | null, name: string): string {
     `${CVAR_STORAGE_PREFIX}${dir}/${name}`;
 }
 
-// Save a cvar to persistent settings, as the running game directory's
+/** Saves an archived cvar's string value under the active game directory's settings key. */
 function Cvar_SaveToStorage(_var: cvar_t): void {
   if (Storage_HasSettings() === false) return;
 
@@ -93,7 +81,7 @@ function Cvar_SaveToStorage(_var: cvar_t): void {
   }
 }
 
-// Load a cvar from persistent settings (returns null if not found)
+/** Loads a saved cvar value from persistent settings, walking active game directories down to `id1`. */
 function Cvar_LoadFromStorage(name: string): string | null {
   if (Storage_HasSettings() === false) return null;
   for (const dir of storage_port.gameDirs()) {
@@ -118,45 +106,48 @@ export interface CvarSetOptions {
 }
 
 /**
- * A console variable. Cvar_RegisterVariable also takes a plain CvarDesc
- * (platform/vid_state.ts) and populates all required cvar_t fields on that
- * same object reference in place so callers holding the descriptor keep
- * reading `.value` directly. The fields are `declare`d (no emitted class
- * fields), so the object's layout is the one the constructor builds.
+ * Console variable holding both string and parsed numeric representations
+ * (WinQuake `cvar.h` `cvar_t`). Register every cvar via `Cvar_RegisterVariable`
+ * before console commands run; plain `CvarDesc` descriptors are populated in
+ * place so callers keep reading `.value` directly. Fields use `declare` so TS
+ * emits no `defineProperty` initializers that alter hidden classes.
  */
 export class cvar_t {
+  /** Variable name as entered at the console and queried from QuakeC. */
   declare name: string;
+  /** Current string representation of the variable. */
   declare string: string;
-  /** set to true to cause it to be saved to vars.rc */
+  /** When true, saved to `config.cfg` (and persisted in browser/desktop settings). */
   declare archive: boolean;
-  /** notifies players when changed */
+  /** When true, broadcasts changes to connected players. */
   declare server: boolean;
-  /** platform/trust.ts: SERVER_OK, URL_SAFE */
+  /** Web-only trust flags (`platform/trust.ts`: `SERVER_OK`, `URL_SAFE`). */
   declare flags: TrustFlags;
+  /** Numeric value parsed from `string` via `Q_atof`. */
   declare value: number;
-  /** johnfitz: the value "reset" restores, set by Cvar_RegisterVariable */
+  /** Initial value restored by `reset`, captured at `Cvar_RegisterVariable` (QuakeSpasm). */
   declare default_string: string | null;
-  /** Quakespasm-Spiked's CVAR_USERDEFINED: made by set or seta (Cvar_Create) */
+  /** True when created dynamically by `set` or `seta` (Quakespasm-Spiked `CVAR_USERDEFINED`). */
   declare userdefined: boolean;
-  /** Quakespasm-Spiked's CVAR_SETA: seta archived it, so the config says seta */
+  /** True when archived via `seta`, so config output writes `seta` (Quakespasm-Spiked `CVAR_SETA`). */
   declare seta: boolean;
-  /** Ironwail's CVAR_AUTOCVAR: a QuakeC autocvar_ global follows it */
+  /** True when mirrored by a QuakeC `autocvar_*` global (Ironwail `CVAR_AUTOCVAR`). */
   declare autocvar: boolean;
   /**
-   * Web-only: who set the value last. "code": registration or a call (the
-   * engine, the game, QuakeC, the menu, a dev tool). "stored": the saved
-   * setting registration read. "url": a URL parameter. "stuffcmd": a remote
-   * server. "console": a cvar command from no file (typed, a key bind, the
-   * command line, localcmd). Otherwise the file exec read the command from:
-   * "default.cfg", "config.cfg", "autoexec.cfg", ... Always one of the
-   * strings that exist already, so a set allocates none.
+   * Web-only: who set the value last. `"code"`: registration or a call (the
+   * engine, the game, QuakeC, the menu, a dev tool). `"stored"`: the saved
+   * setting registration read. `"url"`: a URL parameter. `"stuffcmd"`: a remote
+   * server. `"console"`: a cvar command from no file (typed, a key bind, the
+   * command line, `localcmd`). Otherwise the file `exec` read the command from:
+   * `"default.cfg"`, `"config.cfg"`, `"autoexec.cfg"`, etc.
    */
   declare source: CvarSource;
-  /** the source from before a remote server's change */
+  /** Previous `source` saved before a remote server overrode the cvar. */
   declare source_before_server: CvarSource;
-  /** Ironwail: console tab completion of values (Cvar_SetCompletion) */
+  /** Optional value tab-completion callback (`Cvar_SetCompletion`, Ironwail). */
   declare completion?: cvar_completion_t;
 
+  /** Constructs an unregistered `cvar_t` with initial string, archive, server, and trust flags. */
   constructor(
     name: string,
     string: string,
@@ -183,6 +174,7 @@ export class cvar_t {
 // circular deps)
 let _autocvarChanged: ((variable: cvar_t) => void) | null = null;
 
+/** Registers or clears the callback invoked when an `autocvar`-flagged cvar changes (`pr_edict.ts`). */
 export function Cvar_SetAutocvarCallback(
   fn: ((variable: cvar_t) => void) | null,
 ): void {
@@ -218,10 +210,12 @@ function normalizeCvarDesc(desc: CvarDesc): cvar_t {
 
 // cvar_vars is cvar_state's (cvar_state.ts)
 
+/** Finds a registered cvar by exact name, or returns null (WinQuake `cvar.c`). */
 export function Cvar_FindVar(var_name: string): cvar_t | null {
   return cvar_state.cvar_vars.get(var_name) ?? null;
 }
 
+/** Returns a cvar's numeric value, or 0 if not registered (WinQuake `cvar.c`). */
 export function Cvar_VariableValue(var_name: string): number {
   const _var = Cvar_FindVar(var_name);
   if (_var === null) {
@@ -230,6 +224,7 @@ export function Cvar_VariableValue(var_name: string): number {
   return Q_atof(_var.string);
 }
 
+/** Returns a cvar's string value, or `""` if not registered (WinQuake `cvar.c`). */
 export function Cvar_VariableString(var_name: string): string {
   const _var = Cvar_FindVar(var_name);
   if (_var === null) {
@@ -238,6 +233,10 @@ export function Cvar_VariableString(var_name: string): string {
   return _var.string;
 }
 
+/**
+ * Returns the most recently registered cvar whose name starts with `partial`,
+ * or null if none matches (WinQuake `cvar.c` `Cvar_CompleteVariable`).
+ */
 export function Cvar_CompleteVariable(partial: string): string | null {
   if (partial.length === 0) {
     return null;
@@ -312,6 +311,11 @@ export function Cvar_SetFromServer(var_name: string, value: string): void {
   Cvar_Set(var_name, value, { fromServer: true });
 }
 
+/**
+ * Updates a registered cvar's string and parsed numeric value (WinQuake
+ * `cvar.c` `Cvar_Set`). Broadcasts `server` cvars, persists `archive` cvars
+ * unless set by a remote server, and notifies `autocvar` listeners.
+ */
 export function Cvar_Set(
   var_name: string,
   value: string,
@@ -319,7 +323,7 @@ export function Cvar_Set(
 ): void {
   const _var = Cvar_FindVar(var_name);
   if (_var === null) {
-    // there is an error in C code if this happens
+    // Internal error: caller referenced an unregistered cvar
     Con_Printf(`Cvar_Set: variable ${var_name} not found\n`);
     return;
   }
@@ -389,6 +393,10 @@ export function Cvar_SetTransient(var_name: string, value: string): void {
   if (changed) Cvar_Changed(_var);
 }
 
+/**
+ * Formats a numeric value cleanly (no `.0` on integers, no trailing fractional
+ * zeros) and assigns it via `Cvar_Set` (QuakeSpasm / Ironwail `cvar.c`).
+ */
 export function Cvar_SetValue(
   var_name: string,
   value: number,
@@ -547,7 +555,7 @@ export function Cvar_WriteVariables(): string {
   return lines.join("");
 }
 
-// Cvar_Reset -- johnfitz
+/** Resets a cvar to its registered `default_string` (QuakeSpasm `cvar.c` `Cvar_Reset`). */
 export function Cvar_Reset(name: string, options?: CvarSetOptions): void {
   const _var = Cvar_FindVar(name);
   if (_var === null) {
@@ -558,7 +566,7 @@ export function Cvar_Reset(name: string, options?: CvarSetOptions): void {
   }
 }
 
-// cvar_vars sorted by name: Ironwail keeps its list in that order
+/** Returns all registered cvars sorted lexicographically by name (matching Ironwail's list order). */
 export function Cvar_SortedList(): cvar_t[] {
   return Array.from(cvar_state.cvar_vars.values()).sort((a, b) =>
     a.name < b.name ? -1 : a.name > b.name ? 1 : 0
@@ -575,9 +583,7 @@ const cvarCommandOps: CvarCommandOps = {
   sortedList: Cvar_SortedList,
 };
 
-// Cvar_Init -- johnfitz
-//
-// Registers the cvar commands (Ironwail; id's cvar.c has none)
+/** Registers the cvar console commands (`cvarlist`, `toggle`, `cycle`, `inc`, `reset*`, `set`/`seta`, Ironwail `cvar.c`). */
 export function Cvar_Init(addCommand: cmd_add_command_t): void {
   Cvar_RegisterCommands(addCommand, cvarCommandOps);
 }

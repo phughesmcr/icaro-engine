@@ -33,8 +33,6 @@ import {
 
 export { _sprintf, ConsoleBuffer, type tab_t, TabCompleter };
 
-// CONSOLE STATE
-
 // con_linewidth, con_forcedup, con_totallines, con_backscroll, con_vislines,
 // con_initialized and con_notifylines are con_state's (con_state.ts)
 
@@ -50,31 +48,47 @@ const conBuf = new ConsoleBuffer();
 
 // Cross-reference to other systems (set via Con_SetExternals to avoid circular imports)
 
-/** The parts of the client's cls the console reads */
+/** Subset of client static state (`cls`) inspected by the console. */
 export interface ConClientStatic {
+  /** Client connection state (`ca_dedicated`, `ca_disconnected`, `ca_connected`). */
   state: number;
+  /** Client signon stage (`SIGNONS` when fully connected and rendering). */
   signon: number;
 }
 
-/** A width and height, in pixels */
+/** Video dimensions in pixels. */
 export interface ConVid {
+  /** Width in pixels. */
   width: number;
+  /** Height in pixels. */
   height: number;
 }
 
-/** What Con_SetExternals takes; each field it is given replaces the default */
+/** External callbacks and state passed to `Con_SetExternals` or `Con_Init`. */
 export interface ConExternals {
+  /** Client connection/signon state (`cls`). */
   cls?: ConClientStatic;
+  /** Physical video size fallback when `Draw_GetVirtualWidth`/`Height` are unset. */
   vid?: ConVid;
+  /** Returns virtual 2D width in Quake pixels for line-width calculations. */
   Draw_GetVirtualWidth?: () => number;
+  /** Returns virtual 2D height in Quake pixels for scrollback bounds and notify scaling. */
   Draw_GetVirtualHeight?: () => number;
+  /** Returns browser viewport height in CSS pixels for touch-control notify offset. */
   getViewportHeightCss?: () => number;
+  /** Triggers a text file download in the browser for `condump`. */
   downloadTextFile?: (filename: string, text: string) => void;
+  /** Returns engine realtime in seconds for notify timestamps and cursor blink. */
   getRealtime?: () => number;
+  /** `developer` cvar reference gating `Con_DPrintf`. */
   developer?: { value: number };
+  /** Draws a single 8x8 font glyph at `(x, y)`. */
   Draw_Character?: (x: number, y: number, num: number) => void;
+  /** Draws a string at `(x, y)`. */
   Draw_String?: (x: number, y: number, str: string) => void;
+  /** Draws the console background down to `lines` pixels. */
   Draw_ConsoleBackground?: (lines: number) => void;
+  /** Plays a local UI sound (used for `\x01` chat prefix in `Con_Print`). */
   S_LocalSound?: (name: string) => void;
 }
 
@@ -141,6 +155,7 @@ const runtime: ConRuntimeState = {
   notifyTopCss: 0,
 };
 
+/** Replaces any provided console external callbacks or state references. */
 export function Con_SetExternals(externals: ConExternals): void {
   if (externals.cls !== undefined) ext.cls = externals.cls;
   if (externals.vid !== undefined) ext.realVid = externals.vid;
@@ -174,6 +189,10 @@ export function Con_SetExternals(externals: ConExternals): void {
   }
 }
 
+/**
+ * Toggles the console open or closed (WinQuake / QuakeSpasm `console.c`).
+ * When closing while connected, clears the edit line and resets history and tab completion.
+ */
 export function Con_ToggleConsole_f(): void {
   const client = game_client_state.client;
   if (key_state.key_dest === key_console) {
@@ -195,6 +214,7 @@ export function Con_ToggleConsole_f(): void {
   conBuf.clearNotify();
 }
 
+/** Clears the console scrollback text (`clear` command, WinQuake `console.c`). */
 export function Con_Clear_f(): void {
   conBuf.clear();
 }
@@ -227,25 +247,29 @@ function Con_Dump_f(): void {
   Con_Printf("Dumped console text to %s.\n", "condump.txt");
 }
 
+/** Clears all active top-of-screen notify timestamps (WinQuake `console.c`). */
 export function Con_ClearNotify(): void {
   conBuf.clearNotify();
 }
 
+/** Switches keyboard input into global chat (`messagemode`, WinQuake `console.c`). */
 export function Con_MessageMode_f(): void {
   key_state.key_dest = key_message;
   key_state.team_message = false;
 }
 
+/** Switches keyboard input into team chat (`messagemode2`, WinQuake `console.c`). */
 export function Con_MessageMode2_f(): void {
   key_state.key_dest = key_message;
   key_state.team_message = true;
 }
 
-/** If the line width has changed, reformat the buffer. */
+/** Reformats the console scrollback buffer if the line width has changed (WinQuake `console.c`). */
 export function Con_CheckResize(): void {
   conBuf.resize(con_state, ext.Draw_GetVirtualWidth());
 }
 
+/** Initializes the console buffer, `con_notifytime`, and console commands (WinQuake `console.c`). */
 export function Con_Init(externals?: ConExternals): void {
   if (externals !== undefined) {
     Con_SetExternals(externals);
@@ -268,17 +292,22 @@ export function Con_Init(externals?: ConExternals): void {
   con_state.con_initialized = true;
 }
 
+/** Web-only: registers or clears the agent callback notified on every `Con_Print` call. */
 export function Con_SetAgentHook(fn: ((txt: string) => void) | null): void {
   runtime.agentHook = fn;
 }
 
+/** Appends a pre-formatted string directly to the console buffer (WinQuake `console.c`). */
 export function Con_Print(txt: string): void {
   if (runtime.agentHook !== null) runtime.agentHook(txt);
   conBuf.print(con_state, txt, ext.getRealtime, ext.S_LocalSound);
 }
 
+/**
+ * Formats and prints a message to the console (WinQuake `console.c`).
+ * Triggers an immediate screen update while signing on unless suppressed by `Con_SafePrintf`.
+ */
 export function Con_Printf(...args: [fmt: string, ...unknown[]]): void {
-  // Format the message - simple concatenation since JS doesn't have vsprintf
   const msg = args.length === 1 ?
     String(args[0]) :
     _sprintf(args[0], ...args.slice(1));
@@ -330,10 +359,12 @@ export function Con_SafePrintf(
 
 const tab = new TabCompleter({ safePrintf: Con_SafePrintf });
 
+/** Resets the console's tab-completion cycle (QuakeSpasm `console.c`). */
 export function Con_ResetTabComplete(): void {
   tab.reset();
 }
 
+/** Adds a completion candidate to the active tab-completion list (QuakeSpasm `console.c`). */
 export function Con_AddToTabList(
   name: string,
   partial: string,
@@ -342,6 +373,7 @@ export function Con_AddToTabList(
   tab.add(name, partial, type);
 }
 
+/** Runs tab completion on the current console edit line (QuakeSpasm / Ironwail `console.c`). */
 export function Con_TabComplete(): void {
   tab.complete();
 }
@@ -375,6 +407,7 @@ export function Con_DrawConsole(lines: number, drawinput: boolean): void {
   conDrawConsole(conBuf, con_state, ext, lines, drawinput);
 }
 
+/** Prints a framed startup notification box to the console (WinQuake `console.c`). */
 export function Con_NotifyBox(text: string): void {
   conNotifyBox(Con_Printf, text);
 }

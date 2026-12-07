@@ -19,17 +19,26 @@ const INITIAL_RING_CAPACITY = 16;
 // and Cmd_ExecuteString runs a marked command only if Cmd_ServerMayRun allows
 // it (the SERVER_OK flag). Text from the player's own local server is not
 // marked and runs as in C (cl_parse.ts CL_ParseStuffText decides).
+
+/** Web-only trust mark for local player, config, and local-server commands. */
 export const CMD_MARK_NONE = 0 as const;
+
+/** Web-only trust mark for remote `svc_stufftext` commands (restricted to `SERVER_OK`). */
 export const CMD_MARK_SERVER = 1 as const;
-// The same for a CSQC program's localcmd on a server that isn't the player's
-// own (cl_csqc.ts), whose text may use "cmd" too: it reaches only that server.
+
+/**
+ * Web-only trust mark for an untrusted CSQC program's `localcmd` on a remote
+ * server (`cl_csqc.ts`), which allows `SERVER_OK` commands plus `cmd`.
+ */
 export const CMD_MARK_CSQC = 2 as const;
 
+/** Trust tag carried on each queued command buffer chunk. */
 export type CbufMark =
   | typeof CMD_MARK_NONE
   | typeof CMD_MARK_SERVER
   | typeof CMD_MARK_CSQC;
 
+/** Callback invoked by `CommandBuffer.execute` for each extracted command line. */
 export type CbufRunLine = (
   line: string,
   source: string,
@@ -44,7 +53,7 @@ interface CbufChunk {
 }
 
 /**
- * String-chunk deque command buffer (WinQuake cmd.c Cbuf_*). Stores pending
+ * String-chunk deque command buffer (WinQuake `cmd.c` `Cbuf_*`). Stores pending
  * chunks in a circular ring so `addText` (back), `insertText` (front), and
  * `execute` (front) are all amortized O(1) while preserving each chunk's exec
  * source and trust mark without in-band control bytes or a 256-source cap.
@@ -58,18 +67,22 @@ export class CommandBuffer {
   #wait = false;
   readonly #maxsize: number;
 
+  /** Creates a command buffer capped at `maxsize` characters (defaults to 256 KiB). */
   constructor(maxsize = CBUF_SIZE) {
     this.#maxsize = maxsize;
   }
 
+  /** Maximum total character length accepted before reporting overflow. */
   get maxsize(): number {
     return this.#maxsize;
   }
 
+  /** Total number of queued characters currently buffered. */
   get length(): number {
     return this.#size;
   }
 
+  /** Returns true when no command text is currently queued. */
   isEmpty(): boolean {
     return this.#size === 0;
   }
@@ -335,6 +348,7 @@ export class CommandBuffer {
 
 const cmdBuf = new CommandBuffer();
 
+/** Resets the default command buffer and clears any pending `wait` (WinQuake `cmd.c`). */
 export function Cbuf_Init(): void {
   cmdBuf.init();
 }
@@ -385,6 +399,7 @@ export function Cbuf_Wait(): void {
   cmdBuf.wait();
 }
 
+/** Drains the default command buffer through a custom line runner (`cmd.ts` `Cbuf_Execute`). */
 export function Cbuf_ExecuteWith(runLine: CbufRunLine): void {
   cmdBuf.execute(runLine);
 }

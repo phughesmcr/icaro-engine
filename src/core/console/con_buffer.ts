@@ -3,7 +3,10 @@
 
 import type { con_state_t } from "./con_state.ts";
 
+/** Size of the console character scrollback buffer in bytes (WinQuake `console.c`). */
 export const CON_TEXTSIZE = 16384;
+
+/** Number of recent lines tracked for the transparent top-of-screen notify overlay. */
 export const NUM_CON_TIMES = 4;
 
 /**
@@ -11,20 +14,28 @@ export const NUM_CON_TIMES = 4;
  * Instantiable for isolated testing; `console.ts` owns the default instance.
  */
 export class ConsoleBuffer {
-  readonly text = new Uint8Array(CON_TEXTSIZE).fill(32); // ' '
-  readonly times = new Float32Array(NUM_CON_TIMES); // realtime time the line was generated
-  current = 0; // where next message will be printed
-  x = 0; // offset in current line for next print
-  cr = false; // pending carriage return from '\r'
+  /** Ring buffer of Quake glyph bytes (`0x20` = space, bit 7 set = colored text). */
+  readonly text: Uint8Array = new Uint8Array(CON_TEXTSIZE).fill(32);
+  /** Realtime timestamps for the most recent `NUM_CON_TIMES` lines shown in the notify overlay. */
+  readonly times: Float32Array = new Float32Array(NUM_CON_TIMES);
+  /** Monotonic line index where the next message is printed. */
+  current = 0;
+  /** Column offset in the current line for the next character. */
+  x = 0;
+  /** True when a `\r` is pending so the next character overwrites the current line. */
+  cr = false;
 
+  /** Fills the scrollback buffer with spaces (`Con_Clear_f`). */
   clear(): void {
     this.text.fill(32); // ' '
   }
 
+  /** Clears all notify overlay timestamps (`Con_ClearNotify`). */
   clearNotify(): void {
     this.times.fill(0);
   }
 
+  /** Advances to the next line in the ring buffer and clears it (`Con_Linefeed`). */
   linefeed(state: con_state_t): void {
     this.x = 0;
     this.current++;
@@ -34,6 +45,7 @@ export class ConsoleBuffer {
     this.text.fill(32, start, start + linewidth); // ' '
   }
 
+  /** Reformats the scrollback buffer when the virtual screen width changes (`Con_CheckResize`). */
   resize(state: con_state_t, vidWidth: number): void {
     let width = (vidWidth >> 3) - 2;
 
@@ -90,6 +102,10 @@ export class ConsoleBuffer {
     this.current = state.con_totallines - 1;
   }
 
+  /**
+   * Appends text into the scrollback buffer with WinQuake word wrapping,
+   * color prefix bytes (`\x01`/`\x02`), carriage returns, and notify timestamps.
+   */
   print(
     state: con_state_t,
     txt: string,
@@ -183,6 +199,7 @@ export class ConsoleBuffer {
     }
   }
 
+  /** Formats the scrollback buffer as plain ASCII text with trailing spaces trimmed (`Con_Dump_f`). */
   dumpText(state: con_state_t): string {
     const width = state.con_linewidth;
     const total = state.con_totallines;

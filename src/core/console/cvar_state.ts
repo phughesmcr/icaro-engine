@@ -8,8 +8,9 @@
 
 import type { cvar_t } from "./cvar.ts";
 
+/** Cvar registry state (WinQuake `cvar.h` / `cvar.c`). */
 export interface cvar_state_t {
-  /** the registered cvars, keyed by exact name (insertion order = oldest first) */
+  /** Registered cvars keyed by exact name (insertion order is oldest first). */
   cvar_vars: Map<string, cvar_t>;
 }
 

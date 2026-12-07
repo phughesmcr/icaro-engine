@@ -9,19 +9,21 @@
 // data, every field initialised here in a fixed order and none behind an
 // accessor: Con_DrawConsole and Con_DrawNotify read these fields every frame.
 
+/** Console layout and initialization state (WinQuake `console.h` / `console.c`). */
 export interface con_state_t {
-  /** characters across the screen */
+  /** Characters across the screen. */
   con_linewidth: number;
-  /** because no entities to refresh */
+  /** True when the console is forced full-screen because no entities are active. */
   con_forcedup: boolean;
-  /** total lines in console scrollback */
+  /** Total lines in the console scrollback ring. */
   con_totallines: number;
-  /** lines up from bottom to display */
+  /** Lines scrolled up from the bottom of the buffer. */
   con_backscroll: number;
-  /** pixel lines of the console on screen */
+  /** Pixel height of the visible console overlay. */
   con_vislines: number;
+  /** True once `Con_Init` has finished initializing the console. */
   con_initialized: boolean;
-  /** scan lines to clear for notify lines */
+  /** Scan lines cleared for transparent notify lines at the top of the screen. */
   con_notifylines: number;
 }
 
