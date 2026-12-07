@@ -39,6 +39,14 @@ export interface cmdalias_t {
   value: string;
 }
 
+/** Explicit execution context threaded through `Cmd_ExecuteString` and `Cvar_Command`. */
+export interface CmdExecutionContext {
+  readonly source: cmd_source_t;
+  readonly textSource: string;
+  readonly fromServer: boolean;
+  readonly csqcUntrusted: boolean;
+}
+
 export interface cmd_state_t {
   /** the aliases, keyed by exact name (insertion order = oldest first) */
   cmd_alias: Map<string, cmdalias_t>;

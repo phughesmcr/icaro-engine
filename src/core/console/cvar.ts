@@ -37,7 +37,7 @@ import {
   Cmd_FromServer,
   Cmd_TextSource,
 } from "./cmd_args.ts";
-import { type cmd_add_command_t, cmd_state } from "./cmd_state.ts";
+import type { cmd_add_command_t, CmdExecutionContext } from "./cmd_state.ts";
 import { cvar_state } from "./cvar_state.ts";
 import { Cvar_RegisterCommands, type CvarCommandOps } from "./cvar_cmds.ts";
 
@@ -109,32 +109,39 @@ function Cvar_LoadFromStorage(name: string): string | null {
  */
 export type cvar_completion_t = (variable: cvar_t, partial: string) => void;
 
+/** Options for `Cvar_Set`, `Cvar_SetValue`, and `Cvar_Reset`. */
+export interface CvarSetOptions {
+  /** Override whether the change comes from a remote server. */
+  fromServer?: boolean;
+  /** Override the recorded `cvar_t.source` (ignored when `fromServer` is true). */
+  source?: CvarSource;
+}
+
 /**
  * A console variable. Cvar_RegisterVariable also takes a plain CvarDesc
- * (platform/vid_state.ts), which becomes a cvar_t when it is registered. A
- * CvarDesc may leave out the optional fields below, and registration leaves
- * them out too: every reader takes a missing one as false (or no completion).
- * The fields are `declare`d (no emitted class fields), so the object's layout
- * is the one the constructor builds, as before it was typed.
+ * (platform/vid_state.ts) and populates all required cvar_t fields on that
+ * same object reference in place so callers holding the descriptor keep
+ * reading `.value` directly. The fields are `declare`d (no emitted class
+ * fields), so the object's layout is the one the constructor builds.
  */
 export class cvar_t {
   declare name: string;
   declare string: string;
   /** set to true to cause it to be saved to vars.rc */
-  declare archive?: boolean;
+  declare archive: boolean;
   /** notifies players when changed */
-  declare server?: boolean;
+  declare server: boolean;
   /** platform/trust.ts: SERVER_OK, URL_SAFE */
   declare flags: TrustFlags;
   declare value: number;
   /** johnfitz: the value "reset" restores, set by Cvar_RegisterVariable */
   declare default_string: string | null;
   /** Quakespasm-Spiked's CVAR_USERDEFINED: made by set or seta (Cvar_Create) */
-  declare userdefined?: boolean;
+  declare userdefined: boolean;
   /** Quakespasm-Spiked's CVAR_SETA: seta archived it, so the config says seta */
-  declare seta?: boolean;
+  declare seta: boolean;
   /** Ironwail's CVAR_AUTOCVAR: a QuakeC autocvar_ global follows it */
-  declare autocvar?: boolean;
+  declare autocvar: boolean;
   /**
    * Web-only: who set the value last. "code": registration or a call (the
    * engine, the game, QuakeC, the menu, a dev tool). "stored": the saved
@@ -144,9 +151,9 @@ export class cvar_t {
    * "default.cfg", "config.cfg", "autoexec.cfg", ... Always one of the
    * strings that exist already, so a set allocates none.
    */
-  declare source?: CvarSource;
+  declare source: CvarSource;
   /** the source from before a remote server's change */
-  declare source_before_server?: CvarSource;
+  declare source_before_server: CvarSource;
   /** Ironwail: console tab completion of values (Cvar_SetCompletion) */
   declare completion?: cvar_completion_t;
 
@@ -189,11 +196,23 @@ function Cvar_Changed(variable: cvar_t): void {
 }
 
 function normalizeCvarDesc(desc: CvarDesc): cvar_t {
-  // web-only: a cvar defined as a plain CvarDesc becomes a cvar_t here: the
-  // fields below fill in what cvar_t requires and a CvarDesc may leave out.
-  // Its trust flags default to untrusted (platform/trust.ts).
+  // web-only: a cvar defined as a plain CvarDesc becomes a cvar_t in place
+  // (callers keep reading .value on the same object reference). Fill in every
+  // field cvar_t requires that a plain CvarDesc may leave out.
   const variable = desc as cvar_t;
+  if (variable.archive === undefined) variable.archive = false;
+  if (variable.server === undefined) variable.server = false;
   if (variable.flags === undefined) variable.flags = 0;
+  if (variable.default_string === undefined) {
+    variable.default_string = variable.string;
+  }
+  if (variable.userdefined === undefined) variable.userdefined = false;
+  if (variable.seta === undefined) variable.seta = false;
+  if (variable.autocvar === undefined) variable.autocvar = false;
+  if (variable.source === undefined) variable.source = "code";
+  if (variable.source_before_server === undefined) {
+    variable.source_before_server = "code";
+  }
   return variable;
 }
 
@@ -290,16 +309,14 @@ export function Cvar_SetFromServer(var_name: string, value: string): void {
     return;
   }
 
-  const was = cmd_state.cmd_server_text;
-  cmd_state.cmd_server_text = true;
-  try {
-    Cvar_Set(var_name, value);
-  } finally {
-    cmd_state.cmd_server_text = was;
-  }
+  Cvar_Set(var_name, value, { fromServer: true });
 }
 
-export function Cvar_Set(var_name: string, value: string): void {
+export function Cvar_Set(
+  var_name: string,
+  value: string,
+  options?: CvarSetOptions,
+): void {
   const _var = Cvar_FindVar(var_name);
   if (_var === null) {
     // there is an error in C code if this happens
@@ -309,7 +326,9 @@ export function Cvar_Set(var_name: string, value: string): void {
 
   const changed = _var.string !== value;
 
-  const fromServer = Cmd_FromServer();
+  const fromServer = options?.fromServer !== undefined ?
+    options.fromServer :
+    Cmd_FromServer();
   if (fromServer === true) {
     if (cvar_server_saved.has(_var.name) === false) {
       cvar_server_saved.set(_var.name, _var.string);
@@ -322,8 +341,7 @@ export function Cvar_Set(var_name: string, value: string): void {
 
   _var.string = value;
   _var.value = Q_atof(_var.string);
-  // a cvar command names its own source afterwards (Cvar_FromCommand)
-  _var.source = fromServer ? "stuffcmd" : "code";
+  _var.source = fromServer ? "stuffcmd" : (options?.source ?? "code");
 
   if (_var.server === true && changed) {
     if (_serverBroadcast !== null) {
@@ -371,19 +389,23 @@ export function Cvar_SetTransient(var_name: string, value: string): void {
   if (changed) Cvar_Changed(_var);
 }
 
-export function Cvar_SetValue(var_name: string, value: number): void {
+export function Cvar_SetValue(
+  var_name: string,
+  value: number,
+  options?: CvarSetOptions,
+): void {
   // As QuakeSpasm and Ironwail Cvar_SetValue, not id's va("%f"): an integer
   // has no decimals and a fraction no trailing zeros, so that a QuakeC that
   // prints the string (AD's scores: autocvar_skill) fits it. C's value is a
   // float, and (int) holds it only below 2^31.
   const f = Math.fround(value);
   if (f === Math.trunc(f) && Math.abs(f) < 0x80000000) {
-    Cvar_Set(var_name, String(Math.trunc(f)));
+    Cvar_Set(var_name, String(Math.trunc(f)), options);
   } else if (Number.isFinite(value) === true) {
     // never scientific notation, which Q_atof cannot parse
-    Cvar_Set(var_name, value.toFixed(6).replace(TRAILING_ZEROS, "$1"));
+    Cvar_Set(var_name, value.toFixed(6).replace(TRAILING_ZEROS, "$1"), options);
   } else {
-    Cvar_Set(var_name, String(value));
+    Cvar_Set(var_name, String(value), options);
   }
 }
 
@@ -466,18 +488,8 @@ export function Cvar_Create(name: string, value: string): cvar_t | null {
   return newvar;
 }
 
-/**
- * Web-only: the running cvar command set this cvar (cvar_t.source). Only the
- * cvar commands say so: a set by code while another command runs (a map's
- * QuakeC cvar_set) stays "code".
- */
-export function Cvar_FromCommand(name: string): void {
-  const _var = Cvar_FindVar(name);
-  if (_var !== null) _var.source = Cmd_TextSource();
-}
-
 /** Handles variable inspection and changing from the console */
-export function Cvar_Command(): boolean {
+export function Cvar_Command(ctx?: CmdExecutionContext): boolean {
   const v = Cvar_FindVar(Cmd_Argv(0));
   if (v === null) {
     return false;
@@ -500,8 +512,9 @@ export function Cvar_Command(): boolean {
     return true;
   }
 
-  Cvar_Set(v.name, Cmd_Argv(1));
-  Cvar_FromCommand(v.name);
+  const fromServer = ctx !== undefined ? ctx.fromServer : Cmd_FromServer();
+  const source = ctx !== undefined ? ctx.textSource : Cmd_TextSource();
+  Cvar_Set(v.name, Cmd_Argv(1), { fromServer, source });
   return true;
 }
 
@@ -535,13 +548,13 @@ export function Cvar_WriteVariables(): string {
 }
 
 // Cvar_Reset -- johnfitz
-export function Cvar_Reset(name: string): void {
+export function Cvar_Reset(name: string, options?: CvarSetOptions): void {
   const _var = Cvar_FindVar(name);
   if (_var === null) {
     Con_Printf(`variable "${name}" not found\n`);
   } else if (_var.default_string !== null) {
     // default_string is set for every registered cvar
-    Cvar_Set(_var.name, _var.default_string);
+    Cvar_Set(_var.name, _var.default_string, options);
   }
 }
 
@@ -559,7 +572,6 @@ const cvarCommandOps: CvarCommandOps = {
   setValue: Cvar_SetValue,
   create: Cvar_Create,
   reset: Cvar_Reset,
-  fromCommand: Cvar_FromCommand,
   sortedList: Cvar_SortedList,
 };
 

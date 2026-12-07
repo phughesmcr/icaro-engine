@@ -3,6 +3,8 @@ import { cmd_state } from "../src/core/console/cmd_state.ts"; // Ironwail's (joh
 // inc, reset, resetall, resetcfg, cvarlist, cmdlist, apropos/find, unalias,
 // unaliasall, "alias name", and the default in a cvar query.
 
+import { SERVER_OK } from "../src/platform/trust.ts";
+
 const common = await import("../src/core/common.ts");
 const cmd = await import("../src/core/console/cmd.ts");
 const cvar = await import("../src/core/console/cvar.ts");
@@ -394,4 +396,149 @@ Deno.test("Cvar_SetValue formats integers, fractions without trailing zeros, lar
   } finally {
     cvar.Cvar_Set("test_cac_fmt", "0");
   }
+});
+
+Deno.test("Cvar_Set updates source atomically before autocvar callback and Cvar_SetFromServer leaves cmd_state untouched", () => {
+  const v = new cvar.cvar_t("test_cac_atomic", "0", false, false, SERVER_OK);
+  v.autocvar = true;
+  cvar.Cvar_RegisterVariable(v);
+
+  const observed = [];
+  try {
+    cvar.Cvar_SetAutocvarCallback((changed) => {
+      observed.push({
+        value: changed.string,
+        source: changed.source,
+        cmdServerText: cmd_state.cmd_server_text,
+      });
+    });
+
+    cvar.Cvar_Set("test_cac_atomic", "1", { source: "default.cfg" });
+    assertEqual(observed.length, 1, "callback fired on explicit source set");
+    assertEqual(
+      observed[0].source,
+      "default.cfg",
+      "source updated before callback",
+    );
+    assertEqual(
+      observed[0].cmdServerText,
+      false,
+      "cmd_server_text unaffected",
+    );
+
+    // Cvar_SetFromServer must not mutate cmd_state.cmd_server_text
+    assertEqual(cmd_state.cmd_server_text, false, "initially false");
+    cvar.Cvar_SetFromServer("test_cac_atomic", "2");
+    assertEqual(observed.length, 2, "callback fired on Cvar_SetFromServer");
+    assertEqual(observed[1].source, "stuffcmd", "source is stuffcmd");
+    assertEqual(
+      observed[1].cmdServerText,
+      false,
+      "cmd_server_text stayed false during Cvar_SetFromServer",
+    );
+    assertEqual(cmd_state.cmd_server_text, false, "still false after");
+
+    cvar.Cvar_RestoreServerChanges();
+    assertEqual(v.string, "1", "restored value");
+    assertEqual(v.source, "default.cfg", "restored previous source");
+  } finally {
+    cvar.Cvar_SetAutocvarCallback(null);
+    cvar.Cvar_RestoreServerChanges();
+    cvar.Cvar_Set("test_cac_atomic", "0");
+  }
+});
+
+Deno.test("nested Cmd_ExecuteString restores cmd_state cleanly", () => {
+  const snapshots = [];
+  cmd.Cmd_AddCommand("zz_outer_ctx", () => {
+    snapshots.push({
+      where: "outer-before",
+      source: cmd_state.cmd_source,
+      textSource: cmd_state.cmd_text_source,
+      fromServer: cmd_state.cmd_server_text,
+    });
+    cmd.Cmd_ExecuteString("zz_inner_ctx", cmd.src_client, {
+      textSource: "inner.cfg",
+      fromServer: true,
+    });
+    snapshots.push({
+      where: "outer-after",
+      source: cmd_state.cmd_source,
+      textSource: cmd_state.cmd_text_source,
+      fromServer: cmd_state.cmd_server_text,
+    });
+  });
+  cmd.Cmd_AddCommand("zz_inner_ctx", () => {
+    snapshots.push({
+      where: "inner",
+      source: cmd_state.cmd_source,
+      textSource: cmd_state.cmd_text_source,
+      fromServer: cmd_state.cmd_server_text,
+    });
+  }, SERVER_OK);
+
+  try {
+    cmd.Cmd_ExecuteString("zz_outer_ctx", cmd.src_command, {
+      textSource: "outer.cfg",
+      fromServer: false,
+    });
+
+    assertEqual(snapshots.length, 3, "three snapshots");
+    assertEqual(snapshots[0].source, cmd.src_command, "outer-before source");
+    assertEqual(
+      snapshots[0].textSource,
+      "outer.cfg",
+      "outer-before textSource",
+    );
+    assertEqual(snapshots[0].fromServer, false, "outer-before fromServer");
+
+    assertEqual(snapshots[1].source, cmd.src_client, "inner source");
+    assertEqual(snapshots[1].textSource, "inner.cfg", "inner textSource");
+    assertEqual(snapshots[1].fromServer, true, "inner fromServer");
+
+    assertEqual(snapshots[2].source, cmd.src_command, "outer-after source");
+    assertEqual(
+      snapshots[2].textSource,
+      "outer.cfg",
+      "outer-after textSource restored",
+    );
+    assertEqual(
+      snapshots[2].fromServer,
+      false,
+      "outer-after fromServer restored",
+    );
+
+    assertEqual(cmd_state.cmd_source, cmd.src_command, "top source restored");
+    assertEqual(
+      cmd_state.cmd_text_source,
+      "console",
+      "top textSource restored",
+    );
+    assertEqual(cmd_state.cmd_server_text, false, "top fromServer restored");
+  } finally {
+    cmd.Cmd_RemoveCommand("zz_outer_ctx");
+  }
+});
+
+Deno.test("Cvar_RegisterVariable normalizes a plain CvarDesc in place", () => {
+  const desc = { name: "test_cac_plain_desc", string: "3.5", value: 0 };
+  cvar.Cvar_RegisterVariable(desc);
+  const found = cvar.Cvar_FindVar("test_cac_plain_desc");
+  assertEqual(found, desc, "registered same object reference in place");
+  assertEqual(found.value, 3.5, "value parsed");
+  assertEqual(found.default_string, "3.5", "default_string initialized");
+  assertEqual(found.archive, false, "archive defaulted");
+  assertEqual(found.server, false, "server defaulted");
+  assertEqual(found.flags, 0, "flags defaulted");
+  assertEqual(found.userdefined, false, "userdefined defaulted");
+  assertEqual(found.seta, false, "seta defaulted");
+  assertEqual(found.autocvar, false, "autocvar defaulted");
+  assertEqual(found.source, "code", "source defaulted");
+  assertEqual(
+    found.source_before_server,
+    "code",
+    "source_before_server defaulted",
+  );
+  cvar.Cvar_Set("test_cac_plain_desc", "7");
+  assertEqual(desc.value, 7, "caller reference sees updated value");
 });
