@@ -198,3 +198,153 @@ Deno.test("a dedicated server does not read RGBLIGHTING", () => {
     );
   });
 });
+
+Deno.test("parseBspxTable and findBspxLump validate bounds and handle corrupt tables directly", async () => {
+  const {
+    BSP_FORMAT_29,
+    findBspxLump,
+    parseBspxTable,
+  } = await import("../src/core/model/bsp_bspx.ts");
+  const { HEADER_LUMPS, LUMP_ENTITIES } = await import(
+    "../src/core/bspfile.ts"
+  );
+
+  // Build a minimal valid BSPX buffer with two entries, including duplicate name
+  function makeBspxBuffer(entries, lumpEnd = 128) {
+    const tableOfs = (lumpEnd + 3) & ~3;
+    let payloadOfs = tableOfs + 8 + entries.length * 32;
+    let total = payloadOfs;
+    for (const [, data] of entries) total += (data.length + 3) & ~3;
+
+    const bytes = new Uint8Array(total);
+    const view = new DataView(bytes.buffer);
+    bytes.set(new TextEncoder().encode("BSPX"), tableOfs);
+    view.setInt32(tableOfs + 4, entries.length, true);
+    for (let i = 0; i < entries.length; i++) {
+      const [name, data, overrideOfs, overrideLen] = entries[i];
+      const e = tableOfs + 8 + i * 32;
+      bytes.set(new TextEncoder().encode(name), e);
+      const ofs = overrideOfs !== undefined ? overrideOfs : payloadOfs;
+      const len = overrideLen !== undefined ? overrideLen : data.length;
+      view.setInt32(e + 24, ofs, true);
+      view.setInt32(e + 28, len, true);
+      if (data.length > 0 && payloadOfs + data.length <= total) {
+        bytes.set(data, payloadOfs);
+      }
+      payloadOfs += (data.length + 3) & ~3;
+    }
+
+    const lumps = Array.from({ length: HEADER_LUMPS }, () => ({
+      fileofs: 0,
+      filelen: 0,
+    }));
+    lumps[0] = { fileofs: 124, filelen: lumpEnd - 124 };
+    return { bytes, view, lumps, tableOfs };
+  }
+
+  const ok = makeBspxBuffer([
+    ["RGBLIGHTING", new Uint8Array([1, 2, 3])],
+    ["RGBLIGHTING", new Uint8Array([9, 9, 9, 9])], // duplicate: first wins
+    ["LMSHIFT", new Uint8Array([4, 5])],
+  ]);
+  const table = parseBspxTable(ok.bytes, ok.view, ok.lumps);
+  assertEqual(table !== null, true, "valid table parsed");
+  const ctx = {
+    mod: null,
+    bytes: ok.bytes,
+    view: ok.view,
+    format: BSP_FORMAT_29,
+    lumps: ok.lumps,
+    bspxLumps: table,
+  };
+  assertEqual(
+    findBspxLump(ctx, "RGBLIGHTING").filelen,
+    3,
+    "first duplicate entry wins",
+  );
+  assertEqual(findBspxLump(ctx, "LMSHIFT").filelen, 2, "second lump found");
+  assertEqual(findBspxLump(ctx, "MISSING"), null, "missing lump returns null");
+  assertEqual(
+    findBspxLump({ ...ctx, bspxLumps: null }, "RGBLIGHTING"),
+    null,
+    "null table returns null",
+  );
+
+  // Short standard lump directory
+  assertEqual(
+    parseBspxTable(ok.bytes, ok.view, ok.lumps.slice(0, HEADER_LUMPS - 1)),
+    null,
+    "short lump directory rejected",
+  );
+
+  // Negative standard lump offset / length
+  const negStdOfs = ok.lumps.map((l) => ({ ...l }));
+  negStdOfs[1] = { fileofs: -4, filelen: 4 };
+  assertEqual(
+    parseBspxTable(ok.bytes, ok.view, negStdOfs),
+    null,
+    "negative standard lump offset rejected",
+  );
+
+  const negStdLen = ok.lumps.map((l) => ({ ...l }));
+  negStdLen[1] = { fileofs: 4, filelen: -4 };
+  assertEqual(
+    parseBspxTable(ok.bytes, ok.view, negStdLen),
+    null,
+    "negative standard lump length rejected",
+  );
+
+  // Standard lump past EOF
+  const pastStd = ok.lumps.map((l) => ({ ...l }));
+  pastStd[1] = { fileofs: ok.bytes.length, filelen: 4 };
+  assertEqual(
+    parseBspxTable(ok.bytes, ok.view, pastStd),
+    null,
+    "standard lump past EOF rejected",
+  );
+
+  // Truncated BSPX entry table and corrupt entry spans
+  const shortView = new DataView(ok.bytes.buffer, 0, ok.tableOfs + 6);
+  assertEqual(
+    parseBspxTable(ok.bytes, shortView, ok.lumps),
+    null,
+    "DataView truncated mid-header rejected",
+  );
+
+  const negEntryLen = makeBspxBuffer([
+    ["RGBLIGHTING", new Uint8Array(4), 128, -8],
+  ]);
+  assertEqual(
+    parseBspxTable(negEntryLen.bytes, negEntryLen.view, negEntryLen.lumps),
+    null,
+    "negative BSPX lump length rejected",
+  );
+
+  const overflowEntry = makeBspxBuffer([
+    ["RGBLIGHTING", new Uint8Array(4), 0x7ffffff0, 32],
+  ]);
+  assertEqual(
+    parseBspxTable(
+      overflowEntry.bytes,
+      overflowEntry.view,
+      overflowEntry.lumps,
+    ),
+    null,
+    "overflowing BSPX lump span rejected",
+  );
+
+  // Diagnostic callback reports misaligned non-entity standard lumps and BSPX lumps
+  const diags = [];
+  const mis = makeBspxBuffer([["RGBLIGHTING", new Uint8Array(4), 129, 3]], 129);
+  mis.lumps[LUMP_ENTITIES] = { fileofs: 125, filelen: 4 }; // entities exempt
+  mis.lumps[1] = { fileofs: 125, filelen: 4 }; // misaligned standard lump
+  const misTable = parseBspxTable(
+    mis.bytes,
+    mis.view,
+    mis.lumps,
+    "maps/test.bsp",
+    (fmt, ...args) => diags.push([fmt, ...args]),
+  );
+  assertEqual(misTable !== null, true, "misaligned but in-bounds table loads");
+  assertEqual(diags.length, 2, "both standard and BSPX misalignment reported");
+});

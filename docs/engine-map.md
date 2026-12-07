@@ -87,7 +87,7 @@ andrei-drexler/ironwail, compared with src/ Origin headers. December 2026.
 | `src/core/pak/` | `PakFileSystem` (`pak_fs.ts`), binary `.pak` format/validation/CRC/Latin-1 (`pak_format.ts`), lazy disk/HTTP-Range/Blob readers (`pak_readers.ts`), and `COM_*` facade (`pak.ts`). |
 | `src/core/keys/` | `KeySystem` (`key_system.ts`), keybinding table (`key_bindings.ts`), console/chat editor & history (`key_editor.ts`), `keys.ts`, `key_state.ts`, `key_tables.ts`. |
 | `src/core/` | host, host_cmd, mathlib, crc, zone, net. |
-| `src/core/model/` | BSP, alias, sprite (Mod_ForName). WinQuake model.c and gl_model.c are merged here. GPU upload is src/render/gl_model_upload.ts. |
+| `src/core/model/` | `ModelCache` (`model_cache.ts`, `model.ts`, `mod_shared.ts`, `model_state.ts`, `mod_types.ts`), BSP (`mod_brush.ts`, `bsp_bspx.ts`, `bsp_external.ts`, `bsp_lumps.ts`), alias (`mod_alias.ts`), and sprite (`mod_sprite.ts`). WinQuake model.c and gl_model.c are merged here. GPU upload is src/render/gl_model_upload.ts. |
 | `src/render/` | GLQuake on Three.js (WebGPU, WebGL2 fallback). gl_world_*.ts draws the world. Lightmaps are built in GL_BuildLightmaps on R_NewMap. Only src/app/ imports this folder. |
 | `src/games/quake/` | Status bar, HUD, menu skins, item bits, default cfg. |
 | `src/games/shared/` | Menus, temp entities (cl_tent.c), protocol re-exports. |
@@ -127,7 +127,7 @@ Not-ported and partial rows share this table.
 | QSS and FTE | not ported | file builtins | fopen, whichpack, and search_begin. | No file-IO builtins of that set. |
 | QSS and FTE | not ported | find builtins | findfloat, findchain, findflags, findradius_list, and copyentity. | findradius still uses .chain. |
 | QSS and FTE | not ported | bitshift | bitshift. | Not in the builtin set. |
-| QSS and FTE | partial | mod_brush.ts | BSPX lumps past RGBLIGHTING: LMSHIFT / LMOFFSET, DECOUPLED_LM, LMSTYLE16, LIGHTING_E5BGR9, LIGHTINGDIR, LIGHTGRID_OCTREE, BRUSHLIST, VERTEXNORMALS / FACENORMALS, and ENVMAP. | Those lumps are ignored. RGBLIGHTING is ported. |
+| QSS and FTE | partial | bsp_bspx.ts, bsp_external.ts | BSPX lumps past RGBLIGHTING: LMSHIFT / LMOFFSET, DECOUPLED_LM, LMSTYLE16, LIGHTING_E5BGR9, LIGHTINGDIR, LIGHTGRID_OCTREE, BRUSHLIST, VERTEXNORMALS / FACENORMALS, and ENVMAP. | Those lumps are ignored. RGBLIGHTING is ported. |
 | QSS and FTE | not ported | cl_parse.ts | No FTE PEXT handshake, no replacement entity deltas, and no PROTOCOL_VERSION_FTE. | Protocols are 15, 666, 999, and PROTOCOL_ICARO (1015). CL_FindReader picks the reader. |
 | QSS and FTE | partial | cl_csqc.ts | Missing renderscene, setproperty, getentity, getinputstate, runstandardplayerphysics, UpdateView, InputEvent, Parse_Event, Parse_Damage, Parse_Print, particleeffectnum, setattachment, and getentitytoken. | CSQC is HUD-only: CSQC_Init, DrawHud, DrawScores, Shutdown, plus draw and stat builtins. |
 
@@ -170,7 +170,7 @@ set, seta, and Cvar_Create (cvar.ts cites Quakespasm-Spiked cvar.c), BSPX
 RGBLIGHTING, protocols 666 and 999, clientstat, HUD CSQC draw, DP math and FRIK
 strings that pr_extbuiltins already implements, pr_checkextension cvar (default
 1; honesty differs, see the shared row), external _glow and _luma, trigger-touch
-fix in world.ts, unsigned clipnode children and Mod_MakeHull0 in mod_brush.ts, ^
+fix in world.ts, unsigned clipnode children in bsp_lumps.ts and Mod_MakeHull0 in mod_brush.ts, ^
 markup in gl_draw.ts. These are in src/, so they are confirmation items, not gap
 rows.
 
@@ -310,7 +310,7 @@ the default differs.
 | --- | --- | --- | --- |
 | partial | gl_model.c | r_noshadow_list and MOD_NOSHADOW skip shadows on listed models. | MOD_NOLERP is ported in mod_alias.ts. gl_rmain.ts still draws shadows for every alias model. |
 | partial | gl_model.c | MOD_FBRIGHTHACK forces flames bright. | progs/boss.mdl is missing from src/games/quake/assets.ts fullLightModels. |
-| partial | gl_model.c | external_textures can disable loose texture lookup. | mod_brush.ts always uses Icaro's external rules. Intentional. |
+| partial | gl_model.c | external_textures can disable loose texture lookup. | bsp_external.ts always uses Icaro's external rules. Intentional. |
 | partial | common.c | LOC_LoadFile falls back to localization/loc_*.txt inside QuakeEX.kpf. | loc.ts uses COM_LoadFile only. |
 | partial | host_cmd.c | maps &lt;gamedir&gt; and maps_mod. | maps is the Ironwail substring filter. There is no maps_mod in host_cmd.ts. |
 | partial | gl_screen.c | fov_adapt can disable Hor+. | gl_screen.ts SCR_CalcRefdef always applies Hor+. |
@@ -431,7 +431,7 @@ Replaced.
 | Ported | image.c | PNG, TGA, and external textures. | src/core/image.ts | QuakeSpasm |
 | Ported | bspfile.h | BSP lumps, including BSP2. | src/core/bspfile.ts | WinQuake; QuakeSpasm |
 | Ported | wad.c | gfx.wad lumps for pics and conchars. | src/core/client/wad.ts | WinQuake |
-| Ported | Protocols 666 and 999, BSP2, .lit | Fitz and RMQ protocol, BSP2 brushes, and lit lightmaps. | src/core/protocol_defs.ts, src/core/model/mod_brush.ts, src/core/pak/pak.ts | QuakeSpasm; Ironwail |
+| Ported | Protocols 666 and 999, BSP2, .lit | Fitz and RMQ protocol, BSP2 brushes, and lit lightmaps. | src/core/protocol_defs.ts, src/core/model/mod_brush.ts, bsp_bspx.ts, bsp_external.ts, bsp_lumps.ts, src/core/pak/pak.ts | QuakeSpasm; Ironwail |
 
 #### Platform
 
