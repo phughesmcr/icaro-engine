@@ -409,7 +409,7 @@ andrei-drexler/ironwail, compared with src/ Origin headers. December 2026.
 
 | Status | C file | Symbol | In src/ | Upstream | Note |
 | --- | --- | --- | --- | --- | --- |
-| Ported | Protocols 666 and 999, BSP2, .lit | Fitz and RMQ protocol, BSP2 brushes, and lit lightmaps. | `src/core/protocol_defs.ts, src/core/model/mod_brush.ts, src/core/pak/pak.ts` | QuakeSpasm; Ironwail | Also: BSP2 brushes and .lit lightmaps are the model half. pak.ts is the file search. Counted here because the row leads with the protocols. |
+| Ported | Protocols 666 and 999, BSP2, .lit | Fitz and RMQ protocol, BSP2 brushes, and lit lightmaps. | `src/core/protocol_defs.ts, src/core/model/mod_brush.ts, bsp_bspx.ts, bsp_external.ts, bsp_lumps.ts, src/core/pak/pak.ts` | QuakeSpasm; Ironwail | Also: BSP2 brushes and .lit lightmaps are the model half. pak.ts is the file search. Counted here because the row leads with the protocols. |
 | Ported | net_main.c | NET_Init, NET_GetMessage, NET_SendMessage, and the qsocket pool. | `src/core/net/net_main.ts` | WinQuake |  |
 | Ported | net_loop.c | Loopback net driver. | `src/core/net/net_loop.ts` | WinQuake |  |
 | Split | protocol.h | svc_*, clc_*, protocol 15, and signon. Re-exported for any Quake-format game. | `src/core/protocol_defs.ts, src/games/shared/protocol.ts` | WinQuake |  |
@@ -744,7 +744,7 @@ Origin headers. December 2026.
 
 | Folder | Quake pieces |
 | --- | --- |
-| `src/core/model/` | Mod_ForName for BSP, alias, and sprite. WinQuake model.c and gl_model.c are merged here. |
+| `src/core/model/` | `ModelCache` (`model_cache.ts`, `model.ts`, `mod_shared.ts`, `model_state.ts`, `mod_types.ts`), BSP (`mod_brush.ts`, `bsp_bspx.ts`, `bsp_external.ts`, `bsp_lumps.ts`), alias (`mod_alias.ts`), and sprite (`mod_sprite.ts`). WinQuake model.c and gl_model.c are merged here. |
 | `src/core/bspfile.ts` | BSP lumps, including BSP2. |
 | `src/render/gl_model_upload.ts` | Texture upload, split out of model load. Drawing stays in src/render/. |
 
@@ -776,7 +776,7 @@ searches, December 2026.
 | --- | --- | --- | --- | --- |
 | Ironwail | Not ported | gl_model.c | Mod_LoadMD3Model, and r_enhancedmodels_priority "md3,md5". | MD5 is ported. MD3 is not, in mod_alias.ts. |
 | QuakeSpasm | Partial | gl_model.c | MOD_FBRIGHTHACK forces flames bright. | progs/boss.mdl is missing from src/games/quake/assets.ts fullLightModels. Also: The brighter draw is the renderer. The missing piece is the model list. |
-| QuakeSpasm | Partial | gl_model.c | external_textures can disable loose texture lookup. | mod_brush.ts always uses Icaro's external rules. Intentional. |
+| QuakeSpasm | Partial | gl_model.c | external_textures can disable loose texture lookup. | bsp_external.ts always uses Icaro's external rules. Intentional. |
 
 QuakeSpasm-Spiked and FTE. A gap both share is one row tagged QSS and FTE.
 Source: Shpoike/Quakespasm qsrebase and fte-team/fteqw, compared with src/,
@@ -785,7 +785,7 @@ Ironwail, and sezero QuakeSpasm passes.
 
 | Engine | Status | Where | Gap | In src/ |
 | --- | --- | --- | --- | --- |
-| QSS and FTE | Partial | mod_brush.ts | BSPX lumps past RGBLIGHTING: LMSHIFT / LMOFFSET, DECOUPLED_LM, LMSTYLE16, LIGHTING_E5BGR9, LIGHTINGDIR, LIGHTGRID_OCTREE, BRUSHLIST, VERTEXNORMALS / FACENORMALS, and ENVMAP. Also: The renderer would consume the extra lighting. The lumps are ignored at model load. | Those lumps are ignored. RGBLIGHTING is ported. |
+| QSS and FTE | Partial | bsp_bspx.ts, bsp_external.ts | BSPX lumps past RGBLIGHTING: LMSHIFT / LMOFFSET, DECOUPLED_LM, LMSTYLE16, LIGHTING_E5BGR9, LIGHTINGDIR, LIGHTGRID_OCTREE, BRUSHLIST, VERTEXNORMALS / FACENORMALS, and ENVMAP. Also: The renderer would consume the extra lighting. The lumps are ignored at model load. | Those lumps are ignored. RGBLIGHTING is ported. |
 | QuakeSpasm-Spiked | Not ported | gl_model.c | MAX_MOD_KNOWN 8192. | src/core/model/mod_shared.ts uses 2048. |
 | QuakeSpasm-Spiked | Not ported | gl_model.c | IQM and r_replacemodels. | MD5 is ported. MD3 is already the Ironwail gl_model.c row, so it is not repeated here. |
 | QuakeSpasm-Spiked | Partial | gl_model_upload.ts | gl_load24bit, and _pants and _shirt skin groups. Also: The upload file is under src/render/. The skins belong to model load. | _glow and _luma are ported. |
@@ -799,7 +799,7 @@ Source: Ironwail /tmp/ironwail/Quake and QuakeSpasm /tmp/quakespasm/Quake,
 compared with src/ Origin headers and symbol searches, December 2026.
 
 QuakeSpasm-Spiked: BSPX RGBLIGHTING, external _glow and _luma, unsigned clipnode
-children and Mod_MakeHull0 in mod_brush.ts. These are in src/, so they are
+children in bsp_lumps.ts and Mod_MakeHull0 in mod_brush.ts. These are in src/, so they are
 confirmation items, not gap rows.
 
 Source: Shpoike/Quakespasm qsrebase and fte-team/fteqw, compared with src/,
