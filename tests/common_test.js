@@ -513,3 +513,155 @@ Deno.test("state factories create fresh isolated state objects", () => {
     "default msg state uses default net_message",
   );
 });
+
+Deno.test("COM_SkipPath handles no slash, single slash, multiple slashes, trailing slash, and empty string", () => {
+  assertEqual(common.COM_SkipPath("start.bsp"), "start.bsp", "no slash");
+  assertEqual(
+    common.COM_SkipPath("maps/start.bsp"),
+    "start.bsp",
+    "single slash",
+  );
+  assertEqual(
+    common.COM_SkipPath("a/b/c/d.lmp"),
+    "d.lmp",
+    "multiple slashes",
+  );
+  assertEqual(common.COM_SkipPath("maps/"), "", "trailing slash");
+  assertEqual(common.COM_SkipPath("/"), "", "root slash");
+  assertEqual(common.COM_SkipPath(""), "", "empty string");
+});
+
+Deno.test("SZ_Print handles empty buffer, NUL-terminated buffer, and non-NUL-terminated buffer", () => {
+  const buf = new common.sizebuf_t();
+  common.SZ_Alloc(buf, 256);
+
+  // Empty buffer: writes string + trailing NUL
+  common.SZ_Print(buf, "hello");
+  assertEqual(buf.cursize, 6, "empty buffer cursize");
+  assertEqual(
+    Array.from(buf.data.subarray(0, 6)).join(","),
+    "104,101,108,108,111,0",
+    "empty buffer bytes",
+  );
+
+  // Appending to NUL-terminated buffer overwrites the trailing NUL
+  common.SZ_Print(buf, " world");
+  assertEqual(buf.cursize, 12, "appended to NUL-terminated cursize");
+  assertEqual(
+    Array.from(buf.data.subarray(0, 12)).join(","),
+    "104,101,108,108,111,32,119,111,114,108,100,0",
+    "appended to NUL-terminated bytes",
+  );
+
+  // Appending to non-NUL-terminated buffer preserves existing last byte
+  common.SZ_Clear(buf);
+  common.SZ_Write(buf, "AB", 2);
+  common.SZ_Print(buf, "CD");
+  assertEqual(buf.cursize, 5, "appended to non-NUL-terminated cursize");
+  assertEqual(
+    Array.from(buf.data.subarray(0, 5)).join(","),
+    "65,66,67,68,0",
+    "appended to non-NUL-terminated bytes",
+  );
+});
+
+Deno.test("scanComToken, ComParser, and COM_Parse handle whitespace, comments, quotes, empty quotes, special chars, and EOF", () => {
+  const input =
+    ' \t\r\n "" // skip line\n"quoted text" {a}(b)\'c\' :d e:f /* blk */  ';
+
+  // scanComToken cursor loop
+  const scanned = [];
+  let pos = 0;
+  while (true) {
+    const scan = common.scanComToken(input, pos);
+    if (scan.nextPos === -1) {
+      assertEqual(scan.token, "", "scanComToken clears token at EOF");
+      break;
+    }
+    scanned.push(scan.token);
+    pos = scan.nextPos;
+  }
+
+  // ComParser
+  const parser = new common.ComParser(input);
+  const parsed = [];
+  while (parser.next()) {
+    parsed.push(parser.token);
+  }
+  assertEqual(parser.token, "", "ComParser clears token at EOF");
+
+  // COM_Parse
+  const state = common.createParseState();
+  const comParsed = [];
+  let rest = input;
+  while (true) {
+    rest = common.COM_Parse(rest, state);
+    if (rest === null) {
+      assertEqual(state.com_token, "", "COM_Parse clears token at EOF");
+      break;
+    }
+    comParsed.push(state.com_token);
+  }
+
+  const expected = [
+    "",
+    "quoted text",
+    "{",
+    "a",
+    "}",
+    "(",
+    "b",
+    ")",
+    "'",
+    "c",
+    "'",
+    ":",
+    "d",
+    "e:f",
+  ];
+  assertEqual(scanned.join("|"), expected.join("|"), "scanComToken tokens");
+  assertEqual(parsed.join("|"), expected.join("|"), "ComParser tokens");
+  assertEqual(comParsed.join("|"), expected.join("|"), "COM_Parse tokens");
+
+  // Empty quotes followed by EOF
+  const emptyQuote = common.scanComToken('""', 0);
+  assertEqual(emptyQuote.token, "", "empty quotes token");
+  assertEqual(emptyQuote.nextPos, 2, "empty quotes nextPos");
+  assertEqual(common.scanComToken('""', 2).nextPos, -1, "EOF after quotes");
+});
+
+Deno.test("MSG_ReadString handles 512-byte chunk boundaries and high-bit bytes across chunks", () => {
+  const savedNet = msg_state.net_message;
+  try {
+    const sb = new common.sizebuf_t();
+    common.SZ_Alloc(sb, 4096);
+    msg_state.net_message = sb;
+
+    for (const length of [511, 512, 513, 1024, 1025]) {
+      common.SZ_Clear(sb);
+      for (let i = 0; i < length; i++) {
+        // Mix ASCII and high-bit bytes (0x80..0xFE) across chunk boundaries
+        const b = i % 3 === 0 ? 0x80 + (i % 127) : 0x41 + (i % 26);
+        common.MSG_WriteByte(sb, b);
+      }
+      common.MSG_WriteByte(sb, 0);
+      common.MSG_BeginReading();
+      const s = common.MSG_ReadString();
+      assertEqual(s.length, length, `length ${length}`);
+      assertEqual(msg_state.msg_badread, false, `badread false for ${length}`);
+      for (let i = 0; i < length; i++) {
+        const b = i % 3 === 0 ? 0x80 + (i % 127) : 0x41 + (i % 26);
+        const expected = b > 127 ? b + 0xff00 : b;
+        if (s.charCodeAt(i) !== expected) {
+          throw new Error(
+            `length ${length} index ${i}: expected ${expected}, got ${
+              s.charCodeAt(i)
+            }`,
+          );
+        }
+      }
+    }
+  } finally {
+    msg_state.net_message = savedNet;
+  }
+});

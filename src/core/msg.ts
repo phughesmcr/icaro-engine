@@ -8,7 +8,7 @@
  * @module
  */
 
-import { SZ_GetSpace } from "./sz.ts";
+import { SZ_GetSpace } from "./common/sizebuf.ts";
 import { HOSTHIDDEN_RegisterPort } from "../platform/host_hidden_port.ts";
 import type { SizeBufLike } from "../platform/net_framing.ts";
 import {
@@ -49,26 +49,11 @@ const floatReadBytes = new Uint8Array(floatReadBuf);
 
 const MSG_STRING_MAX = 2047;
 const MSG_STRING_CHUNK = 512;
-const readStringCodes = new Uint16Array(MSG_STRING_MAX);
+const readStringChunk: number[] = new Array<number>(MSG_STRING_CHUNK).fill(0);
 
-function decodeStringCodes(len: number): string {
-  if (len <= MSG_STRING_CHUNK) {
-    return String.fromCharCode.apply(
-      null,
-      readStringCodes.subarray(0, len) as unknown as number[],
-    );
-  }
-  let out = "";
-  for (let offset = 0; offset < len; offset += MSG_STRING_CHUNK) {
-    const end = offset + MSG_STRING_CHUNK < len ?
-      offset + MSG_STRING_CHUNK :
-      len;
-    out += String.fromCharCode.apply(
-      null,
-      readStringCodes.subarray(offset, end) as unknown as number[],
-    );
-  }
-  return out;
+function flushStringChunk(chunkLen: number): string {
+  readStringChunk.length = chunkLen;
+  return String.fromCharCode.apply(null, readStringChunk);
 }
 
 // writing functions
@@ -267,9 +252,11 @@ export function MSG_ReadString(): string {
   const data = msg.data;
   const cursize = msg.cursize;
   let rc = msg_state.msg_readcount;
-  let len = 0;
+  let total = 0;
+  let chunkLen = 0;
+  let out = "";
 
-  while (len < MSG_STRING_MAX) {
+  while (total < MSG_STRING_MAX) {
     if (rc + 1 > cursize) {
       msg_state.msg_badread = true;
       break;
@@ -280,12 +267,18 @@ export function MSG_ReadString(): string {
     }
     // WinQuake signed-char semantics: bytes 0x80..0xFE sign-extend to -128..-2,
     // whose ToUint16 values in String.fromCharCode are 0xFF80..0xFFFE.
-    readStringCodes[len++] = b > 127 ? b + 0xff00 : b;
+    readStringChunk[chunkLen++] = b > 127 ? b + 0xff00 : b;
+    total++;
+    if (chunkLen === MSG_STRING_CHUNK) {
+      out += flushStringChunk(chunkLen);
+      chunkLen = 0;
+    }
   }
 
   msg_state.msg_readcount = rc;
-  if (len === 0) return "";
-  return decodeStringCodes(len);
+  if (chunkLen === 0) return out;
+  const tail = flushStringChunk(chunkLen);
+  return out.length === 0 ? tail : out + tail;
 }
 
 // The coord and angle modes are msg_state's msg_coordmode and msg_anglemode

@@ -1,26 +1,26 @@
 /**
- * Command-line argument parsing (`COM_InitArgv`, `COM_CheckParm`), mission-pack
- * and game-directory discovery, and console print forwarders routed through
- * `sys.ts` to break the `cmd`/`common`/`cvar`/`pak` import cycle.
+ * Command-line argument parsing (`COM_InitArgv`, `COM_CheckParm`) and
+ * mission-pack / game-directory discovery, re-exporting console print
+ * forwarders from `src/core/common/con_print.ts` for compatibility.
  *
- * Origin: WinQuake/common.c; WinQuake/console.c; QuakeSpasm Quake/console.c; Ironwail Quake/console.c
+ * Origin: WinQuake/common.c
  *
  * @module
  */
 
-import {
-  COM_GameDirIsValid,
-  COM_RESERVED_GAMEDIRS,
-  type PrintFn,
-  Sys_ConDPrintf,
-  Sys_ConPrintf,
-  Sys_SetConPrintFunctions,
-} from "../platform/sys.ts";
+import { COM_GameDirIsValid, COM_RESERVED_GAMEDIRS } from "../platform/sys.ts";
 import { com_args_state } from "./com_args_state.ts";
 import type { GameContent, MissionPack } from "./game_module.ts";
 
 export { COM_GameDirIsValid, COM_RESERVED_GAMEDIRS };
-export type { GameContent, MissionPack, PrintFn };
+export type { GameContent, MissionPack };
+export {
+  Con_DPrintf,
+  Con_Printf,
+  Con_SetPrintFunctions,
+  Con_Warning,
+  type PrintFn,
+} from "./common/con_print.ts";
 
 const CMDLINE_LENGTH = 256;
 
@@ -106,34 +106,4 @@ export function COM_CheckParm(parm: string): number {
   }
 
   return 0;
-}
-
-// Console print forwarders routed through sys.ts (breaks cmd/common/cvar/pak cycle)
-
-/** Registers the real `Con_Printf` and `Con_DPrintf` implementations (`console.ts`). */
-export function Con_SetPrintFunctions(
-  conPrintf: PrintFn | null,
-  conDPrintf: PrintFn | null,
-): void {
-  Sys_SetConPrintFunctions(conPrintf, conDPrintf);
-}
-
-/** Prints formatted text to the console, falling back to `Sys_Printf` before init. */
-export function Con_Printf(fmt: string, ...args: unknown[]): void {
-  Sys_ConPrintf(fmt, ...args);
-}
-
-/**
- * QuakeSpasm and Ironwail `console.c` `Con_Warning`: prints a coloured
- * `"Warning: "` (`\x02` mark) and then the message separately so only the
- * prefix is coloured. Both go through `Con_Printf`.
- */
-export function Con_Warning(fmt: string, ...args: unknown[]): void {
-  Con_Printf("\x02Warning: ");
-  Con_Printf(fmt, ...args);
-}
-
-/** Prints formatted developer-only debug text to the console when registered. */
-export function Con_DPrintf(fmt: string, ...args: unknown[]): void {
-  Sys_ConDPrintf(fmt, ...args);
 }

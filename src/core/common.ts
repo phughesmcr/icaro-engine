@@ -1,6 +1,7 @@
 /**
- * Core common utilities facade re-exporting `sz.ts`, `msg.ts`, `com_args.ts`,
- * `loc.ts`, and state factories, plus `COM_Init` and `COM_CheckRegistered`.
+ * Core common utilities facade re-exporting `src/core/common/*`, `msg.ts`,
+ * `com_args.ts`, `loc.ts`, and state factories, plus `COM_Init` and
+ * `COM_CheckRegistered`.
  *
  * Origin: WinQuake/common.c; WinQuake/common.h
  *
@@ -10,42 +11,62 @@
 import { Sys_Error } from "../platform/sys.ts";
 import { Cvar_RegisterVariable, Cvar_Set, cvar_t } from "./console/cvar.ts";
 import { COM_BaseIsOwnData, COM_LoadFile } from "./pak.ts";
-import { Con_Printf } from "./com_args.ts";
+import { Con_Printf } from "./common/con_print.ts";
 import { com_args_state } from "./com_args_state.ts";
 
 export {
-  ClearLink,
-  COM_AdvanceLineWrapped,
-  COM_DefaultExtension,
-  COM_FileBase,
-  COM_FileExtension,
   COM_HostError,
-  COM_Parse,
   COM_SetHostError,
-  COM_SkipPath,
-  COM_StripExtension,
-  COM_WordLength,
-  COM_WordWrap,
-  ComParser,
-  InsertLinkAfter,
-  InsertLinkBefore,
-  link_t,
-  LittleFloat,
-  LittleLong,
-  LittleShort,
-  type parse_state_t,
-  Q_atof,
-  Q_atoi,
-  RemoveLink,
   sizebuf_t,
   type SizeBufLike,
   SZ_Alloc,
   SZ_Clear,
-  SZ_Free,
   SZ_GetSpace,
   SZ_Print,
   SZ_Write,
-} from "./sz.ts";
+} from "./common/sizebuf.ts";
+
+export {
+  ClearLink,
+  InsertLinkAfter,
+  InsertLinkBefore,
+  link_t,
+  RemoveLink,
+} from "./common/link.ts";
+
+export {
+  COM_Parse,
+  ComParser,
+  type ComTokenScan,
+  type parse_state_t,
+  Q_atof,
+  Q_atoi,
+  q_isspace,
+  Q_SkipSpace,
+  scanComToken,
+} from "./common/parse.ts";
+
+export {
+  COM_DefaultExtension,
+  COM_FileBase,
+  COM_FileExtension,
+  COM_SkipPath,
+  COM_StripExtension,
+} from "./common/path.ts";
+
+export {
+  COM_AdvanceLineWrapped,
+  COM_WordLength,
+  COM_WordWrap,
+} from "./common/wordwrap.ts";
+
+export {
+  Con_DPrintf,
+  Con_Printf,
+  Con_SetPrintFunctions,
+  Con_Warning,
+  type PrintFn,
+} from "./common/con_print.ts";
 
 export { createParseState } from "./parse_state.ts";
 
@@ -100,13 +121,8 @@ export {
   COM_InitArgv,
   COM_RESERVED_GAMEDIRS,
   COM_SetContent,
-  Con_DPrintf,
-  Con_Printf,
-  Con_SetPrintFunctions,
-  Con_Warning,
   type GameContent,
   type MissionPack,
-  type PrintFn,
 } from "./com_args.ts";
 
 export {
