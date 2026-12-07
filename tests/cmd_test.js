@@ -322,3 +322,91 @@ Deno.test("CommandLine matches COM_Parse grammar across quotes, comments, punctu
   });
   assertEqual(nullMsg, "Cmd_CheckParm: NULL\n", "checkParm null warns");
 });
+
+Deno.test("CommandBuffer handles partial lines across addText calls and addMarkedText separation", () => {
+  const buf = new cbuf.CommandBuffer();
+  const lines = [];
+
+  // Partial line split across consecutive addText calls
+  buf.addText("zz_record ", "split.cfg");
+  buf.addText("hello\n", "other.cfg");
+  buf.execute((line, source, mark) => lines.push([line, source, mark]));
+  assertEqual(lines.length, 1, "merged into one line");
+  assertEqual(lines[0][0], "zz_record hello", "joined line text");
+  assertEqual(lines[0][1], "split.cfg", "keeps first chunk source");
+  assertEqual(lines[0][2], cbuf.CMD_MARK_NONE, "unmarked");
+
+  // Unterminated local text separated from following marked server text
+  lines.length = 0;
+  buf.addText("local_partial");
+  buf.addMarkedText("srv_cmd\n", cbuf.CMD_MARK_SERVER);
+  buf.execute((line, _source, mark) => lines.push([line, mark]));
+  assertEqual(lines.length, 2, "separated into two lines");
+  assertEqual(lines[0][0], "local_partial", "local line");
+  assertEqual(lines[0][1], cbuf.CMD_MARK_NONE, "local unmarked");
+  assertEqual(lines[1][0], "srv_cmd", "server line");
+  assertEqual(lines[1][1], cbuf.CMD_MARK_SERVER, "server marked");
+});
+
+Deno.test("CommandBuffer carries marks across semicolons even across chunk boundaries", () => {
+  const buf = new cbuf.CommandBuffer();
+  const lines = [];
+
+  // Marked fragment continued by unmarked text containing ';' and a subsequent local line
+  buf.addMarkedText("srv_part", cbuf.CMD_MARK_SERVER);
+  buf.addText("1; srv_part2\nlocal_after\n", "local.cfg");
+  buf.execute((line, source, mark) => lines.push([line.trim(), source, mark]));
+
+  assertEqual(lines.length, 3, "three commands");
+  assertEqual(lines[0][0], "srv_part1", "first marked fragment");
+  assertEqual(lines[0][2], cbuf.CMD_MARK_SERVER, "first marked");
+  assertEqual(lines[1][0], "srv_part2", "after semicolon on same line");
+  assertEqual(lines[1][2], cbuf.CMD_MARK_SERVER, "inherited server mark");
+  assertEqual(lines[2][0], "local_after", "next line after newline");
+  assertEqual(lines[2][1], "local.cfg", "next line keeps its source");
+  assertEqual(lines[2][2], cbuf.CMD_MARK_NONE, "next line is unmarked");
+});
+
+Deno.test("CommandBuffer preserves more than 256 distinct exec sources", () => {
+  const buf = new cbuf.CommandBuffer();
+  const seen = [];
+  for (let i = 0; i < 300; i++) {
+    buf.addText(`cmd_${i}\n`, `cfg_${i}.cfg`);
+  }
+  buf.execute((line, source) => seen.push(`${source}:${line}`));
+  assertEqual(seen.length, 300, "all 300 lines executed");
+  assertEqual(seen[0], "cfg_0.cfg:cmd_0", "first source preserved");
+  assertEqual(seen[260], "cfg_260.cfg:cmd_260", "source > 255 preserved");
+  assertEqual(seen[299], "cfg_299.cfg:cmd_299", "last source preserved");
+});
+
+Deno.test("CommandBuffer wait pauses mid-chunk and insertText runs ahead of remaining commands", () => {
+  const buf = new cbuf.CommandBuffer();
+  const ran = [];
+
+  buf.addText("a; b; c\nd\n", "main.cfg");
+  buf.execute((line, source) => {
+    ran.push(`${source}:${line.trim()}`);
+    if (line.trim() === "a") {
+      buf.insertText("alias_1; alias_2", "alias.cfg");
+    }
+    if (line.trim() === "alias_1") {
+      buf.wait();
+    }
+  });
+
+  assertEqual(
+    ran.join("|"),
+    "main.cfg:a|alias.cfg:alias_1",
+    "paused right after alias_1",
+  );
+  assertEqual(buf.isEmpty(), false, "remaining commands queued");
+
+  buf.execute((line, source) => ran.push(`${source}:${line.trim()}`));
+  assertEqual(
+    ran.join("|"),
+    "main.cfg:a|alias.cfg:alias_1|alias.cfg:alias_2|main.cfg:b|main.cfg:c|main.cfg:d",
+    "resumed alias_2 then remaining mid-chunk commands in order",
+  );
+  assertEqual(buf.isEmpty(), true, "empty after resume");
+});
