@@ -1,0 +1,453 @@
+// Sprite model (.spr) loading: SPR_SINGLE, SPR_GROUP, dedicated mode, and
+// header/frame/group bounds validation.
+
+import { assertEqual, assertNear, assertThrows } from "./support/assert.js";
+
+// Bootstrap the renderer's existing circular module graph in its safe order.
+await import("../src/render/gl_rsurf.ts");
+const types_mod = await import("../src/core/model/mod_types.ts");
+const state_mod = await import("../src/core/model/model_state.ts");
+const sprite_mod = await import("../src/core/model/mod_sprite.ts");
+const model_mod = await import("../src/core/model/model.ts");
+const { COM_AddPack } = await import("../src/core/pak/pak.ts");
+const { TR_AsDedicated, TR_BindClient } = await import(
+  "./support/render_bind.js"
+);
+TR_BindClient();
+
+/**
+ * Builds a Quake .spr binary buffer from a descriptor.
+ * Each entry in `frames` is either:
+ *   { type: SPR_SINGLE, origin: [x, y], width, height, pixels?: Uint8Array }
+ * or:
+ *   { type: SPR_GROUP, intervals: number[], frames: [{ origin, width, height, pixels? }] }
+ */
+function buildSpr({
+  version = types_mod.SPRITE_VERSION,
+  type = types_mod.SPR_VP_PARALLEL,
+  boundingradius = 12.5,
+  maxwidth = 16,
+  maxheight = 12,
+  beamlength = 0.5,
+  synctype = types_mod.ST_SYNC,
+  frames = [],
+  numframesOverride = null,
+} = {}) {
+  let totalSize = 36;
+  for (const f of frames) {
+    totalSize += 4; // frametype
+    if (f.type === types_mod.SPR_SINGLE) {
+      totalSize += 16 + f.width * f.height;
+    } else {
+      totalSize += 4 + f.intervals.length * 4;
+      for (const sf of f.frames) {
+        totalSize += 16 + sf.width * sf.height;
+      }
+    }
+  }
+
+  const bytes = new Uint8Array(totalSize);
+  const view = new DataView(bytes.buffer);
+  view.setUint32(0, types_mod.IDSPRITEHEADER, true);
+  view.setInt32(4, version, true);
+  view.setInt32(8, type, true);
+  view.setFloat32(12, boundingradius, true);
+  view.setInt32(16, maxwidth, true);
+  view.setInt32(20, maxheight, true);
+  view.setInt32(
+    24,
+    numframesOverride !== null ? numframesOverride : frames.length,
+    true,
+  );
+  view.setFloat32(28, beamlength, true);
+  view.setInt32(32, synctype, true);
+
+  let pos = 36;
+  const writeFrame = (sf) => {
+    view.setInt32(pos, sf.origin[0], true);
+    view.setInt32(pos + 4, sf.origin[1], true);
+    view.setInt32(pos + 8, sf.width, true);
+    view.setInt32(pos + 12, sf.height, true);
+    pos += 16;
+    const size = sf.width * sf.height;
+    if (sf.pixels !== undefined) {
+      bytes.set(sf.pixels.subarray(0, size), pos);
+    } else {
+      bytes.fill(24, pos, pos + size);
+    }
+    pos += size;
+  };
+
+  for (const f of frames) {
+    view.setInt32(pos, f.type, true);
+    pos += 4;
+    if (f.type === types_mod.SPR_SINGLE) {
+      writeFrame(f);
+    } else {
+      view.setInt32(pos, f.frames.length, true);
+      pos += 4;
+      for (const iv of f.intervals) {
+        view.setFloat32(pos, iv, true);
+        pos += 4;
+      }
+      for (const sf of f.frames) {
+        writeFrame(sf);
+      }
+    }
+  }
+
+  return bytes;
+}
+
+let serial = 0;
+
+function loadSprViaPack(bytes) {
+  const name = "progs/__spr_" + (serial++) + ".spr";
+  COM_AddPack({
+    files: [{ name, filepos: 0, filelen: bytes.length }],
+    data: bytes.buffer,
+  });
+  const mod = model_mod.Mod_ForName(name, true);
+  return { mod, sprite: model_mod.Mod_Extradata(mod) };
+}
+
+Deno.test("Mod_LoadSpriteModel decodes SPR_SINGLE frames, header fields, bounds, and textures", () => {
+  const pixels = new Uint8Array(8 * 4).fill(15);
+  pixels[0] = 255; // transparent in sprites
+
+  const bytes = buildSpr({
+    type: types_mod.SPR_ORIENTED,
+    maxwidth: 9,
+    maxheight: 7,
+    beamlength: 2.25,
+    synctype: types_mod.ST_RAND,
+    frames: [
+      {
+        type: types_mod.SPR_SINGLE,
+        origin: [-4, 3],
+        width: 8,
+        height: 4,
+        pixels,
+      },
+    ],
+  });
+
+  const { mod, sprite } = loadSprViaPack(bytes);
+
+  assertEqual(mod.type, types_mod.mod_sprite, "mod.type");
+  assertEqual(mod.numframes, 1, "mod.numframes");
+  assertEqual(mod.synctype, types_mod.ST_RAND, "mod.synctype");
+  // C integer truncation toward zero: (-9 / 2) | 0 === -4, (9 / 2) | 0 === 4
+  assertEqual(mod.mins[0], -4, "mins[0]");
+  assertEqual(mod.mins[1], -4, "mins[1]");
+  assertEqual(mod.mins[2], -3, "mins[2]");
+  assertEqual(mod.maxs[0], 4, "maxs[0]");
+  assertEqual(mod.maxs[1], 4, "maxs[1]");
+  assertEqual(mod.maxs[2], 3, "maxs[2]");
+
+  assertEqual(sprite.type, types_mod.SPR_ORIENTED, "sprite.type");
+  assertEqual(sprite.maxwidth, 9, "sprite.maxwidth");
+  assertEqual(sprite.maxheight, 7, "sprite.maxheight");
+  assertNear(sprite.beamlength, 2.25, 1e-6, "sprite.beamlength");
+  assertEqual(sprite.numframes, 1, "sprite.numframes");
+  assertEqual(sprite.frames.length, 1, "frames.length");
+
+  const desc = sprite.frames[0];
+  assertEqual(desc.type, types_mod.SPR_SINGLE, "frame 0 type");
+  const frame = desc.frameptr;
+  assertEqual(frame.width, 8, "frame width");
+  assertEqual(frame.height, 4, "frame height");
+  assertEqual(frame.left, -4, "frame left");
+  assertEqual(frame.right, 4, "frame right");
+  assertEqual(frame.up, 3, "frame up");
+  assertEqual(frame.down, -1, "frame down");
+  assertEqual(frame.gl_texturenum !== null, true, "texture uploaded");
+  assertEqual(frame.gl_texturenum.name, mod.name + "_0", "texture name");
+  assertEqual(
+    frame.gl_texturenum.image.data[3],
+    0,
+    "index 255 pixel is transparent",
+  );
+  assertEqual(
+    frame.gl_texturenum.image.data[7],
+    255,
+    "non-255 pixel is opaque",
+  );
+  assertEqual(
+    mod._threeTextures.has(frame.gl_texturenum),
+    true,
+    "texture registered on mod._threeTextures",
+  );
+});
+
+Deno.test("Mod_LoadSpriteModel decodes SPR_GROUP multi-frame intervals and mixed frames", () => {
+  const bytes = buildSpr({
+    type: types_mod.SPR_VP_PARALLEL_UPRIGHT,
+    maxwidth: 8,
+    maxheight: 8,
+    frames: [
+      {
+        type: types_mod.SPR_SINGLE,
+        origin: [-2, 2],
+        width: 4,
+        height: 4,
+      },
+      {
+        type: types_mod.SPR_GROUP,
+        intervals: [0.1, 0.25, 0.5],
+        frames: [
+          { origin: [-4, 4], width: 8, height: 8 },
+          { origin: [-3, 3], width: 6, height: 6 },
+          { origin: [-2, 2], width: 4, height: 4 },
+        ],
+      },
+    ],
+  });
+
+  const { mod, sprite } = loadSprViaPack(bytes);
+
+  assertEqual(sprite.numframes, 2, "two top-level frames");
+  assertEqual(sprite.frames[0].type, types_mod.SPR_SINGLE, "frame 0 single");
+  assertEqual(sprite.frames[1].type, types_mod.SPR_GROUP, "frame 1 group");
+
+  const group = sprite.frames[1].frameptr;
+  assertEqual(group.numframes, 3, "group numframes");
+  assertNear(group.intervals[0], 0.1, 1e-6, "interval 0");
+  assertNear(group.intervals[1], 0.25, 1e-6, "interval 1");
+  assertNear(group.intervals[2], 0.5, 1e-6, "interval 2");
+  assertEqual(group.frames.length, 3, "group frames length");
+  assertEqual(group.frames[0].width, 8, "subframe 0 width");
+  assertEqual(group.frames[1].width, 6, "subframe 1 width");
+  assertEqual(group.frames[2].width, 4, "subframe 2 width");
+  assertEqual(
+    group.frames[0].gl_texturenum.name,
+    mod.name + "_100",
+    "subframe 0 texture name",
+  );
+  assertEqual(
+    group.frames[2].gl_texturenum.name,
+    mod.name + "_102",
+    "subframe 2 texture name",
+  );
+});
+
+Deno.test("Mod_LoadSpriteModel loads metadata cleanly on dedicated servers without an uploader", () => {
+  const bytes = buildSpr({
+    type: types_mod.SPR_FACING_UPRIGHT,
+    maxwidth: 12,
+    maxheight: 10,
+    frames: [
+      {
+        type: types_mod.SPR_GROUP,
+        intervals: [0.2, 0.4],
+        frames: [
+          { origin: [-6, 5], width: 12, height: 10 },
+          { origin: [-4, 4], width: 8, height: 8 },
+        ],
+      },
+    ],
+  });
+
+  const { mod, sprite } = TR_AsDedicated(() => loadSprViaPack(bytes));
+
+  assertEqual(mod.type, types_mod.mod_sprite, "mod.type");
+  assertEqual(mod.numframes, 1, "mod.numframes");
+  assertEqual(mod.mins[0], -6, "mins[0]");
+  assertEqual(mod.maxs[2], 5, "maxs[2]");
+  assertEqual(sprite.type, types_mod.SPR_FACING_UPRIGHT, "sprite.type");
+  assertEqual(sprite.frames[0].type, types_mod.SPR_GROUP, "group frame");
+  const group = sprite.frames[0].frameptr;
+  assertEqual(group.frames[0].gl_texturenum, null, "no texture in dedicated");
+  assertEqual(group.frames[1].gl_texturenum, null, "no texture in dedicated");
+  assertEqual(mod._threeTextures.size, 0, "no GPU textures tracked");
+});
+
+Deno.test("Mod_LoadSpriteModel works when called directly and restores model_state.loadmodel", () => {
+  const bytes = buildSpr({
+    frames: [{
+      type: types_mod.SPR_SINGLE,
+      origin: [-2, 2],
+      width: 4,
+      height: 4,
+    }],
+  });
+  const mod = new types_mod.model_t();
+  mod.name = "progs/direct_sprite.spr";
+
+  const sentinel = new types_mod.model_t();
+  sentinel.name = "sentinel";
+  const prev = state_mod.model_state.loadmodel;
+  state_mod.model_state.loadmodel = sentinel;
+  try {
+    sprite_mod.Mod_LoadSpriteModel(mod, bytes.buffer);
+    assertEqual(
+      state_mod.model_state.loadmodel,
+      sentinel,
+      "loadmodel restored after direct load",
+    );
+    assertEqual(mod.type, types_mod.mod_sprite, "mod.type set");
+    const frame = mod.cache.data.frames[0].frameptr;
+    assertEqual(
+      frame.gl_texturenum.name,
+      "progs/direct_sprite.spr_0",
+      "frame name uses passed mod.name",
+    );
+    assertEqual(
+      mod._threeTextures.has(frame.gl_texturenum),
+      true,
+      "texture attached to mod._threeTextures",
+    );
+  } finally {
+    state_mod.model_state.loadmodel = prev;
+  }
+});
+
+Deno.test("Mod_LoadSpriteModel validates header, version, type, intervals, and buffer bounds", () => {
+  const makeMod = (name) => {
+    const m = new types_mod.model_t();
+    m.name = name;
+    return m;
+  };
+
+  assertThrows(
+    () =>
+      sprite_mod.Mod_LoadSpriteModel(makeMod("short.spr"), new ArrayBuffer(20)),
+    /truncated/,
+    "header shorter than 36 bytes",
+  );
+
+  assertThrows(
+    () =>
+      sprite_mod.Mod_LoadSpriteModel(
+        makeMod("badver.spr"),
+        buildSpr({
+          version: 2,
+          frames: [{
+            type: types_mod.SPR_SINGLE,
+            origin: [0, 0],
+            width: 2,
+            height: 2,
+          }],
+        }).buffer,
+      ),
+    /wrong version number \(2 should be 1\)/,
+    "invalid version",
+  );
+
+  assertThrows(
+    () =>
+      sprite_mod.Mod_LoadSpriteModel(
+        makeMod("badtype.spr"),
+        buildSpr({
+          type: 99,
+          frames: [{
+            type: types_mod.SPR_SINGLE,
+            origin: [0, 0],
+            width: 2,
+            height: 2,
+          }],
+        }).buffer,
+      ),
+    /invalid sprite type 99/,
+    "invalid sprite type",
+  );
+
+  assertThrows(
+    () =>
+      sprite_mod.Mod_LoadSpriteModel(
+        makeMod("zeroframes.spr"),
+        buildSpr({ numframesOverride: 0 }).buffer,
+      ),
+    /Invalid # of frames: 0/,
+    "zero frames",
+  );
+
+  // Truncated before frame type
+  assertThrows(
+    () =>
+      sprite_mod.Mod_LoadSpriteModel(
+        makeMod("trunc_ft.spr"),
+        buildSpr({ numframesOverride: 1 }).buffer,
+      ),
+    /truncated/,
+    "truncated before frametype",
+  );
+
+  // Truncated pixel data inside single frame
+  const validSingle = buildSpr({
+    frames: [{
+      type: types_mod.SPR_SINGLE,
+      origin: [0, 0],
+      width: 8,
+      height: 8,
+    }],
+  });
+  assertThrows(
+    () =>
+      sprite_mod.Mod_LoadSpriteModel(
+        makeMod("trunc_pix.spr"),
+        validSingle.buffer.slice(0, validSingle.byteLength - 4),
+      ),
+    /truncated/,
+    "truncated frame pixels",
+  );
+
+  // Negative frame dimensions
+  const negDim = buildSpr({
+    frames: [{
+      type: types_mod.SPR_SINGLE,
+      origin: [0, 0],
+      width: 2,
+      height: 2,
+    }],
+  });
+  new DataView(negDim.buffer).setInt32(36 + 4 + 8, -4, true);
+  assertThrows(
+    () => sprite_mod.Mod_LoadSpriteModel(makeMod("negdim.spr"), negDim.buffer),
+    /invalid dimensions/,
+    "negative width",
+  );
+
+  // Group with interval <= 0
+  const badInterval = buildSpr({
+    frames: [
+      {
+        type: types_mod.SPR_GROUP,
+        intervals: [0.1, 0.0],
+        frames: [
+          { origin: [0, 0], width: 2, height: 2 },
+          { origin: [0, 0], width: 2, height: 2 },
+        ],
+      },
+    ],
+  });
+  assertThrows(
+    () =>
+      sprite_mod.Mod_LoadSpriteModel(makeMod("badiv.spr"), badInterval.buffer),
+    /interval<=0/,
+    "non-positive group interval",
+  );
+
+  // Group with truncated intervals
+  const validGroup = buildSpr({
+    frames: [
+      {
+        type: types_mod.SPR_GROUP,
+        intervals: [0.1, 0.2],
+        frames: [
+          { origin: [0, 0], width: 2, height: 2 },
+          { origin: [0, 0], width: 2, height: 2 },
+        ],
+      },
+    ],
+  });
+  assertThrows(
+    () =>
+      sprite_mod.Mod_LoadSpriteModel(
+        makeMod("trunc_grp.spr"),
+        validGroup.buffer.slice(0, 36 + 4 + 4 + 4), // stops mid-intervals
+      ),
+    /truncated/,
+    "truncated group intervals",
+  );
+});

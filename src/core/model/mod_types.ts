@@ -66,18 +66,26 @@ export type synctype_t = typeof ST_SYNC | typeof ST_RAND;
 // aliasframetype_t
 
 /** Single-pose alias frame entry. */
-export const ALIAS_SINGLE: number = 0;
+export const ALIAS_SINGLE = 0 as const;
 
 /** Multi-pose animated alias frame group entry. */
-export const ALIAS_GROUP: number = 1;
+export const ALIAS_GROUP = 1 as const;
+
+/** Alias frame entry discriminant (`ALIAS_SINGLE` or `ALIAS_GROUP`). */
+export type aliasframetype_t = typeof ALIAS_SINGLE | typeof ALIAS_GROUP;
 
 // aliasskintype_t
 
 /** Single-frame alias skin entry. */
-export const ALIAS_SKIN_SINGLE: number = 0;
+export const ALIAS_SKIN_SINGLE = 0 as const;
 
 /** Multi-frame animated alias skin group entry. */
-export const ALIAS_SKIN_GROUP: number = 1;
+export const ALIAS_SKIN_GROUP = 1 as const;
+
+/** Alias skin entry discriminant (`ALIAS_SKIN_SINGLE` or `ALIAS_SKIN_GROUP`). */
+export type aliasskintype_t =
+  | typeof ALIAS_SKIN_SINGLE
+  | typeof ALIAS_SKIN_GROUP;
 
 /** Triangle flag indicating the triangle faces the front half of the skin. */
 export const DT_FACES_FRONT: number = 0x0010;
@@ -98,27 +106,38 @@ export const MAX_LBM_HEIGHT: number = 480;
 export const SPRITE_VERSION: number = 1;
 
 /** Sprite billboard facing the view plane while staying vertically upright. */
-export const SPR_VP_PARALLEL_UPRIGHT: number = 0;
+export const SPR_VP_PARALLEL_UPRIGHT = 0 as const;
 
 /** Sprite billboard facing the camera origin while staying vertically upright. */
-export const SPR_FACING_UPRIGHT: number = 1;
+export const SPR_FACING_UPRIGHT = 1 as const;
 
 /** Sprite billboard always parallel to the view plane. */
-export const SPR_VP_PARALLEL: number = 2;
+export const SPR_VP_PARALLEL = 2 as const;
 
 /** Sprite oriented according to the entity's own angles. */
-export const SPR_ORIENTED: number = 3;
+export const SPR_ORIENTED = 3 as const;
 
 /** Sprite parallel to the view plane and rotated by entity roll. */
-export const SPR_VP_PARALLEL_ORIENTED: number = 4;
+export const SPR_VP_PARALLEL_ORIENTED = 4 as const;
+
+/** Sprite billboard orientation mode (`SPR_VP_PARALLEL_UPRIGHT`..`SPR_VP_PARALLEL_ORIENTED`). */
+export type sprite_type_t =
+  | typeof SPR_VP_PARALLEL_UPRIGHT
+  | typeof SPR_FACING_UPRIGHT
+  | typeof SPR_VP_PARALLEL
+  | typeof SPR_ORIENTED
+  | typeof SPR_VP_PARALLEL_ORIENTED;
 
 // spriteframetype_t
 
 /** Single-image sprite frame entry. */
-export const SPR_SINGLE: number = 0;
+export const SPR_SINGLE = 0 as const;
 
 /** Multi-image animated sprite frame group entry. */
-export const SPR_GROUP: number = 1;
+export const SPR_GROUP = 1 as const;
+
+/** Sprite frame entry discriminant (`SPR_SINGLE` or `SPR_GROUP`). */
+export type spriteframetype_t = typeof SPR_SINGLE | typeof SPR_GROUP;
 
 /** Little-endian `"IDSP"` magic header for Quake `.spr` sprite models. */
 export const IDSPRITEHEADER: number = ("P".charCodeAt(0) << 24) +
@@ -693,7 +712,7 @@ export class mspritegroup_t {
 /** Tagged frame slot inside `msprite_t.frames` (`gl_model.h`). */
 export class mspriteframedesc_t {
   /** Frame kind (`SPR_SINGLE` or `SPR_GROUP`). */
-  type = 0;
+  type: spriteframetype_t = SPR_SINGLE;
   /** Single frame or animated frame group. */
   frameptr: mspriteframe_t | mspritegroup_t | null = null;
 }
@@ -701,7 +720,7 @@ export class mspriteframedesc_t {
 /** In-memory decoded sprite model header (`gl_model.h`). */
 export class msprite_t {
   /** Billboard orientation mode (`SPR_*`). */
-  type = 0;
+  type: sprite_type_t = SPR_VP_PARALLEL_UPRIGHT;
   /** Maximum frame width across all frames. */
   maxwidth = 0;
   /** Maximum frame height across all frames. */
