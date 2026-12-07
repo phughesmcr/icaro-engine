@@ -31,8 +31,8 @@ export interface AgentRLField {
 }
 
 /**
- * Sentences help() and the MCP tools splice in. Quake's reproduce the text
- * those had when the agent knew only Quake.
+ * Sentences help() splices in. The MCP server's text is its own, as it is sent
+ * before the game is chosen.
  */
 export interface AgentText {
   /** Between "Icaro Engine" and " agent API", such as " (Quake)". */
@@ -48,21 +48,6 @@ export interface AgentText {
    * A newline in it is part of the text.
    */
   readonly playerFacts: string;
-  /** MCP instructions: the facts inside "a status line (...)". */
-  readonly mcpStatus: string;
-  /**
-   * MCP instructions: the sentence after "face: absolute yaw." Empty leaves
-   * that as the end of the line.
-   */
-  readonly mcpImpulse: string;
-  /** MCP instructions: the paragraph about opening things. */
-  readonly mcpUse: string;
-  /** MCP instructions: the attack sentence's "until it is ..." list. */
-  readonly mcpAttackUntil: string;
-  /** The attack tool's description. */
-  readonly mcpAttackTool: string;
-  /** The step tool's impulse argument description. */
-  readonly mcpImpulseArg: string;
 }
 
 /** "melee" spends no ammo; "ammo" stops at none; "none" never stops for it. */
@@ -115,14 +100,6 @@ const NO_TEXT: AgentText = {
   use: "See icaro.use.",
   attackHow: "killed, gone, out of sight, died...",
   playerFacts: "ground, water, dead, hp, ",
-  mcpStatus: "map, time, hp, pos, yaw, pitch",
-  mcpImpulse: "",
-  mcpUse:
-    'Walk into buttons and doors. "exit" entities are level exits: walk into them.',
-  mcpAttackUntil: "killed, gone, out of sight, hurt to death, or max_tics",
-  mcpAttackTool:
-    "Aims at an entity (#id) every tic and fires while it is in sight, without moving, then returns the observation. The first line says how it ended: killed, gone, out of sight, new enemy, died, level changed, or timeout.",
-  mcpImpulseArg: "No game is loaded",
 };
 
 /** The agent description of a host with no game: health and messages only. */

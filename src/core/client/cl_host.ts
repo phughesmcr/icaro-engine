@@ -170,10 +170,7 @@ export function CL_Host_Register(platform: ClientPlatform = {}): ClientHost {
     null;
   game_client_state.protocolId = game !== null ? game.protocol.id : "";
   game_client_state.assets = game !== null ? game.assets : NO_CLIENT_ASSETS;
-  const agent = game !== null ? game.agent : null;
-  game_client_state.agent = agent !== undefined && agent !== null ?
-    agent :
-    NO_AGENT_GAME;
+  game_client_state.agent = game !== null ? game.agent : NO_AGENT_GAME;
   // Before renderer.init registers the cvar, so this is also its default
   r_nolerp_list.string = game_client_state.assets.noLerpModels.join(",");
   game_client_state.client = game !== null && game.createClient !== null ?

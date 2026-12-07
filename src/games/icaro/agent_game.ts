@@ -12,14 +12,6 @@ const TEXT: AgentText = {
   use: "Walk into a button or door, or shoot one that is shot (see icaro.use).",
   attackHow: "killed, gone, out of sight, died...",
   playerFacts: "ground, water, dead, hp, ",
-  mcpStatus: "map, time, hp, kills, secrets, pos, yaw, pitch",
-  mcpImpulse: "",
-  mcpUse:
-    'Walk into buttons and doors; shoot some buttons. "exit" entities are level exits: walk into them.',
-  mcpAttackUntil: "killed, gone, out of sight, hurt to death, or max_tics",
-  mcpAttackTool:
-    "Aims at an entity (#id) every tic and fires while it is in sight, without moving, then returns the observation. The first line says how it ended: killed, gone, out of sight, new enemy, died, level changed, or timeout.",
-  mcpImpulseArg: "This game has no weapons",
 };
 
 const NO_KINDS: ReadonlySet<string> = new Set();

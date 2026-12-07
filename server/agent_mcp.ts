@@ -84,9 +84,6 @@ import {
   RL_MAX_RAYS,
   RL_MAX_TICS,
 } from "../src/games/quake/agent/agent_limits.ts";
-import type { AgentText } from "../src/core/agent_game.ts";
-import { icaroClientGame } from "../src/games/icaro/cl_game.ts";
-import { quakeClientGame } from "../src/games/quake/cl_game.ts";
 import type { AgentAction } from "../src/games/quake/agent/agent.ts";
 
 /** The engine modules the tools call, loaded on the first call. */
@@ -257,31 +254,21 @@ export function agent_mcp_set_content(chosen: AgentMcpContent): void {
   content = chosen;
 }
 
-/** The agent wording for the content the process chose, before the host starts. */
-function agent_mcp_text(chosen: AgentMcpContent): AgentText {
-  // -base icaro plays the icaro module. Every other base here plays Quake,
-  // which is also what content with no icaro-module.txt gets.
-  if (chosen.base === "icaro") return icaroClientGame.agent.text;
-  return quakeClientGame.agent.text;
-}
-
-const instructions = (
-  names: ReturnType<typeof content_names>,
-  text: AgentText,
-) =>
+// The client reads this, and the tools' descriptions, before the paks are
+// mounted, and they choose the game module (icaro-module.txt). So it has to be
+// true of every module.
+const instructions = (names: ReturnType<typeof content_names>) =>
   `Plays Quake (${names.title}) headless. The game is frozen between calls and advances only in start, step, goto and attack (72 tics = 1 s of game time).
 Start with start {map: "${names.level}", skill: 1}. Each result is an observation:
-- a status line (${text.mcpStatus});
+- a status line (map, time, hp, kills, secrets, pos, yaw, pitch; also armor, weapon, ammo and keys in a game that has them);
 - entity lines "#id kind distance yawN [pitchN] [hidden] [hpN]": step with {yaw: N} to face one;
 - events since the last call (pickups, damage, messages, level changes);
 - with map: N (step, goto, turn_to, attack, observe), an N x N ASCII map of 32-unit cells around you, turned so you are "^" at the centre facing up (left is left): . floor at your height, + higher (a ledge or stairs up), - lower (a drop), # wall, ~ water, ! slime or lava, blank nothing to stand on or not in view; D door, L lift, B button, E exit, T teleporter, M monster, P player, w weapon, k key, i other item, x explosive box, * projectile;
 - "tic=N hash=H": tics since start and a hash of the game state.
-step holds buttons for N tics, then releases them; with hold: true they stay down until a step names buttons (buttons: "" releases): buttons forward back moveleft moveright left right lookup lookdown jump attack speed up down strafe use. yaw: degrees, + turns left. pitch: + looks down. face: absolute yaw.${
-    text.mcpImpulse === "" ? "" : " " + text.mcpImpulse
-  }
-${text.mcpUse}
+step holds buttons for N tics, then releases them; with hold: true they stay down until a step names buttons (buttons: "" releases): buttons forward back moveleft moveright left right lookup lookdown jump attack speed up down strafe use. yaw: degrees, + turns left. pitch: + looks down. face: absolute yaw. impulse 1-8 selects a weapon in a game that has them.
+Walk into buttons and doors to use them; shoot some buttons. "exit" entities are level exits: walk into them.
 goto {id} or goto {pos: [x, y, z]} walks there along the level's walk graph (doors, lifts, teleporters, drops and jumps included) and stops early when hurt; when blocked it names what blocks the way and how it opens (a key, a button #id, shoot it).
-turn_to {id} faces an entity (or {yaw} an absolute yaw) without advancing the game. attack {id} aims at it every tic and fires while it is in sight, until it is ${text.mcpAttackUntil}; it doesn't move.
+turn_to {id} faces an entity (or {yaw} an absolute yaw) without advancing the game. attack {id} aims at it every tic and fires while it is in sight, until it is killed, gone, out of sight, you are out of ammo (or have only the axe and are out of reach), hurt to death, or max_tics; it doesn't move.
 goto and attack also stop when a monster comes into sight ("new enemy #id kind ..."): attack it, or call again with stop_on_enemy: false. Each monster stops only one call.
 cmd runs console commands (god, give, map ${names.next}, ...). key and menu drive the menus.
 rl_spec and rl_step are for RL programs, not for reading: a fixed-size numeric observation (JSON), a MultiDiscrete action and a reward.
@@ -335,7 +322,9 @@ const STEP_ARGS = z.strictObject({
     "Look by this many degrees first; + looks down",
   ),
   face: z.number().optional().describe("Face this absolute yaw first"),
-  impulse: int(1, 255).optional(),
+  impulse: int(1, 255).optional().describe(
+    "1-8 select a weapon in a game that has them (Quake: 1 axe, 2 shotgun, ...)",
+  ),
   tics: int(0, 72 * 60).optional().describe(
     "Tics to run (default 1; 72 = 1 s)",
   ),
@@ -575,12 +564,8 @@ const LOCAL = { destructiveHint: false, openWorldHint: false };
  */
 export function agent_mcp_server(): McpServer {
   const names = content_names(content);
-  const text = agent_mcp_text(content);
-  const stepArgs = STEP_ARGS.extend({
-    impulse: int(1, 255).optional().describe(text.mcpImpulseArg),
-  });
   const server = new McpServer(SERVER_INFO, {
-    instructions: instructions(names, text),
+    instructions: instructions(names),
   });
 
   server.registerTool("start", {
@@ -595,7 +580,7 @@ export function agent_mcp_server(): McpServer {
     {
       description:
         "Holds buttons and turns for a number of tics (1/72 s each), then returns the observation.",
-      inputSchema: stepArgs,
+      inputSchema: STEP_ARGS,
       annotations: { ...LOCAL, idempotentHint: false },
     },
     tool((e, args: z.infer<typeof STEP_ARGS>) => {
@@ -666,7 +651,8 @@ export function agent_mcp_server(): McpServer {
   server.registerTool(
     "attack",
     {
-      description: text.mcpAttackTool,
+      description:
+        "Aims at an entity (#id) every tic and fires while it is in sight, without moving, then returns the observation. The first line says how it ended: killed, gone, out of sight, out of ammo, out of reach (axe), new enemy, died, level changed, or timeout.",
       inputSchema: ATTACK_ARGS,
       annotations: { ...LOCAL, idempotentHint: false },
     },

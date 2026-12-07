@@ -48,16 +48,6 @@ const TEXT: AgentText = {
   attackHow: "killed, gone, out of sight, out of ammo, died...",
   playerFacts:
     "ground, water, dead, hp, armor, armor_type, weapon, ammo, shells nails rockets\n        cells, keys, powerups, ",
-  mcpStatus:
-    "map, time, hp, armor, weapon, ammo, keys, kills, secrets, pos, yaw, pitch",
-  mcpImpulse: "impulse 1-8 selects a weapon.",
-  mcpUse:
-    'Quake has no use key: walk into buttons and doors; shoot some buttons. "exit" entities are level exits: walk into them.',
-  mcpAttackUntil:
-    "killed, gone, out of sight, you are out of ammo (or have only the axe and are out of reach), hurt to death, or max_tics",
-  mcpAttackTool:
-    "Aims at an entity (#id) every tic and fires while it is in sight, without moving, then returns the observation. The first line says how it ended: killed, gone, out of sight, out of ammo, out of reach (axe), new enemy, died, level changed, or timeout.",
-  mcpImpulseArg: "1-8 select a weapon (1 axe, 2 shotgun, ...)",
 };
 
 // Model names (without progs/ or maps/ and the extension) to short kinds.

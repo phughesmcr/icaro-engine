@@ -7,8 +7,9 @@
 //
 // Quake's client calls menu.c, sbar.c and cl_tent.c directly.
 //
-// This module imports only types, so any module can import it without joining
-// a cycle or changing which modules load, or in which order.
+// This module imports only types and agent_game.ts, which imports nothing, so
+// any module can import it without joining a cycle or changing which modules
+// load, or in which order.
 
 import { type AgentGame, NO_AGENT_GAME } from "./agent_game.ts";
 import type { ClientAssets, GameClient, TempEntities } from "./game_module.ts";
