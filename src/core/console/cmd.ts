@@ -2,7 +2,7 @@
 // Quake script command processing module
 
 import { CLIENT_OK, SERVER_OK } from "../../platform/trust.ts";
-import { sizebuf_t, SZ_Alloc, SZ_Clear, SZ_Print, SZ_Write } from "../sz.ts";
+import { SZ_Print } from "../sz.ts";
 import { MSG_WriteByte } from "../msg.ts";
 import { Con_DPrintf, Con_Printf } from "../com_args.ts";
 import {
@@ -31,15 +31,40 @@ import {
   Cmd_Argc,
   Cmd_Args,
   Cmd_Argv,
+  Cmd_CheckParm,
   Cmd_Exists,
   Cmd_FromServer,
   Cmd_TokenizeString,
 } from "./cmd_args.ts";
+import {
+  Cbuf_AddServerText,
+  Cbuf_AddText,
+  Cbuf_AddUntrustedQCText,
+  Cbuf_Execute,
+  Cbuf_Init,
+  Cbuf_InsertText,
+  Cbuf_IsEmpty,
+  Cbuf_SetExecutor,
+  Cbuf_Wait,
+  type CbufMark,
+  CMD_MARK_CSQC,
+  CMD_MARK_NONE,
+  CMD_MARK_SERVER,
+} from "./cbuf.ts";
 
 export {
+  Cbuf_AddServerText,
+  Cbuf_AddText,
+  Cbuf_AddUntrustedQCText,
+  Cbuf_Execute,
+  Cbuf_Init,
+  Cbuf_InsertText,
+  Cbuf_IsEmpty,
+  Cbuf_Wait,
   Cmd_Argc,
   Cmd_Args,
   Cmd_Argv,
+  Cmd_CheckParm,
   Cmd_Exists,
   Cmd_FromServer,
   type cmd_source_t,
@@ -48,38 +73,13 @@ export {
   src_command,
 };
 
-// COMMAND BUFFER
-
 const MAX_ALIAS_NAME = 32;
 
-const cmd_text = new sizebuf_t();
-
-// Web-only: where each byte of cmd_text came from, as an index into
-// cmd_sources, moved along with the text. It is how a cvar's source names the
-// config that set it (cvar.ts). The table holds each name once, so running a
-// line allocates nothing for it.
-let cmd_text_tags = new Uint8Array(0);
-const cmd_sources = ["console"];
-
 // cmd_alias, cmd_source and cmd_functions are cmd_state's (cmd_state.ts)
-let cmd_wait = false;
+// cmd_argc, cmd_argv, cmd_args and Cmd_CheckParm are cmd_args.ts's
+// command buffer (Cbuf_*) is cbuf.ts's
 
-// cmd_argc, cmd_argv and cmd_args are cmd_args.ts's, with Cmd_TokenizeString
-
-// Deviation (web-only, no C equivalent): text a remote server stuffs into the
-// client (svc_stufftext) is untrusted. In id's C it went straight to
-// Cbuf_AddText and could run anything: bind keys, write the config, connect
-// elsewhere. Cbuf_AddServerText marks each of its commands with this byte,
-// Cbuf_Execute carries the mark to every ';'-separated command of the line,
-// and Cmd_ExecuteString runs a marked command only if Cmd_ServerMayRun
-// allows it (the SERVER_OK flag). Text from the player's own local server is
-// not marked and runs as in C (cl_parse.ts CL_ParseStuffText decides). The
-// byte is whitespace to COM_Parse, so a stray one changes no tokens.
-const CMD_SERVER_MARK = 0x01;
-// The same for a CSQC program's localcmd on a server that isn't the player's
-// own (cl_csqc.ts), whose text may use "cmd" too: it reaches only that server
-const CMD_CSQC_MARK = 0x02;
-// set with cmd_server_text while a CMD_CSQC_MARK command runs
+// set with cmd_server_text while a CMD_MARK_CSQC command runs
 let cmd_csqc_text = false;
 
 // What a remote server may run is the SERVER_OK flag (platform/trust.ts),
@@ -139,207 +139,41 @@ export function Cmd_ClientNames(): readonly string[] {
 // The game's fallback default.cfg (GameModule.defaultCfg), from Cmd_Init
 let _defaultCfg: string | null = null;
 
-export function Cbuf_Init(): void {
-  // space for commands and script files. id's 8192; QuakeSpasm/Ironwail
-  // (Spike) raise it for large configs full of comments
-  SZ_Alloc(cmd_text, 1 << 18);
-  cmd_text_tags = new Uint8Array(cmd_text.maxsize);
-}
-
-/** The index of source in cmd_sources; a full table gives "console" */
-function Cbuf_SourceTag(source: string): number {
-  const tag = cmd_sources.indexOf(source);
-  if (tag !== -1) return tag;
-  if (cmd_sources.length > 255) return 0;
-  return cmd_sources.push(source) - 1;
-}
-
-/**
- * Adds command text at the end of the buffer. source is Icaro's addition: the
- * file the text is from, if any (see cmd_text_tags).
- */
-export function Cbuf_AddText(text: string, source = "console"): void {
-  const l = text.length;
-
-  if (cmd_text.cursize + l >= cmd_text.maxsize) {
-    Con_Printf("Cbuf_AddText: overflow\n");
-    return;
-  }
-
-  for (let i = 0; i < l; i++) {
-    cmd_text.data[cmd_text.cursize + i] = text.charCodeAt(i);
-  }
-  cmd_text_tags.fill(
-    Cbuf_SourceTag(source),
-    cmd_text.cursize,
-    cmd_text.cursize + l,
-  );
-  cmd_text.cursize += l;
-}
-
-/**
- * Web-only: adds whole lines of text from a remote server (svc_stufftext),
- * each marked so that only SERVER_OK commands and cvars run (Cmd_ServerMayRun).
- */
-export function Cbuf_AddServerText(text: string): void {
-  Cbuf_AddMarkedText(text, CMD_SERVER_MARK);
-}
-
-/**
- * Web-only: Cbuf_AddServerText for a CSQC program's localcmd where the server
- * isn't the player's own: "cmd" runs too (docs/design/csqc-design-2026-12.md).
- */
-export function Cbuf_AddUntrustedQCText(text: string): void {
-  Cbuf_AddMarkedText(text, CMD_CSQC_MARK);
-}
-
-function Cbuf_AddMarkedText(text: string, markByte: number): void {
-  let marked = "";
-  // a command left without its newline would take the server's text as
-  // arguments
-  if (cmd_text.cursize > 0 && cmd_text.data[cmd_text.cursize - 1] !== 0x0A) {
-    marked = "\n";
-  }
-
-  // Cbuf_Execute always ends a command at '\n', even inside quotes, so each
-  // line starts a command
-  const mark = String.fromCharCode(markByte);
-  let start = 0;
-  while (start < text.length) {
-    let end = text.indexOf("\n", start);
-    end = end === -1 ? text.length : end + 1;
-    marked += mark + text.substring(start, end);
-    start = end;
-  }
-
-  Cbuf_AddText(marked);
-}
-
-/**
- * Adds command text immediately after the current command
- * Adds a \n to the text
- * FIXME: actually change the command buffer to do less copying
- *
- * source is Icaro's addition, as in Cbuf_AddText. Without one the text is the
- * running command's (an alias's expansion).
- */
-export function Cbuf_InsertText(
-  text: string,
-  source = cmd_state.cmd_text_source,
+function Cmd_RunBufferedLine(
+  line: string,
+  source: string,
+  mark: CbufMark,
 ): void {
-  // copy off any commands still remaining in the exec buffer
-  let temp: Uint8Array | null = null;
-  let tags: Uint8Array | null = null;
-  const templen = cmd_text.cursize;
-  if (templen) {
-    temp = new Uint8Array(templen);
-    temp.set(cmd_text.data.subarray(0, templen));
-    tags = cmd_text_tags.slice(0, templen);
-    SZ_Clear(cmd_text);
-  }
-
-  // add the entire text of the file. QuakeSpasm adds the \n that id's
-  // comment promises, so a file whose last line has no newline doesn't run
-  // into the next command.
-  Cbuf_AddText(text);
-  SZ_Write(cmd_text, "\n", 1);
-
-  // add the copied off data
-  if (temp !== null) {
-    SZ_Write(cmd_text, temp, templen);
-  }
-
-  // the new text and its \n get source; the waiting text keeps its own
-  const added = cmd_text.cursize - templen;
-  cmd_text_tags.fill(Cbuf_SourceTag(source), 0, added);
-  if (tags !== null) cmd_text_tags.set(tags, added);
-}
-
-/** Web-only: true when no command text is waiting (host.ts, startup configs) */
-export function Cbuf_IsEmpty(): boolean {
-  return cmd_text.cursize === 0;
-}
-
-export function Cbuf_Execute(): void {
-  while (cmd_text.cursize > 0) {
-    // find a \n or ; line break
-    // Ironwail: a ; after a // comment doesn't end the line. Deviation:
-    // Ironwail takes any //; here it must be outside quotes and start a
-    // token, where COM_Parse sees a comment, so an unquoted
-    // "connect wts://host/x; cmd" still splits.
-    const text = cmd_text.data;
-    let quotes = 0;
-    let comment = false;
-    let i: number;
-    for (i = 0; i < cmd_text.cursize; i++) {
-      if (text[i] === 0x22) { // '"'
-        quotes++;
-      }
-      if (
-        !(quotes & 1) && text[i] === 0x2F && i + 1 < cmd_text.cursize &&
-        text[i + 1] === 0x2F && // '//'
-        (i === 0 || text[i - 1] <= 32)
-      ) {
-        comment = true;
-      }
-      if (!(quotes & 1) && !comment && text[i] === 0x3B) { // ';'
-        break; // don't break if inside a quoted string
-      }
-      if (text[i] === 0x0A) { // '\n'
-        break;
-      }
-    }
-
-    // the line's source, before the buffer moves
-    const source = cmd_sources[cmd_text_tags[0]] ?? "console";
-
-    // extract the line as a string
-    const mark = i > 0 ? text[0] : 0;
-    const server = mark === CMD_SERVER_MARK || mark === CMD_CSQC_MARK;
-    let line = "";
-    for (let j = server ? 1 : 0; j < i; j++) {
-      line += String.fromCharCode(text[j]);
-    }
-
-    // delete the text from the command buffer and move remaining commands down
-    if (i === cmd_text.cursize) {
-      cmd_text.cursize = 0;
-    } else {
-      const semicolon = text[i] === 0x3B;
-      i++;
-      cmd_text.cursize -= i;
-      cmd_text.data.copyWithin(0, i, i + cmd_text.cursize);
-      cmd_text_tags.copyWithin(0, i, i + cmd_text.cursize);
-
-      // the rest of a server's line is the server's too
-      if (server && semicolon) {
-        cmd_text.data.copyWithin(1, 0, cmd_text.cursize);
-        cmd_text_tags.copyWithin(1, 0, cmd_text.cursize);
-        cmd_text.data[0] = mark;
-        cmd_text.cursize++;
-      }
-    }
-
-    // execute the command line
-    cmd_state.cmd_server_text = server;
-    cmd_csqc_text = mark === CMD_CSQC_MARK;
-    cmd_state.cmd_text_source = source;
-    try {
-      Cmd_ExecuteString(line, src_command);
-    } finally {
-      cmd_state.cmd_text_source = "console";
+  switch (mark) {
+    case CMD_MARK_NONE:
       cmd_state.cmd_server_text = false;
       cmd_csqc_text = false;
-    }
-
-    if (cmd_wait) {
-      // skip out while text still remains in buffer, leaving it
-      // for next frame
-      cmd_wait = false;
       break;
+    case CMD_MARK_SERVER:
+      cmd_state.cmd_server_text = true;
+      cmd_csqc_text = false;
+      break;
+    case CMD_MARK_CSQC:
+      cmd_state.cmd_server_text = true;
+      cmd_csqc_text = true;
+      break;
+    default: {
+      const _exhaustive: never = mark;
+      throw new Error(`Unexpected CbufMark: ${_exhaustive}`);
     }
   }
+
+  cmd_state.cmd_text_source = source;
+  try {
+    Cmd_ExecuteString(line, src_command);
+  } finally {
+    cmd_state.cmd_text_source = "console";
+    cmd_state.cmd_server_text = false;
+    cmd_csqc_text = false;
+  }
 }
+
+Cbuf_SetExecutor(Cmd_RunBufferedLine);
 
 // COMMAND EXECUTION
 
@@ -532,7 +366,7 @@ export function Cmd_ExecuteString(
  * next frame.
  */
 function Cmd_Wait_f(): void {
-  cmd_wait = true;
+  Cbuf_Wait();
 }
 
 /** Rewrites what exec runs: text is the file's, or null when there is none */
@@ -798,25 +632,6 @@ function Cmd_StuffCmds_f(): void {
     // the command line's, not quake.rc's, which runs stuffcmds
     Cbuf_InsertText(build, "console");
   }
-}
-
-/**
- * Returns the position (1 to argc-1) in the command's argument list
- * where the given parameter appears, or 0 if not present
- */
-export function Cmd_CheckParm(parm: string | null): number {
-  if (parm == null) {
-    Con_Printf("Cmd_CheckParm: NULL\n");
-    return 0;
-  }
-
-  for (let i = 1; i < Cmd_Argc(); i++) {
-    if (Cmd_Argv(i).toLowerCase() === parm.toLowerCase()) {
-      return i;
-    }
-  }
-
-  return 0;
 }
 
 /** Sends the entire command line over to the server */
