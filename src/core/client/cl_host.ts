@@ -9,12 +9,12 @@
 // this module never imports.
 
 import { COM_CheckParm, Con_Printf, Q_atof } from "../common.ts";
-import { Cvar_RegisterVariable } from "../cvar.ts";
+import { Cvar_RegisterVariable } from "../console/cvar.ts";
 import { vid_dprcap, vid_vsync } from "../../platform/vid_state.ts";
 import { COM_LoadFile } from "../pak.ts";
 import { W_LoadWadFile } from "./wad.ts";
 import { Key_SetExternals } from "../keys.ts";
-import { Con_SetExternals } from "../console.ts";
+import { Con_SetExternals } from "../console/console.ts";
 import {
   NET_CanHostInBrowser,
   NET_CreateRoom,

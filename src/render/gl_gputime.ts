@@ -27,7 +27,7 @@
 // (it would log a warning, which the browser harness counts as a problem).
 
 import { Con_Printf } from "../core/common.ts";
-import { Cvar_RegisterVariable } from "../core/cvar.ts";
+import { Cvar_RegisterVariable } from "../core/console/cvar.ts";
 import { vid_state } from "../platform/vid_state.ts";
 import type { CvarDesc } from "../platform/vid_state.ts";
 import { r_state } from "./r_state.ts";

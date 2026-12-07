@@ -135,7 +135,7 @@ const { Sky_GetSkyBox, Sky_LoadSkyBox } = await import(
 );
 const { V_Init } = await import("../src/core/client/view.ts");
 const { CSHIFT_BONUS } = await import("../src/core/client/client.ts");
-const { Cvar_FindVar } = await import("../src/core/cvar.ts");
+const { Cvar_FindVar } = await import("../src/core/console/cvar.ts");
 const {
   CL_GetEntityFrame,
   CL_GetPredictedPlayer,
@@ -165,7 +165,7 @@ const { SV_ReadClientMessage } = await import(
   "../src/core/server/sv_user.ts"
 );
 const { SV_TestState } = await import("./support/sv_test_state.js");
-const consolejs = await import("../src/core/console.ts");
+const consolejs = await import("../src/core/console/console.ts");
 
 const printed = [];
 common.Con_SetPrintFunctions(

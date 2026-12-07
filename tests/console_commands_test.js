@@ -18,8 +18,8 @@ import {
   Cmd_ExecuteString,
   src_client,
   src_command,
-} from "../src/core/cmd.ts";
-import { Con_SetAgentHook } from "../src/core/console.ts";
+} from "../src/core/console/cmd.ts";
+import { Con_SetAgentHook } from "../src/core/console/console.ts";
 import { cl, cl_entities, cls } from "../src/core/client/client.ts";
 import { CL_Disconnect } from "../src/core/client/cl_main.ts";
 import {

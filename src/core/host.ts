@@ -35,7 +35,7 @@ import {
   Cvar_StorageKey,
   cvar_t,
   Cvar_WriteVariables,
-} from "./cvar.ts";
+} from "./console/cvar.ts";
 import {
   Cbuf_AddText,
   Cbuf_Execute,
@@ -48,7 +48,7 @@ import {
   Cmd_Exists,
   Cmd_Init,
   Cmd_SetExecFilter,
-} from "./cmd.ts";
+} from "./console/cmd.ts";
 import { Memory_Init } from "./zone.ts";
 import { HostEndGame, HostError } from "./host_error.ts";
 import {
@@ -65,7 +65,7 @@ import {
   Con_Init,
   Con_Printf as RealConPrintf,
   USER_FILE_PREFIX,
-} from "./console.ts";
+} from "./console/console.ts";
 import { PR_Init } from "./progs/pr_edict.ts";
 import { Mod_ClearAll, Mod_Init, R_InitTextures } from "./model/model.ts";
 import {

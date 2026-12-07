@@ -20,7 +20,7 @@ usage). How it differs from the design below:
 - Buttons go through the client's own `+forward`/`-forward` commands with a
   reserved key number, and look changes write `cl.viewangles`. So there is no
   hook in `CL_SendCmd`.
-- Events come from two hooks, `Con_SetAgentHook` (`src/core/console.ts`) and
+- Events come from two hooks, `Con_SetAgentHook` (`src/core/console/console.ts`) and
   `SCR_SetAgentHook` (`src/core/client/gl_screen.ts`), plus stat changes
   compared after each tic. There is no hook in `cl_parse.js`.
 - `cmd( text )` returns its own call's output (#286). It runs the text at once;

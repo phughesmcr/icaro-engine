@@ -17,13 +17,13 @@ import {
   Cmd_ClientNames,
   Cmd_ServerMayRun,
   Cmd_TokenizeString,
-} from "../src/core/cmd.ts";
+} from "../src/core/console/cmd.ts";
 import {
   Cvar_FindVar,
   Cvar_RegisterVariable,
   Cvar_SetTransient,
   cvar_t,
-} from "../src/core/cvar.ts";
+} from "../src/core/console/cvar.ts";
 import { CLIENT_OK, SERVER_OK, URL_SAFE } from "../src/platform/trust.ts";
 import { SV_ClientCommandAllowed } from "../src/core/server/sv_user.ts";
 import {
@@ -32,8 +32,8 @@ import {
   URLCfg_ParseCvarValue,
 } from "../src/platform/browser/url_config.ts";
 import { TD_WithBasePak } from "./support/test_data.js";
-import { cmd_state } from "../src/core/cmd_state.ts";
-import { cvar_state } from "../src/core/cvar_state.ts";
+import { cmd_state } from "../src/core/console/cmd_state.ts";
+import { cvar_state } from "../src/core/console/cvar_state.ts";
 
 // cmd.ts cmd_server_allowed, frozen
 const OLD_SERVER_ALLOWED = Object.freeze([

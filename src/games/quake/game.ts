@@ -15,8 +15,8 @@ import {
   Cmd_Argv,
   Cmd_ForwardToServer,
   src_command,
-} from "../../core/cmd.ts";
-import { cmd_state } from "../../core/cmd_state.ts";
+} from "../../core/console/cmd.ts";
+import { cmd_state } from "../../core/console/cmd_state.ts";
 import { quake_args_state } from "./content.ts";
 import {
   type eval_ptr_t,

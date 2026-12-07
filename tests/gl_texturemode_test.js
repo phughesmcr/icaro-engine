@@ -10,7 +10,7 @@ await import("../src/render/gl_rsurf.ts");
 
 const gl_draw = await import("../src/core/client/gl_draw.ts");
 const glquake = await import("../src/render/glquake.ts");
-const cmd = await import("../src/core/cmd.ts");
+const cmd = await import("../src/core/console/cmd.ts");
 const THREE = await import("three");
 const { TR_BindClient } = await import("./support/render_bind.js");
 TR_BindClient();

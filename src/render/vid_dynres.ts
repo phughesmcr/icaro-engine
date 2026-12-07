@@ -44,7 +44,7 @@
 // samples.
 
 import { URL_SAFE } from "../platform/trust.ts";
-import { Cvar_RegisterVariable } from "../core/cvar.ts";
+import { Cvar_RegisterVariable } from "../core/console/cvar.ts";
 import {
   vid,
   VID_MaxScale,

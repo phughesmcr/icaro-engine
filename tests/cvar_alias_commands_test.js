@@ -1,12 +1,12 @@
 import { assert, assertEqual } from "./support/assert.js";
-import { cmd_state } from "../src/core/cmd_state.ts"; // Ironwail's (johnfitz's) cvar and alias commands: toggle, cycle, cycleback,
+import { cmd_state } from "../src/core/console/cmd_state.ts"; // Ironwail's (johnfitz's) cvar and alias commands: toggle, cycle, cycleback,
 // inc, reset, resetall, resetcfg, cvarlist, cmdlist, apropos/find, unalias,
 // unaliasall, "alias name", and the default in a cvar query.
 
 const common = await import("../src/core/common.ts");
-const cmd = await import("../src/core/cmd.ts");
-const cvar = await import("../src/core/cvar.ts");
-const consolejs = await import("../src/core/console.ts");
+const cmd = await import("../src/core/console/cmd.ts");
+const cvar = await import("../src/core/console/cvar.ts");
+const consolejs = await import("../src/core/console/console.ts");
 
 // Collects Con_Printf output, formatted the way console.ts does
 const printed = [];

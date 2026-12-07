@@ -9,8 +9,8 @@ import { qcvm } from "../src/core/progs/progs_state.ts";
 const common = await import("../src/core/common.ts");
 const { quakeContent } = await import("../src/games/quake/content.ts");
 common.COM_SetContent(quakeContent);
-const cmd = await import("../src/core/cmd.ts");
-const cvar = await import("../src/core/cvar.ts");
+const cmd = await import("../src/core/console/cmd.ts");
+const cvar = await import("../src/core/console/cvar.ts");
 const progs = await import("../src/core/progs/progs.ts");
 const server = await import("../src/core/server/server.ts");
 const client = await import("../src/core/client/client.ts");
@@ -25,7 +25,7 @@ const { quakeGame } = await import("../src/games/quake/game.ts");
 
 // Collects Con_Printf output, formatted the way console.ts does
 const printed = [];
-const consolejs = await import("../src/core/console.ts");
+const consolejs = await import("../src/core/console/console.ts");
 const { TC_BindClientHost } = await import("./support/client_host_bind.js");
 common.Con_SetPrintFunctions(
   (fmt, ...args) =>

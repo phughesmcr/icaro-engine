@@ -2,14 +2,14 @@
 // Origin: WinQuake/keys.c; WinQuake/keys.h; QuakeSpasm Quake/keys.c; Ironwail Quake/keys.c
 // keyboard input handling
 
-import { Cbuf_AddText } from "./cmd.ts";
-import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "./cmd.ts";
+import { Cbuf_AddText } from "./console/cmd.ts";
+import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "./console/cmd.ts";
 import {
   Con_Printf,
   Con_ResetTabComplete,
   Con_Scroll,
   Con_TabComplete,
-} from "./console.ts";
+} from "./console/console.ts";
 import { Sys_Error } from "../platform/sys.ts";
 import { NET_RegisterPort } from "../platform/net_framing.ts";
 import {
@@ -130,7 +130,7 @@ export {
   MAXCMDLINE,
 };
 import { game_client_state } from "./game_client.ts";
-import { con_state } from "./con_state.ts";
+import { con_state } from "./console/con_state.ts";
 
 export {
   K_ABUTTON,

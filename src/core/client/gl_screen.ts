@@ -16,7 +16,7 @@ import {
   Con_DrawNotify,
   Con_Printf,
   Con_SetExternals,
-} from "../console.ts";
+} from "../console/console.ts";
 import { GAME_DEATHMATCH } from "../protocol_defs.ts";
 import { COM_WordWrap } from "../common.ts";
 import { COM_ErrorMessage } from "../pak.ts";
@@ -55,8 +55,8 @@ import {
   Cvar_SetValue,
   cvar_t,
   Cvar_VariableValue,
-} from "../cvar.ts";
-import { Cmd_AddCommand } from "../cmd.ts";
+} from "../console/cvar.ts";
+import { Cmd_AddCommand } from "../console/cmd.ts";
 import {
   Key_BeginModal,
   key_console,
@@ -85,7 +85,7 @@ import { cl_frame } from "./cl_frame.ts";
 import { cl_state } from "./cl_state.ts";
 import { scr_state, scr_viewsize } from "./scr_state.ts";
 import { host_timing } from "../host_state.ts";
-import { con_state } from "../con_state.ts";
+import { con_state } from "../console/con_state.ts";
 import { key_state } from "../key_state.ts";
 import { INPUT_RegisterPort } from "../../platform/input_port.ts";
 

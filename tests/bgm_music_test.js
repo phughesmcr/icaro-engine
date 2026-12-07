@@ -3,7 +3,7 @@
 // parsing, and the tracker player (with a stand-in for libopenmpt).
 
 import { assertEqual } from "./support/assert.js";
-const cmd = await import("../src/core/cmd.ts");
+const cmd = await import("../src/core/console/cmd.ts");
 const { audio_port } = await import("../src/platform/audio_port.ts");
 const cd_audio = await import("../src/platform/browser/cd_audio.ts");
 const bgm_tracker = await import("../src/platform/browser/bgm_tracker.ts");

@@ -35,7 +35,7 @@ import { MIPLEVELS } from "../bspfile.ts";
 import { Sys_Error } from "../../platform/sys.ts";
 import { COM_HostError, Con_Printf } from "../common.ts";
 import { COM_LoadFile } from "../pak.ts";
-import { Cvar_RegisterVariable } from "../cvar.ts";
+import { Cvar_RegisterVariable } from "../console/cvar.ts";
 import {
   external_ents,
   external_vis,

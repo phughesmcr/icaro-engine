@@ -3,13 +3,13 @@
 
 import { Sys_Error } from "../../platform/sys.ts";
 import { COM_Parse, Con_DPrintf, Con_Printf, Q_atof } from "../common.ts";
-import { Cmd_AddCommand, Cmd_Argv } from "../cmd.ts";
+import { Cmd_AddCommand, Cmd_Argv } from "../console/cmd.ts";
 import {
   Cvar_Create,
   Cvar_RegisterVariable,
   Cvar_SetAutocvarCallback,
   cvar_t,
-} from "../cvar.ts";
+} from "../console/cvar.ts";
 import { CRC_Init, CRC_ProcessByte, CRC_Value } from "../crc.ts";
 import {
   ENTALPHA_DEFAULT,

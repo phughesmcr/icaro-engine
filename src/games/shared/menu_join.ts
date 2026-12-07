@@ -2,8 +2,8 @@
 // the Join Game menu (menu.c's LAN config): the lobby's room list, a room code, and
 // where a failed connection goes back to
 
-import { Cbuf_AddText } from "../../core/cmd.ts";
-import { Con_Printf } from "../../core/console.ts";
+import { Cbuf_AddText } from "../../core/console/cmd.ts";
+import { Con_Printf } from "../../core/console/console.ts";
 import { host_timing } from "../../core/host_state.ts";
 import {
   K_BACKSPACE,

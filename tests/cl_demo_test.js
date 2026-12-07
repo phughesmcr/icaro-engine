@@ -5,7 +5,7 @@ import { msg_state } from "../src/core/msg_state.ts";
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
 const common = await import("../src/core/common.ts");
-const cmd = await import("../src/core/cmd.ts");
+const cmd = await import("../src/core/console/cmd.ts");
 const demo = await import("../src/core/client/cl_demo.ts");
 const net = await import("../src/core/net/net.ts");
 const { cl, cls, ca_disconnected } = await import(
@@ -22,7 +22,7 @@ const {
   svc_finale,
   svc_cutscene,
 } = await import("../src/games/shared/protocol.ts");
-const consolejs = await import("../src/core/console.ts");
+const consolejs = await import("../src/core/console/console.ts");
 const { CL_ParseServerMessage } = await import(
   "../src/core/client/cl_parse.ts"
 );

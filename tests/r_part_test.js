@@ -10,7 +10,7 @@ const { cl } = await import("../src/core/client/client.ts");
 const glquake = await import("../src/render/glquake.ts");
 const { sv_gravity } = await import("../src/core/server/sv_phys.ts");
 const { Cvar_FindVar, Cvar_RegisterVariable, Cvar_Set } = await import(
-  "../src/core/cvar.ts"
+  "../src/core/console/cvar.ts"
 );
 const {
   R_InitParticles,

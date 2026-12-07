@@ -51,7 +51,7 @@ import {
   Con_Warning,
 } from "../common.ts";
 import { COM_EntFileCRCName, COM_FindFile, COM_GameDirName } from "../pak.ts";
-import { cvar_t } from "../cvar.ts";
+import { cvar_t } from "../console/cvar.ts";
 import { server_context } from "../server_context.ts";
 import { Length, VectorCopy } from "../mathlib.ts";
 import {

@@ -90,7 +90,7 @@ import type { AgentAction } from "../src/core/agent/agent.ts";
 type Engine = {
   agent: typeof import("../src/core/agent/agent.ts");
   sys: typeof import("../src/platform/sys.ts");
-  cmd: typeof import("../src/core/cmd.ts");
+  cmd: typeof import("../src/core/console/cmd.ts");
   pak: typeof import("../src/core/pak.ts");
   server: typeof import("../src/core/server/server.ts");
 };
@@ -447,7 +447,7 @@ export function agent_mcp_engine(): Promise<Engine> {
       agent: await import("../src/core/agent/agent.ts"),
       pak: await import("../src/core/pak.ts"),
       sys: await import("../src/platform/sys.ts"),
-      cmd: await import("../src/core/cmd.ts"),
+      cmd: await import("../src/core/console/cmd.ts"),
       server: await import("../src/core/server/server.ts"),
     };
     e.agent.Agent_Attach("lockstep");

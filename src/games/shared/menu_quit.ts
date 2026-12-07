@@ -3,7 +3,7 @@
 
 import { cls } from "../../core/client/client.ts";
 import { SCR_DrawYesNo, SCR_YesNoHit } from "../../core/client/gl_screen.ts";
-import { Cbuf_AddText } from "../../core/cmd.ts";
+import { Cbuf_AddText } from "../../core/console/cmd.ts";
 import { host_timing } from "../../core/host_state.ts";
 import {
   K_DOWNARROW,

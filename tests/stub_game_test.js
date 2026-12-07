@@ -20,10 +20,10 @@ import {
   Cmd_AddCommand,
   Cmd_FindCommand,
   Cmd_Init,
-} from "../src/core/cmd.ts";
+} from "../src/core/console/cmd.ts";
 import { Host_InitCommands } from "../src/core/host_cmd.ts";
 import { campaign, horde, sv_cheats } from "../src/core/host.ts";
-import { Cvar_RegisterVariable } from "../src/core/cvar.ts";
+import { Cvar_RegisterVariable } from "../src/core/console/cvar.ts";
 import { server_context } from "../src/core/server_context.ts";
 import { client_host_state } from "../src/core/client_host.ts";
 import { Memory_Init } from "../src/core/zone.ts";

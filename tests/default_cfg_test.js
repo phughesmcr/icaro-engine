@@ -8,9 +8,9 @@ import { assertEqual } from "./support/assert.js";
 await import("../src/render/gl_rsurf.ts");
 
 const common = await import("../src/core/common.ts");
-const cmd = await import("../src/core/cmd.ts");
-const cvar = await import("../src/core/cvar.ts");
-const consolejs = await import("../src/core/console.ts");
+const cmd = await import("../src/core/console/cmd.ts");
+const cvar = await import("../src/core/console/cvar.ts");
+const consolejs = await import("../src/core/console/console.ts");
 const keys = await import("../src/core/keys.ts");
 const { CL_InitInput, in_mlook } = await import(
   "../src/core/client/cl_input.ts"

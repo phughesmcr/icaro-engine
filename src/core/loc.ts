@@ -5,7 +5,7 @@
 import { Sys_GetPreferredLanguages } from "../platform/sys.ts";
 import { q_isspace } from "./sz.ts";
 import { Con_DPrintf, Con_Printf } from "./com_args.ts";
-import { Cvar_RegisterVariable, cvar_t } from "./cvar.ts";
+import { Cvar_RegisterVariable, cvar_t } from "./console/cvar.ts";
 import { COM_LoadFile } from "./pak.ts";
 import { unicode_translit_src } from "./unicode_translit.ts";
 

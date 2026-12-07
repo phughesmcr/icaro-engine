@@ -6,12 +6,12 @@ import { assertEqual } from "./support/assert.js";
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../src/render/gl_rsurf.ts");
 
-const cmd = await import("../src/core/cmd.ts");
+const cmd = await import("../src/core/console/cmd.ts");
 const common = await import("../src/core/common.ts");
 common.COM_SetContent(
   (await import("../src/games/quake/content.ts")).quakeContent,
 );
-const cvar = await import("../src/core/cvar.ts");
+const cvar = await import("../src/core/console/cvar.ts");
 const keys = await import("../src/core/keys.ts");
 const pak = await import("../src/core/pak.ts");
 const host_cmd = await import("../src/core/host_cmd.ts");

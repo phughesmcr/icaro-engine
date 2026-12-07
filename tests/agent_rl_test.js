@@ -24,7 +24,7 @@ import {
   RL_MAX_TICS,
   RL_REWARD,
 } from "../src/core/agent/agent.ts";
-import { Cbuf_AddText } from "../src/core/cmd.ts";
+import { Cbuf_AddText } from "../src/core/console/cmd.ts";
 import { EDICT_NUM, PR_GetString } from "../src/core/progs/progs.ts";
 import { sv } from "../src/core/server/server.ts";
 import { SV_LinkEdict } from "../src/core/server/world.ts";

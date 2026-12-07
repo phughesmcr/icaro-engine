@@ -6,8 +6,8 @@ import { assertEqual } from "./support/assert.js";
 await import("../src/render/gl_rsurf.ts");
 
 const common = await import("../src/core/common.ts");
-const cmd = await import("../src/core/cmd.ts");
-const cvar = await import("../src/core/cvar.ts");
+const cmd = await import("../src/core/console/cmd.ts");
+const cvar = await import("../src/core/console/cvar.ts");
 const keys = await import("../src/core/keys.ts");
 const { gl_farclip } = await import("../src/render/gl_rmain.ts");
 const { quakeGame } = await import("../src/games/quake/game.ts");

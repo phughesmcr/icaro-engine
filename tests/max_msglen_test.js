@@ -19,9 +19,9 @@ import {
   Cbuf_AddText,
   Cmd_ExecuteString,
   src_command,
-} from "../src/core/cmd.ts";
+} from "../src/core/console/cmd.ts";
 import { COM_AddPack } from "../src/core/pak.ts";
-import { Con_SetAgentHook } from "../src/core/console.ts";
+import { Con_SetAgentHook } from "../src/core/console/console.ts";
 import { MAX_MSGLEN, MAX_SOUNDS } from "../src/games/quake/quakedef.ts";
 import { NET_MAXMESSAGE, net_message } from "../src/core/net/net.ts";
 import {

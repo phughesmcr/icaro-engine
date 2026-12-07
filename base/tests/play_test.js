@@ -16,8 +16,8 @@ import {
   headless_wait_signon,
 } from "../../src/app/headless_host.ts";
 import { contentGame } from "../../src/app/client_games.ts";
-import { Cbuf_AddText } from "../../src/core/cmd.ts";
-import { Con_SetAgentHook } from "../../src/core/console.ts";
+import { Cbuf_AddText } from "../../src/core/console/cmd.ts";
+import { Con_SetAgentHook } from "../../src/core/console/console.ts";
 import { PR_GetString } from "../../src/core/progs/progs.ts";
 import { FL_ONGROUND, sv, svs } from "../../src/core/server/server.ts";
 import { Base_Build, Base_Progs } from "../gen/build.js";

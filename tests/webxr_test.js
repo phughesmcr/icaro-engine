@@ -16,7 +16,7 @@ const { TR_BindClient, cl_frame } = await import("./support/render_bind.js");
 TR_BindClient();
 const { cl } = await import("../src/core/client/client.ts");
 await import("../src/core/host.ts");
-const cvarModule = await import("../src/core/cvar.ts");
+const cvarModule = await import("../src/core/console/cvar.ts");
 const keys = await import("../src/core/keys.ts");
 const input = await import("../src/platform/browser/in_web.ts");
 

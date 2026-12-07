@@ -10,7 +10,12 @@ import {
   MSG_WriteByte,
   SZ_Clear,
 } from "../common.ts";
-import { Cmd_Argc, Cmd_Argv, Cmd_ExecuteString, src_command } from "../cmd.ts";
+import {
+  Cmd_Argc,
+  Cmd_Argv,
+  Cmd_ExecuteString,
+  src_command,
+} from "../console/cmd.ts";
 import { svc_disconnect, svc_nop } from "../protocol_defs.ts";
 import { VectorCopy } from "../mathlib.ts";
 import { ca_connected, ca_disconnected, cl, cls, SIGNONS } from "./client.ts";
@@ -20,7 +25,7 @@ import { COM_EnsureFile, COM_FindFile } from "../pak.ts";
 import { UD_KeepDemo } from "../../platform/userdata_port.ts";
 import { host_timing } from "../host_state.ts";
 import { cl_state } from "./cl_state.ts";
-import { cmd_state } from "../cmd_state.ts";
+import { cmd_state } from "../console/cmd_state.ts";
 import { msg_state } from "../msg_state.ts";
 
 // DEMO CODE

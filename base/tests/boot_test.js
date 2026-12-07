@@ -13,8 +13,8 @@
 import { assertEqual } from "../../tests/support/assert.js";
 import { headless_frame, headless_init } from "../../src/app/headless_host.ts";
 import { contentGame } from "../../src/app/client_games.ts";
-import { Con_SetAgentHook } from "../../src/core/console.ts";
-import { con_state } from "../../src/core/con_state.ts";
+import { Con_SetAgentHook } from "../../src/core/console/console.ts";
+import { con_state } from "../../src/core/console/con_state.ts";
 import { COM_FindFile } from "../../src/core/pak.ts";
 import { GetWavinfo } from "../../src/core/client/snd_mem.ts";
 import { TD_BasePakWithout } from "../../tests/support/test_data.js";

@@ -44,10 +44,10 @@ Origin headers. December 2026.
 
 | Folder | Quake pieces |
 | --- | --- |
-| `src/core/console.ts` | Con_Printf, Con_Draw, notify, and toggle. |
-| `src/core/cmd.ts` | Cbuf_AddText, Cbuf_Execute, and Cmd_AddCommand. |
-| `src/core/cvar.ts` | Cvar_RegisterVariable, Cvar_Set, and Cvar_Command. |
-| `src/core/client/` | Console draw path. The module itself is src/core/console.ts. |
+| `src/core/console/console.ts` | Con_Printf, Con_Draw, notify, and toggle. |
+| `src/core/console/cmd.ts` | Cbuf_AddText, Cbuf_Execute, and Cmd_AddCommand. |
+| `src/core/console/cvar.ts` | Cvar_RegisterVariable, Cvar_Set, and Cvar_Command. |
+| `src/core/client/` | Console draw path. The module itself is src/core/console/console.ts. |
 
 ### Files and status
 
@@ -59,9 +59,9 @@ andrei-drexler/ironwail, compared with src/ Origin headers. December 2026.
 
 | Status | C file | Symbol | In src/ | Upstream | Note |
 | --- | --- | --- | --- | --- | --- |
-| Ported | console.c | Con_Printf, Con_Draw, notify, and toggle. Draw path sits under src/core/client/. | `src/core/console.ts` | WinQuake | Also: The source map lists this file with the client. cmd.c and cvar.c are the rest of this area. |
-| Ported | cmd.c | Cbuf_AddText, Cbuf_Execute, and Cmd_AddCommand. | `src/core/cmd.ts` | WinQuake | Also: The source map lists cmd.c and cvar.c with host, net, and sound. |
-| Ported | cvar.c | Cvar_RegisterVariable, Cvar_Set, and Cvar_Command. | `src/core/cvar.ts` | WinQuake |  |
+| Ported | console.c | Con_Printf, Con_Draw, notify, and toggle. Draw path sits under src/core/client/. | `src/core/console/console.ts` | WinQuake | Also: The source map lists this file with the client. cmd.c and cvar.c are the rest of this area. |
+| Ported | cmd.c | Cbuf_AddText, Cbuf_Execute, and Cmd_AddCommand. | `src/core/console/cmd.ts` | WinQuake | Also: The source map lists cmd.c and cvar.c with host, net, and sound. |
+| Ported | cvar.c | Cvar_RegisterVariable, Cvar_Set, and Cvar_Command. | `src/core/console/cvar.ts` | WinQuake |  |
 
 ### Source-port gaps
 

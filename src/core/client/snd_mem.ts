@@ -1,7 +1,7 @@
 // Origin: WinQuake/snd_mem.c; QuakeSpasm Quake/snd_mem.c; QuakeSpasm Quake/snd_wave.c; Ironwail Quake/snd_mem.c; Ironwail Quake/snd_wave.c
 // sound caching and WAV loading
 
-import { Con_Printf } from "../console.ts";
+import { Con_Printf } from "../console/console.ts";
 import { COM_LoadFile } from "../pak.ts";
 import { Sys_Error } from "../../platform/sys.ts";
 import { loadas8bit, type sfx_t, sfxcache_t, wavinfo_t } from "./sound.ts";

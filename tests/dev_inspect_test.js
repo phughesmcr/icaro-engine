@@ -17,7 +17,7 @@ import {
   Cmd_ExecuteString,
   Cmd_Init,
   src_command,
-} from "../src/core/cmd.ts";
+} from "../src/core/console/cmd.ts";
 import {
   Cvar_Create,
   Cvar_RegisterVariable,
@@ -25,7 +25,7 @@ import {
   Cvar_Set,
   Cvar_SetTransient,
   Cvar_StorageKey,
-} from "../src/core/cvar.ts";
+} from "../src/core/console/cvar.ts";
 import {
   COM_AddPack,
   COM_AddVirtualFile,

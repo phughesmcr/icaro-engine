@@ -16,10 +16,10 @@ import {
   COM_LoadPackFile,
 } from "../../src/core/pak.ts";
 import { COM_InitArgv, LOC_Init } from "../../src/core/common.ts";
-import { Cbuf_Init, Cmd_Init } from "../../src/core/cmd.ts";
+import { Cbuf_Init, Cmd_Init } from "../../src/core/console/cmd.ts";
 import { Host_InitCommands } from "../../src/core/host_cmd.ts";
 import { campaign, horde, sv_cheats } from "../../src/core/host.ts";
-import { Cvar_RegisterVariable } from "../../src/core/cvar.ts";
+import { Cvar_RegisterVariable } from "../../src/core/console/cvar.ts";
 import { server_context } from "../../src/core/server_context.ts";
 import { Memory_Init } from "../../src/core/zone.ts";
 import { PR_Init } from "../../src/core/progs/pr_edict.ts";

@@ -24,7 +24,7 @@ import {
   Cbuf_Execute,
   Cmd_ExecuteString,
   src_command,
-} from "../cmd.ts";
+} from "../console/cmd.ts";
 import { NET_CanSendMessage } from "../net/net_main.ts";
 import { K_DOWNARROW, K_ENTER, Key_Event } from "../keys.ts";
 import { FL_MONSTER, sv } from "../server/server.ts";

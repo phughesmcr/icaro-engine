@@ -1,8 +1,8 @@
 import { assertEqual } from "./support/assert.js";
 import { makeInputDom, withFakeGlobals } from "./support/fake_input_dom.js";
 import { menu_state } from "../src/games/shared/menu_state.ts";
-import { cmd_state } from "../src/core/cmd_state.ts";
-import { cvar_state } from "../src/core/cvar_state.ts";
+import { cmd_state } from "../src/core/console/cmd_state.ts";
+import { cvar_state } from "../src/core/console/cvar_state.ts";
 import { tl_state } from "../src/platform/browser/touch_layout_state.ts";
 import { key_state } from "../src/core/key_state.ts"; // Touch HUD layout profiles (touch_layout.ts), the touch controls placing
 // buttons from them (touch.ts), and the layout editor (touch_editor.ts)
@@ -10,8 +10,8 @@ import { key_state } from "../src/core/key_state.ts"; // Touch HUD layout profil
 // Bootstrap the renderer's circular module graph in its safe order
 await import("../src/render/gl_rsurf.ts");
 
-const cmd = await import("../src/core/cmd.ts");
-const cvar = await import("../src/core/cvar.ts");
+const cmd = await import("../src/core/console/cmd.ts");
+const cvar = await import("../src/core/console/cvar.ts");
 const tl = await import("../src/platform/browser/touch_layout.ts");
 const touch = await import("../src/platform/browser/touch.ts");
 const editor = await import("../src/platform/browser/touch_editor.ts");

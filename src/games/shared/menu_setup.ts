@@ -2,7 +2,7 @@
 // the player Setup menu: name and colours
 
 import { cl_color, cl_name } from "../../core/client/cl_main.ts";
-import { Cbuf_AddText } from "../../core/cmd.ts";
+import { Cbuf_AddText } from "../../core/console/cmd.ts";
 import { host_timing } from "../../core/host_state.ts";
 import {
   K_BACKSPACE,

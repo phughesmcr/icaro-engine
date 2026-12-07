@@ -15,12 +15,14 @@ const THREE = await import("three");
 const { TR_BindClient } = await import("./support/render_bind.js");
 TR_BindClient();
 const { Cvar_FindVar, Cvar_RegisterVariable, Cvar_Set, Cvar_WriteVariables } =
-  await import("../src/core/cvar.ts");
+  await import("../src/core/console/cvar.ts");
 const { VID_SetPalette } = await import(
   "../src/platform/browser/vid.ts"
 );
 const gl_warp = await import("../src/render/gl_warp.ts");
-const { Cmd_ExecuteString, src_command } = await import("../src/core/cmd.ts");
+const { Cmd_ExecuteString, src_command } = await import(
+  "../src/core/console/cmd.ts"
+);
 const { model_state } = await import("../src/core/model/model_state.ts");
 const bspfile = await import("../src/core/bspfile.ts");
 const { COM_AddPack } = await import("../src/core/pak.ts");

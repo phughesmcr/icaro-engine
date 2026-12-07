@@ -37,7 +37,7 @@ Deno.test("base sounds: every sound the engine names is in the pak", async () =>
   const found = new Set();
   for (
     const file of [
-      "src/core/console.ts",
+      "src/core/console/console.ts",
       "src/core/client/snd_dma.ts",
       "src/games/icaro/menu.ts",
       "src/games/quake/menu.ts",

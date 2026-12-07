@@ -15,7 +15,7 @@ import {
   headless_wait_signon,
 } from "../src/app/headless_host.ts";
 import { contentGame } from "../src/app/client_games.ts";
-import { Cbuf_AddText, Cmd_AddCommand } from "../src/core/cmd.ts";
+import { Cbuf_AddText, Cmd_AddCommand } from "../src/core/console/cmd.ts";
 import { cl, cls } from "../src/core/client/client.ts";
 import { CL_ParseStuffText } from "../src/core/client/cl_parse.ts";
 import * as net from "../src/core/net/net.ts";

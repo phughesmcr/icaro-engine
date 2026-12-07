@@ -22,9 +22,11 @@ const { TL_PlaneData } = await import("./support/lightmap_sample.js");
 TR_BindClient();
 const { r_dynamic } = await import("../src/render/glquake.ts");
 const { Cvar_RegisterVariable, Cvar_WriteVariables } = await import(
-  "../src/core/cvar.ts"
+  "../src/core/console/cvar.ts"
 );
-const { Cmd_ExecuteString, src_command } = await import("../src/core/cmd.ts");
+const { Cmd_ExecuteString, src_command } = await import(
+  "../src/core/console/cmd.ts"
+);
 
 // A 256x256 surface on the node plane x = planeDist, centred on the x axis, with
 // s along y and t along z: the fields R_MarkLights reads.

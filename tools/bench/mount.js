@@ -11,7 +11,7 @@ import {
   LOC_Init,
 } from "../../src/core/common.ts";
 import { gameContent } from "../../src/app/games.ts";
-import { Cbuf_Init } from "../../src/core/cmd.ts";
+import { Cbuf_Init } from "../../src/core/console/cmd.ts";
 import { Memory_Init } from "../../src/core/zone.ts";
 import {
   GD_BASE_DIR,

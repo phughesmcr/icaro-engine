@@ -17,10 +17,10 @@ import {
   Cmd_Argv,
   Cmd_FindCommand,
   Cmd_RemoveCommand,
-} from "../cmd.ts";
+} from "../console/cmd.ts";
 import { Con_DPrintf, Con_Printf } from "../com_args.ts";
-import { Cvar_Set, Cvar_SetFromServer, cvar_t } from "../cvar.ts";
-import { cvar_state } from "../cvar_state.ts";
+import { Cvar_Set, Cvar_SetFromServer, cvar_t } from "../console/cvar.ts";
+import { cvar_state } from "../console/cvar_state.ts";
 import {
   MAX_SCOREBOARD,
   SOLID_BSP,

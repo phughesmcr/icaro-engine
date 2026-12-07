@@ -4,7 +4,7 @@ import { key_state } from "../src/core/key_state.ts"; // The web multiplayer men
 // is checked before it reaches the command buffer, it is kept in the page
 // URL, and Start Game sends one room request at a time.
 
-const cmd = await import("../src/core/cmd.ts");
+const cmd = await import("../src/core/console/cmd.ts");
 const common = await import("../src/core/common.ts");
 const keys = await import("../src/core/keys.ts");
 import { menu_state } from "../src/games/shared/menu_state.ts";
@@ -422,7 +422,7 @@ Deno.test("a failed Start Game stays on the menu and lets Enter try again", asyn
 });
 
 Deno.test("Start Game sends the Game Options rows in the room request", async () => {
-  const cvar = await import("../src/core/cvar.ts");
+  const cvar = await import("../src/core/console/cvar.ts");
   const host = await import("../src/core/host.ts");
   const names = ["coop", "teamplay", "skill", "fraglimit", "timelimit"];
   // The client registers these in Host_InitLocal, which this test doesn't run

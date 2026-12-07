@@ -41,8 +41,8 @@ import {
   Cvar_Set,
   Cvar_SetValue,
   cvar_t,
-} from "../src/core/cvar.ts";
-import { cmd_state } from "../src/core/cmd_state.ts";
+} from "../src/core/console/cvar.ts";
+import { cmd_state } from "../src/core/console/cmd_state.ts";
 import { pr_checkextension } from "../src/core/progs/pr_builtins.ts";
 import { host_state } from "../src/core/host_state.ts";
 import { msg_state } from "../src/core/msg_state.ts";

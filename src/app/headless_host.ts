@@ -25,7 +25,7 @@
 // Client state is then in src/core/client/client.ts (cl.time, cl.stats,
 // cl_entities) and
 // server state in src/core/server/server.ts (sv, svs). Commands go in with
-// Cbuf_AddText (src/core/cmd.ts) and run on the next frame.
+// Cbuf_AddText (src/core/console/cmd.ts) and run on the next frame.
 //
 // What is turned off, and how:
 // - Video: VID_Init runs in headless mode (no WebGLRenderer), and the client
@@ -80,7 +80,7 @@ import {
 import { Host_Frame, Host_Init } from "../core/host.ts";
 import { CL_Host_Register } from "../core/client/cl_host.ts";
 import type { GameChoice } from "../core/game_module.ts";
-import { Cbuf_AddText } from "../core/cmd.ts";
+import { Cbuf_AddText } from "../core/console/cmd.ts";
 import { Mod_SetLoadClientAssets } from "../core/model/model.ts";
 import { ca_connected, cls, SIGNONS } from "../core/client/client.ts";
 import { NET_SetBrowserTransports } from "../core/net/net_main.ts";

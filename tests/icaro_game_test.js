@@ -23,9 +23,9 @@ import {
   Cmd_ExecuteString,
   Cmd_Exists,
   src_command,
-} from "../src/core/cmd.ts";
-import { Con_SetAgentHook } from "../src/core/console.ts";
-import { Cvar_FindVar, Cvar_Set } from "../src/core/cvar.ts";
+} from "../src/core/console/cmd.ts";
+import { Con_SetAgentHook } from "../src/core/console/console.ts";
+import { Cvar_FindVar, Cvar_Set } from "../src/core/console/cvar.ts";
 import { STAT_HEALTH } from "../src/core/engine_defs.ts";
 import { game_client_state } from "../src/core/game_client.ts";
 import {

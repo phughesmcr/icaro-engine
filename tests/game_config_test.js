@@ -11,8 +11,8 @@ const common = await import("../src/core/common.ts");
 common.COM_SetContent(
   (await import("../src/games/quake/content.ts")).quakeContent,
 );
-const cmd = await import("../src/core/cmd.ts");
-const cvar = await import("../src/core/cvar.ts");
+const cmd = await import("../src/core/console/cmd.ts");
+const cvar = await import("../src/core/console/cvar.ts");
 const keys = await import("../src/core/keys.ts");
 const { CL_InitInput } = await import("../src/core/client/cl_input.ts");
 const { COM_AddGameDirectory } = await import("../src/core/pak.ts");

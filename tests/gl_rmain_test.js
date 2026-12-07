@@ -8,7 +8,7 @@ await import("../src/render/gl_rsurf.ts");
 const gl_rmain = await import("../src/render/gl_rmain.ts");
 const glquake = await import("../src/render/glquake.ts");
 const chase = await import("../src/core/client/chase.ts");
-const cvar = await import("../src/core/cvar.ts");
+const cvar = await import("../src/core/console/cvar.ts");
 const { cl, cl_dlights, MAX_DLIGHTS } = await import(
   "../src/core/client/client.ts"
 );

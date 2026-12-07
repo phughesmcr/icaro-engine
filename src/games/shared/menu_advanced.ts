@@ -15,7 +15,7 @@ import {
   Cvar_Reset,
   Cvar_SetValue,
   type cvar_t,
-} from "../../core/cvar.ts";
+} from "../../core/console/cvar.ts";
 import {
   advancedPages,
   M_CvarItem_Format,

@@ -92,7 +92,7 @@ lowest-coupling core modules outward to the browser and renderer:
 
 | Wave | Order | Scope | Main refactor targets |
 | --- | --- | --- | --- |
-| 1 | 1.1 Console | `cmd*`, `cvar*`, `con*` | `Map`s for commands/aliases/cvars, `cmd_source_t` union, `Cvar_Init(addCommand)`, `Uint8Array` `con_text`, clean `ConExternals` |
+| 1 | 1.1 Console | `src/core/console/` | `Map`s for commands/aliases/cvars, `cmd_source_t` union, `Cvar_Init(addCommand)`, `Uint8Array` `con_text`, clean `ConExternals` |
 | 1 | 1.2 Core Common | `common`, `com_args`, `pak`, `sz`, `msg`, `mathlib`, `crc`, `loc`, `zone`, `keys` | Explicit parse state over `com_token` where safe, typed error classes, tighten `Key_SetExternals` and `sizebuf_t` bounds |
 | 1 | 1.3 Model | `src/core/model/`, `bspfile`, `image` | Discriminated model/lump unions, strict typed-array parsers, remove loose casts |
 | 2 | 2.1 Net | `src/core/net/`, `protocol_defs`, `net_channel` | Replace `qsocket_t` / poll-procedure `.next` lists, type `svc_`/`clc_` unions, tighten driver contracts |

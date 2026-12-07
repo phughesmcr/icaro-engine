@@ -5,7 +5,7 @@
 // The CSQC drawing functions follow Ironwail (3fa96fe) Quake/gl_draw.c and the
 // drawing builtins of Quake/pr_cmds.c
 
-import { Con_Printf } from "../console.ts";
+import { Con_Printf } from "../console/console.ts";
 import { TYP_QPIC, W_FindLumpinfo, W_GetLumpName } from "./wad.ts";
 import {
   d_8to24table as vid_d_8to24table,
@@ -22,7 +22,7 @@ import {
   DrawTint_Pack,
   DrawTint_Style,
 } from "./draw_tint.ts";
-import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "../cmd.ts";
+import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "../console/cmd.ts";
 import { GLQUAKE_VERSION, VERSION } from "../engine_defs.ts";
 import {
   GL_LINEAR,
@@ -33,7 +33,7 @@ import {
   GL_NEAREST_MIPMAP_NEAREST,
 } from "../gl_texfilter.ts";
 import { gl_texfilter } from "../gl_texfilter_state.ts";
-import { con_state } from "../con_state.ts";
+import { con_state } from "../console/con_state.ts";
 import { game_client_state } from "../game_client.ts";
 import { Image_FindExternal, Image_LoadExternal } from "../image.ts";
 import { Image_LoadTGA, type image_t } from "../image.ts";

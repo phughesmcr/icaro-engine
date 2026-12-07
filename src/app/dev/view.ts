@@ -27,7 +27,7 @@ import {
 } from "../../core/client/client.ts";
 import { cl_state } from "../../core/client/cl_state.ts";
 import { SCR_UpdateScreen } from "../../core/client/gl_screen.ts";
-import { Cvar_FindVar, Cvar_SetValue } from "../../core/cvar.ts";
+import { Cvar_FindVar, Cvar_SetValue } from "../../core/console/cvar.ts";
 import { host_state, host_timing } from "../../core/host_state.ts";
 import { r_refdef } from "../../core/render.ts";
 import { FL_ONGROUND, MOVETYPE_NOCLIP, svs } from "../../core/server/server.ts";

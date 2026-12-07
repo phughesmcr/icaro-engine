@@ -12,11 +12,11 @@ import {
   STAT_TOTALSECRETS,
   YAW,
 } from "../engine_defs.ts";
-import { Cmd_ExecuteString, src_command } from "../cmd.ts";
-import { Cvar_FindVar, type cvar_t } from "../cvar.ts";
+import { Cmd_ExecuteString, src_command } from "../console/cmd.ts";
+import { Cvar_FindVar, type cvar_t } from "../console/cvar.ts";
 import { IN_SetAgentDriven } from "../../platform/input_port.ts";
 import { Host_Frame } from "../host.ts";
-import { Con_SetAgentHook } from "../console.ts";
+import { Con_SetAgentHook } from "../console/console.ts";
 import { SCR_SetAgentHook } from "../client/gl_screen.ts";
 import { scr_state } from "../client/scr_state.ts";
 import { sv } from "../server/server.ts";

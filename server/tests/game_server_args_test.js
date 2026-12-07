@@ -299,7 +299,7 @@ Deno.test("room options are parsed as clamped integers and applied as cvars befo
     "../../src/games/shared/room_rules.ts"
   );
   const host = await import("../../src/core/host.ts");
-  const cvar = await import("../../src/core/cvar.ts");
+  const cvar = await import("../../src/core/console/cvar.ts");
   const names = ["coop", "teamplay", "skill", "fraglimit", "timelimit"];
 
   const none = parseArgs(["-port", "4500"], createConfig());
@@ -362,7 +362,7 @@ Deno.test("room options are parsed as clamped integers and applied as cvars befo
 });
 
 Deno.test("a dedicated room's rule cvars are registered, so QuakeC reads a deathmatch game", async () => {
-  const cvar = await import("../../src/core/cvar.ts");
+  const cvar = await import("../../src/core/console/cvar.ts");
   const names = ["deathmatch", "coop", "teamplay", "skill"];
 
   try {
@@ -386,7 +386,7 @@ Deno.test("room exit rules reach QuakeC through the cvar list: noexit/samelevel 
   const { Room_ApplyExitRules: applyExitRules } = await import(
     "../../src/games/shared/room_rules.ts"
   );
-  const cvar = await import("../../src/core/cvar.ts");
+  const cvar = await import("../../src/core/console/cvar.ts");
   const names = ["noexit", "samelevel"];
 
   const saved = names.map((

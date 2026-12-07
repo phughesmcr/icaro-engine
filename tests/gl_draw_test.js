@@ -3,8 +3,8 @@
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
 const draw = await import("../src/core/client/gl_draw.ts");
-const cmd = await import("../src/core/cmd.ts");
-const con = await import("../src/core/console.ts");
+const cmd = await import("../src/core/console/cmd.ts");
+const con = await import("../src/core/console/console.ts");
 const { Draw_GetVirtualHeight } = await import("../src/core/client/gl_draw.ts");
 globalThis.window = { devicePixelRatio: 1, innerWidth: 412, innerHeight: 891 };
 cmd.Cbuf_Init();

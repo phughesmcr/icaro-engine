@@ -102,7 +102,7 @@ import {
   SV_StartSound,
   SV_WriteStaticScale,
 } from "./sv_main.ts";
-import { Cbuf_AddText, Cmd_ExecuteString, src_client } from "../cmd.ts";
+import { Cbuf_AddText, Cmd_ExecuteString, src_client } from "../console/cmd.ts";
 import { SV_ClientCommandAllowed } from "./sv_user.ts";
 import {
   customstat_t,

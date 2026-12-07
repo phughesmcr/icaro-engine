@@ -1,19 +1,19 @@
 // Origin: WinQuake/cmd.c; QuakeSpasm Quake/cmd.c; Ironwail Quake/cmd.c
 // Quake script command processing module
 
-import { CLIENT_OK, SERVER_OK } from "../platform/trust.ts";
-import { sizebuf_t, SZ_Alloc, SZ_Clear, SZ_Print, SZ_Write } from "./sz.ts";
-import { MSG_WriteByte } from "./msg.ts";
-import { Con_DPrintf, Con_Printf } from "./com_args.ts";
+import { CLIENT_OK, SERVER_OK } from "../../platform/trust.ts";
+import { sizebuf_t, SZ_Alloc, SZ_Clear, SZ_Print, SZ_Write } from "../sz.ts";
+import { MSG_WriteByte } from "../msg.ts";
+import { Con_DPrintf, Con_Printf } from "../com_args.ts";
 import {
   Cvar_Command,
   Cvar_FindVar,
   Cvar_Init,
   Cvar_VariableString,
 } from "./cvar.ts";
-import { COM_LoadFileAsString } from "./pak.ts";
-import { INPUT_RegisterPort } from "../platform/input_port.ts";
-import { STORAGE_RegisterPort } from "../platform/userdata_port.ts";
+import { COM_LoadFileAsString } from "../pak.ts";
+import { INPUT_RegisterPort } from "../../platform/input_port.ts";
+import { STORAGE_RegisterPort } from "../../platform/userdata_port.ts";
 import {
   type cmd_function_t,
   type cmd_source_t,
@@ -23,10 +23,10 @@ import {
   src_command,
   type xcommand_t,
 } from "./cmd_state.ts";
-import { ca_connected, client_host_state } from "./client_host.ts";
-import { clc_stringcmd } from "./protocol_defs.ts";
+import { ca_connected, client_host_state } from "../client_host.ts";
+import { clc_stringcmd } from "../protocol_defs.ts";
 import { cvar_state } from "./cvar_state.ts";
-import { com_args_state } from "./com_args_state.ts";
+import { com_args_state } from "../com_args_state.ts";
 import {
   Cmd_Argc,
   Cmd_Args,

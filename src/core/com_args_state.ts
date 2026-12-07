@@ -14,7 +14,7 @@
 // the client read mission_pack every frame. C's rogue, hipnotic and
 // standard_quake are Quake's (src/games/quake/content.ts).
 
-import type { cvar_t } from "./cvar.ts";
+import type { cvar_t } from "./console/cvar.ts";
 import type { GameContent } from "./game_module.ts";
 
 export interface com_args_state_t {

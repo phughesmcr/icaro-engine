@@ -3,8 +3,8 @@
 
 import { assertEqual } from "./support/assert.js";
 const common = await import("../src/core/common.ts");
-const cmd = await import("../src/core/cmd.ts");
-const { cmd_state } = await import("../src/core/cmd_state.ts");
+const cmd = await import("../src/core/console/cmd.ts");
+const { cmd_state } = await import("../src/core/console/cmd_state.ts");
 const zone = await import("../src/core/zone.ts");
 const { pr_profile } = await import("../src/core/progs/progs.ts");
 const pr_edict = await import("../src/core/progs/pr_edict.ts");

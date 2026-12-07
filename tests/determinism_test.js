@@ -6,7 +6,7 @@
 import { assert } from "./support/assert.js";
 import { COM_SetLooseFileBasePaths } from "../src/core/pak.ts";
 import { COM_InitArgv, LOC_Init } from "../src/core/common.ts";
-import { Cbuf_Init, Cmd_Init } from "../src/core/cmd.ts";
+import { Cbuf_Init, Cmd_Init } from "../src/core/console/cmd.ts";
 import { Host_InitCommands } from "../src/core/host_cmd.ts";
 import { quakeGame } from "../src/games/quake/game.ts";
 import {
@@ -17,7 +17,7 @@ import {
   skill,
   sv_cheats,
 } from "../src/core/host.ts";
-import { Cvar_RegisterVariable } from "../src/core/cvar.ts";
+import { Cvar_RegisterVariable } from "../src/core/console/cvar.ts";
 import { Memory_Init } from "../src/core/zone.ts";
 import { ED_FindFunction, PR_Init } from "../src/core/progs/pr_edict.ts";
 import { PR_ExecuteProgram } from "../src/core/progs/pr_exec.ts";
