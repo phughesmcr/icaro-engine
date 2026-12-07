@@ -13,7 +13,7 @@ import {
 } from "../key_tables.ts";
 import { key_state } from "../key_state.ts";
 import { COM_ListFiles } from "../pak.ts";
-import { Cmd_Argc, Cmd_Argv, Cmd_TokenizeString } from "./cmd_args.ts";
+import { CommandLine } from "./cmd_args.ts";
 import {
   type cmd_function_t,
   cmd_state,
@@ -83,6 +83,7 @@ export class TabCompleter {
   bash_partial = "";
   bash_singlematch = true;
   readonly #sources: TabCompleterSources;
+  readonly #parseLine = new CommandLine();
 
   constructor(sources?: Partial<TabCompleterSources>) {
     this.#sources = sources !== undefined ?
@@ -178,8 +179,8 @@ export class TabCompleter {
     }
 
     const buf = str.substring(ret);
-    Cmd_TokenizeString(buf);
-    this.tab_argc = Cmd_Argc();
+    this.#parseLine.tokenize(buf);
+    this.tab_argc = this.#parseLine.argc;
     // last arg should always be the one we're trying to complete,
     // so we add a new empty one if the command ends with a space
     if (buf.length > 0 && buf.charCodeAt(buf.length - 1) === 32) {
@@ -283,7 +284,7 @@ export class TabCompleter {
     const partialLower = partial.toLowerCase();
 
     if (this.tab_argc >= 2) {
-      const name = Cmd_Argv(0);
+      const name = this.#parseLine.argv(0);
       const cvar = this.#sources.findVar(name);
       if (cvar !== null) {
         // cvars can only have one argument

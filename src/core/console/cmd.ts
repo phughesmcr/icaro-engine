@@ -1,7 +1,7 @@
 // Origin: WinQuake/cmd.c; QuakeSpasm Quake/cmd.c; Ironwail Quake/cmd.c
 // Quake script command processing module
 
-import { CLIENT_OK, SERVER_OK } from "../../platform/trust.ts";
+import { CLIENT_OK, SERVER_OK, type TrustFlags } from "../../platform/trust.ts";
 import { SZ_Print } from "../sz.ts";
 import { MSG_WriteByte } from "../msg.ts";
 import { Con_DPrintf, Con_Printf } from "../com_args.ts";
@@ -245,7 +245,7 @@ export function Cmd_Init(defaultCfg: string | null = null): void {
 export function Cmd_AddCommand(
   cmd_name: string,
   fn: xcommand_t | null,
-  flags = 0,
+  flags: TrustFlags = 0,
 ): void {
   // fail if the command is a variable name
   if (Cvar_VariableString(cmd_name).length > 0) {

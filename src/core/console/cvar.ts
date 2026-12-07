@@ -28,7 +28,7 @@ import {
 // Cvar_RegisterVariable(host_framerate);
 
 import { Q_atof } from "../sz.ts";
-import { SERVER_OK, URL_SAFE } from "../../platform/trust.ts";
+import { SERVER_OK, type TrustFlags, URL_SAFE } from "../../platform/trust.ts";
 import { Con_DPrintf, Con_Printf } from "../com_args.ts";
 import {
   Cmd_Argc,
@@ -125,7 +125,7 @@ export class cvar_t {
   /** notifies players when changed */
   declare server?: boolean;
   /** platform/trust.ts: SERVER_OK, URL_SAFE */
-  declare flags: number;
+  declare flags: TrustFlags;
   declare value: number;
   /** johnfitz: the value "reset" restores, set by Cvar_RegisterVariable */
   declare default_string: string | null;
@@ -155,7 +155,7 @@ export class cvar_t {
     string: string,
     archive = false,
     server = false,
-    flags = 0,
+    flags: TrustFlags = 0,
   ) {
     this.name = name;
     this.string = string.length > 0 ? string : "";

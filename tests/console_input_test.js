@@ -1087,6 +1087,47 @@ Deno.test("TabCompleter binary-search maintains sorted unique matches and suppor
   assertEqual(completer.bash_partial, "sv_", "custom common prefix");
 });
 
+Deno.test("TabCompleter does not clobber global Cmd_Argc, Cmd_Argv, or Cmd_Args", () => {
+  setupCompletion();
+  cmd.Cmd_TokenizeString("outer_cmd first_arg second_arg");
+  assertEqual(cmd.Cmd_Argc(), 3, "initial argc");
+  assertEqual(cmd.Cmd_Argv(0), "outer_cmd", "initial argv(0)");
+  assertEqual(cmd.Cmd_Argv(1), "first_arg", "initial argv(1)");
+  assertEqual(cmd.Cmd_Args(), "first_arg second_arg", "initial args");
+
+  reset();
+  type("map zze");
+  const completer = new con.TabCompleter();
+  completer.buildList("zze");
+  assertEqual(completer.tablist.length, 2, "buildList found maps");
+  assertEqual(cmd.Cmd_Argc(), 3, "argc preserved after buildList");
+  assertEqual(
+    cmd.Cmd_Argv(0),
+    "outer_cmd",
+    "argv(0) preserved after buildList",
+  );
+  assertEqual(
+    cmd.Cmd_Argv(2),
+    "second_arg",
+    "argv(2) preserved after buildList",
+  );
+  assertEqual(
+    cmd.Cmd_Args(),
+    "first_arg second_arg",
+    "args preserved after buildList",
+  );
+
+  press(K_TAB);
+  assertEqual(lineWithCursor(), "map zze1m|", "complete ran");
+  assertEqual(cmd.Cmd_Argc(), 3, "argc preserved after complete");
+  assertEqual(cmd.Cmd_Argv(0), "outer_cmd", "argv(0) preserved after complete");
+  assertEqual(
+    cmd.Cmd_Args(),
+    "first_arg second_arg",
+    "args preserved after complete",
+  );
+});
+
 Deno.test("Con_SetNotifyTop uses injected getViewportHeightCss without touching window", () => {
   let top = -1;
   con.Con_SetExternals({

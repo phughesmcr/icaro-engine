@@ -29,8 +29,14 @@
  *
  * WebMCP has its own gate (the webmcp cvar) and reads none of these.
  */
-export const SERVER_OK = 1;
+/**
+ * Bitmask of trust flags (`0` = untrusted, or bitwise OR of `SERVER_OK`,
+ * `CLIENT_OK`, `URL_SAFE`).
+ */
+export type TrustFlags = number;
+
+export const SERVER_OK: TrustFlags = 1;
 /** See SERVER_OK */
-export const CLIENT_OK = 2;
+export const CLIENT_OK: TrustFlags = 2;
 /** See SERVER_OK */
-export const URL_SAFE = 4;
+export const URL_SAFE: TrustFlags = 4;
