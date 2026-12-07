@@ -33,12 +33,14 @@ import {
   MSG_ANGLE_16,
   MSG_ANGLE_8,
   MSG_ANGLE_FLOAT,
+  type msg_anglemode_t,
   MSG_BeginReading,
   MSG_COORD_16,
   MSG_COORD_24,
   MSG_COORD_FLOAT,
   MSG_COORD_INT32_16,
   MSG_COORD_INT32_8,
+  type msg_coordmode_t,
   MSG_ReadAngle,
   MSG_ReadAngle16,
   MSG_ReadByte,
@@ -2786,7 +2788,7 @@ function CL_SharedHandlers(): [number, svc_handler_t][] {
  * flags (protocols 15 and 666): short coordinates and byte angles.
  */
 function CL_SetCoordModesFromFlags(flags: number) {
-  let coordmode = MSG_COORD_16;
+  let coordmode: msg_coordmode_t = MSG_COORD_16;
   if ((flags & PRFL_FLOATCOORD) !== 0) {
     coordmode = MSG_COORD_FLOAT;
   } else if ((flags & PRFL_INT32COORD) !== 0) {
@@ -2794,7 +2796,7 @@ function CL_SetCoordModesFromFlags(flags: number) {
   } else if ((flags & PRFL_24BITCOORD) !== 0) {
     coordmode = MSG_COORD_24;
   }
-  let anglemode = MSG_ANGLE_8;
+  let anglemode: msg_anglemode_t = MSG_ANGLE_8;
   if ((flags & PRFL_FLOATANGLE) !== 0) {
     anglemode = MSG_ANGLE_FLOAT;
   } else if ((flags & PRFL_SHORTANGLE) !== 0) {

@@ -7,13 +7,14 @@
 
 import { COM_Parse } from "../sz.ts";
 import { cmd_state } from "./cmd_state.ts";
-import { parse_state } from "../parse_state.ts";
+import type { parse_state_t } from "../parse_state.ts";
 
 const MAX_ARGS = 80;
 
 let cmd_argc = 0;
 const cmd_argv: string[] = new Array(MAX_ARGS).fill("");
 let cmd_args: string | null = null;
+const _tokenizeState: parse_state_t = { com_token: "" };
 
 /** Web-only: whether the command running now came from a remote server */
 export function Cmd_FromServer(): boolean {
@@ -70,13 +71,13 @@ export function Cmd_TokenizeString(text: string): void {
       cmd_args = text.substring(pos);
     }
 
-    const remaining = COM_Parse(text.substring(pos));
+    const remaining = COM_Parse(text.substring(pos), _tokenizeState);
     if (remaining === null) return;
 
     pos = text.length - remaining.length;
 
     if (cmd_argc < MAX_ARGS) {
-      cmd_argv[cmd_argc] = parse_state.com_token;
+      cmd_argv[cmd_argc] = _tokenizeState.com_token;
       cmd_argc++;
     }
   }

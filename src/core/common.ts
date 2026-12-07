@@ -1,6 +1,6 @@
 // Origin: WinQuake/common.c; WinQuake/common.h
 // Misc functions used in client and server, and general definitions.
-// Facade re-exporting sz.js, msg.js, com_args.js, and loc.js (step 12).
+// Facade re-exporting sz.ts, msg.ts, com_args.ts, and loc.ts (step 12).
 
 import { Sys_Error } from "../platform/sys.ts";
 import { Cvar_RegisterVariable, Cvar_Set, cvar_t } from "./console/cvar.ts";
@@ -21,6 +21,7 @@ export {
   COM_StripExtension,
   COM_WordLength,
   COM_WordWrap,
+  ComParser,
   InsertLinkAfter,
   InsertLinkBefore,
   link_t,
@@ -43,12 +44,14 @@ export {
   MSG_ANGLE_16,
   MSG_ANGLE_8,
   MSG_ANGLE_FLOAT,
+  type msg_anglemode_t,
   MSG_BeginReading,
   MSG_COORD_16,
   MSG_COORD_24,
   MSG_COORD_FLOAT,
   MSG_COORD_INT32_16,
   MSG_COORD_INT32_8,
+  type msg_coordmode_t,
   MSG_ReadAngle,
   MSG_ReadAngle16,
   MSG_ReadByte,
@@ -107,7 +110,7 @@ export {
  * that isn't id's data (COM_BaseIsOwnData), where a game directory is no
  * modified copy of id's shareware.
  */
-export function COM_CheckRegistered() {
+export function COM_CheckRegistered(): void {
   const content = com_args_state.content;
   const proof = content !== null ? content.registeredPic : null;
   com_args_state.static_registered = 0;
@@ -139,7 +142,7 @@ export function COM_CheckRegistered() {
   Con_Printf("Playing registered version.\n");
 }
 
-export function COM_Init() {
+export function COM_Init(): void {
   if (com_args_state.registered === null) {
     com_args_state.registered = new cvar_t("registered", "0");
     Cvar_RegisterVariable(com_args_state.registered);

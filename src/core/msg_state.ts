@@ -16,6 +16,7 @@
 // msg_readcount.
 
 import { net_message, type SizeBufLike } from "../platform/net_framing.ts";
+import type { msg_anglemode_t, msg_coordmode_t } from "./msg.ts";
 
 export interface msg_state_t {
   /** bytes of net_message read since MSG_BeginReading */
@@ -25,9 +26,9 @@ export interface msg_state_t {
   /** the buffer MSG_Read* read from */
   net_message: SizeBufLike;
   /** MSG_COORD_* (msg.ts) */
-  msg_coordmode: number;
+  msg_coordmode: msg_coordmode_t;
   /** MSG_ANGLE_* (msg.ts) */
-  msg_anglemode: number;
+  msg_anglemode: msg_anglemode_t;
 }
 
 /** The message-reading state (WinQuake common.c globals). */

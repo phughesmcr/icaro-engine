@@ -5,7 +5,7 @@
 import { Sys_ConPrintf, Sys_Error } from "../platform/sys.ts";
 import type { SizeBufLike } from "../platform/net_framing.ts";
 import { HostError } from "./host_error.ts";
-import { parse_state } from "./parse_state.ts";
+import { parse_state, type parse_state_t } from "./parse_state.ts";
 
 // common.h types
 
@@ -221,10 +221,12 @@ export function SZ_Clear(buf: SizeBufLike): void {
 }
 
 // Host_Error lives in host.ts, which installs it via COM_SetHostError.
-let _hostError: ((msg: string) => never) | null = null;
+const szHooks: { hostError: ((msg: string) => never) | null } = {
+  hostError: null,
+};
 
 export function COM_SetHostError(fn: ((msg: string) => never) | null): void {
-  _hostError = fn;
+  szHooks.hostError = fn;
 }
 
 /**
@@ -232,22 +234,28 @@ export function COM_SetHostError(fn: ((msg: string) => never) | null): void {
  * HostError if host.ts has not been loaded (unit tests).
  */
 export function COM_HostError(msg: string): never {
-  if (_hostError !== null) {
-    _hostError(msg);
+  if (szHooks.hostError !== null) {
+    szHooks.hostError(msg);
   }
   throw new HostError("Host_Error: " + msg);
 }
 
 export function SZ_GetSpace(buf: SizeBufLike, length: number): number {
-  if (buf.cursize + length > buf.maxsize) {
+  if (length < 0) {
+    Sys_Error("SZ_GetSpace: negative length " + length);
+  }
+
+  const dataLen = buf.data.byteLength;
+  const limit = buf.maxsize < dataLen ? buf.maxsize : dataLen;
+  if (buf.cursize + length > limit) {
     if (!buf.allowoverflow) {
-      if (_hostError !== null) {
-        _hostError("SZ_GetSpace: overflow without allowoverflow set");
+      if (szHooks.hostError !== null) {
+        szHooks.hostError("SZ_GetSpace: overflow without allowoverflow set");
       }
       Sys_Error("SZ_GetSpace: overflow without allowoverflow set");
     }
 
-    if (length > buf.maxsize) {
+    if (length > limit) {
       Sys_Error("SZ_GetSpace: " + length + " is > full buffer size");
     }
 
@@ -340,8 +348,6 @@ export function COM_DefaultExtension(path: string, extension: string): string {
 
 // WORD WRAP (2021 rerelease, ported from Ironwail Quake/common.c)
 
-let com_wrap_end = 0;
-
 /** Length of the word that starts at text[start] */
 export function COM_WordLength(text: string, start: number): number {
   let i = start;
@@ -349,6 +355,40 @@ export function COM_WordLength(text: string, start: number): number {
     i++;
   }
   return i - start;
+}
+
+function advanceLineWrapped(
+  text: string,
+  start: number,
+  maxchars: number,
+): { len: number; next: number } {
+  let i = 0;
+  while (i < maxchars && start + i < text.length) {
+    const c = text.charCodeAt(start + i);
+    if (c === 0x0A) {
+      return { len: i, next: start + i + 1 };
+    }
+
+    if (
+      !q_isspace(c) && (i === 0 || q_isspace(text.charCodeAt(start + i - 1)))
+    ) {
+      const len = COM_WordLength(text, start + i);
+      if (len > maxchars) {
+        return { len: maxchars, next: start + maxchars };
+      }
+      if (i + len > maxchars) {
+        return { len: i, next: start + i };
+      }
+      i += len;
+    } else {
+      i++;
+    }
+  }
+
+  const next = start + i +
+    (start + i < text.length && q_isspace(text.charCodeAt(start + i)) ? 1 : 0);
+
+  return { len: i, next };
 }
 
 /**
@@ -360,36 +400,7 @@ export function COM_AdvanceLineWrapped(
   start: number,
   maxchars: number,
 ): number {
-  let i = 0;
-  while (i < maxchars && start + i < text.length) {
-    const c = text.charCodeAt(start + i);
-    if (c === 0x0A) {
-      com_wrap_end = start + i + 1;
-      return i;
-    }
-
-    if (
-      !q_isspace(c) && (i === 0 || q_isspace(text.charCodeAt(start + i - 1)))
-    ) {
-      const len = COM_WordLength(text, start + i);
-      if (len > maxchars) {
-        com_wrap_end = start + maxchars;
-        return maxchars;
-      }
-      if (i + len > maxchars) {
-        com_wrap_end = start + i;
-        return i;
-      }
-      i += len;
-    } else {
-      i++;
-    }
-  }
-
-  com_wrap_end = start + i +
-    (start + i < text.length && q_isspace(text.charCodeAt(start + i)) ? 1 : 0);
-
-  return i;
+  return advanceLineWrapped(text, start, maxchars).len;
 }
 
 /**
@@ -414,10 +425,10 @@ export function COM_WordWrap(
   let pos = 0;
   while (pos < src.length) {
     const start = pos;
-    let len = COM_AdvanceLineWrapped(src, pos, maxcols);
-    pos = com_wrap_end;
+    const step = advanceLineWrapped(src, pos, maxcols);
+    pos = step.next;
     const remaining = dstsize - dst.length;
-    len = Math.min(len, remaining);
+    const len = Math.min(step.len, remaining);
     dst += src.substring(start, start + len);
     if (dst.length + 1 < dstsize && pos < src.length) {
       dst += "\n";
@@ -427,15 +438,16 @@ export function COM_WordWrap(
   return dst;
 }
 
-// COM_Parse: the token it reads is parse_state.com_token (parse_state.ts)
+// COM_Parse: shared tokenizer and cursor-based ComParser. When called without
+// an explicit state, COM_Parse writes parse_state.com_token (parse_state.ts).
 
-export function COM_Parse(data: string | null | undefined): string | null {
-  let pos = 0;
-  parse_state.com_token = "";
-
-  if (data === null || data === undefined) {
-    return null;
-  }
+function scanComToken(
+  data: string,
+  start: number,
+  state: parse_state_t,
+): number {
+  let pos = start;
+  state.com_token = "";
 
   const len = data.length;
   let c = "";
@@ -443,7 +455,7 @@ export function COM_Parse(data: string | null | undefined): string | null {
   while (true) {
     while (true) {
       if (pos >= len) {
-        return null;
+        return -1;
       }
 
       if (data.charCodeAt(pos) > 32) break;
@@ -477,30 +489,27 @@ export function COM_Parse(data: string | null | undefined): string | null {
 
   if (c === '"') {
     pos++;
-    let token = "";
+    const tokenStart = pos;
     while (pos < len) {
-      c = data.charAt(pos);
-      pos++;
-      if (c === '"') {
-        parse_state.com_token = token;
-        return data.substring(pos);
+      if (data.charAt(pos) === '"') {
+        state.com_token = data.substring(tokenStart, pos);
+        return pos + 1;
       }
-
-      token += c;
+      pos++;
     }
 
-    parse_state.com_token = token;
-    return data.substring(pos);
+    state.com_token = data.substring(tokenStart, pos);
+    return pos;
   }
 
   if (
     c === "{" || c === "}" || c === ")" || c === "(" || c === "'" || c === ":"
   ) {
-    parse_state.com_token = c;
-    return data.substring(pos + 1);
+    state.com_token = c;
+    return pos + 1;
   }
 
-  let token = "";
+  const tokenStart = pos;
   while (pos < len) {
     c = data.charAt(pos);
     if (c === "{" || c === "}" || c === ")" || c === "(" || c === "'") {
@@ -509,10 +518,52 @@ export function COM_Parse(data: string | null | undefined): string | null {
     if (c.charCodeAt(0) <= 32) {
       break;
     }
-    token += c;
     pos++;
   }
 
-  parse_state.com_token = token;
-  return data.substring(pos);
+  state.com_token = data.substring(tokenStart, pos);
+  return pos;
+}
+
+/**
+ * Cursor-based Quake token parser (common.c COM_Parse rules). Instantiable for
+ * isolated parsing without touching ambient `parse_state.com_token` or slicing
+ * the input string on every token.
+ */
+export class ComParser {
+  readonly text: string;
+  pos = 0;
+  readonly #state: parse_state_t = { com_token: "" };
+
+  constructor(text: string) {
+    this.text = text;
+  }
+
+  get token(): string {
+    return this.#state.com_token;
+  }
+
+  next(): boolean {
+    const nextPos = scanComToken(this.text, this.pos, this.#state);
+    if (nextPos === -1) {
+      this.pos = this.text.length;
+      return false;
+    }
+    this.pos = nextPos;
+    return true;
+  }
+}
+
+export function COM_Parse(
+  data: string | null | undefined,
+  state: parse_state_t = parse_state,
+): string | null {
+  state.com_token = "";
+
+  if (data === null || data === undefined) {
+    return null;
+  }
+
+  const nextPos = scanComToken(data, 0, state);
+  return nextPos === -1 ? null : data.substring(nextPos);
 }
