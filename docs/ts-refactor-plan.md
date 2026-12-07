@@ -1,0 +1,117 @@
+# TypeScript refactor plan
+
+Conventions and area-by-area roadmap for making `src/` idiomatic TypeScript
+without changing how Quake content plays. Grounded in `AGENTS.md` ("Behaviour
+and names, not structure").
+
+## Ground rules
+
+- **Behaviour and names stay**: ported code keeps its reference's observable
+  behaviour, cvar/console names, QuakeC builtins/fields, C-parity state field
+  names (`cl.time`, `sv.paused`), and `// Origin:` header line.
+- **Keep C structure where it is the behaviour**: entity link and iteration
+  order, float32 rounding (`Math.fround`), QuakeC VM memory semantics, and wire,
+  demo and save formats do not change.
+- **No `src/` layer regressions**: every refactor respects the five layers
+  (`platform/`, `core/`, `render/`, `games/`, `app/`) checked by
+  `deno task layers`.
+- **Small, bisectable PRs**: one area (or cohesive half of an area) per PR, with
+  no unrelated formatting or file-move churn mixed in.
+
+## Type-check configuration
+
+Root `deno.json` and workspace member `server/deno.json` both enable:
+
+- `strict: true`
+- `noFallthroughCasesInSwitch: true`
+- `noImplicitReturns: true`
+
+`deno task check` explicitly includes `src/core/server/*.ts` alongside the other
+`src/` directories so server modules are checked directly, not only
+transitively.
+
+Deferred or excluded options:
+
+- `exactOptionalPropertyTypes` is deferred: current structs copy optional
+  properties across fields (for example `cvar_t.source_before_server` and
+  `CvarDesc` booleans). Revisit once area refactors tighten optional fields.
+- `noUncheckedIndexedAccess` is excluded globally: fixed-length vectors,
+  palettes, and typed arrays (`vec[0]`, `rgb[0]`, `Float32Array`) are everywhere
+  in Quake math and rendering, and requiring `!` on every indexed read adds
+  noise without catching real bugs.
+
+## Idiomatic TypeScript conventions
+
+1. **Preserve V8 layouts with `declare` on hot structs**: classes instantiated
+   frequently or populated from plain descriptors (`cvar_t`, `edict_t`,
+   `entity_t`, BSP/model structs) keep `declare` field declarations so TS emits
+   no `defineProperty` initializers that perturb hidden classes or clobber
+   descriptor fields.
+2. **Zero hot-path allocations (Golden Rule #4)**: pre-allocate module-level
+   scratch buffers and typed arrays (`Uint8Array`, `Int32Array`, `Float32Array`)
+   with integer indices instead of boxed `number[]` or per-frame objects.
+3. **`as const` literal unions + exhaustive `switch`**: prefer `const` values
+   plus union types (`export const src_client = 0 as const; export type
+   cmd_source_t = typeof src_client | typeof src_command;`) over TypeScript
+   `enum`. In switches over closed unions, assert `never` in `default` so new
+   variants fail at compile time.
+4. **Explicit parameters over ambient globals (wrapper-then-retire)**: replace
+   globals that stand in for arguments (`host_client`, `com_token`,
+   `cmd_state.Cmd_AddCommand`) in two steps when callers are spread across
+   modules: first add the explicit parameter with a thin compatibility wrapper
+   (or default), migrate callers, then retire the wrapper and ambient slot.
+5. **`Map` / `Set` over intrusive `.next` lists**: replace singly-linked C lists
+   and linear searches with `Map` or `Set` while preserving observable order
+   where players, configs, or tests depend on it (newest-first for
+   `Cvar_WriteVariables` and `alias` listing, registration order for
+   `Cmd_ClientNames`, sorted output for `cmdlist`/`cvarlist`). Keep intrusive
+   links only where link order is the simulation behaviour (for example
+   `world.ts` area links).
+6. **Typed dependency interfaces over mutable `*_SetExternals` bags**: prefer
+   explicit `init(deps)` parameters or once-initialized typed port interfaces
+   over mutable partial callback bags. Where multi-stage boot or unit tests
+   still need partial registration, check fields with explicit `!== undefined`
+   and delete dead fields.
+7. **Typed error classes over `.message` matching**: throw and narrow with
+   `instanceof` on dedicated error classes (`HostError`, `SysError`, format
+   errors) rather than matching error message substrings.
+8. **Strict checks and explicit public return types**: follow Golden Rule #2
+   (`x !== null`, `x !== undefined`, explicit numeric comparisons instead of
+   falsy checks) and annotate return types on exported functions.
+
+## Phased area-by-area roadmap
+
+Areas follow the grouping in `docs/architecture-plan.md` and move from the
+lowest-coupling core modules outward to the browser and renderer:
+
+| Wave | Order | Scope | Main refactor targets |
+| --- | --- | --- | --- |
+| 1 | 1.1 Console | `cmd*`, `cvar*`, `con*` | `Map`s for commands/aliases/cvars, `cmd_source_t` union, `Cvar_Init(addCommand)`, `Uint8Array` `con_text`, clean `ConExternals` |
+| 1 | 1.2 Core Common | `common`, `com_args`, `pak`, `sz`, `msg`, `mathlib`, `crc`, `loc`, `zone`, `keys` | Explicit parse state over `com_token` where safe, typed error classes, tighten `Key_SetExternals` and `sizebuf_t` bounds |
+| 1 | 1.3 Model | `src/core/model/`, `bspfile`, `image` | Discriminated model/lump unions, strict typed-array parsers, remove loose casts |
+| 2 | 2.1 Net | `src/core/net/`, `protocol_defs`, `net_channel` | Replace `qsocket_t` / poll-procedure `.next` lists, type `svc_`/`clc_` unions, tighten driver contracts |
+| 2 | 2.2 Sound | `snd_dma`, `snd_mem`, `cd_audio`, `bgm_tracker` | Typed channel/sfx states, narrow Web Audio nullable paths, clean callbacks |
+| 3 | 3.1 QuakeC | `src/core/progs/`, `cl_csqc` | Exhaustive opcode/type switches (`OP_*`, `ev_*`), explicit `qcvm` context passing, typed VM errors |
+| 3 | 3.2 Server | `src/core/server/`, `host`, `host_cmd` | Explicit `host_client` / `ServerContext` params (wrapper-then-retire), typed movetype/solid switches, preserve `world.ts` area-link semantics |
+| 4 | 4.1 Client & Games | `src/core/client/`, `src/games/` | Tighten `cl_*`, `pmove`, `view`, `gl_screen`, `gl_draw`, shared/Quake/Icaro game modules |
+| 4 | 4.2 Renderer | `src/render/` | Typed Three.js/WebGPU resource lifecycles, remove `glpoly_t` `.next` lists only where benchmarks hold, strict uniform/buffer types |
+| 4 | 4.3 Platform, Agent & App | `src/platform/`, `src/core/agent/`, `src/app/` | Tighten port interfaces (`input_port`, `vid_state`, `userdata_port`), remove remaining `any`/weak casts |
+
+## Verification gates
+
+Every PR runs:
+
+- `deno task layers` (zero new layer or engine-name violations)
+- `NO_COLOR=1 deno task ci` (`fmt-check`, `test`, `lint`, `check`)
+
+Additional gates by area:
+
+- **Net & Server (Waves 2.1, 3.2)**: `deno task test-net`, plus
+  `deno task netplay <script>` when transport, rate, or prediction logic moves.
+- **Hot paths — Model, QuakeC, Server physics, Client prediction, Renderer
+  (Waves 1.3, 3.1, 3.2, 4.1, 4.2)**: `deno task bench-ab` against `origin/dev`
+  to confirm zero checksum drift and no frame-time regression.
+- **Console drawing, Sound, Client UI, Renderer, Browser Platform (Waves 1.1b,
+  2.2, 4.1–4.3)**: `deno task smoke`, `deno task dev-compare` for visual diffs,
+  and an `icaro-browser-check` pass for rendering, audio, or touch paths (report
+  explicitly under **Not verified** if skipped).
