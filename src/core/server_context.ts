@@ -72,7 +72,7 @@ export const server_context: ServerContext = {
   svs: null,
   current_skill: 0,
   // COM_HostError calls host.ts's Host_Error once it has loaded, and
-  // otherwise throws a Host_Error-shaped Error (unit tests)
+  // otherwise throws a HostError (unit tests)
   Host_Error(error: string, ...args: unknown[]): never {
     return COM_HostError(
       args.length === 0 ? String(error) : [error, ...args].join(" "),

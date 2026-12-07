@@ -50,9 +50,9 @@ import {
   Cmd_SetExecFilter,
 } from "./cmd.ts";
 import { Memory_Init } from "./zone.ts";
+import { HostEndGame, HostError } from "./host_error.ts";
 import {
   BASE_PATH_ID,
-  COM_ErrorMessage,
   COM_FindFile,
   COM_LoadFile,
   COM_ModDirs,
@@ -843,13 +843,11 @@ function _Host_Frame(time: number): void {
     _Host_Frame_Internal(time);
   } catch (e) {
     // Host_Error and Host_EndGame throw to recover (like C's longjmp).
-    // Catch and continue to next frame.
-    const message = COM_ErrorMessage(e);
-    if (typeof message === "string" && message.startsWith("Host_Error:")) {
-      Con_Printf("%s\n", message);
-    } else if (
-      typeof message === "string" && message.startsWith("Host_EndGame:")
-    ) {
+    // Catch and continue to next frame. A plain Error is not one of them,
+    // whatever its message says.
+    if (e instanceof HostError) {
+      Con_Printf("%s\n", e.message);
+    } else if (e instanceof HostEndGame) {
       // Normal game end (demo finished, disconnect, etc.) - no need to log
     } else {
       // Unexpected error - re-throw
@@ -1248,7 +1246,7 @@ export function Host_Error(error: string, ...args: unknown[]): never {
   }
 
   // Throw to unwind the call stack back to Host_Frame (like C's longjmp)
-  throw new Error("Host_Error: " + message);
+  throw new HostError("Host_Error: " + message);
 }
 
 // common.ts can't import this module, so SZ_GetSpace reaches Host_Error
@@ -1282,7 +1280,7 @@ export function Host_EndGame(format: string, ...args: unknown[]): never {
   }
 
   // Throw to unwind the call stack back to Host_Frame (like C's longjmp)
-  throw new Error("Host_EndGame: " + message);
+  throw new HostEndGame("Host_EndGame: " + message);
 }
 
 // Host_ShutdownServer
