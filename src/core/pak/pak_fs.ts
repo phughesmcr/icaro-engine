@@ -22,9 +22,8 @@ import {
   isPack,
   loadPackFile,
   type LoadPackOptions,
-  OLD_BASE_PAK_MARKER,
-  type pack_t,
-  type packfile_t,
+  pack_t,
+  packfile_t,
   PakError,
   type PakErrorCode,
   type PakFileRead,
@@ -122,7 +121,7 @@ export interface PakFileSystemOptions {
 
 /** C: `searchpath_t` (only paks here; loose files are looked up by URL/path). */
 interface SearchPathEntry {
-  pack: pack_t | null;
+  pack: pack_t;
   path: string | null;
   path_id: number;
 }
@@ -192,6 +191,11 @@ export class PakFileSystem {
   readonly #warnedUnfetched = new Set<string>();
   readonly #pendingFetches = new Map<packfile_t, Promise<Uint8Array>>();
   readonly #packIndexes = new WeakMap<pack_t, PackIndexCache>();
+  readonly #foundScratch: FoundPackEntry = {
+    pack: new pack_t(),
+    file: new packfile_t(),
+    path_id: 0,
+  };
   #looseFileBasePaths: string[];
   #lazyPakSize: number;
   #userPaks: Map<string, Blob>;
@@ -203,6 +207,7 @@ export class PakFileSystem {
   readonly #fatalErrorFn:
     | ((message: string, code: PakErrorCode) => never)
     | undefined;
+  readonly #packOptions: LoadPackOptions;
   readonly #fetchFn: PakFetchFn | undefined;
   readonly #takePrefetched: (
     url: string,
@@ -253,6 +258,11 @@ export class PakFileSystem {
     this.#userFiles = options.userFiles !== undefined ?
       options.userFiles :
       new Map<string, Blob>();
+    this.#packOptions = {
+      onModified: () => this.#setModified(true),
+      conPrintf: this.#conPrintf,
+      fatalError: this.#fatalErrorFn,
+    };
   }
 
   #getModified(): boolean {
@@ -281,14 +291,6 @@ export class PakFileSystem {
       return this.#fetchFn(url, init);
     }
     return globalThis.fetch(url, init);
-  }
-
-  #loadPackOptions(): LoadPackOptions {
-    return {
-      onModified: () => this.#setModified(true),
-      conPrintf: this.#conPrintf,
-      fatalError: this.#fatalErrorFn,
-    };
   }
 
   /**
@@ -325,16 +327,12 @@ export class PakFileSystem {
   #findPackFile(search: string): FoundPackEntry | null {
     for (let i = 0; i < this.#searchpaths.length; i++) {
       const entry = this.#searchpaths[i];
-      const pack = entry.pack;
-      if (pack === null) continue;
-
-      const file = this.#getPackIndex(pack).get(search);
+      const file = this.#getPackIndex(entry.pack).get(search);
       if (file !== undefined) {
-        return {
-          pack,
-          file,
-          path_id: entry.path_id,
-        };
+        this.#foundScratch.pack = entry.pack;
+        this.#foundScratch.file = file;
+        this.#foundScratch.path_id = entry.path_id;
+        return this.#foundScratch;
       }
     }
     return null;
@@ -356,7 +354,7 @@ export class PakFileSystem {
 
   /** Parses an in-memory `.pak` buffer using this filesystem's hooks. */
   loadPackFile(filename: string, buffer: ArrayBufferLike): pack_t {
-    return loadPackFile(filename, buffer, this.#loadPackOptions());
+    return loadPackFile(filename, buffer, this.#packOptions);
   }
 
   /**
@@ -520,16 +518,15 @@ export class PakFileSystem {
   /**
    * Not in id's `common.c`. Returns true when the base directory's first pak
    * (`pak0.pak`, the last entry with `path_id === BASE_PATH_ID`) holds
-   * `GAME_MODULE_FILE` or `OLD_BASE_PAK_MARKER`, exempting that base and mods
-   * on it from the id1 registered check.
+   * `GAME_MODULE_FILE`, exempting that base and mods on it from the id1
+   * registered check.
    */
   baseIsOwnData(): boolean {
     // pak0 is the last of the base's: later paks are unshifted before it
     for (let i = this.#searchpaths.length - 1; i >= 0; i--) {
       const { pack, path_id } = this.#searchpaths[i];
-      if (pack === null || path_id !== BASE_PATH_ID) continue;
-      const index = this.#getPackIndex(pack);
-      return index.has(GAME_MODULE_FILE) || index.has(OLD_BASE_PAK_MARKER);
+      if (path_id !== BASE_PATH_ID) continue;
+      return this.#getPackIndex(pack).has(GAME_MODULE_FILE);
     }
     return false;
   }
@@ -544,7 +541,6 @@ export class PakFileSystem {
     const search = name.toLowerCase();
 
     for (const { pack, path_id } of this.#searchpaths) {
-      if (pack === null) continue;
       if (!this.#gamedirs.some((g) => g.path_id === path_id && g.dir === dir)) {
         continue;
       }
@@ -592,7 +588,6 @@ export class PakFileSystem {
 
     for (let i = 0; i < this.#searchpaths.length; i++) {
       const pack = this.#searchpaths[i].pack;
-      if (pack === null) continue;
       for (let j = 0; j < pack.files.length; j++) {
         add(pack.files[j].name, pack.files[j].filelen);
       }
@@ -625,7 +620,6 @@ export class PakFileSystem {
     const lines: string[] = [];
     for (const search of this.#searchpaths) {
       const pack = search.pack;
-      if (pack === null) continue;
       const label = search.path !== null ? search.path : (pack.filename ?? "");
       lines.push(label + " (" + pack.files.length + " files)");
     }
@@ -637,7 +631,7 @@ export class PakFileSystem {
   mounts(): PakMountsSnapshot {
     const packs: PakMountInfo[] = [];
     for (const { pack, path, path_id } of this.#searchpaths) {
-      if (pack !== null) packs.push({ pack, path, path_id });
+      packs.push({ pack, path, path_id });
     }
     return {
       packs,
@@ -662,7 +656,6 @@ export class PakFileSystem {
 
     const baseId = this.#gamedirs.length > 0 ? this.#gamedirs[0].path_id : -1;
     for (const search of this.#searchpaths) {
-      if (search.pack === null) continue;
       for (const file of search.pack.files) {
         if (file.filelen > minSize) {
           add(file.name, search.path_id === baseId);
@@ -837,7 +830,6 @@ export class PakFileSystem {
     const base = search.slice(0, -4);
     const names = new Set<string>();
     for (const { pack } of this.#searchpaths) {
-      if (pack === null) continue;
       for (const { name } of pack.files) {
         if (!name.endsWith(".ent")) continue;
         if (name === base + ".ent" || name.startsWith(base + "@")) {
@@ -917,11 +909,12 @@ export class PakFileSystem {
 
     const found = this.#findPackFile(filename.toLowerCase());
     if (found !== null) {
+      const pack = found.pack;
       const file = found.file;
       try {
         let pending = this.#pendingFetches.get(file);
         if (pending === undefined) {
-          const reader = found.pack.reader;
+          const reader = pack.reader;
           if (reader === null || reader === undefined) {
             throw new PakError("not_lazy", "not a lazily opened pak");
           }
@@ -940,7 +933,7 @@ export class PakFileSystem {
         this.#conPrintf(
           "Failed to fetch %s from %s: %s\n",
           file.name,
-          found.pack.filename ?? "",
+          pack.filename ?? "",
           COM_ErrorMessage(e),
         );
         return false;
@@ -993,8 +986,7 @@ export class PakFileSystem {
   ): Promise<void> {
     await Promise.all(GAMEDIR_FILES.map(async (name) => {
       const packed = this.#searchpaths.some((s) =>
-        s.path_id === path_id && s.pack !== null &&
-        this.#getPackIndex(s.pack).has(name)
+        s.path_id === path_id && this.#getPackIndex(s.pack).has(name)
       );
       if (packed) return;
 
@@ -1111,7 +1103,7 @@ export class PakFileSystem {
     onProgress?: com_progress_t,
   ): Promise<pack_t | null> {
     return openBlobPak(blob, filename, {
-      ...this.#loadPackOptions(),
+      ...this.#packOptions,
       lazyPakSize: this.#lazyPakSize,
       onProgress,
       sysPrintf: this.#sysPrintf,
@@ -1159,7 +1151,7 @@ export class PakFileSystem {
           }
 
           const pack = await openLazyPack(url, filename, reader, header, {
-            ...this.#loadPackOptions(),
+            ...this.#packOptions,
             onProgress,
             sysPrintf: this.#sysPrintf,
           });
@@ -1241,7 +1233,7 @@ export class PakFileSystem {
             createRangeReader(url, this.#fetchFn),
             header,
             {
-              ...this.#loadPackOptions(),
+              ...this.#packOptions,
               onProgress,
               sysPrintf: this.#sysPrintf,
             },

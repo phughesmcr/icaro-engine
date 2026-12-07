@@ -80,12 +80,6 @@ export const BASE_MODULE_FILE = "icaro-module.txt";
 export const BASE_MODULE = "icaro";
 
 /**
- * What marked the pak before BASE_MODULE_FILE, kept for a client from then that
- * meets this pak (OLD_BASE_PAK_MARKER in src/core/pak.ts says how).
- */
-export const OLD_BASE_PAK_MARKER = "icaro-base.txt";
-
-/**
  * The sources a generator reads, which are not in the pak themselves: the
  * console font's glyphs (base/gen/glyphs.js), from which conchars and the
  * text on conback are built. Like BASE_COPIED_FILES, each must exist and
@@ -154,10 +148,6 @@ export function Base_Build(sources, progs = null) {
   entries.push({
     name: BASE_MODULE_FILE,
     data: new TextEncoder().encode(BASE_MODULE + "\n"),
-  });
-  entries.push({
-    name: OLD_BASE_PAK_MARKER,
-    data: new TextEncoder().encode("Icaro's own base pak\n"),
   });
 
   for (const wav of Sound_Build(sources)) entries.push(wav);

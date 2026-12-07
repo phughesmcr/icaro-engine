@@ -25,7 +25,6 @@ import {
   defaultPakFs,
   GAME_MODULE_FILE,
   loadPackFile,
-  OLD_BASE_PAK_MARKER,
   PakError,
   PakFileSystem,
   pakValidationMessage,
@@ -1221,21 +1220,6 @@ Deno.test("PakFileSystem: baseIsOwnData only checks base pak0.pak (BASE_PATH_ID)
   );
   assertEqual(ownFs.baseIsOwnData(), true, "base pak0 with GAME_MODULE_FILE");
   assertEqual(ownFs.gameModuleName(), "icaro", "module name read from base");
-
-  // Legacy OLD_BASE_PAK_MARKER in base pak0 also lifts check
-  const legacyFs = new PakFileSystem();
-  legacyFs.addPack(
-    legacyFs.loadPackFile(
-      "pak0.pak",
-      makePak({ [OLD_BASE_PAK_MARKER]: "1" }).buffer,
-    ),
-    BASE_PATH_ID,
-  );
-  assertEqual(
-    legacyFs.baseIsOwnData(),
-    true,
-    "base pak0 with OLD_BASE_PAK_MARKER",
-  );
 });
 
 Deno.test("decodeLatin1 and loadFileAsString preserve raw 0x80..0xFF Quake charset bytes", () => {

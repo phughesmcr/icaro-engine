@@ -5,11 +5,7 @@
 
 import { assertEqual, assertThrows } from "../../tests/support/assert.js";
 import { fileURLToPath } from "node:url";
-import {
-  COM_LoadPackFile,
-  GAME_MODULE_FILE,
-  OLD_BASE_PAK_MARKER as ENGINE_OLD_MARKER,
-} from "../../src/core/pak.ts";
+import { COM_LoadPackFile, GAME_MODULE_FILE } from "../../src/core/pak.ts";
 import {
   Base_Build,
   BASE_COPIED_FILES,
@@ -17,7 +13,6 @@ import {
   BASE_MODULE_FILE,
   BASE_PAK_BUDGET,
   BASE_PAK_PATH,
-  OLD_BASE_PAK_MARKER,
 } from "../gen/build.js";
 import { Colormap_Build } from "../gen/colormap.js";
 import { Pak_Write } from "../../tools/formats/pak.js";
@@ -54,14 +49,15 @@ function directory(pak) {
   return names;
 }
 
-Deno.test("base: the module file and the old marker are the ones pak.ts looks for, and progs.dat is packed when given", () => {
+Deno.test("base: the module file is the one pak.ts looks for, and progs.dat is packed when given", () => {
   assertEqual(BASE_MODULE_FILE, GAME_MODULE_FILE, "the module file's name");
-  assertEqual(OLD_BASE_PAK_MARKER, ENGINE_OLD_MARKER, "the old marker's name");
   const sources = Base_ReadSources(BASE_DIR);
   assertEqual(directory(build()).includes("progs.dat"), false, "no progs");
-  for (const name of [BASE_MODULE_FILE, OLD_BASE_PAK_MARKER]) {
-    assertEqual(directory(build()).includes(name), true, name);
-  }
+  assertEqual(
+    directory(build()).includes(BASE_MODULE_FILE),
+    true,
+    BASE_MODULE_FILE,
+  );
   const progs = new Uint8Array([1, 2, 3, 4]);
   const pak = Base_Build(sources, progs);
   assertEqual(directory(pak).includes("progs.dat"), true, "progs.dat packed");
@@ -142,7 +138,6 @@ Deno.test("base: the pak holds the core files", () => {
     "gfx/colormap.lmp",
     "gfx/conback.lmp",
     "gfx/palette.lmp",
-    "icaro-base.txt",
     "icaro-module.txt",
     "progs/player.mdl",
     "quake.rc",

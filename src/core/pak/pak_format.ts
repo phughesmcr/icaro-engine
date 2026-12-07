@@ -29,12 +29,6 @@ export const PAK0_CRC = 32981;
 export const GAME_MODULE_FILE = "icaro-module.txt";
 
 /**
- * Legacy marker for Icaro's base pak prior to `GAME_MODULE_FILE`. Still read
- * so cached/older paks and older clients interoperate smoothly.
- */
-export const OLD_BASE_PAK_MARKER = "icaro-base.txt";
-
-/**
  * `path_id` assigned to the base game directory's paks: every entry point
  * mounts the base first, and subsequent game directories receive higher IDs.
  */

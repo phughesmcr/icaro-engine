@@ -248,10 +248,6 @@ registered version (`Host_GameNeedsRegistered`, `host_cmd.ts`), as `?game=` and
 doesn't lift the check, so over any other base both checks are id's and
 QuakeSpasm's.
 
-The base also still has `icaro-base.txt`, which marked it before. The service
-worker can answer with a stored pak, so a new client can meet an older pak and an
-older client a newer one; each would stop without the marker it knows.
-
 ### Tier 2: menus and HUD
 
 All of these warn and draw nothing when missing (`Draw_PicFromWad` and
