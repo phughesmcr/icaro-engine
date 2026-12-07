@@ -14,7 +14,15 @@ import {
 import { COM_LoadFileAsString } from "./pak.ts";
 import { INPUT_RegisterPort } from "../platform/input_port.ts";
 import { STORAGE_RegisterPort } from "../platform/userdata_port.ts";
-import { type cmd_function_t, cmd_state } from "./cmd_state.ts";
+import {
+  type cmd_function_t,
+  type cmd_source_t,
+  cmd_state,
+  type cmdalias_t,
+  src_client,
+  src_command,
+  type xcommand_t,
+} from "./cmd_state.ts";
 import { ca_connected, client_host_state } from "./client_host.ts";
 import { clc_stringcmd } from "./protocol_defs.ts";
 import { cvar_state } from "./cvar_state.ts";
@@ -34,16 +42,15 @@ export {
   Cmd_Argv,
   Cmd_Exists,
   Cmd_FromServer,
+  type cmd_source_t,
   Cmd_TokenizeString,
+  src_client,
+  src_command,
 };
 
 // COMMAND BUFFER
 
 const MAX_ALIAS_NAME = 32;
-
-// Command source types
-export const src_client = 0; // came in over a net connection as a clc_stringcmd
-export const src_command = 1; // from the command buffer
 
 const cmd_text = new sizebuf_t();
 
@@ -93,10 +100,33 @@ let cmd_csqc_text = false;
 // SV_ClientCommandAllowed doesn't walk every command for each stringcmd
 const cmd_client_names: string[] = [];
 
-// Web-only: each command by its lowercased name, for Cmd_ServerMayRun's one
-// lookup per stuffcmd. A later command whose lowercased name is the same
-// replaces the earlier, as the newest is found first walking cmd_functions.
+// Web-only: each command by its lowercased name, for O(1) case-insensitive
+// lookup (Cmd_ServerMayRun, Cmd_FindCommand, Cmd_ExecuteString). A later
+// command whose lowercased name is the same replaces the earlier, matching
+// WinQuake's newest-first linked-list search.
 const cmd_by_lower = new Map<string, cmd_function_t>();
+
+// Web-only: each alias by its lowercased name, for O(1) case-insensitive
+// lookup (Cmd_AliasExists, Cmd_ExecuteString). Newest registration wins.
+const cmd_alias_by_lower = new Map<string, cmdalias_t>();
+
+function Cmd_RefreshLower(lower: string): void {
+  let found: cmd_function_t | null = null;
+  for (const cmd of cmd_state.cmd_functions.values()) {
+    if (cmd.name.toLowerCase() === lower) found = cmd;
+  }
+  if (found !== null) cmd_by_lower.set(lower, found);
+  else cmd_by_lower.delete(lower);
+}
+
+function Cmd_RefreshAliasLower(lower: string): void {
+  let found: cmdalias_t | null = null;
+  for (const alias of cmd_state.cmd_alias.values()) {
+    if (alias.name.toLowerCase() === lower) found = alias;
+  }
+  if (found !== null) cmd_alias_by_lower.set(lower, found);
+  else cmd_alias_by_lower.delete(lower);
+}
 
 /**
  * Web-only: the names of the commands registered with CLIENT_OK (read-only;
@@ -231,7 +261,7 @@ export function Cbuf_IsEmpty(): boolean {
 }
 
 export function Cbuf_Execute(): void {
-  while (cmd_text.cursize) {
+  while (cmd_text.cursize > 0) {
     // find a \n or ; line break
     // Ironwail: a ; after a // comment doesn't end the line. Deviation:
     // Ironwail takes any //; here it must be outside quotes and start a
@@ -240,7 +270,7 @@ export function Cbuf_Execute(): void {
     const text = cmd_text.data;
     let quotes = 0;
     let comment = false;
-    let i;
+    let i: number;
     for (i = 0; i < cmd_text.cursize; i++) {
       if (text[i] === 0x22) { // '"'
         quotes++;
@@ -261,7 +291,7 @@ export function Cbuf_Execute(): void {
     }
 
     // the line's source, before the buffer moves
-    const source = cmd_sources[cmd_text_tags[0]!]!;
+    const source = cmd_sources[cmd_text_tags[0]] ?? "console";
 
     // extract the line as a string
     const mark = i > 0 ? text[0] : 0;
@@ -319,7 +349,7 @@ export function Cbuf_Execute(): void {
  * pak has one; Icaro's addition to the C signature.
  * @param {string | null} [defaultCfg]
  */
-export function Cmd_Init(defaultCfg: string | null = null) {
+export function Cmd_Init(defaultCfg: string | null = null): void {
   _defaultCfg = defaultCfg;
 
   // register our commands
@@ -340,10 +370,8 @@ export function Cmd_Init(defaultCfg: string | null = null) {
   // Ironwail calls Cvar_Init from Host_Init, after Cmd_Init. The room
   // server (server/game_server.ts) calls Cmd_Init but not Host_Init, so the
   // cvar commands are registered here to reach both. cvar.ts doesn't import
-  // this module (it imports cvar.ts), so Cvar_Init registers them through
-  // this slot.
-  cmd_state.Cmd_AddCommand = Cmd_AddCommand;
-  Cvar_Init();
+  // this module (it imports cvar.ts), so Cmd_AddCommand is passed explicitly.
+  Cvar_Init(Cmd_AddCommand);
 }
 
 /**
@@ -353,37 +381,27 @@ export function Cmd_Init(defaultCfg: string | null = null) {
  */
 export function Cmd_AddCommand(
   cmd_name: string,
-  fn: (() => void) | null,
+  fn: xcommand_t | null,
   flags = 0,
 ): void {
   // fail if the command is a variable name
-  if (Cvar_VariableString(cmd_name)) {
-    // Only warn if the variable string is non-empty
-    const varStr = Cvar_VariableString(cmd_name);
-    if (varStr.length > 0) {
-      Con_Printf("Cmd_AddCommand: " + cmd_name + " already defined as a var\n");
-      return;
-    }
+  if (Cvar_VariableString(cmd_name).length > 0) {
+    Con_Printf("Cmd_AddCommand: " + cmd_name + " already defined as a var\n");
+    return;
   }
 
   // fail if the command already exists
-  let cmd = cmd_state.cmd_functions;
-  while (cmd) {
-    if (cmd.name === cmd_name) {
-      Con_Printf("Cmd_AddCommand: " + cmd_name + " already defined\n");
-      return;
-    }
-
-    cmd = cmd.next;
+  if (cmd_state.cmd_functions.has(cmd_name)) {
+    Con_Printf("Cmd_AddCommand: " + cmd_name + " already defined\n");
+    return;
   }
 
-  cmd = {
+  const cmd: cmd_function_t = {
     name: cmd_name,
-    fn: fn,
-    flags: flags,
-    next: cmd_state.cmd_functions,
+    fn,
+    flags,
   };
-  cmd_state.cmd_functions = cmd;
+  cmd_state.cmd_functions.set(cmd_name, cmd);
   cmd_by_lower.set(cmd_name.toLowerCase(), cmd);
   if ((flags & CLIENT_OK) !== 0) cmd_client_names.push(cmd_name);
 }
@@ -393,16 +411,10 @@ export function Cmd_AddCommand(
  * with no flags: CLIENT_OK names are also listed apart.
  */
 export function Cmd_RemoveCommand(cmd_name: string): void {
-  let prev: cmd_function_t | null = null;
-  for (let cmd = cmd_state.cmd_functions; cmd !== null; cmd = cmd.next) {
-    if (cmd.name === cmd_name && cmd.flags === 0) {
-      if (prev === null) cmd_state.cmd_functions = cmd.next;
-      else prev.next = cmd.next;
-      cmd_by_lower.delete(cmd_name.toLowerCase());
-      return;
-    }
-    prev = cmd;
-  }
+  const cmd = cmd_state.cmd_functions.get(cmd_name);
+  if (cmd === undefined || cmd.flags !== 0) return;
+  cmd_state.cmd_functions.delete(cmd_name);
+  Cmd_RefreshLower(cmd_name.toLowerCase());
 }
 
 /**
@@ -426,14 +438,7 @@ export function Cmd_ServerMayRun(name: string): boolean {
  * case-insensitively, or null. id's Cmd_Exists above matches case.
  */
 export function Cmd_FindCommand(cmd_name: string): cmd_function_t | null {
-  const name = cmd_name.toLowerCase();
-  for (let cmd = cmd_state.cmd_functions; cmd !== null; cmd = cmd.next) {
-    if (cmd.name.toLowerCase() === name) {
-      return cmd;
-    }
-  }
-
-  return null;
+  return cmd_by_lower.get(cmd_name.toLowerCase()) ?? null;
 }
 
 /**
@@ -441,14 +446,7 @@ export function Cmd_FindCommand(cmd_name: string): cmd_function_t | null {
  * case-insensitively.
  */
 export function Cmd_AliasExists(aliasname: string): boolean {
-  const name = aliasname.toLowerCase();
-  for (let a = cmd_state.cmd_alias; a !== null; a = a.next) {
-    if (a.name.toLowerCase() === name) {
-      return true;
-    }
-  }
-
-  return false;
+  return cmd_alias_by_lower.has(aliasname.toLowerCase());
 }
 
 export function Cmd_CompleteCommand(partial: string): string | null {
@@ -458,13 +456,13 @@ export function Cmd_CompleteCommand(partial: string): string | null {
     return null;
   }
 
-  // check functions
-  let cmd = cmd_state.cmd_functions;
-  while (cmd) {
-    if (cmd.name.substring(0, len) === partial) {
-      return cmd.name;
+  // check functions (newest first, matching WinQuake's prepended list)
+  const names = Array.from(cmd_state.cmd_functions.keys());
+  for (let i = names.length - 1; i >= 0; i--) {
+    const name = names[i];
+    if (name.substring(0, len) === partial) {
+      return name;
     }
-    cmd = cmd.next;
   }
 
   return null;
@@ -474,7 +472,10 @@ export function Cmd_CompleteCommand(partial: string): string | null {
  * A complete command line has been parsed, so try to execute it
  * FIXME: lookupnoadd the token to speed search?
  */
-export function Cmd_ExecuteString(text: string, src: number): void {
+export function Cmd_ExecuteString(
+  text: string,
+  src: cmd_source_t = src_command,
+): void {
   cmd_state.cmd_source = src;
   Cmd_TokenizeString(text);
 
@@ -483,25 +484,23 @@ export function Cmd_ExecuteString(text: string, src: number): void {
     return; // no tokens
   }
 
+  const lower = Cmd_Argv(0).toLowerCase();
+
   // web-only: a remote server runs only the allowed commands, never an alias
   if (
     cmd_state.cmd_server_text === true &&
     Cmd_ServerMayRun(Cmd_Argv(0)) === false &&
-    (cmd_csqc_text === false || Cmd_Argv(0).toLowerCase() !== "cmd")
+    (cmd_csqc_text === false || lower !== "cmd")
   ) {
     Con_DPrintf("Server tried to %s\n", text);
     return;
   }
 
   // check functions
-  let cmd = cmd_state.cmd_functions;
-  while (cmd) {
-    if (Cmd_Argv(0).toLowerCase() === cmd.name.toLowerCase()) {
-      cmd.fn!(); // no command is registered without one
-      return;
-    }
-
-    cmd = cmd.next;
+  const cmd = cmd_by_lower.get(lower);
+  if (cmd !== undefined) {
+    if (cmd.fn !== null) cmd.fn();
+    return;
   }
 
   // QuakeSpasm (cmd.c Cmd_ExecuteString): a client's command never runs an
@@ -514,14 +513,12 @@ export function Cmd_ExecuteString(text: string, src: number): void {
   }
 
   // check alias
-  let a = cmd_state.cmd_server_text === true ? null : cmd_state.cmd_alias;
-  while (a) {
-    if (Cmd_Argv(0).toLowerCase() === a.name.toLowerCase()) {
+  if (cmd_state.cmd_server_text === false) {
+    const a = cmd_alias_by_lower.get(lower);
+    if (a !== undefined) {
       Cbuf_InsertText(a.value);
       return;
     }
-
-    a = a.next;
   }
 
   // check cvars
@@ -586,10 +583,10 @@ function Cmd_Echo_f(): void {
 function Cmd_Alias_f(): void {
   if (Cmd_Argc() === 1) {
     Con_Printf("Current alias commands:\n");
-    let a = cmd_state.cmd_alias;
-    while (a) {
+    const aliases = Array.from(cmd_state.cmd_alias.values());
+    for (let i = aliases.length - 1; i >= 0; i--) {
+      const a = aliases[i];
       Con_Printf(a.name + " : " + a.value + "\n");
-      a = a.next;
     }
 
     return;
@@ -598,10 +595,9 @@ function Cmd_Alias_f(): void {
   // johnfitz: "alias name" prints that alias, in Ironwail's format. id's
   // C would set it to an empty string.
   if (Cmd_Argc() === 2) {
-    for (let a = cmd_state.cmd_alias; a !== null; a = a.next) {
-      if (Cmd_Argv(1) === a.name) {
-        Con_Printf("   " + a.name + ": " + a.value);
-      }
+    const a = cmd_state.cmd_alias.get(Cmd_Argv(1));
+    if (a !== undefined) {
+      Con_Printf("   " + a.name + ": " + a.value);
     }
     return;
   }
@@ -612,23 +608,7 @@ function Cmd_Alias_f(): void {
     return;
   }
 
-  // if the alias already exists, reuse it
-  let a = cmd_state.cmd_alias;
-  while (a) {
-    if (s === a.name) {
-      break;
-    }
-    a = a.next;
-  }
-
-  if (!a) {
-    a = { name: "", value: "", next: cmd_state.cmd_alias };
-    cmd_state.cmd_alias = a;
-  }
-
-  a.name = s;
-
-  // copy the rest of the command line
+  // copy the rest of the command line (keeping C's trailing space)
   let cmd = "";
   const c = Cmd_Argc();
   for (let i = 2; i < c; i++) {
@@ -637,10 +617,18 @@ function Cmd_Alias_f(): void {
       cmd += " ";
     }
   }
-
   cmd += "\n";
 
-  a.value = cmd;
+  // if the alias already exists, reuse it in place
+  const existing = cmd_state.cmd_alias.get(s);
+  if (existing !== undefined) {
+    existing.value = cmd;
+    return;
+  }
+
+  const a: cmdalias_t = { name: s, value: cmd };
+  cmd_state.cmd_alias.set(s, a);
+  cmd_alias_by_lower.set(s.toLowerCase(), a);
 }
 
 // Cmd_Unalias_f -- johnfitz
@@ -651,21 +639,13 @@ function Cmd_Unalias_f(): void {
       Con_Printf("unalias <name> : delete alias\n");
       break;
     case 2: {
-      let prev = null;
-      for (let a = cmd_state.cmd_alias; a !== null; a = a.next) {
-        if (Cmd_Argv(1) === a.name) {
-          if (prev !== null) {
-            prev.next = a.next;
-          } else {
-            cmd_state.cmd_alias = a.next;
-          }
-          return;
-        }
-
-        prev = a;
+      const name = Cmd_Argv(1);
+      if (cmd_state.cmd_alias.delete(name)) {
+        Cmd_RefreshAliasLower(name.toLowerCase());
+        return;
       }
 
-      Con_Printf("No alias named " + Cmd_Argv(1) + "\n");
+      Con_Printf("No alias named " + name + "\n");
       break;
     }
   }
@@ -673,7 +653,8 @@ function Cmd_Unalias_f(): void {
 
 // Cmd_Unaliasall_f -- johnfitz
 function Cmd_Unaliasall_f(): void {
-  cmd_state.cmd_alias = null;
+  cmd_state.cmd_alias.clear();
+  cmd_alias_by_lower.clear();
 }
 
 // Cmd_List_f -- johnfitz
@@ -683,10 +664,10 @@ function Cmd_Unaliasall_f(): void {
 function Cmd_List_f(): void {
   const partial = Cmd_Argc() > 1 ? Cmd_Argv(1) : null;
 
-  const names = [];
-  for (let cmd = cmd_state.cmd_functions; cmd !== null; cmd = cmd.next) {
-    if (partial === null || cmd.name.startsWith(partial)) {
-      names.push(cmd.name);
+  const names: string[] = [];
+  for (const name of cmd_state.cmd_functions.keys()) {
+    if (partial === null || name.startsWith(partial)) {
+      names.push(name);
     }
   }
   names.sort();
@@ -708,10 +689,10 @@ function Cmd_ListAllContaining(substr: string): void {
   const needle = substr.toLowerCase();
   let hits = 0;
 
-  const names = [];
-  for (let cmd = cmd_state.cmd_functions; cmd !== null; cmd = cmd.next) {
-    if (cmd.name.toLowerCase().includes(needle)) {
-      names.push(cmd.name);
+  const names: string[] = [];
+  for (const name of cmd_state.cmd_functions.keys()) {
+    if (name.toLowerCase().includes(needle)) {
+      names.push(name);
     }
   }
   names.sort();
@@ -721,7 +702,7 @@ function Cmd_ListAllContaining(substr: string): void {
   }
 
   const vars = [];
-  for (let v = cvar_state.cvar_vars; v !== null; v = v.next) {
+  for (const v of cvar_state.cvar_vars.values()) {
     if (v.name.toLowerCase().includes(needle)) {
       vars.push(v);
     }
@@ -866,8 +847,9 @@ export function Cmd_ForwardToServer(): void {
   }
 
   // Write the arguments or just a newline
-  if (Cmd_Argc() > 1) {
-    SZ_Print(cls.message, Cmd_Args()!); // set once a second token is read
+  const args = Cmd_Args();
+  if (Cmd_Argc() > 1 && args !== null) {
+    SZ_Print(cls.message, args);
   } else {
     SZ_Print(cls.message, "\n");
   }

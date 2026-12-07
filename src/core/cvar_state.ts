@@ -9,11 +9,11 @@
 import type { cvar_t } from "./cvar.ts";
 
 export interface cvar_state_t {
-  /** the registered cvars, newest first (Cvar_FindVar looks them up by map) */
-  cvar_vars: cvar_t | null;
+  /** the registered cvars, keyed by exact name (insertion order = oldest first) */
+  cvar_vars: Map<string, cvar_t>;
 }
 
 /** The cvar state (WinQuake cvar.h / cvar.c globals). */
 export const cvar_state: cvar_state_t = {
-  cvar_vars: null,
+  cvar_vars: new Map(),
 };

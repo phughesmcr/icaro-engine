@@ -205,7 +205,7 @@ function CSQC_NameTaken(name: string): boolean {
   if (Cmd_FindCommand(name) !== null || Cmd_AliasExists(name)) return true;
 
   const lower = name.toLowerCase();
-  for (let v = cvar_state.cvar_vars; v !== null; v = v.next) {
+  for (const v of cvar_state.cvar_vars.values()) {
     if (v.name.toLowerCase() === lower) return true;
   }
   return false;

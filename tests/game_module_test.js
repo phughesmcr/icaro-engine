@@ -72,14 +72,11 @@ Deno.test("Host_InitCommands registers the game's give where host_cmd.c did", ()
   host_cmd.Host_InitCommands(game);
   assertEqual(calls, 1, "initCommands calls");
 
-  // cmd_functions is newest first: give sits between version and ping
-  const names = [];
-  for (let c = cmd_state.cmd_functions; c !== null; c = c.next) {
-    names.push(c.name);
-  }
+  // cmd_functions is in registration order: give sits between version and ping
+  const names = [...cmd_state.cmd_functions.keys()];
   const at = names.indexOf("give");
-  assertEqual(names[at + 1], "version", "registered after version");
-  assertEqual(names[at - 1], "ping", "registered before ping");
+  assertEqual(names[at - 1], "version", "registered after version");
+  assertEqual(names[at + 1], "ping", "registered before ping");
   assertEqual(cmd.Cmd_ClientNames().includes("give"), true, "CLIENT_OK");
 });
 
