@@ -180,30 +180,6 @@ export const BACKFACE_EPSILON = 0.01;
 
 export { glpoly_t } from "../core/model/mod_types.ts";
 
-// GL VERTEX TYPE
-
-export class glvert_t {
-  declare x: number;
-  declare y: number;
-  declare z: number;
-  declare s: number;
-  declare t: number;
-  declare r: number;
-  declare g: number;
-  declare b: number;
-
-  constructor() {
-    this.x = 0;
-    this.y = 0;
-    this.z = 0;
-    this.s = 0;
-    this.t = 0;
-    this.r = 0;
-    this.g = 0;
-    this.b = 0;
-  }
-}
-
 // RENDER STATE VARIABLES
 
 // glquake.h's render state is r_state (r_state.ts), apart from what lives
@@ -211,8 +187,6 @@ export class glvert_t {
 // r_origin, vpn, vright, vup).
 
 export const d_lightstylevalue = new Int32Array(256);
-
-export const gl_mtexable = false;
 
 // CVARS (placeholder objects matching cvar_t structure)
 

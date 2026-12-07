@@ -6,7 +6,7 @@ import { Con_Printf } from "../core/common.ts";
 import { Cmd_AddCommand } from "../core/cmd.ts";
 import { Sys_FloatTime } from "../platform/sys.ts";
 import { r_refdef } from "../core/render.ts";
-import { Cvar_RegisterVariable, Cvar_SetValue } from "../core/cvar.ts";
+import { Cvar_RegisterVariable } from "../core/cvar.ts";
 import {
   d_lightstylevalue,
   gl_affinemodels,
@@ -17,7 +17,6 @@ import {
   gl_flashblend,
   gl_keeptjunctions,
   gl_max_size,
-  gl_mtexable,
   gl_nocolors,
   gl_overbright,
   gl_overbright_models,
@@ -183,10 +182,6 @@ export function R_Init(): { particleTexture: THREE.DataTexture } {
 
   Cvar_RegisterVariable(gl_clear);
   Cvar_RegisterVariable(gl_texsort);
-
-  if (gl_mtexable) {
-    Cvar_SetValue("gl_texsort", 0.0);
-  }
 
   Cvar_RegisterVariable(gl_finish);
   Cvar_RegisterVariable(gl_cull);

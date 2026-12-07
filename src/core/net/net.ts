@@ -97,7 +97,6 @@ export class qsocket_t implements QSocket {
   declare canSend: boolean;
   declare sendNext: boolean;
   declare driver: number;
-  declare landriver: number;
   declare socket: number;
   /** the driver's own connection state (C: void *driverdata) */
   declare driverdata: unknown;
@@ -126,7 +125,6 @@ export class qsocket_t implements QSocket {
     this.sendNext = false;
 
     this.driver = 0;
-    this.landriver = 0;
     this.socket = 0;
     this.driverdata = null;
 
