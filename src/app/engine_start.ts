@@ -11,7 +11,7 @@ import {
   COM_GameDirArgs,
   COM_InitArgv,
   COM_SetContent,
-} from "../core/common.ts";
+} from "../core/common/common.ts";
 import { Perf_Mark, Perf_Measure } from "../platform/perf_marks.ts";
 import {
   Host_Init,
@@ -40,12 +40,12 @@ import {
   COM_ENGINE_PAK_URL,
   COM_FindFile,
   COM_SetLooseFileBasePaths,
-} from "../core/pak.ts";
+} from "../core/pak/pak.ts";
 import { Pak_DropPrefetched } from "../platform/pak_prefetch.ts";
 import { SCR_ModalMessage, SCR_SetA11yHook } from "../core/client/gl_screen.ts";
 import { CL_SetPrintHook } from "../core/client/cl_parse.ts";
-import { key_state } from "../core/key_state.ts";
-import { key_menu } from "../core/keys.ts";
+import { key_state } from "../core/keys/key_state.ts";
+import { key_menu } from "../core/keys/keys.ts";
 import { SIGNONS } from "../core/client_host.ts";
 import {
   STAT_HEALTH,

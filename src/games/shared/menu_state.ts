@@ -13,7 +13,7 @@
 // none behind an accessor. The key handlers change m_state mid-event, so code
 // reads it afresh.
 
-import { key_state, type keydest_t } from "../../core/key_state.ts";
+import { key_state, type keydest_t } from "../../core/keys/key_state.ts";
 
 // MENU STATES
 

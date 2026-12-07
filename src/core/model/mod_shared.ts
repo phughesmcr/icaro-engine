@@ -19,7 +19,7 @@ import type {
 } from "./mod_types.ts";
 import type { GpuTexture } from "../render_port.ts";
 import { Sys_Error } from "../../platform/sys.ts";
-import { COM_HostError, Con_Printf } from "../common.ts";
+import { COM_HostError, Con_Printf } from "../common/common.ts";
 import { model_state } from "./model_state.ts";
 import {
   MAX_MOD_KNOWN,

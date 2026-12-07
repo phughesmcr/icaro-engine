@@ -17,8 +17,8 @@ import type {
   cvar_t,
   CvarSource,
   TrustFlags,
-} from "./console/cvar.ts";
-import type { GameContent } from "./game_module.ts";
+} from "../console/cvar.ts";
+import type { GameContent } from "../game_module.ts";
 
 export type { cvar_completion_t, cvar_t, CvarSource, GameContent, TrustFlags };
 

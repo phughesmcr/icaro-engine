@@ -2,7 +2,7 @@
 // GL misc rendering functions
 
 import * as THREE from "three";
-import { Con_Printf } from "../core/common.ts";
+import { Con_Printf } from "../core/common/common.ts";
 import { Cmd_AddCommand } from "../core/console/cmd.ts";
 import { Sys_FloatTime } from "../platform/sys.ts";
 import { r_refdef } from "../core/render.ts";

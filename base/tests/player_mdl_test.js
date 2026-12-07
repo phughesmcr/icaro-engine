@@ -11,7 +11,7 @@ await import("../../src/render/gl_rsurf.ts");
 const types_mod = await import("../../src/core/model/mod_types.ts");
 
 const model_mod = await import("../../src/core/model/model.ts");
-const { COM_AddPack } = await import("../../src/core/pak.ts");
+const { COM_AddPack } = await import("../../src/core/pak/pak.ts");
 const { TR_BindClient } = await import("../../tests/support/render_bind.js");
 TR_BindClient();
 const { Mdl_Parse, Mdl_SignedVolume } = await import(

@@ -12,7 +12,7 @@ import {
   MSG_ReadAngle16,
   MSG_WriteAngle16,
   SZ_Clear,
-} from "../src/core/common.ts";
+} from "../src/core/common/common.ts";
 import { AngleVectors, DotProduct } from "../src/core/mathlib.ts";
 import { edict_t } from "../src/core/progs/progs.ts";
 import { SV_RecursiveHullCheck, trace_t } from "../src/core/server/world.ts";
@@ -40,7 +40,7 @@ import {
 } from "../src/core/client/cl_pred.ts";
 import { CL_QuantizeAngle } from "../src/core/client/cl_input.ts";
 import { host_state, host_timing } from "../src/core/host_state.ts";
-import { msg_state } from "../src/core/msg_state.ts";
+import { msg_state } from "../src/core/common/msg_state.ts";
 
 // Synthetic map, in world units:
 //   - floor top at z = 0 for x < 64, lower floor at z = -200 beyond (a ledge)

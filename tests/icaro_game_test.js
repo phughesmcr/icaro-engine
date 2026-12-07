@@ -35,9 +35,9 @@ import {
   Key_Event,
   key_game,
   key_menu,
-} from "../src/core/keys.ts";
+} from "../src/core/keys/keys.ts";
 import { Host_WriteConfiguration } from "../src/core/host.ts";
-import { key_state } from "../src/core/key_state.ts";
+import { key_state } from "../src/core/keys/key_state.ts";
 import { OP_ADD_F, OP_DONE } from "../src/core/progs/pr_comp.ts";
 import { cl_qcvm } from "../src/core/progs/progs_state.ts";
 import { PROGHEADER_CRC } from "../src/core/server/progdefs.ts";

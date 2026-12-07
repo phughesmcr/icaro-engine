@@ -12,8 +12,8 @@ import { host_state } from "../src/core/host_state.ts";
 import { qcvm } from "../src/core/progs/progs_state.ts";
 
 await import("../src/render/gl_rsurf.ts");
-const common = await import("../src/core/common.ts");
-await import("../src/core/pak.ts");
+const common = await import("../src/core/common/common.ts");
+await import("../src/core/pak/pak.ts");
 const cmd = await import("../src/core/console/cmd.ts");
 const cvar = await import("../src/core/console/cvar.ts");
 const zone = await import("../src/core/zone.ts");

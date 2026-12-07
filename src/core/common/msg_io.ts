@@ -1,7 +1,7 @@
 /**
  * Instantiable wire-format message containers (`MsgReader`, `MsgWriter`) and
  * zero-allocation `MSG_Write*` primitives backing the C-named `MSG_*` facade
- * (`src/core/msg.ts`).
+ * (`src/core/common/msg.ts`).
  *
  * Origin: WinQuake/common.c; QuakeSpasm Quake/common.c; Ironwail Quake/common.c
  *
@@ -23,7 +23,7 @@ import {
   MSG_COORD_INT32_8,
   type msg_coordmode_t,
   type msg_state_t,
-} from "../msg_state.ts";
+} from "./msg_state.ts";
 
 export type { msg_anglemode_t, msg_coordmode_t, msg_state_t, SizeBufLike };
 

@@ -36,7 +36,7 @@ export async function TD_WithBasePak(fn) {
 
 /** Mounts the base pak (TD_BasePakBytes) and returns the mounted pack. */
 export async function TD_MountBase() {
-  const pak = await import("../../src/core/pak.ts");
+  const pak = await import("../../src/core/pak/pak.ts");
   const pack = await pak.COM_OpenBlobPak(
     new Blob([TD_BasePakBytes()]),
     "pak0.pak",
@@ -53,7 +53,7 @@ export async function TD_MountBase() {
  * number of paks mounted; throws when there is none.
  */
 export async function TD_Mount() {
-  const pak = await import("../../src/core/pak.ts");
+  const pak = await import("../../src/core/pak/pak.ts");
   if (GD_PAK_SEQUENCE === true) {
     const count = await pak.COM_AddPakSequence(GD_PAK_PATH);
     if (count === 0) {

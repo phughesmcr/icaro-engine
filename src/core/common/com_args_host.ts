@@ -1,6 +1,6 @@
 /**
  * Instantiable command-line argument container (`CommandArgs`) backing the
- * C-named `COM_*` argument facade (`src/core/com_args.ts`).
+ * C-named `COM_*` argument facade (`src/core/common/com_args.ts`).
  *
  * Origin: WinQuake/common.c
  *
@@ -8,10 +8,7 @@
  */
 
 import { COM_GameDirIsValid } from "../../platform/sys.ts";
-import {
-  type com_args_state_t,
-  createComArgsState,
-} from "../com_args_state.ts";
+import { type com_args_state_t, createComArgsState } from "./com_args_state.ts";
 import type { GameContent, MissionPack } from "../game_module.ts";
 
 export type { com_args_state_t, GameContent, MissionPack };

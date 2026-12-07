@@ -4,7 +4,7 @@
 
 import { assertEqual } from "./support/assert.js";
 await import("../src/render/gl_rsurf.ts");
-const common = await import("../src/core/common.ts");
+const common = await import("../src/core/common/common.ts");
 const cmd = await import("../src/core/console/cmd.ts");
 const cvar = await import("../src/core/console/cvar.ts");
 const zone = await import("../src/core/zone.ts");

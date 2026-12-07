@@ -2,7 +2,7 @@
 // instead of importing them, and gives each to the engine code that uses it.
 
 import { assertEqual } from "./support/assert.js";
-const common = await import("../src/core/common.ts");
+const common = await import("../src/core/common/common.ts");
 const cmd = await import("../src/core/console/cmd.ts");
 const { cmd_state } = await import("../src/core/console/cmd_state.ts");
 const zone = await import("../src/core/zone.ts");

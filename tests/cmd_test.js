@@ -3,8 +3,8 @@ import { assertEqual } from "./support/assert.js";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
-const common = await import("../src/core/common.ts");
-await import("../src/core/pak.ts");
+const common = await import("../src/core/common/common.ts");
+await import("../src/core/pak/pak.ts");
 const cmd = await import("../src/core/console/cmd.ts");
 const zone = await import("../src/core/zone.ts");
 const host_cmd = await import("../src/core/host_cmd.ts");
@@ -31,9 +31,9 @@ const { con_state } = await import("../src/core/console/con_state.ts");
 const { ConsoleSystem, defaultConsole } = await import(
   "../src/core/console/console_system.ts"
 );
-const { key_lines } = await import("../src/core/key_tables.ts");
-const { key_state } = await import("../src/core/key_state.ts");
-const sz = await import("../src/core/sz.ts");
+const { key_lines } = await import("../src/core/keys/key_tables.ts");
+const { key_state } = await import("../src/core/keys/key_state.ts");
+const sz = await import("../src/core/common/sz.ts");
 const { SERVER_OK } = await import("../src/platform/trust.ts");
 
 const printed = [];

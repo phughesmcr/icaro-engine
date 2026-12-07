@@ -2,7 +2,7 @@
 // sound caching and WAV loading
 
 import { Con_Printf } from "../console/console.ts";
-import { COM_LoadFile } from "../pak.ts";
+import { COM_LoadFile } from "../pak/pak.ts";
 import { Sys_Error } from "../../platform/sys.ts";
 import { loadas8bit, type sfx_t, sfxcache_t, wavinfo_t } from "./sound.ts";
 import { sound_state } from "./sound_state.ts";

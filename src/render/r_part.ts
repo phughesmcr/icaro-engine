@@ -24,11 +24,11 @@ import {
   COM_StripExtension,
   Con_Printf,
   Q_atoi,
-} from "../core/common.ts";
-import { COM_EnsureFile, COM_LoadFileAsString } from "../core/pak.ts";
+} from "../core/common/common.ts";
+import { COM_EnsureFile, COM_LoadFileAsString } from "../core/pak/pak.ts";
 import { r_bound } from "../core/r_bind.ts";
 import { MAX_PARTICLES, r_state } from "./r_state.ts";
-import { com_args_state } from "../core/com_args_state.ts";
+import { com_args_state } from "../core/common/com_args_state.ts";
 
 // MAX_PARTICLES (16384, Ironwail's limit, not id's 2048) is defined in
 // r_state.ts, which sizes r_state.r_numparticles from it.

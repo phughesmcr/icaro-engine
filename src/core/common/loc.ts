@@ -8,16 +8,16 @@
  * @module
  */
 
-import { Sys_GetPreferredLanguages } from "../platform/sys.ts";
-import { Con_DPrintf, Con_Printf } from "./common/con_print.ts";
+import { Sys_GetPreferredLanguages } from "../../platform/sys.ts";
+import { Con_DPrintf, Con_Printf } from "./con_print.ts";
 import {
   LocalizationStore,
   type LocalizationStoreOptions,
   type LocFileLoader,
   UTF8_ToQuake,
-} from "./common/loc_store.ts";
-import { Cvar_RegisterVariable } from "./console/cvar.ts";
-import { COM_LoadFile } from "./pak.ts";
+} from "./loc_store.ts";
+import { Cvar_RegisterVariable } from "../console/cvar.ts";
+import { COM_LoadFile } from "../pak/pak.ts";
 
 export {
   LocalizationStore,

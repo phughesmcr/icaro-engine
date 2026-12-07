@@ -12,7 +12,7 @@
 // written per client only changes when the wire output does. Not part of the
 // engine or the test suite. Prints median milliseconds per stage.
 
-import { COM_EnsureFile } from "../../src/core/pak.ts";
+import { COM_EnsureFile } from "../../src/core/pak/pak.ts";
 import { Cmd_Init } from "../../src/core/console/cmd.ts";
 import { Host_InitCommands } from "../../src/core/host_cmd.ts";
 import { quakeGame } from "../../src/games/quake/game.ts";
@@ -56,7 +56,7 @@ import {
 import { GD_BENCH_MAPS } from "../../gamedata/game_data.ts";
 import { host_state, host_timing } from "../../src/core/host_state.ts";
 import { qcvm } from "../../src/core/progs/progs_state.ts";
-import { msg_state } from "../../src/core/msg_state.ts";
+import { msg_state } from "../../src/core/common/msg_state.ts";
 import { arg, median, mulberry32 } from "./args.js";
 import { bench_mount } from "./mount.js";
 
@@ -260,7 +260,7 @@ async function initClient() {
     parse: await import("../../src/core/client/cl_parse.ts"),
     client: await import("../../src/core/client/client.ts"),
     pred: await import("../../src/core/client/cl_pred.ts"),
-    common: await import("../../src/core/common.ts"),
+    common: await import("../../src/core/common/common.ts"),
     protocol: await import("../../src/games/shared/protocol.ts"),
   };
   const msg = new C.common.sizebuf_t();

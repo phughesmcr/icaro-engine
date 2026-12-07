@@ -10,7 +10,7 @@ import {
   Cmd_ExecuteString,
   src_client,
 } from "../console/cmd.ts";
-import { key_game } from "../keys.ts";
+import { key_game } from "../keys/keys.ts";
 import { NET_GetMessage } from "../net/net_main.ts";
 import { server_context } from "../server_context.ts";
 import { V_CalcRoll as _V_CalcRoll } from "../v_roll.ts";
@@ -31,7 +31,7 @@ import {
   MSG_ReadFloat,
   MSG_ReadShort,
   MSG_ReadString,
-} from "../common.ts";
+} from "../common/common.ts";
 import {
   AngleVectors,
   DotProduct,
@@ -56,8 +56,8 @@ import {
   svs,
 } from "./sv_phys.ts";
 import { host_state, host_timing } from "../host_state.ts";
-import { key_state } from "../key_state.ts";
-import { msg_state } from "../msg_state.ts";
+import { key_state } from "../keys/key_state.ts";
+import { msg_state } from "../common/msg_state.ts";
 import { OFS_PARM0 } from "../progs/pr_comp.ts";
 import { CLIENT_COMMAND_SIZE, pr_extfuncs } from "../progs/pr_edict.ts";
 import { PR_ExecuteProgram } from "../progs/pr_exec.ts";
@@ -121,7 +121,7 @@ let cmd: client_t["cmd"] = { forwardmove: 0, sidemove: 0, upmove: 0 };
 
 // key_game is keys.ts's and src_client cmd.ts's; re-exported here
 
-export { key_game } from "../keys.ts";
+export { key_game } from "../keys/keys.ts";
 export { src_client } from "../console/cmd.ts";
 
 // The roll a client's view gets (v_roll.ts), a call target tests stub

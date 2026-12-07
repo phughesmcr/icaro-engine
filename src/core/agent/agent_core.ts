@@ -14,7 +14,7 @@ import {
   K_RIGHTARROW,
   K_TAB,
   K_UPARROW,
-} from "../keys.ts";
+} from "../keys/keys.ts";
 import { type edict_t, PR_GetString } from "../progs/progs.ts";
 import { qcvm } from "../progs/progs_state.ts";
 import type { model_t } from "../model/mod_types.ts";

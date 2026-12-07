@@ -73,7 +73,7 @@ export function Base_Progs(sources) {
 /**
  * The file that names the game module the base plays with, Icaro's own
  * (src/games/icaro/), and says the base is not id's data (GAME_MODULE_FILE in
- * src/core/pak.ts, which base/tests/build_test.js checks against this). A game
+ * src/core/pak/pak.ts, which base/tests/build_test.js checks against this). A game
  * directory on the base gets the same module unless its own pak has the file.
  */
 export const BASE_MODULE_FILE = "icaro-module.txt";

@@ -1,7 +1,7 @@
 // .lit coloured lighting, on surfaces and water.
 import { assertEqual } from "./support/assert.js";
 import { r_state } from "../src/render/r_state.ts";
-import { com_args_state } from "../src/core/com_args_state.ts";
+import { com_args_state } from "../src/core/common/com_args_state.ts";
 import * as THREE from "three";
 
 const gl_rsurf = await import("../src/render/gl_rsurf.ts");
@@ -21,7 +21,7 @@ const {
   COM_SetLazyPakSize,
   COM_LAZY_PAK_SIZE,
   COM_SetLooseFileBasePaths,
-} = await import("../src/core/pak.ts");
+} = await import("../src/core/pak/pak.ts");
 const { writeMap, smallMap } = await import(
   "../tools/formats/synthetic_bsp.js"
 );

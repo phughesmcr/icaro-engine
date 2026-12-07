@@ -18,7 +18,7 @@ const { r_waterwarp } = await import("../src/render/glquake.ts");
 const { Cvar_FindVar } = await import("../src/core/console/cvar.ts");
 const types_mod = await import("../src/core/model/mod_types.ts");
 const model_mod = await import("../src/core/model/model.ts");
-const { COM_AddPack } = await import("../src/core/pak.ts");
+const { COM_AddPack } = await import("../src/core/pak/pak.ts");
 
 function floatBits(f) {
   const v = new DataView(new ArrayBuffer(4));

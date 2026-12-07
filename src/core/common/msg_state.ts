@@ -11,7 +11,7 @@
  * @module
  */
 
-import { net_message, type SizeBufLike } from "../platform/net_framing.ts";
+import { net_message, type SizeBufLike } from "../../platform/net_framing.ts";
 
 export type { SizeBufLike };
 

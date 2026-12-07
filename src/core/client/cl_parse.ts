@@ -52,9 +52,9 @@ import {
   MSG_ReadString,
   MSG_WriteByte,
   SZ_Clear,
-} from "../common.ts";
+} from "../common/common.ts";
 import { Sys_FloatTime } from "../../platform/sys.ts";
-import { COM_EnsureFile, COM_FindFile } from "../pak.ts";
+import { COM_EnsureFile, COM_FindFile } from "../pak/pak.ts";
 import { URLCfg_MapPathIsSafe } from "../../platform/sys.ts";
 import { Cbuf_AddServerText, Cbuf_AddText } from "../console/cmd.ts";
 import { Cmd_ExecuteString } from "../console/cmd.ts";
@@ -305,8 +305,8 @@ import {
   SCR_CenterPrint,
 } from "./gl_screen.ts";
 import { host_state, host_timing } from "../host_state.ts";
-import { com_args_state } from "../com_args_state.ts";
-import { msg_state } from "../msg_state.ts";
+import { com_args_state } from "../common/com_args_state.ts";
+import { msg_state } from "../common/msg_state.ts";
 import { Perf_Mark, Perf_Measure } from "../../platform/perf_marks.ts";
 
 export const svc_strings = [

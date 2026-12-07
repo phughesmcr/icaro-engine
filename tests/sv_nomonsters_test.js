@@ -2,7 +2,7 @@
 // spawns, and ED_LoadFromFile then frees every monster_* entity as inhibited.
 
 import { assertEqual } from "./support/assert.js";
-import * as common from "../src/core/common.ts";
+import * as common from "../src/core/common/common.ts";
 import { ev_string, OFS_RETURN, OP_DONE } from "../src/core/progs/pr_comp.ts";
 import {
   ED_LoadFromFile,

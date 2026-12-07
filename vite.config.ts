@@ -303,7 +303,7 @@ function icaroArtPlugin(): Plugin {
 /**
  * Serves the browser's /static/<game>/... URLs from the game data folder
  * outside the repository (gamedata/data_dir.ts: $ICARO_DATA, else ~/.quake) in
- * the dev and preview servers, so the page, src/core/pak.ts and sw.js keep
+ * the dev and preview servers, so the page, src/core/pak/pak.ts and sw.js keep
  * their URLs. DataDir_Candidates maps them (id1's paks and loose files to
  * <data>/id1/, game directories and ?base= folders to <data>/<name>/). Only
  * game file extensions (and .zip) are served, GET and HEAD only, with HTTP

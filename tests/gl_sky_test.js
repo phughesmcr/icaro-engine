@@ -14,8 +14,8 @@ import {
   COM_AddPack,
   COM_GetLooseFileBasePaths,
   COM_SetLooseFileBasePaths,
-} from "../src/core/pak.ts";
-import { Con_SetPrintFunctions } from "../src/core/common.ts";
+} from "../src/core/pak/pak.ts";
+import { Con_SetPrintFunctions } from "../src/core/common/common.ts";
 import { Cmd_TokenizeString } from "../src/core/console/cmd.ts";
 import { r_state } from "../src/render/r_state.ts";
 

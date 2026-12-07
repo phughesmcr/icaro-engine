@@ -17,8 +17,8 @@ import {
   Cmd_Exists,
 } from "../console/cmd.ts";
 import { Con_DPrintf, Con_Printf } from "../console/console.ts";
-import { COM_CheckParm, Q_atof } from "../common.ts";
-import { COM_GetLooseFileBasePaths } from "../pak.ts";
+import { COM_CheckParm, Q_atof } from "../common/common.ts";
+import { COM_GetLooseFileBasePaths } from "../pak/pak.ts";
 import { UMX_FindMusic } from "./snd_umx.ts";
 import {
   AUDIO_RegisterPort,

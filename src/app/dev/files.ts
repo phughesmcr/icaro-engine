@@ -33,7 +33,7 @@ import {
   COM_ModDirs,
   COM_Mounts,
   type pack_t,
-} from "../../core/pak.ts";
+} from "../../core/pak/pak.ts";
 
 export interface dev_pack_t {
   /** the pak's URL or path, or its file name when it was added without one */

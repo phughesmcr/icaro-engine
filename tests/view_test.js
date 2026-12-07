@@ -4,7 +4,7 @@
 import { assertEqual, assertNear } from "./support/assert.js";
 import { sbar_state } from "../src/games/quake/sbar_state.ts";
 import { TC_BindClient, TC_Set } from "./support/client_bind.js";
-import { msg_state } from "../src/core/msg_state.ts";
+import { msg_state } from "../src/core/common/msg_state.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
@@ -36,7 +36,7 @@ const { Cvar_SetValue, Cvar_RegisterVariable } = await import(
 );
 const { CL_ParseClientdata } = await import("../src/core/client/cl_parse.ts");
 const net = await import("../src/core/net/net.ts");
-const common = await import("../src/core/common.ts");
+const common = await import("../src/core/common/common.ts");
 const { SU_PUNCH1 } = await import("../src/games/shared/protocol.ts");
 
 const { cl, cls } = client;

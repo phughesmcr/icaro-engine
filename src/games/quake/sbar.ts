@@ -14,7 +14,7 @@ import {
   Draw_SetClipRect,
   Draw_SetExternals,
 } from "../../core/client/gl_draw.ts";
-import { COM_SkipPath, COM_StripExtension } from "../../core/common.ts";
+import { COM_SkipPath, COM_StripExtension } from "../../core/common/common.ts";
 import { scr_viewsize } from "../../core/client/scr_state.ts";
 import { vid, VID_GetPixelRatio } from "../../platform/vid_state.ts";
 import { INPUT_RegisterPort } from "../../platform/input_port.ts";
@@ -47,8 +47,8 @@ import {
   CL_DrawCSQCIntermission,
   CL_HasCSQCHud,
 } from "../../core/client/cl_csqc.ts";
-import { key_menu } from "../../core/keys.ts";
-import { key_state } from "../../core/key_state.ts";
+import { key_menu } from "../../core/keys/keys.ts";
+import { key_state } from "../../core/keys/key_state.ts";
 import { quake_args_state } from "./content.ts";
 import { qc_services } from "../shared/qc_services.ts";
 import type { ClientPic } from "../../core/game_module.ts";

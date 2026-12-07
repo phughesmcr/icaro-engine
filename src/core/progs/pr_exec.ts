@@ -1,7 +1,7 @@
 // Origin: WinQuake/pr_exec.c
 // QuakeC bytecode interpreter
 
-import { Con_Printf } from "../common.ts";
+import { Con_Printf } from "../common/common.ts";
 import {
   PR_Edicts,
   PR_GetString,

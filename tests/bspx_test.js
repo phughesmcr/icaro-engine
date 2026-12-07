@@ -9,7 +9,7 @@ await import("../src/render/gl_rsurf.ts");
 
 const model_mod = await import("../src/core/model/model.ts");
 await import("../src/core/client/client.ts");
-const { COM_AddPack } = await import("../src/core/pak.ts");
+const { COM_AddPack } = await import("../src/core/pak/pak.ts");
 const { writeMap, smallMap } = await import(
   "../tools/formats/synthetic_bsp.js"
 );

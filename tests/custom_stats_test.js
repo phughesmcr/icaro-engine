@@ -38,7 +38,7 @@ import {
   MSG_WriteByte,
   MSG_WriteLong,
   MSG_WriteString,
-} from "../src/core/common.ts";
+} from "../src/core/common/common.ts";
 import { Base_Build, Base_Progs } from "../base/gen/build.js";
 import { Base_ReadSources } from "../base/gen/sources.js";
 

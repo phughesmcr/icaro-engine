@@ -16,7 +16,7 @@
 // calls, which do nothing until the server loads. Tests swap a member and
 // restore it in finally.
 
-import { COM_HostError } from "./sz.ts";
+import { COM_HostError } from "./common/sz.ts";
 import type { GameModule } from "./game_module.ts";
 import type { edict_t } from "./progs/progs.ts";
 import type { server_static_t, server_t } from "./server/server.ts";

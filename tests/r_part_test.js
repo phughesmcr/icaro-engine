@@ -1,7 +1,7 @@
 // r_part.ts: particles and their limit.
 import { assertEqual, assertNear } from "./support/assert.js";
 import { r_state } from "../src/render/r_state.ts";
-import { com_args_state } from "../src/core/com_args_state.ts";
+import { com_args_state } from "../src/core/common/com_args_state.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
@@ -21,7 +21,7 @@ const {
 } = await import("../src/render/r_part.ts");
 const { TR_BindClient } = await import("./support/render_bind.js");
 TR_BindClient();
-const common = await import("../src/core/common.ts");
+const common = await import("../src/core/common/common.ts");
 const r_part = await import("../src/render/r_part.ts");
 
 Deno.test("particle physics stays frozen at zero client-time delta", () => {

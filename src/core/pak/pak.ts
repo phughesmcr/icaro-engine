@@ -11,17 +11,21 @@
 import {
   AUDIO_RegisterPort,
   type PakFileRead,
-} from "../platform/audio_port.ts";
+} from "../../platform/audio_port.ts";
 import {
   PAK_BASE_URL,
   PAK_ENGINE_URL,
   Pak_ReadBody,
   Pak_TakePrefetched,
-} from "../platform/pak_prefetch.ts";
-import { COM_GameDirIsValid, Sys_Error, Sys_Printf } from "../platform/sys.ts";
-import { STORAGE_RegisterPort } from "../platform/userdata_port.ts";
-import { com_args_state } from "./com_args_state.ts";
-import { Con_Printf } from "./common/con_print.ts";
+} from "../../platform/pak_prefetch.ts";
+import {
+  COM_GameDirIsValid,
+  Sys_Error,
+  Sys_Printf,
+} from "../../platform/sys.ts";
+import { STORAGE_RegisterPort } from "../../platform/userdata_port.ts";
+import { com_args_state } from "../common/com_args_state.ts";
+import { Con_Printf } from "../common/con_print.ts";
 import {
   BASE_PATH_ID,
   COM_EntFileCRCName,
@@ -47,7 +51,7 @@ import {
   type PakValidationCode,
   pakValidationMessage,
   validatePack,
-} from "./pak/pak_format.ts";
+} from "./pak_format.ts";
 import {
   COM_LAZY_PAK_SIZE,
   createBlobReader,
@@ -59,7 +63,7 @@ import {
   openLazyPack,
   type OpenLazyPackOptions,
   type PakFetchFn,
-} from "./pak/pak_readers.ts";
+} from "./pak_readers.ts";
 import {
   PakFileSystem,
   type PakFileSystemOptions,
@@ -67,7 +71,7 @@ import {
   type PakMountInfo,
   type PakMountsSnapshot,
   type PakPrintFn,
-} from "./pak/pak_fs.ts";
+} from "./pak_fs.ts";
 
 export {
   BASE_PATH_ID,

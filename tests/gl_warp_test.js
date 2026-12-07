@@ -4,7 +4,7 @@ import { assertEqual } from "./support/assert.js";
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
 const gl_warp = await import("../src/render/gl_warp.ts");
-const { Con_SetPrintFunctions } = await import("../src/core/common.ts");
+const { Con_SetPrintFunctions } = await import("../src/core/common/common.ts");
 const { TR_BindClient } = await import("./support/render_bind.js");
 TR_BindClient();
 

@@ -107,7 +107,7 @@ Origin headers. December 2026.
 | Folder | Quake pieces |
 | --- | --- |
 | `src/core/client/` | cl_*, view, chase, gl_screen, QW pmove and cl_pred. |
-| `src/core/keys.ts`, `src/core/keys/`, `src/core/key_state.ts`, `src/core/key_tables.ts` | `KeySystem`, `KeyBindings`, `KeyEditor`, Key_Event, bindings, and Key_StringToKeynum. |
+| `src/core/keys/` (`keys.ts`, `key_state.ts`, `key_tables.ts`, `key_bindings.ts`, `key_editor.ts`, `key_system.ts`) | `KeySystem`, `KeyBindings`, `KeyEditor`, Key_Event, bindings, and Key_StringToKeynum. |
 | `src/games/quake/` | Status bar, HUD, menu skins. |
 | `src/games/shared/` | Menus and temp entities (cl_tent.c). |
 
@@ -132,7 +132,7 @@ andrei-drexler/ironwail, compared with src/ Origin headers. December 2026.
 | Ported | gl_screen.c | SCR_UpdateScreen, centerprint, loading plaque, and refdef size. | `src/core/client/gl_screen.ts` | GLQuake |  |
 | Split | gl_screen.c (HUD) | Quake HUD layout, split out of gl_screen.c. | `src/games/quake/gl_screen_hud.ts` | GLQuake |  |
 | Ported | sbar.c | Sbar_Draw, face, ammo, inventory, and intermission. | `src/games/quake/sbar.ts` | WinQuake |  |
-| Split | keys.c | Key_Event, bindings, line editor, history, and Key_StringToKeynum (`KeySystem`, `KeyBindings`, `KeyEditor` + thin facade). | `src/core/keys.ts`, `src/core/key_state.ts`, `src/core/key_tables.ts`, `src/core/keys/` (`key_bindings.ts`, `key_editor.ts`, `key_system.ts`) | WinQuake; QuakeSpasm; Ironwail | Also: The console reads these bindings. The file is client input. |
+| Split | keys.c | Key_Event, bindings, line editor, history, and Key_StringToKeynum (`KeySystem`, `KeyBindings`, `KeyEditor` + thin facade). | `src/core/keys/keys.ts`, `key_state.ts`, `key_tables.ts`, `key_bindings.ts`, `key_editor.ts`, `key_system.ts` | WinQuake; QuakeSpasm; Ironwail | Also: The console reads these bindings. The file is client input. |
 | Split | menu.c | M_Draw and the option menus. Shared pages and Quake skins are separate modules. | `src/games/shared/menu_*.ts, src/games/quake/menu.ts` | WinQuake |  |
 | Ported | QW pmove.c | PlayerMove. This is the client prediction move, not the server think. | `src/core/client/pmove.ts` | QuakeWorld |  |
 | Ported | QW cl_pred.c | CL_PredictMove and CL_SetSolidPlayers. | `src/core/client/cl_pred.ts` | QuakeWorld |  |
@@ -409,7 +409,7 @@ andrei-drexler/ironwail, compared with src/ Origin headers. December 2026.
 
 | Status | C file | Symbol | In src/ | Upstream | Note |
 | --- | --- | --- | --- | --- | --- |
-| Ported | Protocols 666 and 999, BSP2, .lit | Fitz and RMQ protocol, BSP2 brushes, and lit lightmaps. | `src/core/protocol_defs.ts, src/core/model/mod_brush.ts, src/core/pak.ts` | QuakeSpasm; Ironwail | Also: BSP2 brushes and .lit lightmaps are the model half. pak.ts is the file search. Counted here because the row leads with the protocols. |
+| Ported | Protocols 666 and 999, BSP2, .lit | Fitz and RMQ protocol, BSP2 brushes, and lit lightmaps. | `src/core/protocol_defs.ts, src/core/model/mod_brush.ts, src/core/pak/pak.ts` | QuakeSpasm; Ironwail | Also: BSP2 brushes and .lit lightmaps are the model half. pak.ts is the file search. Counted here because the row leads with the protocols. |
 | Ported | net_main.c | NET_Init, NET_GetMessage, NET_SendMessage, and the qsocket pool. | `src/core/net/net_main.ts` | WinQuake |  |
 | Ported | net_loop.c | Loopback net driver. | `src/core/net/net_loop.ts` | WinQuake |  |
 | Split | protocol.h | svc_*, clc_*, protocol 15, and signon. Re-exported for any Quake-format game. | `src/core/protocol_defs.ts, src/games/shared/protocol.ts` | WinQuake |  |
@@ -660,10 +660,10 @@ Origin headers. December 2026.
 | `src/platform/sys_determinism.ts` | Sys_FloatTime. |
 | `src/platform/browser/vid.ts` | VID_Init, the window, and the GL context. Three.js owns the context. |
 | `src/platform/browser/in_web.ts` | IN_Init, IN_Move, mouse, and joystick. Pointer lock replaces the OS input layer. |
-| `src/core/common.ts`, `src/core/common/` | COM_Init, COM_Parse / `ComParser`, `SizeBuf` (`SZ_*`), `MsgReader` / `MsgWriter` (`MSG_*`), `CommandArgs` (`com_args.ts`), `sz.ts`, and `msg.ts`. |
-| `src/core/pak/`, `src/core/pak.ts` | Virtual filesystem (`PakFileSystem`, binary `.pak` format/validation, lazy disk/Range/Blob readers) + thin `COM_*` facade. |
+| `src/core/common/` | COM_Init (`common.ts`), COM_Parse / `ComParser` (`parse.ts`, `parse_state.ts`), `SizeBuf` (`sizebuf.ts`, `sz.ts`), `MsgReader` / `MsgWriter` (`msg_io.ts`, `msg.ts`, `msg_state.ts`), `CommandArgs` (`com_args_host.ts`, `com_args.ts`, `com_args_state.ts`). |
+| `src/core/pak/` | Virtual filesystem (`PakFileSystem`, binary `.pak` format/validation, lazy disk/Range/Blob readers) + thin `COM_*` facade (`pak.ts`). |
 | `src/core/mathlib.ts` | AngleVectors, BoxOnPlaneSide, and anglemod. |
-| `src/core/common/loc_store.ts`, `src/core/common/unicode_translit.ts`, `src/core/loc.ts` | Localization strings (`LocalizationStore` + thin `LOC_*` facade, `UTF8_ToQuake`). |
+| `src/core/common/loc_store.ts`, `loc.ts`, `unicode_translit.ts` | Localization strings (`LocalizationStore` + thin `LOC_*` facade, `UTF8_ToQuake`). |
 | `src/core/zone.ts` | Only `Memory_Init` and the no-op `flush` command; the JS heap replaces the C zone, hunk, and cache allocators. |
 | `src/games/quake/default_cfg.ts` | Stock default configuration. |
 
@@ -679,9 +679,9 @@ andrei-drexler/ironwail, compared with src/ Origin headers. December 2026.
 | --- | --- | --- | --- | --- | --- |
 | Replaced | gl_vidnt.c | VID_Init, the window, and the GL context. | `src/platform/browser/vid.ts` | GLQuake | Three.js owns the context (WebGPU, with a WebGL2 fallback). Also: The source map lists this with the renderer. It is the window the renderer draws into. |
 | Replaced | in_win.c, in_sdl.c | IN_Init, IN_Move, mouse, and joystick. | `src/platform/browser/in_web.ts` | WinQuake | Pointer lock and browser mouse events replace the OS input layer. Also: The source map lists this with the client. IN_Move feeds client movement. |
-| Split | common.c | COM_Init, COM_Parse, pak search, SZ_*, and MSG_Read / MSG_Write, split across those modules. | `src/core/common.ts`, `src/core/common/` (`sizebuf.ts`, `msg_io.ts`, `com_args_host.ts`, `parse.ts`, `link.ts`, `path.ts`, `wordwrap.ts`, `con_print.ts`), `src/core/pak/` (`pak_format.ts`, `pak_readers.ts`, `pak_fs.ts`), `com_args.ts`, `pak.ts`, `sz.ts`, `msg.ts` | WinQuake | Also: MSG_Read and MSG_Write also serve net. pak search serves every area. The row stays with common. |
+| Split | common.c | COM_Init, COM_Parse, pak search, SZ_*, and MSG_Read / MSG_Write, split across those modules. | `src/core/common/` (`common.ts`, `sizebuf.ts`, `sz.ts`, `msg_io.ts`, `msg.ts`, `msg_state.ts`, `com_args_host.ts`, `com_args.ts`, `com_args_state.ts`, `parse.ts`, `parse_state.ts`, `link.ts`, `path.ts`, `wordwrap.ts`, `con_print.ts`), `src/core/pak/` (`pak.ts`, `pak_format.ts`, `pak_readers.ts`, `pak_fs.ts`) | WinQuake | Also: MSG_Read and MSG_Write also serve net. pak search serves every area. The row stays with common. |
 | Ported | mathlib.c | AngleVectors, BoxOnPlaneSide, and anglemod. | `src/core/mathlib.ts` | WinQuake |  |
-| Split | common.c (LOC_*) | Localization strings (`LocalizationStore` + thin `LOC_*` facade, `UTF8_ToQuake`). | `src/core/common/loc_store.ts`, `src/core/common/unicode_translit.ts`, `src/core/loc.ts` | Ironwail |  |
+| Split | common.c (LOC_*) | Localization strings (`LocalizationStore` + thin `LOC_*` facade, `UTF8_ToQuake`). | `src/core/common/loc_store.ts`, `loc.ts`, `unicode_translit.ts` | Ironwail |  |
 | Ported | default.cfg | Stock default configuration. | `src/games/quake/default_cfg.ts` | WinQuake |  |
 | Replaced | zone.c | Zone, hunk, and cache allocators (`Z_Malloc`, `Hunk_Alloc`, `Cache_Alloc`). | `src/core/zone.ts` | WinQuake | Replaced by the JS garbage-collected heap; `zone.ts` keeps only `Memory_Init` and the no-op `flush` command for console/config parity. |
 | Replaced | sys_win.c | Sys_Printf and Sys_Error. Sys_FloatTime comes from sys_determinism.ts. | `src/platform/sys.ts, sys_determinism.ts` | WinQuake | The Windows process layer is the browser host. |

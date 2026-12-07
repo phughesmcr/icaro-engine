@@ -695,7 +695,7 @@ Deno.test("client build: the base pak, engine pak and launcher's art are built f
       "base/.DS_Store",
       "base/gen/build.js",
       "base/tests/build_test.js",
-      "src/core/pak.ts",
+      "src/core/pak/pak.ts",
     ],
     read,
   );

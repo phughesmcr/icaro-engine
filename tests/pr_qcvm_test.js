@@ -3,7 +3,7 @@
 // built by synthetic_progs.js.
 
 import { assertEqual, assertThrows } from "./support/assert.js";
-import * as common from "../src/core/common.ts";
+import * as common from "../src/core/common/common.ts";
 import {
   ev_float,
   ev_function,

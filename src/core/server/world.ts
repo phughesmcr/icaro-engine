@@ -13,7 +13,7 @@ import {
   InsertLinkBefore,
   link_t,
   RemoveLink,
-} from "../common.ts";
+} from "../common/common.ts";
 import {
   BoxOnPlaneSide,
   VectorAdd,

@@ -3,9 +3,9 @@
 import { assertEqual, assertThrows } from "./support/assert.js";
 import { FZ_BoundReads } from "./support/fuzz.js";
 import { net_message } from "../src/platform/net_framing.ts";
-import { parse_state } from "../src/core/parse_state.ts";
-import { msg_state } from "../src/core/msg_state.ts";
-import { com_args_state } from "../src/core/com_args_state.ts";
+import { parse_state } from "../src/core/common/parse_state.ts";
+import { msg_state } from "../src/core/common/msg_state.ts";
+import { com_args_state } from "../src/core/common/com_args_state.ts";
 import { scanComToken } from "../src/core/common/parse.ts";
 import {
   CRC_Block,
@@ -16,8 +16,8 @@ import {
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
-const common = await import("../src/core/common.ts");
-await import("../src/core/pak.ts");
+const common = await import("../src/core/common/common.ts");
+await import("../src/core/pak/pak.ts");
 const cmd = await import("../src/core/console/cmd.ts");
 const zone = await import("../src/core/zone.ts");
 const host_cmd = await import("../src/core/host_cmd.ts");

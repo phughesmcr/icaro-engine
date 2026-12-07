@@ -37,7 +37,7 @@ import {
   SURF_DRAWWATER,
   type texture_t,
 } from "../core/model/mod_types.ts";
-import { ComParser } from "../core/common.ts";
+import { ComParser } from "../core/common/common.ts";
 import { r_state } from "./r_state.ts";
 import { r_bound } from "../core/r_bind.ts";
 import type { MeshBasicNodeMaterial } from "three/webgpu";

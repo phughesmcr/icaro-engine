@@ -1,7 +1,7 @@
 // touch.ts: aim assist and the weapon wheel.
 import { assertEqual, assertNear } from "./support/assert.js";
 import { menu_state } from "../src/games/shared/menu_state.ts";
-import { key_state } from "../src/core/key_state.ts";
+import { key_state } from "../src/core/keys/key_state.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
@@ -72,7 +72,7 @@ Deno.test("touch_aimassist writes sv_aim only when it changes", () => {
 
 Deno.test("the Touch Controls page's last row is the Aim Assist slider", async () => {
   const cmd = await import("../src/core/console/cmd.ts");
-  const keys = await import("../src/core/keys.ts");
+  const keys = await import("../src/core/keys/keys.ts");
   const menu = await import("../src/games/quake/menu.ts");
 
   const hadWindow = "window" in globalThis;

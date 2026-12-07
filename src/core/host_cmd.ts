@@ -28,7 +28,7 @@ import {
   MSG_WriteShort,
   MSG_WriteString,
   SZ_Clear,
-} from "./common.ts";
+} from "./common/common.ts";
 import {
   SV_RATE_DEFAULT,
   SV_RATE_MAX,
@@ -43,7 +43,7 @@ import {
   svc_updatename,
   svc_updatestat,
 } from "./protocol_defs.ts";
-import { Q_atof, Q_atoi } from "./common.ts";
+import { Q_atof, Q_atoi } from "./common/common.ts";
 import {
   MAX_LIGHTSTYLES,
   SAVEGAME_COMMENT_LENGTH,
@@ -119,7 +119,7 @@ import {
   MAX_DEMOS,
   SIGNONS,
 } from "./client_host.ts";
-import { key_game, Key_ModalActive, MAXCMDLINE } from "./keys.ts";
+import { key_game, Key_ModalActive, MAXCMDLINE } from "./keys/keys.ts";
 import { hostname } from "./net/net_main.ts";
 import { NET_DiagChoke, NET_DiagLoss } from "./net/net_diag.ts";
 import { SV_LinkEdict } from "./server/world.ts";
@@ -134,15 +134,15 @@ import {
   COM_ListGameDirs,
   COM_ListMaps,
   COM_SearchPathLines,
-} from "./pak.ts";
-import { COM_GameDirArgs, COM_IsMissionPack } from "./com_args.ts";
-import { com_args_state } from "./com_args_state.ts";
+} from "./pak/pak.ts";
+import { COM_GameDirArgs, COM_IsMissionPack } from "./common/com_args.ts";
+import { com_args_state } from "./common/com_args_state.ts";
 import { mod_alias, type model_t } from "./model/mod_types.ts";
 import { Mod_Extradata, Mod_ForName, Mod_Print } from "./model/model.ts";
 import { host_state } from "./host_state.ts";
 import { PR_GlobalStruct, qcvm } from "./progs/progs_state.ts";
 import { cmd_state } from "./console/cmd_state.ts";
-import { key_state } from "./key_state.ts";
+import { key_state } from "./keys/key_state.ts";
 import { game_client_state } from "./game_client.ts";
 import type { GameModule } from "./game_module.ts";
 

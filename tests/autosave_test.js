@@ -6,7 +6,7 @@
 // Host_AutoLoad, sv_autoload): when it saves and what death loads.
 
 import { assert } from "./support/assert.js";
-import { Con_SetPrintFunctions } from "../src/core/common.ts";
+import { Con_SetPrintFunctions } from "../src/core/common/common.ts";
 import { Con_DPrintf, Con_Printf } from "../src/core/console/console.ts";
 import {
   headless_frame,
@@ -35,7 +35,7 @@ import {
 import { Host_CheckAutosave } from "../src/core/host.ts";
 import { host_timing } from "../src/core/host_state.ts";
 import { qcvm } from "../src/core/progs/progs_state.ts";
-import { Key_Event, Key_ModalActive } from "../src/core/keys.ts";
+import { Key_Event, Key_ModalActive } from "../src/core/keys/keys.ts";
 import {
   Autosave_EncodeMeta,
   AUTOSAVE_MAX_AGE_MS,

@@ -156,7 +156,7 @@ globalThis.document = { createElement: () => stubCanvas() };
 // as Host_Init loads them (gamedata/game_data.ts names the data)
 const { GD_PAK_PATH } = await import("../../gamedata/game_data.ts");
 const { COM_AddPakSequence, COM_LoadFile } = await import(
-  "../../src/core/pak.ts"
+  "../../src/core/pak/pak.ts"
 );
 const { W_LoadWadFile } = await import("../../src/core/client/wad.ts");
 const { VID_SetPalette } = await import("../../src/platform/vid_state.ts");

@@ -11,7 +11,7 @@ import { sbar_state } from "../src/games/quake/sbar_state.ts";
 const sbar = await import("../src/games/quake/sbar.ts");
 const sbar_common = await import("../src/games/quake/sbar_common.ts");
 const sbar2 = await import("../src/games/quake/sbar2.ts");
-const common = await import("../src/core/common.ts");
+const common = await import("../src/core/common/common.ts");
 const cmd = await import("../src/core/console/cmd.ts");
 const consolejs = await import("../src/core/console/console.ts");
 const { Cvar_FindVar, Cvar_Set } = await import("../src/core/console/cvar.ts");

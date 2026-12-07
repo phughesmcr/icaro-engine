@@ -1,10 +1,10 @@
 // cl_demo.ts: demo playback, map fetches and pausing.
 import { assertEqual, assertNear, assertThrows } from "./support/assert.js";
-import { msg_state } from "../src/core/msg_state.ts";
+import { msg_state } from "../src/core/common/msg_state.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
-const common = await import("../src/core/common.ts");
+const common = await import("../src/core/common/common.ts");
 const cmd = await import("../src/core/console/cmd.ts");
 const demo = await import("../src/core/client/cl_demo.ts");
 const net = await import("../src/core/net/net.ts");
@@ -35,7 +35,7 @@ const {
   COM_LAZY_PAK_SIZE,
   COM_SetLazyPakSize,
   COM_SetLooseFileBasePath,
-} = await import("../src/core/pak.ts");
+} = await import("../src/core/pak/pak.ts");
 const zone = await import("../src/core/zone.ts");
 const host_cmd = await import("../src/core/host_cmd.ts");
 const { quakeGame } = await import("../src/games/quake/game.ts");
@@ -54,7 +54,7 @@ zone.Memory_Init();
 cmd.Cbuf_Init();
 cmd.Cmd_Init();
 host_cmd.Host_InitCommands(quakeGame);
-await import("../src/core/pak.ts");
+await import("../src/core/pak/pak.ts");
 await import("../src/core/server/sv_phys.ts");
 const cl_main = await import("../src/core/client/cl_main.ts");
 TC_BindClientHost({

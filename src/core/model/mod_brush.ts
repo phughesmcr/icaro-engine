@@ -49,8 +49,12 @@ import {
   Con_DPrintf,
   Con_Printf,
   Con_Warning,
-} from "../common.ts";
-import { COM_EntFileCRCName, COM_FindFile, COM_GameDirName } from "../pak.ts";
+} from "../common/common.ts";
+import {
+  COM_EntFileCRCName,
+  COM_FindFile,
+  COM_GameDirName,
+} from "../pak/pak.ts";
 import { cvar_t } from "../console/cvar.ts";
 import { server_context } from "../server_context.ts";
 import { Length, VectorCopy } from "../mathlib.ts";

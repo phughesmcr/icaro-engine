@@ -14,8 +14,8 @@ import {
   COM_AddPack,
   COM_EnsureFile,
   COM_LoadPackFile,
-} from "../../src/core/pak.ts";
-import { COM_InitArgv, LOC_Init } from "../../src/core/common.ts";
+} from "../../src/core/pak/pak.ts";
+import { COM_InitArgv, LOC_Init } from "../../src/core/common/common.ts";
 import { Cbuf_Init, Cmd_Init } from "../../src/core/console/cmd.ts";
 import { Host_InitCommands } from "../../src/core/host_cmd.ts";
 import { campaign, horde, sv_cheats } from "../../src/core/host.ts";

@@ -347,7 +347,7 @@ Deno.test("R_MergeBatchDraws skips the walk when nothing changed", () => {
 // The lightmap array's uploads (R_UploadLightmapRect) on a built world.
 const model_mod = await import("../src/core/model/model.ts");
 const { cl } = await import("../src/core/client/client.ts");
-const { COM_AddPack } = await import("../src/core/pak.ts");
+const { COM_AddPack } = await import("../src/core/pak/pak.ts");
 const { writeMap, smallMap } = await import(
   "../tools/formats/synthetic_bsp.js"
 );

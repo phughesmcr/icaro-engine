@@ -12,7 +12,7 @@ import {
   VID_GetPixelRatio,
   VID_SetOverlayCanvasGetter,
 } from "../../platform/vid_state.ts";
-import { COM_EnsureFile, COM_FindFile } from "../pak.ts";
+import { COM_EnsureFile, COM_FindFile } from "../pak/pak.ts";
 import { Canvas2D_DrawRestorable } from "./canvas2d.ts";
 import {
   DrawTint_Byte,

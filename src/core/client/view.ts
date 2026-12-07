@@ -11,7 +11,7 @@ import {
   STAT_WEAPONFRAME,
   YAW,
 } from "../engine_defs.ts";
-import { MSG_ReadByte, MSG_ReadCoord } from "../common.ts";
+import { MSG_ReadByte, MSG_ReadCoord } from "../common/common.ts";
 import { Cmd_AddCommand, Cmd_Argv } from "../console/cmd.ts";
 import {
   Cvar_RegisterVariable,

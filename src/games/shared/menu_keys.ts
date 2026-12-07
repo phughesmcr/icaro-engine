@@ -18,7 +18,7 @@ import {
   key_menu,
   Key_SetBinding,
   keybindings,
-} from "../../core/keys.ts";
+} from "../../core/keys/keys.ts";
 import { M_UpdateHover } from "./menu_dispatch.ts";
 import {
   M_DrawCharacter,

@@ -2,7 +2,7 @@
 import { assertEqual, assertNear } from "./support/assert.js";
 import { host_timing } from "../src/core/host_state.ts";
 import { cl_state } from "../src/core/client/cl_state.ts";
-import { msg_state } from "../src/core/msg_state.ts";
+import { msg_state } from "../src/core/common/msg_state.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
@@ -424,7 +424,9 @@ const net = await import("../src/core/net/net.ts");
 
 const { net_state } = await import("../src/core/net/net_state.ts");
 
-const { SZ_Alloc, SZ_Clear, SZ_Write } = await import("../src/core/common.ts");
+const { SZ_Alloc, SZ_Clear, SZ_Write } = await import(
+  "../src/core/common/common.ts"
+);
 
 const { svc_nop, svc_time, svc_print, clc_nop } = await import(
   "../src/games/shared/protocol.ts"

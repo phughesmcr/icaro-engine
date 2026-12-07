@@ -3,7 +3,7 @@
 
 import { Sys_Error } from "../../platform/sys.ts";
 import { CONTENTS_EMPTY, CONTENTS_WATER } from "../bspfile.ts";
-import { Con_DPrintf, Con_Printf } from "../common.ts";
+import { Con_DPrintf, Con_Printf } from "../common/common.ts";
 import { cvar_t } from "../console/cvar.ts";
 import { sv_gravity } from "../phys_cvars.ts";
 import {

@@ -29,9 +29,13 @@ import {
   PakFileSystem,
   pakValidationMessage,
   validatePack,
-} from "../src/core/pak.ts";
-import { com_args_state } from "../src/core/com_args_state.ts";
-import { COM_Init, COM_InitArgv, COM_SetContent } from "../src/core/common.ts";
+} from "../src/core/pak/pak.ts";
+import { com_args_state } from "../src/core/common/com_args_state.ts";
+import {
+  COM_Init,
+  COM_InitArgv,
+  COM_SetContent,
+} from "../src/core/common/common.ts";
 import { quakeContent } from "../src/games/quake/content.ts";
 import { CRC_Init, CRC_ProcessByte } from "../src/core/crc.ts";
 import "../src/core/server/sv_phys.ts";

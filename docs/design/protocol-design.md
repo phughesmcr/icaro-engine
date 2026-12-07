@@ -680,7 +680,7 @@ the PR can't play together, and a demo recorded before it may stop playing.
      reader.
    - Replace `MSG_SetCoord32` with a reader's coordinate and angle modes.
    - 15 and 1015 behave as before; the net bench checksum must not change.
-   - Files: `src/core/client/cl_parse.ts`, `src/core/msg.ts`,
+   - Files: `src/core/client/cl_parse.ts`, `src/core/common/msg.ts`,
      `src/core/common/msg_io.ts`; tests in `tests/protocol_icaro_test.js`.
 2. **666 and 999 demo readers.** Client only, no wire break.
    - Add the Fitz `U_*`, `B_*` and `PRFL_*` constants.
@@ -688,7 +688,7 @@ the PR can't play together, and a demo recorded before it may stop playing.
      clientdata variants, the `PRFL_*` coordinate and angle modes, and handlers
      for 37, 40, 41 and 42 to 44.
    - Files: `src/core/protocol_defs.ts`, `src/core/client/cl_parse.ts`,
-     `src/core/msg.ts`, `src/core/common/msg_io.ts`, `src/core/client/gl_fog.ts`
+     `src/core/common/msg.ts`, `src/core/common/msg_io.ts`, `src/core/client/gl_fog.ts`
      (41), `src/render/gl_sky.ts` (37), `src/core/client/view.ts` (40); new
      tests with hand-built 666 and 999 messages. The audit's finding 1 (PR #251)
      is this step.

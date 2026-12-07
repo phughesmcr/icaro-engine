@@ -16,7 +16,7 @@ const { r_wateralpha } = await import("../src/render/glquake.ts");
 const model_mod = await import("../src/core/model/model.ts");
 const bspfile = await import("../src/core/bspfile.ts");
 const { cl } = await import("../src/core/client/client.ts");
-const { COM_AddPack } = await import("../src/core/pak.ts");
+const { COM_AddPack } = await import("../src/core/pak/pak.ts");
 const {
   ENTALPHA_DECODE,
   ENTALPHA_DEFAULT,

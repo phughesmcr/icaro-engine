@@ -10,10 +10,13 @@
  * @module
  */
 
-import { COM_GameDirIsValid, COM_RESERVED_GAMEDIRS } from "../platform/sys.ts";
+import {
+  COM_GameDirIsValid,
+  COM_RESERVED_GAMEDIRS,
+} from "../../platform/sys.ts";
 import { com_args_state } from "./com_args_state.ts";
-import { CommandArgs } from "./common/com_args_host.ts";
-import type { GameContent, MissionPack } from "./game_module.ts";
+import { CommandArgs } from "./com_args_host.ts";
+import type { GameContent, MissionPack } from "../game_module.ts";
 
 export { COM_GameDirIsValid, COM_RESERVED_GAMEDIRS, CommandArgs };
 export type { GameContent, MissionPack };
@@ -23,7 +26,7 @@ export {
   Con_SetPrintFunctions,
   Con_Warning,
   type PrintFn,
-} from "./common/con_print.ts";
+} from "./con_print.ts";
 
 /**
  * Single default `CommandArgs` instance backing the C-named `COM_*` argument

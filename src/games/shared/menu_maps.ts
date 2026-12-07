@@ -11,10 +11,10 @@ import {
   K_MWHEELUP,
   key_game,
   key_menu,
-} from "../../core/keys.ts";
+} from "../../core/keys/keys.ts";
 import { sv } from "../../core/server/server.ts";
 import { Touch_MenuShown } from "../../platform/input_port.ts";
-import { COM_ListGameDirs, COM_ListMaps } from "../../core/pak.ts";
+import { COM_ListGameDirs, COM_ListMaps } from "../../core/pak/pak.ts";
 import {
   Host_ClientMapName,
   Host_GameName,

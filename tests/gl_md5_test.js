@@ -1,5 +1,5 @@
 import { assertEqual, assertNear } from "./support/assert.js";
-import { com_args_state } from "../src/core/com_args_state.ts";
+import { com_args_state } from "../src/core/common/com_args_state.ts";
 // MD5 replacement models (Ironwail r_enhancedmodels): .md5mesh/.md5anim
 // parsing, skinning, the Quake frame to MD5 pose mapping, .lmp skins, and
 // when the .mdl is drawn instead. Every model here is synthetic: commercial
@@ -23,7 +23,7 @@ const { r_avertexnormals } = await import("../src/render/anorm_dots.ts");
 const {
   Con_SetPrintFunctions,
 } = await import(
-  "../src/core/common.ts"
+  "../src/core/common/common.ts"
 );
 const {
   COM_AddPack,
@@ -33,7 +33,7 @@ const {
   COM_SetLazyPakSize,
   COM_LAZY_PAK_SIZE,
   COM_SetLooseFileBasePaths,
-} = await import("../src/core/pak.ts");
+} = await import("../src/core/pak/pak.ts");
 const { TR_AsDedicated, TR_BindClient } = await import(
   "./support/render_bind.js"
 );

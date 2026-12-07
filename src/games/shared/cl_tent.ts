@@ -1,13 +1,13 @@
 // Origin: WinQuake/cl_tent.c
 // client side temporary entities
 
-import { Con_Printf } from "../../core/common.ts";
+import { Con_Printf } from "../../core/common/common.ts";
 import { Host_Error } from "../../core/host.ts";
 import {
   MSG_ReadByte,
   MSG_ReadCoord,
   MSG_ReadShort,
-} from "../../core/common.ts";
+} from "../../core/common/common.ts";
 import {
   TE_BEAM,
   TE_EXPLOSION,

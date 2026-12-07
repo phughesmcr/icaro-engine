@@ -9,7 +9,7 @@
  * @module
  */
 
-import { Con_DPrintf, Con_Printf } from "../com_args.ts";
+import { Con_DPrintf, Con_Printf } from "../common/com_args.ts";
 import { cmd_state, type cmd_state_t, createCmdState } from "./cmd_state.ts";
 import {
   createCvarState,

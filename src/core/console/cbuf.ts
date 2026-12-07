@@ -8,7 +8,7 @@
  * @module
  */
 
-import { Con_Printf } from "../com_args.ts";
+import { Con_Printf } from "../common/com_args.ts";
 
 // Space for commands and script files. id's 8192; QuakeSpasm/Ironwail (Spike)
 // raise it for large configs full of comments.

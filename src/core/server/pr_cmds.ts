@@ -16,7 +16,7 @@ import {
   MSG_WriteShort,
   MSG_WriteString,
   type sizebuf_t,
-} from "../common.ts";
+} from "../common/common.ts";
 import {
   anglemod,
   AngleVectors,

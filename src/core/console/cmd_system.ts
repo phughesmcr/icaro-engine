@@ -11,13 +11,13 @@
  */
 
 import { CLIENT_OK, SERVER_OK, type TrustFlags } from "../../platform/trust.ts";
-import { SZ_Print } from "../sz.ts";
-import { MSG_WriteByte } from "../msg.ts";
-import { Con_DPrintf, Con_Printf } from "../com_args.ts";
-import { COM_LoadFileAsString } from "../pak.ts";
+import { SZ_Print } from "../common/sz.ts";
+import { MSG_WriteByte } from "../common/msg.ts";
+import { Con_DPrintf, Con_Printf } from "../common/com_args.ts";
+import { COM_LoadFileAsString } from "../pak/pak.ts";
 import { ca_connected, client_host_state } from "../client_host.ts";
 import { clc_stringcmd } from "../protocol_defs.ts";
-import { com_args_state } from "../com_args_state.ts";
+import { com_args_state } from "../common/com_args_state.ts";
 import {
   type cmd_function_t,
   type cmd_source_t,

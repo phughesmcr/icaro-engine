@@ -13,7 +13,7 @@ import {
   K_RIGHTARROW,
   K_UPARROW,
   key_menu,
-} from "../../core/keys.ts";
+} from "../../core/keys/keys.ts";
 import {
   M_BuildTranslationTable,
   M_DrawCharacter,

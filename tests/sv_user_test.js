@@ -19,7 +19,7 @@ import {
 } from "../src/core/server/server.ts";
 import { CLIENT_OK } from "../src/platform/trust.ts";
 import { SV_TestState } from "./support/sv_test_state.js";
-import { sizebuf_t, SZ_Clear } from "../src/core/common.ts";
+import { sizebuf_t, SZ_Clear } from "../src/core/common/common.ts";
 import {
   Cmd_AddCommand,
   Cmd_ExecuteString,
@@ -368,7 +368,7 @@ function clientCorpus({ FZ_Bytes }, common, protocol, names) {
 // (NET_GetMessage 2) and anything else here is reliable (1).
 async function reader() {
   const net = await import("../src/core/net/net.ts");
-  const { SZ_Write } = await import("../src/core/common.ts");
+  const { SZ_Write } = await import("../src/core/common/common.ts");
   const { SV_ReadClientMessage } = await import(
     "../src/core/server/sv_user.ts"
   );
@@ -496,13 +496,13 @@ Deno.test("fuzzed client messages never throw, and a bad client is dropped", asy
   await headless_map("start");
 
   const net = await import("../src/core/net/net.ts");
-  const common = await import("../src/core/common.ts");
+  const common = await import("../src/core/common/common.ts");
   const protocol = await import("../src/games/shared/protocol.ts");
   const { Cmd_ClientNames } = await import("../src/core/console/cmd.ts");
   const { sv, svs } = await import("../src/core/server/server.ts");
   const { SV_ConnectClient } = await import("../src/core/server/sv_main.ts");
   const { SV_RunClients } = await import("../src/core/server/sv_user.ts");
-  const { msg_state } = await import("../src/core/msg_state.ts");
+  const { msg_state } = await import("../src/core/common/msg_state.ts");
   const { net_state } = await import("../src/core/net/net_state.ts");
 
   const corpus = clientCorpus(fuzz, common, protocol, Cmd_ClientNames());

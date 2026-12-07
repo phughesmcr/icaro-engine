@@ -1,5 +1,5 @@
 import { assert, assertEqual } from "./support/assert.js";
-import { key_state } from "../src/core/key_state.ts"; // Lobby signaller tests (src/platform/browser/net_rtclobby.ts): this tab hosts a room and joins
+import { key_state } from "../src/core/keys/key_state.ts"; // Lobby signaller tests (src/platform/browser/net_rtclobby.ts): this tab hosts a room and joins
 // it, through the real lobby (lobby/lobby_rtc.ts) behind in-memory
 // WebSockets (tests/support/fake_websocket.js) and the WebRTC driver over in-memory
 // peer connections (tests/support/fake_webrtc.js).
@@ -34,7 +34,7 @@ const { Lobby_DecodeFrame, Lobby_EncodeFrame } = await import(
   "../lobby/lobby_protocol.ts"
 );
 const clr = await import("../src/core/client/cl_reconnect.ts");
-const keys = await import("../src/core/keys.ts");
+const keys = await import("../src/core/keys/keys.ts");
 const { FakeRTCPeerConnection } = await import("./support/fake_webrtc.js");
 const { createFakeWebSocketPair, OPEN } = await import(
   "./support/fake_websocket.js"

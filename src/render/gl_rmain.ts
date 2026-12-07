@@ -5,7 +5,7 @@
 import { URL_SAFE } from "../platform/trust.ts";
 import * as THREE from "three";
 import { Sys_FloatTime } from "../platform/sys.ts";
-import { Con_Printf } from "../core/common.ts";
+import { Con_Printf } from "../core/common/common.ts";
 import {
   getXRRig,
   isXRActive,

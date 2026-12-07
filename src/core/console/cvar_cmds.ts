@@ -9,7 +9,7 @@
  * @module
  */
 
-import { Q_atof } from "../sz.ts";
+import { Q_atof } from "../common/sz.ts";
 import type { cmd_add_command_t } from "./cmd_state.ts";
 import type { cvar_t, CvarSource } from "./cvar_registry.ts";
 

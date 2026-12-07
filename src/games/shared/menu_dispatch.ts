@@ -31,7 +31,7 @@ import {
   key_menu,
   Key_ModalActive,
   Key_SetModalYes,
-} from "../../core/keys.ts";
+} from "../../core/keys/keys.ts";
 import { sv } from "../../core/server/server.ts";
 import { INPUT_RegisterPort } from "../../platform/input_port.ts";
 import { _vid, M_MenuCanvasScale, scr_menuscale } from "./menu_draw.ts";

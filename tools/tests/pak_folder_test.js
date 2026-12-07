@@ -8,8 +8,8 @@ import {
 } from "../../tests/support/assert.js";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { com_args_state } from "../../src/core/com_args_state.ts";
-import { COM_LoadPackFile } from "../../src/core/pak.ts";
+import { com_args_state } from "../../src/core/common/com_args_state.ts";
+import { COM_LoadPackFile } from "../../src/core/pak/pak.ts";
 import {
   PakFolder_Entries,
   PakFolder_IsInside,

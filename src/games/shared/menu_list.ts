@@ -21,7 +21,7 @@ import {
   K_PGUP,
   K_RIGHTARROW,
   K_UPARROW,
-} from "../../core/keys.ts";
+} from "../../core/keys/keys.ts";
 
 const SEARCH_TYPE_TIMEOUT = 1.5;
 const SEARCH_ERASE_TIMEOUT = 1.5;

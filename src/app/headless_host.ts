@@ -69,14 +69,14 @@ import {
   COM_GameDirIsValid,
   COM_InitArgv,
   COM_SetContent,
-} from "../core/common.ts";
+} from "../core/common/common.ts";
 import {
   COM_AddGameDirectory,
   COM_AddPack,
   COM_AddPakSequence,
   COM_FetchPak,
   COM_SetLooseFileBasePaths,
-} from "../core/pak.ts";
+} from "../core/pak/pak.ts";
 import { Host_Frame, Host_Init } from "../core/host.ts";
 import { CL_Host_Register } from "../core/client/cl_host.ts";
 import type { GameChoice } from "../core/game_module.ts";

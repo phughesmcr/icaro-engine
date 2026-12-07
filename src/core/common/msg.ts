@@ -9,8 +9,8 @@
  * @module
  */
 
-import { HOSTHIDDEN_RegisterPort } from "../platform/host_hidden_port.ts";
-import type { SizeBufLike } from "../platform/net_framing.ts";
+import { HOSTHIDDEN_RegisterPort } from "../../platform/host_hidden_port.ts";
+import type { SizeBufLike } from "../../platform/net_framing.ts";
 import {
   MSG_ANGLE_16,
   MSG_ANGLE_8,
@@ -39,7 +39,7 @@ import {
   type MsgReaderOptions,
   MsgWriter,
   type MsgWriterOptions,
-} from "./common/msg_io.ts";
+} from "./msg_io.ts";
 
 export {
   MSG_ANGLE_16,

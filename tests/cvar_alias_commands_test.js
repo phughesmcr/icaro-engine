@@ -5,7 +5,7 @@ import { cmd_state } from "../src/core/console/cmd_state.ts"; // Ironwail's (joh
 
 import { SERVER_OK } from "../src/platform/trust.ts";
 
-const common = await import("../src/core/common.ts");
+const common = await import("../src/core/common/common.ts");
 const cmd = await import("../src/core/console/cmd.ts");
 const cvar = await import("../src/core/console/cvar.ts");
 const consolejs = await import("../src/core/console/console.ts");

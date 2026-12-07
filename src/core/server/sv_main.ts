@@ -19,7 +19,7 @@ import {
   type SizeBufLike,
   SZ_Clear,
   SZ_Write,
-} from "../common.ts";
+} from "../common/common.ts";
 import { Cmd_ExecuteString, src_command } from "../console/cmd.ts";
 import {
   Cvar_RegisterVariable,
@@ -186,7 +186,7 @@ import { net_state } from "../net/net_state.ts";
 import { server_context } from "../server_context.ts";
 import { ca_dedicated, client_host_state } from "../client_host.ts";
 import { SV_ClearDatagramMarks, SV_CopyServerDatagram } from "./sv_send.ts";
-import { COM_LoadFile } from "../pak.ts";
+import { COM_LoadFile } from "../pak/pak.ts";
 import { DotProduct, VectorAdd, VectorCopy } from "../mathlib.ts";
 import { Mod_ForName, Mod_LeafPVS } from "../model/model.ts";
 import {
@@ -229,7 +229,7 @@ import { sv_altnoclip, SV_SetIdealPitch } from "./sv_user.ts";
 import { host_state, host_timing } from "../host_state.ts";
 import { Perf_Mark, Perf_Measure } from "../../platform/perf_marks.ts";
 import { PR_GlobalStruct, qcvm } from "../progs/progs_state.ts";
-import { com_args_state } from "../com_args_state.ts";
+import { com_args_state } from "../common/com_args_state.ts";
 import type { edict_t } from "../progs/progs.ts";
 import type { entity_state_t } from "../engine_defs.ts";
 import { R_SetDebugServerHooks } from "../r_bind.ts";

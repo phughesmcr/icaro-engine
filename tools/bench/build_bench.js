@@ -9,7 +9,7 @@
 // Not part of the engine or the test suite. Needs the gitignored game data
 // for the rerelease, mission packs and -game dirs (see server_bench.js).
 
-import { COM_EnsureFile } from "../../src/core/pak.ts";
+import { COM_EnsureFile } from "../../src/core/pak/pak.ts";
 import { Cmd_Init } from "../../src/core/console/cmd.ts";
 import {
   Mod_ForName,

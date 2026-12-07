@@ -91,7 +91,7 @@ type Engine = {
   agent: typeof import("../src/core/agent/agent.ts");
   sys: typeof import("../src/platform/sys.ts");
   cmd: typeof import("../src/core/console/cmd.ts");
-  pak: typeof import("../src/core/pak.ts");
+  pak: typeof import("../src/core/pak/pak.ts");
   server: typeof import("../src/core/server/server.ts");
 };
 
@@ -149,7 +149,7 @@ export const AGENT_MCP_USAGE = `arguments: [--http [--port <n>]] [-base ${
 export async function agent_mcp_parse_args(
   args: string[],
 ): Promise<AgentMcpContent> {
-  const { COM_GameDirIsValid } = await import("../src/core/common.ts");
+  const { COM_GameDirIsValid } = await import("../src/core/common/common.ts");
   const content: AgentMcpContent = { base: null, argv: [], gamedirs: [] };
 
   for (let i = 0; i < args.length; i++) {
@@ -445,7 +445,7 @@ export function agent_mcp_engine(): Promise<Engine> {
     );
     const e: Engine = {
       agent: await import("../src/core/agent/agent.ts"),
-      pak: await import("../src/core/pak.ts"),
+      pak: await import("../src/core/pak/pak.ts"),
       sys: await import("../src/platform/sys.ts"),
       cmd: await import("../src/core/console/cmd.ts"),
       server: await import("../src/core/server/server.ts"),

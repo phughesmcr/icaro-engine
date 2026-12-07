@@ -171,7 +171,7 @@ export interface LoadPackOptions {
   /** Optional console printf sink for `"Added packfile ..."` messages. */
   conPrintf?: (fmt: string, ...args: unknown[]) => void;
   /**
-   * Optional fatal-error callback (wired to `Sys_Error` by `src/core/pak.ts`).
+   * Optional fatal-error callback (wired to `Sys_Error` by `src/core/pak/pak.ts`).
    * When omitted, throws a `PakError` with the matching `code` and message.
    */
   fatalError?: (message: string, code: PakErrorCode) => never;

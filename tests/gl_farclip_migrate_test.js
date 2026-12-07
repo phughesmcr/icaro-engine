@@ -5,17 +5,17 @@ import { assertEqual } from "./support/assert.js";
 // Bootstrap the client graph in its established safe import order.
 await import("../src/render/gl_rsurf.ts");
 
-const common = await import("../src/core/common.ts");
+const common = await import("../src/core/common/common.ts");
 const cmd = await import("../src/core/console/cmd.ts");
 const cvar = await import("../src/core/console/cvar.ts");
-const keys = await import("../src/core/keys.ts");
+const keys = await import("../src/core/keys/keys.ts");
 const { gl_farclip } = await import("../src/render/gl_rmain.ts");
 const { quakeGame } = await import("../src/games/quake/game.ts");
 const { Host_QueueStartupConfigs, Host_WriteConfiguration } = await import(
   "../src/core/host.ts"
 );
 const { host_state } = await import("../src/core/host_state.ts");
-const { COM_AddGameDirectory } = await import("../src/core/pak.ts");
+const { COM_AddGameDirectory } = await import("../src/core/pak/pak.ts");
 
 common.Con_SetPrintFunctions(() => {}, () => {});
 cmd.Cbuf_Init();

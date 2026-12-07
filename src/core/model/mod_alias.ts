@@ -36,8 +36,12 @@ import {
   readString,
 } from "./mod_shared.ts";
 import { Sys_Error, URLCfg_AssetPathIsSafe } from "../../platform/sys.ts";
-import { COM_StripExtension, Con_DPrintf, Con_Printf } from "../common.ts";
-import { COM_EnsureFile, COM_FileExists, COM_FindFile } from "../pak.ts";
+import {
+  COM_StripExtension,
+  Con_DPrintf,
+  Con_Printf,
+} from "../common/common.ts";
+import { COM_EnsureFile, COM_FileExists, COM_FindFile } from "../pak/pak.ts";
 import { model_state } from "./model_state.ts";
 import { game_client_state } from "../game_client.ts";
 

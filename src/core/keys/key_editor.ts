@@ -29,8 +29,8 @@ import {
   K_UPARROW,
   key_game,
 } from "../../platform/input_port.ts";
-import type { key_state_t } from "../key_state.ts";
-import { CMDLINES, Key_LineString, MAXCMDLINE } from "../key_tables.ts";
+import type { key_state_t } from "./key_state.ts";
+import { CMDLINES, Key_LineString, MAXCMDLINE } from "./key_tables.ts";
 
 /** Storage key used when persisting console command history in browser storage. */
 export const HISTORY_STORAGE_KEY = "quake_history";

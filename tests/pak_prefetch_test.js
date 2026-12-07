@@ -6,14 +6,14 @@
 // launcher prefetches is in tests/intro_test.js.
 
 import { assertJson } from "./support/assert.js";
-import { com_args_state } from "../src/core/com_args_state.ts";
+import { com_args_state } from "../src/core/common/com_args_state.ts";
 import {
   COM_AddEnginePak,
   COM_ENGINE_PAK_URL,
   COM_FetchPak,
   COM_FindFile,
   COM_IsBasePakURL,
-} from "../src/core/pak.ts";
+} from "../src/core/pak/pak.ts";
 import { URLCfg_BaseDirs } from "../src/platform/browser/url_config.ts";
 import {
   PAK_BASE_URL,

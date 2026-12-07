@@ -12,7 +12,7 @@
 // This module imports only types, so the host, cmd.ts and the client can all
 // import it without joining a cycle or changing which modules load.
 
-import type { sizebuf_t } from "./sz.ts";
+import type { sizebuf_t } from "./common/sz.ts";
 import type { qsocket_t } from "./net/net.ts";
 import type { model_t } from "./model/mod_types.ts";
 

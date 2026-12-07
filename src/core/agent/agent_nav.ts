@@ -26,12 +26,12 @@ import {
   src_command,
 } from "../console/cmd.ts";
 import { NET_CanSendMessage } from "../net/net_main.ts";
-import { K_DOWNARROW, K_ENTER, Key_Event } from "../keys.ts";
+import { K_DOWNARROW, K_ENTER, Key_Event } from "../keys/keys.ts";
 import { FL_MONSTER, sv } from "../server/server.ts";
 import { type edict_t, PR_GetString } from "../progs/progs.ts";
 import { MOVE_NORMAL, SV_MoveInto, trace_t } from "../server/world.ts";
 import { CL_ClampPitch } from "../client/cl_input.ts";
-import { COM_EnsureFile } from "../pak.ts";
+import { COM_EnsureFile } from "../pak/pak.ts";
 import {
   Nav_FindPath,
   NAV_LINK_DOOR,

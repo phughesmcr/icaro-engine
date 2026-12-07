@@ -3,7 +3,7 @@
 // synthetic_progs.js.
 
 import { assertEqual } from "./support/assert.js";
-import * as common from "../src/core/common.ts";
+import * as common from "../src/core/common/common.ts";
 import {
   ev_float,
   ev_string,
@@ -45,7 +45,7 @@ import {
 import { cmd_state } from "../src/core/console/cmd_state.ts";
 import { pr_checkextension } from "../src/core/progs/pr_builtins.ts";
 import { host_state } from "../src/core/host_state.ts";
-import { msg_state } from "../src/core/msg_state.ts";
+import { msg_state } from "../src/core/common/msg_state.ts";
 import * as net from "../src/core/net/net.ts";
 import * as net_loop from "../src/core/net/net_loop.ts";
 import { clc_stringcmd } from "../src/core/protocol_defs.ts";

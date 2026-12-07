@@ -1,7 +1,7 @@
 // Origin: WinQuake/net_loop.c; WinQuake/net_loop.h
 // loopback network driver
 
-import { Con_Printf, SZ_Clear, SZ_Write } from "../common.ts";
+import { Con_Printf, SZ_Clear, SZ_Write } from "../common/common.ts";
 import { Sys_Error } from "../../platform/sys.ts";
 import {
   hostcache,

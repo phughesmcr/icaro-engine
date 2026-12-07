@@ -23,7 +23,7 @@ import {
   MSG_WriteByte,
   Q_atoi,
   SZ_Clear,
-} from "./common.ts";
+} from "./common/common.ts";
 import { svc_disconnect } from "./protocol_defs.ts";
 import { MAX_SCOREBOARD } from "./engine_defs.ts";
 import {
@@ -57,8 +57,8 @@ import {
   COM_LoadFile,
   COM_ModDirs,
   COM_PreloadLooseConfigs,
-} from "./pak.ts";
-import { key_game, Key_Init, Key_WriteBindings } from "./keys.ts";
+} from "./pak/pak.ts";
+import { key_game, Key_Init, Key_WriteBindings } from "./keys/keys.ts";
 import {
   Con_DPrintf as RealConDPrintf,
   Con_Init,
@@ -123,9 +123,9 @@ import {
   qcvm,
   sv_qcvm,
 } from "./progs/progs_state.ts";
-import { key_state } from "./key_state.ts";
-import { COM_MissionPacks } from "./com_args.ts";
-import { com_args_state } from "./com_args_state.ts";
+import { key_state } from "./keys/key_state.ts";
+import { COM_MissionPacks } from "./common/com_args.ts";
+import { com_args_state } from "./common/com_args_state.ts";
 
 // A server can always be started, even if the system started out as a client
 // to a remote system.

@@ -19,7 +19,7 @@ export {
   SZ_GetSpace,
   SZ_Print,
   SZ_Write,
-} from "./common/sizebuf.ts";
+} from "./sizebuf.ts";
 
 export {
   ClearLink,
@@ -27,7 +27,7 @@ export {
   InsertLinkBefore,
   link_t,
   RemoveLink,
-} from "./common/link.ts";
+} from "./link.ts";
 
 export {
   COM_Parse,
@@ -37,7 +37,7 @@ export {
   Q_atoi,
   q_isspace,
   Q_SkipSpace,
-} from "./common/parse.ts";
+} from "./parse.ts";
 
 export {
   COM_DefaultExtension,
@@ -45,10 +45,10 @@ export {
   COM_FileExtension,
   COM_SkipPath,
   COM_StripExtension,
-} from "./common/path.ts";
+} from "./path.ts";
 
 export {
   COM_AdvanceLineWrapped,
   COM_WordLength,
   COM_WordWrap,
-} from "./common/wordwrap.ts";
+} from "./wordwrap.ts";

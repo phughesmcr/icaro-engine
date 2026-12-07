@@ -16,8 +16,8 @@ import {
 } from "../../platform/storage_port.ts";
 import { storage_port } from "../../platform/userdata_port.ts";
 import { SERVER_OK, type TrustFlags, URL_SAFE } from "../../platform/trust.ts";
-import { Q_atof } from "../sz.ts";
-import { Con_DPrintf, Con_Printf } from "../com_args.ts";
+import { Q_atof } from "../common/sz.ts";
+import { Con_DPrintf, Con_Printf } from "../common/com_args.ts";
 import type { CommandLine } from "./cmd_args.ts";
 import type { cmd_add_command_t, CmdExecutionContext } from "./cmd_state.ts";
 import { createCvarState, type cvar_state_t } from "./cvar_state.ts";
