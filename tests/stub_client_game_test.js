@@ -25,6 +25,7 @@ import {
 } from "../src/core/client/gl_screen.ts";
 import {
   game_client_state,
+  NO_AGENT_GAME,
   NO_CLIENT_ASSETS,
 } from "../src/core/game_client.ts";
 import { K_ESCAPE, Key_Event, key_game, key_menu } from "../src/core/keys.ts";
@@ -63,7 +64,7 @@ const stubClient = {
   keyRepeats: () => false,
   toggleMenu,
   menuMain: count("menuMain"),
-  menuState: () => ({ cursor: -1, grab: false }),
+  menuState: () => ({ cursor: -1, grab: false, name: "", rows: null }),
   loadPics: () => Promise.resolve(),
   shouldReturnOnError: () => false,
   connectionError: count("connectionError"),
@@ -104,6 +105,7 @@ const stub = {
   clientGame: {
     createClient: () => stubClient,
     assets: NO_CLIENT_ASSETS,
+    agent: NO_AGENT_GAME,
     protocol: {
       id: "stub",
       tempEntities: {

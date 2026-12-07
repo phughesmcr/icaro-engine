@@ -5,6 +5,7 @@
 
 import {
   assert,
+  assertEqual,
   assertRejects,
   assertThrows,
 } from "../../tests/support/assert.js";
@@ -157,10 +158,12 @@ async function texts() {
     });
     const list = await c.request("tools/list", {});
     const start = list.result.tools.find((t) => t.name === "start");
+    const step = list.result.tools.find((t) => t.name === "step");
     return {
       instructions: init.result.instructions,
       map: start.inputSchema.properties.map.description,
       cmd: list.result.tools.find((t) => t.name === "cmd").description,
+      impulse: step.inputSchema.properties.impulse.description,
     };
   } finally {
     await c.close();
@@ -192,6 +195,18 @@ Deno.test("agent_mcp content: the tool texts name the content and its maps", asy
         lq.map.includes(GD_MAPS.level) && lq.cmd.includes(GD_MAPS.next),
       "LibreQuake texts: " + JSON.stringify(lq).slice(0, 300),
     );
+    assert(
+      lq.instructions.includes("impulse 1-8 selects a weapon.") &&
+        lq.instructions.includes(
+          "you are out of ammo (or have only the axe and are out of reach)",
+        ),
+      "LibreQuake weapons: " + lq.instructions.slice(400, 900),
+    );
+    assertEqual(
+      lq.impulse,
+      "1-8 select a weapon (1 axe, 2 shotgun, ...)",
+      lq.impulse,
+    );
 
     agent_mcp_set_content(await agent_mcp_parse_args(["-base", "icaro"]));
     const icaro = await texts();
@@ -200,6 +215,13 @@ Deno.test("agent_mcp content: the tool texts name the content and its maps", asy
         icaro.cmd.includes("map next"),
       "Icaro texts: " + JSON.stringify(icaro).slice(0, 300),
     );
+    assert(
+      icaro.instructions.includes("map, time, hp, kills, secrets") &&
+        !icaro.instructions.includes("axe") &&
+        !icaro.instructions.includes("shotgun"),
+      "Icaro leaves weapons out: " + icaro.instructions.slice(200, 700),
+    );
+    assertEqual(icaro.impulse, "This game has no weapons", icaro.impulse);
     for (const text of Object.values(icaro)) {
       assert(!text.includes("lq_"), "a LibreQuake map: " + text);
     }

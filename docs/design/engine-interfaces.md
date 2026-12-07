@@ -1041,7 +1041,7 @@ export interface GameClient {
   keyRepeats(key: number): boolean; // web-only M_KeyRepeats
   toggleMenu(): void; // M_ToggleMenu_f
   menuMain(): void; // M_Menu_Main_f
-  menuState(): ClientMenuState; // web-only: for the accessibility mirror
+  menuState(): ClientMenuState; // web-only: cursor, grab, name and rows
   loadPics(load: (path: string) => Promise<ClientPic>): Promise<void>; // web-only
 
   shouldReturnOnError(): boolean; // web-only M_ShouldReturnOnError
@@ -1076,6 +1076,7 @@ export interface TempEntities {
 export interface ClientGame {
   createClient: ((services: ClientServices) => GameClient) | null;
   readonly assets: ClientAssets; // the models and picture drawn specially
+  readonly agent: AgentGame; // weapons, items, keys, the game part of the RL view
   readonly protocol: {
     readonly id: string; // the GameModule.protocolId the client accepts
     readonly tempEntities: TempEntities;
@@ -1131,8 +1132,9 @@ Where each half goes at run time:
   the same calls with the game from `games.ts`.
 - **`ClientGame`**: the entry point passes it to `CL_Host_Register` as
   `platform.game`. `CL_Host_Register` calls `createClient(services)` once and
-  writes the result, `protocol.tempEntities` and `protocol.id` to
-  `game_client_state` (`game_client.ts`). The client, `keys.js`, `console.js`,
+  writes the result, `protocol.tempEntities`, `protocol.id`, `assets` and
+  `agent` to `game_client_state` (`game_client.ts`). A host with no game gets
+  `NO_AGENT_GAME`. The client, `keys.js`, `console.js`,
   `host.js` and `host_cmd.js` reach the game's client half only there, and find
   `client` null on a dedicated server.
 
