@@ -227,7 +227,7 @@ import { PR_ParmKey } from "./progdefs.ts";
 import { sv_altnoclip, SV_SetIdealPitch } from "./sv_user.ts";
 import { host_state, host_timing } from "../host_state.ts";
 import { Perf_Mark, Perf_Measure } from "../../platform/perf_marks.ts";
-import { qcvm } from "../progs/progs_state.ts";
+import { PR_GlobalStruct, qcvm } from "../progs/progs_state.ts";
 import { com_args_state } from "../com_args_state.ts";
 import type { edict_t } from "../progs/progs.ts";
 import type { entity_state_t } from "../engine_defs.ts";
@@ -515,9 +515,9 @@ export function SV_ConnectClient(clientnum: number): void {
     }
   } else {
     // call the progs to get default spawn parms for the new client
-    PR_ExecuteProgram(qcvm.pr_global_struct.SetNewParms);
+    PR_ExecuteProgram(PR_GlobalStruct().SetNewParms);
     for (let i = 0; i < NUM_SPAWN_PARMS; i++) {
-      client.spawn_parms[i] = qcvm.pr_global_struct[PR_ParmKey(i)];
+      client.spawn_parms[i] = PR_GlobalStruct()[PR_ParmKey(i)];
     }
   }
 
@@ -2281,10 +2281,10 @@ export function SV_DropClient(crash: boolean): void {
   if (client.edict != null && client.spawned) {
     // call the prog function for removing a client
     // this will set the body to a dead frame, among other things
-    const saveSelf = qcvm.pr_global_struct.self;
-    qcvm.pr_global_struct.self = EDICT_TO_PROG(client.edict);
-    PR_ExecuteProgram(qcvm.pr_global_struct.ClientDisconnect);
-    qcvm.pr_global_struct.self = saveSelf;
+    const saveSelf = PR_GlobalStruct().self;
+    PR_GlobalStruct().self = EDICT_TO_PROG(client.edict);
+    PR_ExecuteProgram(PR_GlobalStruct().ClientDisconnect);
+    PR_GlobalStruct().self = saveSelf;
     sv_ec_valid = false; // QuakeC may have changed any entity; rebuilt per client until the frame ends
   }
 
@@ -2372,7 +2372,7 @@ function SV_SendReconnect() {
  * transition to another level
  */
 export function SV_SaveSpawnparms() {
-  svs.serverflags = qcvm.pr_global_struct.serverflags;
+  svs.serverflags = PR_GlobalStruct().serverflags;
 
   for (let i = 0; i < svs.maxclients; i++) {
     const client = svs.clients![i];
@@ -2381,10 +2381,10 @@ export function SV_SaveSpawnparms() {
     }
 
     // call the progs to get default spawn parms for the new client
-    qcvm.pr_global_struct.self = EDICT_TO_PROG(client.edict!);
-    PR_ExecuteProgram(qcvm.pr_global_struct.SetChangeParms);
+    PR_GlobalStruct().self = EDICT_TO_PROG(client.edict!);
+    PR_ExecuteProgram(PR_GlobalStruct().SetChangeParms);
     for (let j = 0; j < NUM_SPAWN_PARMS; j++) {
-      client.spawn_parms[j] = qcvm.pr_global_struct[PR_ParmKey(j)];
+      client.spawn_parms[j] = PR_GlobalStruct()[PR_ParmKey(j)];
     }
   }
 }
@@ -2614,12 +2614,12 @@ export function SV_SpawnServer(server: string): void {
     ent.v.movetype = MOVETYPE_PUSH;
 
     if (coop.value) {
-      qcvm.pr_global_struct.coop = coop.value;
+      PR_GlobalStruct().coop = coop.value;
     } else {
-      qcvm.pr_global_struct.deathmatch = deathmatch.value;
+      PR_GlobalStruct().deathmatch = deathmatch.value;
     }
 
-    qcvm.pr_global_struct.mapname = ED_NewString(sv.name);
+    PR_GlobalStruct().mapname = ED_NewString(sv.name);
   }
 
   // serverflags are for cross level information (sigils)

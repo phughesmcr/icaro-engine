@@ -15,6 +15,7 @@ import {
   MSG_WriteLong,
   MSG_WriteShort,
   MSG_WriteString,
+  type sizebuf_t,
 } from "../common.ts";
 import {
   anglemod,
@@ -62,6 +63,7 @@ import {
   G_VECTOR,
   NUM_FOR_EDICT,
   PR_ClearZoneStrings,
+  PR_Edicts,
   PR_GetString,
   PR_strcmp_ofs,
   PROG_TO_EDICT,
@@ -122,9 +124,9 @@ import {
   svc_spawnstaticsound,
   svc_stufftext,
 } from "../protocol_defs.ts";
-import { type builtin_t, qcvm } from "../progs/progs_state.ts";
+import { type builtin_t, PR_GlobalStruct, qcvm } from "../progs/progs_state.ts";
 import { PR_ParmKey } from "./progdefs.ts";
-import { server_context } from "../server_context.ts";
+import { server_context, SV_Server } from "../server_context.ts";
 import { host_state } from "../host_state.ts";
 import {
   PF_acos,
@@ -202,7 +204,7 @@ function PF_error() {
     PR_GetString(qcvm.pr_xfunction!.s_name),
     s,
   );
-  const ed = PROG_TO_EDICT(qcvm.pr_global_struct.self);
+  const ed = PROG_TO_EDICT(PR_GlobalStruct().self);
   ED_Print(ed);
 
   PR_HostError("Program error");
@@ -221,7 +223,7 @@ function PF_objerror() {
     PR_GetString(qcvm.pr_xfunction!.s_name),
     s,
   );
-  const ed = PROG_TO_EDICT(qcvm.pr_global_struct.self);
+  const ed = PROG_TO_EDICT(PR_GlobalStruct().self);
   ED_Print(ed);
   ED_Free(ed);
 
@@ -236,9 +238,10 @@ function PF_objerror() {
  */
 function PF_makevectors() {
   const ang = G_VECTOR(OFS_PARM0);
-  const forward = qcvm.pr_global_struct.v_forward;
-  const right = qcvm.pr_global_struct.v_right;
-  const up = qcvm.pr_global_struct.v_up;
+  const globals = PR_GlobalStruct();
+  const forward = globals.v_forward;
+  const right = globals.v_right;
+  const up = globals.v_up;
   AngleVectors(ang, forward, right, up);
 }
 
@@ -280,15 +283,15 @@ function PF_setmodel() {
 
   // check to see if model was properly precached
   let i = 0;
-  if (server_context.sv.model_precache) {
-    for (i = 0; i < server_context.sv.model_precache.length; i++) {
-      if (server_context.sv.model_precache[i] == null) break;
-      if (server_context.sv.model_precache[i] === m) break;
+  if (SV_Server().model_precache) {
+    for (i = 0; i < SV_Server().model_precache.length; i++) {
+      if (SV_Server().model_precache[i] == null) break;
+      if (SV_Server().model_precache[i] === m) break;
     }
 
     if (
-      i >= server_context.sv.model_precache.length ||
-      server_context.sv.model_precache[i] == null
+      i >= SV_Server().model_precache.length ||
+      SV_Server().model_precache[i] == null
     ) {
       PR_RunError("no precache: %s\n", m);
     }
@@ -298,7 +301,7 @@ function PF_setmodel() {
   e.v.modelindex = i;
 
   // Set mins/maxs from model if available
-  const mod = server_context.sv.models[i];
+  const mod = SV_Server().models[i];
   if (mod !== null) {
     VectorCopy(mod.mins, e.v.mins);
     VectorCopy(mod.maxs, e.v.maxs);
@@ -373,6 +376,13 @@ function PF_particle() {
   SV_StartParticle(org, dir, color, count);
 }
 
+/** sv.signon, the buffer being filled; SV_SpawnServer makes the first one */
+function PF_Signon(): sizebuf_t {
+  const signon = SV_Server().signon;
+  if (signon === null) throw new Error("PF_Signon: no map loaded");
+  return signon;
+}
+
 function PF_ambientsound() {
   const pos = G_VECTOR(OFS_PARM0);
   const samp = G_STRING(OFS_PARM1);
@@ -382,12 +392,12 @@ function PF_ambientsound() {
   // find the sound in the precache list
   let soundnum;
   for (soundnum = 0; soundnum < MAX_SOUNDS; soundnum++) {
-    if (server_context.sv.sound_precache[soundnum] == null) break;
-    if (samp === server_context.sv.sound_precache[soundnum]) break;
+    if (SV_Server().sound_precache[soundnum] == null) break;
+    if (samp === SV_Server().sound_precache[soundnum]) break;
   }
 
   if (
-    soundnum >= MAX_SOUNDS || server_context.sv.sound_precache[soundnum] == null
+    soundnum >= MAX_SOUNDS || SV_Server().sound_precache[soundnum] == null
   ) {
     Con_Printf("no precache: %s\n", samp);
     return;
@@ -397,14 +407,15 @@ function PF_ambientsound() {
   SV_ReserveSignonSpace(1 + 3 * 4 + 2 + 1 + 1);
 
   // write it to the signon buffer
-  MSG_WriteByte(server_context.sv.signon!, svc_spawnstaticsound);
+  const signon = PF_Signon();
+  MSG_WriteByte(signon, svc_spawnstaticsound);
   for (let i = 0; i < 3; i++) {
-    MSG_WriteCoord(server_context.sv.signon!, pos[i]);
+    MSG_WriteCoord(signon, pos[i]);
   }
 
-  MSG_WriteShort(server_context.sv.signon!, soundnum); // C: a byte
-  MSG_WriteByte(server_context.sv.signon!, (vol * 255) | 0);
-  MSG_WriteByte(server_context.sv.signon!, (attenuation * 64) | 0);
+  MSG_WriteShort(signon, soundnum); // C: a byte
+  MSG_WriteByte(signon, (vol * 255) | 0);
+  MSG_WriteByte(signon, (attenuation * 64) | 0);
 }
 
 /**
@@ -484,21 +495,22 @@ function PF_traceline() {
     traceline_trace,
   );
 
-  qcvm.pr_global_struct.trace_allsolid = trace.allsolid ? 1 : 0;
-  qcvm.pr_global_struct.trace_startsolid = trace.startsolid ? 1 : 0;
-  qcvm.pr_global_struct.trace_fraction = trace.fraction;
-  VectorCopy(trace.endpos, qcvm.pr_global_struct.trace_endpos);
-  VectorCopy(trace.plane.normal, qcvm.pr_global_struct.trace_plane_normal);
-  qcvm.pr_global_struct.trace_plane_dist = trace.plane.dist;
+  const globals = PR_GlobalStruct();
+  globals.trace_allsolid = trace.allsolid ? 1 : 0;
+  globals.trace_startsolid = trace.startsolid ? 1 : 0;
+  globals.trace_fraction = trace.fraction;
+  VectorCopy(trace.endpos, globals.trace_endpos);
+  VectorCopy(trace.plane.normal, globals.trace_plane_normal);
+  globals.trace_plane_dist = trace.plane.dist;
   if (trace.ent != null) {
-    qcvm.pr_global_struct.trace_ent = EDICT_TO_PROG(trace.ent);
+    globals.trace_ent = EDICT_TO_PROG(trace.ent);
   } else {
-    qcvm.pr_global_struct.trace_ent = EDICT_TO_PROG(
-      server_context.sv.edicts![0],
+    globals.trace_ent = EDICT_TO_PROG(
+      PR_Edicts()[0],
     );
   }
-  qcvm.pr_global_struct.trace_inopen = trace.inopen ? 1 : 0;
-  qcvm.pr_global_struct.trace_inwater = trace.inwater ? 1 : 0;
+  globals.trace_inopen = trace.inopen ? 1 : 0;
+  globals.trace_inwater = trace.inwater ? 1 : 0;
 }
 
 // PF_checkclient
@@ -623,12 +635,13 @@ function PF_newcheckclient(check: number): number {
   }
 
   // get the PVS for the entity
-  if (server_context.sv.worldmodel) {
+  const worldmodel = SV_Server().worldmodel;
+  if (worldmodel !== null) {
     const org = newcheck_org;
     VectorAdd(ent.v.origin, ent.v.view_ofs, org);
-    const leaf = Mod_PointInLeaf(org, server_context.sv.worldmodel);
-    const pvs = Mod_LeafPVS(leaf, server_context.sv.worldmodel);
-    const numBytes = (server_context.sv.worldmodel.numleafs + 7) >> 3;
+    const leaf = Mod_PointInLeaf(org, worldmodel);
+    const pvs = Mod_LeafPVS(leaf, worldmodel);
+    const numBytes = (worldmodel.numleafs + 7) >> 3;
     if (!checkpvs || checkpvs.length < numBytes) {
       checkpvs = new Uint8Array(numBytes);
     }
@@ -639,31 +652,33 @@ function PF_newcheckclient(check: number): number {
 }
 
 function PF_checkclient() {
+  const sv = SV_Server();
+
   // find a new check if on a new frame
-  if (server_context.sv.time - server_context.sv.lastchecktime >= 0.1) {
-    server_context.sv.lastcheck = PF_newcheckclient(
-      server_context.sv.lastcheck,
+  if (sv.time - sv.lastchecktime >= 0.1) {
+    sv.lastcheck = PF_newcheckclient(
+      sv.lastcheck,
     );
-    server_context.sv.lastchecktime = server_context.sv.time;
+    sv.lastchecktime = sv.time;
   }
 
   // return check if it might be visible
-  const ent = EDICT_NUM(server_context.sv.lastcheck);
+  const ent = EDICT_NUM(sv.lastcheck);
   if (ent.free || ent.v.health <= 0) {
-    RETURN_EDICT(server_context.sv.edicts![0]);
+    RETURN_EDICT(PR_Edicts()[0]);
     return;
   }
 
   // if current entity can't possibly see the check entity, return 0
-  if (server_context.sv.worldmodel && checkpvs) {
-    const self = PROG_TO_EDICT(qcvm.pr_global_struct.self);
+  if (sv.worldmodel !== null && checkpvs) {
+    const self = PROG_TO_EDICT(PR_GlobalStruct().self);
     const view = checkclient_view;
     VectorAdd(self.v.origin, self.v.view_ofs, view);
     // get leaf index: leaf._leafIndex is set during BSP load
-    const l =
-      PF_LeafIndexForPoint(view, server_context.sv.worldmodel, self.index) - 1;
+    const l = PF_LeafIndexForPoint(view, sv.worldmodel, self.index) -
+      1;
     if (l < 0 || !(checkpvs[l >> 3] & (1 << (l & 7)))) {
-      RETURN_EDICT(server_context.sv.edicts![0]);
+      RETURN_EDICT(PR_Edicts()[0]);
       return;
     }
   }
@@ -697,14 +712,14 @@ function PF_stuffcmd() {
  * findradius (origin, radius)
  */
 function PF_findradius() {
-  let chain = server_context.sv.edicts![0];
+  let chain = PR_Edicts()[0];
 
   const org = G_VECTOR(OFS_PARM0);
   const rad = G_FLOAT(OFS_PARM1);
 
   const eorg = findradius_eorg;
 
-  for (let i = 1; i < server_context.sv.num_edicts; i++) {
+  for (let i = 1; i < SV_Server().num_edicts; i++) {
     const ent = EDICT_NUM(i);
     if (ent.free) {
       continue;
@@ -748,7 +763,7 @@ function PF_Find() {
   // empty or unset ( C tests char pointers here, which are never NULL ).
   const s = G_INT(OFS_PARM2);
 
-  for (e++; e < server_context.sv.num_edicts; e++) {
+  for (e++; e < SV_Server().num_edicts; e++) {
     const ed = EDICT_NUM(e);
     if (ed.free) {
       continue;
@@ -759,7 +774,7 @@ function PF_Find() {
     }
   }
 
-  RETURN_EDICT(server_context.sv.edicts![0]);
+  RETURN_EDICT(PR_Edicts()[0]);
 }
 
 function PR_CheckEmptyString(s: string | null): void {
@@ -778,18 +793,18 @@ function PF_precache_sound() {
   G_INT_SET(OFS_RETURN, G_INT(OFS_PARM0));
   PR_CheckEmptyString(s);
 
-  if (server_context.sv.state !== ss_loading) {
+  if (SV_Server().state !== ss_loading) {
     PR_RunError("PF_Precache_*: Precache can only be done in spawn functions");
   }
 
-  if (server_context.sv.sound_precache) {
+  if (SV_Server().sound_precache) {
     for (let i = 0; i < MAX_SOUNDS; i++) {
-      if (server_context.sv.sound_precache[i] == null) {
-        server_context.sv.sound_precache[i] = s;
+      if (SV_Server().sound_precache[i] == null) {
+        SV_Server().sound_precache[i] = s;
         return;
       }
 
-      if (server_context.sv.sound_precache[i] === s) {
+      if (SV_Server().sound_precache[i] === s) {
         return;
       }
     }
@@ -803,19 +818,19 @@ function PF_precache_model() {
   G_INT_SET(OFS_RETURN, G_INT(OFS_PARM0));
   PR_CheckEmptyString(s);
 
-  if (server_context.sv.state !== ss_loading) {
+  if (SV_Server().state !== ss_loading) {
     PR_RunError("PF_Precache_*: Precache can only be done in spawn functions");
   }
 
-  if (server_context.sv.model_precache) {
+  if (SV_Server().model_precache) {
     for (let i = 0; i < MAX_MODELS; i++) {
-      if (server_context.sv.model_precache[i] == null) {
-        server_context.sv.model_precache[i] = s;
-        server_context.sv.models[i] = Mod_ForName(s, true);
+      if (SV_Server().model_precache[i] == null) {
+        SV_Server().model_precache[i] = s;
+        SV_Server().models[i] = Mod_ForName(s, true);
         return;
       }
 
-      if (server_context.sv.model_precache[i] === s) {
+      if (SV_Server().model_precache[i] === s) {
         return;
       }
     }
@@ -834,7 +849,8 @@ function PF_eprint() {
 
 /** float(float yaw, float dist) walkmove */
 function PF_walkmove() {
-  const ent = PROG_TO_EDICT(qcvm.pr_global_struct.self);
+  const globals = PR_GlobalStruct();
+  const ent = PROG_TO_EDICT(globals.self);
   const yaw = G_FLOAT(OFS_PARM0);
   const dist = G_FLOAT(OFS_PARM1);
 
@@ -851,18 +867,18 @@ function PF_walkmove() {
 
   // save program state, because SV_movestep may call other progs
   const oldf = qcvm.pr_xfunction;
-  const oldself = qcvm.pr_global_struct.self;
+  const oldself = globals.self;
 
   G_FLOAT_SET(OFS_RETURN, SV_movestep(ent, move, true) ? 1 : 0);
 
   // restore program state
   qcvm.pr_xfunction = oldf;
-  qcvm.pr_global_struct.self = oldself;
+  globals.self = oldself;
 }
 
 /** void() droptofloor */
 function PF_droptofloor() {
-  const ent = PROG_TO_EDICT(qcvm.pr_global_struct.self);
+  const ent = PROG_TO_EDICT(PR_GlobalStruct().self);
 
   const end = droptofloor_end;
   VectorCopy(ent.v.origin, end);
@@ -903,12 +919,12 @@ function PF_lightstyle() {
   }
 
   // change the string in sv
-  if (server_context.sv.lightstyles) {
-    server_context.sv.lightstyles[style] = val;
+  if (SV_Server().lightstyles) {
+    SV_Server().lightstyles[style] = val;
   }
 
   // send message to all clients on this server
-  if (server_context.sv.state !== ss_active) {
+  if (SV_Server().state !== ss_active) {
     return;
   }
 
@@ -939,8 +955,8 @@ function PF_nextent() {
 
   while (true) {
     i++;
-    if (i === server_context.sv.num_edicts) {
-      RETURN_EDICT(server_context.sv.edicts![0]);
+    if (i === SV_Server().num_edicts) {
+      RETURN_EDICT(PR_Edicts()[0]);
       return;
     }
 
@@ -972,7 +988,8 @@ function PF_aim() {
   start[2] += 20;
 
   // try sending a trace straight
-  VectorCopy(qcvm.pr_global_struct.v_forward, dir);
+  const globals = PR_GlobalStruct();
+  VectorCopy(globals.v_forward, dir);
   VectorMA(start, 2048, dir, end);
   const tr = SV_Move(start, vec3_origin, vec3_origin, end, MOVE_NORMAL, ent);
   if (
@@ -980,7 +997,7 @@ function PF_aim() {
     (teamplayValue === 0 || ent.v.team <= 0 || ent.v.team !== tr.ent.v.team)
   ) {
     const ret = G_VECTOR(OFS_RETURN);
-    VectorCopy(qcvm.pr_global_struct.v_forward, ret);
+    VectorCopy(globals.v_forward, ret);
     return;
   }
 
@@ -989,7 +1006,7 @@ function PF_aim() {
   let bestdist = sv_aim.value;
   let bestent = null;
 
-  for (let i = 1; i < server_context.sv.num_edicts; i++) {
+  for (let i = 1; i < SV_Server().num_edicts; i++) {
     const check = EDICT_NUM(i);
     if (check.v.takedamage !== DAMAGE_AIM) {
       continue;
@@ -1006,7 +1023,7 @@ function PF_aim() {
     }
     VectorSubtract(end, start, dir);
     VectorNormalize(dir);
-    const dist = DotProduct(dir, qcvm.pr_global_struct.v_forward);
+    const dist = DotProduct(dir, globals.v_forward);
     if (dist < bestdist) {
       continue; // too far to turn
     }
@@ -1021,8 +1038,8 @@ function PF_aim() {
   const ret = G_VECTOR(OFS_RETURN);
   if (bestent != null) {
     VectorSubtract(bestent.v.origin, ent.v.origin, dir);
-    const dist = DotProduct(dir, qcvm.pr_global_struct.v_forward);
-    VectorScale(qcvm.pr_global_struct.v_forward, dist, end);
+    const dist = DotProduct(dir, globals.v_forward);
+    VectorScale(globals.v_forward, dist, end);
     end[2] = dir[2];
     VectorNormalize(end);
     VectorCopy(end, ret);
@@ -1033,7 +1050,7 @@ function PF_aim() {
 
 /** This was a major timewaster in progs, so it was converted to C */
 function PF_changeyaw() {
-  const ent = PROG_TO_EDICT(qcvm.pr_global_struct.self);
+  const ent = PROG_TO_EDICT(PR_GlobalStruct().self);
   const current = anglemod(ent.v.angles[1]);
   const ideal = ent.v.ideal_yaw;
   const speed = ent.v.yaw_speed;
@@ -1078,9 +1095,9 @@ function WriteDest() {
 
   switch (dest) {
     case MSG_BROADCAST:
-      return server_context.sv.datagram;
+      return SV_Server().datagram;
     case MSG_ONE: {
-      const ent = PROG_TO_EDICT(qcvm.pr_global_struct.msg_entity);
+      const ent = PROG_TO_EDICT(PR_GlobalStruct().msg_entity);
       const entnum = NUM_FOR_EDICT(ent);
       if (entnum < 1 || entnum > (svs.maxclients || 1)) {
         PR_RunError("WriteDest: not a client");
@@ -1092,9 +1109,9 @@ function WriteDest() {
     }
 
     case MSG_ALL:
-      return server_context.sv.reliable_datagram;
+      return SV_Server().reliable_datagram;
     case MSG_INIT:
-      return server_context.sv.signon!;
+      return PF_Signon();
     default:
       PR_RunError("WriteDest: bad destination");
       return null;
@@ -1157,16 +1174,17 @@ function PF_makestatic() {
   // them with B_LARGEMODEL, B_LARGEFRAME and B_ALPHA)
   SV_ReserveSignonSpace(1 + 2 + 2 + 2 + 3 * (4 + 1) + 1);
 
-  MSG_WriteByte(server_context.sv.signon!, svc_spawnstatic);
-  MSG_WriteShort(server_context.sv.signon!, ent.v.modelindex | 0);
-  MSG_WriteShort(server_context.sv.signon!, ent.v.frame | 0);
-  MSG_WriteByte(server_context.sv.signon!, ent.v.colormap | 0);
-  MSG_WriteByte(server_context.sv.signon!, ent.v.skin | 0);
+  const signon = PF_Signon();
+  MSG_WriteByte(signon, svc_spawnstatic);
+  MSG_WriteShort(signon, ent.v.modelindex | 0);
+  MSG_WriteShort(signon, ent.v.frame | 0);
+  MSG_WriteByte(signon, ent.v.colormap | 0);
+  MSG_WriteByte(signon, ent.v.skin | 0);
   for (let i = 0; i < 3; i++) {
-    MSG_WriteCoord(server_context.sv.signon!, ent.v.origin[i]);
-    MSG_WriteAngle(server_context.sv.signon!, ent.v.angles[i]);
+    MSG_WriteCoord(signon, ent.v.origin[i]);
+    MSG_WriteAngle(signon, ent.v.angles[i]);
   }
-  MSG_WriteByte(server_context.sv.signon!, ent.alpha); //johnfitz -- alpha
+  MSG_WriteByte(signon, ent.alpha); //johnfitz -- alpha
   SV_WriteStaticScale(ent); // QuakeSpasm B_SCALE, as an Icaro extension
 
   // throw the entity away now
@@ -1183,7 +1201,7 @@ function PF_setspawnparms() {
   // copy spawn parms out of the client_t
   const client = svs.clients![i - 1];
   for (let j = 0; j < 16; j++) { // NUM_SPAWN_PARMS = 16
-    qcvm.pr_global_struct[PR_ParmKey(j)] = client.spawn_parms[j];
+    PR_GlobalStruct()[PR_ParmKey(j)] = client.spawn_parms[j];
   }
 }
 

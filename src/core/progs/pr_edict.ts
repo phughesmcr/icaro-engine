@@ -42,6 +42,7 @@ import {
   EdictFieldAccessor,
   NUM_FOR_EDICT,
   PR_AppendString,
+  PR_Edicts,
   PR_EdictTable,
   PR_GetString,
   PR_HostError,
@@ -58,13 +59,18 @@ import { PR_ExecuteProgram } from "./pr_exec.ts";
 import {
   cl_qcvm,
   PR_ClearProgs,
+  PR_GlobalStruct,
   type pr_index_t,
   PR_SwitchQCVM,
   qcvm,
   sv_qcvm,
 } from "./progs_state.ts";
 import { pr_checkextension } from "./pr_builtins.ts";
-import { server_context } from "../server_context.ts";
+import {
+  server_context,
+  SV_Server,
+  SV_ServerStatic,
+} from "../server_context.ts";
 import { parse_state } from "../parse_state.ts";
 
 // Module state
@@ -129,15 +135,15 @@ export function ED_Alloc(): edict_t {
 
   // skip clients + world entity
   for (
-    i = server_context.svs.maxclients + 1;
-    i < server_context.sv.num_edicts;
+    i = SV_ServerStatic().maxclients + 1;
+    i < SV_Server().num_edicts;
     i++
   ) {
     const e = EDICT_NUM(i);
     // the first couple seconds of server time can involve a lot of
     // freeing and allocating, so relax the replacement policy
     if (
-      e.free && (e.freetime < 2 || server_context.sv.time - e.freetime > 0.5)
+      e.free && (e.freetime < 2 || SV_Server().time - e.freetime > 0.5)
     ) {
       ED_ClearEdict(e);
       return e;
@@ -145,15 +151,15 @@ export function ED_Alloc(): edict_t {
   }
 
   // id compares with MAX_EDICTS; Ironwail with qcvm->max_edicts
-  if (i === server_context.sv.max_edicts) {
+  if (i === SV_Server().max_edicts) {
     PR_HostError(
       "ED_Alloc: no free edicts (max_edicts is " +
-        server_context.sv.max_edicts + ")",
+        SV_Server().max_edicts + ")",
     ); // id: Sys_Error; Ironwail's Host_Error (deliberate deviation)
   }
 
-  server_context.sv.num_edicts++;
-  ED_GrowEdicts(server_context.sv.num_edicts + 1); // keep NEXT_EDICT of the last one valid
+  SV_Server().num_edicts++;
+  ED_GrowEdicts(SV_Server().num_edicts + 1); // keep NEXT_EDICT of the last one valid
   const e = EDICT_NUM(i);
   ED_ClearEdict(e);
 
@@ -183,7 +189,7 @@ export function ED_Free(ed: edict_t): void {
   ed.v.solid = 0;
   ed.alpha = ENTALPHA_DEFAULT; //johnfitz -- reset alpha for next entity
 
-  ed.freetime = server_context.sv.time;
+  ed.freetime = SV_Server().time;
 }
 
 export function ED_GlobalAtOfs(ofs: number): ddef_t | null {
@@ -531,7 +537,7 @@ export function ED_PrintNum(ent: number): void {
 /** For debugging, prints a single edict */
 function ED_PrintEdict_f(): void {
   const i = parseInt(Cmd_Argv(1)) || 0;
-  if (i >= server_context.sv.num_edicts) {
+  if (i >= SV_Server().num_edicts) {
     Con_Printf("Bad edict number\n");
     return;
   }
@@ -541,8 +547,8 @@ function ED_PrintEdict_f(): void {
 
 /** For debugging, prints all the entities in the current server */
 export function ED_PrintEdicts(): void {
-  Con_Printf("%i entities\n", server_context.sv.num_edicts);
-  for (let i = 0; i < server_context.sv.num_edicts; i++) {
+  Con_Printf("%i entities\n", SV_Server().num_edicts);
+  for (let i = 0; i < SV_Server().num_edicts; i++) {
     ED_PrintNum(i);
   }
 }
@@ -551,7 +557,7 @@ export function ED_PrintEdicts(): void {
 export function ED_Count(): void {
   let active = 0, models = 0, solid = 0, step = 0;
 
-  for (let i = 0; i < server_context.sv.num_edicts; i++) {
+  for (let i = 0; i < SV_Server().num_edicts; i++) {
     const ent = EDICT_NUM(i);
     if (ent.free) {
       continue;
@@ -568,7 +574,7 @@ export function ED_Count(): void {
     }
   }
 
-  Con_Printf("num_edicts:%3i\n", server_context.sv.num_edicts);
+  Con_Printf("num_edicts:%3i\n", SV_Server().num_edicts);
   Con_Printf("active    :%3i\n", active);
   Con_Printf("view      :%3i\n", models);
   Con_Printf("touch     :%3i\n", solid);
@@ -744,7 +750,7 @@ export function ED_ParseEdict(
   let init = false;
 
   // clear it
-  if (ent !== server_context.sv.edicts![0]) { // hack
+  if (ent !== PR_Edicts()[0]) { // hack
     ent.clearFields();
   }
 
@@ -841,7 +847,7 @@ export function ED_LoadFromFile(data: string | null): void {
   let ent: edict_t | null = null;
   let inhibit = 0;
   const current_skill = server_context.current_skill;
-  qcvm.pr_global_struct.time = server_context.sv.time;
+  PR_GlobalStruct().time = SV_Server().time;
 
   // parse ents
   while (true) {
@@ -895,7 +901,7 @@ export function ED_LoadFromFile(data: string | null): void {
 
     // remove monsters if nomonsters is set (Ironwail; id registers the
     // cvar but never reads it)
-    if (server_context.sv.nomonsters && classname.startsWith("monster_")) {
+    if (SV_Server().nomonsters && classname.startsWith("monster_")) {
       ED_Free(ent);
       inhibit++;
       continue;
@@ -915,7 +921,7 @@ export function ED_LoadFromFile(data: string | null): void {
     // they don't straddle two signon buffers
     server_context.SV_ReserveSignonSpace(512);
 
-    qcvm.pr_global_struct.self = EDICT_TO_PROG(ent);
+    PR_GlobalStruct().self = EDICT_TO_PROG(ent);
     PR_ExecuteProgram(ED_FindFunctionIndex(classname));
   }
 
@@ -1367,7 +1373,7 @@ export function PR_LoadClientProgs(
   }
 
   const table = PR_EdictTable();
-  table.edicts.push(new edict_t(0, header.entityfields));
+  PR_Edicts().push(new edict_t(0, header.entityfields));
   table.num_edicts = 1;
   table.max_edicts = 1;
 

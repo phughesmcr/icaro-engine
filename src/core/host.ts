@@ -118,6 +118,7 @@ import { host_state, host_timing, type quakeparms_t } from "./host_state.ts";
 import {
   cl_qcvm,
   PR_ClearProgs,
+  PR_GlobalStruct,
   PR_SwitchQCVM,
   qcvm,
   sv_qcvm,
@@ -692,7 +693,7 @@ export function Host_CheckAutosave(): void {
 
   if (clhost.cls.signon === SIGNONS) {
     // track new secrets
-    const secrets = qcvm.pr_global_struct!.found_secrets;
+    const secrets = PR_GlobalStruct().found_secrets;
     if (secrets !== state.prev_secrets) {
       state.prev_secrets = secrets;
       state.secret_boost = 1;

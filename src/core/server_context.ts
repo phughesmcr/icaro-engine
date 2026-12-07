@@ -29,17 +29,16 @@ export interface ServerContext {
    */
   game: GameModule | null;
   /**
-   * server_t, the local server (server.ts). Null until server.ts assigns it
-   * at load. Typed as set: the server modules run only after that, and read
-   * it as server_t. NET_Init can run before the assignment and still checks.
+   * server_t, the local server (server.ts), or null until server.ts loads.
+   * Code that runs only with a server reads it through SV_Server.
    */
-  sv: server_t;
+  sv: server_t | null;
   /**
-   * server_static_t, persistent server info (server.ts). Same as sv: null
-   * until server.ts loads, typed as set because callers other than NET_Init
-   * read it as present.
+   * server_static_t, persistent server info (server.ts), or null until
+   * server.ts loads. Code that runs only with a server reads it through
+   * SV_ServerStatic.
    */
-  svs: server_static_t;
+  svs: server_static_t | null;
   /**
    * host.c: the skill the current level was spawned at, which can differ from
    * the skill cvar the user changes meanwhile (SV_SpawnServer sets it,
@@ -73,10 +72,8 @@ function _notRegistered(name: string): never {
 
 export const server_context: ServerContext = {
   game: null,
-  // Null until server.ts loads. See sv and svs above. The assertion is the
-  // pre-load value; server.ts replaces both before the server runs.
-  sv: null!,
-  svs: null!,
+  sv: null,
+  svs: null,
   current_skill: 0,
   // COM_HostError calls host.ts's Host_Error once it has loaded, and
   // otherwise throws a Host_Error-shaped Error (unit tests)
@@ -93,3 +90,19 @@ export const server_context: ServerContext = {
   SV_ReserveSignonSpace: () => {},
   PF_changeyaw: () => _notRegistered("PF_changeyaw"),
 };
+
+/** server_context.sv, for code that runs only once server.ts has loaded */
+export function SV_Server(): server_t {
+  const sv = server_context.sv;
+  if (sv === null) throw new Error("SV_Server: server.ts has not loaded");
+  return sv;
+}
+
+/** server_context.svs, for code that runs only once server.ts has loaded */
+export function SV_ServerStatic(): server_static_t {
+  const svs = server_context.svs;
+  if (svs === null) {
+    throw new Error("SV_ServerStatic: server.ts has not loaded");
+  }
+  return svs;
+}

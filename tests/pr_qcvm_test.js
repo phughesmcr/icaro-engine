@@ -36,17 +36,23 @@ import { PR_ExecuteProgram } from "../src/core/progs/pr_exec.ts";
 import {
   EDICT_NUM,
   G_VECTOR,
+  PR_Edicts,
   PR_GetString,
   pr_profile,
 } from "../src/core/progs/progs.ts";
 import {
   cl_qcvm,
   PR_ClearProgs,
+  PR_GlobalStruct,
   PR_SwitchQCVM,
   qcvm,
   sv_qcvm,
 } from "../src/core/progs/progs_state.ts";
-import { server_context } from "../src/core/server_context.ts";
+import {
+  server_context,
+  SV_Server,
+  SV_ServerStatic,
+} from "../src/core/server_context.ts";
 import "../src/core/server/progdefs.ts";
 import { TP_InitPrEdict } from "./support/pr_bind.js";
 import { parm, ProgsWriter } from "./support/synthetic_progs.js";
@@ -449,4 +455,26 @@ Deno.test("a bad server progs is still a Host_Error", () => {
       assertEqual(errors.join(), expected, name);
     }
   });
+});
+
+Deno.test("state read before it is set throws an error that names it", () => {
+  const saved = {
+    globals: qcvm.pr_global_struct,
+    sv: server_context.sv,
+    svs: server_context.svs,
+  };
+  try {
+    qcvm.pr_global_struct = null;
+    assertThrows(() => PR_GlobalStruct(), /no progs loaded/);
+    server_context.sv = { edicts: null };
+    assertThrows(() => PR_Edicts(), /no map loaded/);
+    server_context.sv = null;
+    server_context.svs = null;
+    assertThrows(() => SV_Server(), /SV_Server: /);
+    assertThrows(() => SV_ServerStatic(), /SV_ServerStatic: /);
+  } finally {
+    qcvm.pr_global_struct = saved.globals;
+    server_context.sv = saved.sv;
+    server_context.svs = saved.svs;
+  }
 });

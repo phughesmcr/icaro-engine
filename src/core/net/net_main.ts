@@ -1558,10 +1558,9 @@ export function NET_SendToAll(data: SizeBufLike, blocktime: number): number {
   const state1 = new Array(MAX_SCOREBOARD).fill(true);
   const state2 = new Array(MAX_SCOREBOARD).fill(true);
   const svs = server_context.svs;
-  if (svs === null) return 0;
-  // Null until the server allocates its client slots. The loops below
-  // index it the way the rest of the server does.
-  const clients = svs.clients!;
+  // clients is null until the server allocates its client slots
+  if (svs === null || svs.clients === null) return 0;
+  const clients = svs.clients;
 
   for (let i = 0; i < svs.maxclients; i++) {
     const client = clients[i];

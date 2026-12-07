@@ -46,9 +46,6 @@ export interface prstack_t {
 /**
  * globalvars_t (progdefs.ts): the progs' global variables, built by the game
  * profile's createGlobalvars over pr_globals. Its fields are the game's.
- * Null until a progs loads. Typed as set: the interpreter and the builtins
- * run only then. Callers that can run earlier (host_cmd.ts, the status
- * counters) still check.
  */
 export type globalvars_t = progdefs_globalvars_t;
 
@@ -57,7 +54,8 @@ export type globalvars_t = progdefs_globalvars_t;
  * server VM's stay in server_t (server.ts), which has these fields.
  */
 export interface edict_table_t {
-  edicts: edict_t[];
+  /** null in server_t until a map loads; PR_Edicts (progs.ts) checks */
+  edicts: edict_t[] | null;
   num_edicts: number;
   max_edicts: number;
   /** server_t's state; 0 elsewhere, so the world edict stays writable */
@@ -94,7 +92,11 @@ export interface qcvm_t {
    * matches pr_statements.
    */
   pr_code: Int32Array | null;
-  pr_global_struct: globalvars_t;
+  /**
+   * null until PR_LoadProgs. Code that runs only with a progs loaded reads it
+   * through PR_GlobalStruct.
+   */
+  pr_global_struct: globalvars_t | null;
   /** the same memory as pr_global_struct */
   pr_globals: EdictFieldAccessor | null;
   /** float view of pr_globals */
@@ -173,8 +175,7 @@ function PR_NewQCVM(edict_table: edict_table_t | null): qcvm_t {
     pr_fielddefs: null,
     pr_statements: null,
     pr_code: null,
-    // Null until PR_LoadProgs. See globalvars_t above.
-    pr_global_struct: null!,
+    pr_global_struct: null,
     pr_globals: null,
     pr_globals_float: null,
     pr_globals_int: null,
@@ -216,6 +217,13 @@ export let qcvm: qcvm_t = sv_qcvm;
 
 export function set_qcvm(vm: qcvm_t): void {
   qcvm = vm;
+}
+
+/** The active VM's pr_global_struct, for code that runs only with a progs */
+export function PR_GlobalStruct(): globalvars_t {
+  const globals = qcvm.pr_global_struct;
+  if (globals === null) throw new Error("PR_GlobalStruct: no progs loaded");
+  return globals;
 }
 
 /**
