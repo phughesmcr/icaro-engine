@@ -24,9 +24,9 @@ import { Cmd_AddCommand } from "../../core/console/cmd.ts";
 import { Cvar_RegisterVariable } from "../../core/console/cvar.ts";
 import { MAX_SCOREBOARD, STAT_HEALTH } from "../../core/engine_defs.ts";
 import type { ClientPic } from "../../core/game_module.ts";
-import { key_state } from "../../core/key_state.ts";
-import { key_menu } from "../../core/keys.ts";
-import { COM_FindFile } from "../../core/pak.ts";
+import { key_state } from "../../core/keys/key_state.ts";
+import { key_menu } from "../../core/keys/keys.ts";
+import { COM_FindFile } from "../../core/pak/pak.ts";
 import {
   type FootprintRect,
   INPUT_RegisterPort,

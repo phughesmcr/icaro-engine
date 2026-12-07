@@ -15,7 +15,7 @@ import {
   Con_Printf,
   Q_atoi,
   SZ_Alloc,
-} from "../common.ts";
+} from "../common/common.ts";
 import { NET_RegisterPort } from "../../platform/net_framing.ts";
 import { NetChannel_IsNewerSequence } from "../../platform/net_channel.ts";
 import {
@@ -64,8 +64,8 @@ import {
 } from "./net_loop.ts";
 
 import { MAX_SCOREBOARD } from "../engine_defs.ts";
-import { com_args_state } from "../com_args_state.ts";
-import { msg_state } from "../msg_state.ts";
+import { com_args_state } from "../common/com_args_state.ts";
+import { msg_state } from "../common/msg_state.ts";
 
 // Module-level state
 

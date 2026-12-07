@@ -17,15 +17,15 @@ import { TD_Mount } from "./support/test_data.js";
 import { server_context } from "../src/core/server_context.ts";
 import { qcvm } from "../src/core/progs/progs_state.ts";
 import { host_state } from "../src/core/host_state.ts";
-import { msg_state } from "../src/core/msg_state.ts";
+import { msg_state } from "../src/core/common/msg_state.ts";
 
 // Bootstrap the client renderer graph in its established safe import order.
 await import("../src/render/gl_rsurf.ts");
 
-const common = await import("../src/core/common.ts");
+const common = await import("../src/core/common/common.ts");
 const net = await import("../src/core/net/net.ts");
 const net_loop = await import("../src/core/net/net_loop.ts");
-const pak = await import("../src/core/pak.ts");
+const pak = await import("../src/core/pak/pak.ts");
 const {
   MIN_EDICTS,
   MAX_EDICTS,

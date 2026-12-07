@@ -19,7 +19,7 @@ import type {
   ModelCacheData,
   texture_t,
 } from "./mod_types.ts";
-import { COM_LoadFile } from "../pak.ts";
+import { COM_LoadFile } from "../pak/pak.ts";
 import { Cvar_RegisterVariable } from "../console/cvar.ts";
 import {
   external_ents,

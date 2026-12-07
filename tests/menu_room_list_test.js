@@ -1,11 +1,11 @@
 import { assertEqual } from "./support/assert.js";
-import { key_state } from "../src/core/key_state.ts"; // MENU-4 (docs/archive/port-review.md section 14): the Join Game room list keeps
+import { key_state } from "../src/core/keys/key_state.ts"; // MENU-4 (docs/archive/port-review.md section 14): the Join Game room list keeps
 // only the latest reply, survives bad entries, and the Setup menu sends
 // `name` only when it changed (menu.c M_Setup_Key).
 
 const cmd = await import("../src/core/console/cmd.ts");
-const common = await import("../src/core/common.ts");
-const keys = await import("../src/core/keys.ts");
+const common = await import("../src/core/common/common.ts");
+const keys = await import("../src/core/keys/keys.ts");
 import { menu_state } from "../src/games/shared/menu_state.ts";
 const menu = await import("../src/games/quake/menu.ts");
 const { cl_name } = await import("../src/core/client/cl_main.ts");

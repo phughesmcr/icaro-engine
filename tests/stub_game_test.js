@@ -12,8 +12,8 @@
 import { assert } from "./support/assert.js";
 import { analyse } from "../tools/layer_graph.js";
 import { gameChains, reachableFrom } from "./support/import_graph.js";
-import { COM_AddPack, COM_EnsureFile } from "../src/core/pak.ts";
-import { COM_InitArgv, LOC_Init } from "../src/core/common.ts";
+import { COM_AddPack, COM_EnsureFile } from "../src/core/pak/pak.ts";
+import { COM_InitArgv, LOC_Init } from "../src/core/common/common.ts";
 import {
   Cbuf_Execute,
   Cbuf_Init,
@@ -382,7 +382,7 @@ Deno.test("the stub game test's import graph has no src/games/ module", () => {
       "src/core/host.ts",
       "src/core/server/sv_main.ts",
       "tests/support/test_data.js",
-      "src/core/pak.ts",
+      "src/core/pak/pak.ts",
       "gamedata/game_data.ts",
     ]
   ) {

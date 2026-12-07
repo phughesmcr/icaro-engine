@@ -35,13 +35,13 @@ import {
   key_menu,
   key_message,
 } from "../../platform/input_port.ts";
-import { createKeyState, type key_state_t } from "../key_state.ts";
+import { createKeyState, type key_state_t } from "./key_state.ts";
 import {
   createKeyTables,
   KEY_COUNT,
   Key_KeynumToString,
   type key_tables_t,
-} from "../key_tables.ts";
+} from "./key_tables.ts";
 import { type KeyBindingCommandArgs, KeyBindings } from "./key_bindings.ts";
 import { KeyEditor, type KeyHistoryDefaultStore } from "./key_editor.ts";
 

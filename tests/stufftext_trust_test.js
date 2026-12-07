@@ -27,13 +27,13 @@ import {
   MSG_WriteByte,
   MSG_WriteString,
   SZ_Clear,
-} from "../src/core/common.ts";
+} from "../src/core/common/common.ts";
 import { net_message } from "../src/core/net/net.ts";
 import { svc_stufftext } from "../src/games/shared/protocol.ts";
 import { Cvar_FindVar, Cvar_WriteVariables } from "../src/core/console/cvar.ts";
 import { Con_SetAgentHook } from "../src/core/console/console.ts";
 import { Host_WriteConfiguration } from "../src/core/host.ts";
-import { K_F11, K_F12, keybindings } from "../src/core/keys.ts";
+import { K_F11, K_F12, keybindings } from "../src/core/keys/keys.ts";
 import { in_attack } from "../src/core/client/cl_input.ts";
 import { Fog_GetState } from "../src/core/client/gl_fog.ts";
 import { sv } from "../src/core/server/server.ts";

@@ -102,29 +102,29 @@ import {
   key_menu,
   key_message,
   type keydest_t,
-} from "../platform/input_port.ts";
-import { NET_RegisterPort } from "../platform/net_framing.ts";
+} from "../../platform/input_port.ts";
+import { NET_RegisterPort } from "../../platform/net_framing.ts";
 import {
   Storage_GetSetting,
   Storage_HasCustomSettings,
   Storage_SetSetting,
-} from "../platform/storage_port.ts";
-import { Sys_Error } from "../platform/sys.ts";
-import { STORAGE_RegisterPort } from "../platform/userdata_port.ts";
+} from "../../platform/storage_port.ts";
+import { Sys_Error } from "../../platform/sys.ts";
+import { STORAGE_RegisterPort } from "../../platform/userdata_port.ts";
 import {
   Cbuf_AddText,
   Cmd_AddCommand,
   Cmd_Argc,
   Cmd_Argv,
-} from "./console/cmd.ts";
-import { con_state } from "./console/con_state.ts";
+} from "../console/cmd.ts";
+import { con_state } from "../console/con_state.ts";
 import {
   Con_Printf,
   Con_ResetTabComplete,
   Con_Scroll,
   Con_TabComplete,
-} from "./console/console.ts";
-import { game_client_state } from "./game_client.ts";
+} from "../console/console.ts";
+import { game_client_state } from "../game_client.ts";
 import { key_state } from "./key_state.ts";
 import {
   CMDLINES,
@@ -139,14 +139,14 @@ import {
   type KeyBindingCommandArgs,
   KeyBindings,
   type KeyBindingsOptions,
-} from "./keys/key_bindings.ts";
+} from "./key_bindings.ts";
 import {
   HISTORY_STORAGE_KEY,
   KeyEditor,
   type KeyEditorOptions,
   type KeyHistoryDefaultStore,
   type KeyHistoryStorage,
-} from "./keys/key_editor.ts";
+} from "./key_editor.ts";
 import {
   type KeyClientStatic,
   type KeyClipboard,
@@ -159,7 +159,7 @@ import {
   type KeyPasteTarget,
   KeySystem,
   type KeySystemOptions,
-} from "./keys/key_system.ts";
+} from "./key_system.ts";
 
 export {
   CMDLINES,

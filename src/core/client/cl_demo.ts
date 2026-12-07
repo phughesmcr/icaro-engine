@@ -8,7 +8,7 @@ import {
   Con_Printf,
   MSG_WriteByte,
   SZ_Clear,
-} from "../common.ts";
+} from "../common/common.ts";
 import {
   Cmd_Argc,
   Cmd_Argv,
@@ -20,12 +20,12 @@ import { VectorCopy } from "../mathlib.ts";
 import { ca_connected, ca_disconnected, cl, cls, SIGNONS } from "./client.ts";
 import { Host_Error } from "../host.ts";
 import { NET_GetMessage } from "../net/net_main.ts";
-import { COM_EnsureFile, COM_FindFile } from "../pak.ts";
+import { COM_EnsureFile, COM_FindFile } from "../pak/pak.ts";
 import { UD_KeepDemo } from "../../platform/userdata_port.ts";
 import { host_timing } from "../host_state.ts";
 import { cl_state } from "./cl_state.ts";
 import { cmd_state } from "../console/cmd_state.ts";
-import { msg_state } from "../msg_state.ts";
+import { msg_state } from "../common/msg_state.ts";
 
 // DEMO CODE
 //

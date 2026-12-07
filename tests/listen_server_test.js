@@ -1,10 +1,10 @@
 import { assertEqual } from "./support/assert.js";
-import { com_args_state } from "../src/core/com_args_state.ts";
+import { com_args_state } from "../src/core/common/com_args_state.ts";
 // Listen-server rules: -listen in Host_FindMaxClients (WinQuake/host.c), and
 // a host tab going away telling its players (Host_PageHide, a web addition).
 
 await import("../src/render/gl_rsurf.ts");
-const common = await import("../src/core/common.ts");
+const common = await import("../src/core/common/common.ts");
 const host = await import("../src/core/host.ts");
 const cvar = await import("../src/core/console/cvar.ts");
 const net = await import("../src/core/net/net.ts");

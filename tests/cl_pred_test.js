@@ -61,10 +61,10 @@ import {
   host_timescale,
 } from "../src/core/host.ts";
 import { host_timing } from "../src/core/host_state.ts";
-import { key_state } from "../src/core/key_state.ts";
+import { key_state } from "../src/core/keys/key_state.ts";
 import { key_console, key_game } from "../src/platform/input_port.ts";
 import { Cmd_ExecuteString, src_command } from "../src/core/console/cmd.ts";
-import { Con_SetPrintFunctions } from "../src/core/common.ts";
+import { Con_SetPrintFunctions } from "../src/core/common/common.ts";
 import { sprintf } from "../src/core/console/console.ts";
 import { NET_DiagIncoming } from "../src/core/net/net_diag.ts";
 import { CL_SendCmd } from "../src/core/client/cl_main.ts";

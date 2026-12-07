@@ -18,8 +18,8 @@ import {
   Con_SetExternals,
 } from "../console/console.ts";
 import { GAME_DEATHMATCH } from "../protocol_defs.ts";
-import { COM_WordWrap } from "../common.ts";
-import { COM_ErrorMessage } from "../pak.ts";
+import { COM_WordWrap } from "../common/common.ts";
+import { COM_ErrorMessage } from "../pak/pak.ts";
 import {
   NET_COLUMN_CHOKED,
   NET_COLUMN_DROPPED,
@@ -64,7 +64,7 @@ import {
   key_message,
   Key_ModalYes,
   Key_SetExternals,
-} from "../keys.ts";
+} from "../keys/keys.ts";
 import { host_timescale } from "../host.ts";
 import {
   GL_ContextLoss_Init,
@@ -86,7 +86,7 @@ import { cl_state } from "./cl_state.ts";
 import { scr_state, scr_viewsize } from "./scr_state.ts";
 import { host_timing } from "../host_state.ts";
 import { con_state } from "../console/con_state.ts";
-import { key_state } from "../key_state.ts";
+import { key_state } from "../keys/key_state.ts";
 import { INPUT_RegisterPort } from "../../platform/input_port.ts";
 
 export { scr_viewsize };

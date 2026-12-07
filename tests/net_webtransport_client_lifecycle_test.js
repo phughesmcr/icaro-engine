@@ -1,5 +1,5 @@
 import { assert, assertEqual } from "./support/assert.js";
-import { key_state } from "../src/core/key_state.ts"; // Lifecycle tests for the browser driver (src/platform/browser/net_webtransport.ts), connected
+import { key_state } from "../src/core/keys/key_state.ts"; // Lifecycle tests for the browser driver (src/platform/browser/net_webtransport.ts), connected
 // to the real server driver through in-memory WebTransport pairs.
 
 const {
@@ -21,7 +21,7 @@ const { qsocket_t } = net;
 const { svc_disconnect, clc_disconnect, clc_nop } = await import(
   "../src/games/shared/protocol.ts"
 );
-const keys = await import("../src/core/keys.ts");
+const keys = await import("../src/core/keys/keys.ts");
 const { watchConnectFailure } = await import("./support/net_failure.js");
 const {
   createFakeWebTransportPair,

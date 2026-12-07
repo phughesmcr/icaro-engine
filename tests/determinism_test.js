@@ -4,8 +4,8 @@
 // and a different seed must give a different one.
 
 import { assert } from "./support/assert.js";
-import { COM_SetLooseFileBasePaths } from "../src/core/pak.ts";
-import { COM_InitArgv, LOC_Init } from "../src/core/common.ts";
+import { COM_SetLooseFileBasePaths } from "../src/core/pak/pak.ts";
+import { COM_InitArgv, LOC_Init } from "../src/core/common/common.ts";
 import { Cbuf_Init, Cmd_Init } from "../src/core/console/cmd.ts";
 import { Host_InitCommands } from "../src/core/host_cmd.ts";
 import { quakeGame } from "../src/games/quake/game.ts";

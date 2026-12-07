@@ -5,7 +5,7 @@ const snd_dma = await import("../src/core/client/snd_dma.ts");
 const cmd = await import("../src/core/console/cmd.ts");
 const sound = await import("../src/core/client/sound.ts");
 const { NUM_AMBIENTS } = await import("../src/core/bspfile.ts");
-const pak = await import("../src/core/pak.ts");
+const pak = await import("../src/core/pak/pak.ts");
 const { cl } = await import("../src/core/client/client.ts");
 cmd.Cbuf_Init();
 cmd.Cmd_Init();

@@ -4,7 +4,7 @@ import { assertEqual } from "./support/assert.js";
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
 const r = await import("../src/core/client/cl_reconnect.ts");
-const common = await import("../src/core/common.ts");
+const common = await import("../src/core/common/common.ts");
 const cmd = await import("../src/core/console/cmd.ts");
 const zone = await import("../src/core/zone.ts");
 const host_cmd = await import("../src/core/host_cmd.ts");

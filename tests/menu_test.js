@@ -1,8 +1,8 @@
 // menu.ts: menus, saving and scaling.
 import { assertEqual } from "./support/assert.js";
-import { key_state } from "../src/core/key_state.ts";
+import { key_state } from "../src/core/keys/key_state.ts";
 import { menu_state } from "../src/games/shared/menu_state.ts";
-import { com_args_state } from "../src/core/com_args_state.ts";
+import { com_args_state } from "../src/core/common/com_args_state.ts";
 import {
   TC_BindClient,
   TC_RestoreState,
@@ -12,7 +12,7 @@ import {
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
 const cmd = await import("../src/core/console/cmd.ts");
-const keys = await import("../src/core/keys.ts");
+const keys = await import("../src/core/keys/keys.ts");
 const menu = await import("../src/games/quake/menu.ts");
 globalThis.window = { devicePixelRatio: 1 };
 const cvar = await import("../src/core/console/cvar.ts");
@@ -85,7 +85,7 @@ Deno.test("customize controls has Ironwail's zoom rows after center view", () =>
 });
 
 Deno.test("the game options menu offers the registered episodes only when registered", async () => {
-  const common = await import("../src/core/common.ts");
+  const common = await import("../src/core/common/common.ts");
   common.COM_Init(); // creates the registered cvar
   const old = com_args_state.registered.value;
   try {
@@ -358,8 +358,8 @@ Deno.test("touch taps on dense menus select first, then act; taps just outside a
 });
 
 Deno.test("the game options menu offers LibreQuake's levels once it is mounted, only those that exist", async () => {
-  const pak = await import("../src/core/pak.ts");
-  const common = await import("../src/core/common.ts");
+  const pak = await import("../src/core/pak/pak.ts");
+  const common = await import("../src/core/common/common.ts");
   common.COM_Init();
   const registered = com_args_state.registered.value;
   com_args_state.registered.value = 1;

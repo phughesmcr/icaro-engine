@@ -12,14 +12,14 @@ import {
   COM_AddPakSequence,
   COM_EnsureFile,
   COM_SetLooseFileBasePaths,
-} from "../src/core/pak.ts";
+} from "../src/core/pak/pak.ts";
 import {
   COM_GameDirArgs,
   COM_GameDirIsValid,
   COM_InitArgv,
   COM_SetContent,
   LOC_Init,
-} from "../src/core/common.ts";
+} from "../src/core/common/common.ts";
 import { Cbuf_Execute, Cbuf_Init, Cmd_Init } from "../src/core/console/cmd.ts";
 import { Host_InitCommands } from "../src/core/host_cmd.ts";
 import {
@@ -119,7 +119,7 @@ import {
 import { Room_IsRogue } from "./room_config.ts";
 import type { GameOptionName, GameOptions } from "./room_config.ts";
 import { host_timing } from "../src/core/host_state.ts";
-import { com_args_state } from "../src/core/com_args_state.ts";
+import { com_args_state } from "../src/core/common/com_args_state.ts";
 
 /** The game flags that load <basedir>/<name> (COM_GameDirArgs). */
 export type GameFlag = "-rogue" | "-hipnotic" | "-quoth";

@@ -15,7 +15,7 @@ import {
 } from "../engine_defs.ts";
 import { INPUT_RegisterPort } from "../../platform/input_port.ts";
 import { packet_entities_t } from "../protocol_defs.ts";
-import { sizebuf_t } from "../common.ts";
+import { sizebuf_t } from "../common/common.ts";
 import type { model_t } from "../model/mod_types.ts";
 import type { qsocket_t } from "../net/net.ts";
 import type { sfx_t } from "./sound.ts";

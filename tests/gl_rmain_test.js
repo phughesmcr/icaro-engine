@@ -24,7 +24,7 @@ const gl_rlight = await import("../src/render/gl_rlight.ts");
 const THREE = await import("three");
 const types_mod = await import("../src/core/model/mod_types.ts");
 const { r_origin, vpn, vright, vup } = await import("../src/core/render.ts");
-const { Con_SetPrintFunctions } = await import("../src/core/common.ts");
+const { Con_SetPrintFunctions } = await import("../src/core/common/common.ts");
 
 Deno.test("viewmodel uses the registered chase camera cvar", () => {
   let registered = cvar.Cvar_FindVar("chase_active");

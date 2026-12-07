@@ -7,8 +7,8 @@ import {
   sizebuf_t,
   SZ_Alloc,
   SZ_Clear,
-} from "../src/core/common.ts";
-import * as common from "../src/core/common.ts";
+} from "../src/core/common/common.ts";
+import * as common from "../src/core/common/common.ts";
 import {
   edict_t,
   MAX_ENT_LEAFS,

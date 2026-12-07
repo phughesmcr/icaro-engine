@@ -14,7 +14,7 @@ const { NET_RegisterBrowserTransports } = await import(
 );
 const { FakeRTCPeerConnection } = await import("./support/fake_webrtc.js");
 NET_RegisterBrowserTransports();
-const common = await import("../src/core/common.ts");
+const common = await import("../src/core/common/common.ts");
 const consolejs = await import("../src/core/console/console.ts");
 const cmd = await import("../src/core/console/cmd.ts");
 const sys = await import("../src/platform/sys.ts");

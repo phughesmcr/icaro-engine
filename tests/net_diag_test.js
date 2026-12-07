@@ -8,7 +8,7 @@ await import("../src/render/gl_rsurf.ts");
 const net = await import("../src/core/net/net.ts");
 const netMain = await import("../src/core/net/net_main.ts");
 const diag = await import("../src/core/net/net_diag.ts");
-const common = await import("../src/core/common.ts");
+const common = await import("../src/core/common/common.ts");
 const consolejs = await import("../src/core/console/console.ts");
 const cmd = await import("../src/core/console/cmd.ts");
 const cvar = await import("../src/core/console/cvar.ts");

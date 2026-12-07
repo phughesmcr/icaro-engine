@@ -83,10 +83,10 @@ andrei-drexler/ironwail, compared with src/ Origin headers. December 2026.
 | `src/core/client/` | cl_*, view, chase, gl_screen, console draw path, sound, QW pmove and cl_pred. |
 | `src/core/progs/` | Interpreter, edicts, progs.dat, shared builtins, sv_qcvm and cl_qcvm. |
 | `src/core/console/` | console, cmd, cvar (`ConsoleSystem`, `CommandSystem`, `CvarRegistry`, `ConsoleHost`, `cbuf`, `cmd_args`, `con_buffer`, `con_tab`, `con_draw`, `sprintf`). |
-| `src/core/common/` | `SizeBuf` (`sizebuf.ts`), `MsgReader`/`MsgWriter` (`msg_io.ts`), `CommandArgs` (`com_args_host.ts`), `ComParser`/`COM_Parse` (`parse.ts`), `LocalizationStore` (`loc_store.ts`, `unicode_translit.ts`), `link.ts`, `path.ts`, `wordwrap.ts`, `con_print.ts`. |
-| `src/core/pak/` | `PakFileSystem` (`pak_fs.ts`), binary `.pak` format/validation/CRC/Latin-1 (`pak_format.ts`), lazy disk/HTTP-Range/Blob readers (`pak_readers.ts`). |
-| `src/core/keys/` | `KeySystem` (`key_system.ts`), keybinding table (`key_bindings.ts`), console/chat editor & history (`key_editor.ts`). |
-| `src/core/` | host, host_cmd, pak/common/sz/msg/com_args/loc/keys facades, key_state, key_tables, mathlib, crc, zone, net. |
+| `src/core/common/` | `common.ts`, `SizeBuf` (`sizebuf.ts`, `sz.ts`), `MsgReader`/`MsgWriter` (`msg_io.ts`, `msg.ts`, `msg_state.ts`), `CommandArgs` (`com_args_host.ts`, `com_args.ts`, `com_args_state.ts`), `ComParser`/`COM_Parse` (`parse.ts`, `parse_state.ts`), `LocalizationStore` (`loc_store.ts`, `loc.ts`, `unicode_translit.ts`), `link.ts`, `path.ts`, `wordwrap.ts`, `con_print.ts`. |
+| `src/core/pak/` | `PakFileSystem` (`pak_fs.ts`), binary `.pak` format/validation/CRC/Latin-1 (`pak_format.ts`), lazy disk/HTTP-Range/Blob readers (`pak_readers.ts`), and `COM_*` facade (`pak.ts`). |
+| `src/core/keys/` | `KeySystem` (`key_system.ts`), keybinding table (`key_bindings.ts`), console/chat editor & history (`key_editor.ts`), `keys.ts`, `key_state.ts`, `key_tables.ts`. |
+| `src/core/` | host, host_cmd, mathlib, crc, zone, net. |
 | `src/core/model/` | BSP, alias, sprite (Mod_ForName). WinQuake model.c and gl_model.c are merged here. GPU upload is src/render/gl_model_upload.ts. |
 | `src/render/` | GLQuake on Three.js (WebGPU, WebGL2 fallback). gl_world_*.ts draws the world. Lightmaps are built in GL_BuildLightmaps on R_NewMap. Only src/app/ imports this folder. |
 | `src/games/quake/` | Status bar, HUD, menu skins, item bits, default cfg. |
@@ -383,7 +383,7 @@ QuakeSpasm.
 | Split | gl_screen.c (HUD) | Quake HUD layout, split out of gl_screen.c. | src/games/quake/gl_screen_hud.ts | GLQuake |
 | Ported | sbar.c | Sbar_Draw, face, ammo, inventory, and intermission. | src/games/quake/sbar.ts | WinQuake |
 | Split | console.c | Con_Printf, Con_Draw, notify, tab completion, buffer, and sprintf. Draw primitives sit under src/core/client/. | src/core/console/console.ts, console_host.ts, console_system.ts, con_buffer.ts, con_tab.ts, con_draw.ts, con_state.ts, sprintf.ts | WinQuake; QuakeSpasm; Ironwail |
-| Split | keys.c | Key_Event, bindings, line editor, history, and Key_StringToKeynum (`KeySystem`, `KeyBindings`, `KeyEditor` + thin facade). | src/core/keys.ts, src/core/key_state.ts, src/core/key_tables.ts, src/core/keys/ (key_bindings.ts, key_editor.ts, key_system.ts) | WinQuake; QuakeSpasm; Ironwail |
+| Split | keys.c | Key_Event, bindings, line editor, history, and Key_StringToKeynum (`KeySystem`, `KeyBindings`, `KeyEditor` + thin facade). | src/core/keys/keys.ts, key_state.ts, key_tables.ts, key_bindings.ts, key_editor.ts, key_system.ts | WinQuake; QuakeSpasm; Ironwail |
 | Split | menu.c | M_Draw and the option menus. Shared pages and Quake skins are separate modules. | src/games/shared/menu_*.ts, src/games/quake/menu.ts | WinQuake |
 | Ported | QW pmove.c | PlayerMove. This is the client prediction move, not the server think. | src/core/client/pmove.ts | QuakeWorld |
 | Ported | QW cl_pred.c | CL_PredictMove and CL_SetSolidPlayers. | src/core/client/cl_pred.ts | QuakeWorld |
@@ -431,7 +431,7 @@ Replaced.
 | Ported | image.c | PNG, TGA, and external textures. | src/core/image.ts | QuakeSpasm |
 | Ported | bspfile.h | BSP lumps, including BSP2. | src/core/bspfile.ts | WinQuake; QuakeSpasm |
 | Ported | wad.c | gfx.wad lumps for pics and conchars. | src/core/client/wad.ts | WinQuake |
-| Ported | Protocols 666 and 999, BSP2, .lit | Fitz and RMQ protocol, BSP2 brushes, and lit lightmaps. | src/core/protocol_defs.ts, src/core/model/mod_brush.ts, src/core/pak.ts | QuakeSpasm; Ironwail |
+| Ported | Protocols 666 and 999, BSP2, .lit | Fitz and RMQ protocol, BSP2 brushes, and lit lightmaps. | src/core/protocol_defs.ts, src/core/model/mod_brush.ts, src/core/pak/pak.ts | QuakeSpasm; Ironwail |
 
 #### Platform
 
@@ -447,11 +447,11 @@ symbol.
 | Split | protocol.h | svc_*, clc_*, protocol 15, and signon. Re-exported for any Quake-format game. | src/core/protocol_defs.ts, src/games/shared/protocol.ts | WinQuake |
 | Ported | snd_dma.c | S_Init, S_StartSound, S_StaticSound, and S_Update. Channel paint is the snd_mix replacement. | src/core/client/snd_dma.ts | WinQuake |
 | Ported | snd_mem.c | S_LoadSound and WAV load. | src/core/client/snd_mem.ts | WinQuake |
-| Split | common.c | COM_Init, COM_Parse, pak search, SZ_*, and MSG_Read / MSG_Write, split across those modules. | src/core/common.ts, src/core/common/ (sizebuf.ts, msg_io.ts, com_args_host.ts, parse.ts, link.ts, path.ts, wordwrap.ts, con_print.ts), src/core/pak/ (pak_format.ts, pak_readers.ts, pak_fs.ts), com_args.ts, pak.ts, sz.ts, msg.ts | WinQuake |
+| Split | common.c | COM_Init, COM_Parse, pak search, SZ_*, and MSG_Read / MSG_Write, split across those modules. | src/core/common/ (common.ts, sizebuf.ts, sz.ts, msg_io.ts, msg.ts, msg_state.ts, com_args_host.ts, com_args.ts, com_args_state.ts, parse.ts, parse_state.ts, link.ts, path.ts, wordwrap.ts, con_print.ts), src/core/pak/ (pak.ts, pak_format.ts, pak_readers.ts, pak_fs.ts) | WinQuake |
 | Split | cmd.c | Cbuf_AddText, Cbuf_Execute, tokenized args, and Cmd_AddCommand. | src/core/console/cmd.ts, cmd_system.ts, cbuf.ts, cmd_args.ts, cmd_state.ts | WinQuake; QuakeSpasm; Ironwail |
 | Split | cvar.c | Cvar_RegisterVariable, Cvar_Set, Cvar_Command, and cvar console commands. | src/core/console/cvar.ts, cvar_registry.ts, cvar_cmds.ts, cvar_state.ts | WinQuake; QuakeSpasm; Ironwail; Quakespasm-Spiked |
 | Ported | mathlib.c | AngleVectors, BoxOnPlaneSide, and anglemod. | src/core/mathlib.ts | WinQuake |
-| Split | common.c (LOC_*) | Localization strings (`LocalizationStore` + thin `LOC_*` facade, `UTF8_ToQuake`). | src/core/common/loc_store.ts, src/core/common/unicode_translit.ts, src/core/loc.ts | Ironwail |
+| Split | common.c (LOC_*) | Localization strings (`LocalizationStore` + thin `LOC_*` facade, `UTF8_ToQuake`). | src/core/common/loc_store.ts, loc.ts, unicode_translit.ts | Ironwail |
 | Ported | default.cfg | Stock default configuration. | src/games/quake/default_cfg.ts | WinQuake |
 
 ### Replaced, still accounted for

@@ -13,10 +13,10 @@ import {
   MSG_WriteShort,
   MSG_WriteString,
   SZ_Write,
-} from "../common.ts";
+} from "../common/common.ts";
 import { NUM_FOR_EDICT } from "../progs/progs.ts";
 import type { edict_t } from "../progs/progs.ts";
-import type { SizeBufLike } from "../sz.ts";
+import type { SizeBufLike } from "../common/sz.ts";
 import { server_context } from "../server_context.ts";
 import { MAX_DATAGRAM, MAX_SOUNDS } from "../engine_defs.ts";
 import {

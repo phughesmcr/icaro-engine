@@ -35,8 +35,8 @@ import {
   COM_LoadPackFile,
   COM_Mounts,
   COM_SetLooseFileBasePaths,
-} from "../src/core/pak.ts";
-import { com_args_state } from "../src/core/com_args_state.ts";
+} from "../src/core/pak/pak.ts";
+import { com_args_state } from "../src/core/common/com_args_state.ts";
 import { CLIENT_OK, SERVER_OK, URL_SAFE } from "../src/platform/trust.ts";
 
 /** A dev result must reach a session unchanged (it crosses as JSON) */

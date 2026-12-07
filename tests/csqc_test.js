@@ -39,12 +39,12 @@ import {
   Cvar_Set,
 } from "../src/core/console/cvar.ts";
 import { Con_SetAgentHook } from "../src/core/console/console.ts";
-import { COM_AddVirtualFile } from "../src/core/pak.ts";
+import { COM_AddVirtualFile } from "../src/core/pak/pak.ts";
 import { pr_checkextension } from "../src/core/progs/pr_builtins.ts";
 import { cl_qcvm, qcvm, sv_qcvm } from "../src/core/progs/progs_state.ts";
 import { PROGHEADER_CRC } from "../src/core/server/progdefs.ts";
-import { K_F11, K_F12, key_menu, keybindings } from "../src/core/keys.ts";
-import { key_state } from "../src/core/key_state.ts";
+import { K_F11, K_F12, key_menu, keybindings } from "../src/core/keys/keys.ts";
+import { key_state } from "../src/core/keys/key_state.ts";
 import {
   OFS_RETURN,
   OP_ADD_F,

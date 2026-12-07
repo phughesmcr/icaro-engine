@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { Sys_Error } from "../platform/sys.ts";
 import { gl_subdivide_size, glpoly_t, VERTEXSIZE } from "./glquake.ts";
-import { Con_Printf } from "../core/common.ts";
+import { Con_Printf } from "../core/common/common.ts";
 import type { model_t, msurface_t } from "../core/model/mod_types.ts";
 
 // <float.h> FLT_MAX: the largest finite 32-bit float

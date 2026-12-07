@@ -9,7 +9,7 @@ import {
 } from "../src/app/headless_host.ts";
 import { contentGame } from "../src/app/client_games.ts";
 import { ca_disconnected, cls } from "../src/core/client/client.ts";
-import { Con_SetPrintFunctions } from "../src/core/common.ts";
+import { Con_SetPrintFunctions } from "../src/core/common/common.ts";
 import { Cbuf_AddText } from "../src/core/console/cmd.ts";
 import { sv } from "../src/core/server/server.ts";
 import { GD_BASE_MAPS } from "../gamedata/game_data.ts";

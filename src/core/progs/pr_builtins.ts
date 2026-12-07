@@ -15,7 +15,7 @@ import {
   LOC_Format,
   LOC_GetString,
   LOC_HasPlaceholders,
-} from "../common.ts";
+} from "../common/common.ts";
 import { CrossProduct, M_PI, VectorCopy, VectorNormalize } from "../mathlib.ts";
 import { OFS_PARM0, OFS_PARM1, OFS_PARM2, OFS_RETURN } from "./pr_comp.ts";
 import {

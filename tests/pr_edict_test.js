@@ -34,8 +34,12 @@ import {
   ev_vector,
 } from "../src/core/progs/pr_comp.ts";
 import { qcvm } from "../src/core/progs/progs_state.ts";
-import { ClearLink, InsertLinkBefore, link_t } from "../src/core/common.ts";
-import * as common from "../src/core/common.ts";
+import {
+  ClearLink,
+  InsertLinkBefore,
+  link_t,
+} from "../src/core/common/common.ts";
+import * as common from "../src/core/common/common.ts";
 import "../src/core/server/sv_phys.ts";
 import "../src/core/host.ts";
 

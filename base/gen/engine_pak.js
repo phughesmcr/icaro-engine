@@ -1,6 +1,6 @@
 // Builds Icaro's engine pak (docs/design/intro-design-2026-12.md, "The engine
 // pak"; web-only tooling): the assets every game uses and only Icaro has,
-// mounted below every game's paks (src/core/pak.ts COM_AddEnginePak). Today
+// mounted below every game's paks (src/core/pak/pak.ts COM_AddEnginePak). Today
 // that is the main menu's Continue row. One pure function, like build.js: the
 // sources under base/engine/ in, the pak's bytes out. The same bytes on every
 // platform, so no CompressionStream (its output is the platform's zlib's).
@@ -10,7 +10,7 @@ import { Png_EncodeStored } from "../../tools/formats/png.js";
 
 /**
  * Where the pak goes, under the data folder and static/: outside any id1/, so
- * no game directory holds it. src/core/pak.ts (COM_ENGINE_PAK_URL) and sw.js
+ * no game directory holds it. src/core/pak/pak.ts (COM_ENGINE_PAK_URL) and sw.js
  * repeat it, because neither can import tools/; tests/pak_prefetch_test.js and
  * web/tests/sw_test.js check that they agree.
  */

@@ -21,11 +21,11 @@ import {
   STAT_TOTALSECRETS,
   YAW,
 } from "../engine_defs.ts";
-import { key_console, key_menu, key_message } from "../keys.ts";
+import { key_console, key_menu, key_message } from "../keys/keys.ts";
 import { FL_MONSTER, sv } from "../server/server.ts";
 import { type edict_t, PR_GetString } from "../progs/progs.ts";
 import { SV_RecursiveHullCheck, trace_t } from "../server/world.ts";
-import { key_state } from "../key_state.ts";
+import { key_state } from "../keys/key_state.ts";
 import type { Vec3Read } from "../mathlib.ts";
 import {
   Agent_BrushKind,

@@ -7,15 +7,15 @@
 import { assertEqual } from "./support/assert.js";
 await import("../src/render/gl_rsurf.ts");
 
-const common = await import("../src/core/common.ts");
+const common = await import("../src/core/common/common.ts");
 const cmd = await import("../src/core/console/cmd.ts");
 const cvar = await import("../src/core/console/cvar.ts");
 const consolejs = await import("../src/core/console/console.ts");
-const keys = await import("../src/core/keys.ts");
+const keys = await import("../src/core/keys/keys.ts");
 const { CL_InitInput, in_mlook } = await import(
   "../src/core/client/cl_input.ts"
 );
-const { COM_AddPack, COM_FindFile } = await import("../src/core/pak.ts");
+const { COM_AddPack, COM_FindFile } = await import("../src/core/pak/pak.ts");
 const { quakeGame } = await import("../src/games/quake/game.ts");
 const { Host_QueueStartupConfigs } = await import("../src/core/host.ts");
 

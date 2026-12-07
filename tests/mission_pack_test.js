@@ -1,15 +1,15 @@
 import { assertEqual } from "./support/assert.js";
-import { key_state } from "../src/core/key_state.ts"; // Mission-pack support (-rogue / -hipnotic): the flags, the game directory
+import { key_state } from "../src/core/keys/key_state.ts"; // Mission-pack support (-rogue / -hipnotic): the flags, the game directory
 // search order, the status bar branches and the game options menu lists.
 
-const common = await import("../src/core/common.ts");
+const common = await import("../src/core/common/common.ts");
 common.COM_SetContent(quakeContent);
-const pak = await import("../src/core/pak.ts");
+const pak = await import("../src/core/pak/pak.ts");
 const cmd = await import("../src/core/console/cmd.ts");
 const cvar = await import("../src/core/console/cvar.ts");
-const keys = await import("../src/core/keys.ts");
+const keys = await import("../src/core/keys/keys.ts");
 import { sbar_state } from "../src/games/quake/sbar_state.ts";
-import { com_args_state } from "../src/core/com_args_state.ts";
+import { com_args_state } from "../src/core/common/com_args_state.ts";
 import { quake_args_state, quakeContent } from "../src/games/quake/content.ts";
 const sbar = await import("../src/games/quake/sbar.ts");
 const sbar_common = await import("../src/games/quake/sbar_common.ts");

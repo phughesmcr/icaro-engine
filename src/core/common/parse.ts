@@ -7,7 +7,7 @@
  * @module
  */
 
-import { parse_state, type parse_state_t } from "../parse_state.ts";
+import { parse_state, type parse_state_t } from "./parse_state.ts";
 
 export type { parse_state_t };
 

@@ -7,21 +7,21 @@ import { assertEqual } from "./support/assert.js";
 await import("../src/render/gl_rsurf.ts");
 
 const cmd = await import("../src/core/console/cmd.ts");
-const common = await import("../src/core/common.ts");
+const common = await import("../src/core/common/common.ts");
 common.COM_SetContent(
   (await import("../src/games/quake/content.ts")).quakeContent,
 );
 const cvar = await import("../src/core/console/cvar.ts");
-const keys = await import("../src/core/keys.ts");
-const pak = await import("../src/core/pak.ts");
+const keys = await import("../src/core/keys/keys.ts");
+const pak = await import("../src/core/pak/pak.ts");
 const host_cmd = await import("../src/core/host_cmd.ts");
 const draw = await import("../src/core/client/gl_draw.ts");
 const menu = await import("../src/games/quake/menu.ts");
 import { menu_state } from "../src/games/shared/menu_state.ts";
 import { M_Maps_SetGame } from "../src/games/shared/menu_maps.ts";
 import { quakeMapsMenu } from "../src/games/quake/menu_levels.ts";
-import { key_state } from "../src/core/key_state.ts";
-import { com_args_state } from "../src/core/com_args_state.ts";
+import { key_state } from "../src/core/keys/key_state.ts";
+import { com_args_state } from "../src/core/common/com_args_state.ts";
 import { host_timing } from "../src/core/host_state.ts";
 import { INPUT_RegisterDriver } from "../src/platform/input_port.ts";
 import {

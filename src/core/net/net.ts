@@ -2,7 +2,7 @@
 // quake's interface to the networking layer
 
 import { MAX_DATAGRAM } from "../engine_defs.ts";
-import { SZ_Clear, SZ_Write } from "../common.ts";
+import { SZ_Clear, SZ_Write } from "../common/common.ts";
 import { server_context } from "../server_context.ts";
 import { net_state } from "./net_state.ts";
 import { cvar_t } from "../console/cvar.ts";

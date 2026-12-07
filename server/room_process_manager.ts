@@ -22,7 +22,7 @@ import {
   GD_PAK,
   GD_PakDirectory,
 } from "../gamedata/game_data.ts";
-import { COM_GameDirIsValid } from "../src/core/common.ts";
+import { COM_GameDirIsValid } from "../src/core/common/common.ts";
 
 // Port range for room servers (main lobby is on 4433)
 export const BASE_PORT = 4434;

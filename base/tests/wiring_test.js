@@ -16,15 +16,18 @@ import {
   GD_ICARO_DIR,
 } from "../../gamedata/game_data.ts";
 import { headless_search_paths } from "../../src/app/headless_host.ts";
-import { com_args_state } from "../../src/core/com_args_state.ts";
-import { COM_CheckRegistered, COM_SetContent } from "../../src/core/common.ts";
+import { com_args_state } from "../../src/core/common/com_args_state.ts";
+import {
+  COM_CheckRegistered,
+  COM_SetContent,
+} from "../../src/core/common/common.ts";
 import { quakeContent } from "../../src/games/quake/content.ts";
 import {
   COM_AddPack,
   COM_BaseIsOwnData,
   COM_FindFile,
   COM_LoadPackFile,
-} from "../../src/core/pak.ts";
+} from "../../src/core/pak/pak.ts";
 import { Pak_Write } from "../../tools/formats/pak.js";
 import { BASE_PAK_PATH } from "../gen/build.js";
 import { Base_DevPak } from "../gen/dev_pak.js";

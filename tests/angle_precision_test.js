@@ -16,14 +16,14 @@ import {
   MSG_WriteAngle,
   MSG_WriteAngle16,
   SZ_Clear,
-} from "../src/core/common.ts";
+} from "../src/core/common/common.ts";
 import { CL_QuantizeAngle, CL_SendMove } from "../src/core/client/cl_input.ts";
 import { cl, cls } from "../src/core/client/client.ts";
 import { net_drivers } from "../src/core/net/net.ts";
 import { clc_move } from "../src/games/shared/protocol.ts";
 import { SV_ReadClientMove } from "../src/core/server/sv_user.ts";
 import { SV_TestState } from "./support/sv_test_state.js";
-import { msg_state } from "../src/core/msg_state.ts";
+import { msg_state } from "../src/core/common/msg_state.ts";
 
 // Difference between two angles, wrapped into [-180, 180)
 function angleDiff(a, b) {

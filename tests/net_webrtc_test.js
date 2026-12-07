@@ -1,5 +1,5 @@
 import { assert, assertEqual } from "./support/assert.js";
-import { msg_state } from "../src/core/msg_state.ts";
+import { msg_state } from "../src/core/common/msg_state.ts";
 // WebRTC driver tests (src/platform/browser/net_webrtc.ts): a joiner and a
 // host, both roles of
 // the one driver in this process, connected through in-memory peer
@@ -1407,13 +1407,13 @@ Deno.test("RTC: a guest whose map download is slow, and whose first rejoin fails
   const { cls, ca_connected, ca_disconnected } = await import(
     "../src/core/client/client.ts"
   );
-  const common = await import("../src/core/common.ts");
+  const common = await import("../src/core/common/common.ts");
   const {
     COM_FindFile,
     COM_GetLooseFileBasePaths,
     COM_SetLooseFileBasePath,
     COM_SetLooseFileBasePaths,
-  } = await import("../src/core/pak.ts");
+  } = await import("../src/core/pak/pak.ts");
   const basePaths = COM_GetLooseFileBasePaths().slice();
   // cl_state's cl_main.c calls, as CL_Init sets them
   await (await import("./support/client_bind.js")).TC_InitClMain();

@@ -9,7 +9,7 @@ const cd_audio = await import("../src/platform/browser/cd_audio.ts");
 const bgm_tracker = await import("../src/platform/browser/bgm_tracker.ts");
 const snd_dma = await import("../src/core/client/snd_dma.ts");
 import { sound_state } from "../src/core/client/sound_state.ts";
-const pak = await import("../src/core/pak.ts");
+const pak = await import("../src/core/pak/pak.ts");
 const { UMX_FindMusic, UMX_GetFCI } = await import(
   "../src/core/client/snd_umx.ts"
 );

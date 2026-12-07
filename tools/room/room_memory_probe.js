@@ -37,9 +37,11 @@ sample("empty");
 
 // Everything game_server.ts imports (its main() only runs as the entry point)
 await import("../../server/game_server.ts");
-const { COM_InitArgv, LOC_Init } = await import("../../src/core/common.ts");
+const { COM_InitArgv, LOC_Init } = await import(
+  "../../src/core/common/common.ts"
+);
 const { COM_AddPakSequence, COM_EnsureFile, COM_SetLazyPakSize } = await import(
-  "../../src/core/pak.ts"
+  "../../src/core/pak/pak.ts"
 );
 const { Cbuf_Init, Cmd_Init } = await import("../../src/core/console/cmd.ts");
 const { Host_InitCommands } = await import("../../src/core/host_cmd.ts");

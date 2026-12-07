@@ -22,7 +22,7 @@ import {
   MSG_ReadByte,
   MSG_ReadShort,
   Q_atof,
-} from "../common.ts";
+} from "../common/common.ts";
 import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "../console/cmd.ts";
 import { Cvar_RegisterVariable, cvar_t } from "../console/cvar.ts";
 import { Q_FormatFloat } from "../progs/pr_sprintf.ts";

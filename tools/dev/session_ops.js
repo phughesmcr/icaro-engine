@@ -68,7 +68,7 @@ export async function Dev_SessionOps(src, repo, line) {
       if (typeof name !== "string" || /^[^"\s;]+$/.test(name) === false) {
         throw new Error("map: bad map name " + JSON.stringify(name));
       }
-      const pak = await engine("core/pak.ts");
+      const pak = await engine("core/pak/pak.ts");
       // checked before the running game ends
       if (await pak.COM_EnsureFile("maps/" + name + ".bsp") !== true) {
         return "missing";

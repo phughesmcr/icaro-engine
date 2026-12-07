@@ -24,7 +24,7 @@ import {
 } from "./gl_mesh.ts";
 import { Mod_LoadMD5MeshModel as Mod_LoadMD5MeshModel_md5 } from "./gl_md5.ts";
 import { r_nolerp_list } from "../core/render.ts";
-import { Con_Printf } from "../core/common.ts";
+import { Con_Printf } from "../core/common/common.ts";
 import { Image_FindExternal, Image_LoadExternal } from "../core/image.ts";
 import {
   _allGameTextures,

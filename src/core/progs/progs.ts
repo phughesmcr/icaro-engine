@@ -1,7 +1,7 @@
 // Origin: WinQuake/progs.h; QuakeSpasm Quake/progs.h; Ironwail Quake/progs.h; Ironwail Quake/pr_cmds.c
 // program execution definitions
 
-import { link_t } from "../common.ts";
+import { link_t } from "../common/common.ts";
 import { Sys_Error } from "../../platform/sys.ts";
 import { entity_state_t } from "../engine_defs.ts";
 import { OFS_RETURN } from "./pr_comp.ts";

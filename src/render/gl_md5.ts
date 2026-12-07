@@ -26,9 +26,9 @@
 //   only as .lmp (what the rerelease ships), not .png, .tga, .jpg or .pcx.
 
 import * as THREE from "three";
-import { Con_DPrintf, Con_Printf } from "../core/common.ts";
+import { Con_DPrintf, Con_Printf } from "../core/common/common.ts";
 import { r_avertexnormals } from "./anorm_dots.ts";
-import { COM_FindFile } from "../core/pak.ts";
+import { COM_FindFile } from "../core/pak/pak.ts";
 import { vid } from "../platform/vid_state.ts";
 import {
   aliashdr_t,

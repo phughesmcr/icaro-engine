@@ -3,7 +3,7 @@
 // sends a prespawning client one buffer per message, then svc_signonnum 2.
 
 import { assert } from "./support/assert.js";
-import { sizebuf_t, SZ_Write } from "../src/core/common.ts";
+import { sizebuf_t, SZ_Write } from "../src/core/common/common.ts";
 import { MAX_MSGLEN } from "../src/games/quake/quakedef.ts";
 import * as net from "../src/core/net/net.ts";
 import {

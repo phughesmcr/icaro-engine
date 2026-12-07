@@ -1,5 +1,5 @@
 import { assertEqual } from "./support/assert.js";
-import { msg_state } from "../src/core/msg_state.ts";
+import { msg_state } from "../src/core/common/msg_state.ts";
 // Host_Error, Host_EndGame and Sys_Error take printf-style arguments, as in
 // C. A lone message is left as it is, whatever % it holds.
 
@@ -21,7 +21,7 @@ const { Sys_Error, Sys_IsFatalError, SysError } = await import(
 await import("../src/platform/browser/sys_browser.ts");
 const { cls } = await import("../src/core/client/client.ts");
 const net = await import("../src/core/net/net.ts");
-const common = await import("../src/core/common.ts");
+const common = await import("../src/core/common/common.ts");
 const { SND_LARGEENTITY, svc_signonnum, svc_sound } = await import(
   "../src/games/shared/protocol.ts"
 );

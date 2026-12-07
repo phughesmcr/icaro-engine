@@ -4,7 +4,7 @@ import { menu_state } from "../src/games/shared/menu_state.ts";
 import { cmd_state } from "../src/core/console/cmd_state.ts";
 import { cvar_state } from "../src/core/console/cvar_state.ts";
 import { tl_state } from "../src/platform/browser/touch_layout_state.ts";
-import { key_state } from "../src/core/key_state.ts"; // Touch HUD layout profiles (touch_layout.ts), the touch controls placing
+import { key_state } from "../src/core/keys/key_state.ts"; // Touch HUD layout profiles (touch_layout.ts), the touch controls placing
 // buttons from them (touch.ts), and the layout editor (touch_editor.ts)
 
 // Bootstrap the renderer's circular module graph in its safe order
@@ -404,7 +404,7 @@ Deno.test("touch_layout switches profiles", () => {
 });
 
 Deno.test("Touch Controls menu: Enter on Edit Layout opens the editor, the arrows don't", async () => {
-  const keys = await import("../src/core/keys.ts");
+  const keys = await import("../src/core/keys/keys.ts");
   const menu = await import("../src/games/quake/menu.ts");
   const hadWindow = "window" in globalThis;
   if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };

@@ -1,6 +1,6 @@
 // cl_parse.ts: server messages (achievements, lazily loaded maps).
 import { assert, assertEqual } from "./support/assert.js";
-import { msg_state } from "../src/core/msg_state.ts";
+import { msg_state } from "../src/core/common/msg_state.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
@@ -15,7 +15,7 @@ const { cl, cls, ca_connected, ca_disconnected } = await import(
   "../src/core/client/client.ts"
 );
 const net = await import("../src/core/net/net.ts");
-const common = await import("../src/core/common.ts");
+const common = await import("../src/core/common/common.ts");
 const { TC_BindClient, TC_InitClMain } = await import(
   "./support/client_bind.js"
 );
@@ -25,8 +25,8 @@ const { client_t, sv, svs } = await import("../src/core/server/server.ts");
 const { server_context } = await import("../src/core/server_context.ts");
 const { quakeGame } = await import("../src/games/quake/game.ts");
 const { net_state } = await import("../src/core/net/net_state.ts");
-const { SZ_Alloc } = await import("../src/core/common.ts");
-const { COM_SetLooseFileBasePath } = await import("../src/core/pak.ts");
+const { SZ_Alloc } = await import("../src/core/common/common.ts");
+const { COM_SetLooseFileBasePath } = await import("../src/core/pak/pak.ts");
 const {
   PROTOCOL_ICARO,
   PROTOCOL_VERSION,

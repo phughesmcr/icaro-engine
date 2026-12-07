@@ -18,7 +18,7 @@ import {
   Cmd_FindCommand,
   Cmd_RemoveCommand,
 } from "../console/cmd.ts";
-import { Con_DPrintf, Con_Printf } from "../com_args.ts";
+import { Con_DPrintf, Con_Printf } from "../common/com_args.ts";
 import { Cvar_Set, Cvar_SetFromServer, cvar_t } from "../console/cvar.ts";
 import { cvar_state } from "../console/cvar_state.ts";
 import {
@@ -45,7 +45,7 @@ import {
   PICFLAG_NOLOAD,
 } from "./gl_draw.ts";
 import { host_timing } from "../host_state.ts";
-import { COM_LoadFile } from "../pak.ts";
+import { COM_LoadFile } from "../pak/pak.ts";
 import * as pf from "../progs/pr_builtins.ts";
 import {
   DEF_SAVEGLOBAL,
@@ -88,7 +88,7 @@ import {
   sv_qcvm,
 } from "../progs/progs_state.ts";
 import { GAME_COOP } from "../protocol_defs.ts";
-import { Q_atof } from "../sz.ts";
+import { Q_atof } from "../common/sz.ts";
 import { d_8to24table } from "../../platform/vid_state.ts";
 import { cl } from "./client.ts";
 import { CL_StuffTextIsLocal } from "./cl_parse.ts";

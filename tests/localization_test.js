@@ -4,9 +4,9 @@
 // fixture is hand-written, not the commercial file.
 
 import { assertEqual } from "./support/assert.js";
-import * as common from "../src/core/common.ts";
+import * as common from "../src/core/common/common.ts";
 import { Cvar_Set, Cvar_VariableString } from "../src/core/console/cvar.ts";
-import { COM_AddPack } from "../src/core/pak.ts";
+import { COM_AddPack } from "../src/core/pak/pak.ts";
 import { PR_InitBuiltins } from "../src/core/server/pr_cmds.ts";
 import { OFS_PARM0 } from "../src/core/progs/pr_comp.ts";
 import {

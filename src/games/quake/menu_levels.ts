@@ -2,8 +2,8 @@
 // the episode and level tables
 // LibreQuake's are Icaro's own.
 
-import { COM_FileExists } from "../../core/pak.ts";
-import { com_args_state } from "../../core/com_args_state.ts";
+import { COM_FileExists } from "../../core/pak/pak.ts";
+import { com_args_state } from "../../core/common/com_args_state.ts";
 import { quake_args_state } from "./content.ts";
 import type {
   MenuEpisode,

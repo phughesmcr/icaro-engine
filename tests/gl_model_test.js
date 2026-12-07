@@ -30,7 +30,7 @@ const { MAX_MOD_KNOWN, ModelCache, readString } = await import(
   "../src/core/model/model_cache.ts"
 );
 const bspfile = await import("../src/core/bspfile.ts");
-const { COM_AddPack } = await import("../src/core/pak.ts");
+const { COM_AddPack } = await import("../src/core/pak/pak.ts");
 const { GL_LoadTexture } = await import("../src/render/gl_model_upload.ts");
 
 function makeTexture(name) {

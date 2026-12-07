@@ -4,7 +4,7 @@
 import { assert, assertEqual } from "./support/assert.js";
 import { TC_BindClient } from "./support/client_bind.js";
 
-const keys = await import("../src/core/keys.ts");
+const keys = await import("../src/core/keys/keys.ts");
 const cmd = await import("../src/core/console/cmd.ts");
 const state = await import("../src/games/shared/menu_state.ts");
 const dispatch = await import("../src/games/shared/menu_dispatch.ts");

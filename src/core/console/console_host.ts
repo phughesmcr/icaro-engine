@@ -16,11 +16,11 @@ import {
   key_message,
 } from "../../platform/input_port.ts";
 import { Storage_SetSetting } from "../../platform/storage_port.ts";
-import { key_lines } from "../key_tables.ts";
+import { key_lines } from "../keys/key_tables.ts";
 import { ca_connected, SIGNONS } from "../client_host.ts";
-import { key_state } from "../key_state.ts";
+import { key_state } from "../keys/key_state.ts";
 import { game_client_state } from "../game_client.ts";
-import { COM_ListFiles } from "../pak.ts";
+import { COM_ListFiles } from "../pak/pak.ts";
 import { type con_state_t, createConState } from "./con_state.ts";
 import { sprintf } from "./sprintf.ts";
 import { ConsoleBuffer } from "./con_buffer.ts";

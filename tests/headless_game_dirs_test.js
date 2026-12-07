@@ -14,7 +14,7 @@ import {
   COM_EnsureFile,
   COM_LoadFile,
   COM_LoadFileAsString,
-} from "../src/core/pak.ts";
+} from "../src/core/pak/pak.ts";
 import "../src/core/host.ts";
 import { sv } from "../src/core/server/server.ts";
 import {

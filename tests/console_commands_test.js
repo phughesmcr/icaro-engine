@@ -29,8 +29,8 @@ import {
 } from "../src/core/server/server.ts";
 import { qcvm } from "../src/core/progs/progs_state.ts";
 import { host_state } from "../src/core/host_state.ts";
-import { K_F11, keybindings } from "../src/core/keys.ts";
-import { COM_AddGameDirectory } from "../src/core/pak.ts";
+import { K_F11, keybindings } from "../src/core/keys/keys.ts";
+import { COM_AddGameDirectory } from "../src/core/pak/pak.ts";
 
 // Host_Init runs once per process; the tests share this host and run in order
 await headless_init(contentGame);

@@ -13,7 +13,7 @@ import {
   K_UPARROW,
   key_game,
   key_menu,
-} from "../../core/keys.ts";
+} from "../../core/keys/keys.ts";
 import { NET_RegisterPort } from "../../platform/net_framing.ts";
 import { Sys_PageURL } from "../../platform/sys.ts";
 import {

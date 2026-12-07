@@ -2,7 +2,12 @@
 // entity dictionary
 
 import { Sys_Error } from "../../platform/sys.ts";
-import { ComParser, Con_DPrintf, Con_Printf, Q_atof } from "../common.ts";
+import {
+  ComParser,
+  Con_DPrintf,
+  Con_Printf,
+  Q_atof,
+} from "../common/common.ts";
 import { Cmd_AddCommand, Cmd_Argv } from "../console/cmd.ts";
 import {
   Cvar_Create,

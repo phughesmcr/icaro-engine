@@ -6,7 +6,7 @@
 import { assertEqual } from "./support/assert.js";
 import { server_context } from "../src/core/server_context.ts";
 import { qcvm } from "../src/core/progs/progs_state.ts";
-const common = await import("../src/core/common.ts");
+const common = await import("../src/core/common/common.ts");
 const { quakeContent } = await import("../src/games/quake/content.ts");
 common.COM_SetContent(quakeContent);
 const cmd = await import("../src/core/console/cmd.ts");
@@ -256,8 +256,8 @@ Deno.test("serverprofile prints the average frame time every 1000 frames", () =>
 // and common.c. The game data is synthetic: <dir>/id1, two mod directories and
 // one without a pak0.pak.
 
-const pak = await import("../src/core/pak.ts");
-const { com_args_state } = await import("../src/core/com_args_state.ts");
+const pak = await import("../src/core/pak/pak.ts");
+const { com_args_state } = await import("../src/core/common/com_args_state.ts");
 
 // A pak of [name, length] entries, all zeros
 function makePak(entries) {

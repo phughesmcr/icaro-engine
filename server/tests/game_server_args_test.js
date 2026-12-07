@@ -1,5 +1,5 @@
 import { assertEqual } from "../../tests/support/assert.js";
-import { com_args_state } from "../../src/core/com_args_state.ts";
+import { com_args_state } from "../../src/core/common/com_args_state.ts";
 import {
   quake_args_state,
   quakeContent,
@@ -16,7 +16,7 @@ const {
   configError,
   wsTrustConfig,
 } = await import("../game_server.ts");
-const common = await import("../../src/core/common.ts");
+const common = await import("../../src/core/common/common.ts");
 common.COM_SetContent(quakeContent);
 const { Room_IsRogue } = await import("../room_config.ts");
 const { GD_GameBaseDirectory } = await import("../../gamedata/game_data.ts");

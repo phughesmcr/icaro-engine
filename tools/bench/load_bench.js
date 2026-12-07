@@ -4,7 +4,7 @@
 //
 //   deno run --allow-read tools/bench/load_bench.js [-runs N]
 
-import { COM_EnsureFile } from "../../src/core/pak.ts";
+import { COM_EnsureFile } from "../../src/core/pak/pak.ts";
 import { Cmd_Init } from "../../src/core/console/cmd.ts";
 import { Mod_FindName } from "../../src/core/model/mod_shared.ts";
 import {

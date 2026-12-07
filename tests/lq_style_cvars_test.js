@@ -9,7 +9,7 @@ import { vid_state } from "../src/platform/vid_state.ts";
 await import("../src/render/gl_rsurf.ts");
 
 const gl_rmisc = await import("../src/render/gl_rmisc.ts");
-const common = await import("../src/core/common.ts");
+const common = await import("../src/core/common/common.ts");
 const cmd = await import("../src/core/console/cmd.ts");
 const consolejs = await import("../src/core/console/console.ts");
 const { Cvar_FindVar, Cvar_Set } = await import("../src/core/console/cvar.ts");

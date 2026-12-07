@@ -4,12 +4,12 @@ import {
   COM_AddGameDirectory,
   COM_AddPakSequence,
   COM_SetLooseFileBasePaths,
-} from "../../src/core/pak.ts";
+} from "../../src/core/pak/pak.ts";
 import {
   COM_InitArgv,
   COM_SetContent,
   LOC_Init,
-} from "../../src/core/common.ts";
+} from "../../src/core/common/common.ts";
 import { gameContent } from "../../src/app/games.ts";
 import { Cbuf_Init } from "../../src/core/console/cmd.ts";
 import { Memory_Init } from "../../src/core/zone.ts";

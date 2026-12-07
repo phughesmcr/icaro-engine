@@ -26,7 +26,7 @@ import {
   K_RIGHTARROW,
   K_UPARROW,
   key_menu,
-} from "../../core/keys.ts";
+} from "../../core/keys/keys.ts";
 import { M_Menu_Advanced_f } from "./menu_advanced.ts";
 import {
   M_DrawCharacter,

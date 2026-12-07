@@ -15,7 +15,7 @@ import {
   PE_UPDATE_BACKUP,
   SV_RATE_DEFAULT,
 } from "../protocol_defs.ts";
-import { sizebuf_t } from "../common.ts";
+import { sizebuf_t } from "../common/common.ts";
 import type { edict_t } from "../progs/progs.ts";
 import type { model_t } from "../model/mod_types.ts";
 import type { qsocket_t } from "../net/net.ts";

@@ -13,7 +13,7 @@
  * server, that is most moves). Loopback has no sequences and isn't counted.
  */
 
-import { Con_Printf } from "../common.ts";
+import { Con_Printf } from "../common/common.ts";
 import { cvar_t } from "../console/cvar.ts";
 import type { qsocket_t } from "./net.ts";
 

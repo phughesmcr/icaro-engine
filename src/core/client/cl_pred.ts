@@ -4,7 +4,7 @@
 import { SERVER_OK } from "../../platform/trust.ts";
 import { VectorCopy, VectorSubtract } from "../mathlib.ts";
 import type { Vec3Read } from "../mathlib.ts";
-import { Con_Printf, Q_atof } from "../common.ts";
+import { Con_Printf, Q_atof } from "../common/common.ts";
 import { Cvar_RegisterVariable, cvar_t } from "../console/cvar.ts";
 import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "../console/cmd.ts";
 import {
@@ -33,7 +33,7 @@ import {
   cls,
   packet_entities_t,
 } from "./client.ts";
-import { key_state } from "../key_state.ts";
+import { key_state } from "../keys/key_state.ts";
 import { key_console, key_menu } from "../../platform/input_port.ts";
 import { NET_DiagChoke, NET_DiagLoss } from "../net/net_diag.ts";
 import { STAT_HEALTH } from "../engine_defs.ts";

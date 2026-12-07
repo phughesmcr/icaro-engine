@@ -5,7 +5,7 @@
 
 import { assert } from "./support/assert.js";
 import { EF_DIMLIGHT } from "../src/core/model/mod_types.ts";
-import { sizebuf_t } from "../src/core/common.ts";
+import { sizebuf_t } from "../src/core/common/common.ts";
 import {
   ddef_t,
   DEF_SAVEGLOBAL,

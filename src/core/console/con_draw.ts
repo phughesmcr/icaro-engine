@@ -8,8 +8,8 @@
  */
 
 import { key_console, key_message } from "../../platform/input_port.ts";
-import { key_lines, MAXCMDLINE } from "../key_tables.ts";
-import { key_state } from "../key_state.ts";
+import { key_lines, MAXCMDLINE } from "../keys/key_tables.ts";
+import { key_state } from "../keys/key_state.ts";
 import { type ConsoleBuffer, NUM_CON_TIMES } from "./con_buffer.ts";
 import type { con_state_t } from "./con_state.ts";
 

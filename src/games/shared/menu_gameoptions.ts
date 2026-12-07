@@ -21,7 +21,7 @@ import {
   K_UPARROW,
   key_game,
   key_menu,
-} from "../../core/keys.ts";
+} from "../../core/keys/keys.ts";
 import { type net_room_t } from "../../core/net/net_main.ts";
 import { coop, skill, sv, svs, teamplay } from "../../core/server/server.ts";
 import { Turnstile_Cancel } from "../../platform/input_port.ts";

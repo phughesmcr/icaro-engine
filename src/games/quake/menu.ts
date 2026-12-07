@@ -15,8 +15,8 @@ import {
   K_RIGHTARROW,
   K_UPARROW,
   key_menu,
-} from "../../core/keys.ts";
-import { COM_FindFile } from "../../core/pak.ts";
+} from "../../core/keys/keys.ts";
+import { COM_FindFile } from "../../core/pak/pak.ts";
 import { advancedScreen, advPageScreen } from "../shared/menu_advanced.ts";
 import {
   M_InGame,

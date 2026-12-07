@@ -11,7 +11,7 @@ await import("../src/render/gl_rsurf.ts");
 const gl_world_meshes = await import("../src/render/gl_world_meshes.ts");
 const model_mod = await import("../src/core/model/model.ts");
 const bspfile = await import("../src/core/bspfile.ts");
-const { COM_AddPack } = await import("../src/core/pak.ts");
+const { COM_AddPack } = await import("../src/core/pak/pak.ts");
 const { d_8to24table, vid } = await import("../src/platform/browser/vid.ts");
 const { TR_BindClient } = await import("./support/render_bind.js");
 TR_BindClient();

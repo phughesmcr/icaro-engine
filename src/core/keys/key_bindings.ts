@@ -13,7 +13,7 @@ import {
   KEY_COUNT,
   Key_KeynumToString,
   Key_StringToKeynum,
-} from "../key_tables.ts";
+} from "./key_tables.ts";
 
 /** Command argument reader used by the `bind` and `unbind` console commands. */
 export interface KeyBindingCommandArgs {

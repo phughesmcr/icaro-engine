@@ -43,7 +43,7 @@ import {
 import { SV_TestState } from "./support/sv_test_state.js";
 import { qcvm } from "../src/core/progs/progs_state.ts";
 import { server_context } from "../src/core/server_context.ts";
-import { sizebuf_t } from "../src/core/common.ts";
+import { sizebuf_t } from "../src/core/common/common.ts";
 import {
   SV_CheckMovevars,
   SV_UpdateToReliableMessages,

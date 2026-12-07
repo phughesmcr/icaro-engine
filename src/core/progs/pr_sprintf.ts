@@ -4,7 +4,7 @@
 // q_snprintf. Not in id's Quake: this backs the sprintf (#627) extension
 // builtin.
 
-import { Con_Warning } from "../common.ts";
+import { Con_Warning } from "../common/common.ts";
 import { PR_GetString } from "./progs.ts";
 import { OFS_PARM0 } from "./pr_comp.ts";
 import { qcvm } from "./progs_state.ts";

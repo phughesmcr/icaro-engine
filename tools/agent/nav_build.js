@@ -18,8 +18,8 @@ import {
   COM_EnsureFile,
   COM_ListFiles,
   COM_SetLooseFileBasePaths,
-} from "../../src/core/pak.ts";
-import { COM_InitArgv } from "../../src/core/common.ts";
+} from "../../src/core/pak/pak.ts";
+import { COM_InitArgv } from "../../src/core/common/common.ts";
 import { Memory_Init } from "../../src/core/zone.ts";
 import { Mod_SetLoadClientAssets } from "../../src/core/model/mod_shared.ts";
 import { Mod_ForName, Mod_Init } from "../../src/core/model/model.ts";

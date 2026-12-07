@@ -8,10 +8,10 @@
  * @module
  */
 
-import { Sys_Error } from "../platform/sys.ts";
-import { Cvar_RegisterVariable, Cvar_Set, cvar_t } from "./console/cvar.ts";
-import { COM_BaseIsOwnData, COM_LoadFile } from "./pak.ts";
-import { Con_Printf } from "./common/con_print.ts";
+import { Sys_Error } from "../../platform/sys.ts";
+import { Cvar_RegisterVariable, Cvar_Set, cvar_t } from "../console/cvar.ts";
+import { COM_BaseIsOwnData, COM_LoadFile } from "../pak/pak.ts";
+import { Con_Printf } from "./con_print.ts";
 import { com_args_state } from "./com_args_state.ts";
 
 export {
@@ -26,7 +26,7 @@ export {
   SZ_GetSpace,
   SZ_Print,
   SZ_Write,
-} from "./common/sizebuf.ts";
+} from "./sizebuf.ts";
 
 export {
   ClearLink,
@@ -34,7 +34,7 @@ export {
   InsertLinkBefore,
   link_t,
   RemoveLink,
-} from "./common/link.ts";
+} from "./link.ts";
 
 export {
   COM_Parse,
@@ -44,7 +44,7 @@ export {
   Q_atoi,
   q_isspace,
   Q_SkipSpace,
-} from "./common/parse.ts";
+} from "./parse.ts";
 
 export {
   COM_DefaultExtension,
@@ -52,13 +52,13 @@ export {
   COM_FileExtension,
   COM_SkipPath,
   COM_StripExtension,
-} from "./common/path.ts";
+} from "./path.ts";
 
 export {
   COM_AdvanceLineWrapped,
   COM_WordLength,
   COM_WordWrap,
-} from "./common/wordwrap.ts";
+} from "./wordwrap.ts";
 
 export {
   Con_DPrintf,
@@ -66,7 +66,7 @@ export {
   Con_SetPrintFunctions,
   Con_Warning,
   type PrintFn,
-} from "./common/con_print.ts";
+} from "./con_print.ts";
 
 export { createParseState } from "./parse_state.ts";
 

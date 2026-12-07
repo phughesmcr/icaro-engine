@@ -1,5 +1,5 @@
 // Writes a Quake PAK file (web-only tooling; the format is id's pak files,
-// read by src/core/pak.ts): "PACK", the directory's offset and length, the
+// read by src/core/pak/pak.ts): "PACK", the directory's offset and length, the
 // files' bytes back to back, then 64-byte directory entries (56-byte name,
 // offset, length).
 //

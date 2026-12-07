@@ -10,7 +10,7 @@ import {
   MSG_WriteString,
   SZ_Alloc,
   SZ_Clear,
-} from "../common.ts";
+} from "../common/common.ts";
 import {
   NET_AbortConnect,
   NET_CanSendMessage,
@@ -21,7 +21,7 @@ import {
   NET_SetQuietConnect,
 } from "../net/net_main.ts";
 import type { qsocket_t } from "../net/net.ts";
-import { COM_ErrorMessage } from "../pak.ts";
+import { COM_ErrorMessage } from "../pak/pak.ts";
 import {
   CLR_Cancel,
   CLR_CanReconnect,
@@ -118,7 +118,7 @@ import {
   SCR_UpdateZoom,
 } from "./gl_screen.ts";
 import { S_StopAllSounds } from "./snd_dma.ts";
-import { key_menu } from "../keys.ts";
+import { key_menu } from "../keys/keys.ts";
 import { V_ResetEffects, V_ResetPunchAngles, V_UsePrediction } from "./view.ts";
 import { Sys_FloatTime, Sys_PageURL } from "../../platform/sys.ts";
 import {
@@ -1704,7 +1704,7 @@ import {
 } from "./cl_input.ts";
 import { IN_Move, INPUT_RegisterPort } from "../../platform/input_port.ts";
 import { host_timing } from "../host_state.ts";
-import { key_state } from "../key_state.ts";
+import { key_state } from "../keys/key_state.ts";
 
 // cl_main.c's cvars, defined in cl_shared.ts so the client's lower modules
 // needn't import this one

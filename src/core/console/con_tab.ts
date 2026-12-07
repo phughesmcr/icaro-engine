@@ -9,16 +9,16 @@
  * @module
  */
 
-import { Con_Printf } from "../com_args.ts";
+import { Con_Printf } from "../common/com_args.ts";
 import {
   Key_KeynumToString,
   key_lines,
   Key_LineString,
   keybindings,
   MAXCMDLINE,
-} from "../key_tables.ts";
-import { key_state } from "../key_state.ts";
-import { COM_ListFiles } from "../pak.ts";
+} from "../keys/key_tables.ts";
+import { key_state } from "../keys/key_state.ts";
+import { COM_ListFiles } from "../pak/pak.ts";
 import { CommandLine } from "./cmd_args.ts";
 import {
   type cmd_function_t,
