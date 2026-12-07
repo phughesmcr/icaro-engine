@@ -16,7 +16,7 @@ import {
 } from "../common.ts";
 import { NUM_FOR_EDICT } from "../progs/progs.ts";
 import type { edict_t } from "../progs/progs.ts";
-import type { sizebuf_t } from "../sz.ts";
+import type { SizeBufLike } from "../sz.ts";
 import { server_context } from "../server_context.ts";
 import { MAX_DATAGRAM, MAX_SOUNDS } from "../engine_defs.ts";
 import {
@@ -84,7 +84,7 @@ function SV_MarkDatagram() {
  * Otherwise the longest run of whole chunks from its start that fits is
  * copied, so the frame's first sounds and particles still reach the client.
  */
-export function SV_CopyServerDatagram(msg: sizebuf_t) {
+export function SV_CopyServerDatagram(msg: SizeBufLike) {
   const datagram = sv.datagram;
 
   // copy the server datagram if there is space

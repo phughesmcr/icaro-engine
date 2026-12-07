@@ -82,7 +82,9 @@ andrei-drexler/ironwail, compared with src/ Origin headers. December 2026.
 | `src/core/server/` | sv_main, sv_phys, sv_move, sv_user, sv_send, world, server.h, progdefs, server builtins. QW sv_nchan reliable-buffer behaviour is inside sv_main.ts SV_UpdateToReliableMessages, not its own file. |
 | `src/core/client/` | cl_*, view, chase, gl_screen, console draw path, sound, QW pmove and cl_pred. |
 | `src/core/progs/` | Interpreter, edicts, progs.dat, shared builtins, sv_qcvm and cl_qcvm. |
-| `src/core/` | host, host_cmd, cmd, cvar, pak, common, sz, msg, mathlib, crc, zone, net, keys, console. |
+| `src/core/console/` | console, cmd, cvar (`ConsoleSystem`, `CommandSystem`, `CvarRegistry`, `ConsoleHost`, `cbuf`, `cmd_args`, `con_buffer`, `con_tab`, `con_draw`, `sprintf`). |
+| `src/core/common/` | `SizeBuf` (`sizebuf.ts`), `MsgReader`/`MsgWriter` (`msg_io.ts`), `CommandArgs` (`com_args_host.ts`), `ComParser`/`COM_Parse` (`parse.ts`), `link.ts`, `path.ts`, `wordwrap.ts`, `con_print.ts`. |
+| `src/core/` | host, host_cmd, pak, common/sz/msg/com_args facades, mathlib, crc, zone, net, keys. |
 | `src/core/model/` | BSP, alias, sprite (Mod_ForName). WinQuake model.c and gl_model.c are merged here. GPU upload is src/render/gl_model_upload.ts. |
 | `src/render/` | GLQuake on Three.js (WebGPU, WebGL2 fallback). gl_world_*.ts draws the world. Lightmaps are built in GL_BuildLightmaps on R_NewMap. Only src/app/ imports this folder. |
 | `src/games/quake/` | Status bar, HUD, menu skins, item bits, default cfg. |
@@ -443,7 +445,7 @@ symbol.
 | Split | protocol.h | svc_*, clc_*, protocol 15, and signon. Re-exported for any Quake-format game. | src/core/protocol_defs.ts, src/games/shared/protocol.ts | WinQuake |
 | Ported | snd_dma.c | S_Init, S_StartSound, S_StaticSound, and S_Update. Channel paint is the snd_mix replacement. | src/core/client/snd_dma.ts | WinQuake |
 | Ported | snd_mem.c | S_LoadSound and WAV load. | src/core/client/snd_mem.ts | WinQuake |
-| Split | common.c | COM_Init, COM_Parse, pak search, SZ_*, and MSG_Read / MSG_Write, split across those modules. | src/core/common.ts, com_args.ts, pak.ts, sz.ts, msg.ts | WinQuake |
+| Split | common.c | COM_Init, COM_Parse, pak search, SZ_*, and MSG_Read / MSG_Write, split across those modules. | src/core/common.ts, src/core/common/ (sizebuf.ts, msg_io.ts, com_args_host.ts, parse.ts, link.ts, path.ts, wordwrap.ts, con_print.ts), com_args.ts, pak.ts, sz.ts, msg.ts | WinQuake |
 | Split | cmd.c | Cbuf_AddText, Cbuf_Execute, tokenized args, and Cmd_AddCommand. | src/core/console/cmd.ts, cmd_system.ts, cbuf.ts, cmd_args.ts, cmd_state.ts | WinQuake; QuakeSpasm; Ironwail |
 | Split | cvar.c | Cvar_RegisterVariable, Cvar_Set, Cvar_Command, and cvar console commands. | src/core/console/cvar.ts, cvar_registry.ts, cvar_cmds.ts, cvar_state.ts | WinQuake; QuakeSpasm; Ironwail; Quakespasm-Spiked |
 | Ported | mathlib.c | AngleVectors, BoxOnPlaneSide, and anglemod. | src/core/mathlib.ts | WinQuake |

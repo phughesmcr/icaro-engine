@@ -16,6 +16,7 @@ import {
   MSG_WriteShort,
   MSG_WriteString,
   sizebuf_t,
+  type SizeBufLike,
   SZ_Clear,
   SZ_Write,
 } from "../common.ts";
@@ -415,7 +416,7 @@ export function SV_SendServerinfo(client: client_t): void {
  * edgefriction, sv_maxvelocity and sv_altnoclip for pmove.ts's
  * NetQuake-physics mode.
  */
-export function SV_WriteMovevars(msg: sizebuf_t): void {
+export function SV_WriteMovevars(msg: SizeBufLike): void {
   MSG_WriteByte(msg, svc_stufftext);
   MSG_WriteString(
     msg,
@@ -885,7 +886,7 @@ export function SV_FatPVS(org: Vec3Read): Uint8Array {
 function SV_WriteDelta(
   from: entity_state_t,
   to: entity_state_t,
-  msg: sizebuf_t,
+  msg: SizeBufLike,
   force: boolean,
 ): void {
   // send an update
@@ -1110,7 +1111,7 @@ const PE_NUM_END = MAX_EDICTS;
 export function SV_EmitPacketEntities(
   client: client_t,
   to: packet_entities_t,
-  msg: sizebuf_t,
+  msg: SizeBufLike,
 ): void {
   let from: packet_entities_t | null;
   let oldmax;
@@ -1298,7 +1299,7 @@ export function SV_WriteEntitiesToClient(
   client: client_t,
   clent: edict_t,
   pvs: Uint8Array,
-  msg: sizebuf_t,
+  msg: SizeBufLike,
 ): void {
   // this is the frame we are creating
   const frame = client.frames[client.outgoing_sequence & PE_UPDATE_MASK];
@@ -1434,7 +1435,7 @@ function SV_AddLerpFinish(ent: edict_t, num: number): void {
  * (the client assumes 0.1 s for those); room is kept for an empty
  * svc_packetentities after it.
  */
-function SV_WriteLerpFinish(msg: sizebuf_t): void {
+function SV_WriteLerpFinish(msg: SizeBufLike): void {
   const room = msg.maxsize - msg.cursize - ICARO_EXT_HEADER_BYTES -
     MIN_PACKETENTITIES_BYTES;
   let count = sv_lerp_count;
@@ -1483,7 +1484,7 @@ export function SV_EntScale(ent: edict_t): number {
  * client draws those at the default scale for this frame); room is kept for
  * an empty svc_packetentities after it.
  */
-function SV_WriteEntScale(msg: sizebuf_t): void {
+function SV_WriteEntScale(msg: SizeBufLike): void {
   const room = msg.maxsize - msg.cursize - ICARO_EXT_HEADER_BYTES -
     MIN_PACKETENTITIES_BYTES;
   let count = sv_scale_count;
@@ -1537,7 +1538,7 @@ function SV_UpdateEntAlpha(ent: edict_t): void {
 
 export function SV_WriteClientdataToMessage(
   ent: edict_t,
-  msg: sizebuf_t,
+  msg: SizeBufLike,
 ): void {
   // send a damage message
   if (ent.v.dmg_take || ent.v.dmg_save) {
@@ -1739,7 +1740,7 @@ type client_lastcmd_t = client_t & {
 
 /** QuakeWorld-style delta compression for usercmd_t */
 function MSG_WriteDeltaUsercmd(
-  buf: sizebuf_t,
+  buf: SizeBufLike,
   from: usercmd_like_t,
   cmd: usercmd_like_t,
 ): void {
@@ -1828,7 +1829,7 @@ export function SV_WritePlayersToClient(
   _client: client_t,
   clent: edict_t,
   pvs: Uint8Array,
-  msg: sizebuf_t,
+  msg: SizeBufLike,
 ): void {
   // Find player model index if not cached
   if (sv_playermodel === 0) {

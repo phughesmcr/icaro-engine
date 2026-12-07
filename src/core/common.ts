@@ -17,8 +17,10 @@ import { com_args_state } from "./com_args_state.ts";
 export {
   COM_HostError,
   COM_SetHostError,
+  SizeBuf,
   sizebuf_t,
   type SizeBufLike,
+  type SizeBufOptions,
   SZ_Alloc,
   SZ_Clear,
   SZ_GetSpace,
@@ -82,6 +84,7 @@ export {
 export { createMsgState, type msg_state_t } from "./msg_state.ts";
 
 export {
+  defaultMsgReader,
   MSG_ANGLE_16,
   MSG_ANGLE_8,
   MSG_ANGLE_FLOAT,
@@ -112,6 +115,10 @@ export {
   MSG_WriteLong,
   MSG_WriteShort,
   MSG_WriteString,
+  MsgReader,
+  type MsgReaderOptions,
+  MsgWriter,
+  type MsgWriterOptions,
 } from "./msg.ts";
 
 export {
@@ -121,6 +128,8 @@ export {
   COM_InitArgv,
   COM_RESERVED_GAMEDIRS,
   COM_SetContent,
+  CommandArgs,
+  defaultComArgs,
   type GameContent,
   type MissionPack,
 } from "./com_args.ts";
