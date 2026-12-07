@@ -6,8 +6,8 @@
 // client; this keeps the client and turns only its output off.
 //
 //   import { headless_init, headless_map, headless_frame } from './src/app/headless_host.ts';
-//   import { defaultGame } from './src/app/client_games.ts';
-//   await headless_init(defaultGame);     // mounts the repository's data, runs Host_Init
+//   import { contentGame } from './src/app/client_games.ts';
+//   await headless_init(contentGame);     // mounts the repository's data, runs Host_Init
 //   await headless_map(GD_MAPS.level);    // resolves once the client has signed on
 //   for (let i = 0; i < 720; i++) headless_frame(); // 10 s of game time
 //
@@ -15,9 +15,9 @@
 // game data mounts before Host_Init, as common.c does, so a mission
 // pack's gfx.wad is the one loaded:
 //
-//   await headless_init(defaultGame, { argv: ['-hipnotic'], pak_sequence: true });
-//   await headless_init(defaultGame, { base: '/home/me/.quake/rerelease', argv: ['-game', 'mg1'] });
-//   await headless_init(defaultGame, { game_dirs: ['/path/to/quoth'] });
+//   await headless_init(contentGame, { argv: ['-hipnotic'], pak_sequence: true });
+//   await headless_init(contentGame, { base: '/home/me/.quake/rerelease', argv: ['-game', 'mg1'] });
+//   await headless_init(contentGame, { game_dirs: ['/path/to/quoth'] });
 //
 // The caller passes the game, so this file imports none and a test can pass a
 // stub (tests/stub_client_game_test.js).
@@ -45,7 +45,7 @@
 // A room runs in real time, so such a client is stepped on the wall clock
 // (headless_run), not as fast as it can go:
 //
-//   await headless_init(defaultGame, { websocket: true });
+//   await headless_init(contentGame, { websocket: true });
 //   await headless_connect('ws://127.0.0.1:27500'); // sv.active stays false
 //   await headless_run(5);                          // 5 s of play
 //
@@ -79,7 +79,7 @@ import {
 } from "../core/pak.ts";
 import { Host_Frame, Host_Init } from "../core/host.ts";
 import { CL_Host_Register } from "../core/client/cl_host.ts";
-import type { PlayableGame } from "../core/game_module.ts";
+import type { GameChoice } from "../core/game_module.ts";
 import { Cbuf_AddText } from "../core/cmd.ts";
 import { Mod_SetLoadClientAssets } from "../core/model/model.ts";
 import { ca_connected, cls, SIGNONS } from "../core/client/client.ts";
@@ -387,8 +387,8 @@ export function headless_search_paths(opts: HeadlessOptions = {}) {
  * minus its demo loop) and turns the 3D view off. Resolves once the host is
  * ready for commands and frames.
  *
- * playable: both halves of the game to run, and its content
- *   (src/app/client_games.ts has them).
+ * choice: the game to run and its content: contentGame, which the mounted
+ *   paks name, or a fixedGame (src/app/client_games.ts).
  * opts.pak: path of the pak to mount (default gamedata/game_data.ts's GD_PAK, the
  *   repository's data, or <opts.base>/id1/pak0.pak). Only that file is
  *   mounted, so a local pak1.pak doesn't change what runs, unless
@@ -418,7 +418,7 @@ export function headless_search_paths(opts: HeadlessOptions = {}) {
  * static/).
  */
 export async function headless_init(
-  playable: PlayableGame,
+  choice: GameChoice,
   opts: HeadlessOptions = {},
 ) {
   if (headless_initialized === true) {
@@ -426,7 +426,7 @@ export async function headless_init(
   }
 
   // before the arguments are read: it names the mission packs
-  COM_SetContent(playable.content);
+  COM_SetContent(choice.content);
   const { pak, pak_sequence, argv, game_dirs, loose_dirs } =
     headless_search_paths(opts);
 
@@ -451,6 +451,7 @@ export async function headless_init(
   }
 
   COM_SetLooseFileBasePaths(loose_dirs);
+  const { game, clientGame } = choice.choose();
 
   // No renderer (decision 4): no draw data, external skins, .lit or MD5
   Mod_SetLoadClientAssets(false);
@@ -458,7 +459,7 @@ export async function headless_init(
     vid,
     renderer: null,
     // The game's client half: its menus, HUD and temp entities
-    game: playable.clientGame,
+    game: clientGame,
     getPaletteTable: () => d_8to24table,
     VID_Init: (palette, gammaparm) =>
       VID_Init(palette, gammaparm, { headless: true }),
@@ -481,7 +482,7 @@ export async function headless_init(
 
   await Host_Init(
     { argv, argc: argv.length, basedir: "" },
-    playable.game,
+    game,
     clhost,
   );
 

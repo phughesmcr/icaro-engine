@@ -18,10 +18,23 @@ export function TD_BasePakBytes() {
   return Base_Build(sources, Base_Progs(sources));
 }
 
+/** The base pak with its file `name` under another name, so without it. */
+export function TD_BasePakWithout(name) {
+  const pak = TD_BasePakBytes().slice();
+  const dir = new DataView(pak.buffer).getInt32(4, true);
+  for (let entry = dir; entry < pak.length; entry += 64) {
+    const end = pak.indexOf(0, entry);
+    if (new TextDecoder().decode(pak.subarray(entry, end)) !== name) continue;
+    pak[entry] = 95; // '_'
+    return pak;
+  }
+  throw new Error("TD_BasePakWithout: no " + name);
+}
+
 /**
  * Calls fn with the path of the base pak written to a temporary folder, which
  * is removed afterwards: headless_init mounts a file
- * (`TD_WithBasePak((pak) => headless_init(defaultGame, { pak }))`) and reads one this small
+ * (`TD_WithBasePak((pak) => headless_init(contentGame, { pak }))`) and reads one this small
  * whole.
  */
 export async function TD_WithBasePak(fn) {

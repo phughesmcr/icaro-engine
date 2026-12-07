@@ -11,7 +11,7 @@ import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { headless_init, headless_map } from "../../src/app/headless_host.ts";
-import { defaultGame } from "../../src/app/client_games.ts";
+import { contentGame } from "../../src/app/client_games.ts";
 import { Cvar_SetValue } from "../../src/core/cvar.ts";
 import { Con_SetAgentHook } from "../../src/core/console.ts";
 import { host_state } from "../../src/core/host_state.ts";
@@ -46,7 +46,7 @@ globalThis.__ICARO_QUIET_LOGS = true;
 console.log = (...args) => lines.push(args.join(" "));
 Con_SetAgentHook((txt) => lines.push(txt));
 try {
-  await headless_init(defaultGame, {
+  await headless_init(contentGame, {
     pak: pakPath,
     argv: ["-listen", `${MAX_PLAYERS}`],
   });

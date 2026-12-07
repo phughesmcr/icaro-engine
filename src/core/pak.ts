@@ -47,14 +47,26 @@ const PAK0_COUNT = 339;
 const PAK0_CRC = 32981;
 
 /**
- * Not in id's common.c. The file that marks a pak as Icaro's own base pak
- * (docs/base-content.md), which `deno task base-build` puts in it
- * (BASE_PAK_MARKER in base/gen/build.js, which base/tests/build_test.js
- * checks against this). COM_LoadPackDirectory exempts a pak that holds it from
- * com_modified. It is a marker, not a check: any pak that holds the file is
- * exempt.
+ * Not in id's common.c. The one-line file in a pak that names the game module
+ * its content plays with (COM_GameModuleName). In the base's own pak it also
+ * says the base is not id's data (COM_BaseIsOwnData).
  */
-export const BASE_PAK_MARKER = "icaro-base.txt";
+export const GAME_MODULE_FILE = "icaro-module.txt";
+
+/**
+ * What marked Icaro's base pak before GAME_MODULE_FILE did. Still read, and
+ * still in the pak (base/gen/build.js): the service worker (web/sw.js) answers
+ * with a stored pak when the network is slow or gone, so this code can meet an
+ * older pak, and an older client this one's.
+ */
+export const OLD_BASE_PAK_MARKER = "icaro-base.txt";
+
+/**
+ * The path_id of the base's paks: every entry point mounts the base first, and
+ * a game directory's is larger. The base has it even when it has no pak
+ * (LibreQuake's loose files), so a game directory never does.
+ */
+export const BASE_PATH_ID = 1;
 
 class packfile_t {
   declare name: string;
@@ -222,24 +234,17 @@ function COM_LoadPackDirectory(
     pack.files.push(file);
   }
 
-  // Deliberate deviation from id's common.c, which sets com_modified for any
-  // pak but id's own pak0 (so COM_CheckRegistered then demands pop.lmp).
-  // Icaro's own base pak (the file BASE_PAK_MARKER in it) is not a modified
-  // game: it ships no pop.lmp and `registered` stays 0. Any other pak is still
-  // checked as before, whatever it is named.
-  if (pack.files.some((f) => f.name === BASE_PAK_MARKER) === false) {
-    if (numpackfiles !== PAK0_COUNT) {
-      com_args_state.com_modified = true; // not the original file
-    }
+  if (numpackfiles !== PAK0_COUNT) {
+    com_args_state.com_modified = true; // not the original file
+  }
 
-    // crc the directory to check for modifications
-    let crc = CRC_Init();
-    for (let i = 0; i < dirlen; i++) {
-      crc = CRC_ProcessByte(crc, dir[i]);
-    }
-    if (crc !== PAK0_CRC) {
-      com_args_state.com_modified = true;
-    }
+  // crc the directory to check for modifications
+  let crc = CRC_Init();
+  for (let i = 0; i < dirlen; i++) {
+    crc = CRC_ProcessByte(crc, dir[i]);
+  }
+  if (crc !== PAK0_CRC) {
+    com_args_state.com_modified = true;
   }
 
   Con_Printf("Added packfile " + filename + " (" + numpackfiles + " files)\n");
@@ -297,7 +302,7 @@ function COM_PackProblem(bytes: Uint8Array): string | null {
  * Deviations: it goes below every game directory, id1 included, where both put
  * theirs just above id1's pak0.pak (every name in Icaro's is under icaro/, so
  * the place costs nothing); it is no game directory, and its path_id is 0, so
- * id1's stays 1 (host.ts BASE_PATH_ID); and the exemption belongs to the url
+ * id1's stays 1 (BASE_PATH_ID); and the exemption belongs to the url
  * the app passes, not to anything the pak holds.
  *
  * A missing or bad engine pak is a console warning, never a Sys_Error: returns
@@ -479,12 +484,34 @@ function COM_FindPackFile(
 }
 
 /**
- * Not in id's common.c. Whether Icaro's own base pak (BASE_PAK_MARKER) is in
- * the search path: a game on it is not id's data, so COM_CheckRegistered
- * doesn't hold it to the registered version.
+ * Not in id's common.c. The game module the mounted content names: the first
+ * line of the first GAME_MODULE_FILE in the search path, in lower case, or null
+ * without one. So a game directory's beats its base's. Paks only: asking a web
+ * server for a loose one would be a 404 for every Quake game.
  */
-export function COM_IcaroBaseMounted(): boolean {
-  return COM_FindPackFile(BASE_PAK_MARKER) !== null;
+export function COM_GameModuleName(): string | null {
+  if (COM_FindPackFile(GAME_MODULE_FILE) === null) return null;
+  const text = COM_LoadFileAsString(GAME_MODULE_FILE);
+  return text === null ? null : text.trim().split(/\s*[\r\n]/)[0].toLowerCase();
+}
+
+/**
+ * Not in id's common.c. Whether the base is a game's own rather than id's data,
+ * which its first pak says by holding GAME_MODULE_FILE. Neither it nor a game
+ * directory on it is then held to the registered version (COM_CheckRegistered).
+ * The file in any other pak doesn't count, so a modified game on id's shareware
+ * can't lift the check.
+ */
+export function COM_BaseIsOwnData(): boolean {
+  // pak0 is the last of the base's: later paks go before it
+  for (let i = com_searchpaths.length - 1; i >= 0; i--) {
+    const { pack, path_id } = com_searchpaths[i];
+    if (pack === null || path_id !== BASE_PATH_ID) continue;
+    return pack.files.some((f) =>
+      f.name === GAME_MODULE_FILE || f.name === OLD_BASE_PAK_MARKER
+    );
+  }
+  return false;
 }
 
 /**

@@ -146,9 +146,9 @@ the tests that don't depend on Quake's gameplay, with no LibreQuake or id data
 present.
 
 The base is a floor, not a game: one or two rooms, no monsters, no weapons. It
-plays with the Quake game module (`src/games/quake/`), the default, and with
-Icaro's own (`src/games/icaro/`), which has the same QuakeC profile, so it
-uses Quake's file formats, palette and `progs.dat` header CRC, and Quake content
+plays with Icaro's own game module (`src/games/icaro/`), which its
+`icaro-module.txt` names, and works with Quake's (`src/games/quake/`) too. Both
+have the same QuakeC profile, so it uses Quake's file formats, palette and `progs.dat` header CRC, and Quake content
 (LibreQuake, id1, mods) keeps working on the engine unchanged.
 
 ## Decisions, 2026-12-02
@@ -216,7 +216,7 @@ from running the engine without each file, except where it says so.
 
 | File                                 | Loaded by                                                                  | Fails how                                                                                                                                                                                  |
 | ------------------------------------ | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `gfx/pop.lmp`                        | `COM_CheckRegistered` (`src/core/common.ts`), from `COM_Init` in Host_Init | **Fatal** without `pop.lmp` once a pak other than id's `pak0.pak` sets `com_modified` (`COM_LoadPackDirectory`), unless Icaro's base pak is mounted (`COM_IcaroBaseMounted`). See below.   |
+| `gfx/pop.lmp`                        | `COM_CheckRegistered` (`src/core/common.ts`), from `COM_Init` in Host_Init | **Fatal** without `pop.lmp` once a pak other than id's `pak0.pak` sets `com_modified` (`COM_LoadPackDirectory`), unless the base's own pak has `icaro-module.txt` (`COM_BaseIsOwnData`). See below. |
 | `gfx/palette.lmp` (768 bytes)        | `Host_Init` (`host.ts`)                                                    | Warns. In the browser `VID_Init` and `Draw_Init` then have no palette; what that draws was not tried.                                                                                      |
 | `gfx/colormap.lmp`                   | `Host_Init`                                                                | Warns. Needed for lit alias models and the player colour translation.                                                                                                                      |
 | `gfx.wad`                            | `loadWad` (`client/cl_host.ts`), client hosts only                         | Warns, then **fatal** in a client with a palette: `Draw_Init` looks up `conchars` and `W_GetLumpinfo` (`wad.ts`) calls `Sys_Error` for a missing lump. Hosts with no client never load it. |
@@ -235,20 +235,22 @@ LibreQuake carries a `pop.lmp` (GPL-2) in its `pak1.pak` for this reason, and
 runs from loose files, which never set `com_modified`. The base could have
 generated the file from the `pop[]` table in `src/games/quake/content.ts`, at the
 cost of setting the `registered` cvar to 1. The maintainer chose the other way
-(Decisions): Icaro's own pak doesn't set `com_modified`, so the base ships no
-`pop.lmp` and `registered` stays 0. `COM_LoadPackDirectory` needs a way to
-recognise that pak (its path under the base's directory, or a marker entry the
-builder writes); step 1 picks one and cites id's `common.c` in the comment that
-marks the deviation.
+(Decisions): the base ships no `pop.lmp` and `registered` stays 0.
 
-A game directory's paks over the base still set `com_modified`, but while the
-base pak is mounted (`COM_IcaroBaseMounted`, `pak.ts`) `COM_CheckRegistered`
-lets the game run, with `registered` at 0: a game on Icaro's base is no
-modified copy of id's shareware (decided on 2026-12-04, for `GAMEDEV.md`'s game
-directories). For the same reason the `game` command and the Mods menu switch
-game directories on the base without the registered version
-(`Host_GameNeedsRegistered`, `host_cmd.ts`), as `?game=` and `-game` choose one
-at launch. Over any other base both checks are id's and QuakeSpasm's.
+What lifts the check is `icaro-module.txt`, the file that names the game module,
+in the base's own `pak0.pak` (`COM_BaseIsOwnData`, `pak.ts`): such a base is not
+id's data. `COM_CheckRegistered` then passes for the base and for a game
+directory on it, which is no modified copy of id's shareware (decided on
+2026-12-04, for `GAMEDEV.md`'s game directories). For the same reason the `game`
+command and the Mods menu switch game directories on such a base without the
+registered version (`Host_GameNeedsRegistered`, `host_cmd.ts`), as `?game=` and
+`-game` choose one at launch. The file in a game directory chooses the module but
+doesn't lift the check, so over any other base both checks are id's and
+QuakeSpasm's.
+
+The base also still has `icaro-base.txt`, which marked it before. The service
+worker can answer with a stored pak, so a new client can meet an older pak and an
+older client a newer one; each would stop without the marker it knows.
 
 ### Tier 2: menus and HUD
 

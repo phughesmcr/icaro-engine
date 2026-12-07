@@ -1,20 +1,23 @@
 // Icaro's own base pak (docs/base-content.md step 1): the builder fits its
-// budget and holds the core files, and src/core/pak.ts exempts a pak that holds
-// the base's marker file, and no other, from com_modified. The pak here is
+// budget and holds the core files. The pak here is
 // built without progs.dat; base/tests/qc_test.js builds it with the committed
 // one.
 
 import { assertEqual, assertThrows } from "../../tests/support/assert.js";
 import { fileURLToPath } from "node:url";
-import { com_args_state } from "../../src/core/com_args_state.ts";
-import { BASE_PAK_MARKER, COM_LoadPackFile } from "../../src/core/pak.ts";
+import {
+  COM_LoadPackFile,
+  GAME_MODULE_FILE,
+  OLD_BASE_PAK_MARKER as ENGINE_OLD_MARKER,
+} from "../../src/core/pak.ts";
 import {
   Base_Build,
   BASE_COPIED_FILES,
   BASE_GENERATOR_SOURCES,
+  BASE_MODULE_FILE,
   BASE_PAK_BUDGET,
-  BASE_PAK_MARKER as BUILD_MARKER,
   BASE_PAK_PATH,
+  OLD_BASE_PAK_MARKER,
 } from "../gen/build.js";
 import { Colormap_Build } from "../gen/colormap.js";
 import { Pak_Write } from "../../tools/formats/pak.js";
@@ -51,22 +54,14 @@ function directory(pak) {
   return names;
 }
 
-// Runs fn with com_modified false, then puts it back
-function withModifiedFlag(fn) {
-  const saved = com_args_state.com_modified;
-  com_args_state.com_modified = false;
-  try {
-    fn();
-  } finally {
-    com_args_state.com_modified = saved;
-  }
-}
-
-Deno.test("base: the marker file is the one pak.ts looks for, and progs.dat is packed when given", () => {
-  assertEqual(BUILD_MARKER, BASE_PAK_MARKER, "marker name");
+Deno.test("base: the module file and the old marker are the ones pak.ts looks for, and progs.dat is packed when given", () => {
+  assertEqual(BASE_MODULE_FILE, GAME_MODULE_FILE, "the module file's name");
+  assertEqual(OLD_BASE_PAK_MARKER, ENGINE_OLD_MARKER, "the old marker's name");
   const sources = Base_ReadSources(BASE_DIR);
   assertEqual(directory(build()).includes("progs.dat"), false, "no progs");
-  assertEqual(directory(build()).includes(BASE_PAK_MARKER), true, "marker");
+  for (const name of [BASE_MODULE_FILE, OLD_BASE_PAK_MARKER]) {
+    assertEqual(directory(build()).includes(name), true, name);
+  }
   const progs = new Uint8Array([1, 2, 3, 4]);
   const pak = Base_Build(sources, progs);
   assertEqual(directory(pak).includes("progs.dat"), true, "progs.dat packed");
@@ -148,6 +143,7 @@ Deno.test("base: the pak holds the core files", () => {
     "gfx/conback.lmp",
     "gfx/palette.lmp",
     "icaro-base.txt",
+    "icaro-module.txt",
     "progs/player.mdl",
     "quake.rc",
   ];
@@ -278,45 +274,4 @@ Deno.test("base: Pak_Write sorts, packs and refuses bad names", () => {
     /duplicate/,
     "refuses a duplicate",
   );
-});
-
-Deno.test("base: Icaro's own pak is not a modified game", () => {
-  const pak = build();
-  withModifiedFlag(() => {
-    COM_LoadPackFile("pak0.pak", pak.buffer.slice(0));
-    assertEqual(com_args_state.com_modified, false, "not modified");
-  });
-});
-
-Deno.test("base: any other pak is still modified, however it is named", () => {
-  // Icaro's name and files, without the marker
-  const pak = Base_Build(Base_ReadSources(BASE_DIR));
-  const without = Pak_Write(
-    BASE_COPIED_FILES.map((name) => ({ name, data: new Uint8Array(1) })),
-  );
-  assertEqual(directory(without).includes(BASE_PAK_MARKER), false, "no marker");
-  withModifiedFlag(() => {
-    COM_LoadPackFile("icaro/id1/pak0.pak", without.buffer.slice(0));
-    assertEqual(
-      com_args_state.com_modified,
-      true,
-      "no marker, under Icaro's path",
-    );
-  });
-
-  // the marker is a name in the directory, whatever the pak is called
-  withModifiedFlag(() => {
-    COM_LoadPackFile("renamed.pak", pak.buffer.slice(0));
-    assertEqual(com_args_state.com_modified, false, "the marker, renamed");
-  });
-});
-
-Deno.test("base: Icaro's pak after a third-party pak leaves com_modified set", () => {
-  const other = Pak_Write([{ name: "maps/x.bsp", data: new Uint8Array(4) }]);
-  withModifiedFlag(() => {
-    COM_LoadPackFile("pak0.pak", other.buffer.slice(0));
-    assertEqual(com_args_state.com_modified, true, "the other pak");
-    COM_LoadPackFile("pak0.pak", build().buffer.slice(0));
-    assertEqual(com_args_state.com_modified, true, "still set");
-  });
 });

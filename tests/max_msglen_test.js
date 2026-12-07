@@ -11,7 +11,7 @@ import {
   headless_map,
   headless_wait_signon,
 } from "../src/app/headless_host.ts";
-import { defaultGame } from "../src/app/client_games.ts";
+import { contentGame } from "../src/app/client_games.ts";
 import { cls, SIGNONS } from "../src/core/client/client.ts";
 import { sv, svs } from "../src/core/server/server.ts";
 import { SV_SendServerinfo } from "../src/core/server/sv_main.ts";
@@ -40,7 +40,7 @@ import { TD_WithBasePak } from "./support/test_data.js";
 
 // Host_Init runs once per process, so the tests share this host and run in
 // order
-await TD_WithBasePak((pak) => headless_init(defaultGame, { pak }));
+await TD_WithBasePak((pak) => headless_init(contentGame, { pak }));
 await headless_map(GD_BASE_MAPS.hub);
 
 function message(n, fill) {

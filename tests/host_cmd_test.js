@@ -478,7 +478,7 @@ Deno.test("game switches on Icaro's base without the registered version", async 
     com_args_state.registered = new cvar.cvar_t("registered", "0");
     com_args_state.registered.value = 0;
     host_cmd.Host_SetGameSwitcher((dir) => switches.push(dir));
-    assertEqual(pak.COM_IcaroBaseMounted(), true, "the base is mounted");
+    assertEqual(pak.COM_BaseIsOwnData(), true, "not id's data");
     assertEqual(host_cmd.Host_GameSwitchRefusal(), null, "the Mods menu");
     printed.length = 0;
     cmd.Cmd_ExecuteString("game id1", cmd.src_command);

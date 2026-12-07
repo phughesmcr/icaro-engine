@@ -6,7 +6,7 @@
 
 import { assert } from "./support/assert.js";
 import { headless_init, headless_map } from "../src/app/headless_host.ts";
-import { defaultGame } from "../src/app/client_games.ts";
+import { contentGame } from "../src/app/client_games.ts";
 import {
   CL_ClearStuffText,
   CL_ParseServerMessage,
@@ -42,7 +42,7 @@ import { TD_WithBasePak } from "./support/test_data.js";
 import { cmd_state } from "../src/core/cmd_state.ts";
 
 // Host_Init runs once per process; the tests share this host and run in order
-await TD_WithBasePak((pak) => headless_init(defaultGame, { pak }));
+await TD_WithBasePak((pak) => headless_init(contentGame, { pak }));
 await headless_map(GD_BASE_MAPS.hub);
 
 function aliasExists(name) {

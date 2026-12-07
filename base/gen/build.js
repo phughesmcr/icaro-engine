@@ -71,11 +71,19 @@ export function Base_Progs(sources) {
 }
 
 /**
- * The file that marks the pak as Icaro's own, which src/core/pak.ts exempts
- * from com_modified (BASE_PAK_MARKER there, which base/tests/build_test.js
- * checks against this).
+ * The file that names the game module the base plays with, Icaro's own
+ * (src/games/icaro/), and says the base is not id's data (GAME_MODULE_FILE in
+ * src/core/pak.ts, which base/tests/build_test.js checks against this). A game
+ * directory on the base gets the same module unless its own pak has the file.
  */
-export const BASE_PAK_MARKER = "icaro-base.txt";
+export const BASE_MODULE_FILE = "icaro-module.txt";
+export const BASE_MODULE = "icaro";
+
+/**
+ * What marked the pak before BASE_MODULE_FILE, kept for a client from then that
+ * meets this pak (OLD_BASE_PAK_MARKER in src/core/pak.ts says how).
+ */
+export const OLD_BASE_PAK_MARKER = "icaro-base.txt";
 
 /**
  * The sources a generator reads, which are not in the pak themselves: the
@@ -94,7 +102,7 @@ export const BASE_GENERATOR_SOURCES = [
  * (Gfx_Build): gfx.wad and the loose gfx/*.lmp files, the sounds
  * (Sound_Build): one sound/<name>.wav for each base/sound/<name>.json, the
  * maps (Map_Build): one maps/<name>.bsp for each base/maps/<name>.json, and
- * BASE_PAK_MARKER. progs: the compiled QuakeC (Base_Progs) as a Uint8Array,
+ * BASE_MODULE_FILE. progs: the compiled QuakeC (Base_Progs) as a Uint8Array,
  * packed as progs.dat; null leaves it out, which the art, sound and map tests
  * do. Throws when a source is missing or unexpected, or the pak is
  * over BASE_PAK_BUDGET.
@@ -144,7 +152,11 @@ export function Base_Build(sources, progs = null) {
   entries.push({ name: PLAYER_MDL_NAME, data: PlayerMdl_Build() });
   if (progs !== null) entries.push({ name: "progs.dat", data: progs });
   entries.push({
-    name: BASE_PAK_MARKER,
+    name: BASE_MODULE_FILE,
+    data: new TextEncoder().encode(BASE_MODULE + "\n"),
+  });
+  entries.push({
+    name: OLD_BASE_PAK_MARKER,
     data: new TextEncoder().encode("Icaro's own base pak\n"),
   });
 

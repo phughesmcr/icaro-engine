@@ -51,6 +51,7 @@ import {
 } from "./cmd.ts";
 import { Memory_Init } from "./zone.ts";
 import {
+  BASE_PATH_ID,
   COM_ErrorMessage,
   COM_FindFile,
   COM_LoadFile,
@@ -335,10 +336,6 @@ const WEB_DEFAULTS = "bind w +forward\n" +
   "cl_forwardspeed 400\n" +
   "cl_backspeed 400\n";
 
-// the base is the first directory mounted (app/engine_start.ts), so its
-// QuakeSpasm path_id is 1 and a game directory's is larger (pak.ts)
-const BASE_PATH_ID = 1;
-
 let host_webdefaults_done = false;
 let host_savedconfig_done = false;
 
@@ -374,6 +371,20 @@ STORAGE_RegisterPort({
   configKey: Host_ConfigKey,
   gameDirs: () => COM_ModDirs().map((dir) => dir.name),
 });
+
+/**
+ * A saved config without the lines for cvars that don't exist here, which would
+ * each print "Unknown command". Not C: every base shares id1's config, and the
+ * game modules don't register the same cvars (Quake's hudstyle). The module that
+ * has one still finds its value, which cvar.ts keeps under a key of its own.
+ */
+function Host_DropUnknownCvars(config: string): string {
+  return config.split("\n").filter((line) => {
+    const cvar = /^([^\s"]+) "[^"]*"$/.exec(line); // as Cvar_WriteVariables
+    return cvar === null || Cvar_FindVar(cvar[1]) !== null ||
+      Cmd_Exists(cvar[1]);
+  }).join("\n");
+}
 
 /**
  * The stored text exec runs for name, or null for the game's own file. The
@@ -474,7 +485,7 @@ function Host_ExecFilter(name: string, text: string | null): string | null {
     const saved = Host_StoredFile(lower, text !== null, Host_ConfigKeyFor);
     if (saved !== null) {
       Con_Printf("Loaded saved config from localStorage\n");
-      return Host_MigrateFarclipConfig(saved);
+      return Host_DropUnknownCvars(Host_MigrateFarclipConfig(saved));
     }
   }
 

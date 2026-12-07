@@ -341,10 +341,16 @@ export interface ClientGame {
   };
 }
 
-/** Both halves of a game and its content, for a host with a client. */
+/** Both halves of a game, for a host with a client. */
 export interface PlayableGame {
-  /** Null for a game with no mission packs and no registered version */
-  readonly content: GameContent | null;
   readonly game: GameModule;
   readonly clientGame: ClientGame;
+}
+
+/** How a host with a client gets its game. */
+export interface GameChoice {
+  /** Null for content with no mission packs and no registered version */
+  readonly content: GameContent | null;
+  /** Called once, when the paks are mounted: they may name the game */
+  choose(): PlayableGame;
 }

@@ -115,5 +115,9 @@ game without a browser:
 deno task dev-tour --base icaro --game mygame
 ```
 
+The game has the menus and HUD of Icaro's own game module, which it gets from the
+base. For Quake's, with its weapons and ammo, put `icaro-module.txt` in `build/`
+with the one line `quake`, and pack again.
+
 `GAMEDEV.md` has the rest: the agent API, multiplayer, and what can't be done
 yet.

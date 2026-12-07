@@ -1109,9 +1109,11 @@ What changed from the first sketch:
 
 Both halves come from a table of games: `src/app/games.ts` has the server halves
 and `src/app/client_games.ts` the client halves, so the dedicated server loads
-no client module. The entry points read the tables and name no game.
-`headless_init` takes both halves and the content as its first argument
-(`PlayableGame`).
+no client module. The entry points read the tables and name no game: once the
+paks are mounted, `chooseGame` (`games.ts`) reads the module's name from
+`icaro-module.txt`, and content without one gets `quake`. `headless_init` takes a
+`GameChoice` as its first argument: the content, and a function it calls for both
+halves after mounting.
 
 `games.ts` also has the `GameContent`: the mission packs and the registered
 version's picture. It isn't in a row of the table, because it belongs to the data

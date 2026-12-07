@@ -346,15 +346,16 @@ file and LibreQuake's unpacked ones. It never holds `gfx/pop.lmp`.
   don't mount it.
 
 **The modified check.** `COM_LoadPackDirectory` (`pak.ts:170`) sets
-`com_modified` for any pak but id's `pak0.pak` or one holding `BASE_PAK_MARKER`.
+`com_modified` for any pak but id's `pak0.pak`.
 The engine pak is mounted under shareware id1 too, where that flag makes
 `COM_CheckRegistered` stop the game. `COM_AddEnginePak` saves `com_modified`
-before loading and restores it after, and the engine pak carries **no marker**.
+before loading and restores it after, and the engine pak carries **no
+`icaro-module.txt`**, which would choose the game module for every game.
 The exemption then belongs to the one URL the app passes, not to any pak that
 contains a certain file name.
 
-`BASE_PAK_MARKER` stays as it is, for the base. The base is a basedir that
-replaces `id1`; the engine pak sits under whichever basedir runs, the base
+The base lifts the check another way, with `icaro-module.txt` in its own pak
+(`COM_BaseIsOwnData`). The base is a basedir that replaces `id1`; the engine pak sits under whichever basedir runs, the base
 included.
 
 **Against the references.** QuakeSpasm (`common.c COM_AddGameDirectory`,

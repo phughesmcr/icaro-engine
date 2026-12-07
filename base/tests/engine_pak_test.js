@@ -19,7 +19,7 @@ import {
   COM_SearchPathLines,
 } from "../../src/core/pak.ts";
 import { M_CONTINUE_PIC } from "../../src/games/quake/menu.ts";
-import { Base_Build, BASE_PAK_MARKER } from "../gen/build.js";
+import { Base_Build, BASE_MODULE_FILE } from "../gen/build.js";
 import {
   ENGINE_PAK_BUDGET,
   EnginePak_Build,
@@ -74,7 +74,7 @@ Deno.test("engine pak: every name is under icaro/, with no marker, in budget", (
     // any pak outranks every loose file, so gfx/... would hide a mod's own
     assertEqual(name.startsWith("icaro/"), true, name);
   }
-  assertEqual(names.includes(BASE_PAK_MARKER), false, "no marker");
+  assertEqual(names.includes(BASE_MODULE_FILE), false, "chooses no module");
   assertEqual(ENGINE_PAK_BUDGET, 256 * 1024, "the budget");
   assertEqual(built.byteLength <= ENGINE_PAK_BUDGET, true, "size");
   assertEqual(EnginePak_Build(sources).join(), built.join(), "same bytes");

@@ -29,12 +29,21 @@ Codex, Cursor and the like) and reads as well for a person. The README's
 
 ## What a game is here
 
-Icaro runs games through a game module, the menus and HUD around them. Every
-game gets Quake's (`src/games/quake/`) for now. `src/games/icaro/` is a small one
-to start your own from: a main menu, rooms, and a HUD of health and messages, on
-the parts any game can use in `src/games/shared/`. A game can't choose its module
-yet; in a fork, `DEFAULT_GAME` in `src/app/games.ts` sets it for the whole engine,
-and some tests expect Quake's. With either, a game uses Quake's formats: maps (`.bsp`), game logic in QuakeC
+Icaro runs games through a game module, the menus and HUD around them. There
+are two:
+
+- `icaro` (`src/games/icaro/`): a main menu, rooms, and a HUD of health and
+  messages. A game on Icaro's base gets this one. It is small, to start your own
+  from, on the parts any game can use in `src/games/shared/`.
+- `quake` (`src/games/quake/`): Quake's menus and its HUD of weapons, ammo and
+  armour, for a game built on Quake's QuakeC, such as LibreQuake's.
+
+To choose, put a file named `icaro-module.txt` in your game's pak, with the
+module's name as its only line. A loose file isn't read. A module of your own, in
+a fork, is a folder in `src/games/` and a row in both tables,
+`src/app/games.ts` and `src/app/client_games.ts`.
+
+With either, a game uses Quake's formats: maps (`.bsp`), game logic in QuakeC
 (`progs.dat`), models (`.mdl`), sounds (`.wav`) and graphics, packed into paks
 (`.pak`). The engine supports what modern Quake maps and mods use: BSP2,
 coloured lighting (`.lit`), fog, skyboxes, alpha and raised limits, as
@@ -128,9 +137,7 @@ http://127.0.0.1:8137/?base=icaro&game=<game>&map=<map>
 The dev server reads the data folder on each request, so reload the page after
 changing a file. In the console (the `~` key), `path` lists what was mounted
 and `map <name>` loads a map. The desktop app takes the same choice from its
-command line: `-base icaro -game <game>`. Choose the game at launch like this:
-the console's `game` command still asks for the registered version
-([docs/base-content.md](docs/base-content.md)).
+command line: `-base icaro -game <game>`.
 
 Tools for checking a game, for you and the agent:
 
@@ -200,7 +207,8 @@ The engine is GPL-2 ([README.md](README.md#license) has the details):
   `static/<dir>/pakN.pak`, where the `icaro` base never looks (it loads
   `static/icaro/<dir>/`). Deploy the game with the site instead.
 - Installer packaging for the desktop app, and mobile builds.
-- Formats other than Quake's, and a game choosing its own game module.
+- Formats other than Quake's, and a game module that comes in a pak: it is part
+  of the engine's build.
 
 ## More
 

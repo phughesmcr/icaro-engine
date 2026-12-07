@@ -4,7 +4,7 @@
 
 import { Sys_Error } from "../platform/sys.ts";
 import { Cvar_RegisterVariable, Cvar_Set, cvar_t } from "./cvar.ts";
-import { COM_IcaroBaseMounted, COM_LoadFile } from "./pak.ts";
+import { COM_BaseIsOwnData, COM_LoadFile } from "./pak.ts";
 import { Con_Printf } from "./com_args.ts";
 import { com_args_state } from "./com_args_state.ts";
 
@@ -103,22 +103,21 @@ export {
 /**
  * The picture and its contents are the entry point's (GameContent). Without one
  * there is no registered version to check for: registered stays 0, and any
- * game directory runs.
+ * game directory runs. Deliberate deviation from common.c: so it is over a base
+ * that isn't id's data (COM_BaseIsOwnData), where a game directory is no
+ * modified copy of id's shareware.
  */
 export function COM_CheckRegistered() {
   const content = com_args_state.content;
   const proof = content !== null ? content.registeredPic : null;
   com_args_state.static_registered = 0;
-  if (proof === null) return;
+  if (proof === null || COM_BaseIsOwnData()) return;
 
   const h = COM_LoadFile(proof.path);
 
   if (h === null) {
     Con_Printf("Playing shareware version.\n");
-    // Deliberate deviation from common.c: a game directory over Icaro's own
-    // base (docs/base-content.md) is no modified copy of id's shareware, so it
-    // runs; registered stays 0
-    if (com_args_state.com_modified && COM_IcaroBaseMounted() === false) {
+    if (com_args_state.com_modified) {
       Sys_Error("You must have the registered version to use modified games");
     }
     return;

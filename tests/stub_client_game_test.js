@@ -85,7 +85,6 @@ const stubClient = {
 };
 
 const stub = {
-  content: null,
   game: {
     name: "stub",
     protocolId: "stub",
@@ -117,7 +116,9 @@ const stub = {
 };
 
 Deno.test("a stub game boots a headless client and runs a map", async () => {
-  await TD_WithBasePak((pak) => headless_init(stub, { pak }));
+  await TD_WithBasePak((pak) =>
+    headless_init({ content: null, choose: () => stub }, { pak })
+  );
 
   assert(game_client_state.client === stubClient, "the stub's GameClient");
   assert(game_client_state.protocolId === "stub", "the stub's protocol id");
