@@ -2,6 +2,7 @@
 // order.
 import { assertEqual, assertThrows } from "./support/assert.js";
 import {
+  BASE_PATH_ID,
   COM_AddGameDirectory,
   COM_AddPack,
   COM_AddPakSequence,
@@ -17,6 +18,18 @@ import {
   COM_SetLooseFileBasePath,
   COM_SetLooseFileBasePaths,
   COM_SetUserFiles,
+  createBlobReader,
+  createFileReader,
+  createRangeReader,
+  decodeLatin1,
+  defaultPakFs,
+  GAME_MODULE_FILE,
+  loadPackFile,
+  OLD_BASE_PAK_MARKER,
+  PakError,
+  PakFileSystem,
+  pakValidationMessage,
+  validatePack,
 } from "../src/core/pak.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
 import { COM_Init, COM_InitArgv, COM_SetContent } from "../src/core/common.ts";
@@ -992,4 +1005,338 @@ Deno.test({
   } finally {
     com_args_state.com_modified = false;
   }
+});
+
+Deno.test("PakFileSystem: multiple instances are isolated from each other and defaultPakFs", () => {
+  const fsA = new PakFileSystem();
+  const fsB = new PakFileSystem();
+
+  const pakA = fsA.loadPackFile(
+    "a.pak",
+    makePak({ "only_a.txt": "alpha" }).buffer,
+  );
+  const pakB = fsB.loadPackFile(
+    "b.pak",
+    makePak({ "only_b.txt": "beta" }).buffer,
+  );
+  fsA.addPack(pakA);
+  fsB.addPack(pakB);
+  fsA.addVirtualFile("shared.txt", new TextEncoder().encode("from-a"));
+  fsB.addVirtualFile("shared.txt", new TextEncoder().encode("from-b"));
+
+  assertEqual(
+    fsA.loadFileAsString("only_a.txt"),
+    "alpha",
+    "fsA reads its own pak",
+  );
+  assertEqual(fsA.findFile("only_b.txt"), null, "fsA does not see fsB pak");
+  assertEqual(
+    fsB.loadFileAsString("only_b.txt"),
+    "beta",
+    "fsB reads its own pak",
+  );
+  assertEqual(fsB.findFile("only_a.txt"), null, "fsB does not see fsA pak");
+  assertEqual(fsA.loadFileAsString("shared.txt"), "from-a", "fsA virtual file");
+  assertEqual(fsB.loadFileAsString("shared.txt"), "from-b", "fsB virtual file");
+
+  assertEqual(
+    defaultPakFs.findFile("only_a.txt"),
+    null,
+    "defaultPakFs isolated from fsA",
+  );
+  assertEqual(
+    defaultPakFs.findFile("only_b.txt"),
+    null,
+    "defaultPakFs isolated from fsB",
+  );
+  assertEqual(fsA.modified, true, "fsA tracks its own modified flag");
+  assertEqual(
+    com_args_state.com_modified,
+    false,
+    "global com_modified untouched",
+  );
+});
+
+Deno.test("PakFileSystem: O(1) pack index keeps first-entry-wins duplicates and supports plain mock packs + post-mount mutation", () => {
+  const fs = new PakFileSystem();
+
+  // Duplicate entries inside one pak: first entry must win
+  const dupBytes = makePakLazy([
+    ["dup.txt", new TextEncoder().encode("first")],
+    ["dup.txt", new TextEncoder().encode("second")],
+  ]);
+  fs.addPack(fs.loadPackFile("dup.pak", dupBytes.buffer));
+  assertEqual(fs.loadFileAsString("dup.txt"), "first", "first duplicate wins");
+
+  // Plain-object mock pack with undefined filename, reader, and file.data
+  const payload = new TextEncoder().encode("mock-one|mock-two");
+  const mockPack = {
+    files: [{ name: "mock1.txt", filepos: 0, filelen: 8 }],
+    data: payload.buffer,
+  };
+  fs.addPack(mockPack);
+  assertEqual(
+    fs.loadFileAsString("mock1.txt"),
+    "mock-one",
+    "plain mock pack lookup",
+  );
+
+  // Mutating pack.files via push after mount invalidates cached index
+  mockPack.files.push({ name: "mock2.txt", filepos: 9, filelen: 8 });
+  assertEqual(
+    fs.loadFileAsString("mock2.txt"),
+    "mock-two",
+    "post-mount push visible",
+  );
+
+  // Reassigning pack.files after mount invalidates cached index
+  mockPack.files = [{ name: "mock3.txt", filepos: 0, filelen: 4 }];
+  assertEqual(
+    fs.findFile("mock1.txt"),
+    null,
+    "removed entry gone after reassign",
+  );
+  assertEqual(
+    fs.loadFileAsString("mock3.txt"),
+    "mock",
+    "reassigned entry visible",
+  );
+});
+
+Deno.test("PakFileSystem: progs.dat/csprogs.dat loose priority vs normal loose files", async () => {
+  const dir = await Deno.makeTempDir({ prefix: "pak_fs_iso_progs_" });
+  try {
+    const mkDir = async (name, packed, loose = {}) => {
+      const p = dir + "/" + name;
+      await Deno.mkdir(p);
+      await Deno.writeFile(p + "/pak0.pak", makePak(packed));
+      for (const [k, v] of Object.entries(loose)) {
+        await Deno.writeTextFile(p + "/" + k, v);
+      }
+      return p;
+    };
+
+    const fs = new PakFileSystem();
+    const base = await mkDir("id1", {
+      "progs.dat": "base-pak-progs",
+      "normal.txt": "base-pak-normal",
+    }, {
+      "progs.dat": "base-loose-progs",
+    });
+    const mod = await mkDir("mod", {
+      "mod_only.txt": "mod-pak",
+    }, {
+      "progs.dat": "mod-loose-progs",
+      "csprogs.dat": "mod-loose-csprogs",
+    });
+
+    await fs.addPakSequence(base + "/pak0.pak");
+    assertEqual(
+      fs.loadFileAsString("progs.dat"),
+      "base-pak-progs",
+      "directory pak beats its own loose progs.dat",
+    );
+
+    await fs.addGameDirectory(mod);
+    assertEqual(
+      fs.loadFileAsString("progs.dat"),
+      "mod-loose-progs",
+      "mod loose progs.dat beats lower base pak",
+    );
+    assertEqual(
+      fs.loadFileAsString("csprogs.dat"),
+      "mod-loose-csprogs",
+      "mod loose csprogs.dat found",
+    );
+    assertEqual(
+      fs.fileExists("progs.dat"),
+      fs.fileExists("mod_only.txt"),
+      "loose progs.dat shares mod path_id",
+    );
+
+    // Normal loose files always rank below all paks (path_id: 0)
+    fs.addVirtualFile("normal.txt", new TextEncoder().encode("loose-normal"));
+    assertEqual(
+      fs.loadFileAsString("normal.txt"),
+      "base-pak-normal",
+      "pak beats normal virtual loose file",
+    );
+    fs.addVirtualFile("loose_only.txt", new TextEncoder().encode("only-loose"));
+    assertEqual(
+      fs.fileExists("loose_only.txt"),
+      0,
+      "normal loose file has path_id 0",
+    );
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+});
+
+Deno.test("PakFileSystem: baseIsOwnData only checks base pak0.pak (BASE_PATH_ID)", async () => {
+  const fs = new PakFileSystem();
+  assertEqual(fs.baseIsOwnData(), false, "empty fs");
+
+  // Engine pak (path_id 0) with marker must NOT lift check
+  const engineBytes = makePak({ [GAME_MODULE_FILE]: "icaro\n" });
+  const engineFs = new PakFileSystem({
+    fetchFn: () => Promise.resolve(new Response(engineBytes)),
+  });
+  assertEqual(await engineFs.addEnginePak("https://pak.test/engine.pak"), true);
+  assertEqual(
+    engineFs.baseIsOwnData(),
+    false,
+    "engine pak cannot lift base check",
+  );
+
+  // Base pak0 without marker, followed by base pak1 and mod pak WITH marker: still false
+  const plainBase0 = fs.loadPackFile(
+    "pak0.pak",
+    makePak({ "a.txt": "a" }).buffer,
+  );
+  const markedBase1 = fs.loadPackFile(
+    "pak1.pak",
+    makePak({ [GAME_MODULE_FILE]: "icaro\n" }).buffer,
+  );
+  const markedMod = fs.loadPackFile(
+    "mod.pak",
+    makePak({ [GAME_MODULE_FILE]: "icaro\n" }).buffer,
+  );
+  fs.addPack(plainBase0, BASE_PATH_ID);
+  fs.addPack(markedBase1, BASE_PATH_ID);
+  fs.addPack(markedMod, BASE_PATH_ID + 1);
+  assertEqual(
+    fs.baseIsOwnData(),
+    false,
+    "pak1 or mod pak with marker does not lift base check",
+  );
+
+  // Base pak0 WITH GAME_MODULE_FILE lifts check
+  const ownFs = new PakFileSystem();
+  ownFs.addPack(
+    ownFs.loadPackFile(
+      "pak0.pak",
+      makePak({ [GAME_MODULE_FILE]: "icaro\n" }).buffer,
+    ),
+    BASE_PATH_ID,
+  );
+  assertEqual(ownFs.baseIsOwnData(), true, "base pak0 with GAME_MODULE_FILE");
+  assertEqual(ownFs.gameModuleName(), "icaro", "module name read from base");
+
+  // Legacy OLD_BASE_PAK_MARKER in base pak0 also lifts check
+  const legacyFs = new PakFileSystem();
+  legacyFs.addPack(
+    legacyFs.loadPackFile(
+      "pak0.pak",
+      makePak({ [OLD_BASE_PAK_MARKER]: "1" }).buffer,
+    ),
+    BASE_PATH_ID,
+  );
+  assertEqual(
+    legacyFs.baseIsOwnData(),
+    true,
+    "base pak0 with OLD_BASE_PAK_MARKER",
+  );
+});
+
+Deno.test("decodeLatin1 and loadFileAsString preserve raw 0x80..0xFF Quake charset bytes", () => {
+  // All 256 byte values (0..255)
+  const all256 = new Uint8Array(256);
+  for (let i = 0; i < 256; i++) all256[i] = i;
+  const decoded = decodeLatin1(all256);
+  assertEqual(decoded.length, 256, "length 256");
+  for (let i = 0; i < 256; i++) {
+    assertEqual(decoded.charCodeAt(i), i, "byte " + i);
+  }
+
+  // Multi-chunk (> 8192 bytes) preserving high-bit Quake bytes
+  const big = new Uint8Array(20000);
+  for (let i = 0; i < big.length; i++) big[i] = (i * 7 + 0x80) & 0xff;
+  const fs = new PakFileSystem();
+  fs.addVirtualFile("high.cfg", big);
+  const str = fs.loadFileAsString("high.cfg");
+  assertEqual(str.length, big.length, "chunked length");
+  for (let i = 0; i < big.length; i++) {
+    if (str.charCodeAt(i) !== big[i]) {
+      throw new Error(`mismatch at ${i}: ${str.charCodeAt(i)} !== ${big[i]}`);
+    }
+  }
+});
+
+Deno.test("PakError carries structured codes and validatePack / readers throw PakError", async () => {
+  // loadPackFile on non-PACK bytes throws PakError("not_packfile")
+  let caught = null;
+  try {
+    loadPackFile("bad.pak", new Uint8Array(16).buffer);
+  } catch (e) {
+    caught = e;
+  }
+  assertEqual(caught instanceof PakError, true, "instanceof PakError");
+  assertEqual(caught.code, "not_packfile", "not_packfile code");
+  assertEqual(caught.message, "bad.pak is not a packfile", "exact message");
+
+  // validatePack codes and exhaustive messages
+  assertEqual(validatePack(new Uint8Array(4)), "not_packfile");
+  assertEqual(pakValidationMessage("not_packfile"), "not a packfile");
+
+  const badDir = new Uint8Array(16);
+  badDir.set([0x50, 0x41, 0x43, 0x4b], 0);
+  new DataView(badDir.buffer).setInt32(4, 12, true);
+  new DataView(badDir.buffer).setInt32(8, 63, true);
+  assertEqual(validatePack(badDir), "bad_directory");
+  assertEqual(pakValidationMessage("bad_directory"), "a bad directory");
+
+  const tooMany = new Uint8Array(12 + 2049 * 64);
+  tooMany.set([0x50, 0x41, 0x43, 0x4b], 0);
+  new DataView(tooMany.buffer).setInt32(4, 12, true);
+  new DataView(tooMany.buffer).setInt32(8, 2049 * 64, true);
+  assertEqual(validatePack(tooMany), "too_many_files");
+  assertEqual(pakValidationMessage("too_many_files"), "too many files");
+
+  const outside = new Uint8Array(12 + 64);
+  outside.set([0x50, 0x41, 0x43, 0x4b], 0);
+  const ov = new DataView(outside.buffer);
+  ov.setInt32(4, 12, true);
+  ov.setInt32(8, 64, true);
+  ov.setInt32(12 + 56, 12, true);
+  ov.setInt32(12 + 60, 9999, true);
+  assertEqual(validatePack(outside), "file_outside_pak");
+  assertEqual(
+    pakValidationMessage("file_outside_pak"),
+    "a file outside the pak",
+  );
+
+  // Blob reader short read -> PakError("short_read")
+  let blobErr = null;
+  try {
+    await createBlobReader(new Blob([new Uint8Array(4)])).read(0, 10);
+  } catch (e) {
+    blobErr = e;
+  }
+  assertEqual(blobErr instanceof PakError, true, "blob short_read instanceof");
+  assertEqual(blobErr.code, "short_read", "blob short_read code");
+
+  // HTTP Range non-206 -> PakError("http_range")
+  let rangeErr = null;
+  try {
+    await createRangeReader(
+      "https://pak.test/x.pak",
+      () => Promise.resolve(new Response("nope", { status: 404 })),
+    ).read(0, 4);
+  } catch (e) {
+    rangeErr = e;
+  }
+  assertEqual(rangeErr instanceof PakError, true, "http_range instanceof");
+  assertEqual(rangeErr.code, "http_range", "http_range code");
+
+  // File reader EOF -> PakError("unexpected_eof")
+  const eofFile = tmp + "/short_eof.bin";
+  await Deno.writeFile(eofFile, new Uint8Array(2));
+  let eofErr = null;
+  try {
+    createFileReader(eofFile).readSync(0, 8);
+  } catch (e) {
+    eofErr = e;
+  }
+  assertEqual(eofErr instanceof PakError, true, "unexpected_eof instanceof");
+  assertEqual(eofErr.code, "unexpected_eof", "unexpected_eof code");
 });

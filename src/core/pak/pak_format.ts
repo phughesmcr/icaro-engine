@@ -1,0 +1,366 @@
+/**
+ * Quake PACK (`.pak`) binary format records, validation, directory parsing,
+ * Latin-1 string decoding, entity-lump CRC naming, and typed `PakError`.
+ *
+ * Origin: Icaro; WinQuake/common.c; QuakeSpasm Quake/common.c; Ironwail Quake/common.c
+ *
+ * @module
+ */
+
+import type { PakFileRead } from "../../platform/audio_port.ts";
+import { CRC_Block } from "../crc.ts";
+
+export type { PakFileRead };
+
+/** Maximum number of directory entries permitted in a single `.pak` file (`common.c`). */
+export const MAX_FILES_IN_PACK = 2048;
+
+/** Directory entry count of id Software's original shareware/registered `id1/pak0.pak`. */
+export const PAK0_COUNT = 339;
+
+/** 16-bit CCITT CRC of id Software's original `id1/pak0.pak` directory. */
+export const PAK0_CRC = 32981;
+
+/**
+ * Not in id's `common.c`. One-line file in a pak that names the game module
+ * its content plays with (`COM_GameModuleName`). In the base's own `pak0.pak`
+ * it also declares that the base is not id's data (`COM_BaseIsOwnData`).
+ */
+export const GAME_MODULE_FILE = "icaro-module.txt";
+
+/**
+ * Legacy marker for Icaro's base pak prior to `GAME_MODULE_FILE`. Still read
+ * so cached/older paks and older clients interoperate smoothly.
+ */
+export const OLD_BASE_PAK_MARKER = "icaro-base.txt";
+
+/**
+ * `path_id` assigned to the base game directory's paks: every entry point
+ * mounts the base first, and subsequent game directories receive higher IDs.
+ */
+export const BASE_PATH_ID = 1;
+
+/** Progress callback for a pak load or fetch, receiving a fraction from `0` to `1`. */
+export type com_progress_t = (fraction: number) => void;
+
+/** Validation failure codes returned by `validatePack`. */
+export type PakValidationCode =
+  | "not_packfile"
+  | "bad_directory"
+  | "too_many_files"
+  | "file_outside_pak";
+
+/** Machine-readable error codes carried by `PakError`. */
+export type PakErrorCode =
+  | PakValidationCode
+  | "not_lazy"
+  | "http_range"
+  | "short_read"
+  | "unexpected_eof";
+
+/**
+ * Typed error class thrown for `.pak` format violations, directory bounds
+ * failures, and lazy byte-range read errors.
+ */
+export class PakError extends Error {
+  /** Machine-readable failure classification. */
+  readonly code: PakErrorCode;
+
+  /** Creates a `PakError` with a structured `code` and human-readable `message`. */
+  constructor(code: PakErrorCode, message: string) {
+    super(message);
+    this.name = "PakError";
+    this.code = code;
+  }
+}
+
+/**
+ * Not in C: reads `e.message` for a caught value as plain JavaScript does:
+ * a `null` or `undefined` value throws a `TypeError` (so a rejection with no
+ * value still escapes the catch that reads it), and anything else without a
+ * `message` property yields `undefined`.
+ */
+export function COM_ErrorMessage(e: unknown): unknown {
+  if (e === null || e === undefined) {
+    throw new TypeError(
+      "Cannot read properties of " + e + " (reading 'message')",
+    );
+  }
+  return typeof e === "object" && "message" in e ? e.message : undefined;
+}
+
+/**
+ * Not in C: reads a byte range of a lazily opened pak (`COM_FetchPak`). Deno
+ * also reads one synchronously from disk via `readSync`.
+ */
+export interface pak_reader_t {
+  /** Asynchronously reads `len` bytes starting at byte offset `pos`. */
+  read: (pos: number, len: number) => Promise<Uint8Array>;
+  /** Synchronously reads `len` bytes from disk (Deno), or `null` when async-only. */
+  readSync: ((pos: number, len: number) => Uint8Array) | null;
+}
+
+/** A pak reader that supports synchronous byte-range reads (Deno disk files). */
+export interface pak_sync_reader_t extends pak_reader_t {
+  /** Synchronously reads `len` bytes starting at byte offset `pos`. */
+  readSync: (pos: number, len: number) => Uint8Array;
+}
+
+/**
+ * Single directory entry inside a `.pak` archive (`WinQuake/common.c`
+ * `packfile_t`). Fields use `declare` to preserve V8 hidden-class layout.
+ */
+export class packfile_t {
+  /** Lower-case virtual path inside the pak (up to 56 bytes on disk). */
+  declare name: string;
+  /** Byte offset of the entry payload within the pak file. */
+  declare filepos: number;
+  /** Byte length of the entry payload. */
+  declare filelen: number;
+  /** Entry bytes once fetched from a lazily opened pak, or `null`. */
+  declare data: Uint8Array | null;
+
+  /** Creates an empty directory entry record. */
+  constructor() {
+    this.name = "";
+    this.filepos = 0;
+    this.filelen = 0;
+    this.data = null;
+  }
+}
+
+/**
+ * Opened `.pak` archive handle (`WinQuake/common.c` `pack_t`), backed either
+ * by an in-memory `ArrayBufferLike` (`data`) or a lazy `pak_reader_t` (`reader`).
+ */
+export class pack_t {
+  /** Display filename of the pak (e.g. `"pak0.pak"`). */
+  declare filename: string;
+  /** Directory entries parsed from the pak. */
+  declare files: packfile_t[];
+  /** Entire pak bytes in memory, or `null` when opened lazily. */
+  declare data: ArrayBufferLike | null;
+  /** Byte-range reader for a lazily opened pak, or `null` when loaded whole. */
+  declare reader: pak_reader_t | null;
+
+  /** Creates an empty pak handle. */
+  constructor() {
+    this.filename = "";
+    this.files = [];
+    this.data = null;
+    this.reader = null;
+  }
+}
+
+/** Result returned by `COM_FindFile`: the entry bytes, byte length, and directory `path_id`. */
+export interface com_file_t {
+  /** File bytes (may view directly into the owning pak buffer). */
+  data: Uint8Array;
+  /** File length in bytes. */
+  size: number;
+  /** Search-path directory identifier (`0` for loose files and the engine pak). */
+  path_id: number;
+}
+
+/** Map entry returned by `COM_ListMaps`. */
+export interface com_map_t {
+  /** Map base name without `maps/` prefix or `.bsp` extension. */
+  name: string;
+  /** True when the map exists only in the base game directory's paks. */
+  base: boolean;
+}
+
+/** Optional hooks passed to `loadPackFile` and `loadPackDirectory`. */
+export interface LoadPackOptions {
+  /** Called when the loaded pak directory differs from id1's original `pak0.pak`. */
+  onModified?: () => void;
+  /** Optional console printf sink for `"Added packfile ..."` messages. */
+  conPrintf?: (fmt: string, ...args: unknown[]) => void;
+  /**
+   * Optional fatal-error callback (wired to `Sys_Error` by `src/core/pak.ts`).
+   * When omitted, throws a `PakError` with the matching `code` and message.
+   */
+  fatalError?: (message: string, code: PakErrorCode) => never;
+}
+
+const LATIN1_CHUNK = 8192;
+
+/**
+ * Decodes raw bytes as exact Latin-1 (`0..255` byte value to UTF-16 code unit)
+ * using chunked `String.fromCharCode`. Preserves high-bit Quake charset bytes
+ * (`0x80..0xFF`) that UTF-8 `TextDecoder` would replace or corrupt.
+ */
+export function decodeLatin1(bytes: Uint8Array): string {
+  const len = bytes.length;
+  if (len === 0) return "";
+  if (len <= LATIN1_CHUNK) {
+    return String.fromCharCode(...bytes);
+  }
+  let out = "";
+  for (let i = 0; i < len; i += LATIN1_CHUNK) {
+    const end = i + LATIN1_CHUNK < len ? i + LATIN1_CHUNK : len;
+    out += String.fromCharCode(...bytes.subarray(i, end));
+  }
+  return out;
+}
+
+/** Returns true when `bytes` begins with the 4-byte `"PACK"` magic and has a 12-byte header. */
+export function isPack(bytes: Uint8Array): boolean {
+  if (bytes.byteLength < 12) return false;
+  return bytes[0] === 0x50 && bytes[1] === 0x41 && bytes[2] === 0x43 &&
+    bytes[3] === 0x4B;
+}
+
+/** Returns the human-readable description for a `PakValidationCode`. */
+export function pakValidationMessage(code: PakValidationCode): string {
+  switch (code) {
+    case "not_packfile":
+      return "not a packfile";
+    case "bad_directory":
+      return "a bad directory";
+    case "too_many_files":
+      return "too many files";
+    case "file_outside_pak":
+      return "a file outside the pak";
+    default: {
+      const _exhaustive: never = code;
+      return _exhaustive;
+    }
+  }
+}
+
+/**
+ * Validates the header, directory bounds, entry count, and per-entry byte
+ * ranges of `bytes`. Returns `null` when valid or a `PakValidationCode`.
+ */
+export function validatePack(bytes: Uint8Array): PakValidationCode | null {
+  if (!isPack(bytes)) return "not_packfile";
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const dirofs = view.getInt32(4, true);
+  const dirlen = view.getInt32(8, true);
+  if (
+    dirofs < 12 || dirlen < 0 || dirlen % 64 !== 0 ||
+    dirofs + dirlen > bytes.byteLength
+  ) {
+    return "bad_directory";
+  }
+  if (dirlen / 64 > MAX_FILES_IN_PACK) return "too_many_files";
+  for (let entry = dirofs; entry < dirofs + dirlen; entry += 64) {
+    const filepos = view.getInt32(entry + 56, true);
+    const filelen = view.getInt32(entry + 60, true);
+    if (filepos < 0 || filelen < 0 || filepos + filelen > bytes.byteLength) {
+      return "file_outside_pak";
+    }
+  }
+  return null;
+}
+
+function reportFatal(
+  message: string,
+  code: PakErrorCode,
+  options?: LoadPackOptions,
+): never {
+  if (options !== undefined && options.fatalError !== undefined) {
+    options.fatalError(message, code);
+  }
+  throw new PakError(code, message);
+}
+
+/**
+ * Directory-parsing half of `WinQuake/common.c` `COM_LoadPackFile`: builds a
+ * `pack_t` from raw 64-byte directory entries alone so lazily opened paks never
+ * require the full archive in memory. Caller assigns `pack.data` or `pack.reader`.
+ */
+export function loadPackDirectory(
+  filename: string,
+  dir: Uint8Array,
+  options?: LoadPackOptions,
+): pack_t {
+  const dirlen = dir.byteLength;
+  const view = new DataView(dir.buffer, dir.byteOffset, dirlen);
+  const numpackfiles = Math.floor(dirlen / 64);
+
+  if (numpackfiles > MAX_FILES_IN_PACK) {
+    reportFatal(
+      filename + " has too many files (" + numpackfiles + ")",
+      "too_many_files",
+      options,
+    );
+  }
+
+  const pack = new pack_t();
+  pack.filename = filename;
+
+  for (let i = 0; i < numpackfiles; i++) {
+    const entryOffset = i * 64;
+    const file = new packfile_t();
+
+    let nameEnd = 0;
+    while (nameEnd < 56 && dir[entryOffset + nameEnd] !== 0) {
+      nameEnd++;
+    }
+    file.name = decodeLatin1(
+      dir.subarray(entryOffset, entryOffset + nameEnd),
+    ).toLowerCase();
+    file.filepos = view.getInt32(entryOffset + 56, true);
+    file.filelen = view.getInt32(entryOffset + 60, true);
+
+    pack.files.push(file);
+  }
+
+  if (numpackfiles !== PAK0_COUNT || CRC_Block(dir) !== PAK0_CRC) {
+    if (options !== undefined && options.onModified !== undefined) {
+      options.onModified();
+    }
+  }
+
+  if (options !== undefined && options.conPrintf !== undefined) {
+    options.conPrintf(
+      "Added packfile " + filename + " (" + numpackfiles + " files)\n",
+    );
+  }
+
+  return pack;
+}
+
+/**
+ * Parses an in-memory `.pak` `ArrayBufferLike` into a `pack_t`
+ * (`WinQuake/common.c` `COM_LoadPackFile`). Throws `PakError` (or invokes
+ * `options.fatalError`) if the header magic is invalid or file count exceeds
+ * `MAX_FILES_IN_PACK`.
+ */
+export function loadPackFile(
+  filename: string,
+  buffer: ArrayBufferLike,
+  options?: LoadPackOptions,
+): pack_t {
+  if (!isPack(new Uint8Array(buffer))) {
+    reportFatal(filename + " is not a packfile", "not_packfile", options);
+  }
+
+  const view = new DataView(buffer);
+  const dirofs = view.getInt32(4, true);
+  const dirlen = view.getInt32(8, true);
+
+  const pack = loadPackDirectory(
+    filename,
+    new Uint8Array(buffer, dirofs, dirlen),
+    options,
+  );
+  pack.data = buffer;
+  return pack;
+}
+
+/**
+ * Not in id's `common.c`. Returns the CRC-qualified external entity filename
+ * QuakeSpasm's `Mod_LoadEntities` tries before `maps/<name>.ent`: `basename`
+ * (no extension), `@`, and the 16-bit CCITT CRC of `lump` excluding its final
+ * NUL byte (`0` for an empty lump).
+ */
+export function COM_EntFileCRCName(
+  basename: string,
+  lump: Uint8Array,
+): string {
+  const crc = lump.length > 0 ? CRC_Block(lump, 0, lump.length - 1) : 0;
+  return basename + "@" + crc.toString(16).padStart(4, "0") + ".ent";
+}
