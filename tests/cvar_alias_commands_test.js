@@ -320,3 +320,78 @@ Deno.test("Cvar_SetServerBroadcast and Cvar_SetAutocvarCallback accept null tear
     cvar.Cvar_Set("test_cac_srv_cb", "0");
   }
 });
+
+Deno.test("Cmd_CompleteCommand and Cvar_CompleteVariable return the newest matching name", () => {
+  assertEqual(cmd.Cmd_CompleteCommand(""), null, "empty partial cmd");
+  assertEqual(cvar.Cvar_CompleteVariable(""), null, "empty partial cvar");
+
+  cmd.Cmd_AddCommand("zz_comp_first", () => {});
+  cmd.Cmd_AddCommand("zz_comp_second", () => {});
+  try {
+    assertEqual(
+      cmd.Cmd_CompleteCommand("zz_comp_"),
+      "zz_comp_second",
+      "newest matching command wins",
+    );
+    assertEqual(
+      cmd.Cmd_CompleteCommand("zz_comp_missing"),
+      null,
+      "no matching command",
+    );
+  } finally {
+    cmd.Cmd_RemoveCommand("zz_comp_second");
+    cmd.Cmd_RemoveCommand("zz_comp_first");
+  }
+
+  cvar.Cvar_RegisterVariable(new cvar.cvar_t("test_cac_comp_a", "1"));
+  cvar.Cvar_RegisterVariable(new cvar.cvar_t("test_cac_comp_b", "2"));
+  assertEqual(
+    cvar.Cvar_CompleteVariable("test_cac_comp_"),
+    "test_cac_comp_b",
+    "newest matching cvar wins",
+  );
+  assertEqual(
+    cvar.Cvar_CompleteVariable("test_cac_comp_missing"),
+    null,
+    "no matching cvar",
+  );
+});
+
+Deno.test("Cmd_CheckParm matches case-insensitively and handles null", () => {
+  cmd.Cmd_TokenizeString("cmd -Foo bar -BAZ");
+  assertEqual(cmd.Cmd_CheckParm("-foo"), 1, "case-insensitive first");
+  assertEqual(cmd.Cmd_CheckParm("-baz"), 3, "case-insensitive third");
+  assertEqual(cmd.Cmd_CheckParm("-none"), 0, "missing returns 0");
+  printed.length = 0;
+  assertEqual(cmd.Cmd_CheckParm(null), 0, "null returns 0");
+  assertEqual(printed.join(""), "Cmd_CheckParm: NULL\n", "null logs warning");
+});
+
+Deno.test("Cvar_SetValue formats integers, fractions without trailing zeros, large values, and non-finite", () => {
+  const v = new cvar.cvar_t("test_cac_fmt", "0");
+  cvar.Cvar_RegisterVariable(v);
+  try {
+    cvar.Cvar_SetValue("test_cac_fmt", 42);
+    assertEqual(v.string, "42", "integer has no decimal");
+
+    cvar.Cvar_SetValue("test_cac_fmt", -7);
+    assertEqual(v.string, "-7", "negative integer");
+
+    cvar.Cvar_SetValue("test_cac_fmt", 1.25);
+    assertEqual(v.string, "1.25", "fraction strips trailing zeros");
+
+    cvar.Cvar_SetValue("test_cac_fmt", 0.5);
+    assertEqual(v.string, "0.5", "half");
+
+    cvar.Cvar_SetValue("test_cac_fmt", 0x80000000);
+    assertEqual(v.string, "2147483648.0", "2^31 uses fixed notation, not sci");
+
+    cvar.Cvar_SetValue("test_cac_fmt", Number.POSITIVE_INFINITY);
+    assertEqual(v.string, "Infinity", "non-finite infinity");
+
+    cvar.Cvar_SetValue("test_cac_fmt", Number.NaN);
+    assertEqual(v.string, "NaN", "non-finite NaN");
+  } finally {
+    cvar.Cvar_Set("test_cac_fmt", "0");
+  }
+});
