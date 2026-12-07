@@ -15,7 +15,15 @@ import {
   cls,
   type entity_t,
 } from "../../../core/client/client.ts";
-import { MAX_EDICTS, PITCH, STAT_AMMO, STAT_HEALTH, YAW } from "../quakedef.ts";
+import {
+  MAX_EDICTS,
+  PITCH,
+  SOLID_BSP,
+  STAT_AMMO,
+  STAT_HEALTH,
+  YAW,
+} from "../../../core/engine_defs.ts";
+import { game_client_state } from "../../../core/game_client.ts";
 import {
   Cbuf_AddText,
   Cbuf_Execute,
@@ -23,9 +31,7 @@ import {
   src_command,
 } from "../../../core/cmd.ts";
 import { NET_CanSendMessage } from "../../../core/net/net_main.ts";
-import { M_AgentState } from "../menu.ts";
 import { K_DOWNARROW, K_ENTER, Key_Event } from "../../../core/keys.ts";
-import { SOLID_BSP } from "../../../core/engine_defs.ts";
 import { FL_MONSTER, sv } from "../../../core/server/server.ts";
 import { type edict_t, PR_GetString } from "../../../core/progs/progs.ts";
 import {
@@ -88,14 +94,13 @@ import {
   Agent_Describe,
   Agent_Edict,
   Agent_EntityLine,
-  Agent_HoldsAxe,
   Agent_LineOfSight,
   Agent_Menu,
+  Agent_MenuState,
   Agent_ModelKind,
   Agent_UIText,
   los_start,
 } from "./agent_text.ts";
-import { MONSTER_KINDS } from "./agent_map.ts";
 import {
   Agent_EventsSince,
   Agent_Observe,
@@ -555,7 +560,9 @@ async function Agent_GotoNow(
           break;
         }
         if (
-          shooting && Agent_HoldsAxe() === false && cl.stats[STAT_AMMO] <= 0
+          shooting &&
+          game_client_state.agent.weaponLimit() === "ammo" &&
+          cl.stats[STAT_AMMO] <= 0
         ) {
           why = "out of ammo (it has to be shot)";
           break;
@@ -816,7 +823,7 @@ function Agent_UseAim(): boolean {
   const ed = Agent_UseEdict(use_num);
   if (ed === null || Agent_UseInLine(ed) === false) return false;
   if (
-    Agent_HoldsAxe() &&
+    game_client_state.agent.weaponLimit() === "melee" &&
     Math.hypot(
         use_trace.endpos[0] - use_eye[0],
         use_trace.endpos[1] - use_eye[1],
@@ -945,7 +952,8 @@ function Agent_IsMonsterModel(ent: entity_t): boolean {
   let is = enemy_model.get(name);
   if (is === undefined) {
     const kind = Agent_ModelKind(ent);
-    is = kind !== null && MONSTER_KINDS.has(kind);
+    is = kind !== null &&
+      game_client_state.agent.monsterKinds.has(kind);
     enemy_model.set(name, is);
   }
   return is;
@@ -1227,7 +1235,7 @@ async function Agent_AttackNow(target: number, opts: AgentAttackOpts) {
           break;
         }
 
-        if (Agent_HoldsAxe()) {
+        if (game_client_state.agent.weaponLimit() === "melee") {
           if (dist > ATTACK_AXE_REACH) {
             why = "out of reach (axe only: get within " + ATTACK_AXE_REACH +
               " units)";
@@ -1402,7 +1410,7 @@ export function Agent_MenuSelect(label: unknown): string {
     throw new Error("no labelled menu is open (" + Agent_UIText() + ")");
   }
   // the next key would be bound, the arrows included
-  if (M_AgentState().grab) {
+  if (Agent_MenuState().grab) {
     throw new Error("the menu is waiting for a key to bind (escape cancels)");
   }
   const rows = open.rows;
@@ -1422,7 +1430,7 @@ export function Agent_MenuSelect(label: unknown): string {
 
   for (
     let guard = 0;
-    guard < rows.length && M_AgentState().cursor !== target;
+    guard < rows.length && Agent_MenuState().cursor !== target;
     guard++
   ) {
     Key_Event(K_DOWNARROW, true);

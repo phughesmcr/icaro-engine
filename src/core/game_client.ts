@@ -10,6 +10,7 @@
 // This module imports only types, so any module can import it without joining
 // a cycle or changing which modules load, or in which order.
 
+import { type AgentGame, NO_AGENT_GAME } from "./agent_game.ts";
 import type { ClientAssets, GameClient, TempEntities } from "./game_module.ts";
 
 export interface game_client_state_t {
@@ -24,6 +25,8 @@ export interface game_client_state_t {
   protocolId: string;
   /** The game's content names, or NO_CLIENT_ASSETS before CL_Host_Register */
   assets: ClientAssets;
+  /** The game's agent description, or NO_AGENT_GAME before CL_Host_Register */
+  agent: AgentGame;
 }
 
 /** The content names of a host with no game client: none. */
@@ -41,4 +44,7 @@ export const game_client_state: game_client_state_t = {
   tempEntities: null,
   protocolId: "",
   assets: NO_CLIENT_ASSETS,
+  agent: NO_AGENT_GAME,
 };
+
+export { NO_AGENT_GAME };

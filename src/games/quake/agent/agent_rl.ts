@@ -12,31 +12,16 @@ import {
   RL_MAX_TICS,
 } from "./agent_limits.ts";
 import { cl, cl_entities, type entity_t } from "../../../core/client/client.ts";
+import { game_client_state } from "../../../core/game_client.ts";
 import {
-  IT_ARMOR1,
-  IT_ARMOR2,
-  IT_ARMOR3,
-  IT_INVISIBILITY,
-  IT_INVULNERABILITY,
-  IT_KEY1,
-  IT_KEY2,
-  IT_QUAD,
-  IT_SUIT,
   PITCH,
-  STAT_ACTIVEWEAPON,
-  STAT_AMMO,
-  STAT_ARMOR,
-  STAT_CELLS,
   STAT_HEALTH,
   STAT_MONSTERS,
-  STAT_NAILS,
-  STAT_ROCKETS,
   STAT_SECRETS,
-  STAT_SHELLS,
   STAT_TOTALMONSTERS,
   STAT_TOTALSECRETS,
   YAW,
-} from "../quakedef.ts";
+} from "../../../core/engine_defs.ts";
 import { Cmd_ExecuteString, src_command } from "../../../core/cmd.ts";
 import { FL_MONSTER, sv } from "../../../core/server/server.ts";
 import { PR_GetString } from "../../../core/progs/progs.ts";
@@ -47,7 +32,6 @@ import {
   type AgentObserveOpts,
   type AgentRLResult,
   TRIGGER_KINDS,
-  WEAPON_NAMES,
 } from "./agent_core.ts";
 import {
   Agent_AngleMod,
@@ -63,7 +47,6 @@ import {
 } from "./agent_clock.ts";
 import {
   Agent_Edict,
-  Agent_HoldsAxe,
   Agent_ModelKind,
   Agent_WorldTrace,
 } from "./agent_text.ts";
@@ -72,8 +55,6 @@ import {
   map_glyph,
   MAP_REACHED,
   map_state,
-  MONSTER_KINDS,
-  WEAPON_KINDS,
 } from "./agent_map.ts";
 
 // RL TIER
@@ -101,19 +82,12 @@ interface RLLayout {
   truth: boolean;
 }
 
-// Status fields: name, low, high. Stats are bytes or shorts on the wire.
+// Status fields the agent owns: health, then the game's combat fields, then
+// this pose. Stats are bytes or shorts on the wire.
+const RL_HEALTH: [string, number, number][] = [["health", -200, 255]];
+
 // deno-fmt-ignore -- a table reads better in rows
-const RL_STATUS: [string, number, number][] = [
-  ["health", -200, 255], ["armor", 0, 255], ["ammo", 0, 255],
-  ["shells", 0, 255], ["nails", 0, 255], ["rockets", 0, 255], ["cells", 0, 255],
-  ["weapon", 0, 8], // 0 none, 1 axe ... 8 thunderbolt (WEAPON_NAMES order)
-  ["has_axe", 0, 1], ["has_shotgun", 0, 1], ["has_super_shotgun", 0, 1],
-  ["has_nailgun", 0, 1], ["has_super_nailgun", 0, 1],
-  ["has_grenade_launcher", 0, 1], ["has_rocket_launcher", 0, 1],
-  ["has_thunderbolt", 0, 1],
-  ["armor_type", 0, 3], // 0 none, 1 green, 2 yellow, 3 red
-  ["silver_key", 0, 1], ["gold_key", 0, 1],
-  ["quad", 0, 1], ["pentagram", 0, 1], ["ring", 0, 1], ["biosuit", 0, 1],
+const RL_POSE: [string, number, number][] = [
   ["onground", 0, 1], ["inwater", 0, 1], ["dead", 0, 1], ["intermission", 0, 1],
   ["x", -RL_COORD, RL_COORD], ["y", -RL_COORD, RL_COORD], ["z", -RL_COORD, RL_COORD],
   ["vx", -2000, 2000], ["vy", -2000, 2000], ["vz", -2000, 2000], // sv_maxvelocity
@@ -122,6 +96,21 @@ const RL_STATUS: [string, number, number][] = [
   ["secrets", 0, 65535], ["total_secrets", 0, 65535],
   ["time", 0, 1e7],
 ];
+
+/** Health, the game's status fields, then the pose. A new array: spec only. */
+function Agent_RLStatus(): [string, number, number][] {
+  const game = game_client_state.agent.rlStatus;
+  const out: [string, number, number][] = [RL_HEALTH[0]];
+  for (let i = 0; i < game.length; i++) {
+    const field = game[i];
+    out.push([field.name, field.low, field.high]);
+  }
+  for (let i = 0; i < RL_POSE.length; i++) out.push(RL_POSE[i]);
+  return out;
+}
+function Agent_RLStatusCount(): number {
+  return 1 + game_client_state.agent.rlStatus.length + RL_POSE.length;
+}
 
 // Per entity slot, egocentric (forward along your yaw, left, up from the eye)
 // deno-fmt-ignore -- a table reads better in rows
@@ -165,6 +154,8 @@ for (let i = 0; i < RL_MAP_GLYPHS.length; i++) {
 const RL_TURN = [-24, -12, -6, -3, -1, 0, 1, 3, 6, 12, 24]; // yaw degrees, + left
 const RL_LOOK = [-10, -5, 0, 5, 10]; // pitch degrees, + down
 
+// The weapon component is the game's (rlWeaponValues) and stays last, so
+// Quake's action is still 8 integers.
 // deno-fmt-ignore -- a table reads better in rows
 const RL_ACTION: [string, (string | number)[]][] = [
   ["move", ["none", "forward", "back"]],
@@ -174,11 +165,7 @@ const RL_ACTION: [string, (string | number)[]][] = [
   ["attack", [0, 1]],
   ["jump", [0, 1]],
   ["speed", [0, 1]], // +speed: run
-  ["weapon", [0, 1, 2, 3, 4, 5, 6, 7, 8]], // impulse; 0 keeps the weapon
 ];
-const RL_IMPULSE = ["", "1", "2", "3", "4", "5", "6", "7", "8"].map((n) =>
-  "impulse " + n
-);
 
 /** Default reward weights (rl_step's opts.reward overrides any of them). */
 export const RL_REWARD = Object.freeze({
@@ -224,7 +211,8 @@ function Agent_RLLayout(opts: AgentRLOpts): RLLayout {
   return { ents, rays, map, truth: opts.truth !== false };
 }
 function Agent_RLSize(l: RLLayout): number {
-  return RL_STATUS.length + l.ents * RL_ENT_FIELDS + l.rays + l.map * l.map;
+  return Agent_RLStatusCount() + l.ents * RL_ENT_FIELDS + l.rays +
+    l.map * l.map;
 }
 
 /**
@@ -240,7 +228,7 @@ export function Agent_RLSpec(opts: AgentRLOpts = {}) {
   const fields: Record<string, unknown>[] = [];
   const low: number[] = [], high: number[] = [];
   let off = 0;
-  for (const [name, lo, hi] of RL_STATUS) {
+  for (const [name, lo, hi] of Agent_RLStatus()) {
     fields.push({ name, offset: off++, size: 1 });
     low.push(lo);
     high.push(hi);
@@ -285,30 +273,26 @@ export function Agent_RLSpec(opts: AgentRLOpts = {}) {
     high,
     classes: RL_CLASSES,
     map_glyphs: RL_MAP_GLYPHS,
-    action: {
-      names: RL_ACTION.map((a) => a[0]),
-      nvec: RL_ACTION.map((a) => a[1].length),
-      values: RL_ACTION.map((a) => a[1]),
-      noop: [0, 0, RL_TURN.indexOf(0), RL_LOOK.indexOf(0), 0, 0, 0, 0],
-    },
+    action: Agent_RLAction(),
     reward: { ...RL_REWARD },
     tics: RL_DEFAULT_TICS,
   };
 }
+function Agent_RLAction() {
+  const weapon = game_client_state.agent.rlWeaponValues;
+  return {
+    names: RL_ACTION.map((a) => a[0]).concat("weapon"),
+    nvec: RL_ACTION.map((a) => a[1].length).concat(weapon.length),
+    values: RL_ACTION.map((a) => a[1]).concat([weapon]),
+    noop: [0, 0, RL_TURN.indexOf(0), RL_LOOK.indexOf(0), 0, 0, 0, 0],
+  };
+}
+
+/** The game's content class, else the kinds both QuakeC profiles share. */
 function Agent_RLClassOfKind(kind: string): number {
-  if (MONSTER_KINDS.has(kind)) return 1;
+  const c = game_client_state.agent.rlClass(kind);
+  if (c !== 0) return c;
   if (kind === "player") return 2;
-  if (WEAPON_KINDS.has(kind)) return 3;
-  if (/^(shells|nails|rockets|cells)/.test(kind)) return 4;
-  if (kind.startsWith("health") || kind === "megahealth") return 5;
-  if (kind.endsWith("armor")) return 6;
-  if (kind.endsWith("_key")) return 7;
-  if (
-    kind === "quad" || kind === "pentagram" || kind === "ring" ||
-    kind === "biosuit"
-  ) return 8;
-  if (kind.endsWith("_proj") || kind === "lavaball") return 9;
-  if (kind === "explobox") return 10;
   if (kind === "door" || kind === "secret_door" || kind === "gate") return 11;
   if (kind === "button") return 12;
   if (kind === "lift" || kind === "train") return 13;
@@ -432,41 +416,13 @@ function Agent_RLFill(l: RLLayout): Float32Array {
   const me = cl_entities[cl.viewentity];
   if (me === undefined || me === null) return o;
   const st = cl.stats;
-  const items = cl.items;
   const use_truth = l.truth && sv.active === true;
+  const game = game_client_state.agent;
 
   let p = 0;
   o[p++] = st[STAT_HEALTH];
-  o[p++] = st[STAT_ARMOR];
-  o[p++] = st[STAT_AMMO];
-  o[p++] = st[STAT_SHELLS];
-  o[p++] = st[STAT_NAILS];
-  o[p++] = st[STAT_ROCKETS];
-  o[p++] = st[STAT_CELLS];
-  let weapon = 0;
-  if (Agent_HoldsAxe()) weapon = 1;
-  else {
-    for (let i = 0; i < WEAPON_NAMES.length; i++) {
-      if (st[STAT_ACTIVEWEAPON] === WEAPON_NAMES[i][0]) weapon = i + 1;
-    }
-  }
-  o[p++] = weapon;
-  for (let i = 0; i < WEAPON_NAMES.length; i++) {
-    o[p++] = (items & WEAPON_NAMES[i][0]) !== 0 ? 1 : 0;
-  }
-  o[p++] = (items & IT_ARMOR3) !== 0 ?
-    3 :
-    (items & IT_ARMOR2) !== 0 ?
-    2 :
-    (items & IT_ARMOR1) !== 0 ?
-    1 :
-    0;
-  o[p++] = (items & IT_KEY1) !== 0 ? 1 : 0;
-  o[p++] = (items & IT_KEY2) !== 0 ? 1 : 0;
-  o[p++] = (items & IT_QUAD) !== 0 ? 1 : 0;
-  o[p++] = (items & IT_INVULNERABILITY) !== 0 ? 1 : 0;
-  o[p++] = (items & IT_INVISIBILITY) !== 0 ? 1 : 0;
-  o[p++] = (items & IT_SUIT) !== 0 ? 1 : 0;
+  game.rlFill(o, p);
+  p += game.rlStatus.length;
   o[p++] = cl.onground ? 1 : 0;
   o[p++] = cl.inwater ? 1 : 0;
   o[p++] = st[STAT_HEALTH] <= 0 ? 1 : 0;
@@ -548,11 +504,13 @@ export function Agent_RLObserve(opts: AgentRLOpts = {}): Float32Array {
 
 // Sets the buttons, look and impulse of an rl action vector
 function Agent_RLAct(action: ArrayLike<number>) {
+  const weapon = game_client_state.agent.rlWeaponValues;
+  const n = RL_ACTION.length + 1;
   if (action === null || typeof action !== "object") {
-    throw new Error("rl: action must be " + RL_ACTION.length + " integers");
+    throw new Error("rl: action must be " + n + " integers");
   }
-  if (action.length !== RL_ACTION.length) {
-    throw new Error("rl: action must be " + RL_ACTION.length + " integers");
+  if (action.length !== n) {
+    throw new Error("rl: action must be " + n + " integers");
   }
   for (let i = 0; i < RL_ACTION.length; i++) {
     const v = action[i];
@@ -562,6 +520,13 @@ function Agent_RLAct(action: ArrayLike<number>) {
           (RL_ACTION[i][1].length - 1),
       );
     }
+  }
+  const chosen = action[RL_ACTION.length];
+  if (!Number.isInteger(chosen) || chosen < 0 || chosen >= weapon.length) {
+    throw new Error(
+      "rl: action[" + RL_ACTION.length + "] (weapon) must be 0-" +
+        (weapon.length - 1),
+    );
   }
   rl_buttons.clear();
   if (action[0] !== 0) rl_buttons.add(action[0] === 1 ? "forward" : "back");
@@ -576,7 +541,10 @@ function Agent_RLAct(action: ArrayLike<number>) {
     cl.viewangles[PITCH] += RL_LOOK[action[3]];
     CL_ClampPitch();
   }
-  if (action[7] !== 0) Cmd_ExecuteString(RL_IMPULSE[action[7]], src_command);
+  if (chosen !== 0) {
+    const impulses = game_client_state.agent.rlImpulses;
+    if (impulses !== null) Cmd_ExecuteString(impulses[chosen], src_command);
+  }
   Agent_SetButtons(rl_buttons);
 }
 

@@ -8,6 +8,7 @@
 // window.icaro. Nothing here touches window or document at import time.
 // The code is in the agent_*.ts modules beside this one, which it re-exports.
 
+import { game_client_state } from "../../../core/game_client.ts";
 import { AGENT_BUTTONS } from "./agent_core.ts";
 
 export {
@@ -102,7 +103,10 @@ export {
   SCREEN_MIN,
 } from "./agent_screen.ts";
 
-export const AGENT_HELP = `Icaro Engine (Quake) agent API: window.icaro
+/** icaro.help(): the shared manual, with this game's sentences spliced in. */
+export function Agent_Help(): string {
+  const w = game_client_state.agent.text;
+  return `Icaro Engine${w.title} agent API: window.icaro
 Start:  await icaro.new_game('lq_e1m1', 1)   // map, skill 0-3; returns an observation
 Clock:  icaro.attach('lockstep')  // game frozen between steps (best for agents)
         icaro.attach('realtime')  // game runs; steps wait in real time
@@ -113,8 +117,8 @@ Act:    await icaro.step({ buttons: 'forward,attack', yaw: 30, pitch: 0, impulse
         buttons: '' releases them. An impulse the game didn't act on adds an event.
         buttons: ${Object.keys(AGENT_BUTTONS).join(" ")}
         yaw: degrees, + turns left. pitch: + looks down. face: absolute yaw.
-        impulse: 1-8 weapon select (1 axe, 2 shotgun, 3 super shotgun, 4 nailgun, ...).
-        The use button is not Quake's way to press things (see icaro.use).
+        ${w.impulse}
+        ${w.use}
 Walk:   await icaro.goto(12) or icaro.goto([x, y, z], { max_tics: 2160 })  // lockstep only
         walks to entity #12 or a point on the level's walk graph; the first line says
         how it ended: arrived, blocked by #id (and what opens it), took damage, no path...
@@ -125,7 +129,7 @@ Use:    await icaro.use(12) or icaro.use()  // lockstep, local game: press butto
         shot. The first line says: fired, already pressed, didn't fire (and what opens it)...
 Fight:  icaro.turn_to(12) or icaro.turn_to({ yaw: 90 })  // face #12 or a yaw, at once
         await icaro.attack(12, { max_tics: 720 })  // lockstep: aim and fire until it ends;
-        the first line says how: killed, gone, out of sight, out of ammo, died...
+        the first line says how: ${w.attackHow}
 Look:   icaro.observe()   // status line, ui, nearest entities, events since last call
         entity line: #id kind distance yawN [pitchN] [hidden] [hpN]
         yawN is the yaw change that faces it: step({ yaw: N }).
@@ -148,11 +152,11 @@ Skip:   step and rl_step take { render: false } (lockstep): their tics draw noth
 Options: icaro.observe({ ents: 20, map: 21, format: 'json', truth: false })
         json: { state, ui: { focus, menu }, mode, tics, level, player, moved, entities,
         more, events, map }. player: x y z (not rounded), yaw pitch (absolute), vx vy vz,
-        ground, water, dead, hp, armor, armor_type, weapon, ammo, shells nails rockets
-        cells, keys, powerups, held (buttons still down), impulse (queued and not acted
+        ${w.playerFacts}held (buttons still down), impulse (queued and not acted
         on; null without a local server). An entity adds facing (its own yaw; null for
         brushes).
         moved: step's distance across the floor (null from observe): 0 when blocked.
 RL:     icaro.rl_spec({ ents: 16, rays: 32, map: 0 })  // fixed-size vector layout and action space
         await icaro.rl_step([1, 0, 5, 2, 0, 0, 1, 0], 4)  // -> { obs, reward, terminated, why }
         icaro.rl_observe(opts)  // the vector now (Float32Array, reused: slice() to keep)`;
+}

@@ -2,9 +2,8 @@
 // Icaro Engine: agent interface, attach, clock and actions
 
 import { ca_connected, cl, cls, SIGNONS } from "../../../core/client/client.ts";
+import { game_client_state } from "../../../core/game_client.ts";
 import {
-  IT_KEY1,
-  IT_KEY2,
   PITCH,
   STAT_HEALTH,
   STAT_MONSTERS,
@@ -12,7 +11,7 @@ import {
   STAT_TOTALMONSTERS,
   STAT_TOTALSECRETS,
   YAW,
-} from "../quakedef.ts";
+} from "../../../core/engine_defs.ts";
 import { Cmd_ExecuteString, src_command } from "../../../core/cmd.ts";
 import { Cvar_FindVar, type cvar_t } from "../../../core/cvar.ts";
 import { IN_SetAgentDriven } from "../../../platform/input_port.ts";
@@ -26,7 +25,6 @@ import {
   AGENT_BUTTONS,
   Agent_CenterHook,
   Agent_ConsoleHook,
-  Agent_Keys,
   Agent_MapName,
   Agent_PushEvent,
   type AgentAction,
@@ -98,9 +96,8 @@ export function Agent_StatEvents() {
       );
     }
     const gained = cl.items & ~prev_items;
-    if (gained & (IT_KEY1 | IT_KEY2)) {
-      Agent_PushEvent("key: " + Agent_Keys(gained));
-    }
+    const keys = game_client_state.agent.keysGained(gained);
+    if (keys !== "") Agent_PushEvent("key: " + keys);
   }
 
   if (cl.intermission !== 0 && prev_intermission === 0) {

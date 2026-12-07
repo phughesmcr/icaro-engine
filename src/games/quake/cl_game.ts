@@ -43,6 +43,7 @@ import {
 import { qc_services } from "../shared/qc_services.ts";
 import { quakeTempEntities } from "../shared/cl_tent.ts";
 import { ICARO_GAME_QUAKE } from "../shared/protocol.ts";
+import { quakeAgent } from "./agent_game.ts";
 import { quakeClientAssets } from "./assets.ts";
 import type {
   ClientCshift,
@@ -140,5 +141,6 @@ export function createQuakeClient(
 export const quakeClientGame: ClientGame = {
   createClient: createQuakeClient,
   assets: quakeClientAssets,
+  agent: quakeAgent,
   protocol: { id: ICARO_GAME_QUAKE, tempEntities: quakeTempEntities },
 };

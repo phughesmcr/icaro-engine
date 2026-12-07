@@ -120,7 +120,7 @@ import {
   Agent_Command,
   Agent_Detach,
   Agent_Goto,
-  AGENT_HELP,
+  Agent_Help,
   Agent_Key,
   Agent_Lockstep,
   Agent_Menu,
@@ -284,7 +284,7 @@ const parms = {
 // window.icaro: the agent API. Always present; it does nothing until called.
 function Agent_API() {
   return Object.freeze({
-    help: () => AGENT_HELP,
+    help: () => Agent_Help(),
     attach: (mode = "lockstep") => Agent_Attach(mode),
     detach: () => Agent_Detach(),
     mode: () => Agent_Mode(),
