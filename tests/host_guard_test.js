@@ -8,6 +8,7 @@ import {
   HOSTGUARD_LOG_REPEAT_MS,
   HOSTGUARD_MAX_FAILURES,
 } from "../src/app/host_guard.ts";
+import { HostError } from "../src/core/host_error.ts";
 import { Sys_Error, Sys_IsFatalError } from "../src/platform/sys.ts";
 import {
   VID_StartFrameLoop,
@@ -36,7 +37,7 @@ function setup(externals = {}) {
     framecount: () => state.completed,
     hostError(message) {
       state.hostErrors.push(message);
-      throw new Error("Host_Error: " + message);
+      throw new HostError("Host_Error: " + message);
     },
     print: (_fmt, text) => state.printed.push(text),
     now: () => state.time,
@@ -155,6 +156,35 @@ Deno.test("host guard: any thrown value, and a failing print or Host_Error", () 
     assertEqual(s.step(value), true, "kept going");
   }
   assertEqual(s.step(bug, HOSTGUARD_MAX_FAILURES), true, "past the cut-off");
+});
+
+Deno.test("host guard: a plain Error is not a Host_Error", () => {
+  const s = setup({
+    hostError() {
+      throw new Error("Host_Error: not really");
+    },
+  });
+  assertEqual(s.step(bug, HOSTGUARD_MAX_FAILURES), true, "the loop carries on");
+  assertEqual(
+    s.printed.some((line) => line.startsWith("Host_Error failed:")),
+    true,
+    "the message prefix is not enough",
+  );
+});
+
+Deno.test("host guard: a HostError from the cut-off is caught", () => {
+  const s = setup({
+    hostError(message) {
+      throw new HostError("Host_Error: " + message);
+    },
+  });
+  assertEqual(s.step(bug, HOSTGUARD_MAX_FAILURES), true, "the loop carries on");
+  assertEqual(
+    s.printed.some((line) => line.startsWith("Host_Error failed:")),
+    false,
+    "caught",
+  );
+  assertEqual(s.logged, 1, "the HostError itself isn't logged");
 });
 
 Deno.test("host guard: Sys_Error stays fatal", () => {

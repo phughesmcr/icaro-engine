@@ -4,11 +4,8 @@
 
 import { Sys_ConPrintf, Sys_Error } from "../platform/sys.ts";
 import type { SizeBufLike } from "../platform/net_framing.ts";
+import { HostError } from "./host_error.ts";
 import { parse_state } from "./parse_state.ts";
-
-export interface HostError extends Error {
-  isHostError: true;
-}
 
 // common.h types
 
@@ -232,15 +229,13 @@ export function COM_SetHostError(fn: ((msg: string) => never) | null): void {
 
 /**
  * Raises a non-fatal Host_Error via the registered hook, or throws a
- * Host_Error-shaped Error if host.ts has not been loaded (unit tests).
+ * HostError if host.ts has not been loaded (unit tests).
  */
 export function COM_HostError(msg: string): never {
   if (_hostError !== null) {
     _hostError(msg);
   }
-  const err = new Error("Host_Error: " + msg) as HostError;
-  err.isHostError = true;
-  throw err;
+  throw new HostError("Host_Error: " + msg);
 }
 
 export function SZ_GetSpace(buf: SizeBufLike, length: number): number {

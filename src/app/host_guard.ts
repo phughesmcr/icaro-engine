@@ -26,6 +26,7 @@
 //   so it is rethrown and no more frames run.
 
 import { Con_SafePrintf } from "../core/console.ts";
+import { HostError } from "../core/host_error.ts";
 import { Host_Error, Host_Frame } from "../core/host.ts";
 import { Sys_IsFatalError } from "../platform/sys.ts";
 import { host_timing } from "../core/host_state.ts";
@@ -118,7 +119,7 @@ export function HostGuard_Create(
       if (Sys_IsFatalError(e)) halt(e);
       // Host_Error ends by throwing for _Host_Frame to catch. Anything else
       // means the shutdown itself failed on the broken state.
-      if (HostGuard_Describe(e).startsWith("Error: Host_Error:") === false) {
+      if ((e instanceof HostError) === false) {
         console.error("Host_Frame guard: Host_Error failed:", e);
         say("Host_Error failed: " + HostGuard_Describe(e) + "\n");
       }

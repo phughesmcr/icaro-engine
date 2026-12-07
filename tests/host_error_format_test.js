@@ -9,7 +9,12 @@ await import("../src/render/gl_rsurf.ts");
 const { CL_ParseServerMessage } = await import(
   "../src/core/client/cl_parse.ts"
 );
-const { Host_EndGame, Host_Error } = await import("../src/core/host.ts");
+const { Host_EndGame, Host_Error, Host_Frame, host_maxfps } = await import(
+  "../src/core/host.ts"
+);
+const { HostEndGame, HostError } = await import("../src/core/host_error.ts");
+const { Cbuf_AddText, Cbuf_Init, Cmd_AddCommand, Cmd_RemoveCommand } =
+  await import("../src/core/cmd.ts");
 const { Sys_Error, Sys_IsFatalError } = await import("../src/platform/sys.ts");
 await import("../src/platform/browser/sys_browser.ts");
 const { cls } = await import("../src/core/client/client.ts");
@@ -71,6 +76,7 @@ function parseServerMessage(write) {
 }
 
 function assertHostError(result, text) {
+  assertEqual(result.error instanceof HostError, true, "HostError");
   assertEqual(result.error.message, "Host_Error: " + text, "thrown");
   assertEqual(
     result.printed.includes("Host_Error: " + text),
@@ -114,8 +120,10 @@ Deno.test("Host_EndGame formats its arguments, and only then", () => {
   const savedDemonum = cls.demonum;
   try {
     cls.demonum = -1;
+    const kicked = capture(() => Host_EndGame("kicked by %s\n", "50%d"));
+    assertEqual(kicked.error instanceof HostEndGame, true, "HostEndGame");
     assertEqual(
-      capture(() => Host_EndGame("kicked by %s\n", "50%d")).error.message,
+      kicked.error.message,
       "Host_EndGame: kicked by 50%d\n",
       "with arguments",
     );
@@ -126,6 +134,60 @@ Deno.test("Host_EndGame formats its arguments, and only then", () => {
     );
   } finally {
     cls.demonum = savedDemonum;
+  }
+});
+
+Deno.test("Host_Frame catches HostError and HostEndGame only", () => {
+  Cbuf_Init();
+  const savedMaxfps = host_maxfps.value;
+  host_maxfps.value = 72;
+  let thrown = null;
+  Cmd_AddCommand("hosterr_probe", () => {
+    if (thrown === "sys") Sys_Error("still fatal");
+    throw thrown;
+  });
+  const run = () => {
+    Cbuf_AddText("hosterr_probe\n");
+    Host_Frame(1);
+  };
+  try {
+    thrown = new HostError("Host_Error: caught");
+    run();
+    thrown = new HostEndGame("Host_EndGame: caught");
+    run();
+
+    thrown = new Error("Host_Error: not a host error");
+    let escaped = null;
+    try {
+      run();
+    } catch (e) {
+      escaped = e;
+    }
+    assertEqual(escaped, thrown, "a plain Error is rethrown");
+    assertEqual(escaped instanceof HostError, false, "not a HostError");
+
+    thrown = new Error("Host_EndGame: not the end");
+    escaped = null;
+    try {
+      run();
+    } catch (e) {
+      escaped = e;
+    }
+    assertEqual(escaped, thrown, "a plain EndGame message is rethrown");
+    assertEqual(escaped instanceof HostEndGame, false, "not a HostEndGame");
+
+    thrown = "sys";
+    escaped = null;
+    try {
+      run();
+    } catch (e) {
+      escaped = e;
+    }
+    assertEqual(Sys_IsFatalError(escaped), true, "Sys_Error still fatal");
+    assertEqual(escaped.message, "still fatal", "Sys_Error message");
+  } finally {
+    host_maxfps.value = savedMaxfps;
+    Cmd_RemoveCommand("hosterr_probe");
   }
 });
 
