@@ -2,6 +2,7 @@
 import { assertEqual } from "./support/assert.js";
 import { key_state } from "../src/core/key_state.ts";
 import { con_state } from "../src/core/con_state.ts";
+import { game_client_state } from "../src/core/game_client.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
@@ -742,4 +743,107 @@ Deno.test("Ctrl+Home and PgUp stop at the top on the console canvas", () => {
       "PgUp clamps to the same top",
     );
   });
+});
+
+Deno.test("Con_CheckResize preserves lines across width shrinks and grows", () => {
+  let virtualWidth = 320; // (320 >> 3) - 2 = 38 cols
+  con.Con_SetExternals({ Draw_GetVirtualWidth: () => virtualWidth });
+  try {
+    con.Con_CheckResize();
+    assertEqual(con_state.con_linewidth, 38, "initial width");
+    con.Con_Clear_f();
+    con.Con_Printf("alpha 0123456789abcdefghij\n");
+    con.Con_Printf("beta line\n");
+
+    // Shrink to 18 columns: (160 >> 3) - 2 = 18
+    virtualWidth = 160;
+    con.Con_CheckResize();
+    assertEqual(con_state.con_linewidth, 18, "shrunk width");
+    const shrunk = consoleText();
+    assertEqual(
+      shrunk.includes("alpha 0123456789ab"),
+      true,
+      "prefix preserved on shrink: " + shrunk,
+    );
+    assertEqual(
+      shrunk.includes("beta line"),
+      true,
+      "second line preserved on shrink",
+    );
+
+    // Grow to 78 columns: (640 >> 3) - 2 = 78
+    virtualWidth = 640;
+    con.Con_CheckResize();
+    assertEqual(con_state.con_linewidth, 78, "grown width");
+    const grown = consoleText();
+    assertEqual(
+      grown.includes("alpha 0123456789ab"),
+      true,
+      "line preserved on grow",
+    );
+    assertEqual(
+      grown.includes("beta line"),
+      true,
+      "second line preserved on grow",
+    );
+  } finally {
+    con.Con_SetExternals({ Draw_GetVirtualWidth: draw.Draw_GetVirtualWidth });
+    con.Con_CheckResize();
+  }
+});
+
+Deno.test("Con_Clear_f resets the buffer to spaces", () => {
+  con.Con_Printf("marker before clear\n");
+  assertEqual(
+    consoleText().includes("marker before clear"),
+    true,
+    "printed before clear",
+  );
+  con.Con_Clear_f();
+  assertEqual(
+    consoleText().trim(),
+    "",
+    "buffer cleared to spaces",
+  );
+});
+
+Deno.test("Con_SafePrintf suppresses updateScreen and restores its guard on throw", () => {
+  const prevClient = game_client_state.client;
+  let updates = 0;
+  game_client_state.client = {
+    updateScreen: () => updates++,
+    menuMain: () => {},
+    endLoadingPlaque: () => {},
+  };
+  con.Con_SetExternals({ cls: { state: 2, signon: 0 } });
+  try {
+    con.Con_Printf("normal print\n");
+    assertEqual(updates, 1, "Con_Printf triggers updateScreen before signon");
+
+    con.Con_SafePrintf("safe print\n");
+    assertEqual(updates, 1, "Con_SafePrintf suppresses updateScreen");
+
+    con.Con_SetAgentHook(() => {
+      throw new Error("boom");
+    });
+    let threw = false;
+    try {
+      con.Con_SafePrintf("throwing safe print\n");
+    } catch {
+      threw = true;
+    } finally {
+      con.Con_SetAgentHook(null);
+    }
+    assertEqual(threw, true, "hook error propagated");
+
+    con.Con_Printf("after throw\n");
+    assertEqual(
+      updates,
+      2,
+      "guard restored after throw so Con_Printf updates again",
+    );
+  } finally {
+    game_client_state.client = prevClient;
+    con.Con_SetExternals({ cls: { state: 0, signon: 0 } });
+  }
 });

@@ -19,7 +19,7 @@ import {
   Cmd_Argv,
   Cmd_TokenizeString,
 } from "./cmd.ts";
-import { Cvar_FindVar, Cvar_RegisterVariable } from "./cvar.ts";
+import { Cvar_FindVar, Cvar_RegisterVariable, cvar_t } from "./cvar.ts";
 import {
   Key_KeynumToString,
   key_lines,
@@ -28,6 +28,7 @@ import {
   MAXCMDLINE,
 } from "./key_tables.ts";
 import { COM_ListFiles } from "./pak.ts";
+import { ca_connected, SIGNONS } from "./client_host.ts";
 import { con_state } from "./con_state.ts";
 import { key_state } from "./key_state.ts";
 import { game_client_state } from "./game_client.ts";
@@ -48,14 +49,15 @@ const con_cursorspeed = 4;
 
 let con_current = 0; // where next message will be printed
 let con_x = 0; // offset in current line for next print
-let con_text: number[] | null = null; // allocated by Con_Init
+const con_text = new Uint8Array(CON_TEXTSIZE).fill(32); // ' '
 
-const con_notifytime = {
-  name: "con_notifytime",
-  string: "3",
-  value: 3,
-  flags: URL_SAFE,
-}; // seconds
+const con_notifytime = new cvar_t(
+  "con_notifytime",
+  "3",
+  false,
+  false,
+  URL_SAFE,
+); // seconds
 
 const con_times = new Float32Array(NUM_CON_TIMES); // realtime time the line was generated
 
@@ -84,23 +86,23 @@ export interface ConExternals {
   Draw_String?: (x: number, y: number, str: string) => void;
   Draw_ConsoleBackground?: (lines: number) => void;
   S_LocalSound?: (name: string) => void;
-  scr_disabled_for_loading?: boolean;
 }
 
 let _cls: ConClientStatic = { state: 0, signon: 0 };
 let _realVid: ConVid = { width: 640, height: 480 };
-let _Draw_GetVirtualWidth = () => _realVid.width;
-let _Draw_GetVirtualHeight = () => _realVid.height;
+let _Draw_GetVirtualWidth = (): number => _realVid.width;
+let _Draw_GetVirtualHeight = (): number => _realVid.height;
 const _vid = {
-  get width() {
+  get width(): number {
     return _Draw_GetVirtualWidth();
   },
-  get height() {
+  get height(): number {
     return _Draw_GetVirtualHeight();
   },
 };
-let _getRealtime = () => 0;
-let _scr_disabled_for_loading = false;
+let _getRealtime = (): number => 0;
+// Private redraw-suppression guard for Con_SafePrintf (separate from scr_state.scr_disabled_for_loading)
+let con_safe_print = false;
 let _developer = { value: 0 };
 let _Draw_Character: ((x: number, y: number, num: number) => void) | null =
   null;
@@ -112,31 +114,32 @@ let _S_LocalSound: ((name: string) => void) | null = null;
 let cr = false;
 
 export function Con_SetExternals(externals: ConExternals): void {
-  if (externals.cls) _cls = externals.cls;
-  if (externals.vid) _realVid = externals.vid;
-  if (externals.Draw_GetVirtualWidth) {
+  if (externals.cls !== undefined) _cls = externals.cls;
+  if (externals.vid !== undefined) _realVid = externals.vid;
+  if (externals.Draw_GetVirtualWidth !== undefined) {
     _Draw_GetVirtualWidth = externals.Draw_GetVirtualWidth;
   }
-  if (externals.Draw_GetVirtualHeight) {
+  if (externals.Draw_GetVirtualHeight !== undefined) {
     _Draw_GetVirtualHeight = externals.Draw_GetVirtualHeight;
   }
-  if (externals.getRealtime) _getRealtime = externals.getRealtime;
-  if (externals.developer) _developer = externals.developer;
-  if (externals.Draw_Character) _Draw_Character = externals.Draw_Character;
-  if (externals.Draw_String) _Draw_String = externals.Draw_String;
-  if (externals.Draw_ConsoleBackground) {
+  if (externals.getRealtime !== undefined) _getRealtime = externals.getRealtime;
+  if (externals.developer !== undefined) _developer = externals.developer;
+  if (externals.Draw_Character !== undefined) {
+    _Draw_Character = externals.Draw_Character;
+  }
+  if (externals.Draw_String !== undefined) _Draw_String = externals.Draw_String;
+  if (externals.Draw_ConsoleBackground !== undefined) {
     _Draw_ConsoleBackground = externals.Draw_ConsoleBackground;
   }
-  if (externals.S_LocalSound) _S_LocalSound = externals.S_LocalSound;
-  if (externals.scr_disabled_for_loading !== undefined) {
-    _scr_disabled_for_loading = externals.scr_disabled_for_loading;
+  if (externals.S_LocalSound !== undefined) {
+    _S_LocalSound = externals.S_LocalSound;
   }
 }
 
 export function Con_ToggleConsole_f(): void {
   const client = game_client_state.client;
   if (key_state.key_dest === key_console) {
-    if (_cls.state === 2) { // ca_connected
+    if (_cls.state === ca_connected) {
       key_state.key_dest = key_game;
 
       key_lines[key_state.edit_line][1] = 0; // clear any typing
@@ -155,11 +158,7 @@ export function Con_ToggleConsole_f(): void {
 }
 
 export function Con_Clear_f(): void {
-  if (con_text) {
-    for (let i = 0; i < CON_TEXTSIZE; i++) {
-      con_text[i] = 32; // ' '
-    }
-  }
+  con_text.fill(32); // ' '
 }
 
 /**
@@ -185,11 +184,11 @@ function Con_Dump_f(): void {
   for (let l = Math.max(0, con_current - total + 1); l <= con_current; l++) {
     const start = (l % total) * width;
     let end = width;
-    while (end > 0 && con_text![start + end - 1] === 32) end--;
+    while (end > 0 && con_text[start + end - 1] === 32) end--;
     if (end === 0 && started === false) continue;
     started = true;
     for (let x = 0; x < end; x++) {
-      text += String.fromCharCode(con_text![start + x] & 0x7f);
+      text += String.fromCharCode(con_text[start + x] & 0x7f);
     }
     text += "\n";
   }
@@ -242,12 +241,7 @@ export function Con_CheckResize(): void {
     con_state.con_totallines = Math.floor(
       CON_TEXTSIZE / con_state.con_linewidth,
     );
-
-    if (con_text) {
-      for (let i = 0; i < CON_TEXTSIZE; i++) {
-        con_text[i] = 32; // ' '
-      }
-    }
+    con_text.fill(32); // ' '
   } else {
     const oldwidth = con_state.con_linewidth;
     con_state.con_linewidth = width;
@@ -267,18 +261,12 @@ export function Con_CheckResize(): void {
       numchars = con_state.con_linewidth;
     }
 
-    const tbuf = new Array(CON_TEXTSIZE);
-    for (let i = 0; i < CON_TEXTSIZE; i++) {
-      tbuf[i] = con_text![i]; // Con_Init runs this branch only after allocating
-    }
-
-    for (let i = 0; i < CON_TEXTSIZE; i++) {
-      con_text![i] = 32; // ' '
-    }
+    const tbuf = con_text.slice();
+    con_text.fill(32); // ' '
 
     for (let i = 0; i < numlines; i++) {
       for (let j = 0; j < numchars; j++) {
-        con_text![
+        con_text[
           (con_state.con_totallines - 1 - i) * con_state.con_linewidth + j
         ] = tbuf[
           ((con_current - i + oldtotallines) %
@@ -295,10 +283,7 @@ export function Con_CheckResize(): void {
 }
 
 export function Con_Init(): void {
-  con_text = new Array(CON_TEXTSIZE);
-  for (let i = 0; i < CON_TEXTSIZE; i++) {
-    con_text[i] = 32; // ' '
-  }
+  con_text.fill(32); // ' '
 
   con_state.con_linewidth = -1;
   Con_CheckResize();
@@ -322,9 +307,7 @@ function Con_Linefeed(): void {
 
   const linewidth = con_state.con_linewidth;
   const start = (con_current % con_state.con_totallines) * linewidth;
-  for (let i = 0; i < linewidth; i++) {
-    con_text![start + i] = 32; // ' '
-  }
+  con_text.fill(32, start, start + linewidth); // ' '
 }
 
 // Con_Print
@@ -348,13 +331,15 @@ export function Con_Print(txt: string): void {
   // Nothing this loop calls (Con_Linefeed, _getRealtime) resizes the console
   const linewidth = con_state.con_linewidth;
   const totallines = con_state.con_totallines;
+  if (linewidth <= 0 || totallines <= 0) return;
+
   let pos = 0;
   let mask = 0;
 
   if (txt.charCodeAt(0) === 1) {
     mask = 128; // go to colored text
     // play talk wav
-    if (_S_LocalSound) _S_LocalSound("misc/talk.wav");
+    if (_S_LocalSound !== null) _S_LocalSound("misc/talk.wav");
     pos++;
   } else if (txt.charCodeAt(0) === 2) {
     mask = 128; // go to colored text
@@ -365,7 +350,7 @@ export function Con_Print(txt: string): void {
     const c = txt.charCodeAt(pos);
 
     // count word length
-    let l;
+    let l: number;
     for (l = 0; l < linewidth; l++) {
       if (pos + l >= txt.length || txt.charCodeAt(pos + l) <= 32) {
         break;
@@ -410,7 +395,7 @@ export function Con_Print(txt: string): void {
     } else {
       // display character and advance
       const y = con_current % totallines;
-      con_text![y * linewidth + con_x] = c | mask;
+      con_text[y * linewidth + con_x] = c | mask;
       con_x++;
       if (con_x >= linewidth) {
         con_x = 0;
@@ -434,7 +419,7 @@ export function Con_Printf(...args: [fmt: string, ...unknown[]]): void {
     msg = _sprintf(args[0], ...args.slice(1));
   }
 
-  if (!con_state.con_initialized) {
+  if (con_state.con_initialized === false) {
     return;
   }
 
@@ -442,9 +427,9 @@ export function Con_Printf(...args: [fmt: string, ...unknown[]]): void {
   Con_Print(msg);
 
   // update the screen if the console is displayed
-  if (_cls.signon !== 4 && !_scr_disabled_for_loading) { // SIGNONS = 4
+  if (_cls.signon !== SIGNONS && con_safe_print === false) {
     // protect against infinite loop if something in SCR_UpdateScreen calls Con_Printf
-    if (!inupdate) {
+    if (inupdate === false) {
       inupdate = true;
       try {
         const client = game_client_state.client;
@@ -459,7 +444,7 @@ export function Con_Printf(...args: [fmt: string, ...unknown[]]): void {
 
 /** A Con_Printf that only shows up if the "developer" cvar is set */
 export function Con_DPrintf(...args: [fmt: string, ...unknown[]]): void {
-  if (!_developer.value) {
+  if (_developer.value === 0) {
     return; // don't confuse non-developers with techie stuff...
   }
 
@@ -470,10 +455,13 @@ export function Con_DPrintf(...args: [fmt: string, ...unknown[]]): void {
 export function Con_SafePrintf(
   ...args: [fmt: string, ...unknown[]]
 ): void {
-  const temp = _scr_disabled_for_loading;
-  _scr_disabled_for_loading = true;
-  Con_Printf(...args);
-  _scr_disabled_for_loading = temp;
+  const prev = con_safe_print;
+  con_safe_print = true;
+  try {
+    Con_Printf(...args);
+  } finally {
+    con_safe_print = prev;
+  }
 }
 
 // TAB COMPLETION
@@ -763,7 +751,7 @@ export function Con_TabComplete(): void {
   }
 
   // find a match
-  let match;
+  let match: string;
   if (key_tabpartial.length === 0) {
     // first time through
     key_tabpartial = partial;
@@ -837,7 +825,7 @@ function Con_DrawInput(): void {
     return; // don't draw anything
   }
 
-  if (!_Draw_Character) return;
+  if (_Draw_Character === null) return;
 
   const text = key_lines[key_state.edit_line];
   const y = con_state.con_vislines - 16;
@@ -890,7 +878,7 @@ export function Con_SetNotifyTop(css_px: number): void {
 
 /** Draws the last few lines of output transparently over the game top */
 export function Con_DrawNotify(): void {
-  if (!_Draw_Character) return;
+  if (_Draw_Character === null) return;
 
   // Deviation from the C: the touch controls' top buttons would hide the
   // notify lines (pickup messages), so start below them
@@ -925,27 +913,25 @@ export function Con_DrawNotify(): void {
     const textStart = (i % totallines) * linewidth;
 
     for (let x = 0; x < linewidth; x++) {
-      _Draw_Character((x + 1) << 3, v, con_text![textStart + x]);
+      _Draw_Character((x + 1) << 3, v, con_text[textStart + x]);
     }
 
     v += 8;
   }
 
   if (key_state.key_dest === key_message) {
-    if (_Draw_String) _Draw_String(8, v, "say:");
+    if (_Draw_String !== null) _Draw_String(8, v, "say:");
 
-    if (_Draw_Character) {
-      let x = 0;
-      for (; x < key_state.chat_buffer.length; x++) {
-        _Draw_Character((x + 5) << 3, v, key_state.chat_buffer.charCodeAt(x));
-      }
-
-      _Draw_Character(
-        (x + 5) << 3,
-        v,
-        10 + (Math.floor(realtime * con_cursorspeed) & 1),
-      );
+    let x = 0;
+    for (; x < key_state.chat_buffer.length; x++) {
+      _Draw_Character((x + 5) << 3, v, key_state.chat_buffer.charCodeAt(x));
     }
+
+    _Draw_Character(
+      (x + 5) << 3,
+      v,
+      10 + (Math.floor(realtime * con_cursorspeed) & 1),
+    );
 
     v += 8;
   }
@@ -965,7 +951,7 @@ export function Con_DrawConsole(lines: number, drawinput: boolean): void {
   }
 
   // draw the background
-  if (_Draw_ConsoleBackground) _Draw_ConsoleBackground(lines);
+  if (_Draw_ConsoleBackground !== null) _Draw_ConsoleBackground(lines);
 
   // draw the text
   con_state.con_vislines = lines;
@@ -984,9 +970,9 @@ export function Con_DrawConsole(lines: number, drawinput: boolean): void {
 
     const textStart = (j % totallines) * linewidth;
 
-    if (_Draw_Character) {
+    if (_Draw_Character !== null) {
       for (let x = 0; x < linewidth; x++) {
-        _Draw_Character((x + 1) << 3, y, con_text![textStart + x]);
+        _Draw_Character((x + 1) << 3, y, con_text[textStart + x]);
       }
     }
   }
@@ -1084,7 +1070,7 @@ export function _sprintf(fmt: string, ...args: unknown[]): string {
         switch (fmt[i]) {
           case "s": {
             const val = args[argIdx++];
-            str = val != null ? String(val) : "";
+            str = val !== null && val !== undefined ? String(val) : "";
             if (precision >= 0 && str.length > precision) {
               str = str.substring(0, precision);
             }
@@ -1095,7 +1081,7 @@ export function _sprintf(fmt: string, ...args: unknown[]): string {
             // C converts to int, which truncates toward zero
             const val = args[argIdx++];
             const num = Math.trunc(Number(val));
-            const n = isNaN(num) ? 0 : num;
+            const n = Number.isNaN(num) ? 0 : num;
             str = String(Math.abs(n));
             if (n < 0) str = "-" + str;
             else if (plusSign) str = "+" + str;
@@ -1105,7 +1091,7 @@ export function _sprintf(fmt: string, ...args: unknown[]): string {
           case "f": {
             const val = args[argIdx++];
             const num = Number(val);
-            const n = isNaN(num) ? 0.0 : num;
+            const n = Number.isNaN(num) ? 0.0 : num;
             const prec = precision >= 0 ? precision : 6;
             str = n.toFixed(prec);
             if (plusSign && n >= 0) str = "+" + str;
@@ -1118,7 +1104,7 @@ export function _sprintf(fmt: string, ...args: unknown[]): string {
             // unsigned 32-bit, as the C int argument is reinterpreted
             const val = args[argIdx++];
             const num = Math.trunc(Number(val));
-            const n = isNaN(num) ? 0 : (num >>> 0);
+            const n = Number.isNaN(num) ? 0 : (num >>> 0);
             if (fmt[i] === "u") {
               str = String(n);
             } else if (fmt[i] === "x") {
@@ -1130,7 +1116,9 @@ export function _sprintf(fmt: string, ...args: unknown[]): string {
           }
           case "c": {
             const val = args[argIdx++];
-            str = String.fromCharCode(val != null ? Number(val) : 0);
+            str = String.fromCharCode(
+              val !== null && val !== undefined ? Number(val) : 0,
+            );
             break;
           }
           case "%":
