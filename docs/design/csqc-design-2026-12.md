@@ -63,7 +63,8 @@ switch.
 - No CSQC call while server QuakeC is running (its stack depth is above 0); that
   frame draws the classic HUD, as Ironwail's `Sbar_Draw` does when a VM is
   already active (`!qcvm`). It happens: during signon `Con_Printf` redraws the
-  screen (`console.ts`), a server builtin's print included. `Host_Error` resets
+  screen (`src/core/console/console_host.ts`), a server builtin's print
+  included. `Host_Error` resets
   both depths.
 - Gate: `server_bench` checksums and times, before and after. If a `let` binding
   costs measurably, keep `const qcvm` and copy the fields on a switch.
@@ -162,8 +163,10 @@ demos). On the player's own server they behave as in Ironwail.
 | `break` #6         | crashes on purpose            | prints (deviation, local too)                                                                                     |
 | `cvar` #45         | reads any cvar                | the same: a value can leave only through `cmd`, if the player's own program sends it                              |
 
-The `cmd` allowance goes inside the server-text gate in `cmd.ts`, so that a `;`
-cannot carry an unlisted command past it. Tests cover that.
+The `cmd` allowance goes inside the server-text gate in
+`src/core/console/cmd_system.ts` (fed by `src/core/console/cbuf.ts` and
+re-exported via `src/core/console/cmd.ts`), so that a `;` cannot carry an
+unlisted command past it. Tests cover that.
 
 ## Custom stats
 
