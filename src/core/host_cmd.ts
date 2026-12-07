@@ -61,6 +61,7 @@ import {
   PR_GetString,
 } from "./progs/progs.ts";
 import { PR_ExecuteProgram } from "./progs/pr_exec.ts";
+import { PR_ParmKey } from "./server/progdefs.ts";
 import {
   ED_NewString,
   ED_ParseEdict,
@@ -2402,7 +2403,7 @@ function Host_Spawn_f() {
     // copy spawn parms out of the client_t
     if (qcvm.pr_global_struct) {
       for (let i = 0; i < NUM_SPAWN_PARMS; i++) {
-        qcvm.pr_global_struct["parm" + (i + 1)] =
+        qcvm.pr_global_struct[PR_ParmKey(i)] =
           host_state.host_client!.spawn_parms[i];
       }
 

@@ -18,11 +18,9 @@
 
 import { COM_HostError } from "./sz.ts";
 import type { GameModule } from "./game_module.ts";
+import type { edict_t } from "./progs/progs.ts";
+import type { server_static_t, server_t } from "./server/server.ts";
 import { Sys_Error } from "../platform/sys.ts";
-
-/** The server state core reads: server_t and server_static_t (server.ts). */
-// deno-lint-ignore no-explicit-any
-type ServerState = any;
 
 export interface ServerContext {
   /**
@@ -30,10 +28,18 @@ export interface ServerContext {
    * Host_Init (or the dedicated server's Host_Init_Server) sets it
    */
   game: GameModule | null;
-  /** server_t, the local server (server.ts) */
-  sv: ServerState;
-  /** server_static_t, persistent server info (server.ts) */
-  svs: ServerState;
+  /**
+   * server_t, the local server (server.ts). Null until server.ts assigns it
+   * at load. Typed as set: the server modules run only after that, and read
+   * it as server_t. NET_Init can run before the assignment and still checks.
+   */
+  sv: server_t;
+  /**
+   * server_static_t, persistent server info (server.ts). Same as sv: null
+   * until server.ts loads, typed as set because callers other than NET_Init
+   * read it as present.
+   */
+  svs: server_static_t;
   /**
    * host.c: the skill the current level was spawned at, which can differ from
    * the skill cvar the user changes meanwhile (SV_SpawnServer sets it,
@@ -51,8 +57,7 @@ export interface ServerContext {
   /** host.c in C, sv_main.ts here: drops host_client */
   SV_DropClient(crash: boolean): void;
   /** world.c: unlinks an edict from the areanodes (pr_edict.ts ED_Free) */
-  // deno-lint-ignore no-explicit-any
-  SV_UnlinkEdict(ed: any): void;
+  SV_UnlinkEdict(ed: edict_t): void;
   /**
    * Ironwail sv_main.c: room in the signon buffer for a spawn function's
    * writes (pr_edict.ts ED_LoadFromFile)
@@ -68,8 +73,10 @@ function _notRegistered(name: string): never {
 
 export const server_context: ServerContext = {
   game: null,
-  sv: null,
-  svs: null,
+  // Null until server.ts loads. See sv and svs above. The assertion is the
+  // pre-load value; server.ts replaces both before the server runs.
+  sv: null!,
+  svs: null!,
   current_skill: 0,
   // COM_HostError calls host.ts's Host_Error once it has loaded, and
   // otherwise throws a Host_Error-shaped Error (unit tests)

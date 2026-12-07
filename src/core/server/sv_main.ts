@@ -223,6 +223,7 @@ import {
   sv_stopspeed,
 } from "./sv_phys.ts";
 import { PR_ExecuteProgram } from "../progs/pr_exec.ts";
+import { PR_ParmKey } from "./progdefs.ts";
 import { sv_altnoclip, SV_SetIdealPitch } from "./sv_user.ts";
 import { host_state, host_timing } from "../host_state.ts";
 import { Perf_Mark, Perf_Measure } from "../../platform/perf_marks.ts";
@@ -516,7 +517,7 @@ export function SV_ConnectClient(clientnum: number): void {
     // call the progs to get default spawn parms for the new client
     PR_ExecuteProgram(qcvm.pr_global_struct.SetNewParms);
     for (let i = 0; i < NUM_SPAWN_PARMS; i++) {
-      client.spawn_parms[i] = qcvm.pr_global_struct["parm" + (i + 1)];
+      client.spawn_parms[i] = qcvm.pr_global_struct[PR_ParmKey(i)];
     }
   }
 
@@ -2383,7 +2384,7 @@ export function SV_SaveSpawnparms() {
     qcvm.pr_global_struct.self = EDICT_TO_PROG(client.edict!);
     PR_ExecuteProgram(qcvm.pr_global_struct.SetChangeParms);
     for (let j = 0; j < NUM_SPAWN_PARMS; j++) {
-      client.spawn_parms[j] = qcvm.pr_global_struct["parm" + (j + 1)];
+      client.spawn_parms[j] = qcvm.pr_global_struct[PR_ParmKey(j)];
     }
   }
 }

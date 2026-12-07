@@ -27,6 +27,7 @@ import type {
   dstatement_t,
 } from "./pr_comp.ts";
 import type { edict_t, EdictFieldAccessor } from "./progs.ts";
+import type { globalvars_t as progdefs_globalvars_t } from "../server/progdefs.ts";
 
 // Deliberate deviation from id (32 and 2048): Ironwail/QuakeSpasm's limits
 // (progs.h), so deeply recursive mods don't hit "stack overflow"
@@ -43,11 +44,13 @@ export interface prstack_t {
 }
 
 /**
- * globalvars_t: the progs' global variables (progdefs.h), built by the game
+ * globalvars_t (progdefs.ts): the progs' global variables, built by the game
  * profile's createGlobalvars over pr_globals. Its fields are the game's.
+ * Null until a progs loads. Typed as set: the interpreter and the builtins
+ * run only then. Callers that can run earlier (host_cmd.ts, the status
+ * counters) still check.
  */
-// deno-lint-ignore no-explicit-any
-export type globalvars_t = any;
+export type globalvars_t = progdefs_globalvars_t;
 
 /**
  * A VM's edicts: Ironwail's qcvm->edicts, num_edicts and max_edicts. The
@@ -170,7 +173,8 @@ function PR_NewQCVM(edict_table: edict_table_t | null): qcvm_t {
     pr_fielddefs: null,
     pr_statements: null,
     pr_code: null,
-    pr_global_struct: null,
+    // Null until PR_LoadProgs. See globalvars_t above.
+    pr_global_struct: null!,
     pr_globals: null,
     pr_globals_float: null,
     pr_globals_int: null,

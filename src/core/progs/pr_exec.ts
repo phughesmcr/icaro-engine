@@ -525,7 +525,7 @@ function PR_ExecuteProgram_Loop(fnum: number): void {
           const addr = gi[stB];
           const edictIndex = (addr >> 16) & 0xFFFF;
           const fieldOfs = addr & 0xFFFF;
-          sv.edicts[edictIndex]._intView[fieldOfs] = gi[stA];
+          sv.edicts![edictIndex]._intView[fieldOfs] = gi[stA];
           break;
         }
 
@@ -533,7 +533,7 @@ function PR_ExecuteProgram_Loop(fnum: number): void {
           const addr = gi[stB];
           const edictIndex = (addr >> 16) & 0xFFFF;
           const fieldOfs = addr & 0xFFFF;
-          const iv = sv.edicts[edictIndex]._intView;
+          const iv = sv.edicts![edictIndex]._intView;
           iv[fieldOfs] = gi[stA];
           iv[fieldOfs + 1] = gi[stA + 1];
           iv[fieldOfs + 2] = gi[stA + 2];
@@ -543,7 +543,7 @@ function PR_ExecuteProgram_Loop(fnum: number): void {
         case 30: { // OP_ADDRESS
           const ed = PROG_TO_EDICT(gi[stA]);
           if (
-            ed === sv.edicts[0] &&
+            ed === sv.edicts![0] &&
             sv.state === pr_profile.ss_active
           ) {
             vm.pr_xstatement = s;
@@ -561,14 +561,14 @@ function PR_ExecuteProgram_Loop(fnum: number): void {
         case 27: // OP_LOAD_ENT
         case 26: // OP_LOAD_S
         case 29: { // OP_LOAD_FNC
-          let ed = sv.edicts[gi[stA]];
+          let ed = sv.edicts![gi[stA]];
           if (ed === undefined) ed = PROG_TO_EDICT(gi[stA]);
           gi[stC] = ed._intView[gi[stB]];
           break;
         }
 
         case 25: { // OP_LOAD_V
-          let ed = sv.edicts[gi[stA]];
+          let ed = sv.edicts![gi[stA]];
           if (ed === undefined) ed = PROG_TO_EDICT(gi[stA]);
           const fieldOfs = gi[stB];
           const fv = ed._floatView;

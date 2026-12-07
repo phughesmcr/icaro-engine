@@ -123,6 +123,7 @@ import {
   svc_stufftext,
 } from "../protocol_defs.ts";
 import { type builtin_t, qcvm } from "../progs/progs_state.ts";
+import { PR_ParmKey } from "./progdefs.ts";
 import { server_context } from "../server_context.ts";
 import { host_state } from "../host_state.ts";
 import {
@@ -297,8 +298,8 @@ function PF_setmodel() {
   e.v.modelindex = i;
 
   // Set mins/maxs from model if available
-  if (server_context.sv.models && server_context.sv.models[i]) {
-    const mod = server_context.sv.models[i];
+  const mod = server_context.sv.models[i];
+  if (mod !== null) {
     VectorCopy(mod.mins, e.v.mins);
     VectorCopy(mod.maxs, e.v.maxs);
     VectorSubtract(mod.maxs, mod.mins, e.v.size);
@@ -396,14 +397,14 @@ function PF_ambientsound() {
   SV_ReserveSignonSpace(1 + 3 * 4 + 2 + 1 + 1);
 
   // write it to the signon buffer
-  MSG_WriteByte(server_context.sv.signon, svc_spawnstaticsound);
+  MSG_WriteByte(server_context.sv.signon!, svc_spawnstaticsound);
   for (let i = 0; i < 3; i++) {
-    MSG_WriteCoord(server_context.sv.signon, pos[i]);
+    MSG_WriteCoord(server_context.sv.signon!, pos[i]);
   }
 
-  MSG_WriteShort(server_context.sv.signon, soundnum); // C: a byte
-  MSG_WriteByte(server_context.sv.signon, (vol * 255) | 0);
-  MSG_WriteByte(server_context.sv.signon, (attenuation * 64) | 0);
+  MSG_WriteShort(server_context.sv.signon!, soundnum); // C: a byte
+  MSG_WriteByte(server_context.sv.signon!, (vol * 255) | 0);
+  MSG_WriteByte(server_context.sv.signon!, (attenuation * 64) | 0);
 }
 
 /**
@@ -493,7 +494,7 @@ function PF_traceline() {
     qcvm.pr_global_struct.trace_ent = EDICT_TO_PROG(trace.ent);
   } else {
     qcvm.pr_global_struct.trace_ent = EDICT_TO_PROG(
-      server_context.sv.edicts[0],
+      server_context.sv.edicts![0],
     );
   }
   qcvm.pr_global_struct.trace_inopen = trace.inopen ? 1 : 0;
@@ -649,7 +650,7 @@ function PF_checkclient() {
   // return check if it might be visible
   const ent = EDICT_NUM(server_context.sv.lastcheck);
   if (ent.free || ent.v.health <= 0) {
-    RETURN_EDICT(server_context.sv.edicts[0]);
+    RETURN_EDICT(server_context.sv.edicts![0]);
     return;
   }
 
@@ -662,7 +663,7 @@ function PF_checkclient() {
     const l =
       PF_LeafIndexForPoint(view, server_context.sv.worldmodel, self.index) - 1;
     if (l < 0 || !(checkpvs[l >> 3] & (1 << (l & 7)))) {
-      RETURN_EDICT(server_context.sv.edicts[0]);
+      RETURN_EDICT(server_context.sv.edicts![0]);
       return;
     }
   }
@@ -696,7 +697,7 @@ function PF_stuffcmd() {
  * findradius (origin, radius)
  */
 function PF_findradius() {
-  let chain = server_context.sv.edicts[0];
+  let chain = server_context.sv.edicts![0];
 
   const org = G_VECTOR(OFS_PARM0);
   const rad = G_FLOAT(OFS_PARM1);
@@ -758,7 +759,7 @@ function PF_Find() {
     }
   }
 
-  RETURN_EDICT(server_context.sv.edicts[0]);
+  RETURN_EDICT(server_context.sv.edicts![0]);
 }
 
 function PR_CheckEmptyString(s: string | null): void {
@@ -939,7 +940,7 @@ function PF_nextent() {
   while (true) {
     i++;
     if (i === server_context.sv.num_edicts) {
-      RETURN_EDICT(server_context.sv.edicts[0]);
+      RETURN_EDICT(server_context.sv.edicts![0]);
       return;
     }
 
@@ -1093,7 +1094,7 @@ function WriteDest() {
     case MSG_ALL:
       return server_context.sv.reliable_datagram;
     case MSG_INIT:
-      return server_context.sv.signon;
+      return server_context.sv.signon!;
     default:
       PR_RunError("WriteDest: bad destination");
       return null;
@@ -1156,16 +1157,16 @@ function PF_makestatic() {
   // them with B_LARGEMODEL, B_LARGEFRAME and B_ALPHA)
   SV_ReserveSignonSpace(1 + 2 + 2 + 2 + 3 * (4 + 1) + 1);
 
-  MSG_WriteByte(server_context.sv.signon, svc_spawnstatic);
-  MSG_WriteShort(server_context.sv.signon, ent.v.modelindex | 0);
-  MSG_WriteShort(server_context.sv.signon, ent.v.frame | 0);
-  MSG_WriteByte(server_context.sv.signon, ent.v.colormap | 0);
-  MSG_WriteByte(server_context.sv.signon, ent.v.skin | 0);
+  MSG_WriteByte(server_context.sv.signon!, svc_spawnstatic);
+  MSG_WriteShort(server_context.sv.signon!, ent.v.modelindex | 0);
+  MSG_WriteShort(server_context.sv.signon!, ent.v.frame | 0);
+  MSG_WriteByte(server_context.sv.signon!, ent.v.colormap | 0);
+  MSG_WriteByte(server_context.sv.signon!, ent.v.skin | 0);
   for (let i = 0; i < 3; i++) {
-    MSG_WriteCoord(server_context.sv.signon, ent.v.origin[i]);
-    MSG_WriteAngle(server_context.sv.signon, ent.v.angles[i]);
+    MSG_WriteCoord(server_context.sv.signon!, ent.v.origin[i]);
+    MSG_WriteAngle(server_context.sv.signon!, ent.v.angles[i]);
   }
-  MSG_WriteByte(server_context.sv.signon, ent.alpha); //johnfitz -- alpha
+  MSG_WriteByte(server_context.sv.signon!, ent.alpha); //johnfitz -- alpha
   SV_WriteStaticScale(ent); // QuakeSpasm B_SCALE, as an Icaro extension
 
   // throw the entity away now
@@ -1182,7 +1183,7 @@ function PF_setspawnparms() {
   // copy spawn parms out of the client_t
   const client = svs.clients![i - 1];
   for (let j = 0; j < 16; j++) { // NUM_SPAWN_PARMS = 16
-    qcvm.pr_global_struct["parm" + (j + 1)] = client.spawn_parms[j];
+    qcvm.pr_global_struct[PR_ParmKey(j)] = client.spawn_parms[j];
   }
 }
 

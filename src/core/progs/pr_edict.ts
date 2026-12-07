@@ -744,7 +744,7 @@ export function ED_ParseEdict(
   let init = false;
 
   // clear it
-  if (ent !== server_context.sv.edicts[0]) { // hack
+  if (ent !== server_context.sv.edicts![0]) { // hack
     ent.clearFields();
   }
 

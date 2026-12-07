@@ -512,7 +512,8 @@ export function PR_strcmp_ofs(a: number, b: number): number {
  */
 export function PR_EdictTable(): edict_table_t {
   const table = qcvm.edict_table;
-  return table !== null ? table : server_context.sv;
+  // server_t carries the server VM's edicts. edicts is null until a map loads.
+  return table !== null ? table : server_context.sv as edict_table_t;
 }
 
 export function EDICT_NUM(n: number): edict_t {
