@@ -46,7 +46,7 @@ const printed = [];
 common.Con_SetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
-      args.length === 0 ? String(fmt) : consolejs._sprintf(fmt, ...args),
+      args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),
     ),
   () => {},
 );
@@ -90,7 +90,7 @@ Deno.test("vibrate with or without arguments prints nothing", () => {
 common.Con_SetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
-      args.length === 0 ? String(fmt) : consolejs._sprintf(fmt, ...args),
+      args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),
     ),
   () => {},
 );
@@ -222,7 +222,7 @@ Deno.test("god, notarget and give follow Ironwail on the base's start", async ()
 common.Con_SetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
-      args.length === 0 ? String(fmt) : consolejs._sprintf(fmt, ...args),
+      args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),
     ),
   () => {},
 );

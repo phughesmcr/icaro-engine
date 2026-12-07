@@ -144,14 +144,15 @@ export class TabCompleter {
       this.bash_singlematch = false;
       // find max common between bash_partial and name
       const max = Math.min(this.bash_partial.length, name.length);
-      let n = 0;
+      let commonLen = 0;
       while (
-        n < max &&
-        this.bash_partial[n].toLowerCase() === name[n].toLowerCase()
+        commonLen < max &&
+        this.bash_partial[commonLen].toLowerCase() ===
+          name[commonLen].toLowerCase()
       ) {
-        n++;
+        commonLen++;
       }
-      this.bash_partial = this.bash_partial.substring(0, n);
+      this.bash_partial = this.bash_partial.substring(0, commonLen);
     }
 
     this.tablist.splice(insert, 0, { name, type });
@@ -167,21 +168,21 @@ export class TabCompleter {
       0,
       key_state.key_linepos - 1,
     );
-    let ret = 0;
+    let cmdStart = 0;
     let quote = -1;
 
     for (let i = 0; i < str.length; i++) {
       const ch = str.charCodeAt(i);
       if (ch === 34) { // '"'
         if (quote === -1) {
-          quote = ret; // save previous command boundary
-          ret = i + 1; // new command
+          quote = cmdStart; // save previous command boundary
+          cmdStart = i + 1; // new command
         } else {
-          ret = quote; // restore saved cursor
+          cmdStart = quote; // restore saved cursor
           quote = -1;
         }
       } else if (ch === 59) { // ';'
-        ret = i + 1;
+        cmdStart = i + 1;
       } else if (
         quote === -1 && ch === 47 && i + 1 < str.length &&
         str.charCodeAt(i + 1) === 47
@@ -190,11 +191,11 @@ export class TabCompleter {
       }
     }
 
-    while (ret < str.length && str.charCodeAt(ret) === 32) {
-      ret++;
+    while (cmdStart < str.length && str.charCodeAt(cmdStart) === 32) {
+      cmdStart++;
     }
 
-    const buf = str.substring(ret);
+    const buf = str.substring(cmdStart);
     this.#parseLine.tokenize(buf);
     this.tab_argc = this.#parseLine.argc;
     // last arg should always be the one we're trying to complete,
@@ -367,11 +368,14 @@ export class TabCompleter {
     ) {
       // first time through, find new insert point. (Otherwise, use previous.)
       // work back from cursor until you find a space, quote, semicolon, or prompt
-      let c = key_state.key_linepos - 1;
-      while (c > 0 && line[c] !== 32 && line[c] !== 34 && line[c] !== 59) {
-        c--;
+      let cursor = key_state.key_linepos - 1;
+      while (
+        cursor > 0 && line[cursor] !== 32 && line[cursor] !== 34 &&
+        line[cursor] !== 59
+      ) {
+        cursor--;
       }
-      this.tab_start = c + 1;
+      this.tab_start = cursor + 1;
     }
 
     let partialEnd = key_state.key_linepos;

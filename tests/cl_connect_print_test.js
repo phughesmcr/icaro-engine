@@ -24,7 +24,7 @@ const { TC_BindClientHost } = await import("./support/client_host_bind.js");
 const printed = [];
 const capture = (fmt, ...args) =>
   printed.push(
-    args.length === 0 ? String(fmt) : consolejs._sprintf(fmt, ...args),
+    args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),
   );
 common.Con_SetPrintFunctions(capture, () => {});
 

@@ -19,7 +19,7 @@ import { ca_connected, SIGNONS } from "../client_host.ts";
 import { con_state } from "./con_state.ts";
 import { key_state } from "../key_state.ts";
 import { game_client_state } from "../game_client.ts";
-import { _sprintf } from "./sprintf.ts";
+import { sprintf } from "./sprintf.ts";
 import { ConsoleBuffer } from "./con_buffer.ts";
 import { type tab_t, TabCompleter } from "./con_tab.ts";
 import {
@@ -31,7 +31,7 @@ import {
   defaultViewportHeightCss,
 } from "./con_draw.ts";
 
-export { _sprintf, ConsoleBuffer, type tab_t, TabCompleter };
+export { ConsoleBuffer, sprintf, type tab_t, TabCompleter };
 
 // con_linewidth, con_forcedup, con_totallines, con_backscroll, con_vislines,
 // con_initialized and con_notifylines are con_state's (con_state.ts)
@@ -310,7 +310,7 @@ export function Con_Print(txt: string): void {
 export function Con_Printf(...args: [fmt: string, ...unknown[]]): void {
   const msg = args.length === 1 ?
     String(args[0]) :
-    _sprintf(args[0], ...args.slice(1));
+    sprintf(args[0], ...args.slice(1));
 
   if (con_state.con_initialized === false) {
     return;

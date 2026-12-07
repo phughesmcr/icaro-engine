@@ -81,7 +81,7 @@ export class ConsoleBuffer {
       }
 
       if (numlines > 0 && numchars > 0) {
-        const tbuf = this.text.slice();
+        const oldText = this.text.slice();
         this.text.fill(32); // ' '
 
         for (let i = 0; i < numlines; i++) {
@@ -89,7 +89,7 @@ export class ConsoleBuffer {
             oldtotallines;
           const src = row * oldwidth;
           const dst = (state.con_totallines - 1 - i) * state.con_linewidth;
-          this.text.set(tbuf.subarray(src, src + numchars), dst);
+          this.text.set(oldText.subarray(src, src + numchars), dst);
         }
       } else {
         this.text.fill(32); // ' '
@@ -142,9 +142,9 @@ export class ConsoleBuffer {
     let wordEnd = 0;
 
     while (pos < len) {
-      const c = txt.charCodeAt(pos);
+      const ch = txt.charCodeAt(pos);
 
-      if (c > 32) {
+      if (ch > 32) {
         if (pos >= wordEnd) {
           wordEnd = pos + 1;
           while (wordEnd < len && txt.charCodeAt(wordEnd) > 32) {
@@ -152,9 +152,9 @@ export class ConsoleBuffer {
           }
         }
         const remaining = wordEnd - pos;
-        const l = remaining < linewidth ? remaining : linewidth;
+        const wordLen = remaining < linewidth ? remaining : linewidth;
         // word wrap
-        if (l !== linewidth && this.x + l > linewidth) {
+        if (wordLen !== linewidth && this.x + wordLen > linewidth) {
           this.x = 0;
         }
       }
@@ -175,7 +175,7 @@ export class ConsoleBuffer {
         }
       }
 
-      if (c === 10) { // '\n'
+      if (ch === 10) { // '\n'
         // Also set timestamp when newline is processed (ensures notify works even with unusual message flow)
         if (this.current >= 0) {
           const rt = getRealtime();
@@ -184,13 +184,13 @@ export class ConsoleBuffer {
           }
         }
         this.x = 0;
-      } else if (c === 13) { // '\r'
+      } else if (ch === 13) { // '\r'
         this.x = 0;
         this.cr = true;
       } else {
         // display character and advance
-        const y = this.current % totallines;
-        this.text[y * linewidth + this.x] = c | mask;
+        const row = this.current % totallines;
+        this.text[row * linewidth + this.x] = ch | mask;
         this.x++;
         if (this.x >= linewidth) {
           this.x = 0;

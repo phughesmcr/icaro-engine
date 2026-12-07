@@ -29,16 +29,16 @@ export interface CvarCommandOps {
 const CVAR_FLOAT_PREFIX = /^\s*[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?/;
 
 /**
- * Returns true if `value` matches `_var` (Ironwail `cvar.c` `Cvar_HasValue`).
- * Numeric strings compare as float32 against `_var.value`; non-numeric strings
- * (including `inf`, `nan`, and hex) compare against `_var.string`.
+ * Returns true if `value` matches `variable` (Ironwail `cvar.c` `Cvar_HasValue`).
+ * Numeric strings compare as float32 against `variable.value`; non-numeric
+ * strings (including `inf`, `nan`, and hex) compare against `variable.string`.
  */
-export function Cvar_HasValue(_var: cvar_t, value: string): boolean {
+export function Cvar_HasValue(variable: cvar_t, value: string): boolean {
   const m = CVAR_FLOAT_PREFIX.exec(value);
   if (m !== null) {
-    return Math.fround(parseFloat(m[0])) === Math.fround(_var.value);
+    return Math.fround(parseFloat(m[0])) === Math.fround(variable.value);
   }
-  return value === _var.string;
+  return value === variable.string;
 }
 
 /**
@@ -64,16 +64,16 @@ function Cvar_Set_f(ops: CvarCommandOps): void {
     return;
   }
 
-  const _var = ops.create(varname, varvalue);
-  if (_var === null) {
+  const cvar = ops.create(varname, varvalue);
+  if (cvar === null) {
     Con_Printf(`${cmdName}: "${varname}" is a command\n`);
     return;
   }
   if (cmdName.toLowerCase() === "seta") {
-    _var.archive = true;
-    _var.seta = true;
+    cvar.archive = true;
+    cvar.seta = true;
   }
-  ops.set(_var.name, varvalue, { source: Cmd_TextSource() });
+  ops.set(cvar.name, varvalue, { source: Cmd_TextSource() });
 }
 
 /** Lists registered cvars and their values, optionally filtered by prefix (`cvarlist`, QuakeSpasm `cvar.c`). */
@@ -81,13 +81,13 @@ function Cvar_List_f(ops: CvarCommandOps): void {
   const partial = Cmd_Argc() > 1 ? Cmd_Argv(1) : null;
 
   let count = 0;
-  for (const _var of ops.sortedList()) {
-    if (partial !== null && _var.name.startsWith(partial) === false) {
+  for (const cvar of ops.sortedList()) {
+    if (partial !== null && cvar.name.startsWith(partial) === false) {
       continue;
     }
-    const arch = _var.archive === true ? "*" : " ";
-    const srv = _var.server === true ? "s" : " ";
-    Con_Printf(`${arch}${srv} ${_var.name} "${_var.string}"\n`);
+    const arch = cvar.archive === true ? "*" : " ";
+    const srv = cvar.server === true ? "s" : " ";
+    Con_Printf(`${arch}${srv} ${cvar.name} "${cvar.string}"\n`);
     count++;
   }
 
@@ -138,8 +138,8 @@ function Cvar_Cycle_f(ops: CvarCommandOps): void {
   }
 
   const name = Cmd_Argv(1);
-  const _var = ops.findVar(name);
-  if (_var === null) {
+  const cvar = ops.findVar(name);
+  if (cvar === null) {
     Con_Printf(`Cvar "${name}" not found\n`);
     return;
   }
@@ -150,7 +150,7 @@ function Cvar_Cycle_f(ops: CvarCommandOps): void {
   let i: number;
   if (Cmd_Argv(0).toLowerCase() === "cycle") { // forward
     for (i = 2; i < argc; i++) {
-      if (Cvar_HasValue(_var, Cmd_Argv(i))) {
+      if (Cvar_HasValue(cvar, Cmd_Argv(i))) {
         break;
       }
     }
@@ -159,7 +159,7 @@ function Cvar_Cycle_f(ops: CvarCommandOps): void {
     }
   } else { // backward
     for (i = argc - 1; i >= 2; i--) {
-      if (Cvar_HasValue(_var, Cmd_Argv(i))) {
+      if (Cvar_HasValue(cvar, Cmd_Argv(i))) {
         break;
       }
     }
@@ -168,7 +168,7 @@ function Cvar_Cycle_f(ops: CvarCommandOps): void {
     }
   }
 
-  ops.set(_var.name, Cmd_Argv(i), { source: Cmd_TextSource() });
+  ops.set(cvar.name, Cmd_Argv(i), { source: Cmd_TextSource() });
 }
 
 /** Resets a single cvar to its default value (`reset`, QuakeSpasm `cvar.c`). */
@@ -184,17 +184,17 @@ function Cvar_Reset_f(ops: CvarCommandOps): void {
 /** Resets every registered cvar to its default value (`resetall`, QuakeSpasm `cvar.c`). */
 function Cvar_ResetAll_f(ops: CvarCommandOps): void {
   const source = Cmd_TextSource();
-  for (const _var of ops.sortedList()) {
-    ops.reset(_var.name, { source });
+  for (const cvar of ops.sortedList()) {
+    ops.reset(cvar.name, { source });
   }
 }
 
 /** Resets all archived cvars saved by `config.cfg` (`resetcfg`, QuakeSpasm `cvar.c`). */
 function Cvar_ResetCfg_f(ops: CvarCommandOps): void {
   const source = Cmd_TextSource();
-  for (const _var of ops.sortedList()) {
-    if (_var.archive === true) {
-      ops.reset(_var.name, { source });
+  for (const cvar of ops.sortedList()) {
+    if (cvar.archive === true) {
+      ops.reset(cvar.name, { source });
     }
   }
 }

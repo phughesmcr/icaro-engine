@@ -93,7 +93,7 @@ Deno.test("LibreQuake's hudstyle line is a known command", () => {
   common.Con_SetPrintFunctions(
     (fmt, ...args) =>
       printed.push(
-        args.length === 0 ? String(fmt) : consolejs._sprintf(fmt, ...args),
+        args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),
       ),
     () => {},
   );
