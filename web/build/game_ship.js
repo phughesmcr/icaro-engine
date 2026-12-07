@@ -13,7 +13,7 @@
 // The pak reader here is the build's own, a pure function: src/core/pak.ts
 // COM_LoadPackDirectory writes com_modified, prints and records the pack.
 
-import { URLCFG_MISSION_PACKS } from "../../src/platform/browser/url_config.ts";
+import { quakeProducts } from "../../src/games/quake/products.ts";
 import { COM_GameDirIsValid } from "../../src/platform/sys.ts";
 import { CLIENT_DATA_DIRS, CLIENT_MAX_FILE_BYTES } from "./policy.js";
 
@@ -43,7 +43,7 @@ export function Client_GamePakPath(game, index) {
  * Why game can't be deployed as a game directory, or null if it may be: a
  * name the engine takes as a game directory (COM_GameDirIsValid, which also
  * refuses the reserved ones), and none of CLIENT_DATA_DIRS or the mission packs'
- * ?game= reads as a flag (URLCFG_MISSION_PACKS), in any case.
+ * ?game= reads as a flag (quakeProducts.missionPacks), in any case.
  */
 export function Client_GameDenyReason(game) {
   if (COM_GameDirIsValid(game) === false) {
@@ -54,7 +54,7 @@ export function Client_GameDenyReason(game) {
   if (CLIENT_DATA_DIRS.some((row) => row.name === lower)) {
     return "registered data or CD rips (" + game + ")";
   }
-  if (URLCFG_MISSION_PACKS.includes(lower)) {
+  if (quakeProducts.missionPacks.includes(lower)) {
     return "a mission pack's name (" + game + ")";
   }
   return null;

@@ -40,6 +40,10 @@ import {
   Storage_RegisterStoreOpener,
 } from "../src/platform/storage_port.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
+import { Products_Set } from "../src/platform/products_port.ts";
+import { quakeProducts } from "../src/games/quake/products.ts";
+
+Products_Set(quakeProducts);
 
 // A pack of entries [ name, string or Uint8Array ]: header, bodies, directory
 function makePak(entries) {

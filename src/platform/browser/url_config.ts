@@ -47,6 +47,7 @@ import {
   Sys_ParseLobbyURL,
   URLCfg_MapPathIsSafe,
 } from "../sys.ts";
+import { Products_Get } from "../products_port.ts";
 import {
   URLCfg_OnMenuPages,
   type URLCfgMenuPage,
@@ -97,31 +98,15 @@ export interface URLCfg_Dirs {
 }
 
 /**
- * ?game= names that stand in for WinQuake's -rogue and -hipnotic, and
- * QuakeSpasm's -quoth. Any other valid directory name (the rerelease's mg1,
- * a mod) stands in for -game <dir>; static/<dir>/pak0.pak must exist.
- */
-export const URLCFG_MISSION_PACKS = Object.freeze([
-  "rogue",
-  "hipnotic",
-  "quoth",
-]);
-
-/**
- * ?base= names and their directories. ?base=rerelease stands in for -basedir:
- * the 2021 rerelease's directories, static/rerelease/id1 and
- * static/rerelease/<game>. ?base=librequake is LibreQuake, kept in the
- * browser's storage under static/librequake/id1
- * (src/platform/librequake_release.ts).
- * ?base=icaro is Icaro's own base (docs/base-content.md),
- * static/icaro/id1/pak0.pak. Without any of them (?base=id1), id1's paks are
- * static/pak*.pak and game directories are static/<game>. The intro page
- * (src/platform/browser/intro.ts) picks the base when the URL doesn't.
+ * Engine-owned ?base= names and their directories. ?base=icaro is Icaro's own
+ * base (docs/base-content.md), static/icaro/id1/pak0.pak. Game-specific bases
+ * (rerelease, librequake) come from Products_Get().baseDirs. Without any of
+ * them (?base=id1), id1's paks are static/pak*.pak and game directories are
+ * static/<game>. The intro page (src/platform/browser/intro.ts) picks the base
+ * when the URL doesn't.
  */
 export const URLCFG_BASE_DIRS: Readonly<Record<string, string>> = Object.freeze(
   {
-    rerelease: "static/rerelease",
-    librequake: "static/librequake",
     icaro: "static/icaro",
   },
 );
@@ -470,7 +455,7 @@ export function URLCfg_Game(gameArg: string | null): URLCfg_GameArg | null {
   if (gameArg === null) return null;
   // Mission packs match in any case, as in QuakeSpasm's q_strcasecmp
   const mission = gameArg.toLowerCase();
-  if (URLCFG_MISSION_PACKS.includes(mission)) {
+  if (Products_Get().missionPacks.includes(mission)) {
     return Object.freeze({ dir: mission, mission: true });
   }
   if (COM_GameDirIsValid(gameArg)) {
@@ -650,15 +635,25 @@ export function URLCfg_Argv(
  * was ignored (and static/ is used, as for id's data).
  */
 export function URLCfg_BaseDirs(base: string | null): URLCfg_Dirs {
-  if (base !== null && Object.hasOwn(URLCFG_BASE_DIRS, base)) {
-    const basedir = URLCFG_BASE_DIRS[base];
-    return { basedir, id1dir: basedir + "/id1", message: null };
+  const productDirs = Products_Get().baseDirs;
+  if (base !== null) {
+    if (Object.hasOwn(productDirs, base)) {
+      const basedir = productDirs[base];
+      return { basedir, id1dir: basedir + "/id1", message: null };
+    }
+    if (Object.hasOwn(URLCFG_BASE_DIRS, base)) {
+      const basedir = URLCFG_BASE_DIRS[base];
+      return { basedir, id1dir: basedir + "/id1", message: null };
+    }
   }
   return {
     basedir: "static",
     id1dir: "static",
     message: base === null ? null : 'Ignoring unknown base "' + base +
-      '" (expected ' + Object.keys(URLCFG_BASE_DIRS).join(", ") + ")",
+      '" (expected ' +
+      [...Object.keys(productDirs), ...Object.keys(URLCFG_BASE_DIRS)].join(
+        ", ",
+      ) + ")",
   };
 }
 
@@ -677,11 +672,11 @@ export function URLCfg_GameSwitchSearch(
 ): string {
   const old = new URLSearchParams(search);
   const cfg = URLCfg_Parse(old);
+  const productDirs = Products_Get().baseDirs;
+  const knownBase = base !== null &&
+    (Object.hasOwn(productDirs, base) || Object.hasOwn(URLCFG_BASE_DIRS, base));
   const out = new URLSearchParams();
-  out.set(
-    "base",
-    base !== null && Object.hasOwn(URLCFG_BASE_DIRS, base) ? base : "id1",
-  );
+  out.set("base", knownBase ? base : "id1");
   const game = URLCfg_Game(dir);
   if (game !== null) out.set("game", game.dir);
 

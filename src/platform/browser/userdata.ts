@@ -38,6 +38,7 @@ import {
 } from "../storage_port.ts";
 import { storage_port, STORAGE_RegisterUserdata } from "../userdata_port.ts";
 import { key_menu } from "../input_port.ts";
+import { Products_Get } from "../products_port.ts";
 import { COM_GameDirIsValid } from "../sys.ts";
 import { CDAudio_SetStoredTracks, MUSIC_HANDLERS } from "./cd_audio.ts";
 import { UD_LQ_PREFIX } from "../librequake_release.ts";
@@ -139,53 +140,39 @@ function UD_IsTrack(key: string): boolean {
  * { dir, label } where dir is the game directory under static/ ("id1" for
  * id1's pak1.pak and "id1/pak0" for id1's pak0.pak, both of which sit in
  * static/ itself), or null for a pak this can't place.
- * Every 2021 rerelease pak has a bots/ directory and no original pak does.
- * Order matters: the rogue pak has ctf1.bsp too.
+ * Walks the ordered rules installed by Products_Set.
  */
 export function UD_ClassifyPak(names: ReadonlySet<string>): UD_PakClass | null {
-  let rerelease = false;
+  const { pakRules } = Products_Get();
+  let hasBots = false;
   for (const n of names) {
     if (n.startsWith("bots/")) {
-      rerelease = true;
+      hasBots = true;
       break;
     }
   }
 
-  const has = (n: string) => names.has(n);
-  if (has("mapdb.json")) {
-    return { dir: "rerelease/id1", label: "Quake (2021 rerelease)" };
-  }
-  if (has("maps/hip1m1.bsp")) {
-    return rerelease ?
-      { dir: "rerelease/hipnotic", label: "Scourge of Armagon (rerelease)" } :
-      { dir: "hipnotic", label: "Scourge of Armagon" };
-  }
-  if (has("maps/r1m1.bsp")) {
-    return rerelease ?
-      { dir: "rerelease/rogue", label: "Dissolution of Eternity (rerelease)" } :
-      { dir: "rogue", label: "Dissolution of Eternity" };
-  }
-  if (!rerelease) {
-    if (has("maps/e2m1.bsp") && !has("progs.dat")) {
-      return { dir: "id1", label: "Quake (registered)" };
+  for (const rule of pakRules) {
+    if (rule.bots === "required" && hasBots === false) continue;
+    if (rule.bots === "forbidden" && hasBots === true) continue;
+    let ok = true;
+    for (const file of rule.has) {
+      if (names.has(file) === false) {
+        ok = false;
+        break;
+      }
     }
-    // id1's pak0.pak, the shareware episode's pak (LibreQuake has lq_ maps)
-    if (has("progs.dat") && has("maps/e1m1.bsp")) {
-      return { dir: "id1/pak0", label: "Quake (pak0.pak)" };
+    if (ok === false) continue;
+    if (rule.lacks !== undefined) {
+      for (const file of rule.lacks) {
+        if (names.has(file) === true) {
+          ok = false;
+          break;
+        }
+      }
+      if (ok === false) continue;
     }
-    return null;
-  }
-  if (has("maps/e5m1.bsp")) {
-    return { dir: "rerelease/dopa", label: "Dimension of the Past" };
-  }
-  if (has("mg-dawn.nfo")) {
-    return { dir: "rerelease/mg3", label: "Dimension of the Doomed" };
-  }
-  if (has("maps/horde1.bsp")) {
-    return { dir: "rerelease/mg1", label: "Dimension of the Machine" };
-  }
-  if (has("maps/ctf1.bsp")) {
-    return { dir: "rerelease/ctf", label: "Capture the Flag (rerelease)" };
+    return { dir: rule.dir, label: rule.label };
   }
   return null;
 }
@@ -236,8 +223,6 @@ export function UD_ModName(name: string): string | null {
 const UD_MOD_KEY = /^static\/([^/]+)\/pak0\.pak$/;
 // The name COM_AddPakSequence loads a mod's pak under
 const UD_PAK_NAME = /^pak(0|[1-9]\d?)\.pak$/;
-// the mission packs UD_PlayOptions names itself
-const UD_MISSION_DIRS = new Set(["hipnotic", "rogue"]);
 
 /**
  * The games a set of stored keys can start, each { label, query } with the
@@ -251,49 +236,42 @@ const UD_MISSION_DIRS = new Set(["hipnotic", "rogue"]);
  * stops on modified content (common.c COM_CheckRegistered).
  */
 export function UD_PlayOptions(keys: ReadonlySet<string>): UD_PlayOption[] {
+  const { play } = Products_Get();
   const has = (dir: string) => keys.has(UD_PakKey(dir));
   const out: UD_PlayOption[] = [];
   if (keys.has(UD_LQ_MANIFEST)) {
-    out.push({ label: "LibreQuake", query: "?base=librequake" });
+    out.push({ label: play.libreQuake.label, query: play.libreQuake.query });
   }
   if (has("id1/pak0")) {
-    out.push({
-      label: has("id1") ? "Quake (registered)" : "Quake (shareware)",
-      query: "?base=id1",
-    });
-    if (has("hipnotic")) {
-      out.push({ label: "Scourge of Armagon", query: "?game=hipnotic" });
-    }
-    if (has("rogue")) {
-      out.push({ label: "Dissolution of Eternity", query: "?game=rogue" });
+    const base = has("id1") ? play.baseRegistered : play.baseShareware;
+    out.push({ label: base.label, query: base.query });
+    for (const pack of play.missionPacks) {
+      if (has(pack.dir)) {
+        out.push({ label: pack.label, query: pack.query });
+      }
     }
     if (has("id1")) {
       for (const key of [...keys].sort()) {
         const dir = UD_MOD_KEY.exec(key)?.[1];
         if (
-          dir === undefined || UD_MISSION_DIRS.has(dir) ||
+          dir === undefined ||
+          play.missionPacks.some((p) => p.dir === dir) ||
           UD_ModName(dir) !== dir
         ) continue;
         out.push({
-          label: dir === "quoth" ? "Quoth" : "Mod: " + dir,
+          label: Object.hasOwn(play.namedMods, dir) ?
+            play.namedMods[dir] :
+            "Mod: " + dir,
           query: "?game=" + dir,
         });
       }
     }
   }
-  if (!has("rerelease/id1")) return out;
-  out.push({ label: "Quake (2021 rerelease)", query: "?base=rerelease" });
-  const addons: [string, string][] = [
-    ["hipnotic", "Scourge of Armagon (rerelease)"],
-    ["rogue", "Dissolution of Eternity (rerelease)"],
-    ["mg1", "Dimension of the Machine"],
-    ["mg3", "Dimension of the Doomed"],
-    ["dopa", "Dimension of the Past"],
-    ["ctf", "Capture the Flag (rerelease)"],
-  ];
-  for (const [game, label] of addons) {
-    if (has("rerelease/" + game)) {
-      out.push({ label: label, query: "?base=rerelease&game=" + game });
+  if (!has(play.rerelease.dir)) return out;
+  out.push({ label: play.rerelease.label, query: play.rerelease.query });
+  for (const addon of play.rereleaseAddons) {
+    if (has(addon.dir)) {
+      out.push({ label: addon.label, query: addon.query });
     }
   }
   return out;
@@ -700,7 +678,7 @@ export async function UD_Import(
       }
       // not mission packs: they are listed with pak0.pak alone, as before
       if (
-        UD_MISSION_DIRS.has(dir) === false &&
+        Products_Get().play.missionPacks.some((p) => p.dir === dir) === false &&
         keys.has("static/pak1.pak") === false
       ) {
         lines.push(

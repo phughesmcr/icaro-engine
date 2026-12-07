@@ -40,6 +40,10 @@ import {
   Cbuf_IsEmpty,
 } from "../src/core/cmd.ts";
 import { Host_SetConfigDoneCallback } from "../src/core/host.ts";
+import { Products_Set } from "../src/platform/products_port.ts";
+import { quakeProducts } from "../src/games/quake/products.ts";
+
+Products_Set(quakeProducts);
 
 Deno.test("URLCfg_Parse: no parameters means nothing to pass", () => {
   const cfg = URLCfg_Parse("");

@@ -265,7 +265,7 @@
       "command": "deno run --quiet --no-prompt --allow-net=github.com,release-assets.githubusercontent.com --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE gamedata/fetch_data.js"
     },
     "layers": {
-      "description": "Report imports that break the layer plan, and Quake names in src/core/ and src/render/, against tools/layer_baseline.txt. --update rewrites the baseline; rerun it after merging dev. --origins lists src/ files by their Origin line and does not fail.",
+      "description": "Report imports that break the layer plan, and Quake names in src/platform/, src/core/ and src/render/, against tools/layer_baseline.txt. --update rewrites the baseline; rerun it after merging dev. --origins lists src/ files by their Origin line and does not fail.",
       "command": "deno run --quiet --allow-read=. --allow-write=tools/layer_baseline.txt tools/layer_graph.js"
     },
     "image-check": {
