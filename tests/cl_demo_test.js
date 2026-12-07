@@ -47,7 +47,7 @@ common.Con_SetPrintFunctions(
   (
     fmt,
     ...args
-  ) => (args.length === 0 ? String(fmt) : consolejs._sprintf(fmt, ...args)),
+  ) => (args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args)),
   () => {},
 );
 zone.Memory_Init();
@@ -206,9 +206,7 @@ const printed = [];
 
 common.Con_SetPrintFunctions(
   (fmt, ...args) => {
-    const s = args.length === 0 ?
-      String(fmt) :
-      consolejs._sprintf(fmt, ...args);
+    const s = args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args);
     printed.push(s);
     return s;
   },
@@ -547,7 +545,7 @@ Deno.test("pause during a demo freezes it, and a second pause resumes", () => {
 common.Con_SetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
-      args.length === 0 ? String(fmt) : consolejs._sprintf(fmt, ...args),
+      args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),
     ),
   () => {},
 );

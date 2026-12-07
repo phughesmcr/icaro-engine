@@ -1,5 +1,12 @@
-// Origin: WinQuake/cmd.c; QuakeSpasm Quake/cmd.c; Ironwail Quake/cmd.c
-// Quake script command processing module
+/**
+ * Quake script command registry, execution, aliases, and built-in console
+ * commands (`exec`, `echo`, `alias`, `cmdlist`, `stuffcmds`, `wait`), plus
+ * web-only trust enforcement for remote `svc_stufftext` and client commands.
+ *
+ * Origin: WinQuake/cmd.c; QuakeSpasm Quake/cmd.c; Ironwail Quake/cmd.c
+ *
+ * @module
+ */
 
 import { CLIENT_OK, SERVER_OK, type TrustFlags } from "../../platform/trust.ts";
 import { SZ_Print } from "../sz.ts";
@@ -72,6 +79,7 @@ export {
   type CmdExecutionContext,
   src_client,
   src_command,
+  type TrustFlags,
 };
 
 const MAX_ALIAS_NAME = 32;
@@ -165,7 +173,7 @@ export function Cmd_ClientNames(): readonly string[] {
 }
 
 // The game's fallback default.cfg (GameModule.defaultCfg), from Cmd_Init
-let _defaultCfg: string | null = null;
+let gameDefaultCfg: string | null = null;
 
 function Cmd_RunBufferedLine(
   line: string,
@@ -198,22 +206,20 @@ function Cmd_RunBufferedLine(
   });
 }
 
-/** Executes queued commands from the command buffer. */
+/** Executes queued commands from the command buffer (WinQuake `cmd.c`). */
 export function Cbuf_Execute(
   runLine: CbufRunLine = Cmd_RunBufferedLine,
 ): void {
   Cbuf_ExecuteWith(runLine);
 }
 
-// COMMAND EXECUTION
-
 /**
- * Registers the command system's commands. defaultCfg is the game's fallback
- * default.cfg (GameModule.defaultCfg, G6), run by "exec default.cfg" when no
- * pak has one; Icaro's addition to the C signature.
+ * Registers the command system's commands. `defaultCfg` is the game's fallback
+ * `default.cfg` (`GameModule.defaultCfg`), run by `exec default.cfg` when no
+ * pak has one (Icaro addition to WinQuake `cmd.c`).
  */
 export function Cmd_Init(defaultCfg: string | null = null): void {
-  _defaultCfg = defaultCfg;
+  gameDefaultCfg = defaultCfg;
 
   // register our commands
   Cmd_AddCommand("stuffcmds", Cmd_StuffCmds_f);
@@ -290,8 +296,8 @@ export function Cmd_ServerMayRun(name: string): boolean {
   const cmd = cmdIndex.getByLower(lower);
   if (cmd !== undefined) return (cmd.flags & SERVER_OK) !== 0;
 
-  const v = Cvar_FindVar(lower);
-  return v !== null && (v.flags & SERVER_OK) !== 0;
+  const cvar = Cvar_FindVar(lower);
+  return cvar !== null && (cvar.flags & SERVER_OK) !== 0;
 }
 
 /**
@@ -310,6 +316,10 @@ export function Cmd_AliasExists(aliasname: string): boolean {
   return aliasIndex.hasIgnoreCase(aliasname);
 }
 
+/**
+ * Returns the most recently registered command whose name starts with `partial`,
+ * or null if none matches (WinQuake `cmd.c` `Cmd_CompleteCommand`).
+ */
 export function Cmd_CompleteCommand(partial: string): string | null {
   if (partial.length === 0) {
     return null;
@@ -327,8 +337,8 @@ export function Cmd_CompleteCommand(partial: string): string | null {
 }
 
 /**
- * A complete command line has been parsed, so try to execute it
- * FIXME: lookupnoadd the token to speed search?
+ * Tokenizes and executes a single command line as a command, alias, or cvar
+ * (WinQuake / QuakeSpasm `cmd.c` `Cmd_ExecuteString`).
  */
 export function Cmd_ExecuteString(
   text: string,
@@ -393,9 +403,9 @@ export function Cmd_ExecuteString(
 
     // check alias
     if (fromServer === false) {
-      const a = aliasIndex.getByLower(lower);
-      if (a !== undefined) {
-        Cbuf_InsertText(a.value);
+      const alias = aliasIndex.getByLower(lower);
+      if (alias !== undefined) {
+        Cbuf_InsertText(alias.value);
         return;
       }
     }
@@ -419,13 +429,16 @@ function Cmd_Wait_f(): void {
   Cbuf_Wait();
 }
 
-/** Rewrites what exec runs: text is the file's, or null when there is none */
-type cmd_exec_filter_t = (name: string, text: string | null) => string | null;
+/** Rewrites script text loaded by `exec`; `text` is the file's contents, or null when missing. */
+export type CmdExecFilter = (
+  name: string,
+  text: string | null,
+) => string | null;
 
-let cmd_exec_filter: cmd_exec_filter_t | null = null;
+let cmd_exec_filter: CmdExecFilter | null = null;
 
-/** Web-only: host.ts puts the web defaults and the saved config in here */
-export function Cmd_SetExecFilter(filter: cmd_exec_filter_t | null): void {
+/** Web-only: registers a filter (`host.ts`) that injects web defaults and saved configs into `exec`. */
+export function Cmd_SetExecFilter(filter: CmdExecFilter | null): void {
   cmd_exec_filter = filter;
 }
 
@@ -437,21 +450,21 @@ function Cmd_Exec_f(): void {
   }
 
   const file = Cmd_Argv(1);
-  let f = COM_LoadFileAsString(file);
+  let fileText = COM_LoadFileAsString(file);
   // Ironwail: the 2021 re-release's id1/pak0.pak has no default.cfg, so run
   // the embedded one instead (the game module's default_cfg.ts)
-  if (f === null && file === "default.cfg" && _defaultCfg !== null) {
-    f = _defaultCfg;
+  if (fileText === null && file === "default.cfg" && gameDefaultCfg !== null) {
+    fileText = gameDefaultCfg;
   }
-  if (cmd_exec_filter !== null) f = cmd_exec_filter(file, f);
-  if (f === null) {
+  if (cmd_exec_filter !== null) fileText = cmd_exec_filter(file, fileText);
+  if (fileText === null) {
     Con_Printf(`couldn't exec ${file}\n`);
     return;
   }
 
   Con_Printf(`execing ${file}\n`);
 
-  Cbuf_InsertText(f, file.toLowerCase());
+  Cbuf_InsertText(fileText, file.toLowerCase());
 }
 
 /** Just prints the rest of the line to the console */
@@ -471,8 +484,8 @@ function Cmd_Alias_f(): void {
     Con_Printf("Current alias commands:\n");
     const aliases = Array.from(cmd_state.cmd_alias.values());
     for (let i = aliases.length - 1; i >= 0; i--) {
-      const a = aliases[i];
-      Con_Printf(`${a.name} : ${a.value}\n`);
+      const alias = aliases[i];
+      Con_Printf(`${alias.name} : ${alias.value}\n`);
     }
     return;
   }
@@ -480,15 +493,15 @@ function Cmd_Alias_f(): void {
   // johnfitz: "alias name" prints that alias, in Ironwail's format. id's
   // C would set it to an empty string.
   if (argc === 2) {
-    const a = aliasIndex.get(Cmd_Argv(1));
-    if (a !== undefined) {
-      Con_Printf(`   ${a.name}: ${a.value}`);
+    const alias = aliasIndex.get(Cmd_Argv(1));
+    if (alias !== undefined) {
+      Con_Printf(`   ${alias.name}: ${alias.value}`);
     }
     return;
   }
 
-  const s = Cmd_Argv(1);
-  if (s.length >= MAX_ALIAS_NAME) {
+  const aliasName = Cmd_Argv(1);
+  if (aliasName.length >= MAX_ALIAS_NAME) {
     Con_Printf("Alias name is too long\n");
     return;
   }
@@ -501,16 +514,16 @@ function Cmd_Alias_f(): void {
   const cmd = `${parts.join(" ")} \n`;
 
   // if the alias already exists, reuse it in place
-  const existing = aliasIndex.get(s);
+  const existing = aliasIndex.get(aliasName);
   if (existing !== undefined) {
     existing.value = cmd;
     return;
   }
 
-  aliasIndex.set({ name: s, value: cmd });
+  aliasIndex.set({ name: aliasName, value: cmd });
 }
 
-// Cmd_Unalias_f -- johnfitz
+/** Deletes a single console alias by name (`unalias`, QuakeSpasm `cmd.c` `Cmd_Unalias_f`). */
 function Cmd_Unalias_f(): void {
   if (Cmd_Argc() !== 2) {
     Con_Printf("unalias <name> : delete alias\n");
@@ -525,15 +538,15 @@ function Cmd_Unalias_f(): void {
   Con_Printf(`No alias named ${name}\n`);
 }
 
-// Cmd_Unaliasall_f -- johnfitz
+/** Deletes all registered console aliases (`unaliasall`, QuakeSpasm `cmd.c` `Cmd_Unaliasall_f`). */
 function Cmd_Unaliasall_f(): void {
   aliasIndex.clear();
 }
 
-// Cmd_List_f -- johnfitz
-//
-// Ironwail's cmd_functions is kept sorted; this port's is not, so the names
-// are sorted here.
+/**
+ * Prints registered commands in alphabetical order, optionally filtered by a
+ * prefix (`cmdlist`, QuakeSpasm / Ironwail `cmd.c` `Cmd_List_f`).
+ */
 function Cmd_List_f(): void {
   const partial = Cmd_Argc() > 1 ? Cmd_Argv(1) : null;
 
@@ -553,9 +566,10 @@ function Cmd_List_f(): void {
   Con_Printf(`${names.length} commands${suffix}\n`);
 }
 
-// Cmd_ListAllContaining -- Ironwail
-//
-// Lists the commands and cvars whose names contain substr, ignoring case
+/**
+ * Lists all commands and cvars whose names contain `substr`, ignoring case
+ * (Ironwail `cmd.c` `Cmd_ListAllContaining`).
+ */
 function Cmd_ListAllContaining(substr: string): void {
   const needle = substr.toLowerCase();
   let hits = 0;
@@ -573,15 +587,15 @@ function Cmd_ListAllContaining(substr: string): void {
   }
 
   const vars = [];
-  for (const v of cvar_state.cvar_vars.values()) {
-    if (v.name.toLowerCase().includes(needle)) {
-      vars.push(v);
+  for (const cvar of cvar_state.cvar_vars.values()) {
+    if (cvar.name.toLowerCase().includes(needle)) {
+      vars.push(cvar);
     }
   }
   vars.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
-  for (const v of vars) {
+  for (const cvar of vars) {
     hits++;
-    Con_Printf(`   ${v.name} (current value: "${v.string}")\n`);
+    Con_Printf(`   ${cvar.name} (current value: "${cvar.string}")\n`);
   }
 
   const plural = hits === 1 ? "" : "s";
@@ -594,9 +608,10 @@ function Cmd_ListAllContaining(substr: string): void {
   }
 }
 
-// Cmd_Apropos_f -- Ironwail
-//
-// apropos and find
+/**
+ * Searches commands and cvars for a substring (`apropos` / `find`, Ironwail
+ * `cmd.c` `Cmd_Apropos_f`).
+ */
 function Cmd_Apropos_f(): void {
   const substr = Cmd_Argv(1);
   if (substr === "") {

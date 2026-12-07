@@ -60,10 +60,10 @@ import {
 } from "./pak.ts";
 import { key_game, Key_Init, Key_WriteBindings } from "./keys.ts";
 import {
-  _sprintf,
   Con_DPrintf as RealConDPrintf,
   Con_Init,
   Con_Printf as RealConPrintf,
+  sprintf,
   USER_FILE_PREFIX,
 } from "./console/console.ts";
 import { PR_Init } from "./progs/pr_edict.ts";
@@ -1197,7 +1197,7 @@ function _Host_SendCmd(lookframetime: number): void {
 // with no arguments is left as it is, because callers join map, model and
 // player names into it, and a % in one isn't a conversion.
 function _Host_FormatMessage(format: string, args: unknown[]): string {
-  return args.length === 0 ? String(format) : _sprintf(format, ...args);
+  return args.length === 0 ? String(format) : sprintf(format, ...args);
 }
 
 // Host_Error

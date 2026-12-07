@@ -667,13 +667,14 @@ function report(result) {
   p(`three importers (${result.three.length}): ${result.three.join(" ")}`);
 }
 
-const ORIGIN_LINE = /^\/\/ Origin: (.*)$/;
+const ORIGIN_LINE = /^(?:\/\/|\s*\*) Origin: (.*)$/;
 
 /**
  * Every src/ file's Origin line. { entries, missing }.
  * entries: { file, origin, line, lines, folder } in path order.
- * A file whose first 15 lines have no `// Origin:` is missing. Lines is the
- * file's line count. Not a check: missing files are listed, not an error.
+ * A file whose first 15 lines have no `// Origin:` or JSDoc ` * Origin:` line
+ * is missing. Lines is the file's line count. Not a check: missing files are
+ * listed, not an error.
  */
 export function readOrigins(root = DEFAULT_ROOT) {
   const entries = [];

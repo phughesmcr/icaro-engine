@@ -1,9 +1,18 @@
-// Origin: WinQuake/console.c; QuakeSpasm Quake/console.c
-// Console scrollback ring buffer, word wrapping, resize, and text dump.
+/**
+ * Console scrollback ring buffer (`ConsoleBuffer`), word wrapping, notify
+ * timestamps, resize reflow, and plain-text dump.
+ *
+ * Origin: WinQuake/console.c; QuakeSpasm Quake/console.c
+ *
+ * @module
+ */
 
 import type { con_state_t } from "./con_state.ts";
 
+/** Size of the console character scrollback buffer in bytes (WinQuake `console.c`). */
 export const CON_TEXTSIZE = 16384;
+
+/** Number of recent lines tracked for the transparent top-of-screen notify overlay. */
 export const NUM_CON_TIMES = 4;
 
 /**
@@ -11,20 +20,28 @@ export const NUM_CON_TIMES = 4;
  * Instantiable for isolated testing; `console.ts` owns the default instance.
  */
 export class ConsoleBuffer {
-  readonly text = new Uint8Array(CON_TEXTSIZE).fill(32); // ' '
-  readonly times = new Float32Array(NUM_CON_TIMES); // realtime time the line was generated
-  current = 0; // where next message will be printed
-  x = 0; // offset in current line for next print
-  cr = false; // pending carriage return from '\r'
+  /** Ring buffer of Quake glyph bytes (`0x20` = space, bit 7 set = colored text). */
+  readonly text: Uint8Array = new Uint8Array(CON_TEXTSIZE).fill(32);
+  /** Realtime timestamps for the most recent `NUM_CON_TIMES` lines shown in the notify overlay. */
+  readonly times: Float32Array = new Float32Array(NUM_CON_TIMES);
+  /** Monotonic line index where the next message is printed. */
+  current = 0;
+  /** Column offset in the current line for the next character. */
+  x = 0;
+  /** True when a `\r` is pending so the next character overwrites the current line. */
+  cr = false;
 
+  /** Fills the scrollback buffer with spaces (`Con_Clear_f`). */
   clear(): void {
     this.text.fill(32); // ' '
   }
 
+  /** Clears all notify overlay timestamps (`Con_ClearNotify`). */
   clearNotify(): void {
     this.times.fill(0);
   }
 
+  /** Advances to the next line in the ring buffer and clears it (`Con_Linefeed`). */
   linefeed(state: con_state_t): void {
     this.x = 0;
     this.current++;
@@ -34,6 +51,7 @@ export class ConsoleBuffer {
     this.text.fill(32, start, start + linewidth); // ' '
   }
 
+  /** Reformats the scrollback buffer when the virtual screen width changes (`Con_CheckResize`). */
   resize(state: con_state_t, vidWidth: number): void {
     let width = (vidWidth >> 3) - 2;
 
@@ -69,7 +87,7 @@ export class ConsoleBuffer {
       }
 
       if (numlines > 0 && numchars > 0) {
-        const tbuf = this.text.slice();
+        const oldText = this.text.slice();
         this.text.fill(32); // ' '
 
         for (let i = 0; i < numlines; i++) {
@@ -77,7 +95,7 @@ export class ConsoleBuffer {
             oldtotallines;
           const src = row * oldwidth;
           const dst = (state.con_totallines - 1 - i) * state.con_linewidth;
-          this.text.set(tbuf.subarray(src, src + numchars), dst);
+          this.text.set(oldText.subarray(src, src + numchars), dst);
         }
       } else {
         this.text.fill(32); // ' '
@@ -90,6 +108,10 @@ export class ConsoleBuffer {
     this.current = state.con_totallines - 1;
   }
 
+  /**
+   * Appends text into the scrollback buffer with WinQuake word wrapping,
+   * color prefix bytes (`\x01`/`\x02`), carriage returns, and notify timestamps.
+   */
   print(
     state: con_state_t,
     txt: string,
@@ -126,9 +148,9 @@ export class ConsoleBuffer {
     let wordEnd = 0;
 
     while (pos < len) {
-      const c = txt.charCodeAt(pos);
+      const ch = txt.charCodeAt(pos);
 
-      if (c > 32) {
+      if (ch > 32) {
         if (pos >= wordEnd) {
           wordEnd = pos + 1;
           while (wordEnd < len && txt.charCodeAt(wordEnd) > 32) {
@@ -136,9 +158,9 @@ export class ConsoleBuffer {
           }
         }
         const remaining = wordEnd - pos;
-        const l = remaining < linewidth ? remaining : linewidth;
+        const wordLen = remaining < linewidth ? remaining : linewidth;
         // word wrap
-        if (l !== linewidth && this.x + l > linewidth) {
+        if (wordLen !== linewidth && this.x + wordLen > linewidth) {
           this.x = 0;
         }
       }
@@ -159,7 +181,7 @@ export class ConsoleBuffer {
         }
       }
 
-      if (c === 10) { // '\n'
+      if (ch === 10) { // '\n'
         // Also set timestamp when newline is processed (ensures notify works even with unusual message flow)
         if (this.current >= 0) {
           const rt = getRealtime();
@@ -168,13 +190,13 @@ export class ConsoleBuffer {
           }
         }
         this.x = 0;
-      } else if (c === 13) { // '\r'
+      } else if (ch === 13) { // '\r'
         this.x = 0;
         this.cr = true;
       } else {
         // display character and advance
-        const y = this.current % totallines;
-        this.text[y * linewidth + this.x] = c | mask;
+        const row = this.current % totallines;
+        this.text[row * linewidth + this.x] = ch | mask;
         this.x++;
         if (this.x >= linewidth) {
           this.x = 0;
@@ -183,6 +205,7 @@ export class ConsoleBuffer {
     }
   }
 
+  /** Formats the scrollback buffer as plain ASCII text with trailing spaces trimmed (`Con_Dump_f`). */
   dumpText(state: con_state_t): string {
     const width = state.con_linewidth;
     const total = state.con_totallines;

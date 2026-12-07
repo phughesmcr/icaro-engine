@@ -1,11 +1,17 @@
-// Origin: Icaro; WinQuake/console.c
-// Printf-style formatter for console output (Con_Printf / Con_DPrintf).
+/**
+ * Printf-style formatter (`sprintf`) for console output (`Con_Printf` /
+ * `Con_DPrintf`).
+ *
+ * Origin: Icaro; WinQuake/console.c
+ *
+ * @module
+ */
 
 /**
  * Formats a Quake printf-style format string supporting flags (-, +, 0, space,
  * #), width, precision, and %s, %d, %i, %f, %u, %x, %X, %c, %% specifiers.
  */
-export function _sprintf(fmt: string, ...args: unknown[]): string {
+export function sprintf(fmt: string, ...args: unknown[]): string {
   if (typeof fmt !== "string") return String(fmt);
 
   const len = fmt.length;

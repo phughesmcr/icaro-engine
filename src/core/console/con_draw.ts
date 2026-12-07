@@ -1,5 +1,11 @@
-// Origin: WinQuake/console.c; QuakeSpasm Quake/console.c
-// Console rendering: input line, notify overlay, full console, scroll, and notify box.
+/**
+ * Console rendering helpers: command input line, top-of-screen notify overlay,
+ * full console drop-down, scrollback clamping, and modal notify box.
+ *
+ * Origin: WinQuake/console.c; QuakeSpasm Quake/console.c
+ *
+ * @module
+ */
 
 import { key_console, key_message } from "../../platform/input_port.ts";
 import { key_lines, MAXCMDLINE } from "../key_tables.ts";
@@ -24,11 +30,17 @@ export function defaultViewportHeightCss(): number {
 
 /** Drawing callbacks read by `con_draw.ts` on each frame. */
 export interface ConDrawExternals {
+  /** Returns the virtual 2D canvas height in Quake pixels. */
   Draw_GetVirtualHeight: () => number;
+  /** Returns the browser viewport height in CSS pixels (0 when headless). */
   getViewportHeightCss: () => number;
+  /** Returns current engine realtime in seconds for cursor blink and notify aging. */
   getRealtime: () => number;
+  /** Draws a single 8x8 console font glyph, or null when headless. */
   Draw_Character: ((x: number, y: number, num: number) => void) | null;
+  /** Draws a string at `(x, y)` in 2D coordinates, or null when headless. */
   Draw_String: ((x: number, y: number, str: string) => void) | null;
+  /** Draws the console background pic down to `lines` pixels, or null when headless. */
   Draw_ConsoleBackground: ((lines: number) => void) | null;
 }
 
@@ -55,23 +67,24 @@ export function conDrawInput(
   const y = state.con_vislines - 16;
 
   // prestep if horizontally scrolling
-  let ofs = 0;
+  let scrollOffset = 0;
   if (key_state.key_linepos >= state.con_linewidth) {
-    ofs = 1 + key_state.key_linepos - state.con_linewidth;
+    scrollOffset = 1 + key_state.key_linepos - state.con_linewidth;
   }
 
   // draw input string
   for (
     let i = 0;
-    i < state.con_linewidth && ofs + i < MAXCMDLINE && text[ofs + i] !== 0;
+    i < state.con_linewidth && scrollOffset + i < MAXCMDLINE &&
+    text[scrollOffset + i] !== 0;
     i++
   ) {
-    drawChar((i + 1) << 3, y, text[ofs + i]);
+    drawChar((i + 1) << 3, y, text[scrollOffset + i]);
   }
 
   // draw the cursor
   const blink = Math.floor(ext.getRealtime() * con_cursorspeed) & 1;
-  const x = (key_state.key_linepos - ofs + 1) << 3;
+  const x = (key_state.key_linepos - scrollOffset + 1) << 3;
   if (key_state.key_insert !== 0 && text[key_state.key_linepos] === 0) {
     drawChar(x, y, 10 + blink);
   } else if (blink !== 0) {
@@ -85,15 +98,15 @@ export function conScroll(
   virtualHeight: number,
   lines: number,
 ): void {
-  let bs = state.con_backscroll + lines;
+  let backscroll = state.con_backscroll + lines;
   const maxscroll = state.con_totallines - (virtualHeight >> 3) - 1;
-  if (bs > maxscroll) {
-    bs = maxscroll;
+  if (backscroll > maxscroll) {
+    backscroll = maxscroll;
   }
-  if (bs < 0) {
-    bs = 0;
+  if (backscroll < 0) {
+    backscroll = 0;
   }
-  state.con_backscroll = bs;
+  state.con_backscroll = backscroll;
 }
 
 /** Draws the last few lines of output transparently over the game top */
@@ -109,11 +122,13 @@ export function conDrawNotify(
 
   // Deviation from the C: the touch controls' top buttons would hide the
   // notify lines (pickup messages), so start below them
-  let v = 0;
+  let notifyY = 0;
   if (topCss > 0) {
     const viewportHeight = ext.getViewportHeightCss();
     if (viewportHeight > 0) {
-      v = Math.ceil(topCss * ext.Draw_GetVirtualHeight() / viewportHeight);
+      notifyY = Math.ceil(
+        topCss * ext.Draw_GetVirtualHeight() / viewportHeight,
+      );
     }
   }
   const realtime = ext.getRealtime();
@@ -143,31 +158,31 @@ export function conDrawNotify(
     const textStart = (i % totallines) * linewidth;
 
     for (let x = 0; x < linewidth; x++) {
-      drawChar((x + 1) << 3, v, text[textStart + x]);
+      drawChar((x + 1) << 3, notifyY, text[textStart + x]);
     }
 
-    v += 8;
+    notifyY += 8;
   }
 
   if (key_state.key_dest === key_message) {
-    if (ext.Draw_String !== null) ext.Draw_String(8, v, "say:");
+    if (ext.Draw_String !== null) ext.Draw_String(8, notifyY, "say:");
 
     let x = 0;
     for (; x < key_state.chat_buffer.length; x++) {
-      drawChar((x + 5) << 3, v, key_state.chat_buffer.charCodeAt(x));
+      drawChar((x + 5) << 3, notifyY, key_state.chat_buffer.charCodeAt(x));
     }
 
     drawChar(
       (x + 5) << 3,
-      v,
+      notifyY,
       10 + (Math.floor(realtime * con_cursorspeed) & 1),
     );
 
-    v += 8;
+    notifyY += 8;
   }
 
-  if (v > state.con_notifylines) {
-    state.con_notifylines = v;
+  if (notifyY > state.con_notifylines) {
+    state.con_notifylines = notifyY;
   }
 }
 
@@ -225,6 +240,10 @@ export function conDrawConsole(
   }
 }
 
+/**
+ * Prints a framed startup warning box to the console (WinQuake `console.c` `Con_NotifyBox`).
+ * Web deviation: does not block waiting for a keypress.
+ */
 export function conNotifyBox(
   printf: (fmt: string, ...args: unknown[]) => void,
   text: string,

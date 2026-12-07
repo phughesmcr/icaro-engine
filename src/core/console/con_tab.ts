@@ -1,7 +1,13 @@
-// Origin: QuakeSpasm Quake/console.c; Ironwail Quake/console.c
-// Console tab completion (johnfitz/QuakeSpasm, with Ironwail's argument
-// completion). Not in id's console.c, whose Tab only completed a command or
-// cvar name. Names match by prefix, ignoring case.
+/**
+ * Console tab completion (`TabCompleter`), combining johnfitz/QuakeSpasm prefix
+ * completion with Ironwail's command-argument completion (not in id's
+ * `console.c`, whose Tab only completed a command or cvar name). Names match by
+ * case-insensitive prefix.
+ *
+ * Origin: QuakeSpasm Quake/console.c; Ironwail Quake/console.c
+ *
+ * @module
+ */
 
 import { Con_Printf } from "../com_args.ts";
 import {
@@ -22,20 +28,27 @@ import {
 import { Cvar_FindVar, type cvar_t } from "./cvar.ts";
 import { cvar_state } from "./cvar_state.ts";
 
-/** Ironwail's tab_t: a tab completion match */
+/** Ironwail's `tab_t`: a single tab-completion match. */
 export interface tab_t {
+  /** Matched command, cvar, alias, or argument name. */
   name: string;
-  /** shown after the name ("cvar", "command", a key's binding), or null */
+  /** Label shown after the name (`"cvar"`, `"command"`, a key binding), or null. */
   type: string | null;
 }
 
-/** Optional lookup and output sources for `TabCompleter` (defaults to engine globals). */
+/** Lookup and output sources for `TabCompleter` (defaults to engine globals). */
 export interface TabCompleterSources {
+  /** Finds a registered cvar by exact name, or null if absent. */
   findVar: (name: string) => cvar_t | null;
+  /** Iterates all registered cvars. */
   cvars: () => Iterable<cvar_t>;
+  /** Iterates all registered commands. */
   commands: () => Iterable<cmd_function_t>;
+  /** Iterates all defined aliases. */
   aliases: () => Iterable<cmdalias_t>;
+  /** Lists files in `dir` matching extension `ext` and minimum byte size `minsize`. */
   listFiles: (dir: string, ext: string, minsize: number) => string[];
+  /** Prints tab-completion match listings without triggering a screen redraw. */
   safePrintf: (fmt: string, ...args: unknown[]) => void;
 }
 
@@ -74,37 +87,45 @@ const DEFAULT_SOURCES: TabCompleterSources = {
  * Instantiable for isolated testing; `console.ts` owns the default instance.
  */
 export class TabCompleter {
-  key_tabpartial = ""; // the word being cycled through; empty on the first Tab
-  tab_start = 0; // QS's static c: where that word starts in the edit line
-  tab_argc = 0; // arguments up to the cursor, counting an empty one after a space
-  // tablist is kept sorted by name
+  /** Word prefix being cycled through; empty before the first Tab press. */
+  key_tabpartial = "";
+  /** Start offset of the completed word in the active edit line (QuakeSpasm's static `c`). */
+  tab_start = 0;
+  /** Argument count up to the cursor, counting a trailing empty argument after a space. */
+  tab_argc = 0;
+  /** Current sorted list of matching completions. */
   readonly tablist: tab_t[] = [];
-  // bash_partial is the string that can be expanded, aka Linux Bash shell. -- S.A.
+  /** Longest common prefix across all matches (QuakeSpasm bash-style completion). */
   bash_partial = "";
+  /** True when the current tab list contains only a single match. */
   bash_singlematch = true;
   readonly #sources: TabCompleterSources;
   readonly #parseLine = new CommandLine();
 
+  /** Creates a tab completer using optional source overrides for isolated testing. */
   constructor(sources?: Partial<TabCompleterSources>) {
     this.#sources = sources !== undefined ?
       { ...DEFAULT_SOURCES, ...sources } :
       DEFAULT_SOURCES;
   }
 
+  /** Clears the active completion cycle so the next Tab starts a fresh search. */
   reset(): void {
     this.key_tabpartial = "";
   }
 
+  /** Empties the candidate list and resets bash-style prefix tracking. */
   clearList(): void {
     this.tablist.length = 0;
     this.bash_partial = "";
     this.bash_singlematch = true;
   }
 
-  // Con_AddToTabList -- johnfitz
-  //
-  // Adds name to the matches if it starts with partial. type is shown after it
-  // in the list ('cvar', 'command', a key's binding), or null for none.
+  /**
+   * Adds `name` to the sorted match list if it begins with `partial`
+   * (QuakeSpasm `console.c` `Con_AddToTabList`). `type` is printed after the
+   * name in the listing (`"cvar"`, `"command"`, a key binding), or null.
+   */
   add(name: string, partial: string, type: string | null): void {
     this.#addWithLower(name, partial.toLowerCase(), type);
   }
@@ -129,43 +150,45 @@ export class TabCompleter {
       this.bash_singlematch = false;
       // find max common between bash_partial and name
       const max = Math.min(this.bash_partial.length, name.length);
-      let n = 0;
+      let commonLen = 0;
       while (
-        n < max &&
-        this.bash_partial[n].toLowerCase() === name[n].toLowerCase()
+        commonLen < max &&
+        this.bash_partial[commonLen].toLowerCase() ===
+          name[commonLen].toLowerCase()
       ) {
-        n++;
+        commonLen++;
       }
-      this.bash_partial = this.bash_partial.substring(0, n);
+      this.bash_partial = this.bash_partial.substring(0, commonLen);
     }
 
     this.tablist.splice(insert, 0, { name, type });
   }
 
-  // ParseCommand -- Ironwail
-  //
-  // Tokenizes the command the cursor is in, from the last ';' or quote, so the
-  // argument completions below know which command and argument they are in
+  /**
+   * Tokenizes the command containing the cursor, starting from the last `;` or
+   * quote, so argument completers know the active command and argument index
+   * (Ironwail `console.c` `ParseCommand`).
+   */
   parseCommand(): void {
     const str = Key_LineString(key_lines[key_state.edit_line], 1).substring(
       0,
       key_state.key_linepos - 1,
     );
-    let ret = 0;
+    let cmdStart = 0;
     let quote = -1;
 
     for (let i = 0; i < str.length; i++) {
       const ch = str.charCodeAt(i);
       if (ch === 34) { // '"'
         if (quote === -1) {
-          quote = ret; // save previous command boundary
-          ret = i + 1; // new command
+          quote = cmdStart; // save previous command boundary
+          cmdStart = i + 1; // new command
         } else {
-          ret = quote; // restore saved cursor
+          cmdStart = quote; // restore saved cursor
           quote = -1;
         }
       } else if (ch === 59) { // ';'
-        ret = i + 1;
+        cmdStart = i + 1;
       } else if (
         quote === -1 && ch === 47 && i + 1 < str.length &&
         str.charCodeAt(i + 1) === 47
@@ -174,11 +197,11 @@ export class TabCompleter {
       }
     }
 
-    while (ret < str.length && str.charCodeAt(ret) === 32) {
-      ret++;
+    while (cmdStart < str.length && str.charCodeAt(cmdStart) === 32) {
+      cmdStart++;
     }
 
-    const buf = str.substring(ret);
+    const buf = str.substring(cmdStart);
     this.#parseLine.tokenize(buf);
     this.tab_argc = this.#parseLine.argc;
     // last arg should always be the one we're trying to complete,
@@ -276,7 +299,11 @@ export class TabCompleter {
     }
   }
 
-  // BuildTabList -- johnfitz
+  /**
+   * Populates `tablist` for `partial`, delegating to cvar or command argument
+   * completers when the cursor is past the command name (QuakeSpasm / Ironwail
+   * `console.c` `BuildTabList`).
+   */
   buildList(partial: string): void {
     this.clearList();
     this.parseCommand();
@@ -327,10 +354,11 @@ export class TabCompleter {
     safePrintf("\n");
   }
 
-  // Con_TabComplete -- johnfitz
-  //
-  // The first Tab lists every match and extends the word to their longest
-  // common prefix; further Tabs cycle through the matches (Shift+Tab backwards).
+  /**
+   * Completes the word at the console cursor (QuakeSpasm / Ironwail `console.c`
+   * `Con_TabComplete`). The first Tab lists all matches and expands to their
+   * longest common prefix; subsequent Tabs cycle forward (or backward with Shift).
+   */
   complete(): void {
     const line = key_lines[key_state.edit_line];
 
@@ -346,11 +374,14 @@ export class TabCompleter {
     ) {
       // first time through, find new insert point. (Otherwise, use previous.)
       // work back from cursor until you find a space, quote, semicolon, or prompt
-      let c = key_state.key_linepos - 1;
-      while (c > 0 && line[c] !== 32 && line[c] !== 34 && line[c] !== 59) {
-        c--;
+      let cursor = key_state.key_linepos - 1;
+      while (
+        cursor > 0 && line[cursor] !== 32 && line[cursor] !== 34 &&
+        line[cursor] !== 59
+      ) {
+        cursor--;
       }
-      this.tab_start = c + 1;
+      this.tab_start = cursor + 1;
     }
 
     let partialEnd = key_state.key_linepos;

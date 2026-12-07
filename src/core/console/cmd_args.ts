@@ -1,10 +1,14 @@
-// Origin: WinQuake/cmd.c
-// the parts of the command module that cvar.c
-// calls: the tokenized command line (Cmd_TokenizeString, Cmd_Argc, Cmd_Argv,
-// Cmd_Args, Cmd_CheckParm), Cmd_Exists and the web-only Cmd_FromServer. Split
-// out of cmd.ts, which re-exports them, so cvar.ts can call them without
-// importing cmd.ts (cmd.ts imports cvar.ts for Cvar_Init, Cvar_Command and the
-// cvar lookups).
+/**
+ * Tokenized command line (`CommandLine`, `Cmd_TokenizeString`, `Cmd_Argc`,
+ * `Cmd_Argv`, `Cmd_Args`, `Cmd_CheckParm`), `Cmd_Exists`, and the web-only
+ * `Cmd_FromServer` / `Cmd_TextSource` helpers. Split out of `cmd.ts` (which
+ * re-exports them) so `cvar.ts` can call them without creating an import cycle
+ * back to `cmd.ts`.
+ *
+ * Origin: WinQuake/cmd.c
+ *
+ * @module
+ */
 
 import { Con_Printf } from "../com_args.ts";
 import { cmd_state } from "./cmd_state.ts";
@@ -20,10 +24,12 @@ export class CommandLine {
   readonly #tokens: string[] = [];
   #args: string | null = null;
 
+  /** Number of parsed tokens in the current command line. */
   get argc(): number {
     return this.#tokens.length;
   }
 
+  /** Returns the token at index `arg`, or `""` when out of range. */
   argv(arg: number): string {
     if (arg < 0 || arg >= this.#tokens.length) {
       return "";
@@ -31,6 +37,7 @@ export class CommandLine {
     return this.#tokens[arg];
   }
 
+  /** Raw remainder of the command line starting at token 1, or null if none. */
   get args(): string | null {
     return this.#args;
   }
@@ -179,31 +186,35 @@ export function Cmd_TextSource(): string {
   return cmd_state.cmd_server_text ? "stuffcmd" : cmd_state.cmd_text_source;
 }
 
+/** Returns the number of tokens parsed from the current command line (WinQuake `cmd.c`). */
 export function Cmd_Argc(): number {
   return cmdLine.argc;
 }
 
+/** Returns token `arg` from the current command line, or `""` when out of range (WinQuake `cmd.c`). */
 export function Cmd_Argv(arg: number): string {
   return cmdLine.argv(arg);
 }
 
+/** Returns the raw argument string after the command name, or null if none (WinQuake `cmd.c`). */
 export function Cmd_Args(): string | null {
   return cmdLine.args;
 }
 
-/** Parses the given string into command line tokens. */
+/** Parses the given string into command line tokens (WinQuake `cmd.c`). */
 export function Cmd_TokenizeString(text: string): void {
   cmdLine.tokenize(text);
 }
 
 /**
  * Returns the position (1 to argc-1) in the command's argument list
- * where the given parameter appears, or 0 if not present.
+ * where the given parameter appears, or 0 if not present (WinQuake `cmd.c`).
  */
 export function Cmd_CheckParm(parm: string | null): number {
   return cmdLine.checkParm(parm);
 }
 
+/** Returns true if a command with the exact name `cmd_name` is registered (WinQuake `cmd.c`). */
 export function Cmd_Exists(cmd_name: string): boolean {
   return cmd_state.cmd_functions.has(cmd_name);
 }
