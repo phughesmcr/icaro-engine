@@ -37,11 +37,14 @@ const floatReadBytes = new Uint8Array(floatReadBuf);
 
 const MSG_STRING_MAX = 2047;
 const MSG_STRING_CHUNK = 512;
-const readStringChunk: number[] = new Array<number>(MSG_STRING_CHUNK).fill(0);
+const readStringCodes = new Uint16Array(MSG_STRING_CHUNK);
 
 function flushStringChunk(chunkLen: number): string {
-  readStringChunk.length = chunkLen;
-  return String.fromCharCode.apply(null, readStringChunk);
+  return Reflect.apply(
+    String.fromCharCode,
+    null,
+    readStringCodes.subarray(0, chunkLen),
+  );
 }
 
 /** Writes a signed 8-bit integer to `sb`. */
@@ -431,7 +434,7 @@ export class MsgReader {
       }
       // WinQuake signed-char semantics: bytes 0x80..0xFE sign-extend to -128..-2,
       // whose ToUint16 values in String.fromCharCode are 0xFF80..0xFFFE.
-      readStringChunk[chunkLen++] = b > 127 ? b + 0xff00 : b;
+      readStringCodes[chunkLen++] = b > 127 ? b + 0xff00 : b;
       total++;
       if (chunkLen === MSG_STRING_CHUNK) {
         out += flushStringChunk(chunkLen);
