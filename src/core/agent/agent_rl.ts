@@ -11,8 +11,8 @@ import {
   RL_MAX_RAYS,
   RL_MAX_TICS,
 } from "./agent_limits.ts";
-import { cl, cl_entities, type entity_t } from "../../../core/client/client.ts";
-import { game_client_state } from "../../../core/game_client.ts";
+import { cl, cl_entities, type entity_t } from "../client/client.ts";
+import { game_client_state } from "../game_client.ts";
 import {
   PITCH,
   STAT_HEALTH,
@@ -21,11 +21,11 @@ import {
   STAT_TOTALMONSTERS,
   STAT_TOTALSECRETS,
   YAW,
-} from "../../../core/engine_defs.ts";
-import { Cmd_ExecuteString, src_command } from "../../../core/cmd.ts";
-import { FL_MONSTER, sv } from "../../../core/server/server.ts";
-import { PR_GetString } from "../../../core/progs/progs.ts";
-import { CL_ClampPitch } from "../../../core/client/cl_input.ts";
+} from "../engine_defs.ts";
+import { Cmd_ExecuteString, src_command } from "../cmd.ts";
+import { FL_MONSTER, sv } from "../server/server.ts";
+import { PR_GetString } from "../progs/progs.ts";
+import { CL_ClampPitch } from "../client/cl_input.ts";
 import {
   Agent_BrushKind,
   Agent_MapName,

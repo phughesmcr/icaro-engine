@@ -32,7 +32,7 @@ import { host_state, host_timing } from "../../core/host_state.ts";
 import { r_refdef } from "../../core/render.ts";
 import { FL_ONGROUND, MOVETYPE_NOCLIP, svs } from "../../core/server/server.ts";
 import { SV_LinkEdict, SV_PointContents } from "../../core/server/world.ts";
-import { Agent_Lockstep, Agent_Step } from "../../games/quake/agent/agent.ts";
+import { Agent_Lockstep, Agent_Step } from "../../core/agent/agent.ts";
 import { Sys_SetRandomSeed } from "../../platform/sys.ts";
 import { Dev_CheckWrite } from "./guard.ts";
 

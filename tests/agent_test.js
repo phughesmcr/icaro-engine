@@ -1,5 +1,5 @@
 import { assert, assertRejects, assertThrows } from "./support/assert.js";
-import { key_state } from "../src/core/key_state.ts"; // Tests for src/games/quake/agent/agent.ts, the web-only agent API (docs/design/agent-interface.md):
+import { key_state } from "../src/core/key_state.ts"; // Tests for src/core/agent/agent.ts, the web-only agent API (docs/design/agent-interface.md):
 // console and centerprint events, held buttons, lockstep cvars, call
 // ordering, menu text and the egocentric entity list.
 
@@ -12,7 +12,7 @@ const keys = await import("../src/core/keys.ts");
 const menu = await import("../src/games/quake/menu.ts");
 const input = await import("../src/core/client/cl_input.ts");
 const client = await import("../src/core/client/client.ts");
-const agent = await import("../src/games/quake/agent/agent.ts");
+const agent = await import("../src/core/agent/agent.ts");
 import { game_client_state } from "../src/core/game_client.ts";
 import { quakeClientGame } from "../src/games/quake/cl_game.ts";
 // The entity kinds are the game's. This file binds no host, so install

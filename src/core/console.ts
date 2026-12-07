@@ -333,7 +333,7 @@ function Con_Linefeed(): void {
 // All console printing must go through this in order to be logged to disk
 // If no console is visible, the notify window will pop up.
 
-// Web-only: src/games/quake/agent/agent_core.ts sees every console line (null
+// Web-only: src/core/agent/agent_core.ts sees every console line (null
 // when no agent is attached)
 let con_agent_hook: ((txt: string) => void) | null = null;
 export function Con_SetAgentHook(fn: ((txt: string) => void) | null): void {

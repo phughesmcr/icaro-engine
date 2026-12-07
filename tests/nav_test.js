@@ -1,4 +1,4 @@
-// Navigation graph (src/games/quake/agent/nav.ts) on the data's level map
+// Navigation graph (src/core/agent/nav.ts) on the data's level map
 // (GD_MAPS.level in
 // gamedata/game_data.ts; the expectations are LibreQuake's lq_e1m1): build
 // time, paths from the player start to the exit and to items, and waypoint
@@ -6,7 +6,7 @@
 
 // nav.ts first: it must load on its own, as the browser and tools use it
 import { assert } from "./support/assert.js";
-const nav = await import("../src/games/quake/agent/nav.ts");
+const nav = await import("../src/core/agent/nav.ts");
 const { COM_EnsureFile } = await import("../src/core/pak.ts");
 const { GD_MAPS } = await import("../gamedata/game_data.ts");
 const { TD_Mount } = await import("./support/test_data.js");

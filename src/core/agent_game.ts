@@ -1,5 +1,5 @@
 // Origin: Icaro
-// What a game tells the agent (src/games/quake/agent/): weapons, items, keys,
+// What a game tells the agent (src/core/agent/): weapons, items, keys,
 // the game part of the RL view, and the words that name them. Bound once, with
 // the rest of the client half (game_client.ts). A host with no game gets
 // NO_AGENT_GAME.

@@ -3,8 +3,8 @@
 // Web-only: the base of the agent_*.ts modules. agent.ts is
 // their public face; none of them imports it.
 
-import { ca_connected, cl, cls } from "../../../core/client/client.ts";
-import type { ClientMenuRow } from "../../../core/game_module.ts";
+import { ca_connected, cl, cls } from "../client/client.ts";
+import type { ClientMenuRow } from "../game_module.ts";
 import {
   K_BACKSPACE,
   K_DOWNARROW,
@@ -14,10 +14,10 @@ import {
   K_RIGHTARROW,
   K_TAB,
   K_UPARROW,
-} from "../../../core/keys.ts";
-import { type edict_t, PR_GetString } from "../../../core/progs/progs.ts";
-import { qcvm } from "../../../core/progs/progs_state.ts";
-import type { model_t } from "../../../core/model/mod_types.ts";
+} from "../keys.ts";
+import { type edict_t, PR_GetString } from "../progs/progs.ts";
+import { qcvm } from "../progs/progs_state.ts";
+import type { model_t } from "../model/mod_types.ts";
 
 // TYPES
 

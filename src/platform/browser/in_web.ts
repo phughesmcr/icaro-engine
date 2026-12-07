@@ -1594,7 +1594,7 @@ export function IN_SoundActivate(active: boolean): void {
   }
 }
 
-// Set by src/games/quake/agent/agent_clock.ts while an agent drives the game
+// Set by src/core/agent/agent_clock.ts while an agent drives the game
 let in_agent_driven = false;
 export function IN_SetAgentDriven(driven: boolean): void {
   in_agent_driven = driven;

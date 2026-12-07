@@ -138,7 +138,7 @@ import {
   Agent_UIText,
   Agent_Use,
   Agent_ViewBuffers,
-} from "../games/quake/agent/agent.ts";
+} from "../core/agent/agent.ts";
 import { vid_state } from "../platform/vid_state.ts";
 import type { RendererLike } from "../platform/vid_state.ts";
 import type { DesktopSessionConfig } from "../platform/desktop/adapter.ts";
@@ -580,7 +580,7 @@ export async function Engine_Start(
     A11y_Frame(timestamp);
 
     // In lockstep the agent runs the frames
-    // (src/games/quake/agent/agent_observe.ts Agent_Step)
+    // (src/core/agent/agent_observe.ts Agent_Step)
     if (Agent_Lockstep()) return false;
 
     return guardedHostFrame(time);

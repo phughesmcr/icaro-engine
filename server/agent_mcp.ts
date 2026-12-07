@@ -1,5 +1,5 @@
 // MCP server for agents: plays Quake headless (src/app/headless_host.ts) and
-// exposes the agent API of src/games/quake/agent/agent.ts (window.icaro in the
+// exposes the agent API of src/core/agent/agent.ts (window.icaro in the
 // browser) as MCP
 // tools, so Claude Code and other MCP clients can play without a browser.
 // Web-only addition: no C counterpart. The design is
@@ -83,12 +83,12 @@ import {
   RL_MAX_ENTS,
   RL_MAX_RAYS,
   RL_MAX_TICS,
-} from "../src/games/quake/agent/agent_limits.ts";
-import type { AgentAction } from "../src/games/quake/agent/agent.ts";
+} from "../src/core/agent/agent_limits.ts";
+import type { AgentAction } from "../src/core/agent/agent.ts";
 
 /** The engine modules the tools call, loaded on the first call. */
 type Engine = {
-  agent: typeof import("../src/games/quake/agent/agent.ts");
+  agent: typeof import("../src/core/agent/agent.ts");
   sys: typeof import("../src/platform/sys.ts");
   cmd: typeof import("../src/core/cmd.ts");
   pak: typeof import("../src/core/pak.ts");
@@ -443,7 +443,7 @@ export function agent_mcp_engine(): Promise<Engine> {
       agent_mcp_headless_options(chosen),
     );
     const e: Engine = {
-      agent: await import("../src/games/quake/agent/agent.ts"),
+      agent: await import("../src/core/agent/agent.ts"),
       pak: await import("../src/core/pak.ts"),
       sys: await import("../src/platform/sys.ts"),
       cmd: await import("../src/core/cmd.ts"),

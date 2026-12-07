@@ -11,7 +11,7 @@ import {
   A11y_ServerPrint,
   A11y_Shutdown,
 } from "../src/platform/browser/a11y_mirror.ts";
-import { Agent_CleanText } from "../src/games/quake/agent/agent.ts";
+import { Agent_CleanText } from "../src/core/agent/agent.ts";
 import { assert, assertEqual, assertJson } from "./support/assert.js";
 
 const assertEquals = (a, b) =>
