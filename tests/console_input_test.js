@@ -1157,3 +1157,13 @@ Deno.test("Con_SetNotifyTop uses injected getViewportHeightCss without touching 
     });
   }
 });
+
+Deno.test("Con_Init accepts optional externals", () => {
+  try {
+    con.Con_Init({ Draw_GetVirtualWidth: () => 480 });
+    assertEqual(con_state.con_linewidth, (480 >> 3) - 2, "width from Con_Init");
+  } finally {
+    con.Con_SetExternals({ Draw_GetVirtualWidth: draw.Draw_GetVirtualWidth });
+    con.Con_CheckResize();
+  }
+});

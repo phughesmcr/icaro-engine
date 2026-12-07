@@ -334,12 +334,6 @@ export class CommandBuffer {
 }
 
 const cmdBuf = new CommandBuffer();
-let _runLine: CbufRunLine | null = null;
-
-/** Registers the default line executor called by `Cbuf_Execute()`. */
-export function Cbuf_SetExecutor(fn: CbufRunLine | null): void {
-  _runLine = fn;
-}
 
 export function Cbuf_Init(): void {
   cmdBuf.init();
@@ -391,8 +385,6 @@ export function Cbuf_Wait(): void {
   cmdBuf.wait();
 }
 
-export function Cbuf_Execute(runLine: CbufRunLine | null = _runLine): void {
-  if (runLine !== null) {
-    cmdBuf.execute(runLine);
-  }
+export function Cbuf_ExecuteWith(runLine: CbufRunLine): void {
+  cmdBuf.execute(runLine);
 }

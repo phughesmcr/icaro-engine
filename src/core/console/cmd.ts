@@ -41,13 +41,13 @@ import {
   Cbuf_AddServerText,
   Cbuf_AddText,
   Cbuf_AddUntrustedQCText,
-  Cbuf_Execute,
+  Cbuf_ExecuteWith,
   Cbuf_Init,
   Cbuf_InsertText,
   Cbuf_IsEmpty,
-  Cbuf_SetExecutor,
   Cbuf_Wait,
   type CbufMark,
+  type CbufRunLine,
   CMD_MARK_CSQC,
   CMD_MARK_NONE,
   CMD_MARK_SERVER,
@@ -57,7 +57,6 @@ export {
   Cbuf_AddServerText,
   Cbuf_AddText,
   Cbuf_AddUntrustedQCText,
-  Cbuf_Execute,
   Cbuf_Init,
   Cbuf_InsertText,
   Cbuf_IsEmpty,
@@ -199,7 +198,12 @@ function Cmd_RunBufferedLine(
   });
 }
 
-Cbuf_SetExecutor(Cmd_RunBufferedLine);
+/** Executes queued commands from the command buffer. */
+export function Cbuf_Execute(
+  runLine: CbufRunLine = Cmd_RunBufferedLine,
+): void {
+  Cbuf_ExecuteWith(runLine);
+}
 
 // COMMAND EXECUTION
 

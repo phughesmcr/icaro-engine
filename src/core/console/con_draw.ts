@@ -32,24 +32,6 @@ export interface ConDrawExternals {
   Draw_ConsoleBackground: ((lines: number) => void) | null;
 }
 
-/** Default console objects wired by `console.ts` at module load. */
-export interface ConDrawContext {
-  buf: ConsoleBuffer;
-  state: con_state_t;
-  ext: ConDrawExternals;
-  notifyTime: { value: number };
-  printf: (fmt: string, ...args: unknown[]) => void;
-}
-
-let drawCtx: ConDrawContext | null = null;
-// CSS pixels at the window top covered by the touch controls; set by touch.ts
-let notifyTopCss = 0;
-
-/** Registers the console's buffer, state, and draw callbacks for C-named exports. */
-export function Con_SetDrawContext(ctx: ConDrawContext): void {
-  drawCtx = ctx;
-}
-
 /**
  * The input line scrolls horizontally if typing goes beyond the right edge.
  * QuakeSpasm draws the text and then the cursor over it, so the cursor can sit
@@ -58,7 +40,7 @@ export function Con_SetDrawContext(ctx: ConDrawContext): void {
  * over the character on alternate frames, a block in insert mode and an
  * underscore in overwrite mode (QS has pictures for these).
  */
-export function Con_DrawInput(
+export function conDrawInput(
   state: con_state_t,
   ext: ConDrawExternals,
 ): void {
@@ -112,16 +94,6 @@ export function conScroll(
     bs = 0;
   }
   state.con_backscroll = bs;
-}
-
-export function Con_Scroll(lines: number): void {
-  if (drawCtx === null) return;
-  conScroll(drawCtx.state, drawCtx.ext.Draw_GetVirtualHeight(), lines);
-}
-
-/** Keep the notify lines below `css_px` CSS pixels from the window top */
-export function Con_SetNotifyTop(css_px: number): void {
-  notifyTopCss = css_px;
 }
 
 /** Draws the last few lines of output transparently over the game top */
@@ -199,17 +171,6 @@ export function conDrawNotify(
   }
 }
 
-export function Con_DrawNotify(): void {
-  if (drawCtx === null) return;
-  conDrawNotify(
-    drawCtx.buf,
-    drawCtx.state,
-    drawCtx.ext,
-    notifyTopCss,
-    drawCtx.notifyTime.value,
-  );
-}
-
 /**
  * Draws the console with the solid background.
  * The typing input line at the bottom should only be drawn if typing is allowed.
@@ -260,13 +221,8 @@ export function conDrawConsole(
 
   // draw the input prompt, user text, and cursor if desired
   if (drawinput === true) {
-    Con_DrawInput(state, ext);
+    conDrawInput(state, ext);
   }
-}
-
-export function Con_DrawConsole(lines: number, drawinput: boolean): void {
-  if (drawCtx === null) return;
-  conDrawConsole(drawCtx.buf, drawCtx.state, drawCtx.ext, lines, drawinput);
 }
 
 export function conNotifyBox(
@@ -285,9 +241,4 @@ export function conNotifyBox(
 
   // In browser, we can't block. This would need to be async.
   // For now, just print the notification.
-}
-
-export function Con_NotifyBox(text: string): void {
-  if (drawCtx === null) return;
-  conNotifyBox(drawCtx.printf, text);
 }
