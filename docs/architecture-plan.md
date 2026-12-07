@@ -2,7 +2,7 @@
 
 The current plan: the layers `src/` is in, what is left from earlier phases, how
 steps are run, Phase 9 (multiplayer, done) and Phase 10 (Icaro apart from
-Quake, under way).
+Quake, done).
 `deno task layers` checks the layer rule and the Quake names in `platform/`,
 `core/` and `render/`; its baseline (`tools/layer_baseline.txt`) is empty.
 
@@ -161,6 +161,10 @@ directory names: they guard `?game=` and `-game`, also where no products are
 installed. The name check covers `platform/`. #710 lists what there is still
 Quake's or LibreQuake's, mostly the launcher's wording and the LibreQuake
 installer, for 10.11.
+
+10.11 is done (#712), and so is Phase 10. The engine is ready to fork and build a
+game in, not to be a package that games depend on. "Measured again (10.11)", at
+the end of Phase 10, has the numbers and what is left.
 
 ## Target, 2026-12
 
