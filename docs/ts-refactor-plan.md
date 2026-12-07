@@ -78,6 +78,12 @@ Deferred or excluded options:
 8. **Strict checks and explicit public return types**: follow Golden Rule #2
    (`x !== null`, `x !== undefined`, explicit numeric comparisons instead of
    falsy checks) and annotate return types on exported functions.
+9. **Cohesive internal state objects and helper classes over scattered `let`s**:
+   group module-private state into typed objects (`ext`, `runtime`) and small
+   instantiable helper classes (`ConsoleBuffer`, `TabCompleter`) so complex
+   sub-mechanisms can be unit-tested in isolation without global state. Keep
+   reference-named module exports (`Con_*`, `Cmd_*`, `Cvar_*`) and zero-import
+   `*_state.ts` cycle-breakers; avoid `static`-only singleton wrapper classes.
 
 ## Phased area-by-area roadmap
 

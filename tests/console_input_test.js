@@ -847,3 +847,55 @@ Deno.test("Con_SafePrintf suppresses updateScreen and restores its guard on thro
     con.Con_SetExternals({ cls: { state: 0, signon: 0 } });
   }
 });
+
+Deno.test("ConsoleBuffer works as an isolated instance without touching con_state", () => {
+  const buf = new con.ConsoleBuffer();
+  const state = {
+    con_linewidth: -1,
+    con_forcedup: false,
+    con_totallines: 0,
+    con_backscroll: 5,
+    con_vislines: 0,
+    con_initialized: true,
+    con_notifylines: 0,
+  };
+  let now = 1.5;
+  const sounds = [];
+
+  buf.resize(state, 320); // 38 cols
+  assertEqual(state.con_linewidth, 38, "width");
+  assertEqual(state.con_backscroll, 0, "resize resets backscroll");
+
+  buf.print(state, "\x01hi\n", () => now, (s) => sounds.push(s));
+  assertEqual(sounds.length, 1, "talk sound played");
+  assertEqual(sounds[0], "misc/talk.wav", "talk wav");
+
+  now = 2.5;
+  buf.print(state, "first\rover\n", () => now, null);
+  assertEqual(
+    buf.dumpText(state),
+    "hi\nover\n",
+    "dumpText strips color mask and CR replaces the line",
+  );
+
+  buf.clear();
+  assertEqual(buf.dumpText(state), "", "clear resets buffer");
+});
+
+Deno.test("TabCompleter works as an isolated instance for sorting, dedupe and bash prefix", () => {
+  const completer = new con.TabCompleter();
+  completer.add("map_zeta", "map", "command");
+  completer.add("map_alpha", "MAP", "command");
+  completer.add("map_alpha", "map", "command"); // duplicate ignored
+  completer.add("other", "map", "command"); // non-match ignored
+
+  assertEqual(completer.tablist.length, 2, "two unique matches");
+  assertEqual(completer.tablist[0].name, "map_alpha", "sorted first");
+  assertEqual(completer.tablist[1].name, "map_zeta", "sorted second");
+  assertEqual(completer.bash_singlematch, false, "multiple matches");
+  assertEqual(completer.bash_partial, "map_", "longest common prefix");
+
+  completer.clearList();
+  assertEqual(completer.tablist.length, 0, "cleared");
+  assertEqual(completer.bash_singlematch, true, "singlematch reset");
+});
