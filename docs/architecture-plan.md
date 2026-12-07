@@ -75,8 +75,8 @@ its reason: `id1`, and the pictures and sounds every Quake-format game supplies.
 
 10.3 is done (#692): the games are in two tables, `src/app/games.ts` (server
 halves) and `src/app/client_games.ts` (client halves), each with Quake's as its
-only row until 10.7. `engine_start.ts` and `server/game_server.ts` take the default game
-from them, `headless_init` takes both halves as its first argument, and
+only row until 10.7. `engine_start.ts`, `server/game_server.ts` and
+`headless_init` take the game from them (the default one until 10.8), and
 `engine_start.ts` reaches the menus only through `GameClient` (`menuState`,
 `loadPics`). It still imports the agent, until 10.9b.
 `tests/stub_client_game_test.js` boots a headless client with a stub game and
@@ -119,13 +119,22 @@ back to, the pictures, the key rows, the levels and the teamplay names.
 main menu (Continue, New Game, Load, Save, Rooms, Options, Quit), credits, key
 bindings and a HUD of health and messages, drawn with the base's own art. It has
 Quake's QuakeC profile and protocol id, and a `csprogs.dat` HUD replaces its
-HUD. It is a row in both game tables, but nothing chooses it until 10.8: Quake's
-is still the default. What the main menus share is in
-`games/shared/menu_main.ts`. With it as the default, six tests fail because they
-check Quake's module: its client object and `r_nolerp_list` default
-(`headless_client_test.js`), `give s` (`agent_attack_test.js`) and
-`scr_sbaralpha`, which `url_config.ts` accepts but only Quake registers
-(`trust_flags_test.js`, `url_config_test.js`). 10.8 has to settle them.
+HUD. It is a row in both game tables. What the main menus share is in
+`games/shared/menu_main.ts`.
+
+10.8 is done (#704): the first line of `icaro-module.txt`, in a pak, names the
+game module. `chooseGame` (`src/app/games.ts`) reads it once the paks are mounted,
+in the browser, the desktop app, headless and on the dedicated server. Content
+without the file gets `quake`, and so does an unknown name, with a warning.
+Icaro's base names `icaro`, so a first visit shows Icaro's menus and HUD. The file
+in the base's own `pak0.pak` lifts the registered check for that base and the game
+directories on it (`COM_BaseIsOwnData`). The old marker, `icaro-base.txt`, stays in
+the pak and still lifts it, because the service worker can pair a stored pak with
+a newer or older client. A saved config's lines for cvars the chosen module
+doesn't have are dropped without a message. Of the six tests that expected Quake's
+module, those in `headless_client_test.js`, `trust_flags_test.js` and
+`url_config_test.js` now ask for it, and `agent_attack_test.js` gets it from
+LibreQuake.
 
 ## Target, 2026-12
 
