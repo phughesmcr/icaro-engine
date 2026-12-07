@@ -15,6 +15,7 @@ export const quakeProducts: PlatformProducts = Object.freeze({
     rerelease: "static/rerelease",
     librequake: "static/librequake",
   }),
+  // Every 2021 rerelease pak has a bots/ directory and no original pak does.
   // Order matters: mapdb.json comes first (ignoring bots/); rogue comes before
   // ctf because the rogue pak has ctf1.bsp too.
   pakRules: Object.freeze([
