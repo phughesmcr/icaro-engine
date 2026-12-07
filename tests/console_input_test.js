@@ -20,7 +20,6 @@ keys.Key_Init();
 con.Con_Init();
 keys.Key_SetExternals({
   scr_conscale: scr.scr_conscale,
-  Draw_GetVirtualWidth: draw.Draw_GetVirtualWidth,
   Draw_GetVirtualHeight: draw.Draw_GetVirtualHeight,
   Draw_SetCanvasScale: draw.Draw_SetCanvasScale,
 });
@@ -1166,4 +1165,328 @@ Deno.test("Con_Init accepts optional externals", () => {
     con.Con_SetExternals({ Draw_GetVirtualWidth: draw.Draw_GetVirtualWidth });
     con.Con_CheckResize();
   }
+});
+
+Deno.test("KeySystem: two isolated instances operate with zero cross-talk with defaultKeySystem", () => {
+  const globalDest = key_state.key_dest;
+  const globalEditLine = key_state.edit_line;
+  const globalLineBefore = keys.Key_LineString(
+    keys.key_lines[key_state.edit_line],
+    1,
+  );
+  const globalBindingBefore = keys.keybindings[119]; // 'w'
+
+  const cbufA = [];
+  const cbufB = [];
+  const printedA = [];
+  const menuKeysA = [];
+  let menuTogglesB = 0;
+
+  const sysA = new keys.KeySystem({
+    cbufAddText: (t) => cbufA.push(t),
+    printf: (fmt) => printedA.push(fmt),
+    menuHooks: {
+      keydown: (k) => menuKeysA.push(k),
+      keyRepeats: () => false,
+      toggleMenu: () => {},
+      updateScreen: () => {},
+    },
+  });
+  const sysB = new keys.KeySystem({
+    cbufAddText: (t) => cbufB.push(t),
+    menuHooks: {
+      keydown: () => {},
+      keyRepeats: () => false,
+      toggleMenu: () => menuTogglesB++,
+      updateScreen: () => {},
+    },
+  });
+
+  sysA.init();
+  sysB.init();
+
+  sysA.state.key_dest = keys.key_console;
+  sysB.state.key_dest = keys.key_game;
+
+  // Bind 'w' differently in A vs B
+  sysA.bindings.setBinding(119, "+forward");
+  sysB.bindings.setBinding(119, "+back");
+
+  // Type into A's console
+  for (const ch of "echo A") {
+    sysA.keyEvent(ch.charCodeAt(0), true);
+    sysA.keyEvent(ch.charCodeAt(0), false);
+  }
+  sysA.keyEvent(K_ENTER, true);
+  sysA.keyEvent(K_ENTER, false);
+
+  // Press 'w' in B's game mode and Escape to toggle B's menu
+  sysB.keyEvent(119, true);
+  sysB.keyEvent(119, false);
+  sysB.keyEvent(keys.K_ESCAPE, true);
+  sysB.keyEvent(keys.K_ESCAPE, false);
+
+  assertEqual(cbufA.join(""), "echo A\n", "sysA submitted console command");
+  assertEqual(printedA.join(""), "]echo A\n", "sysA printed echoed line");
+  assertEqual(
+    cbufB.join(""),
+    "+back 119\n-back 119\n",
+    "sysB ran its own +back binding",
+  );
+  assertEqual(menuTogglesB, 1, "sysB toggled its own menu");
+  assertEqual(menuKeysA.length, 0, "sysA menu hooks unaffected by sysB");
+
+  // Verify global state and defaultKeySystem remain untouched
+  assertEqual(key_state.key_dest, globalDest, "global key_dest untouched");
+  assertEqual(
+    key_state.edit_line,
+    globalEditLine,
+    "global edit_line untouched",
+  );
+  assertEqual(
+    keys.Key_LineString(keys.key_lines[key_state.edit_line], 1),
+    globalLineBefore,
+    "global key_lines untouched",
+  );
+  assertEqual(
+    keys.keybindings[119],
+    globalBindingBefore,
+    "global keybindings untouched",
+  );
+});
+
+Deno.test("KeySystem: line editing, cursor movement, history wraparound, and chat prompt (K_BACKSPACE=127)", () => {
+  const cbuf = [];
+  const sys = new keys.KeySystem({
+    cbufAddText: (t) => cbuf.push(t),
+  });
+  sys.init();
+  sys.state.key_dest = keys.key_console;
+
+  const pressKey = (k) => {
+    sys.keyEvent(k, true);
+    sys.keyEvent(k, false);
+  };
+  const typeText = (s) => {
+    for (let i = 0; i < s.length; i++) pressKey(s.charCodeAt(i));
+  };
+  const currentLine = () =>
+    keys.Key_LineString(sys.tables.key_lines[sys.state.edit_line], 1);
+
+  // Edit line and cursor movement on Uint8Array key_lines
+  assertEqual(
+    sys.tables.key_lines[0] instanceof Uint8Array,
+    true,
+    "key_lines rows are Uint8Array",
+  );
+  typeText("helo");
+  pressKey(K_LEFTARROW);
+  typeText("l");
+  assertEqual(currentLine(), "hello", "mid-line insert");
+  pressKey(K_HOME);
+  pressKey(K_DEL);
+  assertEqual(currentLine(), "ello", "home + del");
+  pressKey(K_END);
+  pressKey(K_BACKSPACE);
+  assertEqual(currentLine(), "ell", "end + backspace");
+  pressKey(K_ENTER);
+
+  // Wrap past CMDLINES (32) history slots
+  for (let i = 0; i < keys.CMDLINES + 5; i++) {
+    typeText(`cmd_${i}`);
+    pressKey(K_ENTER);
+  }
+  pressKey(K_UPARROW);
+  assertEqual(
+    currentLine(),
+    `cmd_${keys.CMDLINES + 4}`,
+    "newest command recalled after ring wraparound",
+  );
+  // Walk all the way back to oldest surviving slot (CMDLINES - 1 entries kept)
+  for (let i = 0; i < keys.CMDLINES; i++) {
+    pressKey(K_UPARROW);
+  }
+  assertEqual(
+    currentLine(),
+    "cmd_6",
+    "oldest surviving command matches 31-entry ring capacity",
+  );
+
+  // Chat message prompt: printable ASCII, K_BACKSPACE (127), 31-char cap, Enter & Escape
+  cbuf.length = 0;
+  sys.state.key_dest = keys.key_message;
+  sys.state.team_message = true;
+  typeText("hi!");
+  pressKey(K_BACKSPACE); // 127 must pass the <= 127 check
+  assertEqual(
+    sys.state.chat_buffer,
+    "hi",
+    "K_BACKSPACE (127) edits chat_buffer",
+  );
+  pressKey(K_ENTER);
+  assertEqual(cbuf.join(""), 'say_team "hi"\n', "team chat submitted");
+  assertEqual(
+    sys.state.key_dest,
+    keys.key_game,
+    "key_dest returned to key_game",
+  );
+  assertEqual(sys.state.chat_buffer, "", "chat_buffer cleared after Enter");
+
+  sys.state.key_dest = keys.key_message;
+  sys.state.team_message = false;
+  typeText("a".repeat(40));
+  assertEqual(
+    sys.state.chat_buffer.length,
+    31,
+    "chat_buffer capped at 31 chars",
+  );
+  pressKey(keys.K_ESCAPE);
+  assertEqual(sys.state.key_dest, keys.key_game, "Escape exits chat mode");
+  assertEqual(sys.state.chat_buffer, "", "Escape clears chat_buffer");
+});
+
+Deno.test("KeyBindings: setBinding, unbind, unbindAll, writeBindings, and findKeysForCommand", () => {
+  const printed = [];
+  const bindings = new keys.KeyBindings({
+    printf: (fmt, ...args) => printed.push({ fmt, args }),
+  });
+
+  bindings.setBinding(-1, "ignored");
+  bindings.setBinding(119, "+forward");
+  bindings.setBinding(keys.K_UPARROW, "+forward");
+  bindings.setBinding(59, "toggleconsole");
+
+  assertEqual(
+    bindings.findKeysForCommand("+forward").join(","),
+    `119,${keys.K_UPARROW}`,
+    "findKeysForCommand finds all bound keys in order",
+  );
+  assertEqual(
+    bindings.writeBindings(),
+    'bind ";" "toggleconsole"\nbind "w" "+forward"\nbind "UPARROW" "+forward"\n',
+    "writeBindings formats printable ASCII (including ';') and K_* names",
+  );
+
+  assertEqual(bindings.unbind("NOT_A_KEY"), false, "unknown key rejected");
+  assertEqual(bindings.unbind("semicolon"), true, "SEMICOLON unbound by name");
+  assertEqual(bindings.getBinding(59), "", "key 59 cleared to empty string");
+
+  bindings.unbindAll();
+  assertEqual(bindings.writeBindings(), "", "unbindAll clears active bindings");
+  assertEqual(bindings.getBinding(65), null, "never-bound slot stays null");
+});
+
+Deno.test("Key_StringToKeynum and Key_KeynumToString preserve printable ASCII precedence and SEMICOLON", () => {
+  assertEqual(keys.Key_StringToKeynum("SEMICOLON"), 59, "SEMICOLON -> 59");
+  assertEqual(
+    keys.Key_StringToKeynum("semicolon"),
+    59,
+    "case-insensitive lookup",
+  );
+  assertEqual(keys.Key_StringToKeynum(";"), 59, "single ';' -> 59");
+  assertEqual(
+    keys.Key_KeynumToString(59),
+    ";",
+    "59 formats as ';' before SEMICOLON map entry",
+  );
+  assertEqual(keys.Key_StringToKeynum("SPACE"), keys.K_SPACE, "SPACE -> 32");
+  assertEqual(keys.Key_KeynumToString(keys.K_SPACE), "SPACE", "32 -> SPACE");
+  assertEqual(keys.Key_StringToKeynum("a"), 97, "single char 'a'");
+  assertEqual(keys.Key_KeynumToString(97), "a", "97 -> 'a'");
+  assertEqual(keys.Key_KeynumToString(126), "~", "126 -> '~'");
+  assertEqual(
+    keys.Key_KeynumToString(keys.K_BACKSPACE),
+    "BACKSPACE",
+    "127 -> BACKSPACE",
+  );
+  assertEqual(keys.Key_KeynumToString(-1), "<KEY NOT FOUND>", "-1 sentinel");
+  assertEqual(
+    keys.Key_KeynumToString(999),
+    "<UNKNOWN KEYNUM>",
+    "unknown keynum sentinel",
+  );
+  assertEqual(keys.Key_StringToKeynum(""), -1, "empty string -> -1");
+  assertEqual(keys.Key_StringToKeynum("NOPE"), -1, "unknown name -> -1");
+});
+
+Deno.test("KeySystem: paste sanitization and structural KeyClipboardHost", async () => {
+  let pasteListener = null;
+  const fallbackQueue = [];
+  let clipboardReads = 0;
+
+  const fakeDoc = {
+    addEventListener(type, listener) {
+      if (type === "paste") pasteListener = listener;
+    },
+  };
+  const fakeClipboard = {
+    readText() {
+      clipboardReads++;
+      return Promise.resolve("map\te1m1é\nquit");
+    },
+  };
+
+  const sys = new keys.KeySystem({
+    clipboardHost: {
+      getDocument: () => fakeDoc,
+      getClipboard: () => fakeClipboard,
+      scheduleFallback: (fn) => fallbackQueue.push(fn),
+    },
+  });
+  sys.init();
+  sys.state.key_dest = keys.key_console;
+
+  const lineText = () =>
+    keys.Key_LineString(sys.tables.key_lines[sys.state.edit_line], 1);
+
+  assertEqual(typeof pasteListener, "function", "paste listener registered");
+
+  // Ctrl+V without paste event triggers fallback clipboard read
+  sys.keyEvent(K_CTRL, true);
+  sys.keyEvent(118, true);
+  sys.keyEvent(118, false);
+  sys.keyEvent(K_CTRL, false);
+
+  assertEqual(fallbackQueue.length, 1, "fallback scheduled");
+  fallbackQueue.shift()();
+  await Promise.resolve();
+  await Promise.resolve();
+  assertEqual(clipboardReads, 1, "clipboard readText invoked");
+  assertEqual(
+    lineText(),
+    "map e1m1",
+    "tab -> space, non-ASCII dropped, truncated at newline",
+  );
+
+  // Paste event suppresses fallback readText
+  sys.keyEvent(K_CTRL, true);
+  sys.keyEvent(118, true);
+  sys.keyEvent(118, false);
+  sys.keyEvent(K_CTRL, false);
+
+  let prevented = false;
+  pasteListener({
+    target: { tagName: "CANVAS" },
+    clipboardData: { getData: () => " +mlook\r\nignored" },
+    preventDefault: () => {
+      prevented = true;
+    },
+  });
+  assertEqual(prevented, true, "paste event prevented default");
+  fallbackQueue.shift()();
+  await Promise.resolve();
+  assertEqual(clipboardReads, 1, "fallback skipped after paste event");
+  assertEqual(lineText(), "map e1m1 +mlook", "pasted from event");
+
+  // Editable input target is ignored
+  let inputPrevented = false;
+  pasteListener({
+    target: { tagName: "INPUT" },
+    clipboardData: { getData: () => "NOPE" },
+    preventDefault: () => {
+      inputPrevented = true;
+    },
+  });
+  assertEqual(inputPrevented, false, "INPUT target left alone");
+  assertEqual(lineText(), "map e1m1 +mlook", "line unchanged for INPUT paste");
 });

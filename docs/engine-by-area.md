@@ -107,7 +107,7 @@ Origin headers. December 2026.
 | Folder | Quake pieces |
 | --- | --- |
 | `src/core/client/` | cl_*, view, chase, gl_screen, QW pmove and cl_pred. |
-| `src/core/keys.ts` | Key_Event, bindings, and Key_StringToKeynum. |
+| `src/core/keys.ts`, `src/core/keys/`, `src/core/key_state.ts`, `src/core/key_tables.ts` | `KeySystem`, `KeyBindings`, `KeyEditor`, Key_Event, bindings, and Key_StringToKeynum. |
 | `src/games/quake/` | Status bar, HUD, menu skins. |
 | `src/games/shared/` | Menus and temp entities (cl_tent.c). |
 
@@ -132,7 +132,7 @@ andrei-drexler/ironwail, compared with src/ Origin headers. December 2026.
 | Ported | gl_screen.c | SCR_UpdateScreen, centerprint, loading plaque, and refdef size. | `src/core/client/gl_screen.ts` | GLQuake |  |
 | Split | gl_screen.c (HUD) | Quake HUD layout, split out of gl_screen.c. | `src/games/quake/gl_screen_hud.ts` | GLQuake |  |
 | Ported | sbar.c | Sbar_Draw, face, ammo, inventory, and intermission. | `src/games/quake/sbar.ts` | WinQuake |  |
-| Ported | keys.c | Key_Event, bindings, and Key_StringToKeynum. | `src/core/keys.ts` | WinQuake | Also: The console reads these bindings. The file is client input. |
+| Split | keys.c | Key_Event, bindings, line editor, history, and Key_StringToKeynum (`KeySystem`, `KeyBindings`, `KeyEditor` + thin facade). | `src/core/keys.ts`, `src/core/key_state.ts`, `src/core/key_tables.ts`, `src/core/keys/` (`key_bindings.ts`, `key_editor.ts`, `key_system.ts`) | WinQuake; QuakeSpasm; Ironwail | Also: The console reads these bindings. The file is client input. |
 | Split | menu.c | M_Draw and the option menus. Shared pages and Quake skins are separate modules. | `src/games/shared/menu_*.ts, src/games/quake/menu.ts` | WinQuake |  |
 | Ported | QW pmove.c | PlayerMove. This is the client prediction move, not the server think. | `src/core/client/pmove.ts` | QuakeWorld |  |
 | Ported | QW cl_pred.c | CL_PredictMove and CL_SetSolidPlayers. | `src/core/client/cl_pred.ts` | QuakeWorld |  |

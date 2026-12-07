@@ -85,7 +85,8 @@ andrei-drexler/ironwail, compared with src/ Origin headers. December 2026.
 | `src/core/console/` | console, cmd, cvar (`ConsoleSystem`, `CommandSystem`, `CvarRegistry`, `ConsoleHost`, `cbuf`, `cmd_args`, `con_buffer`, `con_tab`, `con_draw`, `sprintf`). |
 | `src/core/common/` | `SizeBuf` (`sizebuf.ts`), `MsgReader`/`MsgWriter` (`msg_io.ts`), `CommandArgs` (`com_args_host.ts`), `ComParser`/`COM_Parse` (`parse.ts`), `LocalizationStore` (`loc_store.ts`), `link.ts`, `path.ts`, `wordwrap.ts`, `con_print.ts`. |
 | `src/core/pak/` | `PakFileSystem` (`pak_fs.ts`), binary `.pak` format/validation/CRC/Latin-1 (`pak_format.ts`), lazy disk/HTTP-Range/Blob readers (`pak_readers.ts`). |
-| `src/core/` | host, host_cmd, pak/common/sz/msg/com_args/loc facades, mathlib, crc, zone, net, keys. |
+| `src/core/keys/` | `KeySystem` (`key_system.ts`), keybinding table (`key_bindings.ts`), console/chat editor & history (`key_editor.ts`). |
+| `src/core/` | host, host_cmd, pak/common/sz/msg/com_args/loc/keys facades, key_state, key_tables, mathlib, crc, zone, net. |
 | `src/core/model/` | BSP, alias, sprite (Mod_ForName). WinQuake model.c and gl_model.c are merged here. GPU upload is src/render/gl_model_upload.ts. |
 | `src/render/` | GLQuake on Three.js (WebGPU, WebGL2 fallback). gl_world_*.ts draws the world. Lightmaps are built in GL_BuildLightmaps on R_NewMap. Only src/app/ imports this folder. |
 | `src/games/quake/` | Status bar, HUD, menu skins, item bits, default cfg. |
@@ -382,7 +383,7 @@ QuakeSpasm.
 | Split | gl_screen.c (HUD) | Quake HUD layout, split out of gl_screen.c. | src/games/quake/gl_screen_hud.ts | GLQuake |
 | Ported | sbar.c | Sbar_Draw, face, ammo, inventory, and intermission. | src/games/quake/sbar.ts | WinQuake |
 | Split | console.c | Con_Printf, Con_Draw, notify, tab completion, buffer, and sprintf. Draw primitives sit under src/core/client/. | src/core/console/console.ts, console_host.ts, console_system.ts, con_buffer.ts, con_tab.ts, con_draw.ts, con_state.ts, sprintf.ts | WinQuake; QuakeSpasm; Ironwail |
-| Ported | keys.c | Key_Event, bindings, and Key_StringToKeynum. | src/core/keys.ts | WinQuake |
+| Split | keys.c | Key_Event, bindings, line editor, history, and Key_StringToKeynum (`KeySystem`, `KeyBindings`, `KeyEditor` + thin facade). | src/core/keys.ts, src/core/key_state.ts, src/core/key_tables.ts, src/core/keys/ (key_bindings.ts, key_editor.ts, key_system.ts) | WinQuake; QuakeSpasm; Ironwail |
 | Split | menu.c | M_Draw and the option menus. Shared pages and Quake skins are separate modules. | src/games/shared/menu_*.ts, src/games/quake/menu.ts | WinQuake |
 | Ported | QW pmove.c | PlayerMove. This is the client prediction move, not the server think. | src/core/client/pmove.ts | QuakeWorld |
 | Ported | QW cl_pred.c | CL_PredictMove and CL_SetSolidPlayers. | src/core/client/cl_pred.ts | QuakeWorld |

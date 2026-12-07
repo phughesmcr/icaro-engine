@@ -649,7 +649,6 @@ function SCR_SizeDown_f() {
 export function SCR_Init() {
   Key_SetExternals({
     scr_conscale,
-    Draw_GetVirtualWidth,
     Draw_GetVirtualHeight,
     Draw_SetCanvasScale,
   });
