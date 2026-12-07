@@ -1,36 +1,61 @@
-// Origin: WinQuake/mathlib.c
-// math primitives
+/**
+ * Vector, matrix, plane, and integer math primitives (`DotProduct`,
+ * `AngleVectors`, `BoxOnPlaneSide`, `RotatePointAroundVector`, etc.).
+ *
+ * Origin: WinQuake/mathlib.c
+ *
+ * @module
+ */
 
 import { PITCH, ROLL, YAW } from "./engine_defs.ts";
 import { Sys_Error } from "../platform/sys.ts";
 
+/** Read-only 3-component vector view. */
 export type Vec3Read = ArrayLike<number>;
+
+/** Writable 3-component vector target. */
 export type Vec3Write = Float32Array | Float64Array | number[];
+
+/** Read-only 3x3 (or 3x4) row-major matrix view. */
 export type Mat3Read = ArrayLike<ArrayLike<number>>;
+
+/** Writable 3x3 (or 3x4) row-major matrix target. */
 export type Mat3Write = ArrayLike<Float32Array | Float64Array | number[]>;
 
+/** Plane representation accepted by `BoxOnPlaneSide` (`mplane_t`-compatible). */
 export interface PlaneLike {
+  /** Unit plane normal vector. */
   normal: Vec3Read;
+  /** Signed distance from the origin along `normal`. */
   dist: number;
+  /** Axial plane type (`0..2` for X/Y/Z-aligned fast paths, `>= 3` general). */
   type: number;
+  /** Bitmask of negative normal components (`bit 0..2` for X/Y/Z). */
   signbits: number;
 }
 
+/** Floor-division quotient and non-negative remainder returned by `FloorDivMod`. */
 export interface FloorDivModResult {
+  /** 32-bit floored integer quotient. */
   quotient: number;
+  /** Non-negative floored integer remainder. */
   remainder: number;
 }
 
-export const M_PI = 3.14159265358979323846;
+/** Pi constant preserved verbatim from `WinQuake/mathlib.h`. */
+export const M_PI: number = 3.14159265358979323846;
 
-export const vec3_origin = new Float32Array([0, 0, 0]);
+/** Shared zero vector `[0, 0, 0]` (`WinQuake/mathlib.c`). */
+export const vec3_origin: Float32Array = new Float32Array([0, 0, 0]);
 
-const DEG2RAD = (a: number): number => (a * M_PI) / 180.0;
+const degToRad = (a: number): number => (a * M_PI) / 180.0;
 
+/** Returns the 3D dot product `x · y`. */
 export function DotProduct(x: Vec3Read, y: Vec3Read): number {
   return x[0] * y[0] + x[1] * y[1] + x[2] * y[2];
 }
 
+/** Computes `c = a - b`. */
 export function VectorSubtract(
   a: Vec3Read,
   b: Vec3Read,
@@ -41,18 +66,21 @@ export function VectorSubtract(
   c[2] = a[2] - b[2];
 }
 
+/** Computes `c = a + b`. */
 export function VectorAdd(a: Vec3Read, b: Vec3Read, c: Vec3Write): void {
   c[0] = a[0] + b[0];
   c[1] = a[1] + b[1];
   c[2] = a[2] + b[2];
 }
 
+/** Copies 3D vector `a` into `b`. */
 export function VectorCopy(a: Vec3Read, b: Vec3Write): void {
   b[0] = a[0];
   b[1] = a[1];
   b[2] = a[2];
 }
 
+/** Computes multiply-add `vecc = veca + scale * vecb`. */
 export function VectorMA(
   veca: Vec3Read,
   scale: number,
@@ -64,6 +92,7 @@ export function VectorMA(
   vecc[2] = veca[2] + scale * vecb[2];
 }
 
+/** Returns `1` if `v1` and `v2` have identical components, else `0`. */
 export function VectorCompare(v1: Vec3Read, v2: Vec3Read): number {
   for (let i = 0; i < 3; i++) {
     if (v1[i] !== v2[i]) return 0;
@@ -72,6 +101,7 @@ export function VectorCompare(v1: Vec3Read, v2: Vec3Read): number {
   return 1;
 }
 
+/** Returns the Euclidean length of 3D vector `v`. */
 export function Length(v: Vec3Read): number {
   let length = 0;
   for (let i = 0; i < 3; i++) {
@@ -82,11 +112,12 @@ export function Length(v: Vec3Read): number {
   return length;
 }
 
+/** Normalizes `v` in place when non-zero and returns its original length. */
 export function VectorNormalize(v: Vec3Write): number {
   let length = v[0] * v[0] + v[1] * v[1] + v[2] * v[2];
   length = Math.sqrt(length);
 
-  if (length) {
+  if (length !== 0) {
     const ilength = 1 / length;
     v[0] *= ilength;
     v[1] *= ilength;
@@ -96,22 +127,25 @@ export function VectorNormalize(v: Vec3Write): number {
   return length;
 }
 
+/** Negates all three components of `v` in place. */
 export function VectorInverse(v: Vec3Write): void {
   v[0] = -v[0];
   v[1] = -v[1];
   v[2] = -v[2];
 }
 
+/** Computes `out = src * scale`. */
 export function VectorScale(
-  _in: Vec3Read,
+  src: Vec3Read,
   scale: number,
   out: Vec3Write,
 ): void {
-  out[0] = _in[0] * scale;
-  out[1] = _in[1] * scale;
-  out[2] = _in[2] * scale;
+  out[0] = src[0] * scale;
+  out[1] = src[1] * scale;
+  out[2] = src[2] * scale;
 }
 
+/** Computes the 3D cross product `cross = v1 × v2`. */
 export function CrossProduct(
   v1: Vec3Read,
   v2: Vec3Read,
@@ -122,19 +156,25 @@ export function CrossProduct(
   cross[2] = v1[0] * v2[1] - v1[1] * v2[0];
 }
 
+/** Returns `floor(log2(val))` for positive integers, or `0` for `val <= 0`. */
 export function Q_log2(val: number): number {
+  if (val <= 0) return 0;
   let answer = 0;
-  while ((val >>= 1)) {
+  while ((val >>>= 1) !== 0) {
     answer++;
   }
   return answer;
 }
 
+/** Wraps degree angle `a` into `[0, 360)` using Quake's 16-bit angle bitmask. */
 export function anglemod(a: number): number {
   return (360.0 / 65536) * (((a * (65536 / 360.0)) | 0) & 65535);
 }
 
-/** Returns 1, 2, or 1 + 2 */
+/**
+ * Classifies axis-aligned box `[emins, emaxs]` against plane `p`, returning
+ * `1` (front), `2` (back), or `3` (`1 | 2`, straddling).
+ */
 export function BoxOnPlaneSide(
   emins: Vec3Read,
   emaxs: Vec3Read,
@@ -221,6 +261,7 @@ export function BoxOnPlaneSide(
   return sides;
 }
 
+/** Computes orthonormal `forward`, `right`, and `up` basis vectors from Euler `angles` (pitch, yaw, roll). */
 export function AngleVectors(
   angles: Vec3Read,
   forward: Vec3Write,
@@ -250,6 +291,7 @@ export function AngleVectors(
   up[2] = cr * cp;
 }
 
+/** Multiplies two 3x3 rotation matrices `out = in1 * in2`. */
 export function R_ConcatRotations(
   in1: Mat3Read,
   in2: Mat3Read,
@@ -275,6 +317,7 @@ export function R_ConcatRotations(
     in1[2][2] * in2[2][2];
 }
 
+/** Multiplies two 3x4 affine transforms `out = in1 * in2`. */
 export function R_ConcatTransforms(
   in1: Mat3Read,
   in2: Mat3Read,
@@ -310,33 +353,38 @@ export function R_ConcatTransforms(
 // RotatePointAroundVector, which R_SetFrustum calls every frame when fov_x
 // isn't 90 (Golden Rule #4). None of the three recurses, and each has its
 // own scratch, so nesting is safe.
-const _ppop_n = new Float32Array(3);
-const _pv_tempvec = new Float32Array(3);
-const _rpav_m = [new Float32Array(3), new Float32Array(3), new Float32Array(3)];
-const _rpav_im = [
+const projectPlaneNormalScratch = new Float32Array(3);
+const perpendicularTempVec = new Float32Array(3);
+const rotateBasisMatrix = [
   new Float32Array(3),
   new Float32Array(3),
   new Float32Array(3),
 ];
-const _rpav_zrot = [
+const rotateInvBasisMatrix = [
   new Float32Array(3),
   new Float32Array(3),
   new Float32Array(3),
 ];
-const _rpav_tmpmat = [
+const rotateZMatrix = [
   new Float32Array(3),
   new Float32Array(3),
   new Float32Array(3),
 ];
-const _rpav_rot = [
+const rotateTmpMatrix = [
   new Float32Array(3),
   new Float32Array(3),
   new Float32Array(3),
 ];
-const _rpav_vr = new Float32Array(3);
-const _rpav_vup = new Float32Array(3);
-const _rpav_vf = new Float32Array(3);
+const rotateResultMatrix = [
+  new Float32Array(3),
+  new Float32Array(3),
+  new Float32Array(3),
+];
+const rotateRightVec = new Float32Array(3);
+const rotateUpVec = new Float32Array(3);
+const rotateForwardVec = new Float32Array(3);
 
+/** Projects point `p` orthogonally onto the plane through the origin with `normal`, writing to `dst`. */
 export function ProjectPointOnPlane(
   dst: Vec3Write,
   p: Vec3Read,
@@ -344,7 +392,7 @@ export function ProjectPointOnPlane(
 ): void {
   const inv_denom = 1.0 / DotProduct(normal, normal);
   const d = DotProduct(normal, p) * inv_denom;
-  const n = _ppop_n;
+  const n = projectPlaneNormalScratch;
 
   n[0] = normal[0] * inv_denom;
   n[1] = normal[1] * inv_denom;
@@ -355,11 +403,11 @@ export function ProjectPointOnPlane(
   dst[2] = p[2] - d * n[2];
 }
 
-/** assumes "src" is normalized */
+/** Computes a unit vector `dst` perpendicular to normalized vector `src`. */
 export function PerpendicularVector(dst: Vec3Write, src: Vec3Read): void {
   let pos = 0;
   let minelem = 1.0;
-  const tempvec = _pv_tempvec;
+  const tempvec = perpendicularTempVec;
 
   // find the smallest magnitude axially aligned vector
   for (let i = 0; i < 3; i++) {
@@ -379,20 +427,21 @@ export function PerpendicularVector(dst: Vec3Write, src: Vec3Read): void {
   VectorNormalize(dst);
 }
 
+/** Rotates `point` around unit axis `dir` by `degrees` and writes the result to `dst`. */
 export function RotatePointAroundVector(
   dst: Vec3Write,
   dir: Vec3Read,
   point: Vec3Read,
   degrees: number,
 ): void {
-  const m = _rpav_m;
-  const im = _rpav_im;
-  const zrot = _rpav_zrot;
-  const tmpmat = _rpav_tmpmat;
-  const rot = _rpav_rot;
-  const vr = _rpav_vr;
-  const vup = _rpav_vup;
-  const vf = _rpav_vf;
+  const m = rotateBasisMatrix;
+  const im = rotateInvBasisMatrix;
+  const zrot = rotateZMatrix;
+  const tmpmat = rotateTmpMatrix;
+  const rot = rotateResultMatrix;
+  const vr = rotateRightVec;
+  const vup = rotateUpVec;
+  const vf = rotateForwardVec;
 
   vf[0] = dir[0];
   vf[1] = dir[1];
@@ -431,10 +480,10 @@ export function RotatePointAroundVector(
   // the reused scratch keeps those zeros.
   zrot[0][0] = zrot[1][1] = zrot[2][2] = 1.0;
 
-  zrot[0][0] = Math.cos(DEG2RAD(degrees));
-  zrot[0][1] = Math.sin(DEG2RAD(degrees));
-  zrot[1][0] = -Math.sin(DEG2RAD(degrees));
-  zrot[1][1] = Math.cos(DEG2RAD(degrees));
+  zrot[0][0] = Math.cos(degToRad(degrees));
+  zrot[0][1] = Math.sin(degToRad(degrees));
+  zrot[1][0] = -Math.sin(degToRad(degrees));
+  zrot[1][1] = Math.cos(degToRad(degrees));
 
   R_ConcatRotations(m, zrot, tmpmat);
   R_ConcatRotations(tmpmat, im, rot);
@@ -446,7 +495,7 @@ export function RotatePointAroundVector(
 
 /**
  * Returns mathematically correct (floor-based) quotient and remainder for
- * numer and denom, both of which should contain no fractional part. The
+ * `numer` and `denom`, both of which should contain no fractional part. The
  * quotient must fit in 32 bits.
  */
 export function FloorDivMod(numer: number, denom: number): FloorDivModResult {
@@ -470,6 +519,7 @@ export function FloorDivMod(numer: number, denom: number): FloorDivModResult {
   return { quotient: q, remainder: r };
 }
 
+/** Returns the greatest common divisor of non-negative integers `i1` and `i2`. */
 export function GreatestCommonDivisor(i1: number, i2: number): number {
   if (i1 > i2) {
     if (i2 === 0) return i1;

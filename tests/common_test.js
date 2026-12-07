@@ -5,6 +5,12 @@ import { FZ_BoundReads } from "./support/fuzz.js";
 import { parse_state } from "../src/core/parse_state.ts";
 import { msg_state } from "../src/core/msg_state.ts";
 import { com_args_state } from "../src/core/com_args_state.ts";
+import {
+  CRC_Block,
+  CRC_Init,
+  CRC_ProcessByte,
+  CRC_Value,
+} from "../src/core/crc.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
@@ -979,5 +985,55 @@ Deno.test("CommandArgs instances parse independent argv arrays without touching 
     com_args_state.content,
     savedContent,
     "global content untouched",
+  );
+});
+
+Deno.test("CRC_Block matches CRC_Init + CRC_ProcessByte + CRC_Value across full and sliced ranges", () => {
+  function byteByByte(data, start, end) {
+    let crc = CRC_Init();
+    for (let i = start; i < end; i++) {
+      crc = CRC_ProcessByte(crc, data[i]);
+    }
+    return CRC_Value(crc);
+  }
+
+  const empty = new Uint8Array(0);
+  assertEqual(
+    CRC_Block(empty),
+    byteByByte(empty, 0, 0),
+    "empty buffer matches CRC_Value(CRC_Init())",
+  );
+
+  const single = new Uint8Array([0x5a]);
+  assertEqual(
+    CRC_Block(single),
+    byteByByte(single, 0, 1),
+    "single byte",
+  );
+
+  const payload = new Uint8Array(256);
+  for (let i = 0; i < payload.length; i++) payload[i] = (i * 37 + 13) & 0xff;
+  assertEqual(
+    CRC_Block(payload),
+    byteByByte(payload, 0, payload.length),
+    "full 256-byte buffer",
+  );
+
+  assertEqual(
+    CRC_Block(payload, 17, 113),
+    byteByByte(payload, 17, 113),
+    "subrange [17, 113)",
+  );
+
+  assertEqual(
+    CRC_Block(payload, 50, 50),
+    byteByByte(payload, 50, 50),
+    "empty subrange [50, 50)",
+  );
+
+  assertEqual(
+    CRC_Block(payload, -5, 999),
+    byteByByte(payload, 0, payload.length),
+    "out-of-bounds start/end clamped to buffer bounds",
   );
 });

@@ -1,8 +1,11 @@
-// Origin: WinQuake/crc.c
-// CRC checksums (CCITT standard CRC used by XMODEM)
-
-// this is a 16 bit, non-reflected CRC using the polynomial 0x1021
-// and the initial and final xor values shown below
+/**
+ * 16-bit non-reflected CCITT CRC checksums (polynomial `0x1021`, init `0xffff`,
+ * final XOR `0x0000`) used for `progs.dat` and pak integrity checks.
+ *
+ * Origin: WinQuake/crc.c
+ *
+ * @module
+ */
 
 const CRC_INIT_VALUE = 0xffff;
 const CRC_XOR_VALUE = 0x0000;
@@ -44,15 +47,36 @@ const crctable = new Uint16Array( [
 	0x6e17, 0x7e36, 0x4e55, 0x5e74, 0x2e93, 0x3eb2, 0x0ed1, 0x1ef0
 ] );
 
+/** Returns the initial 16-bit CCITT CRC accumulator value (`0xffff`). */
 export function CRC_Init(): number {
   return CRC_INIT_VALUE;
 }
 
+/** Updates running `crcvalue` with one byte `data` and returns the new 16-bit accumulator. */
 export function CRC_ProcessByte(crcvalue: number, data: number): number {
   return ((crcvalue << 8) ^ crctable[((crcvalue >>> 8) ^ data) & 0xff]) &
     0xffff;
 }
 
+/** Finalizes a running 16-bit CRC accumulator by applying `CRC_XOR_VALUE`. */
 export function CRC_Value(crcvalue: number): number {
   return crcvalue ^ CRC_XOR_VALUE;
+}
+
+/**
+ * Computes the finalized 16-bit CCITT CRC over `data[start .. end)` with zero
+ * allocations (`WinQuake/crc.c` `CRC_Block`).
+ */
+export function CRC_Block(
+  data: Uint8Array,
+  start = 0,
+  end: number = data.length,
+): number {
+  const from = start < 0 ? 0 : start;
+  const to = end > data.length ? data.length : end;
+  let crc = CRC_INIT_VALUE;
+  for (let i = from; i < to; i++) {
+    crc = ((crc << 8) ^ crctable[((crc >>> 8) ^ data[i]) & 0xff]) & 0xffff;
+  }
+  return crc ^ CRC_XOR_VALUE;
 }

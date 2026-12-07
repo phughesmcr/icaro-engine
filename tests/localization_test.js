@@ -471,3 +471,203 @@ Deno.test("LOC_Load adds the mod's loc_<language>_mod.txt to the base strings", 
     restore();
   }
 });
+
+Deno.test("LocalizationStore runs multiple isolated instances with zero global cross-talk", () => {
+  const enc = new TextEncoder();
+  const filesA = new Map([
+    [
+      "localization/loc_french.txt",
+      enc.encode('greeting = "Bonjour {0}"\nonly_a = "Alpha"\n'),
+    ],
+    [
+      "localization/loc_french_mod.txt",
+      enc.encode('greeting = "Salut {0}!"\n'),
+    ],
+    [
+      "localization/loc_german.txt",
+      enc.encode('greeting = "Hallo {0}"\n'),
+    ],
+  ]);
+  const filesB = new Map([
+    [
+      "localization/loc_english.txt",
+      enc.encode('greeting = "Hello {1}, {0}"\nonly_b = "Beta"\n'),
+    ],
+    [
+      "localization/loc_spanish.txt",
+      enc.encode('greeting = "Hola {0}"\nesc = "Bad \\q escape"\n'),
+    ],
+  ]);
+
+  const logsA = [];
+  const dlogsA = [];
+  const logsB = [];
+  const dlogsB = [];
+
+  const storeA = new common.LocalizationStore({
+    loadFile: (path) => filesA.get(path) ?? null,
+    preferredLanguages: () => ["ja-JP", "fr-CA"],
+    conPrintf: (fmt, ...args) => logsA.push(format(fmt, args)),
+    conDPrintf: (fmt, ...args) => dlogsA.push(format(fmt, args)),
+  });
+  const storeB = new common.LocalizationStore({
+    loadFile: (path) => filesB.get(path) ?? null,
+    preferredLanguages: () => ["", "it-IT"],
+    conPrintf: (fmt, ...args) => logsB.push(format(fmt, args)),
+    conDPrintf: (fmt, ...args) => dlogsB.push(format(fmt, args)),
+  });
+
+  // defaultLocalization stays untouched throughout
+  const defaultBeforeSize = common.defaultLocalization.size;
+  const globalLangBefore = Cvar_VariableString("language");
+
+  assertEqual(storeA.getSystemLanguage(), "french", "fr-CA resolves to french");
+  assertEqual(
+    storeB.getSystemLanguage(),
+    "italian",
+    "empty tag skipped; it-IT resolves to italian",
+  );
+
+  storeA.init();
+  // storeB prefers italian, which is absent in filesB -> falls back to english
+  storeB.init();
+
+  assertEqual(storeA.currentLanguage, "french", "storeA active language");
+  assertEqual(
+    storeA.getRawString("$greeting"),
+    "Salut {0}!",
+    "storeA mod override",
+  );
+  assertEqual(storeA.getRawString("$only_a"), "Alpha", "storeA entry");
+  assertEqual(
+    storeA.getRawString("$only_b"),
+    null,
+    "storeA isolated from storeB",
+  );
+
+  assertEqual(
+    storeB.getRawString("$greeting"),
+    "Hello {1}, {0}",
+    "storeB english fallback",
+  );
+  assertEqual(storeB.getRawString("$only_b"), "Beta", "storeB entry");
+  assertEqual(
+    storeB.getRawString("$only_a"),
+    null,
+    "storeB isolated from storeA",
+  );
+
+  // Mutating storeA's language cvar reloads only storeA on next lookup
+  storeA.languageCvar.string = "german";
+  assertEqual(
+    storeA.getString("$greeting"),
+    "Hallo {0}",
+    "storeA reloaded german",
+  );
+  assertEqual(
+    storeA.getRawString("$only_a"),
+    null,
+    "storeA dropped french entries",
+  );
+  assertEqual(
+    storeB.getString("$greeting"),
+    "Hello {1}, {0}",
+    "storeB unaffected",
+  );
+
+  // Switching storeB to spanish exercises unrecognized escape logging on storeB only
+  storeB.languageCvar.string = "spanish";
+  assertEqual(
+    storeB.getString("$esc"),
+    "Bad q escape",
+    "unrecognized escape preserved",
+  );
+  assertEqual(
+    logsB.some((s) => s.includes("unrecognized escape sequence \\q")),
+    true,
+    "storeB logged escape warning to its own conPrintf",
+  );
+  assertEqual(
+    logsA.some((s) => s.includes("unrecognized escape sequence")),
+    false,
+    "storeA logs clean",
+  );
+
+  // Language map edge cases
+  const langProbe = (prefs) =>
+    new common.LocalizationStore({ preferredLanguages: () => prefs })
+      .getSystemLanguage();
+  assertEqual(langProbe([]), "english", "empty list falls back to english");
+  assertEqual(
+    langProbe(["ja-JP", "ko-KR"]),
+    "english",
+    "unknown tags fall back",
+  );
+  assertEqual(langProbe(["DE-at"]), "german", "uppercase DE-at");
+  assertEqual(langProbe(["es-419"]), "spanish", "es-419");
+  assertEqual(langProbe(["en-GB"]), "english", "en-GB");
+
+  // Global state untouched
+  assertEqual(
+    common.defaultLocalization.size,
+    defaultBeforeSize,
+    "defaultLocalization size untouched",
+  );
+  assertEqual(
+    Cvar_VariableString("language"),
+    globalLangBefore,
+    "global language cvar untouched",
+  );
+});
+
+Deno.test("LocalizationStore placeholder and re-entrant format edge cases", () => {
+  const enc = new TextEncoder();
+  const store = new common.LocalizationStore({
+    loadFile: () => enc.encode('k = "v"\n'),
+    conPrintf: () => {},
+    conDPrintf: () => {},
+  });
+
+  // Before loading any strings, hasPlaceholders is false
+  assertEqual(
+    store.hasPlaceholders("{0}"),
+    false,
+    "unloaded store has no placeholders",
+  );
+  assertEqual(store.loadFile("any.txt"), true, "loaded file");
+
+  assertEqual(store.hasPlaceholders("{}"), true, "empty braces is arg 0");
+  assertEqual(store.hasPlaceholders("{12}"), true, "multi-digit arg");
+  assertEqual(store.hasPlaceholders("{x}"), false, "non-digit rejected");
+  assertEqual(
+    store.hasPlaceholders("{"),
+    false,
+    "trailing open brace rejected",
+  );
+  assertEqual(store.hasPlaceholders("{12"), false, "unclosed digits rejected");
+
+  // Multi-digit indices, empty braces, malformed braces, and re-entrant format()
+  const outer = store.format(
+    "A={} B={12} C={x} D={1 E={0}",
+    (idx, depth) => {
+      if (idx === 12 && depth === 0) {
+        return store.format("[inner:{1}:{0}]", (i) => `v${i}`, 1);
+      }
+      return `arg${idx}`;
+    },
+    0,
+  );
+  assertEqual(
+    outer,
+    "A=arg0 B=[inner:v1:v0] C={x} D={1 E=arg0",
+    "placeholder parsing and re-entrant format preserve outer cursor",
+  );
+
+  store.shutdown();
+  assertEqual(store.size, 0, "shutdown clears entries");
+  assertEqual(
+    store.hasPlaceholders("{0}"),
+    false,
+    "shutdown disables placeholders",
+  );
+});

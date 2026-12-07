@@ -135,6 +135,7 @@ export {
 } from "./com_args.ts";
 
 export {
+  defaultLocalization,
   LOC_Format,
   LOC_GetRawString,
   LOC_GetString,
@@ -146,6 +147,9 @@ export {
   LOC_LoadFile,
   LOC_LoadModFile,
   LOC_Shutdown,
+  LocalizationStore,
+  type LocalizationStoreOptions,
+  type LocFileLoader,
   UTF8_ToQuake,
 } from "./loc.ts";
 
