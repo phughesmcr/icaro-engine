@@ -1,6 +1,15 @@
-// Origin: WinQuake/gl_model.c
-// Parses a .spr into an msprite_t. Frame textures are made through
-// gl_model_upload.ts; this module does not import three.
+/**
+ * Quake `.spr` sprite model parser (`Mod_LoadSpriteModel`), decoding single
+ * sprite frames and animated frame groups into an `msprite_t` with header and
+ * buffer bounds validation.
+ *
+ * Frame textures are uploaded through `mod_shared.ts` (`gl_model_upload.ts`);
+ * this module does not import `three`.
+ *
+ * Origin: WinQuake/gl_model.c
+ *
+ * @module
+ */
 
 import {
   mod_sprite,
@@ -9,45 +18,98 @@ import {
   mspriteframe_t,
   mspriteframedesc_t,
   mspritegroup_t,
+  SPR_FACING_UPRIGHT,
+  SPR_GROUP,
+  SPR_ORIENTED,
   SPR_SINGLE,
+  SPR_VP_PARALLEL,
+  SPR_VP_PARALLEL_ORIENTED,
+  SPR_VP_PARALLEL_UPRIGHT,
+  type sprite_type_t,
   SPRITE_VERSION,
+  type spriteframetype_t,
 } from "./mod_types.ts";
 import { GL_LoadTexture } from "./mod_shared.ts";
 import { model_state } from "./model_state.ts";
 import { Sys_Error } from "../../platform/sys.ts";
 
-//                        SPRITE MODELS
+export type { sprite_type_t, spriteframetype_t };
 
-// Mod_LoadSpriteFrame
+const SIZEOF_DSPRITE = 36;
+const SIZEOF_DSPRITEFRAMETYPE = 4;
+const SIZEOF_DSPRITEFRAME = 16;
+const SIZEOF_DSPRITEGROUP = 4;
+const SIZEOF_DSPRITEINTERVAL = 4;
+
+interface SpriteLoadContext {
+  readonly mod: model_t;
+  readonly view: DataView;
+  readonly bytes: Uint8Array;
+  readonly byteLength: number;
+}
+
+function parseSpriteType(rawType: number, modName: string): sprite_type_t {
+  switch (rawType) {
+    case SPR_VP_PARALLEL_UPRIGHT:
+    case SPR_FACING_UPRIGHT:
+    case SPR_VP_PARALLEL:
+    case SPR_ORIENTED:
+    case SPR_VP_PARALLEL_ORIENTED:
+      return rawType;
+    default:
+      Sys_Error(
+        "Mod_LoadSpriteModel: " + modName + " has invalid sprite type " +
+          rawType,
+      );
+  }
+}
 
 function Mod_LoadSpriteFrame(
-  buf: ArrayBuffer,
+  ctx: SpriteLoadContext,
   offset: number,
   framenum: number,
 ): { frame: mspriteframe_t; nextOffset: number } {
-  const view = new DataView(buf, offset);
+  const { mod, view, bytes, byteLength } = ctx;
 
   // dspriteframe_t: int origin[2], int width, int height = 16 bytes
-  const width = view.getInt32(8, true);
-  const height = view.getInt32(12, true);
+  if (offset + SIZEOF_DSPRITEFRAME > byteLength) {
+    Sys_Error(
+      "Mod_LoadSpriteFrame: " + mod.name + " is truncated at offset " + offset,
+    );
+  }
+
+  const origin0 = view.getInt32(offset, true);
+  const origin1 = view.getInt32(offset + 4, true);
+  const width = view.getInt32(offset + 8, true);
+  const height = view.getInt32(offset + 12, true);
+
+  if (width < 0 || height < 0) {
+    Sys_Error(
+      "Mod_LoadSpriteFrame: " + mod.name + " has invalid dimensions (" +
+        width + "x" + height + ")",
+    );
+  }
+
   const size = width * height;
+  const pixelOffset = offset + SIZEOF_DSPRITEFRAME;
+  const nextOffset = pixelOffset + size;
+  if (nextOffset > byteLength) {
+    Sys_Error(
+      "Mod_LoadSpriteFrame: " + mod.name + " is truncated (need " +
+        nextOffset + " bytes, have " + byteLength + ")",
+    );
+  }
 
   const pspriteframe = new mspriteframe_t();
-
   pspriteframe.width = width;
   pspriteframe.height = height;
-
-  const origin0 = view.getInt32(0, true);
-  const origin1 = view.getInt32(4, true);
-
   pspriteframe.up = origin1;
   pspriteframe.down = origin1 - height;
   pspriteframe.left = origin0;
   pspriteframe.right = width + origin0;
 
-  const SIZEOF_DSPRITEFRAME = 16;
-  const name = model_state.loadmodel!.name + "_" + framenum;
-  const pixelData = new Uint8Array(buf, offset + SIZEOF_DSPRITEFRAME, size);
+  const name = mod.name + "_" + framenum;
+  const pixelData = bytes.subarray(pixelOffset, nextOffset);
   pspriteframe.gl_texturenum = GL_LoadTexture(
     name,
     width,
@@ -58,67 +120,82 @@ function Mod_LoadSpriteFrame(
     false,
   );
 
-  return {
-    frame: pspriteframe,
-    nextOffset: offset + SIZEOF_DSPRITEFRAME + size,
-  };
+  return { frame: pspriteframe, nextOffset };
 }
 
-// Mod_LoadSpriteGroup
-
 function Mod_LoadSpriteGroup(
-  buf: ArrayBuffer,
+  ctx: SpriteLoadContext,
   offset: number,
   framenum: number,
 ): { frame: mspritegroup_t; nextOffset: number } {
-  const view = new DataView(buf, offset);
+  const { mod, view, byteLength } = ctx;
 
   // dspritegroup_t: int numframes = 4 bytes
-  const numframes = view.getInt32(0, true);
+  if (offset + SIZEOF_DSPRITEGROUP > byteLength) {
+    Sys_Error(
+      "Mod_LoadSpriteGroup: " + mod.name + " is truncated at offset " + offset,
+    );
+  }
+
+  const numframes = view.getInt32(offset, true);
+  if (numframes < 1) {
+    Sys_Error("Mod_LoadSpriteGroup: Invalid # of frames: " + numframes);
+  }
+
+  const intervalsStart = offset + SIZEOF_DSPRITEGROUP;
+  const intervalsEnd = intervalsStart + numframes * SIZEOF_DSPRITEINTERVAL;
+  if (intervalsEnd > byteLength) {
+    Sys_Error(
+      "Mod_LoadSpriteGroup: " + mod.name + " is truncated in intervals",
+    );
+  }
 
   const pspritegroup = new mspritegroup_t();
   pspritegroup.numframes = numframes;
-
-  const SIZEOF_DSPRITEGROUP = 4;
-  const SIZEOF_DSPRITEINTERVAL = 4;
-
-  // Read intervals
   pspritegroup.intervals = new Float32Array(numframes);
-  let intervalOfs = offset + SIZEOF_DSPRITEGROUP;
 
+  let intervalOfs = intervalsStart;
   for (let i = 0; i < numframes; i++) {
-    const iv = new DataView(buf, intervalOfs);
-    pspritegroup.intervals[i] = iv.getFloat32(0, true);
-    if (pspritegroup.intervals[i] <= 0.0) {
+    const interval = view.getFloat32(intervalOfs, true);
+    pspritegroup.intervals[i] = interval;
+    if (interval <= 0.0 || Number.isNaN(interval)) {
       Sys_Error("Mod_LoadSpriteGroup: interval<=0");
     }
     intervalOfs += SIZEOF_DSPRITEINTERVAL;
   }
 
-  // Load frames
-  pspritegroup.frames = new Array(numframes);
-  let ptemp = intervalOfs;
+  pspritegroup.frames = new Array<mspriteframe_t>(numframes);
+  let ptemp = intervalsEnd;
 
   for (let i = 0; i < numframes; i++) {
-    const result = Mod_LoadSpriteFrame(buf, ptemp, framenum * 100 + i);
+    const result = Mod_LoadSpriteFrame(ctx, ptemp, framenum * 100 + i);
     pspritegroup.frames[i] = result.frame;
     ptemp = result.nextOffset;
   }
 
-  return {
-    frame: pspritegroup,
-    nextOffset: ptemp,
-  };
+  return { frame: pspritegroup, nextOffset: ptemp };
 }
 
-// Mod_LoadSpriteModel
-
+/**
+ * Parses a Quake `.spr` binary buffer into an `msprite_t`, attaches it to
+ * `mod.cache.data`, computes sprite bounds, and uploads frame textures when a
+ * renderer uploader is bound (`WinQuake/gl_model.c` `Mod_LoadSpriteModel`).
+ */
 export function Mod_LoadSpriteModel(mod: model_t, buffer: ArrayBuffer): void {
+  const byteLength = buffer.byteLength;
+  if (byteLength < SIZEOF_DSPRITE) {
+    Sys_Error(
+      "Mod_LoadSpriteModel: " + mod.name + " is truncated (" + byteLength +
+        " bytes)",
+    );
+  }
+
   const view = new DataView(buffer);
+  const bytes = new Uint8Array(buffer);
 
   // dsprite_t: int ident, int version, int type, float boundingradius,
-  //            int width, int height, int numframes, float beamlength, synctype_t synctype
-  //            = 36 bytes
+  //            int width, int height, int numframes, float beamlength,
+  //            synctype_t synctype = 36 bytes
   const version = view.getInt32(4, true);
   if (version !== SPRITE_VERSION) {
     Sys_Error(
@@ -127,12 +204,16 @@ export function Mod_LoadSpriteModel(mod: model_t, buffer: ArrayBuffer): void {
     );
   }
 
+  const spriteType = parseSpriteType(view.getInt32(8, true), mod.name);
   const numframes = view.getInt32(24, true);
+  if (numframes < 1) {
+    Sys_Error("Mod_LoadSpriteModel: Invalid # of frames: " + numframes);
+  }
 
   const psprite = new msprite_t();
   mod.cache.data = psprite;
 
-  psprite.type = view.getInt32(8, true);
+  psprite.type = spriteType;
   psprite.maxwidth = view.getInt32(16, true);
   psprite.maxheight = view.getInt32(20, true);
   psprite.beamlength = view.getFloat32(28, true);
@@ -145,46 +226,64 @@ export function Mod_LoadSpriteModel(mod: model_t, buffer: ArrayBuffer): void {
   mod.mins[2] = (-psprite.maxheight / 2) | 0;
   mod.maxs[2] = (psprite.maxheight / 2) | 0;
 
-  // load the frames
-  if (numframes < 1) {
-    Sys_Error("Mod_LoadSpriteModel: Invalid # of frames: " + numframes);
-  }
-
   mod.numframes = numframes;
+  psprite.frames = new Array<mspriteframedesc_t>(numframes);
 
-  psprite.frames = new Array(numframes);
+  const ctx: SpriteLoadContext = { mod, view, bytes, byteLength };
 
-  const SIZEOF_DSPRITE = 36;
-  const SIZEOF_DSPRITEFRAMETYPE = 4;
-  let pos = SIZEOF_DSPRITE;
+  // Keep model_state.loadmodel synchronized for gl_model_upload.ts GL_LoadTexture.
+  const prevLoadModel = model_state.loadmodel;
+  model_state.loadmodel = mod;
+  try {
+    let pos = SIZEOF_DSPRITE;
 
-  for (let i = 0; i < numframes; i++) {
-    const ftView = new DataView(buffer, pos);
-    const frametype = ftView.getInt32(0, true);
+    for (let i = 0; i < numframes; i++) {
+      if (pos + SIZEOF_DSPRITEFRAMETYPE > byteLength) {
+        Sys_Error(
+          "Mod_LoadSpriteModel: " + mod.name + " is truncated at frame " + i,
+        );
+      }
 
-    const fdesc = new mspriteframedesc_t();
-    fdesc.type = frametype;
+      const rawFrameType = view.getInt32(pos, true);
+      const frametype: spriteframetype_t = rawFrameType === SPR_SINGLE ?
+        SPR_SINGLE :
+        SPR_GROUP;
 
-    if (frametype === SPR_SINGLE) {
-      const result = Mod_LoadSpriteFrame(
-        buffer,
-        pos + SIZEOF_DSPRITEFRAMETYPE,
-        i,
-      );
-      fdesc.frameptr = result.frame;
-      pos = result.nextOffset;
-    } else {
-      const result = Mod_LoadSpriteGroup(
-        buffer,
-        pos + SIZEOF_DSPRITEFRAMETYPE,
-        i,
-      );
-      fdesc.frameptr = result.frame;
-      pos = result.nextOffset;
+      const fdesc = new mspriteframedesc_t();
+      fdesc.type = frametype;
+
+      switch (frametype) {
+        case SPR_SINGLE: {
+          const result = Mod_LoadSpriteFrame(
+            ctx,
+            pos + SIZEOF_DSPRITEFRAMETYPE,
+            i,
+          );
+          fdesc.frameptr = result.frame;
+          pos = result.nextOffset;
+          break;
+        }
+        case SPR_GROUP: {
+          const result = Mod_LoadSpriteGroup(
+            ctx,
+            pos + SIZEOF_DSPRITEFRAMETYPE,
+            i,
+          );
+          fdesc.frameptr = result.frame;
+          pos = result.nextOffset;
+          break;
+        }
+        default: {
+          const exhaustive: never = frametype;
+          Sys_Error("Mod_LoadSpriteModel: invalid frame type " + exhaustive);
+        }
+      }
+
+      psprite.frames[i] = fdesc;
     }
 
-    psprite.frames[i] = fdesc;
+    mod.type = mod_sprite;
+  } finally {
+    model_state.loadmodel = prevLoadModel;
   }
-
-  mod.type = mod_sprite;
 }
