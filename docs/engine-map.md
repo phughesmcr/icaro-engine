@@ -442,7 +442,7 @@ symbol.
 
 | Verdict | C file | Symbol | In this repo | Upstream |
 | --- | --- | --- | --- | --- |
-| Ported | net_main.c | NET_Init, NET_GetMessage, NET_SendMessage, and the qsocket pool. | src/core/net/net_main.ts | WinQuake |
+| Ported | net_main.c | NET_Init, NET_GetMessage, NET_SendMessage, and the open sockets. | src/core/net/net_main.ts | WinQuake |
 | Ported | net_loop.c | Loopback net driver. | src/core/net/net_loop.ts | WinQuake |
 | Split | protocol.h | svc_*, clc_*, protocol 15, and signon. Re-exported for any Quake-format game. | src/core/protocol_defs.ts, src/games/shared/protocol.ts | WinQuake |
 | Ported | snd_dma.c | S_Init, S_StartSound, S_StaticSound, and S_Update. Channel paint is the snd_mix replacement. | src/core/client/snd_dma.ts | WinQuake |

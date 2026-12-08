@@ -1,5 +1,5 @@
 // Shared setup for the WebTransport driver lifecycle tests: the server
-// driver wired to the real net_main socket pool, plus raw-client helpers.
+// driver wired to net_main's real sockets, plus raw-client helpers.
 
 // net_driver.js comes first: it bootstraps the module graph.
 const {

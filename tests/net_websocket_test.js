@@ -1,4 +1,5 @@
 import { assert, assertEqual } from "./support/assert.js";
+import { freeSocketCount } from "./support/net_sockets.js";
 import { key_state } from "../src/core/keys/key_state.ts"; // WebSocket transport tests: the browser driver (src/platform/browser/net_websocket.ts) and
 // the server driver (server/net_websocket_server.ts), connected through
 // in-memory WebSocket pairs (tests/support/fake_websocket.js).
@@ -35,7 +36,6 @@ const {
 const {
   captureOutput,
   delay,
-  freeSocketCount,
   message,
   net_message,
   net_state,

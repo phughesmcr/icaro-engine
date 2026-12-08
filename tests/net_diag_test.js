@@ -77,13 +77,10 @@ capture(() => {
   netMain.NET_Init();
 });
 
-let connections = 0;
-
 /** A bare remote socket, as a transport leaves a new one */
 function socket(over = {}) {
   return {
     driver: 1,
-    connecttime: ++connections,
     address: "peer",
     receiveSequence: -1,
     unreliableReceiveSequence: -1,
@@ -157,18 +154,6 @@ Deno.test("sequences wrap", () => {
   const d = diag.NET_DiagGet(sock);
   assertEqual(d.dropped, 1);
   assertEqual(d.filled, 3);
-});
-
-Deno.test("a reused socket starts again", () => {
-  const sock = socket();
-  arrive(sock, 0);
-  arrive(sock, 9);
-  sock.connecttime = ++connections;
-  assertEqual(diag.NET_DiagLoss(sock), -1);
-  arrive(sock, 100);
-  const d = diag.NET_DiagGet(sock);
-  assertEqual(d.dropped, 0);
-  assertEqual(d.filled, 1);
 });
 
 Deno.test("loopback and unnumbered messages aren't counted", () => {

@@ -865,9 +865,8 @@ async function _readExact(
  * Exception: sockets still in accept.pending were never assigned to a client,
  * so we must clean them up directly (including setting disconnected and freeing).
  *
- * The handler belongs to one connection. Socket objects are pooled and reused
- * (LIFO), so it only touches the socket while the socket still points at this
- * connection.
+ * WT_Close detaches the socket before the transport closes, so this only
+ * touches the socket while it still points at this connection.
  */
 function _onTransportClosed(conn: ClientConnection): void {
   conn.dead = true;

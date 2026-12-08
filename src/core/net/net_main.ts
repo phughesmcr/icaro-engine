@@ -33,7 +33,6 @@ import {
   net_drivers,
   NET_MAXMESSAGE,
   net_message,
-  PollProcedure,
   qsocket_t,
 } from "./net.ts";
 import type {
@@ -203,6 +202,10 @@ export function NET_SetTransportUnreachable(value: boolean): void {
 
 let slistStartTime = 0;
 let slistLastShown = 0;
+// When NET_Poll next runs Slist_Send and Slist_Poll (C: PollProcedures, which
+// its UDP, IPX and modem code schedules too)
+let slistSendTime = Infinity;
+let slistPollTime = Infinity;
 
 // QW/server/sv_main.c timeout (65 s); WinQuake's net_main.c has 300
 const net_messagetimeout = new cvar_t("net_messagetimeout", "65");
@@ -340,7 +343,6 @@ function NET_FakeReset(): void {
 
 function NET_FakeAdopt(sock: qsocket_t | null): void {
   if (sock === null || sock.driver === 0) return;
-  if (net_fake_sock === sock) NET_FakeReset(); // a reused qsocket
   net_fake_clients.add(sock);
 }
 
@@ -550,8 +552,6 @@ function NET_FakeGetMessage(sock: qsocket_t): NetReceived {
   return closed === true && q.count === 0 ? -1 : 0;
 }
 
-let pollProcedureList: PollProcedure | null = null;
-
 export function SetNetTime(): number {
   net_state.net_time = Sys_FloatTime();
   return net_state.net_time;
@@ -677,8 +677,8 @@ export function NET_Slist_f(): void {
   net_state.slistInProgress = true;
   slistStartTime = Sys_FloatTime();
 
-  SchedulePollProcedure(slistSendProcedure, 0.0);
-  SchedulePollProcedure(slistPollProcedure, 0.1);
+  slistSendTime = slistStartTime;
+  slistPollTime = slistStartTime + 0.1;
 
   net_state.hostCacheCount = 0;
 }
@@ -695,9 +695,8 @@ function Slist_Send() {
     net_drivers[i].SearchForHosts(true);
   }
 
-  if ((Sys_FloatTime() - slistStartTime) < 0.5) {
-    SchedulePollProcedure(slistSendProcedure, 0.75);
-  }
+  const time = Sys_FloatTime();
+  slistSendTime = time - slistStartTime < 0.5 ? time + 0.75 : Infinity;
 }
 
 function Slist_Poll() {
@@ -716,10 +715,12 @@ function Slist_Poll() {
     PrintSlist();
   }
 
-  if ((Sys_FloatTime() - slistStartTime) < 1.5) {
-    SchedulePollProcedure(slistPollProcedure, 0.1);
+  const time = Sys_FloatTime();
+  if (time - slistStartTime < 1.5) {
+    slistPollTime = time + 0.1;
     return;
   }
+  slistPollTime = Infinity;
 
   if (!net_state.slistSilent) {
     PrintSlistTrailer();
@@ -728,9 +729,6 @@ function Slist_Poll() {
   net_state.slistSilent = false;
   net_state.slistLocal = true;
 }
-
-const slistSendProcedure = new PollProcedure(null, 0.0, Slist_Send);
-const slistPollProcedure = new PollProcedure(null, 0.0, Slist_Poll);
 
 /**
  * Web-only (no C counterpart). A send that fails is a lost connection only when
@@ -1660,15 +1658,6 @@ export function NET_Init(): void {
 
   SetNetTime();
 
-  // allocate qsockets into the free list
-  const numsockets = net_state.net_numsockets;
-  for (let j = 0; j < numsockets; j++) {
-    const s = new qsocket_t();
-    s.next = net_state.net_freeSockets;
-    net_state.net_freeSockets = s;
-    s.disconnected = true;
-  }
-
   // allocate space for network message buffer
   SZ_Alloc(net_message, NET_MAXMESSAGE);
 
@@ -1754,11 +1743,9 @@ export function NET_Init(): void {
 export function NET_Shutdown(): void {
   SetNetTime();
 
-  let sock = net_state.net_activeSockets;
-  while (sock) {
-    const next = sock.next;
+  // newest first, as C's list is
+  for (const sock of [...net_state.net_activeSockets].reverse()) {
     NET_Close(sock);
-    sock = next;
   }
 
   // shutdown the drivers
@@ -1776,41 +1763,8 @@ export function NET_Poll(): void {
 
   NET_FakeFlush(false);
 
-  let pp = pollProcedureList;
-  while (pp) {
-    if (pp.nextTime > net_state.net_time) {
-      break;
-    }
-    pollProcedureList = pp.next;
-    pp.procedure(pp.arg);
-    pp = pollProcedureList;
-  }
-}
-
-export function SchedulePollProcedure(
-  proc: PollProcedure,
-  timeOffset: number,
-): void {
-  proc.nextTime = Sys_FloatTime() + timeOffset;
-
-  let pp = pollProcedureList;
-  let prev = null;
-  while (pp) {
-    if (pp.nextTime >= proc.nextTime) {
-      break;
-    }
-    prev = pp;
-    pp = pp.next;
-  }
-
-  if (prev === null) {
-    proc.next = pollProcedureList;
-    pollProcedureList = proc;
-    return;
-  }
-
-  proc.next = pp;
-  prev.next = proc;
+  if (slistSendTime <= net_state.net_time) Slist_Send();
+  if (slistPollTime <= net_state.net_time) Slist_Poll();
 }
 
 NET_RegisterPort({

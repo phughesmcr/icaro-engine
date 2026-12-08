@@ -1,4 +1,5 @@
 import { assert, assertEqual } from "./support/assert.js";
+import { freeSocketCount } from "./support/net_sockets.js";
 import { msg_state } from "../src/core/common/msg_state.ts";
 // WebRTC driver tests (src/platform/browser/net_webrtc.ts): a joiner and a
 // host, both roles of
@@ -32,7 +33,6 @@ const {
 const {
   captureOutput,
   delay,
-  freeSocketCount,
   message,
   net_message,
   setupNetServer,

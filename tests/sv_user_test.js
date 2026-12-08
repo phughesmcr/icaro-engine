@@ -1,5 +1,6 @@
 // sv_user.ts: client commands and movement on the server.
 import { assert, assertNear } from "./support/assert.js";
+import { openSocket } from "./support/net_sockets.js";
 import {
   client_t,
   MOVETYPE_NOCLIP,
@@ -528,14 +529,12 @@ Deno.test("fuzzed client messages never throw, and a bad client is dropped", asy
   const client = svs.clients[0];
   const loopback = client.netconnection;
   function connect() {
-    const sock = new net.qsocket_t();
-    sock.disconnected = false;
-    sock.driver = driver;
-    sock.address = "fuzz";
-    sock.lastMessageTime = Infinity; // never times out
-    // SV_DropClient closes it, which frees a socket on the active list
-    sock.next = net_state.net_activeSockets;
-    net_state.net_activeSockets = sock;
+    // SV_DropClient closes it
+    const sock = openSocket({
+      driver,
+      address: "fuzz",
+      lastMessageTime: Infinity, // never times out
+    });
     net_state.net_activeconnections++;
     client.netconnection = sock;
     SV_ConnectClient(0);

@@ -410,7 +410,7 @@ andrei-drexler/ironwail, compared with src/ Origin headers. December 2026.
 | Status | C file | Symbol | In src/ | Upstream | Note |
 | --- | --- | --- | --- | --- | --- |
 | Ported | Protocols 666 and 999, BSP2, .lit | Fitz and RMQ protocol, BSP2 brushes, and lit lightmaps. | `src/core/protocol_defs.ts, src/core/model/mod_brush.ts, bsp_bspx.ts, bsp_external.ts, bsp_geometry.ts, bsp_tree.ts, src/core/pak/pak.ts` | QuakeSpasm; Ironwail | Also: BSP2 brushes and .lit lightmaps are the model half. pak.ts is the file search. Counted here because the row leads with the protocols. |
-| Ported | net_main.c | NET_Init, NET_GetMessage, NET_SendMessage, and the qsocket pool. | `src/core/net/net_main.ts` | WinQuake |  |
+| Ported | net_main.c | NET_Init, NET_GetMessage, NET_SendMessage, and the open sockets. | `src/core/net/net_main.ts` | WinQuake |  |
 | Ported | net_loop.c | Loopback net driver. | `src/core/net/net_loop.ts` | WinQuake |  |
 | Split | protocol.h | svc_*, clc_*, protocol 15, and signon. Re-exported for any Quake-format game. | `src/core/protocol_defs.ts, src/games/shared/protocol.ts` | WinQuake |  |
 | Replaced | net_dgrm.c, net_win.c | Datagram driver and landriver registration. net_numlandrivers is 0 in src/core/net/net.ts. | `src/app/net_browser.ts` | WinQuake | WebTransport, WebSocket, and WebRTC replace UDP and IPX. The legacy C drivers are in the software list. |

@@ -26,30 +26,22 @@ export interface SizeBufLike {
  * qsocket_t implements it).
  */
 export interface QSocket {
-  next: QSocket | null;
   connecttime: number;
   lastMessageTime: number;
-  lastSendTime: number;
   disconnected: boolean;
   /** web-only: NET_GetMessage/NET_Send* saw the connection die */
   lost: boolean;
   canSend: boolean;
-  sendNext: boolean;
   driver: number;
-  socket: number;
   /** the driver's own connection state (C: void *driverdata) */
   driverdata: unknown;
   ackSequence: number;
   hasAck: boolean;
   sendSequence: number;
-  unreliableSendSequence: number;
-  sendMessageLength: number;
-  sendMessage: Uint8Array;
   receiveSequence: number;
   unreliableReceiveSequence: number;
   receiveMessageLength: number;
   receiveMessage: Uint8Array;
-  addr: unknown;
   address: string;
   maxdatagram: number;
 }

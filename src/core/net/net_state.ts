@@ -13,10 +13,9 @@
 import type { qsocket_t } from "./net.ts";
 
 export interface net_state_t {
-  /** the sockets in use, linked through qsocket_t.next */
-  net_activeSockets: qsocket_t | null;
-  /** the sockets free for NET_NewQSocket, linked through qsocket_t.next */
-  net_freeSockets: qsocket_t | null;
+  /** the open sockets, oldest first (C: a linked list, newest first) */
+  readonly net_activeSockets: Set<qsocket_t>;
+  /** how many sockets may be open at once */
   net_numsockets: number;
   /** drivers registered in net_drivers by NET_Init (or the game server) */
   net_numdrivers: number;
@@ -39,8 +38,7 @@ export interface net_state_t {
 
 /** The network layer (WinQuake net.h / net_main.c globals). */
 export const net_state: net_state_t = {
-  net_activeSockets: null,
-  net_freeSockets: null,
+  net_activeSockets: new Set(),
   net_numsockets: 0,
   net_numdrivers: 0,
   DEFAULTnet_hostport: 26000,
