@@ -526,6 +526,45 @@ Deno.test("a CD track falls through streamed formats to a tracker module", async
   });
 });
 
+Deno.test("a new track replaces a tracker module that is paused or has ended", async () => {
+  for (const state of ["paused", "ended"]) {
+    const files = { "g/mod/music/boss.xm": makeMOD() };
+    await withMusic(files, async (t) => {
+      cmd.Cmd_ExecuteString("music boss.xm", 0);
+      await settle();
+      await settle();
+      assertEqual(t.lib.modules, 1, state + ": the module plays");
+
+      if (state === "ended") {
+        cmd.Cmd_ExecuteString("music_loop 0", 0);
+        for (let i = 0; i < 200; i++) {
+          cd_audio.CDAudio_Update();
+          advance(t.ctx, 0.25);
+        }
+        cmd.Cmd_ExecuteString("music_loop 1", 0);
+      } else {
+        cd_audio.CDAudio_Pause();
+      }
+
+      cd_audio.CDAudio_Play(3, true);
+      const el = FakeAudio.last;
+      assertEqual(el.src, "g/mod/music/track03.ogg", state + ": new track");
+      assertEqual(t.lib.destroyed, 1, state + ": the module is destroyed");
+
+      cd_audio.CDAudio_Pause();
+      const plays = el.plays.length;
+      const chunks = t.ctx.sources.length;
+      cd_audio.CDAudio_Resume();
+      assertEqual(el.plays.length, plays + 1, state + ": new track resumes");
+      assertEqual(
+        t.ctx.sources.length,
+        chunks,
+        state + ": the old one doesn't",
+      );
+    });
+  }
+});
+
 Deno.test("music <name> plays a umx's module; music_stop stops it", async () => {
   const umx = makeUMX(makeMOD(), "MOD", 68).bytes;
   await withMusic({ "g/id1/music/tune.umx": umx }, async (t) => {
