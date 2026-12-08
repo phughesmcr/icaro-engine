@@ -718,7 +718,7 @@ export function loadMarksurfaces(ctx: BspLoadContext, lump: lump_t): void {
   const loadmodel = ctx.mod;
   // Deliberate deviation (Ironwail Mod_LoadMarksurfaces): Host_Error, not
   // Sys_Error, for both checks
-  validateLumpBounds(ctx.bytes, lump, "MOD_LoadBmodel", loadmodel.name, true);
+  validateLumpBounds(ctx.bytes, lump, "MOD_LoadBmodel", loadmodel.name);
 
   let size: number;
   switch (ctx.format) {

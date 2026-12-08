@@ -83,7 +83,7 @@ andrei-drexler/ironwail, compared with src/ Origin headers. December 2026.
 | `src/core/client/` | cl_*, view, chase, gl_screen, console draw path, sound, QW pmove and cl_pred. |
 | `src/core/progs/` | Interpreter, edicts, progs.dat, shared builtins, sv_qcvm and cl_qcvm. |
 | `src/core/console/` | console, cmd, cvar (`ConsoleSystem`, `CommandSystem`, `CvarRegistry`, `ConsoleHost`, `cbuf`, `cmd_args`, `con_buffer`, `con_tab`, `con_draw`, `sprintf`). |
-| `src/core/common/` | `common.ts`, `SizeBuf` (`sizebuf.ts`), `MsgReader`/`MsgWriter` (`msg_io.ts`, `msg.ts`, `msg_state.ts`), `CommandArgs` (`com_args_host.ts`, `com_args.ts`, `com_args_state.ts`), `ComParser`/`COM_Parse` (`parse.ts`, `parse_state.ts`), `LocalizationStore` (`loc_store.ts`, `loc.ts`, `unicode_translit.ts`), `link.ts`, `path.ts`, `wordwrap.ts`, `con_print.ts`. |
+| `src/core/common/` | `common.ts`, `SizeBuf` (`sizebuf.ts`), `MSG_Read*` (`msg.ts`), `MSG_Write*` (`msg_io.ts`), `msg_state.ts`, `CommandArgs` (`com_args_host.ts`, `com_args.ts`, `com_args_state.ts`), `ComParser`/`COM_Parse` (`parse.ts`, `parse_state.ts`), `LocalizationStore` (`loc_store.ts`, `loc.ts`, `unicode_translit.ts`), `link.ts`, `path.ts`, `wordwrap.ts`, `con_print.ts`. |
 | `src/core/pak/` | `PakFileSystem` (`pak_fs.ts`), binary `.pak` format/validation/CRC/Latin-1 (`pak_format.ts`), lazy disk/HTTP-Range/Blob readers (`pak_readers.ts`), and `COM_*` facade (`pak.ts`). |
 | `src/core/keys/` | `KeySystem` (`key_system.ts`), keybinding table (`key_bindings.ts`), console/chat editor & history (`key_editor.ts`), `keys.ts`, `key_state.ts`, `key_tables.ts`. |
 | `src/core/` | host, host_cmd, mathlib, crc, zone, net. |

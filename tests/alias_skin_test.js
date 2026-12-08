@@ -528,7 +528,7 @@ Deno.test("Mod_LoadAliasModel rejects invalid skin dimensions, group counts, and
       v.setInt32(56, h, true);
       assertThrows(
         () => loadRaw(bad),
-        /^Mod_LoadAliasModel:.*invalid skin dimensions/,
+        /^Host_Error: Mod_LoadAliasModel:.*invalid skin dimensions/,
         `rejects ${w}x${h} skin`,
       );
     }
@@ -542,7 +542,7 @@ Deno.test("Mod_LoadAliasModel rejects invalid skin dimensions, group counts, and
       v.setInt32(88, groupskins, true);
       assertThrows(
         () => loadRaw(bad),
-        /^Mod_LoadAllSkins: Invalid # of group skins/,
+        /^Host_Error: Mod_LoadAllSkins: Invalid # of group skins/,
         `rejects groupskins=${groupskins}`,
       );
     }
@@ -556,7 +556,7 @@ Deno.test("Mod_LoadAliasModel rejects invalid skin dimensions, group counts, and
       v.setInt32(88, 1, true);
       assertThrows(
         () => loadRaw(bad),
-        /^Mod_LoadAllSkins:.*is truncated/,
+        /^Host_Error: Mod_LoadAllSkins:.*is truncated/,
         "rejects truncated skin group pixels",
       );
     }
@@ -571,7 +571,7 @@ Deno.test("Mod_LoadAliasModel rejects invalid skin dimensions, group counts, and
       v.setInt32(frameStart + 4, numframes, true);
       assertThrows(
         () => loadRaw(bad),
-        /^Mod_LoadAliasGroup: Invalid # of frames/,
+        /^Host_Error: Mod_LoadAliasGroup: Invalid # of frames/,
         `rejects group numframes=${numframes}`,
       );
     }
@@ -586,7 +586,7 @@ Deno.test("Mod_LoadAliasModel rejects invalid skin dimensions, group counts, and
       v.setFloat32(frameStart + 16, 0.1, true);
       assertThrows(
         () => loadRaw(bad),
-        /^Mod_LoadAliasGroup:.*is truncated/,
+        /^Host_Error: Mod_LoadAliasGroup:.*is truncated/,
         "rejects truncated frame group poses",
       );
     }
@@ -609,7 +609,7 @@ Deno.test("Mod_LoadAliasModel rejects invalid skin dimensions, group counts, and
     ) {
       assertThrows(
         () => loadRaw(valid.slice(0, cut)),
-        /^Mod_Load(AliasModel|AllSkins|AliasFrame):.*is truncated/,
+        /^Host_Error: Mod_Load(AliasModel|AllSkins|AliasFrame):.*is truncated/,
         `rejects truncated payload at ${cut} bytes`,
       );
     }

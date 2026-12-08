@@ -302,7 +302,7 @@ Deno.test("Mod_LoadSpriteModel works when called directly and restores model_sta
   }
 });
 
-Deno.test("Mod_LoadSpriteModel validates header, version, type, intervals, and buffer bounds", () => {
+Deno.test("Mod_LoadSpriteModel validates header, version, intervals, and buffer bounds", () => {
   const makeMod = (name) => {
     const m = new types_mod.model_t();
     m.name = name;
@@ -312,7 +312,7 @@ Deno.test("Mod_LoadSpriteModel validates header, version, type, intervals, and b
   assertThrows(
     () =>
       sprite_mod.Mod_LoadSpriteModel(makeMod("short.spr"), new ArrayBuffer(20)),
-    /truncated/,
+    /^Host_Error: .*truncated/,
     "header shorter than 36 bytes",
   );
 
@@ -334,23 +334,21 @@ Deno.test("Mod_LoadSpriteModel validates header, version, type, intervals, and b
     "invalid version",
   );
 
-  assertThrows(
-    () =>
-      sprite_mod.Mod_LoadSpriteModel(
-        makeMod("badtype.spr"),
-        buildSpr({
-          type: 99,
-          frames: [{
-            type: types_mod.SPR_SINGLE,
-            origin: [0, 0],
-            width: 2,
-            height: 2,
-          }],
-        }).buffer,
-      ),
-    /invalid sprite type 99/,
-    "invalid sprite type",
+  // As in C, the loader takes any type; the renderer skips one it doesn't know
+  const oddType = makeMod("oddtype.spr");
+  sprite_mod.Mod_LoadSpriteModel(
+    oddType,
+    buildSpr({
+      type: 99,
+      frames: [{
+        type: types_mod.SPR_SINGLE,
+        origin: [0, 0],
+        width: 2,
+        height: 2,
+      }],
+    }).buffer,
   );
+  assertEqual(oddType.cache.data.type, 99, "unknown sprite type loads");
 
   assertThrows(
     () =>
@@ -369,7 +367,7 @@ Deno.test("Mod_LoadSpriteModel validates header, version, type, intervals, and b
         makeMod("trunc_ft.spr"),
         buildSpr({ numframesOverride: 1 }).buffer,
       ),
-    /truncated/,
+    /^Host_Error: .*truncated/,
     "truncated before frametype",
   );
 
@@ -388,7 +386,7 @@ Deno.test("Mod_LoadSpriteModel validates header, version, type, intervals, and b
         makeMod("trunc_pix.spr"),
         validSingle.buffer.slice(0, validSingle.byteLength - 4),
       ),
-    /truncated/,
+    /^Host_Error: .*truncated/,
     "truncated frame pixels",
   );
 
@@ -447,7 +445,7 @@ Deno.test("Mod_LoadSpriteModel validates header, version, type, intervals, and b
         makeMod("trunc_grp.spr"),
         validGroup.buffer.slice(0, 36 + 4 + 4 + 4), // stops mid-intervals
       ),
-    /truncated/,
+    /^Host_Error: .*truncated/,
     "truncated group intervals",
   );
 });

@@ -1,8 +1,6 @@
 /**
- * Thin C-API facade for wire-format message serialization and deserialization
- * (`MSG_Write*`, `MSG_Read*`), owning `defaultMsgReader` over `msg_state`
- * (`src/core/common/msg_io.ts`) and registering write hooks on the host-hidden
- * platform port.
+ * Wire-format message reading (`MSG_Read*`) from `msg_state`, and the host-hidden
+ * platform port's write hooks. Writing is in `msg_io.ts`.
  *
  * Origin: WinQuake/common.c; QuakeSpasm Quake/common.c; Ironwail Quake/common.c
  *
@@ -21,19 +19,23 @@ import {
   MSG_COORD_INT32_8,
   msg_state,
 } from "./msg_state.ts";
-import { MSG_WriteByte, MSG_WriteString, MsgReader } from "./msg_io.ts";
-
-/**
- * Single default `MsgReader` instance bound directly to `msg_state`.
- * The C-named `MSG_Read*` facades operate directly on `msg_state` to keep
- * packet-parsing hot paths free of wrapper and `this.state` indirection while
- * preserving `FZ_BoundReads(msg_state)` property traps.
- */
-export const defaultMsgReader: MsgReader = new MsgReader(msg_state);
+import { MSG_WriteByte, MSG_WriteString } from "./msg_io.ts";
 
 const floatReadBuf = new ArrayBuffer(4);
 const floatReadView = new DataView(floatReadBuf);
 const floatReadBytes = new Uint8Array(floatReadBuf);
+
+const MSG_STRING_MAX = 2047;
+const MSG_STRING_CHUNK = 512;
+const readStringCodes = new Uint16Array(MSG_STRING_CHUNK);
+
+function flushStringChunk(chunkLen: number): string {
+  return Reflect.apply(
+    String.fromCharCode,
+    null,
+    readStringCodes.subarray(0, chunkLen),
+  );
+}
 
 /** Resets `msg_readcount` and clears `msg_badread` before reading a message. */
 export function MSG_BeginReading(): void {
@@ -135,7 +137,37 @@ export function MSG_ReadFloat(): number {
  * WinQuake signed-char semantics (`0x80..0xFE` map to `0xFF80..0xFFFE`).
  */
 export function MSG_ReadString(): string {
-  return defaultMsgReader.readString();
+  const msg = msg_state.net_message;
+  const data = msg.data;
+  const cursize = msg.cursize;
+  let rc = msg_state.msg_readcount;
+  let total = 0;
+  let chunkLen = 0;
+  let out = "";
+
+  while (total < MSG_STRING_MAX) {
+    if (rc + 1 > cursize) {
+      msg_state.msg_badread = true;
+      break;
+    }
+    const b = data[rc++];
+    if (b === 0 || b === 0xff) {
+      break;
+    }
+    // WinQuake signed-char semantics: bytes 0x80..0xFE sign-extend to -128..-2,
+    // whose ToUint16 values in String.fromCharCode are 0xFF80..0xFFFE.
+    readStringCodes[chunkLen++] = b > 127 ? b + 0xff00 : b;
+    total++;
+    if (chunkLen === MSG_STRING_CHUNK) {
+      out += flushStringChunk(chunkLen);
+      chunkLen = 0;
+    }
+  }
+
+  msg_state.msg_readcount = rc;
+  if (chunkLen === 0) return out;
+  const tail = flushStringChunk(chunkLen);
+  return out.length === 0 ? tail : out + tail;
 }
 
 /** Reads a coordinate using `msg_state.msg_coordmode`. */

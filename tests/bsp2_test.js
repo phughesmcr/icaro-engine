@@ -415,25 +415,37 @@ Deno.test("Mod_LoadBrushModel rejects truncated headers and out-of-range lump bo
   new DataView(truncated.buffer).setInt32(0, bspfile.BSPVERSION, true);
   assertThrows(
     () => loadBsp(truncated),
-    /Mod_LoadBrushModel: .* is truncated \(64 bytes\)/,
+    /^Host_Error: Mod_LoadBrushModel: .* is truncated \(64 bytes\)/,
     "truncated BSP header",
   );
 
   const cases = [
-    [bspfile.LUMP_VERTEXES, -4, 12, /lump out of bounds/, "negative fileofs"],
-    [bspfile.LUMP_VERTEXES, 128, -12, /lump out of bounds/, "negative filelen"],
+    [
+      bspfile.LUMP_VERTEXES,
+      -4,
+      12,
+      /^Host_Error: .*lump out of bounds/,
+      "negative fileofs",
+    ],
+    [
+      bspfile.LUMP_VERTEXES,
+      128,
+      -12,
+      /^Host_Error: .*lump out of bounds/,
+      "negative filelen",
+    ],
     [
       bspfile.LUMP_VERTEXES,
       128,
       1 << 20,
-      /lump out of bounds/,
+      /^Host_Error: .*lump out of bounds/,
       "vertex lump past EOF",
     ],
     [
       bspfile.LUMP_TEXTURES,
       1 << 20,
       40,
-      /Mod_LoadTextures: lump out of bounds/,
+      /^Host_Error: Mod_LoadTextures: lump out of bounds/,
       "texture lump past EOF",
     ],
     [
@@ -447,21 +459,21 @@ Deno.test("Mod_LoadBrushModel rejects truncated headers and out-of-range lump bo
       bspfile.LUMP_LEAFS,
       1 << 20,
       44,
-      /lump out of bounds/,
+      /^Host_Error: .*lump out of bounds/,
       "leafs lump past EOF",
     ],
     [
       bspfile.LUMP_NODES,
       1 << 20,
       44,
-      /lump out of bounds/,
+      /^Host_Error: .*lump out of bounds/,
       "nodes lump past EOF",
     ],
     [
       bspfile.LUMP_CLIPNODES,
       1 << 20,
       12,
-      /lump out of bounds/,
+      /^Host_Error: .*lump out of bounds/,
       "clipnodes lump past EOF",
     ],
   ];
