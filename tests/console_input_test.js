@@ -12,7 +12,7 @@ const cmd = await import("../src/core/console/cmd.ts");
 const cvar = await import("../src/core/console/cvar.ts");
 const keys = await import("../src/core/keys/keys.ts");
 const con = await import("../src/core/console/console.ts");
-const { COM_AddPack } = await import("../src/core/pak/pak.ts");
+const { COM_AddPack, COM_ListFiles } = await import("../src/core/pak/pak.ts");
 globalThis.window = { devicePixelRatio: 1 };
 const scr = await import("../src/core/client/gl_screen.ts");
 const draw = await import("../src/core/client/gl_draw.ts");
@@ -1098,7 +1098,12 @@ Deno.test("TabCompleter does not clobber global Cmd_Argc, Cmd_Argv, or Cmd_Args"
 
   reset();
   type("map zze");
-  const completer = new con.TabCompleter();
+  const completer = new con.TabCompleter({
+    keyState: key_state,
+    keyLines: keys.key_lines,
+    keyBindings: keys.keybindings,
+    listFiles: COM_ListFiles,
+  });
   completer.buildList("zze");
   assertEqual(completer.tablist.length, 2, "buildList found maps");
   assertEqual(cmd.Cmd_Argc(), 3, "argc preserved after buildList");

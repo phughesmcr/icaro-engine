@@ -11,13 +11,10 @@
  */
 
 import { CLIENT_OK, SERVER_OK, type TrustFlags } from "../../platform/trust.ts";
-import { SZ_Print } from "../common/sz.ts";
-import { MSG_WriteByte } from "../common/msg.ts";
-import { Con_DPrintf, Con_Printf } from "../common/com_args.ts";
-import { COM_LoadFileAsString } from "../pak/pak.ts";
-import { ca_connected, client_host_state } from "../client_host.ts";
+import { type SizeBufLike, SZ_Print } from "../common/sizebuf.ts";
+import { MSG_WriteByte } from "../common/msg_io.ts";
+import { ca_connected } from "../client_host.ts";
 import { clc_stringcmd } from "../protocol_defs.ts";
-import { com_args_state } from "../common/com_args_state.ts";
 import {
   type cmd_function_t,
   type cmd_source_t,
@@ -109,6 +106,34 @@ class CaseInsensitiveIndex<T extends { readonly name: string }> {
   }
 }
 
+const NOOP_PRINTF = (): void => {};
+
+/** Minimal client-host subset read by `CommandSystem.forwardToServer`. */
+export interface CmdClientHost {
+  /** Client static state carrying connection status, demo flag, and reliable send buffer. */
+  readonly cls: {
+    /** Connection state (`ca_connected` when ready to forward commands). */
+    readonly state: number;
+    /** True while playing back a recorded demo. */
+    readonly demoplayback: boolean;
+    /** Reliable client-to-server message buffer. */
+    readonly message: SizeBufLike;
+  };
+}
+
+/** Minimal command-line argument state read by `stuffcmds`. */
+export interface CmdComArgsState {
+  /** Number of process/URL arguments (`com_argv.length`). */
+  readonly com_argc: number;
+  /** Process/URL argument vector (`null`/`undefined` entries are skipped). */
+  readonly com_argv: readonly (string | null | undefined)[];
+}
+
+const EMPTY_COM_ARGS: CmdComArgsState = {
+  com_argc: 0,
+  com_argv: [],
+};
+
 /** Rewrites script text loaded by `exec`; `text` is the file's contents, or null when missing. */
 export type CmdExecFilter = (
   name: string,
@@ -119,10 +144,16 @@ export type CmdExecFilter = (
 export interface CommandSystemOptions {
   /** Backing command/alias state (defaults to a fresh isolated `cmd_state_t`). */
   state?: cmd_state_t;
-  /** Output sink for command output and diagnostics (defaults to `Con_Printf`). */
+  /** Output sink for command output and diagnostics (defaults to a no-op). */
   printf?: (fmt: string, ...args: unknown[]) => void;
-  /** Developer output sink for rejected remote/client commands (defaults to `Con_DPrintf`). */
+  /** Developer output sink for rejected remote/client commands (defaults to a no-op). */
   dprintf?: (fmt: string, ...args: unknown[]) => void;
+  /** Loads a script file for `exec` (defaults to returning `null`). */
+  loadFileAsString?: (path: string) => string | null;
+  /** Returns the active client host for `forwardToServer` (defaults to returning `null`). */
+  getClientHost?: () => CmdClientHost | null;
+  /** Command-line arguments read by `stuffcmds` (defaults to an empty argument vector). */
+  comArgs?: CmdComArgsState;
 }
 
 /** Options for `CommandSystem.reset`. */
@@ -162,6 +193,9 @@ export class CommandSystem {
   #execFilter: CmdExecFilter | null = null;
   readonly #printf: (fmt: string, ...args: unknown[]) => void;
   readonly #dprintf: (fmt: string, ...args: unknown[]) => void;
+  readonly #loadFileAsString: (path: string) => string | null;
+  readonly #getClientHost: () => CmdClientHost | null;
+  readonly #comArgs: CmdComArgsState;
   readonly #runBufferedLineBound: CbufRunLine;
   // Golden Rule #4: pre-allocated scratch execution contexts; nested calls
   // save and restore primitive fields on the JS call stack.
@@ -182,8 +216,11 @@ export class CommandSystem {
   constructor(cvars: CvarRegistry, options: CommandSystemOptions = {}) {
     this.#cvars = cvars;
     this.state = options.state ?? createCmdState();
-    this.#printf = options.printf ?? Con_Printf;
-    this.#dprintf = options.dprintf ?? Con_DPrintf;
+    this.#printf = options.printf ?? NOOP_PRINTF;
+    this.#dprintf = options.dprintf ?? NOOP_PRINTF;
+    this.#loadFileAsString = options.loadFileAsString ?? (() => null);
+    this.#getClientHost = options.getClientHost ?? (() => null);
+    this.#comArgs = options.comArgs ?? EMPTY_COM_ARGS;
     this.line = new CommandLine(this.#printf);
     this.cbuf = new CommandBuffer(undefined, this.#printf);
     this.#cmdIndex = new CaseInsensitiveIndex<cmd_function_t>(
@@ -499,7 +536,7 @@ export class CommandSystem {
   /** Sends the entire command line over to the server (`Cmd_ForwardToServer`). */
   forwardToServer(): void {
     // The client through the host's port (client_host.ts)
-    const clhost = client_host_state.host;
+    const clhost = this.#getClientHost();
     if (clhost === null) {
       this.#printf("Cmd_ForwardToServer: client not initialized\n");
       return;
@@ -569,7 +606,7 @@ export class CommandSystem {
     }
 
     const file = this.line.argv(1);
-    let fileText = COM_LoadFileAsString(file);
+    let fileText = this.#loadFileAsString(file);
     // Ironwail: the 2021 re-release's id1/pak0.pak has no default.cfg, so run
     // the embedded one instead (the game module's default_cfg.ts)
     if (
@@ -748,8 +785,8 @@ export class CommandSystem {
 
     // build the combined string to parse from
     const args: string[] = [];
-    for (let i = 1; i < com_args_state.com_argc; i++) {
-      const arg = com_args_state.com_argv[i];
+    for (let i = 1; i < this.#comArgs.com_argc; i++) {
+      const arg = this.#comArgs.com_argv[i];
       if (arg === null || arg === undefined) {
         continue; // NEXTSTEP nulls out -NXHost
       }

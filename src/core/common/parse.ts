@@ -7,7 +7,7 @@
  * @module
  */
 
-import { parse_state, type parse_state_t } from "./parse_state.ts";
+import type { parse_state_t } from "./parse_state.ts";
 
 export type { parse_state_t };
 
@@ -295,12 +295,12 @@ export class ComParser {
 }
 
 /**
- * Parses one token out of `data` into `state.com_token` (defaulting to ambient
- * `parse_state`) and returns the remaining unparsed tail, or `null` at EOF.
+ * Parses one token out of `data` into `state.com_token` and returns the
+ * remaining unparsed tail, or `null` at EOF.
  */
 export function COM_Parse(
   data: string | null | undefined,
-  state: parse_state_t = parse_state,
+  state: parse_state_t,
 ): string | null {
   state.com_token = "";
 

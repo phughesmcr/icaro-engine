@@ -31,8 +31,6 @@ const { con_state } = await import("../src/core/console/con_state.ts");
 const { ConsoleSystem, defaultConsole } = await import(
   "../src/core/console/console_system.ts"
 );
-const { key_lines } = await import("../src/core/keys/key_tables.ts");
-const { key_state } = await import("../src/core/keys/key_state.ts");
 const sz = await import("../src/core/common/sz.ts");
 const { SERVER_OK } = await import("../src/platform/trust.ts");
 
@@ -482,33 +480,26 @@ Deno.test("isolated ConsoleSystem instances do not interfere with each other or 
     }
   });
   defaultConsole.con.tab.clearList();
-  const editRow = key_lines[key_state.edit_line];
-  const savedRow = editRow.slice();
-  const savedPos = key_state.key_linepos;
-  try {
-    const inputLine = "iso_var m";
-    editRow[0] = 93; // ']'
-    for (let i = 0; i < inputLine.length; i++) {
-      editRow[1 + i] = inputLine.charCodeAt(i);
-    }
-    editRow[1 + inputLine.length] = 0;
-    key_state.key_linepos = 1 + inputLine.length;
-
-    a.con.tab.buildList("m");
-    assertEqual(
-      a.con.tab.tablist.map((t) => `${t.name}:${t.type}`).join(","),
-      "medium:value",
-      "cvar completion populated isolated ConsoleSystem tablist",
-    );
-    assertEqual(
-      defaultConsole.con.tab.tablist.length,
-      0,
-      "defaultConsole tablist left untouched by isolated cvar completion",
-    );
-  } finally {
-    for (let i = 0; i < savedRow.length; i++) editRow[i] = savedRow[i];
-    key_state.key_linepos = savedPos;
+  const editRow = a.con.keyLines[a.con.keyState.edit_line];
+  const inputLine = "iso_var m";
+  editRow[0] = 93; // ']'
+  for (let i = 0; i < inputLine.length; i++) {
+    editRow[1 + i] = inputLine.charCodeAt(i);
   }
+  editRow[1 + inputLine.length] = 0;
+  a.con.keyState.key_linepos = 1 + inputLine.length;
+
+  a.con.tab.buildList("m");
+  assertEqual(
+    a.con.tab.tablist.map((t) => `${t.name}:${t.type}`).join(","),
+    "medium:value",
+    "cvar completion populated isolated ConsoleSystem tablist",
+  );
+  assertEqual(
+    defaultConsole.con.tab.tablist.length,
+    0,
+    "defaultConsole tablist left untouched by isolated cvar completion",
+  );
 
   // Sibling instance b remains completely untouched
   assertEqual(b.cmdState.cmd_functions.size, 0, "b has no commands");

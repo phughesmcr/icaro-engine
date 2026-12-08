@@ -15,12 +15,9 @@ import {
   key_game,
   key_message,
 } from "../../platform/input_port.ts";
-import { Storage_SetSetting } from "../../platform/storage_port.ts";
-import { key_lines } from "../keys/key_tables.ts";
 import { ca_connected, SIGNONS } from "../client_host.ts";
-import { key_state } from "../keys/key_state.ts";
-import { game_client_state } from "../game_client.ts";
-import { COM_ListFiles } from "../pak/pak.ts";
+import { createKeyState, type key_state_t } from "../keys/key_state.ts";
+import { createKeyTables, type key_tables_t } from "../keys/key_tables.ts";
 import { type con_state_t, createConState } from "./con_state.ts";
 import { sprintf } from "./sprintf.ts";
 import { ConsoleBuffer } from "./con_buffer.ts";
@@ -126,10 +123,32 @@ export interface ConsoleHostDeps {
   cvars: CvarRegistry;
 }
 
+/** Minimal game-client callbacks invoked by `ConsoleHost`. */
+export interface ConGameClient {
+  /** Opens the main menu when closing the console while disconnected (`M_Menu_Main_f`). */
+  menuMain(): void;
+  /** Ends any active loading plaque when toggling the console (`SCR_EndLoadingPlaque`). */
+  endLoadingPlaque(): void;
+  /** Forces an immediate screen update during signon prints (`SCR_UpdateScreen`). */
+  updateScreen(): void;
+}
+
 /** Construction options for `ConsoleHost`. */
 export interface ConsoleHostOptions {
   /** Backing console layout/init state (defaults to a fresh isolated `con_state_t`). */
   state?: con_state_t;
+  /** Key/edit-line state shared with keyboard input and tab completion (defaults to a fresh isolated `key_state_t`). */
+  keyState?: key_state_t;
+  /** Console edit-line ring buffer (defaults to fresh isolated `key_lines`). */
+  keyLines?: readonly Uint8Array[];
+  /** Keybinding table for `bind`/`unbind` tab completion (defaults to fresh isolated `keybindings`). */
+  keyBindings?: readonly (string | null)[];
+  /** Returns the active game client for menu/screen callbacks (defaults to returning `null`). */
+  getGameClient?: () => ConGameClient | null;
+  /** Lists pak/loose files for `map`/`playdemo` tab completion (defaults to returning `[]`). */
+  listFiles?: (dir: string, ext: string, minsize: number) => string[];
+  /** Writes user files such as `condump.txt` to settings storage (defaults to returning `false`). */
+  setSetting?: (key: string, value: string) => boolean;
 }
 
 interface GlobalDocumentLike {
@@ -176,14 +195,30 @@ export class ConsoleHost {
   readonly runtime: ConRuntimeState;
   /** `con_notifytime` cvar (seconds to show transparent notify lines). */
   readonly notifytime: cvar_t;
+  /** Key/edit-line state bound to this console host. */
+  readonly keyState: key_state_t;
+  /** Console edit-line ring buffer bound to this console host. */
+  readonly keyLines: readonly Uint8Array[];
   readonly #cmds: CommandSystem;
   readonly #cvars: CvarRegistry;
+  readonly #getGameClient: () => ConGameClient | null;
+  readonly #setSetting: (key: string, value: string) => boolean;
 
   /** Creates a `ConsoleHost` bound to `deps.cmds` and `deps.cvars`. */
   constructor(deps: ConsoleHostDeps, options: ConsoleHostOptions = {}) {
     this.#cmds = deps.cmds;
     this.#cvars = deps.cvars;
     this.state = options.state ?? createConState();
+    let defaultTables: key_tables_t | null = null;
+    const getDefaultTables = (): key_tables_t => {
+      if (defaultTables === null) defaultTables = createKeyTables();
+      return defaultTables;
+    };
+    this.keyState = options.keyState ?? createKeyState();
+    this.keyLines = options.keyLines ?? getDefaultTables().key_lines;
+    const keyBindings = options.keyBindings ?? getDefaultTables().keybindings;
+    this.#getGameClient = options.getGameClient ?? (() => null);
+    this.#setSetting = options.setSetting ?? (() => false);
     this.buffer = new ConsoleBuffer();
     this.notifytime = new cvar_t(
       "con_notifytime",
@@ -218,9 +253,12 @@ export class ConsoleHost {
       cvars: () => this.#cvars.state.cvar_vars.values(),
       commands: () => this.#cmds.state.cmd_functions.values(),
       aliases: () => this.#cmds.state.cmd_alias.values(),
-      listFiles: COM_ListFiles,
+      listFiles: options.listFiles ?? (() => []),
       safePrintf: (fmt: string, ...args: unknown[]) =>
         this.safePrintf(fmt, ...args),
+      keyState: this.keyState,
+      keyLines: this.keyLines,
+      keyBindings,
     });
   }
 
@@ -265,20 +303,21 @@ export class ConsoleHost {
    * When closing while connected, clears the edit line and resets history and tab completion.
    */
   toggleConsole(): void {
-    const client = game_client_state.client;
-    if (key_state.key_dest === key_console) {
+    const client = this.#getGameClient();
+    const keyState = this.keyState;
+    if (keyState.key_dest === key_console) {
       if (this.ext.cls.state === ca_connected) {
-        key_state.key_dest = key_game;
+        keyState.key_dest = key_game;
 
-        key_lines[key_state.edit_line][1] = 0; // clear any typing
-        key_state.key_linepos = 1;
-        key_state.history_line = key_state.edit_line; // johnfitz -- it should also return you to the bottom of the command history
+        this.keyLines[keyState.edit_line][1] = 0; // clear any typing
+        keyState.key_linepos = 1;
+        keyState.history_line = keyState.edit_line; // johnfitz -- it should also return you to the bottom of the command history
         this.resetTabComplete();
       } else if (client !== null) {
         client.menuMain();
       }
     } else {
-      key_state.key_dest = key_console;
+      keyState.key_dest = key_console;
     }
 
     if (client !== null) client.endLoadingPlaque();
@@ -297,7 +336,7 @@ export class ConsoleHost {
   dump(): void {
     const text = this.buffer.dumpText(this.state);
 
-    if (Storage_SetSetting(`${USER_FILE_PREFIX}condump.txt`, text) === false) {
+    if (this.#setSetting(`${USER_FILE_PREFIX}condump.txt`, text) === false) {
       this.printf("ERROR: couldn't open file %s.\n", "condump.txt");
       return;
     }
@@ -314,14 +353,14 @@ export class ConsoleHost {
 
   /** Switches keyboard input into global chat (`messagemode`, WinQuake `console.c`). */
   messageMode(): void {
-    key_state.key_dest = key_message;
-    key_state.team_message = false;
+    this.keyState.key_dest = key_message;
+    this.keyState.team_message = false;
   }
 
   /** Switches keyboard input into team chat (`messagemode2`, WinQuake `console.c`). */
   messageMode2(): void {
-    key_state.key_dest = key_message;
-    key_state.team_message = true;
+    this.keyState.key_dest = key_message;
+    this.keyState.team_message = true;
   }
 
   /** Reformats the console scrollback buffer if the line width has changed (WinQuake `console.c`). */
@@ -394,7 +433,7 @@ export class ConsoleHost {
       if (this.runtime.inUpdate === false) {
         this.runtime.inUpdate = true;
         try {
-          const client = game_client_state.client;
+          const client = this.#getGameClient();
           if (client !== null) client.updateScreen();
         } finally {
           // web: a throw here doesn't end the program (host_guard.ts)
@@ -457,12 +496,21 @@ export class ConsoleHost {
       this.ext,
       this.runtime.notifyTopCss,
       this.notifytime.value,
+      this.keyState,
     );
   }
 
   /** Draws the console with a solid background and optional typing input line. */
   drawConsole(lines: number, drawinput: boolean): void {
-    conDrawConsole(this.buffer, this.state, this.ext, lines, drawinput);
+    conDrawConsole(
+      this.buffer,
+      this.state,
+      this.ext,
+      lines,
+      drawinput,
+      this.keyState,
+      this.keyLines,
+    );
   }
 
   /** Prints a framed startup notification box to the console (WinQuake `Con_NotifyBox`). */

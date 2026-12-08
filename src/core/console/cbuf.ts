@@ -8,7 +8,7 @@
  * @module
  */
 
-import { Con_Printf } from "../common/com_args.ts";
+import { Con_Printf } from "../common/con_print.ts";
 
 // Space for commands and script files. id's 8192; QuakeSpasm/Ironwail (Spike)
 // raise it for large configs full of comments.
@@ -113,17 +113,29 @@ export class CommandBuffer {
   }
 
   #at(index: number): CbufChunk {
-    return this.#ring[(this.#head + index) & (this.#ring.length - 1)]!;
+    const chunk = this.#ring[(this.#head + index) & (this.#ring.length - 1)];
+    if (chunk === undefined) {
+      throw new Error("CommandBuffer: missing ring chunk");
+    }
+    return chunk;
   }
 
   #peekFront(): CbufChunk {
-    return this.#ring[this.#head]!;
+    const chunk = this.#ring[this.#head];
+    if (chunk === undefined) {
+      throw new Error("CommandBuffer: ring is empty");
+    }
+    return chunk;
   }
 
   #peekBack(): CbufChunk {
-    return this.#ring[
+    const chunk = this.#ring[
       (this.#head + this.#count - 1) & (this.#ring.length - 1)
-    ]!;
+    ];
+    if (chunk === undefined) {
+      throw new Error("CommandBuffer: ring is empty");
+    }
+    return chunk;
   }
 
   #grow(): void {

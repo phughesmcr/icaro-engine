@@ -9,7 +9,19 @@
  * @module
  */
 
-import { Con_DPrintf, Con_Printf } from "../common/com_args.ts";
+import {
+  Storage_GetSetting,
+  Storage_HasSettings,
+  Storage_SetSetting,
+} from "../../platform/storage_port.ts";
+import { storage_port } from "../../platform/userdata_port.ts";
+import { Con_DPrintf, Con_Printf } from "../common/con_print.ts";
+import { com_args_state } from "../common/com_args_state.ts";
+import { client_host_state } from "../client_host.ts";
+import { game_client_state } from "../game_client.ts";
+import { key_state, type key_state_t } from "../keys/key_state.ts";
+import { key_lines, keybindings } from "../keys/key_tables.ts";
+import { COM_ListFiles, COM_LoadFileAsString } from "../pak/pak.ts";
 import { cmd_state, type cmd_state_t, createCmdState } from "./cmd_state.ts";
 import {
   createCvarState,
@@ -17,9 +29,13 @@ import {
   type cvar_state_t,
 } from "./cvar_state.ts";
 import { con_state, type con_state_t, createConState } from "./con_state.ts";
-import { CvarRegistry } from "./cvar_registry.ts";
-import { CommandSystem } from "./cmd_system.ts";
-import { ConsoleHost } from "./console_host.ts";
+import { CvarRegistry, type CvarStorageAdapter } from "./cvar_registry.ts";
+import {
+  type CmdClientHost,
+  type CmdComArgsState,
+  CommandSystem,
+} from "./cmd_system.ts";
+import { type ConGameClient, ConsoleHost } from "./console_host.ts";
 
 /** Construction options for `ConsoleSystem`. */
 export interface ConsoleSystemOptions {
@@ -33,6 +49,26 @@ export interface ConsoleSystemOptions {
   printf?: (fmt: string, ...args: unknown[]) => void;
   /** Developer output sink for command and cvar diagnostics (defaults to this instance's `con.dprintf`). */
   dprintf?: (fmt: string, ...args: unknown[]) => void;
+  /** Persistent settings adapter for archived cvars (defaults to disabled storage). */
+  cvarStorage?: CvarStorageAdapter | null;
+  /** Loads a script file for `exec` (defaults to returning `null`). */
+  loadFileAsString?: (path: string) => string | null;
+  /** Returns the active client host for `forwardToServer` (defaults to returning `null`). */
+  getClientHost?: () => CmdClientHost | null;
+  /** Command-line arguments read by `stuffcmds` (defaults to an empty argument vector). */
+  comArgs?: CmdComArgsState;
+  /** Key/edit-line state shared with keyboard input and tab completion (defaults to a fresh isolated `key_state_t`). */
+  keyState?: key_state_t;
+  /** Console edit-line ring buffer (defaults to fresh isolated `key_lines`). */
+  keyLines?: readonly Uint8Array[];
+  /** Keybinding table for `bind`/`unbind` tab completion (defaults to fresh isolated `keybindings`). */
+  keyBindings?: readonly (string | null)[];
+  /** Returns the active game client for menu/screen callbacks (defaults to returning `null`). */
+  getGameClient?: () => ConGameClient | null;
+  /** Lists pak/loose files for `map`/`playdemo` tab completion (defaults to returning `[]`). */
+  listFiles?: (dir: string, ext: string, minsize: number) => string[];
+  /** Writes user files such as `condump.txt` to settings storage (defaults to returning `false`). */
+  setSetting?: (key: string, value: string) => boolean;
 }
 
 /** Options for `ConsoleSystem.reset`. */
@@ -71,11 +107,15 @@ export class ConsoleSystem {
       state: options.cvarState ?? createCvarState(),
       printf,
       dprintf,
+      storage: options.cvarStorage ?? null,
     });
     this.cmds = new CommandSystem(this.cvars, {
       state: options.cmdState ?? createCmdState(),
       printf,
       dprintf,
+      loadFileAsString: options.loadFileAsString,
+      getClientHost: options.getClientHost,
+      comArgs: options.comArgs,
     });
     this.cvars.setHooks({
       cmdExists: (name) => this.cmds.exists(name),
@@ -85,7 +125,15 @@ export class ConsoleSystem {
     });
     this.con = new ConsoleHost(
       { cmds: this.cmds, cvars: this.cvars },
-      { state: options.conState ?? createConState() },
+      {
+        state: options.conState ?? createConState(),
+        keyState: options.keyState,
+        keyLines: options.keyLines,
+        keyBindings: options.keyBindings,
+        getGameClient: options.getGameClient,
+        listFiles: options.listFiles,
+        setSetting: options.setSetting,
+      },
     );
   }
 
@@ -112,10 +160,19 @@ export class ConsoleSystem {
   }
 }
 
+const defaultCvarStorage: CvarStorageAdapter = {
+  hasSettings: Storage_HasSettings,
+  getSetting: Storage_GetSetting,
+  setSetting: Storage_SetSetting,
+  gameDirs: () => storage_port.gameDirs(),
+};
+
 /**
  * Single default `ConsoleSystem` instance backing the C-named facades
- * (`cmd.ts`, `cvar.ts`, `console.ts`), bound directly to `cmd_state`,
- * `cvar_state`, and `con_state`.
+ * (`cmd.ts`, `cvar.ts`, `console.ts`), bound directly to engine singletons
+ * (`cmd_state`, `cvar_state`, `con_state`, `key_state`, `key_lines`,
+ * `keybindings`, `storage_port`, `client_host_state`, `game_client_state`,
+ * `com_args_state`, and `pak.ts`).
  */
 export const defaultConsole: ConsoleSystem = new ConsoleSystem({
   cmdState: cmd_state,
@@ -123,4 +180,14 @@ export const defaultConsole: ConsoleSystem = new ConsoleSystem({
   conState: con_state,
   printf: Con_Printf,
   dprintf: Con_DPrintf,
+  cvarStorage: defaultCvarStorage,
+  loadFileAsString: COM_LoadFileAsString,
+  getClientHost: () => client_host_state.host,
+  comArgs: com_args_state,
+  keyState: key_state,
+  keyLines: key_lines,
+  keyBindings: keybindings,
+  getGameClient: () => game_client_state.client,
+  listFiles: COM_ListFiles,
+  setSetting: Storage_SetSetting,
 });

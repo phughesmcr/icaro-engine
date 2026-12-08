@@ -36,8 +36,9 @@ export {
   RemoveLink,
 } from "./link.ts";
 
+export { COM_Parse } from "./sz.ts";
+
 export {
-  COM_Parse,
   ComParser,
   type parse_state_t,
   Q_atof,

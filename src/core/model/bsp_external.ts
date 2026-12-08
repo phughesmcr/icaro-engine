@@ -153,17 +153,14 @@ export function loadLightingData(
   // LordHavoc: check for a .lit file
   const litfilename = COM_StripExtension(loadmodel.name) + ".lit";
   const lit = clientAssets === true ? COM_FindFile(litfilename) : null;
-  if (lit !== null) {
+  if (
+    lit !== null &&
+    fromLowerGameDir(ctx, litfilename, lit.path_id) === false
+  ) {
     // use lit file only from the same gamedir as the map
     // itself or from a searchpath with higher priority.
-    const map = COM_FindFile(loadmodel.name);
     const data = lit.data;
-    if (map !== null && lit.path_id < map.path_id) {
-      Con_DPrintf(
-        "ignored %s from a gamedir with lower priority\n",
-        litfilename,
-      );
-    } else if (
+    if (
       lit.size >= 8 &&
       data[0] === 0x51 &&
       data[1] === 0x4c &&

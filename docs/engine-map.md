@@ -87,7 +87,7 @@ andrei-drexler/ironwail, compared with src/ Origin headers. December 2026.
 | `src/core/pak/` | `PakFileSystem` (`pak_fs.ts`), binary `.pak` format/validation/CRC/Latin-1 (`pak_format.ts`), lazy disk/HTTP-Range/Blob readers (`pak_readers.ts`), and `COM_*` facade (`pak.ts`). |
 | `src/core/keys/` | `KeySystem` (`key_system.ts`), keybinding table (`key_bindings.ts`), console/chat editor & history (`key_editor.ts`), `keys.ts`, `key_state.ts`, `key_tables.ts`. |
 | `src/core/` | host, host_cmd, mathlib, crc, zone, net. |
-| `src/core/model/` | `ModelCache` (`model_cache.ts`, `model.ts`, `mod_shared.ts`, `model_state.ts`, `mod_types.ts`), BSP (`mod_brush.ts`, `bsp_bspx.ts`, `bsp_external.ts`, `bsp_lumps.ts`), alias (`mod_alias.ts`), and sprite (`mod_sprite.ts`). WinQuake model.c and gl_model.c are merged here. GPU upload is src/render/gl_model_upload.ts. |
+| `src/core/model/` | `ModelCache` (`model_cache.ts`, `model.ts`, `mod_shared.ts`, `model_state.ts`, `mod_types.ts`), BSP (`mod_brush.ts`, `bsp_bspx.ts`, `bsp_external.ts`, `bsp_geometry.ts`, `bsp_tree.ts`), alias (`mod_alias.ts`), and sprite (`mod_sprite.ts`). WinQuake model.c and gl_model.c are merged here. GPU upload is src/render/gl_model_upload.ts. |
 | `src/render/` | GLQuake on Three.js (WebGPU, WebGL2 fallback). gl_world_*.ts draws the world. Lightmaps are built in GL_BuildLightmaps on R_NewMap. Only src/app/ imports this folder. |
 | `src/games/quake/` | Status bar, HUD, menu skins, item bits, default cfg. |
 | `src/games/shared/` | Menus, temp entities (cl_tent.c), protocol re-exports. |
@@ -170,7 +170,7 @@ set, seta, and Cvar_Create (cvar.ts cites Quakespasm-Spiked cvar.c), BSPX
 RGBLIGHTING, protocols 666 and 999, clientstat, HUD CSQC draw, DP math and FRIK
 strings that pr_extbuiltins already implements, pr_checkextension cvar (default
 1; honesty differs, see the shared row), external _glow and _luma, trigger-touch
-fix in world.ts, unsigned clipnode children in bsp_lumps.ts and Mod_MakeHull0 in mod_brush.ts, ^
+fix in world.ts, unsigned clipnode children in bsp_tree.ts and Mod_MakeHull0 in mod_brush.ts, ^
 markup in gl_draw.ts. These are in src/, so they are confirmation items, not gap
 rows.
 
@@ -431,7 +431,7 @@ Replaced.
 | Ported | image.c | PNG, TGA, and external textures. | src/core/image.ts | QuakeSpasm |
 | Ported | bspfile.h | BSP lumps, including BSP2. | src/core/bspfile.ts | WinQuake; QuakeSpasm |
 | Ported | wad.c | gfx.wad lumps for pics and conchars. | src/core/client/wad.ts | WinQuake |
-| Ported | Protocols 666 and 999, BSP2, .lit | Fitz and RMQ protocol, BSP2 brushes, and lit lightmaps. | src/core/protocol_defs.ts, src/core/model/mod_brush.ts, bsp_bspx.ts, bsp_external.ts, bsp_lumps.ts, src/core/pak/pak.ts | QuakeSpasm; Ironwail |
+| Ported | Protocols 666 and 999, BSP2, .lit | Fitz and RMQ protocol, BSP2 brushes, and lit lightmaps. | src/core/protocol_defs.ts, src/core/model/mod_brush.ts, bsp_bspx.ts, bsp_external.ts, bsp_geometry.ts, bsp_tree.ts, src/core/pak/pak.ts | QuakeSpasm; Ironwail |
 
 #### Platform
 

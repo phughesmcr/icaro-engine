@@ -231,10 +231,7 @@ export class ConsoleBuffer {
           rowBuf[x] = this.text[start + x] & 0x7f;
         }
         rows.push(
-          String.fromCharCode.apply(
-            null,
-            rowBuf.subarray(0, end) as unknown as number[],
-          ),
+          Reflect.apply(String.fromCharCode, null, rowBuf.subarray(0, end)),
         );
       }
     }
