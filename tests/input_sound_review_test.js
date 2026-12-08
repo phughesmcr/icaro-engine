@@ -358,6 +358,39 @@ stateTest(
   },
 );
 
+stateTest("S_LoadSound refuses damaged files", () => {
+  const DATA_LENGTH = 40; // makeWav's data chunk length, with no cue
+  const RATE = 24;
+  const damage = (offset, value) => {
+    const wav = makeWav(2000);
+    new DataView(wav.buffer).setUint32(offset, value, true);
+    return wav;
+  };
+  addFakePack([
+    { name: "sound/review/cut.wav", data: makeWav(2000).subarray(0, 1000) },
+    { name: "sound/review/long.wav", data: damage(DATA_LENGTH, 2001) },
+    { name: "sound/review/huge.wav", data: damage(DATA_LENGTH, 0x7ffffff0) },
+    { name: "sound/review/rate0.wav", data: damage(RATE, 0) },
+    { name: "sound/review/rateneg.wav", data: damage(RATE, 0x80000000) },
+    { name: "sound/review/exact.wav", data: damage(DATA_LENGTH, 2000) },
+  ]);
+
+  withSound(() => {
+    for (const name of ["cut", "long", "huge", "rate0", "rateneg"]) {
+      const sfx = snd_dma.S_PrecacheSound("review/" + name + ".wav");
+      assertEqual(sfx.cache, null, name + " refused");
+    }
+    const exact = snd_dma.S_PrecacheSound("review/exact.wav");
+    assertEqual(exact.cache.length, 2000, "data up to the last byte loads");
+  });
+});
+
+stateTest("GetWavinfo counts whole 16-bit samples", () => {
+  const wav = makeWav(4, { bits: 16 });
+  new DataView(wav.buffer).setUint32(40, 7, true);
+  assertEqual(snd_mem.GetWavinfo("odd", wav, wav.length).samples, 3, "7 bytes");
+});
+
 stateTest("GetWavinfo drops a loop that starts at or past the end", () => {
   const lateWav = makeWav(400, { loopstart: 400 });
   const late = snd_mem.GetWavinfo("latecue", lateWav, lateWav.length);

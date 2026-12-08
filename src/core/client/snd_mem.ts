@@ -36,25 +36,27 @@ function GetLittleLong(): number {
   return val;
 }
 
+/**
+ * QuakeSpasm/Ironwail snd_mem.c: a chunk whose header or data runs past the end
+ * of the file counts as missing. id's reads on past the end.
+ */
 function FindNextChunk(name: string): void {
   while (true) {
-    data_p = last_chunk;
-
-    if (data_p >= iff_end) {
-      // didn't find the chunk
+    // need at least 8 bytes for a chunk
+    if (last_chunk + 8 >= iff_end) {
       data_p = -1;
       return;
     }
 
-    data_p += 4;
+    data_p = last_chunk + 4;
     iff_chunk_len = GetLittleLong();
-    if (iff_chunk_len < 0) {
+    if (iff_chunk_len < 0 || iff_chunk_len > iff_end - data_p) {
       data_p = -1;
       return;
     }
 
+    last_chunk = data_p + ((iff_chunk_len + 1) & ~1);
     data_p -= 8;
-    last_chunk = data_p + 8 + ((iff_chunk_len + 1) & ~1);
 
     // Compare 4-byte chunk name
     const n0 = name.charCodeAt(0);
@@ -170,7 +172,7 @@ export function GetWavinfo(
   }
 
   data_p += 4;
-  const samples = GetLittleLong() / info.width;
+  const samples = Math.floor(GetLittleLong() / info.width);
 
   if (info.samples) {
     if (samples < info.samples) {
@@ -295,6 +297,13 @@ export function S_LoadSound(s: sfx_t | null): sfxcache_t | null {
 
   if (!sound_state.shm) {
     Con_Printf("S_LoadSound: sound system not initialized\n");
+    return null;
+  }
+
+  // Web-only: the references divide by the rate unchecked, which here would
+  // throw a RangeError out of the Uint8Array below
+  if (info.rate <= 0) {
+    Con_Printf("%s has a bad sample rate\n", s.name);
     return null;
   }
 
