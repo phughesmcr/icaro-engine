@@ -126,6 +126,8 @@ class FakeSession {
  * @param {number} [options.delayMs] one-way delivery delay
  * @param {boolean} [options.datagrams] whether datagrams are supported
  * @param {number} [options.maxDatagramSize]
+ * @param {boolean} [options.createWritable] give the client's datagrams the W3C
+ *   draft's createWritable() in place of the writable it removed
  * @param {Promise<unknown>} [options.ready] override for both ready promises
  */
 export function createFakeWebTransportPair(options = {}) {
@@ -153,8 +155,11 @@ export function createFakeWebTransportPair(options = {}) {
     datagrams: withDatagrams ?
       {
         readable: dgS2C.readable,
-        writable: dgC2S.writable,
+        ...(options.createWritable === true ?
+          { createWritable: () => dgC2S.writable } :
+          { writable: dgC2S.writable }),
         maxDatagramSize,
+        outgoingMaxAge: Infinity,
       } :
       null,
     createBidirectionalStream() {
