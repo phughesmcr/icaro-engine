@@ -457,7 +457,7 @@ async function Host_Init_Server() {
   // (docs/design/engine-interfaces.md 2.2; was r_scene.isDedicated)
   Mod_SetLoadClientAssets(false);
 
-  // Set max clients BEFORE NET_Init so socket pool is properly sized
+  // Set max clients BEFORE NET_Init so that it allows enough sockets
   svs.maxclients = CONFIG.maxClients;
   svs.maxclientslimit = CONFIG.maxClients;
   svs.clients = [];

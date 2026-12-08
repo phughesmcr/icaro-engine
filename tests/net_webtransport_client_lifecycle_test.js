@@ -1,4 +1,5 @@
 import { assert, assertEqual } from "./support/assert.js";
+import { freeSocketCount } from "./support/net_sockets.js";
 import { key_state } from "../src/core/keys/key_state.ts"; // Lifecycle tests for the browser driver (src/platform/browser/net_webtransport.ts), connected
 // to the real server driver through in-memory WebTransport pairs.
 
@@ -64,12 +65,6 @@ client.WT_SetTimeouts({
   handshakeMs: 1000,
   closeFlushMs: 300,
 });
-
-function freeSocketCount() {
-  let n = 0;
-  for (let s = net_state.net_freeSockets; s != null; s = s.next) n++;
-  return n;
-}
 
 // Each new transport is a fake pair whose server end goes to the server driver.
 function useServerDriver(options = {}) {

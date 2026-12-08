@@ -83,75 +83,41 @@ export const HOSTCACHESIZE = 8;
 
 export const MAX_NET_DRIVERS = 8;
 
-// qsocket_t - network socket structure
-
+/**
+ * One connection's socket, made by NET_NewQSocket. net.h's fields for its
+ * linked list, its UDP and serial drivers and its send buffer are left out.
+ */
 export class qsocket_t implements QSocket {
-  // Types only (declare: no emitted fields), for 5T0's typed net_qsocket.ts;
-  // net.ts itself is typed in step 5T3.
-  declare next: qsocket_t | null;
-  declare connecttime: number;
-  declare lastMessageTime: number;
-  declare lastSendTime: number;
-  declare disconnected: boolean;
-  /** web-only: NET_GetMessage/NET_Send* saw the connection die (NET_NewQSocket) */
-  declare lost: boolean;
-  declare canSend: boolean;
-  declare sendNext: boolean;
-  declare driver: number;
-  declare socket: number;
+  connecttime = 0;
+  lastMessageTime = 0;
+  /** set by NET_FreeQSocket: the socket is closed for good */
+  disconnected = false;
+  /** web-only: NET_GetMessage/NET_Send* saw the connection die */
+  lost = false;
+  canSend = true;
+  /** its driver's index in net_drivers */
+  driver = 0;
   /** the driver's own connection state (C: void *driverdata) */
-  declare driverdata: unknown;
-  declare ackSequence: number;
-  declare hasAck: boolean;
-  declare sendSequence: number;
-  declare unreliableSendSequence: number;
-  declare sendMessageLength: number;
-  declare sendMessage: Uint8Array;
-  declare receiveSequence: number;
-  declare unreliableReceiveSequence: number;
-  declare receiveMessageLength: number;
-  declare receiveMessage: Uint8Array;
-  declare addr: unknown;
-  declare address: string;
-  declare maxdatagram: number;
-
-  constructor() {
-    this.next = null;
-    this.connecttime = 0;
-    this.lastMessageTime = 0;
-    this.lastSendTime = 0;
-
-    this.disconnected = false;
-    this.canSend = false;
-    this.sendNext = false;
-
-    this.driver = 0;
-    this.socket = 0;
-    this.driverdata = null;
-
-    this.ackSequence = 0;
-    this.hasAck = false; // true once the peer has acknowledged a sequence
-    this.sendSequence = 0;
-    this.unreliableSendSequence = 0;
-    // C's sendMessage and receiveMessage are NET_MAXMESSAGE arrays in every
-    // socket. Only the loopback driver uses them here, and it sizes its own
-    // queue (Loop_SizeQueue), so the socket pool doesn't hold 128 KB a slot.
-    this.sendMessageLength = 0;
-    this.sendMessage = new Uint8Array(0);
-
-    this.receiveSequence = 0;
-    this.unreliableReceiveSequence = 0;
-    this.receiveMessageLength = 0;
-    this.receiveMessage = new Uint8Array(0);
-
-    this.addr = null;
-    this.address = "";
-
-    // Largest unreliable payload the driver can send as one datagram, or 0
-    // if unknown. The WebTransport server sets it; SV_ClientDatagramSize
-    // sizes the client's datagram from it.
-    this.maxdatagram = 0;
-  }
+  driverdata: unknown = null;
+  ackSequence = 0;
+  /** true once the peer has acknowledged a sequence */
+  hasAck = false;
+  sendSequence = 0;
+  receiveSequence = 0;
+  unreliableReceiveSequence = 0;
+  receiveMessageLength = 0;
+  /**
+   * C's is NET_MAXMESSAGE bytes in every socket. Only the loopback driver uses
+   * it here, and sizes it (Loop_SizeQueue).
+   */
+  receiveMessage: Uint8Array = new Uint8Array(0);
+  address = "UNSET ADDRESS";
+  /**
+   * Largest unreliable payload the driver can send as one datagram, or 0 if
+   * unknown. The WebTransport server sets it; SV_ClientDatagramSize sizes the
+   * client's datagram from it.
+   */
+  maxdatagram = 0;
 }
 
 /** C: struct qsockaddr, the driver's own address */
@@ -206,27 +172,6 @@ export class hostcache_t {
     this.driver = 0;
     this.ldriver = 0;
     this.addr = null;
-  }
-}
-
-// PollProcedure - for scheduled network polling
-
-export class PollProcedure {
-  declare next: PollProcedure | null;
-  declare nextTime: number;
-  declare procedure: (arg: unknown) => void;
-  declare arg: unknown;
-
-  constructor(
-    next: PollProcedure | null,
-    nextTime: number,
-    procedure: (arg: unknown) => void,
-    arg: unknown = null,
-  ) {
-    this.next = next || null;
-    this.nextTime = nextTime || 0;
-    this.procedure = procedure;
-    this.arg = arg || null;
   }
 }
 

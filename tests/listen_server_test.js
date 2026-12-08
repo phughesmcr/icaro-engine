@@ -1,4 +1,5 @@
 import { assertEqual } from "./support/assert.js";
+import { openSocket, useSockets } from "./support/net_sockets.js";
 import { com_args_state } from "../src/core/common/com_args_state.ts";
 // Listen-server rules: -listen in Host_FindMaxClients (WinQuake/host.c), and
 // a host tab going away telling its players (Host_PageHide, a web addition).
@@ -89,12 +90,10 @@ Deno.test("Host_PageHide: a listen server sends svc_disconnect to its players; s
     numdrivers: net_state.net_numdrivers,
     active: sv.active,
   };
+  const restoreSockets = useSockets(4);
 
   function remotePlayer() {
-    const sock = new net.qsocket_t();
-    sock.driver = 1;
-    sock.disconnected = false;
-    net_state.net_activeSockets = sock;
+    const sock = openSocket({ driver: 1 });
     const c = new client_t();
     c.active = true;
     c.spawned = false; // no QuakeC to run
@@ -174,7 +173,7 @@ Deno.test("Host_PageHide: a listen server sends svc_disconnect to its players; s
     assertEqual(closed, 1, "connection closed");
     assertEqual(stuck.active, false, "player dropped");
   } finally {
-    net_state.net_activeSockets = null;
+    restoreSockets();
     net_state.net_numdrivers = saved.numdrivers;
     net.net_drivers[0] = saved.drivers[0];
     net.net_drivers[1] = saved.drivers[1];

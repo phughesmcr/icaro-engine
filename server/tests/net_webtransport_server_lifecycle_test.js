@@ -1,4 +1,5 @@
 import { assert, assertEqual } from "../../tests/support/assert.js";
+import { openSockets } from "../../tests/support/net_sockets.js";
 // Session lifecycle tests for server/net_webtransport_server.ts, driven
 // through in-memory WebTransport pairs (tests/support/fake_webtransport.js).
 
@@ -108,7 +109,7 @@ Deno.test("a pending socket waits while every client slot is taken, then times o
       "socket stays queued",
     );
 
-    // Never accepted: the driver closes it and returns the socket to the pool.
+    // Never accepted: the driver closes it and frees the socket.
     await waitFor(
       () => client.pair.session.isClosed,
       2000,
@@ -119,10 +120,7 @@ Deno.test("a pending socket waits while every client slot is taken, then times o
       0,
       "pending queue emptied",
     );
-    assert(
-      net_state.net_activeSockets === null,
-      "socket returned to the free list",
-    );
+    assertEqual(openSockets().length, 0, "open sockets");
   } finally {
     await teardown();
   }
@@ -311,13 +309,13 @@ Deno.test("the server flushes its final reliable message before closing", async 
   }
 });
 
-Deno.test("a stale transport close does not touch a reused socket", async () => {
+Deno.test("a stale transport close does not touch the next connection", async () => {
   const teardown = setupServer({ config: { closeFlushMs: 200 } });
   try {
     const first = await connectRaw();
     const [sockA] = svCheckForNewClients();
 
-    // SV_DropClient -> NET_Close: driver close, then the socket goes back to the pool.
+    // SV_DropClient -> NET_Close: driver close, then the socket is freed.
     server.WT_Close(sockA);
     netMain.NET_FreeQSocket(sockA);
     svs.clients[0].active = false;
@@ -325,10 +323,7 @@ Deno.test("a stale transport close does not touch a reused socket", async () => 
 
     const second = await connectRaw();
     const [sockB] = svCheckForNewClients();
-    assert(
-      sockB === sockA,
-      "pool handed the same socket object to the new connection",
-    );
+    assert(sockB !== sockA, "each connection has its own socket");
     const connB = sockB.driverdata;
 
     // The old transport now closes (peer and timer); the new owner is untouched.
@@ -339,6 +334,7 @@ Deno.test("a stale transport close does not touch a reused socket", async () => 
       "socket still owned by the new connection",
     );
     assertEqual(server.WT_QGetMessage(sockB), 0, "new connection still alive");
+    assertEqual(sockA.disconnected, true, "the old socket stays closed");
     assert(second.pair.session.isClosed === false, "new transport still open");
   } finally {
     await teardown();
@@ -352,7 +348,7 @@ Deno.test("a closing transport leaves a socket that now belongs to another conne
     // socket itself has been handed to someone else.
     const client = await connectRaw();
     assertEqual(server.WT_GetSessionStatsForTest().pending, 1, "socket queued");
-    const sock = net_state.net_activeSockets;
+    const [sock] = openSockets();
     const connA = sock.driverdata;
     const other = { connected: true, pendingMessages: [] };
     sock.driverdata = other;
@@ -374,8 +370,8 @@ Deno.test("a closing transport leaves a socket that now belongs to another conne
       "socket not freed from the queue",
     );
     assert(
-      net_state.net_activeSockets === sock && sock.disconnected === false,
-      "socket not returned to the pool",
+      openSockets().includes(sock) && sock.disconnected === false,
+      "socket still open",
     );
 
     // Hand it back so teardown can free it normally.

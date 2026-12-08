@@ -119,7 +119,6 @@ export function Loop_Connect(host: string | null): qsocket_t | null {
   Loop_SizeQueue(loop_client);
 
   loop_client.receiveMessageLength = 0;
-  loop_client.sendMessageLength = 0;
   loop_client.canSend = true;
 
   if (!loop_server) {
@@ -134,7 +133,6 @@ export function Loop_Connect(host: string | null): qsocket_t | null {
   Loop_SizeQueue(loop_server);
 
   loop_server.receiveMessageLength = 0;
-  loop_server.sendMessageLength = 0;
   loop_server.canSend = true;
 
   loop_client.driverdata = loop_server;
@@ -153,10 +151,8 @@ export function Loop_CheckNewConnections(): qsocket_t | null {
   // them unchecked too)
   const server = loop_server!;
   const client = loop_client!;
-  server.sendMessageLength = 0;
   server.receiveMessageLength = 0;
   server.canSend = true;
-  client.sendMessageLength = 0;
   client.receiveMessageLength = 0;
   client.canSend = true;
   return server;
@@ -289,7 +285,6 @@ export function Loop_Close(sock: qsocket_t): void {
   }
 
   sock.receiveMessageLength = 0;
-  sock.sendMessageLength = 0;
   sock.canSend = true;
   if (sock === loop_client) {
     loop_client = null;

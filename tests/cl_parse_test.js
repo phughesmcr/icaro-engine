@@ -1,5 +1,6 @@
 // cl_parse.ts: server messages (achievements, lazily loaded maps).
 import { assert, assertEqual } from "./support/assert.js";
+import { openSocket, useSockets } from "./support/net_sockets.js";
 import { msg_state } from "../src/core/common/msg_state.ts";
 
 // Load the renderer's module cycle in its safe order.
@@ -24,7 +25,6 @@ const { SV_SendServerinfo } = await import("../src/core/server/sv_main.ts");
 const { client_t, sv, svs } = await import("../src/core/server/server.ts");
 const { server_context } = await import("../src/core/server_context.ts");
 const { quakeGame } = await import("../src/games/quake/game.ts");
-const { net_state } = await import("../src/core/net/net_state.ts");
 const { SZ_Alloc } = await import("../src/core/common/common.ts");
 const { COM_SetLooseFileBasePath } = await import("../src/core/pak/pak.ts");
 const {
@@ -90,8 +90,7 @@ Deno.test("svc_achievement is read and ignored, and the next message still parse
 async function lazyMapCase(write, check) {
   const FAKE_DRIVER = net.MAX_NET_DRIVERS - 1;
   const savedDriver = net.net_drivers[FAKE_DRIVER];
-  const savedActive = net_state.net_activeSockets;
-  const savedFree = net_state.net_freeSockets;
+  const restoreSockets = useSockets(1);
   const saved = {
     state: cls.state,
     netcon: cls.netcon,
@@ -125,12 +124,10 @@ async function lazyMapCase(write, check) {
   };
 
   try {
-    const sock = new net.qsocket_t();
-    sock.disconnected = false;
-    sock.driver = FAKE_DRIVER;
-    sock.address = "wts://127.0.0.1:4434";
-    sock.next = null;
-    net_state.net_activeSockets = sock;
+    const sock = openSocket({
+      driver: FAKE_DRIVER,
+      address: "wts://127.0.0.1:4434",
+    });
 
     // Connected to a remote server, as Host_Connect_f leaves it.
     cls.state = ca_connected;
@@ -174,8 +171,7 @@ async function lazyMapCase(write, check) {
     await new Promise((resolve) => setTimeout(resolve, 50));
   } finally {
     net.net_drivers[FAKE_DRIVER] = savedDriver;
-    net_state.net_activeSockets = savedActive;
-    net_state.net_freeSockets = savedFree;
+    restoreSockets();
     cls.state = saved.state;
     cls.netcon = saved.netcon;
     cls.signon = saved.signon;
@@ -842,13 +838,8 @@ async function fuzzServerMessages(protocol, flagList, count) {
     cl.scores = [new client.scoreboard_t()];
     cl.viewentity = 1;
     if (sock === null || sock.disconnected) {
-      sock = new net.qsocket_t();
-      sock.disconnected = false;
-      sock.driver = net.MAX_NET_DRIVERS - 1;
-      sock.address = "fuzz";
-      // CL_Disconnect closes it, which frees a socket on the active list
-      sock.next = net_state.net_activeSockets;
-      net_state.net_activeSockets = sock;
+      // CL_Disconnect closes it
+      sock = openSocket({ driver: net.MAX_NET_DRIVERS - 1, address: "fuzz" });
     }
     cls.state = ca_connected;
     cls.netcon = sock;

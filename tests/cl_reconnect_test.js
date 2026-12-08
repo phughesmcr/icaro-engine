@@ -1,5 +1,6 @@
 // cl_reconnect.ts: reconnecting, rejoining and disconnects.
 import { assertEqual } from "./support/assert.js";
+import { useSockets } from "./support/net_sockets.js";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
@@ -10,7 +11,6 @@ const zone = await import("../src/core/zone.ts");
 const host_cmd = await import("../src/core/host_cmd.ts");
 const { quakeGame } = await import("../src/games/quake/game.ts");
 const net = await import("../src/core/net/net.ts");
-const { net_state } = await import("../src/core/net/net_state.ts");
 const netMain = await import("../src/core/net/net_main.ts");
 const { NET_RegisterBrowserTransports } = await import(
   "../src/app/net_browser.ts"
@@ -541,12 +541,7 @@ netMain.NET_Init();
 svs.maxclients = 4;
 
 // room for the sockets the tests hand out
-for (let i = 0; i < 8; i++) {
-  const sock = new net.qsocket_t();
-  sock.next = net_state.net_freeSockets;
-  sock.disconnected = true;
-  net_state.net_freeSockets = sock;
-}
+useSockets(10);
 
 cls.state = ca_disconnected;
 
