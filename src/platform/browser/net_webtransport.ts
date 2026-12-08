@@ -105,8 +105,11 @@ let USE_CLIENT_OUTBOUND_DATAGRAMS = true;
 const WT_DATAGRAM_MAX_AGE_MS = 50;
 
 // The age counts from when the browser takes a datagram from the writable, not
-// from write(). Once its own queue is full, later writes wait in the writable
-// with no age, so past this many the new move is dropped.
+// from write(). Once its own queue is full (one datagram in Chromium), later
+// writes wait in the writable with no age, and go out late when a stall ends.
+// Past this many unfinished writes the new move is dropped, so at most three
+// wait. Four is about WT_DATAGRAM_MAX_AGE_MS of moves at 72 Hz: fewer would
+// drop moves when the browser is only slow to finish a write.
 const WT_MAX_PENDING_DATAGRAMS = 4;
 
 /** A message to send: a sizebuf_t, or just its data and length */
