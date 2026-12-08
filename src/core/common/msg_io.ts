@@ -25,8 +25,6 @@ import {
   type msg_state_t,
 } from "./msg_state.ts";
 
-export type { msg_anglemode_t, msg_coordmode_t, msg_state_t, SizeBufLike };
-
 // Cached scratch buffers to avoid per-call allocations (Golden Rule #4)
 const floatWriteBuf = new ArrayBuffer(4);
 const floatWriteView = new DataView(floatWriteBuf);

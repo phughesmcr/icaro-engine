@@ -34,9 +34,6 @@ import {
 } from "./mod_types.ts";
 import { createModelState, type model_state_t } from "./model_state.ts";
 
-export type * from "./mod_types.ts";
-export type { model_state_t, ModelUploader };
-
 // Deliberate deviation: 2048 (id: 512; Ironwail's is 4096). mg3/secret2 alone
 // has 525 brush submodels. Only the first 512 are allocated up front; findName
 // adds the rest on demand.

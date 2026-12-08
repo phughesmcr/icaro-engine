@@ -14,11 +14,10 @@ import {
   K_MWHEELUP,
   K_RIGHTARROW,
   K_UPARROW,
-  Key_KeynumToString,
   key_menu,
   Key_SetBinding,
-  keybindings,
 } from "../../core/keys/keys.ts";
+import { Key_KeynumToString, keybindings } from "../../core/keys/key_tables.ts";
 import { M_UpdateHover } from "./menu_dispatch.ts";
 import {
   M_DrawCharacter,

@@ -16,7 +16,7 @@ import type { cmd_add_command_t, CmdExecutionContext } from "./cmd_state.ts";
 import { createCvarState, type cvar_state_t } from "./cvar_state.ts";
 import { Cvar_RegisterCommands, type CvarCommandOps } from "./cvar_cmds.ts";
 
-export type { CvarDesc, TrustFlags };
+export type { CvarDesc };
 
 const NOOP_PRINTF = (): void => {};
 

@@ -11,7 +11,7 @@
  * @module
  */
 
-import { type TrustFlags, URL_SAFE } from "../../platform/trust.ts";
+import { URL_SAFE } from "../../platform/trust.ts";
 import {
   type efrag_t,
   type entity_state_t,
@@ -33,7 +33,6 @@ import type {
 } from "../render_port.ts";
 
 export type {
-  CvarDesc,
   efrag_t,
   entity_state_t,
   entity_t,
@@ -41,7 +40,6 @@ export type {
   GpuTexture,
   gpuTexture,
   GpuTextureSlots,
-  TrustFlags,
 };
 
 // modelgen.h constants

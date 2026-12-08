@@ -33,8 +33,6 @@ import { GL_LoadTexture } from "./mod_shared.ts";
 import { model_state } from "./model_state.ts";
 import { Sys_Error } from "../../platform/sys.ts";
 
-export type { sprite_type_t, spriteframetype_t };
-
 const SIZEOF_DSPRITE = 36;
 const SIZEOF_DSPRITEFRAMETYPE = 4;
 const SIZEOF_DSPRITEFRAME = 16;

@@ -13,6 +13,7 @@ import {
 await import("../src/render/gl_rsurf.ts");
 const cmd = await import("../src/core/console/cmd.ts");
 const keys = await import("../src/core/keys/keys.ts");
+const { keybindings } = await import("../src/core/keys/key_tables.ts");
 const menu = await import("../src/games/quake/menu.ts");
 globalThis.window = { devicePixelRatio: 1 };
 const cvar = await import("../src/core/console/cvar.ts");
@@ -25,36 +26,36 @@ menu.M_Init();
 TC_BindClient();
 
 Deno.test("customize controls binds printable and named keys", () => {
-  const oldBindings = keys.keybindings.slice();
+  const oldBindings = keybindings.slice();
 
   try {
     cmd.Cbuf_Init();
     cmd.Cmd_Init();
     keys.Key_Init();
     menu.M_Init();
-    keys.keybindings.fill(null);
+    keybindings.fill(null);
 
     cmd.Cmd_ExecuteString("menu_keys");
     menu.M_Keydown(keys.K_ENTER);
     menu.M_Keydown(49);
     cmd.Cbuf_Execute();
-    assertEqual(keys.keybindings[49], "+attack", "printable key binding");
+    assertEqual(keybindings[49], "+attack", "printable key binding");
 
     menu.M_Keydown(keys.K_ENTER);
     menu.M_Keydown(keys.K_MOUSE1);
     cmd.Cbuf_Execute();
     assertEqual(
-      keys.keybindings[keys.K_MOUSE1],
+      keybindings[keys.K_MOUSE1],
       "+attack",
       "mouse key binding",
     );
   } finally {
-    keys.keybindings.splice(0, keys.keybindings.length, ...oldBindings);
+    keybindings.splice(0, keybindings.length, ...oldBindings);
   }
 });
 
 Deno.test("customize controls has Ironwail's zoom rows after center view", () => {
-  const oldBindings = keys.keybindings.slice();
+  const oldBindings = keybindings.slice();
 
   try {
     cmd.Cbuf_Init();
@@ -66,11 +67,11 @@ Deno.test("customize controls has Ironwail's zoom rows after center view", () =>
     // Bind one key on every row in turn, going once round the list
     const rows = [];
     for (let i = 0; i < 64; i++) {
-      keys.keybindings.fill(null);
+      keybindings.fill(null);
       menu.M_Keydown(keys.K_ENTER);
       menu.M_Keydown(49);
       cmd.Cbuf_Execute();
-      rows.push(keys.keybindings[49]);
+      rows.push(keybindings[49]);
       menu.M_Keydown(keys.K_DOWNARROW);
     }
     const at = rows.indexOf("centerview");
@@ -80,7 +81,7 @@ Deno.test("customize controls has Ironwail's zoom rows after center view", () =>
       "zoom rows",
     );
   } finally {
-    keys.keybindings.splice(0, keys.keybindings.length, ...oldBindings);
+    keybindings.splice(0, keybindings.length, ...oldBindings);
   }
 });
 

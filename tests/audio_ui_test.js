@@ -5,6 +5,9 @@ import { key_state } from "../src/core/keys/key_state.ts"; // Tests for the soun
 const cmd = await import("../src/core/console/cmd.ts");
 const cvar = await import("../src/core/console/cvar.ts");
 const keys = await import("../src/core/keys/keys.ts");
+const { key_lines, keybindings } = await import(
+  "../src/core/keys/key_tables.ts"
+);
 import { sound_state } from "../src/core/client/sound_state.ts";
 const sound = await import("../src/core/client/sound.ts");
 const { NUM_AMBIENTS } = await import("../src/core/bspfile.ts");
@@ -206,14 +209,14 @@ Deno.test("messagemode2 sets team_message, messagemode clears it", () => {
 Deno.test("Con_ToggleConsole_f resets key_linepos", () => {
   console_.Con_SetExternals({ cls: { state: 2, signon: 0 } }); // ca_connected
   key_state.key_dest = keys.key_console;
-  keys.key_lines[key_state.edit_line][1] = 104;
-  keys.key_lines[key_state.edit_line][2] = 105;
+  key_lines[key_state.edit_line][1] = 104;
+  key_lines[key_state.edit_line][2] = 105;
   key_state.key_linepos = 3;
 
   console_.Con_ToggleConsole_f();
 
   assertEqual(key_state.key_dest, keys.key_game, "key_dest");
-  assertEqual(keys.key_lines[key_state.edit_line][1], 0, "line cleared");
+  assertEqual(key_lines[key_state.edit_line][1], 0, "line cleared");
   assertEqual(key_state.key_linepos, 1, "key_linepos");
 });
 
@@ -660,18 +663,18 @@ Deno.test("the Options menu has a CD Music Volume slider", () => {
 });
 
 Deno.test("the Keys menu refuses to bind backtick", () => {
-  const oldBindings = keys.keybindings.slice();
+  const oldBindings = keybindings.slice();
 
   try {
     menu.M_Init();
-    keys.keybindings.fill(null);
+    keybindings.fill(null);
 
     cmd.Cmd_ExecuteString("menu_keys");
     menu.M_Keydown(keys.K_ENTER);
     menu.M_Keydown(96); // '`'
     cmd.Cbuf_Execute();
-    assertEqual(keys.keybindings[96], null, "backtick unbound");
+    assertEqual(keybindings[96], null, "backtick unbound");
   } finally {
-    keys.keybindings.splice(0, keys.keybindings.length, ...oldBindings);
+    keybindings.splice(0, keybindings.length, ...oldBindings);
   }
 });

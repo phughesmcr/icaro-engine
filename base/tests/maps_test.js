@@ -15,7 +15,8 @@ import {
   COM_EnsureFile,
   COM_LoadPackFile,
 } from "../../src/core/pak/pak.ts";
-import { COM_InitArgv, LOC_Init } from "../../src/core/common/common.ts";
+import { COM_InitArgv } from "../../src/core/common/common.ts";
+import { LOC_Init } from "../../src/core/common/loc.ts";
 import { Cbuf_Init, Cmd_Init } from "../../src/core/console/cmd.ts";
 import { Host_InitCommands } from "../../src/core/host_cmd.ts";
 import { campaign, horde, sv_cheats } from "../../src/core/host.ts";
@@ -72,11 +73,8 @@ import {
   OP_STOREP_FNC,
   PROG_VERSION,
 } from "../../src/core/progs/pr_comp.ts";
-import {
-  Mod_Init,
-  Mod_SetLoadClientAssets,
-  R_InitTextures,
-} from "../../src/core/model/model.ts";
+import { Mod_Init, R_InitTextures } from "../../src/core/model/model.ts";
+import { Mod_SetLoadClientAssets } from "../../src/core/model/mod_shared.ts";
 import { qcvm } from "../../src/core/progs/progs_state.ts";
 import { host_state, host_timing } from "../../src/core/host_state.ts";
 import * as bspfile from "../../src/core/bspfile.ts";

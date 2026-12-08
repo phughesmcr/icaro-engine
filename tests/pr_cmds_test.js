@@ -64,9 +64,9 @@ const consolejs = await import("../src/core/console/console.ts");
 const {
   COM_AddPakSequence,
   COM_FindFile,
-  COM_LAZY_PAK_SIZE,
   COM_SetLazyPakSize,
 } = await import("../src/core/pak/pak.ts");
+const { COM_LAZY_PAK_SIZE } = await import("../src/core/pak/pak_readers.ts");
 const { ss_loading } = await import("../src/core/server/server.ts");
 
 function configureTarget(ent, origin, team) {

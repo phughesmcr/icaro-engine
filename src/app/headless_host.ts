@@ -81,7 +81,7 @@ import { Host_Frame, Host_Init } from "../core/host.ts";
 import { CL_Host_Register } from "../core/client/cl_host.ts";
 import type { GameChoice } from "../core/game_module.ts";
 import { Cbuf_AddText } from "../core/console/cmd.ts";
-import { Mod_SetLoadClientAssets } from "../core/model/model.ts";
+import { Mod_SetLoadClientAssets } from "../core/model/mod_shared.ts";
 import { ca_connected, cls, SIGNONS } from "../core/client/client.ts";
 import { NET_SetBrowserTransports } from "../core/net/net_main.ts";
 import {

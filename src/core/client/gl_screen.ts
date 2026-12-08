@@ -18,8 +18,8 @@ import {
   Con_SetExternals,
 } from "../console/console.ts";
 import { GAME_DEATHMATCH } from "../protocol_defs.ts";
-import { COM_WordWrap } from "../common/common.ts";
-import { COM_ErrorMessage } from "../pak/pak.ts";
+import { COM_WordWrap } from "../common/wordwrap.ts";
+import { COM_ErrorMessage } from "../pak/pak_format.ts";
 import {
   NET_COLUMN_CHOKED,
   NET_COLUMN_DROPPED,

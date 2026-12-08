@@ -19,9 +19,9 @@ const {
   COM_EnsureFile,
   COM_FindFile,
   COM_SetLazyPakSize,
-  COM_LAZY_PAK_SIZE,
   COM_SetLooseFileBasePaths,
 } = await import("../src/core/pak/pak.ts");
+const { COM_LAZY_PAK_SIZE } = await import("../src/core/pak/pak_readers.ts");
 const { writeMap, smallMap } = await import(
   "../tools/formats/synthetic_bsp.js"
 );

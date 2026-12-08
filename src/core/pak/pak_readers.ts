@@ -22,14 +22,6 @@ import {
   PakError,
 } from "./pak_format.ts";
 
-export type {
-  com_progress_t,
-  LoadPackOptions,
-  pack_t,
-  pak_reader_t,
-  pak_sync_reader_t,
-};
-
 /** HTTP fetch function signature accepted by `createRangeReader` and `PakFileSystem`. */
 export type PakFetchFn = (
   url: string,

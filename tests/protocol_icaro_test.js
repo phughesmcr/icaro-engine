@@ -17,7 +17,17 @@ import { TD_Mount } from "./support/test_data.js";
 import { server_context } from "../src/core/server_context.ts";
 import { qcvm } from "../src/core/progs/progs_state.ts";
 import { host_state } from "../src/core/host_state.ts";
-import { msg_state } from "../src/core/common/msg_state.ts";
+import {
+  MSG_ANGLE_16,
+  MSG_ANGLE_8,
+  MSG_ANGLE_FLOAT,
+  MSG_COORD_16,
+  MSG_COORD_24,
+  MSG_COORD_FLOAT,
+  MSG_COORD_INT32_16,
+  MSG_COORD_INT32_8,
+  msg_state,
+} from "../src/core/common/msg_state.ts";
 
 // Bootstrap the client renderer graph in its established safe import order.
 await import("../src/render/gl_rsurf.ts");
@@ -275,15 +285,15 @@ Deno.test("MSG_WriteCoord sends int32 eighths that read back past +-4096", () =>
     common.SZ_Clear(msg);
     common.MSG_WriteCoord16(msg, -4096);
     common.MSG_WriteCoord16(msg, 4095.875);
-    msg_state.msg_coordmode = common.MSG_COORD_16;
-    msg_state.msg_anglemode = common.MSG_ANGLE_8;
+    msg_state.msg_coordmode = MSG_COORD_16;
+    msg_state.msg_anglemode = MSG_ANGLE_8;
     common.MSG_BeginReading();
     assertEqual(common.MSG_ReadCoord(), -4096, "short coord");
     assertEqual(common.MSG_ReadCoord(), 4095.875, "short coord");
     assertEqual(msg_state.msg_readcount, 4, "two bytes per short coord");
   } finally {
-    msg_state.msg_coordmode = common.MSG_COORD_INT32_8;
-    msg_state.msg_anglemode = common.MSG_ANGLE_8;
+    msg_state.msg_coordmode = MSG_COORD_INT32_8;
+    msg_state.msg_anglemode = MSG_ANGLE_8;
     msg_state.net_message = saved;
   }
 });
@@ -357,7 +367,7 @@ Deno.test("an unknown protocol is a Host_Error, and CL_SetProtocol keeps the rea
     assertEqual(cl.protocol, PROTOCOL_VERSION, "cl.protocol unchanged");
     assertEqual(
       msg_state.msg_coordmode,
-      common.MSG_COORD_16,
+      MSG_COORD_16,
       "modes unchanged",
     );
   } finally {
@@ -717,29 +727,28 @@ function writeAngleShort(m, a) {
 
 Deno.test("PROTOCOL_RMQ's flags pick Ironwail's coordinate and angle modes", () => {
   const savedProtocol = cl.protocol;
-  const C = common;
   const cases = [
-    [PROTOCOL_FITZQUAKE, 0, C.MSG_COORD_16, C.MSG_ANGLE_8],
-    [PROTOCOL_RMQ, 0, C.MSG_COORD_16, C.MSG_ANGLE_8],
+    [PROTOCOL_FITZQUAKE, 0, MSG_COORD_16, MSG_ANGLE_8],
+    [PROTOCOL_RMQ, 0, MSG_COORD_16, MSG_ANGLE_8],
     // demo3's flags
     [
       PROTOCOL_RMQ,
       PRFL_SHORTANGLE | PRFL_INT32COORD,
-      C.MSG_COORD_INT32_16,
-      C.MSG_ANGLE_16,
+      MSG_COORD_INT32_16,
+      MSG_ANGLE_16,
     ],
-    [PROTOCOL_RMQ, PRFL_24BITCOORD, C.MSG_COORD_24, C.MSG_ANGLE_8],
+    [PROTOCOL_RMQ, PRFL_24BITCOORD, MSG_COORD_24, MSG_ANGLE_8],
     // float > int32 > 24-bit; float > short
     [
       PROTOCOL_RMQ,
       PRFL_FLOATCOORD | PRFL_INT32COORD | PRFL_24BITCOORD | PRFL_FLOATANGLE |
       PRFL_SHORTANGLE,
-      C.MSG_COORD_FLOAT,
-      C.MSG_ANGLE_FLOAT,
+      MSG_COORD_FLOAT,
+      MSG_ANGLE_FLOAT,
     ],
-    [PROTOCOL_RMQ, PRFL_INT32COORD | PRFL_24BITCOORD, C.MSG_COORD_INT32_16, 0],
-    [PROTOCOL_VERSION, 0, C.MSG_COORD_16, C.MSG_ANGLE_8],
-    [PROTOCOL_ICARO, 0, C.MSG_COORD_INT32_8, C.MSG_ANGLE_8],
+    [PROTOCOL_RMQ, PRFL_INT32COORD | PRFL_24BITCOORD, MSG_COORD_INT32_16, 0],
+    [PROTOCOL_VERSION, 0, MSG_COORD_16, MSG_ANGLE_8],
+    [PROTOCOL_ICARO, 0, MSG_COORD_INT32_8, MSG_ANGLE_8],
   ];
   try {
     for (const [protocol, flags, coordmode, anglemode] of cases) {

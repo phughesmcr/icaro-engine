@@ -3,10 +3,35 @@
 import { assertEqual, assertThrows } from "./support/assert.js";
 import { FZ_BoundReads } from "./support/fuzz.js";
 import { net_message } from "../src/platform/net_framing.ts";
-import { parse_state } from "../src/core/common/parse_state.ts";
-import { msg_state } from "../src/core/common/msg_state.ts";
-import { com_args_state } from "../src/core/common/com_args_state.ts";
+import {
+  createParseState,
+  parse_state,
+} from "../src/core/common/parse_state.ts";
+import {
+  createMsgState,
+  MSG_ANGLE_16,
+  MSG_ANGLE_8,
+  MSG_ANGLE_FLOAT,
+  MSG_COORD_16,
+  MSG_COORD_24,
+  MSG_COORD_FLOAT,
+  MSG_COORD_INT32_16,
+  MSG_COORD_INT32_8,
+  msg_state,
+} from "../src/core/common/msg_state.ts";
+import {
+  com_args_state,
+  createComArgsState,
+} from "../src/core/common/com_args_state.ts";
 import { scanComToken } from "../src/core/common/parse.ts";
+import { COM_SkipPath } from "../src/core/common/path.ts";
+import {
+  COM_AdvanceLineWrapped,
+  COM_WordWrap,
+} from "../src/core/common/wordwrap.ts";
+import { SizeBuf } from "../src/core/common/sizebuf.ts";
+import { MsgReader, MsgWriter } from "../src/core/common/msg_io.ts";
+import { CommandArgs } from "../src/core/common/com_args_host.ts";
 import {
   CRC_Block,
   CRC_Init,
@@ -17,6 +42,8 @@ import {
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
 const common = await import("../src/core/common/common.ts");
+const { defaultMsgReader } = await import("../src/core/common/msg.ts");
+const { defaultComArgs } = await import("../src/core/common/com_args.ts");
 await import("../src/core/pak/pak.ts");
 const cmd = await import("../src/core/console/cmd.ts");
 const zone = await import("../src/core/zone.ts");
@@ -283,26 +310,26 @@ Deno.test("MSG_ReadCoord and MSG_ReadAngle handle all protocol modes, and MSG_Wr
     common.MSG_WriteString(sb, "hi");
 
     common.MSG_BeginReading();
-    msg_state.msg_coordmode = common.MSG_COORD_16;
+    msg_state.msg_coordmode = MSG_COORD_16;
     assertEqual(common.MSG_ReadCoord(), 12.5, "MSG_COORD_16");
-    msg_state.msg_coordmode = common.MSG_COORD_INT32_8;
+    msg_state.msg_coordmode = MSG_COORD_INT32_8;
     assertEqual(common.MSG_ReadCoord(), -100.25, "MSG_COORD_INT32_8");
-    msg_state.msg_coordmode = common.MSG_COORD_24;
+    msg_state.msg_coordmode = MSG_COORD_24;
     assertEqual(
       Math.abs(common.MSG_ReadCoord() - 7.2) < 1e-6,
       true,
       "MSG_COORD_24",
     );
-    msg_state.msg_coordmode = common.MSG_COORD_FLOAT;
+    msg_state.msg_coordmode = MSG_COORD_FLOAT;
     assertEqual(common.MSG_ReadCoord(), 3.5, "MSG_COORD_FLOAT");
-    msg_state.msg_coordmode = common.MSG_COORD_INT32_16;
+    msg_state.msg_coordmode = MSG_COORD_INT32_16;
     assertEqual(common.MSG_ReadCoord(), -2, "MSG_COORD_INT32_16");
 
-    msg_state.msg_anglemode = common.MSG_ANGLE_8;
+    msg_state.msg_anglemode = MSG_ANGLE_8;
     assertEqual(common.MSG_ReadAngle(), 90, "MSG_ANGLE_8");
-    msg_state.msg_anglemode = common.MSG_ANGLE_16;
+    msg_state.msg_anglemode = MSG_ANGLE_16;
     assertEqual(common.MSG_ReadAngle(), 45, "MSG_ANGLE_16");
-    msg_state.msg_anglemode = common.MSG_ANGLE_FLOAT;
+    msg_state.msg_anglemode = MSG_ANGLE_FLOAT;
     assertEqual(common.MSG_ReadAngle(), 123.5, "MSG_ANGLE_FLOAT");
 
     assertEqual(common.MSG_ReadString(), "", "null string");
@@ -482,45 +509,45 @@ Deno.test("SZ_Write handles Uint8Array full and partial, number arrays, strings,
 
 Deno.test("COM_AdvanceLineWrapped and COM_WordWrap wrap lines without scratch aliasing", () => {
   assertEqual(
-    common.COM_AdvanceLineWrapped("hello world", 0, 8),
+    COM_AdvanceLineWrapped("hello world", 0, 8),
     6,
     "wraps before world",
   );
   assertEqual(
-    common.COM_AdvanceLineWrapped("hello\nworld", 0, 20),
+    COM_AdvanceLineWrapped("hello\nworld", 0, 20),
     5,
     "stops at newline",
   );
   assertEqual(
-    common.COM_AdvanceLineWrapped("superlongword", 0, 5),
+    COM_AdvanceLineWrapped("superlongword", 0, 5),
     5,
     "splits overlong word",
   );
   assertEqual(
-    common.COM_WordWrap("alpha beta gamma\ndelta epsilon", 64, 10),
+    COM_WordWrap("alpha beta gamma\ndelta epsilon", 64, 10),
     "alpha beta\ngamma\ndelta \nepsilon",
     "multi-line wrap",
   );
   assertEqual(
-    common.COM_WordWrap("abcdef", 4, 0),
+    COM_WordWrap("abcdef", 4, 0),
     "abc",
     "maxcols <= 0 truncates to dstsize - 1",
   );
   assertEqual(
-    common.COM_WordWrap("abcdef", 0, 10),
+    COM_WordWrap("abcdef", 0, 10),
     "",
     "dstsize <= 0 returns empty",
   );
 });
 
 Deno.test("state factories create fresh isolated state objects", () => {
-  const p1 = common.createParseState();
-  const p2 = common.createParseState();
+  const p1 = createParseState();
+  const p2 = createParseState();
   p1.com_token = "first";
   assertEqual(p2.com_token, "", "parse states isolated");
 
-  const a1 = common.createComArgsState();
-  const a2 = common.createComArgsState();
+  const a1 = createComArgsState();
+  const a2 = createComArgsState();
   a1.com_argc = 3;
   a1.mission_pack = true;
   assertEqual(a2.com_argc, 0, "com_args_state com_argc default");
@@ -533,13 +560,13 @@ Deno.test("state factories create fresh isolated state objects", () => {
 
   const customBuf = new common.sizebuf_t();
   common.SZ_Alloc(customBuf, 256);
-  const m1 = common.createMsgState(customBuf);
-  const m2 = common.createMsgState();
+  const m1 = createMsgState(customBuf);
+  const m2 = createMsgState();
   assertEqual(m1.net_message, customBuf, "createMsgState binds custom buffer");
   assertEqual(m1.msg_readcount, 0, "msg_readcount default");
   assertEqual(m1.msg_badread, false, "msg_badread default");
-  assertEqual(m1.msg_coordmode, common.MSG_COORD_INT32_8, "default coordmode");
-  assertEqual(m1.msg_anglemode, common.MSG_ANGLE_8, "default anglemode");
+  assertEqual(m1.msg_coordmode, MSG_COORD_INT32_8, "default coordmode");
+  assertEqual(m1.msg_anglemode, MSG_ANGLE_8, "default anglemode");
   assertEqual(
     m2.net_message === customBuf,
     false,
@@ -551,27 +578,27 @@ Deno.test("state factories create fresh isolated state objects", () => {
     "createMsgState() does not alias global net_message",
   );
   assertEqual(
-    new common.MsgReader().state.net_message !== net_message,
+    new MsgReader().state.net_message !== net_message,
     true,
     "new MsgReader() does not alias global net_message",
   );
 });
 
 Deno.test("COM_SkipPath handles no slash, single slash, multiple slashes, trailing slash, and empty string", () => {
-  assertEqual(common.COM_SkipPath("start.bsp"), "start.bsp", "no slash");
+  assertEqual(COM_SkipPath("start.bsp"), "start.bsp", "no slash");
   assertEqual(
-    common.COM_SkipPath("maps/start.bsp"),
+    COM_SkipPath("maps/start.bsp"),
     "start.bsp",
     "single slash",
   );
   assertEqual(
-    common.COM_SkipPath("a/b/c/d.lmp"),
+    COM_SkipPath("a/b/c/d.lmp"),
     "d.lmp",
     "multiple slashes",
   );
-  assertEqual(common.COM_SkipPath("maps/"), "", "trailing slash");
-  assertEqual(common.COM_SkipPath("/"), "", "root slash");
-  assertEqual(common.COM_SkipPath(""), "", "empty string");
+  assertEqual(COM_SkipPath("maps/"), "", "trailing slash");
+  assertEqual(COM_SkipPath("/"), "", "root slash");
+  assertEqual(COM_SkipPath(""), "", "empty string");
 });
 
 Deno.test("SZ_Print handles empty buffer, NUL-terminated buffer, and non-NUL-terminated buffer", () => {
@@ -634,7 +661,7 @@ Deno.test("scanComToken, ComParser, and COM_Parse handle whitespace, comments, q
   assertEqual(parser.token, "", "ComParser clears token at EOF");
 
   // COM_Parse
-  const state = common.createParseState();
+  const state = createParseState();
   const comParsed = [];
   let rest = input;
   while (true) {
@@ -749,18 +776,18 @@ Deno.test("MSG_ReadString handles 512-byte chunk boundaries and high-bit bytes a
 
 Deno.test("SizeBuf instances operate independently with isolated onHostError without mutating szHooks", () => {
   const customErrors = [];
-  const bufA = new common.SizeBuf({
+  const bufA = new SizeBuf({
     size: 256,
     onHostError(msg) {
       customErrors.push(msg);
       throw new Error("isolated: " + msg);
     },
   });
-  const bufB = new common.SizeBuf({ size: 256, allowoverflow: true });
+  const bufB = new SizeBuf({ size: 256, allowoverflow: true });
 
   // sizebuf_t remains an alias for SizeBuf with identical zero-arg defaults
   const legacy = new common.sizebuf_t();
-  assertEqual(legacy instanceof common.SizeBuf, true, "sizebuf_t is SizeBuf");
+  assertEqual(legacy instanceof SizeBuf, true, "sizebuf_t is SizeBuf");
   assertEqual(legacy.allowoverflow, false, "default allowoverflow");
   assertEqual(legacy.overflowed, false, "default overflowed");
   assertEqual(legacy.maxsize, 0, "default maxsize");
@@ -821,32 +848,32 @@ Deno.test("MsgReader and MsgWriter instances operate concurrently with independe
   try {
     msg_state.msg_readcount = 77;
     msg_state.msg_badread = true;
-    msg_state.msg_coordmode = common.MSG_COORD_INT32_8;
-    msg_state.msg_anglemode = common.MSG_ANGLE_8;
+    msg_state.msg_coordmode = MSG_COORD_INT32_8;
+    msg_state.msg_anglemode = MSG_ANGLE_8;
 
     assertEqual(
-      common.defaultMsgReader.state === msg_state,
+      defaultMsgReader.state === msg_state,
       true,
       "defaultMsgReader binds exact msg_state identity",
     );
 
-    const sb1 = new common.SizeBuf({ size: 256 });
-    const sb2 = new common.SizeBuf({ size: 256 });
-    const w1 = new common.MsgWriter(sb1, {
-      coordMode: common.MSG_COORD_16,
-      angleMode: common.MSG_ANGLE_8,
+    const sb1 = new SizeBuf({ size: 256 });
+    const sb2 = new SizeBuf({ size: 256 });
+    const w1 = new MsgWriter(sb1, {
+      coordMode: MSG_COORD_16,
+      angleMode: MSG_ANGLE_8,
     });
-    const w2 = new common.MsgWriter(sb2, {
-      coordMode: common.MSG_COORD_FLOAT,
-      angleMode: common.MSG_ANGLE_16,
+    const w2 = new MsgWriter(sb2, {
+      coordMode: MSG_COORD_FLOAT,
+      angleMode: MSG_ANGLE_16,
     });
-    const r1 = new common.MsgReader(sb1, {
-      coordMode: common.MSG_COORD_16,
-      angleMode: common.MSG_ANGLE_8,
+    const r1 = new MsgReader(sb1, {
+      coordMode: MSG_COORD_16,
+      angleMode: MSG_ANGLE_8,
     });
-    const r2 = new common.MsgReader(sb2, {
-      coordMode: common.MSG_COORD_FLOAT,
-      angleMode: common.MSG_ANGLE_16,
+    const r2 = new MsgReader(sb2, {
+      coordMode: MSG_COORD_FLOAT,
+      angleMode: MSG_ANGLE_16,
     });
 
     // Interleaved writes across both buffers
@@ -898,21 +925,21 @@ Deno.test("MsgReader and MsgWriter instances operate concurrently with independe
     assertEqual(r2.state.msg_badread, false, "r2 no badread");
 
     // Exercise remaining coord/angle modes (24, INT32_16, ANGLE_FLOAT) + reset(buf)
-    const sb3 = new common.SizeBuf({ size: 256 });
-    const w3 = new common.MsgWriter(sb3, {
-      coordMode: common.MSG_COORD_24,
-      angleMode: common.MSG_ANGLE_FLOAT,
+    const sb3 = new SizeBuf({ size: 256 });
+    const w3 = new MsgWriter(sb3, {
+      coordMode: MSG_COORD_24,
+      angleMode: MSG_ANGLE_FLOAT,
     });
     w3.writeCoord(7.2);
-    w3.coordMode = common.MSG_COORD_INT32_16;
+    w3.coordMode = MSG_COORD_INT32_16;
     w3.writeCoord(-2.5);
     w3.writeAngle(135.5);
 
     r1.reset(sb3);
-    r1.state.msg_coordmode = common.MSG_COORD_24;
-    r1.state.msg_anglemode = common.MSG_ANGLE_FLOAT;
+    r1.state.msg_coordmode = MSG_COORD_24;
+    r1.state.msg_anglemode = MSG_ANGLE_FLOAT;
     assertEqual(Math.abs(r1.readCoord() - 7.2) < 1e-6, true, "coord24");
-    r1.state.msg_coordmode = common.MSG_COORD_INT32_16;
+    r1.state.msg_coordmode = MSG_COORD_INT32_16;
     assertEqual(r1.readCoord(), -2.5, "coord int32_16");
     assertEqual(r1.readAngle(), 135.5, "angle float");
 
@@ -922,12 +949,12 @@ Deno.test("MsgReader and MsgWriter instances operate concurrently with independe
     assertEqual(msg_state.msg_badread, true, "global msg_badread");
     assertEqual(
       msg_state.msg_coordmode,
-      common.MSG_COORD_INT32_8,
+      MSG_COORD_INT32_8,
       "global msg_coordmode",
     );
     assertEqual(
       msg_state.msg_anglemode,
-      common.MSG_ANGLE_8,
+      MSG_ANGLE_8,
       "global msg_anglemode",
     );
   } finally {
@@ -943,7 +970,7 @@ Deno.test("FZ_BoundReads property traps on msg_state observe MSG_Read* and defau
   const savedNet = msg_state.net_message;
   const guard = FZ_BoundReads(msg_state, 4);
   try {
-    const sb = new common.SizeBuf({ size: 256 });
+    const sb = new SizeBuf({ size: 256 });
     common.MSG_WriteByte(sb, 10);
     common.MSG_WriteByte(sb, 20);
     common.MSG_WriteByte(sb, 30);
@@ -981,7 +1008,7 @@ Deno.test("CommandArgs instances parse independent argv arrays without touching 
   const savedContent = com_args_state.content;
 
   assertEqual(
-    common.defaultComArgs.state === com_args_state,
+    defaultComArgs.state === com_args_state,
     true,
     "defaultComArgs binds exact com_args_state identity",
   );
@@ -995,7 +1022,7 @@ Deno.test("CommandArgs instances parse independent argv arrays without touching 
     },
   };
 
-  const args1 = new common.CommandArgs();
+  const args1 = new CommandArgs();
   args1.setContent(fakeContent);
   args1.initArgv([
     "quake",
@@ -1008,7 +1035,7 @@ Deno.test("CommandArgs instances parse independent argv arrays without touching 
     "modA",
   ]);
 
-  const args2 = new common.CommandArgs();
+  const args2 = new CommandArgs();
   args2.initArgv(["quake", "-game", "modB", "-flag", "-trailing"]);
 
   assertEqual(args1.has("-pack1"), true, "args1 has -pack1");

@@ -9,13 +9,13 @@ import {
   COM_AddPakSequence,
   COM_EnsureFile,
   COM_FindFile,
-  COM_LAZY_PAK_SIZE,
   COM_OpenBlobPak,
   COM_PreloadLooseFile,
   COM_SetLazyPakSize,
   COM_SetUserFiles,
   COM_SetUserPaks,
 } from "../src/core/pak/pak.ts";
+import { COM_LAZY_PAK_SIZE } from "../src/core/pak/pak_readers.ts";
 import {
   CDAudio_SetMusicExtensions,
   CDAudio_SetStoredTracks,

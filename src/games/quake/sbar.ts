@@ -14,7 +14,7 @@ import {
   Draw_SetClipRect,
   Draw_SetExternals,
 } from "../../core/client/gl_draw.ts";
-import { COM_SkipPath, COM_StripExtension } from "../../core/common/common.ts";
+import { COM_SkipPath, COM_StripExtension } from "../../core/common/path.ts";
 import { scr_viewsize } from "../../core/client/scr_state.ts";
 import { vid, VID_GetPixelRatio } from "../../platform/vid_state.ts";
 import { INPUT_RegisterPort } from "../../platform/input_port.ts";

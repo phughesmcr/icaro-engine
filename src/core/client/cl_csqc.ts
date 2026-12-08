@@ -18,7 +18,7 @@ import {
   Cmd_FindCommand,
   Cmd_RemoveCommand,
 } from "../console/cmd.ts";
-import { Con_DPrintf, Con_Printf } from "../common/com_args.ts";
+import { Con_DPrintf, Con_Printf } from "../common/con_print.ts";
 import { Cvar_Set, Cvar_SetFromServer, cvar_t } from "../console/cvar.ts";
 import { cvar_state } from "../console/cvar_state.ts";
 import {
@@ -88,7 +88,7 @@ import {
   sv_qcvm,
 } from "../progs/progs_state.ts";
 import { GAME_COOP } from "../protocol_defs.ts";
-import { Q_atof } from "../common/sz.ts";
+import { Q_atof } from "../common/parse.ts";
 import { d_8to24table } from "../../platform/vid_state.ts";
 import { cl } from "./client.ts";
 import { CL_StuffTextIsLocal } from "./cl_parse.ts";

@@ -5,7 +5,8 @@
 
 import { assertEqual, assertThrows } from "../../tests/support/assert.js";
 import { fileURLToPath } from "node:url";
-import { COM_LoadPackFile, GAME_MODULE_FILE } from "../../src/core/pak/pak.ts";
+import { COM_LoadPackFile } from "../../src/core/pak/pak.ts";
+import { GAME_MODULE_FILE } from "../../src/core/pak/pak_format.ts";
 import {
   Base_Build,
   BASE_COPIED_FILES,

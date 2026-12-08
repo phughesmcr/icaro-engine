@@ -2,7 +2,6 @@
 // order.
 import { assertEqual, assertThrows } from "./support/assert.js";
 import {
-  BASE_PATH_ID,
   COM_AddGameDirectory,
   COM_AddPack,
   COM_AddPakSequence,
@@ -10,7 +9,6 @@ import {
   COM_EnsureFile,
   COM_FileExists,
   COM_FindFile,
-  COM_LAZY_PAK_SIZE,
   COM_LoadFileAsString,
   COM_LoadPackFile,
   COM_PakEntryIsDeferred,
@@ -18,18 +16,24 @@ import {
   COM_SetLooseFileBasePath,
   COM_SetLooseFileBasePaths,
   COM_SetUserFiles,
-  createBlobReader,
-  createFileReader,
-  createRangeReader,
-  decodeLatin1,
   defaultPakFs,
+} from "../src/core/pak/pak.ts";
+import {
+  BASE_PATH_ID,
+  decodeLatin1,
   GAME_MODULE_FILE,
   loadPackFile,
   PakError,
-  PakFileSystem,
   pakValidationMessage,
   validatePack,
-} from "../src/core/pak/pak.ts";
+} from "../src/core/pak/pak_format.ts";
+import {
+  COM_LAZY_PAK_SIZE,
+  createBlobReader,
+  createFileReader,
+  createRangeReader,
+} from "../src/core/pak/pak_readers.ts";
+import { PakFileSystem } from "../src/core/pak/pak_fs.ts";
 import { com_args_state } from "../src/core/common/com_args_state.ts";
 import {
   COM_Init,

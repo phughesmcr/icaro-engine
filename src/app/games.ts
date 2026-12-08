@@ -5,9 +5,10 @@
 // client_games.ts, so the dedicated server (server/game_server.ts), which
 // imports this file, loads no client module.
 
-import { Con_Printf } from "../core/common/com_args.ts";
+import { Con_Printf } from "../core/common/con_print.ts";
 import type { GameContent, GameModule } from "../core/game_module.ts";
-import { COM_GameModuleName, GAME_MODULE_FILE } from "../core/pak/pak.ts";
+import { COM_GameModuleName } from "../core/pak/pak.ts";
+import { GAME_MODULE_FILE } from "../core/pak/pak_format.ts";
 import { icaroGame } from "../games/icaro/game.ts";
 import { quakeContent } from "../games/quake/content.ts";
 import { quakeGame } from "../games/quake/game.ts";

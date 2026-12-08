@@ -9,11 +9,11 @@ import { Mod_SetLoadClientAssets } from "../src/core/model/mod_shared.ts";
 import {
   COM_AddPack,
   COM_EnsureFile,
-  COM_EntFileCRCName,
   COM_FindFile,
   COM_SetLooseFileBasePaths,
   COM_SetUserFiles,
 } from "../src/core/pak/pak.ts";
+import { COM_EntFileCRCName } from "../src/core/pak/pak_format.ts";
 import { Cvar_FindVar, Cvar_Set } from "../src/core/console/cvar.ts";
 import { server_context } from "../src/core/server_context.ts";
 import { smallMap, writeMap } from "../tools/formats/synthetic_bsp.js";

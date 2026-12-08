@@ -13,7 +13,8 @@ import { assert } from "./support/assert.js";
 import { analyse } from "../tools/layer_graph.js";
 import { gameChains, reachableFrom } from "./support/import_graph.js";
 import { COM_AddPack, COM_EnsureFile } from "../src/core/pak/pak.ts";
-import { COM_InitArgv, LOC_Init } from "../src/core/common/common.ts";
+import { COM_InitArgv } from "../src/core/common/common.ts";
+import { LOC_Init } from "../src/core/common/loc.ts";
 import {
   Cbuf_Execute,
   Cbuf_Init,
@@ -61,11 +62,8 @@ import {
   OP_STORE_S,
   PROG_VERSION,
 } from "../src/core/progs/pr_comp.ts";
-import {
-  Mod_Init,
-  Mod_SetLoadClientAssets,
-  R_InitTextures,
-} from "../src/core/model/model.ts";
+import { Mod_Init, R_InitTextures } from "../src/core/model/model.ts";
+import { Mod_SetLoadClientAssets } from "../src/core/model/mod_shared.ts";
 import { qcvm } from "../src/core/progs/progs_state.ts";
 import { host_timing } from "../src/core/host_state.ts";
 import { GD_BASE_MAPS } from "../gamedata/game_data.ts";

@@ -32,10 +32,10 @@ const { vid } = await import("../src/platform/browser/vid.ts");
 const {
   COM_AddPakSequence,
   COM_FindFile,
-  COM_LAZY_PAK_SIZE,
   COM_SetLazyPakSize,
   COM_SetLooseFileBasePath,
 } = await import("../src/core/pak/pak.ts");
+const { COM_LAZY_PAK_SIZE } = await import("../src/core/pak/pak_readers.ts");
 const zone = await import("../src/core/zone.ts");
 const host_cmd = await import("../src/core/host_cmd.ts");
 const { quakeGame } = await import("../src/games/quake/game.ts");

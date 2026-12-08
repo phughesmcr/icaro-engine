@@ -477,7 +477,7 @@ Deno.test("Mod_EnhancedAliasHeader returns aliashdr_t, md5hdr, or null without u
     );
 
     const fakeMd5 = new types_mod.aliashdr_t();
-    mod.md5state = alias_mod.MD5_DONE;
+    mod.md5state = types_mod.MD5_DONE;
     mod.md5hdr = fakeMd5;
     alias_mod.r_enhancedmodels.value = 1;
     assertEqual(

@@ -13,26 +13,13 @@ import { STORAGE_RegisterPort } from "../../platform/userdata_port.ts";
 import type { cmd_add_command_t, CmdExecutionContext } from "./cmd_state.ts";
 import {
   type cvar_completion_t,
-  Cvar_StorageKey,
   cvar_t,
   type CvarDesc,
-  CvarRegistry,
   type CvarSetOptions,
-  type CvarSource,
-  type TrustFlags,
 } from "./cvar_registry.ts";
 import { defaultConsole } from "./console_system.ts";
 
-export {
-  type cvar_completion_t,
-  Cvar_StorageKey,
-  cvar_t,
-  type CvarDesc,
-  CvarRegistry,
-  type CvarSetOptions,
-  type CvarSource,
-  type TrustFlags,
-};
+export { cvar_t };
 
 /** Registers or clears the callback used to broadcast `server`-flagged cvar changes to clients. */
 export function Cvar_SetServerBroadcast(

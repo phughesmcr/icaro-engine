@@ -15,19 +15,13 @@
 
 import { MAX_MAP_LEAFS } from "../bspfile.ts";
 import { Image_FindExternal } from "../image.ts";
-import {
-  COM_SkipPath,
-  COM_StripExtension,
-  Con_DPrintf,
-  Con_Printf,
-} from "../common/common.ts";
-import {
-  COM_EntFileCRCName,
-  COM_FindFile,
-  COM_GameDirName,
-} from "../pak/pak.ts";
+import { Con_DPrintf, Con_Printf } from "../common/common.ts";
+import { COM_SkipPath, COM_StripExtension } from "../common/path.ts";
+import { COM_FindFile, COM_GameDirName } from "../pak/pak.ts";
+import { COM_EntFileCRCName } from "../pak/pak_format.ts";
 import { server_context } from "../server_context.ts";
-import type { CvarDesc, texture_t } from "./mod_types.ts";
+import type { CvarDesc } from "../../platform/vid_state.ts";
+import type { texture_t } from "./mod_types.ts";
 import {
   Mod_LoadClientAssets,
   Mod_LoadExternalTextureHook,
@@ -38,8 +32,6 @@ import {
   type BspLoadContext,
   findBspxLump,
 } from "./bsp_bspx.ts";
-
-export type { CvarDesc };
 
 /** QuakeSpasm cvar: when non-zero, `maps/<name>.ent` replaces the BSP's entities. */
 export const external_ents: CvarDesc = {

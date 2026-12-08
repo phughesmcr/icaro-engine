@@ -8,6 +8,9 @@ import { SERVER_OK } from "../src/platform/trust.ts";
 const common = await import("../src/core/common/common.ts");
 const cmd = await import("../src/core/console/cmd.ts");
 const cvar = await import("../src/core/console/cvar.ts");
+const { Cvar_StorageKey } = await import(
+  "../src/core/console/cvar_registry.ts"
+);
 const consolejs = await import("../src/core/console/console.ts");
 
 // Collects Con_Printf output, formatted the way console.ts does
@@ -630,7 +633,7 @@ Deno.test("remote server stuffcmd cvar.source parity for cvar commands, blocked 
     cvar.Cvar_Reset("test_cac_srv_src");
   }, SERVER_OK);
 
-  const key = cvar.Cvar_StorageKey(null, "test_cac_srv_src");
+  const key = Cvar_StorageKey(null, "test_cac_srv_src");
   try {
     // Establish a non-default player value and config source
     cmd.Cbuf_AddText("test_cac_srv_src 5\n", "config.cfg");

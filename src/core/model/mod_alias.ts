@@ -22,7 +22,6 @@ import {
   type aliasframetype_t,
   aliashdr_t,
   type aliasskintype_t,
-  type CvarDesc,
   maliasframedesc_t,
   MAX_LBM_HEIGHT,
   MAX_SKINS,
@@ -40,6 +39,7 @@ import {
   mtriangle_t,
   stvert_t,
 } from "./mod_types.ts";
+import type { CvarDesc } from "../../platform/vid_state.ts";
 import {
   GL_LoadTexture,
   Mod_GetFullbright,
@@ -49,25 +49,15 @@ import {
   Mod_LoadExternalSkinHook,
   Mod_LoadMD5MeshModelHook,
   Mod_MakeAliasModelDisplayListsHook,
-  readString,
 } from "./mod_shared.ts";
+import { readString } from "./model_cache.ts";
 import { Sys_Error, URLCfg_AssetPathIsSafe } from "../../platform/sys.ts";
-import {
-  COM_StripExtension,
-  Con_DPrintf,
-  Con_Printf,
-} from "../common/common.ts";
-import {
-  COM_EnsureFile,
-  COM_ErrorMessage,
-  COM_FileExists,
-  COM_FindFile,
-} from "../pak/pak.ts";
+import { Con_DPrintf, Con_Printf } from "../common/common.ts";
+import { COM_StripExtension } from "../common/path.ts";
+import { COM_EnsureFile, COM_FileExists, COM_FindFile } from "../pak/pak.ts";
+import { COM_ErrorMessage } from "../pak/pak_format.ts";
 import { model_state } from "./model_state.ts";
 import { game_client_state } from "../game_client.ts";
-
-export { MD5_DONE, MD5_PENDING, MD5_UNTRIED };
-export type { aliasframetype_t, aliasskintype_t, CvarDesc };
 
 const SIZEOF_MDL = 84;
 const SIZEOF_DALIASSKINTYPE = 4;

@@ -506,10 +506,11 @@ Deno.test("Mod_LoadBrushModel rejects truncated headers and out-of-range lump bo
 });
 
 Deno.test("BspFormat constants and RadiusFromBounds preserve format parity and f32 rounding", async () => {
+  const bspxMod = await import("../src/core/model/bsp_bspx.ts");
   const brushMod = await import("../src/core/model/mod_brush.ts");
-  assertEqual(brushMod.BSP_FORMAT_29, 0, "BSP_FORMAT_29");
-  assertEqual(brushMod.BSP_FORMAT_2PSB, 1, "BSP_FORMAT_2PSB");
-  assertEqual(brushMod.BSP_FORMAT_BSP2, 2, "BSP_FORMAT_BSP2");
+  assertEqual(bspxMod.BSP_FORMAT_29, 0, "BSP_FORMAT_29");
+  assertEqual(bspxMod.BSP_FORMAT_2PSB, 1, "BSP_FORMAT_2PSB");
+  assertEqual(bspxMod.BSP_FORMAT_BSP2, 2, "BSP_FORMAT_BSP2");
 
   const r1 = brushMod.RadiusFromBounds([-10, -20, -30], [5, 25, 15]);
   const r2 = brushMod.RadiusFromBounds([-100, 0, 0], [0, 0, 0]);

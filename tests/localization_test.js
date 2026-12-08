@@ -5,6 +5,11 @@
 
 import { assertEqual } from "./support/assert.js";
 import * as common from "../src/core/common/common.ts";
+import * as loc from "../src/core/common/loc.ts";
+import {
+  LocalizationStore,
+  UTF8_ToQuake,
+} from "../src/core/common/loc_store.ts";
 import { Cvar_Set, Cvar_VariableString } from "../src/core/console/cvar.ts";
 import { COM_AddPack } from "../src/core/pak/pak.ts";
 import { PR_InitBuiltins } from "../src/core/server/pr_cmds.ts";
@@ -110,16 +115,16 @@ function addPack(filename, files) {
 // Loads the fixture through LOC_Init; returns a restore function
 function useLanguage(lang) {
   mountFixtures();
-  common.LOC_Init();
+  loc.LOC_Init();
   const saved = Cvar_VariableString("language");
   Cvar_Set("language", lang);
   printed.length = 0;
   dprinted.length = 0;
-  common.LOC_GetRawString("$"); // loads the new language now
+  loc.LOC_GetRawString("$"); // loads the new language now
 
   return () => {
     Cvar_Set("language", saved);
-    common.LOC_Shutdown();
+    loc.LOC_Shutdown();
   };
 }
 
@@ -194,7 +199,7 @@ Deno.test("LOC_LoadFile parses quotes, escapes, comments, BOM and CRLF as Ironwa
   const restore = useLanguage("zztest");
 
   try {
-    const get = common.LOC_GetRawString;
+    const get = loc.LOC_GetRawString;
     assertEqual(
       get("$qc_item_health"),
       "You receive {0} health\n",
@@ -224,12 +229,12 @@ Deno.test("LOC_LoadFile parses quotes, escapes, comments, BOM and CRLF as Ironwa
     assertEqual(get("$QC_NAME"), null, "case-sensitive");
     assertEqual(get("/ malformed comment"), null, "malformed comment skipped");
     assertEqual(
-      common.LOC_GetString("$qc_missing"),
+      loc.LOC_GetString("$qc_missing"),
       "$qc_missing",
       "GetString passes unknown keys through",
     );
     assertEqual(
-      common.LOC_GetString("You got $qc_name"),
+      loc.LOC_GetString("You got $qc_name"),
       "You got $qc_name",
       "only whole strings are keys",
     );
@@ -251,24 +256,24 @@ Deno.test("LOC_LoadFile parses quotes, escapes, comments, BOM and CRLF as Ironwa
 });
 
 Deno.test("UTF8_ToQuake maps Quake glyphs, two-character transliterations and astral code points", () => {
-  assertEqual(common.UTF8_ToQuake("abc"), "abc", "ASCII");
-  assertEqual(common.UTF8_ToQuake("Æ"), "AE", "two characters");
+  assertEqual(UTF8_ToQuake("abc"), "abc", "ASCII");
+  assertEqual(UTF8_ToQuake("Æ"), "AE", "two characters");
   assertEqual(
-    common.UTF8_ToQuake("←"),
+    UTF8_ToQuake("←"),
     String.fromCharCode(127),
     "Quake glyph, uncoloured copy wins",
   );
   assertEqual(
-    common.UTF8_ToQuake("•"),
+    UTF8_ToQuake("•"),
     String.fromCharCode(133),
     "coloured-only Quake glyph",
   );
   assertEqual(
-    common.UTF8_ToQuake("\u{1F600}"),
+    UTF8_ToQuake("\u{1F600}"),
     String.fromCharCode(11),
     "outside the BMP",
   );
-  assertEqual(common.UTF8_ToQuake("Ж"), "Zh", "Cyrillic");
+  assertEqual(UTF8_ToQuake("Ж"), "Zh", "Cyrillic");
 });
 
 Deno.test("UTF8_ToQuake fast-paths pure ASCII, maps embedded NUL to QCHAR_BOX, and handles BMP and surrogate pairs", () => {
@@ -277,28 +282,28 @@ Deno.test("UTF8_ToQuake fast-paths pure ASCII, maps embedded NUL to QCHAR_BOX, a
   // Pure ASCII (code units 1..127) returns the exact input string unchanged
   const ascii = "Hello, Quake!\t\n\x01\x7f";
   assertEqual(
-    Object.is(common.UTF8_ToQuake(ascii), ascii),
+    Object.is(UTF8_ToQuake(ascii), ascii),
     true,
     "ASCII fast path returns input",
   );
-  assertEqual(common.UTF8_ToQuake(""), "", "empty string");
+  assertEqual(UTF8_ToQuake(""), "", "empty string");
 
   // Embedded NUL (code point 0) bypasses the fast path and maps to QCHAR_BOX
-  assertEqual(common.UTF8_ToQuake("\0"), box, "bare NUL -> QCHAR_BOX");
+  assertEqual(UTF8_ToQuake("\0"), box, "bare NUL -> QCHAR_BOX");
   assertEqual(
-    common.UTF8_ToQuake("a\0b"),
+    UTF8_ToQuake("a\0b"),
     "a" + box + "b",
     "embedded NUL -> QCHAR_BOX",
   );
 
   // Mixed ASCII prefix + BMP non-ASCII + astral surrogate pair + ASCII suffix
   assertEqual(
-    common.UTF8_ToQuake("ok Café \u{1F600}\u{1F680}!"),
+    UTF8_ToQuake("ok Café \u{1F600}\u{1F680}!"),
     "ok Cafe " + box + box + "!",
     "mixed ASCII, BMP non-ASCII, and consecutive astral surrogate pairs",
   );
   assertEqual(
-    common.UTF8_ToQuake("Æ\0←\u{1D11E}z"),
+    UTF8_ToQuake("Æ\0←\u{1D11E}z"),
     "AE" + box + String.fromCharCode(127) + box + "z",
     "two-char translit, NUL, Quake glyph, astral musical symbol, trailing ASCII",
   );
@@ -407,12 +412,12 @@ Deno.test("With no strings loaded, prints are unchanged (shareware)", () => {
 
   try {
     assertEqual(
-      common.LOC_GetRawString("$qc_item_health"),
+      loc.LOC_GetRawString("$qc_item_health"),
       null,
       "nothing loaded",
     );
     assertEqual(
-      common.LOC_HasPlaceholders("a{}b"),
+      loc.LOC_HasPlaceholders("a{}b"),
       false,
       "no placeholders without strings",
     );
@@ -434,24 +439,24 @@ Deno.test('Changing "language" reloads the strings at the next lookup', () => {
 
   try {
     assertEqual(
-      common.LOC_GetString("$qc_item_health"),
+      loc.LOC_GetString("$qc_item_health"),
       "You receive {0} health\n",
       "first language",
     );
     Cvar_Set("language", "zzother");
     assertEqual(
-      common.LOC_GetString("$qc_item_health"),
+      loc.LOC_GetString("$qc_item_health"),
       "Other {0}",
       "second language",
     );
     assertEqual(
-      common.LOC_GetString("$qc_name"),
+      loc.LOC_GetString("$qc_name"),
       "$qc_name",
       "old strings dropped",
     );
     Cvar_Set("language", "zzempty");
     assertEqual(
-      common.LOC_GetString("$qc_item_health"),
+      loc.LOC_GetString("$qc_item_health"),
       "$qc_item_health",
       "a file with no entries loads nothing",
     );
@@ -469,7 +474,7 @@ Deno.test("LOC_Load adds the mod's loc_<language>_mod.txt to the base strings", 
   const restore = useLanguage("zzmod");
 
   try {
-    const get = common.LOC_GetRawString;
+    const get = loc.LOC_GetRawString;
     assertEqual(get("$qc_base"), "Base", "base strings kept");
     assertEqual(get("$qc_shared"), "From mod", "the mod's string wins");
     assertEqual(get("$qc_new"), "Mod only", "first duplicate in the mod wins");
@@ -537,13 +542,13 @@ Deno.test("LocalizationStore runs multiple isolated instances with zero global c
   const logsB = [];
   const dlogsB = [];
 
-  const storeA = new common.LocalizationStore({
+  const storeA = new LocalizationStore({
     loadFile: (path) => filesA.get(path) ?? null,
     preferredLanguages: () => ["ja-JP", "fr-CA"],
     conPrintf: (fmt, ...args) => logsA.push(format(fmt, args)),
     conDPrintf: (fmt, ...args) => dlogsA.push(format(fmt, args)),
   });
-  const storeB = new common.LocalizationStore({
+  const storeB = new LocalizationStore({
     loadFile: (path) => filesB.get(path) ?? null,
     preferredLanguages: () => ["", "it-IT"],
     conPrintf: (fmt, ...args) => logsB.push(format(fmt, args)),
@@ -551,7 +556,7 @@ Deno.test("LocalizationStore runs multiple isolated instances with zero global c
   });
 
   // defaultLocalization stays untouched throughout
-  const defaultBeforeSize = common.defaultLocalization.size;
+  const defaultBeforeSize = loc.defaultLocalization.size;
   const globalLangBefore = Cvar_VariableString("language");
 
   assertEqual(storeA.getSystemLanguage(), "french", "fr-CA resolves to french");
@@ -628,7 +633,7 @@ Deno.test("LocalizationStore runs multiple isolated instances with zero global c
 
   // Language map edge cases
   const langProbe = (prefs) =>
-    new common.LocalizationStore({ preferredLanguages: () => prefs })
+    new LocalizationStore({ preferredLanguages: () => prefs })
       .getSystemLanguage();
   assertEqual(langProbe([]), "english", "empty list falls back to english");
   assertEqual(
@@ -642,7 +647,7 @@ Deno.test("LocalizationStore runs multiple isolated instances with zero global c
 
   // Global state untouched
   assertEqual(
-    common.defaultLocalization.size,
+    loc.defaultLocalization.size,
     defaultBeforeSize,
     "defaultLocalization size untouched",
   );
@@ -655,7 +660,7 @@ Deno.test("LocalizationStore runs multiple isolated instances with zero global c
 
 Deno.test("LocalizationStore placeholder and re-entrant format edge cases", () => {
   const enc = new TextEncoder();
-  const store = new common.LocalizationStore({
+  const store = new LocalizationStore({
     loadFile: () => enc.encode('k = "v"\n'),
     conPrintf: () => {},
     conDPrintf: () => {},

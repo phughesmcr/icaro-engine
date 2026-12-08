@@ -40,16 +40,6 @@ import {
   type PakFetchFn,
 } from "./pak_readers.ts";
 
-export type {
-  com_file_t,
-  com_map_t,
-  com_progress_t,
-  pack_t,
-  PakErrorCode,
-  PakFetchFn,
-  PakFileRead,
-};
-
 /** Printf-style logging callback injected into `PakFileSystem`. */
 export type PakPrintFn = (fmt: string, ...args: unknown[]) => void;
 

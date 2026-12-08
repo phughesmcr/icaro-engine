@@ -13,8 +13,6 @@
 
 import { net_message, type SizeBufLike } from "../../platform/net_framing.ts";
 
-export type { SizeBufLike };
-
 /** NetQuake's 13.3 fixed-point short (Ironwail `MSG_ReadCoord16`). */
 export const MSG_COORD_16 = 0 as const;
 /** Icaro's int32 in 1/8 units (`PROTOCOL_ICARO`, `MSG_WriteCoord`). */

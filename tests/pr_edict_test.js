@@ -38,7 +38,7 @@ import {
   ClearLink,
   InsertLinkBefore,
   link_t,
-} from "../src/core/common/common.ts";
+} from "../src/core/common/link.ts";
 import * as common from "../src/core/common/common.ts";
 import "../src/core/server/sv_phys.ts";
 import "../src/core/host.ts";

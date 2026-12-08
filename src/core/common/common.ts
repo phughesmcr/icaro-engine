@@ -1,7 +1,7 @@
 /**
- * Core common utilities facade re-exporting `src/core/common/*`, `msg.ts`,
- * `com_args.ts`, `loc.ts`, and state factories, plus `COM_Init` and
- * `COM_CheckRegistered`.
+ * Core common utilities facade re-exporting high-fan-in `sizebuf.ts`,
+ * `parse.ts`, `con_print.ts`, `msg.ts`/`msg_io.ts`, and `com_args.ts`
+ * primitives, plus `COM_Parse`, `COM_Init`, and `COM_CheckRegistered`.
  *
  * Origin: WinQuake/common.c; WinQuake/common.h
  *
@@ -13,14 +13,13 @@ import { Cvar_RegisterVariable, Cvar_Set, cvar_t } from "../console/cvar.ts";
 import { COM_BaseIsOwnData, COM_LoadFile } from "../pak/pak.ts";
 import { Con_Printf } from "./con_print.ts";
 import { com_args_state } from "./com_args_state.ts";
+import { parse_state, type parse_state_t } from "./parse_state.ts";
+import { COM_Parse as parseComToken } from "./parse.ts";
 
 export {
   COM_HostError,
   COM_SetHostError,
-  SizeBuf,
   sizebuf_t,
-  type SizeBufLike,
-  type SizeBufOptions,
   SZ_Alloc,
   SZ_Clear,
   SZ_GetSpace,
@@ -28,70 +27,28 @@ export {
   SZ_Write,
 } from "./sizebuf.ts";
 
-export {
-  ClearLink,
-  InsertLinkAfter,
-  InsertLinkBefore,
-  link_t,
-  RemoveLink,
-} from "./link.ts";
+export { ComParser, Q_atof, Q_atoi } from "./parse.ts";
 
-export { COM_Parse } from "./sz.ts";
-
-export {
-  ComParser,
-  type parse_state_t,
-  Q_atof,
-  Q_atoi,
-  q_isspace,
-  Q_SkipSpace,
-} from "./parse.ts";
-
-export {
-  COM_DefaultExtension,
-  COM_FileBase,
-  COM_FileExtension,
-  COM_SkipPath,
-  COM_StripExtension,
-} from "./path.ts";
-
-export {
-  COM_AdvanceLineWrapped,
-  COM_WordLength,
-  COM_WordWrap,
-} from "./wordwrap.ts";
+/**
+ * Parses one token out of `data` into `state.com_token` (defaulting to ambient
+ * `parse_state`) and returns the remaining unparsed tail, or `null` at EOF.
+ */
+export function COM_Parse(
+  data: string | null | undefined,
+  state: parse_state_t = parse_state,
+): string | null {
+  return parseComToken(data, state);
+}
 
 export {
   Con_DPrintf,
   Con_Printf,
   Con_SetPrintFunctions,
   Con_Warning,
-  type PrintFn,
 } from "./con_print.ts";
 
-export { createParseState } from "./parse_state.ts";
-
 export {
-  type com_args_state_t,
-  createComArgsState,
-  type cvar_t,
-} from "./com_args_state.ts";
-
-export { createMsgState, type msg_state_t } from "./msg_state.ts";
-
-export {
-  defaultMsgReader,
-  MSG_ANGLE_16,
-  MSG_ANGLE_8,
-  MSG_ANGLE_FLOAT,
-  type msg_anglemode_t,
   MSG_BeginReading,
-  MSG_COORD_16,
-  MSG_COORD_24,
-  MSG_COORD_FLOAT,
-  MSG_COORD_INT32_16,
-  MSG_COORD_INT32_8,
-  type msg_coordmode_t,
   MSG_ReadAngle,
   MSG_ReadAngle16,
   MSG_ReadByte,
@@ -101,6 +58,9 @@ export {
   MSG_ReadLong,
   MSG_ReadShort,
   MSG_ReadString,
+} from "./msg.ts";
+
+export {
   MSG_WriteAngle,
   MSG_WriteAngle16,
   MSG_WriteByte,
@@ -111,43 +71,16 @@ export {
   MSG_WriteLong,
   MSG_WriteShort,
   MSG_WriteString,
-  MsgReader,
-  type MsgReaderOptions,
-  MsgWriter,
-  type MsgWriterOptions,
-} from "./msg.ts";
+} from "./msg_io.ts";
 
 export {
   COM_CheckParm,
   COM_GameDirArgs,
-  COM_GameDirIsValid,
   COM_InitArgv,
-  COM_RESERVED_GAMEDIRS,
   COM_SetContent,
-  CommandArgs,
-  defaultComArgs,
-  type GameContent,
-  type MissionPack,
 } from "./com_args.ts";
 
-export {
-  defaultLocalization,
-  LOC_Format,
-  LOC_GetRawString,
-  LOC_GetString,
-  LOC_GetSystemLanguage,
-  LOC_HasPlaceholders,
-  LOC_Init,
-  LOC_Language_f,
-  LOC_Load,
-  LOC_LoadFile,
-  LOC_LoadModFile,
-  LOC_Shutdown,
-  LocalizationStore,
-  type LocalizationStoreOptions,
-  type LocFileLoader,
-  UTF8_ToQuake,
-} from "./loc.ts";
+export { COM_GameDirIsValid } from "../../platform/sys.ts";
 
 // Registered version check
 

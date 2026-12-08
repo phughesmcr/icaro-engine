@@ -3,12 +3,8 @@
 // demo recording and playback
 
 import { MAX_MSGLEN } from "../engine_defs.ts";
-import {
-  COM_DefaultExtension,
-  Con_Printf,
-  MSG_WriteByte,
-  SZ_Clear,
-} from "../common/common.ts";
+import { Con_Printf, MSG_WriteByte, SZ_Clear } from "../common/common.ts";
+import { COM_DefaultExtension } from "../common/path.ts";
 import {
   Cmd_Argc,
   Cmd_Argv,
