@@ -7,7 +7,11 @@
 // transports.
 
 import { Sys_Printf } from "../src/platform/sys.ts";
-import { net_message, type QSocket } from "../src/platform/net_framing.ts";
+import {
+  net_message,
+  type NetReceived,
+  type QSocket,
+} from "../src/platform/net_framing.ts";
 import {
   NetChannel_EnsureSequencer,
   type NetChannel_Sequencer,
@@ -28,9 +32,10 @@ export interface ServerConnection {
 }
 
 /**
- * NET_NewQSocket for a driver (game_server.ts injects it): given the sockets
- * the drivers have handed out but the server hasn't accepted, so it never
- * hands out more than there are free client slots (NET-1).
+ * NET_NewQSocket for a driver (game_server.ts injects it, with the driver's
+ * index in net_drivers): given the sockets the drivers have handed out but the
+ * server hasn't accepted, so it never hands out more than there are free client
+ * slots (NET-1).
  */
 export type SocketAllocator = (pendingConnections: number) => QSocket | null;
 
@@ -116,11 +121,9 @@ export class ServerAccept<C extends ServerConnection> {
   }
 
   /** A socket from the engine for a new session, or null when full. */
-  newSocket(driverLevel: number): QSocket | null {
+  newSocket(): QSocket | null {
     if (this.allocator === null) return null;
-    const sock = this.allocator(this.pending.length);
-    if (sock !== null) sock.driver = driverLevel;
-    return sock;
+    return this.allocator(this.pending.length);
   }
 
   /** Give sock back to the engine. */
@@ -180,7 +183,7 @@ export class ServerAccept<C extends ServerConnection> {
    * (the next update supersedes it); an oversized reliable one can't be
    * resynchronised, so the client is dropped.
    */
-  getMessage(sock: QSocket): number {
+  getMessage(sock: QSocket): NetReceived {
     const conn = this.conn(sock);
     if (conn === null) return -1;
 

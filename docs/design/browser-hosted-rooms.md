@@ -260,7 +260,7 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
   its WebTransport and WebSocket branches [code: `src/core/net_main.js`
   `NET_Connect`].
 - **Server-side slots:** the host driver allocates through
-  `NET_NewQSocket( pending )`, counting its own pending peers as the server
+  `NET_NewQSocket(driver, pending)`, counting its own pending peers as the server
   drivers do, so slots aren't oversubscribed [code: `server/game_server.ts`
   socket allocators].
 - **Untrusted peers:**

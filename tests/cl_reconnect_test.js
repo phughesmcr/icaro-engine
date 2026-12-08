@@ -572,11 +572,7 @@ async function withPendingDriver(body) {
   };
   driver.Close = (sock) => env.closed.push(sock);
 
-  env.socket = () => {
-    const sock = netMain.NET_NewQSocket();
-    sock.driver = level;
-    return sock;
-  };
+  env.socket = () => netMain.NET_NewQSocket(level);
   env.fire = async () => {
     const [timer] = env.timers;
     env.timers.delete(timer);

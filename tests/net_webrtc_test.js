@@ -49,7 +49,8 @@ globalThis.window = {
 };
 globalThis.RTCPeerConnection = FakeRTCPeerConnection;
 
-assertEqual(rtc.RTC_Init(), 0, "RTC_Init");
+const RTC_LEVEL = 1;
+assertEqual(rtc.RTC_Init(RTC_LEVEL), true, "RTC_Init");
 delete globalThis.window;
 assert(
   typeof pageHandlers.pagehide === "function",
@@ -81,7 +82,6 @@ const SHORT_PENDING_ACCEPT_MS = 400;
 rtc.RTC_SetTimeouts(TIMEOUTS);
 
 const ROOM = "ROOM1";
-const RTC_LEVEL = 1;
 
 // Fake lobby
 //
@@ -113,19 +113,17 @@ function setup({ maxclients = 2, sockets = 8 } = {}) {
     maxclients,
     sockets,
   });
-  rtc.RTC_SetDriverLevel(RTC_LEVEL);
   rtc.RTC_Listen(true);
   FakeRTCPeerConnection.instances.length = 0;
 
   return async function teardown() {
     rtc.RTC_Shutdown();
-    assertEqual(rtc.RTC_Init(), 0, "RTC_Init again");
+    assertEqual(rtc.RTC_Init(RTC_LEVEL), true, "RTC_Init again");
     rtc.RTC_SetSignaller(null);
     rtc.RTC_SetTimeouts(TIMEOUTS);
     // Let the fakes' delivery and close timers run out
     await delay(30);
 
-    net_state.net_driverlevel = 0;
     restore();
   };
 }
@@ -196,10 +194,6 @@ function helloBytes(version = net.WT_PROTOCOL_VERSION) {
 Deno.test("RTC: joiner and host handshake, signal, and exchange reliable and unreliable messages with acks", async () => {
   const teardown = setup();
   try {
-    // A hello arrives in an event callback: the socket must still get
-    // this driver's level, not whatever the last driver loop left
-    net_state.net_driverlevel = 0;
-
     const { sock, serverSock, lobby } = await connect();
 
     assertEqual(sock.driver, RTC_LEVEL, "client socket driver level");
@@ -1583,8 +1577,8 @@ Deno.test("RTC: RTC_Init fails without RTCPeerConnection", async () => {
   const saved = globalThis.RTCPeerConnection;
   delete globalThis.RTCPeerConnection;
   try {
-    const { result } = await captureOutput(() => rtc.RTC_Init());
-    assertEqual(result, -1, "RTC_Init without RTCPeerConnection");
+    const { result } = await captureOutput(() => rtc.RTC_Init(RTC_LEVEL));
+    assertEqual(result, false, "RTC_Init without RTCPeerConnection");
   } finally {
     globalThis.RTCPeerConnection = saved;
   }

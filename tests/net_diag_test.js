@@ -19,10 +19,10 @@ const inbox = [];
 const driver = {
   name: "Fake",
   initialized: false,
-  Init: () => 0,
+  Init: () => true,
   Listen: () => {},
   SearchForHosts: () => {},
-  Connect: () => netMain.NET_NewQSocket(),
+  Connect: () => netMain.NET_NewQSocket(1),
   CheckNewConnections: () => null,
   // numbers the socket as NetChannel_Sequencer.parseIncoming does
   QGetMessage: (sock) => {

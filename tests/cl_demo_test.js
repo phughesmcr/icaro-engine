@@ -65,8 +65,9 @@ TC_BindClientHost({
 });
 
 Deno.test("demo recording writes each received non-keepalive message", async () => {
-  const driver = net.net_drivers[7];
-  const oldGetMessage = driver.QGetMessage;
+  const oldDriver = net.net_drivers[7];
+  const driver = {};
+  net.net_drivers[7] = driver;
   const oldCommonNetMessage = msg_state.net_message;
   const oldNetData = net.net_message.data;
   const oldNetMaxsize = net.net_message.maxsize;
@@ -183,7 +184,7 @@ Deno.test("demo recording writes each received non-keepalive message", async () 
       cmd.Cmd_TokenizeString("stop");
       demo.CL_Stop_f();
     }
-    driver.QGetMessage = oldGetMessage;
+    net.net_drivers[7] = oldDriver;
     net.net_message.data = oldNetData;
     net.net_message.maxsize = oldNetMaxsize;
     net.net_message.cursize = oldNetCursize;

@@ -54,6 +54,18 @@ export interface QSocket {
   maxdatagram: number;
 }
 
+/**
+ * What receiving returns: -1 the connection is dead, 0 nothing is waiting,
+ * 1 net_message holds a reliable message, 2 an unreliable one.
+ */
+export type NetReceived = -1 | 0 | 1 | 2;
+
+/**
+ * What sending returns: -1 it failed, 0 it can't go now but the connection is
+ * still good, 1 it was sent (or, if unreliable, dropped on the way out).
+ */
+export type NetSent = -1 | 0 | 1;
+
 export interface HandshakeReply {
   version: number;
   status: number;
@@ -90,8 +102,8 @@ export interface NetPort {
   conDPrintf: (fmt: string, ...args: unknown[]) => void;
   szClear: (buf: SizeBufLike) => void;
   szWrite: (buf: SizeBufLike, data: ArrayLike<number>, length: number) => void;
-  getDriverLevel: () => number;
-  newQSocket: (pending?: number) => QSocket | null;
+  /** driver: the caller's index in net_drivers, which its Init was given */
+  newQSocket: (driver: number, pending?: number) => QSocket | null;
   freeQSocket: (sock: QSocket) => void;
   quietConnect: () => boolean;
   lobbyVerifyError: (data: Uint8Array) => unknown;
@@ -285,8 +297,7 @@ export const net_port: NetPort = {
     }
     buf.cursize += n;
   },
-  getDriverLevel: () => 0,
-  newQSocket: (_pending = 0) => null,
+  newQSocket: (_driver: number, _pending = 0) => null,
   freeQSocket: (_sock: QSocket) => {},
   quietConnect: () => false,
   lobbyVerifyError: (_data: Uint8Array) => null,

@@ -22,8 +22,6 @@ export interface net_state_t {
   net_numdrivers: number;
   DEFAULTnet_hostport: number;
   net_hostport: number;
-  /** the net_drivers slot being called; drivers stamp it on new sockets */
-  net_driverlevel: number;
   /** Sys_FloatTime at the last SetNetTime */
   net_time: number;
   net_activeconnections: number;
@@ -47,7 +45,6 @@ export const net_state: net_state_t = {
   net_numdrivers: 0,
   DEFAULTnet_hostport: 26000,
   net_hostport: 26000,
-  net_driverlevel: 0,
   net_time: 0,
   net_activeconnections: 0,
   hostCacheCount: 0,

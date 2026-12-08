@@ -13,13 +13,17 @@ import type { qsocket_t } from "./net.ts";
  * Called by drivers when a new communications endpoint is required
  * The sequence and buffer fields will be filled in properly
  *
+ * driver: the caller's index in net_drivers (C reads net_driverlevel).
  * pendingConnections: sockets the calling driver has already handed out for
  * incoming sessions that SV_CheckForNewClients has not accepted yet. A server
  * driver passes its queue length so that connections opened in the same frame
  * cannot claim more sockets than there are free client slots (net_activeconnections
  * only rises once a socket is accepted). Outgoing and loopback callers pass 0.
  */
-export function NET_NewQSocket(pendingConnections = 0): qsocket_t | null {
+export function NET_NewQSocket(
+  driver: number,
+  pendingConnections = 0,
+): qsocket_t | null {
   if (net_state.net_freeSockets === null) {
     return null;
   }
@@ -44,7 +48,7 @@ export function NET_NewQSocket(pendingConnections = 0): qsocket_t | null {
   sock.lost = false; // web-only: NET_GetMessage/NET_Send* saw the connection die
   sock.connecttime = net_state.net_time;
   sock.address = "UNSET ADDRESS";
-  sock.driver = net_state.net_driverlevel;
+  sock.driver = driver;
   sock.socket = 0;
   sock.driverdata = null;
   sock.canSend = true;
