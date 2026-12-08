@@ -1,0 +1,211 @@
+// Web Audio for sound tests: a fake AudioContext that records what snd_dma.ts
+// plays, and WAV files in a pak in memory.
+
+import * as snd_dma from "../../src/core/client/snd_dma.ts";
+import { COM_AddPack } from "../../src/core/pak/pak.ts";
+
+class FakeParam {
+  constructor(value) {
+    this.value = value;
+  }
+  setTargetAtTime(value) {
+    this.value = value;
+  }
+}
+
+/** A node that remembers its connections, as [node, output, input] */
+class FakeNode {
+  constructor() {
+    this.outputs = [];
+  }
+  connect(node, output = 0, input = 0) {
+    this.outputs.push([node, output, input]);
+  }
+  disconnect() {
+    this.outputs.length = 0;
+  }
+}
+
+class FakeSource extends FakeNode {
+  constructor() {
+    super();
+    this.buffer = null;
+    this.loop = false;
+    this.loopStart = 0;
+    this.loopEnd = 0;
+    this.onended = null;
+    /** the offset start() was given, in seconds; null until then */
+    this.offset = null;
+    this.stopped = false;
+  }
+  start(_when = 0, offset = 0) {
+    this.offset = offset;
+  }
+  stop() {
+    this.stopped = true;
+  }
+  /** Plays to the end, as the browser reports it */
+  end() {
+    this.stopped = true;
+    if (this.onended !== null) this.onended();
+  }
+  get playing() {
+    return this.offset !== null && !this.stopped;
+  }
+  /** The gain this source reaches each ear with */
+  get ears() {
+    const ears = [0, 0];
+    for (const [gain] of this.outputs) {
+      for (const [, , ear] of gain.outputs) ears[ear] += gain.gain.value;
+    }
+    return { left: ears[0], right: ears[1] };
+  }
+}
+
+export class FakeAudioContext {
+  constructor() {
+    this.state = "running";
+    this.sampleRate = 48000;
+    this.destination = new FakeNode();
+    this.currentTime = 0;
+    this.buffers = [];
+    /** every source made, in order */
+    this.sources = [];
+  }
+
+  /** The sources that are playing, in the order they started */
+  get playing() {
+    return this.sources.filter((source) => source.playing);
+  }
+
+  addEventListener() {}
+  createGain() {
+    const node = new FakeNode();
+    node.gain = new FakeParam(1);
+    return node;
+  }
+  createChannelMerger() {
+    return new FakeNode();
+  }
+  createBuffer(numberOfChannels, length, sampleRate) {
+    const data = new Float32Array(length);
+    const buffer = {
+      numberOfChannels,
+      length,
+      sampleRate,
+      getChannelData: () => data,
+    };
+    this.buffers.push(buffer);
+    return buffer;
+  }
+  createBufferSource() {
+    const source = new FakeSource();
+    this.sources.push(source);
+    return source;
+  }
+
+  suspend() {
+    this.state = "suspended";
+    return Promise.resolve();
+  }
+  resume() {
+    this.state = "running";
+    return Promise.resolve();
+  }
+  close() {
+    this.state = "closed";
+    return Promise.resolve();
+  }
+}
+
+/** Runs fn(ctx) with sound started on a FakeAudioContext, then shuts it down */
+export function withSound(fn) {
+  const hadWindow = "window" in globalThis;
+  const oldWindow = globalThis.window;
+  const ctx = new FakeAudioContext();
+  globalThis.window = {
+    AudioContext: function () {
+      return ctx;
+    },
+  };
+
+  try {
+    snd_dma.S_Init();
+    fn(ctx);
+  } finally {
+    snd_dma.S_StopAllSounds(true);
+    snd_dma.S_Shutdown();
+    if (hadWindow) globalThis.window = oldWindow;
+    else delete globalThis.window;
+  }
+}
+
+/**
+ * A mono PCM WAV whose data bytes count up from 0. loopstart adds the cue chunk
+ * GetWavinfo reads, and mark (a loop length, needs a cue) the LIST chunk.
+ */
+export function makeWav(
+  samples,
+  { rate = 11025, bits = 8, loopstart = -1, mark } = {},
+) {
+  const width = bits === 16 ? 2 : 1;
+  const cue = loopstart >= 0 ? 8 + 28 : 0;
+  const list = mark !== undefined ? 8 + 28 : 0;
+  const datalen = samples * width;
+  const bytes = new Uint8Array(
+    12 + 8 + 16 + cue + list + 8 + datalen + (datalen & 1),
+  );
+  const view = new DataView(bytes.buffer);
+  const tag = (ofs, s) => {
+    for (let i = 0; i < 4; i++) bytes[ofs + i] = s.charCodeAt(i);
+  };
+
+  tag(0, "RIFF");
+  view.setUint32(4, bytes.length - 8, true);
+  tag(8, "WAVE");
+  let p = 12;
+  tag(p, "fmt ");
+  view.setUint32(p + 4, 16, true);
+  view.setUint16(p + 8, 1, true); // PCM
+  view.setUint16(p + 10, 1, true); // mono
+  view.setUint32(p + 12, rate, true);
+  view.setUint32(p + 16, rate * width, true);
+  view.setUint16(p + 20, width, true);
+  view.setUint16(p + 22, bits, true);
+  p += 24;
+  if (cue > 0) {
+    tag(p, "cue ");
+    view.setUint32(p + 4, 28, true);
+    view.setUint32(p + 8, 1, true);
+    view.setUint32(p + 32, loopstart, true); // sampleOffset, read at chunk + 32
+    p += cue;
+  }
+  if (list > 0) {
+    tag(p, "LIST");
+    view.setUint32(p + 4, 28, true);
+    view.setUint32(p + 24, mark, true); // samples in loop, read at chunk + 24
+    tag(p + 28, "mark");
+    p += list;
+  }
+
+  tag(p, "data");
+  view.setUint32(p + 4, datalen, true);
+  for (let i = 0; i < datalen; i++) bytes[p + 8 + i] = i & 0xff;
+  return bytes;
+}
+
+/** Mounts a pak in memory holding files, each { name, data } */
+export function addFakePack(files) {
+  let size = 0;
+  for (const f of files) size += f.data.length;
+  const data = new Uint8Array(size);
+  const entries = [];
+  let pos = 0;
+  for (const f of files) {
+    data.set(f.data, pos);
+    entries.push({ name: f.name, filepos: pos, filelen: f.data.length });
+    pos += f.data.length;
+  }
+
+  COM_AddPack({ filename: "test.pak", files: entries, data: data.buffer });
+}
