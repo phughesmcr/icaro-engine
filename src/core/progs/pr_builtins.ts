@@ -8,14 +8,12 @@
 // src/core/server/pr_cmds.ts, which the client may not import
 // (docs/design/csqc-design-2026-12.md).
 
+import { ComParser, Con_DPrintf, Con_Printf } from "../common/common.ts";
 import {
-  ComParser,
-  Con_DPrintf,
-  Con_Printf,
   LOC_Format,
   LOC_GetString,
   LOC_HasPlaceholders,
-} from "../common/common.ts";
+} from "../common/loc.ts";
 import { CrossProduct, M_PI, VectorCopy, VectorNormalize } from "../mathlib.ts";
 import { OFS_PARM0, OFS_PARM1, OFS_PARM2, OFS_RETURN } from "./pr_comp.ts";
 import {

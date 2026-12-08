@@ -660,7 +660,7 @@ Origin headers. December 2026.
 | `src/platform/sys_determinism.ts` | Sys_FloatTime. |
 | `src/platform/browser/vid.ts` | VID_Init, the window, and the GL context. Three.js owns the context. |
 | `src/platform/browser/in_web.ts` | IN_Init, IN_Move, mouse, and joystick. Pointer lock replaces the OS input layer. |
-| `src/core/common/` | COM_Init (`common.ts`), COM_Parse / `ComParser` (`parse.ts`, `parse_state.ts`), `SizeBuf` (`sizebuf.ts`, `sz.ts`), `MsgReader` / `MsgWriter` (`msg_io.ts`, `msg.ts`, `msg_state.ts`), `CommandArgs` (`com_args_host.ts`, `com_args.ts`, `com_args_state.ts`). |
+| `src/core/common/` | COM_Init (`common.ts`), COM_Parse / `ComParser` (`parse.ts`, `parse_state.ts`), `SizeBuf` (`sizebuf.ts`), `MsgReader` / `MsgWriter` (`msg_io.ts`, `msg.ts`, `msg_state.ts`), `CommandArgs` (`com_args_host.ts`, `com_args.ts`, `com_args_state.ts`). |
 | `src/core/pak/` | Virtual filesystem (`PakFileSystem`, binary `.pak` format/validation, lazy disk/Range/Blob readers) + thin `COM_*` facade (`pak.ts`). |
 | `src/core/mathlib.ts` | AngleVectors, BoxOnPlaneSide, and anglemod. |
 | `src/core/common/loc_store.ts`, `loc.ts`, `unicode_translit.ts` | Localization strings (`LocalizationStore` + thin `LOC_*` facade, `UTF8_ToQuake`). |
@@ -679,7 +679,7 @@ andrei-drexler/ironwail, compared with src/ Origin headers. December 2026.
 | --- | --- | --- | --- | --- | --- |
 | Replaced | gl_vidnt.c | VID_Init, the window, and the GL context. | `src/platform/browser/vid.ts` | GLQuake | Three.js owns the context (WebGPU, with a WebGL2 fallback). Also: The source map lists this with the renderer. It is the window the renderer draws into. |
 | Replaced | in_win.c, in_sdl.c | IN_Init, IN_Move, mouse, and joystick. | `src/platform/browser/in_web.ts` | WinQuake | Pointer lock and browser mouse events replace the OS input layer. Also: The source map lists this with the client. IN_Move feeds client movement. |
-| Split | common.c | COM_Init, COM_Parse, pak search, SZ_*, and MSG_Read / MSG_Write, split across those modules. | `src/core/common/` (`common.ts`, `sizebuf.ts`, `sz.ts`, `msg_io.ts`, `msg.ts`, `msg_state.ts`, `com_args_host.ts`, `com_args.ts`, `com_args_state.ts`, `parse.ts`, `parse_state.ts`, `link.ts`, `path.ts`, `wordwrap.ts`, `con_print.ts`), `src/core/pak/` (`pak.ts`, `pak_format.ts`, `pak_readers.ts`, `pak_fs.ts`) | WinQuake | Also: MSG_Read and MSG_Write also serve net. pak search serves every area. The row stays with common. |
+| Split | common.c | COM_Init, COM_Parse, pak search, SZ_*, and MSG_Read / MSG_Write, split across those modules. | `src/core/common/` (`common.ts`, `sizebuf.ts`, `msg_io.ts`, `msg.ts`, `msg_state.ts`, `com_args_host.ts`, `com_args.ts`, `com_args_state.ts`, `parse.ts`, `parse_state.ts`, `link.ts`, `path.ts`, `wordwrap.ts`, `con_print.ts`), `src/core/pak/` (`pak.ts`, `pak_format.ts`, `pak_readers.ts`, `pak_fs.ts`) | WinQuake | Also: MSG_Read and MSG_Write also serve net. pak search serves every area. The row stays with common. |
 | Ported | mathlib.c | AngleVectors, BoxOnPlaneSide, and anglemod. | `src/core/mathlib.ts` | WinQuake |  |
 | Split | common.c (LOC_*) | Localization strings (`LocalizationStore` + thin `LOC_*` facade, `UTF8_ToQuake`). | `src/core/common/loc_store.ts`, `loc.ts`, `unicode_translit.ts` | Ironwail |  |
 | Ported | default.cfg | Stock default configuration. | `src/games/quake/default_cfg.ts` | WinQuake |  |

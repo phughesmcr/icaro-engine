@@ -31,7 +31,6 @@ const { con_state } = await import("../src/core/console/con_state.ts");
 const { ConsoleSystem, defaultConsole } = await import(
   "../src/core/console/console_system.ts"
 );
-const sz = await import("../src/core/common/sz.ts");
 const { SERVER_OK } = await import("../src/platform/trust.ts");
 
 const printed = [];
@@ -263,7 +262,7 @@ Deno.test("CommandBuffer propagates server and CSQC marks across semicolons and 
 });
 
 Deno.test("CommandLine matches COM_Parse grammar across quotes, comments, punctuation, MAX_ARGS, and CheckParm", () => {
-  // Reference tokenizer using sz.COM_Parse directly
+  // Reference tokenizer using common.COM_Parse directly
   function refTokenize(text) {
     const tokens = [];
     let args = null;
@@ -278,7 +277,7 @@ Deno.test("CommandLine matches COM_Parse grammar across quotes, comments, punctu
       }
       if (pos >= text.length || text.charAt(pos) === "\n") break;
       if (tokens.length === 1) args = text.substring(pos);
-      const rem = sz.COM_Parse(text.substring(pos), state);
+      const rem = common.COM_Parse(text.substring(pos), state);
       if (rem === null) break;
       pos = text.length - rem.length;
       if (tokens.length < 80) tokens.push(state.com_token);

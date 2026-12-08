@@ -13,12 +13,8 @@
  */
 
 import { Con_Printf } from "./common/common.ts";
-import {
-  COM_EnsureFile,
-  COM_ErrorMessage,
-  COM_FileExists,
-  COM_FindFile,
-} from "./pak/pak.ts";
+import { COM_EnsureFile, COM_FileExists, COM_FindFile } from "./pak/pak.ts";
+import { COM_ErrorMessage } from "./pak/pak_format.ts";
 
 /**
  * The part of a browser's `OffscreenCanvasRenderingContext2D` used here.

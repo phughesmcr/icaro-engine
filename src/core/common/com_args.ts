@@ -1,32 +1,16 @@
 /**
  * Thin C-API facade for command-line argument parsing (`COM_InitArgv`,
  * `COM_CheckParm`) and mission-pack / game-directory discovery, owning
- * `defaultComArgs` over `com_args_state` (`src/core/common/com_args_host.ts`)
- * and re-exporting console print forwarders from
- * `src/core/common/con_print.ts`.
+ * `defaultComArgs` over `com_args_state` (`src/core/common/com_args_host.ts`).
  *
  * Origin: WinQuake/common.c
  *
  * @module
  */
 
-import {
-  COM_GameDirIsValid,
-  COM_RESERVED_GAMEDIRS,
-} from "../../platform/sys.ts";
 import { com_args_state } from "./com_args_state.ts";
 import { CommandArgs } from "./com_args_host.ts";
 import type { GameContent, MissionPack } from "../game_module.ts";
-
-export { COM_GameDirIsValid, COM_RESERVED_GAMEDIRS, CommandArgs };
-export type { GameContent, MissionPack };
-export {
-  Con_DPrintf,
-  Con_Printf,
-  Con_SetPrintFunctions,
-  Con_Warning,
-  type PrintFn,
-} from "./con_print.ts";
 
 /**
  * Single default `CommandArgs` instance backing the C-named `COM_*` argument

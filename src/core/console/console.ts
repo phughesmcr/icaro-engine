@@ -12,30 +12,10 @@ import { INPUT_RegisterPort } from "../../platform/input_port.ts";
 import { HOSTHIDDEN_RegisterPort } from "../../platform/host_hidden_port.ts";
 import { STORAGE_RegisterPort } from "../../platform/userdata_port.ts";
 import { sprintf } from "./sprintf.ts";
-import { ConsoleBuffer } from "./con_buffer.ts";
-import { type tab_t, TabCompleter } from "./con_tab.ts";
-import {
-  type ConClientStatic,
-  type ConExternals,
-  ConsoleHost,
-  type ConVid,
-  USER_FILE_PREFIX,
-} from "./console_host.ts";
-import { ConsoleSystem, defaultConsole } from "./console_system.ts";
+import type { ConExternals } from "./console_host.ts";
+import { defaultConsole } from "./console_system.ts";
 
-export {
-  type ConClientStatic,
-  type ConExternals,
-  ConsoleBuffer,
-  ConsoleHost,
-  ConsoleSystem,
-  type ConVid,
-  defaultConsole,
-  sprintf,
-  type tab_t,
-  TabCompleter,
-  USER_FILE_PREFIX,
-};
+export { sprintf };
 
 /** Replaces any provided console external callbacks or state references. */
 export function Con_SetExternals(externals: ConExternals): void {

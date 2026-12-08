@@ -21,71 +21,12 @@ import type {
 } from "./mod_types.ts";
 import { COM_LoadFile } from "../pak/pak.ts";
 import { Cvar_RegisterVariable } from "../console/cvar.ts";
-import {
-  external_ents,
-  external_vis,
-  Mod_LoadBrushModel,
-} from "./mod_brush.ts";
+import { Mod_LoadBrushModel } from "./mod_brush.ts";
+import { external_ents, external_vis } from "./bsp_external.ts";
 import { Mod_LoadAliasModel, r_enhancedmodels } from "./mod_alias.ts";
 import { Mod_LoadSpriteModel } from "./mod_sprite.ts";
 import type { ModelUploader } from "../render_port.ts";
-import {
-  defaultModelCache,
-  GL_CheckAnisotropy,
-  GL_LoadTexture,
-  MAX_MOD_KNOWN,
-  Mod_AllocVisBuffers,
-  Mod_DecompressVis,
-  Mod_FindName,
-  Mod_GetFullbright,
-  Mod_GetNoLerpList,
-  Mod_GetNoVis,
-  Mod_HasUploader,
-  Mod_InitSkyHook,
-  Mod_LeafPVS,
-  Mod_LoadClientAssets,
-  Mod_LoadExternalSkinHook,
-  Mod_LoadExternalTextureHook,
-  Mod_LoadMD5MeshModelHook,
-  Mod_MakeAliasModelDisplayListsHook,
-  Mod_SetLoadClientAssets,
-  Mod_SubdivideSurfaceHook,
-  ModelCache,
-  type ModelCacheOptions,
-  type ModelLoaders,
-  readString,
-} from "./mod_shared.ts";
-
-export {
-  defaultModelCache,
-  GL_CheckAnisotropy,
-  GL_LoadTexture,
-  MAX_MOD_KNOWN,
-  Mod_AllocVisBuffers,
-  Mod_DecompressVis,
-  Mod_FindName,
-  Mod_GetFullbright,
-  Mod_GetNoLerpList,
-  Mod_GetNoVis,
-  Mod_HasUploader,
-  Mod_InitSkyHook,
-  Mod_LeafPVS,
-  Mod_LoadClientAssets,
-  Mod_LoadExternalSkinHook,
-  Mod_LoadExternalTextureHook,
-  Mod_LoadMD5MeshModelHook,
-  Mod_MakeAliasModelDisplayListsHook,
-  Mod_SetLoadClientAssets,
-  Mod_SubdivideSurfaceHook,
-  ModelCache,
-  type ModelCacheOptions,
-  type ModelLoaders,
-  readString,
-};
-
-export type * from "./mod_shared.ts";
-
-export { TexMgr_AlphaEdgeFix } from "../image.ts";
+import { defaultModelCache } from "./mod_shared.ts";
 
 // Wire the format loaders onto defaultModelCache once model.ts loads.
 defaultModelCache.setLoaders({

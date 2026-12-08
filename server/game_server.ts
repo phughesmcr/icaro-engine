@@ -18,8 +18,8 @@ import {
   COM_GameDirIsValid,
   COM_InitArgv,
   COM_SetContent,
-  LOC_Init,
 } from "../src/core/common/common.ts";
+import { LOC_Init } from "../src/core/common/loc.ts";
 import { Cbuf_Execute, Cbuf_Init, Cmd_Init } from "../src/core/console/cmd.ts";
 import { Host_InitCommands } from "../src/core/host_cmd.ts";
 import {
@@ -52,11 +52,8 @@ import {
 import { SV_Physics } from "../src/core/server/sv_phys.ts";
 import { SV_RunClients } from "../src/core/server/sv_user.ts";
 import { client_t, sv, svs } from "../src/core/server/server.ts";
-import {
-  Mod_Init,
-  Mod_SetLoadClientAssets,
-  R_InitTextures,
-} from "../src/core/model/model.ts";
+import { Mod_Init, R_InitTextures } from "../src/core/model/model.ts";
+import { Mod_SetLoadClientAssets } from "../src/core/model/mod_shared.ts";
 import { NET_Init } from "../src/core/net/net_main.ts";
 import { net_drivers } from "../src/core/net/net.ts";
 import { net_state } from "../src/core/net/net_state.ts";

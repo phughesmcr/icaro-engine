@@ -31,9 +31,9 @@ const {
   COM_EnsureFile,
   COM_FindFile,
   COM_SetLazyPakSize,
-  COM_LAZY_PAK_SIZE,
   COM_SetLooseFileBasePaths,
 } = await import("../src/core/pak/pak.ts");
+const { COM_LAZY_PAK_SIZE } = await import("../src/core/pak/pak_readers.ts");
 const { TR_AsDedicated, TR_BindClient } = await import(
   "./support/render_bind.js"
 );
@@ -347,7 +347,7 @@ Deno.test("the influences-per-vertex notice is a developer print", () =>
     );
     try {
       const mod = model_mod.Mod_ForName(name + ".mdl", true);
-      assertEqual(mod.md5state, alias_mod.MD5_DONE, "the MD5 loaded");
+      assertEqual(mod.md5state, types_mod.MD5_DONE, "the MD5 loaded");
     } finally {
       Con_SetPrintFunctions(null, null);
     }
@@ -365,7 +365,7 @@ Deno.test("an .md5mesh replaces the .mdl for drawing only", () =>
 
     assertEqual(
       mod.md5state,
-      alias_mod.MD5_DONE,
+      types_mod.MD5_DONE,
       "loaded now: the files are in the pack",
     );
     assertEqual(hdr === mdl, false, "draws the MD5");
@@ -415,7 +415,7 @@ Deno.test("r_enhancedmodels 0 draws the .mdl, and 1 loads the MD5 when first dra
   await withEnhanced(0, () => {
     mod = model_mod.Mod_ForName(name + ".mdl", true);
     mdl = model_mod.Mod_Extradata(mod);
-    assertEqual(mod.md5state, alias_mod.MD5_UNTRIED, "not looked for");
+    assertEqual(mod.md5state, types_mod.MD5_UNTRIED, "not looked for");
     assertEqual(alias_mod.Mod_EnhancedAliasHeader(mod), mdl, "off: the .mdl");
   });
   await withEnhanced(1, () => {
@@ -465,7 +465,7 @@ Deno.test("a dedicated server never loads MD5s", () => {
     const name = addModel();
     const mod = model_mod.Mod_ForName(name + ".mdl", true);
     assertEqual(mod.md5hdr, null, "no md5hdr");
-    assertEqual(mod.md5state, alias_mod.MD5_DONE, "not looked for again");
+    assertEqual(mod.md5state, types_mod.MD5_DONE, "not looked for again");
   });
 });
 
@@ -505,7 +505,7 @@ Deno.test("a model name that could leave its folder loads no MD5", () =>
       const fetched = name === "progs/__md5_plain" ? 2 : 0;
       assertEqual(asked.length, fetched, name + ": entries fetched");
       assertEqual(mod.md5hdr, null, name);
-      assertEqual(mod.md5state, alias_mod.MD5_DONE, name);
+      assertEqual(mod.md5state, types_mod.MD5_DONE, name);
     }
   }));
 
@@ -734,17 +734,17 @@ async function lazyTest(fail) {
       assertEqual(await COM_EnsureFile(name + ".mdl"), true, ".mdl fetched");
       if (fail) files.delete(url); // the pak is gone when the MD5 is fetched
       const mod = model_mod.Mod_ForName(name + ".mdl", true);
-      assertEqual(mod.md5state, alias_mod.MD5_PENDING, "fetching");
+      assertEqual(mod.md5state, types_mod.MD5_PENDING, "fetching");
       assertEqual(
         alias_mod.Mod_EnhancedAliasHeader(mod),
         model_mod.Mod_Extradata(mod),
         ".mdl meanwhile",
       );
 
-      for (let i = 0; i < 50 && mod.md5state === alias_mod.MD5_PENDING; i++) {
+      for (let i = 0; i < 50 && mod.md5state === types_mod.MD5_PENDING; i++) {
         await new Promise((resolve) => setTimeout(resolve, 0));
       }
-      assertEqual(mod.md5state, alias_mod.MD5_DONE, "fetched");
+      assertEqual(mod.md5state, types_mod.MD5_DONE, "fetched");
       if (fail) {
         assertEqual(mod.md5hdr, null, "no MD5");
         assertEqual(

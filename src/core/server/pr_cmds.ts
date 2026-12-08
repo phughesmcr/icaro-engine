@@ -7,7 +7,6 @@ import { SV_BroadcastPrintf } from "./sv_send.ts";
 import {
   Con_DPrintf,
   Con_Printf,
-  LOC_GetString,
   MSG_WriteAngle,
   MSG_WriteByte,
   MSG_WriteChar,
@@ -17,6 +16,7 @@ import {
   MSG_WriteString,
   type sizebuf_t,
 } from "../common/common.ts";
+import { LOC_GetString } from "../common/loc.ts";
 import {
   anglemod,
   AngleVectors,
@@ -115,7 +115,8 @@ import {
   svs,
   teamplay,
 } from "./server.ts";
-import { Mod_ForName, Mod_LeafPVS, Mod_PointInLeaf } from "../model/model.ts";
+import { Mod_ForName, Mod_PointInLeaf } from "../model/model.ts";
+import { Mod_LeafPVS } from "../model/mod_shared.ts";
 import {
   svc_centerprint,
   svc_lightstyle,

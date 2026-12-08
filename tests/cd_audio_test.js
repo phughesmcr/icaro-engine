@@ -8,6 +8,7 @@ const cmd = await import("../src/core/console/cmd.ts");
 const cd_audio = await import("../src/platform/browser/cd_audio.ts");
 const snd_dma = await import("../src/core/client/snd_dma.ts");
 const pak = await import("../src/core/pak/pak.ts");
+const { COM_LAZY_PAK_SIZE } = await import("../src/core/pak/pak_readers.ts");
 const sound = await import("../src/core/client/sound.ts");
 cmd.Cbuf_Init();
 cmd.Cmd_Init();
@@ -580,7 +581,7 @@ Deno.test("a lazily opened pak reads a track when it plays and does not keep it"
   try {
     await mountPaks({ "lazy/ad": { "music/track180.ogg": "ad ogg" } });
   } finally {
-    pak.COM_SetLazyPakSize(pak.COM_LAZY_PAK_SIZE);
+    pak.COM_SetLazyPakSize(COM_LAZY_PAK_SIZE);
   }
 
   assertEqual(

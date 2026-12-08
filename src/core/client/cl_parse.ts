@@ -30,17 +30,7 @@ import {
 import {
   Con_DPrintf,
   Con_Printf,
-  MSG_ANGLE_16,
-  MSG_ANGLE_8,
-  MSG_ANGLE_FLOAT,
-  type msg_anglemode_t,
   MSG_BeginReading,
-  MSG_COORD_16,
-  MSG_COORD_24,
-  MSG_COORD_FLOAT,
-  MSG_COORD_INT32_16,
-  MSG_COORD_INT32_8,
-  type msg_coordmode_t,
   MSG_ReadAngle,
   MSG_ReadAngle16,
   MSG_ReadByte,
@@ -53,6 +43,18 @@ import {
   MSG_WriteByte,
   SZ_Clear,
 } from "../common/common.ts";
+import {
+  MSG_ANGLE_16,
+  MSG_ANGLE_8,
+  MSG_ANGLE_FLOAT,
+  type msg_anglemode_t,
+  MSG_COORD_16,
+  MSG_COORD_24,
+  MSG_COORD_FLOAT,
+  MSG_COORD_INT32_16,
+  MSG_COORD_INT32_8,
+  type msg_coordmode_t,
+} from "../common/msg_state.ts";
 import { Sys_FloatTime } from "../../platform/sys.ts";
 import { COM_EnsureFile, COM_FindFile } from "../pak/pak.ts";
 import { URLCfg_MapPathIsSafe } from "../../platform/sys.ts";

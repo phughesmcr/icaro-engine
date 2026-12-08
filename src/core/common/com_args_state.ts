@@ -12,15 +12,8 @@
  * @module
  */
 
-import type {
-  cvar_completion_t,
-  cvar_t,
-  CvarSource,
-  TrustFlags,
-} from "../console/cvar.ts";
+import type { cvar_t } from "../console/cvar_registry.ts";
 import type { GameContent } from "../game_module.ts";
-
-export type { cvar_completion_t, cvar_t, CvarSource, GameContent, TrustFlags };
 
 /** Command-line and registration globals (WinQuake `common.c` / `common.h`). */
 export interface com_args_state_t {

@@ -11,8 +11,11 @@ const { cl_frame, cl_world } = await import(
 const { GL_ModelUploader } = await import(
   "../../src/render/gl_model_upload.ts"
 );
-const { Mod_RegisterUploader, Mod_SetLoadClientAssets } = await import(
+const { Mod_RegisterUploader } = await import(
   "../../src/core/model/model.ts"
+);
+const { Mod_SetLoadClientAssets } = await import(
+  "../../src/core/model/mod_shared.ts"
 );
 
 /** Binds cl_frame and cl_world and registers GL_ModelUploader. */

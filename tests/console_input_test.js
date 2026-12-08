@@ -11,7 +11,23 @@ await import("../src/render/gl_rsurf.ts");
 const cmd = await import("../src/core/console/cmd.ts");
 const cvar = await import("../src/core/console/cvar.ts");
 const keys = await import("../src/core/keys/keys.ts");
+const { K_CTRL, K_INS, K_SHIFT, K_SPACE } = await import(
+  "../src/platform/input_port.ts"
+);
+const {
+  CMDLINES,
+  Key_KeynumToString,
+  key_lines,
+  Key_LineString,
+  Key_StringToKeynum,
+  keybindings,
+  MAXCMDLINE,
+} = await import("../src/core/keys/key_tables.ts");
+const { KeyBindings } = await import("../src/core/keys/key_bindings.ts");
+const { KeySystem } = await import("../src/core/keys/key_system.ts");
 const con = await import("../src/core/console/console.ts");
+const { ConsoleBuffer } = await import("../src/core/console/con_buffer.ts");
+const { TabCompleter } = await import("../src/core/console/con_tab.ts");
 const { COM_AddPack, COM_ListFiles } = await import("../src/core/pak/pak.ts");
 globalThis.window = { devicePixelRatio: 1 };
 const scr = await import("../src/core/client/gl_screen.ts");
@@ -35,15 +51,12 @@ const {
   K_TAB,
   K_BACKSPACE,
   K_DEL,
-  K_INS,
   K_HOME,
   K_END,
   K_LEFTARROW,
   K_RIGHTARROW,
   K_UPARROW,
   K_DOWNARROW,
-  K_CTRL,
-  K_SHIFT,
 } = keys;
 
 cmd.Cbuf_Init();
@@ -102,7 +115,7 @@ function type(text) {
 
 // the edit line without the prompt
 function line() {
-  return keys.Key_LineString(keys.key_lines[key_state.edit_line], 1);
+  return Key_LineString(key_lines[key_state.edit_line], 1);
 }
 
 // the edit line with '|' at the cursor
@@ -377,9 +390,9 @@ Deno.test("console: pasted text goes in at the cursor, up to the first line brea
   // cut to the line length
   reset();
   keys.PasteToConsole("x".repeat(400));
-  assertEqual(line().length, keys.MAXCMDLINE - 2, "filled to the limit");
+  assertEqual(line().length, MAXCMDLINE - 2, "filled to the limit");
   keys.PasteToConsole("y");
-  assertEqual(line().length, keys.MAXCMDLINE - 2, "full line takes no more");
+  assertEqual(line().length, MAXCMDLINE - 2, "full line takes no more");
 
   reset();
   type("ab");
@@ -387,7 +400,7 @@ Deno.test("console: pasted text goes in at the cursor, up to the first line brea
   keys.PasteToConsole("z".repeat(300));
   assertEqual(
     line().length,
-    keys.MAXCMDLINE - 2,
+    MAXCMDLINE - 2,
     "mid-line paste cut to the limit",
   );
   assertEqual(line().substring(0, 2), "az", "inserted after the cursor");
@@ -678,13 +691,13 @@ Deno.test("console: drawing the input line leaves the line intact", () => {
   type("abcdef");
   press(K_LEFTARROW);
   press(K_LEFTARROW);
-  const copy = keys.key_lines[key_state.edit_line].slice();
+  const copy = key_lines[key_state.edit_line].slice();
   drawn.clear();
   con.Con_DrawConsole(8 * 10, true);
   const inputRow = drawn.get(8 * 10 - 16);
   assertEqual(String.fromCharCode(...inputRow.slice(0, 7)), "]abcdef", "drawn");
   for (let i = 0; i < copy.length; i++) {
-    if (keys.key_lines[key_state.edit_line][i] !== copy[i]) {
+    if (key_lines[key_state.edit_line][i] !== copy[i]) {
       throw new Error("line changed at " + i);
     }
   }
@@ -705,15 +718,15 @@ function withConsole(conscale, fn) {
     scr.scr_conscale.value = oldScale;
     key_state.key_dest = oldDest;
     con_state.con_backscroll = 0;
-    keys.Key_Event(keys.K_CTRL, false);
+    keys.Key_Event(K_CTRL, false);
   }
 }
 
 function ctrlHome() {
-  keys.Key_Event(keys.K_CTRL, true);
+  keys.Key_Event(K_CTRL, true);
   keys.Key_Event(keys.K_HOME, true);
   keys.Key_Event(keys.K_HOME, false);
-  keys.Key_Event(keys.K_CTRL, false);
+  keys.Key_Event(K_CTRL, false);
 }
 
 Deno.test("Ctrl+Home stops at the top on the automatic scale", () => {
@@ -850,7 +863,7 @@ Deno.test("Con_SafePrintf suppresses updateScreen and restores its guard on thro
 });
 
 Deno.test("ConsoleBuffer works as an isolated instance without touching con_state", () => {
-  const buf = new con.ConsoleBuffer();
+  const buf = new ConsoleBuffer();
   const state = {
     con_linewidth: -1,
     con_forcedup: false,
@@ -884,7 +897,7 @@ Deno.test("ConsoleBuffer works as an isolated instance without touching con_stat
 });
 
 Deno.test("TabCompleter works as an isolated instance for sorting, dedupe and bash prefix", () => {
-  const completer = new con.TabCompleter();
+  const completer = new TabCompleter();
   completer.add("map_zeta", "map", "command");
   completer.add("map_alpha", "MAP", "command");
   completer.add("map_alpha", "map", "command"); // duplicate ignored
@@ -958,7 +971,7 @@ Deno.test("ConsoleBuffer.print matches WinQuake character-by-character word-wrap
   ];
 
   for (const vidWidth of [96, 160, 320]) { // linewidths: 10, 18, 38
-    const actualBuf = new con.ConsoleBuffer();
+    const actualBuf = new ConsoleBuffer();
     const actualState = {
       con_linewidth: -1,
       con_forcedup: false,
@@ -970,7 +983,7 @@ Deno.test("ConsoleBuffer.print matches WinQuake character-by-character word-wrap
     };
     actualBuf.resize(actualState, vidWidth);
 
-    const refBuf = new con.ConsoleBuffer();
+    const refBuf = new ConsoleBuffer();
     const refState = {
       con_linewidth: -1,
       con_forcedup: false,
@@ -1007,7 +1020,7 @@ Deno.test("ConsoleBuffer.print matches WinQuake character-by-character word-wrap
 });
 
 Deno.test("ConsoleBuffer.resize preserves wrapped ring-buffer rows on shrink and grow", () => {
-  const buf = new con.ConsoleBuffer();
+  const buf = new ConsoleBuffer();
   const state = {
     con_linewidth: -1,
     con_forcedup: false,
@@ -1056,7 +1069,7 @@ Deno.test("ConsoleBuffer.resize preserves wrapped ring-buffer rows on shrink and
 
 Deno.test("TabCompleter binary-search maintains sorted unique matches and supports custom sources", () => {
   const printed = [];
-  const completer = new con.TabCompleter({
+  const completer = new TabCompleter({
     findVar: () => null,
     cvars: () => [{ name: "sv_gravity" }, { name: "sv_aim" }],
     commands: () => [{ name: "sv_cmd" }, { name: "sv_aim" }], // duplicate name
@@ -1098,10 +1111,10 @@ Deno.test("TabCompleter does not clobber global Cmd_Argc, Cmd_Argv, or Cmd_Args"
 
   reset();
   type("map zze");
-  const completer = new con.TabCompleter({
+  const completer = new TabCompleter({
     keyState: key_state,
-    keyLines: keys.key_lines,
-    keyBindings: keys.keybindings,
+    keyLines: key_lines,
+    keyBindings: keybindings,
     listFiles: COM_ListFiles,
   });
   completer.buildList("zze");
@@ -1177,11 +1190,11 @@ Deno.test("Con_Init accepts optional externals", () => {
 Deno.test("KeySystem: two isolated instances operate with zero cross-talk with defaultKeySystem", () => {
   const globalDest = key_state.key_dest;
   const globalEditLine = key_state.edit_line;
-  const globalLineBefore = keys.Key_LineString(
-    keys.key_lines[key_state.edit_line],
+  const globalLineBefore = Key_LineString(
+    key_lines[key_state.edit_line],
     1,
   );
-  const globalBindingBefore = keys.keybindings[119]; // 'w'
+  const globalBindingBefore = keybindings[119]; // 'w'
 
   const cbufA = [];
   const cbufB = [];
@@ -1189,7 +1202,7 @@ Deno.test("KeySystem: two isolated instances operate with zero cross-talk with d
   const menuKeysA = [];
   let menuTogglesB = 0;
 
-  const sysA = new keys.KeySystem({
+  const sysA = new KeySystem({
     cbufAddText: (t) => cbufA.push(t),
     printf: (fmt) => printedA.push(fmt),
     menuHooks: {
@@ -1199,7 +1212,7 @@ Deno.test("KeySystem: two isolated instances operate with zero cross-talk with d
       updateScreen: () => {},
     },
   });
-  const sysB = new keys.KeySystem({
+  const sysB = new KeySystem({
     cbufAddText: (t) => cbufB.push(t),
     menuHooks: {
       keydown: () => {},
@@ -1251,12 +1264,12 @@ Deno.test("KeySystem: two isolated instances operate with zero cross-talk with d
     "global edit_line untouched",
   );
   assertEqual(
-    keys.Key_LineString(keys.key_lines[key_state.edit_line], 1),
+    Key_LineString(key_lines[key_state.edit_line], 1),
     globalLineBefore,
     "global key_lines untouched",
   );
   assertEqual(
-    keys.keybindings[119],
+    keybindings[119],
     globalBindingBefore,
     "global keybindings untouched",
   );
@@ -1264,7 +1277,7 @@ Deno.test("KeySystem: two isolated instances operate with zero cross-talk with d
 
 Deno.test("KeySystem: line editing, cursor movement, history wraparound, and chat prompt (K_BACKSPACE=127)", () => {
   const cbuf = [];
-  const sys = new keys.KeySystem({
+  const sys = new KeySystem({
     cbufAddText: (t) => cbuf.push(t),
   });
   sys.init();
@@ -1278,7 +1291,7 @@ Deno.test("KeySystem: line editing, cursor movement, history wraparound, and cha
     for (let i = 0; i < s.length; i++) pressKey(s.charCodeAt(i));
   };
   const currentLine = () =>
-    keys.Key_LineString(sys.tables.key_lines[sys.state.edit_line], 1);
+    Key_LineString(sys.tables.key_lines[sys.state.edit_line], 1);
 
   // Edit line and cursor movement on Uint8Array key_lines
   assertEqual(
@@ -1299,18 +1312,18 @@ Deno.test("KeySystem: line editing, cursor movement, history wraparound, and cha
   pressKey(K_ENTER);
 
   // Wrap past CMDLINES (32) history slots
-  for (let i = 0; i < keys.CMDLINES + 5; i++) {
+  for (let i = 0; i < CMDLINES + 5; i++) {
     typeText(`cmd_${i}`);
     pressKey(K_ENTER);
   }
   pressKey(K_UPARROW);
   assertEqual(
     currentLine(),
-    `cmd_${keys.CMDLINES + 4}`,
+    `cmd_${CMDLINES + 4}`,
     "newest command recalled after ring wraparound",
   );
   // Walk all the way back to oldest surviving slot (CMDLINES - 1 entries kept)
-  for (let i = 0; i < keys.CMDLINES; i++) {
+  for (let i = 0; i < CMDLINES; i++) {
     pressKey(K_UPARROW);
   }
   assertEqual(
@@ -1354,7 +1367,7 @@ Deno.test("KeySystem: line editing, cursor movement, history wraparound, and cha
 
 Deno.test("KeyBindings: setBinding, unbind, unbindAll, writeBindings, and findKeysForCommand", () => {
   const printed = [];
-  const bindings = new keys.KeyBindings({
+  const bindings = new KeyBindings({
     printf: (fmt, ...args) => printed.push({ fmt, args }),
   });
 
@@ -1384,36 +1397,36 @@ Deno.test("KeyBindings: setBinding, unbind, unbindAll, writeBindings, and findKe
 });
 
 Deno.test("Key_StringToKeynum and Key_KeynumToString preserve printable ASCII precedence and SEMICOLON", () => {
-  assertEqual(keys.Key_StringToKeynum("SEMICOLON"), 59, "SEMICOLON -> 59");
+  assertEqual(Key_StringToKeynum("SEMICOLON"), 59, "SEMICOLON -> 59");
   assertEqual(
-    keys.Key_StringToKeynum("semicolon"),
+    Key_StringToKeynum("semicolon"),
     59,
     "case-insensitive lookup",
   );
-  assertEqual(keys.Key_StringToKeynum(";"), 59, "single ';' -> 59");
+  assertEqual(Key_StringToKeynum(";"), 59, "single ';' -> 59");
   assertEqual(
-    keys.Key_KeynumToString(59),
+    Key_KeynumToString(59),
     ";",
     "59 formats as ';' before SEMICOLON map entry",
   );
-  assertEqual(keys.Key_StringToKeynum("SPACE"), keys.K_SPACE, "SPACE -> 32");
-  assertEqual(keys.Key_KeynumToString(keys.K_SPACE), "SPACE", "32 -> SPACE");
-  assertEqual(keys.Key_StringToKeynum("a"), 97, "single char 'a'");
-  assertEqual(keys.Key_KeynumToString(97), "a", "97 -> 'a'");
-  assertEqual(keys.Key_KeynumToString(126), "~", "126 -> '~'");
+  assertEqual(Key_StringToKeynum("SPACE"), K_SPACE, "SPACE -> 32");
+  assertEqual(Key_KeynumToString(K_SPACE), "SPACE", "32 -> SPACE");
+  assertEqual(Key_StringToKeynum("a"), 97, "single char 'a'");
+  assertEqual(Key_KeynumToString(97), "a", "97 -> 'a'");
+  assertEqual(Key_KeynumToString(126), "~", "126 -> '~'");
   assertEqual(
-    keys.Key_KeynumToString(keys.K_BACKSPACE),
+    Key_KeynumToString(keys.K_BACKSPACE),
     "BACKSPACE",
     "127 -> BACKSPACE",
   );
-  assertEqual(keys.Key_KeynumToString(-1), "<KEY NOT FOUND>", "-1 sentinel");
+  assertEqual(Key_KeynumToString(-1), "<KEY NOT FOUND>", "-1 sentinel");
   assertEqual(
-    keys.Key_KeynumToString(999),
+    Key_KeynumToString(999),
     "<UNKNOWN KEYNUM>",
     "unknown keynum sentinel",
   );
-  assertEqual(keys.Key_StringToKeynum(""), -1, "empty string -> -1");
-  assertEqual(keys.Key_StringToKeynum("NOPE"), -1, "unknown name -> -1");
+  assertEqual(Key_StringToKeynum(""), -1, "empty string -> -1");
+  assertEqual(Key_StringToKeynum("NOPE"), -1, "unknown name -> -1");
 });
 
 Deno.test("KeySystem: paste sanitization and structural KeyClipboardHost", async () => {
@@ -1433,7 +1446,7 @@ Deno.test("KeySystem: paste sanitization and structural KeyClipboardHost", async
     },
   };
 
-  const sys = new keys.KeySystem({
+  const sys = new KeySystem({
     clipboardHost: {
       getDocument: () => fakeDoc,
       getClipboard: () => fakeClipboard,
@@ -1444,7 +1457,7 @@ Deno.test("KeySystem: paste sanitization and structural KeyClipboardHost", async
   sys.state.key_dest = keys.key_console;
 
   const lineText = () =>
-    keys.Key_LineString(sys.tables.key_lines[sys.state.edit_line], 1);
+    Key_LineString(sys.tables.key_lines[sys.state.edit_line], 1);
 
   assertEqual(typeof pasteListener, "function", "paste listener registered");
 

@@ -11,7 +11,7 @@ import { COM_GameDirIsValid } from "../../platform/sys.ts";
 import { type com_args_state_t, createComArgsState } from "./com_args_state.ts";
 import type { GameContent, MissionPack } from "../game_module.ts";
 
-export type { com_args_state_t, GameContent, MissionPack };
+export type { GameContent, MissionPack };
 
 const CMDLINE_LENGTH = 256;
 

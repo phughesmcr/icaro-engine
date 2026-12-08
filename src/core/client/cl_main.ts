@@ -21,7 +21,7 @@ import {
   NET_SetQuietConnect,
 } from "../net/net_main.ts";
 import type { qsocket_t } from "../net/net.ts";
-import { COM_ErrorMessage } from "../pak/pak.ts";
+import { COM_ErrorMessage } from "../pak/pak_format.ts";
 import {
   CLR_Cancel,
   CLR_CanReconnect,

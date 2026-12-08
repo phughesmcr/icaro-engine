@@ -10,64 +10,18 @@
  */
 
 import { HOSTHIDDEN_RegisterPort } from "../../platform/host_hidden_port.ts";
-import type { SizeBufLike } from "../../platform/net_framing.ts";
 import {
   MSG_ANGLE_16,
   MSG_ANGLE_8,
   MSG_ANGLE_FLOAT,
-  type msg_anglemode_t,
   MSG_COORD_16,
   MSG_COORD_24,
   MSG_COORD_FLOAT,
   MSG_COORD_INT32_16,
   MSG_COORD_INT32_8,
-  type msg_coordmode_t,
   msg_state,
 } from "./msg_state.ts";
-import {
-  MSG_WriteAngle,
-  MSG_WriteAngle16,
-  MSG_WriteByte,
-  MSG_WriteChar,
-  MSG_WriteCoord,
-  MSG_WriteCoord16,
-  MSG_WriteFloat,
-  MSG_WriteLong,
-  MSG_WriteShort,
-  MSG_WriteString,
-  MsgReader,
-  type MsgReaderOptions,
-  MsgWriter,
-  type MsgWriterOptions,
-} from "./msg_io.ts";
-
-export {
-  MSG_ANGLE_16,
-  MSG_ANGLE_8,
-  MSG_ANGLE_FLOAT,
-  type msg_anglemode_t,
-  MSG_COORD_16,
-  MSG_COORD_24,
-  MSG_COORD_FLOAT,
-  MSG_COORD_INT32_16,
-  MSG_COORD_INT32_8,
-  type msg_coordmode_t,
-  MSG_WriteAngle,
-  MSG_WriteAngle16,
-  MSG_WriteByte,
-  MSG_WriteChar,
-  MSG_WriteCoord,
-  MSG_WriteCoord16,
-  MSG_WriteFloat,
-  MSG_WriteLong,
-  MSG_WriteShort,
-  MSG_WriteString,
-  MsgReader,
-  type MsgReaderOptions,
-  MsgWriter,
-  type MsgWriterOptions,
-  type SizeBufLike,
-};
+import { MSG_WriteByte, MSG_WriteString, MsgReader } from "./msg_io.ts";
 
 /**
  * Single default `MsgReader` instance bound directly to `msg_state`.

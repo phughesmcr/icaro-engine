@@ -2,6 +2,7 @@
 // server main program
 
 import { Sys_Error, Sys_Printf } from "../../platform/sys.ts";
+import type { SizeBufLike } from "../../platform/net_framing.ts";
 import { EF_MUZZLEFLASH } from "../model/mod_types.ts";
 import {
   Con_DPrintf,
@@ -16,7 +17,6 @@ import {
   MSG_WriteShort,
   MSG_WriteString,
   sizebuf_t,
-  type SizeBufLike,
   SZ_Clear,
   SZ_Write,
 } from "../common/common.ts";
@@ -188,7 +188,8 @@ import { ca_dedicated, client_host_state } from "../client_host.ts";
 import { SV_ClearDatagramMarks, SV_CopyServerDatagram } from "./sv_send.ts";
 import { COM_LoadFile } from "../pak/pak.ts";
 import { DotProduct, VectorAdd, VectorCopy } from "../mathlib.ts";
-import { Mod_ForName, Mod_LeafPVS } from "../model/model.ts";
+import { Mod_ForName } from "../model/model.ts";
+import { Mod_LeafPVS } from "../model/mod_shared.ts";
 import {
   ED_ClearEdict,
   ED_LoadFromFile,

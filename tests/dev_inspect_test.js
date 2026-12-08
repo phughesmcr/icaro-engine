@@ -24,8 +24,8 @@ import {
   Cvar_RestoreServerChanges,
   Cvar_Set,
   Cvar_SetTransient,
-  Cvar_StorageKey,
 } from "../src/core/console/cvar.ts";
+import { Cvar_StorageKey } from "../src/core/console/cvar_registry.ts";
 import {
   COM_AddPack,
   COM_AddVirtualFile,

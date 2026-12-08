@@ -9,8 +9,6 @@
 
 import type { parse_state_t } from "./parse_state.ts";
 
-export type { parse_state_t };
-
 /** Returns true if character code `c` is ASCII whitespace (`' '` or `0x09..0x0D`). */
 export function q_isspace(c: number): boolean {
   return c === 0x20 || (c >= 0x09 && c <= 0x0D);

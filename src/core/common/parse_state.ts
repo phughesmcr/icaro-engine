@@ -1,9 +1,10 @@
 /**
- * Parser token state (`com_token`) shared by `COM_Parse` (`sz.ts`).
+ * Parser token state (`com_token`) shared by `COM_Parse` (`common.ts`).
  *
  * Imports nothing so any module can import it without altering module load
- * order or creating import cycles. New code should prefer `ComParser` (`sz.ts`)
- * or an isolated state from `createParseState` over the ambient `parse_state`.
+ * order or creating import cycles. New code should prefer `ComParser`
+ * (`parse.ts`) or an isolated state from `createParseState` over the ambient
+ * `parse_state`.
  *
  * Origin: WinQuake/common.c
  *

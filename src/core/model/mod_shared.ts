@@ -21,23 +21,7 @@ import type { GpuTexture } from "../render_port.ts";
 import { Sys_Error } from "../../platform/sys.ts";
 import { COM_HostError, Con_Printf } from "../common/common.ts";
 import { model_state } from "./model_state.ts";
-import {
-  MAX_MOD_KNOWN,
-  ModelCache,
-  type ModelCacheOptions,
-  type ModelLoaders,
-  readString,
-} from "./model_cache.ts";
-
-export {
-  MAX_MOD_KNOWN,
-  ModelCache,
-  type ModelCacheOptions,
-  type ModelLoaders,
-  readString,
-};
-
-export type * from "./model_cache.ts";
+import { ModelCache } from "./model_cache.ts";
 
 /** Default engine-wide `ModelCache` instance backed by `model_state`. */
 export const defaultModelCache: ModelCache = new ModelCache({

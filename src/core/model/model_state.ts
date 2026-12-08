@@ -13,21 +13,9 @@
  */
 
 import type { model_t, texture_t } from "./mod_types.ts";
-import type {
-  GpuTexture,
-  gpuTexture,
-  GpuTextureSlots,
-  ModelUploader,
-} from "../render_port.ts";
+import type { GpuTexture, ModelUploader } from "../render_port.ts";
 
-export type {
-  GpuTexture,
-  gpuTexture,
-  GpuTextureSlots,
-  model_t,
-  ModelUploader,
-  texture_t,
-};
+export type { ModelUploader };
 
 /** Shared model-loading state (GLQuake `gl_model.c`, `gl_rmain.c`, `gl_warp.c`). */
 export interface model_state_t {

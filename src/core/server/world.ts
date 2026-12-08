@@ -7,13 +7,13 @@
 
 import { Sys_Error } from "../../platform/sys.ts";
 import { server_context } from "../server_context.ts";
+import { Con_DPrintf } from "../common/common.ts";
 import {
   ClearLink,
-  Con_DPrintf,
   InsertLinkBefore,
   link_t,
   RemoveLink,
-} from "../common/common.ts";
+} from "../common/link.ts";
 import {
   BoxOnPlaneSide,
   VectorAdd,

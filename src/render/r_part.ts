@@ -19,12 +19,8 @@ import {
   GL_SetParticleUnits,
 } from "./gl_materials.ts";
 import type { ParticleNodeMaterial } from "./gl_materials.ts";
-import {
-  COM_CheckParm,
-  COM_StripExtension,
-  Con_Printf,
-  Q_atoi,
-} from "../core/common/common.ts";
+import { COM_CheckParm, Con_Printf, Q_atoi } from "../core/common/common.ts";
+import { COM_StripExtension } from "../core/common/path.ts";
 import { COM_EnsureFile, COM_LoadFileAsString } from "../core/pak/pak.ts";
 import { r_bound } from "../core/r_bind.ts";
 import { MAX_PARTICLES, r_state } from "./r_state.ts";

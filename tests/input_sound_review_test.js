@@ -5,6 +5,7 @@ import { key_state } from "../src/core/keys/key_state.ts"; // Tests for the inpu
 
 const cmd = await import("../src/core/console/cmd.ts");
 const keys = await import("../src/core/keys/keys.ts");
+const { keybindings } = await import("../src/core/keys/key_tables.ts");
 import { menu_state } from "../src/games/shared/menu_state.ts";
 const menu = await import("../src/games/quake/menu.ts");
 const { cls } = await import("../src/core/client/client.ts");
@@ -55,7 +56,7 @@ function runBuffer() {
 // KEYS
 
 stateTest("Key_Event drops key-ups for keys that were never down", () => {
-  const oldBindings = keys.keybindings.slice();
+  const oldBindings = keybindings.slice();
 
   try {
     keys.Key_ClearStates();
@@ -79,7 +80,7 @@ stateTest("Key_Event drops key-ups for keys that were never down", () => {
     keys.Key_Event(119, false);
     assertEqual(runBuffer(), "", "a second key-up is stray too");
   } finally {
-    keys.keybindings.splice(0, keys.keybindings.length, ...oldBindings);
+    keybindings.splice(0, keybindings.length, ...oldBindings);
     keys.Key_ClearStates();
   }
 });
@@ -144,7 +145,7 @@ stateTest("menus let held arrow keys repeat but not Enter", () => {
 stateTest(
   "a held arrow just bound in the keys menu does not repeat into the list",
   () => {
-    const oldBindings = keys.keybindings.slice();
+    const oldBindings = keybindings.slice();
     keys.Key_ClearStates();
     cmd.Cmd_ExecuteString("menu_keys");
     assertEqual(menu_state.m_state, menu.m_keys, "keys menu open");
@@ -161,7 +162,7 @@ stateTest(
       keys.Key_Event(K_UPARROW, false);
       cmd.Cbuf_Execute();
       assertEqual(
-        keys.keybindings[K_UPARROW],
+        keybindings[K_UPARROW],
         "+attack",
         "Up bound to the first action",
       );
@@ -173,7 +174,7 @@ stateTest(
       keys.Key_Event(K_UPARROW, false);
       assertEqual(localSounds, 2, "press and repeat both move the cursor");
     } finally {
-      keys.keybindings.splice(0, keys.keybindings.length, ...oldBindings);
+      keybindings.splice(0, keybindings.length, ...oldBindings);
       keys.Key_ClearStates();
       key_state.key_dest = keys.key_game;
     }

@@ -67,11 +67,7 @@ import {
   type lump_t,
   parseBspxTable,
 } from "./bsp_bspx.ts";
-import {
-  external_ents,
-  external_vis,
-  loadVisibilityExternal,
-} from "./bsp_external.ts";
+import { loadVisibilityExternal } from "./bsp_external.ts";
 import {
   loadEdges,
   loadFaces,
@@ -81,7 +77,6 @@ import {
   loadTexinfo,
   loadTextures,
   loadVertexes,
-  Mod_LiquidFlagFromName,
 } from "./bsp_geometry.ts";
 import {
   loadClipnodes,
@@ -93,18 +88,6 @@ import {
   loadVisibility,
   SIZEOF_DMODEL,
 } from "./bsp_tree.ts";
-
-export {
-  BSP_FORMAT_29,
-  BSP_FORMAT_2PSB,
-  BSP_FORMAT_BSP2,
-  type BspFormat,
-  type BspLoadContext,
-  external_ents,
-  external_vis,
-  type lump_t,
-  Mod_LiquidFlagFromName,
-};
 
 const BSP_HEADER_SIZE = 4 + HEADER_LUMPS * 8;
 const SURF_DRAWLIQUIDS = SURF_DRAWWATER | SURF_DRAWTELE | SURF_DRAWSLIME |

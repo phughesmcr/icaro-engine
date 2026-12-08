@@ -547,19 +547,10 @@ Deno.test("Image_LoadExternal supports an injectable ImageDecoderFn for png and 
   assertEqual(calls[1].filename, "textures/__inj_b.jpg", "jpg filename");
 });
 
-Deno.test("TexMgr_AlphaEdgeFix is shared by image.ts and model.ts with identical output", () => {
-  assertEqual(
-    model_mod.TexMgr_AlphaEdgeFix,
-    TexMgr_AlphaEdgeFix,
-    "model.ts re-exports image.ts TexMgr_AlphaEdgeFix",
-  );
-
+Deno.test("TexMgr_AlphaEdgeFix replaces transparent fringe RGB with opaque neighbour", () => {
   // 2x1: left texel transparent with pink fringe, right texel opaque green
   const a = new Uint8Array([255, 0, 255, 0, 20, 200, 40, 255]);
-  const b = a.slice();
   TexMgr_AlphaEdgeFix(a, 2, 1);
-  model_mod.TexMgr_AlphaEdgeFix(b, 2, 1);
 
   assertJson(Array.from(a), [20, 200, 40, 0, 20, 200, 40, 255], "image.ts");
-  assertJson(Array.from(b), Array.from(a), "model.ts matches image.ts");
 });

@@ -5,18 +5,18 @@
 
 import { assertEqual, assertThrows } from "./support/assert.js";
 import { chooseGame, gameContent } from "../src/app/games.ts";
-import { Con_SetPrintFunctions } from "../src/core/common/com_args.ts";
+import { Con_SetPrintFunctions } from "../src/core/common/con_print.ts";
 import { com_args_state } from "../src/core/common/com_args_state.ts";
 import {
   COM_CheckRegistered,
   COM_SetContent,
 } from "../src/core/common/common.ts";
 import {
-  BASE_PATH_ID,
   COM_AddPack,
   COM_BaseIsOwnData,
   COM_LoadPackFile,
 } from "../src/core/pak/pak.ts";
+import { BASE_PATH_ID } from "../src/core/pak/pak_format.ts";
 import { Pak_Write } from "../tools/formats/pak.js";
 
 COM_SetContent(gameContent);

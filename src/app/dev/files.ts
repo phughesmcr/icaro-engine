@@ -29,11 +29,10 @@ import {
   COM_GameDirName,
   COM_GetLooseFileBasePaths,
   COM_ListMaps,
-  type com_map_t,
   COM_ModDirs,
   COM_Mounts,
-  type pack_t,
 } from "../../core/pak/pak.ts";
+import type { com_map_t, pack_t } from "../../core/pak/pak_format.ts";
 
 export interface dev_pack_t {
   /** the pak's URL or path, or its file name when it was added without one */

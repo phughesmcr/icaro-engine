@@ -17,12 +17,11 @@ import {
   Con_DPrintf,
   Con_Printf,
   Con_SetPrintFunctions,
-  LOC_Init,
-  LOC_Shutdown,
   MSG_WriteByte,
   Q_atoi,
   SZ_Clear,
 } from "./common/common.ts";
+import { LOC_Init, LOC_Shutdown } from "./common/loc.ts";
 import { svc_disconnect } from "./protocol_defs.ts";
 import { MAX_SCOREBOARD } from "./engine_defs.ts";
 import {
@@ -49,20 +48,20 @@ import {
 import { Memory_Init } from "./zone.ts";
 import { HostEndGame, HostError } from "./host_error.ts";
 import {
-  BASE_PATH_ID,
   COM_FindFile,
   COM_LoadFile,
   COM_ModDirs,
   COM_PreloadLooseConfigs,
 } from "./pak/pak.ts";
+import { BASE_PATH_ID } from "./pak/pak_format.ts";
 import { key_game, Key_Init, Key_WriteBindings } from "./keys/keys.ts";
 import {
   Con_DPrintf as RealConDPrintf,
   Con_Init,
   Con_Printf as RealConPrintf,
   sprintf,
-  USER_FILE_PREFIX,
 } from "./console/console.ts";
+import { USER_FILE_PREFIX } from "./console/console_host.ts";
 import { PR_Init } from "./progs/pr_edict.ts";
 import { Mod_ClearAll, Mod_Init, R_InitTextures } from "./model/model.ts";
 import {

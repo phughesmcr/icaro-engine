@@ -16,7 +16,6 @@ import {
   Storage_SetSetting,
 } from "../platform/storage_port.ts";
 import {
-  COM_StripExtension,
   ComParser,
   Con_DPrintf,
   Con_Printf,
@@ -29,6 +28,7 @@ import {
   MSG_WriteString,
   SZ_Clear,
 } from "./common/common.ts";
+import { COM_StripExtension } from "./common/path.ts";
 import {
   SV_RATE_DEFAULT,
   SV_RATE_MAX,
@@ -119,7 +119,8 @@ import {
   MAX_DEMOS,
   SIGNONS,
 } from "./client_host.ts";
-import { key_game, Key_ModalActive, MAXCMDLINE } from "./keys/keys.ts";
+import { key_game, Key_ModalActive } from "./keys/keys.ts";
+import { MAXCMDLINE } from "./keys/key_tables.ts";
 import { hostname } from "./net/net_main.ts";
 import { NET_DiagChoke, NET_DiagLoss } from "./net/net_diag.ts";
 import { SV_LinkEdict } from "./server/world.ts";

@@ -10,21 +10,9 @@
 
 import { Sys_GetPreferredLanguages } from "../../platform/sys.ts";
 import { Con_DPrintf, Con_Printf } from "./con_print.ts";
-import {
-  LocalizationStore,
-  type LocalizationStoreOptions,
-  type LocFileLoader,
-  UTF8_ToQuake,
-} from "./loc_store.ts";
+import { LocalizationStore } from "./loc_store.ts";
 import { Cvar_RegisterVariable } from "../console/cvar.ts";
 import { COM_LoadFile } from "../pak/pak.ts";
-
-export {
-  LocalizationStore,
-  type LocalizationStoreOptions,
-  type LocFileLoader,
-  UTF8_ToQuake,
-};
 
 /**
  * Single default `LocalizationStore` instance backing the C-named `LOC_*`

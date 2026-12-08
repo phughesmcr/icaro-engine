@@ -14,6 +14,9 @@ common.COM_SetContent(
 const cmd = await import("../src/core/console/cmd.ts");
 const cvar = await import("../src/core/console/cvar.ts");
 const keys = await import("../src/core/keys/keys.ts");
+const { Key_StringToKeynum, keybindings } = await import(
+  "../src/core/keys/key_tables.ts"
+);
 const { CL_InitInput } = await import("../src/core/client/cl_input.ts");
 const { COM_AddGameDirectory } = await import("../src/core/pak/pak.ts");
 const { quakeGame } = await import("../src/games/quake/game.ts");
@@ -84,7 +87,7 @@ async function mount(name, entries) {
 const STOCK_CFG = "unbindall\nbind a +lookup\nbind d +moveup\n" +
   "bind t messagemode\n";
 
-const bind = (key) => keys.keybindings[keys.Key_StringToKeynum(key)] || "";
+const bind = (key) => keybindings[Key_StringToKeynum(key)] || "";
 const moveBinds = () => ["w", "a", "d", "SPACE"].map(bind);
 const WEB = ["+forward", "+moveleft", "+moveright", "+jump"];
 
@@ -105,7 +108,7 @@ function run(text) {
 // A page load: the engine's start state, the stored configs, then quake.rc
 function startup(stored, check) {
   const speeds = ["cl_forwardspeed", "cl_backspeed"];
-  const oldBinds = keys.keybindings.slice();
+  const oldBinds = keybindings.slice();
   try {
     clearStorage();
     for (const [key, text] of Object.entries(stored)) {
@@ -118,7 +121,7 @@ function startup(stored, check) {
     check();
   } finally {
     cmd.Cmd_SetExecFilter(null);
-    for (let i = 0; i < 256; i++) keys.keybindings[i] = oldBinds[i];
+    for (let i = 0; i < 256; i++) keybindings[i] = oldBinds[i];
     for (const name of speeds) cvar.Cvar_Set(name, "200");
     clearStorage();
   }
@@ -176,7 +179,7 @@ Deno.test("a mission pack's binds don't reach id1", () => {
     // with no config of its own, id1's, as exec finds it in C
     assertJson(bind("w"), "impulse 1", "id1's config until it has one");
 
-    keys.Key_SetBinding(keys.Key_StringToKeynum("a"), "+lookup");
+    keys.Key_SetBinding(Key_StringToKeynum("a"), "+lookup");
     assertJson(written(Host_WriteConfiguration), true, "written");
     assertJson(localStorage.getItem("quake_config"), id1, "id1's untouched");
     assertJson(
