@@ -372,11 +372,15 @@ stateTest("S_LoadSound refuses damaged files", () => {
     { name: "sound/review/huge.wav", data: damage(DATA_LENGTH, 0x7ffffff0) },
     { name: "sound/review/rate0.wav", data: damage(RATE, 0) },
     { name: "sound/review/rateneg.wav", data: damage(RATE, 0x80000000) },
+    {
+      name: "sound/review/markneg.wav",
+      data: makeWav(2000, { loopstart: 100, mark: -200 }),
+    },
     { name: "sound/review/exact.wav", data: damage(DATA_LENGTH, 2000) },
   ]);
 
   withSound(() => {
-    for (const name of ["cut", "long", "huge", "rate0", "rateneg"]) {
+    for (const name of ["cut", "long", "huge", "rate0", "rateneg", "markneg"]) {
       const sfx = snd_dma.S_PrecacheSound("review/" + name + ".wav");
       assertEqual(sfx.cache, null, name + " refused");
     }

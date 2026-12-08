@@ -311,7 +311,8 @@ export function S_LoadSound(s: sfx_t | null): sfxcache_t | null {
   let len = Math.floor(info.samples / stepscale);
   len = len * info.width * info.channels;
 
-  if (info.samples === 0 || len === 0) {
+  // <= 0: a loop length from the file can be negative
+  if (info.samples <= 0 || len <= 0) {
     Con_Printf("%s has zero samples\n", s.name);
     return null;
   }
