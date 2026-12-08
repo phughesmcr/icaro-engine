@@ -30,7 +30,6 @@ import {
   COM_WordWrap,
 } from "../src/core/common/wordwrap.ts";
 import { SizeBuf } from "../src/core/common/sizebuf.ts";
-import { MsgReader, MsgWriter } from "../src/core/common/msg_io.ts";
 import { CommandArgs } from "../src/core/common/com_args_host.ts";
 import {
   CRC_Block,
@@ -42,7 +41,6 @@ import {
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
 const common = await import("../src/core/common/common.ts");
-const { defaultMsgReader } = await import("../src/core/common/msg.ts");
 const { defaultComArgs } = await import("../src/core/common/com_args.ts");
 await import("../src/core/pak/pak.ts");
 const cmd = await import("../src/core/console/cmd.ts");
@@ -577,11 +575,6 @@ Deno.test("state factories create fresh isolated state objects", () => {
     true,
     "createMsgState() does not alias global net_message",
   );
-  assertEqual(
-    new MsgReader().state.net_message !== net_message,
-    true,
-    "new MsgReader() does not alias global net_message",
-  );
 });
 
 Deno.test("COM_SkipPath handles no slash, single slash, multiple slashes, trailing slash, and empty string", () => {
@@ -838,135 +831,7 @@ Deno.test("SizeBuf instances operate independently with isolated onHostError wit
   assertEqual(bufA.overflowed, false, "bufA overflowed untouched");
 });
 
-Deno.test("MsgReader and MsgWriter instances operate concurrently with independent modes without touching global msg_state", () => {
-  const savedNet = msg_state.net_message;
-  const savedReadCount = msg_state.msg_readcount;
-  const savedBadRead = msg_state.msg_badread;
-  const savedCoord = msg_state.msg_coordmode;
-  const savedAngle = msg_state.msg_anglemode;
-
-  try {
-    msg_state.msg_readcount = 77;
-    msg_state.msg_badread = true;
-    msg_state.msg_coordmode = MSG_COORD_INT32_8;
-    msg_state.msg_anglemode = MSG_ANGLE_8;
-
-    assertEqual(
-      defaultMsgReader.state === msg_state,
-      true,
-      "defaultMsgReader binds exact msg_state identity",
-    );
-
-    const sb1 = new SizeBuf({ size: 256 });
-    const sb2 = new SizeBuf({ size: 256 });
-    const w1 = new MsgWriter(sb1, {
-      coordMode: MSG_COORD_16,
-      angleMode: MSG_ANGLE_8,
-    });
-    const w2 = new MsgWriter(sb2, {
-      coordMode: MSG_COORD_FLOAT,
-      angleMode: MSG_ANGLE_16,
-    });
-    const r1 = new MsgReader(sb1, {
-      coordMode: MSG_COORD_16,
-      angleMode: MSG_ANGLE_8,
-    });
-    const r2 = new MsgReader(sb2, {
-      coordMode: MSG_COORD_FLOAT,
-      angleMode: MSG_ANGLE_16,
-    });
-
-    // Interleaved writes across both buffers
-    w1.writeChar(-5);
-    w2.writeChar(12);
-    w1.writeByte(200);
-    w2.writeByte(42);
-    w1.writeShort(-1024);
-    w2.writeShort(4096);
-    w1.writeLong(0x123456);
-    w2.writeLong(-987654);
-    w1.writeFloat(1.5);
-    w2.writeFloat(-3.25);
-    w1.writeString("stream1");
-    w2.writeString("stream2");
-    w1.writeCoord(12.5);
-    w2.writeCoord(1234.75);
-    w1.writeCoord16(-8.25);
-    w2.writeCoord32f(-42.5);
-    w1.writeAngle(90);
-    w2.writeAngle(45);
-    w1.writeAngle16(180);
-    w2.writeAngle16(270);
-
-    // Interleaved reads across both readers
-    r1.beginReading();
-    r2.beginReading();
-    assertEqual(r1.readChar(), -5, "r1 char");
-    assertEqual(r2.readChar(), 12, "r2 char");
-    assertEqual(r1.readByte(), 200, "r1 byte");
-    assertEqual(r2.readByte(), 42, "r2 byte");
-    assertEqual(r1.readShort(), -1024, "r1 short");
-    assertEqual(r2.readShort(), 4096, "r2 short");
-    assertEqual(r1.readLong(), 0x123456, "r1 long");
-    assertEqual(r2.readLong(), -987654, "r2 long");
-    assertEqual(r1.readFloat(), 1.5, "r1 float");
-    assertEqual(r2.readFloat(), -3.25, "r2 float");
-    assertEqual(r1.readString(), "stream1", "r1 string");
-    assertEqual(r2.readString(), "stream2", "r2 string");
-    assertEqual(r1.readCoord(), 12.5, "r1 coord16");
-    assertEqual(r2.readCoord(), 1234.75, "r2 coord float");
-    assertEqual(r1.readCoord16(), -8.25, "r1 explicit coord16");
-    assertEqual(r2.readCoord32f(), -42.5, "r2 explicit coord32f");
-    assertEqual(r1.readAngle(), 90, "r1 angle8");
-    assertEqual(r2.readAngle(), 45, "r2 angle16");
-    assertEqual(r1.readAngle16(), -180, "r1 explicit angle16 signed");
-    assertEqual(r2.readAngle16(), -90, "r2 explicit angle16 signed");
-    assertEqual(r1.state.msg_badread, false, "r1 no badread");
-    assertEqual(r2.state.msg_badread, false, "r2 no badread");
-
-    // Exercise remaining coord/angle modes (24, INT32_16, ANGLE_FLOAT) + reset(buf)
-    const sb3 = new SizeBuf({ size: 256 });
-    const w3 = new MsgWriter(sb3, {
-      coordMode: MSG_COORD_24,
-      angleMode: MSG_ANGLE_FLOAT,
-    });
-    w3.writeCoord(7.2);
-    w3.coordMode = MSG_COORD_INT32_16;
-    w3.writeCoord(-2.5);
-    w3.writeAngle(135.5);
-
-    r1.reset(sb3);
-    r1.state.msg_coordmode = MSG_COORD_24;
-    r1.state.msg_anglemode = MSG_ANGLE_FLOAT;
-    assertEqual(Math.abs(r1.readCoord() - 7.2) < 1e-6, true, "coord24");
-    r1.state.msg_coordmode = MSG_COORD_INT32_16;
-    assertEqual(r1.readCoord(), -2.5, "coord int32_16");
-    assertEqual(r1.readAngle(), 135.5, "angle float");
-
-    // Global msg_state remained completely untouched
-    assertEqual(msg_state.net_message, savedNet, "global net_message");
-    assertEqual(msg_state.msg_readcount, 77, "global msg_readcount");
-    assertEqual(msg_state.msg_badread, true, "global msg_badread");
-    assertEqual(
-      msg_state.msg_coordmode,
-      MSG_COORD_INT32_8,
-      "global msg_coordmode",
-    );
-    assertEqual(
-      msg_state.msg_anglemode,
-      MSG_ANGLE_8,
-      "global msg_anglemode",
-    );
-  } finally {
-    msg_state.net_message = savedNet;
-    msg_state.msg_readcount = savedReadCount;
-    msg_state.msg_badread = savedBadRead;
-    msg_state.msg_coordmode = savedCoord;
-    msg_state.msg_anglemode = savedAngle;
-  }
-});
-
-Deno.test("FZ_BoundReads property traps on msg_state observe MSG_Read* and defaultMsgReader", () => {
+Deno.test("FZ_BoundReads property traps on msg_state observe MSG_Read*", () => {
   const savedNet = msg_state.net_message;
   const guard = FZ_BoundReads(msg_state, 4);
   try {

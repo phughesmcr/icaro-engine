@@ -57,26 +57,21 @@ export const SIZEOF_DMODEL: number = 64; // float mins[3], maxs[3], origin[3], i
 
 /**
  * Validates that a lump's `[fileofs, fileofs + filelen]` span falls within
- * `bytes.byteLength` before reading, raising `COM_HostError` or `Sys_Error`
- * instead of letting typed arrays throw a raw `RangeError`.
+ * `bytes.byteLength` before reading, raising `COM_HostError` instead of letting
+ * typed arrays throw a raw `RangeError`.
  */
 export function validateLumpBounds(
   bytes: Uint8Array,
   lump: lump_t,
   caller: string,
   modName: string,
-  useHostError = false,
 ): void {
   if (
     lump.fileofs < 0 ||
     lump.filelen < 0 ||
     lump.fileofs + lump.filelen > bytes.byteLength
   ) {
-    const msg = caller + ": lump out of bounds in " + modName;
-    if (useHostError === true) {
-      COM_HostError(msg);
-    }
-    Sys_Error(msg);
+    COM_HostError(caller + ": lump out of bounds in " + modName);
   }
 }
 

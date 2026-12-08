@@ -41,7 +41,7 @@ import {
   MAX_MAP_HULLS,
 } from "../bspfile.ts";
 import { Sys_Error } from "../../platform/sys.ts";
-import { Con_DPrintf } from "../common/common.ts";
+import { COM_HostError, Con_DPrintf } from "../common/common.ts";
 import { Length, VectorCopy } from "../mathlib.ts";
 import {
   dclipnode_t,
@@ -310,7 +310,7 @@ function parseBspFormat(version: number, modName: string): BspFormat {
  */
 export function Mod_LoadBrushModel(mod: model_t, buffer: ArrayBuffer): void {
   if (buffer.byteLength < BSP_HEADER_SIZE) {
-    Sys_Error(
+    COM_HostError(
       "Mod_LoadBrushModel: " + mod.name + " is truncated (" +
         buffer.byteLength + " bytes)",
     );

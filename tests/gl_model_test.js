@@ -948,7 +948,7 @@ Deno.test("ModelCache instances stay isolated from each other and defaultModelCa
   assertEqual(b.initialized, false, "b still uninitialized");
 });
 
-Deno.test("ModelCache.findName supports O(1) hits, empty-slot reuse, and external reset resync", () => {
+Deno.test("ModelCache.findName returns one slot per name, up to MAX_MOD_KNOWN", () => {
   const cache = new ModelCache();
 
   assertThrows(
@@ -957,147 +957,63 @@ Deno.test("ModelCache.findName supports O(1) hits, empty-slot reuse, and externa
     "empty name throws",
   );
 
-  const first = cache.findName("maps/a.bsp");
-  const second = cache.findName("maps/b.bsp");
-  const third = cache.findName("maps/c.bsp");
-  assertEqual(cache.state.mod_numknown, 3, "three slots allocated");
-  assertEqual(
-    cache.findName("maps/b.bsp"),
-    second,
-    "O(1) hit returns same slot",
-  );
-  assertEqual(first.needload, true, "new slot marked needload");
-
-  // External slot clear: next new name must reuse the first empty-name slot
-  // without incrementing mod_numknown (QuakeSpasm/Ironwail avail semantics).
-  second.name = "";
-  second.needload = false;
-  const reused = cache.findName("maps/reused.bsp");
-  assertEqual(reused, second, "reuses cleared slot");
-  assertEqual(reused.name, "maps/reused.bsp", "reused slot updated name");
-  assertEqual(reused.needload, true, "reused slot marked needload");
-  assertEqual(cache.state.mod_numknown, 3, "mod_numknown unchanged on reuse");
-  assertEqual(
-    cache.findName("maps/reused.bsp"),
-    second,
-    "reused slot indexed for O(1) hit",
-  );
-
-  // External rename of an active slot: lookup finds renamed slot, old name allocates fresh
-  third.name = "maps/renamed.bsp";
-  assertEqual(
-    cache.findName("maps/renamed.bsp"),
-    third,
-    "finds externally renamed slot",
-  );
-  const freshC = cache.findName("maps/c.bsp");
-  assertEqual(
-    freshC !== third,
-    true,
-    "old name no longer aliases renamed slot",
-  );
-  assertEqual(cache.state.mod_numknown, 4, "allocated fourth slot");
-
-  // External reset of state.mod_numknown: index resyncs and starts from slot 0
-  cache.state.mod_numknown = 0;
-  const afterReset = cache.findName("maps/a.bsp");
-  assertEqual(afterReset, cache.known[0], "resynced reset starts at slot 0");
-  assertEqual(cache.state.mod_numknown, 1, "mod_numknown incremented from 0");
-  assertEqual(
-    cache.findName("maps/reused.bsp"),
-    cache.known[1],
-    "stale pre-reset index entry not returned",
-  );
-
-  // MAX_MOD_KNOWN cap enforcement
-  cache.state.mod_numknown = 0;
+  const slots = [];
   for (let i = 0; i < MAX_MOD_KNOWN; i++) {
-    cache.findName(`progs/slot_${i}.mdl`);
+    slots.push(cache.findName(`progs/slot_${i}.mdl`));
   }
-  assertEqual(
-    cache.state.mod_numknown,
-    MAX_MOD_KNOWN,
-    "filled to MAX_MOD_KNOWN",
-  );
+  assertEqual(cache.state.mod_numknown, MAX_MOD_KNOWN, "every slot taken");
+  for (let i = 0; i < MAX_MOD_KNOWN; i++) {
+    assertEqual(slots[i], cache.known[i], `slot ${i} taken in order`);
+    assertEqual(slots[i].needload, true, `slot ${i} needs loading`);
+  }
+
+  // clearAll keeps the names
+  cache.clearAll();
+  for (let i = 0; i < MAX_MOD_KNOWN; i++) {
+    assertEqual(cache.findName(`progs/slot_${i}.mdl`), slots[i], `name ${i}`);
+  }
+  assertEqual(cache.state.mod_numknown, MAX_MOD_KNOWN, "no slot added");
+
   assertThrows(
     () => cache.findName("progs/overflow.mdl"),
     /mod_numknown == MAX_MOD_KNOWN/,
-    "overflow past MAX_MOD_KNOWN throws",
+    "one name too many",
   );
-  // Clearing one slot at full capacity allows reuse without overflowing
-  cache.known[10].name = "";
-  const recycledAtCap = cache.findName("progs/recycled.mdl");
-  assertEqual(recycledAtCap, cache.known[10], "reuses empty slot at cap");
 });
 
-Deno.test("ModelCache prunes stale name index entries across renames, clears, and slot reuse", () => {
-  const cache = new ModelCache();
-  const s0 = cache.findName("maps/slot0.bsp");
-  const s1 = cache.findName("maps/slot1.bsp");
-  const s2 = cache.findName("maps/slot2.bsp");
-  assertEqual(cache.nameIndexSize, 3, "initial indexed count");
+Deno.test("ModelCache loads a model again after a failed load or when needload is set", () => {
+  let loads = 0;
+  let damaged = true;
+  const cache = new ModelCache({
+    loaders: {
+      loadFile: () => {
+        const buf = new ArrayBuffer(8);
+        new DataView(buf).setInt32(0, types_mod.IDPOLYHEADER, true);
+        return buf;
+      },
+      loadAlias: (mod) => {
+        loads++;
+        if (damaged === true) throw new Error("Host_Error: truncated");
+        mod.type = types_mod.mod_alias;
+        mod.cache.data = new types_mod.aliashdr_t();
+      },
+    },
+  });
 
-  // Repeated clear + reallocate must reuse the exact cleared slot and never
-  // grow the name index with stale keys.
-  for (let i = 0; i < 20; i++) {
-    s1.name = "";
-    const reused = cache.findName(`maps/reused_${i}.bsp`);
-    assertEqual(reused, s1, `iteration ${i} reuses slot 1`);
-    assertEqual(cache.state.mod_numknown, 3, "mod_numknown stays 3");
-    assertEqual(cache.nameIndexSize, 3, `index pruned after reuse ${i}`);
-  }
-  const freshOld1 = cache.findName("maps/slot1.bsp");
-  assertEqual(freshOld1 !== s1, true, "old cleared name does not alias slot 1");
-  assertEqual(cache.state.mod_numknown, 4, "old cleared name gets fresh slot");
-  assertEqual(cache.nameIndexSize, 4, "index tracks four live slots");
+  const mod = cache.findName("progs/test.mdl");
+  assertThrows(() => cache.loadModel(mod, true), /truncated/, "damaged file");
+  assertEqual(mod.needload, true, "a failed load doesn't count as loaded");
 
-  // Repeated external rename + lookup of new name must prune prior keys.
-  for (let i = 0; i < 20; i++) {
-    s2.name = `maps/renamed_${i}.bsp`;
-    const found = cache.findName(`maps/renamed_${i}.bsp`);
-    assertEqual(found, s2, `iteration ${i} finds renamed slot 2`);
-    assertEqual(cache.state.mod_numknown, 4, "mod_numknown stays 4 on rename");
-    assertEqual(cache.nameIndexSize, 4, `index pruned after rename ${i}`);
-  }
-  const freshOld2 = cache.findName("maps/slot2.bsp");
-  assertEqual(freshOld2 !== s2, true, "old renamed name gets fresh slot");
-  assertEqual(cache.state.mod_numknown, 5, "mod_numknown increments to 5");
-  assertEqual(cache.nameIndexSize, 5, "index tracks five live slots");
+  damaged = false;
+  const first = cache.extraData(mod);
+  assertEqual(loads, 2, "tried again");
+  assertEqual(mod.needload, false, "loaded");
+  assertEqual(cache.extraData(mod), first, "cached");
+  assertEqual(loads, 2, "a cached model isn't loaded again");
 
-  // Swapping names between two live slots resolves both cleanly on mismatch.
-  const name0 = s0.name;
-  const name2 = s2.name;
-  s0.name = name2;
-  s2.name = name0;
-  assertEqual(cache.findName(name0), s2, "swapped name0 finds slot 2");
-  assertEqual(cache.findName(name2), s0, "swapped name2 finds slot 0");
-  assertEqual(cache.nameIndexSize, 5, "index stays exact after swap");
-
-  // Quiet external rename followed by unrelated allocation still prunes stale key.
-  s0.name = "maps/quiet_rename.bsp";
-  const unrelated = cache.findName("maps/unrelated.bsp");
-  assertEqual(unrelated, cache.known[5], "unrelated allocates slot 5");
-  assertEqual(cache.nameIndexSize, 6, "quiet rename pruned on miss scan");
-  assertEqual(
-    cache.findName("maps/quiet_rename.bsp"),
-    s0,
-    "quietly renamed slot is indexed for O(1) lookup",
-  );
-
-  // Clearing slots and calling clearAll prunes empty names from the index, and
-  // the next new lookup reuses the first empty slot.
-  s0.name = "";
-  s1.name = "";
-  cache.clearAll();
-  assertEqual(cache.nameIndexSize, 4, "clearAll prunes cleared slot keys");
-  const reusedAfterClear = cache.findName("maps/quiet_rename.bsp");
-  assertEqual(
-    reusedAfterClear,
-    s0,
-    "lookup of cleared name reuses first empty slot",
-  );
-  assertEqual(reusedAfterClear.needload, true, "reused slot marked needload");
-  assertEqual(cache.nameIndexSize, 5, "index reflects 5 live slots");
+  mod.needload = true;
+  assertEqual(cache.extraData(mod) !== first, true, "needload replaces it");
+  assertEqual(loads, 3, "needload loads it again");
 });
 
 Deno.test("ModelCache decompressVis and leafPVS handle null vis, RLE zero runs, and grow-only reuse", () => {
@@ -1313,143 +1229,6 @@ Deno.test("ModelCache.loadModel rejects truncated buffers and synchronizes state
   assertEqual(readString(bytes, 100, 10), "", "offset past end returns empty");
 });
 
-Deno.test("ModelCache slot reuse resets all stale fields and extraData respects mod.needload", () => {
-  let loadCount = 0;
-  const cache = new ModelCache({
-    loaders: {
-      loadFile: () => {
-        const buf = new ArrayBuffer(8);
-        new DataView(buf).setInt32(0, types_mod.IDPOLYHEADER, true);
-        return buf;
-      },
-      loadAlias: (mod) => {
-        loadCount++;
-        mod.type = types_mod.mod_alias;
-        const hdr = new types_mod.aliashdr_t();
-        hdr.numframes = loadCount;
-        mod.cache.data = hdr;
-      },
-    },
-  });
-
-  const slot = cache.findName("progs/old.mdl");
-  slot.type = types_mod.mod_alias;
-  slot.needload = false;
-  slot.numframes = 9;
-  slot.synctype = types_mod.ST_RAND;
-  slot.flags = types_mod.EF_ROTATE | types_mod.MOD_NOLERP;
-  slot.doublesize = true;
-  slot.fulllight = true;
-  slot.extraflags_list = "progs/old.mdl";
-  slot.md5state = types_mod.MD5_DONE;
-  slot.md5hdr = new types_mod.aliashdr_t();
-  slot.mins.set([-10, -20, -30]);
-  slot.maxs.set([10, 20, 30]);
-  slot.radius = 42;
-  slot.clipbox = true;
-  slot.clipmins.set([-1, -2, -3]);
-  slot.clipmaxs.set([1, 2, 3]);
-  slot.firstmodelsurface = 5;
-  slot.nummodelsurfaces = 12;
-  slot.numsubmodels = 2;
-  slot.submodels = [new types_mod.dmodel_t()];
-  slot.numplanes = 3;
-  slot.planes = [new types_mod.mplane_t()];
-  slot.numleafs = 4;
-  slot.leafs = [new types_mod.mleaf_t()];
-  slot.numvertexes = 5;
-  slot.vertexes = [new types_mod.mvertex_t()];
-  slot.numedges = 6;
-  slot.edges = [new types_mod.medge_t()];
-  slot.numnodes = 7;
-  slot.nodes = [new types_mod.mnode_t()];
-  slot.numtexinfo = 8;
-  slot.texinfo = [new types_mod.mtexinfo_t()];
-  slot.numsurfaces = 9;
-  slot.surfaces = [new types_mod.msurface_t()];
-  slot.numsurfedges = 10;
-  slot.surfedges = new Int32Array([1, 2]);
-  slot.numclipnodes = 11;
-  slot.clipnodes = [new types_mod.dclipnode_t()];
-  slot.nummarksurfaces = 12;
-  slot.marksurfaces = [new types_mod.msurface_t()];
-  slot.hulls[0].firstclipnode = 3;
-  slot.hulls[0].lastclipnode = 9;
-  slot.hulls[0].clip_mins.set([-4, -5, -6]);
-  slot.hulls[0].clip_maxs.set([4, 5, 6]);
-  slot.numtextures = 1;
-  slot.textures = [new types_mod.texture_t()];
-  slot.visdata = new Uint8Array([1, 2]);
-  slot.viswarn = true;
-  slot.lightdata = new Uint8Array([3, 4]);
-  slot.litfile = true;
-  slot.haslitwater = true;
-  slot.entities = "{}";
-  slot.contentstransparent = types_mod.SURF_DRAWWATER;
-  const staleHdr = new types_mod.aliashdr_t();
-  slot.cache.data = staleHdr;
-  slot._threeTextures.add(makeTexture("stale"));
-
-  // Free the slot via empty name and reuse it
-  slot.name = "";
-  const reused = cache.findName("progs/fresh.mdl");
-  assertEqual(reused, slot, "reused same model_t reference");
-  assertEqual(reused.name, "progs/fresh.mdl", "updated name");
-  assertEqual(reused.needload, true, "marked needload");
-  assertEqual(reused.type, types_mod.mod_brush, "type reset");
-  assertEqual(reused.numframes, 0, "numframes reset");
-  assertEqual(reused.synctype, types_mod.ST_SYNC, "synctype reset");
-  assertEqual(reused.flags, 0, "flags reset");
-  assertEqual(reused.doublesize, false, "doublesize reset");
-  assertEqual(reused.fulllight, false, "fulllight reset");
-  assertEqual(reused.extraflags_list, null, "extraflags_list reset");
-  assertEqual(reused.md5state, types_mod.MD5_UNTRIED, "md5state reset");
-  assertEqual(reused.md5hdr, null, "md5hdr reset");
-  assertEqual(reused.mins[0], 0, "mins reset");
-  assertEqual(reused.maxs[2], 0, "maxs reset");
-  assertEqual(reused.radius, 0, "radius reset");
-  assertEqual(reused.clipbox, false, "clipbox reset");
-  assertEqual(reused.clipmins[1], 0, "clipmins reset");
-  assertEqual(reused.clipmaxs[1], 0, "clipmaxs reset");
-  assertEqual(reused.firstmodelsurface, 0, "firstmodelsurface reset");
-  assertEqual(reused.nummodelsurfaces, 0, "nummodelsurfaces reset");
-  assertEqual(reused.submodels, null, "submodels reset");
-  assertEqual(reused.planes, null, "planes reset");
-  assertEqual(reused.leafs, null, "leafs reset");
-  assertEqual(reused.vertexes, null, "vertexes reset");
-  assertEqual(reused.edges, null, "edges reset");
-  assertEqual(reused.nodes, null, "nodes reset");
-  assertEqual(reused.texinfo, null, "texinfo reset");
-  assertEqual(reused.surfaces, null, "surfaces reset");
-  assertEqual(reused.surfedges, null, "surfedges reset");
-  assertEqual(reused.clipnodes, null, "clipnodes reset");
-  assertEqual(reused.marksurfaces, null, "marksurfaces reset");
-  assertEqual(reused.hulls[0].firstclipnode, 0, "hull firstclipnode reset");
-  assertEqual(reused.hulls[0].clip_mins[0], 0, "hull clip_mins reset");
-  assertEqual(reused.textures, null, "textures reset");
-  assertEqual(reused.visdata, null, "visdata reset");
-  assertEqual(reused.viswarn, false, "viswarn reset");
-  assertEqual(reused.lightdata, null, "lightdata reset");
-  assertEqual(reused.litfile, false, "litfile reset");
-  assertEqual(reused.haslitwater, false, "haslitwater reset");
-  assertEqual(reused.entities, null, "entities reset");
-  assertEqual(reused.contentstransparent, 0, "contentstransparent reset");
-  assertEqual(reused.cache.data, null, "cache.data reset");
-  assertEqual(reused._threeTextures.size, 0, "_threeTextures cleared");
-
-  // extraData must reload when mod.needload is true even if cache.data is set
-  const hdr1 = cache.extraData(reused);
-  assertEqual(loadCount, 1, "first extraData loaded model");
-  assertEqual(cache.extraData(reused), hdr1, "second extraData hits cache");
-  assertEqual(loadCount, 1, "cached hit did not reload");
-
-  reused.needload = true;
-  const hdr2 = cache.extraData(reused);
-  assertEqual(loadCount, 2, "needload=true forced reload despite cache.data");
-  assertEqual(hdr2 !== hdr1, true, "reloaded fresh header");
-  assertEqual(reused.needload, false, "needload cleared after reload");
-});
-
 Deno.test("ModelCache.decompressVis guards negative inOffset and BSP loadLeafs treats visofs < 0 as null", () => {
   const warnings = [];
   const cache = new ModelCache({ printf: (msg) => warnings.push(msg) });
@@ -1474,21 +1253,4 @@ Deno.test("ModelCache.decompressVis guards negative inOffset and BSP loadLeafs t
   const bsp = loadBsp(buildBsp(lumps));
   assertEqual(bsp.leafs[1].compressed_vis, null, "visofs < 0 -> null vis");
   assertEqual(bsp.leafs[1].compressed_vis_offset, 0, "visofs < 0 -> offset 0");
-});
-
-Deno.test("ModelCache.findName fills MAX_MOD_KNOWN slots cleanly without stale hits", () => {
-  const cache = new ModelCache();
-  const slots = new Array(MAX_MOD_KNOWN);
-  for (let i = 0; i < MAX_MOD_KNOWN; i++) {
-    slots[i] = cache.findName(`progs/bulk_${i}.mdl`);
-  }
-  assertEqual(cache.state.mod_numknown, MAX_MOD_KNOWN, "filled all slots");
-  assertEqual(cache.nameIndexSize, MAX_MOD_KNOWN, "index tracks all slots");
-  for (let i = 0; i < MAX_MOD_KNOWN; i++) {
-    assertEqual(
-      cache.findName(`progs/bulk_${i}.mdl`),
-      slots[i],
-      `slot ${i} O(1) lookup`,
-    );
-  }
 });

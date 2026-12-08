@@ -118,14 +118,6 @@ export const SPR_ORIENTED = 3 as const;
 /** Sprite parallel to the view plane and rotated by entity roll. */
 export const SPR_VP_PARALLEL_ORIENTED = 4 as const;
 
-/** Sprite billboard orientation mode (`SPR_VP_PARALLEL_UPRIGHT`..`SPR_VP_PARALLEL_ORIENTED`). */
-export type sprite_type_t =
-  | typeof SPR_VP_PARALLEL_UPRIGHT
-  | typeof SPR_FACING_UPRIGHT
-  | typeof SPR_VP_PARALLEL
-  | typeof SPR_ORIENTED
-  | typeof SPR_VP_PARALLEL_ORIENTED;
-
 // spriteframetype_t
 
 /** Single-image sprite frame entry. */
@@ -717,8 +709,11 @@ export class mspriteframedesc_t {
 
 /** In-memory decoded sprite model header (`gl_model.h`). */
 export class msprite_t {
-  /** Billboard orientation mode (`SPR_*`). */
-  type: sprite_type_t = SPR_VP_PARALLEL_UPRIGHT;
+  /**
+   * Billboard orientation mode (`SPR_*`), as the file has it: C loads any
+   * value, and `R_SpriteAxes` (`gl_rmain.ts`) skips one it doesn't know.
+   */
+  type: number = SPR_VP_PARALLEL_UPRIGHT;
   /** Maximum frame width across all frames. */
   maxwidth = 0;
   /** Maximum frame height across all frames. */

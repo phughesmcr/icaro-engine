@@ -18,20 +18,15 @@ import {
   mspriteframe_t,
   mspriteframedesc_t,
   mspritegroup_t,
-  SPR_FACING_UPRIGHT,
   SPR_GROUP,
-  SPR_ORIENTED,
   SPR_SINGLE,
-  SPR_VP_PARALLEL,
-  SPR_VP_PARALLEL_ORIENTED,
-  SPR_VP_PARALLEL_UPRIGHT,
-  type sprite_type_t,
   SPRITE_VERSION,
   type spriteframetype_t,
 } from "./mod_types.ts";
 import { GL_LoadTexture } from "./mod_shared.ts";
 import { model_state } from "./model_state.ts";
 import { Sys_Error } from "../../platform/sys.ts";
+import { COM_HostError } from "../common/common.ts";
 
 const SIZEOF_DSPRITE = 36;
 const SIZEOF_DSPRITEFRAMETYPE = 4;
@@ -46,22 +41,6 @@ interface SpriteLoadContext {
   readonly byteLength: number;
 }
 
-function parseSpriteType(rawType: number, modName: string): sprite_type_t {
-  switch (rawType) {
-    case SPR_VP_PARALLEL_UPRIGHT:
-    case SPR_FACING_UPRIGHT:
-    case SPR_VP_PARALLEL:
-    case SPR_ORIENTED:
-    case SPR_VP_PARALLEL_ORIENTED:
-      return rawType;
-    default:
-      Sys_Error(
-        "Mod_LoadSpriteModel: " + modName + " has invalid sprite type " +
-          rawType,
-      );
-  }
-}
-
 function Mod_LoadSpriteFrame(
   ctx: SpriteLoadContext,
   offset: number,
@@ -71,7 +50,7 @@ function Mod_LoadSpriteFrame(
 
   // dspriteframe_t: int origin[2], int width, int height = 16 bytes
   if (offset + SIZEOF_DSPRITEFRAME > byteLength) {
-    Sys_Error(
+    COM_HostError(
       "Mod_LoadSpriteFrame: " + mod.name + " is truncated at offset " + offset,
     );
   }
@@ -82,7 +61,7 @@ function Mod_LoadSpriteFrame(
   const height = view.getInt32(offset + 12, true);
 
   if (width < 0 || height < 0) {
-    Sys_Error(
+    COM_HostError(
       "Mod_LoadSpriteFrame: " + mod.name + " has invalid dimensions (" +
         width + "x" + height + ")",
     );
@@ -92,7 +71,7 @@ function Mod_LoadSpriteFrame(
   const pixelOffset = offset + SIZEOF_DSPRITEFRAME;
   const nextOffset = pixelOffset + size;
   if (nextOffset > byteLength) {
-    Sys_Error(
+    COM_HostError(
       "Mod_LoadSpriteFrame: " + mod.name + " is truncated (need " +
         nextOffset + " bytes, have " + byteLength + ")",
     );
@@ -130,20 +109,20 @@ function Mod_LoadSpriteGroup(
 
   // dspritegroup_t: int numframes = 4 bytes
   if (offset + SIZEOF_DSPRITEGROUP > byteLength) {
-    Sys_Error(
+    COM_HostError(
       "Mod_LoadSpriteGroup: " + mod.name + " is truncated at offset " + offset,
     );
   }
 
   const numframes = view.getInt32(offset, true);
   if (numframes < 1) {
-    Sys_Error("Mod_LoadSpriteGroup: Invalid # of frames: " + numframes);
+    COM_HostError("Mod_LoadSpriteGroup: Invalid # of frames: " + numframes);
   }
 
   const intervalsStart = offset + SIZEOF_DSPRITEGROUP;
   const intervalsEnd = intervalsStart + numframes * SIZEOF_DSPRITEINTERVAL;
   if (intervalsEnd > byteLength) {
-    Sys_Error(
+    COM_HostError(
       "Mod_LoadSpriteGroup: " + mod.name + " is truncated in intervals",
     );
   }
@@ -182,7 +161,7 @@ function Mod_LoadSpriteGroup(
 export function Mod_LoadSpriteModel(mod: model_t, buffer: ArrayBuffer): void {
   const byteLength = buffer.byteLength;
   if (byteLength < SIZEOF_DSPRITE) {
-    Sys_Error(
+    COM_HostError(
       "Mod_LoadSpriteModel: " + mod.name + " is truncated (" + byteLength +
         " bytes)",
     );
@@ -202,7 +181,6 @@ export function Mod_LoadSpriteModel(mod: model_t, buffer: ArrayBuffer): void {
     );
   }
 
-  const spriteType = parseSpriteType(view.getInt32(8, true), mod.name);
   const numframes = view.getInt32(24, true);
   if (numframes < 1) {
     Sys_Error("Mod_LoadSpriteModel: Invalid # of frames: " + numframes);
@@ -211,7 +189,7 @@ export function Mod_LoadSpriteModel(mod: model_t, buffer: ArrayBuffer): void {
   const psprite = new msprite_t();
   mod.cache.data = psprite;
 
-  psprite.type = spriteType;
+  psprite.type = view.getInt32(8, true);
   psprite.maxwidth = view.getInt32(16, true);
   psprite.maxheight = view.getInt32(20, true);
   psprite.beamlength = view.getFloat32(28, true);
@@ -237,7 +215,7 @@ export function Mod_LoadSpriteModel(mod: model_t, buffer: ArrayBuffer): void {
 
     for (let i = 0; i < numframes; i++) {
       if (pos + SIZEOF_DSPRITEFRAMETYPE > byteLength) {
-        Sys_Error(
+        COM_HostError(
           "Mod_LoadSpriteModel: " + mod.name + " is truncated at frame " + i,
         );
       }

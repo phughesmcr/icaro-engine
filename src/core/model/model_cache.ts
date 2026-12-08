@@ -11,15 +11,13 @@
  * @module
  */
 
-import { MAX_MAP_HULLS, MIPLEVELS } from "../bspfile.ts";
+import { MIPLEVELS } from "../bspfile.ts";
 import type { GpuTexture, ModelUploader } from "../render_port.ts";
 import {
   type aliashdr_t,
-  hull_t,
   IDPOLYHEADER,
   IDSPRITEHEADER,
   isLeafNode,
-  MD5_UNTRIED,
   type mleaf_t,
   type mnode_t,
   mod_alias,
@@ -29,7 +27,6 @@ import {
   type ModelCacheData,
   type mplane_t,
   type msurface_t,
-  ST_SYNC,
   texture_t,
 } from "./mod_types.ts";
 import { createModelState, type model_state_t } from "./model_state.ts";
@@ -102,93 +99,6 @@ export function readString(
   return s;
 }
 
-function resetModelSlot(mod: model_t): void {
-  mod.type = mod_brush;
-  mod.numframes = 0;
-  mod.synctype = ST_SYNC;
-
-  mod.flags = 0;
-  mod.doublesize = false;
-  mod.fulllight = false;
-  mod.extraflags_list = null;
-
-  mod.md5state = MD5_UNTRIED;
-  mod.md5hdr = null;
-
-  mod.mins.fill(0);
-  mod.maxs.fill(0);
-  mod.radius = 0;
-
-  mod.clipbox = false;
-  mod.clipmins.fill(0);
-  mod.clipmaxs.fill(0);
-
-  mod.firstmodelsurface = 0;
-  mod.nummodelsurfaces = 0;
-
-  mod.numsubmodels = 0;
-  mod.submodels = null;
-
-  mod.numplanes = 0;
-  mod.planes = null;
-
-  mod.numleafs = 0;
-  mod.leafs = null;
-
-  mod.numvertexes = 0;
-  mod.vertexes = null;
-
-  mod.numedges = 0;
-  mod.edges = null;
-
-  mod.numnodes = 0;
-  mod.nodes = null;
-
-  mod.numtexinfo = 0;
-  mod.texinfo = null;
-
-  mod.numsurfaces = 0;
-  mod.surfaces = null;
-
-  mod.numsurfedges = 0;
-  mod.surfedges = null;
-
-  mod.numclipnodes = 0;
-  mod.clipnodes = null;
-
-  mod.nummarksurfaces = 0;
-  mod.marksurfaces = null;
-
-  for (let i = 0; i < MAX_MAP_HULLS; i++) {
-    const hull = mod.hulls[i];
-    if (hull === undefined) {
-      mod.hulls[i] = new hull_t();
-    } else {
-      hull.clipnodes = null;
-      hull.planes = null;
-      hull.firstclipnode = 0;
-      hull.lastclipnode = 0;
-      hull.clip_mins.fill(0);
-      hull.clip_maxs.fill(0);
-    }
-  }
-  mod.hulls.length = MAX_MAP_HULLS;
-
-  mod.numtextures = 0;
-  mod.textures = null;
-
-  mod.visdata = null;
-  mod.viswarn = false;
-  mod.lightdata = null;
-  mod.litfile = false;
-  mod.haslitwater = false;
-  mod.entities = null;
-  mod.contentstransparent = 0;
-
-  mod.cache.data = null;
-  mod._threeTextures.clear();
-}
-
 /**
  * Instantiable Quake model cache owning the `known` model table, O(1) name
  * lookup index, grow-only PVS decompression buffers, client-asset flag, and
@@ -202,8 +112,7 @@ export class ModelCache {
   /** Pre-allocated `model_t` slot table (`INITIAL_MOD_KNOWN` up front, growing up to `MAX_MOD_KNOWN`). */
   readonly known: model_t[];
 
-  #nameIndex: Map<string, number> = new Map<string, number>();
-  #indexedCount = 0;
+  #byName: Map<string, model_t> = new Map<string, model_t>();
 
   // Deliberate deviation (QuakeSpasm Mod_NoVisPVS / Mod_DecompressVis): the C
   // sizes both PVS rows at MAX_MAP_LEAFS/8. Here they grow to fit the loaded
@@ -242,7 +151,6 @@ export class ModelCache {
     for (let i = 0; i < INITIAL_MOD_KNOWN; i++) {
       this.known[i] = new model_t();
     }
-    this.#resyncIndex();
   }
 
   /** Whether client-only assets (external textures/skins, MD5 replacements, `.lit`) are loaded. */
@@ -258,11 +166,6 @@ export class ModelCache {
   /** Whether `init()` has been called on this model cache. */
   get initialized(): boolean {
     return this.#initialized;
-  }
-
-  /** Number of live model names currently indexed in `#nameIndex` for O(1) lookup. */
-  get nameIndexSize(): number {
-    return this.#nameIndex.size;
   }
 
   /** Merges file-reading and format-decoding callbacks used by `loadModel`. */
@@ -582,86 +485,31 @@ export class ModelCache {
   }
 
   /**
-   * Finds an existing `model_t` slot by exact name in O(1) or allocates a slot
-   * (`Mod_FindName`), preserving QuakeSpasm/Ironwail empty-name slot reuse and
-   * `MAX_MOD_KNOWN` overflow checks while resyncing if `state.mod_numknown` or
-   * slot names were mutated externally.
+   * Finds the `model_t` slot with this exact name, or takes the next free one
+   * (`Mod_FindName`). Only this function names slots or raises `mod_numknown`,
+   * so `#byName` always matches `known`.
    */
   findName(name: string): model_t {
     if (typeof name !== "string" || name.length === 0) {
       this.#sysError("Mod_ForName: NULL name");
     }
 
-    if (this.state.mod_numknown !== this.#indexedCount) {
-      this.#resyncIndex();
+    const found = this.#byName.get(name);
+    if (found !== undefined) return found;
+
+    const slot = this.state.mod_numknown;
+    if (slot === MAX_MOD_KNOWN) {
+      this.#sysError("mod_numknown == MAX_MOD_KNOWN");
+    }
+    if (slot === this.known.length) {
+      this.known.push(new model_t());
     }
 
-    const cachedIndex = this.#nameIndex.get(name);
-    if (cachedIndex !== undefined) {
-      if (
-        cachedIndex < this.state.mod_numknown &&
-        cachedIndex < this.known.length
-      ) {
-        const entry = this.known[cachedIndex];
-        if (entry !== undefined && entry.name === name) {
-          return entry;
-        }
-      }
-      // Slot was renamed, cleared, or out of range; drop stale key and rebuild.
-      this.#nameIndex.delete(name);
-      this.#resyncIndex();
-      const resyncedIndex = this.#nameIndex.get(name);
-      if (resyncedIndex !== undefined) {
-        return this.known[resyncedIndex];
-      }
-    }
-
-    // Miss path: scan active slots to catch any externally renamed slot and
-    // locate the first empty-name slot (`avail`) for C slot-reuse parity.
-    const numKnown = this.state.mod_numknown;
-    const scanLimit = Math.min(numKnown, this.known.length);
-    let availIndex = -1;
-    for (let i = 0; i < scanLimit; i++) {
-      const entry = this.known[i];
-      if (entry === undefined) continue;
-      if (entry.name === name) {
-        this.#resyncIndex();
-        return entry;
-      }
-      if (entry.name.length === 0 && availIndex === -1) {
-        availIndex = i;
-      }
-    }
-
-    let slotIndex: number;
-    if (availIndex !== -1) {
-      slotIndex = availIndex;
-    } else {
-      if (numKnown >= MAX_MOD_KNOWN) {
-        this.#sysError("mod_numknown == MAX_MOD_KNOWN");
-      }
-      slotIndex = numKnown;
-      while (this.known.length <= slotIndex) {
-        this.known.push(new model_t());
-      }
-      this.state.mod_numknown = numKnown + 1;
-      this.#indexedCount = this.state.mod_numknown;
-    }
-
-    const mod = this.known[slotIndex];
-    if (availIndex !== -1 || mod.name.length > 0 || mod.cache.data !== null) {
-      resetModelSlot(mod);
-    }
+    const mod = this.known[slot];
     mod.name = name;
     mod.needload = true;
-    if (
-      availIndex !== -1 ||
-      this.#nameIndex.size >= this.state.mod_numknown
-    ) {
-      this.#resyncIndex();
-    } else {
-      this.#nameIndex.set(name, slotIndex);
-    }
+    this.state.mod_numknown = slot + 1;
+    this.#byName.set(name, mod);
     return mod;
   }
 
@@ -756,7 +604,6 @@ export class ModelCache {
 
     this.state.solidskytexture = null;
     this.state.alphaskytexture = null;
-    this.#resyncIndex();
   }
 
   /** Ensures a slot exists for `name` and touches its cached alias data if loaded (`Mod_TouchModel`). */
@@ -838,33 +685,41 @@ export class ModelCache {
     const view = new DataView(buf);
     const magic = view.getInt32(0, true);
 
-    if (magic === IDPOLYHEADER) {
-      const loadAlias =
-        loaders !== undefined && loaders.loadAlias !== undefined ?
-          loaders.loadAlias :
-          this.#loaders.loadAlias;
-      if (loadAlias === undefined) {
-        this.#sysError("Mod_LoadModel: no alias loader registered");
+    // Not in C, which keeps a half-built model marked as loaded: a Host_Error
+    // for a damaged file returns to the console, so the next use tries again
+    let loaded = false;
+    try {
+      if (magic === IDPOLYHEADER) {
+        const loadAlias =
+          loaders !== undefined && loaders.loadAlias !== undefined ?
+            loaders.loadAlias :
+            this.#loaders.loadAlias;
+        if (loadAlias === undefined) {
+          this.#sysError("Mod_LoadModel: no alias loader registered");
+        }
+        loadAlias(mod, buf);
+      } else if (magic === IDSPRITEHEADER) {
+        const loadSprite =
+          loaders !== undefined && loaders.loadSprite !== undefined ?
+            loaders.loadSprite :
+            this.#loaders.loadSprite;
+        if (loadSprite === undefined) {
+          this.#sysError("Mod_LoadModel: no sprite loader registered");
+        }
+        loadSprite(mod, buf);
+      } else {
+        const loadBrush =
+          loaders !== undefined && loaders.loadBrush !== undefined ?
+            loaders.loadBrush :
+            this.#loaders.loadBrush;
+        if (loadBrush === undefined) {
+          this.#sysError("Mod_LoadModel: no brush loader registered");
+        }
+        loadBrush(mod, buf);
       }
-      loadAlias(mod, buf);
-    } else if (magic === IDSPRITEHEADER) {
-      const loadSprite =
-        loaders !== undefined && loaders.loadSprite !== undefined ?
-          loaders.loadSprite :
-          this.#loaders.loadSprite;
-      if (loadSprite === undefined) {
-        this.#sysError("Mod_LoadModel: no sprite loader registered");
-      }
-      loadSprite(mod, buf);
-    } else {
-      const loadBrush =
-        loaders !== undefined && loaders.loadBrush !== undefined ?
-          loaders.loadBrush :
-          this.#loaders.loadBrush;
-      if (loadBrush === undefined) {
-        this.#sysError("Mod_LoadModel: no brush loader registered");
-      }
-      loadBrush(mod, buf);
+      loaded = true;
+    } finally {
+      if (loaded === false) mod.needload = true;
     }
 
     return mod;
@@ -917,21 +772,5 @@ export class ModelCache {
         "[empty]";
       this.#printf("  " + status + " : " + mod.name + "\n");
     }
-  }
-
-  #resyncIndex(): void {
-    this.#nameIndex.clear();
-    const limit = Math.min(this.state.mod_numknown, this.known.length);
-    for (let i = 0; i < limit; i++) {
-      const entry = this.known[i];
-      if (
-        entry !== undefined &&
-        entry.name.length > 0 &&
-        this.#nameIndex.has(entry.name) === false
-      ) {
-        this.#nameIndex.set(entry.name, i);
-      }
-    }
-    this.#indexedCount = this.state.mod_numknown;
   }
 }
