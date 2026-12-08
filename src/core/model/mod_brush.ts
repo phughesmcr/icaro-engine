@@ -4,8 +4,9 @@
  * (`Mod_CheckWaterVis`), and bounding-sphere helper (`RadiusFromBounds`).
  *
  * Delegates BSPX directory parsing to `bsp_bspx.ts`, external `.lit`/`.ent`/
- * `.vis`/texture overrides to `bsp_external.ts`, and BSP29/`2PSB`/`BSP2` lump
- * decoding to `bsp_lumps.ts`. Textures, sky layers, and warp polygons are
+ * `.vis`/texture overrides to `bsp_external.ts`, geometry/texture/face lump
+ * decoding to `bsp_geometry.ts`, and tree/visibility/hull/submodel lump
+ * decoding to `bsp_tree.ts`. Textures, sky layers, and warp polygons are
  * uploaded through `mod_shared.ts` (`gl_model_upload.ts`); this module does
  * not import `three`.
  *
@@ -72,24 +73,26 @@ import {
   loadVisibilityExternal,
 } from "./bsp_external.ts";
 import {
-  loadClipnodes,
   loadEdges,
-  loadEntities,
   loadFaces,
-  loadLeafs,
   loadLighting,
   loadMarksurfaces,
-  loadNodes,
-  loadPlanes,
-  loadSubmodels,
   loadSurfedges,
   loadTexinfo,
   loadTextures,
   loadVertexes,
-  loadVisibility,
   Mod_LiquidFlagFromName,
+} from "./bsp_geometry.ts";
+import {
+  loadClipnodes,
+  loadEntities,
+  loadLeafs,
+  loadNodes,
+  loadPlanes,
+  loadSubmodels,
+  loadVisibility,
   SIZEOF_DMODEL,
-} from "./bsp_lumps.ts";
+} from "./bsp_tree.ts";
 
 export {
   BSP_FORMAT_29,

@@ -7,6 +7,9 @@
  * @module
  */
 
+import { parse_state, type parse_state_t } from "./parse_state.ts";
+import { COM_Parse as parseComToken } from "./parse.ts";
+
 export {
   COM_HostError,
   COM_SetHostError,
@@ -30,7 +33,6 @@ export {
 } from "./link.ts";
 
 export {
-  COM_Parse,
   ComParser,
   type parse_state_t,
   Q_atof,
@@ -38,6 +40,17 @@ export {
   q_isspace,
   Q_SkipSpace,
 } from "./parse.ts";
+
+/**
+ * Parses one token out of `data` into `state.com_token` (defaulting to ambient
+ * `parse_state`) and returns the remaining unparsed tail, or `null` at EOF.
+ */
+export function COM_Parse(
+  data: string | null | undefined,
+  state: parse_state_t = parse_state,
+): string | null {
+  return parseComToken(data, state);
+}
 
 export {
   COM_DefaultExtension,

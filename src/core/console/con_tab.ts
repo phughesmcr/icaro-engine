@@ -9,24 +9,17 @@
  * @module
  */
 
-import { Con_Printf } from "../common/com_args.ts";
 import {
+  createKeyTables,
   Key_KeynumToString,
-  key_lines,
   Key_LineString,
-  keybindings,
+  type key_tables_t,
   MAXCMDLINE,
 } from "../keys/key_tables.ts";
-import { key_state } from "../keys/key_state.ts";
-import { COM_ListFiles } from "../pak/pak.ts";
+import { createKeyState, type key_state_t } from "../keys/key_state.ts";
 import { CommandLine } from "./cmd_args.ts";
-import {
-  type cmd_function_t,
-  cmd_state,
-  type cmdalias_t,
-} from "./cmd_state.ts";
+import type { cmd_function_t, cmdalias_t } from "./cmd_state.ts";
 import type { cvar_t } from "./cvar_registry.ts";
-import { cvar_state } from "./cvar_state.ts";
 
 /** Ironwail's `tab_t`: a single tab-completion match. */
 export interface tab_t {
@@ -36,7 +29,7 @@ export interface tab_t {
   type: string | null;
 }
 
-/** Lookup and output sources for `TabCompleter` (defaults to engine globals). */
+/** Lookup, edit-line, and output sources for `TabCompleter`. */
 export interface TabCompleterSources {
   /** Finds a registered cvar by exact name, or null if absent. */
   findVar: (name: string) => cvar_t | null;
@@ -50,7 +43,16 @@ export interface TabCompleterSources {
   listFiles: (dir: string, ext: string, minsize: number) => string[];
   /** Prints tab-completion match listings without triggering a screen redraw. */
   safePrintf: (fmt: string, ...args: unknown[]) => void;
+  /** Key/edit-line state read and updated during tab completion. */
+  keyState: key_state_t;
+  /** Console edit-line ring buffer (`key_lines`). */
+  keyLines: readonly Uint8Array[];
+  /** Keybinding table (`keybindings`, length 256) inspected by `bind`/`unbind` completion. */
+  keyBindings: readonly (string | null)[];
 }
+
+const EMPTY_LIST: readonly never[] = [];
+const NOOP_PRINTF = (): void => {};
 
 function matchesPrefixLower(str: string, partialLower: string): boolean {
   const len = partialLower.length;
@@ -72,15 +74,6 @@ function lowerBound(list: readonly tab_t[], name: string): number {
   }
   return lo;
 }
-
-const DEFAULT_SOURCES: TabCompleterSources = {
-  findVar: (name: string) => cvar_state.cvar_vars.get(name) ?? null,
-  cvars: () => cvar_state.cvar_vars.values(),
-  commands: () => cmd_state.cmd_functions.values(),
-  aliases: () => cmd_state.cmd_alias.values(),
-  listFiles: COM_ListFiles,
-  safePrintf: Con_Printf,
-};
 
 /**
  * QuakeSpasm/Ironwail console tab-completion state and cycling logic.
@@ -104,9 +97,22 @@ export class TabCompleter {
 
   /** Creates a tab completer using optional source overrides for isolated testing. */
   constructor(sources?: Partial<TabCompleterSources>) {
-    this.#sources = sources !== undefined ?
-      { ...DEFAULT_SOURCES, ...sources } :
-      DEFAULT_SOURCES;
+    let defaultTables: key_tables_t | null = null;
+    const getDefaultTables = (): key_tables_t => {
+      if (defaultTables === null) defaultTables = createKeyTables();
+      return defaultTables;
+    };
+    this.#sources = {
+      findVar: sources?.findVar ?? (() => null),
+      cvars: sources?.cvars ?? (() => EMPTY_LIST),
+      commands: sources?.commands ?? (() => EMPTY_LIST),
+      aliases: sources?.aliases ?? (() => EMPTY_LIST),
+      listFiles: sources?.listFiles ?? (() => []),
+      safePrintf: sources?.safePrintf ?? NOOP_PRINTF,
+      keyState: sources?.keyState ?? createKeyState(),
+      keyLines: sources?.keyLines ?? getDefaultTables().key_lines,
+      keyBindings: sources?.keyBindings ?? getDefaultTables().keybindings,
+    };
     this.#parseLine = new CommandLine(this.#sources.safePrintf);
   }
 
@@ -171,9 +177,13 @@ export class TabCompleter {
    * (Ironwail `console.c` `ParseCommand`).
    */
   parseCommand(): void {
-    const str = Key_LineString(key_lines[key_state.edit_line], 1).substring(
+    const keyState = this.#sources.keyState;
+    const str = Key_LineString(
+      this.#sources.keyLines[keyState.edit_line],
+      1,
+    ).substring(
       0,
-      key_state.key_linepos - 1,
+      keyState.key_linepos - 1,
     );
     let cmdStart = 0;
     let quote = -1;
@@ -246,10 +256,11 @@ export class TabCompleter {
       return false;
     }
 
+    const bindings = this.#sources.keyBindings;
     for (let i = 0; i < 256; i++) {
       const name = Key_KeynumToString(i);
       if (name !== "<UNKNOWN KEYNUM>") {
-        const binding = keybindings[i];
+        const binding = bindings[i];
         this.#addWithLower(
           name,
           partialLower,
@@ -267,8 +278,9 @@ export class TabCompleter {
       return true;
     }
 
+    const bindings = this.#sources.keyBindings;
     for (let i = 0; i < 256; i++) {
-      const binding = keybindings[i];
+      const binding = bindings[i];
       if (binding !== null && binding.length > 0) {
         const name = Key_KeynumToString(i);
         if (name !== "<UNKNOWN KEYNUM>") {
@@ -363,7 +375,8 @@ export class TabCompleter {
    * longest common prefix; subsequent Tabs cycle forward (or backward with Shift).
    */
   complete(): void {
-    const line = key_lines[key_state.edit_line];
+    const keyState = this.#sources.keyState;
+    const line = this.#sources.keyLines[keyState.edit_line];
 
     // if editline is empty, return
     if (line[1] === 0) {
@@ -373,11 +386,11 @@ export class TabCompleter {
     // get partial string (space -> cursor)
     if (
       this.key_tabpartial.length === 0 ||
-      this.tab_start > key_state.key_linepos
+      this.tab_start > keyState.key_linepos
     ) {
       // first time through, find new insert point. (Otherwise, use previous.)
       // work back from cursor until you find a space, quote, semicolon, or prompt
-      let cursor = key_state.key_linepos - 1;
+      let cursor = keyState.key_linepos - 1;
       while (
         cursor > 0 && line[cursor] !== 32 && line[cursor] !== 34 &&
         line[cursor] !== 59
@@ -387,7 +400,7 @@ export class TabCompleter {
       this.tab_start = cursor + 1;
     }
 
-    let partialEnd = key_state.key_linepos;
+    let partialEnd = keyState.key_linepos;
     // trim trailing space because it screws up string comparisons
     if (partialEnd > this.tab_start && line[partialEnd - 1] === 32) {
       partialEnd--;
@@ -424,12 +437,12 @@ export class TabCompleter {
       // find current match -- can't save a pointer because the list will be rebuilt each time
       const n = this.tablist.length;
       const partialLower = partial.toLowerCase();
-      match = key_state.shift_down === true ?
+      match = keyState.shift_down === true ?
         this.tablist[n - 1].name :
         this.tablist[0].name;
       for (let i = 0; i < n; i++) {
         if (this.tablist[i].name.toLowerCase() === partialLower) {
-          match = key_state.shift_down === true ?
+          match = keyState.shift_down === true ?
             this.tablist[(i + n - 1) % n].name :
             this.tablist[(i + 1) % n].name;
           break;
@@ -438,7 +451,7 @@ export class TabCompleter {
     }
 
     // insert new match into edit line, then the chars after the cursor
-    const rest = match + Key_LineString(line, key_state.key_linepos);
+    const rest = match + Key_LineString(line, keyState.key_linepos);
     let end = this.tab_start;
     for (let i = 0; i < rest.length && end < MAXCMDLINE - 1; i++) {
       line[end++] = rest.charCodeAt(i);
@@ -459,6 +472,6 @@ export class TabCompleter {
       this.tab_start = linepos;
     }
 
-    key_state.key_linepos = linepos;
+    keyState.key_linepos = linepos;
   }
 }

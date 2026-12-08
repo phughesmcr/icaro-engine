@@ -409,7 +409,7 @@ andrei-drexler/ironwail, compared with src/ Origin headers. December 2026.
 
 | Status | C file | Symbol | In src/ | Upstream | Note |
 | --- | --- | --- | --- | --- | --- |
-| Ported | Protocols 666 and 999, BSP2, .lit | Fitz and RMQ protocol, BSP2 brushes, and lit lightmaps. | `src/core/protocol_defs.ts, src/core/model/mod_brush.ts, bsp_bspx.ts, bsp_external.ts, bsp_lumps.ts, src/core/pak/pak.ts` | QuakeSpasm; Ironwail | Also: BSP2 brushes and .lit lightmaps are the model half. pak.ts is the file search. Counted here because the row leads with the protocols. |
+| Ported | Protocols 666 and 999, BSP2, .lit | Fitz and RMQ protocol, BSP2 brushes, and lit lightmaps. | `src/core/protocol_defs.ts, src/core/model/mod_brush.ts, bsp_bspx.ts, bsp_external.ts, bsp_geometry.ts, bsp_tree.ts, src/core/pak/pak.ts` | QuakeSpasm; Ironwail | Also: BSP2 brushes and .lit lightmaps are the model half. pak.ts is the file search. Counted here because the row leads with the protocols. |
 | Ported | net_main.c | NET_Init, NET_GetMessage, NET_SendMessage, and the qsocket pool. | `src/core/net/net_main.ts` | WinQuake |  |
 | Ported | net_loop.c | Loopback net driver. | `src/core/net/net_loop.ts` | WinQuake |  |
 | Split | protocol.h | svc_*, clc_*, protocol 15, and signon. Re-exported for any Quake-format game. | `src/core/protocol_defs.ts, src/games/shared/protocol.ts` | WinQuake |  |
@@ -744,7 +744,7 @@ Origin headers. December 2026.
 
 | Folder | Quake pieces |
 | --- | --- |
-| `src/core/model/` | `ModelCache` (`model_cache.ts`, `model.ts`, `mod_shared.ts`, `model_state.ts`, `mod_types.ts`), BSP (`mod_brush.ts`, `bsp_bspx.ts`, `bsp_external.ts`, `bsp_lumps.ts`), alias (`mod_alias.ts`), and sprite (`mod_sprite.ts`). WinQuake model.c and gl_model.c are merged here. |
+| `src/core/model/` | `ModelCache` (`model_cache.ts`, `model.ts`, `mod_shared.ts`, `model_state.ts`, `mod_types.ts`), BSP (`mod_brush.ts`, `bsp_bspx.ts`, `bsp_external.ts`, `bsp_geometry.ts`, `bsp_tree.ts`), alias (`mod_alias.ts`), and sprite (`mod_sprite.ts`). WinQuake model.c and gl_model.c are merged here. |
 | `src/core/bspfile.ts` | BSP lumps, including BSP2. |
 | `src/render/gl_model_upload.ts` | Texture upload, split out of model load. Drawing stays in src/render/. |
 
@@ -799,7 +799,7 @@ Source: Ironwail /tmp/ironwail/Quake and QuakeSpasm /tmp/quakespasm/Quake,
 compared with src/ Origin headers and symbol searches, December 2026.
 
 QuakeSpasm-Spiked: BSPX RGBLIGHTING, external _glow and _luma, unsigned clipnode
-children in bsp_lumps.ts and Mod_MakeHull0 in mod_brush.ts. These are in src/, so they are
+children in bsp_tree.ts and Mod_MakeHull0 in mod_brush.ts. These are in src/, so they are
 confirmation items, not gap rows.
 
 Source: Shpoike/Quakespasm qsrebase and fte-team/fteqw, compared with src/,

@@ -9,21 +9,16 @@
  */
 
 import type { CvarDesc } from "../../platform/vid_state.ts";
-import {
-  Storage_GetSetting,
-  Storage_HasSettings,
-  Storage_SetSetting,
-} from "../../platform/storage_port.ts";
-import { storage_port } from "../../platform/userdata_port.ts";
 import { SERVER_OK, type TrustFlags, URL_SAFE } from "../../platform/trust.ts";
-import { Q_atof } from "../common/sz.ts";
-import { Con_DPrintf, Con_Printf } from "../common/com_args.ts";
+import { Q_atof } from "../common/parse.ts";
 import type { CommandLine } from "./cmd_args.ts";
 import type { cmd_add_command_t, CmdExecutionContext } from "./cmd_state.ts";
 import { createCvarState, type cvar_state_t } from "./cvar_state.ts";
 import { Cvar_RegisterCommands, type CvarCommandOps } from "./cvar_cmds.ts";
 
 export type { CvarDesc, TrustFlags };
+
+const NOOP_PRINTF = (): void => {};
 
 // localStorage key prefix for saved cvars
 const CVAR_STORAGE_PREFIX = "quake_cvar_";
@@ -152,16 +147,30 @@ export interface CvarRegistryHooks {
   getTextSource?: () => string;
 }
 
+/** Optional settings persistence adapter injected into `CvarRegistry`. */
+export interface CvarStorageAdapter {
+  /** Returns true when persistent settings storage is available. */
+  hasSettings(): boolean;
+  /** Reads a persisted setting value by key, or returns null when absent. */
+  getSetting(key: string): string | null;
+  /** Writes a persisted setting value, returning false if storage failed. */
+  setSetting(key: string, value: string): boolean;
+  /** Returns the active game directory search order (highest priority first). */
+  gameDirs(): readonly string[];
+}
+
 /** Construction options for `CvarRegistry`. */
 export interface CvarRegistryOptions {
   /** Backing cvar table state (defaults to a fresh isolated `cvar_state_t`). */
   state?: cvar_state_t;
   /** Command-system hooks for command/cvar overlap checks and console inspection. */
   hooks?: CvarRegistryHooks;
-  /** Output sink for cvar diagnostics and command output (defaults to `Con_Printf`). */
+  /** Output sink for cvar diagnostics and command output (defaults to a no-op). */
   printf?: (fmt: string, ...args: unknown[]) => void;
-  /** Developer output sink for rejected server mutations (defaults to `Con_DPrintf`). */
+  /** Developer output sink for rejected server mutations (defaults to a no-op). */
   dprintf?: (fmt: string, ...args: unknown[]) => void;
+  /** Persistent settings adapter for archived cvars (defaults to disabled storage). */
+  storage?: CvarStorageAdapter | null;
 }
 
 /** Options for `CvarRegistry.reset`. */
@@ -213,6 +222,7 @@ export class CvarRegistry {
   #getTextSource: () => string;
   readonly #printf: (fmt: string, ...args: unknown[]) => void;
   readonly #dprintf: (fmt: string, ...args: unknown[]) => void;
+  readonly #storage: CvarStorageAdapter | null;
 
   /** Creates a `CvarRegistry` backed by a fresh or injected `cvar_state_t`. */
   constructor(options: CvarRegistryOptions = {}) {
@@ -221,8 +231,9 @@ export class CvarRegistry {
     this.#getCmdLine = options.hooks?.getCmdLine ?? (() => null);
     this.#isFromServer = options.hooks?.isFromServer ?? (() => false);
     this.#getTextSource = options.hooks?.getTextSource ?? (() => "console");
-    this.#printf = options.printf ?? Con_Printf;
-    this.#dprintf = options.dprintf ?? Con_DPrintf;
+    this.#printf = options.printf ?? NOOP_PRINTF;
+    this.#dprintf = options.dprintf ?? NOOP_PRINTF;
+    this.#storage = options.storage ?? null;
   }
 
   /** Replaces any provided command-system hooks on this registry. */
@@ -254,10 +265,11 @@ export class CvarRegistry {
   }
 
   #saveToStorage(cvar: cvar_t): void {
-    if (Storage_HasSettings() === false) return;
+    const storage = this.#storage;
+    if (storage === null || storage.hasSettings() === false) return;
 
-    const key = Cvar_StorageKey(storage_port.gameDirs()[0] ?? null, cvar.name);
-    if (Storage_SetSetting(key, cvar.string) === false) {
+    const key = Cvar_StorageKey(storage.gameDirs()[0] ?? null, cvar.name);
+    if (storage.setSetting(key, cvar.string) === false) {
       // storage might be full or disabled
       this.#printf(
         `Warning: Could not save cvar ${cvar.name} to localStorage\n`,
@@ -266,12 +278,13 @@ export class CvarRegistry {
   }
 
   #loadFromStorage(name: string): string | null {
-    if (Storage_HasSettings() === false) return null;
-    for (const dir of storage_port.gameDirs()) {
-      const saved = Storage_GetSetting(Cvar_StorageKey(dir, name));
+    const storage = this.#storage;
+    if (storage === null || storage.hasSettings() === false) return null;
+    for (const dir of storage.gameDirs()) {
+      const saved = storage.getSetting(Cvar_StorageKey(dir, name));
       if (saved !== null) return saved;
     }
-    return Storage_GetSetting(Cvar_StorageKey(null, name));
+    return storage.getSetting(Cvar_StorageKey(null, name));
   }
 
   /** Finds a registered cvar by exact name, or returns null (WinQuake `cvar.c`). */
