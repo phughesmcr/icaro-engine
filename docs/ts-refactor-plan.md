@@ -12,6 +12,10 @@ and names, not structure").
 - **Keep C structure where it is the behaviour**: entity link and iteration
   order, float32 rounding (`Math.fround`), QuakeC VM memory semantics, and wire,
   demo and save formats do not change.
+- **A new check is a behaviour change**: one that rejects content `dev` accepts
+  needs a reference that rejects it too, or a reason in a comment and the PR
+  body. Damaged content raises `COM_HostError`, not `Sys_Error`, unless the
+  reference's own check is fatal.
 - **No `src/` layer regressions**: every refactor respects the five layers
   (`platform/`, `core/`, `render/`, `games/`, `app/`) checked by
   `deno task layers`.
@@ -78,24 +82,26 @@ Deferred or excluded options:
 8. **Strict checks and explicit public return types**: follow Golden Rule #2
    (`x !== null`, `x !== undefined`, explicit numeric comparisons instead of
    falsy checks) and annotate return types on exported functions.
-9. **Cohesive internal state objects and helper classes over scattered `let`s**:
-   group module-private state into typed objects (`ext`, `runtime`) and small
-   instantiable helper classes (`ConsoleBuffer`, `TabCompleter`) so complex
-   sub-mechanisms can be unit-tested in isolation without global state. Keep
+9. **Classes only where the game needs them**: group module-private state into
+   typed objects (`ext`, `runtime`) rather than scattered `let`s. Add a class
+   when the game needs more than one instance, or when it replaces the old code
+   instead of wrapping it; being easier to unit-test is not enough. Keep
    reference-named module exports (`Con_*`, `Cmd_*`, `Cvar_*`) and zero-import
    `*_state.ts` cycle-breakers; avoid `static`-only singleton wrapper classes.
+   Wave 1 was written before this rule: simplify its classes where they get in
+   the way, not in a sweep.
 10. **Documentation & internal naming**:
     - Give each refactored file a top-level `/** ... @module */` JSDoc header
       with a concise module synopsis (1–3 sentences preserving key
       architectural, cycle-breaker, and web-deviation notes), `Origin: <sources>`
       within the first 15 lines (`deno task layers --origins` matches both
       `// Origin:` and JSDoc ` * Origin:`), and a `@module` tag.
-    - Document every exported function, class, public class field/method,
-      interface, interface field, type alias, and constant with concise `/** */`
-      JSDoc (1–3 sentences covering behavior, upstream reference such as
-      `WinQuake/cmd.c` or `Ironwail cvar.c`, and web-only deviations). Convert
-      legacy `// Foo_f -- author` headers on internal helpers to `/** */` as
-      well, and remove section banners and stale C-era comments.
+    - Add `/** */` JSDoc where the name and type don't already explain a
+      declaration: behaviour that isn't obvious, units and ranges, the upstream
+      reference (`WinQuake/cmd.c`, `Ironwail cvar.c`), and web-only deviations.
+      Don't restate the signature. Convert legacy `// Foo_f -- author` headers
+      that still say something to `/** */`, and remove section banners and stale
+      C-era comments.
     - Keep `//` for inline notes, deviation callouts, and algorithm steps; omit
       redundant `@param {T}` / `@returns {T}` JSDoc type tags (TypeScript types
       are the source of truth).
@@ -104,7 +110,12 @@ Deferred or excluded options:
       (reserve leading `_` strictly for unused C-parity parameters and
       `_exhaustive` `never` checks).
     - Optionally run `NO_COLOR=1 deno doc --lint <files>` on refactored areas to
-      catch missing JSDoc, private type references, and missing explicit types.
+      catch private type references and missing explicit types; ignore its
+      missing-JSDoc reports.
+11. **Test through what the game calls**: tests use the functions the game
+    calls and check what they do, so the structure behind them can change. Don't
+    add an export, getter or class only for a test, or test a state the game
+    can't reach.
 
 ## Phased area-by-area roadmap
 
