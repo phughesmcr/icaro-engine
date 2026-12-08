@@ -5,6 +5,8 @@ import { Sys_Printf } from "../src/platform/sys.ts";
 import { QUIC_CloseEndpoints, QUIC_OpenEndpoints } from "./quic_listen.ts";
 import {
   NET_MAXMESSAGE,
+  type NetReceived,
+  type NetSent,
   type QSocket,
   WT_MAX_FRAME_PAYLOAD,
   WT_PACKET_HEADER_BYTES,
@@ -104,9 +106,6 @@ let quicEndpoints: Deno.QuicEndpoint[] | null = null;
 
 // Connection ID counter
 let nextConnectionId = 1;
-
-// Driver level (set by net_main)
-let net_driverlevel = 0;
 
 // Session limits (NET-2). A session is counted from QUIC accept until its
 // transport closes; "handshaking" covers the time before a slot is assigned.
@@ -220,9 +219,9 @@ export function WT_SetSocketFreer(freer: SocketFreer | null): void {
 /**
  * Initialize the WebTransport server driver
  */
-export function WT_Init(): number {
+export function WT_Init(): boolean {
   Sys_Printf("WebTransport server driver initialized\n");
-  return 0;
+  return true;
 }
 
 /**
@@ -564,7 +563,7 @@ async function _handleWebTransportSession(
   // Create a socket for this game connection. The allocator counts sockets
   // still waiting to be accepted, so it never hands out more sockets than
   // there are free client slots (NET-1).
-  const sock = accept.newSocket(net_driverlevel);
+  const sock = accept.newSocket();
   if (!sock) {
     Sys_Printf("No free client slots for %s\n", address);
     _rejectConnection(conn, "Server is full");
@@ -1030,7 +1029,7 @@ export function WT_CheckNewConnections(): QSocket | null {
 }
 
 /** Get a message: 0 = none, 1 = reliable, 2 = unreliable, -1 = dead. */
-export function WT_QGetMessage(sock: QSocket): number {
+export function WT_QGetMessage(sock: QSocket): NetReceived {
   return accept.getMessage(sock);
 }
 
@@ -1196,7 +1195,7 @@ function _pumpUnreliableWrites(conn: ClientConnection): void {
 export function WT_QSendMessage(
   sock: QSocket,
   data: { data: Uint8Array; cursize: number },
-): number {
+): NetSent {
   const conn = accept.conn(sock);
   if (!conn || !conn.connected || !conn.reliableWriter) {
     return -1;
@@ -1239,7 +1238,7 @@ function _sendUnreliableOnReliable(
   sock: QSocket,
   conn: ClientConnection,
   data: { data: Uint8Array; cursize: number },
-): number {
+): NetSent {
   if (conn.pendingReliableWrites >= MAX_UNRELIABLE_ON_RELIABLE) {
     return 1;
   }
@@ -1273,7 +1272,7 @@ function _refreshMaxDatagramSize(conn: ClientConnection): void {
 export function WT_SendUnreliableMessage(
   sock: QSocket,
   data: { data: Uint8Array; cursize: number },
-): number {
+): NetSent {
   const conn = accept.conn(sock);
   if (!conn || !conn.connected) return -1;
 
@@ -1394,13 +1393,6 @@ export function WT_SetConfig(config: {
   if (config.closeFlushMs && config.closeFlushMs > 0) {
     WT_CLOSE_FLUSH_MS = config.closeFlushMs;
   }
-}
-
-/**
- * Set driver level (called by net_main)
- */
-export function WT_SetDriverLevel(level: number): void {
-  net_driverlevel = level;
 }
 
 /**

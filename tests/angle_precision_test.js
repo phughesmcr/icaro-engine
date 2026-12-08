@@ -19,7 +19,7 @@ import {
 } from "../src/core/common/common.ts";
 import { CL_QuantizeAngle, CL_SendMove } from "../src/core/client/cl_input.ts";
 import { cl, cls } from "../src/core/client/client.ts";
-import { net_drivers } from "../src/core/net/net.ts";
+import { MAX_NET_DRIVERS, net_drivers } from "../src/core/net/net.ts";
 import { clc_move } from "../src/games/shared/protocol.ts";
 import { SV_ReadClientMove } from "../src/core/server/sv_user.ts";
 import { SV_TestState } from "./support/sv_test_state.js";
@@ -92,8 +92,8 @@ Deno.test("MSG_WriteAngle16 keeps the fraction of a degree", () => {
 
 Deno.test("SV_ReadClientMove reads the angles CL_SendMove predicts with", () => {
   // Capture what CL_SendMove sends through a stub net driver
-  const DRIVER = net_drivers.length - 1;
-  const driver = net_drivers[DRIVER];
+  const DRIVER = MAX_NET_DRIVERS - 1;
+  const oldDriver = net_drivers[DRIVER];
   const sent = {
     maxsize: 128,
     cursize: 0,
@@ -101,7 +101,6 @@ Deno.test("SV_ReadClientMove reads the angles CL_SendMove predicts with", () => 
     allowoverflow: false,
     overflowed: false,
   };
-  const oldSend = driver.SendUnreliableMessage;
   const oldNetcon = cls.netcon;
   const oldDemo = cls.demoplayback;
   const oldMoves = cl.movemessages;
@@ -127,10 +126,12 @@ Deno.test("SV_ReadClientMove reads the angles CL_SendMove predicts with", () => 
   ];
 
   try {
-    driver.SendUnreliableMessage = (_sock, data) => {
-      sent.data.set(data.data.subarray(0, data.cursize));
-      sent.cursize = data.cursize;
-      return 1;
+    net_drivers[DRIVER] = {
+      SendUnreliableMessage: (_sock, data) => {
+        sent.data.set(data.data.subarray(0, data.cursize));
+        sent.cursize = data.cursize;
+        return 1;
+      },
     };
     cls.netcon = { driver: DRIVER, disconnected: false, sendSequence: 0 };
     cls.demoplayback = false;
@@ -176,7 +177,7 @@ Deno.test("SV_ReadClientMove reads the angles CL_SendMove predicts with", () => 
     }
   } finally {
     restoreServer();
-    driver.SendUnreliableMessage = oldSend;
+    net_drivers[DRIVER] = oldDriver;
     cls.netcon = oldNetcon;
     cls.demoplayback = oldDemo;
     cl.movemessages = oldMoves;

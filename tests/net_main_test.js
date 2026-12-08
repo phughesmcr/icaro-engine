@@ -216,8 +216,8 @@ try {
 }
 
 /**
- * A driver that records the calls the listen and slist loops make, and the
- * driver level each one ran at. found: the host SearchForHosts(false) reports.
+ * A driver that records the calls the listen and slist loops make.
+ * found: the host SearchForHosts(false) reports.
  */
 function stubDriver(name, found) {
   const calls = [];
@@ -227,10 +227,10 @@ function stubDriver(name, found) {
       name,
       initialized: true,
       Listen(state) {
-        calls.push(["Listen", state, net_state.net_driverlevel]);
+        calls.push(["Listen", state]);
       },
       SearchForHosts(xmit) {
-        calls.push(["SearchForHosts", xmit, net_state.net_driverlevel]);
+        calls.push(["SearchForHosts", xmit]);
         if (xmit === false && found !== null) {
           // as the real drivers do, report each host once per search
           const n = net_state.hostCacheCount;
@@ -241,7 +241,6 @@ function stubDriver(name, found) {
           net.hostcache[n].map = found.map;
           net.hostcache[n].users = found.users;
           net.hostcache[n].maxusers = found.maxusers;
-          net.hostcache[n].driver = net_state.net_driverlevel;
           net_state.hostCacheCount = n + 1;
         }
       },
@@ -255,7 +254,6 @@ function withStubDrivers(found0, found1, fn) {
     d0: net.net_drivers[0],
     d1: net.net_drivers[1],
     numdrivers: net_state.net_numdrivers,
-    driverlevel: net_state.net_driverlevel,
     listening: net_state.listening,
     hostport: net_state.net_hostport,
     defaultport: net_state.DEFAULTnet_hostport,
@@ -279,7 +277,6 @@ function withStubDrivers(found0, found1, fn) {
     net.net_drivers[0] = saved.d0;
     net.net_drivers[1] = saved.d1;
     net_state.net_numdrivers = saved.numdrivers;
-    net_state.net_driverlevel = saved.driverlevel;
     net_state.listening = saved.listening;
     net_state.net_hostport = saved.hostport;
     net_state.DEFAULTnet_hostport = saved.defaultport;
@@ -309,9 +306,8 @@ Deno.test("listen sets net_state.listening and tells each initialised driver", (
     run("listen 1");
     assertEqual(net_state.listening, true, "listen 1");
     assertEqual(s0.calls.length, 1, "driver 0 told once");
-    assertEqual(s0.calls[0].join(), "Listen,true,0", "driver 0 call");
-    assertEqual(s1.calls[0].join(), "Listen,true,1", "driver 1 call");
-    assertEqual(net_state.net_driverlevel, 1, "loop leaves the last level");
+    assertEqual(s0.calls[0].join(), "Listen,true", "driver 0 call");
+    assertEqual(s1.calls[0].join(), "Listen,true", "driver 1 call");
 
     printed.length = 0;
     run("listen");
@@ -321,7 +317,7 @@ Deno.test("listen sets net_state.listening and tells each initialised driver", (
     s1.driver.initialized = false;
     run("listen 0");
     assertEqual(net_state.listening, false, "listen 0");
-    assertEqual(s0.calls[1].join(), "Listen,false,0", "driver 0 told off");
+    assertEqual(s0.calls[1].join(), "Listen,false", "driver 0 told off");
     assertEqual(s1.calls.length, 1, "an uninitialised driver is skipped");
   });
 });
@@ -376,7 +372,7 @@ Deno.test("slist drives slistInProgress and hostCacheCount, then resets the flag
     pollUntilDone();
     assertEqual(s0.calls.length, 0, "slistLocal false skips driver 0");
     assertEqual(
-      s1.calls.some((c) => c.join() === "SearchForHosts,true,1"),
+      s1.calls.some((c) => c.join() === "SearchForHosts,true"),
       true,
       "driver 1 sent a query",
     );
@@ -400,7 +396,7 @@ Deno.test("a silent slist prints nothing and searches the local driver", () => {
       pollUntilDone();
       assertEqual(printed.length, 0, "silent");
       assertEqual(
-        s0.calls.some((c) => c.join() === "SearchForHosts,false,0"),
+        s0.calls.some((c) => c.join() === "SearchForHosts,false"),
         true,
         "slistLocal true searches driver 0",
       );

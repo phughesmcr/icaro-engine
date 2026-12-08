@@ -42,7 +42,13 @@ import {
   WT_PACKET_HEADER_BYTES,
   WT_PROTOCOL_VERSION,
 } from "../net_framing.ts";
-import type { NetPort, QSocket, SizeBufLike } from "../net_framing.ts";
+import type {
+  NetPort,
+  NetReceived,
+  NetSent,
+  QSocket,
+  SizeBufLike,
+} from "../net_framing.ts";
 import type { PendingPacket } from "../net_channel.ts";
 import {
   MAX_PENDING_MESSAGES_CLIENT,
@@ -62,11 +68,15 @@ const SZ_Write = (buf: SizeBufLike, data: ArrayLike<number>, len: number) =>
   net_port.szWrite(buf, data, len);
 const NET_LobbyVerifyError = (data: Uint8Array) =>
   net_port.lobbyVerifyError(data);
-const NET_NewQSocket = (pending?: number) => net_port.newQSocket(pending);
+const NET_NewQSocket = (driver: number, pending?: number) =>
+  net_port.newQSocket(driver, pending);
 const NET_QuietConnect = () => net_port.quietConnect();
 const M_ClearReturnOnError = () => net_port.clearReturnOnError();
 
 let ws_initialized = false;
+
+// This driver's index in net_drivers (net_dgrm.c's myDriverLevel)
+let ws_driverlevel = -1;
 
 // WebSocket.readyState values (the constants are not on every stub)
 const WS_OPEN = 1;
@@ -181,6 +191,11 @@ class WebSocketConnection {
   }
 }
 
+/** sock's connection (C: void *driverdata), null once it has closed */
+function _WS_Connection(sock: QSocket): WebSocketConnection | null {
+  return sock.driverdata as WebSocketConnection | null;
+}
+
 // URL helpers
 //
 // The WebTransport URLs this port has always used (https://, wts://, wt://,
@@ -261,10 +276,10 @@ export function WS_SetTimeouts(
   if (closeFlushMs > 0) WS_CLOSE_FLUSH_MS = closeFlushMs;
 }
 
-export function WS_Init(): number {
+export function WS_Init(level: number): boolean {
   if (typeof WebSocket === "undefined") {
     Con_Printf("WebSocket not available in this browser\n");
-    return -1;
+    return false;
   }
 
   if (ws_initialized === false && typeof window !== "undefined") {
@@ -272,10 +287,11 @@ export function WS_Init(): number {
     window.addEventListener("pagehide", _onPageHide);
   }
 
+  ws_driverlevel = level;
   ws_initialized = true;
   Con_Printf("WebSocket driver initialized\n");
 
-  return 0;
+  return true;
 }
 
 // Reused for the page-hide clc_disconnect
@@ -742,7 +758,7 @@ async function _WS_ConnectDirect(
 
     // No await from here on: the socket is either handed to the caller or
     // never allocated, so a failed connect cannot leak it.
-    const sock = NET_NewQSocket();
+    const sock = NET_NewQSocket(ws_driverlevel);
     if (sock === null) {
       throw new Error("no free sockets");
     }
@@ -750,7 +766,6 @@ async function _WS_ConnectDirect(
     attempt.untrack(socket);
 
     sock.address = originalHost;
-    sock.driver = net_port.getDriverLevel();
     NetChannel_InitSocketSequence(sock, true);
 
     const conn = new WebSocketConnection(socket);
@@ -852,8 +867,8 @@ function _WS_ProtocolError(conn: WebSocketConnection, reason: string): void {
 }
 
 /** Returns 0 = no message, 1 = reliable, 2 = unreliable, -1 = error */
-export function WS_QGetMessage(sock: QSocket): number {
-  const conn = sock.driverdata as WebSocketConnection | null;
+export function WS_QGetMessage(sock: QSocket): NetReceived {
+  const conn = _WS_Connection(sock);
   if (conn == null) return -1;
 
   const seq = NetChannel_EnsureSequencer(conn);
@@ -952,8 +967,8 @@ function _WS_CheckSendable(conn: WebSocketConnection): boolean {
 }
 
 /** Send a reliable message. TCP handles ordering and retransmission. */
-export function WS_QSendMessage(sock: QSocket, data: ws_message_t): number {
-  const conn = sock.driverdata as WebSocketConnection | null;
+export function WS_QSendMessage(sock: QSocket, data: ws_message_t): NetSent {
+  const conn = _WS_Connection(sock);
   if (conn == null || conn.connected !== true) return -1;
   if (_WS_CheckSendable(conn) === false) return -1;
 
@@ -983,8 +998,8 @@ export function WS_QSendMessage(sock: QSocket, data: ws_message_t): number {
 export function WS_SendUnreliableMessage(
   sock: QSocket,
   data: ws_message_t,
-): number {
-  const conn = sock.driverdata as WebSocketConnection | null;
+): NetSent {
+  const conn = _WS_Connection(sock);
   if (conn == null || conn.connected !== true) {
     Con_DPrintf("WS_SendUnreliableMessage: no connection\n");
     return -1;
@@ -1011,7 +1026,7 @@ export function WS_SendUnreliableMessage(
 }
 
 export function WS_CanSendMessage(sock: QSocket): boolean {
-  const conn = sock.driverdata as WebSocketConnection | null;
+  const conn = _WS_Connection(sock);
   if (conn == null) return false;
 
   return conn.connected === true && conn.socket.readyState === WS_OPEN &&
@@ -1023,7 +1038,7 @@ export function WS_CanSendMessage(sock: QSocket): boolean {
  * WS_SendUnreliableMessage, which still uses up its sequence number.
  */
 export function WS_CanSendUnreliableMessage(sock: QSocket): boolean {
-  const conn = sock.driverdata as WebSocketConnection | null;
+  const conn = _WS_Connection(sock);
   if (conn == null) return false;
 
   return conn.connected === true && conn.socket.readyState === WS_OPEN;
@@ -1079,7 +1094,7 @@ function _WS_FinishClose(conn: WebSocketConnection): void {
  * straight after); the close finishes in the background.
  */
 export function WS_Close(sock: QSocket): void {
-  const conn = sock.driverdata as WebSocketConnection | null;
+  const conn = _WS_Connection(sock);
   if (conn == null) return;
 
   _WS_CloseConnection(conn);

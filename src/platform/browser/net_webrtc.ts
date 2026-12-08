@@ -67,6 +67,8 @@ import {
   net_message,
   net_port,
   type NetPort,
+  type NetReceived,
+  type NetSent,
   type QSocket,
   type SizeBufLike,
   WT_HANDSHAKE_ACCEPT,
@@ -147,7 +149,8 @@ const SZ_Clear = (buf: SizeBufLike) => net_port.szClear(buf);
 const SZ_Write = (buf: SizeBufLike, data: Uint8Array, len: number) =>
   net_port.szWrite(buf, data, len);
 const CLR_GiveUp = (reason: string) => net_port.giveUpReconnect(reason);
-const NET_NewQSocket = (pending?: number) => net_port.newQSocket(pending);
+const NET_NewQSocket = (driver: number, pending?: number) =>
+  net_port.newQSocket(driver, pending);
 const NET_FreeQSocket = (sock: QSocket) => net_port.freeQSocket(sock);
 const NET_QuietConnect = () => net_port.quietConnect();
 const M_ClearReturnOnError = () => net_port.clearReturnOnError();
@@ -155,8 +158,7 @@ const M_ClearReturnOnError = () => net_port.clearReturnOnError();
 let rtc_initialized = false;
 let rtc_listening = false;
 
-// This driver's index in net_drivers, set by NET_Init. A hello arrives in an
-// event callback, when net_driverlevel is whatever the last driver loop left.
+// This driver's index in net_drivers (net_dgrm.c's myDriverLevel)
 let rtc_driverlevel = -1;
 
 let rtc_signaller: rtc_signaller_t | null = null;
@@ -367,6 +369,11 @@ class RTCConnection {
   }
 }
 
+/** sock's connection (C: void *driverdata), null once it has closed */
+function _RTC_Connection(sock: QSocket): RTCConnection | null {
+  return sock.driverdata as RTCConnection | null;
+}
+
 // Configuration
 export function RTC_SetTimeouts(
   {
@@ -420,10 +427,6 @@ export function RTC_SetTimeouts(
   }
 }
 
-export function RTC_SetDriverLevel(level: number) {
-  rtc_driverlevel = level;
-}
-
 export function RTC_SetSignaller(
   signaller: rtc_signaller_t | null | undefined,
 ) {
@@ -438,10 +441,10 @@ export function RTC_IsRoomAddress(host: string | null): host is string {
     host.slice(0, 4).toLowerCase() === "rtc:";
 }
 
-export function RTC_Init(): number {
+export function RTC_Init(level: number): boolean {
   if (typeof RTCPeerConnection === "undefined") {
     Con_Printf("WebRTC not available in this browser\n");
-    return -1;
+    return false;
   }
 
   if (rtc_initialized === false && typeof window !== "undefined") {
@@ -449,10 +452,11 @@ export function RTC_Init(): number {
     window.addEventListener("pagehide", _onPageHide);
   }
 
+  rtc_driverlevel = level;
   rtc_initialized = true;
   Con_Printf("WebRTC driver initialized\n");
 
-  return 0;
+  return true;
 }
 
 // Reused for the page-hide clc_disconnect
@@ -1134,7 +1138,7 @@ function _RTC_OnHello(conn: RTCConnection, raw: unknown) {
 
   // Count the sockets still waiting to be accepted, so offers in one frame
   // can't claim more sockets than there are free client slots
-  const sock = NET_NewQSocket(rtc_pending.length);
+  const sock = NET_NewQSocket(rtc_driverlevel, rtc_pending.length);
   if (sock === null) {
     Con_Printf("No free client slots for %s\n", conn.address);
     _RTC_Reject(conn, "Server is full");
@@ -1145,7 +1149,6 @@ function _RTC_OnHello(conn: RTCConnection, raw: unknown) {
   conn.connected = true;
 
   const now = performance.now() / 1000;
-  sock.driver = rtc_driverlevel;
   sock.address = conn.address;
   sock.driverdata = conn;
   sock.connecttime = now;
@@ -1193,8 +1196,7 @@ function _RTC_DropUnaccepted(conn: RTCConnection) {
 export function RTC_CheckNewConnections(): QSocket | null {
   while (rtc_pending.length > 0) {
     const sock = rtc_pending.shift()!;
-    // C: (RTCConnection *)sock->driverdata
-    const conn = sock.driverdata as RTCConnection | null;
+    const conn = _RTC_Connection(sock);
     if (sock.disconnected === true) continue;
 
     if (conn === null || conn.connected !== true) {
@@ -1426,13 +1428,12 @@ async function _RTC_ConnectAttempt(
 
     // No await from here on: the socket is either handed to the caller or
     // never allocated, so a failed connect cannot leak it.
-    const sock = NET_NewQSocket();
+    const sock = NET_NewQSocket(rtc_driverlevel);
     if (sock === null) {
       throw new Error("no free sockets");
     }
 
     sock.address = host;
-    sock.driver = rtc_driverlevel;
     NetChannel_InitSocketSequence(sock, true);
 
     conn.accepted = true;
@@ -1603,9 +1604,8 @@ function _RTC_OnTransportClosed(conn: RTCConnection) {
 }
 
 /** Returns 0 = no message, 1 = reliable, 2 = unreliable, -1 = error */
-export function RTC_QGetMessage(sock: QSocket): number {
-  // C: (RTCConnection *)sock->driverdata
-  const conn = sock.driverdata as RTCConnection | null;
+export function RTC_QGetMessage(sock: QSocket): NetReceived {
+  const conn = _RTC_Connection(sock);
   if (conn === null) return -1;
 
   const seq = NetChannel_EnsureSequencer(conn);
@@ -1715,9 +1715,8 @@ function _RTC_CheckSendable(conn: RTCConnection): conn is rtc_sendable_t {
 }
 
 /** Send a reliable message. SCTP handles ordering and retransmission. */
-export function RTC_QSendMessage(sock: QSocket, data: rtc_message_t): number {
-  // C: (RTCConnection *)sock->driverdata
-  const conn = sock.driverdata as RTCConnection | null;
+export function RTC_QSendMessage(sock: QSocket, data: rtc_message_t): NetSent {
+  const conn = _RTC_Connection(sock);
   if (conn === null || conn.connected !== true) return -1;
   if (_RTC_CheckSendable(conn) === false) return -1;
 
@@ -1749,7 +1748,7 @@ export function RTC_QSendMessage(sock: QSocket, data: rtc_message_t): number {
 // A dropped unreliable message. The client still uses up a sequence number,
 // so commands stored for prediction keep distinct sequences (as
 // net_websocket.ts); the host uses none (as server/net_websocket_server.ts).
-function _RTC_DropUnreliable(sock: QSocket, conn: RTCConnection): number {
+function _RTC_DropUnreliable(sock: QSocket, conn: RTCConnection): NetSent {
   if (conn.role === "client") {
     sock.sendSequence = (sock.sendSequence + 1) | 0;
   }
@@ -1764,9 +1763,8 @@ function _RTC_DropUnreliable(sock: QSocket, conn: RTCConnection): number {
 export function RTC_SendUnreliableMessage(
   sock: QSocket,
   data: rtc_message_t,
-): number {
-  // C: (RTCConnection *)sock->driverdata
-  const conn = sock.driverdata as RTCConnection | null;
+): NetSent {
+  const conn = _RTC_Connection(sock);
   if (conn === null || conn.connected !== true) {
     Con_DPrintf("RTC_SendUnreliableMessage: no connection\n");
     return -1;
@@ -1812,8 +1810,7 @@ export function RTC_SendUnreliableMessage(
 }
 
 export function RTC_CanSendMessage(sock: QSocket): boolean {
-  // C: (RTCConnection *)sock->driverdata
-  const conn = sock.driverdata as RTCConnection | null;
+  const conn = _RTC_Connection(sock);
   if (conn === null) return false;
 
   return conn.connected === true && _RTC_ChannelOpen(conn.reliable) &&
@@ -1827,8 +1824,7 @@ export function RTC_CanSendMessage(sock: QSocket): boolean {
  * building it (QW-style gating, as the server drivers do).
  */
 export function RTC_CanSendUnreliableMessage(sock: QSocket): boolean {
-  // C: (RTCConnection *)sock->driverdata
-  const conn = sock.driverdata as RTCConnection | null;
+  const conn = _RTC_Connection(sock);
   if (conn === null) return false;
 
   if (conn.connected !== true || _RTC_ChannelOpen(conn.reliable) === false) {
@@ -1985,8 +1981,7 @@ function _RTC_FinishClose(conn: RTCConnection) {
  * straight after); the close finishes in the background.
  */
 export function RTC_Close(sock: QSocket) {
-  // C: (RTCConnection *)sock->driverdata
-  const conn = sock.driverdata as RTCConnection | null;
+  const conn = _RTC_Connection(sock);
   if (conn === null) return;
 
   rtc_connections.delete(sock);

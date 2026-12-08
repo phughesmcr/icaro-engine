@@ -4,12 +4,13 @@
 import { MAX_DATAGRAM } from "../engine_defs.ts";
 import { SZ_Clear, SZ_Write } from "../common/common.ts";
 import { server_context } from "../server_context.ts";
-import { net_state } from "./net_state.ts";
 import { cvar_t } from "../console/cvar.ts";
 import {
   NET_MAXMESSAGE,
   net_message,
   NET_RegisterPort,
+  type NetReceived,
+  type NetSent,
   type QSocket,
   type SizeBufLike,
   WS_CHANNEL_BYTES,
@@ -153,58 +154,35 @@ export class qsocket_t implements QSocket {
   }
 }
 
-/**
- * C zero-fills net_driver_t: a pointer is null until a driver fills its slot
- * (NET_Init, or the game server), and only filled slots are called. The one
- * assertion that lets the pointers be typed as non-null, so the send/receive
- * path calls them without a guard.
- */
-const NET_UNSET = null as never;
-
 /** C: struct qsockaddr, the driver's own address */
 export type qsockaddr = unknown;
 
-// net_driver_t - high-level network driver interface
-
-export class net_driver_t {
-  declare name: string;
-  declare initialized: boolean;
-  /** the control socket, or -1 when the driver can't run */
-  declare Init: () => number;
+/** net.h net_driver_t: a transport's functions, one entry of net_drivers */
+export interface net_driver_t {
+  name: string;
+  /** Init succeeded; the driver loops skip the others */
+  initialized: boolean;
+  /**
+   * level is the driver's index in net_drivers, for the sockets it makes: C's
+   * net_driverlevel, which a connect that awaits can't read when it finishes.
+   * Returns whether the driver can run here (C: its control socket, or -1).
+   */
+  Init: (level: number) => boolean;
   /** a server driver's Listen resolves to whether it could listen */
-  declare Listen: (state: boolean) => void | Promise<boolean>;
-  declare SearchForHosts: (xmit: boolean) => void;
+  Listen: (state: boolean) => void | Promise<boolean>;
+  SearchForHosts: (xmit: boolean) => void;
   /** remote drivers connect asynchronously */
-  declare Connect: (
+  Connect: (
     host: string | null,
   ) => qsocket_t | null | Promise<qsocket_t | null>;
-  declare CheckNewConnections: () => qsocket_t | null;
-  declare QGetMessage: (sock: qsocket_t) => number;
-  declare QSendMessage: (sock: qsocket_t, data: SizeBufLike) => number;
-  declare SendUnreliableMessage: (sock: qsocket_t, data: SizeBufLike) => number;
-  declare CanSendMessage: (sock: qsocket_t) => boolean;
-  declare CanSendUnreliableMessage: (sock: qsocket_t) => boolean;
-  declare Close: (sock: qsocket_t) => void;
-  declare Shutdown: () => void;
-  declare controlSock: number;
-
-  constructor() {
-    this.name = "";
-    this.initialized = false;
-    this.Init = NET_UNSET;
-    this.Listen = NET_UNSET;
-    this.SearchForHosts = NET_UNSET;
-    this.Connect = NET_UNSET;
-    this.CheckNewConnections = NET_UNSET;
-    this.QGetMessage = NET_UNSET;
-    this.QSendMessage = NET_UNSET;
-    this.SendUnreliableMessage = NET_UNSET;
-    this.CanSendMessage = NET_UNSET;
-    this.CanSendUnreliableMessage = NET_UNSET;
-    this.Close = NET_UNSET;
-    this.Shutdown = NET_UNSET;
-    this.controlSock = 0;
-  }
+  CheckNewConnections: () => qsocket_t | null;
+  QGetMessage: (sock: qsocket_t) => NetReceived;
+  QSendMessage: (sock: qsocket_t, data: SizeBufLike) => NetSent;
+  SendUnreliableMessage: (sock: qsocket_t, data: SizeBufLike) => NetSent;
+  CanSendMessage: (sock: qsocket_t) => boolean;
+  CanSendUnreliableMessage: (sock: qsocket_t) => boolean;
+  Close: (sock: qsocket_t) => void;
+  Shutdown: () => void;
 }
 
 // hostcache_t - server browser cache entry
@@ -252,16 +230,14 @@ export class PollProcedure {
   }
 }
 
-// Network globals. The mutable ones (net_activeSockets, net_time,
-// net_driverlevel and the rest) are fields of net_state (net_state.ts).
+// Network globals. The mutable ones (net_activeSockets, net_time and the
+// rest) are fields of net_state (net_state.ts).
 
 // net_main.c defines it and net.h extern's it; registered by NET_Init
 export const hostname = new cvar_t("hostname", "UNNAMED");
 
-export const net_drivers: net_driver_t[] = new Array(MAX_NET_DRIVERS);
-for (let i = 0; i < MAX_NET_DRIVERS; i++) {
-  net_drivers[i] = new net_driver_t();
-}
+/** Filled by NET_Init (and the game server), net_state.net_numdrivers of them */
+export const net_drivers: net_driver_t[] = [];
 
 /**
  * net_main.c's message counters (remote sockets only, never loopback), which
@@ -283,7 +259,6 @@ for (let i = 0; i < HOSTCACHESIZE; i++) {
 }
 
 NET_RegisterPort({
-  getDriverLevel: () => net_state.net_driverlevel,
   // server.ts fills server_context's sv and svs
   getServer: () => server_context,
   szClear: SZ_Clear,

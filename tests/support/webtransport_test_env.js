@@ -125,7 +125,7 @@ export function setupServer({ maxclients = 2, sockets = 8, config = {} } = {}) {
     sockets,
   });
 
-  server.WT_SetSocketAllocator(netMain.NET_NewQSocket);
+  server.WT_SetSocketAllocator((pending) => netMain.NET_NewQSocket(1, pending));
   server.WT_SetSocketFreer(netMain.NET_FreeQSocket);
   server.WT_SetConfig({
     ...DEFAULT_CONFIG,

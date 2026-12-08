@@ -49,7 +49,7 @@ const {
 } = await import("./support/net_driver.js");
 
 globalThis.RTCPeerConnection = FakeRTCPeerConnection;
-assertEqual(rtc.RTC_Init(), 0, "RTC_Init");
+assertEqual(rtc.RTC_Init(1), true, "RTC_Init");
 rtc.RTC_SetTimeouts({
   connectMs: 1500,
   handshakeMs: 300,
@@ -129,7 +129,6 @@ function setup({ maxclients = 2, turnstile = null, iceServers = null } = {}) {
     maxclients,
   });
   sv.active = false;
-  rtc.RTC_SetDriverLevel(1);
   rtc.RTC_Listen(true);
   FakeRTCPeerConnection.instances.length = 0;
 
@@ -140,7 +139,7 @@ function setup({ maxclients = 2, turnstile = null, iceServers = null } = {}) {
 
   const teardown = async function () {
     rtc.RTC_Shutdown();
-    assertEqual(rtc.RTC_Init(), 0, "RTC_Init again");
+    assertEqual(rtc.RTC_Init(1), true, "RTC_Init again");
     rtc.RTC_SetSignaller(null);
     // Let the fakes' delivery and close timers run out
     await delay(30);
@@ -148,7 +147,6 @@ function setup({ maxclients = 2, turnstile = null, iceServers = null } = {}) {
     Cvar_Set("noexit", "0");
     Cvar_Set("samelevel", "0");
 
-    net_state.net_driverlevel = 0;
     svs.spawncount = saved.spawncount;
     sv.active = saved.active;
     sv.name = saved.name;

@@ -38,6 +38,7 @@ const {
   freeSocketCount,
   message,
   net_message,
+  net_state,
   setupNetServer,
   svCheckForNewClients,
   waitFor,
@@ -57,7 +58,7 @@ globalThis.WebSocket = function (url) {
   return socketFactory(url);
 };
 
-assertEqual(client.WS_Init(), 0, "WS_Init");
+assertEqual(client.WS_Init(1), true, "WS_Init");
 delete globalThis.window;
 assert(
   typeof pageHandlers.pagehide === "function",
@@ -92,9 +93,7 @@ function setupServer({ maxclients = 2, sockets = 8, config = {} } = {}) {
     maxclients,
     sockets,
   });
-  server.WS_SetDriverLevel(1);
-
-  server.WS_SetSocketAllocator(netMain.NET_NewQSocket);
+  server.WS_SetSocketAllocator((pending) => netMain.NET_NewQSocket(1, pending));
   server.WS_SetSocketFreer(netMain.NET_FreeQSocket);
   server.WS_SetConfig({
     ...DEFAULT_CONFIG,
@@ -120,7 +119,6 @@ function setupServer({ maxclients = 2, sockets = 8, config = {} } = {}) {
     server.WS_SetConfig(DEFAULT_CONFIG);
     server.WS_SetSocketAllocator(null);
     server.WS_SetSocketFreer(null);
-    server.WS_SetDriverLevel(0);
     restore();
   };
 }
@@ -747,6 +745,27 @@ Deno.test("WS: a client close lets the server see the disconnect, and a reconnec
     svCheckForNewClients();
     client.WS_Close(reconnected);
   } finally {
+    await teardown();
+  }
+});
+
+Deno.test("WS: a connect keeps its driver when another driver loop runs meanwhile", async () => {
+  const teardown = setupServer();
+  const saved = net.net_drivers[2];
+  try {
+    useServerDriver();
+    net.net_drivers[2] = { initialized: false };
+    net_state.net_numdrivers = 3;
+
+    const connecting = client.WS_Connect("ws://127.0.0.1:4433");
+    netMain.NET_CheckNewConnections(); // as slist, listen and SV_Frame loop
+    const sock = await connecting;
+
+    assertEqual(sock.driver, 1, "the index WS_Init was given");
+    svCheckForNewClients();
+    client.WS_Close(sock);
+  } finally {
+    net.net_drivers[2] = saved;
     await teardown();
   }
 });
@@ -1460,13 +1479,13 @@ Deno.test("WS: WS_Init fails without WebSocket", async () => {
     const original = console.log;
     console.log = () => {};
     try {
-      assertEqual(client.WS_Init(), -1, "no WebSocket");
+      assertEqual(client.WS_Init(1), false, "no WebSocket");
     } finally {
       console.log = original;
     }
   } finally {
     globalThis.WebSocket = saved;
-    await captureOutput(() => client.WS_Init());
+    await captureOutput(() => client.WS_Init(1));
   }
 });
 

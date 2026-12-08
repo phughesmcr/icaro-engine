@@ -147,7 +147,7 @@ Deno.test("WT cert hashes: passed to WebTransport constructor only when configur
 
   globalThis.WebTransport = SpyWebTransport;
   try {
-    WT_Init();
+    WT_Init(1);
 
     // Without cert hashes: 1-arg constructor (options === undefined)
     WT_SetTrustedCertHashes(null);

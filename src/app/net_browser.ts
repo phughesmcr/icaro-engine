@@ -66,7 +66,6 @@ import {
   RTC_QSendMessage,
   RTC_SearchForHosts,
   RTC_SendUnreliableMessage,
-  RTC_SetDriverLevel,
   RTC_Shutdown,
 } from "../platform/browser/net_webrtc.ts";
 
@@ -80,6 +79,7 @@ export function NET_RegisterBrowserTransports() {
       available: () => typeof WebTransport !== "undefined",
       driver: {
         name: "WebTransport",
+        initialized: false,
         Init: WT_Init,
         Listen: WT_Listen,
         SearchForHosts: WT_SearchForHosts,
@@ -100,6 +100,7 @@ export function NET_RegisterBrowserTransports() {
       available: () => typeof WebSocket !== "undefined",
       driver: {
         name: "WebSocket",
+        initialized: false,
         Init: WS_Init,
         Listen: WS_Listen,
         SearchForHosts: WS_SearchForHosts,
@@ -127,6 +128,7 @@ export function NET_RegisterBrowserTransports() {
       available: () => typeof RTCPeerConnection !== "undefined",
       driver: {
         name: "WebRTC",
+        initialized: false,
         Init: RTC_Init,
         Listen: RTC_Listen,
         SearchForHosts: RTC_SearchForHosts,
@@ -140,7 +142,6 @@ export function NET_RegisterBrowserTransports() {
         Close: RTC_Close,
         Shutdown: RTC_Shutdown,
       },
-      setDriverLevel: RTC_SetDriverLevel,
       isRoomAddress: RTC_IsRoomAddress,
       abortConnect: RTC_AbortConnect,
       initLobby: RTCLobby_Init,

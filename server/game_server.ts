@@ -73,7 +73,6 @@ import {
   WT_SearchForHosts,
   WT_SendUnreliableMessage,
   WT_SetConfig,
-  WT_SetDriverLevel,
   WT_SetSocketAllocator,
   WT_SetSocketFreer,
   WT_Shutdown,
@@ -93,7 +92,6 @@ import {
   WS_SearchForHosts,
   WS_SendUnreliableMessage,
   WS_SetConfig,
-  WS_SetDriverLevel,
   WS_SetSocketAllocator,
   WS_SetSocketFreer,
   WS_Shutdown,
@@ -489,12 +487,10 @@ async function Host_Init_Server() {
   // Register server WebTransport driver (driver 1). With -nowt it is never
   // initialized, so the net loops skip it; it still replaces the client
   // driver NET_Init put in this slot.
-  // Nothing reads controlSock; 0 is net_driver_t's default.
   net_state.net_numdrivers = 2;
   net_drivers[1] = {
     name: "WebTransport Server",
     initialized: false,
-    controlSock: 0,
     Init: WT_Server_Init,
     Listen: WT_Listen,
     SearchForHosts: WT_SearchForHosts,
@@ -510,21 +506,14 @@ async function Host_Init_Server() {
   };
 
   // Initialize the server driver
-  const controlSocket = CONFIG.noWebTransport ? -1 : net_drivers[1].Init();
-  if (controlSocket !== -1) {
-    net_drivers[1].initialized = true;
-    net_drivers[1].controlSock = controlSocket;
-  }
-
-  // Set driver level to 1 (WebTransport) for server operations
-  net_state.net_driverlevel = 1;
-  WT_SetDriverLevel(1);
+  net_drivers[1].initialized = CONFIG.noWebTransport === false &&
+    net_drivers[1].Init(1);
 
   // Pass the socket allocator and freer to the WebTransport driver so it uses
   // the shared pool. Each driver's allocator also counts the other's sockets
   // still waiting to be accepted (NET-1).
   WT_SetSocketAllocator((pending) =>
-    NET_NewQSocket(pending + WS_GetPendingConnectionCount())
+    NET_NewQSocket(1, pending + WS_GetPendingConnectionCount())
   );
   WT_SetSocketFreer(NET_FreeQSocket);
 
@@ -542,7 +531,6 @@ async function Host_Init_Server() {
     net_drivers[2] = {
       name: "WebSocket Server",
       initialized: false,
-      controlSock: 0,
       Init: WS_Server_Init,
       Listen: WS_Listen,
       SearchForHosts: WS_SearchForHosts,
@@ -556,12 +544,9 @@ async function Host_Init_Server() {
       CanSendUnreliableMessage: WS_CanSendUnreliableMessage,
       Close: WS_Close,
     };
-    if (net_drivers[2].Init() !== -1) {
-      net_drivers[2].initialized = true;
-    }
-    WS_SetDriverLevel(2);
+    net_drivers[2].initialized = net_drivers[2].Init(2);
     WS_SetSocketAllocator((pending) =>
-      NET_NewQSocket(pending + WT_GetPendingConnectionCount())
+      NET_NewQSocket(2, pending + WT_GetPendingConnectionCount())
     );
     WS_SetSocketFreer(NET_FreeQSocket);
   }

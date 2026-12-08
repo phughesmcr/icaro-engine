@@ -77,7 +77,7 @@ net.net_message.data = new Uint8Array(net.NET_MAXMESSAGE);
 net.net_message.maxsize = net.NET_MAXMESSAGE;
 const quietLog = console.log;
 console.log = () => {}; // the client driver's Con_Printf
-if (client.WS_Init() !== 0) throw new Error("WS_Init failed");
+if (client.WS_Init(1) === false) throw new Error("WS_Init failed");
 
 // Start the room
 const preload = new URL("../netplay/room_preload.ts", import.meta.url).pathname;

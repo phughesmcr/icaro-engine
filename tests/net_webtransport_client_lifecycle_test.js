@@ -6,6 +6,7 @@ const {
   server,
   net,
   net_state,
+  netMain,
   net_message,
   FrameReader,
   openSession,
@@ -46,7 +47,7 @@ globalThis.WebTransport = function (url) {
   return transportFactory(url);
 };
 
-assertEqual(client.WT_Init(), 0, "WT_Init");
+assertEqual(client.WT_Init(1), true, "WT_Init");
 delete globalThis.window;
 assert(
   typeof pageHandlers.pagehide === "function",
@@ -102,6 +103,27 @@ function withClientMessageBuffer(fn) {
     }
   };
 }
+
+Deno.test("a connect keeps its driver when another driver loop runs meanwhile", async () => {
+  const teardown = setupServer();
+  const saved = net.net_drivers[2];
+  try {
+    useServerDriver();
+    net.net_drivers[2] = { initialized: false };
+    net_state.net_numdrivers = 3;
+
+    const connecting = client.WT_Connect("localhost:4433");
+    netMain.NET_CheckNewConnections(); // as slist, listen and SV_Frame loop
+    const sock = await connecting;
+
+    assertEqual(sock.driver, 1, "the index WT_Init was given");
+    svCheckForNewClients();
+    client.WT_Close(sock);
+  } finally {
+    net.net_drivers[2] = saved;
+    await teardown();
+  }
+});
 
 Deno.test("client and server complete the handshake and exchange messages", async () => {
   const teardown = setupServer({ maxclients: 4, sockets: 10 });

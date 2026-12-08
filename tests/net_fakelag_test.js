@@ -42,10 +42,10 @@ let incoming = null;
 const driver = {
   name: "Fake",
   initialized: false,
-  Init: () => 0,
+  Init: () => true,
   Listen: () => {},
   SearchForHosts: () => {},
-  Connect: () => netMain.NET_NewQSocket(),
+  Connect: () => netMain.NET_NewQSocket(1),
   CheckNewConnections: () => {
     const sock = incoming;
     incoming = null;
@@ -302,7 +302,7 @@ Deno.test("delayed messages of any size arrive whole as the queue wraps", () => 
 
 Deno.test("a connection that completes later is faked too", async () => {
   const connect = driver.Connect;
-  driver.Connect = () => Promise.resolve(netMain.NET_NewQSocket());
+  driver.Connect = () => Promise.resolve(netMain.NET_NewQSocket(1));
   setFake(50, 0, 0);
   outbox.length = 0;
   let sock = null;
@@ -441,8 +441,7 @@ Deno.test("a server's sockets are untouched", () => {
   // the player hosts a room: the guest's socket comes from the server side
   const listening = net_state.listening;
   net_state.listening = true;
-  net_state.net_driverlevel = 1;
-  incoming = netMain.NET_NewQSocket();
+  incoming = netMain.NET_NewQSocket(1);
   setFake(500, 0, 100);
   outbox.length = 0;
   let guest = null;

@@ -166,6 +166,7 @@ function _registerWebSocket() {
       available: () => typeof WebSocket !== "undefined",
       driver: {
         name: "WebSocket",
+        initialized: false,
         Init: WS_Init,
         Listen: WS_Listen,
         SearchForHosts: WS_SearchForHosts,
