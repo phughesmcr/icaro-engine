@@ -103,6 +103,25 @@ const WT_HARD_PENDING_RELIABLE_WRITES = 256;
 // WT_SetClientOutboundDatagrams( false ).
 let USE_CLIENT_OUTBOUND_DATAGRAMS = true;
 
+// datagrams.outgoingMaxAge, in milliseconds: the browser discards a datagram
+// it could not send within this time. The draft's default is Infinity;
+// Chromium's is max( 1.25 * min RTT, 4 ms ). Moves go out at up to 72 Hz (every
+// 14 ms, HOST_NETINTERVAL), or once a frame on a slower display (33 ms at
+// 30 fps), and each replaces the last. 50 ms is three to four moves at 72 Hz,
+// so a move that old is out of date, but a short wait for the congestion window
+// doesn't lose one at any usual frame rate: a button tap or impulse is in one
+// move only. Nothing that must arrive relies on a datagram: reliable messages
+// use the stream, which QUIC retransmits.
+const WT_DATAGRAM_MAX_AGE_MS = 50;
+
+// The age counts from when the browser takes a datagram from the writable, not
+// from write(). Once its own queue is full (one datagram in Chromium), later
+// writes wait in the writable with no age, and go out late when a stall ends.
+// Past this many unfinished writes the new move is dropped, so at most three
+// wait. Four is about WT_DATAGRAM_MAX_AGE_MS of moves at 72 Hz: fewer would
+// drop moves when the browser is only slow to finish a write.
+const WT_MAX_PENDING_DATAGRAMS = 4;
+
 /** A message to send: a sizebuf_t, or just its data and length */
 type wt_message_t = Pick<SizeBufLike, "data" | "cursize">;
 
@@ -111,6 +130,11 @@ type wt_reader_t = ReadableStreamDefaultReader<Uint8Array>;
 
 /** A stream writer */
 type wt_writer_t = WritableStreamDefaultWriter<Uint8Array>;
+
+/** The W3C draft's createWritable(), which TypeScript's DOM types don't have */
+type wt_datagrams_t = WebTransportDatagramDuplexStream & {
+  createWritable?: () => WritableStream<Uint8Array>;
+};
 
 /** Bytes a read pulled off a stream beyond what was asked for */
 interface wt_reader_buffer_t {
@@ -1014,15 +1038,18 @@ async function _WT_ConnectDirect(
     Con_Printf("Reliable stream ready\n");
 
     // Unreliable channel: WebTransport datagrams
-    if (transport.datagrams == null) {
+    const datagrams: wt_datagrams_t | null = transport.datagrams;
+    if (datagrams == null) {
       throw new Error("WebTransport datagrams unavailable");
     }
-    conn.datagramWriter = transport.datagrams.writable.getWriter();
-    conn.datagramReader = transport.datagrams.readable.getReader();
-    const maxDatagramSize = transport.datagrams.maxDatagramSize;
-    if (typeof maxDatagramSize === "number") {
-      conn.maxDatagramSize = maxDatagramSize;
-    }
+    datagrams.outgoingMaxAge = WT_DATAGRAM_MAX_AGE_MS;
+    // The draft replaced datagrams.writable with createWritable(); older
+    // browsers have only writable
+    const writable = typeof datagrams.createWritable === "function" ?
+      datagrams.createWritable() :
+      datagrams.writable;
+    conn.datagramWriter = writable.getWriter();
+    conn.datagramReader = datagrams.readable.getReader();
     Con_Printf("Datagram channel ready\n");
 
     // Connect handshake: the server assigns a client slot or says why not
@@ -1561,6 +1588,19 @@ function _WT_SendUnreliableOnReliable(
   return WT_QSendMessage(sock, data);
 }
 
+/**
+ * Re-read the session's datagram limit, as the server's
+ * _refreshMaxDatagramSize does: the browser may change it at any time, and it
+ * drops a bigger datagram without an error. An unreadable value keeps the last
+ * one.
+ */
+function _WT_RefreshMaxDatagramSize(conn: WebTransportConnection): void {
+  const size = conn.transport.datagrams.maxDatagramSize;
+  if (typeof size === "number" && Number.isFinite(size) && size > 0) {
+    conn.maxDatagramSize = size;
+  }
+}
+
 /** Send an unreliable message via WebTransport datagrams. */
 export function WT_SendUnreliableMessage(
   sock: QSocket,
@@ -1583,6 +1623,7 @@ export function WT_SendUnreliableMessage(
     return _WT_SendUnreliableOnReliable(sock, conn, data);
   }
 
+  _WT_RefreshMaxDatagramSize(conn);
   if (
     conn.maxDatagramSize > 0 &&
     WT_PACKET_HEADER_BYTES + data.cursize > conn.maxDatagramSize
@@ -1597,6 +1638,15 @@ export function WT_SendUnreliableMessage(
       );
     }
     return _WT_SendUnreliableOnReliable(sock, conn, data);
+  }
+
+  // desiredSize is the writable's high water mark (1) less the writes it holds;
+  // null means it has failed, and write() below rejects. A dropped message
+  // still uses up a sequence number, as in _WT_SendUnreliableOnReliable.
+  const desiredSize = conn.datagramWriter.desiredSize;
+  if (desiredSize !== null && 1 - desiredSize >= WT_MAX_PENDING_DATAGRAMS) {
+    sock.sendSequence = (sock.sendSequence + 1) | 0;
+    return 1;
   }
 
   const packet = _WT_BuildSequencedPacket(sock, data.data, data.cursize, true);

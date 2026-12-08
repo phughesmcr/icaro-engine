@@ -77,8 +77,8 @@ function useServerDriver(options = {}) {
   return pairs;
 }
 
-async function connectClient() {
-  const pairs = useServerDriver();
+async function connectClient(options = {}) {
+  const pairs = useServerDriver(options);
   const sock = await client.WT_Connect("localhost:4433");
   assert(sock != null, "client connected");
   const [serverSock] = svCheckForNewClients();
@@ -410,6 +410,134 @@ Deno.test("datagram moves from the client are acknowledged", async () => {
     client.WT_Close(sock);
   } finally {
     client.WT_SetClientOutboundDatagrams(true); // the default
+    await teardown();
+  }
+});
+
+for (const createWritable of [true, false]) {
+  const browser = createWritable ?
+    "with datagrams.createWritable" :
+    "with only datagrams.writable";
+
+  Deno.test(`a browser ${browser} sends moves as datagrams with a maximum age`, async () => {
+    const teardown = setupServer({ maxclients: 4, sockets: 10 });
+    try {
+      const { sock, serverSock, pair } = await connectClient({
+        createWritable,
+      });
+      assertEqual(
+        pair.client.datagrams.outgoingMaxAge,
+        50,
+        "outgoingMaxAge in milliseconds",
+      );
+
+      for (let i = 0; i < 3; i++) {
+        client.WT_SendUnreliableMessage(sock, message([0x03, i]));
+        await waitFor(
+          () => serverSock.driverdata.pendingMessages.length > 0,
+          1000,
+          "server got move " + i,
+        );
+        drainMessages(serverSock);
+      }
+      assertEqual(
+        pair.datagramsToServer.written.length,
+        3,
+        "every move was a datagram",
+      );
+
+      client.WT_Close(sock);
+    } finally {
+      await teardown();
+    }
+  });
+
+  Deno.test(`a browser ${browser} holds few moves when datagrams stall, and reliable messages still arrive`, async () => {
+    const teardown = setupServer({ maxclients: 4, sockets: 10 });
+    try {
+      const { sock, serverSock, pair } = await connectClient({
+        createWritable,
+      });
+      pair.datagramsToServer.setStalled(true);
+
+      const before = sock.sendSequence;
+      for (let i = 0; i < 20; i++) {
+        assertEqual(
+          client.WT_SendUnreliableMessage(sock, message([0x03, i])),
+          1,
+          "send result",
+        );
+      }
+      assertEqual(
+        sock.sendSequence,
+        before + 20,
+        "a dropped move uses up a sequence number",
+      );
+
+      client.WT_QSendMessage(sock, message([clc_nop]));
+      await waitFor(
+        () => serverSock.driverdata.pendingMessages.length > 0,
+        1000,
+        "reliable message",
+      );
+      assertEqual(server.WT_QGetMessage(serverSock), 1, "reliable");
+      assertEqual(net_message.data[0], clc_nop, "reliable payload");
+
+      pair.datagramsToServer.setStalled(false);
+      await waitFor(
+        () => sock.driverdata.datagramWriter.desiredSize === 1,
+        1000,
+        "stalled moves written",
+      );
+      assertEqual(pair.datagramsToServer.written.length, 4, "moves held");
+
+      client.WT_SendUnreliableMessage(sock, message([0x03, 20]));
+      await waitFor(
+        () => pair.datagramsToServer.written.length === 5,
+        1000,
+        "moves go out again after the stall",
+      );
+
+      client.WT_Close(sock);
+    } finally {
+      await teardown();
+    }
+  });
+}
+
+Deno.test("a move is checked against the browser's current maxDatagramSize", async () => {
+  const teardown = setupServer({ maxclients: 4, sockets: 10 });
+  try {
+    const { sock, pair } = await connectClient({ maxDatagramSize: 1200 });
+    const datagrams = pair.datagramsToServer.written;
+    const stream = pair.streams[0].c2s.written;
+    const move = message(new Array(100).fill(0x03));
+    const send = async (pipe, what) => {
+      const total = datagrams.length + stream.length;
+      const count = pipe.length;
+      client.WT_SendUnreliableMessage(sock, move);
+      await waitFor(
+        () => datagrams.length + stream.length > total,
+        1000,
+        what,
+      );
+      assertEqual(pipe.length, count + 1, what);
+    };
+
+    await send(datagrams, "fits: a datagram");
+
+    // 9-byte transport header + 100
+    pair.client.datagrams.maxDatagramSize = 108;
+    await send(stream, "the limit shrank: the reliable stream");
+
+    pair.client.datagrams.maxDatagramSize = undefined;
+    await send(stream, "unreadable: the last limit stands");
+
+    pair.client.datagrams.maxDatagramSize = 109;
+    await send(datagrams, "the limit grew: a datagram again");
+
+    client.WT_Close(sock);
+  } finally {
     await teardown();
   }
 });
