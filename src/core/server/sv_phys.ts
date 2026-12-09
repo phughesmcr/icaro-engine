@@ -62,7 +62,7 @@ import {
   SV_LinkEdict as _SV_LinkEdict,
   SV_Move as _SV_Move,
   SV_PointContents as _SV_PointContents,
-  SV_TestEntityPosition,
+  SV_TestEntityPosition as _SV_TestEntityPosition,
 } from "./world.ts";
 import { SV_StartSound } from "./sv_send.ts";
 import { host_timing } from "../host_state.ts";
@@ -209,7 +209,6 @@ export { sv, svs } from "./server.ts";
 // Re-exported for the modules that import them from this one.
 export { NEXT_EDICT, PROG_TO_EDICT } from "../progs/progs.ts";
 export { PR_ExecuteProgram } from "../progs/pr_exec.ts";
-export { SV_TestEntityPosition } from "./world.ts";
 export { SV_StartSound } from "./sv_send.ts";
 
 // Call targets tests stub to run the physics over hand-built edicts and hulls
@@ -221,6 +220,8 @@ let sv_move_fn: typeof _SV_Move = _SV_Move;
 let sv_linkedict_fn: typeof _SV_LinkEdict = _SV_LinkEdict;
 let sv_pointcontents_fn: typeof _SV_PointContents = _SV_PointContents;
 let edict_to_prog_fn: typeof _EDICT_TO_PROG = _EDICT_TO_PROG;
+let sv_testentityposition_fn: typeof _SV_TestEntityPosition =
+  _SV_TestEntityPosition;
 
 /** world.c SV_Move, through the test seam */
 export function SV_Move(
@@ -244,6 +245,11 @@ export function SV_PointContents(p: Vec3Read): number {
   return sv_pointcontents_fn(p);
 }
 
+/** world.c SV_TestEntityPosition, through the test seam */
+export function SV_TestEntityPosition(ent: edict_t): edict_t | null {
+  return sv_testentityposition_fn(ent);
+}
+
 /** progs.h EDICT_TO_PROG, through the test seam */
 export function EDICT_TO_PROG(e: edict_t): number {
   return edict_to_prog_fn(e);
@@ -255,6 +261,7 @@ export interface sv_phys_hooks_t {
   SV_LinkEdict?: typeof _SV_LinkEdict;
   SV_PointContents?: typeof _SV_PointContents;
   EDICT_TO_PROG?: typeof _EDICT_TO_PROG;
+  SV_TestEntityPosition?: typeof _SV_TestEntityPosition;
 }
 
 /**
@@ -279,6 +286,10 @@ export function SV_Phys_TestHooks(hooks: sv_phys_hooks_t): sv_phys_hooks_t {
   if (hooks.EDICT_TO_PROG !== undefined) {
     prev.EDICT_TO_PROG = edict_to_prog_fn;
     edict_to_prog_fn = hooks.EDICT_TO_PROG;
+  }
+  if (hooks.SV_TestEntityPosition !== undefined) {
+    prev.SV_TestEntityPosition = sv_testentityposition_fn;
+    sv_testentityposition_fn = hooks.SV_TestEntityPosition;
   }
   return prev;
 }

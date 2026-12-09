@@ -13,11 +13,12 @@ import {
   MSG_WriteAngle16,
   SZ_Clear,
 } from "../src/core/common/common.ts";
-import { AngleVectors, DotProduct } from "../src/core/mathlib.ts";
+import { AngleVectors, DotProduct, vec3_origin } from "../src/core/mathlib.ts";
 import { edict_t } from "../src/core/progs/progs.ts";
 import { SV_RecursiveHullCheck, trace_t } from "../src/core/server/world.ts";
 import {
   SV_AddGravity,
+  SV_CheckStuck,
   SV_CheckVelocity,
   SV_CheckWater,
   sv_edgefriction,
@@ -28,6 +29,7 @@ import { SOLID_BSP, SOLID_SLIDEBOX } from "../src/core/engine_defs.ts";
 import {
   FL_JUMPRELEASED,
   FL_ONGROUND,
+  FL_WATERJUMP,
   MOVETYPE_WALK,
   sv,
 } from "../src/core/server/server.ts";
@@ -142,6 +144,47 @@ const stepWorld = {
   hulls: [stepHull(0, 0, 16), stepHull(-16, 24, 40)],
 };
 
+// A pool with a wall to climb out over: water below z = 0 (floor z = -500),
+// a wall for x >= 0 up to z = 10, and a ceiling at z = 30 that holds a
+// water-jumping player in the water (waterlevel 1) for the whole jump.
+const ledgePoolWorld = {
+  name: "ledge pool",
+  hulls: [{
+    firstclipnode: 0,
+    lastclipnode: 4,
+    clipnodes: [
+      { planenum: 0, children: new Int16Array([CONTENTS_SOLID, 1]) },
+      { planenum: 1, children: new Int16Array([2, 3]) },
+      { planenum: 2, children: new Int16Array([3, CONTENTS_SOLID]) },
+      { planenum: 3, children: new Int16Array([CONTENTS_EMPTY, 4]) },
+      {
+        planenum: 4,
+        children: new Int16Array([CONTENTS_WATER, CONTENTS_SOLID]),
+      },
+    ],
+    planes: [
+      axisPlane(2, 30),
+      axisPlane(0, 0),
+      axisPlane(2, 10),
+      axisPlane(2, 0),
+      axisPlane(2, -500),
+    ],
+  }, {
+    // the ceiling, less the player's 32, covers the wall's top
+    firstclipnode: 0,
+    lastclipnode: 2,
+    clipnodes: [
+      { planenum: 0, children: new Int16Array([CONTENTS_SOLID, 1]) },
+      { planenum: 1, children: new Int16Array([CONTENTS_SOLID, 2]) },
+      {
+        planenum: 2,
+        children: new Int16Array([CONTENTS_EMPTY, CONTENTS_SOLID]),
+      },
+    ],
+    planes: [axisPlane(2, 30 - 32), axisPlane(0, -16), axisPlane(2, -476)],
+  }],
+};
+
 let worldmodel = dryWorld;
 
 // Server side: the real sv_user / sv_phys code with SV_Move over the hulls
@@ -176,6 +219,11 @@ function testSV_PointContents(p) {
   return num;
 }
 
+function testSV_TestEntityPosition(ent) {
+  const trace = testSV_Move(ent.v.origin, ent.v.mins, ent.v.maxs, ent.v.origin);
+  return trace.startsolid ? worldEdict : null;
+}
+
 // WinQuake V_CalcRoll with the default cl_rollangle 2 / cl_rollspeed 200
 const _roll_f = new Float32Array(3);
 const _roll_r = new Float32Array(3);
@@ -199,6 +247,7 @@ SV_TestState({
   phys: {
     SV_Move: testSV_Move,
     SV_PointContents: testSV_PointContents,
+    SV_TestEntityPosition: testSV_TestEntityPosition,
     SV_LinkEdict: () => {},
     EDICT_TO_PROG: () => 0,
   },
@@ -240,11 +289,77 @@ function makePlayer(origin, velocity, viewangles, onground) {
   ent.v.flags = FL_JUMPRELEASED | (onground ? FL_ONGROUND : 0);
   ent.v.angles[0] = -netAngle(viewangles[0]) / 3;
   ent.v.angles[1] = netAngle(viewangles[1]);
+  ent.v.oldorigin.set(origin); // as its last SV_CheckStuck left it
   return ent;
 }
 
+// id1's QuakeC as its progs.dat runs it: every operation rounds to float32
+// (the QC VM's globals and fields), and time and frametime are float32.
+const f32 = Math.fround;
+const _qc_forward = new Float32Array(3);
+const _qc_right = new Float32Array(3);
+const _qc_up = new Float32Array(3);
+const _qc_start = new Float32Array(3);
+const _qc_end = new Float32Array(3);
+
+// client.qc WaterMove, from where it damps the velocity
+function qcWaterMove(ent, dt) {
+  if (ent.v.waterlevel === 0 || (ent.v.flags & FL_WATERJUMP) !== 0) {
+    return;
+  }
+  // self.velocity = self.velocity - 0.8*self.waterlevel*frametime*self.velocity
+  const f = f32(f32(f32(0.8) * ent.v.waterlevel) * f32(dt));
+  for (let i = 0; i < 3; i++) {
+    ent.v.velocity[i] = ent.v.velocity[i] - f32(f * ent.v.velocity[i]);
+  }
+}
+
+// client.qc CheckWaterJump. Its normalize ( v_forward ) discards the result.
+function qcCheckWaterJump(ent) {
+  AngleVectors(ent.v.angles, _qc_forward, _qc_right, _qc_up);
+  _qc_start.set(ent.v.origin);
+  _qc_start[2] = _qc_start[2] + 8;
+  _qc_forward[2] = 0;
+  for (let i = 0; i < 3; i++) {
+    _qc_end[i] = _qc_start[i] + f32(_qc_forward[i] * 24);
+  }
+  let trace = testSV_Move(_qc_start, vec3_origin, vec3_origin, _qc_end);
+  if (f32(trace.fraction) < 1) {
+    // solid at waist
+    _qc_start[2] = f32(_qc_start[2] + ent.v.maxs[2]) - 8;
+    for (let i = 0; i < 3; i++) {
+      _qc_end[i] = _qc_start[i] + f32(_qc_forward[i] * 24);
+      ent.v.movedir[i] = trace.plane.normal[i] * -50;
+    }
+    trace = testSV_Move(_qc_start, vec3_origin, vec3_origin, _qc_end);
+    if (f32(trace.fraction) === 1) {
+      // open at eye level
+      ent.v.flags |= FL_WATERJUMP;
+      ent.v.velocity[2] = 225;
+      ent.v.flags &= ~FL_JUMPRELEASED;
+      ent.v.teleport_time = f32(sv.time) + 2;
+    }
+  }
+}
+
+// client.qc PlayerJump, less its sounds
+function qcPlayerJump(ent) {
+  if (ent.v.flags & FL_WATERJUMP) {
+    return;
+  }
+  if (ent.v.waterlevel >= 2) {
+    ent.v.velocity[2] = ent.v.watertype === CONTENTS_WATER ? 100 : 50;
+    return;
+  }
+  if ((ent.v.flags & FL_ONGROUND) && (ent.v.flags & FL_JUMPRELEASED)) {
+    ent.v.flags &= ~(FL_JUMPRELEASED | FL_ONGROUND);
+    ent.v.velocity[2] += 270;
+  }
+}
+
 // One server frame for a client: SV_RunClients, then SV_Physics_Client
-// with id1's PlayerPreThink reduced to the jump (no water in this map).
+// with id1's PlayerPreThink reduced to its movement (WaterMove's drag,
+// CheckWaterJump, PlayerJump).
 function serverFrame(ent, viewangles, move, buttons, dt) {
   host_timing.host_frametime = dt;
   host_state.sv_player = ent;
@@ -259,28 +374,22 @@ function serverFrame(ent, viewangles, move, buttons, dt) {
 
   SV_ClientThink(hostClient);
 
-  // QC WaterMove drag (CheckWaterJump is left out: the pool has no edge)
-  if (ent.v.waterlevel !== 0) {
-    const scale = 1 - 0.8 * ent.v.waterlevel * dt;
-    for (let i = 0; i < 3; i++) {
-      ent.v.velocity[i] *= scale;
-    }
+  // QC PlayerPreThink
+  qcWaterMove(ent, dt);
+  if (ent.v.waterlevel === 2) {
+    qcCheckWaterJump(ent);
   }
-
-  // QC PlayerJump
   if (buttons & 2) {
-    if ((ent.v.flags & FL_ONGROUND) && (ent.v.flags & FL_JUMPRELEASED)) {
-      ent.v.flags &= ~(FL_JUMPRELEASED | FL_ONGROUND);
-      ent.v.velocity[2] += 270;
-    }
+    qcPlayerJump(ent);
   } else {
     ent.v.flags |= FL_JUMPRELEASED;
   }
 
   SV_CheckVelocity(ent);
-  if (!SV_CheckWater(ent)) {
+  if (!SV_CheckWater(ent) && !(ent.v.flags & FL_WATERJUMP)) {
     SV_AddGravity(ent);
   }
+  SV_CheckStuck(ent);
   SV_WalkMove(ent);
 }
 
@@ -293,12 +402,17 @@ function setupClientWorld(world) {
 }
 
 function runDifferential(name, opts) {
-  const dt = opts.dt;
+  // the client's frametime is msec * 0.001: give the server the same double
+  const dt = (opts.dt * 1000) * 0.001;
+  const tolerance = opts.tolerance ?? 0.01;
+  const viewanglesAt = typeof opts.viewangles === "function" ?
+    opts.viewangles :
+    () => opts.viewangles;
   worldmodel = opts.world || dryWorld;
   const ent = makePlayer(
     opts.origin,
     opts.velocity,
-    opts.viewangles,
+    viewanglesAt(0),
     opts.onground,
   );
   SV_CheckWater(ent); // last frame's waterlevel
@@ -323,17 +437,18 @@ function runDifferential(name, opts) {
     upmove: opts.move[2],
     buttons: 0,
   };
-  for (let i = 0; i < 3; i++) {
-    cmd.angles[i] = CL_QuantizeAngle(opts.viewangles[i]);
-  }
-
   setupClientWorld(worldmodel);
 
   for (let frame = 0; frame < opts.frames; frame++) {
     const buttons = opts.buttons ? opts.buttons(frame) : 0;
     cmd.buttons = buttons;
+    const viewangles = viewanglesAt(frame);
+    for (let i = 0; i < 3; i++) {
+      cmd.angles[i] = CL_QuantizeAngle(viewangles[i]);
+    }
+    if (opts.before) opts.before(frame, ent, from);
 
-    serverFrame(ent, opts.viewangles, opts.move, buttons, dt);
+    serverFrame(ent, viewangles, opts.move, buttons, dt);
     sv.time += dt; // sv.time advances after SV_Physics
     CL_PredictUsercmd(from, to, cmd, false, false);
 
@@ -341,13 +456,13 @@ function runDifferential(name, opts) {
       assertNear(
         to.origin[i],
         ent.v.origin[i],
-        0.01,
+        tolerance,
         `${name} frame ${frame} origin[${i}]`,
       );
       assertNear(
         to.velocity[i],
         ent.v.velocity[i],
-        0.01,
+        tolerance,
         `${name} frame ${frame} velocity[${i}]`,
       );
     }
@@ -699,5 +814,156 @@ Deno.test("NQ prediction: the teleport time and punchangle run down per step, al
     // DropPunchAngle: 10 degrees a second
     assertNear(to.punchangle[0], -1.5, 0.001, "punch pitch after 250 ms");
     assertEqual(to.punchangle[1], 0, "punch yaw");
+  });
+});
+
+Deno.test("NQ prediction: the water-jump probe reaches 24 * cos ( pitch ) as id1's QuakeC does", () => {
+  withNQ(() => {
+    // 17 units from the wall, looking 42 degrees off it and down 60 (an
+    // ent->v.angles pitch of 20): 24 * cos 20 * cos 42 = 16.8 falls short
+    const short = runDifferential("water jump short", {
+      dt: 1 / 72,
+      frames: 30,
+      onground: false,
+      world: ledgePoolWorld,
+      origin: [-17, 0, -10],
+      velocity: [0, 0, 0],
+      viewangles: [60, 42, 0],
+      move: [0, 0, 0],
+    });
+    assert(
+      (short.v.flags & FL_WATERJUMP) === 0,
+      "expected the server's probe to fall short of the wall",
+    );
+
+    // 30 degrees off: 24 * cos 20 * cos 30 = 19.5 reaches it
+    const jumps = runDifferential("water jump", {
+      dt: 1 / 72,
+      frames: 10,
+      onground: false,
+      world: ledgePoolWorld,
+      origin: [-17, 0, -10],
+      velocity: [0, 0, 0],
+      viewangles: [60, 30, 0],
+      move: [0, 0, 0],
+    });
+    assert(
+      (jumps.v.flags & FL_WATERJUMP) !== 0,
+      "expected the server's player to water jump",
+    );
+  });
+});
+
+Deno.test("NQ prediction: V_CalcRoll reads last frame's angles as on the server, while turning", () => {
+  withNQ(() => {
+    // strafing while turning 4 degrees a frame and looking down: the roll
+    // tilts the right vector, by an amount that depends on last frame's yaw
+    runDifferential("strafe turn", {
+      dt: 1 / 72,
+      frames: 72,
+      onground: true,
+      origin: [-400, -200, 24],
+      velocity: [0, 0, 0],
+      viewangles: (frame) => [70, frame * 4, 0],
+      move: [100, 350, 0],
+      tolerance: 0,
+    });
+  });
+});
+
+Deno.test("NQ prediction: air control matches the server to the bit (SV_AirAccelerate renormalises the capped wishvel)", () => {
+  withNQ(() => {
+    // k = 2 differs in the last bit if the capped wishvel isn't renormalised
+    for (let k = 0; k < 50; k++) {
+      const yaw = (k * 37.3) % 360, pitch = ((k * 13.7) % 140) - 70;
+      const fm = 200 + (k * 7) % 300, sm = ((k * 11) % 700) - 350;
+      runDifferential(`air strafe ${yaw} ${pitch} ${fm} ${sm}`, {
+        dt: 0.02,
+        frames: 10,
+        onground: false,
+        origin: [-400, -200, 600],
+        velocity: [100, 50, 0],
+        viewangles: [pitch, yaw, 0],
+        move: [fm, sm, 0],
+        tolerance: 0,
+      });
+    }
+  });
+});
+
+Deno.test("NQ prediction: QuakeC's water drag matches the server to the bit (float32 operations)", () => {
+  withNQ(() => {
+    runDifferential("swim exact", {
+      dt: 0.02,
+      frames: 60,
+      onground: false,
+      world: poolWorld,
+      origin: [0, 0, -200],
+      velocity: [37, -11, 5],
+      viewangles: [30, 45, 0],
+      move: [400, 100, 0],
+      tolerance: 0,
+    });
+  });
+});
+
+Deno.test("NQ prediction: the punched pitch matches the server to the bit (v_angle + punchangle rounded first)", () => {
+  withNQ(() => {
+    for (let pitch = -70; pitch <= 70; pitch += 9.7) {
+      runDifferential(`punch exact ${pitch}`, {
+        dt: 0.02,
+        frames: 20,
+        onground: true,
+        punch: [-17.3, 4.1, 0],
+        origin: [-400, -200, 24],
+        velocity: [0, 0, 0],
+        viewangles: [pitch, 20, 0],
+        move: [320, 0, 0],
+        tolerance: 0,
+      });
+    }
+  });
+});
+
+Deno.test("NQ prediction: a player pushed into the floor goes back to its last clear origin, as SV_CheckStuck does", () => {
+  withNQ(() => {
+    // on frame 10 something the client is told about (a lift, a QC
+    // setorigin) puts the player 4 units into the floor
+    const ent = runDifferential("stuck", {
+      dt: 1 / 72,
+      frames: 20,
+      onground: true,
+      origin: [-300, -200, 24],
+      velocity: [0, 0, 0],
+      viewangles: [0, 0, 0],
+      move: [320, 0, 0],
+      before: (frame, ent, from) => {
+        if (frame === 10) {
+          ent.v.origin[2] -= 4;
+          from.origin[2] -= 4;
+        }
+      },
+    });
+    assertNear(ent.v.origin[2], 24, 0.05, "server's player back on the floor");
+  });
+});
+
+Deno.test("NQ prediction: a player stuck beyond SV_CheckStuck's reach moves out of solid as SV_Move lets it", () => {
+  withNQ(() => {
+    // 24 units into the floor, 10 from its edge: no spot SV_CheckStuck
+    // tries is clear, and SV_Move doesn't stop a trace that starts in solid
+    const ent = runDifferential("deep stuck", {
+      dt: 1 / 72,
+      frames: 10,
+      onground: false,
+      origin: [70, 0, 0],
+      velocity: [1000, 0, 0],
+      viewangles: [0, 0, 0],
+      move: [0, 0, 0],
+    });
+    assert(
+      ent.v.origin[0] > 80,
+      `expected the server's player out, at ${ent.v.origin}`,
+    );
   });
 });
