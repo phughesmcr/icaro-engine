@@ -5,7 +5,9 @@
 import { assertEqual } from "./support/assert.js";
 import * as common from "../src/core/common/common.ts";
 import {
+  ev_field,
   ev_float,
+  ev_function,
   ev_string,
   OP_ADD_F,
   OP_DONE,
@@ -327,4 +329,31 @@ Deno.test("Cvar_SetValue writes numbers as Ironwail does", () => {
     Cvar_SetValue(name, value);
     assertEqual(variable.string, string, `${value}`);
   }
+});
+
+// Ironwail's PR_UglyValueString reads past the function table, and through a
+// null fielddef; FTEQW prints a placeholder
+Deno.test("an autocvar_ function or field global with a bad value loads in both VMs", () => {
+  const p = new ProgsWriter();
+  const fn = p.global("autocvar_test_autocvar_badfn", ev_function);
+  const fld = p.global("autocvar_test_autocvar_badfld", ev_field);
+  p.globals.push({ ofs: fn, int: 99 }, { ofs: fld, int: 12345 });
+  const data = p.build({ crc: CRC, entityfields: ENTITYFIELDS });
+
+  withServerProgs(data, () => {
+    const made = (name) => Cvar_FindVar("test_autocvar_" + name).string;
+    assertEqual(made("badfn"), "bad function 99", "function");
+    assertEqual(made("badfld"), "bad field 12345", "field");
+    assertEqual(qcvm.pr_globals_int[fn], 99, "function global kept");
+    assertEqual(qcvm.pr_globals_int[fld], 12345, "field global kept");
+
+    PR_SwitchQCVM(cl_qcvm);
+    try {
+      assertEqual(PR_LoadClientProgs(data, "csprogs.dat"), true, "client");
+      PR_EnableAutocvars();
+      assertEqual(qcvm.pr_globals_int[fn], 99, "client function global");
+    } finally {
+      PR_SwitchQCVM(null);
+    }
+  });
 });

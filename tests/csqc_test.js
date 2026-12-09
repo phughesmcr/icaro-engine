@@ -48,6 +48,7 @@ import { key_menu } from "../src/core/keys/keys.ts";
 import { keybindings } from "../src/core/keys/key_tables.ts";
 import { key_state } from "../src/core/keys/key_state.ts";
 import {
+  ev_function,
   OFS_RETURN,
   OP_ADD_F,
   OP_CALL0,
@@ -539,6 +540,28 @@ Deno.test("csqc: a client with no renderer, cl_nocsqc or no extensions loads non
   }
 });
 
+// the join's CL_LoadCSProgs must not throw before prespawn is sent
+Deno.test("csqc: an autocvar_ function global with a bad value still loads", () => {
+  const w = new ProgsWriter();
+  const ofs = w.global("autocvar_csqctest_badfn", ev_function);
+  w.globals.push({ ofs, int: 99 });
+  w.function("CSQC_DrawHud", {}, () => [[OP_DONE]]);
+  const data = w.build({ crc: PROGHEADER_CRC });
+  try {
+    assert(
+      CL_LoadCSProgsFrom((f) => f === "csprogs.dat" ? data : null),
+      "the program didn't load",
+    );
+    assertEqual(
+      Cvar_FindVar("csqctest_badfn").string,
+      "bad function 99",
+      "the cvar's default",
+    );
+  } finally {
+    CL_ShutdownCSProgs();
+  }
+});
+
 // last: a program error is a Host_Error, which disconnects
 for (const where of ["CSQC_Init", "CSQC_DrawHud", "CSQC_Shutdown"]) {
   Deno.test(`csqc: an error in ${where} unloads the program`, async () => {
@@ -571,17 +594,44 @@ for (const where of ["CSQC_Init", "CSQC_DrawHud", "CSQC_Shutdown"]) {
   });
 }
 
+Deno.test("csqc: a builtin given an edict there is none of is a program error", async () => {
+  await headless_map(GD_BASE_MAPS.hub);
+  load({ CSQC_DrawHud: [["etos", 1 << 24]] });
+
+  let thrown = null;
+  captured(() => {
+    try {
+      CL_DrawCSQCHud(false, false);
+    } catch (e) {
+      thrown = e;
+    }
+  });
+  assert(
+    /Program error/.test(String(thrown)),
+    "not a program error: " + thrown,
+  );
+  assert(cl_qcvm.progs === null && CL_HasCSQCHud() === false, "loaded");
+  assert(qcvm === sv_qcvm && sv_qcvm.pr_depth === 0, "VM state left");
+});
+
 // a TypeError out of the interpreter is no Host_Error: the client stays
 Deno.test("csqc: any other throw unloads too, and the next program runs", async () => {
   await headless_map(GD_BASE_MAPS.hub);
-  // etos of an edict there is none of: a TypeError, not a PR_RunError
-  load({ CSQC_DrawHud: [["etos", 1 << 24]] });
+  load({ CSQC_DrawHud: [["etos", 1]] });
+  // the builtin table is shared by every program: put etos back
+  const builtins = cl_qcvm.pr_builtins;
+  const etos = builtins[BUILTINS.etos];
+  builtins[BUILTINS.etos] = () => {
+    throw new TypeError("from a builtin");
+  };
 
   let thrown = null;
   try {
     CL_DrawCSQCHud(false, false);
   } catch (e) {
     thrown = e;
+  } finally {
+    builtins[BUILTINS.etos] = etos;
   }
   assert(thrown instanceof TypeError, "not a TypeError: " + thrown);
   assert(cl_qcvm.progs === null && CL_HasCSQCHud() === false, "loaded");

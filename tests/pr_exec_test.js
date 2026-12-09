@@ -1,4 +1,5 @@
 // pr_exec.ts: the QuakeC interpreter's opcodes and addresses.
+import { assert } from "./support/assert.js";
 import { PR_ExecuteProgram, PR_RunError } from "../src/core/progs/pr_exec.ts";
 import { server_context } from "../src/core/server_context.ts";
 import {
@@ -7,13 +8,22 @@ import {
 } from "../src/core/progs/progs.ts";
 import { qcvm } from "../src/core/progs/progs_state.ts";
 import {
+  ev_function,
+  OP_ADD_F,
   OP_ADDRESS,
+  OP_CALL0,
   OP_DONE,
   OP_EQ_S,
+  OP_GOTO,
   OP_NE_S,
 } from "../src/core/progs/pr_comp.ts";
 import * as pr_comp from "../src/core/progs/pr_comp.ts";
 import { ss_active, ss_loading } from "../src/core/server/server.ts";
+import * as common from "../src/core/common/common.ts";
+import { PR_LoadProgs } from "../src/core/progs/pr_edict.ts";
+import { pr_profile } from "../src/core/progs/progs.ts";
+import { ProgsWriter } from "./support/synthetic_progs.js";
+import { PR_InitBuiltins } from "../src/core/server/pr_cmds.ts";
 
 function expectHostError(action, expectedMessage) {
   const sentinel = new Error("Host_Error sentinel");
@@ -341,4 +351,105 @@ Deno.test("OP_ADDRESS rejects assignments to the active world entity", () => {
     qcvm.pr_xstatement = oldXStatement;
     server_context.sv = oldSV;
   }
+});
+
+/**
+ * Loads p as the server's progs, runs body with what the console printed, and
+ * puts back the VM's functions and statements
+ */
+function withProgs(p, body) {
+  const CRC = 5927;
+  const saved = {
+    crc: pr_profile.headerCrc,
+    functions: qcvm.pr_functions,
+    statements: qcvm.pr_statements,
+    xstatement: qcvm.pr_xstatement,
+    sv: server_context.sv,
+  };
+  const printed = [];
+  common.Con_SetPrintFunctions(
+    (fmt, ...args) => printed.push([fmt, ...args].join(" ")),
+    () => {},
+  );
+  try {
+    pr_profile.headerCrc = CRC;
+    PR_LoadProgs(p.build({ crc: CRC }));
+    server_context.sv = { edicts: [], num_edicts: 0, max_edicts: 0, state: 0 };
+    body(printed);
+  } finally {
+    common.Con_SetPrintFunctions(null, null);
+    pr_profile.headerCrc = saved.crc;
+    qcvm.pr_functions = saved.functions;
+    PR_SetStatements(saved.statements);
+    qcvm.pr_xstatement = saved.xstatement;
+    server_context.sv = saved.sv;
+  }
+}
+
+// id's OP_CALL checks only for function 0; FTEQW's execloop.h checks the
+// table's end too
+Deno.test("OP_CALL of a function number outside the table is a PR_RunError", () => {
+  const p = new ProgsWriter();
+  const callers = {};
+  for (const [name, value] of [["nullfn", 0], ["badfn", 99], ["negfn", -1]]) {
+    const ofs = p.global(name, ev_function);
+    p.globals.push({ ofs, int: value });
+    callers[name] = p.function("call_" + name, {}, () => [
+      [OP_CALL0, ofs],
+      [OP_DONE],
+    ]).number;
+  }
+
+  withProgs(p, (printed) => {
+    for (
+      const [name, message] of [
+        ["nullfn", "NULL function"],
+        ["badfn", "bad function number 99"],
+        ["negfn", "bad function number -1"],
+      ]
+    ) {
+      printed.length = 0;
+      expectHostError(() => PR_ExecuteProgram(callers[name]), "Program error");
+      const out = printed.join("\n");
+      assert(out.includes(message), name + ": " + out);
+      assert(out.includes("(" + name + ")"), name + " statement: " + out);
+    }
+  });
+});
+
+Deno.test("PR_ExecuteProgram of a negative function number is a NULL function", () => {
+  const p = new ProgsWriter();
+  p.function("f", {}, () => [[OP_DONE]]);
+  withProgs(p, () => {
+    for (const fnum of [-1, -5, 2, 1000]) {
+      expectHostError(
+        () => PR_ExecuteProgram(fnum),
+        "PR_ExecuteProgram: NULL function",
+      );
+    }
+  });
+});
+
+// a function with no OP_DONE runs off the end of the statements
+Deno.test("running off the end of the statements still reports the error", () => {
+  const p = new ProgsWriter();
+  const x = p.float(1);
+  // traced runs unterminated, the last function, with traceon: the trace
+  // has no statement to print either
+  const traceon = p.builtin("traceon", 29);
+  const traced = p.function("traced", {}, () => [
+    [OP_CALL0, traceon],
+    [OP_GOTO, 1],
+  ]);
+  const f = p.function("unterminated", {}, () => [[OP_ADD_F, x, x, x]]);
+  withProgs(p, (printed) => {
+    PR_InitBuiltins();
+    for (const [fn, name] of [[f, "unterminated"], [traced, "traced"]]) {
+      printed.length = 0;
+      expectHostError(() => PR_ExecuteProgram(fn.number), "Program error");
+      const out = printed.join("\n");
+      assert(out.includes("Bad opcode undefined"), out);
+      assert(out.includes(name), "stack trace: " + out);
+    }
+  });
 });

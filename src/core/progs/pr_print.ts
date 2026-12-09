@@ -75,12 +75,18 @@ export function PR_ValueString(
     case ev_entity:
       return "entity " + accessor.getInt32(ofs);
     case ev_function: {
-      const f = qcvm.pr_functions[accessor.getInt32(ofs)];
+      // Deliberate deviation from Ironwail, which reads past the table: a
+      // placeholder, as FTEQW's PR_ValueString prints
+      const n = accessor.getInt32(ofs);
+      const f = qcvm.pr_functions[n];
+      if (f === undefined) return "bad function " + n;
       return PR_GetString(f.s_name) + "()";
     }
 
     case ev_field: {
-      const def = ED_FieldAtOfs(accessor.getInt32(ofs))!;
+      const n = accessor.getInt32(ofs);
+      const def = ED_FieldAtOfs(n);
+      if (def === null) return ".bad field " + n;
       return "." + PR_GetString(def.s_name);
     }
 
@@ -124,12 +130,19 @@ export function PR_UglyValueString(
     case ev_entity:
       return "" + accessor.getInt32(ofs);
     case ev_function: {
-      const f = qcvm.pr_functions[accessor.getInt32(ofs)];
+      // Deliberate deviation from Ironwail, which reads past the table and
+      // through a null fielddef: a placeholder, as FTEQW prints. Read back
+      // from a save, ED_ParseEpair refuses it, as it does C's stray name.
+      const n = accessor.getInt32(ofs);
+      const f = qcvm.pr_functions[n];
+      if (f === undefined) return "bad function " + n;
       return PR_GetString(f.s_name);
     }
 
     case ev_field: {
-      const def = ED_FieldAtOfs(accessor.getInt32(ofs))!;
+      const n = accessor.getInt32(ofs);
+      const def = ED_FieldAtOfs(n);
+      if (def === null) return "bad field " + n;
       return PR_GetString(def.s_name);
     }
 

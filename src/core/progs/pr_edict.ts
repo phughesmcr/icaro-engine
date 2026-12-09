@@ -496,7 +496,8 @@ export function ED_ParseEpair(
     }
 
     case ev_entity:
-      accessor.setInt32(ofs, EDICT_TO_PROG(EDICT_NUM(parseInt(s))));
+      // atoi: a key that isn't a number is the world, not NaN
+      accessor.setInt32(ofs, EDICT_TO_PROG(EDICT_NUM(parseInt(s, 10) || 0)));
       break;
 
     case ev_field: {
