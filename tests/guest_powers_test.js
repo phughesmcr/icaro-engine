@@ -222,9 +222,8 @@ Deno.test("the console can kick the client whose messages were read last", async
   await setup();
   reset();
   try {
-    // SV_ReadClientMessage leaves host_client on the last client it read; in
-    // C the loop leaves it past svs.clients, so it never matches the client
-    // being kicked
+    // host_client is null from the console, as C's is past svs.clients; a
+    // leftover client must still not count as the kicker
     host_state.host_client = guestClient;
     cmd.Cmd_ExecuteString("kick Guest", cmd.src_command);
     assertEqual(guestClient.active, false, "guest dropped");
@@ -253,6 +252,76 @@ Deno.test("say reaches every player and tell only the one named", async () => {
   } finally {
     reset();
   }
+});
+
+// Every command that reads host_client, from the console: host_client is
+// null there, so a path that reached a client-only read would throw
+// NoCommandClientError and stop the host's frame loop.
+const CONSOLE_SWEEP = [
+  "say hi",
+  "say_team hi",
+  "tell Guest hi",
+  "name Console",
+  "color 1 2",
+  "rate",
+  "rate 5000",
+  "status",
+  "ping",
+  "pause",
+  "kill",
+  "god",
+  "notarget",
+  "fly",
+  "noclip",
+  "setpos 0 0 0",
+  "give h",
+  "prespawn",
+  "spawn",
+  "begin",
+  "kick Nobody",
+  "kick # 2",
+  "kick Guest",
+];
+
+Deno.test("no console command reads host_client", async () => {
+  await setup();
+  if (cvar.Cvar_FindVar("teamplay") === null) {
+    cvar.Cvar_RegisterVariable(new cvar.cvar_t("teamplay", "0"));
+  }
+  const oldTeamplay = cvar.Cvar_VariableString("teamplay");
+  const oldState = client.cls.state;
+  const savedClient = host_state.host_client;
+  const failures = [];
+  try {
+    for (const state of [client.ca_dedicated, client.ca_disconnected]) {
+      for (const teamplay of ["0", "1"]) {
+        for (const text of CONSOLE_SWEEP) {
+          reset();
+          client.cls.state = state;
+          cvar.Cvar_Set("teamplay", teamplay);
+          host_state.host_client = null;
+          try {
+            await quietly(() => cmd.Cmd_ExecuteString(text, cmd.src_command));
+          } catch (e) {
+            failures.push(
+              `${text} (state ${state}, teamplay ${teamplay}): ${e}`,
+            );
+          } finally {
+            guestClient.netconnection = guestSocket; // kick clears it
+          }
+          if (host_state.host_client !== null) {
+            failures.push(`${text} left host_client set`);
+          }
+        }
+      }
+    }
+  } finally {
+    client.cls.state = oldState;
+    cvar.Cvar_Set("teamplay", oldTeamplay);
+    host_state.host_client = savedClient;
+    reset();
+  }
+  assertEqual(failures.join("\n"), "", "console commands");
 });
 
 Deno.test("a guest can't pause; the loopback player can", async () => {

@@ -64,7 +64,12 @@ export interface host_state_t {
   host_basepal: Uint8Array | null;
   /** host.c: gfx/colormap.lmp */
   host_colormap: Uint8Array | null;
-  /** host.c: the client being processed */
+  /**
+   * host.c: the client whose command is running. Set only by
+   * SV_ExecuteUserCommand (sv_user.ts), and null outside a client's command,
+   * where C leaves it past the end of svs.clients. Read it with
+   * Host_CommandClient.
+   */
   host_client: client_t | null;
   /** sv_user.c: the edict of host_client, set by SV_RunClients */
   sv_player: edict_t | null;
@@ -82,3 +87,24 @@ export const host_state: host_state_t = {
   sv_player: null,
   noclip_anglehack: false,
 };
+
+/**
+ * Thrown when code that runs for a client's command (src_client) finds no
+ * client's command running: a console path that reached a client-only read.
+ */
+export class NoCommandClientError extends Error {
+  constructor() {
+    super("host_client read outside a client's command");
+    this.name = "NoCommandClientError";
+  }
+}
+
+/**
+ * host_client, the client whose command is running. C reads the global
+ * unchecked; this throws NoCommandClientError outside a client's command.
+ */
+export function Host_CommandClient(): client_t {
+  const client = host_state.host_client;
+  if (client === null) throw new NoCommandClientError();
+  return client;
+}

@@ -135,7 +135,8 @@ function sendCommand(command) {
     privileged: false,
     edict: EDICT_NUM(1),
   };
-  const restoreServer = SV_TestState({ client, sv: { time: 12.5 } });
+  // host_client is null outside a client's command
+  const restoreServer = SV_TestState({ client: null, sv: { time: 12.5 } });
   try {
     net.net_drivers[0] = { QGetMessage: net_loop.Loop_GetMessage };
     msg_state.net_message = net.net_message;
@@ -143,7 +144,7 @@ function sendCommand(command) {
     net.net_message.maxsize = net.NET_MAXMESSAGE;
     common.SZ_Clear(net.net_message);
     assertEqual(SV_ReadClientMessage(client), true, `${command}: read`);
-    assertEqual(host_state.host_client, client, `${command}: host_client`);
+    assertEqual(host_state.host_client, null, `${command}: host_client after`);
   } finally {
     net.net_drivers[0] = saved.driver;
     net.net_message.data = saved.data;
