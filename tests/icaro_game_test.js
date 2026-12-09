@@ -23,9 +23,9 @@ import {
   Cmd_ExecuteString,
   Cmd_Exists,
   src_command,
-} from "../src/core/cmd.ts";
-import { Con_SetAgentHook } from "../src/core/console.ts";
-import { Cvar_FindVar, Cvar_Set } from "../src/core/cvar.ts";
+} from "../src/core/console/cmd.ts";
+import { Con_SetAgentHook } from "../src/core/console/console.ts";
+import { Cvar_FindVar, Cvar_Set } from "../src/core/console/cvar.ts";
 import { STAT_HEALTH } from "../src/core/engine_defs.ts";
 import { game_client_state } from "../src/core/game_client.ts";
 import {
@@ -35,9 +35,9 @@ import {
   Key_Event,
   key_game,
   key_menu,
-} from "../src/core/keys.ts";
+} from "../src/core/keys/keys.ts";
 import { Host_WriteConfiguration } from "../src/core/host.ts";
-import { key_state } from "../src/core/key_state.ts";
+import { key_state } from "../src/core/keys/key_state.ts";
 import { OP_ADD_F, OP_DONE } from "../src/core/progs/pr_comp.ts";
 import { cl_qcvm } from "../src/core/progs/progs_state.ts";
 import { PROGHEADER_CRC } from "../src/core/server/progdefs.ts";

@@ -8,13 +8,13 @@
 // game's client half (platform.game: its GameClient and temp entities), which
 // this module never imports.
 
-import { COM_CheckParm, Con_Printf, Q_atof } from "../common.ts";
-import { Cvar_RegisterVariable } from "../cvar.ts";
+import { COM_CheckParm, Con_Printf, Q_atof } from "../common/common.ts";
+import { Cvar_RegisterVariable } from "../console/cvar.ts";
 import { vid_dprcap, vid_vsync } from "../../platform/vid_state.ts";
-import { COM_LoadFile } from "../pak.ts";
+import { COM_LoadFile } from "../pak/pak.ts";
 import { W_LoadWadFile } from "./wad.ts";
-import { Key_SetExternals } from "../keys.ts";
-import { Con_SetExternals } from "../console.ts";
+import { Key_SetExternals } from "../keys/keys.ts";
+import { Con_SetExternals } from "../console/console.ts";
 import {
   NET_CanHostInBrowser,
   NET_CreateRoom,
@@ -76,12 +76,12 @@ import {
   SCR_UpdateScreen,
 } from "./gl_screen.ts";
 import { scr_state } from "./scr_state.ts";
-import { R_Efrag_SetExternals } from "../gl_refrag.ts";
+import { R_Efrag_Init } from "../gl_refrag.ts";
 import { Fog_Init } from "./gl_fog.ts";
 import { vec3_origin, VectorCopy } from "../mathlib.ts";
 import { cl_frame, cl_listener, cl_world } from "./cl_frame.ts";
 import { cl_state } from "./cl_state.ts";
-import { com_args_state } from "../com_args_state.ts";
+import { com_args_state } from "../common/com_args_state.ts";
 import {
   game_client_state,
   NO_AGENT_GAME,
@@ -221,7 +221,7 @@ export function CL_Host_Register(platform: ClientPlatform = {}): ClientHost {
 
     loadWad: () => {
       const wadData = COM_LoadFile("gfx.wad");
-      if (wadData) {
+      if (wadData !== null) {
         W_LoadWadFile(wadData);
         Con_Printf("Loaded gfx.wad\n");
       } else {
@@ -290,16 +290,12 @@ export function CL_Host_Register(platform: ClientPlatform = {}): ClientHost {
 
       Key_SetExternals({
         cls: cls,
-        vid: vid,
-        Draw_GetVirtualWidth: Draw_GetVirtualWidth,
         Draw_GetVirtualHeight: Draw_GetVirtualHeight,
         Draw_SetCanvasScale: Draw_SetCanvasScale,
         scr_conscale: scr_conscale,
       });
 
-      R_Efrag_SetExternals({
-        cl: cl,
-      });
+      R_Efrag_Init(cl);
     },
 
     beforeFrame: () => {

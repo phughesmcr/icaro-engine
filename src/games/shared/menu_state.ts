@@ -13,7 +13,7 @@
 // none behind an accessor. The key handlers change m_state mid-event, so code
 // reads it afresh.
 
-import { key_state } from "../../core/key_state.ts";
+import { key_state, type keydest_t } from "../../core/keys/key_state.ts";
 
 // MENU STATES
 
@@ -139,11 +139,11 @@ export const menu_state: menu_state_t = {
 /** Seconds after m_modal_time that a tap can't answer the prompt */
 export const MODAL_TOUCH_DELAY = 0.5;
 
-export function getKeyDest() {
+export function getKeyDest(): keydest_t {
   return key_state.key_dest;
 }
 
-export function setKeyDest(val: number) {
+export function setKeyDest(val: keydest_t): void {
   key_state.key_dest = val;
 }
 
@@ -183,11 +183,11 @@ export function M_Row(
   return { id: id, label: label.trim(), kind: kind, value: value };
 }
 
-export function M_OnOff(on: number | boolean) {
+export function M_OnOff(on: boolean): "on" | "off" {
   return on ? "on" : "off";
 }
 
-export function M_Percent(r: number) {
+export function M_Percent(r: number): string {
   return Math.round(Math.min(Math.max(r, 0), 1) * 100) + "%";
 }
 

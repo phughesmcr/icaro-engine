@@ -1264,7 +1264,7 @@ function Menu_HandleTouchEnd(e: TouchEvent): void {
   }
 
   // Tap: pass coordinates relative to the surface the menu is drawn into
-  const surface = menuSurfaceGetter ? menuSurfaceGetter() : null;
+  const surface = menuSurfaceGetter !== null ? menuSurfaceGetter() : null;
   if (surface != null && surface.getBoundingClientRect) {
     const rect = surface.getBoundingClientRect();
     menuTouchCallback(
@@ -1288,7 +1288,7 @@ function Menu_HandleTouchEnd(e: TouchEvent): void {
 // GAME TOUCH HANDLERS
 
 function haptic(ms: number): void {
-  if (!touch_haptics.value || typeof navigator === "undefined") return;
+  if (touch_haptics.value === 0 || typeof navigator === "undefined") return;
   if (typeof navigator.vibrate !== "function") return; // iOS has none
   // Chrome logs an error for vibrate before the first real tap
   if (navigator.userActivation && !navigator.userActivation.hasBeenActive) {
@@ -2221,7 +2221,7 @@ export async function Touch_RequestFullscreen(): Promise<void> {
     const container: WebkitElement = document.documentElement;
     if (container.requestFullscreen) {
       await container.requestFullscreen();
-    } else if (container.webkitRequestFullscreen) {
+    } else if (container.webkitRequestFullscreen !== undefined) {
       await container.webkitRequestFullscreen();
     }
 
@@ -2262,7 +2262,7 @@ export async function Touch_ExitFullscreen(): Promise<void> {
   try {
     if (document.exitFullscreen) {
       await document.exitFullscreen();
-    } else if (webkit.webkitExitFullscreen) {
+    } else if (webkit.webkitExitFullscreen !== undefined) {
       await webkit.webkitExitFullscreen();
     }
 

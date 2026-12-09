@@ -2,7 +2,7 @@
 // spawns, and ED_LoadFromFile then frees every monster_* entity as inhibited.
 
 import { assertEqual } from "./support/assert.js";
-import * as common from "../src/core/common.ts";
+import * as common from "../src/core/common/common.ts";
 import { ev_string, OFS_RETURN, OP_DONE } from "../src/core/progs/pr_comp.ts";
 import {
   ED_LoadFromFile,
@@ -34,7 +34,6 @@ const ENTITIES = `
 // returns the classnames of the edicts that survived
 function loadEntities(nomonstersSet) {
   const saved = {
-    progs: qcvm.progs,
     pr_fielddefs: qcvm.pr_fielddefs,
     pr_functions: qcvm.pr_functions,
     pr_global_struct: qcvm.pr_global_struct,
@@ -88,7 +87,6 @@ function loadEntities(nomonstersSet) {
       })),
     );
     PR_SetStatements([{ op: OP_DONE, a: OFS_RETURN, b: 0, c: 0 }]);
-    qcvm.progs = { numfielddefs: 1, numfunctions: 1 + spawnFunctions.length };
 
     svs.maxclients = 1;
     sv.edicts = PR_AllocEdicts(16, 105);
@@ -122,7 +120,6 @@ function loadEntities(nomonstersSet) {
 
     return alive.join(" ");
   } finally {
-    qcvm.progs = saved.progs;
     qcvm.pr_fielddefs = saved.pr_fielddefs;
     qcvm.pr_functions = saved.pr_functions;
     qcvm.pr_global_struct = saved.pr_global_struct;

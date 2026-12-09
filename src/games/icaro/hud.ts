@@ -20,13 +20,13 @@ import {
   Draw_SetCanvasScale,
 } from "../../core/client/gl_draw.ts";
 import { scr_viewsize } from "../../core/client/gl_screen.ts";
-import { Cmd_AddCommand } from "../../core/cmd.ts";
-import { Cvar_RegisterVariable } from "../../core/cvar.ts";
+import { Cmd_AddCommand } from "../../core/console/cmd.ts";
+import { Cvar_RegisterVariable } from "../../core/console/cvar.ts";
 import { MAX_SCOREBOARD, STAT_HEALTH } from "../../core/engine_defs.ts";
 import type { ClientPic } from "../../core/game_module.ts";
-import { key_state } from "../../core/key_state.ts";
-import { key_menu } from "../../core/keys.ts";
-import { COM_FindFile } from "../../core/pak.ts";
+import { key_state } from "../../core/keys/key_state.ts";
+import { key_menu } from "../../core/keys/keys.ts";
+import { COM_FindFile } from "../../core/pak/pak.ts";
 import {
   type FootprintRect,
   INPUT_RegisterPort,
@@ -46,11 +46,11 @@ const LIST_ROW = 10;
 const LIST_TOP = 48;
 
 // gfx.wad's pictures, loaded once by HUD_Init
-const digits: ClientPic[] = [];
-const low_digits: ClientPic[] = [];
+const digits: ClientPic[] = new Array(10).fill(null);
+const low_digits: ClientPic[] = new Array(10).fill(null);
 /** from the healthiest to the weakest */
-const faces: ClientPic[] = [];
-const pain_faces: ClientPic[] = [];
+const faces: ClientPic[] = new Array(5).fill(null);
+const pain_faces: ClientPic[] = new Array(5).fill(null);
 let complete_pic: ClientPic = null;
 let finale_pic: ClientPic = null;
 
@@ -126,7 +126,7 @@ function HUD_DrawHealth() {
 /** Fills `players` and returns how many there are. */
 function HUD_SortPlayers(): number {
   const scores = cl.scores;
-  if (scores === null) return 0;
+  if (scores.length === 0) return 0;
 
   let count = 0;
   for (let i = 0; i < cl.maxclients && i < MAX_SCOREBOARD; i++) {
@@ -157,7 +157,7 @@ function HUD_DrawSmallNumber(right: number, y: number, value: number) {
 function HUD_DrawPlayers() {
   const scores = cl.scores;
   const count = HUD_SortPlayers();
-  if (scores === null) return;
+  if (scores.length === 0) return;
 
   const left = (Draw_GetVirtualWidth() - LIST_WIDTH) >> 1;
   for (let i = 0; i < count; i++) {
@@ -186,7 +186,7 @@ function HUD_DrawContents() {
     if (hasScores === false && showscores) HUD_DrawPlayers();
     return;
   }
-  if (cl.intermission) return;
+  if (cl.intermission !== 0) return;
 
   if (HUD_HealthShown()) HUD_DrawHealth();
   if (showscores) HUD_DrawPlayers();

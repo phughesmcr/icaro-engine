@@ -7,7 +7,7 @@
 //
 // Not part of the engine or the test suite.
 
-import { Cmd_Init } from "../../src/core/cmd.ts";
+import { Cmd_Init } from "../../src/core/console/cmd.ts";
 import { Mod_FindName } from "../../src/core/model/mod_shared.ts";
 import {
   Mod_ForName,

@@ -2,8 +2,8 @@
 // the episode and level tables
 // LibreQuake's are Icaro's own.
 
-import { COM_FileExists } from "../../core/pak.ts";
-import { com_args_state } from "../../core/com_args_state.ts";
+import { COM_FileExists } from "../../core/pak/pak.ts";
+import { com_args_state } from "../../core/common/com_args_state.ts";
 import { quake_args_state } from "./content.ts";
 import type {
   MenuEpisode,
@@ -290,7 +290,7 @@ function M_GameEpisodes() {
  * menu.c M_NetStart_Change: 6 for hipnotic, 4 for rogue, 7 when registered
  * and 2 for shareware.
  */
-export function M_NumEpisodes() {
+export function M_NumEpisodes(): number {
   if (quake_args_state.hipnotic || quake_args_state.rogue) {
     return M_GameEpisodes().length;
   }

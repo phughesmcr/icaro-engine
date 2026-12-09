@@ -80,14 +80,14 @@ export const HUD_MODERN_SIDEAMMO = 2;
 export const HUD_QUAKEWORLD = 3;
 
 /** Ironwail SCR_HUDStyle_f: hudstyle as a style, CLAMP (0, val, 3). */
-export function SCR_HudStyle() {
+export function SCR_HudStyle(): number {
   const val = Math.trunc(scr_hudstyle.value);
   if (!(val > 0)) return HUD_CLASSIC;
   return val < HUD_QUAKEWORLD ? val : HUD_QUAKEWORLD;
 }
 
 /** Whether the modern HUD (hudstyle 1 or 2) draws instead of the status bar */
-export function SCR_ModernHud() {
+export function SCR_ModernHud(): boolean {
   const style = SCR_HudStyle();
   return style === HUD_MODERN_CENTERAMMO || style === HUD_MODERN_SIDEAMMO;
 }
@@ -157,15 +157,14 @@ export const _vid = {
   },
 };
 
-export function Sbar_SortFrags() {
+export function Sbar_SortFrags(): void {
   // sort by frags
   scoreboardlines = 0;
   const maxclients = cl.maxclients || 16;
 
   for (let i = 0; i < maxclients; i++) {
     if (
-      cl.scores && cl.scores[i] && cl.scores[i].name &&
-      cl.scores[i].name.length > 0
+      i < cl.scores.length && cl.scores[i].name.length > 0
     ) {
       fragsort[scoreboardlines] = i;
       scoreboardlines++;
@@ -176,7 +175,7 @@ export function Sbar_SortFrags() {
   for (let i = 0; i < scoreboardlines; i++) {
     for (let j = 0; j < scoreboardlines - 1 - i; j++) {
       // scoreboardlines is 0 unless the loop above found cl.scores
-      if (cl.scores![fragsort[j]].frags < cl.scores![fragsort[j + 1]].frags) {
+      if (cl.scores[fragsort[j]].frags < cl.scores[fragsort[j + 1]].frags) {
         const k = fragsort[j];
         fragsort[j] = fragsort[j + 1];
         fragsort[j + 1] = k;
@@ -185,12 +184,12 @@ export function Sbar_SortFrags() {
   }
 }
 
-export function Sbar_ColorForMap(m: number) {
+export function Sbar_ColorForMap(m: number): number {
   return m < 128 ? m + 8 : m + 8;
 }
 
 /** Ironwail Sbar_FacePic: the face for the current items and health */
-export function Sbar_FacePic() {
+export function Sbar_FacePic(): ClientPic {
   if (
     (cl.items & (IT_INVISIBILITY | IT_INVULNERABILITY)) ===
       (IT_INVISIBILITY | IT_INVULNERABILITY)
@@ -216,7 +215,7 @@ export function Sbar_FacePic() {
 }
 
 /** Ironwail Sbar_ArmorPic: the armour icon, the disc when invulnerable */
-export function Sbar_ArmorPic() {
+export function Sbar_ArmorPic(): ClientPic {
   if ((cl.items & IT_INVULNERABILITY) !== 0) return sb_pics.sb_disc;
   if (quake_args_state.rogue) {
     if ((cl.items & RIT_ARMOR3) !== 0) return sb_armor[2];
@@ -231,7 +230,7 @@ export function Sbar_ArmorPic() {
 }
 
 /** Ironwail Sbar_AmmoPic: the icon of the current ammo type */
-export function Sbar_AmmoPic() {
+export function Sbar_AmmoPic(): ClientPic {
   if (quake_args_state.rogue) {
     if ((cl.items & RIT_SHELLS) !== 0) return sb_ammo[0];
     if ((cl.items & RIT_NAILS) !== 0) return sb_ammo[1];
@@ -250,7 +249,7 @@ export function Sbar_AmmoPic() {
 }
 
 /** Ironwail Sbar_InventoryBarPic */
-export function Sbar_InventoryBarPic() {
+export function Sbar_InventoryBarPic(): ClientPic {
   if (quake_args_state.rogue) {
     return rsb_invbar[cl.stats[STAT_ACTIVEWEAPON] < RIT_LAVA_NAILGUN ? 1 : 0];
   }
@@ -265,7 +264,7 @@ export function Sbar_DrawNumWith(
   num: number,
   digits: number,
   color: number,
-) {
+): void {
   // Sbar_itoa: integer to decimal, with a leading '-' for negatives
   const str = String(Math.trunc(num));
   const l = str.length;

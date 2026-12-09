@@ -2,9 +2,10 @@
 // instead of importing them, and gives each to the engine code that uses it.
 
 import { assertEqual } from "./support/assert.js";
-const common = await import("../src/core/common.ts");
-const cmd = await import("../src/core/cmd.ts");
-const { cmd_state } = await import("../src/core/cmd_state.ts");
+const common = await import("../src/core/common/common.ts");
+const cmd = await import("../src/core/console/cmd.ts");
+const { cmd_state } = await import("../src/core/console/cmd_state.ts");
+const { Cvar_FindVar, cvar_t } = await import("../src/core/console/cvar.ts");
 const zone = await import("../src/core/zone.ts");
 const { pr_profile } = await import("../src/core/progs/progs.ts");
 const pr_edict = await import("../src/core/progs/pr_edict.ts");
@@ -72,32 +73,32 @@ Deno.test("Host_InitCommands registers the game's give where host_cmd.c did", ()
   host_cmd.Host_InitCommands(game);
   assertEqual(calls, 1, "initCommands calls");
 
-  // cmd_functions is newest first: give sits between version and ping
-  const names = [];
-  for (let c = cmd_state.cmd_functions; c !== null; c = c.next) {
-    names.push(c.name);
-  }
+  // cmd_functions is in registration order: give sits between version and ping
+  const names = [...cmd_state.cmd_functions.keys()];
   const at = names.indexOf("give");
-  assertEqual(names[at + 1], "version", "registered after version");
-  assertEqual(names[at - 1], "ping", "registered before ping");
+  assertEqual(names[at - 1], "version", "registered after version");
+  assertEqual(names[at + 1], "ping", "registered before ping");
   assertEqual(cmd.Cmd_ClientNames().includes("give"), true, "CLIENT_OK");
 });
 
 Deno.test("PR_Init installs the game's progs profile", () => {
   const saved = { ...pr_profile };
+  const extensions = new cvar_t("test_checkextension", "1");
   let builtins = 0;
   try {
     pr_edict.PR_Init({
       headerCrc: 1234,
       initBuiltins: () => builtins++,
       initProgsBuiltins: () => {},
-      checkextensionCvar: null,
+      checkextensionCvar: extensions,
     });
     assertEqual(pr_profile.headerCrc, 1234, "headerCrc");
     assertEqual(builtins, 1, "initBuiltins ran");
-    assertEqual(pr_profile.checkextensionCvar, null, "checkextensionCvar");
-    // The field layout is the engine's (progdefs.ts), not the profile's
-    assertEqual(pr_profile.createEntvars !== null, true, "createEntvars");
+    assertEqual(
+      Cvar_FindVar("test_checkextension"),
+      extensions,
+      "checkextensionCvar registered",
+    );
   } finally {
     Object.assign(pr_profile, saved);
   }

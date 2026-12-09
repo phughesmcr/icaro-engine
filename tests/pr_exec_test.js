@@ -14,7 +14,6 @@ import {
 } from "../src/core/progs/pr_comp.ts";
 import * as pr_comp from "../src/core/progs/pr_comp.ts";
 import { ss_active, ss_loading } from "../src/core/server/server.ts";
-import { TP_InitPrEdict } from "./support/pr_bind.js";
 
 function expectHostError(action, expectedMessage) {
   const sentinel = new Error("Host_Error sentinel");
@@ -44,7 +43,6 @@ function expectHostError(action, expectedMessage) {
 }
 
 Deno.test("QuakeC runtime failures use Host_Error", () => {
-  const oldProgs = qcvm.progs;
   const oldGlobalStruct = qcvm.pr_global_struct;
   const oldStatements = qcvm.pr_statements;
   const oldXStatement = qcvm.pr_xstatement;
@@ -53,18 +51,16 @@ Deno.test("QuakeC runtime failures use Host_Error", () => {
     PR_SetStatements([{ op: 0, a: 0, b: 0, c: 0 }]);
     qcvm.pr_xstatement = 0;
     expectHostError(
-      () => PR_RunError("bad opcode %i", 99),
+      () => PR_RunError("bad opcode 99"),
       "Program error",
     );
 
-    qcvm.progs = { numfunctions: 1 };
     qcvm.pr_global_struct = { self: 0 };
     expectHostError(
       () => PR_ExecuteProgram(0),
       "PR_ExecuteProgram: NULL function",
     );
   } finally {
-    qcvm.progs = oldProgs;
     qcvm.pr_global_struct = oldGlobalStruct;
     PR_SetStatements(oldStatements);
     qcvm.pr_xstatement = oldXStatement;
@@ -139,9 +135,9 @@ Deno.test("PR_SetStatements keeps pr_code in step with pr_statements", () => {
       );
     }
 
-    PR_SetStatements(null);
-    if (qcvm.pr_code !== null) {
-      throw new Error("pr_code should be null when the statements are");
+    PR_SetStatements([]);
+    if (qcvm.pr_code.length !== 0) {
+      throw new Error("pr_code should be empty when the statements are");
     }
   } finally {
     PR_SetStatements(old);
@@ -152,7 +148,6 @@ Deno.test("PR_SetStatements keeps pr_code in step with pr_statements", () => {
 // gives the reference result for every pair, including offsets outside the table.
 Deno.test("OP_EQ_S and OP_NE_S compare strings in the table", () => {
   const saved = {
-    progs: qcvm.progs,
     pr_functions: qcvm.pr_functions,
     pr_strings_data: qcvm.pr_strings_data,
     pr_statements: qcvm.pr_statements,
@@ -193,7 +188,6 @@ Deno.test("OP_EQ_S and OP_NE_S compare strings in the table", () => {
   };
 
   try {
-    qcvm.progs = { numfunctions: 2 };
     qcvm.pr_functions = [null, fn];
     PR_SetStringsData(new Uint8Array(bytes));
     qcvm.pr_globals_float = gf;
@@ -239,7 +233,6 @@ Deno.test("OP_EQ_S and OP_NE_S compare strings in the table", () => {
       }
     }
   } finally {
-    qcvm.progs = saved.progs;
     qcvm.pr_functions = saved.pr_functions;
     PR_SetStringsData(saved.pr_strings_data);
     PR_SetStatements(saved.pr_statements);
@@ -252,7 +245,6 @@ Deno.test("OP_EQ_S and OP_NE_S compare strings in the table", () => {
 });
 
 Deno.test("OP_ADDRESS rejects assignments to the active world entity", () => {
-  const oldProgs = qcvm.progs;
   const oldFunctions = qcvm.pr_functions;
   const oldStringsData = qcvm.pr_strings_data;
   const oldStatements = qcvm.pr_statements;
@@ -262,7 +254,6 @@ Deno.test("OP_ADDRESS rejects assignments to the active world entity", () => {
   const oldXFunction = qcvm.pr_xfunction;
   const oldXStatement = qcvm.pr_xstatement;
   const oldSV = server_context.sv;
-  const restorePrEdict = TP_InitPrEdict();
 
   const globalsBuffer = new ArrayBuffer(64 * 4);
   const globalsFloat = new Float32Array(globalsBuffer);
@@ -288,7 +279,6 @@ Deno.test("OP_ADDRESS rejects assignments to the active world entity", () => {
   globalsInt[fieldGlobal] = 7;
 
   try {
-    qcvm.progs = { numfunctions: 2 };
     qcvm.pr_functions = [null, testFunction];
     PR_SetStringsData(new Uint8Array([0]));
     PR_SetStatements([
@@ -341,7 +331,6 @@ Deno.test("OP_ADDRESS rejects assignments to the active world entity", () => {
       throw new Error("active world address was written before the error");
     }
   } finally {
-    qcvm.progs = oldProgs;
     qcvm.pr_functions = oldFunctions;
     PR_SetStringsData(oldStringsData);
     PR_SetStatements(oldStatements);
@@ -351,6 +340,5 @@ Deno.test("OP_ADDRESS rejects assignments to the active world entity", () => {
     qcvm.pr_xfunction = oldXFunction;
     qcvm.pr_xstatement = oldXStatement;
     server_context.sv = oldSV;
-    restorePrEdict();
   }
 });

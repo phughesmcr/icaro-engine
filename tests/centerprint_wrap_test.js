@@ -4,7 +4,7 @@
 // Ironwail's C, not taken from the port's output.
 
 import { assertEqual } from "./support/assert.js";
-const common = await import("../src/core/common.ts");
+import { COM_WordWrap } from "../src/core/common/wordwrap.ts";
 const draw = await import("../src/core/client/gl_draw.ts");
 const scr = await import("../src/core/client/gl_screen.ts");
 import { TC_StateTest } from "./support/client_bind.js";
@@ -31,7 +31,7 @@ function useScreen(width, height) {
 }
 
 stateTest("COM_WordWrap wraps at word boundaries as Ironwail does", () => {
-  const wrap = (s, cols) => common.COM_WordWrap(s, 1024, cols);
+  const wrap = (s, cols) => COM_WordWrap(s, 1024, cols);
 
   // a word pushed to the next line keeps the space before it
   assertEqual(wrap("hello world foo", 10), "hello \nworld foo", "push word");
@@ -58,15 +58,15 @@ stateTest(
   "COM_WordWrap copies unwrapped when maxcols <= 0, and caps at dstsize - 1",
   () => {
     const long = "x".repeat(2000);
-    assertEqual(common.COM_WordWrap("a\n", 1024, 0), "a\n", "plain copy");
+    assertEqual(COM_WordWrap("a\n", 1024, 0), "a\n", "plain copy");
     assertEqual(
-      common.COM_WordWrap(long, 1024, 0),
+      COM_WordWrap(long, 1024, 0),
       long.substring(0, 1023),
       "plain copy cut to 1023",
     );
 
     // 20 lines of 50 plus their newlines make 1020; 3 more chars fill 1023
-    const wrapped = common.COM_WordWrap(long, 1024, 50);
+    const wrapped = COM_WordWrap(long, 1024, 50);
     assertEqual(wrapped.length, 1023, "wrapped copy cut to 1023");
     assertEqual(wrapped.split("\n").length, 21, "21 lines");
     assertEqual(wrapped.endsWith("\nxxx"), true, "last line cut short");

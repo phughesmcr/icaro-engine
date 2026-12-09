@@ -6,16 +6,16 @@
 // sv_main.c SV_ExtractFromUserinfo), and their color changes like their names.
 // A guest's status shows no one else's address.
 
-import { assertEqual } from "./support/assert.js";
+import { assert, assertEqual } from "./support/assert.js";
 import { TD_MountBase } from "./support/test_data.js";
 import { host_state } from "../src/core/host_state.ts";
 import { qcvm } from "../src/core/progs/progs_state.ts";
 
 await import("../src/render/gl_rsurf.ts");
-const common = await import("../src/core/common.ts");
-await import("../src/core/pak.ts");
-const cmd = await import("../src/core/cmd.ts");
-const cvar = await import("../src/core/cvar.ts");
+const common = await import("../src/core/common/common.ts");
+await import("../src/core/pak/pak.ts");
+const cmd = await import("../src/core/console/cmd.ts");
+const cvar = await import("../src/core/console/cvar.ts");
 const zone = await import("../src/core/zone.ts");
 await import("../src/core/host.ts");
 const host_cmd = await import("../src/core/host_cmd.ts");
@@ -32,13 +32,13 @@ const net = await import("../src/core/net/net.ts");
 const { net_state } = await import("../src/core/net/net_state.ts");
 const net_main = await import("../src/core/net/net_main.ts");
 const net_loop = await import("../src/core/net/net_loop.ts");
-const consolejs = await import("../src/core/console.ts");
+const consolejs = await import("../src/core/console/console.ts");
 
 const printed = [];
 common.Con_SetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
-      args.length === 0 ? String(fmt) : consolejs._sprintf(fmt, ...args),
+      args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),
     ),
   () => {},
 );
@@ -218,14 +218,13 @@ Deno.test("the host can still kick a guest from the console", async () => {
   }
 });
 
-Deno.test("the console can kick the client in the last slot after a frame", async () => {
+Deno.test("the console can kick the client whose messages were read last", async () => {
   await setup();
   reset();
   try {
-    // the server's loops leave host_client behind; in C it points past
-    // svs.clients by then, so it never matches the client being kicked
-    host_state.sv_player = guestClient.edict; // as SV_RunClients leaves it
-    sv_main.SV_SendClientMessages();
+    // host_client is null from the console, as C's is past svs.clients; a
+    // leftover client must still not count as the kicker
+    host_state.host_client = guestClient;
     cmd.Cmd_ExecuteString("kick Guest", cmd.src_command);
     assertEqual(guestClient.active, false, "guest dropped");
     assertEqual(hostClient.active, true, "host stays");
@@ -233,6 +232,96 @@ Deno.test("the console can kick the client in the last slot after a frame", asyn
     guestClient.netconnection = guestSocket; // SV_DropClient cleared it
     reset();
   }
+});
+
+Deno.test("say reaches every player and tell only the one named", async () => {
+  await setup();
+  reset();
+  try {
+    runAs(guestClient, "say hello all");
+    assert(queued(hostClient).includes("Guest: hello all"), "host hears say");
+    assert(queued(guestClient).includes("Guest: hello all"), "guest hears say");
+    assertEqual(host_state.host_client, guestClient, "host_client after say");
+
+    reset();
+    runAs(guestClient, "tell Host just you");
+    // id's Host_Tell_f sends all of Cmd_Args, the name told included
+    assert(queued(hostClient).includes("Guest: Host just you"), "host hears");
+    assertEqual(queued(guestClient).includes("just you"), false, "guest");
+    assertEqual(host_state.host_client, guestClient, "host_client after tell");
+  } finally {
+    reset();
+  }
+});
+
+// Every command that reads host_client, from the console: host_client is
+// null there, so a path that reached a client-only read would throw
+// NoCommandClientError and stop the host's frame loop.
+const CONSOLE_SWEEP = [
+  "say hi",
+  "say_team hi",
+  "tell Guest hi",
+  "name Console",
+  "color 1 2",
+  "rate",
+  "rate 5000",
+  "status",
+  "ping",
+  "pause",
+  "kill",
+  "god",
+  "notarget",
+  "fly",
+  "noclip",
+  "setpos 0 0 0",
+  "give h",
+  "prespawn",
+  "spawn",
+  "begin",
+  "kick Nobody",
+  "kick # 2",
+  "kick Guest",
+];
+
+Deno.test("no console command reads host_client", async () => {
+  await setup();
+  if (cvar.Cvar_FindVar("teamplay") === null) {
+    cvar.Cvar_RegisterVariable(new cvar.cvar_t("teamplay", "0"));
+  }
+  const oldTeamplay = cvar.Cvar_VariableString("teamplay");
+  const oldState = client.cls.state;
+  const savedClient = host_state.host_client;
+  const failures = [];
+  try {
+    for (const state of [client.ca_dedicated, client.ca_disconnected]) {
+      for (const teamplay of ["0", "1"]) {
+        for (const text of CONSOLE_SWEEP) {
+          reset();
+          client.cls.state = state;
+          cvar.Cvar_Set("teamplay", teamplay);
+          host_state.host_client = null;
+          try {
+            await quietly(() => cmd.Cmd_ExecuteString(text, cmd.src_command));
+          } catch (e) {
+            failures.push(
+              `${text} (state ${state}, teamplay ${teamplay}): ${e}`,
+            );
+          } finally {
+            guestClient.netconnection = guestSocket; // kick clears it
+          }
+          if (host_state.host_client !== null) {
+            failures.push(`${text} left host_client set`);
+          }
+        }
+      }
+    }
+  } finally {
+    client.cls.state = oldState;
+    cvar.Cvar_Set("teamplay", oldTeamplay);
+    host_state.host_client = savedClient;
+    reset();
+  }
+  assertEqual(failures.join("\n"), "", "console commands");
 });
 
 Deno.test("a guest can't pause; the loopback player can", async () => {

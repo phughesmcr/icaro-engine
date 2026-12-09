@@ -184,8 +184,10 @@ fixed tool will (#462, #466, #485).
 ### Tools
 
 - **cvars** (`cvars.ts`): name, value, default, flags (`archive`, `server`,
-  trust), registered or not. **Source**, who set it last (`cvar.ts`
-  `cvar_t.source`, with the command buffer's per-byte tags in `cmd.ts`):
+  trust), registered or not. **Source**, who set it last
+  (`src/core/console/cvar_registry.ts` `cvar_t.source`, with the command
+  buffer's string chunk deque carrying per-chunk `source` in
+  `src/core/console/cbuf.ts` and `src/core/console/cmd_system.ts`):
   - `code`: registration, or a call from the engine, the game, QuakeC, the menu
     or a dev tool;
   - `stored`: the saved setting registration read;

@@ -24,14 +24,14 @@ import {
   Cbuf_Execute,
   Cmd_ExecuteString,
   src_command,
-} from "../cmd.ts";
+} from "../console/cmd.ts";
 import { NET_CanSendMessage } from "../net/net_main.ts";
-import { K_DOWNARROW, K_ENTER, Key_Event } from "../keys.ts";
+import { K_DOWNARROW, K_ENTER, Key_Event } from "../keys/keys.ts";
 import { FL_MONSTER, sv } from "../server/server.ts";
 import { type edict_t, PR_GetString } from "../progs/progs.ts";
 import { MOVE_NORMAL, SV_MoveInto, trace_t } from "../server/world.ts";
 import { CL_ClampPitch } from "../client/cl_input.ts";
-import { COM_EnsureFile } from "../pak.ts";
+import { COM_EnsureFile } from "../pak/pak.ts";
 import {
   Nav_FindPath,
   NAV_LINK_DOOR,
@@ -47,12 +47,12 @@ import {
   AGENT_BUTTONS,
   AGENT_KEYS,
   Agent_MapName,
+  agent_state,
   type AgentAttackOpts,
   type AgentGotoOpts,
   type AgentObserveOpts,
   type AgentXYZ,
   BRUSH_KINDS,
-  event_seq,
   TRIGGER_KINDS,
 } from "./agent_core.ts";
 import {
@@ -62,16 +62,12 @@ import {
   goto_avoid,
   GOTO_AVOID_COST,
   goto_avoid_links,
-  goto_base_cost,
-  nav_graph,
-  set_goto_base_cost,
 } from "./agent_nav_graph.ts";
 import {
   Agent_AngleMod,
   Agent_Attach,
   AGENT_KEYNUM,
   Agent_Loading,
-  agent_mode,
   Agent_Ready,
   Agent_ReleaseButtons,
   Agent_Serial,
@@ -92,12 +88,7 @@ import {
   Agent_UIText,
   los_start,
 } from "./agent_text.ts";
-import {
-  Agent_EventsSince,
-  Agent_Observe,
-  event_read,
-  set_event_read,
-} from "./agent_observe.ts";
+import { Agent_EventsSince, Agent_Observe } from "./agent_observe.ts";
 
 // NAVIGATION AND MACROS
 
@@ -284,7 +275,7 @@ function Agent_GotoLink(k: number): number {
 // The graph entity on the link into waypoint k (link_to and flags both
 // match: two nodes can share a walk and a jump link), else the node's own
 function Agent_GotoLinkEnt(k: number): number {
-  const g = nav_graph!; // Agent_GotoLink found a link, so there is a graph
+  const g = agent_state.nav_graph!; // Agent_GotoLink found a link, so there is a graph
   const l = Agent_GotoLink(k);
   if (l < 0) return -1;
   if (g.link_ent[l] >= 0) return g.link_ent[l];
@@ -333,13 +324,13 @@ function Agent_GotoAvoid(e: number, num: number) {
 function Agent_GotoApplyAvoid() {
   // null only with nothing avoided (Agent_NavBuild clears the lists), which
   // the early return below covers
-  const g = nav_graph!;
-  if (goto_base_cost === null) {
+  const g = agent_state.nav_graph!;
+  if (agent_state.goto_base_cost === null) {
     if (goto_avoid.length === 0 && goto_avoid_links.length === 0) return;
-    set_goto_base_cost(g.link_cost.slice());
+    agent_state.goto_base_cost = g.link_cost.slice();
   }
 
-  g.link_cost.set(goto_base_cost!);
+  g.link_cost.set(agent_state.goto_base_cost!);
   for (const l of goto_avoid_links) g.link_cost[l] += GOTO_AVOID_COST;
   if (goto_avoid.length === 0) return;
   for (let l = 0; l < g.link_ent.length; l++) {
@@ -418,7 +409,7 @@ function Agent_GotoBlocked(k: number): string {
       " (the next goto tries another way; or jump, or step and look around)";
   }
 
-  const rec = nav_graph!.ents[e]; // e >= 0: Agent_GotoLinkEnt had a graph
+  const rec = agent_state.nav_graph!.ents[e]; // e >= 0: Agent_GotoLinkEnt had a graph
   const num = Agent_GraphEntEdict(rec);
   Agent_GotoAvoid(e, num);
   Agent_GotoApplyAvoid();
@@ -445,7 +436,7 @@ function Agent_OpensText(rec: NavEnt): string {
       const parts = [];
       for (const a of rec.activators) {
         if (a.ent < 0) continue;
-        const an = Agent_GraphEntEdict(nav_graph!.ents[a.ent]); // same graph as rec
+        const an = Agent_GraphEntEdict(agent_state.nav_graph!.ents[a.ent]); // same graph as rec
         parts.push(
           (BRUSH_KINDS[a.classname] ?? a.classname) + (an > 0 ? " #" + an : ""),
         );
@@ -481,7 +472,7 @@ async function Agent_GotoNow(
   target: number | number[] | Float32Array | AgentXYZ,
   opts: AgentGotoOpts,
 ) {
-  if (agent_mode !== "lockstep") {
+  if (agent_state.mode !== "lockstep") {
     throw new Error('goto needs lockstep mode: attach("lockstep") first');
   }
   if (Agent_Loading()) await Agent_Settle();
@@ -892,7 +883,7 @@ export function Agent_Use(
   return Agent_Serial(() => Agent_UseNow(target, opts));
 }
 async function Agent_UseNow(target: number | null, opts: AgentGotoOpts) {
-  if (agent_mode !== "lockstep") {
+  if (agent_state.mode !== "lockstep") {
     throw new Error('use needs lockstep mode: attach("lockstep") first');
   }
   if (Agent_Loading()) await Agent_Settle();
@@ -1113,7 +1104,7 @@ function Agent_AimView() {
 export function Agent_TurnTo(
   target: number | { yaw: number },
   opts: AgentObserveOpts = {},
-) {
+): string {
   if (Agent_Ready() === false) throw new Error("turn_to: no game running");
   let label;
   if (typeof target === "number" && Number.isInteger(target) && target > 0) {
@@ -1154,7 +1145,7 @@ export function Agent_Attack(
   return Agent_Serial(() => Agent_AttackNow(target, opts));
 }
 async function Agent_AttackNow(target: number, opts: AgentAttackOpts) {
-  if (agent_mode !== "lockstep") {
+  if (agent_state.mode !== "lockstep") {
     throw new Error('attack needs lockstep mode: attach("lockstep") first');
   }
   if (Agent_Loading()) await Agent_Settle();
@@ -1278,8 +1269,8 @@ export function Agent_Command(text: unknown): Promise<string> {
   return Agent_Serial(() => Agent_CommandNow(text));
 }
 async function Agent_CommandNow(input: unknown) {
-  if (agent_mode === "off") Agent_Attach("realtime");
-  const first = event_seq;
+  if (agent_state.mode === "off") Agent_Attach("realtime");
+  const first = agent_state.event_seq;
   const text = String(input);
   Cbuf_AddText(text + "\n");
   // Run it now in both modes: in realtime, leaving it to the next frame
@@ -1287,7 +1278,7 @@ async function Agent_CommandNow(input: unknown) {
   Cbuf_Execute();
   if (Agent_Ready()) {
     // One frame lets it take effect (an impulse rides on the next move)
-    if (agent_mode === "lockstep") Agent_Tic();
+    if (agent_state.mode === "lockstep") Agent_Tic();
     else {
       const frame = host_timing.host_framecount;
       await Agent_WaitFor(() => host_timing.host_framecount !== frame, 1000);
@@ -1307,8 +1298,8 @@ async function Agent_CommandNow(input: unknown) {
   await Agent_Settle();
   // Return the unread events too, and mark them read, so the next
   // observation doesn't repeat them
-  const lines = Agent_EventsSince(Math.min(first, event_read));
-  set_event_read(event_seq);
+  const lines = Agent_EventsSince(Math.min(first, agent_state.event_read));
+  agent_state.event_read = agent_state.event_seq;
   return lines.join("\n");
 }
 
@@ -1344,14 +1335,14 @@ export function Agent_NewGame(map = "start", skill = 1): Promise<string> {
 async function Agent_NewGameNow(map: string, skill: number) {
   if (/^[A-Za-z0-9_]+$/.test(map) === false) throw new Error("bad map name");
   skill = Math.max(0, Math.min(3, Math.floor(Number(skill) || 0)));
-  if (agent_mode === "off") Agent_Attach("realtime");
+  if (agent_state.mode === "off") Agent_Attach("realtime");
   // A missing map leaves the running game alone (and fails at once, not
   // after the load timeout)
   if (await COM_EnsureFile("maps/" + map + ".bsp") !== true) {
     return 'no map "' + map + '"\n' + Agent_Observe();
   }
   Agent_ReleaseButtons(); // a held step's buttons don't carry into the new game
-  const first = Math.min(event_seq, event_read);
+  const first = Math.min(agent_state.event_seq, agent_state.event_read);
   // Disconnect first, so the level counts as loaded only once the new one is
   // (the same map reloaded keeps its cached world model)
   Cmd_ExecuteString("disconnect", src_command);
@@ -1361,7 +1352,7 @@ async function Agent_NewGameNow(map: string, skill: number) {
   const ok = await Agent_WaitFor(() =>
     Agent_Ready() && Agent_MapName() === map.toLowerCase()
   );
-  set_event_read(first); // the load's events (level, intro text) come with the observation
+  agent_state.event_read = first; // the load's events (level, intro text) come with the observation
   if (ok === false) return "failed to load " + map + "\n" + Agent_Observe();
   return Agent_Observe();
 }
@@ -1371,7 +1362,7 @@ async function Agent_NewGameNow(map: string, skill: number) {
  * AGENT_KEYS or a single character.
  */
 export function Agent_Key(name: string, count: number = 1): string {
-  if (agent_mode === "off") Agent_Attach("realtime");
+  if (agent_state.mode === "off") Agent_Attach("realtime");
   let k;
   if (Object.hasOwn(AGENT_KEYS, name)) k = AGENT_KEYS[name];
   else if (typeof name === "string" && name.length === 1) {

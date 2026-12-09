@@ -32,6 +32,8 @@ import { Sys_Printf } from "../src/platform/sys.ts";
 import { WS_ClientAddress } from "./client_address.ts";
 import {
   NET_MAXMESSAGE,
+  type NetReceived,
+  type NetSent,
   type QSocket,
   WS_CHANNEL_BYTES,
   WS_CHANNEL_RELIABLE,
@@ -120,7 +122,6 @@ interface ClientConnection {
 const liveConnections = new Set<ClientConnection>();
 
 let nextConnectionId = 1;
-let net_driverlevel = 0;
 
 // Session limits, as in net_webtransport_server.ts
 
@@ -181,9 +182,9 @@ export function WS_GetPendingConnectionCount(): number {
   return accept.pending.length;
 }
 
-export function WS_Init(): number {
+export function WS_Init(): boolean {
   Sys_Printf("WebSocket server driver initialized\n");
-  return 0;
+  return true;
 }
 
 export function WS_Shutdown(): void {
@@ -399,7 +400,7 @@ function _onHello(
 
   // The allocator counts sockets still waiting to be accepted, so it never
   // hands out more sockets than there are free client slots (NET-1).
-  const sock = accept.newSocket(net_driverlevel);
+  const sock = accept.newSocket();
   if (sock === null) {
     Sys_Printf("No free client slots for %s\n", conn.address);
     _rejectConnection(conn, "Server is full");
@@ -603,7 +604,7 @@ export function WS_CheckNewConnections(): QSocket | null {
 /**
  * Get a message: 0 = none, 1 = reliable, 2 = unreliable, -1 = dead
  */
-export function WS_QGetMessage(sock: QSocket): number {
+export function WS_QGetMessage(sock: QSocket): NetReceived {
   return accept.getMessage(sock);
 }
 
@@ -654,7 +655,7 @@ function _sendPacket(
 export function WS_QSendMessage(
   sock: QSocket,
   data: { data: Uint8Array; cursize: number },
-): number {
+): NetSent {
   const conn = accept.conn(sock);
   if (conn === null || !_checkSendable(conn)) return -1;
 
@@ -696,7 +697,7 @@ function _unreliableBlocked(sock: QSocket, conn: ClientConnection): boolean {
 export function WS_SendUnreliableMessage(
   sock: QSocket,
   data: { data: Uint8Array; cursize: number },
-): number {
+): NetSent {
   const conn = accept.conn(sock);
   if (conn === null || !_checkSendable(conn)) return -1;
 
@@ -791,10 +792,6 @@ export function WS_SetConfig(config: {
   if (config.closeFlushMs && config.closeFlushMs > 0) {
     WS_CLOSE_FLUSH_MS = config.closeFlushMs;
   }
-}
-
-export function WS_SetDriverLevel(level: number): void {
-  net_driverlevel = level;
 }
 
 /**

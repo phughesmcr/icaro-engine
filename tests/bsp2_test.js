@@ -14,7 +14,7 @@ const bspfile = await import("../src/core/bspfile.ts");
 const { writeMap, smallMap } = await import(
   "../tools/formats/synthetic_bsp.js"
 );
-const { COM_AddPack } = await import("../src/core/pak.ts");
+const { COM_AddPack } = await import("../src/core/pak/pak.ts");
 const { SV_HullPointContents, SV_FindTouchedLeafs } = await import(
   "../src/core/server/world.ts"
 );
@@ -405,4 +405,128 @@ Deno.test("BSP2 faces far out keep their texturemins and extents (Ironwail int t
     assertEqual(s.extents[0], 64, x + ": extents[0]");
     assertEqual(s.extents[1], 64, x + ": extents[1]");
   }
+});
+
+Deno.test("Mod_LoadBrushModel rejects truncated headers and out-of-range lump bounds", async () => {
+  const brushMod = await import("../src/core/model/mod_brush.ts");
+  const { model_state } = await import("../src/core/model/model_state.ts");
+
+  const truncated = new Uint8Array(64);
+  new DataView(truncated.buffer).setInt32(0, bspfile.BSPVERSION, true);
+  assertThrows(
+    () => loadBsp(truncated),
+    /^Host_Error: Mod_LoadBrushModel: .* is truncated \(64 bytes\)/,
+    "truncated BSP header",
+  );
+
+  const cases = [
+    [
+      bspfile.LUMP_VERTEXES,
+      -4,
+      12,
+      /^Host_Error: .*lump out of bounds/,
+      "negative fileofs",
+    ],
+    [
+      bspfile.LUMP_VERTEXES,
+      128,
+      -12,
+      /^Host_Error: .*lump out of bounds/,
+      "negative filelen",
+    ],
+    [
+      bspfile.LUMP_VERTEXES,
+      128,
+      1 << 20,
+      /^Host_Error: .*lump out of bounds/,
+      "vertex lump past EOF",
+    ],
+    [
+      bspfile.LUMP_TEXTURES,
+      1 << 20,
+      40,
+      /^Host_Error: Mod_LoadTextures: lump out of bounds/,
+      "texture lump past EOF",
+    ],
+    [
+      bspfile.LUMP_MARKSURFACES,
+      1 << 20,
+      4,
+      /^Host_Error: MOD_LoadBmodel: lump out of bounds/,
+      "marksurfaces lump past EOF uses Host_Error",
+    ],
+    [
+      bspfile.LUMP_LEAFS,
+      1 << 20,
+      44,
+      /^Host_Error: .*lump out of bounds/,
+      "leafs lump past EOF",
+    ],
+    [
+      bspfile.LUMP_NODES,
+      1 << 20,
+      44,
+      /^Host_Error: .*lump out of bounds/,
+      "nodes lump past EOF",
+    ],
+    [
+      bspfile.LUMP_CLIPNODES,
+      1 << 20,
+      12,
+      /^Host_Error: .*lump out of bounds/,
+      "clipnodes lump past EOF",
+    ],
+  ];
+
+  for (const variant of [false, "2psb", true]) {
+    for (const [lumpId, ofs, len, pattern, label] of cases) {
+      const bytes = writeMap(variant, smallMap());
+      const view = new DataView(bytes.buffer);
+      view.setInt32(4 + lumpId * 8, ofs, true);
+      view.setInt32(4 + lumpId * 8 + 4, len, true);
+      assertThrows(
+        () => loadBsp(bytes),
+        pattern,
+        `${String(variant)}: ${label}`,
+      );
+    }
+  }
+
+  // Direct Mod_LoadBrushModel call restores model_state.loadmodel on success and error
+  const sentinel = new types_mod.model_t();
+  sentinel.name = "sentinel";
+  const prev = model_state.loadmodel;
+  model_state.loadmodel = sentinel;
+  try {
+    const directMod = new types_mod.model_t();
+    directMod.name = "maps/__direct_brush.bsp";
+    const okBytes = writeMap(true, smallMap());
+    brushMod.Mod_LoadBrushModel(directMod, okBytes.buffer);
+    assertEqual(model_state.loadmodel, sentinel, "restored after success");
+
+    const badMod = new types_mod.model_t();
+    badMod.name = "maps/__direct_bad.bsp";
+    assertThrows(
+      () => brushMod.Mod_LoadBrushModel(badMod, truncated.buffer),
+      /is truncated/,
+      "direct truncated",
+    );
+    assertEqual(model_state.loadmodel, sentinel, "restored after error");
+  } finally {
+    model_state.loadmodel = prev;
+  }
+});
+
+Deno.test("BspFormat constants and RadiusFromBounds preserve format parity and f32 rounding", async () => {
+  const bspxMod = await import("../src/core/model/bsp_bspx.ts");
+  const brushMod = await import("../src/core/model/mod_brush.ts");
+  assertEqual(bspxMod.BSP_FORMAT_29, 0, "BSP_FORMAT_29");
+  assertEqual(bspxMod.BSP_FORMAT_2PSB, 1, "BSP_FORMAT_2PSB");
+  assertEqual(bspxMod.BSP_FORMAT_BSP2, 2, "BSP_FORMAT_BSP2");
+
+  const r1 = brushMod.RadiusFromBounds([-10, -20, -30], [5, 25, 15]);
+  const r2 = brushMod.RadiusFromBounds([-100, 0, 0], [0, 0, 0]);
+  const expected1 = Math.sqrt(10 * 10 + 25 * 25 + 30 * 30);
+  assertEqual(r1, expected1, "first bounds radius");
+  assertEqual(r2, 100, "second bounds radius unaffected by scratch reuse");
 });

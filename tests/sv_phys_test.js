@@ -15,14 +15,14 @@ import {
   SV_PushRotate,
 } from "../src/core/server/sv_phys.ts";
 import { host_timing } from "../src/core/host_state.ts";
-import { Cmd_ExecuteString, src_command } from "../src/core/cmd.ts";
+import { Cmd_ExecuteString, src_command } from "../src/core/console/cmd.ts";
 import {
   Cvar_FindVar,
   Cvar_RegisterVariable,
   Cvar_Set,
-} from "../src/core/cvar.ts";
+} from "../src/core/console/cvar.ts";
 import { OFS_RETURN, OP_CALL0, OP_DONE } from "../src/core/progs/pr_comp.ts";
-import { PR_AllocEdicts } from "../src/core/progs/pr_edict.ts";
+import { PR_AllocEdicts, pr_extfields } from "../src/core/progs/pr_edict.ts";
 import {
   SOLID_BBOX,
   SOLID_BSP,
@@ -33,17 +33,19 @@ import {
 import {
   client_t,
   FL_ONGROUND,
+  MOVETYPE_FOLLOW,
   MOVETYPE_NONE,
   MOVETYPE_WALK,
   sv,
   sv as server_sv,
+  SV_MoveType,
   svs,
   svs as server_svs,
 } from "../src/core/server/server.ts";
 import { SV_TestState } from "./support/sv_test_state.js";
 import { qcvm } from "../src/core/progs/progs_state.ts";
 import { server_context } from "../src/core/server_context.ts";
-import { sizebuf_t } from "../src/core/common.ts";
+import { sizebuf_t } from "../src/core/common/common.ts";
 import {
   SV_CheckMovevars,
   SV_UpdateToReliableMessages,
@@ -58,20 +60,10 @@ Deno.test("SV_AddGravity reads a custom gravity field", () => {
   const entity = new edict_t(1, gravityFieldOffset + 1);
   const oldFrametime = host_timing.host_frametime;
   const oldGravityValue = sv_gravity.value;
-  let fieldExists = true;
-  let requestedField = null;
-
-  const oldHooks = SV_Phys_TestHooks({
-    GetEdictFieldValue: (ent, field) => {
-      requestedField = field;
-      if (fieldExists !== true) {
-        return null;
-      }
-      return { accessor: ent._fieldAccessor, ofs: gravityFieldOffset };
-    },
-  });
+  const oldOffset = pr_extfields.gravity;
 
   try {
+    pr_extfields.gravity = gravityFieldOffset;
     sv_gravity.value = 800;
     host_timing.host_frametime = 0.01;
 
@@ -90,7 +82,8 @@ Deno.test("SV_AddGravity reads a custom gravity field", () => {
       "zero field default velocity",
     );
 
-    fieldExists = false;
+    pr_extfields.gravity = -1;
+    entity._fieldAccessor.setFloat(gravityFieldOffset, 0.5);
     entity.v.velocity[2] = 0;
     SV_AddGravity(entity);
     assertNear(
@@ -99,12 +92,8 @@ Deno.test("SV_AddGravity reads a custom gravity field", () => {
       0.00001,
       "missing field default velocity",
     );
-
-    if (requestedField !== "gravity") {
-      throw new Error(`expected gravity lookup, got ${requestedField}`);
-    }
   } finally {
-    SV_Phys_TestHooks(oldHooks);
+    pr_extfields.gravity = oldOffset;
     host_timing.host_frametime = oldFrametime;
     sv_gravity.value = oldGravityValue;
   }
@@ -150,7 +139,6 @@ const G_RECORD = 30;
 // Returns what each frame ran and the server time after it.
 function runFrames() {
   const saved = {
-    progs: qcvm.progs,
     pr_builtins: qcvm.pr_builtins,
     pr_numbuiltins: qcvm.pr_numbuiltins,
     pr_functions: qcvm.pr_functions,
@@ -206,7 +194,6 @@ function runFrames() {
       { op: OP_CALL0, a: G_RECORD, b: 0, c: 0 },
       { op: OP_DONE, a: OFS_RETURN, b: 0, c: 0 },
     ]);
-    qcvm.progs = { numfunctions: 3 };
 
     server_context.sv = sv;
     server_context.svs = server_svs;
@@ -236,7 +223,6 @@ function runFrames() {
 
     return frames;
   } finally {
-    qcvm.progs = saved.progs;
     qcvm.pr_builtins = saved.pr_builtins;
     qcvm.pr_numbuiltins = saved.pr_numbuiltins;
     qcvm.pr_functions = saved.pr_functions;
@@ -278,7 +264,6 @@ const G_POSTTHINK = 31;
 // set the player's waterlevel from think.pre and think.post
 function withServer(fn) {
   const saved = {
-    progs: qcvm.progs,
     pr_builtins: qcvm.pr_builtins,
     pr_numbuiltins: qcvm.pr_numbuiltins,
     pr_functions: qcvm.pr_functions,
@@ -346,7 +331,6 @@ function withServer(fn) {
       { op: OP_CALL0, a: G_POSTTHINK, b: 0, c: 0 },
       { op: OP_DONE, a: 0, b: 0, c: 0 },
     ]);
-    qcvm.progs = { numfunctions: 5 };
 
     rd.data = new Uint8Array(1024);
     rd.maxsize = 1024;
@@ -588,7 +572,6 @@ Deno.test("physics plays the game's landing and splash sounds, or none", () => {
     let contents = CONTENTS_EMPTY;
     const prev = SV_Phys_TestHooks({
       SV_PointContents: () => contents,
-      GetEdictFieldValue: () => null, // no custom gravity
       SV_LinkEdict: () => {},
       // a floor under the entity
       SV_Move: (start) => ({
@@ -627,4 +610,13 @@ Deno.test("physics plays the game's landing and splash sounds, or none", () => {
       SV_Phys_TestHooks(prev);
     }
   });
+});
+
+Deno.test("SV_MoveType truncates a QuakeC movetype as C's (int) does", () => {
+  assertEqual(SV_MoveType(MOVETYPE_WALK), MOVETYPE_WALK, "walk");
+  assertEqual(SV_MoveType(3.9), MOVETYPE_WALK, "3.9");
+  assertEqual(SV_MoveType(-0.5), MOVETYPE_NONE, "-0.5");
+  assertEqual(SV_MoveType(MOVETYPE_FOLLOW), MOVETYPE_FOLLOW, "follow");
+  assertEqual(SV_MoveType(13), -1, "13");
+  assertEqual(SV_MoveType(-1), -1, "-1");
 });

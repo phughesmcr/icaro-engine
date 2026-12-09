@@ -1,10 +1,14 @@
-// Origin: Ironwail Quake/pr_cmds.c
-// PF_sprintf_internal (Ironwail Quake/pr_cmds.c, from
-// DarkPlaces' VM_sprintf), plus the C printf conversions it hands to
-// q_snprintf. Not in id's Quake: this backs the sprintf (#627) extension
-// builtin.
+/**
+ * PF_sprintf_internal (Ironwail Quake/pr_cmds.c, from DarkPlaces' VM_sprintf),
+ * plus the C printf conversions it hands to q_snprintf. Not in id's Quake: this
+ * backs the sprintf (#627) extension builtin.
+ *
+ * Origin: Ironwail Quake/pr_cmds.c
+ *
+ * @module
+ */
 
-import { Con_Warning } from "../common.ts";
+import { Con_Warning } from "../common/common.ts";
 import { PR_GetString } from "./progs.ts";
 import { OFS_PARM0 } from "./pr_comp.ts";
 import { qcvm } from "./progs_state.ts";
@@ -275,23 +279,23 @@ export function PF_sprintf_internal(
 
   const GETARG_FLOAT = (a: number): number =>
     (a >= firstarg && a < qcvm.pr_argc) ?
-      qcvm.pr_globals_float![OFS_PARM0 + 3 * a] :
+      qcvm.pr_globals_float[OFS_PARM0 + 3 * a] :
       0;
   const GETARG_INT = (a: number): number =>
     (a >= firstarg && a < qcvm.pr_argc) ?
-      qcvm.pr_globals_int![OFS_PARM0 + 3 * a] :
+      qcvm.pr_globals_int[OFS_PARM0 + 3 * a] :
       0;
   const GETARG_STRING = (a: number): string =>
     (a >= firstarg && a < qcvm.pr_argc) ?
-      PR_GetString(qcvm.pr_globals_int![OFS_PARM0 + 3 * a]) :
+      PR_GetString(qcvm.pr_globals_int[OFS_PARM0 + 3 * a]) :
       "";
   const GETARG_VECTOR = (a: number, j: number): number =>
     (a >= firstarg && a < qcvm.pr_argc) ?
-      qcvm.pr_globals_float![OFS_PARM0 + 3 * a + j] :
+      qcvm.pr_globals_float[OFS_PARM0 + 3 * a + j] :
       0;
   const GETARG_INTVECTOR = (a: number, j: number): number =>
     (a >= firstarg && a < qcvm.pr_argc) ?
-      qcvm.pr_globals_int![OFS_PARM0 + 3 * a + j] :
+      qcvm.pr_globals_int[OFS_PARM0 + 3 * a + j] :
       0;
 
   // strtol at i: [ value, index after the digits ]

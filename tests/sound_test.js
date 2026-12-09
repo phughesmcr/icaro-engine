@@ -2,172 +2,34 @@
 // snd_mem.ts): the cache rate (pitch), channel limits and ambient silencing.
 
 import { assertEqual } from "./support/assert.js";
-const cmd = await import("../src/core/cmd.ts");
-const cvar = await import("../src/core/cvar.ts");
+import { addFakePack, makeWav, withSound } from "./support/fake_audio.js";
+const cmd = await import("../src/core/console/cmd.ts");
+const cvar = await import("../src/core/console/cvar.ts");
 import { sound_state } from "../src/core/client/sound_state.ts";
 const sound = await import("../src/core/client/sound.ts");
 const { AMBIENT_WATER, NUM_AMBIENTS } = await import("../src/core/bspfile.ts");
 const snd_dma = await import("../src/core/client/snd_dma.ts");
 const snd_mem = await import("../src/core/client/snd_mem.ts");
-const pak = await import("../src/core/pak.ts");
 const { cl } = await import("../src/core/client/client.ts");
 
 cmd.Cbuf_Init();
 cmd.Cmd_Init();
 
-// FAKE WEB AUDIO
-
-const created = { buffers: [], sources: [] };
-
-class FakeAudioContext {
-  constructor() {
-    this.state = "running";
-    this.sampleRate = 48000;
-    this.destination = {};
-    this.currentTime = 0;
-  }
-
-  createGain() {
-    return { gain: { value: 1 }, connect() {} };
-  }
-  createChannelMerger() {
-    return { connect() {} };
-  }
-  createBuffer(channels, length, rate) {
-    const data = new Float32Array(length);
-    const buffer = {
-      numberOfChannels: channels,
-      length,
-      sampleRate: rate,
-      getChannelData: () => data,
-    };
-    created.buffers.push(buffer);
-    return buffer;
-  }
-
-  createBufferSource() {
-    const source = {
-      buffer: null,
-      loop: false,
-      loopStart: 0,
-      loopEnd: 0,
-      stopped: false,
-      connect() {},
-      start() {},
-      stop() {
-        this.stopped = true;
-      },
-    };
-    created.sources.push(source);
-    return source;
-  }
-
-  suspend() {
-    this.state = "suspended";
-    return Promise.resolve();
-  }
-  resume() {
-    this.state = "running";
-    return Promise.resolve();
-  }
-  close() {
-    return Promise.resolve();
-  }
-}
-
-// 8-bit mono PCM WAV; loopstart >= 0 adds the cue chunk GetWavinfo reads
-function makeWav(rate, samples, loopstart) {
-  const cue = loopstart >= 0 ? 8 + 28 : 0;
-  const bytes = new Uint8Array(12 + 8 + 16 + cue + 8 + samples + (samples & 1));
-  const view = new DataView(bytes.buffer);
-  const tag = (ofs, s) => {
-    for (let i = 0; i < 4; i++) bytes[ofs + i] = s.charCodeAt(i);
-  };
-
-  tag(0, "RIFF");
-  view.setUint32(4, bytes.length - 8, true);
-  tag(8, "WAVE");
-  let p = 12;
-  tag(p, "fmt ");
-  view.setUint32(p + 4, 16, true);
-  view.setUint16(p + 8, 1, true); // PCM
-  view.setUint16(p + 10, 1, true); // mono
-  view.setUint32(p + 12, rate, true);
-  view.setUint32(p + 16, rate, true);
-  view.setUint16(p + 20, 1, true);
-  view.setUint16(p + 22, 8, true);
-  p += 24;
-  if (cue) {
-    tag(p, "cue ");
-    view.setUint32(p + 4, 28, true);
-    view.setUint32(p + 8, 1, true);
-    view.setUint32(p + 32, loopstart, true); // sampleOffset, read at chunk + 32
-    p += cue;
-  }
-
-  tag(p, "data");
-  view.setUint32(p + 4, samples, true);
-  for (let i = 0; i < samples; i++) {
-    bytes[p + 8 + i] = i & 0xff;
-  }
-
-  return bytes;
-}
-
-// A pak in memory holding the given files
-function addFakePack(files) {
-  let size = 0;
-  for (const f of files) size += f.data.length;
-  const data = new Uint8Array(size);
-  const entries = [];
-  let pos = 0;
-  for (const f of files) {
-    data.set(f.data, pos);
-    entries.push({ name: f.name, filepos: pos, filelen: f.data.length });
-    pos += f.data.length;
-  }
-
-  pak.COM_AddPack({ filename: "test.pak", files: entries, data: data.buffer });
-}
-
 addFakePack([
-  { name: "sound/test/tone11.wav", data: makeWav(11025, 1000, -1) },
-  { name: "sound/test/tone22.wav", data: makeWav(22050, 1000, -1) },
-  { name: "sound/ambience/water1.wav", data: makeWav(11025, 400, 0) },
-  { name: "sound/ambience/wind2.wav", data: makeWav(11025, 400, 0) },
+  { name: "sound/test/tone11.wav", data: makeWav(1000) },
+  { name: "sound/test/tone22.wav", data: makeWav(1000, { rate: 22050 }) },
+  { name: "sound/ambience/water1.wav", data: makeWav(400, { loopstart: 0 }) },
+  { name: "sound/ambience/wind2.wav", data: makeWav(400, { loopstart: 0 }) },
 ]);
-
-function withSound(fn) {
-  const hadWindow = "window" in globalThis;
-  const oldWindow = globalThis.window;
-  globalThis.window = { AudioContext: FakeAudioContext };
-
-  try {
-    snd_dma.S_Init();
-    fn();
-  } finally {
-    snd_dma.S_StopAllSounds(true);
-    snd_dma.S_Shutdown();
-    if (hadWindow) globalThis.window = oldWindow;
-    else delete globalThis.window;
-  }
-}
 
 // PITCH AND LIMITS
 
 Deno.test("sounds are cached at 11025 Hz whatever the device rate, so pitch is exact", () => {
-  withSound(() => {
-    assertEqual(
-      sound_state.shm.speed,
-      11025,
-      "shm->speed is WinQuake's 11025, not the 48000 device rate",
-    );
-
+  withSound((ctx) => {
     // 11 kHz source: kept sample for sample
     const sfx11 = snd_dma.S_PrecacheSound("test/tone11.wav");
     const sc11 = snd_mem.S_LoadSound(sfx11);
     assertEqual(sc11.length, 1000, "11 kHz length");
-    assertEqual(sc11.speed, 11025, "11 kHz rate");
     for (let i = 0; i < 1000; i++) {
       if (sc11.data[i] !== (i & 0xff)) {
         throw new Error(`11 kHz sample ${i} changed: ${sc11.data[i]}`);
@@ -183,11 +45,10 @@ Deno.test("sounds are cached at 11025 Hz whatever the device rate, so pitch is e
 
     // the AudioBuffer is built at the cache rate; Web Audio resamples it,
     // so 1000 samples last 1000 / 11025 s on a 48 kHz device
-    created.buffers.length = 0;
     snd_dma.S_StartSound(cl.viewentity, 1, sfx11, new Float32Array(3), 1, 1);
-    assertEqual(created.buffers.length, 1, "buffer created");
-    assertEqual(created.buffers[0].sampleRate, 11025, "buffer rate");
-    assertEqual(created.buffers[0].length, 1000, "buffer length");
+    assertEqual(ctx.buffers.length, 1, "buffer created");
+    assertEqual(ctx.buffers[0].sampleRate, 11025, "buffer rate");
+    assertEqual(ctx.buffers[0].length, 1000, "buffer length");
   });
 });
 
@@ -253,15 +114,14 @@ Deno.test("ambient_level 0 stops the ambient loops, and they come back at their 
   });
 
   try {
-    withSound(() => {
+    withSound((ctx) => {
       // S_Init precached ambience/water1.wav and wind2.wav
       const water = sound.channels[AMBIENT_WATER];
 
       snd_dma.S_Update(v, v, v, v);
-      const first = water._audioSource;
-      if (first === null || first === undefined) {
-        throw new Error("water ambient did not start");
-      }
+      assertEqual(ctx.playing.length, 1, "water ambient started");
+      const first = ctx.playing[0];
+      assertEqual(first.loop, true, "loops");
       assertEqual(
         first.loopEnd,
         400 / 11025,
@@ -273,19 +133,15 @@ Deno.test("ambient_level 0 stops the ambient loops, and they come back at their 
       cvar.Cvar_Set("ambient_level", "0");
       snd_dma.S_Update(v, v, v, v);
       assertEqual(first.stopped, true, "looping source stopped");
-      assertEqual(water._audioSource, null, "channel has no source");
       assertEqual(water.sfx, null, "sfx cleared as in C");
       assertEqual(water.master_vol, level, "master_vol kept as in C");
 
       cvar.Cvar_Set("ambient_level", "0.3");
       snd_dma.S_Update(v, v, v, v);
-      const again = water._audioSource;
-      if (again === null || again === undefined || again === first) {
-        throw new Error("water ambient did not restart");
-      }
+      assertEqual(ctx.playing.length, 1, "water ambient restarted");
       assertEqual(
-        water._leftGain.gain.value,
-        snd_dma.SND_ChannelGain(level),
+        ctx.playing[0].ears.left,
+        level / 255,
         "restarts at its old level",
       );
     });

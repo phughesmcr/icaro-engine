@@ -167,7 +167,7 @@ globalThis.WebTransport = function (url) {
   return transportFactory(url);
 };
 
-clientTransport.WT_Init();
+clientTransport.WT_Init(1);
 
 delete globalThis.window;
 

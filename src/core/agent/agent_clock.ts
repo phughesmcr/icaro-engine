@@ -12,11 +12,11 @@ import {
   STAT_TOTALSECRETS,
   YAW,
 } from "../engine_defs.ts";
-import { Cmd_ExecuteString, src_command } from "../cmd.ts";
-import { Cvar_FindVar, type cvar_t } from "../cvar.ts";
+import { Cmd_ExecuteString, src_command } from "../console/cmd.ts";
+import { Cvar_FindVar, type cvar_t } from "../console/cvar.ts";
 import { IN_SetAgentDriven } from "../../platform/input_port.ts";
 import { Host_Frame } from "../host.ts";
-import { Con_SetAgentHook } from "../console.ts";
+import { Con_SetAgentHook } from "../console/console.ts";
 import { SCR_SetAgentHook } from "../client/gl_screen.ts";
 import { scr_state } from "../client/scr_state.ts";
 import { sv } from "../server/server.ts";
@@ -27,6 +27,7 @@ import {
   Agent_ConsoleHook,
   Agent_MapName,
   Agent_PushEvent,
+  agent_state,
   type AgentAction,
   type AgentMode,
   set_con_partial,
@@ -36,9 +37,6 @@ import { Agent_EnemyReset, Agent_NavBuild } from "./agent_nav_graph.ts";
 export const AGENT_TIC = 1 / 72; // one step tic: one 72 Hz game tick
 
 // STATE
-
-export let agent_mode: AgentMode = "off";
-export let agent_tics = 0; // tics stepped in lockstep since attach
 
 // Previous values, for the stat-change events
 const prev_stats = new Int32Array(32);
@@ -61,7 +59,7 @@ const saved_cvars = new Map<string, string>();
 // EVENTS
 
 // Events from stat changes since the last check
-export function Agent_StatEvents() {
+export function Agent_StatEvents(): void {
   const map = Agent_MapName();
   if (map === "" || cls.signon !== SIGNONS) {
     prev_valid = false;
@@ -125,7 +123,7 @@ export function Agent_Attach(mode: string = "realtime"): AgentMode {
   Con_SetAgentHook(Agent_ConsoleHook);
   SCR_SetAgentHook(Agent_CenterHook);
 
-  if (mode === "lockstep" && agent_mode !== "lockstep") {
+  if (mode === "lockstep" && agent_state.mode !== "lockstep") {
     // Set the fields directly: Cvar_Set would save the archived
     // host_maxfps to localStorage, losing the player's value if the page
     // closes before detach
@@ -135,13 +133,13 @@ export function Agent_Attach(mode: string = "realtime"): AgentMode {
       saved_cvars.set(name, v.string);
       Agent_PinCvar(v, value);
     }
-  } else if (mode === "realtime" && agent_mode === "lockstep") {
+  } else if (mode === "realtime" && agent_state.mode === "lockstep") {
     Agent_RestoreCvars();
   }
 
-  agent_mode = mode;
+  agent_state.mode = mode;
   IN_SetAgentDriven(true);
-  return agent_mode;
+  return agent_state.mode;
 }
 function Agent_PinCvar(v: cvar_t, value: string) {
   v.string = value;
@@ -155,31 +153,31 @@ function Agent_RestoreCvars() {
 
   saved_cvars.clear();
 }
-export function Agent_Detach() {
+export function Agent_Detach(): void {
   Agent_ReleaseButtons();
-  if (agent_mode === "lockstep") Agent_RestoreCvars();
+  if (agent_state.mode === "lockstep") Agent_RestoreCvars();
   Con_SetAgentHook(null);
   SCR_SetAgentHook(null);
-  agent_mode = "off";
+  agent_state.mode = "off";
   IN_SetAgentDriven(false);
   set_con_partial("");
 }
-export function Agent_Mode() {
-  return agent_mode;
+export function Agent_Mode(): AgentMode {
+  return agent_state.mode;
 }
 
 // Tics stepped in lockstep since the first attach (map loads included). A
 // virtual clock built on it (server/agent_mcp.ts) advances exactly with the
 // game.
-export function Agent_Tics() {
-  return agent_tics;
+export function Agent_Tics(): number {
+  return agent_state.tics;
 }
 
 // src/app/main.ts skips its own Host_Frame while this is true
-export function Agent_Lockstep() {
-  return agent_mode === "lockstep";
+export function Agent_Lockstep(): boolean {
+  return agent_state.mode === "lockstep";
 }
-export function Agent_Ready() {
+export function Agent_Ready(): boolean {
   return cls.state === ca_connected && cls.signon === SIGNONS &&
     cl.worldmodel !== null;
 }
@@ -187,9 +185,9 @@ export function Agent_Ready() {
 // One lockstep tic. The extra microsecond keeps the frame above
 // _Host_FilterTime's host_maxfps gate; host_framerate makes the game time
 // exactly one tic regardless.
-export function Agent_Tic() {
+export function Agent_Tic(): void {
   Host_Frame(AGENT_TIC + 1e-6);
-  agent_tics++;
+  agent_state.tics++;
   Agent_StatEvents();
 }
 
@@ -242,12 +240,12 @@ export async function Agent_WaitFor(
     done() === false && performance.now() - start < timeout_ms &&
     tics < AGENT_WAIT_TICS
   ) {
-    if (agent_mode === "lockstep") {
+    if (agent_state.mode === "lockstep") {
       Agent_Tic();
       tics++;
     }
     await Agent_Yield();
-    if (agent_mode !== "lockstep") {
+    if (agent_state.mode !== "lockstep") {
       await new Promise((r) => setTimeout(r, 1000 / 72));
     }
   }
@@ -261,14 +259,14 @@ export function Agent_Settle(timeout_ms = 15000): Promise<boolean> {
 }
 
 // True while a connection or map load is in progress
-export function Agent_Loading() {
+export function Agent_Loading(): boolean {
   if (cls.state === ca_connected && cls.signon !== SIGNONS) return true;
   return cls.state !== ca_connected && sv.active === true;
 }
 
 // ACTIONS
 
-export function Agent_SetButtons(names: Set<string>) {
+export function Agent_SetButtons(names: Set<string>): void {
   for (const name of held_buttons) {
     if (names.has(name)) continue;
     Cmd_ExecuteString(
@@ -287,7 +285,7 @@ export function Agent_SetButtons(names: Set<string>) {
     held_buttons.add(name);
   }
 }
-export function Agent_ReleaseButtons() {
+export function Agent_ReleaseButtons(): void {
   Agent_SetButtons(new Set());
 }
 
@@ -312,7 +310,7 @@ export function Agent_ParseButtons(buttons: unknown): Set<string> {
 
   return names;
 }
-export function Agent_ApplyLook(action: AgentAction) {
+export function Agent_ApplyLook(action: AgentAction): void {
   if (typeof action.yaw === "number" && Number.isFinite(action.yaw)) {
     cl.viewangles[YAW] = Agent_AngleMod(cl.viewangles[YAW] + action.yaw);
   }
@@ -325,7 +323,7 @@ export function Agent_ApplyLook(action: AgentAction) {
     cl.viewangles[YAW] = Agent_AngleMod(action.face);
   }
 }
-export function Agent_AngleMod(a: number) {
+export function Agent_AngleMod(a: number): number {
   a %= 360;
   return a < 0 ? a + 360 : a;
 }
@@ -337,7 +335,7 @@ export async function Agent_Rendering<T>(
   step: () => Promise<T>,
 ): Promise<T> {
   if (render !== false) return step();
-  if (agent_mode !== "lockstep") {
+  if (agent_state.mode !== "lockstep") {
     throw new Error('render: false needs lockstep mode: attach("lockstep")');
   }
   scr_state.scr_skipdraw = true;

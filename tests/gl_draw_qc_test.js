@@ -2,14 +2,15 @@
 // pr_cmds.c), against canvases that record what is drawn on them.
 
 import { assertJson } from "./support/assert.js";
-import { com_args_state } from "../src/core/com_args_state.ts";
+import { com_args_state } from "../src/core/common/com_args_state.ts";
 import { TD_MountBase } from "./support/test_data.js";
 
 await import("../src/render/gl_rsurf.ts");
 
 const draw = await import("../src/core/client/gl_draw.ts");
 const { TINT_SLOTS } = await import("../src/core/client/draw_tint.ts");
-const pak = await import("../src/core/pak.ts");
+const pak = await import("../src/core/pak/pak.ts");
+const { COM_LAZY_PAK_SIZE } = await import("../src/core/pak/pak_readers.ts");
 const wad = await import("../src/core/client/wad.ts");
 const { VID_SetPalette, d_8to24table } = await import(
   "../src/platform/browser/vid.ts"
@@ -586,7 +587,7 @@ Deno.test("Draw_CachePicQC: no pic until a lazy pak's image is fetched", async (
       "loaded",
     );
   } finally {
-    pak.COM_SetLazyPakSize(pak.COM_LAZY_PAK_SIZE);
+    pak.COM_SetLazyPakSize(COM_LAZY_PAK_SIZE);
     globalThis.fetch = realFetch;
     com_args_state.com_modified = modified;
   }

@@ -7,6 +7,7 @@
 
 import { Sys_Printf } from "./sys.ts";
 import type { StorageStore } from "./storage_port.ts";
+import { Port_Register } from "./port_register.ts";
 
 export interface StoragePort {
   comAddVirtualFile: (name: string, data: Uint8Array) => void;
@@ -46,13 +47,7 @@ export const storage_port: StoragePort = {
 };
 
 export function STORAGE_RegisterPort(hooks: Partial<StoragePort>): void {
-  const target = storage_port as unknown as Record<string, unknown>;
-  for (const key of Object.keys(hooks)) {
-    const val = (hooks as Record<string, unknown>)[key];
-    if (Object.hasOwn(storage_port, key) && val !== undefined) {
-      target[key] = val;
-    }
-  }
+  Port_Register(storage_port, hooks);
 }
 
 const _userdataDriver: UserdataDriver = {

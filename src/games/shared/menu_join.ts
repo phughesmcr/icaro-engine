@@ -2,8 +2,8 @@
 // the Join Game menu (menu.c's LAN config): the lobby's room list, a room code, and
 // where a failed connection goes back to
 
-import { Cbuf_AddText } from "../../core/cmd.ts";
-import { Con_Printf } from "../../core/console.ts";
+import { Cbuf_AddText } from "../../core/console/cmd.ts";
+import { Con_Printf } from "../../core/console/console.ts";
 import { host_timing } from "../../core/host_state.ts";
 import {
   K_BACKSPACE,
@@ -13,7 +13,7 @@ import {
   K_UPARROW,
   key_game,
   key_menu,
-} from "../../core/keys.ts";
+} from "../../core/keys/keys.ts";
 import { NET_RegisterPort } from "../../platform/net_framing.ts";
 import { Sys_PageURL } from "../../platform/sys.ts";
 import {
@@ -112,7 +112,7 @@ async function M_FetchRooms() {
   if (generation !== slist_generation) return;
 
   if (error !== null) {
-    slist_error = (error instanceof Error && error.message) ?
+    slist_error = (error instanceof Error && error.message.length !== 0) ?
       error.message :
       "Failed to fetch rooms";
     Con_Printf("Room fetch error: %s\n", slist_error);
@@ -171,7 +171,7 @@ function M_ValidRooms(reply: unknown): MenuRoom[] {
  * If m_return_onerror is set, returns to the saved menu state with error message.
  * Otherwise falls back to the Multiplayer menu (e.g., for URL-based joins).
  */
-export function M_ConnectionError(reason: string) {
+export function M_ConnectionError(reason: string): void {
   menu_state.m_return_reason = reason || "Connection failed";
 
   if (menu_state.m_return_onerror) {
@@ -190,7 +190,7 @@ export function M_ConnectionError(reason: string) {
  * m_return_onerror in _Datagram_Connect (net_dgrm.c) once the server
  * accepts; the port calls this from the WebTransport driver's equivalent.
  */
-export function M_ClearReturnOnError() {
+export function M_ClearReturnOnError(): void {
   menu_state.m_return_onerror = false;
 }
 
@@ -203,13 +203,13 @@ NET_RegisterPort({
 /**
  * Check if we should return to menu on connection error.
  */
-export function M_ShouldReturnOnError() {
+export function M_ShouldReturnOnError(): boolean {
   return menu_state.m_return_onerror;
 }
 
 // LAN CONFIG MENU (Join Game via WebTransport or WebSocket)
 
-export function M_Menu_LanConfig_f() {
+export function M_Menu_LanConfig_f(): void {
   setKeyDest(key_menu);
   menu_state.m_state = m_lanconfig;
   menu_state.m_entersound = true;
@@ -226,14 +226,14 @@ export function M_Menu_LanConfig_f() {
 function M_LanConfig_Draw() {
   M_DrawTransPic(16, 4, qc_services.Draw_CachePic(menu_game.pics.plaque));
   const p = qc_services.Draw_CachePic(menu_game.pics.multiplayer);
-  const basex = (320 - (p ? p.width : 0)) / 2;
+  const basex = (320 - (p !== null ? p.width : 0)) / 2;
   M_DrawPic(basex, 4, p);
 
   M_Print(basex, 32, "Join Game");
 
   if (slist_fetching) {
     M_Print(basex, 52, "Searching for games...");
-  } else if (slist_error) {
+  } else if (slist_error.length !== 0) {
     M_Print(basex, 52, "Error: " + slist_error.substring(0, 30));
     M_Print(basex, 68, "Press SPACE to retry");
   } else if (slist_rooms.length === 0) {
@@ -282,7 +282,7 @@ function M_LanConfig_Draw() {
   }
 
   // Error message from connection attempt
-  if (menu_state.m_return_reason) {
+  if (menu_state.m_return_reason.length !== 0) {
     M_PrintWhite(basex, 170, menu_state.m_return_reason);
   }
 }

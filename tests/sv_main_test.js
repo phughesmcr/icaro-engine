@@ -7,8 +7,8 @@ import {
   sizebuf_t,
   SZ_Alloc,
   SZ_Clear,
-} from "../src/core/common.ts";
-import * as common from "../src/core/common.ts";
+} from "../src/core/common/common.ts";
+import * as common from "../src/core/common/common.ts";
 import {
   edict_t,
   MAX_ENT_LEAFS,
@@ -26,10 +26,7 @@ import {
 import { client_t, sv, svs } from "../src/core/server/server.ts";
 import { r_bound } from "../src/core/r_bind.ts";
 import { net_state } from "../src/core/net/net_state.ts";
-import {
-  GetEdictFieldValue,
-  PR_AllocEdicts,
-} from "../src/core/progs/pr_edict.ts";
+import { PR_AllocEdicts, pr_extfields } from "../src/core/progs/pr_edict.ts";
 import { sv_edgefriction, sv_maxvelocity } from "../src/core/server/sv_phys.ts";
 import { sv_altnoclip } from "../src/core/server/sv_user.ts";
 import {
@@ -130,10 +127,8 @@ function writeAndReadItems(ent) {
 }
 
 Deno.test("SV_WriteClientdataToMessage packs an optional items2 field", () => {
-  const oldProgs = qcvm.progs;
-  const oldFieldDefs = qcvm.pr_fielddefs;
+  const oldOffset = pr_extfields.items2;
   const oldGlobalStruct = qcvm.pr_global_struct;
-  const oldStringsData = qcvm.pr_strings_data;
   const oldPlayer = host_state.sv_player;
   const items2Offset = 105;
   const ent = new edict_t(1, items2Offset + 1);
@@ -142,35 +137,24 @@ Deno.test("SV_WriteClientdataToMessage packs an optional items2 field", () => {
   ent.v.view_ofs[2] = DEFAULT_VIEWHEIGHT;
 
   try {
-    qcvm.progs = { numfielddefs: 1 };
-    qcvm.pr_fielddefs = [{ ofs: items2Offset, s_name: 1 }];
-    PR_SetStringsData(new TextEncoder().encode("\0items2\0"));
+    pr_extfields.items2 = items2Offset;
     qcvm.pr_global_struct = { serverflags: 5 };
 
-    GetEdictFieldValue(ent, "__items2_initial_evict_a");
-    GetEdictFieldValue(ent, "__items2_initial_evict_b");
     ent._fieldAccessor.setFloat(items2Offset, 3);
     assertEqual(writeAndReadItems(ent), 0x01923456, "items2 packed items");
 
     ent._fieldAccessor.setFloat(items2Offset, 0);
     assertEqual(writeAndReadItems(ent), 0x00123456, "zero items2 packed items");
 
-    GetEdictFieldValue(ent, "__items2_present_evict_a");
-    GetEdictFieldValue(ent, "__items2_present_evict_b");
-    qcvm.progs = { numfielddefs: 0 };
-    qcvm.pr_fielddefs = [];
+    pr_extfields.items2 = -1;
     assertEqual(
       writeAndReadItems(ent),
       0x50123456,
       "serverflags fallback items",
     );
   } finally {
-    GetEdictFieldValue(ent, "__items2_absent_evict_a");
-    GetEdictFieldValue(ent, "__items2_absent_evict_b");
-    qcvm.progs = oldProgs;
-    qcvm.pr_fielddefs = oldFieldDefs;
+    pr_extfields.items2 = oldOffset;
     qcvm.pr_global_struct = oldGlobalStruct;
-    PR_SetStringsData(oldStringsData);
     host_state.sv_player = oldPlayer;
   }
 });
@@ -190,12 +174,11 @@ Deno.test("SV_DropClient logs the removal with Sys_Printf, as WinQuake's host.c 
     client.name = "100%s";
     svs.clients = [client];
     svs.maxclients = 1;
-    host_state.host_client = client;
     net_state.net_activeconnections = 1;
     Con_SetPrintFunctions((fmt) => printed.push(String(fmt)), () => {});
     console.log = (line) => logged.push(line);
 
-    SV_DropClient(true);
+    SV_DropClient(client, true);
   } finally {
     console.log = oldLog;
     Con_SetPrintFunctions(null, null);
@@ -768,7 +751,7 @@ Deno.test("SV_RunClients drops a client whose connection fails through server_co
     svs: { maxclients: 1, clients: [client] },
   });
   const oldDrop = server_context.SV_DropClient;
-  server_context.SV_DropClient = (crash) => dropped.push(crash);
+  server_context.SV_DropClient = (_client, crash) => dropped.push(crash);
   try {
     SV_RunClients();
   } finally {

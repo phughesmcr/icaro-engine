@@ -12,7 +12,7 @@ import {
   MSG_ReadAngle16,
   MSG_WriteAngle16,
   SZ_Clear,
-} from "../src/core/common.ts";
+} from "../src/core/common/common.ts";
 import { AngleVectors, DotProduct } from "../src/core/mathlib.ts";
 import { edict_t } from "../src/core/progs/progs.ts";
 import { SV_RecursiveHullCheck, trace_t } from "../src/core/server/world.ts";
@@ -40,7 +40,7 @@ import {
 } from "../src/core/client/cl_pred.ts";
 import { CL_QuantizeAngle } from "../src/core/client/cl_input.ts";
 import { host_state, host_timing } from "../src/core/host_state.ts";
-import { msg_state } from "../src/core/msg_state.ts";
+import { msg_state } from "../src/core/common/msg_state.ts";
 
 // Synthetic map, in world units:
 //   - floor top at z = 0 for x < 64, lower floor at z = -200 beyond (a ledge)
@@ -200,7 +200,6 @@ SV_TestState({
     SV_Move: testSV_Move,
     SV_PointContents: testSV_PointContents,
     SV_LinkEdict: () => {},
-    GetEdictFieldValue: () => null,
     EDICT_TO_PROG: () => 0,
   },
   user: { V_CalcRoll: testV_CalcRoll },
@@ -256,8 +255,9 @@ function serverFrame(ent, viewangles, move, buttons, dt) {
   hostClient.cmd.forwardmove = move[0];
   hostClient.cmd.sidemove = move[1];
   hostClient.cmd.upmove = move[2];
+  hostClient.edict = ent;
 
-  SV_ClientThink();
+  SV_ClientThink(hostClient);
 
   // QC WaterMove drag (CheckWaterJump is left out: the pool has no edge)
   if (ent.v.waterlevel !== 0) {

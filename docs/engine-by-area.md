@@ -1,0 +1,819 @@
+# Quake engine by area
+
+Where each engine area lives under `src/`, the original Quake files it comes
+from, and the port status of every row in the source map. This is the same
+December 2026 map as `engine-map.md`, grouped by area. Each area below is one
+canvas filter. All is this file.
+
+Not ported counts QuakeWorld, the software renderer, and not-ported rows from
+Ironwail, QuakeSpasm, QuakeSpasm-Spiked, and FTE. Partial is those later ports.
+Confirmation items sit inside each area and are not in the counts. A row that
+spans areas is listed and counted once, with the other area named on the row.
+
+Source: id-Software/Quake WinQuake and QW, sezero/quakespasm,
+andrei-drexler/ironwail, compared with src/ Origin headers. December 2026.
+
+## Counts
+
+Census rows plus Ironwail, QuakeSpasm, QuakeSpasm-Spiked, and FTE gaps. 149
+rows, 9 areas.
+
+| Area | Rows | Ported, split, or merged | Replaced | Partial | Not ported |
+| --- | --- | --- | --- | --- | --- |
+| Console | 4 | 3 | 0 | 1 | 0 |
+| Client | 22 | 15 | 0 | 2 | 5 |
+| Server | 23 | 11 | 0 | 3 | 9 |
+| QuakeC | 24 | 7 | 0 | 2 | 15 |
+| Net | 12 | 4 | 1 | 0 | 7 |
+| Renderer | 29 | 12 | 1 | 5 | 11 |
+| Sound | 8 | 2 | 2 | 0 | 4 |
+| Platform | 17 | 4 | 4 | 3 | 6 |
+| Model | 10 | 3 | 0 | 4 | 3 |
+| All | 149 | 61 | 8 | 20 | 60 |
+
+## Console
+
+Command buffer, cvars, and the console (console.c, cmd.c, cvar.c). The draw path
+sits under src/core/client/.
+
+### Where it lives
+
+Directories from the source map that hold this area. Source: id-Software/Quake
+WinQuake and QW, sezero/quakespasm, andrei-drexler/ironwail, compared with src/
+Origin headers. December 2026.
+
+| Folder | Quake pieces |
+| --- | --- |
+| `src/core/console/console.ts`, `console_host.ts`, `console_system.ts`, `con_buffer.ts`, `con_tab.ts`, `con_draw.ts`, `con_state.ts`, `sprintf.ts` | Con_Printf, Con_Draw, notify, tab completion, scrollback buffer, `ConsoleSystem` container, and `sprintf`. |
+| `src/core/console/cmd.ts`, `cmd_system.ts`, `cbuf.ts`, `cmd_args.ts`, `cmd_state.ts` | Cbuf_AddText, Cbuf_Execute, tokenized args, and Cmd_AddCommand. |
+| `src/core/console/cvar.ts`, `cvar_registry.ts`, `cvar_cmds.ts`, `cvar_state.ts` | Cvar_RegisterVariable, Cvar_Set, Cvar_Command, and cvar console commands. |
+| `src/core/client/` | Console draw primitives (`Draw_Character`, `Draw_ConsoleBackground`). Console drawing orchestration lives in `src/core/console/con_draw.ts`. |
+
+### Files and status
+
+Each row is an original Quake file and the module that holds it. Ported, Split,
+and Merged are in src/. Replaced still does the job on the JS heap, in the
+browser, or in Three.js. QuakeWorld and Software are the census rows left
+unported. Source: id-Software/Quake WinQuake and QW, sezero/quakespasm,
+andrei-drexler/ironwail, compared with src/ Origin headers. December 2026.
+
+| Status | C file | Symbol | In src/ | Upstream | Note |
+| --- | --- | --- | --- | --- | --- |
+| Split | console.c | Con_Printf, Con_Draw, notify, tab completion, buffer, and sprintf. Draw primitives sit under src/core/client/. | `src/core/console/console.ts`, `console_host.ts`, `console_system.ts`, `con_buffer.ts`, `con_tab.ts`, `con_draw.ts`, `con_state.ts`, `sprintf.ts` | WinQuake; QuakeSpasm; Ironwail | Also: The source map lists this file with the client. cmd.c and cvar.c are the rest of this area. |
+| Split | cmd.c | Cbuf_AddText, Cbuf_Execute, tokenized args, and Cmd_AddCommand. | `src/core/console/cmd.ts`, `cmd_system.ts`, `cbuf.ts`, `cmd_args.ts`, `cmd_state.ts` | WinQuake; QuakeSpasm; Ironwail | Also: The source map lists cmd.c and cvar.c with host, net, and sound. |
+| Split | cvar.c | Cvar_RegisterVariable, Cvar_Set, Cvar_Command, and cvar console commands. | `src/core/console/cvar.ts`, `cvar_registry.ts`, `cvar_cmds.ts`, `cvar_state.ts` | WinQuake; QuakeSpasm; Ironwail; Quakespasm-Spiked |  |
+
+### Source-port gaps
+
+Ironwail, QuakeSpasm, QuakeSpasm-Spiked, and FTE rows for this area. QuakeWorld
+and the software renderer stay in the file table above, under those statuses. A
+row that spans areas is listed once, with the other area named on the row.
+
+Ironwail and sezero QuakeSpasm. Source: Ironwail /tmp/ironwail/Quake and
+QuakeSpasm /tmp/quakespasm/Quake, compared with src/ Origin headers and symbol
+searches, December 2026.
+
+| Tree | Status | C file | What that tree does | What src/ does |
+| --- | --- | --- | --- | --- |
+| Ironwail | Partial | scr_conwidth | scr_conwidth sets the console width. | scr_conscale exists in gl_screen.ts. scr_conwidth does not. Also: scr_conscale lives with the client screen. The missing cvar is console width, so the row stays here. |
+
+### Already in src/
+
+Ironwail and QuakeSpasm: scr_conscale, Tab completion. These are in src/, so
+they are confirmation items, not gap rows.
+
+Source: Ironwail /tmp/ironwail/Quake and QuakeSpasm /tmp/quakespasm/Quake,
+compared with src/ Origin headers and symbol searches, December 2026.
+
+QuakeSpasm-Spiked: set, seta, and Cvar_Create (cvar.ts cites Quakespasm-Spiked
+cvar.c). These are in src/, so they are confirmation items, not gap rows.
+
+Source: Shpoike/Quakespasm qsrebase and fte-team/fteqw, compared with src/,
+December 2026, on top of the earlier WinQuake (127 .c), QuakeWorld (109 .c),
+Ironwail, and sezero QuakeSpasm passes.
+
+## Client
+
+Client state, parse, input, view, screen, HUD, menu, and demo. pmove.ts and
+cl_pred.ts are QuakeWorld prediction. cl_demo.ts matches WinQuake and
+QuakeSpasm.
+
+### Where it lives
+
+Directories from the source map that hold this area. Source: id-Software/Quake
+WinQuake and QW, sezero/quakespasm, andrei-drexler/ironwail, compared with src/
+Origin headers. December 2026.
+
+| Folder | Quake pieces |
+| --- | --- |
+| `src/core/client/` | cl_*, view, chase, gl_screen, QW pmove and cl_pred. |
+| `src/core/keys/` (`keys.ts`, `key_state.ts`, `key_tables.ts`, `key_bindings.ts`, `key_editor.ts`, `key_system.ts`) | `KeySystem`, `KeyBindings`, `KeyEditor`, Key_Event, bindings, and Key_StringToKeynum. |
+| `src/games/quake/` | Status bar, HUD, menu skins. |
+| `src/games/shared/` | Menus and temp entities (cl_tent.c). |
+
+### Files and status
+
+Each row is an original Quake file and the module that holds it. Ported, Split,
+and Merged are in src/. Replaced still does the job on the JS heap, in the
+browser, or in Three.js. QuakeWorld and Software are the census rows left
+unported. Source: id-Software/Quake WinQuake and QW, sezero/quakespasm,
+andrei-drexler/ironwail, compared with src/ Origin headers. December 2026.
+
+| Status | C file | Symbol | In src/ | Upstream | Note |
+| --- | --- | --- | --- | --- | --- |
+| Split | client.h | client_state_t, client_static_t, usercmd_t, and kbutton_t, split across the three modules. | `src/core/client/client.ts, cl_state.ts, client_host.ts` | WinQuake |  |
+| Ported | cl_main.c | CL_Init, connect, signon, CL_ReadFromServer, CL_SendCmd. | `src/core/client/cl_main.ts` | WinQuake |  |
+| Ported | cl_parse.c | CL_ParseServerMessage and the svc_* handlers. | `src/core/client/cl_parse.ts` | WinQuake |  |
+| Ported | cl_input.c | CL_SendMove, CL_BaseMove, CL_AdjustAngles, and +forward. | `src/core/client/cl_input.ts` | WinQuake |  |
+| Ported | cl_tent.c | CL_ParseTEnt, beams, and temp-entity effects. | `src/games/shared/cl_tent.ts` | WinQuake |  |
+| Ported | cl_demo.c | Forward play and pause via demopaused. Matches WinQuake and QuakeSpasm. Rewind is Ironwail-only. | `src/core/client/cl_demo.ts` | WinQuake; QuakeSpasm |  |
+| Split | view.c | V_RenderView, V_CalcRefdef, bob, kick, and blend. Roll is v_roll.ts. | `src/core/client/view.ts, src/core/v_roll.ts` | WinQuake |  |
+| Ported | chase.c | Chase camera. This is WinQuake chase.c, not QuakeWorld cl_cam.c. | `src/core/client/chase.ts` | WinQuake |  |
+| Ported | gl_screen.c | SCR_UpdateScreen, centerprint, loading plaque, and refdef size. | `src/core/client/gl_screen.ts` | GLQuake |  |
+| Split | gl_screen.c (HUD) | Quake HUD layout, split out of gl_screen.c. | `src/games/quake/gl_screen_hud.ts` | GLQuake |  |
+| Ported | sbar.c | Sbar_Draw, face, ammo, inventory, and intermission. | `src/games/quake/sbar.ts` | WinQuake |  |
+| Split | keys.c | Key_Event, bindings, line editor, history, and Key_StringToKeynum (`KeySystem`, `KeyBindings`, `KeyEditor` + thin facade). | `src/core/keys/keys.ts`, `key_state.ts`, `key_tables.ts`, `key_bindings.ts`, `key_editor.ts`, `key_system.ts` | WinQuake; QuakeSpasm; Ironwail | Also: The console reads these bindings. The file is client input. |
+| Split | menu.c | M_Draw and the option menus. Shared pages and Quake skins are separate modules. | `src/games/shared/menu_*.ts, src/games/quake/menu.ts` | WinQuake |  |
+| Ported | QW pmove.c | PlayerMove. This is the client prediction move, not the server think. | `src/core/client/pmove.ts` | QuakeWorld |  |
+| Ported | QW cl_pred.c | CL_PredictMove and CL_SetSolidPlayers. | `src/core/client/cl_pred.ts` | QuakeWorld |  |
+| QuakeWorld | cl_cam.c | cl_hightrack, cl_chasecam, Cam_Track, and ptrack. | `QW/client/cl_cam.c` | QuakeWorld | chase.ts is WinQuake chase.c. It is not this file. |
+| QuakeWorld | SpectatorMove | Spectator movement inside pmove. | `src/core/client/pmove.ts` | QuakeWorld | The function is present. cl.spectator is never set, so it does not run. |
+| Software | screen.c (software) | Software screen, including SCR_EraseCenterString and SCR_UpdateWholeScreen. | `Not transcribed` | WinQuake | Those two calls are software-only. GL screen update is gl_screen.ts. |
+| Software | cl_crossx, cl_crossy | Software crosshair offset cvars. | `Unused in GLQuake too` | WinQuake; GLQuake | GLQuake does not use them either, so they are not an Icaro hole. |
+
+### Source-port gaps
+
+Ironwail, QuakeSpasm, QuakeSpasm-Spiked, and FTE rows for this area. QuakeWorld
+and the software renderer stay in the file table above, under those statuses. A
+row that spans areas is listed once, with the other area named on the row.
+
+Ironwail and sezero QuakeSpasm. Source: Ironwail /tmp/ironwail/Quake and
+QuakeSpasm /tmp/quakespasm/Quake, compared with src/ Origin headers and symbol
+searches, December 2026.
+
+| Tree | Status | C file | What that tree does | What src/ does |
+| --- | --- | --- | --- | --- |
+| Ironwail | Not ported | cl_demo.c, keys.c, gl_screen.c | demospeed, CL_AdvanceTime, CL_UpdateDemoSpeed, demo speed keys, SCR_DrawDemoControls, and negative demospeed rewind. | cl_demo.ts plays forward at 1x and can pause. Rewind is Ironwail-only. Also: keys.c and gl_screen.c in this row are the same client demo controls, so the row is not split. |
+| Ironwail | Partial | menu.c | ui_live_preview, ui_mouse_sound, ui_sound_throttle, and ui_search_timeout. | ui_mouse is ported. Those four cvars are not. |
+| QuakeSpasm | Partial | gl_screen.c | fov_adapt can disable Hor+. | gl_screen.ts SCR_CalcRefdef always applies Hor+. |
+
+### Already in src/
+
+Ironwail and QuakeSpasm: Chase camera, Viewmodel cvars, Demo pause
+(cls.demopaused). These are in src/, so they are confirmation items, not gap
+rows.
+
+Source: Ironwail /tmp/ironwail/Quake and QuakeSpasm /tmp/quakespasm/Quake,
+compared with src/ Origin headers and symbol searches, December 2026.
+
+FTE: QuakeWorld client prediction. These are in src/, so they are confirmation
+items, not gap rows.
+
+Source: Shpoike/Quakespasm qsrebase and fte-team/fteqw, compared with src/,
+December 2026, on top of the earlier WinQuake (127 .c), QuakeWorld (109 .c),
+Ironwail, and sezero QuakeSpasm passes.
+
+## Server
+
+Server physics, movement, client think, world collision, and the host map
+commands. sv_user.ts matches WinQuake: read every clc_move, then one
+SV_ClientThink per client per frame.
+
+### Where it lives
+
+Directories from the source map that hold this area. Source: id-Software/Quake
+WinQuake and QW, sezero/quakespasm, andrei-drexler/ironwail, compared with src/
+Origin headers. December 2026.
+
+| Folder | Quake pieces |
+| --- | --- |
+| `src/core/server/` | sv_main, sv_phys, sv_move, sv_user, sv_send, world, server.h. QW sv_nchan reliable-buffer behaviour is inside sv_main.ts SV_UpdateToReliableMessages. |
+| `src/core/host.ts` | Host_ServerFrame. The WinQuake name for this tick is SV_Frame. |
+| `src/core/host_cmd.ts` | map, changelevel, save and load, prespawn, spawn, begin, pause. |
+| `server/` | Thin Deno harness that calls the same src/core server loop. Not a second sv_*.c. |
+
+### Files and status
+
+Each row is an original Quake file and the module that holds it. Ported, Split,
+and Merged are in src/. Replaced still does the job on the JS heap, in the
+browser, or in Three.js. QuakeWorld and Software are the census rows left
+unported. Source: id-Software/Quake WinQuake and QW, sezero/quakespasm,
+andrei-drexler/ironwail, compared with src/ Origin headers. December 2026.
+
+| Status | C file | Symbol | In src/ | Upstream | Note |
+| --- | --- | --- | --- | --- | --- |
+| Merged | sv_main.c, QW sv_ents.c, QW sv_nchan | SV_Init, spawn, signon, baselines, PVS, client messages, and delta entities. Reliable-buffer updates are SV_UpdateToReliableMessages in this file. | `src/core/server/sv_main.ts` | WinQuake; QuakeWorld |  |
+| Split | sv_main.c (event messages) | Particles, sounds, prints, and datagram marks, split out of sv_main.c. | `src/core/server/sv_send.ts` | WinQuake |  |
+| Ported | sv_phys.c | SV_Physics, movetypes, SV_PushMove, SV_Impact, SV_RunThink. | `src/core/server/sv_phys.ts` | WinQuake |  |
+| Split | sv_phys.c (sv_gravity) | sv_gravity, shared with the client, split out of sv_phys.c. | `src/core/phys_cvars.ts` | WinQuake | Also: The client reads the same cvar. This row stays with server physics. |
+| Ported | sv_move.c | SV_movestep, SV_CheckBottom, SV_MoveToGoal, SV_NewChaseDir. | `src/core/server/sv_move.ts` | WinQuake |  |
+| Ported | sv_user.c | SV_RunClients reads every clc_move, then one SV_ClientThink per client per frame. id sources have no SV_PlayerMove. | `src/core/server/sv_user.ts` | WinQuake |  |
+| Ported | world.c | SV_Move, SV_LinkEdict, hulls, areanodes. Collision only. Drawing is src/render/gl_world_*.ts. | `src/core/server/world.ts` | WinQuake | Also: Model load is the Model area. This row is server collision. |
+| Split | server.h | server_t, client_t, sv, svs, and the limits, split across the two modules. | `src/core/server/server.ts, src/core/engine_defs.ts` | WinQuake |  |
+| Ported | host.c (server tick) | Host_ServerFrame. The WinQuake name for this tick is SV_Frame. | `src/core/host.ts` | WinQuake |  |
+| Ported | host_cmd.c | map, changelevel, save and load, prespawn, spawn, begin, pause. | `src/core/host_cmd.ts` | WinQuake |  |
+| Ported | QW net_chan.c (rate only) | SV_RateCanPacket and SV_RateCharge follow Netchan_CanPacket. The QW packet format is not ported. | `src/core/server/sv_main.ts` | QuakeWorld | Also: The packet format is the Net QuakeWorld row. These two rate checks stay on the server. |
+| QuakeWorld | SV_RunCmd | Per-command msec physics, three delta usercmds, and loss replay. | `QW/server/sv_user.c` | QuakeWorld | A different server from WinQuake. id sources have no SV_PlayerMove. Icaro does one SV_ClientThink per client per frame. |
+
+### Source-port gaps
+
+Ironwail, QuakeSpasm, QuakeSpasm-Spiked, and FTE rows for this area. QuakeWorld
+and the software renderer stay in the file table above, under those statuses. A
+row that spans areas is listed once, with the other area named on the row.
+
+Ironwail and sezero QuakeSpasm. Source: Ironwail /tmp/ironwail/Quake and
+QuakeSpasm /tmp/quakespasm/Quake, compared with src/ Origin headers and symbol
+searches, December 2026.
+
+| Tree | Status | C file | What that tree does | What src/ does |
+| --- | --- | --- | --- | --- |
+| Ironwail | Not ported | host_cmd.c | Host_Loadgame_f accepts SAVEGAME_VERSION_KEX 6. | host_cmd.ts accepts save version 5 only. |
+| Ironwail | Not ported | sv_phys.c | sv_gameplayfix_elevators nudges a rider up when a lift would crush them. | sv_phys.ts SV_PushMove blocks the rider. |
+| Ironwail | Not ported | sv_main.c | sv_netsort keeps the nearest edicts when the client entity cap is hit. | No sv_netsort in sv_main.ts. Also: It changes which edicts the server sends. The cap is a net limit; the sort is server-side. |
+| Ironwail | Not ported | host.c | map_checks and Map_Checks_f. | Not in src/. Also: This is host.c, grouped with the server map path. |
+| Ironwail | Partial | host_cmd.c maps list | The maps list also prints the level title from Mod_LoadMapDescription. | The maps list prints filenames only. Also: The title would be read at model load. The command is the server maps list. |
+| QuakeSpasm | Partial | host_cmd.c | maps <gamedir> and maps_mod. | maps is the Ironwail substring filter. There is no maps_mod in host_cmd.ts. |
+| QuakeSpasm | Partial | sv_user.c | sv_altnoclip defaults to "1". | The default is "0" in sv_user.ts. The movement is ported. |
+
+QuakeSpasm-Spiked and FTE. A gap both share is one row tagged QSS and FTE.
+Source: Shpoike/Quakespasm qsrebase and fte-team/fteqw, compared with src/,
+December 2026, on top of the earlier WinQuake (127 .c), QuakeWorld (109 .c),
+Ironwail, and sezero QuakeSpasm passes.
+
+| Engine | Status | Where | Gap | In src/ |
+| --- | --- | --- | --- | --- |
+| QuakeSpasm-Spiked | Not ported | movement cvars | sv_nqplayerphysics, pm_bunny*, pm_slidefix, and sv_airaccelerate. Also: pm_bunny and pm_slidefix are client prediction. sv_nqplayerphysics and sv_airaccelerate are server movement, so the row stays here. | cl_nopred is ported in cl_main.ts. Those cvars are not. |
+| FTE | Not ported | sv_phys.c | sv_gameplayfix_* suite: stepdown, trappedwithin, multiplethinks, honest tracelines, and setmodelrealbox. | Distinct from the Ironwail cvars sv_gameplayfix_elevators and sv_gameplayfix_random. |
+| FTE | Not ported | EXT_DIMENSION_* | EXT_DIMENSION_* visibility layers. Also: An extension name with no builtin row of its own. Visibility would also change what the renderer draws. Counted with the server because it selects which entities exist. | Not in src/. |
+| FTE | Not ported | specs/spawning-entities-from-external-bsps.md | Spawning entities from external BSPs. Also: Loading the BSP is the model path. This gap is spawning entities from that model. | This is not BSP2. BSP2 is ported. |
+
+### Already in src/
+
+Ironwail and QuakeSpasm: Autosave, sv_altnoclip movement (the default differs),
+Noclip. These are in src/, so they are confirmation items, not gap rows.
+
+Source: Ironwail /tmp/ironwail/Quake and QuakeSpasm /tmp/quakespasm/Quake,
+compared with src/ Origin headers and symbol searches, December 2026.
+
+QuakeSpasm-Spiked: trigger-touch fix in world.ts. These are in src/, so they are
+confirmation items, not gap rows.
+
+Source: Shpoike/Quakespasm qsrebase and fte-team/fteqw, compared with src/,
+December 2026, on top of the earlier WinQuake (127 .c), QuakeWorld (109 .c),
+Ironwail, and sezero QuakeSpasm passes.
+
+FTE: NetQuake server think, rotating movers. These are in src/, so they are
+confirmation items, not gap rows.
+
+Source: Shpoike/Quakespasm qsrebase and fte-team/fteqw, compared with src/,
+December 2026, on top of the earlier WinQuake (127 .c), QuakeWorld (109 .c),
+Ironwail, and sezero QuakeSpasm passes.
+
+### Undecided
+
+These comparisons stayed open, so they are not rows. The KEX save body after the
+version-6 header is separate from the version check in the Ironwail host_cmd.c
+row.
+
+## QuakeC
+
+Progs VM: interpreter, edicts, progs.dat, shared and server builtins, and CSQC.
+Builtin slots that match WinQuake are in the source-map note, not missing rows
+here.
+
+### Where it lives
+
+Directories from the source map that hold this area. Source: id-Software/Quake
+WinQuake and QW, sezero/quakespasm, andrei-drexler/ironwail, compared with src/
+Origin headers. December 2026.
+
+| Folder | Quake pieces |
+| --- | --- |
+| `src/core/progs/` | Interpreter, edicts, progs.dat, shared builtins, sv_qcvm and cl_qcvm. |
+| `src/core/server/progdefs.ts` | entvars_t, globalvars_t, and PROGHEADER_CRC 5927. |
+| `src/core/server/pr_cmds.ts` | Server builtins from pr_cmds.c. |
+| `src/core/client/cl_csqc.ts` | Client progs VM and CSQC builtins. Draw helpers live in gl_draw.ts. |
+
+### Files and status
+
+Each row is an original Quake file and the module that holds it. Ported, Split,
+and Merged are in src/. Replaced still does the job on the JS heap, in the
+browser, or in Three.js. QuakeWorld and Software are the census rows left
+unported. Source: id-Software/Quake WinQuake and QW, sezero/quakespasm,
+andrei-drexler/ironwail, compared with src/ Origin headers. December 2026.
+
+| Status | C file | Symbol | In src/ | Upstream | Note |
+| --- | --- | --- | --- | --- | --- |
+| Ported | pr_exec.c | PR_ExecuteProgram and opcodes 0–65. | `src/core/progs/pr_exec.ts` | WinQuake |  |
+| Ported | pr_comp.h | OP_* values and the progs statement, function, and header structs. | `src/core/progs/pr_comp.ts` | WinQuake |  |
+| Split | pr_edict.c | ED_Alloc, ED_LoadFromFile, and progs.dat load. The file is read in pr_file.ts, values are printed in pr_print.ts. | `src/core/progs/pr_edict.ts, pr_file.ts, pr_print.ts` | WinQuake |  |
+| Split | progs.h | edict_t, string temps, and VM globals, split across the two modules. | `src/core/progs/progs.ts, progs_state.ts` | WinQuake |  |
+| Ported | progdefs.h | entvars_t, globalvars_t, and PROGHEADER_CRC 5927. | `src/core/server/progdefs.ts` | WinQuake |  |
+| Split | pr_cmds.c | Server builtins in pr_cmds.ts. Shared math, strings, and checkextension in pr_builtins.ts. | `src/core/server/pr_cmds.ts, src/core/progs/pr_builtins.ts` | WinQuake |  |
+| Ported | Ironwail CSQC | Client progs VM and CSQC builtins. Draw helpers live in gl_draw.ts (Canvas2D). | `src/core/client/cl_csqc.ts, src/core/client/gl_draw.ts` | Ironwail | Also: gl_draw.ts is also the Renderer replacement for gl_draw.c. This row is the client VM. |
+
+### Source-port gaps
+
+Ironwail, QuakeSpasm, QuakeSpasm-Spiked, and FTE rows for this area. QuakeWorld
+and the software renderer stay in the file table above, under those statuses. A
+row that spans areas is listed once, with the other area named on the row.
+
+Ironwail and sezero QuakeSpasm. Source: Ironwail /tmp/ironwail/Quake and
+QuakeSpasm /tmp/quakespasm/Quake, compared with src/ Origin headers and symbol
+searches, December 2026.
+
+| Tree | Status | C file | What that tree does | What src/ does |
+| --- | --- | --- | --- | --- |
+| Ironwail | Not ported | pr_cmds.c | sv_gameplayfix_random and the PF_random formula. | PF_random uses Sys_Random() in pr_builtins.ts. Also: The cvar is server gameplay. The missing piece is the builtin, so the row stays with QuakeC. |
+
+QuakeSpasm-Spiked and FTE. A gap both share is one row tagged QSS and FTE.
+Source: Shpoike/Quakespasm qsrebase and fte-team/fteqw, compared with src/,
+December 2026, on top of the earlier WinQuake (127 .c), QuakeWorld (109 .c),
+Ironwail, and sezero QuakeSpasm passes.
+
+| Engine | Status | Where | Gap | In src/ |
+| --- | --- | --- | --- | --- |
+| QSS and FTE | Partial | pr_builtins.ts | PF_checkextension returns true only for FTE_QC_CHECKCOMMAND. Mods that gate on FRIK_FILE, DP_QC_*, EXT_CSQC, or DP_SV_ROTATINGBMODEL still take the fallback. Also: The rotating push is server physics and is already in. This row is the extension check. | Many of those builtins already exist. Rotating .avelocity push is in sv_phys.ts. DP_SV_ROTATINGBMODEL physics is in; the extension check still returns false. |
+| QSS and FTE | Not ported | pr_cmds.ts | tracebox and 4-arg traceline (ignore entity, MOVE_*). PF_svtraceline extra flags are this same gap. Also: The trace runs in server world collision. The missing piece is the builtin. | traceline is 3-arg. |
+| QSS and FTE | Not ported | file builtins | fopen, whichpack, and search_begin. | No file-IO builtins of that set. |
+| QSS and FTE | Not ported | find builtins | findfloat, findchain, findflags, findradius_list, and copyentity. | findradius still uses .chain. |
+| QSS and FTE | Not ported | bitshift | bitshift. | Not in the builtin set. |
+| QSS and FTE | Partial | cl_csqc.ts | Missing renderscene, setproperty, getentity, getinputstate, runstandardplayerphysics, UpdateView, InputEvent, Parse_Event, Parse_Damage, Parse_Print, particleeffectnum, setattachment, and getentitytoken. Also: renderscene would be the renderer, and input would be the client. The missing calls are the client progs VM. | CSQC is HUD-only: CSQC_Init, DrawHud, DrawScores, Shutdown, plus draw and stat builtins. |
+| QuakeSpasm-Spiked | Not ported | pr_ext.c | multicast, infokey, registercvar, forceinfokey, and globalstat. Also: registercvar writes a cvar. infokey reads net userinfo. The row is the builtin set. | Not in the builtin set. |
+| QuakeSpasm-Spiked | Not ported | pr_ext.c | infoadd, infoget, strncmp, strpad, checkbuiltin, and builtin_find. | Not in the builtin set. |
+| QuakeSpasm-Spiked | Not ported | menu.c | MenuQC, a third VM (cls.menu_qcvm, m_draw, m_toggle). Also: The client menu under Client stays the C menu. This row is the third progs VM. | No menu_qcvm in src/. |
+| FTE | Not ported | pr_cmds.c | te_gunshot, te_spark, and the other QC temp-entity helpers. Also: The effects would be temp entities on the client. The gap is the builtin set. | Not in the builtin set. |
+| FTE | Not ported | pr_cmds.c | addprogs and externcall (FTE_MULTIPROGS), isbackbuffered, uri_get, digest_hex, and sleep, fork, and abort. | Not in the builtin set. |
+| FTE | Not ported | pr_cmds.c | PF_lightstyle RGB vector (PEXT_LIGHTSTYLECOL). Also: The renderer applies lightstyles. The missing argument is the builtin. PEXT_LIGHTSTYLECOL is the net flag. | PF_lightstyle is 2-arg. |
+| FTE | Not ported | pr_cmds.ts | String clientstat. PR_CustomStat rejects ev_string. Also: SV_WriteStats is the server send path. This row is the QC stat type. | SV_WriteStats can send strings. Numeric clientstat is ported. |
+| FTE | Not ported | CSQC | skel_* skeletal CSQC, and shaderforname / forceshader (FTE_GFX_QUAKE3SHADERS). Also: shaderforname and forceshader are renderer features. The row is the CSQC VM. | Not in the HUD CSQC VM. |
+| FTE | Not ported | pr_cmds.c | timeofday and PF_calltimeofday. | Not in the builtin set. |
+| FTE | Not ported | builtins | stuffcmdflags and pointcontentsmask. Also: stuffcmdflags is the command buffer. pointcontentsmask is server world collision. The row is the builtin set. | Not in the builtin set. |
+
+### Already in src/
+
+Ironwail and QuakeSpasm: CSQC, Extension builtin table. These are in src/, so
+they are confirmation items, not gap rows.
+
+Source: Ironwail /tmp/ironwail/Quake and QuakeSpasm /tmp/quakespasm/Quake,
+compared with src/ Origin headers and symbol searches, December 2026.
+
+QuakeSpasm-Spiked: clientstat, HUD CSQC draw, DP math and FRIK strings that
+pr_extbuiltins already implements, pr_checkextension cvar (default 1; honesty
+differs, see the shared row). These are in src/, so they are confirmation items,
+not gap rows.
+
+Source: Shpoike/Quakespasm qsrebase and fte-team/fteqw, compared with src/,
+December 2026, on top of the earlier WinQuake (127 .c), QuakeWorld (109 .c),
+Ironwail, and sezero QuakeSpasm passes.
+
+FTE: core SSQC, Ironwail-class extension builtins that are implemented, HUD
+CSQC, numeric clientstat. These are in src/, so they are confirmation items, not
+gap rows.
+
+Source: Shpoike/Quakespasm qsrebase and fte-team/fteqw, compared with src/,
+December 2026, on top of the earlier WinQuake (127 .c), QuakeWorld (109 .c),
+Ironwail, and sezero QuakeSpasm passes.
+
+### Undecided
+
+These comparisons stayed open, so they are not rows. Whether a given mod sets
+.avelocity only after checkextension is open.
+
+## Net
+
+NetQuake drivers, protocol messages, and the browser transports that replace UDP
+and IPX. WebTransport, WebSocket, and WebRTC register from
+src/app/net_browser.ts.
+
+### Where it lives
+
+Directories from the source map that hold this area. Source: id-Software/Quake
+WinQuake and QW, sezero/quakespasm, andrei-drexler/ironwail, compared with src/
+Origin headers. December 2026.
+
+| Folder | Quake pieces |
+| --- | --- |
+| `src/core/net/` | NET_Init, NET_GetMessage, NET_SendMessage, and the loopback driver. |
+| `src/core/protocol_defs.ts` | svc_*, clc_*, protocol 15, signon, and protocols 666 and 999. |
+| `src/games/shared/protocol.ts` | Protocol re-exports for any Quake-format game. |
+| `src/app/net_browser.ts` | WebTransport, WebSocket, and WebRTC. net_numlandrivers is 0 in src/core/net/net.ts. |
+
+### Files and status
+
+Each row is an original Quake file and the module that holds it. Ported, Split,
+and Merged are in src/. Replaced still does the job on the JS heap, in the
+browser, or in Three.js. QuakeWorld and Software are the census rows left
+unported. Source: id-Software/Quake WinQuake and QW, sezero/quakespasm,
+andrei-drexler/ironwail, compared with src/ Origin headers. December 2026.
+
+| Status | C file | Symbol | In src/ | Upstream | Note |
+| --- | --- | --- | --- | --- | --- |
+| Ported | Protocols 666 and 999, BSP2, .lit | Fitz and RMQ protocol, BSP2 brushes, and lit lightmaps. | `src/core/protocol_defs.ts, src/core/model/mod_brush.ts, bsp_bspx.ts, bsp_external.ts, bsp_geometry.ts, bsp_tree.ts, src/core/pak/pak.ts` | QuakeSpasm; Ironwail | Also: BSP2 brushes and .lit lightmaps are the model half. pak.ts is the file search. Counted here because the row leads with the protocols. |
+| Ported | net_main.c | NET_Init, NET_GetMessage, NET_SendMessage, and the open sockets. | `src/core/net/net_main.ts` | WinQuake |  |
+| Ported | net_loop.c | Loopback net driver. | `src/core/net/net_loop.ts` | WinQuake |  |
+| Split | protocol.h | svc_*, clc_*, protocol 15, and signon. Re-exported for any Quake-format game. | `src/core/protocol_defs.ts, src/games/shared/protocol.ts` | WinQuake |  |
+| Replaced | net_dgrm.c, net_win.c | Datagram driver and landriver registration. net_numlandrivers is 0 in src/core/net/net.ts. | `src/app/net_browser.ts` | WinQuake | WebTransport, WebSocket, and WebRTC replace UDP and IPX. The legacy C drivers are in the software list. |
+| QuakeWorld | COM_BlockSequenceCRCByte | Block-sequence CRC used by QuakeWorld netchan. | `QW/client/common.c` | QuakeWorld | This is not in WinQuake crc.c. |
+| QuakeWorld | QW net_chan.c packet format | QuakeWorld packet header and reliable sequencing. | `QW/client/net_chan.c` | QuakeWorld | The packet format is not ported. SV_RateCanPacket and SV_RateCharge in sv_main.ts still follow Netchan_CanPacket. Also: The rate checks are the Server row for QW net_chan.c. This row is the packet format. |
+| Software | net_udp.c, net_bsd.c, net_wins.c, net_vcr.c, IPX | Legacy landrivers. net_vcr.c records packets; it is not cl_demo.c. | `Not transcribed` | WinQuake | Connect is WebTransport, WebSocket, or WebRTC. net_numlandrivers is 0 in src/core/net/net.ts. |
+
+### Source-port gaps
+
+Ironwail, QuakeSpasm, QuakeSpasm-Spiked, and FTE rows for this area. QuakeWorld
+and the software renderer stay in the file table above, under those statuses. A
+row that spans areas is listed once, with the other area named on the row.
+
+QuakeSpasm-Spiked and FTE. A gap both share is one row tagged QSS and FTE.
+Source: Shpoike/Quakespasm qsrebase and fte-team/fteqw, compared with src/,
+December 2026, on top of the earlier WinQuake (127 .c), QuakeWorld (109 .c),
+Ironwail, and sezero QuakeSpasm passes.
+
+| Engine | Status | Where | Gap | In src/ |
+| --- | --- | --- | --- | --- |
+| QSS and FTE | Not ported | cl_parse.ts | No FTE PEXT handshake, no replacement entity deltas, and no PROTOCOL_VERSION_FTE. Also: CL_FindReader is the client parser. The gap is the protocol handshake. | Protocols are 15, 666, 999, and PROTOCOL_ICARO (1015). CL_FindReader picks the reader. |
+| QuakeSpasm-Spiked | Not ported | cmd.c, protocol.h | Protocols BJP3 (10002) and DP7 (3504), plus the cmd pext and cmd protocols handshake. Also: The cmd pext handshake is the command buffer. The protocol numbers are this row. | Not in the protocol set. |
+| QuakeSpasm-Spiked | Not ported | cl_nopext | cl_nopext. Also: It would be a client cvar. It disables protocol extensions, so it stays with net. | Not in src/. |
+| FTE | Not ported | protocol extensions | PEXT_CHUNKEDDOWNLOADS, PEXT_SHOWPIC, and PEXT_CUSTOMTEMPEFFECTS / CSQC_Parse_TempEntity. Also: SHOWPIC and custom temp entities would be drawn on the client. The row is the protocol bits. | Not in src/. |
+
+### Already in src/
+
+Ironwail and QuakeSpasm: Protocols 666 and 999. These are in src/, so they are
+confirmation items, not gap rows.
+
+Source: Ironwail /tmp/ironwail/Quake and QuakeSpasm /tmp/quakespasm/Quake,
+compared with src/ Origin headers and symbol searches, December 2026.
+
+QuakeSpasm-Spiked: protocols 666 and 999. These are in src/, so they are
+confirmation items, not gap rows.
+
+Source: Shpoike/Quakespasm qsrebase and fte-team/fteqw, compared with src/,
+December 2026, on top of the earlier WinQuake (127 .c), QuakeWorld (109 .c),
+Ironwail, and sezero QuakeSpasm passes.
+
+FTE: protocols 15, 666, and 999, PROTOCOL_ICARO. These are in src/, so they are
+confirmation items, not gap rows.
+
+Source: Shpoike/Quakespasm qsrebase and fte-team/fteqw, compared with src/,
+December 2026, on top of the earlier WinQuake (127 .c), QuakeWorld (109 .c),
+Ironwail, and sezero QuakeSpasm passes.
+
+### Undecided
+
+These comparisons stayed open, so they are not rows. FTE demo and server join
+without PEXT is open.
+
+## Renderer
+
+World and entity drawing on Three.js (WebGPU, WebGL2 fallback). Frame path:
+SCR_UpdateScreen, V_RenderView, src/app/render_browser.ts, R_RenderView.
+Lightmaps are built in GL_BuildLightmaps on R_NewMap. gl_softemu.ts is a palette
+post-process, beside the software rasterizer.
+
+### Where it lives
+
+Directories from the source map that hold this area. Source: id-Software/Quake
+WinQuake and QW, sezero/quakespasm, andrei-drexler/ironwail, compared with src/
+Origin headers. December 2026.
+
+| Folder | Quake pieces |
+| --- | --- |
+| `src/render/` | GLQuake on Three.js. gl_world_*.ts draws the world. Only src/app/ imports this folder. |
+| `src/app/render_browser.ts` | Renderer bridge on the frame path, before R_RenderView. |
+| `src/core/client/gl_draw.ts` | Draw_Pic, Draw_Character, and Draw_Fill on Canvas2D. CSQC draw helpers use this file. |
+| `src/core/client/gl_fog.ts` | Fog commands and sky fog. |
+| `src/core/image.ts` | PNG, TGA, and external textures. |
+| `src/core/client/wad.ts` | gfx.wad lumps for pics and conchars. |
+| `src/core/gl_refrag.ts` | Efrags and entities in leaves. |
+
+### Files and status
+
+Each row is an original Quake file and the module that holds it. Ported, Split,
+and Merged are in src/. Replaced still does the job on the JS heap, in the
+browser, or in Three.js. QuakeWorld and Software are the census rows left
+unported. Source: id-Software/Quake WinQuake and QW, sezero/quakespasm,
+andrei-drexler/ironwail, compared with src/ Origin headers. December 2026.
+
+| Status | C file | Symbol | In src/ | Upstream | Note |
+| --- | --- | --- | --- | --- | --- |
+| Ported | gl_rmain.c | R_RenderView, R_RenderScene, and the entity list. | `src/render/gl_rmain.ts` | GLQuake |  |
+| Split | gl_rsurf.c | World surfaces, texture chains, lightmaps, brush models, and water. | `src/render/gl_rsurf.ts, gl_world_meshes.ts, gl_lightmap.ts, gl_brush.ts, gl_water.ts` | GLQuake | Also: Collision for this world is Server world.ts. Model load is the Model area. |
+| Split | gl_warp.c | Water warp and R_DrawSkyChain. | `src/render/gl_warp.ts, gl_skychain.ts` | GLQuake |  |
+| Ported | Skyboxes | Sky_LoadSkyBox. | `src/render/gl_sky.ts` | Ironwail |  |
+| Ported | gl_rlight.c | R_AnimateLight, dynamic lights, and lightstyles. | `src/render/gl_rlight.ts` | GLQuake |  |
+| Ported | gl_mesh.c | Alias-model draw. | `src/render/gl_mesh.ts` | GLQuake | Also: Alias load is the Model area. This row is the draw. |
+| Merged | r_sprite.c | Sprite orientations, folded into R_DrawSpriteModel. | `src/render/gl_rmain.ts` | GLQuake |  |
+| Ported | r_part.c | Particle init, effects, and R_DrawParticles. | `src/render/r_part.ts` | WinQuake |  |
+| Ported | gl_refrag.c | Efrags and entities in leaves. | `src/core/gl_refrag.ts` | GLQuake |  |
+| Ported | gl_fog.c | Fog commands and sky fog. | `src/core/client/gl_fog.ts` | Ironwail |  |
+| Ported | image.c | PNG, TGA, and external textures. | `src/core/image.ts` | QuakeSpasm |  |
+| Ported | wad.c | gfx.wad lumps for pics and conchars. | `src/core/client/wad.ts` | WinQuake | Also: conchars also feed the console. Pics are the 2D draw path. |
+| Replaced | gl_draw.c | Draw_Pic, Draw_Character, Draw_Fill, and cache pics. | `src/core/client/gl_draw.ts` | GLQuake | Canvas2D, not GL quads. CSQC draw helpers use this same file. Also: CSQC itself is the QuakeC row. This row is the 2D draw. |
+| Software | d_*.c | Every software span buffer and edge raster file. | `Not transcribed` | WinQuake | Omitted because this port is GLQuake. |
+| Software | r_main, r_bsp, r_surf, r_edge, r_draw, r_light, r_sky, r_misc | Software refresh. r_part.c and r_sprite.c are not in this list; both are ported. | `Not transcribed` | WinQuake | The GL world is src/render/. These eight software files are omitted. |
+| Software | draw.c (software) | Software 2D pics and characters. | `Not transcribed` | WinQuake | The GL pic path is gl_draw.ts on Canvas2D, under Replaced. |
+
+### Source-port gaps
+
+Ironwail, QuakeSpasm, QuakeSpasm-Spiked, and FTE rows for this area. QuakeWorld
+and the software renderer stay in the file table above, under those statuses. A
+row that spans areas is listed once, with the other area named on the row.
+
+Ironwail and sezero QuakeSpasm. Source: Ironwail /tmp/ironwail/Quake and
+QuakeSpasm /tmp/quakespasm/Quake, compared with src/ Origin headers and symbol
+searches, December 2026.
+
+| Tree | Status | C file | What that tree does | What src/ does |
+| --- | --- | --- | --- | --- |
+| Ironwail | Not ported | gl_sky.c | r_skyalpha, r_fastsky, and skywind. | Skybox load is ported in gl_sky.ts. Those commands are not. |
+| Ironwail | Not ported | gl_rmain.c | r_oit, r_alphasort, and gl_zfix. | No those cvars under src/render/. Three.js transparency is used instead. |
+| Ironwail | Partial | gl_fullbrights | A cvar controls fullbright textures. | The behaviour is always on. There is no cvar. |
+| Ironwail | Partial | image.c | png, jpg, tga, pcx, and lmp, including loose server files. Skybox load is not limited to tga. | png, jpg, and tga from paks. No pcx or lmp. Image_FindExternal skips loose server files. Sync skybox load is tga only. |
+| Ironwail | Partial | r_showbboxes | Filters, links, and health colors on entity boxes. | Basic 0/1/2 in gl_rdebug.ts. Those extras are not. |
+| QuakeSpasm | Not ported | gl_warp.c, r_world.c | r_oldwater. | r_litwater is ported in gl_water.ts. r_oldwater is not. |
+| QuakeSpasm | Not ported | gl_warp.c | r_waterquality. | Not in src/. |
+| QuakeSpasm | Not ported | gl_rmain.c | r_oldskyleaf. | Not in src/. |
+| QuakeSpasm | Not ported | r_part.c | r_quadparticles. | Particle style is r_particles 0/1/2 in r_part.ts. |
+| QuakeSpasm | Not ported | host.c, gl_rmisc.c | devstats, plus r_drawflat, r_pos, r_stereo, and r_stereodepth. | Not in src/. Also: devstats is host.c. The other names are renderer debug, so the row stays with the renderer. |
+| QuakeSpasm | Partial | gl_model.c | r_noshadow_list and MOD_NOSHADOW skip shadows on listed models. | MOD_NOLERP is ported in mod_alias.ts. gl_rmain.ts still draws shadows for every alias model. Also: The flag would be set at model load. The gap that shows is the renderer drawing every alias shadow. |
+
+QuakeSpasm-Spiked and FTE. A gap both share is one row tagged QSS and FTE.
+Source: Shpoike/Quakespasm qsrebase and fte-team/fteqw, compared with src/,
+December 2026, on top of the earlier WinQuake (127 .c), QuakeWorld (109 .c),
+Ironwail, and sezero QuakeSpasm passes.
+
+| Engine | Status | Where | Gap | In src/ |
+| --- | --- | --- | --- | --- |
+| QuakeSpasm-Spiked | Not ported | r_part_fte.c | effectinfo .cfg particle scripts and r_particledesc. | Particles are classic r_part.ts only. |
+| FTE | Partial | r_part.ts | FTE's NQ particle also takes a direction vector. Also: The extra argument is the QC particle builtin. The cited code is r_part.ts. | Classic particle(origin, color, count) is ported. |
+
+### Already in src/
+
+Ironwail and QuakeSpasm: Fog and skyfog, Skyboxes, Colored light, Entity alpha,
+External png, tga, and jpg, r_litwater, r_waterwarp, Anisotropy. These are in
+src/, so they are confirmation items, not gap rows.
+
+Source: Ironwail /tmp/ironwail/Quake and QuakeSpasm /tmp/quakespasm/Quake,
+compared with src/ Origin headers and symbol searches, December 2026.
+
+QuakeSpasm-Spiked: ^ markup in gl_draw.ts. These are in src/, so they are
+confirmation items, not gap rows.
+
+Source: Shpoike/Quakespasm qsrebase and fte-team/fteqw, compared with src/,
+December 2026, on top of the earlier WinQuake (127 .c), QuakeWorld (109 .c),
+Ironwail, and sezero QuakeSpasm passes.
+
+FTE: fog, skyboxes. These are in src/, so they are confirmation items, not gap
+rows.
+
+Source: Shpoike/Quakespasm qsrebase and fte-team/fteqw, compared with src/,
+December 2026, on top of the earlier WinQuake (127 .c), QuakeWorld (109 .c),
+Ironwail, and sezero QuakeSpasm passes.
+
+### Undecided
+
+These comparisons stayed open, so they are not rows. r_lightmapwide: QuakeSpasm
+sets it from gl_packed_pixels, and it is unclear whether gl_lightmap.ts is
+already unconditional. Alpha pass order versus Ironwail R_GetEffectiveAlphaMode
+is not settled.
+
+## Sound
+
+Sound start and placement, WAV load, the Web Audio mix that replaces snd_mix.c,
+and CD/tracker music.
+
+### Where it lives
+
+Directories from the source map that hold this area. Source: id-Software/Quake
+WinQuake and QW, sezero/quakespasm, andrei-drexler/ironwail, compared with src/
+Origin headers. December 2026.
+
+| Folder | Quake pieces |
+| --- | --- |
+| `src/core/client/snd_dma.ts` | S_Init, S_StartSound, S_StaticSound, and S_Update. Channel paint is the snd_mix replacement. |
+| `src/core/client/snd_mem.ts` | S_LoadSound and WAV load. |
+| `src/platform/browser/cd_audio.ts` | CDAudio_Play and pause. Music files. There is no CD-ROM. |
+| `src/platform/browser/bgm_tracker.ts` | Tracker music from bgmusic.c. |
+
+### Files and status
+
+Each row is an original Quake file and the module that holds it. Ported, Split,
+and Merged are in src/. Replaced still does the job on the JS heap, in the
+browser, or in Three.js. QuakeWorld and Software are the census rows left
+unported. Source: id-Software/Quake WinQuake and QW, sezero/quakespasm,
+andrei-drexler/ironwail, compared with src/ Origin headers. December 2026.
+
+| Status | C file | Symbol | In src/ | Upstream | Note |
+| --- | --- | --- | --- | --- | --- |
+| Ported | snd_dma.c | S_Init, S_StartSound, S_StaticSound, and S_Update. Channel paint is the snd_mix replacement. | `src/core/client/snd_dma.ts` | WinQuake |  |
+| Ported | snd_mem.c | S_LoadSound and WAV load. | `src/core/client/snd_mem.ts` | WinQuake |  |
+| Replaced | snd_mix.c, snd_win.c | S_PaintChannels and the paintbuffer. | `src/core/client/snd_dma.ts` | WinQuake | A Web Audio graph replaces the mixer. snd_dma.ts still starts and places sounds. |
+| Replaced | cd_audio.c, bgmusic.c | CDAudio_Play, pause, and tracker music. | `src/platform/browser/cd_audio.ts, bgm_tracker.ts` | WinQuake | Music files and a tracker. There is no CD-ROM. Also: The source map lists CD and tracker music with the platform layer. They are the music half of sound. |
+
+### Source-port gaps
+
+Ironwail, QuakeSpasm, QuakeSpasm-Spiked, and FTE rows for this area. QuakeWorld
+and the software renderer stay in the file table above, under those statuses. A
+row that spans areas is listed once, with the other area named on the row.
+
+Ironwail and sezero QuakeSpasm. Source: Ironwail /tmp/ironwail/Quake and
+QuakeSpasm /tmp/quakespasm/Quake, compared with src/ Origin headers and symbol
+searches, December 2026.
+
+| Tree | Status | C file | What that tree does | What src/ does |
+| --- | --- | --- | --- | --- |
+| Ironwail | Not ported | snd_dma.c | snd_filterquality. | Not in snd_dma.ts. |
+| QuakeSpasm | Not ported | snd_codec.c | snd_flac, snd_opus, snd_vorbis, snd_mpg123, snd_mp3, snd_modplug, snd_mikmod, and snd_xmp. | Sound effects are WAV only in snd_mem.ts. Music already covers bgmusic plus UMX. |
+
+QuakeSpasm-Spiked and FTE. A gap both share is one row tagged QSS and FTE.
+Source: Shpoike/Quakespasm qsrebase and fte-team/fteqw, compared with src/,
+December 2026, on top of the earlier WinQuake (127 .c), QuakeWorld (109 .c),
+Ironwail, and sezero QuakeSpasm passes.
+
+| Engine | Status | Where | Gap | In src/ |
+| --- | --- | --- | --- | --- |
+| QuakeSpasm-Spiked | Not ported | snd_voip.c | Opus voice and PEXT2_VOICECHAT. Also: PEXT2_VOICECHAT is the net flag. The feature is voice playback. | Not in src/. |
+| QuakeSpasm-Spiked | Not ported | protocol_defs.ts | SND_FTE_* sound fields: time offset, pitch, velocity, and loop. Also: The fields would sit in the net protocol header. They describe sounds, so the row stays with sound. | Fitz SND_LARGEENTITY and SND_LARGESOUND only. |
+
+### Already in src/
+
+Ironwail and QuakeSpasm: snd_umx, bgmusic order. These are in src/, so they are
+confirmation items, not gap rows.
+
+Source: Ironwail /tmp/ironwail/Quake and QuakeSpasm /tmp/quakespasm/Quake,
+compared with src/ Origin headers and symbol searches, December 2026.
+
+## Platform
+
+Process, zone, common file and message helpers, math, localization, default.cfg,
+the video context, and mouse input.
+
+### Where it lives
+
+Directories from the source map that hold this area. Source: id-Software/Quake
+WinQuake and QW, sezero/quakespasm, andrei-drexler/ironwail, compared with src/
+Origin headers. December 2026.
+
+| Folder | Quake pieces |
+| --- | --- |
+| `src/platform/sys.ts` | Sys_Printf and Sys_Error. The Windows process layer is the browser host. |
+| `src/platform/sys_determinism.ts` | Sys_FloatTime. |
+| `src/platform/browser/vid.ts` | VID_Init, the window, and the GL context. Three.js owns the context. |
+| `src/platform/browser/in_web.ts` | IN_Init, IN_Move, mouse, and joystick. Pointer lock replaces the OS input layer. |
+| `src/core/common/` | COM_Init (`common.ts`), COM_Parse / `ComParser` (`parse.ts`, `parse_state.ts`), `SizeBuf` (`sizebuf.ts`), `MSG_Read*` (`msg.ts`), `MSG_Write*` (`msg_io.ts`), `msg_state.ts`, `CommandArgs` (`com_args_host.ts`, `com_args.ts`, `com_args_state.ts`). |
+| `src/core/pak/` | Virtual filesystem (`PakFileSystem`, binary `.pak` format/validation, lazy disk/Range/Blob readers) + thin `COM_*` facade (`pak.ts`). |
+| `src/core/mathlib.ts` | AngleVectors, BoxOnPlaneSide, and anglemod. |
+| `src/core/common/loc_store.ts`, `loc.ts`, `unicode_translit.ts` | Localization strings (`LocalizationStore` + thin `LOC_*` facade, `UTF8_ToQuake`). |
+| `src/core/zone.ts` | Only `Memory_Init` and the no-op `flush` command; the JS heap replaces the C zone, hunk, and cache allocators. |
+| `src/games/quake/default_cfg.ts` | Stock default configuration. |
+
+### Files and status
+
+Each row is an original Quake file and the module that holds it. Ported, Split,
+and Merged are in src/. Replaced still does the job on the JS heap, in the
+browser, or in Three.js. QuakeWorld and Software are the census rows left
+unported. Source: id-Software/Quake WinQuake and QW, sezero/quakespasm,
+andrei-drexler/ironwail, compared with src/ Origin headers. December 2026.
+
+| Status | C file | Symbol | In src/ | Upstream | Note |
+| --- | --- | --- | --- | --- | --- |
+| Replaced | gl_vidnt.c | VID_Init, the window, and the GL context. | `src/platform/browser/vid.ts` | GLQuake | Three.js owns the context (WebGPU, with a WebGL2 fallback). Also: The source map lists this with the renderer. It is the window the renderer draws into. |
+| Replaced | in_win.c, in_sdl.c | IN_Init, IN_Move, mouse, and joystick. | `src/platform/browser/in_web.ts` | WinQuake | Pointer lock and browser mouse events replace the OS input layer. Also: The source map lists this with the client. IN_Move feeds client movement. |
+| Split | common.c | COM_Init, COM_Parse, pak search, SZ_*, and MSG_Read / MSG_Write, split across those modules. | `src/core/common/` (`common.ts`, `sizebuf.ts`, `msg_io.ts`, `msg.ts`, `msg_state.ts`, `com_args_host.ts`, `com_args.ts`, `com_args_state.ts`, `parse.ts`, `parse_state.ts`, `link.ts`, `path.ts`, `wordwrap.ts`, `con_print.ts`), `src/core/pak/` (`pak.ts`, `pak_format.ts`, `pak_readers.ts`, `pak_fs.ts`) | WinQuake | Also: MSG_Read and MSG_Write also serve net. pak search serves every area. The row stays with common. |
+| Ported | mathlib.c | AngleVectors, BoxOnPlaneSide, and anglemod. | `src/core/mathlib.ts` | WinQuake |  |
+| Split | common.c (LOC_*) | Localization strings (`LocalizationStore` + thin `LOC_*` facade, `UTF8_ToQuake`). | `src/core/common/loc_store.ts`, `loc.ts`, `unicode_translit.ts` | Ironwail |  |
+| Ported | default.cfg | Stock default configuration. | `src/games/quake/default_cfg.ts` | WinQuake |  |
+| Replaced | zone.c | Zone, hunk, and cache allocators (`Z_Malloc`, `Hunk_Alloc`, `Cache_Alloc`). | `src/core/zone.ts` | WinQuake | Replaced by the JS garbage-collected heap; `zone.ts` keeps only `Memory_Init` and the no-op `flush` command for console/config parity. |
+| Replaced | sys_win.c | Sys_Printf and Sys_Error. Sys_FloatTime comes from sys_determinism.ts. | `src/platform/sys.ts, sys_determinism.ts` | WinQuake | The Windows process layer is the browser host. |
+| QuakeWorld | md4.c | CD-key hash. | `QW md4.c` | QuakeWorld | QuakeWorld-only. Not part of WinQuake. |
+| QuakeWorld | buildnum.c | QuakeWorld build number. | `QW buildnum.c` | QuakeWorld | QuakeWorld-only. Not part of WinQuake. |
+| QuakeWorld | gas2masm, qwfwd | Assembler build helper and the QuakeWorld proxy. | `QW tools` | QuakeWorld | Tools, not the game. Not part of WinQuake. Also: qwfwd is a net proxy. The source map groups it with the assembler helper as tools, so both stay on this one row. |
+| Software | DOS and other sys_*, vid_*, snd_*, in_*, cd_*; conproc.c, nonintel.c, mplib.c, dos_v2.c | Platform variants of the C port. | `Not transcribed` | WinQuake | The roles this game needs (time, video, input, sound, music) are under Replaced. Also: Video is the vid.ts row, input is in_web.ts, and sound and music are the Sound area. This row is the leftover C platform variants. |
+
+### Source-port gaps
+
+Ironwail, QuakeSpasm, QuakeSpasm-Spiked, and FTE rows for this area. QuakeWorld
+and the software renderer stay in the file table above, under those statuses. A
+row that spans areas is listed once, with the other area named on the row.
+
+Ironwail and sezero QuakeSpasm. Source: Ironwail /tmp/ironwail/Quake and
+QuakeSpasm /tmp/quakespasm/Quake, compared with src/ Origin headers and symbol
+searches, December 2026.
+
+| Tree | Status | C file | What that tree does | What src/ does |
+| --- | --- | --- | --- | --- |
+| Ironwail | Not ported | host_cmd.c | HTTP add-on mod list and KEX CDN install. | Not ported. The web build uses its own data path. Also: map, save, and spawn in the same file are the Server host_cmd.c row. |
+| Ironwail | Partial | in_sdl.c | joy_invert, joy_sensitivity_*, joy_flick*, joy_swapmovelook, joy_deadzone_trigger, and joy_device. | in_web.ts has deadzone, exponent, rumble, and enable. Also: Same input layer as the in_win.c replacement. It feeds the client. |
+| QuakeSpasm | Partial | common.c | LOC_LoadFile falls back to localization/loc_*.txt inside QuakeEX.kpf. | loc.ts uses COM_LoadFile only. |
+
+QuakeSpasm-Spiked and FTE. A gap both share is one row tagged QSS and FTE.
+Source: Shpoike/Quakespasm qsrebase and fte-team/fteqw, compared with src/,
+December 2026, on top of the earlier WinQuake (127 .c), QuakeWorld (109 .c),
+Ironwail, and sezero QuakeSpasm passes.
+
+| Engine | Status | Where | Gap | In src/ |
+| --- | --- | --- | --- | --- |
+| QuakeSpasm-Spiked | Not ported | fs_zip.c | pakN.pk3, .kpf, and zip mounts. | pak.ts is .pak only. The QuakeEX.kpf loc fallback is already the sezero QuakeSpasm partial. This row is the general archive mount. |
+| QuakeSpasm-Spiked | Partial | loc.ts | ex_centerprint, ex_bprint, and ex_sprint versus QSS {#} remaster placeholders. Also: Centerprint, bprint, and sprint are client output. The open comparison is loc.ts. | The rows exist. parseArg (src/core/common/loc_store.ts) accepts {} and {123}. The {#} form is not verified. |
+
+### Already in src/
+
+Ironwail and QuakeSpasm: LOC text via COM_LoadFile, host_timescale, vid_vsync,
+Dynamic resolution. These are in src/, so they are confirmation items, not gap
+rows.
+
+Source: Ironwail /tmp/ironwail/Quake and QuakeSpasm /tmp/quakespasm/Quake,
+compared with src/ Origin headers and symbol searches, December 2026.
+
+### Undecided
+
+These comparisons stayed open, so they are not rows. QSS {#} remaster
+placeholders versus Icaro {123} in loc.ts is not verified.
+
+## Model
+
+BSP, alias, and sprite load. WinQuake model.c and gl_model.c are one loader in
+src/core/model/. World collision is Server (world.ts). World drawing is Renderer
+(gl_world_*.ts).
+
+### Where it lives
+
+Directories from the source map that hold this area. Source: id-Software/Quake
+WinQuake and QW, sezero/quakespasm, andrei-drexler/ironwail, compared with src/
+Origin headers. December 2026.
+
+| Folder | Quake pieces |
+| --- | --- |
+| `src/core/model/` | `ModelCache` (`model_cache.ts`, `model.ts`, `mod_shared.ts`, `model_state.ts`, `mod_types.ts`), BSP (`mod_brush.ts`, `bsp_bspx.ts`, `bsp_external.ts`, `bsp_geometry.ts`, `bsp_tree.ts`), alias (`mod_alias.ts`), and sprite (`mod_sprite.ts`). WinQuake model.c and gl_model.c are merged here. |
+| `src/core/bspfile.ts` | BSP lumps, including BSP2. |
+| `src/render/gl_model_upload.ts` | Texture upload, split out of model load. Drawing stays in src/render/. |
+
+### Files and status
+
+Each row is an original Quake file and the module that holds it. Ported, Split,
+and Merged are in src/. Replaced still does the job on the JS heap, in the
+browser, or in Three.js. QuakeWorld and Software are the census rows left
+unported. Source: id-Software/Quake WinQuake and QW, sezero/quakespasm,
+andrei-drexler/ironwail, compared with src/ Origin headers. December 2026.
+
+| Status | C file | Symbol | In src/ | Upstream | Note |
+| --- | --- | --- | --- | --- | --- |
+| Merged | model.c, gl_model.c | Mod_ForName for BSP, alias, and sprite. The two C files are one model loader. | `src/core/model/` | WinQuake; GLQuake | Also: The source map lists this loader with the renderer. GPU upload is the next row. World drawing stays under Renderer. |
+| Split | gl_model.c (GPU upload) | Texture upload, split out of model load. | `src/render/gl_model_upload.ts` | GLQuake | Also: The file is under src/render/. Alias and world drawing stay under Renderer. |
+| Ported | bspfile.h | BSP lumps, including BSP2. | `src/core/bspfile.ts` | WinQuake; QuakeSpasm | Also: The source map lists the header with the renderer. It is the world and model file format. |
+
+### Source-port gaps
+
+Ironwail, QuakeSpasm, QuakeSpasm-Spiked, and FTE rows for this area. QuakeWorld
+and the software renderer stay in the file table above, under those statuses. A
+row that spans areas is listed once, with the other area named on the row.
+
+Ironwail and sezero QuakeSpasm. Source: Ironwail /tmp/ironwail/Quake and
+QuakeSpasm /tmp/quakespasm/Quake, compared with src/ Origin headers and symbol
+searches, December 2026.
+
+| Tree | Status | C file | What that tree does | What src/ does |
+| --- | --- | --- | --- | --- |
+| Ironwail | Not ported | gl_model.c | Mod_LoadMD3Model, and r_enhancedmodels_priority "md3,md5". | MD5 is ported. MD3 is not, in mod_alias.ts. |
+| QuakeSpasm | Partial | gl_model.c | MOD_FBRIGHTHACK forces flames bright. | progs/boss.mdl is missing from src/games/quake/assets.ts fullLightModels. Also: The brighter draw is the renderer. The missing piece is the model list. |
+| QuakeSpasm | Partial | gl_model.c | external_textures can disable loose texture lookup. | bsp_external.ts always uses Icaro's external rules. Intentional. |
+
+QuakeSpasm-Spiked and FTE. A gap both share is one row tagged QSS and FTE.
+Source: Shpoike/Quakespasm qsrebase and fte-team/fteqw, compared with src/,
+December 2026, on top of the earlier WinQuake (127 .c), QuakeWorld (109 .c),
+Ironwail, and sezero QuakeSpasm passes.
+
+| Engine | Status | Where | Gap | In src/ |
+| --- | --- | --- | --- | --- |
+| QSS and FTE | Partial | bsp_bspx.ts, bsp_external.ts | BSPX lumps past RGBLIGHTING: LMSHIFT / LMOFFSET, DECOUPLED_LM, LMSTYLE16, LIGHTING_E5BGR9, LIGHTINGDIR, LIGHTGRID_OCTREE, BRUSHLIST, VERTEXNORMALS / FACENORMALS, and ENVMAP. Also: The renderer would consume the extra lighting. The lumps are ignored at model load. | Those lumps are ignored. RGBLIGHTING is ported. |
+| QuakeSpasm-Spiked | Not ported | gl_model.c | MAX_MOD_KNOWN 8192. | src/core/model/mod_shared.ts uses 2048. |
+| QuakeSpasm-Spiked | Not ported | gl_model.c | IQM and r_replacemodels. | MD5 is ported. MD3 is already the Ironwail gl_model.c row, so it is not repeated here. |
+| QuakeSpasm-Spiked | Partial | gl_model_upload.ts | gl_load24bit, and _pants and _shirt skin groups. Also: The upload file is under src/render/. The skins belong to model load. | _glow and _luma are ported. |
+
+### Already in src/
+
+Ironwail and QuakeSpasm: BSP2, .lit, MD5 (r_enhancedmodels), external_vis and
+external_ents. These are in src/, so they are confirmation items, not gap rows.
+
+Source: Ironwail /tmp/ironwail/Quake and QuakeSpasm /tmp/quakespasm/Quake,
+compared with src/ Origin headers and symbol searches, December 2026.
+
+QuakeSpasm-Spiked: BSPX RGBLIGHTING, external _glow and _luma, unsigned clipnode
+children in bsp_tree.ts and Mod_MakeHull0 in mod_brush.ts. These are in src/, so they are
+confirmation items, not gap rows.
+
+Source: Shpoike/Quakespasm qsrebase and fte-team/fteqw, compared with src/,
+December 2026, on top of the earlier WinQuake (127 .c), QuakeWorld (109 .c),
+Ironwail, and sezero QuakeSpasm passes.
+
+FTE: BSP2 and 2PSB, .lit, BSPX RGBLIGHTING. These are in src/, so they are
+confirmation items, not gap rows.
+
+Source: Shpoike/Quakespasm qsrebase and fte-team/fteqw, compared with src/,
+December 2026, on top of the earlier WinQuake (127 .c), QuakeWorld (109 .c),
+Ironwail, and sezero QuakeSpasm passes.
+
+### Undecided
+
+These comparisons stayed open, so they are not rows. Which shipped maps need
+LMSHIFT versus RGBLIGHTING is open.

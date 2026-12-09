@@ -1,5 +1,5 @@
 import { assertEqual } from "../../tests/support/assert.js";
-import { com_args_state } from "../../src/core/com_args_state.ts";
+import { com_args_state } from "../../src/core/common/com_args_state.ts";
 import {
   quake_args_state,
   quakeContent,
@@ -16,7 +16,7 @@ const {
   configError,
   wsTrustConfig,
 } = await import("../game_server.ts");
-const common = await import("../../src/core/common.ts");
+const common = await import("../../src/core/common/common.ts");
 common.COM_SetContent(quakeContent);
 const { Room_IsRogue } = await import("../room_config.ts");
 const { GD_GameBaseDirectory } = await import("../../gamedata/game_data.ts");
@@ -299,7 +299,7 @@ Deno.test("room options are parsed as clamped integers and applied as cvars befo
     "../../src/games/shared/room_rules.ts"
   );
   const host = await import("../../src/core/host.ts");
-  const cvar = await import("../../src/core/cvar.ts");
+  const cvar = await import("../../src/core/console/cvar.ts");
   const names = ["coop", "teamplay", "skill", "fraglimit", "timelimit"];
 
   const none = parseArgs(["-port", "4500"], createConfig());
@@ -362,7 +362,7 @@ Deno.test("room options are parsed as clamped integers and applied as cvars befo
 });
 
 Deno.test("a dedicated room's rule cvars are registered, so QuakeC reads a deathmatch game", async () => {
-  const cvar = await import("../../src/core/cvar.ts");
+  const cvar = await import("../../src/core/console/cvar.ts");
   const names = ["deathmatch", "coop", "teamplay", "skill"];
 
   try {
@@ -386,7 +386,7 @@ Deno.test("room exit rules reach QuakeC through the cvar list: noexit/samelevel 
   const { Room_ApplyExitRules: applyExitRules } = await import(
     "../../src/games/shared/room_rules.ts"
   );
-  const cvar = await import("../../src/core/cvar.ts");
+  const cvar = await import("../../src/core/console/cvar.ts");
   const names = ["noexit", "samelevel"];
 
   const saved = names.map((

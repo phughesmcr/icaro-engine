@@ -1,7 +1,8 @@
 // src/core/net/net_main.ts and src/core/net/net.ts: the lost flag, multiplayer
 // availability and the
 // server list.
-import { assertEqual } from "./support/assert.js";
+import { assertEqual, assertNear } from "./support/assert.js";
+import { openSocket, openSockets, useSockets } from "./support/net_sockets.js";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
@@ -14,11 +15,12 @@ const { NET_RegisterBrowserTransports } = await import(
 );
 const { FakeRTCPeerConnection } = await import("./support/fake_webrtc.js");
 NET_RegisterBrowserTransports();
-const common = await import("../src/core/common.ts");
-const consolejs = await import("../src/core/console.ts");
-const cmd = await import("../src/core/cmd.ts");
+const common = await import("../src/core/common/common.ts");
+const consolejs = await import("../src/core/console/console.ts");
+const cmd = await import("../src/core/console/cmd.ts");
 const sys = await import("../src/platform/sys.ts");
 const { net_state } = await import("../src/core/net/net_state.ts");
+const { svs } = await import("../src/core/server/server.ts");
 
 Deno.test("a connection silent for over net_messagetimeout's 65 s is closed", () => {
   const FAKE_DRIVER = net.MAX_NET_DRIVERS - 1;
@@ -28,25 +30,19 @@ Deno.test("a connection silent for over net_messagetimeout's 65 s is closed", ()
     QGetMessage: () => 0,
     Close: () => {},
   };
-  const savedActive = net_state.net_activeSockets;
-  const savedFree = net_state.net_freeSockets;
-  const socket = (quiet) => {
-    const sock = new net.qsocket_t();
-    sock.disconnected = false;
-    sock.next = null;
-    net_state.net_activeSockets = sock; // as NET_NewQSocket links it
-    sock.driver = FAKE_DRIVER;
-    sock.lastMessageTime = netMain.SetNetTime() - quiet;
-    return sock;
-  };
+  const restoreSockets = useSockets(2);
+  const socket = (quiet) =>
+    openSocket({
+      driver: FAKE_DRIVER,
+      lastMessageTime: netMain.SetNetTime() - quiet,
+    });
   try {
     assertEqual(NET_GetMessage(socket(60)), 0, "60 s");
     const dead = socket(70);
     assertEqual(NET_GetMessage(dead), -1, "70 s");
     assertEqual(dead.lost, true, "lost");
   } finally {
-    net_state.net_activeSockets = savedActive;
-    net_state.net_freeSockets = savedFree;
+    restoreSockets();
     net.net_drivers[FAKE_DRIVER] = savedDriver;
   }
 });
@@ -189,7 +185,7 @@ const printed = [];
 common.Con_SetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
-      args.length === 0 ? String(fmt) : consolejs._sprintf(fmt, ...args),
+      args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),
     ),
   () => {},
 );
@@ -216,8 +212,8 @@ try {
 }
 
 /**
- * A driver that records the calls the listen and slist loops make, and the
- * driver level each one ran at. found: the host SearchForHosts(false) reports.
+ * A driver that records the calls the listen and slist loops make.
+ * found: the host SearchForHosts(false) reports.
  */
 function stubDriver(name, found) {
   const calls = [];
@@ -227,10 +223,10 @@ function stubDriver(name, found) {
       name,
       initialized: true,
       Listen(state) {
-        calls.push(["Listen", state, net_state.net_driverlevel]);
+        calls.push(["Listen", state]);
       },
       SearchForHosts(xmit) {
-        calls.push(["SearchForHosts", xmit, net_state.net_driverlevel]);
+        calls.push(["SearchForHosts", xmit]);
         if (xmit === false && found !== null) {
           // as the real drivers do, report each host once per search
           const n = net_state.hostCacheCount;
@@ -241,7 +237,6 @@ function stubDriver(name, found) {
           net.hostcache[n].map = found.map;
           net.hostcache[n].users = found.users;
           net.hostcache[n].maxusers = found.maxusers;
-          net.hostcache[n].driver = net_state.net_driverlevel;
           net_state.hostCacheCount = n + 1;
         }
       },
@@ -255,7 +250,6 @@ function withStubDrivers(found0, found1, fn) {
     d0: net.net_drivers[0],
     d1: net.net_drivers[1],
     numdrivers: net_state.net_numdrivers,
-    driverlevel: net_state.net_driverlevel,
     listening: net_state.listening,
     hostport: net_state.net_hostport,
     defaultport: net_state.DEFAULTnet_hostport,
@@ -279,7 +273,6 @@ function withStubDrivers(found0, found1, fn) {
     net.net_drivers[0] = saved.d0;
     net.net_drivers[1] = saved.d1;
     net_state.net_numdrivers = saved.numdrivers;
-    net_state.net_driverlevel = saved.driverlevel;
     net_state.listening = saved.listening;
     net_state.net_hostport = saved.hostport;
     net_state.DEFAULTnet_hostport = saved.defaultport;
@@ -309,9 +302,8 @@ Deno.test("listen sets net_state.listening and tells each initialised driver", (
     run("listen 1");
     assertEqual(net_state.listening, true, "listen 1");
     assertEqual(s0.calls.length, 1, "driver 0 told once");
-    assertEqual(s0.calls[0].join(), "Listen,true,0", "driver 0 call");
-    assertEqual(s1.calls[0].join(), "Listen,true,1", "driver 1 call");
-    assertEqual(net_state.net_driverlevel, 1, "loop leaves the last level");
+    assertEqual(s0.calls[0].join(), "Listen,true", "driver 0 call");
+    assertEqual(s1.calls[0].join(), "Listen,true", "driver 1 call");
 
     printed.length = 0;
     run("listen");
@@ -321,7 +313,7 @@ Deno.test("listen sets net_state.listening and tells each initialised driver", (
     s1.driver.initialized = false;
     run("listen 0");
     assertEqual(net_state.listening, false, "listen 0");
-    assertEqual(s0.calls[1].join(), "Listen,false,0", "driver 0 told off");
+    assertEqual(s0.calls[1].join(), "Listen,false", "driver 0 told off");
     assertEqual(s1.calls.length, 1, "an uninitialised driver is skipped");
   });
 });
@@ -376,7 +368,7 @@ Deno.test("slist drives slistInProgress and hostCacheCount, then resets the flag
     pollUntilDone();
     assertEqual(s0.calls.length, 0, "slistLocal false skips driver 0");
     assertEqual(
-      s1.calls.some((c) => c.join() === "SearchForHosts,true,1"),
+      s1.calls.some((c) => c.join() === "SearchForHosts,true"),
       true,
       "driver 1 sent a query",
     );
@@ -400,7 +392,7 @@ Deno.test("a silent slist prints nothing and searches the local driver", () => {
       pollUntilDone();
       assertEqual(printed.length, 0, "silent");
       assertEqual(
-        s0.calls.some((c) => c.join() === "SearchForHosts,false,0"),
+        s0.calls.some((c) => c.join() === "SearchForHosts,false"),
         true,
         "slistLocal true searches driver 0",
       );
@@ -409,4 +401,84 @@ Deno.test("a silent slist prints nothing and searches the local driver", () => {
       assertEqual(net_state.slistSilent, false, "slistSilent reset");
     },
   );
+});
+
+Deno.test("slist asks twice, 0.75 s apart, and reads replies every 0.1 s for 1.5 s", () => {
+  withStubDrivers(null, null, (_s0, s1) => {
+    const start = now;
+    const asked = [];
+    const read = [];
+    s1.driver.SearchForHosts = (xmit) => {
+      (xmit ? asked : read).push(now - start);
+    };
+    netMain.NET_Slist_f();
+    const FRAME = 0.01;
+    for (let i = 0; i < 300; i++) {
+      netMain.NET_Poll();
+      now += FRAME;
+    }
+
+    assertEqual(asked.length, 2, "queries");
+    assertEqual(asked[0], 0, "first query");
+    assertNear(asked[1], 0.75, FRAME * 1.5, "second query");
+    for (let i = 0; i < read.length; i++) {
+      const since = read[i] - (i > 0 ? read[i - 1] : 0);
+      assertNear(since, 0.1, FRAME * 1.5, "time before read " + i);
+    }
+    assertNear(read[read.length - 1], 1.5, 0.12, "last read");
+    assertEqual(net_state.slistInProgress, false, "finished");
+  });
+});
+
+Deno.test("a slist that a long frame delays still finishes, and can run again", () => {
+  withStubDrivers(null, null, (_s0, s1) => {
+    for (let i = 0; i < 2; i++) {
+      s1.calls.length = 0;
+      netMain.NET_Slist_f();
+      now += 5;
+      netMain.NET_Poll();
+      assertEqual(net_state.slistInProgress, false, "finished");
+      assertEqual(
+        s1.calls.map((c) => c.join()).join(" "),
+        "SearchForHosts,true SearchForHosts,false",
+        "one query, then one read",
+      );
+    }
+  });
+});
+
+Deno.test("a socket is refused once every one is open, until one is freed", () => {
+  const restoreSockets = useSockets(2);
+  const maxclients = svs.maxclients;
+  svs.maxclients = 4;
+  try {
+    const first = netMain.NET_NewQSocket(1);
+    const second = netMain.NET_NewQSocket(1);
+    assertEqual(first !== null && second !== null, true, "two sockets");
+    assertEqual(netMain.NET_NewQSocket(1), null, "a third");
+    netMain.NET_FreeQSocket(first);
+    assertEqual(first.disconnected, true, "freed");
+    assertEqual(netMain.NET_NewQSocket(1) !== null, true, "room again");
+  } finally {
+    svs.maxclients = maxclients;
+    restoreSockets();
+  }
+});
+
+Deno.test("NET_Shutdown closes the open sockets, newest first", () => {
+  const restoreSockets = useSockets(3);
+  try {
+    withStubDrivers(null, null, (_s0, s1) => {
+      const closed = [];
+      s1.driver.Close = (sock) => closed.push(sock.address);
+      s1.driver.Shutdown = () => closed.push("driver");
+      net.net_drivers[0].initialized = false;
+      for (const address of ["a", "b", "c"]) openSocket({ driver: 1, address });
+      netMain.NET_Shutdown();
+      assertEqual(closed.join(), "c,b,a,driver", "closing order");
+      assertEqual(openSockets().length, 0, "open sockets");
+    });
+  } finally {
+    restoreSockets();
+  }
 });

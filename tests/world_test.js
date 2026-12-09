@@ -415,7 +415,6 @@ function setBox(ent, origin, size) {
 // QuakeC functions 1..n that each call JS callback i, through a builtin:
 // function i is "builtin_i(); done", function n + i is builtin #i.
 function withTouchFunctions(callbacks, fn) {
-  const oldProgs = qcvm.progs;
   const oldFunctions = qcvm.pr_functions;
   const oldStatements = qcvm.pr_statements;
   const oldGlobalStruct = qcvm.pr_global_struct;
@@ -463,7 +462,6 @@ function withTouchFunctions(callbacks, fn) {
   }
 
   try {
-    qcvm.progs = { numfunctions: functions.length };
     qcvm.pr_functions = functions;
     PR_SetStatements(statements);
     qcvm.pr_global_struct = { self: 0, other: 0, time: 0 };
@@ -473,7 +471,6 @@ function withTouchFunctions(callbacks, fn) {
     qcvm.pr_numbuiltins = builtins.length;
     fn();
   } finally {
-    qcvm.progs = oldProgs;
     qcvm.pr_functions = oldFunctions;
     PR_SetStatements(oldStatements);
     qcvm.pr_global_struct = oldGlobalStruct;

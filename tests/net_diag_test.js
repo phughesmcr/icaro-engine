@@ -8,10 +8,10 @@ await import("../src/render/gl_rsurf.ts");
 const net = await import("../src/core/net/net.ts");
 const netMain = await import("../src/core/net/net_main.ts");
 const diag = await import("../src/core/net/net_diag.ts");
-const common = await import("../src/core/common.ts");
-const consolejs = await import("../src/core/console.ts");
-const cmd = await import("../src/core/cmd.ts");
-const cvar = await import("../src/core/cvar.ts");
+const common = await import("../src/core/common/common.ts");
+const consolejs = await import("../src/core/console/console.ts");
+const cmd = await import("../src/core/console/cmd.ts");
+const cvar = await import("../src/core/console/cvar.ts");
 
 /** What the fake transport has waiting: { reliable, sequence, ack } */
 const inbox = [];
@@ -19,10 +19,10 @@ const inbox = [];
 const driver = {
   name: "Fake",
   initialized: false,
-  Init: () => 0,
+  Init: () => true,
   Listen: () => {},
   SearchForHosts: () => {},
-  Connect: () => netMain.NET_NewQSocket(),
+  Connect: () => netMain.NET_NewQSocket(1),
   CheckNewConnections: () => null,
   // numbers the socket as NetChannel_Sequencer.parseIncoming does
   QGetMessage: (sock) => {
@@ -51,7 +51,7 @@ const printed = [];
 common.Con_SetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
-      args.length === 0 ? String(fmt) : consolejs._sprintf(fmt, ...args),
+      args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),
     ),
   () => {},
 );
@@ -74,17 +74,13 @@ netMain.NET_SetBrowserTransports({
 capture(() => {
   cmd.Cbuf_Init();
   cmd.Cmd_Init();
-  cvar.Cvar_Init();
   netMain.NET_Init();
 });
-
-let connections = 0;
 
 /** A bare remote socket, as a transport leaves a new one */
 function socket(over = {}) {
   return {
     driver: 1,
-    connecttime: ++connections,
     address: "peer",
     receiveSequence: -1,
     unreliableReceiveSequence: -1,
@@ -158,18 +154,6 @@ Deno.test("sequences wrap", () => {
   const d = diag.NET_DiagGet(sock);
   assertEqual(d.dropped, 1);
   assertEqual(d.filled, 3);
-});
-
-Deno.test("a reused socket starts again", () => {
-  const sock = socket();
-  arrive(sock, 0);
-  arrive(sock, 9);
-  sock.connecttime = ++connections;
-  assertEqual(diag.NET_DiagLoss(sock), -1);
-  arrive(sock, 100);
-  const d = diag.NET_DiagGet(sock);
-  assertEqual(d.dropped, 0);
-  assertEqual(d.filled, 1);
 });
 
 Deno.test("loopback and unnumbered messages aren't counted", () => {

@@ -3,7 +3,7 @@
 // built by synthetic_progs.js.
 
 import { assertEqual, assertThrows } from "./support/assert.js";
-import * as common from "../src/core/common.ts";
+import * as common from "../src/core/common/common.ts";
 import {
   ev_float,
   ev_function,
@@ -34,6 +34,7 @@ import {
 import {
   ED_FindFunction,
   PR_AllocEdicts,
+  pr_extfields,
   PR_LoadClientProgs,
   PR_LoadProgs,
 } from "../src/core/progs/pr_edict.ts";
@@ -44,6 +45,8 @@ import {
   PR_Edicts,
   PR_GetString,
   pr_profile,
+  PR_UnzoneString,
+  PR_ZoneString,
 } from "../src/core/progs/progs.ts";
 import {
   cl_qcvm,
@@ -58,8 +61,6 @@ import {
   SV_Server,
   SV_ServerStatic,
 } from "../src/core/server_context.ts";
-import "../src/core/server/progdefs.ts";
-import { TP_InitPrEdict } from "./support/pr_bind.js";
 import { parm, ProgsWriter } from "./support/synthetic_progs.js";
 
 const printed = [];
@@ -167,7 +168,6 @@ function withTwoVMs(body, options = {}) {
   const savedSv = server_context.sv;
   const savedError = server_context.Host_Error;
   const savedCrc = pr_profile.headerCrc;
-  const restoreSlots = TP_InitPrEdict();
   const errors = [];
 
   server_context.Host_Error = (message) => {
@@ -206,7 +206,6 @@ function withTwoVMs(body, options = {}) {
     server_context.sv = savedSv;
     server_context.Host_Error = savedError;
     pr_profile.headerCrc = savedCrc;
-    restoreSlots();
   }
 }
 
@@ -496,8 +495,10 @@ Deno.test("a bad second progs is not fatal", () => {
   });
 });
 
-Deno.test("a bad server progs is still a Host_Error", () => {
+Deno.test("a bad server progs is a Host_Error and leaves the last one loaded", () => {
   withTwoVMs(({ errors }) => {
+    const fields = { ...sv_qcvm };
+
     for (const [name, data, message] of badProgs()) {
       if (!["version", "CRC", "field def"].includes(name)) continue;
       const expected = {
@@ -513,7 +514,40 @@ Deno.test("a bad server progs is still a Host_Error", () => {
         `${name} ${message}`,
       );
       assertEqual(errors.join(), expected, name);
+      for (const key of Object.keys(fields)) {
+        assertEqual(sv_qcvm[key] === fields[key], true, `${name}: ${key}`);
+      }
     }
+  });
+});
+
+Deno.test("the server finds its extension fields once, when a progs loads", () => {
+  withTwoVMs(({ server }) => {
+    const found = () =>
+      `${pr_extfields.alpha}/${pr_extfields.scale}/` +
+      `${pr_extfields.gravity}/${pr_extfields.items2}`;
+    const p = new ProgsWriter();
+    p.field("alpha", ev_float, 104);
+    p.field("scale", ev_float, 105);
+    p.field("gravity", ev_float, 106);
+    p.field("items2", ev_float, 107);
+    PR_LoadProgs(p.build({ crc: CRC, entityfields: ENTITYFIELDS }));
+    assertEqual(found(), "104/105/106/107", "declared");
+
+    const [, bad] = badProgs()[0];
+    assertThrows(() => PR_LoadProgs(bad), /wrong version/);
+    assertEqual(found(), "104/105/106/107", "kept after a bad load");
+
+    PR_SwitchQCVM(cl_qcvm);
+    try {
+      PR_LoadClientProgs(server.data, "csprogs.dat");
+    } finally {
+      PR_SwitchQCVM(null);
+    }
+    assertEqual(found(), "104/105/106/107", "kept after a client load");
+
+    PR_LoadProgs(server.data);
+    assertEqual(found(), "-1/-1/-1/-1", "none declared");
   });
 });
 
@@ -537,4 +571,14 @@ Deno.test("state read before it is set throws an error that names it", () => {
     server_context.sv = saved.sv;
     server_context.svs = saved.svs;
   }
+});
+
+Deno.test("loading a server progs frees the last one's zoned strings", () => {
+  withTwoVMs(({ server }) => {
+    const first = PR_ZoneString("zoned");
+    PR_UnzoneString(first);
+    PR_LoadProgs(server.data);
+    const size = qcvm.pr_strings_size;
+    assertEqual(PR_ZoneString("new"), size, "not a block of the old table");
+  });
 });

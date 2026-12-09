@@ -25,7 +25,7 @@
 // Client state is then in src/core/client/client.ts (cl.time, cl.stats,
 // cl_entities) and
 // server state in src/core/server/server.ts (sv, svs). Commands go in with
-// Cbuf_AddText (src/core/cmd.ts) and run on the next frame.
+// Cbuf_AddText (src/core/console/cmd.ts) and run on the next frame.
 //
 // What is turned off, and how:
 // - Video: VID_Init runs in headless mode (no WebGLRenderer), and the client
@@ -69,19 +69,19 @@ import {
   COM_GameDirIsValid,
   COM_InitArgv,
   COM_SetContent,
-} from "../core/common.ts";
+} from "../core/common/common.ts";
 import {
   COM_AddGameDirectory,
   COM_AddPack,
   COM_AddPakSequence,
   COM_FetchPak,
   COM_SetLooseFileBasePaths,
-} from "../core/pak.ts";
+} from "../core/pak/pak.ts";
 import { Host_Frame, Host_Init } from "../core/host.ts";
 import { CL_Host_Register } from "../core/client/cl_host.ts";
 import type { GameChoice } from "../core/game_module.ts";
-import { Cbuf_AddText } from "../core/cmd.ts";
-import { Mod_SetLoadClientAssets } from "../core/model/model.ts";
+import { Cbuf_AddText } from "../core/console/cmd.ts";
+import { Mod_SetLoadClientAssets } from "../core/model/mod_shared.ts";
 import { ca_connected, cls, SIGNONS } from "../core/client/client.ts";
 import { NET_SetBrowserTransports } from "../core/net/net_main.ts";
 import {
@@ -166,6 +166,7 @@ function _registerWebSocket() {
       available: () => typeof WebSocket !== "undefined",
       driver: {
         name: "WebSocket",
+        initialized: false,
         Init: WS_Init,
         Listen: WS_Listen,
         SearchForHosts: WS_SearchForHosts,
@@ -285,7 +286,7 @@ function memoryStorage() {
  * An existing window or document is kept. localStorage is always replaced,
  * since Deno's own persists to disk.
  */
-export function headless_install_globals() {
+export function headless_install_globals(): void {
   Object.defineProperty(globalThis, "localStorage", {
     value: memoryStorage(),
     configurable: true,
@@ -340,6 +341,15 @@ function _pakMissing(pak: string): string {
     (pak === GD_BASE_PAK ? " (run deno task base-build)" : "");
 }
 
+/** Where the headless host finds its game data (headless_search_paths). */
+export interface HeadlessSearchPaths {
+  pak: string;
+  pak_sequence: boolean;
+  argv: string[];
+  game_dirs: string[];
+  loose_dirs: string[];
+}
+
 /**
  * What headless_init mounts for opts (see there), worked out without
  * touching the file system: { pak, pak_sequence, argv (com_argv, "quake"
@@ -347,7 +357,9 @@ function _pakMissing(pak: string): string {
  * ending in '/') }. Throws on a -game name that isn't one path component.
  * The mission packs' arguments are the installed content's (COM_SetContent).
  */
-export function headless_search_paths(opts: HeadlessOptions = {}) {
+export function headless_search_paths(
+  opts: HeadlessOptions = {},
+): HeadlessSearchPaths {
   const base = opts.base !== undefined ? _trimSlash(opts.base) : null;
   const pak = opts.pak !== undefined ?
     opts.pak :
@@ -420,7 +432,7 @@ export function headless_search_paths(opts: HeadlessOptions = {}) {
 export async function headless_init(
   choice: GameChoice,
   opts: HeadlessOptions = {},
-) {
+): Promise<void> {
   if (headless_initialized === true) {
     throw new Error("headless_init: the host is already running");
   }
@@ -495,7 +507,7 @@ export async function headless_init(
  * frame). Returns false when _Host_FilterTime skipped it (dt below
  * 1/host_maxfps); the time still counts toward the next frame.
  */
-export function headless_frame(dt = HEADLESS_FRAMETIME) {
+export function headless_frame(dt = HEADLESS_FRAMETIME): boolean {
   const before = host_timing.host_framecount;
   Host_Frame(dt);
   return host_timing.host_framecount !== before;
@@ -512,7 +524,7 @@ const _nextTask = () => new Promise((resolve) => setTimeout(resolve, 0));
 export async function headless_wait_signon(
   max_frames = 1000,
   dt = HEADLESS_FRAMETIME,
-) {
+): Promise<number> {
   for (let frames = 0; frames < max_frames; frames++) {
     if (cls.signon === SIGNONS) return frames;
     headless_frame(dt);
@@ -536,7 +548,7 @@ export async function headless_map(
   name: string,
   max_frames = 1000,
   dt = HEADLESS_FRAMETIME,
-) {
+): Promise<number> {
   if (/["\s;]/.test(name) === true) {
     throw new Error("headless_map: bad map name " + JSON.stringify(name));
   }
@@ -584,7 +596,10 @@ export async function headless_run(
  * websocket option) and resolves once the client has signed on. Rejects
  * after timeout_seconds.
  */
-export async function headless_connect(url: string, timeout_seconds = 30) {
+export async function headless_connect(
+  url: string,
+  timeout_seconds = 30,
+): Promise<void> {
   if (WS_IsWebSocketURL(url) === false || /["\s;]/.test(url) === true) {
     throw new Error("headless_connect: bad address " + JSON.stringify(url));
   }

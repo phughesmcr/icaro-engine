@@ -7,7 +7,6 @@ import { SV_BroadcastPrintf } from "./sv_send.ts";
 import {
   Con_DPrintf,
   Con_Printf,
-  LOC_GetString,
   MSG_WriteAngle,
   MSG_WriteByte,
   MSG_WriteChar,
@@ -16,7 +15,8 @@ import {
   MSG_WriteShort,
   MSG_WriteString,
   type sizebuf_t,
-} from "../common.ts";
+} from "../common/common.ts";
+import { LOC_GetString } from "../common/loc.ts";
 import {
   anglemod,
   AngleVectors,
@@ -40,6 +40,7 @@ import {
 } from "../engine_defs.ts";
 import {
   ev_entity,
+  ev_ext_integer,
   ev_float,
   ev_string,
   ev_vector,
@@ -62,9 +63,9 @@ import {
   G_STRING,
   G_VECTOR,
   NUM_FOR_EDICT,
-  PR_ClearZoneStrings,
   PR_Edicts,
   PR_GetString,
+  PR_HostError,
   PR_strcmp_ofs,
   PROG_TO_EDICT,
   RETURN_EDICT,
@@ -73,11 +74,11 @@ import { Q_FloatToInt } from "../progs/pr_sprintf.ts";
 import {
   ED_Alloc,
   ED_Free,
-  ED_Print,
   ED_PrintEdicts,
   ED_PrintNum,
 } from "../progs/pr_edict.ts";
-import { PR_HostError, PR_RunError } from "../progs/pr_exec.ts";
+import { ED_Print } from "../progs/pr_print.ts";
+import { PR_RunError } from "../progs/pr_exec.ts";
 import {
   MOVE_NORMAL,
   SV_LeafTree,
@@ -102,8 +103,8 @@ import {
   SV_StartSound,
   SV_WriteStaticScale,
 } from "./sv_main.ts";
-import { Cbuf_AddText, Cmd_ExecuteString, src_client } from "../cmd.ts";
-import { SV_ClientCommandAllowed } from "./sv_user.ts";
+import { Cbuf_AddText } from "../console/cmd.ts";
+import { SV_ExecuteUserCommand } from "./sv_user.ts";
 import {
   customstat_t,
   FL_FLY,
@@ -115,7 +116,8 @@ import {
   svs,
   teamplay,
 } from "./server.ts";
-import { Mod_ForName, Mod_LeafPVS, Mod_PointInLeaf } from "../model/model.ts";
+import { Mod_ForName, Mod_PointInLeaf } from "../model/model.ts";
+import { Mod_LeafPVS } from "../model/mod_shared.ts";
 import {
   svc_centerprint,
   svc_lightstyle,
@@ -127,7 +129,6 @@ import {
 import { type builtin_t, PR_GlobalStruct, qcvm } from "../progs/progs_state.ts";
 import { PR_ParmKey } from "./progdefs.ts";
 import { server_context, SV_Server } from "../server_context.ts";
-import { host_state } from "../host_state.ts";
 import {
   PF_acos,
   PF_ArgC,
@@ -188,8 +189,8 @@ import {
 
 // BUILT-IN FUNCTIONS
 
-// svs.clients, qcvm.pr_xfunction and qcvm.pr_functions carry "!": a builtin
-// runs only from loaded progs on a running server, and C reads them unchecked.
+// svs.clients and qcvm.pr_xfunction carry "!": a builtin runs only from loaded
+// progs on a running server, and C reads them unchecked.
 
 /**
  * This is a TERMINAL error, which will kill off the entire server.
@@ -197,7 +198,7 @@ import {
  *
  * error(value)
  */
-function PF_error() {
+function PF_error(): void {
   const s = PF_VarString(0);
   Con_Printf(
     "======SERVER ERROR in %s:\n%s\n",
@@ -216,7 +217,7 @@ function PF_error() {
  *
  * objerror(value)
  */
-function PF_objerror() {
+function PF_objerror(): void {
   const s = PF_VarString(0);
   Con_Printf(
     "======OBJECT ERROR in %s:\n%s\n",
@@ -236,7 +237,7 @@ function PF_objerror() {
  * Writes new values for v_forward, v_up, and v_right based on angles
  * makevectors(vector)
  */
-function PF_makevectors() {
+function PF_makevectors(): void {
   const ang = G_VECTOR(OFS_PARM0);
   const globals = PR_GlobalStruct();
   const forward = globals.v_forward;
@@ -246,7 +247,7 @@ function PF_makevectors() {
 }
 
 /** setorigin (entity, origin) */
-function PF_setorigin() {
+function PF_setorigin(): void {
   const e = G_EDICT(OFS_PARM0);
   const org = G_VECTOR(OFS_PARM1);
   VectorCopy(org, e.v.origin);
@@ -258,7 +259,7 @@ function PF_setorigin() {
  *
  * setsize (entity, minvector, maxvector)
  */
-function PF_setsize() {
+function PF_setsize(): void {
   const e = G_EDICT(OFS_PARM0);
   const min = G_VECTOR(OFS_PARM1);
   const max = G_VECTOR(OFS_PARM2);
@@ -277,7 +278,7 @@ function PF_setsize() {
 }
 
 /** setmodel(entity, model) */
-function PF_setmodel() {
+function PF_setmodel(): void {
   const e = G_EDICT(OFS_PARM0);
   const m = G_STRING(OFS_PARM1);
 
@@ -293,7 +294,7 @@ function PF_setmodel() {
       i >= SV_Server().model_precache.length ||
       SV_Server().model_precache[i] == null
     ) {
-      PR_RunError("no precache: %s\n", m);
+      PR_RunError("no precache: " + m + "\n");
     }
   }
 
@@ -320,7 +321,7 @@ function PF_setmodel() {
  *
  * bprint(value)
  */
-function PF_bprint() {
+function PF_bprint(): void {
   const s = PF_VarString(0);
   SV_BroadcastPrintf("%s", s);
 }
@@ -330,7 +331,7 @@ function PF_bprint() {
  *
  * sprint(clientent, value)
  */
-function PF_sprint() {
+function PF_sprint(): void {
   const entnum = G_EDICTNUM(OFS_PARM0);
   const s = PF_VarString(1);
 
@@ -339,7 +340,7 @@ function PF_sprint() {
     return;
   }
 
-  const client = svs.clients![entnum - 1];
+  const client = svs.clients[entnum - 1];
   if (client) {
     MSG_WriteByte(client.message, svc_print);
     MSG_WriteString(client.message, s);
@@ -351,7 +352,7 @@ function PF_sprint() {
  *
  * centerprint(clientent, value)
  */
-function PF_centerprint() {
+function PF_centerprint(): void {
   const entnum = G_EDICTNUM(OFS_PARM0);
   const s = PF_VarString(1);
 
@@ -360,7 +361,7 @@ function PF_centerprint() {
     return;
   }
 
-  const client = svs.clients![entnum - 1];
+  const client = svs.clients[entnum - 1];
   if (client) {
     MSG_WriteByte(client.message, svc_centerprint);
     MSG_WriteString(client.message, s);
@@ -368,7 +369,7 @@ function PF_centerprint() {
 }
 
 /** particle(origin, color, count) */
-function PF_particle() {
+function PF_particle(): void {
   const org = G_VECTOR(OFS_PARM0);
   const dir = G_VECTOR(OFS_PARM1);
   const color = G_FLOAT(OFS_PARM2);
@@ -383,7 +384,7 @@ function PF_Signon(): sizebuf_t {
   return signon;
 }
 
-function PF_ambientsound() {
+function PF_ambientsound(): void {
   const pos = G_VECTOR(OFS_PARM0);
   const samp = G_STRING(OFS_PARM1);
   const vol = G_FLOAT(OFS_PARM2);
@@ -422,7 +423,7 @@ function PF_ambientsound() {
  * Each entity can have eight independent sound sources, like voice,
  * weapon, feet, etc.
  */
-function PF_sound() {
+function PF_sound(): void {
   const entity = G_EDICT(OFS_PARM0);
   const channel = G_FLOAT(OFS_PARM1) | 0;
   const sample = G_STRING(OFS_PARM2);
@@ -451,7 +452,7 @@ function PF_sound() {
  *
  * traceline (vector1, vector2, tryents, ignore)
  */
-function PF_traceline() {
+function PF_traceline(): void {
   const v1 = G_VECTOR(OFS_PARM0);
   const v2 = G_VECTOR(OFS_PARM1);
   const nomonsters = G_FLOAT(OFS_PARM2) | 0;
@@ -651,7 +652,7 @@ function PF_newcheckclient(check: number): number {
   return i;
 }
 
-function PF_checkclient() {
+function PF_checkclient(): void {
   const sv = SV_Server();
 
   // find a new check if on a new frame
@@ -692,14 +693,14 @@ function PF_checkclient() {
  *
  * stuffcmd (clientent, value)
  */
-function PF_stuffcmd() {
+function PF_stuffcmd(): void {
   const entnum = G_EDICTNUM(OFS_PARM0);
   if (entnum < 1 || entnum > (svs.maxclients || 1)) {
     PR_RunError("Parm 0 not a client");
   }
 
   const str = G_STRING(OFS_PARM1);
-  const client = svs.clients![entnum - 1];
+  const client = svs.clients[entnum - 1];
   if (client) {
     MSG_WriteByte(client.message, svc_stufftext);
     MSG_WriteString(client.message, str);
@@ -711,7 +712,7 @@ function PF_stuffcmd() {
  *
  * findradius (origin, radius)
  */
-function PF_findradius() {
+function PF_findradius(): void {
   let chain = PR_Edicts()[0];
 
   const org = G_VECTOR(OFS_PARM0);
@@ -742,18 +743,18 @@ function PF_findradius() {
   RETURN_EDICT(chain);
 }
 
-function PF_Spawn() {
+function PF_Spawn(): void {
   const ed = ED_Alloc();
   RETURN_EDICT(ed);
 }
 
-function PF_Remove() {
+function PF_Remove(): void {
   const ed = G_EDICT(OFS_PARM0);
   ED_Free(ed);
 }
 
 // entity (entity start, .string field, string match) find = #5;
-function PF_Find() {
+function PF_Find(): void {
   let e = G_EDICTNUM(OFS_PARM0);
   const f = G_INT(OFS_PARM1);
 
@@ -783,12 +784,12 @@ function PR_CheckEmptyString(s: string | null): void {
   }
 }
 
-function PF_precache_file() {
+function PF_precache_file(): void {
   // precache_file is only used to copy files with qcc, it does nothing
   G_INT_SET(OFS_RETURN, G_INT(OFS_PARM0));
 }
 
-function PF_precache_sound() {
+function PF_precache_sound(): void {
   const s = G_STRING(OFS_PARM0);
   G_INT_SET(OFS_RETURN, G_INT(OFS_PARM0));
   PR_CheckEmptyString(s);
@@ -813,7 +814,7 @@ function PF_precache_sound() {
   }
 }
 
-function PF_precache_model() {
+function PF_precache_model(): void {
   const s = G_STRING(OFS_PARM0);
   G_INT_SET(OFS_RETURN, G_INT(OFS_PARM0));
   PR_CheckEmptyString(s);
@@ -839,16 +840,16 @@ function PF_precache_model() {
   }
 }
 
-function PF_coredump() {
+function PF_coredump(): void {
   ED_PrintEdicts();
 }
 
-function PF_eprint() {
+function PF_eprint(): void {
   ED_PrintNum(G_EDICTNUM(OFS_PARM0));
 }
 
 /** float(float yaw, float dist) walkmove */
-function PF_walkmove() {
+function PF_walkmove(): void {
   const globals = PR_GlobalStruct();
   const ent = PROG_TO_EDICT(globals.self);
   const yaw = G_FLOAT(OFS_PARM0);
@@ -877,7 +878,7 @@ function PF_walkmove() {
 }
 
 /** void() droptofloor */
-function PF_droptofloor() {
+function PF_droptofloor(): void {
   const ent = PROG_TO_EDICT(PR_GlobalStruct().self);
 
   const end = droptofloor_end;
@@ -906,7 +907,7 @@ function PF_droptofloor() {
 }
 
 /** void(float style, string value) lightstyle */
-function PF_lightstyle() {
+function PF_lightstyle(): void {
   const style = G_FLOAT(OFS_PARM0) | 0;
   const val = G_STRING(OFS_PARM1);
 
@@ -929,7 +930,7 @@ function PF_lightstyle() {
   }
 
   for (let j = 0; j < svs.maxclients; j++) {
-    const client = svs.clients![j];
+    const client = svs.clients[j];
     if (!client) continue;
     if (client.active || client.spawned) {
       MSG_WriteChar(client.message, svc_lightstyle);
@@ -939,18 +940,18 @@ function PF_lightstyle() {
   }
 }
 
-function PF_checkbottom() {
+function PF_checkbottom(): void {
   const ent = G_EDICT(OFS_PARM0);
   G_FLOAT_SET(OFS_RETURN, SV_CheckBottom(ent) ? 1 : 0);
 }
 
-function PF_pointcontents() {
+function PF_pointcontents(): void {
   const v = G_VECTOR(OFS_PARM0);
   G_FLOAT_SET(OFS_RETURN, SV_PointContents(v));
 }
 
 /** entity nextent(entity) */
-function PF_nextent() {
+function PF_nextent(): void {
   let i = G_EDICTNUM(OFS_PARM0);
 
   while (true) {
@@ -974,7 +975,7 @@ function PF_nextent() {
 // vector aim(entity, missilespeed)
 const DAMAGE_AIM = 2;
 
-function PF_aim() {
+function PF_aim(): void {
   const ent = G_EDICT(OFS_PARM0);
   const teamplayValue = teamplay.value;
   // speed = G_FLOAT( OFS_PARM1 ); // not used in original C
@@ -1049,7 +1050,7 @@ function PF_aim() {
 }
 
 /** This was a major timewaster in progs, so it was converted to C */
-function PF_changeyaw() {
+function PF_changeyaw(): void {
   const ent = PROG_TO_EDICT(PR_GlobalStruct().self);
   const current = anglemod(ent.v.angles[1]);
   const ideal = ent.v.ideal_yaw;
@@ -1090,7 +1091,7 @@ const MSG_ONE = 1; // reliable to one (msg_entity)
 const MSG_ALL = 2; // reliable to all
 const MSG_INIT = 3; // write to the init string
 
-function WriteDest() {
+function WriteDest(): sizebuf_t | null {
   const dest = G_FLOAT(OFS_PARM0) | 0;
 
   switch (dest) {
@@ -1104,7 +1105,7 @@ function WriteDest() {
         return null;
       }
 
-      const client = svs.clients![entnum - 1];
+      const client = svs.clients[entnum - 1];
       return client.message;
     }
 
@@ -1118,48 +1119,48 @@ function WriteDest() {
   }
 }
 
-function PF_WriteByte() {
+function PF_WriteByte(): void {
   const dest = WriteDest();
   if (dest) MSG_WriteByte(dest, G_FLOAT(OFS_PARM1) | 0);
 }
 
-function PF_WriteChar() {
+function PF_WriteChar(): void {
   const dest = WriteDest();
   if (dest) MSG_WriteChar(dest, G_FLOAT(OFS_PARM1) | 0);
 }
 
-function PF_WriteShort() {
+function PF_WriteShort(): void {
   const dest = WriteDest();
   if (dest) MSG_WriteShort(dest, G_FLOAT(OFS_PARM1) | 0);
 }
 
-function PF_WriteLong() {
+function PF_WriteLong(): void {
   const dest = WriteDest();
   if (dest) MSG_WriteLong(dest, G_FLOAT(OFS_PARM1) | 0);
 }
 
-function PF_WriteCoord() {
+function PF_WriteCoord(): void {
   const dest = WriteDest();
   if (dest) MSG_WriteCoord(dest, G_FLOAT(OFS_PARM1));
 }
 
-function PF_WriteAngle() {
+function PF_WriteAngle(): void {
   const dest = WriteDest();
   if (dest) MSG_WriteAngle(dest, G_FLOAT(OFS_PARM1));
 }
 
-function PF_WriteString() {
+function PF_WriteString(): void {
   const dest = WriteDest();
   // Ironwail localizes this too: svc_finale "$qc_finale_end"
   if (dest) MSG_WriteString(dest, LOC_GetString(G_STRING(OFS_PARM1)));
 }
 
-function PF_WriteEntity() {
+function PF_WriteEntity(): void {
   const dest = WriteDest();
   if (dest) MSG_WriteShort(dest, NUM_FOR_EDICT(G_EDICT(OFS_PARM1)));
 }
 
-function PF_makestatic() {
+function PF_makestatic(): void {
   const ent = G_EDICT(OFS_PARM0);
 
   //johnfitz -- don't send invisible static entities
@@ -1191,7 +1192,7 @@ function PF_makestatic() {
   ED_Free(ent);
 }
 
-function PF_setspawnparms() {
+function PF_setspawnparms(): void {
   const ent = G_EDICT(OFS_PARM0);
   const i = NUM_FOR_EDICT(ent);
   if (i < 1 || i > svs.maxclients) {
@@ -1199,13 +1200,13 @@ function PF_setspawnparms() {
   }
 
   // copy spawn parms out of the client_t
-  const client = svs.clients![i - 1];
+  const client = svs.clients[i - 1];
   for (let j = 0; j < 16; j++) { // NUM_SPAWN_PARMS = 16
     PR_GlobalStruct()[PR_ParmKey(j)] = client.spawn_parms[j];
   }
 }
 
-function PF_changelevel() {
+function PF_changelevel(): void {
   // make sure we don't issue two changelevels
   if (svs.changelevel_issued) {
     return;
@@ -1216,7 +1217,7 @@ function PF_changelevel() {
   Cbuf_AddText("changelevel " + s + "\n");
 }
 
-function SV_MoveToGoal() {
+function SV_MoveToGoal(): void {
   SV_MoveToGoal_Real();
 }
 
@@ -1228,7 +1229,7 @@ function SV_MoveToGoal() {
 // with "Bad builtin call number".
 
 // 2021 re-release: float() finaleFinished = #79
-function PF_finalefinished() {
+function PF_finalefinished(): void {
   G_FLOAT_SET(OFS_RETURN, 0);
 }
 
@@ -1236,7 +1237,7 @@ function PF_finalefinished() {
 // The KEX engine returns the player's PEF_CHANGEONLYNEW / PEF_CHANGENEVER
 // weapon-switch preferences; Ironwail (pr_cmds.c PF_CheckPlayerEXFlags) has
 // no such settings and returns 0, so pickups switch weapons as in id's QC.
-function PF_CheckPlayerEXFlags() {
+function PF_CheckPlayerEXFlags(): void {
   G_FLOAT_SET(OFS_RETURN, 0);
 }
 
@@ -1244,7 +1245,7 @@ function PF_CheckPlayerEXFlags() {
 // ex_walkpathtogoal. The KEX engine paths monsters along its .nav graphs;
 // Ironwail (pr_cmds.c PF_walkpathtogoal) returns 0 (PATH_ERROR), and the QC
 // falls back to movetogoal.
-function PF_walkpathtogoal() {
+function PF_walkpathtogoal(): void {
   G_FLOAT_SET(OFS_RETURN, 0); // PATH_ERROR
 }
 
@@ -1254,7 +1255,7 @@ function PF_walkpathtogoal() {
  *
  * localsound(clientent, sample)
  */
-function PF_localsound() {
+function PF_localsound(): void {
   const entnum = G_EDICTNUM(OFS_PARM0);
   const sample = G_STRING(OFS_PARM1);
 
@@ -1263,12 +1264,8 @@ function PF_localsound() {
     return;
   }
 
-  SV_LocalSound(svs.clients![entnum - 1], sample);
+  SV_LocalSound(svs.clients[entnum - 1], sample);
 }
-
-// Ironwail's etype_t ev_ext_integer (pr_comp.h). Typed number so that
-// PR_CustomStat's switch leaves type a number for Ironwail's ev_string test.
-const ev_ext_integer: number = 8;
 
 // The registrations live in server.ts, where SV_WriteStats reads them.
 export { sv_customstats };
@@ -1277,6 +1274,8 @@ function PR_CustomStat(idx: number, type: number): customstat_t | null {
   if (idx < 0 || idx >= MAX_CL_STATS) {
     return null;
   }
+  // Ironwail's test below; the switch has already refused strings
+  const isString = type === ev_string;
   switch (type) {
     case ev_ext_integer:
     case ev_float:
@@ -1291,7 +1290,7 @@ function PR_CustomStat(idx: number, type: number): customstat_t | null {
   for (i = 0; i < sv_customstats.length; i++) {
     const stat = sv_customstats[i];
     if (
-      stat.idx === idx && (stat.type === ev_string) === (type === ev_string)
+      stat.idx === idx && (stat.type === ev_string) === isString
     ) {
       break;
     }
@@ -1312,7 +1311,7 @@ function PR_CustomStat(idx: number, type: number): customstat_t | null {
  * As in Ironwail, QuakeSpasm-Spiked and QuakeSpasm, ev_string is refused,
  * although Arcane Dimensions asks for string stats.
  */
-function PF_clientstat() {
+function PF_clientstat(): void {
   const idx = Q_FloatToInt(G_FLOAT(OFS_PARM0));
   const type = Q_FloatToInt(G_FLOAT(OFS_PARM1));
   const fldofs = G_INT(OFS_PARM2);
@@ -1331,21 +1330,15 @@ function PF_clientstat() {
  *
  * Ironwail's Cmd_ExecuteString runs only client commands for src_client.
  * Icaro's runs anything, and the server checks a client's commands against
- * id's list first (SV_ClientCommandAllowed), so this checks the same list.
+ * id's list first (SV_ClientCommandAllowed), so SV_ExecuteUserCommand checks
+ * the same list here, and sets host_client to the client and back.
  */
-function PF_clientcommand() {
+function PF_clientcommand(): void {
   const ed = G_EDICT(OFS_PARM0);
   const str = G_STRING(OFS_PARM1);
   const i = NUM_FOR_EDICT(ed) - 1;
-  if (i >= 0 && i < svs.maxclients && svs.clients![i].active) {
-    const ohc = host_state.host_client;
-    host_state.host_client = svs.clients![i];
-    if (SV_ClientCommandAllowed(str)) {
-      Cmd_ExecuteString(str, src_client);
-    } else {
-      Con_DPrintf("%s tried to %s\n", host_state.host_client.name, str);
-    }
-    host_state.host_client = ohc;
+  if (i >= 0 && i < svs.maxclients && svs.clients[i].active) {
+    SV_ExecuteUserCommand(svs.clients[i], str, true);
   } else {
     Con_Printf("PF_clientcommand: not a client\n");
   }
@@ -1652,13 +1645,12 @@ const pr_builtin_table = (function () {
  * Called by PR_LoadProgs once the server's progs is parsed. Mirrors the second
  * half of Ironwail's PR_InitBuiltins: a function declared "= #0" (no
  * statements, parms or locals) is bound by name to the builtin with that name.
- * Also resets the state the extension builtins keep per progs: zoned strings
- * (they live in the string table that PR_LoadProgs replaces), tokens and the
+ * Also resets the state the extension builtins keep per progs: tokens and the
  * clientstat registrations.
  */
 export function PR_InitProgsBuiltins(): void {
-  for (let i = 0; i < qcvm.pr_functions!.length; i++) {
-    const func = qcvm.pr_functions![i];
+  for (let i = 0; i < qcvm.pr_functions.length; i++) {
+    const func = qcvm.pr_functions[i];
     if (
       func.first_statement !== 0 || func.parm_start !== 0 || func.locals !== 0
     ) {
@@ -1671,7 +1663,6 @@ export function PR_InitProgsBuiltins(): void {
     }
   }
 
-  PR_ClearZoneStrings();
   PR_ClearQCTokens();
   sv_customstats.length = 0;
 }

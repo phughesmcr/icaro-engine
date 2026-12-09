@@ -2,7 +2,7 @@
 import { assert, assertEqual } from "./support/assert.js";
 import { withInputDom } from "./support/fake_input_dom.js";
 import { host_timing } from "../src/core/host_state.ts";
-import { key_state } from "../src/core/key_state.ts";
+import { key_state } from "../src/core/keys/key_state.ts";
 import { r_state } from "../src/render/r_state.ts";
 
 // Load the renderer's module cycle in its safe order.
@@ -16,8 +16,8 @@ const { TR_BindClient, cl_frame } = await import("./support/render_bind.js");
 TR_BindClient();
 const { cl } = await import("../src/core/client/client.ts");
 await import("../src/core/host.ts");
-const cvarModule = await import("../src/core/cvar.ts");
-const keys = await import("../src/core/keys.ts");
+const cvarModule = await import("../src/core/console/cvar.ts");
+const keys = await import("../src/core/keys/keys.ts");
 const input = await import("../src/platform/browser/in_web.ts");
 
 // Entering WebXR: the on-page ENTER VR button is shown alongside Quest

@@ -1,5 +1,5 @@
 // Shared setup for the WebTransport driver lifecycle tests: the server
-// driver wired to the real net_main socket pool, plus raw-client helpers.
+// driver wired to net_main's real sockets, plus raw-client helpers.
 
 // net_driver.js comes first: it bootstraps the module graph.
 const {
@@ -125,7 +125,7 @@ export function setupServer({ maxclients = 2, sockets = 8, config = {} } = {}) {
     sockets,
   });
 
-  server.WT_SetSocketAllocator(netMain.NET_NewQSocket);
+  server.WT_SetSocketAllocator((pending) => netMain.NET_NewQSocket(1, pending));
   server.WT_SetSocketFreer(netMain.NET_FreeQSocket);
   server.WT_SetConfig({
     ...DEFAULT_CONFIG,

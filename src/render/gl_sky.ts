@@ -19,13 +19,12 @@
 
 import { SERVER_OK } from "../platform/trust.ts";
 import * as THREE from "three";
-import { COM_Parse, Con_Printf } from "../core/common.ts";
-import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "../core/cmd.ts";
-import {} from "../core/cvar.ts";
-import { COM_EnsureFile } from "../core/pak.ts";
+import { ComParser, Con_Printf } from "../core/common/common.ts";
+import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "../core/console/cmd.ts";
+import {} from "../core/console/cvar.ts";
+import { COM_EnsureFile } from "../core/pak/pak.ts";
 import { URLCfg_AssetPathIsSafe } from "../platform/sys.ts";
 import { Image_LoadImage, type image_t } from "../core/image.ts";
-import { parse_state } from "../core/parse_state.ts";
 
 const suf = ["rt", "bk", "lf", "ft", "up", "dn"];
 
@@ -250,30 +249,28 @@ function Sky_ParseWorldspawn(
     return;
   }
 
-  let data = COM_Parse(entities);
-  if (data === null) { // should never happen
+  const parser = new ComParser(entities);
+  if (parser.next() === false) { // should never happen
     return; // error
   }
-  if (parse_state.com_token.charAt(0) !== "{") { // should never happen
+  if (parser.token.charAt(0) !== "{") { // should never happen
     return; // error
   }
   while (true) {
-    data = COM_Parse(data);
-    if (data === null) {
+    if (parser.next() === false) {
       return; // error
     }
-    if (parse_state.com_token.charAt(0) === "}") {
+    if (parser.token.charAt(0) === "}") {
       break; // end of worldspawn
     }
-    const key = (parse_state.com_token.charAt(0) === "_" ?
-      parse_state.com_token.substring(1) :
-      parse_state.com_token)
+    const key = (parser.token.charAt(0) === "_" ?
+      parser.token.substring(1) :
+      parser.token)
       .replace(/ +$/, "");
-    data = COM_Parse(data);
-    if (data === null) {
+    if (parser.next() === false) {
       return; // error
     }
-    fn(key, parse_state.com_token);
+    fn(key, parser.token);
   }
 }
 

@@ -10,7 +10,7 @@
 // data found in the same data folder (CLIENT_COMMERCIAL_DIRS). Loose files in
 // the game directory don't ship.
 //
-// The pak reader here is the build's own, a pure function: src/core/pak.ts
+// The pak reader here is the build's own, a pure function: src/core/pak/pak.ts
 // COM_LoadPackDirectory writes com_modified, prints and records the pack.
 
 import { quakeProducts } from "../../src/games/quake/products.ts";

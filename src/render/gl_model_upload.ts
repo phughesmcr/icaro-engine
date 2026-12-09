@@ -10,10 +10,9 @@ import * as THREE from "three";
 import {
   gl_texture_anisotropy,
   Mod_RegisterUploader,
-  TexMgr_AlphaEdgeFix,
 } from "../core/model/model.ts";
 import { d_8to24table, vid, vid_state } from "../platform/vid_state.ts";
-import { Cvar_RegisterVariable, Cvar_SetValue } from "../core/cvar.ts";
+import { Cvar_RegisterVariable, Cvar_SetValue } from "../core/console/cvar.ts";
 import {
   GL_SubdivideSurface as GL_SubdivideSurface_warp,
   GL_Warp_SetLoadmodel,
@@ -24,8 +23,12 @@ import {
 } from "./gl_mesh.ts";
 import { Mod_LoadMD5MeshModel as Mod_LoadMD5MeshModel_md5 } from "./gl_md5.ts";
 import { r_nolerp_list } from "../core/render.ts";
-import { Con_Printf } from "../core/common.ts";
-import { Image_FindExternal, Image_LoadExternal } from "../core/image.ts";
+import { Con_Printf } from "../core/common/common.ts";
+import {
+  Image_FindExternal,
+  Image_LoadExternal,
+  TexMgr_AlphaEdgeFix,
+} from "../core/image.ts";
 import {
   _allGameTextures,
   GL_RegisterTexture,

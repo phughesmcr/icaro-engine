@@ -11,7 +11,7 @@ import {
   COM_GameDirArgs,
   COM_InitArgv,
   COM_SetContent,
-} from "../core/common.ts";
+} from "../core/common/common.ts";
 import { Perf_Mark, Perf_Measure } from "../platform/perf_marks.ts";
 import {
   Host_Init,
@@ -28,8 +28,11 @@ import { game_client_state } from "../core/game_client.ts";
 import type { ClientPic } from "../core/game_module.ts";
 import { contentGame } from "./client_games.ts";
 import { HostGuard_Create } from "./host_guard.ts";
-import { Cvar_RegisterVariable, Cvar_SetTransient } from "../core/cvar.ts";
-import { Con_Printf } from "../core/console.ts";
+import {
+  Cvar_RegisterVariable,
+  Cvar_SetTransient,
+} from "../core/console/cvar.ts";
+import { Con_Printf } from "../core/console/console.ts";
 import {
   COM_AddEnginePak,
   COM_AddGameDirectory,
@@ -37,12 +40,12 @@ import {
   COM_ENGINE_PAK_URL,
   COM_FindFile,
   COM_SetLooseFileBasePaths,
-} from "../core/pak.ts";
+} from "../core/pak/pak.ts";
 import { Pak_DropPrefetched } from "../platform/pak_prefetch.ts";
 import { SCR_ModalMessage, SCR_SetA11yHook } from "../core/client/gl_screen.ts";
 import { CL_SetPrintHook } from "../core/client/cl_parse.ts";
-import { key_state } from "../core/key_state.ts";
-import { key_menu } from "../core/keys.ts";
+import { key_state } from "../core/keys/key_state.ts";
+import { key_menu } from "../core/keys/keys.ts";
 import { SIGNONS } from "../core/client_host.ts";
 import {
   STAT_HEALTH,
@@ -59,7 +62,7 @@ import {
   A11y_ServerPrint,
 } from "../platform/browser/a11y_mirror.ts";
 import type { A11yGame } from "../platform/browser/a11y_mirror.ts";
-import { Cbuf_AddText } from "../core/cmd.ts";
+import { Cbuf_AddText } from "../core/console/cmd.ts";
 import {
   NET_AcceptLobby,
   NET_LobbyJoinURL,
@@ -187,7 +190,7 @@ function Engine_Canvas(): HTMLCanvasElement {
 }
 
 /** Whether a game (not a demo) is running: what a PWA relaunch asks. */
-export function Engine_IsPlaying() {
+export function Engine_IsPlaying(): boolean {
   return cls.state === ca_connected && cls.demoplayback === false;
 }
 
@@ -333,7 +336,7 @@ function Agent_API() {
  */
 export async function Engine_Start(
   { desktop, urlCfg, urlParams, base, basedir, id1dir, argv }: Engine_StartArgs,
-) {
+): Promise<void> {
   if (desktop !== null && desktop.renderer !== null) {
     VID_SetRendererOverride(desktop.renderer);
   }

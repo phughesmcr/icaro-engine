@@ -17,15 +17,25 @@ import { TD_Mount } from "./support/test_data.js";
 import { server_context } from "../src/core/server_context.ts";
 import { qcvm } from "../src/core/progs/progs_state.ts";
 import { host_state } from "../src/core/host_state.ts";
-import { msg_state } from "../src/core/msg_state.ts";
+import {
+  MSG_ANGLE_16,
+  MSG_ANGLE_8,
+  MSG_ANGLE_FLOAT,
+  MSG_COORD_16,
+  MSG_COORD_24,
+  MSG_COORD_FLOAT,
+  MSG_COORD_INT32_16,
+  MSG_COORD_INT32_8,
+  msg_state,
+} from "../src/core/common/msg_state.ts";
 
 // Bootstrap the client renderer graph in its established safe import order.
 await import("../src/render/gl_rsurf.ts");
 
-const common = await import("../src/core/common.ts");
+const common = await import("../src/core/common/common.ts");
 const net = await import("../src/core/net/net.ts");
 const net_loop = await import("../src/core/net/net_loop.ts");
-const pak = await import("../src/core/pak.ts");
+const pak = await import("../src/core/pak/pak.ts");
 const {
   MIN_EDICTS,
   MAX_EDICTS,
@@ -135,7 +145,7 @@ const { Sky_GetSkyBox, Sky_LoadSkyBox } = await import(
 );
 const { V_Init } = await import("../src/core/client/view.ts");
 const { CSHIFT_BONUS } = await import("../src/core/client/client.ts");
-const { Cvar_FindVar } = await import("../src/core/cvar.ts");
+const { Cvar_FindVar } = await import("../src/core/console/cvar.ts");
 const {
   CL_GetEntityFrame,
   CL_GetPredictedPlayer,
@@ -165,13 +175,13 @@ const { SV_ReadClientMessage } = await import(
   "../src/core/server/sv_user.ts"
 );
 const { SV_TestState } = await import("./support/sv_test_state.js");
-const consolejs = await import("../src/core/console.ts");
+const consolejs = await import("../src/core/console/console.ts");
 
 const printed = [];
 common.Con_SetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
-      args.length === 0 ? String(fmt) : consolejs._sprintf(fmt, ...args),
+      args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),
     ),
   () => {},
 );
@@ -275,15 +285,15 @@ Deno.test("MSG_WriteCoord sends int32 eighths that read back past +-4096", () =>
     common.SZ_Clear(msg);
     common.MSG_WriteCoord16(msg, -4096);
     common.MSG_WriteCoord16(msg, 4095.875);
-    msg_state.msg_coordmode = common.MSG_COORD_16;
-    msg_state.msg_anglemode = common.MSG_ANGLE_8;
+    msg_state.msg_coordmode = MSG_COORD_16;
+    msg_state.msg_anglemode = MSG_ANGLE_8;
     common.MSG_BeginReading();
     assertEqual(common.MSG_ReadCoord(), -4096, "short coord");
     assertEqual(common.MSG_ReadCoord(), 4095.875, "short coord");
     assertEqual(msg_state.msg_readcount, 4, "two bytes per short coord");
   } finally {
-    msg_state.msg_coordmode = common.MSG_COORD_INT32_8;
-    msg_state.msg_anglemode = common.MSG_ANGLE_8;
+    msg_state.msg_coordmode = MSG_COORD_INT32_8;
+    msg_state.msg_anglemode = MSG_ANGLE_8;
     msg_state.net_message = saved;
   }
 });
@@ -357,7 +367,7 @@ Deno.test("an unknown protocol is a Host_Error, and CL_SetProtocol keeps the rea
     assertEqual(cl.protocol, PROTOCOL_VERSION, "cl.protocol unchanged");
     assertEqual(
       msg_state.msg_coordmode,
-      common.MSG_COORD_16,
+      MSG_COORD_16,
       "modes unchanged",
     );
   } finally {
@@ -552,7 +562,7 @@ function serverRead(write) {
     maxsize: net.net_message.maxsize,
     cursize: net.net_message.cursize,
     common: msg_state.net_message,
-    QGetMessage: net.net_drivers[0].QGetMessage,
+    driver: net.net_drivers[0],
   };
   const sock = {
     driver: 0,
@@ -574,14 +584,14 @@ function serverRead(write) {
   const restoreServer = SV_TestState({ client });
   try {
     // NET_Init sets this; these tests don't run it
-    net.net_drivers[0].QGetMessage = net_loop.Loop_GetMessage;
+    net.net_drivers[0] = { QGetMessage: net_loop.Loop_GetMessage };
     msg_state.net_message = net.net_message;
     net.net_message.data = new Uint8Array(net.NET_MAXMESSAGE);
     net.net_message.maxsize = net.NET_MAXMESSAGE;
     common.SZ_Clear(net.net_message);
-    return [SV_ReadClientMessage(), client];
+    return [SV_ReadClientMessage(client), client];
   } finally {
-    net.net_drivers[0].QGetMessage = saved.QGetMessage;
+    net.net_drivers[0] = saved.driver;
     net.net_message.data = saved.data;
     net.net_message.maxsize = saved.maxsize;
     net.net_message.cursize = saved.cursize;
@@ -717,29 +727,28 @@ function writeAngleShort(m, a) {
 
 Deno.test("PROTOCOL_RMQ's flags pick Ironwail's coordinate and angle modes", () => {
   const savedProtocol = cl.protocol;
-  const C = common;
   const cases = [
-    [PROTOCOL_FITZQUAKE, 0, C.MSG_COORD_16, C.MSG_ANGLE_8],
-    [PROTOCOL_RMQ, 0, C.MSG_COORD_16, C.MSG_ANGLE_8],
+    [PROTOCOL_FITZQUAKE, 0, MSG_COORD_16, MSG_ANGLE_8],
+    [PROTOCOL_RMQ, 0, MSG_COORD_16, MSG_ANGLE_8],
     // demo3's flags
     [
       PROTOCOL_RMQ,
       PRFL_SHORTANGLE | PRFL_INT32COORD,
-      C.MSG_COORD_INT32_16,
-      C.MSG_ANGLE_16,
+      MSG_COORD_INT32_16,
+      MSG_ANGLE_16,
     ],
-    [PROTOCOL_RMQ, PRFL_24BITCOORD, C.MSG_COORD_24, C.MSG_ANGLE_8],
+    [PROTOCOL_RMQ, PRFL_24BITCOORD, MSG_COORD_24, MSG_ANGLE_8],
     // float > int32 > 24-bit; float > short
     [
       PROTOCOL_RMQ,
       PRFL_FLOATCOORD | PRFL_INT32COORD | PRFL_24BITCOORD | PRFL_FLOATANGLE |
       PRFL_SHORTANGLE,
-      C.MSG_COORD_FLOAT,
-      C.MSG_ANGLE_FLOAT,
+      MSG_COORD_FLOAT,
+      MSG_ANGLE_FLOAT,
     ],
-    [PROTOCOL_RMQ, PRFL_INT32COORD | PRFL_24BITCOORD, C.MSG_COORD_INT32_16, 0],
-    [PROTOCOL_VERSION, 0, C.MSG_COORD_16, C.MSG_ANGLE_8],
-    [PROTOCOL_ICARO, 0, C.MSG_COORD_INT32_8, C.MSG_ANGLE_8],
+    [PROTOCOL_RMQ, PRFL_INT32COORD | PRFL_24BITCOORD, MSG_COORD_INT32_16, 0],
+    [PROTOCOL_VERSION, 0, MSG_COORD_16, MSG_ANGLE_8],
+    [PROTOCOL_ICARO, 0, MSG_COORD_INT32_8, MSG_ANGLE_8],
   ];
   try {
     for (const [protocol, flags, coordmode, anglemode] of cases) {
@@ -1438,7 +1447,6 @@ Deno.test("svc_playerinfo carries a short model index and wide coords", () => {
 // table, serverflags 0 (as sv_main_test.js sets up)
 function withClientdataProgs(ent, fn) {
   const saved = {
-    progs: qcvm.progs,
     fielddefs: qcvm.pr_fielddefs,
     globals: qcvm.pr_global_struct,
     strings: qcvm.pr_strings_data,
@@ -1446,7 +1454,6 @@ function withClientdataProgs(ent, fn) {
     precache: sv.model_precache,
   };
   try {
-    qcvm.progs = { numfielddefs: 0 };
     qcvm.pr_fielddefs = [];
     PR_SetStringsData(new TextEncoder().encode("\0"));
     qcvm.pr_global_struct = { serverflags: 0 };
@@ -1454,7 +1461,6 @@ function withClientdataProgs(ent, fn) {
     host_state.sv_player = ent;
     fn();
   } finally {
-    qcvm.progs = saved.progs;
     qcvm.pr_fielddefs = saved.fielddefs;
     qcvm.pr_global_struct = saved.globals;
     PR_SetStringsData(saved.strings);

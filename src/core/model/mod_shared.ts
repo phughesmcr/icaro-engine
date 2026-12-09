@@ -1,43 +1,59 @@
-// Origin: WinQuake/gl_model.c; QuakeSpasm Quake/gl_model.c; Ironwail Quake/gl_model.c
-// what the model cache (model.ts) and the
-// per-format loaders (mod_brush.ts, mod_alias.ts, mod_sprite.ts) share: the
-// known-model table (Mod_FindName), the PVS rows (Mod_AllocVisBuffers,
-// Mod_DecompressVis, Mod_LeafPVS), the calls into the renderer's
-// ModelUploader, the client-asset flag and readString. Split out of model.ts,
-// which re-exports them, so the loaders need not import model.ts (it imports
-// them, to call the loader for each format).
+/**
+ * Shared thin facade owning `defaultModelCache` and exposing the known-model
+ * table (`mod_known`, `Mod_FindName`), PVS helpers (`Mod_AllocVisBuffers`,
+ * `Mod_DecompressVis`, `Mod_LeafPVS`), renderer uploader hooks, client-asset
+ * flag, and `readString` to the per-format model loaders without cycling
+ * through `model.ts`.
+ *
+ * Origin: WinQuake/gl_model.c; QuakeSpasm Quake/gl_model.c; Ironwail Quake/gl_model.c
+ *
+ * @module
+ */
 
-import { model_t } from "./mod_types.ts";
 import type {
   aliashdr_t,
   mleaf_t,
+  model_t,
   msurface_t,
   texture_t,
 } from "./mod_types.ts";
 import type { GpuTexture } from "../render_port.ts";
 import { Sys_Error } from "../../platform/sys.ts";
-import { Con_Printf } from "../common.ts";
+import { COM_HostError, Con_Printf } from "../common/common.ts";
 import { model_state } from "./model_state.ts";
+import { ModelCache } from "./model_cache.ts";
 
-// Whether to load client-only assets: external skins and textures, MD5
-// replacements, .lit files. The dedicated and headless hosts set it false
-// before Host_Init (was isDedicated, cls.state === ca_dedicated).
-let _loadClientAssets = true;
+/** Default engine-wide `ModelCache` instance backed by `model_state`. */
+export const defaultModelCache: ModelCache = new ModelCache({
+  state: model_state,
+  printf: Con_Printf,
+  sysError: Sys_Error,
+  hostError: COM_HostError,
+});
 
+/** Known-model slot array owned by `defaultModelCache` (`mod_known` in `gl_model.c`). */
+export const mod_known: model_t[] = defaultModelCache.known;
+
+/**
+ * Sets whether client-only assets (external textures/skins, MD5 replacements,
+ * `.lit` files) are loaded; dedicated and headless hosts set this `false`
+ * before `Host_Init`.
+ */
 export function Mod_SetLoadClientAssets(load: boolean): void {
-  _loadClientAssets = load;
+  defaultModelCache.setLoadClientAssets(load);
 }
 
+/** Returns whether client-only assets are currently enabled for loading. */
 export function Mod_LoadClientAssets(): boolean {
-  return _loadClientAssets;
+  return defaultModelCache.loadClientAssets;
 }
 
-/** Whether a renderer will draw what loads: build draw data (was !isDedicated). */
+/** Whether a renderer will draw what loads: build draw data (was `!isDedicated`). */
 export function Mod_HasUploader(): boolean {
-  return model_state.uploader !== null;
+  return defaultModelCache.hasUploader();
 }
 
-/** Delegates to the registered renderer's GL_LoadTexture, or null on CPU-only. */
+/** Delegates to the registered renderer's `GL_LoadTexture`, or `null` on CPU-only. */
 export function GL_LoadTexture(
   name: string,
   width: number,
@@ -49,8 +65,7 @@ export function GL_LoadTexture(
   keepBase = false,
   fence = false,
 ): GpuTexture | null {
-  if (model_state.uploader === null) return null;
-  return model_state.uploader.loadTexture(
+  return defaultModelCache.loadTexture(
     name,
     width,
     height,
@@ -63,251 +78,103 @@ export function GL_LoadTexture(
   );
 }
 
-/** Delegates to the registered renderer's GL_CheckAnisotropy. */
+/** Delegates to the registered renderer's `GL_CheckAnisotropy`. */
 export function GL_CheckAnisotropy(maxAnisotropy: number): void {
-  if (model_state.uploader === null) return;
-  model_state.uploader.checkAnisotropy(maxAnisotropy);
+  defaultModelCache.checkAnisotropy(maxAnisotropy);
 }
 
+/** Delegates to the registered renderer's `loadExternalTexture` hook. */
 export function Mod_LoadExternalTextureHook(
   texture: GpuTexture | null,
   base: string,
   glow: string | null,
   mask: boolean,
 ): void {
-  if (model_state.uploader === null || texture === null) return;
-  model_state.uploader.loadExternalTexture(texture, base, glow, mask);
+  defaultModelCache.loadExternalTexture(texture, base, glow, mask);
 }
 
+/** Delegates to the registered renderer's `loadExternalSkin` hook. */
 export function Mod_LoadExternalSkinHook(
   texture: GpuTexture | null,
   name: string,
 ): void {
-  if (model_state.uploader === null || texture === null) return;
-  model_state.uploader.loadExternalSkin(texture, name);
+  defaultModelCache.loadExternalSkin(texture, name);
 }
 
+/** Delegates to the registered renderer's `subdivideSurface` hook. */
 export function Mod_SubdivideSurfaceHook(s: msurface_t): void {
-  if (model_state.uploader === null) return;
-  model_state.uploader.subdivideSurface(s);
+  defaultModelCache.subdivideSurface(s);
 }
 
+/** Delegates to the registered renderer's `makeAliasModelDisplayLists` hook. */
 export function Mod_MakeAliasModelDisplayListsHook(
   mod: model_t,
   hdr: aliashdr_t,
 ): void {
-  if (model_state.uploader === null) return;
-  model_state.uploader.makeAliasModelDisplayLists(mod, hdr);
+  defaultModelCache.makeAliasModelDisplayLists(mod, hdr);
 }
 
+/** Delegates to the registered renderer's `loadMD5MeshModel` hook. */
 export function Mod_LoadMD5MeshModelHook(
   mod: model_t,
   meshText: string,
   animText: string | null,
 ): aliashdr_t | null {
-  if (model_state.uploader === null) return null;
-  return model_state.uploader.loadMD5MeshModel(mod, meshText, animText);
+  return defaultModelCache.loadMD5MeshModel(mod, meshText, animText);
 }
 
+/** Delegates to the registered renderer's `initSky` hook. */
 export function Mod_InitSkyHook(tx: texture_t): void {
-  if (model_state.uploader === null) return;
-  model_state.uploader.initSky(tx);
+  defaultModelCache.initSky(tx);
 }
 
+/** Returns the registered renderer's `r_novis` value, or `0` without an uploader. */
 export function Mod_GetNoVis(): number {
-  return model_state.uploader !== null ? model_state.uploader.novis() : 0;
+  return defaultModelCache.getNoVis();
 }
 
+/** Returns the registered renderer's fullbright palette start index, or `0` without an uploader. */
 export function Mod_GetFullbright(): number {
-  return model_state.uploader !== null ? model_state.uploader.fullbright() : 0;
+  return defaultModelCache.getFullbright();
 }
 
+/** Returns the registered renderer's `r_nolerp_list` string, or `""` without an uploader. */
 export function Mod_GetNoLerpList(): string {
-  return model_state.uploader !== null ? model_state.uploader.nolerpList() : "";
+  return defaultModelCache.getNoLerpList();
 }
 
-// Deliberate deviation (QuakeSpasm Mod_NoVisPVS / Mod_DecompressVis): the C
-// sizes both PVS rows at MAX_MAP_LEAFS/8. Here they grow to fit the loaded
-// model's leaf count in Mod_LoadLeafs (Mod_AllocVisBuffers), never per frame.
-let mod_novis = new Uint8Array(0);
-
-// Deliberate deviation: 2048 (id: 512; Ironwail's is 4096). mg3/secret2 alone has
-// 525 brush submodels. Only the first 512 are allocated up front; Mod_FindName
-// adds the rest on demand.
-const MAX_MOD_KNOWN = 2048;
-export const mod_known: model_t[] = [];
-// mod_numknown is model_state's (model_state.ts)
-
-// Initialize mod_known array
-for (let i = 0; i < 512; i++) {
-  mod_known[i] = new model_t();
-}
-
-// Decompressed visibility buffer (reused; sized by Mod_AllocVisBuffers)
-let decompressed = new Uint8Array(0);
-
-/** Mod_Init's memset of mod_novis */
+/** Fills `defaultModelCache`'s all-visible PVS fallback buffer (`Mod_Init`'s memset of `mod_novis`). */
 export function Mod_InitNoVis(): void {
-  mod_novis.fill(0xff);
+  defaultModelCache.initNoVis();
 }
 
-// Mod_AllocVisBuffers
-//
-// Grows mod_novis and decompressed to hold one PVS row for numleafs leafs.
-// The rows only grow, so a row handed out for an earlier model stays valid
-// in length. Called at load time from Mod_LoadLeafs.
-
+/**
+ * Grows `defaultModelCache`'s `mod_novis` and `decompressed` PVS buffers to
+ * hold one row for `numleafs` leafs (`Mod_AllocVisBuffers`).
+ */
 export function Mod_AllocVisBuffers(numleafs: number): void {
-  const row = (numleafs + 7) >> 3;
-  if (row > decompressed.length) {
-    decompressed = new Uint8Array(row);
-  }
-  if (row > mod_novis.length) {
-    mod_novis = new Uint8Array(row);
-    mod_novis.fill(0xff);
-  }
+  defaultModelCache.allocVisBuffers(numleafs);
 }
 
-// Mod_DecompressVis
-//
-// numleafs sizes the row. It defaults to model.numleafs as in the C;
-// Mod_CheckWaterVis passes the visleafs count (see there).
-
+/**
+ * Decompresses an RLE PVS row into `defaultModelCache`'s reusable buffer
+ * (`Mod_DecompressVis`). `numleafs` defaults to `model.numleafs`.
+ */
 export function Mod_DecompressVis(
-  _in: Uint8Array | null,
+  inVis: Uint8Array | null,
   inOffset: number,
   model: model_t,
   numleafs: number = model.numleafs,
 ): Uint8Array {
-  const row = (numleafs + 7) >> 3;
-  let outIdx = 0;
-
-  if (row > decompressed.length) {
-    Mod_AllocVisBuffers(numleafs); // model built without Mod_LoadLeafs
-  }
-
-  if (_in === null) {
-    // no vis info, so make all visible
-    for (let i = 0; i < row; i++) {
-      decompressed[i] = 0xff;
-    }
-    return decompressed;
-  }
-
-  let pos = inOffset;
-  const inend = _in.length;
-
-  while (outIdx < row) {
-    // Deliberate deviation: C reads on past the end of the vis lump. A
-    // typed array returns undefined there and this loop never advanced,
-    // so truncated vis data hung the client and server. Stop at the end
-    // of the data and leave the rest of the row not visible.
-    if (pos >= inend) {
-      if (model.viswarn !== true) {
-        model.viswarn = true;
-        Con_Printf(
-          'Mod_DecompressVis: input underrun on model "' + model.name + '"\n',
-        );
-      }
-
-      decompressed.fill(0, outIdx, row);
-      break;
-    }
-
-    if (_in[pos]) {
-      decompressed[outIdx] = _in[pos];
-      outIdx++;
-      pos++;
-      continue;
-    }
-
-    // a zero run past the end of the data counts as an empty run
-    let c = pos + 1 < inend ? _in[pos + 1] : 0;
-    pos += 2;
-
-    // QuakeSpasm clamps a run past the end of the row so it can't write
-    // past the buffer. Deliberate deviation: QuakeSpasm and Ironwail
-    // clamp silently (their overrun warning can't be reached after the
-    // clamp); the port warns once, as the vis data is bad.
-    if (c > row - outIdx) {
-      if (model.viswarn !== true) {
-        model.viswarn = true;
-        Con_Printf(
-          'Mod_DecompressVis: output overrun on model "' + model.name + '"\n',
-        );
-      }
-
-      c = row - outIdx;
-    }
-
-    for (let j = 0; j < c; j++) {
-      decompressed[outIdx] = 0;
-      outIdx++;
-    }
-  }
-
-  return decompressed;
+  return defaultModelCache.decompressVis(inVis, inOffset, model, numleafs);
 }
 
-// Mod_LeafPVS
-
+/** Returns the decompressed PVS row for `leaf` in `model` (`Mod_LeafPVS`). */
 export function Mod_LeafPVS(leaf: mleaf_t, model: model_t): Uint8Array {
-  if (leaf === model.leafs![0]) {
-    if (((model.numleafs + 7) >> 3) > mod_novis.length) {
-      Mod_AllocVisBuffers(model.numleafs); // model built without Mod_LoadLeafs
-    }
-    return mod_novis;
-  }
-  return Mod_DecompressVis(
-    leaf.compressed_vis,
-    leaf.compressed_vis_offset,
-    model,
-  );
+  return defaultModelCache.leafPVS(leaf, model);
 }
 
-// Mod_FindName
-
+/** Finds or allocates a `model_t` slot by name in `defaultModelCache` (`Mod_FindName`). */
 export function Mod_FindName(name: string): model_t {
-  if (!name || name.length === 0) {
-    Sys_Error("Mod_ForName: NULL name");
-  }
-
-  // search the currently loaded models
-  let i;
-  for (i = 0; i < model_state.mod_numknown; i++) {
-    if (mod_known[i].name === name) {
-      break;
-    }
-  }
-
-  if (i === model_state.mod_numknown) {
-    if (model_state.mod_numknown === MAX_MOD_KNOWN) {
-      Sys_Error("mod_numknown == MAX_MOD_KNOWN");
-    }
-    if (i === mod_known.length) {
-      mod_known.push(new model_t());
-    }
-    mod_known[i].name = name;
-    mod_known[i].needload = true;
-    model_state.mod_numknown++;
-  }
-
-  return mod_known[i];
-}
-
-// Helper: read a null-terminated string from Uint8Array
-
-export function readString(
-  bytes: ArrayLike<number>,
-  offset: number,
-  maxLen: number,
-): string {
-  let s = "";
-  for (let i = 0; i < maxLen; i++) {
-    const c = bytes[offset + i];
-    if (c === 0) break;
-    s += String.fromCharCode(c);
-  }
-
-  return s;
+  return defaultModelCache.findName(name);
 }

@@ -2,7 +2,9 @@
 
 import { assert, assertEqual } from "./support/assert.js";
 
-const { NetConnectAttempt } = await import("../src/platform/net_connect.ts");
+const { ConnectTimeoutError, NetConnectAttempt } = await import(
+  "../src/platform/net_connect.ts"
+);
 
 function fakePipe() {
   return {
@@ -22,15 +24,18 @@ Deno.test("a connect's deadline closes the pipes it tracks and rejects its wait"
   attempt.untrack(handedOver);
 
   let message = null;
+  let timedOut = false;
   try {
     await attempt.wait(new Promise(() => {}));
   } catch (error) {
     message = error.message;
+    timedOut = error instanceof ConnectTimeoutError;
   } finally {
     attempt.finish();
   }
 
   assertEqual(message, "Connection timed out", "wait rejected");
+  assert(timedOut, "a ConnectTimeoutError, which the drivers test for");
   assert(attempt.aborted === true, "aborted");
   assertEqual(tracked.closed, 1, "tracked pipe closed");
   assertEqual(handedOver.closed, 0, "untracked pipe left open");

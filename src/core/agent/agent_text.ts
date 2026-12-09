@@ -21,11 +21,11 @@ import {
   STAT_TOTALSECRETS,
   YAW,
 } from "../engine_defs.ts";
-import { key_console, key_menu, key_message } from "../keys.ts";
+import { key_console, key_menu, key_message } from "../keys/keys.ts";
 import { FL_MONSTER, sv } from "../server/server.ts";
 import { type edict_t, PR_GetString } from "../progs/progs.ts";
 import { SV_RecursiveHullCheck, trace_t } from "../server/world.ts";
-import { key_state } from "../key_state.ts";
+import { key_state } from "../keys/key_state.ts";
 import type { Vec3Read } from "../mathlib.ts";
 import {
   Agent_BrushKind,
@@ -69,7 +69,7 @@ export function Agent_Menu(): AgentMenu | null {
 }
 
 // One line describing what has keyboard focus
-export function Agent_UIText() {
+export function Agent_UIText(): string {
   if (key_state.key_dest === key_menu) {
     const ms = Agent_MenuState();
     const open = Agent_Menu();
@@ -181,7 +181,7 @@ export function Agent_Player(truth = true): AgentPlayer | null {
 }
 
 // Status line: one line of numbers that matter every turn
-export function Agent_StatusText() {
+export function Agent_StatusText(): string {
   if (cls.demoplayback) {
     return 'state=demo (start a game: icaro.new_game("lq_e1m1", 1))';
   }

@@ -1,11 +1,13 @@
 import { assert, assertEqual } from "./support/assert.js";
-import { key_state } from "../src/core/key_state.ts"; // Lifecycle tests for the browser driver (src/platform/browser/net_webtransport.ts), connected
+import { freeSocketCount } from "./support/net_sockets.js";
+import { key_state } from "../src/core/keys/key_state.ts"; // Lifecycle tests for the browser driver (src/platform/browser/net_webtransport.ts), connected
 // to the real server driver through in-memory WebTransport pairs.
 
 const {
   server,
   net,
   net_state,
+  netMain,
   net_message,
   FrameReader,
   openSession,
@@ -21,7 +23,7 @@ const { qsocket_t } = net;
 const { svc_disconnect, clc_disconnect, clc_nop } = await import(
   "../src/games/shared/protocol.ts"
 );
-const keys = await import("../src/core/keys.ts");
+const keys = await import("../src/core/keys/keys.ts");
 const { watchConnectFailure } = await import("./support/net_failure.js");
 const {
   createFakeWebTransportPair,
@@ -46,7 +48,7 @@ globalThis.WebTransport = function (url) {
   return transportFactory(url);
 };
 
-assertEqual(client.WT_Init(), 0, "WT_Init");
+assertEqual(client.WT_Init(1), true, "WT_Init");
 delete globalThis.window;
 assert(
   typeof pageHandlers.pagehide === "function",
@@ -63,12 +65,6 @@ client.WT_SetTimeouts({
   handshakeMs: 1000,
   closeFlushMs: 300,
 });
-
-function freeSocketCount() {
-  let n = 0;
-  for (let s = net_state.net_freeSockets; s != null; s = s.next) n++;
-  return n;
-}
 
 // Each new transport is a fake pair whose server end goes to the server driver.
 function useServerDriver(options = {}) {
@@ -103,6 +99,27 @@ function withClientMessageBuffer(fn) {
   };
 }
 
+Deno.test("a connect keeps its driver when another driver loop runs meanwhile", async () => {
+  const teardown = setupServer();
+  const saved = net.net_drivers[2];
+  try {
+    useServerDriver();
+    net.net_drivers[2] = { initialized: false };
+    net_state.net_numdrivers = 3;
+
+    const connecting = client.WT_Connect("localhost:4433");
+    netMain.NET_CheckNewConnections(); // as slist, listen and SV_Frame loop
+    const sock = await connecting;
+
+    assertEqual(sock.driver, 1, "the index WT_Init was given");
+    svCheckForNewClients();
+    client.WT_Close(sock);
+  } finally {
+    net.net_drivers[2] = saved;
+    await teardown();
+  }
+});
+
 Deno.test("client and server complete the handshake and exchange messages", async () => {
   const teardown = setupServer({ maxclients: 4, sockets: 10 });
   try {
@@ -135,7 +152,7 @@ Deno.test("client and server complete the handshake and exchange messages", asyn
 
 Deno.test("an accepted connection clears the Join menu error return", async () => {
   // Set m_return_onerror the way the player does: Join on a room list.
-  const cmd = await import("../src/core/cmd.ts");
+  const cmd = await import("../src/core/console/cmd.ts");
   const menu = await import("../src/games/quake/menu.ts");
   const sys = await import("../src/platform/sys.ts");
   const { TC_BindClient } = await import("./support/client_bind.js");

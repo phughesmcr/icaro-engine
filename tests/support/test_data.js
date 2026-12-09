@@ -18,19 +18,6 @@ export function TD_BasePakBytes() {
   return Base_Build(sources, Base_Progs(sources));
 }
 
-/** The base pak with its file `name` under another name, so without it. */
-export function TD_BasePakWithout(name) {
-  const pak = TD_BasePakBytes().slice();
-  const dir = new DataView(pak.buffer).getInt32(4, true);
-  for (let entry = dir; entry < pak.length; entry += 64) {
-    const end = pak.indexOf(0, entry);
-    if (new TextDecoder().decode(pak.subarray(entry, end)) !== name) continue;
-    pak[entry] = 95; // '_'
-    return pak;
-  }
-  throw new Error("TD_BasePakWithout: no " + name);
-}
-
 /**
  * Calls fn with the path of the base pak written to a temporary folder, which
  * is removed afterwards: headless_init mounts a file
@@ -49,7 +36,7 @@ export async function TD_WithBasePak(fn) {
 
 /** Mounts the base pak (TD_BasePakBytes) and returns the mounted pack. */
 export async function TD_MountBase() {
-  const pak = await import("../../src/core/pak.ts");
+  const pak = await import("../../src/core/pak/pak.ts");
   const pack = await pak.COM_OpenBlobPak(
     new Blob([TD_BasePakBytes()]),
     "pak0.pak",
@@ -66,7 +53,7 @@ export async function TD_MountBase() {
  * number of paks mounted; throws when there is none.
  */
 export async function TD_Mount() {
-  const pak = await import("../../src/core/pak.ts");
+  const pak = await import("../../src/core/pak/pak.ts");
   if (GD_PAK_SEQUENCE === true) {
     const count = await pak.COM_AddPakSequence(GD_PAK_PATH);
     if (count === 0) {

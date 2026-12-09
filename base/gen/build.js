@@ -73,17 +73,11 @@ export function Base_Progs(sources) {
 /**
  * The file that names the game module the base plays with, Icaro's own
  * (src/games/icaro/), and says the base is not id's data (GAME_MODULE_FILE in
- * src/core/pak.ts, which base/tests/build_test.js checks against this). A game
+ * src/core/pak/pak.ts, which base/tests/build_test.js checks against this). A game
  * directory on the base gets the same module unless its own pak has the file.
  */
 export const BASE_MODULE_FILE = "icaro-module.txt";
 export const BASE_MODULE = "icaro";
-
-/**
- * What marked the pak before BASE_MODULE_FILE, kept for a client from then that
- * meets this pak (OLD_BASE_PAK_MARKER in src/core/pak.ts says how).
- */
-export const OLD_BASE_PAK_MARKER = "icaro-base.txt";
 
 /**
  * The sources a generator reads, which are not in the pak themselves: the
@@ -154,10 +148,6 @@ export function Base_Build(sources, progs = null) {
   entries.push({
     name: BASE_MODULE_FILE,
     data: new TextEncoder().encode(BASE_MODULE + "\n"),
-  });
-  entries.push({
-    name: OLD_BASE_PAK_MARKER,
-    data: new TextEncoder().encode("Icaro's own base pak\n"),
   });
 
   for (const wav of Sound_Build(sources)) entries.push(wav);

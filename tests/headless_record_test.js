@@ -11,7 +11,7 @@ import {
 } from "../src/app/headless_host.ts";
 import { contentGame } from "../src/app/client_games.ts";
 import { cl, cls } from "../src/core/client/client.ts";
-import { Cbuf_AddText } from "../src/core/cmd.ts";
+import { Cbuf_AddText } from "../src/core/console/cmd.ts";
 import { GD_BASE_MAPS } from "../gamedata/game_data.ts";
 import { TD_WithBasePak } from "./support/test_data.js";
 

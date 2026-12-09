@@ -1,10 +1,20 @@
 // Origin: Icaro; WinQuake/sys.h; WinQuake/sys_win.c
 // system interface (browser)
 
-export interface SysFatalError extends Error {
-  sysError: true;
+/**
+ * Fatal engine error thrown by `Sys_Error` in the browser (the server exits
+ * instead). Marked with `sysError = true` so `host_guard.ts` can let it unwind.
+ * `name` stays `"Error"` for exact `String(e)` compatibility.
+ */
+export class SysError extends Error {
+  /** Discriminator tag recognized by `Sys_IsFatalError`. */
+  readonly sysError = true as const;
 }
 
+/** Alias for `SysError` preserved for existing callers. */
+export type SysFatalError = SysError;
+
+/** Console print callback signature (`Con_Printf` / `Con_DPrintf`). */
 export type PrintFn = (fmt: string, ...args: unknown[]) => void;
 export type ErrorDisplayFn = (message: string) => void;
 export type ClockFn = () => number;
@@ -33,9 +43,7 @@ export function Sys_Error(format: string, ...args: unknown[]): never {
 
   // Web addition: marked, so a catch that keeps the engine going
   // (host_guard.ts) can let this one through
-  const fatal = new Error(error) as SysFatalError;
-  fatal.sysError = true;
-  throw fatal;
+  throw new SysError(error);
 }
 
 // CONSOLE PRINT HOOKS (step 12: breaks the cmd/common/cvar/pak cycle)
@@ -150,8 +158,9 @@ export function URLCfg_AssetPathIsSafe(name: string): boolean {
 
 /** True for what Sys_Error throws (the browser's; the server's exits). */
 export function Sys_IsFatalError(error: unknown): error is SysFatalError {
-  return typeof error === "object" && error !== null &&
-    (error as { sysError?: unknown }).sysError === true;
+  return error instanceof SysError ||
+    (typeof error === "object" && error !== null &&
+      (error as { sysError?: unknown }).sysError === true);
 }
 
 // LOBBY ADDRESS (web only, no C counterpart)

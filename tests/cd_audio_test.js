@@ -1,13 +1,15 @@
-// Tests for the CD music fixes from the second port review (CD-1, CD-2 and
-// part of CD-3), against WinQuake/cd_win.c, and for music tracks inside paks,
-// against QuakeSpasm bgmusic.c BGM_PlayCDtrack and BGM_Play.
+// Tests for CD tracks (track numbers played from music files), against
+// WinQuake/cd_win.c, and for music tracks inside paks, against QuakeSpasm
+// bgmusic.c BGM_PlayCDtrack and BGM_Play.
 import { assertEqual } from "./support/assert.js";
 import { sound_state } from "../src/core/client/sound_state.ts";
 
-const cmd = await import("../src/core/cmd.ts");
+const cmd = await import("../src/core/console/cmd.ts");
+const cvar = await import("../src/core/console/cvar.ts");
 const cd_audio = await import("../src/platform/browser/cd_audio.ts");
 const snd_dma = await import("../src/core/client/snd_dma.ts");
-const pak = await import("../src/core/pak.ts");
+const pak = await import("../src/core/pak/pak.ts");
+const { COM_LAZY_PAK_SIZE } = await import("../src/core/pak/pak_readers.ts");
 const sound = await import("../src/core/client/sound.ts");
 cmd.Cbuf_Init();
 cmd.Cmd_Init();
@@ -77,8 +79,8 @@ async function withCD(fn) {
   }
 }
 
-function cdCommand(args) {
-  cmd.Cmd_ExecuteString("cd " + args, cmd.src_command);
+function stopMusic() {
+  cmd.Cmd_ExecuteString("music_stop", cmd.src_command);
 }
 
 Deno.test("a stopped track does not come back on unpause", async () => {
@@ -86,40 +88,22 @@ Deno.test("a stopped track does not come back on unpause", async () => {
     cd_audio.CDAudio_Play(2, true);
     const el = FakeAudio.last;
     const plays = el.plays.length;
-    cd_audio.CDAudio_Stop();
+    stopMusic();
     cd_audio.CDAudio_Pause();
     cd_audio.CDAudio_Resume();
     assertEqual(el.plays.length, plays, "no play() after Stop");
   });
 });
 
-Deno.test("stopping while paused keeps the paused track for Resume", async () => {
+Deno.test("a load falling through its candidates while paused waits for Resume", async () => {
   await withCD(() => {
     cd_audio.CDAudio_Play(2, true);
     const el = FakeAudio.last;
     cd_audio.CDAudio_Pause();
-    const pauses = el.pauses;
     const plays = el.plays.length;
-    cd_audio.CDAudio_Stop();
-    assertEqual(
-      el.pauses,
-      pauses,
-      "Stop while paused leaves the element alone",
-    );
-    cd_audio.CDAudio_Resume();
-    assertEqual(el.plays.length, plays + 1, "Resume plays the paused track");
-    assertEqual(el.plays[el.plays.length - 1], "a/track02.ogg", "same track");
-  });
-});
-
-Deno.test("a load falling through its candidates while paused survives Stop", async () => {
-  await withCD(() => {
-    cd_audio.CDAudio_Play(2, true);
-    const el = FakeAudio.last;
-    cd_audio.CDAudio_Pause();
-    cd_audio.CDAudio_Stop();
     el.onerror();
     assertEqual(el.src, "b/track02.ogg", "next candidate loaded");
+    assertEqual(el.plays.length, plays, "not played while paused");
     cd_audio.CDAudio_Resume();
     assertEqual(
       el.plays[el.plays.length - 1],
@@ -189,17 +173,6 @@ Deno.test("the track number wraps to a byte, as in C", async () => {
     // -1 wraps to 255, a track like any other: bgmusic.c looks for its file
     cd_audio.CDAudio_Play(-1, true);
     assertEqual(el.src, "a/track255.ogg", "-1 plays track 255");
-  });
-});
-
-Deno.test("cd subcommands ignore case, as Q_strcasecmp does", async () => {
-  await withCD(() => {
-    cdCommand("LOOP 3");
-    const el = FakeAudio.last;
-    assertEqual(el !== null && el.src, "a/track03.ogg", "LOOP plays");
-    const pauses = el.pauses;
-    cdCommand("Pause");
-    assertEqual(el.pauses, pauses + 1, "Pause pauses");
   });
 });
 
@@ -295,6 +268,32 @@ Deno.test("routed through the gain node, the node alone sets the level", async (
   });
 });
 
+Deno.test("bgmvolume is kept between 0 and 1", async () => {
+  await withSound("ok", (gains) => {
+    cvar.Cvar_SetValue("bgmvolume", 3);
+    cd_audio.CDAudio_Play(2, true);
+    const gain = gains[gains.length - 1];
+    assertEqual(sound.bgmvolume.value, 1, "clamped at play");
+    assertEqual(gain.gain.value, 1, "gain at play");
+
+    cvar.Cvar_SetValue("bgmvolume", -1);
+    cd_audio.CDAudio_Update();
+    assertEqual(sound.bgmvolume.value, 0, "clamped by Update");
+    assertEqual(gain.gain.value, 0, "gain after Update");
+  });
+});
+
+Deno.test("the track that is playing carries on when it is asked for again", async () => {
+  await withCD(() => {
+    cd_audio.CDAudio_Play(2, true);
+    const el = FakeAudio.last;
+    const pauses = el.pauses;
+    cd_audio.CDAudio_Play(2, true);
+    assertEqual(el.plays.length, 1, "not started again");
+    assertEqual(el.pauses, pauses, "not stopped");
+  });
+});
+
 Deno.test("unrouted (routing throws, or no AudioContext), the element volume follows bgmvolume", async () => {
   for (const mode of ["throws", "nocontext"]) {
     await withSound(mode, () => {
@@ -355,20 +354,6 @@ Deno.test("a hidden tab leaves a routed element and a paused track alone", async
     snd_dma.S_UnblockSound();
     assertEqual(el.pauses, pauses, "a user-paused track is not paused again");
     assertEqual(el.plays.length, plays, "and not resumed");
-  });
-});
-
-Deno.test("cd eject stops the playing track, cd close does nothing", async () => {
-  await withCD(() => {
-    cd_audio.CDAudio_Play(2, true);
-    const el = FakeAudio.last;
-    const pauses = el.pauses;
-    cdCommand("close");
-    assertEqual(el.pauses, pauses, "close leaves the music playing");
-    cdCommand("EJECT");
-    assertEqual(el.pauses, pauses + 1, "eject stops the music");
-    cd_audio.CDAudio_Resume();
-    assertEqual(el.plays.length, 1, "a stopped track is not resumed");
   });
 });
 
@@ -595,7 +580,7 @@ Deno.test("a lazily opened pak reads a track when it plays and does not keep it"
   try {
     await mountPaks({ "lazy/ad": { "music/track180.ogg": "ad ogg" } });
   } finally {
-    pak.COM_SetLazyPakSize(pak.COM_LAZY_PAK_SIZE);
+    pak.COM_SetLazyPakSize(COM_LAZY_PAK_SIZE);
   }
 
   assertEqual(
@@ -622,7 +607,7 @@ Deno.test("music stopped while its pak entry is read does not start", async () =
 
   await withPakMusic(["stop/id1"], async (t) => {
     cd_audio.CDAudio_Play(2, true);
-    cd_audio.CDAudio_Stop();
+    stopMusic();
     assertEqual(await t.loaded(), "", "no source");
     assertEqual(FakeAudio.last.plays.length, 0, "no play()");
   });
@@ -654,7 +639,7 @@ Deno.test("CD tracks fall through missing files and retry autoplay on a user ges
     await settle();
 
     // a missing URL isn't fetched again
-    cd_audio.CDAudio_Stop();
+    stopMusic();
     cd_audio.CDAudio_Play(2, true);
     assertEqual(
       el.src,
@@ -722,7 +707,7 @@ Deno.test("CD tracks fall through missing files and retry autoplay on a user ges
     el.next = "blocked";
     cd_audio.CDAudio_Play(9, true);
     await settle();
-    cd_audio.CDAudio_Stop();
+    stopMusic();
     el.next = "ok";
     const stopped = el.plays.length;
     snd_dma.S_UnlockAudio();
@@ -733,7 +718,7 @@ Deno.test("CD tracks fall through missing files and retry autoplay on a user ges
     el.error = { code: 2 };
     el.onerror();
     el.error = null;
-    cd_audio.CDAudio_Stop();
+    stopMusic();
     cd_audio.CDAudio_Play(10, true);
     assertEqual(
       el.src,

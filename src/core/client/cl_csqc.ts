@@ -1,13 +1,18 @@
-// Origin: Ironwail Quake/host.c; Ironwail Quake/pr_cmds.c; Ironwail Quake/sbar.c
-// CSQC, the HUD set: Ironwail (3fa96fe) host.c CL_LoadCSProgs, pr_cmds.c's
-// client builtins and their rows of the builtin table, and the CSQC calls of
-// sbar.c Sbar_Draw and Sbar_IntermissionOverlay. The design, with the trust
-// rules for a server that isn't the player's own, is
-// docs/design/csqc-design-2026-12.md.
-//
-// Every call into the program switches to the client's VM and back
-// (PR_SwitchQCVM), and none is made unless the server's VM is active and idle:
-// the console redraws the screen while a program or the server runs.
+/**
+ * CSQC, the HUD set: Ironwail (3fa96fe) host.c CL_LoadCSProgs, pr_cmds.c's
+ * client builtins and their rows of the builtin table, and the CSQC calls of
+ * sbar.c Sbar_Draw and Sbar_IntermissionOverlay. The design, with the trust
+ * rules for a server that isn't the player's own, is
+ * docs/design/csqc-design-2026-12.md.
+ *
+ * Every call into the program switches to the client's VM and back
+ * (PR_SwitchQCVM), and none is made unless the server's VM is active and idle:
+ * the console redraws the screen while a program or the server runs.
+ *
+ * Origin: Ironwail Quake/host.c; Ironwail Quake/pr_cmds.c; Ironwail Quake/sbar.c
+ *
+ * @module
+ */
 
 import {
   Cbuf_AddText,
@@ -17,10 +22,10 @@ import {
   Cmd_Argv,
   Cmd_FindCommand,
   Cmd_RemoveCommand,
-} from "../cmd.ts";
-import { Con_DPrintf, Con_Printf } from "../com_args.ts";
-import { Cvar_Set, Cvar_SetFromServer, cvar_t } from "../cvar.ts";
-import { cvar_state } from "../cvar_state.ts";
+} from "../console/cmd.ts";
+import { Con_DPrintf, Con_Printf } from "../common/con_print.ts";
+import { Cvar_Set, Cvar_SetFromServer, cvar_t } from "../console/cvar.ts";
+import { cvar_state } from "../console/cvar_state.ts";
 import {
   MAX_SCOREBOARD,
   SOLID_BSP,
@@ -43,9 +48,10 @@ import {
   PICFLAG_AUTO,
   PICFLAG_BLOCK,
   PICFLAG_NOLOAD,
+  type qpic_t,
 } from "./gl_draw.ts";
 import { host_timing } from "../host_state.ts";
-import { COM_LoadFile } from "../pak.ts";
+import { COM_LoadFile } from "../pak/pak.ts";
 import * as pf from "../progs/pr_builtins.ts";
 import {
   DEF_SAVEGLOBAL,
@@ -88,7 +94,7 @@ import {
   sv_qcvm,
 } from "../progs/progs_state.ts";
 import { GAME_COOP } from "../protocol_defs.ts";
-import { Q_atof } from "../sz.ts";
+import { Q_atof } from "../common/parse.ts";
 import { d_8to24table } from "../../platform/vid_state.ts";
 import { cl } from "./client.ts";
 import { CL_StuffTextIsLocal } from "./cl_parse.ts";
@@ -133,7 +139,6 @@ let scoreboardlines = 0;
 function CSQC_SortFrags(): void {
   scoreboardlines = 0;
   const scores = cl.scores;
-  if (scores === null) return;
 
   for (let i = 0; i < cl.maxclients && i < scores.length; i++) {
     const s = scores[i];
@@ -205,7 +210,7 @@ function CSQC_NameTaken(name: string): boolean {
   if (Cmd_FindCommand(name) !== null || Cmd_AliasExists(name)) return true;
 
   const lower = name.toLowerCase();
-  for (let v = cvar_state.cvar_vars; v !== null; v = v.next) {
+  for (const v of cvar_state.cvar_vars.values()) {
     if (v.name.toLowerCase() === lower) return true;
   }
   return false;
@@ -292,7 +297,7 @@ function PF_cl_stringwidth(): void {
   );
 }
 
-function CSQC_Pic(parm: number) {
+function CSQC_Pic(parm: number): qpic_t | null {
   return Draw_CachePicQC(G_STRING(parm), PICFLAG_AUTO);
 }
 
@@ -445,7 +450,7 @@ function CSQC_PlayerKey(player: number, key: string): string | null {
   // always answered for a valid slot, even an empty one (DP)
   if (key === "viewentity") return String(player + 1);
 
-  const s = cl.scores !== null ? cl.scores[player] : undefined;
+  const s = player < cl.scores.length ? cl.scores[player] : undefined;
   if (s === undefined || s.name === "") return null;
 
   switch (key) {
@@ -590,7 +595,7 @@ function CSQC_InitBuiltins(): void {
   qcvm.pr_numbuiltins = MAX_BUILTINS;
 
   // "= #0": no statements, parms or locals, bound by name
-  const functions = qcvm.pr_functions!;
+  const functions = qcvm.pr_functions;
   for (let i = 1; i < functions.length; i++) {
     const f = functions[i];
     if (f.first_statement !== 0 || f.parm_start !== 0 || f.locals !== 0) {
@@ -606,7 +611,7 @@ function CSQC_InitBuiltins(): void {
 /** The active VM's function number of name, or 0 */
 function CSQC_Function(name: string): number {
   const f = ED_FindFunction(name);
-  return f !== null ? qcvm.pr_functions!.indexOf(f) : 0;
+  return f !== null ? qcvm.pr_functions.indexOf(f) : 0;
 }
 
 /** The offset of the active VM's float global name, or -1 */
@@ -616,7 +621,7 @@ function CSQC_FloatGlobal(name: string): number {
 }
 
 function CSQC_SetGlobal(ofs: number, value: number): void {
-  if (ofs >= 0) qcvm.pr_globals_float![ofs] = value;
+  if (ofs >= 0) qcvm.pr_globals_float[ofs] = value;
 }
 
 /** True when a call into the program may be made now */

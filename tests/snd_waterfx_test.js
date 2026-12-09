@@ -3,8 +3,8 @@
 // S_UnderwaterFilter (run here in an AudioWorklet, snd_waterfx_worklet.js).
 
 import { assertEqual, assertNear } from "./support/assert.js";
-const cmd = await import("../src/core/cmd.ts");
-const cvar = await import("../src/core/cvar.ts");
+const cmd = await import("../src/core/console/cmd.ts");
+const cvar = await import("../src/core/console/cvar.ts");
 const bsp = await import("../src/core/bspfile.ts");
 const snd_dma = await import("../src/core/client/snd_dma.ts");
 const worklet = await import("../src/core/client/snd_waterfx_worklet.js");
@@ -127,7 +127,7 @@ async function withSound(fn) {
     await new Promise((resolve) => setTimeout(resolve, 0));
     fn(contexts.at(-1));
   } finally {
-    snd_dma.S_StopAllSounds(true);
+    snd_dma.S_StopAllSounds();
     snd_dma.S_Shutdown();
     for (const [name, descriptor] of old) {
       if (descriptor !== undefined) {

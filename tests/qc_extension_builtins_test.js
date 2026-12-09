@@ -4,10 +4,10 @@
 // id's #78.
 
 import { assertEqual } from "./support/assert.js";
-import * as cmd from "../src/core/cmd.ts";
+import * as cmd from "../src/core/console/cmd.ts";
 import { server_context } from "../src/core/server_context.ts";
-import * as common from "../src/core/common.ts";
-import { Cvar_RegisterVariable, cvar_t } from "../src/core/cvar.ts";
+import * as common from "../src/core/common/common.ts";
+import { Cvar_RegisterVariable, cvar_t } from "../src/core/console/cvar.ts";
 import {
   PF_Fixme,
   pr_checkextension,
@@ -42,7 +42,6 @@ import {
 } from "../src/core/progs/progs.ts";
 import { qcvm } from "../src/core/progs/progs_state.ts";
 import { host_state } from "../src/core/host_state.ts";
-import { TP_InitPrEdict } from "./support/pr_bind.js";
 
 const printed = [];
 const dprinted = [];
@@ -55,7 +54,6 @@ common.Con_SetPrintFunctions(
 // Fresh globals, string table and builtins for one test; returns a restore function
 function setup() {
   const saved = {
-    progs: qcvm.progs,
     pr_builtins: qcvm.pr_builtins,
     pr_numbuiltins: qcvm.pr_numbuiltins,
     pr_functions: qcvm.pr_functions,
@@ -77,11 +75,8 @@ function setup() {
   PR_ClearZoneStrings();
   PR_InitBuiltins();
   printed.length = 0;
-  const restorePrEdict = TP_InitPrEdict();
 
   return () => {
-    restorePrEdict();
-    qcvm.progs = saved.progs;
     qcvm.pr_builtins = saved.pr_builtins;
     qcvm.pr_numbuiltins = saved.pr_numbuiltins;
     qcvm.pr_functions = saved.pr_functions;
@@ -494,7 +489,6 @@ Deno.test("Builtins are reached through OP_CALL with its argument count, and unp
       makeFunction(-unported),
       makeFunction(-last),
     ];
-    qcvm.progs = { numfunctions: 5 };
     PR_SetStatements([{ op: OP_CALL3, a: fn, b: 0, c: 0 }, {
       op: OP_DONE,
       a: OFS_RETURN,
@@ -618,7 +612,6 @@ Deno.test("Re-release ex_ builtins bind by name and return 0 as in Ironwail", ()
       functions.push(makeFunction(0, str(name)));
     }
     qcvm.pr_functions = functions;
-    qcvm.progs = { numfunctions: functions.length };
 
     PR_InitProgsBuiltins();
 

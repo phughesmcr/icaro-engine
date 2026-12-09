@@ -15,11 +15,16 @@ import {
   Con_Printf,
   Q_atoi,
   SZ_Alloc,
-} from "../common.ts";
+} from "../common/common.ts";
 import { NET_RegisterPort } from "../../platform/net_framing.ts";
 import { NetChannel_IsNewerSequence } from "../../platform/net_channel.ts";
-import { Cbuf_AddText, Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "../cmd.ts";
-import { Cvar_RegisterVariable, Cvar_Set, cvar_t } from "../cvar.ts";
+import {
+  Cbuf_AddText,
+  Cmd_AddCommand,
+  Cmd_Argc,
+  Cmd_Argv,
+} from "../console/cmd.ts";
+import { Cvar_RegisterVariable, Cvar_Set, cvar_t } from "../console/cvar.ts";
 import {
   hostcache,
   hostname,
@@ -28,10 +33,13 @@ import {
   net_drivers,
   NET_MAXMESSAGE,
   net_message,
-  PollProcedure,
   qsocket_t,
 } from "./net.ts";
-import type { SizeBufLike } from "../../platform/net_framing.ts";
+import type {
+  NetReceived,
+  NetSent,
+  SizeBufLike,
+} from "../../platform/net_framing.ts";
 import { NET_FreeQSocket, NET_NewQSocket } from "./net_qsocket.ts";
 import { net_state } from "./net_state.ts";
 import {
@@ -59,8 +67,8 @@ import {
 } from "./net_loop.ts";
 
 import { MAX_SCOREBOARD } from "../engine_defs.ts";
-import { com_args_state } from "../com_args_state.ts";
-import { msg_state } from "../msg_state.ts";
+import { com_args_state } from "../common/com_args_state.ts";
+import { msg_state } from "../common/msg_state.ts";
 
 // Module-level state
 
@@ -70,9 +78,6 @@ import { msg_state } from "../msg_state.ts";
 // (src/app/net_browser.ts). Dedicated servers and headless runs leave this
 // empty
 // and register only their own drivers (or use loopback alone).
-/** The function table a browser transport fills its net_drivers slot with */
-export type net_driver_table_t = Partial<net_driver_t>;
-
 /** A lobby's room record (its id, and the port of a room on a server) */
 export interface net_room_t {
   id: string | number;
@@ -85,7 +90,7 @@ export type net_room_config_t = Record<string, unknown>;
 /** WebTransport's remote driver and lobby calls (net_webtransport.ts) */
 export interface net_wt_transport_t {
   available: () => boolean;
-  driver: net_driver_table_t;
+  driver: net_driver_t;
   queryRooms: (serverUrl: string) => Promise<unknown>;
   createRoom: (
     serverUrl: string,
@@ -107,8 +112,7 @@ export interface net_ws_transport_t extends net_wt_transport_t {
 /** WebRTC's driver and browser-hosted rooms (net_webrtc.ts, net_rtclobby.ts) */
 export interface net_rtc_transport_t {
   available: () => boolean;
-  driver: net_driver_table_t;
-  setDriverLevel: (level: number) => void;
+  driver: net_driver_t;
   isRoomAddress: (host: string | null) => boolean;
   abortConnect?: () => void;
   initLobby: (
@@ -198,6 +202,10 @@ export function NET_SetTransportUnreachable(value: boolean): void {
 
 let slistStartTime = 0;
 let slistLastShown = 0;
+// When NET_Poll next runs Slist_Send and Slist_Poll (C: PollProcedures, which
+// its UDP, IPX and modem code schedules too)
+let slistSendTime = Infinity;
+let slistPollTime = Infinity;
 
 // QW/server/sv_main.c timeout (65 s); WinQuake's net_main.c has 300
 const net_messagetimeout = new cvar_t("net_messagetimeout", "65");
@@ -335,7 +343,6 @@ function NET_FakeReset(): void {
 
 function NET_FakeAdopt(sock: qsocket_t | null): void {
   if (sock === null || sock.driver === 0) return;
-  if (net_fake_sock === sock) NET_FakeReset(); // a reused qsocket
   net_fake_clients.add(sock);
 }
 
@@ -463,7 +470,7 @@ function NET_FakeSend(
   reliable: boolean,
   tag = -1,
   sequenced: net_sequenced_t | null = null,
-): number {
+): NetSent {
   const q = net_fake_out!;
   if (sequenced !== null) {
     net_fake_sequenced = sequenced;
@@ -498,7 +505,7 @@ function NET_FakeSend(
 }
 
 /** The driver's QGetMessage through the delay queue */
-function NET_FakeGetMessage(sock: qsocket_t): number {
+function NET_FakeGetMessage(sock: qsocket_t): NetReceived {
   const q = net_fake_in!;
   NET_FakeFlush(false);
 
@@ -545,10 +552,6 @@ function NET_FakeGetMessage(sock: qsocket_t): number {
   return closed === true && q.count === 0 ? -1 : 0;
 }
 
-let pollProcedureList: PollProcedure | null = null;
-
-// macros from C: sfunc = net_drivers[sock.driver], dfunc = net_drivers[net_driverlevel]
-
 export function SetNetTime(): number {
   net_state.net_time = Sys_FloatTime();
   return net_state.net_time;
@@ -564,11 +567,10 @@ function NET_Listen_f() {
 
   const numdrivers = net_state.net_numdrivers;
   for (let i = 0; i < numdrivers; i++) {
-    net_state.net_driverlevel = i;
-    if (net_drivers[net_state.net_driverlevel].initialized === false) {
+    if (net_drivers[i].initialized === false) {
       continue;
     }
-    net_drivers[net_state.net_driverlevel].Listen(net_state.listening);
+    net_drivers[i].Listen(net_state.listening);
   }
 }
 
@@ -675,8 +677,8 @@ export function NET_Slist_f(): void {
   net_state.slistInProgress = true;
   slistStartTime = Sys_FloatTime();
 
-  SchedulePollProcedure(slistSendProcedure, 0.0);
-  SchedulePollProcedure(slistPollProcedure, 0.1);
+  slistSendTime = slistStartTime;
+  slistPollTime = slistStartTime + 0.1;
 
   net_state.hostCacheCount = 0;
 }
@@ -684,42 +686,41 @@ export function NET_Slist_f(): void {
 function Slist_Send() {
   const numdrivers = net_state.net_numdrivers;
   for (let i = 0; i < numdrivers; i++) {
-    net_state.net_driverlevel = i;
-    if (!net_state.slistLocal && net_state.net_driverlevel === 0) {
+    if (!net_state.slistLocal && i === 0) {
       continue;
     }
-    if (net_drivers[net_state.net_driverlevel].initialized === false) {
+    if (net_drivers[i].initialized === false) {
       continue;
     }
-    net_drivers[net_state.net_driverlevel].SearchForHosts(true);
+    net_drivers[i].SearchForHosts(true);
   }
 
-  if ((Sys_FloatTime() - slistStartTime) < 0.5) {
-    SchedulePollProcedure(slistSendProcedure, 0.75);
-  }
+  const time = Sys_FloatTime();
+  slistSendTime = time - slistStartTime < 0.5 ? time + 0.75 : Infinity;
 }
 
 function Slist_Poll() {
   const numdrivers = net_state.net_numdrivers;
   for (let i = 0; i < numdrivers; i++) {
-    net_state.net_driverlevel = i;
-    if (!net_state.slistLocal && net_state.net_driverlevel === 0) {
+    if (!net_state.slistLocal && i === 0) {
       continue;
     }
-    if (net_drivers[net_state.net_driverlevel].initialized === false) {
+    if (net_drivers[i].initialized === false) {
       continue;
     }
-    net_drivers[net_state.net_driverlevel].SearchForHosts(false);
+    net_drivers[i].SearchForHosts(false);
   }
 
   if (!net_state.slistSilent) {
     PrintSlist();
   }
 
-  if ((Sys_FloatTime() - slistStartTime) < 1.5) {
-    SchedulePollProcedure(slistPollProcedure, 0.1);
+  const time = Sys_FloatTime();
+  if (time - slistStartTime < 1.5) {
+    slistPollTime = time + 0.1;
     return;
   }
+  slistPollTime = Infinity;
 
   if (!net_state.slistSilent) {
     PrintSlistTrailer();
@@ -728,9 +729,6 @@ function Slist_Poll() {
   net_state.slistSilent = false;
   net_state.slistLocal = true;
 }
-
-const slistSendProcedure = new PollProcedure(null, 0.0, Slist_Send);
-const slistPollProcedure = new PollProcedure(null, 0.0, Slist_Poll);
 
 /**
  * Web-only (no C counterpart). A send that fails is a lost connection only when
@@ -781,7 +779,6 @@ function NET_WebSocketFallback(
     net_wt_unreachable = false;
     if (generation !== net_connectgeneration) return null; // given up
     Con_Printf("WebTransport is unreachable, trying WebSocket...\n");
-    net_state.net_driverlevel = net_wsdriverlevel;
     const wsUrl = _browser.ws !== null ?
       _browser.ws.toWebSocketURL(host) :
       host;
@@ -824,7 +821,6 @@ function _NET_Connect(
   if (host) {
     if (host.toLowerCase() === "local") {
       // only use loopback driver
-      net_state.net_driverlevel = 0;
       if (net_drivers[0].initialized === false) {
         return null;
       }
@@ -853,7 +849,6 @@ function _NET_Connect(
       return null;
     }
 
-    net_state.net_driverlevel = net_rtcdriverlevel;
     return net_drivers[net_rtcdriverlevel].Connect(host);
   }
 
@@ -874,8 +869,6 @@ function _NET_Connect(
       );
       return null;
     }
-
-    net_state.net_driverlevel = level;
 
     // Remote Connect is async, return the promise
     // If it fails, the error will propagate - do NOT fallback to loopback
@@ -898,11 +891,10 @@ function _NET_Connect(
   // Local connection - use loopback driver
   const numdrivers = net_state.net_numdrivers;
   for (let i = 0; i < numdrivers; i++) {
-    net_state.net_driverlevel = i;
-    if (net_drivers[net_state.net_driverlevel].initialized === false) {
+    if (net_drivers[i].initialized === false) {
       continue;
     }
-    const ret = net_drivers[net_state.net_driverlevel].Connect(host);
+    const ret = net_drivers[i].Connect(host);
     if (ret) {
       return ret;
     }
@@ -1321,14 +1313,13 @@ export function NET_CheckNewConnections(): qsocket_t | null {
 
   const numdrivers = net_state.net_numdrivers;
   for (let i = 0; i < numdrivers; i++) {
-    net_state.net_driverlevel = i;
-    if (net_drivers[net_state.net_driverlevel].initialized === false) {
+    if (net_drivers[i].initialized === false) {
       continue;
     }
-    if (net_state.net_driverlevel !== 0 && net_state.listening === false) {
+    if (i !== 0 && net_state.listening === false) {
       continue;
     }
-    const ret = net_drivers[net_state.net_driverlevel].CheckNewConnections();
+    const ret = net_drivers[i].CheckNewConnections();
     if (ret != null) {
       NET_FakeForget(ret); // a pooled qsocket that was once a client's
       return ret;
@@ -1340,7 +1331,7 @@ export function NET_CheckNewConnections(): qsocket_t | null {
 
 function NET_HasFreeClientSlot(): boolean {
   const svs = server_context.svs;
-  if (svs === null || svs.clients == null) {
+  if (svs === null || svs.clients.length === 0) {
     return true;
   }
 
@@ -1383,7 +1374,7 @@ export function NET_Close(sock: qsocket_t | null): void {
  * returns 2 if an unreliable message was received
  * returns -1 if connection is invalid
  */
-export function NET_GetMessage(sock: qsocket_t | null): number {
+export function NET_GetMessage(sock: qsocket_t | null): NetReceived {
   if (!sock) {
     return -1;
   }
@@ -1443,7 +1434,7 @@ export function NET_GetMessage(sock: qsocket_t | null): number {
 export function NET_SendMessage(
   sock: qsocket_t | null,
   data: SizeBufLike,
-): number {
+): NetSent {
   if (!sock) {
     return -1;
   }
@@ -1476,7 +1467,7 @@ export function NET_SendUnreliableMessage(
   data: SizeBufLike,
   tag = -1,
   sequenced: net_sequenced_t | null = null,
-): number {
+): NetSent {
   if (!sock) {
     return -1;
   }
@@ -1558,8 +1549,8 @@ export function NET_SendToAll(data: SizeBufLike, blocktime: number): number {
   const state1 = new Array(MAX_SCOREBOARD).fill(true);
   const state2 = new Array(MAX_SCOREBOARD).fill(true);
   const svs = server_context.svs;
-  // clients is null until the server allocates its client slots
-  if (svs === null || svs.clients === null) return 0;
+  // clients is empty until the server allocates its client slots
+  if (svs === null || svs.clients.length === 0) return 0;
   const clients = svs.clients;
 
   for (let i = 0; i < svs.maxclients; i++) {
@@ -1667,15 +1658,6 @@ export function NET_Init(): void {
 
   SetNetTime();
 
-  // allocate qsockets into the free list
-  const numsockets = net_state.net_numsockets;
-  for (let j = 0; j < numsockets; j++) {
-    const s = new qsocket_t();
-    s.next = net_state.net_freeSockets;
-    net_state.net_freeSockets = s;
-    s.disconnected = true;
-  }
-
   // allocate space for network message buffer
   SZ_Alloc(net_message, NET_MAXMESSAGE);
 
@@ -1702,56 +1684,56 @@ export function NET_Init(): void {
   net_wsdriverlevel = -1;
   net_rtcdriverlevel = -1;
   net_state.net_numdrivers = 1;
-  net_drivers[0].name = "Loopback";
-  net_drivers[0].Init = Loop_Init;
-  net_drivers[0].Listen = Loop_Listen;
-  net_drivers[0].SearchForHosts = Loop_SearchForHosts;
-  net_drivers[0].Connect = Loop_Connect;
-  net_drivers[0].CheckNewConnections = Loop_CheckNewConnections;
-  net_drivers[0].QGetMessage = Loop_GetMessage;
-  net_drivers[0].QSendMessage = Loop_SendMessage;
-  net_drivers[0].SendUnreliableMessage = Loop_SendUnreliableMessage;
-  net_drivers[0].CanSendMessage = Loop_CanSendMessage;
-  net_drivers[0].CanSendUnreliableMessage = Loop_CanSendUnreliableMessage;
-  net_drivers[0].Close = Loop_Close;
-  net_drivers[0].Shutdown = Loop_Shutdown;
+  net_drivers[0] = {
+    name: "Loopback",
+    initialized: false,
+    Init: Loop_Init,
+    Listen: Loop_Listen,
+    SearchForHosts: Loop_SearchForHosts,
+    Connect: Loop_Connect,
+    CheckNewConnections: Loop_CheckNewConnections,
+    QGetMessage: Loop_GetMessage,
+    QSendMessage: Loop_SendMessage,
+    SendUnreliableMessage: Loop_SendUnreliableMessage,
+    CanSendMessage: Loop_CanSendMessage,
+    CanSendUnreliableMessage: Loop_CanSendUnreliableMessage,
+    Close: Loop_Close,
+    Shutdown: Loop_Shutdown,
+  };
 
   // Browser remote transports (registered by src/app/main.ts via net_browser.ts)
   if (_browser.wt !== null && _browser.wt.available() === true) {
     const d = net_state.net_numdrivers;
     net_state.net_numdrivers = d + 1;
-    Object.assign(net_drivers[d], _browser.wt.driver);
+    net_drivers[d] = _browser.wt.driver;
     net_wtdriverlevel = d;
   }
 
   if (_browser.ws !== null && _browser.ws.available() === true) {
     const d = net_state.net_numdrivers;
     net_state.net_numdrivers = d + 1;
-    Object.assign(net_drivers[d], _browser.ws.driver);
+    net_drivers[d] = _browser.ws.driver;
     net_wsdriverlevel = d;
   }
 
   if (_browser.rtc !== null && _browser.rtc.available() === true) {
     const d = net_state.net_numdrivers;
     net_state.net_numdrivers = d + 1;
-    Object.assign(net_drivers[d], _browser.rtc.driver);
+    net_drivers[d] = _browser.rtc.driver;
     net_rtcdriverlevel = d;
-    _browser.rtc.setDriverLevel(d);
     _browser.rtc.initLobby(NET_RtcLobbyURL, () => net_state.listening);
   }
 
   // initialize all the drivers
   const numdrivers = net_state.net_numdrivers;
   for (let d = 0; d < numdrivers; d++) {
-    net_state.net_driverlevel = d;
-    const controlSocket = net_drivers[net_state.net_driverlevel].Init();
-    if (controlSocket === -1) {
+    const driver = net_drivers[d];
+    if (driver.Init(d) === false) {
       continue;
     }
-    net_drivers[net_state.net_driverlevel].initialized = true;
-    net_drivers[net_state.net_driverlevel].controlSock = controlSocket;
+    driver.initialized = true;
     if (net_state.listening) {
-      net_drivers[net_state.net_driverlevel].Listen(true);
+      driver.Listen(true);
     }
   }
 
@@ -1761,20 +1743,17 @@ export function NET_Init(): void {
 export function NET_Shutdown(): void {
   SetNetTime();
 
-  let sock = net_state.net_activeSockets;
-  while (sock) {
-    const next = sock.next;
+  // newest first, as C's list is
+  for (const sock of [...net_state.net_activeSockets].reverse()) {
     NET_Close(sock);
-    sock = next;
   }
 
   // shutdown the drivers
   const numdrivers = net_state.net_numdrivers;
   for (let i = 0; i < numdrivers; i++) {
-    net_state.net_driverlevel = i;
-    if (net_drivers[net_state.net_driverlevel].initialized === true) {
-      net_drivers[net_state.net_driverlevel].Shutdown();
-      net_drivers[net_state.net_driverlevel].initialized = false;
+    if (net_drivers[i].initialized === true) {
+      net_drivers[i].Shutdown();
+      net_drivers[i].initialized = false;
     }
   }
 }
@@ -1784,41 +1763,8 @@ export function NET_Poll(): void {
 
   NET_FakeFlush(false);
 
-  let pp = pollProcedureList;
-  while (pp) {
-    if (pp.nextTime > net_state.net_time) {
-      break;
-    }
-    pollProcedureList = pp.next;
-    pp.procedure(pp.arg);
-    pp = pollProcedureList;
-  }
-}
-
-export function SchedulePollProcedure(
-  proc: PollProcedure,
-  timeOffset: number,
-): void {
-  proc.nextTime = Sys_FloatTime() + timeOffset;
-
-  let pp = pollProcedureList;
-  let prev = null;
-  while (pp) {
-    if (pp.nextTime >= proc.nextTime) {
-      break;
-    }
-    prev = pp;
-    pp = pp.next;
-  }
-
-  if (prev === null) {
-    proc.next = pollProcedureList;
-    pollProcedureList = proc;
-    return;
-  }
-
-  proc.next = pp;
-  prev.next = proc;
+  if (slistSendTime <= net_state.net_time) Slist_Send();
+  if (slistPollTime <= net_state.net_time) Slist_Poll();
 }
 
 NET_RegisterPort({

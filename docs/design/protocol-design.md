@@ -535,7 +535,7 @@ profile defines:
   which are strings;
 - its `svc_clientdata` layout;
 - its escape ids from `0x8000` up;
-- later, its movement rules for prediction (`pmove.js`, movevars).
+- later, its movement rules for prediction (`pmove.ts`, movevars).
 
 The client builds its parse table from the protocol, the revision and the
 profile. The server picks the profile from the game it is running. A client
@@ -680,17 +680,18 @@ the PR can't play together, and a demo recorded before it may stop playing.
      reader.
    - Replace `MSG_SetCoord32` with a reader's coordinate and angle modes.
    - 15 and 1015 behave as before; the net bench checksum must not change.
-   - Files: `src/core/client/cl_parse.js`, `src/core/msg.ts`; tests in
-     `tests/protocol_icaro_test.js`.
+   - Files: `src/core/client/cl_parse.ts`, `src/core/common/msg.ts`,
+     `src/core/common/msg_io.ts`; tests in `tests/protocol_icaro_test.js`.
 2. **666 and 999 demo readers.** Client only, no wire break.
    - Add the Fitz `U_*`, `B_*` and `PRFL_*` constants.
    - Add the 666/999 `CL_ParseUpdate`, baseline, static, static-sound and
      clientdata variants, the `PRFL_*` coordinate and angle modes, and handlers
      for 37, 40, 41 and 42 to 44.
-   - Files: `src/core/protocol_defs.ts`, `src/core/client/cl_parse.js`,
-     `src/core/msg.ts`, `src/core/gl_fog.js` (41), `src/render/gl_sky.js` (37),
-     `src/core/client/view.js` (40); new tests with hand-built 666 and 999
-     messages. The audit's finding 1 (PR #251) is this step.
+   - Files: `src/core/protocol_defs.ts`, `src/core/client/cl_parse.ts`,
+     `src/core/common/msg.ts`, `src/core/common/msg_io.ts`, `src/core/client/gl_fog.ts`
+     (41), `src/render/gl_sky.ts` (37), `src/core/client/view.ts` (40); new
+     tests with hand-built 666 and 999 messages. The audit's finding 1 (PR #251)
+     is this step.
 3. **The versioned hello and the renumber.** Wire break. The hello and the
    renumber go in together so the wire breaks once.
    - Write the hello with revision 1, `"quake"` and empty capability words.
@@ -699,14 +700,14 @@ the PR can't play together, and a demo recorded before it may stop playing.
    - Bump `WT_PROTOCOL_VERSION`.
    - Files:
      - `src/core/protocol_defs.ts`;
-     - `src/core/server/sv_main.js` (`SV_SendServerinfo`, the playerinfo,
+     - `src/core/server/sv_main.ts` (`SV_SendServerinfo`, the playerinfo,
        packet-entity and sequence writers);
-     - `src/core/client/cl_parse.js` (hello reader, revision 1 table, revision 0
+     - `src/core/client/cl_parse.ts` (hello reader, revision 1 table, revision 0
        table if kept);
-     - `src/core/server/sv_user.js` (its copy of the `clc_*` constants, lines
+     - `src/core/server/sv_user.ts` (its copy of the `clc_*` constants, lines
        99-105, and the `clc_delta` case at 613);
-     - `src/core/client/cl_input.js` (`clc_delta`);
-     - `src/core/net.js` (`WT_PROTOCOL_VERSION`).
+     - `src/core/client/cl_input.ts` (`clc_delta`);
+     - `src/core/net/net.ts` (`WT_PROTOCOL_VERSION`).
    - Tests that build or read these messages:
      - `tests/protocol_icaro_test.js`
      - `tests/sv_signon_test.js`
@@ -724,16 +725,16 @@ the PR can't play together, and a demo recorded before it may stop playing.
    - Move the Quake-specific tables (game-layer svcs, TEs, stats, clientdata)
      behind a `"quake"` profile object that the reader and the server both look
      up.
-   - Files: a new `src/game_profile.js`, `src/core/client/cl_parse.js`,
-     `src/games/quake/cl_tent.js`, `src/core/server/sv_main.js`.
+   - Files: a new `src/game_profile.ts`, `src/core/client/cl_parse.ts`,
+     `src/games/shared/cl_tent.ts`, `src/core/server/sv_main.ts`.
 5. **A later revision: delta baselines and entity extras.** Wire break, and the first
    required capability.
    - Add `svc_icaro_baseline` and `svc_icaro_static`, `PE_EXTEND2` and
      `PF_EXTEND`, and `ICAP_ENTITY_EXTRAS` with scale and colormod.
    - The client keeps the older table, so revision 1 and 2 demos still play.
-   - Files: `src/core/protocol_defs.ts`, `src/core/server/sv_main.js`
+   - Files: `src/core/protocol_defs.ts`, `src/core/server/sv_main.ts`
      (`SV_CreateBaseline`, `SV_WriteEntitiesToClient`, the player writer),
-     `src/core/client/cl_parse.js`, the renderer (scale),
+     `src/core/client/cl_parse.ts`, the renderer (scale),
      `tests/sv_packetentities_test.js`, `tests/sv_signon_test.js`,
      `tools/bench/net_bench.js` (checksum).
 6. **Hexen II profile.** Later, and not protocol-only. The protocol part is a

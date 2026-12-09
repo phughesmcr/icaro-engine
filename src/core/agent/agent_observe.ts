@@ -2,25 +2,24 @@
 // Icaro Engine: agent interface, observe and step
 
 import { cl, cl_entities } from "../client/client.ts";
-import { Cmd_ExecuteString, src_command } from "../cmd.ts";
+import { Cmd_ExecuteString, src_command } from "../console/cmd.ts";
 import { sv } from "../server/server.ts";
 import { qcvm } from "../progs/progs_state.ts";
 import {
   agent_events,
   Agent_PushEvent,
+  agent_state,
   type AgentAction,
   type AgentEntities,
   type AgentObservation,
   type AgentObserveOpts,
   type AgentStepOpts,
   EVENT_MAX,
-  event_seq,
 } from "./agent_core.ts";
 import {
   Agent_ApplyLook,
   Agent_Attach,
   Agent_Loading,
-  agent_mode,
   Agent_ParseButtons,
   Agent_ReleaseButtons,
   Agent_Rendering,
@@ -30,7 +29,6 @@ import {
   Agent_StatEvents,
   AGENT_TIC,
   Agent_Tic,
-  agent_tics,
 } from "./agent_clock.ts";
 import {
   Agent_Edict,
@@ -47,12 +45,6 @@ import { Agent_Map, Agent_MapText } from "./agent_map.ts";
 import { MAP_DEFAULT_SIZE } from "./agent_limits.ts";
 
 // OBSERVATIONS
-
-export let event_read = 0; // first event not yet returned by Agent_Observe
-
-export function set_event_read(value: number) {
-  event_read = value;
-}
 
 /**
  * action: { buttons: 'forward,attack', yaw: deg (+ turns left), pitch: deg
@@ -94,7 +86,7 @@ async function Agent_StepNow(
   tics: number,
   opts: AgentObserveOpts,
 ) {
-  if (agent_mode === "off") Agent_Attach("realtime");
+  if (agent_state.mode === "off") Agent_Attach("realtime");
   tics = Math.max(0, Math.min(72 * 60, Math.floor(Number(tics) || 0)));
 
   if (Agent_Loading()) await Agent_Settle();
@@ -113,7 +105,7 @@ async function Agent_StepNow(
   // an impulse goes out in one move only: in lockstep it waits for the first
   // tic whose move is sent, so a step right after a map doesn't lose it
   let impulse_due = impulse;
-  if (impulse_due !== 0 && agent_mode !== "lockstep") {
+  if (impulse_due !== 0 && agent_state.mode !== "lockstep") {
     Cmd_ExecuteString("impulse " + impulse_due, src_command);
     impulse_due = 0;
   }
@@ -126,7 +118,7 @@ async function Agent_StepNow(
   const x0 = known ? before.origin[0] : 0;
   const y0 = known ? before.origin[1] : 0;
 
-  if (agent_mode === "lockstep") {
+  if (agent_state.mode === "lockstep") {
     for (let i = 0; i < tics; i++) {
       if (impulse_due !== 0 && cl.movemessages >= 2) {
         Cmd_ExecuteString("impulse " + impulse_due, src_command);
@@ -176,7 +168,11 @@ async function Agent_StepNow(
 
 export function Agent_EventsSince(seq: number): string[] {
   const out = [];
-  for (let i = Math.max(seq, event_seq - EVENT_MAX); i < event_seq; i++) {
+  for (
+    let i = Math.max(seq, agent_state.event_seq - EVENT_MAX);
+    i < agent_state.event_seq;
+    i++
+  ) {
     out.push(agent_events[i % EVENT_MAX]);
   }
   return out;
@@ -205,8 +201,10 @@ export function Agent_Observe(
   const ents: AgentEntities = max > 0 ?
     Agent_Entities(max, opts.truth !== false) :
     [];
-  const events = opts.events === false ? [] : Agent_EventsSince(event_read);
-  if (opts.events !== false) event_read = event_seq;
+  const events = opts.events === false ?
+    [] :
+    Agent_EventsSince(agent_state.event_read);
+  if (opts.events !== false) agent_state.event_read = agent_state.event_seq;
   const want_map = opts.map === true ||
     (typeof opts.map === "number" && opts.map > 0);
   const map = want_map ?
@@ -220,8 +218,8 @@ export function Agent_Observe(
     return {
       state: Agent_State(),
       ui: Agent_UI(),
-      mode: agent_mode,
-      tics: agent_tics,
+      mode: agent_state.mode,
+      tics: agent_state.tics,
       level: Agent_Level(),
       player: Agent_Player(opts.truth !== false),
       moved: null,
@@ -256,8 +254,8 @@ export function Agent_StateHash(): string {
   if (sv.active !== true) return "";
   hash_time[0] = sv.time;
   let h = fnv(fnv(0x811c9dc5, hash_time_bits[0]), hash_time_bits[1]);
-  for (let i = 0; i < qcvm.pr_globals_int!.length; i++) { // loaded with the server
-    h = fnv(h, qcvm.pr_globals_int![i]);
+  for (let i = 0; i < qcvm.pr_globals_int.length; i++) { // loaded with the server
+    h = fnv(h, qcvm.pr_globals_int[i]);
   }
   for (let e = 0; e < sv.num_edicts; e++) {
     const ent = sv.edicts![e]; // sv.active

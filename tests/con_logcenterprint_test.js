@@ -1,10 +1,10 @@
-import { con_state } from "../src/core/con_state.ts";
-import { msg_state } from "../src/core/msg_state.ts"; // Tests for con_logcenterprint (johnfitz/Ironwail Con_LogCenterPrint):
+import { con_state } from "../src/core/console/con_state.ts";
+import { msg_state } from "../src/core/common/msg_state.ts"; // Tests for con_logcenterprint (johnfitz/Ironwail Con_LogCenterPrint):
 // centerprints echoed to the console between Quake bars.
 
 await import("../src/render/gl_rsurf.ts");
-const cmd = await import("../src/core/cmd.ts");
-const con = await import("../src/core/console.ts");
+const cmd = await import("../src/core/console/cmd.ts");
+const con = await import("../src/core/console/console.ts");
 const scr = await import("../src/core/client/gl_screen.ts");
 const { GAME_DEATHMATCH, svc_centerprint, svc_finale, svc_cutscene } =
   await import("../src/games/shared/protocol.ts");
@@ -14,7 +14,7 @@ const { CL_ParseServerMessage } = await import(
 const { cl: client_cl } = await import("../src/core/client/client.ts");
 import { TC_StateTest } from "./support/client_bind.js";
 const net = await import("../src/core/net/net.ts");
-const common = await import("../src/core/common.ts");
+const common = await import("../src/core/common/common.ts");
 
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the console from it
 cmd.Cbuf_Init();

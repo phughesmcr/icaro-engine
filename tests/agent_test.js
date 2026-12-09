@@ -1,14 +1,14 @@
 import { assert, assertRejects, assertThrows } from "./support/assert.js";
-import { key_state } from "../src/core/key_state.ts"; // Tests for src/core/agent/agent.ts, the web-only agent API (docs/design/agent-interface.md):
+import { key_state } from "../src/core/keys/key_state.ts"; // Tests for src/core/agent/agent.ts, the web-only agent API (docs/design/agent-interface.md):
 // console and centerprint events, held buttons, lockstep cvars, call
 // ordering, menu text and the egocentric entity list.
 
 await import("../src/render/gl_rsurf.ts");
-const cmd = await import("../src/core/cmd.ts");
-const cvar = await import("../src/core/cvar.ts");
-const con = await import("../src/core/console.ts");
+const cmd = await import("../src/core/console/cmd.ts");
+const cvar = await import("../src/core/console/cvar.ts");
+const con = await import("../src/core/console/console.ts");
 const scr = await import("../src/core/client/gl_screen.ts");
-const keys = await import("../src/core/keys.ts");
+const keys = await import("../src/core/keys/keys.ts");
 const menu = await import("../src/games/quake/menu.ts");
 const input = await import("../src/core/client/cl_input.ts");
 const client = await import("../src/core/client/client.ts");

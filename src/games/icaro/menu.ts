@@ -3,7 +3,7 @@
 // credits, and what the shared screens (src/games/shared/menu_*.ts) take from
 // the game (icaroMenus). The pictures are Icaro's base's (base/gen/menus.js).
 
-import { Cmd_AddCommand, Cmd_Exists } from "../../core/cmd.ts";
+import { Cmd_AddCommand, Cmd_Exists } from "../../core/console/cmd.ts";
 import type { ClientPic } from "../../core/game_module.ts";
 import { host_timing } from "../../core/host_state.ts";
 import {
@@ -12,8 +12,8 @@ import {
   K_ESCAPE,
   K_UPARROW,
   key_menu,
-} from "../../core/keys.ts";
-import { COM_FindFile, COM_ListMaps } from "../../core/pak.ts";
+} from "../../core/keys/keys.ts";
+import { COM_FindFile, COM_ListMaps } from "../../core/pak/pak.ts";
 import { sv, svs } from "../../core/server/server.ts";
 import { advancedScreen, advPageScreen } from "../shared/menu_advanced.ts";
 import {

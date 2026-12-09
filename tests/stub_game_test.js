@@ -12,18 +12,19 @@
 import { assert } from "./support/assert.js";
 import { analyse } from "../tools/layer_graph.js";
 import { gameChains, reachableFrom } from "./support/import_graph.js";
-import { COM_AddPack, COM_EnsureFile } from "../src/core/pak.ts";
-import { COM_InitArgv, LOC_Init } from "../src/core/common.ts";
+import { COM_AddPack, COM_EnsureFile } from "../src/core/pak/pak.ts";
+import { COM_InitArgv } from "../src/core/common/common.ts";
+import { LOC_Init } from "../src/core/common/loc.ts";
 import {
   Cbuf_Execute,
   Cbuf_Init,
   Cmd_AddCommand,
   Cmd_FindCommand,
   Cmd_Init,
-} from "../src/core/cmd.ts";
+} from "../src/core/console/cmd.ts";
 import { Host_InitCommands } from "../src/core/host_cmd.ts";
 import { campaign, horde, sv_cheats } from "../src/core/host.ts";
-import { Cvar_RegisterVariable } from "../src/core/cvar.ts";
+import { Cvar_RegisterVariable } from "../src/core/console/cvar.ts";
 import { server_context } from "../src/core/server_context.ts";
 import { client_host_state } from "../src/core/client_host.ts";
 import { Memory_Init } from "../src/core/zone.ts";
@@ -61,11 +62,8 @@ import {
   OP_STORE_S,
   PROG_VERSION,
 } from "../src/core/progs/pr_comp.ts";
-import {
-  Mod_Init,
-  Mod_SetLoadClientAssets,
-  R_InitTextures,
-} from "../src/core/model/model.ts";
+import { Mod_Init, R_InitTextures } from "../src/core/model/model.ts";
+import { Mod_SetLoadClientAssets } from "../src/core/model/mod_shared.ts";
 import { qcvm } from "../src/core/progs/progs_state.ts";
 import { host_timing } from "../src/core/host_state.ts";
 import { GD_BASE_MAPS } from "../gamedata/game_data.ts";
@@ -382,7 +380,7 @@ Deno.test("the stub game test's import graph has no src/games/ module", () => {
       "src/core/host.ts",
       "src/core/server/sv_main.ts",
       "tests/support/test_data.js",
-      "src/core/pak.ts",
+      "src/core/pak/pak.ts",
       "gamedata/game_data.ts",
     ]
   ) {

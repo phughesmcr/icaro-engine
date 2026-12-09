@@ -11,8 +11,8 @@
 // trust flags: neither a remote server nor a remote client can run one
 // (cmd.ts Cmd_ExecuteString).
 
-import { Cmd_FindCommand, Cmd_ServerMayRun } from "../../core/cmd.ts";
-import { cmd_state } from "../../core/cmd_state.ts";
+import { Cmd_FindCommand, Cmd_ServerMayRun } from "../../core/console/cmd.ts";
+import { cmd_state } from "../../core/console/cmd_state.ts";
 import { Dev_Matches, Dev_TrustNames } from "./cvars.ts";
 
 export interface dev_command_t {
@@ -52,10 +52,9 @@ export function get(name: string): dev_name_t {
   const lower = name.toLowerCase();
   const cmd = Cmd_FindCommand(name);
   let alias: dev_alias_t | null = null;
-  for (let a = cmd_state.cmd_alias; a !== null; a = a.next) {
+  for (const a of cmd_state.cmd_alias.values()) {
     if (a.name.toLowerCase() === lower) {
       alias = { name: a.name, value: a.value, trust: [] };
-      break;
     }
   }
   return {
@@ -77,13 +76,13 @@ export function find(
 ): { commands: dev_command_t[]; aliases: dev_alias_t[] } {
   const lower = pattern.toLowerCase();
   const commands: dev_command_t[] = [];
-  for (let c = cmd_state.cmd_functions; c !== null; c = c.next) {
+  for (const c of cmd_state.cmd_functions.values()) {
     if (Dev_Matches(lower, c.name.toLowerCase())) {
       commands.push({ name: c.name, trust: Dev_TrustNames(c.flags) });
     }
   }
   const aliases: dev_alias_t[] = [];
-  for (let a = cmd_state.cmd_alias; a !== null; a = a.next) {
+  for (const a of cmd_state.cmd_alias.values()) {
     if (Dev_Matches(lower, a.name.toLowerCase())) {
       aliases.push({ name: a.name, value: a.value, trust: [] });
     }

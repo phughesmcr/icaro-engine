@@ -19,7 +19,7 @@ export async function Dev_SessionOps(src, repo, line) {
   // Highest step in one call: Agent_Step clamps to it, this refuses instead
   const MAX_TICS = 72 * 60;
   const engine = (path) => import(src + path);
-  const con = await engine("core/console.ts");
+  const con = await engine("core/console/console.ts");
   const agent = await engine("core/agent/agent.ts");
 
   // The console has one hook. Every line goes to line() and to a running cmd,
@@ -68,12 +68,12 @@ export async function Dev_SessionOps(src, repo, line) {
       if (typeof name !== "string" || /^[^"\s;]+$/.test(name) === false) {
         throw new Error("map: bad map name " + JSON.stringify(name));
       }
-      const pak = await engine("core/pak.ts");
+      const pak = await engine("core/pak/pak.ts");
       // checked before the running game ends
       if (await pak.COM_EnsureFile("maps/" + name + ".bsp") !== true) {
         return "missing";
       }
-      const cmd = await engine("core/cmd.ts");
+      const cmd = await engine("core/console/cmd.ts");
       // so that the level counts as loaded only once the new one is
       cmd.Cmd_ExecuteString("disconnect", cmd.src_command);
       await agent.Agent_Command("map " + name);

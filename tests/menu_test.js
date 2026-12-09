@@ -1,8 +1,8 @@
 // menu.ts: menus, saving and scaling.
 import { assertEqual } from "./support/assert.js";
-import { key_state } from "../src/core/key_state.ts";
+import { key_state } from "../src/core/keys/key_state.ts";
 import { menu_state } from "../src/games/shared/menu_state.ts";
-import { com_args_state } from "../src/core/com_args_state.ts";
+import { com_args_state } from "../src/core/common/com_args_state.ts";
 import {
   TC_BindClient,
   TC_RestoreState,
@@ -11,11 +11,12 @@ import {
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
-const cmd = await import("../src/core/cmd.ts");
-const keys = await import("../src/core/keys.ts");
+const cmd = await import("../src/core/console/cmd.ts");
+const keys = await import("../src/core/keys/keys.ts");
+const { keybindings } = await import("../src/core/keys/key_tables.ts");
 const menu = await import("../src/games/quake/menu.ts");
 globalThis.window = { devicePixelRatio: 1 };
-const cvar = await import("../src/core/cvar.ts");
+const cvar = await import("../src/core/console/cvar.ts");
 const draw = await import("../src/core/client/gl_draw.ts");
 const screen = await import("../src/core/client/gl_screen.ts");
 cmd.Cbuf_Init();
@@ -25,36 +26,36 @@ menu.M_Init();
 TC_BindClient();
 
 Deno.test("customize controls binds printable and named keys", () => {
-  const oldBindings = keys.keybindings.slice();
+  const oldBindings = keybindings.slice();
 
   try {
     cmd.Cbuf_Init();
     cmd.Cmd_Init();
     keys.Key_Init();
     menu.M_Init();
-    keys.keybindings.fill(null);
+    keybindings.fill(null);
 
     cmd.Cmd_ExecuteString("menu_keys");
     menu.M_Keydown(keys.K_ENTER);
     menu.M_Keydown(49);
     cmd.Cbuf_Execute();
-    assertEqual(keys.keybindings[49], "+attack", "printable key binding");
+    assertEqual(keybindings[49], "+attack", "printable key binding");
 
     menu.M_Keydown(keys.K_ENTER);
     menu.M_Keydown(keys.K_MOUSE1);
     cmd.Cbuf_Execute();
     assertEqual(
-      keys.keybindings[keys.K_MOUSE1],
+      keybindings[keys.K_MOUSE1],
       "+attack",
       "mouse key binding",
     );
   } finally {
-    keys.keybindings.splice(0, keys.keybindings.length, ...oldBindings);
+    keybindings.splice(0, keybindings.length, ...oldBindings);
   }
 });
 
 Deno.test("customize controls has Ironwail's zoom rows after center view", () => {
-  const oldBindings = keys.keybindings.slice();
+  const oldBindings = keybindings.slice();
 
   try {
     cmd.Cbuf_Init();
@@ -66,11 +67,11 @@ Deno.test("customize controls has Ironwail's zoom rows after center view", () =>
     // Bind one key on every row in turn, going once round the list
     const rows = [];
     for (let i = 0; i < 64; i++) {
-      keys.keybindings.fill(null);
+      keybindings.fill(null);
       menu.M_Keydown(keys.K_ENTER);
       menu.M_Keydown(49);
       cmd.Cbuf_Execute();
-      rows.push(keys.keybindings[49]);
+      rows.push(keybindings[49]);
       menu.M_Keydown(keys.K_DOWNARROW);
     }
     const at = rows.indexOf("centerview");
@@ -80,12 +81,12 @@ Deno.test("customize controls has Ironwail's zoom rows after center view", () =>
       "zoom rows",
     );
   } finally {
-    keys.keybindings.splice(0, keys.keybindings.length, ...oldBindings);
+    keybindings.splice(0, keybindings.length, ...oldBindings);
   }
 });
 
 Deno.test("the game options menu offers the registered episodes only when registered", async () => {
-  const common = await import("../src/core/common.ts");
+  const common = await import("../src/core/common/common.ts");
   common.COM_Init(); // creates the registered cvar
   const old = com_args_state.registered.value;
   try {
@@ -107,7 +108,7 @@ Deno.test("the game options menu offers the registered episodes only when regist
 });
 
 Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async () => {
-  const cvar = await import("../src/core/cvar.ts");
+  const cvar = await import("../src/core/console/cvar.ts");
   const touch = await import("../src/platform/browser/touch.ts");
   const sound = await import("../src/core/client/sound.ts");
   const draw = await import("../src/core/client/gl_draw.ts");
@@ -254,7 +255,7 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
 });
 
 Deno.test("touch taps on dense menus select first, then act; taps just outside a list snap to it", async () => {
-  const cvar = await import("../src/core/cvar.ts");
+  const cvar = await import("../src/core/console/cvar.ts");
   const touch = await import("../src/platform/browser/touch.ts");
   const sound = await import("../src/core/client/sound.ts");
   const draw = await import("../src/core/client/gl_draw.ts");
@@ -358,8 +359,8 @@ Deno.test("touch taps on dense menus select first, then act; taps just outside a
 });
 
 Deno.test("the game options menu offers LibreQuake's levels once it is mounted, only those that exist", async () => {
-  const pak = await import("../src/core/pak.ts");
-  const common = await import("../src/core/common.ts");
+  const pak = await import("../src/core/pak/pak.ts");
+  const common = await import("../src/core/common/common.ts");
   common.COM_Init();
   const registered = com_args_state.registered.value;
   com_args_state.registered.value = 1;

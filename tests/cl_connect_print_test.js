@@ -4,8 +4,8 @@
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../src/render/gl_rsurf.ts");
 
-const common = await import("../src/core/common.ts");
-const cmd = await import("../src/core/cmd.ts");
+const common = await import("../src/core/common/common.ts");
+const cmd = await import("../src/core/console/cmd.ts");
 const zone = await import("../src/core/zone.ts");
 const host_cmd = await import("../src/core/host_cmd.ts");
 const { quakeGame } = await import("../src/games/quake/game.ts");
@@ -14,7 +14,7 @@ const { NET_RegisterBrowserTransports } = await import(
   "../src/app/net_browser.ts"
 );
 NET_RegisterBrowserTransports();
-const consolejs = await import("../src/core/console.ts");
+const consolejs = await import("../src/core/console/console.ts");
 const { cls, ca_disconnected } = await import("../src/core/client/client.ts");
 const { CL_Disconnect, CL_EstablishConnection } = await import(
   "../src/core/client/cl_main.ts"
@@ -24,7 +24,7 @@ const { TC_BindClientHost } = await import("./support/client_host_bind.js");
 const printed = [];
 const capture = (fmt, ...args) =>
   printed.push(
-    args.length === 0 ? String(fmt) : consolejs._sprintf(fmt, ...args),
+    args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),
   );
 common.Con_SetPrintFunctions(capture, () => {});
 

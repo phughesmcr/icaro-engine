@@ -31,20 +31,22 @@ import {
   Cmd_ExecuteString,
   Cmd_FindCommand,
   src_command,
-} from "../src/core/cmd.ts";
-import { cmd_state } from "../src/core/cmd_state.ts";
+} from "../src/core/console/cmd.ts";
+import { cmd_state } from "../src/core/console/cmd_state.ts";
 import {
   Cvar_FindVar,
   Cvar_RestoreServerChanges,
   Cvar_Set,
-} from "../src/core/cvar.ts";
-import { Con_SetAgentHook } from "../src/core/console.ts";
-import { COM_AddVirtualFile } from "../src/core/pak.ts";
+} from "../src/core/console/cvar.ts";
+import { Con_SetAgentHook } from "../src/core/console/console.ts";
+import { COM_AddVirtualFile } from "../src/core/pak/pak.ts";
 import { pr_checkextension } from "../src/core/progs/pr_builtins.ts";
 import { cl_qcvm, qcvm, sv_qcvm } from "../src/core/progs/progs_state.ts";
 import { PROGHEADER_CRC } from "../src/core/server/progdefs.ts";
-import { K_F11, K_F12, key_menu, keybindings } from "../src/core/keys.ts";
-import { key_state } from "../src/core/key_state.ts";
+import { K_F11, K_F12 } from "../src/platform/input_port.ts";
+import { key_menu } from "../src/core/keys/keys.ts";
+import { keybindings } from "../src/core/keys/key_tables.ts";
+import { key_state } from "../src/core/keys/key_state.ts";
 import {
   OFS_RETURN,
   OP_ADD_F,

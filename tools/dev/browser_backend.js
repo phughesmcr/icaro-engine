@@ -344,7 +344,7 @@ async function open(options, dir) {
     );
   }
   const mounted = await page.evaluate(async () => {
-    const pak = await import(globalThis.__icaroDevSrc + "core/pak.ts");
+    const pak = await import(globalThis.__icaroDevSrc + "core/pak/pak.ts");
     return pak.COM_Mounts().packs.map((p) => p.path ?? p.pack.filename);
   });
   // any case: url_config.ts matches the mission packs' names so

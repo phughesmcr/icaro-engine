@@ -45,11 +45,11 @@ import {
   ev_vector,
 } from "../../core/progs/pr_comp.ts";
 import {
-  ED_FieldAtOfs,
   ED_FindField,
   ED_FindFunction,
   ED_ParseEpair,
 } from "../../core/progs/pr_edict.ts";
+import { ED_FieldAtOfs } from "../../core/progs/pr_print.ts";
 import { type edict_t, PR_GetString } from "../../core/progs/progs.ts";
 import { qcvm } from "../../core/progs/progs_state.ts";
 import { sv } from "../../core/server/server.ts";
@@ -229,7 +229,7 @@ function Dev_Value(ed: edict_t, def: ddef_t): dev_field_t {
     case ev_function: {
       // a number out of range stays a number
       const i = a.getInt32(ofs);
-      const f = qcvm.pr_functions![i];
+      const f = qcvm.pr_functions[i];
       return {
         type: "function",
         value: f !== undefined ? PR_GetString(f.s_name) : i,
@@ -260,8 +260,8 @@ function Dev_IsZero(ed: edict_t, def: ddef_t): boolean {
 /** The fields ED_Write would save */
 function Dev_SetFields(ed: edict_t): Record<string, dev_field_t> {
   const fields: Record<string, dev_field_t> = {};
-  for (let i = 1; i < qcvm.progs!.numfielddefs; i++) {
-    const def = qcvm.pr_fielddefs![i];
+  for (let i = 1; i < qcvm.pr_fielddefs.length; i++) {
+    const def = qcvm.pr_fielddefs[i];
     const name = PR_GetString(def.s_name);
     if (name.length >= 2 && name[name.length - 2] === "_") continue;
 

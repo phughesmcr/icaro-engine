@@ -18,8 +18,8 @@ import {
   Cmd_ExecuteString,
   src_client,
   src_command,
-} from "../src/core/cmd.ts";
-import { Con_SetAgentHook } from "../src/core/console.ts";
+} from "../src/core/console/cmd.ts";
+import { Con_SetAgentHook } from "../src/core/console/console.ts";
 import { cl, cl_entities, cls } from "../src/core/client/client.ts";
 import { CL_Disconnect } from "../src/core/client/cl_main.ts";
 import {
@@ -29,8 +29,9 @@ import {
 } from "../src/core/server/server.ts";
 import { qcvm } from "../src/core/progs/progs_state.ts";
 import { host_state } from "../src/core/host_state.ts";
-import { K_F11, keybindings } from "../src/core/keys.ts";
-import { COM_AddGameDirectory } from "../src/core/pak.ts";
+import { K_F11 } from "../src/platform/input_port.ts";
+import { keybindings } from "../src/core/keys/key_tables.ts";
+import { COM_AddGameDirectory } from "../src/core/pak/pak.ts";
 
 // Host_Init runs once per process; the tests share this host and run in order
 await headless_init(contentGame);

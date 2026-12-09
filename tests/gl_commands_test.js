@@ -9,7 +9,7 @@ await import("../src/render/gl_rsurf.ts");
 const r_part = await import("../src/render/r_part.ts");
 import { sound_state } from "../src/core/client/sound_state.ts";
 const snd_dma = await import("../src/core/client/snd_dma.ts");
-const cmd = await import("../src/core/cmd.ts");
+const cmd = await import("../src/core/console/cmd.ts");
 
 Deno.test("R_ParsePointFile reads triples until one fails, like the fscanf loop", () => {
   const coords = r_part.R_ParsePointFile(

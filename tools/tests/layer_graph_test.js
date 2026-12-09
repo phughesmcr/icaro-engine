@@ -295,6 +295,76 @@ Deno.test("origin summary counts Icaro-only files and each engine's files and li
   }
 });
 
+Deno.test("readOrigins parses Origin lines inside @module JSDoc headers identically to // Origin", () => {
+  const legacyRoot = makeTree({
+    "src/core/a.ts": "// Origin: Icaro\nx\ny\n",
+    "src/core/b.ts": "// Origin: WinQuake/cmd.c; Ironwail Quake/cmd.c\nx\n",
+    "src/core/c.ts": "// Origin: QuakeSpasm Quake/console.c\n1\n2\n",
+    "server/g.js": "// Origin: WinQuake/not_under_src.c\n",
+  });
+  const jsdocRoot = makeTree({
+    "src/core/a.ts":
+      "/**\n * Module summary.\n *\n * Origin: Icaro\n *\n * @module\n */\n",
+    "src/core/b.ts":
+      "/**\n * Module summary.\n *\n * Origin: WinQuake/cmd.c; Ironwail Quake/cmd.c\n *\n * @module\n */\n",
+    "src/core/c.ts":
+      "/**\n * Module summary.\n *\n * Origin: QuakeSpasm Quake/console.c\n *\n * @module\n */\n",
+    "src/core/late.ts": `${" * line\n".repeat(15)} * Origin: Icaro\n`,
+    "server/g.js":
+      "/**\n * Origin: WinQuake/not_under_src.c\n * @module\n */\n",
+  });
+  try {
+    const legacy = readOrigins(legacyRoot);
+    const jsdoc = readOrigins(jsdocRoot);
+    if (jsdoc.missing.join() !== "src/core/late.ts") {
+      throw new Error(`missing ${jsdoc.missing.join()}`);
+    }
+    const stripMeta = (entries) =>
+      entries.map(({ file, origin, folder }) => ({ file, origin, folder }));
+    if (
+      JSON.stringify(stripMeta(jsdoc.entries)) !==
+        JSON.stringify(stripMeta(legacy.entries))
+    ) {
+      throw new Error(
+        `entries mismatch: ${JSON.stringify(jsdoc.entries)} vs ${
+          JSON.stringify(legacy.entries)
+        }`,
+      );
+    }
+    if (jsdoc.entries.some((e) => e.line !== 4)) {
+      throw new Error(
+        `expected Origin on line 4: ${JSON.stringify(jsdoc.entries)}`,
+      );
+    }
+    const legacySum = summariseOrigins(legacy.entries);
+    const jsdocSum = summariseOrigins(jsdoc.entries);
+    if (
+      legacySum.files !== jsdocSum.files ||
+      legacySum.icaroOnly.files !== jsdocSum.icaroOnly.files ||
+      legacySum.unrecognised.length !== jsdocSum.unrecognised.length ||
+      JSON.stringify(
+          Object.fromEntries(
+            Object.entries(legacySum.engines).map(([k, v]) => [k, v.files]),
+          ),
+        ) !==
+        JSON.stringify(
+          Object.fromEntries(
+            Object.entries(jsdocSum.engines).map(([k, v]) => [k, v.files]),
+          ),
+        )
+    ) {
+      throw new Error(
+        `summary mismatch: ${JSON.stringify(jsdocSum)} vs ${
+          JSON.stringify(legacySum)
+        }`,
+      );
+    }
+  } finally {
+    Deno.removeSync(legacyRoot, { recursive: true });
+    Deno.removeSync(jsdocRoot, { recursive: true });
+  }
+});
+
 /** The baseline lines for the Quake names in a tree of files. */
 function quakeNamesIn(files) {
   const root = makeTree({ "server/entry.js": "", ...files });

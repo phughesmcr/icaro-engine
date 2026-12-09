@@ -2,14 +2,15 @@
 // quake's interface to the networking layer
 
 import { MAX_DATAGRAM } from "../engine_defs.ts";
-import { SZ_Clear, SZ_Write } from "../common.ts";
+import { SZ_Clear, SZ_Write } from "../common/common.ts";
 import { server_context } from "../server_context.ts";
-import { net_state } from "./net_state.ts";
-import { cvar_t } from "../cvar.ts";
+import { cvar_t } from "../console/cvar.ts";
 import {
   NET_MAXMESSAGE,
   net_message,
   NET_RegisterPort,
+  type NetReceived,
+  type NetSent,
   type QSocket,
   type SizeBufLike,
   WS_CHANNEL_BYTES,
@@ -82,129 +83,72 @@ export const HOSTCACHESIZE = 8;
 
 export const MAX_NET_DRIVERS = 8;
 
-// qsocket_t - network socket structure
-
-export class qsocket_t implements QSocket {
-  // Types only (declare: no emitted fields), for 5T0's typed net_qsocket.ts;
-  // net.ts itself is typed in step 5T3.
-  declare next: qsocket_t | null;
-  declare connecttime: number;
-  declare lastMessageTime: number;
-  declare lastSendTime: number;
-  declare disconnected: boolean;
-  /** web-only: NET_GetMessage/NET_Send* saw the connection die (NET_NewQSocket) */
-  declare lost: boolean;
-  declare canSend: boolean;
-  declare sendNext: boolean;
-  declare driver: number;
-  declare socket: number;
-  /** the driver's own connection state (C: void *driverdata) */
-  declare driverdata: unknown;
-  declare ackSequence: number;
-  declare hasAck: boolean;
-  declare sendSequence: number;
-  declare unreliableSendSequence: number;
-  declare sendMessageLength: number;
-  declare sendMessage: Uint8Array;
-  declare receiveSequence: number;
-  declare unreliableReceiveSequence: number;
-  declare receiveMessageLength: number;
-  declare receiveMessage: Uint8Array;
-  declare addr: unknown;
-  declare address: string;
-  declare maxdatagram: number;
-
-  constructor() {
-    this.next = null;
-    this.connecttime = 0;
-    this.lastMessageTime = 0;
-    this.lastSendTime = 0;
-
-    this.disconnected = false;
-    this.canSend = false;
-    this.sendNext = false;
-
-    this.driver = 0;
-    this.socket = 0;
-    this.driverdata = null;
-
-    this.ackSequence = 0;
-    this.hasAck = false; // true once the peer has acknowledged a sequence
-    this.sendSequence = 0;
-    this.unreliableSendSequence = 0;
-    // C's sendMessage and receiveMessage are NET_MAXMESSAGE arrays in every
-    // socket. Only the loopback driver uses them here, and it sizes its own
-    // queue (Loop_SizeQueue), so the socket pool doesn't hold 128 KB a slot.
-    this.sendMessageLength = 0;
-    this.sendMessage = new Uint8Array(0);
-
-    this.receiveSequence = 0;
-    this.unreliableReceiveSequence = 0;
-    this.receiveMessageLength = 0;
-    this.receiveMessage = new Uint8Array(0);
-
-    this.addr = null;
-    this.address = "";
-
-    // Largest unreliable payload the driver can send as one datagram, or 0
-    // if unknown. The WebTransport server sets it; SV_ClientDatagramSize
-    // sizes the client's datagram from it.
-    this.maxdatagram = 0;
-  }
-}
-
 /**
- * C zero-fills net_driver_t: a pointer is null until a driver fills its slot
- * (NET_Init, or the game server), and only filled slots are called. The one
- * assertion that lets the pointers be typed as non-null, so the send/receive
- * path calls them without a guard.
+ * One connection's socket, made by NET_NewQSocket. net.h's fields for its
+ * linked list, its UDP and serial drivers and its send buffer are left out.
  */
-const NET_UNSET = null as never;
+export class qsocket_t implements QSocket {
+  connecttime = 0;
+  lastMessageTime = 0;
+  /** set by NET_FreeQSocket: the socket is closed for good */
+  disconnected = false;
+  /** web-only: NET_GetMessage/NET_Send* saw the connection die */
+  lost = false;
+  canSend = true;
+  /** its driver's index in net_drivers */
+  driver = 0;
+  /** the driver's own connection state (C: void *driverdata) */
+  driverdata: unknown = null;
+  ackSequence = 0;
+  /** true once the peer has acknowledged a sequence */
+  hasAck = false;
+  sendSequence = 0;
+  receiveSequence = 0;
+  unreliableReceiveSequence = 0;
+  receiveMessageLength = 0;
+  /**
+   * C's is NET_MAXMESSAGE bytes in every socket. Only the loopback driver uses
+   * it here, and sizes it (Loop_SizeQueue).
+   */
+  receiveMessage: Uint8Array = new Uint8Array(0);
+  address = "UNSET ADDRESS";
+  /**
+   * Largest unreliable payload the driver can send as one datagram, or 0 if
+   * unknown. The WebTransport server sets it; SV_ClientDatagramSize sizes the
+   * client's datagram from it.
+   */
+  maxdatagram = 0;
+}
 
 /** C: struct qsockaddr, the driver's own address */
 export type qsockaddr = unknown;
 
-// net_driver_t - high-level network driver interface
-
-export class net_driver_t {
-  declare name: string;
-  declare initialized: boolean;
-  /** the control socket, or -1 when the driver can't run */
-  declare Init: () => number;
+/** net.h net_driver_t: a transport's functions, one entry of net_drivers */
+export interface net_driver_t {
+  name: string;
+  /** Init succeeded; the driver loops skip the others */
+  initialized: boolean;
+  /**
+   * level is the driver's index in net_drivers, for the sockets it makes: C's
+   * net_driverlevel, which a connect that awaits can't read when it finishes.
+   * Returns whether the driver can run here (C: its control socket, or -1).
+   */
+  Init: (level: number) => boolean;
   /** a server driver's Listen resolves to whether it could listen */
-  declare Listen: (state: boolean) => void | Promise<boolean>;
-  declare SearchForHosts: (xmit: boolean) => void;
+  Listen: (state: boolean) => void | Promise<boolean>;
+  SearchForHosts: (xmit: boolean) => void;
   /** remote drivers connect asynchronously */
-  declare Connect: (
+  Connect: (
     host: string | null,
   ) => qsocket_t | null | Promise<qsocket_t | null>;
-  declare CheckNewConnections: () => qsocket_t | null;
-  declare QGetMessage: (sock: qsocket_t) => number;
-  declare QSendMessage: (sock: qsocket_t, data: SizeBufLike) => number;
-  declare SendUnreliableMessage: (sock: qsocket_t, data: SizeBufLike) => number;
-  declare CanSendMessage: (sock: qsocket_t) => boolean;
-  declare CanSendUnreliableMessage: (sock: qsocket_t) => boolean;
-  declare Close: (sock: qsocket_t) => void;
-  declare Shutdown: () => void;
-  declare controlSock: number;
-
-  constructor() {
-    this.name = "";
-    this.initialized = false;
-    this.Init = NET_UNSET;
-    this.Listen = NET_UNSET;
-    this.SearchForHosts = NET_UNSET;
-    this.Connect = NET_UNSET;
-    this.CheckNewConnections = NET_UNSET;
-    this.QGetMessage = NET_UNSET;
-    this.QSendMessage = NET_UNSET;
-    this.SendUnreliableMessage = NET_UNSET;
-    this.CanSendMessage = NET_UNSET;
-    this.CanSendUnreliableMessage = NET_UNSET;
-    this.Close = NET_UNSET;
-    this.Shutdown = NET_UNSET;
-    this.controlSock = 0;
-  }
+  CheckNewConnections: () => qsocket_t | null;
+  QGetMessage: (sock: qsocket_t) => NetReceived;
+  QSendMessage: (sock: qsocket_t, data: SizeBufLike) => NetSent;
+  SendUnreliableMessage: (sock: qsocket_t, data: SizeBufLike) => NetSent;
+  CanSendMessage: (sock: qsocket_t) => boolean;
+  CanSendUnreliableMessage: (sock: qsocket_t) => boolean;
+  Close: (sock: qsocket_t) => void;
+  Shutdown: () => void;
 }
 
 // hostcache_t - server browser cache entry
@@ -231,37 +175,14 @@ export class hostcache_t {
   }
 }
 
-// PollProcedure - for scheduled network polling
-
-export class PollProcedure {
-  declare next: PollProcedure | null;
-  declare nextTime: number;
-  declare procedure: (arg: unknown) => void;
-  declare arg: unknown;
-
-  constructor(
-    next: PollProcedure | null,
-    nextTime: number,
-    procedure: (arg: unknown) => void,
-    arg: unknown = null,
-  ) {
-    this.next = next || null;
-    this.nextTime = nextTime || 0;
-    this.procedure = procedure;
-    this.arg = arg || null;
-  }
-}
-
-// Network globals. The mutable ones (net_activeSockets, net_time,
-// net_driverlevel and the rest) are fields of net_state (net_state.ts).
+// Network globals. The mutable ones (net_activeSockets, net_time and the
+// rest) are fields of net_state (net_state.ts).
 
 // net_main.c defines it and net.h extern's it; registered by NET_Init
 export const hostname = new cvar_t("hostname", "UNNAMED");
 
-export const net_drivers: net_driver_t[] = new Array(MAX_NET_DRIVERS);
-for (let i = 0; i < MAX_NET_DRIVERS; i++) {
-  net_drivers[i] = new net_driver_t();
-}
+/** Filled by NET_Init (and the game server), net_state.net_numdrivers of them */
+export const net_drivers: net_driver_t[] = [];
 
 /**
  * net_main.c's message counters (remote sockets only, never loopback), which
@@ -283,7 +204,6 @@ for (let i = 0; i < HOSTCACHESIZE; i++) {
 }
 
 NET_RegisterPort({
-  getDriverLevel: () => net_state.net_driverlevel,
   // server.ts fills server_context's sv and svs
   getServer: () => server_context,
   szClear: SZ_Clear,

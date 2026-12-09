@@ -6,11 +6,11 @@
 import { assertEqual } from "./support/assert.js";
 import { server_context } from "../src/core/server_context.ts";
 import { qcvm } from "../src/core/progs/progs_state.ts";
-const common = await import("../src/core/common.ts");
+const common = await import("../src/core/common/common.ts");
 const { quakeContent } = await import("../src/games/quake/content.ts");
 common.COM_SetContent(quakeContent);
-const cmd = await import("../src/core/cmd.ts");
-const cvar = await import("../src/core/cvar.ts");
+const cmd = await import("../src/core/console/cmd.ts");
+const cvar = await import("../src/core/console/cvar.ts");
 const progs = await import("../src/core/progs/progs.ts");
 const server = await import("../src/core/server/server.ts");
 const client = await import("../src/core/client/client.ts");
@@ -25,12 +25,12 @@ const { quakeGame } = await import("../src/games/quake/game.ts");
 
 // Collects Con_Printf output, formatted the way console.ts does
 const printed = [];
-const consolejs = await import("../src/core/console.ts");
+const consolejs = await import("../src/core/console/console.ts");
 const { TC_BindClientHost } = await import("./support/client_host_bind.js");
 common.Con_SetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
-      args.length === 0 ? String(fmt) : consolejs._sprintf(fmt, ...args),
+      args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),
     ),
   () => {},
 );
@@ -256,8 +256,8 @@ Deno.test("serverprofile prints the average frame time every 1000 frames", () =>
 // and common.c. The game data is synthetic: <dir>/id1, two mod directories and
 // one without a pak0.pak.
 
-const pak = await import("../src/core/pak.ts");
-const { com_args_state } = await import("../src/core/com_args_state.ts");
+const pak = await import("../src/core/pak/pak.ts");
+const { com_args_state } = await import("../src/core/common/com_args_state.ts");
 
 // A pak of [name, length] entries, all zeros
 function makePak(entries) {

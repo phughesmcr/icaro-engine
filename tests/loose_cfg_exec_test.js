@@ -8,15 +8,15 @@
 import { assertEqual } from "./support/assert.js";
 await import("../src/render/gl_rsurf.ts");
 
-const common = await import("../src/core/common.ts");
-const cmd = await import("../src/core/cmd.ts");
-const consolejs = await import("../src/core/console.ts");
+const common = await import("../src/core/common/common.ts");
+const cmd = await import("../src/core/console/cmd.ts");
+const consolejs = await import("../src/core/console/console.ts");
 const {
   COM_FindFile,
   COM_PreloadLooseConfigs,
   COM_SetLooseFileBasePaths,
   COM_SetUserFiles,
-} = await import("../src/core/pak.ts");
+} = await import("../src/core/pak/pak.ts");
 const { GD_ID1_DIR } = await import("../gamedata/game_data.ts");
 
 const printed = [];
@@ -24,7 +24,7 @@ function capture() {
   common.Con_SetPrintFunctions(
     (fmt, ...args) =>
       printed.push(
-        args.length === 0 ? String(fmt) : consolejs._sprintf(fmt, ...args),
+        args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),
       ),
     () => {},
   );

@@ -5,20 +5,18 @@
 // (the HUD Sbar_Init loads) must load with nothing missing: any warning or
 // Sys_Error fails. The sounds of tiers 1 to 3 (step 4) are found through the
 // booted engine's own search path and read with its GetWavinfo; headless has no
-// Web Audio, so none is played. The pak here is as it
-// was before it named a module, which a browser may still have stored: it must
-// boot, with Quake's module, whose files are the most. tests/icaro_game_test.js
-// boots the base as it is now.
+// Web Audio, so none is played. The pak here is booted with Quake's module,
+// whose files are the most. tests/icaro_game_test.js boots the base with
+// Icaro's module.
 
 import { assertEqual } from "../../tests/support/assert.js";
 import { headless_frame, headless_init } from "../../src/app/headless_host.ts";
-import { contentGame } from "../../src/app/client_games.ts";
-import { Con_SetAgentHook } from "../../src/core/console.ts";
-import { con_state } from "../../src/core/con_state.ts";
-import { COM_FindFile } from "../../src/core/pak.ts";
+import { fixedGame } from "../../src/app/client_games.ts";
+import { Con_SetAgentHook } from "../../src/core/console/console.ts";
+import { con_state } from "../../src/core/console/con_state.ts";
+import { COM_FindFile } from "../../src/core/pak/pak.ts";
 import { GetWavinfo } from "../../src/core/client/snd_mem.ts";
-import { TD_BasePakWithout } from "../../tests/support/test_data.js";
-import { BASE_MODULE_FILE } from "../gen/build.js";
+import { TD_BasePakBytes } from "../../tests/support/test_data.js";
 import { BASE_SOUND_NAMES } from "../gen/sound.js";
 import { W_GetLumpName } from "../../src/core/client/wad.ts";
 import { Draw_PicFromWad } from "../../src/core/client/gl_draw.ts";
@@ -46,9 +44,9 @@ try {
   await Deno.mkdir(tmp + "/id1");
   await Deno.writeFile(
     tmp + "/id1/pak0.pak",
-    TD_BasePakWithout(BASE_MODULE_FILE),
+    TD_BasePakBytes(),
   );
-  await headless_init(contentGame, { pak: tmp + "/id1/pak0.pak" });
+  await headless_init(fixedGame("quake"), { pak: tmp + "/id1/pak0.pak" });
   // Host_Init only queues quake.rc: it runs, with default.cfg, on the first
   // frames
   for (let i = 0; i < 10; i++) headless_frame();
@@ -144,7 +142,7 @@ Deno.test("base boot: every tier 1 to 3 sound is found and read by the engine", 
       file.size,
     );
     // sounds_test.js checks the format and loop points
-    const info = GetWavinfo(name, wav, file.size);
+    const info = GetWavinfo(name, wav);
     assertEqual(info !== null && info.samples > 0, true, name + " is read");
   }
 });

@@ -13,10 +13,10 @@ import {
   MSG_WriteShort,
   MSG_WriteString,
   SZ_Write,
-} from "../common.ts";
+} from "../common/common.ts";
 import { NUM_FOR_EDICT } from "../progs/progs.ts";
 import type { edict_t } from "../progs/progs.ts";
-import type { sizebuf_t } from "../sz.ts";
+import type { SizeBufLike } from "../../platform/net_framing.ts";
 import { server_context } from "../server_context.ts";
 import { MAX_DATAGRAM, MAX_SOUNDS } from "../engine_defs.ts";
 import {
@@ -33,7 +33,6 @@ import {
 } from "../protocol_defs.ts";
 import { sv, svs } from "./server.ts";
 import type { client_t } from "./server.ts";
-import { host_state } from "../host_state.ts";
 
 // EVENT MESSAGES
 
@@ -84,7 +83,7 @@ function SV_MarkDatagram() {
  * Otherwise the longest run of whole chunks from its start that fits is
  * copied, so the frame's first sounds and particles still reach the client.
  */
-export function SV_CopyServerDatagram(msg: sizebuf_t) {
+export function SV_CopyServerDatagram(msg: SizeBufLike) {
   const datagram = sv.datagram;
 
   // copy the server datagram if there is space
@@ -297,7 +296,11 @@ export function SV_LocalSound(client: client_t, sample: string) {
 // PRINTS (host.c)
 
 /** Sends text across to be displayed */
-export function SV_ClientPrintf(fmt: string, ...args: unknown[]) {
+export function SV_ClientPrintf(
+  client: client_t,
+  fmt: string,
+  ...args: unknown[]
+): void {
   // Format the string
   let msg = fmt;
   if (args.length > 0) {
@@ -305,15 +308,12 @@ export function SV_ClientPrintf(fmt: string, ...args: unknown[]) {
     msg = fmt.replace(/%s/g, () => String(args.shift() || ""));
   }
 
-  // Write to host_client's message buffer
-  if (host_state.host_client && host_state.host_client.message) {
-    MSG_WriteByte(host_state.host_client.message, svc_print);
-    MSG_WriteString(host_state.host_client.message, msg);
-  }
+  MSG_WriteByte(client.message, svc_print);
+  MSG_WriteString(client.message, msg);
 }
 
 /** Sends text to all active clients */
-export function SV_BroadcastPrintf(fmt: string, ...args: unknown[]) {
+export function SV_BroadcastPrintf(fmt: string, ...args: unknown[]): void {
   // Format the string
   let msg = fmt;
   if (args.length > 0) {
@@ -325,7 +325,7 @@ export function SV_BroadcastPrintf(fmt: string, ...args: unknown[]) {
   // line through its client connection, so there is no local echo here.
   // Write to all active clients
   for (let i = 0; i < svs.maxclients; i++) {
-    const client = svs.clients![i];
+    const client = svs.clients[i];
     if (client == null || !client.active || !client.spawned) continue;
     MSG_WriteByte(client.message, svc_print);
     MSG_WriteString(client.message, msg);

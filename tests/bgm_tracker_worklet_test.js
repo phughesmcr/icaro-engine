@@ -6,7 +6,9 @@ import {
   BGM_CreateTrackerPlayer,
   BGM_SetTrackerLoader,
   BGM_SetWorkletEnabled,
+  BGM_TrackerPlayer,
   BGM_WorkletSupported,
+  BGM_WorkletTrackerPlayer,
 } from "../src/platform/browser/bgm_tracker.ts";
 import { BGM_CreateTrackerProcessorClass } from "../src/platform/browser/bgm_tracker_worklet.js";
 
@@ -224,7 +226,7 @@ Deno.test("BGM_CreateTrackerPlayer uses AudioWorklet when available and falls ba
       true,
       null,
     );
-    assert(player !== null && player.isWorklet === true, "used worklet player");
+    assert(player instanceof BGM_WorkletTrackerPlayer, "used worklet player");
     assertEqual(addedUrls.length, 1, "addModule called once");
     assert(
       addedUrls[0].includes("bgm_tracker_worklet.js"),
@@ -276,7 +278,7 @@ Deno.test("BGM_CreateTrackerPlayer uses AudioWorklet when available and falls ba
       null,
     );
     assert(
-      fallbackPlayer !== null && fallbackPlayer.isWorklet !== true,
+      fallbackPlayer instanceof BGM_TrackerPlayer,
       "fell back to main-thread BGM_TrackerPlayer when addModule failed",
     );
     fallbackPlayer.resume();
@@ -304,7 +306,7 @@ Deno.test("BGM_CreateTrackerPlayer uses AudioWorklet when available and falls ba
       null,
     );
     assert(
-      plainPlayer !== null && plainPlayer.isWorklet !== true,
+      plainPlayer instanceof BGM_TrackerPlayer,
       "used main-thread fallback when audioWorklet absent",
     );
     plainPlayer.destroy();
@@ -385,7 +387,7 @@ Deno.test("a tracker worklet that fails falls back while loading, and reports it
     for (outcome of ["crash", "reject"]) {
       const player = await create();
       assert(
-        player !== null && player.isWorklet !== true,
+        player instanceof BGM_TrackerPlayer,
         outcome + ": the main thread plays it",
       );
       assertEqual(node.disconnected, true, outcome + ": node disconnected");
@@ -395,7 +397,7 @@ Deno.test("a tracker worklet that fails falls back while loading, and reports it
 
     outcome = "open";
     const player = await create();
-    assert(player !== null && player.isWorklet === true, "worklet player");
+    assert(player instanceof BGM_WorkletTrackerPlayer, "worklet player");
     node.onprocessorerror();
     assertEqual(errors, 1, "a failure while playing is reported");
     player.destroy();

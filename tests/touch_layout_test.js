@@ -1,17 +1,17 @@
 import { assertEqual } from "./support/assert.js";
 import { makeInputDom, withFakeGlobals } from "./support/fake_input_dom.js";
 import { menu_state } from "../src/games/shared/menu_state.ts";
-import { cmd_state } from "../src/core/cmd_state.ts";
-import { cvar_state } from "../src/core/cvar_state.ts";
+import { cmd_state } from "../src/core/console/cmd_state.ts";
+import { cvar_state } from "../src/core/console/cvar_state.ts";
 import { tl_state } from "../src/platform/browser/touch_layout_state.ts";
-import { key_state } from "../src/core/key_state.ts"; // Touch HUD layout profiles (touch_layout.ts), the touch controls placing
+import { key_state } from "../src/core/keys/key_state.ts"; // Touch HUD layout profiles (touch_layout.ts), the touch controls placing
 // buttons from them (touch.ts), and the layout editor (touch_editor.ts)
 
 // Bootstrap the renderer's circular module graph in its safe order
 await import("../src/render/gl_rsurf.ts");
 
-const cmd = await import("../src/core/cmd.ts");
-const cvar = await import("../src/core/cvar.ts");
+const cmd = await import("../src/core/console/cmd.ts");
+const cvar = await import("../src/core/console/cvar.ts");
 const tl = await import("../src/platform/browser/touch_layout.ts");
 const touch = await import("../src/platform/browser/touch.ts");
 const editor = await import("../src/platform/browser/touch_editor.ts");
@@ -404,7 +404,7 @@ Deno.test("touch_layout switches profiles", () => {
 });
 
 Deno.test("Touch Controls menu: Enter on Edit Layout opens the editor, the arrows don't", async () => {
-  const keys = await import("../src/core/keys.ts");
+  const keys = await import("../src/core/keys/keys.ts");
   const menu = await import("../src/games/quake/menu.ts");
   const hadWindow = "window" in globalThis;
   if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };
@@ -418,9 +418,7 @@ Deno.test("Touch Controls menu: Enter on Edit Layout opens the editor, the arrow
     // Stands in for TE_Init's command, so the test sees what the row runs
     let opened = 0;
     cmd.Cmd_AddCommand("touch_editlayout", () => {});
-    let node = cmd_state.cmd_functions;
-    while (node.name !== "touch_editlayout") node = node.next;
-    node.fn = () => opened++;
+    cmd_state.cmd_functions.get("touch_editlayout").fn = () => opened++;
 
     // Options row 14 opens Touch Controls
     cmd.Cmd_ExecuteString("menu_options");
@@ -432,7 +430,7 @@ Deno.test("Touch Controls menu: Enter on Edit Layout opens the editor, the arrow
 
     // Find the row by what Enter does (other rows may come and go). Enter
     // steps the cvars of the rows it passes, put back in finally
-    for (let v = cvar_state.cvar_vars; v !== null; v = v.next) {
+    for (const v of cvar_state.cvar_vars.values()) {
       savedCvars.push([v.name, v.string]);
     }
     let row = -1;

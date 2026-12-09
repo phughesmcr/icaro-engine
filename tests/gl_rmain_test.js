@@ -1,14 +1,13 @@
 // gl_rmain.ts: R_Init, the view model's chase cvar, alias model lighting
 // (R_AliasLightPoint, R_SetupAliasLighting), dlight coronas and sprite axes.
 import { assertEqual, assertNear } from "./support/assert.js";
-import { r_state } from "../src/render/r_state.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
 const gl_rmain = await import("../src/render/gl_rmain.ts");
 const glquake = await import("../src/render/glquake.ts");
 const chase = await import("../src/core/client/chase.ts");
-const cvar = await import("../src/core/cvar.ts");
+const cvar = await import("../src/core/console/cvar.ts");
 const { cl, cl_dlights, MAX_DLIGHTS } = await import(
   "../src/core/client/client.ts"
 );
@@ -24,7 +23,7 @@ const gl_rlight = await import("../src/render/gl_rlight.ts");
 const THREE = await import("three");
 const types_mod = await import("../src/core/model/mod_types.ts");
 const { r_origin, vpn, vright, vup } = await import("../src/core/render.ts");
-const { Con_SetPrintFunctions } = await import("../src/core/common.ts");
+const { Con_SetPrintFunctions } = await import("../src/core/common/common.ts");
 
 Deno.test("viewmodel uses the registered chase camera cvar", () => {
   let registered = cvar.Cvar_FindVar("chase_active");
@@ -41,7 +40,6 @@ Deno.test("viewmodel uses the registered chase camera cvar", () => {
   const oldItems = cl.items;
   const oldHealth = cl.stats[0];
   const oldViewent = cl.viewent;
-  const oldCurrententity = r_state.currententity;
   const oldClient = game_client_state.client;
   let modelReads = 0;
 
@@ -88,7 +86,6 @@ Deno.test("viewmodel uses the registered chase camera cvar", () => {
     cl.items = oldItems;
     cl.stats[0] = oldHealth;
     cl.viewent = oldViewent;
-    r_state.currententity = oldCurrententity;
     game_client_state.client = oldClient;
   }
 });

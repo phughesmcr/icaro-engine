@@ -1,5 +1,6 @@
 // sv_user.ts: client commands and movement on the server.
 import { assert, assertNear } from "./support/assert.js";
+import { openSocket } from "./support/net_sockets.js";
 import {
   client_t,
   MOVETYPE_NOCLIP,
@@ -11,6 +12,7 @@ import {
   sv_altnoclip,
   SV_ClientCommandAllowed,
   SV_ClientThink,
+  SV_ExecuteUserCommand,
   SV_MoveAllowed,
 } from "../src/core/server/sv_user.ts";
 import {
@@ -19,12 +21,12 @@ import {
 } from "../src/core/server/server.ts";
 import { CLIENT_OK } from "../src/platform/trust.ts";
 import { SV_TestState } from "./support/sv_test_state.js";
-import { sizebuf_t, SZ_Clear } from "../src/core/common.ts";
+import { sizebuf_t, SZ_Clear } from "../src/core/common/common.ts";
 import {
   Cmd_AddCommand,
   Cmd_ExecuteString,
   src_command,
-} from "../src/core/cmd.ts";
+} from "../src/core/console/cmd.ts";
 import {
   clc_move,
   clc_nop,
@@ -58,6 +60,7 @@ function makeAirbornePlayer() {
 
 function think(client) {
   const ent = makeAirbornePlayer();
+  client.edict = ent;
   const restore = SV_TestState({
     sv: { time: 10, edicts: [], num_edicts: 1 },
     globals: { self: 0, other: 0, time: 0 },
@@ -68,7 +71,7 @@ function think(client) {
     frametime: 1 / 72,
   });
   try {
-    SV_ClientThink();
+    SV_ClientThink(client);
   } finally {
     restore();
   }
@@ -131,11 +134,12 @@ function makeNoclipPlayer(origin) {
 function serverFrame(ent, viewangles, move, dt) {
   host_timing.host_frametime = dt;
   host_state.sv_player = ent;
+  hostClient.edict = ent;
   ent.v.v_angle.set(viewangles);
   hostClient.cmd.forwardmove = move[0];
   hostClient.cmd.sidemove = move[1];
   hostClient.cmd.upmove = move[2];
-  SV_ClientThink();
+  SV_ClientThink(hostClient);
   SV_Physics_Noclip(ent);
 }
 
@@ -368,7 +372,7 @@ function clientCorpus({ FZ_Bytes }, common, protocol, names) {
 // (NET_GetMessage 2) and anything else here is reliable (1).
 async function reader() {
   const net = await import("../src/core/net/net.ts");
-  const { SZ_Write } = await import("../src/core/common.ts");
+  const { SZ_Write } = await import("../src/core/common/common.ts");
   const { SV_ReadClientMessage } = await import(
     "../src/core/server/sv_user.ts"
   );
@@ -398,6 +402,7 @@ async function reader() {
       const savedData = net.net_message.data;
       const savedMaxsize = net.net_message.maxsize;
       const savedClient = host_state.host_client;
+      const savedPlayer = host_state.sv_player;
       net.net_drivers[driver] = {
         initialized: true,
         QGetMessage() {
@@ -410,11 +415,11 @@ async function reader() {
       };
       net.net_message.data = new Uint8Array(64);
       net.net_message.maxsize = 64;
-      host_state.host_client = client;
       try {
-        assert(SV_ReadClientMessage(), "client kept");
+        assert(SV_ReadClientMessage(client), "client kept");
       } finally {
         host_state.host_client = savedClient;
+        host_state.sv_player = savedPlayer;
         net.net_message.data = savedData;
         net.net_message.maxsize = savedMaxsize;
         net.net_drivers[driver] = savedDriver;
@@ -496,13 +501,13 @@ Deno.test("fuzzed client messages never throw, and a bad client is dropped", asy
   await headless_map("start");
 
   const net = await import("../src/core/net/net.ts");
-  const common = await import("../src/core/common.ts");
+  const common = await import("../src/core/common/common.ts");
   const protocol = await import("../src/games/shared/protocol.ts");
-  const { Cmd_ClientNames } = await import("../src/core/cmd.ts");
+  const { Cmd_ClientNames } = await import("../src/core/console/cmd.ts");
   const { sv, svs } = await import("../src/core/server/server.ts");
   const { SV_ConnectClient } = await import("../src/core/server/sv_main.ts");
   const { SV_RunClients } = await import("../src/core/server/sv_user.ts");
-  const { msg_state } = await import("../src/core/msg_state.ts");
+  const { msg_state } = await import("../src/core/common/msg_state.ts");
   const { net_state } = await import("../src/core/net/net_state.ts");
 
   const corpus = clientCorpus(fuzz, common, protocol, Cmd_ClientNames());
@@ -528,14 +533,12 @@ Deno.test("fuzzed client messages never throw, and a bad client is dropped", asy
   const client = svs.clients[0];
   const loopback = client.netconnection;
   function connect() {
-    const sock = new net.qsocket_t();
-    sock.disconnected = false;
-    sock.driver = driver;
-    sock.address = "fuzz";
-    sock.lastMessageTime = Infinity; // never times out
-    // SV_DropClient closes it, which frees a socket on the active list
-    sock.next = net_state.net_activeSockets;
-    net_state.net_activeSockets = sock;
+    // SV_DropClient closes it
+    const sock = openSocket({
+      driver,
+      address: "fuzz",
+      lastMessageTime: Infinity, // never times out
+    });
     net_state.net_activeconnections++;
     client.netconnection = sock;
     SV_ConnectClient(0);
@@ -580,6 +583,47 @@ Deno.test("fuzzed client messages never throw, and a bad client is dropped", asy
     quiet();
     net.net_drivers[driver] = savedDriver;
     client.netconnection = loopback;
+  }
+});
+
+Deno.test("host_client is the client only while its command runs, and nests", () => {
+  const guest = { name: "guest", privileged: false };
+  const host = { name: "host", privileged: false };
+  const seen = [];
+  Cmd_AddCommand("ctx_outer", () => {
+    seen.push(host_state.host_client);
+    // clientcommand from QuakeC, run for another client inside this one's
+    SV_ExecuteUserCommand(host, "ctx_inner", true);
+    seen.push(host_state.host_client);
+  }, CLIENT_OK);
+  Cmd_AddCommand(
+    "ctx_inner",
+    () => seen.push(host_state.host_client),
+    CLIENT_OK,
+  );
+  const saved = host_state.host_client;
+  host_state.host_client = null;
+  try {
+    SV_ExecuteUserCommand(guest, "ctx_outer", false);
+    assert(seen.length === 3, "ran " + seen.length);
+    assert(seen[0] === guest, "outer sees its client");
+    assert(seen[1] === host, "clientcommand sees the client it runs for");
+    assert(seen[2] === guest, "outer's client is back after clientcommand");
+    assert(host_state.host_client === null, "null after the command");
+
+    Cmd_AddCommand("ctx_throw", () => {
+      throw new Error("ctx_throw");
+    }, CLIENT_OK);
+    let threw = false;
+    try {
+      SV_ExecuteUserCommand(guest, "ctx_throw", false);
+    } catch {
+      threw = true;
+    }
+    assert(threw, "the error reaches the caller");
+    assert(host_state.host_client === null, "null after a command throws");
+  } finally {
+    host_state.host_client = saved;
   }
 });
 

@@ -22,7 +22,7 @@ import type {
   mtriangle_t,
   stvert_t,
 } from "../core/model/mod_types.ts";
-import { Con_DPrintf, Con_Printf } from "../core/common.ts";
+import { Con_DPrintf, Con_Printf } from "../core/common/common.ts";
 import { ENTSCALE_DECODE } from "../core/engine_defs.ts";
 import {
   R_GetPlayerSkinTexture,

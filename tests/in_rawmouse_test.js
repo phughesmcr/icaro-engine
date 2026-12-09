@@ -2,13 +2,13 @@
 // fullscreen fallback) and the browser input handlers.
 import { assertEqual } from "./support/assert.js";
 import { makeInputDom, withInputDom } from "./support/fake_input_dom.js";
-import { key_state } from "../src/core/key_state.ts";
+import { key_state } from "../src/core/keys/key_state.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
-const cmd = await import("../src/core/cmd.ts");
-const cvar = await import("../src/core/cvar.ts");
-const keys = await import("../src/core/keys.ts");
+const cmd = await import("../src/core/console/cmd.ts");
+const cvar = await import("../src/core/console/cvar.ts");
+const keys = await import("../src/core/keys/keys.ts");
 const input = await import("../src/platform/browser/in_web.ts");
 const { sensitivity } = await import("../src/core/client/cl_main.ts");
 

@@ -1,15 +1,16 @@
 // Alias model skins: fullbright texels and holey (alpha-tested) skins.
-import { assertEqual } from "./support/assert.js";
+import { assertEqual, assertThrows } from "./support/assert.js";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
 const THREE = await import("three");
 const types_mod = await import("../src/core/model/mod_types.ts");
 const shared_mod = await import("../src/core/model/mod_shared.ts");
+const alias_mod = await import("../src/core/model/mod_alias.ts");
 const model_mod = await import("../src/core/model/model.ts");
 const gl_mesh = await import("../src/render/gl_mesh.ts");
 const { entity_t } = await import("../src/core/client/client.ts");
-const { COM_AddPack } = await import("../src/core/pak.ts");
+const { COM_AddPack } = await import("../src/core/pak/pak.ts");
 const { d_8to24table, vid } = await import("../src/platform/browser/vid.ts");
 const { TR_BindClient } = await import("./support/render_bind.js");
 TR_BindClient();
@@ -392,5 +393,227 @@ Deno.test("r_lerpmodels materials follow their base alpha test", () => {
   } finally {
     if (hadCopy) colorProto.copy = oldCopy;
     else delete colorProto.copy;
+  }
+});
+
+Deno.test("Mod_FloodFillSkin reuses module scratch buffers safely across consecutive skins", () => {
+  // First call: larger 16x16 skin with background 7 and an interior block of 42
+  const large = new Uint8Array(16 * 16).fill(7);
+  for (let y = 5; y <= 10; y++) {
+    for (let x = 5; x <= 10; x++) {
+      large[y * 16 + x] = 42;
+    }
+  }
+  alias_mod.Mod_FloodFillSkin(large, 16, 16);
+  // Interior block untouched
+  assertEqual(large[7 * 16 + 7], 42, "large interior preserved");
+  // Background pixel above block checks y+1 last and adopts 42
+  assertEqual(large[4 * 16 + 5], 42, "large top border pixel adopts neighbor");
+  assertEqual(large[0], 0, "large corner becomes filledcolor 0");
+
+  // Second call: smaller 4x4 skin with background 9 and interior pixel 77 at (2, 2).
+  // Must match an identical run with no stale coordinates from the 16x16 call.
+  const smallA = new Uint8Array(4 * 4).fill(9);
+  smallA[2 * 4 + 2] = 77;
+  alias_mod.Mod_FloodFillSkin(smallA, 4, 4);
+
+  const smallB = new Uint8Array(4 * 4).fill(9);
+  smallB[2 * 4 + 2] = 77;
+  alias_mod.Mod_FloodFillSkin(smallB, 4, 4);
+
+  assertEqual(smallA[2 * 4 + 2], 77, "small interior preserved");
+  assertEqual(smallA[1 * 4 + 2], 77, "small top border adopts 77");
+  assertEqual(smallA[3 * 4 + 2], 77, "small bottom border adopts 77");
+  assertEqual(smallA[0], 0, "small corner becomes 0");
+  for (let i = 0; i < smallA.length; i++) {
+    assertEqual(
+      smallA[i],
+      smallB[i],
+      "consecutive small floodfill matches byte " + i,
+    );
+  }
+
+  // Early-return sentinels: background 0 or 255 leaves skin untouched
+  const zeroSeed = new Uint8Array([0, 12, 0, 12]);
+  alias_mod.Mod_FloodFillSkin(zeroSeed, 2, 2);
+  assertEqual(zeroSeed[0], 0, "seed 0 unchanged");
+  assertEqual(zeroSeed[1], 12, "seed 0 neighbor unchanged");
+
+  const transparentSeed = new Uint8Array([255, 12, 255, 12]);
+  alias_mod.Mod_FloodFillSkin(transparentSeed, 2, 2);
+  assertEqual(transparentSeed[0], 255, "seed 255 unchanged");
+});
+
+Deno.test("Mod_LoadAliasModel clears temporary mesh refs to undefined and parses flags/synctype independently", () => {
+  const bytes = buildMdl(new Uint8Array(64).fill(15), types_mod.EF_ROTATE);
+  const view = new DataView(bytes.buffer);
+  view.setFloat32(32, 42.5, true); // boundingradius
+  view.setInt32(72, types_mod.ST_RAND, true); // synctype (offset 72)
+  view.setInt32(76, types_mod.EF_ROTATE | types_mod.EF_ROCKET, true); // flags (offset 76)
+
+  const { mod, hdr } = loadMdl(bytes);
+
+  assertEqual(mod.synctype, types_mod.ST_RAND, "synctype from offset 72");
+  assertEqual(
+    mod.flags & (types_mod.EF_ROTATE | types_mod.EF_ROCKET),
+    types_mod.EF_ROTATE | types_mod.EF_ROCKET,
+    "flags from offset 76",
+  );
+  assertEqual(hdr.boundingradius, 42.5, "boundingradius parsed once");
+  assertEqual(hdr.triangles, undefined, "triangles cleared to undefined");
+  assertEqual(hdr.stverts, undefined, "stverts cleared to undefined");
+  assertEqual(hdr.poseverts, 0, "poseverts reset to 0");
+});
+
+Deno.test("Mod_EnhancedAliasHeader returns aliashdr_t, md5hdr, or null without unsafe casts", () => {
+  const { mod, hdr } = loadMdl(buildMdl(new Uint8Array(64).fill(15)));
+  const savedEnhanced = alias_mod.r_enhancedmodels.value;
+  try {
+    alias_mod.r_enhancedmodels.value = 0;
+    assertEqual(
+      alias_mod.Mod_EnhancedAliasHeader(mod),
+      hdr,
+      "returns .mdl header when r_enhancedmodels is 0",
+    );
+
+    const fakeMd5 = new types_mod.aliashdr_t();
+    mod.md5state = types_mod.MD5_DONE;
+    mod.md5hdr = fakeMd5;
+    alias_mod.r_enhancedmodels.value = 1;
+    assertEqual(
+      alias_mod.Mod_EnhancedAliasHeader(mod),
+      fakeMd5,
+      "returns md5hdr when r_enhancedmodels is on",
+    );
+
+    const emptyMod = new types_mod.model_t();
+    emptyMod.type = types_mod.mod_alias;
+    assertEqual(
+      alias_mod.Mod_EnhancedAliasHeader(emptyMod),
+      null,
+      "returns null when cache.data is null",
+    );
+
+    const spriteMod = new types_mod.model_t();
+    spriteMod.type = types_mod.mod_sprite;
+    spriteMod.cache.data = new types_mod.msprite_t();
+    assertEqual(
+      alias_mod.Mod_EnhancedAliasHeader(spriteMod),
+      null,
+      "returns null for non-alias sprite cache data",
+    );
+  } finally {
+    alias_mod.r_enhancedmodels.value = savedEnhanced;
+    mod.md5hdr = null;
+  }
+});
+
+Deno.test("Mod_LoadAliasModel rejects invalid skin dimensions, group counts, and truncated payloads", () => {
+  const valid = buildMdl(new Uint8Array(64).fill(15));
+  const origError = console.error;
+  console.error = () => {};
+
+  function loadRaw(bytes) {
+    const mod = new types_mod.model_t();
+    mod.name = "progs/__bad_alias.mdl";
+    alias_mod.Mod_LoadAliasModel(mod, bytes.buffer);
+  }
+
+  try {
+    // Zero and negative skinwidth / skinheight
+    for (const [w, h] of [[0, 8], [8, 0], [-8, 8], [8, -8]]) {
+      const bad = valid.slice();
+      const v = new DataView(bad.buffer);
+      v.setInt32(52, w, true);
+      v.setInt32(56, h, true);
+      assertThrows(
+        () => loadRaw(bad),
+        /^Host_Error: Mod_LoadAliasModel:.*invalid skin dimensions/,
+        `rejects ${w}x${h} skin`,
+      );
+    }
+
+    // Invalid skin group count (0 and -1)
+    for (const groupskins of [0, -1]) {
+      const bad = new Uint8Array(84 + 4 + 4);
+      bad.set(valid.subarray(0, 84), 0);
+      const v = new DataView(bad.buffer);
+      v.setInt32(84, types_mod.ALIAS_SKIN_GROUP, true);
+      v.setInt32(88, groupskins, true);
+      assertThrows(
+        () => loadRaw(bad),
+        /^Host_Error: Mod_LoadAllSkins: Invalid # of group skins/,
+        `rejects groupskins=${groupskins}`,
+      );
+    }
+
+    // Truncated skin group payload (missing intervals or pixel bytes)
+    {
+      const bad = new Uint8Array(84 + 4 + 4 + 4); // room for 1 interval, no skin pixels
+      bad.set(valid.subarray(0, 84), 0);
+      const v = new DataView(bad.buffer);
+      v.setInt32(84, types_mod.ALIAS_SKIN_GROUP, true);
+      v.setInt32(88, 1, true);
+      assertThrows(
+        () => loadRaw(bad),
+        /^Host_Error: Mod_LoadAllSkins:.*is truncated/,
+        "rejects truncated skin group pixels",
+      );
+    }
+
+    // Invalid frame group count (0 and -2)
+    const frameStart = 84 + 4 + 64 + 3 * 12 + 16;
+    for (const numframes of [0, -2]) {
+      const bad = new Uint8Array(frameStart + 4 + 12);
+      bad.set(valid.subarray(0, frameStart), 0);
+      const v = new DataView(bad.buffer);
+      v.setInt32(frameStart, types_mod.ALIAS_GROUP, true);
+      v.setInt32(frameStart + 4, numframes, true);
+      assertThrows(
+        () => loadRaw(bad),
+        /^Host_Error: Mod_LoadAliasGroup: Invalid # of frames/,
+        `rejects group numframes=${numframes}`,
+      );
+    }
+
+    // Truncated frame group payload (valid numframes=1, missing interval/pose bytes)
+    {
+      const bad = new Uint8Array(frameStart + 4 + 12 + 4); // missing frame header + verts
+      bad.set(valid.subarray(0, frameStart), 0);
+      const v = new DataView(bad.buffer);
+      v.setInt32(frameStart, types_mod.ALIAS_GROUP, true);
+      v.setInt32(frameStart + 4, 1, true);
+      v.setFloat32(frameStart + 16, 0.1, true);
+      assertThrows(
+        () => loadRaw(bad),
+        /^Host_Error: Mod_LoadAliasGroup:.*is truncated/,
+        "rejects truncated frame group poses",
+      );
+    }
+
+    // Truncated payloads at every section boundary:
+    // header (80), skin type (86), skin pixels (120), stverts (160),
+    // triangles (190), frame type (frameStart + 2), single frame header (frameStart + 10),
+    // single frame pose verts (valid.length - 1).
+    for (
+      const cut of [
+        80,
+        86,
+        120,
+        160,
+        190,
+        frameStart + 2,
+        frameStart + 10,
+        valid.length - 1,
+      ]
+    ) {
+      assertThrows(
+        () => loadRaw(valid.slice(0, cut)),
+        /^Host_Error: Mod_Load(AliasModel|AllSkins|AliasFrame):.*is truncated/,
+        `rejects truncated payload at ${cut} bytes`,
+      );
+    }
+  } finally {
+    console.error = origError;
   }
 });

@@ -15,13 +15,10 @@ import {
   Cmd_Argv,
   Cmd_ForwardToServer,
   src_command,
-} from "../../core/cmd.ts";
-import { cmd_state } from "../../core/cmd_state.ts";
+} from "../../core/console/cmd.ts";
+import { cmd_state } from "../../core/console/cmd_state.ts";
 import { quake_args_state } from "./content.ts";
-import {
-  type eval_ptr_t,
-  GetEdictFieldValue,
-} from "../../core/progs/pr_edict.ts";
+import { ED_FindFieldOffset } from "../../core/progs/pr_edict.ts";
 import {
   HIT_LASER_CANNON,
   HIT_MJOLNIR,
@@ -95,7 +92,7 @@ function Host_Give_f() {
   const t = Cmd_Argv(1);
   const v = parseInt(Cmd_Argv(2)) || 0; // atoi
   const c0 = t.charAt(0);
-  let val: eval_ptr_t | null;
+  let ofs: number;
 
   switch (c0) {
     case "0":
@@ -139,9 +136,9 @@ function Host_Give_f() {
 
     case "s":
       if (quake_args_state.rogue) {
-        val = GetEdictFieldValue(sv_player, "ammo_shells1");
-        if (val) {
-          val.accessor.setFloat(val.ofs, v);
+        ofs = ED_FindFieldOffset("ammo_shells1");
+        if (ofs >= 0) {
+          sv_player._fieldAccessor.setFloat(ofs, v);
         }
       }
 
@@ -150,9 +147,9 @@ function Host_Give_f() {
 
     case "n":
       if (quake_args_state.rogue) {
-        val = GetEdictFieldValue(sv_player, "ammo_nails1");
-        if (val) {
-          val.accessor.setFloat(val.ofs, v);
+        ofs = ED_FindFieldOffset("ammo_nails1");
+        if (ofs >= 0) {
+          sv_player._fieldAccessor.setFloat(ofs, v);
           if (sv_player.v.weapon <= IT_LIGHTNING) {
             sv_player.v.ammo_nails = v;
           }
@@ -165,9 +162,9 @@ function Host_Give_f() {
 
     case "l":
       if (quake_args_state.rogue) {
-        val = GetEdictFieldValue(sv_player, "ammo_lava_nails");
-        if (val) {
-          val.accessor.setFloat(val.ofs, v);
+        ofs = ED_FindFieldOffset("ammo_lava_nails");
+        if (ofs >= 0) {
+          sv_player._fieldAccessor.setFloat(ofs, v);
           if (sv_player.v.weapon > IT_LIGHTNING) {
             sv_player.v.ammo_nails = v;
           }
@@ -178,9 +175,9 @@ function Host_Give_f() {
 
     case "r":
       if (quake_args_state.rogue) {
-        val = GetEdictFieldValue(sv_player, "ammo_rockets1");
-        if (val) {
-          val.accessor.setFloat(val.ofs, v);
+        ofs = ED_FindFieldOffset("ammo_rockets1");
+        if (ofs >= 0) {
+          sv_player._fieldAccessor.setFloat(ofs, v);
           if (sv_player.v.weapon <= IT_LIGHTNING) {
             sv_player.v.ammo_rockets = v;
           }
@@ -193,9 +190,9 @@ function Host_Give_f() {
 
     case "m":
       if (quake_args_state.rogue) {
-        val = GetEdictFieldValue(sv_player, "ammo_multi_rockets");
-        if (val) {
-          val.accessor.setFloat(val.ofs, v);
+        ofs = ED_FindFieldOffset("ammo_multi_rockets");
+        if (ofs >= 0) {
+          sv_player._fieldAccessor.setFloat(ofs, v);
           if (sv_player.v.weapon > IT_LIGHTNING) {
             sv_player.v.ammo_rockets = v;
           }
@@ -210,9 +207,9 @@ function Host_Give_f() {
 
     case "c":
       if (quake_args_state.rogue) {
-        val = GetEdictFieldValue(sv_player, "ammo_cells1");
-        if (val) {
-          val.accessor.setFloat(val.ofs, v);
+        ofs = ED_FindFieldOffset("ammo_cells1");
+        if (ofs >= 0) {
+          sv_player._fieldAccessor.setFloat(ofs, v);
           if (sv_player.v.weapon <= IT_LIGHTNING) {
             sv_player.v.ammo_cells = v;
           }
@@ -225,9 +222,9 @@ function Host_Give_f() {
 
     case "p":
       if (quake_args_state.rogue) {
-        val = GetEdictFieldValue(sv_player, "ammo_plasma");
-        if (val) {
-          val.accessor.setFloat(val.ofs, v);
+        ofs = ED_FindFieldOffset("ammo_plasma");
+        if (ofs >= 0) {
+          sv_player._fieldAccessor.setFloat(ofs, v);
           if (sv_player.v.weapon > IT_LIGHTNING) {
             sv_player.v.ammo_cells = v;
           }

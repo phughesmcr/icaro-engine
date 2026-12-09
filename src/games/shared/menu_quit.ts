@@ -3,7 +3,7 @@
 
 import { cls } from "../../core/client/client.ts";
 import { SCR_DrawYesNo, SCR_YesNoHit } from "../../core/client/gl_screen.ts";
-import { Cbuf_AddText } from "../../core/cmd.ts";
+import { Cbuf_AddText } from "../../core/console/cmd.ts";
 import { host_timing } from "../../core/host_state.ts";
 import {
   K_DOWNARROW,
@@ -13,7 +13,7 @@ import {
   K_RIGHTARROW,
   K_UPARROW,
   key_menu,
-} from "../../core/keys.ts";
+} from "../../core/keys/keys.ts";
 import { sv } from "../../core/server/server.ts";
 import { _vid, M_DrawTextBox, M_Print } from "./menu_draw.ts";
 import { menu_game } from "./menu_game.ts";
@@ -45,7 +45,7 @@ const QUIT_YESNO_Y = 108; // the text box's last line
 // Not in C: the quit box was opened by the Launcher row, and asks about that
 let m_quit_launcher = false;
 
-export function M_Menu_Quit_f() {
+export function M_Menu_Quit_f(): void {
   m_quit_launcher = false;
   setKeyDest(key_menu);
   menu_state.m_state = m_quit;
@@ -55,7 +55,7 @@ export function M_Menu_Quit_f() {
 }
 
 /** Not in C: the quit box, asking about leaving for the launcher. */
-export function M_Menu_QuitToLauncher_f() {
+export function M_Menu_QuitToLauncher_f(): void {
   M_Menu_Quit_f();
   m_quit_launcher = true;
 }

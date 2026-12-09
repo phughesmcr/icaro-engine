@@ -1,8 +1,9 @@
 // cl_main.ts: demo commands, entity lerp and nolerp.
 import { assertEqual, assertNear } from "./support/assert.js";
+import { openSocket, useSockets } from "./support/net_sockets.js";
 import { host_timing } from "../src/core/host_state.ts";
 import { cl_state } from "../src/core/client/cl_state.ts";
-import { msg_state } from "../src/core/msg_state.ts";
+import { msg_state } from "../src/core/common/msg_state.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
@@ -22,7 +23,7 @@ const { Mod_FindName } = await import(
 const { sv } = await import("../src/core/server/server.ts");
 const { cls, cl, cl_entities } = await import("../src/core/client/client.ts");
 const { TC_BindClientHost } = await import("./support/client_host_bind.js");
-const cmd = await import("../src/core/cmd.ts");
+const cmd = await import("../src/core/console/cmd.ts");
 const { HOST_NETINTERVAL } = await import("../src/core/host.ts");
 const {
   CL_GetEntityFrame,
@@ -32,7 +33,7 @@ const {
   CL_SetValidSequence,
 } = await import("../src/core/client/cl_pred.ts");
 const { Cvar_FindVar, Cvar_RegisterVariable } = await import(
-  "../src/core/cvar.ts"
+  "../src/core/console/cvar.ts"
 );
 const { PS_NOLERP, PS_BOX } = await import("../src/games/shared/protocol.ts");
 const view = await import("../src/core/client/view.ts");
@@ -93,6 +94,23 @@ Deno.test("client initialization registers all demo commands", () => {
       true,
       `${command} command registration`,
     );
+  }
+});
+
+Deno.test("entities lists an entity with an unknown model index", () => {
+  cmd.Cbuf_Init();
+  cmd.Cmd_Init();
+  CL_Init();
+  const saved = { num: cl.num_entities, model: cl_entities[0].model };
+  try {
+    cl.num_entities = 1;
+    // what cl.model_precache[n] gives for an index past its end: printed as
+    // EMPTY, not read as a model
+    cl_entities[0].model = undefined;
+    cmd.Cmd_ExecuteString("entities", cmd.src_command);
+  } finally {
+    cl.num_entities = saved.num;
+    cl_entities[0].model = saved.model;
   }
 });
 
@@ -293,7 +311,7 @@ Deno.test("CL_LinkPlayers fills in the view entity without drawing it", async ()
   const { CL_SetPlayerInfo, CL_SetServerState, CL_PredictMove, cl_simorg } =
     await import("../src/core/client/cl_pred.ts");
   const { Cvar_RegisterVariable, Cvar_Set, Cvar_FindVar } = await import(
-    "../src/core/cvar.ts"
+    "../src/core/console/cvar.ts"
   );
   if (Cvar_FindVar("chase_active") === null) {
     Cvar_RegisterVariable({ name: "chase_active", string: "0", value: 0 });
@@ -422,9 +440,9 @@ const { ca_connected, ca_disconnected } = client;
 
 const net = await import("../src/core/net/net.ts");
 
-const { net_state } = await import("../src/core/net/net_state.ts");
-
-const { SZ_Alloc, SZ_Clear, SZ_Write } = await import("../src/core/common.ts");
+const { SZ_Alloc, SZ_Clear, SZ_Write } = await import(
+  "../src/core/common/common.ts"
+);
 
 const { svc_nop, svc_time, svc_print, clc_nop } = await import(
   "../src/games/shared/protocol.ts"
@@ -471,8 +489,7 @@ Deno.test("CL_Disconnect clears the intermission and colour shifts", () => {
 function withFakeServer(queue, fn) {
   const FAKE_DRIVER = net.MAX_NET_DRIVERS - 1;
   const savedDriver = net.net_drivers[FAKE_DRIVER];
-  const savedActive = net_state.net_activeSockets;
-  const savedFree = net_state.net_freeSockets;
+  const restoreSockets = useSockets(1);
   const saved = {
     state: cls.state,
     netcon: cls.netcon,
@@ -518,12 +535,7 @@ function withFakeServer(queue, fn) {
     // more than 5 s after the last keepalive
     performance.now = () => 1e9;
 
-    const sock = new net.qsocket_t();
-    sock.disconnected = false;
-    sock.driver = FAKE_DRIVER;
-    sock.lastMessageTime = 1e9;
-    sock.next = null;
-    net_state.net_activeSockets = sock;
+    const sock = openSocket({ driver: FAKE_DRIVER, lastMessageTime: 1e9 });
 
     cls.state = ca_connected;
     cls.netcon = sock;
@@ -541,8 +553,7 @@ function withFakeServer(queue, fn) {
   } finally {
     performance.now = savedNow;
     net.net_drivers[FAKE_DRIVER] = savedDriver;
-    net_state.net_activeSockets = savedActive;
-    net_state.net_freeSockets = savedFree;
+    restoreSockets();
     cls.state = saved.state;
     cls.netcon = saved.netcon;
     cls.demoplayback = saved.demoplayback;

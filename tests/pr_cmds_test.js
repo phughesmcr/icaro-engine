@@ -39,18 +39,18 @@ import {
 import { qcvm } from "../src/core/progs/progs_state.ts";
 import { server_context } from "../src/core/server_context.ts";
 import { Mod_PointInLeaf } from "../src/core/model/model.ts";
-import { msg_state } from "../src/core/msg_state.ts";
-import { com_args_state } from "../src/core/com_args_state.ts";
+import { msg_state } from "../src/core/common/msg_state.ts";
+import { com_args_state } from "../src/core/common/com_args_state.ts";
 import { Room_Build, Room_Parse } from "../base/gen/room.js";
-import { sizebuf_t, SZ_Alloc } from "../src/core/common.ts";
+import { sizebuf_t, SZ_Alloc } from "../src/core/common/common.ts";
 import { MAX_LIGHTSTYLES } from "../src/games/quake/quakedef.ts";
-import { PF_Format5_1f } from "../src/core/progs/pr_builtins.ts";
+import { PF_Format5_1f } from "../src/core/progs/pr_print.ts";
 import "../src/core/server/sv_phys.ts";
 import "../src/core/host.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
-const common = await import("../src/core/common.ts");
+const common = await import("../src/core/common/common.ts");
 const net = await import("../src/core/net/net.ts");
 const { OFS_PARM1 } = await import("../src/core/progs/pr_comp.ts");
 const progs = await import("../src/core/progs/progs.ts");
@@ -60,13 +60,13 @@ const { svc_localsound } = await import("../src/games/shared/protocol.ts");
 const { CL_ParseServerMessage } = await import(
   "../src/core/client/cl_parse.ts"
 );
-const consolejs = await import("../src/core/console.ts");
+const consolejs = await import("../src/core/console/console.ts");
 const {
   COM_AddPakSequence,
   COM_FindFile,
-  COM_LAZY_PAK_SIZE,
   COM_SetLazyPakSize,
-} = await import("../src/core/pak.ts");
+} = await import("../src/core/pak/pak.ts");
+const { COM_LAZY_PAK_SIZE } = await import("../src/core/pak/pak_readers.ts");
 const { ss_loading } = await import("../src/core/server/server.ts");
 
 function configureTarget(ent, origin, team) {
@@ -329,7 +329,7 @@ const printed = [];
 common.Con_SetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
-      args.length === 0 ? String(fmt) : consolejs._sprintf(fmt, ...args),
+      args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),
     ),
   () => {},
 );

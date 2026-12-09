@@ -1,4 +1,4 @@
-// The server side of a net driver test: the real net_main socket pool, free
+// The server side of a net driver test: net_main's real sockets, free
 // client slots and the driver under test in slot 1. Each driver's own setup
 // and teardown stay with its tests.
 
@@ -10,6 +10,7 @@ export const net = await import("../../src/core/net/net.ts");
 export const { net_state } = await import("../../src/core/net/net_state.ts");
 export const { svs } = await import("../../src/core/server/server.ts");
 export const { delay, waitFor } = await import("./fake_webtransport.js");
+const { useSockets } = await import("./net_sockets.js");
 
 export const { net_message } = net;
 
@@ -41,7 +42,7 @@ export async function captureOutput(fn) {
 }
 
 /**
- * Installs a socket pool, `maxclients` free client slots, a fresh
+ * Installs `sockets` free sockets, `maxclients` free client slots, a fresh
  * `net_message` and a listening driver in slot 1. Returns the function that
  * puts the previous state back; call it after shutting the driver down.
  */
@@ -59,16 +60,7 @@ export function setupNetServer(
     activeconnections: net_state.net_activeconnections,
   };
 
-  net_state.net_activeSockets = null;
-  let free = null;
-  for (let i = 0; i < sockets; i++) {
-    const s = new net.qsocket_t();
-    s.next = free;
-    s.disconnected = true;
-    free = s;
-  }
-
-  net_state.net_freeSockets = free;
+  const restoreSockets = useSockets(sockets);
   net_state.net_activeconnections = 0;
 
   svs.maxclients = maxclients;
@@ -95,8 +87,7 @@ export function setupNetServer(
     net.net_drivers[0] = saved.drivers[0];
     net.net_drivers[1] = saved.drivers[1];
     net_state.net_activeconnections = saved.activeconnections;
-    net_state.net_activeSockets = null;
-    net_state.net_freeSockets = null;
+    restoreSockets();
     svs.maxclients = saved.maxclients;
     svs.clients = saved.clients;
     net_message.data = saved.data;
@@ -131,10 +122,4 @@ export function svCheckForNewClients() {
   }
 
   return accepted;
-}
-
-export function freeSocketCount() {
-  let n = 0;
-  for (let s = net_state.net_freeSockets; s !== null; s = s.next) n++;
-  return n;
 }

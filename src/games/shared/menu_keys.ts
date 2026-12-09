@@ -1,7 +1,7 @@
 // Origin: WinQuake/menu.c; Ironwail Quake/menu.c
 // the Customize controls menu
 
-import { Cbuf_AddText } from "../../core/cmd.ts";
+import { Cbuf_AddText } from "../../core/console/cmd.ts";
 import { host_timing } from "../../core/host_state.ts";
 import {
   K_BACKSPACE,
@@ -14,11 +14,10 @@ import {
   K_MWHEELUP,
   K_RIGHTARROW,
   K_UPARROW,
-  Key_KeynumToString,
   key_menu,
   Key_SetBinding,
-  keybindings,
-} from "../../core/keys.ts";
+} from "../../core/keys/keys.ts";
+import { Key_KeynumToString, keybindings } from "../../core/keys/key_tables.ts";
 import { M_UpdateHover } from "./menu_dispatch.ts";
 import {
   M_DrawCharacter,
@@ -114,7 +113,7 @@ function M_UnbindCommand(command: string) {
   }
 }
 
-export function M_Menu_Keys_f() {
+export function M_Menu_Keys_f(): void {
   setKeyDest(key_menu);
   menu_state.m_state = m_keys;
   menu_state.m_entersound = true;
@@ -166,7 +165,7 @@ function M_Keys_ClickScroll(_vx: number, vy: number) {
 
 function M_Keys_Draw() {
   const p = qc_services.Draw_CachePic(menu_game.pics.keys);
-  M_DrawPic((320 - (p ? p.width : 0)) / 2, 4, p);
+  M_DrawPic((320 - (p !== null ? p.width : 0)) / 2, 4, p);
 
   if (menu_state.bind_grab) {
     M_Print(12, 32, "Press a key or button for this action");

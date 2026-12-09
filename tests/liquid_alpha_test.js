@@ -8,12 +8,14 @@ await import("../src/render/gl_rsurf.ts");
 const gl_water = await import("../src/render/gl_water.ts");
 const types_mod = await import("../src/core/model/mod_types.ts");
 const model_mod = await import("../src/core/model/model.ts");
-const brush_mod = await import("../src/core/model/mod_brush.ts");
+const { Mod_LiquidFlagFromName } = await import(
+  "../src/core/model/bsp_geometry.ts"
+);
 const { cl } = await import("../src/core/client/client.ts");
 const { r_wateralpha, r_novis } = await import("../src/render/glquake.ts");
 const bspfile = await import("../src/core/bspfile.ts");
-const { COM_AddPack } = await import("../src/core/pak.ts");
-const { Con_SetPrintFunctions } = await import("../src/core/common.ts");
+const { COM_AddPack } = await import("../src/core/pak/pak.ts");
+const { Con_SetPrintFunctions } = await import("../src/core/common/common.ts");
 const { TR_BindClient } = await import("./support/render_bind.js");
 TR_BindClient();
 
@@ -51,27 +53,27 @@ function withWorld(entities, fn) {
 
 Deno.test("liquid textures get their SURF_DRAW* flag by name", () => {
   assertEqual(
-    brush_mod.Mod_LiquidFlagFromName("*lava1"),
+    Mod_LiquidFlagFromName("*lava1"),
     types_mod.SURF_DRAWLAVA,
     "lava",
   );
   assertEqual(
-    brush_mod.Mod_LiquidFlagFromName("*slime0"),
+    Mod_LiquidFlagFromName("*slime0"),
     types_mod.SURF_DRAWSLIME,
     "slime",
   );
   assertEqual(
-    brush_mod.Mod_LiquidFlagFromName("*teleport"),
+    Mod_LiquidFlagFromName("*teleport"),
     types_mod.SURF_DRAWTELE,
     "tele",
   );
   assertEqual(
-    brush_mod.Mod_LiquidFlagFromName("*water1"),
+    Mod_LiquidFlagFromName("*water1"),
     types_mod.SURF_DRAWWATER,
     "water",
   );
   assertEqual(
-    brush_mod.Mod_LiquidFlagFromName("*04water"),
+    Mod_LiquidFlagFromName("*04water"),
     types_mod.SURF_DRAWWATER,
     "other",
   );

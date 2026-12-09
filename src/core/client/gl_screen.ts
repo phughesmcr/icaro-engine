@@ -16,10 +16,10 @@ import {
   Con_DrawNotify,
   Con_Printf,
   Con_SetExternals,
-} from "../console.ts";
+} from "../console/console.ts";
 import { GAME_DEATHMATCH } from "../protocol_defs.ts";
-import { COM_WordWrap } from "../common.ts";
-import { COM_ErrorMessage } from "../pak.ts";
+import { COM_WordWrap } from "../common/wordwrap.ts";
+import { COM_ErrorMessage } from "../pak/pak_format.ts";
 import {
   NET_COLUMN_CHOKED,
   NET_COLUMN_DROPPED,
@@ -55,8 +55,8 @@ import {
   Cvar_SetValue,
   cvar_t,
   Cvar_VariableValue,
-} from "../cvar.ts";
-import { Cmd_AddCommand } from "../cmd.ts";
+} from "../console/cvar.ts";
+import { Cmd_AddCommand } from "../console/cmd.ts";
 import {
   Key_BeginModal,
   key_console,
@@ -64,7 +64,7 @@ import {
   key_message,
   Key_ModalYes,
   Key_SetExternals,
-} from "../keys.ts";
+} from "../keys/keys.ts";
 import { host_timescale } from "../host.ts";
 import {
   GL_ContextLoss_Init,
@@ -85,8 +85,8 @@ import { cl_frame } from "./cl_frame.ts";
 import { cl_state } from "./cl_state.ts";
 import { scr_state, scr_viewsize } from "./scr_state.ts";
 import { host_timing } from "../host_state.ts";
-import { con_state } from "../con_state.ts";
-import { key_state } from "../key_state.ts";
+import { con_state } from "../console/con_state.ts";
+import { key_state } from "../keys/key_state.ts";
 import { INPUT_RegisterPort } from "../../platform/input_port.ts";
 
 export { scr_viewsize };
@@ -257,7 +257,7 @@ const _r_cache_thrash = false;
 // Web-only: src/core/agent/agent_core.ts sees centerprints (null when no
 // agent is attached)
 let scr_agent_hook: ((str: string) => void) | null = null;
-export function SCR_SetAgentHook(fn: ((str: string) => void) | null) {
+export function SCR_SetAgentHook(fn: ((str: string) => void) | null): void {
   scr_agent_hook = fn;
 }
 
@@ -266,7 +266,7 @@ export function SCR_SetAgentHook(fn: ((str: string) => void) | null) {
 // cleared by Agent_Attach and Agent_Detach, so it can't be shared
 type A11yHook = (str: string, prompt: boolean) => void;
 let scr_a11y_hook: A11yHook | null = null;
-export function SCR_SetA11yHook(fn: A11yHook | null) {
+export function SCR_SetA11yHook(fn: A11yHook | null): void {
   scr_a11y_hook = fn;
 }
 
@@ -275,7 +275,7 @@ export function SCR_SetA11yHook(fn: A11yHook | null) {
  * printed on a single line. Ironwail measures the CANVAS_MENU width; the port
  * draws centerprints on the default UI canvas, so its virtual width is used.
  */
-export function SCR_GetCenterPrintWrapLimit() {
+export function SCR_GetCenterPrintWrapLimit(): number {
   let width = _vid.width;
 
   // avoid overlong lines
@@ -285,7 +285,7 @@ export function SCR_GetCenterPrintWrapLimit() {
   return Math.trunc(width) >> 3;
 }
 
-export function SCR_CenterPrint(str: string) {
+export function SCR_CenterPrint(str: string): void {
   if (scr_agent_hook !== null) scr_agent_hook(str);
   if (scr_a11y_hook !== null) scr_a11y_hook(str, false);
 
@@ -306,7 +306,7 @@ export function SCR_CenterPrint(str: string) {
 }
 
 /** The centerprint as last stored and its line count, for tests */
-export function SCR_GetCenterString() {
+export function SCR_GetCenterString(): { text: string; lines: number } {
   return { text: scr_centerstring, lines: scr_center_lines };
 }
 
@@ -319,7 +319,7 @@ let con_lastcenterstring = ""; //johnfitz
 
 // Con_Quakebar -- johnfitz -- returns a bar of the desired length, but never
 // wider than the console. Includes a newline, unless len >= con_linewidth.
-export function Con_Quakebar(len: number) {
+export function Con_Quakebar(len: number): string {
   len = Math.min(len, 40);
   len = Math.min(len, con_state.con_linewidth);
 
@@ -354,7 +354,7 @@ function Con_CenterPrintf(linewidth: number, msg: string) {
 }
 
 // Con_LogCenterPrint -- johnfitz -- echo centerprint message to the console
-export function Con_LogCenterPrint(str: string) {
+export function Con_LogCenterPrint(str: string): void {
   if (str === con_lastcenterstring) {
     return; // ignore duplicates
   }
@@ -375,7 +375,7 @@ export function Con_LogCenterPrint(str: string) {
 }
 
 // Ironwail CL_ParseServerInfo: con_lastcenterstring[0] = 0
-export function Con_ClearLastCenterString() {
+export function Con_ClearLastCenterString(): void {
   con_lastcenterstring = "";
 }
 
@@ -383,7 +383,7 @@ function SCR_DrawCenterString() {
   let remaining;
 
   // the finale prints the characters one at a time
-  if (cl.intermission) {
+  if (cl.intermission !== 0) {
     remaining = Math.floor(
       scr_printspeed.value * (cl.time - scr_centertime_start),
     );
@@ -445,7 +445,7 @@ function SCR_CheckDrawCenterString() {
 
   scr_centertime_off -= host_timing.host_frametime;
 
-  if (scr_centertime_off <= 0 && !cl.intermission) {
+  if (scr_centertime_off <= 0 && cl.intermission === 0) {
     return;
   }
   if (key_state.key_dest !== key_game) {
@@ -453,7 +453,7 @@ function SCR_CheckDrawCenterString() {
   }
   // Deviation (FitzQuake/Ironwail): not in id's C. The timer above keeps
   // running while paused, as in Ironwail; only the drawing stops.
-  if (cl.paused) { //johnfitz -- don't show centerprint during a pause
+  if (cl.paused !== 0) { //johnfitz -- don't show centerprint during a pause
     return;
   }
 
@@ -485,7 +485,7 @@ function CalcFovX(fov_y: number, width: number, height: number) {
 
 /** Ironwail gl_screen.c SCR_ToggleZoom_f */
 function SCR_ToggleZoom_f() {
-  if (cl.zoomdir) {
+  if (cl.zoomdir !== 0) {
     cl.zoomdir = -cl.zoomdir;
   } else {
     cl.zoomdir = cl.zoom > 0.5 ? -1 : 1;
@@ -506,7 +506,7 @@ function SCR_ZoomUp_f() {
 export function SCR_UpdateZoom(): void {
   const speed = scr_zoomspeed.value > 0 ? scr_zoomspeed.value : 1e6;
   const delta = cl.zoomdir * speed * (cl.time - cl.oldtime);
-  if (!delta) return;
+  if (delta === 0) return;
   cl.zoom += delta;
   if (cl.zoom >= 1) {
     cl.zoom = 1;
@@ -537,7 +537,7 @@ INPUT_RegisterPort({ scrFovScale: SCR_FovScale });
  * Must be called whenever vid changes
  * Internal use only (exported for tests)
  */
-export function SCR_CalcRefdef() {
+export function SCR_CalcRefdef(): void {
   _vid.recalc_refdef = false;
   _r_refdef.vrectScale = Draw_GetUIScale();
 
@@ -569,7 +569,7 @@ export function SCR_CalcRefdef() {
 
   // intermission is always full screen
   let size;
-  if (cl.intermission) {
+  if (cl.intermission !== 0) {
     size = 120;
   } else {
     size = scr_viewsize.value;
@@ -586,7 +586,7 @@ export function SCR_CalcRefdef() {
     size = scr_viewsize.value;
   }
 
-  if (cl.intermission) {
+  if (cl.intermission !== 0) {
     full = true;
     size = 100;
     sb_lines = 0;
@@ -646,10 +646,9 @@ function SCR_SizeDown_f() {
   _vid.recalc_refdef = true;
 }
 
-export function SCR_Init() {
+export function SCR_Init(): void {
   Key_SetExternals({
     scr_conscale,
-    Draw_GetVirtualWidth,
     Draw_GetVirtualHeight,
     Draw_SetCanvasScale,
   });
@@ -699,7 +698,7 @@ export function SCR_Init() {
 }
 
 function SCR_DrawRam() {
-  if (!scr_showram.value) {
+  if (scr_showram.value === 0) {
     return;
   }
 
@@ -710,7 +709,7 @@ function SCR_DrawRam() {
 let turtle_count = 0;
 
 function SCR_DrawTurtle() {
-  if (!scr_showturtle.value) {
+  if (scr_showturtle.value === 0) {
     return;
   }
 
@@ -842,7 +841,7 @@ function SCR_DrawNetGraph() {
  * - No crosshair during intermission. In id's C intermission 3
  *   (svc_cutscene) reaches this branch and drew it over the cutscene.
  */
-export function SCR_DrawCrosshair() {
+export function SCR_DrawCrosshair(): void {
   if (Cvar_VariableValue("crosshair") === 0 || cl.intermission !== 0) {
     return;
   }
@@ -870,16 +869,16 @@ export function SCR_DrawCrosshair() {
 }
 
 function SCR_DrawPause() {
-  if (!scr_showpause.value) {
+  if (scr_showpause.value === 0) {
     return;
   }
 
-  if (!cl.paused) {
+  if (cl.paused === 0) {
     return;
   }
 
   const pic = Draw_CachePic("gfx/pause.lmp");
-  if (pic) {
+  if (pic !== null) {
     Draw_Pic(
       (_vid.width - (pic.width || 0)) / 2,
       (_vid.height - 48 - (pic.height || 0)) / 2,
@@ -888,13 +887,13 @@ function SCR_DrawPause() {
   }
 }
 
-export function SCR_DrawLoading() {
+export function SCR_DrawLoading(): void {
   if (!scr_state.scr_drawloading) {
     return;
   }
 
   const pic = Draw_CachePic("gfx/loading.lmp");
-  if (pic) {
+  if (pic !== null) {
     Draw_Pic(
       (_vid.width - (pic.width || 0)) / 2,
       (_vid.height - 48 - (pic.height || 0)) / 2,
@@ -904,7 +903,7 @@ export function SCR_DrawLoading() {
 }
 
 /** (exported for tests) */
-export function SCR_SetUpToDrawConsole() {
+export function SCR_SetUpToDrawConsole(): void {
   Con_CheckResize();
 
   if (scr_state.scr_drawloading) {
@@ -955,7 +954,7 @@ export function SCR_SetUpToDrawConsole() {
 }
 
 function SCR_DrawConsole() {
-  if (scr_state.scr_con_current) {
+  if (scr_state.scr_con_current !== 0) {
     Con_DrawConsole(scr_state.scr_con_current, true);
     clearconsole = 0;
   } else {
@@ -973,7 +972,7 @@ function SCR_DrawConsole() {
 export function SCR_ModalMessage(
   text: string,
   callback: (yes: boolean) => void,
-) {
+): void {
   if (cls.state === 0) { // ca_dedicated
     callback(true);
     return;
@@ -1048,7 +1047,7 @@ function SCR_ModalYesNoTop() {
  * Which choice of SCR_ModalMessage's YES / NO row is at a point in _vid
  * pixels: 1 for YES, 0 for NO, -1 for neither
  */
-export function SCR_ModalYesNoAt(x: number, y: number) {
+export function SCR_ModalYesNoAt(x: number, y: number): 1 | 0 | -1 {
   return SCR_YesNoHit(x, y, _vid.width >> 1, SCR_ModalYesNoTop());
 }
 
@@ -1075,7 +1074,7 @@ function SCR_DrawYesNoLabel(
  * cursor and white text on the selected one. x is the centre of the row and
  * y its top, in _vid pixels.
  */
-export function SCR_DrawYesNo(x: number, y: number, yes: boolean) {
+export function SCR_DrawYesNo(x: number, y: number, yes: boolean): void {
   SCR_DrawYesNoLabel(x - 44, y, "YES", yes);
   SCR_DrawYesNoLabel(x + 24, y, "NO", !yes);
 }
@@ -1085,7 +1084,12 @@ export function SCR_DrawYesNo(x: number, y: number, yes: boolean) {
  * the point x, y (same units): 1 for YES, 0 for NO, -1 for neither. Each
  * choice's tap box is a little larger than its text.
  */
-export function SCR_YesNoHit(x: number, y: number, rowx: number, rowy: number) {
+export function SCR_YesNoHit(
+  x: number,
+  y: number,
+  rowx: number,
+  rowy: number,
+): 1 | 0 | -1 {
   if (y < rowy - 8 || y >= rowy + 16) {
     return -1;
   }
@@ -1102,12 +1106,12 @@ export function SCR_YesNoHit(x: number, y: number, rowx: number, rowy: number) {
 //
 // The strings QS's SCR_DrawFPS ("%4.0f fps") and SCR_DrawClock ("%i:%i%i")
 // print
-export function SCR_FormatFPS(fps: number) {
+export function SCR_FormatFPS(fps: number): string {
   return String(Math.round(fps)).padStart(4, " ") + " fps";
 }
 
 /** "%5.2f ms gpu"; "gpu n/a" when the device can't time, "gpu ..." at first */
-export function SCR_FormatGPU(status: number, ms: number) {
+export function SCR_FormatGPU(status: number, ms: number): string {
   if (status === 2) {
     return "gpu n/a";
   }
@@ -1117,7 +1121,7 @@ export function SCR_FormatGPU(status: number, ms: number) {
   return ms.toFixed(2).padStart(5, " ") + " ms gpu";
 }
 
-export function SCR_FormatClock(time: number) {
+export function SCR_FormatClock(time: number): string {
   const minutes = Math.trunc(time / 60);
   const seconds = Math.trunc(time) % 60;
   return minutes + ":" + Math.trunc(seconds / 10) + (seconds % 10);
@@ -1311,8 +1315,8 @@ function SCR_DoScreenShot() {
   }
 }
 
-export function SCR_BeginLoadingPlaque() {
-  S_StopAllSounds(true);
+export function SCR_BeginLoadingPlaque(): void {
+  S_StopAllSounds();
 
   if (cls.state !== 2) { // ca_connected
     return;
@@ -1336,7 +1340,7 @@ export function SCR_BeginLoadingPlaque() {
   scr_disabled_time = host_timing.realtime;
 }
 
-export function SCR_EndLoadingPlaque() {
+export function SCR_EndLoadingPlaque(): void {
   scr_state.scr_disabled_for_loading = false;
   Con_ClearNotify();
 }
@@ -1348,7 +1352,7 @@ export function SCR_EndLoadingPlaque() {
  * WARNING: be very careful calling this from elsewhere, because the refresh
  * needs almost the entire 256k of stack space!
  */
-export function SCR_UpdateScreen() {
+export function SCR_UpdateScreen(): void {
   // scr_skipdraw is web-only: an agent step that draws nothing
   if (block_drawing || scr_state.scr_skipdraw === true) {
     return;

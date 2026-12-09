@@ -11,7 +11,7 @@ import {
 } from "../../src/app/headless_host.ts";
 import { contentGame } from "../../src/app/client_games.ts";
 import { read } from "../../src/app/dev/netplay.ts";
-import { Cbuf_AddText } from "../../src/core/cmd.ts";
+import { Cbuf_AddText } from "../../src/core/console/cmd.ts";
 import { cl, cls } from "../../src/core/client/client.ts";
 import {
   CL_CalcPing,
@@ -20,7 +20,11 @@ import {
 import { ca_connected } from "../../src/core/client_host.ts";
 import { net_counts } from "../../src/core/net/net.ts";
 import { NET_SendUnreliableMessage } from "../../src/core/net/net_main.ts";
-import { MSG_WriteByte, sizebuf_t, SZ_Alloc } from "../../src/core/common.ts";
+import {
+  MSG_WriteByte,
+  sizebuf_t,
+  SZ_Alloc,
+} from "../../src/core/common/common.ts";
 import { clc_move } from "../../src/core/protocol_defs.ts";
 import { NET_DiagGet } from "../../src/core/net/net_diag.ts";
 import {

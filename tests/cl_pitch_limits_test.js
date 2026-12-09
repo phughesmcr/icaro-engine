@@ -4,14 +4,14 @@
 
 import { assertEqual } from "./support/assert.js";
 import { host_timing } from "../src/core/host_state.ts";
-import { key_state } from "../src/core/key_state.ts";
+import { key_state } from "../src/core/keys/key_state.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../src/render/gl_rsurf.ts");
 
-const cmd = await import("../src/core/cmd.ts");
-const cvar = await import("../src/core/cvar.ts");
-const keys = await import("../src/core/keys.ts");
+const cmd = await import("../src/core/console/cmd.ts");
+const cvar = await import("../src/core/console/cvar.ts");
+const keys = await import("../src/core/keys/keys.ts");
 await import("../src/core/host.ts");
 const cl_input = await import("../src/core/client/cl_input.ts");
 const input = await import("../src/platform/browser/in_web.ts");

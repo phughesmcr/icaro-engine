@@ -3,8 +3,8 @@
 // command's argument forms, fades and the per-frame Three.js fog.
 import { assertNear } from "./support/assert.js";
 
-import * as common from "../src/core/common.ts";
-import { Cmd_TokenizeString } from "../src/core/cmd.ts";
+import * as common from "../src/core/common/common.ts";
+import { Cmd_TokenizeString } from "../src/core/console/cmd.ts";
 import { cl } from "../src/core/client/client.ts";
 import {
   cl_fog,

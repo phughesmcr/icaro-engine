@@ -6,8 +6,11 @@ import { cls } from "../../core/client/client.ts";
 import { Draw_SetCanvasScale } from "../../core/client/gl_draw.ts";
 import { SCR_ModalYesNoAt } from "../../core/client/gl_screen.ts";
 import { scr_state } from "../../core/client/scr_state.ts";
-import { Con_ToggleConsole_f } from "../../core/console.ts";
-import { Cvar_FindVar, Cvar_RegisterVariable } from "../../core/cvar.ts";
+import { Con_ToggleConsole_f } from "../../core/console/console.ts";
+import {
+  Cvar_FindVar,
+  Cvar_RegisterVariable,
+} from "../../core/console/cvar.ts";
 import { host_timing } from "../../core/host_state.ts";
 import {
   K_DOWNARROW,
@@ -28,7 +31,7 @@ import {
   key_menu,
   Key_ModalActive,
   Key_SetModalYes,
-} from "../../core/keys.ts";
+} from "../../core/keys/keys.ts";
 import { sv } from "../../core/server/server.ts";
 import { INPUT_RegisterPort } from "../../platform/input_port.ts";
 import { _vid, M_MenuCanvasScale, scr_menuscale } from "./menu_draw.ts";
@@ -47,6 +50,7 @@ import {
   MODAL_TOUCH_DELAY,
   setKeyDest,
 } from "./menu_state.ts";
+import type { m_state_t } from "./menu_state.ts";
 import { qc_services } from "./qc_services.ts";
 
 /**
@@ -79,7 +83,7 @@ INPUT_RegisterPort({
   mTouchInput: M_TouchInput,
 });
 
-export function M_ToggleMenu_f() {
+export function M_ToggleMenu_f(): void {
   menu_state.m_entersound = true;
 
   if (getKeyDest() === key_menu) {
@@ -101,7 +105,7 @@ export function M_ToggleMenu_f() {
 }
 
 // Check if we're currently playing (not watching demos)
-export function M_InGame() {
+export function M_InGame(): boolean {
   // ca_connected = 2 in client.ts
   // Don't show Continue during demo playback - only when actually playing
   if (cls.demoplayback) {
@@ -117,7 +121,7 @@ export function M_InGame() {
  * every level and close the menu), and so is a key while it is being bound
  * or is still held from being bound, so the repeat doesn't move the cursor.
  */
-export function M_KeyRepeats(key: number) {
+export function M_KeyRepeats(key: number): boolean {
   if (menu_state.bind_grab || key === menu_state.bind_grab_key) {
     return false;
   }
@@ -126,7 +130,7 @@ export function M_KeyRepeats(key: number) {
     key === K_LEFTARROW || key === K_RIGHTARROW;
 }
 
-export function M_Keydown(key: number) {
+export function M_Keydown(key: number): void {
   // Ironwail M_Keydown: mouse keys only work with ui_mouse, except while
   // binding a key (they are bound then). The wheel and MOUSE2 map to the
   // keys each menu already handles: Ironwail scrolls its list menus with the
@@ -171,13 +175,13 @@ export function M_Keydown(key: number) {
   M_CurrentScreen().key?.(key);
 }
 
-export function M_Draw() {
+export function M_Draw(): void {
   if (menu_state.m_state === m_none || getKeyDest() !== key_menu) {
     return;
   }
 
   if (!m_recursiveDraw) {
-    if (scr_state.scr_con_current) {
+    if (scr_state.scr_con_current !== 0) {
       qc_services.Draw_ConsoleBackground(_vid.height);
     } else {
       qc_services.Draw_FadeScreen();
@@ -265,7 +269,7 @@ function M_ToMenuSpace(x: number, y: number, w: number, h: number) {
  * Rows are the values the menu's cursor takes. slack (menu units) lets a tap
  * just above or below an evenly spaced list take its end row.
  */
-export function M_MenuRowAt(vx: number, vy: number, slack = 0) {
+export function M_MenuRowAt(vx: number, vy: number, slack = 0): number {
   // NaN fails every comparison below, so it would come back as a NaN row
   if (!Number.isFinite(vx) || !Number.isFinite(vy) || vx < 0 || vx > 320) {
     return -1;
@@ -275,7 +279,7 @@ export function M_MenuRowAt(vx: number, vy: number, slack = 0) {
 }
 
 /** Ironwail M_<menu>_Mousemove: the row under the mouse takes the cursor */
-export function M_UpdateHover() {
+export function M_UpdateHover(): void {
   if (m_mouse_valid === false || menu_state.bind_grab || ui_mouse.value === 0) {
     return;
   }
@@ -299,7 +303,7 @@ export function M_UpdateHover() {
  * pointer is not locked: x, y are relative to the element the menu is drawn
  * into, which is w x h CSS pixels.
  */
-export function M_Mousemove(x: number, y: number, w: number, h: number) {
+export function M_Mousemove(x: number, y: number, w: number, h: number): void {
   if (!M_ToMenuSpace(x, y, w, h)) {
     // Forget the last position too, so a MOUSE1 that follows doesn't click
     m_mouse_valid = false;
@@ -328,7 +332,12 @@ export function M_Mousemove(x: number, y: number, w: number, h: number) {
  * button key in a menu (Ironwail's in_sdl.c calls M_Mousemove on button
  * events). Only a K_MOUSE1 sent this way clicks at the mouse position.
  */
-export function M_MouseButton(x: number, y: number, w: number, h: number) {
+export function M_MouseButton(
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+): void {
   M_Mousemove(x, y, w, h);
   m_mouse_click = true;
 }
@@ -453,13 +462,23 @@ export function M_MenuRows(): MenuRow[] | null {
   return M_CurrentScreen().rows?.() ?? null;
 }
 
+/** The open menu as the agent sees it (M_AgentState). */
+export interface MenuAgentState {
+  state: m_state_t;
+  cursor: number;
+  in_game: boolean;
+  grab: boolean;
+  name: string;
+  rows: MenuRow[] | null;
+}
+
 /**
  * Web-only: the open menu's cursor row, for src/core/agent/agent_text.ts
  * (M_MenuRows has the
  * rows' text). Rows count as the menu draws them; the main menu's first row is the
  * port's Continue row while in a game.
  */
-export function M_AgentState() {
+export function M_AgentState(): MenuAgentState {
   // Join Game's list cursor isn't reported (m_slist reports it)
   const cursor = menu_state.m_state === m_lanconfig ?
     -1 :

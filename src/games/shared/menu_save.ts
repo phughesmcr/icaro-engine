@@ -3,7 +3,7 @@
 
 import { cl } from "../../core/client/client.ts";
 import { SCR_BeginLoadingPlaque } from "../../core/client/gl_screen.ts";
-import { Cbuf_AddText } from "../../core/cmd.ts";
+import { Cbuf_AddText } from "../../core/console/cmd.ts";
 import { SAVEGAME_COMMENT_LENGTH } from "../../core/engine_defs.ts";
 import { host_timing } from "../../core/host_state.ts";
 import {
@@ -15,7 +15,7 @@ import {
   K_UPARROW,
   key_game,
   key_menu,
-} from "../../core/keys.ts";
+} from "../../core/keys/keys.ts";
 import { sv, svs } from "../../core/server/server.ts";
 import { Storage_GetSetting } from "../../platform/storage_port.ts";
 import { M_DrawCharacter, M_DrawPic, M_Print, M_RowAt } from "./menu_draw.ts";
@@ -65,18 +65,18 @@ function M_ScanSaves() {
   }
 }
 
-export function M_Menu_Load_f() {
+export function M_Menu_Load_f(): void {
   menu_state.m_entersound = true;
   menu_state.m_state = m_load;
   setKeyDest(key_menu);
   M_ScanSaves();
 }
 
-export function M_Menu_Save_f() {
+export function M_Menu_Save_f(): void {
   if (!sv.active) {
     return;
   }
-  if (cl.intermission) {
+  if (cl.intermission !== 0) {
     return;
   }
   if (svs.maxclients !== 1) {
@@ -91,7 +91,7 @@ export function M_Menu_Save_f() {
 
 function M_Load_Draw() {
   const p = qc_services.Draw_CachePic(menu_game.pics.load);
-  M_DrawPic((320 - (p ? p.width : 0)) / 2, 4, p);
+  M_DrawPic((320 - (p !== null ? p.width : 0)) / 2, 4, p);
 
   for (let i = 0; i < MAX_SAVEGAMES; i++) {
     M_Print(16, 32 + 8 * i, m_filenames[i]);
@@ -107,7 +107,7 @@ function M_Load_Draw() {
 
 function M_Save_Draw() {
   const p = qc_services.Draw_CachePic(menu_game.pics.save);
-  M_DrawPic((320 - (p ? p.width : 0)) / 2, 4, p);
+  M_DrawPic((320 - (p !== null ? p.width : 0)) / 2, 4, p);
 
   for (let i = 0; i < MAX_SAVEGAMES; i++) {
     M_Print(16, 32 + 8 * i, m_filenames[i]);

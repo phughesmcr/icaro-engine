@@ -37,10 +37,9 @@ import {
   SURF_DRAWWATER,
   type texture_t,
 } from "../core/model/mod_types.ts";
-import { COM_Parse } from "../core/common.ts";
+import { ComParser } from "../core/common/common.ts";
 import { r_state } from "./r_state.ts";
 import { r_bound } from "../core/r_bind.ts";
-import { parse_state } from "../core/parse_state.ts";
 import type { MeshBasicNodeMaterial } from "three/webgpu";
 import {
   r_clock,
@@ -186,33 +185,36 @@ function R_ParseWorldspawn(worldmodel: model_t | null): void {
   map_telealpha = (vised & SURF_DRAWTELE) !== 0 ? r_telealpha.value : 1;
   map_slimealpha = (vised & SURF_DRAWSLIME) !== 0 ? r_slimealpha.value : 1;
 
-  if (worldmodel === null || worldmodel.entities === null) {
+  if (
+    worldmodel === null || worldmodel.entities === null ||
+    worldmodel.entities === undefined
+  ) {
     return;
   }
 
-  let data = COM_Parse(worldmodel.entities);
-  if (data === null || parse_state.com_token !== "{") {
+  const parser = new ComParser(worldmodel.entities);
+  if (parser.next() === false) {
+    return; // error
+  }
+  const openBrace = parser.token;
+  if (openBrace !== "{") {
     return; // error
   }
 
   while (true) {
-    data = COM_Parse(data);
-    if (data === null) {
+    if (parser.next() === false) {
       return; // error
     }
-    // COM_Parse rewrote com_token: drop the "{" narrowing from above
-    if ((parse_state.com_token as string) === "}") {
+    const keyToken = parser.token;
+    if (keyToken === "}") {
       break; // end of worldspawn
     }
-    const key = (parse_state.com_token.charAt(0) === "_" ?
-      parse_state.com_token.substring(1) :
-      parse_state.com_token)
+    const key = (keyToken.charAt(0) === "_" ? keyToken.substring(1) : keyToken)
       .replace(/ +$/, "");
-    data = COM_Parse(data);
-    if (data === null) {
+    if (parser.next() === false) {
       return; // error
     }
-    let value = parseFloat(parse_state.com_token);
+    let value = parseFloat(parser.token);
     if (Number.isNaN(value)) {
       value = 0; // atof
     }
@@ -645,7 +647,7 @@ export function R_UpdateBrushLiquids(e: RenderEntity): void {
 
     // a drawn surface has a texture (Mod_LoadTexinfo)
     const material = _getBrushWaterMaterial(
-      R_TextureAnimationFrame(surfaces[0].texinfo!.texture!),
+      R_TextureAnimationFrame(surfaces[0].texinfo!.texture!, e.frame),
       lmNum,
       e.alpha === ENTALPHA_DEFAULT ?
         GL_WaterAlphaForSurface(surfaces[0]) :

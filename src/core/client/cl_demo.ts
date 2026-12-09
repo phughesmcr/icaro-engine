@@ -3,25 +3,25 @@
 // demo recording and playback
 
 import { MAX_MSGLEN } from "../engine_defs.ts";
+import { Con_Printf, MSG_WriteByte, SZ_Clear } from "../common/common.ts";
+import { COM_DefaultExtension } from "../common/path.ts";
 import {
-  COM_DefaultExtension,
-  Con_Printf,
-  LittleLong,
-  MSG_WriteByte,
-  SZ_Clear,
-} from "../common.ts";
-import { Cmd_Argc, Cmd_Argv, Cmd_ExecuteString, src_command } from "../cmd.ts";
+  Cmd_Argc,
+  Cmd_Argv,
+  Cmd_ExecuteString,
+  src_command,
+} from "../console/cmd.ts";
 import { svc_disconnect, svc_nop } from "../protocol_defs.ts";
 import { VectorCopy } from "../mathlib.ts";
 import { ca_connected, ca_disconnected, cl, cls, SIGNONS } from "./client.ts";
 import { Host_Error } from "../host.ts";
 import { NET_GetMessage } from "../net/net_main.ts";
-import { COM_EnsureFile, COM_FindFile } from "../pak.ts";
+import { COM_EnsureFile, COM_FindFile } from "../pak/pak.ts";
 import { UD_KeepDemo } from "../../platform/userdata_port.ts";
 import { host_timing } from "../host_state.ts";
 import { cl_state } from "./cl_state.ts";
-import { cmd_state } from "../cmd_state.ts";
-import { msg_state } from "../msg_state.ts";
+import { cmd_state } from "../console/cmd_state.ts";
+import { msg_state } from "../common/msg_state.ts";
 
 // DEMO CODE
 //
@@ -37,7 +37,7 @@ let demo_holding = false;
 let demo_holdid = 0; // bumped when playback starts or stops, so a late fetch can tell
 
 /** Called when a demo file runs out, or the user starts a game */
-export function CL_StopPlayback() {
+export function CL_StopPlayback(): void {
   demo_holding = false;
   demo_holdid++;
 
@@ -48,7 +48,7 @@ export function CL_StopPlayback() {
   cls.demoplayback = false;
   if (cls.demopaused === true) {
     cls.demopaused = false;
-    cl.paused = false;
+    cl.paused = 0;
   }
 
   cls.demofile = null;
@@ -112,7 +112,7 @@ function DemoBuffer_WriteString(str: string): void {
 const _demoWriteView = new DataView(new ArrayBuffer(16));
 const _demoWriteBytes = new Uint8Array(_demoWriteView.buffer);
 
-export function CL_WriteDemoMessage() {
+export function CL_WriteDemoMessage(): void {
   if (demo_buffer == null) {
     return;
   }
@@ -136,7 +136,7 @@ export function CL_WriteDemoMessage() {
 }
 
 /** Handles recording and playback of demos, on top of NET_ code */
-export function CL_GetMessage() {
+export function CL_GetMessage(): number {
   if (cls.demoplayback) {
     // Web-only: waiting for CL_DemoFetchFile
     if (demo_holding === true) {
@@ -171,7 +171,7 @@ export function CL_GetMessage() {
 
     // get the next message from demo data
     demo_msgstart = cls.demopos;
-    if (!cls.demodata || cls.demopos >= cls.demodata.length) {
+    if (cls.demodata === null || cls.demopos >= cls.demodata.length) {
       CL_StopPlayback();
       return 0;
     }
@@ -187,7 +187,7 @@ export function CL_GetMessage() {
       cls.demodata.byteOffset + cls.demopos,
       4,
     );
-    const msgsize = LittleLong(view.getInt32(0, true)); // little-endian
+    const msgsize = view.getInt32(0, true); // little-endian
     cls.demopos += 4;
 
     // read view angles (3 floats = 12 bytes)
@@ -295,7 +295,7 @@ export function CL_DemoFetchFile(filename: string): void {
 }
 
 /** stop recording a demo */
-export function CL_Stop_f() {
+export function CL_Stop_f(): void {
   if (cmd_state.cmd_source !== src_command) {
     return;
   }
@@ -337,7 +337,7 @@ export function CL_Stop_f() {
 }
 
 /** record <demoname> <map> [cd track] */
-export function CL_Record_f() {
+export function CL_Record_f(): void {
   if (cmd_state.cmd_source !== src_command) {
     return;
   }
@@ -391,7 +391,7 @@ export function CL_Record_f() {
 }
 
 /** play [demoname] */
-export function CL_PlayDemo_f() {
+export function CL_PlayDemo_f(): void {
   if (cmd_state.cmd_source !== src_command) {
     return;
   }
@@ -411,7 +411,7 @@ export function CL_PlayDemo_f() {
   Con_Printf("Playing demo from %s.\n", name);
 
   const result = COM_FindFile(name);
-  if (!result) {
+  if (result === null) {
     Con_Printf("ERROR: couldn't open %s.\n", name);
     cls.demonum = -1;
     return;
@@ -474,7 +474,7 @@ function CL_FinishTimeDemo() {
 }
 
 /** timedemo [demoname] */
-export function CL_TimeDemo_f() {
+export function CL_TimeDemo_f(): void {
   if (cmd_state.cmd_source !== src_command) {
     return;
   }

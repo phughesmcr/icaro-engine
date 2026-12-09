@@ -3,14 +3,14 @@
 import { assertEqual, assertThrows } from "./support/assert.js";
 import { TD_MountBase } from "./support/test_data.js";
 import { gl_texfilter } from "../src/core/gl_texfilter_state.ts";
-import { com_args_state } from "../src/core/com_args_state.ts";
+import { com_args_state } from "../src/core/common/com_args_state.ts";
 
 // Bootstrap the renderer's circular module graph in its safe order.
 await import("../src/render/gl_rsurf.ts");
 
 const gl_draw = await import("../src/core/client/gl_draw.ts");
 const glquake = await import("../src/render/glquake.ts");
-const cmd = await import("../src/core/cmd.ts");
+const cmd = await import("../src/core/console/cmd.ts");
 const THREE = await import("three");
 const { TR_BindClient } = await import("./support/render_bind.js");
 TR_BindClient();
@@ -152,8 +152,8 @@ Deno.test("gl_texturemode ignores a bad filter name and the old 0/1 values", () 
 // gl_draw.c Draw_TextureMode_f walks every mipmapped texture, alias skins
 // included (Mod_LoadAllSkins uploads them with mipmap true).
 Deno.test("gl_texturemode re-filters a loaded alias model skin", async () => {
-  await import("../src/core/pak.ts");
-  await import("../src/core/common.ts");
+  await import("../src/core/pak/pak.ts");
+  await import("../src/core/common/common.ts");
   const model_mod = await import("../src/core/model/model.ts");
   const oldRegistry = glquake._allGameTextures.slice();
   const oldMin = gl_texfilter.gl_filter_min;

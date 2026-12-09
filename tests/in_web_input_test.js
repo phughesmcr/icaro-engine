@@ -6,14 +6,23 @@ import {
   makeInputDom,
   withInputDom,
 } from "./support/fake_input_dom.js";
-import { key_state } from "../src/core/key_state.ts";
-import { input_port, INPUT_RegisterPort } from "../src/platform/input_port.ts";
+import { key_state } from "../src/core/keys/key_state.ts";
+import {
+  input_port,
+  INPUT_RegisterPort,
+  K_ABUTTON,
+  K_INS,
+  K_LTHUMB,
+  K_PAUSE,
+  K_SPACE,
+} from "../src/platform/input_port.ts";
+import { key_lines } from "../src/core/keys/key_tables.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../src/render/gl_rsurf.ts");
 
-const cmd = await import("../src/core/cmd.ts");
-const keys = await import("../src/core/keys.ts");
+const cmd = await import("../src/core/console/cmd.ts");
+const keys = await import("../src/core/keys/keys.ts");
 const cl_input = await import("../src/core/client/cl_input.ts");
 const input = await import("../src/platform/browser/in_web.ts");
 const touch = await import("../src/platform/browser/touch.ts");
@@ -106,7 +115,7 @@ Deno.test("numpad and non-ASCII keys map without aliasing special keys", () => {
   withFakeDom((dom) => {
     unbindAll();
     bind(keys.K_UPARROW, "+ta");
-    bind(keys.K_PAUSE, "+tb");
+    bind(K_PAUSE, "+tb");
     bind(";", "+tc");
 
     // Numpad 8 is the up arrow (vid_win.c scantokey)
@@ -1140,7 +1149,7 @@ Deno.test("touch: on-screen keyboard input is forwarded as Quake keys", () => {
     key_state.key_dest = keys.key_console;
     const line = () =>
       String.fromCharCode(
-        ...keys.key_lines[key_state.edit_line].slice(1, key_state.key_linepos),
+        ...key_lines[key_state.edit_line].slice(1, key_state.key_linepos),
       );
     const before = line();
 
@@ -1214,7 +1223,7 @@ Deno.test("Touch_Enable holds the wake lock and Touch_Disable releases it", asyn
 Deno.test("XR buttons sharing a Quake key keep it held until all are released", () => {
   withFakeDom(() => {
     unbindAll();
-    bind(keys.K_SPACE, "+ta");
+    bind(K_SPACE, "+ta");
     bind(keys.K_MOUSE1, "+tb");
     key_state.key_dest = keys.key_game;
     const xr = webxr.xrInput;
@@ -1451,7 +1460,7 @@ Deno.test("every numpad code maps as WinQuake scantokey does", () => {
       Numpad1: keys.K_END,
       Numpad2: keys.K_DOWNARROW,
       Numpad3: keys.K_PGDN,
-      Numpad0: keys.K_INS,
+      Numpad0: K_INS,
       NumpadDecimal: keys.K_DEL,
       NumpadEnter: keys.K_ENTER,
       Numpad5: 53,
@@ -2294,7 +2303,11 @@ Deno.test("audio is unlocked when a finger lifts, which browsers count as a gest
     // earlier tests can leave sound blocked, which skips the callback
     while (sound_state.snd_blocked > 0) sound.S_UnblockSound();
     let unlocks = 0;
-    sound.S_SetCallbacks({ onUnlockAudio: () => unlocks++ });
+    sound.S_SetCallbacks({
+      onUnlockAudio: () => unlocks++,
+      onBlockSound: () => {},
+      onUnblockSound: () => {},
+    });
     try {
       dom.document.fire("touchend", makeEvent({}));
       assertEqual(unlocks, 1, "touchend");
@@ -2303,7 +2316,7 @@ Deno.test("audio is unlocked when a finger lifts, which browsers count as a gest
       dom.document.fire("touchend", makeEvent({}));
       assertEqual(unlocks, 1, "listener removed");
     } finally {
-      sound.S_SetCallbacks({ onUnlockAudio: () => {} });
+      sound.S_SetCallbacks(null);
     }
   });
 });
@@ -2336,7 +2349,7 @@ Deno.test("QuakeSpasm: the mouse back and forward buttons are MOUSE4 and MOUSE5"
 
 Deno.test("QuakeSpasm: in game, pad buttons send the controller keys while they are bound", async () => {
   const { cls, ca_connected } = await import("../src/core/client/client.ts");
-  const { Cvar_Set } = await import("../src/core/cvar.ts");
+  const { Cvar_Set } = await import("../src/core/console/cvar.ts");
   const oldDest = key_state.key_dest;
   const oldState = cls.state;
   const savedNav = Object.getOwnPropertyDescriptor(globalThis, "navigator");
@@ -2362,9 +2375,9 @@ Deno.test("QuakeSpasm: in game, pad buttons send the controller keys while they 
       cls.state = ca_connected;
 
       // Bound: A sends ABUTTON, a stick click LTHUMB
-      bind(keys.K_ABUTTON, "+ta");
-      bind(keys.K_SPACE, "+tb");
-      bind(keys.K_LTHUMB, "+tc");
+      bind(K_ABUTTON, "+ta");
+      bind(K_SPACE, "+tb");
+      bind(K_LTHUMB, "+tc");
       press(0, true);
       press(0, false);
       press(10, true);
@@ -2372,13 +2385,13 @@ Deno.test("QuakeSpasm: in game, pad buttons send the controller keys while they 
       assertEqual(run().join(","), "+ta,-ta,+tc,-tc", "controller keys");
 
       // Unbound: A falls back to Space
-      keys.Key_SetBinding(keys.K_ABUTTON, "");
+      keys.Key_SetBinding(K_ABUTTON, "");
       press(0, true);
       press(0, false);
       assertEqual(run().join(","), "+tb,-tb", "keyboard fallback");
 
       // The key released is the one pressed, even if key_dest changes
-      bind(keys.K_ABUTTON, "+ta");
+      bind(K_ABUTTON, "+ta");
       press(0, true);
       key_state.key_dest = keys.key_console;
       press(0, false);
@@ -2409,7 +2422,7 @@ Deno.test("pad buttons send keys from IN_Commands before signing on, and once wi
   const { cls, cl, ca_connected } = await import(
     "../src/core/client/client.ts"
   );
-  const { Cvar_Set } = await import("../src/core/cvar.ts");
+  const { Cvar_Set } = await import("../src/core/console/cvar.ts");
   const oldDest = key_state.key_dest;
   const oldState = cls.state;
   const oldSignon = cls.signon;
@@ -2436,7 +2449,7 @@ Deno.test("pad buttons send keys from IN_Commands before signing on, and once wi
       cls.state = 0;
       cls.signon = 0;
       bind(keys.K_UPARROW, "+tb");
-      bind(keys.K_ABUTTON, "+tc");
+      bind(K_ABUTTON, "+tc");
       run();
 
       // Start sends Escape, which leaves message mode

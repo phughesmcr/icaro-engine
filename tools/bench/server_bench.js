@@ -12,8 +12,8 @@
 // Not part of the engine or the test suite. Prints median milliseconds per
 // stage so changes can be compared before and after on the same machine.
 
-import { COM_EnsureFile } from "../../src/core/pak.ts";
-import { Cmd_Init } from "../../src/core/cmd.ts";
+import { COM_EnsureFile } from "../../src/core/pak/pak.ts";
+import { Cmd_Init } from "../../src/core/console/cmd.ts";
 import { Host_InitCommands } from "../../src/core/host_cmd.ts";
 import { quakeGame } from "../../src/games/quake/game.ts";
 import { server_context } from "../../src/core/server_context.ts";
@@ -25,7 +25,7 @@ import {
   skill,
   sv_cheats,
 } from "../../src/core/host.ts";
-import { Cvar_RegisterVariable } from "../../src/core/cvar.ts";
+import { Cvar_RegisterVariable } from "../../src/core/console/cvar.ts";
 import { PR_Init } from "../../src/core/progs/pr_edict.ts";
 import {
   SV_ClearDatagram,

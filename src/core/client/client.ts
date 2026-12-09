@@ -15,7 +15,7 @@ import {
 } from "../engine_defs.ts";
 import { INPUT_RegisterPort } from "../../platform/input_port.ts";
 import { packet_entities_t } from "../protocol_defs.ts";
-import { sizebuf_t } from "../common.ts";
+import { sizebuf_t } from "../common/common.ts";
 import type { model_t } from "../model/mod_types.ts";
 import type { qsocket_t } from "../net/net.ts";
 import type { sfx_t } from "./sound.ts";
@@ -234,7 +234,7 @@ export class client_state_t {
   declare viewheight: number;
   declare crouch: number;
   /** C qboolean: CL_Clear sets false, svc_setpause stores the byte read */
-  declare paused: boolean | number;
+  declare paused: number; // C qboolean: svc_setpause's byte, or 1 for a paused demo
   declare onground: boolean;
   declare inwater: boolean;
   /** 0, or 1 intermission, 2 finale, 3 cutscene */
@@ -268,7 +268,7 @@ export class client_state_t {
   declare cdtrack: number;
   declare looptrack: number;
   /** [cl.maxclients], allocated by CL_ParseServerInfo */
-  declare scores: scoreboard_t[] | null;
+  declare scores: scoreboard_t[];
 
   constructor() {
     this.movemessages = 0; // since connecting to this server
@@ -316,7 +316,7 @@ export class client_state_t {
     this.viewheight = 0;
     this.crouch = 0; // local amount for smoothing stepups
 
-    this.paused = false; // send over by server
+    this.paused = 0; // send over by server
     this.onground = false;
     this.inwater = false;
 
@@ -356,7 +356,7 @@ export class client_state_t {
     this.looptrack = 0; // cd audio
 
     // frag scoreboard
-    this.scores = null; // [cl.maxclients]
+    this.scores = []; // [cl.maxclients] once svc_serverinfo allocates it
   }
 }
 

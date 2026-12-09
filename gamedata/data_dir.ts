@@ -15,7 +15,7 @@
 //
 // The browser's URLs are unchanged (/static/<game>/...). The Vite dev and
 // preview servers answer them from this folder (data_files.ts), so
-// src/core/pak.ts, sw.js and the Cloudflare Workers don't know it exists.
+// src/core/pak/pak.ts, sw.js and the Cloudflare Workers don't know it exists.
 //
 // This file runs under Deno (servers, tools, tests) and Node (vite.config.ts,
 // tools/browser/), imports nothing of the engine and no three.

@@ -13,8 +13,8 @@
  * server, that is most moves). Loopback has no sequences and isn't counted.
  */
 
-import { Con_Printf } from "../common.ts";
-import { cvar_t } from "../cvar.ts";
+import { Con_Printf } from "../common/common.ts";
+import { cvar_t } from "../console/cvar.ts";
 import type { qsocket_t } from "./net.ts";
 
 export const showpackets = new cvar_t("showpackets", "0");
@@ -34,8 +34,6 @@ export const NET_COLUMN_CHOKED = 4;
 
 /** A socket's counters, indexed by sequence & (NET_TIMINGS - 1) */
 export class net_diag_t {
-  /** the socket's connecttime: sockets are pooled and reused */
-  connecttime = 0;
   /** newest incoming sequence; meaningless while filled is 0 */
   highest = 0;
   /** columns in use, up to NET_TIMINGS */
@@ -74,21 +72,11 @@ export class net_diag_t {
 
 const net_diags = new WeakMap<qsocket_t, net_diag_t>();
 
-/** The socket's counters, started afresh for a new connection */
 function NET_DiagFor(sock: qsocket_t): net_diag_t {
   let diag = net_diags.get(sock);
   if (diag === undefined) {
     diag = new net_diag_t();
-    diag.connecttime = sock.connecttime;
     net_diags.set(sock, diag);
-  } else if (diag.connecttime !== sock.connecttime) {
-    diag.connecttime = sock.connecttime;
-    diag.clearWindow();
-    diag.dropped = 0;
-    diag.choked = 0;
-    diag.outOfOrder = 0;
-    diag.sent = -1;
-    diag.latency = 0;
   }
   return diag;
 }
@@ -97,8 +85,7 @@ function NET_DiagFor(sock: qsocket_t): net_diag_t {
 export function NET_DiagGet(sock: qsocket_t | null): net_diag_t | null {
   if (sock === null || sock.driver === 0) return null;
   const diag = net_diags.get(sock);
-  if (diag === undefined || diag.connecttime !== sock.connecttime) return null;
-  return diag.filled === 0 ? null : diag;
+  return diag === undefined || diag.filled === 0 ? null : diag;
 }
 
 function NET_DiagColumn(diag: net_diag_t, sequence: number, state: number) {

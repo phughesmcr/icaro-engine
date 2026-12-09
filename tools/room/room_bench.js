@@ -62,22 +62,15 @@ globalThis.WebSocket = class extends NativeWebSocket {
   }
 };
 
-// Client-side socket pool and net_message, as tests/net_websocket_test.js sets them
-let free = null;
-for (let i = 0; i < opts.bots + 2; i++) {
-  const s = new net.qsocket_t();
-  s.next = free;
-  s.disconnected = true;
-  free = s;
-}
-net_state.net_freeSockets = free;
+// Client-side sockets and net_message, as tests/net_websocket_test.js sets them
+net_state.net_numsockets = opts.bots + 2;
 net_state.net_activeconnections = 0;
 svs.maxclients = opts.bots + 2;
 net.net_message.data = new Uint8Array(net.NET_MAXMESSAGE);
 net.net_message.maxsize = net.NET_MAXMESSAGE;
 const quietLog = console.log;
 console.log = () => {}; // the client driver's Con_Printf
-if (client.WS_Init() !== 0) throw new Error("WS_Init failed");
+if (client.WS_Init(1) === false) throw new Error("WS_Init failed");
 
 // Start the room
 const preload = new URL("../netplay/room_preload.ts", import.meta.url).pathname;

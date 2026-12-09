@@ -1088,10 +1088,8 @@ What changed from the first sketch:
 
 - **`ProgsProfile` has four members and no type parameters.** The QuakeC field
   layout (`entvars_t`, `globalvars_t`) is the engine's ABI, which every Quake
-  mod shares, so it isn't the game's: `src/core/server/progdefs.js` fills
-  `pr_profile.createEntvars` and `createGlobalvars` when it loads. `format5_1f`,
-  `ss_active` and the `qex*Light` flags are engine defaults in `pr_profile`
-  (`progs.js`), and `unlinkEdict` and `reserveSignonSpace` became the
+  mod shares, so it isn't the game's: the VM builds them itself, from
+  `src/core/server/progdefs.ts`. `unlinkEdict` and `reserveSignonSpace` became the
   `SV_UnlinkEdict` and `SV_ReserveSignonSpace` members of `server_context.ts`.
 - **`GameConstants` is gone.** The stats layout (`MAX_CL_STATS`, `STAT_*`) is
   core protocol (`engine_defs.ts`). The item bits stay in the game, behind

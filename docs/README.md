@@ -13,6 +13,13 @@ with them weren't rechecked, except where a doc says so.
   (`platform/`, `core/`, `render/`, `games/`, `app/`), what is left of
   Phases 2 to 8, how steps are run, Phase 9 (multiplayer, done) and Phase 10
   (Icaro apart from Quake, done).
+- `engine-map.md`: where the Quake subsystems live under `src/`, and the
+  December 2026 census of WinQuake, GLQuake, QuakeWorld, the software
+  renderer, Ironwail, QuakeSpasm, QuakeSpasm-Spiked and FTEQW.
+- `engine-by-area.md`: that same map grouped by engine area (console, client,
+  server, QuakeC, net, renderer, sound, platform, model).
+- `ts-refactor-plan.md`: idiomatic TypeScript conventions, compiler settings,
+  area-by-area refactor roadmap and per-area verification gates for `src/`.
 - `changes/`: change notes, one per PR branch, waiting to be folded into the
   status sections; its README says what counts as one.
 - `audit/`: the November 2026 audit against `vision.md` (runtime and standard

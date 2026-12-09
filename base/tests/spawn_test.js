@@ -12,8 +12,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { headless_init, headless_map } from "../../src/app/headless_host.ts";
 import { contentGame } from "../../src/app/client_games.ts";
-import { Cvar_SetValue } from "../../src/core/cvar.ts";
-import { Con_SetAgentHook } from "../../src/core/console.ts";
+import { Cvar_SetValue } from "../../src/core/console/cvar.ts";
+import { Con_SetAgentHook } from "../../src/core/console/console.ts";
 import { host_state } from "../../src/core/host_state.ts";
 import { EDICT_TO_PROG, PR_GetString } from "../../src/core/progs/progs.ts";
 import { ED_NewString } from "../../src/core/progs/pr_edict.ts";
@@ -105,7 +105,6 @@ function frames(n, walking = [], yaw = 180) {
     for (let i = 0; i < svs.maxclients; i++) {
       const client = svs.clients[i];
       if (client.active === false) continue;
-      host_state.host_client = client;
       host_state.sv_player = client.edict;
       // the host frame that sends the spawn angles would clear fixangle
       client.edict.v.fixangle = 0;
@@ -113,7 +112,7 @@ function frames(n, walking = [], yaw = 180) {
       client.cmd.forwardmove = walking.includes(i) ? 200 : 0;
       client.cmd.sidemove = 0;
       client.cmd.upmove = 0;
-      SV_ClientThink();
+      SV_ClientThink(client);
     }
     SV_Physics();
     discard_messages();

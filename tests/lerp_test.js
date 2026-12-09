@@ -625,8 +625,8 @@ async function lerpFinishRoundTrip(
     "../src/core/client/cl_parse.ts"
   );
   const { cl_state } = await import("../src/core/client/cl_state.ts");
-  const common = await import("../src/core/common.ts");
-  const { msg_state } = await import("../src/core/msg_state.ts");
+  const common = await import("../src/core/common/common.ts");
+  const { msg_state } = await import("../src/core/common/msg_state.ts");
   const net = await import("../src/core/net/net.ts");
   const protocol = await import("../src/games/shared/protocol.ts");
   const { packet_entities_t } = await import(
@@ -636,7 +636,6 @@ async function lerpFinishRoundTrip(
   const G_THINK = 30; // global holding the think builtin's function number
   const count = Math.max(...Object.keys(plans).map(Number)) + 1;
   const saved = {
-    progs: qcvm.progs,
     builtins: qcvm.pr_builtins,
     numbuiltins: qcvm.pr_numbuiltins,
     functions: qcvm.pr_functions,
@@ -723,7 +722,6 @@ async function lerpFinishRoundTrip(
       { op: OP_CALL0, a: G_THINK, b: 0, c: 0 },
       { op: OP_DONE, a: OFS_RETURN, b: 0, c: 0 },
     ]);
-    qcvm.progs = { numfunctions: 4 };
     qcvm.pr_strings_data = new Uint8Array([0, 97, 0]); // v.model = 1: "a"
     qcvm.pr_strings_size = 3;
     server_context.sv = sv;
@@ -810,7 +808,6 @@ async function lerpFinishRoundTrip(
       check(bytes, optional, protocol);
     }
   } finally {
-    qcvm.progs = saved.progs;
     qcvm.pr_builtins = saved.builtins;
     qcvm.pr_numbuiltins = saved.numbuiltins;
     qcvm.pr_functions = saved.functions;

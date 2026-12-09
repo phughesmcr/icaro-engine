@@ -1,15 +1,34 @@
 // Console input, scrolling and the console scale.
 import { assertEqual } from "./support/assert.js";
-import { key_state } from "../src/core/key_state.ts";
-import { con_state } from "../src/core/con_state.ts";
+import { key_state } from "../src/core/keys/key_state.ts";
+import { con_state } from "../src/core/console/con_state.ts";
+import { game_client_state } from "../src/core/game_client.ts";
+import { defaultViewportHeightCss } from "../src/core/console/con_draw.ts";
+import { ConsoleSystem } from "../src/core/console/console_system.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
-const cmd = await import("../src/core/cmd.ts");
-const cvar = await import("../src/core/cvar.ts");
-const keys = await import("../src/core/keys.ts");
-const con = await import("../src/core/console.ts");
-const { COM_AddPack } = await import("../src/core/pak.ts");
+const cmd = await import("../src/core/console/cmd.ts");
+const cvar = await import("../src/core/console/cvar.ts");
+const keys = await import("../src/core/keys/keys.ts");
+const { K_CTRL, K_INS, K_SHIFT, K_SPACE } = await import(
+  "../src/platform/input_port.ts"
+);
+const {
+  CMDLINES,
+  Key_KeynumToString,
+  key_lines,
+  Key_LineString,
+  Key_StringToKeynum,
+  keybindings,
+  MAXCMDLINE,
+} = await import("../src/core/keys/key_tables.ts");
+const { KeyBindings } = await import("../src/core/keys/key_bindings.ts");
+const { KeySystem } = await import("../src/core/keys/key_system.ts");
+const con = await import("../src/core/console/console.ts");
+const { ConsoleBuffer } = await import("../src/core/console/con_buffer.ts");
+const { TabCompleter } = await import("../src/core/console/con_tab.ts");
+const { COM_AddPack, COM_ListFiles } = await import("../src/core/pak/pak.ts");
 globalThis.window = { devicePixelRatio: 1 };
 const scr = await import("../src/core/client/gl_screen.ts");
 const draw = await import("../src/core/client/gl_draw.ts");
@@ -19,7 +38,6 @@ keys.Key_Init();
 con.Con_Init();
 keys.Key_SetExternals({
   scr_conscale: scr.scr_conscale,
-  Draw_GetVirtualWidth: draw.Draw_GetVirtualWidth,
   Draw_GetVirtualHeight: draw.Draw_GetVirtualHeight,
   Draw_SetCanvasScale: draw.Draw_SetCanvasScale,
 });
@@ -33,15 +51,12 @@ const {
   K_TAB,
   K_BACKSPACE,
   K_DEL,
-  K_INS,
   K_HOME,
   K_END,
   K_LEFTARROW,
   K_RIGHTARROW,
   K_UPARROW,
   K_DOWNARROW,
-  K_CTRL,
-  K_SHIFT,
 } = keys;
 
 cmd.Cbuf_Init();
@@ -100,7 +115,7 @@ function type(text) {
 
 // the edit line without the prompt
 function line() {
-  return keys.Key_LineString(keys.key_lines[key_state.edit_line], 1);
+  return Key_LineString(key_lines[key_state.edit_line], 1);
 }
 
 // the edit line with '|' at the cursor
@@ -375,9 +390,9 @@ Deno.test("console: pasted text goes in at the cursor, up to the first line brea
   // cut to the line length
   reset();
   keys.PasteToConsole("x".repeat(400));
-  assertEqual(line().length, keys.MAXCMDLINE - 2, "filled to the limit");
+  assertEqual(line().length, MAXCMDLINE - 2, "filled to the limit");
   keys.PasteToConsole("y");
-  assertEqual(line().length, keys.MAXCMDLINE - 2, "full line takes no more");
+  assertEqual(line().length, MAXCMDLINE - 2, "full line takes no more");
 
   reset();
   type("ab");
@@ -385,7 +400,7 @@ Deno.test("console: pasted text goes in at the cursor, up to the first line brea
   keys.PasteToConsole("z".repeat(300));
   assertEqual(
     line().length,
-    keys.MAXCMDLINE - 2,
+    MAXCMDLINE - 2,
     "mid-line paste cut to the limit",
   );
   assertEqual(line().substring(0, 2), "az", "inserted after the cursor");
@@ -676,13 +691,13 @@ Deno.test("console: drawing the input line leaves the line intact", () => {
   type("abcdef");
   press(K_LEFTARROW);
   press(K_LEFTARROW);
-  const copy = keys.key_lines[key_state.edit_line].slice();
+  const copy = key_lines[key_state.edit_line].slice();
   drawn.clear();
   con.Con_DrawConsole(8 * 10, true);
   const inputRow = drawn.get(8 * 10 - 16);
   assertEqual(String.fromCharCode(...inputRow.slice(0, 7)), "]abcdef", "drawn");
   for (let i = 0; i < copy.length; i++) {
-    if (keys.key_lines[key_state.edit_line][i] !== copy[i]) {
+    if (key_lines[key_state.edit_line][i] !== copy[i]) {
       throw new Error("line changed at " + i);
     }
   }
@@ -703,15 +718,15 @@ function withConsole(conscale, fn) {
     scr.scr_conscale.value = oldScale;
     key_state.key_dest = oldDest;
     con_state.con_backscroll = 0;
-    keys.Key_Event(keys.K_CTRL, false);
+    keys.Key_Event(K_CTRL, false);
   }
 }
 
 function ctrlHome() {
-  keys.Key_Event(keys.K_CTRL, true);
+  keys.Key_Event(K_CTRL, true);
   keys.Key_Event(keys.K_HOME, true);
   keys.Key_Event(keys.K_HOME, false);
-  keys.Key_Event(keys.K_CTRL, false);
+  keys.Key_Event(K_CTRL, false);
 }
 
 Deno.test("Ctrl+Home stops at the top on the automatic scale", () => {
@@ -742,4 +757,810 @@ Deno.test("Ctrl+Home and PgUp stop at the top on the console canvas", () => {
       "PgUp clamps to the same top",
     );
   });
+});
+
+Deno.test("Con_CheckResize preserves lines across width shrinks and grows", () => {
+  let virtualWidth = 320; // (320 >> 3) - 2 = 38 cols
+  con.Con_SetExternals({ Draw_GetVirtualWidth: () => virtualWidth });
+  try {
+    con.Con_CheckResize();
+    assertEqual(con_state.con_linewidth, 38, "initial width");
+    con.Con_Clear_f();
+    con.Con_Printf("alpha 0123456789abcdefghij\n");
+    con.Con_Printf("beta line\n");
+
+    // Shrink to 18 columns: (160 >> 3) - 2 = 18
+    virtualWidth = 160;
+    con.Con_CheckResize();
+    assertEqual(con_state.con_linewidth, 18, "shrunk width");
+    const shrunk = consoleText();
+    assertEqual(
+      shrunk.includes("alpha 0123456789ab"),
+      true,
+      "prefix preserved on shrink: " + shrunk,
+    );
+    assertEqual(
+      shrunk.includes("beta line"),
+      true,
+      "second line preserved on shrink",
+    );
+
+    // Grow to 78 columns: (640 >> 3) - 2 = 78
+    virtualWidth = 640;
+    con.Con_CheckResize();
+    assertEqual(con_state.con_linewidth, 78, "grown width");
+    const grown = consoleText();
+    assertEqual(
+      grown.includes("alpha 0123456789ab"),
+      true,
+      "line preserved on grow",
+    );
+    assertEqual(
+      grown.includes("beta line"),
+      true,
+      "second line preserved on grow",
+    );
+  } finally {
+    con.Con_SetExternals({ Draw_GetVirtualWidth: draw.Draw_GetVirtualWidth });
+    con.Con_CheckResize();
+  }
+});
+
+Deno.test("Con_Clear_f resets the buffer to spaces", () => {
+  con.Con_Printf("marker before clear\n");
+  assertEqual(
+    consoleText().includes("marker before clear"),
+    true,
+    "printed before clear",
+  );
+  con.Con_Clear_f();
+  assertEqual(
+    consoleText().trim(),
+    "",
+    "buffer cleared to spaces",
+  );
+});
+
+Deno.test("Con_SafePrintf suppresses updateScreen and restores its guard on throw", () => {
+  const prevClient = game_client_state.client;
+  let updates = 0;
+  game_client_state.client = {
+    updateScreen: () => updates++,
+    menuMain: () => {},
+    endLoadingPlaque: () => {},
+  };
+  con.Con_SetExternals({ cls: { state: 2, signon: 0 } });
+  try {
+    con.Con_Printf("normal print\n");
+    assertEqual(updates, 1, "Con_Printf triggers updateScreen before signon");
+
+    con.Con_SafePrintf("safe print\n");
+    assertEqual(updates, 1, "Con_SafePrintf suppresses updateScreen");
+
+    con.Con_SetAgentHook(() => {
+      throw new Error("boom");
+    });
+    let threw = false;
+    try {
+      con.Con_SafePrintf("throwing safe print\n");
+    } catch {
+      threw = true;
+    } finally {
+      con.Con_SetAgentHook(null);
+    }
+    assertEqual(threw, true, "hook error propagated");
+
+    con.Con_Printf("after throw\n");
+    assertEqual(
+      updates,
+      2,
+      "guard restored after throw so Con_Printf updates again",
+    );
+  } finally {
+    game_client_state.client = prevClient;
+    con.Con_SetExternals({ cls: { state: 0, signon: 0 } });
+  }
+});
+
+Deno.test("ConsoleBuffer works as an isolated instance without touching con_state", () => {
+  const buf = new ConsoleBuffer();
+  const state = {
+    con_linewidth: -1,
+    con_forcedup: false,
+    con_totallines: 0,
+    con_backscroll: 5,
+    con_vislines: 0,
+    con_initialized: true,
+    con_notifylines: 0,
+  };
+  let now = 1.5;
+  const sounds = [];
+
+  buf.resize(state, 320); // 38 cols
+  assertEqual(state.con_linewidth, 38, "width");
+  assertEqual(state.con_backscroll, 0, "resize resets backscroll");
+
+  buf.print(state, "\x01hi\n", () => now, (s) => sounds.push(s));
+  assertEqual(sounds.length, 1, "talk sound played");
+  assertEqual(sounds[0], "misc/talk.wav", "talk wav");
+
+  now = 2.5;
+  buf.print(state, "first\rover\n", () => now, null);
+  assertEqual(
+    buf.dumpText(state),
+    "hi\nover\n",
+    "dumpText strips color mask and CR replaces the line",
+  );
+
+  buf.clear();
+  assertEqual(buf.dumpText(state), "", "clear resets buffer");
+});
+
+Deno.test("TabCompleter works as an isolated instance for sorting, dedupe and bash prefix", () => {
+  const completer = new TabCompleter();
+  completer.add("map_zeta", "map", "command");
+  completer.add("map_alpha", "MAP", "command");
+  completer.add("map_alpha", "map", "command"); // duplicate ignored
+  completer.add("other", "map", "command"); // non-match ignored
+
+  assertEqual(completer.tablist.length, 2, "two unique matches");
+  assertEqual(completer.tablist[0].name, "map_alpha", "sorted first");
+  assertEqual(completer.tablist[1].name, "map_zeta", "sorted second");
+  assertEqual(completer.bash_singlematch, false, "multiple matches");
+  assertEqual(completer.bash_partial, "map_", "longest common prefix");
+
+  completer.clearList();
+  assertEqual(completer.tablist.length, 0, "cleared");
+  assertEqual(completer.bash_singlematch, true, "singlematch reset");
+});
+
+Deno.test("ConsoleBuffer.print matches WinQuake character-by-character word-wrap across edge cases", () => {
+  // Reference WinQuake O(N*W) character-by-character print algorithm
+  function refPrint(state, buf, txt) {
+    state.con_backscroll = 0;
+    const lw = state.con_linewidth;
+    const total = state.con_totallines;
+    let pos = 0;
+    let mask = 0;
+    if (txt.charCodeAt(0) === 1 || txt.charCodeAt(0) === 2) {
+      mask = 128;
+      pos++;
+    }
+    while (pos < txt.length) {
+      const c = txt.charCodeAt(pos);
+      let l = 0;
+      for (; l < lw; l++) {
+        if (pos + l >= txt.length || txt.charCodeAt(pos + l) <= 32) break;
+      }
+      if (l !== lw && buf.x + l > lw) buf.x = 0;
+      pos++;
+      if (buf.cr) {
+        buf.current--;
+        buf.cr = false;
+      }
+      if (buf.x === 0) {
+        buf.x = 0;
+        buf.current++;
+        const start = (buf.current % total) * lw;
+        buf.text.fill(32, start, start + lw);
+      }
+      if (c === 10) {
+        buf.x = 0;
+      } else if (c === 13) {
+        buf.x = 0;
+        buf.cr = true;
+      } else {
+        buf.text[(buf.current % total) * lw + buf.x] = c | mask;
+        buf.x++;
+        if (buf.x >= lw) buf.x = 0;
+      }
+    }
+  }
+
+  const samples = [
+    "",
+    "hello world\n",
+    "123456 abcdefghijkl done\n", // word > linewidth starting at x > 0
+    "abcdefghij\n", // word === linewidth
+    "abcdefghijklmno\n", // word > linewidth at x === 0
+    "   leading   spaces   wrap   here   end\n",
+    "\x01chat message with a superlongwordthatwraps!\n",
+    "\x02colored\roverwritten\n",
+    "no trailing newline",
+    " continued on same line then superlongword123456\n",
+  ];
+
+  for (const vidWidth of [96, 160, 320]) { // linewidths: 10, 18, 38
+    const actualBuf = new ConsoleBuffer();
+    const actualState = {
+      con_linewidth: -1,
+      con_forcedup: false,
+      con_totallines: 0,
+      con_backscroll: 0,
+      con_vislines: 0,
+      con_initialized: true,
+      con_notifylines: 0,
+    };
+    actualBuf.resize(actualState, vidWidth);
+
+    const refBuf = new ConsoleBuffer();
+    const refState = {
+      con_linewidth: -1,
+      con_forcedup: false,
+      con_totallines: 0,
+      con_backscroll: 0,
+      con_vislines: 0,
+      con_initialized: true,
+      con_notifylines: 0,
+    };
+    refBuf.resize(refState, vidWidth);
+
+    for (const s of samples) {
+      actualBuf.print(actualState, s, () => 1, null);
+      refPrint(refState, refBuf, s);
+      assertEqual(actualBuf.current, refBuf.current, `current w=${vidWidth}`);
+      assertEqual(actualBuf.x, refBuf.x, `x w=${vidWidth}`);
+      assertEqual(actualBuf.cr, refBuf.cr, `cr w=${vidWidth}`);
+      assertEqual(
+        actualBuf.dumpText(actualState),
+        refBuf.dumpText(refState),
+        `dumpText w=${vidWidth} after ${JSON.stringify(s)}`,
+      );
+      for (let i = 0; i < actualBuf.text.length; i++) {
+        if (actualBuf.text[i] !== refBuf.text[i]) {
+          throw new Error(
+            `byte mismatch at ${i} for w=${vidWidth}: ${
+              actualBuf.text[i]
+            } !== ${refBuf.text[i]}`,
+          );
+        }
+      }
+    }
+  }
+});
+
+Deno.test("ConsoleBuffer.resize preserves wrapped ring-buffer rows on shrink and grow", () => {
+  const buf = new ConsoleBuffer();
+  const state = {
+    con_linewidth: -1,
+    con_forcedup: false,
+    con_totallines: 0,
+    con_backscroll: 3,
+    con_vislines: 0,
+    con_initialized: true,
+    con_notifylines: 0,
+  };
+
+  // Uninitialized width (< 1 col) defaults to 38 cols
+  buf.resize(state, 0);
+  assertEqual(state.con_linewidth, 38, "default width 38");
+
+  // Wrap around the ring buffer past con_totallines
+  for (let i = 0; i < state.con_totallines + 5; i++) {
+    buf.print(
+      state,
+      `line_${String(i).padStart(4, "0")}_tail\n`,
+      () => 1,
+      null,
+    );
+  }
+  const lastIdx = state.con_totallines + 4;
+  const lastMarker = `line_${String(lastIdx).padStart(4, "0")}`;
+
+  // Shrink to 12 cols: (112 >> 3) - 2 = 12
+  buf.resize(state, 112);
+  assertEqual(state.con_linewidth, 12, "shrunk to 12 cols");
+  assertEqual(state.con_backscroll, 0, "backscroll reset");
+  assertEqual(
+    buf.dumpText(state).includes(lastMarker),
+    true,
+    "wrapped ring row kept on shrink",
+  );
+
+  // Grow to 60 cols: (496 >> 3) - 2 = 60
+  buf.resize(state, 496);
+  assertEqual(state.con_linewidth, 60, "grown to 60 cols");
+  assertEqual(
+    buf.dumpText(state).includes(lastMarker),
+    true,
+    "row kept on grow",
+  );
+});
+
+Deno.test("TabCompleter binary-search maintains sorted unique matches and supports custom sources", () => {
+  const printed = [];
+  const completer = new TabCompleter({
+    findVar: () => null,
+    cvars: () => [{ name: "sv_gravity" }, { name: "sv_aim" }],
+    commands: () => [{ name: "sv_cmd" }, { name: "sv_aim" }], // duplicate name
+    aliases: () => [{ name: "sv_beta" }, { name: "sv_alpha" }],
+    listFiles: () => [],
+    safePrintf: (fmt) => printed.push(fmt),
+  });
+
+  // Direct add ordering, dedupe, and case-insensitive prefix
+  for (const name of ["m_d", "m_a", "m_c", "m_b", "m_a", "other"]) {
+    completer.add(name, "M_", "command");
+  }
+  assertEqual(
+    completer.tablist.map((t) => t.name).join(","),
+    "m_a,m_b,m_c,m_d",
+    "sorted and deduped",
+  );
+  assertEqual(completer.bash_partial, "m_", "common prefix");
+
+  // Injected sources via buildList
+  reset();
+  type("sv_");
+  completer.buildList("SV_");
+  assertEqual(
+    completer.tablist.map((t) => `${t.name}:${t.type}`).join(","),
+    "sv_aim:cvar,sv_alpha:alias,sv_beta:alias,sv_cmd:command,sv_gravity:cvar",
+    "custom sources sorted and first-wins deduped",
+  );
+  assertEqual(completer.bash_partial, "sv_", "custom common prefix");
+});
+
+Deno.test("TabCompleter does not clobber global Cmd_Argc, Cmd_Argv, or Cmd_Args", () => {
+  setupCompletion();
+  cmd.Cmd_TokenizeString("outer_cmd first_arg second_arg");
+  assertEqual(cmd.Cmd_Argc(), 3, "initial argc");
+  assertEqual(cmd.Cmd_Argv(0), "outer_cmd", "initial argv(0)");
+  assertEqual(cmd.Cmd_Argv(1), "first_arg", "initial argv(1)");
+  assertEqual(cmd.Cmd_Args(), "first_arg second_arg", "initial args");
+
+  reset();
+  type("map zze");
+  const completer = new TabCompleter({
+    keyState: key_state,
+    keyLines: key_lines,
+    keyBindings: keybindings,
+    listFiles: COM_ListFiles,
+  });
+  completer.buildList("zze");
+  assertEqual(completer.tablist.length, 2, "buildList found maps");
+  assertEqual(cmd.Cmd_Argc(), 3, "argc preserved after buildList");
+  assertEqual(
+    cmd.Cmd_Argv(0),
+    "outer_cmd",
+    "argv(0) preserved after buildList",
+  );
+  assertEqual(
+    cmd.Cmd_Argv(2),
+    "second_arg",
+    "argv(2) preserved after buildList",
+  );
+  assertEqual(
+    cmd.Cmd_Args(),
+    "first_arg second_arg",
+    "args preserved after buildList",
+  );
+
+  press(K_TAB);
+  assertEqual(lineWithCursor(), "map zze1m|", "complete ran");
+  assertEqual(cmd.Cmd_Argc(), 3, "argc preserved after complete");
+  assertEqual(cmd.Cmd_Argv(0), "outer_cmd", "argv(0) preserved after complete");
+  assertEqual(
+    cmd.Cmd_Args(),
+    "first_arg second_arg",
+    "args preserved after complete",
+  );
+});
+
+Deno.test("Con_SetNotifyTop uses injected getViewportHeightCss without touching window", () => {
+  let top = -1;
+  con.Con_SetExternals({
+    Draw_Character: (_x, y) => {
+      if (top < 0 || y < top) top = y;
+    },
+    Draw_GetVirtualHeight: () => 240,
+    getViewportHeightCss: () => 600,
+    getRealtime: () => 1,
+  });
+  try {
+    con.Con_ClearNotify();
+    con.Con_Printf("pickup shells\n");
+    con.Con_SetNotifyTop(50);
+    con.Con_DrawNotify();
+    assertEqual(top, Math.ceil(50 * 240 / 600), "custom viewport height");
+  } finally {
+    con.Con_SetNotifyTop(0);
+    con.Con_SetExternals({
+      Draw_Character: (x, y, c) => {
+        const row = drawn.get(y) ?? [];
+        row[(x >> 3) - 1] = c;
+        drawn.set(y, row);
+      },
+      Draw_GetVirtualHeight: draw.Draw_GetVirtualHeight,
+      getRealtime: () => 0,
+    });
+  }
+});
+
+Deno.test("Con_Init accepts optional externals", () => {
+  try {
+    con.Con_Init({ Draw_GetVirtualWidth: () => 480 });
+    assertEqual(con_state.con_linewidth, (480 >> 3) - 2, "width from Con_Init");
+  } finally {
+    con.Con_SetExternals({ Draw_GetVirtualWidth: draw.Draw_GetVirtualWidth });
+    con.Con_CheckResize();
+  }
+});
+
+Deno.test("KeySystem: two isolated instances operate with zero cross-talk with defaultKeySystem", () => {
+  const globalDest = key_state.key_dest;
+  const globalEditLine = key_state.edit_line;
+  const globalLineBefore = Key_LineString(
+    key_lines[key_state.edit_line],
+    1,
+  );
+  const globalBindingBefore = keybindings[119]; // 'w'
+
+  const cbufA = [];
+  const cbufB = [];
+  const printedA = [];
+  const menuKeysA = [];
+  let menuTogglesB = 0;
+
+  const sysA = new KeySystem({
+    cbufAddText: (t) => cbufA.push(t),
+    printf: (fmt) => printedA.push(fmt),
+    menuHooks: {
+      keydown: (k) => menuKeysA.push(k),
+      keyRepeats: () => false,
+      toggleMenu: () => {},
+      updateScreen: () => {},
+    },
+  });
+  const sysB = new KeySystem({
+    cbufAddText: (t) => cbufB.push(t),
+    menuHooks: {
+      keydown: () => {},
+      keyRepeats: () => false,
+      toggleMenu: () => menuTogglesB++,
+      updateScreen: () => {},
+    },
+  });
+
+  sysA.init();
+  sysB.init();
+
+  sysA.state.key_dest = keys.key_console;
+  sysB.state.key_dest = keys.key_game;
+
+  // Bind 'w' differently in A vs B
+  sysA.bindings.setBinding(119, "+forward");
+  sysB.bindings.setBinding(119, "+back");
+
+  // Type into A's console
+  for (const ch of "echo A") {
+    sysA.keyEvent(ch.charCodeAt(0), true);
+    sysA.keyEvent(ch.charCodeAt(0), false);
+  }
+  sysA.keyEvent(K_ENTER, true);
+  sysA.keyEvent(K_ENTER, false);
+
+  // Press 'w' in B's game mode and Escape to toggle B's menu
+  sysB.keyEvent(119, true);
+  sysB.keyEvent(119, false);
+  sysB.keyEvent(keys.K_ESCAPE, true);
+  sysB.keyEvent(keys.K_ESCAPE, false);
+
+  assertEqual(cbufA.join(""), "echo A\n", "sysA submitted console command");
+  assertEqual(printedA.join(""), "]echo A\n", "sysA printed echoed line");
+  assertEqual(
+    cbufB.join(""),
+    "+back 119\n-back 119\n",
+    "sysB ran its own +back binding",
+  );
+  assertEqual(menuTogglesB, 1, "sysB toggled its own menu");
+  assertEqual(menuKeysA.length, 0, "sysA menu hooks unaffected by sysB");
+
+  // Verify global state and defaultKeySystem remain untouched
+  assertEqual(key_state.key_dest, globalDest, "global key_dest untouched");
+  assertEqual(
+    key_state.edit_line,
+    globalEditLine,
+    "global edit_line untouched",
+  );
+  assertEqual(
+    Key_LineString(key_lines[key_state.edit_line], 1),
+    globalLineBefore,
+    "global key_lines untouched",
+  );
+  assertEqual(
+    keybindings[119],
+    globalBindingBefore,
+    "global keybindings untouched",
+  );
+});
+
+Deno.test("KeySystem: line editing, cursor movement, history wraparound, and chat prompt (K_BACKSPACE=127)", () => {
+  const cbuf = [];
+  const sys = new KeySystem({
+    cbufAddText: (t) => cbuf.push(t),
+  });
+  sys.init();
+  sys.state.key_dest = keys.key_console;
+
+  const pressKey = (k) => {
+    sys.keyEvent(k, true);
+    sys.keyEvent(k, false);
+  };
+  const typeText = (s) => {
+    for (let i = 0; i < s.length; i++) pressKey(s.charCodeAt(i));
+  };
+  const currentLine = () =>
+    Key_LineString(sys.tables.key_lines[sys.state.edit_line], 1);
+
+  // Edit line and cursor movement on Uint8Array key_lines
+  assertEqual(
+    sys.tables.key_lines[0] instanceof Uint8Array,
+    true,
+    "key_lines rows are Uint8Array",
+  );
+  typeText("helo");
+  pressKey(K_LEFTARROW);
+  typeText("l");
+  assertEqual(currentLine(), "hello", "mid-line insert");
+  pressKey(K_HOME);
+  pressKey(K_DEL);
+  assertEqual(currentLine(), "ello", "home + del");
+  pressKey(K_END);
+  pressKey(K_BACKSPACE);
+  assertEqual(currentLine(), "ell", "end + backspace");
+  pressKey(K_ENTER);
+
+  // Wrap past CMDLINES (32) history slots
+  for (let i = 0; i < CMDLINES + 5; i++) {
+    typeText(`cmd_${i}`);
+    pressKey(K_ENTER);
+  }
+  pressKey(K_UPARROW);
+  assertEqual(
+    currentLine(),
+    `cmd_${CMDLINES + 4}`,
+    "newest command recalled after ring wraparound",
+  );
+  // Walk all the way back to oldest surviving slot (CMDLINES - 1 entries kept)
+  for (let i = 0; i < CMDLINES; i++) {
+    pressKey(K_UPARROW);
+  }
+  assertEqual(
+    currentLine(),
+    "cmd_6",
+    "oldest surviving command matches 31-entry ring capacity",
+  );
+
+  // Chat message prompt: printable ASCII, K_BACKSPACE (127), 31-char cap, Enter & Escape
+  cbuf.length = 0;
+  sys.state.key_dest = keys.key_message;
+  sys.state.team_message = true;
+  typeText("hi!");
+  pressKey(K_BACKSPACE); // 127 must pass the <= 127 check
+  assertEqual(
+    sys.state.chat_buffer,
+    "hi",
+    "K_BACKSPACE (127) edits chat_buffer",
+  );
+  pressKey(K_ENTER);
+  assertEqual(cbuf.join(""), 'say_team "hi"\n', "team chat submitted");
+  assertEqual(
+    sys.state.key_dest,
+    keys.key_game,
+    "key_dest returned to key_game",
+  );
+  assertEqual(sys.state.chat_buffer, "", "chat_buffer cleared after Enter");
+
+  sys.state.key_dest = keys.key_message;
+  sys.state.team_message = false;
+  typeText("a".repeat(40));
+  assertEqual(
+    sys.state.chat_buffer.length,
+    31,
+    "chat_buffer capped at 31 chars",
+  );
+  pressKey(keys.K_ESCAPE);
+  assertEqual(sys.state.key_dest, keys.key_game, "Escape exits chat mode");
+  assertEqual(sys.state.chat_buffer, "", "Escape clears chat_buffer");
+});
+
+Deno.test("KeyBindings: setBinding, unbind, unbindAll, writeBindings, and findKeysForCommand", () => {
+  const printed = [];
+  const bindings = new KeyBindings({
+    printf: (fmt, ...args) => printed.push({ fmt, args }),
+  });
+
+  bindings.setBinding(-1, "ignored");
+  bindings.setBinding(119, "+forward");
+  bindings.setBinding(keys.K_UPARROW, "+forward");
+  bindings.setBinding(59, "toggleconsole");
+
+  assertEqual(
+    bindings.findKeysForCommand("+forward").join(","),
+    `119,${keys.K_UPARROW}`,
+    "findKeysForCommand finds all bound keys in order",
+  );
+  assertEqual(
+    bindings.writeBindings(),
+    'bind ";" "toggleconsole"\nbind "w" "+forward"\nbind "UPARROW" "+forward"\n',
+    "writeBindings formats printable ASCII (including ';') and K_* names",
+  );
+
+  assertEqual(bindings.unbind("NOT_A_KEY"), false, "unknown key rejected");
+  assertEqual(bindings.unbind("semicolon"), true, "SEMICOLON unbound by name");
+  assertEqual(bindings.getBinding(59), "", "key 59 cleared to empty string");
+
+  bindings.unbindAll();
+  assertEqual(bindings.writeBindings(), "", "unbindAll clears active bindings");
+  assertEqual(bindings.getBinding(65), null, "never-bound slot stays null");
+});
+
+Deno.test("Key_StringToKeynum and Key_KeynumToString preserve printable ASCII precedence and SEMICOLON", () => {
+  assertEqual(Key_StringToKeynum("SEMICOLON"), 59, "SEMICOLON -> 59");
+  assertEqual(
+    Key_StringToKeynum("semicolon"),
+    59,
+    "case-insensitive lookup",
+  );
+  assertEqual(Key_StringToKeynum(";"), 59, "single ';' -> 59");
+  assertEqual(
+    Key_KeynumToString(59),
+    ";",
+    "59 formats as ';' before SEMICOLON map entry",
+  );
+  assertEqual(Key_StringToKeynum("SPACE"), K_SPACE, "SPACE -> 32");
+  assertEqual(Key_KeynumToString(K_SPACE), "SPACE", "32 -> SPACE");
+  assertEqual(Key_StringToKeynum("a"), 97, "single char 'a'");
+  assertEqual(Key_KeynumToString(97), "a", "97 -> 'a'");
+  assertEqual(Key_KeynumToString(126), "~", "126 -> '~'");
+  assertEqual(
+    Key_KeynumToString(keys.K_BACKSPACE),
+    "BACKSPACE",
+    "127 -> BACKSPACE",
+  );
+  assertEqual(Key_KeynumToString(-1), "<KEY NOT FOUND>", "-1 sentinel");
+  assertEqual(
+    Key_KeynumToString(999),
+    "<UNKNOWN KEYNUM>",
+    "unknown keynum sentinel",
+  );
+  assertEqual(Key_StringToKeynum(""), -1, "empty string -> -1");
+  assertEqual(Key_StringToKeynum("NOPE"), -1, "unknown name -> -1");
+});
+
+Deno.test("KeySystem: paste sanitization and structural KeyClipboardHost", async () => {
+  let pasteListener = null;
+  const fallbackQueue = [];
+  let clipboardReads = 0;
+
+  const fakeDoc = {
+    addEventListener(type, listener) {
+      if (type === "paste") pasteListener = listener;
+    },
+  };
+  const fakeClipboard = {
+    readText() {
+      clipboardReads++;
+      return Promise.resolve("map\te1m1é\nquit");
+    },
+  };
+
+  const sys = new KeySystem({
+    clipboardHost: {
+      getDocument: () => fakeDoc,
+      getClipboard: () => fakeClipboard,
+      scheduleFallback: (fn) => fallbackQueue.push(fn),
+    },
+  });
+  sys.init();
+  sys.state.key_dest = keys.key_console;
+
+  const lineText = () =>
+    Key_LineString(sys.tables.key_lines[sys.state.edit_line], 1);
+
+  assertEqual(typeof pasteListener, "function", "paste listener registered");
+
+  // Ctrl+V without paste event triggers fallback clipboard read
+  sys.keyEvent(K_CTRL, true);
+  sys.keyEvent(118, true);
+  sys.keyEvent(118, false);
+  sys.keyEvent(K_CTRL, false);
+
+  assertEqual(fallbackQueue.length, 1, "fallback scheduled");
+  fallbackQueue.shift()();
+  await Promise.resolve();
+  await Promise.resolve();
+  assertEqual(clipboardReads, 1, "clipboard readText invoked");
+  assertEqual(
+    lineText(),
+    "map e1m1",
+    "tab -> space, non-ASCII dropped, truncated at newline",
+  );
+
+  // Paste event suppresses fallback readText
+  sys.keyEvent(K_CTRL, true);
+  sys.keyEvent(118, true);
+  sys.keyEvent(118, false);
+  sys.keyEvent(K_CTRL, false);
+
+  let prevented = false;
+  pasteListener({
+    target: { tagName: "CANVAS" },
+    clipboardData: { getData: () => " +mlook\r\nignored" },
+    preventDefault: () => {
+      prevented = true;
+    },
+  });
+  assertEqual(prevented, true, "paste event prevented default");
+  fallbackQueue.shift()();
+  await Promise.resolve();
+  assertEqual(clipboardReads, 1, "fallback skipped after paste event");
+  assertEqual(lineText(), "map e1m1 +mlook", "pasted from event");
+
+  // Editable input target is ignored
+  let inputPrevented = false;
+  pasteListener({
+    target: { tagName: "INPUT" },
+    clipboardData: { getData: () => "NOPE" },
+    preventDefault: () => {
+      inputPrevented = true;
+    },
+  });
+  assertEqual(inputPrevented, false, "INPUT target left alone");
+  assertEqual(lineText(), "map e1m1 +mlook", "line unchanged for INPUT paste");
+});
+
+Deno.test("console DOM fallbacks handle null globalThis.window and globalThis.document", () => {
+  const savedWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+  const savedDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
+  try {
+    Object.defineProperty(globalThis, "window", {
+      configurable: true,
+      writable: true,
+      value: null,
+    });
+    assertEqual(
+      defaultViewportHeightCss(),
+      0,
+      "window=null returns 0 without throwing",
+    );
+
+    Object.defineProperty(globalThis, "window", {
+      configurable: true,
+      writable: true,
+      value: { innerHeight: 720 },
+    });
+    assertEqual(
+      defaultViewportHeightCss(),
+      720,
+      "numeric window.innerHeight returned",
+    );
+
+    Object.defineProperty(globalThis, "document", {
+      configurable: true,
+      writable: true,
+      value: null,
+    });
+    const sys = new ConsoleSystem();
+    sys.con.ext.downloadTextFile("condump.txt", "hello");
+
+    Object.defineProperty(globalThis, "document", {
+      configurable: true,
+      writable: true,
+      value: {},
+    });
+    sys.con.ext.downloadTextFile("condump.txt", "hello");
+  } finally {
+    if (savedWindow !== undefined) {
+      Object.defineProperty(globalThis, "window", savedWindow);
+    } else {
+      delete globalThis.window;
+    }
+    if (savedDocument !== undefined) {
+      Object.defineProperty(globalThis, "document", savedDocument);
+    } else {
+      delete globalThis.document;
+    }
+  }
 });

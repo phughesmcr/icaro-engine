@@ -14,7 +14,7 @@ import {
   headless_init,
   headless_map,
 } from "../src/app/headless_host.ts";
-import { Cmd_AddCommand, Cmd_Exists } from "../src/core/cmd.ts";
+import { Cmd_AddCommand, Cmd_Exists } from "../src/core/console/cmd.ts";
 import { cl, cls } from "../src/core/client/client.ts";
 import { ca_connected, SIGNONS } from "../src/core/client_host.ts";
 import {
@@ -28,8 +28,13 @@ import {
   NO_AGENT_GAME,
   NO_CLIENT_ASSETS,
 } from "../src/core/game_client.ts";
-import { K_ESCAPE, Key_Event, key_game, key_menu } from "../src/core/keys.ts";
-import { key_state } from "../src/core/key_state.ts";
+import {
+  K_ESCAPE,
+  Key_Event,
+  key_game,
+  key_menu,
+} from "../src/core/keys/keys.ts";
+import { key_state } from "../src/core/keys/key_state.ts";
 import { pr_checkextension } from "../src/core/progs/pr_builtins.ts";
 import {
   PR_InitBuiltins,

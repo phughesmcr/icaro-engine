@@ -1,5 +1,5 @@
 import { assert, assertEqual } from "./support/assert.js";
-import { key_state } from "../src/core/key_state.ts"; // Lobby signaller tests (src/platform/browser/net_rtclobby.ts): this tab hosts a room and joins
+import { key_state } from "../src/core/keys/key_state.ts"; // Lobby signaller tests (src/platform/browser/net_rtclobby.ts): this tab hosts a room and joins
 // it, through the real lobby (lobby/lobby_rtc.ts) behind in-memory
 // WebSockets (tests/support/fake_websocket.js) and the WebRTC driver over in-memory
 // peer connections (tests/support/fake_webrtc.js).
@@ -17,7 +17,7 @@ const net = await import("../src/core/net/net.ts");
 const { net_state } = await import("../src/core/net/net_state.ts");
 const { sv, svs } = await import("../src/core/server/server.ts");
 const { cvar_t, Cvar_FindVar, Cvar_RegisterVariable, Cvar_Set } = await import(
-  "../src/core/cvar.ts"
+  "../src/core/console/cvar.ts"
 );
 const {
   RTCLobby_Init,
@@ -34,7 +34,7 @@ const { Lobby_DecodeFrame, Lobby_EncodeFrame } = await import(
   "../lobby/lobby_protocol.ts"
 );
 const clr = await import("../src/core/client/cl_reconnect.ts");
-const keys = await import("../src/core/keys.ts");
+const keys = await import("../src/core/keys/keys.ts");
 const { FakeRTCPeerConnection } = await import("./support/fake_webrtc.js");
 const { createFakeWebSocketPair, OPEN } = await import(
   "./support/fake_websocket.js"
@@ -49,7 +49,7 @@ const {
 } = await import("./support/net_driver.js");
 
 globalThis.RTCPeerConnection = FakeRTCPeerConnection;
-assertEqual(rtc.RTC_Init(), 0, "RTC_Init");
+assertEqual(rtc.RTC_Init(1), true, "RTC_Init");
 rtc.RTC_SetTimeouts({
   connectMs: 1500,
   handshakeMs: 300,
@@ -129,7 +129,6 @@ function setup({ maxclients = 2, turnstile = null, iceServers = null } = {}) {
     maxclients,
   });
   sv.active = false;
-  rtc.RTC_SetDriverLevel(1);
   rtc.RTC_Listen(true);
   FakeRTCPeerConnection.instances.length = 0;
 
@@ -140,7 +139,7 @@ function setup({ maxclients = 2, turnstile = null, iceServers = null } = {}) {
 
   const teardown = async function () {
     rtc.RTC_Shutdown();
-    assertEqual(rtc.RTC_Init(), 0, "RTC_Init again");
+    assertEqual(rtc.RTC_Init(1), true, "RTC_Init again");
     rtc.RTC_SetSignaller(null);
     // Let the fakes' delivery and close timers run out
     await delay(30);
@@ -148,7 +147,6 @@ function setup({ maxclients = 2, turnstile = null, iceServers = null } = {}) {
     Cvar_Set("noexit", "0");
     Cvar_Set("samelevel", "0");
 
-    net_state.net_driverlevel = 0;
     svs.spawncount = saved.spawncount;
     sv.active = saved.active;
     sv.name = saved.name;

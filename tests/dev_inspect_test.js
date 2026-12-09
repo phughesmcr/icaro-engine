@@ -17,15 +17,15 @@ import {
   Cmd_ExecuteString,
   Cmd_Init,
   src_command,
-} from "../src/core/cmd.ts";
+} from "../src/core/console/cmd.ts";
 import {
   Cvar_Create,
   Cvar_RegisterVariable,
   Cvar_RestoreServerChanges,
   Cvar_Set,
   Cvar_SetTransient,
-  Cvar_StorageKey,
-} from "../src/core/cvar.ts";
+} from "../src/core/console/cvar.ts";
+import { Cvar_StorageKey } from "../src/core/console/cvar_registry.ts";
 import {
   COM_AddPack,
   COM_AddVirtualFile,
@@ -35,8 +35,8 @@ import {
   COM_LoadPackFile,
   COM_Mounts,
   COM_SetLooseFileBasePaths,
-} from "../src/core/pak.ts";
-import { com_args_state } from "../src/core/com_args_state.ts";
+} from "../src/core/pak/pak.ts";
+import { com_args_state } from "../src/core/common/com_args_state.ts";
 import { CLIENT_OK, SERVER_OK, URL_SAFE } from "../src/platform/trust.ts";
 
 /** A dev result must reach a session unchanged (it crosses as JSON) */

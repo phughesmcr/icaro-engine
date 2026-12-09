@@ -14,10 +14,11 @@ import {
   K_RIGHTARROW,
   K_TAB,
   K_UPARROW,
-} from "../keys.ts";
+} from "../keys/keys.ts";
 import { type edict_t, PR_GetString } from "../progs/progs.ts";
 import { qcvm } from "../progs/progs_state.ts";
 import type { model_t } from "../model/mod_types.ts";
+import type { NavGraph } from "./nav.ts";
 
 // TYPES
 
@@ -220,10 +221,37 @@ export interface AgentRLResult {
 // Event log: a ring of short text lines with sequence numbers
 export const EVENT_MAX = 256;
 export const agent_events: string[] = new Array(EVENT_MAX).fill("");
-export let event_seq = 0; // number of events ever pushed
+
+/**
+ * The agent's own state across calls: its clock, event log and walk graph.
+ * (The game's state that Agent_State reports is AgentState.)
+ */
+export interface agent_state_t {
+  /** set by Agent_Attach and Agent_Detach */
+  mode: AgentMode;
+  /** tics stepped in lockstep since the first attach (map loads included) */
+  tics: number;
+  /** number of events ever pushed */
+  event_seq: number;
+  /** first event not yet returned by Agent_Observe */
+  event_read: number;
+  /** nav.ts walk graph of the current level, or null */
+  nav_graph: NavGraph | null;
+  /** nav_graph.link_cost as built */
+  goto_base_cost: Float32Array | null;
+}
+
+export const agent_state: agent_state_t = {
+  mode: "off",
+  tics: 0,
+  event_seq: 0,
+  event_read: 0,
+  nav_graph: null,
+  goto_base_cost: null,
+};
 let con_partial = ""; // console text since the last newline
 
-export function set_con_partial(value: string) {
+export function set_con_partial(value: string): void {
   con_partial = value;
 }
 
@@ -269,7 +297,7 @@ export function Agent_BrushKind(ed: edict_t): string | undefined {
   const name = PR_GetString(ed.v.classname);
   // A renamed secret door keeps its use function (doors.qc)
   if (name === "door" && ed.v.use !== 0) {
-    const use = qcvm.pr_functions![ed.v.use]; // loaded with the server
+    const use = qcvm.pr_functions[ed.v.use]; // loaded with the server
     if (PR_GetString(use.s_name) === "fd_secret_use") return "secret_door";
   }
   return BRUSH_KINDS[name];
@@ -296,9 +324,9 @@ export const AGENT_KEYS: Record<string, number> = {
 
 // EVENTS
 
-export function Agent_PushEvent(text: string) {
-  agent_events[event_seq % EVENT_MAX] = text;
-  event_seq++;
+export function Agent_PushEvent(text: string): void {
+  agent_events[agent_state.event_seq % EVENT_MAX] = text;
+  agent_state.event_seq++;
 }
 
 // Quake text: bit 7 picks the gold font, 1 and 2 lead colored lines, 10 is
@@ -327,7 +355,7 @@ const AGENT_NOISE =
 
 // Exported for tools/dev/headless_child.ts, which takes the console's one hook
 // to keep a log and passes each line on
-export function Agent_ConsoleHook(txt: string) {
+export function Agent_ConsoleHook(txt: string): void {
   con_partial += Agent_CleanText(txt);
   let nl;
   while ((nl = con_partial.indexOf("\n")) >= 0) {
@@ -343,7 +371,7 @@ export function Agent_ConsoleHook(txt: string) {
     }
   }
 }
-export function Agent_CenterHook(str: string) {
+export function Agent_CenterHook(str: string): void {
   const text = Agent_CleanText(str).split("\n").map((s) => s.trim()).filter((
     s,
   ) => s.length > 0).join(" / ");
@@ -353,7 +381,7 @@ export function Agent_CenterHook(str: string) {
 }
 let mapname_model: model_t | null = null;
 let mapname = "";
-export function Agent_MapName() {
+export function Agent_MapName(): string {
   if (cl.worldmodel === null || cls.state !== ca_connected) {
     return "";
   }

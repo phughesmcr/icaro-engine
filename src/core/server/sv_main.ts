@@ -2,6 +2,7 @@
 // server main program
 
 import { Sys_Error, Sys_Printf } from "../../platform/sys.ts";
+import type { SizeBufLike } from "../../platform/net_framing.ts";
 import { EF_MUZZLEFLASH } from "../model/mod_types.ts";
 import {
   Con_DPrintf,
@@ -18,14 +19,14 @@ import {
   sizebuf_t,
   SZ_Clear,
   SZ_Write,
-} from "../common.ts";
-import { Cmd_ExecuteString, src_command } from "../cmd.ts";
+} from "../common/common.ts";
+import { Cmd_ExecuteString, src_command } from "../console/cmd.ts";
 import {
   Cvar_RegisterVariable,
   Cvar_Set,
   Cvar_SetValue,
   cvar_t,
-} from "../cvar.ts";
+} from "../console/cvar.ts";
 import {
   DATAGRAM_MTU,
   ENTALPHA_DEFAULT,
@@ -48,7 +49,13 @@ import {
   STAT_NONCLIENT,
   STAT_PING,
 } from "../engine_defs.ts";
-import { ev_entity, ev_float, ev_string, ev_vector } from "../progs/pr_comp.ts";
+import {
+  ev_entity,
+  ev_ext_integer,
+  ev_float,
+  ev_string,
+  ev_vector,
+} from "../progs/pr_comp.ts";
 import { Q_FloatToInt, Q_FormatFloat } from "../progs/pr_sprintf.ts";
 import "./progdefs.ts";
 import {
@@ -185,14 +192,14 @@ import { net_state } from "../net/net_state.ts";
 import { server_context } from "../server_context.ts";
 import { ca_dedicated, client_host_state } from "../client_host.ts";
 import { SV_ClearDatagramMarks, SV_CopyServerDatagram } from "./sv_send.ts";
-import { COM_LoadFile } from "../pak.ts";
+import { COM_LoadFile } from "../pak/pak.ts";
 import { DotProduct, VectorAdd, VectorCopy } from "../mathlib.ts";
-import { Mod_ForName, Mod_LeafPVS } from "../model/model.ts";
+import { Mod_ForName } from "../model/model.ts";
+import { Mod_LeafPVS } from "../model/mod_shared.ts";
 import {
   ED_ClearEdict,
   ED_LoadFromFile,
   ED_NewString,
-  GetEdictFieldValue,
   nomonsters,
   PR_AllocEdicts,
   pr_extfields,
@@ -228,7 +235,7 @@ import { sv_altnoclip, SV_SetIdealPitch } from "./sv_user.ts";
 import { host_state, host_timing } from "../host_state.ts";
 import { Perf_Mark, Perf_Measure } from "../../platform/perf_marks.ts";
 import { PR_GlobalStruct, qcvm } from "../progs/progs_state.ts";
-import { com_args_state } from "../com_args_state.ts";
+import { com_args_state } from "../common/com_args_state.ts";
 import type { edict_t } from "../progs/progs.ts";
 import type { entity_state_t } from "../engine_defs.ts";
 import { R_SetDebugServerHooks } from "../r_bind.ts";
@@ -390,7 +397,7 @@ export function SV_SendServerinfo(client: client_t): void {
 
   // set view
   MSG_WriteByte(client.message, svc_setview);
-  const clientnum = svs.clients!.indexOf(client);
+  const clientnum = svs.clients.indexOf(client);
   MSG_WriteShort(client.message, clientnum + 1);
 
   // send movevars for client-side prediction (matches QW sv_user.c:98-108)
@@ -415,7 +422,7 @@ export function SV_SendServerinfo(client: client_t): void {
  * edgefriction, sv_maxvelocity and sv_altnoclip for pmove.ts's
  * NetQuake-physics mode.
  */
-export function SV_WriteMovevars(msg: sizebuf_t): void {
+export function SV_WriteMovevars(msg: SizeBufLike): void {
   MSG_WriteByte(msg, svc_stufftext);
   MSG_WriteString(
     msg,
@@ -478,7 +485,7 @@ export function SV_CheckMovevars() {
  * once for a player each game, not once for each level change.
  */
 export function SV_ConnectClient(clientnum: number): void {
-  const client = svs.clients![clientnum];
+  const client = svs.clients[clientnum];
 
   Con_DPrintf("Client " + client.netconnection!.address + " connected\n");
 
@@ -534,7 +541,7 @@ export function SV_CheckForNewClients() {
     // init a new client structure
     let i;
     for (i = 0; i < svs.maxclients; i++) {
-      if (!svs.clients![i].active) {
+      if (!svs.clients[i].active) {
         break;
       }
     }
@@ -543,7 +550,7 @@ export function SV_CheckForNewClients() {
       Sys_Error("Host_CheckForNewClients: no free clients");
     }
 
-    svs.clients![i].netconnection = ret;
+    svs.clients[i].netconnection = ret;
     SV_ConnectClient(i);
 
     net_state.net_activeconnections++;
@@ -567,8 +574,7 @@ export function SV_SendClientMessages() {
 
   // build individual updates
   for (let i = 0; i < svs.maxclients; i++) {
-    const client = svs.clients![i];
-    host_state.host_client = client;
+    const client = svs.clients[i];
 
     if (!client.active) {
       continue;
@@ -621,7 +627,7 @@ export function SV_SendClientMessages() {
 
     // check for an overflowed message
     if (client.message.overflowed) {
-      SV_DropClient(true);
+      SV_DropClient(client, true);
       client.message.overflowed = false;
       continue;
     }
@@ -632,14 +638,14 @@ export function SV_SendClientMessages() {
       }
 
       if (client.dropasap) {
-        SV_DropClient(false); // went to another level
+        SV_DropClient(client, false); // went to another level
       } else {
         // Reliable bytes count against the budget but are never held back
         // (QW chokes them with the packet). The signon isn't counted, or a
         // low rate would stall the first snapshots behind it.
         const length = client.message.cursize;
         if (NET_SendMessage(client.netconnection, client.message) === -1) {
-          SV_DropClient(true);
+          SV_DropClient(client, true);
         } else if (client.spawned) {
           SV_RateCharge(client, length);
         }
@@ -657,9 +663,6 @@ export function SV_SendClientMessages() {
   // clear muzzle flashes
   SV_CleanupEnts();
 }
-
-/** Ironwail pr_comp.h etype_t ev_ext_integer */
-const ev_ext_integer = 8;
 
 /**
  * The longest //sts string sent, so its line fits the client's 1023
@@ -786,11 +789,11 @@ export function SV_UpdateToReliableMessages() {
 
   // check for changes to be sent over the reliable streams
   for (let i = 0; i < svs.maxclients; i++) {
-    const hclient = svs.clients![i];
+    const hclient = svs.clients[i];
 
     if (hclient.edict && hclient.old_frags !== hclient.edict.v.frags) {
       for (let j = 0; j < svs.maxclients; j++) {
-        const client = svs.clients![j];
+        const client = svs.clients[j];
         if (!client.active) {
           continue;
         }
@@ -804,7 +807,7 @@ export function SV_UpdateToReliableMessages() {
   }
 
   for (let j = 0; j < svs.maxclients; j++) {
-    const client = svs.clients![j];
+    const client = svs.clients[j];
     if (!client.active) {
       continue;
     }
@@ -885,7 +888,7 @@ export function SV_FatPVS(org: Vec3Read): Uint8Array {
 function SV_WriteDelta(
   from: entity_state_t,
   to: entity_state_t,
-  msg: sizebuf_t,
+  msg: SizeBufLike,
   force: boolean,
 ): void {
   // send an update
@@ -1110,7 +1113,7 @@ const PE_NUM_END = MAX_EDICTS;
 export function SV_EmitPacketEntities(
   client: client_t,
   to: packet_entities_t,
-  msg: sizebuf_t,
+  msg: SizeBufLike,
 ): void {
   let from: packet_entities_t | null;
   let oldmax;
@@ -1255,7 +1258,7 @@ export function SV_EmitPacketEntities(
  */
 function SV_StringIsEmpty(ofs: number): boolean {
   return ofs < 0 || ofs >= qcvm.pr_strings_size ||
-    qcvm.pr_strings_data![ofs] === 0;
+    qcvm.pr_strings_data[ofs] === 0;
 }
 
 // SV_BuildEntityCandidates
@@ -1298,7 +1301,7 @@ export function SV_WriteEntitiesToClient(
   client: client_t,
   clent: edict_t,
   pvs: Uint8Array,
-  msg: sizebuf_t,
+  msg: SizeBufLike,
 ): void {
   // this is the frame we are creating
   const frame = client.frames[client.outgoing_sequence & PE_UPDATE_MASK];
@@ -1434,7 +1437,7 @@ function SV_AddLerpFinish(ent: edict_t, num: number): void {
  * (the client assumes 0.1 s for those); room is kept for an empty
  * svc_packetentities after it.
  */
-function SV_WriteLerpFinish(msg: sizebuf_t): void {
+function SV_WriteLerpFinish(msg: SizeBufLike): void {
   const room = msg.maxsize - msg.cursize - ICARO_EXT_HEADER_BYTES -
     MIN_PACKETENTITIES_BYTES;
   let count = sv_lerp_count;
@@ -1483,7 +1486,7 @@ export function SV_EntScale(ent: edict_t): number {
  * client draws those at the default scale for this frame); room is kept for
  * an empty svc_packetentities after it.
  */
-function SV_WriteEntScale(msg: sizebuf_t): void {
+function SV_WriteEntScale(msg: SizeBufLike): void {
   const room = msg.maxsize - msg.cursize - ICARO_EXT_HEADER_BYTES -
     MIN_PACKETENTITIES_BYTES;
   let count = sv_scale_count;
@@ -1537,7 +1540,7 @@ function SV_UpdateEntAlpha(ent: edict_t): void {
 
 export function SV_WriteClientdataToMessage(
   ent: edict_t,
-  msg: sizebuf_t,
+  msg: SizeBufLike,
 ): void {
   // send a damage message
   if (ent.v.dmg_take || ent.v.dmg_save) {
@@ -1557,7 +1560,8 @@ export function SV_WriteClientdataToMessage(
   }
 
   // send the current viewpos offset from the view entity
-  SV_SetIdealPitch();
+  // C: sv_player, the last client SV_RunClients ran, not ent
+  SV_SetIdealPitch(host_state.sv_player!);
 
   // a fixangle might get lost in a dropped packet. Oh well.
   if (ent.v.fixangle !== 0) {
@@ -1580,10 +1584,9 @@ export function SV_WriteClientdataToMessage(
 
   // stuff the sigil bits into the high bits of items for sbar, or else
   // mix in the optional mission-pack items2 field
-  const items2 = GetEdictFieldValue(ent, "items2");
   let items;
-  if (items2 !== null) {
-    const value = items2.accessor.getFloat(items2.ofs) | 0;
+  if (pr_extfields.items2 >= 0) {
+    const value = ent._fieldAccessor.getFloat(pr_extfields.items2) | 0;
     items = (ent.v.items | 0) | (value << 23);
   } else {
     const serverflags =
@@ -1739,7 +1742,7 @@ type client_lastcmd_t = client_t & {
 
 /** QuakeWorld-style delta compression for usercmd_t */
 function MSG_WriteDeltaUsercmd(
-  buf: sizebuf_t,
+  buf: SizeBufLike,
   from: usercmd_like_t,
   cmd: usercmd_like_t,
 ): void {
@@ -1828,7 +1831,7 @@ export function SV_WritePlayersToClient(
   _client: client_t,
   clent: edict_t,
   pvs: Uint8Array,
-  msg: sizebuf_t,
+  msg: SizeBufLike,
 ): void {
   // Find player model index if not cached
   if (sv_playermodel === 0) {
@@ -1841,7 +1844,7 @@ export function SV_WritePlayersToClient(
   sv_lerp_count = 0; // and the think interval list (SV_WriteLerpFinish)
 
   for (let j = 0; j < svs.maxclients; j++) {
-    const cl = svs.clients![j] as client_lastcmd_t;
+    const cl = svs.clients[j] as client_lastcmd_t;
     if (cl.active === false || cl.spawned === false) {
       continue;
     }
@@ -2219,7 +2222,7 @@ function SV_SendClientDatagram(client: client_t): boolean {
       "SV_SendClientDatagram: NET_SendUnreliableMessage returned -1, dropping client %s\n",
       client.name,
     );
-    SV_DropClient(true);
+    SV_DropClient(client, true);
     return false;
   }
   SV_RateCharge(client, _scdMsg.cursize);
@@ -2238,7 +2241,7 @@ function SV_SendNop(client: client_t): void {
   MSG_WriteChar(_sendNopMsg, svc_nop);
 
   if (NET_SendUnreliableMessage(client.netconnection, _sendNopMsg) === -1) {
-    SV_DropClient(true);
+    SV_DropClient(client, true);
   }
   client.last_message = host_timing.realtime;
 }
@@ -2259,14 +2262,9 @@ function SV_CleanupEnts() {
  * Called when the player is getting totally kicked off the host
  * if (crash = true), don't bother sending signoffs
  */
-export function SV_DropClient(crash: boolean): void {
-  const client = host_state.host_client;
-  if (client == null) {
-    return;
-  }
-
+export function SV_DropClient(client: client_t, crash: boolean): void {
   // Get the client index for notifications
-  const clientnum = svs.clients!.indexOf(client);
+  const clientnum = svs.clients.indexOf(client);
 
   if (!crash) {
     // send any final messages (only if connection didn't crash)
@@ -2309,7 +2307,7 @@ export function SV_DropClient(crash: boolean): void {
 
   // send notification to all clients
   for (let i = 0; i < svs.maxclients; i++) {
-    const other = svs.clients![i];
+    const other = svs.clients[i];
     if (!other.active) {
       continue;
     }
@@ -2375,7 +2373,7 @@ export function SV_SaveSpawnparms() {
   svs.serverflags = PR_GlobalStruct().serverflags;
 
   for (let i = 0; i < svs.maxclients; i++) {
-    const client = svs.clients![i];
+    const client = svs.clients[i];
     if (!client.active) {
       continue;
     }
@@ -2556,7 +2554,7 @@ export function SV_SpawnServer(server: string): void {
   sv.num_edicts = svs.maxclients + 1;
   for (let i = 0; i < svs.maxclients; i++) {
     const ent = EDICT_NUM(i + 1);
-    svs.clients![i].edict = ent;
+    svs.clients[i].edict = ent;
   }
 
   sv.state = ss_loading;
@@ -2674,9 +2672,9 @@ export function SV_SpawnServer(server: string): void {
 
   // send serverinfo to all connected clients
   for (let i = 0; i < svs.maxclients; i++) {
-    host_state.host_client = svs.clients![i];
-    if (host_state.host_client.active) {
-      SV_SendServerinfo(host_state.host_client);
+    const client = svs.clients[i];
+    if (client.active) {
+      SV_SendServerinfo(client);
     }
   }
 

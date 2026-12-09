@@ -22,31 +22,32 @@ import {
   Cmd_Argv,
   Cmd_ExecuteString,
   src_command,
-} from "../src/core/cmd.ts";
+} from "../src/core/console/cmd.ts";
 import {
   MSG_WriteByte,
   MSG_WriteString,
   SZ_Clear,
-} from "../src/core/common.ts";
+} from "../src/core/common/common.ts";
 import { net_message } from "../src/core/net/net.ts";
 import { svc_stufftext } from "../src/games/shared/protocol.ts";
-import { Cvar_FindVar, Cvar_WriteVariables } from "../src/core/cvar.ts";
-import { Con_SetAgentHook } from "../src/core/console.ts";
+import { Cvar_FindVar, Cvar_WriteVariables } from "../src/core/console/cvar.ts";
+import { Con_SetAgentHook } from "../src/core/console/console.ts";
 import { Host_WriteConfiguration } from "../src/core/host.ts";
-import { K_F11, K_F12, keybindings } from "../src/core/keys.ts";
+import { K_F11, K_F12 } from "../src/platform/input_port.ts";
+import { keybindings } from "../src/core/keys/key_tables.ts";
 import { in_attack } from "../src/core/client/cl_input.ts";
 import { Fog_GetState } from "../src/core/client/gl_fog.ts";
 import { sv } from "../src/core/server/server.ts";
 import { GD_BASE_MAPS } from "../gamedata/game_data.ts";
 import { TD_WithBasePak } from "./support/test_data.js";
-import { cmd_state } from "../src/core/cmd_state.ts";
+import { cmd_state } from "../src/core/console/cmd_state.ts";
 
 // Host_Init runs once per process; the tests share this host and run in order
 await TD_WithBasePak((pak) => headless_init(contentGame, { pak }));
 await headless_map(GD_BASE_MAPS.hub);
 
 function aliasExists(name) {
-  for (let a = cmd_state.cmd_alias; a !== null; a = a.next) {
+  for (const a of cmd_state.cmd_alias.values()) {
     if (a.name.toLowerCase() === name) return true;
   }
   return false;

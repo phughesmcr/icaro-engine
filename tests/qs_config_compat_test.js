@@ -1,5 +1,5 @@
 import { assertEqual } from "./support/assert.js";
-import { con_state } from "../src/core/con_state.ts"; // QuakeSpasm-family config compatibility, for configs written for those
+import { con_state } from "../src/core/console/con_state.ts"; // QuakeSpasm-family config compatibility, for configs written for those
 // engines (LibreQuake's default.cfg and default_$generic.cfg): the
 // QuakeSpasm/Ironwail key names, Quakespasm-Spiked's set and seta, and the
 // cvars cl_alwaysrun, scr_conalpha and r_particles.
@@ -9,11 +9,27 @@ await import("../src/render/gl_rsurf.ts");
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the virtual screen from it
 
 const THREE = await import("three");
-const common = await import("../src/core/common.ts");
-const cmd = await import("../src/core/cmd.ts");
-const cvar = await import("../src/core/cvar.ts");
-const consolejs = await import("../src/core/console.ts");
-const keys = await import("../src/core/keys.ts");
+const common = await import("../src/core/common/common.ts");
+const cmd = await import("../src/core/console/cmd.ts");
+const cvar = await import("../src/core/console/cvar.ts");
+const consolejs = await import("../src/core/console/console.ts");
+const keys = await import("../src/core/keys/keys.ts");
+const {
+  K_ABUTTON,
+  K_BBUTTON,
+  K_LSHOULDER,
+  K_LTHUMB,
+  K_LTRIGGER,
+  K_PRINTSCREEN,
+  K_RSHOULDER,
+  K_RTHUMB,
+  K_RTRIGGER,
+  K_XBUTTON,
+  K_YBUTTON,
+} = await import("../src/platform/input_port.ts");
+const { Key_KeynumToString, Key_StringToKeynum, keybindings } = await import(
+  "../src/core/keys/key_tables.ts"
+);
 const cl_input = await import("../src/core/client/cl_input.ts");
 const client = await import("../src/core/client/client.ts");
 const draw = await import("../src/core/client/gl_draw.ts");
@@ -26,7 +42,7 @@ const printed = [];
 common.Con_SetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
-      args.length === 0 ? String(fmt) : consolejs._sprintf(fmt, ...args),
+      args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),
     ),
   () => {},
 );
@@ -45,35 +61,35 @@ function exec(text) {
 const PAD_KEYS = [
   ["MOUSE4", keys.K_MOUSE4, 241],
   ["MOUSE5", keys.K_MOUSE5, 242],
-  ["LTHUMB", keys.K_LTHUMB, 243],
-  ["RTHUMB", keys.K_RTHUMB, 244],
-  ["LSHOULDER", keys.K_LSHOULDER, 245],
-  ["RSHOULDER", keys.K_RSHOULDER, 246],
-  ["ABUTTON", keys.K_ABUTTON, 247],
-  ["BBUTTON", keys.K_BBUTTON, 248],
-  ["XBUTTON", keys.K_XBUTTON, 249],
-  ["YBUTTON", keys.K_YBUTTON, 250],
-  ["LTRIGGER", keys.K_LTRIGGER, 251],
-  ["RTRIGGER", keys.K_RTRIGGER, 252],
-  ["PRINTSCREEN", keys.K_PRINTSCREEN, 173],
+  ["LTHUMB", K_LTHUMB, 243],
+  ["RTHUMB", K_RTHUMB, 244],
+  ["LSHOULDER", K_LSHOULDER, 245],
+  ["RSHOULDER", K_RSHOULDER, 246],
+  ["ABUTTON", K_ABUTTON, 247],
+  ["BBUTTON", K_BBUTTON, 248],
+  ["XBUTTON", K_XBUTTON, 249],
+  ["YBUTTON", K_YBUTTON, 250],
+  ["LTRIGGER", K_LTRIGGER, 251],
+  ["RTRIGGER", K_RTRIGGER, 252],
+  ["PRINTSCREEN", K_PRINTSCREEN, 173],
 ];
 
 Deno.test("QuakeSpasm's mouse and controller key names, and Ironwail's PRINTSCREEN, bind", () => {
-  const saved = PAD_KEYS.map(([, k]) => keys.keybindings[k]);
+  const saved = PAD_KEYS.map(([, k]) => keybindings[k]);
   try {
     for (const [name, k, num] of PAD_KEYS) {
       assertEqual(k, num, name + " keynum");
-      assertEqual(keys.Key_StringToKeynum(name), num, name + " by name");
+      assertEqual(Key_StringToKeynum(name), num, name + " by name");
       assertEqual(
-        keys.Key_StringToKeynum(name.toLowerCase()),
+        Key_StringToKeynum(name.toLowerCase()),
         num,
         name + " lower case",
       );
-      assertEqual(keys.Key_KeynumToString(num), name, name + " name");
+      assertEqual(Key_KeynumToString(num), name, name + " name");
 
       const out = exec('bind "' + name + '" "+jump"\n');
       assertEqual(out, "", name + " is a valid key");
-      assertEqual(keys.keybindings[num], "+jump", name + " bound");
+      assertEqual(keybindings[num], "+jump", name + " bound");
       const written = keys.Key_WriteBindings();
       if (!written.includes('bind "' + name + '" "+jump"')) {
         throw new Error(name + " missing from Key_WriteBindings");

@@ -9,10 +9,10 @@ import { withInputDom } from "./support/fake_input_dom.js";
 await import("../src/render/gl_rsurf.ts");
 
 const { host_timing } = await import("../src/core/host_state.ts");
-const { key_state } = await import("../src/core/key_state.ts");
-const cmd = await import("../src/core/cmd.ts");
-const cvar = await import("../src/core/cvar.ts");
-const keys = await import("../src/core/keys.ts");
+const { key_state } = await import("../src/core/keys/key_state.ts");
+const cmd = await import("../src/core/console/cmd.ts");
+const cvar = await import("../src/core/console/cvar.ts");
+const keys = await import("../src/core/keys/keys.ts");
 await import("../src/core/host.ts");
 const cl_main = await import("../src/core/client/cl_main.ts");
 const cl_input = await import("../src/core/client/cl_input.ts");
@@ -23,7 +23,7 @@ const { r_refdef } = await import("../src/core/render.ts");
 const input = await import("../src/platform/browser/in_web.ts");
 const touch = await import("../src/platform/browser/touch.ts");
 const { PITCH, YAW } = await import("../src/core/engine_defs.ts");
-const console_ = await import("../src/core/console.ts");
+const console_ = await import("../src/core/console/console.ts");
 
 const { cl, cls } = client;
 

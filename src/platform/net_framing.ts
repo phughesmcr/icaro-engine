@@ -6,12 +6,19 @@
 // networking (src/core/net/net.ts).
 
 import { Sys_Printf } from "./sys.ts";
+import { Port_Register } from "./port_register.ts";
 
+/** Structural shape of a Quake `sizebuf_t` buffer shared across platform and core. */
 export interface SizeBufLike {
+  /** If false, overflow raises an error instead of clearing the buffer. */
   allowoverflow: boolean;
+  /** Set to true when an overflow occurred with `allowoverflow` enabled. */
   overflowed: boolean;
+  /** Backing byte storage. */
   data: Uint8Array;
+  /** Logical maximum capacity in bytes. */
   maxsize: number;
+  /** Current number of bytes written. */
   cursize: number;
 }
 
@@ -20,33 +27,37 @@ export interface SizeBufLike {
  * qsocket_t implements it).
  */
 export interface QSocket {
-  next: QSocket | null;
   connecttime: number;
   lastMessageTime: number;
-  lastSendTime: number;
   disconnected: boolean;
   /** web-only: NET_GetMessage/NET_Send* saw the connection die */
   lost: boolean;
   canSend: boolean;
-  sendNext: boolean;
   driver: number;
-  socket: number;
   /** the driver's own connection state (C: void *driverdata) */
   driverdata: unknown;
   ackSequence: number;
   hasAck: boolean;
   sendSequence: number;
-  unreliableSendSequence: number;
-  sendMessageLength: number;
-  sendMessage: Uint8Array;
   receiveSequence: number;
   unreliableReceiveSequence: number;
   receiveMessageLength: number;
   receiveMessage: Uint8Array;
-  addr: unknown;
   address: string;
   maxdatagram: number;
 }
+
+/**
+ * What receiving returns: -1 the connection is dead, 0 nothing is waiting,
+ * 1 net_message holds a reliable message, 2 an unreliable one.
+ */
+export type NetReceived = -1 | 0 | 1 | 2;
+
+/**
+ * What sending returns: -1 it failed, 0 it can't go now but the connection is
+ * still good, 1 it was sent (or, if unreliable, dropped on the way out).
+ */
+export type NetSent = -1 | 0 | 1;
 
 export interface HandshakeReply {
   version: number;
@@ -76,7 +87,7 @@ export interface NetServerLike {
 export interface NetServerStaticLike {
   maxclients: number;
   spawncount: number;
-  clients: { active: boolean }[] | null;
+  clients: { active: boolean }[];
 }
 
 export interface NetPort {
@@ -84,8 +95,8 @@ export interface NetPort {
   conDPrintf: (fmt: string, ...args: unknown[]) => void;
   szClear: (buf: SizeBufLike) => void;
   szWrite: (buf: SizeBufLike, data: ArrayLike<number>, length: number) => void;
-  getDriverLevel: () => number;
-  newQSocket: (pending?: number) => QSocket | null;
+  /** driver: the caller's index in net_drivers, which its Init was given */
+  newQSocket: (driver: number, pending?: number) => QSocket | null;
   freeQSocket: (sock: QSocket) => void;
   quietConnect: () => boolean;
   lobbyVerifyError: (data: Uint8Array) => unknown;
@@ -279,8 +290,7 @@ export const net_port: NetPort = {
     }
     buf.cursize += n;
   },
-  getDriverLevel: () => 0,
-  newQSocket: (_pending = 0) => null,
+  newQSocket: (_driver: number, _pending = 0) => null,
   freeQSocket: (_sock: QSocket) => {},
   quietConnect: () => false,
   lobbyVerifyError: (_data: Uint8Array) => null,
@@ -437,14 +447,5 @@ export function WT_GetTrustedCertHashes(): WTCertHash[] {
  * being called.
  */
 export function NET_RegisterPort(hooks: Partial<NetPort>): void {
-  const target = net_port as unknown as Record<string, unknown>;
-  for (const key of Object.keys(hooks)) {
-    if (Object.hasOwn(net_port, key) === false) {
-      throw new Error("NET_RegisterPort: unknown hook " + key);
-    }
-    const val = (hooks as Record<string, unknown>)[key];
-    if (val !== undefined) {
-      target[key] = val;
-    }
-  }
+  Port_Register(net_port, hooks, "NET_RegisterPort");
 }

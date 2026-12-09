@@ -1,11 +1,11 @@
 // cl_demo.ts: demo playback, map fetches and pausing.
 import { assertEqual, assertNear, assertThrows } from "./support/assert.js";
-import { msg_state } from "../src/core/msg_state.ts";
+import { msg_state } from "../src/core/common/msg_state.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
-const common = await import("../src/core/common.ts");
-const cmd = await import("../src/core/cmd.ts");
+const common = await import("../src/core/common/common.ts");
+const cmd = await import("../src/core/console/cmd.ts");
 const demo = await import("../src/core/client/cl_demo.ts");
 const net = await import("../src/core/net/net.ts");
 const { cl, cls, ca_disconnected } = await import(
@@ -22,7 +22,7 @@ const {
   svc_finale,
   svc_cutscene,
 } = await import("../src/games/shared/protocol.ts");
-const consolejs = await import("../src/core/console.ts");
+const consolejs = await import("../src/core/console/console.ts");
 const { CL_ParseServerMessage } = await import(
   "../src/core/client/cl_parse.ts"
 );
@@ -32,10 +32,10 @@ const { vid } = await import("../src/platform/browser/vid.ts");
 const {
   COM_AddPakSequence,
   COM_FindFile,
-  COM_LAZY_PAK_SIZE,
   COM_SetLazyPakSize,
   COM_SetLooseFileBasePath,
-} = await import("../src/core/pak.ts");
+} = await import("../src/core/pak/pak.ts");
+const { COM_LAZY_PAK_SIZE } = await import("../src/core/pak/pak_readers.ts");
 const zone = await import("../src/core/zone.ts");
 const host_cmd = await import("../src/core/host_cmd.ts");
 const { quakeGame } = await import("../src/games/quake/game.ts");
@@ -47,14 +47,14 @@ common.Con_SetPrintFunctions(
   (
     fmt,
     ...args
-  ) => (args.length === 0 ? String(fmt) : consolejs._sprintf(fmt, ...args)),
+  ) => (args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args)),
   () => {},
 );
 zone.Memory_Init();
 cmd.Cbuf_Init();
 cmd.Cmd_Init();
 host_cmd.Host_InitCommands(quakeGame);
-await import("../src/core/pak.ts");
+await import("../src/core/pak/pak.ts");
 await import("../src/core/server/sv_phys.ts");
 const cl_main = await import("../src/core/client/cl_main.ts");
 TC_BindClientHost({
@@ -65,8 +65,9 @@ TC_BindClientHost({
 });
 
 Deno.test("demo recording writes each received non-keepalive message", async () => {
-  const driver = net.net_drivers[7];
-  const oldGetMessage = driver.QGetMessage;
+  const oldDriver = net.net_drivers[7];
+  const driver = {};
+  net.net_drivers[7] = driver;
   const oldCommonNetMessage = msg_state.net_message;
   const oldNetData = net.net_message.data;
   const oldNetMaxsize = net.net_message.maxsize;
@@ -183,7 +184,7 @@ Deno.test("demo recording writes each received non-keepalive message", async () 
       cmd.Cmd_TokenizeString("stop");
       demo.CL_Stop_f();
     }
-    driver.QGetMessage = oldGetMessage;
+    net.net_drivers[7] = oldDriver;
     net.net_message.data = oldNetData;
     net.net_message.maxsize = oldNetMaxsize;
     net.net_message.cursize = oldNetCursize;
@@ -206,9 +207,7 @@ const printed = [];
 
 common.Con_SetPrintFunctions(
   (fmt, ...args) => {
-    const s = args.length === 0 ?
-      String(fmt) :
-      consolejs._sprintf(fmt, ...args);
+    const s = args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args);
     printed.push(s);
     return s;
   },
@@ -547,7 +546,7 @@ Deno.test("pause during a demo freezes it, and a second pause resumes", () => {
 common.Con_SetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
-      args.length === 0 ? String(fmt) : consolejs._sprintf(fmt, ...args),
+      args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),
     ),
   () => {},
 );

@@ -1,11 +1,11 @@
 // touch.ts: aim assist and the weapon wheel.
 import { assertEqual, assertNear } from "./support/assert.js";
 import { menu_state } from "../src/games/shared/menu_state.ts";
-import { key_state } from "../src/core/key_state.ts";
+import { key_state } from "../src/core/keys/key_state.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
-const cvar = await import("../src/core/cvar.ts");
+const cvar = await import("../src/core/console/cvar.ts");
 const touch = await import("../src/platform/browser/touch.ts");
 const q = await import("../src/games/quake/quakedef.ts");
 
@@ -71,8 +71,8 @@ Deno.test("touch_aimassist writes sv_aim only when it changes", () => {
 });
 
 Deno.test("the Touch Controls page's last row is the Aim Assist slider", async () => {
-  const cmd = await import("../src/core/cmd.ts");
-  const keys = await import("../src/core/keys.ts");
+  const cmd = await import("../src/core/console/cmd.ts");
+  const keys = await import("../src/core/keys/keys.ts");
   const menu = await import("../src/games/quake/menu.ts");
 
   const hadWindow = "window" in globalThis;
@@ -260,7 +260,7 @@ Deno.test("buttons: the bar shrinks to fit a narrow screen", () => {
 });
 
 // DOM-level: tap versus hold on WPN▶
-const cmd = await import("../src/core/cmd.ts");
+const cmd = await import("../src/core/console/cmd.ts");
 
 const client = await import("../src/core/client/client.ts");
 

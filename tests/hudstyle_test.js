@@ -11,10 +11,10 @@ import { sbar_state } from "../src/games/quake/sbar_state.ts";
 const sbar = await import("../src/games/quake/sbar.ts");
 const sbar_common = await import("../src/games/quake/sbar_common.ts");
 const sbar2 = await import("../src/games/quake/sbar2.ts");
-const common = await import("../src/core/common.ts");
-const cmd = await import("../src/core/cmd.ts");
-const consolejs = await import("../src/core/console.ts");
-const { Cvar_FindVar, Cvar_Set } = await import("../src/core/cvar.ts");
+const common = await import("../src/core/common/common.ts");
+const cmd = await import("../src/core/console/cmd.ts");
+const consolejs = await import("../src/core/console/console.ts");
+const { Cvar_FindVar, Cvar_Set } = await import("../src/core/console/cvar.ts");
 const { cl } = await import("../src/core/client/client.ts");
 const { r_refdef } = await import("../src/core/render.ts");
 const { vid } = await import("../src/platform/vid_state.ts");
@@ -93,7 +93,7 @@ Deno.test("LibreQuake's hudstyle line is a known command", () => {
   common.Con_SetPrintFunctions(
     (fmt, ...args) =>
       printed.push(
-        args.length === 0 ? String(fmt) : consolejs._sprintf(fmt, ...args),
+        args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),
       ),
     () => {},
   );

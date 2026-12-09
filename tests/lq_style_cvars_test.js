@@ -9,10 +9,10 @@ import { vid_state } from "../src/platform/vid_state.ts";
 await import("../src/render/gl_rsurf.ts");
 
 const gl_rmisc = await import("../src/render/gl_rmisc.ts");
-const common = await import("../src/core/common.ts");
-const cmd = await import("../src/core/cmd.ts");
-const consolejs = await import("../src/core/console.ts");
-const { Cvar_FindVar, Cvar_Set } = await import("../src/core/cvar.ts");
+const common = await import("../src/core/common/common.ts");
+const cmd = await import("../src/core/console/cmd.ts");
+const consolejs = await import("../src/core/console/console.ts");
+const { Cvar_FindVar, Cvar_Set } = await import("../src/core/console/cvar.ts");
 const vid = await import("../src/platform/browser/vid.ts");
 const { R_ScaleDivisor, r_scale, VID_DynResFrame, vid_dynres } = await import(
   "../src/render/vid_dynres.ts"
@@ -50,8 +50,8 @@ Deno.test("R_Init registers Ironwail's names, defaults and archive flags", () =>
       ["r_scale", "1", true],
       ["r_softemu", "0", true],
       ["r_softemu_metric", "-1", true],
-      ["r_showtris", "0", undefined],
-      ["r_showbboxes", "0", undefined],
+      ["r_showtris", "0", false],
+      ["r_showbboxes", "0", false],
     ]
   ) {
     const cvar = Cvar_FindVar(name);
@@ -69,7 +69,7 @@ Deno.test("LibreQuake's style and dev cvars are known commands", () => {
   common.Con_SetPrintFunctions(
     (fmt, ...args) =>
       printed.push(
-        args.length === 0 ? String(fmt) : consolejs._sprintf(fmt, ...args),
+        args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),
       ),
     () => {},
   );

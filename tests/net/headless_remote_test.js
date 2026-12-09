@@ -12,7 +12,7 @@ import {
   headless_run,
 } from "../../src/app/headless_host.ts";
 import { contentGame } from "../../src/app/client_games.ts";
-import { Cbuf_AddText } from "../../src/core/cmd.ts";
+import { Cbuf_AddText } from "../../src/core/console/cmd.ts";
 import { cl, cls } from "../../src/core/client/client.ts";
 import { ca_connected } from "../../src/core/client_host.ts";
 import {

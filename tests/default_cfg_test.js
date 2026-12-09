@@ -7,15 +7,18 @@
 import { assertEqual } from "./support/assert.js";
 await import("../src/render/gl_rsurf.ts");
 
-const common = await import("../src/core/common.ts");
-const cmd = await import("../src/core/cmd.ts");
-const cvar = await import("../src/core/cvar.ts");
-const consolejs = await import("../src/core/console.ts");
-const keys = await import("../src/core/keys.ts");
+const common = await import("../src/core/common/common.ts");
+const cmd = await import("../src/core/console/cmd.ts");
+const cvar = await import("../src/core/console/cvar.ts");
+const consolejs = await import("../src/core/console/console.ts");
+const keys = await import("../src/core/keys/keys.ts");
+const { Key_StringToKeynum, keybindings } = await import(
+  "../src/core/keys/key_tables.ts"
+);
 const { CL_InitInput, in_mlook } = await import(
   "../src/core/client/cl_input.ts"
 );
-const { COM_AddPack, COM_FindFile } = await import("../src/core/pak.ts");
+const { COM_AddPack, COM_FindFile } = await import("../src/core/pak/pak.ts");
 const { quakeGame } = await import("../src/games/quake/game.ts");
 const { Host_QueueStartupConfigs } = await import("../src/core/host.ts");
 
@@ -23,7 +26,7 @@ const printed = [];
 common.Con_SetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
-      args.length === 0 ? String(fmt) : consolejs._sprintf(fmt, ...args),
+      args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),
     ),
   () => {},
 );
@@ -57,14 +60,14 @@ function snapshot() {
   const values = ["gamma", "volume", "sensitivity", "viewsize"].map((
     name,
   ) => [name, cvar.Cvar_VariableString(name)]);
-  const bindings = keys.keybindings.slice();
+  const bindings = keybindings.slice();
   const mlook = { state: in_mlook.state, down: in_mlook.down.slice() };
   return () => {
     for (const [name, value] of values) {
       cvar.Cvar_Set(name, value);
     }
     for (let i = 0; i < bindings.length; i++) {
-      keys.keybindings[i] = bindings[i];
+      keybindings[i] = bindings[i];
     }
     in_mlook.state = mlook.state;
     in_mlook.down.set(mlook.down);
@@ -89,17 +92,17 @@ Deno.test("exec default.cfg with no default.cfg runs the embedded one without er
     assertEqual(cvar.Cvar_VariableString("gamma"), "0.95", "gamma");
     assertEqual(cvar.Cvar_VariableString("viewsize"), "110", "viewsize");
     assertEqual(
-      keys.keybindings[keys.Key_StringToKeynum("1")],
+      keybindings[Key_StringToKeynum("1")],
       "impulse 1",
       "weapon key",
     );
     assertEqual(
-      keys.keybindings[keys.Key_StringToKeynum("F6")],
+      keybindings[Key_StringToKeynum("F6")],
       "echo Quicksaving...; wait; save quick",
       "quicksave key",
     );
     assertEqual(
-      keys.keybindings[keys.Key_StringToKeynum("\\")],
+      keybindings[Key_StringToKeynum("\\")],
       "+mlook",
       "backslash key",
     );
@@ -172,7 +175,7 @@ function addPak(filename, files, path_id) {
 const QUAKE_RC = "exec default.cfg\nexec config.cfg\nexec autoexec.cfg\n" +
   "stuffcmds\n";
 
-const bind = (key) => keys.keybindings[keys.Key_StringToKeynum(key)] || "";
+const bind = (key) => keybindings[Key_StringToKeynum(key)] || "";
 
 // Runs the startup configs as Host_Init does, from the engine's start state
 function startup(saved, check) {
@@ -251,7 +254,7 @@ Deno.test("startup: a cvar's source names the config that set it last", () => {
 Deno.test("startup: a game directory with no configs changes nothing", () => {
   const read = () =>
     JSON.stringify([
-      keys.keybindings.slice(),
+      keybindings.slice(),
       cvar.Cvar_VariableString("cl_forwardspeed"),
       cvar.Cvar_VariableString("cl_backspeed"),
     ]);

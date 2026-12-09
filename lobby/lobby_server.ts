@@ -24,7 +24,7 @@ import {
   RoomManager_ShutdownAll,
 } from "../server/room_process_manager.ts";
 import { GD_PAK } from "../gamedata/game_data.ts";
-import { COM_GameDirIsValid } from "../src/core/common.ts";
+import { COM_GameDirIsValid } from "../src/core/common/common.ts";
 import {
   handleLobbyRequest,
   Lobby_SetTurnstile,

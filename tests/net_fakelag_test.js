@@ -8,9 +8,9 @@ await import("../src/render/gl_rsurf.ts");
 const net = await import("../src/core/net/net.ts");
 const netMain = await import("../src/core/net/net_main.ts");
 const { net_state } = await import("../src/core/net/net_state.ts");
-const common = await import("../src/core/common.ts");
-const cmd = await import("../src/core/cmd.ts");
-const cvar = await import("../src/core/cvar.ts");
+const common = await import("../src/core/common/common.ts");
+const cmd = await import("../src/core/console/cmd.ts");
+const cvar = await import("../src/core/console/cvar.ts");
 const sys = await import("../src/platform/sys.ts");
 const { SERVER_OK, URL_SAFE } = await import("../src/platform/trust.ts");
 const { URLCfg_Parse } = await import(
@@ -42,10 +42,10 @@ let incoming = null;
 const driver = {
   name: "Fake",
   initialized: false,
-  Init: () => 0,
+  Init: () => true,
   Listen: () => {},
   SearchForHosts: () => {},
-  Connect: () => netMain.NET_NewQSocket(),
+  Connect: () => netMain.NET_NewQSocket(1),
   CheckNewConnections: () => {
     const sock = incoming;
     incoming = null;
@@ -124,7 +124,6 @@ netMain.NET_SetBrowserTransports({
 quietly(() => {
   cmd.Cbuf_Init();
   cmd.Cmd_Init();
-  cvar.Cvar_Init();
   netMain.NET_Init();
 });
 
@@ -303,7 +302,7 @@ Deno.test("delayed messages of any size arrive whole as the queue wraps", () => 
 
 Deno.test("a connection that completes later is faked too", async () => {
   const connect = driver.Connect;
-  driver.Connect = () => Promise.resolve(netMain.NET_NewQSocket());
+  driver.Connect = () => Promise.resolve(netMain.NET_NewQSocket(1));
   setFake(50, 0, 0);
   outbox.length = 0;
   let sock = null;
@@ -442,8 +441,7 @@ Deno.test("a server's sockets are untouched", () => {
   // the player hosts a room: the guest's socket comes from the server side
   const listening = net_state.listening;
   net_state.listening = true;
-  net_state.net_driverlevel = 1;
-  incoming = netMain.NET_NewQSocket();
+  incoming = netMain.NET_NewQSocket(1);
   setFake(500, 0, 100);
   outbox.length = 0;
   let guest = null;

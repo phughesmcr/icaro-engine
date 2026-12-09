@@ -1,12 +1,17 @@
-// Origin: WinQuake/pr_exec.c
-// QuakeC bytecode interpreter
+/**
+ * The QuakeC interpreter: runs a function of the active VM's program
+ * (PR_ExecuteProgram), and aborts one with a trace (PR_RunError).
+ *
+ * Origin: WinQuake/pr_exec.c
+ *
+ * @module
+ */
 
-import { Con_Printf } from "../common.ts";
+import { Con_Printf } from "../common/common.ts";
 import {
   PR_Edicts,
   PR_GetString,
   PR_HostError,
-  pr_profile,
   PR_strcmp_ofs,
   PROG_TO_EDICT,
 } from "./progs.ts";
@@ -27,10 +32,13 @@ import {
   PR_GlobalStruct,
   qcvm,
 } from "./progs_state.ts";
+import {
+  ED_Print,
+  PR_GlobalString,
+  PR_GlobalStringNoContents,
+} from "./pr_print.ts";
+import { ss_active } from "../server/server.ts";
 import { SV_Server } from "../server_context.ts";
-// PR_HostError lives in progs.ts; re-exported for callers
-// that import them from here.
-export { PR_HostError };
 
 const pr_opnames = [
   "DONE",
@@ -112,21 +120,21 @@ export function PR_PrintStatement(s: dstatement_t): void {
   }
 
   if (s.op === OP_IF || s.op === OP_IFNOT) {
-    line += pr_profile.PR_GlobalString(s.a) + "branch " + s.b;
+    line += PR_GlobalString(s.a) + "branch " + s.b;
   } else if (s.op === OP_GOTO) {
     line += "branch " + s.a;
   } else if (s.op >= OP_STORE_F && s.op <= OP_STORE_FNC) {
-    line += pr_profile.PR_GlobalString(s.a);
-    line += pr_profile.PR_GlobalStringNoContents(s.b);
+    line += PR_GlobalString(s.a);
+    line += PR_GlobalStringNoContents(s.b);
   } else {
     if (s.a !== 0) {
-      line += pr_profile.PR_GlobalString(s.a);
+      line += PR_GlobalString(s.a);
     }
     if (s.b !== 0) {
-      line += pr_profile.PR_GlobalString(s.b);
+      line += PR_GlobalString(s.b);
     }
     if (s.c !== 0) {
-      line += pr_profile.PR_GlobalStringNoContents(s.c);
+      line += PR_GlobalStringNoContents(s.c);
     }
   }
 
@@ -154,14 +162,8 @@ export function PR_StackTrace(): void {
 }
 
 /** Aborts the currently executing function */
-export function PR_RunError(error: string, ...args: unknown[]): never {
-  let message = error;
-  // Simple sprintf-like formatting
-  for (const arg of args) {
-    message = message.replace(/%[disf]/, String(arg));
-  }
-
-  PR_PrintStatement(qcvm.pr_statements![qcvm.pr_xstatement]);
+export function PR_RunError(message: string): never {
+  PR_PrintStatement(qcvm.pr_statements[qcvm.pr_xstatement]);
   PR_StackTrace();
   Con_Printf("%s\n", message);
 
@@ -169,10 +171,6 @@ export function PR_RunError(error: string, ...args: unknown[]): never {
 
   PR_HostError("Program error");
 }
-
-// PR_ExecuteProgram
-//
-// The interpretation main loop
 
 /** Returns the new program statement counter */
 export function PR_EnterFunction(f: dfunction_t): number {
@@ -194,7 +192,7 @@ export function PR_EnterFunction(f: dfunction_t): number {
     PR_RunError("PR_ExecuteProgram: locals stack overflow\n");
   }
 
-  const gi = vm.pr_globals_int!;
+  const gi = vm.pr_globals_int;
   for (let i = 0; i < c; i++) {
     localstack[localstack_used + i] = gi[f.parm_start + i];
   }
@@ -229,7 +227,7 @@ export function PR_LeaveFunction(): number {
     PR_RunError("PR_ExecuteProgram: locals stack underflow\n");
   }
 
-  const gi = vm.pr_globals_int!;
+  const gi = vm.pr_globals_int;
   const parm_start = xf.parm_start;
   for (let i = 0; i < c; i++) {
     gi[parm_start + i] = localstack[localstack_used + i];
@@ -242,29 +240,12 @@ export function PR_LeaveFunction(): number {
 }
 
 /**
- * Port addition: in C a bad edict number in OP_LOAD_*, OP_STOREP_*,
- * OP_ADDRESS or OP_STATE reads or writes stray memory (Ironwail range-checks
- * only under PARANOID). A number below sv.max_edicts is not bad: as in C it
- * reads a zeroed edict (PROG_TO_EDICT grows sv.edicts). For a negative one,
- * or one at or past sv.max_edicts, sv.edicts[ n ] is undefined and the opcode
- * throws a TypeError, which Host_Frame rethrows and the room dies. Turn that
- * into a PR_RunError (a Host_Error, as Ironwail's PARANOID NUM_FOR_EDICT
- * check does). The check runs only after a throw, so the interpreter loop
- * pays nothing for it. The loop keeps its statement counter in a local and
- * writes pr_xstatement only where something reads it (a call, an error, this
- * check), so its catch block stores the counter before running the check.
- */
-export function PR_ExecuteProgram(fnum: number): void {
-  PR_ExecuteProgram_Loop(fnum);
-}
-
-/**
  * Cold path for PR_ExecuteProgram. If the statement that threw is an edict
  * opcode with an edict number outside sv.edicts, abort it with PR_RunError.
  * Any other TypeError (from a builtin, say) is left for the caller to rethrow.
  */
 function PR_CheckBadEdict(): void {
-  const st = qcvm.pr_statements![qcvm.pr_xstatement];
+  const st = qcvm.pr_statements[qcvm.pr_xstatement];
   if (st === undefined) {
     return;
   }
@@ -278,7 +259,7 @@ function PR_CheckBadEdict(): void {
     case 27: // OP_LOAD_ENT
     case 26: // OP_LOAD_S
     case 29: // OP_LOAD_FNC
-      n = qcvm.pr_globals_int![st.a];
+      n = qcvm.pr_globals_int[st.a];
       break;
 
     case 37: // OP_STOREP_F
@@ -287,7 +268,7 @@ function PR_CheckBadEdict(): void {
     case 41: // OP_STOREP_FLD
     case 39: // OP_STOREP_S
     case 42: // OP_STOREP_FNC
-      n = (qcvm.pr_globals_int![st.b] >> 16) & 0xFFFF;
+      n = (qcvm.pr_globals_int[st.b] >> 16) & 0xFFFF;
       break;
 
     case 60: // OP_STATE
@@ -299,26 +280,41 @@ function PR_CheckBadEdict(): void {
   }
 
   if (PR_Edicts()[n] === undefined) {
-    PR_RunError("bad edict number %i", n);
+    PR_RunError("bad edict number " + n);
   }
 }
 
-function PR_ExecuteProgram_Loop(fnum: number): void {
+/**
+ * The interpretation main loop: runs the active VM's function fnum.
+ *
+ * Port addition: in C a bad edict number in OP_LOAD_*, OP_STOREP_*,
+ * OP_ADDRESS or OP_STATE reads or writes stray memory (Ironwail range-checks
+ * only under PARANOID). A number below sv.max_edicts is not bad: as in C it
+ * reads a zeroed edict (PROG_TO_EDICT grows sv.edicts). For a negative one,
+ * or one at or past sv.max_edicts, sv.edicts[ n ] is undefined and the opcode
+ * throws a TypeError, which Host_Frame rethrows and the room dies. Turn that
+ * into a PR_RunError (a Host_Error, as Ironwail's PARANOID NUM_FOR_EDICT
+ * check does). The check runs only after a throw, so the interpreter loop
+ * pays nothing for it. The loop keeps its statement counter in a local and
+ * writes pr_xstatement only where something reads it (a call, an error, this
+ * check), so its catch block stores the counter before running the check.
+ */
+export function PR_ExecuteProgram(fnum: number): void {
   let s: number;
   let runaway: number;
   // the active VM: a builtin that switches (PR_SwitchQCVM) switches back
   // before it returns
   const vm = qcvm;
 
-  if (fnum === 0 || fnum >= vm.progs!.numfunctions) {
+  if (fnum === 0 || fnum >= vm.pr_functions.length) {
     const self = PR_GlobalStruct().self;
     if (self !== 0) {
-      pr_profile.ED_Print(PROG_TO_EDICT(self));
+      ED_Print(PROG_TO_EDICT(self));
     }
     PR_HostError("PR_ExecuteProgram: NULL function");
   }
 
-  const f = vm.pr_functions![fnum];
+  const f = vm.pr_functions[fnum];
 
   // Deliberate deviation from id (100000): Ironwail/QuakeSpasm's 0x1000000
   // statements before "runaway loop error", for mods with big loops
@@ -336,12 +332,12 @@ function PR_ExecuteProgram_Loop(fnum: number): void {
   // None of these change while a program runs: PR_LoadProgs and
   // SV_SpawnServer, which replace them, can't run from QuakeC. pr_trace and
   // pr_xfunction can, so trace and xf are re-read where they may change.
-  const gf = vm.pr_globals_float!;
-  const gi = vm.pr_globals_int!;
-  const code = vm.pr_code!;
+  const gf = vm.pr_globals_float;
+  const gi = vm.pr_globals_int;
+  const code = vm.pr_code;
   const pr_global_struct = vm.pr_global_struct!;
-  const pr_functions = vm.pr_functions!;
-  const pr_builtins = vm.pr_builtins!;
+  const pr_functions = vm.pr_functions;
+  const pr_builtins = vm.pr_builtins;
   const pr_numbuiltins = vm.pr_numbuiltins;
   // PR_EdictTable (progs.ts), inline: server_t for the server's VM
   const sv = vm.edict_table !== null ? vm.edict_table : SV_Server();
@@ -371,7 +367,7 @@ function PR_ExecuteProgram_Loop(fnum: number): void {
 
       if (trace) {
         vm.pr_xstatement = s;
-        PR_PrintStatement(vm.pr_statements![s]);
+        PR_PrintStatement(vm.pr_statements[s]);
       }
 
       // The case labels are integer literals, not the OP_ constants, so V8
@@ -456,7 +452,7 @@ function PR_ExecuteProgram_Loop(fnum: number): void {
             0;
           break;
         case 46: // OP_NOT_S
-          gf[stC] = (gi[stA] === 0 || vm.pr_strings_data![gi[stA]] === 0) ?
+          gf[stC] = (gi[stA] === 0 || vm.pr_strings_data[gi[stA]] === 0) ?
             1 :
             0;
           break;
@@ -553,7 +549,7 @@ function PR_ExecuteProgram_Loop(fnum: number): void {
           const ed = PROG_TO_EDICT(gi[stA]);
           if (
             ed === edicts[0] &&
-            sv.state === pr_profile.ss_active
+            sv.state === ss_active
           ) {
             vm.pr_xstatement = s;
             PR_RunError("assignment to world entity");
@@ -663,7 +659,7 @@ function PR_ExecuteProgram_Loop(fnum: number): void {
 
         default:
           vm.pr_xstatement = s;
-          PR_RunError("Bad opcode %i", code[o]);
+          PR_RunError("Bad opcode " + code[o]);
       }
     }
   } catch (e) {

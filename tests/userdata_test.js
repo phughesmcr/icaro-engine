@@ -9,13 +9,13 @@ import {
   COM_AddPakSequence,
   COM_EnsureFile,
   COM_FindFile,
-  COM_LAZY_PAK_SIZE,
   COM_OpenBlobPak,
   COM_PreloadLooseFile,
   COM_SetLazyPakSize,
   COM_SetUserFiles,
   COM_SetUserPaks,
-} from "../src/core/pak.ts";
+} from "../src/core/pak/pak.ts";
+import { COM_LAZY_PAK_SIZE } from "../src/core/pak/pak_readers.ts";
 import {
   CDAudio_SetMusicExtensions,
   CDAudio_SetStoredTracks,
@@ -39,7 +39,7 @@ import {
   Storage_GetStoreOpener,
   Storage_RegisterStoreOpener,
 } from "../src/platform/storage_port.ts";
-import { com_args_state } from "../src/core/com_args_state.ts";
+import { com_args_state } from "../src/core/common/com_args_state.ts";
 import { Products_Set } from "../src/platform/products_port.ts";
 import { quakeProducts } from "../src/games/quake/products.ts";
 

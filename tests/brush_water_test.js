@@ -16,7 +16,7 @@ const { r_wateralpha } = await import("../src/render/glquake.ts");
 const model_mod = await import("../src/core/model/model.ts");
 const bspfile = await import("../src/core/bspfile.ts");
 const { cl } = await import("../src/core/client/client.ts");
-const { COM_AddPack } = await import("../src/core/pak.ts");
+const { COM_AddPack } = await import("../src/core/pak/pak.ts");
 const {
   ENTALPHA_DECODE,
   ENTALPHA_DEFAULT,
@@ -142,6 +142,42 @@ Deno.test("a brush entity's liquid faces are drawn", () => {
     draw(other);
     assertEqual(drawnTriangles(other), tris, "the second entity");
     assertEqual(drawnTriangles(entity), tris, "the first keeps its own");
+  });
+});
+
+// QuakeSpasm and Ironwail R_TextureAnimation (base, frame): a brush entity's
+// frame picks its textures' alternate animation, as a button's does
+Deno.test("a brush entity's frame picks its liquid's alternate texture", () => {
+  withLiquidModel((mod) => {
+    const water = mod.textures.find((t) => t !== null && t.name === "*water1");
+    const alternate = {
+      ...water,
+      name: "+awater1",
+      gl_texture: new THREE.Texture(),
+      anim_total: 0,
+      alternate_anims: null,
+    };
+    water.alternate_anims = alternate;
+    const entity = makeEntity(mod);
+    const materials = () => liquidMeshes(entity).map((m) => m.material);
+
+    draw(entity);
+    const primary = materials();
+    entity.frame = 1;
+    draw(entity);
+    const alternated = materials();
+    assertEqual(
+      alternated.filter((m, i) => m !== primary[i]).length,
+      1,
+      "frame 1 changes the water's material, not the slime's",
+    );
+    entity.frame = 0;
+    draw(entity);
+    assertEqual(
+      materials().every((m, i) => m === primary[i]),
+      true,
+      "frame 0 goes back to the primary texture",
+    );
   });
 });
 

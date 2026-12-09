@@ -6,8 +6,8 @@
 // Nothing here writes engine state, and nothing the game or the room server
 // loads may import src/app/dev/.
 
-import { Cvar_FindVar, type cvar_t } from "../../core/cvar.ts";
-import { cvar_state } from "../../core/cvar_state.ts";
+import { Cvar_FindVar, type cvar_t } from "../../core/console/cvar.ts";
+import { cvar_state } from "../../core/console/cvar_state.ts";
 import { CLIENT_OK, SERVER_OK, URL_SAFE } from "../../platform/trust.ts";
 
 export interface dev_cvar_t {
@@ -77,7 +77,7 @@ export function get(name: string): dev_cvar_t {
 /** The cvars whose names match pattern (see Dev_Matches), sorted by name */
 export function find(pattern = "*"): dev_cvar_t[] {
   const found: dev_cvar_t[] = [];
-  for (let v = cvar_state.cvar_vars; v !== null; v = v.next) {
+  for (const v of cvar_state.cvar_vars.values()) {
     if (Dev_Matches(pattern, v.name)) found.push(Dev_Cvar(v));
   }
   return found.sort((a, b) => (a.name < b.name ? -1 : 1));

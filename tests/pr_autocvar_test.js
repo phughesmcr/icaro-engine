@@ -3,7 +3,7 @@
 // synthetic_progs.js.
 
 import { assertEqual } from "./support/assert.js";
-import * as common from "../src/core/common.ts";
+import * as common from "../src/core/common/common.ts";
 import {
   ev_float,
   ev_string,
@@ -32,7 +32,6 @@ import {
   qcvm,
   sv_qcvm,
 } from "../src/core/progs/progs_state.ts";
-import "../src/core/server/progdefs.ts";
 import { server_context } from "../src/core/server_context.ts";
 import {
   Cvar_FindVar,
@@ -41,16 +40,15 @@ import {
   Cvar_Set,
   Cvar_SetValue,
   cvar_t,
-} from "../src/core/cvar.ts";
-import { cmd_state } from "../src/core/cmd_state.ts";
+} from "../src/core/console/cvar.ts";
+import { cmd_state } from "../src/core/console/cmd_state.ts";
 import { pr_checkextension } from "../src/core/progs/pr_builtins.ts";
 import { host_state } from "../src/core/host_state.ts";
-import { msg_state } from "../src/core/msg_state.ts";
+import { msg_state } from "../src/core/common/msg_state.ts";
 import * as net from "../src/core/net/net.ts";
 import * as net_loop from "../src/core/net/net_loop.ts";
 import { clc_stringcmd } from "../src/core/protocol_defs.ts";
 import { SV_ReadClientMessage } from "../src/core/server/sv_user.ts";
-import { TP_InitPrEdict } from "./support/pr_bind.js";
 import { SV_TestState } from "./support/sv_test_state.js";
 import { ProgsWriter } from "./support/synthetic_progs.js";
 
@@ -67,7 +65,6 @@ function withServerProgs(data, body) {
     sv: server_context.sv,
     crc: pr_profile.headerCrc,
   };
-  const restoreSlots = TP_InitPrEdict();
   try {
     pr_profile.headerCrc = CRC;
     PR_LoadProgs(data);
@@ -83,7 +80,6 @@ function withServerProgs(data, body) {
     PR_ClearProgs(cl_qcvm);
     server_context.sv = saved.sv;
     pr_profile.headerCrc = saved.crc;
-    restoreSlots();
   }
 }
 
@@ -114,7 +110,7 @@ function sendCommand(command) {
     maxsize: net.net_message.maxsize,
     cursize: net.net_message.cursize,
     common: msg_state.net_message,
-    QGetMessage: net.net_drivers[0].QGetMessage,
+    driver: net.net_drivers[0],
   };
   const sock = {
     driver: 0,
@@ -139,17 +135,18 @@ function sendCommand(command) {
     privileged: false,
     edict: EDICT_NUM(1),
   };
-  const restoreServer = SV_TestState({ client, sv: { time: 12.5 } });
+  // host_client is null outside a client's command
+  const restoreServer = SV_TestState({ client: null, sv: { time: 12.5 } });
   try {
-    net.net_drivers[0].QGetMessage = net_loop.Loop_GetMessage;
+    net.net_drivers[0] = { QGetMessage: net_loop.Loop_GetMessage };
     msg_state.net_message = net.net_message;
     net.net_message.data = new Uint8Array(net.NET_MAXMESSAGE);
     net.net_message.maxsize = net.NET_MAXMESSAGE;
     common.SZ_Clear(net.net_message);
-    assertEqual(SV_ReadClientMessage(), true, `${command}: read`);
-    assertEqual(host_state.host_client, client, `${command}: host_client`);
+    assertEqual(SV_ReadClientMessage(client), true, `${command}: read`);
+    assertEqual(host_state.host_client, null, `${command}: host_client after`);
   } finally {
-    net.net_drivers[0].QGetMessage = saved.QGetMessage;
+    net.net_drivers[0] = saved.driver;
     net.net_message.data = saved.data;
     net.net_message.maxsize = saved.maxsize;
     net.net_message.cursize = saved.cursize;

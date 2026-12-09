@@ -7,7 +7,6 @@ import { Sys_Error, Sys_FloatTime, Sys_Printf } from "../platform/sys.ts";
 import { INPUT_RegisterPort } from "../platform/input_port.ts";
 import {
   Storage_GetSetting,
-  Storage_RemoveSetting,
   Storage_SetSetting,
 } from "../platform/storage_port.ts";
 import { STORAGE_RegisterPort } from "../platform/userdata_port.ts";
@@ -18,24 +17,21 @@ import {
   Con_DPrintf,
   Con_Printf,
   Con_SetPrintFunctions,
-  LOC_Init,
-  LOC_Shutdown,
   MSG_WriteByte,
   Q_atoi,
   SZ_Clear,
-} from "./common.ts";
+} from "./common/common.ts";
+import { LOC_Init, LOC_Shutdown } from "./common/loc.ts";
 import { svc_disconnect } from "./protocol_defs.ts";
 import { MAX_SCOREBOARD } from "./engine_defs.ts";
 import {
   Cvar_FindVar,
   Cvar_RegisterVariable,
-  Cvar_Reset,
   Cvar_SetServerBroadcast,
   Cvar_SetValue,
-  Cvar_StorageKey,
   cvar_t,
   Cvar_WriteVariables,
-} from "./cvar.ts";
+} from "./console/cvar.ts";
 import {
   Cbuf_AddText,
   Cbuf_Execute,
@@ -48,24 +44,24 @@ import {
   Cmd_Exists,
   Cmd_Init,
   Cmd_SetExecFilter,
-} from "./cmd.ts";
+} from "./console/cmd.ts";
 import { Memory_Init } from "./zone.ts";
 import { HostEndGame, HostError } from "./host_error.ts";
 import {
-  BASE_PATH_ID,
   COM_FindFile,
   COM_LoadFile,
   COM_ModDirs,
   COM_PreloadLooseConfigs,
-} from "./pak.ts";
-import { key_game, Key_Init, Key_WriteBindings } from "./keys.ts";
+} from "./pak/pak.ts";
+import { BASE_PATH_ID } from "./pak/pak_format.ts";
+import { key_game, Key_Init, Key_WriteBindings } from "./keys/keys.ts";
 import {
-  _sprintf,
   Con_DPrintf as RealConDPrintf,
   Con_Init,
   Con_Printf as RealConPrintf,
-  USER_FILE_PREFIX,
-} from "./console.ts";
+  sprintf,
+} from "./console/console.ts";
+import { USER_FILE_PREFIX } from "./console/console_host.ts";
 import { PR_Init } from "./progs/pr_edict.ts";
 import { Mod_ClearAll, Mod_Init, R_InitTextures } from "./model/model.ts";
 import {
@@ -123,9 +119,9 @@ import {
   qcvm,
   sv_qcvm,
 } from "./progs/progs_state.ts";
-import { key_state } from "./key_state.ts";
-import { COM_MissionPacks } from "./com_args.ts";
-import { com_args_state } from "./com_args_state.ts";
+import { key_state } from "./keys/key_state.ts";
+import { COM_MissionPacks } from "./common/com_args.ts";
+import { com_args_state } from "./common/com_args_state.ts";
 
 // A server can always be started, even if the system started out as a client
 // to a remote system.
@@ -410,41 +406,6 @@ function Host_StoredFile(
   return Storage_GetSetting(keyFor(null));
 }
 
-// Deviation (Icaro), once: gl_farclip's default was id's 4096 until it went to
-// QuakeSpasm's 65536, and the cvar is archived, so an older install has "4096"
-// saved, in its cvar setting and in its config. Far sky is then clipped, and
-// with gl_clear 0 shows earlier frames. Only the exact old default is dropped,
-// and a 4096 chosen afterwards (the Draw distance menu) is kept: the settings
-// key marks the cvar setting as done, the comment line marks a config written
-// since. A URL's ?cfg.gl_farclip is applied after the configs, so it holds.
-
-const OLD_FARCLIP = "4096";
-const FARCLIP_DONE_KEY = "icaro_farclip_migrated";
-const FARCLIP_DONE_LINE = "// gl_farclip default migrated\n";
-
-/** Resets a cvar that registration loaded from the old default's setting */
-function Host_MigrateFarclipCvar(): void {
-  const farclip = Cvar_FindVar("gl_farclip");
-  if (farclip === null || Storage_GetSetting(FARCLIP_DONE_KEY) !== null) return;
-  // the old default's setting is id1's, which a directory without its own
-  // reads: a reset in another directory saves to that one's key only
-  const id1Key = Cvar_StorageKey(null, farclip.name);
-  if (Storage_GetSetting(id1Key) === OLD_FARCLIP) Storage_RemoveSetting(id1Key);
-  if (farclip.string === OLD_FARCLIP) {
-    Cvar_Reset(farclip.name);
-  }
-  Storage_SetSetting(FARCLIP_DONE_KEY, "1");
-}
-
-/** A saved config from before the marker, without its old default line */
-function Host_MigrateFarclipConfig(config: string): string {
-  if (config.includes(FARCLIP_DONE_LINE)) return config;
-  return config.replace(
-    new RegExp(`^(?:seta )?gl_farclip "${OLD_FARCLIP}"\n`, "m"),
-    "",
-  );
-}
-
 /**
  * Web-only: what exec runs for the startup configs (Cmd_SetExecFilter).
  *
@@ -482,11 +443,10 @@ function Host_ExecFilter(name: string, text: string | null): string | null {
   const lower = name.toLowerCase();
   if (lower === "config.cfg") {
     host_savedconfig_done = true;
-    Host_MigrateFarclipCvar();
     const saved = Host_StoredFile(lower, text !== null, Host_ConfigKeyFor);
     if (saved !== null) {
       Con_Printf("Loaded saved config from localStorage\n");
-      return Host_DropUnknownCvars(Host_MigrateFarclipConfig(saved));
+      return Host_DropUnknownCvars(saved);
     }
   }
 
@@ -682,7 +642,7 @@ export function Host_CheckAutosave(): void {
     sv_autosave.value === 0 || sv_autosave_interval.value <= 0 ||
     svs.maxclients !== 1 || clhost.cl.intermission !== 0
   ) return;
-  const client = svs.clients![0];
+  const client = svs.clients[0];
   if (client.active !== true || client.edict === null) return;
   const v = client.edict.v;
   const health = v.health;
@@ -829,7 +789,7 @@ export function Host_Frame(time: number): void {
   serverprofile_timetotal = 0;
   let c = 0;
   const clients = svs.clients;
-  for (let i = 0; clients !== null && i < svs.maxclients; i++) {
+  for (let i = 0; i < clients.length && i < svs.maxclients; i++) {
     if (clients[i].active) {
       c++;
     }
@@ -1197,7 +1157,7 @@ function _Host_SendCmd(lookframetime: number): void {
 // with no arguments is left as it is, because callers join map, model and
 // player names into it, and a % in one isn't a conversion.
 function _Host_FormatMessage(format: string, args: unknown[]): string {
-  return args.length === 0 ? String(format) : _sprintf(format, ...args);
+  return args.length === 0 ? String(format) : sprintf(format, ...args);
 }
 
 // Host_Error
@@ -1322,20 +1282,14 @@ export function Host_ShutdownServer(crash: boolean): void {
   let count;
   do {
     count = 0;
-    for (let i = 0; clients !== null && i < svs.maxclients; i++) {
-      host_state.host_client = clients[i];
-      if (
-        host_state.host_client.active &&
-        host_state.host_client.message.cursize > 0
-      ) {
-        if (NET_CanSendMessage(host_state.host_client.netconnection)) {
-          NET_SendMessage(
-            host_state.host_client.netconnection,
-            host_state.host_client.message,
-          );
-          SZ_Clear(host_state.host_client.message);
+    for (let i = 0; i < clients.length && i < svs.maxclients; i++) {
+      const client = clients[i];
+      if (client.active && client.message.cursize > 0) {
+        if (NET_CanSendMessage(client.netconnection)) {
+          NET_SendMessage(client.netconnection, client.message);
+          SZ_Clear(client.message);
         } else {
-          NET_GetMessage(host_state.host_client.netconnection);
+          NET_GetMessage(client.netconnection);
           count++;
         }
       }
@@ -1357,10 +1311,9 @@ export function Host_ShutdownServer(crash: boolean): void {
   }
 
   // drop all active clients
-  for (let i = 0; clients !== null && i < svs.maxclients; i++) {
+  for (let i = 0; i < clients.length && i < svs.maxclients; i++) {
     if (clients[i] != null && clients[i].active) {
-      host_state.host_client = clients[i];
-      SV_DropClient(crash);
+      SV_DropClient(clients[i], crash);
     }
   }
 
@@ -1404,12 +1357,7 @@ export function Host_WriteConfiguration(): boolean {
     return false;
   }
 
-  // marked only once the cvar is migrated: a page closed before config.cfg has
-  // run still holds the old setting
-  const mark = Storage_GetSetting(FARCLIP_DONE_KEY) === null ?
-    "" :
-    FARCLIP_DONE_LINE;
-  const config = mark + Key_WriteBindings() + Cvar_WriteVariables();
+  const config = Key_WriteBindings() + Cvar_WriteVariables();
 
   if (Storage_SetSetting(Host_ConfigKey(), config) === false) {
     Con_Printf("Couldn't save config.\n");

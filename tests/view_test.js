@@ -4,7 +4,7 @@
 import { assertEqual, assertNear } from "./support/assert.js";
 import { sbar_state } from "../src/games/quake/sbar_state.ts";
 import { TC_BindClient, TC_Set } from "./support/client_bind.js";
-import { msg_state } from "../src/core/msg_state.ts";
+import { msg_state } from "../src/core/common/msg_state.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
@@ -32,11 +32,11 @@ const { CSHIFT_DAMAGE, NUM_CSHIFTS } = await import(
   "../src/core/client/client.ts"
 );
 const { Cvar_SetValue, Cvar_RegisterVariable } = await import(
-  "../src/core/cvar.ts"
+  "../src/core/console/cvar.ts"
 );
 const { CL_ParseClientdata } = await import("../src/core/client/cl_parse.ts");
 const net = await import("../src/core/net/net.ts");
-const common = await import("../src/core/common.ts");
+const common = await import("../src/core/common/common.ts");
 const { SU_PUNCH1 } = await import("../src/games/shared/protocol.ts");
 
 const { cl, cls } = client;
@@ -45,7 +45,7 @@ const { sv } = await import("../src/core/server/server.ts");
 
 const { r_refdef } = await import("../src/core/render.ts");
 
-const { Cvar_FindVar, Cvar_Set } = await import("../src/core/cvar.ts");
+const { Cvar_FindVar, Cvar_Set } = await import("../src/core/console/cvar.ts");
 
 const { CONTENTS_EMPTY, CONTENTS_SOLID } = await import(
   "../src/core/bspfile.ts"
@@ -57,7 +57,7 @@ const { CL_SetPlayerInfo, CL_GetPredictedPlayer } = await import(
   "../src/core/client/cl_pred.ts"
 );
 
-const { R_AddEfrags, R_Efrag_SetExternals } = await import(
+const { R_AddEfrags, R_Efrag_Init } = await import(
   "../src/core/gl_refrag.ts"
 );
 
@@ -162,7 +162,7 @@ Deno.test("efrags are allocated on demand once the pool is used up", () => {
   };
 
   try {
-    R_Efrag_SetExternals({ cl });
+    R_Efrag_Init(cl);
     cl.worldmodel = { nodes: [leaf] };
     cl.free_efrags = null;
 

@@ -5,6 +5,7 @@
 
 import { Sys_Printf } from "./sys.ts";
 import type { SizeBufLike } from "./net_framing.ts";
+import { Port_Register } from "./port_register.ts";
 
 /** The dynamic resolution controller's state (vid_dynres.ts DynRes_NewState) */
 export interface DynResStateLike {
@@ -51,7 +52,7 @@ export interface HostHiddenClientLike {
 /** What HostHidden_TellJoiners reads of svs (server.ts server_static_t). */
 export interface HostHiddenServerLike {
   maxclients: number;
-  clients: HostHiddenClientLike[] | null;
+  clients: HostHiddenClientLike[];
 }
 
 export interface HostHiddenPort {
@@ -97,11 +98,5 @@ export const host_hidden_port: HostHiddenPort = {
 };
 
 export function HOSTHIDDEN_RegisterPort(hooks: Partial<HostHiddenPort>): void {
-  const target = host_hidden_port as unknown as Record<string, unknown>;
-  for (const key of Object.keys(hooks)) {
-    const val = (hooks as Record<string, unknown>)[key];
-    if (Object.hasOwn(host_hidden_port, key) && val !== undefined) {
-      target[key] = val;
-    }
-  }
+  Port_Register(host_hidden_port, hooks);
 }

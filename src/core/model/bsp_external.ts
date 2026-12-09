@@ -1,0 +1,355 @@
+/**
+ * External BSP sidecar and override loaders: QuakeSpasm/Ironwail external
+ * textures (`textures/<map>/`, `textures/`, `_glow`/`_luma`), LordHavoc `.lit`
+ * and BSPX `RGBLIGHTING` coloured lighting, QuakeSpasm external `.ent` /
+ * `@<crc>.ent` entity overrides, and `.vis` (`vispatch_t`) visibility/leaf
+ * patches.
+ *
+ * All functions accept an explicit `BspLoadContext` with zero ambient
+ * `mod_base` or `bspx_lumps` globals.
+ *
+ * Origin: WinQuake/gl_model.c; QuakeSpasm Quake/gl_model.c; Ironwail Quake/gl_model.c; Quakespasm-Spiked Quake/gl_model.c
+ *
+ * @module
+ */
+
+import { MAX_MAP_LEAFS } from "../bspfile.ts";
+import { Image_FindExternal } from "../image.ts";
+import { Con_DPrintf, Con_Printf } from "../common/common.ts";
+import { COM_SkipPath, COM_StripExtension } from "../common/path.ts";
+import { COM_FindFile, COM_GameDirName } from "../pak/pak.ts";
+import { COM_EntFileCRCName } from "../pak/pak_format.ts";
+import { server_context } from "../server_context.ts";
+import type { CvarDesc } from "../../platform/vid_state.ts";
+import type { texture_t } from "./mod_types.ts";
+import {
+  Mod_LoadClientAssets,
+  Mod_LoadExternalTextureHook,
+} from "./mod_shared.ts";
+import { readString } from "./model_cache.ts";
+import {
+  BSP_FORMAT_29,
+  type BspLoadContext,
+  findBspxLump,
+} from "./bsp_bspx.ts";
+
+/** QuakeSpasm cvar: when non-zero, `maps/<name>.ent` replaces the BSP's entities. */
+export const external_ents: CvarDesc = {
+  name: "external_ents",
+  string: "1",
+  value: 1,
+  archive: true,
+};
+
+/** QuakeSpasm cvar: when non-zero, a `.vis` patch replaces the server world's visibility and leafs. */
+export const external_vis: CvarDesc = {
+  name: "external_vis",
+  string: "1",
+  value: 1,
+  archive: true,
+};
+
+/** Validated compressed PVS and BSP29 leaf payload extracted from an external `.vis` patch. */
+export interface ExternalVisData {
+  /** Compressed PVS bytes from the matching `vispatch_t` entry. */
+  readonly vis: Uint8Array;
+  /** Raw BSP29 `dleaf_t` bytes from the matching `vispatch_t` entry. */
+  readonly leafs: Uint8Array;
+}
+
+// vispatch_t: char mapname[32], int filelen (of the data after the header)
+const VISPATCH_NAME_LEN = 32;
+const VISPATCH_HEADER_LEN = 36;
+const SIZEOF_DLEAF = 28;
+
+/**
+ * Returns `true` when an override at `pathId` lives in a lower-priority game
+ * directory than the map itself, so a mod's map never picks up `id1`'s files
+ * for a map of the same name.
+ */
+function fromLowerGameDir(
+  ctx: BspLoadContext,
+  filename: string,
+  pathId: number,
+): boolean {
+  const map = COM_FindFile(ctx.mod.name);
+  if (map === null || pathId >= map.path_id) return false;
+  Con_DPrintf("ignored %s from a gamedir with lower priority\n", filename);
+  return true;
+}
+
+/**
+ * QuakeSpasm `gl_model.c` `Mod_LoadTextures` external texture lookup: searches
+ * `textures/<mapname>/` then `textures/`. Liquids (`*` or `!`) are looked up
+ * as `#name` with no fullbright layer; other textures also look for `_glow`,
+ * else `_luma`, as their fullbright layer. Sky textures are not replaced.
+ */
+export function loadExternalTexture(
+  ctx: BspLoadContext,
+  tx: texture_t,
+): void {
+  const mapname = COM_StripExtension(ctx.mod.name.substring(5));
+  const c = tx.name.charAt(0);
+  const liquid = c === "*" || c === "!";
+  // this also replaces the '*' with a '#'
+  const name = liquid === true ? "#" + tx.name.substring(1) : tx.name;
+
+  let base = Image_FindExternal("textures/" + mapname + "/" + name);
+  if (base === null) {
+    base = Image_FindExternal("textures/" + name);
+  }
+  if (base === null) {
+    return;
+  }
+
+  let glow: string | null = null;
+  if (liquid === false) {
+    const found = COM_StripExtension(base);
+    glow = Image_FindExternal(found + "_glow");
+    if (glow === null) {
+      glow = Image_FindExternal(found + "_luma");
+    }
+  }
+
+  Mod_LoadExternalTextureHook(tx.gl_texture, base, glow, false);
+}
+
+/**
+ * Loads BSP lightmap samples into `ctx.mod.lightdata` (`Ironwail`
+ * `Mod_LoadLighting`): prefers a valid `QLIT` v1 `.lit` file from the map's
+ * game directory or higher, then a BSPX `RGBLIGHTING` lump (`Quakespasm-Spiked`),
+ * and finally falls back to the BSP's monochrome lighting lump. Hosts with
+ * client-asset loading disabled skip `.lit` and `RGBLIGHTING`.
+ */
+export function loadLightingData(
+  ctx: BspLoadContext,
+  fileofs: number,
+  filelen: number,
+): void {
+  // Deliberate deviation (Ironwail Mod_LoadLighting, "lit support via
+  // lordhavoc"): use maps/<name>.lit coloured lighting when there is a good
+  // one, else the BSP's mono light data. Unlike Ironwail, mono data is not
+  // expanded to RGB: it stays one byte a sample and litfile tells the
+  // renderer which it is, so maps without a .lit cost nothing extra. A host
+  // that loads no client assets (dedicated, headless) does not read the .lit.
+  // COM_EnsureFile fetches the .lit with its map (pak.ts COM_EnsureLitFile).
+  // Without a good .lit, a BSPX RGBLIGHTING lump is the RGB data, as in
+  // Quakespasm-Spiked (litfile then means "lightdata is RGB", whichever
+  // source it came from).
+  const loadmodel = ctx.mod;
+  loadmodel.lightdata = null;
+  loadmodel.litfile = false;
+
+  const clientAssets = Mod_LoadClientAssets();
+
+  // LordHavoc: check for a .lit file
+  const litfilename = COM_StripExtension(loadmodel.name) + ".lit";
+  const lit = clientAssets === true ? COM_FindFile(litfilename) : null;
+  if (
+    lit !== null &&
+    fromLowerGameDir(ctx, litfilename, lit.path_id) === false
+  ) {
+    // use lit file only from the same gamedir as the map
+    // itself or from a searchpath with higher priority.
+    const data = lit.data;
+    if (
+      lit.size >= 8 &&
+      data[0] === 0x51 &&
+      data[1] === 0x4c &&
+      data[2] === 0x49 &&
+      data[3] === 0x54
+    ) { // "QLIT"
+      const version = data[4] | (data[5] << 8) | (data[6] << 16) |
+        (data[7] << 24);
+      if (version === 1) {
+        if (8 + filelen * 3 === lit.size) {
+          Con_DPrintf("%s loaded\n", litfilename);
+          // a view of the pak data: nothing writes lightdata
+          loadmodel.lightdata = data.subarray(8, lit.size);
+          loadmodel.litfile = true;
+          return;
+        }
+
+        Con_Printf(
+          "Outdated .lit file (%s should be %d bytes, not %d)\n",
+          litfilename,
+          8 + filelen * 3,
+          lit.size,
+        );
+      } else {
+        Con_Printf("Unknown .lit file version (%d)\n", version);
+      }
+    } else {
+      Con_Printf("Corrupt .lit file (old version?), ignoring\n");
+    }
+  }
+
+  const rgb = clientAssets === true ? findBspxLump(ctx, "RGBLIGHTING") : null;
+  if (
+    rgb !== null &&
+    (filelen === 0 || (rgb.filelen !== 0 && rgb.filelen === filelen * 3))
+  ) {
+    loadmodel.lightdata = ctx.bytes.slice(
+      rgb.fileofs,
+      rgb.fileofs + rgb.filelen,
+    );
+    loadmodel.litfile = true;
+    Con_DPrintf("bspx ldr lighting loaded\n");
+    return;
+  }
+
+  if (filelen === 0) {
+    return;
+  }
+
+  loadmodel.lightdata = ctx.bytes.slice(fileofs, fileofs + filelen);
+}
+
+/**
+ * Searches for a QuakeSpasm external entity override (`maps/<name>@<crc>.ent`,
+ * else `maps/<name>.ent`) at or above the map's game directory, returning its
+ * NUL-terminated entity string or `null` when absent or ignored.
+ */
+export function loadExternalEntities(
+  ctx: BspLoadContext,
+  lump: Uint8Array,
+): string | null {
+  const basename = COM_StripExtension(ctx.mod.name);
+
+  let filename = COM_EntFileCRCName(basename, lump);
+  let ents = COM_FindFile(filename);
+  if (ents === null) {
+    filename = basename + ".ent";
+    ents = COM_FindFile(filename);
+  }
+  if (ents === null || fromLowerGameDir(ctx, filename, ents.path_id) === true) {
+    return null;
+  }
+
+  Con_DPrintf("Loaded external entity file %s\n", filename);
+  return readString(ents.data, 0, ents.data.length);
+}
+
+/**
+ * Returns `true` when `ctx.mod` is the active local server's world map
+ * (`QuakeSpasm` `gl_model.c` `loadname == sv.name`). Clients connected to a
+ * remote server have no `sv` and keep the BSP's embedded visibility.
+ */
+export function isServerWorld(ctx: BspLoadContext): boolean {
+  const sv = server_context.sv;
+  if (sv === null || sv.modelname === "") return false;
+  const loadname = COM_StripExtension(COM_SkipPath(ctx.mod.name));
+  return loadname.toLowerCase() === sv.name.toLowerCase();
+}
+
+/**
+ * Searches `maps/<name>.vis` then `<gamedir>.vis` for a `vispatch_t` entry
+ * matching `ctx.mod`'s filename, returning the slice starting immediately
+ * after the matching header or `null` if absent or rejected by directory priority.
+ */
+function findVisibilityExternal(ctx: BspLoadContext): Uint8Array | null {
+  const mapfile = COM_SkipPath(ctx.mod.name);
+
+  let visfilename = "maps/" + COM_StripExtension(mapfile) + ".vis";
+  let file = COM_FindFile(visfilename);
+  if (file === null) {
+    visfilename = COM_GameDirName() + ".vis";
+    file = COM_FindFile(visfilename);
+  }
+  if (
+    file === null || fromLowerGameDir(ctx, visfilename, file.path_id) === true
+  ) {
+    return null;
+  }
+
+  const data = file.data;
+  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  let pos = 0;
+  while (pos + VISPATCH_HEADER_LEN <= data.length) {
+    const filelen = view.getInt32(pos + VISPATCH_NAME_LEN, true);
+    if (filelen <= 0) return null; // bad entry: don't trust the rest
+    const name = readString(data, pos, VISPATCH_NAME_LEN);
+    if (name.toLowerCase() === mapfile.toLowerCase()) {
+      Con_DPrintf("Found external VIS %s\n", visfilename);
+      return data.subarray(pos + VISPATCH_HEADER_LEN);
+    }
+    pos += VISPATCH_HEADER_LEN + filelen;
+  }
+
+  Con_DPrintf("%s not found in %s\n", mapfile, visfilename);
+  return null;
+}
+
+/**
+ * Validates that a `.vis` patch's BSP29 leaf block fits `ctx.mod`'s world
+ * `visleafs` count, `MAX_MAP_LEAFS`, and `nummarksurfaces`. Deliberate
+ * deviation: C errors or reads out of bounds; here invalid entries fall back
+ * to the BSP's own visibility and leafs.
+ */
+export function externalLeafsFit(
+  ctx: BspLoadContext,
+  leafs: Uint8Array,
+  visleafs: number,
+): boolean {
+  const count = leafs.length / SIZEOF_DLEAF;
+  // leaf 0 is the solid leaf, then the world's visleafs
+  if (
+    Number.isInteger(count) === false ||
+    count <= visleafs ||
+    count > MAX_MAP_LEAFS
+  ) {
+    return false;
+  }
+
+  const view = new DataView(leafs.buffer, leafs.byteOffset, leafs.byteLength);
+  const nummarksurfaces = ctx.mod.nummarksurfaces;
+  for (let ofs = 0; ofs < leafs.length; ofs += SIZEOF_DLEAF) {
+    const first = view.getUint16(ofs + 20, true);
+    if (first + view.getUint16(ofs + 22, true) > nummarksurfaces) return false;
+  }
+  return true;
+}
+
+/**
+ * Attempts to read a QuakeSpasm external `.vis` patch (`vispatch_t`) for a
+ * BSP29 server world map (`Mod_LoadVisibilityExternal`). Returns both the
+ * compressed PVS and raw BSP29 leaf bytes when valid, or `null` so the caller
+ * falls back to the BSP's embedded visibility and leaf lumps.
+ */
+export function loadVisibilityExternal(
+  ctx: BspLoadContext,
+  visleafs: number,
+): ExternalVisData | null {
+  if (
+    ctx.format !== BSP_FORMAT_29 ||
+    external_vis.value === 0 ||
+    isServerWorld(ctx) === false
+  ) {
+    return null;
+  }
+
+  const data = findVisibilityExternal(ctx);
+  if (data === null) return null;
+
+  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  // Read a length-prefixed block at ofs, or null when empty or cut short.
+  const readBlock = (ofs: number): Uint8Array | null => {
+    if (ofs + 4 > data.length) return null;
+    const len = view.getInt32(ofs, true);
+    if (len <= 0 || ofs + 4 + len > data.length) return null;
+    return data.subarray(ofs + 4, ofs + 4 + len);
+  };
+
+  const vis = readBlock(0);
+  const leafs = vis === null ? null : readBlock(4 + vis.length);
+  if (
+    vis === null ||
+    leafs === null ||
+    externalLeafsFit(ctx, leafs, visleafs) === false
+  ) {
+    Con_DPrintf("External VIS data failed, using standard vis.\n");
+    return null;
+  }
+
+  return { vis, leafs };
+}

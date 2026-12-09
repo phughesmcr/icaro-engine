@@ -16,7 +16,7 @@ const gl_rlight = await import("../src/render/gl_rlight.ts");
 const glquake = await import("../src/render/glquake.ts");
 const bspfile = await import("../src/core/bspfile.ts");
 const { cl } = await import("../src/core/client/client.ts");
-const { COM_AddPack } = await import("../src/core/pak.ts");
+const { COM_AddPack } = await import("../src/core/pak/pak.ts");
 const { TR_BindClient } = await import("./support/render_bind.js");
 TR_BindClient();
 
@@ -119,7 +119,9 @@ function buildBspWithTexture(width, height) {
 }
 
 Deno.test("a texture that is not 16 aligned loads with a warning", async () => {
-  const { Con_SetPrintFunctions } = await import("../src/core/common.ts");
+  const { Con_SetPrintFunctions } = await import(
+    "../src/core/common/common.ts"
+  );
   // QuakeSpasm and Ironwail gl_model.c Mod_LoadTextures: Con_Warning, after
   // the zero size check, so a zero sized texture gets only that message.
   const printed = [];

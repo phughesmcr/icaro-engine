@@ -63,7 +63,8 @@ switch.
 - No CSQC call while server QuakeC is running (its stack depth is above 0); that
   frame draws the classic HUD, as Ironwail's `Sbar_Draw` does when a VM is
   already active (`!qcvm`). It happens: during signon `Con_Printf` redraws the
-  screen (`console.ts`), a server builtin's print included. `Host_Error` resets
+  screen (`src/core/console/console_host.ts`), a server builtin's print
+  included. `Host_Error` resets
   both depths.
 - Gate: `server_bench` checksums and times, before and after. If a `let` binding
   costs measurably, keep `const qcvm` and copy the fields on a switch.
@@ -77,7 +78,7 @@ outside (the client's builtin table is in `cl_csqc.ts`):
 | `progs.ts`               | temp-string index, zone lists                                                    | offsets into one VM's string table                                 |
 | `progs.ts`               | `G_VECTOR` views                                                                 | keyed on `pr_globals_float`: every switch would rebuild (allocate) |
 | `pr_edict.ts`            | field, global and function name indexes                                          | keyed on the def tables: every switch would rebuild                |
-| `pr_edict.ts`            | `gefvCache`, `pr_extfields`                                                      | server only                                                        |
+| `pr_edict.ts`            | `pr_extfields`                                                                   | server only                                                        |
 | `pr_builtins.ts`         | `qctoken`                                                                        | tokens from one program must not reach the other                   |
 | `pr_cmds.ts`             | the builtin table                                                                | a second table, `csqc` slots; unlisted numbers stay `PF_Fixme`     |
 | `pr_cmds.ts`             | `sv_customstats`                                                                 | server only: loading `csprogs.dat` must not clear it               |
@@ -92,7 +93,8 @@ outside (the client's builtin table is in `cl_csqc.ts`):
   `player_localentnum`) are found by name once, at load, and the offsets kept.
   `view_angles`, `clientcommandframe` and `servercommandframe` are not looked
   up: the HUD set never writes them, as in Ironwail.
-- The loader has one parse, which fills the active VM. The server's
+- The loader has one parse (`pr_file.ts`), whose result replaces the active
+  VM's program in one step, so a bad file never leaves half a program in it. The server's
   `PR_LoadProgs` adds the server-only steps (`pr_effects_mask`,
   `sv_customstats`, extension fields). `PR_LoadClientProgs` loads `csprogs.dat`
   and is not fatal: a wrong version or CRC, or a malformed file, prints a
@@ -162,8 +164,10 @@ demos). On the player's own server they behave as in Ironwail.
 | `break` #6         | crashes on purpose            | prints (deviation, local too)                                                                                     |
 | `cvar` #45         | reads any cvar                | the same: a value can leave only through `cmd`, if the player's own program sends it                              |
 
-The `cmd` allowance goes inside the server-text gate in `cmd.ts`, so that a `;`
-cannot carry an unlisted command past it. Tests cover that.
+The `cmd` allowance goes inside the server-text gate in
+`src/core/console/cmd_system.ts` (fed by `src/core/console/cbuf.ts` and
+re-exported via `src/core/console/cmd.ts`), so that a `;` cannot carry an
+unlisted command past it. Tests cover that.
 
 ## Custom stats
 

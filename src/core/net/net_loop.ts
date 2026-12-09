@@ -1,7 +1,7 @@
 // Origin: WinQuake/net_loop.c; WinQuake/net_loop.h
 // loopback network driver
 
-import { Con_Printf, SZ_Clear, SZ_Write } from "../common.ts";
+import { Con_Printf, SZ_Clear, SZ_Write } from "../common/common.ts";
 import { Sys_Error } from "../../platform/sys.ts";
 import {
   hostcache,
@@ -10,12 +10,19 @@ import {
   net_message,
   type qsocket_t,
 } from "./net.ts";
-import type { SizeBufLike } from "../../platform/net_framing.ts";
+import type {
+  NetReceived,
+  NetSent,
+  SizeBufLike,
+} from "../../platform/net_framing.ts";
 import { net_state } from "./net_state.ts";
 import { server_context } from "../server_context.ts";
 import { NET_NewQSocket } from "./net_qsocket.ts";
 
 let localconnectpending = false;
+/** NET_Init puts this driver first; a sock.driver of 0 means loopback */
+const LOOP_DRIVER = 0;
+
 let loop_client: qsocket_t | null = null;
 let loop_server: qsocket_t | null = null;
 
@@ -46,9 +53,9 @@ function Loop_SizeQueue(sock: qsocket_t): void {
   }
 }
 
-export function Loop_Init(): number {
+export function Loop_Init(): boolean {
   // In browser, we always support loopback (not dedicated)
-  return 0;
+  return true;
 }
 
 export function Loop_Shutdown(): void {
@@ -72,7 +79,7 @@ export function Loop_SearchForHosts(_xmit: boolean): void {
   hostcache[0].map = sv.name;
   hostcache[0].users = net_state.net_activeconnections;
   hostcache[0].maxusers = svs !== null ? svs.maxclients : 0;
-  hostcache[0].driver = net_state.net_driverlevel;
+  hostcache[0].driver = LOOP_DRIVER;
   hostcache[0].cname = "local";
 }
 
@@ -101,7 +108,7 @@ export function Loop_Connect(host: string | null): qsocket_t | null {
   localconnectpending = true;
 
   if (!loop_client) {
-    loop_client = NET_NewQSocket();
+    loop_client = NET_NewQSocket(LOOP_DRIVER);
     if (loop_client === null) {
       Con_Printf("Loop_Connect: no qsocket available\n");
       return null;
@@ -112,11 +119,10 @@ export function Loop_Connect(host: string | null): qsocket_t | null {
   Loop_SizeQueue(loop_client);
 
   loop_client.receiveMessageLength = 0;
-  loop_client.sendMessageLength = 0;
   loop_client.canSend = true;
 
   if (!loop_server) {
-    loop_server = NET_NewQSocket();
+    loop_server = NET_NewQSocket(LOOP_DRIVER);
     if (loop_server === null) {
       Con_Printf("Loop_Connect: no qsocket available\n");
       return null;
@@ -127,7 +133,6 @@ export function Loop_Connect(host: string | null): qsocket_t | null {
   Loop_SizeQueue(loop_server);
 
   loop_server.receiveMessageLength = 0;
-  loop_server.sendMessageLength = 0;
   loop_server.canSend = true;
 
   loop_client.driverdata = loop_server;
@@ -146,10 +151,8 @@ export function Loop_CheckNewConnections(): qsocket_t | null {
   // them unchecked too)
   const server = loop_server!;
   const client = loop_client!;
-  server.sendMessageLength = 0;
   server.receiveMessageLength = 0;
   server.canSend = true;
-  client.sendMessageLength = 0;
   client.receiveMessageLength = 0;
   client.canSend = true;
   return server;
@@ -159,12 +162,13 @@ function IntAlign(value: number): number {
   return (value + (4 - 1)) & (~(4 - 1)); // sizeof(int) = 4
 }
 
-export function Loop_GetMessage(sock: qsocket_t): number {
+export function Loop_GetMessage(sock: qsocket_t): NetReceived {
   if (sock.receiveMessageLength === 0) {
     return 0;
   }
 
-  const ret = sock.receiveMessage[0];
+  // Loop_SendMessage wrote 1, Loop_SendUnreliableMessage 2
+  const ret = sock.receiveMessage[0] === 1 ? 1 : 2;
   const length = sock.receiveMessage[1] + (sock.receiveMessage[2] << 8);
   // alignment byte skipped here
   SZ_Clear(net_message);
@@ -191,7 +195,7 @@ export function Loop_GetMessage(sock: qsocket_t): number {
   return ret;
 }
 
-export function Loop_SendMessage(sock: qsocket_t, data: SizeBufLike): number {
+export function Loop_SendMessage(sock: qsocket_t, data: SizeBufLike): NetSent {
   if (!sock.driverdata) {
     return -1;
   }
@@ -230,7 +234,7 @@ export function Loop_SendMessage(sock: qsocket_t, data: SizeBufLike): number {
 export function Loop_SendUnreliableMessage(
   sock: qsocket_t,
   data: SizeBufLike,
-): number {
+): NetSent {
   if (!sock.driverdata) {
     return -1;
   }
@@ -281,7 +285,6 @@ export function Loop_Close(sock: qsocket_t): void {
   }
 
   sock.receiveMessageLength = 0;
-  sock.sendMessageLength = 0;
   sock.canSend = true;
   if (sock === loop_client) {
     loop_client = null;

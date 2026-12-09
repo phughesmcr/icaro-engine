@@ -22,7 +22,7 @@ import {
 import { R_SetupFog, R_SpriteMaterial } from "./gl_rmain.ts";
 import { R_WarmupMeshes } from "./gl_rsurf.ts";
 import { R_GetParticleMaterial } from "./r_part.ts";
-import { Con_DPrintf } from "../core/common.ts";
+import { Con_DPrintf } from "../core/common/common.ts";
 import { Perf_Mark, Perf_Measure } from "../platform/perf_marks.ts";
 import { r_state } from "./r_state.ts";
 import type { FogScene, QuakeTexture } from "./glquake.ts";

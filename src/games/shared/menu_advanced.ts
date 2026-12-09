@@ -9,13 +9,13 @@ import {
   K_RIGHTARROW,
   K_UPARROW,
   key_menu,
-} from "../../core/keys.ts";
+} from "../../core/keys/keys.ts";
 import {
   Cvar_FindVar,
   Cvar_Reset,
   Cvar_SetValue,
   type cvar_t,
-} from "../../core/cvar.ts";
+} from "../../core/console/cvar.ts";
 import {
   advancedPages,
   M_CvarItem_Format,
@@ -122,7 +122,7 @@ function M_Advanced_ListPages() {
   }
 }
 
-export function M_Menu_Advanced_f() {
+export function M_Menu_Advanced_f(): void {
   M_Advanced_ListPages();
   setKeyDest(key_menu);
   menu_state.m_state = m_advanced;
@@ -136,7 +136,7 @@ function M_Advanced_DrawHeader(title: string, plaque: boolean) {
     M_DrawTransPic(16, 4, qc_services.Draw_CachePic(menu_game.pics.plaque));
   }
   const p = qc_services.Draw_CachePic(menu_game.pics.options);
-  M_DrawPic((320 - (p ? p.width : 0)) / 2, 4, p);
+  M_DrawPic((320 - (p !== null ? p.width : 0)) / 2, 4, p);
   M_PrintWhite((320 - title.length * 8) >> 1, 32, title);
 }
 

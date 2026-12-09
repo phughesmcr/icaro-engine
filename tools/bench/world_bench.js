@@ -8,8 +8,8 @@
 // Not part of the engine or the test suite. Prints median microseconds per
 // call so changes can be compared before and after on the same machine.
 
-import { COM_EnsureFile } from "../../src/core/pak.ts";
-import { Cmd_Init } from "../../src/core/cmd.ts";
+import { COM_EnsureFile } from "../../src/core/pak/pak.ts";
+import { Cmd_Init } from "../../src/core/console/cmd.ts";
 import {
   Mod_ForName,
   Mod_Init,

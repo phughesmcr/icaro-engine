@@ -216,7 +216,7 @@ from running the engine without each file, except where it says so.
 
 | File                                 | Loaded by                                                                  | Fails how                                                                                                                                                                                  |
 | ------------------------------------ | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `gfx/pop.lmp`                        | `COM_CheckRegistered` (`src/core/common.ts`), from `COM_Init` in Host_Init | **Fatal** without `pop.lmp` once a pak other than id's `pak0.pak` sets `com_modified` (`COM_LoadPackDirectory`), unless the base's own pak has `icaro-module.txt` (`COM_BaseIsOwnData`). See below. |
+| `gfx/pop.lmp`                        | `COM_CheckRegistered` (`src/core/common/common.ts`), from `COM_Init` in Host_Init | **Fatal** without `pop.lmp` once a pak other than id's `pak0.pak` sets `com_modified` (`COM_LoadPackDirectory`), unless the base's own pak has `icaro-module.txt` (`COM_BaseIsOwnData`). See below. |
 | `gfx/palette.lmp` (768 bytes)        | `Host_Init` (`host.ts`)                                                    | Warns. In the browser `VID_Init` and `Draw_Init` then have no palette; what that draws was not tried.                                                                                      |
 | `gfx/colormap.lmp`                   | `Host_Init`                                                                | Warns. Needed for lit alias models and the player colour translation.                                                                                                                      |
 | `gfx.wad`                            | `loadWad` (`client/cl_host.ts`), client hosts only                         | Warns, then **fatal** in a client with a palette: `Draw_Init` looks up `conchars` and `W_GetLumpinfo` (`wad.ts`) calls `Sys_Error` for a missing lump. Hosts with no client never load it. |
@@ -224,8 +224,8 @@ from running the engine without each file, except where it says so.
 | `gfx/conback.lmp` (320×200)          | `Draw_Init`                                                                | Warns ("Couldn't load gfx/conback.lmp"); the console has no background.                                                                                                                    |
 | `disc`, `backtile` lumps             | `Draw_Init`                                                                | Warns; `Draw_Pic` skips a null pic.                                                                                                                                                        |
 | `quake.rc`                           | `Host_Init` (`exec quake.rc`)                                              | Not tried. `exec` prints that it can't find it, and then nothing runs `default.cfg`, so no keys are bound but the WASD set `Host_Init` adds.                                               |
-| `default.cfg`                        | `exec default.cfg` in `quake.rc`                                           | Optional: `Cmd_Exec_f` (`cmd.ts`) falls back to the game module's embedded copy (`default_cfg.ts` in its folder), as Ironwail does with QuakeSpasm's.                                        |
-| `sound/misc/talk.wav`                | `console.ts`                                                               | Warns ("Couldn't load", `snd_mem.ts`) when first played.                                                                                                                                   |
+| `default.cfg`                        | `exec default.cfg` in `quake.rc`                                           | Optional: `exec` (`src/core/console/cmd_system.ts`) falls back to the game module's embedded copy (`default_cfg.ts` in its folder), as Ironwail does with QuakeSpasm's.                      |
+| `sound/misc/talk.wav`                | `src/core/console/con_buffer.ts` (wired via `console_host.ts`)             | Warns ("Couldn't load", `snd_mem.ts`) when first played.                                                                                                                                   |
 | `sound/ambience/water1.wav`, `wind2` | `S_Init` (`snd_dma.ts`)                                                    | Warns. Ambient sounds loop, so a replacement needs a `cue` chunk (`GetWavinfo`).                                                                                                           |
 
 `pop.lmp` is the one surprise. id's engine treats any pak it doesn't recognise
@@ -247,10 +247,6 @@ registered version (`Host_GameNeedsRegistered`, `host_cmd.ts`), as `?game=` and
 `-game` choose one at launch. The file in a game directory chooses the module but
 doesn't lift the check, so over any other base both checks are id's and
 QuakeSpasm's.
-
-The base also still has `icaro-base.txt`, which marked it before. The service
-worker can answer with a stored pak, so a new client can meet an older pak and an
-older client a newer one; each would stop without the marker it knows.
 
 ### Tier 2: menus and HUD
 

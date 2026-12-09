@@ -1,5 +1,6 @@
 import { assert, assertEqual } from "./support/assert.js";
-import { key_state } from "../src/core/key_state.ts"; // WebSocket transport tests: the browser driver (src/platform/browser/net_websocket.ts) and
+import { freeSocketCount } from "./support/net_sockets.js";
+import { key_state } from "../src/core/keys/key_state.ts"; // WebSocket transport tests: the browser driver (src/platform/browser/net_websocket.ts) and
 // the server driver (server/net_websocket_server.ts), connected through
 // in-memory WebSocket pairs (tests/support/fake_websocket.js).
 
@@ -19,7 +20,7 @@ const { SV_ReadClientMessage } = await import(
   "../src/core/server/sv_user.ts"
 );
 const { host_state } = await import("../src/core/host_state.ts");
-const keys = await import("../src/core/keys.ts");
+const keys = await import("../src/core/keys/keys.ts");
 const { svc_disconnect, clc_disconnect, clc_move, clc_nop } = await import(
   "../src/games/shared/protocol.ts"
 );
@@ -35,9 +36,9 @@ const {
 const {
   captureOutput,
   delay,
-  freeSocketCount,
   message,
   net_message,
+  net_state,
   setupNetServer,
   svCheckForNewClients,
   waitFor,
@@ -57,7 +58,7 @@ globalThis.WebSocket = function (url) {
   return socketFactory(url);
 };
 
-assertEqual(client.WS_Init(), 0, "WS_Init");
+assertEqual(client.WS_Init(1), true, "WS_Init");
 delete globalThis.window;
 assert(
   typeof pageHandlers.pagehide === "function",
@@ -92,9 +93,7 @@ function setupServer({ maxclients = 2, sockets = 8, config = {} } = {}) {
     maxclients,
     sockets,
   });
-  server.WS_SetDriverLevel(1);
-
-  server.WS_SetSocketAllocator(netMain.NET_NewQSocket);
+  server.WS_SetSocketAllocator((pending) => netMain.NET_NewQSocket(1, pending));
   server.WS_SetSocketFreer(netMain.NET_FreeQSocket);
   server.WS_SetConfig({
     ...DEFAULT_CONFIG,
@@ -120,7 +119,6 @@ function setupServer({ maxclients = 2, sockets = 8, config = {} } = {}) {
     server.WS_SetConfig(DEFAULT_CONFIG);
     server.WS_SetSocketAllocator(null);
     server.WS_SetSocketFreer(null);
-    server.WS_SetDriverLevel(0);
     restore();
   };
 }
@@ -347,7 +345,7 @@ Deno.test("WS: a server reads every queued move, so an impulse and a jump tap su
       1000,
       "both moves queued",
     );
-    assert(SV_ReadClientMessage(), "client kept");
+    assert(SV_ReadClientMessage(host_state.host_client), "client kept");
 
     assertEqual(edict.v.impulse, 7, "impulse");
     assertEqual(edict.v.button2, 1, "jump tap");
@@ -751,6 +749,27 @@ Deno.test("WS: a client close lets the server see the disconnect, and a reconnec
   }
 });
 
+Deno.test("WS: a connect keeps its driver when another driver loop runs meanwhile", async () => {
+  const teardown = setupServer();
+  const saved = net.net_drivers[2];
+  try {
+    useServerDriver();
+    net.net_drivers[2] = { initialized: false };
+    net_state.net_numdrivers = 3;
+
+    const connecting = client.WS_Connect("ws://127.0.0.1:4433");
+    netMain.NET_CheckNewConnections(); // as slist, listen and SV_Frame loop
+    const sock = await connecting;
+
+    assertEqual(sock.driver, 1, "the index WS_Init was given");
+    svCheckForNewClients();
+    client.WS_Close(sock);
+  } finally {
+    net.net_drivers[2] = saved;
+    await teardown();
+  }
+});
+
 Deno.test("WS: page hide sends clc_disconnect and closes", async () => {
   const teardown = setupServer({ maxclients: 4, sockets: 10 });
   try {
@@ -1039,6 +1058,28 @@ Deno.test("WS: the connect deadline closes a socket that never opens", async () 
     assert(pair.client.closeCalls.length > 0, "socket closed by the deadline");
   } finally {
     client.WS_SetTimeouts({ connectMs: 2000 });
+  }
+});
+
+Deno.test("WS: a lobby that never answers a JOIN fails the connect as a timeout", async () => {
+  client.WS_SetTimeouts({ lobbyMs: 100 });
+  try {
+    socketFactory = (url) => {
+      const pair = createFakeWebSocketPair(url);
+      pair.client.open(); // opens, then never replies
+      return pair.client;
+    };
+
+    const { result, output } = await captureOutput(() =>
+      client.WS_Connect("wss://quake.example/mp?room=ABC123")
+    );
+    assertEqual(result, null, "connect result");
+    assert(
+      output.includes("WebSocket connect timed out"),
+      "reported as a timeout: " + output,
+    );
+  } finally {
+    client.WS_SetTimeouts({ lobbyMs: 10000 });
   }
 });
 
@@ -1460,13 +1501,13 @@ Deno.test("WS: WS_Init fails without WebSocket", async () => {
     const original = console.log;
     console.log = () => {};
     try {
-      assertEqual(client.WS_Init(), -1, "no WebSocket");
+      assertEqual(client.WS_Init(1), false, "no WebSocket");
     } finally {
       console.log = original;
     }
   } finally {
     globalThis.WebSocket = saved;
-    await captureOutput(() => client.WS_Init());
+    await captureOutput(() => client.WS_Init(1));
   }
 });
 

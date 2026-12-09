@@ -15,7 +15,7 @@ const { TR_AsDedicated, TR_BindClient } = await import(
 );
 TR_BindClient();
 const { COM_AddPack, COM_EnsureFile, COM_FindFile } = await import(
-  "../src/core/pak.ts"
+  "../src/core/pak/pak.ts"
 );
 const { GD_MAPS } = await import("../gamedata/game_data.ts");
 const { TD_Mount } = await import("./support/test_data.js");
