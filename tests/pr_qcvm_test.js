@@ -452,6 +452,9 @@ function badProgs() {
 
   const saveglobal = new ProgsWriter();
   saveglobal.field("mark", ev_float | 0x8000, MARK_FIELD);
+  // the engine reads and writes the parms and globalvars_t unchecked
+  const fewGlobals = new ProgsWriter();
+  fewGlobals.numglobals = 91;
 
   return [
     ["version", set(0, 7), "ABI set not supported"],
@@ -463,6 +466,11 @@ function badProgs() {
     ["string offset", set(40, 1 << 30), "truncated or malformed"],
     ["entity fields", set(56, 1 << 24), "truncated or malformed"],
     ["field def", saveglobal.build({ crc: CRC }), "DEF_SAVEGLOBAL"],
+    [
+      "few globals",
+      fewGlobals.build({ crc: CRC }),
+      "has 91 globals, fewer than the 92 system globals",
+    ],
   ];
 }
 
@@ -499,13 +507,22 @@ Deno.test("a bad server progs is a Host_Error and leaves the last one loaded", (
   withTwoVMs(({ errors }) => {
     const fields = { ...sv_qcvm };
 
+    const crc = "progs.dat system vars have been modified, " +
+      "progdefs.h is out of date";
+    const malformed = "progs.dat is truncated or malformed";
     for (const [name, data, message] of badProgs()) {
-      if (!["version", "CRC", "field def"].includes(name)) continue;
       const expected = {
         version: "progs.dat has wrong version number (7 should be 6)",
-        CRC: "progs.dat system vars have been modified, " +
-          "progdefs.h is out of date",
+        CRC: crc,
+        "other CRC": crc,
+        "no header": "progs.dat is not a progs file",
+        truncated: malformed,
+        "negative count": malformed,
+        "string offset": malformed,
+        "entity fields": malformed,
         "field def": "PR_LoadProgs: pr_fielddefs[i].type & DEF_SAVEGLOBAL",
+        "few globals":
+          "progs.dat has 91 globals, fewer than the 92 system globals",
       }[name];
       errors.length = 0;
       assertThrows(

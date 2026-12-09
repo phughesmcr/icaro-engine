@@ -78,7 +78,7 @@ import {
 import { pr_checkextension } from "./pr_builtins.ts";
 import {
   DPROGRAMS_SIZE,
-  PR_HeaderFits,
+  PR_HeaderError,
   PR_ParseHeader,
   PR_ParseProgs,
   type progs_file_t,
@@ -776,6 +776,10 @@ export function PR_LoadProgs(fileData: ArrayBuffer | null): void {
 
   Con_DPrintf("Programs occupy %iK.\n", (fileData.byteLength / 1024) | 0);
 
+  // Not in C, which trusts the file: as PR_LoadClientProgs
+  if (fileData.byteLength < DPROGRAMS_SIZE) {
+    PR_HostError("progs.dat is not a progs file");
+  }
   const header = PR_ParseHeader(fileData);
 
   if (header.version !== PROG_VERSION) {
@@ -788,6 +792,10 @@ export function PR_LoadProgs(fileData: ArrayBuffer | null): void {
     PR_HostError(
       "progs.dat system vars have been modified, progdefs.h is out of date",
     ); // id: Sys_Error; Ironwail's Host_Error (deliberate deviation)
+  }
+  const headerError = PR_HeaderError(header, fileData.byteLength);
+  if (headerError !== null) {
+    PR_HostError("progs.dat " + headerError); // not in C, which trusts it
   }
 
   const file = PR_ParseProgs(fileData, header);
@@ -970,8 +978,9 @@ export function PR_LoadClientProgs(
     Con_Printf("%s%s\n", filename, PR_UnsupportedCRC(header.crc));
     return false;
   }
-  if (!PR_HeaderFits(header, fileData.byteLength)) {
-    Con_Printf("%s is truncated or malformed\n", filename);
+  const headerError = PR_HeaderError(header, fileData.byteLength);
+  if (headerError !== null) {
+    Con_Printf("%s %s\n", filename, headerError);
     return false;
   }
 

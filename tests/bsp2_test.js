@@ -327,6 +327,80 @@ Deno.test("BSP2 edge vertex numbers and marksurfaces past 16 bits", () => {
   assertEqual(mod.surfaces[far].extents[0], 64, "extents from the far vertex");
 });
 
+Deno.test("a leaf whose marksurfaces run past the lump is a Host_Error", () => {
+  // smallMap has 3 marksurfaces. BSP2's 32-bit count on an empty leaf would
+  // spin the render loops; on a liquid leaf it threw a TypeError.
+  const cases = [
+    [true, 1, 0, 0xffffffff],
+    ["2psb", 2, 2, 2],
+    [false, 2, 0xffff, 1], // BSP29's 16 bits can still run past
+  ];
+  for (const [format, leaf, first, num] of cases) {
+    const map = smallMap();
+    map.leafs[leaf].firstmark = first;
+    map.leafs[leaf].nummark = num;
+    assertThrows(
+      () => loadBsp(writeMap(format, map)),
+      new RegExp(
+        "^Host_Error: Mod_LoadLeafs: leaf " + leaf +
+          " has bad marksurfaces",
+      ),
+      String(format),
+    );
+  }
+
+  const map = smallMap();
+  map.leafs[2].nummark = 1; // ends at the last marksurface: fine
+  loadBsp(writeMap(true, map));
+});
+
+Deno.test("a face's plane, texinfo, surfedges, edges and vertexes are bounds checked", () => {
+  const faces = "^Host_Error: Mod_LoadFaces: ";
+  const extents = "^Host_Error: CalcSurfaceExtents: ";
+  const cases = [
+    ["planenum 3", (m) => m.faces[0].planenum = 3, faces + "bad planenum 3$"],
+    [
+      "planenum -1",
+      (m) => m.faces[0].planenum = -1,
+      faces + "bad planenum -1$",
+    ],
+    ["texinfo 1", (m) => m.faces[0].texinfo = 1, faces + "bad texinfo 1$"],
+    ["texinfo -1", (m) => m.faces[0].texinfo = -1, faces + "bad texinfo -1$"],
+    ["surfedges", (m) => m.faces[1].firstedge = 5, faces + "bad surfedges"],
+    ["firstedge", (m) => m.faces[1].firstedge = -1, faces + "bad surfedges"],
+    // 7 edges and C's spare one: edge 8 is past them
+    ["edge", (m) => m.surfedges[1] = 8, extents + "bad edge 8$"],
+    ["back edge", (m) => m.surfedges[4] = -8, extents + "bad edge -8$"],
+    ["vertex", (m) => m.edges[2] = [5, 2], extents + "bad vertex in edge 2$"],
+    [
+      "back vertex",
+      (m) => m.edges[3] = [3, 5],
+      extents + "bad vertex in edge -3$",
+    ],
+    // the renderer reads edge 0's second vertex
+    ["edge 0", (m) => {
+      m.surfedges[0] = 0;
+      m.edges[0] = [0, 5];
+    }, extents + "bad vertex in edge 0$"],
+  ];
+  for (const format of [false, true]) {
+    for (const [what, edit, pattern] of cases) {
+      const map = smallMap();
+      edit(map);
+      assertThrows(
+        () => loadBsp(writeMap(format, map)),
+        new RegExp(pattern),
+        what + (format ? " (BSP2)" : " (BSP29)"),
+      );
+    }
+  }
+
+  // C's spare edge, past the lump's 7, is still an edge (vertex 0 twice)
+  const map = smallMap();
+  map.surfedges[1] = 7;
+  loadBsp(writeMap(false, map));
+});
+
 Deno.test("BSP2 has no leaf limit, BSP29 keeps MAX_MAP_LEAFS", () => {
   const map = smallMap();
   const count = bspfile.MAX_MAP_LEAFS + 8;

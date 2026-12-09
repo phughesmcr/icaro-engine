@@ -136,6 +136,12 @@ export function GetWavinfo(name: string, wav: Uint8Array): wavinfo_t {
   return info;
 }
 
+/**
+ * The lowest sample rate loaded, so a sound grows at most about 11 times when
+ * resampled. Real sounds use 8000 Hz and up.
+ */
+const MIN_WAV_RATE = 1000;
+
 /** Resamples or decimates a WAV file's samples to SND_SPEED */
 function ResampleSfx(info: wavinfo_t, wav: Uint8Array): sfxcache_t {
   const data = wav.subarray(info.dataofs);
@@ -210,8 +216,10 @@ export function S_LoadSound(s: sfx_t): sfxcache_t | null {
   }
 
   // Web-only: the references divide by the rate unchecked, which here would
-  // throw a RangeError out of ResampleSfx's Uint8Array
-  if (info.rate <= 0) {
+  // throw a RangeError out of ResampleSfx's Uint8Array. A rate below
+  // MIN_WAV_RATE is refused too: resampling to SND_SPEED multiplies the
+  // samples by SND_SPEED / rate, so a 1 Hz header would ask for gigabytes.
+  if (info.rate < MIN_WAV_RATE) {
     Con_Printf("%s has a bad sample rate\n", s.name);
     return null;
   }

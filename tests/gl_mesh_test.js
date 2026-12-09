@@ -412,11 +412,21 @@ Deno.test("alias model triangle and frame counts are bounds checked", () => {
     "group frames",
   );
 
+  // every frame takes a pose, so more frames than MAXALIASFRAMES are
+  // refused before they are allocated, not once QuakeSpasm's posenum check
+  // is reached (a tiny file could claim 2^31 - 1)
   const singles = new Array(types_mod.MAXALIASFRAMES + 1).fill(POSE);
   assertThrows(
     () => loadMdl(buildMdl([TRI], singles)),
-    /posenum >= MAXALIASFRAMES/,
+    /^Mod_LoadAliasModel: Invalid # of frames: 1025/,
     "single frames",
+  );
+  const huge = buildMdl([TRI], [POSE]);
+  new DataView(huge.buffer, huge.byteOffset).setInt32(68, 0x7fffffff, true);
+  assertThrows(
+    () => loadMdl(huge),
+    /^Mod_LoadAliasModel: Invalid # of frames: 2147483647/,
+    "numframes 2^31 - 1",
   );
 
   // exactly MAXALIASFRAMES poses still load

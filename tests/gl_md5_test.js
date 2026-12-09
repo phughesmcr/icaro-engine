@@ -1,4 +1,4 @@
-import { assertEqual, assertNear } from "./support/assert.js";
+import { assertEqual, assertNear, assertThrows } from "./support/assert.js";
 import { com_args_state } from "../src/core/common/com_args_state.ts";
 // MD5 replacement models (Ironwail r_enhancedmodels): .md5mesh/.md5anim
 // parsing, skinning, the Quake frame to MD5 pose mapping, .lmp skins, and
@@ -326,6 +326,46 @@ Deno.test("MD5_ParseModel rejects a missing anim, extra meshes and bad indices",
       );
     }
   }
+});
+
+Deno.test("MD5_ParseModel rejects a count its text can't hold before allocating it", () => {
+  const big = "100000000";
+  const mesh = md5mesh("x");
+  const cases = [
+    [mesh.replace("numverts 3", "numverts " + big), MD5ANIM, "vertex"],
+    [mesh.replace("numtris 1", "numtris " + big), MD5ANIM, "triangle"],
+    [mesh.replace("numweights 3", "numweights " + big), MD5ANIM, "weight"],
+    [mesh.replace("numJoints 2", "numJoints " + big), MD5ANIM, "joint"],
+    [mesh, MD5ANIM.replace("numFrames 2", "numFrames " + big), "frame"],
+    [mesh, MD5ANIM.replace("numJoints 2", "numJoints " + big), "joint"],
+    [
+      mesh,
+      MD5ANIM.replace(
+        "numAnimatedComponents 3",
+        "numAnimatedComponents " + big,
+      ),
+      "component",
+    ],
+  ];
+  for (const [meshText, animText, what] of cases) {
+    assertThrows(
+      () => gl_md5.MD5_ParseModel("progs/x.md5mesh", meshText, animText),
+      new RegExp("has a bad " + what + " count \\(" + big + "\\)$"),
+      what,
+    );
+  }
+
+  // a negative count is a huge MD5UINT
+  assertThrows(
+    () =>
+      gl_md5.MD5_ParseModel(
+        "progs/x.md5mesh",
+        mesh.replace("numverts 3", "numverts -1"),
+        MD5ANIM,
+      ),
+    /has a bad vertex count/,
+    "negative",
+  );
 });
 
 // Loading beside the .mdl

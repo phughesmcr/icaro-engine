@@ -201,6 +201,7 @@ export function loadLeafs(
   Mod_AllocVisBuffers(count);
 
   const marksurfaces = loadmodel.marksurfaces;
+  const nummarksurfaces = marksurfaces !== null ? marksurfaces.length : 0;
   const slabBytes = MLEAF_SLAB_BYTES();
   const slab = new ArrayBuffer(count * slabBytes);
 
@@ -244,6 +245,16 @@ export function loadLeafs(
     }
 
     leaf.contents = view.getInt32(base, true);
+
+    // Deliberate deviation: QuakeSpasm and Ironwail don't check the range and
+    // read past the marksurfaces; a 32-bit BSP2/2PSB count would spin the
+    // render loops for billions of iterations
+    if (firstmarksurfaceIdx + leaf.nummarksurfaces > nummarksurfaces) {
+      COM_HostError(
+        "Mod_LoadLeafs: leaf " + i + " has bad marksurfaces in " +
+          loadmodel.name,
+      );
+    }
 
     // In C: leaf->firstmarksurface = loadmodel->marksurfaces + firstmarksurface;
     // This is a pointer into the marksurfaces array (which is an array of msurface_t*)
@@ -366,6 +377,11 @@ export function loadNodes(ctx: BspLoadContext, lump: lump_t): void {
 
     const planenum = view.getInt32(base, true);
     if (planes !== null) {
+      // Deliberate deviation: Mod_LoadClipnodes' check, which the C's
+      // Mod_LoadNodes lacks (it points past the planes)
+      if (planenum < 0 || planenum >= loadmodel.numplanes) {
+        COM_HostError("Mod_LoadNodes: planenum out of bounds");
+      }
       node.plane = planes[planenum];
     }
 

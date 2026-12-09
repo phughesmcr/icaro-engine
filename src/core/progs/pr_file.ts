@@ -20,6 +20,7 @@ import {
   OP_IF,
   OP_IFNOT,
 } from "./pr_comp.ts";
+import { GLOBALVARS_COUNT } from "../server/progdefs.ts";
 
 /** sizeof(dprograms_t): 15 int32s */
 export const DPROGRAMS_SIZE = 15 * 4;
@@ -76,20 +77,35 @@ export function PR_ParseHeader(fileData: ArrayBuffer): dprograms_t {
 }
 
 /**
- * Not in C, which trusts these: whether every lump the header names lies in
- * the file, and an edict's fields can be addressed (16 bits, pr_exec.ts)
+ * Not in C, which trusts these: why the header doesn't fit a file of size
+ * bytes, or null if it does. Every lump it names must lie in the file, an
+ * edict's fields must be addressable (16 bits, pr_exec.ts), and the globals
+ * must hold the parms and the system globals (globalvars_t), which the engine
+ * reads and writes without checking.
  */
-export function PR_HeaderFits(header: dprograms_t, size: number): boolean {
+export function PR_HeaderError(
+  header: dprograms_t,
+  size: number,
+): string | null {
   const fits = (ofs: number, count: number, bytes: number): boolean =>
     ofs >= 0 && count >= 0 && ofs + count * bytes <= size;
 
-  return fits(header.ofs_statements, header.numstatements, DSTATEMENT_SIZE) &&
-    fits(header.ofs_globaldefs, header.numglobaldefs, DDEF_SIZE) &&
-    fits(header.ofs_fielddefs, header.numfielddefs, DDEF_SIZE) &&
-    fits(header.ofs_functions, header.numfunctions, DFUNCTION_SIZE) &&
-    fits(header.ofs_strings, header.numstrings, 1) &&
-    fits(header.ofs_globals, header.numglobals, 4) &&
-    header.entityfields >= 0 && header.entityfields <= 0x10000;
+  if (
+    !fits(header.ofs_statements, header.numstatements, DSTATEMENT_SIZE) ||
+    !fits(header.ofs_globaldefs, header.numglobaldefs, DDEF_SIZE) ||
+    !fits(header.ofs_fielddefs, header.numfielddefs, DDEF_SIZE) ||
+    !fits(header.ofs_functions, header.numfunctions, DFUNCTION_SIZE) ||
+    !fits(header.ofs_strings, header.numstrings, 1) ||
+    !fits(header.ofs_globals, header.numglobals, 4) ||
+    header.entityfields < 0 || header.entityfields > 0x10000
+  ) {
+    return "is truncated or malformed";
+  }
+  if (header.numglobals < GLOBALVARS_COUNT) {
+    return "has " + header.numglobals + " globals, fewer than the " +
+      GLOBALVARS_COUNT + " system globals";
+  }
+  return null;
 }
 
 /**

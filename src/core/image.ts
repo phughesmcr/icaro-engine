@@ -283,6 +283,26 @@ export function Image_LoadTGA(
 
   const columns = width;
   const rows = height;
+
+  // Deliberate deviation: QuakeSpasm reads past the end (as here, padding
+  // with 0) and allocates whatever the header says. Before sizing the buffer
+  // from the header, refuse a file shorter than its pixels would be even as
+  // run-length packets of 128 (a header byte and one pixel each), or, for a
+  // tiny image, as raw pixels. A truncated file longer than that still loads.
+  const bytesPerPixel = tgaType === 2 || tgaType === 10 ? pixel_size >> 3 : 1;
+  const numPixels = columns * rows;
+  const minBytes = Math.min(
+    numPixels * bytesPerPixel,
+    Math.ceil(numPixels / 128) * (1 + bytesPerPixel),
+  );
+  if (buf.length - (18 + id_length) < minBytes) {
+    Con_Printf(
+      "Image_LoadTGA: " + loadfilename + " is too short for " + columns +
+        "x" + rows + "\n",
+    );
+    return null;
+  }
+
   const upside_down = (attributes & 0x20) === 0; //johnfitz -- fix for upside-down targas
   const targa_rgba = new Uint8Array(columns * rows * 4);
 

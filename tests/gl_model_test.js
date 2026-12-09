@@ -805,6 +805,18 @@ Deno.test("clipnode planenum is bounds checked", () => {
   }
 });
 
+Deno.test("node planenum is bounds checked", () => {
+  for (const planenum of [3, -1]) {
+    const lumps = minimalLumps(2);
+    lumps[bspfile.LUMP_NODES] = nodesLump([[planenum, 0xffff, 0xfffe]]);
+    assertThrows(
+      () => loadBsp(buildBsp(lumps)),
+      /^Host_Error: Mod_LoadNodes: planenum out of bounds/,
+      `planenum ${planenum}`,
+    );
+  }
+});
+
 Deno.test("a marksurface past the last surface is a Host_Error", () => {
   const lumps = minimalLumps(2);
   const marks = new Uint8Array(2);
@@ -855,6 +867,20 @@ Deno.test("texture lump skips bad offsets and clamps pixels to the lump", () => 
   assertEqual(tx.pixels[140], 0, "first byte past the lump");
   assertEqual(tx.pixels[0], 7, "copied pixel");
   assertEqual(tx.pixels[tx.pixels.length - 1], 0, "pixel past the lump left 0");
+});
+
+Deno.test("a miptex too large to draw is skipped before its pixels are allocated", () => {
+  const lumps = minimalLumps(2);
+  lumps[bspfile.LUMP_TEXTURES] = textureLump(3, [
+    { width: 16384, height: 16384, payload: 0 }, // about 356 MB of mips
+    { width: 16, height: 0x10000, payload: 0 },
+    { width: 8192, height: 16, payload: 0 }, // the largest side kept
+  ]);
+
+  const mod = loadBsp(buildBsp(lumps));
+  assertEqual(mod.textures[0], null, "16384 x 16384");
+  assertEqual(mod.textures[1], null, "16 x 65536");
+  assertEqual(mod.textures[2].width, 8192, "8192 x 16 loads");
 });
 
 Deno.test("createModelState returns isolated model_state_t instances", () => {

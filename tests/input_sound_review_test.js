@@ -230,17 +230,34 @@ stateTest("S_LoadSound refuses damaged files", () => {
     { name: "sound/review/huge.wav", data: damage(DATA_LENGTH, 0x7ffffff0) },
     { name: "sound/review/rate0.wav", data: damage(RATE, 0) },
     { name: "sound/review/rateneg.wav", data: damage(RATE, 0x80000000) },
+    // resampled to 11025 Hz, 2000 samples at 1 Hz would be 22 million
+    { name: "sound/review/rate1.wav", data: damage(RATE, 1) },
+    { name: "sound/review/rate999.wav", data: damage(RATE, 999) },
+    { name: "sound/review/rate1000.wav", data: damage(RATE, 1000) },
     { name: "sound/review/cueneg.wav", data: negativeCue },
     { name: "sound/review/exact.wav", data: damage(DATA_LENGTH, 2000) },
   ]);
 
   withSound(() => {
-    for (const name of ["cut", "long", "huge", "rate0", "rateneg", "cueneg"]) {
+    for (
+      const name of [
+        "cut",
+        "long",
+        "huge",
+        "rate0",
+        "rateneg",
+        "rate1",
+        "rate999",
+        "cueneg",
+      ]
+    ) {
       const sfx = snd_dma.S_PrecacheSound("review/" + name + ".wav");
       assertEqual(sfx.cache, null, name + " refused");
     }
     const exact = snd_dma.S_PrecacheSound("review/exact.wav");
     assertEqual(exact.cache.length, 2000, "data up to the last byte loads");
+    const slow = snd_dma.S_PrecacheSound("review/rate1000.wav");
+    assertEqual(slow.cache.length, 22050, "1000 Hz loads, resampled");
   });
 });
 
