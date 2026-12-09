@@ -2361,7 +2361,14 @@ function CL_Parse_svc_lightstyle(_cmd: number) {
   cl_lightstyle[i].length = cl_lightstyle[i].map.length;
 }
 
+/**
+ * Netcode metrics (Icaro, no reference): sounds and temp entities parsed, read
+ * by tools/netplay to compare with what the room sent.
+ */
+export const cl_event_counts = { sounds: 0, tempents: 0 };
+
 function CL_Parse_svc_sound(_cmd: number) {
+  cl_event_counts.sounds++;
   CL_ParseStartSoundPacket();
 }
 
@@ -2431,6 +2438,7 @@ function CL_Parse_svc_temp_entity(_cmd: number) {
   // cl_tent.c CL_ParseTEnt: the game's temp entities (protocol.tempEntities)
   const te = game_client_state.tempEntities;
   if (te === null) Host_Error("CL_ParseTEnt: no temp entities");
+  cl_event_counts.tempents++;
   te.parse();
 }
 

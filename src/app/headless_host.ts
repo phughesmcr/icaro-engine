@@ -567,23 +567,23 @@ export async function headless_map(
 }
 
 /**
- * Steps frames on the wall clock, about one per 1/72 s with the measured time
- * as dt, until until() is true or seconds have passed. Returns whether until()
- * was met. For a client of a server in another process, which runs in real
- * time: headless_wait_signon's unpaced frames would run out before it
- * answers, and put the client's clock far ahead of the server's.
+ * Steps frames on the wall clock, about one per frametime (default 1/72 s)
+ * with the measured time as dt, until until() is true or seconds have passed.
+ * Returns whether until() was met. For a client of a server in another
+ * process, which runs in real time: headless_wait_signon's unpaced frames
+ * would run out before it answers, and put the client's clock far ahead of
+ * the server's. A longer frametime stands in for a device that draws slower.
  */
 export async function headless_run(
   seconds: number,
   until: () => boolean = () => false,
+  frametime = HEADLESS_FRAMETIME,
 ): Promise<boolean> {
   let last = performance.now();
   const end = last + seconds * 1000;
   while (until() === false) {
     if (last >= end) return false;
-    await new Promise((resolve) =>
-      setTimeout(resolve, HEADLESS_FRAMETIME * 1000)
-    );
+    await new Promise((resolve) => setTimeout(resolve, frametime * 1000));
     const now = performance.now();
     headless_frame((now - last) / 1000);
     last = now;
