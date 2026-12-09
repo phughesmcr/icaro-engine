@@ -4,7 +4,8 @@
 button and to players, talks, and presses the button, on the choice of a small
 model running beside the room server. This note says where the split between
 the model and the engine is, and what it was measured on. How to run it is in
-`games/npc/README.md`.
+`games/npc/README.md`. The proactive companion's design study and the owner's
+decisions are in `ai-npc-companion.md`.
 
 ## Status
 
