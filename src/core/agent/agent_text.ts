@@ -69,7 +69,7 @@ export function Agent_Menu(): AgentMenu | null {
 }
 
 // One line describing what has keyboard focus
-export function Agent_UIText() {
+export function Agent_UIText(): string {
   if (key_state.key_dest === key_menu) {
     const ms = Agent_MenuState();
     const open = Agent_Menu();
@@ -181,7 +181,7 @@ export function Agent_Player(truth = true): AgentPlayer | null {
 }
 
 // Status line: one line of numbers that matter every turn
-export function Agent_StatusText() {
+export function Agent_StatusText(): string {
   if (cls.demoplayback) {
     return 'state=demo (start a game: icaro.new_game("lq_e1m1", 1))';
   }

@@ -7,6 +7,8 @@
 import { createThreeRenderer } from "../render/three_renderer.ts";
 
 /** { renderer, camera, scene }: the port, and the camera and scene for XR. */
-export function R_CreateBrowserRenderer() {
+export function R_CreateBrowserRenderer(): ReturnType<
+  typeof createThreeRenderer
+> {
   return createThreeRenderer();
 }

@@ -267,6 +267,23 @@ Deno.test({
 });
 
 Deno.test({
+  name:
+    "agent_mcp: start returns the load's events, and observe doesn't repeat them",
+  ...ENGINE_TEST,
+  fn: async () => {
+    const level = "\nlevel: " + GD_MAPS.level + " ";
+    // Twice: the second load's events come back too, though the first
+    // start's observation had marked everything before it read
+    for (let i = 0; i < 2; i++) {
+      const started = await call("start", { map: GD_MAPS.level, skill: 1 });
+      assert(started.includes(level), "no level event: " + started);
+    }
+    const seen = await call("observe", { ents: 0 });
+    assert(seen.includes(level) === false, "level event repeated: " + seen);
+  },
+});
+
+Deno.test({
   name: "agent_mcp: a missing map fails at once and keeps the game",
   ...ENGINE_TEST,
   fn: async () => {

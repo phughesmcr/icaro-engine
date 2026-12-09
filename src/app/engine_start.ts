@@ -190,7 +190,7 @@ function Engine_Canvas(): HTMLCanvasElement {
 }
 
 /** Whether a game (not a demo) is running: what a PWA relaunch asks. */
-export function Engine_IsPlaying() {
+export function Engine_IsPlaying(): boolean {
   return cls.state === ca_connected && cls.demoplayback === false;
 }
 
@@ -336,7 +336,7 @@ function Agent_API() {
  */
 export async function Engine_Start(
   { desktop, urlCfg, urlParams, base, basedir, id1dir, argv }: Engine_StartArgs,
-) {
+): Promise<void> {
   if (desktop !== null && desktop.renderer !== null) {
     VID_SetRendererOverride(desktop.renderer);
   }
