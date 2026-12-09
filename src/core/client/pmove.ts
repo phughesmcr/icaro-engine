@@ -76,6 +76,7 @@ const _pm_catpos_point = new Float32Array(3);
 const _pm_waterjump_flatforward = new Float32Array(3);
 const _pm_waterjump_spot = new Float32Array(3);
 const _pm_nudge_base = new Float32Array(3);
+const _pm_nudge_sign = [0, -1, 1];
 const _pm_spectator_wishvel = new Float32Array(3);
 const _pm_spectator_wishdir = new Float32Array(3);
 
@@ -143,8 +144,8 @@ export class pmtrace_t {
 // Cached pmtrace_t buffers (must be after class definition)
 const _pm_move_total = new pmtrace_t();
 const _pm_move_trace = new pmtrace_t();
-const _pm_point_total = new pmtrace_t();
-const _pm_point_trace = new pmtrace_t();
+const _pm_nq_total = new pmtrace_t();
+const _pm_nq_trace = new pmtrace_t();
 const _pm_point_start_l = new Float32Array(3);
 const _pm_point_end_l = new Float32Array(3);
 
@@ -190,7 +191,9 @@ export interface playermove_t {
   onground: boolean;
   waterlevel: number;
   watertype: number;
-  roll: number;
+  entangles: Float32Array;
+  oldorigin: Float32Array;
+  nqvalid: boolean;
   movedir: Float32Array;
   teleporttime: number;
   punchangle: Float32Array;
@@ -222,7 +225,9 @@ export const pmove: playermove_t = {
   onground: false, // FL_ONGROUND, in and out
   waterlevel: -1, // ent->v.waterlevel from the last SV_CheckWater; -1 = unknown
   watertype: CONTENTS_EMPTY,
-  roll: 0, // ent->v.angles[ROLL] from the last SV_ClientThink
+  entangles: new Float32Array(3), // ent->v.angles from the last SV_ClientThink
+  oldorigin: new Float32Array(3), // ent->v.oldorigin from the last SV_CheckStuck
+  nqvalid: false, // entangles and oldorigin come from a predicted step
   movedir: new Float32Array(3), // ent->v.movedir, set by QC CheckWaterJump
   teleporttime: 0, // seconds left of ent->v.teleport_time (teleport back-move lock)
   punchangle: new Float32Array(3), // ent->v.punchangle
@@ -818,16 +823,38 @@ export function PM_PlayerMove(start: Vec3Read, end: Vec3Read): pmtrace_t {
   return total;
 }
 
+/** C's struct assignment ( a = b ) for pmtrace_t */
+function PM_TraceCopy(src: pmtrace_t, dst: pmtrace_t): void {
+  dst.allsolid = src.allsolid;
+  dst.startsolid = src.startsolid;
+  dst.inopen = src.inopen;
+  dst.inwater = src.inwater;
+  dst.fraction = src.fraction;
+  VectorCopy(src.endpos, dst.endpos);
+  VectorCopy(src.plane.normal, dst.plane.normal);
+  dst.plane.dist = src.plane.dist;
+  dst.ent = src.ent;
+}
+
 /**
- * Point trace (zero-size box) through hull 0 of the BSP physents only.
- * Client-side stand-in for NetQuake's SV_Move ( start, vec3_origin,
- * vec3_origin, end, MOVE_NOMONSTERS, ent ) (WinQuake/world.c), which the
- * server uses for the edge-friction probe in SV_UserFriction and for
- * QuakeC traceline ( ..., TRUE, ... ) in CheckWaterJump. Non-BSP physents
- * (player boxes) are skipped, as MOVE_NOMONSTERS skips non-SOLID_BSP edicts.
+ * SV_Move (WinQuake world.c) for the predicted player, over the physents:
+ * physents[0] is the world, which SV_Move clips first, then
+ * SV_ClipToLinks's merge. With nomonsters it is MOVE_NOMONSTERS with a point
+ * (hull 0 of the BSP physents: the edge-friction probe in SV_UserFriction,
+ * and QuakeC traceline ( ..., TRUE, ... )); otherwise MOVE_NORMAL with the
+ * player's box (hull 1, and a box hull for every other physent).
+ *
+ * Unlike PM_PlayerMove, a trace that starts in solid keeps NetQuake's
+ * result: SV_ClipMoveToEntity doesn't zero its fraction, so a move out of
+ * solid goes through and a probe from inside a brush that never leaves it
+ * reports fraction 1; and the merge takes any trace that starts in solid.
  */
-export function PM_NQ_PointMove(start: Vec3Read, end: Vec3Read): pmtrace_t {
-  const total = _pm_point_total;
+export function PM_NQ_Move(
+  start: Vec3Read,
+  end: Vec3Read,
+  nomonsters: boolean,
+): pmtrace_t {
+  const total = _pm_nq_total;
   total.allsolid = false;
   total.startsolid = false;
   total.inopen = false;
@@ -838,21 +865,33 @@ export function PM_NQ_PointMove(start: Vec3Read, end: Vec3Read): pmtrace_t {
   total.plane.normal.fill(0);
   VectorCopy(end, total.endpos);
 
+  let first = true;
   for (let i = 0; i < pmove.numphysent; i++) {
     const pe = pmove.physents[i];
-    if (pe.model == null) {
-      continue;
+
+    // SV_HullForEntity
+    let hull;
+    if (pe.model != null) {
+      hull = pe.model.hulls[nomonsters ? 0 : 1];
+      if (hull == null) {
+        continue;
+      }
+    } else {
+      if (nomonsters) {
+        continue; // MOVE_NOMONSTERS clips only SOLID_BSP
+      }
+      VectorSubtract(pe.mins, player_maxs, _pm_move_mins);
+      VectorSubtract(pe.maxs, player_mins, _pm_move_maxs);
+      hull = PM_HullForBox(_pm_move_mins, _pm_move_maxs);
     }
 
-    const hull = pe.model.hulls[0];
-    if (hull == null) {
-      continue;
+    // SV_ClipToLinks: might intersect, so do an exact clip
+    if (first === false && total.allsolid) {
+      return total;
     }
 
-    VectorSubtract(start, pe.origin, _pm_point_start_l);
-    VectorSubtract(end, pe.origin, _pm_point_end_l);
-
-    const trace = _pm_point_trace;
+    // SV_ClipMoveToEntity
+    const trace = first ? total : _pm_nq_trace;
     trace.allsolid = true;
     trace.startsolid = false;
     trace.inopen = false;
@@ -861,7 +900,10 @@ export function PM_NQ_PointMove(start: Vec3Read, end: Vec3Read): pmtrace_t {
     trace.ent = -1;
     trace.plane.dist = 0;
     trace.plane.normal.fill(0);
-    VectorCopy(_pm_point_end_l, trace.endpos);
+    VectorCopy(end, trace.endpos);
+
+    VectorSubtract(start, pe.origin, _pm_point_start_l);
+    VectorSubtract(end, pe.origin, _pm_point_end_l);
 
     PM_RecursiveHullCheck(
       hull,
@@ -873,23 +915,30 @@ export function PM_NQ_PointMove(start: Vec3Read, end: Vec3Read): pmtrace_t {
       trace,
     );
 
-    if (trace.allsolid) {
-      trace.startsolid = true;
-    }
-    if (trace.startsolid) {
-      trace.fraction = 0;
+    // fix trace up by the offset
+    if (trace.fraction !== 1) {
+      VectorAdd(trace.endpos, pe.origin, trace.endpos);
     }
 
-    if (trace.fraction < total.fraction) {
-      VectorAdd(trace.endpos, pe.origin, total.endpos);
-      total.allsolid = trace.allsolid;
-      total.startsolid = trace.startsolid;
-      total.inopen = trace.inopen;
-      total.inwater = trace.inwater;
-      total.fraction = trace.fraction;
-      VectorCopy(trace.plane.normal, total.plane.normal);
-      total.plane.dist = trace.plane.dist;
-      total.ent = i;
+    // did we clip the move?
+    if (trace.fraction < 1 || trace.startsolid) {
+      trace.ent = i;
+    }
+
+    if (first) {
+      first = false; // the world's trace is SV_Move's starting clip.trace
+      continue;
+    }
+
+    if (
+      trace.allsolid || trace.startsolid || trace.fraction < total.fraction
+    ) {
+      trace.ent = i;
+      const startsolid = total.startsolid;
+      PM_TraceCopy(trace, total);
+      if (startsolid) {
+        total.startsolid = true;
+      }
     }
   }
 
@@ -1477,7 +1526,7 @@ function NudgePosition() {
     pmove.origin[i] = Math.floor(pmove.origin[i] * 8) * 0.125;
   }
 
-  const sign = [0, -1, 1];
+  const sign = _pm_nudge_sign;
 
   for (let z = 0; z <= 2; z++) {
     for (let x = 0; x <= 2; x++) {
@@ -1569,7 +1618,11 @@ function SpectatorMove() {
 // 	                  FL_ONGROUND and waterlevel
 // 	PlayerPreThink    QC WaterMove damping, CheckWaterJump, PlayerJump
 // 	SV_Physics_Client SV_CheckVelocity, SV_CheckWater, SV_AddGravity,
-// 	                  SV_WalkMove (or fly / noclip)
+// 	                  SV_CheckStuck, SV_WalkMove (or fly / noclip)
+//
+// Traces go through PM_NQ_Move, which keeps SV_Move's results for a trace
+// that starts in solid. The QuakeC parts round each operation to float32,
+// as the QC VM does.
 //
 // What still cannot match client-side is listed in PM_NQ_PlayerMove.
 
@@ -1577,7 +1630,6 @@ const PITCH = 0;
 const YAW = 1;
 const ROLL = 2;
 
-const _nq_angles = new Float32Array(3); // ent->v.angles
 const _nq_wishvel = new Float32Array(3);
 const _nq_wishdir = new Float32Array(3);
 const _nq_start = new Float32Array(3);
@@ -1602,6 +1654,8 @@ const _nq_upmove = new Float32Array(3);
 const _nq_downmove = new Float32Array(3);
 const _nq_unstick_oldorg = new Float32Array(3);
 const _nq_unstick_dir = new Float32Array(3);
+const _nq_airaccel_wishvel = new Float32Array(3);
+const _nq_stuck_org = new Float32Array(3);
 const _nq_into = new Float32Array(3);
 const _nq_side = new Float32Array(3);
 
@@ -1647,7 +1701,7 @@ function PM_NQ_UserFriction() {
   start[2] = pmove.origin[2] + player_mins[2];
   stop[2] = start[2] - 34;
 
-  const trace = PM_NQ_PointMove(start, stop);
+  const trace = PM_NQ_Move(start, stop, true);
 
   let friction;
   if (trace.fraction === 1) {
@@ -1741,8 +1795,37 @@ function PM_NQ_WaterMove() {
  * ent->v.angles, whose pitch is -v_angle/3. Z is zeroed afterwards and the
  * vector is not renormalised, so looking up or down slows the player.
  */
+/**
+ * SV_AirAccelerate (WinQuake sv_user.c): the direction is the capped wishvel
+ * normalised again (not the wishdir SV_AirMove made before capping, which
+ * can differ in the last float bit), capped at 30, scaled by the full
+ * wishspeed.
+ */
+function PM_NQ_AirAccelerate(wishveloc: Vec3Read, wishspeed: number) {
+  const wishvel = _nq_airaccel_wishvel;
+  VectorCopy(wishveloc, wishvel);
+
+  let wishspd = VectorNormalize(wishvel);
+  if (wishspd > 30) {
+    wishspd = 30;
+  }
+  const currentspeed = DotProduct(pmove.velocity, wishvel);
+  const addspeed = wishspd - currentspeed;
+  if (addspeed <= 0) {
+    return;
+  }
+  let accelspeed = movevars.accelerate * wishspeed * frametime;
+  if (accelspeed > addspeed) {
+    accelspeed = addspeed;
+  }
+
+  for (let i = 0; i < 3; i++) {
+    pmove.velocity[i] += accelspeed * wishvel[i];
+  }
+}
+
 function PM_NQ_AirMove() {
-  AngleVectors(_nq_angles, forward, right, up);
+  AngleVectors(pmove.entangles, forward, right, up);
 
   let fmove = pmove.cmd.forwardmove;
   const smove = pmove.cmd.sidemove;
@@ -1778,10 +1861,8 @@ function PM_NQ_AirMove() {
     PM_NQ_UserFriction();
     PM_Accelerate(wishdir, wishspeed, movevars.accelerate); // SV_Accelerate
   } else {
-    // not on ground, so little effect on velocity.
-    // SV_AirAccelerate: same maths as PM_AirAccelerate (cap 30,
-    // sv_accelerate, scaled by the full wishspeed).
-    PM_AirAccelerate(wishdir, wishspeed, movevars.accelerate);
+    // not on ground, so little effect on velocity
+    PM_NQ_AirAccelerate(wishvel, wishspeed);
   }
 }
 
@@ -1822,22 +1903,31 @@ function PM_NQ_ClientThink() {
   }
   VectorScale(punch, punchlen, punch);
 
-  // show 1/3 the pitch angle and all the roll angle.
-  // V_CalcRoll reads last frame's ent->v.angles; the previous pitch and
-  // yaw are not kept, so this frame's are used with last frame's roll.
-  // v_angle + punchangle, as SV_ClientThink adds it.
-  _nq_angles[PITCH] = -(pmove.angles[PITCH] + punch[PITCH]) / 3;
-  _nq_angles[YAW] = pmove.angles[YAW] + punch[YAW];
-  _nq_angles[ROLL] = pmove.roll;
-  pmove.roll = PM_NQ_CalcRoll(_nq_angles, pmove.velocity) * 4;
-  _nq_angles[ROLL] = pmove.roll;
+  // show 1/3 the pitch angle and all the roll angle, of v_angle +
+  // punchangle (a float32 vector in SV_ClientThink, so the sum is rounded
+  // before the divide). V_CalcRoll reads ent->v.angles as the last frame
+  // left them.
+  const angles = pmove.entangles;
+  const pitch = -Math.fround(pmove.angles[PITCH] + punch[PITCH]) / 3;
+  const yaw = pmove.angles[YAW] + punch[YAW];
+  if (pmove.nqvalid !== true) {
+    // no NQ step has run from this state: last frame's angles are not
+    // known, so this frame's stand in for them
+    angles[PITCH] = pitch;
+    angles[YAW] = yaw;
+    angles[ROLL] = 0;
+  }
+  angles[ROLL] = PM_NQ_CalcRoll(angles, pmove.velocity) * 4;
+  angles[PITCH] = pitch;
+  angles[YAW] = yaw;
 
   // FL_WATERJUMP is pmove.waterjumptime > 0; it counts down the two
   // seconds the QC sets in ent->v.teleport_time.
   if (pmove.waterjumptime > 0) {
     // SV_WaterJump
+    // sv.time > teleport_time: the two seconds are over only once passed
     pmove.waterjumptime -= frametime;
-    if (pmove.waterjumptime <= 0 || waterlevel === 0) {
+    if (pmove.waterjumptime < 0 || waterlevel === 0) {
       pmove.waterjumptime = 0;
       pmove.teleporttime = 0; // SV_WaterJump clears teleport_time
     }
@@ -1864,31 +1954,37 @@ function PM_NQ_ClientThink() {
 /**
  * id1 QuakeC CheckWaterJump (client.qc), called from PlayerPreThink when
  * waterlevel == 2. Uses two traceline ( ..., TRUE, ... ) point traces where
- * QW pmove uses point contents.
+ * QW pmove uses point contents. The QC's normalize ( v_forward ) discards
+ * its result (so in id1's, LibreQuake's and the rerelease's progs.dat), so
+ * the probe reaches 24 * cos ( pitch ) units, not 24. Each QC operation
+ * rounds to float32.
  */
 function PM_NQ_CheckWaterJump() {
-  // makevectors ( self.angles ); v_forward_z = 0; normalize
-  AngleVectors(_nq_angles, forward, right, up);
+  // makevectors ( self.angles ); v_forward_z = 0
+  AngleVectors(pmove.entangles, forward, right, up);
   const flat = _nq_flatforward;
   flat[0] = forward[0];
   flat[1] = forward[1];
   flat[2] = 0;
-  VectorNormalize(flat);
 
   const start = _nq_start;
   const end = _nq_stop;
   VectorCopy(pmove.origin, start);
   start[2] += 8;
-  VectorMA(start, 24, flat, end);
+  for (let i = 0; i < 3; i++) {
+    end[i] = start[i] + Math.fround(flat[i] * 24);
+  }
 
-  let trace = PM_NQ_PointMove(start, end);
-  if (trace.fraction < 1) {
+  let trace = PM_NQ_Move(start, end, true);
+  if (Math.fround(trace.fraction) < 1) {
     // solid at waist
-    start[2] += player_maxs[2] - 8;
-    VectorMA(start, 24, flat, end);
+    start[2] = Math.fround(start[2] + player_maxs[2]) - 8;
+    for (let i = 0; i < 3; i++) {
+      end[i] = start[i] + Math.fround(flat[i] * 24);
+    }
     VectorScale(trace.plane.normal, -50, pmove.movedir);
-    trace = PM_NQ_PointMove(start, end);
-    if (trace.fraction === 1) {
+    trace = PM_NQ_Move(start, end, true);
+    if (Math.fround(trace.fraction) === 1) {
       // open at eye level
       pmove.waterjumptime = 2; // FL_WATERJUMP
       pmove.teleporttime = 2; // teleport_time = time + 2
@@ -2006,7 +2102,7 @@ function PM_NQ_FlyMove(time: number, savestep: boolean): number {
       end[i] = pmove.origin[i] + time_left * pmove.velocity[i];
     }
 
-    const trace = PM_PlayerMove(pmove.origin, end);
+    const trace = PM_NQ_Move(pmove.origin, end, false);
 
     if (trace.allsolid) {
       // entity is trapped in another solid
@@ -2100,7 +2196,7 @@ function PM_NQ_FlyMove(time: number, savestep: boolean): number {
  */
 function PM_NQ_PushEntity(push: Vec3Read): pmtrace_t {
   VectorAdd(pmove.origin, push, _nq_end);
-  const trace = PM_PlayerMove(pmove.origin, _nq_end);
+  const trace = PM_NQ_Move(pmove.origin, _nq_end, false);
   VectorCopy(trace.endpos, pmove.origin);
   return trace;
 }
@@ -2194,10 +2290,49 @@ function PM_NQ_TryUnstick(oldvel: Vec3Read): number {
   return 7; // still not moving
 }
 
+/**
+ * SV_CheckStuck (WinQuake sv_phys.c): a player in solid goes back to
+ * ent->v.oldorigin, the last origin this found clear, or else to the first
+ * clear spot up to 17 units above and 1 to the side. SV_TestEntityPosition
+ * is PM_TestPlayerPosition here.
+ */
+function PM_NQ_CheckStuck() {
+  if (PM_TestPlayerPosition(pmove.origin)) {
+    VectorCopy(pmove.origin, pmove.oldorigin);
+    return;
+  }
+
+  const org = _nq_stuck_org;
+  VectorCopy(pmove.origin, org);
+  VectorCopy(pmove.oldorigin, pmove.origin);
+  if (PM_TestPlayerPosition(pmove.origin)) {
+    return; // Unstuck.
+  }
+
+  for (let z = 0; z < 18; z++) {
+    for (let i = -1; i <= 1; i++) {
+      for (let j = -1; j <= 1; j++) {
+        pmove.origin[0] = org[0] + i;
+        pmove.origin[1] = org[1] + j;
+        pmove.origin[2] = org[2] + z;
+        if (PM_TestPlayerPosition(pmove.origin)) {
+          return; // Unstuck.
+        }
+      }
+    }
+  }
+
+  VectorCopy(org, pmove.origin); // player is stuck.
+}
+
 /** SV_WalkMove (WinQuake sv_phys.c) */
 function PM_NQ_WalkMove() {
   const oldorg = _nq_oldorg;
   const oldvel = _nq_oldvel;
+
+  // C leaves steptrace uninitialised; the server port zeroes it, and a
+  // FlyMove trapped in solid returns 2 in its flags without writing it
+  _nq_steptrace_normal.fill(0);
 
   // do a regular slide move unless it looks like you ran into a step
   const oldonground = pmove.onground;
@@ -2282,20 +2417,37 @@ function PM_NQ_WalkMove() {
 /**
  * One NetQuake server frame for the player, in server order (Host_ServerFrame:
  * SV_RunClients, then SV_Physics). In: pmove.origin, velocity, angles (v_angle),
- * cmd, onground, waterlevel / watertype (-1 = recompute), roll, movedir,
- * waterjumptime, oldbuttons, movetype. Out: the same fields.
+ * cmd, onground, waterlevel / watertype (-1 = recompute), entangles,
+ * oldorigin, nqvalid, movedir, waterjumptime, oldbuttons, movetype. Out: the
+ * same fields.
  *
  * Also in/out: teleporttime (seconds of teleport_time left) and punchangle.
  * They come from svc_playerinfo PF_TELEPORT and svc_clientdata, and tick down
  * here as they do on the server.
  *
+ * entangles (ent->v.angles, which V_CalcRoll reads) and oldorigin (which
+ * SV_CheckStuck goes back to) are never sent: they are carried from the
+ * last predicted step, and until one has run (nqvalid false) this frame's
+ * angles and the current origin stand in for them.
+ *
+ * NudgePosition runs first, as in QW pmove: PROTOCOL_ICARO sends origins in
+ * eighths, and the rounding can leave a player that the server has clear
+ * just inside a wall.
+ *
  * Not modelled, because the client is never told the inputs:
- * 	- QC changes to punchangle or teleport_time made after the last update
+ * 	- QC changes after the last update: to punchangle, teleport_time,
+ * 	  velocity, or pausetime (PlayerPreThink stops the player while
+ * 	  time < pausetime)
  * 	- fixangle: the server sends it as svc_setangle, which sets the view
  * 	  angles the next commands carry; nothing is predicted for it
- * 	- SV_CheckStuck (NudgePosition handles coordinate rounding instead)
+ * 	- PlayerPreThink in noclip: CheckWaterJump and PlayerJump read a
+ * 	  waterlevel SV_CheckWater no longer updates there, and the server
+ * 	  doesn't send it
+ * 	- sv_nostep (a server cvar _movevars doesn't carry; taken as 0)
  * 	- touch / impact functions, triggers
  * 	- dead players: CL_PredictMove does not predict them
+ * 	- a progs.dat whose PlayerPreThink isn't id1's: this models id1's
+ * 	  WaterMove drag, CheckWaterJump and PlayerJump
  */
 function PM_NQ_PlayerMove() {
   if (pmove.movetype === PM_MOVETYPE_NOCLIP) {
@@ -2311,6 +2463,7 @@ function PM_NQ_PlayerMove() {
     }
     PM_NQ_ClientThink();
     VectorMA(pmove.origin, frametime, pmove.velocity, pmove.origin);
+    pmove.nqvalid = true;
     onground = pmove.onground ? 0 : -1;
     return;
   }
@@ -2328,15 +2481,24 @@ function PM_NQ_PlayerMove() {
     watertype = pmove.watertype;
   }
 
+  if (pmove.nqvalid !== true) {
+    VectorCopy(pmove.origin, pmove.oldorigin);
+  }
+
   // SV_RunClients -> SV_ClientThink
   PM_NQ_ClientThink();
 
   // SV_Physics_Client -> QC PlayerPreThink
 
-  // QC WaterMove: extra water drag
+  // QC WaterMove: extra water drag,
+  // self.velocity = self.velocity - 0.8*self.waterlevel*frametime*self.velocity
   if (waterlevel !== 0 && !(pmove.waterjumptime > 0)) {
-    const scale = 1 - 0.8 * waterlevel * frametime;
-    VectorScale(pmove.velocity, scale, pmove.velocity);
+    const scale = Math.fround(
+      Math.fround(Math.fround(0.8) * waterlevel) * Math.fround(frametime),
+    );
+    for (let i = 0; i < 3; i++) {
+      pmove.velocity[i] -= Math.fround(scale * pmove.velocity[i]);
+    }
   }
 
   if (waterlevel === 2) {
@@ -2374,11 +2536,13 @@ function PM_NQ_PlayerMove() {
       pmove.velocity[2] -= movevars.entgravity * movevars.gravity * frametime; // SV_AddGravity
     }
 
+    PM_NQ_CheckStuck();
     PM_NQ_WalkMove();
   }
 
   pmove.waterlevel = waterlevel;
   pmove.watertype = watertype;
+  pmove.nqvalid = true;
   onground = pmove.onground ? 0 : -1;
 }
 
