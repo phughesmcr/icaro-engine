@@ -7,7 +7,7 @@ only chooses. QuakeC does all the walking, turning and arriving, ten times a
 second, so a slow or silent model never makes Grix stutter, only slow to answer.
 The design and what it was measured on are in `docs/design/ai-npc.md`.
 
-Started from `templates/game` (`GAMEDEV.md` says how the template works).
+Started from `templates/game` (`templates/game/README.md` says how the template works).
 QuakeC is GPL-2.0-or-later, as `base/qc/` is.
 
 | File               | What it holds                                                                                                    |
@@ -98,8 +98,8 @@ brain's code is not even loaded.
 The brain runs in the dedicated server (`deno task npc`), not in a
 browser-hosted room: a page cannot ask a model server on your machine without
 CORS and CSP exceptions the engine doesn't make, and the room's host would be
-the one to decide for everyone. A room hosted in a tab plays the game with a
-Grix who never moves. Every player in the room sees the same Grix and the same
+the one to decide for everyone. A room hosted in a tab has no brain (`-npc` is a flag of `game_server.ts`), so
+Grix would stand where he is; that case was not tried. Every player in the room sees the same Grix and the same
 chat; the brain answers whoever speaks within 640 units of him.
 
 ## What the brain sees and may do

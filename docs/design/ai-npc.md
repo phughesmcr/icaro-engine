@@ -6,6 +6,12 @@ model running beside the room server. This note says where the split between
 the model and the engine is, and what it was measured on. How to run it is in
 `games/npc/README.md`.
 
+## Status
+
+Built: the game, the brain and its tests. Deferred: other models than the one
+in the spike, pathfinding beyond what `movetogoal` does, and a brain in a
+browser-hosted room.
+
 ## The split
 
 The model decides; QuakeC moves. `icaro_npc` (`games/npc/qc/npc.qc`) is a
