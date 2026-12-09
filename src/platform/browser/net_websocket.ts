@@ -23,6 +23,8 @@
 
 import { Sys_PageURL } from "../sys.ts";
 import {
+  ConnectTimeoutError,
+  LobbyTimeoutError,
   NET_ErrorMessage,
   NET_FailCaughtConnect,
   NET_FailConnect,
@@ -86,7 +88,7 @@ const WS_OPEN = 1;
 let WS_CONNECT_TIMEOUT_MS = 25000;
 let WS_HANDSHAKE_TIMEOUT_MS = 10000;
 let WS_CLOSE_FLUSH_MS = 1000;
-const WS_LOBBY_TIMEOUT_MS = 10000;
+let WS_LOBBY_TIMEOUT_MS = 10000;
 
 // Inbound queue. WebSocket has no way to pause reading, so a client that stops
 // running frames (a hidden tab) can only coalesce unreliable messages; past
@@ -136,6 +138,7 @@ export interface ws_timeouts_t {
   connectMs?: number;
   handshakeMs?: number;
   closeFlushMs?: number;
+  lobbyMs?: number;
 }
 
 // Active connections
@@ -269,11 +272,13 @@ export function WS_DefaultServer(): string {
  * Values that are not positive numbers leave the current setting.
  */
 export function WS_SetTimeouts(
-  { connectMs = 0, handshakeMs = 0, closeFlushMs = 0 }: ws_timeouts_t = {},
+  { connectMs = 0, handshakeMs = 0, closeFlushMs = 0, lobbyMs = 0 }:
+    ws_timeouts_t = {},
 ): void {
   if (connectMs > 0) WS_CONNECT_TIMEOUT_MS = connectMs;
   if (handshakeMs > 0) WS_HANDSHAKE_TIMEOUT_MS = handshakeMs;
   if (closeFlushMs > 0) WS_CLOSE_FLUSH_MS = closeFlushMs;
+  if (lobbyMs > 0) WS_LOBBY_TIMEOUT_MS = lobbyMs;
 }
 
 export function WS_Init(level: number): boolean {
@@ -444,14 +449,18 @@ async function _WS_LobbyRequest(
         false,
       ),
     );
-    if (opened === false) throw new Error("Lobby connection timed out");
+    if (opened === false) {
+      throw new LobbyTimeoutError("Lobby connection timed out");
+    }
 
     const reply = _WS_NextMessage(socket);
     socket.send(_WS_EncodeLobbyFrame(type, data));
     const message = await guard(
       NET_WithTimeout(reply, WS_LOBBY_TIMEOUT_MS, undefined),
     );
-    if (message === undefined) throw new Error("Lobby request timed out");
+    if (message === undefined) {
+      throw new LobbyTimeoutError("Lobby request timed out");
+    }
     if (message === null) throw new Error("Connection closed");
     if (message.length < 3) throw new Error("Invalid lobby reply");
 
@@ -644,8 +653,7 @@ async function _WS_ConnectViaLobby(
   } catch (error) {
     if (
       attempt.aborted === true ||
-      NET_ErrorMessage(error) === "Lobby request timed out" ||
-      NET_ErrorMessage(error) === "Lobby connection timed out"
+      error instanceof LobbyTimeoutError
     ) {
       Con_Printf("WebSocket connect timed out\n");
       return NET_FailConnect(
@@ -753,7 +761,7 @@ async function _WS_ConnectDirect(
     }
 
     if (attempt.aborted === true) {
-      throw new Error("Connection timed out");
+      throw new ConnectTimeoutError();
     }
 
     // No await from here on: the socket is either handed to the caller or

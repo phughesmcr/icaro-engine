@@ -57,6 +57,7 @@
 // (design, "Listen-server rules").
 
 import {
+  ConnectTimeoutError,
   NET_FailConnect,
   NET_WithTimeout,
   NetClosingSet,
@@ -397,7 +398,7 @@ export function RTC_SetTimeouts(
     pendingAcceptMs?: number;
     closeFlushMs?: number;
   } = {},
-) {
+): void {
   if (connectMs !== undefined && connectMs > 0) {
     RTC_CONNECT_TIMEOUT_MS = connectMs;
   }
@@ -429,7 +430,7 @@ export function RTC_SetTimeouts(
 
 export function RTC_SetSignaller(
   signaller: rtc_signaller_t | null | undefined,
-) {
+): void {
   rtc_signaller = signaller !== null && signaller !== undefined ?
     signaller :
     null;
@@ -482,7 +483,7 @@ function _onPageHide() {
   }
 }
 
-export function RTC_Shutdown() {
+export function RTC_Shutdown(): void {
   if (rtc_attempt !== null) {
     rtc_attempt.abort(new Error("WebRTC shut down"));
   }
@@ -508,7 +509,7 @@ export function RTC_Shutdown() {
  * Host: accept offers while listening. Stopping drops the peers that have not
  * been handed to the server yet; connected players stay.
  */
-export function RTC_Listen(state: boolean) {
+export function RTC_Listen(state: boolean): void {
   rtc_listening = state === true;
   if (rtc_listening === true) return;
 
@@ -520,10 +521,20 @@ export function RTC_Listen(state: boolean) {
 }
 
 /** No broadcast discovery: rooms are listed by the lobby */
-export function RTC_SearchForHosts(_xmit: boolean) {
+export function RTC_SearchForHosts(_xmit: boolean): void {
 }
 
-export function RTC_GetStatsForTest() {
+/** How many of each the driver holds, for tests (RTC_GetStatsForTest). */
+export interface RTCStatsForTest {
+  peers: number;
+  handshaking: number;
+  pending: number;
+  connections: number;
+  closing: number;
+  client: boolean;
+}
+
+export function RTC_GetStatsForTest(): RTCStatsForTest {
   let handshaking = 0;
   for (const conn of rtc_peers.values()) {
     if (conn.accepted === false) handshaking++;
@@ -612,7 +623,7 @@ export function RTC_HandleSignal(
   from: unknown,
   kind: unknown,
   data: rtc_signal_data_t,
-) {
+): void {
   if (rtc_initialized === false || typeof from !== "string") return;
 
   if (kind === "offer") {
@@ -1306,7 +1317,7 @@ export async function RTC_Connect(
  * Client: give up on the connect in flight, if any (NET_AbortConnect). It
  * resolves null and reports no error.
  */
-export function RTC_AbortConnect() {
+export function RTC_AbortConnect(): void {
   rtc_aborts++;
 
   const attempt = rtc_attempt;
@@ -1482,7 +1493,7 @@ async function _RTC_ConnectAttempt(
       return NET_FailConnect(error.message, attempt.quiet, false);
     }
 
-    if (attempt.aborted === true && error.message === "Connection timed out") {
+    if (attempt.aborted === true && error instanceof ConnectTimeoutError) {
       Con_Printf(
         "WebRTC connect timed out after %d seconds\n",
         RTC_CONNECT_TIMEOUT_MS / 1000,
@@ -1980,7 +1991,7 @@ function _RTC_FinishClose(conn: RTCConnection) {
  * Close a connection. The socket is detached at once (NET_Close frees it
  * straight after); the close finishes in the background.
  */
-export function RTC_Close(sock: QSocket) {
+export function RTC_Close(sock: QSocket): void {
   const conn = _RTC_Connection(sock);
   if (conn === null) return;
 

@@ -10,6 +10,7 @@ import type { CvarDesc } from "./vid_state.ts";
 import type { usercmd_t } from "../core/client/client.ts";
 import type { cvar_t } from "../core/console/cvar.ts";
 import type { model_t } from "../core/model/mod_types.ts";
+import { Port_Register } from "./port_register.ts";
 
 export interface CvarValueRef {
   value: number;
@@ -416,13 +417,7 @@ export const input_port: InputPort = {
 
 /** Registers core/game callbacks for platform input drivers. */
 export function INPUT_RegisterPort(hooks: Partial<InputPort>): void {
-  const target = input_port as unknown as Record<string, unknown>;
-  for (const key of Object.keys(hooks)) {
-    const val = (hooks as Record<string, unknown>)[key];
-    if (Object.hasOwn(input_port, key) && val !== undefined) {
-      target[key] = val;
-    }
-  }
+  Port_Register(input_port, hooks);
 }
 
 // Driver callbacks registered by browser in_web.ts, touch.ts, turnstile.ts

@@ -353,12 +353,24 @@ interface MoveCmd {
   sidemove: number;
 }
 
-// window or targetElement; the handlers take their own event types
+/** The events IN_Init listens for on eventWindow, and what each handler takes */
+interface EventSinkMap {
+  mouseup: MouseEvent;
+  blur: FocusEvent;
+  pagehide: PageTransitionEvent;
+  popstate: PopStateEvent;
+}
+
+// window or targetElement
 interface EventSink {
-  // deno-lint-ignore no-explicit-any -- each handler names its own event
-  addEventListener(type: string, listener: (event: any) => void): void;
-  // deno-lint-ignore no-explicit-any -- as above
-  removeEventListener(type: string, listener: (event: any) => void): void;
+  addEventListener<K extends keyof EventSinkMap>(
+    type: K,
+    listener: (event: EventSinkMap[K]) => void,
+  ): void;
+  removeEventListener<K extends keyof EventSinkMap>(
+    type: K,
+    listener: (event: EventSinkMap[K]) => void,
+  ): void;
 }
 
 // Keyboard Lock API and prefixed fullscreen, not in lib.dom
@@ -593,7 +605,7 @@ function GP_GetPrimary(): Gamepad | null {
   if (!gamepads) return null;
 
   for (const gp of gamepads) {
-    if (gp && gp.connected) return gp;
+    if (gp && gp.connected) return gp; // a browser's list: null or missing slots
   }
 
   return null;
@@ -771,7 +783,7 @@ function GP_GetEnabled(): Gamepad | null {
  */
 function GP_PollButtons(): void {
   const gp = GP_GetEnabled();
-  if (!gp) {
+  if (gp === null) {
     // The pad went away: the touch overlay comes back
     gamepadHidTouch = false;
     gamepadLastActive = false;
@@ -1273,12 +1285,12 @@ function handleKeyDown(event: KeyboardEvent): void {
     qkey = mapBrowserKeyToQuake(event);
     if (held !== undefined && held !== qkey) Key_Event(held, false);
     if (event.code) {
-      if (qkey) keyForCode.set(event.code, qkey);
+      if (qkey !== 0) keyForCode.set(event.code, qkey);
       else keyForCode.delete(event.code);
     }
   }
 
-  if (qkey) {
+  if (qkey !== 0) {
     if (qkey === K_ESCAPE && !event.repeat) lastEscapeTime = IN_Now();
     Key_Event(qkey, true);
   }
@@ -1324,7 +1336,7 @@ function handleKeyUp(event: KeyboardEvent): void {
     qkey = mapBrowserKeyToQuake(event);
   }
 
-  if (qkey) {
+  if (qkey !== 0) {
     Key_Event(qkey, false);
   }
 
@@ -1899,7 +1911,7 @@ export function IN_Shutdown(): void {
   document.removeEventListener("keydown", handleKeyDown);
   document.removeEventListener("keyup", handleKeyUp);
 
-  if (targetElement) {
+  if (targetElement !== null) {
     targetElement.removeEventListener("mousemove", handleMouseMove);
     targetElement.removeEventListener("mousedown", handleMouseDown);
     targetElement.removeEventListener("wheel", handleWheel);
@@ -1908,7 +1920,7 @@ export function IN_Shutdown(): void {
     targetElement.removeEventListener("touchend", handleTouchEnd);
   }
 
-  if (eventWindow) {
+  if (eventWindow !== null) {
     eventWindow.removeEventListener("mouseup", handleMouseUp);
     eventWindow.removeEventListener("blur", handleBlur);
     eventWindow.removeEventListener("popstate", handlePopState);
@@ -2103,7 +2115,7 @@ export function IN_MouseMove(): { mx: number; my: number } {
   mx_accum = 0;
   my_accum = 0;
 
-  if (m_filter.value) {
+  if (m_filter.value !== 0) {
     // average with last frame for smoothing
     mouse_x = (currentMx + old_mouse_x) * 0.5;
     mouse_y = (currentMy + old_mouse_y) * 0.5;
@@ -2179,7 +2191,7 @@ export function IN_Move(cmd: MoveCmd | null | undefined): void {
   // Ironwail in_sdl.c: freelook looks without +mlook
   const mlook = (in_mlook.state & 1) !== 0 || freelook.value !== 0;
 
-  if ((in_strafe.state & 1) || (lookstrafe.value && mlook)) {
+  if ((in_strafe.state & 1) || (lookstrafe.value !== 0 && mlook)) {
     cmd.sidemove += m_side.value * mx;
   } else if (cl !== null) {
     cl.viewangles[YAW] -= m_yaw.value * mx;

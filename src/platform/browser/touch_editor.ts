@@ -167,7 +167,7 @@ export function TE_Close(): void {
     window.removeEventListener(type, TE_OnEvent, { capture: true });
   }
   const active = document.activeElement as HTMLElement | null; // (an HTML document's)
-  if (active && layer.contains(active)) active.blur();
+  if (active !== null && layer.contains(active)) active.blur();
   layer.style.display = "none";
   TL_Save();
   Touch_SetEditing(false);

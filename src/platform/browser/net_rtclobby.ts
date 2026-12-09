@@ -125,7 +125,7 @@ let rtclobby_turnstile_token: rtclobby_token_source_t = Turnstile_GetToken;
 
 export function RTCLobby_SetTurnstileTokenSource(
   getToken: rtclobby_token_source_t | null,
-) {
+): void {
   rtclobby_turnstile_token = getToken !== null ? getToken : Turnstile_GetToken;
 }
 
@@ -137,7 +137,7 @@ export function RTCLobby_SetTimeouts(
     pollMs?: number;
     heartbeatMs?: number;
   } = {},
-) {
+): void {
   if (requestMs !== undefined) RTCLOBBY_REQUEST_TIMEOUT_MS = requestMs;
   if (spawnMs !== undefined) RTCLOBBY_SPAWN_TIMEOUT_MS = spawnMs;
   if (pollMs !== undefined) RTCLOBBY_POLL_MS = pollMs;
@@ -431,7 +431,7 @@ const rtclobby_signaller: rtc_signaller_t = {
 export function RTCLobby_Init(
   lobbyUrl: () => string | null,
   listening: () => boolean,
-) {
+): void {
   rtclobby_url = lobbyUrl;
   rtclobby_listening = listening;
   RTC_SetSignaller(rtclobby_signaller);
@@ -668,7 +668,7 @@ function _RTCLobby_EndHost() {
  * a later single-player game isn't affected. Before the room's own map has
  * spawned (the "disconnect" ahead of its "map"), this does nothing.
  */
-export function RTCLobby_ServerShutdown() {
+export function RTCLobby_ServerShutdown(): void {
   if (host_armed === false) return;
 
   host_armed = false;
@@ -688,7 +688,13 @@ function _RTCLobby_ResetRules() {
   Cvar_Set("samelevel", "0");
 }
 
+/** The lobby sessions, for tests (RTCLobby_GetStateForTest). */
+export interface RTCLobbyStateForTest {
+  host: rtclobby_session_t | null;
+  join: rtclobby_session_t | null;
+}
+
 /** Test hook: the open sessions. */
-export function RTCLobby_GetStateForTest() {
+export function RTCLobby_GetStateForTest(): RTCLobbyStateForTest {
   return { host: host_session, join: join_session };
 }
