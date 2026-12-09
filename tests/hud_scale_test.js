@@ -81,7 +81,7 @@ Deno.test("Draw_SetCanvasScale sizes the virtual screen and the overlay transfor
 Deno.test("SCR_CalcRefdef leaves room for the scaled status bar", () => {
   const restoreCl = TC_Set(cl, {
     intermission: 0,
-    paused: false,
+    paused: 0,
     worldmodel: null,
     time: 0,
   });
