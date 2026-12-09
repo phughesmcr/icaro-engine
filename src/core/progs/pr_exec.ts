@@ -9,6 +9,7 @@
 
 import { Con_Printf } from "../common/common.ts";
 import {
+  PR_BadEdictError,
   PR_Edicts,
   PR_GetString,
   PR_HostError,
@@ -163,7 +164,12 @@ export function PR_StackTrace(): void {
 
 /** Aborts the currently executing function */
 export function PR_RunError(message: string): never {
-  PR_PrintStatement(qcvm.pr_statements[qcvm.pr_xstatement]);
+  // Not in C, which reads past the statements: a program that ran off their
+  // end has no statement to print (FTEQW's printer checks the index)
+  const st = qcvm.pr_statements[qcvm.pr_xstatement];
+  if (st !== undefined) {
+    PR_PrintStatement(st);
+  }
   PR_StackTrace();
   Con_Printf("%s\n", message);
 
@@ -294,10 +300,11 @@ function PR_CheckBadEdict(): void {
  * or one at or past sv.max_edicts, sv.edicts[ n ] is undefined and the opcode
  * throws a TypeError, which Host_Frame rethrows and the room dies. Turn that
  * into a PR_RunError (a Host_Error, as Ironwail's PARANOID NUM_FOR_EDICT
- * check does). The check runs only after a throw, so the interpreter loop
- * pays nothing for it. The loop keeps its statement counter in a local and
- * writes pr_xstatement only where something reads it (a call, an error, this
- * check), so its catch block stores the counter before running the check.
+ * check does). A builtin's edict argument does the same: G_EDICT throws a
+ * PR_BadEdictError. The check runs only after a throw, so the interpreter
+ * loop pays nothing for it. The loop keeps its statement counter in a local
+ * and writes pr_xstatement only where something reads it (a call, an error,
+ * this check), so its catch block stores the counter before running the check.
  */
 export function PR_ExecuteProgram(fnum: number): void {
   let s: number;
@@ -306,7 +313,9 @@ export function PR_ExecuteProgram(fnum: number): void {
   // before it returns
   const vm = qcvm;
 
-  if (fnum === 0 || fnum >= vm.pr_functions.length) {
+  // Not in C, which reads before the table for a negative number (FTEQW
+  // checks it)
+  if (fnum <= 0 || fnum >= vm.pr_functions.length) {
     const self = PR_GlobalStruct().self;
     if (self !== 0) {
       ED_Print(PROG_TO_EDICT(self));
@@ -339,6 +348,7 @@ export function PR_ExecuteProgram(fnum: number): void {
   const pr_functions = vm.pr_functions;
   const pr_builtins = vm.pr_builtins;
   const pr_numbuiltins = vm.pr_numbuiltins;
+  const pr_numfunctions = pr_functions.length;
   // PR_EdictTable (progs.ts), inline: server_t for the server's VM
   const sv = vm.edict_table !== null ? vm.edict_table : SV_Server();
   const edicts = sv.edicts!; // grows in place (ED_GrowEdicts)
@@ -367,7 +377,10 @@ export function PR_ExecuteProgram(fnum: number): void {
 
       if (trace) {
         vm.pr_xstatement = s;
-        PR_PrintStatement(vm.pr_statements[s]);
+        // past the end, the default case's PR_RunError reports it
+        if (s < vm.pr_statements.length) {
+          PR_PrintStatement(vm.pr_statements[s]);
+        }
       }
 
       // The case labels are integer literals, not the OP_ constants, so V8
@@ -611,11 +624,17 @@ export function PR_ExecuteProgram(fnum: number): void {
           vm.pr_xstatement = s;
           vm.pr_argc = code[o] - OP_CALL0;
 
-          if (!gi[stA]) {
-            PR_RunError("NULL function");
+          // Not in C, which checks only for 0 and reads past the table:
+          // FTEQW's execloop.h also checks the table's end. One unsigned
+          // compare for both: 0 and negative numbers wrap past the end.
+          const callee = gi[stA];
+          if ((callee - 1) >>> 0 >= pr_numfunctions - 1) {
+            PR_RunError(
+              callee === 0 ? "NULL function" : "bad function number " + callee,
+            );
           }
 
-          const newf = pr_functions[gi[stA]];
+          const newf = pr_functions[callee];
 
           if (newf.first_statement < 0) {
             // negative statements are built in functions
@@ -667,6 +686,8 @@ export function PR_ExecuteProgram(fnum: number): void {
     vm.pr_xstatement = s;
     if (e instanceof TypeError) {
       PR_CheckBadEdict();
+    } else if (e instanceof PR_BadEdictError) {
+      PR_RunError(e.message);
     }
     throw e;
   } finally {

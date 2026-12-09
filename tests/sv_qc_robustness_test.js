@@ -8,6 +8,7 @@ import { server_context } from "../src/core/server_context.ts";
 import { CONTENTS_EMPTY } from "../src/core/bspfile.ts";
 import { PR_InitBuiltins } from "../src/core/server/pr_cmds.ts";
 import {
+  ev_entity,
   ev_float,
   ev_string,
   OFS_PARM0,
@@ -205,6 +206,29 @@ Deno.test("ED_ParseEpair stores 0 for an empty or non-numeric float, as atof doe
   }
 });
 
+Deno.test("ED_ParseEpair reads a non-numeric entity number as world, as atoi does", () => {
+  const restore = saveVM();
+
+  try {
+    setupWorld(4);
+    const ent = sv.edicts[1];
+    const key = { type: ev_entity, ofs: 30, s_name: 0 };
+
+    for (
+      const [text, want] of [["", 0], ["abc", 0], ["0x2", 0], ["2", 2], [
+        " 3z",
+        3,
+      ]]
+    ) {
+      ent._fieldAccessor.setInt32(30, 1);
+      ED_ParseEpair(ent._fieldAccessor, key, text);
+      assertEqual(ent._fieldAccessor.getInt32(30), want, `"${text}"`);
+    }
+  } finally {
+    restore();
+  }
+});
+
 Deno.test("ED_FieldAtOfs skips the null fielddef and finds .modelindex at offset 0", () => {
   const restore = saveVM();
 
@@ -328,6 +352,49 @@ Deno.test("A bad edict number in an edict opcode is a PR_RunError, not a TypeErr
       true,
       "builtin TypeError rethrown",
     );
+  } finally {
+    restore();
+  }
+});
+
+// G_EDICT is PROG_TO_EDICT in C, which reads past the edicts; FTEQW maps an
+// edict number out of range to the world
+Deno.test("A builtin given a bad edict number is a PR_RunError, not a TypeError", () => {
+  const restore = saveVM();
+
+  try {
+    setupWorld(4);
+    setupGlobals();
+    qcvm.pr_global_struct = { self: 0, time: 0 };
+    sv.state = ss_active;
+    PR_InitBuiltins();
+    const PF_SETORIGIN = 2;
+    qcvm.pr_functions = [null, makeFunction(0), makeFunction(-PF_SETORIGIN)];
+    const FN = 40;
+    PR_SetStatements([{ op: OP_CALL0, a: FN, b: 0, c: 0 }, {
+      op: OP_DONE,
+      a: 0,
+      b: 0,
+      c: 0,
+    }]);
+    qcvm.pr_globals_int[FN] = 2;
+
+    for (const n of [99, -1, 1 << 24]) {
+      qcvm.pr_globals_int[OFS_PARM0] = n;
+      printed.length = 0;
+      assertEqual(
+        hostErrorOf(() => PR_ExecuteProgram(1)),
+        "Program error",
+        "edict " + n,
+      );
+      assert(
+        printed.some((line) => line.includes("bad edict number " + n)),
+        "message for " + n + ": " + printed.join("\n"),
+      );
+    }
+
+    qcvm.pr_globals_int[OFS_PARM0] = 2;
+    assertEqual(hostErrorOf(() => PR_ExecuteProgram(1)), null, "in range");
   } finally {
     restore();
   }
