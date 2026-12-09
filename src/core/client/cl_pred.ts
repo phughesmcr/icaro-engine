@@ -208,7 +208,7 @@ export class player_state_t {
     this.movertime = 0;
   }
 
-  copyFrom(other: player_state_t) {
+  copyFrom(other: player_state_t): void {
     VectorCopy(other.origin, this.origin);
     VectorCopy(other.velocity, this.velocity);
     VectorCopy(other.viewangles, this.viewangles);
@@ -225,7 +225,7 @@ export class player_state_t {
     this.movertime = other.movertime;
   }
 
-  clear() {
+  clear(): void {
     this.origin.fill(0);
     this.velocity.fill(0);
     this.viewangles.fill(0);
@@ -387,20 +387,20 @@ let cl_last_ping_request = 0;
 let cl_predtime = 0;
 
 /** Called when we receive server updates to estimate latency */
-export function CL_SetLatency(latency: number) {
+export function CL_SetLatency(latency: number): void {
   cls_latency = latency;
 }
 
 /** Returns the current estimated latency in seconds */
-export function CL_GetLatency() {
+export function CL_GetLatency(): number {
   return cls_latency;
 }
 
 // CL_GetOutgoingSequence / CL_GetIncomingSequence
-export function CL_GetOutgoingSequence() {
+export function CL_GetOutgoingSequence(): number {
   return outgoing_sequence;
 }
-export function CL_GetIncomingSequence() {
+export function CL_GetIncomingSequence(): number {
   return incoming_sequence;
 }
 
@@ -408,13 +408,13 @@ export function CL_GetIncomingSequence() {
  * Called when we receive valid entity/player data from server.
  * Set to 0 to invalidate (e.g., on error or disconnect).
  */
-export function CL_SetValidSequence(seq: number) {
+export function CL_SetValidSequence(seq: number): void {
   _valid_time = cl.mtime[0];
   validsequence = seq;
 }
 
 /** Returns the current validsequence value. */
-export function CL_GetValidSequence() {
+export function CL_GetValidSequence(): number {
   return validsequence;
 }
 
@@ -434,15 +434,15 @@ export function CL_GetEntityFrame(seq: number): entity_frame_t {
 // CL_GetServerSequence / CL_SetServerSequence
 //
 // Server frame sequence tracking for delta compression.
-export function CL_GetServerSequence() {
+export function CL_GetServerSequence(): number {
   return server_sequence;
 }
-export function CL_SetServerSequence(seq: number) {
+export function CL_SetServerSequence(seq: number): void {
   server_sequence = seq;
 }
 
 /** Called when server acknowledges a command */
-export function CL_AcknowledgeCommand(sequence: number) {
+export function CL_AcknowledgeCommand(sequence: number): void {
   const newestSent = outgoing_sequence - 1;
   if (newestSent < 0) {
     return;
@@ -485,7 +485,7 @@ export function CL_AcknowledgeCommand(sequence: number) {
 // Whether the stream numbers moves (PROTOCOL_ICARO revision 3 and up):
 // CL_SetProtocol sets it, and CL_SendMove and the acknowledgement read it
 export let cl_moveacks = true;
-export function CL_SetMoveAcks(value: boolean) {
+export function CL_SetMoveAcks(value: boolean): void {
   cl_moveacks = value;
 }
 
@@ -497,7 +497,7 @@ export function CL_SetMoveAcks(value: boolean) {
 export function CL_AcknowledgeMove(
   low: number,
   now: number = host_timing.realtime,
-) {
+): void {
   const newestSent = outgoing_sequence - 1;
   // below the acknowledged one: stale, or from before a level change
   const sequence = newestSent - ((newestSent - low) & 0xffff);
@@ -530,7 +530,7 @@ export function CL_AcknowledgeMove(
  * Deviation: returns -1, not QW's 9999, when there is no sample, so the caller
  * can fall back to cl.server_ping (loopback and the guessed-ack path have none).
  */
-export function CL_CalcPing() {
+export function CL_CalcPing(): number {
   let ping = 0;
   let count = 0;
   for (let i = 0; i < UPDATE_BACKUP; i++) {
@@ -583,7 +583,7 @@ function _CL_SequenceGTE(sequence: number, baseline: number): boolean {
 export function CL_AcknowledgeTransportSequence(
   transportAckSequence: number,
   now: number = host_timing.realtime,
-) {
+): void {
   const newestSent = outgoing_sequence - 1;
   if (newestSent < 0) {
     return;
@@ -764,7 +764,10 @@ const _splitTemp = [new player_state_t(), new player_state_t()];
  * extrapolated but put `frac` (CL_LerpPoint's) of the way from the previous
  * snapshot to the newest. dopred = false gives the newest (demo playback).
  */
-export function CL_SetUpPlayerPrediction(dopred: boolean, frac: number = 1) {
+export function CL_SetUpPlayerPrediction(
+  dopred: boolean,
+  frac: number = 1,
+): void {
   // Calculate player time - slightly ahead to compensate for latency
   let playertime = host_timing.realtime - cls_latency + 0.02;
   if (playertime > host_timing.realtime) {
@@ -1193,7 +1196,7 @@ function CL_SetSolidEntities() {
       continue;
     }
 
-    if (!hull.firstclipnode && !model.clipbox) {
+    if (hull.firstclipnode === 0 && !model.clipbox) {
       continue;
     }
 
@@ -1318,7 +1321,7 @@ export function CL_SetPlayerInfo(
   modelindex: number | null,
   teleport: number,
   alpha: number = 0,
-) {
+): void {
   if (playernum < 0 || playernum >= MAX_CLIENTS) {
     return;
   }
@@ -1655,7 +1658,7 @@ function CL_TrackAhead(ran: number, moved: number) {
 }
 
 /** svc_chokecount: count snapshots were held back before the one being read */
-export function CL_SetChokeCount(count: number) {
+export function CL_SetChokeCount(count: number): void {
   _step_choked = count;
 }
 
@@ -1775,7 +1778,7 @@ export function CL_PredictUsercmd(
   cmd: pm_usercmd_t,
   spectator: boolean,
   dead?: boolean,
-) {
+): void {
   if (dead === undefined) {
     dead = cl.stats[STAT_HEALTH] <= 0;
   }
@@ -2173,7 +2176,7 @@ function CL_DropView() {
 /**
  * Main prediction function - called each frame to predict local player position
  */
-export function CL_PredictMove() {
+export function CL_PredictMove(): void {
   if (cl_pushlatency.value > 0) {
     cl_pushlatency.value = 0;
   }
@@ -2466,7 +2469,7 @@ export function CL_SetServerState(
   origin: Vec3Read,
   velocity: Vec3Read,
   onground: boolean,
-) {
+): void {
   const frame = frames[incoming_sequence & UPDATE_MASK];
   VectorCopy(origin, frame.playerstate.origin);
   VectorCopy(velocity, frame.playerstate.velocity);
@@ -2482,7 +2485,7 @@ export function CL_SetServerState(
   CL_TrackServerFrame(cl.mtime[0]);
 }
 
-export function CL_InitPrediction() {
+export function CL_InitPrediction(): void {
   Cvar_RegisterVariable(cl_pushlatency);
   Cvar_RegisterVariable(cl_nopred);
   Cvar_RegisterVariable(cl_solid_players);
@@ -2495,7 +2498,7 @@ export function CL_InitPrediction() {
 }
 
 /** Called on level change or disconnect */
-export function CL_ResetPrediction() {
+export function CL_ResetPrediction(): void {
   CL_ResetMovers();
   outgoing_sequence = 0;
   incoming_sequence = 0;

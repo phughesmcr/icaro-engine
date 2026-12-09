@@ -57,7 +57,7 @@ const { CL_SetPlayerInfo, CL_GetPredictedPlayer } = await import(
   "../src/core/client/cl_pred.ts"
 );
 
-const { R_AddEfrags, R_Efrag_SetExternals } = await import(
+const { R_AddEfrags, R_Efrag_Init } = await import(
   "../src/core/gl_refrag.ts"
 );
 
@@ -162,7 +162,7 @@ Deno.test("efrags are allocated on demand once the pool is used up", () => {
   };
 
   try {
-    R_Efrag_SetExternals({ cl });
+    R_Efrag_Init(cl);
     cl.worldmodel = { nodes: [leaf] };
     cl.free_efrags = null;
 

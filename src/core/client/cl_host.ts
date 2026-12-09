@@ -76,7 +76,7 @@ import {
   SCR_UpdateScreen,
 } from "./gl_screen.ts";
 import { scr_state } from "./scr_state.ts";
-import { R_Efrag_SetExternals } from "../gl_refrag.ts";
+import { R_Efrag_Init } from "../gl_refrag.ts";
 import { Fog_Init } from "./gl_fog.ts";
 import { vec3_origin, VectorCopy } from "../mathlib.ts";
 import { cl_frame, cl_listener, cl_world } from "./cl_frame.ts";
@@ -221,7 +221,7 @@ export function CL_Host_Register(platform: ClientPlatform = {}): ClientHost {
 
     loadWad: () => {
       const wadData = COM_LoadFile("gfx.wad");
-      if (wadData) {
+      if (wadData !== null) {
         W_LoadWadFile(wadData);
         Con_Printf("Loaded gfx.wad\n");
       } else {
@@ -295,9 +295,7 @@ export function CL_Host_Register(platform: ClientPlatform = {}): ClientHost {
         scr_conscale: scr_conscale,
       });
 
-      R_Efrag_SetExternals({
-        cl: cl,
-      });
+      R_Efrag_Init(cl);
     },
 
     beforeFrame: () => {

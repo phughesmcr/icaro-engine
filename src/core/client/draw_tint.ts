@@ -66,12 +66,12 @@ export function DrawTint_Style(rgb: number): string {
  * from it may hold the blank it was before. Browsers need not restore canvases
  * in the order they were made: each copy is painted again when next drawn.
  */
-export function DrawTint_Invalidate() {
+export function DrawTint_Invalidate(): void {
   _epoch++;
 }
 
 /** Forgets every copy. The slots keep their canvases, to be given out again. */
-export function DrawTint_Clear() {
+export function DrawTint_Clear(): void {
   _bySource.clear();
   for (const slot of _slots) {
     slot.source = null;

@@ -126,7 +126,7 @@ function HUD_DrawHealth() {
 /** Fills `players` and returns how many there are. */
 function HUD_SortPlayers(): number {
   const scores = cl.scores;
-  if (scores === null) return 0;
+  if (scores.length === 0) return 0;
 
   let count = 0;
   for (let i = 0; i < cl.maxclients && i < MAX_SCOREBOARD; i++) {
@@ -157,7 +157,7 @@ function HUD_DrawSmallNumber(right: number, y: number, value: number) {
 function HUD_DrawPlayers() {
   const scores = cl.scores;
   const count = HUD_SortPlayers();
-  if (scores === null) return;
+  if (scores.length === 0) return;
 
   const left = (Draw_GetVirtualWidth() - LIST_WIDTH) >> 1;
   for (let i = 0; i < count; i++) {

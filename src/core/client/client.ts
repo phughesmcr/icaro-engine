@@ -268,7 +268,7 @@ export class client_state_t {
   declare cdtrack: number;
   declare looptrack: number;
   /** [cl.maxclients], allocated by CL_ParseServerInfo */
-  declare scores: scoreboard_t[] | null;
+  declare scores: scoreboard_t[];
 
   constructor() {
     this.movemessages = 0; // since connecting to this server
@@ -356,7 +356,7 @@ export class client_state_t {
     this.looptrack = 0; // cd audio
 
     // frag scoreboard
-    this.scores = null; // [cl.maxclients]
+    this.scores = []; // [cl.maxclients] once svc_serverinfo allocates it
   }
 }
 

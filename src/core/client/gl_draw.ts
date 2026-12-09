@@ -144,7 +144,7 @@ function _calculateUIScale() {
  * Lower values = larger UI, higher values = smaller UI.
  * Minimum: 200, Maximum: physical screen height.
  */
-export function SCR_SetConHeight(height: number) {
+export function SCR_SetConHeight(height: number): void {
   const dpr = VID_GetPixelRatio();
   const physicalHeight = Math.floor(_realVid.height * dpr);
 
@@ -155,12 +155,12 @@ export function SCR_SetConHeight(height: number) {
 }
 
 /** Get the current target virtual height. */
-export function SCR_GetConHeight() {
+export function SCR_GetConHeight(): number {
   return scr_conheight;
 }
 
 /** Get the current UI scale factor. */
-export function Draw_GetUIScale() {
+export function Draw_GetUIScale(): number {
   _calculateUIScale();
   return _uiScale;
 }
@@ -171,7 +171,7 @@ export function Draw_GetUIScale() {
  * in Ironwail Draw_GetCanvasTransform. Deviation: Ironwail defaults those cvars
  * to 1; here a value of 0 or less (the default) keeps the automatic _uiScale.
  */
-export function Draw_GetCanvasScale(value: number) {
+export function Draw_GetCanvasScale(value: number): number {
   const saved = _canvasScale;
   _canvasScale = 0;
   _calculateUIScale();
@@ -190,7 +190,7 @@ export function Draw_GetCanvasScale(value: number) {
  * and the overlay transform follow it, so code laid out from the virtual size
  * (sbar.ts, console.ts) needs no changes.
  */
-export function Draw_SetCanvasScale(value: number) {
+export function Draw_SetCanvasScale(value: number): void {
   // a clip rectangle ends with its canvas: restoring it later would bring that
   // canvas's transform back too
   Draw_ResetClipping();
@@ -208,12 +208,12 @@ export function Draw_SetCanvasScale(value: number) {
 //
 // Get the current virtual dimensions for 2D drawing.
 // Used by other modules instead of computing locally.
-export function Draw_GetVirtualWidth() {
+export function Draw_GetVirtualWidth(): number {
   _calculateUIScale();
   return _virtualWidth;
 }
 
-export function Draw_GetVirtualHeight() {
+export function Draw_GetVirtualHeight(): number {
   _calculateUIScale();
   return _virtualHeight;
 }
@@ -306,7 +306,7 @@ const modes = [
   },
 ];
 
-export function Draw_TextureMode_f() {
+export function Draw_TextureMode_f(): void {
   let i;
 
   if (Cmd_Argc() === 1) {
@@ -390,14 +390,19 @@ const _vid = {
 
 let _Sbar_Changed: (() => void) | null = null;
 
-export function Draw_SetExternals(externals: DrawExternals) {
+export function Draw_SetExternals(externals: DrawExternals): void {
   if (externals.textureModeChanged !== undefined) {
     _textureModeChanged = externals.textureModeChanged;
   }
-  if (externals.vid) _realVid = externals.vid;
-  if (externals.host_basepal) host_basepal = externals.host_basepal;
-  if (externals.d_8to24table) d_8to24table = externals.d_8to24table;
-  if (externals.Sbar_Changed) _Sbar_Changed = externals.Sbar_Changed;
+  // A null palette or Sbar_Changed keeps the one already set
+  const { vid, host_basepal: pal, d_8to24table: table, Sbar_Changed } =
+    externals;
+  if (vid !== undefined) _realVid = vid;
+  if (pal !== undefined && pal !== null) host_basepal = pal;
+  if (table !== undefined && table !== null) d_8to24table = table;
+  if (Sbar_Changed !== undefined && Sbar_Changed !== null) {
+    _Sbar_Changed = Sbar_Changed;
+  }
 }
 
 /**
@@ -452,7 +457,7 @@ export function Draw_CharToConback(
   dest: Uint8Array,
   destofs: number,
   chars: Uint8Array,
-) {
+): void {
   const row = num >> 4;
   const col = num & 15;
   let source = (row << 10) + (col << 3);
@@ -484,7 +489,7 @@ export function Draw_ConbackVersion(
   width: number,
   height: number,
   chars: Uint8Array | null,
-) {
+): void {
   if (width !== 320 || height !== 200 || chars === null) {
     return;
   }
@@ -538,7 +543,7 @@ function _loadConback() {
   };
 }
 
-export function Draw_Init(canvas?: HTMLCanvasElement) {
+export function Draw_Init(canvas?: HTMLCanvasElement): void {
   if (canvas) {
     overlayCanvas = canvas;
     overlayCtx = canvas.getContext("2d");
@@ -586,7 +591,7 @@ export function Draw_Init(canvas?: HTMLCanvasElement) {
 }
 
 /** Returns the overlay canvas for compositing */
-export function Draw_GetOverlayCanvas() {
+export function Draw_GetOverlayCanvas(): HTMLCanvasElement | null {
   return overlayCanvas;
 }
 
@@ -596,7 +601,7 @@ VID_SetOverlayCanvasGetter(Draw_GetOverlayCanvas);
  * Clear the overlay for a new frame of 2D drawing.
  * Applies UI scaling transform so all drawing happens in virtual coordinates.
  */
-export function Draw_BeginFrame() {
+export function Draw_BeginFrame(): void {
   // a clip rectangle left set (a CSQC program's drawsetcliparea) would clip the
   // clear below
   Draw_ResetClipping();
@@ -623,7 +628,7 @@ export function Draw_BeginFrame() {
  * It can be clipped to the top of the screen to allow the console to be
  * smoothly scrolled off.
  */
-export function Draw_Character(x: number, y: number, num: number) {
+export function Draw_Character(x: number, y: number, num: number): void {
   if (!overlayCtx) return;
 
   num &= 255;
@@ -667,7 +672,7 @@ export function Draw_Character(x: number, y: number, num: number) {
   }
 }
 
-export function Draw_String(x: number, y: number, str: string) {
+export function Draw_String(x: number, y: number, str: string): void {
   for (let i = 0; i < str.length; i++) {
     Draw_Character(x, y, str.charCodeAt(i));
     x += 8;
@@ -675,14 +680,14 @@ export function Draw_String(x: number, y: number, str: string) {
 }
 
 /** Draw string with alternate (gold) coloring */
-export function Draw_Alt_String(x: number, y: number, str: string) {
+export function Draw_Alt_String(x: number, y: number, str: string): void {
   for (let i = 0; i < str.length; i++) {
     Draw_Character(x, y, str.charCodeAt(i) | 128);
     x += 8;
   }
 }
 
-export function Draw_Pic(x: number, y: number, pic: qpic_t | null) {
+export function Draw_Pic(x: number, y: number, pic: qpic_t | null): void {
   if (!overlayCtx || !pic) return;
 
   if (pic.canvas) {
@@ -696,7 +701,7 @@ export function Draw_Pic(x: number, y: number, pic: qpic_t | null) {
  * Same as Draw_Pic but with transparency (index 255 = transparent)
  * In GL mode this is the same as Draw_Pic since alpha is handled by texture
  */
-export function Draw_TransPic(x: number, y: number, pic: qpic_t | null) {
+export function Draw_TransPic(x: number, y: number, pic: qpic_t | null): void {
   if (x < 0 || y < 0) return;
 
   Draw_Pic(x, y, pic);
@@ -712,7 +717,7 @@ export function Draw_SubPic(
   pic: qpic_t | null,
   srcY: number,
   srcH: number,
-) {
+): void {
   if (x < 0 || y < 0 || pic == null) return;
 
   if (pic.canvas) {
@@ -753,7 +758,7 @@ export function Draw_TransPicTranslate(
   y: number,
   pic: qpic_t | null,
   translation: Uint8Array,
-) {
+): void {
   if (menuplyr_pixels == null || pic == null) return;
   if (overlayCtx == null) return;
 
@@ -825,7 +830,7 @@ export const scr_conalpha = {
  * with alpha 1.2 * lines / y (GL clamps it to 1). scr_conalpha 0 or more
  * uses Ironwail's alpha instead.
  */
-export function Draw_ConsoleBackground(lines: number) {
+export function Draw_ConsoleBackground(lines: number): void {
   if (!overlayCtx) return;
 
   let alpha;
@@ -882,7 +887,12 @@ function _putPixels(canvas: HTMLCanvasElement, imageData: ImageData) {
  * This repeats a 64*64 tile graphic to fill the screen around a sized down
  * refresh window.
  */
-export function Draw_TileClear(x: number, y: number, w: number, h: number) {
+export function Draw_TileClear(
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+): void {
   if (!overlayCtx) return;
 
   if (draw_backtile && draw_backtile.canvas) {
@@ -915,7 +925,7 @@ export function Draw_Fill(
   w: number,
   h: number,
   c: number,
-) {
+): void {
   if (!overlayCtx) return;
 
   if (host_basepal && c >= 0 && c < 256) {
@@ -938,7 +948,7 @@ export function Draw_Fill(
   overlayCtx.fillRect(x, y, w, h);
 }
 
-export function Draw_FadeScreen() {
+export function Draw_FadeScreen(): void {
   if (!overlayCtx) return;
 
   overlayCtx.fillStyle = "rgba(0, 0, 0, 0.8)";
@@ -951,7 +961,7 @@ export function Draw_FadeScreen() {
  * Draws the little blue disc in the corner of the screen.
  * Call before beginning any disc IO.
  */
-export function Draw_BeginDisc() {
+export function Draw_BeginDisc(): void {
   if (!draw_disc) return;
   Draw_Pic(_vid.width - 24, 0, draw_disc);
 }
@@ -960,7 +970,7 @@ export function Draw_BeginDisc() {
  * Erases the disc icon.
  * Call after completing any disc IO
  */
-export function Draw_EndDisc() {
+export function Draw_EndDisc(): void {
   // Nothing to do in GL mode
 }
 
@@ -975,7 +985,7 @@ export function Draw_SetClipRect(
   y: number,
   width: number,
   height: number,
-) {
+): void {
   if (!overlayCtx) return;
 
   if (_clipping) overlayCtx.restore(); // a scissor replaces the last one; keep save/restore balanced
@@ -987,7 +997,7 @@ export function Draw_SetClipRect(
 }
 
 // Draw_ResetClipping -- Ironwail
-export function Draw_ResetClipping() {
+export function Draw_ResetClipping(): void {
   if (!overlayCtx || !_clipping) return;
 
   overlayCtx.restore();
@@ -1045,7 +1055,7 @@ export function Draw_SubPicScaled(
   th: number,
   rgb: ArrayLike<number> | null,
   alpha: number,
-) {
+): void {
   if (overlayCtx === null || pic === null || pic.canvas === null) return;
   if (!(alpha > 0)) return;
 
@@ -1100,7 +1110,7 @@ export function Draw_CharacterEx(
   num: number,
   rgb: ArrayLike<number>,
   alpha: number,
-) {
+): void {
   if (overlayCtx === null || char_canvas === null) return;
   if (!(alpha > 0) || y <= -h) return; // y: totally off screen
 
@@ -1139,7 +1149,7 @@ export function Draw_RawStringEx(
   str: string,
   rgb: ArrayLike<number>,
   alpha: number,
-) {
+): void {
   _drawStringFrom(x, y, w, h, str, 0, 0, rgb, alpha);
 }
 
@@ -1162,7 +1172,7 @@ export function Draw_MarkupStringEx(
   str: string,
   rgb: ArrayLike<number>,
   alpha: number,
-) {
+): void {
   const start = _markupPrefix(str);
   _drawStringFrom(x, y, w, h, str, start, start * 128, rgb, alpha);
 }
@@ -1187,7 +1197,7 @@ export function Draw_FillEx(
   h: number,
   rgb: ArrayLike<number>,
   alpha: number,
-) {
+): void {
   if (overlayCtx === null || !(alpha > 0)) return;
 
   const oldAlpha = overlayCtx.globalAlpha;
@@ -1403,7 +1413,7 @@ export function Draw_CachePicQC(
  * pr_cmds.c PR_ReloadPics(true): forgets the CSQC pics and the tinted copies,
  * when the client program is loaded or unloaded.
  */
-export function Draw_ClearCachePicQC() {
+export function Draw_ClearCachePicQC(): void {
   _qcpics.clear();
   DrawTint_Clear();
 }
@@ -1412,7 +1422,7 @@ export function Draw_ClearCachePicQC() {
  * Setup as if the screen was 320*200
  * In canvas 2D overlay mode, this is implicit.
  */
-export function GL_Set2D() {
+export function GL_Set2D(): void {
   // Canvas 2D context is always in 2D mode
 }
 
@@ -1456,7 +1466,10 @@ function _qpicToCanvas(
  * Call this during initialization to make custom images available via Draw_CachePic.
  * Returns a Promise that resolves when the image is loaded.
  */
-export function Draw_CachePicFromPNG(path: string, url: string) {
+export function Draw_CachePicFromPNG(
+  path: string,
+  url: string,
+): Promise<qpic_t> {
   return new Promise<qpic_t>((resolve, reject) => {
     const img = new Image();
     img.onload = function () {

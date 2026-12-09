@@ -54,14 +54,14 @@ const _chase_stop = new Float32Array(3);
 // treats the node as empty) and lacks SV's "backup past 0" Con_DPrintf.
 const _chase_trace = new pmtrace_t();
 
-export function Chase_Init() {
+export function Chase_Init(): void {
   Cvar_RegisterVariable(chase_back);
   Cvar_RegisterVariable(chase_up);
   Cvar_RegisterVariable(chase_right);
   Cvar_RegisterVariable(chase_active);
 }
 
-export function Chase_Reset() {
+export function Chase_Reset(): void {
   // for respawning and teleporting
   // start position 12 units behind head
 }
@@ -100,7 +100,7 @@ function TraceLine(
   }
 }
 
-export function Chase_Update() {
+export function Chase_Update(): void {
   // Use cached vectors (Golden Rule #4)
   const forward = _chase_forward;
   const up = _chase_up;

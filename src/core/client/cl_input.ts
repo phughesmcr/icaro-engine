@@ -117,7 +117,7 @@ let in_impulse = 0;
 function KeyDown(b: kbutton_t): void {
   const c = Cmd_Argv(1);
   let k;
-  if (c.length) {
+  if (c.length !== 0) {
     k = parseInt(c);
   } else {
     k = -1; // typed manually at the console for continuous down
@@ -145,7 +145,7 @@ function KeyDown(b: kbutton_t): void {
 function KeyUp(b: kbutton_t): void {
   const c = Cmd_Argv(1);
   let k;
-  if (c.length) {
+  if (c.length !== 0) {
     k = parseInt(c);
   } else {
     // typed manually at the console, assume for unsticking, so clear all
@@ -185,7 +185,7 @@ function IN_MLookUp() {
   KeyUp(in_mlook);
   // Ironwail: with freelook the mouse still looks, so nothing springs back
   if (
-    !((in_mlook.state & 1) || freelook.value !== 0) && lookspring.value
+    !((in_mlook.state & 1) || freelook.value !== 0) && lookspring.value !== 0
   ) {
     V_StartPitchDrift();
   }
@@ -302,29 +302,29 @@ export function CL_KeyState(key: kbutton_t): number {
   const down = key.state & 1;
   val = 0;
 
-  if (impulsedown && !impulseup) {
-    if (down) {
+  if (impulsedown !== 0 && impulseup === 0) {
+    if (down !== 0) {
       val = 0.5; // pressed and held this frame
     } else {
       val = 0; // I_Error ();
     }
   }
-  if (impulseup && !impulsedown) {
-    if (down) {
+  if (impulseup !== 0 && impulsedown === 0) {
+    if (down !== 0) {
       val = 0; // I_Error ();
     } else {
       val = 0; // released this frame
     }
   }
-  if (!impulsedown && !impulseup) {
-    if (down) {
+  if (impulsedown === 0 && impulseup === 0) {
+    if (down !== 0) {
       val = 1.0; // held the entire frame
     } else {
       val = 0; // up the entire frame
     }
   }
-  if (impulsedown && impulseup) {
-    if (down) {
+  if (impulsedown !== 0 && impulseup !== 0) {
+    if (down !== 0) {
       val = 0.75; // released and re-pressed this frame
     } else {
       val = 0.25; // pressed and released this frame
@@ -417,7 +417,7 @@ export const cl_alwaysrun = new cvar_t(
 );
 
 /** Moves the local angle positions */
-export function CL_AdjustAngles() {
+export function CL_AdjustAngles(): void {
   let speed;
 
   // QuakeSpasm: cl_alwaysrun flips the speed key
@@ -446,7 +446,7 @@ export function CL_AdjustAngles() {
   cl.viewangles[PITCH] -= speed * cl_pitchspeed.value * up;
   cl.viewangles[PITCH] += speed * cl_pitchspeed.value * down;
 
-  if (up || down) {
+  if (up !== 0 || down !== 0) {
     V_StopPitchDrift();
   }
 
@@ -514,7 +514,7 @@ export function CL_BaseMove(cmd: usercmd_t): void {
  *
  * Returns true if the view turned.
  */
-export function CL_AccumulateCmd() {
+export function CL_AccumulateCmd(): boolean {
   if (cls.state !== ca_connected || cls.signon !== SIGNONS) {
     return false;
   }
@@ -657,7 +657,7 @@ export function CL_SendMove(cmd: usercmd_t): void {
  * id's hard-coded 80 / -70 in CL_AdjustAngles and the mouse look (in_win.c
  * IN_MouseMove, here IN_Move), plus the port's gamepad and touch look
  */
-export function CL_ClampPitch() {
+export function CL_ClampPitch(): void {
   if (cl.viewangles[PITCH] > cl_maxpitch.value) {
     cl.viewangles[PITCH] = cl_maxpitch.value;
   }
@@ -666,7 +666,7 @@ export function CL_ClampPitch() {
   }
 }
 
-export function CL_InitInput() {
+export function CL_InitInput(): void {
   Cvar_RegisterVariable(cl_maxpitch);
   Cvar_RegisterVariable(cl_minpitch);
 

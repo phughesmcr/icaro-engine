@@ -347,7 +347,7 @@ function Sbar2_DrawInventory(style: number) {
 
 /** Ironwail Sbar_DrawFrags2: the frag list down the left side */
 function Sbar2_DrawFrags() {
-  if (cl.scores == null) return;
+  if (cl.scores.length === 0) return;
   Sbar_SortFrags();
 
   const x = 0;
