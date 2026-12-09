@@ -62,8 +62,9 @@ mark those claims unverified.
 
 ## Compare
 
-1. Find the TS function and its C counterpart. Names match, and the TS file's
-   header names its C source:
+1. Find the TS function and its C counterpart. The TS declaration cites its C
+   function with `@see` (`rg -n "@see .*\bSV_Physics_Toss\b" src`); code not
+   yet renamed still uses the C name. The TS file's header names its C source:
    `rg -n "^\w.*\bSV_Physics_Toss\b" /tmp/idquake/WinQuake`, or
    `rg -n "^\w.*\bFog_ParseWorldspawn\b" /tmp/ironwail/Quake`. For a feature
    both QuakeSpasm and Ironwail have, read both and note where they differ.
