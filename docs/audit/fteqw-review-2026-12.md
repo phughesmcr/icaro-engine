@@ -8,7 +8,8 @@ findings there. Snapshot of `dev` at `a94ed0e` (2026-12-09).
 
 Status: findings 1 to 13 are fixed (#777, #778, #779, #781, #783), each
 marked **Done** below. Finding 14's server and console items are fixed too
-(#785); its client, pak and save items are open.
+(#785), and so are its pak and save items (#786); its client items are
+open.
 
 References, shallow clones:
 
@@ -343,8 +344,8 @@ Two QuakeC VM leftovers from finding 11 are fixed too: the "NULL function"
 report prints `self` only if it names an edict, and an `enemy` or
 `goalentity` read by `walkmove` or `movetogoal`, a `dmg_inflictor`, or an
 entity-typed custom stat that names no edict is a `PR_RunError` or a
-Host_Error, not a TypeError. The `cl_pred.ts`, `cl_parse.ts` and
-`cl_input.ts` items, and paks and saves, are still open.
+Host_Error, not a TypeError. Paks and saves are fixed too (#786, below).
+The `cl_pred.ts`, `cl_parse.ts` and `cl_input.ts` items are still open.
 
 - **Unterminated `alias` and `exec` loops**: `alias a a; a`, or a config that
   `exec`s itself, hangs the frame (`src/core/console/cbuf.ts` `execute()`,
@@ -380,6 +381,17 @@ Host_Error, not a TypeError. The `cl_pred.ts`, `cl_parse.ts` and
   map name is fetched without `URLCfg_MapPathIsSafe`
   (`src/core/host_cmd.ts:2119-2126`). Fix: drop bad entries in
   `loadPackDirectory`; check the map name before the fetch.
+
+  **Done (#786)**: `loadPackDirectory` takes the pak's size from every
+  loader (whole, a lazy file on disk, HTTP Range, a player's Blob) and skips
+  an entry that reaches outside it, with a warning naming the pak and the
+  entry, so the rest mounts. id's and QuakeSpasm's `COM_LoadPackFile` keep
+  such an entry and read short from it, so this is a deviation. A directory
+  that is negative or lies outside the pak is a `PakError`, as it is a
+  `Sys_Error` in QuakeSpasm. `engine.pak` is still refused whole by
+  `validatePack`. `load` refuses a save whose map isn't mounted and whose
+  name fails `URLCfg_MapPathIsSafe`, before any fetch; a save whose map is
+  mounted loads as before.
 
 ## Differences that need no change
 
