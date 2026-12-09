@@ -68,6 +68,7 @@ import { Con_SetPrintFunctions } from "../src/core/common/common.ts";
 import { sprintf } from "../src/core/console/console.ts";
 import { NET_DiagIncoming } from "../src/core/net/net_diag.ts";
 import { CL_SendCmd } from "../src/core/client/cl_main.ts";
+import { CL_SendMove } from "../src/core/client/cl_input.ts";
 import { TC_BindClientHost } from "./support/client_host_bind.js";
 
 // CL_PredictMove / CL_SetUpPlayerPrediction state handling (PRED-1, -4, -5)
@@ -780,6 +781,20 @@ Deno.test("a timescaled hitch is predicted for its whole length, past 255 ms", (
   });
 });
 
+Deno.test("the predicted command holds the move shorts the server reads", () => {
+  withConnected(() => {
+    cl.movemessages = 0; // CL_SendMove drops the first two: nothing is sent
+    CL_SendMove({ forwardmove: 200.7, sidemove: -100.6, upmove: 40000.5 });
+    const cmd = CL_GetFrame(CL_GetOutgoingSequence() - 1).cmd;
+    // MSG_WriteShort truncates toward zero and keeps 16 bits
+    assertJson(
+      [cmd.forwardmove, cmd.sidemove, cmd.upmove],
+      [200, -100, 40000 - 65536],
+      "moves",
+    );
+  });
+});
+
 Deno.test("unscaled ticks still cap at 100 ms", () => {
   withConnected(() => {
     assertNear(sendFrame(0.25), 100, 1e-6, "msec");
@@ -1130,6 +1145,38 @@ function moved(...lengths) {
   }
   return state;
 }
+
+/** One CL_PredictUsercmd of msec, forward from START, and the end origin */
+function predictOnce(msec, spectator) {
+  const from = new player_state_t();
+  from.origin.set(START);
+  from.onground = true;
+  from.waterlevel = -1;
+  const cmd = idleCmd();
+  cmd.msec = msec;
+  cmd.forwardmove = 200;
+  const to = new player_state_t();
+  CL_PredictUsercmd(from, to, cmd, spectator, false);
+  return Array.from(to.origin);
+}
+
+Deno.test("a move longer than a second is predicted as one second, not halved forever", () => {
+  withClient(() => {
+    // false: NetQuake's fractional halves; true: QW's whole-msec ones
+    for (const spectator of [false, true]) {
+      const second = predictOnce(1000, spectator);
+      assert(second[0] !== START[0], "the second's move goes somewhere");
+      for (const msec of [Infinity, 1e12, 1001]) {
+        assertJson(predictOnce(msec, spectator), second, `${msec} ms`);
+      }
+      // shorter moves still run their whole length
+      assert(
+        predictOnce(800, spectator)[0] !== second[0],
+        "800 ms is not clamped",
+      );
+    }
+  });
+});
 
 function originOf(sequence) {
   return Array.from(CL_GetFrame(sequence).playerstate.origin);
