@@ -227,6 +227,39 @@ the player, floods him with events and says "quiet", with a model that never
 answers. `check/barks.js` sees QuakeC print a bark with no server code, leave
 it to the arbiter once attached, and print it again once that stops.
 
+## What he does unasked
+
+He is always about something, with a reason (`server/npc_initiative.ts`;
+what he sees and can reach is `server/npc_survey.ts`). In a quiet moment he
+weighs what there is about every 3 s, and at once when a player is newly hurt
+or short of ammo:
+
+| He | When |
+| --- | --- |
+| fetches health, ammo or a key and gives it to the player | one is under 65 health, short of ammo, or nobody has the key; he or a player has seen the item |
+| opens a door nobody has been through, and looks in | a touch door seen, not locked, shot or switched |
+| gets the double shotgun, and uses it | he has seen one |
+| presses a button | he has seen one |
+| leads to the exit, waiting for a player who falls behind | 70% of the monsters are dead, or the players have stood 8 s |
+| scouts a place none of them has been | the players have stood 5 s; he comes back when they move on |
+
+In a fight a rule picks at once: take cover out of the monsters' sight (under
+60 health), fall back to the player (under 40, no cover), stay on a player under
+35, go round the side of a ranged monster, shoot what the player is aiming at,
+or bring health to a player near death. He says what he is setting about, and
+answers "what are you doing?".
+
+An order comes before all of it: "follow me" for 60 s, "go to" and "kill" until
+done, "hold" until released ("come on", "carry on"). A suggestion a player
+turns down ("no", "leave it") is not made again on that map. He starts nothing
+that can wait while the nearest player is 800 away, and gives it up at that
+distance. `npc_initiative` 0 turns it all off.
+
+`check/initiative.js` (the `-DCOMPANION_STATS` build) sees on lq_e1m1 and
+lq_e1m2 that he opens a door, brings health, gets out of sight, leads the way
+and holds when told, and counts how often he is brought back while a player
+walks to the exit, with this on and off.
+
 ## Drops and water
 
 A waypoint more than 18 units below him is out of `walkmove`'s reach (it will
@@ -251,5 +284,6 @@ player sees is left to swim: the catch-up is for when nobody sees him.
 ## What he does not do
 
 Jump, ride a plat or take a teleporter, or open a key door or a door that
-opens by shooting. Where the graph has no path for those he does not take them:
+opens by shooting. Of the items he takes up only what he is fetching and the
+double shotgun. Where the graph has no path for those he does not take them:
 when no player sees him he is brought back, and when a player does he waits.

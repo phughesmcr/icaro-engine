@@ -374,6 +374,8 @@ export default async function ({ open }) {
     }
     o.place(best.at);
     o.putAt(o.grix, [best.at[0] - 40, best.at[1], best.at[2]]);
+    // hurt in the fights before, he can die on the way
+    o.grix.v.health = 150;
     o.cur = [...best.at];
     return { player: best.at.map(Math.round), door: best.dc.map(Math.round) };
   });
@@ -402,6 +404,11 @@ export default async function ({ open }) {
 
   // 5. kill the ogre, a nearer soldier in sight
   await s.eval(() => globalThis.__orders.notarget(false));
+  // killed on the way here, he lies 15 s before he is back to take an order
+  await s.eval(async () => {
+    const o = globalThis.__orders;
+    for (let t = 0; t < 72 * 40 && o.f("comp_dead"); t++) await o.tick(1);
+  });
   const arena = await s.eval(() => {
     const o = globalThis.__orders;
     const ogre = o.monsters("monster_ogre")[0];

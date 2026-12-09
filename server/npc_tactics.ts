@@ -35,6 +35,8 @@ import {
   sanitizeText,
 } from "./npc_brain.ts";
 import { COMPANION_CLASS, companionName } from "./npc_companion.ts";
+import { Initiative, type OrderKind } from "./npc_initiative.ts";
+import { EngineBody } from "./npc_survey.ts";
 import {
   Phrases,
   quietAsked,
@@ -180,6 +182,14 @@ export interface TacticsOptions {
   say: (name: string, text: string) => void;
 }
 
+/** What he decides for himself (server/npc_initiative.ts), run from here */
+export interface Intentions {
+  step(facts: TacticsFacts, now: number): void;
+  reset(): void;
+  /** TRUE when the line asked what he is doing, and he said */
+  chat(text: string, named: boolean): boolean;
+}
+
 export class NpcTactics {
   private level = "";
   private lastStep = -Infinity;
@@ -194,6 +204,8 @@ export class NpcTactics {
   private quietSince: number | null = null;
   private killBarks = 0;
   private readonly phrases: Phrases;
+  /** Null: he only follows, fights and talks */
+  intentions: Intentions | null = null;
 
   constructor(
     private readonly world: TacticsWorld,
@@ -203,10 +215,16 @@ export class NpcTactics {
     this.phrases = new Phrases(arbiter.opts.random);
   }
 
-  /** A player's say line, to him or not */
-  chat(text: string): void {
+  /**
+   * A player's say line, to him or not. TRUE when it is answered here, so the
+   * model need not.
+   */
+  chat(text: string): boolean {
     if (talkAsked(text)) this.arbiter.unmute();
     else if (quietAsked(text)) this.arbiter.mute(this.opts.now());
+    const name = this.world.name().toLowerCase();
+    return this.intentions?.chat(text, text.toLowerCase().includes(name)) ??
+      false;
   }
 
   /** Call once per server frame */
@@ -228,6 +246,7 @@ export class NpcTactics {
       const facts = this.world.facts();
       if (facts !== null && facts.players.some((p) => p.alive)) {
         this.scan(facts, now);
+        this.intentions?.step(facts, now);
       }
     }
     const line = this.arbiter.step(now);
@@ -246,6 +265,7 @@ export class NpcTactics {
     this.quietSince = null;
     this.killBarks = 0;
     this.arbiter.clear();
+    this.intentions?.reset();
   }
 
   private offer(
@@ -597,6 +617,10 @@ export class EngineTacticsWorld implements TacticsWorld {
     return this.npcEdict;
   }
 
+  edict(): edict_t | null {
+    return this.companion();
+  }
+
   name(): string {
     const e = this.companion();
     const name = e === null ? "" : sanitizeText(str(e.v.netname), 24);
@@ -742,7 +766,10 @@ export interface Npc {
   /** Null without a model */
   brain: NpcBrain | null;
   tactics: NpcTactics;
+  intentions: Initiative;
   arbiter: SpeechArbiter;
+  /** An order written here comes before his own, as a player's does */
+  world: EngineNpcWorld;
 }
 
 /**
@@ -762,25 +789,42 @@ export function startNpc(
     perMinute: opts.sayPerMinute,
     random,
   });
-  let cvar = Cvar_FindVar("npc_chatter");
-  if (cvar === null) {
-    Cvar_RegisterVariable(new cvar_t("npc_chatter", "1"));
-    cvar = Cvar_FindVar("npc_chatter")!;
-  }
+  const cvar = registered("npc_chatter", "1");
+  // 0: he only follows, fights, talks and does as he is told
+  const initiative = registered("npc_initiative", "1");
   const world = new EngineNpcWorld();
   const brain = baseUrl === null ? null : new NpcBrain(world, opts, arbiter);
   const tacticsWorld = new EngineTacticsWorld();
+  const say = (name: string, text: string) => {
+    world.say(`${name}: ${text}`);
+    brain?.heardSelf(name, text);
+  };
   const tactics = new NpcTactics(tacticsWorld, arbiter, {
     now: opts.now,
-    say: (name, text) => {
-      world.say(`${name}: ${text}`);
-      brain?.heardSelf(name, text);
-    },
+    say,
   });
+  const body = new EngineBody(() => tacticsWorld.edict());
+  const intentions = new Initiative(body, arbiter, {
+    now: opts.now,
+    say: (text) => say(tacticsWorld.name(), text),
+  });
+  tactics.intentions = intentions;
+  // an order the brain writes for a player comes before his own
+  const setGoal = world.setGoal.bind(world);
+  world.setGoal = (token, use) => {
+    const ok = setGoal(token, use);
+    const npc = tacticsWorld.edict();
+    const f = npc === null ? null : GetEdictFieldValue(npc, "comp_order");
+    if (ok && f !== null) {
+      const kind = ORDERS[npc!._fieldAccessor.getFloat(f.ofs)];
+      if (kind !== undefined) intentions.command(kind);
+    }
+    return ok;
+  };
   Host_SetChatListener((client, text) => {
     if (client.edict === null) return;
     // "quiet" first, so an answer to it is the last he says
-    tactics.chat(sanitizeText(text, 160));
+    if (tactics.chat(sanitizeText(text, 160))) return;
     brain?.onChat(
       world.tokenFor(client.edict),
       client.name,
@@ -791,11 +835,35 @@ export function startNpc(
   return {
     step: () => {
       arbiter.chatter = cvar.value;
+      if (initiative.value === 0 && tactics.intentions !== null) {
+        intentions.stop();
+        tactics.intentions = null;
+      } else if (initiative.value !== 0) tactics.intentions = intentions;
       tactics.step();
       brain?.step();
     },
     brain,
     tactics,
+    intentions,
     arbiter,
+    world,
   };
+}
+
+/** companion.qc's COMP_O_*, as the orders a player's line writes */
+const ORDERS: readonly (OrderKind | undefined)[] = [
+  undefined,
+  "follow",
+  "hold",
+  "goto",
+  "attack",
+];
+
+function registered(name: string, value: string): cvar_t {
+  let cvar = Cvar_FindVar(name);
+  if (cvar === null) {
+    Cvar_RegisterVariable(new cvar_t(name, value));
+    cvar = Cvar_FindVar(name)!;
+  }
+  return cvar;
 }

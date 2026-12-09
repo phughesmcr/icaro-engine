@@ -251,6 +251,68 @@ export const LINES = {
   kill: ["Got one!", "That's one less.", "Next!"],
   selfHurt: ["I'm hurt!", "Took a bad one.", "They got me good."],
   back: ["I'm back.", "On my feet again.", "Miss me?"],
+  // what he is setting out to do (server/npc_initiative.ts)
+  goHealth: [
+    "Grabbing health for {who}.",
+    "Hang on, fetching {who} a health pack.",
+    "There's health near. I'll get it for {who}.",
+  ],
+  goKey: [
+    "I'll fetch {what}.",
+    "Going for {what}. Hold on.",
+    "Spotted {what}. Mine to carry.",
+  ],
+  goAmmo: [
+    "I'll get {who} some {what}.",
+    "Fetching {what} for {who}.",
+    "Spare {what} over there. For {who}.",
+  ],
+  give: [
+    "Here, {who}: {what}.",
+    "Coming to {who} with the {what}.",
+    "Got {who} the {what}.",
+  ],
+  goDoor: [
+    "Checking that door {dir}.",
+    "Let me see behind the door {dir}.",
+    "Door {dir}. Taking a look.",
+  ],
+  goArm: [
+    "I'm having that double barrel.",
+    "Taking the double barrel.",
+    "Two barrels beats one. Grabbing it.",
+  ],
+  goPress: [
+    "Hitting that switch.",
+    "Let's see what this switch does.",
+    "Switch over here. Pressing it.",
+  ],
+  goLead: [
+    "This way to the exit.",
+    "Follow me, I'll take point to the exit.",
+    "Exit's this way. Stay on me.",
+  ],
+  goScout: [
+    "Scouting {dir}. Hold up.",
+    "I'll look {dir}. Back shortly.",
+    "Going to peek {dir}.",
+  ],
+  stay: ["With you.", "On your six.", "Right here."],
+  cover: ["Taking cover!", "Getting behind something!", "Ducking out!"],
+  retreat: ["Falling back!", "Back to you, I'm hit.", "Pulling out!"],
+  guard: [
+    "Staying on {who}.",
+    "I've got {who}. Stay close.",
+    "Covering {who}.",
+  ],
+  flank: ["Going round the side.", "Flanking it.", "I'll take its side."],
+  focus: ["On your target.", "Same one. Firing.", "With you on that one."],
+  doorClear: [
+    "Nothing behind that door.",
+    "Door's clear.",
+    "Quiet back there.",
+  ],
+  scoutClear: ["Clear that way.", "Nothing there.", "All clear over there."],
 } as const satisfies Record<string, readonly string[]>;
 
 export type LineKind = keyof typeof LINES;

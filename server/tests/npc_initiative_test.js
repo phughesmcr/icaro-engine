@@ -1,0 +1,206 @@
+import { assert, assertEqual, assertJson } from "../../tests/support/assert.js";
+import { Initiative } from "../npc_initiative.ts";
+import { SpeechArbiter } from "../npc_speech.ts";
+
+const player = (over = {}) => ({
+  token: "player:0",
+  name: "Kim",
+  alive: true,
+  health: 100,
+  armor: 0,
+  shells: 50,
+  nails: 0,
+  rockets: 0,
+  cells: 0,
+  weapon: 1,
+  items: 1,
+  origin: [0, 0, 0],
+  yaw: 0,
+  ...over,
+});
+
+const facts = (over = {}) => ({
+  players: [player()],
+  npc: { origin: [64, 0, 0], alive: true },
+  monsters: [],
+  secrets: 0,
+  kills: 0,
+  total: 10,
+  exitSeen: false,
+  ...over,
+});
+
+const thing = (kind, key, at, item) => ({
+  key,
+  kind,
+  index: Number(key),
+  at,
+  origin: at,
+  item,
+});
+
+/** A body that sees what it is given and writes nothing but a list */
+function rig(things = [], propose = null) {
+  const body = {
+    things,
+    mode: "follow",
+    carrying: null,
+    health: 150,
+    coverAt: null,
+    result: 0,
+    ran: [],
+    released: 0,
+    look() {
+      return {
+        him: {
+          alive: true,
+          health: this.health,
+          mode: this.mode,
+          weapon: 1,
+          carrying: this.carrying,
+        },
+        things: this.things,
+      };
+    },
+    run(errand) {
+      this.ran.push(errand);
+      return true;
+    },
+    release() {
+      this.released++;
+    },
+    done() {
+      const r = this.result;
+      this.result = 0;
+      return r;
+    },
+    cover() {
+      return this.coverAt;
+    },
+    flank: () => null,
+    reset() {},
+  };
+  const clock = { now: 0 };
+  const arbiter = new SpeechArbiter({ random: () => 0.5 });
+  const said = [];
+  const him = new Initiative(body, arbiter, {
+    now: () => clock.now,
+    say: (text) => said.push(text),
+    propose,
+  });
+  return {
+    body,
+    him,
+    arbiter,
+    said,
+    clock,
+    step(f = facts(), ms = 250) {
+      clock.now += ms;
+      him.step(f, clock.now);
+      const line = arbiter.step(clock.now);
+      if (line !== null) said.push(line.text);
+    },
+  };
+}
+
+const hurt = () => facts({ players: [player({ health: 30 })] });
+const pack = () => thing("item", "5", [300, 0, 0], "health");
+const door = () => thing("door", "7", [0, 300, 0]);
+
+Deno.test("npc initiative: with nothing to do he is with them", () => {
+  const r = rig();
+  r.step();
+  assertEqual(r.him.intention.kind, "follow");
+  assert(r.him.intention.reason.length > 0);
+  assertEqual(r.body.ran.length, 0);
+});
+
+Deno.test("npc initiative: fetches health for a hurt player, then hands it over", () => {
+  const r = rig([pack(), door()]);
+  r.step(hurt());
+  assertEqual(r.him.intention.kind, "health");
+  assertEqual(r.body.ran[0].kind, "go");
+  r.body.result = 1;
+  r.body.carrying = "health";
+  r.step(hurt());
+  assertEqual(r.body.ran[1].kind, "give");
+  assertEqual(r.body.ran[1].player, "player:0");
+});
+
+Deno.test("npc initiative: a door once looked behind is not offered again", () => {
+  const r = rig([door()]);
+  r.step();
+  assertEqual(r.him.intention.id, "door:7");
+  r.body.result = 1;
+  r.step();
+  r.step(facts(), 3000);
+  r.step(facts(), 5000);
+  assertEqual(r.him.intention.kind, "follow");
+  assertEqual(r.body.ran.length, 1);
+});
+
+Deno.test("npc initiative: a player's order comes first, and he goes back after", () => {
+  const r = rig([door()]);
+  r.step();
+  r.him.command("hold");
+  r.step(facts(), 3000);
+  assertEqual(r.him.intention.doing, "holding here");
+  assertEqual(r.body.ran.length, 1);
+  r.him.command("follow");
+  r.step(facts(), 120000);
+  assertEqual(r.him.intention.kind, "door");
+});
+
+Deno.test("npc initiative: badly hit in a fight, he takes cover at once", () => {
+  const r = rig();
+  r.step();
+  r.body.health = 40;
+  r.body.coverAt = [100, 100, 0];
+  r.step(facts({
+    monsters: [{
+      id: 20,
+      cls: "monster_army",
+      origin: [400, 0, 0],
+      awake: true,
+      seenBy: 1,
+      seen: true,
+    }],
+  }));
+  assertEqual(r.him.intention.kind, "cover");
+  assertJson(r.body.ran[0].at, [100, 100, 0]);
+});
+
+Deno.test("npc initiative: left behind, he does not set out on anything of his own", () => {
+  const r = rig([door()]);
+  r.step(facts({ npc: { origin: [2000, 0, 0], alive: true } }));
+  r.step(facts({ npc: { origin: [2000, 0, 0], alive: true } }), 3000);
+  assertEqual(r.body.ran.length, 0);
+  assertEqual(r.body.released, 0);
+});
+
+Deno.test("npc initiative: says what he is doing when asked", () => {
+  const r = rig([door()]);
+  r.step();
+  // outside the gap after his own line
+  r.step(facts(), 3000);
+  assert(r.him.chat("grix what are you doing?", true));
+  assert(r.said.some((line) => line.includes("door")), r.said.join(" | "));
+});
+
+Deno.test("npc initiative: a chosen offer is checked, and silence falls back", async () => {
+  const choose = () => Promise.resolve({ id: "scout:nowhere", say: "Hm." });
+  const r = rig([door(), pack()], () => choose());
+  r.step(hurt());
+  await Promise.resolve();
+  r.step(hurt());
+  assertEqual(r.him.intention.kind, "health");
+
+  const slow = rig(
+    [door(), thing("item", "5", [300, 0, 0], "shells")],
+    () => new Promise(() => {}),
+  );
+  slow.step();
+  assertEqual(slow.body.ran.length, 0);
+  slow.step(facts(), 3500);
+  assertEqual(slow.him.intention.kind, "door");
+});

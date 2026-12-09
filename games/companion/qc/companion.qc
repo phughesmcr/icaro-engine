@@ -79,6 +79,32 @@ float COMP_DROP = 18;		// a waypoint this far below, out of walkmove's reach, is
 .float comp_revive;		// when he returns, while dead
 .float comp_hurt;		// he has barked about his health since last at full
 
+// His own errands (server/npc_initiative.ts). The server writes these with an
+// order; a player's order writes comp_errand and comp_flags 0.
+float COMP_GIVE = 3;		// comp_mode: taking what he carries to a player
+float COMP_O_GIVE = 5;		// comp_order, with the player in comp_orderent
+float COMP_F_HUSH = 1;		// going: fight only what is on him
+float COMP_F_EXACT = 8;		// going: stop on the spot itself, as for cover
+float COMP_F_PACE = 2;		// going: wait for the player when they fall behind
+float COMP_F_TAKE = 4;		// on arrival, pick comp_goalent up
+float COMP_NEAR = 20;		// arrived, where the exact spot matters: out of sight
+float COMP_PACE_WAIT = 350;	// that far behind he waits
+float COMP_PACE_GO = 220;	// and this near he goes on
+float COMP_TAKE_REACH = 128;	// how near an item must be to pick it up
+float COMP_HAND_REACH = 96;	// and a player to be handed it
+float COMP_CARRY_TIME = 60;	// he sets down what nobody has had by then
+.float comp_errand;		// this order is his own: it ends in comp_done, and by comp_until
+.float comp_flags;		// COMP_F_*
+.float comp_until;		// an errand is over by then, whoever asked for it gone or not
+.vector comp_facepos;	// what he watches while he holds, or '0 0 0'
+.float comp_done;		// 1 the errand is done, 2 not: the server reads and clears it
+.float comp_nocatch;		// not brought back by nav_spot before then: he is on his way back
+.entity comp_carry;		// the item he carries for a player
+.float comp_carrytime;
+.string comp_model;		// on a carried item: its model, and where it lay
+.vector comp_home;
+.float comp_weapon;		// 2 once he has taken a super shotgun
+
 #ifdef COMPANION_STATS
 // What check/e1m1.js reads, compiled only with -DCOMPANION_STATS: seconds he has
 // stood still while the nearest player was beyond COMP_RESUME, the longest such
@@ -150,6 +176,77 @@ void(float id) comp_bark =
 		comp_print("That's one less.");
 	else
 		comp_print("Next!");
+};
+
+/*
+Picks up an item for a player: it is out of the world while he carries it. A
+super shotgun he takes for himself, and it stays for the players, as weapons do
+in co-op. Items are LibreQuake's own and untouched: handing over (comp_give)
+runs the item's own touch.
+*/
+float(entity it) comp_take =
+{
+	local vector delta;
+
+	if (it == world || it.solid != SOLID_TRIGGER || self.comp_carry != world)
+		return FALSE;
+	delta = it.origin - self.origin;
+	if (vlen(delta) > COMP_TAKE_REACH || !visible(it))
+		return FALSE;
+	sound(self, CHAN_ITEM, "weapons/pkup.wav", 1, ATTN_NORM);
+	if (it.classname == "weapon_supershotgun")
+	{
+		self.comp_weapon = 2;
+		return TRUE;
+	}
+	it.comp_model = it.model;
+	it.comp_home = it.origin;
+	it.model = string_null;
+	it.solid = SOLID_NOT;
+	self.comp_carry = it;
+	self.comp_carrytime = time;
+	return TRUE;
+};
+
+/*
+Sets down what he carries at `where`, to be picked up as any item.
+*/
+void(vector where) comp_drop =
+{
+	local entity it;
+
+	it = self.comp_carry;
+	if (it == world)
+		return;
+	self.comp_carry = world;
+	it.model = it.comp_model;
+	it.solid = SOLID_TRIGGER;
+	setorigin(it, where);
+};
+
+/*
+Hands what he carries to `p`, as if they had walked onto it: the item's own
+touch gives it. One they have no use for stays at their feet; a key, which
+co-op leaves for the others, goes back where it lay.
+*/
+void(entity p) comp_give =
+{
+	local entity it, oldself, oldother;
+
+	it = self.comp_carry;
+	if (it == world || p.health <= 0)
+		return;
+	comp_drop(p.origin);
+	oldself = self;
+	oldother = other;
+	other = p;
+	self = it;
+	if (self.touch != SUB_Null)
+		self.touch();
+	self = oldself;
+	other = oldother;
+	if (it.solid == SOLID_TRIGGER && (it.classname == "item_key1" || it.classname == "item_key2"))
+		setorigin(it, it.comp_home);
 };
 
 /*
@@ -382,7 +479,14 @@ void(entity t) comp_fight =
 		return;
 
 	self.v_angle = self.angles;
-	if (d <= COMP_MELEE)
+	if (d > COMP_MELEE && d < 450 && self.comp_weapon == 2)
+	{
+		sound(self, CHAN_WEAPON, "weapons/shotgn2.wav", 1, ATTN_NORM);
+		FireBullets(14, dir, '0.14 0.08 0', "supershotgun");
+		self.comp_next = time + 0.9;
+		self.comp_afr = 113;
+	}
+	else if (d <= COMP_MELEE)
 	{
 		sound(self, CHAN_WEAPON, "weapons/ax1.wav", 1, ATTN_NORM);
 		W_FireAxe();
@@ -562,6 +666,14 @@ void() comp_obey =
 		self.comp_post = self.comp_orderpos;
 		self.comp_goalent = self.comp_orderent;
 		self.comp_gotostart = time;
+		self.comp_moving = TRUE;
+	}
+	else if (o == COMP_O_GIVE)
+	{
+		self.comp_mode = COMP_GIVE;
+		self.comp_enemy = world;
+		self.comp_goalent = self.comp_orderent;
+		self.comp_gotostart = time;
 	}
 	else if (o == COMP_O_ATTACK)
 	{
@@ -571,12 +683,29 @@ void() comp_obey =
 };
 
 /*
-Tell the server how an order ended: 1 he is there, 2 he gave up.
+Tell the server how an order ended: 1 he is there, 2 he gave up. His own
+errands are reported apart: the brain asks the model about a player's.
 */
 void(float state, entity what) comp_report =
 {
-	self.npc_arrived = state;
+	if (self.comp_errand)
+		self.comp_done = state;
+	else
+		self.npc_arrived = state;
 	self.npc_reached = what;
+};
+
+/*
+Back to following: an errand is over.
+*/
+void() comp_free =
+{
+	self.comp_mode = COMP_FOLLOW;
+	self.comp_errand = FALSE;
+	self.comp_flags = 0;
+	self.comp_facepos = '0 0 0';
+	self.comp_enemy = world;
+	self.comp_lost = 0;
 };
 
 /*
@@ -620,7 +749,7 @@ void() comp_think =
 {
 	local entity leader, target;
 	local vector delta;
-	local float dxy, dz;
+	local float dxy, dz, d;
 
 	self.nextthink = time + 0.1;
 	if (self.health < 50 && !self.comp_hurt)
@@ -638,6 +767,14 @@ void() comp_think =
 		self.frame = 0;
 		return;
 	}
+	// no errand outlives its time, whether the server still runs or not
+	if (self.comp_errand && time > self.comp_until && !self.comp_order)
+	{
+		comp_report(2, self.comp_goalent);
+		comp_free();
+	}
+	if (self.comp_carry != world && time - self.comp_carrytime > COMP_CARRY_TIME)
+		comp_drop(self.origin);
 
 	delta = leader.origin - self.origin;
 	dz = delta_z;
@@ -703,6 +840,8 @@ void() comp_think =
 	}
 	else if (self.comp_mode == COMP_HOLD)
 		target = comp_find_target(COMP_SIGHT);
+	else if (self.comp_flags & COMP_F_HUSH)
+		target = comp_find_target(COMP_MELEE + 24);
 	else
 		target = comp_find_target(COMP_LEASH);
 	if (target != world)
@@ -722,23 +861,69 @@ void() comp_think =
 		if (dz < 0)
 			dz = 0 - dz;
 		delta_z = 0;
-		if (vlen(delta) > COMP_ARRIVE + 16 || dz > COMP_LEVEL)
+		if (vlen(delta) > COMP_ARRIVE + 16 || dz > COMP_LEVEL ||
+			((self.comp_flags & COMP_F_EXACT) && vlen(delta) > COMP_NEAR + 8))
 			comp_go(self.comp_post);
+		else if (self.comp_facepos != '0 0 0')
+			comp_stand(self.comp_facepos);
 		else
 			comp_stand(leader.origin);
 		return;
 	}
+	if (self.comp_mode == COMP_GIVE)
+	{
+		target = self.comp_goalent;
+		if (self.comp_carry == world || target.health <= 0 || self.comp_lost >= COMP_LOST)
+		{
+			comp_report(2, target);
+			comp_free();
+		}
+		else if (vlen(target.origin - self.origin) < COMP_HAND_REACH && visible(target))
+		{
+			comp_give(target);
+			comp_report(1, target);
+			comp_free();
+		}
+		else
+			comp_go(target.origin);
+		return;
+	}
 	if (self.comp_mode == COMP_GOTO)
 	{
+		// leading: he waits for a player who has fallen behind him
+		if (self.comp_flags & COMP_F_PACE)
+		{
+			delta = leader.origin - self.comp_post;
+			dz = vlen(delta);
+			delta = self.origin - self.comp_post;
+			if (dxy > COMP_PACE_WAIT && dz > vlen(delta))
+				self.comp_moving = FALSE;
+			else if (dxy < COMP_PACE_GO)
+				self.comp_moving = TRUE;
+			if (!self.comp_moving)
+			{
+				comp_stand(leader.origin);
+				self.comp_gotostart = time;
+				return;
+			}
+		}
 		delta = self.comp_post - self.origin;
 		dz = delta_z;
 		if (dz < 0)
 			dz = 0 - dz;
 		delta_z = 0;
-		if (vlen(delta) < COMP_ARRIVE && dz < COMP_LEVEL)
+		d = COMP_ARRIVE;
+		if (self.comp_flags & COMP_F_EXACT)
+			d = COMP_NEAR;
+		if (vlen(delta) < d && dz < COMP_LEVEL)
 		{
-			comp_press(self.comp_goalent);
-			comp_report(1, self.comp_goalent);
+			if (self.comp_flags & COMP_F_TAKE)
+				comp_report(2 - comp_take(self.comp_goalent), self.comp_goalent);
+			else
+			{
+				comp_press(self.comp_goalent);
+				comp_report(1, self.comp_goalent);
+			}
 			self.comp_mode = COMP_HOLD;
 			self.comp_post = self.origin;
 			comp_stand(leader.origin);
@@ -746,16 +931,19 @@ void() comp_think =
 		else if (self.comp_lost >= COMP_LOST || time - self.comp_gotostart > COMP_GOTO_TIME)
 		{
 			comp_report(2, self.comp_goalent);
-			self.comp_mode = COMP_FOLLOW;
-			self.comp_lost = 0;
+			comp_free();
 		}
 		else
 			comp_go(self.comp_post);
 		return;
 	}
 
+	// back with them: the walk home from an errand is over
+	if (vlen(leader.origin - self.origin) < COMP_FAR / 2)
+		self.comp_nocatch = 0;
+
 	// left behind: nobody sees him and he is far, or he has had no way
-	if ((vlen(leader.origin - self.origin) > COMP_FAR || self.comp_lost >= COMP_LOST) && !comp_seen())
+	if (((vlen(leader.origin - self.origin) > COMP_FAR && time > self.comp_nocatch) || self.comp_lost >= COMP_LOST) && !comp_seen())
 	{
 		comp_catchup(leader);
 		return;
@@ -861,6 +1049,10 @@ void() comp_dead_think =
 void() comp_die =
 {
 	self.comp_dead = TRUE;
+	comp_drop(self.origin);
+	if (self.comp_errand)
+		self.comp_done = 2;
+	comp_free();
 	self.solid = SOLID_NOT;
 	self.velocity = '0 0 0';
 	self.frame = 50;

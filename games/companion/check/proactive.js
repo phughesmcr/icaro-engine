@@ -36,6 +36,9 @@ async function setup(load) {
       return Promise.reject(new TypeError("no model"));
     },
   }, random);
+  // what he decides for himself is initiative.js's, and would talk here
+  const { Cvar_Set } = await load("src/core/cvar.ts");
+  Cvar_Set("npc_initiative", "0");
   const step = npc.arbiter.step.bind(npc.arbiter);
   npc.arbiter.step = (now) => {
     const line = step(now);

@@ -25,6 +25,9 @@ const ORDER_FOLLOW = 1;
 const ORDER_HOLD = 2;
 const ORDER_GOTO = 3;
 const ORDER_ATTACK = 4;
+const ORDER_GIVE = 5;
+/** Seconds on his way back from an errand before nav_spot may bring him */
+const RETURN_S = 10;
 
 /** Targets besides players and spots: the nearest this many are offered */
 export const COMPANION_TARGET_MAX = 20;
@@ -138,7 +141,7 @@ const up = new Float32Array(3);
 const zero = new Float32Array(3);
 
 /** The links the companion's walk refuses (`COMP_DENY` in companion.qc) */
-const COMP_DENY = 796;
+export const COMP_DENY = 796;
 
 const stood: { n: number; d: number }[] = [];
 
@@ -613,7 +616,8 @@ export function companionStatus(
     health: Math.max(0, Math.round(npc.v.health)),
     // companion.qc's Companion_Spawn
     maxHealth: 150,
-    mode: m === 1 ? "hold" : m === 2 ? "goto" : "follow",
+    // 3: on his way to hand something over (COMP_GIVE)
+    mode: m === 1 ? "hold" : m === 2 || m === 3 ? "goto" : "follow",
     leader,
     enemy: what,
   };
@@ -670,8 +674,83 @@ export function companionGoal(
       }
     }
   }
+  // a player's order, not an errand of his own
+  setOwn(npc, 0, 0, null, 0);
   acc.setInt32(ent.ofs, index);
   acc.setVector(pos.ofs, at);
   acc.setFloat(order.ofs, kind);
+  return true;
+}
+
+/** companion.qc's errand fields, written with an order */
+function setOwn(
+  npc: edict_t,
+  errand: number,
+  flags: number,
+  face: readonly number[] | null,
+  until: number,
+): void {
+  const set = (name: string, v: number) => {
+    const f = GetEdictFieldValue(npc, name);
+    if (f !== null) npc._fieldAccessor.setFloat(f.ofs, v);
+  };
+  set("comp_errand", errand);
+  set("comp_flags", flags);
+  set("comp_until", until);
+  set("comp_done", 0);
+  const f = GetEdictFieldValue(npc, "comp_facepos");
+  if (f !== null) {
+    npc._fieldAccessor.setVector(
+      f.ofs,
+      face === null ? [0, 0, 0] : [face[0], face[1], face[2]],
+    );
+  }
+}
+
+/** An order of his own (server/npc_initiative.ts) */
+export interface OwnOrder {
+  kind: "go" | "follow" | "attack" | "give";
+  /** An edict: what to take or press, the monster, or the player */
+  target: number;
+  at: readonly number[] | null;
+  flags: number;
+  face: readonly number[] | null;
+  secs: number;
+}
+
+const OWN_KIND = {
+  go: ORDER_GOTO,
+  follow: ORDER_FOLLOW,
+  attack: ORDER_ATTACK,
+  give: ORDER_GIVE,
+} as const;
+
+/** FALSE when this progs has no errands, or what the order names is gone */
+export function companionOrder(npc: edict_t, o: OwnOrder): boolean {
+  const order = GetEdictFieldValue(npc, "comp_order");
+  const ent = GetEdictFieldValue(npc, "comp_orderent");
+  const pos = GetEdictFieldValue(npc, "comp_orderpos");
+  const errand = GetEdictFieldValue(npc, "comp_errand");
+  if (order === null || ent === null || pos === null || errand === null) {
+    return false;
+  }
+  if (o.target > 0) {
+    const e = sv.edicts![o.target];
+    if (e === undefined || e.free) return false;
+  }
+  // following is no errand: it has no end, and he is not brought back on it
+  const own = o.kind === "follow" ? 0 : 1;
+  setOwn(npc, own, o.flags, o.face, sv.time + o.secs);
+  const nocatch = GetEdictFieldValue(npc, "comp_nocatch");
+  if (nocatch !== null) {
+    npc._fieldAccessor.setFloat(nocatch.ofs, sv.time + RETURN_S);
+  }
+  const acc = npc._fieldAccessor;
+  acc.setInt32(ent.ofs, o.target);
+  acc.setVector(
+    pos.ofs,
+    o.at === null ? [0, 0, 0] : [o.at[0], o.at[1], o.at[2]],
+  );
+  acc.setFloat(order.ofs, OWN_KIND[o.kind]);
   return true;
 }
