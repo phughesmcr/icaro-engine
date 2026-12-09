@@ -162,6 +162,9 @@ export function sequenceAnimatedTextures(
   }
 }
 
+/** WebGPU's default `maxTextureDimension2D`, which every device supports */
+const MAX_MIPTEX_SIZE = 8192;
+
 /**
  * Decodes `LUMP_TEXTURES` (`Mod_LoadTextures`), copying miptex pixel blobs
  * via bulk `Uint8Array.set`, uploading textures or initializing sky layers,
@@ -229,6 +232,19 @@ export function loadTextures(ctx: BspLoadContext, lump: lump_t): void {
     if (width === 0 || height === 0) {
       Con_Printf(
         "Zero sized texture " + name + " in " + loadmodel.name + "!\n",
+      );
+      textures[i] = null; // drawn as r_notexture_mip
+      continue;
+    }
+
+    // Deliberate deviation: QuakeSpasm allocates whatever the header says
+    // (FTEQW skips a side over 0xffff). The pixel buffer is sized before the
+    // lump is checked, so a tiny file could ask for gigabytes; nothing larger
+    // than WebGPU's guaranteed texture size could be drawn anyway.
+    if (width > MAX_MIPTEX_SIZE || height > MAX_MIPTEX_SIZE) {
+      Con_Printf(
+        "Texture " + name + " (" + width + " x " + height + ") in " +
+          loadmodel.name + " is too large\n",
       );
       textures[i] = null; // drawn as r_notexture_mip
       continue;
@@ -535,9 +551,25 @@ export function calcSurfaceExtents(
   const vec0 = tex.vecs[0];
   const vec1 = tex.vecs[1];
 
+  // Deliberate deviation: the C reads past the edges and vertexes. Mod_LoadFaces
+  // checked the surfedge range; these are the edge and vertex each one names,
+  // the ones the renderer reads too.
+  const numedges = edges.length; // the C's count + 1
+  const numvertexes = vertexes.length;
   for (let i = 0; i < s.numedges; i++) {
     const e = surfedges[s.firstedge + i];
-    const v = e >= 0 ? vertexes[edges[e].v[0]] : vertexes[edges[-e].v[1]];
+    const edge = e >= 0 ? e : -e;
+    if (edge >= numedges) {
+      COM_HostError("CalcSurfaceExtents: bad edge " + e);
+    }
+    const vnum = e >= 0 ? edges[edge].v[0] : edges[edge].v[1];
+    // the renderer reads edge 0's v[1] (lindex > 0), so check both of its
+    if (
+      vnum >= numvertexes || (e === 0 && edges[0].v[1] >= numvertexes)
+    ) {
+      COM_HostError("CalcSurfaceExtents: bad vertex in edge " + e);
+    }
+    const v = vertexes[vnum];
 
     const p = v.position;
     const val0 = p[0] * vec0[0] + p[1] * vec0[1] + p[2] * vec0[2] + vec0[3];
@@ -608,6 +640,11 @@ export function loadFaces(ctx: BspLoadContext, lump: lump_t): void {
   if (count > 0 && (planes === null || texinfos === null)) {
     Sys_Error("Mod_LoadFaces: missing planes or texinfo in " + loadmodel.name);
   }
+  const numplanes = loadmodel.numplanes;
+  const numtexinfo = texinfos !== null ? texinfos.length : 0;
+  const numsurfedges = loadmodel.surfedges !== null ?
+    loadmodel.surfedges.length :
+    0;
 
   const slabBytes = MSURFACE_SLAB_BYTES();
   const slab = new ArrayBuffer(count * slabBytes);
@@ -649,6 +686,21 @@ export function loadFaces(ctx: BspLoadContext, lump: lump_t): void {
       s.flags |= SURF_PLANEBACK;
     }
 
+    // Deliberate deviation: QuakeSpasm and Ironwail don't check these and
+    // point past the planes, texinfo or surfedges; FTEQW rejects a bad
+    // texinfo. The edge and vertex numbers are checked in calcSurfaceExtents.
+    if (planenum < 0 || planenum >= numplanes) {
+      COM_HostError("Mod_LoadFaces: bad planenum " + planenum);
+    }
+    if (texinfon < 0 || texinfon >= numtexinfo) {
+      COM_HostError("Mod_LoadFaces: bad texinfo " + texinfon);
+    }
+    if (
+      s.firstedge < 0 || s.numedges < 0 ||
+      s.firstedge + s.numedges > numsurfedges
+    ) {
+      COM_HostError("Mod_LoadFaces: bad surfedges in face " + surfnum);
+    }
     if (planes !== null) {
       s.plane = planes[planenum];
     }

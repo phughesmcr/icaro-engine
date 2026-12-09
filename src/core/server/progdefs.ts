@@ -72,6 +72,9 @@ export const globalvars_t_fields = [
   ["SetChangeParms", 91, "func"],
 ];
 
+/** Globals the reserved slots and globalvars_t span: sizeof(globalvars_t) / 4 */
+export const GLOBALVARS_COUNT = 92;
+
 // globalvars_t - proxy object that reads/writes pr_globals directly
 // Provides property access like C: pr_global_struct->time
 export class globalvars_t {

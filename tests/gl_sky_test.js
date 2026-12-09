@@ -141,6 +141,57 @@ Deno.test("Image_LoadTGA keeps a top-down 32-bit targa and skips the image ID", 
   assertPixels(image, [3, 2, 1, 4, 7, 6, 5, 8], "pixels");
 });
 
+Deno.test("Image_LoadTGA refuses a size its file can't hold before allocating it", () => {
+  // 65535 x 65535 would be 17 GB of RGBA from a 21-byte file
+  for (const type of [2, 10]) {
+    assertEqual(
+      Image_LoadTGA(tga({
+        type,
+        width: 0xffff,
+        height: 0xffff,
+        bpp: 24,
+        body: [0xff, 1, 2, 3],
+      })),
+      null,
+      `type ${type}`,
+    );
+  }
+
+  // the bound is the densest run-length encoding: one packet of 128 pixels
+  const runs = Image_LoadTGA(tga({
+    type: 10,
+    width: 16,
+    height: 8,
+    bpp: 24,
+    body: [0xff, 1, 2, 3],
+  }));
+  assertEqual(runs.data.length, 16 * 8 * 4, "128 pixels in one packet load");
+  assertEqual(
+    Image_LoadTGA(tga({
+      type: 10,
+      width: 16,
+      height: 9,
+      bpp: 24,
+      body: [0xff, 1, 2, 3],
+    })),
+    null,
+    "144 pixels need two packets",
+  );
+
+  // a truncated uncompressed targa still loads, padded with 0, as before
+  const cut = Image_LoadTGA(tga({
+    type: 2,
+    width: 4,
+    height: 4,
+    bpp: 24,
+    attributes: 0x20,
+    body: [1, 2, 3, 4, 5, 6, 7],
+  }));
+  const raw = [3, 2, 1, 255, 6, 5, 4, 255, 0, 0, 7, 255];
+  const padding = new Array(13).fill([0, 0, 0, 255]).flat();
+  assertPixels(cut, [...raw, ...padding], "cut");
+});
+
 Deno.test("Image_LoadTGA decodes run-length packets that cross rows", () => {
   // 3x2 top-down, 24-bit: a run of 4 (crosses into row 2), then 2 raw pixels
   const image = Image_LoadTGA(

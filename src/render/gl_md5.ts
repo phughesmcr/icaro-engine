@@ -228,6 +228,19 @@ function MD5_UInt(p: MD5Parser): number {
   return i < 0 ? Number.MAX_SAFE_INTEGER : i;
 }
 
+/**
+ * Not in Ironwail, which lets the allocation fail: an MD5UINT count of things
+ * each written as at least `tokens` tokens. A count the text is too short to
+ * hold is an error before the arrays it sizes are allocated.
+ */
+function MD5_Count(p: MD5Parser, what: string, tokens: number): number {
+  const n = MD5_UInt(p);
+  if (n * tokens > p.data.length) {
+    MD5_Error(p.fname + " has a bad " + what + " count (" + n + ")");
+  }
+  return n;
+}
+
 // MD5SINT: strtol
 function MD5_SInt(p: MD5Parser): number {
   const i = parseInt(p.token, 10);
@@ -525,9 +538,9 @@ function MD5Anim_Begin(fname: string, text: string | null): MD5AnimContext {
   MD5_Expect(p, "10");
   if (MD5_Check(p, "commandline")) MD5_Parse(p);
   MD5_Expect(p, "numFrames");
-  ctx.numposes = MD5_UInt(p);
+  ctx.numposes = MD5_Count(p, "frame", 4); // frame i { }
   MD5_Expect(p, "numJoints");
-  ctx.numjoints = MD5_UInt(p);
+  ctx.numjoints = MD5_Count(p, "joint", 4); // name parent flags offset
   MD5_Expect(p, "frameRate"); /*irrelevant here*/
 
   if (ctx.numposes <= 0) {
@@ -560,7 +573,7 @@ function MD5Anim_Load(
   }
 
   MD5_Expect(p, "numAnimatedComponents");
-  const rawcount = MD5_UInt(p);
+  const rawcount = MD5_Count(p, "component", 1);
 
   if (ctx.numjoints !== numjoints) {
     MD5_Error(
@@ -720,7 +733,7 @@ export function MD5_ParseModel(
   MD5_Expect(p, "10");
   if (MD5_Check(p, "commandline")) MD5_Parse(p);
   MD5_Expect(p, "numJoints");
-  const numjoints = MD5_UInt(p);
+  const numjoints = MD5_Count(p, "joint", 11); // name parent ( x y z ) ( x y z )
   MD5_Expect(p, "numMeshes");
   const nummeshes = MD5_UInt(p);
 
@@ -803,7 +816,7 @@ export function MD5_ParseModel(
   MD5_Parse(p);
 
   MD5_Expect(p, "numverts");
-  const numverts = MD5_UInt(p);
+  const numverts = MD5_Count(p, "vertex", 8); // vert i ( s t ) w c
   const mesh: MD5Mesh = {
     numverts: numverts,
     st: new Float32Array(numverts * 2),
@@ -834,7 +847,7 @@ export function MD5_ParseModel(
   }
 
   MD5_Expect(p, "numtris");
-  const numtris = MD5_UInt(p);
+  const numtris = MD5_Count(p, "triangle", 5); // tri i a b c
   mesh.indexes = new Uint32Array(numtris * 3);
   while (MD5_Check(p, "tri")) {
     const idx = MD5_UInt(p);
@@ -858,7 +871,7 @@ export function MD5_ParseModel(
 
   //md5 is a gpu-unfriendly interchange format. :(
   MD5_Expect(p, "numweights");
-  const numweights = MD5_UInt(p);
+  const numweights = MD5_Count(p, "weight", 9); // weight i b w ( x y z )
   const wbone = new Uint32Array(numweights);
   const wpos = new Float32Array(numweights * 4);
   while (MD5_Check(p, "weight")) {

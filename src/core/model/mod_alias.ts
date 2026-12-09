@@ -539,7 +539,10 @@ export function Mod_LoadAliasModel(mod: model_t, buffer: ArrayBuffer): void {
   if (header.numtris > MAXALIASTRIS) {
     Sys_Error("model " + mod.name + " has too many triangles");
   }
-  if (header.numframes < 1) {
+  // Deliberate deviation (QuakeSpasm): the C checks only < 1, but every frame
+  // takes a pose and more than MAXALIASFRAMES poses is its Sys_Error. Checked
+  // here, before the frames are allocated, not after millions of them.
+  if (header.numframes < 1 || header.numframes > MAXALIASFRAMES) {
     Sys_Error("Mod_LoadAliasModel: Invalid # of frames: " + header.numframes);
   }
 
