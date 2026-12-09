@@ -2,8 +2,9 @@
 
 An independent read of `src/` against FTEQW, looking for bugs, robustness gaps
 and security issues that FTEQW handles and Icaro doesn't. It was done without
-reading the earlier audits, and checked against them only at the end (none of
-these findings appears in them). Snapshot of `dev` at `a94ed0e` (2026-12-09).
+reading the earlier audits, and checked against them only at the end: a
+search of `docs/audit/` and `docs/archive/port-review.md` found none of these
+findings there. Snapshot of `dev` at `a94ed0e` (2026-12-09).
 
 References, shallow clones:
 
@@ -21,11 +22,12 @@ a real bug or is only its own choice.
 
 Six reviewers read one area each, against FTEQW and the primary reference: net
 and protocol, client prediction, server and physics, the QuakeC VM and
-extensions, models and content formats, and console, cvars and sound. A seventh
-was told to refute every finding it hadn't seen confirmed, and the
-critical, high and net findings were checked again by reading the code. Some
-findings were reproduced by calling the real functions on scratch inputs (noted
-as **run**). The rest are **read**. Nothing here was checked in a browser.
+extensions, models and content formats, and console, cvars and sound. Two more
+were told to refute the findings, and findings 1 to 4 were checked again by
+reading the code. Every finding below was confirmed by a second reader, apart
+from the self-`exec` loop in finding 14, which one reader checked. Some findings were reproduced by calling the real
+functions on scratch inputs, or on LibreQuake's `e1m1` hulls (noted as
+**run**). The rest are **read**. Nothing here was checked in a browser.
 
 Severity:
 
@@ -61,45 +63,57 @@ throw ends the room for every player.
   `src/core/client/cl_pred.ts:1894-1904` (`CL_Movevars_f` takes the ten to
   thirteen values with no finiteness check); the NetQuake velocity clamp in
   `pmove.ts` (~2348) uses `v > max`, which is false for NaN.
-- **FTEQW**: `engine/common/q1bsp.c` `Q1BSP_RecursiveHullCheck` leaves the
-  loop when `!(frac < 10000000) && !(frac > -10000000)` ("nan in traceline")
-  with fraction 0; `engine/server/sv_phys.c` `SV_CheckVelocity` zeroes a NaN
-  velocity or origin.
+- **FTEQW**: `engine/client/cl_pred.c` `CL_PredictUsercmd` zeroes a NaN
+  velocity before each predicted move ("nan velocity!"). Its hull trace has a
+  NaN exit in `engine/common/q1bsp.c` ("nan in traceline"), but that copy sits
+  in the `#else` of an `#if 1` and isn't compiled; FTEQW's live trace guard is
+  the server's (finding 2). So FTEQW covers a NaN velocity, not an infinite
+  gravity.
 - **Primary reference**: id `QW/client/pmovetst.c` `PM_RecursiveHullCheck` has
-  the same loop and would hang the same way. FTEQW's guard fixes a real bug: the
+  the same loop and would hang the same way. A guard fixes a real bug: the
   threat is exactly a hostile server.
 - **Fix**: `pmove.ts`: leave the backoff loop when `!(frac >= 0)` with a
-  fraction-0 trace, as FTEQW does (a cold path); write the velocity clamp as
-  `!(v <= max)` and zero NaN, as QuakeSpasm's `SV_CheckVelocity` does.
+  fraction-0 trace (a cold path); write the velocity clamp as `!(v <= max)` and
+  zero NaN, as QuakeSpasm's `SV_CheckVelocity` does.
   `cl_pred.ts` `CL_Movevars_f`: ignore the command (or each value) when a value
   isn't finite or is out of a sane range.
 
 ### 2. High: a NaN in a server hull trace hangs the server (run)
 
-- **Input and failure**: the same backoff loop on the server. QC puts a NaN
-  into an origin outside `traceline`, which is the only path Icaro guards:
-  `setorigin(e, '0 0 0' * nan)` on a MOVETYPE_NONE, PUSH or NOCLIP solid
-  entity, which `SV_CheckVelocity` never sees, or `walkmove(yaw, nan)`, which
-  makes a monster's origin NaN. A NaN origin compares false everywhere, so the
-  entity links at the root area node and is never culled in
-  `SV_ClipToLinks`; the next trace against it reaches the loop. The server
-  never returns from the frame: a dedicated room freezes for every player, and
-  a browser-hosted game freezes the tab. Reproduced on the real
-  `hull_recursive_check` with a two-node hull and a NaN end; not reproduced on
-  a real map.
+- **Input and failure**: the same backoff loop on the server. On `e1m1`'s
+  world hulls 0 to 2, the real `hull_recursive_check` never returns for a
+  finite start with a NaN or infinite end, or a start or end with only some
+  components NaN or infinite. An all-NaN start returns, and so does any trace
+  against a box hull. QC reaches a hanging trace outside `traceline`, the only
+  path Icaro guards:
+  - `walkmove(yaw, nan)` on an `FL_FLY` or `FL_SWIM` monster: a finite start
+    and a NaN end (`src/core/server/sv_move.ts:177-199`). A walking monster
+    gets an all-NaN start and doesn't hang.
+  - `aim()` with a NaN `v_forward` (`pr_cmds.ts:994-995`).
+  - A NaN `.gravity` on a toss entity, applied in `SV_AddGravity`
+    (`sv_phys.ts:580-590`) after `SV_CheckVelocity` has run.
+  - One NaN or infinite origin component (`self.origin_y = 0/0`, then
+    `setorigin`) on a MOVETYPE_NONE, PUSH or NOCLIP solid, which
+    `SV_CheckVelocity` never sees. It links at the root area node and isn't
+    culled in `SV_ClipToLinks`, so traces near it hang.
+
+  The server never returns from the frame: a dedicated room freezes for every
+  player, and a browser-hosted game freezes the tab. The hull runs are real;
+  the QC paths were traced by reading, not run end to end.
 - **Icaro**: `src/core/server/world.ts:1149-1170` (`frac -= 0.1; if (frac <
   0)`); the guard that exists is `PF_traceline`'s, `src/core/server/pr_cmds.ts:464`.
-- **FTEQW**: `engine/common/q1bsp.c` (as in finding 1), and
-  `engine/server/world.c` `World_ClipMoveToEntity` rejects a NaN `end` before
-  the trace.
+- **FTEQW**: `engine/server/world.c` `World_TransformedTrace` returns an
+  allsolid trace for a NaN `end` before tracing ("Nan in traceline"), which
+  covers the first three paths; `WPhys_CheckVelocity` (`sv_phys.c`) zeroes NaN
+  velocity and origin.
 - **Primary reference**: id `WinQuake/world.c` `SV_RecursiveHullCheck` has the
-  same loop. QuakeSpasm and Ironwail guard only `PF_traceline`, and zero NaN in
-  `SV_CheckVelocity` (which Icaro has, `sv_phys.ts:287`), so the paths above
-  hang them too. FTEQW's guard fixes a real bug; a buggy mod is enough.
+  same loop. QuakeSpasm and Ironwail guard `PF_traceline` and zero NaN in
+  `SV_CheckVelocity` (which Icaro has, `sv_phys.ts:287`), and nothing else on
+  these paths. FTEQW's guard fixes a real bug; a buggy mod is enough.
 - **Fix**: `world.ts` `hull_recursive_check`: leave the backoff loop when
   `!(frac >= 0)` with fraction 0 and the start as endpos (a cold path, no
-  effect on finite traces). Optionally drop NaN in `PF_setorigin` and
-  `PF_walkmove` (`pr_cmds.ts`).
+  effect on finite traces). Optionally reject a non-finite `end` in
+  `SV_ClipMoveToEntity`, as FTEQW does.
 
 ### 3. Medium: `Q_atof("'")` and `Q_atoi("'")` return NaN (run)
 
@@ -211,10 +225,11 @@ Change them only if rooms should outlive mod bugs.
 
 - `SOLID_BSP` without MOVETYPE_PUSH, or with a non-brush model: Host_Error
   (`src/core/server/world.ts:275-283`; id `world.c` `SV_HullForEntity`
-  Sys_Errors). FTEQW (`engine/server/world.c` `World_ClipMoveToEntity`) falls
-  back to a box hull.
+  Sys_Errors). FTEQW (`engine/server/world.c` `World_ClipMoveToEntity`) has
+  the error commented out and falls back to a box hull.
 - A bad movetype: `Sys_Error` (`src/core/server/sv_phys.ts:1319`, `:1604`;
-  id `sv_phys.c` `SV_Physics` the same). FTEQW `SV_Physics_Entity` ignores it.
+  id `sv_phys.c` `SV_Physics` the same). FTEQW `WPhys_RunEntity` has the error
+  commented out and ignores it.
 - "Trigger in clipping list": `Sys_Error` (`world.ts:1311`; id
   `SV_ClipToLinks` the same), hit when QC sets `solid = SOLID_TRIGGER` on a
   linked solid without relinking. FTEQW filters on the current `solid`.
@@ -231,7 +246,7 @@ Change them only if rooms should outlive mod bugs.
   MOVETYPE_WALK entity before any client has run, `sv_player` is null and the
   `!` assertion throws.
 - **Icaro**: `src/core/server/sv_phys.ts:1193`; `src/core/server/sv_main.ts:1564`.
-- **FTEQW**: `engine/server/sv_phys.c` `SV_WalkMove` tests `ent`'s flags.
+- **FTEQW**: `engine/server/sv_phys.c` `WPhys_WalkMove` tests `ent`'s flags.
 - **Primary reference**: id `WinQuake/sv_phys.c:990`, QuakeSpasm and Ironwail
   all use `sv_player`. Vanilla behaviour.
 - **Fix**: keep the vanilla read, but treat a null `sv_player` as "no water
@@ -310,6 +325,13 @@ allocating.
   shorts (`src/core/client/cl_input.ts:567-569` vs `:602-604`), so analog
   input drifts by under one unit a second. QW's `usercmd_t` holds shorts. Fix:
   truncate them in the predicted command, as the angles already are.
+- **`remove(world)` and `remove(client)`**: `PF_Remove` frees any edict
+  (`src/core/server/pr_cmds.ts:751-754`). Freeing the world clears its `solid`
+  and `model`, so `SV_HullForEntity` stops using the world hull and all world
+  collision goes; freeing a client's edict breaks that player. id, QuakeSpasm
+  and Ironwail do the same. FTEQW's `ED_CanFree` (`engine/server/pr_cmds.c`)
+  refuses the world and the client slots. Only a broken mod does this; traced by
+  reading. Fix: refuse both in `PF_Remove` with a developer print.
 - **Paks and saves**: only `icaro/engine.pak` has its entries bounds-checked,
   so an entry past the end of another pak throws a RangeError on each lookup
   (`src/core/pak/pak_format.ts:341`, `pak_fs.ts:438`); and an imported `.sav`'s
@@ -319,10 +341,14 @@ allocating.
 
 ## Differences that need no change
 
-- `MSG_ReadString` stops at byte 0xFF (`src/core/common/msg.ts:154`), as id's
-  signed `MSG_ReadChar` does; QuakeSpasm, Ironwail and FTEQW read through it.
-  `tests/common_test.js` pins id's behaviour. Worth a look only if a
-  666/999 server sends names or text with 0xFF.
+- `MSG_ReadString` stops at byte 0xFF (`src/core/common/msg.ts:154`) under
+  every protocol, as id's signed `MSG_ReadChar` does; QuakeSpasm, Ironwail and
+  FTEQW read through it, and `tests/common_test.js` pins id's behaviour. A
+  remote client can't use it against other clients: the server's strings never
+  hold a 0xFF byte, and `Host_Name_f` keeps only printable ASCII. Against a
+  QuakeSpasm or FTEQW server that sends 0xFF in text, an Icaro client would end
+  the string early and parse the rest as svc commands. Following QuakeSpasm
+  under 666 and 999 would close that.
 - Clipnode children aren't checked for range or cycles
   (`src/core/model/bsp_tree.ts:548-566`); a cyclic hull hangs the hull walks.
   id, QuakeSpasm, Ironwail and FTEQW are the same.
@@ -350,8 +376,9 @@ allocating.
   `cvar_set` go through the untrusted-text and server-cvar paths.
 - PAK path handling (only `.pak` is read, no zip), vis RLE, demo message sizes,
   TGA RLE, `.lit`/`.vis`/`.ent` loading and sprites.
-- Prediction against `sv_phys.c`/`sv_user.c` otherwise: friction, edge
-  friction, water jump, step-up and the command buffer wrap.
+- Prediction against `sv_phys.c`/`sv_user.c` otherwise: the fly and walk
+  moves, friction, edge friction, water jump, step-up, `NudgePosition`, the
+  teleport snap, the `UPDATE_MASK` wrap, and angle quantisation.
 
 ## Not reviewed
 
