@@ -1,0 +1,291 @@
+// Game: Quake
+// Format: Standard
+// entity 0
+{
+"classname" "worldspawn"
+"message" "The hall"
+"wad" "icaro.wad"
+// brush 0: floor
+{
+( -16 -16 -16 ) ( -16 -15 -16 ) ( -16 -16 -15 ) icaro_floor 0 0 0 1 1
+( -16 -16 -16 ) ( -16 -16 -15 ) ( -15 -16 -16 ) icaro_floor 0 0 0 1 1
+( -16 -16 -16 ) ( -15 -16 -16 ) ( -16 -15 -16 ) icaro_floor 0 0 0 1 1
+( 784 656 0 ) ( 784 657 0 ) ( 785 656 0 ) icaro_floor 0 0 0 1 1
+( 784 656 0 ) ( 785 656 0 ) ( 784 656 1 ) icaro_floor 0 0 0 1 1
+( 784 656 0 ) ( 784 656 1 ) ( 784 657 0 ) icaro_floor 0 0 0 1 1
+}
+// brush 1: ceiling
+{
+( -16 -16 192 ) ( -16 -15 192 ) ( -16 -16 193 ) icaro_floor 0 0 0 1 1
+( -16 -16 192 ) ( -16 -16 193 ) ( -15 -16 192 ) icaro_floor 0 0 0 1 1
+( -16 -16 192 ) ( -15 -16 192 ) ( -16 -15 192 ) icaro_floor 0 0 0 1 1
+( 784 656 208 ) ( 784 657 208 ) ( 785 656 208 ) icaro_floor 0 0 0 1 1
+( 784 656 208 ) ( 785 656 208 ) ( 784 656 209 ) icaro_floor 0 0 0 1 1
+( 784 656 208 ) ( 784 656 209 ) ( 784 657 208 ) icaro_floor 0 0 0 1 1
+}
+// brush 2: west wall
+{
+( -16 -16 0 ) ( -16 -15 0 ) ( -16 -16 1 ) icaro_wall 0 0 0 1 1
+( -16 -16 0 ) ( -16 -16 1 ) ( -15 -16 0 ) icaro_wall 0 0 0 1 1
+( -16 -16 0 ) ( -15 -16 0 ) ( -16 -15 0 ) icaro_wall 0 0 0 1 1
+( 0 656 192 ) ( 0 657 192 ) ( 1 656 192 ) icaro_wall 0 0 0 1 1
+( 0 656 192 ) ( 1 656 192 ) ( 0 656 193 ) icaro_wall 0 0 0 1 1
+( 0 656 192 ) ( 0 656 193 ) ( 0 657 192 ) icaro_wall 0 0 0 1 1
+}
+// brush 3: east wall
+{
+( 768 -16 0 ) ( 768 -15 0 ) ( 768 -16 1 ) icaro_wall 0 0 0 1 1
+( 768 -16 0 ) ( 768 -16 1 ) ( 769 -16 0 ) icaro_wall 0 0 0 1 1
+( 768 -16 0 ) ( 769 -16 0 ) ( 768 -15 0 ) icaro_wall 0 0 0 1 1
+( 784 656 192 ) ( 784 657 192 ) ( 785 656 192 ) icaro_wall 0 0 0 1 1
+( 784 656 192 ) ( 785 656 192 ) ( 784 656 193 ) icaro_wall 0 0 0 1 1
+( 784 656 192 ) ( 784 656 193 ) ( 784 657 192 ) icaro_wall 0 0 0 1 1
+}
+// brush 4: south wall
+{
+( 0 -16 0 ) ( 0 -15 0 ) ( 0 -16 1 ) icaro_wall 0 0 0 1 1
+( 0 -16 0 ) ( 0 -16 1 ) ( 1 -16 0 ) icaro_wall 0 0 0 1 1
+( 0 -16 0 ) ( 1 -16 0 ) ( 0 -15 0 ) icaro_wall 0 0 0 1 1
+( 768 0 192 ) ( 768 1 192 ) ( 769 0 192 ) icaro_wall 0 0 0 1 1
+( 768 0 192 ) ( 769 0 192 ) ( 768 0 193 ) icaro_wall 0 0 0 1 1
+( 768 0 192 ) ( 768 0 193 ) ( 768 1 192 ) icaro_wall 0 0 0 1 1
+}
+// brush 5: north wall
+{
+( 0 640 0 ) ( 0 641 0 ) ( 0 640 1 ) icaro_wall 0 0 0 1 1
+( 0 640 0 ) ( 0 640 1 ) ( 1 640 0 ) icaro_wall 0 0 0 1 1
+( 0 640 0 ) ( 1 640 0 ) ( 0 641 0 ) icaro_wall 0 0 0 1 1
+( 768 656 192 ) ( 768 657 192 ) ( 769 656 192 ) icaro_wall 0 0 0 1 1
+( 768 656 192 ) ( 769 656 192 ) ( 768 656 193 ) icaro_wall 0 0 0 1 1
+( 768 656 192 ) ( 768 656 193 ) ( 768 657 192 ) icaro_wall 0 0 0 1 1
+}
+// brush 6: fountain basin
+{
+( 288 80 0 ) ( 288 81 0 ) ( 288 80 1 ) icaro_wall 0 0 0 1 1
+( 288 80 0 ) ( 288 80 1 ) ( 289 80 0 ) icaro_wall 0 0 0 1 1
+( 288 80 0 ) ( 289 80 0 ) ( 288 81 0 ) icaro_wall 0 0 0 1 1
+( 352 144 24 ) ( 352 145 24 ) ( 353 144 24 ) icaro_wall 0 0 0 1 1
+( 352 144 24 ) ( 353 144 24 ) ( 352 144 25 ) icaro_wall 0 0 0 1 1
+( 352 144 24 ) ( 352 144 25 ) ( 352 145 24 ) icaro_wall 0 0 0 1 1
+}
+// brush 7: fountain spout
+{
+( 312 104 24 ) ( 312 105 24 ) ( 312 104 25 ) icaro_wall 0 0 0 1 1
+( 312 104 24 ) ( 312 104 25 ) ( 313 104 24 ) icaro_wall 0 0 0 1 1
+( 312 104 24 ) ( 313 104 24 ) ( 312 105 24 ) icaro_wall 0 0 0 1 1
+( 328 120 40 ) ( 328 121 40 ) ( 329 120 40 ) icaro_wall 0 0 0 1 1
+( 328 120 40 ) ( 329 120 40 ) ( 328 120 41 ) icaro_wall 0 0 0 1 1
+( 328 120 40 ) ( 328 120 41 ) ( 328 121 40 ) icaro_wall 0 0 0 1 1
+}
+// brush 8: armory rack
+{
+( 16 440 0 ) ( 16 441 0 ) ( 16 440 1 ) icaro_wall 0 0 0 1 1
+( 16 440 0 ) ( 16 440 1 ) ( 17 440 0 ) icaro_wall 0 0 0 1 1
+( 16 440 0 ) ( 17 440 0 ) ( 16 441 0 ) icaro_wall 0 0 0 1 1
+( 48 520 32 ) ( 48 521 32 ) ( 49 520 32 ) icaro_wall 0 0 0 1 1
+( 48 520 32 ) ( 49 520 32 ) ( 48 520 33 ) icaro_wall 0 0 0 1 1
+( 48 520 32 ) ( 48 520 33 ) ( 48 521 32 ) icaro_wall 0 0 0 1 1
+}
+// brush 9: stair 1
+{
+( 512 480 0 ) ( 512 481 0 ) ( 512 480 1 ) icaro_floor 0 0 0 1 1
+( 512 480 0 ) ( 512 480 1 ) ( 513 480 0 ) icaro_floor 0 0 0 1 1
+( 512 480 0 ) ( 513 480 0 ) ( 512 481 0 ) icaro_floor 0 0 0 1 1
+( 544 608 16 ) ( 544 609 16 ) ( 545 608 16 ) icaro_floor 0 0 0 1 1
+( 544 608 16 ) ( 545 608 16 ) ( 544 608 17 ) icaro_floor 0 0 0 1 1
+( 544 608 16 ) ( 544 608 17 ) ( 544 609 16 ) icaro_floor 0 0 0 1 1
+}
+// brush 10: stair 2
+{
+( 544 480 0 ) ( 544 481 0 ) ( 544 480 1 ) icaro_floor 0 0 0 1 1
+( 544 480 0 ) ( 544 480 1 ) ( 545 480 0 ) icaro_floor 0 0 0 1 1
+( 544 480 0 ) ( 545 480 0 ) ( 544 481 0 ) icaro_floor 0 0 0 1 1
+( 576 608 32 ) ( 576 609 32 ) ( 577 608 32 ) icaro_floor 0 0 0 1 1
+( 576 608 32 ) ( 577 608 32 ) ( 576 608 33 ) icaro_floor 0 0 0 1 1
+( 576 608 32 ) ( 576 608 33 ) ( 576 609 32 ) icaro_floor 0 0 0 1 1
+}
+// brush 11: stair 3
+{
+( 576 480 0 ) ( 576 481 0 ) ( 576 480 1 ) icaro_floor 0 0 0 1 1
+( 576 480 0 ) ( 576 480 1 ) ( 577 480 0 ) icaro_floor 0 0 0 1 1
+( 576 480 0 ) ( 577 480 0 ) ( 576 481 0 ) icaro_floor 0 0 0 1 1
+( 608 608 48 ) ( 608 609 48 ) ( 609 608 48 ) icaro_floor 0 0 0 1 1
+( 608 608 48 ) ( 609 608 48 ) ( 608 608 49 ) icaro_floor 0 0 0 1 1
+( 608 608 48 ) ( 608 608 49 ) ( 608 609 48 ) icaro_floor 0 0 0 1 1
+}
+// brush 12: stair 4
+{
+( 608 480 0 ) ( 608 481 0 ) ( 608 480 1 ) icaro_floor 0 0 0 1 1
+( 608 480 0 ) ( 608 480 1 ) ( 609 480 0 ) icaro_floor 0 0 0 1 1
+( 608 480 0 ) ( 609 480 0 ) ( 608 481 0 ) icaro_floor 0 0 0 1 1
+( 640 608 64 ) ( 640 609 64 ) ( 641 608 64 ) icaro_floor 0 0 0 1 1
+( 640 608 64 ) ( 641 608 64 ) ( 640 608 65 ) icaro_floor 0 0 0 1 1
+( 640 608 64 ) ( 640 608 65 ) ( 640 609 64 ) icaro_floor 0 0 0 1 1
+}
+// brush 13: stair 5
+{
+( 640 480 0 ) ( 640 481 0 ) ( 640 480 1 ) icaro_floor 0 0 0 1 1
+( 640 480 0 ) ( 640 480 1 ) ( 641 480 0 ) icaro_floor 0 0 0 1 1
+( 640 480 0 ) ( 641 480 0 ) ( 640 481 0 ) icaro_floor 0 0 0 1 1
+( 672 608 80 ) ( 672 609 80 ) ( 673 608 80 ) icaro_floor 0 0 0 1 1
+( 672 608 80 ) ( 673 608 80 ) ( 672 608 81 ) icaro_floor 0 0 0 1 1
+( 672 608 80 ) ( 672 608 81 ) ( 672 609 80 ) icaro_floor 0 0 0 1 1
+}
+// brush 14: tower platform
+{
+( 672 480 0 ) ( 672 481 0 ) ( 672 480 1 ) icaro_floor 0 0 0 1 1
+( 672 480 0 ) ( 672 480 1 ) ( 673 480 0 ) icaro_floor 0 0 0 1 1
+( 672 480 0 ) ( 673 480 0 ) ( 672 481 0 ) icaro_floor 0 0 0 1 1
+( 768 608 80 ) ( 768 609 80 ) ( 769 608 80 ) icaro_floor 0 0 0 1 1
+( 768 608 80 ) ( 769 608 80 ) ( 768 608 81 ) icaro_floor 0 0 0 1 1
+( 768 608 80 ) ( 768 608 81 ) ( 768 609 80 ) icaro_floor 0 0 0 1 1
+}
+}
+// entity 1
+{
+"classname" "info_player_start"
+"origin" "96 320 24"
+"angle" "0"
+}
+// entity 2
+{
+"classname" "info_player_deathmatch"
+"origin" "96 96 24"
+"angle" "45"
+}
+// entity 3
+{
+"classname" "info_player_coop"
+"origin" "128 96 24"
+"angle" "45"
+}
+// entity 4
+{
+"classname" "info_player_deathmatch"
+"origin" "96 544 24"
+"angle" "315"
+}
+// entity 5
+{
+"classname" "info_player_coop"
+"origin" "128 544 24"
+"angle" "315"
+}
+// entity 6
+{
+"classname" "info_player_deathmatch"
+"origin" "240 160 24"
+"angle" "0"
+}
+// entity 7
+{
+"classname" "info_player_coop"
+"origin" "272 160 24"
+"angle" "0"
+}
+// entity 8
+{
+"classname" "info_player_deathmatch"
+"origin" "240 480 24"
+"angle" "0"
+}
+// entity 9
+{
+"classname" "info_player_coop"
+"origin" "272 480 24"
+"angle" "0"
+}
+// entity 10
+{
+"classname" "info_player_deathmatch"
+"origin" "448 320 24"
+"angle" "180"
+}
+// entity 11
+{
+"classname" "info_player_coop"
+"origin" "480 320 24"
+"angle" "180"
+}
+// entity 12
+{
+"classname" "info_player_deathmatch"
+"origin" "448 96 24"
+"angle" "135"
+}
+// entity 13
+{
+"classname" "info_player_coop"
+"origin" "480 96 24"
+"angle" "135"
+}
+// entity 14
+{
+"classname" "icaro_npc"
+"origin" "200 320 24"
+"angle" "0"
+}
+// entity 15
+{
+"classname" "info_npc_place"
+"origin" "320 176 24"
+"netname" "Fountain"
+"message" "the cool fountain in the middle of the hall"
+}
+// entity 16
+{
+"classname" "info_npc_place"
+"origin" "96 480 24"
+"netname" "Armory"
+"message" "a dusty alcove with a rack of old weapons"
+}
+// entity 17
+{
+"classname" "info_npc_place"
+"origin" "720 544 104"
+"netname" "Tower stairs"
+"message" "the top of the stairs, with a view over the hall"
+}
+// entity 18
+{
+"classname" "npc_button"
+"origin" "384 628 40"
+"netname" "Red button"
+"message" "a big red button on the north wall; pressing it plays a tune"
+}
+// entity 19
+{
+"classname" "light"
+"origin" "160 160 160"
+"light" "350"
+}
+// entity 20
+{
+"classname" "light"
+"origin" "160 480 160"
+"light" "350"
+}
+// entity 21
+{
+"classname" "light"
+"origin" "384 320 160"
+"light" "350"
+}
+// entity 22
+{
+"classname" "light"
+"origin" "608 160 160"
+"light" "350"
+}
+// entity 23
+{
+"classname" "light"
+"origin" "608 480 160"
+"light" "350"
+}
+// entity 24
+{
+"classname" "light"
+"origin" "384 560 160"
+"light" "350"
+}

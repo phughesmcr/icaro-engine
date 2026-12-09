@@ -110,6 +110,7 @@ import {
   ROOM_STATUS_INTERVAL_S,
 } from "./room_process_manager.ts";
 import {
+  GD_BASE_PAK,
   GD_DATA_DIR,
   GD_GameBaseDirectory,
   GD_MAPS,
@@ -207,6 +208,10 @@ export function parseArgs(
       config.defaultMap = args[++i];
     } else if (arg === "-pak" && args[i + 1]) {
       config.pakPath = args[++i];
+    } else if (arg === "-base" && args[i + 1] === "icaro") {
+      // Icaro's own base (<data>/icaro/id1/pak0.pak) instead of LibreQuake
+      config.pakPath = GD_BASE_PAK;
+      i++;
     } else if (arg === "-cert" && args[i + 1]) {
       config.certFile = args[++i];
     } else if (arg === "-key" && args[i + 1]) {

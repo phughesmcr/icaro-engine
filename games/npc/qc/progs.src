@@ -1,0 +1,8 @@
+../build/progs.dat
+
+../../../base/qc/defs.qc
+../../../base/qc/world.qc
+../../../base/qc/client.qc
+../../../base/qc/triggers.qc
+game.qc
+npc.qc

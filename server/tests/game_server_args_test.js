@@ -19,7 +19,9 @@ const {
 const common = await import("../../src/core/common.ts");
 common.COM_SetContent(quakeContent);
 const { Room_IsRogue } = await import("../room_config.ts");
-const { GD_GameBaseDirectory } = await import("../../gamedata/game_data.ts");
+const { GD_BASE_PAK, GD_GameBaseDirectory } = await import(
+  "../../gamedata/game_data.ts"
+);
 
 // The directories Host_Init_Server mounts for args, after id1
 function dirsFor(pakPath, args) {
@@ -488,4 +490,23 @@ Deno.test("the basedir is the pak's directory, or its parent when that is id1", 
   assertEqual(GD_GameBaseDirectory("C:\\q\\id1\\pak0.pak"), "C:\\q", "Windows");
   assertEqual(GD_GameBaseDirectory("pak0.pak"), ".", "no directory");
   assertEqual(GD_GameBaseDirectory("id1/pak0.pak"), ".", "bare id1");
+});
+
+Deno.test("-npc and -npcmodel set the brain's model server; without them there is none", () => {
+  const none = parseArgs([], createConfig());
+  assertEqual(none.npcUrl, null, "no -npc, no brain");
+  const on = parseArgs(
+    ["-npc", "http://127.0.0.1:8080/v1", "-npcmodel", "raon-nano"],
+    createConfig(),
+  );
+  assertEqual(on.npcUrl, "http://127.0.0.1:8080/v1", "the url");
+  assertEqual(on.npcModel, "raon-nano", "the model id");
+});
+
+Deno.test("-base icaro loads Icaro's base, and another -base is ignored", () => {
+  const icaro = parseArgs(["-base", "icaro", "-game", "npc"], createConfig());
+  assertEqual(icaro.pakPath, GD_BASE_PAK, "Icaro's pak");
+  assertEqual(icaro.gameDir, "npc", "-game still parsed after it");
+  const other = parseArgs(["-base", "quake"], createConfig());
+  assertEqual(other.pakPath, createConfig().pakPath, "not Icaro: unchanged");
 });

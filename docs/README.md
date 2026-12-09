@@ -63,6 +63,9 @@ decisions. Code cites them.
   of 7.10 is built.
 - `design/intro-design-2026-12.md`: the HTML launcher and first run. All ten
   steps are built.
+- `design/ai-npc.md`: the NPC showcase (`games/npc/`): a model chooses where
+  the NPC goes and what it says, QuakeC does the walking; the request, the
+  triggers, and what the spike measured.
 - `design/engine-interfaces.md`: Phase 2's interfaces (`RenderFrame`,
   `RenderSession`, the `Renderer` port, `SoundListener`, `GameModule`), measured
   on `dev` `791098b`. Now in `src/core/render_port.ts` (#353) and
