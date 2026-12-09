@@ -33,10 +33,12 @@ import {
 import {
   client_t,
   FL_ONGROUND,
+  MOVETYPE_FOLLOW,
   MOVETYPE_NONE,
   MOVETYPE_WALK,
   sv,
   sv as server_sv,
+  SV_MoveType,
   svs,
   svs as server_svs,
 } from "../src/core/server/server.ts";
@@ -608,4 +610,13 @@ Deno.test("physics plays the game's landing and splash sounds, or none", () => {
       SV_Phys_TestHooks(prev);
     }
   });
+});
+
+Deno.test("SV_MoveType truncates a QuakeC movetype as C's (int) does", () => {
+  assertEqual(SV_MoveType(MOVETYPE_WALK), MOVETYPE_WALK, "walk");
+  assertEqual(SV_MoveType(3.9), MOVETYPE_WALK, "3.9");
+  assertEqual(SV_MoveType(-0.5), MOVETYPE_NONE, "-0.5");
+  assertEqual(SV_MoveType(MOVETYPE_FOLLOW), MOVETYPE_FOLLOW, "follow");
+  assertEqual(SV_MoveType(13), -1, "13");
+  assertEqual(SV_MoveType(-1), -1, "-1");
 });

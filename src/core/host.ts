@@ -642,7 +642,7 @@ export function Host_CheckAutosave(): void {
     sv_autosave.value === 0 || sv_autosave_interval.value <= 0 ||
     svs.maxclients !== 1 || clhost.cl.intermission !== 0
   ) return;
-  const client = svs.clients![0];
+  const client = svs.clients[0];
   if (client.active !== true || client.edict === null) return;
   const v = client.edict.v;
   const health = v.health;
@@ -789,7 +789,7 @@ export function Host_Frame(time: number): void {
   serverprofile_timetotal = 0;
   let c = 0;
   const clients = svs.clients;
-  for (let i = 0; clients !== null && i < svs.maxclients; i++) {
+  for (let i = 0; i < clients.length && i < svs.maxclients; i++) {
     if (clients[i].active) {
       c++;
     }
@@ -1282,7 +1282,7 @@ export function Host_ShutdownServer(crash: boolean): void {
   let count;
   do {
     count = 0;
-    for (let i = 0; clients !== null && i < svs.maxclients; i++) {
+    for (let i = 0; i < clients.length && i < svs.maxclients; i++) {
       const client = clients[i];
       if (client.active && client.message.cursize > 0) {
         if (NET_CanSendMessage(client.netconnection)) {
@@ -1311,7 +1311,7 @@ export function Host_ShutdownServer(crash: boolean): void {
   }
 
   // drop all active clients
-  for (let i = 0; clients !== null && i < svs.maxclients; i++) {
+  for (let i = 0; i < clients.length && i < svs.maxclients; i++) {
     if (clients[i] != null && clients[i].active) {
       SV_DropClient(clients[i], crash);
     }

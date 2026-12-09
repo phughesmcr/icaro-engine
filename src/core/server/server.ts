@@ -53,7 +53,7 @@ export const SV_MOVE_FLOOD_BURST = 144;
 export class server_static_t {
   declare maxclients: number;
   declare maxclientslimit: number;
-  declare clients: client_t[] | null;
+  declare clients: client_t[];
   declare serverflags: number;
   declare changelevel_issued: boolean;
   declare spawncount: number;
@@ -61,7 +61,9 @@ export class server_static_t {
   constructor() {
     this.maxclients = 0;
     this.maxclientslimit = 0;
-    this.clients = null; // Array of client_t [maxclients]
+    // C's Hunk_AllocName in Host_FindMaxClients: maxclientslimit slots, none
+    // until then
+    this.clients = [];
     this.serverflags = 0; // episode completion information
     this.changelevel_issued = false; // cleared when at SV_SpawnServer
     // QW/server/server.h: servers spawned since start. NetQuake has no
@@ -352,6 +354,32 @@ export const MOVETYPE_FLYMISSILE = 9; // extra size to monsters
 export const MOVETYPE_BOUNCE = 10;
 export const MOVETYPE_BOUNCEMISSILE = 11; // QUAKE2
 export const MOVETYPE_FOLLOW = 12; // QUAKE2 - stuck to aiment entity
+
+/** An edict's movetype, one of the MOVETYPE_ values */
+export type movetype_t =
+  | typeof MOVETYPE_NONE
+  | typeof MOVETYPE_ANGLENOCLIP
+  | typeof MOVETYPE_ANGLECLIP
+  | typeof MOVETYPE_WALK
+  | typeof MOVETYPE_STEP
+  | typeof MOVETYPE_FLY
+  | typeof MOVETYPE_TOSS
+  | typeof MOVETYPE_PUSH
+  | typeof MOVETYPE_NOCLIP
+  | typeof MOVETYPE_FLYMISSILE
+  | typeof MOVETYPE_BOUNCE
+  | typeof MOVETYPE_BOUNCEMISSILE
+  | typeof MOVETYPE_FOLLOW;
+
+/**
+ * C's (int)ent->v.movetype, a QuakeC float, as a movetype_t, or -1 for a
+ * value that names none (C's switches send it to their default).
+ */
+export function SV_MoveType(movetype: number): movetype_t | -1 {
+  const m = movetype | 0;
+  if (m < MOVETYPE_NONE || m > MOVETYPE_FOLLOW) return -1;
+  return m as movetype_t;
+}
 
 // edict->deadflag values
 

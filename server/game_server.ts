@@ -640,7 +640,7 @@ async function Host_Init_Server() {
  */
 function countActivePlayers() {
   const clients = svs.clients;
-  if (clients === null) return 0;
+  if (clients.length === 0) return 0;
   let count = 0;
   for (let i = 0; i < svs.maxclients; i++) {
     if (clients[i].active) {

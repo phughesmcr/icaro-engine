@@ -397,7 +397,7 @@ export function SV_SendServerinfo(client: client_t): void {
 
   // set view
   MSG_WriteByte(client.message, svc_setview);
-  const clientnum = svs.clients!.indexOf(client);
+  const clientnum = svs.clients.indexOf(client);
   MSG_WriteShort(client.message, clientnum + 1);
 
   // send movevars for client-side prediction (matches QW sv_user.c:98-108)
@@ -485,7 +485,7 @@ export function SV_CheckMovevars() {
  * once for a player each game, not once for each level change.
  */
 export function SV_ConnectClient(clientnum: number): void {
-  const client = svs.clients![clientnum];
+  const client = svs.clients[clientnum];
 
   Con_DPrintf("Client " + client.netconnection!.address + " connected\n");
 
@@ -541,7 +541,7 @@ export function SV_CheckForNewClients() {
     // init a new client structure
     let i;
     for (i = 0; i < svs.maxclients; i++) {
-      if (!svs.clients![i].active) {
+      if (!svs.clients[i].active) {
         break;
       }
     }
@@ -550,7 +550,7 @@ export function SV_CheckForNewClients() {
       Sys_Error("Host_CheckForNewClients: no free clients");
     }
 
-    svs.clients![i].netconnection = ret;
+    svs.clients[i].netconnection = ret;
     SV_ConnectClient(i);
 
     net_state.net_activeconnections++;
@@ -574,7 +574,7 @@ export function SV_SendClientMessages() {
 
   // build individual updates
   for (let i = 0; i < svs.maxclients; i++) {
-    const client = svs.clients![i];
+    const client = svs.clients[i];
 
     if (!client.active) {
       continue;
@@ -789,11 +789,11 @@ export function SV_UpdateToReliableMessages() {
 
   // check for changes to be sent over the reliable streams
   for (let i = 0; i < svs.maxclients; i++) {
-    const hclient = svs.clients![i];
+    const hclient = svs.clients[i];
 
     if (hclient.edict && hclient.old_frags !== hclient.edict.v.frags) {
       for (let j = 0; j < svs.maxclients; j++) {
-        const client = svs.clients![j];
+        const client = svs.clients[j];
         if (!client.active) {
           continue;
         }
@@ -807,7 +807,7 @@ export function SV_UpdateToReliableMessages() {
   }
 
   for (let j = 0; j < svs.maxclients; j++) {
-    const client = svs.clients![j];
+    const client = svs.clients[j];
     if (!client.active) {
       continue;
     }
@@ -1844,7 +1844,7 @@ export function SV_WritePlayersToClient(
   sv_lerp_count = 0; // and the think interval list (SV_WriteLerpFinish)
 
   for (let j = 0; j < svs.maxclients; j++) {
-    const cl = svs.clients![j] as client_lastcmd_t;
+    const cl = svs.clients[j] as client_lastcmd_t;
     if (cl.active === false || cl.spawned === false) {
       continue;
     }
@@ -2264,7 +2264,7 @@ function SV_CleanupEnts() {
  */
 export function SV_DropClient(client: client_t, crash: boolean): void {
   // Get the client index for notifications
-  const clientnum = svs.clients!.indexOf(client);
+  const clientnum = svs.clients.indexOf(client);
 
   if (!crash) {
     // send any final messages (only if connection didn't crash)
@@ -2307,7 +2307,7 @@ export function SV_DropClient(client: client_t, crash: boolean): void {
 
   // send notification to all clients
   for (let i = 0; i < svs.maxclients; i++) {
-    const other = svs.clients![i];
+    const other = svs.clients[i];
     if (!other.active) {
       continue;
     }
@@ -2373,7 +2373,7 @@ export function SV_SaveSpawnparms() {
   svs.serverflags = PR_GlobalStruct().serverflags;
 
   for (let i = 0; i < svs.maxclients; i++) {
-    const client = svs.clients![i];
+    const client = svs.clients[i];
     if (!client.active) {
       continue;
     }
@@ -2554,7 +2554,7 @@ export function SV_SpawnServer(server: string): void {
   sv.num_edicts = svs.maxclients + 1;
   for (let i = 0; i < svs.maxclients; i++) {
     const ent = EDICT_NUM(i + 1);
-    svs.clients![i].edict = ent;
+    svs.clients[i].edict = ent;
   }
 
   sv.state = ss_loading;
@@ -2672,7 +2672,7 @@ export function SV_SpawnServer(server: string): void {
 
   // send serverinfo to all connected clients
   for (let i = 0; i < svs.maxclients; i++) {
-    const client = svs.clients![i];
+    const client = svs.clients[i];
     if (client.active) {
       SV_SendServerinfo(client);
     }

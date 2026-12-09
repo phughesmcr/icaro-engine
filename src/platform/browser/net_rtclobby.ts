@@ -456,7 +456,7 @@ export function RTCLobby_CanHost(): boolean {
 
 function _RTCLobby_PlayerCount(): number {
   const { svs } = net_port.getServer();
-  if (svs === null || svs.clients == null) return 0;
+  if (svs === null || svs.clients.length === 0) return 0;
   let players = 0;
   for (let i = 0; i < svs.maxclients; i++) {
     if (svs.clients[i] != null && svs.clients[i].active) players++;

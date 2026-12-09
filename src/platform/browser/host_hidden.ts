@@ -358,7 +358,7 @@ export function HostHidden_SetHidden(hidden: boolean): void {
 export function HostHidden_TellJoiners(msg: string): number {
   let told = 0;
   const svs = host_hidden_port.svs;
-  if (svs === null || svs.clients == null) return 0;
+  if (svs === null || svs.clients.length === 0) return 0;
   for (let i = 0; i < svs.maxclients; i++) {
     const client = svs.clients[i];
     if (client == null || client.active !== true || client.spawned !== true) {

@@ -529,7 +529,7 @@ function Host_Status_f() {
   );
 
   for (let j = 0; j < svs.maxclients; j++) {
-    const client = svs.clients![j];
+    const client = svs.clients[j];
     if (!client.active) {
       continue;
     }
@@ -966,7 +966,7 @@ function Host_AutoLoad(command: string): boolean {
       return true;
     }
   } else if (sv_autoload.value < 3) {
-    const player = svs.clients![0].edict;
+    const player = svs.clients[0].edict;
     if (player !== null && player.v.health > 0) return false;
   }
 
@@ -1158,7 +1158,7 @@ function Host_Name_f() {
   MSG_WriteByte(sv.reliable_datagram, svc_updatename);
   MSG_WriteByte(
     sv.reliable_datagram,
-    svs.clients!.indexOf(host_client),
+    svs.clients.indexOf(host_client),
   );
   MSG_WriteString(sv.reliable_datagram, host_client.name);
 }
@@ -1277,7 +1277,7 @@ function Host_Say(teamonly: boolean): void {
   const teamplayValue = Cvar_VariableValue("teamplay");
 
   for (let j = 0; j < svs.maxclients; j++) {
-    const client = svs.clients![j];
+    const client = svs.clients[j];
     if (client == null || client.active === false || client.spawned === false) {
       continue;
     }
@@ -1322,7 +1322,7 @@ function Host_Tell_f() {
   const text = Host_ChatLine(Host_CommandClient().name + ": " + p, quoted);
 
   for (let j = 0; j < svs.maxclients; j++) {
-    const client = svs.clients![j];
+    const client = svs.clients[j];
     if (client == null || client.active === false || client.spawned === false) {
       continue;
     }
@@ -1418,7 +1418,7 @@ function Host_Color_f() {
   MSG_WriteByte(sv.reliable_datagram, svc_updatecolors);
   MSG_WriteByte(
     sv.reliable_datagram,
-    svs.clients!.indexOf(host_client),
+    svs.clients.indexOf(host_client),
   );
   MSG_WriteByte(sv.reliable_datagram, host_client.colors);
 }
@@ -1640,7 +1640,7 @@ function Host_Ping_f() {
   SV_ClientPrintf(Host_CommandClient(), "Client ping times:\n");
 
   for (let i = 0; i < svs.maxclients; i++) {
-    const client = svs.clients![i];
+    const client = svs.clients[i];
     if (client == null || client.active === false) continue;
 
     let total = 0;
@@ -1684,12 +1684,12 @@ function Host_Kick_f() {
   if (Cmd_Argc() > 2 && Cmd_Argv(1) === "#") {
     i = (parseFloat(Cmd_Argv(2)) | 0) - 1;
     if (i < 0 || i >= svs.maxclients) return;
-    if (svs.clients![i] == null || svs.clients![i].active === false) return;
-    target = svs.clients![i];
+    if (svs.clients[i] == null || svs.clients[i].active === false) return;
+    target = svs.clients[i];
     byNumber = true;
   } else {
     for (i = 0; i < svs.maxclients; i++) {
-      target = svs.clients![i];
+      target = svs.clients[i];
       if (target == null || target.active === false) continue;
       if (target.name.toLowerCase() === Cmd_Argv(1).toLowerCase()) break;
     }
@@ -1885,8 +1885,8 @@ function Host_SaveRefusal() {
 function Host_SaveDeadRefusal() {
   for (let i = 0; i < svs.maxclients; i++) {
     if (
-      svs.clients![i] != null && svs.clients![i].active &&
-      svs.clients![i].edict!.v.health <= 0
+      svs.clients[i] != null && svs.clients[i].active &&
+      svs.clients[i].edict!.v.health <= 0
     ) {
       return "Can't savegame with a dead player\n";
     }
@@ -1903,7 +1903,7 @@ function Host_WriteSave(name: string): boolean {
   lines.push(Host_SavegameComment());
 
   for (let i = 0; i < NUM_SPAWN_PARMS; i++) {
-    lines.push(String(svs.clients![0].spawn_parms[i]));
+    lines.push(String(svs.clients[0].spawn_parms[i]));
   }
 
   lines.push(String(server_context.current_skill));
@@ -1955,7 +1955,7 @@ export function Host_AutoSave() {
   if (
     cls.state !== ca_connected || cls.signon !== SIGNONS || cls.demoplayback
   ) return false;
-  if (sv.active !== true || svs.clients === null || svs.clients[0] == null) {
+  if (sv.active !== true || svs.clients.length === 0) {
     return false;
   }
   if (svs.clients[0].active !== true || svs.clients[0].spawned !== true) {
@@ -2187,7 +2187,7 @@ function Host_Loadgame_f() {
   sv.lastsave = name;
 
   for (let i = 0; i < NUM_SPAWN_PARMS; i++) {
-    svs.clients![0].spawn_parms[i] = spawn_parms[i];
+    svs.clients[0].spawn_parms[i] = spawn_parms[i];
   }
 
   if (Host_Dedicated() === false) {
@@ -2458,7 +2458,7 @@ function Host_Spawn_f() {
   MSG_WriteFloat(host_client.message, sv.time);
 
   for (let i = 0; i < svs.maxclients; i++) {
-    const client = svs.clients![i];
+    const client = svs.clients[i];
     MSG_WriteByte(host_client.message, svc_updatename);
     MSG_WriteByte(host_client.message, i);
     MSG_WriteString(host_client.message, client.name);
@@ -2514,7 +2514,7 @@ function Host_Spawn_f() {
   // Ironwail: a loaded game sends the view angles. The model's angles have
   // the pitch negated and divided by 3 (SV_ClientThink), so id's C left the
   // view pitched the wrong way after a load.
-  const ent = EDICT_NUM(1 + svs.clients!.indexOf(host_client));
+  const ent = EDICT_NUM(1 + svs.clients.indexOf(host_client));
   MSG_WriteByte(host_client.message, svc_setangle);
   for (let i = 0; i < 2; i++) {
     MSG_WriteAngle(

@@ -86,7 +86,7 @@ export interface NetServerLike {
 export interface NetServerStaticLike {
   maxclients: number;
   spawncount: number;
-  clients: { active: boolean }[] | null;
+  clients: { active: boolean }[];
 }
 
 export interface NetPort {
