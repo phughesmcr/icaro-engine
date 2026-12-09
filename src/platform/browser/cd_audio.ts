@@ -741,6 +741,14 @@ function CDAudio_StartAttempt(
   urls: readonly string[],
   looping: boolean,
 ): void {
+  // bgmusic.c BGM_PlayCDtrack closes the old stream whatever its state.
+  // CDAudio_Stop leaves a paused module, and one that has ended stays too:
+  // CDAudio_Resume would start it instead of the new track.
+  if (trackerPlayer !== null) {
+    trackerPlayer.destroy();
+    trackerPlayer = null;
+  }
+
   playLooping = looping;
 
   let vol = Math.floor(bgmvolume.value * 255.0);
