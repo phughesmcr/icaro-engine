@@ -6,9 +6,11 @@ import {
   asksToStop,
   defaultNpcOptions,
   isHere,
+  kindPlace,
   NPC_ARRIVED,
   NPC_GAVE_UP,
   NpcBrain,
+  orderTargets,
   parseReply,
   replySchema,
   sanitizeText,
@@ -17,6 +19,7 @@ import {
   supportsGoal,
   systemPrompt,
   waitPlace,
+  wantedKinds,
 } from "../npc_brain.ts";
 import { companionName, parseSpot, spotToken } from "../npc_companion.ts";
 
@@ -1292,4 +1295,113 @@ Deno.test("the companion goes only where the line says, and answers when it does
   ctx.brain.step();
   await answer(ctx, ctx.calls[1], { goal: "stay", say: "Fine.", use: false });
   assertEqual(ctx.world.goals.length, 0, "chat is not an order to hold");
+});
+
+const lm = (id, landmark, name, distance, visible) => ({
+  token: `ent:${distance}:${id}:`,
+  kind: "landmark",
+  landmark,
+  name,
+  description: `a ${name}`,
+  distance,
+  visible,
+  inUse: false,
+  slot: -1,
+  id,
+});
+
+Deno.test("a line's words name the kinds of place it means", () => {
+  for (
+    const [line, kind] of [
+      ["go to the platform", "plat"],
+      ["take the lift", "plat"],
+      ["ride the elevator", "plat"],
+      ["go to the teleporter", "teleport"],
+      ["head to the slipgate", "teleport"],
+      ["step into the portal", "teleport"],
+      ["swim in the pool", "water"],
+      ["jump in the water", "water"],
+      ["go to the slime pit", "slime"],
+      ["stay away from the lava", "lava"],
+      ["go to the silver key door", "door"],
+      ["go to the exit", "exit"],
+    ]
+  ) assert(wantedKinds(line).includes(kind), `${line}: ${wantedKinds(line)}`);
+  assertEqual(wantedKinds("go to the throne room").length, 0, "no kind");
+  assert(
+    !wantedKinds("go to the pool").includes("slime"),
+    "a pool is not slime",
+  );
+});
+
+Deno.test("the kinds a line names come first, the ones in sight before the rest", () => {
+  const far = lm("plat_1", "plat", "platform", 300, false);
+  const seen = lm("plat_2", "plat", "platform", 900, true);
+  const pool = lm("water_1", "water", "pool", 100, true);
+  const ana = { ...FOLLOW_ANA };
+  const list = orderTargets([ana, pool, DOOR, far, seen], "go to the platform");
+  assertEqual(
+    list.map((t) => t.id ?? t.name).join(),
+    `${FOLLOW_ANA.id ?? FOLLOW_ANA.name},plat_2,plat_1,water_1,door_1`,
+  );
+  assertEqual(
+    orderTargets([ana, pool, DOOR], "how are you").map((t) => t.id).join(),
+    orderTargets([ana, pool, DOOR], "how are you").map((t) => t.id).join(),
+  );
+  const keyed = { ...DOOR, id: "door_2", name: "silver key door" };
+  assertEqual(
+    orderTargets([ana, DOOR, keyed], "go to the silver key door")[1].id,
+    "door_2",
+    "the name the line uses most",
+  );
+  const byId = new Map([[far.id, far], [seen.id, seen], [pool.id, pool]]);
+  assertEqual(kindPlace("take the lift", byId), "plat_1");
+  assertEqual(kindPlace("swim in the water", byId), "water_1");
+  assertEqual(kindPlace("what is that lift?", byId), null, "talk about it");
+});
+
+Deno.test("a kind he does not see sends him nowhere, and he says so", async () => {
+  for (
+    const [line, say] of [
+      ["Grix, go to the platform", "I don't see a platform here."],
+      ["Grix, take the lift", "I don't see a platform here."],
+      ["Grix, go to the teleporter", "I don't see a teleporter here."],
+      ["Grix, go to the pool", "I don't see a pool here."],
+      ["Grix, go to the lava", "I'm not going near lava."],
+    ]
+  ) {
+    const ctx = companionSetup("follow");
+    ctx.world.list = [FOLLOW_ANA, DOOR, EXIT, MONSTER];
+    ctx.brain.onChat("player:0:Ana", "Ana", line, 20);
+    ctx.brain.step();
+    await answer(ctx, ctx.calls[0], {
+      goal: "door_1",
+      say: "On my way.",
+      use: false,
+    });
+    assertEqual(ctx.world.goals.length, 0, line);
+    assert(ctx.world.said[0].endsWith(say), `${line}: ${ctx.world.said[0]}`);
+  }
+  // a kind he does see: the model's wrong pick is replaced by it
+  const ctx = companionSetup("follow");
+  ctx.world.list = [
+    FOLLOW_ANA,
+    DOOR,
+    lm("plat_1", "plat", "platform", 500, true),
+  ];
+  ctx.brain.onChat("player:0:Ana", "Ana", "Grix, go to the lift", 20);
+  ctx.brain.step();
+  await answer(ctx, ctx.calls[0], { goal: "door_1", say: "Ok.", use: false });
+  assertEqual(ctx.world.goals.length, 1, "goes");
+  assertEqual(ctx.world.goals[0][0], "ent:500:plat_1:");
+  const talk = companionSetup("follow");
+  talk.world.list = [FOLLOW_ANA, DOOR];
+  talk.brain.onChat("player:0:Ana", "Ana", "Grix, what's that teleporter?", 20);
+  talk.brain.step();
+  await answer(talk, talk.calls[0], {
+    goal: null,
+    say: "No idea.",
+    use: false,
+  });
+  assert(talk.world.said[0].endsWith("No idea."), "a question is not an order");
 });

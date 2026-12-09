@@ -7,7 +7,12 @@
 import { GetEdictFieldValue } from "../src/core/progs/pr_edict.ts";
 import { type edict_t, PR_GetString } from "../src/core/progs/progs.ts";
 import { AngleVectors } from "../src/core/mathlib.ts";
-import { Nav_NearestNode } from "../src/core/nav.ts";
+import {
+  Nav_NearestNode,
+  NAV_NODE_MOVER,
+  NAV_NODE_SLIME,
+  NAV_NODE_WATER,
+} from "../src/core/nav.ts";
 import { FL_MONSTER, sv, svs } from "../src/core/server/server.ts";
 import { SV_NavCanReach, SV_NavGraph } from "../src/core/server/sv_nav.ts";
 import { MOVE_NOMONSTERS, SV_Move } from "../src/core/server/world.ts";
@@ -26,7 +31,44 @@ export const COMPANION_TARGET_MAX = 20;
 
 /** A monster, door or item farther than this is not offered */
 const FAR = 2400;
+
+/** A door's `items` bits that name its key */
+const IT_KEY1 = 131072;
+const IT_KEY2 = 262144;
+
+/** Landmarks offered: per kind, per kind the speaker's line names, in all */
+const LANDMARK_KIND = 2;
+const LANDMARK_WANTED = 4;
+const LANDMARK_MAX = 10;
+
+/** The classnames that are landmarks, and the kind each is (`KIND_WORDS`) */
+const LANDMARKS: Readonly<Record<string, string>> = {
+  plat: "plat",
+  train: "train",
+  trigger_teleport: "teleport",
+  trigger_push: "push",
+};
+
+const LANDMARK_NAME: Readonly<Record<string, string>> = {
+  plat: "platform",
+  train: "train",
+  teleport: "teleporter",
+  push: "jump pad",
+  water: "pool",
+  slime: "slime pit",
+};
+
+const LANDMARK_WHAT: Readonly<Record<string, string>> = {
+  plat: "a platform that rides up and down",
+  train: "a train that rides a track",
+  teleport: "a teleporter",
+  push: "a jump pad",
+  water: "a pool of water",
+  slime: "a pit of slime that burns",
+};
 const NODE_REACH = 160;
+/** The same for a lift, a train, a teleporter or a pad: he waits beside it */
+const MOVER_REACH = 384;
 
 const NAMES: readonly [RegExp, string][] = [
   [/^monster_army$/, "soldier"],
@@ -109,11 +151,12 @@ const stood: { n: number; d: number }[] = [];
 export function standPoint(
   p: Float32Array | readonly number[],
   from: ArrayLike<number> | null = null,
+  reach: number = NODE_REACH,
 ): [number, number, number] | null {
   const graph = SV_NavGraph();
   if (graph === null) return null;
   const q = graph.node_pos;
-  let n = Nav_NearestNode(graph, p, NODE_REACH);
+  let n = Nav_NearestNode(graph, p, reach);
   if (n < 0) return null;
   if (
     from !== null &&
@@ -122,11 +165,15 @@ export function standPoint(
     stood.length = 0;
     for (let i = 0; i < graph.node_count; i++) {
       const d = dist3([q[i * 3], q[i * 3 + 1], q[i * 3 + 2]], p);
-      if (d <= NODE_REACH && i !== n) stood.push({ n: i, d });
+      // beside a mover, on the floor: its own nodes are what his walk refuses
+      if (reach > NODE_REACH && (graph.node_flags[i] & NAV_NODE_MOVER) !== 0) {
+        continue;
+      }
+      if (d <= reach && i !== n) stood.push({ n: i, d });
     }
     stood.sort((a, b) => a.d - b.d);
     n = -1;
-    for (let k = 0; k < stood.length && k < 8; k++) {
+    for (let k = 0; k < stood.length && k < 24; k++) {
       const i = stood[k].n;
       if (
         SV_NavCanReach(from, [q[i * 3], q[i * 3 + 1], q[i * 3 + 2]], COMP_DENY)
@@ -138,6 +185,124 @@ export function standPoint(
     if (n < 0) return null;
   }
   return [q[n * 3], q[n * 3 + 1], q[n * 3 + 2]];
+}
+
+/**
+ * Where `p` is from the speaker's eyes ("ahead of you, above you"), and
+ * whether they can see it; empty and undefined with no speaker.
+ */
+function whereIs(
+  who: edict_t | null,
+  p: ArrayLike<number>,
+  e: edict_t | null,
+): { text: string; visible: boolean | undefined } {
+  if (who === null) return { text: "", visible: undefined };
+  const o = who.v.origin;
+  for (let k = 0; k < 3; k++) eye[k] = o[k] + who.v.view_ofs[k];
+  AngleVectors(who.v.v_angle, fwd, right, up);
+  const dx = p[0] - eye[0], dy = p[1] - eye[1];
+  const h = Math.hypot(dx, dy);
+  let text: string;
+  if (h < 64) text = "right by you";
+  else {
+    const fl = Math.hypot(fwd[0], fwd[1]);
+    const a = fl > 0.1 ? (dx * fwd[0] + dy * fwd[1]) / (fl * h) : 1;
+    const b = (dx * right[0] + dy * right[1]) /
+      (Math.hypot(right[0], right[1]) * h);
+    text = a >= 0.5 ?
+      "ahead of you" :
+      a <= -0.5 ?
+      "behind you" :
+      b > 0 ?
+      "on your right" :
+      "on your left";
+  }
+  const dz = p[2] - o[2];
+  if (dz >= 96) text += ", above you";
+  else if (dz <= -96) text += ", below you";
+  for (let k = 0; k < 3; k++) far[k] = p[k];
+  const t = SV_Move(eye, zero, zero, far, MOVE_NOMONSTERS, who);
+  const visible = t.fraction >= 0.98 || (e !== null && t.ent === e);
+  return { text, visible };
+}
+
+/** Say where a target is from the speaker, and note whether they see it */
+function relate(
+  t: NpcTarget,
+  who: edict_t | null,
+  p: ArrayLike<number>,
+  e: edict_t | null,
+): void {
+  const w = whereIs(who, p, e);
+  if (w.visible === undefined) return;
+  t.description += `, ${w.text}, ${w.visible ? "in sight" : "out of sight"}`;
+  t.visible = w.visible;
+}
+
+/** A landmark (`KIND_WORDS`' kinds) the brain lists by its kind */
+function landmark(key: string, distance: number, token: string): NpcTarget {
+  return {
+    token,
+    kind: "landmark",
+    landmark: key,
+    name: LANDMARK_NAME[key],
+    description: LANDMARK_WHAT[key],
+    distance,
+    inUse: false,
+    slot: -1,
+  };
+}
+
+/**
+ * Up to two pools or slime pits he can swim to: the nearest water nodes of
+ * the walk graph he can reach, at least 512 units apart.
+ */
+function poolsNear(
+  o: Float32Array,
+): { at: [number, number, number]; slime: boolean }[] {
+  const graph = SV_NavGraph();
+  const out: { at: [number, number, number]; slime: boolean }[] = [];
+  if (graph === null) return out;
+  const q = graph.node_pos;
+  const cand: { n: number; d: number }[] = [];
+  for (let i = 0; i < graph.node_count; i++) {
+    if ((graph.node_flags[i] & (NAV_NODE_WATER | NAV_NODE_SLIME)) === 0) {
+      continue;
+    }
+    const d = dist3([q[i * 3], q[i * 3 + 1], q[i * 3 + 2]], o);
+    if (d <= FAR) cand.push({ n: i, d });
+  }
+  cand.sort((a, b) => a.d - b.d);
+  const skip: [number, number, number][] = [];
+  let tried = 0;
+  for (const { n } of cand) {
+    if (out.length >= 2 || tried >= 12) break;
+    const at: [number, number, number] = [q[n * 3], q[n * 3 + 1], q[n * 3 + 2]];
+    if (skip.some((s) => dist3(s, at) < 512)) continue;
+    tried++;
+    skip.push(at);
+    if (!SV_NavCanReach(o, at, COMP_DENY)) continue;
+    // he is sent to the bottom: his walk takes the drop and the dive there,
+    // and stalls at the edge of a pool on some of the surface nodes
+    let deep = at;
+    let low = 1e9;
+    const near = cand.filter((c) =>
+      dist3([q[c.n * 3], q[c.n * 3 + 1], q[c.n * 3 + 2]], at) <= 192
+    ).sort((a, b) => q[a.n * 3 + 2] - q[b.n * 3 + 2]);
+    for (let k = 0; k < near.length && k < 4; k++) {
+      const m = near[k].n;
+      const z = q[m * 3 + 2];
+      if (z >= low || z >= at[2]) continue;
+      const p: [number, number, number] = [q[m * 3], q[m * 3 + 1], z];
+      if (SV_NavCanReach(o, p, COMP_DENY)) {
+        deep = p;
+        low = z;
+        break;
+      }
+    }
+    out.push({ at: deep, slime: (graph.node_flags[n] & NAV_NODE_SLIME) !== 0 });
+  }
+  return out;
 }
 
 function dist3(a: ArrayLike<number>, b: ArrayLike<number>): number {
@@ -251,6 +416,7 @@ export function companionTargets(
   speaker: edict_t | null,
   tokenOf: (e: edict_t) => string,
   clean: (s: string, max: number) => string,
+  wanted: readonly string[] = [],
 ): NpcTarget[] {
   const o = npc.v.origin;
   const near: NpcTarget[] = [];
@@ -258,6 +424,13 @@ export function companionTargets(
   const found: {
     t: NpcTarget;
     kind: keyof typeof counts;
+    e: edict_t;
+  }[] = [];
+  const marks: {
+    t: NpcTarget;
+    key: string;
+    e: edict_t | null;
+    p: [number, number, number];
   }[] = [];
   for (let i = svs.maxclients + 1; i < sv.num_edicts; i++) {
     const e = sv.edicts![i];
@@ -273,7 +446,22 @@ export function companionTargets(
       e.v.health > 0
     ) kind = "monster";
     else if (isItem(cls) && e.v.model !== 0 && e.v.solid !== 0) kind = "item";
-    if (kind === null) continue;
+    if (kind === null) {
+      const key = LANDMARKS[cls];
+      if (key === undefined) continue;
+      const c = center(e, scratch);
+      const d = dist3(c, o);
+      if (d > FAR) continue;
+      const at = standPoint(c, o, MOVER_REACH);
+      if (at === null) continue;
+      marks.push({
+        t: landmark(key, dist3(at, o), tokenOf(e)),
+        key,
+        e,
+        p: [c[0], c[1], c[2]],
+      });
+      continue;
+    }
     const c = center(e, scratch);
     const at = kind === "monster" ? null : standPoint(c, o);
     if (kind !== "monster" && at === null) continue;
@@ -281,10 +469,15 @@ export function companionTargets(
     if (d > FAR) continue;
     // "already there" is about where he would stand
     const here = at !== null ? dist3(at, o) : d;
+    const keys = Math.trunc(e.v.items);
     const name = kind === "exit" ?
       "exit" :
       kind === "door" ?
-      "door" :
+      (keys & IT_KEY1) !== 0 ?
+        "silver key door" :
+        (keys & IT_KEY2) !== 0 ?
+        "gold key door" :
+        "door" :
       kind === "button" ?
       "button" :
       companionName(cls);
@@ -300,7 +493,7 @@ export function companionTargets(
             kind === "exit" ?
             "the way out of the level" :
             kind === "door" ?
-            "a door" :
+            `a ${name}` :
             kind === "button" ?
             "a button" :
             `a ${name} lying on the floor`,
@@ -310,6 +503,7 @@ export function companionTargets(
         inUse: false,
         slot: -1,
       },
+      e,
     });
   }
   const lead: NpcTarget[] = [];
@@ -329,11 +523,18 @@ export function companionTargets(
       follow: true,
     });
   }
-  found.sort((a, b) => a.t.distance - b.t.distance);
+  // The kinds the line names are not cut off by nearer things
+  found.sort((a, b) =>
+    Number(!wanted.includes(a.kind)) - Number(!wanted.includes(b.kind)) ||
+    a.t.distance - b.t.distance
+  );
   let taken = 0;
-  for (const { t, kind } of found) {
+  for (const { t, kind, e } of found) {
     if (taken >= COMPANION_TARGET_MAX) break;
     taken++;
+    if (kind === "door" || kind === "button" || kind === "exit") {
+      relate(t, speaker, center(e, scratch), e);
+    }
     counts[kind]++;
     t.id = kind === "exit" ? "exit" : `${kind}_${counts[kind]}`;
     if (kind === "exit" && counts.exit > 1) {
@@ -357,7 +558,32 @@ export function companionTargets(
       });
     }
   }
-  return [...lead, ...near];
+  for (const p of poolsNear(o)) {
+    const at = p.at;
+    const key = p.slime ? "slime" : "water";
+    marks.push({
+      t: landmark(key, dist3(at, o), spotToken("landmark", at)),
+      key,
+      e: null,
+      p: at,
+    });
+  }
+  const out: NpcTarget[] = [];
+  const per: Record<string, number> = {};
+  marks.sort((a, b) =>
+    Number(!wanted.includes(a.key)) - Number(!wanted.includes(b.key)) ||
+    a.t.distance - b.t.distance
+  );
+  for (const { t, key, e, p } of marks) {
+    if (out.length >= LANDMARK_MAX) break;
+    const n = per[key] ?? 0;
+    if (n >= (wanted.includes(key) ? LANDMARK_WANTED : LANDMARK_KIND)) continue;
+    per[key] = n + 1;
+    t.id = `${key}_${n + 1}`;
+    relate(t, speaker, p, e);
+    out.push(t);
+  }
+  return [...lead, ...near, ...out];
 }
 
 /** What the model is told about his state */
@@ -430,7 +656,13 @@ export function companionGoal(
         if (e.v.health <= 0) return false;
         kind = ORDER_ATTACK;
       } else {
-        const p = standPoint(center(e, scratch), npc.v.origin);
+        const p = standPoint(
+          center(e, scratch),
+          npc.v.origin,
+          LANDMARKS[str(e.v.classname)] !== undefined ?
+            MOVER_REACH :
+            NODE_REACH,
+        );
         if (p === null) return false;
         kind = ORDER_GOTO;
         at = p;

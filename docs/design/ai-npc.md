@@ -219,7 +219,11 @@ functions), fights where he is outnumbered, or a live room.
 The brain gives the companion a target list in place of the hall's places:
 every player (`follow_player_<n>`), `stay`, the speaker's spots (`spot_look`,
 `spot_center`, `spot_corner_*`) and the nearest doors, buttons, items, the exit
-and monsters, 20 at most, each one he can walk to. The request adds his health,
+and monsters, 20 at most, each one he can walk to, and up to 10 landmarks
+(platforms, trains, teleporters, pads, pools, slime pits). Each carries where it
+is from the speaker and whether they see it, and the words of a line (a table in
+the brain) put the kinds it names first; a kind he has none of is answered "I
+don't see a platform here" with no goal. The request adds his health,
 his mode, who he follows and what he is told to kill. The reply is the same
 JSON as the hall's (`goal`, `say`, `use`); a goal is written into `comp_order`,
 `comp_orderent` and `comp_orderpos` and `companion.qc` walks, holds or fights

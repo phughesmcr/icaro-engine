@@ -403,7 +403,7 @@ async function runArrive(text) {
 }
 
 /** The companion's world: the targets lq_e1m1 gave him, and his state */
-function makeCompanionWorld(players, mode, health) {
+function makeCompanionWorld(players, mode, health, extra = []) {
   const targets = [];
   const things = [];
   ORDER_TARGETS.forEach(([id, name, description, distance, kind], i) =>
@@ -418,6 +418,25 @@ function makeCompanionWorld(players, mode, health) {
       inUse: false,
       slot: -1,
       id,
+    })
+  );
+  // landmarks and other targets a scene adds, as ORDER_TARGETS words them
+  // (id, name, description, distance, kind, landmark, visible)
+  extra.forEach((
+    [id, name, description, distance, kind, landmark, visible],
+    i,
+  ) =>
+    things.push({
+      token: `ent:${300 + i}:${id}:`,
+      kind,
+      name,
+      description,
+      distance,
+      inUse: false,
+      slot: -1,
+      id,
+      ...(landmark !== undefined ? { landmark } : {}),
+      ...(visible !== undefined ? { visible } : {}),
     })
   );
   players.forEach((p, i) =>
@@ -491,7 +510,12 @@ function makeCompanionWorld(players, mode, health) {
 
 /** One order: what the model picked, and what the brain did with it */
 async function runOrder(c) {
-  const w = makeCompanionWorld(c.players, c.mode, c.health ?? 100);
+  const w = makeCompanionWorld(
+    c.players,
+    c.mode,
+    c.health ?? 100,
+    c.targets ?? [],
+  );
   const log = [];
   const brain = makeBrain(w, log);
   const lines = c.transcript.map((l, i) => {

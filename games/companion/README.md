@@ -141,8 +141,10 @@ order is a target he fights before anything else he sees. When an order ends
 What a model can pick, as ids in the request: `follow_player_<n>`, `stay`,
 `spot_look` (where the speaker looks), `spot_center` and `spot_corner_*` (of
 the speaker's room), `door_<n>`, `button_<n>`, `item_<n>`, `exit` and
-`monster_<n>`. The 20 nearest of the last five, and every player and spot, are
-offered; one he cannot walk to (the nearest node he can reach is used: the node
+`monster_<n>`, and landmarks: `plat_<n>` (a platform or lift), `train_<n>`,
+`teleport_<n>`, `push_<n>` (a jump pad), `water_<n>` (a pool) and `slime_<n>`
+(a pit of slime). The 20 nearest of the last five, and every player and spot, are
+offered, and up to 10 landmarks, two of a kind (four of a kind the line names); one he cannot walk to (the nearest node he can reach is used: the node
 nearest a door is often on the door) is not. The request also says his health,
 his mode, who he follows and what he is told to kill.
 
@@ -156,6 +158,24 @@ sends him there; "wait", "wait here" and "wait, don't move" stay. A place he
 does not have ("walk to the throne room", "wait at the lighthouse") sends him
 nowhere, and he says so and names up to two he knows. The hall's NPC is never
 sent to a player for a place.
+Each door, button, exit and landmark carries where it is from the speaker
+("ahead of you", "on your left", "behind you", "above you") and whether their
+eye sees it; a door says its key ("silver key door"). A pool or pit is a node
+of the walk graph he can swim to, and he goes to its bottom, where his dive
+works (a surface node at the edge of a pit can be one his walk stalls at). A
+lift, train, teleporter or pad is somewhere he waits beside, on the floor: his
+walk refuses what rides or teleports. The words a player uses for each kind
+are a table in the brain (`KIND_WORDS`: lift, elevator and platform; portal,
+slipgate and teleporter; pool, pond and water; slime and acid; and the
+rest); a line that names a kind puts that kind first in the list, the ones the
+speaker sees before the others, and keeps them from being cut off. The model
+still chooses; if it picks something else, or nothing, for a line that asks
+him to go to a kind he has, he goes to the first of it. A kind he has none of
+("go to the platform" where there is none) is answered "I don't see a platform
+here" with no goal, and lava is never a place: "I'm not going near lava". A
+name no kind has ("the throne room") is the answer above. Ledges, stairs
+and secret doors are not offered: a secret door has the classname of any door.
+`check/landmarks.js` checks the platform and the pit on lq_e1m1.
 A goal the model picks that the line does not ask for (a goal on
 small talk, a monster the line does not name) is dropped and the line is
 answered in words only (`supportsGoal`), as is a dead or slow model's silence:

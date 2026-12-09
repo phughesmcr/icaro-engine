@@ -108,7 +108,8 @@ export interface NpcTarget {
     | "item"
     | "exit"
     | "monster"
-    | "spot";
+    | "spot"
+    | "landmark";
   name: string;
   description: string;
   /** Distance from the NPC in game units, unrounded */
@@ -121,6 +122,10 @@ export interface NpcTarget {
   id?: string;
   /** A player to follow, not a place to walk to: never "already there" */
   follow?: boolean;
+  /** The kind of a "landmark" (`KIND_WORDS`): plat, train, teleport, water... */
+  landmark?: string;
+  /** The speaker can see it, when there is a speaker to ask */
+  visible?: boolean;
 }
 
 /** What the companion tells the model about himself */
@@ -157,8 +162,12 @@ export interface NpcWorld {
   /** The NPC, or null when the map has none */
   npc(): NpcInfo | null;
   players(): number;
-  /** `speaker` is the token of the player who spoke last, for spots around them */
-  targets(speaker?: string | null): NpcTarget[];
+  /**
+   * `speaker` is the token of the player who spoke last, for spots around them;
+   * `wanted` the kinds (`KIND_WORDS`) their line names, which the list must
+   * not cut off
+   */
+  targets(speaker?: string | null, wanted?: readonly string[]): NpcTarget[];
   /** The arrival flag the NPC's think set, cleared by reading it */
   takeArrival(): NpcArrival | null;
   /** Write the goal. false when the target is no longer that entity. */
@@ -326,6 +335,7 @@ Rules:
 - "follow me", "come with me", "come here", "come to me": set "goal" to the follow_player id of the player who SAID it (the id in that player's <player id=...> tag), so you follow them.
 - "hold here", "stay", "wait here", "stop", "guard this", "don't move": set "goal" to "stay". You stand where you are and fight what comes. If a place is named ("wait at the exit", "wait for us at the door", "meet me at the exit", "stand in the center"), do not stay: set "goal" to that place's id, and you hold it when you get there. "wait" or "wait here" alone is "stay".
 - "go to ..." a door, button, item or the exit: set "goal" to that target's id. You walk there and wait there. "go over there", "go there", "where I'm looking" mean spot_look; the middle or center of the room means spot_center; a corner means the matching spot_corner id.
+- A platform or lift, a teleporter, a pool and a key door are places like a door: "go to" or "take" one by its name and set "goal" to its id. Each target's description says where it is from the speaker (ahead of you, on your left, above you) and whether they can see it; if several fit, pick the first one listed, which is the one in sight.
 - "kill ...", "attack ...", "shoot ...", "get ..." a monster: set "goal" to that monster's id; you go and fight it, then come back to follow.
 - A target marked "you are already there" is where you stand. If asked to go to it, set "goal" to "stay" and say you are already there.
 - If the reason says you arrived, you are there now and holding it: set "goal" to null and say a few words, or null. If you could not reach it, say so and set "goal" to null.
@@ -340,6 +350,7 @@ NEW player_1 "Grix, wait in the middle of the room" -> {"goal": "spot_center", "
 NEW player_1 "Grix, wait for us at the exit" -> {"goal": "exit", "say": "Exit. I'll hold it.", "use": false}
 NEW player_1 "Grix, meet me at the door" -> {"goal": "door_2", "say": "At the door.", "use": false}
 NEW player_1 "Grix, wait at the lighthouse" (no target is named lighthouse) -> {"goal": null, "say": "No lighthouse here.", "use": false}
+NEW player_1 "Grix, take the lift" -> {"goal": "plat_1", "say": "To the lift.", "use": false}
 NEW player_1 "Grix, kill the ogre" -> {"goal": "monster_2", "say": "Ogre. Easy.", "use": false}
 NEW player_1 "Grix, how are you?" -> {"goal": null, "say": "Still standing.", "use": false}
 NEW player_1 "Grix, thanks" -> {"goal": null, "say": "Any time.", "use": false}
@@ -467,6 +478,89 @@ const WORDS: Readonly<Record<string, RegExp>> = {
     /\b(guard|stand|hold|wait|stay|stop|freeze|halt|still|don'?t (move|go))\b/i,
 };
 
+/**
+ * What a player calls each kind of place (a target's kind, or its landmark):
+ * the words that name it, so a line can be matched to targets before the model
+ * sees it. The match only orders and filters; the model still chooses.
+ */
+export const KIND_WORDS: Readonly<Record<string, RegExp>> = {
+  door: /\b(doors?|gates?|doorway)\b/i,
+  button: /\b(buttons?|switch(es)?|lever)\b/i,
+  exit: /\b(exit|way out)\b/i,
+  plat: /\b(plat(form)?s?|lifts?|elevators?)\b/i,
+  train: /\b(trains?|tram)\b/i,
+  teleport: /\b(teleport(er|ers|s)?|portal|slip ?gate)\b/i,
+  water: /\b(pool|pond|lake|water)\b/i,
+  slime: /\b(slime|acid|sludge|pit)\b/i,
+  push: /\b(jump ?pad|launch ?pad|bounce ?pad)\b/i,
+  lava: /\blava\b/i,
+};
+
+/** How he says a kind: "I don't see a platform here" */
+const KIND_LABEL: Readonly<Record<string, string>> = {
+  door: "door",
+  button: "button",
+  exit: "exit",
+  plat: "platform",
+  train: "train",
+  teleport: "teleporter",
+  water: "pool",
+  slime: "slime pit",
+  push: "jump pad",
+};
+
+/** The kinds a player's line names, as keys of `KIND_WORDS` */
+export function wantedKinds(text: string): string[] {
+  return Object.keys(KIND_WORDS).filter((k) => KIND_WORDS[k].test(text));
+}
+
+/** A target's kind in `KIND_WORDS`' terms */
+function kindOf(t: NpcTarget): string {
+  return t.kind === "landmark" ? t.landmark ?? "" : t.kind;
+}
+
+/** Whether a target is of a kind a line names */
+function kindMatches(t: NpcTarget, wanted: readonly string[]): boolean {
+  return wanted.includes(kindOf(t));
+}
+
+/**
+ * The targets with those of the kinds the line names first: the ones whose
+ * names it uses most, then the ones the speaker can see, then the nearest.
+ * Players stay at the head and the rest keep their order.
+ */
+export function orderTargets(
+  all: readonly NpcTarget[],
+  text: string,
+): NpcTarget[] {
+  const wanted = wantedKinds(text);
+  if (wanted.length === 0) return [...all];
+  const head: NpcTarget[] = [];
+  const matched: NpcTarget[] = [];
+  const rest: NpcTarget[] = [];
+  for (const t of all) {
+    if (t.kind === "player") head.push(t);
+    else if (t.kind !== "spot" && kindMatches(t, wanted)) matched.push(t);
+    else rest.push(t);
+  }
+  const score = (t: NpcTarget) =>
+    t.name.toLowerCase().split(/[^a-z0-9]+/).filter((w) =>
+      w.length >= 3 && new RegExp(`\\b${w}s?\\b`, "i").test(text)
+    ).length;
+  matched.sort((a, b) =>
+    score(b) - score(a) ||
+    Number(b.visible === true) - Number(a.visible === true) ||
+    a.distance - b.distance
+  );
+  return [...head, ...matched, ...rest];
+}
+
+/** A line that asks him to go somewhere, as opposed to talking about it */
+const PLACE_REQUEST = new RegExp(
+  `${PLACE_ASK.source}|${WAIT_AT.source}|\\b(go|walk|run|head|take me|bring me|get to|come to|lead me|show me|swim|jump|take|ride|board|step)\\b`,
+  "i",
+);
+
 /** The words of a target's name, for finding it in a player's line */
 function nameWords(name: string): RegExp | null {
   const w = name.toLowerCase().split(/[^a-z0-9]+/).filter((x) => x.length >= 3);
@@ -493,6 +587,9 @@ export function supportsGoal(
   }
   if (t.kind === "monster") return WORDS.monster.test(text);
   if (t.kind === "item") return WORDS.item.test(text);
+  if (t.kind === "landmark") {
+    return (KIND_WORDS[t.landmark ?? ""] ?? /$^/).test(text);
+  }
   if (t.kind === "spot") {
     return id === "spot_look" ?
       WORDS.spot_look.test(text) :
@@ -520,6 +617,27 @@ export function waitPlace(
       return id;
     }
     if (supportsGoal(id, t, text)) return id;
+  }
+  return null;
+}
+
+/**
+ * The place a "go to the platform" line names: the first target of a kind it
+ * names (the list has the kinds named first, the ones in sight before the
+ * rest), or null when it asks for no place or names none.
+ */
+export function kindPlace(
+  text: string,
+  byId: ReadonlyMap<string, NpcTarget>,
+): string | null {
+  if (!PLACE_REQUEST.test(text) || NOT_STOP.test(text)) return null;
+  const wanted = wantedKinds(text);
+  if (wanted.length === 0) return null;
+  for (const [id, t] of byId) {
+    if (t.kind === "player" || t.kind === "monster" || t.kind === "spot") {
+      continue;
+    }
+    if (kindMatches(t, wanted)) return id;
   }
   return null;
 }
@@ -724,7 +842,14 @@ export class NpcBrain {
   private ask(npc: NpcInfo, now: number): void {
     const world = this.world;
     const lastNew = this.transcript.findLast((l) => l.isNew && l.who !== "npc");
-    const all = world.targets(lastNew?.who ?? null);
+    const said = this.transcript.filter((l) => l.isNew && l.who !== "npc")
+      .map((l) => l.text).join(" ");
+    const companionAsk = npc.companion !== undefined;
+    let all = world.targets(
+      lastNew?.who ?? null,
+      companionAsk ? wantedKinds(said) : [],
+    );
+    if (companionAsk) all = orderTargets(all, said);
     // Ids are unique within a request: places by name, players by slot
     const used = new Set<string>(["stay"]);
     const targets: { id: string; t: NpcTarget }[] = [];
@@ -982,9 +1107,35 @@ export class NpcBrain {
     let goal = reply.goal;
     let say = reply.say;
     const companion = this.world.npc()?.companion !== undefined;
+    // "Go to the platform" where there is none: he says so, and stays put
+    let noneHere = false;
+    if (
+      companion && snap.lineNumbers.length > 0 &&
+      PLACE_REQUEST.test(snap.said) && !NOT_STOP.test(snap.said)
+    ) {
+      const wanted = wantedKinds(snap.said);
+      const there = [...snap.byId.values()];
+      if (
+        wanted.length > 0 &&
+        wanted.every((k) => !there.some((t) => kindMatches(t, [k])))
+      ) {
+        noneHere = true;
+        goal = null;
+        token = null;
+        const label = KIND_LABEL[wanted[0]];
+        say = this.answer(
+          null,
+          label === undefined ?
+            ["I'm not going near lava."] :
+            [`I don't see ${
+              /^[aeiou]/.test(label) ? "an" : "a"
+            } ${label} here.`],
+        );
+      }
+    }
     // "Wait for us at the exit": the model says stay (or follows the speaker);
     // he goes to the place named, then holds it
-    if (companion && snap.lineNumbers.length > 0) {
+    if (companion && !noneHere && snap.lineNumbers.length > 0) {
       const target = goal === null || goal === "stay" ?
         undefined :
         snap.byId.get(goal);
@@ -992,7 +1143,8 @@ export class NpcBrain {
         goal === null || goal === "stay" || target?.kind === "player" ||
         !supportsGoal(goal, target, snap.said)
       ) {
-        const place = waitPlace(snap.said, snap.byId);
+        const place = waitPlace(snap.said, snap.byId) ??
+          kindPlace(snap.said, snap.byId);
         if (place !== null) {
           goal = place;
           token = snap.byId.get(place)?.token ?? null;
@@ -1002,7 +1154,7 @@ export class NpcBrain {
     // He goes only where the line says: an order the words do not support is
     // chat, or a place that is not on the list. A player is never the answer
     // to a place (the hall's NPC too).
-    if (goal !== null && snap.lineNumbers.length > 0) {
+    if (!noneHere && goal !== null && snap.lineNumbers.length > 0) {
       const t = goal === "stay" ? undefined : snap.byId.get(goal);
       // the hall's NPC is gated only on this: a place named, a player picked
       const playerForPlace = !companion && t?.kind === "player" &&
@@ -1373,7 +1525,10 @@ export class EngineNpcWorld implements NpcWorld {
     return Math.sqrt(s);
   }
 
-  targets(speaker: string | null = null): NpcTarget[] {
+  targets(
+    speaker: string | null = null,
+    wanted: readonly string[] = [],
+  ): NpcTarget[] {
     const npc = this.findNpc();
     const out: NpcTarget[] = [];
     if (npc === null) return out;
@@ -1388,6 +1543,7 @@ export class EngineNpcWorld implements NpcWorld {
         who,
         (e) => this.tokenOf(e),
         sanitizeText,
+        wanted,
       );
     }
     const o = npc.v.origin;
