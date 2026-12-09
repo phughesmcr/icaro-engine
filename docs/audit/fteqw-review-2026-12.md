@@ -6,10 +6,8 @@ reading the earlier audits, and checked against them only at the end: a
 search of `docs/audit/` and `docs/archive/port-review.md` found none of these
 findings there. Snapshot of `dev` at `a94ed0e` (2026-12-09).
 
-Status: findings 1 to 13 are fixed (#777, #778, #779, #781, #783), each
-marked **Done** below. Finding 14's server and console items are fixed too
-(#785), and so are its pak and save items (#786); its client items are
-open.
+Status: every finding is fixed, each marked **Done** below: 1 to 13 in
+#777, #778, #779, #781 and #783, and 14 in #785, #786 and #787.
 
 References, shallow clones:
 
@@ -335,7 +333,9 @@ allocating.
 
 ### 14. Low: other robustness gaps
 
-**Done in part (#785)**: `remove(world)` and `remove(client)` are refused
+**Done (#785, #786, #787)**: nothing in this finding is open.
+
+#785: `remove(world)` and `remove(client)` are refused
 with a developer print, as FTEQW's `ED_CanFree` does. A runaway alias or
 `exec` loop ends after 16384 alias expansions or 256 execs in one frame, with
 one warning: Icaro's own limit, since only FTEQW has a guard (a key chord).
@@ -344,8 +344,17 @@ Two QuakeC VM leftovers from finding 11 are fixed too: the "NULL function"
 report prints `self` only if it names an edict, and an `enemy` or
 `goalentity` read by `walkmove` or `movetogoal`, a `dmg_inflictor`, or an
 entity-typed custom stat that names no edict is a `PR_RunError` or a
-Host_Error, not a TypeError. Paks and saves are fixed too (#786, below).
-The `cl_pred.ts`, `cl_parse.ts` and `cl_input.ts` items are still open.
+Host_Error, not a TypeError. Paks and saves are #786, below.
+
+#787, the client items: `svc_updatename` and `svc_lightstyle` keep at most 31
+and 63 characters, as QuakeSpasm's `q_strlcpy` into 32- and 64-byte buffers
+does. The PROTOCOL_ICARO `CL_ParsePacketEntities` refuses a delta whose base
+was flushed, never arrived or is the slot being written, as FTEQW does: each
+entity frame records the server sequence it holds, and `FlushEntityPacket`
+clears `validsequence`, so the next `clc_move` asks for a full update. The
+predicted command holds the move shorts the server reads. `CL_PredictUsercmd`
+runs at most 1000 ms of one move, FTEQW's bound; Icaro's msec isn't a byte, so
+QW's 255 doesn't apply.
 
 - **Unterminated `alias` and `exec` loops**: `alias a a; a`, or a config that
   `exec`s itself, hangs the frame (`src/core/console/cbuf.ts` `execute()`,
