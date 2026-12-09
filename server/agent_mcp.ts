@@ -728,7 +728,7 @@ export function agent_mcp_server(): McpServer {
     "cmd",
     {
       description:
-        `Runs Quake console text (e.g. "god", "give s 50", "map ${names.next}") and returns what it printed. In a game it runs one tic, or up to three when the server runs it and replies (its QuakeC sees the command with the next move).`,
+        `Runs Quake console text (e.g. "god", "give s 50", "map ${names.next}") and returns what it printed. In a game it runs one tic, or two when a local server runs it and replies (its QuakeC sees the command with the next move; more for a remote server).`,
       inputSchema: CMD_ARGS,
       annotations: LOCAL,
     },
