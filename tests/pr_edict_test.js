@@ -29,7 +29,6 @@ import { server_context } from "../src/core/server_context.ts";
 import {
   ddef_t,
   dfunction_t,
-  dprograms_t,
   ev_field,
   ev_float,
   ev_function,
@@ -104,7 +103,6 @@ function func(s_name) {
 
 Deno.test("ED_Find* give the first def of a name and follow a reloaded progs", () => {
   const old = {
-    progs: qcvm.progs,
     fields: qcvm.pr_fielddefs,
     globals: qcvm.pr_globaldefs,
     functions: qcvm.pr_functions,
@@ -112,11 +110,6 @@ Deno.test("ED_Find* give the first def of a name and follow a reloaded progs", (
   };
 
   try {
-    const header = new dprograms_t();
-    header.numfielddefs = 3;
-    header.numglobaldefs = 3;
-    header.numfunctions = 3;
-    qcvm.progs = header;
     pr.PR_SetStringsData(strings);
     qcvm.pr_fielddefs = [def(BETA, 10), def(ALPHA, 20), def(ALPHA2, 30)];
     qcvm.pr_globaldefs = [def(BETA, 10), def(ALPHA, 20), def(ALPHA2, 30)];
@@ -144,7 +137,6 @@ Deno.test("ED_Find* give the first def of a name and follow a reloaded progs", (
     }
 
     // a new progs replaces the tables
-    header.numfielddefs = 1;
     qcvm.pr_fielddefs = [def(ALPHA, 99)];
     if (ED_FindField("alpha").ofs !== 99) {
       throw new Error("field index went stale after a reload");
@@ -153,7 +145,6 @@ Deno.test("ED_Find* give the first def of a name and follow a reloaded progs", (
       throw new Error("stale field index still finds beta");
     }
   } finally {
-    qcvm.progs = old.progs;
     pr.PR_SetStringsData(old.strings);
     qcvm.pr_fielddefs = old.fields;
     qcvm.pr_globaldefs = old.globals;
@@ -179,7 +170,6 @@ const S_FN = 17;
 // function, then restores the VM. fn gets what was printed.
 function withVM(fn) {
   const saved = {
-    progs: qcvm.progs,
     pr_fielddefs: qcvm.pr_fielddefs,
     pr_functions: qcvm.pr_functions,
     pr_globaldefs: qcvm.pr_globaldefs,
@@ -195,7 +185,6 @@ function withVM(fn) {
   );
   try {
     PR_SetStringsData(new TextEncoder().encode(STRINGS));
-    qcvm.progs = { numfielddefs: 3, numglobaldefs: 1, numfunctions: 2 };
     qcvm.pr_fielddefs = [
       { type: 0, ofs: 0, s_name: 0 },
       { type: ev_vector, ofs: 1, s_name: S_ANGLES },
@@ -207,7 +196,6 @@ function withVM(fn) {
     fn(printed);
   } finally {
     PR_SetStringsData(saved.pr_strings_data);
-    qcvm.progs = saved.progs;
     qcvm.pr_fielddefs = saved.pr_fielddefs;
     qcvm.pr_functions = saved.pr_functions;
     qcvm.pr_globaldefs = saved.pr_globaldefs;
@@ -365,14 +353,12 @@ Deno.test("PR_LoadProgs raises a Sys_Error when progs.dat is missing", () => {
 // Host_Loadgame_f can go on to parse the edicts from there.
 Deno.test("ED_ParseGlobals returns the text after the closing brace", () => {
   const printed = [];
-  const oldProgs = qcvm.progs;
   common.Con_SetPrintFunctions(
     (fmt, ...args) => printed.push(fmt.replace("%s", String(args[0]))),
     () => {},
   );
   try {
     // no global defs: every key is reported and skipped
-    qcvm.progs = { numglobaldefs: 0 };
     const rest = ED_ParseGlobals('"a" "1"\n"b" "x } y"\n}\n{ "c" "d" }');
     assertEqual(rest.trim(), '{ "c" "d" }', "rest");
     assertEqual(
@@ -381,13 +367,11 @@ Deno.test("ED_ParseGlobals returns the text after the closing brace", () => {
       "unknown keys",
     );
   } finally {
-    qcvm.progs = oldProgs;
     common.Con_SetPrintFunctions(null, null);
   }
 });
 
 Deno.test("ED_ParseGlobals raises a Host_Error on EOF or a } in the value position", () => {
-  const oldProgs = qcvm.progs;
   const errors = [];
   const oldHostError = server_context.Host_Error;
   server_context.Host_Error = (message) => {
@@ -396,7 +380,6 @@ Deno.test("ED_ParseGlobals raises a Host_Error on EOF or a } in the value positi
   };
   common.Con_SetPrintFunctions(() => {}, () => {});
   try {
-    qcvm.progs = { numglobaldefs: 0 };
     for (const text of ['"a" "1"\n', '"a"\n', '"a" }\n']) {
       assertThrows(
         () => ED_ParseGlobals(text),
@@ -412,7 +395,6 @@ Deno.test("ED_ParseGlobals raises a Host_Error on EOF or a } in the value positi
     );
   } finally {
     server_context.Host_Error = oldHostError;
-    qcvm.progs = oldProgs;
     common.Con_SetPrintFunctions(null, null);
   }
 });

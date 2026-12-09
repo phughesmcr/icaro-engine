@@ -58,7 +58,6 @@ function makeMsg(size) {
 // Fake a progs whose globals are `defs`: [ name, type, value ] each
 function withGlobals(defs, fn) {
   const old = {
-    progs: qcvm.progs,
     defs: qcvm.pr_globaldefs,
     globals: qcvm.pr_globals,
     strings: qcvm.pr_strings_data,
@@ -81,13 +80,11 @@ function withGlobals(defs, fn) {
       globaldefs.push(def);
     });
 
-    qcvm.progs = { numglobaldefs: globaldefs.length };
     qcvm.pr_globaldefs = globaldefs;
     qcvm.pr_globals = accessor;
     PR_SetStringsData(new Uint8Array(bytes));
     return fn();
   } finally {
-    qcvm.progs = old.progs;
     qcvm.pr_globaldefs = old.defs;
     qcvm.pr_globals = old.globals;
     PR_SetStringsData(old.strings);

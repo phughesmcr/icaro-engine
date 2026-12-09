@@ -189,8 +189,8 @@ import {
 
 // BUILT-IN FUNCTIONS
 
-// svs.clients, qcvm.pr_xfunction and qcvm.pr_functions carry "!": a builtin
-// runs only from loaded progs on a running server, and C reads them unchecked.
+// svs.clients and qcvm.pr_xfunction carry "!": a builtin runs only from loaded
+// progs on a running server, and C reads them unchecked.
 
 /**
  * This is a TERMINAL error, which will kill off the entire server.

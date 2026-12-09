@@ -63,7 +63,6 @@ common.Con_SetPrintFunctions(
 // Saves the VM and server state a test changes; returns a restore function.
 function saveVM() {
   const saved = {
-    progs: qcvm.progs,
     pr_builtins: qcvm.pr_builtins,
     pr_numbuiltins: qcvm.pr_numbuiltins,
     pr_fielddefs: qcvm.pr_fielddefs,
@@ -80,7 +79,6 @@ function saveVM() {
   };
 
   return () => {
-    qcvm.progs = saved.progs;
     qcvm.pr_builtins = saved.pr_builtins;
     qcvm.pr_numbuiltins = saved.pr_numbuiltins;
     qcvm.pr_fielddefs = saved.pr_fielddefs;
@@ -173,7 +171,6 @@ Deno.test("PF_objerror frees self without ending the level", () => {
   try {
     setupWorld(4);
     setupGlobals();
-    qcvm.progs = { numfielddefs: 0, numfunctions: 2 };
     qcvm.pr_fielddefs = [];
     qcvm.pr_global_struct = { self: 2 };
     qcvm.pr_xfunction = makeFunction(0);
@@ -215,7 +212,6 @@ Deno.test("ED_FieldAtOfs skips the null fielddef and finds .modelindex at offset
     const nullDef = { type: 0, ofs: 0, s_name: 0 };
     const modelindex = { type: ev_float, ofs: 0, s_name: 1 };
     const origin = { type: ev_float, ofs: 1, s_name: 2 };
-    qcvm.progs = { numfielddefs: 3 };
     qcvm.pr_fielddefs = [nullDef, modelindex, origin];
 
     assertEqual(ED_FieldAtOfs(0), modelindex, "offset 0");
@@ -232,7 +228,6 @@ Deno.test("ED_ParseEdict reports unknown keys only to developers, and never sky,
   try {
     setupWorld(2);
     PR_SetStringsData(new TextEncoder().encode("\0classname\0"));
-    qcvm.progs = { numfielddefs: 2 };
     qcvm.pr_fielddefs = [{ type: 0, ofs: 0, s_name: 0 }, {
       type: ev_string,
       ofs: 3,
@@ -267,7 +262,6 @@ Deno.test("A bad edict number in an edict opcode is a PR_RunError, not a TypeErr
     qcvm.pr_global_struct = { self: 0, time: 0 };
     sv.state = ss_active;
     qcvm.pr_functions = [null, makeFunction(0)];
-    qcvm.progs = { numfunctions: 2 };
 
     const ENT = 40, FLD = 41, OUT = 42;
     const programs = [
@@ -315,7 +309,6 @@ Deno.test("A bad edict number in an edict opcode is a PR_RunError, not a TypeErr
     qcvm.pr_builtins = builtins;
     qcvm.pr_numbuiltins = 2;
     qcvm.pr_functions = [null, makeFunction(0), makeFunction(-1)];
-    qcvm.progs = { numfunctions: 3 };
     PR_SetStatements([{ op: OP_CALL0, a: ENT, b: 0, c: 0 }, {
       op: OP_DONE,
       a: 0,
@@ -350,7 +343,6 @@ Deno.test("An edict past the allocated ones but below max_edicts reads as zeroed
     qcvm.pr_global_struct = { self: 0, time: 0 };
     sv.state = ss_active;
     qcvm.pr_functions = [null, makeFunction(0)];
-    qcvm.progs = { numfunctions: 2 };
 
     const ENT = 40, FLD = 41, OUT = 42;
     for (const op of [OP_LOAD_F, OP_LOAD_V, OP_ADDRESS]) {

@@ -130,7 +130,6 @@ function writeAndReadItems(ent) {
 }
 
 Deno.test("SV_WriteClientdataToMessage packs an optional items2 field", () => {
-  const oldProgs = qcvm.progs;
   const oldFieldDefs = qcvm.pr_fielddefs;
   const oldGlobalStruct = qcvm.pr_global_struct;
   const oldStringsData = qcvm.pr_strings_data;
@@ -142,7 +141,6 @@ Deno.test("SV_WriteClientdataToMessage packs an optional items2 field", () => {
   ent.v.view_ofs[2] = DEFAULT_VIEWHEIGHT;
 
   try {
-    qcvm.progs = { numfielddefs: 1 };
     qcvm.pr_fielddefs = [{ ofs: items2Offset, s_name: 1 }];
     PR_SetStringsData(new TextEncoder().encode("\0items2\0"));
     qcvm.pr_global_struct = { serverflags: 5 };
@@ -157,7 +155,6 @@ Deno.test("SV_WriteClientdataToMessage packs an optional items2 field", () => {
 
     GetEdictFieldValue(ent, "__items2_present_evict_a");
     GetEdictFieldValue(ent, "__items2_present_evict_b");
-    qcvm.progs = { numfielddefs: 0 };
     qcvm.pr_fielddefs = [];
     assertEqual(
       writeAndReadItems(ent),
@@ -167,7 +164,6 @@ Deno.test("SV_WriteClientdataToMessage packs an optional items2 field", () => {
   } finally {
     GetEdictFieldValue(ent, "__items2_absent_evict_a");
     GetEdictFieldValue(ent, "__items2_absent_evict_b");
-    qcvm.progs = oldProgs;
     qcvm.pr_fielddefs = oldFieldDefs;
     qcvm.pr_global_struct = oldGlobalStruct;
     PR_SetStringsData(oldStringsData);

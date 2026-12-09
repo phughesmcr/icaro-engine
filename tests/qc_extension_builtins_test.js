@@ -54,7 +54,6 @@ common.Con_SetPrintFunctions(
 // Fresh globals, string table and builtins for one test; returns a restore function
 function setup() {
   const saved = {
-    progs: qcvm.progs,
     pr_builtins: qcvm.pr_builtins,
     pr_numbuiltins: qcvm.pr_numbuiltins,
     pr_functions: qcvm.pr_functions,
@@ -78,7 +77,6 @@ function setup() {
   printed.length = 0;
 
   return () => {
-    qcvm.progs = saved.progs;
     qcvm.pr_builtins = saved.pr_builtins;
     qcvm.pr_numbuiltins = saved.pr_numbuiltins;
     qcvm.pr_functions = saved.pr_functions;
@@ -491,7 +489,6 @@ Deno.test("Builtins are reached through OP_CALL with its argument count, and unp
       makeFunction(-unported),
       makeFunction(-last),
     ];
-    qcvm.progs = { numfunctions: 5 };
     PR_SetStatements([{ op: OP_CALL3, a: fn, b: 0, c: 0 }, {
       op: OP_DONE,
       a: OFS_RETURN,
@@ -615,7 +612,6 @@ Deno.test("Re-release ex_ builtins bind by name and return 0 as in Ironwail", ()
       functions.push(makeFunction(0, str(name)));
     }
     qcvm.pr_functions = functions;
-    qcvm.progs = { numfunctions: functions.length };
 
     PR_InitProgsBuiltins();
 

@@ -5,6 +5,7 @@ import { assertEqual } from "./support/assert.js";
 const common = await import("../src/core/common/common.ts");
 const cmd = await import("../src/core/console/cmd.ts");
 const { cmd_state } = await import("../src/core/console/cmd_state.ts");
+const { Cvar_FindVar, cvar_t } = await import("../src/core/console/cvar.ts");
 const zone = await import("../src/core/zone.ts");
 const { pr_profile } = await import("../src/core/progs/progs.ts");
 const pr_edict = await import("../src/core/progs/pr_edict.ts");
@@ -82,16 +83,22 @@ Deno.test("Host_InitCommands registers the game's give where host_cmd.c did", ()
 
 Deno.test("PR_Init installs the game's progs profile", () => {
   const saved = { ...pr_profile };
+  const extensions = new cvar_t("test_checkextension", "1");
   let builtins = 0;
   try {
     pr_edict.PR_Init({
       headerCrc: 1234,
       initBuiltins: () => builtins++,
       initProgsBuiltins: () => {},
-      checkextensionCvar: null,
+      checkextensionCvar: extensions,
     });
     assertEqual(pr_profile.headerCrc, 1234, "headerCrc");
     assertEqual(builtins, 1, "initBuiltins ran");
+    assertEqual(
+      Cvar_FindVar("test_checkextension"),
+      extensions,
+      "checkextensionCvar registered",
+    );
   } finally {
     Object.assign(pr_profile, saved);
   }

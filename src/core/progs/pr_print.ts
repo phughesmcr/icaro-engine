@@ -4,7 +4,7 @@
  * are apart here so that the interpreter (pr_exec.ts) can use them without
  * importing pr_edict.ts, which runs programs.
  *
- * Origin: WinQuake/pr_edict.c
+ * Origin: WinQuake/pr_edict.c; Ironwail Quake/pr_edict.c
  *
  * @module
  */
