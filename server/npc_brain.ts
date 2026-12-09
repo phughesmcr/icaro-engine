@@ -50,6 +50,13 @@ export interface NpcBrainOptions {
   sayPerMinute: number;
   /** The brain looks at the world this often (milliseconds) */
   stepMs: number;
+  /** Where failures are reported (the server console) */
+  log: (message: string) => void;
+  /** One line per kind of failure at most this often (milliseconds) */
+  logGapMs: number;
+  /** First wait after a 429, doubled each time, up to maxBackoffMs */
+  backoffMs: number;
+  maxBackoffMs: number;
 }
 
 export function defaultNpcOptions(
@@ -70,6 +77,11 @@ export function defaultNpcOptions(
     sayMinGapMs: 2500,
     sayPerMinute: 8,
     stepMs: 100,
+    // console.warn: Sys_Printf's quiet filter would hide it
+    log: (message) => console.warn("NPC brain: " + message),
+    logGapMs: 30000,
+    backoffMs: 2000,
+    maxBackoffMs: 30000,
   };
 }
 
@@ -313,6 +325,15 @@ export class NpcBrain {
   private sayTimes: number[] = [];
   private lastSayAt = -1e12;
   private schemaMode = true;
+  /** The newest reply's say, waiting for the gap since the last one */
+  private held: { text: string; npcKey: string; generation: number } | null =
+    null;
+  /** When the say cap frees, if a reply was dropped by it */
+  private capRetryAt: number | null = null;
+  /** No request before this, after a 429 */
+  private backoffUntil = -1e12;
+  private backoff = 0;
+  private lastReport = new Map<string, number>();
 
   constructor(world: NpcWorld, opts: NpcBrainOptions) {
     this.world = world;
@@ -353,6 +374,12 @@ export class NpcBrain {
     this.applyReady();
 
     const npc = this.world.npc();
+    this.sayHeld(npc, now);
+    if (this.capRetryAt !== null && now >= this.capRetryAt) {
+      // The say cap has freed: the lines it left unanswered are asked again
+      this.capRetryAt = null;
+      if (this.transcript.some((l) => l.isNew)) this.pending.chat = true;
+    }
     if (npc === null) {
       this.pending.chat = false;
       this.pending.arrival = null;
@@ -375,6 +402,7 @@ export class NpcBrain {
     }
     if (this.inflight) return;
     if (now - this.lastAsk < this.opts.minGapMs) return;
+    if (now < this.backoffUntil) return;
 
     if (
       this.pending.chat || this.pending.arrival !== null ||
@@ -391,6 +419,8 @@ export class NpcBrain {
     this.ready = null;
     this.generation++;
     this.inflight = false;
+    this.held = null;
+    this.capRetryAt = null;
   }
 
   private addLine(line: Line): void {
@@ -494,31 +524,96 @@ export class NpcBrain {
     snap: Snapshot,
   ): Promise<void> {
     let reply: NpcReply | null = null;
+    const url = this.opts.baseUrl.replace(/\/+$/, "") + "/chat/completions";
     try {
-      const res = await this.opts.fetch(
-        this.opts.baseUrl.replace(/\/+$/, "") + "/chat/completions",
-        {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify(body),
-          signal: AbortSignal.timeout(this.opts.timeoutMs),
-        },
-      );
+      const res = await this.opts.fetch(url, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(this.opts.timeoutMs),
+      });
       if (!res.ok) {
-        // A server without json_schema support: ask for plain JSON next time
-        if (res.status >= 400 && res.status < 500) this.schemaMode = false;
-        await res.body?.cancel();
+        const text = await readSnippet(res);
+        this.refused(res, text);
       } else {
-        const json = await res.json();
-        const content = json?.choices?.[0]?.message?.content;
-        reply = parseReply(content, snap.ids);
+        let content: unknown = null;
+        let text = "";
+        try {
+          text = await res.text();
+          content = JSON.parse(text)?.choices?.[0]?.message?.content;
+        } catch {
+          // reported below with the rest of the unusable answers
+        }
+        reply = parseReply(content as string | null, snap.ids);
+        if (reply === null) {
+          this.report(
+            "reply",
+            "the model's answer is not a valid reply: " +
+              clip(typeof content === "string" ? content : text),
+          );
+        } else this.backoff = 0;
       }
-    } catch {
+    } catch (e) {
+      const name = e instanceof Error ? e.name : "";
+      if (name === "TimeoutError" || name === "AbortError") {
+        this.report(
+          "timeout",
+          `no answer from ${url} within ${this.opts.timeoutMs} ms`,
+        );
+      } else {
+        this.report(
+          "unreachable",
+          `cannot reach ${url}: ${e instanceof Error ? e.message : String(e)}`,
+        );
+      }
       reply = null;
     }
     if (snap.generation !== this.generation) return;
     this.inflight = false;
     this.ready = { snap, reply };
+  }
+
+  /** An HTTP error from the model server: what it means decides what follows. */
+  private refused(res: Response, text: string): void {
+    const status = res.status;
+    if (this.schemaMode && schemaRefused(status, text)) {
+      // A server without json_schema: ask for plain JSON from now on
+      this.schemaMode = false;
+      this.report(
+        "schema",
+        `the model server refused response_format (HTTP ${status}: ` +
+          `${clip(text)}); asking for plain JSON from now on`,
+      );
+    } else if (status === 429) {
+      const after = Number(res.headers.get("retry-after"));
+      this.backoff = Math.min(
+        this.opts.maxBackoffMs,
+        Number.isFinite(after) && after > 0 ?
+          after * 1000 :
+          Math.max(this.opts.backoffMs, this.backoff * 2),
+      );
+      this.backoffUntil = this.opts.now() + this.backoff;
+      this.report(
+        "rate",
+        `the model server is rate limiting (HTTP 429); waiting ${
+          Math.round(this.backoff / 100) / 10
+        } s`,
+      );
+    } else {
+      this.report(
+        `http${status}`,
+        `HTTP ${status} from the model server: ${clip(text)}`,
+      );
+    }
+  }
+
+  /** One line per kind of failure per logGapMs, so a dead model cannot flood. */
+  private report(kind: string, message: string): void {
+    const now = this.opts.now();
+    const last = this.lastReport.get(kind);
+    if (last !== undefined && now - last < this.opts.logGapMs) return;
+    this.lastReport.set(kind, now);
+    this.opts.log(message);
   }
 
   /** Apply a finished reply on this frame, if it still fits the world. */
@@ -530,8 +625,21 @@ export class NpcBrain {
     const npc = this.world.npc();
     const fresh = npc !== null && npc.key === snap.npcKey &&
       this.world.level() === snap.level && snap.generation === this.generation;
-    if (!fresh || reply === null || !this.applyReply(snap, reply)) {
+    const result = fresh && reply !== null ?
+      this.applyReply(snap, reply) :
+      "invalid";
+    if (result === "invalid") {
       this.failed(snap);
+      return;
+    }
+    if (result === "capped") {
+      // Not said, so not answered: the lines stay new, and the attempt this
+      // request spent is given back. step() asks again when the cap frees.
+      for (const l of this.transcript) {
+        if (snap.lineNumbers.includes(l.n)) {
+          l.attempts = Math.max(0, l.attempts - 1);
+        }
+      }
       return;
     }
     for (const l of this.transcript) {
@@ -550,11 +658,14 @@ export class NpcBrain {
     if (retry) this.pending.chat = true;
   }
 
-  private applyReply(snap: Snapshot, reply: NpcReply): boolean {
+  private applyReply(
+    snap: Snapshot,
+    reply: NpcReply,
+  ): "ok" | "invalid" | "capped" {
     let token: string | null = null;
     if (reply.goal !== null && reply.goal !== "stay") {
       const t = snap.byId.get(reply.goal);
-      if (t === undefined) return false;
+      if (t === undefined) return "invalid";
       token = t.token;
     }
     // Arrived at, or gave up on, X and the model picks X again: it would walk
@@ -564,25 +675,50 @@ export class NpcBrain {
     if (wantsGoal) {
       const use = reply.use && snap.byId.get(reply.goal!)?.kind === "button";
       if (!this.world.setGoal(reply.goal === "stay" ? null : token, use)) {
-        return false;
+        return "invalid";
       }
     }
-    if (reply.say !== null) this.say(reply.say);
-    return true;
+    if (reply.say !== null && this.say(reply.say, snap) === "capped") {
+      return "capped";
+    }
+    return "ok";
   }
 
-  private say(raw: string): void {
+  /**
+   * Said now, held for the gap since the last say (the newest held one is
+   * said when the gap has passed), dropped as a repeat or an empty line, or
+   * not said because of the per-minute cap.
+   */
+  private say(
+    raw: string,
+    snap: Snapshot,
+  ): "said" | "held" | "skipped" | "capped" {
     const npc = this.world.npc();
-    if (npc === null) return;
+    if (npc === null) return "skipped";
     const text = sanitizeText(raw, this.opts.sayMaxLength);
-    if (text === "") return;
+    if (text === "" || this.repeated(text)) return "skipped";
     const now = this.opts.now();
-    if (now - this.lastSayAt < this.opts.sayMinGapMs) return;
     this.sayTimes = this.sayTimes.filter((t) => now - t < 60000);
-    if (this.sayTimes.length >= this.opts.sayPerMinute) return;
+    if (this.sayTimes.length >= this.opts.sayPerMinute) {
+      this.capRetryAt = this.sayTimes[0] + 60000;
+      return "capped";
+    }
+    if (now - this.lastSayAt < this.opts.sayMinGapMs) {
+      this.held = { text, npcKey: npc.key, generation: snap.generation };
+      return "held";
+    }
+    this.speak(npc, text, now);
+    return "said";
+  }
+
+  private repeated(text: string): boolean {
     const key = sayKey(text);
-    const recent = this.transcript.filter((l) => l.who === "npc").slice(-4);
-    if (recent.some((l) => sayKey(l.text) === key)) return;
+    return this.transcript.filter((l) => l.who === "npc").slice(-4)
+      .some((l) => sayKey(l.text) === key);
+  }
+
+  private speak(npc: NpcInfo, text: string, now: number): void {
+    this.held = null;
     this.lastSayAt = now;
     this.sayTimes.push(now);
     this.world.say(`${npc.name}: ${text}`);
@@ -594,6 +730,48 @@ export class NpcBrain {
       isNew: false,
       attempts: 0,
     });
+  }
+
+  /** Say the held line once the gap has passed, if it still fits the world. */
+  private sayHeld(npc: NpcInfo | null, now: number): void {
+    const held = this.held;
+    if (held === null) return;
+    if (
+      npc === null || npc.key !== held.npcKey ||
+      held.generation !== this.generation
+    ) {
+      this.held = null;
+      return;
+    }
+    if (now - this.lastSayAt < this.opts.sayMinGapMs) return;
+    this.sayTimes = this.sayTimes.filter((t) => now - t < 60000);
+    if (
+      this.repeated(held.text) || this.sayTimes.length >= this.opts.sayPerMinute
+    ) {
+      this.held = null;
+      return;
+    }
+    this.speak(npc, held.text, now);
+  }
+}
+
+/** A refusal that is about response_format, not about the model or the rate. */
+export function schemaRefused(status: number, body: string): boolean {
+  return (status === 400 || status === 422 || status === 501) &&
+    /response_format|json_schema|json schema|grammar/i.test(body);
+}
+
+/** At most 200 printable characters of a response, for a log line. */
+function clip(text: string): string {
+  const t = sanitizeText(text, 200);
+  return t === "" ? "(empty)" : t;
+}
+
+async function readSnippet(res: Response): Promise<string> {
+  try {
+    return (await res.text()).slice(0, 2000);
+  } catch {
+    return "";
   }
 }
 

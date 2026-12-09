@@ -35,20 +35,34 @@ by offset (`GetEdictFieldValue`).
 
 ## What a request is
 
-One `chat/completions` call, `temperature` 0.7, at most 200 tokens, with a
+One `chat/completions` call, `temperature` 0.7, `max_tokens` 160, with a
 closed `json_schema` response format and `chat_template_kwargs.enable_thinking`
-false (a model that reasons by default spends seconds on it). If the server
-answers 4xx the brain drops to plain JSON once and keeps checking the same
-schema itself. The reply is `{goal, say, use}`:
+false (a model that reasons by default spends seconds on it). The reply is
+`{goal, say, use}`:
 
-- `goal`: one id from the list in the request, or null. Ids are
-  `ent:<edict>:<classname>:<name>` for places and the button and
-  `player:<slot>:<name>` for players. The model can't name anything else, and
-  names and chat are reduced to printable ASCII, one line, with a length cap,
-  before they go in, so a line of chat is text in the prompt and nothing else.
-- `say`: at most 120 characters. The brain drops it if it matches one of the
-  NPC's last lines, and holds the NPC to a gap of 2.5 s and 8 lines a minute.
+- `goal`: one id from the list in the request, or null. The ids are `stay`
+  (stand still), `place_<name>` for each place and the button (`place_fountain`,
+  `place_red_button`; a repeated name gets `_2`) and `player_<n>` for the
+  player in slot n - 1. The model can't name anything else. The brain keeps its
+  own tokens (`ent:<edict>:<classname>:<name>`, `player:<slot>:<name>`) to find
+  the entity again when the reply is applied, and never sends them. Names and
+  chat are reduced to printable ASCII, one line, with a length cap, before they
+  go in, so a line of chat is text in the prompt and nothing else.
+- `say`: at most 120 characters. A line that repeats one of the NPC's last four
+  is dropped. The NPC says at most one line every 2.5 s and 8 a minute: a line
+  that comes inside the gap is held and said when the gap has passed (only the
+  newest is kept, and it is dropped if the level or the NPC changes first). A
+  line the per-minute cap stops is not said and does not count as an answer: the
+  player's line stays new, and the brain asks again when the cap frees.
 - `use`: honoured only when `goal` is the button.
+
+A request that fails is reported on the server console, one line per kind
+(unreachable, timeout, an HTTP status, an unusable answer) at most every 30 s.
+Only a 400, 422 or 501 whose text mentions `response_format`, `json_schema` or
+a grammar makes the brain drop to plain JSON (logged, and it keeps checking the
+same schema itself); a 429 waits (the server's `Retry-After`, else 2 s doubling
+to 30 s) and any other error leaves the schema on. A bad `-npc` value stops the
+server at startup.
 
 The request carries the persona (the NPC's `message` key), the place and player
 list with distances rounded to 8 and no coordinates, why the model is being

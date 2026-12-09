@@ -88,10 +88,12 @@ function makeWorld() {
 function setup(overrides = {}, world = makeWorld()) {
   const clock = { t: 100000 };
   const calls = [];
+  const logs = [];
   const opts = {
     ...defaultNpcOptions("http://127.0.0.1:8080/v1", "test-model"),
     now: () => clock.t,
     stepMs: 0,
+    log: (m) => logs.push(m),
     fetch: (url, init) =>
       new Promise((resolve, reject) => {
         calls.push({ url, init, body: JSON.parse(init.body), resolve, reject });
@@ -99,7 +101,7 @@ function setup(overrides = {}, world = makeWorld()) {
     ...overrides,
   };
   const brain = new NpcBrain(world, opts);
-  return { world, brain, clock, calls };
+  return { world, brain, clock, calls, logs };
 }
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -378,18 +380,114 @@ Deno.test("a failed request leaves its lines new for one retry, then lets them g
   assertEqual(ctx.world.goals.length, 0, "the goal is untouched");
 });
 
-Deno.test("a server that refuses json_schema is asked again without it", async () => {
+Deno.test("a server that refuses json_schema is asked again without it, and the downgrade is logged", async () => {
   const ctx = setup();
   ctx.brain.onChat("player:0:Ana", "Ana", "hi", 50);
   ctx.brain.step();
   assert(ctx.calls[0].body.response_format !== undefined);
-  ctx.calls[0].resolve(new Response("{}", { status: 400 }));
+  ctx.calls[0].resolve(
+    new Response('{"error":{"message":"response_format is not supported"}}', {
+      status: 400,
+    }),
+  );
   await tick();
   ctx.brain.step();
   ctx.clock.t += 1000;
   ctx.brain.step();
   assertEqual(ctx.calls.length, 2);
   assertEqual(ctx.calls[1].body.response_format, undefined);
+  assertEqual(ctx.logs.length, 1, "one line");
+  assert(
+    ctx.logs[0].includes("plain JSON"),
+    "says what it does: " + ctx.logs[0],
+  );
+});
+
+Deno.test("other HTTP errors keep json_schema on and are logged once per kind", async () => {
+  for (
+    const [status, text] of [[400, "model not found"], [404, "no such model"], [
+      500,
+      "boom",
+    ]]
+  ) {
+    const ctx = setup();
+    for (let i = 0; i < 3; i++) {
+      ctx.clock.t += 1100;
+      ctx.brain.onChat("player:0:Ana", "Ana", "hi " + i, 50);
+      ctx.brain.step();
+      ctx.calls[ctx.calls.length - 1].resolve(new Response(text, { status }));
+      await tick();
+      ctx.brain.step();
+    }
+    assert(
+      ctx.calls.every((c) => c.body.response_format !== undefined),
+      status + ": still asks for json_schema",
+    );
+    assertEqual(ctx.logs.length, 1, status + ": logged once, not per request");
+    assert(ctx.logs[0].includes("HTTP " + status), ctx.logs[0]);
+    assert(ctx.logs[0].includes(text), "names what the server said");
+  }
+});
+
+Deno.test("a 429 waits, honours Retry-After, and is not a schema downgrade", async () => {
+  const ctx = setup();
+  ctx.brain.onChat("player:0:Ana", "Ana", "hi", 50);
+  ctx.brain.step();
+  ctx.calls[0].resolve(new Response("slow down", { status: 429 }));
+  await tick();
+  ctx.brain.step();
+  assert(ctx.calls[0].body.response_format !== undefined);
+  ctx.clock.t += 1500;
+  ctx.brain.step();
+  assertEqual(ctx.calls.length, 1, "inside the first wait (2 s)");
+  ctx.clock.t += 600;
+  ctx.brain.step();
+  assertEqual(ctx.calls.length, 2, "asked again after it");
+  assert(
+    ctx.calls[1].body.response_format !== undefined,
+    "429 is not a downgrade",
+  );
+  ctx.calls[1].resolve(
+    new Response("slow down", { status: 429, headers: { "retry-after": "5" } }),
+  );
+  await tick();
+  ctx.brain.step();
+  ctx.clock.t += 4000;
+  ctx.brain.step();
+  assertEqual(ctx.calls.length, 2, "Retry-After is honoured");
+  assertEqual(ctx.logs.length, 1, "one line for the kind");
+});
+
+Deno.test("a model that is down, slow or talks nonsense is reported, once per kind per interval", async () => {
+  const ctx = setup({ logGapMs: 30000 });
+  const one = async (fail) => {
+    ctx.clock.t += 1100;
+    ctx.brain.onChat("player:0:Ana", "Ana", "hi " + ctx.calls.length, 50);
+    ctx.brain.step();
+    fail(ctx.calls[ctx.calls.length - 1]);
+    await tick();
+    ctx.brain.step();
+  };
+  await one((c) => c.reject(new TypeError("connection refused")));
+  await one((c) => c.reject(new DOMException("timed out", "TimeoutError")));
+  await one((c) => respond(c, "not json at all"));
+  assertEqual(
+    ctx.logs.length,
+    3,
+    "three kinds, a line each: " + ctx.logs.join(" | "),
+  );
+  assert(ctx.logs[0].includes("connection refused"));
+  assert(ctx.logs[1].includes("within"));
+  assert(ctx.logs[2].includes("not a valid reply"));
+  await one((c) => c.reject(new TypeError("connection refused")));
+  assertEqual(
+    ctx.logs.length,
+    3,
+    "the same kind inside the interval is silent",
+  );
+  ctx.clock.t += 31000;
+  await one((c) => c.reject(new TypeError("connection refused")));
+  assertEqual(ctx.logs.length, 4, "and speaks again after it");
 });
 
 Deno.test("the reply sets the goal through the world, with use only for a button", async () => {
@@ -518,14 +616,16 @@ Deno.test("a reply for a stale level, a replaced NPC or a vanished target is dro
   assertEqual(ctx.world.goals.length + ctx.world.said.length, 0, "target gone");
 });
 
-Deno.test("a say is cleaned, cut to length and rate limited", async () => {
-  const ctx = setup({ sayMaxLength: 20, sayMinGapMs: 2000, sayPerMinute: 3 });
+Deno.test("a say is cleaned, cut to length, not repeated and capped per minute", async () => {
+  const ctx = setup({ sayMaxLength: 20, sayMinGapMs: 0, sayPerMinute: 3 });
   const ask = async (text, reply) => {
     ctx.clock.t += 1100;
     ctx.brain.onChat("player:0:Ana", "Ana", text, 50);
     ctx.brain.step();
     await answer(ctx, ctx.calls[ctx.calls.length - 1], reply);
   };
+  const isNew = (text) =>
+    ctx.brain.transcript.find((l) => l.text === text).isNew;
   await ask("one", {
     goal: null,
     say: "x\ny\x07z " + "a".repeat(80),
@@ -536,23 +636,109 @@ Deno.test("a say is cleaned, cut to length and rate limited", async () => {
     "Grix: x y z aaaaaaaaaaaaaa",
     "cleaned and cut",
   );
-  await ask("two", { goal: null, say: "too soon", use: false });
-  assertEqual(ctx.world.said.length, 1, "minimum gap between says");
-  await ask("three", { goal: null, say: "second line", use: false });
+  await ask("two", { goal: null, say: "second line", use: false });
   assertEqual(ctx.world.said.length, 2);
-  await ask("four", { goal: null, say: "second line", use: false });
+  await ask("three", { goal: null, say: "second line", use: false });
   assertEqual(
     ctx.world.said.length,
     2,
     "a line it just said is not said again",
   );
-  await ask("five", { goal: null, say: "third line", use: false });
+  assertEqual(isNew("three"), false, "a repeat is let go, not asked again");
+  await ask("four", { goal: null, say: "third line", use: false });
   assertEqual(ctx.world.said.length, 3);
-  await ask("six", { goal: null, say: "fourth line", use: false });
+  await ask("five", { goal: null, say: "fourth line", use: false });
   assertEqual(ctx.world.said.length, 3, "three a minute");
-  ctx.clock.t += 61000;
-  await ask("seven", { goal: null, say: "fifth line", use: false });
-  assertEqual(ctx.world.said.length, 4, "the minute passes");
+  assertEqual(
+    isNew("five"),
+    true,
+    "a line the cap kept from being answered stays new",
+  );
+  const asked = ctx.calls.length;
+  ctx.clock.t += 5000;
+  ctx.brain.step();
+  assertEqual(ctx.calls.length, asked, "not asked again while the cap holds");
+  ctx.clock.t += 60000;
+  ctx.brain.step();
+  assertEqual(ctx.calls.length, asked + 1, "asked again when the cap frees");
+  assert(
+    userText(ctx.calls[asked]).includes("NEW"),
+    "with the line marked new",
+  );
+  await answer(ctx, ctx.calls[asked], {
+    goal: null,
+    say: "fifth line",
+    use: false,
+  });
+  assertEqual(ctx.world.said.length, 4, "answered at last");
+  assertEqual(isNew("five"), false);
+});
+
+Deno.test("a say inside the gap is held and said when the gap has passed, newest only", async () => {
+  const ctx = setup({ sayMinGapMs: 2500 });
+  const ask = async (text, reply) => {
+    ctx.clock.t += 1100;
+    ctx.brain.onChat("player:0:Ana", "Ana", text, 50);
+    ctx.brain.step();
+    await answer(ctx, ctx.calls[ctx.calls.length - 1], reply);
+  };
+  await ask("one", { goal: null, say: "first", use: false });
+  assertEqual(ctx.world.said.length, 1);
+  await ask("two", { goal: null, say: "second", use: false });
+  assertEqual(ctx.world.said.length, 1, "inside the gap: not said yet");
+  assertEqual(
+    ctx.brain.transcript.find((l) => l.text === "two").isNew,
+    false,
+    "but answered: it will be said",
+  );
+  ctx.clock.t += 2600;
+  ctx.brain.step();
+  assertEqual(ctx.world.said.length, 2, "the gap passes: the held line goes");
+  assertEqual(ctx.world.said[1], "Grix: second");
+  await ask("three", { goal: null, say: "third", use: false });
+  assertEqual(ctx.world.said.length, 2, "held again");
+  ctx.clock.t += 2600;
+  ctx.brain.step();
+  assertEqual(ctx.world.said[2], "Grix: third");
+  // two held in a row: only the newest survives
+  await ask("four", { goal: null, say: "fourth", use: false });
+  assertEqual(ctx.world.said.length, 3);
+  await ask("five", { goal: null, say: "fifth", use: false });
+  ctx.clock.t += 2600;
+  ctx.brain.step();
+  assertEqual(
+    ctx.world.said.slice(3).join("|"),
+    "Grix: fifth",
+    "newest only: " + ctx.world.said.join("|"),
+  );
+});
+
+Deno.test("a held say is dropped when the level or the NPC changes", async () => {
+  for (
+    const change of [
+      (w) => (w.info = { ...w.info, key: "1:9" }),
+      (w) => (w.levelName = "hall#2"),
+    ]
+  ) {
+    const ctx = setup({ sayMinGapMs: 2500 });
+    const ask = async (text, reply) => {
+      ctx.clock.t += 1100;
+      ctx.brain.onChat("player:0:Ana", "Ana", text, 50);
+      ctx.brain.step();
+      await answer(ctx, ctx.calls[ctx.calls.length - 1], reply);
+    };
+    await ask("one", { goal: null, say: "first", use: false });
+    await ask("two", { goal: null, say: "held", use: false });
+    assertEqual(ctx.world.said.length, 1);
+    change(ctx.world);
+    ctx.clock.t += 3000;
+    ctx.brain.step();
+    assertEqual(
+      ctx.world.said.length,
+      1,
+      "the old line is not said in the new world",
+    );
+  }
 });
 
 Deno.test("hostile chat is data: stripped, truncated and quoted in the prompt", () => {

@@ -1,4 +1,4 @@
-import { assertEqual } from "../../tests/support/assert.js";
+import { assert, assertEqual } from "../../tests/support/assert.js";
 import { com_args_state } from "../../src/core/com_args_state.ts";
 import {
   quake_args_state,
@@ -501,6 +501,18 @@ Deno.test("-npc and -npcmodel set the brain's model server; without them there i
   );
   assertEqual(on.npcUrl, "http://127.0.0.1:8080/v1", "the url");
   assertEqual(on.npcModel, "raon-nano", "the model id");
+});
+
+Deno.test("-npc with no URL, or one that is not http(s), is refused at startup", () => {
+  const error = (...args) => configError(parseArgs(args, createConfig()));
+  assertEqual(error("-npc", "http://127.0.0.1:8080/v1"), null, "a good URL");
+  assertEqual(error(), null, "no -npc");
+  assert(
+    error("-npc", "127.0.0.1:8080").includes("127.0.0.1:8080"),
+    "no scheme",
+  );
+  assert(error("-npc", "ftp://x").includes("http(s)"), "wrong scheme");
+  assert(error("-npc").includes("http(s)"), "no value");
 });
 
 Deno.test("-base icaro loads Icaro's base, and another -base is ignored", () => {

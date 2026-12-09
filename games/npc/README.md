@@ -89,6 +89,9 @@ Open `http://127.0.0.1:8137/?base=icaro&game=npc`, press Play, and in the
 console `connect ws://127.0.0.1:4433`. Then talk with the `say` command:
 "go to the fountain", "come here", "press the red button", "who are you?". The
 room says "Grix: ..." in chat; nothing is shown for a decision to stay put.
+If Grix never answers, the server console says why (the model server is down,
+slow, or refuses the request); each kind of failure is printed at most every 30
+seconds.
 
 `deno task npc` points at `http://127.0.0.1:8080/v1`. To use another server or
 model id, append `-npc <url>` and `-npcmodel <id>` (the later flag wins). A room
@@ -104,8 +107,8 @@ chat; the brain answers whoever speaks within 640 units of him.
 
 ## What the brain sees and may do
 
-Each request lists the places and players by id (`ent:<n>:...`,
-`player:<slot>:...`) with distances rounded to 8 units, the last twelve lines of
+Each request lists the places and players by id (`stay`, `place_fountain`,
+`player_1`, ...) with distances rounded to 8 units, the last twelve lines of
 talk, and Grix's persona (the entity's `message` key, which the map can set).
 The reply must fit a closed schema: one goal id from that list or null, a `say`
 of at most 120 characters or null, and `use`. Anything else is dropped. Chat is

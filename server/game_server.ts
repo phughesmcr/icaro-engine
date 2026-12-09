@@ -141,6 +141,8 @@ export interface GameServerConfig {
   gameDir: string | null;
   /** -npc <base url>: the model the NPC's brain asks (server/npc_brain.ts) */
   npcUrl: string | null;
+  /** The -npc value that is not an http(s) URL ("" if none followed), or null */
+  npcUrlBad: string | null;
   /** -npcmodel <id>: the model id sent with each request */
   npcModel: string;
   wsPort: number | null;
@@ -169,6 +171,7 @@ export function createConfig(): GameServerConfig {
     gameFlags: [], // -rogue, -hipnotic, -quoth: load <basedir>/<name> too
     gameDir: null, // -game <dir>: load <basedir>/<dir> too (mg1, a mod...)
     npcUrl: null, // -npc <url>: run games/npc's brain against this OpenAI-compatible model
+    npcUrlBad: null, // a bad -npc value, which configError refuses
     npcModel: "default", // -npcmodel <id>
     wsPort: null, // -wsport <port>: also accept WebSocket clients (TCP)
     wsHost: "127.0.0.1", // -wshost <addr>: WebSocket listen address
@@ -230,9 +233,11 @@ export function parseArgs(
     } else if (arg === "-game" && args[i + 1]) {
       const dir = args[++i];
       if (isGameDirName(dir)) config.gameDir = dir;
-    } else if (arg === "-npc" && args[i + 1]) {
-      const url = args[++i];
+    } else if (arg === "-npc") {
+      // A missing or bad URL stays in npcUrlBad, which configError refuses
+      const url = args[++i] ?? "";
       if (isNpcUrl(url)) config.npcUrl = url;
+      else config.npcUrlBad = url;
     } else if (arg === "-npcmodel" && args[i + 1]) {
       config.npcModel = args[++i];
     } else if (arg === "-wsport" && args[i + 1]) {
@@ -308,6 +313,10 @@ export function configError(config: GameServerConfig): string | null {
   if (config.ip !== null && isIP(config.ip) === 0) {
     return config.ip + " is not a valid IP address";
   }
+  if (config.npcUrlBad !== null) {
+    return "-npc needs an http(s) URL, such as http://127.0.0.1:8080/v1" +
+      (config.npcUrlBad === "" ? "" : ', not "' + config.npcUrlBad + '"');
+  }
   if (config.noWebTransport && config.wsPort === null) {
     return "-nowt needs -wsport: the room would have no listener";
   }
@@ -328,7 +337,13 @@ export function wsTrustConfig(config: GameServerConfig) {
   };
 }
 
-/** An http(s) URL for -npc. The npc Deno task allows only 127.0.0.1 and localhost. */
+/**
+ * An http(s) URL for -npc. The npc Deno task's permission set
+ * (`permissions.npc` in deno.json) lets it reach only 127.0.0.1 ports 8080,
+ * 1234 and 11434 (llama.cpp, LM Studio, Ollama): another host or port needs
+ * its own --allow-net, and until then the brain's requests are refused and
+ * logged.
+ */
 export function isNpcUrl(url: string): boolean {
   try {
     const u = new URL(url);
@@ -674,7 +689,10 @@ async function Host_Init_Server() {
     // Only with -npc: an ordinary room never loads the brain or dials out
     const { startNpcBrain } = await import("./npc_brain.ts");
     npcBrain = startNpcBrain(CONFIG.npcUrl, CONFIG.npcModel);
-    Sys_Printf("NPC brain: %s (model %s)\n", CONFIG.npcUrl, CONFIG.npcModel);
+    // console.log: Sys_Printf's quiet filter would hide it
+    console.log(
+      "NPC brain: asking " + CONFIG.npcUrl + " as model " + CONFIG.npcModel,
+    );
   }
 
   Sys_Printf("\nServer initialized!\n");
