@@ -35,6 +35,10 @@ with them weren't rechecked, except where a doc says so.
   built but the store wrappers (item 23); tested on one phone, tier 3 only in
   emulation.
 
+- `browser-check-2026-12-09.md`: a browser check of `dev` at `adc758a`, after
+  the TypeScript refactor: both renderers, menus, HUD, audio and touch. A
+  snapshot; it found nothing to fix.
+
 - `netplay-baseline-2026-12.md`: step 9.5's measurements of netplay before the
   Phase 9 fixes (inputs, prediction error, remote players, cost), the gaps
   ranked, and the thresholds for 9.8 to 9.13.
