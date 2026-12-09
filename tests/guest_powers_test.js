@@ -124,6 +124,7 @@ function reset() {
   for (const c of server.svs.clients) {
     c.active = true;
     c.spawned = true;
+    c.name = c === hostClient ? "Host" : "Guest"; // SV_DropClient clears it
     c.privileged = false;
     c.edict.v.flags = 0;
     c.edict.v.movetype = server.MOVETYPE_WALK;
@@ -208,6 +209,23 @@ Deno.test("the host can still kick a guest from the console", async () => {
     // host_cmd.c's "can't kick yourself" compares with host_client
     host_state.host_client = hostClient;
     printed.length = 0;
+    cmd.Cmd_ExecuteString("kick Guest", cmd.src_command);
+    assertEqual(guestClient.active, false, "guest dropped");
+    assertEqual(hostClient.active, true, "host stays");
+  } finally {
+    guestClient.netconnection = guestSocket; // SV_DropClient cleared it
+    reset();
+  }
+});
+
+Deno.test("the console can kick the client in the last slot after a frame", async () => {
+  await setup();
+  reset();
+  try {
+    // the server's loops leave host_client behind; in C it points past
+    // svs.clients by then, so it never matches the client being kicked
+    host_state.sv_player = guestClient.edict; // as SV_RunClients leaves it
+    sv_main.SV_SendClientMessages();
     cmd.Cmd_ExecuteString("kick Guest", cmd.src_command);
     assertEqual(guestClient.active, false, "guest dropped");
     assertEqual(hostClient.active, true, "host stays");

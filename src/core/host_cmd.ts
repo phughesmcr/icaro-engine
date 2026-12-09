@@ -89,6 +89,7 @@ import {
   Cmd_Argv,
   Cmd_ExecuteString,
   Cmd_ForwardToServer,
+  src_client,
   src_command,
 } from "./console/cmd.ts";
 import {
@@ -1684,8 +1685,12 @@ function Host_Kick_f() {
       who = save!.name; // a client sent it
     }
 
-    // can't kick yourself!
-    if (host_state.host_client === save) {
+    // can't kick yourself! C's server loops leave host_client one past
+    // svs.clients, so from the console save is never a client; these leave
+    // it on the last one, so only a client's own kick is checked
+    if (
+      cmd_state.cmd_source === src_client && host_state.host_client === save
+    ) {
       host_state.host_client = save;
       return;
     }
