@@ -54,6 +54,7 @@ import type {
 import type { PendingPacket } from "../net_channel.ts";
 import {
   MAX_PENDING_MESSAGES_CLIENT,
+  MAX_QUEUED_UNRELIABLE_CLIENT,
   NetChannel_BuildHello,
   NetChannel_EnsureSequencer,
   NetChannel_InitSocketSequence,
@@ -177,8 +178,12 @@ class WebSocketConnection {
   constructor(socket: WebSocket) {
     this.socket = socket;
 
+    // Every server update is kept for CL_ReadFromServer, up to the newest
+    // MAX_QUEUED_UNRELIABLE_CLIENT, so none of their events is skipped
     this.sequencer = new NetChannel_Sequencer({
       maxPendingMessages: WS_MAX_PENDING_MESSAGES,
+      maxUnreliableRun: 0,
+      maxQueuedUnreliable: MAX_QUEUED_UNRELIABLE_CLIENT,
     });
     this.pendingMessages = this.sequencer.pendingMessages;
     this.connected = false;

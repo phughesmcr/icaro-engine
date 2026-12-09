@@ -4,14 +4,17 @@
 // on stdout as "@netplay {json}" lines, is told "go" and "quit" on stdin, and
 // exits if stdin closes first, so it can't outlive a killed harness.
 
+import process from "node:process";
 import {
   headless_connect,
+  HEADLESS_FRAMETIME,
   headless_init,
   headless_run,
 } from "../../src/app/headless_host.ts";
 import { contentGame } from "../../src/app/client_games.ts";
 import { read } from "../../src/app/dev/netplay.ts";
 import { Cbuf_AddText } from "../../src/core/console/cmd.ts";
+import { cl_event_counts } from "../../src/core/client/cl_parse.ts";
 import { cl, cls } from "../../src/core/client/client.ts";
 import {
   CL_CalcPing,
@@ -86,6 +89,8 @@ export interface netplay_client_config_t {
   flood: number;
   /** The room's server frame, seconds */
   ticrate: number;
+  /** Frames a second the client runs once signed on; 0 for the default 72 */
+  fps: number;
   seconds: number;
   settle: number;
 }
@@ -98,6 +103,13 @@ export interface netplay_summary_t {
   max: number;
   /** Records overwritten before they were read */
   dropped: number;
+}
+
+export interface netplay_parsed_t {
+  snapshots: number;
+  maxPerFrame: number;
+  sounds: number;
+  tempents: number;
 }
 
 export interface netplay_client_result_t {
@@ -128,6 +140,13 @@ export interface netplay_client_result_t {
   snapshots: netplay_snapshots_t;
   /** Snapshots the server said it held back (svc_chokecount) */
   choked: number;
+  /**
+   * What the client parsed: unreliable messages (each a snapshot), the most
+   * in one frame, and the sounds and temp entities in all messages
+   */
+  parsed: netplay_parsed_t;
+  /** The client process's CPU time in the window, user plus system */
+  cpuMs: number;
   /** How far another player moved on screen per client frame */
   drawn: netplay_drawn_t;
   /** What the probe sent and saw take effect */
@@ -188,6 +207,9 @@ function summary(values: number[], dropped: number): netplay_summary_t {
   };
 }
 
+/** The client's frame once signed on: config.fps, else the default */
+let frametime = HEADLESS_FRAMETIME;
+
 /**
  * Runs the client on the wall clock for seconds, giving each command at its
  * time; each() runs before every frame.
@@ -207,7 +229,7 @@ async function play(
     }
     each(time);
     return false;
-  });
+  }, frametime);
 }
 
 /** The socket's counts, when the profile is applied there */
@@ -321,6 +343,11 @@ async function measure(
 
   const choked = NET_DiagGet(cls.netcon)?.choked ?? 0;
   const counts = lossCounts();
+  const events = { ...cl_event_counts };
+  const parsedStart = net_counts.unreliableMessagesReceived;
+  let parsedLast = parsedStart;
+  let maxPerFrame = 0;
+  const cpu = process.cpuUsage();
   const bytes = { ...socket_bytes };
   const start = performance.now();
   let next_collect = 1;
@@ -328,6 +355,10 @@ async function measure(
   await play(config.moves, config.seconds, (time) => {
     if (flood !== null) NET_SendUnreliableMessage(cls.netcon, flood);
     sample(time);
+    // what the last frame parsed (each() runs before the frame)
+    const parsedNow = net_counts.unreliableMessagesReceived;
+    maxPerFrame = Math.max(maxPerFrame, parsedNow - parsedLast);
+    parsedLast = parsedNow;
     if (cl.mtime[0] !== snapshot_time) {
       snapshot_time = cl.mtime[0];
       snapshot_times.push(time);
@@ -338,6 +369,17 @@ async function measure(
     }
   });
   const seconds = (performance.now() - start) / 1000;
+  const used = process.cpuUsage(cpu);
+  maxPerFrame = Math.max(
+    maxPerFrame,
+    net_counts.unreliableMessagesReceived - parsedLast,
+  );
+  const parsed: netplay_parsed_t = {
+    snapshots: net_counts.unreliableMessagesReceived - parsedStart,
+    maxPerFrame,
+    sounds: cl_event_counts.sounds - events.sounds,
+    tempents: cl_event_counts.tempents - events.tempents,
+  };
   collect();
   if (cls.state !== ca_connected) {
     throw new Error("lost the connection during the measured window");
@@ -366,6 +408,8 @@ async function measure(
     frames,
     snapshots: snapshot_gaps(snapshot_times, seconds),
     choked: (NET_DiagGet(cls.netcon)?.choked ?? 0) - choked,
+    parsed,
+    cpuMs: (used.user + used.system) / 1000,
     drawn: drawn_steps(samples.filter(Boolean), config.ticrate),
     inputs: probe === null ? null : probe.result(),
     remoteSteps: { ...summary(steps, dropped.moves), maxGap: max_gap },
@@ -433,6 +477,7 @@ async function main() {
     );
   }
   await headless_connect(config.url);
+  if (config.fps > 0) frametime = 1 / config.fps;
   // The next client joins after this: get out of its way
   if (config.join.length > 0) {
     await play(config.join, Math.max(...config.join.map((m) => m.at)) + 0.2);
@@ -440,14 +485,14 @@ async function main() {
   report({ type: "ready" });
 
   // Stay connected while the others sign on
-  if (await headless_run(600, () => orders.go) === false) {
+  if (await headless_run(600, () => orders.go, frametime) === false) {
     throw new Error("no go from the harness");
   }
-  await headless_run(config.settle);
+  await headless_run(config.settle, undefined, frametime);
   report({ type: "result", result: await measure(config) });
 
   // Stay in the game until every client has measured: it sees the others
-  await headless_run(60, () => orders.quit);
+  await headless_run(60, () => orders.quit, frametime);
   Cbuf_AddText("disconnect\n");
   await headless_run((lag + jitter) / 1000 + 0.2); // let it get there
   Deno.exit(0);

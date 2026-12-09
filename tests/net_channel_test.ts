@@ -234,6 +234,63 @@ Deno.test("NetChannel_Sequencer keeps a run of unreliables up to maxUnreliableRu
   assertEqual(got.join(), "1,2,5,6,7,8", "delivered");
 });
 
+Deno.test("a client sequencer delivers every unreliable in order, the newest past its cap", () => {
+  const seq = new NetChannel_Sequencer({
+    maxUnreliableRun: 0,
+    maxQueuedUnreliable: 3,
+  });
+  const push = (reliable: boolean, byte: number) =>
+    assert(seq.push(reliable, new Uint8Array([byte])), "push " + byte);
+  const drain = () => {
+    const got: number[] = [];
+    for (let msg = seq.shift(); msg !== null; msg = seq.shift()) {
+      got.push(msg.data[0]);
+    }
+    return got.join();
+  };
+
+  // Under the cap nothing is coalesced, across a reliable too
+  push(false, 1);
+  push(false, 2);
+  push(true, 3);
+  assertEqual(drain(), "1,2,3", "all of them");
+  assertEqual(seq.unreliableDropped, 0, "none dropped");
+
+  // Past it the oldest unreliable goes; reliables stay, and stay in order
+  push(false, 1);
+  push(true, 2);
+  push(false, 3);
+  push(false, 4);
+  push(false, 5);
+  push(false, 6);
+  assertEqual(seq.pendingCount, 4, "three unreliables and the reliable");
+  assertEqual(drain(), "2,4,5,6", "the newest three");
+  assertEqual(seq.unreliableDropped, 2, "two dropped");
+
+  // A drop reuses the dropped entry: no allocation past the cap
+  push(false, 7);
+  push(false, 8);
+  push(false, 9);
+  const first = seq.pendingMessages[0];
+  push(false, 10);
+  assert(seq.pendingMessages[2] === first, "the oldest entry is reused");
+  assertEqual(drain(), "8,9,10", "in order");
+});
+
+Deno.test("a client sequencer's cap keeps the queue under maxPendingMessages", () => {
+  const seq = new NetChannel_Sequencer({
+    maxPendingMessages: 4,
+    maxUnreliableRun: 0,
+    maxQueuedUnreliable: 3,
+  });
+  for (let byte = 0; byte < 100; byte++) {
+    assert(seq.push(false, new Uint8Array([byte])), "push " + byte);
+  }
+  assertEqual(seq.pendingCount, 3, "capped");
+  assert(seq.push(true, new Uint8Array([100])), "a reliable still fits");
+  assertEqual(seq.shift()!.data[0], 97, "the newest three, oldest first");
+});
+
 Deno.test("NetChannel_Sequencer enforces maxPendingMessages cap and wraps plain fixtures", () => {
   const seq = new NetChannel_Sequencer({ maxPendingMessages: 2 });
   assert(seq.push(true, new Uint8Array([1])), "1st fits");
