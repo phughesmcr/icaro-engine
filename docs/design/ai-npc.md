@@ -303,7 +303,8 @@ playing, and p95 includes those empty-answer runs.
 
 Phase 1 of the proactive companion: no model. `server/npc_tactics.ts` detects,
 `server/npc_speech.ts` decides what is said, for templates, answers and
-QuakeC's barks alike. `games/companion/README.md`, "What he says unasked", has
+QuakeC's barks alike (a game with no server code has only the barks, printed
+by QuakeC). `games/companion/README.md`, "What he says unasked", has
 the events and limits. Whether a danger call is worth its interruption has not
 been tried by players.
 
