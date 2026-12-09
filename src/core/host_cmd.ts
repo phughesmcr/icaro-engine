@@ -6,6 +6,7 @@ import {
   COM_GameDirIsValid,
   Sys_FloatTime,
   Sys_Printf,
+  URLCfg_MapPathIsSafe,
 } from "../platform/sys.ts";
 import { INPUT_RegisterPort } from "../platform/input_port.ts";
 import {
@@ -2122,6 +2123,13 @@ function Host_Loadgame_f() {
   // If the map file isn't loaded yet, fetch it on demand
   const mapfilename = "maps/" + mapname + ".bsp";
   if (COM_FindFile(mapfilename) === null) {
+    // Not in C (no fetch there): a save can be imported, so its map name is
+    // untrusted and checked as a server's would be before it reaches a URL
+    if (!URLCfg_MapPathIsSafe(mapfilename)) {
+      Con_Printf("Savegame has a bad map name: %s\n", mapname);
+      Host_InvalidateSave(name);
+      return;
+    }
     Con_Printf("Fetching %s...\n", mapfilename);
     COM_EnsureFile(mapfilename).then((success) => {
       if (success) {

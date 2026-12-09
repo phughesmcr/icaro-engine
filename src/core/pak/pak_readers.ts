@@ -185,6 +185,8 @@ export interface OpenLazyPackOptions extends LoadPackOptions {
   onProgress?: com_progress_t;
   /** Optional system log printf sink for summary fetch statistics. */
   sysPrintf?: (fmt: string, ...args: unknown[]) => void;
+  /** The pak's size in bytes; entries reaching past it are dropped. */
+  paksize?: number;
 }
 
 /**
@@ -208,6 +210,7 @@ export async function openLazyPack(
     filename,
     await reader.read(dirofs, dirlen),
     options,
+    options !== undefined ? options.paksize : undefined,
   );
   pack.reader = reader;
 
@@ -309,7 +312,7 @@ export async function openBlobPak(
         filename,
         reader,
         header,
-        options,
+        { ...options, paksize: blob.size },
       );
     }
 
