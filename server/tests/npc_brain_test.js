@@ -16,6 +16,7 @@ import {
   statusLine,
   supportsGoal,
   systemPrompt,
+  waitPlace,
 } from "../npc_brain.ts";
 import { companionName, parseSpot, spotToken } from "../npc_companion.ts";
 
@@ -1138,6 +1139,104 @@ Deno.test("a companion already holding is not told to stay again", async () => {
     "enemy",
   );
   assert(systemPrompt("Grix", "Gruff.", true).includes("companion"), "prompt");
+});
+
+const EXIT = {
+  token: "ent:9:trigger_changelevel:",
+  kind: "exit",
+  name: "exit",
+  description: "the way out of the level",
+  distance: 600,
+  inUse: false,
+  slot: -1,
+  id: "exit",
+};
+const DOOR = {
+  token: "ent:8:door:",
+  kind: "door",
+  name: "door",
+  description: "a door",
+  distance: 300,
+  inUse: false,
+  slot: -1,
+  id: "door_1",
+};
+
+function waitSetup() {
+  const ctx = companionSetup("follow");
+  ctx.world.list = [FOLLOW_ANA, DOOR, EXIT, MONSTER];
+  return ctx;
+}
+
+Deno.test("waiting at a place goes there; plain waiting stays", async () => {
+  const byId = new Map([[DOOR.id, DOOR], [EXIT.id, EXIT], [
+    MONSTER.id,
+    MONSTER,
+  ]]);
+  assertEqual(waitPlace("wait for us at the exit", byId), "exit");
+  assertEqual(waitPlace("meet me at the door", byId), "door_1");
+  assertEqual(waitPlace("wait", byId), null);
+  assertEqual(waitPlace("wait, don't move", byId), null);
+  assertEqual(waitPlace("wait here", byId), null);
+  assertEqual(waitPlace("wait at the lighthouse", byId), null);
+  assert(!asksToStop("wait for us at the exit"), "a place is not a stop");
+  assert(asksToStop("wait, don't move"), "still a stop");
+  assert(asksToStop("wait"), "still a stop");
+
+  for (
+    const [line, reply, expect] of [
+      ["Grix, wait for us at the exit", "stay", "exit"],
+      ["Grix, meet us at the exit", "follow_player_1", "exit"],
+      ["Grix, wait at the door", "stay", "door_1"],
+      ["Grix, wait at the exit", "exit", "exit"],
+    ]
+  ) {
+    const ctx = waitSetup();
+    ctx.brain.onChat("player:0:Ana", "Ana", line, 20);
+    ctx.brain.step();
+    await answer(ctx, ctx.calls[0], { goal: reply, say: "Ok.", use: false });
+    assertEqual(ctx.world.goals.length, 1, line);
+    const want = { exit: EXIT, door_1: DOOR }[expect].token;
+    assertEqual(ctx.world.goals[0][0], want, line);
+  }
+  const ctx = waitSetup();
+  ctx.brain.onChat("player:0:Ana", "Ana", "Grix, wait, don't move", 20);
+  ctx.brain.step();
+  await answer(ctx, ctx.calls[0], { goal: "stay", say: "Ok.", use: false });
+  assertEqual(ctx.world.goals.length, 1, "a plain wait still stays");
+});
+
+Deno.test("a place he does not know sends him nowhere, and he names two he does", async () => {
+  for (
+    const [line, reply] of [
+      ["Grix, walk to the throne room", "follow_player_1"],
+      ["Grix, meet us at the bridge", "follow_player_1"],
+      ["Grix, wait at the lighthouse", "stay"],
+    ]
+  ) {
+    const ctx = waitSetup();
+    ctx.brain.onChat("player:0:Ana", "Ana", line, 20);
+    ctx.brain.step();
+    await answer(ctx, ctx.calls[0], { goal: reply, say: "Ok.", use: false });
+    assertEqual(ctx.world.goals.length, 0, line);
+    assertEqual(ctx.world.said.length, 1, line);
+    assert(
+      /don't know that place\. I know the door and the exit\./.test(
+        ctx.world.said[0],
+      ),
+      ctx.world.said[0],
+    );
+  }
+  const hall = setup();
+  hall.world.list = [FOUNTAIN, ANA];
+  hall.brain.onChat("player:0:Ana", "Ana", "Grix, walk to the throne room", 20);
+  hall.brain.step();
+  await answer(hall, hall.calls[0], {
+    goal: "player_1",
+    say: "Heading to Ana!",
+    use: false,
+  });
+  assertEqual(hall.world.goals.length, 0, "the hall's NPC is not sent to Ana");
 });
 
 Deno.test("a companion hears his squad from across the map, the hall's NPC only within earshot", () => {

@@ -149,7 +149,14 @@ his mode, who he follows and what he is told to kill.
 Only a line meant for him is answered: it has his name in it, or it is from a
 player he answered in the last 20 seconds. This holds for the hall's NPC too.
 A companion hears every player on the map; the hall's NPC, only those within
-640 units. A goal the model picks that the line does not ask for (a goal on
+640 units. "Wait for us at the exit", "meet me at the door" and "wait in the middle of
+the room" are orders to go there and hold it, not to stay: the model often says
+`stay` to them, so the brain finds the place the line names (`waitPlace`) and
+sends him there; "wait", "wait here" and "wait, don't move" stay. A place he
+does not have ("walk to the throne room", "wait at the lighthouse") sends him
+nowhere, and he says so and names up to two he knows. The hall's NPC is never
+sent to a player for a place.
+A goal the model picks that the line does not ask for (a goal on
 small talk, a monster the line does not name) is dropped and the line is
 answered in words only (`supportsGoal`), as is a dead or slow model's silence:
 he keeps following and fighting without one.
@@ -177,9 +184,11 @@ little above the waypoint and then goes across it (the graph's link from node to
 node cuts the shaft's corner); down, he goes across first and then down. He
 does not always find a hull-wide hole in a pool's floor (on lq_e1m1, at
 160,-944,-232, he hovers over it and stays within the leader's reach, 75 units
-above them). `check/terrain.js` runs six cases on lq_e1m1 and lq_e1m3: two
-drops, into the slime pit and out of it onto the bank, and down a shaft and
-up it.
+above them). `check/terrain.js` runs seven cases on lq_e1m1 and lq_e1m3: two
+drops, into the slime pit and out of it onto the bank, down a shaft and
+up it, and a swimmer with no way to a player nobody sees, whom the catch-up
+brings (9 times in 20 s: the player has no walking way to him). A swimmer a
+player sees is left to swim: the catch-up is for when nobody sees him.
 
 ## What he does not do
 

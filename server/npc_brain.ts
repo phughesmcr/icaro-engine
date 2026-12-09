@@ -324,7 +324,7 @@ Rules:
 - "goal" is an order. Set it ONLY when a player tells you to follow, come, hold, go somewhere or kill something. For small talk, questions and thanks set "goal" to null: null means keep doing what you are doing.
 - Pick a target by its NAME: the one whose quoted name is what the player said (a door, the button, the ogre, the exit, a health pack). If no target has that name (a throne room, an armory, a shambler that is not listed), set "goal" to null and say you do not see it. Never pick some other target instead.
 - "follow me", "come with me", "come here", "come to me": set "goal" to the follow_player id of the player who SAID it (the id in that player's <player id=...> tag), so you follow them.
-- "hold here", "stay", "wait here", "stop", "guard this", "don't move": set "goal" to "stay". You stand where you are and fight what comes. If a place is named ("wait at the exit", "stand in the center"), go there instead.
+- "hold here", "stay", "wait here", "stop", "guard this", "don't move": set "goal" to "stay". You stand where you are and fight what comes. If a place is named ("wait at the exit", "wait for us at the door", "meet me at the exit", "stand in the center"), do not stay: set "goal" to that place's id, and you hold it when you get there. "wait" or "wait here" alone is "stay".
 - "go to ..." a door, button, item or the exit: set "goal" to that target's id. You walk there and wait there. "go over there", "go there", "where I'm looking" mean spot_look; the middle or center of the room means spot_center; a corner means the matching spot_corner id.
 - "kill ...", "attack ...", "shoot ...", "get ..." a monster: set "goal" to that monster's id; you go and fight it, then come back to follow.
 - A target marked "you are already there" is where you stand. If asked to go to it, set "goal" to "stay" and say you are already there.
@@ -337,6 +337,9 @@ NEW player_2 "Grix, follow me" -> {"goal": "follow_player_2", "say": "Right behi
 NEW player_1 "Grix, hold this position" -> {"goal": "stay", "say": "Holding.", "use": false}
 NEW player_1 "Grix, go over there" -> {"goal": "spot_look", "say": "On my way.", "use": false}
 NEW player_1 "Grix, wait in the middle of the room" -> {"goal": "spot_center", "say": "Middle, got it.", "use": false}
+NEW player_1 "Grix, wait for us at the exit" -> {"goal": "exit", "say": "Exit. I'll hold it.", "use": false}
+NEW player_1 "Grix, meet me at the door" -> {"goal": "door_2", "say": "At the door.", "use": false}
+NEW player_1 "Grix, wait at the lighthouse" (no target is named lighthouse) -> {"goal": null, "say": "No lighthouse here.", "use": false}
 NEW player_1 "Grix, kill the ogre" -> {"goal": "monster_2", "say": "Ogre. Easy.", "use": false}
 NEW player_1 "Grix, how are you?" -> {"goal": null, "say": "Still standing.", "use": false}
 NEW player_1 "Grix, thanks" -> {"goal": null, "say": "Any time.", "use": false}
@@ -429,8 +432,24 @@ const NOT_STOP =
  * misses some; a line like "stop talking" still counts.
  */
 export function asksToStop(text: string): boolean {
-  return STOP_ASKED.test(text) && !NOT_STOP.test(text);
+  return STOP_ASKED.test(text) && !NOT_STOP.test(text) && !WAIT_AT.test(text);
 }
+
+/** "Wait for us at the exit", "meet me at the door": go there, then hold */
+const WAIT_AT =
+  /\b(wait|stay|hold|stand|guard|meet|rendezvous)\b[^.!?]*\b(at|by|near|beside|outside|inside|in|over|next to|in front of)\s+(the|a|an|that|this|those|there)\b/i;
+
+/** The same with a thing named: a place he has to know */
+const WAIT_AT_NAMED =
+  /\b(wait|stay|hold|stand|guard|meet|rendezvous)\b[^.!?]*\b(at|by|near|beside|outside|next to|in front of)\s+(the|a|an|that|this)\b/i;
+
+/** "to the library", "at the bridge": a place named, not a player */
+const PLACE_PHRASE =
+  /\b(to|at|in|into|by|near|toward|towards|over to|over by)\s+(the|a|an|that|this)\s+[a-z]/i;
+
+/** A player line that asks him to go to or wait at somewhere */
+const PLACE_ASK =
+  /\b(go|walk|run|head|take|bring|wait|meet|stay|stand|move|get)\b[^.!?]*\b(to|at|into|toward|towards|by|near|beside|outside)\s+(the|a|an|that|this)\b/i;
 
 const WORDS: Readonly<Record<string, RegExp>> = {
   door: /\b(doors?|gates?|entrance|through|open)\b/i,
@@ -469,7 +488,9 @@ export function supportsGoal(
   if (t === undefined) return false;
   const named = nameWords(t.name);
   if (named !== null && named.test(text)) return true;
-  if (t.kind === "player") return WORDS.follow.test(text);
+  if (t.kind === "player") {
+    return WORDS.follow.test(text) && !PLACE_PHRASE.test(text);
+  }
   if (t.kind === "monster") return WORDS.monster.test(text);
   if (t.kind === "item") return WORDS.item.test(text);
   if (t.kind === "spot") {
@@ -480,6 +501,42 @@ export function supportsGoal(
       WORDS.spot_corner.test(text);
   }
   return (WORDS[t.kind] ?? /$^/).test(text);
+}
+
+/**
+ * The place a "wait at ..." line names: the nearest target of the kind it
+ * says, or null when it names none he knows (or is not that kind of line).
+ */
+export function waitPlace(
+  text: string,
+  byId: ReadonlyMap<string, NpcTarget>,
+): string | null {
+  if (!WAIT_AT.test(text) || NOT_STOP.test(text)) return null;
+  for (const [id, t] of byId) {
+    if (t.kind === "player" || t.kind === "monster") continue;
+    if (t.kind === "item") {
+      const named = nameWords(t.name);
+      if (named === null || !named.test(text)) continue;
+      return id;
+    }
+    if (supportsGoal(id, t, text)) return id;
+  }
+  return null;
+}
+
+/** "I know the door and the exit": up to two places he could be sent to */
+function knownPlaces(byId: ReadonlyMap<string, NpcTarget>): string {
+  const names: string[] = [];
+  for (const t of byId.values()) {
+    if (
+      (t.kind === "door" || t.kind === "button" || t.kind === "exit" ||
+        t.kind === "place") && !names.includes(t.name)
+    ) names.push(t.name);
+    if (names.length === 2) break;
+  }
+  return names.length === 0 ?
+    "I don't know that place." :
+    `I don't know that place. I know the ${names.join(" and the ")}.`;
 }
 
 /** A say about walking somewhere, which is stale once he has got there. */
@@ -924,24 +981,49 @@ export class NpcBrain {
     }
     let goal = reply.goal;
     let say = reply.say;
-    // The companion goes only where the line says: an order the words do not
-    // support is chat, or a place that is not on the list
-    if (
-      goal !== null && snap.lineNumbers.length > 0 &&
-      this.world.npc()?.companion !== undefined &&
-      !supportsGoal(
-        goal,
-        goal === "stay" ? undefined : snap.byId.get(goal),
-        snap.said,
-      )
-    ) {
-      goal = null;
-      token = null;
-      say = this.answer(null, [
-        "I don't see that.",
-        "Not sure what you mean.",
-        "Can't find that one.",
-      ]);
+    const companion = this.world.npc()?.companion !== undefined;
+    // "Wait for us at the exit": the model says stay (or follows the speaker);
+    // he goes to the place named, then holds it
+    if (companion && snap.lineNumbers.length > 0) {
+      const target = goal === null || goal === "stay" ?
+        undefined :
+        snap.byId.get(goal);
+      if (
+        goal === null || goal === "stay" || target?.kind === "player" ||
+        !supportsGoal(goal, target, snap.said)
+      ) {
+        const place = waitPlace(snap.said, snap.byId);
+        if (place !== null) {
+          goal = place;
+          token = snap.byId.get(place)?.token ?? null;
+        }
+      }
+    }
+    // He goes only where the line says: an order the words do not support is
+    // chat, or a place that is not on the list. A player is never the answer
+    // to a place (the hall's NPC too).
+    if (goal !== null && snap.lineNumbers.length > 0) {
+      const t = goal === "stay" ? undefined : snap.byId.get(goal);
+      // the hall's NPC is gated only on this: a place named, a player picked
+      const playerForPlace = !companion && t?.kind === "player" &&
+        PLACE_PHRASE.test(snap.said) &&
+        !(nameWords(t.name)?.test(snap.said) ?? false);
+      if (
+        (companion && !supportsGoal(goal, t, snap.said)) || playerForPlace ||
+        (companion && goal === "stay" && WAIT_AT_NAMED.test(snap.said) &&
+          !NOT_STOP.test(snap.said))
+      ) {
+        goal = null;
+        token = null;
+        say = this.answer(
+          null,
+          PLACE_ASK.test(snap.said) ? [knownPlaces(snap.byId)] : [
+            "I don't see that.",
+            "Not sure what you mean.",
+            "Can't find that one.",
+          ],
+        );
+      }
     }
     // He is told to stop and the model answers null: a null goal would leave
     // a walking NPC walking, so stop him; either way he answers

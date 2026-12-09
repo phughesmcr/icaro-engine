@@ -8,6 +8,10 @@
 // he ends within 150 units of the player and within 64 of his height (a body
 // is 56 tall) without the catch-up teleport
 // bringing him (the teleport is the fallback, and would hide a failure).
+// A case with `catchup` is the fallback itself: the player is somewhere the
+// graph has no walking way to and no player sees him, so he is stuck, and he
+// passes when the catch-up brought him within 640 units of the player
+// (nav_spot is 160 to 480 from them).
 // Drops: the engine's walk graph has drop links, and a step of more than 18
 // units is out of walkmove's reach, so he goes off the ledge (comp_think).
 // Water: he swims along the graph's water links, straight at the next
@@ -49,6 +53,13 @@ const CASES = [
     name: "swim 300 units up the shaft to the surface",
     grix: [2560, 32, -330],
     player: [2528, 32, -32],
+  },
+  {
+    map: "lq_e1m1",
+    name: "stuck in the slime pit, no way to a player nobody sees",
+    grix: [384, 640, -376],
+    player: [736, 2200, 216],
+    catchup: true,
   },
 ];
 
@@ -137,7 +148,9 @@ export default async function ({ open }) {
           reached_s: reached,
           teleports,
           end_dz: dz,
-          pass: dist <= 150 && dz <= 64 && teleports === 0,
+          pass: c.catchup === true ?
+            teleports >= 1 && dist <= 640 :
+            dist <= 150 && dz <= 64 && teleports === 0,
         });
       }
       return results;
