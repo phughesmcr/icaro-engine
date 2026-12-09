@@ -34,7 +34,7 @@ import { qc_services } from "./qc_services.ts";
 let m_multiplayer_cursor = 0;
 const MULTIPLAYER_ITEMS = 3;
 
-export function M_Menu_MultiPlayer_f() {
+export function M_Menu_MultiPlayer_f(): void {
   setKeyDest(key_menu);
   menu_state.m_state = m_multiplayer;
   menu_state.m_entersound = true;
@@ -44,7 +44,7 @@ export function M_Menu_MultiPlayer_f() {
 function M_MultiPlayer_Draw() {
   M_DrawTransPic(16, 4, qc_services.Draw_CachePic(menu_game.pics.plaque));
   const p = qc_services.Draw_CachePic(menu_game.pics.multiplayer);
-  M_DrawPic((320 - (p ? p.width : 0)) / 2, 4, p);
+  M_DrawPic((320 - (p !== null ? p.width : 0)) / 2, 4, p);
   M_DrawTransPic(
     72,
     32,
@@ -59,7 +59,7 @@ function M_MultiPlayer_Draw() {
   );
 
   // Error message from connection attempt
-  if (menu_state.m_return_reason) {
+  if (menu_state.m_return_reason.length !== 0) {
     M_PrintWhite(72, 97, menu_state.m_return_reason);
   }
 }

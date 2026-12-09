@@ -1025,7 +1025,7 @@ export function V_RenderView(): void {
     // intermission / finale rendering
     V_CalcIntermissionRefdef();
   } else {
-    if (!cl.paused) {
+    if (cl.paused === 0) {
       V_CalcRefdef();
     }
   }

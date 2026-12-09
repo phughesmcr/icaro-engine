@@ -46,11 +46,11 @@ const LIST_ROW = 10;
 const LIST_TOP = 48;
 
 // gfx.wad's pictures, loaded once by HUD_Init
-const digits: ClientPic[] = [];
-const low_digits: ClientPic[] = [];
+const digits: ClientPic[] = new Array(10).fill(null);
+const low_digits: ClientPic[] = new Array(10).fill(null);
 /** from the healthiest to the weakest */
-const faces: ClientPic[] = [];
-const pain_faces: ClientPic[] = [];
+const faces: ClientPic[] = new Array(5).fill(null);
+const pain_faces: ClientPic[] = new Array(5).fill(null);
 let complete_pic: ClientPic = null;
 let finale_pic: ClientPic = null;
 
@@ -186,7 +186,7 @@ function HUD_DrawContents() {
     if (hasScores === false && showscores) HUD_DrawPlayers();
     return;
   }
-  if (cl.intermission) return;
+  if (cl.intermission !== 0) return;
 
   if (HUD_HealthShown()) HUD_DrawHealth();
   if (showscores) HUD_DrawPlayers();

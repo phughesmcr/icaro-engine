@@ -40,7 +40,7 @@ let hud_lines = 0;
 export const sbar_strips = new Float64Array(4);
 
 /** SCR_Init's HUD cvars, registered where gl_screen.c registered them */
-export function SCR_InitHud() {
+export function SCR_InitHud(): void {
   Cvar_RegisterVariable(scr_sbaralpha);
   Cvar_RegisterVariable(scr_sbarscale);
   Cvar_RegisterVariable(scr_hudstyle);
@@ -51,7 +51,7 @@ export function SCR_InitHud() {
  * changed since the last call, or a client program's HUD (CSQC) was loaded or
  * unloaded, so the refdef must be recalculated.
  */
-export function SCR_HudLayoutChanged() {
+export function SCR_HudLayoutChanged(): boolean {
   let changed = false;
 
   // QS: scr_sbaralpha has a callback that recalculates the refdef
@@ -85,7 +85,7 @@ export function SCR_HudLayoutChanged() {
  * viewsize `size` (120 for intermission), in the UI-scale units of
  * vrectScale. Sets sbar_state.sb_lines, which chooses what Sbar_Draw draws.
  */
-export function SCR_HudLines(size: number, vrectScale: number) {
+export function SCR_HudLines(size: number, vrectScale: number): number {
   let sb_lines;
   // Ironwail: with CSQC_DrawHud the view is full height
   if (size >= 120 || CL_HasCSQCHud()) {
@@ -127,8 +127,8 @@ export function SCR_HudLines(size: number, vrectScale: number) {
  * runs: sb_lines is 0 then. Leaves the default canvas current, with no
  * clipping.
  */
-export function SCR_SbarStrips() {
-  if (hud_lines === 0 || cl.intermission) return 0;
+export function SCR_SbarStrips(): number {
+  if (hud_lines === 0 || cl.intermission !== 0) return 0;
 
   // the bar's canvas, to place its edges as Sbar_DrawPic does
   Draw_SetCanvasScale(scr_sbarscale.value);
@@ -156,7 +156,7 @@ export function SCR_SbarStrips() {
  * Sbar_Draw: the tiles beside the status bar on the default canvas, then the
  * bar on its own (Ironwail CANVAS_SBAR, scr_sbarscale)
  */
-export function SCR_DrawSbar() {
+export function SCR_DrawSbar(): void {
   const strips = SCR_SbarStrips();
   if (strips > 0) {
     // the same canvas, so the same tile pattern, as SCR_TileClear's borders

@@ -113,7 +113,7 @@ function M_UnbindCommand(command: string) {
   }
 }
 
-export function M_Menu_Keys_f() {
+export function M_Menu_Keys_f(): void {
   setKeyDest(key_menu);
   menu_state.m_state = m_keys;
   menu_state.m_entersound = true;
@@ -165,7 +165,7 @@ function M_Keys_ClickScroll(_vx: number, vy: number) {
 
 function M_Keys_Draw() {
   const p = qc_services.Draw_CachePic(menu_game.pics.keys);
-  M_DrawPic((320 - (p ? p.width : 0)) / 2, 4, p);
+  M_DrawPic((320 - (p !== null ? p.width : 0)) / 2, 4, p);
 
   if (menu_state.bind_grab) {
     M_Print(12, 32, "Press a key or button for this action");

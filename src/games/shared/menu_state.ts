@@ -183,11 +183,11 @@ export function M_Row(
   return { id: id, label: label.trim(), kind: kind, value: value };
 }
 
-export function M_OnOff(on: number | boolean) {
+export function M_OnOff(on: boolean): "on" | "off" {
   return on ? "on" : "off";
 }
 
-export function M_Percent(r: number) {
+export function M_Percent(r: number): string {
   return Math.round(Math.min(Math.max(r, 0), 1) * 100) + "%";
 }
 

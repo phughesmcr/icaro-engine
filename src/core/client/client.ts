@@ -234,7 +234,7 @@ export class client_state_t {
   declare viewheight: number;
   declare crouch: number;
   /** C qboolean: CL_Clear sets false, svc_setpause stores the byte read */
-  declare paused: boolean | number;
+  declare paused: number; // C qboolean: svc_setpause's byte, or 1 for a paused demo
   declare onground: boolean;
   declare inwater: boolean;
   /** 0, or 1 intermission, 2 finale, 3 cutscene */
@@ -316,7 +316,7 @@ export class client_state_t {
     this.viewheight = 0;
     this.crouch = 0; // local amount for smoothing stepups
 
-    this.paused = false; // send over by server
+    this.paused = 0; // send over by server
     this.onground = false;
     this.inwater = false;
 

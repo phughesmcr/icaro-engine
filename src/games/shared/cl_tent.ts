@@ -60,7 +60,7 @@ let cl_sfx_ric2: sfx_t | null = null;
 let cl_sfx_ric3: sfx_t | null = null;
 let cl_sfx_r_exp3: sfx_t | null = null;
 
-export function CL_InitTEnts() {
+export function CL_InitTEnts(): void {
   cl_sfx_wizhit = S_PrecacheSound("wizard/hit.wav");
   cl_sfx_knighthit = S_PrecacheSound("hknight/hit.wav");
   cl_sfx_tink1 = S_PrecacheSound("weapons/tink1.wav");
@@ -117,7 +117,7 @@ function CL_ParseBeam(m: model_t) {
   Con_Printf("beam list overflow!\n");
 }
 
-export function CL_ParseTEnt() {
+export function CL_ParseTEnt(): void {
   const pos = new Float32Array(3);
 
   const type = MSG_ReadByte();
@@ -296,11 +296,11 @@ function CL_NewTempEntity() {
 // mixed, so neighbouring seeds give unrelated rolls, as rand() does.
 let _tent_seed = 0;
 
-export function CL_TEntSRand(seed: number) {
+export function CL_TEntSRand(seed: number): void {
   _tent_seed = seed | 0;
 }
 
-export function CL_TEntRand() {
+export function CL_TEntRand(): number {
   _tent_seed = (_tent_seed + 0x6D2B79F5) | 0;
   let t = _tent_seed;
   t = Math.imul(t ^ (t >>> 15), t | 1);
@@ -312,7 +312,7 @@ export function CL_TEntRand() {
 const _beam_dist = new Float32Array(3);
 const _beam_org = new Float32Array(3);
 
-export function CL_UpdateTEnts() {
+export function CL_UpdateTEnts(): void {
   num_temp_entities = 0;
 
   CL_TEntSRand(Math.floor(cl.time * 1000)); //johnfitz -- freeze beams when paused
@@ -364,7 +364,7 @@ export function CL_UpdateTEnts() {
     let d = VectorNormalize(dist);
     while (d > 0) {
       const ent = CL_NewTempEntity();
-      if (!ent) {
+      if (ent === null) {
         return;
       }
       VectorCopy(org, ent.origin);

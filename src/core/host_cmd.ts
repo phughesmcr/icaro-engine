@@ -1169,7 +1169,7 @@ function Host_Pause_f() {
   if (clhost !== null && clhost.cls.demoplayback) {
     const cls = clhost.cls;
     cls.demopaused = cls.demopaused !== true;
-    clhost.cl.paused = cls.demopaused;
+    clhost.cl.paused = cls.demopaused === true ? 1 : 0;
     return;
   }
 

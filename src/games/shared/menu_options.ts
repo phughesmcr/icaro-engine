@@ -139,11 +139,11 @@ function M_AdjustSliders(dir: number) {
       break;
 
     case 11: // lookspring
-      Cvar_SetValue("lookspring", !lookspring.value ? 1 : 0);
+      Cvar_SetValue("lookspring", lookspring.value === 0 ? 1 : 0);
       break;
 
     case 12: // lookstrafe
-      Cvar_SetValue("lookstrafe", !lookstrafe.value ? 1 : 0);
+      Cvar_SetValue("lookstrafe", lookstrafe.value === 0 ? 1 : 0);
       break;
 
     case 13: // crosshair
@@ -244,7 +244,7 @@ const optionsRows: readonly OptionsRow[] = [
 const OPTIONS_ITEMS = optionsRows.length;
 let m_options_cursor = 0;
 
-export function M_Menu_Options_f() {
+export function M_Menu_Options_f(): void {
   setKeyDest(key_menu);
   menu_state.m_state = m_options;
   menu_state.m_entersound = true;
@@ -253,7 +253,7 @@ export function M_Menu_Options_f() {
 function M_Options_Draw() {
   M_DrawTransPic(16, 4, qc_services.Draw_CachePic(menu_game.pics.plaque));
   const p = qc_services.Draw_CachePic(menu_game.pics.options);
-  M_DrawPic((320 - (p ? p.width : 0)) / 2, 4, p);
+  M_DrawPic((320 - (p !== null ? p.width : 0)) / 2, 4, p);
 
   for (let i = 0; i < OPTIONS_ITEMS; i++) {
     const row = optionsRows[i];
@@ -404,7 +404,7 @@ export const optionsScreen: MenuScreen = M_Screen({
 
 // VIDEO MENU (stub)
 
-export function M_Menu_Video_f() {
+export function M_Menu_Video_f(): void {
   setKeyDest(key_menu);
   menu_state.m_state = m_video;
   menu_state.m_entersound = true;
