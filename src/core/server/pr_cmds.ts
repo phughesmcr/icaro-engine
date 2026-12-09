@@ -103,8 +103,8 @@ import {
   SV_StartSound,
   SV_WriteStaticScale,
 } from "./sv_main.ts";
-import { Cbuf_AddText, Cmd_ExecuteString, src_client } from "../console/cmd.ts";
-import { SV_ClientCommandAllowed } from "./sv_user.ts";
+import { Cbuf_AddText } from "../console/cmd.ts";
+import { SV_ExecuteUserCommand } from "./sv_user.ts";
 import {
   customstat_t,
   FL_FLY,
@@ -129,7 +129,6 @@ import {
 import { type builtin_t, PR_GlobalStruct, qcvm } from "../progs/progs_state.ts";
 import { PR_ParmKey } from "./progdefs.ts";
 import { server_context, SV_Server } from "../server_context.ts";
-import { host_state } from "../host_state.ts";
 import {
   PF_acos,
   PF_ArgC,
@@ -1331,21 +1330,15 @@ function PF_clientstat() {
  *
  * Ironwail's Cmd_ExecuteString runs only client commands for src_client.
  * Icaro's runs anything, and the server checks a client's commands against
- * id's list first (SV_ClientCommandAllowed), so this checks the same list.
+ * id's list first (SV_ClientCommandAllowed), so SV_ExecuteUserCommand checks
+ * the same list here, and sets host_client to the client and back.
  */
 function PF_clientcommand() {
   const ed = G_EDICT(OFS_PARM0);
   const str = G_STRING(OFS_PARM1);
   const i = NUM_FOR_EDICT(ed) - 1;
   if (i >= 0 && i < svs.maxclients && svs.clients![i].active) {
-    const ohc = host_state.host_client;
-    host_state.host_client = svs.clients![i];
-    if (SV_ClientCommandAllowed(str)) {
-      Cmd_ExecuteString(str, src_client);
-    } else {
-      Con_DPrintf("%s tried to %s\n", host_state.host_client.name, str);
-    }
-    host_state.host_client = ohc;
+    SV_ExecuteUserCommand(svs.clients![i], str, true);
   } else {
     Con_Printf("PF_clientcommand: not a client\n");
   }

@@ -80,7 +80,7 @@ import { net_state } from "../net/net_state.ts";
 // SV_RunClients still sets sv_player, which C reads where it isn't the moving
 // edict: SV_WalkMove's waterjump test, and SV_SetIdealPitch for
 // SV_WriteClientdataToMessage. host_client is set only for a client's
-// commands (SV_ReadClientMessage, and PF_clientcommand in pr_cmds.ts).
+// commands, by SV_ExecuteUserCommand.
 
 const MAX_FORWARD = 6;
 
@@ -223,7 +223,6 @@ function SV_QCParseClientCommand(client: client_t, s: string): boolean {
   PR_GlobalStruct().time = sv.time;
   PR_GlobalStruct().self = EDICT_TO_PROG(client.edict!);
   PR_ExecuteProgram(fnum);
-  host_state.host_client = client; // clientcommand may have changed it
   return true;
 }
 
@@ -734,9 +733,8 @@ let _msgLoopCount = 0;
 const MAX_MSG_LOOP_WARN = 100;
 
 export function SV_ReadClientMessage(client: client_t): boolean {
-  // QW sv_user.c SV_ExecuteClientMessage: the client's commands run with it as
-  // host_client and its edict as sv_player
-  host_state.host_client = client;
+  // QW sv_user.c SV_ExecuteClientMessage: the client's commands run with its
+  // edict as sv_player (SV_ExecuteUserCommand sets host_client)
   host_state.sv_player = client.edict;
   let ret;
   let reliableProcessed = 0;
@@ -839,28 +837,9 @@ export function SV_ReadClientMessage(client: client_t): boolean {
           break;
         }
 
-        case clc_stringcmd: {
-          const s = MSG_ReadString();
-          if (SV_QCParseClientCommand(client, s)) break;
-
-          let allowed;
-          if (client.privileged) {
-            allowed = 2;
-          } else {
-            allowed = 0;
-          }
-
-          if (SV_ClientCommandAllowed(s)) allowed = 1;
-
-          if (allowed === 2) {
-            Cbuf_InsertText(s);
-          } else if (allowed === 1) {
-            Cmd_ExecuteString(s, src_client);
-          } else {
-            Con_DPrintf("%s tried to %s\n", client.name, s);
-          }
+        case clc_stringcmd:
+          SV_ExecuteUserCommand(client, MSG_ReadString(), false);
           break;
-        }
 
         case clc_disconnect:
           return false;
@@ -872,6 +851,36 @@ export function SV_ReadClientMessage(client: client_t): boolean {
 
       if (nextmsg) break;
     }
+  }
+}
+
+/**
+ * Runs s as client's command: sv_user.c SV_ReadClientMessage's clc_stringcmd
+ * (from the client, fromProgs false) and Ironwail pr_cmds.c PF_clientcommand
+ * (fromProgs true). Named for QW sv_user.c SV_ExecuteUserCommand. The one
+ * place host_client is set: to client while the command and Ironwail's
+ * SV_ParseClientCommand hook run, then back, so it is null outside a client's
+ * command (C leaves it past svs.clients) and clientcommand nests.
+ */
+export function SV_ExecuteUserCommand(
+  client: client_t,
+  s: string,
+  fromProgs: boolean,
+): void {
+  const outer = host_state.host_client;
+  host_state.host_client = client;
+  try {
+    if (fromProgs === false && SV_QCParseClientCommand(client, s)) return;
+
+    if (SV_ClientCommandAllowed(s)) {
+      Cmd_ExecuteString(s, src_client);
+    } else if (fromProgs === false && client.privileged) {
+      Cbuf_InsertText(s); // runs later, from the console
+    } else {
+      Con_DPrintf("%s tried to %s\n", client.name, s);
+    }
+  } finally {
+    host_state.host_client = outer;
   }
 }
 

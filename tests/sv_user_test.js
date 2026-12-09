@@ -12,6 +12,7 @@ import {
   sv_altnoclip,
   SV_ClientCommandAllowed,
   SV_ClientThink,
+  SV_ExecuteUserCommand,
   SV_MoveAllowed,
 } from "../src/core/server/sv_user.ts";
 import {
@@ -582,6 +583,47 @@ Deno.test("fuzzed client messages never throw, and a bad client is dropped", asy
     quiet();
     net.net_drivers[driver] = savedDriver;
     client.netconnection = loopback;
+  }
+});
+
+Deno.test("host_client is the client only while its command runs, and nests", () => {
+  const guest = { name: "guest", privileged: false };
+  const host = { name: "host", privileged: false };
+  const seen = [];
+  Cmd_AddCommand("ctx_outer", () => {
+    seen.push(host_state.host_client);
+    // clientcommand from QuakeC, run for another client inside this one's
+    SV_ExecuteUserCommand(host, "ctx_inner", true);
+    seen.push(host_state.host_client);
+  }, CLIENT_OK);
+  Cmd_AddCommand(
+    "ctx_inner",
+    () => seen.push(host_state.host_client),
+    CLIENT_OK,
+  );
+  const saved = host_state.host_client;
+  host_state.host_client = null;
+  try {
+    SV_ExecuteUserCommand(guest, "ctx_outer", false);
+    assert(seen.length === 3, "ran " + seen.length);
+    assert(seen[0] === guest, "outer sees its client");
+    assert(seen[1] === host, "clientcommand sees the client it runs for");
+    assert(seen[2] === guest, "outer's client is back after clientcommand");
+    assert(host_state.host_client === null, "null after the command");
+
+    Cmd_AddCommand("ctx_throw", () => {
+      throw new Error("ctx_throw");
+    }, CLIENT_OK);
+    let threw = false;
+    try {
+      SV_ExecuteUserCommand(guest, "ctx_throw", false);
+    } catch {
+      threw = true;
+    }
+    assert(threw, "the error reaches the caller");
+    assert(host_state.host_client === null, "null after a command throws");
+  } finally {
+    host_state.host_client = saved;
   }
 });
 
