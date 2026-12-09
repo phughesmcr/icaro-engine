@@ -250,6 +250,38 @@ stateTest("GetWavinfo counts whole 16-bit samples", () => {
   assertEqual(snd_mem.GetWavinfo("odd", wav, wav.length).samples, 3, "7 bytes");
 });
 
+// A WAV of 400 samples with one more chunk of 4 bytes at its end
+function withShortChunk(name) {
+  const wav = makeWav(400);
+  const bytes = new Uint8Array(wav.length + 12);
+  bytes.set(wav);
+  bytes.set([...name].map((c) => c.charCodeAt(0)), wav.length);
+  bytes[wav.length + 4] = 4;
+  return bytes;
+}
+
+stateTest(
+  "a chunk too short for what it should hold doesn't stop the load",
+  () => {
+    // no fmt chunk but the short one at the end
+    const noFormat = withShortChunk("fmt ");
+    noFormat[12] = 0x78;
+    addFakePack([
+      { name: "sound/review/shortcue.wav", data: withShortChunk("cue ") },
+      { name: "sound/review/shortfmt.wav", data: noFormat },
+    ]);
+    withSound((ctx) => {
+      const cue = snd_dma.S_PrecacheSound("review/shortcue.wav");
+      assertEqual(cue.cache.length, 400, "a short cue chunk: loaded");
+      snd_dma.S_StartSound(1, 1, cue, new Float32Array(3), 1, 0);
+      assertEqual(ctx.playing.length, 1, "plays");
+      assertEqual(ctx.playing[0].loop, false, "once");
+      const fmt = snd_dma.S_PrecacheSound("review/shortfmt.wav");
+      assertEqual(fmt.cache, null, "a short fmt chunk: refused");
+    });
+  },
+);
+
 stateTest("GetWavinfo drops a loop that starts at or past the end", () => {
   const lateWav = makeWav(400, { loopstart: 400 });
   const late = snd_mem.GetWavinfo("latecue", lateWav, lateWav.length);

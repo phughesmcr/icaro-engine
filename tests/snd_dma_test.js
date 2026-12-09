@@ -4,11 +4,14 @@ import { addFakePack, makeWav, withSound } from "./support/fake_audio.js";
 
 const snd_dma = await import("../src/core/client/snd_dma.ts");
 const cmd = await import("../src/core/console/cmd.ts");
+const cvar = await import("../src/core/console/cvar.ts");
+const console_ = await import("../src/core/console/console.ts");
 const sound = await import("../src/core/client/sound.ts");
 const { NUM_AMBIENTS } = await import("../src/core/bspfile.ts");
 const { cl } = await import("../src/core/client/client.ts");
 cmd.Cbuf_Init();
 cmd.Cmd_Init();
+console_.Con_Init();
 
 // Web-only: S_UnlockAudio must resume an iOS 'interrupted' AudioContext.
 class FakeContext {
@@ -405,5 +408,74 @@ Deno.test("S_StopSound and S_StopAllSounds stop what is playing", () => {
     assertEqual(ctx.sources[1].playing, true, "entity 8 not");
     snd_dma.S_StopAllSounds(true);
     assertEqual(ctx.playing.length, 0, "all stopped");
+  });
+});
+
+pickTest("a stopped sound's ended event leaves its successor alone", (ctx) => {
+  play(7, 3, "long");
+  play(7, 3, "long");
+  ctx.sources[0].end(); // browsers report the end after stop() too
+  snd_dma.S_StopSound(7, 3);
+  assertEqual(ctx.playing.length, 0, "the second can still be stopped");
+});
+
+// The lines fn prints to the console
+function printed(fn) {
+  let text = "";
+  console_.Con_SetAgentHook((txt) => text += txt);
+  try {
+    fn();
+  } finally {
+    console_.Con_SetAgentHook(null);
+  }
+  return text.trimEnd().split("\n");
+}
+
+function command(text) {
+  return printed(() => cmd.Cmd_ExecuteString(text, cmd.src_command));
+}
+
+Deno.test("soundinfo and soundlist print the format and the loaded sounds", () => {
+  addFakePack([
+    { name: "sound/list/z.wav", data: makeWav(100, { bits: 16 }) },
+    { name: "sound/list/a.wav", data: makeWav(50, { loopstart: 0 }) },
+  ]);
+  assertEqual(command("soundinfo")[0], "sound system not started", "before");
+  withSound(() => {
+    assertEqual(command("soundinfo")[0], "16 bit, stereo, 11025 Hz", "started");
+    for (const name of ["z", "missing", "a", "z"]) {
+      snd_dma.S_PrecacheSound("list/" + name + ".wav");
+    }
+    assertEqual(
+      command("soundlist").join("|"),
+      "list/z.wav : 200 ( )|list/a.wav : 50 (L)|Total resident: 250",
+      "in the order they were first named",
+    );
+  });
+  withSound(() => {
+    assertEqual(command("soundlist").join(), "Total resident: 0", "cleared");
+  });
+});
+
+Deno.test("sound names are limited to 1024, and to 63 characters", () => {
+  withSound(() => {
+    cvar.Cvar_Set("precache", "0");
+    try {
+      let last = null;
+      // S_Init has named the two ambients
+      for (let i = 2; i < 1024; i++) last = snd_dma.S_PrecacheSound("n" + i);
+      assert(last !== null, "the 1024th");
+      const full = printed(() =>
+        assertEqual(snd_dma.S_PrecacheSound("one more"), null, "the 1025th")
+      );
+      assertEqual(full[0], "S_FindName: out of sfx_t", "says so");
+      assertEqual(snd_dma.S_PrecacheSound("n1023"), last, "known names work");
+      const long = printed(() =>
+        assertEqual(snd_dma.S_PrecacheSound("x".repeat(64)), null, "too long")
+      );
+      assertEqual(long[0], "Sound name too long: " + "x".repeat(64), "says so");
+    } finally {
+      cvar.Cvar_Set("precache", "1");
+    }
   });
 });
