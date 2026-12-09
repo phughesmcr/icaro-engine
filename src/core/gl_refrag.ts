@@ -269,8 +269,12 @@ export function R_AddEfrags(ent: entity_t): void {
     r_emaxs[i] = ent.origin[i] + scalefactor * entmodel.maxs[i];
   }
 
-  if (cl.worldmodel !== null && cl.worldmodel.nodes !== null) {
-    R_SplitEntityOnNode(cl.worldmodel.nodes[0], ent, cl);
+  // undefined too: cl.model_precache[1] when the server sent no models
+  const worldmodel = cl.worldmodel;
+  if (
+    worldmodel !== null && worldmodel !== undefined && worldmodel.nodes !== null
+  ) {
+    R_SplitEntityOnNode(worldmodel.nodes[0], ent, cl);
   }
 
   ent.topnode = r_pefragtopnode;

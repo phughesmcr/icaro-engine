@@ -616,7 +616,8 @@ function CL_PrintEntities_f() {
   for (let i = 0; i < cl.num_entities; i++) {
     const ent = cl_entities[i];
     Con_Printf("%3i:", i);
-    if (ent.model === null) {
+    // undefined too: a model index past cl.model_precache, as a bad message sends
+    if (ent.model === null || ent.model === undefined) {
       Con_Printf("EMPTY\n");
       continue;
     }

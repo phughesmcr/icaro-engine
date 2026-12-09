@@ -97,6 +97,23 @@ Deno.test("client initialization registers all demo commands", () => {
   }
 });
 
+Deno.test("entities lists an entity with an unknown model index", () => {
+  cmd.Cbuf_Init();
+  cmd.Cmd_Init();
+  CL_Init();
+  const saved = { num: cl.num_entities, model: cl_entities[0].model };
+  try {
+    cl.num_entities = 1;
+    // what cl.model_precache[n] gives for an index past its end: printed as
+    // EMPTY, not read as a model
+    cl_entities[0].model = undefined;
+    cmd.Cmd_ExecuteString("entities", cmd.src_command);
+  } finally {
+    cl.num_entities = saved.num;
+    cl_entities[0].model = saved.model;
+  }
+});
+
 // With renderer/network isolation (host_maxfps above 72 or 0) a local
 // server's entities, and the camera, lerp between its 72 Hz ticks, as in
 // Ironwail cl_main.c CL_LerpPoint / CL_RelinkEntities. In WinQuake's single
