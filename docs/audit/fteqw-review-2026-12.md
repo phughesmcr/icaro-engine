@@ -8,7 +8,7 @@ findings there. Snapshot of `dev` at `a94ed0e` (2026-12-09).
 
 Status: findings 1 to 13 are fixed (#777, #778, #779, #781, #783), each
 marked **Done** below. Finding 14's server and console items are fixed too
-(#PRNUM); its client, pak and save items are open.
+(#785); its client, pak and save items are open.
 
 References, shallow clones:
 
@@ -334,7 +334,7 @@ allocating.
 
 ### 14. Low: other robustness gaps
 
-**Done in part (#PRNUM)**: `remove(world)` and `remove(client)` are refused
+**Done in part (#785)**: `remove(world)` and `remove(client)` are refused
 with a developer print, as FTEQW's `ED_CanFree` does. A runaway alias or
 `exec` loop ends after 16384 alias expansions or 256 execs in one frame, with
 one warning: Icaro's own limit, since only FTEQW has a guard (a key chord).
