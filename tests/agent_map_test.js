@@ -18,7 +18,7 @@ import {
   NAV_NODE_BUTTON,
   NAV_NODE_EXIT,
   NAV_NODE_TELEPORT,
-} from "../src/core/agent/nav.ts";
+} from "../src/core/nav.ts";
 import { YAW } from "../src/games/quake/quakedef.ts";
 import { GD_MAPS } from "../gamedata/game_data.ts";
 

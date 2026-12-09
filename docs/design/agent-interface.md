@@ -147,7 +147,7 @@ Parts of phases 2 and 3 are built too (status checked against the code at `dev`
   first, so a killing shot reads `killed`. It aims for the agent, so it is aim
   assistance; the benchmark profile that would turn it off isn't built.
   `tests/agent_attack_test.js` covers both on LibreQuake's lq_e1m2.
-- Navigation: `src/core/agent/nav.ts` builds a walk graph from the BSP and
+- Navigation: `src/core/nav.ts` builds a walk graph from the BSP and
   answers A* path queries; `tools/agent/nav_build.js` builds graphs offline
   (#194). `agent_nav_graph.ts` marks the graph stale on each level event
   while an agent is attached and builds it the first time a query needs it

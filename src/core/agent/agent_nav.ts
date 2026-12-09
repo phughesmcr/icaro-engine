@@ -40,7 +40,7 @@ import {
   NAV_LINK_PLAT,
   NAV_LINK_SWIM,
   type NavEnt,
-} from "./nav.ts";
+} from "../nav.ts";
 import { host_timing } from "../host_state.ts";
 import type { Vec3Read } from "../mathlib.ts";
 import {
@@ -464,7 +464,7 @@ function Agent_OpensText(rec: NavEnt): string {
 
 /**
  * Walks to an entity (#id, as in observations) or a point along the level's
- * walk graph (src/core/agent/nav.ts), one lockstep tic at a time. opts:
+ * walk graph (src/core/nav.ts), one lockstep tic at a time. opts:
  * { max_tics (30 s),
  * stop_on_damage (true), stop_on_enemy (true), ents, map }. The first line of
  * the result says how it ended: arrived, blocked (with what to try), took

@@ -16,7 +16,7 @@ import {
   CONTENTS_SOLID,
   CONTENTS_WATER,
 } from "../bspfile.ts";
-import { NAV_NODE_SLIME, NAV_NODE_WATER } from "./nav.ts";
+import { NAV_NODE_SLIME, NAV_NODE_WATER } from "../nav.ts";
 import type { Vec3Read } from "../mathlib.ts";
 import {
   Agent_BrushKind,
@@ -136,7 +136,7 @@ function Agent_MapOpen(a: number, b: number): boolean {
 /**
  * The map tier: an n x n ASCII grid of 32-unit cells around the player,
  * egocentric (you are '^' at the centre, facing up; left is left). Floors
- * come from the walk graph (src/core/agent/nav.ts), walls and liquids
+ * come from the walk graph (src/core/nav.ts), walls and liquids
  * from the world's
  * hull 0, and doors, lifts and walls from brush entities' boxes. Only cells
  * a flood from your cell reaches (through cells open at body height, with no
