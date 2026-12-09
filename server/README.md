@@ -373,8 +373,8 @@ deno run '--allow-net=0.0.0.0:8080' --allow-read --allow-env=ICARO_DATA,HOME,USE
 
 ## How other players are drawn
 
-A client draws the other players one server snapshot behind (50 ms at the
-dedicated server's 20 Hz), moving between the last two as other entities do
+A client draws the other players one server snapshot behind (about 17 ms at the
+dedicated server's 60 Hz), moving between the last two as other entities do
 (Ironwail `cl_main.c` `CL_LerpPoint`). `cl_nolerp 1` draws the newest snapshot
 instead. `cl_predict_players` (QuakeWorld's name; Icaro's default is `0`, not
 QW's `1`) set to `1` extrapolates them ahead from the newest snapshot, as QW

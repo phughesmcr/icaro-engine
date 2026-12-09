@@ -495,7 +495,7 @@ async function report(path) {
       "one behind p95 (clients)",
       "one behind stalled %",
     ],
-    of("move").map((c) => [
+    of("move", "tick").map((c) => [
       ...key(c),
       c.seen,
       c.frames,
