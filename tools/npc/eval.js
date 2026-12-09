@@ -542,6 +542,7 @@ async function runOrder(c) {
       text: l.text,
       isNew: l.new,
       attempts: 0,
+      overheard: l.overheard === true,
     };
   });
   brain.seedTranscript(lines);

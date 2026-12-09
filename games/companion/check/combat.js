@@ -236,5 +236,11 @@ export default async function ({ open }) {
   report.barks = entries.map((e) => e.text ?? "").filter((t) =>
     t.startsWith("Grix: ")
   );
+  // one of QuakeC's own, through comp_bark_id
+  const { LINES } = await import(
+    new URL("../../../server/npc_speech.ts", import.meta.url).href
+  );
+  const own = [...LINES.kill, ...LINES.back, ...LINES.selfHurt];
+  report.bark_said = report.barks.some((t) => own.includes(t.slice(6)));
   return report;
 }

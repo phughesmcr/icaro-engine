@@ -71,6 +71,8 @@ export class SpeechArbiter {
   chatter = 1;
   private times: number[] = [];
   private proactive: number[] = [];
+  /** Those of them that were status lines */
+  private status: number[] = [];
   private lastAt = -Infinity;
   private nextStatusAt = -Infinity;
   private nextDangerAt = -Infinity;
@@ -137,6 +139,11 @@ export class SpeechArbiter {
     return true;
   }
 
+  /** Forget one waiting line */
+  drop(key: string): void {
+    this.waiting.delete(key);
+  }
+
   /** Forget every waiting line, as at a map change */
   clear(): void {
     this.waiting.clear();
@@ -161,6 +168,7 @@ export class SpeechArbiter {
     this.waiting.delete(best.key);
     this.replied(now);
     this.proactive.push(now);
+    if (best.cls === "status") this.status.push(now);
     this.nextStatusAt = now + this.jittered(this.opts.proactiveGapMs);
     if (best.cls === "danger") this.nextDangerAt = this.nextStatusAt;
     best.onSaid?.();
@@ -171,9 +179,9 @@ export class SpeechArbiter {
   /** Whether the gaps and budgets let an unasked line of `cls` out now */
   private open(cls: SpeechClass, now: number): boolean {
     const danger = cls === "danger";
-    const budget = this.opts.proactivePerMinute - (danger ? 0 : 1);
     return now >= (danger ? this.nextDangerAt : this.nextStatusAt) &&
-      this.proactive.length < budget &&
+      this.proactive.length < this.opts.proactivePerMinute &&
+      (danger || this.status.length < this.opts.proactivePerMinute - 1) &&
       this.times.length < this.opts.perMinute &&
       (danger || now - this.lastAt >= this.opts.minGapMs);
   }
@@ -188,6 +196,9 @@ export class SpeechArbiter {
     }
     while (this.proactive.length > 0 && now - this.proactive[0] >= 60000) {
       this.proactive.shift();
+    }
+    while (this.status.length > 0 && now - this.status[0] >= 60000) {
+      this.status.shift();
     }
   }
 }
@@ -262,14 +273,24 @@ export class Phrases {
 }
 
 /** "Quiet", "shut up": from any player, to him by name or not */
-const QUIET =
-  /\b(shut ?up|shush|hush|zip it|stop talking|no talking|(be|keep|stay) quiet|silence)\b|^\W*((hey|ok|okay|please|grix)\W+)*quiet(\W+(please|grix|now))*\W*$/i;
+const QUIET_WORDS =
+  /\b(shut ?up|shush|hush|zip it|stop talking|no talking|(be|keep|stay) quiet|silence)\b/gi;
+
+/** "Quiet" on its own: "it is quiet down here" asks nothing */
+const QUIET_ALONE =
+  /^\W*((hey|ok|okay|please|grix)\W+)*quiet(\W+(please|grix|now))*\W*$/i;
 
 /** "Talk to me" lifts it */
 const TALK = /\b(talk to (me|us)|you can talk|speak up|talk again)\b/i;
 
 export function quietAsked(text: string): boolean {
-  return QUIET.test(text) && !/\b(don'?t|do not|why)\b/i.test(text);
+  return (QUIET_ALONE.test(text) || text.search(QUIET_WORDS) >= 0) &&
+    !/\b(don'?t|do not|why)\b/i.test(text);
+}
+
+/** The line without them: "stop talking" and "stay quiet" do not halt him */
+export function withoutQuiet(text: string): string {
+  return text.replace(QUIET_WORDS, " ");
 }
 
 export function talkAsked(text: string): boolean {

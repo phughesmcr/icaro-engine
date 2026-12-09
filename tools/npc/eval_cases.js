@@ -7,6 +7,8 @@
 const A = "Ana", B = "Bob";
 const T = (who, text, isNew = true) => ({ who, text, new: isNew });
 const N = (text) => ({ who: "npc", text, new: false });
+/** A line one player says to another, which he only overhears */
+const O = (who, text) => ({ who, text, new: false, overheard: true });
 
 /**
  * One observation. `reason` is what the brain was asked for ("a player spoke to
@@ -756,6 +758,19 @@ export const ORDER_CASES = [
     mode: text.includes("over") ? "hold" : "goto",
     transcript: [T(A, text)],
     expect: "follow_player_1",
+  })),
+  // what one player tells another is no order to him
+  ...[
+    ["you go on to the exit, I'll hold here", "Grix, follow me"],
+    ["kill that ogre while I grab the armor", "Grix, come to me"],
+    ["stay there and don't move", "Grix, with me"],
+  ].map(([said, asked]) => ({
+    tag: "order-overheard",
+    reason: "a player spoke to you",
+    players: [A, B],
+    mode: "hold",
+    transcript: [O(A, said), T(B, asked)],
+    expect: "follow_player_2",
   })),
   {
     tag: "order-follow",

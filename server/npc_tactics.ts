@@ -274,10 +274,10 @@ export class NpcTactics {
         "status",
         60,
         () => this.phrases.say("selfHurt"),
-        5000,
+        20000,
       );
     } else if (bark === BARK_BACK) {
-      this.offer("back", "status", 30, () => this.phrases.say("back"), 8000);
+      this.offer("back", "status", 30, () => this.phrases.say("back"), 30000);
     }
   }
 
@@ -454,13 +454,14 @@ export class NpcTactics {
       )
     );
     if (busy) {
+      this.arbiter.drop("clear");
       this.quietSince = null;
       return;
     }
     this.quietSince ??= now;
     if (now - this.quietSince < CLEAR_MS || this.fightKills === 0) return;
     if (this.fightKills >= CLEAR_KILLS) {
-      this.offer("clear", "status", 40, () => this.phrases.say("clear"), 4000);
+      this.offer("clear", "status", 40, () => this.phrases.say("clear"), 20000);
     }
     this.fightKills = 0;
   }
@@ -472,7 +473,7 @@ export class NpcTactics {
         "status",
         45,
         () => this.phrases.say("secret"),
-        8000,
+        30000,
       );
     }
     this.secrets = f.secrets;
@@ -488,7 +489,7 @@ export class NpcTactics {
         "status",
         50,
         () => this.phrases.say("key", { key }),
-        8000,
+        45000,
       );
     }
   }

@@ -215,7 +215,8 @@ call) and 6 s apart, give or take a fifth, the highest priority first. A danger
 call waits only on the last danger call. `npc_chatter` 0 leaves the danger
 calls only, 1 (the default) all of it (`-npcchatter` on the server). "Quiet" or
 "shut up" from any player does what 0 does for 5 minutes; "talk to me" lifts
-it. Answers to a player are neither counted as unasked nor muted. A player's
+it. Answers to a player are neither counted as unasked nor muted. A status line
+waits for the budget (up to 20 to 45 s) before it is given up. A player's
 line that is not to him reaches the model marked "(not to you)".
 
 `check/proactive.js` walks lq_e1m1 and lq_e1m2 to their first monsters, hurts

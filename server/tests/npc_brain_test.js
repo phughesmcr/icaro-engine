@@ -1443,3 +1443,11 @@ Deno.test("npc brain: what he says on his own cannot push out a question", () =>
   assertEqual(ctx.brain.transcript.length, 4);
   assertEqual(ctx.brain.transcript[0].text, "Grix, where now?");
 });
+
+Deno.test("npc brain: asking him to hush does not ask him to halt", () => {
+  for (const text of ["Grix, stop talking", "Grix, stay quiet", "shush"]) {
+    assert(!asksToStop(text), text);
+    assert(!supportsGoal("stay", undefined, text), text);
+  }
+  assert(asksToStop("stop talking and wait here"));
+});

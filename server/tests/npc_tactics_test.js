@@ -227,3 +227,26 @@ Deno.test("npc tactics: bearing and direction", () => {
   assertEqual(direction(bearing(p, [100, 0, 0])), "on your right");
   assertEqual(direction(bearing(p, [0, -100, 0])), "behind you");
 });
+
+Deno.test("npc tactics: a busy minute holds status lines back, not for good", () => {
+  const c = setup();
+  const fight = (classes) => {
+    for (const cls of classes) {
+      c.facts.monsters = [monster({ id: c.now, cls, awake: true })];
+      c.run(7000);
+    }
+    c.facts.monsters = [];
+  };
+  fight(["monster_ogre", "monster_dog"]);
+  c.facts.kills = 2;
+  c.you.items |= 131072;
+  const said = c.run(20000).join(" ");
+  assert(/silver key/i.test(said), said);
+  assert(/clear|all of them/i.test(said), said);
+  // four danger calls fill the minute: the key's line waits for it to free
+  c.run(60000);
+  fight(["monster_zombie", "monster_knight", "monster_wizard", "monster_fish"]);
+  c.you.items |= 262144;
+  assertEqual(c.run(1000).length, 0);
+  assert(/gold key/i.test(c.run(40000).join(" ")), "said late");
+});

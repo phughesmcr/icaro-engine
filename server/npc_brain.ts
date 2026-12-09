@@ -12,7 +12,7 @@ import { Host_SetChatListener } from "../src/core/host_cmd.ts";
 import { GetEdictFieldValue } from "../src/core/progs/pr_edict.ts";
 import { type edict_t, PR_GetString } from "../src/core/progs/progs.ts";
 import { sv, svs } from "../src/core/server/server.ts";
-import { SpeechArbiter } from "./npc_speech.ts";
+import { SpeechArbiter, withoutQuiet } from "./npc_speech.ts";
 import { SV_BroadcastPrintf } from "../src/core/server/sv_send.ts";
 import {
   COMPANION_CLASS,
@@ -461,10 +461,11 @@ const NOT_STOP =
 
 /**
  * Whether a player line asks him to stop. A keyword check, as the model alone
- * misses some; a line like "stop talking" still counts.
+ * misses some. "Stop talking" and "stay quiet" are about his voice, not him.
  */
 export function asksToStop(text: string): boolean {
-  return STOP_ASKED.test(text) && !NOT_STOP.test(text) && !WAIT_AT.test(text);
+  const t = withoutQuiet(text);
+  return STOP_ASKED.test(t) && !NOT_STOP.test(t) && !WAIT_AT.test(t);
 }
 
 /** "Wait for us at the exit", "meet me at the door": go there, then hold */
@@ -599,7 +600,9 @@ export function supportsGoal(
   t: NpcTarget | undefined,
   text: string,
 ): boolean {
-  if (id === "stay") return asksToStop(text) || WORDS.stay.test(text);
+  if (id === "stay") {
+    return asksToStop(text) || WORDS.stay.test(withoutQuiet(text));
+  }
   if (t === undefined) return false;
   const named = nameWords(t.name);
   if (named !== null && named.test(text)) return true;
@@ -1691,8 +1694,9 @@ export class EngineNpcWorld implements NpcWorld {
 }
 
 /**
- * Start the brain on the running server. game_server.ts calls step() after
- * SV_Physics. `overrides` is for tests and checks (a scripted fetch, a clock).
+ * Start the brain alone on the running server, with no tactics, for a check
+ * (game_server.ts starts both: startNpc, server/npc_tactics.ts). The caller
+ * calls step() after SV_Physics.
  */
 export function startNpcBrain(
   baseUrl: string,
