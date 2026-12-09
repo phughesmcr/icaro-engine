@@ -41,7 +41,7 @@ import {
 import { chooseGame, gameContent, games } from "../src/app/games.ts";
 import { server_context } from "../src/core/server_context.ts";
 import { Memory_Init } from "../src/core/zone.ts";
-import { PR_Init } from "../src/core/progs/pr_edict.ts";
+import { ED_FindField, PR_Init } from "../src/core/progs/pr_edict.ts";
 import {
   SV_CheckForNewClients,
   SV_ClearDatagram,
@@ -151,6 +151,8 @@ export interface GameServerConfig {
   npcThink: boolean;
   /** -npcbudget <tokens>: most tokens it reasons for; 0 for no limit */
   npcBudget: number;
+  /** -npcchatter <0|1>: npc_chatter, or null to leave it */
+  npcChatter: number | null;
   wsPort: number | null;
   wsHost: string;
   ip: string | null;
@@ -181,6 +183,7 @@ export function createConfig(): GameServerConfig {
     npcModel: "default", // -npcmodel <id>
     npcThink: false, // -npcthink
     npcBudget: 0, // -npcbudget <tokens>
+    npcChatter: null, // -npcchatter <0|1>
     wsPort: null, // -wsport <port>: also accept WebSocket clients (TCP)
     wsHost: "127.0.0.1", // -wshost <addr>: WebSocket listen address
     ip: null, // -ip <addr>: the address the listeners bind (net_wins.c)
@@ -250,6 +253,9 @@ export function parseArgs(
       config.npcModel = args[++i];
     } else if (arg === "-npcthink") {
       config.npcThink = true;
+    } else if (arg === "-npcchatter" && args[i + 1]) {
+      const n = Number(args[++i]);
+      if (n === 0 || n === 1) config.npcChatter = n;
     } else if (arg === "-npcbudget" && args[i + 1]) {
       const n = parseInt(args[++i], 10);
       if (Number.isInteger(n) && n >= 0 && n <= 8192) config.npcBudget = n;
@@ -408,7 +414,7 @@ let realtime = 0;
 let oldrealtime = 0;
 
 /** The NPC's brain, set by -npc (server/npc_brain.ts) */
-let npcBrain: { step(): void } | null = null;
+let npc: { step(): void } | null = null;
 
 // Idle tracking for room servers
 let lastActiveTime = 0;
@@ -699,10 +705,11 @@ async function Host_Init_Server() {
     throw new Error("Could not spawn map " + CONFIG.defaultMap);
   }
 
-  if (CONFIG.npcUrl !== null) {
-    // Only with -npc: an ordinary room never loads the brain or dials out
-    const { startNpcBrain } = await import("./npc_brain.ts");
-    npcBrain = startNpcBrain(
+  // Only with -npc, or a progs.dat with a companion's barks to say: an
+  // ordinary room never loads the NPC code or dials out
+  if (CONFIG.npcUrl !== null || ED_FindField("comp_bark_id") !== null) {
+    const { startNpc } = await import("./npc_tactics.ts");
+    npc = startNpc(
       CONFIG.npcUrl,
       CONFIG.npcModel,
       CONFIG.npcThink ?
@@ -713,16 +720,21 @@ async function Host_Init_Server() {
         } :
         {},
     );
+    if (CONFIG.npcChatter !== null) {
+      Cvar_SetValue("npc_chatter", CONFIG.npcChatter);
+    }
     // console.log: Sys_Printf's quiet filter would hide it
-    console.log(
-      "NPC brain: asking " + CONFIG.npcUrl + " as model " + CONFIG.npcModel +
-        (CONFIG.npcThink ?
-          ", thinking" +
-          (CONFIG.npcBudget > 0 ?
-            " up to " + CONFIG.npcBudget + " tokens" :
-            "") :
-          ""),
-    );
+    if (CONFIG.npcUrl !== null) {
+      console.log(
+        "NPC brain: asking " + CONFIG.npcUrl + " as model " + CONFIG.npcModel +
+          (CONFIG.npcThink ?
+            ", thinking" +
+            (CONFIG.npcBudget > 0 ?
+              " up to " + CONFIG.npcBudget + " tokens" :
+              "") :
+            ""),
+      );
+    }
   }
 
   Sys_Printf("\nServer initialized!\n");
@@ -823,7 +835,7 @@ function Host_ServerFrame() {
   const t2 = performance.now();
 
   // The NPC's brain looks at the world; its request runs in the background
-  if (npcBrain !== null) npcBrain.step();
+  if (npc !== null) npc.step();
 
   // Send messages to all clients
   SV_SendClientMessages();

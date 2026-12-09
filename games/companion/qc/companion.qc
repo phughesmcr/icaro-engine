@@ -37,7 +37,6 @@ float COMP_LEASH = 300;		// and only while he is this near the leader (and withi
 				// storeys' height of him, so a floor away does not count)
 float COMP_MELEE = 72;		// axe range
 float COMP_REVIVE = 15;		// seconds from his death to his return
-float COMP_BARK = 8;		// seconds between two barks
 float COMP_FOLLOW = 0;		// comp_mode: after the leader,
 float COMP_HOLD = 1;		// standing at comp_post, fighting from there,
 float COMP_GOTO = 2;		// walking to comp_post, then holding it
@@ -52,6 +51,7 @@ float COMP_ATTACK_TIME = 120;	// and to get to a monster he was told to kill
 float COMP_ATTACK_RANGE = 700;	// he fires at the monster he was told to kill from this far
 float COMP_DROP = 18;		// a waypoint this far below, out of walkmove's reach, is a drop
 
+.float comp_bark_id;	// his waiting canned line (COMP_BARK_*)
 .float comp_mode;		// COMP_FOLLOW, COMP_HOLD or COMP_GOTO
 .vector comp_post;		// where he holds, or is going
 .entity comp_leaderent;		// the player he follows, or world for the nearest
@@ -99,34 +99,20 @@ float COMP_DROP = 18;		// a waypoint this far below, out of walkmove's reach, is
 
 float companion_spawned;
 entity companion;
-float comp_bark_time;
-float comp_bark_n;
 
 /*
-A canned line, at most one every COMP_BARK seconds. No model: a fight never
-waits on one.
+A canned line for server/npc_tactics.ts to word and say, which clears the
+field: one budget for all he says. No model: a fight never waits on one. Of
+two in one think, the higher number is said.
 */
-void(string line) comp_bark =
-{
-	if (time < comp_bark_time)
-		return;
-	comp_bark_time = time + COMP_BARK;
-	bprint(PRINT_CHAT, "Grix: ");
-	bprint(PRINT_CHAT, line);
-	bprint(PRINT_CHAT, "\n");
-};
+float COMP_BARK_KILL = 1;
+float COMP_BARK_BACK = 2;
+float COMP_BARK_HURT = 3;
 
-void() comp_bark_kill =
+void(float id) comp_bark =
 {
-	comp_bark_n = comp_bark_n + 1;
-	if (comp_bark_n > 3)
-		comp_bark_n = 1;
-	if (comp_bark_n == 1)
-		comp_bark("Got one!");
-	else if (comp_bark_n == 2)
-		comp_bark("That's one less.");
-	else
-		comp_bark("Next!");
+	if (id > self.comp_bark_id)
+		self.comp_bark_id = id;
 };
 
 /*
@@ -379,7 +365,7 @@ void(entity t) comp_fight =
 #ifdef COMPANION_STATS
 		self.comp_kills = self.comp_kills + 1;
 #endif
-		comp_bark_kill();
+		comp_bark(COMP_BARK_KILL);
 	}
 };
 
@@ -603,7 +589,7 @@ void() comp_think =
 	if (self.health < 50 && !self.comp_hurt)
 	{
 		self.comp_hurt = TRUE;
-		comp_bark("I'm hurt!");
+		comp_bark(COMP_BARK_HURT);
 	}
 	if (self.health >= 100)
 		self.comp_hurt = FALSE;
@@ -832,7 +818,7 @@ void() comp_dead_think =
 #ifdef COMPANION_STATS
 	self.comp_revives = self.comp_revives + 1;
 #endif
-	comp_bark("I'm back.");
+	comp_bark(COMP_BARK_BACK);
 };
 
 void() comp_die =

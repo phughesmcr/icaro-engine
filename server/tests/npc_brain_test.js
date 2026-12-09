@@ -18,6 +18,7 @@ import {
   statusLine,
   supportsGoal,
   systemPrompt,
+  userPrompt,
   waitPlace,
   wantedKinds,
 } from "../npc_brain.ts";
@@ -1424,4 +1425,21 @@ Deno.test("thinking is off unless asked, and a budget is sent with room for it",
   capped.brain.step();
   assertEqual(capped.calls[0].body.thinking_budget_tokens, 96);
   assertEqual(capped.calls[0].body.max_tokens, 160 + 96);
+});
+
+Deno.test("npc brain: a line not to him is marked as overheard", () => {
+  const ctx = setup();
+  ctx.brain.onChat(ANA.token, "Ana", "go left, Bo", 100);
+  ctx.brain.onChat(ANA.token, "Ana", "Grix, wait here", 100);
+  const text = userPrompt("chat", null, [], ctx.brain.transcript, "Grix");
+  assert(/\(not to you\): "go left, Bo"/.test(text), text);
+  assert(/NEW <player[^\n]*wait here/.test(text), text);
+});
+
+Deno.test("npc brain: what he says on his own cannot push out a question", () => {
+  const ctx = setup({ transcriptMax: 4 });
+  ctx.brain.onChat(ANA.token, "Ana", "Grix, where now?", 100);
+  for (let i = 0; i < 8; i++) ctx.brain.heardSelf("Grix", `line ${i}`);
+  assertEqual(ctx.brain.transcript.length, 4);
+  assertEqual(ctx.brain.transcript[0].text, "Grix, where now?");
 });

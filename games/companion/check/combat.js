@@ -23,7 +23,14 @@ export default async function ({ open }) {
     const { sv } = await load("src/core/server/server.ts");
     const { PR_GetString } = await load("src/core/progs/progs.ts");
     const { GetEdictFieldValue } = await load("src/core/progs/pr_edict.ts");
-    const { Agent_Tic } = await load("src/core/agent/agent_clock.ts");
+    const clock = await load("src/core/agent/agent_clock.ts");
+    // his barks are said by server/npc_tactics.ts, which needs no model here
+    const { startNpc } = await load("server/npc_tactics.ts");
+    const npc = startNpc(null, "", { now: () => sv.time * 1000 });
+    const Agent_Tic = () => {
+      clock.Agent_Tic();
+      npc.step();
+    };
     const nav = await load("src/core/nav.ts");
     const svnav = await load("src/core/server/sv_nav.ts");
     const { SV_LinkEdict } = await load("src/core/server/world.ts");

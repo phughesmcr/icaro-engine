@@ -611,7 +611,8 @@ export function companionStatus(
   }
   return {
     health: Math.max(0, Math.round(npc.v.health)),
-    maxHealth: 100,
+    // companion.qc's Companion_Spawn
+    maxHealth: 150,
     mode: m === 1 ? "hold" : m === 2 ? "goto" : "follow",
     leader,
     enemy: what,

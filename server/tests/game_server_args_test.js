@@ -506,6 +506,12 @@ Deno.test("-npc and -npcmodel set the brain's model server; without them there i
   const think = parseArgs(["-npcthink", "-npcbudget", "128"], createConfig());
   assertEqual(think.npcThink, true, "-npcthink");
   assertEqual(think.npcBudget, 128, "-npcbudget");
+  assertEqual(on.npcChatter, null, "npc_chatter is left alone");
+  assertEqual(
+    parseArgs(["-npcchatter", "0"], createConfig()).npcChatter,
+    0,
+    "-npcchatter",
+  );
   assertEqual(
     parseArgs(["-npcbudget", "99999"], createConfig()).npcBudget,
     0,

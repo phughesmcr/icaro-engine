@@ -478,7 +478,7 @@ function makeCompanionWorld(players, mode, health, extra = []) {
       goalToken: null,
       companion: {
         health,
-        maxHealth: 100,
+        maxHealth: 150,
         mode,
         leader: players[0],
         enemy: null,
@@ -528,7 +528,7 @@ async function runOrder(c) {
   const w = makeCompanionWorld(
     c.players,
     c.mode,
-    c.health ?? 100,
+    c.health ?? 150,
     c.targets ?? [],
   );
   const log = [];

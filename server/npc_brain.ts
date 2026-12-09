@@ -12,6 +12,7 @@ import { Host_SetChatListener } from "../src/core/host_cmd.ts";
 import { GetEdictFieldValue } from "../src/core/progs/pr_edict.ts";
 import { type edict_t, PR_GetString } from "../src/core/progs/progs.ts";
 import { sv, svs } from "../src/core/server/server.ts";
+import { SpeechArbiter } from "./npc_speech.ts";
 import { SV_BroadcastPrintf } from "../src/core/server/sv_send.ts";
 import {
   COMPANION_CLASS,
@@ -264,6 +265,8 @@ export interface Line {
   text: string;
   isNew: boolean;
   attempts: number;
+  /** A player's line that was not to him */
+  overheard?: boolean;
 }
 
 interface Pending {
@@ -430,6 +433,12 @@ export function userPrompt(
       `<player id=${idOf.get(l.who) ?? "player_?"} name=${
         JSON.stringify(l.name)
       }>`;
+    if (l.overheard === true) {
+      // data about the squad, never an order to him
+      return `    ${who} (not to you): ${
+        JSON.stringify(sanitizeText(l.text, 80))
+      }`;
+    }
     return `${l.isNew ? "NEW " : "    "}${who}: ${JSON.stringify(l.text)}`;
   });
   return `Why you are being asked: ${reason}${
@@ -699,8 +708,6 @@ export class NpcBrain {
   private lastAsk = -1e12;
   private lastActivity = 0;
   private lastStep = -1e12;
-  private sayTimes: number[] = [];
-  private lastSayAt = -1e12;
   private schemaMode = true;
   /** The newest reply's say, waiting for the gap since the last one */
   private held: { text: string; npcKey: string; generation: number } | null =
@@ -714,7 +721,18 @@ export class NpcBrain {
   /** When each player was last answered, by token */
   private answered = new Map<string, number>();
 
-  constructor(world: NpcWorld, opts: NpcBrainOptions) {
+  /**
+   * `arbiter` is shared with the tactics module, so a template and an answer
+   * come out of one budget; alone, the brain has its own.
+   */
+  constructor(
+    world: NpcWorld,
+    opts: NpcBrainOptions,
+    private readonly arbiter = new SpeechArbiter({
+      minGapMs: opts.sayMinGapMs,
+      perMinute: opts.sayPerMinute,
+    }),
+  ) {
     this.world = world;
     this.opts = opts;
     this.lastActivity = opts.now();
@@ -747,6 +765,7 @@ export class NpcBrain {
       text: clean,
       isNew: addressed,
       attempts: 0,
+      overheard: !addressed,
     });
     if (addressed) this.pending.chat = true;
     this.lastActivity = this.opts.now();
@@ -847,7 +866,9 @@ export class NpcBrain {
   private addLine(line: Line): void {
     this.transcript.push(line);
     while (this.transcript.length > this.opts.transcriptMax) {
-      this.transcript.shift();
+      // A line still to be answered outlasts what has been said since
+      const i = this.transcript.findIndex((l) => !l.isNew);
+      this.transcript.splice(Math.max(i, 0), 1);
     }
   }
 
@@ -1285,12 +1306,12 @@ export class NpcBrain {
     const text = sanitizeText(raw, this.opts.sayMaxLength);
     if (text === "" || this.repeated(text)) return "skipped";
     const now = this.opts.now();
-    this.sayTimes = this.sayTimes.filter((t) => now - t < 60000);
-    if (this.sayTimes.length >= this.opts.sayPerMinute) {
-      this.capRetryAt = this.sayTimes[0] + 60000;
+    const gate = this.arbiter.replyGate(now);
+    if (gate === "capped") {
+      this.capRetryAt = this.arbiter.capFreeAt();
       return "capped";
     }
-    if (now - this.lastSayAt < this.opts.sayMinGapMs) {
+    if (gate === "wait") {
       this.held = { text, npcKey: npc.key, generation: snap.generation };
       return "held";
     }
@@ -1318,13 +1339,18 @@ export class NpcBrain {
 
   private speak(npc: NpcInfo, text: string, now: number): void {
     this.held = null;
-    this.lastSayAt = now;
-    this.sayTimes.push(now);
+    this.arbiter.replied(now);
     this.world.say(`${npc.name}: ${text}`);
+    this.heardSelf(npc.name, text);
+  }
+
+  /** A line he said, the model's or not, so the model knows he said it */
+  heardSelf(name: string, text: string): void {
+    this.checkLevel();
     this.addLine({
       n: ++this.lineCounter,
       who: "npc",
-      name: npc.name,
+      name,
       text,
       isNew: false,
       attempts: 0,
@@ -1342,11 +1368,9 @@ export class NpcBrain {
       this.held = null;
       return;
     }
-    if (now - this.lastSayAt < this.opts.sayMinGapMs) return;
-    this.sayTimes = this.sayTimes.filter((t) => now - t < 60000);
-    if (
-      this.repeated(held.text) || this.sayTimes.length >= this.opts.sayPerMinute
-    ) {
+    const gate = this.arbiter.replyGate(now);
+    if (gate === "wait") return;
+    if (this.repeated(held.text) || gate === "capped") {
       this.held = null;
       return;
     }

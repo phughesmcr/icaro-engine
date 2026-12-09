@@ -299,3 +299,11 @@ Latency outliers could not be matched to live play: the eval shares the
 llama-server with the room and ran when the owner may or may not have been
 playing, and p95 includes those empty-answer runs.
 
+## Speaking unasked
+
+Phase 1 of the proactive companion: no model. `server/npc_tactics.ts` detects,
+`server/npc_speech.ts` decides what is said, for templates, answers and
+QuakeC's barks alike. `games/companion/README.md`, "What he says unasked", has
+the events and limits. Whether a danger call is worth its interruption has not
+been tried by players.
+

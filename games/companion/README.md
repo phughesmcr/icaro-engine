@@ -123,8 +123,9 @@ hurt it, so it fights back at him; monsters never pick him unprompted
 so a monster out of sight or past the leash is left to the player. Past the
 leash he follows again. He has 150 health. When he dies he plays the death
 animation and lies there; 15 seconds later, once a player is about, he is back
-beside the player. He barks a canned line at most every 8 seconds: after a
-kill, below 50 health and on his return (`comp_bark`, no model).
+beside the player. After a kill, below 50 health and on his return he raises a
+bark (`comp_bark_id`), which the server words and says ("What he says
+unasked", below); QuakeC prints nothing.
 
 ## Orders
 
@@ -188,6 +189,38 @@ walks to a door and holds there, kills the ogre the player names with a nearer
 soldier in sight, and, with the model dead, still follows and fights. With
 `build/orders_replies.json` (a model's replies to `build/orders_requests.json`,
 which the check writes) it replays a real one.
+
+## What he says unasked
+
+`server/npc_tactics.ts` looks at the squad and the monsters four times a second
+and says what a squad mate would, with no model: the server loads it for any
+progs.dat with `comp_bark_id`, with or without `-npc`.
+
+| When | He says | Kind |
+| --- | --- | --- |
+| a class of monster is first in sight of a player or him, once a map | "Ogre on your left! Careful." | danger |
+| an awake monster is behind a player, within 700 and over 100 degrees off its view | "Behind you!" | danger |
+| a player drops below 35 health, and below 15; again after 60 | "You're hurt. Find health." | danger |
+| the weapon held is under a fifth of its ammo's cap, until a pickup, 90 s apart | "You're low on shells." | status |
+| 3 s with nothing awake within 800, after 2 kills | "Clear." | status |
+| a secret is found | "Secret!" | status |
+| a player gets a key, once each | "Got the silver key. Good." | status |
+| a player or he can see the way out, within 800, once a map | "Exit's here. 3 still alive." | status |
+| one kill in three, his own health below 50, his return | "Got one!" | status |
+
+Every line has three forms or more (`LINES`, `server/npc_speech.ts`), and all
+he says, the model's answers too, passes one arbiter: 8 lines a minute and
+2.5 s apart at most; of the unasked ones 4 a minute (one kept for a danger
+call) and 6 s apart, give or take a fifth, the highest priority first. A danger
+call waits only on the last danger call. `npc_chatter` 0 leaves the danger
+calls only, 1 (the default) all of it (`-npcchatter` on the server). "Quiet" or
+"shut up" from any player does what 0 does for 5 minutes; "talk to me" lifts
+it. Answers to a player are neither counted as unasked nor muted. A player's
+line that is not to him reaches the model marked "(not to you)".
+
+`check/proactive.js` walks lq_e1m1 and lq_e1m2 to their first monsters, hurts
+the player, floods him with events and says "quiet", with a model that never
+answers.
 
 ## Drops and water
 
