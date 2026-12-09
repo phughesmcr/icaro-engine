@@ -1,0 +1,4 @@
+- `audit/fteqw-review-2026-12.md`, finding 8's **Done** note, in place of "still unchecked": a node's or submodel's surface range past the faces is a Host_Error too.
+- `audit/fteqw-review-2026-12.md`, finding 11's **Done** note, in place of "are unchanged": a builtin that reads `self` or `msg_entity` is a `PR_RunError` on a number that names no edict too.
+- `audit/fteqw-review-2026-12.md`, finding 12's **Done** note, in place of "still unchecked": an `entityfields` count below the 105 system fields is refused too.
+- `ts-refactor-plan.md`, Wave 4.2 (Renderer): the `texinfo!` assertions left in `gl_brush`, `gl_lightmap`, `gl_rlight` and `gl_warp` are null checks too (`SubdividePolygon` throws on a face without one; the draw paths skip it).

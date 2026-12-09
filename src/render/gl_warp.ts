@@ -186,7 +186,11 @@ export function SubdividePolygon(numverts: number, verts: Float32Array): void {
     vert[2] = verts[vOff + 2];
     const x = verts[vOff], y = verts[vOff + 1], z = verts[vOff + 2];
     // texinfo is set by Mod_LoadFaces before the surface is subdivided
-    const vec0 = warpface!.texinfo!.vecs[0], vec1 = warpface!.texinfo!.vecs[1];
+    const info = warpface!.texinfo ?? null;
+    if (info === null) {
+      throw new Error("SubdividePolygon: face without a texinfo");
+    }
+    const vec0 = info.vecs[0], vec1 = info.vecs[1];
     const s = x * vec0[0] + y * vec0[1] + z * vec0[2];
     const t = x * vec1[0] + y * vec1[1] + z * vec1[2];
     vert[3] = s;

@@ -354,6 +354,55 @@ Deno.test("a leaf whose marksurfaces run past the lump is a Host_Error", () => {
   loadBsp(writeMap(true, map));
 });
 
+Deno.test("node and submodel surfaces past the faces are a Host_Error", () => {
+  // smallMap has 2 faces
+  const nodeCases = [
+    [true, 1, 1, 0xffffffff],
+    ["2psb", 0, 3, 0],
+    [false, 1, 1, 2], // BSP29's 16 bits can still run past
+  ];
+  const model = {
+    mins: [-64, -64, -64],
+    maxs: [64, 64, 64],
+    origin: [0, 0, 0],
+    headnode: [0, 0, 0, 0],
+    visleafs: 2,
+    firstface: 0,
+    numfaces: 2,
+  };
+  for (const [format, node, first, num] of nodeCases) {
+    const map = smallMap();
+    map.nodes[node].firstface = first;
+    map.nodes[node].numfaces = num;
+    assertThrows(
+      () => loadBsp(writeMap(format, map)),
+      new RegExp(
+        "^Host_Error: Mod_LoadNodes: node " + node + " has bad surfaces in",
+      ),
+      String(format),
+    );
+  }
+
+  const modelCases = [[0, 3], [3, 0], [-1, 1], [1, -1], [0x7fffffff, 1]];
+  for (const format of [false, true]) {
+    for (const [firstface, numfaces] of modelCases) {
+      const map = smallMap();
+      map.models = [model, { ...model, firstface, numfaces }];
+      assertThrows(
+        () => loadBsp(writeMap(format, map)),
+        /^Host_Error: Mod_LoadSubmodels: submodel 1 has bad surfaces in/,
+        firstface + "+" + numfaces,
+      );
+    }
+  }
+
+  const map = smallMap();
+  map.nodes[1].firstface = 2; // empty, at the end: fine
+  map.nodes[1].numfaces = 0;
+  map.models = [model, { ...model, firstface: 2, numfaces: 0 }];
+  loadBsp(writeMap(false, map));
+});
+
 Deno.test("a face's plane, texinfo, surfedges, edges and vertexes are bounds checked", () => {
   const faces = "^Host_Error: Mod_LoadFaces: ";
   const extents = "^Host_Error: CalcSurfaceExtents: ";

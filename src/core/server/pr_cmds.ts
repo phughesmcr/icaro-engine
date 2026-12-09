@@ -63,11 +63,11 @@ import {
   G_STRING,
   G_VECTOR,
   NUM_FOR_EDICT,
+  PR_BuiltinEdict,
   PR_Edicts,
   PR_GetString,
   PR_HostError,
   PR_strcmp_ofs,
-  PROG_TO_EDICT,
   RETURN_EDICT,
 } from "../progs/progs.ts";
 import { Q_FloatToInt } from "../progs/pr_sprintf.ts";
@@ -205,7 +205,7 @@ function PF_error(): void {
     PR_GetString(qcvm.pr_xfunction!.s_name),
     s,
   );
-  const ed = PROG_TO_EDICT(PR_GlobalStruct().self);
+  const ed = PR_BuiltinEdict(PR_GlobalStruct().self);
   ED_Print(ed);
 
   PR_HostError("Program error");
@@ -224,7 +224,7 @@ function PF_objerror(): void {
     PR_GetString(qcvm.pr_xfunction!.s_name),
     s,
   );
-  const ed = PROG_TO_EDICT(PR_GlobalStruct().self);
+  const ed = PR_BuiltinEdict(PR_GlobalStruct().self);
   ED_Print(ed);
   ED_Free(ed);
 
@@ -672,7 +672,7 @@ function PF_checkclient(): void {
 
   // if current entity can't possibly see the check entity, return 0
   if (sv.worldmodel !== null && checkpvs) {
-    const self = PROG_TO_EDICT(PR_GlobalStruct().self);
+    const self = PR_BuiltinEdict(PR_GlobalStruct().self);
     const view = checkclient_view;
     VectorAdd(self.v.origin, self.v.view_ofs, view);
     // get leaf index: leaf._leafIndex is set during BSP load
@@ -851,7 +851,7 @@ function PF_eprint(): void {
 /** float(float yaw, float dist) walkmove */
 function PF_walkmove(): void {
   const globals = PR_GlobalStruct();
-  const ent = PROG_TO_EDICT(globals.self);
+  const ent = PR_BuiltinEdict(globals.self);
   const yaw = G_FLOAT(OFS_PARM0);
   const dist = G_FLOAT(OFS_PARM1);
 
@@ -879,7 +879,7 @@ function PF_walkmove(): void {
 
 /** void() droptofloor */
 function PF_droptofloor(): void {
-  const ent = PROG_TO_EDICT(PR_GlobalStruct().self);
+  const ent = PR_BuiltinEdict(PR_GlobalStruct().self);
 
   const end = droptofloor_end;
   VectorCopy(ent.v.origin, end);
@@ -1051,7 +1051,7 @@ function PF_aim(): void {
 
 /** This was a major timewaster in progs, so it was converted to C */
 function PF_changeyaw(): void {
-  const ent = PROG_TO_EDICT(PR_GlobalStruct().self);
+  const ent = PR_BuiltinEdict(PR_GlobalStruct().self);
   const current = anglemod(ent.v.angles[1]);
   const ideal = ent.v.ideal_yaw;
   const speed = ent.v.yaw_speed;
@@ -1098,7 +1098,7 @@ function WriteDest(): sizebuf_t | null {
     case MSG_BROADCAST:
       return SV_Server().datagram;
     case MSG_ONE: {
-      const ent = PROG_TO_EDICT(PR_GlobalStruct().msg_entity);
+      const ent = PR_BuiltinEdict(PR_GlobalStruct().msg_entity);
       const entnum = NUM_FOR_EDICT(ent);
       if (entnum < 1 || entnum > (svs.maxclients || 1)) {
         PR_RunError("WriteDest: not a client");

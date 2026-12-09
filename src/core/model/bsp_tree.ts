@@ -459,6 +459,14 @@ export function loadNodes(ctx: BspLoadContext, lump: lump_t): void {
         return assertNeverFormat(ctx.format);
     }
 
+    // Deliberate deviation: as loadLeafs' marksurfaces, QuakeSpasm and
+    // Ironwail don't check the range, and the renderer reads past the faces
+    if (node.firstsurface + node.numsurfaces > loadmodel.numsurfaces) {
+      COM_HostError(
+        "Mod_LoadNodes: node " + i + " has bad surfaces in " + loadmodel.name,
+      );
+    }
+
     out[i] = node;
   }
 
@@ -625,6 +633,7 @@ export function loadSubmodels(ctx: BspLoadContext, lump: lump_t): void {
 
   loadmodel.submodels = out;
   loadmodel.numsubmodels = count;
+  const numsurfaces = loadmodel.numsurfaces;
 
   for (let i = 0; i < count; i++) {
     const sm = new dmodel_t();
@@ -644,6 +653,16 @@ export function loadSubmodels(ctx: BspLoadContext, lump: lump_t): void {
     sm.visleafs = view.getInt32(base + 52, true);
     sm.firstface = view.getInt32(base + 56, true);
     sm.numfaces = view.getInt32(base + 60, true);
+    // Deliberate deviation: as loadNodes, no reference checks the range
+    if (
+      sm.firstface < 0 || sm.numfaces < 0 ||
+      sm.firstface + sm.numfaces > numsurfaces
+    ) {
+      COM_HostError(
+        "Mod_LoadSubmodels: submodel " + i + " has bad surfaces in " +
+          loadmodel.name,
+      );
+    }
 
     out[i] = sm;
   }

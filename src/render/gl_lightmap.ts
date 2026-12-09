@@ -229,7 +229,8 @@ export function R_AddDynamicLights(surf: msurface_t): void {
   const tmax = (surf.extents[1] >> 4) + 1;
   // C reads surf->texinfo and surf->plane unchecked: R_MarkLights only
   // marks faces, which have both
-  const tex = surf.texinfo!;
+  const tex = surf.texinfo ?? null;
+  if (tex === null) return;
 
   for (let lnum = 0; lnum < MAX_DLIGHTS; lnum++) {
     if (!(surf.dlightbits[lnum >> 5] & (1 << (lnum & 31)))) {

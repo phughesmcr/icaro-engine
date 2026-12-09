@@ -205,7 +205,8 @@ export function R_DrawBrushModel(e: RenderEntity): void {
         }
 
         // BuildSurfaceDisplayList read the texture of a surface with polys
-        const baseTex = psurf.texinfo!.texture!;
+        const baseTex = psurf.texinfo?.texture ?? null;
+        if (baseTex === null) continue;
         const lmTex = lightmapTextures[psurf.lightmaptexturenum];
         if (lmTex != null) lightmap_gpu_used[psurf.lightmaptexturenum] = 1;
 
