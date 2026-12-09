@@ -269,7 +269,7 @@ export function Agent_BrushKind(ed: edict_t): string | undefined {
   const name = PR_GetString(ed.v.classname);
   // A renamed secret door keeps its use function (doors.qc)
   if (name === "door" && ed.v.use !== 0) {
-    const use = qcvm.pr_functions![ed.v.use]; // loaded with the server
+    const use = qcvm.pr_functions[ed.v.use]; // loaded with the server
     if (PR_GetString(use.s_name) === "fd_secret_use") return "secret_door";
   }
   return BRUSH_KINDS[name];

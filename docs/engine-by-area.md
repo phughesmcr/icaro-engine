@@ -306,7 +306,7 @@ andrei-drexler/ironwail, compared with src/ Origin headers. December 2026.
 | --- | --- | --- | --- | --- | --- |
 | Ported | pr_exec.c | PR_ExecuteProgram and opcodes 0–65. | `src/core/progs/pr_exec.ts` | WinQuake |  |
 | Ported | pr_comp.h | OP_* values and the progs statement, function, and header structs. | `src/core/progs/pr_comp.ts` | WinQuake |  |
-| Ported | pr_edict.c | ED_Alloc, ED_LoadFromFile, and progs.dat load. | `src/core/progs/pr_edict.ts` | WinQuake |  |
+| Split | pr_edict.c | ED_Alloc, ED_LoadFromFile, and progs.dat load. The file is read in pr_file.ts, values are printed in pr_print.ts. | `src/core/progs/pr_edict.ts, pr_file.ts, pr_print.ts` | WinQuake |  |
 | Split | progs.h | edict_t, string temps, and VM globals, split across the two modules. | `src/core/progs/progs.ts, progs_state.ts` | WinQuake |  |
 | Ported | progdefs.h | entvars_t, globalvars_t, and PROGHEADER_CRC 5927. | `src/core/server/progdefs.ts` | WinQuake |  |
 | Split | pr_cmds.c | Server builtins in pr_cmds.ts. Shared math, strings, and checkextension in pr_builtins.ts. | `src/core/server/pr_cmds.ts, src/core/progs/pr_builtins.ts` | WinQuake |  |

@@ -1257,7 +1257,7 @@ export function SV_EmitPacketEntities(
  */
 function SV_StringIsEmpty(ofs: number): boolean {
   return ofs < 0 || ofs >= qcvm.pr_strings_size ||
-    qcvm.pr_strings_data![ofs] === 0;
+    qcvm.pr_strings_data[ofs] === 0;
 }
 
 // SV_BuildEntityCandidates

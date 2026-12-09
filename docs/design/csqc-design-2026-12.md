@@ -93,7 +93,8 @@ outside (the client's builtin table is in `cl_csqc.ts`):
   `player_localentnum`) are found by name once, at load, and the offsets kept.
   `view_angles`, `clientcommandframe` and `servercommandframe` are not looked
   up: the HUD set never writes them, as in Ironwail.
-- The loader has one parse, which fills the active VM. The server's
+- The loader has one parse (`pr_file.ts`), whose result replaces the active
+  VM's program in one step, so a bad file never leaves half a program in it. The server's
   `PR_LoadProgs` adds the server-only steps (`pr_effects_mask`,
   `sv_customstats`, extension fields). `PR_LoadClientProgs` loads `csprogs.dat`
   and is not fatal: a wrong version or CRC, or a malformed file, prints a

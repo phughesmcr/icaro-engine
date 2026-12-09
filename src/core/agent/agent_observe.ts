@@ -256,8 +256,8 @@ export function Agent_StateHash(): string {
   if (sv.active !== true) return "";
   hash_time[0] = sv.time;
   let h = fnv(fnv(0x811c9dc5, hash_time_bits[0]), hash_time_bits[1]);
-  for (let i = 0; i < qcvm.pr_globals_int!.length; i++) { // loaded with the server
-    h = fnv(h, qcvm.pr_globals_int![i]);
+  for (let i = 0; i < qcvm.pr_globals_int.length; i++) { // loaded with the server
+    h = fnv(h, qcvm.pr_globals_int[i]);
   }
   for (let e = 0; e < sv.num_edicts; e++) {
     const ent = sv.edicts![e]; // sv.active

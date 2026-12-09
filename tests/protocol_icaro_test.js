@@ -1447,7 +1447,6 @@ Deno.test("svc_playerinfo carries a short model index and wide coords", () => {
 // table, serverflags 0 (as sv_main_test.js sets up)
 function withClientdataProgs(ent, fn) {
   const saved = {
-    progs: qcvm.progs,
     fielddefs: qcvm.pr_fielddefs,
     globals: qcvm.pr_global_struct,
     strings: qcvm.pr_strings_data,
@@ -1455,7 +1454,6 @@ function withClientdataProgs(ent, fn) {
     precache: sv.model_precache,
   };
   try {
-    qcvm.progs = { numfielddefs: 0 };
     qcvm.pr_fielddefs = [];
     PR_SetStringsData(new TextEncoder().encode("\0"));
     qcvm.pr_global_struct = { serverflags: 0 };
@@ -1463,7 +1461,6 @@ function withClientdataProgs(ent, fn) {
     host_state.sv_player = ent;
     fn();
   } finally {
-    qcvm.progs = saved.progs;
     qcvm.pr_fielddefs = saved.fielddefs;
     qcvm.pr_global_struct = saved.globals;
     PR_SetStringsData(saved.strings);

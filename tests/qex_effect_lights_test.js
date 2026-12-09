@@ -16,10 +16,7 @@ import {
   PR_AllocEdicts,
   PR_FindSupportedEffects,
 } from "../src/core/progs/pr_edict.ts";
-import {
-  EdictFieldAccessor,
-  PR_SetStringsData,
-} from "../src/core/progs/progs.ts";
+import { PR_SetStringsData } from "../src/core/progs/progs.ts";
 import {
   client_t,
   EF_QEX_CANDLELIGHT,
@@ -33,7 +30,7 @@ import {
   SV_WriteEntitiesToClient,
   SV_WritePlayersToClient,
 } from "../src/core/server/sv_main.ts";
-import { qcvm } from "../src/core/progs/progs_state.ts";
+import { EdictFieldAccessor, qcvm } from "../src/core/progs/progs_state.ts";
 import { server_context } from "../src/core/server_context.ts";
 
 // Bootstrap the client renderer graph in its established safe import order.
@@ -61,7 +58,6 @@ function makeMsg(size) {
 // Fake a progs whose globals are `defs`: [ name, type, value ] each
 function withGlobals(defs, fn) {
   const old = {
-    progs: qcvm.progs,
     defs: qcvm.pr_globaldefs,
     globals: qcvm.pr_globals,
     strings: qcvm.pr_strings_data,
@@ -84,13 +80,11 @@ function withGlobals(defs, fn) {
       globaldefs.push(def);
     });
 
-    qcvm.progs = { numglobaldefs: globaldefs.length };
     qcvm.pr_globaldefs = globaldefs;
     qcvm.pr_globals = accessor;
     PR_SetStringsData(new Uint8Array(bytes));
     return fn();
   } finally {
-    qcvm.progs = old.progs;
     qcvm.pr_globaldefs = old.defs;
     qcvm.pr_globals = old.globals;
     PR_SetStringsData(old.strings);

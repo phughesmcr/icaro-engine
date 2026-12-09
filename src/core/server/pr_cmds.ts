@@ -62,9 +62,9 @@ import {
   G_STRING,
   G_VECTOR,
   NUM_FOR_EDICT,
-  PR_ClearZoneStrings,
   PR_Edicts,
   PR_GetString,
+  PR_HostError,
   PR_strcmp_ofs,
   PROG_TO_EDICT,
   RETURN_EDICT,
@@ -73,11 +73,11 @@ import { Q_FloatToInt } from "../progs/pr_sprintf.ts";
 import {
   ED_Alloc,
   ED_Free,
-  ED_Print,
   ED_PrintEdicts,
   ED_PrintNum,
 } from "../progs/pr_edict.ts";
-import { PR_HostError, PR_RunError } from "../progs/pr_exec.ts";
+import { ED_Print } from "../progs/pr_print.ts";
+import { PR_RunError } from "../progs/pr_exec.ts";
 import {
   MOVE_NORMAL,
   SV_LeafTree,
@@ -189,8 +189,8 @@ import {
 
 // BUILT-IN FUNCTIONS
 
-// svs.clients, qcvm.pr_xfunction and qcvm.pr_functions carry "!": a builtin
-// runs only from loaded progs on a running server, and C reads them unchecked.
+// svs.clients and qcvm.pr_xfunction carry "!": a builtin runs only from loaded
+// progs on a running server, and C reads them unchecked.
 
 /**
  * This is a TERMINAL error, which will kill off the entire server.
@@ -294,7 +294,7 @@ function PF_setmodel() {
       i >= SV_Server().model_precache.length ||
       SV_Server().model_precache[i] == null
     ) {
-      PR_RunError("no precache: %s\n", m);
+      PR_RunError("no precache: " + m + "\n");
     }
   }
 
@@ -1653,13 +1653,12 @@ const pr_builtin_table = (function () {
  * Called by PR_LoadProgs once the server's progs is parsed. Mirrors the second
  * half of Ironwail's PR_InitBuiltins: a function declared "= #0" (no
  * statements, parms or locals) is bound by name to the builtin with that name.
- * Also resets the state the extension builtins keep per progs: zoned strings
- * (they live in the string table that PR_LoadProgs replaces), tokens and the
+ * Also resets the state the extension builtins keep per progs: tokens and the
  * clientstat registrations.
  */
 export function PR_InitProgsBuiltins(): void {
-  for (let i = 0; i < qcvm.pr_functions!.length; i++) {
-    const func = qcvm.pr_functions![i];
+  for (let i = 0; i < qcvm.pr_functions.length; i++) {
+    const func = qcvm.pr_functions[i];
     if (
       func.first_statement !== 0 || func.parm_start !== 0 || func.locals !== 0
     ) {
@@ -1672,7 +1671,6 @@ export function PR_InitProgsBuiltins(): void {
     }
   }
 
-  PR_ClearZoneStrings();
   PR_ClearQCTokens();
   sv_customstats.length = 0;
 }

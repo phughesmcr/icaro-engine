@@ -31,6 +31,7 @@ import {
 } from "./progs.ts";
 import { PF_sprintf_internal, Q_FloatToInt } from "./pr_sprintf.ts";
 import { PR_RunError } from "./pr_exec.ts";
+import { PF_Format5_1f } from "./pr_print.ts";
 import {
   Cbuf_AddText,
   Cmd_AliasExists,
@@ -200,11 +201,6 @@ export function PF_cvar_set() {
 
 export function PF_dprint() {
   Con_DPrintf("%s", PF_VarString(0));
-}
-
-// C printf "%5.1f": one decimal, right-aligned in a 5-character field
-export function PF_Format5_1f(v: number): string {
-  return v.toFixed(1).padStart(5, " ");
 }
 
 // ftos/vtos return a temp string in pr_strings space (PR_SetTempString)

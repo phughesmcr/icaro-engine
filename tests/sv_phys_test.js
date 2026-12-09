@@ -150,7 +150,6 @@ const G_RECORD = 30;
 // Returns what each frame ran and the server time after it.
 function runFrames() {
   const saved = {
-    progs: qcvm.progs,
     pr_builtins: qcvm.pr_builtins,
     pr_numbuiltins: qcvm.pr_numbuiltins,
     pr_functions: qcvm.pr_functions,
@@ -206,7 +205,6 @@ function runFrames() {
       { op: OP_CALL0, a: G_RECORD, b: 0, c: 0 },
       { op: OP_DONE, a: OFS_RETURN, b: 0, c: 0 },
     ]);
-    qcvm.progs = { numfunctions: 3 };
 
     server_context.sv = sv;
     server_context.svs = server_svs;
@@ -236,7 +234,6 @@ function runFrames() {
 
     return frames;
   } finally {
-    qcvm.progs = saved.progs;
     qcvm.pr_builtins = saved.pr_builtins;
     qcvm.pr_numbuiltins = saved.pr_numbuiltins;
     qcvm.pr_functions = saved.pr_functions;
@@ -278,7 +275,6 @@ const G_POSTTHINK = 31;
 // set the player's waterlevel from think.pre and think.post
 function withServer(fn) {
   const saved = {
-    progs: qcvm.progs,
     pr_builtins: qcvm.pr_builtins,
     pr_numbuiltins: qcvm.pr_numbuiltins,
     pr_functions: qcvm.pr_functions,
@@ -346,7 +342,6 @@ function withServer(fn) {
       { op: OP_CALL0, a: G_POSTTHINK, b: 0, c: 0 },
       { op: OP_DONE, a: 0, b: 0, c: 0 },
     ]);
-    qcvm.progs = { numfunctions: 5 };
 
     rd.data = new Uint8Array(1024);
     rd.maxsize = 1024;

@@ -44,6 +44,8 @@ import {
   PR_Edicts,
   PR_GetString,
   pr_profile,
+  PR_UnzoneString,
+  PR_ZoneString,
 } from "../src/core/progs/progs.ts";
 import {
   cl_qcvm,
@@ -58,8 +60,6 @@ import {
   SV_Server,
   SV_ServerStatic,
 } from "../src/core/server_context.ts";
-import "../src/core/server/progdefs.ts";
-import { TP_InitPrEdict } from "./support/pr_bind.js";
 import { parm, ProgsWriter } from "./support/synthetic_progs.js";
 
 const printed = [];
@@ -167,7 +167,6 @@ function withTwoVMs(body, options = {}) {
   const savedSv = server_context.sv;
   const savedError = server_context.Host_Error;
   const savedCrc = pr_profile.headerCrc;
-  const restoreSlots = TP_InitPrEdict();
   const errors = [];
 
   server_context.Host_Error = (message) => {
@@ -206,7 +205,6 @@ function withTwoVMs(body, options = {}) {
     server_context.sv = savedSv;
     server_context.Host_Error = savedError;
     pr_profile.headerCrc = savedCrc;
-    restoreSlots();
   }
 }
 
@@ -496,8 +494,10 @@ Deno.test("a bad second progs is not fatal", () => {
   });
 });
 
-Deno.test("a bad server progs is still a Host_Error", () => {
+Deno.test("a bad server progs is a Host_Error and leaves the last one loaded", () => {
   withTwoVMs(({ errors }) => {
+    const fields = { ...sv_qcvm };
+
     for (const [name, data, message] of badProgs()) {
       if (!["version", "CRC", "field def"].includes(name)) continue;
       const expected = {
@@ -513,6 +513,9 @@ Deno.test("a bad server progs is still a Host_Error", () => {
         `${name} ${message}`,
       );
       assertEqual(errors.join(), expected, name);
+      for (const key of Object.keys(fields)) {
+        assertEqual(sv_qcvm[key] === fields[key], true, `${name}: ${key}`);
+      }
     }
   });
 });
@@ -537,4 +540,14 @@ Deno.test("state read before it is set throws an error that names it", () => {
     server_context.sv = saved.sv;
     server_context.svs = saved.svs;
   }
+});
+
+Deno.test("loading a server progs frees the last one's zoned strings", () => {
+  withTwoVMs(({ server }) => {
+    const first = PR_ZoneString("zoned");
+    PR_UnzoneString(first);
+    PR_LoadProgs(server.data);
+    const size = qcvm.pr_strings_size;
+    assertEqual(PR_ZoneString("new"), size, "not a block of the old table");
+  });
 });
