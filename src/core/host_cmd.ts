@@ -1697,8 +1697,8 @@ function Host_Kick_f() {
     }
 
     // can't kick yourself! C's server loops leave host_client one past
-    // svs.clients, so from the console save is never a client; these leave
-    // it on the last one, so only a client's own kick is checked
+    // svs.clients, so from the console save is never a client; here it is
+    // left on the last client read, so only a client's own kick is checked
     if (cmd_state.cmd_source === src_client && target === save) {
       return;
     }

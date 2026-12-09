@@ -80,7 +80,7 @@ import { net_state } from "../net/net_state.ts";
 // SV_RunClients still sets sv_player, which C reads where it isn't the moving
 // edict: SV_WalkMove's waterjump test, and SV_SetIdealPitch for
 // SV_WriteClientdataToMessage. host_client is set only for a client's
-// commands (SV_ReadClientMessage).
+// commands (SV_ReadClientMessage, and PF_clientcommand in pr_cmds.ts).
 
 const MAX_FORWARD = 6;
 

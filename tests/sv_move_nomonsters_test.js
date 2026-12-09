@@ -90,7 +90,6 @@ function withLedgeWorld(below, fn) {
       time: 1,
     },
     globals: { self: 0, other: 0, time: 1 },
-    client: { cmd: { forwardmove: 0, sidemove: 0, upmove: 0 } },
     frametime: 0.1,
     user: { V_CalcRoll: () => 0 },
   });

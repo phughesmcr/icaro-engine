@@ -6,7 +6,7 @@
 // sv_main.c SV_ExtractFromUserinfo), and their color changes like their names.
 // A guest's status shows no one else's address.
 
-import { assertEqual } from "./support/assert.js";
+import { assert, assertEqual } from "./support/assert.js";
 import { TD_MountBase } from "./support/test_data.js";
 import { host_state } from "../src/core/host_state.ts";
 import { qcvm } from "../src/core/progs/progs_state.ts";
@@ -218,19 +218,39 @@ Deno.test("the host can still kick a guest from the console", async () => {
   }
 });
 
-Deno.test("the console can kick the client in the last slot after a frame", async () => {
+Deno.test("the console can kick the client whose messages were read last", async () => {
   await setup();
   reset();
   try {
-    // the server's loops leave host_client behind; in C it points past
-    // svs.clients by then, so it never matches the client being kicked
-    host_state.sv_player = guestClient.edict; // as SV_RunClients leaves it
-    sv_main.SV_SendClientMessages();
+    // SV_ReadClientMessage leaves host_client on the last client it read; in
+    // C the loop leaves it past svs.clients, so it never matches the client
+    // being kicked
+    host_state.host_client = guestClient;
     cmd.Cmd_ExecuteString("kick Guest", cmd.src_command);
     assertEqual(guestClient.active, false, "guest dropped");
     assertEqual(hostClient.active, true, "host stays");
   } finally {
     guestClient.netconnection = guestSocket; // SV_DropClient cleared it
+    reset();
+  }
+});
+
+Deno.test("say reaches every player and tell only the one named", async () => {
+  await setup();
+  reset();
+  try {
+    runAs(guestClient, "say hello all");
+    assert(queued(hostClient).includes("Guest: hello all"), "host hears say");
+    assert(queued(guestClient).includes("Guest: hello all"), "guest hears say");
+    assertEqual(host_state.host_client, guestClient, "host_client after say");
+
+    reset();
+    runAs(guestClient, "tell Host just you");
+    // id's Host_Tell_f sends all of Cmd_Args, the name told included
+    assert(queued(hostClient).includes("Guest: Host just you"), "host hears");
+    assertEqual(queued(guestClient).includes("just you"), false, "guest");
+    assertEqual(host_state.host_client, guestClient, "host_client after tell");
+  } finally {
     reset();
   }
 });
