@@ -17,7 +17,7 @@ Codex, Cursor and the like) and reads as well for a person. The README's
   ship id's or other commercial data), the code style and Golden Rules for any
   engine code you change, and the tests and `deno task ci` before engine
   changes. These don't: the Git workflow (branch from `dev`, PRs to `dev`, PR
-  body format, `docs/changes/` notes, the `land` skill), and the fidelity rules
+  body format, the `land` skill), and the fidelity rules
   for engine code, which matter only for a fix offered back upstream. The fork's
   owner decides its branches and process.
 - **Say what isn't built yet.** "Not yet" below lists what this guide can't do
