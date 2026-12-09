@@ -242,7 +242,7 @@ export function R_DrawBrushModel(e: RenderEntity): void {
         );
         if (geom == null) continue;
 
-        const t = R_TextureAnimationFrame(group.baseTex);
+        const t = R_TextureAnimationFrame(group.baseTex, e.frame);
         const diffuse = (t != null && t.gl_texture != null) ?
           t.gl_texture :
           null;
@@ -300,7 +300,7 @@ export function R_DrawBrushModel(e: RenderEntity): void {
     const children = brushGroup.children;
     for (let a = 0; a < e._brushAnimSurfaces.length; a++) {
       const anim = e._brushAnimSurfaces[a];
-      const t = R_TextureAnimationFrame(anim.baseTex);
+      const t = R_TextureAnimationFrame(anim.baseTex, e.frame);
       const diffuse = (t && t.gl_texture) ? t.gl_texture : null;
       // the child mesh R_DrawBrushModel built with a world material
       const child = children[anim.childIdx] as

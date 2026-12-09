@@ -248,8 +248,9 @@ export { PLANE_ANYZ, PLANE_X, PLANE_Y, PLANE_Z };
 // max dlights; MAX_DLIGHTS and MAX_VISEDICTS are defined in engine_defs.js
 export { MAX_DLIGHTS, MAX_VISEDICTS };
 
-// Globals from gl_rmain.c (the mutable ones, r_worldentity, currententity,
-// r_viewleaf and the rest, are fields of r_state in r_state.ts)
+// Globals from gl_rmain.c (the mutable ones, r_worldentity, r_viewleaf and the
+// rest, are fields of r_state in r_state.ts). currententity is gone: the
+// drawing functions take the entity, as in Ironwail
 
 export const r_entorigin = new Float32Array(3);
 
@@ -671,7 +672,6 @@ export function R_DrawEntitiesOnList(): void {
   // first pass: draw alias and brush models
   for (let i = 0; i < cl_numvisedicts; i++) {
     const ent = cl_visedicts[i];
-    r_state.currententity = ent;
 
     if (!ent || !ent.model) {
       continue;
@@ -699,7 +699,6 @@ export function R_DrawEntitiesOnList(): void {
   // second pass: draw sprites separately because of alpha blending
   for (let i = 0; i < cl_numvisedicts; i++) {
     const ent = cl_visedicts[i];
-    r_state.currententity = ent;
 
     if (!ent || !ent.model) {
       continue;
@@ -765,20 +764,20 @@ export function R_DrawViewModel(): void {
     return;
   }
 
-  r_state.currententity = r_bound.r_frame.viewent;
-  if (r_state.currententity == null || r_state.currententity.model == null) {
+  const e = r_bound.r_frame.viewent; // Ironwail R_DrawViewModel: &cl.viewent
+  if (e == null || e.model == null) {
     return;
   }
 
   // Ironwail r_alias.c R_DrawAliasModel: "if (entalpha == 0) return;"
-  if (r_state.currententity.alpha === ENTALPHA_ZERO) {
+  if (e.alpha === ENTALPHA_ZERO) {
     return;
   }
 
   // Draw normally — stays in main scene with all lights
-  R_DrawAliasModel(r_state.currententity);
+  R_DrawAliasModel(e);
 
-  const mesh = r_state.currententity._aliasMesh;
+  const mesh = e._aliasMesh;
   if (mesh == null) {
     return;
   }
@@ -824,14 +823,14 @@ export function R_DrawViewModel(): void {
     const baseMaterial = mesh.material;
     if (R_EntAlpha_IsClone(baseMaterial)) {
       // SU_WEAPONALPHA: gl_entalpha.ts's clone is already transparent
-    } else if (baseMaterial === r_state.currententity._aliasLerpMaterial) {
+    } else if (baseMaterial === e._aliasLerpMaterial) {
       // Per-entity TSL AliasMaterial: mark transparent directly
       baseMaterial.transparent = true;
     } else {
-      let clones = r_state.currententity._viewmodelMaterials;
+      let clones = e._viewmodelMaterials;
       if (clones == null) {
         clones = new Map();
-        r_state.currententity._viewmodelMaterials = clones;
+        e._viewmodelMaterials = clones;
       }
 
       let clone = clones.get(baseMaterial);
@@ -1820,7 +1819,6 @@ function R_Mirror() {
     (ent._aliasMesh == null ||
       _entityMeshesThisFrame.has(ent._aliasMesh) === false)
   ) {
-    r_state.currententity = ent;
     R_DrawAliasModel(ent);
     playerMesh = ent._aliasMesh;
     shadowMesh = ent._aliasShadowMesh;
