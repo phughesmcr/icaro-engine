@@ -316,9 +316,14 @@ export function PR_ExecuteProgram(fnum: number): void {
   // Not in C, which reads before the table for a negative number (FTEQW
   // checks it)
   if (fnum <= 0 || fnum >= vm.pr_functions.length) {
+    // Not in C, which prints stray memory: a self that names no edict isn't
+    // printed, so the Host_Error below comes out rather than a TypeError
     const self = PR_GlobalStruct().self;
     if (self !== 0) {
-      ED_Print(PROG_TO_EDICT(self));
+      const ed = PROG_TO_EDICT(self);
+      if (ed !== undefined) {
+        ED_Print(ed);
+      }
     }
     PR_HostError("PR_ExecuteProgram: NULL function");
   }

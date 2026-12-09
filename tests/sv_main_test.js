@@ -159,6 +159,45 @@ Deno.test("SV_WriteClientdataToMessage packs an optional items2 field", () => {
   }
 });
 
+Deno.test("SV_WriteClientdataToMessage with a dmg_inflictor that names no edict is a Host_Error", () => {
+  const oldEdicts = sv.edicts;
+  const oldNumEdicts = sv.num_edicts;
+  const oldMaxEdicts = sv.max_edicts;
+  const oldSV = server_context.sv;
+  const oldHostError = server_context.Host_Error;
+  const oldPlayer = host_state.sv_player;
+  const errors = [];
+  try {
+    sv.edicts = PR_AllocEdicts(2, 105);
+    sv.num_edicts = 2;
+    sv.max_edicts = 2;
+    server_context.sv = sv;
+    server_context.Host_Error = (message) => {
+      errors.push(message);
+      throw new Error(message);
+    };
+    const ent = sv.edicts[1];
+    host_state.sv_player = ent;
+    ent.v.dmg_take = 5;
+    ent.v.dmg_inflictor = 1 << 20;
+    const msg = new sizebuf_t();
+    SZ_Alloc(msg, 64);
+    try {
+      SV_WriteClientdataToMessage(ent, msg);
+    } catch (_) {
+      // the Host_Error
+    }
+  } finally {
+    sv.edicts = oldEdicts;
+    sv.num_edicts = oldNumEdicts;
+    sv.max_edicts = oldMaxEdicts;
+    server_context.sv = oldSV;
+    server_context.Host_Error = oldHostError;
+    host_state.sv_player = oldPlayer;
+  }
+  assertEqual(errors[0], "bad dmg_inflictor edict number 1048576", "error");
+});
+
 Deno.test("SV_DropClient logs the removal with Sys_Printf, as WinQuake's host.c does", () => {
   const oldHostClient = host_state.host_client;
   const oldClients = svs.clients;
