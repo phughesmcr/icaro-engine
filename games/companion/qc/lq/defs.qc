@@ -275,6 +275,9 @@ void		end_sys_fields;			// flag for structure dumping
 #define FL_JUMPRELEASED			4096	// for jump debouncing
 #define FL_COMPANION			32768	// ICARO: the companion (companion.qc); may press buttons
 
+// ICARO: hits between a player and the companion that T_Damage turned away
+float friendly_blocked;
+
 // ICARO: companion.qc spawns the companion beside the first player
 void(entity who) Companion_Spawn;
 

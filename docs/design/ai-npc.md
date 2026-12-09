@@ -9,7 +9,7 @@ the model and the engine is, and what it was measured on. How to run it is in
 ## Status
 
 Built: the game, the brain and its tests, `npc-eval`, and a companion without a
-model (`games/companion/`, below). Deferred: other models than the one
+model that follows and fights (`games/companion/`, below). Deferred: other models than the one
 in the spike, pathfinding beyond what `movetogoal` does, and a brain in a
 browser-hosted room.
 
@@ -174,7 +174,7 @@ models, WebTransport clients, and a walk that gives up against a blocked route.
 
 `games/companion/` puts Grix in co-op runs of LibreQuake's maps (its QuakeC
 vendored, ours a file and a few patches; `games/companion/README.md`). No model
-and no combat yet. What the hall's walk did not have, and this does:
+yet. What the hall's walk did not have, and this does:
 
 - **Paths.** `movetogoal` only steers at the goal and does not path around walls. The engine now plans: `nav_next(ent, dest, deny)` is the
   next point of the path on the map's walk graph (`src/core/nav.ts`), with a mask
@@ -199,3 +199,17 @@ walks the nav graph's route to the exit; he reached it with the player and was
 brought back once. Not checked: a live room, other maps, a real player's route,
 or a human's sense of whether he follows well. A path the player takes by plat
 or teleporter he can't follow, so there he relies on the bring-back.
+
+Combat is LibreQuake's own: the axe (`W_FireAxe`) and the shotgun
+(`FireBullets`) call `T_Damage`, which makes a hurt monster turn on him, and a
+patch to `T_Damage` turns away every hit between a player and him, blasts
+included. He fights the nearest monster he sees within 1000 units while within
+300 of the leader, stands where he is and shoots (no chasing), has 150 health,
+and 15 seconds after dying is back beside a player, with a few canned barks.
+Checked headless on lq_e1m1 (`games/companion/check/combat.js`): he killed the
+2 soldiers of the first room on his level unhurt, no probe of friendly fire
+(a hit and a blast each way) cost either side health, and a forced death
+ended in his return after 15 s. Not checked: a human's sense of whether the
+fight looks right (the attack and death frames, the sounds), other monsters
+(ogres, knights, shamblers, whose attacks hit him through their own
+functions), fights where he is outnumbered, or a live room.

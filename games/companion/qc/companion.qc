@@ -1,8 +1,10 @@
 // The companion (GPL-2.0-or-later, written for Icaro; the rest of this game's
 // QuakeC is LibreQuake's, qc/lq/). Grix joins the first player to enter a map
 // and follows the nearest one, walking the way the engine's walk graph says
-// (nav_next, src/core/server/sv_nav.ts) ten times a second. No model, no
-// combat: that is the next phases of docs/design/ai-npc.md.
+// (nav_next, src/core/server/sv_nav.ts) ten times a second. He fights what he
+// can see (comp_fight): the axe up close, LibreQuake's shotgun further out,
+// through its T_Damage, so the monsters he hurts turn on him. No model: that
+// is the next phase of docs/design/ai-npc.md.
 //
 // The engine plans and QuakeC walks, as FTEQW's route_calculate has it
 // (engine/server/sv_move.c): nav_next gives the next point on the path from
@@ -30,6 +32,12 @@ float COMP_FAR = 1024;		// farther than this (3D) he is left behind
 float COMP_LOST = 3;		// seconds without a path or progress before he is lost
 float COMP_STUCK = 2;		// seconds without moving 24 units before he sidesteps
 float COMP_FACING = 40;		// degrees off his heading at which he turns before walking
+float COMP_SIGHT = 1000;	// he fights a monster this near that he can see
+float COMP_LEASH = 300;		// and only while he is this near the leader (and within two
+				// storeys' height of him, so a floor away does not count)
+float COMP_MELEE = 72;		// axe range
+float COMP_REVIVE = 15;		// seconds from his death to his return
+float COMP_BARK = 8;		// seconds between two barks
 float COMP_DROP = 18;		// a waypoint this far below, out of walkmove's reach, is a drop
 
 .float comp_moving;
@@ -39,6 +47,12 @@ float COMP_DROP = 18;		// a waypoint this far below, out of walkmove's reach, is
 .vector comp_checkpos;
 .float comp_side;		// which way he sidesteps when blocked
 .float comp_blocked;
+.float comp_dead;
+.float comp_next;		// when he may next fire or swing
+.float comp_animend;		// the attack frames play until then
+.float comp_afr;		// first frame of the attack he is playing
+.float comp_revive;		// when he returns, while dead
+.float comp_hurt;		// he has barked about his health since last at full
 
 #ifdef COMPANION_STATS
 // What check/e1m1.js reads, compiled only with -DCOMPANION_STATS: seconds he has
@@ -49,10 +63,47 @@ float COMP_DROP = 18;		// a waypoint this far below, out of walkmove's reach, is
 .float comp_still;
 .float comp_still_max;
 .float comp_teleports;
+.float comp_kills;		// monsters his own attacks killed
+.float comp_deaths;
+.float comp_revives;
+.float comp_friendly;		// hits between a player and him that were turned away
+.float comp_probe_req;		// set by the check: try every kind of friendly fire
+.float comp_probe_ok;		// 1 when none of them cost anyone health
+.float comp_probe_blocked;	// how many T_Damage turned away
+.float comp_kill_req;		// set by the check: he dies, to see him come back
 #endif
 
 float companion_spawned;
 entity companion;
+float comp_bark_time;
+float comp_bark_n;
+
+/*
+A canned line, at most one every COMP_BARK seconds. No model: a fight never
+waits on one.
+*/
+void(string line) comp_bark =
+{
+	if (time < comp_bark_time)
+		return;
+	comp_bark_time = time + COMP_BARK;
+	bprint(PRINT_CHAT, "Grix: ");
+	bprint(PRINT_CHAT, line);
+	bprint(PRINT_CHAT, "\n");
+};
+
+void() comp_bark_kill =
+{
+	comp_bark_n = comp_bark_n + 1;
+	if (comp_bark_n > 3)
+		comp_bark_n = 1;
+	if (comp_bark_n == 1)
+		comp_bark("Got one!");
+	else if (comp_bark_n == 2)
+		comp_bark("That's one less.");
+	else
+		comp_bark("Next!");
+};
 
 /*
 The player nearest to him, or world when there is none.
@@ -147,13 +198,135 @@ float(vector where) comp_walk =
 	return FALSE;
 };
 
+#ifdef COMPANION_STATS
+/*
+Every kind of hit between a player and him: a direct one each way and a blast
+each way. None may cost either of them health (the player's god mode is
+dropped for the test).
+*/
+void(entity p) comp_probe =
+{
+	local float ph, gh, blocked, pf;
+
+	self.comp_probe_req = FALSE;
+	ph = p.health;
+	gh = self.health;
+	pf = p.flags;
+	blocked = friendly_blocked;
+	p.flags = p.flags - (p.flags & FL_GODMODE);
+	T_Damage(p, self, self, 10);
+	T_Damage(self, p, p, 10);
+	T_RadiusDamage(self, self, 100, self, "");
+	T_RadiusDamage(p, p, 100, p, "");
+	p.flags = pf;
+	self.comp_probe_blocked = friendly_blocked - blocked;
+	self.comp_probe_ok = (p.health == ph && self.health == gh);
+};
+#endif
+
+/*
+The nearest monster he can see within COMP_SIGHT, or world.
+*/
+entity() comp_find_target =
+{
+	local entity head, best;
+	local float d, bestd;
+
+	best = world;
+	bestd = COMP_SIGHT + 1;
+	head = findradius(self.origin, COMP_SIGHT);
+	while (head != world)
+	{
+		if ((head.flags & FL_MONSTER) && !(head.flags & FL_COMPANION) && head.health > 0 && head.takedamage)
+		{
+			d = vlen(head.origin - self.origin);
+			if (d < bestd && visible(head))
+			{
+				bestd = d;
+				best = head;
+			}
+		}
+		head = head.chain;
+	}
+	return best;
+};
+
+/*
+Turn to the target and, once facing it, swing the axe (within COMP_MELEE) or
+fire LibreQuake's shotgun. The damage is LibreQuake's own: W_FireAxe and
+FireBullets call T_Damage, so what he hits turns on him.
+*/
+void(entity t) comp_fight =
+{
+	local vector dir, org;
+	local float d, diff;
+
+	org = t.origin + (t.mins + t.maxs) * 0.5;
+	dir = org - (self.origin + '0 0 22');
+	d = vlen(dir);
+	dir = normalize(dir);
+
+	self.comp_moving = FALSE;
+	self.comp_lost = 0;
+	self.comp_checktime = time + COMP_STUCK;
+	self.comp_checkpos = self.origin;
+	self.ideal_yaw = vectoyaw(dir);
+	changeyaw();
+
+	if (time < self.comp_animend)
+		self.frame = self.comp_afr + 5 - floor((self.comp_animend - time) * 10);
+	else
+		self.frame = 12;
+
+	diff = self.ideal_yaw - self.angles_y;
+	if (diff > 180)
+		diff = diff - 360;
+	if (diff < -180)
+		diff = diff + 360;
+	if (diff < 0)
+		diff = 0 - diff;
+	if (diff > 15 || time < self.comp_next)
+		return;
+
+	self.v_angle = self.angles;
+	if (d <= COMP_MELEE)
+	{
+		sound(self, CHAN_WEAPON, "weapons/ax1.wav", 1, ATTN_NORM);
+		W_FireAxe();
+		self.comp_next = time + 0.5;
+		self.comp_afr = 119;
+	}
+	else
+	{
+		sound(self, CHAN_WEAPON, "weapons/guncock.wav", 1, ATTN_NORM);
+		FireBullets(6, dir, '0.04 0.04 0', "shotgun");
+		self.comp_next = time + 1;
+		self.comp_afr = 113;
+	}
+	self.comp_animend = time + 0.5;
+	if (t.health <= 0)
+	{
+#ifdef COMPANION_STATS
+		self.comp_kills = self.comp_kills + 1;
+#endif
+		comp_bark_kill();
+	}
+};
+
 void() comp_think =
 {
-	local entity leader;
+	local entity leader, target;
 	local vector wp, delta, old;
 	local float dxy, dz, diff, walked;
 
 	self.nextthink = time + 0.1;
+	if (self.health < 50 && !self.comp_hurt)
+	{
+		self.comp_hurt = TRUE;
+		comp_bark("I'm hurt!");
+	}
+	if (self.health >= 100)
+		self.comp_hurt = FALSE;
 	leader = comp_leader();
 	if (leader == world)
 	{
@@ -176,7 +349,29 @@ void() comp_think =
 	self.comp_statpos = self.origin;
 	if (self.comp_still > self.comp_still_max)
 		self.comp_still_max = self.comp_still;
+	self.comp_friendly = friendly_blocked;
+	if (self.comp_probe_req)
+		comp_probe(leader);
+	if (self.comp_kill_req)
+	{
+		self.comp_kill_req = FALSE;
+		T_Damage(self, self, self, 500);
+		return;
+	}
 #endif
+
+	// he fights what he sees while he is within the leash of the leader
+	if (dxy < COMP_LEASH && dz < COMP_LEVEL * 2)
+	{
+		target = comp_find_target();
+		if (target != world)
+		{
+			comp_fight(target);
+			return;
+		}
+	}
+	if (time < self.comp_animend)
+		self.comp_animend = 0;
 
 	// left behind: nobody sees him and he is far, or he has had no way
 	if ((vlen(leader.origin - self.origin) > COMP_FAR || self.comp_lost >= COMP_LOST) && !comp_seen())
@@ -264,34 +459,14 @@ void() comp_think =
 };
 
 /*
-Beside the player: a spot behind or to either side of him, on the floor, with
-a clear line to him.
+Put `self` beside `who`: behind him or to either side, on the floor, with a
+clear line to him. FALSE when none of the eight places has room.
 */
-void(entity who) Companion_Spawn =
+float(entity who) comp_place =
 {
-	local entity e;
 	local float i, back, side;
 
-	if (companion_spawned)
-		return;
-
 	makevectors(who.angles);
-	e = spawn();
-	e.classname = "icaro_companion";
-	e.netname = "Grix";
-	setmodel(e, "progs/player.mdl");
-	setsize(e, VEC_HULL_MIN, VEC_HULL_MAX);
-	e.solid = SOLID_SLIDEBOX;
-	e.movetype = MOVETYPE_STEP;
-	e.flags = e.flags | FL_MONSTER | FL_COMPANION;
-	e.health = 150;
-	e.view_ofs = '0 0 22';
-	e.yaw_speed = 30;
-	e.angles = who.angles;
-	e.angles_x = 0;
-	e.ideal_yaw = e.angles_y;
-	e.think = comp_think;
-
 	i = 0;
 	while (i < 8)
 	{
@@ -304,22 +479,116 @@ void(entity who) Companion_Spawn =
 		if (i == 5) back = 112;
 		if (i == 6) { back = 96; side = 80; }
 		if (i == 7) { back = 96; side = 0 - 80; }
-		setorigin(e, who.origin - v_forward * back + v_right * side + '0 0 2');
+		setorigin(self, who.origin - v_forward * back + v_right * side + '0 0 2');
 		if (droptofloor())
 		{
-			traceline(who.origin, e.origin, TRUE, who);
+			traceline(who.origin, self.origin, TRUE, who);
 			if (trace_fraction == 1)
-			{
-				companion_spawned = TRUE;
-				companion = e;
-				e.nextthink = time + 0.1;
-				e.comp_side = 1;
-				e.comp_checktime = time + COMP_STUCK;
-				e.comp_checkpos = e.origin;
-				return;
-			}
+				return TRUE;
 		}
 		i = i + 1;
 	}
-	remove(e);
+	return FALSE;
+};
+
+/*
+Dead: the death animation, then the corpse lies there until COMP_REVIVE
+seconds have passed and a player is about. Then he is back beside that player.
+*/
+void() comp_dead_think =
+{
+	local entity leader;
+
+	self.nextthink = time + 0.1;
+	if (self.frame < 60)
+		self.frame = self.frame + 1;
+	if (time < self.comp_revive)
+		return;
+	leader = comp_leader();
+	if (leader == world)
+		return;
+
+	self.solid = SOLID_SLIDEBOX;
+	self.velocity = '0 0 0';
+	if (!comp_place(leader))
+	{
+		self.solid = SOLID_NOT;
+		return;
+	}
+	self.comp_dead = FALSE;
+	self.health = 150;
+	self.takedamage = DAMAGE_AIM;
+	self.movetype = MOVETYPE_STEP;
+	self.frame = 12;
+	self.comp_hurt = FALSE;
+	self.comp_animend = 0;
+	self.comp_lost = 0;
+	self.comp_checktime = time + COMP_STUCK;
+	self.comp_checkpos = self.origin;
+	self.think = comp_think;
+#ifdef COMPANION_STATS
+	self.comp_revives = self.comp_revives + 1;
+#endif
+	comp_bark("I'm back.");
+};
+
+void() comp_die =
+{
+	self.comp_dead = TRUE;
+	self.solid = SOLID_NOT;
+	self.velocity = '0 0 0';
+	self.frame = 50;
+	self.comp_revive = time + COMP_REVIVE;
+	self.think = comp_dead_think;
+	self.nextthink = time + 0.1;
+	sound(self, CHAN_VOICE, "player/death1.wav", 1, ATTN_NORM);
+#ifdef COMPANION_STATS
+	self.comp_deaths = self.comp_deaths + 1;
+#endif
+};
+
+/*
+Beside the player.
+*/
+void(entity who) Companion_Spawn =
+{
+	local entity e, oself;
+	local float ok;
+
+	if (companion_spawned)
+		return;
+
+	e = spawn();
+	e.classname = "icaro_companion";
+	e.netname = "Grix";
+	setmodel(e, "progs/player.mdl");
+	setsize(e, VEC_HULL_MIN, VEC_HULL_MAX);
+	e.solid = SOLID_SLIDEBOX;
+	e.movetype = MOVETYPE_STEP;
+	e.flags = e.flags | FL_MONSTER | FL_COMPANION;
+	e.takedamage = DAMAGE_AIM;
+	e.health = 150;
+	e.view_ofs = '0 0 22';
+	e.yaw_speed = 30;
+	e.angles = who.angles;
+	e.angles_x = 0;
+	e.ideal_yaw = e.angles_y;
+	e.think = comp_think;
+	e.th_die = comp_die;
+
+	oself = self;
+	self = e;
+	ok = comp_place(who);
+	self = oself;
+	if (!ok)
+	{
+		remove(e);
+		return;
+	}
+	companion_spawned = TRUE;
+	companion = e;
+	e.nextthink = time + 0.1;
+	e.comp_side = 1;
+	e.comp_checktime = time + COMP_STUCK;
+	e.comp_checkpos = e.origin;
 };

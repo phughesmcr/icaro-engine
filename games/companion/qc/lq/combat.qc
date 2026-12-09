@@ -100,7 +100,8 @@ void(entity targ, entity attacker) Killed =
 	self.enemy = attacker;
 
 	// bump the monster counter
-	if (self.flags & FL_MONSTER)
+	// ICARO: not for the companion, who carries FL_MONSTER to move like one
+	if ((self.flags & FL_MONSTER) && !(self.flags & FL_COMPANION))
 	{
 		killed_monsters = killed_monsters + 1;
 		WriteByte (MSG_ALL, SVC_KILLEDMONSTER);
@@ -146,6 +147,18 @@ void(entity targ, entity inflictor, entity attacker, float damage) T_Damage=
 
 	if (!targ.takedamage)
 		return;
+
+	// ICARO: no friendly fire between a player and the companion (radius
+	// damage comes through here too), nor knockback from it
+	if (targ != attacker)
+	{
+		if (((targ.flags & FL_COMPANION) && attacker.classname == "player") ||
+			(targ.classname == "player" && (attacker.flags & FL_COMPANION)))
+		{
+			friendly_blocked = friendly_blocked + 1;
+			return;
+		}
+	}
 
 	temp_deathtype = targ.deathtype;
 	targ.deathtype = string_null;
@@ -252,7 +265,8 @@ void(entity targ, entity inflictor, entity attacker, float damage) T_Damage=
 	oldself = self;
 	self = targ;
 
-	if ( (self.flags & FL_MONSTER) && attacker != world)
+	// ICARO: the companion thinks for himself (companion.qc), not through FoundTarget
+	if ( (self.flags & FL_MONSTER) && !(self.flags & FL_COMPANION) && attacker != world)
 	{
 		//get mad unless of the same class (except for soldiers)
 		if (self != attacker && attacker != self.enemy)
