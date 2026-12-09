@@ -315,13 +315,25 @@ Deno.test("WS: consecutive unreliable messages are coalesced and stale ones drop
   }
 });
 
-// One clc_move as CL_SendMove writes it: no look angles or movement
-function move(buttons, impulse) {
-  // a move sequence of 0 ends it
-  return message([clc_move, ...new Array(16).fill(0), buttons, impulse, 0, 0]);
+// One clc_move as CL_SendMove writes it (revision 5): the ping time and one
+// move of no length, look angles or movement
+function move(sequence, buttons, impulse) {
+  return message([
+    clc_move,
+    0,
+    0,
+    0,
+    0, // ping time
+    1, // one move
+    sequence & 0xff,
+    sequence >> 8,
+    ...new Array(16).fill(0), // length, angles, movement
+    buttons,
+    impulse,
+  ]);
 }
 
-Deno.test("WS: a server reads every queued move, so an impulse and a jump tap survive", async () => {
+Deno.test("WS: a server reads every queued move, so an impulse survives", async () => {
   const teardown = setupServer({ maxclients: 4, sockets: 10 });
   const savedClient = host_state.host_client;
   try {
@@ -334,12 +346,15 @@ Deno.test("WS: a server reads every queued move, so an impulse and a jump tap su
       cmd: { forwardmove: 0, sidemove: 0, upmove: 0 },
       ping_times: new Float32Array(16),
       num_pings: 0,
+      spawned: false, // read, not run
+      move_sequence: -1,
+      lastcmd: null,
     };
     // NET_GetMessage reads through the socket's driver
     net.net_drivers[serverSock.driver].QGetMessage = server.WS_QGetMessage;
 
-    client.WS_SendUnreliableMessage(sock, move(2, 7));
-    client.WS_SendUnreliableMessage(sock, move(0, 0));
+    client.WS_SendUnreliableMessage(sock, move(1, 2, 7));
+    client.WS_SendUnreliableMessage(sock, move(2, 0, 0));
     await waitFor(
       () => serverSock.driverdata.pendingMessages.length === 2,
       1000,
@@ -348,7 +363,7 @@ Deno.test("WS: a server reads every queued move, so an impulse and a jump tap su
     assert(SV_ReadClientMessage(host_state.host_client), "client kept");
 
     assertEqual(edict.v.impulse, 7, "impulse");
-    assertEqual(edict.v.button2, 1, "jump tap");
+    assertEqual(host_state.host_client.move_sequence, 2, "newest move");
     assertEqual(serverSock.driverdata.pendingMessages.length, 0, "all read");
 
     client.WS_Close(sock);

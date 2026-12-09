@@ -1586,7 +1586,12 @@ export function SV_Physics(): void {
     }
 
     if (i > 0 && i <= svs.maxclients) {
-      SV_Physics_Client(ent, i);
+      // Revision 5 (not in C): a client whose moves run as they arrive moved
+      // in SV_RunClients (sv_user.ts SV_RunCmd), as QW's SV_Physics skips
+      // clients ("clients are run directly from packets")
+      if (!svs.clients[i - 1].runs_moves) {
+        SV_Physics_Client(ent, i);
+      }
     } else if (ent.v.movetype === MOVETYPE_PUSH) {
       SV_Physics_Pusher(ent);
     } else if (ent.v.movetype === MOVETYPE_NONE) {

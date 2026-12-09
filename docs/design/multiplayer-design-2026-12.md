@@ -28,16 +28,26 @@ WebSocket (`src/core/net/net_main.ts:443`). The remote client drivers are regist
 by `src/app/net_browser.ts` only, though `tools/room/room_bench.js` already
 drives a room from Deno through `src/platform/browser/net_websocket.ts`.
 
-**Protocol.** `PROTOCOL_ICARO` is 1015, revision 4
-(`src/core/protocol_defs.ts:37,45`): QW-style `svc_playerinfo`,
+**Protocol.** `PROTOCOL_ICARO` is 1015, revision 5
+(`src/core/protocol_defs.ts`): QW-style `svc_playerinfo`,
 `svc_packetentities` and `svc_deltapacketentities` with PVS culling
 (`sv_main.ts`, `PE_UPDATE_BACKUP` 64), `clc_delta`, and length-prefixed
-extensions. `clc_move` carries a sequence, but no msec or checksum
-(`src/core/client/cl_input.ts:539-632`).
+extensions. `clc_move` carries the newest move and up to two before it, each
+with its sequence and its length in milliseconds (a float), but no checksum
+(`src/core/client/cl_input.ts` `CL_SendMove`).
 
-**Server.** NetQuake physics. Each frame reads every queued `clc_move`, then
-runs one `SV_ClientThink` on the newest, with the last non-zero impulse and
-any button pressed since the previous read (`src/core/server/sv_user.ts`). The dedicated server ticks at
+**Server.** NetQuake physics, run per move as QW runs them
+(`QW/server/sv_user.c` `SV_RunCmd`). Each frame reads every queued
+`clc_move` and runs each move it hasn't run, as it reads it: one
+`SV_ClientThink` and `SV_Physics_Client` with `host_frametime` set to the
+move's length (split in halves above 100 ms, as the client splits it), so
+`SV_Physics` leaves those players alone (`src/core/server/sv_user.ts`
+`SV_ReadClientMove`, `SV_RunCmd`). A move is cut to what the server's move
+clock allows, 0.25 s ahead of it at most, and a client that falls 0.25 s
+behind is moved with its last movement and no buttons (`SV_FillMoves`). A
+server command read after the frame's move reaches the player's QuakeC with
+the next one. A client runs NetQuake's frame until its first move of a level.
+The dedicated server ticks at
 `sys_ticrate` 0.05, 20 Hz, from a `setInterval` (`server/game_server.ts:752`),
 with dt clamped to 1 to 100 ms; a browser-hosted (listen) server ticks with the
 host's frames, about 72 Hz.
@@ -46,7 +56,10 @@ host's frames, about 72 Hz.
 (`src/core/client/cl_pred.ts:1167`) replays unacknowledged moves from the last
 acknowledged state with `PM_NQ_PlayerMove` (`pmove.ts:2292`, `cl_nqpmove` 1), a
 port of NetQuake's physics inside QW's pmove. Its "not modelled" list is at
-`pmove.ts:2283-2290`. Against a server whose frames are longer than 1/48 s (the
+`pmove.ts:2283-2290`. Against a revision 5 server each move replays for its
+own length, as the server ran it, as QW's prediction does. Against an older
+server (revisions 3 and 4), whose frames ran only the newest move: against a
+server whose frames are longer than 1/48 s (the
 median difference between snapshot times, each divided by one more than its
 snapshot's `svc_chokecount`), each move's predicted state is whole
 server frames past the acknowledged one, with the newest move's input, as
@@ -100,7 +113,7 @@ compare against lives.
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
 | G1  | **Input edges dropped.** The sequencer keeps only the newest of a run of unreliable packets, on the server's receive path too. The client sends about 3.6 moves per 20 Hz server tick and clears `in_impulse` and the button edges after each, so an impulse (weapon switch) or a short tap in any but the last move of a tick should be lost, even with no packet loss. NetQuake reads every datagram and keeps a non-zero impulse. **Confirmed** (9.5). **Fixed** (#615): a server no longer keeps only the newest move, and its read loop no longer stops at the first unreliable message. | `WinQuake/sv_user.c` `SV_ReadClientMessage`, `SV_ReadClientMove`; `QW/server/sv_user.c` `SV_ExecuteClientMessage` (three cmds a packet)                                          | `net_channel.ts:210,233`, `server/net_websocket_server.ts:562`, `cl_input.ts:571-584` |
 | G3  | **Remote players step.** Extrapolated by QW's formula (but 9.5 found `msgtime` is the arrival time, not QW's send time), but QW servers send 50 to 77 packets a second; Icaro's dedicated server sends 20, so every other player steps on each snapshot. Their `buttons` (jump) aren't sent. **Confirmed** (9.5); not extrapolated above a short round trip. | `QW/client/cl_ents.c` `CL_LinkPlayers`; Ironwail `cl_main.c` `CL_LerpPoint` (entity lerp between messages) **Fixed** (#620): drawn one snapshot behind by default. | `cl_pred.ts:619`, `cl_main.ts:1083`, `sv_main.ts:1923-1946`                           |
-| G2  | **Server and client step differently.** The server moves the player by one 50 ms dt (with `setInterval` jitter); the client replays 13.9 ms moves. Friction and gravity depend on dt, so a residual remains after every ack, and a listen host ticks at 72 Hz. QW runs each cmd with its msec on both sides. **Confirmed** (9.5). | `QW/server/sv_user.c` `SV_RunCmd`; `QW/client/cl_pred.c` `CL_PredictUsercmd` **Fixed** (#622): the client replays in server frames against a slow server (`cl_pred.ts` `CL_PredictMove`). | `game_server.ts:629,752`, `cl_input.ts:598`, `cl_pred.ts:1167`                        |
+| G2  | **Server and client step differently.** The server moves the player by one 50 ms dt (with `setInterval` jitter); the client replays 13.9 ms moves. Friction and gravity depend on dt, so a residual remains after every ack, and a listen host ticks at 72 Hz. QW runs each cmd with its msec on both sides. **Confirmed** (9.5). | `QW/server/sv_user.c` `SV_RunCmd`; `QW/client/cl_pred.c` `CL_PredictUsercmd` **Fixed** (#622): the client replays in server frames against a slow server (`cl_pred.ts` `CL_PredictMove`). **Fixed** at the source (#788, revision 5): the server runs each move for its own msec (`sv_user.ts` `SV_RunCmd`), and the client replays move by move. | `game_server.ts:629,752`, `cl_input.ts:598`, `cl_pred.ts:1167`                        |
 | G4  | **Inferred acks, no smoothing.** With no move sequence, the replay start is guessed from the transport ack and a latency average, the likeliest source of mispredictions under jitter. A correction snaps the view (`view.ts:499`); id's QW doesn't smooth either. **Symptom confirmed** (9.5); cause not isolated, snap unmeasured. | `QW/client/net_chan.c` (explicit sequences) **Fixed** (#623) for the drawn view: exact acks, and a correction decays instead of snapping. The error per acknowledged move at 72 Hz with jitter stays open: likely the server runs one frame a tick however many moves it read, and the client can't tell which frame read a move. | `cl_pred.ts:451,492`, `src/core/client/view.ts:499`                                   |
 | G5  | **No diagnostics.** No netgraph, loss or choke display, `showpackets` or `showdrop`; `net_stats` shows only message totals. **Confirmed** by reading (9.5). **Partly closed** (#616), for the client's inbound direction: a client that reads more slowly than the server sends still counts coalesced snapshots as lost (31 % at 15 fps against a 20 Hz room with no network loss); there is no choke display (there is no rate limit). | `QW/client/cl_parse.c` (packet loss), `QW/client/r_misc.c` and `gl_ngraph.c` `R_NetGraph`, `QW/client/net_chan.c` `showpackets`, `showdrop`; `WinQuake/net_dgrm.c` `NET_Stats_f` | `sbar.ts:1742`, `host_cmd.ts:1546`                                  |
 | G9  | **No fake latency or loss.** Neither has id's QW nor QuakeSpasm nor Ironwail. The hooks are `PacketChannel` (`net_channel.ts:19`) and `NET_SendUnreliableMessage` / `NET_GetMessage`. **Closed** (#597). | none                                                                                                                                                                             | `net_main.ts`                                                                         |
@@ -112,8 +125,8 @@ compare against lives.
 
 **Matches the reference or deliberate, so leave alone:** delta packet entities
 and PVS, the extrapolation formula, the 1400-byte datagram, `cl_nqpmove` (the
-server is NetQuake), no msec on the wire (the server's own dt bounds every move,
-so a client can't speed-hack), 16-bit move angles, fractional msec in
+server is NetQuake), the move clock that bounds the msec on the wire (so a
+client can't speed-hack), 16-bit move angles, fractional msec in
 prediction, the `clc_stringcmd` allowlist, chat and name flood limits and
 `SERVER_OK` filtering of `stuffcmd`. Neither QuakeSpasm nor Ironwail decouples
 the server's tick; Ironwail's `host_netinterval` (the client's, 1/72) is ported
