@@ -1,8 +1,15 @@
 /// <reference lib="dom" />
-// Origin: WinQuake/snd_dma.c; WinQuake/snd_win.c; Ironwail Quake/snd_dma.c; Ironwail Quake/snd_mix.c
-// main sound system using Web Audio API
-// The underwater filter (snd_waterfx) is Ironwail's: snd_dma.c
-// S_UnderwaterIntensityForContents and snd_mix.c S_SetUnderwaterIntensity.
+/**
+ * The sound system, on the Web Audio API. Where C mixes, each playing channel
+ * has an `AudioBufferSourceNode` and a gain for each ear (`ChannelVoice`).
+ *
+ * Origin: WinQuake/snd_dma.c; WinQuake/snd_win.c; Ironwail Quake/snd_dma.c; Ironwail Quake/snd_mix.c
+ *
+ * The underwater filter (`snd_waterfx`) is Ironwail's: `snd_dma.c`
+ * `S_UnderwaterIntensityForContents` and `snd_mix.c` `S_SetUnderwaterIntensity`.
+ *
+ * @module
+ */
 
 import { URL_SAFE } from "../../platform/trust.ts";
 import {
@@ -29,21 +36,19 @@ import {
   bgmvolume,
   type channel_t,
   channels,
-  listener_forward,
-  listener_origin,
-  listener_right,
-  listener_up,
+  type ChannelVoice,
   loadas8bit,
   MAX_CHANNELS,
   MAX_DYNAMIC_CHANNELS,
-  sfx_t,
+  type sfx_t,
   type sfxcache_t,
-  sn,
+  SND_SPEED,
   sound_nominal_clip_dist,
   volume,
 } from "./sound.ts";
 import { sound_state } from "./sound_state.ts";
 import { S_LoadSound } from "./snd_mem.ts";
+import { vec3_origin } from "../mathlib.ts";
 import { Mod_PointInLeaf } from "../model/model.ts";
 import {
   AMBIENT_SKY,
@@ -55,52 +60,40 @@ import {
 } from "../bspfile.ts";
 import type { SoundListener } from "../render_port.ts";
 
-// WEB AUDIO STATE
-
-let audioContext: AudioContext | null = null;
-let masterGain: GainNode | null = null;
-// Level meter for gamepad rumble, created on first use (S_UpdateLevels)
-let levelAnalyser: AnalyserNode | null = null;
-
-// Known sounds cache
-const known_sfx: sfx_t[] = [];
-let num_sfx = 0;
-const MAX_SFX = 1024; // QuakeSpasm/Ironwail; WinQuake has 512
-
-for (let i = 0; i < MAX_SFX; i++) {
-  known_sfx[i] = new sfx_t();
+/** What S_Init starts and S_Shutdown closes */
+interface SoundOutput {
+  readonly context: AudioContext;
+  /** every channel plays into this; its gain is the volume cvar */
+  readonly masterGain: GainNode;
+  /** the underwater filter, once its worklet has loaded */
+  underwater: { node: AudioWorkletNode; alpha: AudioParam } | null;
+  /** level meter for gamepad rumble, created on first use (S_UpdateLevels) */
+  analyser: AnalyserNode | null;
 }
 
-// vec3_origin for S_LocalSound (avoids allocating per call)
-const _vec3_origin = new Float32Array(3);
+/** Null unless sound has started: C's sound_started */
+let output: SoundOutput | null = null;
 
-// Ambient sounds
+const MAX_SFX = 1024; // QuakeSpasm/Ironwail; WinQuake has 512
+/** The sounds by name, in the order they were first named (soundlist) */
+const known_sfx = new Map<string, sfx_t>();
+
 const ambient_sfx: (sfx_t | null)[] = new Array<sfx_t | null>(NUM_AMBIENTS)
   .fill(null);
-let s_updateframe = 0; // counts S_Update calls, stands in for C's unmixed ch->pos == 0
-let sound_started = false;
-const snd_ambient = true; // whether ambient sounds are enabled
+/** Counts S_Update calls, stands in for C's unmixed ch->pos == 0 */
+let updateFrame = 0;
 
-// The client's SoundListener (docs/design/engine-interfaces.md 2.4), bound once by
-// S_SetListener: the view entity, the world for ambient sounds and
-// host_frametime. Null until bound, as r_scene.cl was null until set.
-let _listener: SoundListener | null = null;
-// Callback run by S_UnlockAudio inside a user gesture (cd_audio's autoplay retry)
-let _onUnlockAudio = () => {};
-// Callbacks run when sound is blocked or unblocked (cd_audio pauses an element
-// the AudioContext doesn't carry). Web-only: C has no focus handling for CD.
-let _onBlockSound = () => {};
-let _onUnblockSound = () => {};
+const listener_origin = new Float32Array(3);
+const listener_right = new Float32Array(3);
 
-// Rate sounds are cached and played at: WinQuake's snd_win.c sets
-// shm->speed = 11025, and QuakeSpasm/Ironwail cache sounds at sndspeed 11025
-// too. Each AudioBuffer is created at this rate and Web Audio resamples it to
-// the device rate (often 48000), so pitch is exact. Caching at the device rate
-// instead made ResampleSfx's 8.8 fixed-point step inexact (11025/48000) and
-// played 11 kHz sounds about 1.4% slow and flat.
-const SND_SPEED = 11025;
+/**
+ * The client's SoundListener (docs/design/engine-interfaces.md 2.4): the view
+ * entity, the world for ambient sounds and host_frametime. Null until bound.
+ */
+let listener: SoundListener | null = null;
+/** The music driver's (cd_audio.ts), null until it starts */
+let soundCallbacks: SoundCallbacks | null = null;
 
-// nosound cvar
 const nosound = { name: "nosound", string: "0", value: 0 };
 const precache = { name: "precache", string: "1", value: 1 };
 const ambient_level = {
@@ -136,16 +129,13 @@ const WATERFX_MIX_SPEED = 44100;
 // Ironwail snd_mix.c's underwater struct
 let underwater_intensity = 0;
 let underwater_alpha = 1;
-// Web-only: the filter's node and its coefficient, once the worklet has loaded
-let underwaterNode: AudioWorkletNode | null = null;
-let underwaterParam: AudioParam | null = null;
 
 /** Safari before 14.1 has only the prefixed constructor */
 interface WebkitAudioWindow {
   webkitAudioContext?: typeof AudioContext;
 }
 
-export function S_Init() {
+export function S_Init(): void {
   Con_Printf("\nSound Initialization\n");
 
   Cvar_RegisterVariable(nosound);
@@ -161,11 +151,11 @@ export function S_Init() {
 
   Cmd_AddCommand("play", S_Play);
   Cmd_AddCommand("playvol", S_PlayVol);
-  Cmd_AddCommand("stopsound", S_StopAllSoundsC);
+  Cmd_AddCommand("stopsound", S_StopAllSounds);
   Cmd_AddCommand("soundlist", S_SoundList);
   Cmd_AddCommand("soundinfo", S_SoundInfo_f);
 
-  if (nosound.value) {
+  if (nosound.value !== 0) {
     Con_Printf("Sound disabled via nosound cvar\n");
     return;
   }
@@ -174,74 +164,54 @@ export function S_Init() {
   try {
     const win: typeof globalThis & WebkitAudioWindow = window;
     const AudioCtx = win.AudioContext || win.webkitAudioContext;
-    const ctx = new AudioCtx({ latencyHint: "interactive" });
-    audioContext = ctx;
+    const context = new AudioCtx({ latencyHint: "interactive" });
     // old webkitAudioContext is not an EventTarget
-    if (typeof ctx.addEventListener === "function") {
-      ctx.addEventListener("statechange", S_OnContextStateChange);
+    if (typeof context.addEventListener === "function") {
+      // try to recover when the context leaves 'running' unblocked
+      context.addEventListener("statechange", S_ResumeContext);
     }
-    const gain = ctx.createGain();
-    masterGain = gain;
-    gain.connect(ctx.destination);
-    gain.gain.value = volume.value;
+    const masterGain = context.createGain();
+    masterGain.connect(context.destination);
+    masterGain.gain.value = volume.value;
 
-    S_LoadUnderwaterFilter(ctx, gain);
+    const out: SoundOutput = {
+      context,
+      masterGain,
+      underwater: null,
+      analyser: null,
+    };
+    S_LoadUnderwaterFilter(out);
 
     // started while the page is hidden: stay blocked (S_BlockSound)
-    if (sound_state.snd_blocked > 0) ctx.suspend();
+    if (sound_state.snd_blocked > 0) context.suspend();
 
-    sound_started = true;
-    sound_state.snd_initialized = true;
-
-    Con_Printf("Web Audio API initialized (%d Hz)\n", ctx.sampleRate);
+    output = out;
+    Con_Printf("Web Audio API initialized (%d Hz)\n", context.sampleRate);
   } catch (e) {
     Con_Printf("Failed to initialize Web Audio API: %s\n", S_ErrorMessage(e));
     return;
   }
 
-  // Set up DMA-equivalent state
-  sn.speed = SND_SPEED;
-  sn.samplebits = 16;
-  sn.channels = 2;
-  sn.samples = 16384;
-  sn.samplepos = 0;
-  sn.soundalive = true;
-  sn.gamealive = true;
-  sn.submission_chunk = 1;
-  sn.buffer = new Uint8Array(sn.samples * (sn.samplebits / 8));
-  sound_state.shm = sn;
-
   sound_state.total_channels = MAX_DYNAMIC_CHANNELS + NUM_AMBIENTS;
 
-  Con_Printf("Sound sampling rate: %d\n", sn.speed);
+  Con_Printf("Sound sampling rate: %d\n", SND_SPEED);
 
-  // The end of C's S_Init. This was in S_Startup, which nothing calls, so the
-  // water and wind ambients were never loaded.
   ambient_sfx[AMBIENT_WATER] = S_PrecacheSound("ambience/water1.wav");
   ambient_sfx[AMBIENT_SKY] = S_PrecacheSound("ambience/wind2.wav");
 }
 
-export function S_Shutdown() {
-  if (!sound_started) {
+export function S_Shutdown(): void {
+  if (output === null) {
     return;
   }
 
-  sound_started = false;
-  sound_state.snd_initialized = false;
+  output.context.close();
+  output = null;
 
-  if (audioContext) {
-    audioContext.close();
-    audioContext = null;
-  }
-
-  masterGain = null;
-  levelAnalyser = null;
-  underwaterNode = null;
-  underwaterParam = null;
   underwater_intensity = 0;
   underwater_alpha = 1;
   S_ClearFilteredLevels();
-  num_sfx = 0;
+  known_sfx.clear();
 }
 
 /**
@@ -251,10 +221,11 @@ export function S_Shutdown() {
  * Without AudioWorklet (an insecure origin, an old browser) or if the module
  * doesn't load, sound plays unfiltered.
  */
-function S_LoadUnderwaterFilter(ctx: AudioContext, gain: GainNode): void {
+function S_LoadUnderwaterFilter(out: SoundOutput): void {
+  const { context, masterGain } = out;
   if (
-    ctx.audioWorklet === undefined ||
-    typeof ctx.audioWorklet.addModule !== "function" ||
+    context.audioWorklet === undefined ||
+    typeof context.audioWorklet.addModule !== "function" ||
     typeof globalThis.AudioWorkletNode !== "function"
   ) {
     return;
@@ -263,27 +234,30 @@ function S_LoadUnderwaterFilter(ctx: AudioContext, gain: GainNode): void {
   // vite.config.ts rewrites this URL to the bundled chunk's
   const url = new URL("./snd_waterfx_worklet.js", import.meta.url).href;
 
-  ctx.audioWorklet.addModule(url).then(() => {
-    if (audioContext !== ctx) return; // shut down while loading
+  context.audioWorklet.addModule(url).then(() => {
+    if (output !== out) return; // shut down while loading
 
-    const node = new globalThis.AudioWorkletNode(ctx, WATERFX_PROCESSOR_NAME, {
-      numberOfInputs: 1,
-      numberOfOutputs: 1,
-      outputChannelCount: [2],
-      channelCount: 2,
-      channelCountMode: "explicit",
-    });
-    const param = node.parameters.get("alpha");
-    if (param === undefined) return;
+    const node = new globalThis.AudioWorkletNode(
+      context,
+      WATERFX_PROCESSOR_NAME,
+      {
+        numberOfInputs: 1,
+        numberOfOutputs: 1,
+        outputChannelCount: [2],
+        channelCount: 2,
+        channelCountMode: "explicit",
+      },
+    );
+    const alpha = node.parameters.get("alpha");
+    if (alpha === undefined) return;
 
-    node.connect(ctx.destination);
-    gain.disconnect();
-    gain.connect(node);
+    node.connect(context.destination);
+    masterGain.disconnect();
+    masterGain.connect(node);
     // Ironwail's S_UpdateLevels runs on the filtered mix
-    if (levelAnalyser !== null) node.connect(levelAnalyser);
+    if (out.analyser !== null) node.connect(out.analyser);
 
-    underwaterNode = node;
-    underwaterParam = param;
+    out.underwater = { node, alpha };
     S_ApplyUnderwaterAlpha();
   }).catch((e) => {
     Con_DPrintf("No underwater sound filter: %s\n", S_ErrorMessage(e));
@@ -295,10 +269,13 @@ function S_LoadUnderwaterFilter(ctx: AudioContext, gain: GainNode): void {
  * rate to the context's so the cutoff stays the same.
  */
 function S_ApplyUnderwaterAlpha(): void {
-  if (underwaterParam === null || audioContext === null) return;
+  if (output === null || output.underwater === null) return;
 
-  underwaterParam.value = 1 -
-    Math.pow(1 - underwater_alpha, WATERFX_MIX_SPEED / audioContext.sampleRate);
+  output.underwater.alpha.value = 1 -
+    Math.pow(
+      1 - underwater_alpha,
+      WATERFX_MIX_SPEED / output.context.sampleRate,
+    );
 }
 
 /** Ironwail snd_dma.c S_UnderwaterIntensityForContents */
@@ -318,7 +295,7 @@ export function S_UnderwaterIntensityForContents(contents: number): number {
  * toward target (scaled by snd_waterfx) at 4 a second.
  */
 export function S_SetUnderwaterIntensity(target: number): void {
-  const host_frametime = _listener !== null ? _listener.frametime : 0;
+  const host_frametime = listener !== null ? listener.frametime : 0;
   const last = underwater_intensity;
 
   target *= Math.min(Math.max(snd_waterfx.value, 0), 2);
@@ -344,40 +321,20 @@ export function S_GetUnderwaterIntensity(): number {
   return underwater_intensity;
 }
 
-export function S_Startup() {
-  if (!sound_state.snd_initialized) {
-    return;
-  }
-
-  S_ResumeContext();
-
-  sound_started = true;
-}
-
 /**
  * Binds the client's SoundListener (2.4), or null to unbind (tests).
  * CL_Host_Register injects it; a host with no client leaves it null.
  */
-export function S_SetListener(listener: SoundListener | null): void {
-  _listener = listener;
+export function S_SetListener(to: SoundListener | null): void {
+  listener = to;
 }
 
 /**
- * The platform audio port's callbacks (audio unlock, block, unblock), which
- * the CD/BGM driver injects through audio_port.setSoundCallbacks.
+ * Binds the music driver's callbacks (audio_port.setSoundCallbacks), or null to
+ * unbind (tests).
  */
-export function S_SetCallbacks(callbacks: SoundCallbacks): void {
-  if (callbacks.onUnlockAudio !== undefined) {
-    _onUnlockAudio = callbacks.onUnlockAudio;
-  }
-
-  if (callbacks.onBlockSound !== undefined) {
-    _onBlockSound = callbacks.onBlockSound;
-  }
-
-  if (callbacks.onUnblockSound !== undefined) {
-    _onUnblockSound = callbacks.onUnblockSound;
-  }
+export function S_SetCallbacks(callbacks: SoundCallbacks | null): void {
+  soundCallbacks = callbacks;
 }
 
 /**
@@ -386,31 +343,24 @@ export function S_SetCallbacks(callbacks: SoundCallbacks): void {
  * but 'running' or 'closed'. May reject without a user gesture; the next
  * gesture's S_UnlockAudio retries.
  */
-function S_ResumeContext() {
-  if (audioContext === null || sound_state.snd_blocked > 0) return;
-  if (audioContext.state === "running" || audioContext.state === "closed") {
-    return;
-  }
+function S_ResumeContext(): void {
+  if (output === null || sound_state.snd_blocked > 0) return;
+  const { context } = output;
+  if (context.state === "running" || context.state === "closed") return;
 
-  audioContext.resume().catch(() => {});
-}
-
-// Web-only: try to recover when the context leaves 'running' unblocked.
-function S_OnContextStateChange() {
-  S_ResumeContext();
+  context.resume().catch(() => {});
 }
 
 /**
  * Called from user gesture handlers (mouse/keyboard/touch) to unlock the AudioContext.
  * Web Audio API requires a user gesture before audio can play.
  */
-export function S_UnlockAudio() {
+export function S_UnlockAudio(): void {
   // A blocked (hidden) page stays silent until S_UnblockSound.
-  S_ResumeContext();
+  if (sound_state.snd_blocked > 0) return;
 
-  if (sound_state.snd_blocked <= 0) {
-    _onUnlockAudio();
-  }
+  S_ResumeContext();
+  soundCallbacks?.onUnlockAudio();
 }
 
 /**
@@ -419,37 +369,27 @@ export function S_UnlockAudio() {
  * Web Audio equivalent. Nothing is mixed while hidden anyway: the frame
  * loop runs on requestAnimationFrame, which the browser pauses.
  */
-export function S_BlockSound() {
+export function S_BlockSound(): void {
   sound_state.snd_blocked++;
+  if (sound_state.snd_blocked !== 1) return;
 
-  if (
-    sound_state.snd_blocked === 1 && audioContext !== null &&
-    audioContext.state !== "closed"
-  ) {
-    audioContext.suspend().catch(() => {});
+  if (output !== null && output.context.state !== "closed") {
+    output.context.suspend().catch(() => {});
   }
-
-  if (sound_state.snd_blocked === 1) {
-    _onBlockSound();
-  }
+  soundCallbacks?.onBlockSound();
 }
 
-export function S_UnblockSound() {
+export function S_UnblockSound(): void {
   sound_state.snd_blocked--;
+  if (sound_state.snd_blocked > 0) return;
 
   // Resume whatever the reported state: suspend() is async, so a page hidden
   // and shown again quickly can still read 'running' here and then go
   // suspended, and iOS reports 'interrupted' after a call or backgrounding.
-  if (
-    sound_state.snd_blocked <= 0 && audioContext !== null &&
-    audioContext.state !== "closed"
-  ) {
-    audioContext.resume().catch(() => {});
+  if (output !== null && output.context.state !== "closed") {
+    output.context.resume().catch(() => {});
   }
-
-  if (sound_state.snd_blocked <= 0) {
-    _onUnblockSound();
-  }
+  soundCallbacks?.onUnblockSound();
 }
 
 // Output level meter: Ironwail snd_mix.c S_UpdateLevels. Ironwail drives
@@ -458,7 +398,7 @@ export function S_UnblockSound() {
 // sends out (sound effects only, mixed down to mono). The coefficients are
 // per sample, so the envelopes follow the device rate.
 const LEVEL_FFT_SIZE = 4096; // ~85 ms at 48 kHz, several frames
-const _levelSamples = new Float32Array(LEVEL_FFT_SIZE);
+const levelSamples = new Float32Array(LEVEL_FFT_SIZE);
 let levelLastTime = 0;
 let snd_lofreqlevel = 0;
 let snd_hifreqlevel = 0;
@@ -467,33 +407,33 @@ let snd_hifreqlevel = 0;
  * Brings the two level envelopes up to date with the audio played since the
  * last call. The levels are 0 while nothing can be heard.
  */
-export function S_UpdateLevels() {
+export function S_UpdateLevels(): void {
   if (
-    audioContext === null || masterGain === null ||
-    audioContext.state !== "running" || volume.value <= 0
+    output === null || output.context.state !== "running" || volume.value <= 0
   ) {
     S_ClearFilteredLevels();
     return;
   }
 
-  if (levelAnalyser === null) {
-    if (typeof audioContext.createAnalyser !== "function") return;
-    levelAnalyser = audioContext.createAnalyser();
-    levelAnalyser.fftSize = LEVEL_FFT_SIZE;
-    (underwaterNode ?? masterGain).connect(levelAnalyser);
-    levelLastTime = audioContext.currentTime;
+  const { context, analyser } = output;
+  if (analyser === null) {
+    if (typeof context.createAnalyser !== "function") return;
+    output.analyser = context.createAnalyser();
+    output.analyser.fftSize = LEVEL_FFT_SIZE;
+    (output.underwater?.node ?? output.masterGain).connect(output.analyser);
+    levelLastTime = context.currentTime;
     return;
   }
 
-  const now = audioContext.currentTime;
+  const now = context.currentTime;
   const count = Math.min(
     LEVEL_FFT_SIZE,
-    Math.round((now - levelLastTime) * audioContext.sampleRate),
+    Math.round((now - levelLastTime) * context.sampleRate),
   );
   if (count <= 0) return; // no new samples yet
   levelLastTime = now;
 
-  levelAnalyser.getFloatTimeDomainData(_levelSamples);
+  analyser.getFloatTimeDomainData(levelSamples);
 
   // The C divides the volume back out, so rumble doesn't follow it
   const scale = 0.5 / volume.value;
@@ -501,27 +441,28 @@ export function S_UpdateLevels() {
   for (let i = LEVEL_FFT_SIZE - count; i < LEVEL_FFT_SIZE; i++) {
     // The C sums |left| + |right| of a paintbuffer that S_PaintChannels has
     // halved for headroom, which comes to one unhalved mono sample here
-    const sample = Math.abs(_levelSamples[i]) * scale;
+    const sample = Math.abs(levelSamples[i]) * scale;
     snd_lofreqlevel += (sample - snd_lofreqlevel) * 1e-3;
     snd_hifreqlevel += (sample - snd_hifreqlevel) * 1e-2;
   }
 }
 
-export function S_GetLoFreqLevel() {
+export function S_GetLoFreqLevel(): number {
   return snd_lofreqlevel;
 }
 
-export function S_GetHiFreqLevel() {
+export function S_GetHiFreqLevel(): number {
   return snd_hifreqlevel;
 }
 
-export function S_ClearFilteredLevels() {
+function S_ClearFilteredLevels(): void {
   snd_lofreqlevel = 0;
   snd_hifreqlevel = 0;
 }
 
+// The references end the game with Sys_Error for all three refusals
 function S_FindName(name: string): sfx_t | null {
-  if (!name || name.length === 0) {
+  if (name.length === 0) {
     Con_Printf("S_FindName: NULL name\n");
     return null;
   }
@@ -531,65 +472,49 @@ function S_FindName(name: string): sfx_t | null {
     return null;
   }
 
-  // see if already loaded
-  for (let i = 0; i < num_sfx; i++) {
-    if (known_sfx[i].name === name) {
-      return known_sfx[i];
-    }
+  const known = known_sfx.get(name);
+  if (known !== undefined) {
+    return known;
   }
 
-  if (num_sfx >= MAX_SFX) {
+  if (known_sfx.size >= MAX_SFX) {
     Con_Printf("S_FindName: out of sfx_t\n");
     return null;
   }
 
-  const sfx = known_sfx[num_sfx];
-  sfx.name = name;
-  sfx.cache = null;
-  num_sfx++;
-
+  const sfx: sfx_t = { name, cache: null };
+  known_sfx.set(name, sfx);
   return sfx;
 }
 
 export function S_PrecacheSound(name: string): sfx_t | null {
-  if (!sound_started || nosound.value) {
+  if (output === null || nosound.value !== 0) {
     return null;
   }
 
   const sfx = S_FindName(name);
 
   // cache it in
-  if (precache.value) {
+  if (sfx !== null && precache.value !== 0) {
     S_LoadSound(sfx);
   }
 
   return sfx;
 }
 
-export function S_TouchSound(name: string): void {
-  if (!sound_started || nosound.value) {
-    return;
-  }
-
-  S_FindName(name);
-}
-
 /** Picks a channel based on priorities, empty slots, number of channels */
-export function SND_PickChannel(
+function SND_PickChannel(
   entnum: number,
   entchannel: number,
 ): channel_t | null {
   // Check for replacement sound, or find the best one to replace
-  let first_to_die = -1;
+  let first_to_die: channel_t | null = null;
   let life_left = 0x7fffffff;
   const paintedtime = sound_state.paintedtime;
+  const viewentity = listener !== null ? listener.viewentity : 0;
 
-  for (
-    let ch_idx = NUM_AMBIENTS;
-    ch_idx < NUM_AMBIENTS + MAX_DYNAMIC_CHANNELS;
-    ch_idx++
-  ) {
-    const ch = channels[ch_idx];
+  for (let i = NUM_AMBIENTS; i < NUM_AMBIENTS + MAX_DYNAMIC_CHANNELS; i++) {
+    const ch = channels[i];
 
     // channel 0 never overrides
     if (
@@ -598,49 +523,44 @@ export function SND_PickChannel(
       (ch.entchannel === entchannel || entchannel === -1)
     ) {
       // allways override sound from same entity
-      first_to_die = ch_idx;
+      first_to_die = ch;
       break;
     }
 
-    // In C the mixer clears sfx when a sound runs out. Here a channel whose
-    // Web Audio source never started (or has gone) is silent, so treat it
-    // as finished: not protected, and end = 0 so it wins like an empty one.
-    const playing = ch.sfx != null && ch._audioSource != null;
+    // In C the mixer clears sfx when a sound runs out. Here a channel with no
+    // voice is silent, so treat it as finished: not protected, and end = 0 so
+    // it wins like an empty one.
+    const playing = ch.sfx !== null && ch.voice !== null;
 
     // don't let monster sounds override player sounds
-    const viewent = _listener !== null ? _listener.viewentity : 0;
-    if (ch.entnum === viewent && entnum !== viewent && playing) {
+    if (ch.entnum === viewentity && entnum !== viewentity && playing) {
       continue;
     }
 
     const end = playing ? ch.end : 0;
     if (end - paintedtime < life_left) {
       life_left = end - paintedtime;
-      first_to_die = ch_idx;
+      first_to_die = ch;
     }
   }
 
-  if (first_to_die === -1) {
-    if (snd_show.value) {
+  if (first_to_die === null) {
+    if (snd_show.value !== 0) {
       console.log("SND_PickChannel: no free channel!");
     }
 
     return null;
   }
 
-  if (channels[first_to_die].sfx) {
-    channels[first_to_die].sfx = null;
-  }
+  first_to_die.sfx = null;
+  S_StopVoice(first_to_die);
 
-  // Stop any existing Web Audio source on this channel
-  _stopWebAudio(channels[first_to_die]);
-
-  return channels[first_to_die];
+  return first_to_die;
 }
 
-export function SND_Spatialize(ch: channel_t): void {
+function SND_Spatialize(ch: channel_t): void {
   // anything coming from the view entity will always be full volume
-  if (_listener !== null && ch.entnum === _listener.viewentity) {
+  if (listener !== null && ch.entnum === listener.viewentity) {
     ch.leftvol = ch.master_vol;
     ch.rightvol = ch.master_vol;
     return;
@@ -690,11 +610,7 @@ export function S_StartSound(
   fvol: number,
   attenuation: number,
 ): void {
-  if (!sound_started || !sfx) {
-    return;
-  }
-
-  if (nosound.value) {
+  if (output === null || sfx === null || nosound.value !== 0) {
     return;
   }
 
@@ -702,7 +618,7 @@ export function S_StartSound(
 
   // pick a channel to play on
   const target_chan = SND_PickChannel(entnum, entchannel);
-  if (!target_chan) {
+  if (target_chan === null) {
     return;
   }
 
@@ -723,116 +639,75 @@ export function S_StartSound(
 
   // new channel
   const sc = S_LoadSound(sfx);
-  if (sc == null) {
-    target_chan.sfx = null;
+  if (sc === null) {
     return; // couldn't load the sound's data
-  }
-
-  // Verify the sound data is valid
-  if (sc.data == null || sc.length === 0) {
-    target_chan.sfx = null;
-    return;
   }
 
   target_chan.sfx = sfx;
   target_chan.pos = 0;
   target_chan.end = sound_state.paintedtime + sc.length;
-  target_chan.startframe = s_updateframe;
+  target_chan.startframe = updateFrame;
 
   // if an identical sound has also been started this frame, offset the pos
   // a bit to keep it from just making the first one louder.
   // C tests !check->pos (not mixed yet); with no mixer, startframe says
   // the channel was started since the last S_Update.
-  for (
-    let ch_idx = NUM_AMBIENTS;
-    ch_idx < NUM_AMBIENTS + MAX_DYNAMIC_CHANNELS;
-    ch_idx++
-  ) {
-    const check = channels[ch_idx];
+  for (let i = NUM_AMBIENTS; i < NUM_AMBIENTS + MAX_DYNAMIC_CHANNELS; i++) {
+    const check = channels[i];
     if (check === target_chan) {
       continue;
     }
 
-    if (check.sfx === sfx && check.startframe === s_updateframe) {
+    if (check.sfx === sfx && check.startframe === updateFrame) {
       // QuakeSpasm/Ironwail (LordHavoc) skip: id's clamp against
       // target_chan->end let the skip run past the end of short sounds
-      const shm = sound_state.shm; // set by S_Init with sound_started
-      let skip = shm !== null ? Math.floor(0.1 * shm.speed) : 0;
-      if (skip > sc.length) {
-        skip = sc.length;
-      }
-      if (skip > 0) {
-        skip = Math.floor(Math.random() * skip); // rand() % skip
-      }
+      const skip = Math.floor(
+        Math.random() * Math.min(Math.floor(0.1 * SND_SPEED), sc.length),
+      ); // rand() % skip
       target_chan.pos += skip;
       target_chan.end -= skip;
       break;
     }
   }
 
-  // Play using Web Audio API
-  _playWebAudio(sc, target_chan);
+  S_StartVoice(target_chan, sc);
 }
 
 export function S_StopSound(entnum: number, entchannel: number): void {
+  // C's loop too, so it misses the last NUM_AMBIENTS dynamic channels
   for (let i = 0; i < MAX_DYNAMIC_CHANNELS; i++) {
-    if (
-      channels[i].entnum === entnum &&
-      channels[i].entchannel === entchannel
-    ) {
-      channels[i].end = 0;
-      channels[i].sfx = null;
-      _stopWebAudio(channels[i]);
-
+    const ch = channels[i];
+    if (ch.entnum === entnum && ch.entchannel === entchannel) {
+      ch.end = 0;
+      ch.sfx = null;
+      S_StopVoice(ch);
       return;
     }
   }
 }
 
-export function S_StopAllSounds(clear: boolean): void {
-  if (!sound_started) {
+export function S_StopAllSounds(): void {
+  if (output === null) {
     return;
   }
 
   sound_state.total_channels = MAX_DYNAMIC_CHANNELS + NUM_AMBIENTS;
 
-  for (let i = 0; i < MAX_CHANNELS; i++) {
-    // Stop any playing Web Audio source before zeroing
-    _stopWebAudio(channels[i]);
+  for (const ch of channels) {
+    S_StopVoice(ch);
 
-    // Q_memset(channels, 0, MAX_CHANNELS * sizeof(channel_t)) -- zero ALL fields
-    channels[i].sfx = null;
-    channels[i].leftvol = 0;
-    channels[i].rightvol = 0;
-    channels[i].end = 0;
-    channels[i].pos = 0;
-    channels[i].looping = 0;
-    channels[i].entnum = 0;
-    channels[i].entchannel = 0;
-    channels[i].origin[0] = 0;
-    channels[i].origin[1] = 0;
-    channels[i].origin[2] = 0;
-    channels[i].dist_mult = 0;
-    channels[i].master_vol = 0;
-    channels[i].startframe = -1;
-  }
-
-  if (clear) {
-    S_ClearBuffer();
-  }
-}
-
-function S_StopAllSoundsC() {
-  S_StopAllSounds(true);
-}
-
-export function S_ClearBuffer() {
-  if (!sound_started || !sound_state.shm) {
-    return;
-  }
-
-  if (sound_state.shm.buffer) {
-    sound_state.shm.buffer.fill(0);
+    // Q_memset(channels, 0, MAX_CHANNELS * sizeof(channel_t))
+    ch.sfx = null;
+    ch.leftvol = 0;
+    ch.rightvol = 0;
+    ch.end = 0;
+    ch.pos = 0;
+    ch.entnum = 0;
+    ch.entchannel = 0;
+    ch.origin.fill(0);
+    ch.dist_mult = 0;
+    ch.master_vol = 0;
+    ch.startframe = -1;
   }
 }
 
@@ -840,141 +715,95 @@ export function S_ClearBuffer() {
  * Updates the volumes of ambient sounds (water, wind, etc.) based on the
  * leaf the listener is in.
  */
-function S_UpdateAmbientSounds() {
-  if (!snd_ambient) {
-    return;
-  }
-
+function S_UpdateAmbientSounds(): void {
   // calc ambient sound levels
-  if (_listener === null || _listener.worldmodel == null) {
+  if (listener === null || listener.worldmodel === null) {
     // C: no ambients (or underwater filter) when disconnected
     S_SetUnderwaterIntensity(0);
     return;
   }
 
-  const leaf = Mod_PointInLeaf(listener_origin, _listener.worldmodel);
+  const leaf = Mod_PointInLeaf(listener_origin, listener.worldmodel);
   // Ironwail: cl.forceunderwater (//v_water) filters in any leaf
-  let underwater = 0;
-  if (_listener.forceunderwater) {
-    underwater = 1;
-  } else if (leaf != null) {
-    underwater = S_UnderwaterIntensityForContents(leaf.contents);
-  }
-  S_SetUnderwaterIntensity(underwater);
-  if (leaf == null || ambient_level.value === 0) {
+  S_SetUnderwaterIntensity(
+    listener.forceunderwater ?
+      1 :
+      S_UnderwaterIntensityForContents(leaf.contents),
+  );
+  if (ambient_level.value === 0) {
     // Clear all ambient channels. The C mixer skips a channel without sfx;
     // here the looping Web Audio source has to be stopped as well, or it
     // keeps playing at its last gain. master_vol is kept, as in C, so the
     // fade carries on from it, and the loop below restarts the source.
-    for (
-      let ambient_channel = 0;
-      ambient_channel < NUM_AMBIENTS;
-      ambient_channel++
-    ) {
-      channels[ambient_channel].sfx = null;
-      _stopWebAudio(channels[ambient_channel]);
+    for (let i = 0; i < NUM_AMBIENTS; i++) {
+      channels[i].sfx = null;
+      S_StopVoice(channels[i]);
     }
 
     return;
   }
 
-  const host_frametime = _listener.frametime;
+  const fade = listener.frametime * ambient_fade.value;
 
-  for (
-    let ambient_channel = 0;
-    ambient_channel < NUM_AMBIENTS;
-    ambient_channel++
-  ) {
-    const chan = channels[ambient_channel];
-    chan.sfx = ambient_sfx[ambient_channel];
+  for (let i = 0; i < NUM_AMBIENTS; i++) {
+    const chan = channels[i];
+    chan.sfx = ambient_sfx[i];
 
     // Skip if no sound precached for this ambient type
-    if (chan.sfx == null) {
+    if (chan.sfx === null) {
       continue;
     }
 
-    // Calculate target volume from leaf's ambient level
-    let vol = ambient_level.value * leaf.ambient_sound_level[ambient_channel];
+    let vol = ambient_level.value * leaf.ambient_sound_level[i];
     if (vol < 8) {
       vol = 0;
     }
 
-    // don't adjust volume too fast - smooth fade in/out
+    // don't adjust volume too fast
     if (chan.master_vol < vol) {
-      chan.master_vol += host_frametime * ambient_fade.value;
-      if (chan.master_vol > vol) {
-        chan.master_vol = vol;
-      }
+      chan.master_vol = Math.min(chan.master_vol + fade, vol);
     } else if (chan.master_vol > vol) {
-      chan.master_vol -= host_frametime * ambient_fade.value;
-      if (chan.master_vol < vol) {
-        chan.master_vol = vol;
-      }
+      chan.master_vol = Math.max(chan.master_vol - fade, vol);
     }
 
-    // Ambient sounds are omnidirectional - same volume in both ears
-    chan.leftvol = chan.master_vol;
-    chan.rightvol = chan.master_vol;
-
-    // Handle Web Audio playback for ambient sounds.
-    // Keep audio nodes alive and just update gain to avoid
-    // creating new nodes every time volume crosses zero.
-    if (chan.sfx) {
-      if (!chan._audioSource) {
-        // No audio nodes yet - start playing if audible
-        if (chan.leftvol > 0 || chan.rightvol > 0) {
-          const sc = S_LoadSound(chan.sfx);
-          if (sc) {
-            _playWebAudio(sc, chan);
-          }
-        }
-      } else {
-        // Audio nodes exist - just update volume (will go to 0 when inaudible)
-        _updateWebAudioSpatial(chan);
-      }
-    }
+    chan.leftvol = chan.rightvol = chan.master_vol;
+    S_UpdateLoopingVoice(chan, chan.sfx);
   }
 }
 
 export function S_Update(
   origin: ArrayLike<number>,
-  forward: ArrayLike<number>,
+  _forward: ArrayLike<number>,
   right: ArrayLike<number>,
-  up: ArrayLike<number>,
+  _up: ArrayLike<number>,
 ): void {
-  if (!sound_started || nosound.value) {
+  if (output === null || nosound.value !== 0) {
     return;
   }
 
   // Sounds started before this point count as mixed (see S_StartSound)
-  s_updateframe++;
+  updateFrame++;
 
   listener_origin[0] = origin[0];
   listener_origin[1] = origin[1];
   listener_origin[2] = origin[2];
 
-  listener_forward[0] = forward[0];
-  listener_forward[1] = forward[1];
-  listener_forward[2] = forward[2];
-
   listener_right[0] = right[0];
   listener_right[1] = right[1];
   listener_right[2] = right[2];
-
-  listener_up[0] = up[0];
-  listener_up[1] = up[1];
-  listener_up[2] = up[2];
 
   // Update general area ambient sound sources
   S_UpdateAmbientSounds();
 
   // advance the play clock (S_Update_ -> GetSoundtime / S_PaintChannels)
-  S_UpdatePaintedtime();
+  S_UpdatePaintedtime(output.context.currentTime);
 
   // Update master volume smoothly to avoid zipper noise
-  if (masterGain !== null && audioContext !== null) {
-    _setAudioParam(masterGain.gain, volume.value, audioContext.currentTime);
-  }
+  S_RampParam(
+    output.masterGain.gain,
+    volume.value,
+    output.context.currentTime,
+  );
 
   let combine: channel_t | null = null;
   // nothing below adds or clears channels (S_StaticSound, S_StopAllSounds)
@@ -985,7 +814,7 @@ export function S_Update(
   for (let i = NUM_AMBIENTS; i < total_channels; i++) {
     const ch = channels[i];
 
-    if (!ch.sfx) {
+    if (ch.sfx === null) {
       continue;
     }
     SND_Spatialize(ch); // respatialize channel
@@ -1037,61 +866,36 @@ export function S_Update(
   for (let i = NUM_AMBIENTS; i < total_channels; i++) {
     const ch = channels[i];
 
-    if (!ch.sfx) {
+    if (ch.sfx === null) {
       continue;
     }
 
-    const isStatic = i >= NUM_AMBIENTS + MAX_DYNAMIC_CHANNELS;
-    const isAudible = ch.leftvol > 0 || ch.rightvol > 0;
-
-    if (isStatic) {
-      // Static/ambient sounds: keep audio nodes alive, just mute/unmute via gain.
-      // This avoids creating new AudioBufferSourceNode + GainNodes + merger
-      // every time a sound crosses the audibility boundary (which causes memory leaks
-      // and event listener accumulation).
-      if (!ch._audioSource) {
-        // No audio nodes yet - start playing if audible
-        if (isAudible) {
-          const sc = S_LoadSound(ch.sfx);
-          if (sc) {
-            _playWebAudio(sc, ch);
-          }
-        }
-      } else {
-        // Audio nodes exist - just update volume/panning
-        _updateWebAudioSpatial(ch);
-      }
-    } else if (ch._audioSource) {
-      // Dynamic sounds: just update volume/panning
-      _updateWebAudioSpatial(ch);
+    if (i >= NUM_AMBIENTS + MAX_DYNAMIC_CHANNELS) {
+      S_UpdateLoopingVoice(ch, ch.sfx);
+    } else {
+      S_UpdateVoice(ch);
     }
   }
 }
 
 /**
- * The port has no mixer, so paintedtime (in shm->speed sample frames, the same
+ * The port has no mixer, so paintedtime (in SND_SPEED sample frames, the same
  * units as sfxcache_t.length after ResampleSfx) is taken from the AudioContext
  * clock. Looping channels get their end pushed on, as S_PaintChannels does when
  * it wraps a sound back to loopstart.
  */
-function S_UpdatePaintedtime() {
-  if (!audioContext || !sound_state.shm) {
-    return;
-  }
-
-  const paintedtime = Math.floor(
-    audioContext.currentTime * sound_state.shm.speed,
-  );
+function S_UpdatePaintedtime(currentTime: number): void {
+  const paintedtime = Math.floor(currentTime * SND_SPEED);
   sound_state.paintedtime = paintedtime;
 
   for (let i = NUM_AMBIENTS; i < NUM_AMBIENTS + MAX_DYNAMIC_CHANNELS; i++) {
     const ch = channels[i];
-    if (!ch.sfx || !ch._audioSource || ch.end > paintedtime) {
+    if (ch.sfx === null || ch.voice === null || ch.end > paintedtime) {
       continue;
     }
 
     const sc = ch.sfx.cache;
-    if (sc == null || sc.loopstart < 0 || sc.length - sc.loopstart <= 0) {
+    if (sc === null || sc.loopstart < 0 || sc.length <= sc.loopstart) {
       continue;
     }
 
@@ -1103,21 +907,21 @@ function S_UpdatePaintedtime() {
 
 /** Play a sound at full volume, no attenuation */
 export function S_LocalSound(name: string): void {
-  if (!sound_started || nosound.value) {
+  if (output === null || nosound.value !== 0) {
     return;
   }
 
   const sfx = S_PrecacheSound(name);
-  if (!sfx) {
+  if (sfx === null) {
     Con_Printf("S_LocalSound: can't cache %s\n", name);
     return;
   }
 
   S_StartSound(
-    _listener !== null ? _listener.viewentity : 0,
+    listener !== null ? listener.viewentity : 0,
     -1,
     sfx,
-    _vec3_origin,
+    vec3_origin,
     1,
     1,
   );
@@ -1129,7 +933,7 @@ export function S_StaticSound(
   vol: number,
   attenuation: number,
 ): void {
-  if (sfx == null || !sound_started) {
+  if (sfx === null || output === null) {
     return;
   }
 
@@ -1142,7 +946,7 @@ export function S_StaticSound(
   sound_state.total_channels++;
 
   const sc = S_LoadSound(sfx);
-  if (sc == null) {
+  if (sc === null) {
     return;
   }
 
@@ -1164,37 +968,13 @@ export function S_StaticSound(
 
   SND_Spatialize(ss);
 
-  // Static sounds are not played immediately here. S_Update() manages them
-  // each frame, starting/stopping playback based on player distance.
+  // S_Update starts it once it can be heard
 }
-
-export function S_ClearPrecache() {
-  // nothing to do in web audio
-}
-
-export function S_BeginPrecaching() {
-  // nothing to do
-}
-
-export function S_EndPrecaching() {
-  // nothing to do
-}
-
-// S_AmbientOff / S_AmbientOn
-export function S_AmbientOff() {
-  // stub
-}
-
-export function S_AmbientOn() {
-  // stub
-}
-
-// COMMANDS
 
 let s_play_hash = 345; // static int hash=345; in S_Play
 let s_playvol_hash = 543; // static int hash=543; in S_PlayVol
 
-function S_Play() {
+function S_Play(): void {
   for (let i = 1; i < Cmd_Argc(); i++) {
     let name = Cmd_Argv(i);
     if (name.indexOf(".") === -1) {
@@ -1206,7 +986,7 @@ function S_Play() {
   }
 }
 
-function S_PlayVol() {
+function S_PlayVol(): void {
   for (let i = 1; i < Cmd_Argc(); i += 2) {
     let name = Cmd_Argv(i);
     if (name.indexOf(".") === -1) {
@@ -1219,45 +999,35 @@ function S_PlayVol() {
   }
 }
 
-function S_SoundList() {
+function S_SoundList(): void {
   let total = 0;
 
-  for (let i = 0; i < num_sfx; i++) {
-    const sfx = known_sfx[i];
-    const sc = sfx.cache;
-    if (!sc) continue;
+  for (const { name, cache } of known_sfx.values()) {
+    if (cache === null) continue;
 
-    const size = sc.length * sc.width * (sc.stereo + 1);
+    const size = cache.length * cache.width;
     total += size;
 
-    let info = "";
-    if (sc.loopstart >= 0) info += "L";
-    else info += " ";
-
-    Con_Printf("%s : %d (%s)\n", sfx.name, size, info);
+    Con_Printf("%s : %d (%s)\n", name, size, cache.loopstart >= 0 ? "L" : " ");
   }
 
   Con_Printf("Total resident: %d\n", total);
 }
 
-function S_SoundInfo_f() {
-  if (!sound_started || !sound_state.shm) {
+function S_SoundInfo_f(): void {
+  if (output === null) {
     Con_Printf("sound system not started\n");
     return;
   }
 
-  Con_Printf(
-    "%d bit, %s, %d Hz\n",
-    sound_state.shm.samplebits,
-    (sound_state.shm.channels === 2) ? "stereo" : "mono",
-    sound_state.shm.speed,
-  );
+  // shm->samplebits, channels and speed
+  Con_Printf("%d bit, %s, %d Hz\n", 16, "stereo", SND_SPEED);
 }
 
 // Smooth ramp time constant (10 ms) to eliminate zipper noise on live updates
 const SND_PARAM_TIME_CONSTANT = 0.01;
 
-function _setAudioParam(param: AudioParam, value: number, now: number): void {
+function S_RampParam(param: AudioParam, value: number, now: number): void {
   if (typeof param.setTargetAtTime === "function") {
     param.setTargetAtTime(value, now, SND_PARAM_TIME_CONSTANT);
   } else {
@@ -1270,70 +1040,56 @@ function S_ErrorMessage(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
-// WEB AUDIO PLAYBACK HELPER
+/** The sound's AudioBuffer, made on first use and shared by its channels */
+function S_GetAudioBuffer(context: AudioContext, sc: sfxcache_t): AudioBuffer {
+  if (sc.audioBuffer !== null) return sc.audioBuffer;
 
-function _playWebAudio(sc: sfxcache_t, chan: channel_t): void {
-  // masterGain is set and cleared with audioContext
-  if (audioContext === null || masterGain === null || sc.data === null) {
+  const audioBuffer = context.createBuffer(1, sc.length, SND_SPEED);
+  const samples = audioBuffer.getChannelData(0);
+
+  if (sc.width === 1) {
+    for (let i = 0; i < sc.length; i++) {
+      samples[i] = (sc.data[i] - 128) / 128.0;
+    }
+  } else {
+    const view = new DataView(sc.data.buffer, sc.data.byteOffset);
+    for (let i = 0; i < sc.length; i++) {
+      samples[i] = view.getInt16(i * 2, true) / 32768.0;
+    }
+  }
+
+  sc.audioBuffer = audioBuffer;
+  return audioBuffer;
+}
+
+/**
+ * Plays sc on a channel, from chan.pos at its current volumes. Does nothing
+ * until a user gesture has the AudioContext running.
+ */
+function S_StartVoice(chan: channel_t, sc: sfxcache_t): void {
+  if (output === null || output.context.state !== "running") {
     return;
   }
 
-  // Don't play sounds until AudioContext is running (unlocked by user interaction)
-  if (audioContext.state !== "running") {
-    return;
-  }
+  const { context, masterGain } = output;
 
   try {
-    // Cache AudioBuffer on the sfxcache to avoid recreating it every play
-    let audioBuffer = sc._audioBuffer;
+    const source = context.createBufferSource();
+    source.buffer = S_GetAudioBuffer(context, sc);
 
-    const sampleRate = sc.speed || 11025;
-    const numSamples = sc.length;
-
-    if (!audioBuffer) {
-      const numChannels = (sc.stereo !== 0) ? 2 : 1;
-
-      audioBuffer = audioContext.createBuffer(
-        numChannels,
-        numSamples,
-        sampleRate,
-      );
-
-      const channelData = audioBuffer.getChannelData(0);
-
-      if (sc.width === 1) {
-        // 8-bit unsigned
-        for (let i = 0; i < numSamples; i++) {
-          channelData[i] = (sc.data[i] - 128) / 128.0;
-        }
-      } else {
-        // 16-bit signed
-        const view = new DataView(sc.data.buffer, sc.data.byteOffset);
-        for (let i = 0; i < numSamples; i++) {
-          channelData[i] = view.getInt16(i * 2, true) / 32768.0;
-        }
-      }
-
-      sc._audioBuffer = audioBuffer;
-    }
-
-    const source = audioContext.createBufferSource();
-    source.buffer = audioBuffer;
-
-    // Looping
     if (sc.loopstart >= 0) {
       source.loop = true;
-      source.loopStart = sc.loopstart / sampleRate;
-      source.loopEnd = numSamples / sampleRate;
+      source.loopStart = sc.loopstart / SND_SPEED;
+      source.loopEnd = sc.length / SND_SPEED;
     }
 
-    // Volume & spatialization (masterGain already applies volume.value).
     // One gain per ear into a ChannelMerger, as the C mixer scales each side
     // by leftvol and rightvol. (A StereoPannerNode is equal-power, which would
-    // play a centred sound 3 dB quieter than Quake does.)
-    const leftGain = audioContext.createGain();
-    const rightGain = audioContext.createGain();
-    const merger = audioContext.createChannelMerger(2);
+    // play a centred sound 3 dB quieter than Quake does.) masterGain applies
+    // the volume cvar.
+    const leftGain = context.createGain();
+    const rightGain = context.createGain();
+    const merger = context.createChannelMerger(2);
     leftGain.gain.value = SND_ChannelGain(chan.leftvol);
     rightGain.gain.value = SND_ChannelGain(chan.rightvol);
 
@@ -1343,18 +1099,13 @@ function _playWebAudio(sc: sfxcache_t, chan: channel_t): void {
     rightGain.connect(merger, 0, 1);
     merger.connect(masterGain);
 
-    chan._audioSource = source;
-    chan._leftGain = leftGain;
-    chan._rightGain = rightGain;
+    const voice: ChannelVoice = { source, leftGain, rightGain };
 
-    // Handle sound completion for non-looping sounds
     if (!source.loop) {
-      source.onended = function () {
-        // Mark channel as finished
-        if (chan._audioSource === source) {
-          chan._audioSource = null;
-          chan._leftGain = null;
-          chan._rightGain = null;
+      source.onended = () => {
+        // also sent after stop(), when the channel may have a new voice
+        if (chan.voice === voice) {
+          chan.voice = null;
           chan.sfx = null;
           chan.end = 0;
         }
@@ -1362,11 +1113,8 @@ function _playWebAudio(sc: sfxcache_t, chan: channel_t): void {
     }
 
     // S_StartSound may have offset the start (identical sounds this frame)
-    if (chan.pos > 0 && chan.pos < numSamples) {
-      source.start(0, chan.pos / sampleRate);
-    } else {
-      source.start();
-    }
+    source.start(0, chan.pos < sc.length ? chan.pos / SND_SPEED : 0);
+    chan.voice = voice;
   } catch (e) {
     Con_DPrintf("Web Audio playback error: %s\n", S_ErrorMessage(e));
   }
@@ -1376,61 +1124,49 @@ function _playWebAudio(sc: sfxcache_t, chan: channel_t): void {
  * Per-side channel gain. SND_PaintChannelFrom8/16 clamp leftvol and rightvol
  * to 255 independently before scaling the sample.
  */
-export function SND_ChannelGain(vol: number): number {
-  if (vol > 255) {
-    vol = 255;
-  }
-  if (vol < 0) {
-    vol = 0;
-  }
-
-  return vol / 255.0;
+function SND_ChannelGain(vol: number): number {
+  return Math.min(Math.max(vol, 0), 255) / 255;
 }
 
-/**
- * Updates the per-ear volumes of a playing sound from its current
- * spatialization using smooth setTargetAtTime transitions to avoid zipper
- * noise.
- */
-function _updateWebAudioSpatial(chan: channel_t): void {
-  // _playWebAudio sets and _stopWebAudio clears both gains together
-  const leftGain = chan._leftGain;
-  const rightGain = chan._rightGain;
-  if (
-    leftGain === null || leftGain === undefined || rightGain === null ||
-    rightGain === undefined
-  ) {
+/** Moves a playing channel's gains to its current volumes */
+function S_UpdateVoice(chan: channel_t): void {
+  if (output === null || chan.voice === null) {
     return;
   }
 
-  const now = audioContext !== null ? audioContext.currentTime : 0;
-
-  _setAudioParam(leftGain.gain, SND_ChannelGain(chan.leftvol), now);
-  _setAudioParam(rightGain.gain, SND_ChannelGain(chan.rightvol), now);
-}
-
-/** Stops and drops the Web Audio nodes of a channel */
-function _stopWebAudio(chan: channel_t): void {
-  if (chan._audioSource) {
-    try {
-      chan._audioSource.stop();
-    } catch { /* ignore */ }
-  }
-
-  chan._audioSource = null;
-  chan._leftGain = null;
-  chan._rightGain = null;
+  const { leftGain, rightGain } = chan.voice;
+  const now = output.context.currentTime;
+  S_RampParam(leftGain.gain, SND_ChannelGain(chan.leftvol), now);
+  S_RampParam(rightGain.gain, SND_ChannelGain(chan.rightvol), now);
 }
 
 /**
- * Returns the Web Audio AudioContext for use by other modules (e.g. cd_audio)
+ * For ambient and static channels: starts the sound once it can be heard. From
+ * then on it plays at gain 0 when out of range, rather than making new nodes
+ * each time it comes back.
  */
-export function S_GetAudioContext(): AudioContext | null {
-  return audioContext;
+function S_UpdateLoopingVoice(chan: channel_t, sfx: sfx_t): void {
+  if (chan.voice !== null) {
+    S_UpdateVoice(chan);
+  } else if (chan.leftvol > 0 || chan.rightvol > 0) {
+    const sc = S_LoadSound(sfx);
+    if (sc !== null) S_StartVoice(chan, sc);
+  }
 }
 
-export function S_GetMasterGain(): GainNode | null {
-  return masterGain;
+function S_StopVoice(chan: channel_t): void {
+  if (chan.voice === null) return;
+
+  chan.voice.source.stop();
+  chan.voice = null;
+}
+
+function S_GetAudioContext(): AudioContext | null {
+  return output !== null ? output.context : null;
+}
+
+function S_GetMasterGain(): GainNode | null {
+  return output !== null ? output.masterGain : null;
 }
 
 AUDIO_RegisterPort({

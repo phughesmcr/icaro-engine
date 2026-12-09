@@ -2303,7 +2303,11 @@ Deno.test("audio is unlocked when a finger lifts, which browsers count as a gest
     // earlier tests can leave sound blocked, which skips the callback
     while (sound_state.snd_blocked > 0) sound.S_UnblockSound();
     let unlocks = 0;
-    sound.S_SetCallbacks({ onUnlockAudio: () => unlocks++ });
+    sound.S_SetCallbacks({
+      onUnlockAudio: () => unlocks++,
+      onBlockSound: () => {},
+      onUnblockSound: () => {},
+    });
     try {
       dom.document.fire("touchend", makeEvent({}));
       assertEqual(unlocks, 1, "touchend");
@@ -2312,7 +2316,7 @@ Deno.test("audio is unlocked when a finger lifts, which browsers count as a gest
       dom.document.fire("touchend", makeEvent({}));
       assertEqual(unlocks, 1, "listener removed");
     } finally {
-      sound.S_SetCallbacks({ onUnlockAudio: () => {} });
+      sound.S_SetCallbacks(null);
     }
   });
 });

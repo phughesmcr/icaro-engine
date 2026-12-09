@@ -8,10 +8,7 @@ const keys = await import("../src/core/keys/keys.ts");
 const { key_lines, keybindings } = await import(
   "../src/core/keys/key_tables.ts"
 );
-import { sound_state } from "../src/core/client/sound_state.ts";
 const sound = await import("../src/core/client/sound.ts");
-const { NUM_AMBIENTS } = await import("../src/core/bspfile.ts");
-const snd_dma = await import("../src/core/client/snd_dma.ts");
 const console_ = await import("../src/core/console/console.ts");
 const sbar = await import("../src/games/quake/sbar.ts");
 const gl_screen = await import("../src/core/client/gl_screen.ts");
@@ -22,9 +19,6 @@ const { cl, cls } = await import("../src/core/client/client.ts");
 const { sv } = await import("../src/core/server/server.ts");
 const { host_timing } = await import("../src/core/host_state.ts");
 import { TC_BindClient, TC_Set } from "./support/client_bind.js";
-// CL_Host_Register binds the sound listener (cl.viewentity, cl.worldmodel)
-const { cl_listener } = await import("../src/core/client/cl_frame.ts");
-snd_dma.S_SetListener(cl_listener);
 
 cmd.Cbuf_Init();
 cmd.Cmd_Init();
@@ -37,121 +31,6 @@ const issued = [];
 for (const name of ["disconnect", "maxplayers", "map"]) {
   cmd.Cmd_AddCommand(name, () => issued.push(name));
 }
-
-const { channels, MAX_DYNAMIC_CHANNELS } = sound;
-const FIRST = NUM_AMBIENTS;
-const LAST = NUM_AMBIENTS + MAX_DYNAMIC_CHANNELS;
-const fakeSfx = { name: "test.wav", cache: null };
-const fakeSource = { stop() {} };
-
-function resetChannels() {
-  for (let i = 0; i < sound.MAX_CHANNELS; i++) {
-    const ch = channels[i];
-    ch.sfx = null;
-    ch.end = 0;
-    ch.entnum = 0;
-    ch.entchannel = 0;
-    ch._audioSource = null;
-  }
-}
-
-// every dynamic channel busy with a playing sound on its own entity
-function fillChannels(paintedtime) {
-  resetChannels();
-  sound_state.paintedtime = paintedtime;
-  for (let i = FIRST; i < LAST; i++) {
-    channels[i].sfx = fakeSfx;
-    channels[i]._audioSource = fakeSource;
-    channels[i].entnum = 100 + i;
-    channels[i].entchannel = 1;
-    channels[i].end = paintedtime + 10000 + i;
-  }
-}
-
-// every dynamic channel busy, the player entity 1; all reset afterwards
-function withFilledChannels(fn) {
-  const { viewentity } = cl;
-  const { paintedtime } = sound_state;
-  cl.viewentity = 1;
-  fillChannels(50000);
-  try {
-    fn();
-  } finally {
-    resetChannels();
-    cl.viewentity = viewentity;
-    sound_state.paintedtime = paintedtime;
-  }
-}
-
-Deno.test("SND_PickChannel picks the channel nearest completion", () => {
-  withFilledChannels(() => {
-    channels[FIRST + 5].end = 50000 + 5; // about to finish
-    channels[FIRST + 3].end = 50000 + 400000; // long sound, still playing
-    assertEqual(
-      snd_dma.SND_PickChannel(2, 1),
-      channels[FIRST + 5],
-      "least time remaining",
-    );
-  });
-});
-
-Deno.test("SND_PickChannel takes an empty channel even when it is the only one", () => {
-  withFilledChannels(() => {
-    channels[FIRST + 7].sfx = null;
-    channels[FIRST + 7]._audioSource = null;
-    channels[FIRST + 7].end = 0;
-    assertEqual(
-      snd_dma.SND_PickChannel(2, 1),
-      channels[FIRST + 7],
-      "single free channel",
-    );
-  });
-});
-
-Deno.test("SND_PickChannel treats a channel with no live source as finished", () => {
-  withFilledChannels(() => {
-    // player sound whose playback never started: not protected, end counts as 0
-    channels[FIRST + 2].entnum = cl.viewentity;
-    channels[FIRST + 2]._audioSource = null;
-    assertEqual(
-      snd_dma.SND_PickChannel(2, 1),
-      channels[FIRST + 2],
-      "finished channel",
-    );
-  });
-});
-
-Deno.test("SND_PickChannel keeps player sounds from monsters", () => {
-  withFilledChannels(() => {
-    channels[FIRST + 4].entnum = cl.viewentity;
-    channels[FIRST + 4].end = 50000 + 1; // would win if not protected
-    channels[FIRST + 6].end = 50000 + 2;
-    assertEqual(
-      snd_dma.SND_PickChannel(2, 1),
-      channels[FIRST + 6],
-      "monster sound",
-    );
-  });
-});
-
-Deno.test("SND_PickChannel overrides the same entity and channel", () => {
-  withFilledChannels(() => {
-    channels[FIRST + 6].entnum = 7;
-    channels[FIRST + 6].entchannel = 3;
-    assertEqual(
-      snd_dma.SND_PickChannel(7, 3),
-      channels[FIRST + 6],
-      "same entity override",
-    );
-  });
-});
-
-Deno.test("per-side channel gain clamps at 255", () => {
-  assertEqual(snd_dma.SND_ChannelGain(510), 1, "hard-panned side");
-  assertEqual(snd_dma.SND_ChannelGain(255), 1, "full volume");
-  assertEqual(snd_dma.SND_ChannelGain(0), 0, "silent side");
-  assertEqual(snd_dma.SND_ChannelGain(-3), 0, "negative");
-});
 
 Deno.test("volume defaults to id's 0.7 (snd_dma.c)", () => {
   assertEqual(sound.volume.string, "0.7", "volume string");
