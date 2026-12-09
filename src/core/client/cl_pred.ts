@@ -183,7 +183,9 @@ export class player_state_t {
   declare weaponframe: number;
   declare waterlevel: number;
   declare watertype: number;
-  declare roll: number;
+  declare entangles: Float32Array;
+  declare oldorigin: Float32Array;
+  declare nqvalid: boolean;
   declare movedir: Float32Array;
   declare teleporttime: number;
   declare punchangle: Float32Array;
@@ -201,7 +203,9 @@ export class player_state_t {
     // NetQuake-physics edict state (see pmove.ts PM_NQ_PlayerMove)
     this.waterlevel = -1; // -1 = unknown, recomputed from origin
     this.watertype = CONTENTS_EMPTY;
-    this.roll = 0;
+    this.entangles = new Float32Array(3); // ent->v.angles
+    this.oldorigin = new Float32Array(3); // ent->v.oldorigin
+    this.nqvalid = false; // entangles and oldorigin are a NQ step's
     this.movedir = new Float32Array(3);
     this.teleporttime = 0; // seconds of ent->v.teleport_time left
     this.punchangle = new Float32Array(3);
@@ -218,7 +222,9 @@ export class player_state_t {
     this.weaponframe = other.weaponframe;
     this.waterlevel = other.waterlevel;
     this.watertype = other.watertype;
-    this.roll = other.roll;
+    VectorCopy(other.entangles, this.entangles);
+    VectorCopy(other.oldorigin, this.oldorigin);
+    this.nqvalid = other.nqvalid;
     VectorCopy(other.movedir, this.movedir);
     this.teleporttime = other.teleporttime;
     VectorCopy(other.punchangle, this.punchangle);
@@ -235,7 +241,9 @@ export class player_state_t {
     this.weaponframe = 0;
     this.waterlevel = -1;
     this.watertype = CONTENTS_EMPTY;
-    this.roll = 0;
+    this.entangles.fill(0);
+    this.oldorigin.fill(0);
+    this.nqvalid = false;
     this.movedir.fill(0);
     this.teleporttime = 0;
     this.punchangle.fill(0);
@@ -1845,7 +1853,9 @@ function CL_PredictUsercmdStep(
   pmove.onground = from.onground;
   pmove.waterlevel = from.waterlevel;
   pmove.watertype = from.watertype;
-  pmove.roll = from.roll;
+  VectorCopy(from.entangles, pmove.entangles);
+  VectorCopy(from.oldorigin, pmove.oldorigin);
+  pmove.nqvalid = from.nqvalid;
   VectorCopy(from.movedir, pmove.movedir);
   pmove.teleporttime = from.teleporttime;
   VectorCopy(from.punchangle, pmove.punchangle);
@@ -1883,7 +1893,9 @@ function CL_PredictUsercmdStep(
     to.onground = pmove.onground;
     to.waterlevel = pmove.waterlevel;
     to.watertype = pmove.watertype;
-    to.roll = pmove.roll;
+    VectorCopy(pmove.entangles, to.entangles);
+    VectorCopy(pmove.oldorigin, to.oldorigin);
+    to.nqvalid = pmove.nqvalid;
     VectorCopy(pmove.movedir, to.movedir);
     to.teleporttime = pmove.teleporttime;
     VectorCopy(pmove.punchangle, to.punchangle);
@@ -1892,7 +1904,7 @@ function CL_PredictUsercmdStep(
     to.onground = PM_GetOnGround() !== -1; // Use proper onground from pmove
     to.waterlevel = -1; // QW levels mean something else; recompute if switched
     to.watertype = PM_GetWaterType();
-    to.roll = 0;
+    to.nqvalid = false;
     VectorCopy(from.movedir, to.movedir);
     to.teleporttime = from.teleporttime;
     VectorCopy(from.punchangle, to.punchangle);

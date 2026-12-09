@@ -63,10 +63,11 @@ network tick, Ironwail's 72 Hz (`host.ts` `_Host_NetFrame`), and at 20 Hz while
 its tab is hidden.
 
 **Client prediction.** Only the local player's movement: `CL_PredictMove`
-(`src/core/client/cl_pred.ts:1167`) replays unacknowledged moves from the last
-acknowledged state with `PM_NQ_PlayerMove` (`pmove.ts:2292`, `cl_nqpmove` 1), a
-port of NetQuake's physics inside QW's pmove. Its "not modelled" list is at
-`pmove.ts:2283-2290`. Against a revision 5 server each move replays for its
+(`src/core/client/cl_pred.ts:2235`) replays unacknowledged moves from the last
+acknowledged state with `PM_NQ_PlayerMove` (`pmove.ts:2455`, `cl_nqpmove` 1), a
+port of NetQuake's physics inside QW's pmove, `SV_CheckStuck` and id1's
+QuakeC movement included. Its "not modelled" list is at
+`pmove.ts:2440-2453`. Against a revision 5 server each move replays for its
 own length, as the server ran it, as QW's prediction does. Against an older
 server (revisions 3 and 4), whose frames ran only the newest move: against a
 server whose frames are longer than 1/48 s (the
