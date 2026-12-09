@@ -146,6 +146,12 @@ Additional gates by area:
 
 - **Net & Server (Waves 2.1, 3.2)**: `deno task test-net`, plus
   `deno task netplay <script>` when transport, rate, or prediction logic moves.
+  Use a script with `runs: 8` and compare the median of the `mean` in its
+  `stable` field (`tools/netplay/README.md`, "Comparing two builds"), not one
+  run's mean: with the room's spawns seeded, two builds that behave alike agree
+  within about 0.02 on a quiet script, and a 10 % change in the client's ground
+  friction shows. A script with `kill`, `setpos` or a respawn measures the
+  respawn's distance, which only the seed fixes.
 - **Hot paths — Model, QuakeC, Server physics, Client prediction, Renderer
   (Waves 1.3, 3.1, 3.2, 4.1, 4.2)**: `deno task bench-ab` against `origin/dev`
   to confirm zero checksum drift and no frame-time regression.

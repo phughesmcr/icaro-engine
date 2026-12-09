@@ -21,12 +21,14 @@ import {
   NETPLAY_ROOT,
   netplay_start_room,
 } from "./room.ts";
+import { netplay_stable, type netplay_stable_client_t } from "./metrics.ts";
 
 export type {
   netplay_client_result_t,
   netplay_probe_t,
   netplay_profile_t,
   netplay_room_stats_t,
+  netplay_stable_client_t,
 };
 
 export interface netplay_client_t {
@@ -85,6 +87,11 @@ export interface netplay_result_t {
     flooded: string[];
     clients: netplay_client_result_t[];
   }[];
+  /**
+   * Each client's prediction error over the runs: the median and range of its
+   * per-run mean, p50, p95 and max. Compare builds by the median of `mean`.
+   */
+  stable: netplay_stable_client_t[];
 }
 
 const SIGNON_TIMEOUT_MS = 60000;
@@ -258,6 +265,7 @@ async function runOnce(
     coop: script.coop,
     pak,
     ticrate: script.ticrate,
+    seed: script.seed,
   });
   const clients: ReturnType<typeof spawnClient>[] = [];
   try {
@@ -347,7 +355,8 @@ export async function netplay_run(
     results.push(await runOnce(checked, pak));
   }
   const { clients: _, ...ran } = checked;
-  return { ...ran, results };
+  const stable = netplay_stable(results.map((run) => run.clients));
+  return { ...ran, results, stable };
 }
 
 async function main() {
@@ -370,7 +379,17 @@ async function main() {
 
   const results: netplay_result_t[] = [];
   for (const script of scripts) {
-    results.push(await netplay_run(script, { pak }));
+    const result = await netplay_run(script, { pak });
+    results.push(result);
+    // stderr, so stdout stays JSON
+    for (const c of result.stable) {
+      const { median, min, max } = c.mean;
+      console.error(
+        `${c.name}: mean prediction error median ${median.toFixed(2)} ` +
+          `(${min.toFixed(2)} to ${max.toFixed(2)}) over ${c.runs} of ` +
+          `${result.runs} runs`,
+      );
+    }
   }
   console.log(
     JSON.stringify(
