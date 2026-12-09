@@ -8,7 +8,7 @@
 // (docs/design/browser-hosted-rooms.md, "Hidden host"): a hidden page's own
 // setInterval( 50 ) runs once a second, while a dedicated Worker's runs
 // every 50 ms and its messages reach the page at once. So while the host is
-// hidden a Worker (host_tick_worker.js) ticks at sys_ticrate's 20 Hz, as the
+// hidden a Worker (host_tick_worker.ts) ticks at sys_ticrate's 20 Hz, as the
 // dedicated server does, and each tick runs src/app/main.ts's frame function, the
 // same one the animation loop runs, with one clock between them.
 //
@@ -128,7 +128,7 @@ export interface HostStall_t {
 
 /**
  * Which ticker backs up src/app/main.ts's animation loop: "raf" (none: the loop is on
- * its own), "worker" (host_tick_worker.js) or "timer" (the page's own
+ * its own), "worker" (host_tick_worker.ts) or "timer" (the page's own
  * setTimeout, which a hidden page runs at most once a second). Only a page
  * that hosts a room needs one.
  */
@@ -453,7 +453,7 @@ function _HostHidden_StartWorker(): boolean {
   if (hosthidden_worker === null) {
     try {
       hosthidden_worker = new Worker(
-        new URL("./host_tick_worker.js", import.meta.url),
+        new URL("./host_tick_worker.ts", import.meta.url),
       );
     } catch (err) {
       console.log(

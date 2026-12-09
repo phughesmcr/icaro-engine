@@ -6,24 +6,72 @@
 
 import createLibopenmpt from "../../../web/static/vendor/chiptune3-0.8.10/libopenmpt.worklet.js";
 
+/** The libopenmpt exports the processor calls (all numbers: pointers, counts) */
+interface Libopenmpt {
+  HEAPF32: Float32Array;
+  HEAPU8: Uint8Array;
+  _malloc(size: number): number;
+  _free(ptr: number): void;
+  _openmpt_module_create_from_memory2(...args: number[]): number;
+  _openmpt_module_destroy(mod: number): void;
+  _openmpt_module_set_repeat_count(mod: number, count: number): number;
+  _openmpt_module_set_position_order_row(
+    mod: number,
+    order: number,
+    row: number,
+  ): number;
+  _openmpt_module_read_float_stereo(
+    mod: number,
+    sampleRate: number,
+    frames: number,
+    left: number,
+    right: number,
+  ): number;
+}
+
+/** What a message to the processor carries (see _onMessage) */
+interface TrackerMessage {
+  type?: string;
+  bytes?: Uint8Array | ArrayBuffer;
+  loop?: boolean;
+  order?: number;
+}
+
+/** The AudioWorkletProcessor base: a Deno test supplies a mock of it */
+type WorkletBase = new (options?: unknown) => {
+  port: {
+    onmessage: ((event: { data: TrackerMessage }) => void) | null;
+    postMessage(message: unknown): void;
+  };
+};
+
+/** The AudioWorkletGlobalScope's globals, absent outside a worklet */
+const scope = globalThis as unknown as {
+  sampleRate?: unknown;
+  registerProcessor?: (name: string, processor: WorkletBase) => void;
+  AudioWorkletProcessor?: WorkletBase;
+};
+
 export const BGM_TRACKER_PROCESSOR_NAME = "icaro-tracker-processor";
 
 // Default Web Audio render quantum size (128 frames). Buffers grow if a host
 // ever uses a larger quantum, keeping process() allocation-free on steady state.
 const DEFAULT_QUANTUM_FRAMES = 128;
 
-let _sharedLibPromise = null;
+let _sharedLibPromise: Promise<Libopenmpt> | null = null;
 
-function _loadDefaultLib() {
+function _loadDefaultLib(): Promise<Libopenmpt> {
   if (_sharedLibPromise === null) {
-    _sharedLibPromise = Promise.resolve().then(() => createLibopenmpt()).catch(
+    _sharedLibPromise = Promise.resolve().then(() =>
+      createLibopenmpt() as Promise<Libopenmpt>
+    ).catch(
       (err) => {
         _sharedLibPromise = null;
         throw err;
       },
     );
   }
-  return _sharedLibPromise;
+  return _sharedLibPromise as Promise<Libopenmpt>;
 }
 
 /**
@@ -31,29 +79,30 @@ function _loadDefaultLib() {
  * base class and mock libopenmpt loader without requiring a browser audio thread.
  */
 export function BGM_CreateTrackerProcessorClass(
-  BaseClass,
-  loadLib = _loadDefaultLib,
-  getSampleRate = () =>
-    typeof globalThis.sampleRate === "number" ? globalThis.sampleRate : 48000,
+  BaseClass: WorkletBase,
+  loadLib: () => Promise<Libopenmpt> = _loadDefaultLib,
+  getSampleRate: () => number = () =>
+    typeof scope.sampleRate === "number" ? scope.sampleRate : 48000,
 ) {
   return class BGM_TrackerWorkletProcessor extends BaseClass {
-    constructor(options) {
+    _lib: Libopenmpt | null = null;
+    _mod = 0;
+    _leftPtr = 0;
+    _rightPtr = 0;
+    _bufFrames = 0;
+    _heap: Float32Array | null = null;
+    _leftView: Float32Array | null = null;
+    _rightView: Float32Array | null = null;
+    _paused = true;
+    _finished = false;
+    _endedPosted = false;
+    _destroyed = false;
+    _pendingLoop: boolean | null = null;
+    _pendingPaused: boolean | null = null;
+    _loadToken = 0;
+
+    constructor(options?: unknown) {
       super(options);
-      this._lib = null;
-      this._mod = 0;
-      this._leftPtr = 0;
-      this._rightPtr = 0;
-      this._bufFrames = 0;
-      this._heap = null;
-      this._leftView = null;
-      this._rightView = null;
-      this._paused = true;
-      this._finished = false;
-      this._endedPosted = false;
-      this._destroyed = false;
-      this._pendingLoop = null;
-      this._pendingPaused = null;
-      this._loadToken = 0;
 
       if (this.port !== undefined && this.port !== null) {
         this.port.onmessage = (event) => {
@@ -62,7 +111,7 @@ export function BGM_CreateTrackerProcessorClass(
       }
     }
 
-    _ensureBuffers(frames) {
+    _ensureBuffers(frames: number): boolean {
       if (this._lib === null) return false;
       if (this._bufFrames >= frames && this._leftPtr !== 0) {
         if (this._lib.HEAPF32 !== this._heap) {
@@ -88,26 +137,27 @@ export function BGM_CreateTrackerProcessorClass(
       return true;
     }
 
-    _refreshViews() {
-      this._heap = this._lib.HEAPF32;
-      this._leftView = this._heap.subarray(
+    _refreshViews(): void {
+      const heap = (this._lib as Libopenmpt).HEAPF32;
+      this._heap = heap;
+      this._leftView = heap.subarray(
         this._leftPtr >> 2,
         (this._leftPtr >> 2) + this._bufFrames,
       );
-      this._rightView = this._heap.subarray(
+      this._rightView = heap.subarray(
         this._rightPtr >> 2,
         (this._rightPtr >> 2) + this._bufFrames,
       );
     }
 
-    _freeModule() {
+    _freeModule(): void {
       if (this._lib !== null && this._mod !== 0) {
         this._lib._openmpt_module_destroy(this._mod);
       }
       this._mod = 0;
     }
 
-    _freeAll() {
+    _freeAll(): void {
       this._freeModule();
       if (this._lib !== null) {
         if (this._leftPtr !== 0) this._lib._free(this._leftPtr);
@@ -121,13 +171,16 @@ export function BGM_CreateTrackerProcessorClass(
       this._rightView = null;
     }
 
-    async _loadModule(rawBytes, loop) {
+    async _loadModule(
+      rawBytes: Uint8Array | ArrayBuffer | undefined,
+      loop: boolean,
+    ): Promise<void> {
       const token = ++this._loadToken;
       this._freeModule();
       this._finished = false;
       this._endedPosted = false;
 
-      let lib;
+      let lib: Libopenmpt;
       try {
         lib = await loadLib();
       } catch (err) {
@@ -145,7 +198,7 @@ export function BGM_CreateTrackerProcessorClass(
 
       const bytes = rawBytes instanceof Uint8Array ?
         rawBytes :
-        new Uint8Array(rawBytes);
+        new Uint8Array(rawBytes as ArrayBuffer);
       const ptr = lib._malloc(bytes.length);
       if (ptr === 0) {
         this.port.postMessage({ type: "loaded", ok: false });
@@ -184,7 +237,7 @@ export function BGM_CreateTrackerProcessorClass(
       this.port.postMessage({ type: "loaded", ok: true });
     }
 
-    _onMessage(msg) {
+    _onMessage(msg: TrackerMessage | null): void {
       if (msg === null || typeof msg !== "object" || this._destroyed === true) {
         return;
       }
@@ -221,7 +274,7 @@ export function BGM_CreateTrackerProcessorClass(
           if (this._lib !== null && this._mod !== 0) {
             this._lib._openmpt_module_set_position_order_row(
               this._mod,
-              msg.order | 0,
+              (msg.order ?? 0) | 0,
               0,
             );
             this._finished = false;
@@ -236,7 +289,7 @@ export function BGM_CreateTrackerProcessorClass(
       }
     }
 
-    process(_inputs, outputs) {
+    process(_inputs: Float32Array[][], outputs: Float32Array[][]): boolean {
       if (this._destroyed === true) {
         return false;
       }
@@ -273,9 +326,12 @@ export function BGM_CreateTrackerProcessorClass(
       }
 
       if (rendered > 0) {
-        left.set(this._leftView.subarray(0, rendered), 0);
+        left.set((this._leftView as Float32Array).subarray(0, rendered), 0);
         if (right !== null) {
-          right.set(this._rightView.subarray(0, rendered), 0);
+          right.set(
+            (this._rightView as Float32Array).subarray(0, rendered),
+            0,
+          );
         }
       }
 
@@ -295,11 +351,11 @@ export function BGM_CreateTrackerProcessorClass(
 }
 
 if (
-  typeof globalThis.registerProcessor === "function" &&
-  typeof globalThis.AudioWorkletProcessor === "function"
+  typeof scope.registerProcessor === "function" &&
+  typeof scope.AudioWorkletProcessor === "function"
 ) {
-  globalThis.registerProcessor(
+  scope.registerProcessor(
     BGM_TRACKER_PROCESSOR_NAME,
-    BGM_CreateTrackerProcessorClass(globalThis.AudioWorkletProcessor),
+    BGM_CreateTrackerProcessorClass(scope.AudioWorkletProcessor),
   );
 }

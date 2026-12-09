@@ -374,11 +374,11 @@ function icaroGameDataPlugin(): Plugin {
 /** Each AudioWorklet module and the file that loads it by URL */
 const AUDIO_WORKLETS = [
   {
-    worklet: "src/platform/browser/bgm_tracker_worklet.js",
+    worklet: "src/platform/browser/bgm_tracker_worklet.ts",
     loader: "src/platform/browser/bgm_tracker.ts",
   },
   {
-    worklet: "src/core/client/snd_waterfx_worklet.js",
+    worklet: "src/core/client/snd_waterfx_worklet.ts",
     loader: "src/core/client/snd_dma.ts",
   },
 ];
@@ -405,7 +405,7 @@ function icaroAudioWorkletPlugin(): Plugin {
           this.emitFile({
             type: "chunk",
             id: fromRoot(`./${worklet}`),
-            name: worklet.slice(worklet.lastIndexOf("/") + 1, -".js".length),
+            name: worklet.slice(worklet.lastIndexOf("/") + 1, -".ts".length),
           }),
         );
       }

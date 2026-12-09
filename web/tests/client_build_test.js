@@ -813,7 +813,7 @@ Deno.test("client build: Vite consumes the entry, index.html, src/ and static/ve
       "src/games/quake/host.js",
       "src/platform/sys.ts",
       "src/core/mathlib.ts",
-      "src/platform/browser/host_tick_worker.js",
+      "src/platform/browser/host_tick_worker.ts",
       "web/static/vendor/nipplejs-1.0.4/index.mjs",
     ]
   ) {

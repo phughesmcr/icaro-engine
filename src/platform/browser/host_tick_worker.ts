@@ -9,11 +9,14 @@
 // imports, so it loads under the deployed CSP (worker-src 'self') without the
 // page's import map.
 
-/** @type {any} */
-const scope = globalThis;
-let tick_timer = null;
+// The Worker's scope: this project's `lib` has no WebWorker types.
+const scope = globalThis as unknown as {
+  addEventListener(type: "message", listener: (e: MessageEvent) => void): void;
+  postMessage(message: unknown): void;
+};
+let tick_timer: ReturnType<typeof setInterval> | null = null;
 
-scope.addEventListener("message", (/** @type {MessageEvent} */ e) => {
+scope.addEventListener("message", (e: MessageEvent) => {
   const ms = e.data;
   if (typeof ms?.once === "number") {
     setTimeout(() => scope.postMessage(0), ms.once);

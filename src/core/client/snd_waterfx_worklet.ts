@@ -10,6 +10,12 @@
 //
 // Loaded with audioWorklet.addModule, so it imports nothing.
 
+/** The AudioWorkletGlobalScope's globals, absent outside a worklet */
+const scope = globalThis as unknown as {
+  registerProcessor?: (name: string, processor: unknown) => void;
+  AudioWorkletProcessor?: new () => object;
+};
+
 export const WATERFX_PROCESSOR_NAME = "icaro-snd-waterfx";
 
 /**
@@ -19,13 +25,13 @@ export const WATERFX_PROCESSOR_NAME = "icaro-snd-waterfx";
  * samples pass through and accum follows the last of them.
  */
 export function S_UnderwaterFilter(
-  accum,
-  side,
-  input,
-  output,
-  count,
-  alpha,
-) {
+  accum: Float64Array,
+  side: number,
+  input: Float32Array | null,
+  output: Float32Array,
+  count: number,
+  alpha: number,
+): void {
   if (alpha >= 1) {
     for (let i = 0; i < count; i++) {
       output[i] = input !== null ? input[i] : 0;
@@ -44,12 +50,12 @@ export function S_UnderwaterFilter(
 }
 
 if (
-  typeof globalThis.registerProcessor === "function" &&
-  typeof globalThis.AudioWorkletProcessor === "function"
+  typeof scope.registerProcessor === "function" &&
+  typeof scope.AudioWorkletProcessor === "function"
 ) {
-  globalThis.registerProcessor(
+  scope.registerProcessor(
     WATERFX_PROCESSOR_NAME,
-    class extends globalThis.AudioWorkletProcessor {
+    class extends scope.AudioWorkletProcessor {
       static get parameterDescriptors() {
         return [{
           name: "alpha",
@@ -60,12 +66,13 @@ if (
         }];
       }
 
-      constructor() {
-        super();
-        this.accum = new Float64Array(2);
-      }
+      accum = new Float64Array(2);
 
-      process(inputs, outputs, parameters) {
+      process(
+        inputs: Float32Array[][],
+        outputs: Float32Array[][],
+        parameters: Record<string, Float32Array>,
+      ): boolean {
         const input = inputs[0];
         const output = outputs[0];
         const alpha = parameters.alpha[0];

@@ -120,7 +120,7 @@ const snd_waterfx = {
   archive: true,
 };
 
-// The name snd_waterfx_worklet.js registers. Not imported from there: that
+// The name snd_waterfx_worklet.ts registers. Not imported from there: that
 // would put the worklet's module in the engine's bundle too.
 const WATERFX_PROCESSOR_NAME = "icaro-snd-waterfx";
 // Ironwail's mix rate (snd_mixspeed's default): its filter coefficient is per
@@ -216,7 +216,7 @@ export function S_Shutdown(): void {
 
 /**
  * Web-only (no C equivalent): puts Ironwail's underwater filter, an
- * AudioWorklet (snd_waterfx_worklet.js), between masterGain and the output.
+ * AudioWorklet (snd_waterfx_worklet.ts), between masterGain and the output.
  * Music doesn't go through masterGain, as Ironwail paints it after the filter.
  * Without AudioWorklet (an insecure origin, an old browser), or if the module
  * doesn't load or its processor fails, sound plays unfiltered.
@@ -232,7 +232,7 @@ function S_LoadUnderwaterFilter(out: SoundOutput): void {
   }
 
   // vite.config.ts rewrites this URL to the bundled chunk's
-  const url = new URL("./snd_waterfx_worklet.js", import.meta.url).href;
+  const url = new URL("./snd_waterfx_worklet.ts", import.meta.url).href;
 
   context.audioWorklet.addModule(url).then(() => {
     if (output !== out) return; // shut down while loading

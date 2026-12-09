@@ -1,4 +1,4 @@
-// Tests for off-thread AudioWorklet tracker decoding (bgm_tracker_worklet.js
+// Tests for off-thread AudioWorklet tracker decoding (bgm_tracker_worklet.ts
 // + bgm_tracker.ts).
 
 import { assert, assertEqual } from "./support/assert.js";
@@ -10,7 +10,7 @@ import {
   BGM_WorkletSupported,
   BGM_WorkletTrackerPlayer,
 } from "../src/platform/browser/bgm_tracker.ts";
-import { BGM_CreateTrackerProcessorClass } from "../src/platform/browser/bgm_tracker_worklet.js";
+import { BGM_CreateTrackerProcessorClass } from "../src/platform/browser/bgm_tracker_worklet.ts";
 
 function makeFakeLib(lengthFrames) {
   const memory = new ArrayBuffer(1 << 18);
@@ -229,8 +229,8 @@ Deno.test("BGM_CreateTrackerPlayer uses AudioWorklet when available and falls ba
     assert(player instanceof BGM_WorkletTrackerPlayer, "used worklet player");
     assertEqual(addedUrls.length, 1, "addModule called once");
     assert(
-      addedUrls[0].includes("bgm_tracker_worklet.js"),
-      "loaded bgm_tracker_worklet.js",
+      addedUrls[0].includes("bgm_tracker_worklet.ts"),
+      "loaded bgm_tracker_worklet.ts",
     );
     assertEqual(
       connectedTo,

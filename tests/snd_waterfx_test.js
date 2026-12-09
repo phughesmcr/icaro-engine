@@ -1,13 +1,13 @@
 // Tests for the underwater sound filter, ported from Ironwail: snd_dma.c
 // S_UnderwaterIntensityForContents, snd_mix.c S_SetUnderwaterIntensity and
-// S_UnderwaterFilter (run here in an AudioWorklet, snd_waterfx_worklet.js).
+// S_UnderwaterFilter (run here in an AudioWorklet, snd_waterfx_worklet.ts).
 
 import { assertEqual, assertNear } from "./support/assert.js";
 const cmd = await import("../src/core/console/cmd.ts");
 const cvar = await import("../src/core/console/cvar.ts");
 const bsp = await import("../src/core/bspfile.ts");
 const snd_dma = await import("../src/core/client/snd_dma.ts");
-const worklet = await import("../src/core/client/snd_waterfx_worklet.js");
+const worklet = await import("../src/core/client/snd_waterfx_worklet.ts");
 const { cl } = await import("../src/core/client/client.ts");
 const { cls, ca_connected, ca_disconnected } = await import(
   "../src/core/client/client.ts"
@@ -313,7 +313,7 @@ Deno.test("the filter sits between the sound effects and the output", async () =
   await withSound((ctx) => {
     assertEqual(ctx.modules.length, 1, "module loaded");
     assertEqual(
-      ctx.modules[0].endsWith("/src/core/client/snd_waterfx_worklet.js"),
+      ctx.modules[0].endsWith("/src/core/client/snd_waterfx_worklet.ts"),
       true,
       "module URL",
     );
