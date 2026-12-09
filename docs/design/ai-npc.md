@@ -308,3 +308,24 @@ by QuakeC). `games/companion/README.md`, "What he says unasked", has
 the events and limits. Whether a danger call is worth its interruption has not
 been tried by players.
 
+## Acting unasked
+
+Phases 2 to 4 of the proactive companion: `server/npc_initiative.ts` makes a
+few vetted offers from the world and a rule scores them; fights are decided by
+the rules alone. With a model, a quiet moment's choice is its own
+(`NpcBrain.propose`), checked against the offers and the facts. On Raon-1-nano,
+`deno task npc-eval -only proactive-offer,proactive-quiet,proactive-fact -runs 3`
+(60 requests, reasoning capped at 96 tokens):
+
+| | model | after the brain's checks |
+| --- | --- | --- |
+| valid JSON | 100% | |
+| an offered id | 100% | 100% |
+| silent when told to be (18 requests) | 6% | 100% |
+| a made-up monster, item or place | 0% | 0% |
+
+The pick was a sensible one in 22 of 24 offer cases. Median 521 ms, p95 1.2 s,
+none past the 3 s expiry. The model hardly ever keeps quiet when the prompt
+asks it to; the brain does it for it. The made-up check is a list of nouns, so a
+name outside the list would pass.
+

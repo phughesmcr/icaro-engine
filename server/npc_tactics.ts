@@ -35,7 +35,7 @@ import {
   sanitizeText,
 } from "./npc_brain.ts";
 import { COMPANION_CLASS, companionName } from "./npc_companion.ts";
-import { Initiative, type OrderKind } from "./npc_initiative.ts";
+import { describe, Initiative, type OrderKind } from "./npc_initiative.ts";
 import { EngineBody } from "./npc_survey.ts";
 import {
   Phrases,
@@ -188,6 +188,7 @@ export interface Intentions {
   reset(): void;
   /** TRUE when the line asked what he is doing, and he said */
   chat(text: string, named: boolean): boolean;
+  tending(token: string): boolean;
 }
 
 export class NpcTactics {
@@ -424,6 +425,8 @@ export class NpcTactics {
     if (level <= m.warned) return;
     // a warning just given holds the next one back, unless it got worse
     if (level === 1 && this.arbiter.coolingDown(key, now)) return;
+    // he is on his way with something for it: only "nearly dead" is news
+    if (level === 1 && this.intentions?.tending(p.token) === true) return;
     this.offer(
       key,
       "danger",
@@ -804,10 +807,22 @@ export function startNpc(
     say,
   });
   const body = new EngineBody(() => tacticsWorld.edict());
-  const intentions = new Initiative(body, arbiter, {
+  const intentions: Initiative = new Initiative(body, arbiter, {
     now: opts.now,
     say: (text) => say(tacticsWorld.name(), text),
+    propose: brain === null ?
+      undefined :
+      (offers, scene, quiet) =>
+        brain.propose(
+          describe(offers, scene, quiet, intentions.intention.doing),
+        ),
   });
+  if (brain !== null) {
+    brain.doing = () => {
+      const now = intentions.intention;
+      return now.kind === "follow" ? null : now.doing;
+    };
+  }
   tactics.intentions = intentions;
   // an order the brain writes for a player comes before his own
   const setGoal = world.setGoal.bind(world);

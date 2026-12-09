@@ -247,13 +247,24 @@ In a fight a rule picks at once: take cover out of the monsters' sight (under
 60 health), fall back to the player (under 40, no cover), stay on a player under
 35, go round the side of a ranged monster, shoot what the player is aiming at,
 or bring health to a player near death. He says what he is setting about, and
-answers "what are you doing?".
+answers "what are you doing?". While he is fetching a player health, only
+their "nearly dead" is still called out.
 
 An order comes before all of it: "follow me" for 60 s, "go to" and "kill" until
 done, "hold" until released ("come on", "carry on"). A suggestion a player
 turns down ("no", "leave it") is not made again on that map. He starts nothing
-that can wait while the nearest player is 800 away, and gives it up at that
-distance. `npc_initiative` 0 turns it all off.
+that can wait while every player is more than 800 units away (400 while they
+are on the move), and gives it up at that distance. `npc_initiative` 0 turns it
+all off.
+
+With `-npc`, the model makes the quiet-moment choice (`NpcBrain.propose`): it
+gets what is so, the offers and nothing else, and answers with one offer and a
+line. An offer it was not given, an answer after 3 s or no answer leaves the
+rule's pick; a line naming a monster, item or place that is not in the facts
+is replaced by the stock one, and so is any line while he is hushed or has just
+spoken. These requests let the model reason (`-npcbudget`, 96 tokens by
+default), come at most every 10 s, and are called off when a player speaks to
+him. Fights, orders and a player near death never wait for it.
 
 `check/initiative.js` (the `-DCOMPANION_STATS` build) sees on lq_e1m1 and
 lq_e1m2 that he opens a door, brings health, gets out of sight, leads the way

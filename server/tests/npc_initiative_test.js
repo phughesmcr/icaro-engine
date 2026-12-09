@@ -204,3 +204,88 @@ Deno.test("npc initiative: a chosen offer is checked, and silence falls back", a
   slow.step(facts(), 3500);
   assertEqual(slow.him.intention.kind, "door");
 });
+
+const ogre = (over = {}) => ({
+  id: 20,
+  cls: "monster_ogre",
+  origin: [400, 0, 0],
+  awake: true,
+  seenBy: 1,
+  seen: true,
+  ...over,
+});
+
+Deno.test("npc initiative: a plan a player turns down is not offered again", () => {
+  const r = rig([door()]);
+  r.step();
+  assertEqual(r.him.intention.id, "door:7");
+  assert(!r.him.chat("no, leave it", false));
+  assertEqual(r.him.intention.kind, "follow");
+  r.step(facts(), 20000);
+  assertEqual(r.body.ran.length, 1);
+  assert(
+    !r.him.offers(
+      { facts: facts(), him: r.body.look().him, things: r.body.things },
+      r.clock.now,
+    ).some((o) => o.id === "door:7"),
+  );
+});
+
+Deno.test("npc initiative: he is tending a player only while fetching for them", () => {
+  const r = rig([pack()]);
+  r.step();
+  assert(!r.him.tending("player:0"));
+  r.step(hurt(), 3000);
+  assert(r.him.tending("player:0"));
+  r.him.command("hold");
+  assert(!r.him.tending("player:0"));
+});
+
+Deno.test("npc initiative: with no cover and badly hurt he falls back", () => {
+  const r = rig();
+  r.step();
+  r.body.health = 30;
+  r.step(facts({
+    npc: { origin: [400, 400, 0], alive: true },
+    monsters: [ogre()],
+  }));
+  assertEqual(r.him.intention.kind, "retreat");
+});
+
+Deno.test("npc initiative: stays on a player near death", () => {
+  const r = rig();
+  r.step();
+  r.step(facts({ players: [player({ health: 20 })], monsters: [ogre()] }));
+  assertEqual(r.him.intention.kind, "guard");
+  assertEqual(r.body.ran[0].kind, "follow");
+});
+
+Deno.test("npc initiative: goes round the side of a ranged monster, then at it", () => {
+  const r = rig();
+  r.body.flank = () => [300, 200, 0];
+  r.step();
+  r.step(facts({ monsters: [ogre()] }));
+  assertEqual(r.him.intention.kind, "flank");
+  r.body.result = 1;
+  r.step(facts({ monsters: [ogre()] }));
+  assertEqual(r.body.ran[1].kind, "attack");
+  assertEqual(r.body.ran[1].target, 20);
+});
+
+Deno.test("npc initiative: shoots what the player is aiming at", () => {
+  const r = rig();
+  r.step();
+  r.body.health = 80;
+  r.step(facts({ monsters: [ogre()] }));
+  assertEqual(r.him.intention.kind, "focus");
+  assertEqual(r.body.ran[0].target, 20);
+});
+
+Deno.test("npc initiative: they walk off, so he drops what he was at", () => {
+  const r = rig([door()]);
+  r.step();
+  assertEqual(r.him.intention.id, "door:7");
+  const gone = facts({ players: [player({ origin: [-600, 0, 0] })] });
+  r.step(gone);
+  assertEqual(r.him.intention.kind, "follow");
+});

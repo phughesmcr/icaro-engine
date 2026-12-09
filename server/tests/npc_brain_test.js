@@ -1451,3 +1451,77 @@ Deno.test("npc brain: asking him to hush does not ask him to halt", () => {
   }
   assert(asksToStop("stop talking and wait here"));
 });
+
+const CHOICE = {
+  state: ["SELF: health 100", "SQUAD: Ana (hurt)", "THREATS: none in sight"],
+  offers: [
+    { id: "health:5", kind: "health", text: "fetching Ana a health pack" },
+    { id: "door:7", kind: "door", text: "checking the door on your left" },
+    { id: "door:9", kind: "door", text: "checking the door behind you" },
+  ],
+};
+
+Deno.test("npc brain: a choice comes back as the offer's own id", async () => {
+  const { brain, calls } = setup();
+  const asked = brain.propose(CHOICE);
+  const schema = calls[0].body.response_format.json_schema.schema;
+  assertEqual(
+    schema.properties.goal.enum.join(),
+    "health,door,door_2",
+  );
+  assertEqual(calls[0].body.thinking_budget_tokens, 96);
+  respond(calls[0], { goal: "door_2", say: "Checking behind you." });
+  const reply = await asked;
+  assertEqual(reply.id, "door:9");
+  assertEqual(reply.say, "Checking behind you.");
+});
+
+Deno.test("npc brain: a choice naming what is not there loses its line", async () => {
+  const { brain, calls, clock } = setup();
+  const made = brain.propose(CHOICE);
+  respond(calls[0], { goal: "health", say: "An ogre! Health first." });
+  assertEqual((await made).say, null);
+  clock.t += 20000;
+  const unoffered = brain.propose(CHOICE);
+  respond(calls[1], { goal: "exit", say: null });
+  assertEqual(await unoffered, null);
+});
+
+Deno.test("npc brain: told to be quiet it chooses and says nothing", async () => {
+  const { brain, calls } = setup();
+  const asked = brain.propose({ ...CHOICE, quiet: "you spoke a moment ago" });
+  respond(calls[0], { goal: "health", say: "On it." });
+  assertEqual((await asked).say, null);
+});
+
+Deno.test("npc brain: a player's line calls a choice off, and none is asked then", async () => {
+  const { brain, calls } = setup();
+  const asked = brain.propose(CHOICE);
+  assertEqual(brain.propose(CHOICE), null);
+  brain.onChat("player:0", "Ana", "Grix, come here", 50);
+  assert(calls[0].init.signal.aborted);
+  calls[0].reject(new DOMException("aborted", "AbortError"));
+  assertEqual(await asked, null);
+  assertEqual(brain.propose(CHOICE), null);
+});
+
+Deno.test("npc brain: a chat request says what he set about unasked", () => {
+  const world = makeWorld();
+  world.info.companion = {
+    health: 150,
+    maxHealth: 150,
+    mode: "follow",
+    leader: "Ana",
+    enemy: null,
+  };
+  const { brain, calls } = setup({}, world);
+  brain.doing = () => "checking the door on your left";
+  brain.onChat("player:0", "Ana", "Grix, kill it", 50);
+  brain.step();
+  assert(
+    calls[0].body.messages[1].content.includes(
+      "of your own accord you are checking the door on your left",
+    ),
+    calls[0].body.messages[1].content,
+  );
+});

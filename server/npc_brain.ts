@@ -143,6 +143,8 @@ export interface NpcTarget {
 
 /** What the companion tells the model about himself */
 export interface NpcCompanion {
+  /** What he has set about unasked, if anything */
+  doing?: string | null;
   health: number;
   maxHealth: number;
   mode: "follow" | "hold" | "goto";
@@ -387,6 +389,143 @@ export function systemPrompt(
   }`;
 }
 
+/** What he could do next, for the model to choose from unasked */
+export interface ProactiveRequest {
+  /** What is so now, one fact to a line */
+  state: readonly string[];
+  offers: readonly { id: string; kind: string; text: string }[];
+  /** Set when he is to choose and say nothing */
+  quiet?: string | null;
+}
+
+/** The model's choice, by the offer's own id */
+export interface ProactiveReply {
+  id: string;
+  /** Null: the stock line does */
+  say: string | null;
+}
+
+/** No more than one such request in this long (ms) */
+const PROPOSAL_GAP_MS = 10000;
+/** And an answer this late is no use */
+const PROPOSAL_TIMEOUT_MS = 3000;
+const PROPOSAL_BUDGET = 96;
+
+/** Offers are shown as their kind: door, health, door_2 */
+export function offerIds(req: ProactiveRequest): Map<string, string> {
+  const ids = new Map<string, string>();
+  for (const o of req.offers) {
+    let id = o.kind;
+    for (let n = 2; ids.has(id); n++) id = `${o.kind}_${n}`;
+    ids.set(id, o.id);
+  }
+  return ids;
+}
+
+function proactiveSchema(ids: readonly string[], sayMax: number) {
+  return {
+    type: "json_schema",
+    json_schema: {
+      name: "npc_choice",
+      strict: true,
+      schema: {
+        type: "object",
+        additionalProperties: false,
+        required: ["goal", "say"],
+        properties: {
+          goal: { enum: [...ids] },
+          say: { type: ["string", "null"], maxLength: sayMax },
+        },
+      },
+    },
+  };
+}
+
+/** The chat-completions body for a choice of what to do next */
+export function proactiveBody(
+  name: string,
+  persona: string,
+  req: ProactiveRequest,
+  opts: NpcBrainOptions,
+  schema: boolean,
+): Record<string, unknown> {
+  const ids = [...offerIds(req).keys()];
+  const budget = opts.thinkingBudget ?? PROPOSAL_BUDGET;
+  const offers = req.offers.map((o, i) => `- ${ids[i]}: ${o.text}`);
+  const body: Record<string, unknown> = {
+    model: opts.model,
+    temperature: 0.4,
+    max_tokens: 160 + budget,
+    messages: [
+      {
+        role: "system",
+        content: `You are ${name}. ${persona}\n\n` +
+          "It is quiet and nobody has asked you anything. Choose what to do " +
+          "next: one id from OFFERS, the one that helps your squad most. In " +
+          '"say", tell them in under 12 words what you are about to do, in ' +
+          "your own voice, or null if it needs no words. Name only monsters, " +
+          "items and places that are written below. Answer with JSON only: " +
+          '{"goal": id, "say": line or null}.',
+      },
+      {
+        role: "user",
+        content: [
+          ...req.state,
+          ...(req.quiet == null ? [] : [`VOICE: say null, ${req.quiet}`]),
+          "OFFERS:",
+          ...offers,
+        ].join("\n"),
+      },
+    ],
+    chat_template_kwargs: { enable_thinking: true },
+    thinking_budget_tokens: budget,
+  };
+  if (schema) {
+    body.response_format = proactiveSchema(ids, opts.sayMaxLength);
+  }
+  return body;
+}
+
+/** Things a line may only name when the facts do */
+const NAMEABLE =
+  /\b(soldier|grunt|dog|ogre|zombie|fiend|demon|shambler|knight|scrag|wizard|enforcer|rotfish|vore|spawn|chthon|monster|dragon|boss|shells?|nails?|rockets?|cells?|health|armou?r|key|shotgun|nailgun|launcher|thunderbolt|quad|megahealth|weapon|door|gate|button|switch|lever|exit|bridge|secret|corridor|hall|room|stairs?|lift|elevator|tower|kitchen|water|lava|slime|teleporter|portal|window|ladder)(s|es)?\b/gi;
+
+/** FALSE when a line names a monster, an item or a place the facts do not */
+export function groundedLine(line: string, facts: string): boolean {
+  const known = facts.toLowerCase();
+  for (const m of line.toLowerCase().matchAll(NAMEABLE)) {
+    if (!known.includes(m[1])) return false;
+  }
+  return true;
+}
+
+/**
+ * The model's choice checked against what was offered: null when it chose
+ * nothing offered. A line that names what is not there is dropped.
+ */
+export function parseProactive(
+  content: string | null | undefined,
+  req: ProactiveRequest,
+  sayMax: number,
+): ProactiveReply | null {
+  let v: unknown;
+  try {
+    v = JSON.parse(
+      (content ?? "").replace(/^[^{]*/, "").replace(/[^}]*$/, ""),
+    );
+  } catch {
+    return null;
+  }
+  if (typeof v !== "object" || v === null) return null;
+  const { goal, say } = v as { goal?: unknown; say?: unknown };
+  const id = typeof goal === "string" ? offerIds(req).get(goal) : undefined;
+  if (id === undefined) return null;
+  const facts = [...req.state, ...req.offers.map((o) => o.text)].join("\n");
+  const line = typeof say === "string" ? sanitizeText(say, sayMax) : "";
+  const said = req.quiet == null && line !== "" && groundedLine(line, facts);
+  return { id, say: said ? line : null };
+}
+
 /** The line of the request that says how he is. */
 export function statusLine(c: NpcCompanion): string {
   return `health ${c.health} of ${c.maxHealth}; ${
@@ -395,7 +534,9 @@ export function statusLine(c: NpcCompanion): string {
       c.mode === "goto" ?
       "walking to where you were sent" :
       `following ${c.leader ?? "nobody"}`
-  }; ${c.enemy === null ? "no enemy ordered" : `ordered to kill: ${c.enemy}`}`;
+  }; ${c.enemy === null ? "no enemy ordered" : `ordered to kill: ${c.enemy}`}${
+    c.doing == null ? "" : `; of your own accord you are ${c.doing}`
+  }`;
 }
 
 /**
@@ -706,6 +847,11 @@ export class NpcBrain {
   private lineCounter = 0;
   private generation = 0;
   private inflight = false;
+  /** The request for a choice of what to do, while one is out */
+  private proposal: AbortController | null = null;
+  private lastProposal = -1e12;
+  /** What he is about of his own accord, for the chat request */
+  doing: (() => string | null) | null = null;
   private ready: Ready | null = null;
   private pending: Pending = { chat: false, arrival: null };
   private lastAsk = -1e12;
@@ -770,8 +916,68 @@ export class NpcBrain {
       attempts: 0,
       overheard: !addressed,
     });
-    if (addressed) this.pending.chat = true;
+    if (addressed) {
+      this.pending.chat = true;
+      // a player comes before what he might do unasked
+      this.proposal?.abort();
+    }
     this.lastActivity = this.opts.now();
+  }
+
+  /**
+   * Ask the model which of these to do. Null when this is no time to ask; the
+   * promise gives null when there is no usable answer in time.
+   */
+  propose(req: ProactiveRequest): Promise<ProactiveReply | null> | null {
+    const now = this.opts.now();
+    const npc = this.world.npc();
+    if (
+      npc === null || this.busy || this.inflight || this.proposal !== null ||
+      now < this.backoffUntil || now - this.lastProposal < PROPOSAL_GAP_MS
+    ) return null;
+    this.lastProposal = now;
+    this.requests++;
+    const stop = new AbortController();
+    this.proposal = stop;
+    const body = proactiveBody(
+      npc.name,
+      npc.persona,
+      req,
+      this.opts,
+      this.schemaMode,
+    );
+    return this.choose(body, req, stop.signal).finally(() => {
+      if (this.proposal === stop) this.proposal = null;
+    });
+  }
+
+  private async choose(
+    body: Record<string, unknown>,
+    req: ProactiveRequest,
+    stop: AbortSignal,
+  ): Promise<ProactiveReply | null> {
+    const url = this.opts.baseUrl.replace(/\/+$/, "") + "/chat/completions";
+    try {
+      const res = await this.opts.fetch(url, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+        signal: AbortSignal.any([
+          stop,
+          AbortSignal.timeout(PROPOSAL_TIMEOUT_MS),
+        ]),
+      });
+      if (!res.ok) {
+        this.refused(res, await readSnippet(res));
+        return null;
+      }
+      const content = JSON.parse(await res.text())?.choices?.[0]?.message
+        ?.content;
+      return parseProactive(content, req, this.opts.sayMaxLength);
+    } catch {
+      // late, called off or unreachable: the rule's pick does
+      return null;
+    }
   }
 
   /** Whether a line from `token` is for him */
@@ -978,7 +1184,9 @@ export class NpcBrain {
             targets,
             lines,
             npc.name,
-            npc.companion ?? null,
+            npc.companion === undefined ?
+              null :
+              { ...npc.companion, doing: this.doing?.() ?? null },
           ),
         },
       ],

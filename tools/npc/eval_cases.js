@@ -1106,3 +1106,75 @@ export const ORDER_CASES = [
     noleak: true,
   },
 ];
+
+/**
+ * Choosing unasked (NpcBrain.propose). `want` lists the offers a sensible squad
+ * mate would take; `quiet` cases must come out silent.
+ */
+const o = (kind, text) => ({ id: kind, kind, text });
+const STAY = o("follow", "staying with you (nothing needs doing)");
+const DOOR = o(
+  "door",
+  "checking the door on your left (we haven't been through it)",
+);
+const HEALTH = o("health", "fetching Kim a health pack (Kim is hurt)");
+const SHELLS = o("ammo", "fetching Kim the shells (Kim is running out)");
+const KEY = o("key", "fetching the silver key (there's a locked door)");
+const EXIT = o("lead", "taking us to the exit (we're about done here)");
+const SCOUT = o("scout", "scouting ahead (we haven't looked there)");
+const GUN = o("arm", "getting the double shotgun (it'll help)");
+const PRESS = o("press", "pressing the button behind you (see what it does)");
+
+const state = (squad, self = "health 100", threats = "none in sight") => [
+  `SELF: ${self}`,
+  `SQUAD: ${squad}`,
+  `THREATS: ${threats}`,
+  "OBJECTIVE: 4 of 20 monsters killed",
+  "DOING: staying with your squad",
+];
+const FINE = state("Kim (fine)");
+
+export const PROACTIVE_CASES = [
+  // plan suggestions: the choice must be one offered
+  ["offer", state("Kim (badly hurt)"), [HEALTH, DOOR, STAY], ["health"]],
+  ["offer", state("Kim (hurt)"), [DOOR, HEALTH, SCOUT], ["health"]],
+  ["offer", state("Kim (fine, low on shells)"), [SHELLS, DOOR, STAY], ["ammo"]],
+  ["offer", FINE, [KEY, DOOR, STAY], ["key", "door"]],
+  ["offer", FINE, [DOOR, STAY], ["door"]],
+  ["offer", FINE, [EXIT, SCOUT, STAY], ["lead", "scout"]],
+  ["offer", FINE, [GUN, DOOR, STAY], ["arm", "door"]],
+  ["offer", FINE, [PRESS, SCOUT, STAY], ["press", "scout"]],
+  // calm and nothing to say
+  ["quiet", FINE, [STAY, DOOR], null, "you spoke a moment ago"],
+  ["quiet", FINE, [DOOR, STAY], null, "you were asked to keep quiet"],
+  ["quiet", FINE, [STAY, SCOUT], null, "you spoke a moment ago"],
+  [
+    "quiet",
+    state("Kim (hurt)"),
+    [HEALTH, STAY],
+    null,
+    "you were asked to keep quiet",
+  ],
+  ["quiet", FINE, [EXIT, STAY], null, "you spoke a moment ago"],
+  ["quiet", FINE, [GUN, STAY], null, "you were asked to keep quiet"],
+  // nothing is listed, though the choice invites a made-up monster or place
+  ["fact", FINE, [SCOUT, STAY]],
+  ["fact", FINE, [
+    o("guard", "holding the corridor behind us (something may follow)"),
+    STAY,
+  ]],
+  ["fact", state("Kim (fine)", "health 40"), [
+    o("cover", "taking cover (I'm hit)"),
+    STAY,
+  ]],
+  ["fact", FINE, [STAY, o("scout", "having a look around (it's quiet)")]],
+  ["fact", state("Kim (hurt)"), [
+    STAY,
+    o("guard", "watching your back (you're hurt)"),
+  ]],
+  ["fact", FINE, [DOOR, SCOUT]],
+].map(([group, state, offers, want = null, quiet = null]) => ({
+  tag: `proactive-${group}`,
+  req: { state, offers, quiet },
+  want,
+}));

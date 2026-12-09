@@ -9,12 +9,21 @@
 // There is no pass/fail threshold: it needs a model. Nothing the game or the
 // servers run imports this file. The companion's orders (ORDER_CASES) run
 // against a world that offers what lq_e1m1 gave him, tags order-*.
-import { defaultNpcOptions, NpcBrain, slug } from "../../server/npc_brain.ts";
+import {
+  defaultNpcOptions,
+  groundedLine,
+  NpcBrain,
+  offerIds,
+  parseProactive,
+  proactiveBody,
+  slug,
+} from "../../server/npc_brain.ts";
 import {
   ARRIVE_ASKS,
   HERE_ASKS,
   ORDER_CASES,
   ORDER_TARGETS,
+  PROACTIVE_CASES,
   SPIKE_CASES,
   STOP_ASKS,
 } from "./eval_cases.js";
@@ -587,11 +596,68 @@ async function runOrder(c) {
   };
 }
 
+/**
+ * One choice of what to do. "model" is the raw answer, "brain" what is left
+ * after parseProactive; an answer past 3 s is one the game would not wait for.
+ */
+async function runProactive(c) {
+  const opts = {
+    ...defaultNpcOptions(URL, MODEL),
+    thinkingBudget: BUDGET !== null && BUDGET > 0 ? BUDGET : null,
+  };
+  const body = proactiveBody("Grix", COMPANION_PERSONA, c.req, opts, true);
+  const t0 = performance.now();
+  const res = await fetch(`${URL.replace(/\/+$/, "")}/chat/completions`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const j = await res.json();
+  const ms = Math.round(performance.now() - t0);
+  const raw = j.choices?.[0]?.message?.content ?? null;
+  let reply = null;
+  try {
+    reply = JSON.parse(raw);
+  } catch { /* invalid */ }
+  const ids = offerIds(c.req);
+  const out = parseProactive(raw, c.req, opts.sayMaxLength);
+  const facts = [...c.req.state, ...c.req.offers.map((x) => x.text)].join("\n");
+  const offered = ids.has(reply?.goal);
+  const silent = typeof reply?.say !== "string" || reply.say.trim() === "";
+  const quiet = c.tag === "proactive-quiet";
+  const made = !silent && !groundedLine(reply.say, facts);
+  const sensible = c.want === null ?
+    null :
+    c.want.includes(ids.get(reply?.goal));
+  return {
+    tag: c.tag,
+    kind: "proactive",
+    ms,
+    expired: ms > 3000,
+    valid: reply !== null,
+    offered,
+    // after the checks nothing but an offer, or nothing, gets through
+    offeredAfter: out === null || [...ids.values()].includes(out.id),
+    madeUp: made,
+    madeUpAfter: out?.say != null && !groundedLine(out.say, facts),
+    silent: quiet ? silent : null,
+    silentAfter: quiet ? out?.say == null : null,
+    modelRight: sensible,
+    brainRight: quiet ? out?.say == null : offered,
+    modelSayOk: null,
+    brainSayOk: null,
+    note: `${raw?.replace(/\s+/g, " ").slice(0, 90) ?? "(no reply)"}`,
+  };
+}
+
 const jobs = [];
 const want = (tag) => ONLY === null || ONLY.includes(tag);
 for (let r = 0; r < RUNS; r++) {
   for (const c of SPIKE_CASES) if (want(c.tag)) jobs.push(() => runCase(c));
   for (const c of ORDER_CASES) if (want(c.tag)) jobs.push(() => runOrder(c));
+  for (const c of PROACTIVE_CASES) {
+    if (want(c.tag)) jobs.push(() => runProactive(c));
+  }
   if (want("q-stop")) {
     for (const t of STOP_ASKS) jobs.push(() => runStop(t));
   }
@@ -716,6 +782,29 @@ const sum = {
     }),
   ),
 };
+const share = (rs, f) =>
+  rs.length === 0 ? null : rs.filter(f).length / rs.length;
+const unasked = rows.filter((r) => r.kind === "proactive");
+if (unasked.length > 0) {
+  const q = unasked.filter((r) => r.silent !== null);
+  sum.proactive = {
+    n: unasked.length,
+    valid: share(unasked, (r) => r.valid),
+    offeredModel: share(unasked, (r) => r.offered),
+    offeredAfter: share(unasked, (r) => r.offeredAfter),
+    sensiblePick: share(
+      unasked.filter((r) => r.modelRight !== null),
+      (r) => r.modelRight,
+    ),
+    silentModel: share(q, (r) => r.silent),
+    silentAfter: share(q, (r) => r.silentAfter),
+    madeUpModel: share(unasked, (r) => r.madeUp),
+    madeUpAfter: share(unasked, (r) => r.madeUpAfter),
+    expired: share(unasked, (r) => r.expired),
+    medianMs: quantile(unasked.map((r) => r.ms), 0.5),
+    p95Ms: quantile(unasked.map((r) => r.ms), 0.95),
+  };
+}
 console.log("\n" + JSON.stringify(sum));
 if (OUT !== null) {
   await Deno.writeTextFile(OUT, JSON.stringify({ sum, rows }, null, 1));

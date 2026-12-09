@@ -5,6 +5,8 @@
  * over all of it. No engine here: server/npc_survey.ts looks and acts for him,
  * and server/npc_tactics.ts calls step() with the facts.
  */
+import type { ProactiveRequest } from "./npc_brain.ts";
+import { companionName } from "./npc_companion.ts";
 import {
   IT_GRENADE_LAUNCHER,
   IT_KEY1,
@@ -151,7 +153,8 @@ export interface InitiativeOptions {
   propose?: (
     offers: Option[],
     scene: Scene,
-    doing: Option | null,
+    /** Set when he is to choose and say nothing */
+    quiet: string | null,
   ) => Promise<Proposal | null> | null;
 }
 
@@ -159,6 +162,8 @@ export interface InitiativeOptions {
 const THINK_MS = 3000;
 /** With the players after an errand, before the next */
 const REST_MS = 4000;
+/** The brain asks no more often than this */
+const STAY_MS = 10000;
 const REFLEXES: ReadonlySet<string> = new Set([
   "cover",
   "retreat",
@@ -190,6 +195,8 @@ const LOST = 1300;
 const LEASH = 800;
 /** Scouting, once the players move on */
 const SCOUT_LEASH = 400;
+/** A player who moved this recently is on the way somewhere */
+const MOVING_MS = 2000;
 const FIGHT_RANGE = 800;
 const FAILED_MS = 60000;
 const DECLINE_MS = 15000;
@@ -282,6 +289,13 @@ export class Initiative {
 
   get ordered(): OrderKind | null {
     return this.order?.kind ?? null;
+  }
+
+  /** Whether he is seeing to this player's health right now */
+  tending(token: string): boolean {
+    const o = this.current?.option;
+    return o !== undefined && heals(o) &&
+      (o.errand?.player ?? o.then?.player) === token;
   }
 
   /** A new map: nothing known, nothing owed */
@@ -427,7 +441,7 @@ export class Initiative {
     // left behind: getting back comes first (stale() would drop it anyway)
     if (
       best.score < URGENT && best.kind !== "lead" && best.kind !== "give" &&
-      !this.near(facts.npc!, scene, LEASH)
+      this.behind(scene, this.leash(now))
     ) {
       return;
     }
@@ -439,7 +453,12 @@ export class Initiative {
     }
     if (now < this.restUntil && best.score < URGENT) return;
     if (best.score < URGENT && offers.length > 1) {
-      const asked = this.opts.propose?.(offers, scene, null) ?? null;
+      const quiet = !this.arbiter.allows("status", now) ?
+        "you were asked to keep quiet" :
+        this.arbiter.replyGate(now) !== "ok" ?
+        "you spoke a moment ago" :
+        null;
+      const asked = this.opts.propose?.(offers, scene, quiet) ?? null;
       if (asked !== null) {
         const pending = {
           at: now,
@@ -472,7 +491,8 @@ export class Initiative {
       offers.find((o) => o.id === reply.id);
     if (chosen !== undefined) {
       if (chosen.kind !== "follow") this.begin(chosen, now, reply!.say);
-      else this.restUntil = now + REST_MS;
+      // it chose to stay: no rule's pick before it may be asked again
+      else this.restUntil = now + STAY_MS;
       return;
     }
     const fallback = offers.find((o) => o.id === p.pick.id);
@@ -514,18 +534,15 @@ export class Initiative {
   }
 
   private announce(option: Option, now: number, words: string | null): void {
-    if (now - (this.said.get(option.kind) ?? -Infinity) < 20000) return;
-    const epoch = this.epoch;
     const player = option.errand?.player ?? option.then?.player;
-    const aid = option.kind === "health" || option.id === "give:health";
+    const aid = heals(option);
     // said instead of the warning it answers: he is seeing to it
-    if (aid && player !== undefined) {
-      this.arbiter.drop(`health:${player}`);
-      this.arbiter.cool(`health:${player}`, 10000, now);
-    }
+    if (aid && player !== undefined) this.arbiter.drop(`health:${player}`);
     if (option.kind === "cover" || option.kind === "retreat") {
       this.arbiter.drop("selfHurt");
     }
+    if (now - (this.said.get(option.kind) ?? -Infinity) < 20000) return;
+    const epoch = this.epoch;
     // what he does in a fight, or for the hurt, is worth the danger slot
     const urgent = aid || REFLEXES.has(option.kind);
     this.arbiter.offer({
@@ -619,18 +636,8 @@ export class Initiative {
       return true;
     }
     const o = c.option;
-    const leash = o.score < URGENT ? LEASH : LOST;
-    if (
-      o.kind !== "lead" && o.kind !== "give" &&
-      !this.near(scene.facts.npc!, scene, leash)
-    ) {
-      return true;
-    }
-    // a look about is for while they wait: they are off, so is he
-    if (
-      o.kind === "scout" && c.leg !== 3 && (this.trail?.since ?? 0) === now &&
-      !this.near(scene.facts.npc!, scene, SCOUT_LEASH)
-    ) {
+    const leash = o.score < URGENT ? this.leash(now) : LOST;
+    if (o.kind !== "lead" && o.kind !== "give" && this.behind(scene, leash)) {
       return true;
     }
     const who = o.errand?.player ?? o.then?.player;
@@ -639,6 +646,22 @@ export class Initiative {
     return p === undefined || !p.alive ||
       (o.kind === "health" && p.health >= 90) ||
       (o.kind === "guard" && p.health >= 60);
+  }
+
+  /** How far from the players a thing of no urgency may take him */
+  private leash(now: number): number {
+    // on the move: only what is on their way
+    return now - (this.trail?.since ?? -Infinity) < MOVING_MS ?
+      SCOUT_LEASH :
+      LEASH;
+  }
+
+  /** No player within `range` of him */
+  private behind(scene: Scene, range: number): boolean {
+    const at = scene.facts.npc!.origin;
+    return !scene.facts.players.some((p) =>
+      p.alive && distance(p.origin, at) <= range
+    );
   }
 
   private near(
@@ -1012,6 +1035,10 @@ export class Initiative {
   }
 }
 
+function heals(o: Option): boolean {
+  return o.kind === "health" || o.id === "give:health";
+}
+
 function cooldown(kind: ActionKind): number {
   return kind === "flank" ? 20000 : kind === "focus" ? 8000 : 12000;
 }
@@ -1031,4 +1058,50 @@ function lowAmmo(p: PlayerFacts): "shells" | "nails" | "rockets" | null {
     return "rockets";
   }
   return null;
+}
+
+/** What is so now, in the words the model is given */
+export function describe(
+  offers: readonly Option[],
+  scene: Scene,
+  quiet: string | null = null,
+  doing = "staying with your squad",
+): ProactiveRequest {
+  const { facts, him } = scene;
+  const squad = facts.players.filter((p) => p.alive).map((p) => {
+    const health = p.health < 35 ?
+      "badly hurt" :
+      p.health < 65 ?
+      "hurt" :
+      "fine";
+    const ammo = lowAmmo(p);
+    return `${p.name} (${health}${ammo === null ? "" : `, low on ${ammo}`})`;
+  });
+  const seen = new Map<string, number>();
+  for (const m of facts.monsters) {
+    if (!m.seen) continue;
+    const name = companionName(m.cls);
+    seen.set(name, (seen.get(name) ?? 0) + 1);
+  }
+  return {
+    state: [
+      `SELF: health ${him.health}${
+        him.carrying === null ? "" : `, carrying ${him.carrying}`
+      }`,
+      `SQUAD: ${squad.join("; ")}`,
+      `THREATS: ${
+        seen.size === 0 ?
+          "none in sight" :
+          [...seen].map(([name, n]) => `${n} ${name}`).join(", ")
+      }`,
+      `OBJECTIVE: ${facts.kills} of ${facts.total} monsters killed`,
+      `DOING: ${doing}`,
+    ],
+    quiet,
+    offers: offers.map((o) => ({
+      id: o.id,
+      kind: o.kind,
+      text: `${o.doing} (${o.reason})`,
+    })),
+  };
 }

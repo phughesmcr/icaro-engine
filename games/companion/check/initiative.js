@@ -438,7 +438,8 @@ async function walk(_load, on) {
       if (gap > 600) farTics++;
     },
   );
-  await o.run(10);
+  // time to finish what he is at: a door on the way is not being lost
+  await o.run(25);
   return {
     secs: Math.round(secs),
     catchups: o.f("comp_teleports") - before,
