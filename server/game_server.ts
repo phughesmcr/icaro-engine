@@ -51,6 +51,7 @@ import {
 } from "../src/core/server/sv_main.ts";
 import { SV_Physics } from "../src/core/server/sv_phys.ts";
 import { SV_RunClients } from "../src/core/server/sv_user.ts";
+import { qcvm } from "../src/core/progs/progs_state.ts";
 import { client_t, sv, svs } from "../src/core/server/server.ts";
 import { Mod_Init, R_InitTextures } from "../src/core/model/model.ts";
 import { Mod_SetLoadClientAssets } from "../src/core/model/mod_shared.ts";
@@ -165,7 +166,7 @@ export function createConfig(): GameServerConfig {
     noWebTransport: false, // -nowt: no WebTransport listener (needs -wsport; no cert unless -wstls)
     trustProxy: false, // -trustproxy: trust the forwarded client address from any peer
     gameOptions: {}, // -coop/-teamplay/-skill/-fraglimit/-timelimit N: cvars set before the map spawns
-    ticrate: null, // -ticrate <seconds>: sys_ticrate, the server frame's period
+    ticrate: null, // -ticrate <seconds>: sys_ticrate, the server tick's length
   };
 }
 const CONFIG = createConfig();
@@ -232,7 +233,7 @@ export function parseArgs(
     } else if (arg === "-trustproxy") {
       config.trustProxy = true;
     } else if (arg === "-ticrate" && args[i + 1]) {
-      // Host_ServerFrame clamps its frametime to 0.001..0.1
+      // the tick lengths Room_TickLength takes
       const t = Number(args[++i]);
       if (t >= 0.001 && t <= 0.1) config.ticrate = t;
     } else if (
@@ -346,7 +347,6 @@ export function gameDirectories(
 // Globals for game loop
 let host_frametime = 0;
 let realtime = 0;
-let oldrealtime = 0;
 
 // Idle tracking for room servers
 let lastActiveTime = 0;
@@ -651,19 +651,12 @@ function countActivePlayers() {
 }
 
 /**
- * Run a single server frame
+ * Run one server tick of `step` seconds: host_frametime is exactly the tick's
+ * length, whenever the loop got to run it (Room_TicksDue).
  */
-function Host_ServerFrame() {
-  // Update time
-  const newtime = Sys_FloatTime();
-  host_frametime = newtime - oldrealtime;
-  oldrealtime = newtime;
-
-  // Clamp frametime
-  if (host_frametime > 0.1) host_frametime = 0.1;
-  if (host_frametime < 0.001) host_frametime = 0.001;
-
-  realtime += host_frametime;
+function Host_ServerFrame(step: number) {
+  host_frametime = step;
+  realtime += step;
 
   // Set frametime for physics modules
   host_timing.host_frametime = host_frametime;
@@ -680,7 +673,8 @@ function Host_ServerFrame() {
     Sys_Printf(
       "[Heartbeat] time=" + Math.floor(realtime) + " frames=" + frameCount +
         " players=" + playerCount + " sv.active=" + sv.active +
-        " maxPendingWrites=" + maxPW + "\n",
+        " maxPendingWrites=" + maxPW + " droppedTicks=" + room_clock.dropped +
+        "\n",
     );
     lastHeartbeat = realtime;
   }
@@ -701,6 +695,12 @@ function Host_ServerFrame() {
   }
 
   if (!sv.active) return;
+
+  // host.c Host_ServerFrame: run the world state. QuakeC's frametime is the
+  // tick's length (SV_RunCmd sets it to each move's while it runs one).
+  if (qcvm.pr_global_struct !== null) {
+    qcvm.pr_global_struct.frametime = step;
+  }
 
   // Set the time and clear the general datagram
   SV_ClearDatagram();
@@ -724,9 +724,9 @@ function Host_ServerFrame() {
   SV_SendClientMessages();
   const t3 = performance.now();
 
-  // Debug: log slow frames
+  // Debug: log ticks that take longer than the tick
   const total = t3 - t0;
-  if (total > 20 || frameCount <= 5) {
+  if (total > step * 1000 || frameCount <= 5) {
     Sys_Printf(
       "[FrameTiming] RunClients=" + (t1 - t0).toFixed(1) + "ms Physics=" +
         (t2 - t1).toFixed(1) + "ms Send=" + (t3 - t2).toFixed(1) + "ms total=" +
@@ -754,10 +754,13 @@ function Host_ServerFrame() {
  *
  * frame is injectable for tests.
  */
-export function Room_RunFrame(frame = Host_ServerFrame) {
+export function Room_RunFrame(
+  frame: (step: number) => void = Host_ServerFrame,
+  step = ROOM_TICK_DEFAULT,
+) {
   const wasActive = sv.active === true;
   try {
-    frame();
+    frame(step);
   } catch (error) {
     Sys_Printf("Host_ServerFrame error: %s\n", String(error));
     if (sv.active === true) {
@@ -777,37 +780,143 @@ export function Room_RunFrame(frame = Host_ServerFrame) {
 }
 
 /**
- * Main server loop
+ * The tick's length when sys_ticrate isn't usable: 60 Hz, as sys_ticrate's
+ * default (src/core/host.ts)
+ */
+export const ROOM_TICK_DEFAULT = 1 / 60;
+
+/**
+ * The most game time one wake of the loop runs, in whole ticks: WinQuake's
+ * 0.1 s cap on a frame. Time beyond it is dropped, so a room that can't keep
+ * up runs slower rather than falling further behind (no spiral of death).
+ */
+export const ROOM_MAX_CATCHUP = 0.1;
+
+/**
+ * The fixed tick's clock. Tick n is due at start + n * step, in Sys_FloatTime
+ * seconds; dropped counts the ticks skipped since the loop began.
+ */
+export interface room_clock_t {
+  start: number;
+  step: number;
+  n: number;
+  dropped: number;
+}
+
+/** The dedicated server's clock (Room_TicksDue) */
+const room_clock: room_clock_t = { start: 0, step: 0, n: 0, dropped: 0 };
+
+/** Starts a clock whose first tick is due at `now` */
+export function Room_ClockStart(
+  clock: room_clock_t,
+  now: number,
+  step: number,
+): void {
+  clock.start = now;
+  clock.step = step;
+  clock.n = 0;
+}
+
+/** The tick's length from sys_ticrate: 0.001 to 0.1 s, as -ticrate takes */
+export function Room_TickLength(ticrate: number): number {
+  return ticrate >= 0.001 && ticrate <= 0.1 ? ticrate : ROOM_TICK_DEFAULT;
+}
+
+/**
+ * How many ticks are due at `now`, taking them from the clock. At most
+ * ROOM_MAX_CATCHUP's worth run in one wake; when more are due the rest are
+ * dropped, and the clock starts again from `now`. A change of `step`
+ * (sys_ticrate) starts it again too.
+ */
+export function Room_TicksDue(
+  clock: room_clock_t,
+  now: number,
+  step: number,
+): number {
+  if (step !== clock.step) {
+    Room_ClockStart(clock, now, step);
+  }
+  const due = Math.floor((now - clock.start) / step) + 1 - clock.n;
+  if (due <= 0) return 0;
+  const most = Math.max(1, Math.floor(ROOM_MAX_CATCHUP / step + 1e-6));
+  if (due > most) {
+    clock.dropped += due - most;
+    Room_ClockStart(clock, now + step, step);
+    return most;
+  }
+  clock.n += due;
+  return due;
+}
+
+/** Seconds from `now` until the clock's next tick is due */
+export function Room_NextTickIn(clock: room_clock_t, now: number): number {
+  return Math.max(0, clock.start + clock.n * clock.step - now);
+}
+
+/**
+ * tools/netplay/room_preload.ts, when it is loaded, times each tick through
+ * this. Not used by the game.
+ */
+type room_tick_timer_t = (run: () => boolean) => () => boolean;
+
+/**
+ * Main server loop: a fixed tick of sys_ticrate seconds. Deliberate deviation
+ * from WinQuake's dedicated Host_FilterTime, which runs a frame of whatever
+ * time has passed once sys_ticrate has: here every tick is the same length,
+ * and the loop sleeps until the next one is due, running as many as wall time
+ * has accrued (ROOM_MAX_CATCHUP at most).
  */
 async function runServerLoop() {
-  oldrealtime = Sys_FloatTime();
-
-  const ticrate = sys_ticrate.value; // default 0.05 = 20Hz
-  const tickInterval = ticrate * 1000;
-  Sys_Printf(
-    "Starting server loop at " + (1 / ticrate) + " Hz (sys_ticrate " + ticrate +
-      ")...\n",
+  Room_ClockStart(
+    room_clock,
+    Sys_FloatTime(),
+    Room_TickLength(sys_ticrate.value),
   );
 
-  let gameLoopCallCount = 0;
+  Sys_Printf(
+    "Starting server loop at " + Math.round(1 / room_clock.step) +
+      " Hz (sys_ticrate " + room_clock.step + ")...\n",
+  );
 
-  setInterval(() => {
-    gameLoopCallCount++;
-
-    // Log every call to detect when game loop stops
-    if (gameLoopCallCount <= 10 || gameLoopCallCount % 100 === 0) {
-      Sys_Printf("[GameLoop] Call #%d\n", gameLoopCallCount);
+  let ticks = 0;
+  const tick = () => {
+    ticks++;
+    // Log the first ticks and then every 20 seconds or so, to detect when the
+    // game loop stops
+    if (ticks <= 10 || ticks % 1200 === 0) {
+      Sys_Printf("[GameLoop] Tick #%d\n", ticks);
     }
+    return Room_RunFrame(Host_ServerFrame, room_clock.step);
+  };
+  const timer = (globalThis as { __ICARO_ROOM_TICK?: room_tick_timer_t })
+    .__ICARO_ROOM_TICK;
+  const run = timer === undefined ? tick : timer(tick);
 
-    // The lobby frees the port and id when the process exits.
-    if (Room_RunFrame()) {
-      Room_ReportStatus(true);
-      Sys_Printf("Host_Error: server is no longer active, exiting\n");
-      Deno.exit(1);
+  const wake = () => {
+    const now = Sys_FloatTime();
+    const step = Room_TickLength(sys_ticrate.value);
+    const before = room_clock.dropped;
+    const due = Room_TicksDue(room_clock, now, step);
+    // dropped time still passes for the heartbeat, idle timeout and
+    // keepalives
+    realtime += (room_clock.dropped - before) * step;
+    for (let i = 0; i < due; i++) {
+      // The lobby frees the port and id when the process exits.
+      if (run()) {
+        Room_ReportStatus(true);
+        Sys_Printf("Host_Error: server is no longer active, exiting\n");
+        Deno.exit(1);
+      }
     }
 
     Room_ReportStatus(false);
-  }, tickInterval);
+    // Timers take whole milliseconds: round up, so the wake isn't early
+    const delay = Math.ceil(
+      Room_NextTickIn(room_clock, Sys_FloatTime()) * 1000,
+    );
+    setTimeout(wake, delay);
+  };
+  wake();
 
   // Keep process running
   await new Promise(() => {});

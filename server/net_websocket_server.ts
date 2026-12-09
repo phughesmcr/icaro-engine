@@ -143,9 +143,9 @@ const WS_MAX_UNRELIABLE_BUFFERED = 64 * 1024;
 const WS_MAX_RELIABLE_BUFFERED = 1024 * 1024;
 const WS_HARD_BUFFERED = 4 * 1024 * 1024;
 // Unreliable sends stop while the client has acknowledged nothing from the
-// last this-many packets (about a second at the default 20 Hz sys_ticrate),
+// last this-many packets (about a second at the default 60 Hz sys_ticrate),
 // and resume once it catches up. Unacknowledged reliable packets count too.
-const WS_MAX_UNACKED_PACKETS = 20;
+export const WS_MAX_UNACKED_PACKETS = 60;
 
 // Outgoing message scratch: [channel:1][header:9][payload]. WebSocket.send
 // copies the bytes before it returns, so one buffer serves every send.

@@ -69,7 +69,8 @@ function cell(kind, fields) {
     count + "c",
     "lag" + lag,
     profile,
-    "t" + ticrate,
+    // 1/60 as t0.0167; the older cells keep their ids
+    "t" + Number(ticrate.toFixed(4)),
   ].join("/");
   const client = {
     profile: { lag, ...PROFILES[profile] },
@@ -173,6 +174,23 @@ function matrix() {
             lift_speed,
             seconds,
             runs: 5,
+          }),
+        );
+      }
+    }
+  }
+  // The dedicated server's fixed tick: its old 20 Hz against 60 Hz
+  for (const ticrate of [0.05, 1 / 60]) {
+    for (const lag of [0, 100]) {
+      for (const profile of ["clean", "bad"]) {
+        cells.push(
+          cell("move", {
+            count: 4,
+            lag,
+            profile,
+            ticrate,
+            runs: 8,
+            tag: "tick",
           }),
         );
       }
@@ -412,13 +430,14 @@ async function report(path) {
     c.count,
     c.lag,
     c.profile,
-    c.ticrate === 0.05 ? "20" : "72",
+    String(Math.round(1 / c.ticrate)),
   ];
   const head = ["map", "clients", "lag", "profile", "Hz"];
   const of = (...kinds) => cells.filter((c) => kinds.includes(c.kind));
   const moves = of(
     "move",
     "cvars",
+    "tick",
     "reference-start",
     "reference-middle",
     "reference-end",

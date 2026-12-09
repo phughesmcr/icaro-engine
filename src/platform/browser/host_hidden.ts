@@ -8,8 +8,8 @@
 // (docs/design/browser-hosted-rooms.md, "Hidden host"): a hidden page's own
 // setInterval( 50 ) runs once a second, while a dedicated Worker's runs
 // every 50 ms and its messages reach the page at once. So while the host is
-// hidden a Worker (host_tick_worker.ts) ticks at sys_ticrate's 20 Hz, as the
-// dedicated server does, and each tick runs src/app/main.ts's frame function, the
+// hidden a Worker (host_tick_worker.ts) ticks at 20 Hz, WinQuake's sys_ticrate
+// default, and each tick runs src/app/main.ts's frame function, the
 // same one the animation loop runs, with one clock between them.
 //
 // A browser can also all but stop requestAnimationFrame while the page still
@@ -49,7 +49,11 @@ const MSG_WriteString = (sb: SizeBufLike, s: string) =>
 const DynRes_ResetTiming = (st: DynResStateLike) =>
   host_hidden_port.dynresResetTiming(st);
 
-/** The host's tick: sys_ticrate's 20 Hz, as server/game_server.ts runs. */
+/**
+ * The hidden host's tick: 20 Hz, WinQuake's sys_ticrate default. Each runs a
+ * whole host frame, and so one tick of the listen server (host.ts
+ * _Host_NetFrame).
+ */
 export const HOSTHIDDEN_TICK_MS = 50;
 
 /**

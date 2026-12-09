@@ -47,10 +47,16 @@ clock allows, 0.25 s ahead of it at most, and a client that falls 0.25 s
 behind is moved with its last movement and no buttons (`SV_FillMoves`). A
 server command read after the frame's move reaches the player's QuakeC with
 the next one. A client runs NetQuake's frame until its first move of a level.
-The dedicated server ticks at
-`sys_ticrate` 0.05, 20 Hz, from a `setInterval` (`server/game_server.ts:752`),
-with dt clamped to 1 to 100 ms; a browser-hosted (listen) server ticks with the
-host's frames, about 72 Hz.
+The dedicated server runs a fixed tick of `sys_ticrate`, 1/60 s by default
+(WinQuake's is 0.05): `host_frametime` is always the tick's length, and the
+loop sleeps until the next tick is due and runs as many as wall time has
+accrued, 0.1 s of them at most; the rest are dropped, so a room that can't keep
+up slows down rather than falls behind (`server/game_server.ts`
+`Room_TicksDue`). Each tick sends each client a snapshot, which the client's
+`rate` may choke (`SV_ChokeClient`). QuakeC's `frametime` is the tick's (each
+move's while it runs). A browser-hosted (listen) server ticks with the host's
+network tick, Ironwail's 72 Hz (`host.ts` `_Host_NetFrame`), and at 20 Hz while
+its tab is hidden.
 
 **Client prediction.** Only the local player's movement: `CL_PredictMove`
 (`src/core/client/cl_pred.ts:1167`) replays unacknowledged moves from the last
