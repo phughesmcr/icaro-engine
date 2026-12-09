@@ -13,7 +13,7 @@
  * pay for it. The import map pins it with an integrity hash (index.html).
  *
  * Rendering runs off the main thread inside an AudioWorkletProcessor
- * (bgm_tracker_worklet.js) when audioContext.audioWorklet is available, with
+ * (bgm_tracker_worklet.ts) when audioContext.audioWorklet is available, with
  * the main-thread chunk scheduler (BGM_TrackerPlayer) kept as a fallback for
  * non-secure contexts, which have no AudioWorklet.
  * @module
@@ -70,7 +70,7 @@ function defaultLoader(): Promise<BGM_OpenMPT> {
 }
 
 function getWorkletModuleURL(): string {
-  return new URL("./bgm_tracker_worklet.js", import.meta.url).href;
+  return new URL("./bgm_tracker_worklet.ts", import.meta.url).href;
 }
 
 /**
