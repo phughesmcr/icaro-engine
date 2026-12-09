@@ -282,7 +282,9 @@ class entity_frame_t {
   constructor() {
     this.packet_entities = new packet_entities_t();
     this.invalid = false; // set if parse error
-    this.server_sequence = 0; // server's outgoing sequence for this frame
+    // server's outgoing sequence for this frame, -1 until one arrives
+    // (FTEQW's frameid)
+    this.server_sequence = -1;
   }
 }
 
@@ -758,6 +760,8 @@ const _predTo = new player_state_t();
 
 // Cached buffers for CL_PredictUsercmd split-command path (Golden Rule #4)
 const _splitTemp = [new player_state_t(), new player_state_t()];
+// The longest move CL_PredictUsercmd runs, in msec (FTEQW cl_pred.c's cap)
+const MAX_PRED_MSEC = 1000;
 
 /**
  * Calculate predicted positions for all other players.
@@ -1782,7 +1786,7 @@ function CL_PredictStep(
  * level's msec. This runs the same steps iteratively with two scratch
  * states. NetQuake mode splits only above 100 ms, the server's longest
  * frame (Host_FilterTime clamps host_frametime to 0.1), and keeps
- * fractional msec.
+ * fractional msec. A move longer than MAX_PRED_MSEC runs as that long.
  *
  * dead defaults to the local player's health, as in QW.
  */
@@ -1800,7 +1804,10 @@ export function CL_PredictUsercmd(
   const nq = cl_nqpmove.value !== 0 && spectator !== true;
   const limit = nq ? 100 : 50;
 
-  let msec = cmd.msec;
+  // Deviation: QW's msec is a byte. This one isn't (cl_input.ts), so bound
+  // it as FTEQW (cl_pred.c) does, which predicts no more than a second;
+  // Infinity would halve forever
+  let msec = cmd.msec > MAX_PRED_MSEC ? MAX_PRED_MSEC : cmd.msec;
   let steps = 1;
   while (msec > limit) {
     msec = nq ? msec / 2 : Math.floor(msec / 2);
@@ -2581,7 +2588,7 @@ export function CL_ResetPrediction(): void {
     frames[i].playerstate.clear(); // incl. waterjumptime, oldbuttons, onground
     entity_frames[i].packet_entities.num_entities = 0;
     entity_frames[i].invalid = false;
-    entity_frames[i].server_sequence = 0;
+    entity_frames[i].server_sequence = -1;
   }
 
   // Players from the previous map must not match server_sequence 0

@@ -998,3 +998,77 @@ Deno.test("a builtin that reads an edict global with no edict throws PR_BadEdict
     restore();
   }
 });
+
+// FTEQW's ED_CanFree: freeing the world dropped all world collision
+Deno.test("remove refuses the world and client edicts", () => {
+  const restore = setupGlobals({ self: 0 });
+  const oldEdicts = sv.edicts;
+  const oldNumEdicts = sv.num_edicts;
+  const oldMaxEdicts = sv.max_edicts;
+  const oldMaxclients = svs.maxclients;
+  try {
+    sv.edicts = PR_AllocEdicts(4, 105);
+    sv.num_edicts = 4;
+    sv.max_edicts = 4;
+    svs.maxclients = 2;
+    server_context.sv = sv;
+    for (const ed of sv.edicts) {
+      ed.v.solid = SOLID_BSP;
+    }
+    for (let n = 0; n < 4; n++) {
+      qcvm.pr_globals_int[OFS_PARM0] = n;
+      qcvm.pr_builtins[15](); // remove
+    }
+    assertEqual(sv.edicts[0].free, false, "world kept");
+    assertEqual(sv.edicts[0].v.solid, SOLID_BSP, "world solid kept");
+    assertEqual(sv.edicts[1].free, false, "client 1 kept");
+    assertEqual(sv.edicts[2].free, false, "client 2 kept");
+    assertEqual(sv.edicts[3].free, true, "other entity freed");
+  } finally {
+    sv.edicts = oldEdicts;
+    sv.num_edicts = oldNumEdicts;
+    sv.max_edicts = oldMaxEdicts;
+    svs.maxclients = oldMaxclients;
+    restore();
+  }
+});
+
+Deno.test("walkmove and movetogoal with an enemy or goalentity that names no edict throw PR_BadEdictError", () => {
+  const qcGlobals = { self: 1 };
+  const restore = setupGlobals(qcGlobals);
+  const oldEdicts = sv.edicts;
+  const oldNumEdicts = sv.num_edicts;
+  const oldMaxEdicts = sv.max_edicts;
+  try {
+    sv.edicts = PR_AllocEdicts(2, 105);
+    sv.num_edicts = 2;
+    sv.max_edicts = 2;
+    server_context.sv = sv;
+    const ent = sv.edicts[1];
+    for (const num of [-1, 2]) {
+      // a flying monster's walkmove reads its enemy
+      ent.v.flags = server.FL_FLY;
+      ent.v.enemy = num;
+      ent.v.goalentity = 0;
+      assertThrows(
+        () => qcvm.pr_builtins[32](), // walkmove
+        new RegExp("^bad edict number " + num + "$"),
+        "walkmove enemy " + num,
+      );
+
+      ent.v.flags = server.FL_ONGROUND;
+      ent.v.enemy = 0;
+      ent.v.goalentity = num;
+      assertThrows(
+        () => qcvm.pr_builtins[67](), // movetogoal
+        new RegExp("^bad edict number " + num + "$"),
+        "movetogoal goalentity " + num,
+      );
+    }
+  } finally {
+    sv.edicts = oldEdicts;
+    sv.num_edicts = oldNumEdicts;
+    sv.max_edicts = oldMaxEdicts;
+    restore();
+  }
+});

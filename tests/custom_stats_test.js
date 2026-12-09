@@ -28,6 +28,7 @@ import {
   ev_vector,
 } from "../src/core/progs/pr_comp.ts";
 import { sv, sv_customstats, svs } from "../src/core/server/server.ts";
+import { server_context } from "../src/core/server_context.ts";
 import {
   MAX_CL_STATS,
   STAT_ITEMS,
@@ -250,6 +251,31 @@ Deno.test('custom stats: "//st" lines never reach the command buffer', () => {
   step(2);
   assertEqual(cl.stats[48], 3, "remote stat");
   assertEqual(probed, 2, "remote stat ran nothing");
+});
+
+Deno.test("custom stats: an entity stat that names no edict is a Host_Error", () => {
+  const ofs = field("enemy");
+  const ints = sv.edicts[1]._intView;
+  const oldEnemy = ints[ofs];
+  const oldHostError = server_context.Host_Error;
+  const errors = [];
+  server_context.Host_Error = (message) => {
+    errors.push(message);
+    throw new Error(message);
+  };
+  sv_customstats.length = 0;
+  register(34, ev_entity, "enemy");
+  ints[ofs] = 1 << 20;
+  try {
+    step(2);
+  } catch (_) {
+    // the frame ends with the Host_Error
+  } finally {
+    server_context.Host_Error = oldHostError;
+    ints[ofs] = oldEnemy;
+    sv_customstats.length = 0;
+  }
+  assertEqual(errors[0], "NUM_FOR_EDICT: bad pointer", "the error");
 });
 
 // Last: Host_Error ends the game

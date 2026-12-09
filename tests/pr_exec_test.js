@@ -6,7 +6,7 @@ import {
   PR_SetStatements,
   PR_SetStringsData,
 } from "../src/core/progs/progs.ts";
-import { qcvm } from "../src/core/progs/progs_state.ts";
+import { PR_GlobalStruct, qcvm } from "../src/core/progs/progs_state.ts";
 import {
   ev_function,
   OP_ADD_F,
@@ -427,6 +427,21 @@ Deno.test("PR_ExecuteProgram of a negative function number is a NULL function", 
         "PR_ExecuteProgram: NULL function",
       );
     }
+  });
+});
+
+Deno.test("a NULL function with a self that names no edict is still a Host_Error", () => {
+  const p = new ProgsWriter();
+  p.function("f", {}, () => [[OP_DONE]]);
+  withProgs(p, () => {
+    for (const self of [-1, 5, 1 << 20]) {
+      PR_GlobalStruct().self = self;
+      expectHostError(
+        () => PR_ExecuteProgram(0),
+        "PR_ExecuteProgram: NULL function",
+      );
+    }
+    PR_GlobalStruct().self = 0;
   });
 });
 
