@@ -395,12 +395,20 @@ export class BGM_WorkletTrackerPlayer {
   declare destroyed: boolean;
   declare isWorklet: boolean;
 
-  constructor(node: AudioWorkletNode, onEnded: (() => void) | null) {
+  constructor(
+    node: AudioWorkletNode,
+    onEnded: (() => void) | null,
+    onError: () => void,
+  ) {
     this.node = node;
     this.onEnded = onEnded;
     this.destroyed = false;
     this.isWorklet = true;
 
+    // The processor threw: the node is silent from now on
+    this.node.onprocessorerror = () => {
+      if (this.destroyed === false) onError();
+    };
     this.node.port.onmessage = (event) => {
       const msg = event?.data;
       if (msg !== null && typeof msg === "object" && msg.type === "ended") {
@@ -413,13 +421,17 @@ export class BGM_WorkletTrackerPlayer {
     };
   }
 
-  /** Creates a worklet-backed player, or returns null if the module won't open. */
+  /**
+   * Creates a worklet-backed player, or returns null if the module won't open.
+   * Throws if the worklet doesn't work.
+   */
   static async create(
     ctx: BaseAudioContext,
     output: AudioNode,
     bytes: Uint8Array,
     loop: boolean,
     onEnded: (() => void) | null,
+    onError: () => void,
   ): Promise<BGM_WorkletTrackerPlayer | null> {
     await ensureWorkletModule(ctx);
     const node = new globalThis.AudioWorkletNode(ctx, WORKLET_PROCESSOR_NAME, {
@@ -441,6 +453,13 @@ export class BGM_WorkletTrackerPlayer {
           resolve(msg);
         }
       };
+      // a processor that threw never answers
+      node.onprocessorerror = () =>
+        resolve({
+          type: "loaded",
+          ok: false,
+          loadError: "the tracker worklet failed",
+        });
       try {
         node.port.postMessage(
           { type: "load", bytes: copy.buffer, loop: loop === true },
@@ -466,7 +485,7 @@ export class BGM_WorkletTrackerPlayer {
       return null;
     }
 
-    return new BGM_WorkletTrackerPlayer(node, onEnded);
+    return new BGM_WorkletTrackerPlayer(node, onEnded, onError);
   }
 
   setLoop(loop: boolean): void {
@@ -498,6 +517,7 @@ export class BGM_WorkletTrackerPlayer {
     this.destroyed = true;
     this.onEnded = null;
     this.node.port.onmessage = null;
+    this.node.onprocessorerror = null;
     try {
       this.node.port.postMessage({ type: "destroy" });
       this.node.disconnect();
@@ -508,7 +528,8 @@ export class BGM_WorkletTrackerPlayer {
 /**
  * Creates a tracker player using AudioWorklet off-thread decoding when
  * available, falling back cleanly to the main-thread BGM_TrackerPlayer when
- * AudioWorklet is unavailable or fails to load.
+ * AudioWorklet is unavailable or fails to load. onError is called if the
+ * worklet fails later, while the module is open: the player is then silent.
  */
 export async function BGM_CreateTrackerPlayer(
   ctx: BaseAudioContext,
@@ -516,6 +537,7 @@ export async function BGM_CreateTrackerPlayer(
   bytes: Uint8Array,
   loop: boolean,
   onEnded: (() => void) | null,
+  onError: () => void,
 ): Promise<BGM_TrackerPlayer | BGM_WorkletTrackerPlayer | null> {
   if (BGM_WorkletSupported(ctx) === true) {
     try {
@@ -525,6 +547,7 @@ export async function BGM_CreateTrackerPlayer(
         bytes,
         loop,
         onEnded,
+        onError,
       );
       return workletPlayer;
     } catch {

@@ -565,6 +565,79 @@ Deno.test("a new track replaces a tracker module that is paused or has ended", a
   }
 });
 
+Deno.test("a module that ended without looping does not come back on unpause", async () => {
+  await withMusic({ "g/mod/music/boss.xm": makeMOD() }, async (t) => {
+    cmd.Cmd_ExecuteString("music_loop 0", 0);
+    try {
+      cmd.Cmd_ExecuteString("music boss.xm", 0);
+      await settle();
+      await settle();
+      cd_audio.CDAudio_Pause();
+      cd_audio.CDAudio_Resume();
+      for (let i = 0; i < 200; i++) {
+        cd_audio.CDAudio_Update();
+        advance(t.ctx, 0.25);
+      }
+      cd_audio.CDAudio_Pause();
+      cd_audio.CDAudio_Resume();
+      // music_loop acts on music that is playing or paused
+      cmd.Cmd_ExecuteString("music_loop 1", 0);
+      assertEqual(t.lib.repeat, 0, "no music left to loop");
+    } finally {
+      cmd.Cmd_ExecuteString("music_loop 1", 0);
+    }
+  });
+});
+
+Deno.test("a tracker worklet that fails while playing stops the music and says so", async () => {
+  const savedNode = globalThis.AudioWorkletNode;
+  const sent = [];
+  let node = null;
+  globalThis.AudioWorkletNode = class {
+    constructor() {
+      node = this;
+      this.port = {
+        onmessage: null,
+        postMessage: (msg) => {
+          sent.push(msg.type);
+          if (msg.type === "load") {
+            this.port.onmessage({ data: { type: "loaded", ok: true } });
+          }
+        },
+      };
+    }
+    connect() {}
+    disconnect() {}
+  };
+  const printed = [];
+  const oldPrintf = audio_port.conPrintf;
+  audio_port.conPrintf = (fmt) => printed.push(fmt);
+  try {
+    await withMusic({ "g/mod/music/boss.xm": makeMOD() }, async (t) => {
+      t.ctx.audioWorklet = { addModule: () => Promise.resolve() };
+      cmd.Cmd_ExecuteString("music boss.xm", 0);
+      await settle();
+      await settle();
+      assertEqual(sent.join(" "), "load resume", "playing");
+
+      printed.length = 0;
+      node.onprocessorerror();
+      assertEqual(
+        printed.join(""),
+        "Stream read error, stopping.\n",
+        "says so",
+      );
+      cd_audio.CDAudio_Pause();
+      cd_audio.CDAudio_Resume();
+      assertEqual(sent.join(" "), "load resume destroy", "stopped for good");
+    });
+  } finally {
+    audio_port.conPrintf = oldPrintf;
+    if (savedNode === undefined) delete globalThis.AudioWorkletNode;
+    else globalThis.AudioWorkletNode = savedNode;
+  }
+});
+
 Deno.test("music <name> plays a umx's module; music_stop stops it", async () => {
   const umx = makeUMX(makeMOD(), "MOD", 68).bytes;
   await withMusic({ "g/id1/music/tune.umx": umx }, async (t) => {

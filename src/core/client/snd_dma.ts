@@ -239,8 +239,8 @@ export function S_Shutdown() {
  * Web-only (no C equivalent): puts Ironwail's underwater filter, an
  * AudioWorklet (snd_waterfx_worklet.js), between masterGain and the output.
  * Music doesn't go through masterGain, as Ironwail paints it after the filter.
- * Without AudioWorklet (an insecure origin, an old browser) or if the module
- * doesn't load, sound plays unfiltered.
+ * Without AudioWorklet (an insecure origin, an old browser), or if the module
+ * doesn't load or its processor fails, sound plays unfiltered.
  */
 function S_LoadUnderwaterFilter(ctx: AudioContext, gain: GainNode): void {
   if (
@@ -276,6 +276,18 @@ function S_LoadUnderwaterFilter(ctx: AudioContext, gain: GainNode): void {
     underwaterNode = node;
     underwaterParam = param;
     S_ApplyUnderwaterAlpha();
+
+    // A processor that throws outputs silence from then on: go round it
+    node.onprocessorerror = () => {
+      if (underwaterNode !== node) return; // shut down since
+      Con_DPrintf("The underwater sound filter failed\n");
+      underwaterNode = null;
+      underwaterParam = null;
+      node.disconnect();
+      gain.disconnect();
+      gain.connect(ctx.destination);
+      if (levelAnalyser !== null) gain.connect(levelAnalyser);
+    };
   }).catch((e) => {
     Con_DPrintf("No underwater sound filter: %s\n", S_ErrorMessage(e));
   });

@@ -190,7 +190,14 @@ export function BGM_CreateTrackerProcessorClass(
       }
       switch (msg.type) {
         case "load":
-          this._loadModule(msg.bytes, msg.loop === true);
+          // a rejection here raises no processorerror, so it is answered
+          this._loadModule(msg.bytes, msg.loop === true).catch((err) => {
+            this.port.postMessage({
+              type: "loaded",
+              ok: false,
+              loadError: err instanceof Error ? err.message : String(err),
+            });
+          });
           break;
         case "pause":
           this._paused = true;
