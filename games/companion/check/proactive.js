@@ -190,7 +190,9 @@ async function surge() {
     lines: lines.map((l) =>
       `${((l.ms - from) / 1000).toFixed(1)} ${l.key} ${l.text}`
     ),
-    count: lines.length,
+    // what he says he is setting about is outside the budget of 4
+    count: lines.filter((l) => l.key !== "intent").length,
+    announced: lines.filter((l) => l.key === "intent").length,
     first: lines[0]?.key ?? null,
   };
 }
@@ -245,7 +247,8 @@ export default async function ({ open }) {
         walk.afterSightMs <= 1000 &&
         new Set(walk.classes).size === walk.classes.length,
       2: hurt.first === 1 && hurt.again === 0 && hurt.afterRecovery === 1,
-      3: many.count > 0 && many.count <= 4 && many.first === "health:player:0",
+      3: many.count > 0 && many.count <= 4 && many.announced <= 3 &&
+        many.first === "health:player:0",
       4: hush.lines.length > 0 &&
         hush.lines.every((l) => l.startsWith("danger ")),
       6: spoken.lines.length > 0 && spoken.asked > 0 &&
