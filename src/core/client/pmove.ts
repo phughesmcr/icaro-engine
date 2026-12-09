@@ -1925,9 +1925,12 @@ function PM_NQ_ClientThink() {
   // seconds the QC sets in ent->v.teleport_time.
   if (pmove.waterjumptime > 0) {
     // SV_WaterJump
-    // sv.time > teleport_time: the two seconds are over only once passed
+    // SV_WaterJump ends it once sv.time > teleport_time. At exactly 0 the
+    // flag would still be set, but waterjumptime > 0 stands for the flag,
+    // and the server's float32 teleport_time of a sv.time the client
+    // doesn't know blurs that boundary anyway.
     pmove.waterjumptime -= frametime;
-    if (pmove.waterjumptime < 0 || waterlevel === 0) {
+    if (pmove.waterjumptime <= 0 || waterlevel === 0) {
       pmove.waterjumptime = 0;
       pmove.teleporttime = 0; // SV_WaterJump clears teleport_time
     }

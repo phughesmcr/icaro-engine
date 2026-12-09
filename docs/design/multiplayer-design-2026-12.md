@@ -43,10 +43,11 @@ with dt clamped to 1 to 100 ms; a browser-hosted (listen) server ticks with the
 host's frames, about 72 Hz.
 
 **Client prediction.** Only the local player's movement: `CL_PredictMove`
-(`src/core/client/cl_pred.ts:1167`) replays unacknowledged moves from the last
-acknowledged state with `PM_NQ_PlayerMove` (`pmove.ts:2292`, `cl_nqpmove` 1), a
-port of NetQuake's physics inside QW's pmove. Its "not modelled" list is at
-`pmove.ts:2283-2290`. Against a server whose frames are longer than 1/48 s (the
+(`src/core/client/cl_pred.ts:2214`) replays unacknowledged moves from the last
+acknowledged state with `PM_NQ_PlayerMove` (`pmove.ts:2455`, `cl_nqpmove` 1), a
+port of NetQuake's physics inside QW's pmove, `SV_CheckStuck` and id1's
+QuakeC movement included. Its "not modelled" list is at
+`pmove.ts:2440-2453`. Against a server whose frames are longer than 1/48 s (the
 median difference between snapshot times, each divided by one more than its
 snapshot's `svc_chokecount`), each move's predicted state is whole
 server frames past the acknowledged one, with the newest move's input, as
