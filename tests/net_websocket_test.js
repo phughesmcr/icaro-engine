@@ -1061,6 +1061,28 @@ Deno.test("WS: the connect deadline closes a socket that never opens", async () 
   }
 });
 
+Deno.test("WS: a lobby that never answers a JOIN fails the connect as a timeout", async () => {
+  client.WS_SetTimeouts({ lobbyMs: 100 });
+  try {
+    socketFactory = (url) => {
+      const pair = createFakeWebSocketPair(url);
+      pair.client.open(); // opens, then never replies
+      return pair.client;
+    };
+
+    const { result, output } = await captureOutput(() =>
+      client.WS_Connect("wss://quake.example/mp?room=ABC123")
+    );
+    assertEqual(result, null, "connect result");
+    assert(
+      output.includes("WebSocket connect timed out"),
+      "reported as a timeout: " + output,
+    );
+  } finally {
+    client.WS_SetTimeouts({ lobbyMs: 10000 });
+  }
+});
+
 Deno.test("WS: a connect past its deadline closes its lobby socket and returns to the Join menu", async () => {
   client.WS_SetTimeouts({ connectMs: 150 });
   try {

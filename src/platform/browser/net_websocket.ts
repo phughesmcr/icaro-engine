@@ -88,7 +88,7 @@ const WS_OPEN = 1;
 let WS_CONNECT_TIMEOUT_MS = 25000;
 let WS_HANDSHAKE_TIMEOUT_MS = 10000;
 let WS_CLOSE_FLUSH_MS = 1000;
-const WS_LOBBY_TIMEOUT_MS = 10000;
+let WS_LOBBY_TIMEOUT_MS = 10000;
 
 // Inbound queue. WebSocket has no way to pause reading, so a client that stops
 // running frames (a hidden tab) can only coalesce unreliable messages; past
@@ -138,6 +138,7 @@ export interface ws_timeouts_t {
   connectMs?: number;
   handshakeMs?: number;
   closeFlushMs?: number;
+  lobbyMs?: number;
 }
 
 // Active connections
@@ -271,11 +272,13 @@ export function WS_DefaultServer(): string {
  * Values that are not positive numbers leave the current setting.
  */
 export function WS_SetTimeouts(
-  { connectMs = 0, handshakeMs = 0, closeFlushMs = 0 }: ws_timeouts_t = {},
+  { connectMs = 0, handshakeMs = 0, closeFlushMs = 0, lobbyMs = 0 }:
+    ws_timeouts_t = {},
 ): void {
   if (connectMs > 0) WS_CONNECT_TIMEOUT_MS = connectMs;
   if (handshakeMs > 0) WS_HANDSHAKE_TIMEOUT_MS = handshakeMs;
   if (closeFlushMs > 0) WS_CLOSE_FLUSH_MS = closeFlushMs;
+  if (lobbyMs > 0) WS_LOBBY_TIMEOUT_MS = lobbyMs;
 }
 
 export function WS_Init(level: number): boolean {
