@@ -137,6 +137,25 @@ a reworded repeat of the line said when he set off ("Heading to the armory." and
 "Headin' to the armory."), and now twice in 4 of 16, each time two different
 lines ("Heading to the armory." then "Already there."), no repeats.
 
+### Running it again
+
+`deno task npc-eval -npc <url> -npcmodel <id>` (`tools/npc/eval.js`) puts the
+spike's 67 observations, and the stop, "already there" and arrival-repeat cases
+above, through the real `NpcBrain` and the model at that URL, against a fake
+world (four places and the players named in each case; no room, no game data).
+It scores valid JSON, the right goal (the model's own pick, and the brain's after
+its rules), the right `say` behaviour and latency, and prints a table by case
+group, with no threshold: it never fails. `-runs n` repeats each case, `-only
+tag,tag` picks groups (held-out ones are `H-<tag>`, the quirk ones `q-stop`,
+`q-here` and `q-arrive`), `-out file.json` keeps every raw reply.
+
+On Raon-1-nano as above, 3 runs of all 201 requests: valid JSON 100%, the
+model's goal right 98% (the 16 held-out ones 96%, the 51 tuned ones 100%), the
+brain's the same, median latency 663 ms and p95 1.5 s. The group the model gets
+wrong is a place that doesn't exist ("walk over to the water"), 2 of 3 runs. The
+quirk groups: stop 24 of 24, "already there" 15 of 15, and arrival 12 of 12
+(no repeat of a line, and no "heading there" after arriving).
+
 ## Seen running
 
 Browser clients on the room, with the live model: "go to the fountain" walked

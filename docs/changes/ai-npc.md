@@ -1,0 +1,1 @@
+- `design/ai-npc.md`, Status: `deno task npc-eval` runs the spike's observations and the three quirk cases through the real brain and a model server, and prints a table by case group; on Raon-1-nano it reproduces the spike (valid JSON 100%, goal right 98%, median 663 ms).

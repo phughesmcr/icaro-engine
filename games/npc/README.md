@@ -117,6 +117,10 @@ name a target that wasn't in the list. The brain asks when someone speaks,
 when Grix arrives or gives up, and after 30 seconds of quiet; one request at a
 time, with at least a second between them, and never into an empty room.
 
+To score a model against the brain without a room or a game, run
+`deno task npc-eval -npc <url> -npcmodel <id>` (`docs/design/ai-npc.md`, "Running
+it again").
+
 ## Make it yours
 
 The map's `info_npc_place` entities (`netname` is the name the model sees,

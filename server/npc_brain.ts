@@ -234,7 +234,7 @@ interface Ready {
 }
 
 /** "Fountain Room" -> "place_fountain_room" */
-function slug(name: string): string {
+export function slug(name: string): string {
   const s = name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(
     /^_+|_+$/g,
     "",
@@ -408,6 +408,20 @@ export class NpcBrain {
     });
     this.pending.chat = true;
     this.lastActivity = this.opts.now();
+  }
+
+  /** Whether a request, a reply or a say is still on its way */
+  get busy(): boolean {
+    return this.inflight || this.ready !== null || this.held !== null ||
+      this.pending.chat || this.pending.arrival !== null;
+  }
+
+  /** Replace the transcript, for `deno task npc-eval` and tests. */
+  seedTranscript(lines: readonly Line[]): void {
+    this.checkLevel();
+    this.transcript = lines.map((l) => ({ ...l }));
+    this.lineCounter = lines.reduce((m, l) => Math.max(m, l.n), 0);
+    this.pending.chat = lines.some((l) => l.isNew);
   }
 
   /** Call once per server frame. Never blocks: a request runs in the background. */

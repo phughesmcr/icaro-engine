@@ -12,6 +12,7 @@ import {
   parseReply,
   replySchema,
   sanitizeText,
+  slug,
 } from "../npc_brain.ts";
 
 const FOUNTAIN = {
@@ -969,4 +970,26 @@ Deno.test("an arrival is not told the goal is current and a stale heading line i
   });
   assertEqual(folded.world.said.join("|"), "Grix: Coming!");
   assertEqual(JSON.stringify(folded.world.goals), `[["${ANA.token}",false]]`);
+});
+
+Deno.test("busy covers a request, a reply on its way and a seeded transcript", async () => {
+  const ctx = setup();
+  assert(!ctx.brain.busy, "nothing yet");
+  ctx.brain.seedTranscript([
+    {
+      n: 1,
+      who: "player:0:Ana",
+      name: "Ana",
+      text: "hello",
+      isNew: true,
+      attempts: 0,
+    },
+  ]);
+  assert(ctx.brain.busy, "a new line waits to be asked about");
+  ctx.brain.step();
+  assertEqual(ctx.calls.length, 1, "the seeded line asks once");
+  assert(ctx.brain.busy, "a request is out");
+  await answer(ctx, ctx.calls[0], { goal: null, say: null, use: false });
+  assert(!ctx.brain.busy, "answered");
+  assertEqual(slug("Fountain Room"), "place_fountain_room");
 });
