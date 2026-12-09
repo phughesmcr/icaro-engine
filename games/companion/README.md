@@ -253,8 +253,9 @@ their "nearly dead" is still called out.
 An order comes before all of it: "follow me" for 60 s, "go to" and "kill" until
 done, "hold" until released ("come on", "carry on"). A suggestion a player
 turns down ("no", "leave it") is not made again on that map. He starts nothing
-that can wait while every player is more than 800 units away (400 while they
-are on the move), and gives it up at that distance. `npc_initiative` 0 turns it
+that can wait while every player is more than 800 units away, and gives it up
+at that distance (400 while they are on the move, unless it is for one of
+them). `npc_initiative` 0 turns it
 all off.
 
 With `-npc`, the model makes the quiet-moment choice (`NpcBrain.propose`): it

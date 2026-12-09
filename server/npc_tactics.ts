@@ -817,12 +817,6 @@ export function startNpc(
           describe(offers, scene, quiet, intentions.intention.doing),
         ),
   });
-  if (brain !== null) {
-    brain.doing = () => {
-      const now = intentions.intention;
-      return now.kind === "follow" ? null : now.doing;
-    };
-  }
   tactics.intentions = intentions;
   // an order the brain writes for a player comes before his own
   const setGoal = world.setGoal.bind(world);

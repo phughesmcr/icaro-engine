@@ -1504,24 +1504,3 @@ Deno.test("npc brain: a player's line calls a choice off, and none is asked then
   assertEqual(await asked, null);
   assertEqual(brain.propose(CHOICE), null);
 });
-
-Deno.test("npc brain: a chat request says what he set about unasked", () => {
-  const world = makeWorld();
-  world.info.companion = {
-    health: 150,
-    maxHealth: 150,
-    mode: "follow",
-    leader: "Ana",
-    enemy: null,
-  };
-  const { brain, calls } = setup({}, world);
-  brain.doing = () => "checking the door on your left";
-  brain.onChat("player:0", "Ana", "Grix, kill it", 50);
-  brain.step();
-  assert(
-    calls[0].body.messages[1].content.includes(
-      "of your own accord you are checking the door on your left",
-    ),
-    calls[0].body.messages[1].content,
-  );
-});

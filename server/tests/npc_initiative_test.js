@@ -289,3 +289,17 @@ Deno.test("npc initiative: they walk off, so he drops what he was at", () => {
   r.step(gone);
   assertEqual(r.him.intention.kind, "follow");
 });
+
+Deno.test("npc initiative: a player on the move is still fetched for", () => {
+  const r = rig([pack()]);
+  r.step();
+  const walking = (x) =>
+    facts({
+      players: [player({ health: 60, origin: [x, 0, 0] })],
+      npc: { origin: [600, 0, 0], alive: true },
+    });
+  r.step(walking(0), 3000);
+  assertEqual(r.him.intention.kind, "health");
+  r.step(walking(-150));
+  assertEqual(r.him.intention.kind, "health");
+});

@@ -438,10 +438,14 @@ async function walk(_load, on) {
       if (gap > 600) farTics++;
     },
   );
-  // time to finish what he is at: a door on the way is not being lost
+  // The comparison is made on arrival. What follows gives him time to finish
+  // what he is at; plain following is also brought back while the player
+  // stands (the walker stalls in places on both maps).
+  const atArrival = o.f("comp_teleports") - before;
   await o.run(25);
   return {
     secs: Math.round(secs),
+    atArrival,
     catchups: o.f("comp_teleports") - before,
     max_gap: Math.round(maxGap),
     far_s: Math.round(farTics / 72),
@@ -493,7 +497,7 @@ export default async function ({ open }) {
           // no more often brought back than when he only follows
           row[name].ok = row[name].why === undefined &&
             (name === "follow" ||
-              (row[name].catchups <= row.follow.catchups &&
+              (row[name].atArrival <= row.follow.atArrival &&
                 row[name].end_gap < 400));
         }
       } catch (e) {

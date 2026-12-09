@@ -143,8 +143,6 @@ export interface NpcTarget {
 
 /** What the companion tells the model about himself */
 export interface NpcCompanion {
-  /** What he has set about unasked, if anything */
-  doing?: string | null;
   health: number;
   maxHealth: number;
   mode: "follow" | "hold" | "goto";
@@ -534,9 +532,7 @@ export function statusLine(c: NpcCompanion): string {
       c.mode === "goto" ?
       "walking to where you were sent" :
       `following ${c.leader ?? "nobody"}`
-  }; ${c.enemy === null ? "no enemy ordered" : `ordered to kill: ${c.enemy}`}${
-    c.doing == null ? "" : `; of your own accord you are ${c.doing}`
-  }`;
+  }; ${c.enemy === null ? "no enemy ordered" : `ordered to kill: ${c.enemy}`}`;
 }
 
 /**
@@ -850,8 +846,6 @@ export class NpcBrain {
   /** The request for a choice of what to do, while one is out */
   private proposal: AbortController | null = null;
   private lastProposal = -1e12;
-  /** What he is about of his own accord, for the chat request */
-  doing: (() => string | null) | null = null;
   private ready: Ready | null = null;
   private pending: Pending = { chat: false, arrival: null };
   private lastAsk = -1e12;
@@ -1184,9 +1178,7 @@ export class NpcBrain {
             targets,
             lines,
             npc.name,
-            npc.companion === undefined ?
-              null :
-              { ...npc.companion, doing: this.doing?.() ?? null },
+            npc.companion ?? null,
           ),
         },
       ],

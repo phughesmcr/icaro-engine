@@ -441,7 +441,7 @@ export class Initiative {
     // left behind: getting back comes first (stale() would drop it anyway)
     if (
       best.score < URGENT && best.kind !== "lead" && best.kind !== "give" &&
-      this.behind(scene, this.leash(now))
+      this.behind(scene, this.leash(best, now))
     ) {
       return;
     }
@@ -636,7 +636,7 @@ export class Initiative {
       return true;
     }
     const o = c.option;
-    const leash = o.score < URGENT ? this.leash(now) : LOST;
+    const leash = o.score < URGENT ? this.leash(o, now) : LOST;
     if (o.kind !== "lead" && o.kind !== "give" && this.behind(scene, leash)) {
       return true;
     }
@@ -649,9 +649,10 @@ export class Initiative {
   }
 
   /** How far from the players a thing of no urgency may take him */
-  private leash(now: number): number {
-    // on the move: only what is on their way
-    return now - (this.trail?.since ?? -Infinity) < MOVING_MS ?
+  private leash(o: Option, now: number): number {
+    // on the move: only what is on their way, but a player's needs are
+    const forPlayer = (o.errand?.player ?? o.then?.player) !== undefined;
+    return !forPlayer && now - (this.trail?.since ?? -Infinity) < MOVING_MS ?
       SCOUT_LEASH :
       LEASH;
   }
