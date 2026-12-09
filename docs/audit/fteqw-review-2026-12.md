@@ -7,7 +7,8 @@ search of `docs/audit/` and `docs/archive/port-review.md` found none of these
 findings there. Snapshot of `dev` at `a94ed0e` (2026-12-09).
 
 Status: findings 1 to 13 are fixed (#777, #778, #779, #781, #783), each
-marked **Done** below. Only 14 is open.
+marked **Done** below. Finding 14's server and console items are fixed too
+(#785); its client, pak and save items are open.
 
 References, shallow clones:
 
@@ -332,6 +333,18 @@ Fix: in each file, check the size against the bytes present (or cap it) before
 allocating.
 
 ### 14. Low: other robustness gaps
+
+**Done in part (#785)**: `remove(world)` and `remove(client)` are refused
+with a developer print, as FTEQW's `ED_CanFree` does. A runaway alias or
+`exec` loop ends after 16384 alias expansions or 256 execs in one frame, with
+one warning: Icaro's own limit, since only FTEQW has a guard (a key chord).
+Plain lines aren't counted and a `wait` loop gets a fresh count each frame.
+Two QuakeC VM leftovers from finding 11 are fixed too: the "NULL function"
+report prints `self` only if it names an edict, and an `enemy` or
+`goalentity` read by `walkmove` or `movetogoal`, a `dmg_inflictor`, or an
+entity-typed custom stat that names no edict is a `PR_RunError` or a
+Host_Error, not a TypeError. The `cl_pred.ts`, `cl_parse.ts` and
+`cl_input.ts` items, and paks and saves, are still open.
 
 - **Unterminated `alias` and `exec` loops**: `alias a a; a`, or a config that
   `exec`s itself, hangs the frame (`src/core/console/cbuf.ts` `execute()`,
