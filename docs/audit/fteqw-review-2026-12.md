@@ -6,6 +6,9 @@ reading the earlier audits, and checked against them only at the end: a
 search of `docs/audit/` and `docs/archive/port-review.md` found none of these
 findings there. Snapshot of `dev` at `a94ed0e` (2026-12-09).
 
+Status: findings 1 to 8 and 11 to 13 are fixed (#777, #778, #779), each
+marked **Done** below. 9, 10 and 14 aren't fixed.
+
 References, shallow clones:
 
 - FTEQW `fte-team/fteqw` `f09ac7c` (2026-11-02), `engine/`
@@ -49,6 +52,8 @@ throw ends the room for every player.
 
 ### 1. Critical: a non-finite `_movevars` value hangs the client in prediction (run)
 
+**Done (#778)**: `_movevars` bounds each value and ignores a command with a NaN, and NetQuake-mode prediction zeroes a NaN velocity or origin, as `SV_CheckVelocity` does.
+
 - **Input and failure**: a server, or a demo, stuffs `_movevars` with a
   non-finite value, for example a 400-digit number (`Q_atof` multiplies without
   bound and returns `Infinity`) or a lone `'` (NaN, finding 3). `_movevars` is
@@ -79,6 +84,8 @@ throw ends the room for every player.
   isn't finite or is out of a sane range.
 
 ### 2. High: a NaN in a server hull trace hangs the server (run)
+
+**Done (#778)**: the hull trace's backoff loop in `pmove.ts` and `world.ts` ends on a NaN fraction (a deviation from id's C, after FTEQW). A non-finite start can still give a non-finite end point; the trace now ends.
 
 - **Input and failure**: the same backoff loop on the server. On `e1m1`'s
   world hulls 0 to 2, the real `hull_recursive_check` never returns for a
@@ -117,6 +124,8 @@ throw ends the room for every player.
 
 ### 3. Medium: `Q_atof("'")` and `Q_atoi("'")` return NaN (run)
 
+**Done (#778)**: `Q_atof` and `Q_atoi` return 0 for a lone `'`, as C does.
+
 - **Input and failure**: a string whose last character is `'`. The character
   literal branch returns `sign * str.charCodeAt(pos + 1)`, and `charCodeAt`
   past the end is NaN. C reads the terminating NUL and returns 0. A server can
@@ -133,6 +142,8 @@ throw ends the room for every player.
   functions.
 
 ### 4. Medium: a static sound number of 2048 or more throws from the parser
+
+**Done (#778)**: `CL_ParseStaticSound` skips a sound number past `MAX_SOUNDS`, after reading the whole message.
 
 - **Input and failure**: under `svc_spawnstaticsound2` and PROTOCOL_ICARO the
   sound number is a 16-bit short, so a server can send up to 65535.
@@ -152,6 +163,8 @@ throw ends the room for every player.
 
 ### 5. Medium: BSP2 leaf mark-surface ranges are not validated
 
+**Done (#777)**: a leaf whose mark surfaces run past the lump is a Host_Error naming the leaf, in BSP29, 2PSB and BSP2.
+
 - **Input and failure**: a BSP2/2PSB leaf with `firstmarksurface +
   nummarksurfaces` past the lump. `slice()` clamps the array, but
   `nummarksurfaces` keeps the file's value. On a solid or liquid leaf it
@@ -169,6 +182,8 @@ throw ends the room for every player.
 
 ### 6. Medium: an MDL's `numframes` sizes an allocation loop with no upper bound
 
+**Done (#777)**: an MDL with more frames than `MAXALIASFRAMES` gets QuakeSpasm's "Invalid # of frames" before any frame is allocated.
+
 - **Input and failure**: an MDL header with `numframes` of, say, 2^31. Only
   `< 1` is rejected, and per-frame objects are allocated before the frame data
   is read, so a tiny file hangs or runs out of memory instead of failing
@@ -183,6 +198,8 @@ throw ends the room for every player.
   `COM_HostError`.
 
 ### 7. Medium: a csprogs `autocvar_` global of function or field type stalls the join (run)
+
+**Done (#779)**: `PR_ValueString` and `PR_UglyValueString` print `bad function <n>` and `bad field <n>` (FTEQW's wording; QuakeSpasm doesn't check), so the csprogs loads and the join goes on. The extra try/catch in `cl_csqc.ts` was left out: nothing there throws now.
 
 - **Input and failure**: a csprogs.dat with an `autocvar_` global of function
   or field type whose value is out of range. `PR_UglyValueString` dereferences
@@ -203,6 +220,8 @@ throw ends the room for every player.
   throw after `PR_LoadClientProgs` as a failed csprogs load.
 
 ### 8. Low: BSP face, edge and plane indices are unchecked
+
+**Done (#777)**: a face's bad plane, texinfo, surfedge range, edge or vertex, and a node's bad plane, are Host_Errors. Node and submodel surface ranges are still unchecked.
 
 - **Input and failure**: out-of-range face `planenum` or `texinfo`, surfedge,
   edge or vertex indices, or a node `planenum`. The lookups give `undefined`
@@ -254,6 +273,8 @@ Change them only if rooms should outlive mod bugs.
 
 ### 11. Low: QC VM errors that become TypeErrors (run)
 
+**Done (#779)**: `OP_CALL` past the function table or below 0, a negative `fnum` in `PR_ExecuteProgram`, running off the end of the statements, and a builtin's edict argument that names no edict (`G_EDICT`) are each a `PR_RunError` with the QC stack; a non-numeric `.entity` key reads as the world, as `atoi` does. Builtins that read `self` directly are unchanged.
+
 The error still ends the map, but as a TypeError with no QC stack, and in a
 room as an uncaught throw.
 
@@ -275,6 +296,8 @@ Fix: `PR_RunError` on each in `pr_exec.ts` and `progs.ts` (cold paths, one
 
 ### 12. Low: a csprogs or progs.dat with too few globals
 
+**Done (#777)**: both progs loaders check the header: its lumps lie in the file, and there are at least the 92 system globals. An `entityfields` count below 105 is still unchecked.
+
 `PR_HeaderFits` (`src/core/progs/pr_file.ts:82-93`) runs only in the client
 loader, not in the server's `PR_LoadProgs` (`pr_edict.ts:779`), and neither
 checks `numglobals` against the system globals. A csprogs with the right CRC
@@ -286,6 +309,8 @@ load. Fix: `pr_file.ts`, require `numglobals` to cover the parm and system
 globals, and call it from `PR_LoadProgs`.
 
 ### 13. Low: content allocations sized from headers before the size is checked
+
+**Done (#777)**: a WAV under 1000 Hz, a miptex side over 8192, a targa too short for its stated size and an MD5 count its text can't hold are refused before their buffers are sized. The 1000 Hz and 8192 limits are Icaro's own; neither reference has one. The MD5 pose buffer can still be large, as in Ironwail.
 
 - A WAV with a sample rate of 1 to 100 Hz makes `ResampleSfx` allocate about
   11025/rate times the file's samples (`src/core/client/snd_mem.ts:76-82`,
