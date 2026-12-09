@@ -213,6 +213,7 @@ import {
   NEXT_EDICT,
   NUM_FOR_EDICT,
   PR_GetString,
+  PR_HostError,
   PROG_TO_EDICT,
 } from "../progs/progs.ts";
 import { SV_ClearWorld } from "./world.ts";
@@ -699,9 +700,16 @@ function SV_CalcStats(client: client_t): void {
       case ev_ext_integer:
         sv_statsi[idx] = ints[fld];
         break;
-      case ev_entity:
-        sv_statsi[idx] = NUM_FOR_EDICT(PROG_TO_EDICT(ints[fld]));
+      case ev_entity: {
+        // C's NUM_FOR_EDICT range check: a number past the edicts would
+        // otherwise be a TypeError here
+        const e = PROG_TO_EDICT(ints[fld]);
+        if (e === undefined) {
+          PR_HostError("NUM_FOR_EDICT: bad pointer");
+        }
+        sv_statsi[idx] = NUM_FOR_EDICT(e);
         break;
+      }
       case ev_float:
         sv_statsf[idx] = floats[fld];
         break;
@@ -1545,6 +1553,10 @@ export function SV_WriteClientdataToMessage(
   // send a damage message
   if (ent.v.dmg_take || ent.v.dmg_save) {
     const other = PROG_TO_EDICT(ent.v.dmg_inflictor);
+    // Not in C, which reads stray memory: a Host_Error, not a TypeError
+    if (other === undefined) {
+      PR_HostError("bad dmg_inflictor edict number " + ent.v.dmg_inflictor);
+    }
     MSG_WriteByte(msg, svc_damage);
     MSG_WriteByte(msg, ent.v.dmg_save);
     MSG_WriteByte(msg, ent.v.dmg_take);

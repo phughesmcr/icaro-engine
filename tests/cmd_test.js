@@ -584,3 +584,79 @@ Deno.test("CommandSystem re-entrant cbufExecute preserves scratch buffer and exe
   assertEqual(localVar.string, "4", "trailing local cvar set");
   assertEqual(localVar.source, "outer.cfg", "trailing local cvar source");
 });
+
+const { CMD_MAX_ALIAS_EXPANSIONS, CMD_MAX_EXECS } = await import(
+  "../src/core/console/cmd_system.ts"
+);
+
+// A console whose `tick` command counts, and throws well past the limits so a
+// loop the limits miss fails the test rather than hanging it
+function loopConsole(files = {}) {
+  const lines = [];
+  const sys = new ConsoleSystem({
+    printf: (fmt, ...args) => lines.push(consolejs.sprintf(fmt, ...args)),
+    dprintf: () => {},
+    loadFileAsString: (path) => files[path] ?? null,
+  });
+  sys.cmds.init();
+  const counter = { ticks: 0, after: 0, lines };
+  sys.cmds.addCommand("after", () => counter.after++);
+  sys.cmds.addCommand("tick", () => {
+    if (++counter.ticks > 4 * CMD_MAX_ALIAS_EXPANSIONS) {
+      throw new Error("runaway loop");
+    }
+  });
+  return { sys, counter };
+}
+
+Deno.test("an alias that runs itself stops at the per-frame alias limit, with one warning", () => {
+  const { sys, counter } = loopConsole();
+  sys.cmds.executeString('alias a "tick; a"');
+  sys.cmds.cbuf.addText("a; after\n");
+  sys.cmds.cbufExecute();
+  assertEqual(counter.ticks, CMD_MAX_ALIAS_EXPANSIONS, "ticks before stop");
+  const warnings = counter.lines.filter((l) => l.includes("alias loop?"));
+  assertEqual(warnings.length, 1, "one warning");
+  assertEqual(sys.cmds.cbuf.isEmpty(), true, "the loop ended");
+  assertEqual(counter.after, 1, "commands queued behind the loop still run");
+
+  // the count is per frame: the next frame may run the alias again
+  counter.ticks = 0;
+  sys.cmds.cbuf.addText("a\n");
+  sys.cmds.cbufExecute();
+  assertEqual(counter.ticks, CMD_MAX_ALIAS_EXPANSIONS, "next frame resets");
+});
+
+Deno.test("a config that execs itself stops at the per-frame exec limit", () => {
+  const { sys, counter } = loopConsole({ "self.cfg": "tick\nexec self.cfg" });
+  sys.cmds.cbuf.addText("exec self.cfg\n");
+  sys.cmds.cbufExecute();
+  assertEqual(counter.ticks, CMD_MAX_EXECS, "ticks before stop");
+  const warnings = counter.lines.filter((l) => l.includes("exec loop?"));
+  assertEqual(warnings.length, 1, "one warning");
+  assertEqual(sys.cmds.cbuf.isEmpty(), true, "the loop ended");
+});
+
+Deno.test("the loop limits leave plain lines, wait loops and nested execs alone", () => {
+  // a config of more plain lines than the alias limit runs in full
+  const { sys, counter } = loopConsole({
+    "big.cfg": "tick\n".repeat(CMD_MAX_ALIAS_EXPANSIONS + 10),
+  });
+  sys.cmds.cbuf.addText("exec big.cfg\n");
+  sys.cmds.cbufExecute();
+  assertEqual(counter.ticks, CMD_MAX_ALIAS_EXPANSIONS + 10, "plain lines");
+
+  // a wait loop runs one pass a frame, for more frames than the limit
+  counter.ticks = 0;
+  sys.cmds.executeString('alias l "tick; wait; l"');
+  sys.cmds.cbuf.addText("l\n");
+  for (let frame = 0; frame < CMD_MAX_ALIAS_EXPANSIONS + 10; frame++) {
+    sys.cmds.cbufExecute();
+  }
+  assertEqual(counter.ticks, CMD_MAX_ALIAS_EXPANSIONS + 10, "wait loop");
+  assertEqual(
+    counter.lines.some((l) => l.includes("loop?")),
+    false,
+    "no warning",
+  );
+});
