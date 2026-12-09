@@ -67,6 +67,8 @@ export function Q_atoi(str: string): number {
 
   // check for character
   if (pos < str.length && str.charCodeAt(pos) === 0x27) { // '\''
+    // C reads the terminating NUL after a lone quote: 0, not NaN
+    if (pos + 1 >= str.length) return 0;
     return sign * str.charCodeAt(pos + 1);
   }
 
@@ -111,6 +113,8 @@ export function Q_atof(str: string): number {
 
   // check for character
   if (pos < str.length && str.charCodeAt(pos) === 0x27) { // '\''
+    // C reads the terminating NUL after a lone quote: 0, not NaN
+    if (pos + 1 >= str.length) return 0;
     return sign * str.charCodeAt(pos + 1);
   }
 

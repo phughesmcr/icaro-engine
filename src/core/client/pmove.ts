@@ -654,9 +654,17 @@ function pm_recursive_hull_check(
     ) {
       // shouldn't really happen, but does occasionally
       frac -= 0.1;
-      if (frac < 0) {
-        trace.fraction = midf;
-        VectorCopy(mid, trace.endpos);
+      if (!(frac >= 0)) {
+        if (frac < 0) {
+          trace.fraction = midf;
+          VectorCopy(mid, trace.endpos);
+          return false;
+        }
+        // Deviation (FTEQW's "nan in traceline"): a non-finite start or end
+        // makes frac NaN, which C's frac < 0 never catches, so the loop ran
+        // forever. Stop at the segment's start instead.
+        trace.fraction = 0;
+        VectorCopy(p1, trace.endpos);
         return false;
       }
       midf = p1f + (p2f - p1f) * frac;
@@ -2343,8 +2351,14 @@ function PM_NQ_PlayerMove() {
 
   // SV_Physics_Client
 
-  // SV_CheckVelocity
+  // SV_CheckVelocity (QuakeSpasm's NaN checks, without the per-frame print)
   for (let i = 0; i < 3; i++) {
+    if (Number.isNaN(pmove.velocity[i])) {
+      pmove.velocity[i] = 0;
+    }
+    if (Number.isNaN(pmove.origin[i])) {
+      pmove.origin[i] = 0;
+    }
     if (pmove.velocity[i] > movevars.maxvelocity) {
       pmove.velocity[i] = movevars.maxvelocity;
     } else if (pmove.velocity[i] < -movevars.maxvelocity) {

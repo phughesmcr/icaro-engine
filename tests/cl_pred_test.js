@@ -13,7 +13,7 @@ import {
   cls,
   SIGNONS,
 } from "../src/core/client/client.ts";
-import { pmove } from "../src/core/client/pmove.ts";
+import { movevars, pmove } from "../src/core/client/pmove.ts";
 import {
   PF_FLY,
   PF_NOCLIP,
@@ -1574,4 +1574,25 @@ Deno.test("a lift is drawn with the view against a 20 Hz server", () => {
       host_timing.host_netinterval = interval;
     }
   });
+});
+
+Deno.test("_movevars bounds a value too long to be finite", () => {
+  init();
+  const saved = { ...movevars };
+  const huge = "9".repeat(400);
+  try {
+    Cmd_ExecuteString(
+      `_movevars ${huge} 100 320 500 10 0.7 10 4 4 1 2 -${huge} 0`,
+      src_command,
+    );
+    assertEqual(movevars.gravity, 1e9, "gravity is bounded");
+    assertEqual(movevars.stopspeed, 100, "stopspeed");
+    assertEqual(movevars.edgefriction, 2, "edgefriction");
+    assertEqual(movevars.maxvelocity, -1e9, "maxvelocity is bounded");
+    for (const [key, value] of Object.entries(movevars)) {
+      assert(Number.isFinite(value), `${key} is finite`);
+    }
+  } finally {
+    Object.assign(movevars, saved);
+  }
 });

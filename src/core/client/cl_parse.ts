@@ -2008,6 +2008,13 @@ export function CL_ParseStaticSound(version: number): void { // Ironwail added t
   const vol = MSG_ReadByte();
   const atten = MSG_ReadByte();
 
+  // As FTEQW: the short can name a slot past MAX_SOUNDS, which Ironwail reads
+  // out of bounds and Icaro read as undefined, so S_LoadSound threw
+  if (sound_num >= MAX_SOUNDS) {
+    Con_DPrintf("CL_ParseStaticSound: sound_num %d out of range\n", sound_num);
+    return;
+  }
+
   S_StaticSound(cl.sound_precache[sound_num], org, vol, atten);
 }
 

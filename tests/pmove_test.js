@@ -4,7 +4,8 @@
 // (world.ts): chase.ts uses the PM walk where chase.c used the SV one. The
 // random hulls only have in-range nodes, so the one known difference (SV
 // Sys_Errors on a bad node, PM logs and goes on) is not exercised.
-import { assertNear } from "./support/assert.js";
+import { assertEqual, assertNear } from "./support/assert.js";
+import { FZ_BoundVec } from "./support/fuzz.js";
 import {
   CONTENTS_EMPTY,
   CONTENTS_SOLID,
@@ -322,4 +323,45 @@ Deno.test("PM_RecursiveHullCheck matches SV_RecursiveHullCheck on random hulls",
     throw new Error(`only ${startsolid}/${total} traces start solid`);
   }
   if (allsolid === 0) throw new Error("no trace stayed all solid");
+});
+
+/**
+ * One plane at x = 0, solid in front and empty behind. A NaN point goes to the
+ * front child at every node, so a NaN mid point is always solid here.
+ */
+function nanTrapHull() {
+  return {
+    firstclipnode: 0,
+    lastclipnode: 0,
+    clipnodes: [
+      {
+        planenum: 0,
+        children: new Int16Array([CONTENTS_SOLID, CONTENTS_EMPTY]),
+      },
+    ],
+    planes: [{ type: 0, dist: 0, normal: new Float32Array([1, 0, 0]) }],
+  };
+}
+
+Deno.test("PM_RecursiveHullCheck stops at the start for a NaN end instead of hanging", () => {
+  const hull = nanTrapHull();
+  const start = new Float32Array([-10, 0, 0]);
+  const trace = new pmtrace_t();
+  trace.allsolid = true;
+  trace.fraction = 1;
+  trace.endpos.fill(NaN);
+  PM_RecursiveHullCheck(
+    hull,
+    0,
+    0,
+    1,
+    start,
+    FZ_BoundVec([NaN, 0, 0], 10000),
+    trace,
+  );
+  assertEqual(trace.allsolid, false, "the start is in the open");
+  assertEqual(trace.fraction, 0, "fraction");
+  for (let i = 0; i < 3; i++) {
+    assertEqual(trace.endpos[i], start[i], `endpos axis ${i} is the start`);
+  }
 });

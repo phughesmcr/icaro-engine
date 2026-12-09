@@ -1157,10 +1157,19 @@ function hull_recursive_check(
     ) {
       // shouldn't really happen, but does occasionally
       frac -= 0.1;
-      if (frac < 0) {
-        trace.fraction = midf;
-        VectorCopy(mid, trace.endpos);
-        Con_DPrintf("backup past 0\n");
+      if (!(frac >= 0)) {
+        if (frac < 0) {
+          trace.fraction = midf;
+          VectorCopy(mid, trace.endpos);
+          Con_DPrintf("backup past 0\n");
+          return false;
+        }
+        // Deviation (FTEQW's "nan in traceline"): a non-finite start or end
+        // makes frac NaN, which C's frac < 0 never catches, so the loop ran
+        // forever. Stop at the segment's start instead.
+        trace.fraction = 0;
+        VectorCopy(p1, trace.endpos);
+        Con_DPrintf("nan in traceline\n");
         return false;
       }
 

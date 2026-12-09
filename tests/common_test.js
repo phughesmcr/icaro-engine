@@ -1,6 +1,6 @@
 // common.ts: COM_Parse, Q_atof and Q_atoi, SZ_GetSpace overflow, and
 // MSG_WriteCoord.
-import { assertEqual, assertThrows } from "./support/assert.js";
+import { assert, assertEqual, assertThrows } from "./support/assert.js";
 import { FZ_BoundReads } from "./support/fuzz.js";
 import { net_message } from "../src/platform/net_framing.ts";
 import {
@@ -115,6 +115,15 @@ Deno.test("Q_atof and Q_atoi skip leading whitespace (QuakeSpasm/Ironwail)", () 
   assertEqual(common.Q_atof(" \t1.5"), 1.5, "Q_atof");
   assertEqual(common.Q_atof("  -2"), -2, "Q_atof sign");
   assertEqual(common.Q_atoi(" 0x10"), 16, "Q_atoi");
+});
+
+Deno.test("Q_atof and Q_atoi read a lone quote as the NUL after it, 0", () => {
+  for (const text of ["'", " '", "-'"]) {
+    assert(Object.is(common.Q_atof(text), 0), `Q_atof(${text}) is +0`);
+    assert(Object.is(common.Q_atoi(text), 0), `Q_atoi(${text}) is +0`);
+  }
+  assertEqual(common.Q_atof("'A"), 65, "Q_atof character literal");
+  assertEqual(common.Q_atoi("-'A"), -65, "Q_atoi character literal");
 });
 
 Deno.test("SZ_GetSpace overflow without allowoverflow is a Host_Error and Host_Error clears cl.intermission (Ironwail)", () => {
@@ -434,7 +443,6 @@ Deno.test("Q_atoi and Q_atof handle negative, hex, char literals, whitespace, an
   assertEqual(common.Q_atoi("0x1g"), 1, "atoi hex stops on invalid char");
   assertEqual(common.Q_atoi("'A'"), 65, "atoi char literal");
   assertEqual(common.Q_atoi("-'a'"), -97, "atoi negative char literal");
-  assertEqual(Number.isNaN(common.Q_atoi("'")), true, "atoi lone quote");
 
   assertEqual(common.Q_atof(""), 0, "atof empty");
   assertEqual(common.Q_atof("   "), 0, "atof whitespace only");

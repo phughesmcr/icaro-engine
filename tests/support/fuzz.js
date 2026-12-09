@@ -200,6 +200,27 @@ export function FZ_BoundReads(msg_state, limit = 100000) {
   };
 }
 
+/**
+ * The hang guard for a trace: a vector whose components throw after `limit`
+ * reads, so a loop that keeps rereading a trace's end fails instead of hanging.
+ */
+export function FZ_BoundVec(values, limit = 100000) {
+  let reads = 0;
+  const vec = { length: values.length };
+  for (let i = 0; i < values.length; i++) {
+    Object.defineProperty(vec, i, {
+      enumerable: true,
+      get() {
+        if (++reads > limit) {
+          throw new Error("hang: over " + limit + " reads of one vector");
+        }
+        return values[i];
+      },
+    });
+  }
+  return vec;
+}
+
 /** Silences the console, where every refused message prints; returns the undo */
 export function FZ_Quiet() {
   const saved = { log: console.log, warn: console.warn, error: console.error };

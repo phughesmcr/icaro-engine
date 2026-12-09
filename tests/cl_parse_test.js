@@ -1,7 +1,8 @@
 // cl_parse.ts: server messages (achievements, lazily loaded maps).
 import { assert, assertEqual } from "./support/assert.js";
 import { openSocket, useSockets } from "./support/net_sockets.js";
-import { msg_state } from "../src/core/common/msg_state.ts";
+import { MSG_COORD_INT32_8, msg_state } from "../src/core/common/msg_state.ts";
+import { withSound } from "./support/fake_audio.js";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
@@ -9,6 +10,7 @@ const {
   CL_ClearStuffText,
   CL_EntityNum,
   CL_ParseServerMessage,
+  CL_ParseStaticSound,
   cl_icaro,
   CL_SetProtocol,
 } = await import("../src/core/client/cl_parse.ts");
@@ -947,4 +949,39 @@ Deno.test(fuzzName(999), async () => {
     [0, PRFL_INT32COORD | PRFL_SHORTANGLE],
     750,
   );
+});
+
+Deno.test("a static sound number past MAX_SOUNDS is skipped, not thrown", () => {
+  const savedMessage = {
+    data: net.net_message.data,
+    maxsize: net.net_message.maxsize,
+    cursize: net.net_message.cursize,
+  };
+  const savedCommonMessage = msg_state.net_message;
+  const savedCoordMode = msg_state.msg_coordmode;
+  try {
+    msg_state.net_message = net.net_message;
+    msg_state.msg_coordmode = MSG_COORD_INT32_8;
+    net.net_message.data = new Uint8Array(64);
+    net.net_message.maxsize = 64;
+    for (const sound_num of [2048, 0xffff]) {
+      SZ_Clear(net.net_message);
+      for (let i = 0; i < 3; i++) MSG_WriteLong(net.net_message, 0);
+      MSG_WriteShort(net.net_message, sound_num);
+      MSG_WriteByte(net.net_message, 255);
+      MSG_WriteByte(net.net_message, 64);
+      MSG_WriteByte(net.net_message, 0x42);
+      common.MSG_BeginReading();
+      withSound(() => {
+        CL_ParseStaticSound(2); // VERSION_FITZ: svc_spawnstaticsound2
+      });
+      assertEqual(common.MSG_ReadByte(), 0x42, `after sound ${sound_num}`);
+    }
+  } finally {
+    net.net_message.data = savedMessage.data;
+    net.net_message.maxsize = savedMessage.maxsize;
+    net.net_message.cursize = savedMessage.cursize;
+    msg_state.net_message = savedCommonMessage;
+    msg_state.msg_coordmode = savedCoordMode;
+  }
 });
