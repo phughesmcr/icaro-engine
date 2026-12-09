@@ -123,9 +123,12 @@ hurt it, so it fights back at him; monsters never pick him unprompted
 so a monster out of sight or past the leash is left to the player. Past the
 leash he follows again. He has 150 health. When he dies he plays the death
 animation and lies there; 15 seconds later, once a player is about, he is back
-beside the player. After a kill, below 50 health and on his return he raises a
-bark (`comp_bark_id`), which the server words and says ("What he says
-unasked", below); QuakeC prints nothing.
+beside the player. After a kill, below 50 health and on his return he barks a
+canned line (`comp_bark`, no model). Where the server's NPC code runs, it words
+and says it ("What he says unasked", below); elsewhere, as in a browser-hosted
+or single-player game, QuakeC prints it, one every 8 seconds at most. The
+server claims the barks by keeping `comp_voiced` 2 seconds ahead of the clock,
+so the claim lapses by itself if it stops.
 
 ## Orders
 
@@ -221,7 +224,8 @@ line that is not to him reaches the model marked "(not to you)".
 
 `check/proactive.js` walks lq_e1m1 and lq_e1m2 to their first monsters, hurts
 the player, floods him with events and says "quiet", with a model that never
-answers.
+answers. `check/barks.js` sees QuakeC print a bark with no server code, leave
+it to the arbiter once attached, and print it again once that stops.
 
 ## Drops and water
 

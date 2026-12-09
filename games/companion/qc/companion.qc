@@ -52,6 +52,7 @@ float COMP_ATTACK_RANGE = 700;	// he fires at the monster he was told to kill fr
 float COMP_DROP = 18;		// a waypoint this far below, out of walkmove's reach, is a drop
 
 .float comp_bark_id;	// his waiting canned line (COMP_BARK_*)
+.float comp_voiced;	// the server says his barks while time is before this
 .float comp_mode;		// COMP_FOLLOW, COMP_HOLD or COMP_GOTO
 .vector comp_post;		// where he holds, or is going
 .entity comp_leaderent;		// the player he follows, or world for the nearest
@@ -101,18 +102,54 @@ float companion_spawned;
 entity companion;
 
 /*
-A canned line for server/npc_tactics.ts to word and say, which clears the
-field: one budget for all he says. No model: a fight never waits on one. Of
-two in one think, the higher number is said.
+A canned line. While server/npc_tactics.ts claims them (comp_voiced) it words
+and says them, under one budget with all else he says, and clears the field;
+of two in one think the higher number is said. Where no server code runs (a
+browser-hosted or single-player game) the claim never comes, and he prints
+them here, at most one every COMP_BARK seconds. No model either way: a fight
+never waits on one.
 */
+float COMP_BARK = 8;		// seconds between two barks printed here
 float COMP_BARK_KILL = 1;
 float COMP_BARK_BACK = 2;
 float COMP_BARK_HURT = 3;
+float comp_bark_time;
+float comp_bark_n;		// kills, to take turns between three lines
+
+void(string line) comp_print =
+{
+	if (time < comp_bark_time)
+		return;
+	comp_bark_time = time + COMP_BARK;
+	bprint(PRINT_CHAT, "Grix: ");
+	bprint(PRINT_CHAT, line);
+	bprint(PRINT_CHAT, "\n");
+};
 
 void(float id) comp_bark =
 {
-	if (id > self.comp_bark_id)
-		self.comp_bark_id = id;
+	if (id == COMP_BARK_KILL)
+	{
+		comp_bark_n = comp_bark_n + 1;
+		if (comp_bark_n > 3)
+			comp_bark_n = 1;
+	}
+	if (time < self.comp_voiced)
+	{
+		if (id > self.comp_bark_id)
+			self.comp_bark_id = id;
+		return;
+	}
+	if (id == COMP_BARK_HURT)
+		comp_print("I'm hurt!");
+	else if (id == COMP_BARK_BACK)
+		comp_print("I'm back.");
+	else if (comp_bark_n == 1)
+		comp_print("Got one!");
+	else if (comp_bark_n == 2)
+		comp_print("That's one less.");
+	else
+		comp_print("Next!");
 };
 
 /*

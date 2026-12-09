@@ -93,6 +93,11 @@ export interface TacticsWorld {
   /** Changes when the map does */
   level(): string;
   facts(): TacticsFacts | null;
+  /**
+   * Take over his barks for a little while; QuakeC prints them itself once
+   * this stops being called.
+   */
+  claim(): void;
   /** QuakeC's waiting line (COMP_BARK_*), cleared by reading it; 0 none */
   takeBark(): number;
   /** His name */
@@ -111,6 +116,8 @@ const BIG =
 // barks are read and lines said at STEP_MS; the squad is looked at at SCAN_MS
 const STEP_MS = 100;
 const SCAN_MS = 250;
+/** How long one claim on his barks holds, in game seconds */
+const CLAIM_S = 2;
 const HURT = 35;
 const CRITICAL = 15;
 const RECOVERED = 60;
@@ -209,6 +216,7 @@ export class NpcTactics {
     this.lastStep = now;
     const level = this.world.level();
     if (level !== this.level) this.reset(level);
+    this.world.claim();
     const bark = this.world.takeBark();
     if (bark !== 0) {
       this.bark(bark, now);
@@ -593,6 +601,14 @@ export class EngineTacticsWorld implements TacticsWorld {
     const e = this.companion();
     const name = e === null ? "" : sanitizeText(str(e.v.netname), 24);
     return name === "" ? "Grix" : name;
+  }
+
+  claim(): void {
+    const e = this.companion();
+    if (e === null) return;
+    const f = GetEdictFieldValue(e, "comp_voiced");
+    // game seconds, so a claim lapses by itself with whoever made it
+    if (f !== null) e._fieldAccessor.setFloat(f.ofs, sv.time + CLAIM_S);
   }
 
   takeBark(): number {

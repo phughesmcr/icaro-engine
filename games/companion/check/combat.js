@@ -27,6 +27,16 @@ export default async function ({ open }) {
     // his barks are said by server/npc_tactics.ts, which needs no model here
     const { startNpc } = await load("server/npc_tactics.ts");
     const npc = startNpc(null, "", { now: () => sv.time * 1000 });
+    // the lines the arbiter said of QuakeC's own, through comp_bark_id
+    const barked = [];
+    const say = npc.arbiter.step.bind(npc.arbiter);
+    npc.arbiter.step = (now) => {
+      const line = say(now);
+      if (line !== null && ["kill", "back", "selfHurt"].includes(line.key)) {
+        barked.push(line.key);
+      }
+      return line;
+    };
     const Agent_Tic = () => {
       clock.Agent_Tic();
       npc.step();
@@ -215,6 +225,9 @@ export default async function ({ open }) {
       died,
       back,
       grix_hp_now: Math.round(grix.v.health),
+      barked,
+      // QuakeC's own were said by the arbiter
+      bark_said: barked.length > 0,
       seconds: Math.round(tics / 72),
       killed: monsters.filter((m) => m.v.health <= 0).map((m) =>
         PR_GetString(m.v.classname) + " " + [...m.v.origin].map(Math.round)
@@ -236,11 +249,5 @@ export default async function ({ open }) {
   report.barks = entries.map((e) => e.text ?? "").filter((t) =>
     t.startsWith("Grix: ")
   );
-  // one of QuakeC's own, through comp_bark_id
-  const { LINES } = await import(
-    new URL("../../../server/npc_speech.ts", import.meta.url).href
-  );
-  const own = [...LINES.kill, ...LINES.back, ...LINES.selfHurt];
-  report.bark_said = report.barks.some((t) => own.includes(t.slice(6)));
   return report;
 }

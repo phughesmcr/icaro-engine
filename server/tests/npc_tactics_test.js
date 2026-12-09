@@ -51,12 +51,14 @@ function setup() {
     now: 0,
     level: "m#1",
     bark: 0,
+    claims: 0,
     said: [],
     facts,
     you: facts.players[0],
   };
   const world = {
     level: () => ctx.level,
+    claim: () => ctx.claims++,
     facts: () => ctx.facts,
     takeBark: () => {
       const b = ctx.bark;
@@ -249,4 +251,12 @@ Deno.test("npc tactics: a busy minute holds status lines back, not for good", ()
   c.you.items |= 262144;
   assertEqual(c.run(1000).length, 0);
   assert(/gold key/i.test(c.run(40000).join(" ")), "said late");
+});
+
+Deno.test("npc tactics: his barks stay claimed, players alive or not", () => {
+  const c = setup();
+  c.you.alive = false;
+  const before = c.claims;
+  c.run(3000);
+  assertEqual(c.claims - before, 30, "ten times a second");
 });
