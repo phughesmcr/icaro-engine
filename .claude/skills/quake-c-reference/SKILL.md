@@ -62,7 +62,7 @@ mark those claims unverified.
 
 ## Compare
 
-1. Find the JS function and its C counterpart. Names match, and the JS file's
+1. Find the TS function and its C counterpart. Names match, and the TS file's
    header names its C source:
    `rg -n "^\w.*\bSV_Physics_Toss\b" /tmp/idquake/WinQuake`, or
    `rg -n "^\w.*\bFog_ParseWorldspawn\b" /tmp/ironwail/Quake`. For a feature
@@ -72,7 +72,7 @@ mark those claims unverified.
 3. Look for behavioural differences, not style differences. Common sources:
    - integer vs float arithmetic (C `int` truncation, `(int)` casts, `& 0xff`)
    - `qboolean`/pointer truthiness ported as falsy checks
-   - a C global shared across files that became separate module copies in JS
+   - a C global shared across files that became separate module copies in TS
    - code paths and cvars that were never ported
    - little-endian `short`/`long` reads in `MSG_*`
 4. Decide:
@@ -86,5 +86,6 @@ mark those claims unverified.
 Cite the C file and function in your notes or PR body (e.g.
 `WinQuake/sv_phys.c SV_Physics_Toss`, or `Quake/gl_fog.c Fog_ParseWorldspawn`
 with Ironwail's commit). A file ported from QuakeSpasm or Ironwail cites its
-reference in its header (AGENTS.md, Layout); `THIRD_PARTY.md` credits the
-engines ported from, so add a line there if you port from a new one.
+reference in its header (AGENTS.md, Code style & engine gotchas);
+`THIRD_PARTY.md` credits the engines ported from, so add a line there if you
+port from a new one.

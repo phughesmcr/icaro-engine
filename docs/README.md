@@ -20,8 +20,6 @@ with them weren't rechecked, except where a doc says so.
   server, QuakeC, net, renderer, sound, platform, model).
 - `ts-refactor-plan.md`: idiomatic TypeScript conventions, compiler settings,
   area-by-area refactor roadmap and per-area verification gates for `src/`.
-- `changes/`: change notes, one per PR branch, waiting to be folded into the
-  status sections; its README says what counts as one.
 - `audit/`: the November 2026 audit against `vision.md` (runtime and standard
   compatibility, rendering, multiplayer security, architecture).
   `audit/README.md` has the decisions, roadmap and status; the track files are
@@ -98,8 +96,9 @@ Phase 6 performance measurements. Snapshots; Phase 6's steps are in
 
 ## archive/
 
-Dated snapshots, kept because other docs and code cite them. Only the status
-sections that `changes/README.md` lists are still updated.
+Dated snapshots, kept because other docs and code cite them. Only their
+status sections and done-lists (`port-review.md`, `rerelease-gaps.md`,
+`style-cleanup-plan.md`) are still updated.
 
 - `architecture-plan-2026-11.md`: the first architecture plan at `694b2cc`.
   Code comments citing "step N" of the architecture plan mean its steps 1 to 16.
