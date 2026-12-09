@@ -1311,7 +1311,7 @@ function SCR_DoScreenShot() {
 }
 
 export function SCR_BeginLoadingPlaque() {
-  S_StopAllSounds(true);
+  S_StopAllSounds();
 
   if (cls.state !== 2) { // ca_connected
     return;

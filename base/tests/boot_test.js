@@ -142,7 +142,7 @@ Deno.test("base boot: every tier 1 to 3 sound is found and read by the engine", 
       file.size,
     );
     // sounds_test.js checks the format and loop points
-    const info = GetWavinfo(name, wav, file.size);
+    const info = GetWavinfo(name, wav);
     assertEqual(info !== null && info.samples > 0, true, name + " is read");
   }
 });

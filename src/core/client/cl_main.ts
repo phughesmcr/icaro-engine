@@ -318,7 +318,7 @@ export function CL_Disconnect(retry = false) {
   const wasConnected = cls.state === ca_connected;
 
   // stop sounds (especially looping!)
-  S_StopAllSounds(true);
+  S_StopAllSounds();
 
   // bring the console down and fade the colors back to normal
   // SCR_BringDownConsole();

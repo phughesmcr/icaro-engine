@@ -12,16 +12,15 @@ import type { CvarDesc } from "./vid_state.ts";
 /**
  * Web-only sound callbacks (snd_dma.ts S_SetCallbacks): the CD/BGM driver
  * (cd_audio.ts) retries autoplay inside a user gesture and pauses the music
- * element the AudioContext doesn't carry while sound is blocked. A missing
- * member leaves that callback as it was.
+ * element the AudioContext doesn't carry while sound is blocked.
  */
 export interface SoundCallbacks {
   /** S_UnlockAudio, inside a user gesture */
-  onUnlockAudio?: () => void;
+  onUnlockAudio: () => void;
   /** S_BlockSound */
-  onBlockSound?: () => void;
+  onBlockSound: () => void;
   /** S_UnblockSound */
-  onUnblockSound?: () => void;
+  onUnblockSound: () => void;
 }
 
 /**

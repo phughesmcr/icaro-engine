@@ -127,7 +127,7 @@ async function withSound(fn) {
     await new Promise((resolve) => setTimeout(resolve, 0));
     fn(contexts.at(-1));
   } finally {
-    snd_dma.S_StopAllSounds(true);
+    snd_dma.S_StopAllSounds();
     snd_dma.S_Shutdown();
     for (const [name, descriptor] of old) {
       if (descriptor !== undefined) {

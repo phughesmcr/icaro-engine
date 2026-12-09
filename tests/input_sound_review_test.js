@@ -247,7 +247,7 @@ stateTest("S_LoadSound refuses damaged files", () => {
 stateTest("GetWavinfo counts whole 16-bit samples", () => {
   const wav = makeWav(4, { bits: 16 });
   new DataView(wav.buffer).setUint32(40, 7, true);
-  assertEqual(snd_mem.GetWavinfo("odd", wav, wav.length).samples, 3, "7 bytes");
+  assertEqual(snd_mem.GetWavinfo("odd", wav).samples, 3, "7 bytes");
 });
 
 // A WAV of 400 samples with one more chunk of 4 bytes at its end
@@ -284,12 +284,12 @@ stateTest(
 
 stateTest("GetWavinfo drops a loop that starts at or past the end", () => {
   const lateWav = makeWav(400, { loopstart: 400 });
-  const late = snd_mem.GetWavinfo("latecue", lateWav, lateWav.length);
+  const late = snd_mem.GetWavinfo("latecue", lateWav);
   assertEqual(late.loopstart, -1, "loop start >= end: not looped");
   assertEqual(late.samples, 400, "all samples kept");
 
   const markedWav = makeWav(400, { loopstart: 100, mark: 200 });
-  const marked = snd_mem.GetWavinfo("marked", markedWav, markedWav.length);
+  const marked = snd_mem.GetWavinfo("marked", markedWav);
   assertEqual(marked.loopstart, 100, "a good cue is kept");
   assertEqual(marked.samples, 300, "the mark chunk sets the loop end");
 });

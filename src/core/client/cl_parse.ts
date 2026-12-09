@@ -695,7 +695,6 @@ export function CL_ParseServerInfo() {
     }
 
     sound_precache[numsounds] = s;
-    // S_TouchSound( s );
   }
 
   // now we try to load everything else until a cache allocation fails
@@ -753,7 +752,6 @@ export function CL_ParseServerInfo() {
   }
   Perf_Measure("map-models", "map-models-start");
 
-  // S_BeginPrecaching();
   Perf_Mark("map-sounds-start");
   Con_DPrintf("Sound precache list:\n");
   for (i = 1; i < numsounds; i++) {
@@ -761,7 +759,6 @@ export function CL_ParseServerInfo() {
     Con_DPrintf("  %d: %s\n", i, sound_precache[i]);
     CL_KeepaliveMessage();
   }
-  // S_EndPrecaching();
   Perf_Measure("map-sounds", "map-sounds-start");
 
   // local state

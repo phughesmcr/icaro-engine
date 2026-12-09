@@ -133,7 +133,7 @@ export function withSound(fn) {
     snd_dma.S_Init();
     fn(ctx);
   } finally {
-    snd_dma.S_StopAllSounds(true);
+    snd_dma.S_StopAllSounds();
     snd_dma.S_Shutdown();
     if (hadWindow) globalThis.window = oldWindow;
     else delete globalThis.window;

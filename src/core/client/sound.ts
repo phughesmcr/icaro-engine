@@ -1,103 +1,69 @@
 /// <reference lib="dom" />
-// Origin: WinQuake/sound.h
-// client sound i/o definitions
-
-// SOUND CONSTANTS
+/**
+ * Sound types, the channels, and the cvars other modules use.
+ * `sound_state.ts` has the rest of sound.h's globals.
+ *
+ * Origin: WinQuake/sound.h
+ *
+ * @module
+ */
 
 import { URL_SAFE } from "../../platform/trust.ts";
 import type { CvarDesc } from "../../platform/vid_state.ts";
 
-// MAX_CHANNELS is QuakeSpasm/Ironwail's 1024 (WinQuake: 128), so maps with
-// more static sounds than id's 116 slots keep them. MAX_DYNAMIC_CHANNELS
-// stays at WinQuake's 8: SND_PickChannel's sound stealing between entities is
-// part of how vanilla sounds (QuakeSpasm raised it to 128).
+/**
+ * QuakeSpasm/Ironwail's 1024 (WinQuake: 128), so maps with more static sounds
+ * than id's 116 slots keep them.
+ */
 export const MAX_CHANNELS = 1024;
+/**
+ * WinQuake's 8: SND_PickChannel's sound stealing between entities is part of
+ * how vanilla sounds (QuakeSpasm raised it to 128).
+ */
 export const MAX_DYNAMIC_CHANNELS = 8;
 
-// SOUND STRUCTURES
+/**
+ * shm->speed, the rate sounds are cached and played at: WinQuake's snd_win.c
+ * sets 11025, and QuakeSpasm/Ironwail cache sounds at sndspeed 11025 too. Each
+ * AudioBuffer is created at this rate and Web Audio resamples it to the device
+ * rate (often 48000), so pitch is exact. Caching at the device rate instead
+ * made ResampleSfx's 8.8 fixed-point step inexact (11025/48000) and played
+ * 11 kHz sounds about 1.4% slow and flat.
+ */
+export const SND_SPEED = 11025;
 
-// portable_samplepair_t
-export class portable_samplepair_t {
-  // The fields of these structs are `declare`d: emitted class fields start
-  // as undefined, which widens V8's field representations.
-  declare left: number;
-  declare right: number;
+export const sound_nominal_clip_dist = 1000.0;
 
-  constructor() {
-    this.left = 0;
-    this.right = 0;
-  }
+/** A sound by name, loaded or not */
+export interface sfx_t {
+  readonly name: string;
+  /** null until S_LoadSound has loaded it */
+  cache: sfxcache_t | null;
 }
 
-// sfx_t
-export class sfx_t {
-  /** char name[MAX_QPATH] */
-  declare name: string;
-  /** cache_user_t -- holds the sfxcache_t once S_LoadSound has loaded it */
-  declare cache: sfxcache_t | null;
-
-  constructor() {
-    this.name = ""; // char name[MAX_QPATH]
-    this.cache = null; // cache_user_t -- will hold sfxcache_t
-  }
+/** A loaded sound: mono, at SND_SPEED */
+export interface sfxcache_t {
+  /** in samples */
+  readonly length: number;
+  /** the sample to loop from, -1 = no looping */
+  readonly loopstart: number;
+  /** bytes a sample: 1 (unsigned) or 2 (signed, little-endian) */
+  readonly width: number;
+  readonly data: Uint8Array;
+  /** web-only: made from data when the sound first plays */
+  audioBuffer: AudioBuffer | null;
 }
 
-// sfxcache_t
-export class sfxcache_t {
-  declare length: number;
-  declare loopstart: number;
-  declare speed: number;
-  declare width: number;
-  declare stereo: number;
-  /** variable sized byte array */
-  declare data: Uint8Array | null;
-  /** web-only: the AudioBuffer made from data on first play (_playWebAudio) */
-  declare _audioBuffer?: AudioBuffer;
-
-  constructor() {
-    this.length = 0;
-    this.loopstart = 0;
-    this.speed = 0;
-    this.width = 0;
-    this.stereo = 0;
-    this.data = null; // variable sized byte array
-  }
+/** Web-only: the Web Audio nodes a channel plays through, a gain for each ear */
+export interface ChannelVoice {
+  readonly source: AudioBufferSourceNode;
+  readonly leftGain: GainNode;
+  readonly rightGain: GainNode;
 }
 
-// dma_t
-export class dma_t {
-  declare gamealive: boolean;
-  declare soundalive: boolean;
-  declare splitbuffer: boolean;
-  declare channels: number;
-  /** mono samples in buffer */
-  declare samples: number;
-  /** don't mix less than this # */
-  declare submission_chunk: number;
-  /** in mono samples */
-  declare samplepos: number;
-  declare samplebits: number;
-  declare speed: number;
-  /** unsigned char * */
-  declare buffer: Uint8Array | null;
-
-  constructor() {
-    this.gamealive = false;
-    this.soundalive = false;
-    this.splitbuffer = false;
-    this.channels = 0;
-    this.samples = 0; // mono samples in buffer
-    this.submission_chunk = 0; // don't mix less than this #
-    this.samplepos = 0; // in mono samples
-    this.samplebits = 0;
-    this.speed = 0;
-    this.buffer = null; // unsigned char *
-  }
-}
-
-// channel_t
 export class channel_t {
-  /** sfx_t * */
+  // `declare`d: emitted class fields start as undefined, which widens V8's
+  // field representations.
   declare sfx: sfx_t | null;
   /** 0-255 volume */
   declare leftvol: number;
@@ -107,8 +73,6 @@ export class channel_t {
   declare end: number;
   /** sample position in sfx */
   declare pos: number;
-  /** where to loop, -1 = no looping */
-  declare looping: number;
   /** to allow overriding a specific sound */
   declare entnum: number;
   declare entchannel: number;
@@ -120,65 +84,42 @@ export class channel_t {
   declare master_vol: number;
   /** web-only: S_Update count when started, see S_StartSound */
   declare startframe: number;
-  // Web-only: the channel's Web Audio nodes while it plays (_playWebAudio).
-  // Undefined until the channel first plays, null once stopped.
-  declare _audioSource?: AudioBufferSourceNode | null;
-  declare _leftGain?: GainNode | null;
-  declare _rightGain?: GainNode | null;
+  /** web-only: null unless the channel is playing */
+  declare voice: ChannelVoice | null;
 
   constructor() {
-    this.sfx = null; // sfx_t *
-    this.leftvol = 0; // 0-255 volume
-    this.rightvol = 0; // 0-255 volume
-    this.end = 0; // end time in global paintsamples
-    this.pos = 0; // sample position in sfx
-    this.looping = 0; // where to loop, -1 = no looping
-    this.entnum = 0; // to allow overriding a specific sound
+    this.sfx = null;
+    this.leftvol = 0;
+    this.rightvol = 0;
+    this.end = 0;
+    this.pos = 0;
+    this.entnum = 0;
     this.entchannel = 0;
-    this.origin = new Float32Array(3); // origin of sound effect
-    this.dist_mult = 0; // distance multiplier (attenuation/clipK)
-    this.master_vol = 0; // 0-255 master volume
-    this.startframe = -1; // web-only: S_Update count when started, see S_StartSound
+    this.origin = new Float32Array(3);
+    this.dist_mult = 0;
+    this.master_vol = 0;
+    this.startframe = -1;
+    this.voice = null;
   }
 }
 
-// wavinfo_t
-export class wavinfo_t {
-  declare rate: number;
-  declare width: number;
-  declare channels: number;
-  declare loopstart: number;
-  declare samples: number;
+/** What GetWavinfo reads from a WAV file's chunks */
+export interface wavinfo_t {
+  rate: number;
+  width: number;
+  channels: number;
+  loopstart: number;
+  samples: number;
   /** chunk starts this many bytes from file start */
-  declare dataofs: number;
-
-  constructor() {
-    this.rate = 0;
-    this.width = 0;
-    this.channels = 0;
-    this.loopstart = 0;
-    this.samples = 0;
-    this.dataofs = 0; // chunk starts this many bytes from file start
-  }
+  dataofs: number;
 }
 
-// SOUND GLOBALS
-
+/** The ambients (NUM_AMBIENTS), MAX_DYNAMIC_CHANNELS dynamics, then statics */
 export const channels: channel_t[] = [];
 for (let i = 0; i < MAX_CHANNELS; i++) {
   channels[i] = new channel_t();
 }
 
-export const listener_origin = new Float32Array(3);
-export const listener_forward = new Float32Array(3);
-export const listener_right = new Float32Array(3);
-export const listener_up = new Float32Array(3);
-
-export const sn = new dma_t();
-
-export const sound_nominal_clip_dist = 1000.0;
-
-// cvars
 export const loadas8bit: CvarDesc = {
   name: "loadas8bit",
   string: "0",
@@ -198,6 +139,3 @@ export const volume: CvarDesc = {
   archive: true,
   flags: URL_SAFE,
 };
-
-// total_channels, paintedtime, shm, snd_initialized and snd_blocked are the
-// fields of sound_state (sound_state.ts).

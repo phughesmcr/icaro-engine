@@ -372,7 +372,7 @@ pickTest("other entities don't replace the player's sounds", (ctx) => {
   assertEqual(stoppedByNinth(ctx), "7", "the next nearest its end");
 
   // unless every channel has one
-  snd_dma.S_StopAllSounds(true);
+  snd_dma.S_StopAllSounds();
   for (let i = 0; i < 8; i++) play(1, 0, "long");
   const count = ctx.sources.length;
   play(2, 1, "long");
@@ -406,7 +406,7 @@ Deno.test("S_StopSound and S_StopAllSounds stop what is playing", () => {
     snd_dma.S_StopSound(7, 3);
     assertEqual(ctx.sources[0].playing, false, "entity 7 stopped");
     assertEqual(ctx.sources[1].playing, true, "entity 8 not");
-    snd_dma.S_StopAllSounds(true);
+    snd_dma.S_StopAllSounds();
     assertEqual(ctx.playing.length, 0, "all stopped");
   });
 });
