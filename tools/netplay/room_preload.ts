@@ -6,6 +6,7 @@
 // game.
 
 import process from "node:process";
+import { Sys_SetRandomSeed } from "../../src/platform/sys.ts";
 
 /** The line prefix of the report: the room's console shares the pipe */
 export const ROOM_PREFIX = "@room ";
@@ -108,7 +109,19 @@ function install() {
   }) as typeof setInterval;
 }
 
+/**
+ * Seeds the room's gameplay randomness (Sys_Random: QuakeC random(), which
+ * picks deathmatch spawn points) when it is started with -netplayseed, so two
+ * runs of a script put the same clients on the same spawn points. game_server.ts
+ * ignores the argument.
+ */
+function seedRandom() {
+  const at = Deno.args.indexOf("-netplayseed");
+  if (at !== -1) Sys_SetRandomSeed(Number(Deno.args[at + 1]));
+}
+
 // Only as a preload: room.ts imports the types and the prefix
 if (Deno.mainModule.endsWith("/server/game_server.ts")) {
+  seedRandom();
   install();
 }
