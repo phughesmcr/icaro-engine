@@ -91,12 +91,13 @@ id). Misses left alone: "walk over to the water" picked a player once, and
 
 ## Seen running
 
-A browser client on the room, with the live model: "go to the fountain" walked
+Browser clients on the room, with the live model: "go to the fountain" walked
 there and stopped within the arrival radius with no further movement; "come
 over to me" walked to the player and stopped 60 units away facing them; "please
-press the red button" walked to the button, pressed it and the tune played
-("The red button plays a tune" in chat); a repeated question got no repeated
-answer; a room started without `-npc` left Grix standing. Not seen: the model
-under load from several players, other models, WebTransport clients, a
-second client at the same time, and the sound (the clip is a short square-wave
-tune and was not listened to).
+press the red button" walked to the button and pressed it (the cap sank, the
+tune played, "The red button plays a tune" in chat); the walk frames played
+while it moved; a second client saw Grix's lines and got him to walk to them
+rather than to the first player; a player who left mid-walk ended the walk;
+a repeated question got no repeated answer; a room started without `-npc` left
+Grix standing. Not seen: the model under load from several players, other
+models, WebTransport clients, and a walk that gives up against a blocked route.
