@@ -451,6 +451,9 @@ async function walk(_load, on) {
     far_s: Math.round(farTics / 72),
     end_gap: Math.round(o.d(o.grix().v.origin, cur)),
     did: [...new Set(o.kinds)],
+    // what he set about, and how much of it he said
+    begun: o.kinds.filter((k) => k !== "follow").length,
+    announced: o.said.filter((l) => l.startsWith("intent ")).length,
   };
 }
 

@@ -188,7 +188,6 @@ export interface Intentions {
   reset(): void;
   /** TRUE when the line asked what he is doing, and he said */
   chat(text: string, named: boolean): boolean;
-  tending(token: string): boolean;
 }
 
 export class NpcTactics {
@@ -242,16 +241,19 @@ export class NpcTactics {
       // so what happened with it competes with it now, not at the next scan
       this.lastScan = -Infinity;
     }
+    let seen: TacticsFacts | null = null;
     if (now - this.lastScan >= SCAN_MS) {
       this.lastScan = now;
       const facts = this.world.facts();
       if (facts !== null && facts.players.some((p) => p.alive)) {
         this.scan(facts, now);
-        this.intentions?.step(facts, now);
+        seen = facts;
       }
     }
     const line = this.arbiter.step(now);
     if (line !== null) this.opts.say(this.world.name(), line.text);
+    // after the warning is out, so that he warns and then acts
+    if (seen !== null) this.intentions?.step(seen, now);
   }
 
   private reset(level: string): void {
@@ -276,9 +278,10 @@ export class NpcTactics {
     text: () => string,
     ttlMs: number,
     onSaid?: () => void,
+    cutsIn = false,
   ): void {
     this.arbiter.offer(
-      { key, cls, priority, text, ttlMs, onSaid },
+      { key, cls, priority, text, ttlMs, onSaid, cutsIn },
       this.opts.now(),
     );
   }
@@ -407,6 +410,7 @@ export class NpcTactics {
             m.behind.add(id);
             this.arbiter.cool(cooling, 6000, this.opts.now());
           },
+          true,
         );
         break;
       }
@@ -425,8 +429,6 @@ export class NpcTactics {
     if (level <= m.warned) return;
     // a warning just given holds the next one back, unless it got worse
     if (level === 1 && this.arbiter.coolingDown(key, now)) return;
-    // he is on his way with something for it: only "nearly dead" is news
-    if (level === 1 && this.intentions?.tending(p.token) === true) return;
     this.offer(
       key,
       "danger",

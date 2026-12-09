@@ -231,16 +231,6 @@ Deno.test("npc initiative: a plan a player turns down is not offered again", () 
   );
 });
 
-Deno.test("npc initiative: he is tending a player only while fetching for them", () => {
-  const r = rig([pack()]);
-  r.step();
-  assert(!r.him.tending("player:0"));
-  r.step(hurt(), 3000);
-  assert(r.him.tending("player:0"));
-  r.him.command("hold");
-  assert(!r.him.tending("player:0"));
-});
-
 Deno.test("npc initiative: with no cover and badly hurt he falls back", () => {
   const r = rig();
   r.step();
@@ -301,5 +291,40 @@ Deno.test("npc initiative: a player on the move is still fetched for", () => {
   r.step(walking(0), 3000);
   assertEqual(r.him.intention.kind, "health");
   r.step(walking(-150));
+  assertEqual(r.him.intention.kind, "health");
+});
+
+const warn = (arbiter, key, priority, now) =>
+  arbiter.offer(
+    { key, cls: "danger", priority, text: key, ttlMs: 2000 },
+    now,
+  );
+
+Deno.test("npc initiative: a warning goes before what he sets about", () => {
+  const r = rig([pack()]);
+  r.step();
+  warn(r.arbiter, "health:player:0", 80, r.clock.now);
+  r.step(hurt());
+  assertEqual(r.him.intention.kind, "health");
+  assertJson(r.said, ["health:player:0"]);
+  // then, at once, what he is doing about it
+  r.step(hurt(), 50);
+  assertEqual(r.said.length, 2);
+});
+
+Deno.test("npc initiative: what he sets about is not danger talk", () => {
+  const r = rig([pack()]);
+  r.arbiter.mute(r.clock.now);
+  r.step();
+  r.step(hurt(), 3000);
+  assertEqual(r.him.intention.kind, "health");
+  assertEqual(r.arbiter.step(r.clock.now), null);
+});
+
+Deno.test("npc initiative: a player newly hurt does not wait for the model", () => {
+  const r = rig([door(), pack()], () => new Promise(() => {}));
+  r.step();
+  assertEqual(r.body.ran.length, 0);
+  r.step(hurt());
   assertEqual(r.him.intention.kind, "health");
 });

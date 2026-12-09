@@ -153,3 +153,56 @@ Deno.test("npc speech: three forms or more, never one twice running", () => {
   assertEqual(a, "Kim, you're hurt. Find health.");
   assert(/^[A-Z]/.test(b), b);
 });
+
+Deno.test("npc speech: a call that cuts in does not wait on the last danger line", () => {
+  const arbiter = new SpeechArbiter({ random: () => 0.5 });
+  const offer = (key, cutsIn) =>
+    arbiter.offer(
+      { key, cls: "danger", priority: 90, text: key, ttlMs: 1000, cutsIn },
+      0,
+    );
+  offer("monster", false);
+  assertEqual(arbiter.step(0).key, "monster");
+  offer("hurt", false);
+  assertEqual(arbiter.step(100), null);
+  offer("behind", true);
+  assertEqual(arbiter.step(100).key, "behind");
+});
+
+Deno.test("npc speech: ordinary talk that cuts in still lets a warning go first", () => {
+  const arbiter = new SpeechArbiter({ random: () => 0.5 });
+  const offer = (key, cls, cutsIn) =>
+    arbiter.offer(
+      { key, cls, priority: 50, text: key, ttlMs: 9000, cutsIn },
+      0,
+    );
+  offer("monster", "danger", false);
+  assertEqual(arbiter.step(0).key, "monster");
+  offer("hurt", "danger", false);
+  offer("intent", "status", true);
+  assertEqual(arbiter.step(100), null);
+  assertEqual(arbiter.step(8000).key, "hurt");
+  assertEqual(arbiter.step(8001).key, "intent");
+});
+
+Deno.test("npc speech: what he says he is about spends no warning's budget", () => {
+  const arbiter = new SpeechArbiter({ random: () => 0.5 });
+  const say = (key, cls, now) => {
+    arbiter.offer({
+      key,
+      cls,
+      priority: 50,
+      text: key,
+      ttlMs: 1000,
+      announces: cls === "status",
+    }, now);
+    return arbiter.step(now)?.key ?? null;
+  };
+  // three announcements, the status share, in one minute
+  for (let i = 0; i < 3; i++) assertEqual(say("go", "status", i * 8000), "go");
+  assertEqual(say("go", "status", 24000), null);
+  // and the four warnings are all still there
+  for (let i = 0; i < 4; i++) {
+    assertEqual(say("hurt", "danger", 30000 + i * 7000), "hurt");
+  }
+});

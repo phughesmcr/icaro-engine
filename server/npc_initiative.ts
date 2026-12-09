@@ -291,13 +291,6 @@ export class Initiative {
     return this.order?.kind ?? null;
   }
 
-  /** Whether he is seeing to this player's health right now */
-  tending(token: string): boolean {
-    const o = this.current?.option;
-    return o !== undefined && heals(o) &&
-      (o.errand?.player ?? o.then?.player) === token;
-  }
-
   /** A new map: nothing known, nothing owed */
   reset(): void {
     this.current = null;
@@ -323,6 +316,8 @@ export class Initiative {
     this.pending = null;
     if (this.current === null) return;
     this.current = null;
+    // what he was about to say he was doing, he no longer is
+    this.arbiter.drop("intent");
     this.body.release();
   }
 
@@ -331,6 +326,7 @@ export class Initiative {
     const now = this.opts.now();
     this.current = null;
     this.pending = null;
+    this.arbiter.drop("intent");
     const wait = kind === "hold" || (kind === "goto" && this.asked);
     this.order = {
       kind,
@@ -428,6 +424,8 @@ export class Initiative {
     if (news !== this.news) {
       this.news = news;
       this.nextThink = now;
+      // a choice asked for before this was so is not waited for
+      this.pending = null;
     }
     if (this.pending !== null) {
       this.proposed(scene, now);
@@ -534,23 +532,19 @@ export class Initiative {
   }
 
   private announce(option: Option, now: number, words: string | null): void {
-    const player = option.errand?.player ?? option.then?.player;
-    const aid = heals(option);
-    // said instead of the warning it answers: he is seeing to it
-    if (aid && player !== undefined) this.arbiter.drop(`health:${player}`);
-    if (option.kind === "cover" || option.kind === "retreat") {
-      this.arbiter.drop("selfHurt");
-    }
     if (now - (this.said.get(option.kind) ?? -Infinity) < 20000) return;
     const epoch = this.epoch;
-    // what he does in a fight, or for the hurt, is worth the danger slot
-    const urgent = aid || REFLEXES.has(option.kind);
+    // never a danger line: a warning goes first and keeps its own budget.
+    // In a fight, or for the hurt, he says it right after, while it is true
+    const urgent = heals(option) || REFLEXES.has(option.kind);
     this.arbiter.offer({
       key: "intent",
-      cls: urgent ? "danger" : "status",
-      priority: urgent ? 82 : 48,
+      cls: "status",
+      priority: urgent ? 55 : 48,
       text: () => words ?? this.phrases.say(option.line, option.fill),
-      ttlMs: urgent ? 7000 : 3000,
+      ttlMs: urgent ? 8000 : 3000,
+      cutsIn: urgent,
+      announces: true,
       onSaid: () => {
         if (epoch !== this.epoch) return;
         const at = this.opts.now();
@@ -597,6 +591,7 @@ export class Initiative {
     const o = c.option;
     this.current = null;
     this.restUntil = now + REST_MS;
+    this.arbiter.drop("intent");
     this.body.release();
     if (c.leg !== 3 || (o.kind !== "door" && o.kind !== "scout")) return;
     const found = this.scene !== null &&

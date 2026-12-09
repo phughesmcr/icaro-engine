@@ -38,9 +38,6 @@ async function setup(load) {
   o.attach = async () => {
     const { startNpc } = await load("server/npc_tactics.ts");
     const npc = startNpc(null, "", { now: () => sv.time * 1000 });
-    // what he decides for himself is initiative.js's, and would talk here
-    const { Cvar_Set } = await load("src/core/cvar.ts");
-    Cvar_Set("npc_initiative", "0");
     const step = npc.arbiter.step.bind(npc.arbiter);
     npc.arbiter.step = (now) => {
       const line = step(now);
@@ -104,8 +101,9 @@ export default async function ({ open }) {
   const pass = {
     alone: hurt(alone),
     cooldown: soon.length === 0 && hurt(later),
-    // the one line printed is the arbiter's: QuakeC added none
-    attached: attached.length === 1 && arbiter.join() === "selfHurt",
+    // every line printed is the arbiter's: QuakeC added none
+    attached: attached.length === arbiter.length &&
+      arbiter.includes("selfHurt"),
     detached: hurt(detached),
   };
   return {

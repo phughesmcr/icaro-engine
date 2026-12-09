@@ -212,15 +212,17 @@ progs.dat with `comp_bark_id`, with or without `-npc`.
 | one kill in three, his own health below 50, his return | "Got one!" | status |
 
 Every line has three forms or more (`LINES`, `server/npc_speech.ts`), and all
-he says, the model's answers too, passes one arbiter: 8 lines a minute and
-2.5 s apart at most; of the unasked ones 4 a minute (one kept for a danger
-call) and 6 s apart, give or take a fifth, the highest priority first. A danger
-call waits only on the last danger call. `npc_chatter` 0 leaves the danger
-calls only, 1 (the default) all of it (`-npcchatter` on the server). "Quiet" or
-"shut up" from any player does what 0 does for 5 minutes; "talk to me" lifts
-it. Answers to a player are neither counted as unasked nor muted. A status line
-waits for the budget (up to 20 to 45 s) before it is given up. A player's
-line that is not to him reaches the model marked "(not to you)".
+he says, the model's answers too, passes one arbiter: 8 lines a minute and 2.5
+s apart at most; of the unasked ones 4 a minute (one kept for a danger call;
+what he says he is setting about counts only against the other three) and 6 s
+apart, give or take a fifth, the highest priority first. A danger call waits
+only on the last danger call, "Behind you!" not even on that, and he has said
+what there is to warn of before he chooses a move. `npc_chatter` 0 leaves the
+danger calls only, 1 (the default) all of it (`-npcchatter` on the server).
+"Quiet" or "shut up" from any player does what 0 does for 5 minutes; "talk to
+me" lifts it. Answers to a player are neither counted as unasked nor muted. A
+status line waits for the budget (up to 20 to 45 s) before it is given up. A
+player's line that is not to him reaches the model marked "(not to you)".
 
 `check/proactive.js` walks lq_e1m1 and lq_e1m2 to their first monsters, hurts
 the player, floods him with events and says "quiet", with a model that never
@@ -247,8 +249,10 @@ In a fight a rule picks at once: take cover out of the monsters' sight (under
 60 health), fall back to the player (under 40, no cover), stay on a player under
 35, go round the side of a ranged monster, shoot what the player is aiming at,
 or bring health to a player near death. He says what he is setting about, and
-answers "what are you doing?". While he is fetching a player health, only
-their "nearly dead" is still called out.
+answers "what are you doing?". What he says he is setting about is ordinary
+talk: a warning goes first, hushing him silences it, and it takes nothing from
+the warnings' budget. In a fight, or fetching for someone hurt, he says it
+straight after the warning without waiting for the usual gap.
 
 An order comes before all of it: "follow me" for 60 s, "go to" and "kill" until
 done, "hold" until released ("come on", "carry on"). A suggestion a player

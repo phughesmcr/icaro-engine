@@ -260,3 +260,18 @@ Deno.test("npc tactics: his barks stay claimed, players alive or not", () => {
   c.run(3000);
   assertEqual(c.claims - before, 30, "ten times a second");
 });
+
+Deno.test("npc tactics: a warning is out before he chooses what to do", () => {
+  const c = setup();
+  const heard = [];
+  c.tactics.intentions = {
+    step: () => heard.push(c.said.length),
+    command() {},
+    reset() {},
+    stop() {},
+    chat: () => false,
+  };
+  c.you.health = 20;
+  c.run(500);
+  assertEqual(heard[0], 1);
+});

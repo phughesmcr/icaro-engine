@@ -11,3 +11,4 @@
 - `design/ai-npc.md`, "Acting unasked": with `-npc`, Raon chooses among the quiet-moment offers and words the line, with the rules as fallback; `deno task npc-eval` has the `proactive-offer`, `proactive-quiet` and `proactive-fact` groups.
 - `games/companion/README.md`, "The fight": with no server NPC code (browser-hosted or single-player), QuakeC prints the barks itself again; `check/barks.js` passes.
 - Open: the walker can stall and be brought back, with plain following too (11 times on lq_e1m2 while the player stands at the exit). Coming back from a door on lq_e1m1 he stalls 205 units from the player at (-112, 933, 441), as plain following does from the same spot.
+- A warning now outranks what he says he is setting about: announcements are ordinary talk, nothing silences a warning, "Behind you!" does not wait on the last danger call, and `proactive.js` and `barks.js` run with `npc_initiative` on.

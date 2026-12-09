@@ -50,6 +50,10 @@ export interface Offer {
   text: string | (() => string);
   /** Not said by this long after the offer, it is dropped */
   ttlMs: number;
+  /** Waits out no gap: "Behind you!", and what he says as he acts */
+  cutsIn?: boolean;
+  /** What he is setting about: it takes nothing from the warnings' budget */
+  announces?: boolean;
   onSaid?: () => void;
 }
 
@@ -154,12 +158,16 @@ export class SpeechArbiter {
   step(now: number): Said | null {
     this.prune(now);
     let best: Offer | null = null;
+    // nothing else is said while a warning waits to be
+    const warning = [...this.waiting.values()].some((w) =>
+      w.offer.cls === "danger" && now <= w.until
+    );
     for (const [key, w] of this.waiting) {
       if (now > w.until || !this.allows(w.offer.cls, now)) {
         this.waiting.delete(key);
       } else if (
         (best === null || w.offer.priority > best.priority) &&
-        this.open(w.offer.cls, now)
+        (w.offer.cls === "danger" || !warning) && this.open(w.offer, now)
       ) {
         best = w.offer;
       }
@@ -167,7 +175,8 @@ export class SpeechArbiter {
     if (best === null) return null;
     this.waiting.delete(best.key);
     this.replied(now);
-    this.proactive.push(now);
+    // still held to the status share, which is short of the whole
+    if (best.announces !== true) this.proactive.push(now);
     if (best.cls === "status") this.status.push(now);
     this.nextStatusAt = now + this.jittered(this.opts.proactiveGapMs);
     if (best.cls === "danger") this.nextDangerAt = this.nextStatusAt;
@@ -177,13 +186,15 @@ export class SpeechArbiter {
   }
 
   /** Whether the gaps and budgets let an unasked line of `cls` out now */
-  private open(cls: SpeechClass, now: number): boolean {
-    const danger = cls === "danger";
-    return now >= (danger ? this.nextDangerAt : this.nextStatusAt) &&
+  private open(offer: Offer, now: number): boolean {
+    const danger = offer.cls === "danger";
+    const free = offer.cutsIn === true;
+    const from = danger ? this.nextDangerAt : this.nextStatusAt;
+    return (free || now >= from) &&
       this.proactive.length < this.opts.proactivePerMinute &&
       (danger || this.status.length < this.opts.proactivePerMinute - 1) &&
       this.times.length < this.opts.perMinute &&
-      (danger || now - this.lastAt >= this.opts.minGapMs);
+      (danger || free || now - this.lastAt >= this.opts.minGapMs);
   }
 
   private jittered(ms: number): number {
