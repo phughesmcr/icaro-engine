@@ -223,6 +223,15 @@ export function pakValidationMessage(code: PakValidationCode): string {
   }
 }
 
+/** Whether a directory entry's bytes reach outside a pak of `paksize` bytes. */
+function entryOutsidePak(
+  filepos: number,
+  filelen: number,
+  paksize: number,
+): boolean {
+  return filepos < 0 || filelen < 0 || filepos + filelen > paksize;
+}
+
 /**
  * Validates the header, directory bounds, entry count, and per-entry byte
  * ranges of `bytes`. Returns `null` when valid or a `PakValidationCode`.
@@ -242,7 +251,7 @@ export function validatePack(bytes: Uint8Array): PakValidationCode | null {
   for (let entry = dirofs; entry < dirofs + dirlen; entry += 64) {
     const filepos = view.getInt32(entry + 56, true);
     const filelen = view.getInt32(entry + 60, true);
-    if (filepos < 0 || filelen < 0 || filepos + filelen > bytes.byteLength) {
+    if (entryOutsidePak(filepos, filelen, bytes.byteLength)) {
       return "file_outside_pak";
     }
   }
@@ -264,11 +273,17 @@ function reportFatal(
  * Directory-parsing half of `WinQuake/common.c` `COM_LoadPackFile`: builds a
  * `pack_t` from raw 64-byte directory entries alone so lazily opened paks never
  * require the full archive in memory. Caller assigns `pack.data` or `pack.reader`.
+ *
+ * Given `paksize` (the whole pak's length in bytes), an entry whose bytes reach
+ * outside the pak is dropped with a warning and the rest still mount.
+ * Deviation: id's and QuakeSpasm's `COM_LoadPackFile` keep such an entry and
+ * read short from it; here its view would throw on every lookup.
  */
 export function loadPackDirectory(
   filename: string,
   dir: Uint8Array,
   options?: LoadPackOptions,
+  paksize?: number,
 ): pack_t {
   const dirlen = dir.byteLength;
   const view = new DataView(dir.buffer, dir.byteOffset, dirlen);
@@ -299,6 +314,20 @@ export function loadPackDirectory(
     file.filepos = view.getInt32(entryOffset + 56, true);
     file.filelen = view.getInt32(entryOffset + 60, true);
 
+    if (
+      paksize !== undefined &&
+      entryOutsidePak(file.filepos, file.filelen, paksize)
+    ) {
+      if (options !== undefined && options.conPrintf !== undefined) {
+        options.conPrintf(
+          "Warning: %s: %s is outside the pak, skipped\n",
+          filename,
+          file.name,
+        );
+      }
+      continue;
+    }
+
     pack.files.push(file);
   }
 
@@ -310,7 +339,7 @@ export function loadPackDirectory(
 
   if (options !== undefined && options.conPrintf !== undefined) {
     options.conPrintf(
-      "Added packfile " + filename + " (" + numpackfiles + " files)\n",
+      "Added packfile " + filename + " (" + pack.files.length + " files)\n",
     );
   }
 
@@ -320,8 +349,10 @@ export function loadPackDirectory(
 /**
  * Parses an in-memory `.pak` `ArrayBufferLike` into a `pack_t`
  * (`WinQuake/common.c` `COM_LoadPackFile`). Throws `PakError` (or invokes
- * `options.fatalError`) if the header magic is invalid or file count exceeds
- * `MAX_FILES_IN_PACK`.
+ * `options.fatalError`) if the header magic is invalid, the directory lies
+ * outside the pak (QuakeSpasm's checks) or file count exceeds
+ * `MAX_FILES_IN_PACK`. Entries outside the pak are dropped
+ * (`loadPackDirectory`).
  */
 export function loadPackFile(
   filename: string,
@@ -335,11 +366,25 @@ export function loadPackFile(
   const view = new DataView(buffer);
   const dirofs = view.getInt32(4, true);
   const dirlen = view.getInt32(8, true);
+  // QuakeSpasm Quake/common.c COM_LoadPackFile: a negative directory, or one
+  // that can't be read in full, is a Sys_Error
+  if (dirofs < 0 || dirlen < 0) {
+    reportFatal(
+      "Invalid packfile " + filename + " (dirlen: " + dirlen + ", dirofs: " +
+        dirofs + ")",
+      "bad_directory",
+      options,
+    );
+  }
+  if (dirofs + dirlen > buffer.byteLength) {
+    reportFatal("Error reading " + filename, "bad_directory", options);
+  }
 
   const pack = loadPackDirectory(
     filename,
     new Uint8Array(buffer, dirofs, dirlen),
     options,
+    buffer.byteLength,
   );
   pack.data = buffer;
   return pack;
