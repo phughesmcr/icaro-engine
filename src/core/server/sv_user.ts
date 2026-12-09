@@ -886,7 +886,7 @@ export function SV_ExecuteUserCommand(
 
 export function SV_RunClients(): void {
   for (let i = 0; i < svs.maxclients; i++) {
-    const client = svs.clients![i];
+    const client = svs.clients[i];
 
     if (!client.active) {
       continue;

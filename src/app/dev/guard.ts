@@ -19,7 +19,6 @@ export function Dev_WriteRefusal(): string | null {
   if (sv.active !== true) return "this process runs no server (load a map)";
 
   const clients = svs.clients;
-  if (clients === null) return null;
 
   for (let i = 0; i < clients.length; i++) {
     const client = clients[i];

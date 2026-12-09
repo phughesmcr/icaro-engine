@@ -38,6 +38,8 @@ import {
   FL_ONGROUND,
   FL_SWIM,
   FL_WATERJUMP,
+  MOVETYPE_ANGLECLIP,
+  MOVETYPE_ANGLENOCLIP,
   MOVETYPE_BOUNCE,
   MOVETYPE_BOUNCEMISSILE,
   MOVETYPE_FLY,
@@ -50,6 +52,7 @@ import {
   MOVETYPE_TOSS,
   MOVETYPE_WALK,
   sv,
+  SV_MoveType,
   svs,
 } from "./server.ts";
 import {
@@ -1247,7 +1250,7 @@ export function SV_WalkMove(ent: edict_t): void {
 
 /** Player character actions */
 export function SV_Physics_Client(ent: edict_t, num: number): void {
-  if (!svs.clients![num - 1].active) {
+  if (!svs.clients[num - 1].active) {
     return; // unconnected slot
   }
 
@@ -1261,7 +1264,8 @@ export function SV_Physics_Client(ent: edict_t, num: number): void {
   SV_CheckVelocity(ent);
 
   // decide which move function to call
-  switch (ent.v.movetype | 0) {
+  const movetype = SV_MoveType(ent.v.movetype);
+  switch (movetype) {
     case MOVETYPE_NONE:
       if (!SV_RunThink(ent)) {
         return;
@@ -1303,8 +1307,21 @@ export function SV_Physics_Client(ent: edict_t, num: number): void {
       );
       break;
 
-    default:
+    // C's default: every other movetype is an error for a client
+    case MOVETYPE_ANGLENOCLIP:
+    case MOVETYPE_ANGLECLIP:
+    case MOVETYPE_STEP:
+    case MOVETYPE_PUSH:
+    case MOVETYPE_FLYMISSILE:
+    case MOVETYPE_BOUNCEMISSILE:
+    case MOVETYPE_FOLLOW:
+    case -1:
       Sys_Error("SV_Physics_client: bad movetype " + (ent.v.movetype | 0));
+      break;
+
+    default: {
+      const _exhaustive: never = movetype;
+    }
   }
 
   // call standard player post-think

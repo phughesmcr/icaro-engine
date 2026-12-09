@@ -51,7 +51,7 @@ export interface HostHiddenClientLike {
 /** What HostHidden_TellJoiners reads of svs (server.ts server_static_t). */
 export interface HostHiddenServerLike {
   maxclients: number;
-  clients: HostHiddenClientLike[] | null;
+  clients: HostHiddenClientLike[];
 }
 
 export interface HostHiddenPort {

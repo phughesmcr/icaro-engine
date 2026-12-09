@@ -100,15 +100,18 @@ export const MOVE_MISSILE = 2;
 
 // moveclip_t - internal structure for SV_Move
 
+/** moveclip_t's vectors before SV_MoveInto first sets them */
+const moveclip_unset: Vec3Read = new Float32Array(3);
+
 class moveclip_t {
   declare boxmins: Float32Array;
   declare boxmaxs: Float32Array;
-  declare mins: Vec3Read | null;
-  declare maxs: Vec3Read | null;
+  declare mins: Vec3Read;
+  declare maxs: Vec3Read;
   declare mins2: Float32Array;
   declare maxs2: Float32Array;
-  declare start: Vec3Read | null;
-  declare end: Vec3Read | null;
+  declare start: Vec3Read;
+  declare end: Vec3Read;
   declare trace: trace_t;
   declare type: number;
   declare passedict: edict_t | null;
@@ -116,12 +119,12 @@ class moveclip_t {
   constructor() {
     this.boxmins = new Float32Array(3); // enclose the test object along entire move
     this.boxmaxs = new Float32Array(3);
-    this.mins = null; // size of the moving object
-    this.maxs = null;
+    this.mins = moveclip_unset; // size of the moving object
+    this.maxs = moveclip_unset;
     this.mins2 = new Float32Array(3); // size when clipping against monsters
     this.maxs2 = new Float32Array(3);
-    this.start = null;
-    this.end = null;
+    this.start = moveclip_unset;
+    this.end = moveclip_unset;
     this.trace = new trace_t();
     this.type = 0;
     this.passedict = null;
@@ -1356,19 +1359,19 @@ function SV_ClipToLinks(node: areanode_t, clip: moveclip_t): void {
     if ((tf[EV_FLAGS] | 0) & FL_MONSTER) {
       SV_ClipMoveToEntity(
         touch,
-        clip.start!,
+        clip.start,
         clip.mins2,
         clip.maxs2,
-        clip.end!,
+        clip.end,
         trace,
       );
     } else {
       SV_ClipMoveToEntity(
         touch,
-        clip.start!,
-        clip.mins!,
-        clip.maxs!,
-        clip.end!,
+        clip.start,
+        clip.mins,
+        clip.maxs,
+        clip.end,
         trace,
       );
     }

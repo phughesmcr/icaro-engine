@@ -325,7 +325,7 @@ export function SV_BroadcastPrintf(fmt: string, ...args: unknown[]): void {
   // line through its client connection, so there is no local echo here.
   // Write to all active clients
   for (let i = 0; i < svs.maxclients; i++) {
-    const client = svs.clients![i];
+    const client = svs.clients[i];
     if (client == null || !client.active || !client.spawned) continue;
     MSG_WriteByte(client.message, svc_print);
     MSG_WriteString(client.message, msg);

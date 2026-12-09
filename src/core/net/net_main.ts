@@ -1331,7 +1331,7 @@ export function NET_CheckNewConnections(): qsocket_t | null {
 
 function NET_HasFreeClientSlot(): boolean {
   const svs = server_context.svs;
-  if (svs === null || svs.clients == null) {
+  if (svs === null || svs.clients.length === 0) {
     return true;
   }
 
@@ -1549,8 +1549,8 @@ export function NET_SendToAll(data: SizeBufLike, blocktime: number): number {
   const state1 = new Array(MAX_SCOREBOARD).fill(true);
   const state2 = new Array(MAX_SCOREBOARD).fill(true);
   const svs = server_context.svs;
-  // clients is null until the server allocates its client slots
-  if (svs === null || svs.clients === null) return 0;
+  // clients is empty until the server allocates its client slots
+  if (svs === null || svs.clients.length === 0) return 0;
   const clients = svs.clients;
 
   for (let i = 0; i < svs.maxclients; i++) {
