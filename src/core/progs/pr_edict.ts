@@ -32,11 +32,15 @@ import {
   DEF_SAVEGLOBAL,
   dfunction_t,
   ev_entity,
+  ev_ext_integer,
   ev_field,
   ev_float,
   ev_function,
+  ev_pointer,
   ev_string,
   ev_vector,
+  ev_void,
+  PR_DefType,
   PROG_VERSION,
 } from "./pr_comp.ts";
 import type { ProgsProfile } from "../game_module.ts";
@@ -94,14 +98,6 @@ import {
 
 // Module state
 
-const MAX_FIELD_LEN = 64;
-const GEFV_CACHESIZE = 2;
-
-const gefvCache: { pcache: ddef_t | null; field: string }[] = [
-  { pcache: null, field: "" },
-  { pcache: null, field: "" },
-];
-
 // Cvar stubs (will be replaced when cvar system is connected)
 
 export const nomonsters = new cvar_t("nomonsters", "0");
@@ -138,9 +134,13 @@ export function ED_ClearEdict(e: edict_t): void {
   e.free = false;
 }
 
-// Ironwail's qcvm->extfields: field offsets for the extension fields the
-// engine reads (set by PR_LoadProgs; -1 if the progs lacks the field)
-export const pr_extfields = { alpha: -1, scale: -1 };
+/**
+ * Ironwail's extfields (progs.h): the offsets of the optional fields the server
+ * reads, found once per program by PR_LoadProgs, -1 where it has none. Ironwail
+ * finds gravity and items2 by name on each read (GetEdictFieldValueByName);
+ * the result is the same, as the fields can't change while a program runs.
+ */
+export const pr_extfields = { alpha: -1, scale: -1, gravity: -1, items2: -1 };
 
 /**
  * Either finds a free edict, or allocates a new one.
@@ -258,47 +258,14 @@ export function ED_FindFunction(name: string): dfunction_t | null {
   return i >= 0 ? qcvm.pr_functions[i] : null;
 }
 
-// GetEdictFieldValue
-let gefvCache_rep = 0;
-
 /**
- * GetEdictFieldValue's result. C returns an eval_t * into the edict's fields;
- * here it is the edict's field accessor and the field's offset in it.
+ * Ironwail ED_FindFieldOffset: the offset of a field, -1 if the program has
+ * none. It stands for GetEdictFieldValue(ed, name), whose eval_t * is the
+ * edict's _fieldAccessor at this offset.
  */
-export interface eval_ptr_t {
-  accessor: EdictFieldAccessor;
-  ofs: number;
-}
-
-export function GetEdictFieldValue(
-  ed: edict_t,
-  field: string,
-): eval_ptr_t | null {
-  let def: ddef_t | null = null;
-
-  for (let i = 0; i < GEFV_CACHESIZE; i++) {
-    if (field === gefvCache[i].field) {
-      def = gefvCache[i].pcache;
-      if (def === null) {
-        return null;
-      }
-      return { accessor: ed._fieldAccessor, ofs: def.ofs };
-    }
-  }
-
-  def = ED_FindField(field);
-
-  if (field.length < MAX_FIELD_LEN) {
-    gefvCache[gefvCache_rep].pcache = def;
-    gefvCache[gefvCache_rep].field = field;
-    gefvCache_rep ^= 1;
-  }
-
-  if (def === null) {
-    return null;
-  }
-
-  return { accessor: ed._fieldAccessor, ofs: def.ofs };
+export function ED_FindFieldOffset(name: string): number {
+  const def = ED_FindField(name);
+  return def !== null ? def.ofs : -1;
 }
 
 /** For savegames */
@@ -509,7 +476,8 @@ export function ED_ParseEpair(
 ): boolean {
   const ofs = key.ofs;
 
-  switch (key.type & ~DEF_SAVEGLOBAL) {
+  const type = PR_DefType(key.type);
+  switch (type) {
     case ev_string:
       accessor.setInt32(ofs, ED_NewString(s));
       break;
@@ -553,8 +521,14 @@ export function ED_ParseEpair(
       break;
     }
 
-    default:
+    case ev_void:
+    case ev_pointer:
+    case ev_ext_integer:
+    case -1:
       break;
+    default: {
+      const _exhaustive: never = type;
+    }
   }
 
   return true;
@@ -795,11 +769,6 @@ function PR_InstallProgs(file: progs_file_t): void {
  * client's goes through PR_LoadClientProgs.
  */
 export function PR_LoadProgs(fileData: ArrayBuffer | null): void {
-  // flush the non-C variable lookup cache
-  for (let i = 0; i < GEFV_CACHESIZE; i++) {
-    gefvCache[i].field = "";
-  }
-
   // fileData is an ArrayBuffer of progs.dat
   if (fileData === null) {
     Sys_Error("PR_LoadProgs: couldn't load progs.dat");
@@ -830,13 +799,11 @@ export function PR_LoadProgs(fileData: ArrayBuffer | null): void {
   // bind "= #0" builtins by name, and reset per-progs builtin state
   pr_profile.initProgsBuiltins();
 
-  // Ironwail PR_LoadProgs (QCEXTFIELD): the field offsets of the
-  // extensions the engine reads, -1 when the progs doesn't declare them
-  const alphadef = ED_FindField("alpha");
-  pr_extfields.alpha = alphadef !== null ? alphadef.ofs : -1;
-  // QuakeSpasm sv_main.c reads GetEdictFieldValue(ent, "scale")
-  const scaledef = ED_FindField("scale");
-  pr_extfields.scale = scaledef !== null ? scaledef.ofs : -1;
+  // Ironwail PR_LoadProgs (QCEXTFIELD)
+  pr_extfields.alpha = ED_FindFieldOffset("alpha");
+  pr_extfields.scale = ED_FindFieldOffset("scale");
+  pr_extfields.gravity = ED_FindFieldOffset("gravity");
+  pr_extfields.items2 = ED_FindFieldOffset("items2");
 
   qcvm.pr_effects_mask = PR_FindSupportedEffects();
 

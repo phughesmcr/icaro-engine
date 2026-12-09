@@ -1,13 +1,18 @@
-// Origin: Ironwail Quake/host.c; Ironwail Quake/pr_cmds.c; Ironwail Quake/sbar.c
-// CSQC, the HUD set: Ironwail (3fa96fe) host.c CL_LoadCSProgs, pr_cmds.c's
-// client builtins and their rows of the builtin table, and the CSQC calls of
-// sbar.c Sbar_Draw and Sbar_IntermissionOverlay. The design, with the trust
-// rules for a server that isn't the player's own, is
-// docs/design/csqc-design-2026-12.md.
-//
-// Every call into the program switches to the client's VM and back
-// (PR_SwitchQCVM), and none is made unless the server's VM is active and idle:
-// the console redraws the screen while a program or the server runs.
+/**
+ * CSQC, the HUD set: Ironwail (3fa96fe) host.c CL_LoadCSProgs, pr_cmds.c's
+ * client builtins and their rows of the builtin table, and the CSQC calls of
+ * sbar.c Sbar_Draw and Sbar_IntermissionOverlay. The design, with the trust
+ * rules for a server that isn't the player's own, is
+ * docs/design/csqc-design-2026-12.md.
+ *
+ * Every call into the program switches to the client's VM and back
+ * (PR_SwitchQCVM), and none is made unless the server's VM is active and idle:
+ * the console redraws the screen while a program or the server runs.
+ *
+ * Origin: Ironwail Quake/host.c; Ironwail Quake/pr_cmds.c; Ironwail Quake/sbar.c
+ *
+ * @module
+ */
 
 import {
   Cbuf_AddText,
@@ -43,6 +48,7 @@ import {
   PICFLAG_AUTO,
   PICFLAG_BLOCK,
   PICFLAG_NOLOAD,
+  type qpic_t,
 } from "./gl_draw.ts";
 import { host_timing } from "../host_state.ts";
 import { COM_LoadFile } from "../pak/pak.ts";
@@ -292,7 +298,7 @@ function PF_cl_stringwidth(): void {
   );
 }
 
-function CSQC_Pic(parm: number) {
+function CSQC_Pic(parm: number): qpic_t | null {
   return Draw_CachePicQC(G_STRING(parm), PICFLAG_AUTO);
 }
 

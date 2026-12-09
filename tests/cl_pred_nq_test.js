@@ -200,7 +200,6 @@ SV_TestState({
     SV_Move: testSV_Move,
     SV_PointContents: testSV_PointContents,
     SV_LinkEdict: () => {},
-    GetEdictFieldValue: () => null,
     EDICT_TO_PROG: () => 0,
   },
   user: { V_CalcRoll: testV_CalcRoll },

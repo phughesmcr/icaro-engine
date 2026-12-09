@@ -1,10 +1,13 @@
-// Origin: WinQuake/pr_comp.h
-// defs shared with qcc
+/**
+ * The definitions a progs file shares with qcc: types, opcodes and the layout
+ * of its tables. C's func_t and string_t are plain numbers here.
+ *
+ * Origin: WinQuake/pr_comp.h; Ironwail Quake/pr_comp.h
+ *
+ * @module
+ */
 
-// type definitions (C: typedef int func_t; typedef int string_t;)
-// In JS these are just number values used as indices
-
-// etype_t
+/** etype_t: the type of a def, without DEF_SAVEGLOBAL */
 export const ev_void = 0;
 export const ev_string = 1;
 export const ev_float = 2;
@@ -13,6 +16,19 @@ export const ev_entity = 4;
 export const ev_field = 5;
 export const ev_function = 6;
 export const ev_pointer = 7;
+/** Ironwail pr_comp.h: a 32-bit integer, which only extension defs use */
+export const ev_ext_integer = 8;
+
+export type etype_t =
+  | typeof ev_void
+  | typeof ev_string
+  | typeof ev_float
+  | typeof ev_vector
+  | typeof ev_entity
+  | typeof ev_field
+  | typeof ev_function
+  | typeof ev_pointer
+  | typeof ev_ext_integer;
 
 // global offsets for parameter passing
 export const OFS_NULL = 0;
@@ -124,6 +140,16 @@ export class dstatement_t {
 
 // DEF_SAVEGLOBAL flag
 export const DEF_SAVEGLOBAL = 1 << 15;
+
+/**
+ * Icaro: a def's etype_t, or -1 for a number no etype_t has. A program's types
+ * aren't checked when it loads, so C switches on the raw number and its
+ * default case takes the rest; this lets a switch name every etype_t.
+ */
+export function PR_DefType(type: number): etype_t | -1 {
+  const t = type & ~DEF_SAVEGLOBAL;
+  return t >= ev_void && t <= ev_ext_integer ? t as etype_t : -1;
+}
 
 // ddef_t - definition of a global or field
 export class ddef_t {

@@ -31,8 +31,8 @@ import {
   PR_GetString,
   PROG_TO_EDICT,
 } from "../progs/progs.ts";
+import { pr_extfields } from "../progs/pr_edict.ts";
 import { PR_ExecuteProgram } from "../progs/pr_exec.ts";
-import { GetEdictFieldValue as _GetEdictFieldValue } from "../progs/pr_edict.ts";
 import {
   FL_FLY,
   FL_ONGROUND,
@@ -218,7 +218,6 @@ let sv_move_fn: typeof _SV_Move = _SV_Move;
 let sv_linkedict_fn: typeof _SV_LinkEdict = _SV_LinkEdict;
 let sv_pointcontents_fn: typeof _SV_PointContents = _SV_PointContents;
 let edict_to_prog_fn: typeof _EDICT_TO_PROG = _EDICT_TO_PROG;
-let getedictfieldvalue_fn: typeof _GetEdictFieldValue = _GetEdictFieldValue;
 
 /** world.c SV_Move, through the test seam */
 export function SV_Move(
@@ -247,21 +246,12 @@ export function EDICT_TO_PROG(e: edict_t): number {
   return edict_to_prog_fn(e);
 }
 
-/** pr_edict.c GetEdictFieldValue, through the test seam */
-export function GetEdictFieldValue(
-  ed: edict_t,
-  field: string,
-): ReturnType<typeof _GetEdictFieldValue> {
-  return getedictfieldvalue_fn(ed, field);
-}
-
 /** The call targets SV_Phys_TestHooks can replace */
 export interface sv_phys_hooks_t {
   SV_Move?: typeof _SV_Move;
   SV_LinkEdict?: typeof _SV_LinkEdict;
   SV_PointContents?: typeof _SV_PointContents;
   EDICT_TO_PROG?: typeof _EDICT_TO_PROG;
-  GetEdictFieldValue?: typeof _GetEdictFieldValue;
 }
 
 /**
@@ -286,10 +276,6 @@ export function SV_Phys_TestHooks(hooks: sv_phys_hooks_t): sv_phys_hooks_t {
   if (hooks.EDICT_TO_PROG !== undefined) {
     prev.EDICT_TO_PROG = edict_to_prog_fn;
     edict_to_prog_fn = hooks.EDICT_TO_PROG;
-  }
-  if (hooks.GetEdictFieldValue !== undefined) {
-    prev.GetEdictFieldValue = getedictfieldvalue_fn;
-    getedictfieldvalue_fn = hooks.GetEdictFieldValue;
   }
   return prev;
 }
@@ -591,11 +577,8 @@ export function SV_FlyMove(
 export function SV_AddGravity(ent: edict_t): void {
   let ent_gravity;
 
-  const val = GetEdictFieldValue != null ?
-    GetEdictFieldValue(ent, "gravity") :
-    null;
-  if (val != null) {
-    const gravity = val.accessor.getFloat(val.ofs);
+  if (pr_extfields.gravity >= 0) {
+    const gravity = ent._fieldAccessor.getFloat(pr_extfields.gravity);
     ent_gravity = gravity !== 0 ? gravity : 1.0;
   } else {
     ent_gravity = 1.0;

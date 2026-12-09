@@ -49,7 +49,13 @@ import {
   STAT_NONCLIENT,
   STAT_PING,
 } from "../engine_defs.ts";
-import { ev_entity, ev_float, ev_string, ev_vector } from "../progs/pr_comp.ts";
+import {
+  ev_entity,
+  ev_ext_integer,
+  ev_float,
+  ev_string,
+  ev_vector,
+} from "../progs/pr_comp.ts";
 import { Q_FloatToInt, Q_FormatFloat } from "../progs/pr_sprintf.ts";
 import "./progdefs.ts";
 import {
@@ -194,7 +200,6 @@ import {
   ED_ClearEdict,
   ED_LoadFromFile,
   ED_NewString,
-  GetEdictFieldValue,
   nomonsters,
   PR_AllocEdicts,
   pr_extfields,
@@ -659,9 +664,6 @@ export function SV_SendClientMessages() {
   // clear muzzle flashes
   SV_CleanupEnts();
 }
-
-/** Ironwail pr_comp.h etype_t ev_ext_integer */
-const ev_ext_integer = 8;
 
 /**
  * The longest //sts string sent, so its line fits the client's 1023
@@ -1582,10 +1584,9 @@ export function SV_WriteClientdataToMessage(
 
   // stuff the sigil bits into the high bits of items for sbar, or else
   // mix in the optional mission-pack items2 field
-  const items2 = GetEdictFieldValue(ent, "items2");
   let items;
-  if (items2 !== null) {
-    const value = items2.accessor.getFloat(items2.ofs) | 0;
+  if (pr_extfields.items2 >= 0) {
+    const value = ent._fieldAccessor.getFloat(pr_extfields.items2) | 0;
     items = (ent.v.items | 0) | (value << 23);
   } else {
     const serverflags =

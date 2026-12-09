@@ -22,7 +22,7 @@ import {
   Cvar_Set,
 } from "../src/core/console/cvar.ts";
 import { OFS_RETURN, OP_CALL0, OP_DONE } from "../src/core/progs/pr_comp.ts";
-import { PR_AllocEdicts } from "../src/core/progs/pr_edict.ts";
+import { PR_AllocEdicts, pr_extfields } from "../src/core/progs/pr_edict.ts";
 import {
   SOLID_BBOX,
   SOLID_BSP,
@@ -58,20 +58,10 @@ Deno.test("SV_AddGravity reads a custom gravity field", () => {
   const entity = new edict_t(1, gravityFieldOffset + 1);
   const oldFrametime = host_timing.host_frametime;
   const oldGravityValue = sv_gravity.value;
-  let fieldExists = true;
-  let requestedField = null;
-
-  const oldHooks = SV_Phys_TestHooks({
-    GetEdictFieldValue: (ent, field) => {
-      requestedField = field;
-      if (fieldExists !== true) {
-        return null;
-      }
-      return { accessor: ent._fieldAccessor, ofs: gravityFieldOffset };
-    },
-  });
+  const oldOffset = pr_extfields.gravity;
 
   try {
+    pr_extfields.gravity = gravityFieldOffset;
     sv_gravity.value = 800;
     host_timing.host_frametime = 0.01;
 
@@ -90,7 +80,8 @@ Deno.test("SV_AddGravity reads a custom gravity field", () => {
       "zero field default velocity",
     );
 
-    fieldExists = false;
+    pr_extfields.gravity = -1;
+    entity._fieldAccessor.setFloat(gravityFieldOffset, 0.5);
     entity.v.velocity[2] = 0;
     SV_AddGravity(entity);
     assertNear(
@@ -99,12 +90,8 @@ Deno.test("SV_AddGravity reads a custom gravity field", () => {
       0.00001,
       "missing field default velocity",
     );
-
-    if (requestedField !== "gravity") {
-      throw new Error(`expected gravity lookup, got ${requestedField}`);
-    }
   } finally {
-    SV_Phys_TestHooks(oldHooks);
+    pr_extfields.gravity = oldOffset;
     host_timing.host_frametime = oldFrametime;
     sv_gravity.value = oldGravityValue;
   }
@@ -583,7 +570,6 @@ Deno.test("physics plays the game's landing and splash sounds, or none", () => {
     let contents = CONTENTS_EMPTY;
     const prev = SV_Phys_TestHooks({
       SV_PointContents: () => contents,
-      GetEdictFieldValue: () => null, // no custom gravity
       SV_LinkEdict: () => {},
       // a floor under the entity
       SV_Move: (start) => ({

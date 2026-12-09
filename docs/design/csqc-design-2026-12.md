@@ -78,7 +78,7 @@ outside (the client's builtin table is in `cl_csqc.ts`):
 | `progs.ts`               | temp-string index, zone lists                                                    | offsets into one VM's string table                                 |
 | `progs.ts`               | `G_VECTOR` views                                                                 | keyed on `pr_globals_float`: every switch would rebuild (allocate) |
 | `pr_edict.ts`            | field, global and function name indexes                                          | keyed on the def tables: every switch would rebuild                |
-| `pr_edict.ts`            | `gefvCache`, `pr_extfields`                                                      | server only                                                        |
+| `pr_edict.ts`            | `pr_extfields`                                                                   | server only                                                        |
 | `pr_builtins.ts`         | `qctoken`                                                                        | tokens from one program must not reach the other                   |
 | `pr_cmds.ts`             | the builtin table                                                                | a second table, `csqc` slots; unlisted numbers stay `PF_Fixme`     |
 | `pr_cmds.ts`             | `sv_customstats`                                                                 | server only: loading `csprogs.dat` must not clear it               |
