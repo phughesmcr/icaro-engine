@@ -1,10 +1,13 @@
 /// <reference lib="dom" />
-// Origin: Icaro
-// Target-neutral CD/BGM music port (docs/archive/architecture-plan-2026-11.md
-// step 11, P3). Core sound/cmd/cvar/pak/umx hooks register into audio_port;
-// browser cd_audio.ts registers its playback driver here so cl_parse.ts and
-// other game/core code never import browser cd_audio.ts directly. in_web.ts
-// reads the sound levels for gamepad rumble here too.
+/**
+ * Target-neutral music port. The core's sound, command, cvar and pak functions
+ * register into audio_port; the browser's music driver (cd_audio.ts) calls them
+ * there and registers itself, so cl_parse.ts never imports browser code.
+ * in_web.ts reads the sound levels for gamepad rumble here too.
+ *
+ * Origin: Icaro
+ * @module
+ */
 
 import { Sys_Printf } from "./sys.ts";
 import type { CvarDesc } from "./vid_state.ts";
@@ -47,13 +50,11 @@ export interface AudioPort {
   cvarFindVar: (name: string) => unknown;
   cvarRegisterVariable: (v: CvarDesc) => void;
   cvarSetValue: (name: string, val: number) => void;
-  comCheckParm: (parm: string) => number;
   getLooseFileBasePaths: () => readonly string[];
   /** pak.ts COM_GameDirPakFile: a file in a game directory's paks, or null */
   gameDirPakFile: (gamedir: string, name: string) => PakFileRead | null;
   bgmvolume: { value: number };
   getAudioContext: () => AudioContext | null;
-  getMasterGain: () => GainNode | null;
   setSoundCallbacks: (cbs: SoundCallbacks) => void;
   /** snd_dma.ts S_UpdateLevels and the two levels it filters (gamepad rumble) */
   updateLevels: () => void;
@@ -62,15 +63,20 @@ export interface AudioPort {
   umxFindMusic: (bytes: Uint8Array) => UMXMusic | null;
 }
 
+/**
+ * What the client asks of the music driver. Its start-up, update and shutdown
+ * are the host's (ClientPlatform, cl_host.ts).
+ */
 export interface AudioDriver {
-  play: (track: number, looping: boolean) => void;
-  pause: () => void;
-  resume: () => void;
-  stop: () => void;
-  update: () => void;
-  init: () => number;
-  shutdown: () => void;
+  readonly play: (track: number, looping: boolean) => void;
+  readonly pause: () => void;
+  readonly resume: () => void;
 }
+
+/** pak.ts's part of the port */
+type AudioPakHooks = Pick<AudioPort, "gameDirPakFile">;
+/** snd_dma.ts's part: all the rest */
+type AudioSoundHooks = Omit<AudioPort, "gameDirPakFile">;
 
 export const audio_port: AudioPort = {
   conPrintf: (fmt: string, ...args: unknown[]) => Sys_Printf(fmt, ...args),
@@ -82,12 +88,10 @@ export const audio_port: AudioPort = {
   cvarFindVar: (_name: string) => null,
   cvarRegisterVariable: (_v: CvarDesc) => {},
   cvarSetValue: (_name: string, _val: number) => {},
-  comCheckParm: (_parm: string) => 0,
   getLooseFileBasePaths: () => [],
   gameDirPakFile: (_gamedir: string, _name: string) => null,
   bgmvolume: { value: 1 },
   getAudioContext: () => null,
-  getMasterGain: () => null,
   setSoundCallbacks: (_cbs: SoundCallbacks) => {},
   updateLevels: () => {},
   getHiFreqLevel: () => 0,
@@ -95,60 +99,28 @@ export const audio_port: AudioPort = {
   umxFindMusic: (_bytes: Uint8Array) => null,
 };
 
-export function AUDIO_RegisterPort(hooks: Partial<AudioPort>): void {
-  const target = audio_port as unknown as Record<string, unknown>;
-  for (const key of Object.keys(hooks)) {
-    const val = (hooks as Record<string, unknown>)[key];
-    if (Object.hasOwn(audio_port, key) && val !== undefined) {
-      target[key] = val;
-    }
-  }
+/** Fills in one module's part of the port, as that module loads */
+export function AUDIO_RegisterPort(
+  hooks: AudioSoundHooks | AudioPakHooks,
+): void {
+  Object.assign(audio_port, hooks);
 }
 
-const _driver: AudioDriver = {
-  play: (_track: number, _looping: boolean) => {},
-  pause: () => {},
-  resume: () => {},
-  stop: () => {},
-  update: () => {},
-  init: () => 0,
-  shutdown: () => {},
-};
+/** null without a music driver (a headless client) */
+let driver: AudioDriver | null = null;
 
-export function AUDIO_RegisterDriver(driver: Partial<AudioDriver>): void {
-  if (driver.play !== undefined) _driver.play = driver.play;
-  if (driver.pause !== undefined) _driver.pause = driver.pause;
-  if (driver.resume !== undefined) _driver.resume = driver.resume;
-  if (driver.stop !== undefined) _driver.stop = driver.stop;
-  if (driver.update !== undefined) _driver.update = driver.update;
-  if (driver.init !== undefined) _driver.init = driver.init;
-  if (driver.shutdown !== undefined) _driver.shutdown = driver.shutdown;
+export function AUDIO_RegisterDriver(music: AudioDriver): void {
+  driver = music;
 }
 
 export function CDAudio_Play(track: number, looping: boolean): void {
-  _driver.play(track, looping);
+  if (driver !== null) driver.play(track, looping);
 }
 
 export function CDAudio_Pause(): void {
-  _driver.pause();
+  if (driver !== null) driver.pause();
 }
 
 export function CDAudio_Resume(): void {
-  _driver.resume();
-}
-
-export function CDAudio_Stop(): void {
-  _driver.stop();
-}
-
-export function CDAudio_Update(): void {
-  _driver.update();
-}
-
-export function CDAudio_Init(): number {
-  return _driver.init();
-}
-
-export function CDAudio_Shutdown(): void {
-  _driver.shutdown();
+  if (driver !== null) driver.resume();
 }

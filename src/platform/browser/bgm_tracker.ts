@@ -1,20 +1,23 @@
-// Origin: Icaro
-// Tracker music (mod, s3m, xm, it, and the modules inside a umx) for the
-// background music player in cd_audio.ts. QuakeSpasm streams these through
-// libxmp, mikmod or modplug (snd_xmp.c, snd_mikmod.c, snd_modplug.c) into its
-// raw sample buffer; this port decodes them with libopenmpt and plays the
-// rendered chunks through Web Audio.
-//
-// libopenmpt is an Emscripten build (the wasm inlined in one ES module) that
-// is imported only when a tracker file is found, so the page load doesn't
-// pay for it. The import map pins it with an integrity hash (index.html).
-//
-// Rendering runs off the main thread inside an AudioWorkletProcessor
-// (bgm_tracker_worklet.js) when audioContext.audioWorklet is available, with
-// the main-thread chunk scheduler (BGM_TrackerPlayer) kept as a clean fallback
-// for non-secure contexts or minimal mocks without AudioWorklet.
-
 /// <reference lib="dom" />
+/**
+ * Tracker music (mod, s3m, xm, it, and the modules inside a umx) for the
+ * background music player in cd_audio.ts. QuakeSpasm streams these through
+ * libxmp, mikmod or modplug (snd_xmp.c, snd_mikmod.c, snd_modplug.c) into its
+ * raw sample buffer; this port decodes them with libopenmpt and plays the
+ * rendered chunks through Web Audio.
+ *
+ * Origin: Icaro
+ *
+ * libopenmpt is an Emscripten build (the wasm inlined in one ES module) that
+ * is imported only when a tracker file is found, so the page load doesn't
+ * pay for it. The import map pins it with an integrity hash (index.html).
+ *
+ * Rendering runs off the main thread inside an AudioWorkletProcessor
+ * (bgm_tracker_worklet.js) when audioContext.audioWorklet is available, with
+ * the main-thread chunk scheduler (BGM_TrackerPlayer) kept as a fallback for
+ * non-secure contexts, which have no AudioWorklet.
+ * @module
+ */
 
 // @ts-types="./libopenmpt.d.ts"
 import type { BGM_OpenMPT } from "libopenmpt";
@@ -29,6 +32,23 @@ const CHUNK_FRAMES = 8192;
 const START_DELAY = 0.05;
 /** Chunks rendered per pump at most, so filling the lookahead is spread out */
 const MAX_CHUNKS_PER_PUMP = 4;
+
+/**
+ * What holds the current music (cd_audio.ts): a tracker module here, or the
+ * media element. It starts paused, and resume() starts it.
+ */
+export interface MusicPlayer {
+  resume(): void;
+  pause(): void;
+  /** Stops the music for good */
+  destroy(): void;
+  /** music_loop */
+  setLoop(loop: boolean): void;
+  /** music_jump: carries on from the start of order */
+  jump(order: number): void;
+  /** Called each frame, to render ahead of the audio clock */
+  pump(): void;
+}
 
 const WORKLET_PROCESSOR_NAME = "icaro-tracker-processor";
 
@@ -66,14 +86,14 @@ export function BGM_SetTrackerLoader(
 
 /** Tests: enable or disable the AudioWorklet path (defaults to enabled). */
 export function BGM_SetWorkletEnabled(enabled: boolean): void {
-  workletEnabled = enabled === true;
+  workletEnabled = enabled;
 }
 
 /** True when ctx supports AudioWorklet off-thread decoding. */
 export function BGM_WorkletSupported(
   ctx: BaseAudioContext | null | undefined,
 ): boolean {
-  return workletEnabled === true &&
+  return workletEnabled &&
     ctx !== null && ctx !== undefined &&
     ctx.audioWorklet !== undefined && ctx.audioWorklet !== null &&
     typeof ctx.audioWorklet.addModule === "function" &&
@@ -129,7 +149,7 @@ class Slot {
  * A playing tracker module. Create with BGM_TrackerPlayer.create; the
  * player starts paused, and resume() starts it.
  */
-export class BGM_TrackerPlayer {
+export class BGM_TrackerPlayer implements MusicPlayer {
   declare lib: BGM_OpenMPT;
   declare ctx: BaseAudioContext;
   declare output: AudioNode;
@@ -389,22 +409,20 @@ export class BGM_TrackerPlayer {
  * (AudioWorkletNode). Same control surface as BGM_TrackerPlayer; pump() is a
  * no-op because the Web Audio rendering thread pulls PCM directly.
  */
-export class BGM_WorkletTrackerPlayer {
+export class BGM_WorkletTrackerPlayer implements MusicPlayer {
   declare node: AudioWorkletNode;
   declare onEnded: (() => void) | null;
   declare destroyed: boolean;
-  declare isWorklet: boolean;
 
   constructor(node: AudioWorkletNode, onEnded: (() => void) | null) {
     this.node = node;
     this.onEnded = onEnded;
     this.destroyed = false;
-    this.isWorklet = true;
 
     this.node.port.onmessage = (event) => {
       const msg = event?.data;
       if (msg !== null && typeof msg === "object" && msg.type === "ended") {
-        if (this.onEnded !== null && this.destroyed === false) {
+        if (this.onEnded !== null && !this.destroyed) {
           const cb = this.onEnded;
           this.onEnded = null;
           cb();
@@ -443,14 +461,14 @@ export class BGM_WorkletTrackerPlayer {
       };
       try {
         node.port.postMessage(
-          { type: "load", bytes: copy.buffer, loop: loop === true },
+          { type: "load", bytes: copy.buffer, loop },
           [copy.buffer],
         );
       } catch {
         node.port.postMessage({
           type: "load",
           bytes: copy,
-          loop: loop === true,
+          loop,
         });
       }
     });
@@ -470,8 +488,8 @@ export class BGM_WorkletTrackerPlayer {
   }
 
   setLoop(loop: boolean): void {
-    if (this.destroyed === true) return;
-    this.node.port.postMessage({ type: "loop", loop: loop === true });
+    if (this.destroyed) return;
+    this.node.port.postMessage({ type: "loop", loop });
   }
 
   pump(): void {
@@ -479,22 +497,22 @@ export class BGM_WorkletTrackerPlayer {
   }
 
   pause(): void {
-    if (this.destroyed === true) return;
+    if (this.destroyed) return;
     this.node.port.postMessage({ type: "pause" });
   }
 
   resume(): void {
-    if (this.destroyed === true) return;
+    if (this.destroyed) return;
     this.node.port.postMessage({ type: "resume" });
   }
 
   jump(order: number): void {
-    if (this.destroyed === true) return;
+    if (this.destroyed) return;
     this.node.port.postMessage({ type: "jump", order: order | 0 });
   }
 
   destroy(): void {
-    if (this.destroyed === true) return;
+    if (this.destroyed) return;
     this.destroyed = true;
     this.onEnded = null;
     this.node.port.onmessage = null;
@@ -516,17 +534,16 @@ export async function BGM_CreateTrackerPlayer(
   bytes: Uint8Array,
   loop: boolean,
   onEnded: (() => void) | null,
-): Promise<BGM_TrackerPlayer | BGM_WorkletTrackerPlayer | null> {
-  if (BGM_WorkletSupported(ctx) === true) {
+): Promise<MusicPlayer | null> {
+  if (BGM_WorkletSupported(ctx)) {
     try {
-      const workletPlayer = await BGM_WorkletTrackerPlayer.create(
+      return await BGM_WorkletTrackerPlayer.create(
         ctx,
         output,
         bytes,
         loop,
         onEnded,
       );
-      return workletPlayer;
     } catch {
       // Fall back to main-thread scheduler (e.g. non-secure context or CSP)
     }

@@ -24,7 +24,7 @@ import {
   Cmd_Exists,
 } from "../console/cmd.ts";
 import { Con_DPrintf, Con_Printf } from "../console/console.ts";
-import { COM_CheckParm, Q_atof } from "../common/common.ts";
+import { Q_atof } from "../common/common.ts";
 import { COM_GetLooseFileBasePaths } from "../pak/pak.ts";
 import { UMX_FindMusic } from "./snd_umx.ts";
 import {
@@ -1165,10 +1165,6 @@ function S_GetAudioContext(): AudioContext | null {
   return output !== null ? output.context : null;
 }
 
-function S_GetMasterGain(): GainNode | null {
-  return output !== null ? output.masterGain : null;
-}
-
 AUDIO_RegisterPort({
   conPrintf: Con_Printf,
   conDPrintf: Con_DPrintf,
@@ -1179,11 +1175,9 @@ AUDIO_RegisterPort({
   cvarFindVar: Cvar_FindVar,
   cvarRegisterVariable: Cvar_RegisterVariable,
   cvarSetValue: Cvar_SetValue,
-  comCheckParm: COM_CheckParm,
   getLooseFileBasePaths: COM_GetLooseFileBasePaths,
   bgmvolume: bgmvolume,
   getAudioContext: S_GetAudioContext,
-  getMasterGain: S_GetMasterGain,
   setSoundCallbacks: S_SetCallbacks,
   updateLevels: S_UpdateLevels,
   getHiFreqLevel: S_GetHiFreqLevel,
