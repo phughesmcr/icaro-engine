@@ -42,6 +42,7 @@ float COMP_SWIM = 160;		// units a second when he swims
 float COMP_DROP = 18;		// a waypoint this far below, out of walkmove's reach, is a drop
 
 .float comp_moving;
+.float comp_rise;		// swimming up to a waypoint: straight up first, to a little above it
 .float comp_step;
 .float comp_lost;		// seconds since he last had a path and made progress
 .float comp_checktime;
@@ -159,12 +160,17 @@ Whether his origin is in water or slime. (A monster's waterlevel is only ever
 set to 1 by the engine, as in id's SV_CheckWaterTransition, and is -1 out of
 water, so it is no use here.)
 */
-float() comp_inwater =
+float(vector where) comp_wet =
 {
 	local float c;
 
-	c = pointcontents(self.origin);
+	c = pointcontents(where);
 	return c == CONTENT_WATER || c == CONTENT_SLIME;
+};
+
+float() comp_inwater =
+{
+	return comp_wet(self.origin);
 };
 
 /*
@@ -189,6 +195,7 @@ void() comp_land =
 		return;
 	self.velocity = '0 0 0';
 	self.movetype = MOVETYPE_STEP;
+	self.comp_rise = FALSE;
 };
 
 void(entity leader) comp_catchup =
@@ -454,6 +461,11 @@ void() comp_think =
 	self.ideal_yaw = vectoyaw(delta);
 	changeyaw();
 
+	// in water with the leader far below him, he dives for him: the graph's
+	// way into a pool is a drop from the bank, whose node is above
+	if (comp_inwater() && wp_z > self.origin_z + COMP_DROP && leader.origin_z < self.origin_z - 48)
+		wp = leader.origin;
+
 	// in water that is over his head, or with his feet off the floor, or with
 	// a way up out of it, he swims straight at the waypoint; and he keeps on
 	// to a waypoint above him until he is there
@@ -462,16 +474,39 @@ void() comp_think =
 	{
 		if (!(self.flags & FL_ONGROUND) || wp_z > self.origin_z + COMP_DROP)
 			swimming = TRUE;
-		else if (pointcontents(self.origin + '0 0 30') == CONTENT_WATER)
+		else if (comp_wet(self.origin + '0 0 30'))
 			swimming = TRUE;
 	}
-	else if (self.movetype == MOVETYPE_FLY && wp_z > self.origin_z - 8)
+	else if (self.movetype == MOVETYPE_FLY && wp_z > self.origin_z - 16)
 		swimming = TRUE;
 	if (swimming)
 	{
 		self.movetype = MOVETYPE_FLY;
 		self.flags = self.flags - (self.flags & FL_ONGROUND);
-		self.velocity = normalize(wp - self.origin) * COMP_SWIM;
+		if (wp_z > self.origin_z + COMP_DROP)
+			self.comp_rise = TRUE;
+		if (self.comp_rise && self.origin_z >= wp_z + 12)
+			self.comp_rise = FALSE;
+		if (self.comp_rise)
+		{
+			// up out of the water: straight up to a little above the
+			// waypoint, then across to it, as the way from node to node cuts
+			// the corner of the shaft's wall
+			self.velocity = '0 0 1' * COMP_SWIM;
+		}
+		else if (wp_z < self.origin_z - COMP_DROP && vlen(wp - self.origin - ('0 0 1' * (wp_z - self.origin_z))) > 8)
+		{
+			// down to a waypoint below: across to it first (slowing as he
+			// gets there, so he does not overshoot), then down
+			delta = wp - self.origin;
+			delta_z = 0;
+			diff = vlen(delta) * 8;
+			if (diff > COMP_SWIM)
+				diff = COMP_SWIM;
+			self.velocity = normalize(delta) * diff;
+		}
+		else
+			self.velocity = normalize(wp - self.origin) * COMP_SWIM;
 		walked = TRUE;
 	}
 	else

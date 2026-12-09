@@ -135,8 +135,13 @@ long as he is in it over his head, off the floor, or has a waypoint above him
 to reach, and he flies straight at the next waypoint at 160 units a second. A
 monster's `waterlevel` is only ever 1 in the engine (id's
 `SV_CheckWaterTransition`), so he asks `pointcontents` instead. He wades
-(walks) where the water is shallow. `check/terrain.js` runs six cases on lq_e1m1
-and lq_e1m3: two drops, into the slime pit, into a pool, down a shaft and back
+(walks) where the water is shallow. Up out of water he rises straight up to a
+little above the waypoint and then goes across it (the graph's link from node to
+node cuts the shaft's corner); down, he goes across first and then down. He
+does not always find a hull-wide hole in a pool's floor (on lq_e1m1, at
+160,-944,-232, he hovers over it and stays within the leader's reach, 75 units
+above them). `check/terrain.js` runs six cases on lq_e1m1 and lq_e1m3: two
+drops, into the slime pit and out of it onto the bank, and down a shaft and
 up it.
 
 ## What he does not do

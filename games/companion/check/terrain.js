@@ -11,7 +11,8 @@
 // Drops: the engine's walk graph has drop links, and a step of more than 18
 // units is out of walkmove's reach, so he goes off the ledge (comp_think).
 // Water: he swims along the graph's water links, straight at the next
-// waypoint, and walks again once out.
+// waypoint (straight up a shaft first, then across the lip), and walks again
+// once out.
 const CASES = [
   {
     map: "lq_e1m1",
@@ -33,9 +34,9 @@ const CASES = [
   },
   {
     map: "lq_e1m1",
-    name: "into a pool, through water",
-    grix: [160, -976, -93],
-    player: [160, -944, -232],
+    name: "up out of the slime pit onto the bank, the player 190 units on",
+    grix: [384, 640, -376],
+    player: [224, 528, 24],
   },
   {
     map: "lq_e1m3",
