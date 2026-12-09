@@ -252,3 +252,88 @@ export function snapshot_gaps(
   longest = Math.max(longest, seconds - last);
   return { count: times.length, maxGapMs: Math.round(longest * 1000) };
 }
+
+/** The middle of the values (the mean of the two middle ones if even) */
+export function netplay_median(values: number[]): number {
+  if (values.length === 0) return 0;
+  const sorted = values.slice().sort((a, b) => a - b);
+  const mid = sorted.length >> 1;
+  return sorted.length % 2 === 1 ?
+    sorted[mid] :
+    (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+/** One statistic over the runs of a script */
+export interface netplay_spread_t {
+  median: number;
+  min: number;
+  max: number;
+}
+
+export function netplay_spread(values: number[]): netplay_spread_t {
+  return {
+    median: netplay_median(values),
+    min: values.length > 0 ? Math.min(...values) : 0,
+    max: values.length > 0 ? Math.max(...values) : 0,
+  };
+}
+
+/** What one client measured in one run: the part netplay_stable reads */
+export interface netplay_run_client_t {
+  name: string;
+  health: number;
+  predictionError: {
+    count: number;
+    mean: number;
+    p50: number;
+    p95: number;
+    max: number;
+    dropped: number;
+  };
+}
+
+export interface netplay_stable_client_t {
+  name: string;
+  /** Runs it counts in: alive, with acknowledged moves and no overwritten records */
+  runs: number;
+  /** Per-run mean, p50, p95 and max prediction error, over the runs */
+  mean: netplay_spread_t;
+  p50: netplay_spread_t;
+  p95: netplay_spread_t;
+  max: netplay_spread_t;
+}
+
+/**
+ * The prediction error of each client over all of a script's runs, as the
+ * median and range of its per-run figures. A run's mean is driven by a few
+ * large errors (a respawn, a stall, a jump landed a frame early), so the
+ * median of the means is what to compare between two builds; min and max say
+ * how far one run can stray. The client in slot i of one run is the one in
+ * slot i of the next. A run where it died, has no acknowledged moves or
+ * overwritten records doesn't count.
+ */
+export function netplay_stable(
+  runs: netplay_run_client_t[][],
+): netplay_stable_client_t[] {
+  const count = runs.reduce((n, clients) => Math.max(n, clients.length), 0);
+  const out: netplay_stable_client_t[] = [];
+  for (let i = 0; i < count; i++) {
+    const used = runs.flatMap((clients) => {
+      const c = clients[i];
+      if (c === undefined) return [];
+      const e = c.predictionError;
+      return c.health > 0 && e.count > 0 && e.dropped === 0 ? [c] : [];
+    });
+    const of = (pick: (e: netplay_run_client_t["predictionError"]) => number) =>
+      netplay_spread(used.map((c) => pick(c.predictionError)));
+    out.push({
+      name: runs.find((clients) => clients[i] !== undefined)![i].name,
+      runs: used.length,
+      mean: of((e) => e.mean),
+      p50: of((e) => e.p50),
+      p95: of((e) => e.p95),
+      max: of((e) => e.max),
+    });
+  }
+  return out;
+}

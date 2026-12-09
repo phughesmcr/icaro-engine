@@ -145,12 +145,15 @@ export function R_DrawSequentialPoly(s: msurface_t): void {
     const renderGroup = currentRenderGroup || worldGroup;
     if (s.polys && renderGroup) {
       // a drawn surface has a texture (Mod_LoadTexinfo)
-      R_ReadFrameClock(); // the engine sends turb surfaces to waterchain
-      R_DrawTurbSurface(
-        s,
-        R_TextureAnimationFrame(s.texinfo!.texture!, 0), // the world's frame
-        renderGroup,
-      );
+      const texture = s.texinfo?.texture ?? null;
+      if (texture !== null) {
+        R_ReadFrameClock(); // the engine sends turb surfaces to waterchain
+        R_DrawTurbSurface(
+          s,
+          R_TextureAnimationFrame(texture, 0), // the world's frame
+          renderGroup,
+        );
+      }
     }
 
     return;
@@ -180,7 +183,9 @@ export function R_RenderBrushPoly(fa: msurface_t): void {
   // a drawn surface has a texture (Mod_LoadTexinfo)
   // (the clock is the one R_DrawWorld read for this frame)
   // only the world draws through here, and its frame is 0 (R_DrawWorld)
-  const t = R_TextureAnimationFrame(fa.texinfo!.texture!, 0);
+  const faTexture = fa.texinfo?.texture ?? null;
+  if (faTexture === null) return;
+  const t = R_TextureAnimationFrame(faTexture, 0);
 
   if (fa.flags & SURF_DRAWTURB) {
     const renderGroup = currentRenderGroup || worldGroup;
@@ -319,14 +324,16 @@ export function R_RecursiveWorldNode(node: mnode_t | mleaf_t | null): void {
 
         // if sorting by texture, just store it out
         if (gl_texsort.value) {
+          // a world face has a texture (Mod_LoadTexinfo)
+          const surfTexture = surf.texinfo?.texture ?? null;
+          if (surfTexture === null) continue;
           if (
             !mirror ||
-            // a world face has a texture (Mod_LoadTexinfo); textures is set
-            // when there are surfaces
-            surf.texinfo!.texture !== worldmodel.textures![mirrortexturenum]
+            // textures is set when there are surfaces
+            surfTexture !== worldmodel.textures![mirrortexturenum]
           ) {
-            surf.texturechain = surf.texinfo!.texture!.texturechain;
-            surf.texinfo!.texture!.texturechain = surf;
+            surf.texturechain = surfTexture.texturechain;
+            surfTexture.texturechain = surf;
           }
         } else if (surf.flags & SURF_DRAWSKY) {
           surf.texturechain = skychain;
@@ -468,7 +475,7 @@ export function R_DrawWaterSurfaces(): void {
 
     for (let s: msurface_t | null = waterchain; s; s = s.texturechain) {
       if (s.polys && worldGroup) {
-        R_DrawTurbSurface(s, s.texinfo!.texture, worldGroup); // a face
+        R_DrawTurbSurface(s, s.texinfo?.texture ?? null, worldGroup); // a face
       }
     }
 
@@ -706,7 +713,6 @@ export function BuildSurfaceDisplayList(fa: msurface_t, model: model_t): void {
   const pedges = model.edges!;
   const vertexes = model.vertexes!;
   const lnumverts = fa.numedges;
-
   // create glpoly_t equivalent
   const poly = {
     next: fa.polys,
@@ -718,47 +724,59 @@ export function BuildSurfaceDisplayList(fa: msurface_t, model: model_t): void {
 
   fa.polys = poly;
 
-  for (let i = 0; i < lnumverts; i++) {
-    const lindex = model.surfedges![fa.firstedge + i];
-    let vec;
-
-    if (lindex > 0) {
-      const r_pedge = pedges[lindex];
-      vec = vertexes[r_pedge.v[0]].position;
-    } else {
-      const r_pedge = pedges[-lindex];
-      vec = vertexes[r_pedge.v[1]].position;
+  if (lnumverts > 0) {
+    const info = fa.texinfo;
+    const texture = info === null || info === undefined ? null : info.texture;
+    if (info === null || info === undefined || texture === null) {
+      throw new Error(
+        "BuildSurfaceDisplayList: face without a texinfo texture",
+      );
     }
+    const vecS = info.vecs[0];
+    const vecT = info.vecs[1];
 
-    // texture coordinates
-    let s = DotProduct(vec, fa.texinfo!.vecs[0]) + fa.texinfo!.vecs[0][3];
-    s /= fa.texinfo!.texture!.width;
+    for (let i = 0; i < lnumverts; i++) {
+      const lindex = model.surfedges![fa.firstedge + i];
+      let vec;
 
-    let t = DotProduct(vec, fa.texinfo!.vecs[1]) + fa.texinfo!.vecs[1][3];
-    t /= fa.texinfo!.texture!.height;
+      if (lindex > 0) {
+        const r_pedge = pedges[lindex];
+        vec = vertexes[r_pedge.v[0]].position;
+      } else {
+        const r_pedge = pedges[-lindex];
+        vec = vertexes[r_pedge.v[1]].position;
+      }
 
-    const vi = i * VERTEXSIZE;
-    poly.verts[vi + 0] = vec[0];
-    poly.verts[vi + 1] = vec[1];
-    poly.verts[vi + 2] = vec[2];
-    poly.verts[vi + 3] = s;
-    poly.verts[vi + 4] = t;
+      // texture coordinates
+      let s = DotProduct(vec, vecS) + vecS[3];
+      s /= texture.width;
 
-    // lightmap texture coordinates
-    s = DotProduct(vec, fa.texinfo!.vecs[0]) + fa.texinfo!.vecs[0][3];
-    s -= fa.texturemins[0];
-    s += fa.light_s * 16;
-    s += 8;
-    s /= BLOCK_WIDTH * 16;
+      let t = DotProduct(vec, vecT) + vecT[3];
+      t /= texture.height;
 
-    t = DotProduct(vec, fa.texinfo!.vecs[1]) + fa.texinfo!.vecs[1][3];
-    t -= fa.texturemins[1];
-    t += fa.light_t * 16;
-    t += 8;
-    t /= BLOCK_HEIGHT * 16;
+      const vi = i * VERTEXSIZE;
+      poly.verts[vi + 0] = vec[0];
+      poly.verts[vi + 1] = vec[1];
+      poly.verts[vi + 2] = vec[2];
+      poly.verts[vi + 3] = s;
+      poly.verts[vi + 4] = t;
 
-    poly.verts[vi + 5] = s;
-    poly.verts[vi + 6] = t;
+      // lightmap texture coordinates
+      s = DotProduct(vec, vecS) + vecS[3];
+      s -= fa.texturemins[0];
+      s += fa.light_s * 16;
+      s += 8;
+      s /= BLOCK_WIDTH * 16;
+
+      t = DotProduct(vec, vecT) + vecT[3];
+      t -= fa.texturemins[1];
+      t += fa.light_t * 16;
+      t += 8;
+      t /= BLOCK_HEIGHT * 16;
+
+      poly.verts[vi + 5] = s;
+      poly.verts[vi + 6] = t;
+    }
   }
 
   // remove co-linear points

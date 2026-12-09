@@ -135,10 +135,15 @@ export default {
 - Clients join one at a time, so client `i` has player slot `i`. `join` plays
   right after signon, before the next one connects (it ends 0.2 s after its last
   command). `moves` plays in the window, which all clients start together.
-- **Spawns.** A room is deathmatch, which picks spawn points at random;
-  `coop: true` makes it coop. On Icaro's base maps, coop gives clients that
-  have not moved the same points in every run (`base/qc/README.md`, "More than
-  one player"), so use it when runs must compare. On a map with fewer spawn
+- **Spawns.** A room is deathmatch, which picks spawn points with QuakeC's
+  `random()`. The room's random numbers are seeded with the script's `seed`
+  (`-netplayseed`, read by `room_preload.ts`), so runs of a script with the same
+  seed put the same clients on the same points: unseeded, a run could spawn two
+  players on one point, or a player where it died (health 0 or -10 at the
+  end), and its mean prediction error was several times a quiet run's.
+  `coop: true` makes it coop instead; on Icaro's base maps it gives clients that
+  have not moved the same points whatever the seed (`base/qc/README.md`, "More
+  than one player"). Change `seed` to try other points. On a map with fewer spawn
   points than players (LibreQuake's `start` in deathmatch, say), they telefrag
   each other: give a client a `join` that takes it away, and check `health` and
   `travelled` in the results, since a dead player records no prediction error.
@@ -148,7 +153,7 @@ export default {
 ## Results
 
 Each run description gives
-`{ map, seconds, settle, seed, runs, results }`, and `results` has one
+`{ map, seconds, settle, seed, runs, results, stable }`, and `results` has one
 `{ port, room, flooded, clients }` per run (`flooded`: the clients whose moves the
 room's flood limit has refused). Each client has:
 
@@ -173,12 +178,62 @@ The counts cover the window only. `bytes` are counted at the socket, so
 threw away before sending; in a lagged client they are also shifted by the lag.
 The metrics themselves are `src/app/dev/netplay.ts`'s.
 
+## Comparing two builds
+
+`stable` is the number to gate on. For each client slot it gives the median,
+`min` and `max` over the script's runs of that client's per-run `mean`, `p50`,
+`p95` and `max` prediction error (`runs` is how many runs count: not those where
+it died, had no acknowledged moves or lost records). The same medians print on
+stderr, one line a client. A run's mean is driven by a few large errors (a
+respawn, a stall, a landing a frame early), so compare the medians of `mean`,
+with `runs` of 8 or more, and read the range as how far one run strays. The
+older fields are unchanged: `predictionError` and `errors` per client per run
+are what they were.
+
+```bash
+deno task netplay path/to/script.js  # "runs": 8 in the script
+```
+
+Spawns are the largest source of run-to-run noise, and the room's seeded
+`random()` (above) removes it. The rest is real time: the clients' frames, the
+server's ticks and the OS's scheduling. Measured 2026-12-09 on a 12-core Apple
+Silicon Mac with other sessions running (load average 2.3 to 5.6), three
+batches of 8 runs of each of two scripts, before and after seeding:
+
+- `cell`: 4 clients on `lqdm7` (LibreQuake), `lag: 100, jitter: 20, loss: 5` at
+  the socket, 9.6 s, the paced moves of `scenarios/baseline.js`.
+- `cmd`: 2 clients on `lqdm1`; one walks, the other runs `god`, `pause` twice,
+  `kill` and `noclip`, 8 s.
+
+| per-run mean prediction error | before seeding (3 batches of 8)       | after (3 batches of 8) |
+| ----------------------------- | ------------------------------------- | ---------------------- |
+| `cell`, all clients pooled    | 0.17 to 0.62, medians 0.44, 0.37, 0.29 | 0.15 to 0.28, medians 0.21, 0.21, 0.20 |
+| `cmd`, the walking client     | 0.10 to 0.35, medians 0.12, 0.14, 0.16 | 0.34 to 0.37, medians 0.36, 0.35, 0.35 |
+| `cmd`, the `kill` client      | 1.20 to 9.12, medians 6.0, 4.7, 4.3    | 4.58 to 4.95, medians 4.83, 4.86, 4.83 |
+
+Before, 14 of the 24 runs of `cell` ended with a player dead (a mean of 1.1
+to 2.8 for that client), and the `kill` client's respawn went to a different
+point each run. After seeding, the three batches' medians agree within 0.01 on
+`cmd` and 0.01 on `cell`, and no player died. A change of about 10 % in the
+client's ground friction (`cl_pred.ts`, deliberately) moved the walking client's
+`cmd` median from 0.35 to 0.39 with a range of 0.38 to 0.40 (the clean
+batches' ranges were 0.34 to 0.37), and a change of 50 % to 0.55 (0.53 to 0.56).
+These ranges are these scripts' on this machine: a longer window, another map
+or a busier machine needs its own.
+
+Without a seed the room is not reproducible. Anything that uses the room's own
+random numbers (monsters, `random()` in a mod) follows the seed too, and so
+does the order they are called in: a different build of the QuakeC or the engine
+may spend them differently and move the spawns.
+
 ## Noise
 
 The room and the clients run in real time. A seed fixes which of a
-connection's messages are lost, counted from the connection's first, but not
-which of them fall in the window, nor the timing of frames and ticks, so no two
-runs are identical.
+connection's messages are lost, counted from the connection's first, and the
+room's `random()`, but not which of the messages fall in the window, nor the
+timing of frames and ticks, so no two runs are identical. The ranges below
+were measured before the room was seeded, in coop on Icaro's base, which never
+varied the spawns; they still stand.
 
 Measured 2026-12-04 on a 12-core Apple Silicon Mac, with the test's script
 (`tests/net/netplay_run_test.js`: Icaro's base, `start`, 3 s, seed 3, two

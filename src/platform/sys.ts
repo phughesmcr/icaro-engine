@@ -325,7 +325,9 @@ export function Sys_ConnectURL(
  */
 export function Sys_PageURL(roomId?: string | null): string {
   const params = new URLSearchParams();
-  if (roomId) params.set("room", roomId);
+  if (roomId !== null && roomId !== undefined && roomId !== "") {
+    params.set("room", roomId);
+  }
   const current = new URLSearchParams(globalThis.location.search);
   const game = current.get("game");
   if (game !== null) params.set("game", game);

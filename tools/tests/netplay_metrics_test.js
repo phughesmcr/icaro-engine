@@ -3,6 +3,8 @@
 import {
   drawn_steps,
   netplay_input_probe,
+  netplay_median,
+  netplay_stable,
   snapshot_gaps,
 } from "../netplay/metrics.ts";
 import { assert, assertEqual } from "../../tests/support/assert.js";
@@ -72,4 +74,47 @@ Deno.test("the longest snapshot gap counts the window's ends", () => {
   assertEqual(inside.maxGapMs, 250, "between two snapshots");
   assertEqual(snapshot_gaps([0.05, 0.1], 1).maxGapMs, 900, "at the end");
   assertEqual(snapshot_gaps([], 2).maxGapMs, 2000, "none at all");
+});
+
+const client = (name, mean, extra = {}) => ({
+  name,
+  health: 100,
+  predictionError: {
+    count: 100,
+    mean,
+    p50: mean / 2,
+    p95: mean * 2,
+    max: mean * 10,
+    dropped: 0,
+    ...extra,
+  },
+});
+
+Deno.test("netplay_stable takes the median of per-run figures, so one bad run doesn't move it", () => {
+  const runs = [0.2, 0.25, 0.3, 14, 0.22].map((m) => [client("a", m)]);
+  const [a] = netplay_stable(runs);
+  assertEqual(a.runs, 5, "runs counted");
+  assertEqual(a.mean.median, 0.25, "median");
+  assertEqual(a.mean.min, 0.2, "min");
+  assertEqual(a.mean.max, 14, "max");
+  assertEqual(a.p95.median, 0.5, "p95 median");
+});
+
+Deno.test("netplay_stable skips runs where a client died, had no acks or lost records, per slot", () => {
+  const runs = [
+    [client("a", 1), client("b", 5)],
+    [client("a", 3, { dropped: 2 }), client("b", 7)],
+    [client("a", 2), client("b", 9, { count: 0 })],
+    [{ ...client("a", 99), health: 0 }, client("b", 6)],
+  ];
+  const [a, b] = netplay_stable(runs);
+  assertEqual(
+    a.runs + "/" + a.mean.median,
+    "2/1.5",
+    "a: runs 0 and 2 (died or overwritten skipped)",
+  );
+  assertEqual(b.runs + "/" + b.mean.median, "3/6", "b: no-ack run skipped");
+  assertEqual(netplay_stable([]).length, 0, "no runs");
+  assertEqual(netplay_median([]), 0, "empty median");
+  assertEqual(netplay_median([3, 1, 2, 10]), 2.5, "even median");
 });

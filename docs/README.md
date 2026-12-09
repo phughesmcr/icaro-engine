@@ -25,7 +25,8 @@ with them weren't rechecked, except where a doc says so.
 - `audit/`: the November 2026 audit against `vision.md` (runtime and standard
   compatibility, rendering, multiplayer security, architecture).
   `audit/README.md` has the decisions, roadmap and status; the track files are
-  snapshots.
+  snapshots. `audit/fteqw-review-2026-12.md` is a December 2026 review of
+  `src/` against FTEQW: ranked robustness and security findings.
 - `base-content.md`: Icaro's own base content (`?base=icaro`) and engine pak.
   Steps 1 to 10 are built; the intro design's step 4 replaces step 11.
 - `librequake-content.md`: LibreQuake as the browser's standard content (intro
@@ -33,6 +34,10 @@ with them weren't rechecked, except where a doc says so.
 - `mobile-roadmap.md`: mobile review and ranked roadmap. All three tiers are
   built but the store wrappers (item 23); tested on one phone, tier 3 only in
   emulation.
+
+- `browser-check-2026-12-09.md`: a browser check of `dev` at `adc758a`, after
+  the TypeScript refactor: both renderers, menus, HUD, audio and touch. A
+  snapshot; it found nothing to fix.
 
 - `netplay-baseline-2026-12.md`: step 9.5's measurements of netplay before the
   Phase 9 fixes (inputs, prediction error, remote players, cost), the gaps
