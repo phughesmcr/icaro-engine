@@ -842,7 +842,7 @@ export async function WT_Connect(host: string | null): Promise<QSocket | null> {
     roomId = urlObj.searchParams.get("room");
     // Remove room param from URL for the actual connection
     // (we send it via the lobby protocol instead)
-    if (roomId) {
+    if (roomId !== null && roomId !== "") {
       urlObj.searchParams.delete("room");
       url = urlObj.toString();
     }
@@ -852,7 +852,8 @@ export async function WT_Connect(host: string | null): Promise<QSocket | null> {
 
   Con_Printf(
     "WebTransport connecting to " + url +
-      (roomId ? " (room: " + roomId + ")" : "") + "\n",
+      (roomId !== null && roomId !== "" ? " (room: " + roomId + ")" : "") +
+      "\n",
   );
 
   const attempt = new NetConnectAttempt<WebTransport>(
@@ -945,7 +946,8 @@ async function _WT_ConnectViaLobby(
     // Check if lobby is redirecting us to a room server
     let roomPort: unknown = null;
     if (
-      firstMsg.type === LOBBY_ROOMS && firstMsg.data && firstMsg.data.length > 0
+      firstMsg.type === LOBBY_ROOMS && firstMsg.data != null &&
+      firstMsg.data.length > 0
     ) {
       try {
         const roomInfo = JSON.parse(new TextDecoder().decode(firstMsg.data));

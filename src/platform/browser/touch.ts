@@ -427,7 +427,7 @@ export function Touch_IsMobile(): boolean {
 
   if (typeof navigator === "undefined") return false;
   return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
-    navigator.userAgent || "",
+    navigator.userAgent ?? "",
   );
 }
 
@@ -443,7 +443,7 @@ export function Touch_IsTouchCapable(): boolean {
 
 function makeDiv(id: string | null, css: string): HTMLElement {
   const el = document.createElement("div");
-  if (id) el.id = id;
+  if (id !== null && id !== "") el.id = id;
   el.style.cssText = css;
   return el;
 }
@@ -1041,7 +1041,7 @@ function Touch_CreateSysBar(container: HTMLElement): void {
 
   backButton = makeSysButton("touch-back", "← Back");
   keyboardButton = makeSysButton("touch-keyboard", "⌨");
-  keyboardButton.setAttribute &&
+  typeof keyboardButton.setAttribute === "function" &&
     keyboardButton.setAttribute("aria-label", "Keyboard");
   sysBar.appendChild(backButton);
   sysBar.appendChild(keyboardButton);
@@ -1058,17 +1058,17 @@ function Touch_CreateSysBar(container: HTMLElement): void {
   keyboardInput = document.createElement("input");
   keyboardInput.id = "touch-keyboard-input";
   keyboardInput.type = "text";
-  keyboardInput.setAttribute &&
+  typeof keyboardInput.setAttribute === "function" &&
     keyboardInput.setAttribute("aria-label", "Text to send to the game");
-  keyboardInput.setAttribute &&
+  typeof keyboardInput.setAttribute === "function" &&
     keyboardInput.setAttribute("autocapitalize", "off");
-  keyboardInput.setAttribute &&
+  typeof keyboardInput.setAttribute === "function" &&
     keyboardInput.setAttribute("autocomplete", "off");
-  keyboardInput.setAttribute &&
+  typeof keyboardInput.setAttribute === "function" &&
     keyboardInput.setAttribute("autocorrect", "off");
-  keyboardInput.setAttribute &&
+  typeof keyboardInput.setAttribute === "function" &&
     keyboardInput.setAttribute("spellcheck", "false");
-  keyboardInput.setAttribute &&
+  typeof keyboardInput.setAttribute === "function" &&
     keyboardInput.setAttribute("enterkeyhint", "send");
   // 16px stops iOS zooming in on focus; off-screen but focusable
   keyboardInput.style.cssText = `
@@ -1113,7 +1113,7 @@ function makeSysButton(id: string, text: string): HTMLElement {
 type KeyboardInputEvent = Event & { inputType?: string; data?: string | null };
 
 function onKeyboardInput(e: KeyboardInputEvent): void {
-  const type = e.inputType || "";
+  const type = e.inputType ?? "";
   if (type.startsWith("delete")) {
     pressKey(K_BACKSPACE);
   } else if (type === "insertLineBreak") {
@@ -1265,7 +1265,10 @@ function Menu_HandleTouchEnd(e: TouchEvent): void {
 
   // Tap: pass coordinates relative to the surface the menu is drawn into
   const surface = menuSurfaceGetter !== null ? menuSurfaceGetter() : null;
-  if (surface != null && surface.getBoundingClientRect) {
+  if (
+    surface != null &&
+    typeof surface.getBoundingClientRect === "function"
+  ) {
     const rect = surface.getBoundingClientRect();
     menuTouchCallback(
       touch.clientX - rect.left,
@@ -1291,7 +1294,10 @@ function haptic(ms: number): void {
   if (touch_haptics.value === 0 || typeof navigator === "undefined") return;
   if (typeof navigator.vibrate !== "function") return; // iOS has none
   // Chrome logs an error for vibrate before the first real tap
-  if (navigator.userActivation && !navigator.userActivation.hasBeenActive) {
+  if (
+    navigator.userActivation !== undefined &&
+    !navigator.userActivation.hasBeenActive
+  ) {
     return;
   }
   navigator.vibrate(ms);
@@ -1462,7 +1468,7 @@ function onTapTouchStart(b: TapButton, e: TouchEvent): void {
 
 function onTapTouchEnd(b: TapButton, e: TouchEvent): void {
   e.preventDefault();
-  if (!e.targetTouches || e.targetTouches.length === 0) {
+  if (e.targetTouches == null || e.targetTouches.length === 0) {
     b.el.style.background = "rgba(0, 0, 0, 0.25)";
   }
   onGameTouchEnd(e);
@@ -1731,7 +1737,7 @@ function Stick_Load(): Promise<void> {
   if (nippleLoad !== null) return nippleLoad;
 
   nippleLoad = import("nipplejs").then((mod) => {
-    nipplejs = mod.default || mod;
+    nipplejs = mod.default ?? mod;
     if (enabled && stickManager === null) Stick_Create();
   }).catch((err) => {
     // Try again on the next Touch_Enable (e.g. back online)
@@ -1768,8 +1774,10 @@ function Stick_Create(): void {
     input_port.sUnlockAudio();
   });
   stickManager.on("move", (evt, data) => {
-    const d = data || (evt && evt.data);
-    if (d && d.vector) Touch_SetJoystick(d.vector.x, -d.vector.y);
+    const d = data ?? evt?.data;
+    if (d != null && d.vector != null) {
+      Touch_SetJoystick(d.vector.x, -d.vector.y);
+    }
   });
   stickManager.on("end", () => {
     Touch_ResetJoystick();
@@ -1970,7 +1978,7 @@ function Gyro_MotionEvent(): MotionEventClass | null {
 
 function Gyro_ScreenAngle(): number {
   if (
-    typeof screen !== "undefined" && screen.orientation &&
+    typeof screen !== "undefined" && screen.orientation !== undefined &&
     typeof screen.orientation.angle === "number"
   ) {
     return screen.orientation.angle;
@@ -2188,11 +2196,16 @@ function Touch_WebkitDoc(): WebkitDocument {
   return document;
 }
 
+// The fullscreen element, standard or webkit-prefixed; null when there is none
+// (the prefixed field is undefined where the browser lacks it)
+function Touch_FullscreenElement(): Element | null {
+  return document.fullscreenElement ??
+    Touch_WebkitDoc().webkitFullscreenElement ?? null;
+}
+
 // Reset when the user leaves fullscreen, so the next tap can enter it again
 function onFullscreenChange(): void {
-  if (
-    !document.fullscreenElement && !Touch_WebkitDoc().webkitFullscreenElement
-  ) {
+  if (Touch_FullscreenElement() === null) {
     fullscreenActivated = false;
   }
 }
@@ -2204,12 +2217,10 @@ export async function Touch_RequestFullscreen(): Promise<void> {
   // Meta Quest browser has no page fullscreen (as in in_web.ts)
   if (
     typeof navigator !== "undefined" &&
-    /OculusBrowser|Quest/i.test(navigator.userAgent || "")
+    /OculusBrowser|Quest/i.test(navigator.userAgent ?? "")
   ) return;
 
-  if (
-    document.fullscreenElement || Touch_WebkitDoc().webkitFullscreenElement
-  ) {
+  if (Touch_FullscreenElement() !== null) {
     fullscreenActivated = true;
     return;
   }
@@ -2219,14 +2230,17 @@ export async function Touch_RequestFullscreen(): Promise<void> {
   try {
     // Request fullscreen
     const container: WebkitElement = document.documentElement;
-    if (container.requestFullscreen) {
+    if (typeof container.requestFullscreen === "function") {
       await container.requestFullscreen();
     } else if (container.webkitRequestFullscreen !== undefined) {
       await container.webkitRequestFullscreen();
     }
 
     // Lock to landscape orientation
-    if (screen.orientation && screen.orientation.lock) {
+    if (
+      screen.orientation !== undefined &&
+      typeof screen.orientation.lock === "function"
+    ) {
       try {
         await screen.orientation.lock("landscape");
       } catch (e) {
@@ -2240,10 +2254,9 @@ export async function Touch_RequestFullscreen(): Promise<void> {
 
     // The user may have left fullscreen while the awaits above were pending
     // (fullscreenchange already ran): only latch the state that is true now
-    fullscreenActivated =
-      !container.requestFullscreen && !container.webkitRequestFullscreen ||
-      !!(document.fullscreenElement ||
-        Touch_WebkitDoc().webkitFullscreenElement);
+    fullscreenActivated = typeof container.requestFullscreen !== "function" &&
+        typeof container.webkitRequestFullscreen !== "function" ||
+      Touch_FullscreenElement() !== null;
   } catch (e) {
     console.log(
       "Could not enter fullscreen:",
@@ -2257,17 +2270,20 @@ export async function Touch_RequestFullscreen(): Promise<void> {
 /** Exit fullscreen mode */
 export async function Touch_ExitFullscreen(): Promise<void> {
   const webkit = Touch_WebkitDoc();
-  if (!document.fullscreenElement && !webkit.webkitFullscreenElement) return;
+  if (Touch_FullscreenElement() === null) return;
 
   try {
-    if (document.exitFullscreen) {
+    if (typeof document.exitFullscreen === "function") {
       await document.exitFullscreen();
     } else if (webkit.webkitExitFullscreen !== undefined) {
       await webkit.webkitExitFullscreen();
     }
 
     // Unlock orientation
-    if (screen.orientation && screen.orientation.unlock) {
+    if (
+      screen.orientation !== undefined &&
+      typeof screen.orientation.unlock === "function"
+    ) {
       screen.orientation.unlock();
     }
 
@@ -2284,7 +2300,7 @@ export async function Touch_ExitFullscreen(): Promise<void> {
 export function Touch_Init(container?: HTMLElement | null): void {
   if (initialized) return;
 
-  Touch_CreateUI(container || document.body);
+  Touch_CreateUI(container ?? document.body);
   Touch_BuildListeners();
 
   document.addEventListener("fullscreenchange", onFullscreenChange);
@@ -2394,7 +2410,7 @@ export function Touch_GetLookDelta(): { yaw: number; pitch: number } {
 
 /** Show menu touch overlay (and the Back / keyboard bar) */
 export function Touch_ShowMenu(): void {
-  if (!initialized || !menuOverlay) return;
+  if (!initialized || menuOverlay === NO_EL) return;
 
   menuOverlay.style.display = "block";
   menuShown = true;
@@ -2403,7 +2419,7 @@ export function Touch_ShowMenu(): void {
 
 /** Hide menu touch overlay */
 export function Touch_HideMenu(): void {
-  if (!initialized || !menuOverlay) return;
+  if (!initialized || menuOverlay === NO_EL) return;
 
   menuOverlay.style.display = "none";
   menuShown = false;
@@ -2421,12 +2437,12 @@ export function Touch_MenuShown(): boolean {
 //
 // The Back / keyboard bar on its own, for the console and chat
 export function Touch_ShowSysBar(): void {
-  if (!initialized || !sysBar) return;
+  if (!initialized || sysBar === NO_EL) return;
   sysBar.style.display = "flex";
 }
 
 export function Touch_HideSysBar(): void {
-  if (!initialized || !sysBar) return;
+  if (!initialized || sysBar === NO_EL) return;
   sysBar.style.display = "none";
   Touch_HideKeyboard();
 }
@@ -2442,7 +2458,7 @@ export function Touch_SetMenuCallback(
   getSurface?: (() => HTMLElement | null) | null,
 ): void {
   menuTouchCallback = callback;
-  menuSurfaceGetter = getSurface || null;
+  menuSurfaceGetter = getSurface ?? null;
 }
 
 // LAYOUT PROFILES AND CUSTOM BUTTONS

@@ -288,7 +288,7 @@ export const vid_state: vid_state_t = {
 export function VID_SetPalette(
   palette: ArrayLike<number> | null | undefined,
 ): void {
-  if (!palette) return;
+  if (palette == null) return;
 
   for (let i = 0; i < 256; i++) {
     const r = palette[i * 3 + 0];
