@@ -647,7 +647,7 @@ export function R_UpdateBrushLiquids(e: RenderEntity): void {
 
     // a drawn surface has a texture (Mod_LoadTexinfo)
     const material = _getBrushWaterMaterial(
-      R_TextureAnimationFrame(surfaces[0].texinfo!.texture!),
+      R_TextureAnimationFrame(surfaces[0].texinfo!.texture!, e.frame),
       lmNum,
       e.alpha === ENTALPHA_DEFAULT ?
         GL_WaterAlphaForSurface(surfaces[0]) :

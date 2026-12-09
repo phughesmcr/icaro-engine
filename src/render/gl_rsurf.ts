@@ -31,7 +31,6 @@ import {
   type mnode_t,
   type model_t,
   type msurface_t,
-  type mvertex_t,
   SURF_DRAWSKY,
   SURF_DRAWTURB,
   SURF_PLANEBACK,
@@ -118,8 +117,6 @@ export const gl_solid_format = 3;
 export const gl_alpha_format = 4;
 
 // external references
-let r_pcurrentvertbase: mvertex_t[] | null = null;
-let currentmodel: model_t | null = null;
 let nColinElim = 0;
 
 // Pre-allocated scratch arrays to avoid per-frame allocations
@@ -151,7 +148,7 @@ export function R_DrawSequentialPoly(s: msurface_t): void {
       R_ReadFrameClock(); // the engine sends turb surfaces to waterchain
       R_DrawTurbSurface(
         s,
-        R_TextureAnimationFrame(s.texinfo!.texture!),
+        R_TextureAnimationFrame(s.texinfo!.texture!, 0), // the world's frame
         renderGroup,
       );
     }
@@ -182,7 +179,8 @@ export function R_RenderBrushPoly(fa: msurface_t): void {
 
   // a drawn surface has a texture (Mod_LoadTexinfo)
   // (the clock is the one R_DrawWorld read for this frame)
-  const t = R_TextureAnimationFrame(fa.texinfo!.texture!);
+  // only the world draws through here, and its frame is 0 (R_DrawWorld)
+  const t = R_TextureAnimationFrame(fa.texinfo!.texture!, 0);
 
   if (fa.flags & SURF_DRAWTURB) {
     const renderGroup = currentRenderGroup || worldGroup;
@@ -355,7 +353,6 @@ export function R_DrawWorld(): void {
   // R_Init creates the world entity before any frame
   r_state.r_worldentity!.model = cl_ref.worldmodel;
   r_state.r_worldentity!.frame = 0;
-  r_state.currententity = r_state.r_worldentity;
 
   VectorCopy(r_refdef.vieworg, modelorg);
   GL_CheckAnisotropy();
@@ -703,12 +700,11 @@ export function R_WarmupMeshes(
 // Reconstructs polygon from BSP edges and computes texture coordinates.
 // In Three.js, we build BufferGeometry instead of glpoly_t display lists.
 
-export function BuildSurfaceDisplayList(fa: msurface_t): void {
-  if (!currentmodel) return;
-
-  // GL_BuildLightmaps sets currentmodel and r_pcurrentvertbase from a loaded
-  // brush model; Mod_LoadFaces gives every face a texinfo with a texture
-  const pedges = currentmodel.edges!;
+export function BuildSurfaceDisplayList(fa: msurface_t, model: model_t): void {
+  // the model, which C reads from currentmodel and r_pcurrentvertbase, is a
+  // loaded brush model; Mod_LoadFaces gives every face a texinfo with a texture
+  const pedges = model.edges!;
+  const vertexes = model.vertexes!;
   const lnumverts = fa.numedges;
 
   // create glpoly_t equivalent
@@ -723,15 +719,15 @@ export function BuildSurfaceDisplayList(fa: msurface_t): void {
   fa.polys = poly;
 
   for (let i = 0; i < lnumverts; i++) {
-    const lindex = currentmodel.surfedges![fa.firstedge + i];
+    const lindex = model.surfedges![fa.firstedge + i];
     let vec;
 
     if (lindex > 0) {
       const r_pedge = pedges[lindex];
-      vec = r_pcurrentvertbase![r_pedge.v[0]].position;
+      vec = vertexes[r_pedge.v[0]].position;
     } else {
       const r_pedge = pedges[-lindex];
-      vec = r_pcurrentvertbase![r_pedge.v[1]].position;
+      vec = vertexes[r_pedge.v[1]].position;
     }
 
     // texture coordinates
@@ -868,9 +864,6 @@ export function GL_BuildLightmaps(): void {
       continue;
     }
 
-    r_pcurrentvertbase = m.vertexes;
-    currentmodel = m;
-
     if (m.surfaces) {
       // Iterate ALL surfaces (m->numsurfaces), not just the world model's
       // own range. The world model's surfaces array includes submodel
@@ -886,7 +879,7 @@ export function GL_BuildLightmaps(): void {
           continue;
         }
 
-        BuildSurfaceDisplayList(m.surfaces[i]);
+        BuildSurfaceDisplayList(m.surfaces[i], m);
       }
     }
   }

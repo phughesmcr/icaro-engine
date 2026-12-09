@@ -8,7 +8,6 @@
 import * as THREE from "three";
 import { Sys_Error } from "../platform/sys.ts";
 import { GL_UpdateWorldMaterialTextures } from "./gl_materials.ts";
-import { r_state } from "./r_state.ts";
 import { r_bound } from "../core/r_bind.ts";
 import type { texture_t } from "../core/model/mod_types.ts";
 
@@ -61,13 +60,14 @@ type AnimatedMaterial = THREE.Material & {
   emissiveMap?: THREE.Texture | null;
 };
 
-// R_TextureAnimation
-//
-// Returns the proper texture for a given time and base texture
-
+/**
+ * R_TextureAnimation: the texture for the time and the entity's frame. Takes
+ * the frame, as QuakeSpasm's and Ironwail's `R_TextureAnimation (base,
+ * frame)` do, where WinQuake read currententity.
+ */
 export function R_TextureAnimation(
   base: texture_t,
-  entityFrame = r_state.currententity != null ? r_state.currententity.frame : 0,
+  entityFrame: number,
 ): texture_t {
   R_ReadFrameClock();
   return R_TextureAnimationFrame(base, entityFrame);
@@ -79,7 +79,7 @@ export function R_TextureAnimation(
  */
 export function R_TextureAnimationFrame(
   base: texture_t,
-  entityFrame = r_state.currententity != null ? r_state.currententity.frame : 0,
+  entityFrame: number,
 ): texture_t {
   let count;
 

@@ -41,7 +41,6 @@ function makeFrame(name, animMin, animMax, diffuse) {
 
 Deno.test("cached world materials advance animated textures", () => {
   const oldTime = cl.time;
-  const oldCurrentEntity = r_state.currententity;
   const fullbright = { name: "fullbright" };
   const diffuse0 = { name: "primary 0", _fullbright: null };
   const diffuse1 = { name: "primary 1", _fullbright: fullbright };
@@ -88,11 +87,10 @@ Deno.test("cached world materials advance animated textures", () => {
       "alternate animation frame",
     );
 
-    r_state.currententity = { frame: 1 };
     assertEqual(
-      gl_surf_anim.R_TextureAnimation(primary0),
+      gl_surf_anim.R_TextureAnimationFrame(primary0, 1),
       alternate1,
-      "current entity alternate frame",
+      "alternate frame on the clock already read",
     );
     assertEqual(
       gl_surf_anim.R_TextureAnimation(primary0, 0),
@@ -134,7 +132,6 @@ Deno.test("cached world materials advance animated textures", () => {
     assertEqual(material.needsUpdate, true, "cleared fullbright shader update");
   } finally {
     cl.time = oldTime;
-    r_state.currententity = oldCurrentEntity;
   }
 });
 

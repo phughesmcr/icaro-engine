@@ -41,7 +41,6 @@ Deno.test("viewmodel uses the registered chase camera cvar", () => {
   const oldItems = cl.items;
   const oldHealth = cl.stats[0];
   const oldViewent = cl.viewent;
-  const oldCurrententity = r_state.currententity;
   const oldClient = game_client_state.client;
   let modelReads = 0;
 
@@ -88,7 +87,6 @@ Deno.test("viewmodel uses the registered chase camera cvar", () => {
     cl.items = oldItems;
     cl.stats[0] = oldHealth;
     cl.viewent = oldViewent;
-    r_state.currententity = oldCurrententity;
     game_client_state.client = oldClient;
   }
 });
