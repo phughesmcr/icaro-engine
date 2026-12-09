@@ -151,7 +151,7 @@ Deno.test("SV_ReadClientMove reads the angles CL_SendMove predicts with", () => 
         throw new Error("expected clc_move");
       }
       const move = { forwardmove: 0, sidemove: 0, upmove: 0 };
-      SV_ReadClientMove(move);
+      SV_ReadClientMove(client, move);
       if (msg_state.msg_badread) {
         throw new Error("clc_move read past the end");
       }

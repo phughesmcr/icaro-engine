@@ -1283,19 +1283,13 @@ export function Host_ShutdownServer(crash: boolean): void {
   do {
     count = 0;
     for (let i = 0; clients !== null && i < svs.maxclients; i++) {
-      host_state.host_client = clients[i];
-      if (
-        host_state.host_client.active &&
-        host_state.host_client.message.cursize > 0
-      ) {
-        if (NET_CanSendMessage(host_state.host_client.netconnection)) {
-          NET_SendMessage(
-            host_state.host_client.netconnection,
-            host_state.host_client.message,
-          );
-          SZ_Clear(host_state.host_client.message);
+      const client = clients[i];
+      if (client.active && client.message.cursize > 0) {
+        if (NET_CanSendMessage(client.netconnection)) {
+          NET_SendMessage(client.netconnection, client.message);
+          SZ_Clear(client.message);
         } else {
-          NET_GetMessage(host_state.host_client.netconnection);
+          NET_GetMessage(client.netconnection);
           count++;
         }
       }
@@ -1319,8 +1313,7 @@ export function Host_ShutdownServer(crash: boolean): void {
   // drop all active clients
   for (let i = 0; clients !== null && i < svs.maxclients; i++) {
     if (clients[i] != null && clients[i].active) {
-      host_state.host_client = clients[i];
-      SV_DropClient(crash);
+      SV_DropClient(clients[i], crash);
     }
   }
 

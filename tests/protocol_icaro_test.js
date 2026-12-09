@@ -589,7 +589,7 @@ function serverRead(write) {
     net.net_message.data = new Uint8Array(net.NET_MAXMESSAGE);
     net.net_message.maxsize = net.NET_MAXMESSAGE;
     common.SZ_Clear(net.net_message);
-    return [SV_ReadClientMessage(), client];
+    return [SV_ReadClientMessage(client), client];
   } finally {
     net.net_drivers[0] = saved.driver;
     net.net_message.data = saved.data;

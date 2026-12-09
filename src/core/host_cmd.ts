@@ -250,7 +250,7 @@ export function Host_CheatAllowed(): boolean {
   if (
     sv_guestcheats.value === 0 && Host_ClientIsGuest(host_state.host_client!)
   ) {
-    SV_ClientPrintf("Cheats are for the host only.\n");
+    SV_ClientPrintf(host_state.host_client!, "Cheats are for the host only.\n");
     return false;
   }
 
@@ -340,7 +340,11 @@ export function Host_ChatFlooded(client: client_t): boolean {
   if (Host_ServerPaused() === false && net_state.net_time < client.lockedtill) {
     // host.ts SV_ClientPrintf formats only %s
     const left = (client.lockedtill - net_state.net_time) | 0;
-    SV_ClientPrintf("You can't talk for %s more seconds\n", String(left));
+    SV_ClientPrintf(
+      host_state.host_client!,
+      "You can't talk for %s more seconds\n",
+      String(left),
+    );
     return true;
   }
 
@@ -352,9 +356,10 @@ export function Host_ChatFlooded(client: client_t): boolean {
   ) {
     client.lockedtill = net_state.net_time + fp_secondsdead;
     if (fp_msg !== "") {
-      SV_ClientPrintf("FloodProt: %s\n", fp_msg);
+      SV_ClientPrintf(host_state.host_client!, "FloodProt: %s\n", fp_msg);
     } else {
       SV_ClientPrintf(
+        host_state.host_client!,
         "FloodProt: You can't talk for %s seconds.\n",
         String(fp_secondsdead),
       );
@@ -383,7 +388,10 @@ export function Host_NameFlooded(client: client_t): boolean {
     client.lastnamecount = 0;
     client.lastnametime = net_state.net_time;
   } else if (client.lastnamecount++ > 4) {
-    SV_ClientPrintf("You can't change your name that often.\n");
+    SV_ClientPrintf(
+      host_state.host_client!,
+      "You can't change your name that often.\n",
+    );
     return true;
   }
 
@@ -403,7 +411,10 @@ export function Host_ColorFlooded(client: client_t): boolean {
     client.lastcolorcount = 0;
     client.lastcolortime = net_state.net_time;
   } else if (client.lastcolorcount++ > 4) {
-    SV_ClientPrintf("You can't change your color that often.\n");
+    SV_ClientPrintf(
+      host_state.host_client!,
+      "You can't change your color that often.\n",
+    );
     return true;
   }
 
@@ -556,7 +567,7 @@ function Host_Status_ConPrint(s: string): void {
 }
 
 function Host_Status_ClientPrint(s: string): void {
-  SV_ClientPrintf("%s", s);
+  SV_ClientPrintf(host_state.host_client!, "%s", s);
 }
 
 function Host_Quit_f() {
@@ -1166,12 +1177,12 @@ function Host_Pause_f() {
 
   // Icaro: a guest can't pause (see sv_guestcheats above); id's C lets anyone
   if (Host_ClientIsGuest(host_state.host_client!)) {
-    SV_ClientPrintf("Only the host can pause.\n");
+    SV_ClientPrintf(host_state.host_client!, "Only the host can pause.\n");
     return;
   }
 
   if (Cvar_VariableValue("pausable") === 0) {
-    SV_ClientPrintf("Pause not allowed.\n");
+    SV_ClientPrintf(host_state.host_client!, "Pause not allowed.\n");
   } else {
     sv.paused = sv.paused ? 0 : 1; // C: sv.paused ^= 1
 
@@ -1269,11 +1280,8 @@ function Host_Say(teamonly: boolean): void {
       teamplayValue !== 0 && teamonly &&
       client.edict!.v.team !== save.edict!.v.team
     ) continue;
-    host_state.host_client = client;
-    SV_ClientPrintf("%s", text);
+    SV_ClientPrintf(client, "%s", text);
   }
-
-  host_state.host_client = save;
 
   Sys_Printf("%s", text.substring(1));
 }
@@ -1308,20 +1316,15 @@ function Host_Tell_f() {
 
   const text = Host_ChatLine(host_state.host_client!.name + ": " + p, quoted);
 
-  const save = host_state.host_client!;
-
   for (let j = 0; j < svs.maxclients; j++) {
     const client = svs.clients![j];
     if (client == null || client.active === false || client.spawned === false) {
       continue;
     }
     if (client.name.toLowerCase() !== Cmd_Argv(1).toLowerCase()) continue;
-    host_state.host_client = client;
-    SV_ClientPrintf("%s", text);
+    SV_ClientPrintf(client, "%s", text);
     break;
   }
-
-  host_state.host_client = save;
 }
 
 /**
@@ -1338,6 +1341,7 @@ function Host_Rate_f() {
       Con_Printf('"rate" is "%i"\n', Host_ClRate().value);
     } else {
       SV_ClientPrintf(
+        host_state.host_client!,
         "Current rate is " + host_state.host_client!.rate + "\n",
       );
     }
@@ -1421,7 +1425,10 @@ function Host_Kill_f() {
   }
 
   if (host_state.sv_player!.v.health <= 0) {
-    SV_ClientPrintf("Can't suicide -- allready dead!\n");
+    SV_ClientPrintf(
+      host_state.host_client!,
+      "Can't suicide -- allready dead!\n",
+    );
     return;
   }
 
@@ -1446,20 +1453,20 @@ function Host_God_f() {
       host_state.sv_player!.v.flags = (host_state.sv_player!.v.flags | 0) ^
         FL_GODMODE;
       if (!((host_state.sv_player!.v.flags | 0) & FL_GODMODE)) {
-        SV_ClientPrintf("godmode OFF\n");
+        SV_ClientPrintf(host_state.host_client!, "godmode OFF\n");
       } else {
-        SV_ClientPrintf("godmode ON\n");
+        SV_ClientPrintf(host_state.host_client!, "godmode ON\n");
       }
       break;
     case 2:
       if (Q_atof(Cmd_Argv(1)) !== 0) {
         host_state.sv_player!.v.flags = (host_state.sv_player!.v.flags | 0) |
           FL_GODMODE;
-        SV_ClientPrintf("godmode ON\n");
+        SV_ClientPrintf(host_state.host_client!, "godmode ON\n");
       } else {
         host_state.sv_player!.v.flags = (host_state.sv_player!.v.flags | 0) &
           ~FL_GODMODE;
-        SV_ClientPrintf("godmode OFF\n");
+        SV_ClientPrintf(host_state.host_client!, "godmode OFF\n");
       }
 
       break;
@@ -1485,20 +1492,20 @@ function Host_Notarget_f() {
       host_state.sv_player!.v.flags = (host_state.sv_player!.v.flags | 0) ^
         FL_NOTARGET;
       if (!((host_state.sv_player!.v.flags | 0) & FL_NOTARGET)) {
-        SV_ClientPrintf("notarget OFF\n");
+        SV_ClientPrintf(host_state.host_client!, "notarget OFF\n");
       } else {
-        SV_ClientPrintf("notarget ON\n");
+        SV_ClientPrintf(host_state.host_client!, "notarget ON\n");
       }
       break;
     case 2:
       if (Q_atof(Cmd_Argv(1)) !== 0) {
         host_state.sv_player!.v.flags = (host_state.sv_player!.v.flags | 0) |
           FL_NOTARGET;
-        SV_ClientPrintf("notarget ON\n");
+        SV_ClientPrintf(host_state.host_client!, "notarget ON\n");
       } else {
         host_state.sv_player!.v.flags = (host_state.sv_player!.v.flags | 0) &
           ~FL_NOTARGET;
-        SV_ClientPrintf("notarget OFF\n");
+        SV_ClientPrintf(host_state.host_client!, "notarget OFF\n");
       }
 
       break;
@@ -1522,10 +1529,10 @@ function Host_Fly_f() {
 
   if (host_state.sv_player!.v.movetype !== MOVETYPE_FLY) {
     host_state.sv_player!.v.movetype = MOVETYPE_FLY;
-    SV_ClientPrintf("flymode ON\n");
+    SV_ClientPrintf(host_state.host_client!, "flymode ON\n");
   } else {
     host_state.sv_player!.v.movetype = MOVETYPE_WALK;
-    SV_ClientPrintf("flymode OFF\n");
+    SV_ClientPrintf(host_state.host_client!, "flymode OFF\n");
   }
 }
 
@@ -1542,11 +1549,11 @@ function Host_Noclip_f() {
   if (host_state.sv_player!.v.movetype !== MOVETYPE_NOCLIP) {
     host_state.noclip_anglehack = true;
     host_state.sv_player!.v.movetype = MOVETYPE_NOCLIP;
-    SV_ClientPrintf("noclip ON\n");
+    SV_ClientPrintf(host_state.host_client!, "noclip ON\n");
   } else {
     host_state.noclip_anglehack = false;
     host_state.sv_player!.v.movetype = MOVETYPE_WALK;
-    SV_ClientPrintf("noclip OFF\n");
+    SV_ClientPrintf(host_state.host_client!, "noclip OFF\n");
   }
 }
 
@@ -1568,12 +1575,16 @@ function Host_SetPos_f() {
   const v = host_state.sv_player!.v;
   const argc = Cmd_Argc();
   if (argc !== 7 && argc !== 4) {
-    SV_ClientPrintf("usage:\n");
-    SV_ClientPrintf("   setpos <x> <y> <z>\n");
-    SV_ClientPrintf("   setpos <x> <y> <z> <pitch> <yaw> <roll>\n");
-    SV_ClientPrintf("current values:\n");
+    SV_ClientPrintf(host_state.host_client!, "usage:\n");
+    SV_ClientPrintf(host_state.host_client!, "   setpos <x> <y> <z>\n");
+    SV_ClientPrintf(
+      host_state.host_client!,
+      "   setpos <x> <y> <z> <pitch> <yaw> <roll>\n",
+    );
+    SV_ClientPrintf(host_state.host_client!, "current values:\n");
     // one string: SV_ClientPrintf formats only %s
     SV_ClientPrintf(
+      host_state.host_client!,
       `   ${v.origin[0] | 0} ${v.origin[1] | 0} ${v.origin[2] | 0} ` +
         `${v.v_angle[0] | 0} ${v.v_angle[1] | 0} ${v.v_angle[2] | 0}\n`,
     );
@@ -1583,7 +1594,7 @@ function Host_SetPos_f() {
   if (v.movetype !== MOVETYPE_NOCLIP) {
     host_state.noclip_anglehack = true;
     v.movetype = MOVETYPE_NOCLIP;
-    SV_ClientPrintf("noclip ON\n");
+    SV_ClientPrintf(host_state.host_client!, "noclip ON\n");
   }
 
   // make sure they're not going to whizz away from it
@@ -1616,7 +1627,7 @@ function Host_Ping_f() {
     return;
   }
 
-  SV_ClientPrintf("Client ping times:\n");
+  SV_ClientPrintf(host_state.host_client!, "Client ping times:\n");
 
   for (let i = 0; i < svs.maxclients; i++) {
     const client = svs.clients![i];
@@ -1628,7 +1639,10 @@ function Host_Ping_f() {
     }
 
     total /= NUM_PING_TIMES;
-    SV_ClientPrintf("  " + ((total * 1000) | 0) + " " + client.name + "\n");
+    SV_ClientPrintf(
+      host_state.host_client!,
+      "  " + ((total * 1000) | 0) + " " + client.name + "\n",
+    );
   }
 }
 
@@ -1645,31 +1659,28 @@ function Host_Kick_f() {
     return;
   } else if (Host_ClientIsGuest(host_state.host_client!)) {
     // Icaro: a guest can't kick (see sv_guestcheats above)
-    SV_ClientPrintf("Only the host can kick.\n");
+    SV_ClientPrintf(host_state.host_client!, "Only the host can kick.\n");
     return;
   }
 
+  // C sets host_client to the client it kicks; save is the one that asked
   const save = host_state.host_client;
 
   let i;
   let byNumber = false;
+  let target: client_t | null = null;
 
   if (Cmd_Argc() > 2 && Cmd_Argv(1) === "#") {
     i = (parseFloat(Cmd_Argv(2)) | 0) - 1;
     if (i < 0 || i >= svs.maxclients) return;
     if (svs.clients![i] == null || svs.clients![i].active === false) return;
-    host_state.host_client = svs.clients![i];
+    target = svs.clients![i];
     byNumber = true;
   } else {
     for (i = 0; i < svs.maxclients; i++) {
-      host_state.host_client = svs.clients![i];
-      if (
-        host_state.host_client == null ||
-        host_state.host_client.active === false
-      ) continue;
-      if (
-        host_state.host_client.name.toLowerCase() === Cmd_Argv(1).toLowerCase()
-      ) break;
+      target = svs.clients![i];
+      if (target == null || target.active === false) continue;
+      if (target.name.toLowerCase() === Cmd_Argv(1).toLowerCase()) break;
     }
   }
 
@@ -1688,10 +1699,7 @@ function Host_Kick_f() {
     // can't kick yourself! C's server loops leave host_client one past
     // svs.clients, so from the console save is never a client; these leave
     // it on the last one, so only a client's own kick is checked
-    if (
-      cmd_state.cmd_source === src_client && host_state.host_client === save
-    ) {
-      host_state.host_client = save;
+    if (cmd_state.cmd_source === src_client && target === save) {
       return;
     }
 
@@ -1716,15 +1724,17 @@ function Host_Kick_f() {
     }
 
     if (message != null) {
-      SV_ClientPrintf("%s", "Kicked by " + who + ": " + message + "\n");
+      SV_ClientPrintf(
+        target!,
+        "%s",
+        "Kicked by " + who + ": " + message + "\n",
+      );
     } else {
-      SV_ClientPrintf("%s", "Kicked by " + who + "\n");
+      SV_ClientPrintf(target!, "%s", "Kicked by " + who + "\n");
     }
 
-    SV_DropClient(false);
+    SV_DropClient(target!, false);
   }
-
-  host_state.host_client = save;
 }
 
 const SAVEGAME_VERSION = 5;

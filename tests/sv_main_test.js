@@ -174,12 +174,11 @@ Deno.test("SV_DropClient logs the removal with Sys_Printf, as WinQuake's host.c 
     client.name = "100%s";
     svs.clients = [client];
     svs.maxclients = 1;
-    host_state.host_client = client;
     net_state.net_activeconnections = 1;
     Con_SetPrintFunctions((fmt) => printed.push(String(fmt)), () => {});
     console.log = (line) => logged.push(line);
 
-    SV_DropClient(true);
+    SV_DropClient(client, true);
   } finally {
     console.log = oldLog;
     Con_SetPrintFunctions(null, null);
@@ -752,7 +751,7 @@ Deno.test("SV_RunClients drops a client whose connection fails through server_co
     svs: { maxclients: 1, clients: [client] },
   });
   const oldDrop = server_context.SV_DropClient;
-  server_context.SV_DropClient = (crash) => dropped.push(crash);
+  server_context.SV_DropClient = (_client, crash) => dropped.push(crash);
   try {
     SV_RunClients();
   } finally {

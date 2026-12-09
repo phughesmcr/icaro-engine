@@ -345,7 +345,7 @@ Deno.test("WS: a server reads every queued move, so an impulse and a jump tap su
       1000,
       "both moves queued",
     );
-    assert(SV_ReadClientMessage(), "client kept");
+    assert(SV_ReadClientMessage(host_state.host_client), "client kept");
 
     assertEqual(edict.v.impulse, 7, "impulse");
     assertEqual(edict.v.button2, 1, "jump tap");
