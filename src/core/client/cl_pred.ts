@@ -1878,6 +1878,10 @@ function CL_PredictUsercmdStep(
   }
 }
 
+/** Bound on each _movevars value: far above any real cvar, yet finite. */
+const MOVEVARS_LIMIT = 1e9;
+const movevars_args = new Float64Array(13);
+
 /**
  * Console command handler for _movevars. The server sends this via svc_stufftext
  * during signon to sync physics parameters for client-side prediction.
@@ -1886,30 +1890,49 @@ function CL_PredictUsercmdStep(
  * Optional extra arguments 11, 12 and 13 carry the NetQuake edgefriction,
  * sv_maxvelocity and sv_altnoclip cvars for the NetQuake-physics mode;
  * servers that don't send them leave the WinQuake defaults.
+ *
+ * Deviation (FTEQW-style hardening): each value is bounded to
+ * +-MOVEVARS_LIMIT, and a command with a NaN is ignored. Q_atof returns
+ * Infinity for a long number, and a non-finite gravity or speed hung the
+ * hull trace in prediction. QW's C trusts the server here.
  */
 function CL_Movevars_f() {
-  if (Cmd_Argc() < 11) {
+  const argc = Cmd_Argc();
+  if (argc < 11) {
     return;
   }
 
-  movevars.gravity = Q_atof(Cmd_Argv(1));
-  movevars.stopspeed = Q_atof(Cmd_Argv(2));
-  movevars.maxspeed = Q_atof(Cmd_Argv(3));
-  movevars.spectatormaxspeed = Q_atof(Cmd_Argv(4));
-  movevars.accelerate = Q_atof(Cmd_Argv(5));
-  movevars.airaccelerate = Q_atof(Cmd_Argv(6));
-  movevars.wateraccelerate = Q_atof(Cmd_Argv(7));
-  movevars.friction = Q_atof(Cmd_Argv(8));
-  movevars.waterfriction = Q_atof(Cmd_Argv(9));
-  movevars.entgravity = Q_atof(Cmd_Argv(10));
-  if (Cmd_Argc() >= 12) {
-    movevars.edgefriction = Q_atof(Cmd_Argv(11));
+  const v = movevars_args;
+  const count = argc < 14 ? argc - 1 : 13;
+  for (let i = 0; i < count; i++) {
+    let x = Q_atof(Cmd_Argv(i + 1));
+    if (Number.isNaN(x)) {
+      Con_Printf("_movevars: ignored a value that is not a number\n");
+      return;
+    }
+    if (x > MOVEVARS_LIMIT) x = MOVEVARS_LIMIT;
+    else if (x < -MOVEVARS_LIMIT) x = -MOVEVARS_LIMIT;
+    v[i] = x;
   }
-  if (Cmd_Argc() >= 13) {
-    movevars.maxvelocity = Q_atof(Cmd_Argv(12));
+
+  movevars.gravity = v[0];
+  movevars.stopspeed = v[1];
+  movevars.maxspeed = v[2];
+  movevars.spectatormaxspeed = v[3];
+  movevars.accelerate = v[4];
+  movevars.airaccelerate = v[5];
+  movevars.wateraccelerate = v[6];
+  movevars.friction = v[7];
+  movevars.waterfriction = v[8];
+  movevars.entgravity = v[9];
+  if (count >= 11) {
+    movevars.edgefriction = v[10];
   }
-  if (Cmd_Argc() >= 14) {
-    movevars.altnoclip = Q_atof(Cmd_Argv(13));
+  if (count >= 12) {
+    movevars.maxvelocity = v[11];
+  }
+  if (count >= 13) {
+    movevars.altnoclip = v[12];
   }
 }
 

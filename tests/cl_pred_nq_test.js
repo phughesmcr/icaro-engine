@@ -505,6 +505,21 @@ Deno.test("NQ prediction: sv_maxvelocity clamp matches the server", () => {
   });
 });
 
+Deno.test("NQ prediction: a NaN velocity is zeroed as on the server", () => {
+  withNQ(() => {
+    const ent = runDifferential("nan velocity", {
+      dt: 0.05,
+      frames: 3,
+      onground: false,
+      origin: [-400, 0, 1000],
+      velocity: [NaN, 100, 0],
+      viewangles: [0, 0, 0],
+      move: [0, 0, 0],
+    });
+    assertEqual(ent.v.velocity[0], 0, "server zeroed the NaN");
+  });
+});
+
 Deno.test("NQ prediction: swimming matches the server (SV_WaterMove, QC drag)", () => {
   withNQ(() => {
     runDifferential("swim", {
