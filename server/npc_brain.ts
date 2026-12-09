@@ -221,6 +221,10 @@ interface Snapshot {
   byId: Map<string, NpcTarget>;
   lineNumbers: number[];
   arrivedToken: string | null;
+  /** The walk ended in an arrival, not a give-up */
+  arrived: boolean;
+  /** A new player line asks him to stop, wait or stay */
+  stopAsked: boolean;
   generation: number;
 }
 
@@ -238,6 +242,19 @@ function slug(name: string): string {
   return "place_" + (s === "" ? "x" : s.slice(0, 24));
 }
 
+/**
+ * Within what distance (game units) a place or the button counts as where the
+ * NPC is standing, and a player as next to it: the radii games/npc's QuakeC
+ * stops at (28 from a place, 60 from a player), here measured in 3D.
+ */
+const HERE_PLACE = 28;
+const HERE_PLAYER = 60;
+
+/** The NPC is already at this target, so walking there is no change. */
+export function isHere(t: NpcTarget): boolean {
+  return t.distance <= (t.kind === "player" ? HERE_PLAYER : HERE_PLACE);
+}
+
 /** Round to the nearest 8 units, so the prompt has no precise positions. */
 function roundDistance(d: number): number {
   return Math.round(d / 8) * 8;
@@ -247,8 +264,10 @@ const SYSTEM_RULES =
   `You control a character in a multiplayer game. Each turn you are told what just happened, who is nearby and which targets you can walk to. Reply with exactly one JSON object and nothing else, shaped like:
 {"goal": <one target id from the list, or null>, "say": <string up to 120 chars, or null>, "use": <true to press the button on arrival, else false>}
 Rules:
-- "goal" must be a target id from the list. Set it ONLY when a player asks you to go somewhere, come to them, follow them or stop, or when you decide to wander on your own while idle. For small talk, questions and thanks set "goal" to null: null means do not change what you are doing.
-- Use "stay" to stop and stand still when asked to stop, wait or stay.
+- "goal" must be a target id from the list. Set it ONLY when a player asks you to go somewhere, come to them, follow them or stop, or when you decide to wander on your own while idle. For small talk, questions and thanks set "goal" to null: null means keep doing what you are doing.
+- To stop: when a player tells you to stop, wait, stay, hold on, hold still, freeze or not to move, set "goal" to "stay" and say you will wait. "stay" is the ONLY way to stop walking; null would leave you walking.
+- A target marked "you are already there" is where you are standing. If asked to go to it, do not walk: set "goal" to null and say you are already there.
+- If the reason says you arrived, you are there now: set "goal" to null and say a few words about being there, or null. Never say you are heading anywhere then. If the reason says you could not reach it, say so and set "goal" to null.
 - If asked to go somewhere that is not in the targets list, say you do not know such a place and set "goal" to null. Never pick a player just because they spoke.
 - "come here" and "follow me" mean the player who said it: match the speaker's id.
 - Lines marked NEW are the ones to answer; answer them. Lines not marked NEW are already answered, do not answer them again and do not repeat yourself.
@@ -279,9 +298,11 @@ export function userPrompt(
     tl.push(
       `- ${id} (${JSON.stringify(sanitizeText(t.name, 32))}): ${
         sanitizeText(t.description, 120)
-      }, about ${roundDistance(t.distance)} units away${
-        t.inUse ? ", in use range" : ""
-      }`,
+      }, ${
+        isHere(t) ?
+          "you are already there" :
+          `about ${roundDistance(t.distance)} units away`
+      }${t.inUse ? ", in use range" : ""}`,
     );
   }
   const idOf = new Map(targets.map((x) => [x.t.token, x.id]));
@@ -299,6 +320,31 @@ Targets:
 ${tl.join("\n")}
 Recent conversation:
 ${tr.length > 0 ? tr.join("\n") : "(nothing said yet)"}`;
+}
+
+/** A player line telling him to stop, wait or stay where he is. */
+const STOP_ASKED =
+  /\b(stop|wait|stay|freeze|halt|hold (on|still|up)|don'?t (move|go))\b/i;
+
+/** "Don't stop", "can't wait", "why did you stop": not a request to stop. */
+const NOT_STOP =
+  /\b(don'?t|do not|can'?t|cannot|won'?t|why|how|when|what)\b[^.!?]*\b(stop|wait|stay|freeze|halt)\b/i;
+
+/**
+ * Whether a player line asks him to stop. A keyword check, as the model alone
+ * misses some; a line like "stop talking" still counts.
+ */
+export function asksToStop(text: string): boolean {
+  return STOP_ASKED.test(text) && !NOT_STOP.test(text);
+}
+
+/** A say about walking somewhere, which is stale once he has got there. */
+const STILL_WALKING =
+  /\b(head(ing|in')|going|walking|on (my|the) way|on it|coming|off I go)\b/i;
+
+/** A say that tells the player he is already where he was sent. */
+function saysHere(say: string | null): boolean {
+  return say !== null && /\b(already|right here|am here|i'm here)\b/i.test(say);
 }
 
 /** A normal form for comparing two says. */
@@ -463,8 +509,8 @@ export class NpcBrain {
       const what = id !== null ? id : "your goal";
       reasons.push(
         arrival.state === NPC_ARRIVED ?
-          `you arrived at ${what}` :
-          `you could not reach ${what}`,
+          `you arrived at ${what} and are standing there now; that goal is done` :
+          `you could not reach ${what} and gave up on it`,
       );
     }
     if (reasons.length === 0) {
@@ -478,7 +524,9 @@ export class NpcBrain {
     this.lastAsk = now;
     this.lastActivity = now;
 
-    const goalId = npc.goalToken !== null ?
+    // After an arrival the goal is done, and a goal shown as current invites
+    // the model to pick it again
+    const goalId = npc.goalToken !== null && arrival === null ?
       idByToken.get(npc.goalToken) ?? null :
       null;
     const ids = ["stay", ...byId.keys()];
@@ -489,6 +537,8 @@ export class NpcBrain {
       byId,
       lineNumbers: newLines.map((l) => l.n),
       arrivedToken,
+      arrived: arrival !== null && arrival.state === NPC_ARRIVED,
+      stopAsked: newLines.some((l) => l.who !== "npc" && asksToStop(l.text)),
       generation: this.generation,
     };
     const body: Record<string, unknown> = {
@@ -668,17 +718,69 @@ export class NpcBrain {
       if (t === undefined) return "invalid";
       token = t.token;
     }
+    let goal = reply.goal;
+    let say = reply.say;
+    // He is told to stop and the model answers null: a null goal would leave
+    // a walking NPC walking, so stop him; either way he answers
+    if (goal === null && snap.stopAsked) {
+      if (this.world.npc()?.goalToken !== null) goal = "stay";
+      say = this.answer(say, [
+        "Alright, I'll wait.",
+        "Still waiting.",
+        "I'm not going anywhere.",
+      ]);
+    }
+    // Asked to go where he already stands: he need not walk, and QuakeC would
+    // report an arrival at once, which is a second line about the same thing.
+    // A press of the button is still wanted.
+    const target = goal !== null && goal !== "stay" ?
+      snap.byId.get(goal) ?? null :
+      null;
+    const here = target !== null && isHere(target) &&
+      !(target.kind === "button" && reply.use) &&
+      target.token !== snap.arrivedToken;
+    if (here) {
+      goal = this.world.npc()?.goalToken !== null ? "stay" : null;
+      // The model often says "heading there" for a spot he stands on, so a
+      // line that does not say he is there is replaced. Only a player asking
+      // gets an answer; an idle wander to the spot stays quiet.
+      if (snap.lineNumbers.length > 0) {
+        const name = sanitizeText(target.name, 32).toLowerCase();
+        say = this.answer(
+          saysHere(say) ? say : null,
+          target.kind === "player" ?
+            [
+              "I'm already next to you.",
+              "Still right here.",
+              "I haven't moved, you know.",
+            ] :
+            [
+              `I'm already at the ${name}.`,
+              `Still here at the ${name}.`,
+              `I haven't left the ${name}.`,
+            ],
+        );
+      }
+    }
+    // He has arrived and the model still says he is on his way, which says
+    // the same thing again after the line he spoke when he set off
+    if (
+      snap.arrived && snap.lineNumbers.length === 0 && say !== null &&
+      STILL_WALKING.test(say)
+    ) say = null;
     // Arrived at, or gave up on, X and the model picks X again: it would walk
     // there again and ask again. Keep the goal clear.
-    let wantsGoal = reply.goal !== null;
-    if (token !== null && token === snap.arrivedToken) wantsGoal = false;
+    let wantsGoal = goal !== null;
+    if (goal !== "stay" && token !== null && token === snap.arrivedToken) {
+      wantsGoal = false;
+    }
     if (wantsGoal) {
-      const use = reply.use && snap.byId.get(reply.goal!)?.kind === "button";
-      if (!this.world.setGoal(reply.goal === "stay" ? null : token, use)) {
+      const use = reply.use && snap.byId.get(goal!)?.kind === "button";
+      if (!this.world.setGoal(goal === "stay" ? null : token, use)) {
         return "invalid";
       }
     }
-    if (reply.say !== null && this.say(reply.say, snap) === "capped") {
+    if (say !== null && this.say(say, snap) === "capped") {
       return "capped";
     }
     return "ok";
@@ -709,6 +811,18 @@ export class NpcBrain {
     }
     this.speak(npc, text, now);
     return "said";
+  }
+
+  /**
+   * The line for a player who asked: the model's own, else the first stock one
+   * not said lately (a player who asks twice is answered twice). The model's
+   * line is kept when every form was used, and the repeat check then stops it.
+   */
+  private answer(say: string | null, stock: readonly string[]): string {
+    if (say !== null && sanitizeText(say, 1) !== "" && !this.repeated(say)) {
+      return say;
+    }
+    return stock.find((t) => !this.repeated(t)) ?? say ?? stock[0];
   }
 
   private repeated(text: string): boolean {

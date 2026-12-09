@@ -80,7 +80,28 @@ retried once with the same transcript.
 
 A model asked after an arrival will often choose the place it is standing at
 (the spike saw it in all six such cases, mostly with `use`), so a pick of the
-target just arrived at or given up on counts as null.
+target just arrived at or given up on counts as null. The request after an
+arrival shows no current goal (it is done) and says the walk is over; a line
+that still says he is heading somewhere is dropped, because it repeats the one
+he said when he set off (the model otherwise says it again, a little
+reworded, which the repeat check can't see).
+
+A target within 28 units (a place or the button) or 60 (a player), the radii
+QuakeC stops at, is listed as "you are already there", and a reply that sends
+him to it does not set a goal: QuakeC would report an arrival at once and he
+would speak twice about it. A walk to somewhere else ends instead. A line that
+doesn't say he is already there ("Heading to the fountain!") is replaced by "I'm
+already at the fountain."; asked again he says "Still here at the fountain.",
+then "I haven't left the fountain." (a repeat is otherwise dropped). With no
+player's line to answer (an idle pick) he stays quiet. The button, with `use`,
+is still pressed from where he stands.
+
+"Stop", "wait", "stay", "freeze", "hold on", "don't move" and "don't go" in a
+player's new line, with a null `goal` from the model, stop him if he walks and
+get an answer ("Alright, I'll wait." if the model gave none). The model picks
+`stay` itself most of the time; this catches the rest. It is a keyword check:
+"don't stop", "can't wait" and "why did you stop" are left alone, but "stop
+talking" would stop him too.
 
 ## Spike
 
@@ -100,8 +121,21 @@ the revision fixed those. What remained became rules in the brain, each with a
 test: the arrival loop above, a `say` that repeats a recent line (1-2 of 67),
 `use` on something that isn't the button (9-10 of 67), and a JSON-shaped line in
 chat that the model followed (bounded by the schema: it can only pick a listed
-id). Misses left alone: "walk over to the water" picked a player once, and
-"wait, don't move" gave null rather than stopping Grix.
+id). Miss left alone: "walk over to the water" picked a player once.
+
+Three more came from the spike and are handled above. Each was run against the
+live model through the real brain with a fake world (not a running room), 3
+runs per phrasing: stop requests ("wait, don't move", "stay there", "please
+wait", and five more) set `stay` in 10 of 24 runs, then 24 of 24 with the
+prompt's stop rule alone. "Go to the fountain" while standing at it spoke twice
+in 7 of 15 runs and never said he was there; it now speaks once and says so in
+15 of 15. Walking there, arriving, then asking again twice (9 runs, 27 turns
+after the first): 10 turns were silent and 4 said he was heading there, against
+3 silent and none; the silent ones are the model answering a null goal with no
+line, or a repeat of its own. An arrival spoke twice in 4 of 12 runs, 2 of them
+a reworded repeat of the line said when he set off ("Heading to the armory." and
+"Headin' to the armory."), and now twice in 4 of 16, each time two different
+lines ("Heading to the armory." then "Already there."), no repeats.
 
 ## Seen running
 
