@@ -9,15 +9,20 @@ import {
   ev_function,
   ev_string,
   OFS_RETURN,
+  OP_ADD_F,
   OP_ADDRESS,
   OP_CALL0,
   OP_CALL1,
   OP_DONE,
+  OP_GOTO,
+  OP_IF,
+  OP_IFNOT,
   OP_RETURN,
   OP_STORE_ENT,
   OP_STORE_F,
   OP_STORE_S,
   OP_STOREP_F,
+  OP_SUB_F,
 } from "../src/core/progs/pr_comp.ts";
 import {
   PF_etos,
@@ -359,6 +364,61 @@ Deno.test("a run error in the second VM leaves the server's state", () => {
     assertEqual(errors.join(), "Program error,Program error", "Host_Errors");
     assertEqual(qcvm, sv_qcvm, "active VM");
     assertEqual(state(), before, "server state");
+  });
+});
+
+Deno.test("a progs can use 65536 globals, and its branches still go back", () => {
+  withTwoVMs(() => {
+    const p = new ProgsWriter();
+    p.numglobals = 40000;
+    const count = p.float(3);
+    const one = p.float(1);
+    const sum = p.global("sum", ev_float);
+    const main = p.function("main", {}, () => [
+      [OP_GOTO, 3],
+      [OP_ADD_F, sum, count, sum], // 3 + 2 + 1
+      [OP_SUB_F, count, one, count],
+      [OP_IF, count, -2],
+      [OP_IFNOT, count, 2],
+      [OP_STORE_F, one, sum], // skipped
+      [OP_RETURN, sum],
+    ]);
+    p.numglobals = 65536;
+    PR_LoadProgs(p.build({ crc: CRC, entityfields: ENTITYFIELDS }));
+    PR_ExecuteProgram(main.number);
+    assertEqual(qcvm.pr_globals_float[sum], 6, "sum");
+    assertEqual(qcvm.pr_globals_float[OFS_RETURN], 6, "returned");
+  });
+});
+
+Deno.test("a program that fails leaves nothing on the VM's stacks", () => {
+  withTwoVMs(({ server }) => {
+    qcvm.pr_global_struct.self = 1;
+    const stacks = () =>
+      `${qcvm.pr_depth}/${qcvm.localstack_used}/${qcvm.pr_xfunction}`;
+
+    const fail = () => {
+      throw new Error("a bug in a builtin");
+    };
+    const nest = () => {
+      setBuiltins(fail);
+      PR_ExecuteProgram(server.main.number);
+    };
+    for (
+      const [name, hook, message] of [
+        ["run error", PF_Fixme, /Program error/],
+        ["exception", fail, /a bug in a builtin/],
+        ["exception in a nested program", nest, /a bug in a builtin/],
+      ]
+    ) {
+      setBuiltins(hook);
+      assertThrows(() => PR_ExecuteProgram(server.main.number), message, name);
+      assertEqual(stacks(), "0/0/null", name);
+    }
+
+    setBuiltins(() => {});
+    PR_ExecuteProgram(server.main.number);
+    assertEqual(qcvm.pr_globals_float[server.out.result], 11, "runs again");
   });
 });
 
