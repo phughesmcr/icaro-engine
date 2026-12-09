@@ -189,12 +189,10 @@ layer rule alone.
   PR each. Its brief names the finding and the table row, the files it owns, the
   reference functions, the done criteria and any agreed deviation, and asks it
   to read the reference C with the `quake-c-reference` skill and the cited docs
-  before changing code. It leaves status edits in `docs/changes/<branch>.md`,
-  runs `deno task ci`, opens a PR to `dev` and stops.
+  before changing code. It updates the status sections it affects, runs
+  `deno task ci`, opens a PR to `dev` and stops.
 - The coordinator reads the session's report and the PR body, not its
-  transcript, and merges only on the maintainer's word (merge commits; the
-  fold-notes PRs may auto-merge). It folds the change notes in a docs PR after
-  each batch.
+  transcript, and merges only on the maintainer's word (merge commits).
 
 ## Phase 9, decided 2026-12-04: multiplayer
 

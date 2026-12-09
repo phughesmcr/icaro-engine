@@ -6,8 +6,8 @@ reading the earlier audits, and checked against them only at the end: a
 search of `docs/audit/` and `docs/archive/port-review.md` found none of these
 findings there. Snapshot of `dev` at `a94ed0e` (2026-12-09).
 
-Status: findings 1 to 8 and 11 to 13 are fixed (#777, #778, #779), each
-marked **Done** below. 9, 10 and 14 aren't fixed.
+Status: findings 1 to 13 are fixed (#777, #778, #779, #781, #783), each
+marked **Done** below. Only 14 is open.
 
 References, shallow clones:
 
@@ -221,7 +221,7 @@ throw ends the room for every player.
 
 ### 8. Low: BSP face, edge and plane indices are unchecked
 
-**Done (#777)**: a face's bad plane, texinfo, surfedge range, edge or vertex, and a node's bad plane, are Host_Errors. Node and submodel surface ranges are still unchecked.
+**Done (#777)**: a face's bad plane, texinfo, surfedge range, edge or vertex, and a node's bad plane, are Host_Errors. A node's or submodel's surface range past the faces is a Host_Error too (#781).
 
 - **Input and failure**: out-of-range face `planenum` or `texinfo`, surfedge,
   edge or vertex indices, or a node `planenum`. The lookups give `undefined`
@@ -237,6 +237,8 @@ throw ends the room for every player.
   `bsp_tree.ts` node loading: range checks with `COM_HostError`.
 
 ### 9. Low: errors the reference makes fatal, which FTEQW survives
+
+**Done (#783)**: deliberate deviations from id's C, so a room outlives one mod bug. A `SOLID_BSP` that isn't `MOVETYPE_PUSH` clips with its brush hulls, and one with no brush model as its box (Quakespasm-Spiked `SV_HullForEntity`, FTEQW `World_ClipMoveToEntity`); an entity with a bad movetype skips its physics that frame, and a client still runs PlayerPostThink (FTEQW `WPhys_RunEntity`); traces skip a linked solid that QuakeC made `SOLID_TRIGGER` (FTEQW `World_ClipToLinks`); a WAV whose loop ends past its data prints "bad loop length" and plays unlooped (FTEQW shortens the loop instead). Valid content is unchanged: `bench-ab server`'s checksums match (`world` has none).
 
 Icaro matches its reference in each; FTEQW's tolerance is its own choice. They
 matter because in a dedicated room one mod bug ends the room for everyone.
@@ -259,6 +261,8 @@ Change them only if rooms should outlive mod bugs.
 
 ### 10. Low: `SV_WalkMove` and the ideal pitch read `sv_player`, not the moving entity
 
+**Done (#783)**: `SV_WalkMove` tests the walker's own `FL_WATERJUMP`, as Quakespasm-Spiked does, rather than id's `sv_player` read, so one player's water jump no longer stops another's step-up. The ideal-pitch read in `SV_WriteClientdataToMessage` stays: `SV_RunClients` always sets `sv_player` before any client's data is sent.
+
 - **Input and failure**: `SV_WalkMove` tests `host_state.sv_player`'s
   FL_WATERJUMP, which is the last client run, not `ent`. In multiplayer, one
   player's water jump changes another's step-up. With a non-client
@@ -273,7 +277,7 @@ Change them only if rooms should outlive mod bugs.
 
 ### 11. Low: QC VM errors that become TypeErrors (run)
 
-**Done (#779)**: `OP_CALL` past the function table or below 0, a negative `fnum` in `PR_ExecuteProgram`, running off the end of the statements, and a builtin's edict argument that names no edict (`G_EDICT`) are each a `PR_RunError` with the QC stack; a non-numeric `.entity` key reads as the world, as `atoi` does. Builtins that read `self` directly are unchanged.
+**Done (#779)**: `OP_CALL` past the function table or below 0, a negative `fnum` in `PR_ExecuteProgram`, running off the end of the statements, and a builtin's edict argument that names no edict (`G_EDICT`) are each a `PR_RunError` with the QC stack; a non-numeric `.entity` key reads as the world, as `atoi` does. A builtin that reads `self` or `msg_entity` is a `PR_RunError` on a number that names no edict too (#781).
 
 The error still ends the map, but as a TypeError with no QC stack, and in a
 room as an uncaught throw.
@@ -296,7 +300,7 @@ Fix: `PR_RunError` on each in `pr_exec.ts` and `progs.ts` (cold paths, one
 
 ### 12. Low: a csprogs or progs.dat with too few globals
 
-**Done (#777)**: both progs loaders check the header: its lumps lie in the file, and there are at least the 92 system globals. An `entityfields` count below 105 is still unchecked.
+**Done (#777)**: both progs loaders check the header: its lumps lie in the file, and there are at least the 92 system globals. An `entityfields` count below the 105 system fields is refused too (#781).
 
 `PR_HeaderFits` (`src/core/progs/pr_file.ts:82-93`) runs only in the client
 loader, not in the server's `PR_LoadProgs` (`pr_edict.ts:779`), and neither
