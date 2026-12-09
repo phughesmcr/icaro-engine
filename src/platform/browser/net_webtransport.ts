@@ -34,6 +34,7 @@ import type { PendingPacket } from "../net_channel.ts";
 
 export { WT_GetTrustedCertHashes, WT_SetTrustedCertHashes };
 import {
+  MAX_QUEUED_UNRELIABLE_CLIENT,
   NetChannel_BuildHello,
   NetChannel_EnsureSequencer,
   NetChannel_FramePacket,
@@ -217,7 +218,12 @@ class WebTransportConnection {
     this.datagramReader = null;
     this.maxDatagramSize = 0;
 
-    this.sequencer = new NetChannel_Sequencer();
+    // Every server update is kept for CL_ReadFromServer, up to the newest
+    // MAX_QUEUED_UNRELIABLE_CLIENT, so none of their events is skipped
+    this.sequencer = new NetChannel_Sequencer({
+      maxUnreliableRun: 0,
+      maxQueuedUnreliable: MAX_QUEUED_UNRELIABLE_CLIENT,
+    });
     this.pendingMessages = this.sequencer.pendingMessages;
     this.connected = false;
     this.error = null;

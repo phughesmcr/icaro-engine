@@ -638,6 +638,40 @@ Deno.test("RTC: oversized unreliable messages go reliable; backed-up ones are dr
   }
 });
 
+Deno.test("RTC: a guest reads every unreliable update in order, the newest past its cap", async () => {
+  const teardown = setup();
+  try {
+    const { sock, serverSock } = await connect();
+    const { MAX_QUEUED_UNRELIABLE_CLIENT } = await import(
+      "../src/platform/net_channel.ts"
+    );
+
+    for (let i = 1; i <= 3; i++) {
+      rtc.RTC_SendUnreliableMessage(serverSock, message([i]));
+    }
+    await delay(10);
+    const got = drain(sock);
+    assertEqual(
+      got.slice(0, -1).map((r) => r.payload.join()).join(),
+      "1,2,3",
+      "every update, in order",
+    );
+
+    // A guest that stops reading (a hidden tab) keeps only the newest
+    const sent = MAX_QUEUED_UNRELIABLE_CLIENT + 5;
+    for (let i = 1; i <= sent; i++) {
+      rtc.RTC_SendUnreliableMessage(serverSock, message([i]));
+    }
+    await delay(10);
+    const later = drain(sock).slice(0, -1).map((r) => r.payload[0]);
+    assertEqual(later.length, MAX_QUEUED_UNRELIABLE_CLIENT, "capped");
+    assertEqual(later[0], 6, "the oldest five dropped");
+    assertEqual(later[later.length - 1], sent, "the newest kept");
+  } finally {
+    await teardown();
+  }
+});
+
 Deno.test("RTC: lost and reordered unreliable packets", async () => {
   const teardown = setup();
   try {

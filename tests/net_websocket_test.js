@@ -273,7 +273,7 @@ Deno.test("WS: client and server handshake and exchange reliable and unreliable 
   }
 });
 
-Deno.test("WS: consecutive unreliable messages are coalesced and stale ones dropped", async () => {
+Deno.test("WS: a client reads every unreliable message in order and drops stale ones", async () => {
   const teardown = setupServer({ maxclients: 4, sockets: 10 });
   try {
     const { sock, serverSock, pair } = await connectClient();
@@ -284,19 +284,19 @@ Deno.test("WS: consecutive unreliable messages are coalesced and stale ones drop
     server.WS_SendUnreliableMessage(serverSock, message([4]));
     server.WS_SendUnreliableMessage(serverSock, message([5]));
     await waitFor(
-      () => sock.driverdata.pendingMessages.length === 3,
+      () => sock.driverdata.pendingMessages.length === 5,
       1000,
       "messages queued",
     );
     const results = drainClient(sock);
-    assertEqual(results.length, 4, "three deliveries then idle");
+    assertEqual(results.length, 6, "five deliveries then idle");
     assertEqual(
-      results[0].payload[0],
-      2,
-      "newest unreliable before the reliable",
+      results.slice(0, 5).map((r) => r.payload[0]).join(),
+      "1,2,3,4,5",
+      "every message, in order",
     );
-    assertEqual(results[1].payload[0], 3, "reliable");
-    assertEqual(results[2].payload[0], 5, "newest unreliable after it");
+    assertEqual(results[2].ret, 1, "the reliable one");
+    assertEqual(results[3].ret, 2, "an unreliable one");
 
     // A replayed (stale) unreliable message from the peer is ignored
     pair.server.send(

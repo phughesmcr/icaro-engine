@@ -360,6 +360,29 @@ Deno.test("the client receives the server's final message before the close", asy
   }
 });
 
+Deno.test("the client reads every datagram the server sent, in order", async () => {
+  const teardown = setupServer({ maxclients: 4, sockets: 10 });
+  try {
+    const { sock, serverSock } = await connectClient();
+
+    // One at a time: the server keeps only its newest while a write is out
+    for (let i = 1; i <= 4; i++) {
+      server.WT_SendUnreliableMessage(serverSock, message([i]));
+      await waitFor(
+        () => sock.driverdata.pendingMessages.length === i,
+        1000,
+        "datagram " + i + " queued",
+      );
+    }
+    const got = [];
+    while (client.WT_QGetMessage(sock) === 2) got.push(net_message.data[0]);
+    assertEqual(got.join(), "1,2,3,4", "every datagram, oldest first");
+    client.WT_Close(sock);
+  } finally {
+    await teardown();
+  }
+});
+
 Deno.test("datagram moves from the client are acknowledged", async () => {
   const teardown = setupServer({ maxclients: 4, sockets: 10 });
   client.WT_SetClientOutboundDatagrams(true);
