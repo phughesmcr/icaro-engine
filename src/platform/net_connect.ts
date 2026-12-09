@@ -25,6 +25,24 @@ export function NET_WithTimeout<T, U>(
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
+/** A connect attempt ran out of time (NetConnectAttempt's deadline). */
+export class ConnectTimeoutError extends Error {
+  constructor() {
+    super("Connection timed out");
+    this.name = "ConnectTimeoutError";
+  }
+}
+
+/** The lobby didn't open, or didn't answer a request, in time. */
+export class LobbyTimeoutError extends Error {
+  constructor(
+    message: "Lobby connection timed out" | "Lobby request timed out",
+  ) {
+    super(message);
+    this.name = "LobbyTimeoutError";
+  }
+}
+
 /**
  * One whole connect, lobby exchange included. Its deadline closes every pipe
  * the attempt is tracking and rejects whatever the connect is waiting on, so
@@ -55,7 +73,7 @@ export class NetConnectAttempt<Pipe extends { close(): void }> {
     this.abortPromise.catch(() => {});
     this._timer = setTimeout(() => {
       this._timer = null;
-      this.abort(new Error("Connection timed out"));
+      this.abort(new ConnectTimeoutError());
     }, timeoutMs);
   }
 

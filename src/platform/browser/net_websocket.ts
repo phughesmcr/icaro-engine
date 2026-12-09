@@ -23,6 +23,8 @@
 
 import { Sys_PageURL } from "../sys.ts";
 import {
+  ConnectTimeoutError,
+  LobbyTimeoutError,
   NET_ErrorMessage,
   NET_FailCaughtConnect,
   NET_FailConnect,
@@ -444,14 +446,18 @@ async function _WS_LobbyRequest(
         false,
       ),
     );
-    if (opened === false) throw new Error("Lobby connection timed out");
+    if (opened === false) {
+      throw new LobbyTimeoutError("Lobby connection timed out");
+    }
 
     const reply = _WS_NextMessage(socket);
     socket.send(_WS_EncodeLobbyFrame(type, data));
     const message = await guard(
       NET_WithTimeout(reply, WS_LOBBY_TIMEOUT_MS, undefined),
     );
-    if (message === undefined) throw new Error("Lobby request timed out");
+    if (message === undefined) {
+      throw new LobbyTimeoutError("Lobby request timed out");
+    }
     if (message === null) throw new Error("Connection closed");
     if (message.length < 3) throw new Error("Invalid lobby reply");
 
@@ -644,8 +650,7 @@ async function _WS_ConnectViaLobby(
   } catch (error) {
     if (
       attempt.aborted === true ||
-      NET_ErrorMessage(error) === "Lobby request timed out" ||
-      NET_ErrorMessage(error) === "Lobby connection timed out"
+      error instanceof LobbyTimeoutError
     ) {
       Con_Printf("WebSocket connect timed out\n");
       return NET_FailConnect(
@@ -753,7 +758,7 @@ async function _WS_ConnectDirect(
     }
 
     if (attempt.aborted === true) {
-      throw new Error("Connection timed out");
+      throw new ConnectTimeoutError();
     }
 
     // No await from here on: the socket is either handed to the caller or

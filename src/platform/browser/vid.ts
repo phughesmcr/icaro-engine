@@ -283,7 +283,7 @@ export async function VID_Init(
   vid.colormap = new Uint8Array(256 * VID_GRADES);
 
   // build palette lookup
-  if (palette) {
+  if (palette !== null) {
     Check_Gamma(palette, gammaparm);
     VID_SetPalette(palette);
   }
@@ -414,12 +414,12 @@ export function VID_Resize(
 export function VID_Shutdown(): void {
   Sys_Printf("VID_Shutdown");
 
-  if (vid_state.renderer) {
+  if (vid_state.renderer !== null) {
     vid_state.renderer.dispose();
     vid_state.renderer = null;
   }
 
-  if (canvas && canvas.parentNode) {
+  if (canvas !== null && canvas.parentNode !== null) {
     canvas.parentNode.removeChild(canvas);
     canvas = null;
   }
@@ -445,7 +445,7 @@ export function VID_SetMode(
   palette: Uint8Array | null,
 ): number {
   // In browser, we only have one "mode" - the canvas size
-  if (palette) {
+  if (palette !== null) {
     VID_SetPalette(palette);
   }
 

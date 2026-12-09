@@ -6,6 +6,7 @@
 // networking (src/core/net/net.ts).
 
 import { Sys_Printf } from "./sys.ts";
+import { Port_Register } from "./port_register.ts";
 
 /** Structural shape of a Quake `sizebuf_t` buffer shared across platform and core. */
 export interface SizeBufLike {
@@ -446,14 +447,5 @@ export function WT_GetTrustedCertHashes(): WTCertHash[] {
  * being called.
  */
 export function NET_RegisterPort(hooks: Partial<NetPort>): void {
-  const target = net_port as unknown as Record<string, unknown>;
-  for (const key of Object.keys(hooks)) {
-    if (Object.hasOwn(net_port, key) === false) {
-      throw new Error("NET_RegisterPort: unknown hook " + key);
-    }
-    const val = (hooks as Record<string, unknown>)[key];
-    if (val !== undefined) {
-      target[key] = val;
-    }
-  }
+  Port_Register(net_port, hooks, "NET_RegisterPort");
 }

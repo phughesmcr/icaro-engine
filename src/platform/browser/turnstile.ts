@@ -254,7 +254,7 @@ export function Turnstile_GetToken(
 }
 
 /** Remove the widget, if one is on screen, and reject its request. */
-export function Turnstile_Cancel() {
+export function Turnstile_Cancel(): void {
   if (turnstile_active !== null) {
     turnstile_active.finish(new Error("Verification cancelled"));
   }

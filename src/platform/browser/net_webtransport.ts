@@ -4,6 +4,7 @@
 
 import { Sys_PageURL } from "../sys.ts";
 import {
+  ConnectTimeoutError,
   NET_ErrorMessage,
   NET_FailCaughtConnect,
   NET_FailConnect,
@@ -481,7 +482,7 @@ export async function WT_QueryRooms(serverUrl: string): Promise<unknown[]> {
     return rooms;
   } catch (e) {
     Con_Printf("WT_QueryRooms error: " + NET_ErrorMessage(e) + "\n");
-    if (transport) {
+    if (transport !== null) {
       try {
         transport.close();
       } catch { /* ignore */ }
@@ -641,7 +642,7 @@ export async function WT_CreateRoom(
     return room;
   } catch (e) {
     Con_Printf("WT_CreateRoom error: " + NET_ErrorMessage(e) + "\n");
-    if (transport) {
+    if (transport !== null) {
       try {
         transport.close();
       } catch { /* ignore */ }
@@ -1072,7 +1073,7 @@ async function _WT_ConnectDirect(
     }
 
     if (attempt.aborted === true) {
-      throw new Error("Connection timed out");
+      throw new ConnectTimeoutError();
     }
 
     // No await from here on: the socket is either handed to the caller or
@@ -1405,7 +1406,7 @@ async function _WT_ReadExact(
   const buf = _getWTReaderBuffer(reader);
 
   // First, use any leftover bytes from previous read
-  if (buf.data && buf.offset < buf.data.length) {
+  if (buf.data !== null && buf.offset < buf.data.length) {
     const available = buf.data.length - buf.offset;
     const bytesToCopy = Math.min(available, n);
     result.set(buf.data.subarray(buf.offset, buf.offset + bytesToCopy), 0);
@@ -1694,12 +1695,12 @@ function _WT_CloseConnection(conn: WebTransportConnection): void {
   _WT_WakeReader(conn);
 
   try {
-    if (conn.datagramReader) {
+    if (conn.datagramReader !== null) {
       conn.datagramReader.cancel().catch(() => {});
       conn.datagramReader = null;
     }
 
-    if (conn.datagramWriter) {
+    if (conn.datagramWriter !== null) {
       conn.datagramWriter.releaseLock();
       conn.datagramWriter = null;
     }
@@ -1752,7 +1753,7 @@ function _WT_FinishClose(conn: WebTransportConnection): void {
   _WT_WakeReader(conn);
 
   try {
-    if (conn.reliableReader) {
+    if (conn.reliableReader !== null) {
       conn.reliableReader.cancel().catch(() => {});
       conn.reliableReader = null;
     }
