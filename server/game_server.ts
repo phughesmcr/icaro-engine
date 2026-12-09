@@ -138,6 +138,10 @@ export interface GameServerConfig {
   parentWatch: boolean;
   gameFlags: GameFlag[];
   gameDir: string | null;
+  /** -npc <base url>: the model the NPC's brain asks (server/npc_brain.ts) */
+  npcUrl: string | null;
+  /** -npcmodel <id>: the model id sent with each request */
+  npcModel: string;
   wsPort: number | null;
   wsHost: string;
   ip: string | null;
@@ -163,6 +167,8 @@ export function createConfig(): GameServerConfig {
     parentWatch: false, // Exit when stdin closes (the lobby holds the other end)
     gameFlags: [], // -rogue, -hipnotic, -quoth: load <basedir>/<name> too
     gameDir: null, // -game <dir>: load <basedir>/<dir> too (mg1, a mod...)
+    npcUrl: null, // -npc <url>: run games/npc's brain against this OpenAI-compatible model
+    npcModel: "default", // -npcmodel <id>
     wsPort: null, // -wsport <port>: also accept WebSocket clients (TCP)
     wsHost: "127.0.0.1", // -wshost <addr>: WebSocket listen address
     ip: null, // -ip <addr>: the address the listeners bind (net_wins.c)
@@ -219,6 +225,11 @@ export function parseArgs(
     } else if (arg === "-game" && args[i + 1]) {
       const dir = args[++i];
       if (isGameDirName(dir)) config.gameDir = dir;
+    } else if (arg === "-npc" && args[i + 1]) {
+      const url = args[++i];
+      if (isNpcUrl(url)) config.npcUrl = url;
+    } else if (arg === "-npcmodel" && args[i + 1]) {
+      config.npcModel = args[++i];
     } else if (arg === "-wsport" && args[i + 1]) {
       const port = parseInt(args[++i], 10);
       if (Number.isInteger(port) && port > 0 && port < 65536) {
@@ -312,6 +323,16 @@ export function wsTrustConfig(config: GameServerConfig) {
   };
 }
 
+/** An http(s) URL for -npc. The npc Deno task allows only 127.0.0.1 and localhost. */
+export function isNpcUrl(url: string): boolean {
+  try {
+    const u = new URL(url);
+    return u.protocol === "http:" || u.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
 /**
  * A -game directory name the browser would take too (common.ts
  * COM_GameDirIsValid: one path component, not id1 or a base).
@@ -352,6 +373,9 @@ export function gameDirectories(
 let host_frametime = 0;
 let realtime = 0;
 let oldrealtime = 0;
+
+/** The NPC's brain, set by -npc (server/npc_brain.ts) */
+let npcBrain: { step(): void } | null = null;
 
 // Idle tracking for room servers
 let lastActiveTime = 0;
@@ -641,6 +665,13 @@ async function Host_Init_Server() {
     throw new Error("Could not spawn map " + CONFIG.defaultMap);
   }
 
+  if (CONFIG.npcUrl !== null) {
+    // Only with -npc: an ordinary room never loads the brain or dials out
+    const { startNpcBrain } = await import("./npc_brain.ts");
+    npcBrain = startNpcBrain(CONFIG.npcUrl, CONFIG.npcModel);
+    Sys_Printf("NPC brain: %s (model %s)\n", CONFIG.npcUrl, CONFIG.npcModel);
+  }
+
   Sys_Printf("\nServer initialized!\n");
   Sys_Printf(
     "  Port: " +
@@ -737,6 +768,9 @@ function Host_ServerFrame() {
   // Run physics
   SV_Physics();
   const t2 = performance.now();
+
+  // The NPC's brain looks at the world; its request runs in the background
+  if (npcBrain !== null) npcBrain.step();
 
   // Send messages to all clients
   SV_SendClientMessages();

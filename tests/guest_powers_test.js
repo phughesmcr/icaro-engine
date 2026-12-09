@@ -329,6 +329,45 @@ function chatLines() {
   return queued(hostClient).split("\x01").length - 1;
 }
 
+Deno.test("the chat listener hears say from a player, not say_team, a flooded line or the console", async () => {
+  await setup();
+  const oldTime = net_state.net_time;
+  const heard = [];
+  host_cmd.Host_SetChatListener((c, text) =>
+    heard.push([c === guestClient ? "guest" : "other", text])
+  );
+  try {
+    reset();
+    net_state.net_time = 300;
+    runAs(guestClient, 'say "hello there"');
+    runAs(guestClient, "say_team secret");
+    assertEqual(
+      JSON.stringify(heard),
+      JSON.stringify([["guest", "hello there"]]),
+      "say only, without its quotes",
+    );
+    for (let i = 0; i < 5; i++) runAs(guestClient, "say spam " + i);
+    // say_team counted toward the limit of four, so two of the five pass
+    assertEqual(heard.length, 3, "the flooded lines are not heard");
+
+    heard.length = 0;
+    printed.length = 0;
+    const log = console.log;
+    console.log = () => {};
+    try {
+      host_state.host_client = null;
+      cmd.Cmd_ExecuteString("say from the server", cmd.src_command);
+    } finally {
+      console.log = log;
+    }
+    assertEqual(heard.length, 0, "a say from the server console is not heard");
+  } finally {
+    host_cmd.Host_SetChatListener(null);
+    net_state.net_time = oldTime;
+    reset();
+  }
+});
+
 Deno.test("a guest's chat is flood protected as QuakeWorld's SV_Say", async () => {
   await setup();
   const oldTime = net_state.net_time;

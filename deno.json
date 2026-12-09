@@ -134,6 +134,18 @@
       "read": true,
       "env": ["ICARO_DATA", "HOME", "USERPROFILE"]
     },
+    "npc": {
+      "net": [
+        "[::]:4433",
+        "0.0.0.0:4433",
+        "127.0.0.1:4433",
+        "127.0.0.1:8080",
+        "127.0.0.1:1234",
+        "127.0.0.1:11434"
+      ],
+      "read": true,
+      "env": ["ICARO_DATA", "HOME", "USERPROFILE"]
+    },
     "suite": {
       "read": true,
       "write": true,
@@ -159,6 +171,10 @@
     "game": {
       "description": "Game server on the start map, WebSocket port 4433. Needs server/cert.pem and server/key.pem.",
       "command": "deno run --quiet -P=game --unstable-net server/game_server.ts -cert server/cert.pem -key server/key.pem -map start -wsport 4433"
+    },
+    "npc": {
+      "description": "Game server on the npc game's hall map, WebSocket port 4433, with the NPC's brain asking a local model at http://127.0.0.1:8080/v1 (games/npc/README.md). Needs server/cert.pem and server/key.pem.",
+      "command": "deno run --quiet -P=npc --unstable-net server/game_server.ts -cert server/cert.pem -key server/key.pem -game npc -map npc_hall -wsport 4433 -npc http://127.0.0.1:8080/v1"
     },
     "test": {
       "description": "Full suite but tests/net/ (test-net), files in parallel (about 20s on 12 cores), a dot per test. The preload gives each file an empty in-memory localStorage. Type-checking is deno task check.",

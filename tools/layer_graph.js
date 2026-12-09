@@ -75,6 +75,7 @@ export const LAYERS = {
   "gamedata/fetch_data.js": "app",
   "gamedata/game_data.ts": "app",
   "server/game_server.ts": "app",
+  "server/npc_brain.ts": "app",
   "lobby/lobby_protocol.ts": "app",
   "lobby/lobby_rtc.ts": "app",
   "lobby/lobby_requests.ts": "app",

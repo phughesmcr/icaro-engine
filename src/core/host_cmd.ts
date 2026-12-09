@@ -1219,6 +1219,19 @@ export function Host_ChatLine(text: string, quoted: boolean): string {
   return text.substring(0, j) + "\n";
 }
 
+/**
+ * Called with the speaker and the message after Host_Say accepts a player's
+ * line (not say_team, not the server console's say, not a flooded line).
+ * Not in the C: the dedicated NPC server's brain (server/npc_brain.ts) sets it.
+ */
+export type HostChatListener = (client: client_t, text: string) => void;
+
+let host_chat_listener: HostChatListener | null = null;
+
+export function Host_SetChatListener(fn: HostChatListener | null): void {
+  host_chat_listener = fn;
+}
+
 function Host_Say(teamonly: boolean): void {
   let fromServer = false;
 
@@ -1275,6 +1288,10 @@ function Host_Say(teamonly: boolean): void {
   host_state.host_client = save;
 
   Sys_Printf("%s", text.substring(1));
+
+  if (host_chat_listener !== null && fromServer === false && !teamonly) {
+    host_chat_listener(save, Host_ChatLine(p, quoted).slice(0, -1));
+  }
 }
 
 function Host_Say_f() {
