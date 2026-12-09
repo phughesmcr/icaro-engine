@@ -20,7 +20,7 @@ import {
   SV_PointContents,
 } from "./sv_phys.ts";
 import { MOVE_NOMONSTERS, MOVE_NORMAL, SV_MoveInto, trace_t } from "./world.ts";
-import { G_FLOAT, G_FLOAT_SET } from "../progs/progs.ts";
+import { G_FLOAT, G_FLOAT_SET, PR_BuiltinEdict } from "../progs/progs.ts";
 import { server_context } from "../server_context.ts";
 import type { edict_t } from "../progs/progs.ts";
 import { PR_GlobalStruct } from "../progs/progs_state.ts";
@@ -446,7 +446,7 @@ export function SV_CloseEnough(ent: edict_t, goal: edict_t, dist: number) {
 
 export function SV_MoveToGoal() {
   const globals = PR_GlobalStruct();
-  const ent = PROG_TO_EDICT(globals.self);
+  const ent = PR_BuiltinEdict(globals.self);
   const goal = PROG_TO_EDICT(ent.v.goalentity);
   const dist = G_FLOAT(4); // OFS_PARM0
 

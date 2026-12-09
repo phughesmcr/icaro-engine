@@ -442,7 +442,7 @@ export function EDICT_TO_PROG(e: edict_t): number {
  * sv.max_edicts grows the array, as EDICT_NUM does, and reads a zeroed edict.
  * Numbers outside [0, sv.max_edicts) still return undefined: C reads past the
  * array there. PR_ExecuteProgram turns the TypeError of an edict opcode, and
- * G_EDICT's PR_BadEdictError, into a PR_RunError.
+ * a builtin's PR_BadEdictError, into a PR_RunError.
  */
 export function PROG_TO_EDICT(e: number): edict_t {
   const edicts = PR_Edicts();
@@ -488,7 +488,7 @@ export function E_STRING(e: edict_t, o: number): string {
 // G_EDICT, G_EDICTNUM - read edict from globals
 
 /**
- * A builtin's edict argument that names no edict. PR_ExecuteProgram makes it
+ * A builtin's edict argument or global that names no edict. PR_ExecuteProgram makes it
  * a PR_RunError, which this module can't call: pr_exec.ts imports it.
  */
 export class PR_BadEdictError extends Error {
@@ -497,8 +497,11 @@ export class PR_BadEdictError extends Error {
   }
 }
 
-export function G_EDICT(o: number): edict_t {
-  const n = qcvm.pr_globals_int[o];
+/**
+ * PROG_TO_EDICT for a builtin, which reads the number from a global (self,
+ * msg_entity, an argument).
+ */
+export function PR_BuiltinEdict(n: number): edict_t {
   const ed = PROG_TO_EDICT(n);
   // Not in C, which reads past the edicts (FTEQW reads the world instead):
   // a builtin given an edict there is none of is a run error
@@ -506,6 +509,10 @@ export function G_EDICT(o: number): edict_t {
     throw new PR_BadEdictError(n);
   }
   return ed;
+}
+
+export function G_EDICT(o: number): edict_t {
+  return PR_BuiltinEdict(qcvm.pr_globals_int[o]);
 }
 
 export function G_EDICTNUM(o: number): number {

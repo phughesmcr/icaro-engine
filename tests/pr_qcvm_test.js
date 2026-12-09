@@ -455,6 +455,8 @@ function badProgs() {
   // the engine reads and writes the parms and globalvars_t unchecked
   const fewGlobals = new ProgsWriter();
   fewGlobals.numglobals = 91;
+  // nor the entvars_t fields of an edict
+  const fewFields = new ProgsWriter();
 
   return [
     ["version", set(0, 7), "ABI set not supported"],
@@ -470,6 +472,11 @@ function badProgs() {
       "few globals",
       fewGlobals.build({ crc: CRC }),
       "has 91 globals, fewer than the 92 system globals",
+    ],
+    [
+      "few fields",
+      fewFields.build({ crc: CRC, entityfields: 104 }),
+      "has 104 entity fields, fewer than the 105 system fields",
     ],
   ];
 }
@@ -523,6 +530,8 @@ Deno.test("a bad server progs is a Host_Error and leaves the last one loaded", (
         "field def": "PR_LoadProgs: pr_fielddefs[i].type & DEF_SAVEGLOBAL",
         "few globals":
           "progs.dat has 91 globals, fewer than the 92 system globals",
+        "few fields":
+          "progs.dat has 104 entity fields, fewer than the 105 system fields",
       }[name];
       errors.length = 0;
       assertThrows(

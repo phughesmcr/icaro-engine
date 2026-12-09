@@ -20,7 +20,7 @@ import {
   OP_IF,
   OP_IFNOT,
 } from "./pr_comp.ts";
-import { GLOBALVARS_COUNT } from "../server/progdefs.ts";
+import { ENTVARS_COUNT, GLOBALVARS_COUNT } from "../server/progdefs.ts";
 
 /** sizeof(dprograms_t): 15 int32s */
 export const DPROGRAMS_SIZE = 15 * 4;
@@ -79,9 +79,9 @@ export function PR_ParseHeader(fileData: ArrayBuffer): dprograms_t {
 /**
  * Not in C, which trusts these: why the header doesn't fit a file of size
  * bytes, or null if it does. Every lump it names must lie in the file, an
- * edict's fields must be addressable (16 bits, pr_exec.ts), and the globals
- * must hold the parms and the system globals (globalvars_t), which the engine
- * reads and writes without checking.
+ * edict's fields must be addressable (16 bits, pr_exec.ts) and hold the system
+ * fields (entvars_t), and the globals must hold the parms and the system
+ * globals (globalvars_t). The engine reads and writes both without checking.
  */
 export function PR_HeaderError(
   header: dprograms_t,
@@ -104,6 +104,10 @@ export function PR_HeaderError(
   if (header.numglobals < GLOBALVARS_COUNT) {
     return "has " + header.numglobals + " globals, fewer than the " +
       GLOBALVARS_COUNT + " system globals";
+  }
+  if (header.entityfields < ENTVARS_COUNT) {
+    return "has " + header.entityfields + " entity fields, fewer than the " +
+      ENTVARS_COUNT + " system fields";
   }
   return null;
 }

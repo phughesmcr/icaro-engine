@@ -355,14 +355,16 @@ export function R_MarkLights(
   for (let i = 0; i < (node as mnode_t).numsurfaces; i++) {
     const surf = surfaces[surfStart + i];
     if (!surf) continue;
+    const info = surf.texinfo ?? null;
+    if (info === null) continue; // every BSP face has one (Mod_LoadFaces)
 
     // clamp center of light to corner and check brightness
     const normal = surf.plane!.normal; // every BSP face has a plane
     const ix = light.origin[0] - normal[0] * dist;
     const iy = light.origin[1] - normal[1] * dist;
     const iz = light.origin[2] - normal[2] * dist;
-    const sv = surf.texinfo!.vecs[0]; // and a texinfo (Mod_LoadFaces)
-    const tv = surf.texinfo!.vecs[1];
+    const sv = info.vecs[0];
+    const tv = info.vecs[1];
     // C's s and t are ints, so both assignments truncate (`| 0`)
     let l = ix * sv[0] + iy * sv[1] + iz * sv[2] + sv[3] -
       surf.texturemins[0];
@@ -517,7 +519,8 @@ function RecursiveLightPoint(
       continue; // no lightmaps
     }
 
-    const tex = surf.texinfo!; // every BSP face has a texinfo
+    const tex = surf.texinfo ?? null;
+    if (tex === null) continue; // every BSP face has one (Mod_LoadFaces)
 
     // r_light.c RecursiveLightPoint declares s, t, ds and dt as int, so the
     // assignment truncates toward zero (`| 0`), as Ironwail's (int) casts do.

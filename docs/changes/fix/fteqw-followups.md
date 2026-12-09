@@ -1,0 +1,3 @@
+- `audit/fteqw-review-2026-12.md`, finding 8's **Done** note: node and submodel surface ranges are checked too (Host_Errors).
+- `audit/fteqw-review-2026-12.md`, finding 11's **Done** note: builtins that read `self` or `msg_entity` are a `PR_RunError` too.
+- `audit/fteqw-review-2026-12.md`, finding 12's **Done** note: an `entityfields` count below the 105 system fields is refused.

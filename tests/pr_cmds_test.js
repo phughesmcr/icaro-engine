@@ -1,6 +1,11 @@
 // pr_cmds.ts: QuakeC builtins (aim, leaf contents, localsound, precache
 // from lazy paks).
-import { assert, assertEqual, assertNear } from "./support/assert.js";
+import {
+  assert,
+  assertEqual,
+  assertNear,
+  assertThrows,
+} from "./support/assert.js";
 import { CONTENTS_EMPTY } from "../src/core/bspfile.ts";
 import {
   PF_LeafIndexForPoint,
@@ -926,4 +931,70 @@ Deno.test("ftos and vtos pad numbers to %5.1f", () => {
   assertEqual(PF_Format5_1f(1.5), "  1.5", "%5.1f pads");
   assertEqual(PF_Format5_1f(-12.34), "-12.3", "%5.1f negative");
   assertEqual(PF_Format5_1f(12345.5), "12345.5", "%5.1f wider than field");
+});
+
+Deno.test("a builtin that reads an edict global with no edict throws PR_BadEdictError", () => {
+  const qcGlobals = { self: 0, msg_entity: 0 };
+  const restore = setupGlobals(qcGlobals);
+  const oldEdicts = sv.edicts;
+  const oldNumEdicts = sv.num_edicts;
+  const oldMaxEdicts = sv.max_edicts;
+  const oldWorldmodel = sv.worldmodel;
+  const oldTime = sv.time;
+  const oldLastCheck = sv.lastcheck;
+  const oldLastCheckTime = sv.lastchecktime;
+  const oldMaxclients = svs.maxclients;
+  const oldXFunction = qcvm.pr_xfunction;
+
+  // one leaf, which sees everything: checkclient gets as far as self's view
+  const leaf = { contents: CONTENTS_EMPTY };
+
+  try {
+    sv.edicts = PR_AllocEdicts(2, 105);
+    sv.num_edicts = 2;
+    sv.max_edicts = 2;
+    sv.edicts[1].v.health = 100;
+    sv.worldmodel = { nodes: [leaf], leafs: [leaf], numleafs: 1 };
+    sv.time = 1;
+    sv.lastcheck = 1;
+    sv.lastchecktime = 0;
+    svs.maxclients = 1;
+    server_context.sv = sv;
+    qcvm.pr_xfunction = { s_name: 0 };
+    PR_SetStringsData(new Uint8Array(1));
+    qcvm.pr_globals_float[OFS_PARM0] = 1; // MSG_ONE, for WriteByte
+
+    const builtins = [
+      ["error", 10, "self"],
+      ["objerror", 11, "self"],
+      ["checkclient", 17, "self"],
+      ["walkmove", 32, "self"],
+      ["droptofloor", 34, "self"],
+      ["changeyaw", 49, "self"],
+      ["WriteByte", 52, "msg_entity"],
+      ["movetogoal", 67, "self"],
+    ];
+    // -1, and past sv.max_edicts: a number below it reads a zeroed edict
+    for (const num of [-1, 2]) {
+      for (const [name, builtin, global] of builtins) {
+        qcGlobals[global] = num;
+        assertThrows(
+          () => qcvm.pr_builtins[builtin](),
+          new RegExp("^bad edict number " + num + "$"),
+          name + " " + num,
+        );
+      }
+    }
+  } finally {
+    sv.edicts = oldEdicts;
+    sv.num_edicts = oldNumEdicts;
+    sv.max_edicts = oldMaxEdicts;
+    sv.worldmodel = oldWorldmodel;
+    sv.time = oldTime;
+    sv.lastcheck = oldLastCheck;
+    sv.lastchecktime = oldLastCheckTime;
+    svs.maxclients = oldMaxclients;
+    qcvm.pr_xfunction = oldXFunction;
+    restore();
+  }
 });
