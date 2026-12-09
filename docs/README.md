@@ -25,7 +25,8 @@ with them weren't rechecked, except where a doc says so.
 - `audit/`: the November 2026 audit against `vision.md` (runtime and standard
   compatibility, rendering, multiplayer security, architecture).
   `audit/README.md` has the decisions, roadmap and status; the track files are
-  snapshots.
+  snapshots. `audit/fteqw-review-2026-12.md` is a December 2026 review of
+  `src/` against FTEQW: ranked robustness and security findings.
 - `base-content.md`: Icaro's own base content (`?base=icaro`) and engine pak.
   Steps 1 to 10 are built; the intro design's step 4 replaces step 11.
 - `librequake-content.md`: LibreQuake as the browser's standard content (intro
