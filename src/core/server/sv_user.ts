@@ -211,7 +211,7 @@ function SV_QCParseClientCommand(s: string): boolean {
 
   const client = host_state.host_client!;
   const ofs = pr_extfuncs.clientCommand;
-  const data = qcvm.pr_strings_data!;
+  const data = qcvm.pr_strings_data;
   const length = Math.min(s.length, CLIENT_COMMAND_SIZE - 1);
   for (let i = 0; i < length; i++) {
     data[ofs + i] = s.charCodeAt(i) & 0xff;

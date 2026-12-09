@@ -16,10 +16,7 @@ import {
   PR_AllocEdicts,
   PR_FindSupportedEffects,
 } from "../src/core/progs/pr_edict.ts";
-import {
-  EdictFieldAccessor,
-  PR_SetStringsData,
-} from "../src/core/progs/progs.ts";
+import { PR_SetStringsData } from "../src/core/progs/progs.ts";
 import {
   client_t,
   EF_QEX_CANDLELIGHT,
@@ -33,7 +30,7 @@ import {
   SV_WriteEntitiesToClient,
   SV_WritePlayersToClient,
 } from "../src/core/server/sv_main.ts";
-import { qcvm } from "../src/core/progs/progs_state.ts";
+import { EdictFieldAccessor, qcvm } from "../src/core/progs/progs_state.ts";
 import { server_context } from "../src/core/server_context.ts";
 
 // Bootstrap the client renderer graph in its established safe import order.

@@ -590,7 +590,7 @@ function CSQC_InitBuiltins(): void {
   qcvm.pr_numbuiltins = MAX_BUILTINS;
 
   // "= #0": no statements, parms or locals, bound by name
-  const functions = qcvm.pr_functions!;
+  const functions = qcvm.pr_functions;
   for (let i = 1; i < functions.length; i++) {
     const f = functions[i];
     if (f.first_statement !== 0 || f.parm_start !== 0 || f.locals !== 0) {
@@ -606,7 +606,7 @@ function CSQC_InitBuiltins(): void {
 /** The active VM's function number of name, or 0 */
 function CSQC_Function(name: string): number {
   const f = ED_FindFunction(name);
-  return f !== null ? qcvm.pr_functions!.indexOf(f) : 0;
+  return f !== null ? qcvm.pr_functions.indexOf(f) : 0;
 }
 
 /** The offset of the active VM's float global name, or -1 */
@@ -616,7 +616,7 @@ function CSQC_FloatGlobal(name: string): number {
 }
 
 function CSQC_SetGlobal(ofs: number, value: number): void {
-  if (ofs >= 0) qcvm.pr_globals_float![ofs] = value;
+  if (ofs >= 0) qcvm.pr_globals_float[ofs] = value;
 }
 
 /** True when a call into the program may be made now */

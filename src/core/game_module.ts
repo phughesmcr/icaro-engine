@@ -30,8 +30,8 @@ import type { Renderer } from "./render_port.ts";
 /**
  * The game's part of the QuakeC VM profile (pr_profile in progs.ts, G3): the
  * header CRC, builtins and extensions. The rest is the engine's: the field
- * layout (entvars_t and globalvars_t, the QuakeC ABI every Quake mod shares,
- * which progdefs.ts registers until it moves to core) and the server calls
+ * layout (entvars_t and globalvars_t in progdefs.ts, the QuakeC ABI every
+ * Quake mod shares) and the server calls
  * pr_edict.ts and sv_move.ts make through server_context.ts. Differs from the
  * 2.7 sketch, as the Phase 4 decisions say.
  */

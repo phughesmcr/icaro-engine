@@ -20,11 +20,11 @@ import {
   OP_STOREP_F,
 } from "../src/core/progs/pr_comp.ts";
 import {
-  ED_FieldAtOfs,
   ED_ParseEdict,
   ED_ParseEpair,
   PR_AllocEdicts,
 } from "../src/core/progs/pr_edict.ts";
+import { ED_FieldAtOfs } from "../src/core/progs/pr_print.ts";
 import { PR_ExecuteProgram } from "../src/core/progs/pr_exec.ts";
 import {
   PR_SetStatements,
@@ -45,7 +45,6 @@ import {
   SV_Move,
 } from "../src/core/server/world.ts";
 import { qcvm } from "../src/core/progs/progs_state.ts";
-import { TP_InitPrEdict } from "./support/pr_bind.js";
 import { SV_StartSound } from "../src/core/server/sv_main.ts";
 
 const { Room_RunFrame } = await import("../server/game_server.ts");
@@ -79,10 +78,8 @@ function saveVM() {
     progs_sv: server_context.sv,
     svFields: Object.assign({}, sv),
   };
-  const restorePrEdict = TP_InitPrEdict();
 
   return () => {
-    restorePrEdict();
     qcvm.progs = saved.progs;
     qcvm.pr_builtins = saved.pr_builtins;
     qcvm.pr_numbuiltins = saved.pr_numbuiltins;

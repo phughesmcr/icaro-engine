@@ -12,10 +12,12 @@ import {
   ED_ParseGlobals,
   GetEdictFieldValue,
   PR_AllocEdicts,
-  PR_GlobalString,
-  PR_GlobalStringNoContents,
   PR_LoadProgs,
 } from "../src/core/progs/pr_edict.ts";
+import {
+  PR_GlobalString,
+  PR_GlobalStringNoContents,
+} from "../src/core/progs/pr_print.ts";
 import {
   EDICT_NUM,
   NUM_FOR_EDICT,

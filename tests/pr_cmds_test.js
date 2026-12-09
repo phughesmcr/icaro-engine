@@ -44,7 +44,7 @@ import { com_args_state } from "../src/core/common/com_args_state.ts";
 import { Room_Build, Room_Parse } from "../base/gen/room.js";
 import { sizebuf_t, SZ_Alloc } from "../src/core/common/common.ts";
 import { MAX_LIGHTSTYLES } from "../src/games/quake/quakedef.ts";
-import { PF_Format5_1f } from "../src/core/progs/pr_builtins.ts";
+import { PF_Format5_1f } from "../src/core/progs/pr_print.ts";
 import "../src/core/server/sv_phys.ts";
 import "../src/core/host.ts";
 

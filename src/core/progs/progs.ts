@@ -1,162 +1,39 @@
-// Origin: WinQuake/progs.h; QuakeSpasm Quake/progs.h; Ironwail Quake/progs.h; Ironwail Quake/pr_cmds.c
-// program execution definitions
+/**
+ * Edicts, and access to the active VM's globals, strings and edicts: progs.h's
+ * macros (G_FLOAT, E_STRING, PROG_TO_EDICT) as functions.
+ *
+ * Origin: WinQuake/progs.h; QuakeSpasm Quake/progs.h; Ironwail Quake/progs.h; Ironwail Quake/pr_cmds.c
+ *
+ * @module
+ */
 
 import { link_t } from "../common/link.ts";
 import { Sys_Error } from "../../platform/sys.ts";
 import { entity_state_t } from "../engine_defs.ts";
 import { OFS_RETURN } from "./pr_comp.ts";
 import type { dstatement_t } from "./pr_comp.ts";
-import type { cvar_t } from "../console/cvar.ts";
-import type { entvars_t, globalvars_t } from "../server/progdefs.ts";
+import type { ProgsProfile } from "../game_module.ts";
+import { entvars_t } from "../server/progdefs.ts";
 import { server_context, SV_Server } from "../server_context.ts";
-import { type edict_table_t, qcvm } from "./progs_state.ts";
+import { type edict_table_t, EdictFieldAccessor, qcvm } from "./progs_state.ts";
 
 /**
- * The QuakeC VM profile (docs/archive/architecture-plan-2026-11.md step 9, G3).
- * PR_Init fills the game's part from GameModule.progs (game_module.ts).
- * progdefs.ts sets the engine's field layout (createEntvars, createGlobalvars)
- * when it loads, until it moves to core; the rest are the engine's defaults.
+ * What the VM keeps of the game's QuakeC profile (GameModule.progs): set by
+ * PR_Init, which uses the rest of it at once.
  */
-export interface pr_profile_t {
-  /** progdefs.h PROGHEADER_CRC: the header CRC a progs.dat must carry */
-  headerCrc: number;
-  /** builds an edict's entvars_t over its fields (progdefs.ts) */
-  createEntvars: ((fields: EdictFieldAccessor) => entvars_t) | null;
-  /** builds pr_global_struct over pr_globals (progdefs.ts) */
-  createGlobalvars: ((globals: EdictFieldAccessor) => globalvars_t) | null;
-  /** pr_cmds.c: installs the builtin table (PR_Init) */
-  initBuiltins: (() => void) | null;
-  /** Per-progs builtin setup after a progs.dat loads (PR_LoadProgs) */
-  initProgsBuiltins: (() => void) | null;
-  /** pr_checkextension, registered by PR_Init when not null */
-  checkextensionCvar: cvar_t | null;
-  /** "%5.1f" for ED_Print and friends */
-  format5_1f: (v: number) => string;
-  ss_active: number;
-  qexQuadLight: number;
-  qexPentaLight: number;
-  qexCandleLight: number;
-  /**
-   * pr_edict.c PR_GlobalString, for pr_exec.c's PR_PrintStatement (trace and
-   * run-time errors). pr_exec.ts doesn't import pr_edict.ts, which imports
-   * it; set by PR_Init, as are the next two.
-   */
-  PR_GlobalString: (ofs: number) => string;
-  /** pr_edict.c PR_GlobalStringNoContents, as PR_GlobalString */
-  PR_GlobalStringNoContents: (ofs: number) => string;
-  /** pr_edict.c ED_Print, for PR_ExecuteProgram's NULL function error */
-  ED_Print: (ed: edict_t) => void;
-}
-
-function PR_NotInitialised(): never {
-  throw new Error("pr_edict.ts: PR_Init has not run");
-}
-
-export const pr_profile: pr_profile_t = {
+export const pr_profile: {
+  headerCrc: ProgsProfile["headerCrc"];
+  initProgsBuiltins: ProgsProfile["initProgsBuiltins"];
+} = {
   headerCrc: 0,
-  createEntvars: null,
-  createGlobalvars: null,
-  initBuiltins: null,
-  initProgsBuiltins: null,
-  checkextensionCvar: null,
-  // "%5.1f", as pr_builtins.ts PF_Format5_1f
-  format5_1f: (v: number): string => {
-    const s = v.toFixed(1);
-    return s.length < 5 ? " ".repeat(5 - s.length) + s : s;
-  },
-  ss_active: 1, // server.h ss_active
-  qexQuadLight: 16, // EF_QEX_QUADLIGHT (server.ts)
-  qexPentaLight: 32, // EF_QEX_PENTALIGHT
-  qexCandleLight: 64, // EF_QEX_CANDLELIGHT
-  PR_GlobalString: PR_NotInitialised,
-  PR_GlobalStringNoContents: PR_NotInitialised,
-  ED_Print: PR_NotInitialised,
+  initProgsBuiltins: () => {},
 };
 
 export const MAX_ENT_LEAFS = 16;
 
-// eval_t - union type for accessing progs data as different types
-// In C this is a union of string, float, vector[3], function, int, edict.
-// In JS we provide accessor helpers on the backing ArrayBuffer.
-
-// EdictFieldAccessor - provides typed access to an ArrayBuffer region
-// Used for both pr_globals and per-edict field data.
-export class EdictFieldAccessor {
-  declare _buffer: ArrayBuffer;
-  /** starting byte offset in _buffer */
-  declare _byteOffset: number;
-  /** number of 32-bit slots */
-  declare _length: number;
-  declare _floatView: Float32Array;
-  declare _intView: Int32Array;
-  /** lazily allocated cache of getVector views, by slot */
-  declare _vectors: (Float32Array | null)[] | null;
-
-  constructor(buffer: ArrayBuffer, byteOffset: number, length: number) {
-    this._buffer = buffer;
-    this._byteOffset = byteOffset;
-    this._length = length;
-    this._floatView = new Float32Array(buffer, byteOffset, length);
-    this._intView = new Int32Array(buffer, byteOffset, length);
-    this._vectors = null;
-  }
-
-  getFloat(ofs: number): number {
-    return this._floatView[ofs];
-  }
-
-  setFloat(ofs: number, v: number): void {
-    this._floatView[ofs] = v;
-  }
-
-  getInt32(ofs: number): number {
-    return this._intView[ofs];
-  }
-
-  setInt32(ofs: number, v: number): void {
-    this._intView[ofs] = v;
-  }
-
-  getVector(ofs: number): Float32Array {
-    // The view aliases the same bytes every time, so build it once per slot
-    // instead of allocating a typed array on every field read.
-    let vectors = this._vectors;
-    if (vectors === null) {
-      vectors = this._vectors = new Array<Float32Array | null>(this._length)
-        .fill(null);
-    }
-
-    let v = vectors[ofs];
-    if (v === null || v === undefined) {
-      v = new Float32Array(this._buffer, this._byteOffset + ofs * 4, 3);
-      if (ofs >= 0 && ofs < vectors.length) vectors[ofs] = v;
-    }
-
-    return v;
-  }
-
-  setVector(ofs: number, v: ArrayLike<number>): void {
-    this._floatView[ofs] = v[0];
-    this._floatView[ofs + 1] = v[1];
-    this._floatView[ofs + 2] = v[2];
-  }
-
-  // Clear a range of slots to zero
-  clear(startOfs: number, count: number): void {
-    for (let i = 0; i < count; i++) {
-      this._intView[startOfs + i] = 0;
-    }
-  }
-
-  // Clear all slots
-  clearAll(): void {
-    this._intView.fill(0);
-  }
-}
-
 // edict_t - entity dictionary entry
 export class edict_t {
-  // The fields here and in EdictFieldAccessor are `declare`d: emitted class
+  // The fields here and in EdictFieldAccessor (progs_state.ts) are `declare`d: emitted class
   // fields start as undefined, which widens V8's field representations, and
   // the server reads these on every frame.
   /** entity number (replaces pointer arithmetic) */
@@ -228,13 +105,7 @@ export class edict_t {
     this._intView = this._fieldAccessor._intView;
     this._floatView = this._fieldAccessor._floatView;
 
-    // C exported fields from progs (entvars_t). progdefs.ts sets
-    // createEntvars when it loads; null is left only for an edict built
-    // without it (unit tests that never read v).
-    const createEntvars = pr_profile.createEntvars;
-    this.v = createEntvars !== null ?
-      createEntvars(this._fieldAccessor) :
-      null as unknown as entvars_t;
+    this.v = new entvars_t(this._fieldAccessor);
 
     this._entityfields = entityfields;
   }
@@ -244,10 +115,6 @@ export class edict_t {
     this._fieldAccessor.clearAll();
   }
 }
-
-// Progs module state: the VM's globals are the fields of the active qcvm
-// (progs_state.ts). PR_SetStatements and PR_SetStringsData write the two that
-// carry derived state; everything else writes qcvm's fields directly.
 
 // Temp string buffers for PF_ftos/PF_vtos, at the end of pr_strings_data.
 // Deliberate deviation from id (pr_cmds.c pr_string_temp[128], one shared
@@ -265,21 +132,17 @@ export const STRINGTEMP_LENGTH = 1024;
 export const type_size = [1, 1, 1, 3, 1, 1, 1, 1];
 
 /** Sets the string table and the count of its bytes in use. */
-export function PR_SetStringsData(d: Uint8Array | null): void {
+export function PR_SetStringsData(d: Uint8Array): void {
   qcvm.pr_strings_data = d;
-  qcvm.pr_strings_size = d != null ? d.length : 0;
+  qcvm.pr_strings_size = d.length;
 }
 
 /**
  * Sets pr_statements and builds pr_code, the flat copy of it the interpreter
  * reads, so the two always match.
  */
-export function PR_SetStatements(s: dstatement_t[] | null): void {
+export function PR_SetStatements(s: dstatement_t[]): void {
   qcvm.pr_statements = s;
-  if (s === null || s === undefined) {
-    qcvm.pr_code = null;
-    return;
-  }
 
   const code = new Int32Array(s.length * 4);
   for (let i = 0; i < s.length; i++) {
@@ -310,7 +173,7 @@ export function PR_SetTempString(str: string): number {
   const ofs = vm.pr_string_temp_ofs +
     ((STRINGTEMP_BUFFERS - 1) & vm.pr_string_tempindex) * STRINGTEMP_LENGTH;
 
-  const data = vm.pr_strings_data!;
+  const data = vm.pr_strings_data;
   const len = Math.min(str.length, STRINGTEMP_LENGTH - 1); // leave room for the NUL
   for (let i = 0; i < len; i++) {
     data[ofs + i] = str.charCodeAt(i);
@@ -348,7 +211,7 @@ export function PR_ZoneString(str: string): number {
 
   const block = pr_zone_free[best];
   pr_zone_free.splice(best, 1);
-  const data = qcvm.pr_strings_data!;
+  const data = qcvm.pr_strings_data;
   for (let i = 0; i < str.length; i++) {
     data[block.ofs + i] = str.charCodeAt(i) & 0xff;
   }
@@ -367,7 +230,7 @@ export function PR_UnzoneString(ofs: number): boolean {
 
   pr_zone_live.delete(ofs);
   pr_zone_free.push({ ofs, size });
-  qcvm.pr_strings_data![ofs] = 0; // a stale reference now reads as ""
+  qcvm.pr_strings_data[ofs] = 0; // a stale reference now reads as ""
   return true;
 }
 
@@ -384,7 +247,7 @@ export function PR_AppendString(str: string): number {
   const ofs = qcvm.pr_strings_size;
   const end = ofs + str.length + 1;
 
-  let data = qcvm.pr_strings_data!;
+  let data = qcvm.pr_strings_data;
   if (end > data.length) {
     const grown = new Uint8Array(Math.max(end, data.length * 2));
     grown.set(data.subarray(0, ofs));
@@ -403,23 +266,20 @@ export function PR_AppendString(str: string): number {
 // Global access helper macros (ported as functions)
 // These match the C macros: G_FLOAT, G_INT, G_VECTOR, G_STRING, etc.
 
-// The pr_globals views are null only before PR_LoadProgs, which sets them
-// before any QuakeC runs.
-
 export function G_FLOAT(o: number): number {
-  return qcvm.pr_globals_float![o];
+  return qcvm.pr_globals_float[o];
 }
 
 export function G_FLOAT_SET(o: number, v: number): void {
-  qcvm.pr_globals_float![o] = v;
+  qcvm.pr_globals_float[o] = v;
 }
 
 export function G_INT(o: number): number {
-  return qcvm.pr_globals_int![o];
+  return qcvm.pr_globals_int[o];
 }
 
 export function G_INT_SET(o: number, v: number): void {
-  qcvm.pr_globals_int![o] = v;
+  qcvm.pr_globals_int[o] = v;
 }
 
 // G_VECTOR keeps the views it has made, by slot, for the pr_globals_float they
@@ -429,7 +289,7 @@ export function G_INT_SET(o: number, v: number): void {
 // EdictFieldAccessor.getVector does.
 export function G_VECTOR(o: number): Float32Array {
   const vm = qcvm;
-  const floats = vm.pr_globals_float!;
+  const floats = vm.pr_globals_float;
   if (vm.g_vector_floats !== floats) {
     vm.g_vector_floats = floats;
     vm.g_vector_views = new Array<Float32Array | null>(floats.length).fill(
@@ -448,11 +308,11 @@ export function G_VECTOR(o: number): Float32Array {
 }
 
 export function G_STRING(o: number): string {
-  return PR_GetString(qcvm.pr_globals_int![o]);
+  return PR_GetString(qcvm.pr_globals_int[o]);
 }
 
 export function G_FUNCTION(o: number): number {
-  return qcvm.pr_globals_int![o];
+  return qcvm.pr_globals_int[o];
 }
 
 // String table helpers
@@ -460,7 +320,7 @@ export function G_FUNCTION(o: number): number {
 export function PR_GetString(ofs: number): string {
   // Bound by the bytes in use, not the buffer: PR_AppendString leaves zeroed
   // spare capacity past pr_strings_size.
-  const data = qcvm.pr_strings_data!;
+  const data = qcvm.pr_strings_data;
   const size = qcvm.pr_strings_size;
   if (ofs < 0 || ofs >= size) return "";
 
@@ -484,7 +344,7 @@ export function PR_strcmp_ofs(a: number, b: number): number {
     return 0;
   }
 
-  const data = qcvm.pr_strings_data!;
+  const data = qcvm.pr_strings_data;
   const size = qcvm.pr_strings_size;
   if (!(a >= 0 && a < size)) a = size;
   if (!(b >= 0 && b < size)) b = size;
@@ -627,7 +487,7 @@ export function E_STRING(e: edict_t, o: number): string {
 // G_EDICT, G_EDICTNUM - read edict from globals
 
 export function G_EDICT(o: number): edict_t {
-  return PROG_TO_EDICT(qcvm.pr_globals_int![o]);
+  return PROG_TO_EDICT(qcvm.pr_globals_int[o]);
 }
 
 export function G_EDICTNUM(o: number): number {
@@ -635,5 +495,5 @@ export function G_EDICTNUM(o: number): number {
 }
 
 export function RETURN_EDICT(e: edict_t): void {
-  qcvm.pr_globals_int![OFS_RETURN] = EDICT_TO_PROG(e);
+  qcvm.pr_globals_int[OFS_RETURN] = EDICT_TO_PROG(e);
 }

@@ -92,9 +92,6 @@ Deno.test("PR_Init installs the game's progs profile", () => {
     });
     assertEqual(pr_profile.headerCrc, 1234, "headerCrc");
     assertEqual(builtins, 1, "initBuiltins ran");
-    assertEqual(pr_profile.checkextensionCvar, null, "checkextensionCvar");
-    // The field layout is the engine's (progdefs.ts), not the profile's
-    assertEqual(pr_profile.createEntvars !== null, true, "createEntvars");
   } finally {
     Object.assign(pr_profile, saved);
   }

@@ -32,7 +32,6 @@ import {
   qcvm,
   sv_qcvm,
 } from "../src/core/progs/progs_state.ts";
-import "../src/core/server/progdefs.ts";
 import { server_context } from "../src/core/server_context.ts";
 import {
   Cvar_FindVar,
@@ -50,7 +49,6 @@ import * as net from "../src/core/net/net.ts";
 import * as net_loop from "../src/core/net/net_loop.ts";
 import { clc_stringcmd } from "../src/core/protocol_defs.ts";
 import { SV_ReadClientMessage } from "../src/core/server/sv_user.ts";
-import { TP_InitPrEdict } from "./support/pr_bind.js";
 import { SV_TestState } from "./support/sv_test_state.js";
 import { ProgsWriter } from "./support/synthetic_progs.js";
 
@@ -67,7 +65,6 @@ function withServerProgs(data, body) {
     sv: server_context.sv,
     crc: pr_profile.headerCrc,
   };
-  const restoreSlots = TP_InitPrEdict();
   try {
     pr_profile.headerCrc = CRC;
     PR_LoadProgs(data);
@@ -83,7 +80,6 @@ function withServerProgs(data, body) {
     PR_ClearProgs(cl_qcvm);
     server_context.sv = saved.sv;
     pr_profile.headerCrc = saved.crc;
-    restoreSlots();
   }
 }
 

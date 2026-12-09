@@ -14,7 +14,6 @@ import {
 } from "../src/core/progs/pr_comp.ts";
 import * as pr_comp from "../src/core/progs/pr_comp.ts";
 import { ss_active, ss_loading } from "../src/core/server/server.ts";
-import { TP_InitPrEdict } from "./support/pr_bind.js";
 
 function expectHostError(action, expectedMessage) {
   const sentinel = new Error("Host_Error sentinel");
@@ -53,7 +52,7 @@ Deno.test("QuakeC runtime failures use Host_Error", () => {
     PR_SetStatements([{ op: 0, a: 0, b: 0, c: 0 }]);
     qcvm.pr_xstatement = 0;
     expectHostError(
-      () => PR_RunError("bad opcode %i", 99),
+      () => PR_RunError("bad opcode 99"),
       "Program error",
     );
 
@@ -139,9 +138,9 @@ Deno.test("PR_SetStatements keeps pr_code in step with pr_statements", () => {
       );
     }
 
-    PR_SetStatements(null);
-    if (qcvm.pr_code !== null) {
-      throw new Error("pr_code should be null when the statements are");
+    PR_SetStatements([]);
+    if (qcvm.pr_code.length !== 0) {
+      throw new Error("pr_code should be empty when the statements are");
     }
   } finally {
     PR_SetStatements(old);
@@ -262,7 +261,6 @@ Deno.test("OP_ADDRESS rejects assignments to the active world entity", () => {
   const oldXFunction = qcvm.pr_xfunction;
   const oldXStatement = qcvm.pr_xstatement;
   const oldSV = server_context.sv;
-  const restorePrEdict = TP_InitPrEdict();
 
   const globalsBuffer = new ArrayBuffer(64 * 4);
   const globalsFloat = new Float32Array(globalsBuffer);
@@ -351,6 +349,5 @@ Deno.test("OP_ADDRESS rejects assignments to the active world entity", () => {
     qcvm.pr_xfunction = oldXFunction;
     qcvm.pr_xstatement = oldXStatement;
     server_context.sv = oldSV;
-    restorePrEdict();
   }
 });

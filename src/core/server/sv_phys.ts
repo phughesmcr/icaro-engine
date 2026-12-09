@@ -17,7 +17,6 @@ import {
   VectorScale,
   VectorSubtract,
 } from "../mathlib.ts";
-import "./progdefs.ts";
 import {
   MAX_EDICTS,
   SOLID_BBOX,

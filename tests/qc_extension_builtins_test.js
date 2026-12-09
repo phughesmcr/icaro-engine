@@ -42,7 +42,6 @@ import {
 } from "../src/core/progs/progs.ts";
 import { qcvm } from "../src/core/progs/progs_state.ts";
 import { host_state } from "../src/core/host_state.ts";
-import { TP_InitPrEdict } from "./support/pr_bind.js";
 
 const printed = [];
 const dprinted = [];
@@ -77,10 +76,8 @@ function setup() {
   PR_ClearZoneStrings();
   PR_InitBuiltins();
   printed.length = 0;
-  const restorePrEdict = TP_InitPrEdict();
 
   return () => {
-    restorePrEdict();
     qcvm.progs = saved.progs;
     qcvm.pr_builtins = saved.pr_builtins;
     qcvm.pr_numbuiltins = saved.pr_numbuiltins;

@@ -275,23 +275,23 @@ export function PF_sprintf_internal(
 
   const GETARG_FLOAT = (a: number): number =>
     (a >= firstarg && a < qcvm.pr_argc) ?
-      qcvm.pr_globals_float![OFS_PARM0 + 3 * a] :
+      qcvm.pr_globals_float[OFS_PARM0 + 3 * a] :
       0;
   const GETARG_INT = (a: number): number =>
     (a >= firstarg && a < qcvm.pr_argc) ?
-      qcvm.pr_globals_int![OFS_PARM0 + 3 * a] :
+      qcvm.pr_globals_int[OFS_PARM0 + 3 * a] :
       0;
   const GETARG_STRING = (a: number): string =>
     (a >= firstarg && a < qcvm.pr_argc) ?
-      PR_GetString(qcvm.pr_globals_int![OFS_PARM0 + 3 * a]) :
+      PR_GetString(qcvm.pr_globals_int[OFS_PARM0 + 3 * a]) :
       "";
   const GETARG_VECTOR = (a: number, j: number): number =>
     (a >= firstarg && a < qcvm.pr_argc) ?
-      qcvm.pr_globals_float![OFS_PARM0 + 3 * a + j] :
+      qcvm.pr_globals_float[OFS_PARM0 + 3 * a + j] :
       0;
   const GETARG_INTVECTOR = (a: number, j: number): number =>
     (a >= firstarg && a < qcvm.pr_argc) ?
-      qcvm.pr_globals_int![OFS_PARM0 + 3 * a + j] :
+      qcvm.pr_globals_int[OFS_PARM0 + 3 * a + j] :
       0;
 
   // strtol at i: [ value, index after the digits ]

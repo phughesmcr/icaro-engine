@@ -1,14 +1,19 @@
-// Origin: WinQuake/progs.h; WinQuake/pr_edict.c; WinQuake/pr_exec.c; Ironwail Quake/progs.h; Ironwail Quake/pr_edict.c
-// The QuakeC VM's state: the globals WinQuake's progs.h extern's and
-// pr_edict.c and pr_exec.c define, in one object the VM owns. The object is
-// Ironwail's qcvm_t (progs.h), which gathers the same state for its two VMs;
-// the fields keep WinQuake's names, so the code still reads against id's C.
-//
-// As in Ironwail there are two VMs, the server's and the client's (CSQC,
-// docs/design/csqc-design-2026-12.md), and the global qcvm names the active
-// one, switched by PR_SwitchQCVM. Deliberate deviation from Ironwail, which has
-// no active VM outside a switch: the server's is active by default.
-//
+/**
+ * The QuakeC VM's state: the globals WinQuake's progs.h extern's and pr_edict.c
+ * and pr_exec.c define, in one object the VM owns. The object is Ironwail's
+ * qcvm_t (progs.h), which gathers the same state for its two VMs; the fields
+ * keep WinQuake's names, so the code still reads against id's C.
+ *
+ * As in Ironwail there are two VMs, the server's and the client's (CSQC,
+ * docs/design/csqc-design-2026-12.md), and the global qcvm names the active
+ * one, switched by PR_SwitchQCVM. Deliberate deviation from Ironwail, which
+ * has no active VM outside a switch: the server's is active by default.
+ *
+ * Origin: WinQuake/progs.h; WinQuake/pr_edict.c; WinQuake/pr_exec.c; Ironwail Quake/progs.h; Ironwail Quake/pr_edict.c
+ *
+ * @module
+ */
+
 // Plain data objects, both built by PR_NewQCVM with every field initialised in
 // a fixed order and none behind an accessor: the interpreter (pr_exec.ts) and
 // the builtins read these fields on every call, so they must stay monomorphic
@@ -26,7 +31,7 @@ import type {
   dprograms_t,
   dstatement_t,
 } from "./pr_comp.ts";
-import type { edict_t, EdictFieldAccessor } from "./progs.ts";
+import type { edict_t } from "./progs.ts";
 import type { globalvars_t as progdefs_globalvars_t } from "../server/progdefs.ts";
 
 // Deliberate deviation from id (32 and 2048): Ironwail/QuakeSpasm's limits
@@ -44,8 +49,7 @@ export interface prstack_t {
 }
 
 /**
- * globalvars_t (progdefs.ts): the progs' global variables, built by the game
- * profile's createGlobalvars over pr_globals. Its fields are the game's.
+ * globalvars_t (progdefs.ts): the progs' global variables, over pr_globals
  */
 export type globalvars_t = progdefs_globalvars_t;
 
@@ -64,54 +68,129 @@ export interface edict_table_t {
 
 /**
  * Not in C (pr_edict.c has hash tables, ht_fields and friends): one def
- * table's names, indexed, and the table and count they were built from.
+ * table's names, indexed, and the table they were built from.
  */
 export interface pr_index_t {
-  map: Map<string, number> | null;
+  map: Map<string, number>;
   defs: readonly { s_name: number }[] | null;
-  count: number;
 }
 
+/**
+ * Typed access to 32-bit slots of an ArrayBuffer, where C has eval_t: an
+ * edict's fields, or pr_globals
+ */
+export class EdictFieldAccessor {
+  declare _buffer: ArrayBuffer;
+  /** starting byte offset in _buffer */
+  declare _byteOffset: number;
+  /** number of 32-bit slots */
+  declare _length: number;
+  declare _floatView: Float32Array;
+  declare _intView: Int32Array;
+  /** lazily allocated cache of getVector views, by slot */
+  declare _vectors: (Float32Array | null)[] | null;
+
+  constructor(buffer: ArrayBuffer, byteOffset: number, length: number) {
+    this._buffer = buffer;
+    this._byteOffset = byteOffset;
+    this._length = length;
+    this._floatView = new Float32Array(buffer, byteOffset, length);
+    this._intView = new Int32Array(buffer, byteOffset, length);
+    this._vectors = null;
+  }
+
+  getFloat(ofs: number): number {
+    return this._floatView[ofs];
+  }
+
+  setFloat(ofs: number, v: number): void {
+    this._floatView[ofs] = v;
+  }
+
+  getInt32(ofs: number): number {
+    return this._intView[ofs];
+  }
+
+  setInt32(ofs: number, v: number): void {
+    this._intView[ofs] = v;
+  }
+
+  getVector(ofs: number): Float32Array {
+    // The view aliases the same bytes every time, so build it once per slot
+    // instead of allocating a typed array on every field read.
+    let vectors = this._vectors;
+    if (vectors === null) {
+      vectors = this._vectors = new Array<Float32Array | null>(this._length)
+        .fill(null);
+    }
+
+    let v = vectors[ofs];
+    if (v === null || v === undefined) {
+      v = new Float32Array(this._buffer, this._byteOffset + ofs * 4, 3);
+      if (ofs >= 0 && ofs < vectors.length) vectors[ofs] = v;
+    }
+
+    return v;
+  }
+
+  setVector(ofs: number, v: ArrayLike<number>): void {
+    this._floatView[ofs] = v[0];
+    this._floatView[ofs + 1] = v[1];
+    this._floatView[ofs + 2] = v[2];
+  }
+
+  // Clear a range of slots to zero
+  clear(startOfs: number, count: number): void {
+    for (let i = 0; i < count; i++) {
+      this._intView[startOfs + i] = 0;
+    }
+  }
+
+  // Clear all slots
+  clearAll(): void {
+    this._intView.fill(0);
+  }
+}
+
+/** A VM. Its program's tables are empty until one loads. */
 export interface qcvm_t {
-  /** dprograms_t: the loaded progs.dat header */
+  /** the loaded progs.dat's header; null until one loads */
   progs: dprograms_t | null;
-  pr_functions: dfunction_t[] | null;
+  pr_functions: dfunction_t[];
   /** the string table's bytes (Latin-1, NUL-terminated strings) */
-  pr_strings_data: Uint8Array | null;
+  pr_strings_data: Uint8Array;
   /**
    * Bytes of pr_strings_data in use; PR_AppendString leaves zeroed spare
    * capacity past it.
    */
   pr_strings_size: number;
-  pr_globaldefs: ddef_t[] | null;
-  pr_fielddefs: ddef_t[] | null;
-  pr_statements: dstatement_t[] | null;
+  pr_globaldefs: ddef_t[];
+  pr_fielddefs: ddef_t[];
+  pr_statements: dstatement_t[];
   /**
    * pr_statements flattened to four int32 per statement (op, a, b, c) for the
    * interpreter loop. Not in C; set only by PR_SetStatements, so it always
    * matches pr_statements.
    */
-  pr_code: Int32Array | null;
+  pr_code: Int32Array;
   /**
    * null until PR_LoadProgs. Code that runs only with a progs loaded reads it
    * through PR_GlobalStruct.
    */
   pr_global_struct: globalvars_t | null;
   /** the same memory as pr_global_struct */
-  pr_globals: EdictFieldAccessor | null;
+  pr_globals: EdictFieldAccessor;
   /** float view of pr_globals */
-  pr_globals_float: Float32Array | null;
+  pr_globals_float: Float32Array;
   /** int view of pr_globals */
-  pr_globals_int: Int32Array | null;
-  /** in bytes (C: sizeof edict_t fields portion) */
-  pr_edict_size: number;
+  pr_globals_int: Int32Array;
   pr_crc: number;
   /**
    * Offset of the PR_SetTempString ring in pr_strings_data (Ironwail's
    * pr_string_temp buffers; see progs.ts).
    */
   pr_string_temp_ofs: number;
-  pr_builtins: builtin_t[] | null;
+  pr_builtins: builtin_t[];
   pr_numbuiltins: number;
   pr_argc: number;
   pr_trace: boolean;
@@ -153,7 +232,7 @@ export interface qcvm_t {
 }
 
 function PR_NewIndex(): pr_index_t {
-  return { map: null, defs: null, count: 0 };
+  return { map: new Map(), defs: null };
 }
 
 function PR_NewEdictTable(): edict_table_t {
@@ -166,23 +245,24 @@ function PR_NewQCVM(edict_table: edict_table_t | null): qcvm_t {
     pr_stack[i] = { s: 0, f: null };
   }
 
+  const pr_globals = new EdictFieldAccessor(new ArrayBuffer(0), 0, 0);
+
   return {
     progs: null,
-    pr_functions: null,
-    pr_strings_data: null,
+    pr_functions: [],
+    pr_strings_data: new Uint8Array(0),
     pr_strings_size: 0,
-    pr_globaldefs: null,
-    pr_fielddefs: null,
-    pr_statements: null,
-    pr_code: null,
+    pr_globaldefs: [],
+    pr_fielddefs: [],
+    pr_statements: [],
+    pr_code: new Int32Array(0),
     pr_global_struct: null,
-    pr_globals: null,
-    pr_globals_float: null,
-    pr_globals_int: null,
-    pr_edict_size: 0,
+    pr_globals,
+    pr_globals_float: pr_globals._floatView,
+    pr_globals_int: pr_globals._intView,
     pr_crc: 0,
     pr_string_temp_ofs: -1,
-    pr_builtins: null,
+    pr_builtins: [],
     pr_numbuiltins: 0,
     pr_argc: 0,
     pr_trace: false,
