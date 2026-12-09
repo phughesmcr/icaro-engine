@@ -73,7 +73,7 @@ import {
  * Registers the browser's remote transport drivers (WebTransport, WebSocket,
  * WebRTC) and lobby/Turnstile hooks with net_main. Call before NET_Init().
  */
-export function NET_RegisterBrowserTransports() {
+export function NET_RegisterBrowserTransports(): void {
   NET_SetBrowserTransports({
     wt: {
       available: () => typeof WebTransport !== "undefined",

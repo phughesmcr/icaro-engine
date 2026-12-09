@@ -7,9 +7,8 @@ import { cl } from "../client/client.ts";
 import { MAX_EDICTS } from "../engine_defs.ts";
 import { deathmatch, skill } from "../host.ts";
 import { Nav_Build, type NavGraph } from "./nav.ts";
-import { Agent_PushEvent } from "./agent_core.ts";
+import { Agent_PushEvent, agent_state } from "./agent_core.ts";
 
-export let nav_graph: NavGraph | null = null; // src/core/agent/nav.ts walk graph of the current level, or null
 let nav_stale = false; // a level began since the graph was built (or tried)
 let nav_skill = 0; // the skill and mode that level began with
 let nav_deathmatch = false;
@@ -21,14 +20,14 @@ let nav_deathmatch = false;
 // never walks or maps (`?map=` starts one through Agent_NewGame) never needs
 // it. The entity lump is filtered for the game's skill and mode as the
 // server did, read now, not at first use.
-export function Agent_NavBuild() {
-  nav_graph = null;
+export function Agent_NavBuild(): void {
+  agent_state.nav_graph = null;
   nav_stale = true;
   nav_skill = skill.value | 0;
   nav_deathmatch = deathmatch.value !== 0;
   goto_avoid.length = 0;
   goto_avoid_links.length = 0;
-  goto_base_cost = null;
+  agent_state.goto_base_cost = null;
 }
 
 // Builds the stale walk graph now
@@ -37,7 +36,7 @@ function Agent_NavEnsure() {
   const m = cl.worldmodel;
   if (m === null || m.hulls === undefined || m.entities === undefined) return;
   try {
-    nav_graph = Nav_Build(m, {
+    agent_state.nav_graph = Nav_Build(m, {
       skill: nav_skill,
       deathmatch: nav_deathmatch,
     });
@@ -52,7 +51,7 @@ function Agent_NavEnsure() {
 // The walk graph of the current level, built on first use, or null
 export function Agent_Nav(): NavGraph | null {
   if (nav_stale === true) Agent_NavEnsure();
-  return nav_graph;
+  return agent_state.nav_graph;
 }
 
 // The current level's walk graph (src/core/agent/nav.ts), or null
@@ -75,11 +74,6 @@ interface GotoAvoid {
 }
 export const goto_avoid: GotoAvoid[] = []; // { e: graph entity, num: edict or -1, x, y, z: its absmin then }
 export const goto_avoid_links: number[] = []; // graph links a goto was blocked on with nothing to name
-export let goto_base_cost: Float32Array | null = null; // nav_graph.link_cost as built
-
-export function set_goto_base_cost(value: Float32Array | null) {
-  goto_base_cost = value;
-}
 
 // A monster counts as announced once a macro has seen it (in sight when the
 // macro began, or reported when it came into sight), so one that ducks in and
@@ -89,7 +83,7 @@ export const enemy_known = new Uint8Array(MAX_EDICTS);
 /** Model name -> whether its kind is a monster (cleared with enemy_known). */
 export const enemy_model = new Map<string, boolean>();
 
-export function Agent_EnemyReset() {
+export function Agent_EnemyReset(): void {
   enemy_known.fill(0);
   enemy_model.clear();
 }

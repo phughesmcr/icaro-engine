@@ -128,6 +128,13 @@ export function Agent_Screenshot(
   return screen_canvas!.toDataURL(type, quality); // Agent_ScreenDraw made it
 }
 
+/** Agent_ScreenRGBA's pixels: RGBA bytes, row by row from the top left. */
+export interface AgentScreenRGBA {
+  width: number;
+  height: number;
+  data: ImageDataArray;
+}
+
 /**
  * The screen tier's pixels for RL programs: the current view (3D canvas, then
  * the 2D overlay unless overlay_canvas is null) scaled to width x height
@@ -140,7 +147,7 @@ export function Agent_ScreenRGBA(
   overlay_canvas: HTMLCanvasElement | null,
   width = 84,
   height = 0,
-) {
+): AgentScreenRGBA {
   const w = Agent_ScreenClamp(width, 84);
   const h = Number.isFinite(height) && height > 0 ?
     Agent_ScreenClamp(height, 84) :

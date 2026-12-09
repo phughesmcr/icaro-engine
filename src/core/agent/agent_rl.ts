@@ -29,6 +29,7 @@ import { CL_ClampPitch } from "../client/cl_input.ts";
 import {
   Agent_BrushKind,
   Agent_MapName,
+  agent_state,
   type AgentObserveOpts,
   type AgentRLResult,
   TRIGGER_KINDS,
@@ -36,7 +37,6 @@ import {
 import {
   Agent_AngleMod,
   Agent_Loading,
-  agent_mode,
   Agent_Ready,
   Agent_ReleaseButtons,
   Agent_Rendering,
@@ -215,6 +215,29 @@ function Agent_RLSize(l: RLLayout): number {
     l.map * l.map;
 }
 
+/** The action space in Agent_RLSpec: each slot's name, choices and no-op. */
+export interface AgentRLAction {
+  names: string[];
+  nvec: number[];
+  values: (readonly (string | number)[])[];
+  noop: number[];
+}
+
+/** The observation's layout, bounds and actions (Agent_RLSpec). */
+export interface AgentRLSpec {
+  version: number;
+  size: number;
+  /** each block of the observation: name, offset, size and its own extras */
+  fields: Record<string, unknown>[];
+  low: number[];
+  high: number[];
+  classes: string[];
+  map_glyphs: string;
+  action: AgentRLAction;
+  reward: Record<keyof typeof RL_REWARD, number>;
+  tics: number;
+}
+
 /**
  * The rl layout for opts { ents (16), rays (32), map (0) }: the vector size,
  * each field's name, offset and size, per-element low and high bounds, the
@@ -222,7 +245,7 @@ function Agent_RLSize(l: RLLayout): number {
  * nvec, and the meaning of each value) and the default reward weights.
  * Adapters build their spaces from it.
  */
-export function Agent_RLSpec(opts: AgentRLOpts = {}) {
+export function Agent_RLSpec(opts: AgentRLOpts = {}): AgentRLSpec {
   const l = Agent_RLLayout(opts);
   const size = Agent_RLSize(l);
   const fields: Record<string, unknown>[] = [];
@@ -278,7 +301,7 @@ export function Agent_RLSpec(opts: AgentRLOpts = {}) {
     tics: RL_DEFAULT_TICS,
   };
 }
-function Agent_RLAction() {
+function Agent_RLAction(): AgentRLAction {
   const weapon = game_client_state.agent.rlWeaponValues;
   const values: (readonly (string | number)[])[] = [];
   for (let i = 0; i < RL_ACTION.length; i++) values.push(RL_ACTION[i][1]);
@@ -576,7 +599,7 @@ async function Agent_RLStepNow(
   tics: number,
   opts: AgentRLOpts,
 ): Promise<AgentRLResult> {
-  if (agent_mode !== "lockstep") {
+  if (agent_state.mode !== "lockstep") {
     throw new Error('rl_step needs lockstep mode: attach("lockstep") first');
   }
   const l = Agent_RLLayout(opts);
