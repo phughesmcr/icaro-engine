@@ -312,6 +312,17 @@ stateTest("GetWavinfo drops a loop that starts at or past the end", () => {
 });
 
 stateTest(
+  "GetWavinfo plays a loop that ends past the data once, unlooped",
+  () => {
+    // the mark chunk puts the loop end at 500, past the 400 samples
+    const longWav = makeWav(400, { loopstart: 100, mark: 400 });
+    const long = snd_mem.GetWavinfo("longloop", longWav);
+    assertEqual(long.loopstart, -1, "not looped");
+    assertEqual(long.samples, 400, "all the data, no more");
+  },
+);
+
+stateTest(
   "an identical sound started twice in one frame starts the second one offset",
   () => {
     withSound((ctx) => {

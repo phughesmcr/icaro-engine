@@ -8,7 +8,6 @@
 
 import { Con_Printf } from "../console/console.ts";
 import { COM_LoadFile } from "../pak/pak.ts";
-import { Sys_Error } from "../../platform/sys.ts";
 import {
   loadas8bit,
   type sfx_t,
@@ -117,8 +116,12 @@ export function GetWavinfo(name: string, wav: Uint8Array): wavinfo_t {
   const samples = Math.floor(GetLittleLong(wav, data + 4) / info.width);
 
   if (info.samples !== 0) {
+    // id, QuakeSpasm and Ironwail Sys_Error. Deviation: as FTEQW, print and
+    // load the sound; like the loop start check below, it plays unlooped.
     if (samples < info.samples) {
-      Sys_Error("Sound " + name + " has a bad loop length");
+      Con_Printf("Sound %s has a bad loop length\n", name);
+      info.loopstart = -1;
+      info.samples = samples;
     }
   } else {
     info.samples = samples;

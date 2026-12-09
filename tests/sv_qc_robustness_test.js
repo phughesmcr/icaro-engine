@@ -31,17 +31,11 @@ import {
   PR_SetStatements,
   PR_SetStringsData,
 } from "../src/core/progs/progs.ts";
-import { SOLID_BBOX, SOLID_BSP } from "../src/core/engine_defs.ts";
-import {
-  MOVETYPE_STEP,
-  ss_active,
-  sv,
-  svs,
-} from "../src/core/server/server.ts";
+import { SOLID_BBOX } from "../src/core/engine_defs.ts";
+import { ss_active, sv, svs } from "../src/core/server/server.ts";
 import {
   MOVE_NORMAL,
   SV_ClearWorld,
-  SV_HullForEntity,
   SV_LinkEdict,
   SV_Move,
 } from "../src/core/server/world.ts";
@@ -565,34 +559,6 @@ function withSavedServer(fn) {
   }
 }
 
-// A world with no brushes, big enough to split into area nodes
-function setupWorldZzSplit(numEdicts) {
-  const emptyHull = {
-    firstclipnode: CONTENTS_EMPTY,
-    lastclipnode: CONTENTS_EMPTY,
-    clipnodes: [],
-    planes: [],
-    clip_mins: new Float32Array(3),
-  };
-  const worldmodel = {
-    type: 0,
-    hulls: [emptyHull, emptyHull, emptyHull],
-    mins: new Float32Array([-4096, -4096, -4096]),
-    maxs: new Float32Array([4096, 4096, 4096]),
-  };
-
-  sv.edicts = PR_AllocEdicts(numEdicts, 105);
-  sv.num_edicts = numEdicts;
-  sv.max_edicts = numEdicts;
-  sv.models = new Array(256).fill(null);
-  sv.models[1] = worldmodel;
-  sv.worldmodel = worldmodel;
-  sv.time = 1;
-  server_context.sv = sv;
-  SV_ClearWorld();
-  return sv.edicts;
-}
-
 function expectHostError(action, message) {
   let caught = null;
   try {
@@ -621,16 +587,6 @@ Deno.test("map and QuakeC errors that Ironwail made recoverable use Host_Error",
     expectHostError(
       () => SV_StartSound(null, 8, "x.wav", 255, 1),
       "SV_StartSound: channel = 8",
-    );
-
-    const edicts = setupWorldZzSplit(4);
-    const ent = edicts[1];
-    const v3 = new Float32Array(3);
-    ent.v.solid = SOLID_BSP;
-    ent.v.movetype = MOVETYPE_STEP;
-    expectHostError(
-      () => SV_HullForEntity(ent, v3, v3, v3),
-      "SOLID_BSP without MOVETYPE_PUSH",
     );
   });
 });

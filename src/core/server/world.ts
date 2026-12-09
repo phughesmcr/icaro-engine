@@ -20,7 +20,7 @@ import {
   VectorCopy,
   VectorSubtract,
 } from "../mathlib.ts";
-import { FL_ITEM, FL_MONSTER, MOVETYPE_PUSH, sv } from "./server.ts";
+import { FL_ITEM, FL_MONSTER, sv } from "./server.ts";
 import {
   CONTENTS_CURRENT_0,
   CONTENTS_CURRENT_DOWN,
@@ -268,20 +268,18 @@ export function SV_HullForEntity(
   let hull: hull_like_t;
 
   // decide which clipping hull to use, based on the size
-  if (ent.v.solid === SOLID_BSP) {
+  // id's C calls Sys_Error for a SOLID_BSP that isn't MOVETYPE_PUSH or has no
+  // brush model; QuakeSpasm and Ironwail Host_Error. Deviation, as
+  // Quakespasm-Spiked SV_HullForEntity and FTEQW World_ClipMoveToEntity: any
+  // movetype clips with the model's hulls, and a SOLID_BSP with no brush model
+  // clips as its box, so one QuakeC bug doesn't end a room.
+  // (an index past sv.models reads undefined)
+  const model: model_t | null | undefined = ent.v.solid === SOLID_BSP ?
+    sv.models[ent.v.modelindex | 0] :
+    null;
+
+  if (model !== null && model !== undefined && model.type === 0) { // mod_brush
     // explicit hulls in the BSP model
-    // C calls Sys_Error for both of these. Like Ironwail, Host_Error:
-    // they are QuakeC or map errors, so end the map, not the program.
-    if (ent.v.movetype !== MOVETYPE_PUSH) {
-      server_context.Host_Error("SOLID_BSP without MOVETYPE_PUSH");
-    }
-
-    const model = sv.models[ent.v.modelindex | 0];
-
-    if (!model || model.type !== 0) { // mod_brush = 0
-      server_context.Host_Error("MOVETYPE_PUSH with a non bsp model");
-    }
-
     const size = hull_size;
     VectorSubtract(maxs, mins, size);
     if (size[0] < 3) {
@@ -1316,8 +1314,12 @@ function SV_ClipToLinks(node: areanode_t, clip: moveclip_t): void {
       continue;
     }
 
+    // id's C calls Sys_Error: QuakeC set solid to SOLID_TRIGGER on a linked
+    // solid without relinking it. Deviation (FTEQW World_ClipToLinks): skip
+    // it by its current solid, so one QuakeC bug doesn't end a room.
     if (solid === SOLID_TRIGGER) {
-      Sys_Error("Trigger in clipping list");
+      l = next;
+      continue;
     }
 
     if (clip.type === MOVE_NOMONSTERS && solid !== SOLID_BSP) {
