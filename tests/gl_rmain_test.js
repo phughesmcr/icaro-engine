@@ -1,7 +1,6 @@
 // gl_rmain.ts: R_Init, the view model's chase cvar, alias model lighting
 // (R_AliasLightPoint, R_SetupAliasLighting), dlight coronas and sprite axes.
 import { assertEqual, assertNear } from "./support/assert.js";
-import { r_state } from "../src/render/r_state.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
