@@ -1569,6 +1569,157 @@ function build_cells(graph: NavGraph, pcell: number[]): void {
   graph.cell_nodes = nodes;
 }
 
+// SAVING A GRAPH
+
+/** Bumped when the graph's fields or how they are built change */
+export const NAV_FORMAT = 1;
+
+const NAV_MAGIC = 0x3147564e; // "NVG1"
+
+type NavArray =
+  | Float32Array
+  | Int32Array
+  | Int16Array
+  | Uint16Array
+  | Uint8Array;
+
+/** The arrays a saved graph holds, with the constructor each is read back as */
+const NAV_SAVED: [
+  string,
+  {
+    new (b: ArrayBuffer, o: number, n: number): NavArray;
+    BYTES_PER_ELEMENT: number;
+  },
+][] = [
+  ["node_pos", Float32Array],
+  ["node_flags", Uint8Array],
+  ["node_ent", Int16Array],
+  ["link_start", Int32Array],
+  ["link_to", Int32Array],
+  ["link_flags", Uint16Array],
+  ["link_ent", Int16Array],
+  ["link_cost", Float32Array],
+  ["cell_start", Int32Array],
+  ["cell_nodes", Int32Array],
+];
+
+/**
+ * The graph as bytes, for Nav_Import: a header of three words (magic, format,
+ * the JSON's length), the JSON of its small fields and entities, then each
+ * array in NAV_SAVED's order, each padded to four bytes.
+ */
+export function Nav_Export(graph: NavGraph): Uint8Array {
+  const g = graph as unknown as Record<string, NavArray>;
+  const json = new TextEncoder().encode(JSON.stringify({
+    name: graph.name,
+    grid: graph.grid,
+    opts: graph.opts,
+    node_count: graph.node_count,
+    link_count: graph.link_count,
+    cell: [graph.cell_x0, graph.cell_y0, graph.cell_w, graph.cell_h],
+    traces: graph.traces,
+    build_ms: graph.build_ms,
+    ents: graph.ents,
+    lengths: NAV_SAVED.map(([k]) => g[k].length),
+  }));
+  const pad = (n: number) => (n + 3) & ~3;
+  let size = 12 + pad(json.length);
+  for (const [k] of NAV_SAVED) size += pad(g[k].byteLength);
+  const out = new Uint8Array(size);
+  const head = new DataView(out.buffer);
+  head.setUint32(0, NAV_MAGIC, true);
+  head.setUint32(4, NAV_FORMAT, true);
+  head.setUint32(8, json.length, true);
+  out.set(json, 12);
+  let at = 12 + pad(json.length);
+  for (const [k] of NAV_SAVED) {
+    const a = g[k];
+    out.set(new Uint8Array(a.buffer, a.byteOffset, a.byteLength), at);
+    at += pad(a.byteLength);
+  }
+  return out;
+}
+
+/** A graph from Nav_Export's bytes on `worldmodel`'s level; null if they don't fit */
+export function Nav_Import(
+  bytes: Uint8Array,
+  worldmodel: model_t,
+): NavGraph | null {
+  try {
+    if (bytes.length < 12) return null;
+    const head = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
+    if (
+      head.getUint32(0, true) !== NAV_MAGIC ||
+      head.getUint32(4, true) !== NAV_FORMAT
+    ) return null;
+    const jlen = head.getUint32(8, true);
+    const meta = JSON.parse(
+      new TextDecoder().decode(bytes.subarray(12, 12 + jlen)),
+    );
+    const pad = (n: number) => (n + 3) & ~3;
+    // arrays are read from an aligned copy
+    const buf = bytes.slice().buffer;
+    let at = 12 + pad(jlen);
+    const got: Record<string, NavArray> = {};
+    for (let i = 0; i < NAV_SAVED.length; i++) {
+      const [k, C] = NAV_SAVED[i];
+      const n: number = meta.lengths[i];
+      const nbytes = n * C.BYTES_PER_ELEMENT;
+      if (at + nbytes > buf.byteLength) return null;
+      got[k] = new C(buf, at, n);
+      at += pad(nbytes);
+    }
+    const N: number = meta.node_count, L: number = meta.link_count;
+    if (
+      got.node_pos.length !== N * 3 || got.link_start.length !== N + 1 ||
+      got.link_to.length !== L || got.link_cost.length !== L
+    ) return null;
+    const [x0, y0, w, h] = meta.cell;
+    return {
+      name: meta.name,
+      grid: meta.grid,
+      opts: meta.opts,
+      node_count: N,
+      node_pos: got.node_pos as Float32Array,
+      node_flags: got.node_flags as Uint8Array,
+      node_ent: got.node_ent as Int16Array,
+      link_count: L,
+      link_start: got.link_start as Int32Array,
+      link_to: got.link_to as Int32Array,
+      link_flags: got.link_flags as Uint16Array,
+      link_ent: got.link_ent as Int16Array,
+      link_cost: got.link_cost as Float32Array,
+      ents: meta.ents,
+      cell_x0: x0,
+      cell_y0: y0,
+      cell_w: w,
+      cell_h: h,
+      cell_start: got.cell_start as Int32Array,
+      cell_nodes: got.cell_nodes as Int32Array,
+      worldmodel,
+      build_ms: meta.build_ms,
+      traces: meta.traces,
+      _g: new Float32Array(N),
+      _parent: new Int32Array(N),
+      _plink: new Int32Array(N),
+      _stamp: new Uint32Array(N),
+      _closed: new Uint32Array(N),
+      _gen: 0,
+      _heap_node: new Int32Array(L + 2),
+      _heap_f: new Float32Array(L + 2),
+      path: {
+        count: 0,
+        cost: 0,
+        node: new Int32Array(N),
+        pos: new Float32Array(N * 3),
+        flags: new Uint16Array(N),
+      },
+    };
+  } catch {
+    return null;
+  }
+}
+
 // QUERIES
 
 const NEAREST_K = 8;

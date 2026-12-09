@@ -1,0 +1,68 @@
+// The companion game: LibreQuake's QuakeC (qc/lq/, pinned in README.md) with a
+// few commented patches (marked ICARO), then companion.qc.
+// Compile: cd games/companion/qc && fteqcc -D__LIBREQUAKE__ -O3
+#pragma progs_dat "../build/progs.dat"
+
+#includelist
+
+lq/defs.qc
+lq/localized_text.qc       // LQ: Localized strings, also applies to Quake
+lq/deathmatch_settings.qc
+lq/subs.qc
+
+#ifdef __QW__
+lq/server.qc
+#endif
+
+#ifndef __QW__
+lq/fight.qc
+lq/ai.qc
+lq/lq1/cutscene_camera.qc  // LQ: svc_cutscene firing camera
+#endif
+
+lq/combat.qc
+
+lq/items.qc
+lq/weapons.qc
+lq/world.qc
+lq/client.qc
+
+#ifdef __QW__
+lq/spectate.qc
+#endif
+
+lq/player.qc
+
+#ifndef __QW__
+lq/monsters.qc
+#endif
+
+lq/doors.qc
+lq/buttons.qc
+lq/triggers.qc
+lq/plats.qc
+lq/misc.qc
+
+#ifndef __QW__
+lq/monsters/ogre.qc
+lq/monsters/fiend.qc
+lq/monsters/shambler.qc
+lq/monsters/knight.qc
+lq/monsters/grunt.qc
+lq/monsters/scrag.qc
+lq/monsters/rottweiler.qc
+lq/monsters/zombie.qc
+lq/monsters/chthon.qc
+
+lq/monsters/spawn.qc			// registered
+lq/monsters/hellknight.qc	    // registered
+lq/monsters/rotfish.qc		    // registered
+lq/monsters/vore.qc			// registered
+lq/monsters/enforcer.qc		// registered
+lq/monsters/shub.qc			// registered
+#endif
+
+
+// Icaro: the companion, after everything it uses
+companion.qc
+#endlist

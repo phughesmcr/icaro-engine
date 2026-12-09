@@ -104,6 +104,7 @@ import {
 } from "./sv_main.ts";
 import { Cbuf_AddText, Cmd_ExecuteString, src_client } from "../cmd.ts";
 import { SV_ClientCommandAllowed } from "./sv_user.ts";
+import { PF_nav_next, PF_nav_spot } from "./sv_nav.ts";
 import {
   customstat_t,
   FL_FLY,
@@ -1607,6 +1608,9 @@ export const pr_extbuiltins: pr_extbuiltin_t[] = [
   ["tan", PF_tan, 475, "DP_QC_ASINACOSATANATAN2TAN"], // float(float a)
   ["tokenize_console", PF_tokenize_console, 514, "DP_QC_TOKENIZE_CONSOLE"], // float(string str)
   ["sprintf", PF_sprintf, 627, "DP_QC_SPRINTF"], // string(string fmt, ...)
+  // Icaro: the engine plans a walk on the map's graph, QuakeC walks it
+  ["nav_next", PF_nav_next, 0, null], // vector(entity ent, vector dest, float deny)
+  ["nav_spot", PF_nav_spot, 0, null], // vector(entity leader, float mindist, float maxdist)
 ];
 
 // Ironwail's MAX_BUILTINS. Every slot is filled (PF_Fixme where nothing is

@@ -344,3 +344,37 @@ Deno.test("Nav_FindPath: queries reuse the graph's path buffer", async () => {
     "out-of-range nodes",
   );
 });
+
+Deno.test("Nav_Export and Nav_Import give back a graph that finds the same path", async () => {
+  const g = await build();
+  const bytes = nav.Nav_Export(g);
+  const back = nav.Nav_Import(bytes, g.worldmodel);
+  assert(back !== null, "a saved graph reads back");
+  assert(back.node_count === g.node_count, "nodes");
+  assert(back.link_count === g.link_count, "links");
+  assert(back.ents.length === g.ents.length, "entities");
+  const exit = g.ents.find((e) => e.classname === "trigger_changelevel");
+  const centre = [0, 1, 2].map((k) => (exit.mins[k] + exit.maxs[k]) / 2);
+  const a = nav.Nav_FindPath(g, START, centre);
+  const aCount = a.count,
+    aCost = a.cost,
+    aNodes = [...a.node.subarray(0, a.count)];
+  const b = nav.Nav_FindPath(back, START, centre);
+  assert(
+    b !== null && b.count === aCount && b.cost === aCost,
+    "same path cost",
+  );
+  assert(
+    aNodes.every((n, i) => b.node[i] === n),
+    "same waypoints",
+  );
+  // Bytes that are not a graph, another format or cut short are refused
+  assert(nav.Nav_Import(new Uint8Array(4), g.worldmodel) === null, "short");
+  const wrong = bytes.slice();
+  wrong[4] ^= 1;
+  assert(nav.Nav_Import(wrong, g.worldmodel) === null, "format");
+  assert(
+    nav.Nav_Import(bytes.subarray(0, bytes.length >> 1), g.worldmodel) === null,
+    "cut short",
+  );
+});

@@ -49,6 +49,8 @@ import {
   SV_SendClientMessages,
   SV_SpawnServer,
 } from "../src/core/server/sv_main.ts";
+import { fileNavCache } from "./nav_cache.ts";
+import { SV_SetNavCache } from "../src/core/server/sv_nav.ts";
 import { SV_Physics } from "../src/core/server/sv_phys.ts";
 import { SV_RunClients } from "../src/core/server/sv_user.ts";
 import { client_t, sv, svs } from "../src/core/server/server.ts";
@@ -618,6 +620,7 @@ async function Host_Init_Server() {
   Mod_Init();
   R_InitTextures();
   SV_Init();
+  SV_SetNavCache(fileNavCache());
 
   // The 2021 re-release QuakeC reads and writes these every frame. Host_InitLocal
   // registers them on the client; this process never calls it.

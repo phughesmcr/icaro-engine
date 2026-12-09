@@ -8,7 +8,8 @@ the model and the engine is, and what it was measured on. How to run it is in
 
 ## Status
 
-Built: the game, the brain and its tests. Deferred: other models than the one
+Built: the game, the brain and its tests, `npc-eval`, and a companion without a
+model (`games/companion/`, below). Deferred: other models than the one
 in the spike, pathfinding beyond what `movetogoal` does, and a brain in a
 browser-hosted room.
 
@@ -168,3 +169,33 @@ rather than to the first player; a player who left mid-walk ended the walk;
 a repeated question got no repeated answer; a room started without `-npc` left
 Grix standing. Not seen: the model under load from several players, other
 models, WebTransport clients, and a walk that gives up against a blocked route.
+
+## Grix without a model, in LibreQuake's maps
+
+`games/companion/` puts Grix in co-op runs of LibreQuake's maps (its QuakeC
+vendored, ours a file and a few patches; `games/companion/README.md`). No model
+and no combat yet. What the hall's walk did not have, and this does:
+
+- **Paths.** `movetogoal` only steers at the goal and does not path around walls. The engine now plans: `nav_next(ent, dest, deny)` is the
+  next point of the path on the map's walk graph (`src/core/nav.ts`), with a mask
+  of link kinds the walker refuses (jumps, plats, teleporters, swimming, exits;
+  key doors and doors that open by shooting are never used), and QuakeC walks to
+  it with `walkmove`. `nav_spot(leader, min, max)` is a node no client sees, for
+  bringing him back. FTEQW has the same split: `route_calculate(ent, dest,
+  denylinkflags, callback)` (`engine/server/sv_move.c`) plans on its waypoint
+  graph and QuakeC walks the node list. The stairs case from the hall playtest was not
+  tried with the new builtins; `npc.qc` does not use them.
+- **Staying with the player.** He follows the player who last gave an order,
+  else the nearest. Past 1024 units or with no path, and unseen by every player,
+  he reappears behind the leader. A graph built once per level cost 0.3 s on
+  lq_e1m1 and 1.4 s on the two largest maps in the server (3.7 s in the first
+  build of `tools/agent/nav_build.js`); the dedicated server saves it under
+  `nav-cache/` in the data folder when it may write there.
+- **Layers.** The nav graph moved from `src/core/agent/` to `src/core/`, because
+  the dedicated server may not load the agent.
+
+Checked headless on lq_e1m1 (`games/companion/check/e1m1.js`): a scripted player
+walks the nav graph's route to the exit; he reached it with the player and was
+brought back once. Not checked: a live room, other maps, a real player's route,
+or a human's sense of whether he follows well. A path the player takes by plat
+or teleporter he can't follow, so there he relies on the bring-back.

@@ -59,6 +59,11 @@ that two branches adding entries rarely touch the same lines:
   GPL-2 (`docs/misc-docs/COPYING`), as the zip's
   `docs/README-IMPORTANT-LICENCE-INFO` says. Source:
   [lavenderdotpet/LibreQuake](https://github.com/lavenderdotpet/LibreQuake).
+- **LibreQuake v0.09-beta QuakeC (`games/companion/qc/lq/`).** Vendored: the
+  `qcsrc/` folder at commit `d1515ca9bc01e590f2d54dc496f55c9a4ed72369`, with a
+  few patches marked ICARO (`games/companion/README.md`). Licence: GPL-2
+  (`qc/lq/README`; the zip's `docs/misc-docs/COPYING`). Source:
+  [LibreQuake](https://github.com/lavenderdotpet/LibreQuake).
 - **LibreQuake's `gfx/palette.lmp`, in `base/gfx/`.** Committed (768 bytes,
   SHA-256 `6b20b5bc4ea965ef1852b05670d043ca16148a0ecad4e63028121c8aebc268fe`)
   and written into Icaro's own base pak by `deno task base-build`
