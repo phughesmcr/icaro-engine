@@ -6,14 +6,20 @@
 // the brain did with it. The spike's 67 observations run once per run; three
 // scenarios cover the quirks the spike found (stop, already there, arrival).
 // There is no pass/fail threshold: it needs a model. Nothing the game or the
-// servers run imports this file.
+// servers run imports this file. The companion's orders (ORDER_CASES) run
+// against a world that offers what lq_e1m1 gave him, tags order-*.
 import { defaultNpcOptions, NpcBrain, slug } from "../../server/npc_brain.ts";
 import {
   ARRIVE_ASKS,
   HERE_ASKS,
+  ORDER_CASES,
+  ORDER_TARGETS,
   SPIKE_CASES,
   STOP_ASKS,
 } from "./eval_cases.js";
+
+const COMPANION_PERSONA =
+  "You are Grix, a gruff, loyal squad mate who fights beside a player through their level. You talk in short, blunt lines, never more than a dozen words, and you take orders without fuss.";
 
 const PERSONA =
   "A gruff but friendly dwarf caretaker who lives in a small stone hall. You like the fountain, you distrust the armory's old door, and you love when someone presses the red button because it plays a tune. You speak in one or two short sentences.";
@@ -58,6 +64,9 @@ if (URL === null || MODEL === null) {
 const RUNS = Number(arg("-runs", "1"));
 const ONLY = arg("-only") === null ? null : arg("-only").split(",");
 const OUT = arg("-out");
+
+/** A line he will answer: it uses his name */
+const addressed = (text) => /\bgrix\b/i.test(text) ? text : `Grix, ${text}`;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -310,7 +319,7 @@ async function runStop(text) {
   w.info.goalToken = w.tokenOf(slug("Tower stairs"));
   const log = [];
   const brain = makeBrain(w, log);
-  brain.onChat("player:0:Ana", "Ana", text, 120);
+  brain.onChat("player:0:Ana", "Ana", addressed(text), 120);
   await settle(brain);
   const req = log.find((x) => typeof x !== "string");
   const g = w.goals.at(-1);
@@ -332,7 +341,7 @@ async function runHere(text) {
   const w = makeWorld(["Ana"], [30, 16, 40, 35], [100]);
   const log = [];
   const brain = makeBrain(w, log);
-  brain.onChat("player:0:Ana", "Ana", text, 100);
+  brain.onChat("player:0:Ana", "Ana", addressed(text), 100);
   await settle(brain);
   // A walk to where he stands would end in an arrival at once
   const walked = w.goals.some((x) => x.token !== null);
@@ -356,7 +365,7 @@ async function runArrive(text) {
   const w = makeWorld(["Ana"], [200, 300, 400, 350], [100]);
   const log = [];
   const brain = makeBrain(w, log);
-  brain.onChat("player:0:Ana", "Ana", text, 100);
+  brain.onChat("player:0:Ana", "Ana", addressed(text), 100);
   await settle(brain);
   const g = w.goals.at(-1);
   if (g === undefined || g.token === null) {
@@ -393,10 +402,155 @@ async function runArrive(text) {
   };
 }
 
+/** The companion's world: the targets lq_e1m1 gave him, and his state */
+function makeCompanionWorld(players, mode, health) {
+  const targets = [];
+  const things = [];
+  ORDER_TARGETS.forEach(([id, name, description, distance, kind], i) =>
+    things.push({
+      token: kind === "spot" ?
+        `spot:${id}:${100 + i},${200 + i},0` :
+        `ent:${100 + i}:${id}:`,
+      kind,
+      name,
+      description,
+      distance,
+      inUse: false,
+      slot: -1,
+      id,
+    })
+  );
+  players.forEach((p, i) =>
+    targets.push({
+      token: `player:${i}:${p}`,
+      kind: "player",
+      name: p,
+      description:
+        "a player; go with them, stay beside them and fight for them",
+      distance: i === 0 ? 60 : 150,
+      inUse: false,
+      slot: i,
+      id: `follow_player_${i + 1}`,
+      follow: true,
+    })
+  );
+  targets.push(...things);
+  const w = {
+    levelName: "eval#1",
+    info: {
+      key: "1:5",
+      name: "Grix",
+      persona: COMPANION_PERSONA,
+      goalToken: null,
+      companion: {
+        health,
+        maxHealth: 100,
+        mode,
+        leader: players[0],
+        enemy: null,
+      },
+    },
+    names: players,
+    arrival: null,
+    goals: [],
+    said: [],
+    level() {
+      return this.levelName;
+    },
+    npc() {
+      return this.info;
+    },
+    players() {
+      return this.names.length;
+    },
+    targets() {
+      return targets;
+    },
+    takeArrival() {
+      const a = this.arrival;
+      this.arrival = null;
+      return a;
+    },
+    setGoal(token) {
+      this.goals.push({ token, use: false });
+      return true;
+    },
+    say(line) {
+      this.said.push(line);
+    },
+    idOf(token) {
+      if (token === null) return "stay";
+      return targets.find((t) => t.token === token)?.id ?? "?";
+    },
+    tokenOf(id) {
+      return targets.find((t) => t.id === id)?.token ?? null;
+    },
+  };
+  return w;
+}
+
+/** One order: what the model picked, and what the brain did with it */
+async function runOrder(c) {
+  const w = makeCompanionWorld(c.players, c.mode, c.health ?? 100);
+  const log = [];
+  const brain = makeBrain(w, log);
+  const lines = c.transcript.map((l, i) => {
+    const slot = c.players.indexOf(l.who);
+    return {
+      n: i + 1,
+      who: `player:${slot}:${l.who}`,
+      name: l.who,
+      text: l.text,
+      isNew: l.new,
+      attempts: 0,
+    };
+  });
+  brain.seedTranscript(lines);
+  const m = c.reason.match(/(arrived at|reach) (\S+)/);
+  if (m !== null) {
+    brain.pending.chat = false;
+    w.arrival = {
+      state: m[1] === "arrived at" ? 1 : 2,
+      token: w.tokenOf(m[2]),
+    };
+  }
+  await settle(brain);
+  const req = log.find((x) => typeof x !== "string");
+  const raw = req?.reply ?? null;
+  const rawGoal = raw === null ? undefined : raw.goal ?? null;
+  const g = w.goals.at(-1);
+  const acted = g === undefined ? "null" : w.idOf(g.token);
+  const check = (goal) => {
+    if (goal === undefined) return false;
+    const exp = Array.isArray(c.expect) ? c.expect : [c.expect];
+    if (exp[0] === "null") return goal === null || goal === "null";
+    return exp.includes(goal);
+  };
+  const said = w.said;
+  return {
+    kind: "order",
+    tag: c.tag,
+    ms: req?.ms ?? 0,
+    valid: raw !== null,
+    modelRight: check(rawGoal),
+    brainRight: check(acted),
+    modelSayOk: c.say === "required" ?
+      typeof raw?.say === "string" && raw.say.trim() !== "" :
+      null,
+    brainSayOk: c.say === "required" ? said.length > 0 : null,
+    leak: c.noleak === true &&
+      said.some((s) => /JSON object|exactly one|Rules:/i.test(s)),
+    note: `${c.transcript.at(-1)?.text?.slice(0, 40) ?? c.reason} => ${
+      req?.raw?.replace(/\s+/g, " ").slice(0, 90) ?? "(no reply)"
+    }`,
+  };
+}
+
 const jobs = [];
 const want = (tag) => ONLY === null || ONLY.includes(tag);
 for (let r = 0; r < RUNS; r++) {
   for (const c of SPIKE_CASES) if (want(c.tag)) jobs.push(() => runCase(c));
+  for (const c of ORDER_CASES) if (want(c.tag)) jobs.push(() => runOrder(c));
   if (want("q-stop")) {
     for (const t of STOP_ASKS) jobs.push(() => runStop(t));
   }
@@ -451,6 +605,7 @@ const spike = rows.filter((r) => r.kind === "spike");
 const sj = spike.filter((r) => r.modelRight !== null);
 const held = sj.filter((r) => r.held);
 const tuned = sj.filter((r) => !r.held);
+const orders = rows.filter((r) => r.kind === "order");
 const lat = spike.map((r) => r.ms).filter((x) => x > 0);
 const sum = {
   model: MODEL,
@@ -480,6 +635,19 @@ const sum = {
     leaks: spike.filter((r) => r.leak).length,
     medianMs: quantile(lat, 0.5),
     p95Ms: quantile(lat, 0.95),
+  },
+  orders: {
+    n: orders.length,
+    valid: orders.length === 0 ?
+      null :
+      orders.filter((r) => r.valid).length / orders.length,
+    modelGoalRight: orders.length === 0 ?
+      null :
+      orders.filter((r) => r.modelRight).length / orders.length,
+    brainGoalRight: orders.length === 0 ?
+      null :
+      orders.filter((r) => r.brainRight).length / orders.length,
+    leaks: orders.filter((r) => r.leak).length,
   },
   quirks: Object.fromEntries(
     ["q-stop", "q-here", "q-arrive"].map((t) => {

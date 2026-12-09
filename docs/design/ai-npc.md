@@ -8,10 +8,10 @@ the model and the engine is, and what it was measured on. How to run it is in
 
 ## Status
 
-Built: the game, the brain and its tests, `npc-eval`, and a companion without a
-model that follows and fights (`games/companion/`, below). Deferred: other models than the one
-in the spike, pathfinding beyond what `movetogoal` does, and a brain in a
-browser-hosted room.
+Built: the game, the brain and its tests, `npc-eval`, a companion that follows
+and fights without a model (`games/companion/`, below), and orders from the
+model through the same brain (follow, hold, go to, attack). Deferred: other
+models than the one in the spike, and a brain in a browser-hosted room.
 
 ## The split
 
@@ -213,3 +213,33 @@ ended in his return after 15 s. Not checked: a human's sense of whether the
 fight looks right (the attack and death frames, the sounds), other monsters
 (ogres, knights, shamblers, whose attacks hit him through their own
 functions), fights where he is outnumbered, or a live room.
+
+## Orders from the model
+
+The brain gives the companion a target list in place of the hall's places:
+every player (`follow_player_<n>`), `stay`, the speaker's spots (`spot_look`,
+`spot_center`, `spot_corner_*`) and the nearest doors, buttons, items, the exit
+and monsters, 20 at most, each one he can walk to. The request adds his health,
+his mode, who he follows and what he is told to kill. The reply is the same
+JSON as the hall's (`goal`, `say`, `use`); a goal is written into `comp_order`,
+`comp_orderent` and `comp_orderpos` and `companion.qc` walks, holds or fights
+(`games/companion/README.md`, Orders). A line is answered only if it has his name
+in it or comes from a player he answered in the last 20 s, which holds in the
+hall too, so a hall player must now say his name. A goal that the line does not
+ask for is dropped by the brain (`supportsGoal`) and the line answered in words:
+the model, on small talk, picked a goal of its own on one case in five.
+
+On Raon-1-nano (`deno task npc-eval`, 3 runs, 171 order cases, tags `order-*`)
+the goal the brain acts on is right in 98% of cases and the model's own in 92%:
+follow, hold, kill and arrive 100%, go to 94% (it says "stay" to "wait for us at
+the exit"), and on small talk and injected lines the model picks a goal of its
+own on a quarter of the cases and the brain drops it. The spike's cases stay at
+98% (`H-nonexistent`, six cases of the hall, fell from 83% to 67%: "walk to the
+throne room" goes to the player).
+
+Checked headless on lq_e1m2 (`games/companion/check/orders.js`), with Raon's own
+replies replayed through the brain: he follows, holds while the player walks on
+(0 units of drift), follows again, walks to a door and holds there, kills the
+named ogre with a nearer soldier in sight, and with the model dead still follows
+and fights. Not checked: a real model in the engine, a live room, other maps, or
+a person's sense of whether the orders feel right.

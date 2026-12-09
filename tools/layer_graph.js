@@ -77,6 +77,7 @@ export const LAYERS = {
   "server/game_server.ts": "app",
   "server/nav_cache.ts": "app",
   "server/npc_brain.ts": "app",
+  "server/npc_companion.ts": "app",
   "lobby/lobby_protocol.ts": "app",
   "lobby/lobby_rtc.ts": "app",
   "lobby/lobby_requests.ts": "app",

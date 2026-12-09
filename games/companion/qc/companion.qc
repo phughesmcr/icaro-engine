@@ -25,7 +25,7 @@ vector(entity e, float mind, float maxd) nav_spot = #0:nav_spot;
 float COMP_DENY = 796;
 
 float COMP_WALK = 24;		// units per think (ten a second)
-float COMP_HOLD = 128;		// he stops this near the leader (on the floor plane)
+float COMP_STAND = 128;		// he stops this near the leader (on the floor plane)
 float COMP_RESUME = 192;	// and starts again when farther than this
 float COMP_LEVEL = 48;		// the leader counts as on his level within this height
 float COMP_FAR = 1024;		// farther than this (3D) he is left behind
@@ -38,9 +38,31 @@ float COMP_LEASH = 300;		// and only while he is this near the leader (and withi
 float COMP_MELEE = 72;		// axe range
 float COMP_REVIVE = 15;		// seconds from his death to his return
 float COMP_BARK = 8;		// seconds between two barks
+float COMP_FOLLOW = 0;		// comp_mode: after the leader,
+float COMP_HOLD = 1;		// standing at comp_post, fighting from there,
+float COMP_GOTO = 2;		// walking to comp_post, then holding it
+float COMP_O_FOLLOW = 1;	// comp_order, written by the server (server/npc_companion.ts)
+float COMP_O_HOLD = 2;
+float COMP_O_GOTO = 3;
+float COMP_O_ATTACK = 4;
 float COMP_SWIM = 160;		// units a second when he swims
+float COMP_ARRIVE = 48;		// he has arrived this near (on the floor plane) the place he was sent to
+float COMP_GOTO_TIME = 90;	// seconds he tries to get anywhere before he gives up
+float COMP_ATTACK_TIME = 120;	// and to get to a monster he was told to kill
+float COMP_ATTACK_RANGE = 700;	// he fires at the monster he was told to kill from this far
 float COMP_DROP = 18;		// a waypoint this far below, out of walkmove's reach, is a drop
 
+.float comp_mode;		// COMP_FOLLOW, COMP_HOLD or COMP_GOTO
+.vector comp_post;		// where he holds, or is going
+.entity comp_leaderent;		// the player he follows, or world for the nearest
+.entity comp_enemy;		// the monster he was told to kill, or world
+.entity comp_goalent;		// what he was sent to, to say what he reached
+.float comp_gotostart;
+.float comp_order;		// what the server asks (COMP_O_*), taken at his next think
+.entity comp_orderent;		// and of what
+.vector comp_orderpos;		// and where
+.float npc_arrived;		// 1 he arrived, 2 he gave up: server/npc_brain.ts reads it and clears it
+.entity npc_reached;		// at, or on the way to, what
 .float comp_moving;
 .float comp_rise;		// swimming up to a waypoint: straight up first, to a little above it
 .float comp_step;
@@ -115,6 +137,8 @@ entity() comp_leader =
 	local entity p, best;
 	local float d, bestd;
 
+	if (self.comp_leaderent != world && self.comp_leaderent.classname == "player" && self.comp_leaderent.health > 0)
+		return self.comp_leaderent;
 	best = world;
 	bestd = 99999;
 	p = find(world, classname, "player");
@@ -271,16 +295,16 @@ void(entity p) comp_probe =
 #endif
 
 /*
-The nearest monster he can see within COMP_SIGHT, or world.
+The nearest monster he can see within `reach`, or world.
 */
-entity() comp_find_target =
+entity(float reach) comp_find_target =
 {
 	local entity head, best;
 	local float d, bestd;
 
 	best = world;
-	bestd = COMP_SIGHT + 1;
-	head = findradius(self.origin, COMP_SIGHT);
+	bestd = reach + 1;
+	head = findradius(self.origin, reach);
 	while (head != world)
 	{
 		if ((head.flags & FL_MONSTER) && !(head.flags & FL_COMPANION) && head.health > 0 && head.takedamage)
@@ -359,103 +383,21 @@ void(entity t) comp_fight =
 	}
 };
 
-void() comp_think =
+/*
+One step along the way to `dest`: the next waypoint of the graph, then a walk,
+a drop off a ledge, or a swim.
+*/
+void(vector dest) comp_go =
 {
-	local entity leader, target;
 	local vector wp, delta, old;
-	local float dxy, dz, diff, walked, swimming;
-
-	self.nextthink = time + 0.1;
-	if (self.health < 50 && !self.comp_hurt)
-	{
-		self.comp_hurt = TRUE;
-		comp_bark("I'm hurt!");
-	}
-	if (self.health >= 100)
-		self.comp_hurt = FALSE;
-	leader = comp_leader();
-	if (leader == world)
-	{
-		self.frame = 0;
-		return;
-	}
-
-	delta = leader.origin - self.origin;
-	dz = delta_z;
-	if (dz < 0)
-		dz = 0 - dz;
-	delta_z = 0;
-	dxy = vlen(delta);
-
-#ifdef COMPANION_STATS
-	if (vlen(self.origin - self.comp_statpos) < 1 && dxy > COMP_RESUME + 32)
-		self.comp_still = self.comp_still + 0.1;
-	else
-		self.comp_still = 0;
-	self.comp_statpos = self.origin;
-	if (self.comp_still > self.comp_still_max)
-		self.comp_still_max = self.comp_still;
-	self.comp_friendly = friendly_blocked;
-	if (self.comp_probe_req)
-		comp_probe(leader);
-	if (self.comp_kill_req)
-	{
-		self.comp_kill_req = FALSE;
-		T_Damage(self, self, self, 500);
-		return;
-	}
-#endif
-
-	// he fights what he sees while he is within the leash of the leader
-	if (dxy < COMP_LEASH && dz < COMP_LEVEL * 2)
-	{
-		target = comp_find_target();
-		if (target != world)
-		{
-			comp_unswim();
-			comp_fight(target);
-			return;
-		}
-	}
-	if (time < self.comp_animend)
-		self.comp_animend = 0;
-
-	// left behind: nobody sees him and he is far, or he has had no way
-	if ((vlen(leader.origin - self.origin) > COMP_FAR || self.comp_lost >= COMP_LOST) && !comp_seen())
-	{
-		comp_catchup(leader);
-		return;
-	}
-
-	// near the leader and on his level: he stands, facing him
-	if (self.comp_moving)
-	{
-		if (dxy < COMP_HOLD && dz < COMP_LEVEL)
-			self.comp_moving = FALSE;
-	}
-	else
-	{
-		if (dxy > COMP_RESUME || dz >= COMP_LEVEL)
-			self.comp_moving = TRUE;
-	}
-	if (!self.comp_moving)
-	{
-		comp_unswim();
-		self.frame = 0;
-		self.comp_lost = 0;
-		self.ideal_yaw = vectoyaw(delta);
-		changeyaw();
-		self.comp_checktime = time + COMP_STUCK;
-		self.comp_checkpos = self.origin;
-		return;
-	}
+	local float diff, walked, swimming;
 
 	// the next point of the way
-	wp = nav_next(self, leader.origin, COMP_DENY);
+	wp = nav_next(self, dest, COMP_DENY);
 	if (wp == '0 0 0')
 	{
 		self.comp_lost = self.comp_lost + 0.1;
-		wp = leader.origin;
+		wp = dest;
 	}
 	delta = wp - self.origin;
 	self.ideal_yaw = vectoyaw(delta);
@@ -463,8 +405,8 @@ void() comp_think =
 
 	// in water with the leader far below him, he dives for him: the graph's
 	// way into a pool is a drop from the bank, whose node is above
-	if (comp_inwater() && wp_z > self.origin_z + COMP_DROP && leader.origin_z < self.origin_z - 48)
-		wp = leader.origin;
+	if (comp_inwater() && wp_z > self.origin_z + COMP_DROP && dest_z < self.origin_z - 48)
+		wp = dest;
 
 	// in water that is over his head, or with his feet off the floor, or with
 	// a way up out of it, he swims straight at the waypoint; and he keeps on
@@ -563,6 +505,258 @@ void() comp_think =
 		self.frame = 0;
 };
 
+
+/*
+An order the server wrote (comp_order and the fields with it), taken now.
+*/
+void() comp_obey =
+{
+	local float o;
+
+	o = self.comp_order;
+	self.comp_order = 0;
+	self.comp_lost = 0;
+	self.comp_checktime = time + COMP_STUCK;
+	self.comp_checkpos = self.origin;
+	if (o == COMP_O_FOLLOW)
+	{
+		self.comp_mode = COMP_FOLLOW;
+		self.comp_enemy = world;
+		self.comp_leaderent = world;
+		if (self.comp_orderent != world && self.comp_orderent.classname == "player")
+			self.comp_leaderent = self.comp_orderent;
+	}
+	else if (o == COMP_O_HOLD)
+	{
+		self.comp_mode = COMP_HOLD;
+		self.comp_enemy = world;
+		self.comp_post = self.origin;
+	}
+	else if (o == COMP_O_GOTO)
+	{
+		self.comp_mode = COMP_GOTO;
+		self.comp_enemy = world;
+		self.comp_post = self.comp_orderpos;
+		self.comp_goalent = self.comp_orderent;
+		self.comp_gotostart = time;
+	}
+	else if (o == COMP_O_ATTACK)
+	{
+		self.comp_enemy = self.comp_orderent;
+		self.comp_gotostart = time;
+	}
+};
+
+/*
+Tell the server how an order ended: 1 he is there, 2 he gave up.
+*/
+void(float state, entity what) comp_report =
+{
+	self.npc_arrived = state;
+	self.npc_reached = what;
+};
+
+/*
+A button he was sent to is pressed, as if a player touched it.
+*/
+void(entity b) comp_press =
+{
+	local entity oldself;
+
+	if (b == world || b.classname != "func_button" || b.touch == SUB_Null)
+		return;
+	oldself = self;
+	other = oldself;
+	self = b;
+	self.touch();
+	self = oldself;
+};
+
+/*
+He stands, facing `where`.
+*/
+void(vector where) comp_stand =
+{
+	local vector delta;
+
+	comp_unswim();
+	delta = where - self.origin;
+	delta_z = 0;
+	self.frame = 0;
+	self.comp_lost = 0;
+	if (vlen(delta) > 8)
+	{
+		self.ideal_yaw = vectoyaw(delta);
+		changeyaw();
+	}
+	self.comp_checktime = time + COMP_STUCK;
+	self.comp_checkpos = self.origin;
+};
+
+void() comp_think =
+{
+	local entity leader, target;
+	local vector delta;
+	local float dxy, dz;
+
+	self.nextthink = time + 0.1;
+	if (self.health < 50 && !self.comp_hurt)
+	{
+		self.comp_hurt = TRUE;
+		comp_bark("I'm hurt!");
+	}
+	if (self.health >= 100)
+		self.comp_hurt = FALSE;
+	if (self.comp_order)
+		comp_obey();
+	leader = comp_leader();
+	if (leader == world)
+	{
+		self.frame = 0;
+		return;
+	}
+
+	delta = leader.origin - self.origin;
+	dz = delta_z;
+	if (dz < 0)
+		dz = 0 - dz;
+	delta_z = 0;
+	dxy = vlen(delta);
+
+#ifdef COMPANION_STATS
+	if (vlen(self.origin - self.comp_statpos) < 1 && dxy > COMP_RESUME + 32 && self.comp_mode == COMP_FOLLOW)
+		self.comp_still = self.comp_still + 0.1;
+	else
+		self.comp_still = 0;
+	self.comp_statpos = self.origin;
+	if (self.comp_still > self.comp_still_max)
+		self.comp_still_max = self.comp_still;
+	self.comp_friendly = friendly_blocked;
+	if (self.comp_probe_req)
+		comp_probe(leader);
+	if (self.comp_kill_req)
+	{
+		self.comp_kill_req = FALSE;
+		T_Damage(self, self, self, 500);
+		return;
+	}
+#endif
+
+	// the monster he was told to kill: he fires from where he can see it,
+	// else he goes to it, however far the leader
+	if (self.comp_enemy != world)
+	{
+		if (self.comp_enemy.health <= 0 || !self.comp_enemy.takedamage)
+		{
+			comp_report(1, self.comp_enemy);
+			self.comp_enemy = world;
+		}
+		else if (time - self.comp_gotostart > COMP_ATTACK_TIME || self.comp_lost >= COMP_LOST)
+		{
+			comp_report(2, self.comp_enemy);
+			self.comp_enemy = world;
+			self.comp_lost = 0;
+		}
+		else
+		{
+			if (visible(self.comp_enemy) && vlen(self.comp_enemy.origin - self.origin) < COMP_ATTACK_RANGE)
+			{
+				comp_unswim();
+				comp_fight(self.comp_enemy);
+			}
+			else
+				comp_go(self.comp_enemy.origin);
+			return;
+		}
+	}
+
+	// he fights what he sees: within the leash of the leader when he follows,
+	// from his post when he holds, and what is close when he is on his way
+	target = world;
+	if (self.comp_mode == COMP_FOLLOW)
+	{
+		if (dxy < COMP_LEASH && dz < COMP_LEVEL * 2)
+			target = comp_find_target(COMP_SIGHT);
+	}
+	else if (self.comp_mode == COMP_HOLD)
+		target = comp_find_target(COMP_SIGHT);
+	else
+		target = comp_find_target(COMP_LEASH);
+	if (target != world)
+	{
+		comp_unswim();
+		comp_fight(target);
+		return;
+	}
+	if (time < self.comp_animend)
+		self.comp_animend = 0;
+
+	if (self.comp_mode == COMP_HOLD)
+	{
+		// at his post; put back if something moved him off it
+		delta = self.comp_post - self.origin;
+		dz = delta_z;
+		if (dz < 0)
+			dz = 0 - dz;
+		delta_z = 0;
+		if (vlen(delta) > COMP_ARRIVE + 16 || dz > COMP_LEVEL)
+			comp_go(self.comp_post);
+		else
+			comp_stand(leader.origin);
+		return;
+	}
+	if (self.comp_mode == COMP_GOTO)
+	{
+		delta = self.comp_post - self.origin;
+		dz = delta_z;
+		if (dz < 0)
+			dz = 0 - dz;
+		delta_z = 0;
+		if (vlen(delta) < COMP_ARRIVE && dz < COMP_LEVEL)
+		{
+			comp_press(self.comp_goalent);
+			comp_report(1, self.comp_goalent);
+			self.comp_mode = COMP_HOLD;
+			self.comp_post = self.origin;
+			comp_stand(leader.origin);
+		}
+		else if (self.comp_lost >= COMP_LOST || time - self.comp_gotostart > COMP_GOTO_TIME)
+		{
+			comp_report(2, self.comp_goalent);
+			self.comp_mode = COMP_FOLLOW;
+			self.comp_lost = 0;
+		}
+		else
+			comp_go(self.comp_post);
+		return;
+	}
+
+	// left behind: nobody sees him and he is far, or he has had no way
+	if ((vlen(leader.origin - self.origin) > COMP_FAR || self.comp_lost >= COMP_LOST) && !comp_seen())
+	{
+		comp_catchup(leader);
+		return;
+	}
+
+	// near the leader and on his level: he stands, facing him
+	if (self.comp_moving)
+	{
+		if (dxy < COMP_STAND && dz < COMP_LEVEL)
+			self.comp_moving = FALSE;
+	}
+	else
+	{
+		if (dxy > COMP_RESUME || dz >= COMP_LEVEL)
+			self.comp_moving = TRUE;
+	}
+	if (!self.comp_moving)
+	{
+		comp_stand(leader.origin);
+		return;
+	}
+	comp_go(leader.origin);
+};
+
 /*
 Put `self` beside `who`: behind him or to either side, on the floor, with a
 clear line to him. FALSE when none of the eight places has room.
@@ -621,6 +815,10 @@ void() comp_dead_think =
 		return;
 	}
 	self.comp_dead = FALSE;
+	// a death ends his orders: he is back at the player's side, following
+	self.comp_mode = COMP_FOLLOW;
+	self.comp_enemy = world;
+	self.comp_order = 0;
 	self.health = 150;
 	self.takedamage = DAMAGE_AIM;
 	self.movetype = MOVETYPE_STEP;
@@ -655,6 +853,27 @@ void() comp_die =
 /*
 Beside the player.
 */
+float comp_retry_pending;
+
+/*
+He found no room beside the player when they entered (a corridor, a lift):
+once a second, until he does, he tries again beside whoever is about.
+*/
+void() comp_retry_think =
+{
+	local entity p;
+
+	self.nextthink = time + 1;
+	if (companion_spawned)
+	{
+		remove(self);
+		return;
+	}
+	p = find(world, classname, "player");
+	if (p != world && p.health > 0)
+		Companion_Spawn(p);
+};
+
 void(entity who) Companion_Spawn =
 {
 	local entity e, oself;
@@ -666,6 +885,7 @@ void(entity who) Companion_Spawn =
 	e = spawn();
 	e.classname = "icaro_companion";
 	e.netname = "Grix";
+	e.message = "You are Grix, a gruff, loyal squad mate who fights beside a player through their level. You talk in short, blunt lines, never more than a dozen words, and you take orders without fuss.";
 	setmodel(e, "progs/player.mdl");
 	setsize(e, VEC_HULL_MIN, VEC_HULL_MAX);
 	e.solid = SOLID_SLIDEBOX;
@@ -688,6 +908,13 @@ void(entity who) Companion_Spawn =
 	if (!ok)
 	{
 		remove(e);
+		if (!comp_retry_pending)
+		{
+			comp_retry_pending = TRUE;
+			e = spawn();
+			e.think = comp_retry_think;
+			e.nextthink = time + 1;
+		}
 		return;
 	}
 	companion_spawned = TRUE;

@@ -5,8 +5,8 @@ LibreQuake's own QuakeC plus `qc/companion.qc`. He spawns beside the first
 player to enter each map, follows the player who last gave him an order (else
 the nearest), opens doors and presses buttons on the way, and when he is lost
 or far behind with nobody watching he reappears behind the leader. He fights
-what he sees (below). No model yet: that is the next phase of
-`docs/design/ai-npc.md` and `.cursor/plans/ai_npc_coop_companion.plan.md`.
+what he sees (below). With a model (`-npc <url>`, `server/npc_brain.ts`) he
+also takes orders from what players say to him (Orders, below).
 
 The engine plans and QuakeC walks, as FTEQW has it (`route_calculate` in
 `engine/server/sv_move.c` plans on its waypoint graph with a mask of link kinds
@@ -24,6 +24,7 @@ the walker refuses, and QuakeC walks the node list). Here the graph is
 | `check/e1m1.js`            | The headless follow check: a scripted player walks lq_e1m1 to its exit and the script reports how Grix did            |
 | `check/terrain.js`         | The headless terrain check: drops and water, with the player standing still                                          |
 | `check/combat.js`          | The headless combat check: the same player stops at the first monsters and the script reports the fight                |
+| `check/orders.js`          | The headless orders check: the real brain in the engine, with a stand-in model, obeying what a player types            |
 | `.gitignore`               | Keeps `build/` out of git                                                                                              |
 
 ## LibreQuake's QuakeC
@@ -124,6 +125,42 @@ leash he follows again. He has 150 health. When he dies he plays the death
 animation and lies there; 15 seconds later, once a player is about, he is back
 beside the player. He barks a canned line at most every 8 seconds: after a
 kill, below 50 health and on his return (`comp_bark`, no model).
+
+## Orders
+
+The brain (`server/npc_brain.ts`, with `server/npc_companion.ts` for what a
+companion is offered) writes an order into three fields of him and `companion.qc`
+carries it out: `comp_order` (1 follow, 2 hold, 3 go to, 4 attack),
+`comp_orderent` and `comp_orderpos`. His modes are FOLLOW (the default), HOLD
+(he stands where he is and fights from there) and GOTO (he walks to a place,
+presses a button or opens the door he is at, and then holds it). An attack
+order is a target he fights before anything else he sees. When an order ends
+(he is there, or gave up after a minute, or has no way) the brain is told with
+`npc_arrived` and he says so. His death ends his orders: he is back following.
+
+What a model can pick, as ids in the request: `follow_player_<n>`, `stay`,
+`spot_look` (where the speaker looks), `spot_center` and `spot_corner_*` (of
+the speaker's room), `door_<n>`, `button_<n>`, `item_<n>`, `exit` and
+`monster_<n>`. The 20 nearest of the last five, and every player and spot, are
+offered; one he cannot walk to (the nearest node he can reach is used: the node
+nearest a door is often on the door) is not. The request also says his health,
+his mode, who he follows and what he is told to kill.
+
+Only a line meant for him is answered: it has his name in it, or it is from a
+player he answered in the last 20 seconds. This holds for the hall's NPC too.
+A companion hears every player on the map; the hall's NPC, only those within
+640 units. A goal the model picks that the line does not ask for (a goal on
+small talk, a monster the line does not name) is dropped and the line is
+answered in words only (`supportsGoal`), as is a dead or slow model's silence:
+he keeps following and fighting without one.
+
+`deno task npc-eval` has the order cases (tags `order-*`) and
+`check/orders.js` runs the brain in the engine: with the stand-in model it
+asserts that he follows, holds while the player walks on, follows again,
+walks to a door and holds there, kills the ogre the player names with a nearer
+soldier in sight, and, with the model dead, still follows and fights. With
+`build/orders_replies.json` (a model's replies to `build/orders_requests.json`,
+which the check writes) it replays a real one.
 
 ## Drops and water
 

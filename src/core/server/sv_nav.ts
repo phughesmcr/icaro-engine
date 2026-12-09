@@ -232,6 +232,24 @@ function routeFor(
   return r;
 }
 
+/**
+ * Whether a walker at `from` has a way to `dest` that `deny` (nav_next's mask)
+ * leaves open: the server's own check, for what it offers a companion to go to.
+ */
+export function SV_NavCanReach(
+  from: ArrayLike<number>,
+  dest: ArrayLike<number>,
+  deny: number,
+): boolean {
+  const graph = SV_NavGraph();
+  if (graph === null || level === null) return false;
+  const a = Nav_NearestNode(graph, from, NEAR_FROM);
+  const b = Nav_NearestNode(graph, dest, NEAR_TO);
+  if (a < 0 || b < 0) return false;
+  if (a === b) return true;
+  return routeFor(level, graph, -1, a, b, deny) !== null;
+}
+
 /** vector nav_next(entity ent, vector dest, float deny) */
 export function PF_nav_next(): void {
   const ret = G_VECTOR(OFS_RETURN);
