@@ -597,11 +597,14 @@ export function CL_SendMove(cmd: usercmd_t): void {
   // No 255 cap either: QW's msec is a byte, but this one never goes on
   // the wire, and host_timescale (or host_framerate) can make the tick
   // the server runs longer than 255 ms, e.g. a 0.2 s hitch at
-  // host_timescale 4. CL_PredictUsercmd splits long moves.
+  // host_timescale 4. CL_PredictUsercmd splits long moves and runs at most
+  // a second of one.
   _sendmove_predCmd.msec = host_timing.host_netframetime * 1000;
-  _sendmove_predCmd.forwardmove = cmd.forwardmove;
-  _sendmove_predCmd.sidemove = cmd.sidemove;
-  _sendmove_predCmd.upmove = cmd.upmove;
+  // what the server's MSG_ReadShort will get back, as QW's usercmd_t holds
+  // shorts: MSG_WriteShort truncates toward zero and keeps 16 bits
+  _sendmove_predCmd.forwardmove = (cmd.forwardmove << 16) >> 16;
+  _sendmove_predCmd.sidemove = (cmd.sidemove << 16) >> 16;
+  _sendmove_predCmd.upmove = (cmd.upmove << 16) >> 16;
   _sendmove_predCmd.buttons = bits;
   const netSequence = cls.netcon != null ? (cls.netcon.sendSequence | 0) : -1;
   const cmdSequence = CL_StoreCommand(

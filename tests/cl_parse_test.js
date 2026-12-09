@@ -985,3 +985,152 @@ Deno.test("a static sound number past MAX_SOUNDS is skipped, not thrown", () => 
     msg_state.msg_coordmode = savedCoordMode;
   }
 });
+
+Deno.test("svc_updatename and svc_lightstyle keep QuakeSpasm's 31 and 63 characters", () => {
+  const saved = { maxclients: cl.maxclients, scores: cl.scores };
+  const savedStyle = {
+    map: client.cl_lightstyle[5].map,
+    length: client.cl_lightstyle[5].length,
+  };
+  try {
+    cl.maxclients = 1;
+    cl.scores = [new client.scoreboard_t()];
+    const name = "n".repeat(31);
+    const style = "m".repeat(63);
+    withServerBytes(PROTOCOL_ICARO, [], () => {
+      SZ_Clear(net.net_message);
+      MSG_WriteByte(net.net_message, svc_updatename);
+      MSG_WriteByte(net.net_message, 0);
+      MSG_WriteString(net.net_message, name + "xyz");
+      MSG_WriteByte(net.net_message, svc_lightstyle);
+      MSG_WriteByte(net.net_message, 5);
+      MSG_WriteString(net.net_message, style + "z".repeat(500));
+      CL_ParseServerMessage();
+    });
+    assertEqual(cl.scores[0].name, name, "name");
+    assertEqual(client.cl_lightstyle[5].map, style, "lightstyle");
+    assertEqual(client.cl_lightstyle[5].length, 63, "lightstyle length");
+
+    // shorter ones are kept whole
+    withServerBytes(PROTOCOL_ICARO, [], () => {
+      SZ_Clear(net.net_message);
+      MSG_WriteByte(net.net_message, svc_updatename);
+      MSG_WriteByte(net.net_message, 0);
+      MSG_WriteString(net.net_message, "player");
+      MSG_WriteByte(net.net_message, svc_lightstyle);
+      MSG_WriteByte(net.net_message, 5);
+      MSG_WriteString(net.net_message, "amza");
+      CL_ParseServerMessage();
+    });
+    assertEqual(cl.scores[0].name, "player", "short name");
+    assertEqual(client.cl_lightstyle[5].map, "amza", "short lightstyle");
+  } finally {
+    cl.maxclients = saved.maxclients;
+    cl.scores = saved.scores;
+    client.cl_lightstyle[5].map = savedStyle.map;
+    client.cl_lightstyle[5].length = savedStyle.length;
+  }
+});
+
+const {
+  CL_GetEntityFrame,
+  CL_GetValidSequence,
+  CL_ResetPrediction,
+} = await import("../src/core/client/cl_pred.ts");
+const {
+  PE_REMOVE,
+  svc_deltapacketentities,
+  svc_packetentities,
+  svc_serversequence,
+  svc_updatename,
+} = await import("../src/core/protocol_defs.ts");
+
+/**
+ * Parses one datagram of packet entities, empty or with only the removal of
+ * `remove`: from -1 is a full update
+ */
+function parsePacket(seq, from, remove = -1) {
+  withServerBytes(PROTOCOL_ICARO, [], () => {
+    const m = net.net_message;
+    SZ_Clear(m);
+    MSG_WriteByte(m, svc_serversequence);
+    MSG_WriteLong(m, seq);
+    if (from === -1) {
+      MSG_WriteByte(m, svc_packetentities);
+    } else {
+      MSG_WriteByte(m, svc_deltapacketentities);
+      MSG_WriteByte(m, from & 255);
+    }
+    if (remove !== -1) MSG_WriteShort(m, PE_REMOVE | remove);
+    MSG_WriteShort(m, 0);
+    CL_ParseServerMessage();
+  });
+}
+
+function withPacketClient(fn) {
+  const saved = { signon: cls.signon };
+  CL_ResetPrediction();
+  try {
+    cls.signon = client.SIGNONS;
+    fn();
+  } finally {
+    cls.signon = saved.signon;
+    CL_ResetPrediction();
+  }
+}
+
+Deno.test("a delta from a frame that never arrived or was flushed asks for a full update", () => {
+  withPacketClient(() => {
+    parsePacket(5, -1);
+    assertEqual(CL_GetValidSequence(), 5, "full update");
+
+    // frame 7 never arrived: its slot holds entities from some other frame
+    const stale = CL_GetEntityFrame(7).packet_entities;
+    stale.state(0).number = 42;
+    stale.num_entities = 1;
+    parsePacket(8, 7);
+    assertEqual(CL_GetValidSequence(), 0, "no delta from a missing frame");
+    assertEqual(CL_GetEntityFrame(8).invalid, true, "frame 8 flushed");
+
+    // a full update that removes an entity arrives but is flushed (QW's
+    // "U_REMOVE on full update"), and no delta may use it
+    parsePacket(9, -1, 3);
+    assertEqual(CL_GetEntityFrame(9).invalid, true, "frame 9 flushed");
+    parsePacket(10, 9);
+    assertEqual(CL_GetValidSequence(), 0, "no delta from a flushed frame");
+    assertEqual(CL_GetEntityFrame(10).invalid, true, "frame 10 flushed");
+
+    // the full update the next clc_move asks for restores it
+    parsePacket(10, -1);
+    assertEqual(CL_GetValidSequence(), 10, "full update after the flush");
+    parsePacket(11, 10);
+    assertEqual(CL_GetValidSequence(), 11, "delta from the full update");
+    assertEqual(CL_GetEntityFrame(11).invalid, false, "frame 11 valid");
+    assertEqual(
+      CL_GetEntityFrame(11).packet_entities.num_entities,
+      0,
+      "no stale entity",
+    );
+
+    // a lost packet leaves its slot holding the frame 64 before it
+    for (let seq = 12; seq <= 100; seq++) {
+      if (seq !== 90) parsePacket(seq, seq === 91 ? 89 : seq - 1);
+    }
+    assertEqual(CL_GetValidSequence(), 100, "chain past the lost frame");
+    parsePacket(101, 90);
+    assertEqual(CL_GetValidSequence(), 0, "no delta from the lost frame 90");
+  });
+});
+
+Deno.test("deltas from valid frames run on past 64 and 256 sequences", () => {
+  withPacketClient(() => {
+    parsePacket(1, -1);
+    for (let seq = 2; seq <= 600; seq++) {
+      // every third delta skips a frame, as when the newest wasn't acked yet
+      parsePacket(seq, seq % 3 === 0 && seq > 2 ? seq - 2 : seq - 1);
+      if (CL_GetValidSequence() !== seq) {
+        throw new Error(`delta to ${seq} was flushed`);
+      }
+    }
+  });
+});

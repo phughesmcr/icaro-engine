@@ -11,7 +11,9 @@ import {
   MAX_LIGHTSTYLES,
   MAX_MODELS,
   MAX_SCOREBOARD,
+  MAX_SCOREBOARDNAME,
   MAX_SOUNDS,
+  MAX_STYLESTRING,
   STAT_ACTIVEWEAPON,
   STAT_AMMO,
   STAT_ARMOR,
@@ -950,7 +952,6 @@ function CL_ParsePacketEntities(delta: boolean) {
   const seq = CL_GetServerSequence();
   const eframe = CL_GetEntityFrame(seq);
   const newp = eframe.packet_entities;
-  eframe.invalid = false;
 
   let oldpacket;
   if (delta) {
@@ -965,20 +966,32 @@ function CL_ParsePacketEntities(delta: boolean) {
   if (oldpacket !== -1) {
     let frameDiff = (seq & 255) - oldpacket;
     if (frameDiff < 0) frameDiff += 256;
-    if (frameDiff >= PE_UPDATE_BACKUP - 1) {
-      // we can't use this, it is too old
+    // Deviation: QW checks only the age. As FTEQW does (cl_ents.c
+    // CL_ParsePacketEntities, inframes[].invalid and frameid), refuse a base
+    // that was flushed, or that never arrived and so holds another sequence's
+    // entities (or this one's, at age 0). FlushEntityPacket clears
+    // validsequence, so the next clc_move asks for a full update.
+    const oldframe = CL_GetEntityFrame(oldpacket);
+    if (
+      frameDiff === 0 || frameDiff >= PE_UPDATE_BACKUP - 1 ||
+      oldframe.invalid || oldframe.server_sequence === -1 ||
+      (oldframe.server_sequence & 255) !== oldpacket
+    ) {
+      // we can't use this: too old, or not what the server deltas from
       FlushEntityPacket();
       return;
     }
 
     CL_SetValidSequence(seq);
-    oldp = CL_GetEntityFrame(oldpacket).packet_entities;
+    oldp = oldframe.packet_entities;
   } else {
     // this is a full update that we can start delta compressing from now
     oldp = _emptyPacket;
     CL_SetValidSequence(seq);
     full = true;
   }
+  eframe.invalid = false;
+  eframe.server_sequence = seq;
 
   let oldindex = 0;
   let newindex = 0;
@@ -2341,7 +2354,9 @@ function CL_Parse_svc_lightstyle(_cmd: number) {
   if (i < 0 || i >= MAX_LIGHTSTYLES) {
     Host_Error("svc_lightstyle > MAX_LIGHTSTYLES");
   }
-  cl_lightstyle[i].map = MSG_ReadString();
+  // QuakeSpasm (cl_parse.c) q_strlcpy's into map[MAX_STYLESTRING]: at most
+  // 63 characters are kept
+  cl_lightstyle[i].map = MSG_ReadString().slice(0, MAX_STYLESTRING - 1);
   cl_lightstyle[i].length = cl_lightstyle[i].map.length;
 }
 
@@ -2362,8 +2377,9 @@ function CL_Parse_svc_updatename(_cmd: number) {
   if (i < 0 || i >= cl.maxclients) {
     Host_Error("CL_ParseServerMessage: svc_updatename > MAX_SCOREBOARD");
   }
-  // svc_serverinfo allocates cl.scores; C reads it unchecked
-  cl.scores[i].name = MSG_ReadString();
+  // svc_serverinfo allocates cl.scores; C reads it unchecked. QuakeSpasm
+  // q_strlcpy's into name[MAX_SCOREBOARDNAME]: at most 31 characters are kept
+  cl.scores[i].name = MSG_ReadString().slice(0, MAX_SCOREBOARDNAME - 1);
 }
 
 function CL_Parse_svc_updatefrags(_cmd: number) {
