@@ -25,9 +25,11 @@ usage). How it differs from the design below:
   compared after each tic. There is no hook in `cl_parse.js`.
 - `cmd( text )` returns its own call's output (#286). It runs the text at once;
   in a game it then runs one tic in lockstep (or waits for a host frame in
-  realtime), and for a command forwarded to the server waits for the reply. In
-  lockstep that is one or two tics. The wait for a remote server's reply is a
-  heuristic and wasn't checked against one.
+  realtime), and for a command forwarded to the server waits for the reply and
+  one more frame, since the server runs each move as it reads it and the
+  player's QuakeC sees the command with the next one. In lockstep that is one
+  tic, or up to three for a forwarded command. The wait for a remote server's reply
+  is a heuristic and wasn't checked against one.
 - Lockstep pins `host_framerate` to 1/72 (and `host_maxfps` to 72,
   `host_timescale` to 0), restoring them on detach. Each `Host_Frame` therefore
   advances exactly one tic.

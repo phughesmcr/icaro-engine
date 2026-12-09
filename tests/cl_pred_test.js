@@ -33,6 +33,7 @@ import {
   CL_GetOutgoingSequence,
   CL_GetPredictedPlayer,
   CL_InitPrediction,
+  cl_movemsec,
   CL_NetStats,
   cl_nopred,
   cl_playermoves,
@@ -42,6 +43,7 @@ import {
   CL_PredictUsercmd,
   CL_ResetPrediction,
   CL_SetChokeCount,
+  CL_SetMoveMsec,
   CL_SetPlayerInfo,
   CL_SetServerSequence,
   CL_SetServerState,
@@ -771,10 +773,11 @@ Deno.test("a timescaled hitch is predicted for its whole length, past 255 ms", (
         `tick ${host_timing.host_netframetime}: expected a long scaled tick`,
       );
     }
+    // as the float the server reads (revision 5)
     assertNear(
       msec,
-      host_timing.host_netframetime * 1000,
-      1e-6,
+      Math.fround(host_timing.host_netframetime * 1000),
+      0,
       "prediction runs the tick the server runs",
     );
   });
@@ -1066,27 +1069,32 @@ Deno.test("netstats leaves out what is recorded behind the console", () => {
   });
 });
 
-// Server frames: against a slow server the replay moves once per server frame,
-// as WinQuake's SV_RunClients and SV_Physics do
+// Server frames: against a slow server that runs the newest move once a frame
+// (revisions 3 and 4, before SV_RunCmd), the replay moves once per server
+// frame, as WinQuake's SV_RunClients and SV_Physics do
 
 const START = [0, 0, 24];
 
 /**
  * Snapshots frame seconds apart, then the acknowledged state at START. choked
- * is each snapshot's svc_chokecount, or 0 for none.
+ * is each snapshot's svc_chokecount, or 0 for none. movemsec is whether the
+ * server runs each move as it reads it (revision 5).
  */
 function withSnapshots(
   frame,
   fn,
   times = [0, 1, 2, 3, 4, 5, 6],
   choked = [],
+  movemsec = false,
 ) {
   withClient(() => {
     const oldRealtime = host_timing.realtime;
     const oldAccum = host_timing.host_netaccum;
     const oldInterval = host_timing.host_netinterval;
     const oldMtime = cl.mtime[0];
+    const oldMoveMsec = cl_movemsec;
     try {
+      CL_SetMoveMsec(movemsec);
       host_timing.realtime = 100;
       host_timing.host_netinterval = 0;
       cl.stats[0] = 100;
@@ -1102,6 +1110,7 @@ function withSnapshots(
       host_timing.host_netaccum = oldAccum;
       host_timing.host_netinterval = oldInterval;
       cl.mtime[0] = oldMtime;
+      CL_SetMoveMsec(oldMoveMsec);
     }
   });
 }
@@ -1145,6 +1154,26 @@ Deno.test("three or four moves since the ack are one 50 ms server frame", () => 
     assertJson(originOf(3), frame);
     assertJson(originOf(4), frame);
   });
+});
+
+Deno.test("against a server that runs each move, each replays for its own length", () => {
+  withSnapshots(
+    0.05,
+    () => {
+      for (let i = 0; i < 4; i++) {
+        runMove();
+      }
+      runMove(150);
+      CL_PredictMove();
+      const t = 1000 / 72;
+      assertJson(originOf(1), Array.from(moved(t).origin));
+      assertJson(originOf(4), Array.from(moved(t, t, t, t).origin));
+      assertJson(originOf(5), Array.from(moved(t, t, t, t, 150).origin));
+    },
+    undefined,
+    [],
+    true,
+  );
 });
 
 Deno.test("later moves run further server frames", () => {

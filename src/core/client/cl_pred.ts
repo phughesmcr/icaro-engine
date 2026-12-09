@@ -246,6 +246,8 @@ export class player_state_t {
 // Frame structure - stores command and resulting state for prediction
 export class frame_t {
   declare cmd: pm_usercmd_t;
+  /** The impulse the command sent, for the clc_moves that repeat it */
+  declare impulse: number;
   declare sequence: number;
   declare netsequence: number;
   declare senttime: number;
@@ -261,6 +263,7 @@ export class frame_t {
       upmove: 0,
       buttons: 0,
     };
+    this.impulse = 0;
     this.sequence = -1; // Absolute client command sequence stored in this slot
     this.netsequence = -1; // Transport-level packet sequence used to send this command
     this.senttime = 0; // Time command was sent
@@ -489,6 +492,15 @@ export function CL_SetMoveAcks(value: boolean): void {
   cl_moveacks = value;
 }
 
+// Whether the server runs each move for its own length as it reads it
+// (PROTOCOL_ICARO revision 5, sv_user.ts SV_RunCmd): CL_SendMove sends the
+// lengths and repeats the last moves, and CL_PredictMove replays the moves
+// one by one, as QW's does, instead of modelling the server's frames
+export let cl_movemsec = true;
+export function CL_SetMoveMsec(value: boolean): void {
+  cl_movemsec = value;
+}
+
 /**
  * svc_moveack: the server names the newest move it read, as QW's netchan
  * acknowledges a sequence (QW/client/net_chan.c), so nothing is guessed.
@@ -696,6 +708,7 @@ export function CL_StoreCommand(
   cmd: pm_usercmd_t,
   senttime: number,
   netsequence: number = -1,
+  impulse: number = 0,
 ): number {
   const sequence = outgoing_sequence;
   const framenum = outgoing_sequence & UPDATE_MASK;
@@ -708,6 +721,7 @@ export function CL_StoreCommand(
   frame.cmd.sidemove = cmd.sidemove;
   frame.cmd.upmove = cmd.upmove;
   frame.cmd.buttons = cmd.buttons;
+  frame.impulse = impulse;
   frame.sequence = sequence;
   frame.netsequence = netsequence;
   frame.senttime = senttime;
@@ -2273,7 +2287,8 @@ export function CL_PredictMove(): void {
   // send on acknowledging it: whole frames past the acknowledged state.
   // steps counts them, base is the state the newest started from, prev the
   // command before this one.
-  const step = nq ? _step_msec : 0;
+  const frames_model = nq && cl_movemsec === false;
+  const step = frames_model ? _step_msec : 0;
   let steps = 0;
   let base = from.playerstate;
   let prev = from;
@@ -2282,7 +2297,7 @@ export function CL_PredictMove(): void {
 
   // Against a fast one, the msec the acknowledged state holds beyond its
   // command, and how far past that state the replay has reached
-  const ahead = nq && step === 0 && _frame_msec > 0 ? _ahead_msec : 0;
+  const ahead = frames_model && step === 0 && _frame_msec > 0 ? _ahead_msec : 0;
   let reached = 0;
 
   for (

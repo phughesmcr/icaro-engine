@@ -340,6 +340,8 @@ export function SV_SendServerinfo(client: client_t): void {
 
   // the client restarts its move sequences with the level
   client.move_sequence = -1;
+  // and its player runs with the frame until its first move of the level
+  client.runs_moves = false;
   // and its budget: the last level's bytes are long gone
   client.cleartime = 0;
   client.chokecount = 0;

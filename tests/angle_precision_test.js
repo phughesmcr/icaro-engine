@@ -110,11 +110,16 @@ Deno.test("SV_ReadClientMove reads the angles CL_SendMove predicts with", () => 
   const edict = {
     v: { v_angle: new Float32Array(3), button0: 0, button2: 0, impulse: 0 },
   };
+  // not spawned: SV_ReadClientMove reads its moves without running them
+  const move = { forwardmove: 0, sidemove: 0, upmove: 0 };
   const client = {
     ping_times: new Float32Array(16),
     num_pings: 0,
     edict: edict,
     lastcmd: null,
+    cmd: move,
+    spawned: false,
+    move_sequence: -1,
   };
   const restoreServer = SV_TestState({ sv: { time: 0 }, client });
 
@@ -150,8 +155,7 @@ Deno.test("SV_ReadClientMove reads the angles CL_SendMove predicts with", () => 
       if (MSG_ReadByte() !== clc_move) {
         throw new Error("expected clc_move");
       }
-      const move = { forwardmove: 0, sidemove: 0, upmove: 0 };
-      SV_ReadClientMove(client, move);
+      SV_ReadClientMove(client);
       if (msg_state.msg_badread) {
         throw new Error("clc_move read past the end");
       }

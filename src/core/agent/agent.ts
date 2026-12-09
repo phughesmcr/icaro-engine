@@ -142,7 +142,7 @@ Map:    icaro.observe({ map: 21 })  // also the opts of step, goto, turn_to and 
 Menus:  icaro.key('down'|'up'|'enter'|'escape'|'y'|...), icaro.menu('Single Player')
         icaro.menu_rows()  // { menu, cursor, rows: [{ id, label, kind, value }] } or null;
         icaro.menu('options.crosshair')  // menu() takes a row id or label text
-Console: await icaro.cmd('god')   // returns what it printed (lockstep, in game: runs one or two tics)
+Console: await icaro.cmd('god')   // returns what it printed (lockstep, in game: runs one tic, up to three if forwarded)
 Image:  use your browser's own screenshot tool (icaro.screenshot() returns a data URL)
 Pixels: icaro.screen_rgba(84, 0, true)  // { width, height, data }: RGBA bytes of the view at
         that width (height 0 keeps the aspect); false leaves out the HUD, menus and console

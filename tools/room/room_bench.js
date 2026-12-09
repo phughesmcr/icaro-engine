@@ -147,7 +147,7 @@ function angle16(view, off, deg) {
   view.setInt16(off, ((deg * 65536 / 360) | 0) & 65535, true);
 }
 
-const moveBuf = new Uint8Array(32);
+const moveBuf = new Uint8Array(40);
 const moveView = new DataView(moveBuf.buffer);
 const cmdMsg = { data: new Uint8Array(512), cursize: 0 };
 const enc = new TextEncoder();
@@ -225,10 +225,17 @@ function botFrame(now) {
     }
     bot.yaw = (bot.yaw + bot.turn + 360) % 360;
 
-    // clc_move (CL_SendMove): time, 3 x angle16, forward/side/up, buttons, impulse, sequence, clc_delta
+    // clc_move (CL_SendMove, revision 5): time, a count of 1, then the
+    // move's sequence, msec (float), 3 x angle16, forward/side/up, buttons
+    // and impulse; then clc_delta
     let o = 0;
     moveBuf[o++] = 3;
     moveView.setFloat32(o, bot.time, true);
+    o += 4;
+    moveBuf[o++] = 1;
+    moveView.setUint16(o, bot.moves++ & 0xffff, true);
+    o += 2;
+    moveView.setFloat32(o, 1000 / 72, true);
     o += 4;
     angle16(moveView, o, Math.sin(now / 900 + bot.n) * 10);
     o += 2;
@@ -245,8 +252,6 @@ function botFrame(now) {
     moveBuf[o++] = 1 | (Math.random() < 0.05 ? 2 : 0); // attack, sometimes jump
     moveBuf[o++] = bot.impulse;
     bot.impulse = 0;
-    moveView.setUint16(o, bot.moves++ & 0xffff, true);
-    o += 2;
     if (bot.seq !== 0) {
       moveBuf[o++] = clc_delta;
       moveBuf[o++] = bot.seq & 255;
