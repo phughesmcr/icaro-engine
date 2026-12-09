@@ -65,7 +65,7 @@ import {
   SV_TestEntityPosition,
 } from "./world.ts";
 import { SV_StartSound } from "./sv_send.ts";
-import { host_state, host_timing } from "../host_state.ts";
+import { host_timing } from "../host_state.ts";
 import { server_context } from "../server_context.ts";
 import { PR_GlobalStruct } from "../progs/progs_state.ts";
 import type { edict_t } from "../progs/progs.ts";
@@ -1190,7 +1190,10 @@ export function SV_WalkMove(ent: edict_t): void {
     return;
   }
 
-  if ((host_state.sv_player!.v.flags | 0) & FL_WATERJUMP) {
+  // Deviation from id's WinQuake/sv_phys.c, which tests sv_player, the last
+  // client SV_RunClients ran: as Quakespasm-Spiked, the walker's own flag.
+  // One player's water jump no longer stops another's step-up.
+  if ((ent.v.flags | 0) & FL_WATERJUMP) {
     return;
   }
 
@@ -1307,7 +1310,10 @@ export function SV_Physics_Client(ent: edict_t, num: number): void {
       );
       break;
 
-    // C's default: every other movetype is an error for a client
+    // C's default: every other movetype is a Sys_Error for a client.
+    // Deviation (FTEQW WPhys_RunEntity): the player doesn't move this frame,
+    // but is still linked and runs PlayerPostThink, so one QuakeC bug
+    // doesn't end a room.
     case MOVETYPE_ANGLENOCLIP:
     case MOVETYPE_ANGLECLIP:
     case MOVETYPE_STEP:
@@ -1316,7 +1322,6 @@ export function SV_Physics_Client(ent: edict_t, num: number): void {
     case MOVETYPE_BOUNCEMISSILE:
     case MOVETYPE_FOLLOW:
     case -1:
-      Sys_Error("SV_Physics_client: bad movetype " + (ent.v.movetype | 0));
       break;
 
     default: {
@@ -1600,9 +1605,9 @@ export function SV_Physics(): void {
       ent.v.movetype === MOVETYPE_FLYMISSILE
     ) {
       SV_Physics_Toss(ent);
-    } else {
-      Sys_Error("SV_Physics: bad movetype " + (ent.v.movetype | 0));
     }
+    // id's SV_Physics calls Sys_Error for any other movetype. Deviation
+    // (FTEQW WPhys_RunEntity): the entity neither moves nor thinks this frame.
 
     SV_SetSendInterval(ent);
   }

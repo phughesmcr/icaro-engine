@@ -11,14 +11,25 @@ import {
   SV_HullPointContents,
   SV_InitBoxHull,
   SV_LinkEdict,
+  SV_Move,
   SV_RecursiveHullCheck,
   trace_t,
 } from "../src/core/server/world.ts";
 import { OP_CALL0, OP_DONE } from "../src/core/progs/pr_comp.ts";
 import { ED_Free, PR_AllocEdicts } from "../src/core/progs/pr_edict.ts";
 import { PR_SetStatements } from "../src/core/progs/progs.ts";
-import { SOLID_SLIDEBOX, SOLID_TRIGGER } from "../src/core/engine_defs.ts";
-import { sv, svs } from "../src/core/server/server.ts";
+import {
+  SOLID_BBOX,
+  SOLID_BSP,
+  SOLID_SLIDEBOX,
+  SOLID_TRIGGER,
+} from "../src/core/engine_defs.ts";
+import {
+  MOVETYPE_NONE,
+  MOVETYPE_PUSH,
+  sv,
+  svs,
+} from "../src/core/server/server.ts";
 import { server_context } from "../src/core/server_context.ts";
 import { qcvm } from "../src/core/progs/progs_state.ts";
 
@@ -633,4 +644,82 @@ Deno.test("SV_RecursiveHullCheck stops at the start for a NaN end instead of han
   for (let i = 0; i < 3; i++) {
     assertEqual(trace.endpos[i], start[i], `endpos axis ${i} is the start`);
   }
+});
+
+// A point trace along +x from the origin
+function traceAlongX() {
+  const zero = new Float32Array(3);
+  return SV_Move(
+    zero,
+    zero,
+    zero,
+    new Float32Array([200, 0, 0]),
+    0, // MOVE_NORMAL
+    null,
+  );
+}
+
+// Edict 1 as a SOLID_BSP entity at x = 100, spanning 0..64 on x
+function setupBspEntity(movetype, model) {
+  const edicts = setupWorld(4);
+  const ent = edicts[1];
+  ent.v.origin.set([100, 0, 0]);
+  ent.v.mins.set([0, -64, -64]);
+  ent.v.maxs.set([64, 64, 64]);
+  ent.v.solid = SOLID_BSP;
+  ent.v.movetype = movetype;
+  ent.v.modelindex = 2;
+  sv.models[2] = model;
+  SV_LinkEdict(ent, false);
+  return ent;
+}
+
+// A brush model whose hulls are solid for x >= 0
+function halfSpaceModel() {
+  const hull = { ...nanTrapHull(), clip_mins: new Float32Array(3) };
+  return { type: 0, hulls: [hull, hull, hull] };
+}
+
+Deno.test("a SOLID_BSP entity that is not MOVETYPE_PUSH still clips with its brush hulls", () => {
+  withSavedServer(() => {
+    for (const movetype of [MOVETYPE_PUSH, MOVETYPE_NONE]) {
+      const ent = setupBspEntity(movetype, halfSpaceModel());
+      const trace = traceAlongX();
+      assert(trace.ent === ent, `movetype ${movetype}: hits the entity`);
+      assertNear(
+        trace.endpos[0],
+        100,
+        0.1,
+        `movetype ${movetype}: stops at its face`,
+      );
+    }
+  });
+});
+
+Deno.test("a SOLID_BSP entity with no brush model clips as its box", () => {
+  withSavedServer(() => {
+    for (const model of [null, { type: 2 }]) {
+      const ent = setupBspEntity(MOVETYPE_PUSH, model);
+      const trace = traceAlongX();
+      const name = model === null ? "no model" : "an alias model";
+      assert(trace.ent === ent, `${name}: hits the entity`);
+      assertNear(trace.endpos[0], 100, 0.1, `${name}: stops at its box`);
+    }
+  });
+});
+
+Deno.test("a solid made a trigger without relinking is skipped by traces", () => {
+  withSavedServer(() => {
+    const ent = setupWorld(4)[1];
+    setBox(ent, [108, 0, 0], 8);
+    ent.v.solid = SOLID_BBOX;
+    SV_LinkEdict(ent, false);
+    assert(traceAlongX().ent === ent, "linked as a solid: hit");
+
+    // QuakeC sets solid without setorigin: still in the solid list
+    ent.v.solid = SOLID_TRIGGER;
+    const trace = traceAlongX();
+    assertEqual(trace.ent, null, "a trigger now: passed through");
+    assertEqual(trace.fraction, 1, "fraction");
+  });
 });

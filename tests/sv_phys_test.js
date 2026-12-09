@@ -13,6 +13,7 @@ import {
   SV_Physics_Step,
   SV_PushMove,
   SV_PushRotate,
+  SV_WalkMove,
 } from "../src/core/server/sv_phys.ts";
 import { host_timing } from "../src/core/host_state.ts";
 import { Cmd_ExecuteString, src_command } from "../src/core/console/cmd.ts";
@@ -33,8 +34,10 @@ import {
 import {
   client_t,
   FL_ONGROUND,
+  FL_WATERJUMP,
   MOVETYPE_FOLLOW,
   MOVETYPE_NONE,
+  MOVETYPE_PUSH,
   MOVETYPE_WALK,
   sv,
   sv as server_sv,
@@ -136,8 +139,9 @@ const G_RECORD = 30;
 // global holding the recorder builtin's function number
 
 // Runs two frames: the first with the cvar off, the second with it on.
-// Returns what each frame ran and the server time after it.
-function runFrames() {
+// Returns what each frame ran and the server time after it. Entity 2 gets
+// otherMovetype.
+function runFrames(otherMovetype = MOVETYPE_NONE) {
   const saved = {
     pr_builtins: qcvm.pr_builtins,
     pr_numbuiltins: qcvm.pr_numbuiltins,
@@ -200,9 +204,10 @@ function runFrames() {
 
     // world (0) and a non-client (2) both think this frame; 1 is a live
     // client, whose PlayerPreThink and PlayerPostThink record it
-    for (const e of [0, 1, 2]) {
+    for (const e of [0, 1]) {
       sv.edicts[e].v.movetype = MOVETYPE_NONE;
     }
+    sv.edicts[2].v.movetype = otherMovetype;
     const frames = [];
 
     for (const freeze of [0, 1]) {
@@ -248,6 +253,14 @@ Deno.test("SV_Physics freezes non-clients and time when sv_freezenonclients is s
   // StartFrame, the world and the client still run; entity 2 is past the cap
   assertEqual(frozen.ran, "0 0 1 1", "cvar on: only the world and clients");
   assertEqual(frozen.time, 1.1, "cvar on: time stands still");
+});
+
+// Deviation from id's SV_Physics (FTEQW WPhys_RunEntity): a bad movetype
+// skips the entity for the frame instead of ending the server
+Deno.test("SV_Physics skips a non-client with a bad movetype", () => {
+  const [normal] = runFrames(13);
+  assertEqual(normal.ran, "0 0 1 1", "entity 2 neither moves nor thinks");
+  assertEqual(normal.time, 1.1, "the frame finishes");
 });
 
 // Ironwail's forced underwater state, server half: SV_Physics_Client marks a
@@ -395,6 +408,14 @@ Deno.test("a player already at waterlevel 3 before PostThink is not forced", () 
 
     frame(0, 2);
     assertEqual(stufftext(flush()), "", "waist deep is not enough");
+  });
+});
+
+Deno.test("a client with a bad movetype still runs PreThink and PostThink", () => {
+  withServer(({ player, frame, flush }) => {
+    player.v.movetype = MOVETYPE_PUSH; // not a client movetype
+    frame(1, 3);
+    assertEqual(stufftext(flush()), "//v_water 1\n", "PostThink ran");
   });
 });
 
@@ -619,4 +640,63 @@ Deno.test("SV_MoveType truncates a QuakeC movetype as C's (int) does", () => {
   assertEqual(SV_MoveType(MOVETYPE_FOLLOW), MOVETYPE_FOLLOW, "follow");
   assertEqual(SV_MoveType(13), -1, "13");
   assertEqual(SV_MoveType(-1), -1, "-1");
+});
+
+// Quakespasm-Spiked's SV_WalkMove tests the walker's own FL_WATERJUMP, where
+// id's tests sv_player, the last client SV_RunClients ran
+Deno.test("SV_WalkMove's water jump is the walker's own, with or without an sv_player", () => {
+  withSavedServer(() => {
+    const edicts = setupWorld(4);
+    const walker = edicts[1];
+    const other = edicts[2];
+    const step = edicts[3];
+
+    // a 10-unit step from x = 30 on, under the walker's feet at z = -24
+    step.v.solid = SOLID_BBOX;
+    step.v.origin.set([65, 0, -19]);
+    step.v.mins.set([-35, -64, -5]);
+    step.v.maxs.set([35, 64, 5]);
+    SV_LinkEdict(step, false);
+
+    const walk = (flags, player) => {
+      walker.v.origin.set([0, 0, 0]);
+      walker.v.velocity.set([320, 0, 0]);
+      walker.v.mins.set([-16, -16, -24]);
+      walker.v.maxs.set([16, 16, 32]);
+      walker.v.solid = SOLID_SLIDEBOX;
+      walker.v.movetype = MOVETYPE_WALK;
+      walker.v.flags = FL_ONGROUND | flags;
+      SV_LinkEdict(walker, false);
+      const restore = SV_TestState({
+        globals: { self: 0, other: 0, time: 0 },
+        player,
+        frametime: 0.1,
+      });
+      try {
+        SV_WalkMove(walker);
+      } finally {
+        restore();
+      }
+      return walker.v.origin[2] > 5 ? "stepped" : "blocked";
+    };
+
+    assertEqual(walk(0, null), "stepped", "no sv_player: steps up");
+    assertEqual(
+      walk(FL_WATERJUMP, null),
+      "blocked",
+      "no sv_player: water jump",
+    );
+    other.v.flags = 0;
+    assertEqual(
+      walk(FL_WATERJUMP, other),
+      "blocked",
+      "another client without the flag doesn't lift the walker's",
+    );
+    other.v.flags = FL_WATERJUMP;
+    assertEqual(
+      walk(0, other),
+      "stepped",
+      "another client's water jump doesn't stop the walker's step",
+    );
+  });
 });
