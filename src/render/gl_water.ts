@@ -473,6 +473,9 @@ function EmitWaterPolysQuake(
   let cached = fa._waterGeoCache;
 
   if (!cached) {
+    // every BSP face has a texinfo (Mod_LoadFaces), as C's gl_warp.c assumes
+    const info = fa.texinfo;
+    if (info === null) return null;
     // First time: build positions, UVs, indices and cache them
     const posArr: number[] = [];
     const uvArr: number[] = [];
@@ -510,9 +513,9 @@ function EmitWaterPolysQuake(
           // texture's s/t without the vecs[3] offset (gl_warp.ts
           // SubdividePolygon, as in C)
           lmArr.push(
-            (os + fa.texinfo!.vecs[0][3] - fa.texturemins[0] +
+            (os + info.vecs[0][3] - fa.texturemins[0] +
               fa.light_s * 16 + 8) / (BLOCK_WIDTH * 16),
-            (ot + fa.texinfo!.vecs[1][3] - fa.texturemins[1] +
+            (ot + info.vecs[1][3] - fa.texturemins[1] +
               fa.light_t * 16 + 8) / (BLOCK_HEIGHT * 16),
           );
         }
@@ -574,10 +577,12 @@ export function R_BuildBrushLiquids(
     if (surf == null || (surf.flags & SURF_DRAWTURB) === 0) continue;
     if (!surf.polys) continue;
 
-    const texture = surf.texinfo!.texture;
+    const info = surf.texinfo;
+    if (info === null) continue;
+    const texture = info.texture;
     const lmNum = R_IsLitTurb(surf) ? surf.lightmaptexturenum : -1;
     let group = groups.find((g) =>
-      g.lmNum === lmNum && g.surfaces[0].texinfo!.texture === texture
+      g.lmNum === lmNum && g.surfaces[0].texinfo?.texture === texture
     );
     if (group === undefined) {
       group = { lmNum, surfaces: [] };
@@ -646,8 +651,10 @@ export function R_UpdateBrushLiquids(e: RenderEntity): void {
     }
 
     // a drawn surface has a texture (Mod_LoadTexinfo)
+    const texture = surfaces[0].texinfo?.texture ?? null;
+    if (texture === null) continue;
     const material = _getBrushWaterMaterial(
-      R_TextureAnimationFrame(surfaces[0].texinfo!.texture!, e.frame),
+      R_TextureAnimationFrame(texture, e.frame),
       lmNum,
       e.alpha === ENTALPHA_DEFAULT ?
         GL_WaterAlphaForSurface(surfaces[0]) :
@@ -787,7 +794,10 @@ export function R_WaterSurfaceGeometry(
   if (lit) {
     R_FillLightStyles(surf, geometry.attributes.lmStyles.array, 0, tris * 3);
   }
-  const info = surf.texinfo!; // R_CollectWaterBatchGroups checked it
+  const info = surf.texinfo; // R_CollectWaterBatchGroups checked it
+  if (info === null) {
+    throw new Error("R_WaterSurfaceGeometry: surface without a texinfo");
+  }
   const sOffset = info.vecs[0][3] - surf.texturemins[0] + surf.light_s * 16 + 8;
   const tOffset = info.vecs[1][3] - surf.texturemins[1] + surf.light_t * 16 + 8;
 

@@ -6,6 +6,7 @@
 // register into this module so core and game modules never import browser-only
 // files directly.
 
+import type { ArrayCamera, Group } from "three";
 import { type TrustFlags, URL_SAFE } from "./trust.ts";
 
 /** Plain cvar descriptor accepted by `Cvar_RegisterVariable` when platform modules cannot import `cvar_t`. */
@@ -50,23 +51,24 @@ export interface RendererSizeLike {
 // parameters are checked bivariantly, so three's WebGPURenderer (whose
 // methods take Object3D, Camera, Texture, Vector4...) assigns to the port
 // without the port naming three's types. Members mirror three r187's
-// declarations (Renderer.d.ts, XRManager.d.ts); `unknown` and `string` stand for a
-// three or WebXR type the port can't name.
+// declarations (Renderer.d.ts, XRManager.d.ts). The three types are
+// `import type`s, erased at build time, so nothing of three loads here.
 export interface RendererXRLike {
   enabled: boolean;
   readonly isPresenting: boolean;
   setReferenceSpaceType(type: string): void;
-  setSession(session: unknown): Promise<void>;
-  getSession(): unknown;
-  getController(index: number): unknown;
-  getCamera(): unknown;
+  setSession(session: XRSession | null): Promise<void>;
+  getSession(): XRSession | null;
+  getController(index: number): Group;
+  getCamera(): ArrayCamera;
   addEventListener(type: string, listener: () => void): void;
 }
 
 /**
  * Types a module that can name three's classes fills in for the port, by
- * augmenting this interface (webxr.ts adds `xr`: the port can't import
- * `three`). Unaugmented, RendererLike keeps the neutral type.
+ * augmenting this interface (webxr.ts adds `xr`: the port names only a few
+ * of three's types, as `import type`). Unaugmented, RendererLike keeps the
+ * neutral type.
  */
 export interface RendererSlots {
   /** never set: it keeps the interface non-empty for the linter */
@@ -75,7 +77,7 @@ export interface RendererSlots {
 
 export interface RendererBackendLike {
   /** three's Backend base declares it, so the port isn't a weak type to it */
-  readonly domElement?: unknown;
+  readonly domElement?: HTMLCanvasElement | OffscreenCanvas | null;
   readonly isWebGPUBackend?: boolean;
   readonly isWebGLBackend?: boolean;
   /**
