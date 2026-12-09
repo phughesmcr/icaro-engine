@@ -605,7 +605,7 @@ function GP_GetPrimary(): Gamepad | null {
   if (!gamepads) return null;
 
   for (const gp of gamepads) {
-    if (gp && gp.connected) return gp; // a browser's list: null or missing slots
+    if (gp != null && gp.connected) return gp; // a browser's list: null or missing slots
   }
 
   return null;
@@ -888,7 +888,9 @@ function GP_PollButtons(): void {
  */
 function GP_PollSticks(cmd: MoveCmd | null | undefined): void {
   const cls = input_port.cls;
-  if (!cmd || _keyDest() !== key_game || (cls !== null && cls.demoplayback)) {
+  if (
+    cmd == null || _keyDest() !== key_game || (cls !== null && cls.demoplayback)
+  ) {
     return;
   }
 
@@ -1089,18 +1091,24 @@ function mapBrowserKeyToQuake(event: KeyboardEvent): number {
   }
 
   // For letter keys, map by code (e.g. 'KeyA' -> 97 'a')
-  if (event.code && event.code.startsWith("Key") && event.code.length === 4) {
+  if (
+    typeof event.code === "string" && event.code.startsWith("Key") &&
+    event.code.length === 4
+  ) {
     return event.code.charCodeAt(3) + 32; // 'A'(65) + 32 = 'a'(97)
   }
 
   // For digit keys
-  if (event.code && event.code.startsWith("Digit") && event.code.length === 6) {
+  if (
+    typeof event.code === "string" && event.code.startsWith("Digit") &&
+    event.code.length === 6
+  ) {
     return event.code.charCodeAt(5); // '0'-'9' ascii
   }
 
   // Punctuation and other keys - use the key value, but only printable
   // ASCII: 128-255 are Quake's special keys (arrows, F-keys, K_PAUSE...)
-  if (event.key && event.key.length === 1) {
+  if (typeof event.key === "string" && event.key.length === 1) {
     const code = event.key.charCodeAt(0);
     if (code >= 32 && code <= 126) {
       // Lowercase letters for quake
@@ -1284,7 +1292,7 @@ function handleKeyDown(event: KeyboardEvent): void {
   } else {
     qkey = mapBrowserKeyToQuake(event);
     if (held !== undefined && held !== qkey) Key_Event(held, false);
-    if (event.code) {
+    if (typeof event.code === "string" && event.code !== "") {
       if (qkey !== 0) keyForCode.set(event.code, qkey);
       else keyForCode.delete(event.code);
     }
@@ -1386,7 +1394,7 @@ function mouseButtonToKey(button: number): number {
 // Element whose box the 2D menu is drawn into
 function IN_GetMenuSurface(): HTMLElement {
   // only reached once IN_Init has set targetElement
-  return Draw_GetOverlayCanvas() || targetElement!;
+  return Draw_GetOverlayCanvas() ?? targetElement!;
 }
 
 // Pass the cursor position on the menu surface to M_Mousemove, or to
@@ -1673,7 +1681,7 @@ function IN_SetTouchMode(on: boolean): void {
     // Leaving pointer lock to use the touchscreen is not a pause. Clear
     // what the mouse held now: the lock change arrives later, when a
     // finger may already be on the touch controls.
-    if (pointerLocked && document.exitPointerLock) {
+    if (pointerLocked && typeof document.exitPointerLock === "function") {
       IN_ClearAllStates();
       suppressLockEscape = true;
       document.exitPointerLock();
@@ -1743,7 +1751,7 @@ function handleTouchEnd(): void {
 // PUBLIC API (matching in_win.c interface)
 
 export function IN_Init(element?: HTMLElement | null): void {
-  targetElement = element || document.body;
+  targetElement = element ?? document.body;
   eventWindow = typeof window !== "undefined" ? window : targetElement;
 
   // Build key mapping (deferred from module scope to avoid circular dep in Deno)
@@ -1880,7 +1888,7 @@ export function IN_Init(element?: HTMLElement | null): void {
   // Initialize touch controls. Start in touch mode only on touch-first
   // devices; touchscreen laptops start with the mouse and switch on touch.
   const ua = typeof navigator !== "undefined" ?
-    (navigator.userAgent || "") :
+    (navigator.userAgent ?? "") :
     "";
   isQuest = /OculusBrowser|Quest/i.test(ua);
   const touchCapable = Touch_IsTouchCapable();
@@ -1940,7 +1948,7 @@ export function IN_Shutdown(): void {
   document.removeEventListener("visibilitychange", handleVisibilityChange);
   eventWindow!.removeEventListener("pagehide", handlePageHide); // set by IN_Init
 
-  if (pointerLocked && document.exitPointerLock) {
+  if (pointerLocked && typeof document.exitPointerLock === "function") {
     document.exitPointerLock();
   }
 
@@ -1968,7 +1976,7 @@ export function IN_Commands(): void {
   // the menu.
   if (
     _keyDest() === key_menu && pointerLocked &&
-    !isXRActive() && document.exitPointerLock
+    !isXRActive() && typeof document.exitPointerLock === "function"
   ) {
     document.exitPointerLock();
   }
@@ -2146,7 +2154,7 @@ export function IN_Move(cmd: MoveCmd | null | undefined): void {
   const mx = mouseMove.mx;
   const my = mouseMove.my;
 
-  if (!cmd) return;
+  if (cmd == null) return;
 
   // Add touch input - touch look (drag and gyro, in degrees) directly
   // controls view angles (bypasses mlook checks). Its speed is
@@ -2202,7 +2210,7 @@ export function IN_Move(cmd: MoveCmd | null | undefined): void {
     V_StopPitchDrift();
   }
 
-  if (mlook && !(in_strafe.state & 1)) {
+  if (mlook && (in_strafe.state & 1) === 0) {
     if (cl !== null) cl.viewangles[PITCH] += m_pitch.value * my;
     CL_ClampPitch();
   } else {
