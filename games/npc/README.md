@@ -103,7 +103,8 @@ browser-hosted room: a page cannot ask a model server on your machine without
 CORS and CSP exceptions the engine doesn't make, and the room's host would be
 the one to decide for everyone. A room hosted in a tab has no brain (`-npc` is a flag of `game_server.ts`), so
 Grix would stand where he is; that case was not tried. Every player in the room sees the same Grix and the same
-chat; the brain answers whoever speaks within 640 units of him.
+chat; the brain answers whoever speaks within 640 units of him and says his
+name (or spoke to him in the last 20 seconds).
 
 ## What the brain sees and may do
 
