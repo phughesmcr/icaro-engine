@@ -195,7 +195,7 @@ const _calcrefdef_origin = new Float32Array(3);
  * playback; there the view uses cl_entities[cl.viewentity] and cl state,
  * as WinQuake's view.c does.
  */
-export function V_UsePrediction() {
+export function V_UsePrediction(): boolean {
   return (sv.active === false) && (cls.demoplayback === false) &&
     (cl_nopred.value === 0) && cl_state.cl_prediction_active;
 }
@@ -204,7 +204,7 @@ export function V_UsePrediction() {
 let _bobtime = 0;
 let _bob = 0;
 
-export function V_CalcBob() {
+export function V_CalcBob(): number {
   // Deliberate deviation, from Ironwail (view.c V_CalcBob): id divides by
   // cl_bobcycle, so "cl_bobcycle 0" made the view NaN.
   if (cl_bobcycle.value === 0) { // Avoid divide-by-zero, don't bob
@@ -278,12 +278,12 @@ const v_centerspeed = new cvar_t(
   URL_SAFE,
 );
 
-export function V_StartPitchDrift() {
+export function V_StartPitchDrift(): void {
   if (cl.laststop === cl.time) {
     return; // something else is keeping it from drifting
   }
 
-  if (cl.nodrift || !cl.pitchvel) {
+  if (cl.nodrift || cl.pitchvel === 0) {
     cl.pitchvel = v_centerspeed.value;
     cl.nodrift = false;
     cl.driftmove = 0;
@@ -294,7 +294,7 @@ export function V_StartPitchDrift() {
  * From Ironwail (cl_parse.c CL_ParseClientdata): remember the previous
  * punchangle and when it changed, for v_gunkick 2.
  */
-export function V_UpdatePunchAngles() {
+export function V_UpdatePunchAngles(): void {
   const cur = v_punchangles[0];
   if (
     cur[0] !== cl.punchangle[0] || cur[1] !== cl.punchangle[1] ||
@@ -324,7 +324,7 @@ export function V_AddPunchAngles(angles: Vec3Write): void {
 }
 
 // Ironwail clears these with client_state_t in CL_ClearState
-export function V_ResetPunchAngles() {
+export function V_ResetPunchAngles(): void {
   v_punchangles[0].fill(0);
   v_punchangles[1].fill(0);
   v_punchtime = 0;
@@ -334,7 +334,7 @@ export function V_ResetPunchAngles() {
  * From Ironwail (view.c), called by CL_Disconnect: clear the screen blend and
  * damage kick so they don't linger after a disconnect.
  */
-export function V_ResetEffects() {
+export function V_ResetEffects(): void {
   cshift_empty.percent = 0;
   v_blend.fill(0);
   v_dmg_time = 0;
@@ -342,7 +342,7 @@ export function V_ResetEffects() {
   v_dmg_pitch = 0;
 }
 
-export function V_StopPitchDrift() {
+export function V_StopPitchDrift(): void {
   cl.laststop = cl.time;
   cl.nodrift = true;
   cl.pitchvel = 0;
@@ -376,7 +376,7 @@ function V_DriftPitch() {
 
     // Ironwail: only with lookspring, since freelook stops the drift only
     // while the mouse moves
-    if (cl.driftmove > v_centermove.value && lookspring.value) {
+    if (cl.driftmove > v_centermove.value && lookspring.value !== 0) {
       V_StartPitchDrift();
     }
 
@@ -385,7 +385,7 @@ function V_DriftPitch() {
 
   const delta = cl.idealpitch - cl.viewangles[PITCH];
 
-  if (!delta) {
+  if (delta === 0) {
     cl.pitchvel = 0;
     return;
   }
@@ -458,7 +458,7 @@ function V_CheckGamma() {
   return true;
 }
 
-export function V_ParseDamage() {
+export function V_ParseDamage(): void {
   const armor = MSG_ReadByte();
   const blood = MSG_ReadByte();
   // Use cached buffer to avoid per-call allocations (Golden Rule #4)
@@ -486,7 +486,7 @@ export function V_ParseDamage() {
     cl.cshifts[CSHIFT_DAMAGE].destcolor[0] = 200;
     cl.cshifts[CSHIFT_DAMAGE].destcolor[1] = 100;
     cl.cshifts[CSHIFT_DAMAGE].destcolor[2] = 100;
-  } else if (armor) {
+  } else if (armor !== 0) {
     cl.cshifts[CSHIFT_DAMAGE].destcolor[0] = 220;
     cl.cshifts[CSHIFT_DAMAGE].destcolor[1] = 50;
     cl.cshifts[CSHIFT_DAMAGE].destcolor[2] = 50;
@@ -589,7 +589,7 @@ function V_CalcPowerupCshift() {
   }
 }
 
-export function V_CalcBlend() {
+export function V_CalcBlend(): void {
   let r = 0;
   let g = 0;
   let b = 0;
@@ -626,7 +626,7 @@ export function V_CalcBlend() {
   }
 }
 
-export function V_UpdatePalette() {
+export function V_UpdatePalette(): void {
   V_CalcPowerupCshift();
 
   let _new = false;
@@ -764,7 +764,7 @@ function V_AddIdle() {
 }
 
 /** Roll is induced by movement and damage */
-export function V_CalcViewRoll() {
+export function V_CalcViewRoll(): void {
   // In WebXR the headset owns the view orientation: rolling or kicking the
   // rig is a comfort problem, so skip strafe roll, damage kick and the dead
   // roll (the kick timer still runs down).
@@ -794,7 +794,7 @@ export function V_CalcViewRoll() {
   }
 }
 
-export function V_CalcIntermissionRefdef() {
+export function V_CalcIntermissionRefdef(): void {
   // ent is the player model (visible when out of body)
   // During intermission, the player entity is moved to info_intermission position
   const ent = cl_entities[cl.viewentity];
@@ -841,7 +841,7 @@ function V_InNoclip() {
   return pplayer !== null && (pplayer.flags & PF_NOCLIP) !== 0;
 }
 
-export function V_CalcRefdef() {
+export function V_CalcRefdef(): void {
   V_DriftPitch();
 
   // ent is the player model (visible when out of body)
@@ -998,7 +998,7 @@ export function V_CalcRefdef() {
  * GameClient.hidesViewModel), or once dead. The renderer reads the
  * answer from RenderFrame.drawviewmodel.
  */
-export function V_DrawViewModel() {
+export function V_DrawViewModel(): boolean {
   const client = game_client_state.client;
   return Cvar_VariableValue("chase_active") === 0 &&
     (client === null || !client.hidesViewModel(cl.items)) &&
@@ -1009,7 +1009,7 @@ export function V_DrawViewModel() {
  * The player's clipping box goes from (-16 -16 -24) to (16 16 32) from
  * the entity origin, so any view position inside that will be valid
  */
-export function V_RenderView() {
+export function V_RenderView(): void {
   if (con_state.con_forcedup) {
     return;
   }
@@ -1021,7 +1021,7 @@ export function V_RenderView() {
     Cvar_Set("scr_ofsz", "0");
   }
 
-  if (cl.intermission) {
+  if (cl.intermission !== 0) {
     // intermission / finale rendering
     V_CalcIntermissionRefdef();
   } else {
@@ -1055,7 +1055,7 @@ export function V_RenderView() {
   cl_state.cl_renderer.renderView(cl_frame);
 }
 
-export function V_Init() {
+export function V_Init(): void {
   // SERVER_OK: AD, Copper t_void.qc, Alkaline and progs_dump cshift.qc
   Cmd_AddCommand("v_cshift", V_cshift_f, SERVER_OK);
   // SERVER_OK: quakec items.qc and every mod: bonus flash on pickup

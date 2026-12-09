@@ -164,8 +164,7 @@ export function Sbar_SortFrags() {
 
   for (let i = 0; i < maxclients; i++) {
     if (
-      cl.scores && cl.scores[i] && cl.scores[i].name &&
-      cl.scores[i].name.length > 0
+      i < cl.scores.length && cl.scores[i].name.length > 0
     ) {
       fragsort[scoreboardlines] = i;
       scoreboardlines++;
@@ -176,7 +175,7 @@ export function Sbar_SortFrags() {
   for (let i = 0; i < scoreboardlines; i++) {
     for (let j = 0; j < scoreboardlines - 1 - i; j++) {
       // scoreboardlines is 0 unless the loop above found cl.scores
-      if (cl.scores![fragsort[j]].frags < cl.scores![fragsort[j + 1]].frags) {
+      if (cl.scores[fragsort[j]].frags < cl.scores[fragsort[j + 1]].frags) {
         const k = fragsort[j];
         fragsort[j] = fragsort[j + 1];
         fragsort[j + 1] = k;

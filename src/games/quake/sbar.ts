@@ -561,7 +561,7 @@ function Sbar_DrawInventory() {
 }
 
 function Sbar_DrawFrags() {
-  if (cl.scores == null) return;
+  if (cl.scores.length === 0) return;
 
   Sbar_SortFrags();
 
@@ -767,7 +767,7 @@ function Sbar_DrawFace() {
     (teamplay.value < 7)
   ) {
     // sbar.c reads cl.scores unchecked: CL_ParseServerInfo allocates it
-    const s = cl.scores![cl.viewentity - 1];
+    const s = cl.scores[cl.viewentity - 1];
     // draw background
     let top = s.colors & 0xf0;
     let bottom = (s.colors & 15) << 4;
@@ -1087,7 +1087,7 @@ function Sbar_DeathmatchOverlay() {
   for (let i = 0; i < l; i++) {
     const k = fragsort[i];
     // scoreboardlines is 0 unless Sbar_SortFrags found cl.scores
-    const s = cl.scores![k];
+    const s = cl.scores[k];
     if (s == null || s.name == null || s.name.length === 0) {
       continue;
     }
@@ -1192,7 +1192,7 @@ export function Sbar_MiniDeathmatchOverlay() {
   for (; i < scoreboardlines && y < _vid.height - 8; i++) {
     const k = fragsort[i];
     // scoreboardlines is 0 unless Sbar_SortFrags found cl.scores
-    const s = cl.scores![k];
+    const s = cl.scores[k];
     if (s == null || s.name == null || s.name.length === 0) {
       continue;
     }

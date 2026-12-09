@@ -139,7 +139,6 @@ let scoreboardlines = 0;
 function CSQC_SortFrags(): void {
   scoreboardlines = 0;
   const scores = cl.scores;
-  if (scores === null) return;
 
   for (let i = 0; i < cl.maxclients && i < scores.length; i++) {
     const s = scores[i];
@@ -451,7 +450,7 @@ function CSQC_PlayerKey(player: number, key: string): string | null {
   // always answered for a valid slot, even an empty one (DP)
   if (key === "viewentity") return String(player + 1);
 
-  const s = cl.scores !== null ? cl.scores[player] : undefined;
+  const s = player < cl.scores.length ? cl.scores[player] : undefined;
   if (s === undefined || s.name === "") return null;
 
   switch (key) {

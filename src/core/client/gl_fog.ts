@@ -65,11 +65,26 @@ export interface FogClock {
 let _clock: FogClock | null = null;
 
 /** Binds the clock the fades run against (tests pass `cl`). */
-export function Fog_SetClock(clock: FogClock | null) {
+export function Fog_SetClock(clock: FogClock | null): void {
   _clock = clock;
 }
 
-export function Fog_GetState() {
+/** What Fog_GetState returns: the current fog and the fade it is in */
+export interface FogState {
+  density: number;
+  red: number;
+  green: number;
+  blue: number;
+  old_density: number;
+  old_red: number;
+  old_green: number;
+  old_blue: number;
+  fade_time: number;
+  fade_done: number;
+  skyfog: number;
+}
+
+export function Fog_GetState(): FogState {
   return {
     density: fog_density,
     red: fog_red,
@@ -92,7 +107,7 @@ export function Fog_Update(
   green: number,
   blue: number,
   time: number,
-) {
+): void {
   const clTime = _clock !== null ? _clock.time : 0;
   // save previous settings for fade
   if (time > 0) {
@@ -120,7 +135,7 @@ export function Fog_Update(
 }
 
 /** handle an SVC_FOG message from server */
-export function Fog_ParseServerMessage() {
+export function Fog_ParseServerMessage(): void {
   const density = MSG_ReadByte() / 255.0;
   const red = MSG_ReadByte() / 255.0;
   const green = MSG_ReadByte() / 255.0;
@@ -136,7 +151,7 @@ function _g(v: number) {
 }
 
 /** handle the 'fog' console command */
-export function Fog_FogCommand_f() {
+export function Fog_FogCommand_f(): void {
   let d, r, g, b, t;
 
   switch (Cmd_Argc()) {
@@ -205,7 +220,7 @@ export function Fog_FogCommand_f() {
  */
 const _scanFloat = /\s*([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/y;
 
-export function Fog_ScanFloats(value: string, out: number[]) {
+export function Fog_ScanFloats(value: string, out: number[]): number {
   _scanFloat.lastIndex = 0;
   let n = 0;
   while (n < out.length) {
@@ -230,7 +245,7 @@ function _worldspawnKey(token: string) {
 }
 
 /** called at map load */
-export function Fog_ParseWorldspawn(entities: string | null | undefined) {
+export function Fog_ParseWorldspawn(entities: string | null | undefined): void {
   // initially no fog
   fog_density = DEFAULT_DENSITY;
   fog_red = DEFAULT_GRAY;
@@ -286,7 +301,7 @@ export function Fog_ParseWorldspawn(entities: string | null | undefined) {
 //
 // The worldspawn "skyfog" key overrides r_skyfog for this map. The skybox
 // part ("sky") is Sky_NewMap in gl_sky.ts.
-export function Sky_ParseSkyfog(entities: string | null | undefined) {
+export function Sky_ParseSkyfog(entities: string | null | undefined): void {
   skyfog = r_skyfog.value;
   _seenSkyFog = r_skyfog.value;
 
@@ -325,7 +340,7 @@ export function Sky_ParseSkyfog(entities: string | null | undefined) {
 // calculates fog color for this frame, taking into account fade times
 const _fogColor = new Float32Array(4);
 
-export function Fog_GetColor() {
+export function Fog_GetColor(): Float32Array {
   const c = _fogColor;
   const clTime = _clock !== null ? _clock.time : 0;
 
@@ -355,7 +370,7 @@ export function Fog_GetColor() {
 }
 
 /** returns current density of fog */
-export function Fog_GetDensity() {
+export function Fog_GetDensity(): number {
   const clTime = _clock !== null ? _clock.time : 0;
   if (fade_done > clTime) {
     const f = (fade_done - clTime) / fade_time;
@@ -379,7 +394,7 @@ export const cl_fog: RenderFog = { density: 0, color: _fogColor, skyfog: 0.5 };
  * compiles with the first frame's fog. The renderer applies cl_fog
  * (gl_rmain.ts R_SetupFog: GL_SetSkyFog and the scene's FogExp2).
  */
-export function Fog_FillFrame() {
+export function Fog_FillFrame(): void {
   if (r_skyfog.value !== _seenSkyFog) {
     _seenSkyFog = r_skyfog.value;
     skyfog = r_skyfog.value; // R_SetSkyfog_f
@@ -393,7 +408,7 @@ export function Fog_FillFrame() {
 //  INIT
 
 /** called whenever a map is loaded */
-export function Fog_NewMap(worldmodel: model_t | null | undefined) {
+export function Fog_NewMap(worldmodel: model_t | null | undefined): void {
   const entities = worldmodel !== null && worldmodel !== undefined ?
     worldmodel.entities :
     null;
@@ -405,7 +420,7 @@ export function Fog_NewMap(worldmodel: model_t | null | undefined) {
  * called when quake initializes. Web port: the client calls it (it was in
  * R_Init) with its clock, so hosts without a renderer keep the fog state.
  */
-export function Fog_Init(clock: FogClock | null = null) {
+export function Fog_Init(clock: FogClock | null = null): void {
   _clock = clock;
   // SERVER_OK: quakec_mg1/mg3 fog.qc, Copper, Alkaline, progs_dump, AD
   Cmd_AddCommand("fog", Fog_FogCommand_f, SERVER_OK);

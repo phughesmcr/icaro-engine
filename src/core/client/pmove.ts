@@ -265,13 +265,13 @@ const right = new Float32Array(3);
 const up = new Float32Array(3);
 
 // Export state accessors
-export function PM_GetOnGround() {
+export function PM_GetOnGround(): number {
   return onground;
 }
-export function PM_GetWaterLevel() {
+export function PM_GetWaterLevel(): number {
   return waterlevel;
 }
-export function PM_GetWaterType() {
+export function PM_GetWaterType(): number {
   return watertype;
 }
 
@@ -325,7 +325,7 @@ for (let i = 0; i < 6; i++) {
  * Set up the planes and clipnodes so that the six floats of a bounding box
  * can just be stored out and get a proper hull_t structure.
  */
-export function PM_InitBoxHull() {
+export function PM_InitBoxHull(): void {
   for (let i = 0; i < 6; i++) {
     box_hull.clipnodes[i].planenum = i;
 
@@ -2240,7 +2240,7 @@ function PM_NQ_WalkMove() {
 
   // check for stuckness, possibly due to the limited precision of floats
   // in the clipping hulls
-  if (clip) {
+  if (clip !== 0) {
     if (
       Math.abs(oldorg[1] - pmove.origin[1]) < 0.03125 &&
       Math.abs(oldorg[0] - pmove.origin[0]) < 0.03125
@@ -2399,7 +2399,7 @@ export function PM_NQ_CheckGround(
  * Numtouch and touchindex[] will be set if any of the physents
  * were contacted during the move.
  */
-export function PlayerMove() {
+export function PlayerMove(): void {
   frametime = pmove.cmd.msec * 0.001;
   pmove.numtouch = 0;
 
@@ -2456,7 +2456,7 @@ export function PlayerMove() {
   PM_CatagorizePosition();
 }
 
-export function Pmove_Init() {
+export function Pmove_Init(): void {
   PM_InitBoxHull();
 }
 

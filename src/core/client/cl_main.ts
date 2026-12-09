@@ -163,7 +163,7 @@ export const m_yaw = new cvar_t("m_yaw", "0.022", true, false, URL_SAFE);
 export const m_forward = new cvar_t("m_forward", "1", true, false, URL_SAFE);
 export const m_side = new cvar_t("m_side", "0.8", true, false, URL_SAFE);
 
-export function CL_ClearState() {
+export function CL_ClearState(): void {
   // CSQC_Shutdown and unloading (cl_main.c); Host_ClearMemory does it too
   CL_ShutdownCSProgs();
 
@@ -243,7 +243,7 @@ export function CL_ClearState() {
   cl.viewent = new entity_t();
   cl.cdtrack = 0;
   cl.looptrack = 0;
-  cl.scores = null;
+  cl.scores = [];
 
   SZ_Clear(cls.message);
 
@@ -293,7 +293,7 @@ let cl_connect_id = 0;
  * This is also called on Host_Error, so it shouldn't cause any errors
  * retry (web-only) is a reconnect's own disconnect before it connects again.
  */
-export function CL_Disconnect(retry = false) {
+export function CL_Disconnect(retry = false): void {
   // Web-only: a connect still in flight is no longer wanted
   cl_connect_id++;
   NET_SetQuietConnect(false);
@@ -372,7 +372,7 @@ export function CL_Disconnect(retry = false) {
   V_ResetEffects();
 }
 
-export function CL_Disconnect_f() {
+export function CL_Disconnect_f(): void {
   CL_Disconnect();
   CLR_Cancel(); // web-only: also covers a retry waiting after a lost connection
   if (sv.active) {
@@ -391,7 +391,10 @@ export function CL_Disconnect_f() {
 //
 // Host should be either "local" or a net address to be passed on
 // For remote connections, this handles async WebTransport connections.
-export async function CL_EstablishConnection(host: string, quiet = false) {
+export async function CL_EstablishConnection(
+  host: string,
+  quiet = false,
+): Promise<boolean> {
   if (cls.state === ca_dedicated) {
     return false;
   }
@@ -497,7 +500,7 @@ export async function CL_EstablishConnection(host: string, quiet = false) {
 
   NET_SetQuietConnect(false);
 
-  if (!cls.netcon) {
+  if (cls.netcon === null) {
     Con_Printf("CL_Connect: connect failed\n");
 
     if (quiet === true) {
@@ -538,7 +541,7 @@ export async function CL_EstablishConnection(host: string, quiet = false) {
 }
 
 /** An svc_signonnum has been received, perform a client side setup */
-export function CL_SignonReply() {
+export function CL_SignonReply(): void {
   Con_DPrintf("CL_SignonReply: %i\n", cls.signon);
 
   switch (cls.signon) {
@@ -589,7 +592,7 @@ export function CL_SignonReply() {
 }
 
 /** Called to play the next demo in the demo loop */
-export function CL_NextDemo() {
+export function CL_NextDemo(): void {
   if (cls.demonum === -1) {
     return; // don't play demos
   }
@@ -613,7 +616,7 @@ function CL_PrintEntities_f() {
   for (let i = 0; i < cl.num_entities; i++) {
     const ent = cl_entities[i];
     Con_Printf("%3i:", i);
-    if (!ent.model) {
+    if (ent.model === null) {
       Con_Printf("EMPTY\n");
       continue;
     }
@@ -634,7 +637,7 @@ function CL_PrintEntities_f() {
 
 export function CL_AllocDlight(key: number): dlight_t {
   // first look for an exact key match
-  if (key) {
+  if (key !== 0) {
     for (let i = 0; i < MAX_DLIGHTS; i++) {
       if (cl_dlights[i].key === key) {
         const dl = cl_dlights[i];
@@ -708,7 +711,7 @@ export function CL_QexEffectLights(
   }
 }
 
-export function CL_DecayLights() {
+export function CL_DecayLights(): void {
   const time = cl.time - cl.oldtime;
 
   for (let i = 0; i < MAX_DLIGHTS; i++) {
@@ -728,7 +731,7 @@ export function CL_DecayLights() {
  * Determines the fraction between the last two messages that the objects
  * should be put at.
  */
-export function CL_LerpPoint() {
+export function CL_LerpPoint(): number {
   let f = cl.mtime[0] - cl.mtime[1];
 
   // QuakeSpasm/Ironwail: a local server's entities lerp too while
@@ -924,7 +927,7 @@ function CL_LinkPacketEntities(frac: number): void {
     if (s1.colormap === 0) {
       ent.colormap = null;
     } else if (
-      s1.colormap > 0 && s1.colormap <= cl.maxclients && cl.scores != null
+      s1.colormap > 0 && s1.colormap <= cl.maxclients && cl.scores.length !== 0
     ) {
       ent.colormap = cl.scores[s1.colormap - 1].translations;
     }
@@ -1205,7 +1208,7 @@ function CL_LinkPlayers(frac: number): void {
 
     // QW cl_ents.c: ent->colormap = info->translations
     // (NQ cl_parse.c: ent->colormap = cl.scores[i-1].translations)
-    ent.colormap = cl.scores != null ? cl.scores[j].translations : null;
+    ent.colormap = cl.scores.length !== 0 ? cl.scores[j].translations : null;
 
     // Set origin from predicted/server position. Unless it is drawn here
     // (chase camera), the view entity keeps the server origin that
@@ -1251,7 +1254,7 @@ const _relinkFv = new Float32Array(3);
 const _relinkRv = new Float32Array(3);
 const _relinkUv = new Float32Array(3);
 
-export function CL_RelinkEntities() {
+export function CL_RelinkEntities(): void {
   // determine partial update time
   const frac = CL_LerpPoint();
 
@@ -1458,7 +1461,7 @@ export function CL_RelinkEntities() {
 }
 
 /** Read all incoming data from the server */
-export function CL_ReadFromServer() {
+export function CL_ReadFromServer(): number {
   cl.oldtime = cl.time;
   cl.time += host_timing.host_frametime;
 
@@ -1475,21 +1478,21 @@ export function CL_ReadFromServer() {
         !cls.demoplayback && CLR_CanReconnect() === true
       ) {
         CL_Disconnect();
-        return;
+        return 0;
       }
 
       Host_Error("CL_ReadFromServer: lost server connection");
     }
 
-    if (!ret) {
+    if (ret === 0) {
       break;
     }
 
     cl.last_received_message = host_timing.realtime;
     CL_ParseServerMessage();
-  } while (ret && cls.state === ca_connected);
+  } while (ret !== 0 && cls.state === ca_connected);
 
-  if (cl_shownet.value) {
+  if (cl_shownet.value !== 0) {
     Con_Printf("\n");
   }
 
@@ -1513,7 +1516,7 @@ export function CL_ReadFromServer() {
   return 0;
 }
 
-export function CL_SendCmd() {
+export function CL_SendCmd(): void {
   if (cls.state !== ca_connected) {
     return;
   }
@@ -1536,7 +1539,7 @@ export function CL_SendCmd() {
   }
 
   // send the reliable message
-  if (!cls.message.cursize) {
+  if (cls.message.cursize === 0) {
     return; // no message at all
   }
 
@@ -1571,7 +1574,7 @@ function CL_Viewpos_f(): void {
   );
 }
 
-export function CL_Init() {
+export function CL_Init(): void {
   SZ_Alloc(cls.message, 1024);
 
   // for cl_input.ts, cl_demo.ts and cl_parse.ts, which don't import this one

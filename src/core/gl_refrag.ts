@@ -11,7 +11,6 @@ let r_pefragtopnode: mnode_t | null = null;
 let lastlink: efrag_t | null = null;
 const r_emins = new Float32Array(3);
 const r_emaxs = new Float32Array(3);
-let r_addent: entity_t | null = null;
 
 /** The parts of the client's cl the efrag code reads and writes */
 export interface EfragClientState {
@@ -19,16 +18,10 @@ export interface EfragClientState {
   free_efrags: efrag_t | null;
 }
 
-/** What R_Efrag_SetExternals takes */
-export interface EfragExternals {
-  cl?: EfragClientState;
-}
-
-// External references (set via setters)
+/** The client state, set once by R_Efrag_Init; efrags are skipped until then */
 let _cl: EfragClientState | null = null;
-
-export function R_Efrag_SetExternals(externals: EfragExternals) {
-  if (externals.cl) _cl = externals.cl;
+export function R_Efrag_Init(cl: EfragClientState): void {
+  _cl = cl;
 }
 
 /**
@@ -125,7 +118,9 @@ function BOX_ON_PLANE_SIDE(
  * map, and a leaf list left pointing at efrags CL_ClearState has recycled
  * could link an efrag to itself.
  */
-export function R_ClearLeafEfrags(worldmodel: model_t | null | undefined) {
+export function R_ClearLeafEfrags(
+  worldmodel: model_t | null | undefined,
+): void {
   if (worldmodel === null || worldmodel === undefined) return;
   if (worldmodel.leafs === null || worldmodel.leafs === undefined) return;
   for (let i = 0; i < worldmodel.numleafs; i++) {
@@ -136,7 +131,7 @@ export function R_ClearLeafEfrags(worldmodel: model_t | null | undefined) {
 /**
  * Call when removing an object from the world or moving it to another position
  */
-export function R_RemoveEfrags(ent: entity_t) {
+export function R_RemoveEfrags(ent: entity_t): void {
   if (_cl == null) return;
 
   let ef = ent.efrag;
@@ -179,25 +174,27 @@ export function R_RemoveEfrags(ent: entity_t) {
 // efrags last until the next map, as QuakeSpasm's hunk allocations do.
 const EXTRA_EFRAGS = 128;
 
-// _cl is read unchecked: R_AddEfrags, the only caller, returns while it is null
-function R_GetEfrag() {
-  if (_cl!.free_efrags === null) {
-    let head: efrag_t | null = null;
-    for (let i = 0; i < EXTRA_EFRAGS; i++) {
-      const ef = new efrag_t();
-      ef.entnext = head;
-      head = ef;
+function R_GetEfrag(cl: EfragClientState): efrag_t {
+  let ef = cl.free_efrags;
+  if (ef === null) {
+    ef = new efrag_t();
+    for (let i = 1; i < EXTRA_EFRAGS; i++) {
+      const next = new efrag_t();
+      next.entnext = ef;
+      ef = next;
     }
-
-    _cl!.free_efrags = head;
   }
 
-  const ef = _cl!.free_efrags!; // refilled above when empty
-  _cl!.free_efrags = ef.entnext;
+  cl.free_efrags = ef.entnext;
   return ef;
 }
 
-function R_SplitEntityOnNode(node: mnode_t | mleaf_t | null) {
+// C's r_addent global is the ent parameter here, and the client state rides along
+function R_SplitEntityOnNode(
+  node: mnode_t | mleaf_t | null,
+  ent: entity_t,
+  cl: EfragClientState,
+): void {
   if (node == null) return;
   if (node.contents === CONTENTS_SOLID) return;
 
@@ -210,15 +207,15 @@ function R_SplitEntityOnNode(node: mnode_t | mleaf_t | null) {
     const leaf = node as mleaf_t; // contents < 0: a leaf (C casts too)
 
     // Grab an efrag off the free list
-    const ef = R_GetEfrag();
+    const ef = R_GetEfrag(cl);
 
-    ef.entity = r_addent;
+    ef.entity = ent;
 
     // Add the entity link
     if (lastlink != null) {
       lastlink.entnext = ef;
     } else {
-      r_addent!.efrag = ef; // set by R_AddEfrags before the walk
+      ent.efrag = ef;
     }
 
     lastlink = ef;
@@ -245,19 +242,19 @@ function R_SplitEntityOnNode(node: mnode_t | mleaf_t | null) {
 
   // Recurse down the contacted sides
   if (sides & 1) {
-    R_SplitEntityOnNode((node as mnode_t).children[0]);
+    R_SplitEntityOnNode((node as mnode_t).children[0], ent, cl);
   }
 
   if (sides & 2) {
-    R_SplitEntityOnNode((node as mnode_t).children[1]);
+    R_SplitEntityOnNode((node as mnode_t).children[1], ent, cl);
   }
 }
 
-export function R_AddEfrags(ent: entity_t) {
-  if (_cl == null) return;
-  if (ent.model == null) return;
-
-  r_addent = ent;
+export function R_AddEfrags(ent: entity_t): void {
+  const cl = _cl;
+  if (cl === null) return;
+  // undefined too: a model index past cl.model_precache, as a bad message sends
+  if (ent.model === null || ent.model === undefined) return;
 
   // Initialize the entity's efrag chain
   lastlink = null;
@@ -272,8 +269,8 @@ export function R_AddEfrags(ent: entity_t) {
     r_emaxs[i] = ent.origin[i] + scalefactor * entmodel.maxs[i];
   }
 
-  if (_cl.worldmodel != null && _cl.worldmodel.nodes != null) {
-    R_SplitEntityOnNode(_cl.worldmodel.nodes[0]);
+  if (cl.worldmodel !== null && cl.worldmodel.nodes !== null) {
+    R_SplitEntityOnNode(cl.worldmodel.nodes[0], ent, cl);
   }
 
   ent.topnode = r_pefragtopnode;
@@ -286,7 +283,7 @@ export function R_StoreEfrags(
   cl_numvisedicts: number,
   MAX_VISEDICTS: number,
   r_framecount: number,
-) {
+): number {
   let pefrag = ppefrag;
 
   while (pefrag != null) {

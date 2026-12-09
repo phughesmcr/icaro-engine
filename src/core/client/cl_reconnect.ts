@@ -85,6 +85,20 @@ export interface clr_deps_t {
 export type clr_timer_t = ReturnType<typeof setTimeout>;
 let deps: clr_deps_t | null = null;
 
+/** A retry or stall check ran before CLR_Init installed the dependencies */
+export class ReconnectNotReadyError extends Error {
+  constructor() {
+    super("cl_reconnect used before CLR_Init");
+    this.name = "ReconnectNotReadyError";
+  }
+}
+
+/** The dependencies, for code that runs only after CLR_Init */
+function CLR_Deps(): clr_deps_t {
+  if (deps === null) throw new ReconnectNotReadyError();
+  return deps;
+}
+
 // { host, failure } while a remote connection is worth restoring; failure is
 // what giveUp says once the attempts run out
 let session: { host: string; failure: string } | null = null;
@@ -92,7 +106,9 @@ const CLR_LOST_FAILURE =
   "Lost connection to the server and could not reconnect";
 const CLR_REJOIN_FAILURE =
   "Downloaded the map, but could not rejoin the server";
-let phase = "idle"; // 'idle', 'waiting' (a retry is scheduled), 'connecting'
+/** idle; waiting: a retry is scheduled; connecting: a retry is in flight */
+type clr_phase_t = "idle" | "waiting" | "connecting";
+let phase: clr_phase_t = "idle";
 let attempts = 0;
 let timer: clr_timer_t | null = null;
 let epoch = 0; // bumped by cancel, so a stale connect result is ignored
@@ -102,13 +118,13 @@ let stall_timer: clr_timer_t | null = null;
 let stall_shown = false;
 let stall_visible_since = -1; // when the page was last shown (ms), -1 = hidden
 
-export function CLR_Phase() {
+export function CLR_Phase(): clr_phase_t {
   return phase;
 }
-export function CLR_Attempts() {
+export function CLR_Attempts(): number {
   return attempts;
 }
-export function CLR_HasSession() {
+export function CLR_HasSession(): boolean {
   return session !== null;
 }
 
@@ -147,8 +163,7 @@ function _stallStop() {
 }
 
 function _stallSchedule() {
-  // Callers run only after CLR_Init has set deps
-  stall_timer = deps!.setTimer(() => {
+  stall_timer = CLR_Deps().setTimer(() => {
     stall_timer = null;
     CLR_StallCheck();
     if (session !== null && phase === "idle") _stallSchedule();
@@ -169,7 +184,7 @@ function _stallWho() {
  * clears it. Skipped while this page is hidden, and for CLR_STALL_MS after it
  * is shown again, since a hidden page reads no messages of its own.
  */
-export function CLR_StallCheck() {
+export function CLR_StallCheck(): void {
   if (
     deps === null || session === null || phase !== "idle" ||
     typeof deps.messageAge !== "function"
@@ -230,7 +245,7 @@ export function CLR_Connected(host: string): void {
  * The player (or the server) ended the connection, or started another one:
  * forget the session and drop any retry in flight.
  */
-export function CLR_Cancel() {
+export function CLR_Cancel(): void {
   _clearTimer();
   _stallStop();
   epoch++;
@@ -242,19 +257,18 @@ export function CLR_Cancel() {
 /**
  * True when a lost connection should be restored rather than treated as fatal.
  */
-export function CLR_CanReconnect() {
+export function CLR_CanReconnect(): boolean {
   return deps !== null && session !== null && deps.canReconnect() === true;
 }
 
 function _schedule(ms: number) {
   _clearTimer();
   phase = "waiting";
-  // Callers run only after CLR_Init has set deps
-  timer = deps!.setTimer(_attempt, ms);
+  timer = CLR_Deps().setTimer(_attempt, ms);
 }
 
 /** The connection died (CL_Disconnect saw it). Start the retries. */
-export function CLR_ConnectionLost() {
+export function CLR_ConnectionLost(): boolean {
   if (CLR_CanReconnect() === false) {
     CLR_Cancel();
     return false;
@@ -263,17 +277,18 @@ export function CLR_ConnectionLost() {
   if (phase !== "idle") return true;
 
   // CLR_CanReconnect returned true: deps and session are set
-  if (deps!.now() - connectedAt >= CLR_STABLE_MS) attempts = 0;
+  const d = CLR_Deps();
+  if (d.now() - connectedAt >= CLR_STABLE_MS) attempts = 0;
   if (attempts >= CLR_MAX_ATTEMPTS) {
     // A server that keeps accepting and dropping us: stop
     CLR_Cancel();
-    deps!.giveUp(CLR_LOST_FAILURE);
+    d.giveUp(CLR_LOST_FAILURE);
     return false;
   }
 
   _stallStop();
-  deps!.print("Connection to " + session!.host + " lost\n");
-  deps!.notify("Reconnecting...");
+  d.print("Connection to " + session!.host + " lost\n");
+  d.notify("Reconnecting...");
   _schedule(CLR_BackoffMs(attempts));
   return true;
 }
@@ -283,14 +298,15 @@ async function _attempt() {
   if (session === null) return;
 
   // Only deps.setTimer (set by CLR_Init) or CLR_OnWake (checks deps) run this
-  if (deps!.canReconnect() === false) {
+  const d = CLR_Deps();
+  if (d.canReconnect() === false) {
     CLR_Cancel();
     return;
   }
 
   // Retry when the page returns: a hidden page's network is unreliable and
   // its timers may be frozen.
-  if (deps!.isHidden() === true) {
+  if (d.isHidden() === true) {
     phase = "waiting";
     return;
   }
@@ -299,15 +315,15 @@ async function _attempt() {
   const host = session.host;
   attempts++;
   phase = "connecting";
-  deps!.print(
+  d.print(
     "Reconnecting to " + host + " (" + attempts + "/" + CLR_MAX_ATTEMPTS +
       ")...\n",
   );
-  deps!.notify("Reconnecting... (" + attempts + "/" + CLR_MAX_ATTEMPTS + ")");
+  d.notify("Reconnecting... (" + attempts + "/" + CLR_MAX_ATTEMPTS + ")");
 
   let ok = false;
   try {
-    ok = await deps!.connect(host);
+    ok = await d.connect(host);
   } catch {
     ok = false;
   }
@@ -316,16 +332,16 @@ async function _attempt() {
 
   if (ok === true) {
     CLR_Connected(host);
-    deps!.print("Reconnected\n");
-    deps!.notify("");
+    d.print("Reconnected\n");
+    d.notify("");
     return;
   }
 
   if (attempts >= CLR_MAX_ATTEMPTS) {
     const failure = session.failure;
     CLR_Cancel();
-    deps!.notify("");
-    deps!.giveUp(failure);
+    d.notify("");
+    d.giveUp(failure);
     return;
   }
 
@@ -347,7 +363,8 @@ export function CLR_PrepareRejoin(host: string): (() => void) | null {
   return () => {
     if (
       // deps is never reset to null once set (CLR_PrepareRejoin checked it)
-      myEpoch !== epoch || phase !== "idle" || deps!.canReconnect() === false
+      myEpoch !== epoch || phase !== "idle" ||
+      CLR_Deps().canReconnect() === false
     ) return;
     session = { host, failure: CLR_REJOIN_FAILURE };
     attempts = 0;
@@ -373,7 +390,7 @@ export function CLR_GiveUp(reason: string): boolean {
  * The page became visible, was shown again, or the browser came back online:
  * if a retry is waiting, run it now.
  */
-export function CLR_OnWake() {
+export function CLR_OnWake(): void {
   if (deps === null || session === null || phase !== "waiting") return;
   _clearTimer();
   _attempt();
