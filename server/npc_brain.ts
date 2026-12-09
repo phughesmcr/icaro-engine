@@ -46,6 +46,16 @@ export interface NpcBrainOptions {
   idleMs: number;
   /** A request that takes longer is aborted */
   timeoutMs: number;
+  /**
+   * Let the model reason before it answers (Raon's chat template calls this
+   * thinking). Off by default: it costs seconds a game cannot wait for.
+   */
+  thinking: boolean;
+  /**
+   * Most tokens the model may reason for, sent as llama-server's
+   * `thinking_budget_tokens`; null leaves it unbounded (up to `max_tokens`).
+   */
+  thinkingBudget: number | null;
   /** Player lines not meant for him, spoken farther than this, are not heard */
   hearingRadius: number;
   /** A player he answered this recently needs not say his name again */
@@ -81,6 +91,8 @@ export function defaultNpcOptions(
     minGapMs: 1000,
     idleMs: 30000,
     timeoutMs: 8000,
+    thinking: false,
+    thinkingBudget: null,
     hearingRadius: 640,
     answerWindowMs: 20000,
     transcriptMax: 12,
@@ -922,7 +934,9 @@ export class NpcBrain {
     const body: Record<string, unknown> = {
       model: this.opts.model,
       temperature: npc.companion !== undefined ? 0.2 : 0.7,
-      max_tokens: 160,
+      // reasoning counts against it: room for the budget (or a long think)
+      max_tokens: 160 +
+        (this.opts.thinking ? this.opts.thinkingBudget ?? 1024 : 0),
       messages: [
         {
           role: "system",
@@ -944,9 +958,12 @@ export class NpcBrain {
           ),
         },
       ],
-      // llama-server: no hidden reasoning, which would cost seconds
-      chat_template_kwargs: { enable_thinking: false },
+      // llama-server: hidden reasoning costs seconds, so it is off unless asked
+      chat_template_kwargs: { enable_thinking: this.opts.thinking },
     };
+    if (this.opts.thinking && this.opts.thinkingBudget !== null) {
+      body.thinking_budget_tokens = this.opts.thinkingBudget;
+    }
     if (this.schemaMode) {
       body.response_format = replySchema(ids, this.opts.sayMaxLength);
     }

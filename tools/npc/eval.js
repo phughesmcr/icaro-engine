@@ -1,5 +1,6 @@
 // Origin: Icaro
-// deno task npc-eval -npc <url> -npcmodel <id> [-runs N] [-only tag,tag] [-out file.json]
+// deno task npc-eval -npc <url> -npcmodel <id> [-runs N] [-only tag,tag]
+//   [-npcthink [-npcbudget N]] [-out file.json]
 //
 // Drives the real NpcBrain (server/npc_brain.ts) against a live model with a
 // fake world, case by case, and prints a table of what the model said and what
@@ -57,13 +58,15 @@ const URL = arg("-npc");
 const MODEL = arg("-npcmodel");
 if (URL === null || MODEL === null) {
   console.error(
-    "usage: deno task npc-eval -npc <url> -npcmodel <id> [-runs N] [-only tag,tag] [-out file.json]",
+    "usage: deno task npc-eval -npc <url> -npcmodel <id> [-runs N] [-only tag,tag] [-npcthink [-npcbudget N]] [-out file.json]",
   );
   Deno.exit(2);
 }
 const RUNS = Number(arg("-runs", "1"));
 const ONLY = arg("-only") === null ? null : arg("-only").split(",");
 const OUT = arg("-out");
+const THINK = Deno.args.includes("-npcthink");
+const BUDGET = arg("-npcbudget") === null ? null : Number(arg("-npcbudget"));
 
 /** A line he will answer: it uses his name */
 const addressed = (text) => /\bgrix\b/i.test(text) ? text : `Grix, ${text}`;
@@ -159,6 +162,8 @@ function makeBrain(world, log) {
     sayMinGapMs: 0,
     sayPerMinute: 1000,
     timeoutMs: 30000,
+    thinking: THINK,
+    thinkingBudget: THINK && BUDGET !== null && BUDGET > 0 ? BUDGET : null,
     log: (m) => log.push("LOG " + m),
     fetch: async (u, init) => {
       const t0 = performance.now();
@@ -174,6 +179,13 @@ function makeBrain(world, log) {
         log.push({
           ms: Math.round(performance.now() - t0),
           raw: txt,
+          // what it spent: all completion tokens, and the reasoning's share
+          tok: j.usage?.completion_tokens ?? 0,
+          rtok: Math.max(
+            0,
+            (j.usage?.completion_tokens ?? 0) -
+              Math.ceil((txt ?? "").length / 3.5),
+          ),
           reply,
           prompt: JSON.parse(init.body).messages?.[1]?.content ?? "",
         });
@@ -292,6 +304,7 @@ async function runCase(c) {
     tag: c.tag,
     held: !!c.held,
     ms: req?.ms ?? 0,
+    rtok: THINK ? req?.rtok ?? 0 : 0,
     valid: raw !== null,
     modelRight,
     brainRight,
@@ -327,6 +340,7 @@ async function runStop(text) {
     kind: "quirk",
     tag: "q-stop",
     ms: req?.ms ?? 0,
+    rtok: THINK ? req?.rtok ?? 0 : 0,
     valid: req?.reply != null,
     modelRight: req?.reply?.goal === "stay",
     brainRight: g !== undefined && g.token === null && w.said.length > 0,
@@ -350,6 +364,7 @@ async function runHere(text) {
     kind: "quirk",
     tag: "q-here",
     ms: req?.ms ?? 0,
+    rtok: THINK ? req?.rtok ?? 0 : 0,
     valid: req?.reply != null,
     modelRight: req?.reply?.goal === null ||
       req?.reply?.goal === slug("Fountain"),
@@ -555,6 +570,7 @@ async function runOrder(c) {
     kind: "order",
     tag: c.tag,
     ms: req?.ms ?? 0,
+    rtok: THINK ? req?.rtok ?? 0 : 0,
     valid: raw !== null,
     modelRight: check(rawGoal),
     brainRight: check(acted),
@@ -603,7 +619,7 @@ for (const job of jobs) {
 // Table by tag
 const tags = [...new Set(rows.map((r) => r.tag))];
 console.log(
-  "\ntag           n  valid  model-goal  brain-goal  say(model/brain)  median ms",
+  "\ntag           n  valid  model-goal  brain-goal  say(model/brain)  median ms  p95 ms  reasoning tok",
 );
 for (const tag of tags) {
   const rs = rows.filter((r) => r.tag === tag);
@@ -621,7 +637,15 @@ for (const tag of tags) {
         `${pct(sr.filter((r) => r.modelSayOk).length, sr.length)}/${
           pct(sr.filter((r) => r.brainSayOk).length, sr.length)
         }`).padStart(16)
-    }  ${String(quantile(rs.map((r) => r.ms), 0.5)).padStart(9)}`,
+    }  ${String(quantile(rs.map((r) => r.ms), 0.5)).padStart(9)}  ${
+      String(quantile(rs.map((r) => r.ms), 0.95)).padStart(6)
+    }  ${
+      THINK ?
+        String(Math.round(
+          rs.reduce((a, r) => a + (r.rtok ?? 0), 0) / Math.max(1, rs.length),
+        )).padStart(13) :
+        "-".padStart(13)
+    }`,
   );
 }
 
@@ -634,6 +658,13 @@ const lat = spike.map((r) => r.ms).filter((x) => x > 0);
 const sum = {
   model: MODEL,
   runs: RUNS,
+  thinking: THINK,
+  budget: THINK ? BUDGET : null,
+  meanReasoningTokens: THINK ?
+    rows.reduce((a, r) => a + (r.rtok ?? 0), 0) / Math.max(1, rows.length) :
+    0,
+  p95Ms: quantile(rows.map((r) => r.ms).filter((x) => x > 0), 0.95),
+  medianMs: quantile(rows.map((r) => r.ms).filter((x) => x > 0), 0.5),
   spike: {
     n: spike.length,
     valid: spike.length === 0 ?

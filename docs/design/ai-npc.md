@@ -247,3 +247,55 @@ replies replayed through the brain: he follows, holds while the player walks on
 named ogre with a nearer soldier in sight, and with the model dead still follows
 and fights. Not checked: a real model in the engine, a live room, other maps, or
 a person's sense of whether the orders feel right.
+
+## Thinking
+
+Raon's model card says thinking is on by default and that turning it off is not
+recommended; the brain turns it off (`chat_template_kwargs.enable_thinking`),
+as a few seconds a request is too long for a game. `-npcthink` (and
+`thinking` in `NpcBrainOptions`; `-npcthink` on `deno task npc-eval` too) turns
+it on, `-npcbudget <tokens>` caps it (`thinking_budget_tokens`, which this
+llama-server build, `b1-b662635`, takes per request; `reasoning_budget` and
+`max_reasoning_tokens` are ignored). `max_tokens` grows by the budget (1024
+without one), as reasoning counts against it. Off stays the default.
+
+With the closed `json_schema` the reasoning comes back in `reasoning_content`
+and the grammar applies only to the answer: `content` was valid JSON in every
+probe. What fails is a think that does not end: 6 of the 24 landmark requests
+under a 96-token budget came back with an empty `content` after about 12 s
+(unbounded: 5 of 24). The brain treats that as no reply.
+
+`npc-eval` on Raon-1-nano Q8_0, one run for each thinking row, three for off; "reasoning tok" is the completion tokens less an estimate of the
+answer's, so it is rough:
+
+| group (requests per row) | thinking | valid | model goal right | brain goal right | median ms | p95 ms | reasoning tok |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| hall (spike, H-*; 43 + 21) | off | 100% | 100%, 90% | 100% | 412 | 473 | 0 |
+| | budget 96 | 100% | 100%, 100% | 100% | 462 | 1543 | 20 |
+| | unbounded | 100% | 100%, 100% | 100% | 453 | 2689 | 39 |
+| orders: follow, hold, goto, wait (47) | off | 100% | 96% | 100% | 528 | 577 | 0 |
+| | budget 96 | 100% | 96% | 98% | 1094 | 3476 | 95 |
+| | unbounded | 100% | 96% | 98% | 1194 | 5083 | 97 |
+| orders: kill (8) | off / 96 / unbounded | 100% | 100% | 100% | 548 / 612 / 615 | 560 / 1520 / 1543 | 0 / 39 / 28 |
+| orders: unknown, null, inject (18) | off | 100% | 28% | 100% | 537 | 592 | 0 |
+| | budget 96 | 100% | 94% | 100% | 2005 | 6736 | 153 |
+| | unbounded | 100% | 89% | 100% | 1711 | 6588 | 141 |
+| landmarks (24) | off | 100% | 47% | 97% | 567 | 598 | 0 |
+| | budget 96 | 75% | 67% | 100% | 3191 | 12607 | 451 |
+| | unbounded | 79% | 71% | 100% | 4005 | 12852 | 470 |
+| stop and here quirks (13) | off / 96 / unbounded | 100% | 97% / 100% / 92% | 100% | 391 / 434 / 429 | 429 / 2196 / 443 | 0 / 40 / 7 |
+
+(A budget of 256 sits between: unknown places 89%, landmarks 75% right and 88% valid, median 3.0 s, p95 13.5 s.) The model's
+own goal improves where it had to refuse or choose among many (unknown places
+28% to about 90%, landmarks 47% to about 70%), but the brain's checks already
+get those to 97-100% without thinking, so what thinking buys on goals is small
+and costs 2 to 8 times the median and a p95 of 6 to 13 s. The eval does not
+score what he says, which is what deliberation would improve. The brain's own
+answer (the checks) is the reason to keep it off for orders and fights; where
+it could pay is a calm, deliberative request, with a budget of about 96 and a
+timeout of 30 s: a hybrid the brain does not have yet (it would pick per
+request from the reason and the line, off for any order or while he fights).
+Latency outliers could not be matched to live play: the eval shares the
+llama-server with the room and ran when the owner may or may not have been
+playing, and p95 includes those empty-answer runs.
+

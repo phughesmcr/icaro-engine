@@ -94,7 +94,7 @@ slow, or refuses the request); each kind of failure is printed at most every 30
 seconds.
 
 `deno task npc` points at `http://127.0.0.1:8080/v1`. To use another server or
-model id, append `-npc <url>` and `-npcmodel <id>` (the later flag wins). A room
+model id, append `-npc <url>` and `-npcmodel <id>` (the later flag wins). `-npcthink` (with `-npcbudget <tokens>`) lets the model reason first: slower, off by default (`docs/design/ai-npc.md`, Thinking). A room
 started without `-npc` runs the QuakeC alone: Grix stands where he is, and the
 brain's code is not even loaded.
 

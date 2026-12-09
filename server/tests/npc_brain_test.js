@@ -1405,3 +1405,23 @@ Deno.test("a kind he does not see sends him nowhere, and he says so", async () =
   });
   assert(talk.world.said[0].endsWith("No idea."), "a question is not an order");
 });
+
+Deno.test("thinking is off unless asked, and a budget is sent with room for it", () => {
+  const off = setup();
+  off.brain.onChat("player:0:Ana", "Ana", "Grix, hello", 100);
+  off.brain.step();
+  assertEqual(off.calls[0].body.chat_template_kwargs.enable_thinking, false);
+  assertEqual(off.calls[0].body.max_tokens, 160);
+  assertEqual(off.calls[0].body.thinking_budget_tokens, undefined);
+  const on = setup({ thinking: true });
+  on.brain.onChat("player:0:Ana", "Ana", "Grix, hello", 100);
+  on.brain.step();
+  assertEqual(on.calls[0].body.chat_template_kwargs.enable_thinking, true);
+  assertEqual(on.calls[0].body.max_tokens, 160 + 1024, "room to think");
+  assertEqual(on.calls[0].body.thinking_budget_tokens, undefined);
+  const capped = setup({ thinking: true, thinkingBudget: 96 });
+  capped.brain.onChat("player:0:Ana", "Ana", "Grix, hello", 100);
+  capped.brain.step();
+  assertEqual(capped.calls[0].body.thinking_budget_tokens, 96);
+  assertEqual(capped.calls[0].body.max_tokens, 160 + 96);
+});

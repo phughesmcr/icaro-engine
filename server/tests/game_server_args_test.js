@@ -501,6 +501,16 @@ Deno.test("-npc and -npcmodel set the brain's model server; without them there i
   );
   assertEqual(on.npcUrl, "http://127.0.0.1:8080/v1", "the url");
   assertEqual(on.npcModel, "raon-nano", "the model id");
+  assertEqual(on.npcThink, false, "no thinking by default");
+  assertEqual(on.npcBudget, 0, "no budget by default");
+  const think = parseArgs(["-npcthink", "-npcbudget", "128"], createConfig());
+  assertEqual(think.npcThink, true, "-npcthink");
+  assertEqual(think.npcBudget, 128, "-npcbudget");
+  assertEqual(
+    parseArgs(["-npcbudget", "99999"], createConfig()).npcBudget,
+    0,
+    "a budget out of range is ignored",
+  );
 });
 
 Deno.test("-npc with no URL, or one that is not http(s), is refused at startup", () => {

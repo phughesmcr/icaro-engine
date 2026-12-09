@@ -47,7 +47,7 @@ These rules are for work on the engine. Helping someone make their own game in a
 - The first line of `icaro-module.txt`, in a pak, names the game module its content plays with (`chooseGame`, `src/app/games.ts`): the first one in the search path wins, Icaro's base says `icaro`, and content without one gets `quake`. Every entry point mounts its paks before it chooses. In the base's own `pak0.pak` the file also lifts the registered check for that base and the game directories on it (`COM_BaseIsOwnData`, `src/core/pak.ts`), a deliberate deviation from id's `common.c`; never put it in `icaro/engine.pak`. `icaro` is a reserved game directory.
 - Never commit a `.pak` (CI fails); deploy only Icaro's two built paks and, in a fork, its own game directory's (`deno task client-build-game`). Never commit or publicly deploy id or commercial data (`id1`, `hipnotic`, `rogue`, `rerelease`, `mg1`, `dopa`, `ctf`) or `web/static/music/`, and never widen the `server/Dockerfile` allowlist to them. Pin the same Deno version in `.tool-versions` and `server/Dockerfile`.
 - Never commit `base-render` previews. After a QuakeC change, commit `progs.dat` and `progs.sha256` together.
-- Flags: client `?base=librequake|id1|rerelease|icaro`, `?game=<dir>`; desktop `-base`; server `-hipnotic`, `-rogue`, `-quoth`, `-game <dir>`, `-base icaro` (Icaro's base), `-npc <url>` and `-npcmodel <id>` (the NPC's brain, `server/npc_brain.ts`; `games/npc/README.md`).
+- Flags: client `?base=librequake|id1|rerelease|icaro`, `?game=<dir>`; desktop `-base`; server `-hipnotic`, `-rogue`, `-quoth`, `-game <dir>`, `-base icaro` (Icaro's base), `-npc <url>`, `-npcmodel <id>`, `-npcthink` and `-npcbudget <n>` (the NPC's brain, `server/npc_brain.ts`; `games/npc/README.md`).
 
 ## Git workflow
 

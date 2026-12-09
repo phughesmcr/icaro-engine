@@ -147,6 +147,10 @@ export interface GameServerConfig {
   npcUrlBad: string | null;
   /** -npcmodel <id>: the model id sent with each request */
   npcModel: string;
+  /** -npcthink: let the model reason before it answers (slower) */
+  npcThink: boolean;
+  /** -npcbudget <tokens>: most tokens it reasons for; 0 for no limit */
+  npcBudget: number;
   wsPort: number | null;
   wsHost: string;
   ip: string | null;
@@ -175,6 +179,8 @@ export function createConfig(): GameServerConfig {
     npcUrl: null, // -npc <url>: run games/npc's brain against this OpenAI-compatible model
     npcUrlBad: null, // a bad -npc value, which configError refuses
     npcModel: "default", // -npcmodel <id>
+    npcThink: false, // -npcthink
+    npcBudget: 0, // -npcbudget <tokens>
     wsPort: null, // -wsport <port>: also accept WebSocket clients (TCP)
     wsHost: "127.0.0.1", // -wshost <addr>: WebSocket listen address
     ip: null, // -ip <addr>: the address the listeners bind (net_wins.c)
@@ -242,6 +248,11 @@ export function parseArgs(
       else config.npcUrlBad = url;
     } else if (arg === "-npcmodel" && args[i + 1]) {
       config.npcModel = args[++i];
+    } else if (arg === "-npcthink") {
+      config.npcThink = true;
+    } else if (arg === "-npcbudget" && args[i + 1]) {
+      const n = parseInt(args[++i], 10);
+      if (Number.isInteger(n) && n >= 0 && n <= 8192) config.npcBudget = n;
     } else if (arg === "-wsport" && args[i + 1]) {
       const port = parseInt(args[++i], 10);
       if (Number.isInteger(port) && port > 0 && port < 65536) {
@@ -691,10 +702,26 @@ async function Host_Init_Server() {
   if (CONFIG.npcUrl !== null) {
     // Only with -npc: an ordinary room never loads the brain or dials out
     const { startNpcBrain } = await import("./npc_brain.ts");
-    npcBrain = startNpcBrain(CONFIG.npcUrl, CONFIG.npcModel);
+    npcBrain = startNpcBrain(
+      CONFIG.npcUrl,
+      CONFIG.npcModel,
+      CONFIG.npcThink ?
+        {
+          thinking: true,
+          thinkingBudget: CONFIG.npcBudget > 0 ? CONFIG.npcBudget : null,
+          timeoutMs: 30000,
+        } :
+        {},
+    );
     // console.log: Sys_Printf's quiet filter would hide it
     console.log(
-      "NPC brain: asking " + CONFIG.npcUrl + " as model " + CONFIG.npcModel,
+      "NPC brain: asking " + CONFIG.npcUrl + " as model " + CONFIG.npcModel +
+        (CONFIG.npcThink ?
+          ", thinking" +
+          (CONFIG.npcBudget > 0 ?
+            " up to " + CONFIG.npcBudget + " tokens" :
+            "") :
+          ""),
     );
   }
 

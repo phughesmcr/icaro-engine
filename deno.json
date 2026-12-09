@@ -181,7 +181,7 @@
       "command": "deno run --quiet -P=npc --unstable-net server/game_server.ts -cert server/cert.pem -key server/key.pem -base librequake -game companion -map lq_e1m1 -coop 1 -maxclients 4 -wsport 4433 -npc http://127.0.0.1:8080/v1"
     },
     "npc-eval": {
-      "description": "Run the NPC brain against a live local model on canned observations and print a table: deno task npc-eval -npc http://127.0.0.1:8080/v1 -npcmodel raon-nano [-runs N] [-only tag,tag] [-out file.json] (tools/npc/eval.js).",
+      "description": "Run the NPC brain against a live local model on canned observations and print a table: deno task npc-eval -npc http://127.0.0.1:8080/v1 -npcmodel raon-nano [-runs N] [-only tag,tag] [-npcthink [-npcbudget N]] [-out file.json] (tools/npc/eval.js).",
       "command": "deno run --quiet --no-prompt --no-check --allow-net=127.0.0.1 --allow-read --allow-write --allow-env=ICARO_DATA,HOME,USERPROFILE tools/npc/eval.js"
     },
     "test": {
