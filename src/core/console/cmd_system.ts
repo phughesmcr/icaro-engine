@@ -39,6 +39,20 @@ import type { CvarRegistry } from "./cvar_registry.ts";
 
 const MAX_ALIAS_NAME = 32;
 
+/**
+ * Not in id's C, QuakeSpasm, Ironwail or Quakespasm-Spiked, where `alias a a;
+ * a`, or a config that execs itself, hangs the frame for good; FTEQW has only
+ * a Shift+Ctrl+Alt chord that skips aliases while it is held. Icaro's own
+ * limits: one outermost Cbuf_Execute (one frame) expands at most this many
+ * aliases and runs at most CMD_MAX_EXECS execs. Past either, the rest are
+ * skipped with one warning, which ends the loop. Plain command lines are not
+ * counted, so no config is cut short, and a `wait` loop
+ * (`alias l "x; wait; l"`) gets a fresh count each frame.
+ */
+export const CMD_MAX_ALIAS_EXPANSIONS = 0x4000;
+/** See CMD_MAX_ALIAS_EXPANSIONS: each self-exec reloads and prints its file. */
+export const CMD_MAX_EXECS = 256;
+
 // What a remote server may run is the SERVER_OK flag (platform/trust.ts),
 // declared where each command or cvar is defined with the stuffcmd that needs
 // it. The flagged names come from the stuffcmd calls in id's rerelease QuakeC
@@ -197,6 +211,12 @@ export class CommandSystem {
   readonly #getClientHost: () => CmdClientHost | null;
   readonly #comArgs: CmdComArgsState;
   readonly #runBufferedLineBound: CbufRunLine;
+  // Runaway alias and exec loops (CMD_MAX_ALIAS_EXPANSIONS): counted per
+  // outermost cbufExecute, so a command that runs the buffer itself
+  // (Host_LoadLastSave) doesn't reset the count
+  #executeDepth = 0;
+  #aliasExpansions = 0;
+  #execs = 0;
   // Golden Rule #4: pre-allocated scratch execution contexts; nested calls
   // save and restore primitive fields on the JS call stack.
   readonly #bufCtx: MutableCmdExecutionContext = {
@@ -307,7 +327,16 @@ export class CommandSystem {
 
   /** Executes queued commands from the command buffer (WinQuake `cmd.c` `Cbuf_Execute`). */
   cbufExecute(runLine: CbufRunLine = this.#runBufferedLineBound): void {
-    this.cbuf.execute(runLine);
+    if (this.#executeDepth === 0) {
+      this.#aliasExpansions = 0;
+      this.#execs = 0;
+    }
+    this.#executeDepth++;
+    try {
+      this.cbuf.execute(runLine);
+    } finally {
+      this.#executeDepth--;
+    }
   }
 
   /**
@@ -508,6 +537,21 @@ export class CommandSystem {
       if (fromServer === false) {
         const alias = this.#aliasIndex.getByLower(lower);
         if (alias !== undefined) {
+          // Not in C: a runaway alias loop ends (CMD_MAX_ALIAS_EXPANSIONS)
+          if (
+            this.#executeDepth > 0 &&
+            ++this.#aliasExpansions > CMD_MAX_ALIAS_EXPANSIONS
+          ) {
+            if (this.#aliasExpansions === CMD_MAX_ALIAS_EXPANSIONS + 1) {
+              this.#printf(
+                'More than %d aliases run in one frame: skipping "%s" and ' +
+                  "the rest (alias loop?)\n",
+                CMD_MAX_ALIAS_EXPANSIONS,
+                this.line.argv(0),
+              );
+            }
+            return;
+          }
           this.insertText(alias.value);
           return;
         }
@@ -620,6 +664,19 @@ export class CommandSystem {
     }
     if (fileText === null) {
       this.#printf(`couldn't exec ${file}\n`);
+      return;
+    }
+
+    // Not in C: a runaway exec loop ends (CMD_MAX_ALIAS_EXPANSIONS)
+    if (this.#executeDepth > 0 && ++this.#execs > CMD_MAX_EXECS) {
+      if (this.#execs === CMD_MAX_EXECS + 1) {
+        this.#printf(
+          "More than %d execs run in one frame: skipping %s and the rest " +
+            "(exec loop?)\n",
+          CMD_MAX_EXECS,
+          file,
+        );
+      }
       return;
     }
 

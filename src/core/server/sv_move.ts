@@ -178,9 +178,11 @@ export function SV_movestep(
     // try one move with vertical motion, then one without
     for (let i = 0; i < 2; i++) {
       VectorAdd(ent.v.origin, move, neworg);
-      const enemy = PROG_TO_EDICT(ent.v.enemy);
+      // Not in C, which reads stray memory: an enemy that names no edict is
+      // a PR_BadEdictError (a PR_RunError; only builtins reach here)
+      const enemy = PR_BuiltinEdict(ent.v.enemy);
       if (i === 0 && enemy !== sv.edicts![0]) {
-        const dz = ent.v.origin[2] - PROG_TO_EDICT(ent.v.enemy).v.origin[2];
+        const dz = ent.v.origin[2] - enemy.v.origin[2];
         if (dz > 40) {
           neworg[2] -= 8;
         }
@@ -447,7 +449,9 @@ export function SV_CloseEnough(ent: edict_t, goal: edict_t, dist: number) {
 export function SV_MoveToGoal() {
   const globals = PR_GlobalStruct();
   const ent = PR_BuiltinEdict(globals.self);
-  const goal = PROG_TO_EDICT(ent.v.goalentity);
+  // Not in C, which reads stray memory: a goalentity that names no edict is
+  // a PR_BadEdictError (a PR_RunError). The enemy below is only compared.
+  const goal = PR_BuiltinEdict(ent.v.goalentity);
   const dist = G_FLOAT(4); // OFS_PARM0
 
   if (!((ent.v.flags | 0) & (FL_ONGROUND | FL_FLY | FL_SWIM))) {
