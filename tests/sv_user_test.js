@@ -59,6 +59,7 @@ function makeAirbornePlayer() {
 
 function think(client) {
   const ent = makeAirbornePlayer();
+  client.edict = ent;
   const restore = SV_TestState({
     sv: { time: 10, edicts: [], num_edicts: 1 },
     globals: { self: 0, other: 0, time: 0 },
@@ -69,7 +70,7 @@ function think(client) {
     frametime: 1 / 72,
   });
   try {
-    SV_ClientThink();
+    SV_ClientThink(client);
   } finally {
     restore();
   }
@@ -132,11 +133,12 @@ function makeNoclipPlayer(origin) {
 function serverFrame(ent, viewangles, move, dt) {
   host_timing.host_frametime = dt;
   host_state.sv_player = ent;
+  hostClient.edict = ent;
   ent.v.v_angle.set(viewangles);
   hostClient.cmd.forwardmove = move[0];
   hostClient.cmd.sidemove = move[1];
   hostClient.cmd.upmove = move[2];
-  SV_ClientThink();
+  SV_ClientThink(hostClient);
   SV_Physics_Noclip(ent);
 }
 
@@ -399,6 +401,7 @@ async function reader() {
       const savedData = net.net_message.data;
       const savedMaxsize = net.net_message.maxsize;
       const savedClient = host_state.host_client;
+      const savedPlayer = host_state.sv_player;
       net.net_drivers[driver] = {
         initialized: true,
         QGetMessage() {
@@ -411,11 +414,11 @@ async function reader() {
       };
       net.net_message.data = new Uint8Array(64);
       net.net_message.maxsize = 64;
-      host_state.host_client = client;
       try {
-        assert(SV_ReadClientMessage(), "client kept");
+        assert(SV_ReadClientMessage(client), "client kept");
       } finally {
         host_state.host_client = savedClient;
+        host_state.sv_player = savedPlayer;
         net.net_message.data = savedData;
         net.net_message.maxsize = savedMaxsize;
         net.net_drivers[driver] = savedDriver;

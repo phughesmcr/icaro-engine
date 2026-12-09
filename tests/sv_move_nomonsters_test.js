@@ -90,7 +90,6 @@ function withLedgeWorld(below, fn) {
       time: 1,
     },
     globals: { self: 0, other: 0, time: 1 },
-    client: { cmd: { forwardmove: 0, sidemove: 0, upmove: 0 } },
     frametime: 0.1,
     user: { V_CalcRoll: () => 0 },
   });
@@ -154,9 +153,11 @@ function frictionSpeedAt(originX, below) {
     player.v.velocity[0] = 200;
     SV_LinkEdict(player, false);
 
+    const cmd = { forwardmove: 0, sidemove: 0, upmove: 0 };
+    const client = { edict: player, cmd };
     const restore = SV_TestState({ player: player });
     try {
-      SV_ClientThink();
+      SV_ClientThink(client);
     } finally {
       restore();
     }

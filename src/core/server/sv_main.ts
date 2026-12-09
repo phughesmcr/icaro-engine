@@ -575,7 +575,6 @@ export function SV_SendClientMessages() {
   // build individual updates
   for (let i = 0; i < svs.maxclients; i++) {
     const client = svs.clients![i];
-    host_state.host_client = client;
 
     if (!client.active) {
       continue;
@@ -628,7 +627,7 @@ export function SV_SendClientMessages() {
 
     // check for an overflowed message
     if (client.message.overflowed) {
-      SV_DropClient(true);
+      SV_DropClient(client, true);
       client.message.overflowed = false;
       continue;
     }
@@ -639,14 +638,14 @@ export function SV_SendClientMessages() {
       }
 
       if (client.dropasap) {
-        SV_DropClient(false); // went to another level
+        SV_DropClient(client, false); // went to another level
       } else {
         // Reliable bytes count against the budget but are never held back
         // (QW chokes them with the packet). The signon isn't counted, or a
         // low rate would stall the first snapshots behind it.
         const length = client.message.cursize;
         if (NET_SendMessage(client.netconnection, client.message) === -1) {
-          SV_DropClient(true);
+          SV_DropClient(client, true);
         } else if (client.spawned) {
           SV_RateCharge(client, length);
         }
@@ -1561,7 +1560,8 @@ export function SV_WriteClientdataToMessage(
   }
 
   // send the current viewpos offset from the view entity
-  SV_SetIdealPitch();
+  // C: sv_player, the last client SV_RunClients ran, not ent
+  SV_SetIdealPitch(host_state.sv_player!);
 
   // a fixangle might get lost in a dropped packet. Oh well.
   if (ent.v.fixangle !== 0) {
@@ -2222,7 +2222,7 @@ function SV_SendClientDatagram(client: client_t): boolean {
       "SV_SendClientDatagram: NET_SendUnreliableMessage returned -1, dropping client %s\n",
       client.name,
     );
-    SV_DropClient(true);
+    SV_DropClient(client, true);
     return false;
   }
   SV_RateCharge(client, _scdMsg.cursize);
@@ -2241,7 +2241,7 @@ function SV_SendNop(client: client_t): void {
   MSG_WriteChar(_sendNopMsg, svc_nop);
 
   if (NET_SendUnreliableMessage(client.netconnection, _sendNopMsg) === -1) {
-    SV_DropClient(true);
+    SV_DropClient(client, true);
   }
   client.last_message = host_timing.realtime;
 }
@@ -2262,12 +2262,7 @@ function SV_CleanupEnts() {
  * Called when the player is getting totally kicked off the host
  * if (crash = true), don't bother sending signoffs
  */
-export function SV_DropClient(crash: boolean): void {
-  const client = host_state.host_client;
-  if (client == null) {
-    return;
-  }
-
+export function SV_DropClient(client: client_t, crash: boolean): void {
   // Get the client index for notifications
   const clientnum = svs.clients!.indexOf(client);
 
@@ -2677,9 +2672,9 @@ export function SV_SpawnServer(server: string): void {
 
   // send serverinfo to all connected clients
   for (let i = 0; i < svs.maxclients; i++) {
-    host_state.host_client = svs.clients![i];
-    if (host_state.host_client.active) {
-      SV_SendServerinfo(host_state.host_client);
+    const client = svs.clients![i];
+    if (client.active) {
+      SV_SendServerinfo(client);
     }
   }
 

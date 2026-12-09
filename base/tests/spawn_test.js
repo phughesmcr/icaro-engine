@@ -105,7 +105,6 @@ function frames(n, walking = [], yaw = 180) {
     for (let i = 0; i < svs.maxclients; i++) {
       const client = svs.clients[i];
       if (client.active === false) continue;
-      host_state.host_client = client;
       host_state.sv_player = client.edict;
       // the host frame that sends the spawn angles would clear fixangle
       client.edict.v.fixangle = 0;
@@ -113,7 +112,7 @@ function frames(n, walking = [], yaw = 180) {
       client.cmd.forwardmove = walking.includes(i) ? 200 : 0;
       client.cmd.sidemove = 0;
       client.cmd.upmove = 0;
-      SV_ClientThink();
+      SV_ClientThink(client);
     }
     SV_Physics();
     discard_messages();

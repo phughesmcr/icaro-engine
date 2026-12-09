@@ -19,7 +19,7 @@
 import { COM_HostError } from "./common/sizebuf.ts";
 import type { GameModule } from "./game_module.ts";
 import type { edict_t } from "./progs/progs.ts";
-import type { server_static_t, server_t } from "./server/server.ts";
+import type { client_t, server_static_t, server_t } from "./server/server.ts";
 import { Sys_Error } from "../platform/sys.ts";
 
 export interface ServerContext {
@@ -54,7 +54,7 @@ export interface ServerContext {
   /** host.c: ends the local server, telling its clients */
   Host_ShutdownServer(crash: boolean): void;
   /** host.c in C, sv_main.ts here: drops host_client */
-  SV_DropClient(crash: boolean): void;
+  SV_DropClient(client: client_t, crash: boolean): void;
   /** world.c: unlinks an edict from the areanodes (pr_edict.ts ED_Free) */
   SV_UnlinkEdict(ed: edict_t): void;
   /**

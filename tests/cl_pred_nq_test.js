@@ -255,8 +255,9 @@ function serverFrame(ent, viewangles, move, buttons, dt) {
   hostClient.cmd.forwardmove = move[0];
   hostClient.cmd.sidemove = move[1];
   hostClient.cmd.upmove = move[2];
+  hostClient.edict = ent;
 
-  SV_ClientThink();
+  SV_ClientThink(hostClient);
 
   // QC WaterMove drag (CheckWaterJump is left out: the pool has no edge)
   if (ent.v.waterlevel !== 0) {

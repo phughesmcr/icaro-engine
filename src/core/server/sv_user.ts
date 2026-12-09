@@ -61,7 +61,7 @@ import { msg_state } from "../common/msg_state.ts";
 import { OFS_PARM0 } from "../progs/pr_comp.ts";
 import { CLIENT_COMMAND_SIZE, pr_extfuncs } from "../progs/pr_edict.ts";
 import { PR_ExecuteProgram } from "../progs/pr_exec.ts";
-import { EDICT_TO_PROG, G_INT_SET } from "../progs/progs.ts";
+import { type edict_t, EDICT_TO_PROG, G_INT_SET } from "../progs/progs.ts";
 import { PR_GlobalStruct, qcvm } from "../progs/progs_state.ts";
 import type { client_t } from "./server.ts";
 import {
@@ -75,10 +75,12 @@ import {
 } from "./server.ts";
 import { net_state } from "../net/net_state.ts";
 
-// host_state.sv_player, host_client, host_client.edict and svs.clients carry
-// "!": C reads these globals unchecked. SV_RunClients sets the first three;
-// SV_SetIdealPitch (from SV_WriteClientdataToMessage) reads them as they were
-// left.
+// C's movement functions read the globals host_client and sv_player; here
+// they take the client or its edict, as QuakeWorld's server passes the client.
+// SV_RunClients still sets sv_player, which C reads where it isn't the moving
+// edict: SV_WalkMove's waterjump test, and SV_SetIdealPitch for
+// SV_WriteClientdataToMessage. host_client is set only for a client's
+// commands (SV_ReadClientMessage, and PF_clientcommand in pr_cmds.ts).
 
 const MAX_FORWARD = 6;
 
@@ -200,7 +202,7 @@ export function SV_ClientCommandAllowed(s: string): boolean {
  * with clientcommand. spawn, begin and prespawn stay the engine's, so that a
  * client can always join. Returns whether the progs got s.
  */
-function SV_QCParseClientCommand(s: string): boolean {
+function SV_QCParseClientCommand(client: client_t, s: string): boolean {
   const fnum = pr_extfuncs.SV_ParseClientCommand;
   if (
     fnum === 0 || Q_strncasecmp(s, "spawn", 5) ||
@@ -209,7 +211,6 @@ function SV_QCParseClientCommand(s: string): boolean {
     return false;
   }
 
-  const client = host_state.host_client!;
   const ofs = pr_extfuncs.clientCommand;
   const data = qcvm.pr_strings_data;
   const length = Math.min(s.length, CLIENT_COMMAND_SIZE - 1);
@@ -226,25 +227,25 @@ function SV_QCParseClientCommand(s: string): boolean {
   return true;
 }
 
-export function SV_SetIdealPitch(): void {
+export function SV_SetIdealPitch(ent: edict_t): void {
   // Use cached buffers instead of allocating per-call
   const z = _idealpitch_z;
   const top = _idealpitch_top;
   const bottom = _idealpitch_bottom;
 
-  if (!((host_state.sv_player!.v.flags | 0) & FL_ONGROUND)) {
+  if (!((ent.v.flags | 0) & FL_ONGROUND)) {
     return;
   }
 
-  const angleval = host_state.sv_player!.v.angles[YAW] * M_PI * 2 / 360;
+  const angleval = ent.v.angles[YAW] * M_PI * 2 / 360;
   const sinval = Math.sin(angleval);
   const cosval = Math.cos(angleval);
 
   for (let i = 0; i < MAX_FORWARD; i++) {
-    top[0] = host_state.sv_player!.v.origin[0] + cosval * (i + 3) * 12;
-    top[1] = host_state.sv_player!.v.origin[1] + sinval * (i + 3) * 12;
-    top[2] = host_state.sv_player!.v.origin[2] +
-      host_state.sv_player!.v.view_ofs[2];
+    top[0] = ent.v.origin[0] + cosval * (i + 3) * 12;
+    top[1] = ent.v.origin[1] + sinval * (i + 3) * 12;
+    top[2] = ent.v.origin[2] +
+      ent.v.view_ofs[2];
 
     bottom[0] = top[0];
     bottom[1] = top[1];
@@ -256,7 +257,7 @@ export function SV_SetIdealPitch(): void {
       vec3_origin,
       bottom,
       1,
-      host_state.sv_player,
+      ent,
     );
     if (tr.allsolid) {
       return; // looking at a wall, leave ideal the way is was
@@ -287,17 +288,17 @@ export function SV_SetIdealPitch(): void {
   }
 
   if (dir === 0) {
-    host_state.sv_player!.v.idealpitch = 0;
+    ent.v.idealpitch = 0;
     return;
   }
 
   if (steps < 2) {
     return;
   }
-  host_state.sv_player!.v.idealpitch = -dir * sv_idealpitchscale.value;
+  ent.v.idealpitch = -dir * sv_idealpitchscale.value;
 }
 
-export function SV_UserFriction(): void {
+export function SV_UserFriction(ent: edict_t): void {
   const vel = velocity;
   const start = _userfriction_start;
   const stop = _userfriction_stop;
@@ -310,7 +311,7 @@ export function SV_UserFriction(): void {
   // if the leading edge is over a dropoff, increase friction
   start[0] = stop[0] = origin[0] + vel[0] / speed * 16;
   start[1] = stop[1] = origin[1] + vel[1] / speed * 16;
-  start[2] = origin[2] + host_state.sv_player!.v.mins[2];
+  start[2] = origin[2] + ent.v.mins[2];
   stop[2] = start[2] - 34;
 
   const trace = SV_Move(
@@ -319,7 +320,7 @@ export function SV_UserFriction(): void {
     vec3_origin,
     stop,
     MOVE_NOMONSTERS,
-    host_state.sv_player,
+    ent,
   );
 
   let friction;
@@ -385,26 +386,26 @@ export function SV_AirAccelerate(wishveloc: ArrayLike<number>): void {
   }
 }
 
-function DropPunchAngle() {
-  let len = VectorNormalize(host_state.sv_player!.v.punchangle);
+function DropPunchAngle(ent: edict_t): void {
+  let len = VectorNormalize(ent.v.punchangle);
 
   len -= 10 * host_timing.host_frametime;
   if (len < 0) {
     len = 0;
   }
   VectorScale(
-    host_state.sv_player!.v.punchangle,
+    ent.v.punchangle,
     len,
-    host_state.sv_player!.v.punchangle,
+    ent.v.punchangle,
   );
 }
 
-export function SV_WaterMove(): void {
+export function SV_WaterMove(ent: edict_t): void {
   // Use cached buffer instead of allocating per-call
   const wishvel = _watermove_wishvel;
 
   // user intentions
-  AngleVectors(host_state.sv_player!.v.v_angle, forward, right, up);
+  AngleVectors(ent.v.v_angle, forward, right, up);
 
   for (let i = 0; i < 3; i++) {
     wishvel[i] = forward[i] * cmd.forwardmove + right[i] * cmd.sidemove;
@@ -459,25 +460,25 @@ export function SV_WaterMove(): void {
   }
 }
 
-function SV_WaterJump() {
+function SV_WaterJump(ent: edict_t): void {
   if (
-    sv.time > host_state.sv_player!.v.teleport_time ||
-    host_state.sv_player!.v.waterlevel === 0
+    sv.time > ent.v.teleport_time ||
+    ent.v.waterlevel === 0
   ) {
-    host_state.sv_player!.v.flags = (host_state.sv_player!.v.flags | 0) &
+    ent.v.flags = (ent.v.flags | 0) &
       ~FL_WATERJUMP;
-    host_state.sv_player!.v.teleport_time = 0;
+    ent.v.teleport_time = 0;
   }
 
-  host_state.sv_player!.v.velocity[0] = host_state.sv_player!.v.movedir[0];
-  host_state.sv_player!.v.velocity[1] = host_state.sv_player!.v.movedir[1];
+  ent.v.velocity[0] = ent.v.movedir[0];
+  ent.v.velocity[1] = ent.v.movedir[1];
 }
 
 // SV_NoclipMove -- johnfitz
 //
 // new, alternate noclip. old noclip is still handled in SV_AirMove
-export function SV_NoclipMove(): void {
-  AngleVectors(host_state.sv_player!.v.v_angle, forward, right, up);
+export function SV_NoclipMove(ent: edict_t): void {
+  AngleVectors(ent.v.v_angle, forward, right, up);
 
   velocity[0] = forward[0] * cmd.forwardmove + right[0] * cmd.sidemove;
   velocity[1] = forward[1] * cmd.forwardmove + right[1] * cmd.sidemove;
@@ -490,17 +491,17 @@ export function SV_NoclipMove(): void {
   }
 }
 
-export function SV_AirMove(): void {
+export function SV_AirMove(ent: edict_t): void {
   // Use cached buffer instead of allocating per-call
   const wishvel = _airmove_wishvel;
 
-  AngleVectors(host_state.sv_player!.v.angles, forward, right, up);
+  AngleVectors(ent.v.angles, forward, right, up);
 
   let fmove = cmd.forwardmove;
   const smove = cmd.sidemove;
 
   // hack to not let you back into teleporter
-  if (sv.time < host_state.sv_player!.v.teleport_time && fmove < 0) {
+  if (sv.time < ent.v.teleport_time && fmove < 0) {
     fmove = 0;
   }
 
@@ -508,7 +509,7 @@ export function SV_AirMove(): void {
     wishvel[i] = forward[i] * fmove + right[i] * smove;
   }
 
-  if ((host_state.sv_player!.v.movetype | 0) !== MOVETYPE_WALK) {
+  if ((ent.v.movetype | 0) !== MOVETYPE_WALK) {
     wishvel[2] = cmd.upmove;
   } else {
     wishvel[2] = 0;
@@ -521,11 +522,11 @@ export function SV_AirMove(): void {
     wishspeed = sv_maxspeed.value;
   }
 
-  if (host_state.sv_player!.v.movetype === MOVETYPE_NOCLIP) {
+  if (ent.v.movetype === MOVETYPE_NOCLIP) {
     // noclip
     VectorCopy(wishvel, velocity);
   } else if (onground) {
-    SV_UserFriction();
+    SV_UserFriction(ent);
     SV_Accelerate();
   } else {
     // not on ground, so little effect on velocity
@@ -537,48 +538,49 @@ export function SV_AirMove(): void {
  * the move fields specify an intended velocity in pix/sec
  * the angle fields specify an exact angular motion in degrees
  */
-export function SV_ClientThink(): void {
+export function SV_ClientThink(client: client_t): void {
+  const ent = client.edict!;
   // Use cached buffer instead of allocating per-call
   const v_angle = _clientthink_v_angle;
 
-  if (host_state.sv_player!.v.movetype === MOVETYPE_NONE) {
+  if (ent.v.movetype === MOVETYPE_NONE) {
     return;
   }
 
-  onground = (host_state.sv_player!.v.flags | 0) & FL_ONGROUND;
+  onground = (ent.v.flags | 0) & FL_ONGROUND;
 
-  origin = host_state.sv_player!.v.origin;
-  velocity = host_state.sv_player!.v.velocity;
+  origin = ent.v.origin;
+  velocity = ent.v.velocity;
 
-  DropPunchAngle();
+  DropPunchAngle(ent);
 
   // if dead, behave differently
-  if (host_state.sv_player!.v.health <= 0) {
+  if (ent.v.health <= 0) {
     return;
   }
 
   // angles
   // show 1/3 the pitch angle and all the roll angle
-  cmd = SV_EnsureClientCmd(host_state.host_client!);
-  angles = host_state.sv_player!.v.angles;
+  cmd = SV_EnsureClientCmd(client);
+  angles = ent.v.angles;
 
   VectorAdd(
-    host_state.sv_player!.v.v_angle,
-    host_state.sv_player!.v.punchangle,
+    ent.v.v_angle,
+    ent.v.punchangle,
     v_angle,
   );
   angles[ROLL] = V_CalcRoll(
-    host_state.sv_player!.v.angles,
-    host_state.sv_player!.v.velocity,
+    ent.v.angles,
+    ent.v.velocity,
   ) *
     4;
-  if (host_state.sv_player!.v.fixangle === 0) {
+  if (ent.v.fixangle === 0) {
     angles[PITCH] = -v_angle[PITCH] / 3;
     angles[YAW] = v_angle[YAW];
   }
 
-  if ((host_state.sv_player!.v.flags | 0) & FL_WATERJUMP) {
-    SV_WaterJump();
+  if ((ent.v.flags | 0) & FL_WATERJUMP) {
+    SV_WaterJump(ent);
     return;
   }
 
@@ -586,22 +588,22 @@ export function SV_ClientThink(): void {
   //
   // johnfitz -- alternate noclip
   if (
-    host_state.sv_player!.v.movetype === MOVETYPE_NOCLIP &&
+    ent.v.movetype === MOVETYPE_NOCLIP &&
     sv_altnoclip.value !== 0
   ) {
-    SV_NoclipMove();
+    SV_NoclipMove(ent);
     return;
   }
 
   if (
-    (host_state.sv_player!.v.waterlevel >= 2) &&
-    (host_state.sv_player!.v.movetype !== MOVETYPE_NOCLIP)
+    (ent.v.waterlevel >= 2) &&
+    (ent.v.movetype !== MOVETYPE_NOCLIP)
   ) {
-    SV_WaterMove();
+    SV_WaterMove(ent);
     return;
   }
 
-  SV_AirMove();
+  SV_AirMove(ent);
 }
 
 // Buttons pressed by any move of the current SV_ReadClientMessage (not in C)
@@ -636,13 +638,15 @@ function SV_SkipClientMove(): void {
   MSG_ReadShort(); // sequence
 }
 
-export function SV_ReadClientMove(move: client_t["cmd"]): void {
+export function SV_ReadClientMove(
+  client: client_t,
+  move: client_t["cmd"],
+): void {
   // Use cached buffer instead of allocating per-call
   const angle = _readclientmove_angle;
 
   // Not in C. Loopback is the player at this machine, who may run faster
   // than the wall clock (lockstep dev tools)
-  const client = host_state.host_client!;
   const sock = client.netconnection;
   if (
     sock !== null && sock !== undefined && sock.driver !== 0 &&
@@ -656,10 +660,10 @@ export function SV_ReadClientMove(move: client_t["cmd"]): void {
   }
 
   // read ping time
-  host_state.host_client!
-    .ping_times[host_state.host_client!.num_pings % NUM_PING_TIMES] = sv.time -
+  client
+    .ping_times[client.num_pings % NUM_PING_TIMES] = sv.time -
       MSG_ReadFloat();
-  host_state.host_client!.num_pings++;
+  client.num_pings++;
 
   // read current angles
   // Deliberate deviation from WinQuake's MSG_ReadAngle: CL_SendMove sends
@@ -669,7 +673,7 @@ export function SV_ReadClientMove(move: client_t["cmd"]): void {
     angle[i] = MSG_ReadAngle16();
   }
 
-  VectorCopy(angle, host_state.host_client!.edict!.v.v_angle);
+  VectorCopy(angle, client.edict!.v.v_angle);
 
   // read movement
   move.forwardmove = MSG_ReadShort();
@@ -682,23 +686,23 @@ export function SV_ReadClientMove(move: client_t["cmd"]): void {
   // move's buttons win: a press made by an earlier move of the same read is
   // held for this frame, so QuakeC sees a tap shorter than a server frame. A
   // release still takes effect at once.
-  const lastcmd = host_state.host_client!.lastcmd;
+  const lastcmd = client.lastcmd;
   _pressedButtons |= bits & ~(lastcmd == null ? 0 : lastcmd.buttons);
   const held = bits | _pressedButtons;
-  host_state.host_client!.edict!.v.button0 = held & 1;
-  host_state.host_client!.edict!.v.button2 = (held & 2) >> 1;
+  client.edict!.v.button0 = held & 1;
+  client.edict!.v.button2 = (held & 2) >> 1;
 
   const impulse = MSG_ReadByte();
   if (impulse) {
-    host_state.host_client!.edict!.v.impulse = impulse;
+    client.edict!.v.impulse = impulse;
   }
 
   // Not in C: PROTOCOL_ICARO revision 3, sent back as svc_moveack
-  host_state.host_client!.move_sequence = MSG_ReadShort() & 0xffff;
+  client.move_sequence = MSG_ReadShort() & 0xffff;
 
   // Save the command for SV_WritePlayersToClient (player angle broadcasting)
-  if (host_state.host_client!.lastcmd == null) {
-    host_state.host_client!.lastcmd = {
+  if (client.lastcmd == null) {
+    client.lastcmd = {
       angles: new Float32Array(3),
       forwardmove: 0,
       sidemove: 0,
@@ -708,11 +712,11 @@ export function SV_ReadClientMove(move: client_t["cmd"]): void {
     };
   }
 
-  VectorCopy(angle, host_state.host_client!.lastcmd.angles);
-  host_state.host_client!.lastcmd.forwardmove = move.forwardmove;
-  host_state.host_client!.lastcmd.sidemove = move.sidemove;
-  host_state.host_client!.lastcmd.upmove = move.upmove;
-  host_state.host_client!.lastcmd.buttons = bits;
+  VectorCopy(angle, client.lastcmd.angles);
+  client.lastcmd.forwardmove = move.forwardmove;
+  client.lastcmd.sidemove = move.sidemove;
+  client.lastcmd.upmove = move.upmove;
+  client.lastcmd.buttons = bits;
 }
 
 // SV_ReadClientMessage
@@ -729,7 +733,11 @@ const MAX_UNRELIABLE_PER_CLIENT = 32;
 let _msgLoopCount = 0;
 const MAX_MSG_LOOP_WARN = 100;
 
-export function SV_ReadClientMessage(): boolean {
+export function SV_ReadClientMessage(client: client_t): boolean {
+  // QW sv_user.c SV_ExecuteClientMessage: the client's commands run with it as
+  // host_client and its edict as sv_player
+  host_state.host_client = client;
+  host_state.sv_player = client.edict;
   let ret;
   let reliableProcessed = 0;
   let unreliableProcessed = 0;
@@ -758,7 +766,7 @@ export function SV_ReadClientMessage(): boolean {
       return true;
     }
 
-    ret = NET_GetMessage(host_state.host_client!.netconnection);
+    ret = NET_GetMessage(client.netconnection);
 
     if (ret === -1) {
       Sys_Printf("SV_ReadClientMessage: NET_GetMessage failed\n");
@@ -775,14 +783,14 @@ export function SV_ReadClientMessage(): boolean {
     MSG_BeginReading();
 
     // Mark message time so PF_MSEC reflects how old this client's move is.
-    host_state.host_client!.localtime = sv.time;
+    client.localtime = sv.time;
 
     // Reset delta_sequence — no delta unless client requests it
-    host_state.host_client!.delta_sequence = -1;
+    client.delta_sequence = -1;
 
     let nextmsg = false;
     while (true) {
-      if (!host_state.host_client!.active) {
+      if (!client.active) {
         return false; // a command caused an error
       }
 
@@ -809,7 +817,7 @@ export function SV_ReadClientMessage(): boolean {
           break;
 
         case clc_delta:
-          host_state.host_client!.delta_sequence = MSG_ReadByte();
+          client.delta_sequence = MSG_ReadByte();
           break;
 
         case clc_icaro_ext: {
@@ -833,10 +841,10 @@ export function SV_ReadClientMessage(): boolean {
 
         case clc_stringcmd: {
           const s = MSG_ReadString();
-          if (SV_QCParseClientCommand(s)) break;
+          if (SV_QCParseClientCommand(client, s)) break;
 
           let allowed;
-          if (host_state.host_client!.privileged) {
+          if (client.privileged) {
             allowed = 2;
           } else {
             allowed = 0;
@@ -849,7 +857,7 @@ export function SV_ReadClientMessage(): boolean {
           } else if (allowed === 1) {
             Cmd_ExecuteString(s, src_client);
           } else {
-            Con_DPrintf("%s tried to %s\n", host_state.host_client!.name, s);
+            Con_DPrintf("%s tried to %s\n", client.name, s);
           }
           break;
         }
@@ -858,7 +866,7 @@ export function SV_ReadClientMessage(): boolean {
           return false;
 
         case clc_move:
-          SV_ReadClientMove(SV_EnsureClientCmd(host_state.host_client!));
+          SV_ReadClientMove(client, SV_EnsureClientCmd(client));
           break;
       }
 
@@ -869,25 +877,25 @@ export function SV_ReadClientMessage(): boolean {
 
 export function SV_RunClients(): void {
   for (let i = 0; i < svs.maxclients; i++) {
-    host_state.host_client = svs.clients![i];
+    const client = svs.clients![i];
 
-    if (!host_state.host_client.active) {
+    if (!client.active) {
       continue;
     }
 
-    host_state.sv_player = host_state.host_client.edict;
+    host_state.sv_player = client.edict;
 
-    if (!SV_ReadClientMessage()) {
-      server_context.SV_DropClient(false); // client misbehaved...
+    if (!SV_ReadClientMessage(client)) {
+      server_context.SV_DropClient(client, false); // client misbehaved...
       continue;
     }
 
-    if (!host_state.host_client.spawned) {
+    if (!client.spawned) {
       // clear client movement until a new packet is received
-      const hostCmd = SV_EnsureClientCmd(host_state.host_client!);
-      hostCmd.forwardmove = 0;
-      hostCmd.sidemove = 0;
-      hostCmd.upmove = 0;
+      const clientCmd = SV_EnsureClientCmd(client);
+      clientCmd.forwardmove = 0;
+      clientCmd.sidemove = 0;
+      clientCmd.upmove = 0;
       continue;
     }
 
@@ -896,7 +904,7 @@ export function SV_RunClients(): void {
       !sv.paused &&
       (svs.maxclients > 1 || key_state.key_dest === key_game)
     ) {
-      SV_ClientThink();
+      SV_ClientThink(client);
     }
   }
 }

@@ -142,7 +142,7 @@ function sendCommand(command) {
     net.net_message.data = new Uint8Array(net.NET_MAXMESSAGE);
     net.net_message.maxsize = net.NET_MAXMESSAGE;
     common.SZ_Clear(net.net_message);
-    assertEqual(SV_ReadClientMessage(), true, `${command}: read`);
+    assertEqual(SV_ReadClientMessage(client), true, `${command}: read`);
     assertEqual(host_state.host_client, client, `${command}: host_client`);
   } finally {
     net.net_drivers[0] = saved.driver;
