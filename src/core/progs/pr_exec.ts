@@ -327,6 +327,8 @@ function PR_ExecuteProgram_Loop(fnum: number): void {
 
   // make a stack frame
   const exitdepth = vm.pr_depth;
+  const exitlocals = vm.localstack_used;
+  const exitfunction = vm.pr_xfunction;
 
   s = PR_EnterFunction(f);
 
@@ -671,5 +673,13 @@ function PR_ExecuteProgram_Loop(fnum: number): void {
       PR_CheckBadEdict();
     }
     throw e;
+  } finally {
+    // Unwind, however the program ended. id's C leaves the locals of a program
+    // that failed on the stack for good, and Ironwail until Host_ClearMemory
+    // clears the VM. An exception that isn't a Host_Error, which the browser's
+    // frame loop survives (host_guard.ts), would leave the calls there too.
+    vm.pr_depth = exitdepth;
+    vm.localstack_used = exitlocals;
+    vm.pr_xfunction = exitfunction;
   }
 }
