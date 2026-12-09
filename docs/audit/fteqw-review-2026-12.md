@@ -415,7 +415,7 @@ QW's 255 doesn't apply.
 - Clipnode children aren't checked for range or cycles
   (`src/core/model/bsp_tree.ts:548-566`); a cyclic hull hangs the hull walks.
   id, QuakeSpasm, Ironwail and FTEQW are the same.
-- **Done (#PR)**: `SV_CheckStuck` is predicted (`PM_NQ_CheckStuck`,
+- **Done (#789)**: `SV_CheckStuck` is predicted (`PM_NQ_CheckStuck`,
   `pmove.ts`), with the last clear origin carried from step to step, so a stuck
   player no longer snaps when the server state arrives.
 - The physics loop fixes the entity count before it runs, so a projectile
