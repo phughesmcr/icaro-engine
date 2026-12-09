@@ -1852,14 +1852,19 @@ Deno.test("revision 3 reads svc_moveack; revisions 1 and 2 still parse", () => {
       () => {
         assertEqual(CL_GetServerSequence(), 4000 + revision, "sequence");
         assertEqual(pred.cl_moveacks, revision === 3, `moves at ${revision}`);
+        assertEqual(pred.cl_movemsec, false, `move lengths at ${revision}`);
       },
       0,
       revision,
     );
   }
-  assertEqual(CL_SetProtocol(PROTOCOL_ICARO, 0, 5), false, "revision 5");
+  // revision 5 sends move lengths; the server stream is revision 4's
+  assertEqual(CL_SetProtocol(PROTOCOL_ICARO, 0, 5), true, "revision 5");
+  assertEqual(pred.cl_movemsec, true, "move lengths at 5");
+  assertEqual(CL_SetProtocol(PROTOCOL_ICARO, 0, 6), false, "revision 6");
   CL_SetProtocol(PROTOCOL_VERSION, 0);
   assertEqual(pred.cl_moveacks, false, "no move sequences under 15");
+  assertEqual(pred.cl_movemsec, false, "no move lengths under 15");
   CL_SetProtocol(PROTOCOL_ICARO, 0);
 });
 

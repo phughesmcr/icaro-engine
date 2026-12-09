@@ -245,6 +245,14 @@ export class client_t {
   declare delta_sequence: number;
   /** The newest clc_move's sequence (16 bits), or -1 before one */
   declare move_sequence: number;
+  /**
+   * Revision 5 (not in C): the client's moves run one by one as they arrive
+   * (sv_user.ts SV_RunCmd), so SV_Physics leaves its player alone. False
+   * until its first move, and for a client that never sends any.
+   */
+  declare runs_moves: boolean;
+  /** The seconds its moves have run, on sv_user.ts's move clock */
+  declare cmd_time: number;
   /** The byte budget, bytes a second (the `rate` command) */
   declare rate: number;
   /** QW netchan_t.cleartime: when the bytes sent have drained, net_time */
@@ -324,6 +332,8 @@ export class client_t {
     // QW-style delta compression
     this.delta_sequence = -1; // -1 = no compression
     this.move_sequence = -1;
+    this.runs_moves = false;
+    this.cmd_time = 0;
     this.rate = SV_RATE_DEFAULT;
     this.cleartime = 0;
     this.chokecount = 0;

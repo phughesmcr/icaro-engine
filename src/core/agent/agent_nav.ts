@@ -1277,13 +1277,14 @@ async function Agent_CommandNow(input: unknown) {
   // returned before it had run
   Cbuf_Execute();
   if (Agent_Ready()) {
+    const forwarded = Agent_Forwarding();
     // One frame lets it take effect (an impulse rides on the next move)
     if (agent_state.mode === "lockstep") Agent_Tic();
     else {
       const frame = host_timing.host_framecount;
       await Agent_WaitFor(() => host_timing.host_framecount !== frame, 1000);
     }
-    await Agent_WaitReply();
+    if (forwarded) await Agent_WaitReply();
   }
 
   // Map loads fetch files before the server spawns: let those settle
@@ -1315,14 +1316,19 @@ function Agent_Forwarding() {
 // reliable message waits a frame behind the frame's move (the server reads
 // queued messages only up to an unreliable one, as in C), so a local server
 // replies in the frame after the one that sends it; the client reads the
-// reply at the end of that frame. A remote server replies after its ack:
-// allow two more frames. Lockstep runs the frames; realtime waits for them.
+// reply at the end of that frame. The server runs a move as it reads it
+// (sv_user.ts SV_RunCmd), so the player's QuakeC (PlayerPostThink's weapon
+// switch, say) sees the command with the next move: one more frame. A remote
+// server replies after its ack: allow two more frames, and that one. Lockstep
+// runs the frames; realtime waits for them.
 async function Agent_WaitReply() {
-  if (Agent_Forwarding() === false) return;
   await Agent_WaitFor(() => Agent_Forwarding() === false, 1000);
-  if (sv.active === true) return;
+  const frames = sv.active === true ? 1 : 3;
   const frame = host_timing.host_framecount;
-  await Agent_WaitFor(() => host_timing.host_framecount - frame >= 2, 1000);
+  await Agent_WaitFor(
+    () => host_timing.host_framecount - frame >= frames,
+    1000,
+  );
 }
 
 /**

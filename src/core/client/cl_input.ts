@@ -13,7 +13,12 @@ import {
 } from "../common/common.ts";
 import { Cmd_AddCommand, Cmd_Argv } from "../console/cmd.ts";
 import { Cvar_RegisterVariable, cvar_t } from "../console/cvar.ts";
-import { clc_delta, clc_move, PE_UPDATE_BACKUP } from "../protocol_defs.ts";
+import {
+  clc_delta,
+  clc_move,
+  CLC_MOVE_BACKUP,
+  PE_UPDATE_BACKUP,
+} from "../protocol_defs.ts";
 import {
   ca_connected,
   cl,
@@ -34,10 +39,12 @@ import { cl_state } from "./cl_state.ts";
 import { IN_Move, INPUT_RegisterPort } from "../../platform/input_port.ts";
 import { NET_SendUnreliableMessage } from "../net/net_main.ts";
 import {
+  CL_GetFrame,
   CL_GetServerSequence,
   CL_GetValidSequence,
   cl_moveacks,
   CL_MoveAngles,
+  cl_movemsec,
   CL_QuantizeAngle,
   CL_SetCommandNetSequence,
   CL_StoreCommand,
@@ -58,6 +65,9 @@ const _sendmove_buf = {
   overflowed: false,
 };
 const _sendmove_predAngles = new Float32Array(3);
+// The oldest command a clc_move may repeat: none from before the two that
+// CL_SendMove throws away at a level's start
+let _sendmove_firstSent = 0;
 const _sendmove_predCmd = {
   msec: 0,
   angles: _sendmove_predAngles,
@@ -546,11 +556,6 @@ export function CL_SendMove(cmd: usercmd_t): void {
 
   cl.cmd = cmd;
 
-  // send the movement message
-  MSG_WriteByte(buf, clc_move);
-
-  MSG_WriteFloat(buf, cl.mtime[0]); // so server can get ping times
-
   // In XR mode, the controller's aim rather than the head's direction
   const angles = CL_MoveAngles();
 
@@ -559,14 +564,9 @@ export function CL_SendMove(cmd: usercmd_t): void {
   // (johnfitz -- 16-bit angles for PROTOCOL_FITZQUAKE). SV_ReadClientMove
   // reads them with MSG_ReadAngle16.
   for (let i = 0; i < 3; i++) {
-    MSG_WriteAngle16(buf, angles[i]);
     // what the server's MSG_ReadAngle16 will get back
     _sendmove_predAngles[i] = CL_QuantizeAngle(angles[i]);
   }
-
-  MSG_WriteShort(buf, cmd.forwardmove);
-  MSG_WriteShort(buf, cmd.sidemove);
-  MSG_WriteShort(buf, cmd.upmove);
 
   // send button bits
   let bits = 0;
@@ -581,39 +581,81 @@ export function CL_SendMove(cmd: usercmd_t): void {
   }
   in_jump.state &= ~2;
 
-  MSG_WriteByte(buf, bits);
-
-  MSG_WriteByte(buf, in_impulse);
+  const impulse = in_impulse;
   in_impulse = 0;
 
   // Store command for client-side prediction (QuakeWorld style)
-  // Build a prediction command structure
   //
-  // clc_move has no msec: the server moves the player by its own
-  // host_frametime, which isn't floored to whole milliseconds. Keep the
-  // fraction so prediction doesn't fall 4-6% short (PRED-3). With
-  // renderer/network isolation this is the tick's length, not the
-  // render frame's (host_netframetime equals host_frametime without it).
-  // No 255 cap either: QW's msec is a byte, but this one never goes on
-  // the wire, and host_timescale (or host_framerate) can make the tick
-  // the server runs longer than 255 ms, e.g. a 0.2 s hitch at
-  // host_timescale 4. CL_PredictUsercmd splits long moves.
-  _sendmove_predCmd.msec = host_timing.host_netframetime * 1000;
-  _sendmove_predCmd.forwardmove = cmd.forwardmove;
-  _sendmove_predCmd.sidemove = cmd.sidemove;
-  _sendmove_predCmd.upmove = cmd.upmove;
+  // The move's length is the tick's (with renderer/network isolation;
+  // host_netframetime equals host_frametime without it), fraction and all:
+  // revision 5 sends it as a float, which prediction uses as the server
+  // reads it, and before that the server moved the player by its own
+  // host_frametime, so flooring it to whole milliseconds as QW does made
+  // prediction fall 4-6% short (PRED-3). No 255 cap either:
+  // host_timescale (or host_framerate) can make the tick longer than 255 ms,
+  // e.g. a 0.2 s hitch at host_timescale 4. CL_PredictUsercmd and
+  // SV_RunCmd split long moves and run at most a second of one.
+  const msec = host_timing.host_netframetime * 1000;
+  _sendmove_predCmd.msec = cl_movemsec === true ? Math.fround(msec) : msec;
+  // what the server's MSG_ReadShort will get back, as QW's usercmd_t holds
+  // shorts: MSG_WriteShort truncates toward zero and keeps 16 bits
+  _sendmove_predCmd.forwardmove = (cmd.forwardmove << 16) >> 16;
+  _sendmove_predCmd.sidemove = (cmd.sidemove << 16) >> 16;
+  _sendmove_predCmd.upmove = (cmd.upmove << 16) >> 16;
   _sendmove_predCmd.buttons = bits;
   const netSequence = cls.netcon != null ? (cls.netcon.sendSequence | 0) : -1;
   const cmdSequence = CL_StoreCommand(
     _sendmove_predCmd,
     host_timing.realtime,
     netSequence,
+    impulse,
   );
 
-  // PROTOCOL_ICARO revision 3 (not in C): the server acknowledges the move
-  // by this number (QW's netchan sequence)
-  if (cl_moveacks === true) {
-    MSG_WriteShort(buf, cmdSequence);
+  // send the movement message
+  MSG_WriteByte(buf, clc_move);
+
+  MSG_WriteFloat(buf, cl.mtime[0]); // so server can get ping times
+
+  if (cl_movemsec === true) {
+    // PROTOCOL_ICARO revision 5 (not in C): this move and the ones before it
+    // that were sent, up to CLC_MOVE_BACKUP, oldest first, so a lost packet
+    // loses no move (QW's CL_SendCmd sends three). The server runs the ones
+    // it hasn't (sv_user.ts SV_ReadClientMove).
+    let first = cmdSequence - (CLC_MOVE_BACKUP - 1);
+    if (first < _sendmove_firstSent) first = _sendmove_firstSent;
+    if (first > cmdSequence) first = cmdSequence;
+    MSG_WriteByte(buf, cmdSequence - first + 1);
+    for (let seq = first; seq <= cmdSequence; seq++) {
+      const frame = CL_GetFrame(seq);
+      MSG_WriteShort(buf, seq & 0xffff);
+      MSG_WriteFloat(buf, frame.cmd.msec);
+      for (let i = 0; i < 3; i++) {
+        MSG_WriteAngle16(buf, frame.cmd.angles[i]);
+      }
+      MSG_WriteShort(buf, frame.cmd.forwardmove);
+      MSG_WriteShort(buf, frame.cmd.sidemove);
+      MSG_WriteShort(buf, frame.cmd.upmove);
+      MSG_WriteByte(buf, frame.cmd.buttons);
+      MSG_WriteByte(buf, frame.impulse);
+    }
+  } else {
+    for (let i = 0; i < 3; i++) {
+      MSG_WriteAngle16(buf, angles[i]);
+    }
+
+    MSG_WriteShort(buf, cmd.forwardmove);
+    MSG_WriteShort(buf, cmd.sidemove);
+    MSG_WriteShort(buf, cmd.upmove);
+
+    MSG_WriteByte(buf, bits);
+
+    MSG_WriteByte(buf, impulse);
+
+    // PROTOCOL_ICARO revision 3 (not in C): the server acknowledges the move
+    // by this number (QW's netchan sequence)
+    if (cl_moveacks === true) {
+      MSG_WriteShort(buf, cmdSequence);
+    }
   }
 
   if (USE_QW_COMMAND_EXTENSIONS === true) {
@@ -636,6 +678,8 @@ export function CL_SendMove(cmd: usercmd_t): void {
   // allways dump the first two message, because it may contain leftover inputs
   // from the last level
   if (++cl.movemessages <= 2) {
+    // and never repeat them in a later one
+    _sendmove_firstSent = cmdSequence + 1;
     return;
   }
 

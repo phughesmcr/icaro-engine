@@ -1146,6 +1146,7 @@ export class PakFileSystem {
             ...this.#packOptions,
             onProgress,
             sysPrintf: this.#sysPrintf,
+            paksize: size,
           });
           return { pack, missing: false };
         }
@@ -1228,6 +1229,7 @@ export class PakFileSystem {
               ...this.#packOptions,
               onProgress,
               sysPrintf: this.#sysPrintf,
+              paksize: size,
             },
           );
           return { pack, missing: false };

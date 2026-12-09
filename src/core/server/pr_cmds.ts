@@ -750,6 +750,19 @@ function PF_Spawn(): void {
 
 function PF_Remove(): void {
   const ed = G_EDICT(OFS_PARM0);
+  // Not in C, which frees any edict: freeing the world clears its solid and
+  // model, so SV_HullForEntity drops the world hull and all world collision,
+  // and freeing a client's edict breaks that player. FTEQW's ED_CanFree
+  // (engine/server/pr_cmds.c) refuses both; it prints the player warning even
+  // without developer, here both are developer prints.
+  if (ed.index <= svs.maxclients) {
+    Con_DPrintf(
+      ed.index === 0 ?
+        "remove: cannot free the world entity\n" :
+        "remove: cannot free player entities\n",
+    );
+    return;
+  }
   ED_Free(ed);
 }
 

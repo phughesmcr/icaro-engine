@@ -19,6 +19,7 @@ import {
   clc_disconnect,
   clc_icaro_ext,
   clc_move,
+  CLC_MOVE_BACKUP,
   clc_nop,
   clc_stringcmd,
 } from "../protocol_defs.ts";
@@ -52,6 +53,7 @@ import {
   sv_idealpitchscale,
   sv_maxspeed,
   SV_Move,
+  SV_Physics_Client,
   sv_stopspeed,
   svs,
 } from "./sv_phys.ts";
@@ -106,7 +108,6 @@ const _idealpitch_bottom = new Float32Array(3);
 const _watermove_wishvel = new Float32Array(3);
 const _airmove_wishvel = new Float32Array(3);
 const _clientthink_v_angle = new Float32Array(3);
-const _readclientmove_angle = new Float32Array(3);
 const _userfriction_start = new Float32Array(3);
 const _userfriction_stop = new Float32Array(3);
 
@@ -605,9 +606,6 @@ export function SV_ClientThink(client: client_t): void {
   SV_AirMove(ent);
 }
 
-// Buttons pressed by any move of the current SV_ReadClientMessage (not in C)
-let _pressedButtons = 0;
-
 /**
  * The move flood limit (server.ts SV_MOVE_FLOOD_RATE): takes one move from the
  * client's bucket at `now`, or returns false if it is empty. Not in C.
@@ -622,27 +620,183 @@ export function SV_MoveAllowed(client: client_t, now: number): boolean {
   return true;
 }
 
-/**
- * Reads past a clc_move the flood limit refused: it changes nothing, so its
- * buttons and impulse are lost and svc_moveack doesn't name it
- */
-function SV_SkipClientMove(): void {
-  MSG_ReadFloat(); // ping time
-  for (let i = 0; i < 3; i++) {
-    MSG_ReadAngle16();
-    MSG_ReadShort(); // forward, side, up
-  }
-  MSG_ReadByte(); // buttons
-  MSG_ReadByte(); // impulse
-  MSG_ReadShort(); // sequence
+// PROTOCOL_ICARO revision 5 (not in C): each clc_move carries up to
+// CLC_MOVE_BACKUP moves, oldest first, with their lengths, and the server runs
+// every new one on its own as it reads it, as QW's SV_ExecuteClientMessage and
+// SV_RunCmd do (QW/server/sv_user.c), instead of WinQuake's one SV_ClientThink
+// and SV_Physics_Client a frame with the newest. The player's physics are
+// still NetQuake's: each move is one SV_ClientThink and SV_Physics_Client
+// with host_frametime set to its length, which is what the client's
+// prediction (pmove.ts PM_NQ_PlayerMove) runs for it.
+
+/** One move of a clc_move */
+interface sv_move_t {
+  sequence: number;
+  msec: number;
+  angles: Float32Array;
+  forwardmove: number;
+  sidemove: number;
+  upmove: number;
+  buttons: number;
+  impulse: number;
 }
 
-export function SV_ReadClientMove(
-  client: client_t,
-  move: client_t["cmd"],
-): void {
-  // Use cached buffer instead of allocating per-call
-  const angle = _readclientmove_angle;
+function SV_NewMove(): sv_move_t {
+  return {
+    sequence: 0,
+    msec: 0,
+    angles: new Float32Array(3),
+    forwardmove: 0,
+    sidemove: 0,
+    upmove: 0,
+    buttons: 0,
+    impulse: 0,
+  };
+}
+
+const _moves: sv_move_t[] = [];
+for (let i = 0; i < CLC_MOVE_BACKUP; i++) _moves.push(SV_NewMove());
+const _fillmove = SV_NewMove();
+
+/**
+ * How far a client's moves may run ahead of the move clock, in seconds: a
+ * client sends what its own clock measured, so a faster clock or a burst after
+ * a stall is cut here, as is a client that claims more time than it had.
+ */
+export const SV_MOVE_LEAD = 0.25;
+/**
+ * How far they may fall behind it before the server moves the player itself,
+ * with its last movement and no buttons (QW repeats lastcmd for lost
+ * packets), so a stalled or hidden tab still falls and thinks
+ */
+export const SV_MOVE_LAG = 0.25;
+// The longest step a move runs as: longer ones split in halves, as
+// CL_PredictUsercmd splits them (Host_FilterTime's 0.1 s clamp)
+const SV_MOVE_STEP_MSEC = 100;
+// The longest move read, in ms. No 255 cap: host_timescale can make a tick
+// longer (cl_input.ts CL_SendMove).
+const SV_MOVE_MAX_MSEC = 1000;
+
+// The seconds the server has run moves for: SV_RunClients adds each frame's
+// host_frametime. It never goes back, so a client's cmd_time is only ever
+// compared with it.
+let sv_moveclock = 0;
+
+/** The move clock, in seconds (for tests) */
+export function SV_MoveClock(): number {
+  return sv_moveclock;
+}
+
+/** Whether a 16-bit move sequence comes after the last one run */
+function SV_MoveIsNew(sequence: number, last: number): boolean {
+  if (last < 0) return true;
+  const ahead = (sequence - last) & 0xffff;
+  return ahead !== 0 && ahead < 0x8000;
+}
+
+/**
+ * Whether the client's moves run now: NetQuake's SV_RunClients test (a
+ * spawned client, not paused, and single player not in the console or menus)
+ */
+function SV_MovesRun(client: client_t): boolean {
+  return client.spawned &&
+    !sv.paused &&
+    (svs.maxclients > 1 || key_state.key_dest === key_game);
+}
+
+/** Puts move m's view angles, buttons, impulse and movement on the client */
+function SV_ApplyMove(client: client_t, m: sv_move_t, impulse: number): void {
+  const ent = client.edict!;
+  VectorCopy(m.angles, ent.v.v_angle);
+  ent.v.button0 = m.buttons & 1;
+  ent.v.button2 = (m.buttons & 2) >> 1;
+  if (impulse !== 0) {
+    ent.v.impulse = impulse;
+  }
+  const move = SV_EnsureClientCmd(client);
+  move.forwardmove = m.forwardmove;
+  move.sidemove = m.sidemove;
+  move.upmove = m.upmove;
+}
+
+/**
+ * Runs one move for the client: QW sv_user.c SV_RunCmd with NetQuake's
+ * physics. The move's time is cut to what the move clock allows
+ * (SV_MOVE_LEAD), and a move over SV_MOVE_STEP_MSEC runs as equal halves,
+ * the impulse with the first (QW). Returns the milliseconds it ran.
+ */
+export function SV_RunCmd(client: client_t, m: sv_move_t): number {
+  let msec = m.msec;
+  if (!(msec > 0)) msec = 0; // NaN too
+  if (msec > SV_MOVE_MAX_MSEC) msec = SV_MOVE_MAX_MSEC;
+  const room = (sv_moveclock + SV_MOVE_LEAD - client.cmd_time) * 1000;
+  if (msec > room) msec = room > 0 ? room : 0;
+
+  if (msec === 0) {
+    // nothing to run: the next move or fill sees its buttons and impulse
+    SV_ApplyMove(client, m, m.impulse);
+    return 0;
+  }
+  client.cmd_time += msec / 1000;
+
+  const num = svs.clients.indexOf(client) + 1;
+  let step = msec;
+  let steps = 1;
+  while (step > SV_MOVE_STEP_MSEC) {
+    step = step / 2;
+    steps *= 2;
+  }
+
+  const frametime = host_timing.host_frametime;
+  const globals = qcvm.pr_global_struct;
+  const qcframetime = globals !== null ? globals.frametime : 0;
+  try {
+    host_timing.host_frametime = step * 0.001;
+    if (globals !== null) globals.frametime = host_timing.host_frametime;
+    for (let i = 0; i < steps && client.active; i++) {
+      SV_ApplyMove(client, m, i === 0 ? m.impulse : 0);
+      SV_ClientThink(client);
+      SV_Physics_Client(client.edict!, num);
+    }
+  } finally {
+    host_timing.host_frametime = frametime;
+    if (globals !== null) globals.frametime = qcframetime;
+  }
+  return msec;
+}
+
+/**
+ * Reads a revision 5 clc_move and runs each move newer than the last one
+ * run. A count outside 1 to CLC_MOVE_BACKUP is a bad read, which drops the
+ * client. Moves read while the player can't move (not spawned, paused) still
+ * set the sequence the server acknowledges and the client's buttons.
+ */
+export function SV_ReadClientMove(client: client_t): void {
+  const ping = MSG_ReadFloat();
+  const count = MSG_ReadByte();
+  if (count < 1 || count > CLC_MOVE_BACKUP) {
+    msg_state.msg_badread = true;
+    return;
+  }
+  for (let i = 0; i < count; i++) {
+    const m = _moves[i];
+    m.sequence = MSG_ReadShort() & 0xffff;
+    m.msec = MSG_ReadFloat();
+    // Deliberate deviation from WinQuake's MSG_ReadAngle: CL_SendMove sends
+    // 16-bit angles, as FitzQuake's protocol does
+    // (johnfitz -- 16-bit angles for PROTOCOL_FITZQUAKE).
+    for (let j = 0; j < 3; j++) {
+      m.angles[j] = MSG_ReadAngle16();
+    }
+    m.forwardmove = MSG_ReadShort();
+    m.sidemove = MSG_ReadShort();
+    m.upmove = MSG_ReadShort();
+    m.buttons = MSG_ReadByte();
+    m.impulse = MSG_ReadByte();
+  }
+  if (msg_state.msg_badread) {
+    return;
+  }
 
   // Not in C. Loopback is the player at this machine, who may run faster
   // than the wall clock (lockstep dev tools)
@@ -651,55 +805,34 @@ export function SV_ReadClientMove(
     sock !== null && sock !== undefined && sock.driver !== 0 &&
     !SV_MoveAllowed(client, net_state.net_time)
   ) {
-    SV_SkipClientMove();
     if (client.moves_limited++ === 0) {
       Sys_Printf("%s is flooding moves; ignoring the excess\n", client.name);
     }
     return;
   }
 
-  // read ping time
-  client
-    .ping_times[client.num_pings % NUM_PING_TIMES] = sv.time -
-      MSG_ReadFloat();
+  client.ping_times[client.num_pings % NUM_PING_TIMES] = sv.time - ping;
   client.num_pings++;
 
-  // read current angles
-  // Deliberate deviation from WinQuake's MSG_ReadAngle: CL_SendMove sends
-  // 16-bit angles, as FitzQuake's protocol does
-  // (johnfitz -- 16-bit angles for PROTOCOL_FITZQUAKE).
-  for (let i = 0; i < 3; i++) {
-    angle[i] = MSG_ReadAngle16();
+  const runs = SV_MovesRun(client);
+  for (let i = 0; i < count; i++) {
+    const m = _moves[i];
+    if (!SV_MoveIsNew(m.sequence, client.move_sequence)) {
+      continue;
+    }
+    client.move_sequence = m.sequence;
+    if (runs) {
+      client.runs_moves = true;
+      SV_RunCmd(client, m);
+      if (!client.active) return; // the QuakeC dropped it
+    } else {
+      SV_ApplyMove(client, m, m.impulse);
+    }
   }
 
-  VectorCopy(angle, client.edict!.v.v_angle);
-
-  // read movement
-  move.forwardmove = MSG_ReadShort();
-  move.sidemove = MSG_ReadShort();
-  move.upmove = MSG_ReadShort();
-
-  // read buttons
-  const bits = MSG_ReadByte();
-  // Deliberate deviation from WinQuake's SV_ReadClientMove, where the last
-  // move's buttons win: a press made by an earlier move of the same read is
-  // held for this frame, so QuakeC sees a tap shorter than a server frame. A
-  // release still takes effect at once.
-  const lastcmd = client.lastcmd;
-  _pressedButtons |= bits & ~(lastcmd == null ? 0 : lastcmd.buttons);
-  const held = bits | _pressedButtons;
-  client.edict!.v.button0 = held & 1;
-  client.edict!.v.button2 = (held & 2) >> 1;
-
-  const impulse = MSG_ReadByte();
-  if (impulse) {
-    client.edict!.v.impulse = impulse;
-  }
-
-  // Not in C: PROTOCOL_ICARO revision 3, sent back as svc_moveack
-  client.move_sequence = MSG_ReadShort() & 0xffff;
-
-  // Save the command for SV_WritePlayersToClient (player angle broadcasting)
+  // Save the newest command for SV_WritePlayersToClient (player angle
+  // broadcasting)
+  const newest = _moves[count - 1];
   if (client.lastcmd == null) {
     client.lastcmd = {
       angles: new Float32Array(3),
@@ -710,12 +843,34 @@ export function SV_ReadClientMove(
       impulse: 0,
     };
   }
+  VectorCopy(newest.angles, client.lastcmd.angles);
+  client.lastcmd.forwardmove = newest.forwardmove;
+  client.lastcmd.sidemove = newest.sidemove;
+  client.lastcmd.upmove = newest.upmove;
+  client.lastcmd.buttons = newest.buttons;
+}
 
-  VectorCopy(angle, client.lastcmd.angles);
-  client.lastcmd.forwardmove = move.forwardmove;
-  client.lastcmd.sidemove = move.sidemove;
-  client.lastcmd.upmove = move.upmove;
-  client.lastcmd.buttons = bits;
+/**
+ * Moves a client whose moves run as they arrive but have fallen more than
+ * SV_MOVE_LAG behind the move clock, up to that, with its last movement and
+ * no buttons (QW's SV_ExecuteClientMessage repeats lastcmd with buttons
+ * cleared). Its prediction is wrong for this time, as QW's is for a lost
+ * packet.
+ */
+function SV_FillMoves(client: client_t): void {
+  const behind = sv_moveclock - SV_MOVE_LAG - client.cmd_time;
+  if (!(behind > 0)) return;
+  const m = _fillmove;
+  const ent = client.edict!;
+  VectorCopy(ent.v.v_angle, m.angles);
+  const last = SV_EnsureClientCmd(client);
+  m.forwardmove = last.forwardmove;
+  m.sidemove = last.sidemove;
+  m.upmove = last.upmove;
+  m.buttons = 0;
+  m.impulse = 0;
+  m.msec = behind * 1000;
+  SV_RunCmd(client, m);
 }
 
 // SV_ReadClientMessage
@@ -740,7 +895,6 @@ export function SV_ReadClientMessage(client: client_t): boolean {
   let reliableProcessed = 0;
   let unreliableProcessed = 0;
   _msgLoopCount = 0;
-  _pressedButtons = 0;
 
   // C's `goto nextmsg` reads on until NET_GetMessage returns 0, whatever the
   // last message's type
@@ -845,7 +999,7 @@ export function SV_ReadClientMessage(client: client_t): boolean {
           return false;
 
         case clc_move:
-          SV_ReadClientMove(client, SV_EnsureClientCmd(client));
+          SV_ReadClientMove(client);
           break;
       }
 
@@ -885,6 +1039,8 @@ export function SV_ExecuteUserCommand(
 }
 
 export function SV_RunClients(): void {
+  sv_moveclock += host_timing.host_frametime;
+
   for (let i = 0; i < svs.maxclients; i++) {
     const client = svs.clients[i];
 
@@ -905,15 +1061,21 @@ export function SV_RunClients(): void {
       clientCmd.forwardmove = 0;
       clientCmd.sidemove = 0;
       clientCmd.upmove = 0;
+      client.cmd_time = sv_moveclock;
       continue;
     }
 
     // always pause in single player if in console or menus
-    if (
-      !sv.paused &&
-      (svs.maxclients > 1 || key_state.key_dest === key_game)
-    ) {
+    if (!SV_MovesRun(client)) {
+      client.cmd_time = sv_moveclock;
+    } else if (client.runs_moves) {
+      // revision 5: its moves ran as they were read
+      SV_FillMoves(client);
+    } else {
+      // no move yet this level: NetQuake's frame, and its moves' time
+      // starts from now
       SV_ClientThink(client);
+      client.cmd_time = sv_moveclock;
     }
   }
 }

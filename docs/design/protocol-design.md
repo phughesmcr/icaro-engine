@@ -423,6 +423,17 @@ string  sounds[]...   then a 0 byte
   loopback. Revisions 1 to 3 hold none, so the same table still reads them. The
   `rate` client command that sets the budget is a `clc_stringcmd` like `color`;
   the client sends it only on a revision 4 stream.
+- **Revision 5 gives moves their length.** `clc_move` is the ping time
+  (`float`), a count (`byte`, 1 to 3) and that many moves, oldest first: the
+  move's sequence (`short`), its length in milliseconds (`float`), the angles
+  (three angle16), forward, side and up (`short`s), buttons and impulse
+  (`byte`s). The client repeats its last moves, so a lost packet loses none,
+  and the server runs each move it hasn't run, for its own length, as it reads
+  it (reference: `QW/server/sv_user.c` `SV_ExecuteClientMessage`,
+  `SV_RunCmd`), with NetQuake's player physics. It cuts a move to what its own
+  clock allows and moves a client that has fallen 0.25 s behind itself. The
+  server-to-client stream is revision 4's, so the same table reads it; the
+  client sends the new `clc_move` only on a revision 5 stream.
 - **Revision 1 has today's features**, on the new numbers. It includes 32-bit
   coordinates, short model and sound indexes, packet entities, `svc_playerinfo`,
   the SU and SND extension bits, and entity alpha. These are not capabilities.

@@ -33,6 +33,7 @@ import {
   CL_GetOutgoingSequence,
   CL_GetPredictedPlayer,
   CL_InitPrediction,
+  cl_movemsec,
   CL_NetStats,
   cl_nopred,
   cl_playermoves,
@@ -42,6 +43,7 @@ import {
   CL_PredictUsercmd,
   CL_ResetPrediction,
   CL_SetChokeCount,
+  CL_SetMoveMsec,
   CL_SetPlayerInfo,
   CL_SetServerSequence,
   CL_SetServerState,
@@ -68,6 +70,7 @@ import { Con_SetPrintFunctions } from "../src/core/common/common.ts";
 import { sprintf } from "../src/core/console/console.ts";
 import { NET_DiagIncoming } from "../src/core/net/net_diag.ts";
 import { CL_SendCmd } from "../src/core/client/cl_main.ts";
+import { CL_SendMove } from "../src/core/client/cl_input.ts";
 import { TC_BindClientHost } from "./support/client_host_bind.js";
 
 // CL_PredictMove / CL_SetUpPlayerPrediction state handling (PRED-1, -4, -5)
@@ -771,11 +774,26 @@ Deno.test("a timescaled hitch is predicted for its whole length, past 255 ms", (
         `tick ${host_timing.host_netframetime}: expected a long scaled tick`,
       );
     }
+    // as the float the server reads (revision 5)
     assertNear(
       msec,
-      host_timing.host_netframetime * 1000,
-      1e-6,
+      Math.fround(host_timing.host_netframetime * 1000),
+      0,
       "prediction runs the tick the server runs",
+    );
+  });
+});
+
+Deno.test("the predicted command holds the move shorts the server reads", () => {
+  withConnected(() => {
+    cl.movemessages = 0; // CL_SendMove drops the first two: nothing is sent
+    CL_SendMove({ forwardmove: 200.7, sidemove: -100.6, upmove: 40000.5 });
+    const cmd = CL_GetFrame(CL_GetOutgoingSequence() - 1).cmd;
+    // MSG_WriteShort truncates toward zero and keeps 16 bits
+    assertJson(
+      [cmd.forwardmove, cmd.sidemove, cmd.upmove],
+      [200, -100, 40000 - 65536],
+      "moves",
     );
   });
 });
@@ -1066,27 +1084,32 @@ Deno.test("netstats leaves out what is recorded behind the console", () => {
   });
 });
 
-// Server frames: against a slow server the replay moves once per server frame,
-// as WinQuake's SV_RunClients and SV_Physics do
+// Server frames: against a slow server that runs the newest move once a frame
+// (revisions 3 and 4, before SV_RunCmd), the replay moves once per server
+// frame, as WinQuake's SV_RunClients and SV_Physics do
 
 const START = [0, 0, 24];
 
 /**
  * Snapshots frame seconds apart, then the acknowledged state at START. choked
- * is each snapshot's svc_chokecount, or 0 for none.
+ * is each snapshot's svc_chokecount, or 0 for none. movemsec is whether the
+ * server runs each move as it reads it (revision 5).
  */
 function withSnapshots(
   frame,
   fn,
   times = [0, 1, 2, 3, 4, 5, 6],
   choked = [],
+  movemsec = false,
 ) {
   withClient(() => {
     const oldRealtime = host_timing.realtime;
     const oldAccum = host_timing.host_netaccum;
     const oldInterval = host_timing.host_netinterval;
     const oldMtime = cl.mtime[0];
+    const oldMoveMsec = cl_movemsec;
     try {
+      CL_SetMoveMsec(movemsec);
       host_timing.realtime = 100;
       host_timing.host_netinterval = 0;
       cl.stats[0] = 100;
@@ -1102,6 +1125,7 @@ function withSnapshots(
       host_timing.host_netaccum = oldAccum;
       host_timing.host_netinterval = oldInterval;
       cl.mtime[0] = oldMtime;
+      CL_SetMoveMsec(oldMoveMsec);
     }
   });
 }
@@ -1131,6 +1155,38 @@ function moved(...lengths) {
   return state;
 }
 
+/** One CL_PredictUsercmd of msec, forward from START, and the end origin */
+function predictOnce(msec, spectator) {
+  const from = new player_state_t();
+  from.origin.set(START);
+  from.onground = true;
+  from.waterlevel = -1;
+  const cmd = idleCmd();
+  cmd.msec = msec;
+  cmd.forwardmove = 200;
+  const to = new player_state_t();
+  CL_PredictUsercmd(from, to, cmd, spectator, false);
+  return Array.from(to.origin);
+}
+
+Deno.test("a move longer than a second is predicted as one second, not halved forever", () => {
+  withClient(() => {
+    // false: NetQuake's fractional halves; true: QW's whole-msec ones
+    for (const spectator of [false, true]) {
+      const second = predictOnce(1000, spectator);
+      assert(second[0] !== START[0], "the second's move goes somewhere");
+      for (const msec of [Infinity, 1e12, 1001]) {
+        assertJson(predictOnce(msec, spectator), second, `${msec} ms`);
+      }
+      // shorter moves still run their whole length
+      assert(
+        predictOnce(800, spectator)[0] !== second[0],
+        "800 ms is not clamped",
+      );
+    }
+  });
+});
+
 function originOf(sequence) {
   return Array.from(CL_GetFrame(sequence).playerstate.origin);
 }
@@ -1145,6 +1201,26 @@ Deno.test("three or four moves since the ack are one 50 ms server frame", () => 
     assertJson(originOf(3), frame);
     assertJson(originOf(4), frame);
   });
+});
+
+Deno.test("against a server that runs each move, each replays for its own length", () => {
+  withSnapshots(
+    0.05,
+    () => {
+      for (let i = 0; i < 4; i++) {
+        runMove();
+      }
+      runMove(150);
+      CL_PredictMove();
+      const t = 1000 / 72;
+      assertJson(originOf(1), Array.from(moved(t).origin));
+      assertJson(originOf(4), Array.from(moved(t, t, t, t).origin));
+      assertJson(originOf(5), Array.from(moved(t, t, t, t, 150).origin));
+    },
+    undefined,
+    [],
+    true,
+  );
 });
 
 Deno.test("later moves run further server frames", () => {

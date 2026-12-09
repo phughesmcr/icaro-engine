@@ -254,6 +254,8 @@ export class player_state_t {
 // Frame structure - stores command and resulting state for prediction
 export class frame_t {
   declare cmd: pm_usercmd_t;
+  /** The impulse the command sent, for the clc_moves that repeat it */
+  declare impulse: number;
   declare sequence: number;
   declare netsequence: number;
   declare senttime: number;
@@ -269,6 +271,7 @@ export class frame_t {
       upmove: 0,
       buttons: 0,
     };
+    this.impulse = 0;
     this.sequence = -1; // Absolute client command sequence stored in this slot
     this.netsequence = -1; // Transport-level packet sequence used to send this command
     this.senttime = 0; // Time command was sent
@@ -287,7 +290,9 @@ class entity_frame_t {
   constructor() {
     this.packet_entities = new packet_entities_t();
     this.invalid = false; // set if parse error
-    this.server_sequence = 0; // server's outgoing sequence for this frame
+    // server's outgoing sequence for this frame, -1 until one arrives
+    // (FTEQW's frameid)
+    this.server_sequence = -1;
   }
 }
 
@@ -497,6 +502,15 @@ export function CL_SetMoveAcks(value: boolean): void {
   cl_moveacks = value;
 }
 
+// Whether the server runs each move for its own length as it reads it
+// (PROTOCOL_ICARO revision 5, sv_user.ts SV_RunCmd): CL_SendMove sends the
+// lengths and repeats the last moves, and CL_PredictMove replays the moves
+// one by one, as QW's does, instead of modelling the server's frames
+export let cl_movemsec = true;
+export function CL_SetMoveMsec(value: boolean): void {
+  cl_movemsec = value;
+}
+
 /**
  * svc_moveack: the server names the newest move it read, as QW's netchan
  * acknowledges a sequence (QW/client/net_chan.c), so nothing is guessed.
@@ -704,6 +718,7 @@ export function CL_StoreCommand(
   cmd: pm_usercmd_t,
   senttime: number,
   netsequence: number = -1,
+  impulse: number = 0,
 ): number {
   const sequence = outgoing_sequence;
   const framenum = outgoing_sequence & UPDATE_MASK;
@@ -716,6 +731,7 @@ export function CL_StoreCommand(
   frame.cmd.sidemove = cmd.sidemove;
   frame.cmd.upmove = cmd.upmove;
   frame.cmd.buttons = cmd.buttons;
+  frame.impulse = impulse;
   frame.sequence = sequence;
   frame.netsequence = netsequence;
   frame.senttime = senttime;
@@ -752,6 +768,8 @@ const _predTo = new player_state_t();
 
 // Cached buffers for CL_PredictUsercmd split-command path (Golden Rule #4)
 const _splitTemp = [new player_state_t(), new player_state_t()];
+// The longest move CL_PredictUsercmd runs, in msec (FTEQW cl_pred.c's cap)
+const MAX_PRED_MSEC = 1000;
 
 /**
  * Calculate predicted positions for all other players.
@@ -1776,7 +1794,7 @@ function CL_PredictStep(
  * level's msec. This runs the same steps iteratively with two scratch
  * states. NetQuake mode splits only above 100 ms, the server's longest
  * frame (Host_FilterTime clamps host_frametime to 0.1), and keeps
- * fractional msec.
+ * fractional msec. A move longer than MAX_PRED_MSEC runs as that long.
  *
  * dead defaults to the local player's health, as in QW.
  */
@@ -1794,7 +1812,10 @@ export function CL_PredictUsercmd(
   const nq = cl_nqpmove.value !== 0 && spectator !== true;
   const limit = nq ? 100 : 50;
 
-  let msec = cmd.msec;
+  // Deviation: QW's msec is a byte. This one isn't (cl_input.ts), so bound
+  // it as FTEQW (cl_pred.c) does, which predicts no more than a second;
+  // Infinity would halve forever
+  let msec = cmd.msec > MAX_PRED_MSEC ? MAX_PRED_MSEC : cmd.msec;
   let steps = 1;
   while (msec > limit) {
     msec = nq ? msec / 2 : Math.floor(msec / 2);
@@ -2285,7 +2306,8 @@ export function CL_PredictMove(): void {
   // send on acknowledging it: whole frames past the acknowledged state.
   // steps counts them, base is the state the newest started from, prev the
   // command before this one.
-  const step = nq ? _step_msec : 0;
+  const frames_model = nq && cl_movemsec === false;
+  const step = frames_model ? _step_msec : 0;
   let steps = 0;
   let base = from.playerstate;
   let prev = from;
@@ -2294,7 +2316,7 @@ export function CL_PredictMove(): void {
 
   // Against a fast one, the msec the acknowledged state holds beyond its
   // command, and how far past that state the replay has reached
-  const ahead = nq && step === 0 && _frame_msec > 0 ? _ahead_msec : 0;
+  const ahead = frames_model && step === 0 && _frame_msec > 0 ? _ahead_msec : 0;
   let reached = 0;
 
   for (
@@ -2578,7 +2600,7 @@ export function CL_ResetPrediction(): void {
     frames[i].playerstate.clear(); // incl. waterjumptime, oldbuttons, onground
     entity_frames[i].packet_entities.num_entities = 0;
     entity_frames[i].invalid = false;
-    entity_frames[i].server_sequence = 0;
+    entity_frames[i].server_sequence = -1;
   }
 
   // Players from the previous map must not match server_sequence 0

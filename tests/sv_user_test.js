@@ -30,6 +30,7 @@ import {
 import {
   clc_move,
   clc_nop,
+  clc_stringcmd,
   svc_stufftext,
 } from "../src/games/shared/protocol.ts";
 import { SV_WriteMovevars } from "../src/core/server/sv_main.ts";
@@ -314,15 +315,21 @@ function clientCorpus({ FZ_Bytes }, common, protocol, names) {
       MSG_WriteByte(m, protocol.clc_stringcmd);
       MSG_WriteString(m, text);
     });
-  const move = FZ_Bytes((m) => {
-    MSG_WriteByte(m, protocol.clc_move);
-    MSG_WriteFloat(m, 1);
-    for (let i = 0; i < 3; i++) MSG_WriteShort(m, 8192);
-    for (let i = 0; i < 3; i++) MSG_WriteShort(m, 200);
-    MSG_WriteByte(m, 3);
-    MSG_WriteByte(m, 10);
-    MSG_WriteShort(m, 0x1234); // the move's sequence
-  });
+  let sequence = 0x1234;
+  const move = () =>
+    FZ_Bytes((m) => {
+      MSG_WriteByte(m, protocol.clc_move);
+      MSG_WriteFloat(m, 1);
+      MSG_WriteByte(m, 2); // two moves
+      for (let k = 0; k < 2; k++) {
+        MSG_WriteShort(m, sequence++ & 0xffff);
+        MSG_WriteFloat(m, 14);
+        for (let i = 0; i < 3; i++) MSG_WriteShort(m, 8192);
+        for (let i = 0; i < 3; i++) MSG_WriteShort(m, 200);
+        MSG_WriteByte(m, 3);
+        MSG_WriteByte(m, 10);
+      }
+    });
   const ext = (length, payload) =>
     FZ_Bytes((m) => {
       MSG_WriteByte(m, protocol.clc_icaro_ext);
@@ -333,9 +340,9 @@ function clientCorpus({ FZ_Bytes }, common, protocol, names) {
   const commands = [
     Uint8Array.of(protocol.clc_nop),
     Uint8Array.of(protocol.clc_delta, 5),
-    move,
-    move,
-    move,
+    move(),
+    move(),
+    move(),
     ext(0, 0),
     ext(6, 6),
   ];
@@ -358,6 +365,9 @@ function clientCorpus({ FZ_Bytes }, common, protocol, names) {
   return {
     commands,
     bad: [
+      // a clc_move of no moves, and of more than CLC_MOVE_BACKUP
+      Uint8Array.of(protocol.clc_move, 0, 0, 0, 0, 0),
+      Uint8Array.of(protocol.clc_move, 0, 0, 0, 0, 4, ...new Array(80).fill(0)),
       ext(1, 0),
       ext(0x7fff, 4),
       ext(0xffff, 4),
@@ -383,8 +393,12 @@ async function reader() {
   sock.driver = driver;
   sock.lastMessageTime = Infinity; // never times out
   const edict = { v: { v_angle: new Float32Array(3) } };
+  // not spawned: its moves are read, but not run
   const client = {
     active: true,
+    spawned: false,
+    move_sequence: -1,
+    lastcmd: null,
     move_tokens: SV_MOVE_FLOOD_BURST,
     move_time: 0,
     netconnection: sock,
@@ -413,10 +427,10 @@ async function reader() {
           return bytes[0] === clc_move ? 2 : 1;
         },
       };
-      net.net_message.data = new Uint8Array(64);
-      net.net_message.maxsize = 64;
+      net.net_message.data = new Uint8Array(128);
+      net.net_message.maxsize = 128;
       try {
-        assert(SV_ReadClientMessage(client), "client kept");
+        return SV_ReadClientMessage(client);
       } finally {
         host_state.host_client = savedClient;
         host_state.sv_player = savedPlayer;
@@ -428,57 +442,82 @@ async function reader() {
   };
 }
 
-// One clc_move as CL_SendMove writes it: no look angles or movement
-function move(buttons, impulse = 0, sequence = 0) {
-  const body = [...new Array(16).fill(0), buttons, impulse];
-  return Uint8Array.of(clc_move, ...body, sequence & 0xff, sequence >> 8);
+/**
+ * One clc_move as CL_SendMove writes it (revision 5): the ping time, then
+ * each of `moves`, oldest first, with no look angles and no movement but
+ * forward
+ */
+function move(...moves) {
+  const bytes = [clc_move, 0, 0, 0, 0, moves.length];
+  for (const m of moves) {
+    const { sequence = 0, msec = 0, forwardmove = 0 } = m;
+    const length = new Uint8Array(new Float32Array([msec]).buffer);
+    bytes.push(sequence & 0xff, (sequence >> 8) & 0xff, ...length);
+    bytes.push(...new Array(6).fill(0)); // angles
+    bytes.push(forwardmove & 0xff, (forwardmove >> 8) & 0xff, 0, 0, 0, 0);
+    bytes.push(m.buttons ?? 0, m.impulse ?? 0);
+  }
+  return Uint8Array.of(...bytes);
 }
 
-Deno.test("a read keeps the sequence of the newest move", async () => {
+Deno.test("a read keeps the sequence of the newest move, past the wrap", async () => {
   const { queue, client, read } = await reader();
 
-  queue.push(move(0, 0, 0x0102), move(0, 0, 0xfffe));
-  read();
-  assert(client.move_sequence === 0xfffe, `got ${client.move_sequence}`);
+  queue.push(move({ sequence: 0xfffe }), move({ sequence: 1 }));
+  assert(read(), "client kept");
+  assert(client.move_sequence === 1, `got ${client.move_sequence}`);
+
+  // an older move arriving late is not taken
+  queue.push(move({ sequence: 0xfff0, impulse: 9 }));
+  assert(read(), "client kept");
+  assert(client.move_sequence === 1, `went back to ${client.move_sequence}`);
 });
 
-Deno.test("a button pressed by any move of a read is held for that frame", async () => {
-  const { queue, edict, read } = await reader();
+Deno.test("a move repeated in a later clc_move is taken once", async () => {
+  const { queue, edict, client, read } = await reader();
 
-  queue.push(move(3), move(0));
-  read();
-  assert(queue.length === 0, "both moves read");
-  assert(edict.v.button0 === 1 && edict.v.button2 === 1, "taps kept");
+  queue.push(move({ sequence: 1, impulse: 5 }));
+  assert(read(), "client kept");
+  assert(edict.v.impulse === 5, "impulse " + edict.v.impulse);
 
-  queue.push(move(0));
-  read();
-  assert(edict.v.button0 === 0 && edict.v.button2 === 0, "taps over");
+  edict.v.impulse = 0; // the QuakeC used it
+  queue.push(move({ sequence: 1, impulse: 5 }, { sequence: 2 }));
+  assert(read(), "client kept");
+  assert(edict.v.impulse === 0, "impulse taken twice");
+  assert(client.move_sequence === 2, `sequence ${client.move_sequence}`);
 });
 
-Deno.test("a held button's release takes effect in the read that has it", async () => {
-  const { queue, edict, read } = await reader();
+Deno.test("a lost move arrives with the next clc_move", async () => {
+  const { queue, edict, client, read } = await reader();
 
-  queue.push(move(2));
-  read();
-  queue.push(move(2), move(0));
-  read();
-  assert(edict.v.button2 === 0, "released");
+  queue.push(move({ sequence: 1 }));
+  assert(read(), "client kept");
+  // sequence 2's packet was lost; 3's repeats it
+  queue.push(
+    move({ sequence: 1 }, { sequence: 2, impulse: 7 }, { sequence: 3 }),
+  );
+  assert(read(), "client kept");
+  assert(edict.v.impulse === 7, "the lost impulse " + edict.v.impulse);
+  assert(client.move_sequence === 3, `sequence ${client.move_sequence}`);
+});
 
-  queue.push(move(2));
-  read();
-  queue.push(move(0), move(2), move(0));
-  read();
-  assert(edict.v.button2 === 1, "a new press between releases is held");
+Deno.test("a clc_move of no moves, or more than three, drops the client", async () => {
+  for (const count of [0, 4]) {
+    const { queue, read } = await reader();
+    const moves = Array.from({ length: count }, (_, i) => ({ sequence: i }));
+    queue.push(move(...moves));
+    assert(!read(), `count ${count} kept`);
+  }
 });
 
 Deno.test("one read takes at most 32 moves and leaves the rest queued", async () => {
   const { queue, edict, read } = await reader();
 
-  for (let i = 1; i <= 40; i++) queue.push(move(0, i));
-  read();
+  for (let i = 1; i <= 40; i++) queue.push(move({ sequence: i, impulse: i }));
+  assert(read(), "client kept");
   assert(queue.length === 8, "left " + queue.length);
   assert(edict.v.impulse === 32, "last impulse read " + edict.v.impulse);
-  read();
+  assert(read(), "client kept");
   assert(queue.length === 0, "drained");
 });
 
@@ -486,31 +525,36 @@ Deno.test("one read takes at most 10 reliable messages", async () => {
   const { queue, read } = await reader();
 
   for (let i = 0; i < 12; i++) queue.push(Uint8Array.of(clc_nop));
-  read();
+  assert(read(), "client kept");
   assert(queue.length === 2, "left " + queue.length);
 });
 
-Deno.test("fuzzed client messages never throw, and a bad client is dropped", async () => {
-  const fuzz = await import("./support/fuzz.js");
-  const { TD_WithBasePak } = await import("./support/test_data.js");
-  const { headless_init, headless_map } = await import(
-    "../src/app/headless_host.ts"
-  );
-  const { contentGame } = await import("../src/app/client_games.ts");
-  await TD_WithBasePak((pak) => headless_init(contentGame, { pak }));
-  await headless_map("start");
+let _startMap = null;
+
+/**
+ * The base's start map on a headless host, with client 0 on a fake driver
+ * that hands it the messages queued: connect() connects it, spawned, and
+ * restore() puts back the driver and its loopback connection
+ */
+async function startMapClient(address) {
+  if (_startMap === null) {
+    _startMap = (async () => {
+      const { TD_WithBasePak } = await import("./support/test_data.js");
+      const { headless_init, headless_map } = await import(
+        "../src/app/headless_host.ts"
+      );
+      const { contentGame } = await import("../src/app/client_games.ts");
+      await TD_WithBasePak((pak) => headless_init(contentGame, { pak }));
+      await headless_map("start");
+    })();
+  }
+  await _startMap;
 
   const net = await import("../src/core/net/net.ts");
   const common = await import("../src/core/common/common.ts");
-  const protocol = await import("../src/games/shared/protocol.ts");
-  const { Cmd_ClientNames } = await import("../src/core/console/cmd.ts");
-  const { sv, svs } = await import("../src/core/server/server.ts");
+  const { svs } = await import("../src/core/server/server.ts");
   const { SV_ConnectClient } = await import("../src/core/server/sv_main.ts");
-  const { SV_RunClients } = await import("../src/core/server/sv_user.ts");
-  const { msg_state } = await import("../src/core/common/msg_state.ts");
   const { net_state } = await import("../src/core/net/net_state.ts");
-
-  const corpus = clientCorpus(fuzz, common, protocol, Cmd_ClientNames());
 
   const queue = [];
   const driver = net.MAX_NET_DRIVERS - 1;
@@ -522,7 +566,7 @@ Deno.test("fuzzed client messages never throw, and a bad client is dropped", asy
       const bytes = queue.shift();
       SZ_Clear(net.net_message);
       common.SZ_Write(net.net_message, bytes, bytes.length);
-      return 1;
+      return bytes[0] === clc_move ? 2 : 1;
     },
     QSendMessage: () => 1,
     SendUnreliableMessage: () => 1,
@@ -532,18 +576,40 @@ Deno.test("fuzzed client messages never throw, and a bad client is dropped", asy
 
   const client = svs.clients[0];
   const loopback = client.netconnection;
-  function connect() {
-    // SV_DropClient closes it
-    const sock = openSocket({
-      driver,
-      address: "fuzz",
-      lastMessageTime: Infinity, // never times out
-    });
-    net_state.net_activeconnections++;
-    client.netconnection = sock;
-    SV_ConnectClient(0);
-    client.spawned = true;
-  }
+  return {
+    queue,
+    client,
+    connect() {
+      // SV_DropClient closes it
+      const sock = openSocket({
+        driver,
+        address,
+        lastMessageTime: Infinity, // never times out
+      });
+      net_state.net_activeconnections++;
+      client.netconnection = sock;
+      SV_ConnectClient(0);
+      client.spawned = true;
+    },
+    restore() {
+      net.net_drivers[driver] = savedDriver;
+      client.netconnection = loopback;
+    },
+  };
+}
+
+Deno.test("fuzzed client messages never throw, and a bad client is dropped", async () => {
+  const fuzz = await import("./support/fuzz.js");
+  const { queue, client, connect, restore } = await startMapClient("fuzz");
+
+  const common = await import("../src/core/common/common.ts");
+  const protocol = await import("../src/games/shared/protocol.ts");
+  const { Cmd_ClientNames } = await import("../src/core/console/cmd.ts");
+  const { sv } = await import("../src/core/server/server.ts");
+  const { SV_RunClients } = await import("../src/core/server/sv_user.ts");
+  const { msg_state } = await import("../src/core/common/msg_state.ts");
+
+  const corpus = clientCorpus(fuzz, common, protocol, Cmd_ClientNames());
 
   const quiet = fuzz.FZ_Quiet();
   const guard = fuzz.FZ_BoundReads(msg_state);
@@ -581,8 +647,7 @@ Deno.test("fuzzed client messages never throw, and a bad client is dropped", asy
   } finally {
     guard.restore();
     quiet();
-    net.net_drivers[driver] = savedDriver;
-    client.netconnection = loopback;
+    restore();
   }
 });
 
@@ -690,7 +755,10 @@ Deno.test("a move over the flood limit changes nothing", async () => {
   client.moves_limited = 0;
   client.name = "flood";
 
-  queue.push(move(0, 3, 1), move(2, 7, 2));
+  queue.push(
+    move({ sequence: 1, impulse: 3 }),
+    move({ sequence: 2, buttons: 2, impulse: 7 }),
+  );
   // a dedicated server prints only the lines its quiet filter lets through
   const printed = [];
   const log = console.log; // Sys_Printf
@@ -698,7 +766,7 @@ Deno.test("a move over the flood limit changes nothing", async () => {
   console.log = (line) => printed.push(line);
   globalThis.__ICARO_QUIET_LOGS = true;
   try {
-    read();
+    assert(read(), "client kept");
   } finally {
     console.log = log;
     globalThis.__ICARO_QUIET_LOGS = quiet;
@@ -711,4 +779,136 @@ Deno.test("a move over the flood limit changes nothing", async () => {
   assert(edict.v.button2 === 0, "the refused jump");
   assert(client.move_sequence === 1, "sequence " + client.move_sequence);
   assert(client.moves_limited === 1, "counted " + client.moves_limited);
+});
+
+/** A move for SV_RunCmd: forward at 400, looking along +x */
+function runMove(msec, forwardmove = 400) {
+  return {
+    sequence: 0,
+    msec,
+    angles: new Float32Array(3),
+    forwardmove,
+    sidemove: 0,
+    upmove: 0,
+    buttons: 0,
+    impulse: 0,
+  };
+}
+
+/**
+ * Runs fn(client, modules) with client 0 spawned on the start map and
+ * standing still on its floor, host_frametime 0.05
+ */
+async function onStartMap(address, fn) {
+  const map = await startMapClient(address);
+  const server = await import("../src/core/server/server.ts");
+  const user = await import("../src/core/server/sv_user.ts");
+  const phys = await import("../src/core/server/sv_phys.ts");
+  const frametime = host_timing.host_frametime;
+  try {
+    map.connect();
+    // the client's signon: PutClientInServer, then the client is spawned
+    map.client.spawned = false;
+    for (const cmd of ["spawn", "begin"]) {
+      map.queue.push(
+        Uint8Array.of(clc_stringcmd, ...new TextEncoder().encode(cmd), 0),
+      );
+    }
+    host_timing.host_frametime = 0.05;
+    for (let i = 0; i < 20; i++) {
+      user.SV_RunClients();
+      phys.SV_Physics();
+    }
+    const ent = map.client.edict;
+    assert((ent.v.flags & server.FL_ONGROUND) !== 0, "not on the floor");
+    await fn(map.client, map.queue, { ...server, ...user, ...phys });
+  } finally {
+    host_timing.host_frametime = frametime;
+    map.restore();
+  }
+}
+
+Deno.test("a move runs as it is read, for its own length, and SV_Physics leaves the player", async () => {
+  await onStartMap("moves", (client, queue, m) => {
+    const ent = client.edict;
+    const start = Float32Array.from(ent.v.origin);
+    const clock = m.SV_MoveClock();
+
+    queue.push(move({ sequence: 1, msec: 50, forwardmove: 400 }));
+    m.SV_RunClients();
+    assert(client.runs_moves, "its moves don't run as they arrive");
+    assert(ent.v.origin[0] - start[0] > 1, "not moved: " + ent.v.origin);
+    assertNear(client.cmd_time, clock + 0.05, 1e-9, "the move's time");
+
+    const moved = Float32Array.from(ent.v.origin);
+    m.SV_Physics();
+    for (let i = 0; i < 3; i++) {
+      assert(ent.v.origin[i] === moved[i], "SV_Physics moved it: " + i);
+    }
+  });
+});
+
+Deno.test("a move over 100 ms runs as its halves, as CL_PredictUsercmd splits it", async () => {
+  await onStartMap("split", (client, _queue, m) => {
+    const ent = client.edict;
+    const origin = Float32Array.from(ent.v.origin);
+    const velocity = Float32Array.from(ent.v.velocity);
+    const flags = ent.v.flags;
+    const groundentity = ent.v.groundentity;
+    const reset = () => {
+      ent.v.origin.set(origin);
+      ent.v.velocity.set(velocity);
+      ent.v.flags = flags;
+      ent.v.groundentity = groundentity;
+      m.SV_LinkEdict(ent, false);
+      client.cmd_time = m.SV_MoveClock();
+    };
+
+    reset();
+    assert(m.SV_RunCmd(client, runMove(150)) === 150, "ran less than 150 ms");
+    const whole = Float32Array.from(ent.v.origin);
+
+    reset();
+    m.SV_RunCmd(client, runMove(75));
+    m.SV_RunCmd(client, runMove(75));
+    for (let i = 0; i < 3; i++) {
+      assert(
+        ent.v.origin[i] === whole[i],
+        `origin ${ent.v.origin} against ${whole}`,
+      );
+    }
+    assert(whole[0] - origin[0] > 1, "not moved");
+  });
+});
+
+Deno.test("a move is cut to the time the move clock allows", async () => {
+  await onStartMap("budget", (client, _queue, m) => {
+    client.cmd_time = m.SV_MoveClock();
+    const ran = m.SV_RunCmd(client, runMove(1000, 0));
+    assertNear(ran, m.SV_MOVE_LEAD * 1000, 1e-6, "ran");
+    assert(m.SV_RunCmd(client, runMove(10, 0)) === 0, "ran past the lead");
+    assert(m.SV_RunCmd(client, runMove(NaN, 0)) === 0, "ran a NaN length");
+    assert(m.SV_RunCmd(client, runMove(-5, 0)) === 0, "ran backwards");
+  });
+});
+
+Deno.test("a client that stops sending moves is moved once it falls behind", async () => {
+  await onStartMap("silent", (client, queue, m) => {
+    queue.push(move({ sequence: 1, msec: 50 }));
+    m.SV_RunClients();
+    const sent = client.cmd_time;
+
+    // within the lag nothing runs for it
+    m.SV_RunClients();
+    m.SV_RunClients();
+    assert(client.cmd_time === sent, "moved within the lag");
+
+    for (let i = 0; i < 10; i++) m.SV_RunClients();
+    assertNear(
+      client.cmd_time,
+      m.SV_MoveClock() - m.SV_MOVE_LAG,
+      1e-9,
+      "the fill",
+    );
+  });
 });

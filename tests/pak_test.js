@@ -32,6 +32,7 @@ import {
   createBlobReader,
   createFileReader,
   createRangeReader,
+  openBlobPak,
 } from "../src/core/pak/pak_readers.ts";
 import { PakFileSystem } from "../src/core/pak/pak_fs.ts";
 import { com_args_state } from "../src/core/common/com_args_state.ts";
@@ -1252,6 +1253,87 @@ Deno.test("decodeLatin1 and loadFileAsString preserve raw 0x80..0xFF Quake chars
       throw new Error(`mismatch at ${i}: ${str.charCodeAt(i)} !== ${big[i]}`);
     }
   }
+});
+
+// A pak whose second entry, bad.txt, reaches past the end of the file
+function makePakBadEntry() {
+  const enc = new TextEncoder();
+  const bytes = makePakLazy([
+    ["good.txt", enc.encode("good")],
+    ["bad.txt", enc.encode("bad")],
+  ]);
+  const view = new DataView(bytes.buffer);
+  view.setInt32(view.getInt32(4, true) + 64 + 60, 9999, true);
+  return bytes;
+}
+
+Deno.test("a pak entry outside the pak is skipped with a warning and the rest mount, whole or lazy", async () => {
+  const printed = [];
+  const conPrintf = (fmt, ...args) => {
+    let i = 0;
+    printed.push(String(fmt).replace(/%s/g, () => String(args[i++])));
+  };
+  const warning = (name) =>
+    "Warning: " + name + ": bad.txt is outside the pak, skipped\n";
+  const check = (fs, pack, name) => {
+    assertEqual(pack !== null, true, name + " mounted");
+    fs.addPack(pack);
+    assertEqual(fs.loadFileAsString("good.txt"), "good", name + " good.txt");
+    assertEqual(fs.findFile("bad.txt"), null, name + " bad.txt dropped");
+    assertEqual(printed.includes(warning(name)), true, name + " warning");
+  };
+  const bytes = makePakBadEntry();
+
+  // Whole, in memory
+  const whole = new PakFileSystem({ conPrintf });
+  check(
+    whole,
+    whole.loadPackFile("whole.pak", bytes.slice().buffer),
+    "whole.pak",
+  );
+
+  // Lazy, from a file on disk
+  const path = tmp + "/bad_entry.pak";
+  await Deno.writeFile(path, bytes);
+  const disk = new PakFileSystem({ conPrintf, lazyPakSize: 0 });
+  check(disk, await disk.fetchPak(path, path), path);
+
+  // Lazy, over HTTP Range
+  const url = "https://pak.test/bad_entry.pak";
+  const range = new PakFileSystem({
+    conPrintf,
+    lazyPakSize: 0,
+    fetchFn: stubFetch(new Map([[url, bytes]]), true, []),
+  });
+  check(range, await range.fetchPak(url, "range.pak"), "range.pak");
+
+  // Lazy, from a Blob (a player's own pak)
+  const blob = new PakFileSystem({ conPrintf });
+  check(
+    blob,
+    await openBlobPak(new Blob([bytes]), "blob.pak", {
+      conPrintf,
+      lazyPakSize: 0,
+    }),
+    "blob.pak",
+  );
+});
+
+Deno.test("a pak directory outside the pak is a PakError, as QuakeSpasm's COM_LoadPackFile errors", () => {
+  const bytes = makePak({ "a.txt": "a" });
+  const view = new DataView(bytes.buffer);
+  view.setInt32(4, bytes.length, true); // directory starts at the end
+  assertThrows(
+    () => loadPackFile("far.pak", bytes.buffer),
+    /^Error reading far\.pak$/,
+    "past the end",
+  );
+  view.setInt32(4, -64, true);
+  assertThrows(
+    () => loadPackFile("neg.pak", bytes.buffer),
+    /^Invalid packfile neg\.pak \(dirlen: 64, dirofs: -64\)$/,
+    "negative",
+  );
 });
 
 Deno.test("PakError carries structured codes and validatePack / readers throw PakError", async () => {

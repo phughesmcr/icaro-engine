@@ -435,6 +435,23 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
   }
 });
 
+Deno.test("load refuses a save whose missing map has an unsafe name, before any fetch", () => {
+  const parms = new Array(16).fill("0").join("\n");
+  const save = (map) => ["5", "comment", parms, "1", map, "0", ""].join("\n");
+  try {
+    localStorage.setItem("quake_save_evil", save("../../evil?x=1"));
+    const out = exec("load evil\n");
+    assertEqual(
+      out.includes("Savegame has a bad map name: ../../evil?x=1\n"),
+      true,
+      out,
+    );
+    assertEqual(out.includes("Fetching"), false, "no fetch: " + out);
+  } finally {
+    localStorage.removeItem("quake_save_evil");
+  }
+});
+
 Deno.test("a level change asks for the loading plaque while still signed on (sv_main.c SV_SendReconnect)", async () => {
   const old = { state: client.cls.state, signon: client.cls.signon };
   const oldClient = game_client_state.client;
