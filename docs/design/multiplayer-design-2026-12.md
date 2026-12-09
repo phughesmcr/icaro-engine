@@ -55,9 +55,13 @@ up slows down rather than falls behind (`server/game_server.ts`
 `Room_TicksDue`). Each tick sends each client a snapshot, which the client's
 `rate` may choke (`SV_ChokeClient`): with 4 players on `lqdm7` that is 5.2 to
 8.0 KB/s down per client, about 2.9 times 20 Hz's, and the room's CPU about
-doubles. A `rate` that held a 60 Hz room to about 26 snapshots a second drew
-other players less evenly than every tick (p95 11 against 8.5 units a frame,
-11 to 14 % of frames stalled against none), so the default sends them all. QuakeC's `frametime` is the tick's (each
+doubles. The default sends them all: a `rate` that held a 60 Hz room to about
+26 snapshots a second, choked irregularly, left other players still on 4 % of
+frames (none with every tick) for a p95 step of 7.8 to 8.1 units a frame
+against 8.5, and a choked snapshot's sounds and temporary entities are lost to
+its client. A client keeps only the newest of the unreliable messages that
+arrive between its frames (`src/platform/net_channel.ts`), so one drawing
+below 60 fps also misses snapshots, and what they alone carried. QuakeC's `frametime` is the tick's (each
 move's while it runs). A browser-hosted (listen) server ticks with the host's
 network tick, Ironwail's 72 Hz (`host.ts` `_Host_NetFrame`), and at 20 Hz while
 its tab is hidden.

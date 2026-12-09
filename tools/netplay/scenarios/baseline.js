@@ -8,8 +8,8 @@
 //     --allow-sys=loadavg tools/netplay/scenarios/baseline.js <results.jsonl>
 //     [--only=<regexp of cell ids>] [--report] [--list]
 //
-// About two hours for all of it. --report prints the tables of what the file
-// holds instead of running anything.
+// About three and a half hours for all of it (--only runs part). --report
+// prints the tables of what the file holds instead of running anything.
 
 import { netplay_run } from "../run.ts";
 import { patchedPak, spawnOnLift } from "./map_patch.js";
