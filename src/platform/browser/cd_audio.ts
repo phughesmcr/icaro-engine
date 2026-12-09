@@ -421,13 +421,21 @@ function CDAudio_StartElement(out: MusicOutput): void {
   });
 }
 
+/**
+ * bgmusic.c BGM_UpdateStream: music that ends without looping is stopped, so
+ * nothing is left for CDAudio_Resume to restart. (cd_win.c keeps wasPlaying
+ * here, and unpausing would play the track again.)
+ */
+function CDAudio_Ended(): void {
+  if (!playLooping) {
+    playing = false;
+    wasPlaying = false;
+  }
+}
+
 function CDAudio_CreateOutput(): MusicOutput {
   const element = new Audio();
-  element.onended = () => {
-    if (!playLooping) {
-      playing = false;
-    }
-  };
+  element.onended = CDAudio_Ended;
 
   const out: MusicOutput = {
     element,
@@ -683,9 +691,15 @@ async function CDAudio_PlayBytes(
       bytes,
       playLooping,
       () => {
-        // the song ended without repeating, as the element's ended event
-        if (attempt === playAttempt && !playLooping) {
-          playing = false;
+        if (attempt === playAttempt) {
+          CDAudio_Ended();
+        }
+      },
+      () => {
+        // bgmusic.c BGM_UpdateStream: a read error stops the music
+        if (attempt === playAttempt) {
+          Con_Printf("Stream read error, stopping.\n");
+          BGM_Stop();
         }
       },
     );

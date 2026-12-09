@@ -113,6 +113,21 @@ Deno.test("a load falling through its candidates while paused waits for Resume",
   });
 });
 
+Deno.test("a track that ended without looping does not come back on unpause", async () => {
+  await withCD(() => {
+    cd_audio.CDAudio_Play(2, false);
+    const el = FakeAudio.last;
+    // an earlier pause must not leave the ended track to be resumed
+    cd_audio.CDAudio_Pause();
+    cd_audio.CDAudio_Resume();
+    const plays = el.plays.length;
+    el.onended();
+    cd_audio.CDAudio_Pause();
+    cd_audio.CDAudio_Resume();
+    assertEqual(el.plays.length, plays, "no play() after the end");
+  });
+});
+
 Deno.test("a bad track keeps the current music playing", async () => {
   await withCD(() => {
     cd_audio.CDAudio_Play(2, true);

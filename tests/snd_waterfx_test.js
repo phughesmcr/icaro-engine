@@ -325,6 +325,20 @@ Deno.test("the filter sits between the sound effects and the output", async () =
   });
 });
 
+Deno.test("a filter that fails is taken out, so sound effects stay audible", async () => {
+  await withSound((ctx) => {
+    const { filter } = ctx;
+    const master = ctx.gains[0];
+    filter.onprocessorerror();
+    assertEqual(master.outputs.length, 1, "one way out");
+    assertEqual(master.outputs[0], ctx.destination, "straight to the output");
+    assertEqual(filter.outputs.length, 0, "the filter is disconnected");
+
+    withListener(() => snd_dma.S_SetUnderwaterIntensity(1));
+    assertEqual(filter.parameters.get("alpha").value, 1, "and left alone");
+  });
+});
+
 Deno.test("S_UnderwaterFilter is Ironwail's one-pole low-pass", () => {
   const alpha = 1 / 12;
   const accum = new Float64Array(2);
