@@ -196,6 +196,20 @@ function matrix() {
       }
     }
   }
+  // ...and 60 Hz with a rate that chokes about every other snapshot: what
+  // sending every second tick would give
+  for (const lag of [0, 100]) {
+    cells.push(
+      cell("move", {
+        count: 4,
+        lag,
+        ticrate: 1 / 60,
+        rate: 3500,
+        runs: 8,
+        tag: "tick",
+      }),
+    );
+  }
   // G10: a client's rate below what its snapshots take, so some are choked
   for (const rate of [2000, 5000, 10000]) {
     for (const ticrate of TICRATES) {
@@ -442,7 +456,10 @@ async function report(path) {
     "reference-middle",
     "reference-end",
   );
-  const kindOf = (c) => c.kind === "move" ? [] : [c.kind];
+  const kindOf = (c) =>
+    c.kind === "move" ?
+      [] :
+      [c.kind + (c.rate === undefined ? "" : " rate " + c.rate)];
 
   table(
     "Prediction error (units)",
