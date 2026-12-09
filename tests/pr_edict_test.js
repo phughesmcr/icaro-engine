@@ -3,6 +3,7 @@ import { assertEqual, assertThrows } from "./support/assert.js";
 import {
   ED_Alloc,
   ED_FindField,
+  ED_FindFieldOffset,
   ED_FindFunction,
   ED_FindGlobal,
   ED_Free,
@@ -10,13 +11,14 @@ import {
   ED_ParseEdict,
   ED_ParseEpair,
   ED_ParseGlobals,
-  GetEdictFieldValue,
   PR_AllocEdicts,
   PR_LoadProgs,
 } from "../src/core/progs/pr_edict.ts";
 import {
   PR_GlobalString,
   PR_GlobalStringNoContents,
+  PR_UglyValueString,
+  PR_ValueString,
 } from "../src/core/progs/pr_print.ts";
 import {
   EDICT_NUM,
@@ -28,10 +30,12 @@ import * as pr from "../src/core/progs/progs.ts";
 import { server_context } from "../src/core/server_context.ts";
 import {
   ddef_t,
+  DEF_SAVEGLOBAL,
   dfunction_t,
   ev_field,
   ev_float,
   ev_function,
+  ev_pointer,
   ev_vector,
 } from "../src/core/progs/pr_comp.ts";
 import { qcvm } from "../src/core/progs/progs_state.ts";
@@ -206,13 +210,22 @@ function withVM(fn) {
   }
 }
 
-Deno.test("GetEdictFieldValue returns null for a missing field, cached or not", () => {
+Deno.test("ED_FindFieldOffset gives a field's offset, or -1 without one", () => {
+  withVM(() => {
+    assertEqual(ED_FindFieldOffset("nope_field"), -1, "missing");
+    assertEqual(ED_FindFieldOffset("origin"), 4, "origin");
+  });
+});
+
+Deno.test("values of a type the engine can't show print as a bad type", () => {
   withVM(() => {
     const ed = PR_AllocEdicts(1, 8)[0];
-    for (const pass of ["looked up", "cached"]) {
-      assertEqual(GetEdictFieldValue(ed, "nope_field"), null, pass);
-      assertEqual(GetEdictFieldValue(ed, "origin").ofs, 4, pass);
-    }
+    const show = (type) =>
+      PR_ValueString(type, ed._fieldAccessor, 0) + "|" +
+      PR_UglyValueString(type, ed._fieldAccessor, 0);
+    assertEqual(show(ev_pointer), "pointer|bad type 7", "pointer");
+    assertEqual(show(8), "bad type 8|bad type 8", "integer");
+    assertEqual(show(9 | DEF_SAVEGLOBAL), "bad type 9|bad type 9", "unknown");
   });
 });
 

@@ -14,6 +14,7 @@ import {
   type ddef_t,
   DEF_SAVEGLOBAL,
   ev_entity,
+  ev_ext_integer,
   ev_field,
   ev_float,
   ev_function,
@@ -21,6 +22,7 @@ import {
   ev_string,
   ev_vector,
   ev_void,
+  PR_DefType,
 } from "./pr_comp.ts";
 import {
   type edict_t,
@@ -66,9 +68,8 @@ export function PR_ValueString(
   accessor: EdictFieldAccessor,
   ofs: number,
 ): string {
-  type &= ~DEF_SAVEGLOBAL;
-
-  switch (type) {
+  const t = PR_DefType(type);
+  switch (t) {
     case ev_string:
       return PR_GetString(accessor.getInt32(ofs));
     case ev_entity:
@@ -97,8 +98,13 @@ export function PR_ValueString(
 
     case ev_pointer:
       return "pointer";
-    default:
-      return "bad type " + type;
+    case ev_ext_integer:
+    case -1:
+      return "bad type " + (type & ~DEF_SAVEGLOBAL);
+    default: {
+      const _exhaustive: never = t;
+      return _exhaustive;
+    }
   }
 }
 
@@ -111,9 +117,8 @@ export function PR_UglyValueString(
   accessor: EdictFieldAccessor,
   ofs: number,
 ): string {
-  type &= ~DEF_SAVEGLOBAL;
-
-  switch (type) {
+  const t = PR_DefType(type);
+  switch (t) {
     case ev_string:
       return PR_GetString(accessor.getInt32(ofs));
     case ev_entity:
@@ -137,8 +142,14 @@ export function PR_UglyValueString(
       return v[0] + " " + v[1] + " " + v[2];
     }
 
-    default:
-      return "bad type " + type;
+    case ev_pointer:
+    case ev_ext_integer:
+    case -1:
+      return "bad type " + (type & ~DEF_SAVEGLOBAL);
+    default: {
+      const _exhaustive: never = t;
+      return _exhaustive;
+    }
   }
 }
 

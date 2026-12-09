@@ -40,6 +40,7 @@ import {
 } from "../engine_defs.ts";
 import {
   ev_entity,
+  ev_ext_integer,
   ev_float,
   ev_string,
   ev_vector,
@@ -1267,10 +1268,6 @@ function PF_localsound() {
   SV_LocalSound(svs.clients![entnum - 1], sample);
 }
 
-// Ironwail's etype_t ev_ext_integer (pr_comp.h). Typed number so that
-// PR_CustomStat's switch leaves type a number for Ironwail's ev_string test.
-const ev_ext_integer: number = 8;
-
 // The registrations live in server.ts, where SV_WriteStats reads them.
 export { sv_customstats };
 
@@ -1278,6 +1275,8 @@ function PR_CustomStat(idx: number, type: number): customstat_t | null {
   if (idx < 0 || idx >= MAX_CL_STATS) {
     return null;
   }
+  // Ironwail's test below; the switch has already refused strings
+  const isString = type === ev_string;
   switch (type) {
     case ev_ext_integer:
     case ev_float:
@@ -1292,7 +1291,7 @@ function PR_CustomStat(idx: number, type: number): customstat_t | null {
   for (i = 0; i < sv_customstats.length; i++) {
     const stat = sv_customstats[i];
     if (
-      stat.idx === idx && (stat.type === ev_string) === (type === ev_string)
+      stat.idx === idx && (stat.type === ev_string) === isString
     ) {
       break;
     }

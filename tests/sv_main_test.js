@@ -26,10 +26,7 @@ import {
 import { client_t, sv, svs } from "../src/core/server/server.ts";
 import { r_bound } from "../src/core/r_bind.ts";
 import { net_state } from "../src/core/net/net_state.ts";
-import {
-  GetEdictFieldValue,
-  PR_AllocEdicts,
-} from "../src/core/progs/pr_edict.ts";
+import { PR_AllocEdicts, pr_extfields } from "../src/core/progs/pr_edict.ts";
 import { sv_edgefriction, sv_maxvelocity } from "../src/core/server/sv_phys.ts";
 import { sv_altnoclip } from "../src/core/server/sv_user.ts";
 import {
@@ -130,9 +127,8 @@ function writeAndReadItems(ent) {
 }
 
 Deno.test("SV_WriteClientdataToMessage packs an optional items2 field", () => {
-  const oldFieldDefs = qcvm.pr_fielddefs;
+  const oldOffset = pr_extfields.items2;
   const oldGlobalStruct = qcvm.pr_global_struct;
-  const oldStringsData = qcvm.pr_strings_data;
   const oldPlayer = host_state.sv_player;
   const items2Offset = 105;
   const ent = new edict_t(1, items2Offset + 1);
@@ -141,32 +137,24 @@ Deno.test("SV_WriteClientdataToMessage packs an optional items2 field", () => {
   ent.v.view_ofs[2] = DEFAULT_VIEWHEIGHT;
 
   try {
-    qcvm.pr_fielddefs = [{ ofs: items2Offset, s_name: 1 }];
-    PR_SetStringsData(new TextEncoder().encode("\0items2\0"));
+    pr_extfields.items2 = items2Offset;
     qcvm.pr_global_struct = { serverflags: 5 };
 
-    GetEdictFieldValue(ent, "__items2_initial_evict_a");
-    GetEdictFieldValue(ent, "__items2_initial_evict_b");
     ent._fieldAccessor.setFloat(items2Offset, 3);
     assertEqual(writeAndReadItems(ent), 0x01923456, "items2 packed items");
 
     ent._fieldAccessor.setFloat(items2Offset, 0);
     assertEqual(writeAndReadItems(ent), 0x00123456, "zero items2 packed items");
 
-    GetEdictFieldValue(ent, "__items2_present_evict_a");
-    GetEdictFieldValue(ent, "__items2_present_evict_b");
-    qcvm.pr_fielddefs = [];
+    pr_extfields.items2 = -1;
     assertEqual(
       writeAndReadItems(ent),
       0x50123456,
       "serverflags fallback items",
     );
   } finally {
-    GetEdictFieldValue(ent, "__items2_absent_evict_a");
-    GetEdictFieldValue(ent, "__items2_absent_evict_b");
-    qcvm.pr_fielddefs = oldFieldDefs;
+    pr_extfields.items2 = oldOffset;
     qcvm.pr_global_struct = oldGlobalStruct;
-    PR_SetStringsData(oldStringsData);
     host_state.sv_player = oldPlayer;
   }
 });

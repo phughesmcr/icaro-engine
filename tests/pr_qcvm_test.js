@@ -34,6 +34,7 @@ import {
 import {
   ED_FindFunction,
   PR_AllocEdicts,
+  pr_extfields,
   PR_LoadClientProgs,
   PR_LoadProgs,
 } from "../src/core/progs/pr_edict.ts";
@@ -517,6 +518,36 @@ Deno.test("a bad server progs is a Host_Error and leaves the last one loaded", (
         assertEqual(sv_qcvm[key] === fields[key], true, `${name}: ${key}`);
       }
     }
+  });
+});
+
+Deno.test("the server finds its extension fields once, when a progs loads", () => {
+  withTwoVMs(({ server }) => {
+    const found = () =>
+      `${pr_extfields.alpha}/${pr_extfields.scale}/` +
+      `${pr_extfields.gravity}/${pr_extfields.items2}`;
+    const p = new ProgsWriter();
+    p.field("alpha", ev_float, 104);
+    p.field("scale", ev_float, 105);
+    p.field("gravity", ev_float, 106);
+    p.field("items2", ev_float, 107);
+    PR_LoadProgs(p.build({ crc: CRC, entityfields: ENTITYFIELDS }));
+    assertEqual(found(), "104/105/106/107", "declared");
+
+    const [, bad] = badProgs()[0];
+    assertThrows(() => PR_LoadProgs(bad), /wrong version/);
+    assertEqual(found(), "104/105/106/107", "kept after a bad load");
+
+    PR_SwitchQCVM(cl_qcvm);
+    try {
+      PR_LoadClientProgs(server.data, "csprogs.dat");
+    } finally {
+      PR_SwitchQCVM(null);
+    }
+    assertEqual(found(), "104/105/106/107", "kept after a client load");
+
+    PR_LoadProgs(server.data);
+    assertEqual(found(), "-1/-1/-1/-1", "none declared");
   });
 });
 
