@@ -114,9 +114,11 @@ export class dstatement_t {
 
   constructor() {
     this.op = 0; // unsigned short
-    this.a = 0; // short
-    this.b = 0; // short
-    this.c = 0; // short
+    // unsigned short global offsets; a branch offset (OP_GOTO's a, OP_IF and
+    // OP_IFNOT's b) is a short
+    this.a = 0;
+    this.b = 0;
+    this.c = 0;
   }
 }
 

@@ -36,6 +36,9 @@ import {
   ev_vector,
   ev_void,
   MAX_PARMS,
+  OP_GOTO,
+  OP_IF,
+  OP_IFNOT,
   PROG_VERSION,
 } from "./pr_comp.ts";
 import type { ProgsProfile } from "../game_module.ts";
@@ -1031,18 +1034,25 @@ function PR_ParseProgs(
   PR_SetStringsData(stringsDataWithTemp);
   qcvm.pr_string_temp_ofs = header.numstrings;
 
-  // Parse statements
+  // Parse statements. Deliberate deviation from id, whose operands are all
+  // signed: global offsets are unsigned, as in QuakeSpasm and Ironwail
+  // (pr_exec.c OPA, OPB, OPC), so a progs can have 65536 globals. Branch
+  // offsets stay signed.
   const statements: dstatement_t[] = [];
   offset = header.ofs_statements;
   for (let i = 0; i < header.numstatements; i++) {
     const st = new dstatement_t();
     st.op = dataView.getUint16(offset, true);
     offset += 2;
-    st.a = dataView.getInt16(offset, true);
+    st.a = st.op === OP_GOTO ?
+      dataView.getInt16(offset, true) :
+      dataView.getUint16(offset, true);
     offset += 2;
-    st.b = dataView.getInt16(offset, true);
+    st.b = st.op === OP_IF || st.op === OP_IFNOT ?
+      dataView.getInt16(offset, true) :
+      dataView.getUint16(offset, true);
     offset += 2;
-    st.c = dataView.getInt16(offset, true);
+    st.c = dataView.getUint16(offset, true);
     offset += 2;
     statements.push(st);
   }
