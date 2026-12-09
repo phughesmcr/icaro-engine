@@ -22,6 +22,7 @@ the walker refuses, and QuakeC walks the node list). Here the graph is
 | `qc/progs.src`             | The compile order: LibreQuake's files, then `companion.qc`                                                             |
 | `qc/companion.qc`          | `Companion_Spawn`, who he follows, the walk, the catch-up, the fight, his death and return, and his barks              |
 | `check/e1m1.js`            | The headless follow check: a scripted player walks lq_e1m1 to its exit and the script reports how Grix did            |
+| `check/terrain.js`         | The headless terrain check: drops and water, with the player standing still                                          |
 | `check/combat.js`          | The headless combat check: the same player stops at the first monsters and the script reports the fight                |
 | `.gitignore`               | Keeps `build/` out of git                                                                                              |
 
@@ -61,13 +62,17 @@ From the repository root:
 deno task pak games/companion/build "$ICARO_DATA/librequake/companion/pak0.pak"
 ```
 
-Play it as LibreQuake with a `companion` game directory, co-op (later arguments
-override the task's `-map start`; this phase checked it headless only, not in a
-live room):
+Play it as LibreQuake with a `companion` game directory, co-op, in a room (the
+server's flag is `-coop 1`; later arguments override the task's):
 
 ```bash
-deno task game -base librequake -game companion -map lq_e1m1 +coop 1
+deno task companion
 ```
+
+It is `deno task npc`'s permissions with `-base librequake -game companion
+-map lq_e1m1 -coop 1 -maxclients 4`, and the model's address from
+`games/npc/README.md`. Another map or address goes after it
+(`deno task companion -map lq_e1m3`).
 
 Compile with `-DCOMPANION_STATS` to make Grix count how long he stands still
 while the player is far and how often he is brought back (`comp_still_max` and
@@ -120,8 +125,22 @@ animation and lies there; 15 seconds later, once a player is about, he is back
 beside the player. He barks a canned line at most every 8 seconds: after a
 kill, below 50 health and on his return (`comp_bark`, no model).
 
+## Drops and water
+
+A waypoint more than 18 units below him is out of `walkmove`'s reach (it will
+not step off a ledge), so he walks straight at it and goes off the edge with a
+push, then carries on along the path; a sidestep would only take him along the
+ledge. In water or slime he swims: his movement type is `MOVETYPE_FLY` for as
+long as he is in it over his head, off the floor, or has a waypoint above him
+to reach, and he flies straight at the next waypoint at 160 units a second. A
+monster's `waterlevel` is only ever 1 in the engine (id's
+`SV_CheckWaterTransition`), so he asks `pointcontents` instead. He wades
+(walks) where the water is shallow. `check/terrain.js` runs six cases on lq_e1m1
+and lq_e1m3: two drops, into the slime pit, into a pool, down a shaft and back
+up it.
+
 ## What he does not do
 
-Jump, ride a plat or take a teleporter, swim, or open a key door or a door that
+Jump, ride a plat or take a teleporter, or open a key door or a door that
 opens by shooting. Where the graph has no path for those he does not take them:
 when no player sees him he is brought back, and when a player does he waits.

@@ -8,10 +8,10 @@
 //
 // The engine plans and QuakeC walks, as FTEQW's route_calculate has it
 // (engine/server/sv_move.c): nav_next gives the next point on the path from
-// him to the leader, and walkmove takes a step toward it. He steps up stairs
-// and drops off ledges the graph has links for; jumps, plats and teleporters
-// are denied, and key doors are never used. When he is lost or far behind and
-// nobody can see him, he reappears behind the leader (nav_spot).
+// him to the leader, and walkmove takes a step toward it. He steps up stairs,
+// drops off ledges and swims, along the links the graph has; jumps, plats and
+// teleporters are denied, and key doors are never used. When he is lost or far
+// behind and nobody can see him, he reappears behind the leader (nav_spot).
 
 // LibreQuake's defs.qc leaves out this one of id's builtins
 void() changeyaw = #49;
@@ -22,7 +22,7 @@ vector(entity e, float mind, float maxd) nav_spot = #0:nav_spot;
 
 // NAV_LINK_* (src/core/nav.ts) he may not take: plat 4, teleport 8,
 // slime 32, water 64, swim 128, exit 256, jump 512
-float COMP_DENY = 988;
+float COMP_DENY = 796;
 
 float COMP_WALK = 24;		// units per think (ten a second)
 float COMP_HOLD = 128;		// he stops this near the leader (on the floor plane)
@@ -38,6 +38,7 @@ float COMP_LEASH = 300;		// and only while he is this near the leader (and withi
 float COMP_MELEE = 72;		// axe range
 float COMP_REVIVE = 15;		// seconds from his death to his return
 float COMP_BARK = 8;		// seconds between two barks
+float COMP_SWIM = 160;		// units a second when he swims
 float COMP_DROP = 18;		// a waypoint this far below, out of walkmove's reach, is a drop
 
 .float comp_moving;
@@ -153,6 +154,43 @@ float() comp_seen =
 /*
 Behind the leader, where nobody sees him arrive.
 */
+/*
+Whether his origin is in water or slime. (A monster's waterlevel is only ever
+set to 1 by the engine, as in id's SV_CheckWaterTransition, and is -1 out of
+water, so it is no use here.)
+*/
+float() comp_inwater =
+{
+	local float c;
+
+	c = pointcontents(self.origin);
+	return c == CONTENT_WATER || c == CONTENT_SLIME;
+};
+
+/*
+Stop swimming: he hovers where he is while in water, and drops back to walking
+out of it.
+*/
+void() comp_unswim =
+{
+	if (self.movetype != MOVETYPE_FLY)
+		return;
+	self.velocity = '0 0 0';
+	if (!comp_inwater())
+		self.movetype = MOVETYPE_STEP;
+};
+
+/*
+Walking again: whatever he was doing in the water is over.
+*/
+void() comp_land =
+{
+	if (self.movetype != MOVETYPE_FLY)
+		return;
+	self.velocity = '0 0 0';
+	self.movetype = MOVETYPE_STEP;
+};
+
 void(entity leader) comp_catchup =
 {
 	local vector spot;
@@ -162,6 +200,7 @@ void(entity leader) comp_catchup =
 		return;
 	setorigin(self, spot);
 	self.velocity = '0 0 0';
+	self.movetype = MOVETYPE_STEP;
 #ifdef COMPANION_STATS
 	self.comp_teleports = self.comp_teleports + 1;
 #endif
@@ -317,7 +356,7 @@ void() comp_think =
 {
 	local entity leader, target;
 	local vector wp, delta, old;
-	local float dxy, dz, diff, walked;
+	local float dxy, dz, diff, walked, swimming;
 
 	self.nextthink = time + 0.1;
 	if (self.health < 50 && !self.comp_hurt)
@@ -366,6 +405,7 @@ void() comp_think =
 		target = comp_find_target();
 		if (target != world)
 		{
+			comp_unswim();
 			comp_fight(target);
 			return;
 		}
@@ -393,6 +433,7 @@ void() comp_think =
 	}
 	if (!self.comp_moving)
 	{
+		comp_unswim();
 		self.frame = 0;
 		self.comp_lost = 0;
 		self.ideal_yaw = vectoyaw(delta);
@@ -412,28 +453,57 @@ void() comp_think =
 	delta = wp - self.origin;
 	self.ideal_yaw = vectoyaw(delta);
 	changeyaw();
-	diff = self.ideal_yaw - self.angles_y;
-	if (diff > 180)
-		diff = diff - 360;
-	if (diff < -180)
-		diff = diff + 360;
-	if (diff < 0)
-		diff = 0 - diff;
-	if (diff > COMP_FACING)
-	{
-		self.frame = 0;
-		return;
-	}
 
-	old = self.origin;
-	walked = comp_walk(wp);
-	if (!walked && wp_z < self.origin_z - COMP_DROP)
+	// in water that is over his head, or with his feet off the floor, or with
+	// a way up out of it, he swims straight at the waypoint; and he keeps on
+	// to a waypoint above him until he is there
+	swimming = FALSE;
+	if (comp_inwater())
 	{
-		// a drop: walkmove will not step off a ledge, so he goes off it
+		if (!(self.flags & FL_ONGROUND) || wp_z > self.origin_z + COMP_DROP)
+			swimming = TRUE;
+		else if (pointcontents(self.origin + '0 0 30') == CONTENT_WATER)
+			swimming = TRUE;
+	}
+	else if (self.movetype == MOVETYPE_FLY && wp_z > self.origin_z - 8)
+		swimming = TRUE;
+	if (swimming)
+	{
+		self.movetype = MOVETYPE_FLY;
 		self.flags = self.flags - (self.flags & FL_ONGROUND);
-		delta_z = 0;
-		self.velocity = normalize(delta) * 160 + '0 0 40';
+		self.velocity = normalize(wp - self.origin) * COMP_SWIM;
 		walked = TRUE;
+	}
+	else
+	{
+		comp_land();
+		diff = self.ideal_yaw - self.angles_y;
+		if (diff > 180)
+			diff = diff - 360;
+		if (diff < -180)
+			diff = diff + 360;
+		if (diff < 0)
+			diff = 0 - diff;
+		if (diff > COMP_FACING)
+		{
+			self.frame = 0;
+			return;
+		}
+		if (wp_z < self.origin_z - COMP_DROP)
+		{
+			// a drop: straight at it (a sidestep would only take him along the
+			// ledge), and walkmove will not step off, so he goes off it
+			walked = walkmove(self.ideal_yaw, COMP_WALK);
+			if (!walked)
+			{
+				self.flags = self.flags - (self.flags & FL_ONGROUND);
+				delta_z = 0;
+				self.velocity = normalize(delta) * 160 + '0 0 40';
+				walked = TRUE;
+			}
+		}
+		else
+			walked = comp_walk(wp);
 	}
 
 	// no progress for a while: lost

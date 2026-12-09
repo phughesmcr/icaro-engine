@@ -178,7 +178,7 @@ yet. What the hall's walk did not have, and this does:
 
 - **Paths.** `movetogoal` only steers at the goal and does not path around walls. The engine now plans: `nav_next(ent, dest, deny)` is the
   next point of the path on the map's walk graph (`src/core/nav.ts`), with a mask
-  of link kinds the walker refuses (jumps, plats, teleporters, swimming, exits;
+  of link kinds the walker refuses (jumps, plats, teleporters, exits;
   key doors and doors that open by shooting are never used), and QuakeC walks to
   it with `walkmove`. `nav_spot(leader, min, max)` is a node no client sees, for
   bringing him back. FTEQW has the same split: `route_calculate(ent, dest,
