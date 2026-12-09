@@ -637,7 +637,7 @@ Deno.test("a config that execs itself stops at the per-frame exec limit", () => 
   assertEqual(sys.cmds.cbuf.isEmpty(), true, "the loop ended");
 });
 
-Deno.test("the loop limits leave plain lines, wait loops and nested execs alone", () => {
+Deno.test("the loop limits leave plain lines and wait loops alone", () => {
   // a config of more plain lines than the alias limit runs in full
   const { sys, counter } = loopConsole({
     "big.cfg": "tick\n".repeat(CMD_MAX_ALIAS_EXPANSIONS + 10),
@@ -659,4 +659,18 @@ Deno.test("the loop limits leave plain lines, wait loops and nested execs alone"
     false,
     "no warning",
   );
+});
+
+Deno.test("a command that runs the buffer itself doesn't reset the loop limit", () => {
+  const { sys, counter } = loopConsole();
+  sys.cmds.executeString('alias a "tick; a"');
+  let nested = 0;
+  sys.cmds.addCommand("again", () => {
+    if (++nested > 2) return;
+    sys.cmds.cbuf.addText("a; again\n");
+    sys.cmds.cbufExecute();
+  });
+  sys.cmds.cbuf.addText("a; again\n");
+  sys.cmds.cbufExecute();
+  assertEqual(counter.ticks, CMD_MAX_ALIAS_EXPANSIONS, "one count a frame");
 });
