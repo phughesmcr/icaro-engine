@@ -195,13 +195,13 @@ const touchItems = [
 const TOUCH_ITEMS = touchItems.length;
 
 /** The Touch Controls row that sets cvar, or -1 (for tests). */
-export function M_TouchRow(cvar: string) {
+export function M_TouchRow(cvar: string): number {
   return touchItems.findIndex((item) => item.cvar === cvar);
 }
 const TOUCH_TOP = 48;
 let m_touch_cursor = 0;
 
-export function M_Menu_Touch_f() {
+export function M_Menu_Touch_f(): void {
   setKeyDest(key_menu);
   menu_state.m_state = m_touch;
   menu_state.m_entersound = true;
@@ -229,7 +229,7 @@ function M_TouchItem_Adjust(item: TouchItem, dir: number) {
   if (M_TouchItem_IsSlider(item)) {
     const v = Cvar_VariableValue(item.cvar) + dir * item.step;
     M_TouchItem_SetFraction(item, (v - item.min) / (item.max - item.min));
-  } else if (item.set) {
+  } else if (item.set !== undefined) {
     item.set();
   } else if (item.names !== undefined) {
     // a choice: step through the names, wrapping
@@ -237,14 +237,14 @@ function M_TouchItem_Adjust(item: TouchItem, dir: number) {
     const v = Math.trunc(Cvar_VariableValue(item.cvar));
     Cvar_SetValue(item.cvar, (((v + dir) % n) + n) % n);
   } else {
-    Cvar_SetValue(item.cvar, Cvar_VariableValue(item.cvar) ? 0 : 1);
+    Cvar_SetValue(item.cvar, Cvar_VariableValue(item.cvar) !== 0 ? 0 : 1);
   }
 }
 
 function M_Touch_Draw() {
   M_DrawTransPic(16, 4, qc_services.Draw_CachePic(menu_game.pics.plaque));
   const p = qc_services.Draw_CachePic(menu_game.pics.options);
-  M_DrawPic((320 - (p ? p.width : 0)) / 2, 4, p);
+  M_DrawPic((320 - (p !== null ? p.width : 0)) / 2, 4, p);
 
   M_PrintWhite(112, 32, "Touch Controls");
 
@@ -263,7 +263,9 @@ function M_Touch_Draw() {
       M_DrawCheckbox(
         220,
         y,
-        item.get ? item.get() : Cvar_VariableValue(item.cvar),
+        item.get !== undefined ?
+          item.get() :
+          Cvar_VariableValue(item.cvar) !== 0,
       );
     }
   }
@@ -332,7 +334,9 @@ function M_TouchMenuRow(item: TouchItem) {
     return M_Row(id, item.label, "choice", item.names[v] ?? String(v));
   }
   if (item.link === true) return M_Row(id, item.label);
-  const on = item.get ? item.get() : Cvar_VariableValue(item.cvar);
+  const on = item.get !== undefined ?
+    item.get() :
+    Cvar_VariableValue(item.cvar) !== 0;
   return M_Row(id, item.label, "toggle", M_OnOff(on));
 }
 

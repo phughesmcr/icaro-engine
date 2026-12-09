@@ -453,7 +453,7 @@ function SCR_CheckDrawCenterString() {
   }
   // Deviation (FitzQuake/Ironwail): not in id's C. The timer above keeps
   // running while paused, as in Ironwail; only the drawing stops.
-  if (cl.paused) { //johnfitz -- don't show centerprint during a pause
+  if (cl.paused !== 0) { //johnfitz -- don't show centerprint during a pause
     return;
   }
 
@@ -873,12 +873,12 @@ function SCR_DrawPause() {
     return;
   }
 
-  if (!cl.paused) {
+  if (cl.paused === 0) {
     return;
   }
 
   const pic = Draw_CachePic("gfx/pause.lmp");
-  if (pic) {
+  if (pic !== null) {
     Draw_Pic(
       (_vid.width - (pic.width || 0)) / 2,
       (_vid.height - 48 - (pic.height || 0)) / 2,
@@ -893,7 +893,7 @@ export function SCR_DrawLoading(): void {
   }
 
   const pic = Draw_CachePic("gfx/loading.lmp");
-  if (pic) {
+  if (pic !== null) {
     Draw_Pic(
       (_vid.width - (pic.width || 0)) / 2,
       (_vid.height - 48 - (pic.height || 0)) / 2,

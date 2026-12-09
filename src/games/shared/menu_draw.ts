@@ -42,7 +42,7 @@ export const scr_menuscale = {
  * than the whole-number UI scale. A 740x360 phone at DPR 2 gets 3.6
  * instead of 3, so menu rows are a fifth taller under the finger.
  */
-export function M_MenuCanvasScale() {
+export function M_MenuCanvasScale(): number {
   const touchFit = !(scr_menuscale.value > 0);
   if (touchFit && !Touch_MenuShown()) {
     return 0;
@@ -63,7 +63,7 @@ export function M_MenuCanvasScale() {
 // DRAWING HELPERS
 
 /** Draws one solid graphics character */
-export function M_DrawCharacter(cx: number, line: number, num: number) {
+export function M_DrawCharacter(cx: number, line: number, num: number): void {
   qc_services.Draw_Character(
     cx + ((_vid.width - 320) >> 1),
     line + ((_vid.height - 200) >> 1),
@@ -71,22 +71,22 @@ export function M_DrawCharacter(cx: number, line: number, num: number) {
   );
 }
 
-export function M_Print(cx: number, cy: number, str: string) {
+export function M_Print(cx: number, cy: number, str: string): void {
   for (let i = 0; i < str.length; i++) {
     M_DrawCharacter(cx, cy, str.charCodeAt(i) + 128);
     cx += 8;
   }
 }
 
-export function M_PrintWhite(cx: number, cy: number, str: string) {
+export function M_PrintWhite(cx: number, cy: number, str: string): void {
   for (let i = 0; i < str.length; i++) {
     M_DrawCharacter(cx, cy, str.charCodeAt(i));
     cx += 8;
   }
 }
 
-export function M_DrawTransPic(x: number, y: number, pic: ClientPic) {
-  if (pic) {
+export function M_DrawTransPic(x: number, y: number, pic: ClientPic): void {
+  if (pic !== null) {
     qc_services.Draw_TransPic(
       x + ((_vid.width - 320) >> 1),
       y + ((_vid.height - 200) >> 1),
@@ -101,8 +101,8 @@ export function M_DrawSubPic(
   pic: ClientPic,
   srcY: number,
   srcH: number,
-) {
-  if (pic) {
+): void {
+  if (pic !== null) {
     qc_services.Draw_SubPic(
       x + ((_vid.width - 320) >> 1),
       y + ((_vid.height - 200) >> 1),
@@ -113,8 +113,8 @@ export function M_DrawSubPic(
   }
 }
 
-export function M_DrawPic(x: number, y: number, pic: ClientPic) {
-  if (pic) {
+export function M_DrawPic(x: number, y: number, pic: ClientPic): void {
+  if (pic !== null) {
     qc_services.Draw_Pic(
       x + ((_vid.width - 320) >> 1),
       y + ((_vid.height - 200) >> 1),
@@ -123,7 +123,11 @@ export function M_DrawPic(x: number, y: number, pic: ClientPic) {
   }
 }
 
-export function M_DrawTransPicTranslate(x: number, y: number, pic: ClientPic) {
+export function M_DrawTransPicTranslate(
+  x: number,
+  y: number,
+  pic: ClientPic,
+): void {
   if (pic != null) {
     qc_services.Draw_TransPicTranslate(
       x + ((_vid.width - 320) >> 1),
@@ -139,7 +143,7 @@ export function M_DrawTextBox(
   y: number,
   width: number,
   lines: number,
-) {
+): void {
   let cx, cy, n;
   let p;
 
@@ -200,7 +204,7 @@ const BOTTOM_RANGE = 96;
 const identityTable = new Uint8Array(256);
 const translationTable = new Uint8Array(256);
 
-export function M_BuildTranslationTable(top: number, bottom: number) {
+export function M_BuildTranslationTable(top: number, bottom: number): void {
   for (let j = 0; j < 256; j++) {
     identityTable[j] = j;
   }
@@ -232,7 +236,7 @@ export function M_BuildTranslationTable(top: number, bottom: number) {
 
 const SLIDER_RANGE = 10;
 
-export function M_DrawSlider(x: number, y: number, range: number) {
+export function M_DrawSlider(x: number, y: number, range: number): void {
   if (range < 0) {
     range = 0;
   }
@@ -248,7 +252,11 @@ export function M_DrawSlider(x: number, y: number, range: number) {
   M_DrawCharacter(x + Math.floor((SLIDER_RANGE - 1) * 8 * range), y, 131);
 }
 
-export function M_DrawCheckbox(x: number, y: number, on: number | boolean) {
+export function M_DrawCheckbox(
+  x: number,
+  y: number,
+  on: boolean,
+): void {
   if (on) {
     M_Print(x, y, "on");
   } else {
@@ -256,7 +264,7 @@ export function M_DrawCheckbox(x: number, y: number, on: number | boolean) {
   }
 }
 
-export function M_DrawEllipsisBar(x: number, y: number, cols: number) {
+export function M_DrawEllipsisBar(x: number, y: number, cols: number): void {
   while (cols > 0) {
     M_DrawCharacter(x, y, 46 | 128); // '.'
     cols -= 2;
@@ -272,7 +280,7 @@ export function M_RowAt(
   height: number,
   count: number,
   slack = 0,
-) {
+): number {
   if (count <= 0) {
     return -1;
   }
@@ -291,7 +299,7 @@ export function M_TableRowAt(
   vy: number,
   table: readonly number[],
   count: number,
-) {
+): number {
   for (let i = 0; i < count; i++) {
     if (vy >= table[i] - 4 && vy < table[i] + 12) {
       return i;
@@ -305,6 +313,6 @@ export function M_TableRowAt(
 // 72px. Taps from the left cap on map to a position along it.
 export const SLIDER_TAP_LEFT = 208;
 
-export function M_SliderTapFraction(vx: number) {
+export function M_SliderTapFraction(vx: number): number {
   return Math.min(Math.max((vx - 220) / ((SLIDER_RANGE - 1) * 8), 0), 1);
 }

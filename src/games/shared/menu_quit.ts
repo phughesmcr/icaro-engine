@@ -45,7 +45,7 @@ const QUIT_YESNO_Y = 108; // the text box's last line
 // Not in C: the quit box was opened by the Launcher row, and asks about that
 let m_quit_launcher = false;
 
-export function M_Menu_Quit_f() {
+export function M_Menu_Quit_f(): void {
   m_quit_launcher = false;
   setKeyDest(key_menu);
   menu_state.m_state = m_quit;
@@ -55,7 +55,7 @@ export function M_Menu_Quit_f() {
 }
 
 /** Not in C: the quit box, asking about leaving for the launcher. */
-export function M_Menu_QuitToLauncher_f() {
+export function M_Menu_QuitToLauncher_f(): void {
   M_Menu_Quit_f();
   m_quit_launcher = true;
 }

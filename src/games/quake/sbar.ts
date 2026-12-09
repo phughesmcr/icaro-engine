@@ -106,22 +106,22 @@ let rsb_teambord: ClientPic = null;
 // Sbar_ShowScores / Sbar_DontShowScores
 //
 // Tab key down/up
-export function Sbar_ShowScores() {
+export function Sbar_ShowScores(): void {
   if (sbar_state.sb_showscores) return;
   sbar_state.sb_showscores = true;
   sbar_state.sb_updates = 0;
 }
 
-export function Sbar_DontShowScores() {
+export function Sbar_DontShowScores(): void {
   sbar_state.sb_showscores = false;
   sbar_state.sb_updates = 0;
 }
 
-export function Sbar_Changed() {
+export function Sbar_Changed(): void {
   sbar_state.sb_updates = 0; // update next frame
 }
 
-export function Sbar_Init() {
+export function Sbar_Init(): void {
   Draw_SetExternals({ Sbar_Changed });
   // not at import: the other games' HUDs are loaded too (client_games.ts)
   INPUT_RegisterPort({ sbarGetFootprint: Sbar_GetFootprint });
@@ -286,8 +286,9 @@ export function Sbar_Init() {
 //
 // drawing routines are relative to the status bar location
 
-function Sbar_DrawPic(x: number, y: number, pic: ClientPic) {
-  if (!pic) return;
+function Sbar_DrawPic(x: number, y: number, pic: ClientPic | undefined) {
+  // undefined too: callers index the pic arrays with stats
+  if (pic === null || pic === undefined) return;
 
   if (cl.gametype === GAME_DEATHMATCH) {
     qc_services.Draw_Pic(x, y + (_vid.height - SBAR_HEIGHT), pic);
@@ -366,7 +367,7 @@ export function Sbar_DrawNum(
   num: number,
   digits: number,
   color: number,
-) {
+): void {
   Sbar_DrawNumWith(Sbar_DrawPic, x, y, num, digits, color);
 }
 
@@ -429,16 +430,16 @@ function Sbar_DrawInventory() {
         // check grenade launcher
         if (i === 2) {
           if (cl.items & HIT_PROXIMITY_GUN) {
-            if (flashon) {
+            if (flashon !== 0) {
               grenadeflashing = 1;
               Sbar_DrawPic(96, -16, hsb_weapons[flashon][2]);
             }
           }
         } else if (i === 3) {
           if (cl.items & (IT_SHOTGUN << 4)) {
-            if (flashon && !grenadeflashing) {
+            if (flashon !== 0 && grenadeflashing === 0) {
               Sbar_DrawPic(96, -16, hsb_weapons[flashon][3]);
-            } else if (!grenadeflashing) {
+            } else if (grenadeflashing === 0) {
               Sbar_DrawPic(96, -16, hsb_weapons[0][3]);
             }
           } else {
@@ -487,7 +488,7 @@ function Sbar_DrawInventory() {
   for (let i = 0; i < 6; i++) {
     if (cl.items & (1 << (17 + i))) {
       const time = cl.item_gettime[17 + i];
-      if (time !== 0 && time > cl.time - 2 && flashon) {
+      if (time !== 0 && time > cl.time - 2 && flashon !== 0) {
         // flash frame
         sbar_state.sb_updates = 0;
       } else {
@@ -509,7 +510,7 @@ function Sbar_DrawInventory() {
     for (let i = 0; i < 2; i++) {
       if (cl.items & (1 << (24 + i))) {
         const time = cl.item_gettime[24 + i];
-        if (time !== 0 && time > cl.time - 2 && flashon) {
+        if (time !== 0 && time > cl.time - 2 && flashon !== 0) {
           // flash frame
           sbar_state.sb_updates = 0;
         } else {
@@ -528,7 +529,7 @@ function Sbar_DrawInventory() {
     for (let i = 0; i < 2; i++) {
       if (cl.items & (1 << (29 + i))) {
         const time = cl.item_gettime[29 + i];
-        if (time !== 0 && time > cl.time - 2 && flashon) {
+        if (time !== 0 && time > cl.time - 2 && flashon !== 0) {
           // flash frame
           sbar_state.sb_updates = 0;
         } else {
@@ -545,7 +546,7 @@ function Sbar_DrawInventory() {
     for (let i = 0; i < 4; i++) {
       if (cl.items & (1 << (28 + i))) {
         const time = cl.item_gettime[28 + i];
-        if (time !== 0 && time > cl.time - 2 && flashon) {
+        if (time !== 0 && time > cl.time - 2 && flashon !== 0) {
           // flash frame
           sbar_state.sb_updates = 0;
         } else {
@@ -684,7 +685,7 @@ let solo_title = "";
 // replaced by Ironwail's: kills and secrets either side, the skill between
 // them, and "level name (mapname)" above, scrolling when wider than the bar.
 // The Time field is gone, as in QuakeSpasm and Ironwail; scr_clock shows it.
-export function Sbar_SoloScoreboard() {
+export function Sbar_SoloScoreboard(): void {
   if (
     cl.stats[STAT_MONSTERS] !== solo_monsters ||
     cl.stats[STAT_TOTALMONSTERS] !== solo_totalmonsters
@@ -816,7 +817,15 @@ function Sbar_DrawFace() {
 // of (no reference). The rectangles are in CSS pixels from the top left of the
 // game canvas, so a caller needn't know which canvas scale each style uses.
 const SBAR_FOOTPRINT_MAX = 4;
-const sbar_footprint: { x: number; y: number; w: number; h: number }[] = [];
+/** A screen rectangle the status bar covers (Sbar_GetFootprint). */
+export interface SbarRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+const sbar_footprint: SbarRect[] = [];
 for (let i = 0; i < SBAR_FOOTPRINT_MAX; i++) {
   sbar_footprint.push({ x: 0, y: 0, w: 0, h: 0 });
 }
@@ -846,7 +855,7 @@ function Sbar_FootprintRect(
  * modern HUD's are its bottom corners, the hudstyle 1 ammo strip and the
  * weapon column. Items stacked above the corners aren't included.
  */
-export function Sbar_GetFootprint() {
+export function Sbar_GetFootprint(): SbarRect[] {
   // a client program's HUD (CSQC) draws where it likes: no status bar here
   if (CL_HasCSQCHud()) return Sbar_FootprintEnd(0);
 
@@ -860,7 +869,7 @@ export function Sbar_GetFootprint() {
   const scores = sbar_state.sb_showscores || cl.stats[STAT_HEALTH] <= 0;
 
   if (
-    cl.intermission || scr_viewsize.value >= 120 ||
+    cl.intermission !== 0 || scr_viewsize.value >= 120 ||
     (!modern && sbar_state.sb_lines === 0)
   ) {
     return Sbar_FootprintEnd(0);
@@ -920,7 +929,7 @@ function Sbar_FootprintEnd(n: number) {
   return sbar_footprint;
 }
 
-export function Sbar_Draw() {
+export function Sbar_Draw(): void {
   // Force redraw every frame — canvas overlay is cleared each frame
   sbar_state.sb_updates = 0;
 
@@ -943,7 +952,7 @@ export function Sbar_Draw() {
   // Deviation (FitzQuake/Ironwail): id's C has no such check. Intermission
   // 3 (svc_cutscene) reaches Sbar_Draw through SCR_UpdateScreen's else
   // branch and drew the status bar over the cutscene.
-  if (cl.intermission) {
+  if (cl.intermission !== 0) {
     return; //johnfitz -- never draw sbar during intermission
   }
 
@@ -1151,7 +1160,7 @@ function Sbar_DrawLoss(x: number, y: number) {
   }
 }
 
-export function Sbar_MiniDeathmatchOverlay() {
+export function Sbar_MiniDeathmatchOverlay(): void {
   if (_vid.width < 512 || sbar_state.sb_lines === 0) {
     return;
   }
@@ -1262,7 +1271,7 @@ function Sbar_IntermissionNumber(
   }
 }
 
-export function Sbar_IntermissionOverlay() {
+export function Sbar_IntermissionOverlay(): void {
   // Ironwail: a client program's CSQC_DrawScores, on its own canvas
   if (CL_CanDrawCSQCScores()) {
     Draw_SetCanvasScale(scr_sbarscale.value);
@@ -1286,12 +1295,12 @@ export function Sbar_IntermissionOverlay() {
   const yofs = (_vid.height - 200) >> 1;
 
   const pic_complete = qc_services.Draw_CachePic("gfx/complete.lmp");
-  if (pic_complete) {
+  if (pic_complete !== null) {
     qc_services.Draw_Pic(xofs + 64, yofs + 24, pic_complete);
   }
 
   const pic_inter = qc_services.Draw_CachePic("gfx/inter.lmp");
-  if (pic_inter) {
+  if (pic_inter !== null) {
     qc_services.Draw_TransPic(xofs + 0, yofs + 56, pic_inter);
   }
 
@@ -1299,7 +1308,7 @@ export function Sbar_IntermissionOverlay() {
   const dig = Math.floor(cl.completed_time / 60);
   Sbar_IntermissionNumber(xofs + 160, yofs + 64, dig, 3, 0);
   const num = Math.floor(cl.completed_time) - dig * 60;
-  if (sb_colon) {
+  if (sb_colon !== null) {
     qc_services.Draw_TransPic(xofs + 234, yofs + 64, sb_colon);
   }
   if (sb_nums[0][Math.floor(num / 10)]) {
@@ -1321,7 +1330,7 @@ export function Sbar_IntermissionOverlay() {
     3,
     0,
   );
-  if (sb_slash) {
+  if (sb_slash !== null) {
     qc_services.Draw_TransPic(xofs + 232, yofs + 104, sb_slash);
   }
   Sbar_IntermissionNumber(
@@ -1340,7 +1349,7 @@ export function Sbar_IntermissionOverlay() {
     3,
     0,
   );
-  if (sb_slash) {
+  if (sb_slash !== null) {
     qc_services.Draw_TransPic(xofs + 232, yofs + 144, sb_slash);
   }
   Sbar_IntermissionNumber(
@@ -1352,9 +1361,9 @@ export function Sbar_IntermissionOverlay() {
   );
 }
 
-export function Sbar_FinaleOverlay() {
+export function Sbar_FinaleOverlay(): void {
   const pic = qc_services.Draw_CachePic("gfx/finale.lmp");
-  if (pic) {
+  if (pic !== null) {
     qc_services.Draw_TransPic((_vid.width - pic.width) / 2, 16, pic);
   }
 }

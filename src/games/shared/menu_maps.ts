@@ -534,7 +534,7 @@ function M_Maps_Init() {
  * Ironwail M_Menu_Maps_f: menu_maps [map]. Deviation: with a map, Ironwail
  * goes on to its Skill menu; here the map is only selected.
  */
-export function M_Menu_Maps_f(map: string | null = null) {
+export function M_Menu_Maps_f(map: string | null = null): void {
   setKeyDest(key_menu);
   menu_state.m_state = m_maps;
   menu_state.m_entersound = true;
@@ -556,7 +556,7 @@ export function M_Menu_Maps_f(map: string | null = null) {
 
 // The command reads its argument here: the Maps row opens the menu with
 // whatever the last command left in Cmd_Argv
-export function M_MenuMaps_Cmd() {
+export function M_MenuMaps_Cmd(): void {
   M_Menu_Maps_f(Cmd_Argc() >= 2 ? Cmd_Argv(1) : null);
 }
 
@@ -633,7 +633,7 @@ function M_Mods_Init() {
   M_ListMenu_Start(modsmenu, cursor);
 }
 
-export function M_Menu_Mods_f() {
+export function M_Menu_Mods_f(): void {
   m_mods_prevmenu = getKeyDest() === key_menu &&
       menu_state.m_state !== m_mods ?
     menu_state.m_state :

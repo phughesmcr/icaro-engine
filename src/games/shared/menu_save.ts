@@ -65,18 +65,18 @@ function M_ScanSaves() {
   }
 }
 
-export function M_Menu_Load_f() {
+export function M_Menu_Load_f(): void {
   menu_state.m_entersound = true;
   menu_state.m_state = m_load;
   setKeyDest(key_menu);
   M_ScanSaves();
 }
 
-export function M_Menu_Save_f() {
+export function M_Menu_Save_f(): void {
   if (!sv.active) {
     return;
   }
-  if (cl.intermission) {
+  if (cl.intermission !== 0) {
     return;
   }
   if (svs.maxclients !== 1) {
@@ -91,7 +91,7 @@ export function M_Menu_Save_f() {
 
 function M_Load_Draw() {
   const p = qc_services.Draw_CachePic(menu_game.pics.load);
-  M_DrawPic((320 - (p ? p.width : 0)) / 2, 4, p);
+  M_DrawPic((320 - (p !== null ? p.width : 0)) / 2, 4, p);
 
   for (let i = 0; i < MAX_SAVEGAMES; i++) {
     M_Print(16, 32 + 8 * i, m_filenames[i]);
@@ -107,7 +107,7 @@ function M_Load_Draw() {
 
 function M_Save_Draw() {
   const p = qc_services.Draw_CachePic(menu_game.pics.save);
-  M_DrawPic((320 - (p ? p.width : 0)) / 2, 4, p);
+  M_DrawPic((320 - (p !== null ? p.width : 0)) / 2, 4, p);
 
   for (let i = 0; i < MAX_SAVEGAMES; i++) {
     M_Print(16, 32 + 8 * i, m_filenames[i]);

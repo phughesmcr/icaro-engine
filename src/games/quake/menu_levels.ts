@@ -290,7 +290,7 @@ function M_GameEpisodes() {
  * menu.c M_NetStart_Change: 6 for hipnotic, 4 for rogue, 7 when registered
  * and 2 for shareware.
  */
-export function M_NumEpisodes() {
+export function M_NumEpisodes(): number {
   if (quake_args_state.hipnotic || quake_args_state.rogue) {
     return M_GameEpisodes().length;
   }

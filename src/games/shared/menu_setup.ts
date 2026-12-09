@@ -50,7 +50,7 @@ let setup_bottom = 0;
 // cursor table, Accept and the mouse hit-test use 4 rows.
 const NUM_SETUP_CMDS = 4;
 
-export function M_Menu_Setup_f() {
+export function M_Menu_Setup_f(): void {
   setKeyDest(key_menu);
   menu_state.m_state = m_setup;
   menu_state.m_entersound = true;
@@ -64,7 +64,7 @@ export function M_Menu_Setup_f() {
 function M_Setup_Draw() {
   M_DrawTransPic(16, 4, qc_services.Draw_CachePic(menu_game.pics.plaque));
   const p = qc_services.Draw_CachePic(menu_game.pics.multiplayer);
-  M_DrawPic((320 - (p ? p.width : 0)) / 2, 4, p);
+  M_DrawPic((320 - (p !== null ? p.width : 0)) / 2, 4, p);
 
   M_Print(64, 40, "Your name");
   M_DrawTextBox(160, 32, 16, 1);

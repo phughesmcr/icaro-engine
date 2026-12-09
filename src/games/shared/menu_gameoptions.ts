@@ -2,6 +2,7 @@
 // the game options menu (Start Game): the room's rules and level, and starting it on
 // the lobby server or in this browser
 
+import type { MenuLevel } from "./menu_game.ts";
 import { cl_name } from "../../core/client/cl_main.ts";
 import {
   SCR_BeginLoadingPlaque,
@@ -88,7 +89,7 @@ let m_createroom_token = 0;
 let startlevel = 0;
 
 /** The level the game options menu points at. */
-export function M_StartLevel() {
+export function M_StartLevel(): MenuLevel {
   const rooms = menu_game.rooms;
   return rooms.level(rooms.episodes()[startepisode].firstLevel + startlevel);
 }
@@ -101,7 +102,7 @@ export function M_GameOptions_ResetLevel(): void {
 
 // GAME OPTIONS MENU (New Game / Host)
 
-export function M_Menu_GameOptions_f() {
+export function M_Menu_GameOptions_f(): void {
   M_CancelCreateRoom();
   menu_game.rooms.recheck();
   // so may the episode list: keep the selection inside it
@@ -140,7 +141,7 @@ export function M_Menu_GameOptions_f() {
 function M_GameOptions_Draw() {
   M_DrawTransPic(16, 4, qc_services.Draw_CachePic(menu_game.pics.plaque));
   const p = qc_services.Draw_CachePic(menu_game.pics.multiplayer);
-  M_DrawPic((320 - (p ? p.width : 0)) / 2, 4, p);
+  M_DrawPic((320 - (p !== null ? p.width : 0)) / 2, 4, p);
 
   // Begin game button
   M_DrawTextBox(152, 32, 10, 1);
@@ -152,7 +153,7 @@ function M_GameOptions_Draw() {
 
   // Game type
   M_Print(0, 64, "        Game Type");
-  if (coop.value) {
+  if (coop.value !== 0) {
     M_Print(160, 64, "Cooperative");
   } else {
     M_Print(160, 64, "Deathmatch");
@@ -221,7 +222,7 @@ function M_GameOptions_Draw() {
   // Start Game's room request: progress, or why it failed
   if (m_createroom_pending === true) {
     M_PrintWhite(0, 160, "Creating room...");
-  } else if (menu_state.m_return_reason) {
+  } else if (menu_state.m_return_reason.length !== 0) {
     M_PrintWhite(0, 160, menu_state.m_return_reason.substring(0, 40));
   } else if (m_host_in_browser) {
     // Web addition: a hidden tab slows or stops the room (host_hidden.ts)
@@ -253,7 +254,7 @@ function M_NetStart_Change(dir: number) {
       break;
 
     case 2: // Game type (coop/deathmatch)
-      Cvar_SetValue("coop", coop.value ? 0 : 1);
+      Cvar_SetValue("coop", coop.value !== 0 ? 0 : 1);
       break;
 
     case 3: { // Teamplay
@@ -352,7 +353,7 @@ function M_CanHostInBrowser() {
 // The room options Start Game sends, from the menu's cvars
 function M_GameOptionValues() {
   return {
-    coop: coop.value ? 1 : 0,
+    coop: coop.value !== 0 ? 1 : 0,
     teamplay: Math.trunc(teamplay.value),
     skill: Math.trunc(skill.value),
     fraglimit: Math.trunc(Cvar_VariableValue("fraglimit")),

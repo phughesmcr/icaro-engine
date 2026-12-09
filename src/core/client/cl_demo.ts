@@ -48,7 +48,7 @@ export function CL_StopPlayback(): void {
   cls.demoplayback = false;
   if (cls.demopaused === true) {
     cls.demopaused = false;
-    cl.paused = false;
+    cl.paused = 0;
   }
 
   cls.demofile = null;

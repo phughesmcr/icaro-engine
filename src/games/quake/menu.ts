@@ -220,7 +220,7 @@ function M_CheckCustomGfx(path: string, basepath: string) {
   return base === null || custom.path_id >= base.path_id;
 }
 
-export function M_Menu_Main_f() {
+export function M_Menu_Main_f(): void {
   M_Main_Open();
   m_main_modsgfx = M_CheckCustomGfx("gfx/menumods.lmp", "gfx/mainmenu.lmp");
 }
@@ -254,7 +254,7 @@ function M_Main_Draw() {
 
   M_DrawTransPic(16, 4, qc_services.Draw_CachePic("gfx/qplaque.lmp"));
   const p = qc_services.Draw_CachePic("gfx/ttl_main.lmp");
-  M_DrawPic((320 - (p ? p.width : 0)) / 2, 4, p);
+  M_DrawPic((320 - (p !== null ? p.width : 0)) / 2, 4, p);
 
   // menu.c M_Main_Draw draws gfx/mainmenu.lmp. The port adds a Continue row
   // above it while in a game. Only that row comes from Icaro's engine pak
@@ -369,7 +369,7 @@ function M_Menu_SinglePlayer_f() {
 function M_SinglePlayer_Draw() {
   M_DrawTransPic(16, 4, qc_services.Draw_CachePic("gfx/qplaque.lmp"));
   const p = qc_services.Draw_CachePic("gfx/ttl_sgl.lmp");
-  M_DrawPic((320 - (p ? p.width : 0)) / 2, 4, p);
+  M_DrawPic((320 - (p !== null ? p.width : 0)) / 2, 4, p);
   M_DrawTransPic(72, 32, qc_services.Draw_CachePic("gfx/sp_menu.lmp"));
   if (m_singleplayer_mapsgfx) {
     M_DrawTransPic(72, 92, qc_services.Draw_CachePic("gfx/sp_maps.lmp"));
@@ -545,7 +545,7 @@ function M_Credits_Touch(_vx: number, vy: number) {
 
 // PUBLIC API
 
-export function M_Init() {
+export function M_Init(): void {
   M_Maps_SetGame(quakeMapsMenu);
   M_InitMenus(quakeMenus);
 

@@ -50,10 +50,9 @@ export interface qpic_t {
   imageData?: ImageData;
 }
 
-// Cached pics
-// name -> { width, height, canvas }. No prototype: CSQC names the pics, and
-// "constructor" must not find Object's
-const cachepics: Record<string, qpic_t> = Object.create(null);
+// Cached pics, by name. A Map: CSQC names the pics, and "constructor" must not
+// find Object's
+const cachepics = new Map<string, qpic_t>();
 
 // 2D overlay canvas
 let overlayCanvas: HTMLCanvasElement | null = null;
@@ -198,7 +197,7 @@ export function Draw_SetCanvasScale(value: number): void {
   _canvasScale = value > 0 ? Draw_GetCanvasScale(value) : 0;
   _calculateUIScale();
 
-  if (overlayCtx) {
+  if (overlayCtx !== null) {
     const scale = _canvasScale > 0 ? _canvasScale : _uiScale;
     overlayCtx.setTransform(scale, 0, 0, scale, 0, 0);
   }
@@ -511,7 +510,7 @@ function _loadConback() {
   if (!pal) return;
 
   const result = COM_FindFile("gfx/conback.lmp");
-  if (!result) {
+  if (result === null) {
     Con_Printf("Couldn't load gfx/conback.lmp\n");
     return;
   }
@@ -534,7 +533,7 @@ function _loadConback() {
   Draw_ConbackVersion(pixels, width, height, draw_chars);
 
   const cs = _qpicToCanvas(width, height, pixels, false);
-  if (!cs) return;
+  if (cs === null) return;
 
   conback = {
     width: _vid.width,
@@ -544,7 +543,7 @@ function _loadConback() {
 }
 
 export function Draw_Init(canvas?: HTMLCanvasElement): void {
-  if (canvas) {
+  if (canvas !== undefined) {
     overlayCanvas = canvas;
     overlayCtx = canvas.getContext("2d");
   } else {
@@ -606,7 +605,7 @@ export function Draw_BeginFrame(): void {
   // clear below
   Draw_ResetClipping();
 
-  if (overlayCtx) {
+  if (overlayCtx !== null) {
     // Reset transform and clear
     overlayCtx.setTransform(1, 0, 0, 1, 0, 0);
     // set with overlayCtx by Draw_Init
@@ -629,7 +628,7 @@ export function Draw_BeginFrame(): void {
  * smoothly scrolled off.
  */
 export function Draw_Character(x: number, y: number, num: number): void {
-  if (!overlayCtx) return;
+  if (overlayCtx === null) return;
 
   num &= 255;
 
@@ -642,7 +641,7 @@ export function Draw_Character(x: number, y: number, num: number): void {
   // Draw character using the charset texture
   // The charset is a 16x16 grid of 8x8 characters (256 total)
   // Characters 0-127 are normal, 128-255 are the alternate (brown/gold) set
-  if (char_canvas) {
+  if (char_canvas !== null) {
     // Character sheet is 16x16 grid of 8x8 chars
     const row = num >> 4; // num is 0..255
     const col = num & 15;
@@ -688,11 +687,11 @@ export function Draw_Alt_String(x: number, y: number, str: string): void {
 }
 
 export function Draw_Pic(x: number, y: number, pic: qpic_t | null): void {
-  if (!overlayCtx || !pic) return;
+  if (overlayCtx === null || pic === null) return;
 
-  if (pic.canvas) {
+  if (pic.canvas !== null) {
     overlayCtx.drawImage(pic.canvas, x, y);
-  } else if (pic.imageData) {
+  } else if (pic.imageData !== undefined) {
     overlayCtx.putImageData(pic.imageData, x, y);
   }
 }
@@ -720,7 +719,7 @@ export function Draw_SubPic(
 ): void {
   if (x < 0 || y < 0 || pic == null) return;
 
-  if (pic.canvas) {
+  if (pic.canvas !== null) {
     // read unchecked: menus draw only after Draw_Init
     overlayCtx!.drawImage(
       pic.canvas,
@@ -831,7 +830,7 @@ export const scr_conalpha = {
  * uses Ironwail's alpha instead.
  */
 export function Draw_ConsoleBackground(lines: number): void {
-  if (!overlayCtx) return;
+  if (overlayCtx === null) return;
 
   let alpha;
   if (scr_conalpha.value < 0) {
@@ -847,7 +846,7 @@ export function Draw_ConsoleBackground(lines: number): void {
   const oldAlpha = overlayCtx.globalAlpha;
   overlayCtx.globalAlpha = alpha;
 
-  if (conback && conback.canvas) {
+  if (conback !== null && conback.canvas !== null) {
     overlayCtx.drawImage(
       conback.canvas,
       0,
@@ -893,9 +892,9 @@ export function Draw_TileClear(
   w: number,
   h: number,
 ): void {
-  if (!overlayCtx) return;
+  if (overlayCtx === null) return;
 
-  if (draw_backtile && draw_backtile.canvas) {
+  if (draw_backtile !== null && draw_backtile.canvas !== null) {
     // the pattern only changes with the context or the tile canvas
     if (
       _tile_pattern === null || _tile_pattern_ctx !== overlayCtx ||
@@ -926,9 +925,9 @@ export function Draw_Fill(
   h: number,
   c: number,
 ): void {
-  if (!overlayCtx) return;
+  if (overlayCtx === null) return;
 
-  if (host_basepal && c >= 0 && c < 256) {
+  if (host_basepal !== null && c >= 0 && c < 256) {
     const r = host_basepal[c * 3];
     const g = host_basepal[c * 3 + 1];
     const b = host_basepal[c * 3 + 2];
@@ -949,7 +948,7 @@ export function Draw_Fill(
 }
 
 export function Draw_FadeScreen(): void {
-  if (!overlayCtx) return;
+  if (overlayCtx === null) return;
 
   overlayCtx.fillStyle = "rgba(0, 0, 0, 0.8)";
   overlayCtx.fillRect(0, 0, _vid.width, _vid.height);
@@ -962,7 +961,7 @@ export function Draw_FadeScreen(): void {
  * Call before beginning any disc IO.
  */
 export function Draw_BeginDisc(): void {
-  if (!draw_disc) return;
+  if (draw_disc === null) return;
   Draw_Pic(_vid.width - 24, 0, draw_disc);
 }
 
@@ -986,7 +985,7 @@ export function Draw_SetClipRect(
   width: number,
   height: number,
 ): void {
-  if (!overlayCtx) return;
+  if (overlayCtx === null) return;
 
   if (_clipping) overlayCtx.restore(); // a scissor replaces the last one; keep save/restore balanced
   overlayCtx.save();
@@ -998,7 +997,7 @@ export function Draw_SetClipRect(
 
 // Draw_ResetClipping -- Ironwail
 export function Draw_ResetClipping(): void {
-  if (!overlayCtx || !_clipping) return;
+  if (overlayCtx === null || !_clipping) return;
 
   overlayCtx.restore();
   _clipping = false;
@@ -1366,7 +1365,8 @@ function _loadQCPic(
     }
   }
 
-  if (cachepics[name] !== undefined) return cachepics[name];
+  const cached = cachepics.get(name);
+  if (cached !== undefined) return cached;
 
   // checked first: Draw_CachePic trusts the header
   const file = COM_FindFile(name);
@@ -1487,7 +1487,7 @@ export function Draw_CachePicFromPNG(
         canvas: cs,
       };
 
-      cachepics[path] = pic;
+      cachepics.set(path, pic);
       resolve(pic);
     };
 
@@ -1505,12 +1505,11 @@ export function Draw_CachePicFromPNG(
  * qpic_t format: int32 width, int32 height, then width*height palette indices.
  */
 export function Draw_CachePic(path: string): qpic_t | null {
-  if (cachepics[path]) {
-    return cachepics[path];
-  }
+  const cached = cachepics.get(path);
+  if (cached !== undefined) return cached;
 
   const result = COM_FindFile(path);
-  if (!result) {
+  if (result === null) {
     Con_Printf("Draw_CachePic: failed to load " + path + "\n");
     return null;
   }
@@ -1546,7 +1545,7 @@ export function Draw_CachePic(path: string): qpic_t | null {
     canvas: cs,
   };
 
-  cachepics[path] = pic;
+  cachepics.set(path, pic);
   return pic;
 }
 
@@ -1559,7 +1558,8 @@ export function Draw_CachePic(path: string): qpic_t | null {
  * "ibar").
  */
 export function Draw_PicFromWad(name: string): qpic_t | null {
-  if (cachepics[name] !== undefined) return cachepics[name];
+  const cached = cachepics.get(name);
+  if (cached !== undefined) return cached;
 
   let lump;
   try {
@@ -1593,6 +1593,6 @@ export function Draw_PicFromWad(name: string): qpic_t | null {
     canvas: cs,
   };
 
-  cachepics[name] = pic;
+  cachepics.set(name, pic);
   return pic;
 }

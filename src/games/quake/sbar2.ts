@@ -74,7 +74,7 @@ export function Sbar2_CanvasScale(
   width: number,
   height: number,
   autoScale: number,
-) {
+): number {
   const max = Math.min(width / 400, height / 225);
   const s = sbarscale > 0 ? sbarscale : autoScale;
   if (s < 1) return 1;
@@ -405,7 +405,7 @@ function Sbar2_DrawFrags() {
  * picked up, and show with the scoreboard. Deviation: Icaro's client has no
  * cl.spawntime, so a level start doesn't show them as Ironwail's does.
  */
-export function Sbar_DrawSigils(style: number) {
+export function Sbar_DrawSigils(style: number): void {
   if (quake_args_state.rogue || (cl.items & (15 << 28)) === 0) return;
   if (cl.stats[STAT_HEALTH] <= 0) return;
 
@@ -479,7 +479,7 @@ function Sbar2_DrawPicAlpha(
  * Ironwail Sbar_Draw, modern branch: the HUD itself, for hudstyle 1 and 2.
  * Sbar_Draw (sbar.ts) calls it, and draws the scoreboard in its place.
  */
-export function Sbar2_Draw(style: number) {
+export function Sbar2_Draw(style: number): void {
   Sbar2_SetCanvas();
 
   const invuln = (cl.items & IT_INVULNERABILITY) !== 0;

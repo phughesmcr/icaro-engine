@@ -2181,7 +2181,7 @@ export function CL_PredictMove(): void {
     cl_pushlatency.value = 0;
   }
 
-  if (cl.paused) {
+  if (cl.paused !== 0) {
     return;
   }
 

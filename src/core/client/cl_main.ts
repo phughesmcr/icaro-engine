@@ -216,7 +216,7 @@ export function CL_ClearState(): void {
   cl.laststop = 0;
   cl.viewheight = 0;
   cl.crouch = 0;
-  cl.paused = false;
+  cl.paused = 0;
   cl.onground = false;
   cl.inwater = false;
   cl.intermission = 0;
