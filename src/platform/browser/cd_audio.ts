@@ -690,6 +690,14 @@ async function CDAudio_PlayBytes(
         // the song ended without repeating, as the element's ended event
         if (attempt === playAttempt && !playLooping) {
           playing = false;
+          wasPlaying = false;
+        }
+      },
+      function () {
+        // bgmusic.c BGM_UpdateStream: a read error stops the music
+        if (attempt === playAttempt) {
+          Con_Printf("Stream read error, stopping.\n");
+          BGM_Stop();
         }
       },
     );
@@ -802,10 +810,13 @@ function CDAudio_StartAttempt(
 
     CDAudio_ApplyVolume();
 
-    // Handle looping via ended event for non-loop mode
+    // bgmusic.c BGM_UpdateStream: a track that ends without looping is
+    // stopped, so nothing is left for CDAudio_Resume to restart. (cd_win.c
+    // keeps wasPlaying here, and unpausing would play the track again.)
     musicElement.onended = function () {
       if (!playLooping) {
         playing = false;
+        wasPlaying = false;
       }
     };
 
