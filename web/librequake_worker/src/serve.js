@@ -15,7 +15,7 @@
 /**
  * Request paths to R2 keys. The paths must be what the client fetches,
  * LQ_DOWNLOAD_BASE + file for each of LQ_RELEASES, under the site's root;
- * cloudflare/librequake/tests/serve_test.js checks that. The keys are the
+ * web/librequake_worker/tests/serve_test.js checks that. The keys are the
  * version folder and file name, as the README uploads them.
  */
 export const LQ_R2_OBJECTS = Object.freeze({

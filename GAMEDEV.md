@@ -184,7 +184,7 @@ The lobby, certificates, WebSocket and browser-hosted rooms are in
   refusal. On that build, the launcher (`?launcher=1`) offers only the game;
   other content needs a link that names its `?base=`. A game in `base/` deploys with plain
   `deno task client-build`. The Workers' `wrangler.jsonc` files
-  (`web/worker/`, `lobby/worker/`, `cloudflare/librequake/`) name this project's domain in
+  (`web/worker/`, `lobby/worker/`, `web/librequake_worker/`) name this project's domain in
   their routes and settings; change them to the user's before the first
   deploy.
 
