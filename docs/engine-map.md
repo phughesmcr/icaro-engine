@@ -7,7 +7,9 @@ loop, not a second sv_*.c. Ironwail and sezero QuakeSpasm stay under Ironwail,
 QuakeSpasm, and Partial. QuakeSpasm-Spiked and FTE are the next section, under
 those filters, still above the file census. A gap both forks share is one row
 tagged QSS and FTE. The same rows grouped by engine area are in
-`engine-by-area.md`, which was rechecked against the code on 2026-12-10.
+`engine-by-area.md`, which
+was rechecked against the code on 2026-12-10: where the two differ,
+`engine-by-area.md` is current.
 
 ## The server is NetQuake
 
@@ -177,7 +179,9 @@ QC pics (gl_draw.ts), trigger-touch
 fix in world.ts, unsigned clipnode children in bsp_tree.ts and Mod_MakeHull0 in mod_brush.ts. These are in src/, so they are confirmation items, not gap
 rows. Its ^ colour markup (pr_ext.c PR_Markup_Parse) is not in src/: gl_draw.ts
 Draw_MarkupStringEx takes only the leading \1 or \2 and draws ^ codes as
-written, as Ironwail (which compiles the markup out) does.
+written, as Ironwail (which compiles the markup out) does. Its ex_centerprint,
+ex_bprint and ex_sprint placeholders are in src/ too: "{#}" means {N}, which
+parseArg (loc_store.ts) accepts.
 
 Confirmation list for features already in src/. Source: Shpoike/Quakespasm
 qsrebase and fte-team/fteqw, compared with src/, December 2026, on top of the
@@ -239,8 +243,7 @@ host_timescale, Viewmodel cvars
 Dynamic resolution, scr_conscale, Tab completion, Demo pause (cls.demopaused),
 snd_umx, bgmusic order, the snd_codec.c music
 codecs, external_vis and external_ents, sv_altnoclip movement
-(the default differs), Noclip, and QSS's ex_centerprint, ex_bprint and ex_sprint
-placeholders (its "{#}" means {N}, which parseArg in loc_store.ts accepts). These are in src/, so they are confirmation
+(the default differs), Noclip. These are in src/, so they are confirmation
 items, not gap rows.
 
 QuakeSpasm volumetric fog is an empty stub in both trees. QuakeSpasm has no demo
@@ -348,8 +351,7 @@ Groups follow the C architecture.
 **Server symbols.**
 
 Each row is a server C file and the module that holds that symbol. sv_user.ts
-matches WinQuake: read every clc_move, then one SV_ClientThink per client per
-frame.
+keeps WinQuake's physics and runs each move of a clc_move as it reads it.
 
 | Verdict | C file | Symbol | In this repo | Upstream |
 | --- | --- | --- | --- | --- |
@@ -472,7 +474,7 @@ from that file are in the server map.
 | Renderer | gl_vidnt.c | VID_Init, the window, and the GL context. | Three.js owns the context (WebGPU, with a WebGL2 fallback). | src/platform/browser/vid.ts, src/platform/vid_state.ts, src/platform/browser/vid_vsync.ts | GLQuake |
 | Platform | snd_mix.c, snd_win.c | S_PaintChannels and the paintbuffer. | A Web Audio graph replaces the mixer. snd_dma.ts still starts and places sounds. | src/core/sound/snd_dma.ts | WinQuake |
 | Platform | cd_audio.c, bgmusic.c | CDAudio_Play, pause, and tracker music. | Music files and a tracker. There is no CD-ROM. | src/platform/browser/audio/cd_audio.ts, bgm_tracker.ts | WinQuake |
-| Platform | net_dgrm.c, net_win.c | Datagram driver and landriver registration. There is no landriver table; NET_Init in net_main.ts registers the browser drivers in net_drivers. net_dgrm.c's NET_Stats_f is in net_main.ts. | WebTransport, WebSocket, and WebRTC replace UDP and IPX. The legacy C drivers are in the software list. | src/app/net_browser.ts | WinQuake |
+| Platform | net_dgrm.c, net_win.c | Datagram driver and landriver registration. There is no landriver table; NET_Init in net_main.ts registers the browser drivers in net_drivers. net_dgrm.c's NET_Stats_f is in net_main.ts. | WebTransport, WebSocket, and WebRTC replace UDP and IPX. The legacy C drivers are in the software list. | src/app/net_browser.ts, src/platform/browser/net/, src/platform/net/ | WinQuake |
 | Renderer | gl_draw.c | Draw_Pic, Draw_Character, Draw_Fill, and cache pics. | Canvas2D, not GL quads. CSQC draw helpers use this same file. | src/core/draw/gl_draw.ts | GLQuake |
 
 ### QuakeWorld and software
