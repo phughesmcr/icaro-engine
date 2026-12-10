@@ -7,6 +7,7 @@ import { SV_BroadcastPrintf } from "./sv_send.ts";
 import {
   Con_DPrintf,
   Con_Printf,
+  Con_Warning,
   MSG_WriteAngle,
   MSG_WriteByte,
   MSG_WriteChar,
@@ -856,7 +857,11 @@ function PF_precache_model(): void {
     for (let i = 0; i < MAX_MODELS; i++) {
       if (SV_Server().model_precache[i] == null) {
         SV_Server().model_precache[i] = s;
-        SV_Server().models[i] = Mod_ForName(s, true);
+        // Quakespasm-Spiked: only the world (model 1) has to load
+        SV_Server().models[i] = Mod_ForName(s, i === 1);
+        if (SV_Server().models[i] === null) {
+          Con_Warning("Mod_LoadModel: " + s + " not found\n");
+        }
         return;
       }
 
