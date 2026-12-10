@@ -138,7 +138,7 @@ export interface netplay_client_result_t {
   replays: number[];
   /**
    * The client's own round trip estimate at the window's end, ms, from the
-   * transport acks (CL_CalcPing); -1 without one
+   * move acks (CL_CalcPing); -1 without one
    */
   ping: number;
   /** Frames the client ran in the window */
