@@ -426,7 +426,7 @@ regressions.
   alone against id, QSS and FTE.
 - **Size:** S. **Confidence:** read.
 
-### V4. Level names are cut to 39 characters
+### V4. Level names are cut to 39 characters **Fixed (#830)**
 
 - **Where:** Client. `src/core/client/cl_parse.ts` `CL_ParseServerInfo`.
   Reference: `QuakeSpasm Quake/client.h` and Ironwail `levelname[128]`
