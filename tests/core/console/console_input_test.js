@@ -1,6 +1,6 @@
 // Console input, scrolling and the console scale.
 import { assertEqual } from "../../support/assert.js";
-import { keyState } from "../../../src/core/keys/key_state.ts";
+import { createKeyState, keyState } from "../../../src/core/keys/key_state.ts";
 import { conState } from "../../../src/core/console/con_state.ts";
 import { game_client_state } from "../../../src/core/game/game_client.ts";
 import { defaultViewportHeightCss } from "../../../src/core/console/con_draw.ts";
@@ -29,6 +29,7 @@ const con = await import("../../../src/core/console/console.ts");
 const { ConsoleBuffer } = await import(
   "../../../src/core/console/con_buffer.ts"
 );
+const { sprintf } = await import("../../../src/core/console/sprintf.ts");
 const { TabCompleter } = await import("../../../src/core/console/con_tab.ts");
 const { COM_AddPack, COM_ListFiles } = await import(
   "../../../src/core/pak/pak.ts"
@@ -1103,6 +1104,49 @@ Deno.test("TabCompleter binary-search maintains sorted unique matches and suppor
     "custom sources sorted and first-wins deduped",
   );
   assertEqual(completer.bashPartial, "sv_", "custom common prefix");
+});
+
+Deno.test("Tab lists matches in Ironwail's columns, limited by con_maxcols", () => {
+  let output = "";
+  let maxCols = 0;
+  const keyLines = [new Uint8Array(256)];
+  const state = createKeyState();
+  const completer = new TabCompleter({
+    commands: () =>
+      ["ab", "ac", "ad", "ae", "af", "ag"].map((name) => ({
+        name,
+      })),
+    safePrintf: (fmt, ...args) => output += sprintf(fmt, ...args),
+    lineWidth: () => 78,
+    maxCols: () => maxCols,
+    keyState: state,
+    keyLines,
+  });
+  const listing = () => {
+    keyLines[0].set([93, 97, 0]); // "]a"
+    completer.reset();
+    state.keyLinePos = 2;
+    output = "";
+    completer.complete();
+    return output;
+  };
+
+  // "ab (command)" is 12 long: 15 with the indent, columns of 16, four in 78
+  const cell = (name) => `   ${name} (command)`;
+  const padded = (name) => `${cell(name)} `;
+  assertEqual(
+    listing(),
+    `\n${padded("ab")}${padded("ac")}${padded("ad")}${cell("ae")}\n` +
+      `${padded("af")}${cell("ag")}\n\n`,
+    "as many as fit",
+  );
+  maxCols = 2;
+  assertEqual(
+    listing(),
+    `\n${padded("ab")}${cell("ac")}\n${padded("ad")}${cell("ae")}\n` +
+      `${padded("af")}${cell("ag")}\n\n`,
+    "con_maxcols 2",
+  );
 });
 
 Deno.test("TabCompleter does not clobber global Cmd_Argc, Cmd_Argv, or Cmd_Args", () => {

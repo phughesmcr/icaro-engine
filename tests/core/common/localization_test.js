@@ -1,5 +1,5 @@
 // 2021 rerelease localisation, ported from Ironwail: LOC_LoadFile parses
-// localization/loc_<language>.txt, and PF_VarString and PF_WriteString
+// localization/loc_<language>.txt, and pfVarString and PF_WriteString
 // resolve "$key" strings (with "{}"/"{N}" placeholders) on the server. The
 // fixture is hand-written, not the commercial file.
 
@@ -15,9 +15,9 @@ import { COM_AddPack } from "../../../src/core/pak/pak.ts";
 import { PR_InitBuiltins } from "../../../src/core/server/pr_cmds.ts";
 import { OFS_PARM0 } from "../../../src/core/progs/pr_comp.ts";
 import {
-  PR_AppendString,
-  PR_ClearZoneStrings,
-  PR_SetStringsData,
+  prAppendString,
+  prClearZoneStrings,
+  prSetStringsData,
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
 } from "../../../src/core/progs/progs.ts";
@@ -134,54 +134,54 @@ function useLanguage(lang) {
 // Fresh globals, string table and builtins; returns a restore function
 function setupProgs() {
   const saved = {
-    pr_builtins: qcvm.pr_builtins,
-    pr_numbuiltins: qcvm.pr_numbuiltins,
-    pr_globals_float: qcvm.pr_globals_float,
-    pr_globals_int: qcvm.pr_globals_int,
-    pr_strings_data: qcvm.pr_strings_data,
-    pr_string_temp_ofs: qcvm.pr_string_temp_ofs,
-    pr_argc: qcvm.pr_argc,
+    prBuiltins: qcvm.prBuiltins,
+    prNumbuiltins: qcvm.prNumbuiltins,
+    prGlobalsFloat: qcvm.prGlobalsFloat,
+    prGlobalsInt: qcvm.prGlobalsInt,
+    prStringsData: qcvm.prStringsData,
+    prStringTempOfs: qcvm.prStringTempOfs,
+    prArgc: qcvm.prArgc,
     sv: server_context.sv,
   };
 
   const buffer = new ArrayBuffer(64 * 4);
-  qcvm.pr_globals_float = new Float32Array(buffer);
-  qcvm.pr_globals_int = new Int32Array(buffer);
-  PR_SetStringsData(new Uint8Array(1 + STRINGTEMP_BUFFERS * STRINGTEMP_LENGTH));
-  qcvm.pr_string_temp_ofs = 1;
-  PR_ClearZoneStrings();
+  qcvm.prGlobalsFloat = new Float32Array(buffer);
+  qcvm.prGlobalsInt = new Int32Array(buffer);
+  prSetStringsData(new Uint8Array(1 + STRINGTEMP_BUFFERS * STRINGTEMP_LENGTH));
+  qcvm.prStringTempOfs = 1;
+  prClearZoneStrings();
   PR_InitBuiltins();
 
   return () => {
-    qcvm.pr_builtins = saved.pr_builtins;
-    qcvm.pr_numbuiltins = saved.pr_numbuiltins;
-    qcvm.pr_globals_float = saved.pr_globals_float;
-    qcvm.pr_globals_int = saved.pr_globals_int;
-    PR_SetStringsData(saved.pr_strings_data);
-    qcvm.pr_string_temp_ofs = saved.pr_string_temp_ofs;
-    qcvm.pr_argc = saved.pr_argc;
+    qcvm.prBuiltins = saved.prBuiltins;
+    qcvm.prNumbuiltins = saved.prNumbuiltins;
+    qcvm.prGlobalsFloat = saved.prGlobalsFloat;
+    qcvm.prGlobalsInt = saved.prGlobalsInt;
+    prSetStringsData(saved.prStringsData);
+    qcvm.prStringTempOfs = saved.prStringTempOfs;
+    qcvm.prArgc = saved.prArgc;
     server_context.sv = saved.sv;
-    PR_ClearZoneStrings();
+    prClearZoneStrings();
   };
 }
 
 // Calls builtin n with numbers (floats), strings or { ent } as parameters
 function call(n, ...parms) {
-  qcvm.pr_argc = parms.length;
+  qcvm.prArgc = parms.length;
   parms.forEach((p, i) => {
     const o = OFS_PARM0 + i * 3;
     if (typeof p === "string") {
-      qcvm.pr_globals_int[o] = PR_AppendString(p);
+      qcvm.prGlobalsInt[o] = prAppendString(p);
     } else if (typeof p === "object") {
-      qcvm.pr_globals_int[o] = p.ent;
+      qcvm.prGlobalsInt[o] = p.ent;
     } else {
-      qcvm.pr_globals_float[o] = p;
+      qcvm.prGlobalsFloat[o] = p;
     }
   });
-  qcvm.pr_builtins[n]();
+  qcvm.prBuiltins[n]();
 }
 
-// dprint (#25) runs PF_VarString( 0 ) and hands the result to conDPrintf
+// dprint (#25) runs pfVarString( 0 ) and hands the result to conDPrintf
 function dprint(...strings) {
   dprinted.length = 0;
   call(25, ...strings);
@@ -378,7 +378,7 @@ Deno.test("sprint, centerprint and WriteString send the resolved text", () => {
       datagram,
     };
 
-    // sprint(client, s, ...): PF_VarString( 1 ) takes its arguments after the format
+    // sprint(client, s, ...): pfVarString( 1 ) takes its arguments after the format
     call(24, { ent: 1 }, "$qc_item_health", "15");
     assertEqual(
       readSvcString(message, svc_print),

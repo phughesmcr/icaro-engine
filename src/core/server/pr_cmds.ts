@@ -55,8 +55,8 @@ import {
   OFS_RETURN,
 } from "../progs/pr_comp.ts";
 import {
+  type Edict,
   EDICT_NUM,
-  type edict_t,
   EDICT_TO_PROG,
   G_EDICT,
   G_EDICTNUM,
@@ -67,22 +67,22 @@ import {
   G_STRING,
   G_VECTOR,
   NUM_FOR_EDICT,
-  PR_BuiltinEdict,
-  PR_Edicts,
-  PR_GetString,
-  PR_HostError,
-  PR_SetTempString,
-  PR_strcmp_ofs,
+  prBuiltinEdict,
+  prEdicts,
+  prGetString,
+  prHostError,
+  prSetTempString,
+  prStrcmpOfs,
   RETURN_EDICT,
 } from "../progs/progs.ts";
-import { Q_FloatToInt } from "../progs/pr_sprintf.ts";
+import { qFloatToInt } from "../progs/pr_sprintf.ts";
 import {
-  ED_Alloc,
-  ED_FindFieldOffset,
-  ED_Free,
-  ED_PrintEdicts,
-  ED_PrintNum,
-  pr_extfields,
+  edAlloc,
+  edFindFieldOffset,
+  edFree,
+  edPrintEdicts,
+  edPrintNum,
+  prExtfields,
 } from "../progs/pr_edict.ts";
 import {
   PF_particleeffectnum,
@@ -91,8 +91,8 @@ import {
 } from "./pr_particles.ts";
 import { sv_gravity } from "../common/phys_cvars.ts";
 import { SV_CheckVelocity, sv_maxvelocity } from "./sv_phys.ts";
-import { ED_Print } from "../progs/pr_print.ts";
-import { PR_RunError } from "../progs/pr_exec.ts";
+import { edPrint } from "../progs/pr_print.ts";
+import { prRunError } from "../progs/pr_exec.ts";
 import {
   MOVE_NORMAL,
   SV_LeafTree,
@@ -166,95 +166,95 @@ import {
   TEDP_PARTICLERAIN,
   TEDP_PARTICLESNOW,
 } from "../common/protocol_defs.ts";
-import { type builtin_t, PR_GlobalStruct, qcvm } from "../progs/progs_state.ts";
+import { type Builtin, prGlobalStruct, qcvm } from "../progs/progs_state.ts";
 import { PR_ParmKey } from "./progdefs.ts";
 import { server_context, SV_Server } from "../host/server_context.ts";
 import {
-  PF_acos,
-  PF_anglemod,
-  PF_ArgC,
-  PF_ArgV,
-  PF_asin,
-  PF_atan,
-  PF_atan2,
-  PF_bound,
-  PF_break,
-  PF_ceil,
-  PF_checkcommand,
-  PF_checkextension,
-  PF_chr2str,
-  PF_Cos,
-  PF_crossproduct,
-  PF_cvar,
-  PF_cvar_defstring,
-  PF_cvar_set,
-  PF_cvar_string,
-  PF_cvar_type,
-  PF_dprint,
-  PF_etos,
-  PF_fabs,
-  PF_Fixme,
-  PF_floor,
-  PF_ftoi,
-  PF_ftos,
-  PF_htos,
-  PF_infoadd,
-  PF_infoget,
-  PF_itof,
-  PF_itos,
-  PF_localcmd,
-  PF_max,
-  PF_min,
-  PF_mod,
-  PF_normalize,
-  PF_pow,
-  PF_print,
-  PF_random,
-  PF_randomvec,
-  PF_rint,
-  PF_Sin,
-  PF_sprintf,
-  PF_Sqrt,
-  PF_stof,
-  PF_stoh,
-  PF_stoi,
-  PF_stov,
-  PF_str2chr,
-  PF_strcat,
-  PF_strconv,
-  PF_strdecolorize,
-  PF_strftime,
-  PF_strireplace,
-  PF_strlen,
-  PF_strlennocol,
-  PF_strncasecmp,
-  PF_strncmp,
-  PF_strpad,
-  PF_strreplace,
-  PF_strstrofs,
-  PF_strtolower,
-  PF_strtoupper,
-  PF_strunzone,
-  PF_strzone,
-  PF_substring,
-  PF_tan,
-  PF_Tokenize,
-  PF_tokenize_console,
-  PF_tokenizebyseparator,
-  PF_traceoff,
-  PF_traceon,
-  PF_VarString,
-  PF_vectoangles,
-  PF_vectorvectors,
-  PF_vectoyaw,
-  PF_vlen,
-  PF_vtos,
-  PR_ClearQCTokens,
+  pfAcos,
+  pfAnglemod,
+  pfArgC,
+  pfArgV,
+  pfAsin,
+  pfAtan,
+  pfAtan2,
+  pfBound,
+  pfBreak,
+  pfCeil,
+  pfCheckcommand,
+  pfCheckextension,
+  pfChr2str,
+  pfCos,
+  pfCrossproduct,
+  pfCvar,
+  pfCvarDefstring,
+  pfCvarSet,
+  pfCvarString,
+  pfCvarType,
+  pfDprint,
+  pfEtos,
+  pfFabs,
+  pfFixme,
+  pfFloor,
+  pfFtoi,
+  pfFtos,
+  pfHtos,
+  pfInfoadd,
+  pfInfoget,
+  pfItof,
+  pfItos,
+  pfLocalcmd,
+  pfMax,
+  pfMin,
+  pfMod,
+  pfNormalize,
+  pfPow,
+  pfPrint,
+  pfRandom,
+  pfRandomvec,
+  pfRint,
+  pfSin,
+  pfSprintf,
+  pfSqrt,
+  pfStof,
+  pfStoh,
+  pfStoi,
+  pfStov,
+  pfStr2chr,
+  pfStrcat,
+  pfStrconv,
+  pfStrdecolorize,
+  pfStrftime,
+  pfStrireplace,
+  pfStrlen,
+  pfStrlennocol,
+  pfStrncasecmp,
+  pfStrncmp,
+  pfStrpad,
+  pfStrreplace,
+  pfStrstrofs,
+  pfStrtolower,
+  pfStrtoupper,
+  pfStrunzone,
+  pfStrzone,
+  pfSubstring,
+  pfTan,
+  pfTokenize,
+  pfTokenizebyseparator,
+  pfTokenizeConsole,
+  pfTraceoff,
+  pfTraceon,
+  pfVarString,
+  pfVectoangles,
+  pfVectorvectors,
+  pfVectoyaw,
+  pfVlen,
+  pfVtos,
+  prClearQCTokens,
 } from "../progs/pr_builtins.ts";
 
 // BUILT-IN FUNCTIONS
 
-// svs.clients and qcvm.pr_xfunction carry "!": a builtin runs only from loaded
+// svs.clients and qcvm.prXfunction carry "!": a builtin runs only from loaded
 // progs on a running server, and C reads them unchecked.
 
 /**
@@ -264,16 +264,16 @@ import {
  * error(value)
  */
 function PF_error(): void {
-  const s = PF_VarString(0);
+  const s = pfVarString(0);
   conPrintf(
     "======SERVER ERROR in %s:\n%s\n",
-    PR_GetString(qcvm.pr_xfunction!.s_name),
+    prGetString(qcvm.prXfunction!.sName),
     s,
   );
-  const ed = PR_BuiltinEdict(PR_GlobalStruct().self);
-  ED_Print(ed);
+  const ed = prBuiltinEdict(prGlobalStruct().self);
+  edPrint(ed);
 
-  PR_HostError("Program error");
+  prHostError("Program error");
 }
 
 /**
@@ -283,15 +283,15 @@ function PF_error(): void {
  * objerror(value)
  */
 function PF_objerror(): void {
-  const s = PF_VarString(0);
+  const s = pfVarString(0);
   conPrintf(
     "======OBJECT ERROR in %s:\n%s\n",
-    PR_GetString(qcvm.pr_xfunction!.s_name),
+    prGetString(qcvm.prXfunction!.sName),
     s,
   );
-  const ed = PR_BuiltinEdict(PR_GlobalStruct().self);
-  ED_Print(ed);
-  ED_Free(ed);
+  const ed = prBuiltinEdict(prGlobalStruct().self);
+  edPrint(ed);
+  edFree(ed);
 
   // Deviation from id's C, which called Host_Error( "Program error" ) here
   // and ended the level. Ironwail and QuakeSpasm comment it out (johnfitz:
@@ -304,7 +304,7 @@ function PF_objerror(): void {
  */
 function PF_makevectors(): void {
   const ang = G_VECTOR(OFS_PARM0);
-  const globals = PR_GlobalStruct();
+  const globals = prGlobalStruct();
   const forward = globals.v_forward;
   const right = globals.v_right;
   const up = globals.v_up;
@@ -331,7 +331,7 @@ function PF_setsize(): void {
 
   for (let i = 0; i < 3; i++) {
     if (min[i] > max[i]) {
-      PR_RunError("backwards mins/maxs");
+      prRunError("backwards mins/maxs");
     }
   }
 
@@ -359,7 +359,7 @@ function PF_setmodel(): void {
       i >= SV_Server().model_precache.length ||
       SV_Server().model_precache[i] == null
     ) {
-      PR_RunError("no precache: " + m + "\n");
+      prRunError("no precache: " + m + "\n");
     }
   }
 
@@ -393,7 +393,7 @@ function PF_setmodel(): void {
  * bprint(value)
  */
 function PF_bprint(): void {
-  const s = PF_VarString(0);
+  const s = pfVarString(0);
   SV_BroadcastPrintf("%s", s);
 }
 
@@ -404,7 +404,7 @@ function PF_bprint(): void {
  */
 function PF_sprint(): void {
   const entnum = G_EDICTNUM(OFS_PARM0);
-  const s = PF_VarString(1);
+  const s = pfVarString(1);
 
   if (entnum < 1 || entnum > (svs.maxclients || 1)) {
     conPrintf("tried to sprint to a non-client\n");
@@ -425,7 +425,7 @@ function PF_sprint(): void {
  */
 function PF_centerprint(): void {
   const entnum = G_EDICTNUM(OFS_PARM0);
-  const s = PF_VarString(1);
+  const s = pfVarString(1);
 
   if (entnum < 1 || entnum > (svs.maxclients || 1)) {
     conPrintf("tried to sprint to a non-client\n");
@@ -539,15 +539,15 @@ function PF_sound(): void {
   // Quakespasm-Spiked, SV_StartSound clamps a volume over 1 and takes
   // channels up to 255.
   if (volume < 0) {
-    PR_HostError("SV_StartSound: volume = " + volume);
+    prHostError("SV_StartSound: volume = " + volume);
   }
 
   if (attenuation < 0 || attenuation > 4) {
-    PR_HostError("SV_StartSound: attenuation = " + attenuation.toFixed(6));
+    prHostError("SV_StartSound: attenuation = " + attenuation.toFixed(6));
   }
 
   if (channel < 0 || channel > 255) {
-    PR_HostError("SV_StartSound: channel = " + channel);
+    prHostError("SV_StartSound: channel = " + channel);
   }
 
   SV_StartSound(entity, channel, sample, volume, attenuation);
@@ -609,7 +609,7 @@ function PF_traceline(): void {
 
 // the trace_ globals of traceline and tracetoss
 function PR_SetTraceGlobals(trace: trace_t): void {
-  const globals = PR_GlobalStruct();
+  const globals = prGlobalStruct();
   globals.trace_allsolid = trace.allsolid ? 1 : 0;
   globals.trace_startsolid = trace.startsolid ? 1 : 0;
   globals.trace_fraction = trace.fraction;
@@ -620,7 +620,7 @@ function PR_SetTraceGlobals(trace: trace_t): void {
     globals.trace_ent = EDICT_TO_PROG(trace.ent);
   } else {
     globals.trace_ent = EDICT_TO_PROG(
-      PR_Edicts()[0],
+      prEdicts()[0],
     );
   }
   globals.trace_inopen = trace.inopen ? 1 : 0;
@@ -636,13 +636,13 @@ function PR_SetTraceGlobals(trace: trace_t): void {
  */
 function PF_tracetoss(): void {
   const ent = G_EDICT(OFS_PARM0);
-  if (ent === PR_Edicts()[0]) {
+  if (ent === prEdicts()[0]) {
     conWarning("tracetoss: can not use world entity\n");
   }
   const ignore = G_EDICT(OFS_PARM1);
 
-  const own = pr_extfields.gravity >= 0 ?
-    ent._fieldAccessor.getFloat(pr_extfields.gravity) :
+  const own = prExtfields.gravity >= 0 ?
+    ent._fieldAccessor.getFloat(prExtfields.gravity) :
     0;
   const gravity = (own !== 0 ? own : 1) * sv_gravity.value * 0.05;
   const origin = new Float32Array(ent.v.origin);
@@ -824,20 +824,20 @@ function PF_checkclient(): void {
   // return check if it might be visible
   const ent = EDICT_NUM(sv.lastcheck);
   if (ent.free || ent.v.health <= 0) {
-    RETURN_EDICT(PR_Edicts()[0]);
+    RETURN_EDICT(prEdicts()[0]);
     return;
   }
 
   // if current entity can't possibly see the check entity, return 0
   if (sv.worldmodel !== null && checkpvs) {
-    const self = PR_BuiltinEdict(PR_GlobalStruct().self);
+    const self = prBuiltinEdict(prGlobalStruct().self);
     const view = checkclient_view;
     vectorAdd(self.v.origin, self.v.view_ofs, view);
     // get leaf index: leaf._leafIndex is set during BSP load
     const l = PF_LeafIndexForPoint(view, sv.worldmodel, self.index) -
       1;
     if (l < 0 || !(checkpvs[l >> 3] & (1 << (l & 7)))) {
-      RETURN_EDICT(PR_Edicts()[0]);
+      RETURN_EDICT(prEdicts()[0]);
       return;
     }
   }
@@ -854,7 +854,7 @@ function PF_checkclient(): void {
 function PF_stuffcmd(): void {
   const entnum = G_EDICTNUM(OFS_PARM0);
   if (entnum < 1 || entnum > (svs.maxclients || 1)) {
-    PR_RunError("Parm 0 not a client");
+    prRunError("Parm 0 not a client");
   }
 
   const str = G_STRING(OFS_PARM1);
@@ -871,7 +871,7 @@ function PF_stuffcmd(): void {
  * findradius (origin, radius)
  */
 function PF_findradius(): void {
-  let chain = PR_Edicts()[0];
+  let chain = prEdicts()[0];
 
   const org = G_VECTOR(OFS_PARM0);
   const rad = G_FLOAT(OFS_PARM1);
@@ -902,7 +902,7 @@ function PF_findradius(): void {
 }
 
 function PF_Spawn(): void {
-  const ed = ED_Alloc();
+  const ed = edAlloc();
   RETURN_EDICT(ed);
 }
 
@@ -921,7 +921,7 @@ function PF_Remove(): void {
     );
     return;
   }
-  ED_Free(ed);
+  edFree(ed);
 }
 
 // entity (entity start, .string field, string match) find = #5;
@@ -940,18 +940,18 @@ function PF_Find(): void {
     if (ed.free) {
       continue;
     }
-    if (PR_strcmp_ofs(ed._intView[f], s) === 0) {
+    if (prStrcmpOfs(ed._intView[f], s) === 0) {
       RETURN_EDICT(ed);
       return;
     }
   }
 
-  RETURN_EDICT(PR_Edicts()[0]);
+  RETURN_EDICT(prEdicts()[0]);
 }
 
 function PR_CheckEmptyString(s: string | null): void {
   if (s == null || s.length === 0 || s.charCodeAt(0) <= 32) {
-    PR_RunError("Bad string");
+    prRunError("Bad string");
   }
 }
 
@@ -960,7 +960,7 @@ function PR_CheckEmptyString(s: string | null): void {
 // svcdp_precache). id errors for both.
 function PR_CheckLatePrecache(names: (string | null)[], name: string): void {
   if (SV_Server().state !== ss_loading && !names?.includes(name)) {
-    PR_RunError("PF_Precache_*: Precache can only be done in spawn functions");
+    prRunError("PF_Precache_*: Precache can only be done in spawn functions");
   }
 }
 
@@ -988,7 +988,7 @@ function PF_precache_sound(): void {
       }
     }
 
-    PR_RunError("PF_precache_sound: overflow");
+    prRunError("PF_precache_sound: overflow");
   }
 }
 
@@ -1016,22 +1016,22 @@ function PF_precache_model(): void {
       }
     }
 
-    PR_RunError("PF_precache_model: overflow");
+    prRunError("PF_precache_model: overflow");
   }
 }
 
 function PF_coredump(): void {
-  ED_PrintEdicts();
+  edPrintEdicts();
 }
 
 function PF_eprint(): void {
-  ED_PrintNum(G_EDICTNUM(OFS_PARM0));
+  edPrintNum(G_EDICTNUM(OFS_PARM0));
 }
 
 /** float(float yaw, float dist) walkmove */
 function PF_walkmove(): void {
-  const globals = PR_GlobalStruct();
-  const ent = PR_BuiltinEdict(globals.self);
+  const globals = prGlobalStruct();
+  const ent = prBuiltinEdict(globals.self);
   const yaw = G_FLOAT(OFS_PARM0);
   const dist = G_FLOAT(OFS_PARM1);
 
@@ -1047,19 +1047,19 @@ function PF_walkmove(): void {
   move[2] = 0;
 
   // save program state, because SV_movestep may call other progs
-  const oldf = qcvm.pr_xfunction;
+  const oldf = qcvm.prXfunction;
   const oldself = globals.self;
 
   G_FLOAT_SET(OFS_RETURN, SV_movestep(ent, move, true) ? 1 : 0);
 
   // restore program state
-  qcvm.pr_xfunction = oldf;
+  qcvm.prXfunction = oldf;
   globals.self = oldself;
 }
 
 /** void() droptofloor */
 function PF_droptofloor(): void {
-  const ent = PR_BuiltinEdict(PR_GlobalStruct().self);
+  const ent = prBuiltinEdict(prGlobalStruct().self);
 
   const end = droptofloor_end;
   vectorCopy(ent.v.origin, end);
@@ -1137,7 +1137,7 @@ function PF_nextent(): void {
   while (true) {
     i++;
     if (i === SV_Server().num_edicts) {
-      RETURN_EDICT(PR_Edicts()[0]);
+      RETURN_EDICT(prEdicts()[0]);
       return;
     }
 
@@ -1169,7 +1169,7 @@ function PF_aim(): void {
   start[2] += 20;
 
   // try sending a trace straight
-  const globals = PR_GlobalStruct();
+  const globals = prGlobalStruct();
   vectorCopy(globals.v_forward, dir);
   vectorMA(start, 2048, dir, end);
   // Not in C: a player's aim, like its traceline, finds the others where its
@@ -1250,7 +1250,7 @@ function PF_aim(): void {
 
 /** This was a major timewaster in progs, so it was converted to C */
 function PF_changeyaw(): void {
-  const ent = PR_BuiltinEdict(PR_GlobalStruct().self);
+  const ent = prBuiltinEdict(prGlobalStruct().self);
   const current = anglemod(ent.v.angles[1]);
   const ideal = ent.v.ideal_yaw;
   const speed = ent.v.yaw_speed;
@@ -1297,10 +1297,10 @@ function WriteDest(): SizeBuf | null {
     case MSG_BROADCAST:
       return SV_Server().datagram;
     case MSG_ONE: {
-      const ent = PR_BuiltinEdict(PR_GlobalStruct().msg_entity);
+      const ent = prBuiltinEdict(prGlobalStruct().msg_entity);
       const entnum = NUM_FOR_EDICT(ent);
       if (entnum < 1 || entnum > (svs.maxclients || 1)) {
-        PR_RunError("WriteDest: not a client");
+        prRunError("WriteDest: not a client");
         return null;
       }
 
@@ -1313,7 +1313,7 @@ function WriteDest(): SizeBuf | null {
     case MSG_INIT:
       return PF_Signon();
     default:
-      PR_RunError("WriteDest: bad destination");
+      prRunError("WriteDest: bad destination");
       return null;
   }
 }
@@ -1364,7 +1364,7 @@ function PF_makestatic(): void {
 
   //johnfitz -- don't send invisible static entities
   if (ent.alpha === ENTALPHA_ZERO) {
-    ED_Free(ent);
+    edFree(ent);
     return;
   }
   //johnfitz
@@ -1389,7 +1389,7 @@ function PF_makestatic(): void {
   SV_WriteStaticEffects(ent);
 
   // throw the entity away now
-  ED_Free(ent);
+  edFree(ent);
 }
 
 /**
@@ -1401,7 +1401,7 @@ function PF_makestatic(): void {
  * @see FTEQW engine/server/pr_cmds.c PR_FallbackSpawn_Misc_Model,
  *   PR_FallbackSpawn_Func_Detail
  */
-function PF_SpawnFallback(ent: edict_t, classname: string): boolean {
+function PF_SpawnFallback(ent: Edict, classname: string): boolean {
   const isStatic = classname === "misc_model" ||
     classname === "func_detail_illusionary";
   if (
@@ -1412,7 +1412,7 @@ function PF_SpawnFallback(ent: edict_t, classname: string): boolean {
     return false;
   }
 
-  const mdl = ED_FindFieldOffset("mdl");
+  const mdl = edFindFieldOffset("mdl");
   if (ent.v.model === 0 && mdl >= 0) {
     ent.v.model = ent._fieldAccessor.getInt32(mdl);
   }
@@ -1420,13 +1420,13 @@ function PF_SpawnFallback(ent: edict_t, classname: string): boolean {
   // Deviations: QSS and FTE give an entity with no model "*null", and a
   // missing model costs them a warning. Here such an entity is freed, as is
   // one naming a format the model loader would stop on (a map's .md3).
-  const name = PR_GetString(ent.v.model);
+  const name = prGetString(ent.v.model);
   const mod = /^\*|\.(mdl|spr|bsp)$/i.test(name) ?
     Mod_ForName(name, false) :
     null;
   if (mod === null || (!isStatic && mod.type !== mod_brush)) {
     if (name !== "") conPrintf("%s: can't use model %s\n", classname, name);
-    ED_Free(ent);
+    edFree(ent);
     return true;
   }
 
@@ -1455,13 +1455,13 @@ function PF_setspawnparms(): void {
   const ent = G_EDICT(OFS_PARM0);
   const i = NUM_FOR_EDICT(ent);
   if (i < 1 || i > svs.maxclients) {
-    PR_RunError("Entity is not a client");
+    prRunError("Entity is not a client");
   }
 
   // copy spawn parms out of the client_t
   const client = svs.clients[i - 1];
   for (let j = 0; j < 16; j++) { // NUM_SPAWN_PARMS = 16
-    PR_GlobalStruct()[PR_ParmKey(j)] = client.spawn_parms[j];
+    prGlobalStruct()[PR_ParmKey(j)] = client.spawn_parms[j];
   }
 }
 
@@ -1608,7 +1608,7 @@ function infoKey(entnum: number, key: string): string | null {
  */
 function PF_infokey(): void {
   const r = infoKey(G_EDICTNUM(OFS_PARM0), G_STRING(OFS_PARM1));
-  G_INT_SET(OFS_RETURN, r !== null ? PR_SetTempString(r) : 0);
+  G_INT_SET(OFS_RETURN, r !== null ? prSetTempString(r) : 0);
 }
 
 /**
@@ -1667,8 +1667,8 @@ function PR_CustomStat(idx: number, type: number): customstat_t | null {
  * although Arcane Dimensions asks for string stats.
  */
 function PF_clientstat(): void {
-  const idx = Q_FloatToInt(G_FLOAT(OFS_PARM0));
-  const type = Q_FloatToInt(G_FLOAT(OFS_PARM1));
+  const idx = qFloatToInt(G_FLOAT(OFS_PARM0));
+  const type = qFloatToInt(G_FLOAT(OFS_PARM1));
   const fldofs = G_INT(OFS_PARM2);
   const stat = PR_CustomStat(idx, type);
   if (stat === null) {
@@ -1707,7 +1707,7 @@ function PF_clientcommand(): void {
  */
 function PF_setcolors(): void {
   const i = G_EDICTNUM(OFS_PARM0) - 1;
-  const colors = Q_FloatToInt(G_FLOAT(OFS_PARM1)) & 255;
+  const colors = qFloatToInt(G_FLOAT(OFS_PARM1)) & 255;
   if (i < 0 || i >= svs.maxclients) {
     conPrintf("tried to setcolor a non-client\n");
     return;
@@ -1728,20 +1728,20 @@ function PF_setcolors(): void {
 // This matches the C pr_builtin[] array exactly
 
 const pr_builtin = [
-  PF_Fixme, // #0
+  pfFixme, // #0
   PF_makevectors, // void(entity e) makevectors = #1;
   PF_setorigin, // void(entity e, vector o) setorigin = #2;
   PF_setmodel, // void(entity e, string m) setmodel = #3;
   PF_setsize, // void(entity e, vector min, vector max) setsize = #4;
-  PF_Fixme, // void(entity e, vector min, vector max) setabssize = #5;
-  PF_break, // void() break = #6;
-  PF_random, // float() random = #7;
+  pfFixme, // void(entity e, vector min, vector max) setabssize = #5;
+  pfBreak, // void() break = #6;
+  pfRandom, // float() random = #7;
   PF_sound, // void(entity e, float chan, string samp) sound = #8;
-  PF_normalize, // vector(vector v) normalize = #9;
+  pfNormalize, // vector(vector v) normalize = #9;
   PF_error, // void(string e) error = #10;
   PF_objerror, // void(string e) objerror = #11;
-  PF_vlen, // float(vector v) vlen = #12;
-  PF_vectoyaw, // float(vector v) vectoyaw = #13;
+  pfVlen, // float(vector v) vlen = #12;
+  pfVectoyaw, // float(vector v) vectoyaw = #13;
   PF_Spawn, // entity() spawn = #14;
   PF_Remove, // void(entity e) remove = #15;
   PF_traceline, // float(vector v1, vector v2, float tryents) traceline = #16;
@@ -1753,33 +1753,33 @@ const pr_builtin = [
   PF_findradius, // entity(vector org, float rad) findradius = #22;
   PF_bprint, // void(string s) bprint = #23;
   PF_sprint, // void(entity client, string s) sprint = #24;
-  PF_dprint, // void(string s) dprint = #25;
-  PF_ftos, // void(string s) ftos = #26;
-  PF_vtos, // void(string s) vtos = #27;
+  pfDprint, // void(string s) dprint = #25;
+  pfFtos, // void(string s) ftos = #26;
+  pfVtos, // void(string s) vtos = #27;
   PF_coredump, // #28
-  PF_traceon, // #29
-  PF_traceoff, // #30
+  pfTraceon, // #29
+  pfTraceoff, // #30
   PF_eprint, // void(entity e) debug print an entire entity = #31
   PF_walkmove, // float(float yaw, float dist) walkmove = #32
-  PF_Fixme, // #33
+  pfFixme, // #33
   PF_droptofloor, // #34
   PF_lightstyle, // #35
-  PF_rint, // #36
-  PF_floor, // #37
-  PF_ceil, // #38
-  PF_Fixme, // #39
+  pfRint, // #36
+  pfFloor, // #37
+  pfCeil, // #38
+  pfFixme, // #39
   PF_checkbottom, // #40
   PF_pointcontents, // #41
-  PF_Fixme, // #42
-  PF_fabs, // #43
+  pfFixme, // #42
+  pfFabs, // #43
   PF_aim, // #44
-  PF_cvar, // #45
-  PF_localcmd, // #46
+  pfCvar, // #45
+  pfLocalcmd, // #46
   PF_nextent, // #47
   PF_particle, // #48
   PF_changeyaw, // #49
-  PF_Fixme, // #50
-  PF_vectoangles, // #51
+  pfFixme, // #50
+  pfVectoangles, // #51
 
   PF_WriteByte, // #52
   PF_WriteChar, // #53
@@ -1790,22 +1790,22 @@ const pr_builtin = [
   PF_WriteString, // #58
   PF_WriteEntity, // #59
 
-  PF_Fixme, // #60 (Quake2: sin; set from pr_extbuiltins)
-  PF_Fixme, // #61 (Quake2: cos; set from pr_extbuiltins)
-  PF_Fixme, // #62 (Quake2: sqrt; set from pr_extbuiltins)
-  PF_Fixme, // #63 (Quake2: changepitch)
-  PF_Fixme, // #64 (Quake2: TraceToss)
-  PF_Fixme, // #65 (Quake2: etos; set from pr_extbuiltins)
-  PF_Fixme, // #66 (Quake2: WaterMove)
+  pfFixme, // #60 (Quake2: sin; set from pr_extbuiltins)
+  pfFixme, // #61 (Quake2: cos; set from pr_extbuiltins)
+  pfFixme, // #62 (Quake2: sqrt; set from pr_extbuiltins)
+  pfFixme, // #63 (Quake2: changepitch)
+  pfFixme, // #64 (Quake2: TraceToss)
+  pfFixme, // #65 (Quake2: etos; set from pr_extbuiltins)
+  pfFixme, // #66 (Quake2: WaterMove)
 
   SV_MoveToGoal, // #67
   PF_precache_file, // #68
   PF_makestatic, // #69
 
   PF_changelevel, // #70
-  PF_Fixme, // #71
+  pfFixme, // #71
 
-  PF_cvar_set, // #72
+  pfCvarSet, // #72
   PF_centerprint, // #73
 
   PF_ambientsound, // #74
@@ -1902,7 +1902,7 @@ const pr_builtin_names = [
 ];
 
 // Extension builtins: Ironwail's pr_builtindefs past id's #1-#78, in its
-// order and with its numbers and extension tags (pr_extnames; null for none).
+// order and with its numbers and extension tags (prExtnames; null for none).
 // Number 0 means Ironwail gives it none: QuakeC declares it "= #0" and
 // PR_InitProgsBuiltins binds it by name to a slot counting down from the top
 // of the table, in this order. The CSQC-only rows (#316-#352) have no server
@@ -1911,24 +1911,24 @@ const pr_builtin_names = [
 /** A pr_extbuiltins row: name, builtin, number (0: none), extension tag. */
 export type pr_extbuiltin_t = [
   name: string,
-  func: builtin_t,
+  func: Builtin,
   number: number,
   ext: string | null,
 ];
 
 export const pr_extbuiltins: pr_extbuiltin_t[] = [
-  ["sin", PF_Sin, 60, "DP_QC_SINCOSSQRTPOW"], // float(float angle)
-  ["cos", PF_Cos, 61, "DP_QC_SINCOSSQRTPOW"], // float(float angle)
-  ["sqrt", PF_Sqrt, 62, "DP_QC_SINCOSSQRTPOW"], // float(float value)
-  ["etos", PF_etos, 65, "DP_QC_ETOS"], // string(entity ent)
+  ["sin", pfSin, 60, "DP_QC_SINCOSSQRTPOW"], // float(float angle)
+  ["cos", pfCos, 61, "DP_QC_SINCOSSQRTPOW"], // float(float angle)
+  ["sqrt", pfSqrt, 62, "DP_QC_SINCOSSQRTPOW"], // float(float value)
+  ["etos", pfEtos, 65, "DP_QC_ETOS"], // string(entity ent)
   // Deviation from Ironwail, which gives #79 and #80 to the 2021 re-release's
   // finaleFinished and localsound: Quakespasm-Spiked's numbers, as FTEQW's.
-  // #79 is unassigned (PF_Fixme), #80 is infokey, and the re-release's
+  // #79 is unassigned (pfFixme), #80 is infokey, and the re-release's
   // progs, which never call either by number, reach theirs by name (the
   // ex_* rows below). Their rows' slots count down as before.
   // @see Quakespasm-Spiked Quake/pr_ext.c extensionbuiltins
   ["infokey", PF_infokey, 80, null], // string(entity e, string key)
-  ["stof", PF_stof, 81, "FRIK_FILE"], // float(string)
+  ["stof", pfStof, 81, "FRIK_FILE"], // float(string)
   ["ex_centerprint", PF_centerprint, 0, null], // void(entity client, string s, ...)
   ["ex_bprint", PF_bprint, 0, null], // void(string s, ...)
   ["ex_sprint", PF_sprint, 0, null], // void(entity client, string s, ...)
@@ -1936,48 +1936,48 @@ export const pr_extbuiltins: pr_extbuiltin_t[] = [
   ["ex_CheckPlayerEXFlags", PF_CheckPlayerEXFlags, 0, null], // float(entity playerEnt)
   ["ex_walkpathtogoal", PF_walkpathtogoal, 0, null], // float(float movedist, vector goal)
   ["ex_localsound", PF_localsound, 0, null], // void(entity client, string sample)
-  ["min", PF_min, 94, "DP_QC_MINMAXBOUND"], // float(float a, float b, ...)
-  ["max", PF_max, 95, "DP_QC_MINMAXBOUND"], // float(float a, float b, ...)
-  ["bound", PF_bound, 96, "DP_QC_MINMAXBOUND"], // float(float minimum, float val, float maximum)
-  ["pow", PF_pow, 97, "DP_QC_SINCOSSQRTPOW"], // float(float value, float exp)
-  ["checkextension", PF_checkextension, 99, null], // float(string extname)
+  ["min", pfMin, 94, "DP_QC_MINMAXBOUND"], // float(float a, float b, ...)
+  ["max", pfMax, 95, "DP_QC_MINMAXBOUND"], // float(float a, float b, ...)
+  ["bound", pfBound, 96, "DP_QC_MINMAXBOUND"], // float(float minimum, float val, float maximum)
+  ["pow", pfPow, 97, "DP_QC_SINCOSSQRTPOW"], // float(float value, float exp)
+  ["checkextension", pfCheckextension, 99, null], // float(string extname)
   ["fopen", PF_fopen, 110, "FRIK_FILE"], // float(string filename, float mode)
   ["fclose", PF_fclose, 111, "FRIK_FILE"], // void(float fhandle)
   ["fgets", PF_fgets, 112, "FRIK_FILE"], // string(float fhandle)
   ["fputs", PF_fputs, 113, "FRIK_FILE"], // void(float fhandle, string s, ...)
-  ["strlen", PF_strlen, 114, "FRIK_FILE"], // float(string s)
-  ["strcat", PF_strcat, 115, "FRIK_FILE"], // string(string s1, ...)
-  ["substring", PF_substring, 116, "FRIK_FILE"], // string(string s, float start, float length)
-  ["stov", PF_stov, 117, "FRIK_FILE"], // vector(string s)
-  ["strzone", PF_strzone, 118, "FRIK_FILE"], // string(string s, ...)
-  ["strunzone", PF_strunzone, 119, "FRIK_FILE"], // void(string s)
-  ["str2chr", PF_str2chr, 222, "FTE_STRINGS"], // float(string str, float index)
-  ["chr2str", PF_chr2str, 223, "FTE_STRINGS"], // string(float chr, ...)
-  ["strconv", PF_strconv, 224, "FTE_STRINGS"], // string(float ccase, float redalpha, float redchars, string str, ...)
+  ["strlen", pfStrlen, 114, "FRIK_FILE"], // float(string s)
+  ["strcat", pfStrcat, 115, "FRIK_FILE"], // string(string s1, ...)
+  ["substring", pfSubstring, 116, "FRIK_FILE"], // string(string s, float start, float length)
+  ["stov", pfStov, 117, "FRIK_FILE"], // vector(string s)
+  ["strzone", pfStrzone, 118, "FRIK_FILE"], // string(string s, ...)
+  ["strunzone", pfStrunzone, 119, "FRIK_FILE"], // void(string s)
+  ["str2chr", pfStr2chr, 222, "FTE_STRINGS"], // float(string str, float index)
+  ["chr2str", pfChr2str, 223, "FTE_STRINGS"], // string(float chr, ...)
+  ["strconv", pfStrconv, 224, "FTE_STRINGS"], // string(float ccase, float redalpha, float redchars, string str, ...)
   ["clientstat", PF_clientstat, 232, null], // void(float num, float type, .__variant fld)
-  ["mod", PF_mod, 245, null], // float(float a, float n)
-  ["ftoi", PF_ftoi, 0, null], // int(float)
-  ["itof", PF_itof, 0, null], // float(int)
-  ["checkcommand", PF_checkcommand, 294, "FTE_QC_CHECKCOMMAND"], // float(string name)
-  ["iscachedpic", PF_Fixme, 316, null],
-  ["precache_pic", PF_Fixme, 317, null],
-  ["drawgetimagesize", PF_Fixme, 318, null],
-  ["drawcharacter", PF_Fixme, 320, null],
-  ["drawrawstring", PF_Fixme, 321, null],
-  ["drawpic", PF_Fixme, 322, null],
-  ["drawfill", PF_Fixme, 323, null],
-  ["drawsetcliparea", PF_Fixme, 324, null],
-  ["drawresetcliparea", PF_Fixme, 325, null],
-  ["drawstring", PF_Fixme, 326, null],
-  ["stringwidth", PF_Fixme, 327, null],
-  ["drawsubpic", PF_Fixme, 328, null],
-  ["getstati", PF_Fixme, 330, null],
-  ["getstatf", PF_Fixme, 331, null],
-  ["getstats", PF_Fixme, 332, null],
-  ["getplayerkeyvalue", PF_Fixme, 348, null],
-  ["getplayerkeyfloat", PF_Fixme, 0, null],
-  ["registercommand", PF_Fixme, 352, null],
-  ["vectorvectors", PF_vectorvectors, 432, "DP_QC_VECTORVECTORS"], // void(vector dir)
+  ["mod", pfMod, 245, null], // float(float a, float n)
+  ["ftoi", pfFtoi, 0, null], // int(float)
+  ["itof", pfItof, 0, null], // float(int)
+  ["checkcommand", pfCheckcommand, 294, "FTE_QC_CHECKCOMMAND"], // float(string name)
+  ["iscachedpic", pfFixme, 316, null],
+  ["precache_pic", pfFixme, 317, null],
+  ["drawgetimagesize", pfFixme, 318, null],
+  ["drawcharacter", pfFixme, 320, null],
+  ["drawrawstring", pfFixme, 321, null],
+  ["drawpic", pfFixme, 322, null],
+  ["drawfill", pfFixme, 323, null],
+  ["drawsetcliparea", pfFixme, 324, null],
+  ["drawresetcliparea", pfFixme, 325, null],
+  ["drawstring", pfFixme, 326, null],
+  ["stringwidth", pfFixme, 327, null],
+  ["drawsubpic", pfFixme, 328, null],
+  ["getstati", pfFixme, 330, null],
+  ["getstatf", pfFixme, 331, null],
+  ["getstats", pfFixme, 332, null],
+  ["getplayerkeyvalue", pfFixme, 348, null],
+  ["getplayerkeyfloat", pfFixme, 0, null],
+  ["registercommand", pfFixme, 352, null],
+  ["vectorvectors", pfVectorvectors, 432, "DP_QC_VECTORVECTORS"], // void(vector dir)
   ["setcolors", PF_setcolors, 401, null], // void(entity e, float colors)
   ["getsurfacenumpoints", PF_getsurfacenumpoints, 434, null], // float(entity e, float s)
   ["getsurfacepoint", PF_getsurfacepoint, 435, null], // vector(entity e, float s, float n)
@@ -1986,52 +1986,52 @@ export const pr_extbuiltins: pr_extbuiltin_t[] = [
   ["getsurfacenearpoint", PF_getsurfacenearpoint, 438, null], // float(entity e, vector p)
   ["getsurfaceclippedpoint", PF_getsurfaceclippedpoint, 439, null], // vector(entity e, float s, vector p)
   ["clientcommand", PF_clientcommand, 440, "KRIMZON_SV_PARSECLIENTCOMMAND"], // void(entity e, string s)
-  ["tokenize", PF_Tokenize, 441, "KRIMZON_SV_PARSECLIENTCOMMAND"], // float(string s)
-  ["argv", PF_ArgV, 442, "KRIMZON_SV_PARSECLIENTCOMMAND"], // string(float n)
-  ["argc", PF_ArgC, 0, null], // float()
-  ["asin", PF_asin, 471, "DP_QC_ASINACOSATANATAN2TAN"], // float(float s)
-  ["acos", PF_acos, 472, "DP_QC_ASINACOSATANATAN2TAN"], // float(float c)
-  ["atan", PF_atan, 473, "DP_QC_ASINACOSATANATAN2TAN"], // float(float t)
-  ["atan2", PF_atan2, 474, "DP_QC_ASINACOSATANATAN2TAN"], // float(float c, float s)
-  ["tan", PF_tan, 475, "DP_QC_ASINACOSATANATAN2TAN"], // float(float a)
+  ["tokenize", pfTokenize, 441, "KRIMZON_SV_PARSECLIENTCOMMAND"], // float(string s)
+  ["argv", pfArgV, 442, "KRIMZON_SV_PARSECLIENTCOMMAND"], // string(float n)
+  ["argc", pfArgC, 0, null], // float()
+  ["asin", pfAsin, 471, "DP_QC_ASINACOSATANATAN2TAN"], // float(float s)
+  ["acos", pfAcos, 472, "DP_QC_ASINACOSATANATAN2TAN"], // float(float c)
+  ["atan", pfAtan, 473, "DP_QC_ASINACOSATANATAN2TAN"], // float(float t)
+  ["atan2", pfAtan2, 474, "DP_QC_ASINACOSATANATAN2TAN"], // float(float c, float s)
+  ["tan", pfTan, 475, "DP_QC_ASINACOSATANATAN2TAN"], // float(float a)
   ["te_particlerain", PF_te_particlerain, 409, null], // void(vector min, vector max, vector vel, float count, float color)
   ["te_particlesnow", PF_te_particlesnow, 410, null], // void(vector min, vector max, vector vel, float count, float color)
   ["particleeffectnum", PF_particleeffectnum, 335, null], // float(string effectname)
   ["trailparticles", PF_trailparticles, 336, null], // void(float effectnum, entity ent, vector start, vector end)
   ["pointparticles", PF_pointparticles, 337, null], // void(float effectnum, vector origin, optional vector dir, optional float count)
-  ["tokenize_console", PF_tokenize_console, 514, "DP_QC_TOKENIZE_CONSOLE"], // float(string str)
-  ["sprintf", PF_sprintf, 627, "DP_QC_SPRINTF"], // string(string fmt, ...)
+  ["tokenize_console", pfTokenizeConsole, 514, "DP_QC_TOKENIZE_CONSOLE"], // float(string str)
+  ["sprintf", pfSprintf, 627, "DP_QC_SPRINTF"], // string(string fmt, ...)
   // Quakespasm-Spiked, numberless: last, so the slots above keep Ironwail's
   ["infokeyf", PF_infokeyf, 0, null], // float(entity e, string key)
   // Quakespasm-Spiked's string, cvar and maths extensions (its numbers);
   // crossproduct is numberless, so it stays after infokeyf
   ["tracetoss", PF_tracetoss, 64, null], // void(entity ent, entity ignore)
-  ["randomvec", PF_randomvec, 91, null], // vector()
-  ["anglemod", PF_anglemod, 102, null], // float(float value)
-  ["strstrofs", PF_strstrofs, 221, "FTE_STRINGS"], // float(string s, string sub, ...)
-  ["strpad", PF_strpad, 225, "FTE_STRINGS"], // string(float pad, string s, ...)
-  ["infoadd", PF_infoadd, 226, "FTE_STRINGS"], // string(string old, string key, string value, ...)
-  ["infoget", PF_infoget, 227, "FTE_STRINGS"], // string(string info, string key)
-  ["strncmp", PF_strncmp, 228, "FTE_STRINGS"], // float(string s1, string s2, ...)
-  ["strcasecmp", PF_strncasecmp, 229, "FTE_STRINGS"], // float(string s1, string s2)
-  ["strncasecmp", PF_strncasecmp, 230, "FTE_STRINGS"], // float(string s1, string s2, float len, ...)
-  ["stoi", PF_stoi, 259, null], // int(string s)
-  ["itos", PF_itos, 260, null], // string(int i)
-  ["stoh", PF_stoh, 261, null], // int(string s)
-  ["htos", PF_htos, 262, null], // string(int i)
-  ["print", PF_print, 339, null], // void(string s, ...)
-  ["cvar_string", PF_cvar_string, 448, null], // string(string cvarname)
-  ["strlennocol", PF_strlennocol, 476, null], // float(string s)
-  ["strdecolorize", PF_strdecolorize, 477, null], // string(string s)
-  ["strftime", PF_strftime, 478, "DP_QC_STRFTIME"], // string(float uselocaltime, string format, ...)
-  ["tokenizebyseparator", PF_tokenizebyseparator, 479, null], // float(string s, string sep, ...)
-  ["strtolower", PF_strtolower, 480, "DP_QC_STRING_CASE_FUNCTIONS"], // string(string s)
-  ["strtoupper", PF_strtoupper, 481, "DP_QC_STRING_CASE_FUNCTIONS"], // string(string s)
-  ["cvar_defstring", PF_cvar_defstring, 482, null], // string(string cvarname)
-  ["strreplace", PF_strreplace, 484, null], // string(string search, string replace, string s)
-  ["strireplace", PF_strireplace, 485, null], // string(string search, string replace, string s)
-  ["cvar_type", PF_cvar_type, 495, null], // float(string cvarname)
-  ["crossproduct", PF_crossproduct, 0, null], // vector(vector v1, vector v2)
+  ["randomvec", pfRandomvec, 91, null], // vector()
+  ["anglemod", pfAnglemod, 102, null], // float(float value)
+  ["strstrofs", pfStrstrofs, 221, "FTE_STRINGS"], // float(string s, string sub, ...)
+  ["strpad", pfStrpad, 225, "FTE_STRINGS"], // string(float pad, string s, ...)
+  ["infoadd", pfInfoadd, 226, "FTE_STRINGS"], // string(string old, string key, string value, ...)
+  ["infoget", pfInfoget, 227, "FTE_STRINGS"], // string(string info, string key)
+  ["strncmp", pfStrncmp, 228, "FTE_STRINGS"], // float(string s1, string s2, ...)
+  ["strcasecmp", pfStrncasecmp, 229, "FTE_STRINGS"], // float(string s1, string s2)
+  ["strncasecmp", pfStrncasecmp, 230, "FTE_STRINGS"], // float(string s1, string s2, float len, ...)
+  ["stoi", pfStoi, 259, null], // int(string s)
+  ["itos", pfItos, 260, null], // string(int i)
+  ["stoh", pfStoh, 261, null], // int(string s)
+  ["htos", pfHtos, 262, null], // string(int i)
+  ["print", pfPrint, 339, null], // void(string s, ...)
+  ["cvar_string", pfCvarString, 448, null], // string(string cvarname)
+  ["strlennocol", pfStrlennocol, 476, null], // float(string s)
+  ["strdecolorize", pfStrdecolorize, 477, null], // string(string s)
+  ["strftime", pfStrftime, 478, "DP_QC_STRFTIME"], // string(float uselocaltime, string format, ...)
+  ["tokenizebyseparator", pfTokenizebyseparator, 479, null], // float(string s, string sep, ...)
+  ["strtolower", pfStrtolower, 480, "DP_QC_STRING_CASE_FUNCTIONS"], // string(string s)
+  ["strtoupper", pfStrtoupper, 481, "DP_QC_STRING_CASE_FUNCTIONS"], // string(string s)
+  ["cvar_defstring", pfCvarDefstring, 482, null], // string(string cvarname)
+  ["strreplace", pfStrreplace, 484, null], // string(string search, string replace, string s)
+  ["strireplace", pfStrireplace, 485, null], // string(string search, string replace, string s)
+  ["cvar_type", pfCvarType, 495, null], // float(string cvarname)
+  ["crossproduct", pfCrossproduct, 0, null], // vector(vector v1, vector v2)
 ];
 
 // Ironwail's MAX_BUILTINS. Every slot is filled (PF_Fixme where nothing is
@@ -2043,7 +2043,7 @@ const MAX_BUILTINS = 1280;
 const pr_builtin_numbers = new Map<string, number>();
 
 const pr_builtin_table = (function () {
-  const table = new Array(MAX_BUILTINS).fill(PF_Fixme);
+  const table = new Array(MAX_BUILTINS).fill(pfFixme);
   for (let i = 0; i < pr_builtin.length; i++) {
     table[i] = pr_builtin[i];
     if (pr_builtin_names[i]) {
@@ -2074,36 +2074,36 @@ const pr_builtin_table = (function () {
 })();
 
 /**
- * Called by PR_LoadProgs once the server's progs is parsed. Mirrors the second
+ * Called by prLoadProgs once the server's progs is parsed. Mirrors the second
  * half of Ironwail's PR_InitBuiltins: a function declared "= #0" (no
  * statements, parms or locals) is bound by name to the builtin with that name.
  * Also resets the state the extension builtins keep per progs: tokens and the
  * clientstat registrations.
  */
 export function PR_InitProgsBuiltins(): void {
-  for (let i = 0; i < qcvm.pr_functions.length; i++) {
-    const func = qcvm.pr_functions[i];
+  for (let i = 0; i < qcvm.prFunctions.length; i++) {
+    const func = qcvm.prFunctions[i];
     if (
-      func.first_statement !== 0 || func.parm_start !== 0 || func.locals !== 0
+      func.firstStatement !== 0 || func.parmStart !== 0 || func.locals !== 0
     ) {
       continue;
     }
 
-    const number = pr_builtin_numbers.get(PR_GetString(func.s_name));
+    const number = pr_builtin_numbers.get(prGetString(func.sName));
     if (number !== undefined) {
-      func.first_statement = -number;
+      func.firstStatement = -number;
     }
   }
 
-  PR_ClearQCTokens();
+  prClearQCTokens();
   sv_customstats.length = 0;
   PR_CloseFiles();
 }
 
-/** Registers the builtin function table. Called during PR_Init. */
+/** Registers the builtin function table. Called during prInit. */
 export function PR_InitBuiltins(): void {
-  qcvm.pr_builtins = pr_builtin_table;
-  qcvm.pr_numbuiltins = MAX_BUILTINS;
+  qcvm.prBuiltins = pr_builtin_table;
+  qcvm.prNumbuiltins = MAX_BUILTINS;
 }
 
 // sv_move.ts SV_StepDirection calls the changeyaw builtin, as sv_move.c does

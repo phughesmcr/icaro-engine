@@ -102,7 +102,7 @@ Deno.test("version, flush and mcache are registered as in C", () => {
 
 Deno.test("the view* commands step a viewthing through its model frames", () => {
   const oldProgsSV = server_context.sv;
-  const oldStrings = qcvm.pr_strings_data;
+  const oldStrings = qcvm.prStringsData;
   const oldNumEdicts = server.sv.num_edicts;
   const oldPrecache = client.cl.model_precache[3];
   // the commands read cl.model_precache through the ClientHost
@@ -116,7 +116,7 @@ Deno.test("the view* commands step a viewthing through its model frames", () => 
       "no viewthing",
     );
 
-    progs.PR_SetStringsData(new TextEncoder().encode("\0player\0viewthing\0"));
+    progs.prSetStringsData(new TextEncoder().encode("\0player\0viewthing\0"));
     const edicts = [{ v: { classname: 1 } }, {
       v: { classname: 8, modelindex: 3, frame: 0 },
     }];
@@ -194,7 +194,7 @@ Deno.test("the view* commands step a viewthing through its model frames", () => 
     assertEqual(thing.v.frame, 1, "frame still steps");
   } finally {
     server_context.sv = oldProgsSV;
-    progs.PR_SetStringsData(oldStrings);
+    progs.prSetStringsData(oldStrings);
     server.sv.num_edicts = oldNumEdicts;
     client.cl.model_precache[3] = oldPrecache;
     unbind();
@@ -220,9 +220,12 @@ Deno.test("host_speeds prints the frame timings each frame (host.c _Host_Frame)"
     assertEqual(lines.length, 3, "one line per frame");
     for (const line of lines.slice(0, 2)) {
       if (
-        /^[ \d]{2}\d tot [ \d]{2}\d server [ \d]{2}\d gfx [ \d]{2}\d snd$/.test(
-          line,
-        ) !== true
+        // %3i is a least width: the first line counts from time 0, so it is
+        // as wide as the run is long
+        /^[ \d]{2,}\d tot [ \d]{2,}\d server [ \d]{2,}\d gfx [ \d]{2,}\d snd$/
+          .test(
+            line,
+          ) !== true
       ) {
         throw new Error(
           '"%3i tot %3i server %3i gfx %3i snd", got ' + JSON.stringify(line),

@@ -19,8 +19,8 @@ import { cbufAddText, cmdAddCommand } from "../src/core/console/cmd.ts";
 import { cl, cls } from "../src/core/client/client.ts";
 import { CL_ParseStuffText } from "../src/core/client/cl_parse.ts";
 import * as net from "../src/core/net/net.ts";
-import { EDICT_TO_PROG, PR_AppendString } from "../src/core/progs/progs.ts";
-import { ED_FindField } from "../src/core/progs/pr_edict.ts";
+import { EDICT_TO_PROG, prAppendString } from "../src/core/progs/progs.ts";
+import { edFindField } from "../src/core/progs/pr_edict.ts";
 import {
   ev_entity,
   ev_float,
@@ -74,7 +74,7 @@ function step(n) {
   for (let i = 0; i < n; i++) headless_frame();
 }
 
-const field = (name) => ED_FindField(name).ofs;
+const field = (name) => edFindField(name).ofs;
 
 /** Registers a stat read from a player field, as PF_clientstat does */
 function register(idx, type, name) {
@@ -89,7 +89,7 @@ function setValues() {
   e._intView[field("ideal_yaw")] = 123456789;
   e._intView[field("enemy")] = EDICT_TO_PROG(sv.edicts[1]);
   e._floatView.set([1, -2.5, 3e6], field("avelocity"));
-  e._intView[field("noise")] = PR_AppendString('say "hi"; stats_probe');
+  e._intView[field("noise")] = prAppendString('say "hi"; stats_probe');
 }
 
 function registerAll() {

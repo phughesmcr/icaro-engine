@@ -20,7 +20,7 @@ const {
 } = await import("../../../src/core/client/part_script.ts");
 const { COM_AddVirtualFile } = await import("../../../src/core/pak/pak.ts");
 const { qcvm } = await import("../../../src/core/progs/progs_state.ts");
-const { PR_SetStringsData } = await import("../../../src/core/progs/progs.ts");
+const { prSetStringsData } = await import("../../../src/core/progs/progs.ts");
 const { OFS_PARM0, OFS_PARM1, OFS_PARM2, OFS_PARM3, OFS_RETURN } = await import(
   "../../../src/core/progs/pr_comp.ts"
 );
@@ -41,7 +41,7 @@ const {
   SV_SaveParticlePrecaches,
   SV_SendParticlePrecaches,
 } = await import("../../../src/core/server/pr_particles.ts");
-const { PR_AllocEdicts, pr_extfields } = await import(
+const { prAllocEdicts, prExtfields } = await import(
   "../../../src/core/progs/pr_edict.ts"
 );
 const { MAX_PARTICLETYPES } = await import(
@@ -69,10 +69,10 @@ const NAMES = [
   "spark.thread",
 ];
 const strings = "\0" + NAMES.join("\0") + "\0";
-PR_SetStringsData(new TextEncoder().encode(strings));
+prSetStringsData(new TextEncoder().encode(strings));
 const globals = new ArrayBuffer(64 * 4);
-qcvm.pr_globals_float = new Float32Array(globals);
-qcvm.pr_globals_int = new Int32Array(globals);
+qcvm.prGlobalsFloat = new Float32Array(globals);
+qcvm.prGlobalsInt = new Int32Array(globals);
 server_context.sv = sv;
 sv.datagram = buffer(1024);
 
@@ -84,18 +84,18 @@ function level(state) {
 }
 
 function effectnum(name) {
-  qcvm.pr_globals_int[OFS_PARM0] = strings.indexOf(name);
+  qcvm.prGlobalsInt[OFS_PARM0] = strings.indexOf(name);
   PF_particleeffectnum();
-  return qcvm.pr_globals_float[OFS_RETURN];
+  return qcvm.prGlobalsFloat[OFS_RETURN];
 }
 
 function pointparticles(effect, org, vel, count) {
-  const f = qcvm.pr_globals_float;
+  const f = qcvm.prGlobalsFloat;
   f[OFS_PARM0] = effect;
   f.set(org, OFS_PARM1);
   f.set(vel ?? [0, 0, 0], OFS_PARM2);
   f[OFS_PARM3] = count ?? 1;
-  qcvm.pr_argc = vel === undefined ? 2 : 4;
+  qcvm.prArgc = vel === undefined ? 2 : 4;
   PF_pointparticles();
 }
 
@@ -257,12 +257,12 @@ Deno.test("trailparticles draws along the line, in either argument order", () =>
   SV_SendParticlePrecaches(joiner);
   parse(joiner.message);
 
-  qcvm.edict_table = {
+  qcvm.edictTable = {
     edicts: [{ index: 0 }],
     num_edicts: 1,
     max_edicts: 1,
   };
-  const f = qcvm.pr_globals_float;
+  const f = qcvm.prGlobalsFloat;
   for (const entityFirst of [false, true]) {
     szClear(sv.datagram);
     // the entity is world, whose number reads the same as an int or a float
@@ -280,10 +280,10 @@ Deno.test("trailparticles draws along the line, in either argument order", () =>
 });
 
 Deno.test("a map's effect keys name effects and a save's give numbers", () => {
-  const ed = PR_AllocEdicts(2, 8)[1];
-  const saved = [pr_extfields.traileffectnum, pr_extfields.emiteffectnum];
+  const ed = prAllocEdicts(2, 8)[1];
+  const saved = [prExtfields.traileffectnum, prExtfields.emiteffectnum];
   try {
-    pr_extfields.traileffectnum = pr_extfields.emiteffectnum = -1;
+    prExtfields.traileffectnum = prExtfields.emiteffectnum = -1;
     level(ss_loading);
     assert(SV_ParseEffectKey(ed, "traileffect", "spark.puff"), "taken");
     assert(SV_ParseEffectKey(ed, "emiteffect", "TE_PUFF"), "taken");
@@ -297,7 +297,7 @@ Deno.test("a map's effect keys name effects and a save's give numbers", () => {
     assertEqual(SV_EmitEffect(ed), 0, "out of range");
 
     // the progs' own field holds it when there is one
-    pr_extfields.traileffectnum = 3;
+    prExtfields.traileffectnum = 3;
     SV_ParseEffectKey(ed, "traileffectnum", "4");
     assertEqual(ed._fieldAccessor.getFloat(3), 4, "in the field");
     assertEqual(SV_TrailEffect(ed), 4, "read back");
@@ -306,6 +306,6 @@ Deno.test("a map's effect keys name effects and a save's give numbers", () => {
     sv.state = ss_active;
     assert(!SV_ParseEffectKey(ed, "traileffect", "spark.puff"), "not loading");
   } finally {
-    [pr_extfields.traileffectnum, pr_extfields.emiteffectnum] = saved;
+    [prExtfields.traileffectnum, prExtfields.emiteffectnum] = saved;
   }
 });

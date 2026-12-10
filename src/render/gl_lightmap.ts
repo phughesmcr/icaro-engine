@@ -17,6 +17,7 @@ import { Sys_Error } from "../platform/sys.ts";
 import { WORLD_ARRAY_MAX_LAYERS } from "./gl_world_arrays.ts";
 import {
   GL_SetDynamicLightmaps,
+  GL_SetFullbrights,
   GL_SetFullLight,
   GL_SetLightmapOnly,
   GL_SetLightmapScale,
@@ -26,6 +27,7 @@ import {
 import { MAX_DLIGHTS, MAX_MODELS } from "../core/common/engine_defs.ts";
 import {
   d_lightstylevalue,
+  gl_fullbrights,
   gl_overbright,
   MAXLIGHTMAPS,
   r_dynamic,
@@ -410,6 +412,7 @@ function R_FillSurfaceLightmap(surf: msurface_t): void {
 // styles' values from shared uniforms, so nothing is rebuilt.
 export function R_UpdateLightmapUniforms(): void {
   GL_SetLightmapOnly(r_lightmap.value ? 1 : 0);
+  GL_SetFullbrights(gl_fullbrights.value !== 0 ? 1 : 0);
 
   const overbright = gl_overbright.value !== 0;
   GL_SetLightmapScale(overbright ? 2 : 1);

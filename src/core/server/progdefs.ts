@@ -8,7 +8,7 @@ export const PROGHEADER_CRC = 5927;
 // globalvars_t field name-to-offset mapping
 // In C this is a struct overlaid on pr_globals.
 // The first 28 ints are pad (RESERVED_OFS).
-// In JS we access pr_globals via named offsets.
+// In JS we access prGlobals via named offsets.
 //
 // The offsets below match the C struct layout:
 //   int pad[28] -> offsets 0-27
@@ -75,13 +75,13 @@ export const globalvars_t_fields = [
 /** Globals the reserved slots and globalvars_t span: sizeof(globalvars_t) / 4 */
 export const GLOBALVARS_COUNT = 92;
 
-// globalvars_t - proxy object that reads/writes pr_globals directly
+// globalvars_t - proxy object that reads/writes prGlobals directly
 // Provides property access like C: pr_global_struct->time
 export class globalvars_t {
   declare _globals: EdictFieldAccessor;
 
-  constructor(pr_globals: EdictFieldAccessor) {
-    this._globals = pr_globals;
+  constructor(prGlobals: EdictFieldAccessor) {
+    this._globals = prGlobals;
   }
 
   // pad[28] - offsets 0..27, not exposed as properties
@@ -547,7 +547,7 @@ export class entvars_t {
   declare _fields: EdictFieldAccessor;
 
   constructor(fields: EdictFieldAccessor) {
-    // fields is a pr_globals-like accessor for this edict's field data
+    // fields is a prGlobals-like accessor for this edict's field data
     this._fields = fields;
   }
 

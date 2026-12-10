@@ -325,8 +325,8 @@ function summarize(records) {
   const snapped = (limit) =>
     100 * corrections.filter((d) => d > limit).length /
     (corrections.length || 1);
-  // before the view's smoothing; a record from before it has none
-  const replays = clients.flatMap((c) => c.replays ?? [])
+  // before the view's smoothing
+  const replays = clients.flatMap((c) => c.replays)
     .sort((a, b) => a - b);
   const replayed = (limit) =>
     100 * replays.filter((d) => d > limit).length / (replays.length || 1);
@@ -397,9 +397,8 @@ function summarize(records) {
     extStall: 100 * mean(drawn("extrapolated", "stalled")),
     lerpP95: drawn("interpolated", "p95"),
     lerpStall: 100 * mean(drawn("interpolated", "stalled")),
-    // older results have no per-frame ratio
-    extRatio95: drawn("extrapolated", "ratioP95").filter((v) => v != null),
-    extRatio5: drawn("extrapolated", "ratioP5").filter((v) => v != null),
+    extRatio95: drawn("extrapolated", "ratioP95"),
+    extRatio5: drawn("extrapolated", "ratioP5"),
     up: perRun((_, r) => mean(r.clients.map((c) => c.bytes.up / c.seconds))),
     down: perRun((_, r) =>
       mean(r.clients.map((c) => c.bytes.down / c.seconds))

@@ -1,6 +1,6 @@
 // Input handling tests for in_web.ts / touch.ts (port-review IN-1, IN-2, IN-4, IN-5)
 
-import { assertEqual } from "../../support/assert.js";
+import { assert, assertEqual } from "../../support/assert.js";
 import {
   makeElement,
   makeInputDom,
@@ -25,6 +25,9 @@ const cmd = await import("../../../src/core/console/cmd.ts");
 const keys = await import("../../../src/core/keys/keys.ts");
 const cl_input = await import("../../../src/core/client/cl_input.ts");
 const input = await import("../../../src/platform/browser/in_web.ts");
+const { keyStringToKeynum } = await import(
+  "../../../src/core/keys/key_tables.ts"
+);
 const touch = await import("../../../src/platform/browser/touch/touch.ts");
 const webxr = await import("../../../src/platform/browser/webxr.ts");
 const sound = await import("../../../src/core/sound/snd_dma.ts");
@@ -200,6 +203,47 @@ Deno.test("pointer lock loss releases held keys", () => {
     dom.document.fire("pointerlockchange", {});
     keyState.keyDest = keys.key_game;
     assertEqual(run().join(","), "+ta,-ta", "lock loss releases W");
+
+    unbindAll();
+  });
+});
+
+Deno.test("Cmd sends COMMAND, and with it bound plays like any other key", () => {
+  withFakeDom((dom) => {
+    unbindAll();
+    bind("w", "+ta");
+    bind("s", "+tb");
+    const meta = (type) =>
+      dom.document.fire(
+        type,
+        makeEvent({ code: "MetaLeft", key: "Meta", metaKey: true }),
+      );
+    const cmdS = () => makeEvent({ code: "KeyS", key: "s", metaKey: true });
+
+    dom.document.pointerLockElement = dom.body;
+    dom.document.fire("pointerlockchange", {});
+    keyState.keyDest = keys.key_game;
+    bind(keyStringToKeynum("COMMAND"), "+tc");
+
+    dom.document.fire("keydown", makeEvent({ code: "KeyW", key: "w" }));
+    meta("keydown");
+    const down = cmdS();
+    dom.document.fire("keydown", down);
+    assertEqual(run().join(","), "+ta,+tc,+tb", "W stays down, Cmd+S plays");
+    assert(down.defaultPrevented, "Cmd+S saves no page");
+    // macOS sends no keyup for S while Cmd is down
+    meta("keyup");
+    assertEqual(run().sort().join(","), "-ta,-tb,-tc", "all released");
+
+    dom.document.pointerLockElement = null;
+    keyState.keyDest = keys.key_console;
+    dom.document.fire("pointerlockchange", {});
+    keyState.keyDest = keys.key_game;
+    run();
+    meta("keydown");
+    dom.document.fire("keydown", cmdS());
+    meta("keyup");
+    assertEqual(run().join(","), "+tc,-tc", "unlocked: Cmd+S is the browser's");
 
     unbindAll();
   });

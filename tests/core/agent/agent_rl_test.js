@@ -25,7 +25,7 @@ import {
   RL_REWARD,
 } from "../../../src/core/agent/agent.ts";
 import { cbufAddText } from "../../../src/core/console/cmd.ts";
-import { EDICT_NUM, PR_GetString } from "../../../src/core/progs/progs.ts";
+import { EDICT_NUM, prGetString } from "../../../src/core/progs/progs.ts";
 import { sv } from "../../../src/core/server/server.ts";
 import { SV_LinkEdict } from "../../../src/core/server/world.ts";
 import { cl_state } from "../../../src/core/client/cl_state.ts";
@@ -412,7 +412,7 @@ Deno.test({
       const ed = EDICT_NUM(e);
       if (
         ed.free !== true &&
-        PR_GetString(ed.v.classname) === "trigger_changelevel"
+        prGetString(ed.v.classname) === "trigger_changelevel"
       ) {
         exit = ed;
       }

@@ -1,15 +1,15 @@
 // pr_exec.ts: the QuakeC interpreter's opcodes and addresses.
 import { assert } from "../../support/assert.js";
 import {
-  PR_ExecuteProgram,
-  PR_RunError,
+  prExecuteProgram,
+  prRunError,
 } from "../../../src/core/progs/pr_exec.ts";
 import { server_context } from "../../../src/core/host/server_context.ts";
 import {
-  PR_SetStatements,
-  PR_SetStringsData,
+  prSetStatements,
+  prSetStringsData,
 } from "../../../src/core/progs/progs.ts";
-import { PR_GlobalStruct, qcvm } from "../../../src/core/progs/progs_state.ts";
+import { prGlobalStruct, qcvm } from "../../../src/core/progs/progs_state.ts";
 import {
   ev_function,
   OP_ADD_F,
@@ -26,8 +26,8 @@ import {
 import * as pr_comp from "../../../src/core/progs/pr_comp.ts";
 import { ss_active, ss_loading } from "../../../src/core/server/server.ts";
 import * as common from "../../../src/core/common/common.ts";
-import { PR_LoadProgs } from "../../../src/core/progs/pr_edict.ts";
-import { pr_profile } from "../../../src/core/progs/progs.ts";
+import { prLoadProgs } from "../../../src/core/progs/pr_edict.ts";
+import { prProfile } from "../../../src/core/progs/progs.ts";
 import { ProgsWriter } from "../../support/synthetic_progs.js";
 import { PR_InitBuiltins } from "../../../src/core/server/pr_cmds.ts";
 
@@ -59,27 +59,27 @@ function expectHostError(action, expectedMessage) {
 }
 
 Deno.test("QuakeC runtime failures use Host_Error", () => {
-  const oldGlobalStruct = qcvm.pr_global_struct;
-  const oldStatements = qcvm.pr_statements;
-  const oldXStatement = qcvm.pr_xstatement;
+  const oldGlobalStruct = qcvm.prGlobalStruct;
+  const oldStatements = qcvm.prStatements;
+  const oldXStatement = qcvm.prXstatement;
 
   try {
-    PR_SetStatements([{ op: 0, a: 0, b: 0, c: 0 }]);
-    qcvm.pr_xstatement = 0;
+    prSetStatements([{ op: 0, a: 0, b: 0, c: 0 }]);
+    qcvm.prXstatement = 0;
     expectHostError(
-      () => PR_RunError("bad opcode 99"),
+      () => prRunError("bad opcode 99"),
       "Program error",
     );
 
-    qcvm.pr_global_struct = { self: 0 };
+    qcvm.prGlobalStruct = { self: 0 };
     expectHostError(
-      () => PR_ExecuteProgram(0),
+      () => prExecuteProgram(0),
       "PR_ExecuteProgram: NULL function",
     );
   } finally {
-    qcvm.pr_global_struct = oldGlobalStruct;
-    PR_SetStatements(oldStatements);
-    qcvm.pr_xstatement = oldXStatement;
+    qcvm.prGlobalStruct = oldGlobalStruct;
+    prSetStatements(oldStatements);
+    qcvm.prXstatement = oldXStatement;
   }
 });
 
@@ -133,9 +133,9 @@ Deno.test("pr_exec.ts case labels match the OP_ constants in pr_comp.ts", () => 
 });
 
 Deno.test("PR_SetStatements keeps pr_code in step with pr_statements", () => {
-  const old = qcvm.pr_statements;
+  const old = qcvm.prStatements;
   try {
-    PR_SetStatements([{ op: 5, a: -3, b: 7, c: 9 }, {
+    prSetStatements([{ op: 5, a: -3, b: 7, c: 9 }, {
       op: OP_DONE,
       a: 1,
       b: 2,
@@ -143,35 +143,35 @@ Deno.test("PR_SetStatements keeps pr_code in step with pr_statements", () => {
     }]);
     const want = [5, -3, 7, 9, OP_DONE, 1, 2, 3];
     if (
-      qcvm.pr_code.length !== want.length ||
-      want.some((v, i) => qcvm.pr_code[i] !== v)
+      qcvm.prCode.length !== want.length ||
+      want.some((v, i) => qcvm.prCode[i] !== v)
     ) {
       throw new Error(
-        "pr_code does not mirror the statements: " + Array.from(qcvm.pr_code),
+        "pr_code does not mirror the statements: " + Array.from(qcvm.prCode),
       );
     }
 
-    PR_SetStatements([]);
-    if (qcvm.pr_code.length !== 0) {
+    prSetStatements([]);
+    if (qcvm.prCode.length !== 0) {
       throw new Error("pr_code should be empty when the statements are");
     }
   } finally {
-    PR_SetStatements(old);
+    prSetStatements(old);
   }
 });
 
-// OP_EQ_S and OP_NE_S compare the table bytes. strcmp over PR_GetString
+// OP_EQ_S and OP_NE_S compare the table bytes. strcmp over prGetString
 // gives the reference result for every pair, including offsets outside the table.
 Deno.test("OP_EQ_S and OP_NE_S compare strings in the table", () => {
   const saved = {
-    pr_functions: qcvm.pr_functions,
-    pr_strings_data: qcvm.pr_strings_data,
-    pr_statements: qcvm.pr_statements,
-    pr_globals_float: qcvm.pr_globals_float,
-    pr_globals_int: qcvm.pr_globals_int,
-    pr_trace: qcvm.pr_trace,
-    pr_xfunction: qcvm.pr_xfunction,
-    pr_xstatement: qcvm.pr_xstatement,
+    prFunctions: qcvm.prFunctions,
+    prStringsData: qcvm.prStringsData,
+    prStatements: qcvm.prStatements,
+    prGlobalsFloat: qcvm.prGlobalsFloat,
+    prGlobalsInt: qcvm.prGlobalsInt,
+    prTrace: qcvm.prTrace,
+    prXfunction: qcvm.prXfunction,
+    prXstatement: qcvm.prXstatement,
   };
   const text = ["", "a", "ab", "abc", "abd", "b", "\xe9", "e", "abc"];
   const bytes = [];
@@ -193,23 +193,23 @@ Deno.test("OP_EQ_S and OP_NE_S compare strings in the table", () => {
   const gf = new Float32Array(globalsBuffer);
   const gi = new Int32Array(globalsBuffer);
   const fn = {
-    first_statement: 0,
-    parm_start: 0,
+    firstStatement: 0,
+    parmStart: 0,
     locals: 0,
     profile: 0,
-    s_name: 0,
-    s_file: 0,
+    sName: 0,
+    sFile: 0,
     numparms: 0,
-    parm_size: [],
+    parmSize: [],
   };
 
   try {
-    qcvm.pr_functions = [null, fn];
-    PR_SetStringsData(new Uint8Array(bytes));
-    qcvm.pr_globals_float = gf;
-    qcvm.pr_globals_int = gi;
-    qcvm.pr_trace = false;
-    PR_SetStatements([
+    qcvm.prFunctions = [null, fn];
+    prSetStringsData(new Uint8Array(bytes));
+    qcvm.prGlobalsFloat = gf;
+    qcvm.prGlobalsInt = gi;
+    qcvm.prTrace = false;
+    prSetStatements([
       { op: OP_EQ_S, a: 30, b: 31, c: 32 },
       { op: OP_NE_S, a: 30, b: 31, c: 33 },
       { op: OP_DONE, a: 0, b: 0, c: 0 },
@@ -238,7 +238,7 @@ Deno.test("OP_EQ_S and OP_NE_S compare strings in the table", () => {
       for (const b of offsets) {
         gi[30] = a;
         gi[31] = b;
-        PR_ExecuteProgram(1);
+        prExecuteProgram(1);
         const c = cmp(str(a), str(b));
         if (gf[32] !== (c === 0 ? 1 : 0)) {
           throw new Error(`EQ_S ${a} ${b}: got ${gf[32]}`);
@@ -249,26 +249,26 @@ Deno.test("OP_EQ_S and OP_NE_S compare strings in the table", () => {
       }
     }
   } finally {
-    qcvm.pr_functions = saved.pr_functions;
-    PR_SetStringsData(saved.pr_strings_data);
-    PR_SetStatements(saved.pr_statements);
-    qcvm.pr_globals_float = saved.pr_globals_float;
-    qcvm.pr_globals_int = saved.pr_globals_int;
-    qcvm.pr_trace = saved.pr_trace;
-    qcvm.pr_xfunction = saved.pr_xfunction;
-    qcvm.pr_xstatement = saved.pr_xstatement;
+    qcvm.prFunctions = saved.prFunctions;
+    prSetStringsData(saved.prStringsData);
+    prSetStatements(saved.prStatements);
+    qcvm.prGlobalsFloat = saved.prGlobalsFloat;
+    qcvm.prGlobalsInt = saved.prGlobalsInt;
+    qcvm.prTrace = saved.prTrace;
+    qcvm.prXfunction = saved.prXfunction;
+    qcvm.prXstatement = saved.prXstatement;
   }
 });
 
 Deno.test("OP_ADDRESS rejects assignments to the active world entity", () => {
-  const oldFunctions = qcvm.pr_functions;
-  const oldStringsData = qcvm.pr_strings_data;
-  const oldStatements = qcvm.pr_statements;
-  const oldGlobalsFloat = qcvm.pr_globals_float;
-  const oldGlobalsInt = qcvm.pr_globals_int;
-  const oldTrace = qcvm.pr_trace;
-  const oldXFunction = qcvm.pr_xfunction;
-  const oldXStatement = qcvm.pr_xstatement;
+  const oldFunctions = qcvm.prFunctions;
+  const oldStringsData = qcvm.prStringsData;
+  const oldStatements = qcvm.prStatements;
+  const oldGlobalsFloat = qcvm.prGlobalsFloat;
+  const oldGlobalsInt = qcvm.prGlobalsInt;
+  const oldTrace = qcvm.prTrace;
+  const oldXFunction = qcvm.prXfunction;
+  const oldXStatement = qcvm.prXstatement;
   const oldSV = server_context.sv;
 
   const globalsBuffer = new ArrayBuffer(64 * 4);
@@ -278,14 +278,14 @@ Deno.test("OP_ADDRESS rejects assignments to the active world entity", () => {
   const entity = { index: 1 };
   const server = { active: true, state: ss_loading, edicts: [world, entity] };
   const testFunction = {
-    first_statement: 0,
-    parm_start: 0,
+    firstStatement: 0,
+    parmStart: 0,
     locals: 0,
     profile: 0,
-    s_name: 0,
-    s_file: 0,
+    sName: 0,
+    sFile: 0,
     numparms: 0,
-    parm_size: [],
+    parmSize: [],
   };
 
   const entityGlobal = 28;
@@ -295,17 +295,17 @@ Deno.test("OP_ADDRESS rejects assignments to the active world entity", () => {
   globalsInt[fieldGlobal] = 7;
 
   try {
-    qcvm.pr_functions = [null, testFunction];
-    PR_SetStringsData(new Uint8Array([0]));
-    PR_SetStatements([
+    qcvm.prFunctions = [null, testFunction];
+    prSetStringsData(new Uint8Array([0]));
+    prSetStatements([
       { op: OP_ADDRESS, a: entityGlobal, b: fieldGlobal, c: addressGlobal },
       { op: OP_DONE, a: 0, b: 0, c: 0 },
     ]);
-    qcvm.pr_globals_float = globalsFloat;
-    qcvm.pr_globals_int = globalsInt;
+    qcvm.prGlobalsFloat = globalsFloat;
+    qcvm.prGlobalsInt = globalsInt;
     server_context.sv = server;
 
-    PR_ExecuteProgram(1);
+    prExecuteProgram(1);
     if (globalsInt[addressGlobal] !== 7) {
       throw new Error("world address was blocked while the server was loading");
     }
@@ -313,7 +313,7 @@ Deno.test("OP_ADDRESS rejects assignments to the active world entity", () => {
     server.state = ss_active;
     globalsInt[entityGlobal] = 1;
     globalsInt[addressGlobal] = 0;
-    PR_ExecuteProgram(1);
+    prExecuteProgram(1);
     if (globalsInt[addressGlobal] !== ((1 << 16) | 7)) {
       throw new Error("active non-world address was blocked");
     }
@@ -330,7 +330,7 @@ Deno.test("OP_ADDRESS rejects assignments to the active world entity", () => {
     };
 
     try {
-      PR_ExecuteProgram(1);
+      prExecuteProgram(1);
     } catch (error) {
       caught = error;
     } finally {
@@ -347,14 +347,14 @@ Deno.test("OP_ADDRESS rejects assignments to the active world entity", () => {
       throw new Error("active world address was written before the error");
     }
   } finally {
-    qcvm.pr_functions = oldFunctions;
-    PR_SetStringsData(oldStringsData);
-    PR_SetStatements(oldStatements);
-    qcvm.pr_globals_float = oldGlobalsFloat;
-    qcvm.pr_globals_int = oldGlobalsInt;
-    qcvm.pr_trace = oldTrace;
-    qcvm.pr_xfunction = oldXFunction;
-    qcvm.pr_xstatement = oldXStatement;
+    qcvm.prFunctions = oldFunctions;
+    prSetStringsData(oldStringsData);
+    prSetStatements(oldStatements);
+    qcvm.prGlobalsFloat = oldGlobalsFloat;
+    qcvm.prGlobalsInt = oldGlobalsInt;
+    qcvm.prTrace = oldTrace;
+    qcvm.prXfunction = oldXFunction;
+    qcvm.prXstatement = oldXStatement;
     server_context.sv = oldSV;
   }
 });
@@ -366,10 +366,10 @@ Deno.test("OP_ADDRESS rejects assignments to the active world entity", () => {
 function withProgs(p, body) {
   const CRC = 5927;
   const saved = {
-    crc: pr_profile.headerCrc,
-    functions: qcvm.pr_functions,
-    statements: qcvm.pr_statements,
-    xstatement: qcvm.pr_xstatement,
+    crc: prProfile.headerCrc,
+    functions: qcvm.prFunctions,
+    statements: qcvm.prStatements,
+    xstatement: qcvm.prXstatement,
     sv: server_context.sv,
   };
   const printed = [];
@@ -378,16 +378,16 @@ function withProgs(p, body) {
     () => {},
   );
   try {
-    pr_profile.headerCrc = CRC;
-    PR_LoadProgs(p.build({ crc: CRC }));
+    prProfile.headerCrc = CRC;
+    prLoadProgs(p.build({ crc: CRC }));
     server_context.sv = { edicts: [], num_edicts: 0, max_edicts: 0, state: 0 };
     body(printed);
   } finally {
     common.conSetPrintFunctions(null, null);
-    pr_profile.headerCrc = saved.crc;
-    qcvm.pr_functions = saved.functions;
-    PR_SetStatements(saved.statements);
-    qcvm.pr_xstatement = saved.xstatement;
+    prProfile.headerCrc = saved.crc;
+    qcvm.prFunctions = saved.functions;
+    prSetStatements(saved.statements);
+    qcvm.prXstatement = saved.xstatement;
     server_context.sv = saved.sv;
   }
 }
@@ -415,7 +415,7 @@ Deno.test("OP_CALL of a function number outside the table is a PR_RunError", () 
       ]
     ) {
       printed.length = 0;
-      expectHostError(() => PR_ExecuteProgram(callers[name]), "Program error");
+      expectHostError(() => prExecuteProgram(callers[name]), "Program error");
       const out = printed.join("\n");
       assert(out.includes(message), name + ": " + out);
       assert(out.includes("(" + name + ")"), name + " statement: " + out);
@@ -429,7 +429,7 @@ Deno.test("PR_ExecuteProgram of a negative function number is a NULL function", 
   withProgs(p, () => {
     for (const fnum of [-1, -5, 2, 1000]) {
       expectHostError(
-        () => PR_ExecuteProgram(fnum),
+        () => prExecuteProgram(fnum),
         "PR_ExecuteProgram: NULL function",
       );
     }
@@ -441,13 +441,13 @@ Deno.test("a NULL function with a self that names no edict is still a Host_Error
   p.function("f", {}, () => [[OP_DONE]]);
   withProgs(p, () => {
     for (const self of [-1, 5, 1 << 20]) {
-      PR_GlobalStruct().self = self;
+      prGlobalStruct().self = self;
       expectHostError(
-        () => PR_ExecuteProgram(0),
+        () => prExecuteProgram(0),
         "PR_ExecuteProgram: NULL function",
       );
     }
-    PR_GlobalStruct().self = 0;
+    prGlobalStruct().self = 0;
   });
 });
 
@@ -467,7 +467,7 @@ Deno.test("running off the end of the statements still reports the error", () =>
     PR_InitBuiltins();
     for (const [fn, name] of [[f, "unterminated"], [traced, "traced"]]) {
       printed.length = 0;
-      expectHostError(() => PR_ExecuteProgram(fn.number), "Program error");
+      expectHostError(() => prExecuteProgram(fn.number), "Program error");
       const out = printed.join("\n");
       assert(out.includes("Bad opcode undefined"), out);
       assert(out.includes(name), "stack trace: " + out);
@@ -490,8 +490,8 @@ Deno.test("a loop of more than 0x1000000 statements finishes", () => {
   ]);
 
   withProgs(p, () => {
-    PR_ExecuteProgram(f.number);
-    assert(qcvm.pr_globals_float[count] === 0x600000, "loop ran out");
+    prExecuteProgram(f.number);
+    assert(qcvm.prGlobalsFloat[count] === 0x600000, "loop ran out");
   });
 });
 
@@ -508,7 +508,7 @@ Deno.test("OP_MUL_V rounds each product and sum to float32", () => {
   const f = p.function("dot", {}, () => [[OP_MUL_V, a, b, dot], [OP_DONE]]);
 
   withProgs(p, () => {
-    PR_ExecuteProgram(f.number);
-    assert(qcvm.pr_globals_float[dot] === 16777216, "rounded as it adds");
+    prExecuteProgram(f.number);
+    assert(qcvm.prGlobalsFloat[dot] === 16777216, "rounded as it adds");
   });
 });

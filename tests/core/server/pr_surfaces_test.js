@@ -14,7 +14,7 @@ import {
   SURF_PLANEBACK,
 } from "../../../src/core/model/mod_types.ts";
 import { server_context } from "../../../src/core/host/server_context.ts";
-import { PR_AllocEdicts } from "../../../src/core/progs/pr_edict.ts";
+import { prAllocEdicts } from "../../../src/core/progs/pr_edict.ts";
 import {
   OFS_PARM0,
   OFS_PARM1,
@@ -23,8 +23,8 @@ import {
 } from "../../../src/core/progs/pr_comp.ts";
 import {
   EDICT_TO_PROG,
-  PR_GetString,
-  PR_SetStringsData,
+  prGetString,
+  prSetStringsData,
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
 } from "../../../src/core/progs/progs.ts";
@@ -67,43 +67,43 @@ function twoSquares() {
 
 function setup() {
   const saved = {
-    pr_globals_float: qcvm.pr_globals_float,
-    pr_globals_int: qcvm.pr_globals_int,
-    pr_strings_data: qcvm.pr_strings_data,
-    pr_string_temp_ofs: qcvm.pr_string_temp_ofs,
+    prGlobalsFloat: qcvm.prGlobalsFloat,
+    prGlobalsInt: qcvm.prGlobalsInt,
+    prStringsData: qcvm.prStringsData,
+    prStringTempOfs: qcvm.prStringTempOfs,
     sv: server_context.sv,
   };
   const buffer = new ArrayBuffer(64 * 4);
-  qcvm.pr_globals_float = new Float32Array(buffer);
-  qcvm.pr_globals_int = new Int32Array(buffer);
-  PR_SetStringsData(new Uint8Array(1 + STRINGTEMP_BUFFERS * STRINGTEMP_LENGTH));
-  qcvm.pr_string_temp_ofs = 1;
-  const edicts = PR_AllocEdicts(2, 105);
+  qcvm.prGlobalsFloat = new Float32Array(buffer);
+  qcvm.prGlobalsInt = new Int32Array(buffer);
+  prSetStringsData(new Uint8Array(1 + STRINGTEMP_BUFFERS * STRINGTEMP_LENGTH));
+  qcvm.prStringTempOfs = 1;
+  const edicts = prAllocEdicts(2, 105);
   edicts[1].v.modelindex = 1;
   server_context.sv = {
     edicts,
     max_edicts: 2,
     models: [null, twoSquares()],
   };
-  qcvm.pr_globals_int[OFS_PARM0] = EDICT_TO_PROG(edicts[1]);
+  qcvm.prGlobalsInt[OFS_PARM0] = EDICT_TO_PROG(edicts[1]);
   return () => {
-    qcvm.pr_globals_float = saved.pr_globals_float;
-    qcvm.pr_globals_int = saved.pr_globals_int;
-    PR_SetStringsData(saved.pr_strings_data);
-    qcvm.pr_string_temp_ofs = saved.pr_string_temp_ofs;
+    qcvm.prGlobalsFloat = saved.prGlobalsFloat;
+    qcvm.prGlobalsInt = saved.prGlobalsInt;
+    prSetStringsData(saved.prStringsData);
+    qcvm.prStringTempOfs = saved.prStringTempOfs;
     server_context.sv = saved.sv;
   };
 }
 
 const float = (builtin, surface, n = 0) => {
-  qcvm.pr_globals_float[OFS_PARM1] = surface;
-  qcvm.pr_globals_float[OFS_PARM2] = n;
+  qcvm.prGlobalsFloat[OFS_PARM1] = surface;
+  qcvm.prGlobalsFloat[OFS_PARM2] = n;
   builtin();
-  return qcvm.pr_globals_float[OFS_RETURN];
+  return qcvm.prGlobalsFloat[OFS_RETURN];
 };
 
 const vector = () =>
-  Array.from(qcvm.pr_globals_float.subarray(OFS_RETURN, OFS_RETURN + 3))
+  Array.from(qcvm.prGlobalsFloat.subarray(OFS_RETURN, OFS_RETURN + 3))
     .join(" ");
 
 Deno.test("a surface's points, normal and texture", () => {
@@ -124,7 +124,7 @@ Deno.test("a surface's points, normal and texture", () => {
     assertEqual(vector(), "0 0 -1", "a back face");
     float(PF_getsurfacetexture, 1);
     assertEqual(
-      PR_GetString(qcvm.pr_globals_int[OFS_RETURN]),
+      prGetString(qcvm.prGlobalsInt[OFS_RETURN]),
       "sky1",
       "texture",
     );
@@ -136,13 +136,13 @@ Deno.test("a surface's points, normal and texture", () => {
 Deno.test("the surface near a point, and a point clipped into one", () => {
   const restore = setup();
   const near = (x, y, z) => {
-    qcvm.pr_globals_float.set([x, y, z], OFS_PARM1);
+    qcvm.prGlobalsFloat.set([x, y, z], OFS_PARM1);
     PF_getsurfacenearpoint();
-    return qcvm.pr_globals_float[OFS_RETURN];
+    return qcvm.prGlobalsFloat[OFS_RETURN];
   };
   const clip = (surface, x, y, z) => {
-    qcvm.pr_globals_float[OFS_PARM1] = surface;
-    qcvm.pr_globals_float.set([x, y, z], OFS_PARM2);
+    qcvm.prGlobalsFloat[OFS_PARM1] = surface;
+    qcvm.prGlobalsFloat.set([x, y, z], OFS_PARM2);
     PF_getsurfaceclippedpoint();
     return vector();
   };

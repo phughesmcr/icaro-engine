@@ -233,7 +233,7 @@ const DEFAULT_OPTS: NavOptsFull = {
   grid: 32, // sample spacing, units
   maxdrop: 256, // longest drop linked (fall damage starts near 270)
   jump: 40, // highest jump linked (a standing jump peaks near 45); 0 for none
-  skill: 1, // entity lump filter, as ED_LoadFromFile
+  skill: 1, // entity lump filter, as edLoadFromFile
   deathmatch: false,
 };
 
@@ -397,7 +397,7 @@ function is_liquid(c: number): boolean {
 
 // ENTITY LUMP
 
-// The entity lump as a list of key/value objects (ED_ParseEdict's input)
+// The entity lump as a list of key/value objects (edParseEdict's input)
 function parse_entities(text: string | null | undefined): NavLumpEnt[] {
   const out: NavLumpEnt[] = [];
   if (text === null || text === undefined) {
@@ -430,7 +430,7 @@ function parse_entities(text: string | null | undefined): NavLumpEnt[] {
   return out;
 }
 
-// ED_LoadFromFile's skill and deathmatch filter
+// edLoadFromFile's skill and deathmatch filter
 function entity_spawns(e: NavLumpEnt, opts: NavOptsFull): boolean {
   const sf = e.spawnflags !== undefined ? (parseInt(e.spawnflags) | 0) : 0;
   if (opts.deathmatch === true) {

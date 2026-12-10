@@ -11,7 +11,7 @@
 
 import { conPrintf } from "../common/common.ts";
 import {
-  type ddef_t,
+  type DDef,
   DEF_SAVEGLOBAL,
   ev_entity,
   ev_ext_integer,
@@ -22,14 +22,9 @@ import {
   ev_string,
   ev_vector,
   ev_void,
-  PR_DefType,
+  prDefType,
 } from "./pr_comp.ts";
-import {
-  type edict_t,
-  NUM_FOR_EDICT,
-  PR_GetString,
-  type_size,
-} from "./progs.ts";
+import { type Edict, NUM_FOR_EDICT, prGetString, typeSize } from "./progs.ts";
 import { type EdictFieldAccessor, qcvm } from "./progs_state.ts";
 
 // Reads the float32 value of a bit pattern (the sign and payload of a NaN
@@ -83,14 +78,15 @@ export function formatFloat32Fixed(bits: number, prec: number): string {
 }
 
 /** C's "%5.1f" of a float */
-export function PF_Format5_1f(v: number): string {
+export function pfFormat51f(v: number): string {
   float32Scratch[0] = v;
   return formatFloat32Fixed(float32Bits[0], 1).padStart(5, " ");
 }
 
-function ED_GlobalAtOfs(ofs: number): ddef_t | null {
-  for (let i = 0; i < qcvm.pr_globaldefs.length; i++) {
-    const def = qcvm.pr_globaldefs[i];
+/** @see WinQuake/pr_edict.c ED_GlobalAtOfs */
+function edGlobalAtOfs(ofs: number): DDef | null {
+  for (let i = 0; i < qcvm.prGlobaldefs.length; i++) {
+    const def = qcvm.prGlobaldefs[i];
     if (def.ofs === ofs) {
       return def;
     }
@@ -99,12 +95,13 @@ function ED_GlobalAtOfs(ofs: number): ddef_t | null {
   return null;
 }
 
-export function ED_FieldAtOfs(ofs: number): ddef_t | null {
+/** @see WinQuake/pr_edict.c ED_FieldAtOfs */
+export function edFieldAtOfs(ofs: number): DDef | null {
   // Deviation from id's C, which started at 0: fielddef 0 is the null def
   // with ofs 0, so .modelindex (also ofs 0) was never found. Ironwail
   // commit fe459b4 starts at 1.
-  for (let i = 1; i < qcvm.pr_fielddefs.length; i++) {
-    const def = qcvm.pr_fielddefs[i];
+  for (let i = 1; i < qcvm.prFielddefs.length; i++) {
+    const def = qcvm.prFielddefs[i];
     if (def.ofs === ofs) {
       return def;
     }
@@ -113,44 +110,47 @@ export function ED_FieldAtOfs(ofs: number): ddef_t | null {
   return null;
 }
 
-/** Returns a string describing *data in a type specific manner */
-export function PR_ValueString(
+/**
+ * Returns a string describing *data in a type specific manner
+ * @see WinQuake/pr_edict.c PR_ValueString
+ */
+export function prValueString(
   type: number,
   accessor: EdictFieldAccessor,
   ofs: number,
 ): string {
-  const t = PR_DefType(type);
+  const t = prDefType(type);
   switch (t) {
     case ev_string:
-      return PR_GetString(accessor.getInt32(ofs));
+      return prGetString(accessor.getInt32(ofs));
     case ev_entity:
       return "entity " + accessor.getInt32(ofs);
     case ev_function: {
       // Deliberate deviation from Ironwail, which reads past the table: a
       // placeholder, as FTEQW's PR_ValueString prints
       const n = accessor.getInt32(ofs);
-      const f = qcvm.pr_functions[n];
+      const f = qcvm.prFunctions[n];
       if (f === undefined) return "bad function " + n;
-      return PR_GetString(f.s_name) + "()";
+      return prGetString(f.sName) + "()";
     }
 
     case ev_field: {
       const n = accessor.getInt32(ofs);
-      const def = ED_FieldAtOfs(n);
+      const def = edFieldAtOfs(n);
       if (def === null) return ".bad field " + n;
-      return "." + PR_GetString(def.s_name);
+      return "." + prGetString(def.sName);
     }
 
     case ev_void:
       return "void";
     case ev_float:
-      return PF_Format5_1f(accessor.getFloat(ofs)); // "%5.1f"
+      return pfFormat51f(accessor.getFloat(ofs)); // "%5.1f"
     case ev_vector: {
       // "'%5.1f %5.1f %5.1f'"
       const v = accessor.getVector(ofs);
-      return "'" + PF_Format5_1f(v[0]) + " " +
-        PF_Format5_1f(v[1]) + " " +
-        PF_Format5_1f(v[2]) + "'";
+      return "'" + pfFormat51f(v[0]) + " " +
+        pfFormat51f(v[1]) + " " +
+        pfFormat51f(v[2]) + "'";
     }
 
     case ev_pointer:
@@ -167,17 +167,18 @@ export function PR_ValueString(
 
 /**
  * Returns a string describing *data in a type specific manner
- * Easier to parse than PR_ValueString
+ * Easier to parse than prValueString
+ * @see WinQuake/pr_edict.c PR_UglyValueString
  */
-export function PR_UglyValueString(
+export function prUglyValueString(
   type: number,
   accessor: EdictFieldAccessor,
   ofs: number,
 ): string {
-  const t = PR_DefType(type);
+  const t = prDefType(type);
   switch (t) {
     case ev_string:
-      return PR_GetString(accessor.getInt32(ofs));
+      return prGetString(accessor.getInt32(ofs));
     case ev_entity:
       return "" + accessor.getInt32(ofs);
     case ev_function: {
@@ -185,16 +186,16 @@ export function PR_UglyValueString(
       // through a null fielddef: a placeholder, as FTEQW prints. Read back
       // from a save, ED_ParseEpair refuses it, as it does C's stray name.
       const n = accessor.getInt32(ofs);
-      const f = qcvm.pr_functions[n];
+      const f = qcvm.prFunctions[n];
       if (f === undefined) return "bad function " + n;
-      return PR_GetString(f.s_name);
+      return prGetString(f.sName);
     }
 
     case ev_field: {
       const n = accessor.getInt32(ofs);
-      const def = ED_FieldAtOfs(n);
+      const def = edFieldAtOfs(n);
       if (def === null) return "bad field " + n;
-      return PR_GetString(def.s_name);
+      return prGetString(def.sName);
     }
 
     case ev_void:
@@ -220,36 +221,41 @@ export function PR_UglyValueString(
 /**
  * Returns a string with a description and the contents of a global,
  * padded to 20 field width
+ * @see WinQuake/pr_edict.c PR_GlobalString
  */
-export function PR_GlobalString(ofs: number): string {
-  const def = ED_GlobalAtOfs(ofs);
+export function prGlobalString(ofs: number): string {
+  const def = edGlobalAtOfs(ofs);
   let line: string;
 
   if (def === null) {
     line = ofs + "(???)";
   } else {
-    const s = PR_ValueString(def.type, qcvm.pr_globals, ofs);
-    line = ofs + "(" + PR_GetString(def.s_name) + ")" + s;
+    const s = prValueString(def.type, qcvm.prGlobals, ofs);
+    line = ofs + "(" + prGetString(def.sName) + ")" + s;
   }
 
   return line.padEnd(20) + " ";
 }
 
-export function PR_GlobalStringNoContents(ofs: number): string {
-  const def = ED_GlobalAtOfs(ofs);
+/** @see WinQuake/pr_edict.c PR_GlobalStringNoContents */
+export function prGlobalStringNoContents(ofs: number): string {
+  const def = edGlobalAtOfs(ofs);
   let line: string;
 
   if (def === null) {
     line = ofs + "(???)";
   } else {
-    line = ofs + "(" + PR_GetString(def.s_name) + ")";
+    line = ofs + "(" + prGetString(def.sName) + ")";
   }
 
   return line.padEnd(20) + " ";
 }
 
-/** For debugging */
-export function ED_Print(ed: edict_t): void {
+/**
+ * For debugging
+ * @see WinQuake/pr_edict.c ED_Print
+ */
+export function edPrint(ed: Edict): void {
   if (ed.free) {
     conPrintf("FREE\n");
     return;
@@ -257,9 +263,9 @@ export function ED_Print(ed: edict_t): void {
 
   conPrintf("\nEDICT %i:\n", NUM_FOR_EDICT(ed));
 
-  for (let i = 1; i < qcvm.pr_fielddefs.length; i++) {
-    const d = qcvm.pr_fielddefs[i];
-    const name = PR_GetString(d.s_name);
+  for (let i = 1; i < qcvm.prFielddefs.length; i++) {
+    const d = qcvm.prFielddefs[i];
+    const name = prGetString(d.sName);
     if (name.length >= 2 && name[name.length - 2] === "_") {
       continue; // skip _x, _y, _z vars
     }
@@ -268,7 +274,7 @@ export function ED_Print(ed: edict_t): void {
     const type = d.type & ~DEF_SAVEGLOBAL;
     let allZero = true;
 
-    for (let j = 0; j < type_size[type]; j++) {
+    for (let j = 0; j < typeSize[type]; j++) {
       if (ed._fieldAccessor.getInt32(d.ofs + j) !== 0) {
         allZero = false;
         break;
@@ -279,7 +285,7 @@ export function ED_Print(ed: edict_t): void {
       continue;
     }
 
-    const value = PR_ValueString(d.type, ed._fieldAccessor, d.ofs);
+    const value = prValueString(d.type, ed._fieldAccessor, d.ofs);
     conPrintf("%s\n", name.padEnd(15) + value);
   }
 }

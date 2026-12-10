@@ -65,12 +65,12 @@ import { msgState } from "../common/msg_state.ts";
 import { OFS_PARM0 } from "../progs/pr_comp.ts";
 import {
   CLIENT_COMMAND_SIZE,
-  pr_extfields,
-  pr_extfuncs,
+  prExtfields,
+  prExtfuncs,
 } from "../progs/pr_edict.ts";
-import { PR_ExecuteProgram } from "../progs/pr_exec.ts";
-import { type edict_t, EDICT_TO_PROG, G_INT_SET } from "../progs/progs.ts";
-import { PR_GlobalStruct, qcvm } from "../progs/progs_state.ts";
+import { prExecuteProgram } from "../progs/pr_exec.ts";
+import { type Edict, EDICT_TO_PROG, G_INT_SET } from "../progs/progs.ts";
+import { prGlobalStruct, qcvm } from "../progs/progs_state.ts";
 import type { client_t } from "./server.ts";
 import {
   FL_ONGROUND,
@@ -210,7 +210,7 @@ export function SV_ClientCommandAllowed(s: string): boolean {
  * client can always join. Returns whether the progs got s.
  */
 function SV_QCParseClientCommand(client: client_t, s: string): boolean {
-  const fnum = pr_extfuncs.SV_ParseClientCommand;
+  const fnum = prExtfuncs.SV_ParseClientCommand;
   if (
     fnum === 0 || Q_strncasecmp(s, "spawn", 5) ||
     Q_strncasecmp(s, "begin", 5) || Q_strncasecmp(s, "prespawn", 8)
@@ -218,8 +218,8 @@ function SV_QCParseClientCommand(client: client_t, s: string): boolean {
     return false;
   }
 
-  const ofs = pr_extfuncs.clientCommand;
-  const data = qcvm.pr_strings_data;
+  const ofs = prExtfuncs.clientCommand;
+  const data = qcvm.prStringsData;
   const length = Math.min(s.length, CLIENT_COMMAND_SIZE - 1);
   for (let i = 0; i < length; i++) {
     data[ofs + i] = s.charCodeAt(i) & 0xff;
@@ -227,13 +227,13 @@ function SV_QCParseClientCommand(client: client_t, s: string): boolean {
   data[ofs + length] = 0;
 
   G_INT_SET(OFS_PARM0, ofs);
-  PR_GlobalStruct().time = sv.time;
-  PR_GlobalStruct().self = EDICT_TO_PROG(client.edict!);
-  PR_ExecuteProgram(fnum);
+  prGlobalStruct().time = sv.time;
+  prGlobalStruct().self = EDICT_TO_PROG(client.edict!);
+  prExecuteProgram(fnum);
   return true;
 }
 
-export function SV_SetIdealPitch(ent: edict_t): void {
+export function SV_SetIdealPitch(ent: Edict): void {
   // Use cached buffers instead of allocating per-call
   const z = _idealpitch_z;
   const top = _idealpitch_top;
@@ -304,7 +304,7 @@ export function SV_SetIdealPitch(ent: edict_t): void {
   ent.v.idealpitch = -dir * sv_idealpitchscale.value;
 }
 
-export function SV_UserFriction(ent: edict_t): void {
+export function SV_UserFriction(ent: Edict): void {
   const vel = velocity;
   const start = _userfriction_start;
   const stop = _userfriction_stop;
@@ -392,7 +392,7 @@ export function SV_AirAccelerate(wishveloc: ArrayLike<number>): void {
   }
 }
 
-function DropPunchAngle(ent: edict_t): void {
+function DropPunchAngle(ent: Edict): void {
   let len = vectorNormalize(ent.v.punchangle);
 
   len -= 10 * host_timing.host_frametime;
@@ -406,7 +406,7 @@ function DropPunchAngle(ent: edict_t): void {
   );
 }
 
-export function SV_WaterMove(ent: edict_t, onladder = false): void {
+export function SV_WaterMove(ent: Edict, onladder = false): void {
   // Use cached buffer instead of allocating per-call
   const wishvel = _watermove_wishvel;
 
@@ -477,7 +477,7 @@ export function SV_WaterMove(ent: edict_t, onladder = false): void {
   }
 }
 
-function SV_WaterJump(ent: edict_t): void {
+function SV_WaterJump(ent: Edict): void {
   if (
     sv.time > ent.v.teleport_time ||
     ent.v.waterlevel === 0
@@ -494,7 +494,7 @@ function SV_WaterJump(ent: edict_t): void {
 // SV_NoclipMove -- johnfitz
 //
 // new, alternate noclip. old noclip is still handled in SV_AirMove
-export function SV_NoclipMove(ent: edict_t): void {
+export function SV_NoclipMove(ent: Edict): void {
   angleVectors(ent.v.v_angle, forward, right, up);
 
   velocity[0] = forward[0] * cmd.forwardmove + right[0] * cmd.sidemove;
@@ -508,7 +508,7 @@ export function SV_NoclipMove(ent: edict_t): void {
   }
 }
 
-export function SV_AirMove(ent: edict_t): void {
+export function SV_AirMove(ent: Edict): void {
   // Use cached buffer instead of allocating per-call
   const wishvel = _airmove_wishvel;
 
@@ -745,8 +745,8 @@ function SV_MovesRun(client: client_t): boolean {
  * declares them.
  * @see Quakespasm-Spiked Quake/sv_user.c SV_ReadClientMove
  */
-function SV_SetExtInputs(ent: edict_t, m: sv_move_t): void {
-  const fields = pr_extfields;
+function SV_SetExtInputs(ent: Edict, m: sv_move_t): void {
+  const fields = prExtfields;
   const accessor = ent._fieldAccessor;
   const bits = m.buttons;
   if (fields.button3 >= 0) accessor.setFloat(fields.button3, (bits >> 2) & 1);
@@ -808,7 +808,7 @@ export function SV_RunCmd(client: client_t, m: sv_move_t): number {
   }
 
   const frametime = host_timing.host_frametime;
-  const globals = qcvm.pr_global_struct;
+  const globals = qcvm.prGlobalStruct;
   const qcframetime = globals !== null ? globals.frametime : 0;
   try {
     host_timing.host_frametime = step * 0.001;

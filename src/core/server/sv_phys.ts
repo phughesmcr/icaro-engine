@@ -29,17 +29,17 @@ import {
 import {
   EDICT_TO_PROG as _EDICT_TO_PROG,
   NEXT_EDICT,
-  PR_GetString,
+  prGetString,
   PROG_TO_EDICT,
 } from "../progs/progs.ts";
 import type { GameModule } from "../game/game_module.ts";
 import { pr_checkextension } from "../progs/pr_builtins.ts";
 import {
-  ED_FindFieldOffset,
-  pr_extfields,
-  pr_extfuncs,
+  edFindFieldOffset,
+  prExtfields,
+  prExtfuncs,
 } from "../progs/pr_edict.ts";
-import { PR_ExecuteProgram } from "../progs/pr_exec.ts";
+import { prExecuteProgram } from "../progs/pr_exec.ts";
 import { qcvm } from "../progs/progs_state.ts";
 import {
   FL_FLY,
@@ -78,8 +78,8 @@ import {
 } from "./world.ts";
 import { SV_StartSound } from "./sv_send.ts";
 import { host_timing } from "../host/host_state.ts";
-import { PR_GlobalStruct } from "../progs/progs_state.ts";
-import type { edict_t } from "../progs/progs.ts";
+import { prGlobalStruct } from "../progs/progs_state.ts";
+import type { Edict } from "../progs/progs.ts";
 import type { Vec3Read, Vec3Write } from "../common/mathlib.ts";
 
 // pushmove objects do not obey gravity, and do not interact with each other or
@@ -123,7 +123,7 @@ const _pushmove_entorig = new Float32Array(3);
 const _pushmove_pushorig = new Float32Array(3);
 // moved_from grows on demand (_movedFrom) rather than holding MAX_EDICTS
 // (32000) vectors from the start
-const _pushmove_moved_edict: (edict_t | null)[] = new Array(MAX_EDICTS);
+const _pushmove_moved_edict: (Edict | null)[] = new Array(MAX_EDICTS);
 const _pushmove_moved_from: Float32Array[] = [];
 
 // moved_from[ i ], allocated on first use
@@ -202,7 +202,7 @@ const _pushrotate_org2 = new Float32Array(3);
 const _pushrotate_forward = new Float32Array(3);
 const _pushrotate_right = new Float32Array(3);
 const _pushrotate_up = new Float32Array(3);
-const _pushrotate_moved_edict: (edict_t | null)[] = new Array(MAX_EDICTS);
+const _pushrotate_moved_edict: (Edict | null)[] = new Array(MAX_EDICTS);
 const _pushrotate_moved_from: Float32Array[] = [];
 
 // cvars (proper Cvar instances, registered in sv_main.ts SV_Init)
@@ -257,7 +257,7 @@ export { sv, svs } from "./server.ts";
 
 // Re-exported for the modules that import them from this one.
 export { NEXT_EDICT, PROG_TO_EDICT } from "../progs/progs.ts";
-export { PR_ExecuteProgram } from "../progs/pr_exec.ts";
+export { prExecuteProgram } from "../progs/pr_exec.ts";
 export { SV_StartSound } from "./sv_send.ts";
 
 // Call targets tests stub to run the physics over hand-built edicts and hulls
@@ -279,13 +279,13 @@ export function SV_Move(
   maxs: Vec3Read,
   end: Vec3Read,
   type: number,
-  passedict: edict_t | null,
+  passedict: Edict | null,
 ): trace_t {
   return sv_move_fn(start, mins, maxs, end, type, passedict);
 }
 
 /** world.c SV_LinkEdict, through the test seam */
-export function SV_LinkEdict(ent: edict_t, touch_triggers: boolean): void {
+export function SV_LinkEdict(ent: Edict, touch_triggers: boolean): void {
   return sv_linkedict_fn(ent, touch_triggers);
 }
 
@@ -295,12 +295,12 @@ export function SV_PointContents(p: Vec3Read): number {
 }
 
 /** world.c SV_TestEntityPosition, through the test seam */
-export function SV_TestEntityPosition(ent: edict_t): edict_t | null {
+export function SV_TestEntityPosition(ent: Edict): Edict | null {
   return sv_testentityposition_fn(ent);
 }
 
 /** progs.h EDICT_TO_PROG, through the test seam */
-export function EDICT_TO_PROG(e: edict_t): number {
+export function EDICT_TO_PROG(e: Edict): number {
   return edict_to_prog_fn(e);
 }
 
@@ -371,16 +371,16 @@ export function SV_CheckAllEnts(): void {
   }
 }
 
-export function SV_CheckVelocity(ent: edict_t): void {
+export function SV_CheckVelocity(ent: Edict): void {
   // bound velocity
   for (let i = 0; i < 3; i++) {
     if (IS_NAN(ent.v.velocity[i])) {
-      conPrintf("Got a NaN velocity on %s\n", PR_GetString(ent.v.classname));
+      conPrintf("Got a NaN velocity on %s\n", prGetString(ent.v.classname));
       ent.v.velocity[i] = 0;
     }
 
     if (IS_NAN(ent.v.origin[i])) {
-      conPrintf("Got a NaN origin on %s\n", PR_GetString(ent.v.classname));
+      conPrintf("Got a NaN origin on %s\n", prGetString(ent.v.classname));
       ent.v.origin[i] = 0;
     }
 
@@ -398,7 +398,7 @@ export function SV_CheckVelocity(ent: edict_t): void {
  * in a frame. Not used for pushmove objects, because they must be exact.
  * Returns false if the entity removed itself.
  */
-export function SV_RunThink(ent: edict_t): boolean {
+export function SV_RunThink(ent: Edict): boolean {
   let thinktime;
 
   thinktime = ent.v.nextthink;
@@ -417,11 +417,11 @@ export function SV_RunThink(ent: edict_t): boolean {
   ent.oldframe = ent.v.frame;
 
   ent.v.nextthink = 0;
-  const globals = PR_GlobalStruct();
+  const globals = prGlobalStruct();
   globals.time = thinktime;
   globals.self = EDICT_TO_PROG(ent);
   globals.other = EDICT_TO_PROG(sv.edicts![0]);
-  PR_ExecuteProgram(ent.v.think);
+  prExecuteProgram(ent.v.think);
   return !ent.free;
 }
 
@@ -431,7 +431,7 @@ export function SV_RunThink(ent: edict_t): boolean {
  * @see Quakespasm-Spiked Quake/sv_phys.c SV_Physics
  * @see FTEQW engine/server/sv_phys.c WPhys_RunEntity
  */
-function SV_RunCustomPhysics(ent: edict_t, field: number): boolean {
+function SV_RunCustomPhysics(ent: Edict, field: number): boolean {
   if (field < 0) {
     return false;
   }
@@ -439,16 +439,16 @@ function SV_RunCustomPhysics(ent: edict_t, field: number): boolean {
   if (func === 0) {
     return false;
   }
-  const globals = PR_GlobalStruct();
+  const globals = prGlobalStruct();
   globals.time = sv.time;
   globals.self = EDICT_TO_PROG(ent);
-  PR_ExecuteProgram(func);
+  prExecuteProgram(func);
   return true;
 }
 
 /** Two entities have touched, so run their touch functions */
-export function SV_Impact(e1: edict_t, e2: edict_t): void {
-  const globals = PR_GlobalStruct();
+export function SV_Impact(e1: Edict, e2: Edict): void {
+  const globals = prGlobalStruct();
   const old_self = globals.self;
   const old_other = globals.other;
 
@@ -456,13 +456,13 @@ export function SV_Impact(e1: edict_t, e2: edict_t): void {
   if (e1.v.touch && e1.v.solid !== SOLID_NOT) {
     globals.self = EDICT_TO_PROG(e1);
     globals.other = EDICT_TO_PROG(e2);
-    PR_ExecuteProgram(e1.v.touch);
+    prExecuteProgram(e1.v.touch);
   }
 
   if (e2.v.touch && e2.v.solid !== SOLID_NOT) {
     globals.self = EDICT_TO_PROG(e2);
     globals.other = EDICT_TO_PROG(e1);
-    PR_ExecuteProgram(e2.v.touch);
+    prExecuteProgram(e2.v.touch);
   }
 
   globals.self = old_self;
@@ -510,7 +510,7 @@ export function ClipVelocity(
  * If steptrace is not null, the trace of any vertical wall hit will be stored
  */
 export function SV_FlyMove(
-  ent: edict_t,
+  ent: Edict,
   time: number,
   steptrace: trace_t | null,
 ): number {
@@ -658,11 +658,11 @@ export function SV_FlyMove(
   return blocked;
 }
 
-export function SV_AddGravity(ent: edict_t): void {
+export function SV_AddGravity(ent: Edict): void {
   let ent_gravity;
 
-  if (pr_extfields.gravity >= 0) {
-    const gravity = ent._fieldAccessor.getFloat(pr_extfields.gravity);
+  if (prExtfields.gravity >= 0) {
+    const gravity = ent._fieldAccessor.getFloat(prExtfields.gravity);
     ent_gravity = gravity !== 0 ? gravity : 1.0;
   } else {
     ent_gravity = 1.0;
@@ -675,7 +675,7 @@ export function SV_AddGravity(ent: edict_t): void {
 // PUSHMOVE
 
 /** Does not change the entities velocity at all */
-export function SV_PushEntity(ent: edict_t, push: Vec3Read): trace_t {
+export function SV_PushEntity(ent: Edict, push: Vec3Read): trace_t {
   // Use cached buffer instead of allocating per-call
   const end = _pushentity_end;
 
@@ -732,7 +732,7 @@ export function SV_PushEntity(ent: edict_t, push: Vec3Read): trace_t {
  * @see WinQuake/sv_phys.c SV_PushRotate
  * @see Quakespasm-Spiked Quake/sv_phys.c SV_PushMoveAngles
  */
-export function SV_PushRotate(pusher: edict_t, movetime: number): void {
+export function SV_PushRotate(pusher: Edict, movetime: number): void {
   // Use cached buffers instead of allocating per-call
   const amove = _pushrotate_amove;
   const a = _pushrotate_a;
@@ -887,10 +887,10 @@ export function SV_PushRotate(pusher: edict_t, movetime: number): void {
 
       // If the pusher has a "blocked" function, call it
       if (pusher.v.blocked) {
-        const globals = PR_GlobalStruct();
+        const globals = prGlobalStruct();
         globals.self = EDICT_TO_PROG(pusher);
         globals.other = EDICT_TO_PROG(check);
-        PR_ExecuteProgram(pusher.v.blocked);
+        prExecuteProgram(pusher.v.blocked);
       }
 
       // Move back any entities we already moved
@@ -911,7 +911,7 @@ export function SV_PushRotate(pusher: edict_t, movetime: number): void {
   }
 }
 
-export function SV_PushMove(pusher: edict_t, movetime: number): void {
+export function SV_PushMove(pusher: Edict, movetime: number): void {
   // Use cached buffers to avoid per-call allocations (Golden Rule #4)
   const mins = _pushmove_mins;
   const maxs = _pushmove_maxs;
@@ -1003,7 +1003,7 @@ export function SV_PushMove(pusher: edict_t, movetime: number): void {
     // movetype_push), restore its own solid, and only a solid pusher
     // pushes.
     const solid_backup = pusher.v.solid;
-    let block: edict_t | null = null;
+    let block: Edict | null = null;
     if (
       solid_backup === SOLID_BSP ||
       solid_backup === SOLID_BBOX ||
@@ -1048,10 +1048,10 @@ export function SV_PushMove(pusher: edict_t, movetime: number): void {
       // if the pusher has a "blocked" function, call it
       // otherwise, just stay in place until the obstacle is gone
       if (pusher.v.blocked) {
-        const globals = PR_GlobalStruct();
+        const globals = prGlobalStruct();
         globals.self = EDICT_TO_PROG(pusher);
         globals.other = EDICT_TO_PROG(check);
-        PR_ExecuteProgram(pusher.v.blocked);
+        prExecuteProgram(pusher.v.blocked);
       }
 
       // move back any entities we already moved
@@ -1065,7 +1065,7 @@ export function SV_PushMove(pusher: edict_t, movetime: number): void {
   }
 }
 
-export function SV_Physics_Pusher(ent: edict_t): void {
+export function SV_Physics_Pusher(ent: Edict): void {
   const oldltime = ent.v.ltime;
 
   const thinktime = ent.v.nextthink;
@@ -1096,7 +1096,7 @@ export function SV_Physics_Pusher(ent: edict_t): void {
       } else if (qcvm.warnedRotatingBmodel === false) {
         conWarning(
           'MOVETYPE_PUSH("%s") has avelocity, but DP_SV_ROTATINGBMODEL is not enabled\n',
-          PR_GetString(ent.v.classname),
+          prGetString(ent.v.classname),
         );
         qcvm.warnedRotatingBmodel = true;
       }
@@ -1110,11 +1110,11 @@ export function SV_Physics_Pusher(ent: edict_t): void {
 
   if (thinktime > oldltime && thinktime <= ent.v.ltime) {
     ent.v.nextthink = 0;
-    const globals = PR_GlobalStruct();
+    const globals = prGlobalStruct();
     globals.time = sv.time;
     globals.self = EDICT_TO_PROG(ent);
     globals.other = EDICT_TO_PROG(sv.edicts![0]);
-    PR_ExecuteProgram(ent.v.think);
+    prExecuteProgram(ent.v.think);
     if (ent.free) {
       return;
     }
@@ -1127,7 +1127,7 @@ export function SV_Physics_Pusher(ent: edict_t): void {
  * This is a big hack to try and fix the rare case of getting stuck in the world
  * clipping hull.
  */
-export function SV_CheckStuck(ent: edict_t): void {
+export function SV_CheckStuck(ent: Edict): void {
   const org = _checkstuck_org;
 
   if (!SV_TestEntityPosition(ent)) {
@@ -1175,7 +1175,7 @@ function pointContentsAllBsps(p: Vec3Read): number {
  * stray volume isn't a ladder.
  * @see Quakespasm-Spiked Quake/sv_phys.c SV_CheckWater
  */
-function ladderAhead(ent: edict_t): boolean {
+function ladderAhead(ent: Edict): boolean {
   if (!inLadder(ent)) return false;
 
   const yaw = (Math.PI / 180) * ent.v.angles[1];
@@ -1198,7 +1198,7 @@ function ladderAhead(ent: edict_t): boolean {
  * own brushes are tested.
  * @see Quakespasm-Spiked Quake/sv_phys.c SV_PushMove
  */
-function insidePusher(pusher: edict_t, check: edict_t): boolean {
+function insidePusher(pusher: Edict, check: Edict): boolean {
   if (pusher.v.skin < 0) {
     return SV_ClipMoveToEntity(
       pusher,
@@ -1212,7 +1212,7 @@ function insidePusher(pusher: edict_t, check: edict_t): boolean {
   return SV_TestEntityPosition(check) !== null;
 }
 
-export function SV_CheckWater(ent: edict_t): boolean {
+export function SV_CheckWater(ent: Edict): boolean {
   const point = _checkwater_point;
 
   point[0] = ent.v.origin[0];
@@ -1247,7 +1247,7 @@ export function SV_CheckWater(ent: edict_t): boolean {
   return ent.v.waterlevel > 1;
 }
 
-function SV_WallFriction(ent: edict_t, trace: trace_t): void {
+function SV_WallFriction(ent: Edict, trace: trace_t): void {
   const forward = _wallfriction_forward;
   const right = _wallfriction_right;
   const up = _wallfriction_up;
@@ -1279,7 +1279,7 @@ function SV_WallFriction(ent: edict_t, trace: trace_t): void {
  *
  * This is a hack, but in the interest of good gameplay...
  */
-export function SV_TryUnstick(ent: edict_t, oldvel: Vec3Read): number {
+export function SV_TryUnstick(ent: Edict, oldvel: Vec3Read): number {
   const oldorg = _tryunstick_oldorg;
   const dir = _tryunstick_dir;
   const steptrace = _tryunstick_steptrace;
@@ -1348,7 +1348,7 @@ export function SV_TryUnstick(ent: edict_t, oldvel: Vec3Read): number {
 }
 
 /** Only used by players */
-export function SV_WalkMove(ent: edict_t): void {
+export function SV_WalkMove(ent: Edict): void {
   const upmove = _walkmove_upmove;
   const downmove = _walkmove_downmove;
   const oldorg = _walkmove_oldorg;
@@ -1450,7 +1450,7 @@ export function SV_WalkMove(ent: edict_t): void {
 }
 
 /** Player character actions */
-export function SV_Physics_Client(ent: edict_t, num: number): void {
+export function SV_Physics_Client(ent: Edict, num: number): void {
   if (!svs.clients[num - 1].active) {
     return; // unconnected slot
   }
@@ -1464,17 +1464,17 @@ export function SV_Physics_Client(ent: edict_t, num: number): void {
   }
 
   // call standard client pre-think
-  const globals = PR_GlobalStruct();
+  const globals = prGlobalStruct();
   globals.time = sv.time;
   globals.self = EDICT_TO_PROG(ent);
-  PR_ExecuteProgram(globals.PlayerPreThink);
+  prExecuteProgram(globals.PlayerPreThink);
 
   // do a move
   SV_CheckVelocity(ent);
 
   // decide which move function to call
   const movetype =
-    SV_RunCustomPhysics(ent, ED_FindFieldOffset("customphysics")) ?
+    SV_RunCustomPhysics(ent, edFindFieldOffset("customphysics")) ?
       null :
       SV_MoveType(ent.v.movetype);
   switch (movetype) {
@@ -1553,7 +1553,7 @@ export function SV_Physics_Client(ent: edict_t, num: number): void {
 
   globals.time = sv.time;
   globals.self = EDICT_TO_PROG(ent);
-  PR_ExecuteProgram(globals.PlayerPostThink);
+  prExecuteProgram(globals.PlayerPostThink);
 
   // Ironwail: a mod that raises waterlevel to 3 in PlayerPostThink (a liquid
   // made of a brush entity) gets the client's underwater warp and sound
@@ -1565,7 +1565,7 @@ export function SV_Physics_Client(ent: edict_t, num: number): void {
 }
 
 /** Non moving objects can only think */
-export function SV_Physics_None(ent: edict_t): void {
+export function SV_Physics_None(ent: Edict): void {
   // regular thinking
   SV_RunThink(ent);
 }
@@ -1579,7 +1579,7 @@ export function SV_Physics_None(ent: edict_t): void {
  * @see Quakespasm-Spiked Quake/sv_phys.c SV_Physics_Follow
  * @see FTEQW engine/server/sv_phys.c WPhys_Physics_Follow
  */
-export function SV_Physics_Follow(ent: edict_t): void {
+export function SV_Physics_Follow(ent: Edict): void {
   // regular thinking
   if (!SV_RunThink(ent)) {
     return;
@@ -1622,7 +1622,7 @@ export function SV_Physics_Follow(ent: edict_t): void {
 }
 
 /** A moving object that doesn't obey physics */
-export function SV_Physics_Noclip(ent: edict_t): void {
+export function SV_Physics_Noclip(ent: Edict): void {
   // regular thinking
   if (!SV_RunThink(ent)) {
     return;
@@ -1645,13 +1645,13 @@ export function SV_Physics_Noclip(ent: edict_t): void {
 }
 
 /** Plays the sound a cvar names, if it names one. */
-function SV_StartPhysicsSound(ent: edict_t, sound: Cvar): void {
+function SV_StartPhysicsSound(ent: Edict, sound: Cvar): void {
   if (sound.string !== "") SV_StartSound(ent, 0, sound.string, 255, 1);
 }
 
 // TOSS / BOUNCE
 
-export function SV_CheckWaterTransition(ent: edict_t): void {
+export function SV_CheckWaterTransition(ent: Edict): void {
   const cont = SV_PointContents(ent.v.origin);
 
   if (ent.v.watertype === 0) {
@@ -1681,7 +1681,7 @@ export function SV_CheckWaterTransition(ent: edict_t): void {
 }
 
 /** Toss, bounce, and fly movement. When onground, do nothing. */
-export function SV_Physics_Toss(ent: edict_t): void {
+export function SV_Physics_Toss(ent: Edict): void {
   const move = _toss_move;
 
   // regular thinking
@@ -1767,7 +1767,7 @@ export function SV_Physics_Toss(ent: edict_t): void {
  * in 1/255 s; 25 and 26 are close enough to 0.1 not to send. sv_main.ts sends
  * it (ICARO_EXT_LERPFINISH).
  */
-function SV_SetSendInterval(ent: edict_t): void {
+function SV_SetSendInterval(ent: Edict): void {
   ent.sendinterval = false;
   if (
     !ent.free && ent.v.nextthink > sv.time &&
@@ -1792,7 +1792,7 @@ function SV_SetSendInterval(ent: edict_t): void {
  * This is also used for objects that have become still on the ground, but
  * will fall if the floor is pulled out from under them.
  */
-export function SV_Physics_Step(ent: edict_t): void {
+export function SV_Physics_Step(ent: Edict): void {
   let hitsound;
 
   // freefall if not onground
@@ -1824,11 +1824,11 @@ export function SV_Physics_Step(ent: edict_t): void {
 
 export function SV_Physics(): void {
   // let the progs know that a new frame has started
-  const globals = PR_GlobalStruct();
+  const globals = prGlobalStruct();
   globals.self = EDICT_TO_PROG(sv.edicts![0]);
   globals.other = EDICT_TO_PROG(sv.edicts![0]);
   globals.time = sv.time;
-  PR_ExecuteProgram(globals.StartFrame);
+  prExecuteProgram(globals.StartFrame);
 
   // treat each object in turn
   //
@@ -1837,7 +1837,7 @@ export function SV_Physics(): void {
     svs.maxclients + 1 :
     sv.num_edicts;
 
-  const customphysics = ED_FindFieldOffset("customphysics");
+  const customphysics = edFindFieldOffset("customphysics");
 
   let ent = sv.edicts![0];
   for (let i = 0; i < entity_cap; i++, ent = NEXT_EDICT(ent)) {
@@ -1901,11 +1901,11 @@ export function SV_Physics(): void {
   }
 
   // @see Quakespasm-Spiked Quake/sv_phys.c SV_Physics
-  if (pr_extfuncs.EndFrame !== 0) {
+  if (prExtfuncs.EndFrame !== 0) {
     globals.self = EDICT_TO_PROG(sv.edicts![0]);
     globals.other = EDICT_TO_PROG(sv.edicts![0]);
     globals.time = sv.time;
-    PR_ExecuteProgram(pr_extfuncs.EndFrame);
+    prExecuteProgram(prExtfuncs.EndFrame);
   }
 
   if (sv_freezenonclients.value === 0) {

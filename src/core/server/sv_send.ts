@@ -16,7 +16,7 @@ import {
   szWrite,
 } from "../common/common.ts";
 import { NUM_FOR_EDICT } from "../progs/progs.ts";
-import type { edict_t } from "../progs/progs.ts";
+import type { Edict } from "../progs/progs.ts";
 import type { SizeBufLike } from "../../platform/net/net_framing.ts";
 import { server_context } from "../host/server_context.ts";
 import { MAX_DATAGRAM, MAX_SOUNDS } from "../common/engine_defs.ts";
@@ -159,7 +159,7 @@ export function SV_StartParticle(
  * Larger attenuations will drop off. (max 4 attenuation)
  */
 export function SV_StartSound(
-  entity: edict_t,
+  entity: Edict,
   channel: number,
   sample: string,
   volume: number,

@@ -336,7 +336,7 @@ import {
 import { R_ClearLeafEfrags } from "../draw/gl_refrag.ts";
 import { Host_EndGame, Host_Error } from "../host/host.ts";
 import { localServer } from "../host/local_server.ts";
-import { Q_FloatToInt } from "../progs/pr_sprintf.ts";
+import { qFloatToInt } from "../progs/pr_sprintf.ts";
 import { NET_IsLocalClientSocket, NET_SendMessage } from "../net/net_main.ts";
 import {
   NET_DiagChoked,
@@ -2306,7 +2306,7 @@ function CL_SetStatLine(text: string, isString: boolean): void {
     } else {
       const value = CL_StatValue(cl_stat_token);
       cl.statsf[stnum] = value;
-      cl.stats[stnum] = Q_FloatToInt(value);
+      cl.stats[stnum] = qFloatToInt(value);
     }
   }
 }

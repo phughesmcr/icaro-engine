@@ -7,7 +7,7 @@
  * @module
  */
 
-/** etype_t: the type of a def, without DEF_SAVEGLOBAL */
+/** EType: the type of a def, without DEF_SAVEGLOBAL */
 export const ev_void = 0;
 export const ev_string = 1;
 export const ev_float = 2;
@@ -19,7 +19,8 @@ export const ev_pointer = 7;
 /** Ironwail pr_comp.h: a 32-bit integer, which only extension defs use */
 export const ev_ext_integer = 8;
 
-export type etype_t =
+/** @see WinQuake/pr_comp.h etype_t */
+export type EType =
   | typeof ev_void
   | typeof ev_string
   | typeof ev_float
@@ -120,8 +121,9 @@ export const OP_OR = 63;
 export const OP_BITAND = 64;
 export const OP_BITOR = 65;
 
-// dstatement_t - bytecode statement
-export class dstatement_t {
+// DStatement - bytecode statement
+/** @see WinQuake/pr_comp.h dstatement_t */
+export class DStatement {
   // declare: typed fields without emitted class fields (5T0)
   declare op: number;
   declare a: number;
@@ -142,73 +144,88 @@ export class dstatement_t {
 export const DEF_SAVEGLOBAL = 1 << 15;
 
 /**
- * Icaro: a def's etype_t, or -1 for a number no etype_t has. A program's types
+ * Icaro: a def's EType, or -1 for a number no EType has. A program's types
  * aren't checked when it loads, so C switches on the raw number and its
- * default case takes the rest; this lets a switch name every etype_t.
+ * default case takes the rest; this lets a switch name every EType.
  */
-export function PR_DefType(type: number): etype_t | -1 {
+export function prDefType(type: number): EType | -1 {
   const t = type & ~DEF_SAVEGLOBAL;
-  return t >= ev_void && t <= ev_ext_integer ? t as etype_t : -1;
+  return t >= ev_void && t <= ev_ext_integer ? t as EType : -1;
 }
 
-// ddef_t - definition of a global or field
-export class ddef_t {
+// DDef - definition of a global or field
+/** @see WinQuake/pr_comp.h ddef_t */
+export class DDef {
   declare type: number;
   declare ofs: number;
-  declare s_name: number;
+  /** @see WinQuake/pr_comp.h ddef_t.s_name */
+  declare sName: number;
 
   constructor() {
     this.type = 0; // unsigned short - if DEF_SAVEGLOBAL bit is set, needs saving
     this.ofs = 0; // unsigned short
-    this.s_name = 0; // int - offset into pr_strings
+    this.sName = 0; // int - offset into pr_strings
   }
 }
 
 export const MAX_PARMS = 8;
 
 // dfunction_t - QuakeC function definition
-export class dfunction_t {
-  declare first_statement: number;
-  declare parm_start: number;
+/** @see WinQuake/pr_comp.h dfunction_t */
+export class DFunction {
+  /** @see WinQuake/pr_comp.h dfunction_t.first_statement */
+  declare firstStatement: number;
+  /** @see WinQuake/pr_comp.h dfunction_t.parm_start */
+  declare parmStart: number;
   declare locals: number;
   declare profile: number;
-  declare s_name: number;
-  declare s_file: number;
+  /** @see WinQuake/pr_comp.h dfunction_t.s_name */
+  declare sName: number;
+  /** @see WinQuake/pr_comp.h dfunction_t.s_file */
+  declare sFile: number;
   declare numparms: number;
-  declare parm_size: Uint8Array;
+  /** @see WinQuake/pr_comp.h dfunction_t.parm_size */
+  declare parmSize: Uint8Array;
 
   constructor() {
-    this.first_statement = 0; // int - negative numbers are builtins
-    this.parm_start = 0; // int
+    this.firstStatement = 0; // int - negative numbers are builtins
+    this.parmStart = 0; // int
     this.locals = 0; // int - total ints of parms + locals
 
     this.profile = 0; // int - runtime profiling
 
-    this.s_name = 0; // int - offset into pr_strings
-    this.s_file = 0; // int - source file defined in
+    this.sName = 0; // int - offset into pr_strings
+    this.sFile = 0; // int - source file defined in
 
     this.numparms = 0; // int
-    this.parm_size = new Uint8Array(MAX_PARMS); // byte[8]
+    this.parmSize = new Uint8Array(MAX_PARMS); // byte[8]
   }
 }
 
 export const PROG_VERSION = 6;
 
-// dprograms_t - progs.dat file header
-export class dprograms_t {
+// DPrograms - progs.dat file header
+/** @see WinQuake/pr_comp.h dprograms_t */
+export class DPrograms {
   declare version: number;
   declare crc: number;
-  declare ofs_statements: number;
+  /** @see WinQuake/pr_comp.h dprograms_t.ofs_statements */
+  declare ofsStatements: number;
   declare numstatements: number;
-  declare ofs_globaldefs: number;
+  /** @see WinQuake/pr_comp.h dprograms_t.ofs_globaldefs */
+  declare ofsGlobaldefs: number;
   declare numglobaldefs: number;
-  declare ofs_fielddefs: number;
+  /** @see WinQuake/pr_comp.h dprograms_t.ofs_fielddefs */
+  declare ofsFielddefs: number;
   declare numfielddefs: number;
-  declare ofs_functions: number;
+  /** @see WinQuake/pr_comp.h dprograms_t.ofs_functions */
+  declare ofsFunctions: number;
   declare numfunctions: number;
-  declare ofs_strings: number;
+  /** @see WinQuake/pr_comp.h dprograms_t.ofs_strings */
+  declare ofsStrings: number;
   declare numstrings: number;
-  declare ofs_globals: number;
+  /** @see WinQuake/pr_comp.h dprograms_t.ofs_globals */
+  declare ofsGlobals: number;
   declare numglobals: number;
   declare entityfields: number;
 
@@ -216,22 +233,22 @@ export class dprograms_t {
     this.version = 0;
     this.crc = 0; // check of header file
 
-    this.ofs_statements = 0;
+    this.ofsStatements = 0;
     this.numstatements = 0; // statement 0 is an error
 
-    this.ofs_globaldefs = 0;
+    this.ofsGlobaldefs = 0;
     this.numglobaldefs = 0;
 
-    this.ofs_fielddefs = 0;
+    this.ofsFielddefs = 0;
     this.numfielddefs = 0;
 
-    this.ofs_functions = 0;
+    this.ofsFunctions = 0;
     this.numfunctions = 0; // function 0 is an empty
 
-    this.ofs_strings = 0;
+    this.ofsStrings = 0;
     this.numstrings = 0; // first string is a null string
 
-    this.ofs_globals = 0;
+    this.ofsGlobals = 0;
     this.numglobals = 0;
 
     this.entityfields = 0;

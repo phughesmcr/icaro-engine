@@ -76,8 +76,7 @@
 // too, music last. No file list is kept here, so new modules need no change to
 // this file.
 //
-// Bump CACHE_NAME to drop everything cached by an older worker. Version 2
-// dropped the shareware static/pak0.pak that version 1 cached. Music, the
+// Bump CACHE_NAME to drop everything cached by an older worker. Music, the
 // two paks and a game's GAME_PAKS survive that bump.
 
 const CACHE_NAME = "icaro-v2";
@@ -472,31 +471,22 @@ function SW_CacheTrack(url) {
 // The pages whose music may be loading with the network's own responses, as a
 // list of client ids. Kept in the music cache: the browser stops idle workers,
 // and a CACHE_NAME bump must not forget it.
-// The suffix is bumped when more files are answered as music: an older worker
-// passed those to the network, so with no list under the new name, every open
-// page is claimed at activate.
-const CLAIMED_KEY = "sw-claimed-pages-2";
-const OLD_CLAIMED_KEY = "sw-claimed-pages";
+const CLAIMED_KEY = "sw-claimed-pages";
 let claimedPages = null; // Promise<Set<string>>
 
-// null if no list has been saved
 async function SW_ReadClaimedPages() {
   const cache = await caches.open(MUSIC_CACHE_NAME);
   const saved = await cache.match(new URL(CLAIMED_KEY, scopeURL()).href);
-  return saved === undefined ? null : new Set(await saved.json());
+  return new Set(saved === undefined ? [] : await saved.json());
 }
 
 function SW_ClaimedPages() {
-  claimedPages ??= SW_ReadClaimedPages()
-    .then((pages) => pages ?? new Set())
-    .catch(() => new Set());
+  claimedPages ??= SW_ReadClaimedPages().catch(() => new Set());
   return claimedPages;
 }
 
 // Called on activate, before clients.claim(). Pages already listed stay listed
-// while they are open; pages without a worker now are added. With no saved
-// list, every open page is: a controlled one had a worker that passed music on
-// as the network's own response.
+// while they are open; pages without a worker now are added.
 async function SW_NoteClaimedPages() {
   const controlled = new Set(
     (await self.clients.matchAll()).map((client) => client.id),
@@ -505,13 +495,12 @@ async function SW_NoteClaimedPages() {
   const before = await SW_ReadClaimedPages();
   const pages = new Set(
     open.map((client) => client.id).filter((id) =>
-      before === null || before.has(id) || !controlled.has(id)
+      before.has(id) || !controlled.has(id)
     ),
   );
   claimedPages = Promise.resolve(pages);
 
   const cache = await caches.open(MUSIC_CACHE_NAME);
-  await cache.delete(new URL(OLD_CLAIMED_KEY, scopeURL()).href);
   await cache.put(
     new URL(CLAIMED_KEY, scopeURL()).href,
     new Response(JSON.stringify([...pages])),

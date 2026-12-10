@@ -67,8 +67,8 @@ interface room_events_t {
  */
 async function countEvents(counts: room_events_t) {
   const { sv } = await import("../../src/core/server/server.ts");
-  const { sv_qcvm } = await import("../../src/core/progs/progs_state.ts");
-  const table = sv_qcvm.pr_builtins;
+  const { svQcvm } = await import("../../src/core/progs/progs_state.ts");
+  const table = svQcvm.prBuiltins;
   for (let i = 0; i < table.length; i++) {
     const builtin = table[i];
     if (builtin?.name === "PF_particle") {

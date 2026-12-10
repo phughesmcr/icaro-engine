@@ -37,11 +37,11 @@ import {
   G_VECTOR,
 } from "../progs/progs.ts";
 import { qcvm } from "../progs/progs_state.ts";
-import { PR_RunError } from "../progs/pr_exec.ts";
+import { prRunError } from "../progs/pr_exec.ts";
 import { pr_checkextension } from "../progs/pr_builtins.ts";
 import { server_context, SV_Server } from "../host/server_context.ts";
-import { pr_extfields } from "../progs/pr_edict.ts";
-import type { edict_t } from "../progs/progs.ts";
+import { prExtfields } from "../progs/pr_edict.ts";
+import type { Edict } from "../progs/progs.ts";
 import { type client_t, ss_loading, svs } from "./server.ts";
 
 /** The names effectinfo gives engine events, precached ahead of the file's */
@@ -122,7 +122,7 @@ function precache(name: string): number {
  * @see Quakespasm-Spiked Quake/pr_edict.c ED_ParseEdict
  */
 export function SV_ParseEffectKey(
-  ent: edict_t,
+  ent: Edict,
   key: string,
   value: string,
 ): boolean {
@@ -136,7 +136,7 @@ export function SV_ParseEffectKey(
     if (SV_Server().state !== ss_loading) return false;
     num = precache(value);
   }
-  const ofs = trail ? pr_extfields.traileffectnum : pr_extfields.emiteffectnum;
+  const ofs = trail ? prExtfields.traileffectnum : prExtfields.emiteffectnum;
   if (ofs >= 0) ent._fieldAccessor.setFloat(ofs, num);
   else if (trail) ent.traileffectnum = num;
   else ent.emiteffectnum = num;
@@ -146,19 +146,19 @@ export function SV_ParseEffectKey(
 server_context.SV_ParseEffectKey = SV_ParseEffectKey;
 
 /** An entity's particle effect number, from its field if the progs has one */
-function effectNum(ent: edict_t, ofs: number, own: number): number {
+function effectNum(ent: Edict, ofs: number, own: number): number {
   const num = ofs < 0 ? own : ent._fieldAccessor.getFloat(ofs) | 0;
   return num > 0 && num < MAX_PARTICLETYPES ? num : 0;
 }
 
 /** @see Quakespasm-Spiked Quake/sv_main.c SVFTE_BuildSnapshotForClient */
-export function SV_TrailEffect(ent: edict_t): number {
-  return effectNum(ent, pr_extfields.traileffectnum, ent.traileffectnum);
+export function SV_TrailEffect(ent: Edict): number {
+  return effectNum(ent, prExtfields.traileffectnum, ent.traileffectnum);
 }
 
 /** @see Quakespasm-Spiked Quake/sv_main.c SVFTE_BuildSnapshotForClient */
-export function SV_EmitEffect(ent: edict_t): number {
-  return effectNum(ent, pr_extfields.emiteffectnum, ent.emiteffectnum);
+export function SV_EmitEffect(ent: Edict): number {
+  return effectNum(ent, prExtfields.emiteffectnum, ent.emiteffectnum);
 }
 
 /**
@@ -203,7 +203,7 @@ export function PF_particleeffectnum(): void {
   }
   const known = sv.particle_precache.includes(s);
   const index = precache(s);
-  if (index === 0) PR_RunError("PF_particleeffectnum: overflow");
+  if (index === 0) prRunError("PF_particleeffectnum: overflow");
   if (
     sv.state !== ss_loading && (!known || pr_checkextension.value === 0)
   ) {
@@ -242,9 +242,9 @@ export function PF_trailparticles(): void {
 export function PF_pointparticles(): void {
   const effect = G_FLOAT(OFS_PARM0) | 0;
   const org = G_VECTOR(OFS_PARM1);
-  const vel = qcvm.pr_argc < 3 ? vec3Origin : G_VECTOR(OFS_PARM2);
+  const vel = qcvm.prArgc < 3 ? vec3Origin : G_VECTOR(OFS_PARM2);
   const count = Math.min(
-    qcvm.pr_argc < 4 ? 1 : G_FLOAT(OFS_PARM3) | 0,
+    qcvm.prArgc < 4 ? 1 : G_FLOAT(OFS_PARM3) | 0,
     65535,
   );
   const { datagram } = SV_Server();

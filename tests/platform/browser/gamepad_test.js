@@ -575,3 +575,52 @@ Deno.test("while +altmodifier is held a bound pad button sends its _ALT key (Iro
     used.forEach((key, i) => keybindings[key] = saved[i]);
   }
 });
+
+Deno.test("the button after the standard 17 sends TOUCHPAD on Sony pads, else MISC1", () => {
+  const used = ["MISC1", "TOUCHPAD", "TOUCHPAD_ALT", "ABUTTON"].map(
+    (name) => keyStringToKeynum(name),
+  );
+  const [misc, touch, touchAlt, modifier] = used;
+  const saved = used.map((key) => keybindings[key]);
+  const { id, mapping } = pad;
+  const log = [];
+  for (const name of ["misc", "touch", "touchalt"]) {
+    cmd.cmdAddCommand("+t_" + name, () => log.push(name));
+    cmd.cmdAddCommand("-t_" + name, () => {});
+  }
+  const press = (index, down) => {
+    pad.buttons[index] = { pressed: down, value: down ? 1 : 0 };
+    log.length = 0;
+    input.IN_Commands();
+    cmd.cbufExecute();
+    return log.join(" ");
+  };
+  const tap = (index) => {
+    const sent = press(index, true);
+    press(index, false);
+    return sent;
+  };
+  try {
+    withPad({}, () => {
+      keybindings[misc] = "+t_misc";
+      keybindings[touch] = "+t_touch";
+      keybindings[touchAlt] = "+t_touchalt";
+      keybindings[modifier] = "+altmodifier";
+      pad.mapping = "standard";
+      pad.id = "Xbox (STANDARD GAMEPAD Vendor: 045e Product: 0b13)";
+      assertEqual(tap(17), "misc", "Share");
+      pad.id = "DualSense (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)";
+      assertEqual(tap(17), "touch", "touchpad click");
+      press(0, true);
+      assertEqual(tap(17), "touchalt", "with +altmodifier");
+      press(0, false);
+      pad.mapping = "";
+      assertEqual(tap(17), "", "unknown layout");
+    });
+  } finally {
+    input.IN_ClearAllStates();
+    Object.assign(pad, { id, mapping });
+    delete pad.buttons[17];
+    used.forEach((key, i) => keybindings[key] = saved[i]);
+  }
+});

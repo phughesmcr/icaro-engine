@@ -10,7 +10,7 @@
 // behind an accessor: the frame loop and the physics read them every frame.
 
 import type { client_t } from "../server/server.ts";
-import type { edict_t } from "../progs/progs.ts";
+import type { Edict } from "../progs/progs.ts";
 
 /** quakedef.h quakeparms_t, as Host_Init's caller fills it */
 export interface quakeparms_t {
@@ -72,7 +72,7 @@ export interface host_state_t {
    */
   host_client: client_t | null;
   /** sv_user.c: the edict of host_client, set by SV_RunClients */
-  sv_player: edict_t | null;
+  sv_player: Edict | null;
   /** host_cmd.c: set while noclip is on; V_DriftPitch then leaves the pitch */
   noclip_anglehack: boolean;
 }

@@ -38,7 +38,7 @@ import {
   OFS_PARM2,
   OFS_PARM3,
 } from "../../../src/core/progs/pr_comp.ts";
-import { PR_SetStringsData } from "../../../src/core/progs/progs.ts";
+import { prSetStringsData } from "../../../src/core/progs/progs.ts";
 import { host_state } from "../../../src/core/host/host_state.ts";
 import { qcvm } from "../../../src/core/progs/progs_state.ts";
 import { server_context } from "../../../src/core/host/server_context.ts";
@@ -323,32 +323,32 @@ Deno.test("PRESPAWN_FLUSH (SV_SendServerinfo, Host_Spawn_f) flushes once", () =>
 const PF_AMBIENTSOUND = 74;
 
 Deno.test("PF_ambientsound reserves signon space before writing", () => {
-  const oldBuiltins = qcvm.pr_builtins;
-  const oldNumBuiltins = qcvm.pr_numbuiltins;
-  const oldGlobalStruct = qcvm.pr_global_struct;
-  const oldGlobalsFloat = qcvm.pr_globals_float;
-  const oldGlobalsInt = qcvm.pr_globals_int;
-  const oldStrings = qcvm.pr_strings_data;
+  const oldBuiltins = qcvm.prBuiltins;
+  const oldNumBuiltins = qcvm.prNumbuiltins;
+  const oldGlobalStruct = qcvm.prGlobalStruct;
+  const oldGlobalsFloat = qcvm.prGlobalsFloat;
+  const oldGlobalsInt = qcvm.prGlobalsInt;
+  const oldStrings = qcvm.prStringsData;
   const oldProgsSV = server_context.sv;
   const oldPrecache = sv.sound_precache;
 
   try {
     const buffer = new ArrayBuffer(64 * 4);
-    qcvm.pr_global_struct = {};
-    qcvm.pr_globals_float = new Float32Array(buffer);
-    qcvm.pr_globals_int = new Int32Array(buffer);
+    qcvm.prGlobalStruct = {};
+    qcvm.prGlobalsFloat = new Float32Array(buffer);
+    qcvm.prGlobalsInt = new Int32Array(buffer);
     PR_InitBuiltins();
     server_context.sv = sv;
-    PR_SetStringsData(new TextEncoder().encode("\0ambience/wind2.wav\0"));
+    prSetStringsData(new TextEncoder().encode("\0ambience/wind2.wav\0"));
     sv.sound_precache = ["", "ambience/wind2.wav"];
 
     withSignon(() => {
       szWrite(sv.signon, filler(SIGNON_SIZE - 16, 1), SIGNON_SIZE - 16);
-      qcvm.pr_globals_float.set([64, 128, 32], OFS_PARM0);
-      qcvm.pr_globals_int[OFS_PARM1] = 1;
-      qcvm.pr_globals_float[OFS_PARM2] = 1;
-      qcvm.pr_globals_float[OFS_PARM3] = 3;
-      qcvm.pr_builtins[PF_AMBIENTSOUND]();
+      qcvm.prGlobalsFloat.set([64, 128, 32], OFS_PARM0);
+      qcvm.prGlobalsInt[OFS_PARM1] = 1;
+      qcvm.prGlobalsFloat[OFS_PARM2] = 1;
+      qcvm.prGlobalsFloat[OFS_PARM3] = 3;
+      qcvm.prBuiltins[PF_AMBIENTSOUND]();
 
       assert(
         sv.num_signon_buffers === 2,
@@ -364,12 +364,12 @@ Deno.test("PF_ambientsound reserves signon space before writing", () => {
       );
     });
   } finally {
-    qcvm.pr_builtins = oldBuiltins;
-    qcvm.pr_numbuiltins = oldNumBuiltins;
-    qcvm.pr_global_struct = oldGlobalStruct;
-    qcvm.pr_globals_float = oldGlobalsFloat;
-    qcvm.pr_globals_int = oldGlobalsInt;
-    PR_SetStringsData(oldStrings);
+    qcvm.prBuiltins = oldBuiltins;
+    qcvm.prNumbuiltins = oldNumBuiltins;
+    qcvm.prGlobalStruct = oldGlobalStruct;
+    qcvm.prGlobalsFloat = oldGlobalsFloat;
+    qcvm.prGlobalsInt = oldGlobalsInt;
+    prSetStringsData(oldStrings);
     server_context.sv = oldProgsSV;
     sv.sound_precache = oldPrecache;
   }

@@ -25,36 +25,36 @@ import {
   OP_SUB_F,
 } from "../../../src/core/progs/pr_comp.ts";
 import {
-  PF_etos,
-  PF_Fixme,
-  PF_ftos,
-  PF_strzone,
-  PF_Tokenize,
+  pfEtos,
+  pfFixme,
+  pfFtos,
+  pfStrzone,
+  pfTokenize,
 } from "../../../src/core/progs/pr_builtins.ts";
 import {
-  ED_FindFunction,
-  PR_AllocEdicts,
-  pr_extfields,
-  PR_LoadClientProgs,
-  PR_LoadProgs,
+  edFindFunction,
+  prAllocEdicts,
+  prExtfields,
+  prLoadClientProgs,
+  prLoadProgs,
 } from "../../../src/core/progs/pr_edict.ts";
-import { PR_ExecuteProgram } from "../../../src/core/progs/pr_exec.ts";
+import { prExecuteProgram } from "../../../src/core/progs/pr_exec.ts";
 import {
   EDICT_NUM,
   G_VECTOR,
-  PR_Edicts,
-  PR_GetString,
-  pr_profile,
-  PR_UnzoneString,
-  PR_ZoneString,
+  prEdicts,
+  prGetString,
+  prProfile,
+  prUnzoneString,
+  prZoneString,
 } from "../../../src/core/progs/progs.ts";
 import {
-  cl_qcvm,
-  PR_ClearProgs,
-  PR_GlobalStruct,
-  PR_SwitchQCVM,
+  clQcvm,
+  prClearProgs,
+  prGlobalStruct,
+  prSwitchQCVM,
   qcvm,
-  sv_qcvm,
+  svQcvm,
 } from "../../../src/core/progs/progs_state.ts";
 import {
   server_context,
@@ -145,17 +145,17 @@ function setBuiltins(hook) {
   const fixme = () => {
     throw new Error("unexpected builtin");
   };
-  qcvm.pr_builtins = [fixme, PF_Tokenize, PF_strzone, PF_ftos, PF_etos, hook];
-  qcvm.pr_numbuiltins = qcvm.pr_builtins.length;
+  qcvm.prBuiltins = [fixme, pfTokenize, pfStrzone, pfFtos, pfEtos, hook];
+  qcvm.prNumbuiltins = qcvm.prBuiltins.length;
 }
 
 function results(progs) {
-  const gi = qcvm.pr_globals_int;
+  const gi = qcvm.prGlobalsInt;
   return [
-    PR_GetString(gi[progs.out.zone]),
-    PR_GetString(gi[progs.out.ftos]),
-    PR_GetString(gi[progs.out.etos]),
-    qcvm.pr_globals_float[progs.out.result],
+    prGetString(gi[progs.out.zone]),
+    prGetString(gi[progs.out.ftos]),
+    prGetString(gi[progs.out.etos]),
+    qcvm.prGlobalsFloat[progs.out.result],
     qcvm.qctoken.join(),
   ].join("|");
 }
@@ -167,54 +167,54 @@ function results(progs) {
 function withTwoVMs(body, options = {}) {
   const savedSv = server_context.sv;
   const savedError = server_context.Host_Error;
-  const savedCrc = pr_profile.headerCrc;
+  const savedCrc = prProfile.headerCrc;
   const errors = [];
 
   server_context.Host_Error = (message) => {
     errors.push(message);
     throw new Error(message);
   };
-  pr_profile.headerCrc = CRC;
+  prProfile.headerCrc = CRC;
   printed.length = 0;
 
   try {
     const server = testProgs("server", 11);
     const client = testProgs("client", 22, options);
-    PR_LoadProgs(server.data);
+    prLoadProgs(server.data);
     server_context.sv = {
-      edicts: PR_AllocEdicts(4, ENTITYFIELDS),
+      edicts: prAllocEdicts(4, ENTITYFIELDS),
       num_edicts: 4,
       max_edicts: 4,
       state: SS_ACTIVE,
     };
-    PR_SwitchQCVM(cl_qcvm);
+    prSwitchQCVM(clQcvm);
     try {
       assertEqual(
-        PR_LoadClientProgs(client.data, "csprogs.dat"),
+        prLoadClientProgs(client.data, "csprogs.dat"),
         true,
         "client load",
       );
       setBuiltins(() => {});
     } finally {
-      PR_SwitchQCVM(null);
+      prSwitchQCVM(null);
     }
 
     body({ server, client, errors });
   } finally {
-    PR_SwitchQCVM(null);
-    PR_ClearProgs(cl_qcvm);
+    prSwitchQCVM(null);
+    prClearProgs(clQcvm);
     server_context.sv = savedSv;
     server_context.Host_Error = savedError;
-    pr_profile.headerCrc = savedCrc;
+    prProfile.headerCrc = savedCrc;
   }
 }
 
 function inClientVM(fn) {
-  PR_SwitchQCVM(cl_qcvm);
+  prSwitchQCVM(clQcvm);
   try {
     return fn();
   } finally {
-    PR_SwitchQCVM(null);
+    prSwitchQCVM(null);
   }
 }
 
@@ -225,33 +225,33 @@ Deno.test("two progs run alternately with their own stacks, strings and edicts",
 
     const runClient = () =>
       inClientVM(() => {
-        qcvm.pr_global_struct.self = 0;
+        qcvm.prGlobalStruct.self = 0;
         setBuiltins(() => {
-          depths += ` client ${qcvm.pr_depth}/${qcvm.localstack_used}`;
+          depths += ` client ${qcvm.prDepth}/${qcvm.localstackUsed}`;
         });
-        PR_ExecuteProgram(client.main.number);
+        prExecuteProgram(client.main.number);
         return results(client);
       });
 
     // the client's program runs while the server's is in inner()
     let nested = "";
     setBuiltins(() => {
-      const before = `${qcvm.pr_depth}/${qcvm.localstack_used}`;
+      const before = `${qcvm.prDepth}/${qcvm.localstackUsed}`;
       nested = runClient();
       assertEqual(
-        `${qcvm.pr_depth}/${qcvm.localstack_used}`,
+        `${qcvm.prDepth}/${qcvm.localstackUsed}`,
         before,
         "server stack across the client's run",
       );
       depths += ` server ${before}`;
     });
 
-    qcvm.pr_global_struct.self = 2;
-    PR_ExecuteProgram(server.main.number);
+    qcvm.prGlobalStruct.self = 2;
+    prExecuteProgram(server.main.number);
 
     const serverResults = "server zoned|11|entity 2|11|server,two,three";
     const clientResults = "client zoned|22|entity 0|22|client,two,three";
-    assertEqual(qcvm, sv_qcvm, "server VM active again");
+    assertEqual(qcvm, svQcvm, "server VM active again");
     assertEqual(results(server), serverResults, "server results");
     assertEqual(nested, clientResults, "client results");
     assertEqual(depths, " client 2/1 server 2/1", "separate stacks");
@@ -259,7 +259,7 @@ Deno.test("two progs run alternately with their own stacks, strings and edicts",
     // and each again, in turn
     setBuiltins(() => {});
     assertEqual(runClient(), clientResults, "client again");
-    PR_ExecuteProgram(server.main.number);
+    prExecuteProgram(server.main.number);
     assertEqual(results(server), serverResults, "server again");
 
     assertEqual(
@@ -281,87 +281,87 @@ Deno.test("two progs run alternately with their own stacks, strings and edicts",
 Deno.test("switching back leaves the server VM exactly as it was", () => {
   withTwoVMs(({ server, client }) => {
     setBuiltins(() => {});
-    qcvm.pr_global_struct.self = 1;
-    PR_ExecuteProgram(server.main.number);
+    qcvm.prGlobalStruct.self = 1;
+    prExecuteProgram(server.main.number);
 
     const view = G_VECTOR(server.out.result);
-    const main = ED_FindFunction("main");
-    const index = qcvm.ht_functions.map;
+    const main = edFindFunction("main");
+    const index = qcvm.htFunctions.map;
     const fields = { ...qcvm };
-    const globals = qcvm.pr_globals_int.join();
-    const strings = qcvm.pr_strings_data.join();
+    const globals = qcvm.prGlobalsInt.join();
+    const strings = qcvm.prStringsData.join();
     const kept = () =>
       JSON.stringify([
         qcvm.qctoken,
-        [...qcvm.pr_zone_live],
-        qcvm.pr_zone_free,
+        [...qcvm.prZoneLive],
+        qcvm.prZoneFree,
         Array.from(qcvm.localstack.subarray(0, 8)),
       ]);
     const before = kept();
 
     inClientVM(() => {
-      qcvm.pr_global_struct.self = 0;
-      PR_ExecuteProgram(client.main.number);
+      qcvm.prGlobalStruct.self = 0;
+      prExecuteProgram(client.main.number);
       G_VECTOR(client.out.result);
-      assertEqual(ED_FindFunction("main") === main, false, "client index");
+      assertEqual(edFindFunction("main") === main, false, "client index");
     });
 
-    assertEqual(qcvm, sv_qcvm, "active VM");
+    assertEqual(qcvm, svQcvm, "active VM");
     for (const key of Object.keys(fields)) {
       assertEqual(qcvm[key] === fields[key], true, key);
     }
-    assertEqual(qcvm.pr_globals_int.join(), globals, "globals");
-    assertEqual(qcvm.pr_strings_data.join(), strings, "strings");
+    assertEqual(qcvm.prGlobalsInt.join(), globals, "globals");
+    assertEqual(qcvm.prStringsData.join(), strings, "strings");
     assertEqual(kept(), before, "tokens, zones and locals");
     // the views and indexes are kept, not rebuilt
     assertEqual(G_VECTOR(server.out.result) === view, true, "G_VECTOR view");
-    assertEqual(ED_FindFunction("main"), main, "function");
-    assertEqual(qcvm.ht_functions.map === index, true, "function index");
+    assertEqual(edFindFunction("main"), main, "function");
+    assertEqual(qcvm.htFunctions.map === index, true, "function index");
   });
 });
 
 Deno.test("a run error in the second VM leaves the server's state", () => {
   withTwoVMs(({ server, client, errors }) => {
     setBuiltins(() => {});
-    qcvm.pr_global_struct.self = 1;
-    PR_ExecuteProgram(server.main.number);
+    qcvm.prGlobalStruct.self = 1;
+    prExecuteProgram(server.main.number);
     const state = () =>
       [
-        qcvm.pr_depth,
-        qcvm.localstack_used,
-        qcvm.pr_xstatement,
-        qcvm.pr_xfunction === null,
-        qcvm.pr_string_tempindex,
+        qcvm.prDepth,
+        qcvm.localstackUsed,
+        qcvm.prXstatement,
+        qcvm.prXfunction === null,
+        qcvm.prStringTempindex,
         qcvm.qctoken.join(),
       ].join();
     const before = state();
 
-    // a builtin's PR_RunError, then an edict opcode on a number only the
+    // a builtin's prRunError, then an edict opcode on a number only the
     // server's table has
-    const runClient = (self, hook, etos = PF_etos) =>
+    const runClient = (self, hook, etos = pfEtos) =>
       assertThrows(
         () =>
           inClientVM(() => {
             setBuiltins(hook);
-            qcvm.pr_builtins[4] = etos;
-            qcvm.pr_global_struct.self = self;
-            PR_ExecuteProgram(client.main.number);
+            qcvm.prBuiltins[4] = etos;
+            qcvm.prGlobalStruct.self = self;
+            prExecuteProgram(client.main.number);
           }),
         /Program error/,
         "client error",
       );
 
     printed.length = 0;
-    runClient(0, PF_Fixme);
+    runClient(0, pfFixme);
     assertEqual(printed.join().includes("unimplemented builtin"), true, "why");
-    assertEqual(cl_qcvm.pr_depth, 0, "client stack dumped");
+    assertEqual(clQcvm.prDepth, 0, "client stack dumped");
 
     printed.length = 0;
     runClient(2, () => {}, () => {});
     assertEqual(printed.join().includes("bad edict number"), true, "why");
 
     assertEqual(errors.join(), "Program error,Program error", "Host_Errors");
-    assertEqual(qcvm, sv_qcvm, "active VM");
+    assertEqual(qcvm, svQcvm, "active VM");
     assertEqual(state(), before, "server state");
   });
 });
@@ -383,65 +383,65 @@ Deno.test("a progs can use 65536 globals, and its branches still go back", () =>
       [OP_RETURN, sum],
     ]);
     p.numglobals = 65536;
-    PR_LoadProgs(p.build({ crc: CRC, entityfields: ENTITYFIELDS }));
-    PR_ExecuteProgram(main.number);
-    assertEqual(qcvm.pr_globals_float[sum], 6, "sum");
-    assertEqual(qcvm.pr_globals_float[OFS_RETURN], 6, "returned");
+    prLoadProgs(p.build({ crc: CRC, entityfields: ENTITYFIELDS }));
+    prExecuteProgram(main.number);
+    assertEqual(qcvm.prGlobalsFloat[sum], 6, "sum");
+    assertEqual(qcvm.prGlobalsFloat[OFS_RETURN], 6, "returned");
   });
 });
 
 Deno.test("a program that fails leaves nothing on the VM's stacks", () => {
   withTwoVMs(({ server }) => {
-    qcvm.pr_global_struct.self = 1;
+    qcvm.prGlobalStruct.self = 1;
     const stacks = () =>
-      `${qcvm.pr_depth}/${qcvm.localstack_used}/${qcvm.pr_xfunction}`;
+      `${qcvm.prDepth}/${qcvm.localstackUsed}/${qcvm.prXfunction}`;
 
     const fail = () => {
       throw new Error("a bug in a builtin");
     };
     const nest = () => {
       setBuiltins(fail);
-      PR_ExecuteProgram(server.main.number);
+      prExecuteProgram(server.main.number);
     };
     for (
       const [name, hook, message] of [
-        ["run error", PF_Fixme, /Program error/],
+        ["run error", pfFixme, /Program error/],
         ["exception", fail, /a bug in a builtin/],
         ["exception in a nested program", nest, /a bug in a builtin/],
       ]
     ) {
       setBuiltins(hook);
-      assertThrows(() => PR_ExecuteProgram(server.main.number), message, name);
+      assertThrows(() => prExecuteProgram(server.main.number), message, name);
       assertEqual(stacks(), "0/0/null", name);
     }
 
     setBuiltins(() => {});
-    PR_ExecuteProgram(server.main.number);
-    assertEqual(qcvm.pr_globals_float[server.out.result], 11, "runs again");
+    prExecuteProgram(server.main.number);
+    assertEqual(qcvm.prGlobalsFloat[server.out.result], 11, "runs again");
   });
 });
 
 Deno.test("PR_SwitchQCVM switches only from the server's VM", () => {
-  assertEqual(qcvm, sv_qcvm, "default");
-  PR_SwitchQCVM(cl_qcvm);
+  assertEqual(qcvm, svQcvm, "default");
+  prSwitchQCVM(clQcvm);
   try {
     assertThrows(
-      () => PR_SwitchQCVM(cl_qcvm),
+      () => prSwitchQCVM(clQcvm),
       /already active/,
       "switch from the client's",
     );
   } finally {
-    PR_SwitchQCVM(null);
+    prSwitchQCVM(null);
   }
-  assertEqual(qcvm, sv_qcvm, "back");
+  assertEqual(qcvm, svQcvm, "back");
   assertThrows(
-    () => PR_LoadClientProgs(null, "csprogs.dat"),
+    () => prLoadClientProgs(null, "csprogs.dat"),
     /server's qcvm/,
     "client load over the server",
   );
 });
 
-/** A progs file that PR_LoadClientProgs must refuse, with what it prints */
+/** A progs file that prLoadClientProgs must refuse, with what it prints */
 function badProgs() {
   const good = () => testProgs("bad", 1).data;
   const set = (offset, value) => {
@@ -483,21 +483,21 @@ function badProgs() {
 
 Deno.test("a bad second progs is not fatal", () => {
   withTwoVMs(({ client, errors }) => {
-    const fields = { ...sv_qcvm };
+    const fields = { ...svQcvm };
 
     for (const [name, data, message] of badProgs()) {
       printed.length = 0;
       inClientVM(() => {
-        assertEqual(PR_LoadClientProgs(data, "csprogs.dat"), false, name);
+        assertEqual(prLoadClientProgs(data, "csprogs.dat"), false, name);
         assertEqual(qcvm.progs, null, `${name}: unloaded`);
-        assertEqual(qcvm.edict_table.num_edicts, 0, `${name}: no edicts`);
+        assertEqual(qcvm.edictTable.num_edicts, 0, `${name}: no edicts`);
       });
       assertEqual(printed.join("").includes(message), true, name);
     }
     inClientVM(() => {
-      assertEqual(PR_LoadClientProgs(null, "csprogs.dat"), false, "missing");
+      assertEqual(prLoadClientProgs(null, "csprogs.dat"), false, "missing");
       assertEqual(
-        PR_LoadClientProgs(client.data, "csprogs.dat"),
+        prLoadClientProgs(client.data, "csprogs.dat"),
         true,
         "a good one afterwards",
       );
@@ -505,14 +505,14 @@ Deno.test("a bad second progs is not fatal", () => {
 
     assertEqual(errors.length, 0, "no Host_Error");
     for (const key of Object.keys(fields)) {
-      assertEqual(sv_qcvm[key] === fields[key], true, key);
+      assertEqual(svQcvm[key] === fields[key], true, key);
     }
   });
 });
 
 Deno.test("a bad server progs is a Host_Error and leaves the last one loaded", () => {
   withTwoVMs(({ errors }) => {
-    const fields = { ...sv_qcvm };
+    const fields = { ...svQcvm };
 
     const crc = "progs.dat system vars have been modified, " +
       "progdefs.h is out of date";
@@ -535,13 +535,13 @@ Deno.test("a bad server progs is a Host_Error and leaves the last one loaded", (
       }[name];
       errors.length = 0;
       assertThrows(
-        () => PR_LoadProgs(data),
+        () => prLoadProgs(data),
         new RegExp(RegExp.escape(expected)),
         `${name} ${message}`,
       );
       assertEqual(errors.join(), expected, name);
       for (const key of Object.keys(fields)) {
-        assertEqual(sv_qcvm[key] === fields[key], true, `${name}: ${key}`);
+        assertEqual(svQcvm[key] === fields[key], true, `${name}: ${key}`);
       }
     }
   });
@@ -550,50 +550,50 @@ Deno.test("a bad server progs is a Host_Error and leaves the last one loaded", (
 Deno.test("the server finds its extension fields once, when a progs loads", () => {
   withTwoVMs(({ server }) => {
     const found = () =>
-      `${pr_extfields.alpha}/${pr_extfields.scale}/` +
-      `${pr_extfields.gravity}/${pr_extfields.items2}`;
+      `${prExtfields.alpha}/${prExtfields.scale}/` +
+      `${prExtfields.gravity}/${prExtfields.items2}`;
     const p = new ProgsWriter();
     p.field("alpha", ev_float, 104);
     p.field("scale", ev_float, 105);
     p.field("gravity", ev_float, 106);
     p.field("items2", ev_float, 107);
-    PR_LoadProgs(p.build({ crc: CRC, entityfields: ENTITYFIELDS }));
+    prLoadProgs(p.build({ crc: CRC, entityfields: ENTITYFIELDS }));
     assertEqual(found(), "104/105/106/107", "declared");
 
     const [, bad] = badProgs()[0];
-    assertThrows(() => PR_LoadProgs(bad), /wrong version/);
+    assertThrows(() => prLoadProgs(bad), /wrong version/);
     assertEqual(found(), "104/105/106/107", "kept after a bad load");
 
-    PR_SwitchQCVM(cl_qcvm);
+    prSwitchQCVM(clQcvm);
     try {
-      PR_LoadClientProgs(server.data, "csprogs.dat");
+      prLoadClientProgs(server.data, "csprogs.dat");
     } finally {
-      PR_SwitchQCVM(null);
+      prSwitchQCVM(null);
     }
     assertEqual(found(), "104/105/106/107", "kept after a client load");
 
-    PR_LoadProgs(server.data);
+    prLoadProgs(server.data);
     assertEqual(found(), "-1/-1/-1/-1", "none declared");
   });
 });
 
 Deno.test("state read before it is set throws an error that names it", () => {
   const saved = {
-    globals: qcvm.pr_global_struct,
+    globals: qcvm.prGlobalStruct,
     sv: server_context.sv,
     svs: server_context.svs,
   };
   try {
-    qcvm.pr_global_struct = null;
-    assertThrows(() => PR_GlobalStruct(), /no progs loaded/);
+    qcvm.prGlobalStruct = null;
+    assertThrows(() => prGlobalStruct(), /no progs loaded/);
     server_context.sv = { edicts: null };
-    assertThrows(() => PR_Edicts(), /no map loaded/);
+    assertThrows(() => prEdicts(), /no map loaded/);
     server_context.sv = null;
     server_context.svs = null;
     assertThrows(() => SV_Server(), /SV_Server: /);
     assertThrows(() => SV_ServerStatic(), /SV_ServerStatic: /);
   } finally {
-    qcvm.pr_global_struct = saved.globals;
+    qcvm.prGlobalStruct = saved.globals;
     server_context.sv = saved.sv;
     server_context.svs = saved.svs;
   }
@@ -601,10 +601,10 @@ Deno.test("state read before it is set throws an error that names it", () => {
 
 Deno.test("loading a server progs frees the last one's zoned strings", () => {
   withTwoVMs(({ server }) => {
-    const first = PR_ZoneString("zoned");
-    PR_UnzoneString(first);
-    PR_LoadProgs(server.data);
-    const size = qcvm.pr_strings_size;
-    assertEqual(PR_ZoneString("new"), size, "not a block of the old table");
+    const first = prZoneString("zoned");
+    prUnzoneString(first);
+    prLoadProgs(server.data);
+    const size = qcvm.prStringsSize;
+    assertEqual(prZoneString("new"), size, "not a block of the old table");
   });
 });

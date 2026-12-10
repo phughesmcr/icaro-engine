@@ -402,7 +402,7 @@ function calm(elapsed) {
   Object.assign(sv.autosave, {
     secret_boost: 0,
     prev_health: 100,
-    prev_secrets: qcvm.pr_global_struct.found_secrets,
+    prev_secrets: qcvm.prGlobalStruct.found_secrets,
     time: 1000 - elapsed,
     hurt_time: 0,
     shoot_time: 0,

@@ -20,10 +20,10 @@ import {
   SV_PointContents,
 } from "./sv_phys.ts";
 import { MOVE_NOMONSTERS, MOVE_NORMAL, SV_MoveInto, trace_t } from "./world.ts";
-import { G_FLOAT, G_FLOAT_SET, PR_BuiltinEdict } from "../progs/progs.ts";
+import { G_FLOAT, G_FLOAT_SET, prBuiltinEdict } from "../progs/progs.ts";
 import { server_context } from "../host/server_context.ts";
-import type { edict_t } from "../progs/progs.ts";
-import { PR_GlobalStruct } from "../progs/progs_state.ts";
+import type { Edict } from "../progs/progs.ts";
+import { prGlobalStruct } from "../progs/progs_state.ts";
 
 const STEPSIZE = 18;
 
@@ -63,7 +63,7 @@ let c_no = 0;
  * Returns false if any part of the bottom of the entity is off an edge that
  * is not a staircase.
  */
-export function SV_CheckBottom(ent: edict_t) {
+export function SV_CheckBottom(ent: Edict) {
   const mins = _checkbottom_mins;
   const maxs = _checkbottom_maxs;
   const start = _checkbottom_start;
@@ -155,10 +155,10 @@ export function SV_CheckBottom(ent: edict_t) {
  * Called by monster program code.
  * The move will be adjusted for slopes and stairs, but if the move isn't
  * possible, no move is done, false is returned, and
- * pr_global_struct.trace_normal is set to the normal of the blocking wall
+ * prGlobalStruct.trace_normal is set to the normal of the blocking wall
  */
 export function SV_movestep(
-  ent: edict_t,
+  ent: Edict,
   move: Float32Array,
   relink: boolean,
 ) {
@@ -179,8 +179,8 @@ export function SV_movestep(
     for (let i = 0; i < 2; i++) {
       vectorAdd(ent.v.origin, move, neworg);
       // Not in C, which reads stray memory: an enemy that names no edict is
-      // a PR_BadEdictError (a PR_RunError; only builtins reach here)
-      const enemy = PR_BuiltinEdict(ent.v.enemy);
+      // a PR_BadEdictError (a prRunError; only builtins reach here)
+      const enemy = prBuiltinEdict(ent.v.enemy);
       if (i === 0 && enemy !== sv.edicts![0]) {
         const dz = ent.v.origin[2] - enemy.v.origin[2];
         if (dz > 40) {
@@ -307,7 +307,7 @@ export function SV_movestep(
  * Turns to the movement direction, and walks the current distance if
  * facing it.
  */
-export function SV_StepDirection(ent: edict_t, yaw: number, dist: number) {
+export function SV_StepDirection(ent: Edict, yaw: number, dist: number) {
   const move = _stepdir_move;
   const oldorigin = _stepdir_oldorigin;
 
@@ -336,11 +336,11 @@ export function SV_StepDirection(ent: edict_t, yaw: number, dist: number) {
   return false;
 }
 
-export function SV_FixCheckBottom(ent: edict_t) {
+export function SV_FixCheckBottom(ent: Edict) {
   ent.v.flags = (ent.v.flags | 0) | FL_PARTIALGROUND;
 }
 
-export function SV_NewChaseDir(actor: edict_t, enemy: edict_t, dist: number) {
+export function SV_NewChaseDir(actor: Edict, enemy: Edict, dist: number) {
   const d = _chasedir_d;
 
   const olddir = anglemod(((actor.v.ideal_yaw / 45) | 0) * 45);
@@ -438,7 +438,7 @@ export function SV_NewChaseDir(actor: edict_t, enemy: edict_t, dist: number) {
   }
 }
 
-export function SV_CloseEnough(ent: edict_t, goal: edict_t, dist: number) {
+export function SV_CloseEnough(ent: Edict, goal: Edict, dist: number) {
   for (let i = 0; i < 3; i++) {
     if (goal.v.absmin[i] > ent.v.absmax[i] + dist) {
       return false;
@@ -452,11 +452,11 @@ export function SV_CloseEnough(ent: edict_t, goal: edict_t, dist: number) {
 }
 
 export function SV_MoveToGoal() {
-  const globals = PR_GlobalStruct();
-  const ent = PR_BuiltinEdict(globals.self);
+  const globals = prGlobalStruct();
+  const ent = prBuiltinEdict(globals.self);
   // Not in C, which reads stray memory: a goalentity that names no edict is
-  // a PR_BadEdictError (a PR_RunError). The enemy below is only compared.
-  const goal = PR_BuiltinEdict(ent.v.goalentity);
+  // a PR_BadEdictError (a prRunError). The enemy below is only compared.
+  const goal = prBuiltinEdict(ent.v.goalentity);
   const dist = G_FLOAT(4); // OFS_PARM0
 
   if (!((ent.v.flags | 0) & (FL_ONGROUND | FL_FLY | FL_SWIM))) {

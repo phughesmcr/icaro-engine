@@ -28,7 +28,7 @@ import {
 import { NET_CanSendMessage } from "../net/net_main.ts";
 import { K_DOWNARROW, K_ENTER, keyEvent } from "../keys/keys.ts";
 import { FL_MONSTER, sv } from "../server/server.ts";
-import { type edict_t, PR_GetString } from "../progs/progs.ts";
+import { type Edict, prGetString } from "../progs/progs.ts";
 import { MOVE_NORMAL, SV_MoveInto, trace_t } from "../server/world.ts";
 import { CL_ClampPitch } from "../client/cl_input.ts";
 import { COM_EnsureFile } from "../pak/pak.ts";
@@ -169,7 +169,7 @@ function Agent_GotoTarget(
 function Agent_GotoEntityPos(num: number): boolean {
   const ed = Agent_Edict(num);
   if (ed !== null) {
-    const model = PR_GetString(ed.v.model);
+    const model = prGetString(ed.v.model);
     if (model === "" || model.charCodeAt(0) === 42) {
       // A brush entity or a trigger (InitTrigger clears the model):
       // aim at its centre, arrive on touching its box
@@ -203,7 +203,7 @@ function Agent_GotoEntityPos(num: number): boolean {
 function Agent_GotoTargetGone(num: number, had_model: boolean): boolean {
   if (num <= 0 || sv.active !== true) return false;
   const ed = Agent_Edict(num);
-  return ed === null || (had_model && PR_GetString(ed.v.model) === "");
+  return ed === null || (had_model && prGetString(ed.v.model) === "");
 }
 function Agent_GotoArrived() {
   const p = goto_me;
@@ -293,7 +293,7 @@ function Agent_GraphEntEdict(rec: NavEnt): number {
   for (let i = 1; i < sv.num_edicts; i++) {
     const ed = Agent_Edict(i);
     if (ed === null) continue;
-    const model = PR_GetString(ed.v.model);
+    const model = prGetString(ed.v.model);
     if (want !== null && model === want) return i;
     // SV_LinkEdict widens absmin/absmax by 1
     if (
@@ -393,7 +393,7 @@ function Agent_GotoBlocked(k: number): string {
       null;
     return "blocked by #" + m + " " + (kind !== null && kind !== "" ?
       kind :
-      PR_GetString(Agent_Edict(m)!.v.classname)) +
+      prGetString(Agent_Edict(m)!.v.classname)) +
       at + " (kill it, or wait for it to move)";
   }
 
@@ -493,7 +493,7 @@ async function Agent_GotoNow(
   const target_num = typeof target === "number" ? target : 0;
   const target_ed = target_num > 0 ? Agent_Edict(target_num) : null;
   const had_model = target_ed !== null &&
-    PR_GetString(target_ed.v.model) !== "";
+    prGetString(target_ed.v.model) !== "";
   const map = Agent_MapName();
   const name = using ?
     "use " + label + " " + Agent_UseKind(Agent_Edict(use_num)!) :
@@ -749,23 +749,23 @@ const use_zero = new Float32Array(3);
 const use_trace = new trace_t();
 
 // A button or door's edict, or null
-function Agent_UseEdict(num: number): edict_t | null {
+function Agent_UseEdict(num: number): Edict | null {
   const ed = Agent_Edict(num);
-  return ed !== null && USE_CLASSES.has(PR_GetString(ed.v.classname)) ?
+  return ed !== null && USE_CLASSES.has(prGetString(ed.v.classname)) ?
     ed :
     null;
 }
-function Agent_UseKind(ed: edict_t): string {
-  return PR_GetString(ed.v.classname) === "func_button" ? "button" : "door";
+function Agent_UseKind(ed: Edict): string {
+  return prGetString(ed.v.classname) === "func_button" ? "button" : "door";
 }
-function Agent_UseMoving(ed: edict_t): boolean {
+function Agent_UseMoving(ed: Edict): boolean {
   return ed.v.velocity[0] !== 0 || ed.v.velocity[1] !== 0 ||
     ed.v.velocity[2] !== 0;
 }
 
 // A pressed button shows its other texture frame (button_wait)
-function Agent_UsePressed(ed: edict_t): boolean {
-  return PR_GetString(ed.v.classname) === "func_button" && ed.v.frame !== 0;
+function Agent_UsePressed(ed: Edict): boolean {
+  return prGetString(ed.v.classname) === "func_button" && ed.v.frame !== 0;
 }
 
 // It has started to move, or shows pressed, since Agent_Use began
@@ -782,7 +782,7 @@ function Agent_UseShootable(): boolean {
 }
 
 // Whether a line from the eye to the middle of ed's box (use_at) hits ed first
-function Agent_UseInLine(ed: edict_t): boolean {
+function Agent_UseInLine(ed: Edict): boolean {
   Agent_PlayerOrigin(use_eye);
   use_eye[2] += 22; // DEFAULT_VIEWHEIGHT
   for (let k = 0; k < 3; k++) {
@@ -1182,7 +1182,7 @@ async function Agent_AttackNow(target: number, opts: AgentAttackOpts) {
       if (sv.active === true) {
         const ed = Agent_Edict(target);
         if (
-          ed === null || PR_GetString(ed.v.model) === "" ||
+          ed === null || prGetString(ed.v.model) === "" ||
           ((ed.v.flags & FL_MONSTER) !== 0 && ed.v.health <= 0)
         ) {
           why = "killed";
