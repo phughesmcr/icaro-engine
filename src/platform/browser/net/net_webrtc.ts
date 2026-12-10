@@ -55,6 +55,17 @@
 //
 // The host's own tab-close handling and the listen-server rules are not here
 // (design, "Listen-server rules").
+//
+// A room whose server runs in a Worker (docs/design/server-worker.md, WebRTC
+// joiners) splits the host's side at the data channel, since a Worker has no
+// RTCPeerConnection. The page, with RTC_SetHostRelay, keeps each joiner's
+// peer connection, signalling, ICE restart, hello timeout and closing drain,
+// and hands its channels' messages to the relay. The Worker, with
+// RTC_Init(level, false), takes each joiner through RTC_AdoptPeer and runs
+// the rest over channel proxies (RTCChannelLike, net_rtcrelay.ts): the hello,
+// its socket and reply, the packet sequence and the sends. The page learns
+// of the accept from the reply it relays, and keeps the in-band restart
+// signals that follow it.
 
 import {
   ConnectTimeoutError,
@@ -257,6 +268,59 @@ const rtc_closing = new NetClosingSet<RTCConnection>();
 
 let rtc_nextPeer = 1;
 
+/**
+ * What a connection uses of an RTCDataChannel: the browser's own, or in a
+ * server Worker a proxy of one on the page (net_rtcrelay.ts).
+ */
+export interface RTCChannelLike {
+  readonly label: string;
+  readonly readyState: RTCDataChannelState;
+  readonly bufferedAmount: number;
+  binaryType: BinaryType;
+  send(data: string | Uint8Array<ArrayBuffer>): void;
+  close(): void;
+  onmessage: ((event: MessageEvent) => void) | null;
+  onopen: ((event: Event) => void) | null;
+  onclose: ((event: Event) => void) | null;
+  onerror: ((event: RTCErrorEvent) => void) | null;
+}
+
+/** The page's side of one joiner, for the relay: its channels, out. */
+export interface RTCRelayLink {
+  /**
+   * Sends on a channel; the channel's bufferedAmount after, or -1 when it
+   * isn't open or the send threw.
+   */
+  send(reliable: boolean, data: string | Uint8Array<ArrayBuffer>): number;
+  /** Closes the joiner's connection, after what was sent drains. */
+  close(): void;
+}
+
+/** The relay's side of one joiner, for the page: its channels, in. */
+export interface RTCRelayPeer {
+  /** A channel is open. */
+  opened(reliable: boolean): void;
+  /** A message the joiner sent: an ArrayBuffer, or a string. */
+  message(reliable: boolean, data: unknown): void;
+  /** A channel's buffer went below its low mark. */
+  drained(reliable: boolean, bufferedAmount: number): void;
+  /** The connection is gone; nothing more comes for it. */
+  closed(): void;
+}
+
+/** Takes the page's joiners to a server in a Worker (RTC_SetHostRelay). */
+export interface RTCHostRelay {
+  join(address: string, link: RTCRelayLink): RTCRelayPeer;
+}
+
+let rtc_relay: RTCHostRelay | null = null;
+
+/** A joiner a server in a Worker took from the page (RTC_AdoptPeer). */
+export interface RTCAdoptedPeer {
+  /** One of its channels, as the page's ondatachannel took it. */
+  attach(channel: RTCChannelLike): void;
+}
+
 // Outgoing packet scratch: [header:9][payload]. RTCDataChannel.send copies an
 // ArrayBufferView's bytes before it returns, so one buffer serves every send.
 const rtc_sendbuf = new Uint8Array(WT_PACKET_HEADER_BYTES + NET_MAXMESSAGE);
@@ -267,8 +331,8 @@ class RTCConnection {
   declare remoteId: string;
   declare address: string;
   declare pc: RTCPeerConnection | null;
-  declare reliable: RTCDataChannel | null;
-  declare unreliable: RTCDataChannel | null;
+  declare reliable: RTCChannelLike | null;
+  declare unreliable: RTCChannelLike | null;
   declare remoteDescriptionSet: boolean;
   declare earlyCandidates: RTCIceCandidateInit[];
   declare candidateCount: number;
@@ -314,6 +378,8 @@ class RTCConnection {
   declare disconnectTimer: ReturnType<typeof setTimeout> | null;
   declare failTimer: ReturnType<typeof setTimeout> | null;
   declare renewTimer: ReturnType<typeof setTimeout> | null;
+  /** host on a page whose server is in a Worker: where its messages go */
+  declare relayPeer: RTCRelayPeer | null;
 
   constructor(role: "host" | "client", remoteId: string, address: string) {
     this.role = role; // 'host' or 'client'
@@ -370,6 +436,7 @@ class RTCConnection {
     this.disconnectTimer = null;
     this.failTimer = null;
     this.renewTimer = null;
+    this.relayPeer = null;
   }
 }
 
@@ -445,13 +512,19 @@ export function RTC_IsRoomAddress(host: string | null): host is string {
     host.slice(0, 4).toLowerCase() === "rtc:";
 }
 
-export function RTC_Init(level: number): boolean {
-  if (typeof RTCPeerConnection === "undefined") {
+/**
+ * `peers` false: a server Worker's driver, which has no RTCPeerConnection
+ * and takes its joiners from the page (RTC_AdoptPeer).
+ */
+export function RTC_Init(level: number, peers = true): boolean {
+  if (peers === true && typeof RTCPeerConnection === "undefined") {
     Con_Printf("WebRTC not available in this browser\n");
     return false;
   }
 
-  if (rtc_initialized === false && typeof window !== "undefined") {
+  if (
+    peers === true && rtc_initialized === false && typeof window !== "undefined"
+  ) {
     // Send a clean disconnect when the page is hidden for good (browser only)
     window.addEventListener("pagehide", _onPageHide);
   }
@@ -517,10 +590,60 @@ export function RTC_Listen(state: boolean): void {
   if (rtc_listening === true) return;
 
   for (const conn of [...rtc_peers.values()]) {
-    if (conn.sock === null || rtc_pending.includes(conn.sock) === true) {
-      _RTC_DropUnaccepted(conn);
-    }
+    // a relayed joiner never has a socket here: the Worker's server took it
+    // once the page has seen its accept
+    const taken = conn.relayPeer !== null ?
+      conn.accepted :
+      conn.sock !== null && rtc_pending.includes(conn.sock) === false;
+    if (taken === false) _RTC_DropUnaccepted(conn);
   }
+}
+
+/**
+ * The page of a room whose server runs in a Worker: each joiner's channels
+ * go to `relay` from the time their peer connection opens one (null: they
+ * stay here, as before).
+ */
+export function RTC_SetHostRelay(relay: RTCHostRelay | null): void {
+  rtc_relay = relay;
+}
+
+/**
+ * A server Worker's driver: a joiner the page's peer connection took, whose
+ * channels come as proxies. It needs a valid hello as any other, and isn't
+ * taken while not listening. `address` is the page's name for it.
+ */
+export function RTC_AdoptPeer(address: string): RTCAdoptedPeer {
+  const conn = new RTCConnection("host", address, address);
+  if (rtc_listening === true) {
+    const old = rtc_peers.get(address);
+    if (old !== undefined) {
+      rtc_peers.delete(address);
+      if (old.sock !== null) {
+        _RTC_ProtocolError(old, "replaced by a new connection");
+      } else _RTC_FinishClose(old);
+    }
+    rtc_peers.set(address, conn);
+  } else _RTC_FinishClose(conn);
+  return {
+    attach(channel) {
+      const taken = channel.label === RTC_CHANNEL_RELIABLE ?
+        conn.reliable :
+        channel.label === RTC_CHANNEL_UNRELIABLE ?
+        conn.unreliable :
+        undefined;
+      if (conn.closeFinished === true || taken !== null) {
+        try {
+          channel.close();
+        } catch { /* ignore */ }
+        if (conn.closeFinished === false) {
+          _RTC_ProtocolError(conn, "unexpected data channel");
+        }
+        return;
+      }
+      _RTC_AttachChannel(conn, channel);
+    },
+  };
 }
 
 /** No broadcast discovery: rooms are listed by the lobby */
@@ -968,7 +1091,7 @@ async function _RTC_RenewIce(conn: RTCConnection) {
   _RTC_RestartIce(conn);
 }
 
-function _RTC_AttachChannel(conn: RTCConnection, channel: RTCDataChannel) {
+function _RTC_AttachChannel(conn: RTCConnection, channel: RTCChannelLike) {
   channel.binaryType = "arraybuffer";
 
   if (channel.label === RTC_CHANNEL_RELIABLE) {
@@ -989,6 +1112,84 @@ function _RTC_AttachChannel(conn: RTCConnection, channel: RTCDataChannel) {
       Con_Printf("WebRTC connection error\n");
       conn.error = new Error("WebRTC data channel error");
     }
+  };
+}
+
+/**
+ * Host, on a page whose server is in a Worker: the channel's messages go to
+ * the relay, but for the in-band restart signals after the accept, which
+ * this page's peer connection answers.
+ */
+function _RTC_AttachRelayed(
+  conn: RTCConnection,
+  channel: RTCDataChannel,
+  relay: RTCHostRelay,
+) {
+  channel.binaryType = "arraybuffer";
+  const reliable = channel.label === RTC_CHANNEL_RELIABLE;
+  if (reliable) conn.reliable = channel;
+  else conn.unreliable = channel;
+  if (conn.relayPeer === null) {
+    conn.relayPeer = relay.join(conn.address, _RTC_RelayLink(conn));
+  }
+  const peer = conn.relayPeer;
+
+  channel.onmessage = (event) => {
+    if (conn.closing === true || conn.dead === true) return;
+    if (
+      reliable && typeof event.data === "string" && conn.accepted === true &&
+      conn.restartPeer === true
+    ) {
+      _RTC_OnControl(conn, event.data);
+      return;
+    }
+    peer.message(reliable, event.data);
+  };
+  channel.onopen = () => peer.opened(reliable);
+  if (channel.readyState === "open") peer.opened(reliable);
+  channel.bufferedAmountLowThreshold =
+    (reliable ? RTC_MAX_RELIABLE_BUFFERED : RTC_MAX_UNRELIABLE_BUFFERED) / 2;
+  channel.onbufferedamountlow = () =>
+    peer.drained(reliable, channel.bufferedAmount);
+  channel.onclose = () => _RTC_OnTransportClosed(conn);
+  channel.onerror = () => {
+    if (conn.closing !== true) conn.error = new Error("data channel error");
+  };
+}
+
+/**
+ * What the relay sends a relayed joiner goes out on its channels here. The
+ * first reliable message is the server's reply to the hello: an accept makes
+ * this end connected, so it can answer ICE restarts, and ends the hello wait.
+ */
+function _RTC_RelayLink(conn: RTCConnection): RTCRelayLink {
+  return {
+    send(reliable, data) {
+      const channel = reliable ? conn.reliable : conn.unreliable;
+      if (conn.closing === true || _RTC_ChannelOpen(channel) === false) {
+        return -1;
+      }
+      if (reliable && conn.accepted === false && typeof data !== "string") {
+        const reply = NetChannel_ParseHandshakeReply(data);
+        if (reply.ok === true && reply.accepted === true) {
+          conn.accepted = true;
+          conn.connected = true;
+          if (conn.handshakeTimer !== null) {
+            clearTimeout(conn.handshakeTimer);
+            conn.handshakeTimer = null;
+          }
+        }
+      }
+      try {
+        channel.send(data);
+      } catch {
+        return -1;
+      }
+      return _RTC_Buffered(channel);
+    },
+    close() {
+      _RTC_CloseConnection(conn);
+    },
   };
 }
 
@@ -1069,7 +1270,8 @@ async function _RTC_AnswerOffer(
       return;
     }
 
-    _RTC_AttachChannel(conn, channel);
+    if (rtc_relay !== null) _RTC_AttachRelayed(conn, channel, rtc_relay);
+    else _RTC_AttachChannel(conn, channel);
   };
 
   // Each await can close the connection; TypeScript keeps the first check's
@@ -1596,7 +1798,10 @@ function _RTC_OnTransportClosed(conn: RTCConnection) {
   if (conn.dead === true) return;
   conn.dead = true;
 
-  if (conn.closing !== true && conn.connected === true) {
+  // a relayed joiner's server says so, when its proxy closes
+  if (
+    conn.closing !== true && conn.connected === true && conn.relayPeer === null
+  ) {
     Con_Printf("WebRTC connection %s closed\n", conn.address);
   }
   conn.connected = false;
@@ -1668,15 +1873,15 @@ export function RTC_QGetMessage(sock: QSocket): NetReceived {
   return -1;
 }
 
-function _RTC_Buffered(channel: RTCDataChannel): number {
+function _RTC_Buffered(channel: RTCChannelLike): number {
   const amount = channel.bufferedAmount;
   return typeof amount === "number" ? amount : 0;
 }
 
 // True only for an open channel; false for a closed one too, not only null
 function _RTC_ChannelOpen(
-  channel: RTCDataChannel | null,
-): channel is RTCDataChannel {
+  channel: RTCChannelLike | null,
+): channel is RTCChannelLike {
   return channel !== null && channel.readyState === "open";
 }
 
@@ -1688,7 +1893,7 @@ function _RTC_ChannelOpen(
 function _RTC_SendPacket(
   sock: QSocket,
   conn: RTCConnection,
-  channel: RTCDataChannel,
+  channel: RTCChannelLike,
   data: rtc_message_t,
 ) {
   const length = data.cursize;
@@ -1704,7 +1909,7 @@ function _RTC_SendPacket(
 }
 
 /** A connection _RTC_CheckSendable passed: its reliable channel is open */
-type rtc_sendable_t = RTCConnection & { reliable: RTCDataChannel };
+type rtc_sendable_t = RTCConnection & { reliable: RTCChannelLike };
 
 // Common checks before a send; returns false if the connection can't send.
 function _RTC_CheckSendable(conn: RTCConnection): conn is rtc_sendable_t {
@@ -1968,6 +2173,17 @@ function _RTC_FinishClose(conn: RTCConnection) {
     try {
       channel.close();
     } catch { /* ignore */ }
+  }
+
+  if (conn.relayPeer !== null) {
+    for (const channel of [conn.reliable, conn.unreliable]) {
+      if (channel !== null) {
+        (channel as RTCDataChannel).onbufferedamountlow = null;
+      }
+    }
+    const peer = conn.relayPeer;
+    conn.relayPeer = null;
+    peer.closed();
   }
 
   const pc = conn.pc;

@@ -5,7 +5,8 @@ approved by the maintainer on 2026-12-10, with option (a) for single-player
 timing and a host client that lerps without prediction (see Timing). Built:
 the seams (**Done (#799)**), the port driver (**Done (#800)**), the engine
 hooks the Worker needs (**Done (#825)**) and single player in the Worker, off
-by default (PR 3b); rooms in the Worker are not. Option B of
+by default (**Done (#883)**), and the seams rooms need (PR 4a); rooms in the
+Worker are not. Option B of
 `browser-hosted-rooms.md` ("Where the host's server runs"), for single player
 as well as rooms.
 
@@ -259,8 +260,7 @@ Demos, `timedemo` and demo recording are client-side and don't change.
 
 **Rooms** (`maxplayers` above 1) run on the Worker's own clock at the rate
 they tick at now (`host_netinterval`, 72 Hz by default), with the dedicated
-room's fixed-tick clock (`Room_TicksDue` in `server/game_server.ts`, moved to
-`src/core/host/` so both use it), so a hidden or stalled host tab no longer
+room's fixed-tick clock (`Room_TicksDue`, in `src/core/host/room_clock.ts` so both use it), so a hidden or stalled host tab no longer
 stops the room; `host_hidden.ts` then only keeps the host's own client and the
 WebRTC signalling alive, and its Worker tick and stall detection go. The host's
 own client lerps as a joiner does (its server no longer runs on its frames),
@@ -273,11 +273,20 @@ hidden tab, Worker and all.
 connections stay on the page (`net_rtclobby.ts`, `net_webrtc.ts`). Two steps:
 
 1. **Relay** (ships first, works everywhere): the host side of `net_webrtc.ts`
-   gets the narrow channel interface it was written against (`send`,
-   `onmessage`, `onclose`, `bufferedAmount`, `close`), and the Worker's
-   WebRTC driver runs the host side over a proxy of that interface. Each
-   channel event on the page is posted at once; nothing waits for a timer, so
-   a hidden tab's throttling doesn't delay it.
+   splits at the data channel. The page (`RTC_SetHostRelay`) keeps each
+   joiner's peer connection, signalling, ICE restart, hello timeout and the
+   drain before a close; the Worker's driver (`RTC_Init(level, false)`,
+   `RTC_AdoptPeer`) runs the hello, its socket and reply, the packet
+   sequence and the sends over a proxy of each channel (`RTCChannelLike`:
+   `label`, `readyState`, `bufferedAmount`, `binaryType`, `send`, `close`,
+   `onmessage`, `onopen`, `onclose`, `onerror`; `net_rtcrelay.ts`). The page
+   learns of the accept from the reply it relays, and keeps the in-band
+   restart signals that follow. Each channel event on the page is posted at
+   once; nothing waits for a timer, so a hidden tab's throttling doesn't
+   delay it. The Worker's sends are copied into transferred buffers that the
+   page returns with the channel's `bufferedAmount` (an ack), so a proxy's
+   `bufferedAmount` is the page's last word plus what is on its way, and
+   `bufferedamountlow` reports a drain.
 2. **Transfer** (where the browser allows it): the joiner's two data channels
    are transferred to the Worker (Chromium 130+, Firefox 144+; measured in
    Chromium 156 by the spike), so packets skip the page. A `DataCloneError`
@@ -317,8 +326,14 @@ connections stay on the page (`net_rtclobby.ts`, `net_webrtc.ts`). Two steps:
    - **3b**: `server_worker.ts`, the forwarders, cvar mirror, storage map,
      `tick` pacing, `host_serverworker` (default 0 in this PR), the build
      changes; smoke and browser check with it on.
-4. **Rooms in the Worker**: the shared room clock, the WebRTC relay,
-   `host_hidden.ts` slimmed; a two-browser check.
+4. **Rooms in the Worker**, in two:
+   - **4a, seams, no behaviour change**: the room clock in
+     `src/core/host/room_clock.ts`, `net_webrtc.ts`'s `RTCChannelLike`,
+     `RTC_SetHostRelay` and `RTC_AdoptPeer`, and `net_rtcrelay.ts`, with
+     Deno tests over a `MessageChannel`. Not wired in.
+   - **4b**: the Worker's own room clock, the relay wired through the
+     server Worker's port, `-listen` and `maxplayers` lifted, the room's
+     teardown on the page, `host_hidden.ts` slimmed; a two-browser check.
 5. **Default on**: `host_serverworker 1`, docs (this file's status,
    `browser-hosted-rooms.md`, `architecture-plan.md`).
 6. **Later**: transferred data channels.
