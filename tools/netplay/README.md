@@ -233,7 +233,8 @@ connection's messages are lost, counted from the connection's first, and the
 room's `random()`, but not which of the messages fall in the window, nor the
 timing of frames and ticks, so no two runs are identical. The ranges below
 were measured before the room was seeded, in coop on Icaro's base, which never
-varied the spawns; they still stand.
+varied the spawns, and while the room ticked at 20 Hz (now `ticrate: 0.05`); a
+60 Hz room sends three times the snapshots, so its bytes down are higher.
 
 Measured 2026-12-04 on a 12-core Apple Silicon Mac, with the test's script
 (`tests/net/netplay_run_test.js`: Icaro's base, `start`, 3 s, seed 3, two
@@ -265,7 +266,7 @@ More that a script can ask for. All are off unless asked.
 
 | script field          | what                                                                                                                                                                                                                           |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `ticrate`             | the room's `-ticrate`: seconds per server frame, 0.05 by default                                                                                                                                                               |
+| `ticrate`             | the room's `-ticrate`: seconds per server tick, 1/60 by default, as the room's own                                                                                                                                            |
 | `impair`              | where profiles are applied: `"cvars"` (default, as above) or `"socket"`                                                                                                                                                        |
 | client `probe`        | `{ every }`: sends an impulse or a jump every `every` seconds, which must exceed the round trip plus a server frame. For a player standing still, with no `moves`; needs an axe and a shotgun (LibreQuake, not Icaro's base) |
 | client `fps`          | frames a second once signed on, 1 to 72 (default 72): a device that draws slower than the room ticks. The process sleeps 1/`fps` s between frames, so it runs a little slower (28.4 frames a second at 30)                  |
@@ -286,7 +287,7 @@ too high and too low respectively.
 
 Results also give `room` per run (`seconds`, `ticks`, `cpuMs`, `tickMeanMs`,
 `tickP95Ms`, `tickMaxMs`: the whole process's CPU time over the window, and the
-wall time inside the server frame; `room_preload.ts` also reports `tickP99Ms` and
+wall time inside each server tick; `room_preload.ts` also reports `tickP99Ms` and
 the room's memory, for `tools/room/room_bench.js`; `sounds` and `tempents`: what
 QuakeC's `sound()` and `WriteByte(MSG_BROADCAST, SVC_TEMPENTITY)` put in
 `sv.datagram`, which every client's datagram carries unless `choked`; the

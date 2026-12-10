@@ -169,7 +169,7 @@ so the per-IP limits are unchanged for them.
 | `-rogue`, `-hipnotic`, `-quoth`                                                   | off                              | Mission pack, as WinQuake's flags and QuakeSpasm's `-quoth` (which sets `hipnotic` but loads only `quoth/`): also loads `rogue/pak0.pak`, `hipnotic/pak0.pak` or `quoth/pak0.pak` (and later paks) from the basedir, searched first. The basedir is the `-pak` file's directory, or its parent when that directory is `id1` (as in C and the 2021 rerelease, `-pak ~/.quake/rerelease/id1/pak0.pak`). Browser clients must use the matching `?game=` (and `?base=rerelease`) |
 | `-game <dir>`                                                                     | none                             | The C `-game`: also loads `<basedir>/<dir>/pak0.pak` (and later paks), searched first, e.g. the rerelease's `mg1`. One directory name that `COM_GameDirIsValid` (`src/core/common/common.ts`) accepts; the last `-game` wins. `-game rogue`, `hipnotic` or `quoth` also sets the mission-pack flags                                                                                                                                                                                      |
 | `-coop <0\|1>`, `-teamplay <n>`, `-skill <n>`, `-fraglimit <n>`, `-timelimit <n>` | off (cvar defaults)              | The Game Options values the lobby forwards from a room request, set as cvars before the map spawns. Clamped to the menu's ranges (teamplay 0–2, or 0–6 with `-rogue` or `-game rogue`; skill 0–3; fraglimit 0–100; timelimit 0–60); only the options given are set. `-coop 1` turns `deathmatch` off                                                                                                                                                                         |
-| `-ticrate <seconds>` | `0.05` (20 Hz) | `sys_ticrate`, the server frame's period, from 0.001 to 0.1; anything else is ignored. A shorter period costs more CPU and bandwidth |
+| `-ticrate <seconds>` | `1/60` (60 Hz) | `sys_ticrate`, the length of the server's fixed tick, from 0.001 to 0.1; anything else is ignored. A shorter tick costs more CPU and bandwidth (each tick sends a snapshot); `0.05` is WinQuake's 20 Hz |
 | `-cert <path>`                                                                    | `cert.pem`                       | TLS certificate file                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `-key <path>`                                                                     | `key.pem`                        | TLS private key file                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `-room <id>`                                                                      | `null`                           | Room ID assigned by `lobby_server.ts` (enables room idle-exit tracking)                                                                                                                                                                                                                                                                                                                                                                                                      |
@@ -375,8 +375,8 @@ deno run '--allow-net=0.0.0.0:8080' --allow-read --allow-env=ICARO_DATA,HOME,USE
 
 ## How other players are drawn
 
-A client draws the other players one server snapshot behind (50 ms at the
-dedicated server's 20 Hz), moving between the last two as other entities do
+A client draws the other players one server snapshot behind (about 17 ms at the
+dedicated server's 60 Hz), moving between the last two as other entities do
 (Ironwail `cl_main.c` `CL_LerpPoint`). `cl_nolerp 1` draws the newest snapshot
 instead. `cl_predict_players` (QuakeWorld's name; Icaro's default is `0`, not
 QW's `1`) set to `1` extrapolates them ahead from the newest snapshot, as QW
@@ -548,7 +548,8 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
   - Full server physics and collision (`SV_Physics`, `Mod_Init`, BSP hulls)
   - Full Quake client/server protocol (`SV_SpawnServer`, `SV_RunClients`,
     `SV_SendClientMessages`)
-- Runs at `sys_ticrate` (default `0.05`s / 20 Hz) with `deathmatch 1` (`0` when
+- Runs a fixed tick of `sys_ticrate` (default 1/60 s, 60 Hz; WinQuake's is
+  0.05 s) with `deathmatch 1` (`0` when
   the room is created with `coop` 1), `samelevel 2` and `noexit 1` (both `0` in
   a `coop` room, so its exits change the map).
 - Loads `pak0.pak` and any `pak1.pak`, `pak2.pak`, ... in the same directory

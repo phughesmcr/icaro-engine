@@ -567,13 +567,20 @@ Deno.test("WS: the server drops unreliable sends while the client is far behind 
     drainServer(serverSock);
     assertEqual(serverSock.ackSequence, -1, "client has acknowledged nothing");
 
-    for (let i = 0; i <= 20; i++) {
+    const most = server.WS_MAX_UNACKED_PACKETS;
+    for (let i = 0; i < most; i++) {
       server.WS_QSendMessage(serverSock, message([i]));
     }
     assertEqual(
       server.WS_CanSendUnreliableMessage(serverSock),
+      true,
+      "open with " + most + " unacked packets",
+    );
+    server.WS_QSendMessage(serverSock, message([most]));
+    assertEqual(
+      server.WS_CanSendUnreliableMessage(serverSock),
       false,
-      "gate closed after 21 unacked packets",
+      "gate closed after " + (most + 1) + " unacked packets",
     );
     const before = serverSock.sendSequence;
     const written = pair.server.sent.length;
@@ -596,7 +603,7 @@ Deno.test("WS: the server drops unreliable sends while the client is far behind 
 
     // The client catches up and acknowledges
     await waitFor(
-      () => sock.driverdata.pendingMessages.length === 21,
+      () => sock.driverdata.pendingMessages.length === most + 1,
       1000,
       "server messages",
     );
@@ -608,7 +615,7 @@ Deno.test("WS: the server drops unreliable sends while the client is far behind 
       "ack",
     );
     drainServer(serverSock);
-    assertEqual(serverSock.ackSequence, 20, "server sees the ack");
+    assertEqual(serverSock.ackSequence, most, "server sees the ack");
     assertEqual(
       server.WS_CanSendUnreliableMessage(serverSock),
       true,

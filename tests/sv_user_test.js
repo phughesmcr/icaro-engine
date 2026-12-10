@@ -912,3 +912,29 @@ Deno.test("a client that stops sending moves is moved once it falls behind", asy
     );
   });
 });
+
+Deno.test("at a 60 Hz tick a 72 Hz client's moves all run, and the tick's length stays", async () => {
+  await onStartMap("tick60", (client, queue, m) => {
+    const tick = 1 / 60;
+    const msec = 1000 / 72;
+    host_timing.host_frametime = tick;
+    const clock = m.SV_MoveClock();
+    const start = client.edict.v.origin[0];
+    let sequence = 0;
+    let sent = 0; // seconds of moves sent
+    for (let n = 1; n <= 120; n++) {
+      // the moves the client has made by the end of this tick
+      while (sent + msec / 1000 <= n * tick + 1e-9) {
+        queue.push(move({ sequence: ++sequence, msec, forwardmove: 200 }));
+        sent += Math.fround(msec) / 1000;
+      }
+      m.SV_RunClients();
+      m.SV_Physics();
+      assert(host_timing.host_frametime === tick, "tick length changed");
+    }
+    assert(sequence >= 143, "moves sent in 2 s: " + sequence);
+    assertNear(m.SV_MoveClock() - clock, 2, 1e-9, "the move clock");
+    assertNear(client.cmd_time - clock, sent, 1e-6, "every move ran");
+    assert(client.edict.v.origin[0] - start > 100, "not moved");
+  });
+});
