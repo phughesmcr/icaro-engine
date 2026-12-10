@@ -469,7 +469,7 @@ the row names unless given.
 | C7 **Fixed (#856)** | Console | `src/core/console/` (not registered) | Ironwail `Quake/console.c` | `con_notifycenter`, `con_notifyfade`, `con_notifyfadetime`, `con_maxcols` don't exist; Ironwail configs print "Unknown command". | Ironwail users carrying configs over. | =src | =src (has `con_notify_x`/`y`/`w`) | S |
 | C8 **Fixed (#866)** | Client | `src/core/client/view.ts`, `src/core/draw/gl_screen.ts` | `QuakeSpasm Quake/view.c` `tracepos`; Ironwail `Quake/gl_screen.c` `cl_gun_x`/`y`/`z` | `tracepos` and the gun offset cvars aren't registered. | Mappers using `tracepos`; Ironwail gun-offset configs. | `tracepos` =ref; no gun cvars | Other: no `tracepos`; `cl_gunx`/`y`/`z` | S |
 | C9 **Fixed (#822)** | Client | `src/core/client/view.ts`, `src/core/common/v_roll.ts`, `src/core/draw/gl_screen.ts` | Ironwail `Quake/view.c`, `Quake/gl_screen.c` (`CVAR_ARCHIVE`) | `gl_cshiftpercent` and its four per-type cvars, `cl_bob`, `cl_rollangle` and `fov` aren't archived, as in id and QuakeSpasm; Ironwail archives them. | Players who change bob, roll, fov or flashes. | =src | =src, but `fov` archived | S |
-| C10 | Console | `src/core/console/cvar_registry.ts` `#setInternal` | `QuakeSpasm Quake/cvar.c` `Cvar_SetQuick` (`CVAR_ROM`), `Quake/common.c` | No read-only flag: `registered` and `cmdline` can be set at the console or by QC `cvar_set`. WinQuake had none either. | Rarely anyone. | =ref | =src (no `cmdline`) | S |
+| C10 **Fixed (#852)** | Console | `src/core/console/cvar_registry.ts` `#setInternal` | `QuakeSpasm Quake/cvar.c` `Cvar_SetQuick` (`CVAR_ROM`), `Quake/common.c` | No read-only flag: `registered` and `cmdline` can be set at the console or by QC `cvar_set`. WinQuake had none either. | Rarely anyone. | =ref | =src (no `cmdline`) | S |
 | C11 **Fixed (#845)** | Console | `src/core/console/cmd_system.ts` `#alias` | Ironwail `Quake/cmd.c` `Cmd_Alias_f` | With no argument, prints id's listing; with one, Ironwail's. Mixed formats. | Console users. | =ref | Other: id's format, sorted | S |
 | C12 **Fixed (#845)** | Console | `src/core/console/cvar_registry.ts` `writeVariables` | Ironwail `Quake/cvar.c` `Cvar_RegisterVariable`, `Cvar_WriteVariables` | `config.cfg` lists archived cvars newest-first (WinQuake's prepended list, commented); QuakeSpasm and Ironwail sort them. | Someone diffing `config.cfg`. | =ref | Near =src: newest-first per group | S |
 | C13 **Fixed (#812)** | Client | `src/games/quake/sbar.ts` `Sbar_IntermissionNumber` | `WinQuake/sbar.c` `Sbar_IntermissionNumber` | Uses `Math.abs`, so a negative count loses its minus sign. | Only mods that drive kills or secrets negative. | =ref | =ref | S |
@@ -899,7 +899,7 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 - **Content:** inferred (any map with items on moving platforms).
 - **Size:** S.
 
-#### N21. `MOVETYPE_FOLLOW` follows id's QUAKE2 code, not DP's
+#### N21. `MOVETYPE_FOLLOW` follows id's QUAKE2 code, not DP's **Fixed (#849)**
 
 - **Area:** Server. **Kind:** extension (DP semantics); QuakeSpasm and
   Ironwail not read.
@@ -1141,7 +1141,7 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 | N39 | Sound | Extension | absent: `play2` | `snd_dma.c` `S_Init` | `client/snd_dma.c` `S_Play_f` | `stuffcmd("play2 ...")` prints "Unknown command". QuakeSpasm and Ironwail lack it. | Inferred | S **Fixed (#850)** |
 | N40 | Server | Extension | absent | `sv_phys.c`: `sv_gameplayfix_spawnbeforethinks`, `sv_gameplayfix_bouncedownslopes`, `sv_sound_watersplash`, `sv_sound_land` | `server/sv_phys.c`: similar | Configs print "Unknown command"; a mod's `cvar_set` does nothing. QSS's defaults are vanilla. | Inferred | S |
 | N41 **Fixed (#821)** | Client | Regression against QuakeSpasm and Ironwail | `src/core/client/cl_parse.ts` `CL_ParseServerMessage` clears `cl.onground` | `cl_parse.c`: commented out, as in QuakeSpasm and Ironwail | Not found | A message with no clientdata reads as "in the air" for `view.ts` and `cl_simonground`. | None specific | S |
-| N42 | Client | Regression against QSS and Ironwail demos | `src/core/client/cl_parse.ts` `CL_Parse_svc_updatestat`: stat 15 is ping on every protocol | `cl_demo.c` mid-map record writes stat 15 as `STAT_ITEMS` (Ironwail the same) | Not checked | A mid-map deathmatch demo shows the items bitmask as ping. | Inferred | S |
+| N42 **Fixed (#851)** | Client | Regression against QSS and Ironwail demos | `src/core/client/cl_parse.ts` `CL_Parse_svc_updatestat`: stat 15 is ping on every protocol | `cl_demo.c` mid-map record writes stat 15 as `STAT_ITEMS` (Ironwail the same) | Not checked | A mid-map deathmatch demo shows the items bitmask as ping. | Inferred | S |
 | N43 **Decided: as QuakeSpasm (#882)** | QuakeC | FTE only | `src/core/progs/progs.ts` `PR_SetTempString`: 256-slot ring, as QSS and Ironwail | `pr_cmds.c` `PR_GetTempString` (=src) | qclib tempstrings kept until unreferenced | A tempstring kept in a field without `strzone` survives in FTE and is overwritten after 256 more here. | FTE-only mods; inferred | L |
 
 ## Decisions

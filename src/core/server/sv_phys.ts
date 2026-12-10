@@ -1,4 +1,4 @@
-// Origin: WinQuake/sv_phys.c; QuakeSpasm Quake/sv_phys.c; Ironwail Quake/sv_phys.c; Quakespasm-Spiked Quake/sv_phys.c
+// Origin: WinQuake/sv_phys.c; QuakeSpasm Quake/sv_phys.c; Ironwail Quake/sv_phys.c; Quakespasm-Spiked Quake/sv_phys.c; FTEQW engine/server/sv_phys.c
 // server physics
 
 import { Sys_Error } from "../../platform/sys.ts";
@@ -179,6 +179,11 @@ function SV_AllocStepTrace(): trace_t {
 
 // Cached buffer for SV_Physics_Toss (Golden Rule #4)
 const _toss_move = new Float32Array(3);
+const _follow_angles = new Float32Array(3);
+const _follow_forward = new Float32Array(3);
+const _follow_right = new Float32Array(3);
+const _follow_up = new Float32Array(3);
+const _follow_local = new Float32Array(3);
 
 // Cached buffers for SV_PushRotate (Golden Rule #4)
 const _pushrotate_amove = new Float32Array(3);
@@ -1481,17 +1486,54 @@ export function SV_Physics_None(ent: edict_t): void {
   SV_RunThink(ent);
 }
 
-/** Entities that are "stuck" to another entity (QUAKE2 feature) */
+/**
+ * Entities that are "stuck" to another entity (`aiment`). Not in id's, whose
+ * QUAKE2 code only adds `v_angle` as an offset: as Quakespasm-Spiked and
+ * FTEQW (DarkPlaces' fields), `view_ofs` is the offset, `punchangle` the
+ * aiment's angles when attached, by whose change the offset turns, and
+ * `v_angle` the angles relative to the aiment's.
+ * @see Quakespasm-Spiked Quake/sv_phys.c SV_Physics_Follow
+ * @see FTEQW engine/server/sv_phys.c WPhys_Physics_Follow
+ */
 export function SV_Physics_Follow(ent: edict_t): void {
   // regular thinking
-  SV_RunThink(ent);
-
-  // Follow the aiment: origin = aiment.origin + v_angle (v_angle used as offset)
-  const aiment = PROG_TO_EDICT(ent.v.aiment);
-  if (aiment != null) {
-    VectorAdd(aiment.v.origin, ent.v.v_angle, ent.v.origin);
+  if (!SV_RunThink(ent)) {
+    return;
   }
 
+  const aiment = PROG_TO_EDICT(ent.v.aiment);
+  const turned = aiment.v.angles;
+  const attached = ent.v.punchangle;
+  const offset = ent.v.view_ofs;
+  if (
+    turned[0] === attached[0] && turned[1] === attached[1] &&
+    turned[2] === attached[2]
+  ) {
+    // quick case for no rotation
+    VectorAdd(aiment.v.origin, offset, ent.v.origin);
+  } else {
+    const angles = _follow_angles;
+    const forward = _follow_forward;
+    const right = _follow_right;
+    const up = _follow_up;
+    const local = _follow_local;
+    angles[0] = -attached[0];
+    angles[1] = attached[1];
+    angles[2] = attached[2];
+    AngleVectors(angles, forward, right, up);
+    for (let i = 0; i < 3; i++) {
+      local[i] = offset[0] * forward[i] + offset[1] * right[i] +
+        offset[2] * up[i];
+    }
+    angles[0] = -turned[0];
+    angles[1] = turned[1];
+    angles[2] = turned[2];
+    AngleVectors(angles, forward, right, up);
+    ent.v.origin[0] = DotProduct(local, forward) + aiment.v.origin[0];
+    ent.v.origin[1] = DotProduct(local, right) + aiment.v.origin[1];
+    ent.v.origin[2] = DotProduct(local, up) + aiment.v.origin[2];
+  }
+  VectorAdd(turned, ent.v.v_angle, ent.v.angles);
   SV_LinkEdict(ent, true);
 }
 
