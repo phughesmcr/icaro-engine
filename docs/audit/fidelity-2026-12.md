@@ -1039,7 +1039,7 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 - **Content:** AD declares them and reads none (read); others inferred.
 - **Size:** M.
 
-#### N31. SSQC entry points QSS and FTE call **Fixed (#877)** (`EndFrame` only)
+#### N31. SSQC entry points QSS and FTE call **Fixed (#877)** (`EndFrame` only; the player entry points stay unsupported)
 
 - **Area:** QuakeC and Server. **Kind:** extension.
 - **`src/`:** `src/core/progs/pr_edict.ts` looks up only
