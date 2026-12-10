@@ -39,24 +39,46 @@ NET_RegisterPort({
   }),
 });
 
-/** Lets the channel deliver what has been posted. */
-function settle() {
-  return new Promise((resolve) => setTimeout(resolve, 0));
-}
+/** A control message the pair's own onControl takes for a flush's marker. */
+const FLUSH = "msgport-test-flush";
 
+/**
+ * Both ends of one channel. toServer() and toClient() resolve once the other
+ * end has handled everything this end posted before the call: a port
+ * delivers in order and the driver handles each message as it arrives, so a
+ * marker posted last arrives last. A timer can't promise that; under load a
+ * channel may take longer than one to deliver.
+ */
 function pair(onServerControl) {
   const channel = new MessageChannel();
-  const client = createMsgPortDriver({ side: "client", port: channel.port1 });
+  const waiting = { client: [], server: [] };
+  const control = (side, user) => (data) => {
+    if (data !== null && typeof data === "object" && data.t === FLUSH) {
+      waiting[side].shift()();
+    } else if (user !== undefined) user(data);
+  };
+  const client = createMsgPortDriver({
+    side: "client",
+    port: channel.port1,
+    onControl: control("client", undefined),
+  });
   const server = createMsgPortDriver({
     side: "server",
     port: channel.port2,
-    onControl: onServerControl,
+    onControl: control("server", onServerControl),
   });
   client.Init(0);
   server.Init(0);
+  const flush = (from, to) =>
+    new Promise((resolve) => {
+      waiting[to].push(resolve);
+      from.postControl({ t: FLUSH });
+    });
   return {
     client,
     server,
+    toServer: () => flush(client, "server"),
+    toClient: () => flush(server, "client"),
     close() {
       client.Shutdown();
       server.Shutdown();
@@ -91,7 +113,7 @@ Deno.test("msgport: a client's messages wait for the server to accept", async ()
     assertEqual(c.address, "localhost");
     assertEqual(p.client.QSendMessage(c, buf([1, 2, 3])), 1);
     assertEqual(p.server.CheckNewConnections(), null, "nothing yet");
-    await settle();
+    await p.toServer();
     const s = p.server.CheckNewConnections();
     assert(s !== null, "accepted");
     assertEqual(s.address, "LOCAL");
@@ -108,12 +130,12 @@ Deno.test("msgport: messages arrive in order, reliable and unreliable", async ()
   const p = pair();
   try {
     const c = p.client.Connect("local");
-    await settle();
+    await p.toServer();
     const s = p.server.CheckNewConnections();
     assertEqual(p.server.QSendMessage(s, buf([10])), 1);
     assertEqual(p.server.SendUnreliableMessage(s, buf([11])), 1);
     assertEqual(p.server.SendUnreliableMessage(s, buf([12, 13])), 1);
-    await settle();
+    await p.toClient();
     assertEqual(p.client.QGetMessage(c), 1);
     assertEqual(received().join(), "10");
     assertEqual(p.client.QGetMessage(c), 2);
@@ -130,16 +152,16 @@ Deno.test("msgport: a reliable message waits until the last one is read", async 
   const p = pair();
   try {
     const c = p.client.Connect("local");
-    await settle();
+    await p.toServer();
     const s = p.server.CheckNewConnections();
     assertEqual(p.server.CanSendMessage(s), true);
     p.server.QSendMessage(s, buf([1]));
     assertEqual(p.server.CanSendMessage(s), false, "sent, unread");
     p.server.SendUnreliableMessage(s, buf([2]));
-    await settle();
+    await p.toClient();
     assertEqual(p.server.CanSendMessage(s), false, "delivered, unread");
     assertEqual(p.client.QGetMessage(c), 1);
-    await settle();
+    await p.toServer();
     assertEqual(p.server.CanSendMessage(s), true, "read");
   } finally {
     p.close();
@@ -150,7 +172,7 @@ Deno.test("msgport: unreliable sends wait at loopback's byte limit", async () =>
   const p = pair();
   try {
     const c = p.client.Connect("local");
-    await settle();
+    await p.toServer();
     const s = p.server.CheckNewConnections();
     // as loopback queues it, a full message is exactly the limit
     const big = buf(new Uint8Array(NET_MAXMESSAGE).fill(7));
@@ -158,11 +180,11 @@ Deno.test("msgport: unreliable sends wait at loopback's byte limit", async () =>
     assertEqual(p.server.SendUnreliableMessage(s, big), 1);
     assertEqual(p.server.SendUnreliableMessage(s, buf([1])), 0, "full");
     assertEqual(p.server.QSendMessage(s, buf([2])), 1, "reliable still goes");
-    await settle();
+    await p.toClient();
     assertEqual(p.client.QGetMessage(c), 2);
     assertEqual(net_message.cursize, NET_MAXMESSAGE);
     assertEqual(p.client.QGetMessage(c), 1);
-    await settle();
+    await p.toServer();
     assertEqual(p.server.SendUnreliableMessage(s, big), 1, "read, so room");
   } finally {
     p.close();
@@ -173,17 +195,17 @@ Deno.test("msgport: many small unreliable messages wait at the message limit", a
   const p = pair();
   try {
     const c = p.client.Connect("local");
-    await settle();
+    await p.toServer();
     const s = p.server.CheckNewConnections();
     let sent = 0;
     for (let i = 0; i < 200; i++) {
       if (p.server.SendUnreliableMessage(s, buf([i])) === 1) sent++;
     }
     assertEqual(sent, MSGPORT_UNREAD_MESSAGES);
-    await settle();
+    await p.toClient();
     for (let i = 0; i < sent; i++) assertEqual(p.client.QGetMessage(c), 2);
     assertEqual(received().join(), String(sent - 1));
-    await settle();
+    await p.toServer();
     assertEqual(p.server.spareBuffers, sent, "every buffer came back");
     assertEqual(p.server.SendUnreliableMessage(s, buf([9])), 1);
   } finally {
@@ -195,14 +217,14 @@ Deno.test("msgport: closing ends the peer's reads after what was queued", async 
   const p = pair();
   try {
     const c = p.client.Connect("local");
-    await settle();
+    await p.toServer();
     const s = p.server.CheckNewConnections();
     p.server.QSendMessage(s, buf([5]));
     p.server.Close(s);
     assertEqual(s.driverdata, null);
     assertEqual(p.server.QGetMessage(s), -1, "closed here");
     assertEqual(p.server.QSendMessage(s, buf([6])), -1);
-    await settle();
+    await p.toClient();
     assertEqual(p.client.QGetMessage(c), 1, "queued before the close");
     assertEqual(received().join(), "5");
     assertEqual(p.client.QGetMessage(c), 0, "then nothing, as loopback");
@@ -218,7 +240,7 @@ Deno.test("msgport: a new connection ends the last and drops its messages", asyn
   const p = pair();
   try {
     const c1 = p.client.Connect("local");
-    await settle();
+    await p.toServer();
     const s1 = p.server.CheckNewConnections();
     p.client.QSendMessage(c1, buf([1]));
     const c2 = p.client.Connect("local");
@@ -226,7 +248,7 @@ Deno.test("msgport: a new connection ends the last and drops its messages", asyn
     assertEqual(p.client.isConnection(c1), false);
     assertEqual(p.client.isConnection(c2), true);
     p.client.QSendMessage(c2, buf([2]));
-    await settle();
+    await p.toServer();
     assertEqual(p.server.QGetMessage(s1), 1, "the old one's queue");
     assertEqual(received().join(), "1");
     assertEqual(p.server.QGetMessage(s1), 0, "then nothing");
@@ -249,7 +271,7 @@ Deno.test("msgport: other messages on the port go to onControl, in order", async
     p.client.postControl({ cmd: "map start" });
     p.client.Connect("local");
     p.client.postControl({ cmd: "after" });
-    await settle();
+    await p.toServer();
     const s = p.server.CheckNewConnections();
     assert(s !== null);
     assertEqual(seen.join(), "map start,after");
@@ -262,20 +284,20 @@ Deno.test("msgport: read buffers go back to the sender for reuse", async () => {
   const p = pair();
   try {
     const c = p.client.Connect("local");
-    await settle();
+    await p.toServer();
     const s = p.server.CheckNewConnections();
     assertEqual(p.server.spareBuffers, 0);
     p.server.SendUnreliableMessage(s, buf([1]));
     p.server.SendUnreliableMessage(s, buf([2]));
-    await settle();
+    await p.toClient();
     assertEqual(p.client.QGetMessage(c), 2);
     assertEqual(p.client.QGetMessage(c), 2);
     assertEqual(received().join(), "2");
-    await settle();
+    await p.toServer();
     assertEqual(p.server.spareBuffers, 2, "both came back");
     p.server.SendUnreliableMessage(s, buf([3]));
     assertEqual(p.server.spareBuffers, 1, "and one went out again");
-    await settle();
+    await p.toClient();
     assertEqual(p.client.QGetMessage(c), 2);
     assertEqual(received().join(), "3");
   } finally {
