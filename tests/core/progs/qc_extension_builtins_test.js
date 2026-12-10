@@ -3,7 +3,7 @@
 // "= #0" name remap, and the table's "unimplemented builtin" for numbers past
 // id's #78.
 
-import { assertEqual } from "../../support/assert.js";
+import { assert, assertEqual } from "../../support/assert.js";
 import * as cmd from "../../../src/core/console/cmd.ts";
 import { server_context } from "../../../src/core/host/server_context.ts";
 import * as common from "../../../src/core/common/common.ts";
@@ -996,8 +996,8 @@ const PROBED_NAMES = [
   "fte_qc_checkcommand",
 ];
 
-const OFFERED =
-  "DP_CON_SET DP_CON_SETA DP_EF_NOSHADOW DP_INPUTBUTTONS DP_ENT_ALPHA " +
+const OFFERED = "DP_CON_SET DP_CON_SETA DP_EF_NOSHADOW DP_EF_BLUE DP_EF_RED " +
+  "DP_INPUTBUTTONS DP_ENT_ALPHA " +
   "DP_ENT_SCALE DP_QC_AUTOCVARS DP_QC_ASINACOSATANATAN2TAN DP_QC_ETOS " +
   "DP_QC_MINMAXBOUND DP_QC_MULTIPLETEMPSTRINGS DP_QC_SINCOSSQRTPOW " +
   "DP_QC_SPRINTF DP_QC_VECTORVECTORS DP_SV_SETCOLOR " +
@@ -1028,11 +1028,17 @@ const ALL_NAMES = [
 
 // Sets and later restores what checkextension reads besides the builtins
 function extState() {
-  const saved = { qex: qcvm.qexProgs, protocol: qcvm.protocol };
+  const saved = {
+    qex: qcvm.qexProgs,
+    broken: qcvm.brokenEffects,
+    protocol: qcvm.protocol,
+  };
   qcvm.qexProgs = false;
+  qcvm.brokenEffects = false;
   qcvm.protocol = PROTOCOL_ICARO;
   return () => {
     qcvm.qexProgs = saved.qex;
+    qcvm.brokenEffects = saved.broken;
     qcvm.protocol = saved.protocol;
     for (const e of pr_qcextensions) {
       if (Cvar_FindVar(e.cvar) !== null) Cvar_Set(e.cvar, "1");
@@ -1229,6 +1235,23 @@ Deno.test("setcolors sets a player's colours and team and tells the clients (#40
     server_context.sv = savedSV;
     server.svs.clients = savedClients;
     server.svs.maxclients = savedMax;
+    restore();
+  }
+});
+
+Deno.test("asking for DP_EF_RED stops the translation and EX_EXTENDED_EF", () => {
+  const restore = setup();
+  const restoreExt = extState();
+
+  try {
+    qcvm.brokenEffects = true;
+    assertEqual(offered(["EX_EXTENDED_EF"]).length, 1, "translating");
+    assert(qcvm.brokenEffects, "EX_EXTENDED_EF keeps the translation");
+    assertEqual(offered(["DP_EF_RED"]).length, 1, "DP_EF_RED");
+    assert(!qcvm.brokenEffects, "no translation");
+    assertEqual(offered(["EX_EXTENDED_EF"]).length, 0, "no longer offered");
+  } finally {
+    restoreExt();
     restore();
   }
 });

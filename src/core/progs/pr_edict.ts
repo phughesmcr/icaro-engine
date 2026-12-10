@@ -86,11 +86,7 @@ import {
 } from "./pr_file.ts";
 import { ED_Print, PR_UglyValueString } from "./pr_print.ts";
 import { globalvars_t } from "../server/progdefs.ts";
-import {
-  EF_QEX_CANDLELIGHT,
-  EF_QEX_PENTALIGHT,
-  EF_QEX_QUADLIGHT,
-} from "../server/server.ts";
+import { EF_QEX_PENTALIGHT, EF_QEX_QUADLIGHT } from "../server/server.ts";
 import {
   server_context,
   SV_Server,
@@ -851,8 +847,6 @@ export function PR_LoadProgs(fileData: ArrayBuffer | null): void {
   pr_extfields.button8 = ED_FindFieldOffset("button8");
   pr_extfields.movement = ED_FindFieldOffset("movement");
 
-  qcvm.pr_effects_mask = PR_FindSupportedEffects();
-
   // Quakespasm-Spiked PR_ClearProgs clears the whole qcvm_t: a new progs
   // rotates pushers only once it asks for DP_SV_ROTATINGBMODEL
   qcvm.rotatingBmodel = false;
@@ -861,6 +855,9 @@ export function PR_LoadProgs(fileData: ArrayBuffer | null): void {
   // ex_centerprint and not centerprint
   qcvm.qexProgs = ED_FindFunctionIndex("ex_centerprint") > 0 &&
     ED_FindFunctionIndex("centerprint") <= 0;
+  qcvm.pr_effects_mask = PR_FindSupportedEffects();
+  // -1 is a rerelease progs: its quad and pent bits are translated instead
+  qcvm.brokenEffects = qcvm.pr_effects_mask === -1;
   qcvm.protocol = PROTOCOL_ICARO; // the server speaks only this (sv_main.ts)
 
   // Ironwail PR_EnableExtensions, for the server's progs
@@ -1055,18 +1052,19 @@ function PR_HasGlobal(name: string, value: number): boolean {
 }
 
 /**
- * Ironwail pr_edict.c: checks for the presence of Quake 2021 release effects
- * flags and returns a mask with the corresponding bits either on or off
- * depending on the result, in order to avoid conflicts (e.g. Arcane Dimensions
- * uses bit 32 for its explosions)
+ * Ironwail's test for the 2021 rerelease's effect bits: a progs that doesn't
+ * define them loses quad and pent (e.g. Arcane Dimensions uses bit 32 for its
+ * explosions). Deviations: bit 64 stays, being `EF_BLUE` as in
+ * Quakespasm-Spiked, and the rerelease's progs by Quakespasm-Spiked's test
+ * (`qexProgs`) counts too, so its candle bit never glows blue.
+ * @see Ironwail Quake/pr_edict.c PR_FindSupportedEffects
  */
 export function PR_FindSupportedEffects(): number {
-  const isqex = PR_HasGlobal("EF_QUADLIGHT", EF_QEX_QUADLIGHT) &&
-    (PR_HasGlobal("EF_PENTLIGHT", EF_QEX_PENTALIGHT) ||
-      PR_HasGlobal("EF_PENTALIGHT", EF_QEX_PENTALIGHT));
-  return isqex ?
-    -1 :
-    -1 & ~(EF_QEX_QUADLIGHT | EF_QEX_PENTALIGHT | EF_QEX_CANDLELIGHT);
+  const isqex = qcvm.qexProgs ||
+    PR_HasGlobal("EF_QUADLIGHT", EF_QEX_QUADLIGHT) &&
+      (PR_HasGlobal("EF_PENTLIGHT", EF_QEX_PENTALIGHT) ||
+        PR_HasGlobal("EF_PENTALIGHT", EF_QEX_PENTALIGHT));
+  return isqex ? -1 : -1 & ~(EF_QEX_QUADLIGHT | EF_QEX_PENTALIGHT);
 }
 
 function PR_Profile_f(): void {

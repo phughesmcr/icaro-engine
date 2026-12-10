@@ -386,7 +386,9 @@ type QcExtensionGate =
   /** when entities carry alpha (PR_Can_Ent_Alpha) */
   | 2
   /** when entities carry scale (PR_Can_Ent_Scale) */
-  | 3;
+  | 3
+  /** while the rerelease's effect bits are translated (PR_Can_EX_EXTENDED_EF) */
+  | 4;
 
 /** One extension checkextension offers */
 interface QcExtension {
@@ -420,6 +422,8 @@ export const pr_qcextensions: readonly QcExtension[] = [
   qcExtension("DP_CON_SET", []),
   qcExtension("DP_CON_SETA", []),
   qcExtension("DP_EF_NOSHADOW", []),
+  qcExtension("DP_EF_BLUE", []),
+  qcExtension("DP_EF_RED", []),
   qcExtension("DP_INPUTBUTTONS", []),
   qcExtension("DP_ENT_ALPHA", [], 2),
   qcExtension("DP_ENT_SCALE", [], 3),
@@ -433,6 +437,7 @@ export const pr_qcextensions: readonly QcExtension[] = [
   qcExtension("DP_QC_VECTORVECTORS", [432]),
   qcExtension("DP_SV_SETCOLOR", [401]),
   qcExtension("DP_SV_SPAWNFUNC_PREFIX", []),
+  qcExtension("EX_EXTENDED_EF", [], 4),
   qcExtension("FTE_QC_CHECKCOMMAND", [294]),
   qcExtension("FTE_QC_INFOKEY", [80, 81], 1),
   qcExtension("KRIMZON_SV_PARSECLIENTCOMMAND", [440, 441, 442]),
@@ -453,6 +458,8 @@ function PR_ExtensionGateOpen(gate: QcExtensionGate): boolean {
     case 3:
       return qcvm.protocol === PROTOCOL_RMQ ||
         qcvm.protocol === PROTOCOL_ICARO;
+    case 4:
+      return qcvm.brokenEffects;
   }
 }
 
@@ -473,13 +480,20 @@ function PR_ExtensionGateOpen(gate: QcExtensionGate): boolean {
  * where Quakespasm-Spiked says true, because world.ts doesn't clip against
  * a rotated brush model (Quakespasm-Spiked's world.c does), so a mod that
  * trusts it would get rotating doors that collide unrotated.
+ *
+ * Asking for DP_EF_RED or DP_EF_BLUE says the progs means those lights by
+ * bits 128 and 64, so the server stops translating the rerelease's bits.
  * @see Quakespasm-Spiked Quake/pr_ext.c PF_checkextension
  * @see Quakespasm-Spiked Quake/pr_ext.c PR_CanPushRotate
+ * @see Quakespasm-Spiked Quake/pr_ext.c PR_Can_EF_Red_Blue
  */
 export function PF_checkextension(): void {
   const name = G_STRING(OFS_PARM0);
   if (name === "DP_SV_ROTATINGBMODEL") {
     qcvm.rotatingBmodel = true;
+  }
+  if (name === "DP_EF_RED" || name === "DP_EF_BLUE") {
+    qcvm.brokenEffects = false;
   }
   G_FLOAT_SET(OFS_RETURN, PR_OffersExtension(name) ? 1 : 0);
 }
