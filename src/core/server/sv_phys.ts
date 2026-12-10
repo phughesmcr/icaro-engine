@@ -31,6 +31,7 @@ import {
   PR_GetString,
   PROG_TO_EDICT,
 } from "../progs/progs.ts";
+import { pr_checkextension } from "../progs/pr_builtins.ts";
 import { pr_extfields } from "../progs/pr_edict.ts";
 import { PR_ExecuteProgram } from "../progs/pr_exec.ts";
 import { qcvm } from "../progs/progs_state.ts";
@@ -886,8 +887,15 @@ export function SV_PushMove(pusher: edict_t, movetime: number): void {
       }
     }
 
-    // remove the onground flag for non-players
-    if (check.v.movetype !== MOVETYPE_WALK) {
+    // remove the onground flag for non-players. Not in id's, which does so
+    // for riders too: as QSS, unless pr_checkextension is 0, whatever already
+    // stands on the pusher keeps it, so it doesn't fall again every frame.
+    // @see Quakespasm-Spiked Quake/sv_phys.c SV_PushMove
+    if (
+      check.v.movetype !== MOVETYPE_WALK &&
+      (pr_checkextension.value === 0 ||
+        PROG_TO_EDICT(check.v.groundentity) !== pusher)
+    ) {
       check.v.flags = (check.v.flags | 0) & ~FL_ONGROUND;
     }
 
