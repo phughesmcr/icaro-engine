@@ -43,7 +43,8 @@ export {
 export const MAX_BEAMS = 32;
 export const MAX_EFRAGS = 640; // more are allocated on demand (gl_refrag.ts R_GetEfrag)
 export const MAX_TEMP_ENTITIES = 256; // lightning bolts, etc
-export const MAX_STATIC_ENTITIES = 4096; // torches, etc
+// torches, etc: made at start; CL_ParseStatic adds more as a map needs them
+export const MAX_STATIC_ENTITIES = 4096;
 
 export const MAX_MAPSTRING = 2048;
 export const MAX_DEMONAME = 16;

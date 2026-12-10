@@ -451,6 +451,23 @@ function withServerBytes(protocol, bytes, fn) {
   }
 }
 
+Deno.test("a static entity past 4096 is added, not an error", () => {
+  const numStatics = cl.num_statics;
+  const length = client.cl_static_entities.length;
+  try {
+    cl.num_statics = length;
+    // svc_spawnstatic: model, frame, colormap, skin, then 3 coord/angle pairs
+    withServerBytes(15, [20, 0, 0, 0, 0, ...new Array(9).fill(0)], () => {
+      CL_ParseServerMessage();
+      assertEqual(cl.num_statics, length + 1, "num_statics");
+      assertEqual(client.cl_static_entities.length, length + 1, "grown");
+    });
+  } finally {
+    client.cl_static_entities.length = length;
+    cl.num_statics = numStatics;
+  }
+});
+
 Deno.test("a message that ends where an index goes is a Host_Error", () => {
   const colormap = "CL_ParseUpdate: colormap -1";
   for (

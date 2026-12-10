@@ -5,7 +5,7 @@ import { CL_LerpAddSnapshot } from "./cl_lerp.ts";
 import {
   ENTALPHA_DEFAULT,
   entity_state_t,
-  type entity_t,
+  entity_t,
   ENTSCALE_DEFAULT,
   MAX_CL_STATS,
   MAX_EDICTS,
@@ -235,7 +235,6 @@ import {
   cl_lightstyle,
   cl_static_entities,
   cls,
-  MAX_STATIC_ENTITIES,
   scoreboard_t,
   SIGNONS,
 } from "./client.ts";
@@ -1996,10 +1995,10 @@ export function CL_NewTranslation(slot: number): void {
 }
 
 export function CL_ParseStatic(version: number): void { // Ironwail added the argument
+  // No cap: QuakeSpasm-Spiked and FTEQW grow the list (cl_parse.c
+  // CL_ParseStatic), where id's and Ironwail's stop at MAX_STATIC_ENTITIES
   const i = cl.num_statics;
-  if (i >= MAX_STATIC_ENTITIES) {
-    Host_Error("Too many static entities");
-  }
+  if (i === cl_static_entities.length) cl_static_entities.push(new entity_t());
   const ent = cl_static_entities[i];
   cl.num_statics++;
   CL_ParseBaseline(ent, version);
