@@ -31,6 +31,7 @@ const {
   svc_packetentities,
   svc_serversequence,
   svc_spawnstatic2,
+  svc_updatestat,
   svc_version,
 } = await import("../../../src/games/shared/protocol.ts");
 const client = await import("../../../src/core/client/client.ts");
@@ -493,6 +494,68 @@ Deno.test("particle effect fields reach the client with the entities", () => {
     clientParse([], datagram(7), () => {
       assertEqual(effects(), "0/0 0/0 0/0 0/0", "skipped");
     });
+  });
+});
+
+// the optional word of a client or server from before ICAP_OPT_ENTEFFECTS
+const OLD_OPTIONAL = ICAP_OPT_ENTSCALE | ICAP_OPT_LERPFINISH;
+
+Deno.test("without the effects capability the messages are skipped and the rest is read", () => {
+  withServer(() => {
+    const signon = makeMsg(1024);
+    sv.signon = signon;
+    sv.signon_buffers = [signon];
+    sv.num_signon_buffers = 1;
+    const ed = PR_AllocEdicts(2, 105)[1];
+    const datagram = withEffectFields(() => {
+      setEffects(ed, 0, 9);
+      SV_WriteStaticEffects(ed);
+      return writeEntities([0, 0, 0], 0, (edicts) => {
+        setEffects(edicts[1], 3, 4);
+      });
+    });
+    const spawnstatic = (m) => {
+      common.MSG_WriteByte(m, svc_spawnstatic2);
+      common.MSG_WriteByte(m, ICARO_BASELINE_BITS);
+      common.MSG_WriteShort(m, 2);
+      common.MSG_WriteShort(m, 0);
+      common.MSG_WriteByte(m, 0);
+      common.MSG_WriteByte(m, 0);
+      for (let i = 0; i < 3; i++) {
+        common.MSG_WriteCoord(m, 64);
+        common.MSG_WriteAngle(m, 0);
+      }
+      common.MSG_WriteByte(m, 0);
+    };
+    const statics = cl.num_statics;
+    const stat = cl.stats[31];
+    try {
+      clientParse([OLD_OPTIONAL], (m) => {
+        cls.signon = SIGNONS;
+        cl.maxclients = 1;
+        spawnstatic(m);
+        copyInto(m, sv.signon);
+        spawnstatic(m);
+        common.MSG_WriteByte(m, svc_serversequence);
+        common.MSG_WriteLong(m, 8);
+        copyInto(m, datagram);
+        common.MSG_WriteByte(m, svc_updatestat);
+        common.MSG_WriteByte(m, 31);
+        common.MSG_WriteLong(m, 1234);
+      }, () => {
+        assertEqual(cl.num_statics - statics, 2, "both statics");
+        assertEqual(
+          cl_static_entities[cl.num_statics - 2].emiteffectnum,
+          0,
+          "no emitter",
+        );
+        assertEqual(CL_EntityTrailEffect(1), 0, "no trail");
+        assertEqual(CL_EntityEmitEffect(1), 0, "no effect");
+        assertEqual(cl.stats[31], 1234, "the message after");
+      });
+    } finally {
+      cl.stats[31] = stat;
+    }
   });
 });
 
