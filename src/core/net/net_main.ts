@@ -543,7 +543,7 @@ function NET_FakeGetMessage(sock: qsocket_t): NetReceived {
 
   const driver = net_drivers[sock.driver];
   // The driver reads the peer's ack off each packet as it takes it. Hold that
-  // back with the message, or r_showpackets shows an ack before the packet it
+  // back with the message, or showpackets prints an ack before the packet it
   // came with.
   const ackSequence = sock.ackSequence;
   let closed = false;
