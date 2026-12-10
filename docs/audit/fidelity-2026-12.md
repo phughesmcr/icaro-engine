@@ -507,7 +507,12 @@ relative to `Quake/` and FTE paths to `engine/`.
 
 ### Content-breaking
 
-#### N1. QSS's default demos start with an `FTE2` serverinfo prefix **Partly fixed (#865)**: refused by name; not played
+#### N1. QSS's default demos start with an `FTE2` serverinfo prefix **Fixed (#NNN)**
+
+Demos play: `src/core/client/cl_fte.ts` reads replacement deltas, their stats
+and `PROTOCOL_VERSION_FTE` baselines (#865 first refused the prefix by name).
+Icaro still offers no extensions to a server. What follows is the gap as
+found.
 
 - **Area:** Net and Client. **Kind:** extension.
 - **`src/`:** `src/core/client/cl_parse.ts` `CL_ParseServerInfo`: reads one

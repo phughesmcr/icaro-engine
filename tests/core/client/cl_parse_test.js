@@ -667,7 +667,7 @@ Deno.test("the versioned hello refuses a revision or game profile it can't read"
   );
 });
 
-Deno.test("a serverinfo naming FTE protocol extensions is refused, naming them", () => {
+Deno.test("a serverinfo names the FTE extensions of its stream; unknown ones are refused", () => {
   const FTE1 = 0x58455446;
   const FTE2 = 0x32455446;
   const hello = (...longs) => (m) => {
@@ -675,16 +675,16 @@ Deno.test("a serverinfo naming FTE protocol extensions is refused, naming them",
     for (const long of longs) msgWriteLong(m, long);
   };
   expectServerinfoError(
-    hello(FTE2, 0x6a),
-    "Server returned FTE2 protocol extensions that are not supported (0x6a)",
+    hello(FTE2, 0x16b),
+    "Server returned FTE2 protocol extensions that are not supported (0x16b)",
   );
   expectServerinfoError(
-    hello(FTE1, 0x40000000, FTE2, 0x6a),
-    "Server returned FTE1 protocol extensions that are not supported (0x40000000)",
+    hello(FTE1, 0x1, FTE2, 0x6b),
+    "Server returned FTE1 protocol extensions that are not supported (0x1)",
   );
-  // an empty mask changes nothing: the protocol number follows
+  // QSS's default demo masks: the protocol number follows and is read
   expectServerinfoError(
-    hello(FTE1, 0, FTE2, 0, 12345),
+    hello(FTE1, 0x40000000, FTE2, 0x6b, 12345),
     "Server returned version 12345",
   );
 });
