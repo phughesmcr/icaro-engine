@@ -822,17 +822,19 @@ function inFluid(world: model_t, point: Float32Array): boolean {
 }
 
 /**
- * What an effect asked for at `org` starts from: the type, or in a liquid or
- * the sky its `inwater` one, switched only once. null spawns nothing, as the
- * empty type QSS makes for a name no config defines.
+ * The type to spawn at `org`: `t`, or in a liquid or the sky its `inwater`
+ * one, switched only once. A point effect asks for its first type, a trail for
+ * every link. null spawns nothing, as the empty type QSS makes for a name no
+ * config defines.
  * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_RunParticleEffectState
+ * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_ParticleTrail
  */
 function switchInWater(
-  t: ParticleType,
+  t: ParticleType | null,
   org: Float32Array,
 ): ParticleType | null {
   const world = loadedWorld;
-  if (t.inWater === null || world === null) return t;
+  if (t === null || t.inWater === null || world === null) return t;
   if (r_part_contentswitch.value === 0) return t;
   // CL_PointContentsMask's fluids: everything but empty and solid
   if (Mod_PointInLeaf(org, world).contents > CONTENTS_WATER) return t;
@@ -1465,7 +1467,13 @@ function drawTrail(
 
   let wet: boolean | null = null;
   let i = 0;
-  for (let t: ParticleType | null = head; t !== null; t = nextType(t), i++) {
+  // an `inwater` that leads back up the chain would never end (QSS overflows
+  // its stack), so no trail has more links than there are types
+  for (
+    let t = switchInWater(head, start);
+    t !== null && i < types.size;
+    t = switchInWater(nextType(t), start), i++
+  ) {
     if (loadedWorld !== null && checksContents(t)) {
       wet ??= inFluid(loadedWorld, start);
       if (wet ? t.notUnderwater : t.underwaterOnly) continue;
