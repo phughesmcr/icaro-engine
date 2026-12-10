@@ -83,6 +83,8 @@ export interface ConExternals {
   Draw_String?: (x: number, y: number, str: string) => void;
   /** Draws the console background down to `lines` pixels. */
   Draw_ConsoleBackground?: (lines: number) => void;
+  /** Sets the alpha of the 2D drawing that follows (fading notify lines). */
+  Draw_SetAlpha?: (alpha: number) => void;
   /** Plays a local UI sound (used for `\x01` chat prefix in `Con_Print`). */
   S_LocalSound?: (name: string) => void;
 }
@@ -195,6 +197,15 @@ export class ConsoleHost {
   readonly runtime: ConRuntimeState;
   /** `con_notifytime` cvar (seconds to show transparent notify lines). */
   readonly notifytime: cvar_t;
+  /** Ironwail `console.c`: centred notify lines, and fading them out. */
+  readonly notifycenter = new cvar_t("con_notifycenter", "0", true);
+  readonly notifyfade = new cvar_t("con_notifyfade", "0", true);
+  readonly notifyfadetime = new cvar_t("con_notifyfadetime", "0.5", true);
+  /**
+   * Ironwail: the most columns of a completion listing. Registered so its
+   * configs load; completion here lists one match per line.
+   */
+  readonly maxcols = new cvar_t("con_maxcols", "0", true);
   /** Key/edit-line state bound to this console host. */
   readonly keyState: KeyState;
   /** Console edit-line ring buffer bound to this console host. */
@@ -239,6 +250,7 @@ export class ConsoleHost {
       Draw_Character: null,
       Draw_String: null,
       Draw_ConsoleBackground: null,
+      Draw_SetAlpha: null,
       S_LocalSound: null,
     };
     this.ext = ext;
@@ -292,6 +304,9 @@ export class ConsoleHost {
     }
     if (externals.Draw_ConsoleBackground !== undefined) {
       this.ext.Draw_ConsoleBackground = externals.Draw_ConsoleBackground;
+    }
+    if (externals.Draw_SetAlpha !== undefined) {
+      this.ext.Draw_SetAlpha = externals.Draw_SetAlpha;
     }
     if (externals.S_LocalSound !== undefined) {
       this.ext.S_LocalSound = externals.S_LocalSound;
@@ -384,6 +399,10 @@ export class ConsoleHost {
 
     // register our commands
     this.#cvars.registerVariable(this.notifytime);
+    this.#cvars.registerVariable(this.notifycenter);
+    this.#cvars.registerVariable(this.notifyfade);
+    this.#cvars.registerVariable(this.notifyfadetime);
+    this.#cvars.registerVariable(this.maxcols);
 
     this.#cmds.addCommand("toggleconsole", () => this.toggleConsole());
     this.#cmds.addCommand("messagemode", () => this.messageMode());
@@ -497,6 +516,8 @@ export class ConsoleHost {
       this.runtime.notifyTopCss,
       this.notifytime.value,
       this.keyState,
+      Math.max(this.notifyfade.value * this.notifyfadetime.value, 0),
+      this.notifycenter.value !== 0,
     );
   }
 

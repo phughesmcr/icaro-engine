@@ -1,9 +1,27 @@
 /// <reference lib="dom" />
-// Origin: WinQuake/cl_demo.c; QuakeSpasm Quake/cl_demo.c
+// Origin: WinQuake/cl_demo.c; QuakeSpasm Quake/cl_demo.c; Quakespasm-Spiked Quake/cl_demo.c
 // demo recording and playback
 
-import { MAX_MSGLEN } from "../common/engine_defs.ts";
-import { Con_Printf, MSG_WriteByte, SZ_Clear } from "../common/common.ts";
+import {
+  MAX_CL_BASE_STATS,
+  MAX_CL_STATS,
+  MAX_LIGHTSTYLES,
+  MAX_MSGLEN,
+  STAT_MONSTERS,
+  STAT_SECRETS,
+  STAT_TOTALMONSTERS,
+  STAT_TOTALSECRETS,
+} from "../common/engine_defs.ts";
+import {
+  Con_Printf,
+  MSG_WriteByte,
+  MSG_WriteLong,
+  MSG_WriteShort,
+  MSG_WriteString,
+  sizebuf_t,
+  SZ_Alloc,
+  SZ_Clear,
+} from "../common/common.ts";
 import { COM_DefaultExtension } from "../common/path.ts";
 import {
   Cmd_Argc,
@@ -11,9 +29,29 @@ import {
   Cmd_ExecuteString,
   src_command,
 } from "../console/cmd.ts";
-import { svc_disconnect, svc_nop } from "../common/protocol_defs.ts";
+import {
+  PROTOCOL_ICARO,
+  svc_disconnect,
+  svc_lightstyle,
+  svc_nop,
+  svc_setview,
+  svc_signonnum,
+  svc_stufftext,
+  svc_updatecolors,
+  svc_updatefrags,
+  svc_updatename,
+  svc_updatestat,
+} from "../common/protocol_defs.ts";
+import { Q_FormatFloat } from "../progs/pr_sprintf.ts";
 import { VectorCopy } from "../common/mathlib.ts";
-import { ca_connected, ca_disconnected, cl, cls, SIGNONS } from "./client.ts";
+import {
+  ca_connected,
+  ca_disconnected,
+  cl,
+  cl_lightstyle,
+  cls,
+  SIGNONS,
+} from "./client.ts";
 import { Host_Error } from "../host/host.ts";
 import { NET_GetMessage } from "../net/net_main.ts";
 import { COM_EnsureFile, COM_FindFile } from "../pak/pak.ts";
@@ -35,6 +73,20 @@ import { msg_state } from "../common/msg_state.ts";
 let demo_msgstart = 0; // cls.demopos where the last message read began
 let demo_holding = false;
 let demo_holdid = 0; // bumped when playback starts or stops, so a late fetch can tell
+
+// from ProQuake (QuakeSpasm cl_demo.c demo_head): the messages received before
+// signon 2, to head a demo that record starts after connecting
+const demo_head: Uint8Array[] = [];
+
+/**
+ * Starts the signon again, forgetting the last one's messages.
+ *
+ * @see QuakeSpasm Quake/cl_demo.c CL_ClearSignons
+ */
+export function CL_ClearSignons(): void {
+  demo_head.length = 0;
+  cls.signon = 0;
+}
 
 /** Called when a demo file runs out, or the user starts a game */
 export function CL_StopPlayback(): void {
@@ -112,13 +164,16 @@ function DemoBuffer_WriteString(str: string): void {
 const _demoWriteView = new DataView(new ArrayBuffer(16));
 const _demoWriteBytes = new Uint8Array(_demoWriteView.buffer);
 
-export function CL_WriteDemoMessage(): void {
+export function CL_WriteDemoMessage(
+  data: Uint8Array = msg_state.net_message.data,
+  size: number = msg_state.net_message.cursize,
+): void {
   if (demo_buffer == null) {
     return;
   }
 
   // Write message length (4 bytes, little-endian)
-  _demoWriteView.setInt32(0, msg_state.net_message.cursize, true);
+  _demoWriteView.setInt32(0, size, true);
 
   // Write view angles (3x4 bytes, little-endian float)
   for (let i = 0; i < 3; i++) {
@@ -128,11 +183,7 @@ export function CL_WriteDemoMessage(): void {
   DemoBuffer_WriteBytes(_demoWriteBytes, 0, 16);
 
   // Write message data
-  DemoBuffer_WriteBytes(
-    msg_state.net_message.data,
-    0,
-    msg_state.net_message.cursize,
-  );
+  DemoBuffer_WriteBytes(data, 0, size);
 }
 
 /** Handles recording and playback of demos, on top of NET_ code */
@@ -261,6 +312,10 @@ export function CL_GetMessage(): number {
   if (cls.demorecording === true) {
     CL_WriteDemoMessage();
   }
+  if (cls.signon < 2) {
+    const msg = msg_state.net_message;
+    demo_head.push(msg.data.slice(0, msg.cursize));
+  }
   return r;
 }
 
@@ -333,13 +388,120 @@ export function CL_Stop_f(): void {
   demo_buffer_pos = 0;
   cls.demofile = null;
   cls.demorecording = false;
+  cls.demowaiting = false;
   Con_Printf("Completed demo\n");
 }
 
 /** record <demoname> <map> [cd track] */
+/** Room left in a state message for the longest entry, a string stat */
+const STATE_ENTRY_ROOM = 2100;
+let state_msg: sizebuf_t | null = null;
+
+/** Writes the state message out if it is nearly full, or if `all` */
+function CL_FlushStateMessage(sb: sizebuf_t, all: boolean): void {
+  if (!all && sb.cursize <= sb.maxsize - STATE_ENTRY_ROOM) return;
+  CL_WriteDemoMessage(sb.data, sb.cursize);
+  SZ_Clear(sb);
+}
+
+/**
+ * Heads a demo started mid-game: the signon messages as received, then what
+ * has changed since: names, frags, colors, light styles, stats and the view.
+ * Fog and skybox changes since the signon are lost, as in QuakeSpasm. The
+ * stats past 31, which a server sends only when they change, are
+ * Quakespasm-Spiked's (CL_Record_Spawn).
+ *
+ * @see QuakeSpasm Quake/cl_demo.c CL_Record_f
+ */
+function CL_WriteConnectedState(): void {
+  for (let i = 0; i < demo_head.length; i++) {
+    CL_WriteDemoMessage(demo_head[i], demo_head[i].length);
+  }
+
+  if (state_msg === null) {
+    state_msg = new sizebuf_t();
+    SZ_Alloc(state_msg, MAX_MSGLEN);
+  }
+  const sb = state_msg;
+  SZ_Clear(sb);
+
+  for (let i = 0; i < cl.maxclients; i++) {
+    MSG_WriteByte(sb, svc_updatename);
+    MSG_WriteByte(sb, i);
+    MSG_WriteString(sb, cl.scores[i].name);
+    MSG_WriteByte(sb, svc_updatefrags);
+    MSG_WriteByte(sb, i);
+    MSG_WriteShort(sb, cl.scores[i].frags);
+    MSG_WriteByte(sb, svc_updatecolors);
+    MSG_WriteByte(sb, i);
+    MSG_WriteByte(sb, cl.scores[i].colors);
+    CL_FlushStateMessage(sb, false);
+  }
+
+  for (let i = 0; i < cl_lightstyle.length; i++) {
+    if (i >= MAX_LIGHTSTYLES && cl_lightstyle[i].map === "") continue;
+    MSG_WriteByte(sb, svc_lightstyle);
+    MSG_WriteByte(sb, i);
+    MSG_WriteString(sb, cl_lightstyle[i].map);
+    CL_FlushStateMessage(sb, false);
+  }
+
+  const counts = [
+    STAT_TOTALSECRETS,
+    STAT_TOTALMONSTERS,
+    STAT_SECRETS,
+    STAT_MONSTERS,
+  ];
+  for (const stat of counts) {
+    MSG_WriteByte(sb, svc_updatestat);
+    MSG_WriteByte(sb, stat);
+    MSG_WriteLong(sb, cl.stats[stat]);
+  }
+
+  for (let i = MAX_CL_BASE_STATS; i < MAX_CL_STATS; i++) {
+    const value = cl.statsf[i];
+    if (value !== 0) {
+      if (value === Math.trunc(value)) {
+        MSG_WriteByte(sb, svc_updatestat);
+        MSG_WriteByte(sb, i);
+        MSG_WriteLong(sb, cl.stats[i]);
+      } else {
+        MSG_WriteByte(sb, svc_stufftext);
+        MSG_WriteString(
+          sb,
+          "//st " + i + " " + Q_FormatFloat("g", 0, -1, -1, value) + "\n",
+        );
+      }
+    }
+    if (cl.statss[i] !== "") {
+      MSG_WriteByte(sb, svc_stufftext);
+      // no quote or newline may end the line early
+      const s = cl.statss[i].replace(/["\r\n]/g, "'");
+      MSG_WriteString(sb, "//sts " + i + ' "' + s + '"\n');
+    }
+    CL_FlushStateMessage(sb, false);
+  }
+
+  MSG_WriteByte(sb, svc_setview);
+  MSG_WriteShort(sb, cl.viewentity);
+
+  MSG_WriteByte(sb, svc_signonnum);
+  MSG_WriteByte(sb, 3);
+  CL_FlushStateMessage(sb, true);
+}
+
 export function CL_Record_f(): void {
   if (cmd_state.cmd_source !== src_command) {
     return;
+  }
+
+  if (cls.demoplayback) {
+    Con_Printf("Can't record during demo playback\n");
+    return;
+  }
+
+  if (cls.demorecording) {
+    CL_Stop_f();
   }
 
   const c = Cmd_Argc();
@@ -353,10 +515,9 @@ export function CL_Record_f(): void {
     return;
   }
 
-  if (c === 2 && cls.state === ca_connected) {
-    Con_Printf(
-      "Can not record - already connected to server\nClient demo recording must be started before connecting\n",
-    );
+  const connected = c === 2 && cls.state === ca_connected;
+  if (connected && cls.signon < 2) {
+    Con_Printf("Can't record - try again when connected\n");
     return;
   }
 
@@ -388,6 +549,13 @@ export function CL_Record_f(): void {
 
   cls.demofile = true; // flag that recording is active (checked by CL_WriteDemoMessage)
   cls.demorecording = true;
+
+  if (connected) {
+    CL_WriteConnectedState();
+    // Icaro's packet entities are deltas from frames the demo doesn't hold:
+    // ask for a full update (QW's cls.demowaiting)
+    cls.demowaiting = cl.protocol === PROTOCOL_ICARO;
+  }
 }
 
 /** play [demoname] */

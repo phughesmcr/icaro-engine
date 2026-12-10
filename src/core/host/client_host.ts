@@ -148,6 +148,8 @@ export interface ClientHost {
   CL_EstablishConnection(host: string): Promise<boolean>;
   CL_NextDemo(): void;
   CL_StopPlayback(): void;
+  /** Starts the signon again (reconnect) */
+  CL_ClearSignons(): void;
 }
 
 export interface client_host_state_t {

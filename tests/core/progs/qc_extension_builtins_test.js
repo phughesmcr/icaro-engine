@@ -24,6 +24,7 @@ import {
   PROTOCOL_ICARO,
   PROTOCOL_RMQ,
   PROTOCOL_VERSION,
+  svc_updatecolors,
 } from "../../../src/core/common/protocol_defs.ts";
 import {
   pr_extbuiltins,
@@ -995,10 +996,12 @@ const PROBED_NAMES = [
   "fte_qc_checkcommand",
 ];
 
-const OFFERED = "DP_CON_SET DP_CON_SETA DP_EF_NOSHADOW DP_ENT_ALPHA " +
+const OFFERED =
+  "DP_CON_SET DP_CON_SETA DP_EF_NOSHADOW DP_INPUTBUTTONS DP_ENT_ALPHA " +
   "DP_ENT_SCALE DP_QC_AUTOCVARS DP_QC_ASINACOSATANATAN2TAN DP_QC_ETOS " +
   "DP_QC_MINMAXBOUND DP_QC_MULTIPLETEMPSTRINGS DP_QC_SINCOSSQRTPOW " +
-  "DP_QC_SPRINTF DP_QC_VECTORVECTORS FTE_QC_CHECKCOMMAND FTE_QC_INFOKEY " +
+  "DP_QC_SPRINTF DP_QC_VECTORVECTORS DP_SV_SETCOLOR " +
+  "DP_SV_SPAWNFUNC_PREFIX FTE_QC_CHECKCOMMAND FTE_QC_INFOKEY " +
   "KRIMZON_SV_PARSECLIENTCOMMAND";
 
 // Asks checkextension for each name; returns the ones it offers
@@ -1187,6 +1190,45 @@ Deno.test("Only Ironwail's CSQC-only builtins stay unimplemented, and pr_checkex
     assertEqual(pr_checkextension.name, "pr_checkextension", "cvar name");
     assertEqual(pr_checkextension.string, "1", "cvar default");
   } finally {
+    restore();
+  }
+});
+
+Deno.test("setcolors sets a player's colours and team and tells the clients (#401)", () => {
+  const restore = setup();
+  const savedSV = server_context.sv;
+  const savedClients = server.svs.clients;
+  const savedMax = server.svs.maxclients;
+  const client = { colors: 0 };
+  const ed = { index: 1, v: { team: 0 } };
+  const datagram = new common.sizebuf_t();
+  common.SZ_Alloc(datagram, 64);
+  server_context.sv = {
+    edicts: [{ index: 0, v: {} }, ed],
+    num_edicts: 2,
+    max_edicts: 2,
+    reliable_datagram: datagram,
+  };
+  server.svs.clients = [client];
+  server.svs.maxclients = 1;
+
+  try {
+    call(401, { int: 1 }, 4 * 16 + 13);
+    assertEqual(client.colors, 77, "colors");
+    assertEqual(ed.v.team, 14, "team");
+    const sent = [...datagram.data.subarray(0, datagram.cursize)];
+    assertEqual(sent.join(), [svc_updatecolors, 0, 77].join(), "sent");
+
+    call(401, { int: 1 }, 77);
+    assertEqual(datagram.cursize, 3, "an unchanged color sends nothing");
+
+    printed.length = 0;
+    call(401, { int: 0 }, 1);
+    assertEqual(printed.join(""), "tried to setcolor a non-client\n", "world");
+  } finally {
+    server_context.sv = savedSV;
+    server.svs.clients = savedClients;
+    server.svs.maxclients = savedMax;
     restore();
   }
 });

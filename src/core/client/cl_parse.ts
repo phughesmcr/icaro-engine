@@ -1,15 +1,15 @@
-// Origin: WinQuake/cl_parse.c; QW/client/cl_ents.c; QuakeSpasm Quake/cl_parse.c; Ironwail Quake/cl_parse.c
+// Origin: WinQuake/cl_parse.c; QW/client/cl_ents.c; QuakeSpasm Quake/cl_parse.c; Ironwail Quake/cl_parse.c; Quakespasm-Spiked Quake/cl_parse.c
 // parse a message received from the server
 
 import { CL_LerpAddSnapshot } from "./cl_lerp.ts";
 import {
   ENTALPHA_DEFAULT,
+  ENTALPHA_ENCODE,
   entity_state_t,
   entity_t,
   ENTSCALE_DEFAULT,
   MAX_CL_STATS,
   MAX_EDICTS,
-  MAX_LIGHTSTYLES,
   MAX_MODELS,
   MAX_SCOREBOARD,
   MAX_SCOREBOARDNAME,
@@ -33,6 +33,7 @@ import {
 import {
   Con_DPrintf,
   Con_Printf,
+  Con_Warning,
   MSG_BeginReading,
   MSG_ReadAngle,
   MSG_ReadAngle16,
@@ -126,6 +127,8 @@ import {
   PRFL_INT32COORD,
   PRFL_SHORTANGLE,
   PROTOCOL_FITZQUAKE,
+  PROTOCOL_FTE_PEXT1,
+  PROTOCOL_FTE_PEXT2,
   PROTOCOL_ICARO,
   PROTOCOL_RMQ,
   PROTOCOL_VERSION,
@@ -206,6 +209,12 @@ import {
   svc_updatename,
   svc_updatestat,
   svc_version,
+  svcdp_hidepic,
+  svcdp_pointparticles,
+  svcdp_pointparticles1,
+  svcdp_precache,
+  svcdp_showpic,
+  svcdp_trailparticles,
   U_ALPHA,
   U_ANGLE1,
   U_ANGLE2,
@@ -227,6 +236,7 @@ import {
   U_ORIGIN3,
   U_SCALE,
   U_SKIN,
+  U_TRANS,
 } from "../common/protocol_defs.ts";
 import {
   cl,
@@ -281,14 +291,13 @@ import { R_ClearLeafEfrags } from "../draw/gl_refrag.ts";
 import { Host_EndGame, Host_Error } from "../host/host.ts";
 import { localServer } from "../host/local_server.ts";
 import { Q_FloatToInt } from "../progs/pr_sprintf.ts";
-import { NET_SendMessage } from "../net/net_main.ts";
+import { NET_IsLocalClientSocket, NET_SendMessage } from "../net/net_main.ts";
 import {
   NET_DiagChoked,
   NET_DiagClearWindow,
   NET_DiagSetInvalid,
   NET_DiagSetLatency,
 } from "../net/net_diag.ts";
-import { Loop_IsClientSocket } from "../net/net_loop.ts";
 import { CL_DemoFetchFile, CL_GetMessage } from "./cl_demo.ts";
 import { cl_shownet } from "./cl_shared.ts";
 import { CLR_PrepareRejoin } from "./cl_reconnect.ts";
@@ -594,6 +603,7 @@ export function CL_ParseServerInfo(): void {
 
   // wipe the client_state_t struct
   cl_state.CL_ClearState();
+  cl_nehahra.warn = true;
 
   // parse protocol version number
   // Deviation (QuakeSpasm/Ironwail): id's C prints and returns at each of
@@ -602,6 +612,20 @@ export function CL_ParseServerInfo(): void {
   // Fitz/Ironwail accept several protocols; Icaro accepts NetQuake 15 (the
   // shareware attract demos) and its own PROTOCOL_ICARO (protocol.ts)
   let i = MSG_ReadLong();
+  // from Quakespasm-Spiked: an FTE server names its protocol extensions first.
+  // Icaro has none of them, and each changes the stream, so only an empty mask
+  // is let past.
+  while (i === PROTOCOL_FTE_PEXT1 || i === PROTOCOL_FTE_PEXT2) {
+    const mask = MSG_ReadLong();
+    if (mask !== 0) {
+      Host_Error(
+        "Server returned FTE" + (i === PROTOCOL_FTE_PEXT1 ? 1 : 2) +
+          " protocol extensions that are not supported (0x" +
+          (mask >>> 0).toString(16) + ")",
+      );
+    }
+    i = MSG_ReadLong();
+  }
   if (CL_FindReader(i, ICARO_REVISION) === null) {
     Host_Error(
       "Server returned version " + i + ", not " + CL_SUPPORTED_PROTOCOLS,
@@ -659,7 +683,8 @@ export function CL_ParseServerInfo(): void {
 
   // parse signon message
   const str = MSG_ReadString();
-  cl.levelname = str.substring(0, 39);
+  // QuakeSpasm and Ironwail client.h levelname[128] (id: 40)
+  cl.levelname = str.substring(0, 127);
 
   // seperate the printfs so the server message can have a color
   Con_Printf(
@@ -995,6 +1020,7 @@ function CL_ParsePacketEntities(delta: boolean) {
     // this is a full update that we can start delta compressing from now
     oldp = _emptyPacket;
     CL_SetValidSequence(seq);
+    cls.demowaiting = false;
     full = true;
   }
   eframe.invalid = false;
@@ -1151,6 +1177,9 @@ const _playerinfo_cmd = {
   buttons: 0,
   impulse: 0,
 };
+
+/** Reset by svc_serverinfo (C: warn_about_nehahra_protocol) */
+const cl_nehahra = { warn: true };
 
 export function CL_ParseUpdate(bits: number): void {
   if (cls.signon === SIGNONS - 1) {
@@ -1321,6 +1350,19 @@ export function CL_ParseUpdate(bits: number): void {
     ent.forcelink = true;
   } else {
     ent.lerpflags &= ~LERP_MOVESTEP;
+  }
+
+  // A protocol 15 stream that sets bit 15 is Nehahra's: floats for the
+  // transparency follow (QuakeSpasm and Ironwail CL_ParseUpdate)
+  if (cl.protocol === PROTOCOL_VERSION && (bits & U_TRANS) !== 0) {
+    if (cl_nehahra.warn) {
+      Con_Warning("nonstandard update bit, assuming Nehahra protocol\n");
+      cl_nehahra.warn = false;
+    }
+    const a = MSG_ReadFloat();
+    const b = MSG_ReadFloat(); // alpha
+    if (a === 2) MSG_ReadFloat(); // fullbright, which QuakeSpasm drops too
+    ent.alpha = ENTALPHA_ENCODE(b);
   }
 
   if (forcelink) {
@@ -2065,7 +2107,7 @@ let cl_stuffcmdbuf_local = false; // whose text cl_stuffcmdbuf holds
  */
 export function CL_StuffTextIsLocal(): boolean {
   return cls.demoplayback === false && localServer().active === true &&
-    Loop_IsClientSocket(cls.netcon) === true;
+    NET_IsLocalClientSocket(cls.netcon) === true;
 }
 
 export function CL_ParseStuffText(msg: string): void {
@@ -2359,10 +2401,10 @@ function CL_Parse_svc_setview(_cmd: number) {
 
 function CL_Parse_svc_lightstyle(_cmd: number) {
   const i = MSG_ReadByte();
-  // Deviation: Sys_Error in id's C and Ironwail; Host_Error keeps the page.
+  // id and Ironwail stop past 63; QuakeSpasm-Spiked takes every byte.
   // A read past the end is -1, which C indexes with (see svc_updatename).
-  if (i < 0 || i >= MAX_LIGHTSTYLES) {
-    Host_Error("svc_lightstyle > MAX_LIGHTSTYLES");
+  if (i < 0) {
+    Host_Error("svc_lightstyle: cut message");
   }
   // QuakeSpasm (cl_parse.c) q_strlcpy's into map[MAX_STYLESTRING]: at most
   // 63 characters are kept
@@ -2759,6 +2801,54 @@ function CL_Parse_svc_localsound(_cmd: number) {
   CL_ParseLocalSound();
 }
 
+// Nehahra's two picture messages: nothing is drawn (Quakespasm-Spiked parses
+// them only so as not to stop)
+function CL_Parse_svcdp_showpic(_cmd: number) {
+  MSG_ReadString(); // slot
+  MSG_ReadString(); // picture
+  MSG_ReadByte(); // x
+  MSG_ReadByte(); // y
+  Con_DPrintf("Ignoring svcdp_showpic\n");
+}
+
+function CL_Parse_svcdp_hidepic(_cmd: number) {
+  MSG_ReadString(); // slot
+  Con_DPrintf("Ignoring svcdp_hidepic\n");
+}
+
+// A precache sent during a level, as QuakeSpasm-Spiked's server and its
+// mid-map demos do (cl_parse.c CL_ParsePrecache). Deviation: QSS refuses it
+// without its protocol extensions, which no Icaro stream negotiates. There
+// are no scripted particles here, so particle names are dropped.
+function CL_Parse_svcdp_precache(_cmd: number) {
+  const code = MSG_ReadShort() & 0xffff;
+  const index = code & 0x3fff;
+  const name = MSG_ReadString();
+  const kind = code >> 14;
+  if (index === 0) return;
+  if (kind === 0 && index < MAX_MODELS) {
+    cl.model_precache[index] = Mod_ForName(name, false);
+  } else if (kind === 2 && index < MAX_SOUNDS) {
+    cl.sound_precache[index] = S_PrecacheSound(name);
+  }
+}
+
+// DarkPlaces' scripted particle effects: read, not drawn (QuakeSpasm-Spiked
+// cl_parse.c CL_ParseParticles)
+function CL_Parse_svcdp_pointparticles(cmd: number) {
+  MSG_ReadShort(); // effect
+  for (let i = 0; i < 3; i++) MSG_ReadCoord(); // origin
+  if (cmd === svcdp_pointparticles1) return;
+  for (let i = 0; i < 3; i++) MSG_ReadCoord(); // velocity
+  MSG_ReadShort(); // count
+}
+
+function CL_Parse_svcdp_trailparticles(_cmd: number) {
+  MSG_ReadShort(); // entity
+  MSG_ReadShort(); // effect
+  for (let i = 0; i < 6; i++) MSG_ReadCoord(); // start and end
+}
+
 /** An svc handler; it takes the command byte */
 type svc_handler_t = (cmd: number) => void;
 
@@ -2865,40 +2955,51 @@ type cl_reader_t = {
   handlers: svc_handler_t[];
 };
 
-/**
- * NetQuake 15 (id's demos): id's layouts, short coordinates. It has none of
- * Icaro's own svcs, which a protocol 15 stream never holds.
- */
-const cl_reader_netquake: cl_reader_t = {
-  protocol: PROTOCOL_VERSION,
-  setmodes: CL_SetCoordModesFromFlags,
-  handlers: CL_BuildHandlers([
+// FitzQuake 666 and RMQ 999 (Ironwail's demos and servers), read only: id's
+// layouts plus FitzQuake's svcs 37 and 40 to 44 and its wider fast updates.
+// QuakeSpasm and Ironwail read those svcs under protocol 15 too, so the two
+// readers share them, with Nehahra's 35 and 36. Ironwail has no case for 38
+// (svc_botchat) or 45 to 51 and 53 to 55 (the rerelease's), so they stay
+// illegible.
+
+/** What protocols 15, 666 and 999 read alike */
+function CL_NetQuakeHandlers(): [number, svc_handler_t][] {
+  return [
     ...CL_SharedHandlers(),
     [svc_clientdata, CL_Parse_svc_clientdata],
     [svc_spawnbaseline, CL_Parse_svc_spawnbaseline],
     [svc_spawnstatic, CL_Parse_svc_spawnstatic],
     [svc_spawnstaticsound, CL_Parse_svc_spawnstaticsound],
-  ], CL_ParseFastUpdate),
+    [svcdp_showpic, CL_Parse_svcdp_showpic],
+    [svcdp_hidepic, CL_Parse_svcdp_hidepic],
+    [svcdp_precache, CL_Parse_svcdp_precache],
+    [svcdp_pointparticles, CL_Parse_svcdp_pointparticles],
+    [svcdp_pointparticles1, CL_Parse_svcdp_pointparticles],
+    [svcdp_trailparticles, CL_Parse_svcdp_trailparticles],
+    [svc_skybox, CL_Parse_svc_skybox],
+    [svc_bf, CL_Parse_svc_bf],
+    [svc_fog, CL_Parse_svc_fog],
+    [svc_spawnbaseline2, CL_Parse_svc_spawnbaseline2],
+    [svc_spawnstatic2, CL_Parse_svc_spawnstatic2],
+    [svc_spawnstaticsound2, CL_Parse_svc_spawnstaticsound2],
+  ];
+}
+
+/**
+ * NetQuake 15 (id's demos): id's layouts, short coordinates, and the svcs of
+ * the later engines above. It has none of Icaro's own svcs, which a protocol
+ * 15 stream never holds.
+ */
+const cl_reader_netquake: cl_reader_t = {
+  protocol: PROTOCOL_VERSION,
+  setmodes: CL_SetCoordModesFromFlags,
+  handlers: CL_BuildHandlers(CL_NetQuakeHandlers(), CL_ParseFastUpdate),
 };
 
-// FitzQuake 666 and RMQ 999 (Ironwail's demos and servers), read only: id's
-// layouts plus FitzQuake's svcs 37 and 40 to 44 and its wider fast updates.
-// Ironwail has no case for 38 (svc_botchat) or 45 to 51 and 53 to 55 (the
-// rerelease's), so they stay illegible. Ironwail also reads 37 to 44 under
-// protocol 15; this port's 15 reader keeps id's list, as before.
-const cl_handlers_fitz = CL_BuildHandlers([
-  ...CL_SharedHandlers(),
-  [svc_clientdata, CL_Parse_svc_clientdata],
-  [svc_spawnbaseline, CL_Parse_svc_spawnbaseline],
-  [svc_spawnstatic, CL_Parse_svc_spawnstatic],
-  [svc_spawnstaticsound, CL_Parse_svc_spawnstaticsound],
-  [svc_skybox, CL_Parse_svc_skybox],
-  [svc_bf, CL_Parse_svc_bf],
-  [svc_fog, CL_Parse_svc_fog],
-  [svc_spawnbaseline2, CL_Parse_svc_spawnbaseline2],
-  [svc_spawnstatic2, CL_Parse_svc_spawnstatic2],
-  [svc_spawnstaticsound2, CL_Parse_svc_spawnstaticsound2],
-], CL_ParseFastUpdateFitz);
+const cl_handlers_fitz = CL_BuildHandlers(
+  CL_NetQuakeHandlers(),
+  CL_ParseFastUpdateFitz,
+);
 
 /** PROTOCOL_FITZQUAKE (666): short coordinates and byte angles, no flags */
 const cl_reader_fitzquake: cl_reader_t = {

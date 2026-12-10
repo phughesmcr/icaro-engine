@@ -121,7 +121,14 @@ export const in_moveleft = new kbutton_t();
 export const in_moveright = new kbutton_t();
 export const in_strafe = new kbutton_t();
 export const in_speed = new kbutton_t();
-export const in_use = new kbutton_t();
+/**
+ * +button3 to +button8, in bit order from 4 up. +use is +button3.
+ * @see Quakespasm-Spiked Quake/cl_input.c in_button3 to in_button8
+ */
+export const extraButtons: readonly kbutton_t[] = Array.from(
+  { length: 6 },
+  () => new kbutton_t(),
+);
 export const in_jump = new kbutton_t();
 export const in_attack = new kbutton_t();
 export const in_up = new kbutton_t();
@@ -288,10 +295,10 @@ function IN_AttackUp() {
 }
 
 function IN_UseDown() {
-  KeyDown(in_use);
+  KeyDown(extraButtons[0]);
 }
 function IN_UseUp() {
-  KeyUp(in_use);
+  KeyUp(extraButtons[0]);
 }
 function IN_JumpDown() {
   KeyDown(in_jump);
@@ -586,6 +593,14 @@ export function CL_SendMove(cmd: usercmd_t): void {
   }
   in_jump.state &= ~2;
 
+  for (let i = 0; i < extraButtons.length; i++) {
+    const button = extraButtons[i];
+    if (button.state & 3) {
+      bits |= 4 << i;
+    }
+    button.state &= ~2;
+  }
+
   const impulse = in_impulse;
   in_impulse = 0;
 
@@ -678,7 +693,9 @@ export function CL_SendMove(cmd: usercmd_t): void {
     const serverseq = CL_GetServerSequence();
     let frameDiff = (serverseq & 255) - (validseq & 255);
     if (frameDiff < 0) frameDiff += 256;
-    if (validseq !== 0 && frameDiff < PE_UPDATE_BACKUP - 1) {
+    if (
+      validseq !== 0 && !cls.demowaiting && frameDiff < PE_UPDATE_BACKUP - 1
+    ) {
       MSG_WriteByte(buf, clc_delta);
       MSG_WriteByte(buf, validseq & 255);
     }
@@ -761,6 +778,11 @@ export function CL_InitInput(): void {
   Cmd_AddCommand("-use", IN_UseUp);
   Cmd_AddCommand("+jump", IN_JumpDown);
   Cmd_AddCommand("-jump", IN_JumpUp);
+  for (let i = 0; i < extraButtons.length; i++) {
+    const button = extraButtons[i];
+    Cmd_AddCommand("+button" + (i + 3), () => KeyDown(button));
+    Cmd_AddCommand("-button" + (i + 3), () => KeyUp(button));
+  }
   Cmd_AddCommand("impulse", IN_Impulse);
   Cmd_AddCommand("+klook", IN_KLookDown);
   Cmd_AddCommand("-klook", IN_KLookUp);
