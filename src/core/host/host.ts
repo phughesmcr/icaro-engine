@@ -186,11 +186,11 @@ export const sv_cheats = new Cvar("sv_cheats", "0");
 
 /**
  * Renderer/network isolation (QuakeSpasm/Ironwail host_netinterval, Max_Fps_f).
- * When it is on, render frames run at up to host_maxfps while CL_SendCmd and
+ * When it is on, render frames run at up to host_maxfps while clSendCmd and
  * the local server frame run at their own 72 Hz tick.
  *
  * host_netinterval: the tick length, or 0 when off (WinQuake's single loop)
- * host_netframetime: the length of this frame's tick, which CL_SendMove sends
+ * host_netframetime: the length of this frame's tick, which clSendMove sends
  * 	as msec. It equals host_frametime when isolation is off.
  * host_netaccum: game time not yet ticked. Client prediction runs a partial
  * 	command of this length so the view moves between ticks.
@@ -198,7 +198,7 @@ export const sv_cheats = new Cvar("sv_cheats", "0");
 export const HOST_NETINTERVAL = 1.0 / 72.0;
 let host_renderaccum = 0;
 let host_rawframetime = 0;
-// render time since the view last turned (CL_AccumulateCmd)
+// render time since the view last turned (clAccumulateCmd)
 let host_lookframetime = 0;
 
 // Re-exported from server.ts under the names the client modules import from
@@ -231,7 +231,7 @@ export function Host_ClearMemory() {
 
   // Clear sv and cl structures - in JS we reset key fields
   // sv is reset in svSpawnServer via Object.assign
-  // cl is reset in CL_ClearState
+  // cl is reset in clClearState
 }
 
 function Host_InitLocal(game: GameModule): void {
@@ -543,7 +543,7 @@ export function Host_AddPageListeners(
  * game is the game module (GameModule, game_module.ts) the entry point
  * passes: Icaro's addition to the C signature, where the game was linked in.
  * clhost is the engine client (ClientHost, client_host.ts, which
- * CL_Host_Register makes), or null for a host with no client.
+ * clHostRegister makes), or null for a host with no client.
  * options.startupConfigs false skips quake.rc and the saved config: a server
  * Worker takes the page's cvars instead (docs/design/server-worker.md).
  */
@@ -1125,12 +1125,12 @@ export function _Host_FilterTime(time: number): boolean {
 /**
  * Ironwail _Host_Frame's network block, run instead of WinQuake's CL_SendCmd /
  * Host_ServerFrame calls while isolation is on. A frame with no tick only
- * turns the view (CL_AccumulateCmd).
+ * turns the view (clAccumulateCmd).
  *
- * During CL_SendCmd host_frametime is the render time since the view last
+ * During clSendCmd host_frametime is the render time since the view last
  * turned: this frame's, or every frame's since the last tick when
- * CL_AccumulateCmd couldn't turn it. So keyboard, stick and XR turning in
- * CL_BaseMove / IN_Move cover each frame once. CL_SendMove sends the tick's
+ * clAccumulateCmd couldn't turn it. So keyboard, stick and XR turning in
+ * clBaseMove / IN_Move cover each frame once. clSendMove sends the tick's
  * length (host_netframetime). The local server runs with host_frametime set
  * to the tick's length.
  * (exported for tests)
@@ -1198,7 +1198,7 @@ export function _Host_NetFrame() {
   }
 }
 
-// CL_SendCmd with host_frametime set to lookframetime
+// clSendCmd with host_frametime set to lookframetime
 function _Host_SendCmd(lookframetime: number): void {
   const clhost = client_host_state.host;
   if (clhost === null) return;
@@ -1239,7 +1239,7 @@ export function Host_Error(error: string, ...args: unknown[]): never {
     // Ironwail: the error may come from a client program (CSQC); the shutdown
     // below runs the server's. The client program is dropped without running
     // more of it (CSQC_Shutdown's error here would be a recursive Host_Error);
-    // CL_Disconnect tidies up after it.
+    // clDisconnect tidies up after it.
     prSwitchQCVM(null);
     svQcvm.prDepth = 0;
     if (clQcvm.progs !== null) prClearProgs(clQcvm);
@@ -1256,7 +1256,7 @@ export function Host_Error(error: string, ...args: unknown[]): never {
     }
 
     if (clhost !== null) {
-      clhost.CL_Disconnect();
+      clhost.clDisconnect();
       clhost.cls.demonum = -1;
       clhost.cl.intermission = 0; // johnfitz (QuakeSpasm/Ironwail) -- for errors during intermissions (changelevel with no map found, etc.)
     }
@@ -1292,9 +1292,9 @@ export function Host_EndGame(format: string, ...args: unknown[]): never {
   const clhost = client_host_state.host;
   if (clhost !== null) {
     if (clhost.cls.demonum !== -1) {
-      clhost.CL_NextDemo();
+      clhost.clNextDemo();
     } else {
-      clhost.CL_Disconnect();
+      clhost.clDisconnect();
     }
   }
 
@@ -1350,7 +1350,7 @@ export function Host_ShutdownServer(crash: boolean): void {
   // stop all client sounds immediately
   const clhost = client_host_state.host;
   if (clhost !== null && clhost.cls.state === ca_connected) {
-    clhost.CL_Disconnect();
+    clhost.clDisconnect();
   }
 
   // flush any pending messages - like the score!!!
@@ -1405,7 +1405,7 @@ export function Host_ShutdownServer(crash: boolean): void {
 
 /**
  * Web addition. A listen server's tab going away ends its game as quitting
- * does (Host_Quit_f -> CL_Disconnect -> Host_ShutdownServer), so the other
+ * does (Host_Quit_f -> clDisconnect -> Host_ShutdownServer), so the other
  * players get svc_disconnect instead of waiting out net_messagetimeout. A
  * page that is going away may not flush what it sends; joiners then see
  * their connection close. Single player has no one to tell. Each send is

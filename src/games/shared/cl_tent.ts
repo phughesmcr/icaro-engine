@@ -46,19 +46,19 @@ import {
 } from "./protocol.ts";
 import {
   cl,
-  cl_beams,
-  cl_entities,
-  cl_temp_entities,
-  cl_visedicts,
+  clBeams,
+  clEntities,
+  clTempEntities,
+  clVisedicts,
   MAX_BEAMS,
   MAX_TEMP_ENTITIES,
   MAX_VISEDICTS,
 } from "../../core/client/client.ts";
-import { CL_AllocDlight } from "../../core/client/cl_main.ts";
+import { clAllocDlight } from "../../core/client/cl_main.ts";
 import {
-  PScript_BeamImpact,
-  PScript_RunEffect,
-  PScript_Trail,
+  pscriptBeamImpact,
+  pscriptRunEffect,
+  pscriptTrail,
 } from "../../core/client/part_script.ts";
 import {
   M_PI,
@@ -68,8 +68,8 @@ import {
   vectorSubtract,
 } from "../../core/common/mathlib.ts";
 import { sPrecacheSound, sStartSound } from "../../core/sound/snd_dma.ts";
-import { cl_particles } from "../../core/client/cl_frame.ts";
-import { cl_state } from "../../core/client/cl_state.ts";
+import { clParticles } from "../../core/client/cl_frame.ts";
+import { clState } from "../../core/client/cl_state.ts";
 import { Mod_ForName } from "../../core/model/model.ts";
 import type { model_t } from "../../core/model/mod_types.ts";
 import type { Sfx } from "../../core/sound/sound.ts";
@@ -85,7 +85,8 @@ let cl_sfx_ric2: Sfx | null = null;
 let cl_sfx_ric3: Sfx | null = null;
 let cl_sfx_r_exp3: Sfx | null = null;
 
-export function CL_InitTEnts(): void {
+/** @see WinQuake/cl_tent.c CL_InitTEnts */
+export function clInitTEnts(): void {
   cl_sfx_wizhit = sPrecacheSound("wizard/hit.wav");
   cl_sfx_knighthit = sPrecacheSound("hknight/hit.wav");
   cl_sfx_tink1 = sPrecacheSound("weapons/tink1.wav");
@@ -117,11 +118,11 @@ function CL_ParseBeam(
   // on its own clock and leaves cl.time alone, so the C timing works.
   const beamTime = cl.time;
 
-  PScript_BeamImpact(cl.worldmodel, impactName, start, end, cl.time);
+  pscriptBeamImpact(cl.worldmodel, impactName, start, end, cl.time);
 
   // override any beam with the same entity
   for (let i = 0; i < MAX_BEAMS; i++) {
-    const b = cl_beams[i];
+    const b = clBeams[i];
     if (b.entity === ent) {
       b.entity = ent;
       b.model = m;
@@ -135,7 +136,7 @@ function CL_ParseBeam(
 
   // find a free beam (fix Golden Rule #2: use explicit null check)
   for (let i = 0; i < MAX_BEAMS; i++) {
-    const b = cl_beams[i];
+    const b = clBeams[i];
     if (b.model == null || b.endtime < beamTime) {
       b.entity = ent;
       b.model = m;
@@ -168,7 +169,7 @@ function CL_SkipCoords(count: number) {
  * @see Quakespasm-Spiked Quake/cl_tent.c CL_ParseTEnt
  */
 function scripted(name: string, pos: Float32Array, count = 1): boolean {
-  return PScript_RunEffect(cl.worldmodel, name, pos, null, count, cl.time);
+  return pscriptRunEffect(cl.worldmodel, name, pos, null, count, cl.time);
 }
 
 export function CL_ParseTEnt(): void {
@@ -181,7 +182,7 @@ export function CL_ParseTEnt(): void {
       pos[1] = msgReadCoord();
       pos[2] = msgReadCoord();
       if (!scripted("te_wizspike", pos)) {
-        cl_particles.runParticleEffect(pos, vec3Origin, 20, 30);
+        clParticles.runParticleEffect(pos, vec3Origin, 20, 30);
       }
       sStartSound(-1, 0, cl_sfx_wizhit, pos, 1, 1);
       break;
@@ -191,7 +192,7 @@ export function CL_ParseTEnt(): void {
       pos[1] = msgReadCoord();
       pos[2] = msgReadCoord();
       if (!scripted("te_knightspike", pos)) {
-        cl_particles.runParticleEffect(pos, vec3Origin, 226, 20);
+        clParticles.runParticleEffect(pos, vec3Origin, 226, 20);
       }
       sStartSound(-1, 0, cl_sfx_knighthit, pos, 1, 1);
       break;
@@ -204,7 +205,7 @@ export function CL_ParseTEnt(): void {
       if (
         !scripted(type === TE_SPIKE ? "te_spike" : "te_spikequad", pos)
       ) {
-        cl_particles.runParticleEffect(pos, vec3Origin, 0, 10);
+        clParticles.runParticleEffect(pos, vec3Origin, 0, 10);
       }
       if (Math.random() * 5 | 0) {
         sStartSound(-1, 0, cl_sfx_tink1, pos, 1, 1);
@@ -232,7 +233,7 @@ export function CL_ParseTEnt(): void {
           pos,
         )
       ) {
-        cl_particles.runParticleEffect(pos, vec3Origin, 0, 20);
+        clParticles.runParticleEffect(pos, vec3Origin, 0, 20);
       }
       if (Math.random() * 5 | 0) {
         sStartSound(-1, 0, cl_sfx_tink1, pos, 1, 1);
@@ -258,7 +259,7 @@ export function CL_ParseTEnt(): void {
       pos[2] = msgReadCoord();
       const name = type === TEDP_GUNSHOTQUAD ? "te_gunshotquad" : "te_gunshot";
       if (!scripted(name, pos, count)) {
-        cl_particles.runParticleEffect(pos, vec3Origin, 0, count);
+        clParticles.runParticleEffect(pos, vec3Origin, 0, count);
       }
       break;
     }
@@ -273,8 +274,8 @@ export function CL_ParseTEnt(): void {
       const name = type === TEDP_EXPLOSIONQUAD ?
         "te_explosionquad" :
         "te_explosion";
-      if (!scripted(name, pos)) cl_particles.particleExplosion(pos);
-      const dl = CL_AllocDlight(0);
+      if (!scripted(name, pos)) clParticles.particleExplosion(pos);
+      const dl = clAllocDlight(0);
       vectorCopy(pos, dl.origin);
       dl.radius = 350;
       dl.die = cl.time + 0.5;
@@ -291,7 +292,7 @@ export function CL_ParseTEnt(): void {
       pos[0] = msgReadCoord();
       pos[1] = msgReadCoord();
       pos[2] = msgReadCoord();
-      if (!scripted("te_tarexplosion", pos)) cl_particles.blobExplosion(pos);
+      if (!scripted("te_tarexplosion", pos)) clParticles.blobExplosion(pos);
       sStartSound(-1, 0, cl_sfx_r_exp3, pos, 1, 1);
       break;
 
@@ -333,14 +334,14 @@ export function CL_ParseTEnt(): void {
       pos[0] = msgReadCoord();
       pos[1] = msgReadCoord();
       pos[2] = msgReadCoord();
-      if (!scripted("te_lavasplash", pos)) cl_particles.lavaSplash(pos);
+      if (!scripted("te_lavasplash", pos)) clParticles.lavaSplash(pos);
       break;
 
     case TE_TELEPORT:
       pos[0] = msgReadCoord();
       pos[1] = msgReadCoord();
       pos[2] = msgReadCoord();
-      if (!scripted("te_teleport", pos)) cl_particles.teleportSplash(pos);
+      if (!scripted("te_teleport", pos)) clParticles.teleportSplash(pos);
       break;
 
     case TE_EXPLOSION2: { // color mapped explosion
@@ -350,9 +351,9 @@ export function CL_ParseTEnt(): void {
       const colorStart = msgReadByte();
       const colorLength = msgReadByte();
       if (!scripted(`te_explosion2_${colorStart}_${colorLength}`, pos)) {
-        cl_particles.particleExplosion2(pos, colorStart, colorLength);
+        clParticles.particleExplosion2(pos, colorStart, colorLength);
       }
-      const dl2 = CL_AllocDlight(0);
+      const dl2 = clAllocDlight(0);
       vectorCopy(pos, dl2.origin);
       dl2.radius = 350;
       dl2.die = cl.time + 0.5;
@@ -370,7 +371,7 @@ export function CL_ParseTEnt(): void {
       break;
 
     case TEDP_CUSTOMFLASH: {
-      const dl = CL_AllocDlight(0);
+      const dl = clAllocDlight(0);
       for (let i = 0; i < 3; i++) dl.origin[i] = msgReadCoord();
       dl.radius = 8 * msgReadByte();
       const life = (msgReadByte() + 1) / 256;
@@ -389,7 +390,7 @@ export function CL_ParseTEnt(): void {
       CL_ReadCoords(_dir);
       const count = msgReadShort() & 0xffff;
       const colour = msgReadByte();
-      cl_particles.particleWeather(
+      clParticles.particleWeather(
         _mins,
         _maxs,
         _dir,
@@ -442,14 +443,14 @@ export function CL_ParseTEnt(): void {
 }
 
 function CL_NewTempEntity() {
-  if (cl_state.cl_numvisedicts === MAX_VISEDICTS) {
+  if (clState.clNumvisedicts === MAX_VISEDICTS) {
     return null;
   }
   if (num_temp_entities === MAX_TEMP_ENTITIES) {
     return null;
   }
 
-  const ent = cl_temp_entities[num_temp_entities];
+  const ent = clTempEntities[num_temp_entities];
 
   // clear entity
   ent.forcelink = false;
@@ -462,8 +463,8 @@ function CL_NewTempEntity() {
   ent.angles.fill(0);
 
   num_temp_entities++;
-  cl_visedicts[cl_state.cl_numvisedicts] = ent;
-  cl_state.cl_numvisedicts++;
+  clVisedicts[clState.clNumvisedicts] = ent;
+  clState.clNumvisedicts++;
 
   ent.colormap = null; // vid.colormap
   return ent;
@@ -487,11 +488,12 @@ export function CL_TEntRand(): number {
   return ((t ^ (t >>> 14)) >>> 0) & 0x7fffffff;
 }
 
-// Golden Rule #4: scratch vectors for CL_UpdateTEnts
+// Golden Rule #4: scratch vectors for clUpdateTEnts
 const _beam_dist = new Float32Array(3);
 const _beam_org = new Float32Array(3);
 
-export function CL_UpdateTEnts(): void {
+/** @see WinQuake/cl_tent.c CL_UpdateTEnts */
+export function clUpdateTEnts(): void {
   num_temp_entities = 0;
 
   CL_TEntSRand(Math.floor(cl.time * 1000)); //johnfitz -- freeze beams when paused
@@ -501,7 +503,7 @@ export function CL_UpdateTEnts(): void {
 
   // update lightning
   for (let i = 0; i < MAX_BEAMS; i++) {
-    const b = cl_beams[i];
+    const b = clBeams[i];
     // Fix Golden Rule #2: use explicit null check instead of falsy check
     if (b.model == null || b.endtime < beamTime) {
       continue;
@@ -509,12 +511,12 @@ export function CL_UpdateTEnts(): void {
 
     // if coming from the player, update the start position
     if (b.entity === cl.viewentity) {
-      vectorCopy(cl_entities[cl.viewentity].origin, b.start);
+      vectorCopy(clEntities[cl.viewentity].origin, b.start);
     }
 
     // a scripted trail is drawn in place of the models; each beam has its own,
     // under a key no entity has
-    const scriptedTrail = PScript_Trail(
+    const scriptedTrail = pscriptTrail(
       cl.worldmodel,
       b.trailName,
       -1 - i,
@@ -580,7 +582,7 @@ export function CL_UpdateTEnts(): void {
  * game_client_state.tempEntities.
  */
 export const quakeTempEntities: TempEntities = {
-  init: CL_InitTEnts,
+  init: clInitTEnts,
   parse: CL_ParseTEnt,
-  update: CL_UpdateTEnts,
+  update: clUpdateTEnts,
 };

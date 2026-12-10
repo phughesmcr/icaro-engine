@@ -9,7 +9,7 @@ import { Wav_Write } from "../../tools/formats/wav.js";
  * The sounds the engine and the Quake game module name outside the game's own
  * progs (docs/base-content.md, tiers 1 to 3), as they are in the pak: the
  * console's chat sound (`console.ts`), the two ambient loops (`sInit`), the
- * menu sounds (`menu.ts`) and the temporary entities' (`CL_InitTEnts`).
+ * menu sounds (`menu.ts`) and the temporary entities' (`clInitTEnts`).
  * Anything the progs precache is the progs' to bring (step 6).
  */
 export const BASE_SOUND_NAMES = [

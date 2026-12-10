@@ -39,11 +39,11 @@ import {
 import { svWriteMovevars } from "../../../src/core/server/sv_main.ts";
 import {
   movevars,
-  PlayerMove,
+  playerMove,
   PM_MOVETYPE_NOCLIP,
   pmove,
 } from "../../../src/core/client/pmove.ts";
-import { CL_InitPrediction } from "../../../src/core/client/cl_pred.ts";
+import { clInitPrediction } from "../../../src/core/client/cl_pred.ts";
 import { host_state, host_timing } from "../../../src/core/host/host_state.ts";
 
 // A client's usercmd_t is a struct inside client_t in C (server.h), zeroed by
@@ -148,7 +148,7 @@ function makeNoclipPlayer(origin) {
 }
 
 // The view angles used below are multiples of 360 / 65536 degrees, so the
-// msgWriteAngle16 round trip and CL_QuantizeAngle leave them unchanged.
+// msgWriteAngle16 round trip and clQuantizeAngle leave them unchanged.
 function serverFrame(ent, viewangles, move, dt) {
   host_timing.host_frametime = dt;
   host_state.sv_player = ent;
@@ -181,7 +181,7 @@ function clientFrame(origin, velocity, viewangles, move, dt) {
   pmove.cmd.sidemove = move[1];
   pmove.cmd.upmove = move[2];
   pmove.cmd.buttons = 0;
-  PlayerMove();
+  playerMove();
   origin.set(pmove.origin);
   velocity.set(pmove.velocity);
 }
@@ -278,7 +278,7 @@ function initPrediction() {
   }
   initialised = true;
   try {
-    CL_InitPrediction();
+    clInitPrediction();
   } catch (e) {
     // cvar / command registration may already have happened in this isolate
     void e;
@@ -460,7 +460,7 @@ async function reader() {
 }
 
 /**
- * One clc_move as CL_SendMove writes it (revision 6): the ping time, then
+ * One clc_move as clSendMove writes it (revision 6): the ping time, then
  * each of `moves`, oldest first, with no look angles and no movement but
  * forward, and its view time (none by default)
  */

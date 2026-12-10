@@ -450,18 +450,18 @@ Deno.test("wheel: tap cycles; hold, slide and release sends the slot; release of
     // touchcancel and release-all
     const down = all.find((e) => e.textContent === "DOWN");
     if (down === undefined) throw new Error("DOWN button not created");
-    cl_input.in_down.state = 0;
+    cl_input.inDown.state = 0;
     down.fire("touchstart", ev("touchstart", 140, 40));
-    assertEqual(cl_input.in_down.state & 1, 1, "DOWN held");
+    assertEqual(cl_input.inDown.state & 1, 1, "DOWN held");
     down.fire("touchend", ev("touchend", 140, 40));
-    assertEqual(cl_input.in_down.state & 1, 0, "DOWN let go on touchend");
+    assertEqual(cl_input.inDown.state & 1, 0, "DOWN let go on touchend");
     down.fire("touchstart", ev("touchstart", 140, 40));
     down.fire("touchcancel", ev("touchcancel", 140, 40));
-    assertEqual(cl_input.in_down.state & 1, 0, "DOWN let go on touchcancel");
+    assertEqual(cl_input.inDown.state & 1, 0, "DOWN let go on touchcancel");
     down.fire("touchstart", ev("touchstart", 140, 40));
     touch.Touch_ReleaseButtons();
-    assertEqual(cl_input.in_down.state & 1, 0, "DOWN let go on release-all");
-    cl_input.in_down.state = 0;
+    assertEqual(cl_input.inDown.state & 1, 0, "DOWN let go on release-all");
+    cl_input.inDown.state = 0;
 
     touch.Touch_Disable();
   } finally {

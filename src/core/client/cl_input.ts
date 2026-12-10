@@ -23,63 +23,63 @@ import {
   ca_connected,
   cl,
   cls,
-  kbutton_t,
+  KButton,
   SIGNONS,
-  type usercmd_t,
+  type Usercmd,
 } from "./client.ts";
 import { anglemod } from "../common/mathlib.ts";
-import { V_StartPitchDrift, V_StopPitchDrift } from "./view.ts";
+import { vStartPitchDrift, vStopPitchDrift } from "./view.ts";
 import {
   cl_forwardspeed,
   freelook,
   lookspring,
   lookstrafe,
 } from "./cl_shared.ts";
-import { cl_state } from "./cl_state.ts";
+import { clState } from "./cl_state.ts";
 import {
   IN_Move,
   INPUT_RegisterPort,
 } from "../../platform/ports/input_port.ts";
 import { NET_SendUnreliableMessage } from "../net/net_main.ts";
 import {
-  CL_GetFrame,
-  CL_GetServerSequence,
-  CL_GetValidSequence,
-  CL_MoveAngles,
-  CL_QuantizeAngle,
-  CL_StoreCommand,
+  clGetFrame,
+  clGetServerSequence,
+  clGetValidSequence,
+  clMoveAngles,
+  clQuantizeAngle,
+  clStoreCommand,
 } from "./cl_pred.ts";
-import { CL_LerpFromSequence, CL_LerpTime } from "./cl_lerp.ts";
+import { clLerpFromSequence, clLerpTime } from "./cl_lerp.ts";
 import { host_timing } from "../host/host_state.ts";
 
 // cl_input.c's, defined in cl_shared.ts and cl_pred.ts so the client's lower
 // modules needn't import this one
-export { cl_forwardspeed, CL_MoveAngles, CL_QuantizeAngle };
+export { cl_forwardspeed, clMoveAngles, clQuantizeAngle };
 
-// Cached buffers for CL_SendMove (Golden Rule #4)
-const _sendmove_data = new Uint8Array(128);
-const _sendmove_buf = {
+// Cached buffers for clSendMove (Golden Rule #4)
+const _sendmoveData = new Uint8Array(128);
+const _sendmoveBuf = {
   maxsize: 128,
   cursize: 0,
-  data: _sendmove_data,
+  data: _sendmoveData,
   allowoverflow: false,
   overflowed: false,
 };
-const _sendmove_predAngles = new Float32Array(3);
+const _sendmovePredAngles = new Float32Array(3);
 // The oldest command a clc_move may repeat: none from before the two that
-// CL_SendMove throws away at a level's start
-let _sendmove_firstSent = 0;
-const _sendmove_predCmd = {
+// clSendMove throws away at a level's start
+let _sendmoveFirstSent = 0;
+const _sendmovePredCmd = {
   msec: 0,
-  angles: _sendmove_predAngles,
+  angles: _sendmovePredAngles,
   forwardmove: 0,
   sidemove: 0,
   upmove: 0,
   buttons: 0,
 };
 
-// Scratch command for CL_AccumulateCmd; its moves are thrown away
-const _accumulate_cmd = {
+// Scratch command for clAccumulateCmd; its moves are thrown away
+const _accumulateCmd = {
   viewangles: new Float32Array(3),
   forwardmove: 0,
   sidemove: 0,
@@ -105,34 +105,52 @@ const USE_QW_COMMAND_EXTENSIONS = true;
 // state bit 1 is edge triggered on the up to down transition
 // state bit 2 is edge triggered on the down to up transition
 
-export const in_mlook = new kbutton_t();
-export const in_klook = new kbutton_t();
-export const in_left = new kbutton_t();
-export const in_right = new kbutton_t();
-export const in_forward = new kbutton_t();
-export const in_back = new kbutton_t();
-export const in_lookup = new kbutton_t();
-export const in_lookdown = new kbutton_t();
-export const in_moveleft = new kbutton_t();
-export const in_moveright = new kbutton_t();
-export const in_strafe = new kbutton_t();
-export const in_speed = new kbutton_t();
+/** @see WinQuake/cl_input.c in_mlook */
+export const inMlook = new KButton();
+/** @see WinQuake/cl_input.c in_klook */
+export const inKlook = new KButton();
+/** @see WinQuake/cl_input.c in_left */
+export const inLeft = new KButton();
+/** @see WinQuake/cl_input.c in_right */
+export const inRight = new KButton();
+/** @see WinQuake/cl_input.c in_forward */
+export const inForward = new KButton();
+/** @see WinQuake/cl_input.c in_back */
+export const inBack = new KButton();
+/** @see WinQuake/cl_input.c in_lookup */
+export const inLookup = new KButton();
+/** @see WinQuake/cl_input.c in_lookdown */
+export const inLookdown = new KButton();
+/** @see WinQuake/cl_input.c in_moveleft */
+export const inMoveleft = new KButton();
+/** @see WinQuake/cl_input.c in_moveright */
+export const inMoveright = new KButton();
+/** @see WinQuake/cl_input.c in_strafe */
+export const inStrafe = new KButton();
+/** @see WinQuake/cl_input.c in_speed */
+export const inSpeed = new KButton();
 /**
  * +button3 to +button8, in bit order from 4 up. +use is +button3.
  * @see Quakespasm-Spiked Quake/cl_input.c in_button3 to in_button8
  */
-export const extraButtons: readonly kbutton_t[] = Array.from(
+export const extraButtons: readonly KButton[] = Array.from(
   { length: 6 },
-  () => new kbutton_t(),
+  () => new KButton(),
 );
-export const in_jump = new kbutton_t();
-export const in_attack = new kbutton_t();
-export const in_up = new kbutton_t();
-export const in_down = new kbutton_t();
+/** @see WinQuake/cl_input.c in_jump */
+export const inJump = new KButton();
+/** @see WinQuake/cl_input.c in_attack */
+export const inAttack = new KButton();
+/** @see WinQuake/cl_input.c in_up */
+export const inUp = new KButton();
+/** @see WinQuake/cl_input.c in_down */
+export const inDown = new KButton();
 
-let in_impulse = 0;
+/** @see WinQuake/cl_input.c in_impulse */
+let inImpulseNum = 0;
 
-function KeyDown(b: kbutton_t): void {
+/** @see WinQuake/cl_input.c KeyDown */
+function keyDown(b: KButton): void {
   const c = cmdArgv(1);
   let k;
   if (c.length !== 0) {
@@ -160,7 +178,8 @@ function KeyDown(b: kbutton_t): void {
   b.state |= 1 + 2; // down + impulse down
 }
 
-function KeyUp(b: kbutton_t): void {
+/** @see WinQuake/cl_input.c KeyUp */
+function keyUp(b: KButton): void {
   const c = cmdArgv(1);
   let k;
   if (c.length !== 0) {
@@ -190,121 +209,156 @@ function KeyUp(b: kbutton_t): void {
   b.state |= 4; // impulse up
 }
 
-function IN_KLookDown() {
-  KeyDown(in_klook);
+/** @see WinQuake/cl_input.c IN_KLookDown */
+function inKLookDown() {
+  keyDown(inKlook);
 }
-function IN_KLookUp() {
-  KeyUp(in_klook);
+/** @see WinQuake/cl_input.c IN_KLookUp */
+function inKLookUp() {
+  keyUp(inKlook);
 }
-function IN_MLookDown() {
-  KeyDown(in_mlook);
+/** @see WinQuake/cl_input.c IN_MLookDown */
+function inMLookDown() {
+  keyDown(inMlook);
 }
-function IN_MLookUp() {
-  KeyUp(in_mlook);
+/** @see WinQuake/cl_input.c IN_MLookUp */
+function inMLookUp() {
+  keyUp(inMlook);
   // Ironwail: with freelook the mouse still looks, so nothing springs back
   if (
-    !((in_mlook.state & 1) || freelook.value !== 0) && lookspring.value !== 0
+    !((inMlook.state & 1) || freelook.value !== 0) && lookspring.value !== 0
   ) {
-    V_StartPitchDrift();
+    vStartPitchDrift();
   }
 }
 
-function IN_UpDown() {
-  KeyDown(in_up);
+/** @see WinQuake/cl_input.c IN_UpDown */
+function inUpDown() {
+  keyDown(inUp);
 }
-function IN_UpUp() {
-  KeyUp(in_up);
+/** @see WinQuake/cl_input.c IN_UpUp */
+function inUpUp() {
+  keyUp(inUp);
 }
-function IN_DownDown() {
-  KeyDown(in_down);
+/** @see WinQuake/cl_input.c IN_DownDown */
+function inDownDown() {
+  keyDown(inDown);
 }
-function IN_DownUp() {
-  KeyUp(in_down);
+/** @see WinQuake/cl_input.c IN_DownUp */
+function inDownUp() {
+  keyUp(inDown);
 }
-function IN_LeftDown() {
-  KeyDown(in_left);
+/** @see WinQuake/cl_input.c IN_LeftDown */
+function inLeftDown() {
+  keyDown(inLeft);
 }
-function IN_LeftUp() {
-  KeyUp(in_left);
+/** @see WinQuake/cl_input.c IN_LeftUp */
+function inLeftUp() {
+  keyUp(inLeft);
 }
-function IN_RightDown() {
-  KeyDown(in_right);
+/** @see WinQuake/cl_input.c IN_RightDown */
+function inRightDown() {
+  keyDown(inRight);
 }
-function IN_RightUp() {
-  KeyUp(in_right);
+/** @see WinQuake/cl_input.c IN_RightUp */
+function inRightUp() {
+  keyUp(inRight);
 }
-function IN_ForwardDown() {
-  KeyDown(in_forward);
+/** @see WinQuake/cl_input.c IN_ForwardDown */
+function inForwardDown() {
+  keyDown(inForward);
 }
-function IN_ForwardUp() {
-  KeyUp(in_forward);
+/** @see WinQuake/cl_input.c IN_ForwardUp */
+function inForwardUp() {
+  keyUp(inForward);
 }
-function IN_BackDown() {
-  KeyDown(in_back);
+/** @see WinQuake/cl_input.c IN_BackDown */
+function inBackDown() {
+  keyDown(inBack);
 }
-function IN_BackUp() {
-  KeyUp(in_back);
+/** @see WinQuake/cl_input.c IN_BackUp */
+function inBackUp() {
+  keyUp(inBack);
 }
-function IN_LookupDown() {
-  KeyDown(in_lookup);
+/** @see WinQuake/cl_input.c IN_LookupDown */
+function inLookupDown() {
+  keyDown(inLookup);
 }
-function IN_LookupUp() {
-  KeyUp(in_lookup);
+/** @see WinQuake/cl_input.c IN_LookupUp */
+function inLookupUp() {
+  keyUp(inLookup);
 }
-function IN_LookdownDown() {
-  KeyDown(in_lookdown);
+/** @see WinQuake/cl_input.c IN_LookdownDown */
+function inLookdownDown() {
+  keyDown(inLookdown);
 }
-function IN_LookdownUp() {
-  KeyUp(in_lookdown);
+/** @see WinQuake/cl_input.c IN_LookdownUp */
+function inLookdownUp() {
+  keyUp(inLookdown);
 }
-function IN_MoveleftDown() {
-  KeyDown(in_moveleft);
+/** @see WinQuake/cl_input.c IN_MoveleftDown */
+function inMoveleftDown() {
+  keyDown(inMoveleft);
 }
-function IN_MoveleftUp() {
-  KeyUp(in_moveleft);
+/** @see WinQuake/cl_input.c IN_MoveleftUp */
+function inMoveleftUp() {
+  keyUp(inMoveleft);
 }
-function IN_MoverightDown() {
-  KeyDown(in_moveright);
+/** @see WinQuake/cl_input.c IN_MoverightDown */
+function inMoverightDown() {
+  keyDown(inMoveright);
 }
-function IN_MoverightUp() {
-  KeyUp(in_moveright);
-}
-
-function IN_SpeedDown() {
-  KeyDown(in_speed);
-}
-function IN_SpeedUp() {
-  KeyUp(in_speed);
-}
-function IN_StrafeDown() {
-  KeyDown(in_strafe);
-}
-function IN_StrafeUp() {
-  KeyUp(in_strafe);
-}
-
-function IN_AttackDown() {
-  KeyDown(in_attack);
-}
-function IN_AttackUp() {
-  KeyUp(in_attack);
-}
-
-function IN_UseDown() {
-  KeyDown(extraButtons[0]);
-}
-function IN_UseUp() {
-  KeyUp(extraButtons[0]);
-}
-function IN_JumpDown() {
-  KeyDown(in_jump);
-}
-function IN_JumpUp() {
-  KeyUp(in_jump);
+/** @see WinQuake/cl_input.c IN_MoverightUp */
+function inMoverightUp() {
+  keyUp(inMoveright);
 }
 
-function IN_Impulse() {
-  in_impulse = qAtoi(cmdArgv(1));
+/** @see WinQuake/cl_input.c IN_SpeedDown */
+function inSpeedDown() {
+  keyDown(inSpeed);
+}
+/** @see WinQuake/cl_input.c IN_SpeedUp */
+function inSpeedUp() {
+  keyUp(inSpeed);
+}
+/** @see WinQuake/cl_input.c IN_StrafeDown */
+function inStrafeDown() {
+  keyDown(inStrafe);
+}
+/** @see WinQuake/cl_input.c IN_StrafeUp */
+function inStrafeUp() {
+  keyUp(inStrafe);
+}
+
+/** @see WinQuake/cl_input.c IN_AttackDown */
+function inAttackDown() {
+  keyDown(inAttack);
+}
+/** @see WinQuake/cl_input.c IN_AttackUp */
+function inAttackUp() {
+  keyUp(inAttack);
+}
+
+/** @see WinQuake/cl_input.c IN_UseDown */
+function inUseDown() {
+  keyDown(extraButtons[0]);
+}
+/** @see WinQuake/cl_input.c IN_UseUp */
+function inUseUp() {
+  keyUp(extraButtons[0]);
+}
+/** @see WinQuake/cl_input.c IN_JumpDown */
+function inJumpDown() {
+  keyDown(inJump);
+}
+/** @see WinQuake/cl_input.c IN_JumpUp */
+function inJumpUp() {
+  keyUp(inJump);
+}
+
+/** @see WinQuake/cl_input.c IN_Impulse */
+function inImpulse() {
+  inImpulseNum = qAtoi(cmdArgv(1));
 }
 
 /**
@@ -312,8 +366,9 @@ function IN_Impulse() {
  * 0.5 if it was pressed and held
  * 0 if held then released, and
  * 1.0 if held for the entire time
+ * @see WinQuake/cl_input.c CL_KeyState
  */
-export function CL_KeyState(key: kbutton_t): number {
+export function clKeyState(key: KButton): number {
   let val;
   const impulsedown = key.state & 2;
   const impulseup = key.state & 4;
@@ -434,41 +489,44 @@ export const cl_alwaysrun = new Cvar(
   URL_SAFE,
 );
 
-/** Moves the local angle positions */
-export function CL_AdjustAngles(): void {
+/**
+ * Moves the local angle positions
+ * @see WinQuake/cl_input.c CL_AdjustAngles
+ */
+export function clAdjustAngles(): void {
   let speed;
 
   // QuakeSpasm: cl_alwaysrun flips the speed key
-  if ((in_speed.state & 1) ^ (cl_alwaysrun.value !== 0 ? 1 : 0)) {
+  if ((inSpeed.state & 1) ^ (cl_alwaysrun.value !== 0 ? 1 : 0)) {
     speed = host_timing.host_frametime * cl_anglespeedkey.value;
   } else {
     speed = host_timing.host_frametime;
   }
 
-  if (!(in_strafe.state & 1)) {
-    cl.viewangles[YAW] -= speed * cl_yawspeed.value * CL_KeyState(in_right);
-    cl.viewangles[YAW] += speed * cl_yawspeed.value * CL_KeyState(in_left);
+  if (!(inStrafe.state & 1)) {
+    cl.viewangles[YAW] -= speed * cl_yawspeed.value * clKeyState(inRight);
+    cl.viewangles[YAW] += speed * cl_yawspeed.value * clKeyState(inLeft);
     cl.viewangles[YAW] = anglemod(cl.viewangles[YAW]);
   }
 
-  if (in_klook.state & 1) {
-    V_StopPitchDrift();
+  if (inKlook.state & 1) {
+    vStopPitchDrift();
     cl.viewangles[PITCH] -= speed * cl_pitchspeed.value *
-      CL_KeyState(in_forward);
-    cl.viewangles[PITCH] += speed * cl_pitchspeed.value * CL_KeyState(in_back);
+      clKeyState(inForward);
+    cl.viewangles[PITCH] += speed * cl_pitchspeed.value * clKeyState(inBack);
   }
 
-  const up = CL_KeyState(in_lookup);
-  const down = CL_KeyState(in_lookdown);
+  const up = clKeyState(inLookup);
+  const down = clKeyState(inLookdown);
 
   cl.viewangles[PITCH] -= speed * cl_pitchspeed.value * up;
   cl.viewangles[PITCH] += speed * cl_pitchspeed.value * down;
 
   if (up !== 0 || down !== 0) {
-    V_StopPitchDrift();
+    vStopPitchDrift();
   }
 
-  CL_ClampPitch();
+  clClampPitch();
 
   if (cl.viewangles[ROLL] > 50) {
     cl.viewangles[ROLL] = 50;
@@ -478,37 +536,40 @@ export function CL_AdjustAngles(): void {
   }
 }
 
-/** Send the intended movement message to the server */
-export function CL_BaseMove(cmd: usercmd_t): void {
+/**
+ * Send the intended movement message to the server
+ * @see WinQuake/cl_input.c CL_BaseMove
+ */
+export function clBaseMove(cmd: Usercmd): void {
   if (cls.signon !== SIGNONS) {
     return;
   }
 
-  CL_AdjustAngles();
+  clAdjustAngles();
 
   cmd.viewangles.fill(0);
   cmd.forwardmove = 0;
   cmd.sidemove = 0;
   cmd.upmove = 0;
 
-  if (in_strafe.state & 1) {
-    cmd.sidemove += cl_sidespeed.value * CL_KeyState(in_right);
-    cmd.sidemove -= cl_sidespeed.value * CL_KeyState(in_left);
+  if (inStrafe.state & 1) {
+    cmd.sidemove += cl_sidespeed.value * clKeyState(inRight);
+    cmd.sidemove -= cl_sidespeed.value * clKeyState(inLeft);
   }
 
-  cmd.sidemove += cl_sidespeed.value * CL_KeyState(in_moveright);
-  cmd.sidemove -= cl_sidespeed.value * CL_KeyState(in_moveleft);
+  cmd.sidemove += cl_sidespeed.value * clKeyState(inMoveright);
+  cmd.sidemove -= cl_sidespeed.value * clKeyState(inMoveleft);
 
-  cmd.upmove += cl_upspeed.value * CL_KeyState(in_up);
-  cmd.upmove -= cl_upspeed.value * CL_KeyState(in_down);
+  cmd.upmove += cl_upspeed.value * clKeyState(inUp);
+  cmd.upmove -= cl_upspeed.value * clKeyState(inDown);
 
-  if (!(in_klook.state & 1)) {
-    cmd.forwardmove += cl_forwardspeed.value * CL_KeyState(in_forward);
-    cmd.forwardmove -= cl_backspeed.value * CL_KeyState(in_back);
+  if (!(inKlook.state & 1)) {
+    cmd.forwardmove += cl_forwardspeed.value * clKeyState(inForward);
+    cmd.forwardmove -= cl_backspeed.value * clKeyState(inBack);
   }
 
   // adjust for speed key (QuakeSpasm: cl_alwaysrun flips it)
-  if ((in_speed.state & 1) ^ (cl_alwaysrun.value !== 0 ? 1 : 0)) {
+  if ((inSpeed.state & 1) ^ (cl_alwaysrun.value !== 0 ? 1 : 0)) {
     cmd.forwardmove *= cl_movespeedkey.value;
     cmd.sidemove *= cl_movespeedkey.value;
     cmd.upmove *= cl_movespeedkey.value;
@@ -518,10 +579,10 @@ export function CL_BaseMove(cmd: usercmd_t): void {
 /**
  * Ironwail CL_AccumulateCmd (Spike: split from CL_SendCmd): turns the view
  * on a render frame that runs no network tick, so mouse look follows every
- * frame (host.ts _Host_NetFrame). A tick frame turns it in CL_SendCmd.
+ * frame (host.ts _Host_NetFrame). A tick frame turns it in clSendCmd.
  *
  * Ironwail adds IN_Move's moves to cl.pendingcmd, which CL_SendCmd sends.
- * Here CL_SendCmd is unchanged and samples the sticks and touch joystick
+ * Here clSendCmd is unchanged and samples the sticks and touch joystick
  * itself, so the scratch command's moves are dropped; summing them as
  * Ironwail does would multiply stick speed by the frames per tick. Mouse
  * motion that moves rather than turns (+strafe, lookstrafe, or no mouse look:
@@ -531,25 +592,26 @@ export function CL_BaseMove(cmd: usercmd_t): void {
  * it the time since the view last turned for keyboard and stick turning.
  *
  * Returns true if the view turned.
+ * @see Ironwail Quake/cl_main.c CL_AccumulateCmd
  */
-export function CL_AccumulateCmd(): boolean {
+export function clAccumulateCmd(): boolean {
   if (cls.state !== ca_connected || cls.signon !== SIGNONS) {
     return false;
   }
 
   if (
-    (in_strafe.state & 1) ||
-    ((in_mlook.state & 1) === 0 && freelook.value === 0) ||
+    (inStrafe.state & 1) ||
+    ((inMlook.state & 1) === 0 && freelook.value === 0) ||
     lookstrafe.value !== 0
   ) {
     return false;
   }
 
   // basic keyboard looking
-  CL_AdjustAngles();
+  clAdjustAngles();
 
   // mouse, touch, gamepad and XR stick looking
-  const cmd = _accumulate_cmd;
+  const cmd = _accumulateCmd;
   cmd.forwardmove = 0;
   cmd.sidemove = 0;
   cmd.upmove = 0;
@@ -557,15 +619,16 @@ export function CL_AccumulateCmd(): boolean {
   return true;
 }
 
-export function CL_SendMove(cmd: usercmd_t): void {
-  const buf = _sendmove_buf;
+/** @see WinQuake/cl_input.c CL_SendMove */
+export function clSendMove(cmd: Usercmd): void {
+  const buf = _sendmoveBuf;
   buf.cursize = 0;
   buf.overflowed = false;
 
   cl.cmd = cmd;
 
   // In XR mode, the controller's aim rather than the head's direction
-  const angles = CL_MoveAngles();
+  const angles = clMoveAngles();
 
   // Deliberate deviation from WinQuake's MSG_WriteAngle (8 bits, ~1.4 deg
   // steps): 16-bit angles, as FitzQuake's protocol sends them
@@ -573,21 +636,21 @@ export function CL_SendMove(cmd: usercmd_t): void {
   // reads them with MSG_ReadAngle16.
   for (let i = 0; i < 3; i++) {
     // what the server's MSG_ReadAngle16 will get back
-    _sendmove_predAngles[i] = CL_QuantizeAngle(angles[i]);
+    _sendmovePredAngles[i] = clQuantizeAngle(angles[i]);
   }
 
   // send button bits
   let bits = 0;
 
-  if (in_attack.state & 3) {
+  if (inAttack.state & 3) {
     bits |= 1;
   }
-  in_attack.state &= ~2;
+  inAttack.state &= ~2;
 
-  if (in_jump.state & 3) {
+  if (inJump.state & 3) {
     bits |= 2;
   }
-  in_jump.state &= ~2;
+  inJump.state &= ~2;
 
   for (let i = 0; i < extraButtons.length; i++) {
     const button = extraButtons[i];
@@ -597,8 +660,8 @@ export function CL_SendMove(cmd: usercmd_t): void {
     button.state &= ~2;
   }
 
-  const impulse = in_impulse;
-  in_impulse = 0;
+  const impulse = inImpulseNum;
+  inImpulseNum = 0;
 
   // Store command for client-side prediction (QuakeWorld style)
   //
@@ -608,23 +671,23 @@ export function CL_SendMove(cmd: usercmd_t): void {
   // flooring it to whole milliseconds as QW does would fall short of it
   // (PRED-3). No 255 cap either:
   // host_timescale (or host_framerate) can make the tick longer than 255 ms,
-  // e.g. a 0.2 s hitch at host_timescale 4. CL_PredictUsercmd and
+  // e.g. a 0.2 s hitch at host_timescale 4. clPredictUsercmd and
   // svRunCmd split long moves and run at most a second of one.
   const msec = host_timing.host_netframetime * 1000;
-  _sendmove_predCmd.msec = Math.fround(msec);
+  _sendmovePredCmd.msec = Math.fround(msec);
   // what the server's MSG_ReadShort will get back, as QW's usercmd_t holds
   // shorts: MSG_WriteShort truncates toward zero and keeps 16 bits
-  _sendmove_predCmd.forwardmove = (cmd.forwardmove << 16) >> 16;
-  _sendmove_predCmd.sidemove = (cmd.sidemove << 16) >> 16;
-  _sendmove_predCmd.upmove = (cmd.upmove << 16) >> 16;
-  _sendmove_predCmd.buttons = bits;
+  _sendmovePredCmd.forwardmove = (cmd.forwardmove << 16) >> 16;
+  _sendmovePredCmd.sidemove = (cmd.sidemove << 16) >> 16;
+  _sendmovePredCmd.upmove = (cmd.upmove << 16) >> 16;
+  _sendmovePredCmd.buttons = bits;
   // the time the frame on screen drew the other players at
-  // (CL_SendCmd runs before this frame's CL_LerpUpdate), which the server
+  // (clSendCmd runs before this frame's clLerpUpdate), which the server
   // rewinds this move's shots to (sv_antilag.ts); -1 when they weren't
   // drawn at one (a listen host, demos, cl_nolerp)
-  const viewtime = CL_LerpFromSequence() >= 0 ? CL_LerpTime() : -1;
-  const cmdSequence = CL_StoreCommand(
-    _sendmove_predCmd,
+  const viewtime = clLerpFromSequence() >= 0 ? clLerpTime() : -1;
+  const cmdSequence = clStoreCommand(
+    _sendmovePredCmd,
     host_timing.realtime,
     impulse,
     viewtime,
@@ -640,11 +703,11 @@ export function CL_SendMove(cmd: usercmd_t): void {
   // loses no move (QW's CL_SendCmd sends three). The server runs the ones
   // it hasn't (sv_user.ts svReadClientMove).
   let first = cmdSequence - (CLC_MOVE_BACKUP - 1);
-  if (first < _sendmove_firstSent) first = _sendmove_firstSent;
+  if (first < _sendmoveFirstSent) first = _sendmoveFirstSent;
   if (first > cmdSequence) first = cmdSequence;
   msgWriteByte(buf, cmdSequence - first + 1);
   for (let seq = first; seq <= cmdSequence; seq++) {
-    const frame = CL_GetFrame(seq);
+    const frame = clGetFrame(seq);
     msgWriteShort(buf, seq & 0xffff);
     msgWriteFloat(buf, frame.cmd.msec);
     for (let i = 0; i < 3; i++) {
@@ -660,8 +723,8 @@ export function CL_SendMove(cmd: usercmd_t): void {
 
   if (USE_QW_COMMAND_EXTENSIONS === true) {
     // Request delta compression of entities (QW-style).
-    const validseq = CL_GetValidSequence();
-    const serverseq = CL_GetServerSequence();
+    const validseq = clGetValidSequence();
+    const serverseq = clGetServerSequence();
     let frameDiff = (serverseq & 255) - (validseq & 255);
     if (frameDiff < 0) frameDiff += 256;
     if (
@@ -681,14 +744,14 @@ export function CL_SendMove(cmd: usercmd_t): void {
   // from the last level
   if (++cl.movemessages <= 2) {
     // and never repeat them in a later one
-    _sendmove_firstSent = cmdSequence + 1;
+    _sendmoveFirstSent = cmdSequence + 1;
     return;
   }
 
   const sent = NET_SendUnreliableMessage(cls.netcon, buf);
   if (sent === -1) {
     conPrintf("CL_SendMove: lost server connection\n");
-    cl_state.CL_Disconnect();
+    clState.clDisconnect();
   }
 }
 
@@ -697,7 +760,7 @@ export function CL_SendMove(cmd: usercmd_t): void {
  * id's hard-coded 80 / -70 in CL_AdjustAngles and the mouse look (in_win.c
  * IN_MouseMove, here IN_Move), plus the port's gamepad and touch look
  */
-export function CL_ClampPitch(): void {
+export function clClampPitch(): void {
   if (cl.viewangles[PITCH] > cl_maxpitch.value) {
     cl.viewangles[PITCH] = cl_maxpitch.value;
   }
@@ -706,53 +769,54 @@ export function CL_ClampPitch(): void {
   }
 }
 
-export function CL_InitInput(): void {
+/** @see WinQuake/cl_input.c CL_InitInput */
+export function clInitInput(): void {
   cvarRegisterVariable(cl_maxpitch);
   cvarRegisterVariable(cl_minpitch);
 
-  cmdAddCommand("+moveup", IN_UpDown);
-  cmdAddCommand("-moveup", IN_UpUp);
-  cmdAddCommand("+movedown", IN_DownDown);
-  cmdAddCommand("-movedown", IN_DownUp);
-  cmdAddCommand("+left", IN_LeftDown);
-  cmdAddCommand("-left", IN_LeftUp);
-  cmdAddCommand("+right", IN_RightDown);
-  cmdAddCommand("-right", IN_RightUp);
-  cmdAddCommand("+forward", IN_ForwardDown);
+  cmdAddCommand("+moveup", inUpDown);
+  cmdAddCommand("-moveup", inUpUp);
+  cmdAddCommand("+movedown", inDownDown);
+  cmdAddCommand("-movedown", inDownUp);
+  cmdAddCommand("+left", inLeftDown);
+  cmdAddCommand("-left", inLeftUp);
+  cmdAddCommand("+right", inRightDown);
+  cmdAddCommand("-right", inRightUp);
+  cmdAddCommand("+forward", inForwardDown);
   // SERVER_OK: progs_dump cutscene.qc
-  cmdAddCommand("-forward", IN_ForwardUp, SERVER_OK);
-  cmdAddCommand("+back", IN_BackDown);
-  cmdAddCommand("-back", IN_BackUp);
-  cmdAddCommand("+lookup", IN_LookupDown);
-  cmdAddCommand("-lookup", IN_LookupUp);
-  cmdAddCommand("+lookdown", IN_LookdownDown);
-  cmdAddCommand("-lookdown", IN_LookdownUp);
-  cmdAddCommand("+strafe", IN_StrafeDown);
+  cmdAddCommand("-forward", inForwardUp, SERVER_OK);
+  cmdAddCommand("+back", inBackDown);
+  cmdAddCommand("-back", inBackUp);
+  cmdAddCommand("+lookup", inLookupDown);
+  cmdAddCommand("-lookup", inLookupUp);
+  cmdAddCommand("+lookdown", inLookdownDown);
+  cmdAddCommand("-lookdown", inLookdownUp);
+  cmdAddCommand("+strafe", inStrafeDown);
   // SERVER_OK: progs_dump cutscene.qc
-  cmdAddCommand("-strafe", IN_StrafeUp, SERVER_OK);
-  cmdAddCommand("+moveleft", IN_MoveleftDown);
-  cmdAddCommand("-moveleft", IN_MoveleftUp);
-  cmdAddCommand("+moveright", IN_MoverightDown);
-  cmdAddCommand("-moveright", IN_MoverightUp);
-  cmdAddCommand("+speed", IN_SpeedDown);
-  cmdAddCommand("-speed", IN_SpeedUp);
-  cmdAddCommand("+attack", IN_AttackDown);
+  cmdAddCommand("-strafe", inStrafeUp, SERVER_OK);
+  cmdAddCommand("+moveleft", inMoveleftDown);
+  cmdAddCommand("-moveleft", inMoveleftUp);
+  cmdAddCommand("+moveright", inMoverightDown);
+  cmdAddCommand("-moveright", inMoverightUp);
+  cmdAddCommand("+speed", inSpeedDown);
+  cmdAddCommand("-speed", inSpeedUp);
+  cmdAddCommand("+attack", inAttackDown);
   // SERVER_OK: quakec client.qc PutClientInServer: no firing on respawn
-  cmdAddCommand("-attack", IN_AttackUp, SERVER_OK);
-  cmdAddCommand("+use", IN_UseDown);
-  cmdAddCommand("-use", IN_UseUp);
-  cmdAddCommand("+jump", IN_JumpDown);
-  cmdAddCommand("-jump", IN_JumpUp);
+  cmdAddCommand("-attack", inAttackUp, SERVER_OK);
+  cmdAddCommand("+use", inUseDown);
+  cmdAddCommand("-use", inUseUp);
+  cmdAddCommand("+jump", inJumpDown);
+  cmdAddCommand("-jump", inJumpUp);
   for (let i = 0; i < extraButtons.length; i++) {
     const button = extraButtons[i];
-    cmdAddCommand("+button" + (i + 3), () => KeyDown(button));
-    cmdAddCommand("-button" + (i + 3), () => KeyUp(button));
+    cmdAddCommand("+button" + (i + 3), () => keyDown(button));
+    cmdAddCommand("-button" + (i + 3), () => keyUp(button));
   }
-  cmdAddCommand("impulse", IN_Impulse);
-  cmdAddCommand("+klook", IN_KLookDown);
-  cmdAddCommand("-klook", IN_KLookUp);
-  cmdAddCommand("+mlook", IN_MLookDown);
-  cmdAddCommand("-mlook", IN_MLookUp);
+  cmdAddCommand("impulse", inImpulse);
+  cmdAddCommand("+klook", inKLookDown);
+  cmdAddCommand("-klook", inKLookUp);
+  cmdAddCommand("+mlook", inMLookDown);
+  cmdAddCommand("-mlook", inMLookUp);
 }
 
 INPUT_RegisterPort({
@@ -762,10 +826,10 @@ INPUT_RegisterPort({
   cl_pitchspeed,
   cl_sidespeed,
   cl_yawspeed,
-  clClampPitch: CL_ClampPitch,
-  in_mlook,
-  in_strafe,
-  in_attack,
-  in_down,
-  in_jump,
+  clClampPitch,
+  inMlook,
+  inStrafe,
+  inAttack,
+  inDown,
+  inJump,
 });

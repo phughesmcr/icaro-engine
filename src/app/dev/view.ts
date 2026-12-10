@@ -20,12 +20,8 @@
 // clock of its own (NodeFrame), which only its time and deltaTime nodes read;
 // the engine uses neither.
 
-import {
-  cl,
-  cl_entities,
-  cl_static_entities,
-} from "../../core/client/client.ts";
-import { cl_state } from "../../core/client/cl_state.ts";
+import { cl, clEntities, clStaticEntities } from "../../core/client/client.ts";
+import { clState } from "../../core/client/cl_state.ts";
 import { SCR_UpdateScreen } from "../../core/draw/gl_screen.ts";
 import { cvarFindVar, cvarSetValue } from "../../core/console/cvar.ts";
 import { host_state, host_timing } from "../../core/host/host_state.ts";
@@ -174,7 +170,7 @@ export async function set(view: dev_view_t): Promise<dev_view_result_t> {
     await Agent_Step({ buttons: "" }, 2);
   }
 
-  const at = Array.from(cl_entities[cl.viewentity].origin);
+  const at = Array.from(clEntities[cl.viewentity].origin);
   const facing = Array.from(cl.viewangles);
   if (
     origin !== null &&
@@ -227,7 +223,7 @@ export async function freeze(
   }
 
   // a level's warm-up holds the view back, and with it the particles' run
-  const renderer = cl_state.cl_renderer;
+  const renderer = clState.clRenderer;
   if (renderer !== null) {
     const warmup = await import("../../render/gl_warmup.ts");
     while (warmup.R_WarmupPending() === true) {
@@ -239,7 +235,7 @@ export async function freeze(
   real_random ??= Math.random;
   Math.random = seeded(Math.imul(++freezes, 0x9e3779b9) ^ seed);
   renderer?.particles.clear();
-  for (const entities of [cl_entities, cl_static_entities]) {
+  for (const entities of [clEntities, clStaticEntities]) {
     for (const entity of entities) entity.syncbase = 0;
   }
   frozen = { hide };
@@ -280,18 +276,18 @@ function drawFrozen(hide: boolean): void {
   const realtime = host_timing.realtime;
   const frametime = host_timing.host_frametime;
   const oldtime = cl.oldtime;
-  const received = cl.last_received_message;
+  const received = cl.lastReceivedMessage;
   try {
     host_timing.realtime = cl.time;
     host_timing.host_frametime = 0;
     cl.oldtime = cl.time;
-    cl.last_received_message = cl.time; // or the "net" icon shows
+    cl.lastReceivedMessage = cl.time; // or the "net" icon shows
     SCR_UpdateScreen();
   } finally {
     host_timing.realtime = realtime;
     host_timing.host_frametime = frametime;
     cl.oldtime = oldtime;
-    cl.last_received_message = received;
+    cl.lastReceivedMessage = received;
     for (const undo of restore) undo();
   }
 }
@@ -312,7 +308,7 @@ export function draw(): {
     Dev_CheckWrite("view draw");
     drawFrozen(frozen.hide);
   }
-  if (cl_state.cl_renderer === null) {
+  if (clState.clRenderer === null) {
     return { drawn: false, vieworg: null, viewangles: null };
   }
   return {

@@ -82,10 +82,10 @@ import {
 } from "./render.ts";
 import { sStopAllSounds } from "../sound/snd_dma.ts";
 import { cl, cls } from "../client/client.ts";
-import { V_RenderView, V_UpdatePalette } from "../client/view.ts";
+import { vRenderView, vUpdatePalette } from "../client/view.ts";
 import { game_client_state } from "../game/game_client.ts";
-import { cl_frame } from "../client/cl_frame.ts";
-import { cl_state } from "../client/cl_state.ts";
+import { clFrame } from "../client/cl_frame.ts";
+import { clState } from "../client/cl_state.ts";
 import { scr_state, scr_viewsize } from "./scr_state.ts";
 import { host_timing } from "../host/host_state.ts";
 import { conState } from "../console/con_state.ts";
@@ -739,7 +739,7 @@ function SCR_DrawTurtle() {
 }
 
 function SCR_DrawNet() {
-  if (host_timing.realtime - cl.last_received_message < 0.3) {
+  if (host_timing.realtime - cl.lastReceivedMessage < 0.3) {
     return;
   }
   if (cls.demoplayback) {
@@ -1160,8 +1160,8 @@ let fps_string = "";
 let fps_string_value = -1;
 
 function SCR_DrawFPS() {
-  const r_framecount = cl_state.cl_renderer !== null ?
-    cl_state.cl_renderer.feedback.r_framecount :
+  const r_framecount = clState.clRenderer !== null ?
+    clState.clRenderer.feedback.r_framecount :
     0;
   const elapsed_time = host_timing.realtime - fps_oldtime;
   const frames = r_framecount - fps_oldframecount;
@@ -1204,10 +1204,10 @@ let gpu_string_value = -2;
 let gpu_string_status = -1;
 
 function SCR_DrawGPU() {
-  if (cl_state.cl_renderer === null) {
+  if (clState.clRenderer === null) {
     return;
   }
-  const fb = cl_state.cl_renderer.feedback;
+  const fb = clState.clRenderer.feedback;
   const status = fb.gpu_status;
   if (status === 0) {
     gpu_oldtime = 0; // the next time it is turned on starts a new window
@@ -1404,7 +1404,7 @@ export function SCR_UpdateScreen(): void {
     _vid.recalc_refdef = true;
   }
 
-  // zoom_fov changed, or CL_ClearState dropped a zoom
+  // zoom_fov changed, or clClearState dropped a zoom
   const basefov = SCR_BaseFov();
   if (oldbasefov !== basefov) {
     oldbasefov = basefov;
@@ -1446,14 +1446,14 @@ export function SCR_UpdateScreen(): void {
   }
 
   // With no renderer (the headless host, decision 4) the view is not
-  // computed at all: V_CalcRefdef writes client state (cl.viewent, the pitch
+  // computed at all: vCalcRefdef writes client state (cl.viewent, the pitch
   // drift) that would change what agents send.
-  if (cl_state.cl_renderer !== null) {
-    V_RenderView();
+  if (clState.clRenderer !== null) {
+    vRenderView();
 
     // R_WarpScreen (Fitz/QS r_waterwarp 1), then R_GammaCorrect (QuakeSpasm
     // GLSLGamma_GammaCorrect) on the finished view
-    cl_state.cl_renderer.endFrame(cl_frame);
+    clState.clRenderer.endFrame(clFrame);
   }
 
   GL_Set2D();
@@ -1495,7 +1495,7 @@ export function SCR_UpdateScreen(): void {
     if (client !== null) client.drawMenu();
   }
 
-  V_UpdatePalette();
+  vUpdatePalette();
 
   // GL_EndRendering: three.js presents at the end of the frame
 

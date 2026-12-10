@@ -1,10 +1,10 @@
 import { assert, assertEqual, assertNear } from "../../support/assert.js";
-import { cl, cl_entities } from "../../../src/core/client/client.ts";
+import { cl, clEntities } from "../../../src/core/client/client.ts";
 import {
   particles,
-  PScript_ClearParticles,
-  PScript_ParseParticleEffectFile,
-  PScript_RunEffect,
+  pscriptClearParticles,
+  pscriptParseParticleEffectFile,
+  pscriptRunEffect,
   r_particledesc,
 } from "../../../src/core/client/part_script.ts";
 import {
@@ -70,22 +70,22 @@ function withLevel(world, fn) {
     r_particledesc.string,
     r_part_rain.value,
     r_part_rain_quantity.value,
-    cl.num_entities,
-    cl_entities[0],
+    cl.numEntities,
+    clEntities[0],
     cl.modelPrecache,
   ];
   try {
     r_particledesc.string = "classic";
     r_part_rain.value = 1; // their defaults, which registration would set
     r_part_rain_quantity.value = 1;
-    PScript_ClearParticles();
+    pscriptClearParticles();
     // the first run loads for this r_particledesc and map, dropping the types
-    PScript_RunEffect(world, "none", new Float32Array(3), null, 1, 1);
-    PScript_ParseParticleEffectFile("test", CONFIG);
+    pscriptRunEffect(world, "none", new Float32Array(3), null, 1, 1);
+    pscriptParseParticleEffectFile("test", CONFIG);
     const ent = new Entity();
     ent.model = world;
-    cl_entities[0] = ent;
-    cl.num_entities = 1;
+    clEntities[0] = ent;
+    cl.numEntities = 1;
     cl.modelPrecache = [null, world];
     fn();
   } finally {
@@ -93,11 +93,11 @@ function withLevel(world, fn) {
       r_particledesc.string,
       r_part_rain.value,
       r_part_rain_quantity.value,
-      cl.num_entities,
-      cl_entities[0],
+      cl.numEntities,
+      clEntities[0],
       cl.modelPrecache,
     ] = saved;
-    PScript_ClearParticles();
+    pscriptClearParticles();
   }
 }
 

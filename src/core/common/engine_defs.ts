@@ -124,7 +124,7 @@ export const STAT_PING = 15; // client round-trip time in milliseconds
 /**
  * Ironwail's cl.stats mirror of cl.items, for CSQC. It shares STAT_PING's
  * number: under PROTOCOL_ICARO the client keeps the ping it is sent in
- * cl.server_ping instead, so cl.stats[15] is the items there too (STAT_PING is
+ * cl.serverPing instead, so cl.stats[15] is the items there too (STAT_PING is
  * only Icaro's wire number).
  */
 export const STAT_ITEMS = 15;

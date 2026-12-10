@@ -171,7 +171,7 @@ function M_ValidRooms(reply: unknown): MenuRoom[] {
  * If m_return_onerror is set, returns to the saved menu state with error message.
  * Otherwise falls back to the Multiplayer menu (e.g., for URL-based joins).
  */
-export function M_ConnectionError(reason: string): void {
+export function mConnectionError(reason: string): void {
   menu_state.m_return_reason = reason || "Connection failed";
 
   if (menu_state.m_return_onerror) {
@@ -196,14 +196,14 @@ export function M_ClearReturnOnError(): void {
 
 NET_RegisterPort({
   clearReturnOnError: M_ClearReturnOnError,
-  connectionError: M_ConnectionError,
+  connectionError: mConnectionError,
   openMainMenu: () => menu_game.M_Menu_Main_f(),
 });
 
 /**
  * Check if we should return to menu on connection error.
  */
-export function M_ShouldReturnOnError(): boolean {
+export function mShouldReturnOnError(): boolean {
   return menu_state.m_return_onerror;
 }
 

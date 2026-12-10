@@ -1,7 +1,7 @@
 import { assert, assertEqual, assertNear } from "../../support/assert.js";
 
 await import("../../../src/render/gl_rsurf.ts");
-const { CL_ParseServerMessage } = await import(
+const { clParseServerMessage } = await import(
   "../../../src/core/client/cl_parse.ts"
 );
 const { cl } = await import("../../../src/core/client/client.ts");
@@ -12,10 +12,10 @@ const { TC_InitClMain } = await import("../../support/client_bind.js");
 await TC_InitClMain();
 const {
   particles,
-  PScript_FindParticleType,
-  PScript_EnsureConfigs,
-  PScript_ParseParticleEffectFile,
-  PScript_RunEffect,
+  pscriptFindParticleType,
+  pscriptEnsureConfigs,
+  pscriptParseParticleEffectFile,
+  pscriptRunEffect,
   r_particledesc,
 } = await import("../../../src/core/client/part_script.ts");
 const { COM_AddVirtualFile } = await import("../../../src/core/pak/pak.ts");
@@ -106,7 +106,7 @@ function parse(message) {
   szClear(net.net_message);
   szWrite(net.net_message, message.data, message.cursize);
   msgState.net_message = net.net_message;
-  CL_ParseServerMessage();
+  clParseServerMessage();
 }
 
 const PUFF = `r_part puff
@@ -118,8 +118,8 @@ const PUFF = `r_part puff
 
 Deno.test("an effect the server numbers and sends is drawn by the client", () => {
   // load for this r_particledesc first, which drops the types
-  PScript_RunEffect(null, "none", [0, 0, 0], null, 1, 0);
-  PScript_ParseParticleEffectFile("spark", PUFF);
+  pscriptRunEffect(null, "none", [0, 0, 0], null, 1, 0);
+  pscriptParseParticleEffectFile("spark", PUFF);
   level(ss_loading);
   const puff = effectnum("spark.puff");
   assertEqual(puff, 1, "the first number");
@@ -193,17 +193,17 @@ Deno.test("a dotted effect name loads the config it names", async () => {
   svSendParticlePrecaches(joiner);
   parse(joiner.message);
   for (let i = 0; i < 20; i++) await Promise.resolve();
-  assert(PScript_FindParticleType("late.te_drop") !== null, "loaded");
+  assert(pscriptFindParticleType("late.te_drop") !== null, "loaded");
 
   const reload = async (desc) => {
     r_particledesc.string = desc;
-    PScript_EnsureConfigs(null);
+    pscriptEnsureConfigs(null);
     for (let i = 0; i < 20; i++) await Promise.resolve();
-    return PScript_FindParticleType("late.te_drop") !== null;
+    return pscriptFindParticleType("late.te_drop") !== null;
   };
   const was = r_particledesc.string;
   try {
-    PScript_EnsureConfigs(null);
+    pscriptEnsureConfigs(null);
     assert(await reload("classic other"), "this level's precache reloads it");
     cl.particlePrecache.length = 0; // a level that doesn't name it
     assert(!await reload("classic"), "else r_particledesc drops it");
@@ -245,8 +245,8 @@ Deno.test("savegames keep the effect numbers", () => {
 });
 
 Deno.test("trailparticles draws along the line, in either argument order", () => {
-  PScript_RunEffect(null, "none", [0, 0, 0], null, 1, 0);
-  PScript_ParseParticleEffectFile(
+  pscriptRunEffect(null, "none", [0, 0, 0], null, 1, 0);
+  pscriptParseParticleEffectFile(
     "spark",
     "r_part thread\n{\n step 10\n die 5\n}\n",
   );

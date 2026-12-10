@@ -8,7 +8,7 @@ const con = await import("../../../src/core/console/console.ts");
 const scr = await import("../../../src/core/draw/gl_screen.ts");
 const { GAME_DEATHMATCH, svc_centerprint, svc_finale, svc_cutscene } =
   await import("../../../src/games/shared/protocol.ts");
-const { CL_ParseServerMessage } = await import(
+const { clParseServerMessage } = await import(
   "../../../src/core/client/cl_parse.ts"
 );
 const { cl: client_cl } = await import("../../../src/core/client/client.ts");
@@ -253,7 +253,7 @@ stateTest("svc_centerprint, svc_finale and svc_cutscene are logged", () => {
     common.msgWriteString(net.net_message, "Parsed finale");
     common.msgWriteByte(net.net_message, svc_cutscene);
     common.msgWriteString(net.net_message, "Parsed cutscene");
-    CL_ParseServerMessage();
+    clParseServerMessage();
 
     const text = consoleText();
     for (

@@ -160,7 +160,7 @@ const conDPrintf = (...args: Parameters<NetPort["conDPrintf"]>) =>
 const SZ_Clear = (buf: SizeBufLike) => net_port.szClear(buf);
 const SZ_Write = (buf: SizeBufLike, data: Uint8Array, len: number) =>
   net_port.szWrite(buf, data, len);
-const CLR_GiveUp = (reason: string) => net_port.giveUpReconnect(reason);
+const clrGiveUp = (reason: string) => net_port.giveUpReconnect(reason);
 const NET_NewQSocket = (driver: number, pending?: number) =>
   net_port.newQSocket(driver, pending);
 const NET_FreeQSocket = (sock: QSocket) => net_port.freeQSocket(sock);
@@ -179,7 +179,7 @@ export const RTC_CHANNEL_RELIABLE = "reliable";
 export const RTC_CHANNEL_UNRELIABLE = "unreliable";
 
 // Timeouts, as in the WebSocket drivers. The connect deadline is shorter than
-// CL_EstablishConnection's 60 s so a connect never completes after its caller
+// clEstablishConnection's 60 s so a connect never completes after its caller
 // gave up.
 let RTC_CONNECT_TIMEOUT_MS = 25000;
 // Joiner: the wait for the reply to its hello, within the connect deadline
@@ -1492,7 +1492,7 @@ export async function RTC_Connect(
     return NET_FailConnect("Not connected to the lobby", quiet, false);
   }
 
-  // CL_EstablishConnection has just closed the previous connection.
+  // clEstablishConnection has just closed the previous connection.
   const aborts = rtc_aborts;
   await rtc_closing.wait();
   if (aborts !== rtc_aborts) return null;
@@ -1687,7 +1687,7 @@ async function _RTC_ConnectAttempt(
       // errors (a full room still holding our dropped slot, a rate limit,
       // an unreachable lobby) may pass, so the retries go on.
       if (attempt.quiet === true && error.roomGone === true) {
-        CLR_GiveUp("The host has left the room");
+        clrGiveUp("The host has left the room");
         return null;
       }
       return NET_FailConnect(error.message, attempt.quiet, false);

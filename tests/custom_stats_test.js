@@ -17,7 +17,7 @@ import {
 import { contentGame } from "../src/app/client_games.ts";
 import { cbufAddText, cmdAddCommand } from "../src/core/console/cmd.ts";
 import { cl, cls } from "../src/core/client/client.ts";
-import { CL_ParseStuffText } from "../src/core/client/cl_parse.ts";
+import { clParseStuffText } from "../src/core/client/cl_parse.ts";
 import * as net from "../src/core/net/net.ts";
 import { EDICT_TO_PROG, prAppendString } from "../src/core/progs/progs.ts";
 import { edFindField } from "../src/core/progs/pr_edict.ts";
@@ -177,7 +177,7 @@ Deno.test("custom stats: stat items mirrors the clientdata, ping keeps its field
   msgWriteByte(message, STAT_PING);
   msgWriteLong(message, 250);
   step(1);
-  assertEqual(cl.server_ping, 250, "server_ping");
+  assertEqual(cl.serverPing, 250, "server_ping");
   assertEqual(cl.stats[STAT_ITEMS], 4097, "items kept");
 });
 
@@ -232,8 +232,8 @@ Deno.test('custom stats: "//st" lines never reach the command buffer', () => {
   assertEqual(cl.stats[44], 7, "second pair");
   assertEqual(cl.statss[45], "stats_probe", "any case");
   // a line split over two svc_stufftexts
-  CL_ParseStuffText("//st 46 ");
-  CL_ParseStuffText("1e+06\n");
+  clParseStuffText("//st 46 ");
+  clParseStuffText("1e+06\n");
   assertEqual(cl.statsf[46], 1e6, "a split line");
   assertEqual(probed, 0, "no stat line ran a command");
 
@@ -244,7 +244,7 @@ Deno.test('custom stats: "//st" lines never reach the command buffer', () => {
   const netcon = cls.netcon;
   cls.netcon = null;
   try {
-    CL_ParseStuffText("//st 48 3; stats_probe\n");
+    clParseStuffText("//st 48 3; stats_probe\n");
   } finally {
     cls.netcon = netcon;
   }
@@ -289,7 +289,7 @@ Deno.test("custom stats: an out-of-range stat number is a Host_Error", () => {
   ) {
     let message = "";
     try {
-      CL_ParseStuffText(line);
+      clParseStuffText(line);
     } catch (e) {
       message = e.message;
     }

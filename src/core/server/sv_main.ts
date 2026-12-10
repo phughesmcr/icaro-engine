@@ -1249,7 +1249,7 @@ export function svEmitPacketEntities(
 
   // QW SV_EmitPacketEntities: the frame to delta from must still be in the
   // client's backup. clc_delta carries the sequence as one byte, so compare
-  // modulo 256 (as CL_ParsePacketEntities does); too old means a full update.
+  // modulo 256 (as clParsePacketEntities does); too old means a full update.
   let useDelta = client.deltaSequence !== -1;
   if (useDelta) {
     const age =
@@ -1263,7 +1263,7 @@ export function svEmitPacketEntities(
   if (useDelta) {
     const fromframe = client.frames[client.deltaSequence & PE_UPDATE_MASK];
     from = fromframe.entities;
-    oldmax = from.num_entities;
+    oldmax = from.numEntities;
 
     msgWriteByte(msg, svc_deltapacketentities);
     msgWriteByte(msg, client.deltaSequence);
@@ -1280,7 +1280,7 @@ export function svEmitPacketEntities(
   // starts there instead of re-sending the low numbers first. A sweep needs
   // ceil(entities / capacity) frames at worst, then the cursor returns to 0.
   const cursor = useDelta ? client.peCursor | 0 : 0; // a full update has nothing to defer to
-  const newcount = to.num_entities;
+  const newcount = to.numEntities;
 
   let newindex = 0; // read position in `to`
   let outindex = 0; // write position in `to`: deferred new entities leave gaps
@@ -1371,10 +1371,10 @@ export function svEmitPacketEntities(
     for (let j = safeold; j < oldmax; j++, n++) {
       to.state(n).copyFrom(from!.entities[j]);
     }
-    to.num_entities = n;
+    to.numEntities = n;
     client.peCursor = safenum < PE_NUM_END ? safenum : 0;
   } else {
-    to.num_entities = outindex;
+    to.numEntities = outindex;
     client.peCursor = 0;
   }
 
@@ -1514,9 +1514,9 @@ export function svWriteEntitiesToClient(
   // this is the frame we are creating
   const frame = client.frames[client.outgoingSequence & PE_UPDATE_MASK];
 
-  // put visible entities into the packet_entities snapshot
+  // put visible entities into the packetEntities snapshot
   const pack = frame.entities;
-  pack.num_entities = 0;
+  pack.numEntities = 0;
 
   // the entities with visible models, which don't depend on the client
   if (svEcValid === false) {
@@ -1565,12 +1565,12 @@ export function svWriteEntitiesToClient(
     //johnfitz
 
     // add to the packetentities
-    if (pack.num_entities >= MAX_PACKET_ENTITIES) {
+    if (pack.numEntities >= MAX_PACKET_ENTITIES) {
       continue; // all full
     }
 
-    const state = pack.state(pack.num_entities);
-    pack.num_entities++;
+    const state = pack.state(pack.numEntities);
+    pack.numEntities++;
 
     state.number = e;
     state.flags = 0;
@@ -1987,7 +1987,7 @@ export function svWriteClientdataToMessage(
   //johnfitz
 }
 
-/** The usercmd_t fields msgWriteDeltaUsercmd reads (client.ts owns the class) */
+/** The Usercmd fields msgWriteDeltaUsercmd reads (client.ts owns the class) */
 interface UsercmdLike {
   msec: number;
   angles: ArrayLike<number>;
@@ -2215,7 +2215,7 @@ export function svWritePlayersToClient(
       if (ent.v.weaponframe !== 0) {
         pflags |= PF_WEAPONFRAME;
       }
-      // for prediction (pmove.ts PM_NQ_PlayerMove)
+      // for prediction (pmove.ts pmNQPlayerMove)
       if (ent.v.movetype === MOVETYPE_NOCLIP) {
         pflags |= PF_NOCLIP;
       } else if (ent.v.movetype === MOVETYPE_FLY) {

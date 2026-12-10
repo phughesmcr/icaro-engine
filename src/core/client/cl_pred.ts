@@ -10,29 +10,23 @@ import { cmdAddCommand, cmdArgc, cmdArgv } from "../console/cmd.ts";
 import {
   MAX_PHYSENTS,
   movevars,
-  player_maxs,
-  player_mins,
-  PlayerMove,
-  PM_GetOnGround,
-  PM_GetWaterType,
-  PM_HullPointContents,
+  playerMaxs,
+  playerMins,
+  playerMove,
   PM_MOVETYPE_FLY,
   PM_MOVETYPE_NOCLIP,
   PM_MOVETYPE_WALK,
-  PM_NQ_CheckGround,
-  PM_PlayerMove,
+  pmGetOnGround,
+  pmGetWaterType,
+  pmHullPointContents,
+  pmNQCheckGround,
   pmove,
-  Pmove_Init,
+  pmoveInit,
+  pmPlayerMove,
 } from "./pmove.ts";
-import type { pm_usercmd_t } from "./pmove.ts";
+import type { PmUsercmd } from "./pmove.ts";
 import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../model/bspfile.ts";
-import {
-  ca_connected,
-  cl,
-  cl_entities,
-  cls,
-  PacketEntities,
-} from "./client.ts";
+import { ca_connected, cl, clEntities, cls, PacketEntities } from "./client.ts";
 import { keyState } from "../keys/key_state.ts";
 import { key_console, key_menu } from "../../platform/ports/input_port.ts";
 import { NET_DiagChoke, NET_DiagLoss } from "../net/net_diag.ts";
@@ -48,11 +42,11 @@ import {
 import { localServer } from "../host/local_server.ts";
 import { isXRActive, XR_GetAimAngles } from "../../platform/vid_state.ts";
 import { host_timing } from "../host/host_state.ts";
-import { cl_state } from "./cl_state.ts";
+import { clState } from "./cl_state.ts";
 import {
-  CL_LerpFromSequence,
-  CL_LerpPlayer,
-  CL_LerpRecordPlayer,
+  clLerpFromSequence,
+  clLerpPlayer,
+  clLerpRecordPlayer,
 } from "./cl_lerp.ts";
 
 // Not in C: CL_QuantizeAngle and CL_MoveAngles belong with cl_input.c's
@@ -66,7 +60,7 @@ const _xrAimAngles = new Float32Array(3);
  * The angle the server gets back from MSG_WriteAngle16 / MSG_ReadAngle16
  * in clc_move: truncated to 1/65536 of a turn, as a signed short.
  */
-export function CL_QuantizeAngle(f: number): number {
+export function clQuantizeAngle(f: number): number {
   let s = ((f * 65536 / 360) | 0) & 65535;
   if (s > 32767) {
     s -= 65536;
@@ -75,11 +69,11 @@ export function CL_QuantizeAngle(f: number): number {
 }
 
 /**
- * The angles CL_SendMove sends: the view angles, or in XR the controller's
+ * The angles clSendMove sends: the view angles, or in XR the controller's
  * aim, so weapons fire where it points. The server also moves the player
  * along them, so prediction must use the same ones (IN-3).
  */
-export function CL_MoveAngles(): Float32Array {
+export function clMoveAngles(): Float32Array {
   if (isXRActive() && XR_GetAimAngles(_xrAimAngles)) {
     return _xrAimAngles;
   }
@@ -102,19 +96,19 @@ export const cl_predict_players = new Cvar("cl_predict_players", "0");
 export const cl_nqpmove = new Cvar("cl_nqpmove", "1");
 
 /** QW usercmd_t as svc_playerinfo carries it: pmove's fields and the impulse */
-export interface player_usercmd_t extends pm_usercmd_t {
+export interface PlayerUsercmd extends PmUsercmd {
   impulse: number;
 }
 
 // Predicted player structure (for other players)
-class predicted_player_t {
+class PredictedPlayer {
   declare active: boolean;
   declare origin: Float32Array;
   declare velocity: Float32Array;
-  declare state_origin: Float32Array;
-  declare state_velocity: Float32Array;
-  declare prev_origin: Float32Array;
-  declare prev_angles: Float32Array;
+  declare stateOrigin: Float32Array;
+  declare stateVelocity: Float32Array;
+  declare prevOrigin: Float32Array;
+  declare prevAngles: Float32Array;
   declare angles: Float32Array;
   declare mtime: number;
   declare modelindex: number;
@@ -127,7 +121,7 @@ class predicted_player_t {
   declare alpha: number;
   declare msec: number;
   declare serverSequence: number;
-  declare cmd: player_usercmd_t;
+  declare cmd: PlayerUsercmd;
 
   constructor() {
     this.active = false;
@@ -135,12 +129,12 @@ class predicted_player_t {
     this.velocity = new Float32Array(3); // Last known velocity
     // Server state from svc_playerinfo. Prediction always starts from
     // here (QW keeps it in frame->playerstate), never from .origin.
-    this.state_origin = new Float32Array(3);
-    this.state_velocity = new Float32Array(3);
-    // What interpolation starts from: the previous snapshot's state_origin
+    this.stateOrigin = new Float32Array(3);
+    this.stateVelocity = new Float32Array(3);
+    // What interpolation starts from: the previous snapshot's stateOrigin
     // and cmd.angles
-    this.prev_origin = new Float32Array(3);
-    this.prev_angles = new Float32Array(3);
+    this.prevOrigin = new Float32Array(3);
+    this.prevAngles = new Float32Array(3);
     this.angles = new Float32Array(3); // Command angles to draw with
     this.mtime = -1; // Server time (cl.mtime[0]) of the last update
     this.modelindex = 0;
@@ -168,9 +162,10 @@ class predicted_player_t {
 
 // Array of predicted players (indices 1-maxclients are players)
 const MAX_CLIENTS = 16;
-const predicted_players: predicted_player_t[] = [];
+/** @see QW/client/cl_ents.c predicted_players */
+const predictedPlayers: PredictedPlayer[] = [];
 for (let i = 0; i < MAX_CLIENTS; i++) {
-  predicted_players.push(new predicted_player_t());
+  predictedPlayers.push(new PredictedPlayer());
 }
 
 // Command buffer for prediction
@@ -178,7 +173,8 @@ const UPDATE_BACKUP = 64; // Must be power of 2
 const UPDATE_MASK = UPDATE_BACKUP - 1;
 
 // Player state for prediction
-export class player_state_t {
+/** @see QW/client/client.h player_state_t */
+export class PlayerState {
   declare origin: Float32Array;
   declare velocity: Float32Array;
   declare viewangles: Float32Array;
@@ -219,7 +215,7 @@ export class player_state_t {
     this.movertime = 0;
   }
 
-  copyFrom(other: player_state_t): void {
+  copyFrom(other: PlayerState): void {
     vectorCopy(other.origin, this.origin);
     vectorCopy(other.velocity, this.velocity);
     vectorCopy(other.viewangles, this.viewangles);
@@ -261,8 +257,9 @@ export class player_state_t {
 }
 
 // Frame structure - stores command and resulting state for prediction
-export class frame_t {
-  declare cmd: pm_usercmd_t;
+/** @see QW/client/client.h frame_t */
+export class Frame {
+  declare cmd: PmUsercmd;
   /** The impulse the command sent, for the clc_moves that repeat it */
   declare impulse: number;
   declare sequence: number;
@@ -270,10 +267,10 @@ export class frame_t {
   declare receivedtime: number;
   /**
    * The server time the frame drew other players at (cl_lerp.ts
-   * CL_LerpTime), or -1: clc_move sends it with the command
+   * clLerpTime), or -1: clc_move sends it with the command
    */
   declare viewtime: number;
-  declare playerstate: player_state_t;
+  declare playerstate: PlayerState;
 
   constructor() {
     this.cmd = {
@@ -289,36 +286,37 @@ export class frame_t {
     this.senttime = 0; // Time command was sent
     this.receivedtime = -1; // time the ack for this command arrived, or -1 (QW frame_t)
     this.viewtime = -1;
-    this.playerstate = new player_state_t();
+    this.playerstate = new PlayerState();
   }
 }
 
 // Entity frame structure - stores packet entity snapshots from server
 // Separate from prediction frames because they use different sequence namespaces
-class entity_frame_t {
-  declare packet_entities: PacketEntities;
+class EntityFrame {
+  /** @see QW/client/client.h frame_t.packet_entities */
+  declare packetEntities: PacketEntities;
   declare invalid: boolean;
-  declare server_sequence: number;
+  declare serverSequence: number;
 
   constructor() {
-    this.packet_entities = new PacketEntities();
+    this.packetEntities = new PacketEntities();
     this.invalid = false; // set if parse error
     // server's outgoing sequence for this frame, -1 until one arrives
     // (FTEQW's frameid)
-    this.server_sequence = -1;
+    this.serverSequence = -1;
   }
 }
 
 // Prediction frame buffer (indexed by client outgoingSequence)
-const frames: frame_t[] = [];
+const frames: Frame[] = [];
 for (let i = 0; i < UPDATE_BACKUP; i++) {
-  frames.push(new frame_t());
+  frames.push(new Frame());
 }
 
-// Entity frame buffer (indexed by server_sequence)
-const entity_frames: entity_frame_t[] = [];
+// Entity frame buffer (indexed by serverSequence)
+const entityFrames: EntityFrame[] = [];
 for (let i = 0; i < UPDATE_BACKUP; i++) {
-  entity_frames.push(new entity_frame_t());
+  entityFrames.push(new EntityFrame());
 }
 
 /**
@@ -326,7 +324,7 @@ for (let i = 0; i < UPDATE_BACKUP; i++) {
  * from 0 since startup) starts at (i % capacity) * stride in data, and the
  * oldest still held is max(0, total - capacity).
  */
-export class netmetric_ring_t {
+export class NetMetricRing {
   declare readonly capacity: number;
   declare readonly stride: number;
   declare readonly data: Float64Array;
@@ -347,128 +345,128 @@ export class netmetric_ring_t {
 
 // Netcode metrics (Icaro, no reference), read by src/app/dev/netplay.ts and
 // summed up by netstats. Only the view player's and the others' svc_playerinfo feed them, so protocols
-// without it record nothing. They are kept across CL_ResetPrediction, so a
+// without it record nothing. They are kept across clResetPrediction, so a
 // script can read them after a level change or a disconnect.
 
 /**
  * Per acknowledged move: [command sequence, realtime, predicted origin x y z,
  * server origin x y z]
  */
-export const cl_prederrors = new netmetric_ring_t(1024, 8);
+export const clPrederrors = new NetMetricRing(1024, 8);
 
 /**
  * Per snapshot, for each other player also seen in an earlier one: [player
  * number, server sequence, realtime, server sequences since the earlier one,
  * distance between the server origins]
  */
-export const cl_playermoves = new netmetric_ring_t(4096, 5);
+export const clPlayermoves = new NetMetricRing(4096, 5);
 
 /**
  * Per predicted frame: [realtime, how far corrections moved the drawn view,
  * beyond the player's own movement, and how far this frame's replay moved
  * what the last view showed, before smoothing]
  */
-export const cl_viewcorrections = new netmetric_ring_t(1024, 3);
+export const clViewcorrections = new NetMetricRing(1024, 3);
 
 /**
- * What the view adds to cl_simorg so that a correction decays instead of
+ * What the view adds to clSimorg so that a correction decays instead of
  * snapping (Icaro, no reference). Prediction never reads it.
  */
-export const cl_simsmooth = new Float32Array(3);
+export const clSimsmooth = new Float32Array(3);
 const SMOOTH_MSEC = 100; // time constant of the decay
 const SMOOTH_SNAP = 64; // further out than this, the view snaps
-let _smooth_time = 0;
+let _smoothTime = 0;
 
-// The command CL_PredictMove last predicted into each frame's playerstate
-const _predicted_sequence = new Int32Array(UPDATE_BACKUP).fill(-1);
+// The command clPredictMove last predicted into each frame's playerstate
+const _predictedSequence = new Int32Array(UPDATE_BACKUP).fill(-1);
 // The acknowledged move's predicted origin, held until the server's arrives:
-// CL_SetServerState overwrites the frame's before svc_playerinfo is parsed
+// clSetServerState overwrites the frame's before svc_playerinfo is parsed
 const _ackorigin = new Float32Array(3);
 let _acksequence = -1; // -1 = no comparison pending
 
 // Sequence tracking
 let outgoingSequence = 0; // Next command to send
-let incoming_sequence = 0; // Last acknowledged command from server
+let incomingSequence = 0; // Last acknowledged command from server
 let validsequence = 0; // Last valid packet-entity server sequence (0 = no valid data yet)
-let server_sequence = 0; // Latest server frame sequence received (from svc_serversequence)
-let has_server_state = false; // Have authoritative local player state for prediction baseline
+let serverSequence = 0; // Latest server frame sequence received (from svc_serversequence)
+let hasServerState = false; // Have authoritative local player state for prediction baseline
 
 // Predicted position (used for rendering)
-export const cl_simorg = new Float32Array(3); // Simulated/predicted origin
-export const cl_simvel = new Float32Array(3); // Simulated/predicted velocity
-export const cl_simangles = new Float32Array(3); // Simulated angles
+export const clSimorg = new Float32Array(3); // Simulated/predicted origin
+export const clSimvel = new Float32Array(3); // Simulated/predicted velocity
+export const clSimangles = new Float32Array(3); // Simulated angles
 
 // Estimated latency for timing
-let cls_latency = 0;
+let clsLatency = 0;
 
-// HUD ping readout (Sbar_DrawPing): the last CL_CalcPing result, in ms or
+// HUD ping readout (Sbar_DrawPing): the last clCalcPing result, in ms or
 // -1, and when it was taken. QW's scoreboard asks for new ping times every
 // two seconds (QW/client/sbar.c Sbar_DeathmatchOverlay, cl.last_ping_request).
-let cl_displayping = -1;
-let cl_last_ping_request = 0;
+let clDisplayping = -1;
+let clLastPingRequest = 0;
 
 // Prediction target time, in the realtime / senttime clock. QW stores this
-// in cl.time, but here cl.time stays in server time for CL_LerpPoint,
+// in cl.time, but here cl.time stays in server time for clLerpPoint,
 // dlights and the rest of the NQ client (PRED-1).
-let cl_predtime = 0;
+let clPredtime = 0;
 
 /** Called when we receive server updates to estimate latency */
-export function CL_SetLatency(latency: number): void {
-  cls_latency = latency;
+export function clSetLatency(latency: number): void {
+  clsLatency = latency;
 }
 
 /** Returns the current estimated latency in seconds */
-export function CL_GetLatency(): number {
-  return cls_latency;
+export function clGetLatency(): number {
+  return clsLatency;
 }
 
-// CL_GetOutgoingSequence / CL_GetIncomingSequence
-export function CL_GetOutgoingSequence(): number {
+// clGetOutgoingSequence / clGetIncomingSequence
+export function clGetOutgoingSequence(): number {
   return outgoingSequence;
 }
-export function CL_GetIncomingSequence(): number {
-  return incoming_sequence;
+export function clGetIncomingSequence(): number {
+  return incomingSequence;
 }
 
 /**
  * Called when we receive valid entity/player data from server.
  * Set to 0 to invalidate (e.g., on error or disconnect).
  */
-export function CL_SetValidSequence(seq: number): void {
-  _valid_time = cl.mtime[0];
+export function clSetValidSequence(seq: number): void {
+  _validTime = cl.mtime[0];
   validsequence = seq;
 }
 
 /** Returns the current validsequence value. */
-export function CL_GetValidSequence(): number {
+export function clGetValidSequence(): number {
   return validsequence;
 }
 
 /** Access the prediction frame buffer (indexed by client outgoingSequence). */
-export function CL_GetFrame(seq: number): frame_t {
+export function clGetFrame(seq: number): Frame {
   return frames[seq & UPDATE_MASK];
 }
 
 /**
- * Access the entity frame buffer (indexed by server_sequence).
+ * Access the entity frame buffer (indexed by serverSequence).
  * Separate from prediction frames to avoid namespace conflicts.
  */
-export function CL_GetEntityFrame(seq: number): entity_frame_t {
-  return entity_frames[seq & UPDATE_MASK];
+export function clGetEntityFrame(seq: number): EntityFrame {
+  return entityFrames[seq & UPDATE_MASK];
 }
 
-// CL_GetServerSequence / CL_SetServerSequence
+// clGetServerSequence / clSetServerSequence
 //
 // Server frame sequence tracking for delta compression.
-export function CL_GetServerSequence(): number {
-  return server_sequence;
+export function clGetServerSequence(): number {
+  return serverSequence;
 }
-export function CL_SetServerSequence(seq: number): void {
-  server_sequence = seq;
+export function clSetServerSequence(seq: number): void {
+  serverSequence = seq;
 }
 
 /** Called when server acknowledges a command */
-export function CL_AcknowledgeCommand(sequence: number): void {
+export function clAcknowledgeCommand(sequence: number): void {
   const newestSent = outgoingSequence - 1;
   if (newestSent < 0) {
     return;
@@ -478,7 +476,7 @@ export function CL_AcknowledgeCommand(sequence: number): void {
     sequence = newestSent;
   }
 
-  if (sequence <= incoming_sequence) {
+  if (sequence <= incomingSequence) {
     return;
   }
 
@@ -487,9 +485,9 @@ export function CL_AcknowledgeCommand(sequence: number): void {
     return;
   }
 
-  incoming_sequence = sequence;
+  incomingSequence = sequence;
 
-  if (_predicted_sequence[sequence & UPDATE_MASK] === sequence) {
+  if (_predictedSequence[sequence & UPDATE_MASK] === sequence) {
     vectorCopy(frame.playerstate.origin, _ackorigin);
     _acksequence = sequence;
   } else {
@@ -499,10 +497,10 @@ export function CL_AcknowledgeCommand(sequence: number): void {
   if (frame.senttime > 0) {
     const observedRTT = host_timing.realtime - frame.senttime;
     if (observedRTT >= 0 && observedRTT < 2.0) {
-      if (cls_latency <= 0) {
-        cls_latency = observedRTT;
+      if (clsLatency <= 0) {
+        clsLatency = observedRTT;
       } else {
-        cls_latency = cls_latency * 0.75 + observedRTT * 0.25;
+        clsLatency = clsLatency * 0.75 + observedRTT * 0.25;
       }
     }
   }
@@ -513,21 +511,21 @@ export function CL_AcknowledgeCommand(sequence: number): void {
  * acknowledges a sequence (QW/client/net_chan.c), so nothing is guessed.
  * low is its low 16 bits; now is the ack's arrival time (realtime).
  */
-export function CL_AcknowledgeMove(
+export function clAcknowledgeMove(
   low: number,
   now: number = host_timing.realtime,
 ): void {
   const newestSent = outgoingSequence - 1;
   // below the acknowledged one: stale, or from before a level change
   const sequence = newestSent - ((newestSent - low) & 0xffff);
-  if (newestSent < 0 || sequence <= incoming_sequence) {
+  if (newestSent < 0 || sequence <= incomingSequence) {
     return;
   }
 
-  CL_AcknowledgeCommand(sequence);
+  clAcknowledgeCommand(sequence);
   // QW/client/cl_parse.c CL_ParseClientdata: frame->receivedtime = realtime
   const frame = frames[sequence & UPDATE_MASK];
-  if (incoming_sequence === sequence && frame.receivedtime === -1) {
+  if (incomingSequence === sequence && frame.receivedtime === -1) {
     frame.receivedtime = now;
   }
 }
@@ -547,9 +545,9 @@ export function CL_AcknowledgeMove(
  * sample is 0 or 50 ms.
  *
  * Deviation: returns -1, not QW's 9999, when there is no sample, so the caller
- * can fall back to cl.server_ping (loopback has none).
+ * can fall back to cl.serverPing (loopback has none).
  */
-export function CL_CalcPing(): number {
+export function clCalcPing(): number {
   let ping = 0;
   let count = 0;
   for (let i = 0; i < UPDATE_BACKUP; i++) {
@@ -558,7 +556,7 @@ export function CL_CalcPing(): number {
       continue;
     }
 
-    // QW's "Odd latency" bounds (CL_ParseClientdata)
+    // QW's "Odd latency" bounds (clParseClientdata)
     const latency = frame.receivedtime - frame.senttime;
     if (latency < 0 || latency > 1.0) {
       continue;
@@ -577,22 +575,22 @@ export function CL_CalcPing(): number {
 
 /**
  * The ping the HUD shows, in ms, or -1 if there is no client measurement.
- * Refreshed from CL_CalcPing every two seconds, as QW's scoreboard refreshes
+ * Refreshed from clCalcPing every two seconds, as QW's scoreboard refreshes
  * its ping times (QW/client/sbar.c). Until the first sample it keeps trying
  * every call.
  */
-export function CL_GetDisplayPing(now: number): number {
-  if (cl_displayping === -1 || now - cl_last_ping_request > 2) {
-    cl_last_ping_request = now;
-    cl_displayping = CL_CalcPing();
+export function clGetDisplayPing(now: number): number {
+  if (clDisplayping === -1 || now - clLastPingRequest > 2) {
+    clLastPingRequest = now;
+    clDisplayping = clCalcPing();
   }
 
-  return cl_displayping;
+  return clDisplayping;
 }
 
 /** Store a command for prediction replay */
-export function CL_StoreCommand(
-  cmd: pm_usercmd_t,
+export function clStoreCommand(
+  cmd: PmUsercmd,
   senttime: number,
   impulse: number = 0,
   viewtime: number = -1,
@@ -621,46 +619,47 @@ export function CL_StoreCommand(
 
 // Movetype for the local prediction run: the view player's movetype from its
 // last playerinfo (PF_NOCLIP / PF_FLY)
-let _cl_predmovetype = PM_MOVETYPE_WALK;
+let _clPredmovetype = PM_MOVETYPE_WALK;
 // The view player's movetype from its last playerinfo (PF_NOCLIP / PF_FLY)
-let _cl_servermovetype = PM_MOVETYPE_WALK;
+let _clServermovetype = PM_MOVETYPE_WALK;
 // Seconds of the view player's teleport_time left, from its last playerinfo
-let _cl_serverteleport = 0;
+let _clServerteleport = 0;
 
 // Temporary player state for other-player prediction
-const _predFrom = new player_state_t();
-const _predTo = new player_state_t();
+const _predFrom = new PlayerState();
+const _predTo = new PlayerState();
 
-// Cached buffers for CL_PredictUsercmd split-command path (Golden Rule #4)
-const _splitTemp = [new player_state_t(), new player_state_t()];
+// Cached buffers for clPredictUsercmd split-command path (Golden Rule #4)
+const _splitTemp = [new PlayerState(), new PlayerState()];
 // The longest move CL_PredictUsercmd runs, in msec (FTEQW cl_pred.c's cap)
 const MAX_PRED_MSEC = 1000;
 
 /**
  * Calculate predicted positions for all other players.
- * Uses full physics prediction (CL_PredictUsercmd) when movement commands
+ * Uses full physics prediction (clPredictUsercmd) when movement commands
  * are available from svc_playerinfo, otherwise the server position.
  * Ported from QuakeWorld cl_ents.c
  *
- * Every call starts from the server state (state_origin / state_velocity),
+ * Every call starts from the server state (stateOrigin / stateVelocity),
  * so calling this more than once per frame doesn't compound the
  * extrapolation. Other players are traced against the world and brush
- * entities only, as in QW, where CL_PredictMove has restored numphysent
- * before CL_SetUpPlayerPrediction(true) runs. The physents are built here,
- * so the result does not depend on whatever the last CL_PredictMove left in
+ * entities only, as in QW, where clPredictMove has restored numphysent
+ * before clSetUpPlayerPrediction(true) runs. The physents are built here,
+ * so the result does not depend on whatever the last clPredictMove left in
  * pmove (it also includes the player being predicted), and it also works on
- * a listen server, where CL_PredictMove never runs.
+ * a listen server, where clPredictMove never runs.
  *
  * Not in QW: unless cl_predict_players is set, other players are not
- * extrapolated but put `frac` (CL_LerpPoint's) of the way from the previous
+ * extrapolated but put `frac` (clLerpPoint's) of the way from the previous
  * snapshot to the newest. dopred = false gives the newest (demo playback).
+ * @see QW/client/cl_ents.c CL_SetUpPlayerPrediction
  */
-export function CL_SetUpPlayerPrediction(
+export function clSetUpPlayerPrediction(
   dopred: boolean,
   frac: number = 1,
 ): void {
   // Calculate player time - slightly ahead to compensate for latency
-  let playertime = host_timing.realtime - cls_latency + 0.02;
+  let playertime = host_timing.realtime - clsLatency + 0.02;
   if (playertime > host_timing.realtime) {
     playertime = host_timing.realtime;
   }
@@ -670,13 +669,13 @@ export function CL_SetUpPlayerPrediction(
 
   // Process all potential player slots
   // Ported from QW cl_ents.c - reads from predicted_players[] data
-  // (populated by CL_SetPlayerInfo from svc_playerinfo messages)
+  // (populated by clSetPlayerInfo from svc_playerinfo messages)
   for (let j = 0; j < MAX_CLIENTS; j++) {
-    const pplayer = predicted_players[j];
+    const pplayer = predictedPlayers[j];
 
     // QuakeWorld behavior: only consider players updated in the current
     // server frame. This avoids stale players lingering as active.
-    if (pplayer.serverSequence !== server_sequence) {
+    if (pplayer.serverSequence !== serverSequence) {
       pplayer.active = false;
       continue;
     }
@@ -691,18 +690,18 @@ export function CL_SetUpPlayerPrediction(
 
     // For the local player, use our predicted position
     if (j + 1 === cl.viewentity) {
-      if (cl_state.cl_prediction_active) {
-        vectorCopy(cl_simorg, pplayer.origin);
-        vectorCopy(cl_simvel, pplayer.velocity);
+      if (clState.clPredictionActive) {
+        vectorCopy(clSimorg, pplayer.origin);
+        vectorCopy(clSimvel, pplayer.velocity);
       } else {
-        vectorCopy(pplayer.state_origin, pplayer.origin);
-        vectorCopy(pplayer.state_velocity, pplayer.velocity);
+        vectorCopy(pplayer.stateOrigin, pplayer.origin);
+        vectorCopy(pplayer.stateVelocity, pplayer.velocity);
       }
       continue;
     }
 
-    vectorCopy(pplayer.state_origin, pplayer.origin);
-    vectorCopy(pplayer.state_velocity, pplayer.velocity);
+    vectorCopy(pplayer.stateOrigin, pplayer.origin);
+    vectorCopy(pplayer.stateVelocity, pplayer.velocity);
     vectorCopy(pplayer.cmd.angles, pplayer.angles);
 
     if (dopred === false) {
@@ -711,10 +710,10 @@ export function CL_SetUpPlayerPrediction(
 
     if (cl_predict_players.value === 0) {
       // at the render time (cl_lerp.ts); not in its snapshot yet, the newest
-      if (CL_LerpFromSequence() < 0) {
-        CL_InterpolatePlayer(pplayer, frac);
+      if (clLerpFromSequence() < 0) {
+        clInterpolatePlayer(pplayer, frac);
       } else {
-        CL_LerpPlayer(j, pplayer.origin, pplayer.angles);
+        clLerpPlayer(j, pplayer.origin, pplayer.angles);
       }
       continue;
     }
@@ -738,19 +737,19 @@ export function CL_SetUpPlayerPrediction(
     }
 
     if (physentsReady === false) {
-      CL_SetPhysentsWorld();
+      clSetPhysentsWorld();
       physentsReady = true;
     }
 
     // Build player state from svc_playerinfo data
     _predFrom.clear();
-    vectorCopy(pplayer.state_origin, _predFrom.origin);
-    vectorCopy(pplayer.state_velocity, _predFrom.velocity);
+    vectorCopy(pplayer.stateOrigin, _predFrom.origin);
+    vectorCopy(pplayer.stateVelocity, _predFrom.velocity);
     vectorCopy(pplayer.cmd.angles, _predFrom.viewangles);
     _predFrom.weaponframe = pplayer.weaponframe;
     // FL_ONGROUND is not sent for other players; estimate it
     if (nq) {
-      _predFrom.onground = PM_NQ_CheckGround(
+      _predFrom.onground = pmNQCheckGround(
         _predFrom.origin,
         _predFrom.velocity,
       );
@@ -760,7 +759,7 @@ export function CL_SetUpPlayerPrediction(
     pplayer.cmd.msec = msec;
 
     // Run full physics prediction
-    CL_PredictUsercmd(_predFrom, _predTo, pplayer.cmd, false, false);
+    clPredictUsercmd(_predFrom, _predTo, pplayer.cmd, false, false);
 
     // Use the predicted result
     vectorCopy(_predTo.origin, pplayer.origin);
@@ -769,47 +768,47 @@ export function CL_SetUpPlayerPrediction(
 
 /**
  * Ironwail cl_main.c CL_RelinkEntities' lerp of origin and angles, for a
- * player: CL_SetPlayerInfo has made prev equal the newest where there is
+ * player: clSetPlayerInfo has made prev equal the newest where there is
  * nothing to lerp from.
  */
-function CL_InterpolatePlayer(pplayer: predicted_player_t, frac: number) {
+function clInterpolatePlayer(pplayer: PredictedPlayer, frac: number) {
   for (let i = 0; i < 3; i++) {
-    pplayer.origin[i] = pplayer.prev_origin[i] +
-      frac * (pplayer.state_origin[i] - pplayer.prev_origin[i]);
+    pplayer.origin[i] = pplayer.prevOrigin[i] +
+      frac * (pplayer.stateOrigin[i] - pplayer.prevOrigin[i]);
 
-    let d = pplayer.cmd.angles[i] - pplayer.prev_angles[i];
+    let d = pplayer.cmd.angles[i] - pplayer.prevAngles[i];
     if (d > 180) {
       d -= 360;
     } else if (d < -180) {
       d += 360;
     }
-    pplayer.angles[i] = pplayer.prev_angles[i] + frac * d;
+    pplayer.angles[i] = pplayer.prevAngles[i] + frac * d;
   }
 }
 
 /**
  * Whether the new snapshot has nothing to be lerped from: the player was not
  * in the previous message (Ironwail CL_ParseUpdate's forcelink), or moved over
- * 100 units on an axis, a teleport (CL_RelinkEntities).
+ * 100 units on an axis, a teleport (clRelinkEntities).
  */
-function CL_PlayerSnaps(pplayer: predicted_player_t, origin: Vec3Read) {
+function clPlayerSnaps(pplayer: PredictedPlayer, origin: Vec3Read) {
   return pplayer.mtime !== cl.mtime[1] ||
-    Math.abs(origin[0] - pplayer.state_origin[0]) > 100 ||
-    Math.abs(origin[1] - pplayer.state_origin[1]) > 100 ||
-    Math.abs(origin[2] - pplayer.state_origin[2]) > 100;
+    Math.abs(origin[0] - pplayer.stateOrigin[0]) > 100 ||
+    Math.abs(origin[1] - pplayer.stateOrigin[1]) > 100 ||
+    Math.abs(origin[2] - pplayer.stateOrigin[2]) > 100;
 }
 
 // Moving brush entities (lifts, doors, trains). Not in QW, whose
-// CL_SetSolidEntities leaves every one at its snapshot origin, so a replay
+// clSetSolidEntities leaves every one at its snapshot origin, so a replay
 // that runs past the snapshot is off by the brush's travel in that time. Here
 // the last two snapshots give each one a velocity, and the replay moves it on
 // as the NQ server does (WinQuake sv_phys.c): the player moves first, then
 // the pusher, which takes along a rider or whatever it moves into
 // (svPushMove). Turning brushes (svPushRotate) are not predicted.
 
-// Server time of the packet entities in validsequence: CL_SetServerState runs
+// Server time of the packet entities in validsequence: clSetServerState runs
 // on svc_playerinfo, before they are parsed
-let _valid_time = 0;
+let _validTime = 0;
 
 // A snapshot further than this from the last one says nothing about velocity
 const MOVER_MAX_GAP = 0.5;
@@ -823,86 +822,86 @@ const MOVER_MAX_TRAVEL = 48;
 
 // The brush entities of the last two snapshots, in entity number order, and
 // the newer one's velocities (Golden Rule #4)
-const _brush_num = [
+const _brushNum = [
   new Int32Array(MAX_PHYSENTS),
   new Int32Array(MAX_PHYSENTS),
 ];
-const _brush_origin = [
+const _brushOrigin = [
   new Float32Array(3 * MAX_PHYSENTS),
   new Float32Array(3 * MAX_PHYSENTS),
 ];
-const _brush_velocity = new Float32Array(3 * MAX_PHYSENTS);
-const _brush_count = [0, 0];
-let _brush_flip = 0; // which holds the newer one
-let _brush_time = -1; // its server time
+const _brushVelocity = new Float32Array(3 * MAX_PHYSENTS);
+const _brushCount = [0, 0];
+let _brushFlip = 0; // which holds the newer one
+let _brushTime = -1; // its server time
 
-// The physents in motion during CL_PredictMove, and their snapshot origins
-const _mover_physent = new Int32Array(MAX_PHYSENTS);
-const _mover_brush = new Int32Array(MAX_PHYSENTS);
-const _mover_base = new Float32Array(3 * MAX_PHYSENTS);
-const _mover_limit = new Float64Array(MAX_PHYSENTS); // msec it is moved on
-let _mover_count = 0;
-const _mover_point = new Float32Array(3);
+// The physents in motion during clPredictMove, and their snapshot origins
+const _moverPhysent = new Int32Array(MAX_PHYSENTS);
+const _moverBrush = new Int32Array(MAX_PHYSENTS);
+const _moverBase = new Float32Array(3 * MAX_PHYSENTS);
+const _moverLimit = new Float64Array(MAX_PHYSENTS); // msec it is moved on
+let _moverCount = 0;
+const _moverPoint = new Float32Array(3);
 
-function CL_ResetMovers() {
-  _brush_count[0] = 0;
-  _brush_count[1] = 0;
-  _brush_time = -1;
-  _mover_count = 0;
+function clResetMovers() {
+  _brushCount[0] = 0;
+  _brushCount[1] = 0;
+  _brushTime = -1;
+  _moverCount = 0;
 }
 
 /** Takes each brush entity's velocity from the snapshot at server time time */
-function CL_TrackMovers(time: number) {
-  const delta = time - _brush_time;
+function clTrackMovers(time: number) {
+  const delta = time - _brushTime;
   if (delta === 0) {
     return;
   }
-  const usable = _brush_time >= 0 && delta > 0 && delta <= MOVER_MAX_GAP;
-  _brush_time = time;
+  const usable = _brushTime >= 0 && delta > 0 && delta <= MOVER_MAX_GAP;
+  _brushTime = time;
 
-  const last = _brush_flip;
-  _brush_flip ^= 1;
-  const num = _brush_num[_brush_flip];
-  const origin = _brush_origin[_brush_flip];
+  const last = _brushFlip;
+  _brushFlip ^= 1;
+  const num = _brushNum[_brushFlip];
+  const origin = _brushOrigin[_brushFlip];
   let count = 0;
   let old = 0;
 
-  const eframe = entity_frames[validsequence & UPDATE_MASK];
-  const pak = eframe.packet_entities;
-  const total = validsequence === 0 || eframe.invalid ? 0 : pak.num_entities;
+  const eframe = entityFrames[validsequence & UPDATE_MASK];
+  const pak = eframe.packetEntities;
+  const total = validsequence === 0 || eframe.invalid ? 0 : pak.numEntities;
   for (let i = 0; i < total && count < MAX_PHYSENTS; i++) {
     const state = pak.entities[i];
     if ((state.solid & PS_BSP) === 0) {
       continue;
     }
 
-    while (old < _brush_count[last] && _brush_num[last][old] < state.number) {
+    while (old < _brushCount[last] && _brushNum[last][old] < state.number) {
       old++;
     }
-    const known = usable && old < _brush_count[last] &&
-      _brush_num[last][old] === state.number;
+    const known = usable && old < _brushCount[last] &&
+      _brushNum[last][old] === state.number;
     let speed = 0;
     for (let j = 0; j < 3; j++) {
       const at = 3 * count + j;
       origin[at] = state.origin[j];
-      _brush_velocity[at] = known ?
-        (origin[at] - _brush_origin[last][3 * old + j]) / delta :
+      _brushVelocity[at] = known ?
+        (origin[at] - _brushOrigin[last][3 * old + j]) / delta :
         0;
-      speed = Math.max(speed, Math.abs(_brush_velocity[at]));
+      speed = Math.max(speed, Math.abs(_brushVelocity[at]));
     }
     if (speed > MOVER_MAX_SPEED) {
-      _brush_velocity.fill(0, 3 * count, 3 * count + 3);
+      _brushVelocity.fill(0, 3 * count, 3 * count + 3);
     }
     num[count++] = state.number;
   }
-  _brush_count[_brush_flip] = count;
+  _brushCount[_brushFlip] = count;
 }
 
-/** Lists the physents in motion, after CL_SetupPMove built them */
-function CL_FindMovers() {
-  _mover_count = 0;
-  const num = _brush_num[_brush_flip];
-  const count = _brush_count[_brush_flip];
+/** Lists the physents in motion, after clSetupPMove built them */
+function clFindMovers() {
+  _moverCount = 0;
+  const num = _brushNum[_brushFlip];
+  const count = _brushCount[_brushFlip];
   for (let i = 1; i < pmove.numphysent; i++) {
     const pent = pmove.physents[i];
     if (pent.model === null) {
@@ -916,57 +915,57 @@ function CL_FindMovers() {
       continue;
     }
     const at = 3 * brush;
-    const x = _brush_velocity[at];
-    const y = _brush_velocity[at + 1];
-    const z = _brush_velocity[at + 2];
+    const x = _brushVelocity[at];
+    const y = _brushVelocity[at + 1];
+    const z = _brushVelocity[at + 2];
     const speed = Math.sqrt(x * x + y * y + z * z);
     if (speed === 0) {
       continue;
     }
-    _mover_limit[_mover_count] = Math.min(
+    _moverLimit[_moverCount] = Math.min(
       MOVER_MAX_MSEC,
       MOVER_MAX_TRAVEL / speed * 1000,
     );
-    _mover_physent[_mover_count] = i;
-    _mover_brush[_mover_count] = brush;
+    _moverPhysent[_moverCount] = i;
+    _moverBrush[_moverCount] = brush;
     for (let j = 0; j < 3; j++) {
-      _mover_base[3 * _mover_count + j] = pent.origin[j];
+      _moverBase[3 * _moverCount + j] = pent.origin[j];
     }
-    _mover_count++;
+    _moverCount++;
   }
 }
 
 /** Puts moving brush i where it is msec past the snapshot */
-function CL_PlaceMover(i: number, msec: number) {
-  const origin = pmove.physents[_mover_physent[i]].origin;
-  const brush = 3 * _mover_brush[i];
-  const seconds = Math.min(msec, _mover_limit[i]) / 1000;
+function clPlaceMover(i: number, msec: number) {
+  const origin = pmove.physents[_moverPhysent[i]].origin;
+  const brush = 3 * _moverBrush[i];
+  const seconds = Math.min(msec, _moverLimit[i]) / 1000;
   for (let j = 0; j < 3; j++) {
-    origin[j] = _mover_base[3 * i + j] + _brush_velocity[brush + j] * seconds;
+    origin[j] = _moverBase[3 * i + j] + _brushVelocity[brush + j] * seconds;
   }
 }
 
-function CL_PlaceMovers(msec: number) {
-  for (let i = 0; i < _mover_count; i++) {
-    CL_PlaceMover(i, msec);
+function clPlaceMovers(msec: number) {
+  for (let i = 0; i < _moverCount; i++) {
+    clPlaceMover(i, msec);
   }
 }
 
 /**
  * Draws the first count moving brushes msec past the snapshot, the time of the
- * view, so a rider stays on the floor it was predicted on. CL_RelinkEntities,
+ * view, so a rider stays on the floor it was predicted on. clRelinkEntities,
  * which runs first, has lerped them between the last two snapshots.
  */
-function CL_DrawMovers(count: number, msec: number) {
+function clDrawMovers(count: number, msec: number) {
   for (let i = 0; i < count; i++) {
-    const pent = pmove.physents[_mover_physent[i]];
-    const ent = cl_entities[pent.info];
+    const pent = pmove.physents[_moverPhysent[i]];
+    const ent = clEntities[pent.info];
     if (ent.model !== pent.model) {
       continue; // not drawn this frame
     }
-    CL_PlaceMover(i, msec);
+    clPlaceMover(i, msec);
     vectorCopy(pent.origin, ent.origin);
-    CL_PlaceMover(i, 0);
+    clPlaceMover(i, 0);
   }
 }
 
@@ -976,32 +975,32 @@ function CL_DrawMovers(count: number, msec: number) {
  * Anything else stops the player where it is (svPushMove would reverse the
  * brush instead, which the next snapshot shows).
  */
-function CL_RunMovers(from: number, to: number) {
-  for (let i = 0; i < _mover_count; i++) {
-    const travel = (Math.min(to, _mover_limit[i]) -
-      Math.min(from, _mover_limit[i])) / 1000;
+function clRunMovers(from: number, to: number) {
+  for (let i = 0; i < _moverCount; i++) {
+    const travel = (Math.min(to, _moverLimit[i]) -
+      Math.min(from, _moverLimit[i])) / 1000;
     if (travel <= 0) {
       continue;
     }
 
-    const index = _mover_physent[i];
+    const index = _moverPhysent[i];
     // The ground a unit down, not pmove's onground: a step too short for
     // gravity to reach the floor again leaves that unset
     let carried = false;
     if (pmove.velocity[2] <= 180) {
-      vectorCopy(pmove.origin, _mover_point);
-      _mover_point[2] -= 1;
-      const trace = PM_PlayerMove(pmove.origin, _mover_point);
+      vectorCopy(pmove.origin, _moverPoint);
+      _moverPoint[2] -= 1;
+      const trace = pmPlayerMove(pmove.origin, _moverPoint);
       carried = trace.ent === index && trace.plane.normal[2] >= 0.7;
     }
 
-    CL_PlaceMover(i, to);
+    clPlaceMover(i, to);
     const pent = pmove.physents[index];
     if (!carried) {
       const hull = pent.model!.hulls[1];
-      vectorSubtract(pmove.origin, pent.origin, _mover_point);
+      vectorSubtract(pmove.origin, pent.origin, _moverPoint);
       if (
-        PM_HullPointContents(hull, hull.firstclipnode, _mover_point) !==
+        pmHullPointContents(hull, hull.firstclipnode, _moverPoint) !==
           CONTENTS_SOLID
       ) {
         continue;
@@ -1010,14 +1009,14 @@ function CL_RunMovers(from: number, to: number) {
 
     // svPushEntity: the move is traced without the pusher, so a player on
     // its very surface still goes with it
-    const brush = 3 * _mover_brush[i];
+    const brush = 3 * _moverBrush[i];
     for (let j = 0; j < 3; j++) {
-      _mover_point[j] = pmove.origin[j] + _brush_velocity[brush + j] * travel;
+      _moverPoint[j] = pmove.origin[j] + _brushVelocity[brush + j] * travel;
     }
     const end = --pmove.numphysent;
     pmove.physents[index] = pmove.physents[end];
     pmove.physents[end] = pent;
-    const trace = PM_PlayerMove(pmove.origin, _mover_point);
+    const trace = pmPlayerMove(pmove.origin, _moverPoint);
     pmove.physents[end] = pmove.physents[index];
     pmove.physents[index] = pent;
     pmove.numphysent++;
@@ -1029,10 +1028,10 @@ function CL_RunMovers(from: number, to: number) {
 
 /**
  * physents[0] = world, then the solid brush entities. QW does this in
- * CL_SetSolidEntities, called once per parsed packet; the port rebuilds it
+ * clSetSolidEntities, called once per parsed packet; the port rebuilds it
  * for each user so stale player boxes are never left behind.
  */
-function CL_SetPhysentsWorld() {
+function clSetPhysentsWorld() {
   pmove.numphysent = 0;
 
   if (cl.worldmodel != null) {
@@ -1044,7 +1043,7 @@ function CL_SetPhysentsWorld() {
   }
 
   // Add brush entities (doors, platforms) as collision objects
-  CL_SetSolidEntities();
+  clSetSolidEntities();
 }
 
 /**
@@ -1070,23 +1069,24 @@ function skinContents(skin: number): number {
  *
  * Brush entities go in first, so a crowd of monsters can't push a door or
  * lift out of a full physents list.
+ * @see QW/client/cl_ents.c CL_SetSolidEntities
  */
-function CL_SetSolidEntities() {
+function clSetSolidEntities() {
   if (validsequence === 0) {
     return;
   }
 
-  const eframe = entity_frames[validsequence & UPDATE_MASK];
+  const eframe = entityFrames[validsequence & UPDATE_MASK];
   if (eframe.invalid) {
     return;
   }
 
-  const pak = eframe.packet_entities;
+  const pak = eframe.packetEntities;
 
   // Build solid physents from the current packet-entity snapshot.
   // This mirrors QuakeWorld's CL_SetSolidEntities, which uses the
-  // authoritative frame data rather than potentially stale cl_entities.
-  for (let i = 0; i < pak.num_entities; i++) {
+  // authoritative frame data rather than potentially stale clEntities.
+  for (let i = 0; i < pak.numEntities; i++) {
     const state = pak.entities[i];
     if ((state.solid & PS_BSP) === 0 || state.modelindex === 0) {
       continue;
@@ -1118,7 +1118,7 @@ function CL_SetSolidEntities() {
     pmove.numphysent++;
   }
 
-  for (let i = 0; i < pak.num_entities; i++) {
+  for (let i = 0; i < pak.numEntities; i++) {
     const state = pak.entities[i];
     if ((state.solid & PS_BOX) === 0) {
       continue;
@@ -1143,16 +1143,17 @@ function CL_SetSolidEntities() {
  * Set up pmove state for prediction of the local player: world, brush
  * entities, then other players at their server positions.
  */
-function CL_SetupPMove() {
-  CL_SetPhysentsWorld();
+function clSetupPMove() {
+  clSetPhysentsWorld();
 }
 
 /**
  * Add other players as collision entities for prediction.
  * Ported from QuakeWorld cl_ents.c. QW uses the positions from
- * CL_SetUpPlayerPrediction(false), i.e. the server positions.
+ * clSetUpPlayerPrediction(false), i.e. the server positions.
+ * @see QW/client/cl_ents.c CL_SetSolidPlayers
  */
-function CL_SetSolidPlayers(playernum: number) {
+function clSetSolidPlayers(playernum: number) {
   if (cl_solid_players.value === 0) {
     return;
   }
@@ -1163,10 +1164,10 @@ function CL_SetSolidPlayers(playernum: number) {
       break;
     }
 
-    const pplayer = predicted_players[j];
+    const pplayer = predictedPlayers[j];
 
     // not present this frame
-    if (pplayer.serverSequence !== server_sequence || pplayer.modelindex <= 0) {
+    if (pplayer.serverSequence !== serverSequence || pplayer.modelindex <= 0) {
       continue;
     }
 
@@ -1183,9 +1184,9 @@ function CL_SetSolidPlayers(playernum: number) {
     // Add as a solid physics entity using the server position
     const pent = pmove.physents[pmove.numphysent];
     pent.model = null; // Use box collision, not BSP
-    vectorCopy(pplayer.state_origin, pent.origin);
-    vectorCopy(player_mins, pent.mins);
-    vectorCopy(player_maxs, pent.maxs);
+    vectorCopy(pplayer.stateOrigin, pent.origin);
+    vectorCopy(playerMins, pent.mins);
+    vectorCopy(playerMaxs, pent.maxs);
     pent.info = j; // Store player number
     pent.contents = 0;
 
@@ -1197,14 +1198,14 @@ function CL_SetSolidPlayers(playernum: number) {
  * Get the predicted position for a player (for rendering).
  * Returns null if player is not active.
  */
-export function CL_GetPredictedPlayer(
+export function clGetPredictedPlayer(
   playernum: number,
-): predicted_player_t | null {
+): PredictedPlayer | null {
   if (playernum < 0 || playernum >= MAX_CLIENTS) {
     return null;
   }
 
-  const pplayer = predicted_players[playernum];
+  const pplayer = predictedPlayers[playernum];
   if (!pplayer.active) {
     return null;
   }
@@ -1213,10 +1214,10 @@ export function CL_GetPredictedPlayer(
 }
 
 /**
- * Called from CL_ParsePlayerInfo to set player state from server.
+ * Called from clParsePlayerInfo to set player state from server.
  * This stores the QuakeWorld-style player info for prediction.
  */
-export function CL_SetPlayerInfo(
+export function clSetPlayerInfo(
   playernum: number,
   origin: Vec3Read,
   velocity: Vec3Read,
@@ -1226,7 +1227,7 @@ export function CL_SetPlayerInfo(
   effects: number,
   weaponframe: number,
   msec: number,
-  cmd: player_usercmd_t | null,
+  cmd: PlayerUsercmd | null,
   modelindex: number | null,
   teleport: number,
   alpha: number = 0,
@@ -1235,48 +1236,48 @@ export function CL_SetPlayerInfo(
     return;
   }
 
-  const pplayer = predicted_players[playernum];
+  const pplayer = predictedPlayers[playernum];
 
-  // before state_origin and serverSequence are overwritten
+  // before stateOrigin and serverSequence are overwritten
   if (playernum + 1 !== cl.viewentity && pplayer.serverSequence >= 0) {
-    CL_RecordPlayerMove(playernum, pplayer, origin);
+    clRecordPlayerMove(playernum, pplayer, origin);
   }
 
   // QW cl_ents.c CL_ParsePlayerinfo's parsecounttime: when the acknowledged
-  // command was sent, so CL_SetUpPlayerPrediction's latency cancels out.
+  // command was sent, so clSetUpPlayerPrediction's latency cancels out.
   // Arrival time where no command is acknowledged (demos).
-  const acked = frames[incoming_sequence & UPDATE_MASK];
-  const sent = acked.sequence === incoming_sequence && acked.senttime > 0 ?
+  const acked = frames[incomingSequence & UPDATE_MASK];
+  const sent = acked.sequence === incomingSequence && acked.senttime > 0 ?
     acked.senttime :
     host_timing.realtime;
 
   // What to lerp from, before the state is overwritten. A second message
   // with the same server time (paused) leaves it.
   const repeat = pplayer.mtime === cl.mtime[0];
-  const snap = repeat === false && CL_PlayerSnaps(pplayer, origin);
+  const snap = repeat === false && clPlayerSnaps(pplayer, origin);
   if (repeat === false && snap === false) {
-    vectorCopy(pplayer.state_origin, pplayer.prev_origin);
-    vectorCopy(pplayer.cmd.angles, pplayer.prev_angles);
+    vectorCopy(pplayer.stateOrigin, pplayer.prevOrigin);
+    vectorCopy(pplayer.cmd.angles, pplayer.prevAngles);
   }
 
   pplayer.active = true;
   pplayer.msgtime = sent - msec * 0.001;
   pplayer.mtime = cl.mtime[0];
-  pplayer.serverSequence = server_sequence;
+  pplayer.serverSequence = serverSequence;
 
   if (playernum + 1 === cl.viewentity) {
-    _cl_servermovetype = (flags & PF_NOCLIP) !== 0 ?
+    _clServermovetype = (flags & PF_NOCLIP) !== 0 ?
       PM_MOVETYPE_NOCLIP :
       (flags & PF_FLY) !== 0 ?
       PM_MOVETYPE_FLY :
       PM_MOVETYPE_WALK;
-    _cl_serverteleport = (flags & PF_TELEPORT) !== 0 ?
+    _clServerteleport = (flags & PF_TELEPORT) !== 0 ?
       (teleport || 0) * 0.01 :
       0;
   }
 
-  vectorCopy(origin, pplayer.state_origin);
-  vectorCopy(velocity, pplayer.state_velocity);
+  vectorCopy(origin, pplayer.stateOrigin);
+  vectorCopy(velocity, pplayer.stateVelocity);
   vectorCopy(origin, pplayer.origin);
   vectorCopy(velocity, pplayer.velocity);
   pplayer.frame = frame;
@@ -1301,8 +1302,8 @@ export function CL_SetPlayerInfo(
     pplayer.cmd.impulse = cmd.impulse;
   }
 
-  CL_LerpRecordPlayer(
-    server_sequence,
+  clLerpRecordPlayer(
+    serverSequence,
     playernum,
     origin,
     pplayer.cmd.angles,
@@ -1310,38 +1311,38 @@ export function CL_SetPlayerInfo(
   );
 
   if (snap) {
-    vectorCopy(origin, pplayer.prev_origin);
-    vectorCopy(pplayer.cmd.angles, pplayer.prev_angles);
+    vectorCopy(origin, pplayer.prevOrigin);
+    vectorCopy(pplayer.cmd.angles, pplayer.prevAngles);
   }
 
   // If this is the local player, bridge QW-style svc_playerinfo data
   // into the NQ-style entity system. Players are excluded from
-  // svc_packetentities, so cl_entities[viewentity] is never updated
-  // by entity updates. Without this, the NQ camera (V_CalcRefdef)
+  // svc_packetentities, so clEntities[viewentity] is never updated
+  // by entity updates. Without this, the NQ camera (vCalcRefdef)
   // reads stale [0,0,0] from the entity.
   if (playernum + 1 === cl.viewentity) {
-    const ent = cl_entities[cl.viewentity];
+    const ent = clEntities[cl.viewentity];
 
-    // Update entity origin directly — V_CalcRefdef reads ent.origin
+    // Update entity origin directly — vCalcRefdef reads ent.origin
     // for the camera position in single player (sv.active).
-    // CL_RelinkEntities may skip this entity (null model), so we
+    // clRelinkEntities may skip this entity (null model), so we
     // can't rely on it to interpolate msg_origins into ent.origin.
     vectorCopy(origin, ent.origin);
 
-    // Also update msg_origins for interpolation if CL_RelinkEntities
+    // Also update msg_origins for interpolation if clRelinkEntities
     // does process the entity (e.g., after model is set)
     vectorCopy(ent.msgOrigins[0], ent.msgOrigins[1]);
     vectorCopy(origin, ent.msgOrigins[0]);
 
-    // Update msgtime so CL_RelinkEntities doesn't cull the entity
+    // Update msgtime so clRelinkEntities doesn't cull the entity
     ent.msgtime = cl.mtime[0];
 
     if (_acksequence >= 0) {
-      CL_RecordPredictionError(origin);
+      clRecordPredictionError(origin);
     }
 
-    // Update prediction frame for CL_PredictMove (multiplayer path)
-    CL_SetServerState(origin, velocity, cl.onground);
+    // Update prediction frame for clPredictMove (multiplayer path)
+    clSetServerState(origin, velocity, cl.onground);
   }
 }
 
@@ -1350,19 +1351,19 @@ export function CL_SetPlayerInfo(
 // view's holds 17 s at 60 fps), so the figures are also taken just before the
 // first record written there.
 
-/** Per metric in CL_NetStats: count, mean, p95, seconds the records span */
+/** Per metric in clNetStats: count, mean, p95, seconds the records span */
 const NETSTATS_STRIDE = 4;
 const NETSTATS_NAMES = ["pred error", "view corr", "remote step"] as const;
-const _netstats_sorted = new Float64Array(cl_playermoves.capacity);
-const _netstats_live = new Float64Array(
+const _netstatsSorted = new Float64Array(clPlayermoves.capacity);
+const _netstatsLive = new Float64Array(
   NETSTATS_NAMES.length * NETSTATS_STRIDE,
 );
-const _netstats_held = new Float64Array(_netstats_live.length);
-let _netstats_has_held = false;
+const _netstatsHeld = new Float64Array(_netstatsLive.length);
+let _netstatsHasHeld = false;
 /** No record has been written with the console or the menu up */
-let _netstats_playing = false;
+let _netstatsPlaying = false;
 
-function CL_NetStatsMenuUp(): boolean {
+function clNetStatsMenuUp(): boolean {
   return keyState.keyDest === key_console ||
     keyState.keyDest === key_menu;
 }
@@ -1371,10 +1372,10 @@ function CL_NetStatsMenuUp(): boolean {
  * One ring's figures into out at at. valueAt is the record's field to sum up,
  * or -1 for the distance from the predicted origin to the server's.
  */
-function CL_NetStat(
+function clNetStat(
   out: Float64Array,
   at: number,
-  ring: netmetric_ring_t,
+  ring: NetMetricRing,
   timeAt: number,
   valueAt: number,
 ) {
@@ -1390,37 +1391,37 @@ function CL_NetStat(
       data[r + 6] - data[r + 3],
       data[r + 7] - data[r + 4],
     );
-    _netstats_sorted[i] = value;
+    _netstatsSorted[i] = value;
     sum += value;
     oldest = Math.min(oldest, data[r + timeAt]);
     newest = Math.max(newest, data[r + timeAt]);
   }
 
   // unused slots sort to the end
-  _netstats_sorted.fill(Infinity, count);
-  _netstats_sorted.sort();
+  _netstatsSorted.fill(Infinity, count);
+  _netstatsSorted.sort();
 
   out[at] = count;
   out[at + 1] = count > 0 ? sum / count : 0;
   // nearest rank, as tools/netplay's summaries
-  out[at + 2] = count > 0 ? _netstats_sorted[Math.ceil(0.95 * count) - 1] : 0;
+  out[at + 2] = count > 0 ? _netstatsSorted[Math.ceil(0.95 * count) - 1] : 0;
   out[at + 3] = count > 0 ? newest - oldest : 0;
 }
 
-function CL_SumNetStats(out: Float64Array) {
-  CL_NetStat(out, 0, cl_prederrors, 1, -1);
-  CL_NetStat(out, NETSTATS_STRIDE, cl_viewcorrections, 0, 1);
-  CL_NetStat(out, 2 * NETSTATS_STRIDE, cl_playermoves, 2, 4);
+function clSumNetStats(out: Float64Array) {
+  clNetStat(out, 0, clPrederrors, 1, -1);
+  clNetStat(out, NETSTATS_STRIDE, clViewcorrections, 0, 1);
+  clNetStat(out, 2 * NETSTATS_STRIDE, clPlayermoves, 2, 4);
 }
 
 /** Called before each record is written */
-function CL_WatchNetStats() {
-  if (!CL_NetStatsMenuUp()) {
-    _netstats_playing = true;
-  } else if (_netstats_playing) {
-    _netstats_playing = false;
-    _netstats_has_held = true;
-    CL_SumNetStats(_netstats_held);
+function clWatchNetStats() {
+  if (!clNetStatsMenuUp()) {
+    _netstatsPlaying = true;
+  } else if (_netstatsPlaying) {
+    _netstatsPlaying = false;
+    _netstatsHasHeld = true;
+    clSumNetStats(_netstatsHeld);
   }
 }
 
@@ -1429,19 +1430,19 @@ function CL_WatchNetStats() {
  * remote-player step in turn: count, mean, p95 and seconds spanned. With the
  * console or the menu up, as they were when it opened. The array is reused.
  */
-export function CL_NetStats(): Float64Array {
-  if (CL_NetStatsMenuUp() && !_netstats_playing && _netstats_has_held) {
-    return _netstats_held;
+export function clNetStats(): Float64Array {
+  if (clNetStatsMenuUp() && !_netstatsPlaying && _netstatsHasHeld) {
+    return _netstatsHeld;
   }
 
-  CL_SumNetStats(_netstats_live);
-  return _netstats_live;
+  clSumNetStats(_netstatsLive);
+  return _netstatsLive;
 }
 
-function CL_NetStats_f() {
-  const stats = CL_NetStats();
+function clNetStatsF() {
+  const stats = clNetStats();
   conPrintf(
-    stats === _netstats_held ?
+    stats === _netstatsHeld ?
       "netcode, in units, before the menu\n" :
       "netcode, in units\n",
   );
@@ -1467,15 +1468,15 @@ function CL_NetStats_f() {
   // -1 on loopback, which isn't counted: a host's own client prints no more
   const loss = NET_DiagLoss(cls.netcon);
   if (loss < 0) return;
-  const ping = CL_CalcPing();
+  const ping = clCalcPing();
   if (ping >= 0) conPrintf("ping %i ms\n", ping);
   conPrintf("loss %i%%, choked %i%%\n", loss, NET_DiagChoke(cls.netcon));
 }
 
-function CL_RecordPredictionError(origin: Vec3Read) {
-  CL_WatchNetStats();
-  const data = cl_prederrors.data;
-  const at = cl_prederrors.next();
+function clRecordPredictionError(origin: Vec3Read) {
+  clWatchNetStats();
+  const data = clPrederrors.data;
+  const at = clPrederrors.next();
   data[at] = _acksequence;
   data[at + 1] = host_timing.realtime;
   for (let i = 0; i < 3; i++) {
@@ -1486,24 +1487,24 @@ function CL_RecordPredictionError(origin: Vec3Read) {
   _acksequence = -1;
 }
 
-function CL_RecordPlayerMove(
+function clRecordPlayerMove(
   playernum: number,
-  pplayer: predicted_player_t,
+  pplayer: PredictedPlayer,
   origin: Vec3Read,
 ) {
-  const gap = server_sequence - pplayer.serverSequence;
+  const gap = serverSequence - pplayer.serverSequence;
   if (gap <= 0) {
     return;
   }
 
-  const dx = origin[0] - pplayer.state_origin[0];
-  const dy = origin[1] - pplayer.state_origin[1];
-  const dz = origin[2] - pplayer.state_origin[2];
-  CL_WatchNetStats();
-  const data = cl_playermoves.data;
-  const at = cl_playermoves.next();
+  const dx = origin[0] - pplayer.stateOrigin[0];
+  const dy = origin[1] - pplayer.stateOrigin[1];
+  const dz = origin[2] - pplayer.stateOrigin[2];
+  clWatchNetStats();
+  const data = clPlayermoves.data;
+  const at = clPlayermoves.next();
   data[at] = playernum;
-  data[at + 1] = server_sequence;
+  data[at + 1] = serverSequence;
   data[at + 2] = host_timing.realtime;
   data[at + 3] = gap;
   data[at + 4] = Math.sqrt(dx * dx + dy * dy + dz * dz);
@@ -1521,11 +1522,12 @@ function CL_RecordPlayerMove(
  * fractional msec. A move longer than MAX_PRED_MSEC runs as that long.
  *
  * dead defaults to the local player's health, as in QW.
+ * @see QW/client/cl_pred.c CL_PredictUsercmd
  */
-export function CL_PredictUsercmd(
-  from: player_state_t,
-  to: player_state_t,
-  cmd: pm_usercmd_t,
+export function clPredictUsercmd(
+  from: PlayerState,
+  to: PlayerState,
+  cmd: PmUsercmd,
   spectator: boolean,
   dead?: boolean,
 ): void {
@@ -1549,15 +1551,15 @@ export function CL_PredictUsercmd(
   let src = from;
   for (let i = 0; i < steps; i++) {
     const dst = (i === steps - 1) ? to : _splitTemp[i & 1];
-    CL_PredictUsercmdStep(src, dst, cmd, msec, spectator, dead, nq);
+    clPredictUsercmdStep(src, dst, cmd, msec, spectator, dead, nq);
     src = dst;
   }
 }
 
-function CL_PredictUsercmdStep(
-  from: player_state_t,
-  to: player_state_t,
-  cmd: pm_usercmd_t,
+function clPredictUsercmdStep(
+  from: PlayerState,
+  to: PlayerState,
+  cmd: PmUsercmd,
   msec: number,
   spectator: boolean,
   dead: boolean,
@@ -1573,7 +1575,7 @@ function CL_PredictUsercmdStep(
   pmove.spectator = spectator;
 
   pmove.nqphysics = nq;
-  pmove.movetype = _cl_predmovetype;
+  pmove.movetype = _clPredmovetype;
   pmove.onground = from.onground;
   pmove.waterlevel = from.waterlevel;
   pmove.watertype = from.watertype;
@@ -1594,15 +1596,15 @@ function CL_PredictUsercmdStep(
 
   const start = from.movertime;
   to.movertime = start + msec;
-  const movers = _mover_count > 0 && spectator !== true;
+  const movers = _moverCount > 0 && spectator !== true;
   if (movers) {
-    CL_PlaceMovers(start);
+    clPlaceMovers(start);
   }
 
-  PlayerMove();
+  playerMove();
 
   if (movers) {
-    CL_RunMovers(start, start + msec);
+    clRunMovers(start, start + msec);
   }
 
   to.waterjumptime = pmove.waterjumptime;
@@ -1627,9 +1629,9 @@ function CL_PredictUsercmdStep(
     vectorCopy(pmove.punchangle, to.punchangle);
   } else {
     to.oldbuttons = pmove.cmd.buttons;
-    to.onground = PM_GetOnGround() !== -1; // Use proper onground from pmove
+    to.onground = pmGetOnGround() !== -1; // Use proper onground from pmove
     to.waterlevel = -1; // QW levels mean something else; recompute if switched
-    to.watertype = PM_GetWaterType();
+    to.watertype = pmGetWaterType();
     to.onladder = false;
     to.nqvalid = false;
     vectorCopy(from.movedir, to.movedir);
@@ -1640,7 +1642,7 @@ function CL_PredictUsercmdStep(
 
 /** Bound on each _movevars value: far above any real cvar, yet finite. */
 const MOVEVARS_LIMIT = 1e9;
-const movevars_args = new Float64Array(13);
+const movevarsArgs = new Float64Array(13);
 
 /**
  * Console command handler for _movevars. The server sends this via svc_stufftext
@@ -1656,13 +1658,13 @@ const movevars_args = new Float64Array(13);
  * Infinity for a long number, and a non-finite gravity or speed hung the
  * hull trace in prediction. QW's C trusts the server here.
  */
-function CL_Movevars_f() {
+function clMovevarsF() {
   const argc = cmdArgc();
   if (argc < 11) {
     return;
   }
 
-  const v = movevars_args;
+  const v = movevarsArgs;
   const count = argc < 14 ? argc - 1 : 13;
   for (let i = 0; i < count; i++) {
     let x = qAtof(cmdArgv(i + 1));
@@ -1696,7 +1698,7 @@ function CL_Movevars_f() {
   }
 }
 
-// Renderer/network isolation: the partial command CL_PredictMove runs
+// Renderer/network isolation: the partial command clPredictMove runs
 // between ticks, and the state it predicts
 const _partialcmd = {
   msec: 0,
@@ -1706,7 +1708,7 @@ const _partialcmd = {
   upmove: 0,
   buttons: 0,
 };
-const _partialstate = new player_state_t();
+const _partialstate = new PlayerState();
 
 /**
  * Renderer/network isolation (host.ts): render frames run between the 72 Hz
@@ -1719,28 +1721,28 @@ const _partialstate = new player_state_t();
  * covers that same time, so the view runs on into it rather than snapping.
  * With no time to predict, the state is the newest command's.
  */
-function CL_PredictPartialMove(last: frame_t) {
+function clPredictPartialMove(last: Frame) {
   const msec = host_timing.host_netaccum * 1000;
   if (msec <= 0) {
     _partialstate.copyFrom(last.playerstate);
     return;
   }
 
-  CL_PredictUsercmd(
+  clPredictUsercmd(
     last.playerstate,
     _partialstate,
-    CL_PartialCmd(last, msec),
+    clPartialCmd(last, msec),
     false,
   );
 }
 
 /** The command the next tick would send, msec long so far */
-function CL_PartialCmd(last: frame_t, msec: number): pm_usercmd_t {
+function clPartialCmd(last: Frame, msec: number): PmUsercmd {
   const cmd = _partialcmd;
   cmd.msec = msec < 255 ? msec : 255;
-  const angles = CL_MoveAngles();
+  const angles = clMoveAngles();
   for (let i = 0; i < 3; i++) {
-    cmd.angles[i] = CL_QuantizeAngle(angles[i]);
+    cmd.angles[i] = clQuantizeAngle(angles[i]);
   }
   cmd.forwardmove = last.cmd.forwardmove;
   cmd.sidemove = last.cmd.sidemove;
@@ -1754,12 +1756,12 @@ function CL_PartialCmd(last: frame_t, msec: number): pm_usercmd_t {
 const VIEW_NONE = 0; // nothing to compare
 const VIEW_LERP = 1; // fraction _view_param of the way into command _view_seq
 const VIEW_PARTIAL = 2; // _view_param msec past command _view_seq
-let _view_mode = VIEW_NONE;
-let _view_seq = 0;
-let _view_param = 0;
-const _view_origin = new Float32Array(3);
+let _viewMode = VIEW_NONE;
+let _viewSeq = 0;
+let _viewParam = 0;
+const _viewOrigin = new Float32Array(3);
 // The command VIEW_PARTIAL ran past the stored ones (Golden Rule #4)
-const _view_cmd = {
+const _viewCmd = {
   msec: 0,
   angles: new Float32Array(3),
   forwardmove: 0,
@@ -1767,28 +1769,28 @@ const _view_cmd = {
   upmove: 0,
   buttons: 0,
 };
-let _view_snapshot = false; // a server state arrived since that view
-const _view_moved = new Float32Array(3);
-const _view_states = [new player_state_t(), new player_state_t()];
+let _viewSnapshot = false; // a server state arrived since that view
+const _viewMoved = new Float32Array(3);
+const _viewStates = [new PlayerState(), new PlayerState()];
 
-function CL_RecordView(
+function clRecordView(
   mode: number,
   seq: number,
   param: number,
   origin: Vec3Read,
-  cmd: pm_usercmd_t | null = null,
+  cmd: PmUsercmd | null = null,
 ) {
-  _view_mode = mode;
-  _view_seq = seq;
-  _view_param = param;
-  vectorCopy(origin, _view_origin);
+  _viewMode = mode;
+  _viewSeq = seq;
+  _viewParam = param;
+  vectorCopy(origin, _viewOrigin);
   if (cmd !== null) {
-    _view_cmd.msec = cmd.msec;
-    vectorCopy(cmd.angles, _view_cmd.angles);
-    _view_cmd.forwardmove = cmd.forwardmove;
-    _view_cmd.sidemove = cmd.sidemove;
-    _view_cmd.upmove = cmd.upmove;
-    _view_cmd.buttons = cmd.buttons;
+    _viewCmd.msec = cmd.msec;
+    vectorCopy(cmd.angles, _viewCmd.angles);
+    _viewCmd.forwardmove = cmd.forwardmove;
+    _viewCmd.sidemove = cmd.sidemove;
+    _viewCmd.upmove = cmd.upmove;
+    _viewCmd.buttons = cmd.buttons;
   }
 }
 
@@ -1796,11 +1798,11 @@ function CL_RecordView(
  * The state of command seq under this frame's replay, which reached command
  * last: seq is run on from there if the replay stopped short of it
  */
-function CL_ViewState(seq: number, last: number): player_state_t {
+function clViewState(seq: number, last: number): PlayerState {
   let state = frames[Math.min(seq, last) & UPDATE_MASK].playerstate;
   for (let s = last + 1; s <= seq; s++) {
-    const to = _view_states[s & 1];
-    CL_PredictUsercmd(state, to, frames[s & UPDATE_MASK].cmd, false);
+    const to = _viewStates[s & 1];
+    clPredictUsercmd(state, to, frames[s & UPDATE_MASK].cmd, false);
     state = to;
   }
   return state;
@@ -1810,30 +1812,30 @@ function CL_ViewState(seq: number, last: number): player_state_t {
  * Into _view_moved: where this frame's replay puts the instant the last view
  * showed, less where that view was. Zero without a newer server state.
  */
-function CL_ViewMoved(last: number) {
-  _view_moved.fill(0);
-  const snapshot = _view_snapshot;
-  _view_snapshot = false;
-  const seq = _view_seq;
+function clViewMoved(last: number) {
+  _viewMoved.fill(0);
+  const snapshot = _viewSnapshot;
+  _viewSnapshot = false;
+  const seq = _viewSeq;
   if (
-    !snapshot || _view_mode === VIEW_NONE ||
-    seq < incoming_sequence || seq >= outgoingSequence
+    !snapshot || _viewMode === VIEW_NONE ||
+    seq < incomingSequence || seq >= outgoingSequence
   ) {
     return;
   }
 
-  const state = CL_ViewState(seq, last);
-  if (_view_mode === VIEW_PARTIAL) {
-    const to = _view_states[(seq + 1) & 1];
-    CL_PredictUsercmd(state, to, _view_cmd, false);
-    vectorSubtract(to.origin, _view_origin, _view_moved);
-  } else if (seq === incoming_sequence) {
-    vectorSubtract(state.origin, _view_origin, _view_moved);
+  const state = clViewState(seq, last);
+  if (_viewMode === VIEW_PARTIAL) {
+    const to = _viewStates[(seq + 1) & 1];
+    clPredictUsercmd(state, to, _viewCmd, false);
+    vectorSubtract(to.origin, _viewOrigin, _viewMoved);
+  } else if (seq === incomingSequence) {
+    vectorSubtract(state.origin, _viewOrigin, _viewMoved);
   } else {
     const from = frames[(seq - 1) & UPDATE_MASK].playerstate.origin;
     for (let i = 0; i < 3; i++) {
-      _view_moved[i] = from[i] + _view_param * (state.origin[i] - from[i]) -
-        _view_origin[i];
+      _viewMoved[i] = from[i] + _viewParam * (state.origin[i] - from[i]) -
+        _viewOrigin[i];
     }
   }
 }
@@ -1842,48 +1844,49 @@ function CL_ViewMoved(last: number) {
  * Takes the frame's correction into the view's offset, which decays, and
  * records both the correction and how far it moved the drawn view
  */
-function CL_CorrectView(last: number) {
-  CL_ViewMoved(last);
-  const msec = Math.max(0, (host_timing.realtime - _smooth_time) * 1000);
-  _smooth_time = host_timing.realtime;
+function clCorrectView(last: number) {
+  clViewMoved(last);
+  const msec = Math.max(0, (host_timing.realtime - _smoothTime) * 1000);
+  _smoothTime = host_timing.realtime;
   const keep = Math.exp(-msec / SMOOTH_MSEC);
 
-  const x = _view_moved[0];
-  const y = _view_moved[1];
-  const z = _view_moved[2];
+  const x = _viewMoved[0];
+  const y = _viewMoved[1];
+  const z = _viewMoved[2];
   // the older corrections' offset decays; this one is hidden whole at first
-  let ox = cl_simsmooth[0] * keep - x;
-  let oy = cl_simsmooth[1] * keep - y;
-  let oz = cl_simsmooth[2] * keep - z;
+  let ox = clSimsmooth[0] * keep - x;
+  let oy = clSimsmooth[1] * keep - y;
+  let oz = clSimsmooth[2] * keep - z;
   if (Math.hypot(ox, oy, oz) > SMOOTH_SNAP) {
     ox = oy = oz = 0;
   }
 
-  CL_WatchNetStats();
-  const at = cl_viewcorrections.next();
-  cl_viewcorrections.data[at] = host_timing.realtime;
-  cl_viewcorrections.data[at + 1] = Math.hypot(
-    x + ox - cl_simsmooth[0],
-    y + oy - cl_simsmooth[1],
-    z + oz - cl_simsmooth[2],
+  clWatchNetStats();
+  const at = clViewcorrections.next();
+  clViewcorrections.data[at] = host_timing.realtime;
+  clViewcorrections.data[at + 1] = Math.hypot(
+    x + ox - clSimsmooth[0],
+    y + oy - clSimsmooth[1],
+    z + oz - clSimsmooth[2],
   );
-  cl_viewcorrections.data[at + 2] = Math.hypot(x, y, z);
+  clViewcorrections.data[at + 2] = Math.hypot(x, y, z);
 
-  cl_simsmooth[0] = ox;
-  cl_simsmooth[1] = oy;
-  cl_simsmooth[2] = oz;
+  clSimsmooth[0] = ox;
+  clSimsmooth[1] = oy;
+  clSimsmooth[2] = oz;
 }
 
 /** The view has nothing to carry on from: no comparison and no offset */
-function CL_DropView() {
-  _view_mode = VIEW_NONE;
-  cl_simsmooth.fill(0);
+function clDropView() {
+  _viewMode = VIEW_NONE;
+  clSimsmooth.fill(0);
 }
 
 /**
  * Main prediction function - called each frame to predict local player position
+ * @see QW/client/cl_pred.c CL_PredictMove
  */
-export function CL_PredictMove(): void {
+export function clPredictMove(): void {
   if (cl_pushlatency.value > 0) {
     cl_pushlatency.value = 0;
   }
@@ -1894,32 +1897,32 @@ export function CL_PredictMove(): void {
 
   // Calculate the time we want to be at. QW writes this to cl.time; the
   // port keeps it separate so cl.time stays in server time (PRED-1).
-  cl_predtime = host_timing.realtime - cls_latency -
+  clPredtime = host_timing.realtime - clsLatency -
     cl_pushlatency.value * 0.001;
-  if (cl_predtime > host_timing.realtime) {
-    cl_predtime = host_timing.realtime;
+  if (clPredtime > host_timing.realtime) {
+    clPredtime = host_timing.realtime;
   }
 
   if (cl.intermission !== 0) {
-    CL_DropView();
+    clDropView();
     return;
   }
 
   // Check if we have authoritative local-player state to predict from
-  if (has_server_state === false) {
+  if (hasServerState === false) {
     return;
   }
 
   // Check if we have valid frames to predict from
-  if (outgoingSequence - incoming_sequence >= UPDATE_BACKUP - 1) {
-    CL_DropView();
+  if (outgoingSequence - incomingSequence >= UPDATE_BACKUP - 1) {
+    clDropView();
     return;
   }
 
-  vectorCopy(cl.viewangles, cl_simangles);
+  vectorCopy(cl.viewangles, clSimangles);
 
   // Get the last acknowledged frame from server
-  const from = frames[incoming_sequence & UPDATE_MASK];
+  const from = frames[incomingSequence & UPDATE_MASK];
 
   const nq = cl_nqpmove.value !== 0;
 
@@ -1930,24 +1933,24 @@ export function CL_PredictMove(): void {
     cl_nopred.value !== 0 || localServer().active ||
     (nq && cl.stats[STAT_HEALTH] <= 0)
   ) {
-    vectorCopy(from.playerstate.velocity, cl_simvel);
-    vectorCopy(from.playerstate.origin, cl_simorg);
-    cl_state.cl_simonground = from.playerstate.onground ? 0 : -1;
-    cl_state.cl_prediction_active = true;
-    CL_DropView();
+    vectorCopy(from.playerstate.velocity, clSimvel);
+    vectorCopy(from.playerstate.origin, clSimorg);
+    clState.clSimonground = from.playerstate.onground ? 0 : -1;
+    clState.clPredictionActive = true;
+    clDropView();
     return;
   }
 
   // Set up pmove for collision: world and brush entities, then the
   // other players, which are dropped again afterwards (QW oldphysent)
-  CL_SetupPMove();
-  CL_TrackMovers(_valid_time);
-  CL_FindMovers();
+  clSetupPMove();
+  clTrackMovers(_validTime);
+  clFindMovers();
   const oldphysent = pmove.numphysent;
-  CL_SetSolidPlayers(cl.viewentity - 1);
+  clSetSolidPlayers(cl.viewentity - 1);
 
   // The server sends the view player's movetype with its playerinfo
-  _cl_predmovetype = _cl_servermovetype;
+  _clPredmovetype = _clServermovetype;
 
   // Predict forward from acknowledged state
   let to = null;
@@ -1956,14 +1959,14 @@ export function CL_PredictMove(): void {
 
   for (
     i = 1;
-    i < UPDATE_BACKUP - 1 && incoming_sequence + i < outgoingSequence;
+    i < UPDATE_BACKUP - 1 && incomingSequence + i < outgoingSequence;
     i++
   ) {
-    to = frames[(incoming_sequence + i) & UPDATE_MASK];
-    CL_PredictUsercmd(lastFrom.playerstate, to.playerstate, to.cmd, false);
-    _predicted_sequence[(incoming_sequence + i) & UPDATE_MASK] = to.sequence;
+    to = frames[(incomingSequence + i) & UPDATE_MASK];
+    clPredictUsercmd(lastFrom.playerstate, to.playerstate, to.cmd, false);
+    _predictedSequence[(incomingSequence + i) & UPDATE_MASK] = to.sequence;
 
-    if (to.senttime >= cl_predtime) {
+    if (to.senttime >= clPredtime) {
       break;
     }
 
@@ -1971,11 +1974,11 @@ export function CL_PredictMove(): void {
   }
 
   // Before the view below, which shares the scratch state
-  const newest = to !== null ? to.sequence : incoming_sequence;
+  const newest = to !== null ? to.sequence : incomingSequence;
   if (i !== UPDATE_BACKUP - 1) {
-    CL_CorrectView(newest);
+    clCorrectView(newest);
   } else {
-    CL_DropView();
+    clDropView();
   }
 
   // Between isolated ticks, run on from the newest command. If the server
@@ -1987,22 +1990,22 @@ export function CL_PredictMove(): void {
     const last = to !== null ? to : from;
     // sequence is -1 in a slot no command has used (after a reset)
     if (last.sequence >= 0 && last.sequence === outgoingSequence - 1) {
-      CL_PredictPartialMove(last);
+      clPredictPartialMove(last);
       partialMsec = Math.max(0, host_timing.host_netaccum * 1000);
       partial = true;
     }
   }
 
-  const movers = _mover_count;
-  CL_PlaceMovers(0);
-  _mover_count = 0;
+  const movers = _moverCount;
+  clPlaceMovers(0);
+  _moverCount = 0;
   pmove.numphysent = oldphysent;
-  _cl_predmovetype = PM_MOVETYPE_WALK;
+  _clPredmovetype = PM_MOVETYPE_WALK;
 
   if (partial) {
     // no time to predict leaves _partialcmd stale: the command's own state
     if (partialMsec > 0) {
-      CL_RecordView(
+      clRecordView(
         VIEW_PARTIAL,
         newest,
         partialMsec,
@@ -2010,13 +2013,13 @@ export function CL_PredictMove(): void {
         _partialcmd,
       );
     } else {
-      CL_RecordView(VIEW_LERP, newest, 1, _partialstate.origin);
+      clRecordView(VIEW_LERP, newest, 1, _partialstate.origin);
     }
-    CL_DrawMovers(movers, _partialstate.movertime);
-    vectorCopy(_partialstate.velocity, cl_simvel);
-    vectorCopy(_partialstate.origin, cl_simorg);
-    cl_state.cl_simonground = _partialstate.onground ? 0 : -1;
-    cl_state.cl_prediction_active = true;
+    clDrawMovers(movers, _partialstate.movertime);
+    vectorCopy(_partialstate.velocity, clSimvel);
+    vectorCopy(_partialstate.origin, clSimorg);
+    clState.clSimonground = _partialstate.onground ? 0 : -1;
+    clState.clPredictionActive = true;
     return;
   }
 
@@ -2024,9 +2027,9 @@ export function CL_PredictMove(): void {
   if (i === UPDATE_BACKUP - 1 || to == null) {
     // every command acknowledged: the view stays on the server's state
     if (to === null) {
-      CL_RecordView(VIEW_LERP, newest, 1, cl_simorg);
+      clRecordView(VIEW_LERP, newest, 1, clSimorg);
     }
-    CL_DrawMovers(movers, 0);
+    clDrawMovers(movers, 0);
     return;
   }
 
@@ -2035,7 +2038,7 @@ export function CL_PredictMove(): void {
   if (to.senttime === lastFrom.senttime) {
     f = 0;
   } else {
-    f = (cl_predtime - lastFrom.senttime) / (to.senttime - lastFrom.senttime);
+    f = (clPredtime - lastFrom.senttime) / (to.senttime - lastFrom.senttime);
     if (f < 0) f = 0;
     if (f > 1) f = 1;
   }
@@ -2046,112 +2049,113 @@ export function CL_PredictMove(): void {
       Math.abs(lastFrom.playerstate.origin[i] - to.playerstate.origin[i]) > 128
     ) {
       // Teleported, so don't lerp
-      CL_DrawMovers(movers, to.playerstate.movertime);
-      vectorCopy(to.playerstate.velocity, cl_simvel);
-      vectorCopy(to.playerstate.origin, cl_simorg);
-      cl_state.cl_simonground = to.playerstate.onground ? 0 : -1;
-      cl_state.cl_prediction_active = true;
-      CL_DropView();
+      clDrawMovers(movers, to.playerstate.movertime);
+      vectorCopy(to.playerstate.velocity, clSimvel);
+      vectorCopy(to.playerstate.origin, clSimorg);
+      clState.clSimonground = to.playerstate.onground ? 0 : -1;
+      clState.clPredictionActive = true;
+      clDropView();
       return;
     }
   }
 
   const start = lastFrom.playerstate.movertime;
-  CL_DrawMovers(movers, start + f * (to.playerstate.movertime - start));
+  clDrawMovers(movers, start + f * (to.playerstate.movertime - start));
 
   // Interpolate position and velocity
   for (let i = 0; i < 3; i++) {
-    cl_simorg[i] = lastFrom.playerstate.origin[i] +
+    clSimorg[i] = lastFrom.playerstate.origin[i] +
       f * (to.playerstate.origin[i] - lastFrom.playerstate.origin[i]);
-    cl_simvel[i] = lastFrom.playerstate.velocity[i] +
+    clSimvel[i] = lastFrom.playerstate.velocity[i] +
       f * (to.playerstate.velocity[i] - lastFrom.playerstate.velocity[i]);
   }
 
   // with the commands run out the view is the newest one's state, though f is 0
-  CL_RecordView(VIEW_LERP, newest, to === lastFrom ? 1 : f, cl_simorg);
+  clRecordView(VIEW_LERP, newest, to === lastFrom ? 1 : f, clSimorg);
 
   // Set predicted onground state (use the latest predicted frame)
-  cl_state.cl_simonground = to.playerstate.onground ? 0 : -1;
-  cl_state.cl_prediction_active = true;
+  clState.clSimonground = to.playerstate.onground ? 0 : -1;
+  clState.clPredictionActive = true;
 }
 
 /**
  * Called when we receive authoritative state from server
  * Updates the acknowledged frame's player state
  */
-export function CL_SetServerState(
+export function clSetServerState(
   origin: Vec3Read,
   velocity: Vec3Read,
   onground: boolean,
 ): void {
-  const frame = frames[incoming_sequence & UPDATE_MASK];
+  const frame = frames[incomingSequence & UPDATE_MASK];
   vectorCopy(origin, frame.playerstate.origin);
   vectorCopy(velocity, frame.playerstate.velocity);
   frame.playerstate.onground = onground;
   // waterlevel belongs to the predicted origin, not the server's
   frame.playerstate.waterlevel = -1;
   // the server's teleport_time and punchangle for the acknowledged move
-  frame.playerstate.teleporttime = _cl_serverteleport;
+  frame.playerstate.teleporttime = _clServerteleport;
   vectorCopy(cl.punchangle, frame.playerstate.punchangle);
-  has_server_state = true;
-  _view_snapshot = true;
+  hasServerState = true;
+  _viewSnapshot = true;
   frame.playerstate.movertime = 0;
 }
 
-export function CL_InitPrediction(): void {
+/** @see QW/client/cl_pred.c CL_InitPrediction */
+export function clInitPrediction(): void {
   cvarRegisterVariable(cl_pushlatency);
   cvarRegisterVariable(cl_nopred);
   cvarRegisterVariable(cl_solid_players);
   cvarRegisterVariable(cl_predict_players);
   cvarRegisterVariable(cl_nqpmove);
   // SERVER_OK: sv_main.ts svWriteMovevars, every signon (prediction)
-  cmdAddCommand("_movevars", CL_Movevars_f, SERVER_OK);
-  cmdAddCommand("netstats", CL_NetStats_f);
-  Pmove_Init();
+  cmdAddCommand("_movevars", clMovevarsF, SERVER_OK);
+  cmdAddCommand("netstats", clNetStatsF);
+  pmoveInit();
 }
 
 /** Called on level change or disconnect */
-export function CL_ResetPrediction(): void {
-  CL_ResetMovers();
+export function clResetPrediction(): void {
+  clResetMovers();
   outgoingSequence = 0;
-  incoming_sequence = 0;
+  incomingSequence = 0;
   validsequence = 0;
-  server_sequence = 0;
-  has_server_state = false;
-  cls_latency = 0;
-  cl_displayping = -1;
-  cl_last_ping_request = 0;
-  cl_predtime = 0;
-  _cl_predmovetype = PM_MOVETYPE_WALK;
-  _cl_servermovetype = PM_MOVETYPE_WALK;
-  _cl_serverteleport = 0;
-  CL_DropView();
-  _view_snapshot = false;
-  _smooth_time = 0;
+  serverSequence = 0;
+  hasServerState = false;
+  clsLatency = 0;
+  clDisplayping = -1;
+  clLastPingRequest = 0;
+  clPredtime = 0;
+  _clPredmovetype = PM_MOVETYPE_WALK;
+  _clServermovetype = PM_MOVETYPE_WALK;
+  _clServerteleport = 0;
+  clDropView();
+  _viewSnapshot = false;
+  _smoothTime = 0;
 
   // sequences restart; the metric rings keep their records
-  _predicted_sequence.fill(-1);
+  _predictedSequence.fill(-1);
   _acksequence = -1;
 
-  cl_simorg.fill(0);
-  cl_simvel.fill(0);
-  cl_simangles.fill(0);
-  cl_state.cl_simonground = -1;
-  cl_state.cl_prediction_active = false;
+  clSimorg.fill(0);
+  clSimvel.fill(0);
+  clSimangles.fill(0);
+  clState.clSimonground = -1;
+  clState.clPredictionActive = false;
 
   for (let i = 0; i < UPDATE_BACKUP; i++) {
     frames[i].sequence = -1;
     frames[i].senttime = 0;
     frames[i].receivedtime = -1;
     frames[i].playerstate.clear(); // incl. waterjumptime, oldbuttons, onground
-    entity_frames[i].packet_entities.num_entities = 0;
-    entity_frames[i].invalid = false;
-    entity_frames[i].server_sequence = -1;
+    entityFrames[i].packetEntities.numEntities = 0;
+    entityFrames[i].invalid = false;
+    entityFrames[i].serverSequence = -1;
   }
 
-  // Players from the previous map must not match server_sequence 0
+  // Players from the previous map must not match serverSequence 0
   for (let i = 0; i < MAX_CLIENTS; i++) {
-    const pplayer = predicted_players[i];
+    const pplayer = predictedPlayers[i];
     pplayer.active = false;
     pplayer.serverSequence = -1;
     pplayer.modelindex = 0;
@@ -2159,10 +2163,10 @@ export function CL_ResetPrediction(): void {
     pplayer.alpha = 0;
     pplayer.origin.fill(0);
     pplayer.velocity.fill(0);
-    pplayer.state_origin.fill(0);
-    pplayer.state_velocity.fill(0);
-    pplayer.prev_origin.fill(0);
-    pplayer.prev_angles.fill(0);
+    pplayer.stateOrigin.fill(0);
+    pplayer.stateVelocity.fill(0);
+    pplayer.prevOrigin.fill(0);
+    pplayer.prevAngles.fill(0);
     pplayer.angles.fill(0);
     pplayer.mtime = -1;
     pplayer.cmd.angles.fill(0);

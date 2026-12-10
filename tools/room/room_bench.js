@@ -225,7 +225,7 @@ function botFrame(now) {
     }
     bot.yaw = (bot.yaw + bot.turn + 360) % 360;
 
-    // clc_move (CL_SendMove, revision 6): time, a count of 1, then the
+    // clc_move (clSendMove, revision 6): time, a count of 1, then the
     // move's sequence, msec (float), 3 x angle16, forward/side/up, buttons,
     // impulse and view time (float); then clc_delta
     let o = 0;

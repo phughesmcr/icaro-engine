@@ -184,11 +184,11 @@ async function hostAndJoin() {
 
 // The reconnect controller (src/core/client/cl_reconnect.ts) with a connect
 // that runs the
-// driver quietly, as CL_EstablishConnection( host, true ) does, and timers the
+// driver quietly, as clEstablishConnection( host, true ) does, and timers the
 // test fires by hand
 function makeReconnect() {
   const env = { timers: [], nextId: 1, giveUps: [], socks: [] };
-  clr.CLR_Init({
+  clr.clrInit({
     connect: async (host) => {
       netMain.NET_SetQuietConnect(true);
       const pending = rtc.RTC_Connect(host); // reads the flag at once
@@ -220,8 +220,8 @@ function makeReconnect() {
   return env;
 }
 
-// The joiner's side of a dropped connection, as CL_ReadFromServer and
-// CL_Disconnect see it: NET_GetMessage flags the socket lost, the socket is
+// The joiner's side of a dropped connection, as clReadFromServer and
+// clDisconnect see it: NET_GetMessage flags the socket lost, the socket is
 // closed, and the reconnect starts
 async function joinerLosesConnection(sock) {
   await waitFor(
@@ -234,7 +234,7 @@ async function joinerLosesConnection(sock) {
   assertEqual(sock.lost, true, "flagged lost, not a deliberate disconnect");
   rtc.RTC_Close(sock);
   netMain.NET_FreeQSocket(sock);
-  assertEqual(clr.CLR_ConnectionLost(), true, "a reconnect starts");
+  assertEqual(clr.clrConnectionLost(), true, "a reconnect starts");
 }
 
 // What svDropClient does for the host's side of a dead joiner
@@ -467,7 +467,7 @@ Deno.test("RTC lobby: a joiner whose connection drops reconnects to the room by 
   keyState.keyDest = keys.key_game;
   try {
     const { address, sock, serverSock } = await hostAndJoin();
-    clr.CLR_Connected(address);
+    clr.clrConnected(address);
 
     // The joiner's data channel closes under it
     sock.driverdata.reliable.close();
@@ -482,8 +482,8 @@ Deno.test("RTC lobby: a joiner whose connection drops reconnects to the room by 
     await env.fire();
     assertEqual(env.socks.length, 1, "the retry connected");
     assertEqual(env.socks[0].address, address, "to the same room");
-    assertEqual(clr.CLR_Phase(), "idle", "reconnected");
-    assertEqual(clr.CLR_HasSession(), true, "still worth restoring");
+    assertEqual(clr.clrPhase(), "idle", "reconnected");
+    assertEqual(clr.clrHasSession(), true, "still worth restoring");
     assertEqual(svCheckForNewClients().length, 1, "the host took it back");
     assertEqual(env.giveUps.length, 0, "no give up");
     await waitFor(
@@ -492,7 +492,7 @@ Deno.test("RTC lobby: a joiner whose connection drops reconnects to the room by 
       "the joiner leaves the lobby again",
     );
   } finally {
-    clr.CLR_Cancel();
+    clr.clrCancel();
     await teardown();
   }
 });
@@ -503,7 +503,7 @@ Deno.test("RTC lobby: a reconnect to a room whose host left gives up at once, wi
   keyState.keyDest = keys.key_game;
   try {
     const { room, address, sock, serverSock } = await hostAndJoin();
-    clr.CLR_Connected(address);
+    clr.clrConnected(address);
 
     // The host's tab goes: its room leaves the lobby and its peers close
     RTCLobby_ServerShutdown();
@@ -526,11 +526,11 @@ Deno.test("RTC lobby: a reconnect to a room whose host left gives up at once, wi
       "one give up, saying why",
     );
     assertEqual(env.timers.length, 0, "no further retry");
-    assertEqual(clr.CLR_HasSession(), false, "session forgotten");
+    assertEqual(clr.clrHasSession(), false, "session forgotten");
     assertEqual(env.socks.length, 0, "never connected");
     assertEqual(keyState.keyDest, keys.key_game, "the driver showed no menu");
   } finally {
-    clr.CLR_Cancel();
+    clr.clrCancel();
     keyState.keyDest = keys.key_game;
     await teardown();
   }
@@ -543,7 +543,7 @@ Deno.test("RTC lobby: a reconnect the lobby turns away as full keeps retrying", 
   try {
     svs.clients[0].active = true; // the host's own player: one slot left
     const { room, address, sock } = await hostAndJoin();
-    clr.CLR_Connected(address);
+    clr.clrConnected(address);
     await waitFor(
       () => lobbyServer.lobby.rooms.get(room.id).room.players === 2,
       1000,
@@ -557,11 +557,11 @@ Deno.test("RTC lobby: a reconnect the lobby turns away as full keeps retrying", 
     const { output } = await captureOutput(() => env.fire());
     assert(output.includes("Room is full"), "lobby's reason logged: " + output);
     assertEqual(env.giveUps.length, 0, "not given up");
-    assertEqual(clr.CLR_Phase(), "waiting", "another retry scheduled");
+    assertEqual(clr.clrPhase(), "waiting", "another retry scheduled");
     assertEqual(env.timers.length, 1, "one timer");
     assertEqual(keyState.keyDest, keys.key_game, "the driver showed no menu");
   } finally {
-    clr.CLR_Cancel();
+    clr.clrCancel();
     keyState.keyDest = keys.key_game;
     await teardown();
   }

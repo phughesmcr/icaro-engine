@@ -15,7 +15,7 @@ const gl_rlight = await import("../../src/render/gl_rlight.ts");
 const glquake = await import("../../src/render/glquake.ts");
 const mats = await import("../../src/render/gl_materials.ts");
 const { r_state } = await import("../../src/render/r_state.ts");
-const { cl, cl_dlights, cl_lightstyle } = await import(
+const { cl, clDlights, clLightstyle } = await import(
   "../../src/core/client/client.ts"
 );
 const { TR_BindClient } = await import("../support/render_bind.js");
@@ -152,12 +152,12 @@ function withWorld(litfile, surfaces, fn) {
     next: cl.modelPrecache[2],
     worldmodel: cl.worldmodel,
     styles: Array.from(glquake.d_lightstylevalue),
-    maps: STYLE_STRINGS.map((_, i) => cl_lightstyle[i].map),
+    maps: STYLE_STRINGS.map((_, i) => clLightstyle[i].map),
     overbright: glquake.gl_overbright.value,
     fullbright: glquake.r_fullbright.value,
     lerp: gl_rlight.r_lerplightstyles.value,
     texsort: glquake.gl_texsort.value,
-    dlights: cl_dlights.map((l) => ({
+    dlights: clDlights.map((l) => ({
       radius: l.radius,
       minlight: l.minlight,
       origin: Array.from(l.origin),
@@ -181,7 +181,7 @@ function withWorld(litfile, surfaces, fn) {
     cl.worldmodel = world;
     cl.modelPrecache[1] = world;
     cl.modelPrecache[2] = null;
-    for (const light of cl_dlights) light.radius = 0;
+    for (const light of clDlights) light.radius = 0;
     gl_rsurf.GL_BuildLightmaps();
     fn(world);
   } finally {
@@ -195,10 +195,10 @@ function withWorld(litfile, surfaces, fn) {
     gl_rlight.r_lerplightstyles.value = saved.lerp;
     glquake.gl_texsort.value = saved.texsort;
     saved.dlights.forEach((l, i) => {
-      cl_dlights[i].radius = l.radius;
-      cl_dlights[i].minlight = l.minlight;
-      cl_dlights[i].origin.set(l.origin);
-      cl_dlights[i].color.set(l.color);
+      clDlights[i].radius = l.radius;
+      clDlights[i].minlight = l.minlight;
+      clDlights[i].origin.set(l.origin);
+      clDlights[i].color.set(l.color);
     });
     gl_rsurf.GL_BuildLightmaps();
     r_state.r_framecount = saved.frame;
@@ -206,14 +206,14 @@ function withWorld(litfile, surfaces, fn) {
 }
 
 function setStyle(i, map) {
-  cl_lightstyle[i].map = map;
-  cl_lightstyle[i].length = map.length;
+  clLightstyle[i].map = map;
+  clLightstyle[i].length = map.length;
 }
 
 // A frame at time: the styles' values, each surface's turn, the uploads
 function drawFrame(world, time) {
   r_state.r_framecount++;
-  gl_rlight.R_AnimateLight({ time }, cl_lightstyle);
+  gl_rlight.R_AnimateLight({ time }, clLightstyle);
   for (const surf of world.surfaces) gl_lightmap.R_RenderDynamicLightmaps(surf);
   gl_lightmap.R_BlendLightmaps();
 }
@@ -307,7 +307,7 @@ Deno.test("dynamic lights go into the dlight plane and leave it", () => {
   for (const litfile of [true, false]) {
     const surf = makeSurface([1], litfile, 41);
     withWorld(litfile, [surf], (world) => {
-      const light = cl_dlights[0];
+      const light = clDlights[0];
       light.radius = 90;
       light.minlight = 8;
       light.origin.set([20, 10, 6]);

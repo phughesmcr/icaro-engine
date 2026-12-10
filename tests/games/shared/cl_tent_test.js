@@ -1,16 +1,15 @@
 // cl_tent.ts: beams and temporary entities.
 import { assertEqual } from "../../support/assert.js";
 import { TD_MountBase } from "../../support/test_data.js";
-import { cl_state } from "../../../src/core/client/cl_state.ts";
+import { clState } from "../../../src/core/client/cl_state.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../../src/render/gl_rsurf.ts");
-const { CL_ParseTEnt, CL_TEntSRand, CL_TEntRand, CL_UpdateTEnts } =
-  await import(
-    "../../../src/games/shared/cl_tent.ts"
-  );
+const { CL_ParseTEnt, CL_TEntSRand, CL_TEntRand, clUpdateTEnts } = await import(
+  "../../../src/games/shared/cl_tent.ts"
+);
 const client = await import("../../../src/core/client/client.ts");
-const { cl_particles } = await import("../../../src/core/client/cl_frame.ts");
+const { clParticles } = await import("../../../src/core/client/cl_frame.ts");
 
 const { cl } = client;
 const common = await import("../../../src/core/common/common.ts");
@@ -38,7 +37,7 @@ Deno.test("beam roll is fixed for a given cl.time", () => {
 });
 
 Deno.test("CL_UpdateTEnts rolls a beam the same way while cl.time stands still", () => {
-  const b = client.cl_beams[0];
+  const b = client.clBeams[0];
   const saved = {
     model: b.model,
     entity: b.entity,
@@ -56,9 +55,9 @@ Deno.test("CL_UpdateTEnts rolls a beam the same way while cl.time stands still",
     b.end.set([0, 0, 100]);
 
     const rolls = () => {
-      cl_state.cl_numvisedicts = 0;
-      CL_UpdateTEnts();
-      return [0, 1, 2, 3].map((i) => client.cl_temp_entities[i].angles[2]).join(
+      clState.clNumvisedicts = 0;
+      clUpdateTEnts();
+      return [0, 1, 2, 3].map((i) => client.clTempEntities[i].angles[2]).join(
         ",",
       );
     };
@@ -73,7 +72,7 @@ Deno.test("CL_UpdateTEnts rolls a beam the same way while cl.time stands still",
     b.endtime = saved.endtime;
     cl.time = saved.time;
     cl.viewentity = saved.viewentity;
-    cl_state.cl_numvisedicts = 0;
+    clState.clNumvisedicts = 0;
   }
 });
 
@@ -102,7 +101,7 @@ Deno.test("the temp entities of Nehahra, FTE and DarkPlaces are read whole", () 
     [te.TEDP_CUSTOMFLASH, c(3), b(5)],
   ];
   const saved = msgState.net_message;
-  const dlights = client.cl_dlights.map((dl) => dl.die);
+  const dlights = client.clDlights.map((dl) => dl.die);
   try {
     const sb = new common.SizeBuf();
     common.szAlloc(sb, 256);
@@ -118,17 +117,17 @@ Deno.test("the temp entities of Nehahra, FTE and DarkPlaces are read whole", () 
     }
   } finally {
     msgState.net_message = saved;
-    client.cl_dlights.forEach((dl, i) => dl.die = dlights[i]);
+    client.clDlights.forEach((dl, i) => dl.die = dlights[i]);
   }
 });
 
 // Quakespasm-Spiked cl_tent.c: the count comes before the origin
 Deno.test("FTE's counted gunshot reads its count, then its origin", () => {
   const saved = msgState.net_message;
-  const run = cl_particles.runParticleEffect;
+  const run = clParticles.runParticleEffect;
   const calls = [];
   try {
-    cl_particles.runParticleEffect = (org, _dir, color, count) =>
+    clParticles.runParticleEffect = (org, _dir, color, count) =>
       calls.push([...org, color, count].join());
     const sb = new common.SizeBuf();
     common.szAlloc(sb, 32);
@@ -140,7 +139,7 @@ Deno.test("FTE's counted gunshot reads its count, then its origin", () => {
     CL_ParseTEnt();
     assertEqual(calls.join(";"), "8,16,24,0,60", "origin, color, count");
   } finally {
-    cl_particles.runParticleEffect = run;
+    clParticles.runParticleEffect = run;
     msgState.net_message = saved;
   }
 });
@@ -162,11 +161,11 @@ Deno.test("a loaded effect of a temp entity's name draws it", async () => {
   };
   try {
     msgState.net_message = sb;
-    script.PScript_ClearParticles();
+    script.pscriptClearParticles();
     script.r_particledesc.string = "classic";
     // the first temp entity settles what is loaded
     assertEqual(spawned(te.TE_GUNSHOT), 0, "id's");
-    script.PScript_AddEffectInfo(
+    script.pscriptAddEffectInfo(
       "effectinfo",
       "effect TE_GUNSHOT\ntype spark\ncountabsolute 3\n",
       null,
@@ -176,7 +175,7 @@ Deno.test("a loaded effect of a temp entity's name draws it", async () => {
   } finally {
     msgState.net_message = saved;
     script.r_particledesc.string = desc;
-    script.PScript_ClearParticles();
+    script.pscriptClearParticles();
   }
 });
 
@@ -231,23 +230,23 @@ Deno.test("a lightning beam with particle effects marks its impact and is drawn 
       (_, n) => script.particles.type[n].name,
     );
   const update = () => {
-    cl_state.cl_numvisedicts = 0;
+    clState.clNumvisedicts = 0;
     cl.time += 0.05;
     cl.oldtime = cl.time - 0.05;
-    CL_UpdateTEnts();
-    return cl_state.cl_numvisedicts;
+    clUpdateTEnts();
+    return clState.clNumvisedicts;
   };
   try {
     msgState.net_message = sb;
     cl.viewentity = 2;
     cl.time = 20;
-    for (const b of client.cl_beams) b.model = null;
-    script.PScript_ClearParticles();
+    for (const b of client.clBeams) b.model = null;
+    script.pscriptClearParticles();
     script.r_particledesc.string = "classic";
     cl.worldmodel = floorWorld();
     // the first temp entity settles what is loaded
     lightning();
-    script.PScript_ParseParticleEffectFile(
+    script.pscriptParseParticleEffectFile(
       "fx",
       `
 r_part te_lightning4_end
@@ -272,9 +271,9 @@ r_part te_lightning4
     assertEqual(update(), 0, "no bolt models");
     assertEqual(names().includes("te_lightning4"), true, "its trail");
 
-    script.PScript_ClearParticles();
+    script.pscriptClearParticles();
     // without a loaded effect, id's bolts
-    client.cl_beams[0].trailName = "te_none";
+    client.clBeams[0].trailName = "te_none";
     assertEqual(update() > 0, true, "bolt models");
   } finally {
     msgState.net_message = saved.message;
@@ -282,8 +281,8 @@ r_part te_lightning4
     cl.time = saved.time;
     cl.oldtime = saved.oldtime;
     cl.viewentity = saved.viewentity;
-    for (const b of client.cl_beams) b.model = null;
+    for (const b of client.clBeams) b.model = null;
     script.r_particledesc.string = desc;
-    script.PScript_ClearParticles();
+    script.pscriptClearParticles();
   }
 });

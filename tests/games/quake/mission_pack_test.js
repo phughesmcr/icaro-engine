@@ -263,7 +263,7 @@ function drawSbar(game, clState) {
     faceanimtime: 0,
     maxclients: 1,
     levelname: "",
-    item_gettime: new Float32Array(32),
+    itemGettime: new Float32Array(32),
     viewentity: 1,
     ...fields,
   };
@@ -346,12 +346,12 @@ Deno.test("Sbar: fresh items and sigils are drawn at once while the active weapo
   // The weapons loop leaves flashon = 1 for the selected shotgun; sbar.c
   // resets it before the items loop, so a key or sigil picked up 0.5 s ago
   // is drawn rather than hidden for its 2 s pickup window.
-  const item_gettime = new Float32Array(32);
-  item_gettime[17] = 99.5; // IT_KEY1
-  item_gettime[28] = 99.5; // IT_SIGIL1
+  const itemGettime = new Float32Array(32);
+  itemGettime[17] = 99.5; // IT_KEY1
+  itemGettime[28] = 99.5; // IT_SIGIL1
   const { pics } = drawSbar(null, {
     items: q.IT_SHOTGUN | q.IT_KEY1 | q.IT_SIGIL1,
-    item_gettime,
+    itemGettime,
     statValues: { [q.STAT_ACTIVEWEAPON]: q.IT_SHOTGUN },
   });
   assertDrawn(pics, [

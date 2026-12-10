@@ -20,14 +20,14 @@ import {
   type msurface_t,
   SURF_PLANEBACK,
 } from "../model/mod_types.ts";
-import { cl, cl_entities } from "./client.ts";
+import { cl, clEntities } from "./client.ts";
 import type { ParticleType } from "./part_type.ts";
 import {
   particles,
-  PScript_FindParticleType,
-  PScript_PrecacheEffect,
-  PScript_RunType,
-  PScript_TypesVersion,
+  pscriptFindParticleType,
+  pscriptPrecacheEffect,
+  pscriptRunType,
+  pscriptTypesVersion,
 } from "./part_script.ts";
 
 /** @see Quakespasm-Spiked Quake/r_part_fte.c r_part_rain */
@@ -86,10 +86,10 @@ function modelEmitters(model: model_t): Emitters | null {
     let type: ParticleType | null = null;
     if (effect !== undefined) {
       // its config loads if it must, and then everything is built again
-      PScript_PrecacheEffect(effect);
-      type = PScript_FindParticleType(effect);
+      pscriptPrecacheEffect(effect);
+      type = pscriptFindParticleType(effect);
     }
-    type ??= PScript_FindParticleType(`tex_${name}`);
+    type ??= pscriptFindParticleType(`tex_${name}`);
     if (type !== null) byTexture.set(name, type);
   }
   if (byTexture.size === 0) return null;
@@ -147,7 +147,7 @@ function modelEmitters(model: model_t): Emitters | null {
  */
 function rebuild(world: model_t): void {
   builtWorld = world;
-  builtVersion = PScript_TypesVersion();
+  builtVersion = pscriptTypesVersion();
   emitters.clear();
   for (const model of [world, ...cl.modelPrecache]) {
     if (model === null || model === undefined || emitters.has(model)) continue;
@@ -201,7 +201,7 @@ function drop(
   turn(_local, _dir);
   for (let j = 0; j < 3; j++) _org[j] += 0.5 * _dir[j];
   if (Mod_PointInLeaf(_org, world).contents === CONTENTS_SOLID) return;
-  PScript_RunType(_org, _dir, 1, from.types[k], time);
+  pscriptRunType(_org, _dir, 1, from.types[k], time);
 }
 
 /**
@@ -216,7 +216,7 @@ export function runSurfaceEmitters(
   framecount: number,
   vieworg: Float32Array,
 ): void {
-  if (world !== builtWorld || PScript_TypesVersion() !== builtVersion) {
+  if (world !== builtWorld || pscriptTypesVersion() !== builtVersion) {
     rebuild(world);
   }
   const quantity = r_part_rain_quantity.value;
@@ -224,8 +224,8 @@ export function runSurfaceEmitters(
     return;
   }
 
-  for (let i = 0; i < cl.num_entities; i++) {
-    const ent = cl_entities[i];
+  for (let i = 0; i < cl.numEntities; i++) {
+    const ent = clEntities[i];
     const model = ent.model;
     const from = model === null ? undefined : emitters.get(model);
     if (from === undefined) continue;

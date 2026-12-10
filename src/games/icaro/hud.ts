@@ -6,11 +6,11 @@
 // (csprogs.dat) replaces all of it.
 
 import {
-  CL_CanDrawCSQCHud,
-  CL_CanDrawCSQCScores,
-  CL_DrawCSQCHud,
-  CL_DrawCSQCIntermission,
-  CL_HasCSQCHud,
+  clCanDrawCSQCHud,
+  clCanDrawCSQCScores,
+  clDrawCSQCHud,
+  clDrawCSQCIntermission,
+  clHasCSQCHud,
 } from "../../core/client/cl_csqc.ts";
 import { cl } from "../../core/client/client.ts";
 import {
@@ -99,7 +99,7 @@ export function HUD_Lines(_size: number, _vrectScale: number): number {
 
 /** Whether the health is on screen. Viewsize 120 hides it, as it does Quake's. */
 function HUD_HealthShown(): boolean {
-  return !CL_HasCSQCHud() && !cl.intermission && scr_viewsize.value < 120;
+  return !clHasCSQCHud() && !cl.intermission && scr_viewsize.value < 120;
 }
 
 function HUD_DrawHealth() {
@@ -178,8 +178,8 @@ function HUD_DrawTitle(pic: ClientPic) {
 
 function HUD_DrawContents() {
   // before the intermission test: the program draws at a cutscene too
-  if (CL_CanDrawCSQCHud()) {
-    const hasScores = CL_DrawCSQCHud(
+  if (clCanDrawCSQCHud()) {
+    const hasScores = clDrawCSQCHud(
       showscores,
       keyState.keyDest === key_menu,
     );
@@ -206,8 +206,8 @@ export function HUD_Draw(): void {
 export function HUD_DrawIntermission(): void {
   Draw_SetCanvasScale(scr_sbarscale.value);
   try {
-    if (CL_CanDrawCSQCScores()) {
-      CL_DrawCSQCIntermission(showscores);
+    if (clCanDrawCSQCScores()) {
+      clDrawCSQCIntermission(showscores);
       return;
     }
     HUD_DrawTitle(complete_pic);

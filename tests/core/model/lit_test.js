@@ -12,7 +12,7 @@ const types_mod = await import("../../../src/core/model/mod_types.ts");
 const model_mod = await import("../../../src/core/model/model.ts");
 const gl_rlight = await import("../../../src/render/gl_rlight.ts");
 const glquake = await import("../../../src/render/glquake.ts");
-const { cl, cl_dlights } = await import("../../../src/core/client/client.ts");
+const { cl, clDlights } = await import("../../../src/core/client/client.ts");
 const {
   COM_AddPack,
   COM_AddPakSequence,
@@ -390,13 +390,13 @@ Deno.test("a map without a .lit has one mono plane", () => {
 });
 
 Deno.test("dynamic lights add their colour to RGB lightmaps", () => {
-  const saved = cl_dlights.map((
+  const saved = clDlights.map((
     l,
   ) => [l.radius, l.minlight, Array.from(l.origin)]);
   const rgb = makeSurface(new Uint8Array(12), true);
   try {
     withLightmaps(true, [rgb], () => {
-      for (const light of cl_dlights) {
+      for (const light of clDlights) {
         light.radius = 0;
         light.minlight = 0;
       }
@@ -404,8 +404,8 @@ Deno.test("dynamic lights add their colour to RGB lightmaps", () => {
       r_state.r_framecount = 9;
       rgb.dlightframe = 9;
       rgb.dlightbits[0] = 1;
-      cl_dlights[0].radius = 100;
-      cl_dlights[0].origin.set([0, 0, 0]);
+      clDlights[0].radius = 100;
+      clDlights[0].origin.set([0, 0, 0]);
 
       gl_lightmap.R_BuildDynamicLightmap(rgb);
       // luxel (0, 0) is at the light: 100 units, 200 after >> 7
@@ -418,7 +418,7 @@ Deno.test("dynamic lights add their colour to RGB lightmaps", () => {
       assertEqual(r === g && g === b, true, "second luxel grey");
 
       // a coloured dlight (the 2021 quad glow) scales each channel
-      cl_dlights[0].color.set([0.25, 0.25, 1]);
+      clDlights[0].color.set([0.25, 0.25, 1]);
       gl_lightmap.R_BuildDynamicLightmap(rgb);
       assertEqual(dlightTexel(rgb, 0, 0), "50,50,200,0", "blue dlight");
 
@@ -436,7 +436,7 @@ Deno.test("dynamic lights add their colour to RGB lightmaps", () => {
       assertEqual(dlightTexel(rgb, 0, 0), "50,50,200,0", "uploaded rgb luxel");
     });
   } finally {
-    cl_dlights.forEach((l, i) => {
+    clDlights.forEach((l, i) => {
       l.radius = saved[i][0];
       l.minlight = saved[i][1];
       l.origin.set(saved[i][2]);

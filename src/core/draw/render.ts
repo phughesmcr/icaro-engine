@@ -59,7 +59,7 @@ export const r_lerpmove: CvarDesc = {
 };
 export const r_nolerp_list: CvarDesc = {
   name: "r_nolerp_list",
-  string: "", // the game's noLerpModels (CL_Host_Register)
+  string: "", // the game's noLerpModels (clHostRegister)
   value: 0,
 };
 

@@ -23,12 +23,12 @@ const { svs } = await import("../../../src/core/server/server.ts");
 const { cls, ca_connected, ca_disconnected } = await import(
   "../../../src/core/client/client.ts"
 );
-const { CL_Disconnect, CL_Disconnect_f, CL_EstablishConnection } = await import(
+const { clDisconnect, clDisconnectF, clEstablishConnection } = await import(
   "../../../src/core/client/cl_main.ts"
 );
 const { TC_BindClientHost } = await import("../../support/client_host_bind.js");
 // Host_Connect_f reaches the client through the ClientHost Host_Init installs
-TC_BindClientHost({ CL_Disconnect, CL_EstablishConnection });
+TC_BindClientHost({ clDisconnect, clEstablishConnection });
 
 // Tests for the reconnect controller (src/core/client/cl_reconnect.ts):
 // backoff, address
@@ -79,53 +79,53 @@ function makeEnv(opts = {}) {
     await Promise.resolve();
     return t.ms;
   };
-  r.CLR_Init(env.deps);
+  r.clrInit(env.deps);
   return env;
 }
 
 Deno.test("CLR_BackoffMs doubles and caps", () => {
-  assertEqual(r.CLR_BackoffMs(0), 1000, "n=0");
-  assertEqual(r.CLR_BackoffMs(1), 2000, "n=1");
-  assertEqual(r.CLR_BackoffMs(2), 4000, "n=2");
-  assertEqual(r.CLR_BackoffMs(3), 8000, "n=3");
-  assertEqual(r.CLR_BackoffMs(9), 8000, "capped");
-  assertEqual(r.CLR_BackoffMs(-1), 1000, "negative");
+  assertEqual(r.clrBackoffMs(0), 1000, "n=0");
+  assertEqual(r.clrBackoffMs(1), 2000, "n=1");
+  assertEqual(r.clrBackoffMs(2), 4000, "n=2");
+  assertEqual(r.clrBackoffMs(3), 8000, "n=3");
+  assertEqual(r.clrBackoffMs(9), 8000, "capped");
+  assertEqual(r.clrBackoffMs(-1), 1000, "negative");
 });
 
 Deno.test("CLR_IsReconnectable accepts remote addresses and rtc rooms", () => {
   assertEqual(
-    r.CLR_IsReconnectable("https://host:4433?room=abc"),
+    r.clrIsReconnectable("https://host:4433?room=abc"),
     true,
     "wt room",
   );
-  assertEqual(r.CLR_IsReconnectable("wss://host/mp/room/x"), true, "wss");
-  assertEqual(r.CLR_IsReconnectable("local"), false, "local");
-  assertEqual(r.CLR_IsReconnectable("LOCAL"), false, "LOCAL");
-  assertEqual(r.CLR_IsReconnectable("rtc:ABCD"), true, "rtc room");
-  assertEqual(r.CLR_IsReconnectable(""), false, "empty");
-  assertEqual(r.CLR_IsReconnectable(null), false, "null");
+  assertEqual(r.clrIsReconnectable("wss://host/mp/room/x"), true, "wss");
+  assertEqual(r.clrIsReconnectable("local"), false, "local");
+  assertEqual(r.clrIsReconnectable("LOCAL"), false, "LOCAL");
+  assertEqual(r.clrIsReconnectable("rtc:ABCD"), true, "rtc room");
+  assertEqual(r.clrIsReconnectable(""), false, "empty");
+  assertEqual(r.clrIsReconnectable(null), false, "null");
 });
 
 Deno.test("a lost connection reconnects to the same address", async () => {
   const env = makeEnv({ results: [true] });
-  r.CLR_Connected("https://host:4433?room=abc");
-  assertEqual(r.CLR_ConnectionLost(), true, "handled");
-  assertEqual(r.CLR_Phase(), "waiting", "phase");
+  r.clrConnected("https://host:4433?room=abc");
+  assertEqual(r.clrConnectionLost(), true, "handled");
+  assertEqual(r.clrPhase(), "waiting", "phase");
   assertEqual(env.timers[0].ms, 1000, "first delay");
   assertEqual(env.notes[0], "Reconnecting...", "notified");
 
   await env.fire();
   assertEqual(env.connects.length, 1, "one connect");
   assertEqual(env.connects[0], "https://host:4433?room=abc", "same address");
-  assertEqual(r.CLR_Phase(), "idle", "idle after success");
-  assertEqual(r.CLR_HasSession(), true, "session kept");
+  assertEqual(r.clrPhase(), "idle", "idle after success");
+  assertEqual(r.clrHasSession(), true, "session kept");
   assertEqual(env.giveUps.length, 0, "no give up");
 });
 
 Deno.test("failed attempts back off, then give up after the maximum", async () => {
   const env = makeEnv();
-  r.CLR_Connected("wss://host/mp");
-  r.CLR_ConnectionLost();
+  r.clrConnected("wss://host/mp");
+  r.clrConnectionLost();
 
   const delays = [];
   for (let i = 0; i < r.CLR_MAX_ATTEMPTS; i++) {
@@ -136,29 +136,29 @@ Deno.test("failed attempts back off, then give up after the maximum", async () =
   assertEqual(env.connects.length, r.CLR_MAX_ATTEMPTS, "attempts");
   assertEqual(env.giveUps.length, 1, "gave up once");
   assertEqual(env.timers.length, 0, "no timer left");
-  assertEqual(r.CLR_HasSession(), false, "session forgotten");
-  assertEqual(r.CLR_ConnectionLost(), false, "no more reconnecting");
+  assertEqual(r.clrHasSession(), false, "session forgotten");
+  assertEqual(r.clrConnectionLost(), false, "no more reconnecting");
 });
 
 Deno.test("a rejected connect counts as a failed attempt", async () => {
   const env = makeEnv({ results: [new Error("boom"), true] });
-  r.CLR_Connected("wss://host/mp");
-  r.CLR_ConnectionLost();
+  r.clrConnected("wss://host/mp");
+  r.clrConnectionLost();
   await env.fire();
-  assertEqual(r.CLR_Phase(), "waiting", "retry scheduled");
+  assertEqual(r.clrPhase(), "waiting", "retry scheduled");
   await env.fire();
-  assertEqual(r.CLR_Phase(), "idle", "connected");
+  assertEqual(r.clrPhase(), "idle", "connected");
   assertEqual(env.giveUps.length, 0, "no give up");
 });
 
 Deno.test("cancel (disconnect command) stops a pending retry", () => {
   const env = makeEnv();
-  r.CLR_Connected("wss://host/mp");
-  r.CLR_ConnectionLost();
-  r.CLR_Cancel();
+  r.clrConnected("wss://host/mp");
+  r.clrConnectionLost();
+  r.clrCancel();
   assertEqual(env.timers.length, 0, "timer cleared");
-  assertEqual(r.CLR_HasSession(), false, "session gone");
-  assertEqual(r.CLR_ConnectionLost(), false, "nothing to restore");
+  assertEqual(r.clrHasSession(), false, "session gone");
+  assertEqual(r.clrConnectionLost(), false, "nothing to restore");
   assertEqual(env.connects.length, 0, "never connected");
 });
 
@@ -168,11 +168,11 @@ Deno.test("cancel during a connect discards its result", async () => {
   env.pending = new Promise((res) => {
     resolve = res;
   });
-  r.CLR_Connected("wss://host/mp");
-  r.CLR_ConnectionLost();
+  r.clrConnected("wss://host/mp");
+  r.clrConnectionLost();
   const fired = env.fire();
-  assertEqual(r.CLR_Phase(), "connecting", "connecting");
-  r.CLR_Cancel();
+  assertEqual(r.clrPhase(), "connecting", "connecting");
+  r.clrCancel();
   resolve(false);
   await fired;
   assertEqual(env.timers.length, 0, "no retry scheduled");
@@ -181,48 +181,48 @@ Deno.test("cancel during a connect discards its result", async () => {
 
 Deno.test("local games and demos never reconnect", () => {
   const env = makeEnv();
-  r.CLR_Connected("local");
-  assertEqual(r.CLR_HasSession(), false, "local not remembered");
+  r.clrConnected("local");
+  assertEqual(r.clrHasSession(), false, "local not remembered");
 
-  r.CLR_Connected("wss://host/mp");
+  r.clrConnected("wss://host/mp");
   env.allowed = false; // sv.active or a demo
-  assertEqual(r.CLR_ConnectionLost(), false, "refused");
-  assertEqual(r.CLR_HasSession(), false, "session dropped");
+  assertEqual(r.clrConnectionLost(), false, "refused");
+  assertEqual(r.clrHasSession(), false, "session dropped");
   assertEqual(env.timers.length, 0, "no timer");
 });
 
 Deno.test("a retry that fires after a local game started is dropped", async () => {
   const env = makeEnv();
-  r.CLR_Connected("wss://host/mp");
-  r.CLR_ConnectionLost();
+  r.clrConnected("wss://host/mp");
+  r.clrConnectionLost();
   env.allowed = false;
   await env.fire();
   assertEqual(env.connects.length, 0, "no connect");
-  assertEqual(r.CLR_HasSession(), false, "session dropped");
+  assertEqual(r.clrHasSession(), false, "session dropped");
 });
 
 Deno.test("a hidden page waits for the wake-up instead of retrying", async () => {
   const env = makeEnv({ results: [true] });
-  r.CLR_Connected("wss://host/mp");
-  r.CLR_ConnectionLost();
+  r.clrConnected("wss://host/mp");
+  r.clrConnectionLost();
   env.hidden = true;
   await env.fire();
   assertEqual(env.connects.length, 0, "no connect while hidden");
-  assertEqual(r.CLR_Phase(), "waiting", "still waiting");
+  assertEqual(r.clrPhase(), "waiting", "still waiting");
 
   env.hidden = false;
-  r.CLR_OnWake();
+  r.clrOnWake();
   await Promise.resolve();
   await Promise.resolve();
   assertEqual(env.connects.length, 1, "connects on wake");
-  assertEqual(r.CLR_Phase(), "idle", "reconnected");
+  assertEqual(r.clrPhase(), "idle", "reconnected");
 });
 
 Deno.test("wake skips the backoff delay", async () => {
   const env = makeEnv({ results: [true] });
-  r.CLR_Connected("wss://host/mp");
-  r.CLR_ConnectionLost();
-  r.CLR_OnWake();
+  r.clrConnected("wss://host/mp");
+  r.clrConnectionLost();
+  r.clrOnWake();
   await Promise.resolve();
   await Promise.resolve();
   assertEqual(env.connects.length, 1, "connected at once");
@@ -231,28 +231,28 @@ Deno.test("wake skips the backoff delay", async () => {
 
 Deno.test("wake does nothing when no retry is waiting", () => {
   const env = makeEnv();
-  r.CLR_Connected("wss://host/mp");
-  r.CLR_OnWake();
+  r.clrConnected("wss://host/mp");
+  r.clrOnWake();
   assertEqual(env.connects.length, 0, "no connect");
 });
 
 Deno.test("a connection that drops again at once keeps its attempt count", async () => {
   const env = makeEnv({ results: [false, true] });
-  r.CLR_Connected("wss://host/mp");
-  r.CLR_ConnectionLost();
+  r.clrConnected("wss://host/mp");
+  r.clrConnectionLost();
   await env.fire();
   await env.fire(); // success after 2 attempts
-  assertEqual(r.CLR_Attempts(), 2, "attempts kept");
+  assertEqual(r.clrAttempts(), 2, "attempts kept");
 
   env.time += 1000; // dropped again after 1 s: not stable
-  r.CLR_ConnectionLost();
-  assertEqual(r.CLR_Attempts(), 2, "still counting");
+  r.clrConnectionLost();
+  assertEqual(r.clrAttempts(), 2, "still counting");
   assertEqual(env.timers[0].ms, 4000, "longer delay");
 
-  r.CLR_Cancel();
-  r.CLR_Connected("wss://host/mp");
+  r.clrCancel();
+  r.clrConnected("wss://host/mp");
   env.time += r.CLR_STABLE_MS;
-  r.CLR_ConnectionLost();
+  r.clrConnectionLost();
   assertEqual(
     env.timers[env.timers.length - 1].ms,
     1000,
@@ -264,10 +264,10 @@ Deno.test("a server that accepts and drops us repeatedly ends in a give up", asy
   const env = makeEnv({
     results: [true, true, true, true, true, true, true, true],
   });
-  r.CLR_Connected("wss://host/mp");
+  r.clrConnected("wss://host/mp");
   let handled = true;
   for (let i = 0; i < 10 && handled === true; i++) {
-    handled = r.CLR_ConnectionLost();
+    handled = r.clrConnectionLost();
     if (handled === true) {
       await env.fire();
       env.time += 500;
@@ -275,19 +275,19 @@ Deno.test("a server that accepts and drops us repeatedly ends in a give up", asy
   }
   assertEqual(handled, false, "loop ended");
   assertEqual(env.giveUps.length, 1, "gave up once");
-  assertEqual(r.CLR_HasSession(), false, "session forgotten");
+  assertEqual(r.clrHasSession(), false, "session forgotten");
 });
 
 Deno.test("a lost rtc room reconnects to the same code", async () => {
   const env = makeEnv({ results: [false, true] });
-  r.CLR_Connected("rtc:ABCDEFGH");
-  assertEqual(r.CLR_HasSession(), true, "rtc remembered");
-  assertEqual(r.CLR_ConnectionLost(), true, "handled");
+  r.clrConnected("rtc:ABCDEFGH");
+  assertEqual(r.clrHasSession(), true, "rtc remembered");
+  assertEqual(r.clrConnectionLost(), true, "handled");
   await env.fire();
-  assertEqual(r.CLR_Phase(), "waiting", "retry after a failed attempt");
+  assertEqual(r.clrPhase(), "waiting", "retry after a failed attempt");
   await env.fire();
   assertEqual(env.connects.join(), "rtc:ABCDEFGH,rtc:ABCDEFGH", "same code");
-  assertEqual(r.CLR_Phase(), "idle", "reconnected");
+  assertEqual(r.clrPhase(), "idle", "reconnected");
   assertEqual(env.giveUps.length, 0, "no give up");
 });
 
@@ -297,31 +297,31 @@ Deno.test("CLR_GiveUp ends a retry in flight with its reason, once", async () =>
   env.pending = new Promise((res) => {
     resolve = res;
   });
-  r.CLR_Connected("rtc:ABCDEFGH");
-  r.CLR_ConnectionLost();
+  r.clrConnected("rtc:ABCDEFGH");
+  r.clrConnectionLost();
   const fired = env.fire();
-  assertEqual(r.CLR_Phase(), "connecting", "connecting");
+  assertEqual(r.clrPhase(), "connecting", "connecting");
 
   // The driver learns the room is gone, then its connect fails
-  assertEqual(r.CLR_GiveUp("The host has left the room"), true, "gave up");
+  assertEqual(r.clrGiveUp("The host has left the room"), true, "gave up");
   resolve(false);
   await fired;
 
   assertEqual(env.giveUps.join("|"), "The host has left the room", "reason");
   assertEqual(env.connects.length, 1, "no further attempts");
   assertEqual(env.timers.length, 0, "no retry scheduled");
-  assertEqual(r.CLR_HasSession(), false, "session forgotten");
-  assertEqual(r.CLR_Phase(), "idle", "idle");
+  assertEqual(r.clrHasSession(), false, "session forgotten");
+  assertEqual(r.clrPhase(), "idle", "idle");
 });
 
 Deno.test("CLR_GiveUp does nothing outside a retry's connect", () => {
   const env = makeEnv();
-  assertEqual(r.CLR_GiveUp("gone"), false, "no session");
+  assertEqual(r.clrGiveUp("gone"), false, "no session");
 
-  r.CLR_Connected("rtc:ABCDEFGH");
-  assertEqual(r.CLR_GiveUp("gone"), false, "connected, no retry");
-  r.CLR_ConnectionLost();
-  assertEqual(r.CLR_GiveUp("gone"), false, "a retry waiting, not connecting");
+  r.clrConnected("rtc:ABCDEFGH");
+  assertEqual(r.clrGiveUp("gone"), false, "connected, no retry");
+  r.clrConnectionLost();
+  assertEqual(r.clrGiveUp("gone"), false, "a retry waiting, not connecting");
   assertEqual(env.timers.length, 1, "the retry is still scheduled");
   assertEqual(env.giveUps.length, 0, "no give up");
 });
@@ -331,20 +331,20 @@ function makeStallEnv(host) {
   const env = makeEnv();
   env.age = 0;
   env.deps.messageAge = () => env.age;
-  r.CLR_Init(env.deps);
-  r.CLR_Connected(host);
+  r.clrInit(env.deps);
+  r.clrConnected(host);
   return env;
 }
 
 Deno.test("CLR stall: polls only with messageAge, and stops on cancel", () => {
   const plain = makeEnv();
-  r.CLR_Connected("rtc:ABCDEFGH");
+  r.clrConnected("rtc:ABCDEFGH");
   assertEqual(plain.timers.length, 0, "no messageAge: no poll");
 
   const env = makeStallEnv("rtc:ABCDEFGH");
   assertEqual(env.timers.length, 1, "one poll scheduled");
   assertEqual(env.timers[0].ms, r.CLR_STALL_POLL_MS, "poll interval");
-  r.CLR_Cancel();
+  r.clrCancel();
   assertEqual(env.timers.length, 0, "cancel stops the poll");
 });
 
@@ -378,7 +378,7 @@ Deno.test("CLR stall: a quiet host is shown, with the wait, then cleared", async
   assertEqual(env.notes.at(-1), "", "cleared");
   assertEqual(env.log.at(-1), "The host is back\n", "back line");
   assertEqual(env.timers.length, 1, "still polling");
-  r.CLR_Cancel();
+  r.clrCancel();
 });
 
 Deno.test("CLR stall: a server is named as one; not in a game is no stall", async () => {
@@ -395,7 +395,7 @@ Deno.test("CLR stall: a server is named as one; not in a game is no stall", asyn
   await env.fire();
   assertEqual(env.notes.at(-1), "", "cleared");
   assertEqual(env.log.length, 1, "no back line");
-  r.CLR_Cancel();
+  r.clrCancel();
 });
 
 Deno.test("CLR stall: not while this page is hidden, nor just after", async () => {
@@ -417,7 +417,7 @@ Deno.test("CLR stall: not while this page is hidden, nor just after", async () =
   env.time += 2000;
   await env.fire();
   assertEqual(env.notes.at(-1), "Waiting for the host... (60 s)", "then shown");
-  r.CLR_Cancel();
+  r.clrCancel();
   assertEqual(env.notes.at(-1), "", "cancel clears the notice");
 });
 
@@ -427,16 +427,16 @@ Deno.test("CLR stall: a lost connection clears the notice for the retry", async 
   env.time += 4000;
   env.age = 4;
   await env.fire();
-  r.CLR_ConnectionLost();
+  r.clrConnectionLost();
   assertEqual(env.notes.at(-2), "", "notice cleared");
   assertEqual(env.notes.at(-1), "Reconnecting...", "then the retry's");
   assertEqual(env.timers.length, 1, "only the retry timer");
-  r.CLR_Cancel();
+  r.clrCancel();
 });
 
 // A disconnect while a reconnect's connect is in flight (cl_reconnect.ts): the
 // socket that arrives afterwards is closed, not adopted. Runs the real
-// CL_EstablishConnection (cl_main.ts) over a WebSocket driver whose Connect
+// clEstablishConnection (cl_main.ts) over a WebSocket driver whose Connect
 // settles when the test says.
 const printed = [];
 
@@ -461,7 +461,7 @@ cls.state = ca_disconnected;
 
 common.szAlloc(cls.message, 1024);
 
-// CL_Init
+// clInit
 
 const HOST = "ws://game.test/";
 
@@ -489,8 +489,8 @@ async function withPendingDriver(body) {
     await settle();
   };
 
-  r.CLR_Init({
-    connect: (host) => CL_EstablishConnection(host, true),
+  r.clrInit({
+    connect: (host) => clEstablishConnection(host, true),
     canReconnect: () => true,
     isHidden: () => false,
     print: () => {},
@@ -508,19 +508,19 @@ async function withPendingDriver(body) {
   try {
     await body(env);
   } finally {
-    CL_Disconnect();
-    r.CLR_Cancel();
+    clDisconnect();
+    r.clrCancel();
     Object.assign(driver, saved);
   }
 }
 
 /** Starts a reconnect and leaves its connect in flight. */
 async function startRetry(env) {
-  r.CLR_Connected(HOST);
-  r.CLR_ConnectionLost();
+  r.clrConnected(HOST);
+  r.clrConnectionLost();
   await env.fire();
   assertEqual(env.connects.length, 1, "retry connecting");
-  assertEqual(r.CLR_Phase(), "connecting", "phase");
+  assertEqual(r.clrPhase(), "connecting", "phase");
 }
 
 /** The stale socket arrives: nothing may adopt it or retry again. */
@@ -531,7 +531,7 @@ async function assertCancelled(env, sock) {
   assertEqual(cls.netcon, null, "no connection");
   assertEqual(env.closed.length, 1, "stale socket closed");
   assertEqual(env.closed[0], sock, "the stale one");
-  assertEqual(r.CLR_HasSession(), false, "no session");
+  assertEqual(r.clrHasSession(), false, "no session");
   assertEqual(env.timers.size, 0, "no retry scheduled");
 }
 
@@ -539,7 +539,7 @@ Deno.test("reconnect: the disconnect command cancels the connect in flight", asy
   await withPendingDriver(async (env) => {
     await startRetry(env);
     const sock = env.socket();
-    CL_Disconnect_f();
+    clDisconnectF();
     await assertCancelled(env, sock);
   });
 });
@@ -549,15 +549,15 @@ Deno.test("reconnect: any other disconnect cancels the connect in flight", async
   await withPendingDriver(async (env) => {
     await startRetry(env);
     const sock = env.socket();
-    CL_Disconnect();
+    clDisconnect();
     await assertCancelled(env, sock);
   });
 });
 
 Deno.test("reconnect: a failure after the disconnect shows nothing", async () => {
   await withPendingDriver(async (env) => {
-    const connected = CL_EstablishConnection(HOST); // the player's own
-    CL_Disconnect_f();
+    const connected = clEstablishConnection(HOST); // the player's own
+    clDisconnectF();
     printed.length = 0;
     env.connects[0].reject(new Error("too late"));
     assertEqual(await connected, false, "not connected");
@@ -570,7 +570,7 @@ Deno.test("reconnect: a connect elsewhere replaces the connect in flight", async
     await startRetry(env);
     const stale = env.socket();
     const next = env.socket();
-    const connected = CL_EstablishConnection("ws://other.test/");
+    const connected = clEstablishConnection("ws://other.test/");
     env.connects[1].resolve(next);
     assertEqual(await connected, true, "new connect");
     env.connects[0].resolve(stale);
@@ -591,7 +591,7 @@ Deno.test("reconnect: a retry that is not interrupted still connects", async () 
     assertEqual(cls.state, ca_connected, "connected");
     assertEqual(cls.netcon, sock, "socket adopted");
     assertEqual(env.closed.length, 0, "kept");
-    assertEqual(r.CLR_HasSession(), true, "session");
+    assertEqual(r.clrHasSession(), true, "session");
   });
 });
 
@@ -601,7 +601,7 @@ Deno.test("connect: a connect given up leaves the next game's signon", async () 
   await withPendingDriver(async (env) => {
     cmd.cmdExecuteString("connect " + HOST, cmd.srcCommand);
     assertEqual(env.connects.length, 1, "connecting");
-    CL_Disconnect(); // map, playdemo and the like
+    clDisconnect(); // map, playdemo and the like
     cls.signon = 4; // the game started meanwhile
     env.connects[0].resolve(env.socket());
     await settle();

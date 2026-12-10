@@ -6,7 +6,7 @@ import { msgState } from "../../../src/core/common/msg_state.ts";
 // Bootstrap the client renderer graph in its established safe import order.
 await import("../../../src/render/gl_rsurf.ts");
 
-const { CL_ParseServerMessage } = await import(
+const { clParseServerMessage } = await import(
   "../../../src/core/client/cl_parse.ts"
 );
 const { Host_EndGame, Host_Error, Host_Frame, host_maxfps } = await import(
@@ -69,7 +69,7 @@ function parseServerMessage(write) {
     common.szClear(net.net_message);
     write(net.net_message);
     cls.signon = 4;
-    return capture(() => CL_ParseServerMessage());
+    return capture(() => clParseServerMessage());
   } finally {
     net.net_message.data = saved.data;
     net.net_message.maxsize = saved.maxsize;

@@ -36,10 +36,10 @@ await TC_InitClMain();
 const { TC_BindClientHost } = await import("../../support/client_host_bind.js");
 const cl_main = await import("../../../src/core/client/cl_main.ts");
 TC_BindClientHost({
-  CL_Disconnect: cl_main.CL_Disconnect,
-  CL_EstablishConnection: cl_main.CL_EstablishConnection,
-  CL_NextDemo: cl_main.CL_NextDemo,
-  CL_StopPlayback: demo.CL_StopPlayback,
+  clDisconnect: cl_main.clDisconnect,
+  clEstablishConnection: cl_main.clEstablishConnection,
+  clNextDemo: cl_main.clNextDemo,
+  clStopPlayback: demo.clStopPlayback,
 });
 const { svc_setangle } = await import("../../../src/games/shared/protocol.ts");
 

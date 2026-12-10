@@ -77,7 +77,7 @@ function makePacket() {
 
 // fill a packet with fully changed entities numbered by `numbers`
 function fillPacket(p, numbers, seed) {
-  p.num_entities = numbers.length;
+  p.numEntities = numbers.length;
   for (let i = 0; i < numbers.length; i++) {
     const s = p.state(i);
     s.number = numbers[i];
@@ -96,7 +96,7 @@ function fillPacket(p, numbers, seed) {
   }
 }
 
-// Mirror of cl_parse.ts CL_ParsePacketEntities / CL_ParseDelta
+// Mirror of cl_parse.ts clParsePacketEntities / clParseDelta
 function decode(msg, oldp, baselines) {
   let pos = 0;
   const byte = () => msg.data[pos++];
@@ -123,7 +123,7 @@ function decode(msg, oldp, baselines) {
   const out = [];
   let oldindex = 0;
   const oldnum =
-    () => (oldindex >= oldp.num_entities ?
+    () => (oldindex >= oldp.numEntities ?
       PE_ENT_MASK + 1 :
       oldp.entities[oldindex].number);
   const readDelta = (from, word) => {
@@ -162,7 +162,7 @@ function decode(msg, oldp, baselines) {
     assert(pos + 2 <= msg.cursize, "read past end of message");
     const word = short();
     if (word === 0) {
-      while (oldindex < oldp.num_entities) {
+      while (oldindex < oldp.numEntities) {
         out.push(oldp.entities[oldindex++]);
       }
       break;
@@ -231,16 +231,16 @@ Deno.test("SV_EmitPacketEntities stops a full update before the datagram overflo
 
     assert(msg.cursize <= msg.maxsize, "message overflowed");
     assert(
-      to.num_entities > 0 && to.num_entities < 64,
-      `expected a truncated frame, got ${to.num_entities}`,
+      to.numEntities > 0 && to.numEntities < 64,
+      `expected a truncated frame, got ${to.numEntities}`,
     );
-    const got = decode(msg, { num_entities: 0, entities: [] }, baselines);
+    const got = decode(msg, { numEntities: 0, entities: [] }, baselines);
     assert(
-      got.length === to.num_entities,
-      `client has ${got.length}, server stored ${to.num_entities}`,
+      got.length === to.numEntities,
+      `client has ${got.length}, server stored ${to.numEntities}`,
     );
     assert(
-      numbersOf(got, got.length) === numbersOf(to.entities, to.num_entities),
+      numbersOf(got, got.length) === numbersOf(to.entities, to.numEntities),
       "entity lists differ",
     );
   });
@@ -263,8 +263,8 @@ Deno.test("SV_EmitPacketEntities keeps a delta frame in step with the client on 
     assert(msg.cursize <= msg.maxsize, "message overflowed");
     const got = decode(msg, old, baselines);
     assert(
-      got.length === to.num_entities,
-      `client has ${got.length}, server stored ${to.num_entities}`,
+      got.length === to.numEntities,
+      `client has ${got.length}, server stored ${to.numEntities}`,
     );
     for (let i = 0; i < got.length; i++) {
       const a = got[i], b = to.entities[i];
@@ -286,13 +286,13 @@ Deno.test("SV_EmitPacketEntities: 300 entities reach the client over a few datag
     const frames = [];
     for (let i = 0; i < 64; i++) frames.push({ entities: makePacket() });
     const client = { deltaSequence: -1, frames };
-    let clientFrame = { num_entities: 0, entities: [] };
+    let clientFrame = { numEntities: 0, entities: [] };
 
     for (let seq = 0; seq < 20; seq++) {
       const to = frames[seq & 63].entities;
-      to.num_entities = 0;
-      for (let i = 0; i < want.num_entities; i++) {
-        to.state(to.num_entities++).copyFrom(want.entities[i]);
+      to.numEntities = 0;
+      for (let i = 0; i < want.numEntities; i++) {
+        to.state(to.numEntities++).copyFrom(want.entities[i]);
       }
 
       client.outgoingSequence = seq;
@@ -300,10 +300,10 @@ Deno.test("SV_EmitPacketEntities: 300 entities reach the client over a few datag
       svEmitPacketEntities(client, to, msg);
       const got = decode(msg, clientFrame, baselines);
       assert(
-        got.length === to.num_entities,
-        `client has ${got.length}, server stored ${to.num_entities}`,
+        got.length === to.numEntities,
+        `client has ${got.length}, server stored ${to.numEntities}`,
       );
-      clientFrame = { num_entities: got.length, entities: got };
+      clientFrame = { numEntities: got.length, entities: got };
       client.deltaSequence = seq; // the client acks every frame
       if (got.length === 300) {
         return;
@@ -322,9 +322,9 @@ Deno.test("SV_EmitPacketEntities sends everything when it fits", () => {
 
     svEmitPacketEntities({ deltaSequence: -1, frames: [] }, to, msg);
 
-    assert(to.num_entities === 100, "frame was truncated");
+    assert(to.numEntities === 100, "frame was truncated");
     assert(
-      decode(msg, { num_entities: 0, entities: [] }, baselines).length === 100,
+      decode(msg, { numEntities: 0, entities: [] }, baselines).length === 100,
       "client missed entities",
     );
   });
@@ -354,7 +354,7 @@ function emitWithAge(outgoing, delta) {
       msg,
       header === svc_deltapacketentities ?
         old :
-        { num_entities: 0, entities: [] },
+        { numEntities: 0, entities: [] },
       baselines,
     );
     assert(got.length === 4, "client lost entities");
@@ -407,7 +407,7 @@ for (const size of [MAX_DATAGRAM_ID, 1150, DATAGRAM_MTU]) {
         frames,
         peCursor: 0,
       };
-      let clientFrame = { num_entities: 0, entities: [] };
+      let clientFrame = { numEntities: 0, entities: [] };
       const lastUpdated = new Map(); // entity number -> frame it last changed on the client
       let overflowed = 0;
       let worstGap = 0;
@@ -429,13 +429,13 @@ for (const size of [MAX_DATAGRAM_ID, 1150, DATAGRAM_MTU]) {
         if (client.peCursor !== 0) overflowed++;
         const got = decode(msg, clientFrame, baselines);
         assert(
-          got.length === to.num_entities,
-          `frame ${seq}: client has ${got.length}, server stored ${to.num_entities}`,
+          got.length === to.numEntities,
+          `frame ${seq}: client has ${got.length}, server stored ${to.numEntities}`,
         );
 
         // which entities changed on the client this frame
         const before = new Map();
-        for (let i = 0; i < clientFrame.num_entities; i++) {
+        for (let i = 0; i < clientFrame.numEntities; i++) {
           before.set(clientFrame.entities[i].number, clientFrame.entities[i]);
         }
         for (const e of got) {
@@ -446,7 +446,7 @@ for (const size of [MAX_DATAGRAM_ID, 1150, DATAGRAM_MTU]) {
         }
 
         clientFrame = {
-          num_entities: got.length,
+          numEntities: got.length,
           entities: got.map((e) => {
             const c = new EntityState();
             c.copyFrom(e);
@@ -496,7 +496,7 @@ Deno.test("the local client's datagram holds what overflows 4096 bytes, a remote
       } finally {
         console.log = originalPrintf;
       }
-      const got = decode(msg, { num_entities: 0, entities: [] }, baselines);
+      const got = decode(msg, { numEntities: 0, entities: [] }, baselines);
       return { msg, client, sent: got.length };
     };
 
@@ -550,9 +550,9 @@ Deno.test("SV_EmitPacketEntities ignores a leftover sweep cursor on a full updat
       peCursor: 25,
     };
     svEmitPacketEntities(client, to, msg);
-    assert(to.num_entities === 10, "entities below the cursor were dropped");
+    assert(to.numEntities === 10, "entities below the cursor were dropped");
     assert(
-      decode(msg, { num_entities: 0, entities: [] }, baselines).length === 10,
+      decode(msg, { numEntities: 0, entities: [] }, baselines).length === 10,
       "client missed entities",
     );
     // age 0 is the frame being built: never delta from it
@@ -784,7 +784,7 @@ Deno.test("PE_SOLID is sent only on change, carries the box, and clears", () => 
       fillPacket(p, [30, 31], 1);
       svSetStateSolid(p.state(0), boss, player);
       svSetStateSolid(p.state(1), box, player);
-      p.num_entities = n;
+      p.numEntities = n;
       return p;
     };
 
@@ -795,7 +795,7 @@ Deno.test("PE_SOLID is sent only on change, carries the box, and clears", () => 
     const f0 = frame(2);
     let msg = makeMsg(1024);
     svEmitPacketEntities({ deltaSequence: -1, frames }, f0, msg);
-    const got0 = decode(msg, { num_entities: 0, entities: [] }, baselines);
+    const got0 = decode(msg, { numEntities: 0, entities: [] }, baselines);
     assert(
       got0[0].solid === PS_BOX && got0[0].mins[0] === -128 &&
         got0[0].maxs[2] === 256,
@@ -828,7 +828,7 @@ Deno.test("PE_SOLID is sent only on change, carries the box, and clears", () => 
       f2,
       msg,
     );
-    const got2 = decode(msg, { num_entities: 2, entities: got0 }, baselines);
+    const got2 = decode(msg, { numEntities: 2, entities: got0 }, baselines);
     assert(got2[0].solid === 0, "corpse is still solid on the client");
     assert(
       got2[1].solid === PS_BOX && got2[1].maxs[2] === 64,
@@ -855,7 +855,7 @@ Deno.test("a negative skin reaches the client as its byte", () => {
     for (let i = 0; i < 64; i++) frames.push({ entities: makePacket() });
     const msg = makeMsg(1024);
     svEmitPacketEntities({ deltaSequence: -1, frames }, p, msg);
-    const got = decode(msg, { num_entities: 0, entities: [] }, baselines);
+    const got = decode(msg, { numEntities: 0, entities: [] }, baselines);
     assert(got[0].skin === 253 && got[0].solid === PS_BSP, `${got[0].skin}`);
   });
 });

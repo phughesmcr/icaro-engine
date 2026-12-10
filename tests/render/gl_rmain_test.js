@@ -8,12 +8,12 @@ const gl_rmain = await import("../../src/render/gl_rmain.ts");
 const glquake = await import("../../src/render/glquake.ts");
 const chase = await import("../../src/core/client/chase.ts");
 const cvar = await import("../../src/core/console/cvar.ts");
-const { cl, cl_dlights, MAX_DLIGHTS } = await import(
+const { cl, clDlights, MAX_DLIGHTS } = await import(
   "../../src/core/client/client.ts"
 );
 const view = await import("../../src/core/client/view.ts");
 const { quakeClientAssets } = await import("../../src/games/quake/assets.ts");
-const { TR_BindClient, cl_frame } = await import("../support/render_bind.js");
+const { TR_BindClient, clFrame } = await import("../support/render_bind.js");
 const { game_client_state } = await import(
   "../../src/core/game/game_client.ts"
 );
@@ -44,7 +44,7 @@ Deno.test("viewmodel uses the registered chase camera cvar", () => {
   const oldChaseString = chase.chase_active.string;
   const oldDrawViewmodel = glquake.r_drawviewmodel.value;
   const oldDrawEntities = glquake.r_drawentities.value;
-  const oldFrameViewmodel = cl_frame.drawviewmodel;
+  const oldFrameViewmodel = clFrame.drawviewmodel;
   const oldItems = cl.items;
   const oldHealth = cl.stats[0];
   const oldViewent = cl.viewent;
@@ -64,33 +64,33 @@ Deno.test("viewmodel uses the registered chase camera cvar", () => {
       },
     });
 
-    // the client decides (V_RenderView fills the frame from V_DrawViewModel)
+    // the client decides (vRenderView fills the frame from vDrawViewModel)
     cvar.cvarSet("chase_active", "1");
-    assertEqual(view.V_DrawViewModel(), false, "chase view");
-    cl_frame.drawviewmodel = view.V_DrawViewModel();
+    assertEqual(view.vDrawViewModel(), false, "chase view");
+    clFrame.drawviewmodel = view.vDrawViewModel();
     gl_rmain.R_DrawViewModel();
     assertEqual(modelReads, 0, "chase viewmodel suppression");
 
     cvar.cvarSet("chase_active", "0");
-    assertEqual(view.V_DrawViewModel(), true, "first person");
-    cl_frame.drawviewmodel = view.V_DrawViewModel();
+    assertEqual(view.vDrawViewModel(), true, "first person");
+    clFrame.drawviewmodel = view.vDrawViewModel();
     gl_rmain.R_DrawViewModel();
     assertEqual(modelReads, 1, "first-person viewmodel lookup");
 
     cl.items = 524288; // IT_INVISIBILITY
     // the item check is the game's (GameClient.hidesViewModel)
     game_client_state.client = null;
-    assertEqual(view.V_DrawViewModel(), true, "no game client: items ignored");
+    assertEqual(view.vDrawViewModel(), true, "no game client: items ignored");
     game_client_state.client = createQuakeClient({});
-    assertEqual(view.V_DrawViewModel(), false, "invisible");
+    assertEqual(view.vDrawViewModel(), false, "invisible");
     cl.items = 0;
     cl.stats[0] = 0;
-    assertEqual(view.V_DrawViewModel(), false, "dead");
+    assertEqual(view.vDrawViewModel(), false, "dead");
   } finally {
     cvar.cvarSet("chase_active", oldChaseString);
     glquake.r_drawviewmodel.value = oldDrawViewmodel;
     glquake.r_drawentities.value = oldDrawEntities;
-    cl_frame.drawviewmodel = oldFrameViewmodel;
+    clFrame.drawviewmodel = oldFrameViewmodel;
     cl.items = oldItems;
     cl.stats[0] = oldHealth;
     cl.viewent = oldViewent;
@@ -253,7 +253,7 @@ function withClient(
     time: cl.time,
     style: glquake.d_lightstylevalue[0],
   };
-  const savedDlights = cl_dlights.map((d) => ({
+  const savedDlights = clDlights.map((d) => ({
     origin: Float32Array.from(d.origin),
     radius: d.radius,
     die: d.die,
@@ -266,12 +266,12 @@ function withClient(
     cl.maxclients = maxclients;
     cl.time = 10;
     glquake.d_lightstylevalue[0] = 256;
-    for (let i = 0; i < MAX_DLIGHTS; i++) cl_dlights[i].die = 0;
+    for (let i = 0; i < MAX_DLIGHTS; i++) clDlights[i].die = 0;
     dlights.forEach((d, i) => {
-      cl_dlights[i].origin.set(d.origin);
-      cl_dlights[i].radius = d.radius;
-      cl_dlights[i].die = 20;
-      cl_dlights[i].color.set(d.color ?? [1, 1, 1]);
+      clDlights[i].origin.set(d.origin);
+      clDlights[i].radius = d.radius;
+      clDlights[i].die = 20;
+      clDlights[i].color.set(d.color ?? [1, 1, 1]);
     });
     fn();
   } finally {
@@ -282,10 +282,10 @@ function withClient(
     cl.time = saved.time;
     glquake.d_lightstylevalue[0] = saved.style;
     savedDlights.forEach((d, i) => {
-      cl_dlights[i].origin.set(d.origin);
-      cl_dlights[i].radius = d.radius;
-      cl_dlights[i].die = d.die;
-      cl_dlights[i].color.fill(1);
+      clDlights[i].origin.set(d.origin);
+      clDlights[i].radius = d.radius;
+      clDlights[i].die = d.die;
+      clDlights[i].color.fill(1);
     });
   }
 }
@@ -388,8 +388,8 @@ Deno.test("R_SetupAliasLighting: without a .lit the shade is id's shadelight exa
       // each dlight's add, computed as gl_rmain.ts does
       const adds = dlights.map((_d, i) => {
         const dist = [0, 0, 0];
-        vectorSubtract(e.origin, cl_dlights[i].origin, dist);
-        return cl_dlights[i].radius - vectorLength(dist);
+        vectorSubtract(e.origin, clDlights[i].origin, dist);
+        return clDlights[i].radius - vectorLength(dist);
       });
       const expected = idShadelight(light, { ...opts, adds });
       const { dots, c } = shade(e);
@@ -575,7 +575,7 @@ Deno.test("R_DlightCap clamps gl_dlightcap between 1 and MAX_DLIGHTS", () => {
 Deno.test("R_RenderDlights uses additive coronas with zero PointLights and no filler buckets", () => {
   const oldFlashblend = glquake.gl_flashblend.value;
   const oldTime = cl.time;
-  const oldLights = cl_dlights.map((light) => ({
+  const oldLights = clDlights.map((light) => ({
     die: light.die,
     radius: light.radius,
     minlight: light.minlight,
@@ -584,15 +584,15 @@ Deno.test("R_RenderDlights uses additive coronas with zero PointLights and no fi
   const scene = new THREE.Scene();
 
   function render(active) {
-    for (let i = 0; i < cl_dlights.length; i++) {
-      const light = cl_dlights[i];
+    for (let i = 0; i < clDlights.length; i++) {
+      const light = clDlights[i];
       light.die = i < active ? 11 : 0;
       light.radius = i < active ? 200 : 0;
       light.minlight = 0;
       light.origin.set([1000, 1000, 1000]);
     }
 
-    gl_rlight.R_RenderDlights(cl_frame, scene);
+    gl_rlight.R_RenderDlights(clFrame, scene);
 
     let sprites = 0;
     let pointLights = 0;
@@ -617,8 +617,8 @@ Deno.test("R_RenderDlights uses additive coronas with zero PointLights and no fi
 
     // A light that has died is not counted
     render(2);
-    cl_dlights[1].die = 9;
-    gl_rlight.R_RenderDlights(cl_frame, scene);
+    clDlights[1].die = 9;
+    gl_rlight.R_RenderDlights(clFrame, scene);
     assertEqual(scene.children.length, 1, "dead corona detached");
     assertEqual(gl_rmain.R_CountRenderedDlights(), 1, "dead light not counted");
 
@@ -629,25 +629,25 @@ Deno.test("R_RenderDlights uses additive coronas with zero PointLights and no fi
       0,
       "no count without flashblend",
     );
-    gl_rlight.R_RenderDlights(cl_frame, scene);
+    gl_rlight.R_RenderDlights(clFrame, scene);
     assertEqual(scene.children.length, 0, "coronas removed without flashblend");
 
     glquake.gl_flashblend.value = 1;
-    gl_rlight.R_RenderDlights(cl_frame, scene);
+    gl_rlight.R_RenderDlights(clFrame, scene);
     assertEqual(scene.children.length, 1, "corona back with flashblend 1");
   } finally {
     glquake.gl_flashblend.value = 1;
     cl.time = 10;
-    for (const light of cl_dlights) {
+    for (const light of clDlights) {
       light.die = 0;
       light.radius = 0;
     }
 
-    gl_rlight.R_RenderDlights(cl_frame, scene);
+    gl_rlight.R_RenderDlights(clFrame, scene);
 
     glquake.gl_flashblend.value = oldFlashblend;
     cl.time = oldTime;
-    cl_dlights.forEach((light, i) => {
+    clDlights.forEach((light, i) => {
       light.die = oldLights[i].die;
       light.radius = oldLights[i].radius;
       light.minlight = oldLights[i].minlight;

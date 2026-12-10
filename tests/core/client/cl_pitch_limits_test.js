@@ -1,5 +1,5 @@
 // Tests for cl_maxpitch / cl_minpitch (FitzQuake variable pitch clamping):
-// keyboard look (CL_AdjustAngles) and gamepad look (in_web.ts) both clamp
+// keyboard look (clAdjustAngles) and gamepad look (in_web.ts) both clamp
 // to them, and the defaults keep id's 80 / -70.
 
 import { assertEqual } from "../../support/assert.js";
@@ -20,7 +20,7 @@ const { PITCH } = await import("../../../src/games/quake/quakedef.ts");
 
 cmd.cbufInit();
 cmd.cmdInit();
-cl_input.CL_InitInput();
+cl_input.clInitInput();
 
 function withPitchLimits(max, min, fn) {
   const oldMax = cl_input.cl_maxpitch.string;
@@ -58,19 +58,19 @@ Deno.test("cl_maxpitch / cl_minpitch are registered, archived and default to id'
 Deno.test("CL_AdjustAngles clamps pitch to cl_maxpitch / cl_minpitch", () => {
   withPitchLimits("80", "-70", () => {
     cl.viewangles[PITCH] = 85;
-    cl_input.CL_AdjustAngles();
+    cl_input.clAdjustAngles();
     assertEqual(cl.viewangles[PITCH], 80, "default max");
     cl.viewangles[PITCH] = -75;
-    cl_input.CL_AdjustAngles();
+    cl_input.clAdjustAngles();
     assertEqual(cl.viewangles[PITCH], -70, "default min");
   });
 
   withPitchLimits("90", "-90", () => {
     cl.viewangles[PITCH] = 85;
-    cl_input.CL_AdjustAngles();
+    cl_input.clAdjustAngles();
     assertEqual(cl.viewangles[PITCH], 85, "85 allowed with 90");
     cl.viewangles[PITCH] = -95;
-    cl_input.CL_AdjustAngles();
+    cl_input.clAdjustAngles();
     assertEqual(cl.viewangles[PITCH], -90, "clamped to -90");
   });
 });

@@ -176,7 +176,7 @@ function Sbar2_DrawInventory(style: number) {
     for (let i = 0; i < 7; i++) {
       if ((cl.items & (IT_SHOTGUN << i)) === 0) continue;
       let active = cl.stats[STAT_ACTIVEWEAPON] === (IT_SHOTGUN << i);
-      const flashon = Sbar2_FlashFrame(cl.item_gettime[i], active);
+      const flashon = Sbar2_FlashFrame(cl.itemGettime[i], active);
       let pic;
       if (
         quake_args_state.rogue && i >= 2 &&
@@ -197,7 +197,7 @@ function Sbar2_DrawInventory(style: number) {
         if ((cl.items & (1 << hipweapons[i])) === 0) continue;
         const active = cl.stats[STAT_ACTIVEWEAPON] === (1 << hipweapons[i]);
         const flashon = Sbar2_FlashFrame(
-          cl.item_gettime[hipweapons[i]],
+          cl.itemGettime[hipweapons[i]],
           active,
         );
         const wx = x - (active ? 24 : 18);
@@ -311,7 +311,7 @@ function Sbar2_DrawInventory(style: number) {
       }
     }
     if ((cl.items & (1 << (17 + i))) !== 0) {
-      const time = cl.item_gettime[17 + i];
+      const time = cl.itemGettime[17 + i];
       //MED 01/04/97 changed keys
       if (!quake_args_state.hipnotic || i > 1) {
         Sbar2_DrawPic(x, y, sb_items[i]);
@@ -325,7 +325,7 @@ function Sbar2_DrawInventory(style: number) {
     if (quake_args_state.hipnotic) {
       for (let i = 0; i < 2; i++) {
         if ((cl.items & (1 << (24 + i))) !== 0) {
-          const time = cl.item_gettime[24 + i];
+          const time = cl.itemGettime[24 + i];
           Sbar2_DrawPic(x, y, hsb_items[i]);
           y -= 16;
           if (time !== 0 && time > cl.time - 2) sbar_state.sb_updates = 0;
@@ -335,7 +335,7 @@ function Sbar2_DrawInventory(style: number) {
     if (quake_args_state.rogue) {
       for (let i = 0; i < 2; i++) {
         if ((cl.items & (1 << (29 + i))) !== 0) {
-          const time = cl.item_gettime[29 + i];
+          const time = cl.itemGettime[29 + i];
           Sbar2_DrawPic(x, y, rsb_items[i]);
           y -= 16;
           if (time !== 0 && time > cl.time - 2) sbar_state.sb_updates = 0;
@@ -412,7 +412,7 @@ export function Sbar_DrawSigils(style: number): void {
   let t = 0;
   for (let i = 0; i < 4; i++) {
     if ((cl.items & (1 << (28 + i))) !== 0) {
-      const gettime = cl.item_gettime[28 + i];
+      const gettime = cl.itemGettime[28 + i];
       if (gettime > t) t = gettime;
     }
   }
@@ -442,7 +442,7 @@ export function Sbar_DrawSigils(style: number): void {
 
   for (let i = 0; i < 4; i++) {
     if ((cl.items & (1 << (28 + i))) === 0) continue;
-    let a = cl.time - cl.item_gettime[28 + i];
+    let a = cl.time - cl.itemGettime[28 + i];
     if (a < 0) a = 0;
     if (a >= 1) {
       a = 1;

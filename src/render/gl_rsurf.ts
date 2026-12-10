@@ -520,7 +520,7 @@ export function R_DrawWaterSurfaces(): void {
 let _markleaves_solid = new Uint8Array(4096);
 
 export function R_MarkLeaves(): void {
-  // r_world.worldmodel is a getter (cl_frame.ts cl_world): read it once, not
+  // r_world.worldmodel is a getter (cl_frame.ts clWorld): read it once, not
   // twice per leaf in the loop below.
   const worldmodel = r_bound.r_world !== null ?
     r_bound.r_world.worldmodel :

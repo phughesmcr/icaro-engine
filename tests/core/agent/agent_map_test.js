@@ -12,7 +12,7 @@ import {
   MAP_DEFAULT_SIZE,
   MAP_MAX_SIZE,
 } from "../../../src/core/agent/agent.ts";
-import { cl, cl_entities } from "../../../src/core/client/client.ts";
+import { cl, clEntities } from "../../../src/core/client/client.ts";
 import { Agent_NavGraph } from "../../../src/core/agent/agent.ts";
 import {
   NAV_NODE_BUTTON,
@@ -184,7 +184,7 @@ function at_node(flag, fn, nth = 0) {
   if (k === -1) {
     return null;
   }
-  const me = cl_entities[cl.viewentity].origin;
+  const me = clEntities[cl.viewentity].origin;
   const saved = [me[0], me[1], me[2]];
   try {
     me[0] = g.node_pos[k * 3];

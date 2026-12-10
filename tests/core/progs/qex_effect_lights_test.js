@@ -43,18 +43,17 @@ import { server_context } from "../../../src/core/host/server_context.ts";
 
 // Bootstrap the client renderer graph in its established safe import order.
 await import("../../../src/render/gl_rsurf.ts");
-const { CL_AllocDlight, CL_ColorEffectLights, CL_RelinkEntities } =
-  await import(
-    "../../../src/core/client/cl_main.ts"
-  );
-const { cl, cls, cl_dlights } = await import(
+const { clAllocDlight, clColorEffectLights, clRelinkEntities } = await import(
+  "../../../src/core/client/cl_main.ts"
+);
+const { cl, cls, clDlights } = await import(
   "../../../src/core/client/client.ts"
 );
 const {
-  CL_ResetPrediction,
-  CL_SetValidSequence,
-  CL_SetServerSequence,
-  CL_GetEntityFrame,
+  clResetPrediction,
+  clSetValidSequence,
+  clSetServerSequence,
+  clGetEntityFrame,
 } = await import("../../../src/core/client/cl_pred.ts");
 
 const QEX_BITS = EF_QEX_QUADLIGHT | EF_QEX_PENTALIGHT | EF_QEX_CANDLELIGHT;
@@ -223,7 +222,7 @@ Deno.test("SV_WriteEntitiesToClient translates the rerelease's effect bits, or m
         );
         const pack = client.frames[0].entities;
         const sent = [];
-        for (let i = 0; i < pack.num_entities; i++) {
+        for (let i = 0; i < pack.numEntities; i++) {
           sent.push(pack.state(i).number);
         }
 
@@ -305,10 +304,10 @@ Deno.test("PR_FindSupportedEffects keeps every bit for a progs that is the rerel
 
 Deno.test("CL_ColorEffectLights lights 64 blue, 128 red, and both as one light", () => {
   const oldTime = cl.time;
-  const saved = cl_dlights.map((dl) => ({ key: dl.key, die: dl.die }));
+  const saved = clDlights.map((dl) => ({ key: dl.key, die: dl.die }));
   try {
     cl.time = 10;
-    for (const dl of cl_dlights) {
+    for (const dl of clDlights) {
       dl.key = 0;
       dl.die = 0;
     }
@@ -321,11 +320,9 @@ Deno.test("CL_ColorEffectLights lights 64 blue, 128 red, and both as one light",
     ];
     for (const [key, effects, color] of cases) {
       // the dim light that EF_DIMLIGHT took first
-      if (effects & EF_DIMLIGHT) CL_AllocDlight(key).die = cl.time + 0.001;
-      CL_ColorEffectLights(effects, key, origin);
-      const lights = cl_dlights.filter((l) =>
-        l.key === key && l.die >= cl.time
-      );
+      if (effects & EF_DIMLIGHT) clAllocDlight(key).die = cl.time + 0.001;
+      clColorEffectLights(effects, key, origin);
+      const lights = clDlights.filter((l) => l.key === key && l.die >= cl.time);
       assert(lights.length === 1, `key ${key}: ${lights.length} lights`);
       const dl = lights[0];
       assert(
@@ -340,28 +337,28 @@ Deno.test("CL_ColorEffectLights lights 64 blue, 128 red, and both as one light",
   } finally {
     cl.time = oldTime;
     saved.forEach((d, i) => {
-      cl_dlights[i].key = d.key;
-      cl_dlights[i].die = d.die;
-      cl_dlights[i].color.fill(1);
+      clDlights[i].key = d.key;
+      clDlights[i].die = d.die;
+      clDlights[i].color.fill(1);
     });
   }
 });
 
 Deno.test("CL_ColorEffectLights gives bits 16 and 32 Ironwail's quad and pent colours", () => {
   const oldTime = cl.time;
-  const saved = cl_dlights.map((dl) => ({ key: dl.key, die: dl.die }));
+  const saved = clDlights.map((dl) => ({ key: dl.key, die: dl.die }));
   try {
     cl.time = 10;
-    for (const dl of cl_dlights) {
+    for (const dl of clDlights) {
       dl.key = 0;
       dl.die = 0;
     }
 
     const origin = new Float32Array([1, 2, 3]);
-    CL_ColorEffectLights(EF_QEX_QUADLIGHT, 5, origin);
-    CL_ColorEffectLights(EF_QEX_PENTALIGHT, 6, origin);
+    clColorEffectLights(EF_QEX_QUADLIGHT, 5, origin);
+    clColorEffectLights(EF_QEX_PENTALIGHT, 6, origin);
 
-    const lights = cl_dlights.filter((dl) => dl.die >= cl.time);
+    const lights = clDlights.filter((dl) => dl.die >= cl.time);
     assert(lights.length === 2, `expected 2 dlights, got ${lights.length}`);
     for (const [key, color] of [[5, [0.25, 0.25, 1]], [6, [1, 0.25, 0.25]]]) {
       const dl = lights.find((l) => l.key === key);
@@ -382,7 +379,7 @@ Deno.test("CL_ColorEffectLights gives bits 16 and 32 Ironwail's quad and pent co
     }
 
     // a slot reused for another light is white again
-    const reused = CL_AllocDlight(5);
+    const reused = clAllocDlight(5);
     assert(
       reused.color.every((c) => c === 1),
       `reused slot keeps color ${reused.color}`,
@@ -390,9 +387,9 @@ Deno.test("CL_ColorEffectLights gives bits 16 and 32 Ironwail's quad and pent co
   } finally {
     cl.time = oldTime;
     saved.forEach((s, i) => {
-      cl_dlights[i].key = s.key;
-      cl_dlights[i].die = s.die;
-      cl_dlights[i].color.fill(1);
+      clDlights[i].key = s.key;
+      clDlights[i].die = s.die;
+      clDlights[i].color.fill(1);
     });
   }
 });
@@ -401,7 +398,7 @@ Deno.test("CL_LinkPacketEntities keeps the quad glow over a muzzle flash", () =>
   const old = {
     active: sv.active,
     maxclients: cl.maxclients,
-    num: cl.num_entities,
+    num: cl.numEntities,
     model: cl.modelPrecache[1],
     time: cl.time,
     m0: cl.mtime[0],
@@ -409,36 +406,36 @@ Deno.test("CL_LinkPacketEntities keeps the quad glow over a muzzle flash", () =>
     demo: cls.demoplayback,
     timedemo: cls.timedemo,
   };
-  const saved = cl_dlights.map((dl) => ({ key: dl.key, die: dl.die }));
+  const saved = clDlights.map((dl) => ({ key: dl.key, die: dl.die }));
 
   try {
-    CL_ResetPrediction();
+    clResetPrediction();
     sv.active = false;
     cls.demoplayback = false;
     cls.timedemo = false;
     cl.maxclients = 1;
-    cl.num_entities = 3;
+    cl.numEntities = 3;
     cl.modelPrecache[1] = { name: "progs/soldier.mdl", flags: 0, synctype: 0 };
     cl.mtime[1] = 0.9;
     cl.mtime[0] = 1.0;
     cl.time = 1.0;
-    for (const dl of cl_dlights) {
+    for (const dl of clDlights) {
       dl.key = 0;
       dl.die = 0;
     }
 
     // a quad monster that fires: Ironwail lets the quad light win the slot
-    CL_SetServerSequence(1);
-    CL_SetValidSequence(1);
-    const pak = CL_GetEntityFrame(1).packet_entities;
-    pak.num_entities = 1;
+    clSetServerSequence(1);
+    clSetValidSequence(1);
+    const pak = clGetEntityFrame(1).packetEntities;
+    pak.numEntities = 1;
     const s = pak.state(0);
     s.number = 2;
     s.modelindex = 1;
     s.effects = 0x0002 | EF_QEX_QUADLIGHT; // EF_MUZZLEFLASH
-    CL_RelinkEntities();
+    clRelinkEntities();
 
-    const lights = cl_dlights.filter((dl) => dl.key === 2 && dl.die >= cl.time);
+    const lights = clDlights.filter((dl) => dl.key === 2 && dl.die >= cl.time);
     assert(
       lights.length === 1,
       `expected 1 dlight for entity 2, got ${lights.length}`,
@@ -448,10 +445,10 @@ Deno.test("CL_LinkPacketEntities keeps the quad glow over a muzzle flash", () =>
       `color ${lights[0].color}`,
     );
   } finally {
-    CL_ResetPrediction();
+    clResetPrediction();
     sv.active = old.active;
     cl.maxclients = old.maxclients;
-    cl.num_entities = old.num;
+    cl.numEntities = old.num;
     cl.modelPrecache[1] = old.model;
     cl.time = old.time;
     cl.mtime[0] = old.m0;
@@ -459,9 +456,9 @@ Deno.test("CL_LinkPacketEntities keeps the quad glow over a muzzle flash", () =>
     cls.demoplayback = old.demo;
     cls.timedemo = old.timedemo;
     saved.forEach((d, i) => {
-      cl_dlights[i].key = d.key;
-      cl_dlights[i].die = d.die;
-      cl_dlights[i].color.fill(1);
+      clDlights[i].key = d.key;
+      clDlights[i].die = d.die;
+      clDlights[i].color.fill(1);
     });
   }
 });

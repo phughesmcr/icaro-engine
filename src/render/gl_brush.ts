@@ -128,15 +128,15 @@ export function R_DrawBrushModel(e: RenderEntity): void {
 
   // Calculate dynamic lighting for non-instanced brush models.
   const cl = r_bound.r_frame;
-  const cl_dlights = cl !== null ? cl.dlights : null;
+  const clDlights = cl !== null ? cl.dlights : null;
   if (
     clmodel.firstmodelsurface !== 0 && gl_flashblend.value === 0 &&
-    cl !== null && cl_dlights !== null
+    cl !== null && clDlights !== null
   ) {
     // a brush model has nodes and surfaces (Mod_LoadBrushModel)
     const root = clmodel.nodes![clmodel.hulls[0].firstclipnode];
     for (let k = 0; k < MAX_DLIGHTS; k++) {
-      const light = cl_dlights[k];
+      const light = clDlights[k];
       if (light.die < time || light.radius === 0) {
         continue;
       }

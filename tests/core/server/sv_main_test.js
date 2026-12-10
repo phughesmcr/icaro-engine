@@ -689,8 +689,8 @@ Deno.test("SV_WriteEntitiesToClient sends an entity in MAX_ENT_LEAFS leafs even 
       svWriteEntitiesToClient(client, edicts[1], pvs, makeMsg(1024));
       const pack = client.frames[0].entities;
       assert(
-        pack.num_entities === 1,
-        `expected 1 entity, got ${pack.num_entities}`,
+        pack.numEntities === 1,
+        `expected 1 entity, got ${pack.numEntities}`,
       );
       assert(
         pack.state(0).number === 2,
@@ -816,7 +816,7 @@ Deno.test("nodrawtoclient and its kin keep an entity or player from a client", (
         svWriteEntitiesToClient(client, edicts[1], pvs, makeMsg(1024));
         const pack = client.frames[0].entities;
         const sent = [];
-        for (let i = 0; i < pack.num_entities; i++) {
+        for (let i = 0; i < pack.numEntities; i++) {
           sent.push(pack.state(i).number);
         }
         assert(
@@ -889,7 +889,7 @@ Deno.test("customizeentityforclient hides an entity by returning 0, with self an
             new Uint8Array([1]),
             makeMsg(1024),
           );
-          const count = client.frames[0].entities.num_entities;
+          const count = client.frames[0].entities.numEntities;
           assert(count === shown, `returned ${shown}, sent ${count}`);
         }
       });

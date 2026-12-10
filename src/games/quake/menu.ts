@@ -154,8 +154,8 @@ export { M_TouchRow } from "../shared/menu/menu_touch.ts";
 export { M_StartLevel } from "../shared/menu/menu_gameoptions.ts";
 export {
   M_ClearReturnOnError,
-  M_ConnectionError,
-  M_ShouldReturnOnError,
+  mConnectionError,
+  mShouldReturnOnError,
 } from "../shared/menu/menu_join.ts";
 export {
   M_AgentState,

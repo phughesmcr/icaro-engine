@@ -85,7 +85,7 @@ const { cl } = await import("../../../src/core/client/client.ts");
 const { svc_localsound } = await import(
   "../../../src/games/shared/protocol.ts"
 );
-const { CL_ParseServerMessage } = await import(
+const { clParseServerMessage } = await import(
   "../../../src/core/client/cl_parse.ts"
 );
 const consolejs = await import("../../../src/core/console/console.ts");
@@ -506,7 +506,7 @@ Deno.test("the client parses svc_localsound and goes on to the next message", ()
     common.msgWriteByte(net.net_message, 0);
     common.msgWriteByte(net.net_message, 3);
     printed.length = 0;
-    CL_ParseServerMessage();
+    clParseServerMessage();
     assertEqual(msgState.msgReadCount, 6, "read both messages");
     assertEqual(
       printed.join(""),

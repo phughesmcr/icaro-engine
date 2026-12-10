@@ -1,7 +1,7 @@
 // Network path benchmark: per-client server send cost (svSendClientMessages:
 // clientdata, playerinfo, packet entities, datagram copy) with N fake clients
 // placed around a map, then the client side parsing the bytes that produced
-// (CL_ParseServerMessage) and pmove/cl_pred replay of a command history.
+// (clParseServerMessage) and pmove/cl_pred replay of a command history.
 //
 //   deno run --allow-read tools/bench/net_bench.js [-clients N] [-frames N] [-runs N]
 //       [-maps a,b[:dm|:coop]] [-mtu N] [-predcalls N] [-noclient] [-json]
@@ -268,7 +268,7 @@ async function initClient() {
   msg.maxsize = 65536;
   C.msg = msg;
   msgState.net_message = msg;
-  C.pred.CL_InitPrediction(); // cvars and the pmove box hull
+  C.pred.clInitPrediction(); // cvars and the pmove box hull
 }
 
 if (CLIENT) {
@@ -288,12 +288,12 @@ function clientBench(packets) {
   let parseHash = 0, predAcc = 0;
 
   for (let run = 0; run < RUNS; run++) {
-    pred.CL_ResetPrediction();
+    pred.clResetPrediction();
     cl.worldmodel = sv.worldmodel;
     cl.viewentity = 1;
     cl.maxclients = CLIENTS;
-    parse.CL_SetProtocol(protocol.PROTOCOL_ICARO, 0);
-    cl.num_entities = 0;
+    parse.clSetProtocol(protocol.PROTOCOL_ICARO, 0);
+    cl.numEntities = 0;
     cls.signon = client.SIGNONS;
     cls.state = client.ca_connected;
     cls.netcon = null;
@@ -305,7 +305,7 @@ function clientBench(packets) {
       cl.modelPrecache[i] = sv.models[i] ?? null;
     }
     for (let e = 1; e < sv.numEdicts; e++) {
-      parse.CL_EntityNum(e).baseline.copyFrom(EDICT_NUM(e).baseline);
+      parse.clEntityNum(e).baseline.copyFrom(EDICT_NUM(e).baseline);
     }
 
     let t = 0;
@@ -314,14 +314,14 @@ function clientBench(packets) {
       C.msg.data.set(pkt);
       C.msg.cursize = pkt.length;
       const t0 = performance.now();
-      parse.CL_ParseServerMessage();
+      parse.clParseServerMessage();
       t += performance.now() - t0;
 
       // what the client now holds: the newest entity frame and the stats
       const pe =
-        pred.CL_GetEntityFrame(pred.CL_GetServerSequence()).packet_entities;
-      h = Math.imul(h ^ pe.num_entities, 16777619) >>> 0;
-      for (let i = 0; i < pe.num_entities; i++) {
+        pred.clGetEntityFrame(pred.clGetServerSequence()).packetEntities;
+      h = Math.imul(h ^ pe.numEntities, 16777619) >>> 0;
+      for (let i = 0; i < pe.numEntities; i++) {
         const st = pe.entities[i];
         h = Math.imul(h ^ st.number, 16777619) >>> 0;
         h = Math.imul(
@@ -341,10 +341,10 @@ function clientBench(packets) {
         h = Math.imul(h ^ cl.stats[i], 16777619) >>> 0;
       }
       for (let j = 0; j < CLIENTS; j++) {
-        const pp = pred.CL_GetPredictedPlayer(j);
+        const pp = pred.clGetPredictedPlayer(j);
         if (pp !== null) {
           h = Math.imul(
-            h ^ (pp.state_origin[0] * 8 | 0) ^ pp.flags ^ pp.modelindex << 16,
+            h ^ (pp.stateOrigin[0] * 8 | 0) ^ pp.flags ^ pp.modelindex << 16,
             16777619,
           ) >>> 0;
         }
@@ -372,17 +372,17 @@ function clientBench(packets) {
     let acc = 0;
     t = performance.now();
     for (let it = 0; it < PRED_CALLS; it++) {
-      pred.CL_AcknowledgeCommand(pred.CL_GetOutgoingSequence() - 1);
-      pred.CL_SetServerState(org, vel, true);
+      pred.clAcknowledgeCommand(pred.clGetOutgoingSequence() - 1);
+      pred.clSetServerState(org, vel, true);
       for (let k = 0; k < 8; k++) {
         cmd.angles[1] = (it * 7 + k * 5) % 360;
         cmd.sidemove = (k & 1) !== 0 ? 100 : -100;
         cmd.buttons = (it & 15) === 0 ? 2 : 0; // a jump now and then
-        pred.CL_StoreCommand(cmd, -1 + k * 0.01);
+        pred.clStoreCommand(cmd, -1 + k * 0.01);
       }
 
-      pred.CL_PredictMove();
-      acc += pred.cl_simorg[0] + 3 * pred.cl_simorg[1] + 5 * pred.cl_simorg[2];
+      pred.clPredictMove();
+      acc += pred.clSimorg[0] + 3 * pred.clSimorg[1] + 5 * pred.clSimorg[2];
     }
 
     predTimes.push(performance.now() - t);
@@ -475,8 +475,7 @@ for (const spec of MAPS) {
     visible = 0;
     for (const c of svs.clients) {
       if (c.active === true) {
-        visible +=
-          c.frames[(c.outgoingSequence - 1) & 63].entities.num_entities;
+        visible += c.frames[(c.outgoingSequence - 1) & 63].entities.numEntities;
       }
     }
     visible = Math.round(visible / CLIENTS);

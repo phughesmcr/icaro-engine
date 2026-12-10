@@ -35,11 +35,11 @@ const {
   svc_version,
 } = await import("../../../src/games/shared/protocol.ts");
 const client = await import("../../../src/core/client/client.ts");
-const { cl, cls, cl_static_entities, SIGNONS } = client;
+const { cl, cls, clStaticEntities, SIGNONS } = client;
 const render = await import("../../../src/core/draw/render.ts");
-const { CL_EntityScale, CL_ParseServerMessage, CL_SetProtocol, cl_icaro } =
+const { clEntityScale, clParseServerMessage, clSetProtocol, clIcaro } =
   await import("../../../src/core/client/cl_parse.ts");
-const { CL_GetEntityFrame, CL_ResetPrediction } = await import(
+const { clGetEntityFrame, clResetPrediction } = await import(
   "../../../src/core/client/cl_pred.ts"
 );
 const { prAllocEdicts, prExtfields } = await import(
@@ -60,7 +60,7 @@ const {
 const { ICAP_OPT_ENTEFFECTS } = await import(
   "../../../src/core/common/protocol_defs.ts"
 );
-const { CL_EntityEmitEffect, CL_EntityTrailEffect } = await import(
+const { clEntityEmitEffect, clEntityTrailEffect } = await import(
   "../../../src/core/client/cl_parse.ts"
 );
 const { quakeGame } = await import("../../../src/games/quake/game.ts");
@@ -116,8 +116,8 @@ function clientParse(optional, write, check) {
     common: msgState.net_message,
     protocol: cl.protocol,
     signon: cls.signon,
-    num_statics: cl.num_statics,
-    optional: cl_icaro.optional.slice(),
+    numStatics: cl.numStatics,
+    optional: clIcaro.optional.slice(),
   };
 
   try {
@@ -125,13 +125,13 @@ function clientParse(optional, write, check) {
     net.net_message.data = new Uint8Array(net.NET_MAXMESSAGE);
     net.net_message.maxsize = net.NET_MAXMESSAGE;
     common.szClear(net.net_message);
-    CL_SetProtocol(PROTOCOL_ICARO, 0);
-    cl_icaro.optional.length = 0;
-    cl_icaro.optional.push(...optional);
+    clSetProtocol(PROTOCOL_ICARO, 0);
+    clIcaro.optional.length = 0;
+    clIcaro.optional.push(...optional);
     common.msgWriteByte(net.net_message, svc_version);
     common.msgWriteLong(net.net_message, PROTOCOL_ICARO);
     write(net.net_message);
-    CL_ParseServerMessage();
+    clParseServerMessage();
     assertEqual(
       msgState.msgReadCount,
       net.net_message.cursize,
@@ -143,13 +143,13 @@ function clientParse(optional, write, check) {
     net.net_message.maxsize = saved.maxsize;
     net.net_message.cursize = saved.cursize;
     msgState.net_message = saved.common;
-    CL_SetProtocol(PROTOCOL_ICARO, 0);
+    clSetProtocol(PROTOCOL_ICARO, 0);
     cl.protocol = saved.protocol;
     cls.signon = saved.signon;
-    cl.num_statics = saved.num_statics;
-    cl_icaro.optional.length = 0;
-    cl_icaro.optional.push(...saved.optional);
-    CL_ResetPrediction();
+    cl.numStatics = saved.numStatics;
+    clIcaro.optional.length = 0;
+    clIcaro.optional.push(...saved.optional);
+    clResetPrediction();
   }
 }
 
@@ -350,14 +350,14 @@ Deno.test("ICARO_EXT_ENTSCALE carries entity and player scale before the packet 
       copyInto(m, msg);
     }, () => {
       assertEqual(
-        CL_GetEntityFrame(5).packet_entities.num_entities,
+        clGetEntityFrame(5).packetEntities.numEntities,
         3,
         "packet entities parsed after the escape",
       );
-      assertEqual(CL_EntityScale(1), 24, "player scale 1.5");
-      assertEqual(CL_EntityScale(2), 32, "scale 2");
-      assertEqual(CL_EntityScale(3), ENTSCALE_DEFAULT, "scale 0");
-      assertEqual(CL_EntityScale(4), 8, "scale 0.5");
+      assertEqual(clEntityScale(1), 24, "player scale 1.5");
+      assertEqual(clEntityScale(2), 32, "scale 2");
+      assertEqual(clEntityScale(3), ENTSCALE_DEFAULT, "scale 0");
+      assertEqual(clEntityScale(4), 8, "scale 0.5");
     });
 
     // the next datagram has no escape: every entity is back to the default
@@ -366,7 +366,7 @@ Deno.test("ICARO_EXT_ENTSCALE carries entity and player scale before the packet 
       writeEmptyPacket(m, 6);
     }, () => {
       for (let e = 1; e <= 4; e++) {
-        assertEqual(CL_EntityScale(e), ENTSCALE_DEFAULT, `entity ${e} reset`);
+        assertEqual(clEntityScale(e), ENTSCALE_DEFAULT, `entity ${e} reset`);
       }
     });
   });
@@ -389,7 +389,7 @@ Deno.test("ICARO_EXT_ENTSCALE is skipped without ICAP_OPT_ENTSCALE", () => {
     writeEntScale(m, [[2, 32]]);
     writeEmptyPacket(m, 7);
   }, () => {
-    assertEqual(CL_EntityScale(2), ENTSCALE_DEFAULT, "ignored");
+    assertEqual(clEntityScale(2), ENTSCALE_DEFAULT, "ignored");
   });
 
   // a later datagram's list replaces the whole state
@@ -400,8 +400,8 @@ Deno.test("ICARO_EXT_ENTSCALE is skipped without ICAP_OPT_ENTSCALE", () => {
     writeEntScale(m, [[3, 8]]);
     writeEmptyPacket(m, 9);
   }, () => {
-    assertEqual(CL_EntityScale(2), ENTSCALE_DEFAULT, "dropped from the list");
-    assertEqual(CL_EntityScale(3), 8, "replaced");
+    assertEqual(clEntityScale(2), ENTSCALE_DEFAULT, "dropped from the list");
+    assertEqual(clEntityScale(3), 8, "replaced");
   });
 });
 
@@ -444,8 +444,8 @@ Deno.test("ICARO_EXT_STATICSCALE follows a makestatic and scales that static", (
       copyInto(m, ext);
       spawnstatic(m);
     }, () => {
-      const a = cl_static_entities[cl.num_statics - 2];
-      const b = cl_static_entities[cl.num_statics - 1];
+      const a = clStaticEntities[cl.numStatics - 2];
+      const b = clStaticEntities[cl.numStatics - 1];
       assertEqual(a.scale, 48, "scaled static");
       assertEqual(a.baseline.scale, 48, "scaled static baseline");
       assertEqual(b.scale, ENTSCALE_DEFAULT, "the next static");
@@ -454,7 +454,7 @@ Deno.test("ICARO_EXT_STATICSCALE follows a makestatic and scales that static", (
       spawnstatic(m);
       copyInto(m, ext);
     }, () => {
-      const a = cl_static_entities[cl.num_statics - 1];
+      const a = clStaticEntities[cl.numStatics - 1];
       assertEqual(a.scale, ENTSCALE_DEFAULT, "skipped without the cap");
     });
   });
@@ -479,7 +479,7 @@ Deno.test("particle effect fields reach the client with the entities", () => {
     };
     const effects = () =>
       [1, 2, 3, 4].map((e) =>
-        `${CL_EntityTrailEffect(e)}/${CL_EntityEmitEffect(e)}`
+        `${clEntityTrailEffect(e)}/${clEntityEmitEffect(e)}`
       ).join(" ");
 
     clientParse([ICAP_OPT_ENTEFFECTS], datagram(5), () => {
@@ -527,7 +527,7 @@ Deno.test("without the effects capability the messages are skipped and the rest 
       }
       common.msgWriteByte(m, 0);
     };
-    const statics = cl.num_statics;
+    const statics = cl.numStatics;
     const stat = cl.stats[31];
     try {
       clientParse([OLD_OPTIONAL], (m) => {
@@ -543,14 +543,14 @@ Deno.test("without the effects capability the messages are skipped and the rest 
         common.msgWriteByte(m, 31);
         common.msgWriteLong(m, 1234);
       }, () => {
-        assertEqual(cl.num_statics - statics, 2, "both statics");
+        assertEqual(cl.numStatics - statics, 2, "both statics");
         assertEqual(
-          cl_static_entities[cl.num_statics - 2].emiteffectnum,
+          clStaticEntities[cl.numStatics - 2].emiteffectnum,
           0,
           "no emitter",
         );
-        assertEqual(CL_EntityTrailEffect(1), 0, "no trail");
-        assertEqual(CL_EntityEmitEffect(1), 0, "no effect");
+        assertEqual(clEntityTrailEffect(1), 0, "no trail");
+        assertEqual(clEntityEmitEffect(1), 0, "no effect");
         assertEqual(cl.stats[31], 1234, "the message after");
       });
     } finally {
@@ -591,8 +591,8 @@ Deno.test("a static entity keeps its emit effect", () => {
       copyInto(m, sv.signon);
       spawnstatic(m);
     }, () => {
-      const a = cl_static_entities[cl.num_statics - 2];
-      const b = cl_static_entities[cl.num_statics - 1];
+      const a = clStaticEntities[cl.numStatics - 2];
+      const b = clStaticEntities[cl.numStatics - 1];
       assertEqual(a.emiteffectnum, 9, "emitting static");
       assertEqual(b.emiteffectnum, 0, "the next static");
     });

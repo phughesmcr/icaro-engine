@@ -21,7 +21,7 @@ const { COM_AddPack } = await import("../../../src/core/pak/pak.ts");
 const { svHullPointContents, svFindTouchedLeafs } = await import(
   "../../../src/core/server/world.ts"
 );
-const { PM_HullPointContents } = await import(
+const { pmHullPointContents } = await import(
   "../../../src/core/client/pmove.ts"
 );
 const { Edict } = await import("../../../src/core/progs/progs.ts");
@@ -289,7 +289,7 @@ Deno.test("BSP2 clipnode children past 16 bits work in world.ts and pmove.ts", (
       `SV_HullPointContents ${p}`,
     );
     assertEqual(
-      PM_HullPointContents(hull, 0, v),
+      pmHullPointContents(hull, 0, v),
       contents,
       `PM_HullPointContents ${p}`,
     );

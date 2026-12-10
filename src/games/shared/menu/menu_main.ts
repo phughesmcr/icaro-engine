@@ -3,7 +3,7 @@
 // starting a new game, and leaving. The screen itself, with its rows and
 // pictures, is the game's.
 
-import { CL_NextDemo } from "../../../core/client/cl_main.ts";
+import { clNextDemo } from "../../../core/client/cl_main.ts";
 import { cls } from "../../../core/client/client.ts";
 import { SCR_ModalMessage } from "../../../core/draw/gl_screen.ts";
 import { cbufAddText } from "../../../core/console/cmd.ts";
@@ -46,7 +46,7 @@ export function M_Main_Close(): void {
   menu_state.m_state = m_none;
   cls.demonum = m_save_demonum;
   if (cls.demonum !== -1 && !cls.demoplayback && cls.state !== 2) { // ca_connected
-    CL_NextDemo();
+    clNextDemo();
   }
 }
 

@@ -1,14 +1,14 @@
 // Origin: Icaro
 // The client's side of the Renderer port (docs/design/engine-interfaces.md
 // 2.1, 2.2, 2.4): the one RenderFrame, RenderWorld and SoundListener the
-// client owns, allocated once at import and bound by CL_Host_Register. The
+// client owns, allocated once at import and bound by clHostRegister. The
 // clock, replaceable client state and world model are getters over the
 // canonical client state, so they never go stale and the frame needs no
-// per-frame copy; V_RenderView writes the view fields before renderView.
+// per-frame copy; vRenderView writes the view fields before renderView.
 // The clock getters return doubles, so each read allocates a heap number:
 // hot readers (R_TextureAnimation, R_DrawTurbSurface) read it once a frame
 // into a scratch (gl_surf_anim.ts R_ReadFrameClock), not per surface. cl.time has
-// writers in cl_main, cl_demo, tests and benches (CL_LerpPoint moves it
+// writers in cl_main, cl_demo, tests and benches (clLerpPoint moves it
 // mid-frame), so a per-frame copy here would go stale. The arrays and the
 // refdef and fog objects are fixed at import and plain fields: Phase 5 removed
 // the import cycle that once made them getters.
@@ -16,20 +16,20 @@
 import {
   ca_connected,
   cl,
-  cl_dlights,
-  cl_entities,
-  cl_lightstyle,
-  cl_static_entities,
-  cl_temp_entities,
-  cl_visedicts,
+  clDlights,
+  clEntities,
+  clLightstyle,
   cls,
+  clStaticEntities,
+  clTempEntities,
+  clVisedicts,
   SIGNONS,
 } from "./client.ts";
 import { sv_gravity } from "../common/phys_cvars.ts";
 import { r_refdef } from "../draw/render.ts";
 import { cl_fog } from "../draw/gl_fog.ts";
 import { host_timing } from "../host/host_state.ts";
-import { cl_state } from "./cl_state.ts";
+import { clState } from "./cl_state.ts";
 import type {
   ParticleSink,
   RenderFrame,
@@ -37,10 +37,13 @@ import type {
   SoundListener,
 } from "../draw/render_port.ts";
 
-/** RGBA screen blend (view.c v_blend): V_CalcBlend writes it. */
-export const v_blend = new Float32Array(4);
+/**
+ * RGBA screen blend (view.c v_blend): V_CalcBlend writes it.
+ * @see WinQuake/view.c v_blend
+ */
+export const vBlend = new Float32Array(4);
 
-export const cl_frame: RenderFrame = {
+export const clFrame: RenderFrame = {
   get time() {
     return cl.time;
   },
@@ -73,31 +76,31 @@ export const cl_frame: RenderFrame = {
     return sv_gravity.value;
   },
   drawviewmodel: false,
-  v_blend: v_blend,
+  vBlend,
   v_gamma: 1,
   v_contrast: 1,
-  visedicts: cl_visedicts,
+  visedicts: clVisedicts,
   get numvisedicts() {
-    return cl_state.cl_numvisedicts;
+    return clState.clNumvisedicts;
   },
   set numvisedicts(n) {
-    cl_state.cl_numvisedicts = n;
+    clState.clNumvisedicts = n;
   },
-  dlights: cl_dlights,
-  lightstyles: cl_lightstyle,
+  dlights: clDlights,
+  lightstyles: clLightstyle,
   fog: cl_fog,
 };
 
-export const cl_world: RenderWorld = {
+export const clWorld: RenderWorld = {
   get worldmodel() {
     return cl.worldmodel;
   },
   get modelPrecache() {
     return cl.modelPrecache;
   },
-  entities: cl_entities,
-  static_entities: cl_static_entities,
-  temp_entities: cl_temp_entities,
+  entities: clEntities,
+  static_entities: clStaticEntities,
+  temp_entities: clTempEntities,
 };
 
 /**
@@ -105,7 +108,7 @@ export const cl_world: RenderWorld = {
  * renderer's feedback; with no renderer (headless) they stay zero, as the
  * stub renderer left r_origin, vpn, vright and vup before.
  */
-export const cl_listener: SoundListener = {
+export const clListener: SoundListener = {
   origin: new Float32Array(3),
   forward: new Float32Array(3),
   right: new Float32Array(3),
@@ -130,53 +133,53 @@ export const cl_listener: SoundListener = {
  * sink. With no renderer (headless) they do nothing, as particles with no
  * frame bound did before the port.
  */
-export const cl_particles: ParticleSink = {
+export const clParticles: ParticleSink = {
   runParticleEffect(org, dir, color, count) {
-    const r = cl_state.cl_renderer;
+    const r = clState.clRenderer;
     if (r !== null) {
       r.particles.runParticleEffect(org, dir, color, count);
     }
   },
   rocketTrail(start, end, type) {
-    const r = cl_state.cl_renderer;
+    const r = clState.clRenderer;
     if (r !== null) {
       r.particles.rocketTrail(start, end, type);
     }
   },
   entityParticles(ent) {
-    const r = cl_state.cl_renderer;
+    const r = clState.clRenderer;
     if (r !== null) r.particles.entityParticles(ent);
   },
   particleExplosion(org) {
-    const r = cl_state.cl_renderer;
+    const r = clState.clRenderer;
     if (r !== null) r.particles.particleExplosion(org);
   },
   particleExplosion2(org, colorStart, colorLength) {
-    const r = cl_state.cl_renderer;
+    const r = clState.clRenderer;
     if (r !== null) {
       r.particles.particleExplosion2(org, colorStart, colorLength);
     }
   },
   blobExplosion(org) {
-    const r = cl_state.cl_renderer;
+    const r = clState.clRenderer;
     if (r !== null) r.particles.blobExplosion(org);
   },
   lavaSplash(org) {
-    const r = cl_state.cl_renderer;
+    const r = clState.clRenderer;
     if (r !== null) r.particles.lavaSplash(org);
   },
   teleportSplash(org) {
-    const r = cl_state.cl_renderer;
+    const r = clState.clRenderer;
     if (r !== null) r.particles.teleportSplash(org);
   },
   particleWeather(mins, maxs, dir, count, colour, effect) {
-    const r = cl_state.cl_renderer;
+    const r = clState.clRenderer;
     if (r !== null) {
       r.particles.particleWeather(mins, maxs, dir, count, colour, effect);
     }
   },
   clear() {
-    const r = cl_state.cl_renderer;
+    const r = clState.clRenderer;
     if (r !== null) r.particles.clear();
   },
 };

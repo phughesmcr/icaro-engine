@@ -11,10 +11,10 @@ import * as THREE from "three";
 import type { MeshBasicNodeMaterial } from "three/webgpu";
 import {
   particles,
-  PScript_EnsureConfigs,
-  PScript_Generation,
-  PScript_RunParticleWeather,
-  PScript_UpdateParticles,
+  pscriptEnsureConfigs,
+  pscriptGeneration,
+  pscriptRunParticleWeather,
+  pscriptUpdateParticles,
 } from "../core/client/part_script.ts";
 import { decals, MAX_SCRIPT_DECALS } from "../core/client/part_decal.ts";
 import { runSurfaceEmitters } from "../core/client/part_surface.ts";
@@ -42,7 +42,7 @@ export function R_ParticleWeather(
 ): void {
   const cl = r_bound.r_frame;
   if (cl === null) return;
-  PScript_RunParticleWeather(
+  pscriptRunParticleWeather(
     r_bound.r_world?.worldmodel ?? null,
     mins,
     maxs,
@@ -496,8 +496,8 @@ function upload(attribute: THREE.BufferAttribute, length: number): void {
 /** The batch a type is drawn in, loading the atlas its first one needs */
 function batchKind(t: ParticleType): number {
   if (!t.atlas) return BALL;
-  if (atlasGeneration !== PScript_Generation()) {
-    atlasGeneration = PScript_Generation();
+  if (atlasGeneration !== pscriptGeneration()) {
+    atlasGeneration = pscriptGeneration();
     loadAtlas().catch((e) => conDPrintf("particlefont: %s\n", String(e)));
   }
   // without the atlas yet, or at all, a ball
@@ -517,11 +517,11 @@ export function R_DrawScriptParticles(scene: THREE.Scene | null): void {
   const frametime = Math.max(0, Math.min(cl.time - cl.oldtime, 0.5));
   if (world !== null) {
     // loaded with the map, so that its first temp entity has them
-    PScript_EnsureConfigs(world);
+    pscriptEnsureConfigs(world);
     const { r_framecount } = r_state;
     runSurfaceEmitters(world, frametime, cl.time, r_framecount, r_origin);
   }
-  PScript_UpdateParticles(world, frametime, cl.time);
+  pscriptUpdateParticles(world, frametime, cl.time);
 
   const quads = quadsNeeded();
   for (let kind = 0; kind < batches.length; kind++) {

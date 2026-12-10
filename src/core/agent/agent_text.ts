@@ -5,7 +5,7 @@
 import {
   ca_connected,
   cl,
-  cl_entities,
+  clEntities,
   cls,
   type Entity,
   SIGNONS,
@@ -139,7 +139,7 @@ export function Agent_Level(): AgentLevel | null {
  */
 export function Agent_Player(truth = true): AgentPlayer | null {
   if (Agent_State() !== "game") return null;
-  const me = cl_entities[cl.viewentity];
+  const me = clEntities[cl.viewentity];
   if (me === undefined || me === null) return null;
   const st = cl.stats;
   const ed = truth === true && sv.active === true ?
@@ -191,7 +191,7 @@ export function Agent_StatusText(): string {
   if (cls.signon !== SIGNONS || cl.worldmodel === null) return "state=loading";
 
   const st = cl.stats;
-  const me = cl_entities[cl.viewentity];
+  const me = clEntities[cl.viewentity];
   const org = me !== undefined && me !== null ? me.origin : null;
   let s = Agent_MapName() + " t=" + cl.time.toFixed(1);
   if (cl.intermission !== 0) s += " INTERMISSION";
@@ -244,7 +244,7 @@ export function Agent_Edict(num: number): Edict | null {
  */
 export function Agent_Entities(max = 10, truth = true): AgentEntities {
   if (Agent_Ready() === false) return [];
-  const me = cl_entities[cl.viewentity];
+  const me = clEntities[cl.viewentity];
   if (me === undefined || me === null) return [];
   const useTruth = truth === true && sv.active === true;
 
@@ -253,9 +253,9 @@ export function Agent_Entities(max = 10, truth = true): AgentEntities {
   los_start[2] = me.origin[2] + 22; // DEFAULT_VIEWHEIGHT
 
   const list: AgentEntities = [];
-  for (let i = 1; i < cl.num_entities; i++) {
+  for (let i = 1; i < cl.numEntities; i++) {
     if (i === cl.viewentity) continue;
-    const ent = cl_entities[i];
+    const ent = clEntities[i];
     if (ent === undefined || ent === null || ent.model === null) continue;
     if (ent.msgtime !== cl.mtime[0]) continue; // not in the latest update: out of view
     let kind: string | null | undefined = Agent_ModelKind(ent);

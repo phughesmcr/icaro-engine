@@ -1,7 +1,7 @@
 // A ClientHost (src/core/host/client_host.ts) for tests that run host.ts,
 // host_cmd.ts and cmd.ts against the engine client without Host_Init: the
 // client's cls and cl, with every call a no-op. A test passes the client
-// calls it exercises (CL_SendCmd, CL_EstablishConnection, ...) in
+// calls it exercises (clSendCmd, clEstablishConnection, ...) in
 // `overrides`, as cl_main.ts and cl_demo.ts registered them at load before
 // the port. This module imports only client.ts, so it changes no test's
 // module order.
@@ -33,11 +33,11 @@ export function TC_ClientHost(overrides = {}) {
     endLoadingPlaque: noop,
     onServerShutdown: noop,
     shutdownClient: noop,
-    CL_Disconnect: noop,
-    CL_EstablishConnection: () => Promise.resolve(false),
-    CL_NextDemo: noop,
-    CL_StopPlayback: noop,
-    CL_ClearSignons: noop,
+    clDisconnect: noop,
+    clEstablishConnection: () => Promise.resolve(false),
+    clNextDemo: noop,
+    clStopPlayback: noop,
+    clClearSignons: noop,
     ...overrides,
   };
 }

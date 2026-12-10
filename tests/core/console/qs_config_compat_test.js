@@ -205,8 +205,8 @@ Deno.test("cl_alwaysrun runs without +speed and walks with it", () => {
   };
   const { cls } = client;
   const oldSignon = cls.signon;
-  const oldForward = cl_input.in_forward.state;
-  const oldSpeed = cl_input.in_speed.state;
+  const oldForward = cl_input.inForward.state;
+  const oldSpeed = cl_input.inSpeed.state;
   const oldFs = cl_input.cl_forwardspeed.string;
   if (cvar.cvarFindVar("cl_alwaysrun") === null) {
     cvar.cvarRegisterVariable(cl_input.cl_alwaysrun);
@@ -219,25 +219,25 @@ Deno.test("cl_alwaysrun runs without +speed and walks with it", () => {
     assertEqual(cl_input.cl_alwaysrun.string, "0", "QuakeSpasm's default");
     cls.signon = 4; // SIGNONS
     cvar.cvarSet("cl_forwardspeed", "200");
-    cl_input.in_forward.state = 1;
+    cl_input.inForward.state = 1;
     const speedkey = cl_input.cl_movespeedkey.value;
 
-    cl_input.in_speed.state = 0;
-    cl_input.CL_BaseMove(cmdv);
+    cl_input.inSpeed.state = 0;
+    cl_input.clBaseMove(cmdv);
     assertEqual(cmdv.forwardmove, 200, "walk by default");
 
     cvar.cvarSet("cl_alwaysrun", "1");
-    cl_input.CL_BaseMove(cmdv);
+    cl_input.clBaseMove(cmdv);
     assertEqual(cmdv.forwardmove, 200 * speedkey, "always run");
 
-    cl_input.in_speed.state = 1;
-    cl_input.CL_BaseMove(cmdv);
+    cl_input.inSpeed.state = 1;
+    cl_input.clBaseMove(cmdv);
     assertEqual(cmdv.forwardmove, 200, "+speed walks");
   } finally {
     cvar.cvarSet("cl_alwaysrun", "0");
     cvar.cvarSet("cl_forwardspeed", oldFs);
-    cl_input.in_forward.state = oldForward;
-    cl_input.in_speed.state = oldSpeed;
+    cl_input.inForward.state = oldForward;
+    cl_input.inSpeed.state = oldSpeed;
     cls.signon = oldSignon;
   }
 });

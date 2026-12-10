@@ -52,7 +52,7 @@ Deno.test("a connection silent for over net_messagetimeout's 65 s is closed", ()
 });
 
 // NET_GetMessage and NET_Send* flag a socket whose connection died with
-// sock.lost, which CL_Disconnect uses to tell a lost connection (reconnect)
+// sock.lost, which clDisconnect uses to tell a lost connection (reconnect)
 // from a deliberate disconnect (src/core/client/cl_reconnect.ts).
 Deno.test("a dead connection flags the socket lost", () => {
   const FAKE_DRIVER = net.MAX_NET_DRIVERS - 1;

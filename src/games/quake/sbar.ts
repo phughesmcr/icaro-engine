@@ -18,7 +18,7 @@ import { comSkipPath, comStripExtension } from "../../core/common/path.ts";
 import { scr_viewsize } from "../../core/draw/scr_state.ts";
 import { vid, VID_GetPixelRatio } from "../../platform/vid_state.ts";
 import { INPUT_RegisterPort } from "../../platform/ports/input_port.ts";
-import { CL_GetDisplayPing } from "../../core/client/cl_pred.ts";
+import { clGetDisplayPing } from "../../core/client/cl_pred.ts";
 import {
   HIT_PROXIMITY_GUN,
   IT_INVULNERABILITY,
@@ -41,11 +41,11 @@ import { sbar_state } from "./sbar_state.ts";
 import { cl, cls } from "../../core/client/client.ts";
 import { NET_DiagLoss } from "../../core/net/net_diag.ts";
 import {
-  CL_CanDrawCSQCHud,
-  CL_CanDrawCSQCScores,
-  CL_DrawCSQCHud,
-  CL_DrawCSQCIntermission,
-  CL_HasCSQCHud,
+  clCanDrawCSQCHud,
+  clCanDrawCSQCScores,
+  clDrawCSQCHud,
+  clDrawCSQCIntermission,
+  clHasCSQCHud,
 } from "../../core/client/cl_csqc.ts";
 import { key_menu } from "../../core/keys/keys.ts";
 import { keyState } from "../../core/keys/key_state.ts";
@@ -389,7 +389,7 @@ function Sbar_DrawInventory() {
   // weapons
   for (let i = 0; i < 7; i++) {
     if (cl.items & (IT_SHOTGUN << i)) {
-      const time = cl.item_gettime[i];
+      const time = cl.itemGettime[i];
       flashon = Math.floor((cl.time - time) * 10);
       if (flashon >= 10) {
         if (cl.stats[STAT_ACTIVEWEAPON] === (IT_SHOTGUN << i)) {
@@ -415,7 +415,7 @@ function Sbar_DrawInventory() {
     let grenadeflashing = 0;
     for (let i = 0; i < 4; i++) {
       if (cl.items & (1 << hipweapons[i])) {
-        const time = cl.item_gettime[hipweapons[i]];
+        const time = cl.itemGettime[hipweapons[i]];
         flashon = Math.floor((cl.time - time) * 10);
         if (flashon >= 10) {
           if (cl.stats[STAT_ACTIVEWEAPON] === (1 << hipweapons[i])) {
@@ -487,7 +487,7 @@ function Sbar_DrawInventory() {
   // items
   for (let i = 0; i < 6; i++) {
     if (cl.items & (1 << (17 + i))) {
-      const time = cl.item_gettime[17 + i];
+      const time = cl.itemGettime[17 + i];
       if (time !== 0 && time > cl.time - 2 && flashon !== 0) {
         // flash frame
         sbar_state.sb_updates = 0;
@@ -509,7 +509,7 @@ function Sbar_DrawInventory() {
   if (quake_args_state.hipnotic) {
     for (let i = 0; i < 2; i++) {
       if (cl.items & (1 << (24 + i))) {
-        const time = cl.item_gettime[24 + i];
+        const time = cl.itemGettime[24 + i];
         if (time !== 0 && time > cl.time - 2 && flashon !== 0) {
           // flash frame
           sbar_state.sb_updates = 0;
@@ -528,7 +528,7 @@ function Sbar_DrawInventory() {
     // new rogue items
     for (let i = 0; i < 2; i++) {
       if (cl.items & (1 << (29 + i))) {
-        const time = cl.item_gettime[29 + i];
+        const time = cl.itemGettime[29 + i];
         if (time !== 0 && time > cl.time - 2 && flashon !== 0) {
           // flash frame
           sbar_state.sb_updates = 0;
@@ -545,7 +545,7 @@ function Sbar_DrawInventory() {
     // sigils
     for (let i = 0; i < 4; i++) {
       if (cl.items & (1 << (28 + i))) {
-        const time = cl.item_gettime[28 + i];
+        const time = cl.itemGettime[28 + i];
         if (time !== 0 && time > cl.time - 2 && flashon !== 0) {
           // flash frame
           sbar_state.sb_updates = 0;
@@ -857,7 +857,7 @@ function Sbar_FootprintRect(
  */
 export function Sbar_GetFootprint(): SbarRect[] {
   // a client program's HUD (CSQC) draws where it likes: no status bar here
-  if (CL_HasCSQCHud()) return Sbar_FootprintEnd(0);
+  if (clHasCSQCHud()) return Sbar_FootprintEnd(0);
 
   let n = 0;
   const dpr = VID_GetPixelRatio();
@@ -935,8 +935,8 @@ export function Sbar_Draw(): void {
 
   // Ironwail: a client program's CSQC_DrawHud replaces all of this, drawn on
   // this canvas; at a cutscene too, being before the intermission test
-  if (CL_CanDrawCSQCHud()) {
-    const hasScores = CL_DrawCSQCHud(
+  if (clCanDrawCSQCHud()) {
+    const hasScores = clDrawCSQCHud(
       sbar_state.sb_showscores,
       keyState.keyDest === key_menu,
     );
@@ -1053,15 +1053,15 @@ export function Sbar_Draw(): void {
 /**
  * Draw ping (latency) in the top-right corner during deathmatch. Not in the C.
  * The round trip is measured on the client from the transport ack, as QW's
- * client does (CL_GetDisplayPing). cl.server_ping, the server's tick-quantised
+ * client does (clGetDisplayPing). cl.serverPing, the server's tick-quantised
  * NQ sample (stat STAT_PING), is the fallback when there is no ack (loopback). It reads above the
  * network round trip by the wait for the server tick and for the client frame
  * that reads the reply: about 12 ms at a 72 Hz send rate and 60 fps.
  */
 function Sbar_DrawPing() {
-  let pingMs = CL_GetDisplayPing(host_timing.realtime);
+  let pingMs = clGetDisplayPing(host_timing.realtime);
   if (pingMs === -1) {
-    pingMs = cl.server_ping;
+    pingMs = cl.serverPing;
   }
   const str = pingMs + "ms";
 
@@ -1274,10 +1274,10 @@ function Sbar_IntermissionNumber(
 
 export function Sbar_IntermissionOverlay(): void {
   // Ironwail: a client program's CSQC_DrawScores, on its own canvas
-  if (CL_CanDrawCSQCScores()) {
+  if (clCanDrawCSQCScores()) {
     Draw_SetCanvasScale(scr_sbarscale.value);
     try {
-      CL_DrawCSQCIntermission(sbar_state.sb_showscores);
+      clDrawCSQCIntermission(sbar_state.sb_showscores);
     } finally {
       Draw_SetCanvasScale(0);
     }
@@ -1306,9 +1306,9 @@ export function Sbar_IntermissionOverlay(): void {
   }
 
   // time
-  const dig = Math.floor(cl.completed_time / 60);
+  const dig = Math.floor(cl.completedTime / 60);
   Sbar_IntermissionNumber(xofs + 160, yofs + 64, dig, 3, 0);
-  const num = Math.floor(cl.completed_time) - dig * 60;
+  const num = Math.floor(cl.completedTime) - dig * 60;
   if (sb_colon !== null) {
     qc_services.Draw_TransPic(xofs + 234, yofs + 64, sb_colon);
   }

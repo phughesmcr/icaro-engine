@@ -573,12 +573,12 @@ Deno.test("Touch_Disable releases FIRE/JUMP; joystick deadzone and run threshold
     const fireButton = byId("touch-fire");
     const jumpButton = byId("touch-jump");
 
-    cl_input.in_attack.state = 0;
-    cl_input.in_jump.state = 0;
+    cl_input.inAttack.state = 0;
+    cl_input.inJump.state = 0;
     fireButton.fire("touchstart", touchEvent("touchstart", 1, 0, 0));
     jumpButton.fire("touchstart", touchEvent("touchstart", 2, 0, 0));
-    assertEqual(cl_input.in_attack.state & 1, 1, "FIRE held");
-    assertEqual(cl_input.in_jump.state & 1, 1, "JUMP held");
+    assertEqual(cl_input.inAttack.state & 1, 1, "FIRE held");
+    assertEqual(cl_input.inJump.state & 1, 1, "JUMP held");
 
     // Stick (nipplejs reports the knob offset as a fraction of the radius)
     touch.Touch_SetJoystick(0, -0.1);
@@ -603,12 +603,12 @@ Deno.test("Touch_Disable releases FIRE/JUMP; joystick deadzone and run threshold
     assertEqual(move.run, true, "full deflection runs");
 
     touch.Touch_Disable();
-    assertEqual(cl_input.in_attack.state & 1, 0, "FIRE released");
-    assertEqual(cl_input.in_jump.state & 1, 0, "JUMP released");
+    assertEqual(cl_input.inAttack.state & 1, 0, "FIRE released");
+    assertEqual(cl_input.inJump.state & 1, 0, "JUMP released");
     assertEqual(touch.Touch_GetMoveInput().forward, 0, "joystick reset");
 
-    cl_input.in_attack.state = 0;
-    cl_input.in_jump.state = 0;
+    cl_input.inAttack.state = 0;
+    cl_input.inJump.state = 0;
   });
 });
 
@@ -746,7 +746,7 @@ Deno.test("touch: dragging from FIRE aims while it stays held; a second finger k
     const fireButton = byId("touch-fire");
     const sens = touch.touch_sensitivity.value;
 
-    cl_input.in_attack.state = 0;
+    cl_input.inAttack.state = 0;
     fireButton.fire("touchstart", touchEvent("touchstart", 1, 100, 100));
     fireButton.fire("touchmove", touchEvent("touchmove", 1, 110, 95));
     const look = touch.Touch_GetLookDelta();
@@ -760,7 +760,7 @@ Deno.test("touch: dragging from FIRE aims while it stays held; a second finger k
       true,
       "drag up looks up",
     );
-    assertEqual(cl_input.in_attack.state & 1, 1, "still firing while aiming");
+    assertEqual(cl_input.inAttack.state & 1, 1, "still firing while aiming");
 
     // Second finger on FIRE, first lifts: still held
     fireButton.fire("touchstart", touchEvent("touchstart", 2, 100, 100));
@@ -768,16 +768,16 @@ Deno.test("touch: dragging from FIRE aims while it stays held; a second finger k
       "touchend",
       touchEvent("touchend", 1, 110, 95, { type: "touchcancel" }),
     );
-    assertEqual(cl_input.in_attack.state & 1, 1, "held by the second finger");
+    assertEqual(cl_input.inAttack.state & 1, 1, "held by the second finger");
     fireButton.fire("touchend", touchEvent("touchcancel", 2, 100, 100));
     assertEqual(
-      cl_input.in_attack.state & 1,
+      cl_input.inAttack.state & 1,
       0,
       "released with the last finger",
     );
 
     touch.Touch_Disable();
-    cl_input.in_attack.state = 0;
+    cl_input.inAttack.state = 0;
   });
 });
 
@@ -1345,7 +1345,7 @@ Deno.test("switching to touch under pointer lock clears keys now, not on the lat
       c.id === "touch-controls"
     );
     const jumpButton = overlay.children[3];
-    cl_input.in_jump.state = 0;
+    cl_input.inJump.state = 0;
     jumpButton.fire("touchstart", {
       currentTarget: jumpButton,
       type: "touchstart",
@@ -1356,7 +1356,7 @@ Deno.test("switching to touch under pointer lock clears keys now, not on the lat
     dom.document.pointerLockElement = null;
     dom.document.fire("pointerlockchange", {});
     assertEqual(
-      cl_input.in_jump.state & 1,
+      cl_input.inJump.state & 1,
       1,
       "JUMP still held after the lock change",
     );
@@ -1369,7 +1369,7 @@ Deno.test("switching to touch under pointer lock clears keys now, not on the lat
       movementX: 3,
       movementY: 0,
     });
-    cl_input.in_jump.state = 0;
+    cl_input.inJump.state = 0;
     run();
     unbindAll();
   });
@@ -2034,7 +2034,7 @@ Deno.test("touch joystick run speed in IN_Move", async () => {
       return cmd;
     };
 
-    cl_input.in_speed.state = 0;
+    cl_input.inSpeed.state = 0;
 
     try {
       // Default speeds, then Always Run (cl_forwardspeed 400)
@@ -2214,7 +2214,7 @@ Deno.test("IN: hiding the page opens the menu in single player only", async () =
   const oldActive = sv.active;
   const oldMax = svs.maxclients;
 
-  // keys.ts opens the menu through the GameClient, as CL_Host_Register
+  // keys.ts opens the menu through the GameClient, as clHostRegister
   // installs it, so leaving it in place is the real app state
   const { TC_BindClient } = await import("../../support/client_bind.js");
   const agent = await import("../../../src/core/agent/agent.ts");

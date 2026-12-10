@@ -166,7 +166,7 @@ Deno.test({
   ...ENGINE_TEST,
   fn: async () => {
     await start(1, false, GRUNT_MAP);
-    // CL_SendMove drops a level's first two moves; the impulse waits them out
+    // clSendMove drops a level's first two moves; the impulse waits them out
     const first = await Agent_Step({ impulse: 1 }, 18, {
       ents: 0,
       format: "json",

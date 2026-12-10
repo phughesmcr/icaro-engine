@@ -194,7 +194,7 @@ function census() {
     sprites: 0,
     lights: 0,
     particles: 0,
-    entities: globalThis.cl.num_entities,
+    entities: globalThis.cl.numEntities,
     drawCalls: renderer.info.render.drawCalls,
     triangles: renderer.info.render.triangles,
     geometries: renderer.info.memory.geometries,

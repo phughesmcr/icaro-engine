@@ -23,7 +23,7 @@ import { comCheckParm, conPrintf, qAtoi } from "../core/common/common.ts";
 import { comStripExtension } from "../core/common/path.ts";
 import { COM_EnsureFile, COM_LoadFileAsString } from "../core/pak/pak.ts";
 import { r_bound } from "../core/draw/r_bind.ts";
-import { PScript_ClearParticles } from "../core/client/part_script.ts";
+import { pscriptClearParticles } from "../core/client/part_script.ts";
 import { MAX_PARTICLES, r_state } from "./r_state.ts";
 import { comArgsState } from "../core/common/com_args_state.ts";
 
@@ -262,7 +262,7 @@ export function R_SetParticleScene(scene: THREE.Scene | null): void {
 }
 
 export function R_ClearParticles(): void {
-  PScript_ClearParticles();
+  pscriptClearParticles();
   activeList = -1;
   particleLive = 0;
 

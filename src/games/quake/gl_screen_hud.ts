@@ -7,7 +7,7 @@
 // GameClient (cl_game.ts).
 
 import { cl } from "../../core/client/client.ts";
-import { CL_HasCSQCHud } from "../../core/client/cl_csqc.ts";
+import { clHasCSQCHud } from "../../core/client/cl_csqc.ts";
 import { cvarRegisterVariable } from "../../core/console/cvar.ts";
 import {
   Draw_GetCanvasScale,
@@ -71,7 +71,7 @@ export function SCR_HudLayoutChanged(): boolean {
     changed = true;
   }
 
-  const csqchud = CL_HasCSQCHud();
+  const csqchud = clHasCSQCHud();
   if (oldcsqchud !== csqchud) {
     oldcsqchud = csqchud;
     changed = true;
@@ -88,7 +88,7 @@ export function SCR_HudLayoutChanged(): boolean {
 export function SCR_HudLines(size: number, vrectScale: number): number {
   let sb_lines;
   // Ironwail: with CSQC_DrawHud the view is full height
-  if (size >= 120 || CL_HasCSQCHud()) {
+  if (size >= 120 || clHasCSQCHud()) {
     sb_lines = 0; // no status bar at all
   } else if (size >= 110) {
     sb_lines = 24; // no inventory

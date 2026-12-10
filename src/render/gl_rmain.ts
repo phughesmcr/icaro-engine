@@ -338,9 +338,9 @@ export function R_SetFrustum(): void {
  * Renderer.beginView (docs/design/engine-interfaces.md 2.3): the head of C's
  * R_SetupFrame that the client needs back before it draws. Returns 0 when
  * R_RenderView would draw nothing (r_norefresh, or no world yet), so
- * V_RenderView skips V_SetContentsColor and V_CalcBlend as R_SetupFrame did.
+ * vRenderView skips vSetContentsColor and vCalcBlend as R_SetupFrame did.
  * Otherwise sets r_origin and the view leaf and returns the leaf's contents,
- * which V_RenderView hands to V_SetContentsColor before V_CalcBlend.
+ * which vRenderView hands to vSetContentsColor before vCalcBlend.
  *
  * Behaviour change (§4.5): the view leaf and r_origin are set before
  * R_PushDlights, R_AnimateLight and the r_framecount increment rather than
@@ -384,7 +384,7 @@ export function R_BeginView(vieworg: Vec3Read): number {
     r_state.r_viewleaf = Mod_PointInLeaf(r_origin, r_bound.r_world.worldmodel);
   }
 
-  // R_SetupFrame passed 0 with no leaf, which V_SetContentsColor treats as
+  // R_SetupFrame passed 0 with no leaf, which vSetContentsColor treats as
   // empty; CONTENTS_EMPTY keeps 0 free to mean "won't draw".
   return r_state.r_viewleaf ? r_state.r_viewleaf.contents : CONTENTS_EMPTY;
 }
@@ -492,7 +492,7 @@ export function R_SetupGL(): void {
   // Build orientation using angleVectors to get forward/right/up
   // Deviation (web-only): in XR the headset supplies pitch, so the rig takes
   // only yaw (and roll) from the body. cl.viewangles pitch can be non-zero
-  // (svc_setangle, V_DriftPitch toward idealpitch, the chase camera) and
+  // (svc_setangle, vDriftPitch toward idealpitch, the chase camera) and
   // would tilt the world around the player.
   if (isXRActive()) {
     _setupgl_angles[0] = 0;
@@ -663,12 +663,12 @@ export function R_DrawEntitiesOnList(): void {
 
   const cl = r_bound.r_frame;
   if (cl === null) return;
-  const cl_visedicts = cl.visedicts;
-  const cl_numvisedicts = cl.numvisedicts;
+  const clVisedicts = cl.visedicts;
+  const clNumvisedicts = cl.numvisedicts;
 
   // first pass: draw alias and brush models
-  for (let i = 0; i < cl_numvisedicts; i++) {
-    const ent = cl_visedicts[i];
+  for (let i = 0; i < clNumvisedicts; i++) {
+    const ent = clVisedicts[i];
 
     if (!ent || !ent.model) {
       continue;
@@ -694,8 +694,8 @@ export function R_DrawEntitiesOnList(): void {
   }
 
   // second pass: draw sprites separately because of alpha blending
-  for (let i = 0; i < cl_numvisedicts; i++) {
-    const ent = cl_visedicts[i];
+  for (let i = 0; i < clNumvisedicts; i++) {
+    const ent = clVisedicts[i];
 
     if (!ent || !ent.model) {
       continue;
@@ -755,7 +755,7 @@ export function R_DrawViewModel(): void {
     return;
   }
 
-  // Decision 7: the client decides (V_RenderView: !chase_active, no
+  // Decision 7: the client decides (vRenderView: !chase_active, no
   // IT_INVISIBILITY, STAT_HEALTH > 0), as C reads cl.items and cl.stats here.
   if (r_bound.r_frame === null || r_bound.r_frame.drawviewmodel === false) {
     return;
@@ -1079,8 +1079,8 @@ export function R_SetupAliasLighting(
 ): readonly number[] | null {
   const cl = r_bound.r_frame;
   if (cl === null || r_bound.r_world === null || !e.origin) return null;
-  const cl_dlights = cl.dlights;
-  const cl_entities = r_bound.r_world.entities;
+  const clDlights = cl.dlights;
+  const clEntities = r_bound.r_world.entities;
 
   let ambientlight, shadelight;
   ambientlight = shadelight = R_AliasLightPoint(e);
@@ -1091,7 +1091,7 @@ export function R_SetupAliasLighting(
   const overbright = gl_overbright_models.value !== 0;
   const gun = e === cl.viewent;
   const index = e._entityIndex;
-  const player = cl_entities != null && index !== undefined && index >= 1 &&
+  const player = clEntities != null && index !== undefined && index >= 1 &&
     index <= cl.maxclients;
 
   // always give the gun some light (id's order: before the dlights)
@@ -1101,18 +1101,18 @@ export function R_SetupAliasLighting(
   }
 
   // add dynamic lights to ambient/shade (gl_rmain.c:482-497)
-  if (cl_dlights !== null) {
+  if (clDlights !== null) {
     const time = cl.time; // a getter: one read, not one per light
     for (let lnum = 0; lnum < MAX_DLIGHTS; lnum++) {
-      if (cl_dlights[lnum].die >= time) {
-        vectorSubtract(e.origin, cl_dlights[lnum].origin, _dlightDist);
-        const add = cl_dlights[lnum].radius - vectorLength(_dlightDist);
+      if (clDlights[lnum].die >= time) {
+        vectorSubtract(e.origin, clDlights[lnum].origin, _dlightDist);
+        const add = clDlights[lnum].radius - vectorLength(_dlightDist);
 
         if (add > 0) {
           ambientlight += add;
           shadelight += add;
           // QuakeSpasm R_SetupAliasLighting: lightcolor += add * color
-          const color = cl_dlights[lnum].color;
+          const color = clDlights[lnum].color;
           shadecolor[0] += add * color[0];
           shadecolor[1] += add * color[1];
           shadecolor[2] += add * color[2];
@@ -1542,13 +1542,13 @@ export function R_PolyBlend(): void {
   if (r_bound.r_frame === null) {
     return;
   }
-  const v_blend = r_bound.r_frame.v_blend;
-  if (v_blend[3] === 0) {
+  const vBlend = r_bound.r_frame.vBlend;
+  if (vBlend[3] === 0) {
     return;
   }
 
   if (isXRActive()) {
-    XR_PolyBlend(v_blend);
+    XR_PolyBlend(vBlend);
     return;
   }
 
@@ -1562,7 +1562,7 @@ export function R_PolyBlend(): void {
     polyBlendCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
     const geometry = new THREE.PlaneGeometry(2, 2);
-    // toneMapped: false draws R_PolyBlend's glColor4fv( v_blend ) as is, as
+    // toneMapped: false draws R_PolyBlend's glColor4fv( vBlend ) as is, as
     // GLQuake does. (The gamma cvar is gl_gamma.ts's pass, which runs after.)
     const material = GL_CreatePolyBlendMaterial();
     polyBlendMesh = new THREE.Mesh(geometry, material);
@@ -1572,12 +1572,12 @@ export function R_PolyBlend(): void {
   // update blend color (values are sRGB from Quake's palette, tell Three.js to convert)
   // polyBlendMesh is not null: created with polyBlendScene above
   polyBlendMesh!.material.color.setRGB(
-    v_blend[0],
-    v_blend[1],
-    v_blend[2],
+    vBlend[0],
+    vBlend[1],
+    vBlend[2],
     THREE.SRGBColorSpace,
   );
-  polyBlendMesh!.material.opacity = v_blend[3];
+  polyBlendMesh!.material.opacity = vBlend[3];
 
   vid_state.renderer.render(polyBlendScene, polyBlendCamera);
 }
@@ -1831,7 +1831,7 @@ export function R_RenderView(): void {
   r_state.mirror = false;
 
   // Draw screen blend overlay AFTER main scene (damage flash, powerups, underwater tint).
-  // In XR this only hands v_blend to XR_RenderHUD, which draws it.
+  // In XR this only hands vBlend to XR_RenderHUD, which draws it.
   R_PolyBlend();
 
   R_PostprocessEndView(vid_state.renderer);
@@ -1883,20 +1883,18 @@ function R_Mirror() {
   }
 
   const cl = r_bound.r_frame;
-  const cl_entities = r_bound.r_world !== null ?
-    r_bound.r_world.entities :
-    null;
+  const clEntities = r_bound.r_world !== null ? r_bound.r_world.entities : null;
   const alpha = Math.max(0, r_mirroralpha.value);
   _mirrorHide[0] = cl && cl.viewent ? cl.viewent._aliasMesh : null;
 
   // gl_rmain.c: the player is added to the entity list for the reflected
-  // view (cl_visedicts[cl_numvisedicts++] = &cl_entities[cl.viewentity]).
+  // view (clVisedicts[clNumvisedicts++] = &clEntities[cl.viewentity]).
   // Here its mesh joins the scene for the reflection pass only, unless the
   // chase camera has already drawn it this frame. It is drawn at the view
-  // entity's origin, the server's (CL_LinkPlayers): with client prediction
+  // entity's origin, the server's (clLinkPlayers): with client prediction
   // the reflection trails the predicted camera by about one round trip.
-  const ent: RenderEntity | null = cl != null && cl_entities != null ?
-    cl_entities[cl.viewentity] :
+  const ent: RenderEntity | null = cl != null && clEntities != null ?
+    clEntities[cl.viewentity] :
     null;
   let playerMesh = null;
   let shadowMesh = null;
@@ -1950,7 +1948,7 @@ export function R_Init(): void {
   r_state.r_worldentity = new Entity();
 
   // johnfitz -- lerping; QS registers r_lerpmodels and r_lerpmove here too,
-  // but CL_Init registers them: the client's relink reads them, and a host
+  // but clInit registers them: the client's relink reads them, and a host
   // with no renderer (headless) still runs it (docs/design/engine-interfaces.md 2.5)
   cvarRegisterVariable(r_nolerp_list);
   // QuakeSpasm and Ironwail register this in gl_rmisc.c R_Init
@@ -2006,9 +2004,9 @@ export function R_NewMap(): void {
     Object.assign(r_state.r_worldentity, resetWorldEntity);
   }
   const cl = r_bound.r_world;
-  const cl_entities = cl !== null ? cl.entities : null;
-  const cl_static_entities = cl !== null ? cl.static_entities : null;
-  const cl_temp_entities = cl !== null ? cl.temp_entities : null;
+  const clEntities = cl !== null ? cl.entities : null;
+  const clStaticEntities = cl !== null ? cl.static_entities : null;
+  const clTempEntities = cl !== null ? cl.temp_entities : null;
   r_state.r_worldentity.model = cl !== null ? cl.worldmodel : null;
 
   // reset framecount
@@ -2018,7 +2016,7 @@ export function R_NewMap(): void {
   R_ClearParticles();
 
   // Clean up all cached entity resources from the previous map. Static
-  // entities keep their JS identity across CL_ClearState, so invalidate the
+  // entities keep their JS identity across clClearState, so invalidate the
   // owner-side caches as well as the scene tracking sets.
   const geometries = new Set<THREE.BufferGeometry>();
   const materials = new Set<THREE.Material>();
@@ -2027,19 +2025,19 @@ export function R_NewMap(): void {
   }
   _entityMeshCacheOwners.clear();
 
-  if (cl_entities != null) {
-    for (let i = 0; i < cl_entities.length; i++) {
-      _clearEntityMeshCache(cl_entities[i], geometries, materials);
+  if (clEntities != null) {
+    for (let i = 0; i < clEntities.length; i++) {
+      _clearEntityMeshCache(clEntities[i], geometries, materials);
     }
   }
-  if (cl_static_entities != null) {
-    for (let i = 0; i < cl_static_entities.length; i++) {
-      _clearEntityMeshCache(cl_static_entities[i], geometries, materials);
+  if (clStaticEntities != null) {
+    for (let i = 0; i < clStaticEntities.length; i++) {
+      _clearEntityMeshCache(clStaticEntities[i], geometries, materials);
     }
   }
-  if (cl_temp_entities != null) {
-    for (let i = 0; i < cl_temp_entities.length; i++) {
-      _clearEntityMeshCache(cl_temp_entities[i], geometries, materials);
+  if (clTempEntities != null) {
+    for (let i = 0; i < clTempEntities.length; i++) {
+      _clearEntityMeshCache(clTempEntities[i], geometries, materials);
     }
   }
   if (r_bound.r_frame !== null) {
@@ -2106,12 +2104,12 @@ export function R_CountRenderedDlights(): number {
   if (gl_flashblend.value === 0 || cl === null) {
     return 0;
   }
-  const cl_dlights = cl.dlights;
+  const clDlights = cl.dlights;
 
   const time = cl.time; // a getter: one read, not one per light
   let count = 0;
   for (let i = 0; i < MAX_DLIGHTS; i++) {
-    const l = cl_dlights[i];
+    const l = clDlights[i];
     if (
       l != null && l.die >= time && l.radius > 0 && R_DlightDistance(l) > 0
     ) {

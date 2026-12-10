@@ -321,17 +321,17 @@ stateTest(
         queryCalls[0].d.resolve(rooms("R1"));
         await settle();
         assertEqual(joinSelected(), "R1", "joined");
-        assertEqual(menu.M_ShouldReturnOnError(), true, "set on Join");
+        assertEqual(menu.mShouldReturnOnError(), true, "set on Join");
 
         menu.M_ClearReturnOnError();
         assertEqual(
-          menu.M_ShouldReturnOnError(),
+          menu.mShouldReturnOnError(),
           false,
           "cleared once connected",
         );
 
         // A later failed console connect falls back to Multiplayer, not the room list.
-        menu.M_ConnectionError("Connection refused");
+        menu.mConnectionError("Connection refused");
         assertEqual(menu_state.m_state, menu.m_multiplayer, "multiplayer menu");
       } finally {
         keyState.keyDest = keys.key_game;

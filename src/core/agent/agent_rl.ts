@@ -11,7 +11,7 @@ import {
   RL_MAX_RAYS,
   RL_MAX_TICS,
 } from "./agent_limits.ts";
-import { cl, cl_entities, type Entity } from "../client/client.ts";
+import { cl, clEntities, type Entity } from "../client/client.ts";
 import { game_client_state } from "../game/game_client.ts";
 import {
   PITCH,
@@ -25,7 +25,7 @@ import {
 import { cmdExecuteString, srcCommand } from "../console/cmd.ts";
 import { FL_MONSTER, sv } from "../server/server.ts";
 import { prGetString } from "../progs/progs.ts";
-import { CL_ClampPitch } from "../client/cl_input.ts";
+import { clClampPitch } from "../client/cl_input.ts";
 import {
   Agent_BrushKind,
   Agent_MapName,
@@ -373,9 +373,9 @@ function Agent_RLOffer(
 function Agent_RLGather(k: number, use_truth: boolean) {
   rl_count = 0;
   if (k === 0) return;
-  for (let i = 1; i < cl.num_entities; i++) {
+  for (let i = 1; i < cl.numEntities; i++) {
     if (i === cl.viewentity) continue;
-    const ent = cl_entities[i];
+    const ent = clEntities[i];
     if (ent === undefined || ent === null || ent.model === null) continue;
     if (ent.msgtime !== cl.mtime[0]) continue; // not in view
     const m = ent.model;
@@ -439,7 +439,7 @@ function Agent_RLFill(l: RLLayout): Float32Array {
   const o = rl_obs;
   o.fill(0);
   if (Agent_Ready() === false) return o;
-  const me = cl_entities[cl.viewentity];
+  const me = clEntities[cl.viewentity];
   if (me === undefined || me === null) return o;
   const st = cl.stats;
   const use_truth = l.truth && sv.active === true;
@@ -565,7 +565,7 @@ function Agent_RLAct(action: ArrayLike<number>) {
   cl.viewangles[YAW] = Agent_AngleMod(cl.viewangles[YAW] + RL_TURN[action[2]]);
   if (RL_LOOK[action[3]] !== 0) {
     cl.viewangles[PITCH] += RL_LOOK[action[3]];
-    CL_ClampPitch();
+    clClampPitch();
   }
   if (chosen !== 0) {
     const impulses = game_client_state.agent.rlImpulses;

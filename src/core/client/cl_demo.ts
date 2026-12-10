@@ -48,7 +48,7 @@ import {
   ca_connected,
   ca_disconnected,
   cl,
-  cl_lightstyle,
+  clLightstyle,
   cls,
   SIGNONS,
 } from "./client.ts";
@@ -57,7 +57,7 @@ import { NET_GetMessage } from "../net/net_main.ts";
 import { COM_EnsureFile, COM_FindFile } from "../pak/pak.ts";
 import { UD_KeepDemo } from "../../platform/ports/userdata_port.ts";
 import { host_timing } from "../host/host_state.ts";
-import { cl_state } from "./cl_state.ts";
+import { clState } from "./cl_state.ts";
 import { cmdState } from "../console/cmd_state.ts";
 import { msgState } from "../common/msg_state.ts";
 
@@ -69,29 +69,33 @@ import { msgState } from "../common/msg_state.ts";
 // Whenever cl.time gets past the last received message, another message is
 // read from the demo file.
 
-// Web-only: CL_DemoFetchFile holds playback while a demo's map is fetched
-let demo_msgstart = 0; // cls.demopos where the last message read began
-let demo_holding = false;
-let demo_holdid = 0; // bumped when playback starts or stops, so a late fetch can tell
+// Web-only: clDemoFetchFile holds playback while a demo's map is fetched
+let demoMsgstart = 0; // cls.demopos where the last message read began
+let demoHolding = false;
+let demoHoldid = 0; // bumped when playback starts or stops, so a late fetch can tell
 
 // from ProQuake (QuakeSpasm cl_demo.c demo_head): the messages received before
 // signon 2, to head a demo that record starts after connecting
-const demo_head: Uint8Array[] = [];
+/** @see QuakeSpasm Quake/cl_demo.c demo_head */
+const demoHead: Uint8Array[] = [];
 
 /**
  * Starts the signon again, forgetting the last one's messages.
  *
  * @see QuakeSpasm Quake/cl_demo.c CL_ClearSignons
  */
-export function CL_ClearSignons(): void {
-  demo_head.length = 0;
+export function clClearSignons(): void {
+  demoHead.length = 0;
   cls.signon = 0;
 }
 
-/** Called when a demo file runs out, or the user starts a game */
-export function CL_StopPlayback(): void {
-  demo_holding = false;
-  demo_holdid++;
+/**
+ * Called when a demo file runs out, or the user starts a game
+ * @see WinQuake/cl_demo.c CL_StopPlayback
+ */
+export function clStopPlayback(): void {
+  demoHolding = false;
+  demoHoldid++;
 
   if (!cls.demoplayback) {
     return;
@@ -109,66 +113,67 @@ export function CL_StopPlayback(): void {
   cls.state = ca_disconnected;
 
   if (cls.timedemo) {
-    CL_FinishTimeDemo();
+    clFinishTimeDemo();
   }
 }
 
-// CL_WriteDemoMessage
+// clWriteDemoMessage
 //
 // Dumps the current net message, prefixed by the length and view angles
 
 // Demo recording buffer state
-let demo_buffer: Uint8Array | null = null;
-let demo_buffer_pos = 0;
-let demo_name = "";
+let demoBuffer: Uint8Array | null = null;
+let demoBufferPos = 0;
+let demoName = "";
 
-function DemoBuffer_Init(name: string): void {
-  demo_buffer = new Uint8Array(65536);
-  demo_buffer_pos = 0;
-  demo_name = name;
+function demoBufferInit(name: string): void {
+  demoBuffer = new Uint8Array(65536);
+  demoBufferPos = 0;
+  demoName = name;
 }
 
 // The DemoBuffer_ writers run only while recording, after DemoBuffer_Init (C
-// writes to cls.demofile unchecked), so they read demo_buffer with `!`.
-function DemoBuffer_Grow(needed: number): void {
-  if (demo_buffer_pos + needed <= demo_buffer!.length) return;
+// writes to cls.demofile unchecked), so they read demoBuffer with `!`.
+function demoBufferGrow(needed: number): void {
+  if (demoBufferPos + needed <= demoBuffer!.length) return;
 
-  let newSize = demo_buffer!.length;
-  while (newSize < demo_buffer_pos + needed) {
+  let newSize = demoBuffer!.length;
+  while (newSize < demoBufferPos + needed) {
     newSize *= 2;
   }
 
   const newBuf = new Uint8Array(newSize);
-  newBuf.set(demo_buffer!);
-  demo_buffer = newBuf;
+  newBuf.set(demoBuffer!);
+  demoBuffer = newBuf;
 }
 
-function DemoBuffer_WriteBytes(
+function demoBufferWriteBytes(
   data: ArrayLike<number>,
   offset: number,
   length: number,
 ): void {
-  DemoBuffer_Grow(length);
+  demoBufferGrow(length);
   for (let i = 0; i < length; i++) {
-    demo_buffer![demo_buffer_pos++] = data[offset + i];
+    demoBuffer![demoBufferPos++] = data[offset + i];
   }
 }
 
-function DemoBuffer_WriteString(str: string): void {
-  DemoBuffer_Grow(str.length);
+function demoBufferWriteString(str: string): void {
+  demoBufferGrow(str.length);
   for (let i = 0; i < str.length; i++) {
-    demo_buffer![demo_buffer_pos++] = str.charCodeAt(i);
+    demoBuffer![demoBufferPos++] = str.charCodeAt(i);
   }
 }
 
 const _demoWriteView = new DataView(new ArrayBuffer(16));
 const _demoWriteBytes = new Uint8Array(_demoWriteView.buffer);
 
-export function CL_WriteDemoMessage(
+/** @see WinQuake/cl_demo.c CL_WriteDemoMessage */
+export function clWriteDemoMessage(
   data: Uint8Array = msgState.net_message.data,
   size: number = msgState.net_message.cursize,
 ): void {
-  if (demo_buffer == null) {
+  if (demoBuffer == null) {
     return;
   }
 
@@ -180,24 +185,27 @@ export function CL_WriteDemoMessage(
     _demoWriteView.setFloat32(4 + i * 4, cl.viewangles[i], true);
   }
 
-  DemoBuffer_WriteBytes(_demoWriteBytes, 0, 16);
+  demoBufferWriteBytes(_demoWriteBytes, 0, 16);
 
   // Write message data
-  DemoBuffer_WriteBytes(data, 0, size);
+  demoBufferWriteBytes(data, 0, size);
 }
 
-/** Handles recording and playback of demos, on top of NET_ code */
-export function CL_GetMessage(): number {
+/**
+ * Handles recording and playback of demos, on top of NET_ code
+ * @see WinQuake/cl_demo.c CL_GetMessage
+ */
+export function clGetMessage(): number {
   if (cls.demoplayback) {
-    // Web-only: waiting for CL_DemoFetchFile
-    if (demo_holding === true) {
+    // Web-only: waiting for clDemoFetchFile
+    if (demoHolding === true) {
       return 0;
     }
 
     // ericw -- demo pause support (QuakeSpasm). QuakeSpasm lets cl.time
-    // run on and leaves CL_LerpPoint to pull it back to mtime[0]; this
+    // run on and leaves clLerpPoint to pull it back to mtime[0]; this
     // port holds it here, as Ironwail's demospeed 0 does, by undoing the
-    // advance CL_ReadFromServer just made.
+    // advance clReadFromServer just made.
     if (cls.demopaused === true) {
       cl.time = cl.oldtime;
       return 0;
@@ -206,14 +214,14 @@ export function CL_GetMessage(): number {
     // decide if it is time to grab the next message
     if (cls.signon === SIGNONS) { // allways grab until fully connected
       if (cls.timedemo) {
-        if (host_timing.host_framecount === cls.td_lastframe) {
+        if (host_timing.host_framecount === cls.tdLastframe) {
           return 0; // allready read this frame's message
         }
-        cls.td_lastframe = host_timing.host_framecount;
-        // if this is the second frame, grab the real td_starttime
+        cls.tdLastframe = host_timing.host_framecount;
+        // if this is the second frame, grab the real tdStarttime
         // so the bogus time on the first frame doesn't count
-        if (host_timing.host_framecount === cls.td_startframe + 1) {
-          cls.td_starttime = host_timing.realtime;
+        if (host_timing.host_framecount === cls.tdStartframe + 1) {
+          cls.tdStarttime = host_timing.realtime;
         }
       } else if (/* cl.time > 0 && */ cl.time <= cl.mtime[0]) {
         return 0; // don't need another message yet
@@ -221,15 +229,15 @@ export function CL_GetMessage(): number {
     }
 
     // get the next message from demo data
-    demo_msgstart = cls.demopos;
+    demoMsgstart = cls.demopos;
     if (cls.demodata === null || cls.demopos >= cls.demodata.length) {
-      CL_StopPlayback();
+      clStopPlayback();
       return 0;
     }
 
     // read message length (4 bytes, little-endian)
     if (cls.demopos + 4 > cls.demodata.length) {
-      CL_StopPlayback();
+      clStopPlayback();
       return 0;
     }
 
@@ -245,7 +253,7 @@ export function CL_GetMessage(): number {
     vectorCopy(cl.mviewangles[0], cl.mviewangles[1]);
     for (let i = 0; i < 3; i++) {
       if (cls.demopos + 4 > cls.demodata.length) {
-        CL_StopPlayback();
+        clStopPlayback();
         return 0;
       }
 
@@ -267,14 +275,14 @@ export function CL_GetMessage(): number {
     if (msgsize < 0) {
       Host_Error("Demo message size " + msgsize + " is negative");
     }
-    // Nothing below repoints net_message before the copy (CL_StopPlayback
+    // Nothing below repoints net_message before the copy (clStopPlayback
     // returns straight away)
     const msg = msgState.net_message;
     msg.cursize = msgsize;
 
     // read message data
     if (cls.demopos + msg.cursize > cls.demodata.length) {
-      CL_StopPlayback();
+      clStopPlayback();
       return 0;
     }
 
@@ -310,47 +318,50 @@ export function CL_GetMessage(): number {
   }
 
   if (cls.demorecording === true) {
-    CL_WriteDemoMessage();
+    clWriteDemoMessage();
   }
   if (cls.signon < 2) {
     const msg = msgState.net_message;
-    demo_head.push(msg.data.slice(0, msg.cursize));
+    demoHead.push(msg.data.slice(0, msg.cursize));
   }
   return r;
 }
 
 /**
- * Web-only (the lazy map fetch in CL_ParseServerInfo): holds demo playback at
+ * Web-only (the lazy map fetch in clParseServerInfo): holds demo playback at
  * the message being parsed until filename has been fetched, then reads that
  * message again. A failed fetch ends playback and the demo loop, as id's
  * Host_Error does for a model that isn't there.
  */
-export function CL_DemoFetchFile(filename: string): void {
-  cls.demopos = demo_msgstart;
-  demo_holding = true;
-  const id = ++demo_holdid;
+export function clDemoFetchFile(filename: string): void {
+  cls.demopos = demoMsgstart;
+  demoHolding = true;
+  const id = ++demoHoldid;
   COM_EnsureFile(filename).catch(() => false).then((success) => {
     if (success !== true) {
       conPrintf("Couldn't fetch %s\n", filename);
     }
-    if (id !== demo_holdid) {
+    if (id !== demoHoldid) {
       return; // playback stopped or restarted meanwhile
     }
 
-    demo_holding = false;
+    demoHolding = false;
     if (success !== true) {
       cls.demonum = -1;
-      cl_state.CL_Disconnect();
+      clState.clDisconnect();
     } else if (cls.timedemo) {
       // the hold doesn't count: start timing again from here
-      cls.td_startframe = host_timing.host_framecount;
-      cls.td_lastframe = -1;
+      cls.tdStartframe = host_timing.host_framecount;
+      cls.tdLastframe = -1;
     }
   });
 }
 
-/** stop recording a demo */
-export function CL_Stop_f(): void {
+/**
+ * stop recording a demo
+ * @see WinQuake/cl_demo.c CL_Stop_f
+ */
+export function clStopF(): void {
   if (cmdState.cmdSource !== srcCommand) {
     return;
   }
@@ -363,29 +374,29 @@ export function CL_Stop_f(): void {
   // write a disconnect message to the demo file
   szClear(msgState.net_message);
   msgWriteByte(msgState.net_message, svc_disconnect);
-  CL_WriteDemoMessage();
+  clWriteDemoMessage();
 
   // download the demo file
-  if (demo_buffer != null && demo_buffer_pos > 0) {
-    const data = demo_buffer.slice(0, demo_buffer_pos);
+  if (demoBuffer != null && demoBufferPos > 0) {
+    const data = demoBuffer.slice(0, demoBufferPos);
     // web-only: also keep it in memory, so playdemo finds it, and in the
     // browser's storage for the Game data panel
     // (src/platform/browser/userdata.ts)
-    UD_KeepDemo(demo_name, data);
+    UD_KeepDemo(demoName, data);
     const blob = new Blob([data], {
       type: "application/octet-stream",
     });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = demo_name;
+    a.download = demoName;
     a.click();
     URL.revokeObjectURL(url);
   }
 
   // finish up
-  demo_buffer = null;
-  demo_buffer_pos = 0;
+  demoBuffer = null;
+  demoBufferPos = 0;
   cls.demofile = null;
   cls.demorecording = false;
   cls.demowaiting = false;
@@ -395,12 +406,12 @@ export function CL_Stop_f(): void {
 /** record <demoname> <map> [cd track] */
 /** Room left in a state message for the longest entry, a string stat */
 const STATE_ENTRY_ROOM = 2100;
-let state_msg: SizeBuf | null = null;
+let stateMsg: SizeBuf | null = null;
 
 /** Writes the state message out if it is nearly full, or if `all` */
-function CL_FlushStateMessage(sb: SizeBuf, all: boolean): void {
+function clFlushStateMessage(sb: SizeBuf, all: boolean): void {
   if (!all && sb.cursize <= sb.maxsize - STATE_ENTRY_ROOM) return;
-  CL_WriteDemoMessage(sb.data, sb.cursize);
+  clWriteDemoMessage(sb.data, sb.cursize);
   szClear(sb);
 }
 
@@ -413,16 +424,16 @@ function CL_FlushStateMessage(sb: SizeBuf, all: boolean): void {
  *
  * @see QuakeSpasm Quake/cl_demo.c CL_Record_f
  */
-function CL_WriteConnectedState(): void {
-  for (let i = 0; i < demo_head.length; i++) {
-    CL_WriteDemoMessage(demo_head[i], demo_head[i].length);
+function clWriteConnectedState(): void {
+  for (let i = 0; i < demoHead.length; i++) {
+    clWriteDemoMessage(demoHead[i], demoHead[i].length);
   }
 
-  if (state_msg === null) {
-    state_msg = new SizeBuf();
-    szAlloc(state_msg, MAX_MSGLEN);
+  if (stateMsg === null) {
+    stateMsg = new SizeBuf();
+    szAlloc(stateMsg, MAX_MSGLEN);
   }
-  const sb = state_msg;
+  const sb = stateMsg;
   szClear(sb);
 
   for (let i = 0; i < cl.maxclients; i++) {
@@ -435,15 +446,15 @@ function CL_WriteConnectedState(): void {
     msgWriteByte(sb, svc_updatecolors);
     msgWriteByte(sb, i);
     msgWriteByte(sb, cl.scores[i].colors);
-    CL_FlushStateMessage(sb, false);
+    clFlushStateMessage(sb, false);
   }
 
-  for (let i = 0; i < cl_lightstyle.length; i++) {
-    if (i >= MAX_LIGHTSTYLES && cl_lightstyle[i].map === "") continue;
+  for (let i = 0; i < clLightstyle.length; i++) {
+    if (i >= MAX_LIGHTSTYLES && clLightstyle[i].map === "") continue;
     msgWriteByte(sb, svc_lightstyle);
     msgWriteByte(sb, i);
-    msgWriteString(sb, cl_lightstyle[i].map);
-    CL_FlushStateMessage(sb, false);
+    msgWriteString(sb, clLightstyle[i].map);
+    clFlushStateMessage(sb, false);
   }
 
   const counts = [
@@ -479,7 +490,7 @@ function CL_WriteConnectedState(): void {
       const s = cl.statss[i].replace(/["\r\n]/g, "'");
       msgWriteString(sb, "//sts " + i + ' "' + s + '"\n');
     }
-    CL_FlushStateMessage(sb, false);
+    clFlushStateMessage(sb, false);
   }
 
   msgWriteByte(sb, svc_setview);
@@ -487,10 +498,11 @@ function CL_WriteConnectedState(): void {
 
   msgWriteByte(sb, svc_signonnum);
   msgWriteByte(sb, 3);
-  CL_FlushStateMessage(sb, true);
+  clFlushStateMessage(sb, true);
 }
 
-export function CL_Record_f(): void {
+/** @see WinQuake/cl_demo.c CL_Record_f */
+export function clRecordF(): void {
   if (cmdState.cmdSource !== srcCommand) {
     return;
   }
@@ -501,7 +513,7 @@ export function CL_Record_f(): void {
   }
 
   if (cls.demorecording) {
-    CL_Stop_f();
+    clStopF();
   }
 
   const c = cmdArgc();
@@ -540,26 +552,29 @@ export function CL_Record_f(): void {
   conPrintf("recording to %s.\n", name);
 
   // Create in-memory buffer for demo data
-  DemoBuffer_Init(name);
+  demoBufferInit(name);
 
   cls.forcetrack = track;
 
   // Write forced track header (text line)
-  DemoBuffer_WriteString(String(cls.forcetrack) + "\n");
+  demoBufferWriteString(String(cls.forcetrack) + "\n");
 
-  cls.demofile = true; // flag that recording is active (checked by CL_WriteDemoMessage)
+  cls.demofile = true; // flag that recording is active (checked by clWriteDemoMessage)
   cls.demorecording = true;
 
   if (connected) {
-    CL_WriteConnectedState();
+    clWriteConnectedState();
     // Icaro's packet entities are deltas from frames the demo doesn't hold:
     // ask for a full update (QW's cls.demowaiting)
     cls.demowaiting = cl.protocol === PROTOCOL_ICARO;
   }
 }
 
-/** play [demoname] */
-export function CL_PlayDemo_f(): void {
+/**
+ * play [demoname]
+ * @see WinQuake/cl_demo.c CL_PlayDemo_f
+ */
+export function clPlayDemoF(): void {
   if (cmdState.cmdSource !== srcCommand) {
     return;
   }
@@ -570,7 +585,7 @@ export function CL_PlayDemo_f(): void {
   }
 
   // disconnect from server
-  cl_state.CL_Disconnect();
+  clState.clDisconnect();
 
   // open the demo file
   let name = cmdArgv(1);
@@ -588,14 +603,14 @@ export function CL_PlayDemo_f(): void {
   // Copy to standalone ArrayBuffer (COM_FindFile returns a view into PAK)
   const buf = new ArrayBuffer(result.size);
   new Uint8Array(buf).set(result.data);
-  CL_PlayDemoFromData(buf);
+  clPlayDemoFromData(buf);
 }
 
 /** Play a demo from an ArrayBuffer (browser-specific entry point) */
-export function CL_PlayDemoFromData(data: ArrayBuffer): void {
-  cl_state.CL_Disconnect();
-  demo_holding = false;
-  demo_holdid++;
+export function clPlayDemoFromData(data: ArrayBuffer): void {
+  clState.clDisconnect();
+  demoHolding = false;
+  demoHoldid++;
 
   cls.demodata = new Uint8Array(data);
   cls.demopos = 0;
@@ -624,12 +639,13 @@ export function CL_PlayDemoFromData(data: ArrayBuffer): void {
   conPrintf("Playing demo (forcetrack %i)\n", cls.forcetrack);
 }
 
-function CL_FinishTimeDemo() {
+/** @see WinQuake/cl_demo.c CL_FinishTimeDemo */
+function clFinishTimeDemo() {
   cls.timedemo = false;
 
   // the first frame didn't count
-  const frames = (host_timing.host_framecount - cls.td_startframe) - 1;
-  let time = host_timing.realtime - cls.td_starttime;
+  const frames = (host_timing.host_framecount - cls.tdStartframe) - 1;
+  let time = host_timing.realtime - cls.tdStarttime;
   if (time === 0) {
     time = 1;
   }
@@ -641,8 +657,11 @@ function CL_FinishTimeDemo() {
   );
 }
 
-/** timedemo [demoname] */
-export function CL_TimeDemo_f(): void {
+/**
+ * timedemo [demoname]
+ * @see WinQuake/cl_demo.c CL_TimeDemo_f
+ */
+export function clTimeDemoF(): void {
   if (cmdState.cmdSource !== srcCommand) {
     return;
   }
@@ -652,12 +671,12 @@ export function CL_TimeDemo_f(): void {
     return;
   }
 
-  CL_PlayDemo_f();
+  clPlayDemoF();
 
-  // cls.td_starttime will be grabbed at the second frame of the demo, so
+  // cls.tdStarttime will be grabbed at the second frame of the demo, so
   // all the loading time doesn't get counted
 
   cls.timedemo = true;
-  cls.td_startframe = host_timing.host_framecount;
-  cls.td_lastframe = -1; // get a new message this frame
+  cls.tdStartframe = host_timing.host_framecount;
+  cls.tdLastframe = -1; // get a new message this frame
 }
