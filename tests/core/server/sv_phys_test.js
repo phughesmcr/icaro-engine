@@ -12,6 +12,7 @@ import {
   SV_Physics_Client,
   SV_Physics_Pusher,
   SV_Physics_Step,
+  SV_Physics_Toss,
   SV_PushMove,
   SV_PushRotate,
   SV_WalkMove,
@@ -46,6 +47,7 @@ import {
   client_t,
   FL_ONGROUND,
   FL_WATERJUMP,
+  MOVETYPE_BOUNCEMISSILE,
   MOVETYPE_FOLLOW,
   MOVETYPE_NONE,
   MOVETYPE_PUSH,
@@ -270,6 +272,39 @@ Deno.test("SV_Physics freezes non-clients and time when sv_freezenonclients is s
   // StartFrame, the world and the client still run; entity 2 is past the cap
   assertEqual(frozen.ran, "0 0 1 1", "cvar on: only the world and clients");
   assertEqual(frozen.time, 1.1, "cvar on: time stands still");
+});
+
+Deno.test("movetype 11 bounces off walls, but is tossed for the rerelease's progs", () => {
+  withSavedServer(() => {
+    const ent = setupWorld(4)[1];
+    const restore = SV_TestState({
+      globals: { self: 0, other: 0, time: 0 },
+      frametime: 0.1,
+      phys: {
+        SV_Move: (start) => ({
+          fraction: 0.5,
+          endpos: start,
+          plane: { normal: [-1, 0, 0] },
+          ent: null,
+        }),
+        SV_PointContents: () => CONTENTS_EMPTY,
+      },
+    });
+    const qex = qcvm.qexProgs;
+    try {
+      for (const [rerelease, speed] of [[false, -100], [true, 0]]) {
+        qcvm.qexProgs = rerelease;
+        setBox(ent, [0, 0, 0], 8);
+        ent.v.movetype = MOVETYPE_BOUNCEMISSILE;
+        ent.v.velocity[0] = 100;
+        SV_Physics_Toss(ent);
+        assertNear(ent.v.velocity[0], speed, 0.001, `rerelease ${rerelease}`);
+      }
+    } finally {
+      qcvm.qexProgs = qex;
+      restore();
+    }
+  });
 });
 
 // Deviation from id's SV_Physics (FTEQW WPhys_RunEntity): a bad movetype

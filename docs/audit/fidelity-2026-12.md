@@ -914,7 +914,7 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
   (use inferred).
 - **Size:** S.
 
-#### N23. `MOVETYPE_BOUNCEMISSILE` (11) on non-players
+#### N23. `MOVETYPE_BOUNCEMISSILE` (11) on non-players **Fixed (#PR)**
 
 - **Area:** Server. **Kind:** extension (`src/` matches Ironwail's
   `MOVETYPE_GIB`). Distinct from
