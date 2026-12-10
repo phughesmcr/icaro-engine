@@ -3,9 +3,9 @@
 // MSG_WriteAngle rounds to the nearest 1/256 of a turn (FitzQuake's Q_rint)
 // instead of dropping the fraction of a degree first. msgWriteAngle16
 // quantises the angle itself, as QW's common.c does. clc_move carries its
-// view angles as angle16, and CL_QuantizeAngle (the angle client prediction
+// view angles as angle16, and clQuantizeAngle (the angle client prediction
 // uses) must equal what svReadClientMove stores in v_angle. The sweep of
-// CL_QuantizeAngle against the angle16 round trip is in cl_pred_nq_test.js.
+// clQuantizeAngle against the angle16 round trip is in cl_pred_nq_test.js.
 
 import { assertNear } from "../../support/assert.js";
 import {
@@ -94,7 +94,7 @@ Deno.test("MSG_WriteAngle16 keeps the fraction of a degree", () => {
 });
 
 Deno.test("SV_ReadClientMove reads the angles CL_SendMove predicts with", () => {
-  // Capture what CL_SendMove sends through a stub net driver
+  // Capture what clSendMove sends through a stub net driver
   const DRIVER = MAX_NET_DRIVERS - 1;
   const oldDriver = net_drivers[DRIVER];
   const sent = {

@@ -15,18 +15,18 @@ import { type AgentGame, NO_AGENT_GAME } from "./agent_game.ts";
 import type { ClientAssets, GameClient, TempEntities } from "./game_module.ts";
 
 export interface game_client_state_t {
-  /** The game's client half, or null before CL_Host_Register */
+  /** The game's client half, or null before clHostRegister */
   client: GameClient | null;
-  /** The game's temp entities, or null before CL_Host_Register */
+  /** The game's temp entities, or null before clHostRegister */
   tempEntities: TempEntities | null;
   /**
    * The game profile id the client accepts (ClientGame.protocol.id), or ""
-   * before CL_Host_Register
+   * before clHostRegister
    */
   protocolId: string;
-  /** The game's content names, or NO_CLIENT_ASSETS before CL_Host_Register */
+  /** The game's content names, or NO_CLIENT_ASSETS before clHostRegister */
   assets: ClientAssets;
-  /** The game's agent description, or NO_AGENT_GAME before CL_Host_Register */
+  /** The game's agent description, or NO_AGENT_GAME before clHostRegister */
   agent: AgentGame;
 }
 
@@ -39,7 +39,7 @@ export const NO_CLIENT_ASSETS: ClientAssets = {
   translatedPic: null,
 };
 
-/** The installed game client. CL_Host_Register writes it. */
+/** The installed game client. clHostRegister writes it. */
 export const game_client_state: game_client_state_t = {
   client: null,
   tempEntities: null,

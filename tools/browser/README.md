@@ -279,10 +279,10 @@ Census fields: `objects` (every object in the scene graph), `visibleObjects`,
 `batchedMeshes` and `visibleBatchedMeshes` (the world's `BatchedMesh`es, and
 those `R_SetWorldBatchVisibility` leaves visible), `meshes` and `visibleMeshes`
 (plain `Mesh`es: entities, water, sky), `sprites`, `lights`, `particles` (the
-live count of `r_part.ts`'s one `Sprite`), `entities` (`cl.num_entities`),
+live count of `r_part.ts`'s one `Sprite`), `entities` (`cl.numEntities`),
 `drawCalls` and `triangles` (the last frame's), `geometries` and `textures`
 (`renderer.info.memory`). "Visible" means the object and all its ancestors are.
-The census doesn't see dynamic lights (`cl_dlights` isn't exposed to the page).
+The census doesn't see dynamic lights (`clDlights` isn't exposed to the page).
 
 Numbers vary between runs on the same machine, and more when other work runs on
 it: on an M4 Pro the high-end medians moved by up to 1 ms between two runs. To

@@ -400,7 +400,7 @@ Deno.test("datagram moves from the client are acknowledged", async () => {
     );
     client.WT_QGetMessage(sock);
 
-    // clc_move as a datagram, with the sequence CL_StoreCommand records.
+    // clc_move as a datagram, with the sequence clStoreCommand records.
     const moveSequence = sock.sendSequence;
     assertEqual(
       client.WT_SendUnreliableMessage(sock, message([0x03, 1, 2, 3])),
@@ -721,7 +721,7 @@ Deno.test("a reconnect gets the slot the server freed for the previous connectio
       "first connection in slot 0",
     );
 
-    // CL_EstablishConnection: CL_Disconnect closes the old socket, then the
+    // clEstablishConnection: clDisconnect closes the old socket, then the
     // new connection starts straight away (cl_parse.ts lazy map fetch).
     client.WT_Close(sock);
     let newSock = null;

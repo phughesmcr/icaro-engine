@@ -1,7 +1,7 @@
 // Client prediction against the NetQuake server's player physics.
 //
 // The differential tests run the server's own svClientThink / svWalkMove
-// (sv_user.ts, sv_phys.ts) and the client's CL_PredictUsercmd in
+// (sv_user.ts, sv_phys.ts) and the client's clPredictUsercmd in
 // NetQuake-physics mode over the same synthetic map, frame by frame, and
 // require the same origin and velocity.
 
@@ -324,7 +324,7 @@ function qcWaterMove(ent, dt) {
   }
 }
 
-// client.qc CheckWaterJump. Its normalize ( v_forward ) discards the result.
+// client.qc checkWaterJump. Its normalize ( v_forward ) discards the result.
 function qcCheckWaterJump(ent) {
   angleVectors(ent.v.angles, _qc_forward, _qc_right, _qc_up);
   _qc_start.set(ent.v.origin);
@@ -369,7 +369,7 @@ function qcPlayerJump(ent) {
 
 // One server frame for a client: svRunClients, then svPhysicsClient
 // with id1's PlayerPreThink reduced to its movement (WaterMove's drag,
-// CheckWaterJump, PlayerJump).
+// checkWaterJump, PlayerJump).
 function serverFrame(ent, viewangles, move, buttons, dt) {
   host_timing.host_frametime = dt;
   host_state.sv_player = ent;

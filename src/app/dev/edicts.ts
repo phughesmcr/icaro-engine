@@ -18,7 +18,7 @@
 //
 // get leaves out zero fields and the _x/_y/_z defs, as edWrite does; naming
 // fields returns them whatever they hold. The client entity is whatever
-// cl_entities has at that number: current says whether the last server message
+// clEntities has at that number: current says whether the last server message
 // updated it.
 
 import { clState } from "../../core/client/cl_state.ts";

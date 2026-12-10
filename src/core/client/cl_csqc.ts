@@ -689,7 +689,7 @@ export function clLoadCSProgs(): void {
 }
 
 /**
- * CL_LoadCSProgs's file choice and setup, reading files with read. Returns
+ * clLoadCSProgs's file choice and setup, reading files with read. Returns
  * whether a program was loaded.
  */
 export function clLoadCSProgsFrom(
@@ -781,7 +781,7 @@ function csqcSetWorld(): void {
 /**
  * Runs CSQC_Shutdown if a call may be made, and unloads the program. Safe with
  * none loaded. Called from CL_ClearState and Host_ClearMemory as Ironwail
- * does, and (deviation) from CL_Disconnect before the server's cvar changes
+ * does, and (deviation) from clDisconnect before the server's cvar changes
  * are undone, so that a cvar_set there is undone too.
  */
 export function clShutdownCSProgs(): void {
@@ -859,7 +859,7 @@ function csqcSetDrawParms(showscores: boolean): void {
 
 /**
  * CSQC_DrawHud, then CSQC_DrawScores unless a menu is open, on the current
- * canvas. Check CL_CanDrawCSQCHud first. Returns whether the program has
+ * canvas. Check clCanDrawCSQCHud first. Returns whether the program has
  * CSQC_DrawScores; without it the engine draws its own scores.
  */
 export function clDrawCSQCHud(
@@ -884,7 +884,7 @@ export function clDrawCSQCHud(
   return drawscores !== 0;
 }
 
-/** CSQC_DrawScores at intermission. Check CL_CanDrawCSQCScores first */
+/** CSQC_DrawScores at intermission. Check clCanDrawCSQCScores first */
 export function clDrawCSQCIntermission(showscores: boolean): void {
   prSwitchQCVM(clQcvm);
   try {

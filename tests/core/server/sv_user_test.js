@@ -148,7 +148,7 @@ function makeNoclipPlayer(origin) {
 }
 
 // The view angles used below are multiples of 360 / 65536 degrees, so the
-// msgWriteAngle16 round trip and CL_QuantizeAngle leave them unchanged.
+// msgWriteAngle16 round trip and clQuantizeAngle leave them unchanged.
 function serverFrame(ent, viewangles, move, dt) {
   host_timing.host_frametime = dt;
   host_state.sv_player = ent;
@@ -460,7 +460,7 @@ async function reader() {
 }
 
 /**
- * One clc_move as CL_SendMove writes it (revision 6): the ping time, then
+ * One clc_move as clSendMove writes it (revision 6): the ping time, then
  * each of `moves`, oldest first, with no look angles and no movement but
  * forward, and its view time (none by default)
  */

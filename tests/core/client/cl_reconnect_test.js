@@ -494,7 +494,7 @@ Deno.test("a disconnect or new connect during the download drops the rejoin", ()
 
   // A connect elsewhere that succeeded, then was cancelled or not
   const replaced = r.clrPrepareRejoin("rtc:ABCD");
-  r.clrCancel(); // CL_EstablishConnection
+  r.clrCancel(); // clEstablishConnection
   r.clrConnected("wss://host/mp");
   replaced();
   assertEqual(env.timers.length, 0, "the new connection is left alone");
@@ -524,7 +524,7 @@ Deno.test("a rejoin in a hidden page waits until it is shown", async () => {
 
 // A disconnect while a reconnect's connect is in flight (cl_reconnect.ts): the
 // socket that arrives afterwards is closed, not adopted. Runs the real
-// CL_EstablishConnection (cl_main.ts) over a WebSocket driver whose Connect
+// clEstablishConnection (cl_main.ts) over a WebSocket driver whose Connect
 // settles when the test says.
 const printed = [];
 
@@ -549,7 +549,7 @@ cls.state = ca_disconnected;
 
 common.szAlloc(cls.message, 1024);
 
-// CL_Init
+// clInit
 
 const HOST = "ws://game.test/";
 

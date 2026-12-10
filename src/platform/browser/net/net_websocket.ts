@@ -178,7 +178,7 @@ class WebSocketConnection {
   constructor(socket: WebSocket) {
     this.socket = socket;
 
-    // Every server update is kept for CL_ReadFromServer, up to the newest
+    // Every server update is kept for clReadFromServer, up to the newest
     // MAX_QUEUED_UNRELIABLE_CLIENT, so none of their events is skipped
     this.sequencer = new NetChannel_Sequencer({
       maxPendingMessages: WS_MAX_PENDING_MESSAGES,
@@ -598,7 +598,7 @@ export async function WS_Connect(host: string | null): Promise<QSocket | null> {
   // NET_Connect's driver loop can pass a null host; there is no address
   if (host === null) return null;
 
-  // CL_EstablishConnection has just closed the previous connection.
+  // clEstablishConnection has just closed the previous connection.
   await ws_closing.wait();
 
   let url = WS_ToWebSocketURL(host);
@@ -797,7 +797,7 @@ async function _WS_ConnectDirect(
     };
     // Per original Quake design: don't set sock.disconnected here. A
     // closed connection makes WS_QGetMessage return -1, which leads to
-    // Host_Error -> CL_Disconnect -> NET_Close.
+    // Host_Error -> clDisconnect -> NET_Close.
     socket.onclose = () => {
       if (conn.closing !== true && conn.connected === true) {
         conPrintf("WebSocket connection closed\n");

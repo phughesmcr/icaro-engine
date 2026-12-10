@@ -55,7 +55,7 @@ for (let i = 0; i < MAX_CLIP_PLANES; i++) {
   _pmFlymovePlanes[i] = new Float32Array(3);
 }
 
-// PM_RecursiveHullCheck's `mid` is recursive: one scratch vector per depth
+// pmRecursiveHullCheck's `mid` is recursive: one scratch vector per depth
 const _pmHullmidPool: Float32Array[] = [];
 const _pmTestposMins = new Float32Array(3);
 const _pmTestposMaxs = new Float32Array(3);
@@ -103,7 +103,7 @@ export const movevars = {
   // NetQuake server values used only by the NetQuake-physics mode
   // (pmove.nqphysics). The NQ server never sends these, so they hold the
   // WinQuake cvar defaults unless _movevars carries them as optional
-  // extra arguments (see CL_Movevars_f).
+  // extra arguments (see clMovevarsF).
   edgefriction: 2, // edgefriction (sv_phys.c)
   maxvelocity: 2000, // sv_maxvelocity (sv_phys.c)
   altnoclip: 0, // sv_altnoclip (johnfitz, sv_user.c); 0 is id's noclip
@@ -152,7 +152,7 @@ export class PmTrace {
   }
 }
 
-// Cached pmtrace_t buffers (must be after class definition)
+// Cached PmTrace buffers (must be after class definition)
 const _pmMoveTotal = new PmTrace();
 const _pmMoveTrace = new PmTrace();
 const _pmNqTotal = new PmTrace();
@@ -247,13 +247,13 @@ export const pmove: PlayerMove = {
   entangles: new Float32Array(3), // ent->v.angles from the last svClientThink
   oldorigin: new Float32Array(3), // ent->v.oldorigin from the last svCheckStuck
   nqvalid: false, // entangles and oldorigin come from a predicted step
-  movedir: new Float32Array(3), // ent->v.movedir, set by QC CheckWaterJump
+  movedir: new Float32Array(3), // ent->v.movedir, set by QC checkWaterJump
   teleporttime: 0, // seconds left of ent->v.teleport_time (teleport back-move lock)
   punchangle: new Float32Array(3), // ent->v.punchangle
 
   // World state - physics entities to collide with
   numphysent: 0,
-  physents: [], // Array of physent_t, [0] is world
+  physents: [], // Array of PhysEnt, [0] is world
 
   // Input command
   cmd: {
@@ -271,7 +271,7 @@ export const pmove: PlayerMove = {
 };
 
 // Initialize physents array. QW has 32; NQ maps put far more solid
-// entities (monsters) in view, and CL_SetSolidEntities adds them all.
+// entities (monsters) in view, and clSetSolidEntities adds them all.
 export const MAX_PHYSENTS = 128;
 for (let i = 0; i < MAX_PHYSENTS; i++) {
   pmove.physents.push(new PhysEnt());
@@ -324,7 +324,7 @@ export interface PmHull {
   lastclipnode: number;
 }
 
-/** the box hull, whose clipnodes PM_InitBoxHull rewrites */
+/** the box hull, whose clipnodes pmInitBoxHull rewrites */
 interface PmBoxHull {
   clipnodes: { planenum: number; children: number[] }[];
   planes: { type: number; normal: Float32Array; dist: number }[];
@@ -401,7 +401,7 @@ export function pmHullForBox(mins: Vec3Read, maxs: Vec3Read): PmBoxHull {
 // tree is copied into typed arrays indexed by node number, with the plane
 // resolved. The values are the same ones, so every distance comes out bit for
 // bit as before. Brush models' clipnodes and planes are not changed once
-// loaded; the box hull is the exception, and PM_HullForBox writes its
+// loaded; the box hull is the exception, and pmHullForBox writes its
 // distances into boxFlat directly. (world.ts does the same for the server's
 // traces; pmove.ts can't import it, as the cycle it is in with cl_pred.ts
 // fails with a TDZ error.)
@@ -423,7 +423,7 @@ class PmHullFlat {
   }
 }
 
-const pmHullFlats = new WeakMap<PmClipnodeLike[], PmHullFlat>(); // clipnodes array -> pm_hull_flat_t
+const pmHullFlats = new WeakMap<PmClipnodeLike[], PmHullFlat>(); // clipnodes array -> PmHullFlat
 const boxFlat = new PmHullFlat(6);
 for (let i = 0; i < 6; i++) {
   boxFlat.normal[i * 3 + (i >> 1)] = 1;
@@ -432,7 +432,7 @@ for (let i = 0; i < 6; i++) {
 
 function pm_hull_flat(hull: PmHull): PmHullFlat {
   if (hull === boxHull) {
-    // PM_InitBoxHull may have been run since: take its tree
+    // pmInitBoxHull may have been run since: take its tree
     for (let i = 0; i < 6; i++) {
       boxFlat.child0[i] = boxHull.clipnodes[i].children[0];
       boxFlat.child1[i] = boxHull.clipnodes[i].children[1];
@@ -472,7 +472,7 @@ function pm_hull_flat(hull: PmHull): PmHullFlat {
   return f;
 }
 
-// PM_HullPointContents
+// pmHullPointContents
 function pm_hull_point_contents(
   f: PmHullFlat,
   firstclipnode: number,
@@ -556,7 +556,7 @@ export function pmPointContents(p: Vec3Read): number {
   return pmHullPointContents(hull, hull.firstclipnode, p);
 }
 
-// PM_RecursiveHullCheck
+// pmRecursiveHullCheck
 //
 // The C recurses for every branch; the cases that end in a tail call (both
 // points on one side, passing the node) loop here instead.
@@ -1723,15 +1723,15 @@ function spectatorMove() {
 //
 // 	svClientThink    friction / acceleration, using last frame's
 // 	                  FL_ONGROUND and waterlevel
-// 	PlayerPreThink    QC WaterMove damping, CheckWaterJump, PlayerJump
+// 	PlayerPreThink    QC WaterMove damping, checkWaterJump, PlayerJump
 // 	svPhysicsClient svCheckVelocity, svCheckWater, svAddGravity,
 // 	                  svCheckStuck, svWalkMove (or fly / noclip)
 //
-// Traces go through PM_NQ_Move, which keeps svMove's results for a trace
+// Traces go through pmNQMove, which keeps svMove's results for a trace
 // that starts in solid. The QuakeC parts round each operation to float32,
 // as the QC VM does.
 //
-// What still cannot match client-side is listed in PM_NQ_PlayerMove.
+// What still cannot match client-side is listed in pmNQPlayerMove.
 
 const PITCH = 0;
 const YAW = 1;
@@ -2438,7 +2438,7 @@ function pmNQTryUnstick(oldvel: Vec3Read): number {
  * SV_CheckStuck (WinQuake sv_phys.c): a player in solid goes back to
  * ent->v.oldorigin, the last origin this found clear, or else to the first
  * clear spot up to 17 units above and 1 to the side. svTestEntityPosition
- * is PM_TestPlayerPosition here.
+ * is pmTestPlayerPosition here.
  */
 function pmNQCheckStuck() {
   if (pmTestPlayerPosition(pmove.origin)) {
@@ -2574,7 +2574,7 @@ function pmNQWalkMove() {
  * last predicted step, and until one has run (nqvalid false) this frame's
  * angles and the current origin stand in for them.
  *
- * NudgePosition runs first, as in QW pmove: PROTOCOL_ICARO sends origins in
+ * nudgePosition runs first, as in QW pmove: PROTOCOL_ICARO sends origins in
  * eighths, and the rounding can leave a player that the server has clear
  * just inside a wall.
  *
@@ -2584,14 +2584,14 @@ function pmNQWalkMove() {
  * 	  time < pausetime)
  * 	- fixangle: the server sends it as svc_setangle, which sets the view
  * 	  angles the next commands carry; nothing is predicted for it
- * 	- PlayerPreThink in noclip: CheckWaterJump and PlayerJump read a
+ * 	- PlayerPreThink in noclip: checkWaterJump and PlayerJump read a
  * 	  waterlevel svCheckWater no longer updates there, and the server
  * 	  doesn't send it
  * 	- sv_nostep (a server cvar _movevars doesn't carry; taken as 0)
  * 	- touch / impact functions, triggers
- * 	- dead players: CL_PredictMove does not predict them
+ * 	- dead players: clPredictMove does not predict them
  * 	- a progs.dat whose PlayerPreThink isn't id1's: this models id1's
- * 	  WaterMove drag, CheckWaterJump and PlayerJump
+ * 	  WaterMove drag, checkWaterJump and PlayerJump
  */
 function pmNQPlayerMove() {
   if (pmove.movetype === PM_MOVETYPE_NOCLIP) {
@@ -2699,7 +2699,7 @@ function pmNQPlayerMove() {
 /**
  * Best guess at FL_ONGROUND for a state the server did not report it for
  * (other players): standing on a BSP physent within one unit, and not
- * moving up fast (the PM_CatagorizePosition test).
+ * moving up fast (the pmCatagorizePosition test).
  */
 export function pmNQCheckGround(
   origin: Vec3Read,

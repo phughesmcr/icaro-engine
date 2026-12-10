@@ -184,7 +184,7 @@ async function hostAndJoin() {
 
 // The reconnect controller (src/core/client/cl_reconnect.ts) with a connect
 // that runs the
-// driver quietly, as CL_EstablishConnection( host, true ) does, and timers the
+// driver quietly, as clEstablishConnection( host, true ) does, and timers the
 // test fires by hand
 function makeReconnect() {
   const env = { timers: [], nextId: 1, giveUps: [], socks: [] };
@@ -220,8 +220,8 @@ function makeReconnect() {
   return env;
 }
 
-// The joiner's side of a dropped connection, as CL_ReadFromServer and
-// CL_Disconnect see it: NET_GetMessage flags the socket lost, the socket is
+// The joiner's side of a dropped connection, as clReadFromServer and
+// clDisconnect see it: NET_GetMessage flags the socket lost, the socket is
 // closed, and the reconnect starts
 async function joinerLosesConnection(sock) {
   await waitFor(

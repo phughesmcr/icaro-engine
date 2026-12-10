@@ -2214,7 +2214,7 @@ Deno.test("IN: hiding the page opens the menu in single player only", async () =
   const oldActive = sv.active;
   const oldMax = svs.maxclients;
 
-  // keys.ts opens the menu through the GameClient, as CL_Host_Register
+  // keys.ts opens the menu through the GameClient, as clHostRegister
   // installs it, so leaving it in place is the real app state
   const { TC_BindClient } = await import("../../support/client_bind.js");
   const agent = await import("../../../src/core/agent/agent.ts");

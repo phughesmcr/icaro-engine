@@ -12,12 +12,12 @@
  * most `LERP_SLEW` of the frame's length, so it never jumps unless the clock
  * is lost. It never passes the newest snapshot.
  *
- * Lag compensation rewinds other players to this time, `CL_LerpTime()`: a
+ * Lag compensation rewinds other players to this time, `clLerpTime()`: a
  * time on the server's clock (`svc_time`), the same for every entity drawn
  * in the frame. The server sends other players at each tick's time
  * (`sv_user.ts` `svPlayerTickOrigin`), so it can find them there.
  *
- * `cl.time` and `CL_LerpPoint` are left as they are: dlights, animation,
+ * `cl.time` and `clLerpPoint` are left as they are: dlights, animation,
  * demos, the NetQuake protocols and a listen host still use them.
  *
  * @module
@@ -170,9 +170,9 @@ function usable(seq: number): boolean {
 
 /**
  * Moves the render time on by this frame and finds the snapshots each side
- * of it. False, with CL_LerpFromSequence -1, if not enabled (demos, a listen
+ * of it. False, with clLerpFromSequence -1, if not enabled (demos, a listen
  * host, cl_nolerp), there is no clock to draw by or cl_interp_ratio is 0:
- * CL_LerpPoint's lerp is used instead.
+ * clLerpPoint's lerp is used instead.
  */
 export function clLerpUpdate(enabled: boolean): boolean {
   if (
@@ -225,7 +225,7 @@ export function clLerpTime(): number {
   return _lerpTime;
 }
 
-/** The snapshot before the render time (CL_LerpUpdate), or -1 */
+/** The snapshot before the render time (clLerpUpdate), or -1 */
 export function clLerpFromSequence(): number {
   return _fromSeq;
 }

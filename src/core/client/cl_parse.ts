@@ -422,7 +422,7 @@ export function clEntityNum(num: number): Entity {
     if (num >= MAX_EDICTS) {
       Host_Error("CL_EntityNum: " + num + " is an invalid number");
     }
-    clEnsureEntities(num + 1); // cl_entities grows on demand (client.ts)
+    clEnsureEntities(num + 1); // clEntities grows on demand (client.ts)
     while (cl.numEntities <= num) {
       clEntities[cl.numEntities].colormap = null; // vid.colormap
       clEntities[cl.numEntities].lerpflags |= LERP_RESETMOVE | LERP_RESETANIM; //johnfitz
@@ -510,7 +510,7 @@ export function clParseStartSoundPacket(): void {
   sStartSound(ent, ch, sfx, pos, volume / 255.0, attenuation);
 }
 
-// CL_ParseLocalSound - for 2021 rerelease
+// clParseLocalSound - for 2021 rerelease
 //
 // Ported from Ironwail's cl_parse.c.
 /** @see QuakeSpasm Quake/cl_parse.c CL_ParseLocalSound */
@@ -530,7 +530,7 @@ export function clParseLocalSound(): void {
   sLocalSound(sfx.name);
 }
 
-// CL_KeepaliveMessage
+// clKeepaliveMessage
 //
 // When the client is taking a long time to load stuff, send keepalive messages
 // so the server doesn't disconnect.
@@ -569,7 +569,7 @@ export function clKeepaliveMessage(): void {
       case 2:
         // C reads the byte with MSG_ReadByte, which would move the
         // read cursor of the message being parsed; peek at it instead.
-        // CL_GetMessage has already dropped the nops, so this is a
+        // clGetMessage has already dropped the nops, so this is a
         // real datagram. C errors here. Here WebTransport doesn't
         // order datagrams with the reliable stream, so an entity
         // update sent before a level change can still arrive after
@@ -605,7 +605,7 @@ export function clKeepaliveMessage(): void {
 
 /**
  * Reads the rest of PROTOCOL_ICARO's versioned hello after the marker
- * (protocol.ts) into cl_icaro. A revision, game
+ * (protocol.ts) into clIcaro. A revision, game
  * profile or required capability bit this client can't read is a Host_Error
  * that names it. Unknown optional bits are kept but don't matter: they only
  * gate svc_icaro_ext ids, which the client skips.
@@ -653,7 +653,7 @@ function clParseIcaroHello() {
 export function clParseServerInfo(): void {
   conDPrintf("Serverinfo packet received.\n");
 
-  // wipe the client_state_t struct
+  // wipe the ClientState struct
   clState.clClearState();
   clNehahra.warn = true;
 
@@ -810,7 +810,7 @@ export function clParseServerInfo(): void {
 
     // Disconnect for the download. Staying connected let the rest of this
     // message (svc_signonnum) sign on a player with no map, holding a server
-    // slot until the reconnect. CL_Disconnect sends clc_disconnect; it comes
+    // slot until the reconnect. clDisconnect sends clc_disconnect; it comes
     // first because disconnecting cancels a rejoin prepared before it.
     clState.clDisconnect();
 
@@ -977,7 +977,7 @@ function clParseDelta(
   }
 }
 
-// FlushEntityPacket
+// flushEntityPacket
 //
 // Read and discard all entity data in the packet (on parse error).
 // Ported from: QW/client/cl_ents.c
@@ -1023,7 +1023,7 @@ function flushEntityPacket() {
 function clParsePacketEntities(delta: boolean) {
   // Only PROTOCOL_ICARO's handler table has packet entities
   // First entity update completes the signon process
-  // (same as CL_ParseUpdate does for NQ-style updates)
+  // (same as clParseUpdate does for NQ-style updates)
   if (cls.signon === SIGNONS - 1) {
     cls.signon = SIGNONS;
     clState.clSignonReply();
@@ -1066,7 +1066,7 @@ function clParsePacketEntities(delta: boolean) {
     // Deviation: QW checks only the age. As FTEQW does (cl_ents.c
     // CL_ParsePacketEntities, inframes[].invalid and frameid), refuse a base
     // that was flushed, or that never arrived and so holds another sequence's
-    // entities (or this one's, at age 0). FlushEntityPacket clears
+    // entities (or this one's, at age 0). flushEntityPacket clears
     // validsequence, so the next clc_move asks for a full update.
     const oldframe = clGetEntityFrame(oldpacket);
     if (
@@ -1194,7 +1194,7 @@ function clParsePacketEntities(delta: boolean) {
   }
 
   newp.numEntities = newindex;
-  // sorted by number, as the delta above needs: CL_LinkPacketEntities looks
+  // sorted by number, as the delta above needs: clLinkPacketEntities looks
   // them up in the snapshots each side of the render time
   clLerpAddSnapshot(seq, cl.mtime[0]);
 }
@@ -1204,7 +1204,7 @@ const PE_NUM_END = PE_ENT_MASK + 1;
 
 /**
  * The baseline to delta a new entity from. QW indexes cl_baselines directly;
- * cl_entities grows on demand here (client.ts CL_EnsureEntities), so make sure
+ * clEntities grows on demand here (client.ts clEnsureEntities), so make sure
  * the slot exists. Numbers past MAX_EDICTS are a bad message.
  */
 function clEntityBaseline(num: number) {
@@ -1218,7 +1218,7 @@ function clEntityBaseline(num: number) {
 // Empty packet for full updates (no old data)
 const _emptyPacket = { numEntities: 0, entities: [] };
 
-// CL_ParseUpdate
+// clParseUpdate
 //
 // Parse an entity update message from the server
 // If an entities model or origin changes from frame to frame, it must be
@@ -1229,7 +1229,7 @@ const bitcounts = new Int32Array(16);
 const _soundPos = new Float32Array(3);
 const _staticSoundOrg = new Float32Array(3);
 
-// Cached buffers for CL_ParsePlayerInfo (Golden Rule #4)
+// Cached buffers for clParsePlayerInfo (Golden Rule #4)
 const _playerinfoOrigin = new Float32Array(3);
 const _playerinfoVelocity = new Float32Array(3);
 const _playerinfoCmdAngles = new Float32Array(3);
@@ -1952,7 +1952,7 @@ function clParsePlayerInfo() {
     msec = msgReadByte();
   }
 
-  // Read optional usercmd_t (delta compressed)
+  // Read optional Usercmd (delta compressed)
   let cmd = null;
   if (flags & PF_COMMAND) {
     const cmdbits = msgReadByte();
@@ -2167,7 +2167,7 @@ export function clParseStaticSound(version: number): void { // Ironwail added th
   sStaticSound(cl.soundPrecache[soundNum], org, vol, atten);
 }
 
-// CL_ParseStuffText
+// clParseStuffText
 //
 // QuakeSpasm/Ironwail: svc_stufftext text is held until a whole line has
 // arrived, then each complete line goes to the command buffer. In id's C the
@@ -2175,7 +2175,7 @@ export function clParseStaticSound(version: number): void { // Ironwail added th
 // so a command split across two messages ran half-way. Ironwail's "//" and
 // ProQuake handling is not ported: lines go to Cbuf_AddText as in id.
 // The exceptions are Ironwail's "//st", "//sts" and "//v_water"
-// (CL_TakeServerLines), which only set client state and never reach the command
+// (clTakeServerLines), which only set client state and never reach the command
 // buffer, from any server. Other "//" lines still do, where they are comments.
 //
 // Deviation (web-only): only the player's own local server is trusted. Lines
@@ -2183,7 +2183,7 @@ export function clParseStaticSound(version: number): void { // Ironwail added th
 // commands cmd.ts allows and keeps the cvars they change out of the saved
 // config.
 let clStuffcmdbuf = "";
-let clStuffcmdbufLocal = false; // whose text cl_stuffcmdbuf holds
+let clStuffcmdbufLocal = false; // whose text clStuffcmdbuf holds
 
 /**
  * Web-only: whether stuffed text comes from this browser's own server, a
@@ -2226,12 +2226,12 @@ export function clParseStuffText(msg: string): void {
   }
 }
 
-// CL_ReadStatToken's token, and where it stopped
+// clReadStatToken's token, and where it stopped
 let clStatToken = "";
 let clStatPos = 0;
 
 /**
- * Reads the next token of a "//st" line from cl_stat_pos into cl_stat_token,
+ * Reads the next token of a "//st" line from clStatPos into clStatToken,
  * and returns false at the end of the line. A quoted token may hold newlines,
  * as Ironwail's COM_Parse reads it. Deviation: Ironwail goes on to treat the
  * lines inside it as further stuffed lines; here they are only the string's.
@@ -2361,8 +2361,8 @@ export function clClearStuffText(): void {
   clStuffcmdbuf = "";
 }
 
-// The svc handlers. CL_ParseServerMessage looks each command byte up in the
-// reader's table (see CL_SetProtocol) instead of id's switch; the bodies are
+// The svc handlers. clParseServerMessage looks each command byte up in the
+// reader's table (see clSetProtocol) instead of id's switch; the bodies are
 // the switch's cases. Each takes the command byte.
 
 function clParseIllegible(_cmd: number) {
@@ -2463,14 +2463,14 @@ function clParseSvcSetangle(_cmd: number) {
   for (let i = 0; i < 3; i++) {
     cl.viewangles[i] = msgReadAngle();
   }
-  vectorCopy(cl.viewangles, cl.setangles); // for V_CalcIntermissionRefdef
+  vectorCopy(cl.viewangles, cl.setangles); // for vCalcIntermissionRefdef
 }
 
 function clParseSvcSetview(_cmd: number) {
   const num = msgReadShort();
   // Deviation: QuakeSpasm and Ironwail (cl_parse.c CL_ParseServerMessage,
-  // svc_setview) store any short and then read cl_entities[cl.viewentity]
-  // unchecked. cl_entities grows on demand here, so refuse a number no edict
+  // svc_setview) store any short and then read clEntities[cl.viewentity]
+  // unchecked. clEntities grows on demand here, so refuse a number no edict
   // can have and allocate the rest: the view may precede its first update.
   if (num < 0 || num >= MAX_EDICTS) {
     Host_Error("svc_setview: " + num + " is an invalid entity number");
@@ -2548,7 +2548,7 @@ function clParseSvcParticle(_cmd: number) {
 
 function clParseSvcSpawnbaseline(_cmd: number) {
   const i = msgReadShort();
-  // must use CL_EntityNum() to force cl.num_entities up
+  // must use clEntityNum() to force cl.numEntities up
   clParseBaseline(clEntityNum(i), VERSION_NETQUAKE);
 }
 
@@ -2645,7 +2645,7 @@ function clParseSvcFog(_cmd: number) {
 
 function clParseSvcSpawnbaseline2(_cmd: number) {
   const i = msgReadShort();
-  // must use CL_EntityNum() to force cl.num_entities up
+  // must use clEntityNum() to force cl.numEntities up
   clParseBaseline(clEntityNum(i), VERSION_FITZ);
 }
 
@@ -2781,9 +2781,9 @@ function clParseSvcIcaroExt(_cmd: number) {
 
 // Entity scale under PROTOCOL_ICARO (ICARO_EXT_ENTSCALE in protocol.ts): the
 // ENTSCALE_* byte of each entity number for the latest datagram. Entities
-// not in cl_entscale_nums have ENTSCALE_DEFAULT; the list lets a reset touch
-// only the entries a datagram set. CL_RelinkEntities copies them to
-// cl_entities (cl_main.ts).
+// not in clEntscaleNums have ENTSCALE_DEFAULT; the list lets a reset touch
+// only the entries a datagram set. clRelinkEntities copies them to
+// clEntities (cl_main.ts).
 const clEntscale = new Uint8Array(MAX_EDICTS).fill(ENTSCALE_DEFAULT);
 const clEntscaleNums = new Uint16Array(MAX_EDICTS);
 let clEntscaleCount = 0;
@@ -2823,7 +2823,7 @@ function clParseEntScale(length: number) {
 
 // Think intervals under PROTOCOL_ICARO (ICARO_EXT_LERPFINISH in
 // protocol.ts): U_LERPFINISH's byte per entity number for the latest datagram,
-// 0 for none, and that datagram's time. CL_RelinkEntities sets lerpfinish and
+// 0 for none, and that datagram's time. clRelinkEntities sets lerpfinish and
 // LERP_FINISH from them (cl_main.ts).
 const clLerpfinish = new Uint8Array(MAX_EDICTS);
 const clLerpfinishNums = new Uint16Array(MAX_EDICTS);
@@ -2870,7 +2870,7 @@ function clParseLerpFinish(length: number) {
 
 // Particle effects under PROTOCOL_ICARO (ICARO_EXT_ENTEFFECTS): each entity
 // number's trail and emit effect for the latest datagram, kept as entity scale
-// is. CL_LinkPacketEntities draws them (cl_main.ts).
+// is. clLinkPacketEntities draws them (cl_main.ts).
 const clTrailnum = new Uint16Array(MAX_EDICTS);
 const clEmitnum = new Uint16Array(MAX_EDICTS);
 const clEffectsNums = new Uint16Array(MAX_EDICTS);
@@ -2916,7 +2916,7 @@ function clParseEntEffects(length: number) {
 
 /**
  * One entity's particle effects from an FTE delta (cl_fte.ts), which keeps
- * them in netstate. CL_ResetEntEffects forgets them at the next serverinfo.
+ * them in netstate. clResetEntEffects forgets them at the next serverinfo.
  */
 export function clSetEntityEffects(
   num: number,
@@ -2938,7 +2938,7 @@ export function clSetEntityEffects(
  * the world at the default scale, so it is linked again at its own size.
  */
 function clParseStaticScale() {
-  const ent = clStaticScalable!; // CL_Parse_svc_icaro_ext checked it
+  const ent = clStaticScalable!; // clParseSvcIcaroExt checked it
   clStaticScalable = null;
   ent.baseline.scale = msgReadByte();
   ent.scale = ent.baseline.scale;
@@ -3237,7 +3237,7 @@ function clFteHandlers(): [number, SvcHandler][] {
 // A protocol reader (docs/design/protocol-design.md, "Client dispatch"): the
 // protocol number, the function that sets the coordinate and angle modes
 // from the protocol flags, and the handler table. Not in C, where one switch
-// in CL_ParseServerMessage tests cl.protocol inside the shared parsers.
+// in clParseServerMessage tests cl.protocol inside the shared parsers.
 
 /** A protocol reader */
 type ClReader = {
@@ -3350,7 +3350,7 @@ const clReaderIcaro: ClReader = {
   ], clParseIllegible),
 };
 
-/** The protocols CL_FindReader knows, for error messages */
+/** The protocols clFindReader knows, for error messages */
 const CL_SUPPORTED_PROTOCOLS = PROTOCOL_VERSION + ", " + PROTOCOL_FITZQUAKE +
   ", " + PROTOCOL_RMQ + " or " + PROTOCOL_ICARO;
 
@@ -3383,7 +3383,7 @@ function clFindReader(protocol: number): ClReader | null {
 
 // The reader in use. Icaro's until a server says otherwise, as the server
 // writes it. Like the coordinate modes in common.ts, it outlives
-// CL_ClearState (which zeroes cl.protocol) until the next svc_serverinfo or
+// clClearState (which zeroes cl.protocol) until the next svc_serverinfo or
 // svc_version.
 let clHandlers: SvcHandler[] = clReaderIcaro.handlers;
 // Ironwail's cl.protocolflags (client.ts has no field for it)

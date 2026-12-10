@@ -1475,7 +1475,7 @@ Deno.test("RTC: a guest whose map download is slow, and whose first rejoin fails
     const results = [];
     const giveUps = [];
     clr.clrInit({
-      // What CL_EstablishConnection does for a quiet retry
+      // What clEstablishConnection does for a quiet retry
       connect: async (host) => {
         const next = await rtc.RTC_Connect(host);
         results.push(next !== null);

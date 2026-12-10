@@ -42,7 +42,7 @@ export {
 export const MAX_BEAMS = 32;
 export const MAX_EFRAGS = 640; // more are allocated on demand (gl_refrag.ts R_GetEfrag)
 export const MAX_TEMP_ENTITIES = 256; // lightning bolts, etc
-// torches, etc: made at start; CL_ParseStatic adds more as a map needs them
+// torches, etc: made at start; clParseStatic adds more as a map needs them
 export const MAX_STATIC_ENTITIES = 4096;
 
 export const MAX_MAPSTRING = 2048;
@@ -156,7 +156,7 @@ export class KButton {
 // server's ClientFrame can share it
 export { PacketEntities };
 
-// the client_static_t structure is persistant through an arbitrary number
+// the ClientStatic structure is persistant through an arbitrary number
 // of server connections
 /** @see WinQuake/client.h client_static_t */
 export class ClientStatic {
@@ -204,7 +204,7 @@ export class ClientStatic {
     this.demos = new Array(MAX_DEMOS).fill(""); // when not playing
 
     // demo recording info must be here, because record is started before
-    // entering a map (and clearing client_state_t)
+    // entering a map (and clearing ClientState)
     this.demorecording = false;
     this.demowaiting = false;
     this.demoplayback = false;
@@ -225,7 +225,7 @@ export class ClientStatic {
   }
 }
 
-// the client_state_t structure is wiped completely at every
+// the ClientState structure is wiped completely at every
 // server signon
 /** @see WinQuake/client.h client_state_t */
 export class ClientState {
@@ -304,7 +304,7 @@ export class ClientState {
   declare viewent: Entity;
   declare cdtrack: number;
   declare looptrack: number;
-  /** [cl.maxclients], allocated by CL_ParseServerInfo */
+  /** [cl.maxclients], allocated by clParseServerInfo */
   declare scores: Scoreboard[];
 
   constructor() {
@@ -334,7 +334,7 @@ export class ClientState {
     this.mviewangles = [new Float32Array(3), new Float32Array(3)]; // during demo playback viewangles is lerped between these
     this.viewangles = new Float32Array(3);
     // port addition: angles of the last svc_setangle. The packet-entity
-    // path carries no player angles, so V_CalcIntermissionRefdef uses
+    // path carries no player angles, so vCalcIntermissionRefdef uses
     // these in place of the server's player angles (see view.ts).
     this.setangles = new Float32Array(3);
 
@@ -378,15 +378,15 @@ export class ClientState {
     this.particlePrecache = [];
 
     this.levelname = ""; // for display on solo scoreboard
-    this.viewentity = 0; // cl_entities[cl.viewentity] = player
+    this.viewentity = 0; // clEntities[cl.viewentity] = player
     this.maxclients = 0;
     this.gametype = 0;
     this.protocol = 0; // Fitz/Ironwail cl.protocol: PROTOCOL_VERSION (demos) or PROTOCOL_ICARO
 
     // refresh related state
-    this.worldmodel = null; // cl_entities[0].model
+    this.worldmodel = null; // clEntities[0].model
     this.freeEfrags = null;
-    this.numEntities = 0; // held in cl_entities array
+    this.numEntities = 0; // held in clEntities array
     this.numStatics = 0; // held in cl_staticentities array
     this.viewent = new Entity(); // the gun model
 
@@ -409,8 +409,8 @@ export const clEfrags: Efrag[] = [];
 for (let i = 0; i < MAX_EFRAGS; i++) clEfrags.push(new Efrag());
 
 // Not in C, which holds MAX_EDICTS entities: with MAX_EDICTS at 32000 the
-// array starts at CL_INITIAL_ENTITIES and CL_EnsureEntities grows it when a
-// higher entity number arrives (CL_EntityNum, packet entities).
+// array starts at CL_INITIAL_ENTITIES and clEnsureEntities grows it when a
+// higher entity number arrives (clEntityNum, packet entities).
 export const CL_INITIAL_ENTITIES = 1024;
 /** @see WinQuake/cl_main.c cl_entities */
 export const clEntities: Entity[] = [];

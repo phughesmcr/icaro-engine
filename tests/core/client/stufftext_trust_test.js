@@ -125,7 +125,7 @@ Deno.test("stufftext runs a command split across messages only once whole", () =
     "the completed line runs, the next fragment waits: " + stuffed,
   );
 
-  clClearStuffText(); // CL_ClearState: a new server starts clean
+  clClearStuffText(); // clClearState: a new server starts clean
   clParseStuffText("stufftest f\n");
   cbufExecute();
   assert(stuffed.join(",") === "abcd,f", "cleared fragment is dropped");

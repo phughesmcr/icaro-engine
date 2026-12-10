@@ -519,7 +519,7 @@ Deno.test("svc_clientdata feeds the lerped kick and V_ResetPunchAngles clears it
     cl.time = 7.1;
     assertNear(kick(2), -4, 1e-4, "parsed punch reaches v_gunkick 2");
 
-    vResetPunchAngles(); // CL_ClearState
+    vResetPunchAngles(); // clClearState
     assertNear(kick(2), 0, 1e-4, "reset clears the previous and current punch");
   } finally {
     cvarSetValue("v_gunkick", 1);

@@ -138,7 +138,7 @@ export interface netplay_client_result_t {
   replays: number[];
   /**
    * The client's own round trip estimate at the window's end, ms, from the
-   * transport acks (CL_CalcPing); -1 without one
+   * transport acks (clCalcPing); -1 without one
    */
   ping: number;
   /** Frames the client ran in the window */
@@ -270,7 +270,7 @@ function face(target: number): void {
 }
 
 /**
- * One message of `count` empty clc_moves (cl_input.ts CL_SendMove's revision
+ * One message of `count` empty clc_moves (cl_input.ts clSendMove's revision
  * 6 layout: the ping time, a count of 1, then a move of sequence 0 and no
  * length, movement or view time), for a client that floods the server, or
  * null for none

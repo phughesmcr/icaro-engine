@@ -157,7 +157,7 @@ one bundle.
   writes `config.cfg`.
 - **Commands**: the page registers the server-only commands as forwarders
   that send their text as `cmd` and do the client half locally (`map`:
-  `CL_Disconnect`, `key_dest`, `cls.mapstring`, then `connect local`, which
+  `clDisconnect`, `key_dest`, `cls.mapstring`, then `connect local`, which
   the port's ordering holds until the Worker has spawned). Commands a joiner
   already forwards with `clc_stringcmd` (`god`, `give`, `kill`, `pause`,
   `status`, `say`) need nothing new: the page isn't the server, so
@@ -168,14 +168,14 @@ one bundle.
 Surveyed on `ed534fa`; each line is what the site becomes in Worker mode.
 
 - **"Server in my frame" reads** stay `sv.active`: `cl_main.ts`'s
-  `CL_LerpPoint` (no lerp without isolation), `CL_ClearState` (the shared
+  `clLerpPoint` (no lerp without isolation), `clClearState` (the shared
   model cache), and the disconnect paths that shut the in-thread server down
   (PR 3 adds the Worker's). In Worker mode the page's client therefore lerps
   between ticks, as isolation already does, so replies that land 0 or 2 to a
   frame don't judder.
 - **"Server in this tab" reads** read `localServer()`: no prediction
-  (`cl_pred.ts`, `view.ts`'s `V_UsePrediction`, `cl_main.ts`'s
-  `CL_PredictMove` call), no render-time lerp buffer, no reconnect, no
+  (`cl_pred.ts`, `view.ts`'s `vUsePrediction`, `cl_main.ts`'s
+  `clPredictMove` call), no render-time lerp buffer, no reconnect, no
   keepalive (`cl_parse.ts`), the menus' save gating, Continue, quit and new
   game confirms, `menu_gameoptions.ts`, `menu_advanced.ts`, `in_web.ts`'s
   auto-Escape and `touch.ts`'s bar (`input_port.server`), and
@@ -207,7 +207,7 @@ Surveyed on `ed534fa`; each line is what the site becomes in Worker mode.
   reads the page's value and `cvar_set` of one is mirrored back. `localcmd`
   in the Worker runs in its own `Cbuf`; text it can't run (a client command)
   is posted as `cmd` to the page.
-- **CSQC**: `CSQC_CanCall` compares `qcvm` with the server's VM; on the page
+- **CSQC**: `csqcCanCall` compares `qcvm` with the server's VM; on the page
   in Worker mode there is only the CSQC VM, which is simpler.
 - **Server-only debugging on the page** (deviations, printed when used in
   Worker mode): `r_showbboxes` draws the client's entities' boxes, not the

@@ -218,7 +218,7 @@ class WebTransportConnection {
     this.datagramReader = null;
     this.maxDatagramSize = 0;
 
-    // Every server update is kept for CL_ReadFromServer, up to the newest
+    // Every server update is kept for clReadFromServer, up to the newest
     // MAX_QUEUED_UNRELIABLE_CLIENT, so none of their events is skipped
     this.sequencer = new NetChannel_Sequencer({
       maxUnreliableRun: 0,
@@ -804,7 +804,7 @@ export async function WT_Connect(host: string | null): Promise<QSocket | null> {
   // NET_Connect's driver loop can pass a null host; there is no address
   if (host === null) return null;
 
-  // CL_EstablishConnection has just closed the previous connection.
+  // clEstablishConnection has just closed the previous connection.
   await wt_closing.wait();
 
   // Parse the host string to build the WebTransport URL
@@ -1086,7 +1086,7 @@ async function _WT_ConnectDirect(
     // Handle connection close
     // Per original Quake design: don't set sock.disconnected here
     // Only set conn.connected = false, which makes WT_QGetMessage return -1
-    // This triggers proper cleanup via Host_Error -> CL_Disconnect -> NET_Close
+    // This triggers proper cleanup via Host_Error -> clDisconnect -> NET_Close
     // The handler only touches this connection object, never the (pooled) socket.
     // conn is let, so the closures below read this const
     const closedConn = conn;

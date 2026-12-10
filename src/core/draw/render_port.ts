@@ -23,7 +23,7 @@ export interface RefDef {
   fov_y: number;
 }
 
-/** Structural view of the client's `lightstyle_t` (client.ts). */
+/** Structural view of the client's `Lightstyle` (client.ts). */
 export interface LightStyle {
   length: number;
   map: string;
@@ -40,7 +40,7 @@ export interface RenderFog {
  * One rendered frame. The client owns the object, allocates it once and
  * keeps it for the session (Golden Rule #4). Fields marked "accessor" are
  * getters over the client's canonical state, so they can never go stale;
- * the rest are written by V_RenderView. Arrays are the client's own
+ * the rest are written by vRenderView. Arrays are the client's own
  * preallocated arrays, passed by reference: the frame is a view, not a copy.
  */
 export interface RenderFrame {
@@ -55,20 +55,20 @@ export interface RenderFrame {
   readonly viewentity: number; // accessor: cl.viewentity
   readonly maxclients: number; // accessor: cl.maxclients (cheat locks, skins)
   readonly forceunderwater: boolean; // accessor: cl.forceunderwater (warp)
-  readonly viewent: Entity; // accessor: cl.viewent (replaced by CL_ClearState)
+  readonly viewent: Entity; // accessor: cl.viewent (replaced by clClearState)
   // Accessor: cls.state === ca_connected && cls.signon === SIGNONS. Read by
-  // R_SoftEmuLookupTable in endFrame, which also runs when V_RenderView doesn't.
+  // R_SoftEmuLookupTable in endFrame, which also runs when vRenderView doesn't.
   readonly signon: boolean;
   readonly sv_gravity: number; // accessor: sv_gravity.value (particle fall)
-  // Written by V_RenderView before renderView():
+  // Written by vRenderView before renderView():
   drawviewmodel: boolean; // !chase_active && !IT_INVISIBILITY && health > 0
-  readonly vBlend: Float32Array; // [4] RGBA from V_CalcBlend
+  readonly vBlend: Float32Array; // [4] RGBA from vCalcBlend
   v_gamma: number; // gamma cvar (view.ts)
   v_contrast: number; // contrast cvar (view.ts)
 
   // Scene: references to client arrays (plain fields, fixed at import).
   readonly visedicts: (Entity | null)[]; // capacity MAX_VISEDICTS
-  numvisedicts: number; // get/set accessor over cl_state.cl_numvisedicts
+  numvisedicts: number; // get/set accessor over clState.clNumvisedicts
   readonly dlights: readonly DLight[]; // MAX_DLIGHTS
   readonly lightstyles: readonly LightStyle[]; // MAX_CL_LIGHTSTYLES
   readonly fog: RenderFog;
@@ -78,9 +78,9 @@ export interface RenderFrame {
 export interface RenderWorld {
   readonly worldmodel: model_t | null; // accessor: cl.worldmodel
   readonly modelPrecache: readonly (model_t | null)[]; // accessor
-  readonly entities: readonly Entity[]; // cl_entities (grows in place)
-  readonly static_entities: readonly Entity[]; // cl_static_entities
-  readonly temp_entities: readonly Entity[]; // cl_temp_entities
+  readonly entities: readonly Entity[]; // clEntities (grows in place)
+  readonly static_entities: readonly Entity[]; // clStaticEntities
+  readonly temp_entities: readonly Entity[]; // clTempEntities
 }
 
 /** Structural view of a local server edict, for r_showbboxes. */
@@ -215,7 +215,7 @@ export interface ModelUploader {
 
 /** Map-lifetime and on-demand calls. */
 export interface RenderSession {
-  /** CL_ParseServerInfo, after the models are precached (R_NewMap). */
+  /** clParseServerInfo, after the models are precached (R_NewMap). */
   newMap(world: RenderWorld): void;
   /** Leaving a map or Host_ClearMemory (D_FlushCaches). */
   clearMemory(): void;
@@ -287,14 +287,14 @@ export interface ViewBuffers {
   height: number;
   /** Distance along the view axis, Quake units; 0 where nothing was drawn */
   depth: Float32Array;
-  /** The entity's index in cl_entities; 0 for the world and for nothing */
+  /** The entity's index in clEntities; 0 for the world and for nothing */
   labels: Uint16Array;
 }
 
 /** The port the host and client call. core/ defines it; render/ implements it. */
 export interface Renderer {
   /**
-   * CL_Host_Register: binds the client's frame and world once (2.1, 2.2).
+   * clHostRegister: binds the client's frame and world once (2.1, 2.2).
    */
   bind(frame: RenderFrame, world: RenderWorld): void;
   /** Host_Init, client only (R_Init, GL_ModelUpload_Init). */
@@ -304,7 +304,7 @@ export interface Renderer {
   readonly particles: ParticleSink;
   readonly feedback: RenderFeedback;
   /**
-   * Once per frame, after V_CalcRefdef. Returns 0 if this frame won't draw
+   * Once per frame, after vCalcRefdef. Returns 0 if this frame won't draw
    * (r_norefresh, or no world yet: R_RenderView's early returns). Otherwise
    * sets r_origin (r_refdef.vieworg, or last frame's XR head) and the view
    * leaf, and returns the leaf's contents (CONTENTS_*, always negative).
@@ -315,7 +315,7 @@ export interface Renderer {
    * cls.timedemo, which DynRes_Held needs.
    */
   beginFrame(maxfps: number, timedemo: boolean, now: number): void;
-  /** V_RenderView: R_PushDlights then R_RenderView. */
+  /** vRenderView: R_PushDlights then R_RenderView. */
   renderView(frame: RenderFrame): void;
   /** SCR_UpdateScreen tail: R_WarpScreen then R_GammaCorrect. */
   endFrame(frame: RenderFrame): void;

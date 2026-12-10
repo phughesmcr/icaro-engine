@@ -29,7 +29,7 @@ const {
 } = await import("../../../src/render/gl_postprocess.ts");
 const { v_contrast } = await import("../../../src/core/client/view.ts");
 const { r_waterwarp } = await import("../../../src/render/glquake.ts");
-// The renderer reads gamma and contrast from the frame, which V_RenderView
+// The renderer reads gamma and contrast from the frame, which vRenderView
 // fills from the cvars; these tests write the frame directly.
 const { TR_BindClient, clFrame } = await import(
   "../../support/render_bind.js"

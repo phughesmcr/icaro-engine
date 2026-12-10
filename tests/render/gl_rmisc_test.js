@@ -311,7 +311,7 @@ Deno.test("map teardown retains owners after entities leave the PVS", () => {
       geometryDisposals++;
     };
 
-    // Simulate CL_ClearState replacing the entity after it left the PVS.
+    // Simulate clClearState replacing the entity after it left the PVS.
     clVisedicts[0] = null;
     clState.clNumvisedicts = 0;
     entity._spriteMesh._quakeOwner = null;

@@ -449,7 +449,7 @@ Deno.test("CL_LinkPacketEntities sets lerpflags from the packet", () =>
         0,
         "r_lerpmodels 2 ignores the flash",
       );
-      // CL_RelinkEntities's NQ loop clears ent.model at every packet on
+      // clRelinkEntities's NQ loop clears ent.model at every packet on
       // this path; that mustn't count as a model change or a removal
       assertEqual(
         clEntities[2].lerpflags & (LERP_RESETANIM | LERP_RESETMOVE),
@@ -543,7 +543,7 @@ Deno.test("CL_EntityNum and CL_NoLerpMuzzleFlash set the reset flags", async () 
   const old = saveClient();
   const oldView = cl.viewent.lerpflags;
   try {
-    // A new slot starts with its lerps reset (CL_EntityNum, johnfitz).
+    // A new slot starts with its lerps reset (clEntityNum, johnfitz).
     cl.numEntities = 2;
     clEntities[2].lerpflags = 0;
     clEntities[3].lerpflags = 0;

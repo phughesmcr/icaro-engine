@@ -1140,7 +1140,7 @@ function pfLightstyle(): void {
 
   // Deliberate deviation from id, taken from Ironwail/QuakeSpasm: bounds
   // check the style, which id used unchecked to index sv.lightstyles and
-  // sent to clients (whose CL_ParseServerMessage Sys_Errors on >= 64)
+  // sent to clients (whose clParseServerMessage Sys_Errors on >= 64)
   if (style < 0 || style >= MAX_LIGHTSTYLES) {
     conDPrintf("PF_lightstyle: invalid style " + style + "\n");
     return;

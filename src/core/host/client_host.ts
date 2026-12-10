@@ -4,9 +4,9 @@
 // what host.c, host_cmd.c and cmd.c call or read of the client. In C they reach
 // cl_main.c, cl_demo.c and client.h's cls and cl directly, and a dedicated
 // server has a cls whose state is ca_dedicated. Here the browser and headless
-// entry points make the port (CL_Host_Register, client/cl_host.ts) and pass it
+// entry points make the port (clHostRegister, client/cl_host.ts) and pass it
 // to Host_Init; the dedicated server (server/game_server.ts) calls neither
-// Host_Init nor CL_Host_Register, so none is installed and it loads no client
+// Host_Init nor clHostRegister, so none is installed and it loads no client
 // module. No ClientHost means a dedicated server.
 //
 // This module imports only types, so the host, cmd.ts and the client can all
@@ -106,31 +106,31 @@ export interface ClientHost {
   // host.c
   /** Host_ClearMemory: D_FlushCaches */
   clearMemory(): void;
-  /** Host_Init: V_Init and Chase_Init, before COM_Init */
+  /** Host_Init: vInit and chaseInit, before COM_Init */
   initPreLocal(): void;
   /** Host_Init: W_LoadWadFile ("gfx.wad") */
   loadWad(): void;
   /**
    * Host_Init: VID_Init, Draw_Init, SCR_Init, R_Init, S_Init, CDAudio_Init,
-   * Sbar_Init, CL_Init and IN_Init
+   * Sbar_Init, clInit and IN_Init
    */
   initClient(parms: ClientInitParms): Promise<void>;
   /** Host_Frame: IN_Commands (and touch) */
   beforeFrame(): void;
-  /** CL_SendCmd */
+  /** clSendCmd */
   sendCmd(): void;
   /**
-   * Between ticks with renderer/network isolation: CL_AccumulateCmd; true if
+   * Between ticks with renderer/network isolation: clAccumulateCmd; true if
    * the view turned
    */
   accumulateCmd(): boolean;
-  /** CL_ReadFromServer */
+  /** clReadFromServer */
   readFromServer(): void;
   /** Web-only: whether a WebXR session sets the frame rate */
   isXRActive(): boolean;
   /** SCR_UpdateScreen (and the renderer's frame start) */
   renderFrame(maxfps: number, now: number): void;
-  /** S_Update, CL_DecayLights and CDAudio_Update */
+  /** S_Update, clDecayLights and CDAudio_Update */
   updateAudio(): void;
   /** SCR_EndLoadingPlaque (Host_Error) */
   endLoadingPlaque(): void;

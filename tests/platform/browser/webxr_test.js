@@ -294,7 +294,7 @@ Deno.test("webxr: ENTER VR button alongside offerSession, first session wins", a
 
 // WebXR render path. XR-1: R_CullBox culls with the headset's eye frusta,
 // not the body's frustum from r_refdef.viewangles. XR-2: R_PolyBlend draws
-// v_blend in the headset.
+// vBlend in the headset.
 const S = webxr.XR_SCALE;
 
 function newPlanes() {

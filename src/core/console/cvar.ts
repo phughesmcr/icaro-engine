@@ -90,7 +90,7 @@ export function cvarSetCompletion(
   defaultConsole.cvars.setCompletion(variable, func);
 }
 
-/** Web-only: puts back every cvar a remote server changed (`CL_Disconnect`). */
+/** Web-only: puts back every cvar a remote server changed (`clDisconnect`). */
 export function cvarRestoreServerChanges(): void {
   defaultConsole.cvars.restoreServerChanges();
 }

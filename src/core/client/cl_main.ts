@@ -241,7 +241,7 @@ export function clClearState(): void {
   cl.mvelocity[1].fill(0);
   cl.velocity.fill(0);
   cl.punchangle.fill(0);
-  vResetPunchAngles(); //johnfitz -- v_punchangles
+  vResetPunchAngles(); //johnfitz -- vPunchangles
   cl.idealpitch = 0;
   cl.pitchvel = 0;
   cl.nodrift = false;
@@ -290,7 +290,7 @@ export function clClearState(): void {
   }
 
   // C clears all MAX_EDICTS; here the array drops back to its initial size
-  // and grows again on demand (client.ts CL_EnsureEntities)
+  // and grows again on demand (client.ts clEnsureEntities)
   clEntities.length = 0;
   clEnsureEntities(CL_INITIAL_ENTITIES);
 
@@ -318,7 +318,7 @@ export function clClearState(): void {
   clEfrags[MAX_EFRAGS - 1].entnext = null;
 }
 
-// Web-only: generation of the latest CL_EstablishConnection or disconnect. A
+// Web-only: generation of the latest clEstablishConnection or disconnect. A
 // connect from an older one is dropped when it settles.
 let clConnectId = 0;
 
@@ -424,7 +424,7 @@ export function clDisconnectF(): void {
   }
 }
 
-// CL_EstablishConnection
+// clEstablishConnection
 //
 // Host should be either "local" or a net address to be passed on
 // For remote connections, this handles async WebTransport connections.
@@ -847,13 +847,13 @@ export function clNoLerpMuzzleFlash(num: number): void {
   }
 }
 
-// CL_LinkPacketEntities
+// clLinkPacketEntities
 //
-// Links non-player entities from QW-style packet_entities into the
+// Links non-player entities from QW-style packetEntities into the
 // visible entity list. Handles effects, dynamic lights, and particle trails.
 // Ported from: QW/client/cl_ents.c
 
-// Cached vectors for CL_LinkPacketEntities (avoid per-frame allocations)
+// Cached vectors for clLinkPacketEntities (avoid per-frame allocations)
 /** A model's trail: the loaded effect of this name, else id's particles */
 function trail(
   name: string,
@@ -1050,7 +1050,7 @@ function clLinkPacketEntities(frac: number): void {
   const pack = eframe.packetEntities;
   const autorotate = anglemod(100 * cl.time);
 
-  // remember which packet came before this one (for CL_LinkPacketEntities'
+  // remember which packet came before this one (for clLinkPacketEntities'
   // "was it in the last packet" check)
   if (seq !== _peCurSeq) {
     _pePrevSeq = _peCurSeq;
@@ -1085,7 +1085,7 @@ function clLinkPacketEntities(frac: number): void {
 
     // spawn light flashes, even ones coming from invisible objects
     if (s1.effects & 0x0001) { // EF_BRIGHTFIELD
-      // Need entity origin — use cl_entities entry which has previous frame's origin
+      // Need entity origin — use clEntities entry which has previous frame's origin
       const bfEnt = clEntities[s1.number];
       clParticles.entityParticles(bfEnt);
     }
@@ -1133,7 +1133,7 @@ function clLinkPacketEntities(frac: number): void {
       break; // object list is full
     }
 
-    // Use the cl_entities entry directly for rendering (it has the Three.js mesh cache)
+    // Use the clEntities entry directly for rendering (it has the Three.js mesh cache)
     const ent = clEntities[s1.number];
 
     // Update entity fields from packet entity state
@@ -1150,7 +1150,7 @@ function clLinkPacketEntities(frac: number): void {
       }
 
       // No LERP_RESETANIM here (QS sets it at a model change): the
-      // loop in CL_RelinkEntities clears ent.model whenever a packet
+      // loop in clRelinkEntities clears ent.model whenever a packet
       // arrives, so this runs for every packet. gl_mesh.ts
       // R_SetupAliasFrame resets the lerp when the model really changes.
     }
@@ -1175,7 +1175,7 @@ function clLinkPacketEntities(frac: number): void {
     vectorCopy(ent.origin, _peOldorg);
 
     // Interpolation: track per-entity server positions using msg_origins
-    // similar to the NQ-style entity interpolation in CL_RelinkEntities.
+    // similar to the NQ-style entity interpolation in clRelinkEntities.
     // Update msg_origins only when new server data arrives (sequence changed).
     //
     // An entity that was not in the previous packet has nothing to lerp
@@ -1228,7 +1228,7 @@ function clLinkPacketEntities(frac: number): void {
     }
 
     // the two states lerped between: the render time's snapshots, or
-    // msg_origins (the last two linked) for CL_LerpPoint's frac
+    // msg_origins (the last two linked) for clLerpPoint's frac
     let fromOrigin: Vec3Read = ent.msgOrigins[1];
     let toOrigin: Vec3Read = ent.msgOrigins[0];
     let fromAngles: Vec3Read = ent.msgAngles[1];
@@ -1343,12 +1343,12 @@ function clLinkPacketEntities(frac: number): void {
   }
 }
 
-// CL_LinkPlayers
+// clLinkPlayers
 //
 // Create visible entities in the correct position
 // for all current players. Ported from QW cl_ents.c.
 
-// Cached vectors for CL_LinkPlayers (avoid per-frame allocations)
+// Cached vectors for clLinkPlayers (avoid per-frame allocations)
 const _lpAngles = new Float32Array(3);
 const _lpFv = new Float32Array(3);
 const _lpRv = new Float32Array(3);
@@ -1359,7 +1359,7 @@ const _lpTrailOrg = Array.from(
   () => new Float32Array(3),
 );
 
-/** A player's own trail and emit effects, as CL_LinkPacketEntities draws */
+/** A player's own trail and emit effects, as clLinkPacketEntities draws */
 function clPlayerEffects(num: number, ent: Entity): void {
   const old = _lpTrailOrg[num - 1];
   const trailEffect = clEntityTrailEffect(num);
@@ -1382,7 +1382,7 @@ function clPlayerEffects(num: number, ent: Entity): void {
  * a demo, frames drawn between two messages move the camera between their
  * origins. A local server's frac is 1 in WinQuake's single loop, which leaves
  * the newest server origin. A move over 100 units on an axis is a teleport,
- * as in CL_RelinkEntities.
+ * as in clRelinkEntities.
  */
 function clLerpViewOrigin(ent: Entity, frac: number): void {
   let f = frac;
@@ -1404,7 +1404,7 @@ function clLinkPlayers(frac: number): void {
   for (let j = 0; j < cl.maxclients; j++) {
     const isView = j + 1 === cl.viewentity;
 
-    // Use the cl_entities entry for this player slot so Three.js mesh caching works
+    // Use the clEntities entry for this player slot so Three.js mesh caching works
     const ent = clEntities[j + 1];
 
     const pplayer = clGetPredictedPlayer(j);
@@ -1416,10 +1416,10 @@ function clLinkPlayers(frac: number): void {
       continue;
     }
 
-    // CL_SetUpPlayerPrediction gives the local player cl_simorg, which is
-    // only valid while CL_PredictMove runs. Otherwise (local server, demo
-    // playback) CL_SetPlayerInfo has already put the server origin on the
-    // view entity, which is what V_CalcRefdef uses too.
+    // clSetUpPlayerPrediction gives the local player clSimorg, which is
+    // only valid while clPredictMove runs. Otherwise (local server, demo
+    // playback) clSetPlayerInfo has already put the server origin on the
+    // view entity, which is what vCalcRefdef uses too.
     if (isView && usePrediction === false) {
       clLerpViewOrigin(ent, frac);
     }
@@ -1509,14 +1509,14 @@ function clLinkPlayers(frac: number): void {
 
     // Set origin from predicted/server position. Unless it is drawn here
     // (chase camera), the view entity keeps the server origin that
-    // CL_SetPlayerInfo gave it: V_CalcIntermissionRefdef and the beams in
+    // clSetPlayerInfo gave it: vCalcIntermissionRefdef and the beams in
     // cl_tent.ts read it.
     if (origin !== ent.origin && (isView === false || chase)) {
       vectorCopy(origin, ent.origin);
     }
 
     // Set angles from movement command (like QW CL_LinkPlayers), as
-    // CL_SetUpPlayerPrediction drew them.
+    // clSetUpPlayerPrediction drew them.
     // The view entity's angles are set by V_CalcRefdef, as in WinQuake.
     if (isView === false) {
       vectorCopy(_lpAngles, ent.angles);
@@ -1546,7 +1546,7 @@ function clLinkPlayers(frac: number): void {
   }
 }
 
-// Cached vectors for CL_RelinkEntities (avoid per-frame allocations)
+// Cached vectors for clRelinkEntities (avoid per-frame allocations)
 const _relinkOldorg = new Float32Array(3);
 const _relinkDelta = new Float32Array(3);
 const _relinkFv = new Float32Array(3);
@@ -1584,15 +1584,15 @@ export function clRelinkEntities(): void {
   const bobjrotate = anglemod(100 * cl.time);
 
   // When using QW-style delta compression, players are handled by
-  // CL_LinkPlayers and non-players by CL_LinkPacketEntities.
+  // clLinkPlayers and non-players by clLinkPacketEntities.
   // When no valid packet entity data exists (original NetQuake demos and
   // servers), relink ALL entities using the NQ-style path. Demos recorded
   // by this port contain svc_packetentities/svc_playerinfo, so they use the
-  // QW path during playback too (validsequence is reset by CL_ClearState).
+  // QW path during playback too (validsequence is reset by clClearState).
   const usePacketEntities = clGetValidSequence() !== 0;
 
   // Not in Ironwail: a remote PROTOCOL_ICARO server's players and packet
-  // entities are drawn at cl_lerp.ts's render time. CL_LerpPoint's frac
+  // entities are drawn at cl_lerp.ts's render time. clLerpPoint's frac
   // still does for demos (the demo sets the pace), a listen host and
   // cl_nolerp.
   clLerpUpdate(
@@ -1629,7 +1629,7 @@ export function clRelinkEntities(): void {
       // johnfitz -- next time this entity slot is reused, the lerp
       // will need to be reset. Not on the QW path: there this runs for
       // every packet entity each time a packet arrives (msgtime is the
-      // last packet's) and CL_LinkPacketEntities links it again, so it
+      // last packet's) and clLinkPacketEntities links it again, so it
       // would reset every lerp; that path resets its own.
       if (usePacketEntities === false) {
         ent.lerpflags |= LERP_RESETMOVE | LERP_RESETANIM;
@@ -1768,7 +1768,7 @@ export function clRelinkEntities(): void {
     }
   }
 
-  // Link non-player entities from QW-style packet_entities
+  // Link non-player entities from QW-style packetEntities
   if (usePacketEntities) {
     clLinkPacketEntities(frac);
   }
@@ -1790,7 +1790,7 @@ export function clReadFromServer(): number {
     if (ret === -1) {
       // Deviation (web-only, see cl_reconnect.ts): a connection lost to a
       // remote server (iOS froze the page, Wi-Fi to cellular) is retried
-      // instead of ending in Host_Error. CL_Disconnect starts the retries.
+      // instead of ending in Host_Error. clDisconnect starts the retries.
       if (
         cls.netcon != null && cls.netcon.lost === true &&
         !localServer().active &&
@@ -1820,14 +1820,14 @@ export function clReadFromServer(): number {
 
   // Client-side prediction (QuakeWorld style)
   // Predicts local player position for responsive movement with low server tick rates
-  // Skip during demo playback: the commands CL_SendMove stores then are
+  // Skip during demo playback: the commands clSendMove stores then are
   // the viewer's own input, never sent or acknowledged, and the demo's
   // playerinfo already places the recorded player every frame.
   if (!localServer().active && !cls.demoplayback) {
     clPredictMove();
   } else {
-    // When prediction is not running, copy NQ velocity to cl_simvel
-    // so V_CalcBob and V_CalcRoll still work for weapon view bobbing
+    // When prediction is not running, copy NQ velocity to clSimvel
+    // so vCalcBob and V_CalcRoll still work for weapon view bobbing
     vectorCopy(cl.velocity, clSimvel);
     clState.clSimonground = cl.onground ? 0 : -1;
   }
@@ -2034,19 +2034,19 @@ function clUpdateTEnts() {
   if (te !== null) te.update();
 }
 
-/** Web-only menu_join.ts M_ShouldReturnOnError */
+/** Web-only menu_join.ts mShouldReturnOnError */
 function mShouldReturnOnError() {
   const client = game_client_state.client;
   return client !== null && client.shouldReturnOnError();
 }
 
-/** Web-only menu_join.ts M_ConnectionError */
+/** Web-only menu_join.ts mConnectionError */
 function mConnectionError(reason: string): void {
   const client = game_client_state.client;
   if (client !== null) client.connectionError(reason);
 }
 
-// CL_StopPlayback and CL_Stop_f: imported from cl_demo.ts
+// clStopPlayback and clStopF: imported from cl_demo.ts
 
 // Forward declarations for cvars and functions defined in cl_input.ts
 import {

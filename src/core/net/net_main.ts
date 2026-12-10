@@ -236,9 +236,9 @@ export function NET_QuietConnect(): boolean {
   return net_quietconnect;
 }
 
-// Web-only. CL_Disconnect gives up on any connect in flight. A WebRTC connect
+// Web-only. clDisconnect gives up on any connect in flight. A WebRTC connect
 // is aborted here. WebTransport and WebSocket connects run on to their own
-// deadline, and CL_EstablishConnection closes a socket that still arrives.
+// deadline, and clEstablishConnection closes a socket that still arrives.
 let net_connectgeneration = 0;
 export function NET_AbortConnect(): void {
   net_connectgeneration++;
@@ -1469,7 +1469,7 @@ export function NET_GetMessage(sock: qsocket_t | null): NetReceived {
     NET_FakeGetMessage(sock) :
     net_drivers[sock.driver].QGetMessage(sock);
 
-  // Web-only: remember that the connection died, so CL_Disconnect can tell
+  // Web-only: remember that the connection died, so clDisconnect can tell
   // a lost connection (reconnect) from a deliberate disconnect.
   if (ret === -1) {
     sock.lost = true;

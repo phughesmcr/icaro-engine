@@ -295,7 +295,7 @@ function stubFetch(url, body) {
   };
 }
 
-/** Waits until the demo stops holding (CL_GetMessage reads again) */
+/** Waits until the demo stops holding (clGetMessage reads again) */
 async function untilRead(timeoutMs) {
   const end = Date.now() + timeoutMs;
   while (Date.now() < end) {
@@ -327,7 +327,7 @@ function startDemo(map, second) {
   return start;
 }
 
-/** The checks after CL_ParseServerMessage for a map that isn't there yet */
+/** The checks after clParseServerMessage for a map that isn't there yet */
 function assertHolding(start, map) {
   assertEqual(cls.demoplayback, true, "still playing");
   assertEqual(cls.demopos, start, "rewound to the serverinfo message");
@@ -519,7 +519,7 @@ Deno.test("pause during a demo freezes it, and a second pause resumes", () => {
     assertEqual(cls.demopaused, true, "paused");
     assertEqual(Boolean(cl.paused), true, "cl.paused shows the plaque");
 
-    // CL_ReadFromServer has just advanced cl.time; a paused demo undoes it
+    // clReadFromServer has just advanced cl.time; a paused demo undoes it
     cl.oldtime = 1;
     cl.time = 1.5;
     const pos = cls.demopos;

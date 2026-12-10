@@ -540,7 +540,7 @@ Deno.test("csqc: a client with no renderer, cl_nocsqc or no extensions loads non
   }
 });
 
-// the join's CL_LoadCSProgs must not throw before prespawn is sent
+// the join's clLoadCSProgs must not throw before prespawn is sent
 Deno.test("csqc: an autocvar_ function global with a bad value still loads", () => {
   const w = new ProgsWriter();
   const ofs = w.global("autocvar_csqctest_badfn", ev_function);

@@ -1,5 +1,5 @@
 // One connect prints "Connecting to ..." once. WinQuake prints no such line;
-// CL_EstablishConnection (cl_main.ts) is its only source here.
+// clEstablishConnection (cl_main.ts) is its only source here.
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../../../src/render/gl_rsurf.ts");
@@ -74,7 +74,7 @@ Deno.test("connect: a remote server prints Connecting to once", async () => {
 });
 
 // A lost connection's retries and the rejoin after a map download both call
-// CL_EstablishConnection quietly (cl_reconnect.ts)
+// clEstablishConnection quietly (cl_reconnect.ts)
 Deno.test("connect: a quiet retry prints Connecting to once", async () => {
   const lines = await connectingLines(() =>
     clEstablishConnection(REMOTE, true)

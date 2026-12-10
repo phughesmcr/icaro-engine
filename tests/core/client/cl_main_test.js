@@ -387,7 +387,7 @@ Deno.test("packet entities are drawn where their snapshots put them at the rende
   }
 });
 
-// R_Mirror draws cl_entities[cl.viewentity] in reflections, so CL_LinkPlayers
+// R_Mirror draws clEntities[cl.viewentity] in reflections, so clLinkPlayers
 // fills it in from svc_playerinfo even though it doesn't add it to the
 // visedicts list (cl_main.c CL_RelinkEntities does the same).
 Deno.test("CL_LinkPlayers fills in the view entity without drawing it", async () => {
@@ -450,7 +450,7 @@ Deno.test("CL_LinkPlayers fills in the view entity without drawing it", async ()
 
     // predicted origin (50) differs from the server's (100)
     clSetServerState([50, 0, 0], zero, true);
-    sv.active = true; // CL_PredictMove copies the server state, no pmove
+    sv.active = true; // clPredictMove copies the server state, no pmove
     clPredictMove();
     sv.active = false;
     if (clSimorg[0] !== 50) {
@@ -661,7 +661,7 @@ Deno.test("CL_KeepaliveMessage reads queued datagrams and sends a nop", () => {
   ];
 
   const sent = withFakeServer(queue, () => {
-    // the message being parsed (CL_ParseServerInfo's)
+    // the message being parsed (clParseServerInfo's)
     szClear(net.net_message);
     szWrite(net.net_message, new Uint8Array([9, 8, 7]), 3);
 

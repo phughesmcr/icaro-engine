@@ -43,7 +43,7 @@ import {
 } from "../../../src/core/client/cl_pred.ts";
 import { host_timing } from "../../../src/core/host/host_state.ts";
 // cl_main.ts registers the input port; the client's lower modules no longer
-// import it (CL_Host_Register does)
+// import it (clHostRegister does)
 import { clSendCmd } from "../../../src/core/client/cl_main.ts";
 import { TC_BindClientHost } from "../../support/client_host_bind.js";
 
@@ -349,7 +349,7 @@ function turnFor(mlook) {
       _Host_FilterTime(dt);
       elapsed += host_timing.host_frametime;
       const yaw = cl.viewangles[1];
-      cl.movemessages = 0; // CL_SendMove drops the first two: nothing is sent
+      cl.movemessages = 0; // clSendMove drops the first two: nothing is sent
       _Host_NetFrame();
       let d = yaw - cl.viewangles[1];
       if (d < 0) d += 360;
@@ -402,7 +402,7 @@ Deno.test("CL_AccumulateCmd turns the view only while the mouse turns it", () =>
       throw new Error(`+mlook frame did not turn: yaw ${cl.viewangles[1]}`);
     }
 
-    // +strafe: the mouse moves the player, so wait for CL_SendCmd
+    // +strafe: the mouse moves the player, so wait for clSendCmd
     inStrafe.state = 1;
     cl.viewangles[1] = 90;
     if (clAccumulateCmd() !== false || cl.viewangles[1] !== 90) {

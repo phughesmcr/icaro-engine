@@ -358,7 +358,7 @@ interface GamepadEdgeState {
   [button: string]: number;
 }
 
-/** The usercmd fields input adds to (usercmd_t) */
+/** The usercmd fields input adds to (Usercmd) */
 interface MoveCmd {
   forwardmove: number;
   sidemove: number;

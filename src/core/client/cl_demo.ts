@@ -69,7 +69,7 @@ import { msgState } from "../common/msg_state.ts";
 // Whenever cl.time gets past the last received message, another message is
 // read from the demo file.
 
-// Web-only: CL_DemoFetchFile holds playback while a demo's map is fetched
+// Web-only: clDemoFetchFile holds playback while a demo's map is fetched
 let demoMsgstart = 0; // cls.demopos where the last message read began
 let demoHolding = false;
 let demoHoldid = 0; // bumped when playback starts or stops, so a late fetch can tell
@@ -117,7 +117,7 @@ export function clStopPlayback(): void {
   }
 }
 
-// CL_WriteDemoMessage
+// clWriteDemoMessage
 //
 // Dumps the current net message, prefixed by the length and view angles
 
@@ -133,7 +133,7 @@ function demobufferInit(name: string): void {
 }
 
 // The DemoBuffer_ writers run only while recording, after DemoBuffer_Init (C
-// writes to cls.demofile unchecked), so they read demo_buffer with `!`.
+// writes to cls.demofile unchecked), so they read demoBuffer with `!`.
 function demobufferGrow(needed: number): void {
   if (demoBufferPos + needed <= demoBuffer!.length) return;
 
@@ -197,15 +197,15 @@ export function clWriteDemoMessage(
  */
 export function clGetMessage(): number {
   if (cls.demoplayback) {
-    // Web-only: waiting for CL_DemoFetchFile
+    // Web-only: waiting for clDemoFetchFile
     if (demoHolding === true) {
       return 0;
     }
 
     // ericw -- demo pause support (QuakeSpasm). QuakeSpasm lets cl.time
-    // run on and leaves CL_LerpPoint to pull it back to mtime[0]; this
+    // run on and leaves clLerpPoint to pull it back to mtime[0]; this
     // port holds it here, as Ironwail's demospeed 0 does, by undoing the
-    // advance CL_ReadFromServer just made.
+    // advance clReadFromServer just made.
     if (cls.demopaused === true) {
       cl.time = cl.oldtime;
       return 0;
@@ -218,7 +218,7 @@ export function clGetMessage(): number {
           return 0; // allready read this frame's message
         }
         cls.tdLastframe = host_timing.host_framecount;
-        // if this is the second frame, grab the real td_starttime
+        // if this is the second frame, grab the real tdStarttime
         // so the bogus time on the first frame doesn't count
         if (host_timing.host_framecount === cls.tdStartframe + 1) {
           cls.tdStarttime = host_timing.realtime;
@@ -275,7 +275,7 @@ export function clGetMessage(): number {
     if (msgsize < 0) {
       Host_Error("Demo message size " + msgsize + " is negative");
     }
-    // Nothing below repoints net_message before the copy (CL_StopPlayback
+    // Nothing below repoints net_message before the copy (clStopPlayback
     // returns straight away)
     const msg = msgState.net_message;
     msg.cursize = msgsize;
@@ -328,7 +328,7 @@ export function clGetMessage(): number {
 }
 
 /**
- * Web-only (the lazy map fetch in CL_ParseServerInfo): holds demo playback at
+ * Web-only (the lazy map fetch in clParseServerInfo): holds demo playback at
  * the message being parsed until filename has been fetched, then reads that
  * message again. A failed fetch ends playback and the demo loop, as id's
  * Host_Error does for a model that isn't there.
@@ -559,7 +559,7 @@ export function clRecordF(): void {
   // Write forced track header (text line)
   demobufferWriteString(String(cls.forcetrack) + "\n");
 
-  cls.demofile = true; // flag that recording is active (checked by CL_WriteDemoMessage)
+  cls.demofile = true; // flag that recording is active (checked by clWriteDemoMessage)
   cls.demorecording = true;
 
   if (connected) {
@@ -673,7 +673,7 @@ export function clTimeDemoF(): void {
 
   clPlayDemoF();
 
-  // cls.td_starttime will be grabbed at the second frame of the demo, so
+  // cls.tdStarttime will be grabbed at the second frame of the demo, so
   // all the loading time doesn't get counted
 
   cls.timedemo = true;

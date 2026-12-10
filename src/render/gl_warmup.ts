@@ -171,7 +171,7 @@ async function R_WarmupRun(
 }
 
 /**
- * Called by CL_ParseServerInfo after R_NewMap (RenderSession.warmup). Starts
+ * Called by clParseServerInfo after R_NewMap (RenderSession.warmup). Starts
  * compiling the pipelines the level's first frames will need via
  * renderer.compileAsync(). `cl` is the RenderWorld (anything with the
  * worldmodel); `fog` is the first frame's fog, which the client has already
@@ -250,7 +250,7 @@ export function R_WarmupSetTest(hooks: WarmupTestHooks | null): void {
 
 /**
  * Calls `callback` once the warm-up has finished or timed out: at once when
- * none is running. CL_SignonReply uses it to end the loading plaque.
+ * none is running. clSignonReply uses it to end the loading plaque.
  */
 export function R_WarmupWhenReady(callback: () => void): void {
   if (_pending === false) {

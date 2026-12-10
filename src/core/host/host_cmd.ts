@@ -617,7 +617,7 @@ function Host_Quit_f() {
 
 /**
  * Ironwail's cl.mapname (the world model's name without "maps/" and ".bsp"),
- * which this port's client_state_t doesn't keep
+ * which this port's ClientState doesn't keep
  */
 export function Host_ClientMapName(cl: ClientState): string {
   if (cl.worldmodel === null || cl.worldmodel === undefined) {
@@ -1085,7 +1085,7 @@ function Host_Changelevel_f() {
   svSaveSpawnparms();
   svSpawnServer(level);
   // Note: svSpawnServer handles client reconnection internally via svSendReconnect
-  // which runs Host_Reconnect_f at once. We do NOT call CL_EstablishConnection
+  // which runs Host_Reconnect_f at once. We do NOT call clEstablishConnection
   // here because the client is already connected - it just needs new signon messages.
 }
 
@@ -1143,7 +1143,7 @@ function Host_Connect_f() {
     return;
   }
 
-  // CL_EstablishConnection is async (WebTransport handshake), so the loading
+  // clEstablishConnection is async (WebTransport handshake), so the loading
   // plaque of C's Host_Reconnect_f goes up when it settles, and only if it
   // connected: in C a failed connect is a Host_Error, which never returns here.
   // Its other half, clearing the signons, is not repeated: the connection has
@@ -1399,7 +1399,7 @@ function Host_Tell_f() {
  * QW's `rate` (QW/server/sv_user.c SV_Rate_f): the bytes a second the server
  * may send this player. NetQuake has no userinfo, so as with `name` and
  * `color` the client keeps it in _cl_rate, forwards it, and sends it again at
- * signon (cl_main.ts CL_SignonReply). Deviations: the clamp (server.ts), and
+ * signon (cl_main.ts clSignonReply). Deviations: the clamp (server.ts), and
  * setting it prints nothing, as every signon would.
  */
 function Host_Rate_f() {

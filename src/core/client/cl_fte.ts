@@ -387,7 +387,7 @@ export function fteReadBaseline(): FteEntityState {
 /** svcfte_spawnbaseline2 */
 export function fteParseSpawnBaseline(): void {
   const num = fteReadEntityNum();
-  // must use CL_EntityNum() to force cl.num_entities up
+  // must use clEntityNum() to force cl.numEntities up
   const ent = clEntityNum(num);
   const state = fteEntity(num).baseline;
   state.copyFrom(fteReadBaseline());
@@ -396,7 +396,7 @@ export function fteParseSpawnBaseline(): void {
 
 /**
  * Links every entity the stream holds from its delta state, as
- * CL_ParseUpdate does from a fast update.
+ * clParseUpdate does from a fast update.
  * @see Quakespasm-Spiked Quake/cl_parse.c CL_EntitiesDeltaed
  */
 function fteEntitiesDeltaed(): void {

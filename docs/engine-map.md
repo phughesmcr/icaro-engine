@@ -23,7 +23,7 @@ prediction is QuakeWorld, in `src/core/client/pmove.ts` and `cl_pred.ts`.
 
 `src/render/gl_world_*.ts` draws the world. Collision is
 `src/core/server/world.ts`. Only `src/app/` imports `src/render/`. The frame
-path is `SCR_UpdateScreen`, `V_RenderView`, `src/app/render_browser.ts`, then
+path is `SCR_UpdateScreen`, `vRenderView`, `src/app/render_browser.ts`, then
 `R_RenderView`. Lightmaps are built in `GL_BuildLightmaps` on `R_NewMap`.
 
 ## Not ported is not one bucket
@@ -96,7 +96,7 @@ andrei-drexler/ironwail, compared with src/ Origin headers. December 2026.
 | `src/games/quake/` | Status bar, HUD, menu skins, item bits, default cfg. |
 | `src/games/shared/` | Temp entities (cl_tent.c), protocol re-exports, HUD and menu cvars; the menus are in `menu/`. |
 | `src/platform/` | sys and vid state; the ports core calls (`ports/`) and the net channel and framing (`net/`). `browser/` holds the browser host, with its WebTransport, WebSocket and WebRTC drivers in `net/`, touch controls in `touch/`, and CD and tracker music in `audio/`. |
-| `src/app/` | Boot, renderer bridge (render_browser.ts), net driver registration (net_browser.ts). Frame path: SCR_UpdateScreen, V_RenderView, render_browser.ts, R_RenderView. |
+| `src/app/` | Boot, renderer bridge (render_browser.ts), net driver registration (net_browser.ts). Frame path: SCR_UpdateScreen, vRenderView, render_browser.ts, R_RenderView. |
 | `server/` | Thin Deno harness that calls the same src/core server loop. Not a second sv_*.c. |
 
 This file lists every row. The canvas filters are the sections below: All,
@@ -133,7 +133,7 @@ Not-ported and partial rows share this table.
 | QSS and FTE | not ported | find builtins | findfloat, findchain, findflags, findradius_list, and copyentity. | findradius still uses .chain. |
 | QSS and FTE | not ported | bitshift | bitshift. | Not in the builtin set. |
 | QSS and FTE | partial | bsp_bspx.ts, bsp_external.ts | BSPX lumps past RGBLIGHTING: LMSHIFT / LMOFFSET, DECOUPLED_LM, LMSTYLE16, LIGHTING_E5BGR9, LIGHTINGDIR, LIGHTGRID_OCTREE, BRUSHLIST, VERTEXNORMALS / FACENORMALS, and ENVMAP. | Those lumps are ignored. RGBLIGHTING is ported. |
-| QSS and FTE | partial | cl_parse.ts, cl_fte.ts | No FTE PEXT handshake, so Icaro joins no server with extensions and never sends them. | A demo with FTE extensions plays: replacement entity deltas, their stats and PROTOCOL_VERSION_FTE baselines. Protocols are 15, 666, 999, and PROTOCOL_ICARO (1015). CL_FindReader picks the reader. |
+| QSS and FTE | partial | cl_parse.ts, cl_fte.ts | No FTE PEXT handshake, so Icaro joins no server with extensions and never sends them. | A demo with FTE extensions plays: replacement entity deltas, their stats and PROTOCOL_VERSION_FTE baselines. Protocols are 15, 666, 999, and PROTOCOL_ICARO (1015). clFindReader picks the reader. |
 | QSS and FTE | partial | cl_csqc.ts | Missing renderscene, setproperty, getentity, getinputstate, runstandardplayerphysics, UpdateView, InputEvent, Parse_Event, Parse_Damage, Parse_Print, particleeffectnum, setattachment, and getentitytoken. | CSQC is HUD-only: CSQC_Init, DrawHud, DrawScores, Shutdown, plus draw and stat builtins. |
 
 Spike's modernisation fork, pr_ext.c ~9k lines, not sezero QuakeSpasm.
@@ -197,7 +197,7 @@ DP_SV_ROTATINGBMODEL stays on the shared checkextension row.
 
 | Status | Where | Gap | In src/ |
 | --- | --- | --- | --- |
-| partial | client/p_script.c, p_classic.c | svc_particle and QC particle() go through the scripted system (PScript_RunParticleEffect): a loaded config's `pe_<colour>` effect, else pe_size3 (count over 130), pe_size2 (over 20) or pe_default, colour & ~7 with 8 random; count 255 runs pt_explosion. With no config, the defaults of a PSET_CLASSIC build (r_particlesystem "script", r_particledesc "classic"; without PSET_CLASSIC r_particledesc is "") hand everything to p_classic.c Classic_RunParticleEffect, id's NQ maths scaled by r_part_density (1). Per-map `particles/map_<name>.cfg`, r_part, particleeffectnum, pointparticles and trailparticles restyle or add effects. | As QSS: a loaded config's `pe_*` effects (`te_explosion` for count 255) take svc_particle, else id's (cl_parse.ts CL_ParseParticleEffect, part_script.ts PScript_RunParticle, r_part.ts R_RunParticleEffect), without r_part_density. No svcfte_particle2/3/4. |
+| partial | client/p_script.c, p_classic.c | svc_particle and QC particle() go through the scripted system (PScript_RunParticleEffect): a loaded config's `pe_<colour>` effect, else pe_size3 (count over 130), pe_size2 (over 20) or pe_default, colour & ~7 with 8 random; count 255 runs pt_explosion. With no config, the defaults of a PSET_CLASSIC build (r_particlesystem "script", r_particledesc "classic"; without PSET_CLASSIC r_particledesc is "") hand everything to p_classic.c Classic_RunParticleEffect, id's NQ maths scaled by r_part_density (1). Per-map `particles/map_<name>.cfg`, r_part, particleeffectnum, pointparticles and trailparticles restyle or add effects. | As QSS: a loaded config's `pe_*` effects (`te_explosion` for count 255) take svc_particle, else id's (cl_parse.ts clParseParticleEffect, part_script.ts pscriptRunParticle, r_part.ts R_RunParticleEffect), without r_part_density. No svcfte_particle2/3/4. |
 | not ported | pr_cmds.c | addprogs and externcall (FTE_MULTIPROGS), isbackbuffered, uri_get, digest_hex, and sleep, fork, and abort. | Not in the builtin set. |
 | not ported | pr_cmds.c | PF_lightstyle RGB vector (PEXT_LIGHTSTYLECOL). | PF_lightstyle is 2-arg. |
 | not ported | pr_cmds.ts | String clientstat. prCustomStat rejects ev_string. | svWriteStats can send strings. Numeric clientstat is ported. |
@@ -415,7 +415,7 @@ that match WinQuake are in the note above, not missing rows here.
 **Renderer symbols.**
 
 Each row is a draw or model file and the module that holds that symbol. Frame
-path: SCR_UpdateScreen, V_RenderView, src/app/render_browser.ts, R_RenderView.
+path: SCR_UpdateScreen, vRenderView, src/app/render_browser.ts, R_RenderView.
 Lightmaps are built in GL_BuildLightmaps on R_NewMap. gl_draw.c is under
 Replaced.
 
@@ -494,7 +494,7 @@ Ported. Path is the row's cited file.
 | QuakeWorld | COM_BlockSequenceCRCByte | Block-sequence CRC used by QuakeWorld netchan. | QuakeWorld | QW/client/common.c | This is not in WinQuake crc.c. |
 | QuakeWorld | cl_cam.c | cl_hightrack, cl_chasecam, Cam_Track, and ptrack. | QuakeWorld | QW/client/cl_cam.c | chase.ts is WinQuake chase.c. It is not this file. |
 | QuakeWorld | QW net_chan.c packet format | QuakeWorld packet header and reliable sequencing. | QuakeWorld | QW/client/net_chan.c | The packet format is not ported. svRateCanPacket and svRateCharge in sv_main.ts still follow Netchan_CanPacket. |
-| QuakeWorld | SpectatorMove | Spectator movement inside pmove. | QuakeWorld | src/core/client/pmove.ts | The function is present. Every CL_PredictUsercmd caller passes spectator false, so it does not run. |
+| QuakeWorld | spectatorMove | Spectator movement inside pmove. | QuakeWorld | src/core/client/pmove.ts | The function is present. Every clPredictUsercmd caller passes spectator false, so it does not run. |
 | QuakeWorld | md4.c | CD-key hash. | QuakeWorld | QW md4.c | QuakeWorld-only. Not part of WinQuake. |
 | QuakeWorld | buildnum.c | QuakeWorld build number. | QuakeWorld | QW buildnum.c | QuakeWorld-only. Not part of WinQuake. |
 | QuakeWorld | gas2masm, qwfwd | Assembler build helper and the QuakeWorld proxy. | QuakeWorld | QW tools | Tools, not the game. Not part of WinQuake. |

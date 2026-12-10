@@ -585,7 +585,7 @@ Deno.test("a fast update reads short coords under 15 and is illegible under PROT
   clientParse(
     PROTOCOL_VERSION,
     (m) => {
-      cls.signon = SIGNONS; // past the signon CL_ParseUpdate completes
+      cls.signon = SIGNONS; // past the signon clParseUpdate completes
       common.msgWriteByte(m, 128 | U_ORIGIN1 | U_ORIGIN3);
       common.msgWriteByte(m, 20); // entity
       common.msgWriteCoord16(m, -1234.5);
@@ -1344,7 +1344,7 @@ Deno.test("svc_sound uses SND_LARGEENTITY and SND_LARGESOUND past 8191 and 255",
     );
 
     cl.soundPrecache[1300] = { name: "test/large.wav" };
-    cl_shownet.value = 2; // CL_ParseStartSoundPacket prints what it parsed
+    cl_shownet.value = 2; // clParseStartSoundPacket prints what it parsed
     printed.length = 0;
     clientParse(PROTOCOL_ICARO, (m) => copyInto(m, sv.datagram), () => {});
     const line = printed.find((s) => s.startsWith("svc_sound:"));
@@ -1728,7 +1728,7 @@ async function demoParses(name, protocol, flags) {
       let msg = data.subarray(pos, pos + len);
       pos += len;
 
-      // CL_ParseServerInfo loads the map and builds the renderer's
+      // clParseServerInfo loads the map and builds the renderer's
       // world, which the headless shim can't. Read the serverinfo here
       // and hand the parser svc_version in its place.
       if (messages === 0) msg = replaceServerinfo(msg, protocol, flags);
@@ -1779,7 +1779,7 @@ async function demoParses(name, protocol, flags) {
 }
 
 // The first demo message is svc_serverinfo and the signon that follows it.
-// Returns svc_version plus the rest, and sets what CL_ParseServerInfo would
+// Returns svc_version plus the rest, and sets what clParseServerInfo would
 // (with PROTOCOL_RMQ's flags, which svc_version keeps).
 function replaceServerinfo(msg, protocol, flags) {
   let p = 0;

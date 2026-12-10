@@ -149,7 +149,7 @@ Deno.test("headless: frames advance client time, stats and entities", () => {
     player.model !== null && player.model.name === "progs/player.mdl",
     "player model",
   );
-  // CL_Host_Register gives the cvar the game's list before it registers
+  // clHostRegister gives the cvar the game's list before it registers
   assert(
     r_nolerp_list.string.startsWith("progs/flame.mdl,progs/flame2.mdl,"),
     "r_nolerp_list: " + r_nolerp_list.string,

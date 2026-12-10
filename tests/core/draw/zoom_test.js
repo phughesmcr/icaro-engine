@@ -200,7 +200,7 @@ Deno.test("the zoomed view follows fov and zoom_fov, and zoom_fov is bounded", (
 Deno.test("CL_RelinkEntities advances the zoom and CL_ClearState drops it", () => {
   withState(() => {
     exec("+zoom");
-    // equal message times: CL_LerpPoint sets cl.time = cl.mtime[0]
+    // equal message times: clLerpPoint sets cl.time = cl.mtime[0]
     cl.oldtime = 1;
     cl.mtime[0] = cl.mtime[1] = 1 + 1 / 16;
     cl_main.clRelinkEntities();
@@ -497,7 +497,7 @@ Deno.test("SCR_UpdateScreen picks up a zoom change with no ramp running", () => 
       cvar.cvarSet("zoom_fov", "50");
       frame();
       assertNear(baseFov(), 50, 1e-4, "new zoom_fov");
-      cl.zoom = 0; // CL_ClearState
+      cl.zoom = 0; // clClearState
       frame();
       assertNear(baseFov(), 90, 1e-4, "dropped");
     } finally {

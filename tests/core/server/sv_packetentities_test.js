@@ -96,7 +96,7 @@ function fillPacket(p, numbers, seed) {
   }
 }
 
-// Mirror of cl_parse.ts CL_ParsePacketEntities / CL_ParseDelta
+// Mirror of cl_parse.ts clParsePacketEntities / clParseDelta
 function decode(msg, oldp, baselines) {
   let pos = 0;
   const byte = () => msg.data[pos++];

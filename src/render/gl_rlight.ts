@@ -160,7 +160,7 @@ export function R_AnimateLight(
 
 // DYNAMIC LIGHTS BLEND RENDERING
 
-// Blends into the frame's v_blend (the client's one array, V_CalcBlend's
+// Blends into the frame's vBlend (the client's one array, vCalcBlend's
 // output), as C's AddLightBlend writes view.c's v_blend.
 function AddLightBlend(
   r: number,

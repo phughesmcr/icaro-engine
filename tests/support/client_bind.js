@@ -1,4 +1,4 @@
-// What CL_Host_Register does for the game's client half in tests
+// What clHostRegister does for the game's client half in tests
 // (docs/design/engine-interfaces.md 2.7): make Quake's GameClient with the services
 // a test needs and install it, with Quake's temp entities and profile id,
 // where the engine calls them. Before the GameClient, tests handed menu.ts, sbar.ts and
@@ -81,7 +81,7 @@ export function TC_RestoreState() {
 }
 
 /**
- * Loads cl_main.ts (it registers the input port) and gives cl_state the
+ * Loads cl_main.ts (it registers the input port) and gives clState the
  * cl_main.c calls CL_Init would, for tests that run no Host_Init.
  */
 export async function TC_InitClMain() {

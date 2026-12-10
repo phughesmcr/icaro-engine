@@ -522,7 +522,7 @@ async function Agent_GotoNow(
 
   let touch_tics = 0; // use: tics spent against the target without it firing
   let health = cl.stats[STAT_HEALTH];
-  let face = cl.faceanimtime; // V_ParseDamage moves it: hurt, not megahealth wearing off
+  let face = cl.faceanimtime; // vParseDamage moves it: hurt, not megahealth wearing off
   const planned = new Float32Array(goto_goal); // once per call: the goal the path was planned to
   let best = 0, best_k = -1, still_tics = 0; // closest yet to the waypoint, and for how long not closer
   let stuck = 0, stuck_x = 0, stuck_y = 0; // escalation, and where it began

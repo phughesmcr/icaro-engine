@@ -14,7 +14,7 @@ const cmd = await import("../../../src/core/console/cmd.ts");
 const THREE = await import("three");
 const { TR_BindClient } = await import("../../support/render_bind.js");
 TR_BindClient();
-// CL_Host_Register hands gl_texturemode the renderer's textureModeChanged
+// clHostRegister hands gl_texturemode the renderer's textureModeChanged
 gl_draw.Draw_SetExternals({
   textureModeChanged: glquake.GL_UpdateTextureFiltering,
 });

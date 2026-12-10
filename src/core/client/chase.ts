@@ -42,7 +42,7 @@ export const chase_active = new Cvar(
 /** @see WinQuake/chase.c chase_dest */
 const chaseDest = new Float32Array(3);
 
-// Cached vectors for Chase_Update (Golden Rule #4 - no allocations in render loop)
+// Cached vectors for chaseUpdate (Golden Rule #4 - no allocations in render loop)
 const _chaseForward = new Float32Array(3);
 const _chaseUp = new Float32Array(3);
 const _chaseRight = new Float32Array(3);
@@ -130,7 +130,7 @@ export function chaseUpdate(): void {
   chaseDest[2] = r_refdef.vieworg[2] + chase_up.value;
 
   // Deliberate deviation, from Ironwail (chase.c Chase_UpdateForDrawing):
-  // id never traces chase_dest, so the camera went through walls. Stop it
+  // id never traces chaseDest, so the camera went through walls. Stop it
   // at the first wall between the eye and the ideal spot.
   traceLine(r_refdef.vieworg, chaseDest, stop);
   vectorCopy(stop, chaseDest);

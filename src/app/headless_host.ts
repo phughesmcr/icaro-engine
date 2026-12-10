@@ -23,14 +23,14 @@
 // stub (tests/stub_client_game_test.js).
 //
 // Client state is then in src/core/client/client.ts (cl.time, cl.stats,
-// cl_entities) and
+// clEntities) and
 // server state in src/core/server/server.ts (sv, svs). Commands go in with
 // Cbuf_AddText (src/core/console/cmd.ts) and run on the next frame.
 //
 // What is turned off, and how:
 // - Video: VID_Init runs in headless mode (no WebGLRenderer), and the client
 //   is registered with no Renderer (docs/design/engine-interfaces.md 2.5, decision
-//   4): SCR_UpdateScreen skips V_RenderView (view refdef plus the 3D pass),
+//   4): SCR_UpdateScreen skips vRenderView (view refdef plus the 3D pass),
 //   so r_refdef is not updated, and models load without GPU data or client
 //   assets (Mod_SetLoadClientAssets). The 2D pass (console, status bar,
 //   menus) still runs, into a fake 2D context that ignores every call.
@@ -652,7 +652,7 @@ export async function headless_connect(
     throw new Error("headless_connect: bad address " + JSON.stringify(url));
   }
   cbufAddText('connect "' + url + '"\n');
-  // Runs the command, whose CL_Disconnect leaves any level already running
+  // Runs the command, whose clDisconnect leaves any level already running
   headless_frame();
   const signed_on = await headless_run(
     timeout_seconds,

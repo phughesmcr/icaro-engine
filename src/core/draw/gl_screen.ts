@@ -1404,7 +1404,7 @@ export function SCR_UpdateScreen(): void {
     _vid.recalc_refdef = true;
   }
 
-  // zoom_fov changed, or CL_ClearState dropped a zoom
+  // zoom_fov changed, or clClearState dropped a zoom
   const basefov = SCR_BaseFov();
   if (oldbasefov !== basefov) {
     oldbasefov = basefov;
@@ -1446,7 +1446,7 @@ export function SCR_UpdateScreen(): void {
   }
 
   // With no renderer (the headless host, decision 4) the view is not
-  // computed at all: V_CalcRefdef writes client state (cl.viewent, the pitch
+  // computed at all: vCalcRefdef writes client state (cl.viewent, the pitch
   // drift) that would change what agents send.
   if (clState.clRenderer !== null) {
     vRenderView();

@@ -60,7 +60,7 @@ import { host_timing } from "../host/host_state.ts";
 // modules needn't import this one
 export { cl_forwardspeed, clMoveAngles, clQuantizeAngle };
 
-// Cached buffers for CL_SendMove (Golden Rule #4)
+// Cached buffers for clSendMove (Golden Rule #4)
 const _sendmoveData = new Uint8Array(128);
 const _sendmoveBuf = {
   maxsize: 128,
@@ -71,7 +71,7 @@ const _sendmoveBuf = {
 };
 const _sendmovePredAngles = new Float32Array(3);
 // The oldest command a clc_move may repeat: none from before the two that
-// CL_SendMove throws away at a level's start
+// clSendMove throws away at a level's start
 let _sendmoveFirstSent = 0;
 const _sendmovePredCmd = {
   msec: 0,
@@ -82,7 +82,7 @@ const _sendmovePredCmd = {
   buttons: 0,
 };
 
-// Scratch command for CL_AccumulateCmd; its moves are thrown away
+// Scratch command for clAccumulateCmd; its moves are thrown away
 const _accumulateCmd = {
   viewangles: new Float32Array(3),
   forwardmove: 0,
@@ -583,10 +583,10 @@ export function clBaseMove(cmd: Usercmd): void {
 /**
  * Ironwail CL_AccumulateCmd (Spike: split from CL_SendCmd): turns the view
  * on a render frame that runs no network tick, so mouse look follows every
- * frame (host.ts _Host_NetFrame). A tick frame turns it in CL_SendCmd.
+ * frame (host.ts _Host_NetFrame). A tick frame turns it in clSendCmd.
  *
  * Ironwail adds IN_Move's moves to cl.pendingcmd, which CL_SendCmd sends.
- * Here CL_SendCmd is unchanged and samples the sticks and touch joystick
+ * Here clSendCmd is unchanged and samples the sticks and touch joystick
  * itself, so the scratch command's moves are dropped; summing them as
  * Ironwail does would multiply stick speed by the frames per tick. Mouse
  * motion that moves rather than turns (+strafe, lookstrafe, or no mouse look:
@@ -676,7 +676,7 @@ export function clSendMove(cmd: Usercmd): void {
   // host_frametime, so flooring it to whole milliseconds as QW does made
   // prediction fall 4-6% short (PRED-3). No 255 cap either:
   // host_timescale (or host_framerate) can make the tick longer than 255 ms,
-  // e.g. a 0.2 s hitch at host_timescale 4. CL_PredictUsercmd and
+  // e.g. a 0.2 s hitch at host_timescale 4. clPredictUsercmd and
   // svRunCmd split long moves and run at most a second of one.
   const msec = host_timing.host_netframetime * 1000;
   _sendmovePredCmd.msec = clMovemsec === true ? Math.fround(msec) : msec;
@@ -688,7 +688,7 @@ export function clSendMove(cmd: Usercmd): void {
   _sendmovePredCmd.buttons = bits;
   const netSequence = cls.netcon != null ? (cls.netcon.sendSequence | 0) : -1;
   // revision 6: the time the frame on screen drew the other players at
-  // (CL_SendCmd runs before this frame's CL_LerpUpdate), which the server
+  // (clSendCmd runs before this frame's clLerpUpdate), which the server
   // rewinds this move's shots to (sv_antilag.ts); -1 when they weren't
   // drawn at one (a listen host, demos, cl_nolerp)
   const viewtime = clLerpFromSequence() >= 0 ? clLerpTime() : -1;

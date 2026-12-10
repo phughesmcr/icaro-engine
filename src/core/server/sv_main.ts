@@ -1249,7 +1249,7 @@ export function svEmitPacketEntities(
 
   // QW SV_EmitPacketEntities: the frame to delta from must still be in the
   // client's backup. clc_delta carries the sequence as one byte, so compare
-  // modulo 256 (as CL_ParsePacketEntities does); too old means a full update.
+  // modulo 256 (as clParsePacketEntities does); too old means a full update.
   let useDelta = client.deltaSequence !== -1;
   if (useDelta) {
     const age =
@@ -1514,7 +1514,7 @@ export function svWriteEntitiesToClient(
   // this is the frame we are creating
   const frame = client.frames[client.outgoingSequence & PE_UPDATE_MASK];
 
-  // put visible entities into the packet_entities snapshot
+  // put visible entities into the packetEntities snapshot
   const pack = frame.entities;
   pack.numEntities = 0;
 
@@ -1987,7 +1987,7 @@ export function svWriteClientdataToMessage(
   //johnfitz
 }
 
-/** The usercmd_t fields msgWriteDeltaUsercmd reads (client.ts owns the class) */
+/** The Usercmd fields msgWriteDeltaUsercmd reads (client.ts owns the class) */
 interface UsercmdLike {
   msec: number;
   angles: ArrayLike<number>;
@@ -2215,7 +2215,7 @@ export function svWritePlayersToClient(
       if (ent.v.weaponframe !== 0) {
         pflags |= PF_WEAPONFRAME;
       }
-      // for prediction (pmove.ts PM_NQ_PlayerMove)
+      // for prediction (pmove.ts pmNQPlayerMove)
       if (ent.v.movetype === MOVETYPE_NOCLIP) {
         pflags |= PF_NOCLIP;
       } else if (ent.v.movetype === MOVETYPE_FLY) {

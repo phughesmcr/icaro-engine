@@ -4,7 +4,7 @@
 // command calls host.ts, host_cmd.ts and cmd.ts make, which the entry point
 // passes to Host_Init, so dedicated servers (server/game_server.ts) do not
 // pull in the client, renderer, or Three.js. Browser-only platform modules are
-// passed in by the entry point (src/app/main.ts) via CL_Host_Register(), with the
+// passed in by the entry point (src/app/main.ts) via clHostRegister(), with the
 // game's client half (platform.game: its GameClient and temp entities), which
 // this module never imports.
 
@@ -98,7 +98,7 @@ import type { Renderer } from "../draw/render_port.ts";
 function noop() {}
 
 /**
- * The browser-only modules an entry point passes to CL_Host_Register. Each
+ * The browser-only modules an entry point passes to clHostRegister. Each
  * one left out defaults to a no-op (or null).
  */
 export interface ClientPlatform {

@@ -1,14 +1,14 @@
 // Origin: Icaro
 // The client's side of the Renderer port (docs/design/engine-interfaces.md
 // 2.1, 2.2, 2.4): the one RenderFrame, RenderWorld and SoundListener the
-// client owns, allocated once at import and bound by CL_Host_Register. The
+// client owns, allocated once at import and bound by clHostRegister. The
 // clock, replaceable client state and world model are getters over the
 // canonical client state, so they never go stale and the frame needs no
-// per-frame copy; V_RenderView writes the view fields before renderView.
+// per-frame copy; vRenderView writes the view fields before renderView.
 // The clock getters return doubles, so each read allocates a heap number:
 // hot readers (R_TextureAnimation, R_DrawTurbSurface) read it once a frame
 // into a scratch (gl_surf_anim.ts R_ReadFrameClock), not per surface. cl.time has
-// writers in cl_main, cl_demo, tests and benches (CL_LerpPoint moves it
+// writers in cl_main, cl_demo, tests and benches (clLerpPoint moves it
 // mid-frame), so a per-frame copy here would go stale. The arrays and the
 // refdef and fog objects are fixed at import and plain fields: Phase 5 removed
 // the import cycle that once made them getters.

@@ -179,7 +179,7 @@ export const RTC_CHANNEL_RELIABLE = "reliable";
 export const RTC_CHANNEL_UNRELIABLE = "unreliable";
 
 // Timeouts, as in the WebSocket drivers. The connect deadline is shorter than
-// CL_EstablishConnection's 60 s so a connect never completes after its caller
+// clEstablishConnection's 60 s so a connect never completes after its caller
 // gave up.
 let RTC_CONNECT_TIMEOUT_MS = 25000;
 // Joiner: the wait for the reply to its hello, within the connect deadline
@@ -1492,7 +1492,7 @@ export async function RTC_Connect(
     return NET_FailConnect("Not connected to the lobby", quiet, false);
   }
 
-  // CL_EstablishConnection has just closed the previous connection.
+  // clEstablishConnection has just closed the previous connection.
   const aborts = rtc_aborts;
   await rtc_closing.wait();
   if (aborts !== rtc_aborts) return null;

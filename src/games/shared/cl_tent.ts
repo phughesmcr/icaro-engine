@@ -455,7 +455,7 @@ export function CL_TEntRand(): number {
   return ((t ^ (t >>> 14)) >>> 0) & 0x7fffffff;
 }
 
-// Golden Rule #4: scratch vectors for CL_UpdateTEnts
+// Golden Rule #4: scratch vectors for clUpdateTEnts
 const _beam_dist = new Float32Array(3);
 const _beam_org = new Float32Array(3);
 

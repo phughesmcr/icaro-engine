@@ -21,7 +21,7 @@ export interface KButtonLike {
   state: number;
 }
 
-/** The slice of client_state_t the browser input modules read and write */
+/** The slice of ClientState the browser input modules read and write */
 export interface InputClientLike {
   viewangles: Float32Array;
   items: number;
@@ -30,7 +30,7 @@ export interface InputClientLike {
   worldmodel: model_t | null;
 }
 
-/** The slice of client_static_t they read */
+/** The slice of ClientStatic they read */
 export interface InputClientStaticLike {
   state: number;
   demoplayback: boolean;

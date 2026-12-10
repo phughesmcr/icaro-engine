@@ -1,4 +1,4 @@
-// record, stop and playdemo in src/app/headless_host.ts: CL_Stop_f (cl_demo.ts)
+// record, stop and playdemo in src/app/headless_host.ts: clStopF (cl_demo.ts)
 // hands the demo to the browser as a download, which the host's fake elements
 // accept, and keeps it in memory for playdemo (UD_KeepDemo). record while
 // connected heads the demo with the signon.

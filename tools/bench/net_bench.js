@@ -1,7 +1,7 @@
 // Network path benchmark: per-client server send cost (svSendClientMessages:
 // clientdata, playerinfo, packet entities, datagram copy) with N fake clients
 // placed around a map, then the client side parsing the bytes that produced
-// (CL_ParseServerMessage) and pmove/cl_pred replay of a command history.
+// (clParseServerMessage) and pmove/cl_pred replay of a command history.
 //
 //   deno run --allow-read tools/bench/net_bench.js [-clients N] [-frames N] [-runs N]
 //       [-maps a,b[:dm|:coop]] [-mtu N] [-predcalls N] [-noclient] [-json]

@@ -1,5 +1,5 @@
 // Tests for cl_maxpitch / cl_minpitch (FitzQuake variable pitch clamping):
-// keyboard look (CL_AdjustAngles) and gamepad look (in_web.ts) both clamp
+// keyboard look (clAdjustAngles) and gamepad look (in_web.ts) both clamp
 // to them, and the defaults keep id's 80 / -70.
 
 import { assertEqual } from "../../support/assert.js";

@@ -47,7 +47,7 @@ let prev_valid = false;
 
 // Buttons held for the current step (names from AGENT_BUTTONS)
 export const held_buttons = new Set<string>();
-export const AGENT_KEYNUM = "4095"; // a key number no real key uses, so KeyUp matches our KeyDown
+export const AGENT_KEYNUM = "4095"; // a key number no real key uses, so keyUp matches our keyDown
 
 // cvars that lockstep pins, with the values to restore on detach
 const LOCKSTEP_CVARS = [["host_framerate", String(AGENT_TIC)], [

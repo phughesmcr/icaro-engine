@@ -94,7 +94,7 @@ import {
 } from "../../../src/core/client/cl_lerp.ts";
 import { TC_BindClientHost } from "../../support/client_host_bind.js";
 
-// CL_PredictMove / CL_SetUpPlayerPrediction state handling (PRED-1, -4, -5)
+// clPredictMove / clSetUpPlayerPrediction state handling (PRED-1, -4, -5)
 // Floor with its top at z = 0 (hull 1: origin z >= 24)
 function floorHull(z) {
   return {
@@ -337,7 +337,7 @@ Deno.test("CL_PredictMove leaves cl.time alone and survives a full physents list
       s.origin.fill(0);
     }
 
-    // other players, so CL_SetSolidPlayers runs with the list full
+    // other players, so clSetSolidPlayers runs with the list full
     for (let p = 1; p < 6; p++) {
       clSetPlayerInfo(
         p,
@@ -411,7 +411,7 @@ Deno.test("CL_ResetPrediction clears carried player state", () => {
       throw new Error("frame player state survived the reset");
     }
 
-    // server_sequence is 0 again; the old player must not match it
+    // serverSequence is 0 again; the old player must not match it
     clSetUpPlayerPrediction(false);
     if (clGetPredictedPlayer(1) !== null) {
       throw new Error("predicted player survived the reset");
@@ -537,7 +537,7 @@ Deno.test("the view player's PF_FLY / PF_NOCLIP select the predicted movetype", 
   });
 });
 
-// HUD ping measured on the client (CL_CalcPing / CL_GetDisplayPing), the
+// HUD ping measured on the client (clCalcPing / clGetDisplayPing), the
 // QW way: senttime of a command to the arrival of the transport ack for it.
 function idleCmdClPing() {
   return {
@@ -609,8 +609,8 @@ Deno.test("CL_CalcPing: QW odd-latency samples are ignored", () => {
   }
 });
 
-// Without a transport ack, cl_parse.ts acks the command CL_FindAcknowledgedSequence
-// guesses from cls_latency, which would make a circular sample
+// Without a transport ack, cl_parse.ts acks the command clFindAcknowledgedSequence
+// guesses from clsLatency, which would make a circular sample
 Deno.test("CL_CalcPing: the guessed-ack fallback gives no sample", () => {
   clResetPrediction();
   try {
@@ -737,7 +737,7 @@ Deno.test("CL_GetDisplayPing: steady on a 30 ms link with a 20 Hz server", () =>
   }
 });
 
-// CL_SendMove stores the tick's full length for prediction, past QW's
+// clSendMove stores the tick's full length for prediction, past QW's
 // 255 ms byte, so prediction runs the same time host_timescale gives the
 // server after a hitch.
 function setCvar(v, value) {
@@ -748,7 +748,7 @@ function setCvar(v, value) {
 // Runs one network frame of dt real seconds and returns the stored msec
 function sendFrame(dt) {
   _Host_FilterTime(dt);
-  cl.movemessages = 0; // CL_SendMove drops the first two: nothing is sent
+  cl.movemessages = 0; // clSendMove drops the first two: nothing is sent
   const before = clGetOutgoingSequence();
   _Host_NetFrame();
   if (clGetOutgoingSequence() === before) {
@@ -807,7 +807,7 @@ Deno.test("a timescaled hitch is predicted for its whole length, past 255 ms", (
 
 Deno.test("the predicted command holds the move shorts the server reads", () => {
   withConnected(() => {
-    cl.movemessages = 0; // CL_SendMove drops the first two: nothing is sent
+    cl.movemessages = 0; // clSendMove drops the first two: nothing is sent
     clSendMove({ forwardmove: 200.7, sidemove: -100.6, upmove: 40000.5 });
     const cmd = clGetFrame(clGetOutgoingSequence() - 1).cmd;
     // msgWriteShort truncates toward zero and keeps 16 bits
@@ -855,7 +855,7 @@ Deno.test("unscaled ticks still cap at 100 ms", () => {
 
 // Netcode metrics (Phase 9 step 9.3)
 
-/** A svc_playerinfo, as CL_ParsePlayerInfo hands it over */
+/** A svc_playerinfo, as clParsePlayerInfo hands it over */
 function playerInfo(playernum, origin) {
   const zero = [0, 0, 0];
   clSetPlayerInfo(playernum, origin, zero, 0, 0, 0, 0, 0, 0, null, 1, 0);
@@ -863,7 +863,7 @@ function playerInfo(playernum, origin) {
 
 /**
  * One server datagram acknowledging a command, in cl_parse.ts's order:
- * clientdata (the ack, then CL_SetServerState with the previous origin), then
+ * clientdata (the ack, then clSetServerState with the previous origin), then
  * the view player's playerinfo.
  */
 function serverAck(sequence, previous, origin) {
@@ -928,7 +928,7 @@ Deno.test("a move that was never predicted records no error", () => {
     clSetServerState(start, [0, 0, 0], true);
     forwardCommand(1);
     forwardCommand(1.01);
-    serverAck(1, start, [50, 0, 24]); // acknowledged before CL_PredictMove
+    serverAck(1, start, [50, 0, 24]); // acknowledged before clPredictMove
 
     // a slot predicted before a reset doesn't count for the new sequence
     forwardCommand(1.02);
@@ -1204,7 +1204,7 @@ function moved(...lengths) {
   return state;
 }
 
-/** One CL_PredictUsercmd of msec, forward from START, and the end origin */
+/** One clPredictUsercmd of msec, forward from START, and the end origin */
 function predictOnce(msec, spectator) {
   const from = new PlayerState();
   from.origin.set(START);
@@ -1634,7 +1634,7 @@ Deno.test("a closing door is predicted to push the player", () => {
 function drawnLift() {
   const ent = clEntities[2];
   ent.model = cl.modelPrecache[1];
-  ent.origin.fill(0); // where CL_RelinkEntities would have lerped it
+  ent.origin.fill(0); // where clRelinkEntities would have lerped it
   clPredictMove();
   assertNear(clSimorg[2] - ent.origin[2], onLift(0)[2], 0.1);
   return ent.origin[2];

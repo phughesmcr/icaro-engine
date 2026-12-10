@@ -36,7 +36,7 @@ const gl_rsurf = await import("../../src/render/gl_rsurf.ts");
 const gl_lightmap = await import("../../src/render/gl_lightmap.ts");
 const { cl } = await import("../../src/core/client/client.ts");
 const gl_rmain = await import("../../src/render/gl_rmain.ts");
-// What CL_Host_Register and Renderer.init do (docs/design/engine-interfaces.md 2.1,
+// What clHostRegister and Renderer.init do (docs/design/engine-interfaces.md 2.1,
 // 2.2): bind the client's frame and world, register the model uploader
 const { R_BindScene } = await import("../../src/core/draw/r_bind.ts");
 const { clFrame, clWorld } = await import(

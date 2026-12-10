@@ -481,7 +481,7 @@ export function pscriptPrecacheEffect(name: string): void {
   const config = name.slice(0, dot);
   if (implicit.has(config)) return;
   implicit.add(config);
-  // else PScript_EnsureConfigs takes it with the rest
+  // else pscriptEnsureConfigs takes it with the rest
   if (loadedDesc === null || loadedDesc.split(/\s+/).includes(config)) return;
   loadConfigs([config], loadGeneration).catch((e) =>
     conDPrintf("particle configs: %s\n", String(e))

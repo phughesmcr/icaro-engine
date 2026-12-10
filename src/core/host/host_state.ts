@@ -33,7 +33,7 @@ export interface host_timing_t {
    */
   host_netinterval: number;
   /**
-   * The length of this frame's tick, which CL_SendMove sends as msec. It
+   * The length of this frame's tick, which clSendMove sends as msec. It
    * equals host_frametime when isolation is off.
    */
   host_netframetime: number;

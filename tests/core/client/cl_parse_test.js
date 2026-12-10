@@ -153,7 +153,7 @@ async function lazyMapCase(write, check) {
     cls.signon = 0;
     cls.demonum = -1;
     cls.demoplayback = false;
-    szAlloc(cls.message, 1024); // CL_Init allocates it
+    szAlloc(cls.message, 1024); // clInit allocates it
     COM_SetLooseFileBasePath(tempDir + "/");
 
     msgState.net_message = net.net_message; // Host_Init does this
@@ -593,7 +593,7 @@ Deno.test("svc_setview refuses a number no entity can have", () => {
 
 Deno.test("svc_setview may name an entity no update has reached yet", () => {
   withServerBytes(15, setviewThenDamage(0x88, 0x13), () => {
-    clParseServerMessage(); // V_ParseDamage reads the entity's origin
+    clParseServerMessage(); // vParseDamage reads the entity's origin
     assertEqual(cl.viewentity, 5000, "view entity");
     assert(client.clEntities[5000] !== undefined, "no entity 5000");
   });
@@ -764,7 +764,7 @@ Deno.test("a hello with 255 maxclients, QSS's most, gets as many slots", () => {
   }
 });
 
-// Fuzzed server messages (S10): CL_ParseServerMessage on a client connected
+// Fuzzed server messages (S10): clParseServerMessage on a client connected
 // over a fake driver, with the base's start map's precaches.
 
 /**
@@ -996,7 +996,7 @@ async function fuzzServerMessages(protocol, flagList, count) {
   /** The client as it is in a level on a remote server */
   function connect() {
     // as after a real drop, a refused message leaves nothing behind;
-    // CL_ClearState takes about 1 ms, so the cases the client read share it
+    // clClearState takes about 1 ms, so the cases the client read share it
     if (dirty) clClearState();
     dirty = false;
     clClearStuffText();
@@ -1008,7 +1008,7 @@ async function fuzzServerMessages(protocol, flagList, count) {
     cl.scores = [new client.Scoreboard()];
     cl.viewentity = 1;
     if (sock === null || sock.disconnected) {
-      // CL_Disconnect closes it
+      // clDisconnect closes it
       sock = openSocket({ driver: net.MAX_NET_DRIVERS - 1, address: "fuzz" });
     }
     cls.state = ca_connected;
@@ -1020,13 +1020,13 @@ async function fuzzServerMessages(protocol, flagList, count) {
 
   // The clock stands still: the fuzz socket never hears from its driver, so by
   // the wall clock NET_GetMessage times it out (net_messagetimeout) once a
-  // slow run has been going that long, in CL_KeepaliveMessage
+  // slow run has been going that long, in clKeepaliveMessage
   Sys_SetClockOverride(() => 1);
 
   const savedDriver = net.net_drivers[net.MAX_NET_DRIVERS - 1];
   net.net_drivers[net.MAX_NET_DRIVERS - 1] = {
     initialized: true,
-    // CL_KeepaliveMessage reads and writes while a serverinfo loads
+    // clKeepaliveMessage reads and writes while a serverinfo loads
     QGetMessage: () => 0,
     CanSendMessage: () => true,
     QSendMessage: () => 1,

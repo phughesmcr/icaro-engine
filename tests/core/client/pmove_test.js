@@ -109,7 +109,7 @@ Deno.test("PM_PlayerMove keeps backed-up fraction aligned with endpos", () => {
   }
 });
 
-// the object-tree walk PM_HullPointContents flattened
+// the object-tree walk pmHullPointContents flattened
 function ref_contents(hull, num, p) {
   while (num >= 0) {
     const node = hull.clipnodes[num];
@@ -221,7 +221,7 @@ function sameTrace(pm, sv, where) {
   }
 }
 
-// a box hull built the way PM_InitBoxHull builds it, as plain objects
+// a box hull built the way pmInitBoxHull builds it, as plain objects
 function ref_box(mins, maxs) {
   const clipnodes = [], planes = [];
   for (let i = 0; i < 6; i++) {

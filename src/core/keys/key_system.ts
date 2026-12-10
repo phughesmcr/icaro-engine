@@ -50,7 +50,7 @@ import {
 import { type KeyBindingCommandArgs, KeyBindings } from "./key_bindings.ts";
 import { KeyEditor, type KeyHistoryDefaultStore } from "./key_editor.ts";
 
-/** Subset of `client_static_t` read by keyboard dispatch. */
+/** Subset of `ClientStatic` read by keyboard dispatch. */
 export interface KeyClientStatic {
   /** Connection state (`0` = `ca_disconnected`). */
   state: number;

@@ -11,14 +11,14 @@
 // each other) can all import it without joining that cycle or changing which
 // modules load, or in which order. The object is plain data, every field
 // initialised here in a fixed order and none behind an accessor: the entity
-// loops read cl_numvisedicts for every entity they add.
+// loops read clNumvisedicts for every entity they add.
 
 import type { Renderer } from "../draw/render_port.ts";
 
 export interface ClState {
   /**
    * Entities in cl_visedicts this frame (cl_main.c). CL_RelinkEntities,
-   * CL_UpdateTEnts and R_StoreEfrags append to it, so callers read it afresh.
+   * clUpdateTEnts and R_StoreEfrags append to it, so callers read it afresh.
    * @see WinQuake/cl_main.c cl_numvisedicts
    */
   clNumvisedicts: number;
@@ -43,7 +43,7 @@ export interface ClState {
   /**
    * cl_main.c CL_Disconnect (extern'd in client.h), for cl_input.ts,
    * cl_demo.ts and cl_parse.ts, which don't import cl_main.ts (it imports
-   * them). CL_Init sets it; before that it does nothing.
+   * them). clInit sets it; before that it does nothing.
    */
   clDisconnect: () => void;
   /** cl_main.c CL_ClearState, for cl_parse.ts; set by CL_Init */

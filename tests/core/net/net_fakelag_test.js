@@ -320,7 +320,7 @@ Deno.test("a connection that completes later is faked too", async () => {
 });
 
 /**
- * CL_SendMove every 20 ms for a second, to a server with no delay of its own
+ * clSendMove every 20 ms for a second, to a server with no delay of its own
  * that answers each move with a snapshot acknowledging its transport sequence.
  * cl.mtime[0], which clc_move echoes, carries the command's sequence. Calls
  * onSnapshot with the command the delivered snapshot answers.
@@ -392,7 +392,7 @@ Deno.test("a delayed move is acknowledged by the snapshot that answers it", () =
     setFake(100, 0, 0);
     let snapshots = 0;
     playMoves(sock, (move) => {
-      // as CL_RelinkEntities does on parsing a snapshot
+      // as clRelinkEntities does on parsing a snapshot
       pred.clAcknowledgeTransportSequence(
         sock.ackSequence,
         host_timing.realtime,

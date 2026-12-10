@@ -654,7 +654,7 @@ export function svMoveAllowed(client: Client, now: number): boolean {
 // and svPhysicsClient a frame with the newest. The player's physics are
 // still NetQuake's: each move is one SV_ClientThink and SV_Physics_Client
 // with host_frametime set to its length, which is what the client's
-// prediction (pmove.ts PM_NQ_PlayerMove) runs for it.
+// prediction (pmove.ts pmNQPlayerMove) runs for it.
 
 /** One move of a clc_move */
 interface SvMove {
@@ -704,10 +704,10 @@ export const SV_MOVE_LEAD = 0.25;
  */
 export const SV_MOVE_LAG = 0.25;
 // The longest step a move runs as: longer ones split in halves, as
-// CL_PredictUsercmd splits them (Host_FilterTime's 0.1 s clamp)
+// clPredictUsercmd splits them (Host_FilterTime's 0.1 s clamp)
 const SV_MOVE_STEP_MSEC = 100;
 // The longest move read, in ms. No 255 cap: host_timescale can make a tick
-// longer (cl_input.ts CL_SendMove).
+// longer (cl_input.ts clSendMove).
 const SV_MOVE_MAX_MSEC = 1000;
 
 // The seconds the server has run moves for: svRunClients adds each frame's

@@ -338,9 +338,9 @@ export function R_SetFrustum(): void {
  * Renderer.beginView (docs/design/engine-interfaces.md 2.3): the head of C's
  * R_SetupFrame that the client needs back before it draws. Returns 0 when
  * R_RenderView would draw nothing (r_norefresh, or no world yet), so
- * V_RenderView skips V_SetContentsColor and V_CalcBlend as R_SetupFrame did.
+ * vRenderView skips vSetContentsColor and vCalcBlend as R_SetupFrame did.
  * Otherwise sets r_origin and the view leaf and returns the leaf's contents,
- * which V_RenderView hands to V_SetContentsColor before V_CalcBlend.
+ * which vRenderView hands to vSetContentsColor before vCalcBlend.
  *
  * Behaviour change (§4.5): the view leaf and r_origin are set before
  * R_PushDlights, R_AnimateLight and the r_framecount increment rather than
@@ -384,7 +384,7 @@ export function R_BeginView(vieworg: Vec3Read): number {
     r_state.r_viewleaf = Mod_PointInLeaf(r_origin, r_bound.r_world.worldmodel);
   }
 
-  // R_SetupFrame passed 0 with no leaf, which V_SetContentsColor treats as
+  // R_SetupFrame passed 0 with no leaf, which vSetContentsColor treats as
   // empty; CONTENTS_EMPTY keeps 0 free to mean "won't draw".
   return r_state.r_viewleaf ? r_state.r_viewleaf.contents : CONTENTS_EMPTY;
 }
@@ -492,7 +492,7 @@ export function R_SetupGL(): void {
   // Build orientation using angleVectors to get forward/right/up
   // Deviation (web-only): in XR the headset supplies pitch, so the rig takes
   // only yaw (and roll) from the body. cl.viewangles pitch can be non-zero
-  // (svc_setangle, V_DriftPitch toward idealpitch, the chase camera) and
+  // (svc_setangle, vDriftPitch toward idealpitch, the chase camera) and
   // would tilt the world around the player.
   if (isXRActive()) {
     _setupgl_angles[0] = 0;
@@ -755,7 +755,7 @@ export function R_DrawViewModel(): void {
     return;
   }
 
-  // Decision 7: the client decides (V_RenderView: !chase_active, no
+  // Decision 7: the client decides (vRenderView: !chase_active, no
   // IT_INVISIBILITY, STAT_HEALTH > 0), as C reads cl.items and cl.stats here.
   if (r_bound.r_frame === null || r_bound.r_frame.drawviewmodel === false) {
     return;
@@ -1562,7 +1562,7 @@ export function R_PolyBlend(): void {
     polyBlendCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
     const geometry = new THREE.PlaneGeometry(2, 2);
-    // toneMapped: false draws R_PolyBlend's glColor4fv( v_blend ) as is, as
+    // toneMapped: false draws R_PolyBlend's glColor4fv( vBlend ) as is, as
     // GLQuake does. (The gamma cvar is gl_gamma.ts's pass, which runs after.)
     const material = GL_CreatePolyBlendMaterial();
     polyBlendMesh = new THREE.Mesh(geometry, material);
@@ -1831,7 +1831,7 @@ export function R_RenderView(): void {
   r_state.mirror = false;
 
   // Draw screen blend overlay AFTER main scene (damage flash, powerups, underwater tint).
-  // In XR this only hands v_blend to XR_RenderHUD, which draws it.
+  // In XR this only hands vBlend to XR_RenderHUD, which draws it.
   R_PolyBlend();
 
   R_PostprocessEndView(vid_state.renderer);
@@ -1888,10 +1888,10 @@ function R_Mirror() {
   _mirrorHide[0] = cl && cl.viewent ? cl.viewent._aliasMesh : null;
 
   // gl_rmain.c: the player is added to the entity list for the reflected
-  // view (cl_visedicts[cl_numvisedicts++] = &cl_entities[cl.viewentity]).
+  // view (clVisedicts[clNumvisedicts++] = &clEntities[cl.viewentity]).
   // Here its mesh joins the scene for the reflection pass only, unless the
   // chase camera has already drawn it this frame. It is drawn at the view
-  // entity's origin, the server's (CL_LinkPlayers): with client prediction
+  // entity's origin, the server's (clLinkPlayers): with client prediction
   // the reflection trails the predicted camera by about one round trip.
   const ent: RenderEntity | null = cl != null && clEntities != null ?
     clEntities[cl.viewentity] :
@@ -1948,7 +1948,7 @@ export function R_Init(): void {
   r_state.r_worldentity = new Entity();
 
   // johnfitz -- lerping; QS registers r_lerpmodels and r_lerpmove here too,
-  // but CL_Init registers them: the client's relink reads them, and a host
+  // but clInit registers them: the client's relink reads them, and a host
   // with no renderer (headless) still runs it (docs/design/engine-interfaces.md 2.5)
   cvarRegisterVariable(r_nolerp_list);
   // QuakeSpasm and Ironwail register this in gl_rmisc.c R_Init
@@ -2016,7 +2016,7 @@ export function R_NewMap(): void {
   R_ClearParticles();
 
   // Clean up all cached entity resources from the previous map. Static
-  // entities keep their JS identity across CL_ClearState, so invalidate the
+  // entities keep their JS identity across clClearState, so invalidate the
   // owner-side caches as well as the scene tracking sets.
   const geometries = new Set<THREE.BufferGeometry>();
   const materials = new Set<THREE.Material>();

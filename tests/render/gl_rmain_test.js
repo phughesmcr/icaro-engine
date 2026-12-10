@@ -64,7 +64,7 @@ Deno.test("viewmodel uses the registered chase camera cvar", () => {
       },
     });
 
-    // the client decides (V_RenderView fills the frame from V_DrawViewModel)
+    // the client decides (vRenderView fills the frame from vDrawViewModel)
     cvar.cvarSet("chase_active", "1");
     assertEqual(view.vDrawViewModel(), false, "chase view");
     clFrame.drawviewmodel = view.vDrawViewModel();

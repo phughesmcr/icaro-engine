@@ -64,7 +64,7 @@ import { clState } from "./cl_state.ts";
 
 export { vBlend };
 
-// Lazy-loaded Chase_Update (avoids circular dependency: in_web.ts → view.ts → chase.ts → client.ts)
+// Lazy-loaded chaseUpdate (avoids circular dependency: in_web.ts → view.ts → chase.ts → client.ts)
 let _Chase_Update: (() => void) | null = null;
 
 // The view is allowed to move slightly from it's true position for bobbing,
@@ -166,7 +166,7 @@ export const r_viewmodel_quake = new Cvar(
 
 //johnfitz -- copied from cl.punchangle. 0 is current, 1 is previous value.
 // Never the same unless the map just loaded. v_punchtime is Ironwail's
-// cl.punchtime, kept here because client_state_t lives in client.ts.
+// cl.punchtime, kept here because ClientState lives in client.ts.
 /** @see QuakeSpasm Quake/view.c v_punchangles */
 const vPunchangles = [new Float32Array(3), new Float32Array(3)];
 let vPunchtime = 0;
@@ -178,13 +178,13 @@ let vDmgRoll = 0;
 /** @see WinQuake/view.c v_dmg_pitch */
 let vDmgPitch = 0;
 
-// Cached buffers for V_ParseDamage (Golden Rule #4)
+// Cached buffers for vParseDamage (Golden Rule #4)
 const _damageFrom = new Float32Array(3);
 const _damageForward = new Float32Array(3);
 const _damageRight = new Float32Array(3);
 const _damageUp = new Float32Array(3);
 
-// Cached buffers for V_CalcRefdef (Golden Rule #4)
+// Cached buffers for vCalcRefdef (Golden Rule #4)
 const _calcrefdefForward = new Float32Array(3);
 const _calcrefdefRight = new Float32Array(3);
 const _calcrefdefUp = new Float32Array(3);
@@ -193,9 +193,9 @@ const _calcrefdefOrigin = new Float32Array(3);
 
 /**
  * True when the view should follow the QuakeWorld-style predicted state
- * (cl_simorg/cl_simangles/cl_simvel). Those are only written by
- * CL_PredictMove, which doesn't run with a local server or during demo
- * playback; there the view uses cl_entities[cl.viewentity] and cl state,
+ * (clSimorg/clSimangles/clSimvel). Those are only written by
+ * clPredictMove, which doesn't run with a local server or during demo
+ * playback; there the view uses clEntities[cl.viewentity] and cl state,
  * as WinQuake's view.c does.
  */
 export function vUsePrediction(): boolean {
@@ -203,7 +203,7 @@ export function vUsePrediction(): boolean {
     (cl_nopred.value === 0) && clState.clPredictionActive;
 }
 
-// V_CalcBob
+// vCalcBob
 let _bobtime = 0;
 let _bob = 0;
 
@@ -456,7 +456,7 @@ function buildGammaTable(g: number): void {
   }
 }
 
-// V_CheckGamma
+// vCheckGamma
 let _oldgammavalue = 0;
 
 /** @see WinQuake/view.c V_CheckGamma */
@@ -513,7 +513,7 @@ export function vParseDamage(): void {
 
   // calculate view angle kicks
   // QuakeWorld uses predicted origin and angles; WinQuake uses
-  // cl_entities[cl.viewentity] (the only valid state without prediction)
+  // clEntities[cl.viewentity] (the only valid state without prediction)
   const usePrediction = vUsePrediction();
   const ent = clEntities[cl.viewentity];
 
@@ -554,7 +554,7 @@ function vBonusFlashF() {
   cl.cshifts[CSHIFT_BONUS].percent = 50;
 }
 
-// V_SetContentsColor
+// vSetContentsColor
 //
 // Underwater, lava, etc each has a color shift
 const CONTENTS_EMPTY = -1;
@@ -698,7 +698,7 @@ function angledelta(a: number): number {
   return result;
 }
 
-// CalcGunAngle
+// calcGunAngle
 let _gunOldyaw = 0;
 let _gunOldpitch = 0;
 
@@ -839,7 +839,7 @@ export function vCalcIntermissionRefdef(): void {
   // intermission camera's mangle (MOVETYPE_NONE keeps them there).
   // cl.viewangles can't be used: the mouse still moves them.
   // On the NQ entity path ent.angles holds those server angles. On the
-  // packet-entity path players carry no angles and V_CalcRefdef rewrites
+  // packet-entity path players carry no angles and vCalcRefdef rewrites
   // ent.angles from cl.viewangles, so use the angles of the last
   // svc_setangle, which QuakeC sends with the same mangle (fixangle).
   vectorCopy(
@@ -857,7 +857,7 @@ export function vCalcIntermissionRefdef(): void {
   }
 }
 
-// V_CalcRefdef
+// vCalcRefdef
 let _oldz = 0;
 
 /**
@@ -1072,7 +1072,7 @@ export function vRenderView(): void {
   Fog_FillFrame();
 
   // gl_rmain.c R_SetupFrame finds the view leaf and calls V_SetContentsColor
-  // and V_CalcBlend; through the port the renderer returns the leaf's
+  // and vCalcBlend; through the port the renderer returns the leaf's
   // contents and the client runs them. 0 means R_RenderView will return
   // early (r_norefresh, no world), which left the blend alone before too.
   // Deviation (engine-interfaces 4.5): the two calls now run before
@@ -1138,7 +1138,7 @@ export function vInit(): void {
   cvarRegisterVariable(v_gamma);
   cvarRegisterVariable(v_contrast);
 
-  // Lazy-load Chase_Update to avoid circular dependency
+  // Lazy-load chaseUpdate to avoid circular dependency
   import("./chase.ts").then((mod) => {
     _Chase_Update = mod.chaseUpdate;
   });

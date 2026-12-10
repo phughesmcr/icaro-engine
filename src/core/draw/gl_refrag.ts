@@ -120,7 +120,7 @@ function BOX_ON_PLANE_SIDE(
  * gl_rmisc.c R_NewMap: "clear out efrags in case the level hasn't been
  * reloaded". Split out so a client with no renderer (the headless host) still
  * clears them: Mod_ForName keeps the world model across a reload of the same
- * map, and a leaf list left pointing at efrags CL_ClearState has recycled
+ * map, and a leaf list left pointing at efrags clClearState has recycled
  * could link an efrag to itself.
  */
 export function R_ClearLeafEfrags(
@@ -175,7 +175,7 @@ export function R_RemoveEfrags(ent: Entity): void {
 // Deliberate deviation, from QuakeSpasm (gl_refrag.c R_GetEfrag): id stops
 // with "Too many efrags!" once its MAX_EFRAGS pool is used up. With
 // MAX_STATIC_ENTITIES raised to 4096, grow the free list in batches instead.
-// CL_ClearState rebuilds the free list from cl_efrags only, so the extra
+// clClearState rebuilds the free list from clEfrags only, so the extra
 // efrags last until the next map, as QuakeSpasm's hunk allocations do.
 const EXTRA_EFRAGS = 128;
 
@@ -305,7 +305,7 @@ export function R_StoreEfrags(
       clNumvisedicts < MAX_VISEDICTS
     ) {
       // QSS: a model its r_effect replaces is only its particles
-      // (CL_EmitStatics sets the flag, and goes by visframe)
+      // (clEmitStatics sets the flag, and goes by visframe)
       if (!pent.replacedByEffect) {
         clVisedicts[clNumvisedicts] = pent;
         clNumvisedicts++;

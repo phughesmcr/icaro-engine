@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 // Origin: Icaro
 // Reconnect after a lost multiplayer connection. WinQuake treats a dead
-// connection as fatal (Host_Error in CL_ReadFromServer). A browser loses its
+// connection as fatal (Host_Error in clReadFromServer). A browser loses its
 // connection far more often: iOS freezes a background page, or the phone
 // moves from Wi-Fi to cellular. This module remembers the address of the
 // remote server the client joined and, when the connection is lost (not when
@@ -12,20 +12,20 @@
 // Browser-hosted WebRTC rooms ("rtc:<code>") are retried the same way: each
 // attempt joins the room by code through the lobby again and offers the host a
 // new peer connection (net_webrtc.ts). When the lobby says the room is gone
-// (its host left), the driver calls CLR_GiveUp, which ends the retries at once
+// (its host left), the driver calls clrGiveUp, which ends the retries at once
 // with that reason instead of running through the remaining attempts.
 //
 // The same retries bring a client back after it left on purpose to download
-// the server's map (CLR_PrepareRejoin, cl_parse.ts): one failed connect there,
+// the server's map (clrPrepareRejoin, cl_parse.ts): one failed connect there,
 // such as a WebRTC channel that never opens, would otherwise leave it dropped.
 //
 // While connected, it also tells the player when the server goes quiet
-// (CLR_StallCheck): a browser-hosted room stops when its host's tab is hidden
+// (clrStallCheck): a browser-hosted room stops when its host's tab is hidden
 // or the host's phone locks, and the joiner would otherwise see a frozen game
 // with no word until net_messagetimeout (65 s) ends it.
 //
-// The module touches no browser global at import time: CL_Init calls
-// CLR_Init, which registers the page listeners if the page has them.
+// The module touches no browser global at import time: clInit calls
+// clrInit, which registers the page listeners if the page has them.
 
 import { NET_RegisterPort } from "../../platform/net/net_framing.ts";
 
@@ -58,7 +58,7 @@ export const CLR_STALL_MS = 3000;
 /** How often a connected client checks for silence. */
 export const CLR_STALL_POLL_MS = 1000;
 
-// Dependencies, set by CLR_Init (cl_main.ts; tests pass fakes):
+// Dependencies, set by clrInit (cl_main.ts; tests pass fakes):
 //   connect( host )  async; true when the connect succeeded (quiet: shows no menu)
 //   canReconnect()   false in a local game or demo, or when dedicated
 //   isHidden()       true while the page is in the background
@@ -81,11 +81,11 @@ export interface ClrDeps {
   setTimer: (fn: () => void, ms: number) => ClrTimer;
   clearTimer: (id: ClrTimer) => void;
 }
-/** Timer handle returned by clr_deps_t.setTimer. */
+/** Timer handle returned by ClrDeps.setTimer. */
 export type ClrTimer = ReturnType<typeof setTimeout>;
 let deps: ClrDeps | null = null;
 
-/** A retry or stall check ran before CLR_Init installed the dependencies */
+/** A retry or stall check ran before clrInit installed the dependencies */
 export class ReconnectNotReadyError extends Error {
   constructor() {
     super("cl_reconnect used before CLR_Init");
@@ -93,7 +93,7 @@ export class ReconnectNotReadyError extends Error {
   }
 }
 
-/** The dependencies, for code that runs only after CLR_Init */
+/** The dependencies, for code that runs only after clrInit */
 function clrDeps(): ClrDeps {
   if (deps === null) throw new ReconnectNotReadyError();
   return deps;
@@ -267,7 +267,7 @@ function _schedule(ms: number) {
   timer = clrDeps().setTimer(_attempt, ms);
 }
 
-/** The connection died (CL_Disconnect saw it). Start the retries. */
+/** The connection died (clDisconnect saw it). Start the retries. */
 export function clrConnectionLost(): boolean {
   if (clrCanReconnect() === false) {
     clrCancel();
@@ -276,7 +276,7 @@ export function clrConnectionLost(): boolean {
 
   if (phase !== "idle") return true;
 
-  // CLR_CanReconnect returned true: deps and session are set
+  // clrCanReconnect returned true: deps and session are set
   const d = clrDeps();
   if (d.now() - connectedAt >= CLR_STABLE_MS) attempts = 0;
   if (attempts >= CLR_MAX_ATTEMPTS) {
@@ -297,7 +297,7 @@ async function _attempt() {
   timer = null;
   if (session === null) return;
 
-  // Only deps.setTimer (set by CLR_Init) or CLR_OnWake (checks deps) run this
+  // Only deps.setTimer (set by clrInit) or clrOnWake (checks deps) run this
   const d = clrDeps();
   if (d.canReconnect() === false) {
     clrCancel();
@@ -362,7 +362,7 @@ export function clrPrepareRejoin(host: string): (() => void) | null {
   const myEpoch = epoch;
   return () => {
     if (
-      // deps is never reset to null once set (CLR_PrepareRejoin checked it)
+      // deps is never reset to null once set (clrPrepareRejoin checked it)
       myEpoch !== epoch || phase !== "idle" ||
       clrDeps().canReconnect() === false
     ) return;
