@@ -7,7 +7,7 @@ the seams (**Done (#799)**), the port driver (**Done (#800)**), the engine
 hooks the Worker needs (**Done (#825)**) and single player in the Worker, off
 by default (**Done (#883)**), the seams rooms need (**Done (#891)**) and
 rooms in the Worker (**Done (#896)**), and the Worker is the default
-(**Done (#PR5)**).
+(**Done (#898)**).
 Option B of
 `browser-hosted-rooms.md` ("Where the host's server runs"), for single player
 as well as rooms.
@@ -366,7 +366,7 @@ connections stay on the page (`net_rtclobby.ts`, `net_webrtc.ts`). Two steps:
      wired through the server Worker's port, `-listen` and `maxplayers`
      lifted, the room's teardown on the page, `host_hidden.ts`'s notices
      and warning; a two-tab check.
-5. **Default on** (**Done (#PR5)**): `host_serverworker 1`, docs (this file's status,
+5. **Default on** (**Done (#898)**): `host_serverworker 1`, docs (this file's status,
    `browser-hosted-rooms.md`, `architecture-plan.md`).
 6. **Later**: transferred data channels.
 

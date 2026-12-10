@@ -167,7 +167,7 @@ game in, not to be a package that games depend on. "Measured again (10.11)", at
 the end of Phase 10, has the numbers and what is left.
 
 The local server runs in a Worker by default (`docs/design/server-worker.md`,
-approved 2026-12-10; **Done (#PR5)**), single player and browser-hosted rooms
+approved 2026-12-10; **Done (#898)**), single player and browser-hosted rooms
 alike; `host_serverworker 0` or `?serverworker=0` keeps it on the page, and the
 agent API and the desktop app keep it there. The client, menus, input and
 WebRTC lobby read the tab's server through `localServer()`
