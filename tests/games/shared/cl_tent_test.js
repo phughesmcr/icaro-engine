@@ -179,6 +179,55 @@ Deno.test("a loaded effect of a temp entity's name draws it", async () => {
   }
 });
 
+Deno.test("DarkPlaces temp entities run the effects of their TE_ names", async () => {
+  const script = await import("../../../src/core/client/part_script.ts");
+  const desc = script.r_particledesc.string;
+  const saved = msgState.net_message;
+  const sb = new common.SizeBuf();
+  common.szAlloc(sb, 64);
+  const spawned = (type, rest) => {
+    script.particles.count = 0;
+    common.szClear(sb);
+    common.msgWriteByte(sb, type);
+    for (let i = 0; i < 3; i++) common.msgWriteCoord(sb, 8);
+    rest(sb);
+    common.msgBeginReading();
+    CL_ParseTEnt();
+    return script.particles.count;
+  };
+  const bytes = (...values) => (m) => {
+    for (const v of values) common.msgWriteByte(m, v);
+  };
+  try {
+    msgState.net_message = sb;
+    script.pscriptClearParticles();
+    script.r_particledesc.string = "classic";
+    // the first one settles what is loaded
+    assertEqual(spawned(te.TEDP_SMALLFLASH, bytes()), 0, "no effect yet");
+    script.pscriptAddEffectInfo(
+      "effectinfo",
+      ["BLOOD", "SPARK", "SMALLFLASH", "FLAMEJET", "PLASMABURN"].map((n, i) =>
+        `effect TE_${n}\ntype spark\ncountabsolute ${i + 1}\n`
+      ).join(""),
+      null,
+    );
+    // a direction and a count of 1
+    assertEqual(spawned(te.TEDP_BLOOD, bytes(0, 0, 1, 1)), 1);
+    assertEqual(spawned(te.TEDP_SPARK, bytes(0, 0, 1, 1)), 2);
+    assertEqual(spawned(te.TEDP_SMALLFLASH, bytes()), 3);
+    const jet = (m) => {
+      for (let i = 0; i < 3; i++) common.msgWriteCoord(m, 0);
+      common.msgWriteByte(m, 1);
+    };
+    assertEqual(spawned(te.TEDP_FLAMEJET, jet), 4);
+    assertEqual(spawned(te.TEDP_PLASMABURN, bytes()), 5);
+  } finally {
+    msgState.net_message = saved;
+    script.r_particledesc.string = desc;
+    script.pscriptClearParticles();
+  }
+});
+
 /** All that is below z 0 is solid */
 function floorWorld() {
   const plane = {
