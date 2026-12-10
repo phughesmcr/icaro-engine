@@ -15,6 +15,7 @@ import {
   gl_doubleeyes,
   gl_finish,
   gl_flashblend,
+  gl_fullbrights,
   gl_keeptjunctions,
   gl_max_size,
   gl_nocolors,
@@ -169,6 +170,7 @@ export function R_Init(): { particleTexture: THREE.DataTexture } {
   // gl_overbright for R_RebuildAllLightmaps instead of a cvar callback
   cvarRegisterVariable(gl_overbright);
   cvarRegisterVariable(gl_overbright_models);
+  cvarRegisterVariable(gl_fullbrights);
   cvarRegisterVariable(r_drawentities);
   cvarRegisterVariable(r_drawviewmodel);
   cvarRegisterVariable(r_shadows);

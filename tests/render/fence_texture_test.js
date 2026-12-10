@@ -229,6 +229,10 @@ Deno.test("'{' textures make index 255 transparent and alpha-test it", () => {
       255,
       "plain fullbright map: index 255 is a fullbright texel",
     );
+    // opaque everywhere, which gl_fullbrights 0 reads to put the colours back
+    for (let i = 0; i < SIZE * SIZE; i++) {
+      assertEqual(plain._fullbright.image.data[i * 4 + 3], 255, `alpha ${i}`);
+    }
 
     // "detect false alpha cases": a '{' texture with no index 255 is opaque
     assertEqual(solid._cutout, undefined, "no transparent texel, no cutout");

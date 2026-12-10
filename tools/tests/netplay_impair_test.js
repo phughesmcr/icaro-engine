@@ -3,20 +3,22 @@
 import { netplay_delay_line } from "../netplay/impair.ts";
 import { assert, assertEqual } from "../../tests/support/assert.js";
 
-const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
 Deno.test("held deliveries keep their order, and each has a task of its own", async () => {
   const delays = [30, 5, 5];
   const line = netplay_delay_line(() => delays.shift());
   const seen = [];
+  const last = Promise.withResolvers();
   for (const name of ["a", "b", "c"]) {
     line.push(() => {
       seen.push(name);
-      queueMicrotask(() => seen.push(name + " handled"));
+      queueMicrotask(() => {
+        seen.push(name + " handled");
+        if (name === "c") last.resolve();
+      });
     });
   }
   assertEqual(seen.length, 0, "held");
-  await wait(80);
+  await last.promise;
   assertEqual(seen.join(), "a,a handled,b,b handled,c,c handled");
 });
 

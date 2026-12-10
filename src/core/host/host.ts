@@ -343,9 +343,8 @@ let host_savedconfig_done = false;
 // Saved configs. QuakeSpasm writes config.cfg, and writeconfig's files, into
 // com_gamedir, and exec reads the first one on the search path, so each game
 // directory has its own, and one without reads that of a directory below it,
-// down to id1's. Here they are settings-store keys: id1's are the keys from
-// before there was one per directory, so an existing player's config is
-// id1's. Every ?base= content is id1.
+// down to id1's. Here they are settings-store keys: id1's carry no directory
+// suffix. Every ?base= content is id1.
 
 const CONFIG_STORAGE_KEY = "quake_config";
 

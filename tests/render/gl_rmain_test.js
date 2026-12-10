@@ -472,6 +472,18 @@ Deno.test("R_SetupAliasLighting: floors and dlights lift every channel alike", (
     assertEqual(c[1], 256 / 200, "flame g");
     assertEqual(c[2], 256 / 200, "flame b");
   });
+
+  // gl_fullbrights 0: the torch is lit as any model
+  const saved = glquake.gl_fullbrights.value;
+  try {
+    glquake.gl_fullbrights.value = 0;
+    withClient({ world: floor([60]) }, () => {
+      const { c } = shade(aliasEntityAliasTint("progs/flame.mdl"));
+      assertEqual(c[0], 60 / 200, "flame lit normally");
+    });
+  } finally {
+    glquake.gl_fullbrights.value = saved;
+  }
 });
 
 Deno.test("R_SetupAliasLighting: gl_overbright_models clamps the sum at 288 and lights torches", () => {

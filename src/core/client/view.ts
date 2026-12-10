@@ -173,10 +173,6 @@ let v_dmg_time = 0;
 let v_dmg_roll = 0;
 let v_dmg_pitch = 0;
 
-// r_refdef is imported from render.ts (the canonical source)
-// Re-export for backwards compat with modules that import from view.ts
-export { r_refdef };
-
 // Cached buffers for V_ParseDamage (Golden Rule #4)
 const _damage_from = new Float32Array(3);
 const _damage_forward = new Float32Array(3);
