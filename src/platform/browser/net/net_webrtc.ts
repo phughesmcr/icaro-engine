@@ -380,6 +380,8 @@ class RTCConnection {
   declare renewTimer: ReturnType<typeof setTimeout> | null;
   /** host on a page whose server is in a Worker: where its messages go */
   declare relayPeer: RTCRelayPeer | null;
+  /** host in a server Worker (RTC_AdoptPeer): its channels are proxies */
+  declare adopted: boolean;
 
   constructor(role: "host" | "client", remoteId: string, address: string) {
     this.role = role; // 'host' or 'client'
@@ -437,6 +439,7 @@ class RTCConnection {
     this.failTimer = null;
     this.renewTimer = null;
     this.relayPeer = null;
+    this.adopted = false;
   }
 }
 
@@ -615,6 +618,7 @@ export function RTC_SetHostRelay(relay: RTCHostRelay | null): void {
  */
 export function RTC_AdoptPeer(address: string): RTCAdoptedPeer {
   const conn = new RTCConnection("host", address, address);
+  conn.adopted = true;
   if (rtc_listening === true) {
     const old = rtc_peers.get(address);
     if (old !== undefined) {
@@ -2070,7 +2074,14 @@ function _RTC_CloseConnection(conn: RTCConnection) {
     rtc_closing.add(conn);
   }
 
-  if (conn.dead === true || _RTC_ChannelOpen(conn.reliable) === false) {
+  // A server Worker's joiner: its proxies close at once, after what was sent
+  // (the port keeps the order), and the page drains the real channel. The
+  // proxy's bufferedAmount includes what was just sent, so waiting for it to
+  // read 0 here would wait out RTC_CLOSE_FLUSH_MS.
+  if (
+    conn.adopted === true || conn.dead === true ||
+    _RTC_ChannelOpen(conn.reliable) === false
+  ) {
     _RTC_FinishClose(conn);
     return;
   }

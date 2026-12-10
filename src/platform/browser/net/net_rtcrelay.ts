@@ -82,6 +82,10 @@ export function RTCRelay_IsMessage(data: unknown): data is RTCRelayMessage {
 
 const noTransfer: Transferable[] = [];
 
+type RelayMsg = Extract<RTCRelayMessage, { k: "msg" }>;
+type RelayAck = Extract<RTCRelayMessage, { k: "ack" }>;
+type RelaySend = Extract<RTCRelayMessage, { k: "send" }>;
+
 /** The page's half: hand RTC_SetHostRelay its `relay`. */
 export function RTCRelay_Page(post: RTCRelayPost): {
   relay: RTCHostRelay;
@@ -92,6 +96,17 @@ export function RTCRelay_Page(post: RTCRelayPost): {
   const links = new Map<number, RTCRelayLink>();
   let nextId = 1;
   const transfer: Transferable[] = [];
+  // a packet's envelopes, reused: postMessage clones before it returns
+  const msg: RelayMsg = { t: "rtc", k: "msg", id: 0, r: false, data: "" };
+  const ack: RelayAck = {
+    t: "rtc",
+    k: "ack",
+    id: 0,
+    r: false,
+    n: 0,
+    amount: 0,
+    b: null,
+  };
 
   const relay: RTCHostRelay = {
     join(address, link) {
@@ -104,13 +119,15 @@ export function RTCRelay_Page(post: RTCRelayPost): {
         },
         message(r, data) {
           if (links.has(id) === false) return;
-          if (data instanceof ArrayBuffer) {
-            transfer[0] = data;
-            post({ t: "rtc", k: "msg", id, r, data }, transfer);
-          } else if (typeof data === "string") {
-            post({ t: "rtc", k: "msg", id, r, data }, noTransfer);
-          }
           // a Blob can't come: the channel's binaryType is arraybuffer
+          const buffer = data instanceof ArrayBuffer;
+          if (buffer === false && typeof data !== "string") return;
+          msg.id = id;
+          msg.r = r;
+          msg.data = data as ArrayBuffer | string;
+          if (buffer) transfer[0] = data as ArrayBuffer;
+          post(msg, buffer ? transfer : noTransfer);
+          msg.data = "";
         },
         drained(r, amount) {
           if (links.has(id)) {
@@ -136,15 +153,13 @@ export function RTCRelay_Page(post: RTCRelayPost): {
         );
         const b = typeof data === "string" ? null : data;
         if (b !== null) transfer[0] = b;
-        post({
-          t: "rtc",
-          k: "ack",
-          id: message.id,
-          r: message.r,
-          n: message.n,
-          amount,
-          b,
-        }, b !== null ? transfer : noTransfer);
+        ack.id = message.id;
+        ack.r = message.r;
+        ack.n = message.n;
+        ack.amount = amount;
+        ack.b = b;
+        post(ack, b !== null ? transfer : noTransfer);
+        ack.b = null;
       } else if (message.k === "close") {
         links.get(message.id)?.close();
       }
@@ -232,6 +247,15 @@ export function RTCRelay_Worker(
   const joiners = new Map<number, RelayJoiner>();
   const pools = new Map<number, ArrayBuffer[]>();
   const transfer: Transferable[] = [];
+  // a packet's envelope, reused: postMessage clones before it returns
+  const out: RelaySend = {
+    t: "rtc",
+    k: "send",
+    id: 0,
+    r: false,
+    data: "",
+    n: 0,
+  };
 
   function take(n: number): ArrayBuffer {
     let size = RTCRELAY_MIN_BUFFER;
@@ -262,10 +286,14 @@ export function RTCRelay_Worker(
   function join(id: number, address: string): void {
     const joiner: RelayJoiner = {} as RelayJoiner;
     const send = (proxy: RTCChannelProxy, data: string | Uint8Array) => {
-      const r = proxy === joiner.reliable;
+      out.id = id;
+      out.r = proxy === joiner.reliable;
       if (typeof data === "string") {
         proxy.unacked += data.length;
-        post({ t: "rtc", k: "send", id, r, data, n: data.length }, noTransfer);
+        out.data = data;
+        out.n = data.length;
+        post(out, noTransfer);
+        out.data = "";
         return;
       }
       const n = data.length;
@@ -273,7 +301,10 @@ export function RTCRelay_Worker(
       new Uint8Array(b, 0, n).set(data);
       proxy.unacked += n;
       transfer[0] = b;
-      post({ t: "rtc", k: "send", id, r, data: b, n }, transfer);
+      out.data = b;
+      out.n = n;
+      post(out, transfer);
+      out.data = "";
     };
     const close = () => {
       if (joiner.closing === true) return;

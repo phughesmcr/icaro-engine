@@ -51,9 +51,14 @@ rtc.RTC_SetTimeouts({
 
 const ROOM = "ROOM1";
 
+// relay: false leaves the host's answers to a joiner played by hand
 function makeLobby(joinerId = "joiner1") {
   return {
+    log: [],
+    relay: true,
     send(to, kind, data) {
+      this.log.push({ to, kind, data });
+      if (this.relay === false) return;
       const from = to === ROOM ? joinerId : ROOM;
       setTimeout(() => rtc.RTC_HandleSignal(from, kind, data), 1);
     },
@@ -196,8 +201,13 @@ Deno.test("relay: the server's close drains through the page, and a joiner's clo
   const t = setup();
   try {
     const first = await connect("joiner1");
+    // The page's channel never drains: only the page waits for it
+    const [, hostPc] = FakeRTCPeerConnection.instances;
+    hostPc.channels.find((c) => c.label === "reliable").bufferedAmount = 4096;
+    const proxy = first.serverSock.driverdata.reliable;
     rtc.RTC_QSendMessage(first.serverSock, message([svc_disconnect]));
     rtc.RTC_Close(first.serverSock);
+    assertEqual(proxy.readyState, "closing", "the Worker closes at once");
     await waitFor(
       () => first.sock.driverdata.dead === true,
       1000,
@@ -237,7 +247,7 @@ Deno.test("relay: a proxy's buffer counts what the page hasn't acked, and stops 
   const posts = [];
   const attached = [];
   const worker = RTCRelay_Worker(
-    (m) => posts.push(m),
+    (m) => posts.push({ ...m }),
     () => ({ attach: (channel) => attached.push(channel) }),
   );
   worker.handle({ t: "rtc", k: "join", id: 1, address: "rtc:peer9" });
@@ -332,6 +342,67 @@ Deno.test("relay: an ICE restart is answered on the page and the server keeps th
     );
     assertEqual(back[0].join(), "6");
     assert(back.includes(-1) === false, "not dropped");
+  } finally {
+    await t.teardown();
+  }
+});
+
+Deno.test("relay: when the page stops listening, a joiner still saying hello goes and an accepted one stays", async () => {
+  const t = setup();
+  try {
+    const { serverSock } = await connect("joiner1");
+    const lobby = makeLobby("other");
+    lobby.relay = false;
+    rtc.RTC_SetSignaller(lobby);
+
+    // a joiner that opens its channels and never says hello
+    const pc = new FakeRTCPeerConnection();
+    const reliable = pc.createDataChannel("reliable", { ordered: true });
+    pc.createDataChannel("unreliable", { ordered: false, maxRetransmits: 0 });
+    const offer = await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    rtc.RTC_HandleSignal("other", "offer", offer);
+    await waitFor(
+      () => lobby.log.some((m) => m.to === "other" && m.kind === "answer"),
+      1000,
+      "answer",
+    );
+    await pc.setRemoteDescription(
+      lobby.log.find((m) => m.to === "other" && m.kind === "answer").data,
+    );
+    await waitFor(
+      () => reliable.readyState === "open" && t.worker.joiners === 2,
+      1000,
+      "the second joiner relayed",
+    );
+
+    rtc.RTC_Listen(false);
+    await waitFor(
+      () => t.page.joiners === 1 && t.worker.joiners === 1,
+      1000,
+      "the joiner still saying hello dropped",
+    );
+    assertEqual(rtc.RTC_QGetMessage(serverSock), 0, "the accepted one kept");
+    assertEqual(rtc.RTC_CanSendMessage(serverSock), true, "and usable");
+  } finally {
+    await t.teardown();
+  }
+});
+
+Deno.test("relay: a joiner adopted while the server isn't listening is closed once", async () => {
+  const t = setup();
+  try {
+    rtc.RTC_Listen(false);
+    const posts = [];
+    const worker = RTCRelay_Worker((m) => posts.push({ ...m }));
+    worker.handle({ t: "rtc", k: "join", id: 1, address: "rtc:peer99" });
+    assertEqual(
+      posts.filter((m) => m.k === "close").length,
+      1,
+      "one close posted",
+    );
+    worker.handle({ t: "rtc", k: "closed", id: 1 });
+    assertEqual(worker.joiners, 0, "let go");
   } finally {
     await t.teardown();
   }
