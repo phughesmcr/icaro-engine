@@ -404,7 +404,7 @@ QW's 255 doesn't apply.
 
 ## Differences that need no change
 
-- **Superseded (#PR)** (fidelity-2026-12 B3): `MSG_ReadString` stopped at
+- **Superseded (#810)** (fidelity-2026-12 B3): `MSG_ReadString` stopped at
   byte 0xFF, as id's signed `MSG_ReadChar` does. It now reads it as a
   character on every protocol, as QuakeSpasm and Ironwail do.
 - Clipnode children aren't checked for range or cycles
