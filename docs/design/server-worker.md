@@ -391,9 +391,14 @@ In desktop Chromium, with LibreQuake and a local lobby (2026-12-10):
   low-end profile (spin path, four runs a side), frame times and load time
   are no worse than with `?serverworker=0`, and the page's heap is about
   4 MB smaller. It runs no rooms and doesn't count the Worker's memory.
+- Playwright's WebKit (27.2): single player and a room hosted from Start Game
+  run the server in the Worker, and an error thrown in it prints the reload
+  message. Joining was not checked: two pages of that browser don't connect
+  even with a bare data channel.
 
-Not checked: Safari, Firefox, real phones (so `perf.js`'s Android mode has not
-run), and a hidden host outside Chromium.
+Not checked: Safari itself, Firefox (Playwright's build didn't start on the
+test machine), real phones (so `perf.js`'s Android mode has not run), and a
+hidden host outside Chromium.
 
 ## Not decided here
 
