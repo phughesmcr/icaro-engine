@@ -3,7 +3,7 @@
 
 import { MAX_DATAGRAM } from "../common/engine_defs.ts";
 import { SZ_Clear, SZ_Write } from "../common/common.ts";
-import { server_context } from "../host/server_context.ts";
+import { localServer } from "../host/local_server.ts";
 import { cvar_t } from "../console/cvar.ts";
 import {
   NET_MAXMESSAGE,
@@ -204,8 +204,7 @@ for (let i = 0; i < HOSTCACHESIZE; i++) {
 }
 
 NET_RegisterPort({
-  // server.ts fills server_context's sv and svs
-  getServer: () => server_context,
+  getServer: localServer,
   szClear: SZ_Clear,
   szWrite: SZ_Write,
 });

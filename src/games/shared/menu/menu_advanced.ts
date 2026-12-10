@@ -26,7 +26,7 @@ import {
   M_CvarWhen_Applies,
   type MenuCvarItem,
 } from "./menu_cvars.ts";
-import { sv } from "../../../core/server/server.ts";
+import { localServer } from "../../../core/host/local_server.ts";
 import { cl, cls } from "../../../core/client/client.ts";
 import { host_timing } from "../../../core/host/host_state.ts";
 import { qc_services } from "../qc_services.ts";
@@ -93,7 +93,8 @@ let adv_scroll = 0;
 
 // Connected to an online server: not this browser's server, nor a demo
 function M_Advanced_Remote() {
-  return cls.state === 2 && cls.demoplayback !== true && sv.active !== true; // ca_connected
+  return cls.state === 2 && cls.demoplayback !== true &&
+    localServer().active !== true; // ca_connected
 }
 
 function M_Advanced_Multiplayer() {

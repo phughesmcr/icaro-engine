@@ -1,8 +1,10 @@
 # The local server in a Worker (design)
 
 Design notes, 2026-12-10, against `dev` at `ed534fa` (the #796 merge). Status:
-proposed, not built. Option B of `browser-hosted-rooms.md` ("Where the host's
-server runs"), for single player as well as rooms.
+approved by the maintainer on 2026-12-10, with option (a) for single-player
+timing and a host client that lerps without prediction (see Timing). PR 1, the
+seams, is built; the Worker is not. Option B of `browser-hosted-rooms.md`
+("Where the host's server runs"), for single player as well as rooms.
 
 ## Today
 
@@ -92,19 +94,21 @@ one bundle.
 | `tick`: frame time and `key_dest` is game (single player) | `status`: `sv.active`, `sv.name`, `sv.paused`, `svs.maxclients`, active players |
 | `storage`: save keys the page changed (import, delete) | `storage`: a save or autosave the server wrote |
 
-- **Server state the client reads** goes through one page-side object,
-  `local_server` (`src/core/host/local_server.ts`): `active`, `maxclients`,
-  `paused`, `name`. In-thread it reads `sv`/`svs`; in Worker mode the
-  `status` message fills it. The client's `sv.active` reads become
-  `local_server.active` where they mean "connected to this tab's server" (no
-  prediction, the lerp rule, menus) and `Loop_IsClientSocket` keeps meaning the
-  local connection. This is PR 1, with no change in behaviour.
-- **Client state the server reads** goes through a server-side
-  `local_client` (`key_dest` is game, `intermission`) that the in-thread host
-  fills from the client and the Worker fills from `tick`. The save comment takes
-  the level name from the world's `message` and the kills from
-  `killed_monsters`/`total_monsters`, which `cl.levelname` and the stats come
-  from anyway.
+- **Server state the client reads** goes through `localServer()`
+  (`src/core/host/local_server.ts`): `active`, `name`, `maxClients`,
+  `maxClientsLimit`, `spawnCount`, `activeClients`. By default it reads this
+  thread's `sv`/`svs`; in Worker mode `setLocalServer` installs a view the
+  `status` message fills. The client's `sv.active` reads become
+  `localServer().active` where they mean "a server runs in this tab"; those
+  that mean "it ran inside this frame" stay `sv.active`, which is false on the
+  page in Worker mode. `Loop_IsClientSocket` keeps meaning the local
+  connection. This is PR 1, with no change in behaviour.
+- **Client state the server reads** goes through `localClient()`
+  (`src/core/host/local_client.ts`): `present`, `inGame` (`key_dest` is
+  `key_game`), `signedOn`, `intermission`, and for the save comment
+  `levelName`, `killedMonsters` and `totalMonsters`. By default it reads this
+  thread's client; the Worker installs one the page keeps current, so the
+  comment still shows what the HUD does.
 - **Cvars** mirror both ways. A server cvar typed in the page's console
   (`skill`, `deathmatch`, `sv_gravity`) reaches the Worker before the next
   `cmd`; a QuakeC `cvar_set` of a client cvar reaches the page. Each side
@@ -122,18 +126,19 @@ one bundle.
 
 Surveyed on `ed534fa`; each line is what the site becomes in Worker mode.
 
-- **"Server in my frame" reads** (`cl_pred.ts:2312` no prediction,
-  `cl_main.ts:759` no lerp, `:1381` packet entities, `view.ts:199`): read
-  `local_server.inFrame`, true only in-thread. In Worker mode single player
-  keeps no prediction (the reply is at most one tick old) and lerps between
-  ticks as isolation already does, so replies that land 0 or 2 to a frame
-  don't judder.
-- **"Server in this tab" reads** (menus' save gating, Continue, quit and new
+- **"Server in my frame" reads** stay `sv.active`: `cl_main.ts`'s
+  `CL_LerpPoint` (no lerp without isolation), `CL_ClearState` (the shared
+  model cache), and the disconnect paths that shut the in-thread server down
+  (PR 3 adds the Worker's). In Worker mode the page's client therefore lerps
+  between ticks, as isolation already does, so replies that land 0 or 2 to a
+  frame don't judder.
+- **"Server in this tab" reads** read `localServer()`: no prediction
+  (`cl_pred.ts`, `view.ts`'s `V_UsePrediction`, `cl_main.ts`'s
+  `CL_PredictMove` call), no render-time lerp buffer, no reconnect, no
+  keepalive (`cl_parse.ts`), the menus' save gating, Continue, quit and new
   game confirms, `menu_gameoptions.ts`, `menu_advanced.ts`, `in_web.ts`'s
-  auto-Escape, `touch.ts`'s bar, `cl_main.ts:1568,1686` no reconnect,
-  `cl_parse.ts:482` keepalive, `net_rtclobby.ts`'s room polling through
-  `net_port.getServer()`): read `local_server`, filled by `status`
-  (`spawncount`, `name`, `maxclients`, `maxclientslimit`, client count).
+  auto-Escape and `touch.ts`'s bar (`input_port.server`), and
+  `net_rtclobby.ts`'s room polling (`net_port.getServer()`).
 - **Trust**: `cl_parse.ts:2067` trusts the local server's `stufftext`
   (`sv.active` and `Loop_IsClientSocket`). The Worker's connection is driver 0,
   so a mod's `stuffcmd` in single player stays trusted, as now.
@@ -201,7 +206,7 @@ today. Pausing in the menus and console is the same rule fed by `tick`.
 The move and the server's reply now cross a thread, so the reply the client
 reads is one tick old (one frame at up to 72 Hz). Options:
 
-- **(a) Post the tick at the end of the page's frame** (recommended): the
+- **(a) Post the tick at the end of the page's frame** (chosen): the
   Worker runs while the page waits for vsync, and the next frame reads the
   result. Mouse look stays immediate (the client turns `cl.viewangles`
   itself); movement and firing show up to one frame later than now. The page
@@ -258,9 +263,8 @@ connections stay on the page (`net_rtclobby.ts`, `net_webrtc.ts`). Two steps:
 
 ## PRs, each on its own
 
-1. **Seams, no behaviour change**: `local_server` (client side, with
-   `active` and `inFrame`) and `local_client` (server side); the save comment
-   from QuakeC globals; tests.
+1. **Seams, no behaviour change**: `localServer()` (client side) and
+   `localClient()` (server side); tests.
 2. **Port driver**: `net_port.ts` and its control messages, with Deno tests
    over a `MessageChannel` (connect before spawn, reliable/unreliable order,
    ack flow, close, buffer pooling). Not wired in.

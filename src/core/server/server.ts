@@ -22,7 +22,6 @@ import type { qsocket_t } from "../net/net.ts";
 import { server_context } from "../host/server_context.ts";
 import { cvar_t } from "../console/cvar.ts";
 import { SERVER_OK } from "../../platform/trust.ts";
-import { INPUT_RegisterPort } from "../../platform/ports/input_port.ts";
 import { HOSTHIDDEN_RegisterPort } from "../../platform/ports/host_hidden_port.ts";
 
 // Server state enum
@@ -471,5 +470,4 @@ export const sv = new server_t(); // local server
 
 server_context.sv = sv;
 server_context.svs = svs;
-INPUT_RegisterPort({ sv, svs });
 HOSTHIDDEN_RegisterPort({ svs });

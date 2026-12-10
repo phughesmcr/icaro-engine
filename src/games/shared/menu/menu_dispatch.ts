@@ -32,7 +32,7 @@ import {
   Key_ModalActive,
   Key_SetModalYes,
 } from "../../../core/keys/keys.ts";
-import { sv } from "../../../core/server/server.ts";
+import { localServer } from "../../../core/host/local_server.ts";
 import { INPUT_RegisterPort } from "../../../platform/ports/input_port.ts";
 import { _vid, M_MenuCanvasScale, scr_menuscale } from "./menu_draw.ts";
 import { menu_game, type MenuGame, set_menu_game } from "./menu_game.ts";
@@ -112,7 +112,7 @@ export function M_InGame(): boolean {
     return false;
   }
 
-  return sv.active || cls.state === 2;
+  return localServer().active || cls.state === 2;
 }
 
 /**

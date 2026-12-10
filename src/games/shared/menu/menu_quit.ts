@@ -14,7 +14,7 @@ import {
   K_UPARROW,
   key_menu,
 } from "../../../core/keys/keys.ts";
-import { sv } from "../../../core/server/server.ts";
+import { localServer } from "../../../core/host/local_server.ts";
 import { _vid, M_DrawTextBox, M_Print } from "./menu_draw.ts";
 import { menu_game } from "./menu_game.ts";
 import {
@@ -89,7 +89,7 @@ function M_Quit_Yes() {
     menu_game.M_Menu_Main_f();
     return;
   }
-  if (sv.active || (cls.state === 2 && cls.demoplayback === false)) { // ca_connected
+  if (localServer().active || (cls.state === 2 && cls.demoplayback === false)) { // ca_connected
     Cbuf_AddText("disconnect\n");
   }
   menu_game.M_Menu_Main_f();

@@ -54,7 +54,7 @@ import {
   COM_PreloadLooseConfigs,
 } from "../pak/pak.ts";
 import { BASE_PATH_ID } from "../pak/pak_format.ts";
-import { key_game, Key_Init, Key_WriteBindings } from "../keys/keys.ts";
+import { Key_Init, Key_WriteBindings } from "../keys/keys.ts";
 import {
   Con_DPrintf as RealConDPrintf,
   Con_Init,
@@ -105,7 +105,6 @@ import {
   ca_disconnected,
   client_host_state,
   type ClientHost,
-  SIGNONS,
 } from "./client_host.ts";
 import type { GameModule } from "../game/game_module.ts";
 import { game_client_state } from "../game/game_client.ts";
@@ -119,7 +118,7 @@ import {
   qcvm,
   sv_qcvm,
 } from "../progs/progs_state.ts";
-import { key_state } from "../keys/key_state.ts";
+import { localClient } from "./local_client.ts";
 import { COM_MissionPacks } from "../common/com_args.ts";
 import { com_args_state } from "../common/com_args_state.ts";
 
@@ -638,12 +637,12 @@ export async function Host_Init(
  * sv_player is the one client's edict, and qcvm->time is sv.time.
  */
 export function Host_CheckAutosave(): void {
-  const clhost = client_host_state.host;
+  const local = localClient();
   // a dedicated server has no client to save for
-  if (clhost === null) return;
+  if (local.present === false) return;
   if (
     sv_autosave.value === 0 || sv_autosave_interval.value <= 0 ||
-    svs.maxclients !== 1 || clhost.cl.intermission !== 0
+    svs.maxclients !== 1 || local.intermission !== 0
   ) return;
   const client = svs.clients[0];
   if (client.active !== true || client.edict === null) return;
@@ -654,7 +653,7 @@ export function Host_CheckAutosave(): void {
   const state = sv.autosave;
   const frametime = host_timing.host_frametime;
 
-  if (clhost.cls.signon === SIGNONS) {
+  if (local.signedOn) {
     // track new secrets
     const secrets = PR_GlobalStruct().found_secrets;
     if (secrets !== state.prev_secrets) {
@@ -750,7 +749,7 @@ export function Host_ServerFrame() {
 
   // move things around and think
   // always pause in single player if in console or menus
-  if (!sv.paused && (svs.maxclients > 1 || key_state.key_dest === key_game)) {
+  if (!sv.paused && (svs.maxclients > 1 || localClient().inGame)) {
     SV_Physics();
   }
 
