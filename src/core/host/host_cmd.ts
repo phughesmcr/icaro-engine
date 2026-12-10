@@ -1111,7 +1111,7 @@ function Host_Reconnect_f() {
 
   SCR_BeginLoadingPlaque();
   const clhost = client_host_state.host;
-  if (clhost !== null) clhost.cls.signon = 0; // need new connection messages
+  if (clhost !== null) clhost.CL_ClearSignons(); // need new connection messages
 }
 
 function Host_Connect_f() {
@@ -1138,13 +1138,14 @@ function Host_Connect_f() {
     return;
   }
 
-  // CL_EstablishConnection is async (WebTransport handshake), so
-  // Host_Reconnect_f runs when it settles, and only if it connected: in C a
-  // failed connect is a Host_Error, which never returns here. A connect that
-  // failed, or that a disconnect or newer connect gave up, may settle while
-  // another game runs, whose signon it must not reset.
+  // CL_EstablishConnection is async (WebTransport handshake), so the loading
+  // plaque of C's Host_Reconnect_f goes up when it settles, and only if it
+  // connected: in C a failed connect is a Host_Error, which never returns here.
+  // Its other half, clearing the signons, is not repeated: the connection has
+  // done it, and by now the first signon message may have been read, which a
+  // mid-game record needs.
   clhost.CL_EstablishConnection(name).then((connected) => {
-    if (connected === true) Host_Reconnect_f();
+    if (connected === true && !Host_DemoPlayback()) SCR_BeginLoadingPlaque();
   }).catch((e) => {
     Con_Printf("connect: %s\n", e.message);
   });
@@ -1164,8 +1165,9 @@ function Host_Name_f() {
     newName = Cmd_Args()!; // three or more tokens
   }
 
-  // Sanitize name: only printable ASCII, max 15 chars
-  newName = newName.replace(/[^\x20-\x7E]/g, ""); // Remove non-printable chars
+  // Max 15 chars. Bytes 128 to 255 are Quake's gold and red glyphs, which C
+  // keeps; control characters and anything wider than a byte are removed.
+  newName = newName.replace(/[^\x20-\x7E\x80-\xFF]/g, "");
   if (newName.length > 15) {
     newName = newName.substring(0, 15);
   }
@@ -1995,7 +1997,7 @@ function Host_WriteSave(name: string): boolean {
 // Web-only deviation (mobile roadmap Tier 2 item 14, rules in autosave.ts): iOS
 // discards background tabs, so in_web.ts calls this when the page is hidden
 // (visibilitychange, pagehide). A local single-player game in progress is saved
-// into the reserved slot "autosave", which the s0-s11 menu slots never touch.
+// into the reserved slot "autosave", which the s0-s19 menu slots never touch.
 // It uses the refusals of Host_Savegame_f but prints nothing, and it is
 // synchronous (localStorage), so it finishes inside the event. Returns true if
 // a save was written. A server in a Worker saves after the event (false
