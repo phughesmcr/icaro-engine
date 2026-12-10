@@ -27,6 +27,8 @@ import { clState } from "../../../src/core/client/cl_state.ts";
 import { mod_brush } from "../../../src/core/model/mod_types.ts";
 import {
   CONTENTS_EMPTY,
+  CONTENTS_LAVA,
+  CONTENTS_SKY,
   CONTENTS_SOLID,
   CONTENTS_WATER,
 } from "../../../src/core/model/bspfile.ts";
@@ -265,6 +267,38 @@ Deno.test("assoc spawns the type it names with the effect, and a +name chain rep
       particles.count = 0;
       run("wick", 1);
       assertEqual(typeNames(), "+0wick,wick", "the chain took assoc's place");
+    },
+  );
+});
+
+Deno.test("underwater and notunderwater look for the contents they name", () => {
+  const spark = (name, ...lines) =>
+    `r_part ${name}\n{\n  count 1\n  die 1\n  ${lines.join("\n  ")}\n}\n`;
+  withEffects(
+    spark("wet", "underwater") + spark("dry", "notunderwater") +
+      spark("hot", "underwater lava slime") +
+      spark("rain", "notunderwater water") +
+      spark("both", "underwater", "notunderwater"),
+    (world, run) => {
+      const leaf = { contents: CONTENTS_EMPTY };
+      const plane = world.hulls[0].planes[0];
+      world.nodes = [{ contents: 0, plane, children: [leaf, leaf] }];
+      const at = (contents) => {
+        leaf.contents = contents;
+        particles.count = 0;
+        for (const name of ["wet", "dry", "hot", "rain", "both"]) run(name, 1);
+        return typeNames();
+      };
+      assertEqual(at(CONTENTS_EMPTY), "both,dry,rain", "air");
+      assertEqual(at(CONTENTS_WATER), "wet", "water");
+      assertEqual(at(CONTENTS_LAVA), "hot,rain,wet", "lava");
+      assertEqual(at(CONTENTS_SKY), "rain,wet", "sky is a fluid");
+
+      // only at the spawn, as QSS checks it
+      at(CONTENTS_EMPTY);
+      leaf.contents = CONTENTS_WATER;
+      pscriptUpdateParticles(world, 0.01, 1.01);
+      assertEqual(typeNames(), "both,dry,rain", "they live on in water");
     },
   );
 });
