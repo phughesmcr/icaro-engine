@@ -372,6 +372,7 @@ function makeBlockSizedSurface() {
     numedges: 0,
     firstedge: 0,
     polys: null,
+    lmshift: 4,
     extents: new Int16Array([(FULL_LUXELS - 1) * 16, (FULL_LUXELS - 1) * 16]),
     styles: new Uint8Array([255, 255, 255, 255]),
     cached_dlight: false,

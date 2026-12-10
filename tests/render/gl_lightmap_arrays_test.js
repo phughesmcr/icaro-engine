@@ -47,6 +47,7 @@ function bigWorld(count) {
       texturemins: [0, 0],
       // a lightmap of the block's size less 5 luxels: no room for a second
       // one in the block (real extents stop at 2000, 126 luxels)
+      lmshift: 4,
       extents: new Int16Array([
         (gl_lightmap.BLOCK_WIDTH - 6) * 16,
         (gl_lightmap.BLOCK_WIDTH - 6) * 16,

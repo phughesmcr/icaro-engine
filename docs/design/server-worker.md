@@ -3,8 +3,9 @@
 Design notes, 2026-12-10, against `dev` at `ed534fa` (the #796 merge). Status:
 approved by the maintainer on 2026-12-10, with option (a) for single-player
 timing and a host client that lerps without prediction (see Timing). Built:
-the seams (**Done (#799)**), the port driver (**Done (#800)**) and the engine
-hooks the Worker needs (PR 3a); the Worker itself is not. Option B of
+the seams (**Done (#799)**), the port driver (**Done (#800)**), the engine
+hooks the Worker needs (**Done (#825)**) and single player in the Worker, off
+by default (PR 3b); rooms in the Worker are not. Option B of
 `browser-hosted-rooms.md` ("Where the host's server runs"), for single player
 as well as rooms.
 
@@ -49,16 +50,25 @@ Two hosts in one tab, the C's client/server split with a thread between them:
   `Host_Init_Server`: single player needs `host.ts`'s listen-server frame (the
   menu pause, the periodic autosave, the isolation tick). It mounts the same
   paks and runs the game module's server half. It loads no client, renderer,
-  sound or `three`: `host.ts` imports only `client_host.ts`'s types, and the
-  entry gets a `LAYERS` row like `server/game_server.ts` so
-  `deno task layers` keeps it that way.
+  sound or `three`: `host.ts` imports only `client_host.ts`'s types, and
+  `server/tests/dedicated_server_graph_test.js` walks the entry's import
+  graph as it does the dedicated server's.
 
 The in-thread server stays, selected at start: `headless_host.ts`, the tests,
 the agent API's lockstep mode and the dev functions need synchronous access to
 `sv` and the edicts, and a page whose Worker fails to start (CSP, an old
-browser) falls back to it. One flag, read once at start: the cvar
-`host_serverworker` (archived), and the allowlisted URL parameter
-`?serverworker=0`. `?agent=lockstep` forces 0.
+browser) falls back to it (`ready` within 10 s, or the page runs the server
+itself). One flag, read once at start: the cvar `host_serverworker`
+(archived, default 0 until PR 5; it takes effect from the next page load),
+and the allowlisted URL parameter `?serverworker=0|1`, which overrides it for
+the load and survives a `game` switch. `?agent=` and `-listen` (`?listen=`)
+keep the server on the page, saying so on the console; so does the desktop
+app for now. `headless_init`'s `server_worker` option starts the same Worker
+from Deno, for `tests/app/server_worker_test.js`.
+
+A Worker that stops after it started (an uncaught error) prints that the
+server stopped, disconnects, and makes the server commands fail; reload to
+play. Restarting it in place is left for later.
 
 ## Transport: a MessagePort driver in place of loopback
 
@@ -102,9 +112,18 @@ one bundle.
 | `init`: argv, the mounted paks as `Blob`s in mount order, loose-file bases, the game module name | `ready`, or a start error (falls back to in-thread) |
 | `cmd`: server command text (`map`, `changelevel`, `restart`, `load`, `save`, `kick`, `maxplayers`, `edicts`...) | `print`: console text, `Con_Printf` and `Con_DPrintf`, shown by the page's console |
 | `cvar`: every cvar the page sets       | `cvar`: every cvar the server or QuakeC sets      |
-| `tick`: frame time and `key_dest` is game (single player) | `status`: `sv.active`, `sv.name`, `sv.paused`, `svs.maxclients`, active players |
-| `storage`: save keys the page changed (import, delete) | `storage`: a save or autosave the server wrote |
+| `tick`: frame time and `key_dest` is game (single player) | `status`: `sv.active`, `sv.name`, `sv.paused`, `svs.maxclients`, active players, and the id of the request it answers |
+| `spawn`: `map` or `load` text, the map file, a `load`'s save text | `spawned`: whether the map started, after the Worker's next frame |
+| `shutdown`, `autosave`                 | `tock` (a tick ran), `autosaved` (the map, or none) |
+| `fetched`: whether the page has the file | `fetch`: a map a `changelevel` must fetch, which the page fetches too, so its client finds it on the reconnect |
+|                                        | `storage`: a save or autosave the server wrote |
 
+- **Commands** typed on the page run there and forward what is the
+  server's: `changelevel`, `restart`, `save`, `edicts`/`edict`/`edictcount`/
+  `profile` (printed by the Worker) and `maxplayers` (refused above 1 until
+  PR 4). `map` and `load` read their arguments on the page and post a
+  `spawn`; the page connects to `local` once `spawned` says the map started,
+  and drops a `status` or `spawned` for an older request.
 - **Server state the client reads** goes through `localServer()`
   (`src/core/host/local_server.ts`): `active`, `name`, `maxClients`,
   `maxClientsLimit`, `spawnCount`, `activeClients`. By default it reads this
@@ -193,14 +212,19 @@ Surveyed on `ed534fa`; each line is what the site becomes in Worker mode.
 ## Save and load
 
 The Worker has no `localStorage`. Its storage port is a `Map` of the
-`quake_save_*` keys, sent with `init` and kept current by the page's
-`storage` messages; a write updates the map and posts `storage`, and the page
-writes `localStorage` (the format, keys, import and export don't change).
-`load` runs in the Worker against its map, so it never waits on the page.
+`quake_save_*` keys and the files QuakeC writes under `data/` (`pr_files.ts`,
+`SW_IsServerKey`), sent with `init`; a write updates the map and posts
+`storage`, and the page writes `localStorage` (the format, keys, import and
+export don't change), printing an error if the browser's quota refuses it.
+`load` reads the save on the page and sends its text with the `spawn`, so a
+save imported or deleted after the Worker started loads as the page sees it;
+the Worker's own map serves only `restart`'s `sv_autoload`.
 
 The autosave on `pagehide` (`Host_AutoSave`) can't finish inside the event any
-more: the page posts `cmd autosave` and the Worker answers within a few
-milliseconds, which `visibilitychange` (hidden) allows but `pagehide` may not.
+more: the page posts `autosave` and the Worker answers `autosaved` within a
+few milliseconds, which `visibilitychange` (hidden) allows but `pagehide` may
+not. The page writes the autosave's record (`Autosave_WriteMeta`) when the
+answer comes.
 Deviation: a page closed outright keeps the last periodic autosave
 (Ironwail's `Host_CheckAutosave`, which already runs) or the one written when
 it was hidden. Measured before shipping.
@@ -214,6 +238,10 @@ as now:
 (frame time, `key_dest` is game) with the player's move. The Worker runs
 `Host_ServerFrame` on it. A hidden tab sends no ticks, so the game stops, as
 today. Pausing in the menus and console is the same rule fed by `tick`.
+Ticks wait for the Worker: the page posts the next one only once the last
+`tock` is back, adding up the frame time in between (clamped to 0.1 s, as
+`_Host_FilterTime` does), so a slow Worker runs fewer, longer ticks rather
+than a queue of them.
 
 The move and the server's reply now cross a thread, so the reply the client
 reads is one tick old (one frame at up to 72 Hz). Options:

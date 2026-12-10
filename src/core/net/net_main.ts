@@ -49,6 +49,7 @@ import {
   showpackets,
 } from "./net_diag.ts";
 import { server_context } from "../host/server_context.ts";
+import { localServerForward, localServerLink } from "../host/local_server.ts";
 
 export { hostname, NET_FreeQSocket, NET_NewQSocket };
 import {
@@ -625,6 +626,20 @@ function NET_Listen_f() {
 }
 
 function MaxPlayers_f() {
+  // Web-only: a server in a Worker takes it, while it runs single player only
+  const link = localServerLink();
+  if (link !== null) {
+    if (Cmd_Argc() === 2 && Q_atoi(Cmd_Argv(1)) > 1 && link.rooms === false) {
+      Con_Printf(
+        "maxplayers above 1 needs host_serverworker 0: the server Worker " +
+          "runs single player only\n",
+      );
+      return;
+    }
+    localServerForward();
+    return;
+  }
+
   const { sv, svs } = server_context;
   if (sv === null || svs === null) return;
   if (Cmd_Argc() !== 2) {

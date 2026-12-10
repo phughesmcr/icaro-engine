@@ -1,4 +1,4 @@
-// Origin: WinQuake/quakedef.h; WinQuake/server.h; QuakeSpasm Quake/quakedef.h; QuakeSpasm Quake/protocol.h; Ironwail Quake/quakedef.h; Ironwail Quake/protocol.h
+// Origin: WinQuake/quakedef.h; WinQuake/server.h; QuakeSpasm Quake/quakedef.h; QuakeSpasm Quake/protocol.h; Ironwail Quake/quakedef.h; Ironwail Quake/protocol.h; Quakespasm-Spiked Quake/server.h
 // Core engine limits, entity encoding, canonical render/entity structures, and
 // the shared render scene contract (docs/archive/architecture-plan-2026-11.md
 // steps 7-8, G1/G2/G5). Imports nothing from the renderer or game layer so both
@@ -11,6 +11,7 @@ import type {
   model_t,
 } from "../model/mod_types.ts";
 import type { EntitySlots } from "../draw/render_port.ts";
+import { CONTENTS_CLIP, CONTENTS_SOLID } from "../model/bspfile.ts";
 
 export const VERSION = 1.09;
 export const GLQUAKE_VERSION = 1.00;
@@ -32,6 +33,22 @@ export const SOLID_TRIGGER = 1; // touch on edge, but not blocking
 export const SOLID_BBOX = 2; // touch on edge, block
 export const SOLID_SLIDEBOX = 3; // touch on edge, but not an onground
 export const SOLID_BSP = 4; // bsp clip, touch on edge, block
+/**
+ * A trigger touched only where its brushes are, not across its whole box.
+ * @see Quakespasm-Spiked Quake/server.h SOLID_EXT_BSPTRIGGER
+ */
+export const SOLID_BSPTRIGGER = 22;
+
+/**
+ * Whether a solid entity with this `skin` blocks movement. A negative skin
+ * makes it a volume of those contents (water, ladder and so on), and only the
+ * solid and clip ones block.
+ * @see Quakespasm-Spiked Quake/world.c SV_ClipToLinks
+ */
+export function brushBlocks(skin: number): boolean {
+  const contents = skin | 0;
+  return skin >= 0 || contents === CONTENTS_SOLID || contents === CONTENTS_CLIP;
+}
 
 /**
  * Deliberate deviation, QuakeSpasm's and Ironwail's size (id: 8000). Big

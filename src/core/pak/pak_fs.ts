@@ -1126,6 +1126,16 @@ export class PakFileSystem {
     this.#userFiles = files;
   }
 
+  /** The player's stored paks, as setUserPaks set them. */
+  get userPaks(): ReadonlyMap<string, Blob> {
+    return this.#userPaks;
+  }
+
+  /** The player's stored loose files, as setUserFiles set them. */
+  get userFiles(): ReadonlyMap<string, Blob> {
+    return this.#userFiles;
+  }
+
   /**
    * Ensures `filename` is synchronously readable via `findFile`, fetching
    * deferred lazy-pak entries or loose files on demand. For `maps/<name>.bsp`,

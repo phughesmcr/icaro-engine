@@ -48,6 +48,7 @@ function makeSurface(styles, rgb, seed) {
     numedges: 0,
     firstedge: 0,
     polys: null,
+    lmshift: 4,
     extents: new Int16Array([(SMAX - 1) * 16, (TMAX - 1) * 16]),
     texturemins: new Int16Array([0, 0]),
     styles: new Uint8Array(all),

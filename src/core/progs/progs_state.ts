@@ -224,6 +224,13 @@ export interface qcvm_t {
    */
   qexProgs: boolean;
   /**
+   * The progs means the 2021 rerelease's lights by effect bits 16, 32 and 64,
+   * so the server sends its quad and pent as `EF_BLUE` and `EF_RED`. Cleared
+   * when the progs asks for `DP_EF_RED` or `DP_EF_BLUE`.
+   * @see Quakespasm-Spiked Quake/progs.h qcvm_t.brokeneffects
+   */
+  brokenEffects: boolean;
+  /**
    * The protocol this VM's entities travel in, which decides whether
    * checkextension offers `DP_ENT_ALPHA` and `DP_ENT_SCALE`: the server's is
    * always `PROTOCOL_ICARO`; the client's is the connection's or demo's.
@@ -300,6 +307,7 @@ function PR_NewQCVM(edict_table: edict_table_t | null): qcvm_t {
     rotatingBmodel: false,
     warnedRotatingBmodel: false,
     qexProgs: false,
+    brokenEffects: false,
     protocol: PROTOCOL_ICARO,
     edict_table,
     pr_stack,
