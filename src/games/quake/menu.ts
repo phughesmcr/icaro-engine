@@ -298,14 +298,14 @@ function M_Main_Key(key: number) {
       break;
 
     case K_DOWNARROW:
-      qc_services.S_LocalSound("misc/menu1.wav");
+      qc_services.sLocalSound("misc/menu1.wav");
       if (++m_main_cursor >= itemCount) {
         m_main_cursor = 0;
       }
       break;
 
     case K_UPARROW:
-      qc_services.S_LocalSound("misc/menu1.wav");
+      qc_services.sLocalSound("misc/menu1.wav");
       if (--m_main_cursor < 0) {
         m_main_cursor = itemCount - 1;
       }
@@ -392,14 +392,14 @@ function M_SinglePlayer_Key(key: number) {
       break;
 
     case K_DOWNARROW:
-      qc_services.S_LocalSound("misc/menu1.wav");
+      qc_services.sLocalSound("misc/menu1.wav");
       if (++m_singleplayer_cursor >= SINGLEPLAYER_ITEMS) {
         m_singleplayer_cursor = 0;
       }
       break;
 
     case K_UPARROW:
-      qc_services.S_LocalSound("misc/menu1.wav");
+      qc_services.sLocalSound("misc/menu1.wav");
       if (--m_singleplayer_cursor < 0) {
         m_singleplayer_cursor = SINGLEPLAYER_ITEMS - 1;
       }

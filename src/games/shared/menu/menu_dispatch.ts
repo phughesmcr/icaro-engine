@@ -198,7 +198,7 @@ export function M_Draw(): void {
   }
 
   if (menu_state.m_entersound) {
-    qc_services.S_LocalSound("misc/menu2.wav");
+    qc_services.sLocalSound("misc/menu2.wav");
     menu_state.m_entersound = false;
   }
 }
@@ -414,7 +414,7 @@ function M_MenuClick(vx: number, vy: number, touch = false) {
   // so a tap that lands on the neighbour must not act on it. A tap on
   // another row only moves the cursor there; a tap on the cursor row acts.
   if (touch && row >= 0 && M_TouchSelectFirst(row)) {
-    qc_services.S_LocalSound("misc/menu1.wav");
+    qc_services.sLocalSound("misc/menu1.wav");
     return;
   }
 

@@ -487,7 +487,7 @@ function M_GameOptions_Key(key: number) {
       break;
 
     case K_UPARROW:
-      qc_services.S_LocalSound("misc/menu1.wav");
+      qc_services.sLocalSound("misc/menu1.wav");
       gameoptions_cursor--;
       if (gameoptions_cursor < 0) {
         gameoptions_cursor = NUM_GAMEOPTIONS - 1;
@@ -495,7 +495,7 @@ function M_GameOptions_Key(key: number) {
       break;
 
     case K_DOWNARROW:
-      qc_services.S_LocalSound("misc/menu1.wav");
+      qc_services.sLocalSound("misc/menu1.wav");
       gameoptions_cursor++;
       if (gameoptions_cursor >= NUM_GAMEOPTIONS) {
         gameoptions_cursor = 0;
@@ -506,7 +506,7 @@ function M_GameOptions_Key(key: number) {
       if (gameoptions_cursor === 0) {
         break;
       }
-      qc_services.S_LocalSound("misc/menu3.wav");
+      qc_services.sLocalSound("misc/menu3.wav");
       M_NetStart_Change(-1);
       break;
 
@@ -514,7 +514,7 @@ function M_GameOptions_Key(key: number) {
       if (gameoptions_cursor === 0) {
         break;
       }
-      qc_services.S_LocalSound("misc/menu3.wav");
+      qc_services.sLocalSound("misc/menu3.wav");
       M_NetStart_Change(1);
       break;
 
@@ -524,7 +524,7 @@ function M_GameOptions_Key(key: number) {
       if (gameoptions_cursor === 0 && m_createroom_pending === true) {
         break;
       }
-      qc_services.S_LocalSound("misc/menu2.wav");
+      qc_services.sLocalSound("misc/menu2.wav");
       if (gameoptions_cursor === 0) {
         // Begin game - create room on server first
         const mapName = M_StartLevel().name;

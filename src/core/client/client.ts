@@ -17,7 +17,7 @@ import { packet_entities_t } from "../common/protocol_defs.ts";
 import { sizebuf_t } from "../common/common.ts";
 import type { model_t } from "../model/mod_types.ts";
 import type { qsocket_t } from "../net/net.ts";
-import type { sfx_t } from "../sound/sound.ts";
+import type { Sfx } from "../sound/sound.ts";
 import {
   ca_connected,
   ca_disconnected,
@@ -266,7 +266,7 @@ export class client_state_t {
   declare forceunderwater: boolean;
   declare last_received_message: number;
   declare model_precache: (model_t | null)[];
-  declare sound_precache: (sfx_t | null)[];
+  declare sound_precache: (Sfx | null)[];
   /**
    * Scripted particle effect names by the server's numbers, sparse.
    * @see Quakespasm-Spiked Quake/client.h client_state_t.particle_precache

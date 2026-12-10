@@ -611,8 +611,8 @@ Origin headers. December 2026.
 
 | Folder | Quake pieces |
 | --- | --- |
-| `src/core/sound/snd_dma.ts` | S_Init, S_StartSound, S_StaticSound, and S_Update. Channel paint is the snd_mix replacement. |
-| `src/core/sound/snd_mem.ts` | S_LoadSound and WAV load. |
+| `src/core/sound/snd_dma.ts` | sInit, sStartSound, sStaticSound, and sUpdate. Channel paint is the snd_mix replacement. |
+| `src/core/sound/snd_mem.ts` | sLoadSound and WAV load. |
 | `src/platform/browser/audio/cd_audio.ts` | CDAudio_Play and pause. Music files. There is no CD-ROM. |
 | `src/platform/browser/audio/bgm_tracker.ts` | Tracker music from bgmusic.c. |
 

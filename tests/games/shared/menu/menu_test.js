@@ -453,7 +453,7 @@ Deno.test("load menu discovers and opens browser save slots", () => {
           glyphs.push(code - 128);
         }
       },
-      S_LocalSound: () => {},
+      sLocalSound: () => {},
       IN_RequestPointerLock: () => {},
     });
 
@@ -644,7 +644,7 @@ async function drawnLabels() {
       if (mx < 16 || mx >= 200 || code < 128) return; // values, cursor
       lines.set(y, (lines.get(y) ?? "") + String.fromCharCode(code - 128));
     },
-    S_LocalSound: () => {},
+    sLocalSound: () => {},
   });
   menu.M_Draw();
   return [...lines].sort((a, b) => a[0] - b[0]).map((l) => l[1].trim());

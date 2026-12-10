@@ -63,32 +63,32 @@ import {
   VectorNormalize,
   VectorSubtract,
 } from "../../core/common/mathlib.ts";
-import { S_PrecacheSound, S_StartSound } from "../../core/sound/snd_dma.ts";
+import { sPrecacheSound, sStartSound } from "../../core/sound/snd_dma.ts";
 import { cl_particles } from "../../core/client/cl_frame.ts";
 import { cl_state } from "../../core/client/cl_state.ts";
 import { Mod_ForName } from "../../core/model/model.ts";
 import type { model_t } from "../../core/model/mod_types.ts";
-import type { sfx_t } from "../../core/sound/sound.ts";
+import type { Sfx } from "../../core/sound/sound.ts";
 import type { TempEntities } from "../../core/game/game_module.ts";
 
 let num_temp_entities = 0;
 
-let cl_sfx_wizhit: sfx_t | null = null;
-let cl_sfx_knighthit: sfx_t | null = null;
-let cl_sfx_tink1: sfx_t | null = null;
-let cl_sfx_ric1: sfx_t | null = null;
-let cl_sfx_ric2: sfx_t | null = null;
-let cl_sfx_ric3: sfx_t | null = null;
-let cl_sfx_r_exp3: sfx_t | null = null;
+let cl_sfx_wizhit: Sfx | null = null;
+let cl_sfx_knighthit: Sfx | null = null;
+let cl_sfx_tink1: Sfx | null = null;
+let cl_sfx_ric1: Sfx | null = null;
+let cl_sfx_ric2: Sfx | null = null;
+let cl_sfx_ric3: Sfx | null = null;
+let cl_sfx_r_exp3: Sfx | null = null;
 
 export function CL_InitTEnts(): void {
-  cl_sfx_wizhit = S_PrecacheSound("wizard/hit.wav");
-  cl_sfx_knighthit = S_PrecacheSound("hknight/hit.wav");
-  cl_sfx_tink1 = S_PrecacheSound("weapons/tink1.wav");
-  cl_sfx_ric1 = S_PrecacheSound("weapons/ric1.wav");
-  cl_sfx_ric2 = S_PrecacheSound("weapons/ric2.wav");
-  cl_sfx_ric3 = S_PrecacheSound("weapons/ric3.wav");
-  cl_sfx_r_exp3 = S_PrecacheSound("weapons/r_exp3.wav");
+  cl_sfx_wizhit = sPrecacheSound("wizard/hit.wav");
+  cl_sfx_knighthit = sPrecacheSound("hknight/hit.wav");
+  cl_sfx_tink1 = sPrecacheSound("weapons/tink1.wav");
+  cl_sfx_ric1 = sPrecacheSound("weapons/ric1.wav");
+  cl_sfx_ric2 = sPrecacheSound("weapons/ric2.wav");
+  cl_sfx_ric3 = sPrecacheSound("weapons/ric3.wav");
+  cl_sfx_r_exp3 = sPrecacheSound("weapons/r_exp3.wav");
 }
 
 function CL_ParseBeam(m: model_t | null) {
@@ -171,7 +171,7 @@ export function CL_ParseTEnt(): void {
       if (!scripted("te_wizspike", pos)) {
         cl_particles.runParticleEffect(pos, vec3_origin, 20, 30);
       }
-      S_StartSound(-1, 0, cl_sfx_wizhit, pos, 1, 1);
+      sStartSound(-1, 0, cl_sfx_wizhit, pos, 1, 1);
       break;
 
     case TE_KNIGHTSPIKE: // spike hitting wall
@@ -181,7 +181,7 @@ export function CL_ParseTEnt(): void {
       if (!scripted("te_knightspike", pos)) {
         cl_particles.runParticleEffect(pos, vec3_origin, 226, 20);
       }
-      S_StartSound(-1, 0, cl_sfx_knighthit, pos, 1, 1);
+      sStartSound(-1, 0, cl_sfx_knighthit, pos, 1, 1);
       break;
 
     case TEDP_SPIKEQUAD:
@@ -195,15 +195,15 @@ export function CL_ParseTEnt(): void {
         cl_particles.runParticleEffect(pos, vec3_origin, 0, 10);
       }
       if (Math.random() * 5 | 0) {
-        S_StartSound(-1, 0, cl_sfx_tink1, pos, 1, 1);
+        sStartSound(-1, 0, cl_sfx_tink1, pos, 1, 1);
       } else {
         const rnd = Math.random() * 4 | 0; // rand() & 3: ric3 on 0 and 3
         if (rnd === 1) {
-          S_StartSound(-1, 0, cl_sfx_ric1, pos, 1, 1);
+          sStartSound(-1, 0, cl_sfx_ric1, pos, 1, 1);
         } else if (rnd === 2) {
-          S_StartSound(-1, 0, cl_sfx_ric2, pos, 1, 1);
+          sStartSound(-1, 0, cl_sfx_ric2, pos, 1, 1);
         } else {
-          S_StartSound(-1, 0, cl_sfx_ric3, pos, 1, 1);
+          sStartSound(-1, 0, cl_sfx_ric3, pos, 1, 1);
         }
       }
 
@@ -223,15 +223,15 @@ export function CL_ParseTEnt(): void {
         cl_particles.runParticleEffect(pos, vec3_origin, 0, 20);
       }
       if (Math.random() * 5 | 0) {
-        S_StartSound(-1, 0, cl_sfx_tink1, pos, 1, 1);
+        sStartSound(-1, 0, cl_sfx_tink1, pos, 1, 1);
       } else {
         const rnd = Math.random() * 4 | 0; // rand() & 3: ric3 on 0 and 3
         if (rnd === 1) {
-          S_StartSound(-1, 0, cl_sfx_ric1, pos, 1, 1);
+          sStartSound(-1, 0, cl_sfx_ric1, pos, 1, 1);
         } else if (rnd === 2) {
-          S_StartSound(-1, 0, cl_sfx_ric2, pos, 1, 1);
+          sStartSound(-1, 0, cl_sfx_ric2, pos, 1, 1);
         } else {
-          S_StartSound(-1, 0, cl_sfx_ric3, pos, 1, 1);
+          sStartSound(-1, 0, cl_sfx_ric3, pos, 1, 1);
         }
       }
 
@@ -271,7 +271,7 @@ export function CL_ParseTEnt(): void {
         // twice the value, as DarkPlaces expects (Quakespasm-Spiked)
         for (let i = 0; i < 3; i++) dl.color[i] = MSG_ReadCoord() * 2;
       }
-      S_StartSound(-1, 0, cl_sfx_r_exp3, pos, 1, 1);
+      sStartSound(-1, 0, cl_sfx_r_exp3, pos, 1, 1);
       break;
     }
 
@@ -280,7 +280,7 @@ export function CL_ParseTEnt(): void {
       pos[1] = MSG_ReadCoord();
       pos[2] = MSG_ReadCoord();
       if (!scripted("te_tarexplosion", pos)) cl_particles.blobExplosion(pos);
-      S_StartSound(-1, 0, cl_sfx_r_exp3, pos, 1, 1);
+      sStartSound(-1, 0, cl_sfx_r_exp3, pos, 1, 1);
       break;
 
     case TE_LIGHTNING1: // lightning bolts
@@ -329,7 +329,7 @@ export function CL_ParseTEnt(): void {
       dl2.radius = 350;
       dl2.die = cl.time + 0.5;
       dl2.decay = 300;
-      S_StartSound(-1, 0, cl_sfx_r_exp3, pos, 1, 1);
+      sStartSound(-1, 0, cl_sfx_r_exp3, pos, 1, 1);
       break;
     }
 

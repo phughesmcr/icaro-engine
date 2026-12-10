@@ -14,9 +14,9 @@ const bgm_tracker = await import(
   "../../../../src/platform/browser/audio/bgm_tracker.ts"
 );
 const snd_dma = await import("../../../../src/core/sound/snd_dma.ts");
-import { sound_state } from "../../../../src/core/sound/snd_dma.ts";
+import { soundState } from "../../../../src/core/sound/snd_dma.ts";
 const pak = await import("../../../../src/core/pak/pak.ts");
-const { UMX_FindMusic, UMX_GetFCI } = await import(
+const { umxFindMusic, umxGetFCI } = await import(
   "../../../../src/core/sound/snd_umx.ts"
 );
 const { fci, makeMOD, makeUMX, makeWAV } = await import(
@@ -131,7 +131,7 @@ Deno.test("FCompactIndex decodes signs and multi-byte values", () => {
   for (const v of [0, 1, 63, 64, -2, 8191, 8192, -100000, 123456789]) {
     const bytes = new Uint8Array(fci(v));
     const cursor = { pos: 0 };
-    assertEqual(UMX_GetFCI(bytes, cursor), v, "value " + v);
+    assertEqual(umxGetFCI(bytes, cursor), v, "value " + v);
     assertEqual(cursor.pos, bytes.length, "length for " + v);
   }
 });
@@ -140,7 +140,7 @@ Deno.test("UMX: the module inside an Unreal and a UT package is found", () => {
   const mod = makeMOD();
   for (const version of [61, 68]) {
     const umx = makeUMX(mod, "Mod", version);
-    const music = UMX_FindMusic(umx.bytes);
+    const music = umxFindMusic(umx.bytes);
     if (music === null) throw new Error("no music in v" + version);
     assertEqual(music.type, "mod", "type v" + version);
     assertEqual(music.offset, umx.offset, "offset v" + version);
@@ -154,34 +154,34 @@ Deno.test("UMX: an s3m that is really an it, and WAV payloads", () => {
   // SpaceMarines.umx and Starseek.umx report s3m but hold an it
   const it = new Uint8Array(200);
   it.set([0x49, 0x4d, 0x50, 0x4d]); // "IMPM"
-  const s3m = UMX_FindMusic(makeUMX(it, "S3M").bytes);
+  const s3m = umxFindMusic(makeUMX(it, "S3M").bytes);
   assertEqual(s3m?.type, "it", "s3m retried as it");
 
-  const wav = UMX_FindMusic(makeUMX(makeWAV(), "WAV", 68).bytes);
+  const wav = umxFindMusic(makeUMX(makeWAV(), "WAV", 68).bytes);
   assertEqual(wav?.type, "wav", "wav");
 });
 
 Deno.test("UMX: what isn't a umx with music is refused", () => {
   const mod = makeMOD();
-  assertEqual(UMX_FindMusic(mod), null, "a bare module");
-  assertEqual(UMX_FindMusic(new Uint8Array(10)), null, "too short");
+  assertEqual(umxFindMusic(mod), null, "a bare module");
+  assertEqual(umxFindMusic(new Uint8Array(10)), null, "too short");
 
   const wrongClass = makeUMX(mod, "Texture").bytes;
-  assertEqual(UMX_FindMusic(wrongClass), null, "not a music class");
+  assertEqual(umxFindMusic(wrongClass), null, "not a music class");
 
   const lying = makeUMX(makeWAV(), "XM").bytes;
-  assertEqual(UMX_FindMusic(lying), null, "class doesn't match data");
+  assertEqual(umxFindMusic(lying), null, "class doesn't match data");
 
   const umx = makeUMX(mod, "MOD").bytes;
   assertEqual(
-    UMX_FindMusic(umx.subarray(0, umx.length - 20)),
+    umxFindMusic(umx.subarray(0, umx.length - 20)),
     null,
     "export table cut off",
   );
   const badSize = makeUMX(mod, "MOD", 61, mod.length + 100).bytes;
-  assertEqual(UMX_FindMusic(badSize), null, "size past the end");
+  assertEqual(umxFindMusic(badSize), null, "size past the end");
   const fits = makeUMX(mod, "MOD", 61, mod.length - 100).bytes;
-  assertEqual(UMX_FindMusic(fits)?.size, mod.length - 100, "size taken as is");
+  assertEqual(umxFindMusic(fits)?.size, mod.length - 100, "size taken as is");
 });
 
 // A stand-in for libopenmpt: a song lengthFrames long; bytes starting with 0
@@ -465,7 +465,7 @@ async function withMusic(files, fn) {
 
   try {
     cd_audio.CDAudio_SetMusicExtensions(ALL);
-    snd_dma.S_Init();
+    snd_dma.sInit();
     cd_audio.CDAudio_Init();
     pak.COM_SetLooseFileBasePaths(["g/mod/", "g/id1/"]);
     cd_audio.CDAudio_SetTrackURLProvider((track) =>
@@ -474,8 +474,8 @@ async function withMusic(files, fn) {
     await fn({ ctx, lib, loads, fetched });
   } finally {
     cd_audio.CDAudio_Shutdown();
-    snd_dma.S_Shutdown();
-    sound_state.snd_blocked = 0;
+    snd_dma.sShutdown();
+    soundState.sndBlocked = 0;
     cd_audio.CDAudio_SetTrackURLProvider(null);
     cd_audio.CDAudio_SetMusicExtensions(null);
     bgm_tracker.BGM_SetTrackerLoader(null);

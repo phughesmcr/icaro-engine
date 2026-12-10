@@ -305,7 +305,7 @@ function withPadAndSound(fn) {
 
   let savedVolume = null;
   try {
-    snd.S_Init();
+    snd.sInit();
     // a saved volume (localStorage outlives a test run) must not decide this
     const volume = cvar.cvarFindVar("volume");
     savedVolume = volume.string;
@@ -333,7 +333,7 @@ function withPadAndSound(fn) {
     input.IN_ClearAllStates();
     pad_rumble.axes = [0, 0, 0, 0];
     if (savedVolume !== null) cvar.cvarSet("volume", savedVolume);
-    snd.S_Shutdown();
+    snd.sShutdown();
     performance.now = oldNow;
     keyState.keyDest = oldDest;
     if (oldPads) Object.defineProperty(navigator, "getGamepads", oldPads);
@@ -356,22 +356,22 @@ Deno.test("the level meter follows the output and divides the volume out", () =>
     const saved = volume.string;
     try {
       cvar.cvarSet("volume", "0.5");
-      snd.S_UpdateLevels(); // creates the analyser
+      snd.sUpdateLevels(); // creates the analyser
       ctx.amplitude = 0.2;
       for (let i = 0; i < 20; i++) {
         ctx.currentTime += 0.05;
-        snd.S_UpdateLevels();
+        snd.sUpdateLevels();
       }
 
       // Ironwail's level, |mono| * 0.5 / volume, once the envelopes settle
-      const lo = snd.S_GetLoFreqLevel();
-      const hi = snd.S_GetHiFreqLevel();
+      const lo = snd.sGetLoFreqLevel();
+      const hi = snd.sGetHiFreqLevel();
       assert(Math.abs(lo - 0.2) < 0.01, `lo ${lo}`);
       assert(Math.abs(hi - 0.2) < 0.01, `hi ${hi}`);
 
       ctx.state = "suspended";
-      snd.S_UpdateLevels();
-      assert(snd.S_GetLoFreqLevel() === 0, "silent context reads 0");
+      snd.sUpdateLevels();
+      assert(snd.sGetLoFreqLevel() === 0, "silent context reads 0");
     } finally {
       cvar.cvarSet("volume", saved);
     }
@@ -380,17 +380,17 @@ Deno.test("the level meter follows the output and divides the volume out", () =>
 
 Deno.test("the two envelopes rise at the C's rates", () => {
   withPadAndSound((ctx) => {
-    snd.S_UpdateLevels(); // creates the analyser
+    snd.sUpdateLevels(); // creates the analyser
     ctx.amplitude = 0.5;
     ctx.currentTime += 200 / ctx.sampleRate;
-    snd.S_UpdateLevels();
+    snd.sUpdateLevels();
 
     // the level is 0.5 * 0.5 / 0.7; 200 samples of each filter from 0
     const target = 0.25 / 0.7;
     const lo = target * (1 - Math.pow(1 - 1e-3, 200));
     const hi = target * (1 - Math.pow(1 - 1e-2, 200));
-    assert(Math.abs(snd.S_GetLoFreqLevel() - lo) < 1e-4, "low envelope");
-    assert(Math.abs(snd.S_GetHiFreqLevel() - hi) < 1e-4, "high envelope");
+    assert(Math.abs(snd.sGetLoFreqLevel() - lo) < 1e-4, "low envelope");
+    assert(Math.abs(snd.sGetHiFreqLevel() - hi) < 1e-4, "high envelope");
   });
 });
 

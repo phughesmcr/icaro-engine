@@ -126,7 +126,7 @@ function M_Load_Key(k: number) {
       menu_game.M_Menu_SinglePlayer_f();
       break;
     case K_ENTER:
-      qc_services.S_LocalSound("misc/menu2.wav");
+      qc_services.sLocalSound("misc/menu2.wav");
       if (!loadable[load_cursor]) {
         return;
       }
@@ -138,7 +138,7 @@ function M_Load_Key(k: number) {
       return;
     case K_UPARROW:
     case K_LEFTARROW:
-      qc_services.S_LocalSound("misc/menu1.wav");
+      qc_services.sLocalSound("misc/menu1.wav");
       load_cursor--;
       if (load_cursor < 0) {
         load_cursor = MAX_SAVEGAMES - 1;
@@ -146,7 +146,7 @@ function M_Load_Key(k: number) {
       break;
     case K_DOWNARROW:
     case K_RIGHTARROW:
-      qc_services.S_LocalSound("misc/menu1.wav");
+      qc_services.sLocalSound("misc/menu1.wav");
       load_cursor++;
       if (load_cursor >= MAX_SAVEGAMES) {
         load_cursor = 0;
@@ -167,7 +167,7 @@ function M_Save_Key(k: number) {
       return;
     case K_UPARROW:
     case K_LEFTARROW:
-      qc_services.S_LocalSound("misc/menu1.wav");
+      qc_services.sLocalSound("misc/menu1.wav");
       load_cursor--;
       if (load_cursor < 0) {
         load_cursor = MAX_SAVEGAMES - 1;
@@ -175,7 +175,7 @@ function M_Save_Key(k: number) {
       break;
     case K_DOWNARROW:
     case K_RIGHTARROW:
-      qc_services.S_LocalSound("misc/menu1.wav");
+      qc_services.sLocalSound("misc/menu1.wav");
       load_cursor++;
       if (load_cursor >= MAX_SAVEGAMES) {
         load_cursor = 0;
