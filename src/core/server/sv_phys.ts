@@ -1315,8 +1315,11 @@ export function SV_Physics_Client(ent: edict_t, num: number): void {
       SV_WalkMove(ent);
       break;
 
+    // 11 (id's QUAKE2 BOUNCEMISSILE, the rerelease's gib) as Ironwail
+    // @see Ironwail Quake/sv_phys.c SV_Physics_Client
     case MOVETYPE_TOSS:
     case MOVETYPE_BOUNCE:
+    case MOVETYPE_BOUNCEMISSILE:
       SV_Physics_Toss(ent);
       break;
 
@@ -1340,15 +1343,14 @@ export function SV_Physics_Client(ent: edict_t, num: number): void {
       break;
 
     // C's default: every other movetype is a Sys_Error for a client.
-    // Deviation (FTEQW WPhys_RunEntity): the player doesn't move this frame,
-    // but is still linked and runs PlayerPostThink, so one QuakeC bug
-    // doesn't end a room.
+    // Deviation: the player doesn't move this frame, but is still linked and
+    // runs PlayerPostThink, so one QuakeC bug doesn't end a room (FTEQW
+    // WPhys_RunEntity does this only for ANGLECLIP and values it lacks).
     case MOVETYPE_ANGLENOCLIP:
     case MOVETYPE_ANGLECLIP:
     case MOVETYPE_STEP:
     case MOVETYPE_PUSH:
     case MOVETYPE_FLYMISSILE:
-    case MOVETYPE_BOUNCEMISSILE:
     case MOVETYPE_FOLLOW:
     case -1:
       break;

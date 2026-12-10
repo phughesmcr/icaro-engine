@@ -376,7 +376,7 @@ regressions.
   quicksave).
 - **Size:** S. **Confidence:** read.
 
-### V10. A player edict with movetype 11 doesn't move
+### V10. A player edict with movetype 11 doesn't move **Fixed (#PR)**
 
 - **Where:** Server. `src/core/server/sv_phys.ts` `SV_Physics_Client`.
   Reference: Ironwail `Quake/sv_phys.c` `SV_Physics_Client`
