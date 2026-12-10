@@ -1181,6 +1181,52 @@ Deno.test("Con_SetNotifyTop uses injected getViewportHeightCss without touching 
   }
 });
 
+Deno.test("notify lines fade and centre with Ironwail's cvars", () => {
+  const glyphs = [];
+  const alphas = [];
+  let now = 0;
+  con.Con_SetExternals({
+    Draw_Character: (x, y, c) => glyphs.push({ x, y, c }),
+    Draw_SetAlpha: (alpha) => alphas.push(alpha),
+    getRealtime: () => now,
+  });
+  const names = ["con_notifycenter", "con_notifyfade", "con_notifyfadetime"];
+  const saved = names.map((name) => cvar.Cvar_VariableString(name));
+  try {
+    for (const name of names) cvar.Cvar_Set(name, "1");
+    now = 10;
+    con.Con_ClearNotify();
+    con.Con_Printf("ab\n");
+
+    // 3 seconds of con_notifytime, then half way through a 1 second fade
+    now = 13.5;
+    con.Con_DrawNotify();
+    const width = con_state.con_linewidth;
+    assertEqual(alphas.join(), "0.5,1", "half faded, then reset");
+    assertEqual(
+      glyphs.map((g) => g.x + "," + g.y).join(" "),
+      `${(width - 2) * 4},16 ${(width - 2) * 4 + 8},16`,
+      "centred, 16 lower",
+    );
+
+    glyphs.length = 0;
+    now = 14.5;
+    con.Con_DrawNotify();
+    assertEqual(glyphs.length, 0, "gone after the fade");
+  } finally {
+    names.forEach((name, i) => cvar.Cvar_Set(name, saved[i]));
+    con.Con_SetExternals({
+      Draw_Character: (x, y, c) => {
+        const row = drawn.get(y) ?? [];
+        row[(x >> 3) - 1] = c;
+        drawn.set(y, row);
+      },
+      Draw_SetAlpha: () => {},
+      getRealtime: () => 0,
+    });
+  }
+});
+
 Deno.test("Con_Init accepts optional externals", () => {
   try {
     con.Con_Init({ Draw_GetVirtualWidth: () => 480 });

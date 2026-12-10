@@ -21,6 +21,9 @@ const { Mod_FindName } = await import(
   "../../../src/core/model/mod_shared.ts"
 );
 const { sv } = await import("../../../src/core/server/server.ts");
+const { AUDIO_RegisterDriver } = await import(
+  "../../../src/platform/ports/audio_port.ts"
+);
 const { cls, cl, cl_entities } = await import(
   "../../../src/core/client/client.ts"
 );
@@ -704,4 +707,22 @@ Deno.test("CL_KeepaliveMessage errors on a reliable message", () => {
     );
     assertEqual(cls.state, ca_disconnected, "disconnected");
   });
+});
+
+Deno.test("CL_Disconnect stops the music (QuakeSpasm CL_Disconnect)", () => {
+  let stops = 0;
+  const state = cls.state;
+  AUDIO_RegisterDriver({
+    play() {},
+    pause() {},
+    resume() {},
+    stop: () => stops++,
+  });
+  try {
+    cls.state = ca_disconnected;
+    CL_Disconnect();
+    assertEqual(stops, 1, "stopped");
+  } finally {
+    cls.state = state;
+  }
 });
