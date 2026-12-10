@@ -125,7 +125,11 @@ import {
 } from "../draw/render.ts";
 import { TraceLine } from "./chase.ts";
 import { cl_particles } from "./cl_frame.ts";
-import { PScript_Emit, PScript_Trail } from "./part_script.ts";
+import {
+  PScript_Emit,
+  PScript_ModelEffects,
+  PScript_Trail,
+} from "./part_script.ts";
 import { cl_state } from "./cl_state.ts";
 import { CL_LoadCSProgs, cl_nocsqc, CL_ShutdownCSProgs } from "./cl_csqc.ts";
 import { game_client_state } from "../game/game_client.ts";
@@ -856,6 +860,30 @@ function trail(
   if (!drawn) cl_particles.rocketTrail(start, end, type);
 }
 
+/**
+ * The trail `r_trail` gives the entity's model; false draws id's
+ * @see Quakespasm-Spiked Quake/cl_main.c CL_RelinkEntities
+ */
+function modelTrail(
+  model: string,
+  key: number,
+  start: Float32Array,
+  end: Float32Array,
+): boolean {
+  const name = PScript_ModelEffects(model)?.trail;
+  if (name === undefined || name === null) return false;
+  const frametime = cl.time - cl.oldtime;
+  return PScript_Trail(
+    cl.worldmodel,
+    name,
+    key,
+    start,
+    end,
+    frametime,
+    cl.time,
+  );
+}
+
 const _emitAngles = new Float32Array(3);
 const _emitDir = new Float32Array(3);
 const _emitRight = new Float32Array(3);
@@ -878,17 +906,24 @@ function ownTrail(
 }
 
 /**
- * An entity's emit effect, along the way it faces. As in QSS, an entity
- * without a model emits nothing (FTEQW's would).
+ * Emits the effect of this name along the way the entity faces, else down
+ * from it. As in QSS, an entity without a model emits nothing (FTEQW's would).
  * @see Quakespasm-Spiked Quake/cl_main.c CL_RelinkEntities
  */
-function emit(effect: number, key: number, ent: Entity): void {
-  const name = cl.particle_precache[effect];
-  if (name === undefined) return;
+function emitAlong(
+  name: string,
+  key: number,
+  ent: Entity,
+  forwards: boolean,
+): boolean {
   _emitAngles.set(ent.angles);
   angleVectors(_emitAngles, _emitDir, _emitRight, _emitUp);
-  if (ent.model!.type === mod_alias) _emitDir[2] *= -1; // C: "vanilla bug"
-  PScript_Emit(
+  if (!forwards) {
+    for (let i = 0; i < 3; i++) _emitDir[i] = -_emitUp[i];
+  } else if (ent.model!.type === mod_alias) {
+    _emitDir[2] *= -1; // C: "vanilla bug"
+  }
+  return PScript_Emit(
     cl.worldmodel,
     name,
     key,
@@ -897,6 +932,23 @@ function emit(effect: number, key: number, ent: Entity): void {
     Math.min(Math.max(cl.time - cl.oldtime, 0), 0.1),
     cl.time,
   );
+}
+
+/** An entity's own emit effect */
+function emit(effect: number, key: number, ent: Entity): void {
+  const name = cl.particle_precache[effect];
+  if (name !== undefined) emitAlong(name, key, ent, true);
+}
+
+/**
+ * The emit effect `r_effect` gives the entity's model. True when it stands in
+ * for the model.
+ */
+function modelEmit(key: number, ent: Entity): boolean {
+  const effects = PScript_ModelEffects(ent.model!.name);
+  if (effects === undefined || effects.emit === null) return false;
+  return emitAlong(effects.emit, key, ent, effects.forwards) &&
+    effects.replace;
 }
 
 /**
@@ -909,8 +961,10 @@ function CL_EmitStatics(): void {
   const frame = renderer.feedback.r_framecount;
   for (let i = 0; i < cl.num_statics; i++) {
     const ent = cl_static_entities[i];
-    if (ent.emiteffectnum === 0 || ent.model === null) continue;
-    if (ent.visframe === frame) emit(ent.emiteffectnum, MAX_EDICTS + i, ent);
+    if (ent.model === null || ent.visframe !== frame) continue;
+    ent.replacedByEffect = false;
+    if (ent.emiteffectnum !== 0) emit(ent.emiteffectnum, MAX_EDICTS + i, ent);
+    else ent.replacedByEffect = modelEmit(MAX_EDICTS + i, ent);
   }
 }
 
@@ -1217,7 +1271,11 @@ function CL_LinkPacketEntities(frac: number): void {
 
     // particle trails
     const trailEffect = CL_EntityTrailEffect(s1.number);
-    if (model != null && (model.flags !== 0 || trailEffect !== 0)) {
+    if (
+      model != null &&
+      (model.flags !== 0 || trailEffect !== 0 ||
+        PScript_ModelEffects(model.name) !== undefined)
+    ) {
       // Check for large position delta (teleport)
       let skipTrail = false;
       for (let i = 0; i < 3; i++) {
@@ -1231,6 +1289,10 @@ function CL_LinkPacketEntities(frac: number): void {
       if (!skipTrail) {
         if (trailEffect !== 0) {
           ownTrail(trailEffect, s1.number, _peOldorg, ent.origin);
+        } else if (
+          modelTrail(model.name, s1.number, _peOldorg, ent.origin)
+        ) {
+          // drawn in place of id's
         } else if (model.flags & 0x01) { // EF_ROCKET
           trail("tr_rocket", 0, s1.number, _peOldorg, ent.origin);
           const dl = CL_AllocDlight(s1.number);
@@ -1256,7 +1318,10 @@ function CL_LinkPacketEntities(frac: number): void {
     ent.forcelink = false;
 
     const emitEffect = CL_EntityEmitEffect(s1.number);
-    if (emitEffect !== 0 && model != null) emit(emitEffect, s1.number, ent);
+    if (model != null) {
+      if (emitEffect !== 0) emit(emitEffect, s1.number, ent);
+      else if (modelEmit(s1.number, ent)) continue;
+    }
 
     cl_visedicts[cl_state.cl_numvisedicts] = ent;
     cl_state.cl_numvisedicts++;
@@ -1649,7 +1714,9 @@ export function CL_RelinkEntities(): void {
     // Particle trails based on model flags
     // Ported from WinQuake/cl_main.c:587-606
     if (ent.model != null) {
-      if (ent.model.flags & 0x04) { // EF_GIB
+      if (modelTrail(ent.model.name, i, _relinkOldorg, ent.origin)) {
+        // r_trail's, drawn in place of id's
+      } else if (ent.model.flags & 0x04) { // EF_GIB
         trail("tr_blood", 2, i, _relinkOldorg, ent.origin);
       } else if (ent.model.flags & 0x20) { // EF_ZOMGIB
         trail("tr_slightblood", 4, i, _relinkOldorg, ent.origin);
@@ -1671,6 +1738,8 @@ export function CL_RelinkEntities(): void {
     }
 
     ent.forcelink = false;
+
+    if (ent.model != null && modelEmit(i, ent)) continue;
 
     if (i === cl.viewentity && cvarVariableValue("chase_active") === 0) {
       continue;

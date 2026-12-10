@@ -5,6 +5,9 @@ import { assert, assertEqual } from "../../../support/assert.js";
 import { TC_BindClient } from "../../../support/client_bind.js";
 
 const keys = await import("../../../../src/core/keys/keys.ts");
+const { keybindings, keyStringToKeynum } = await import(
+  "../../../../src/core/keys/key_tables.ts"
+);
 const cmd = await import("../../../../src/core/console/cmd.ts");
 const state = await import("../../../../src/games/shared/menu/menu_state.ts");
 const dispatch = await import(
@@ -155,6 +158,46 @@ Deno.test("a menu the game has no screen for does nothing", () => {
     assert(dispatch.M_MenuRows() === null, "no rows as text");
     assertEqual(dispatch.M_AgentState().cursor, -1, "no cursor");
   } finally {
+    tearDown();
+  }
+});
+
+Deno.test("binding a pad button takes _ALT with the modifier held, and the modifier row only pad buttons", () => {
+  setUp();
+  const rows = game.bindnames;
+  game.bindnames = [["+attack", "fire"], ["+altmodifier", "alt modifier"]];
+  const key = keyStringToKeynum;
+  const names = ["LSHOULDER", "ABUTTON", "ABUTTON_ALT", "q"];
+  const saved = names.map((name) => keybindings[key(name)]);
+  const grab = (...pressed) => {
+    dispatch.M_Keydown(keys.K_ENTER);
+    for (const name of pressed) keys.keyEvent(key(name), true);
+    cmd.cbufExecute();
+    for (const name of pressed) keys.keyEvent(key(name), false);
+    cmd.cbufExecute();
+  };
+  const bound = (name) => keybindings[key(name)] ?? "";
+  keys.keyInit(); // the "bind" command
+  try {
+    for (const name of names) keys.keySetBinding(key(name), "");
+    menuKeys.M_Menu_Keys_f();
+    dispatch.M_Keydown(keys.K_DOWNARROW); // the modifier row
+    grab("q");
+    assert(state.menu_state.bind_grab, "a keyboard key is not taken");
+    dispatch.M_Keydown(keys.K_ESCAPE);
+    grab("LSHOULDER");
+    assertEqual(bound("LSHOULDER"), "+altmodifier");
+
+    dispatch.M_Keydown(keys.K_UPARROW); // fire
+    grab("LSHOULDER", "ABUTTON");
+    assertEqual(bound("LSHOULDER"), "+altmodifier", "the modifier stays");
+    assertEqual(bound("ABUTTON_ALT"), "+attack", "with the modifier held");
+    assertEqual(bound("ABUTTON"), "", "not the plain key");
+    grab("ABUTTON");
+    assertEqual(bound("ABUTTON"), "+attack", "alone");
+  } finally {
+    names.forEach((name, i) => keys.keySetBinding(key(name), saved[i] ?? ""));
+    game.bindnames = rows;
     tearDown();
   }
 });

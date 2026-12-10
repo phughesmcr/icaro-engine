@@ -161,7 +161,8 @@ rg -il 'ironwail|quakespasm|fitzquake|johnfitz' src server
   alias skins and the water visibility check), `pr_cmds.ts` for `infokey` and
   the numbers of builtins #79 and #80, `sv_phys.ts` and `pr_builtins.ts` for
   rotating pushers only after `DP_SV_ROTATINGBMODEL` is asked for, and
-  `sv_main.ts` for the `sv_aim` default; `world.ts` credits Spike for a fix
+  `sv_main.ts` for the `sv_aim` default; `cl_fte.ts` and `cl_parse.ts` for
+  reading demos with FTE protocol extensions; `world.ts` credits Spike for a fix
   taken by way of Ironwail. Licence:
   [GPL version 2 or later](https://github.com/Shpoike/Quakespasm/blob/4c0c55f7830715cf8670f586c7be01ebce262d23/Quake/gl_model.c#L1-L22)
   (file headers). Source:

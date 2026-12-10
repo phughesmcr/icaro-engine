@@ -310,7 +310,7 @@ regressions.
   `r_wateralpha` (`CVAR_ARCHIVE | CVAR_SHADERSYSTEM`) archived.
 - **Size:** S. **Confidence:** read.
 
-### V7. Key names from QuakeSpasm and Ironwail configs are rejected **Fixed (#869)**
+### V7. Key names from QuakeSpasm and Ironwail configs are rejected **Fixed (#869)**, `DPAD_*` **Fixed (#906)**
 
 - **Where:** Client and Platform (keys). `src/core/keys/key_tables.ts`
   `keynames`. Reference: `QuakeSpasm Quake/keys.c` and Ironwail `Quake/keys.c`
@@ -484,7 +484,7 @@ the row names unless given.
 | C22 | Renderer | `src/render/r_part.ts` `R_DrawParticles` | `WinQuake/r_part.c` `R_DrawParticles` | Replaces a negative or over-0.5 s frametime with 0.016; C uses it as is. **Fixed (#814)** | Only after hitches and map changes. | =ref | Other: clamps to 0..1 | S |
 | C23 | Model | `src/games/quake/assets.ts` `fullLightModels` | `QuakeSpasm Quake/gl_model.c` `Mod_SetExtraFlags` | `boss.mdl` isn't in the fullbright list; only matters with `gl_overbright_models 0`, where `src/` follows id's flame-only list on purpose. | Fighting Chthon with overbright models off. | =ref | =src (flames only) | S **Fixed (#859)** |
 | C24 **Fixed (#811)** | Server | `src/core/server/sv_user.ts` header | `QW/server/sv_user.c` `SV_RunCmd` | The Origin line doesn't list QW, though the file ports `SV_RunCmd`'s per-move loop, so `deno task layers --origins` undercounts QW. | Maintainers. | n/a | n/a | S |
-| C25 **Fixed (#869)**, `MISC1` and `TOUCHPAD` input **Fixed (#904)** | Client | `src/core/keys/key_tables.ts` `keynames` | Ironwail `Quake/keys.c` `keynames` | Ironwail's own names `*_ALT`, `MISC1`, `PADDLE1`-`4` and `TOUCHPAD` are missing (split from V7). | Players pasting an Ironwail config with gamepad binds. | =src (none of these) | =src (its own `GP_*` names instead) | M |
+| C25 **Fixed (#869)**, `MISC1` and `TOUCHPAD` input **Fixed (#904)**, "Alt modifier" menu row **Fixed (#911)** | Client | `src/core/keys/key_tables.ts` `keynames` | Ironwail `Quake/keys.c` `keynames` | Ironwail's own names `*_ALT`, `MISC1`, `PADDLE1`-`4` and `TOUCHPAD` are missing (split from V7). | Players pasting an Ironwail config with gamepad binds. | =src (none of these) | =src (its own `GP_*` names instead) | M |
 | C26 **Fixed (#862)** | Platform | `src/platform/browser/in_web.ts` `IN_Move` | `WinQuake/in_win.c` `IN_MouseMove`; QuakeSpasm and Ironwail `Quake/in_sdl.c` | With +strafe in noclip, mouse Y changes `forwardmove`; C changes `upmove` when `noclip_anglehack` is set (was V9; noted in `archive/port-review.md`). | Players flying in noclip with +strafe or mouse look off. | =ref (`Quake/in_sdl.c` `IN_MouseMove`) | =src in effect (`engine/client/in_generic.c`: `noclip_anglehack` never set) | S |
 
 Second pass: C1's format question moved to Decisions, and C2 was narrowed.
@@ -507,7 +507,12 @@ relative to `Quake/` and FTE paths to `engine/`.
 
 ### Content-breaking
 
-#### N1. QSS's default demos start with an `FTE2` serverinfo prefix **Partly fixed (#865)**: refused by name; not played
+#### N1. QSS's default demos start with an `FTE2` serverinfo prefix **Fixed (#914)**
+
+Demos play: `src/core/client/cl_fte.ts` reads replacement deltas, their stats
+and `PROTOCOL_VERSION_FTE` baselines (#865 first refused the prefix by name).
+Icaro still offers no extensions to a server. What follows is the gap as
+found.
 
 - **Area:** Net and Client. **Kind:** extension.
 - **`src/`:** `src/core/client/cl_parse.ts` `CL_ParseServerInfo`: reads one
@@ -767,7 +772,7 @@ server still hosts 16.
 
 Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 
-#### N15. Point particles and scripted effects **Partly fixed (#878, #884, #886, #887, #889, #892, #893, #909)**: beams, decals and sky-surface rain are not drawn
+#### N15. Point particles and scripted effects **Partly fixed (#878, #884, #886, #887, #889, #892, #893, #909, #912, #916)**: decals and sky-surface rain are not drawn
 
 - **Area:** QuakeC, Client and Renderer. **Kind:** extension. Merges the
   QuakeC (`FTE_SV_POINTPARTICLES`, `DP_ENT_TRAILEFFECTNUM`) and renderer
@@ -816,6 +821,15 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 - **Part 7 (#893):** `svc_particle` drawn by a config's `pe_*` effects, and particles
   clip against brush entities. Not ported: ramps, beams, decals and stains,
   rain from sky surfaces and `r_effect`/`r_trail` model assignments.
+- **Part 8 (#909):** particle ramps (`rampmode`, `ramp`, `rampindex`,
+  `rampindexlist`) and `scaledelta`.
+- **Part 9 (#912):** `r_effect` and `r_trail` in a particle config give models
+  effects, an emit that can replace the model among them.
+- **Part 10 (#916):** beams (`type beam`, effectinfo's `type`/`orientation
+  beam` and `r_part_beams`), for point effects and trails. As QSS draws them,
+  a textured one's s runs across the whole atlas and its colour isn't
+  multiplied by its alpha, so an effectinfo beam is no longer additive where
+  the atlas is opaque.
 
 #### N16. Rain and snow (`DP_TE_PARTICLERAIN`, `DP_TE_PARTICLESNOW`) **Fixed (#878, #892)**
 
@@ -1499,7 +1513,7 @@ Not changed in `engine-by-area.md`, though the second pass bears on them:
 the Net row "No FTE PEXT handshake" and the Net Undecided note (FTE demo and
 server join without PEXT). N1 adds that the handshake gap also costs QSS
 demo playback, but the readers gave no replacement text and the question of
-joins without PEXT is still open.
+joins without PEXT is still open. (N1's fix has since updated that Net row.)
 
 The QuakeC `te_*` row was tagged FTE only; QSS registers the SSQC `te_*`
 builtins #405 to 433 too (N16), so it is now QSS and FTE.

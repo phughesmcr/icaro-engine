@@ -81,6 +81,7 @@ INPUT_RegisterPort({
   mMouseButton: M_MouseButton,
   mMousemove: M_Mousemove,
   mTouchInput: M_TouchInput,
+  menuBindGrab: () => menu_state.m_state === m_keys && menu_state.bind_grab,
 });
 
 export function M_ToggleMenu_f(): void {

@@ -128,6 +128,13 @@ export const STAT_PING = 15; // client round-trip time in milliseconds
  * only Icaro's wire number).
  */
 export const STAT_ITEMS = 15;
+// Quakespasm-Spiked quakedef.h: with PEXT2_PREDINFO these stats take the
+// place of svc_clientdata's fields
+export const STAT_VIEWHEIGHT = 16;
+export const STAT_IDEALPITCH = 25;
+export const STAT_PUNCHANGLE_X = 26;
+export const STAT_PUNCHANGLE_Y = 27;
+export const STAT_PUNCHANGLE_Z = 28;
 
 export const SOUND_CHANNELS = 8;
 
@@ -362,6 +369,9 @@ export class Entity {
    * @see Quakespasm-Spiked Quake/quakedef.h entity_state_t.emiteffectnum
    */
   emiteffectnum = 0;
+
+  /** A static entity its model's `r_effect` stands in for: not drawn */
+  replacedByEffect = false;
   /** Last frame in which this entity appeared in an active leaf. */
   visframe = 0;
 
