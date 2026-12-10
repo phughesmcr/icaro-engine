@@ -772,7 +772,7 @@ server still hosts 16.
 
 Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 
-#### N15. Point particles and scripted effects **Fixed (#878, #884, #886, #887, #889, #892, #893, #909, #912, #916, #919, #920, #922, #927, #929, #930, #937)**
+#### N15. Point particles and scripted effects **Fixed (#878, #884, #886, #887, #889, #892, #893, #909, #912, #916, #919, #920, #922, #927, #929, #930, #937, #938)**
 
 - **Area:** QuakeC, Client and Renderer. **Kind:** extension. Merges the
   QuakeC (`FTE_SV_POINTPARTICLES`, `DP_ENT_TRAILEFFECTNUM`) and renderer
@@ -850,6 +850,7 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 - **Part 17 (#937):** `r_part_adaptive`, Icaro's own: on touch-primary devices the
   scripted particles' limit comes down below `r_part_maxparticles` while frames
   are slow. id's particles (`r_particlecap`) are unchanged.
+- **Part 18 (#938):** `assoc` in `r_part` configs, refused when it would loop.
 
 #### N16. Rain and snow (`DP_TE_PARTICLERAIN`, `DP_TE_PARTICLESNOW`) **Fixed (#878, #892)**
 
