@@ -31,7 +31,7 @@ const { v_contrast } = await import("../../../src/core/client/view.ts");
 const { r_waterwarp } = await import("../../../src/render/glquake.ts");
 // The renderer reads gamma and contrast from the frame, which V_RenderView
 // fills from the cvars; these tests write the frame directly.
-const { TR_BindClient, cl_frame } = await import(
+const { TR_BindClient, clFrame } = await import(
   "../../support/render_bind.js"
 );
 TR_BindClient();
@@ -137,8 +137,8 @@ function renderView(r, width, height) {
 }
 
 Deno.test("gamma pass: draws the view off-screen and back once a frame", () => {
-  const oldGamma = cl_frame.v_gamma;
-  const oldContrast = cl_frame.v_contrast;
+  const oldGamma = clFrame.v_gamma;
+  const oldContrast = clFrame.v_contrast;
   const oldWarp = r_waterwarp.value;
   const r = gammaRenderer();
   try {
@@ -146,16 +146,16 @@ Deno.test("gamma pass: draws the view off-screen and back once a frame", () => {
     r_waterwarp.value = 0;
 
     // QuakeSpasm skips the pass at gamma 1 and contrast 1
-    cl_frame.v_gamma = 1;
-    cl_frame.v_contrast = 1;
+    clFrame.v_gamma = 1;
+    clFrame.v_contrast = 1;
     assertEqual(R_PostprocessWanted(), false, "not wanted at the defaults");
     renderView(r, 150, 85);
     assertEqual(R_PostprocessPending(), false, "nothing pending");
     R_GammaCorrect();
     assertEqual(r.renders.length, 0, "off at the defaults");
 
-    cl_frame.v_gamma = 0.7;
-    cl_frame.v_contrast = 3;
+    clFrame.v_gamma = 0.7;
+    clFrame.v_contrast = 3;
     assertEqual(R_PostprocessWanted(), true, "wanted");
     R_PostprocessBeginView(r, true, 150, 85);
     const view = r.target;
@@ -205,21 +205,21 @@ Deno.test("gamma pass: draws the view off-screen and back once a frame", () => {
   } finally {
     VID_SetTestRenderer(null, 1);
     R_PostprocessContextRestored();
-    cl_frame.v_gamma = oldGamma;
-    cl_frame.v_contrast = oldContrast;
+    clFrame.v_gamma = oldGamma;
+    clFrame.v_contrast = oldContrast;
     r_waterwarp.value = oldWarp;
   }
 });
 
 Deno.test("gamma pass: r_waterwarp alone presents the view unchanged", () => {
-  const oldGamma = cl_frame.v_gamma;
-  const oldContrast = cl_frame.v_contrast;
+  const oldGamma = clFrame.v_gamma;
+  const oldContrast = clFrame.v_contrast;
   const oldWarp = r_waterwarp.value;
   const r = gammaRenderer();
   try {
     VID_SetTestRenderer(r, 1);
-    cl_frame.v_gamma = 1;
-    cl_frame.v_contrast = 1;
+    clFrame.v_gamma = 1;
+    clFrame.v_contrast = 1;
     r_waterwarp.value = 1;
     // the warp needs the view off-screen even out of a liquid
     assertEqual(R_PostprocessWanted(), true, "wanted for the warp");
@@ -235,24 +235,24 @@ Deno.test("gamma pass: r_waterwarp alone presents the view unchanged", () => {
   } finally {
     VID_SetTestRenderer(null, 1);
     R_PostprocessContextRestored();
-    cl_frame.v_gamma = oldGamma;
-    cl_frame.v_contrast = oldContrast;
+    clFrame.v_gamma = oldGamma;
+    clFrame.v_contrast = oldContrast;
     r_waterwarp.value = oldWarp;
   }
 });
 
 Deno.test("gamma pass: an empty view draws nothing", () => {
-  const oldGamma = cl_frame.v_gamma;
+  const oldGamma = clFrame.v_gamma;
   const r = gammaRenderer();
   try {
     VID_SetTestRenderer(r, 1);
-    cl_frame.v_gamma = 0.7;
+    clFrame.v_gamma = 0.7;
     renderView(r, 0, 48);
     assertEqual(r.target, null, "no target bound");
     R_GammaCorrect();
     assertEqual(r.renders.length, 0, "nothing drawn");
   } finally {
     VID_SetTestRenderer(null, 1);
-    cl_frame.v_gamma = oldGamma;
+    clFrame.v_gamma = oldGamma;
   }
 });

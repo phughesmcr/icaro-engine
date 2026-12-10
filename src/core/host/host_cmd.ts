@@ -847,7 +847,7 @@ function Host_Game_f(): void {
 
     // Kill the server. The page's unload writes the config (host.ts).
     const clhost = client_host_state.host;
-    if (clhost !== null) clhost.CL_Disconnect();
+    if (clhost !== null) clhost.clDisconnect();
     server_context.Host_ShutdownServer(true);
 
     conPrintf('"game" changed to "%s"\n', dirs.join(";") || "id1");
@@ -911,7 +911,7 @@ function Host_Map_f() {
   const autosave = Host_Autosave();
   if (autosave !== null) autosave.Autosave_Consume(); // web-only: a new game replaces the autosave's game (autosave.ts)
 
-  if (clhost !== null) clhost.CL_Disconnect();
+  if (clhost !== null) clhost.clDisconnect();
   server_context.Host_ShutdownServer(false);
 
   keyState.keyDest = key_game; // remove console or menu
@@ -1116,7 +1116,7 @@ function Host_Reconnect_f() {
 
   SCR_BeginLoadingPlaque();
   const clhost = client_host_state.host;
-  if (clhost !== null) clhost.CL_ClearSignons(); // need new connection messages
+  if (clhost !== null) clhost.clClearSignons(); // need new connection messages
 }
 
 function Host_Connect_f() {
@@ -1124,8 +1124,8 @@ function Host_Connect_f() {
   if (clhost !== null) {
     clhost.cls.demonum = -1; // stop demo loop in case this fails
     if (clhost.cls.demoplayback) {
-      clhost.CL_StopPlayback();
-      clhost.CL_Disconnect();
+      clhost.clStopPlayback();
+      clhost.clDisconnect();
     }
   }
 
@@ -1149,7 +1149,7 @@ function Host_Connect_f() {
   // Its other half, clearing the signons, is not repeated: the connection has
   // done it, and by now the first signon message may have been read, which a
   // mid-game record needs.
-  clhost.CL_EstablishConnection(name).then((connected) => {
+  clhost.clEstablishConnection(name).then((connected) => {
     if (connected === true && !Host_DemoPlayback()) SCR_BeginLoadingPlaque();
   }).catch((e) => {
     conPrintf("connect: %s\n", e.message);
@@ -2260,7 +2260,7 @@ function Host_Loadgame_f() {
     return;
   }
 
-  if (clhost !== null) clhost.CL_Disconnect();
+  if (clhost !== null) clhost.clDisconnect();
 
   if (link !== null) {
     Host_SpawnInWorker(link, mapfilename, {
@@ -2327,7 +2327,7 @@ function Host_Loadgame_f() {
   }
 
   if (Host_Dedicated() === false) {
-    clhost!.CL_EstablishConnection("local");
+    clhost!.clEstablishConnection("local");
     Host_Reconnect_f();
   }
 }
@@ -2357,7 +2357,7 @@ function Host_Startdemos_f() {
 
   if (!sv.active && cls.demonum !== -1 && !cls.demoplayback) {
     cls.demonum = 0;
-    clhost!.CL_NextDemo();
+    clhost!.clNextDemo();
   } else {
     cls.demonum = -1;
   }
@@ -2371,8 +2371,8 @@ function Host_Demos_f() {
   if (clhost!.cls.demonum === -1) {
     clhost!.cls.demonum = 1;
   }
-  clhost!.CL_Disconnect();
-  clhost!.CL_NextDemo();
+  clhost!.clDisconnect();
+  clhost!.clNextDemo();
 }
 
 function Host_Stopdemo_f() {
@@ -2383,8 +2383,8 @@ function Host_Stopdemo_f() {
   if (!clhost!.cls.demoplayback) {
     return;
   }
-  clhost!.CL_StopPlayback();
-  clhost!.CL_Disconnect();
+  clhost!.clStopPlayback();
+  clhost!.clDisconnect();
 }
 
 /**

@@ -10,18 +10,18 @@ import { msgState } from "../../../src/core/common/msg_state.ts";
 await import("../../../src/render/gl_rsurf.ts");
 const view = await import("../../../src/core/client/view.ts");
 const { scr_viewsize } = await import("../../../src/core/draw/gl_screen.ts");
-const { Chase_Init, Chase_Update } = await import(
+const { chaseInit, chaseUpdate } = await import(
   "../../../src/core/client/chase.ts"
 );
 const client = await import("../../../src/core/client/client.ts");
 const {
-  V_SetContentsColor,
-  V_CalcBlend,
-  V_Init,
-  v_blend,
-  V_AddPunchAngles,
-  V_UpdatePunchAngles,
-  V_ResetPunchAngles,
+  vSetContentsColor,
+  vCalcBlend,
+  vInit,
+  vBlend,
+  vAddPunchAngles,
+  vUpdatePunchAngles,
+  vResetPunchAngles,
   v_gunkick,
 } = await import("../../../src/core/client/view.ts");
 const sbar = await import("../../../src/games/quake/sbar.ts");
@@ -34,7 +34,7 @@ const { CSHIFT_DAMAGE, NUM_CSHIFTS } = await import(
 const { cvarSetValue, cvarRegisterVariable } = await import(
   "../../../src/core/console/cvar.ts"
 );
-const { CL_ParseClientdata } = await import(
+const { clParseClientdata } = await import(
   "../../../src/core/client/cl_parse.ts"
 );
 const net = await import("../../../src/core/net/net.ts");
@@ -57,7 +57,7 @@ const { CONTENTS_EMPTY, CONTENTS_SOLID } = await import(
 
 const { PF_NOCLIP } = await import("../../../src/games/shared/protocol.ts");
 
-const { CL_SetPlayerInfo, CL_GetPredictedPlayer } = await import(
+const { clSetPlayerInfo, clGetPredictedPlayer } = await import(
   "../../../src/core/client/cl_pred.ts"
 );
 
@@ -67,7 +67,7 @@ const { R_AddEfrags, R_Efrag_Init } = await import(
 
 Deno.test("cl_bobcycle 0 does not bob", () => {
   if (cvarFindVar("cl_bobcycle") === null) {
-    view.V_Init();
+    view.vInit();
   }
 
   const cycle = cvarFindVar("cl_bobcycle");
@@ -87,7 +87,7 @@ Deno.test("cl_bobcycle 0 does not bob", () => {
     cl.velocity[1] = 0;
 
     cvarSet("cl_bobcycle", "0.6");
-    const bob = view.V_CalcBob();
+    const bob = view.vCalcBob();
     assertEqual(
       Number.isFinite(bob) && bob !== 0,
       true,
@@ -95,7 +95,7 @@ Deno.test("cl_bobcycle 0 does not bob", () => {
     );
 
     cvarSet("cl_bobcycle", "0");
-    assertEqual(view.V_CalcBob(), 0, "bob with cl_bobcycle 0");
+    assertEqual(view.vCalcBob(), 0, "bob with cl_bobcycle 0");
   } finally {
     cvarSet("cl_bobcycle", saved.cycle);
     sv.active = saved.active;
@@ -119,7 +119,7 @@ function wallHull(wallx) {
 }
 
 Deno.test("Chase_Update stops the camera at a wall", () => {
-  Chase_Init();
+  chaseInit();
 
   const saved = {
     worldmodel: cl.worldmodel,
@@ -134,13 +134,13 @@ Deno.test("Chase_Update stops the camera at a wall", () => {
 
     cl.worldmodel = { hulls: [wallHull(-1000)] };
     r_refdef.vieworg.fill(0);
-    Chase_Update();
+    chaseUpdate();
     assertNear(r_refdef.vieworg[0], -100, 1e-4, "open camera x");
     assertNear(r_refdef.vieworg[2], 16, 1e-4, "open camera z");
 
     cl.worldmodel = { hulls: [wallHull(-64)] };
     r_refdef.vieworg.fill(0);
-    Chase_Update();
+    chaseUpdate();
     // svRecursiveHullCheck stops DIST_EPSILON in front of the plane
     assertNear(r_refdef.vieworg[0], -64 + 0.03125, 1e-3, "walled camera x");
     assertEqual(
@@ -157,7 +157,7 @@ Deno.test("Chase_Update stops the camera at a wall", () => {
 });
 
 Deno.test("efrags are allocated on demand once the pool is used up", () => {
-  const saved = { free: cl.free_efrags, worldmodel: cl.worldmodel };
+  const saved = { free: cl.freeEfrags, worldmodel: cl.worldmodel };
   const leaf = { contents: CONTENTS_EMPTY, efrags: null };
   const ent = new client.Entity();
   ent.model = {
@@ -168,7 +168,7 @@ Deno.test("efrags are allocated on demand once the pool is used up", () => {
   try {
     R_Efrag_Init(cl);
     cl.worldmodel = { nodes: [leaf] };
-    cl.free_efrags = null;
+    cl.freeEfrags = null;
 
     R_AddEfrags(ent);
 
@@ -179,23 +179,23 @@ Deno.test("efrags are allocated on demand once the pool is used up", () => {
     );
     assertEqual(leaf.efrags, ent.efrag, "leaf efrag");
     let free = 0;
-    for (let ef = cl.free_efrags; ef !== null; ef = ef.entnext) {
+    for (let ef = cl.freeEfrags; ef !== null; ef = ef.entnext) {
       free++;
     }
     assertEqual(free, 127, "efrags left from the new batch");
   } finally {
-    cl.free_efrags = saved.free;
+    cl.freeEfrags = saved.free;
     cl.worldmodel = saved.worldmodel;
   }
 });
 
 Deno.test("stair smoothing is skipped in noclip", () => {
   if (cvarFindVar("cl_bobcycle") === null) {
-    view.V_Init();
+    view.vInit();
   }
 
-  const ent = client.cl_entities[1];
-  const pplayer = CL_GetPredictedPlayer(0);
+  const ent = client.clEntities[1];
+  const pplayer = clGetPredictedPlayer(0);
   const saved = {
     active: sv.active,
     viewentity: cl.viewentity,
@@ -209,7 +209,7 @@ Deno.test("stair smoothing is skipped in noclip", () => {
     refangles: Float32Array.from(r_refdef.viewangles),
   };
   const setNoclip = (flags) =>
-    CL_SetPlayerInfo(
+    clSetPlayerInfo(
       0,
       ent.origin,
       cl.velocity,
@@ -228,10 +228,10 @@ Deno.test("stair smoothing is skipped in noclip", () => {
   const stepLag = () => {
     ent.origin.fill(0);
     cl.onground = false;
-    view.V_CalcRefdef(); // settles the smoothing at z 0
+    view.vCalcRefdef(); // settles the smoothing at z 0
     ent.origin[2] = 10;
     cl.onground = true;
-    view.V_CalcRefdef();
+    view.vCalcRefdef();
     return 10 + cl.viewheight - r_refdef.vieworg[2];
   };
 
@@ -263,13 +263,13 @@ Deno.test("stair smoothing is skipped in noclip", () => {
 
 Deno.test("QuakeSpasm r_viewmodel_quake 0 drops id's gun height fudge", () => {
   if (cvarFindVar("cl_bobcycle") === null) {
-    view.V_Init();
+    view.vInit();
   }
   if (cvarFindVar("r_viewmodel_quake") === null) {
     throw new Error("V_Init did not register r_viewmodel_quake");
   }
 
-  const ent = client.cl_entities[1];
+  const ent = client.clEntities[1];
   const saved = {
     active: sv.active,
     viewentity: cl.viewentity,
@@ -284,7 +284,7 @@ Deno.test("QuakeSpasm r_viewmodel_quake 0 drops id's gun height fudge", () => {
   };
 
   const gunZ = () => {
-    view.V_CalcRefdef();
+    view.vCalcRefdef();
     return cl.viewent.origin[2] - r_refdef.vieworg[2];
   };
 
@@ -325,11 +325,11 @@ const { CONTENTS_SKY, CONTENTS_WATER } = await import(
 
 Deno.test("sky contents give no colour shift", () => {
   const shift = cl.cshifts[CSHIFT_CONTENTS];
-  V_SetContentsColor(CONTENTS_WATER);
+  vSetContentsColor(CONTENTS_WATER);
   assertEqual(shift.percent > 0, true, "water tints");
-  V_SetContentsColor(CONTENTS_SKY);
+  vSetContentsColor(CONTENTS_SKY);
   assertEqual(shift.percent, 0, "sky does not");
-  V_SetContentsColor(CONTENTS_EMPTY);
+  vSetContentsColor(CONTENTS_EMPTY);
 });
 
 Deno.test("intermission screen is centred and the status bar is hidden", () => {
@@ -344,10 +344,10 @@ Deno.test("intermission screen is centred and the status bar is hidden", () => {
     faceanimtime: 0,
     maxclients: 1,
     levelname: "",
-    item_gettime: new Float32Array(32),
+    itemGettime: new Float32Array(32),
     viewentity: 0,
     intermission: 1,
-    completed_time: 75,
+    completedTime: 75,
   };
   const hadWindow = "window" in globalThis; // gl_draw's virtual size reads it
   if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };
@@ -391,7 +391,7 @@ Deno.test("intermission screen is centred and the status bar is hidden", () => {
 // colour shift on top of gl_cshiftpercent.
 
 if (cvarFindVar("gl_cshiftpercent_damage") === null) {
-  V_Init();
+  vInit();
 }
 
 Deno.test("gl_cshiftpercent_* scale each colour shift", () => {
@@ -402,34 +402,34 @@ Deno.test("gl_cshiftpercent_* scale each colour shift", () => {
     }
     cl.cshifts[CSHIFT_DAMAGE].percent = 102;
 
-    V_CalcBlend();
-    assertNear(v_blend[3], 102 / 255, 1e-5, "all at 100: id blend");
+    vCalcBlend();
+    assertNear(vBlend[3], 102 / 255, 1e-5, "all at 100: id blend");
 
     cvarSetValue("gl_cshiftpercent_damage", 50);
-    V_CalcBlend();
-    assertNear(v_blend[3], 51 / 255, 1e-5, "damage at 50%");
+    vCalcBlend();
+    assertNear(vBlend[3], 51 / 255, 1e-5, "damage at 50%");
 
     cvarSetValue("gl_cshiftpercent", 50);
-    V_CalcBlend();
+    vCalcBlend();
     assertNear(
-      v_blend[3],
+      vBlend[3],
       25.5 / 255,
       1e-5,
       "multiplies with gl_cshiftpercent",
     );
 
     cvarSetValue("gl_cshiftpercent_contents", 0); // other types are unaffected
-    V_CalcBlend();
+    vCalcBlend();
     assertNear(
-      v_blend[3],
+      vBlend[3],
       25.5 / 255,
       1e-5,
       "contents cvar leaves damage alone",
     );
 
     cl.cshifts[CSHIFT_CONTENTS].percent = 128;
-    V_CalcBlend();
-    assertNear(v_blend[3], 25.5 / 255, 1e-5, "contents at 0% adds nothing");
+    vCalcBlend();
+    assertNear(vBlend[3], 25.5 / 255, 1e-5, "contents at 0% adds nothing");
   } finally {
     for (
       const name of [
@@ -441,7 +441,7 @@ Deno.test("gl_cshiftpercent_* scale each colour shift", () => {
       cvarSetValue(name, 100);
     }
     saved.forEach((p, i) => cl.cshifts[i].percent = p);
-    V_CalcBlend();
+    vCalcBlend();
   }
 });
 
@@ -450,17 +450,17 @@ cvarRegisterVariable(v_gunkick);
 function kick(mode) {
   cvarSetValue("v_gunkick", mode);
   const angles = new Float32Array(3);
-  V_AddPunchAngles(angles);
+  vAddPunchAngles(angles);
   return angles[0];
 }
 
 Deno.test("v_gunkick 0, 1 and 2", () => {
   const saved = { time: cl.time, punch: Float32Array.from(cl.punchangle) };
   try {
-    V_ResetPunchAngles();
+    vResetPunchAngles();
     cl.time = 5;
     cl.punchangle.set([-4, 0, 0]);
-    V_UpdatePunchAngles(); // a shot arrives at t = 5
+    vUpdatePunchAngles(); // a shot arrives at t = 5
 
     assertNear(kick(0), 0, 1e-4, "v_gunkick 0 has no kick");
     assertNear(kick(1), -4, 1e-4, "v_gunkick 1 adds the server punchangle");
@@ -471,17 +471,17 @@ Deno.test("v_gunkick 0, 1 and 2", () => {
     assertNear(kick(2), -4, 1e-4, "lerp complete");
 
     cl.punchangle.set([-2, 0, 0]);
-    V_UpdatePunchAngles(); // decaying punch at t = 5.2
+    vUpdatePunchAngles(); // decaying punch at t = 5.2
     assertNear(kick(2), -4, 1e-4, "next update starts from the last one");
 
-    V_UpdatePunchAngles(); // unchanged: the lerp time is kept
+    vUpdatePunchAngles(); // unchanged: the lerp time is kept
     cl.time = 5.3;
     assertNear(kick(2), -2, 1e-4, "unchanged punch does not restart the lerp");
   } finally {
     cvarSetValue("v_gunkick", 1);
     cl.time = saved.time;
     cl.punchangle.set(saved.punch);
-    V_ResetPunchAngles();
+    vResetPunchAngles();
   }
 });
 
@@ -505,7 +505,7 @@ Deno.test("svc_clientdata feeds the lerped kick and V_ResetPunchAngles clears it
     commonMessage: msgState.net_message,
   };
   try {
-    V_ResetPunchAngles();
+    vResetPunchAngles();
     msgState.net_message = net.net_message;
     net.net_message.data = new Uint8Array(64);
     net.net_message.maxsize = 64;
@@ -514,12 +514,12 @@ Deno.test("svc_clientdata feeds the lerped kick and V_ResetPunchAngles clears it
     net.net_message.data[0] = 256 - 4;
     common.msgBeginReading();
     cl.time = 7;
-    CL_ParseClientdata(SU_PUNCH1);
+    clParseClientdata(SU_PUNCH1);
 
     cl.time = 7.1;
     assertNear(kick(2), -4, 1e-4, "parsed punch reaches v_gunkick 2");
 
-    V_ResetPunchAngles(); // CL_ClearState
+    vResetPunchAngles(); // CL_ClearState
     assertNear(kick(2), 0, 1e-4, "reset clears the previous and current punch");
   } finally {
     cvarSetValue("v_gunkick", 1);
@@ -537,12 +537,12 @@ Deno.test("svc_clientdata feeds the lerped kick and V_ResetPunchAngles clears it
     net.net_message.maxsize = saved.message.maxsize;
     net.net_message.cursize = saved.message.cursize;
     msgState.net_message = saved.commonMessage;
-    V_ResetPunchAngles();
+    vResetPunchAngles();
   }
 });
 
 Deno.test("the view cvars Ironwail archives are saved in config.cfg", () => {
-  view.V_Init();
+  view.vInit();
   for (
     const name of [
       "cl_bob",

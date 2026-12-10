@@ -47,7 +47,7 @@ export const decals = {
 /** The next decals to give up when the pool is full */
 let recycle = 0;
 
-export function PScript_ClearDecals(): void {
+export function pscriptClearDecals(): void {
   decals.count = 0;
   decals.type.fill(null);
   decals.entity.fill(null);
@@ -235,7 +235,7 @@ function markNode(model: model_t, node: mnode_t): void {
  * picks one of the type's `texCount` pictures.
  * @see Quakespasm-Spiked Quake/r_part_fte.c Mod_ClipDecal
  */
-export function PScript_ClipDecal(
+export function pscriptClipDecal(
   t: ParticleType,
   model: model_t,
   entity: Entity | null,
@@ -290,7 +290,7 @@ const _scale = new Float32Array(1);
  * that has turned.
  * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_DrawParticleTypes
  */
-export function PScript_UpdateDecals(frametime: number, time: number): void {
+export function pscriptUpdateDecals(frametime: number, time: number): void {
   if (frametime <= 0) return;
   // a full pool gives up some, so that new ones show
   if (decals.count >= MAX_SCRIPT_DECALS) {

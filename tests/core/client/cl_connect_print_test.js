@@ -18,7 +18,7 @@ const consolejs = await import("../../../src/core/console/console.ts");
 const { cls, ca_disconnected } = await import(
   "../../../src/core/client/client.ts"
 );
-const { CL_Disconnect, CL_EstablishConnection } = await import(
+const { clDisconnect, clEstablishConnection } = await import(
   "../../../src/core/client/cl_main.ts"
 );
 const { TC_BindClientHost } = await import("../../support/client_host_bind.js");
@@ -37,7 +37,7 @@ host_cmd.Host_InitCommands(quakeGame);
 netMain.NET_Init();
 cls.state = ca_disconnected;
 // The client host_cmd.ts's connect reaches (Host_Init installs it)
-TC_BindClientHost({ CL_Disconnect, CL_EstablishConnection });
+TC_BindClientHost({ clDisconnect, clEstablishConnection });
 
 // An unparseable ws:// address: the WebSocket driver's connect is async, like
 // every remote transport's, and fails before it opens a socket.
@@ -51,7 +51,7 @@ async function connectingLines(run) {
     // `connect` doesn't return its promise; let it settle
     await new Promise((resolve) => setTimeout(resolve, 0));
   } finally {
-    CL_Disconnect();
+    clDisconnect();
   }
   // Case-sensitive: the drivers' own "WebSocket connecting to" doesn't count
   return printed.join("").split("\n").filter((line) =>
@@ -77,7 +77,7 @@ Deno.test("connect: a remote server prints Connecting to once", async () => {
 // CL_EstablishConnection quietly (cl_reconnect.ts)
 Deno.test("connect: a quiet retry prints Connecting to once", async () => {
   const lines = await connectingLines(() =>
-    CL_EstablishConnection(REMOTE, true)
+    clEstablishConnection(REMOTE, true)
   );
   assertOneLine(lines, REMOTE);
 });

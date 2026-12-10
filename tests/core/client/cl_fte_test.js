@@ -5,10 +5,10 @@ import { assert, assertEqual } from "../../support/assert.js";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../../src/render/gl_rsurf.ts");
-const { CL_ParseServerMessage, CL_SetProtocol } = await import(
+const { clParseServerMessage, clSetProtocol } = await import(
   "../../../src/core/client/cl_parse.ts"
 );
-const { cl_fte, fteReset } = await import(
+const { clFte, fteReset } = await import(
   "../../../src/core/client/cl_fte.ts"
 );
 const client = await import("../../../src/core/client/client.ts");
@@ -20,7 +20,7 @@ await TC_InitClMain();
 const defs = await import("../../../src/core/common/protocol_defs.ts");
 const engine = await import("../../../src/core/common/engine_defs.ts");
 
-const { cl, cls, cl_entities } = client;
+const { cl, cls, clEntities } = client;
 const {
   msgWriteByte,
   msgWriteShort,
@@ -34,13 +34,13 @@ const model = { name: "test", synctype: 0, flags: 0 };
 /** A signed-on client of a protocol 666 stream with QSS's extensions */
 function connect() {
   fteReset();
-  cl.num_entities = 1;
+  cl.numEntities = 1;
   const pext2 = defs.PEXT2_REPLACEMENTDELTAS | defs.PEXT2_PREDINFO |
     defs.PEXT2_NEWSIZEENCODING;
-  cl_fte.pext2 = pext2;
-  assert(CL_SetProtocol(666, 0, pext2), "no FTE reader for 666");
+  clFte.pext2 = pext2;
+  assert(clSetProtocol(666, 0, pext2), "no FTE reader for 666");
   cl.maxclients = 1;
-  cl.scores = [new client.scoreboard_t()];
+  cl.scores = [new client.Scoreboard()];
   cl.viewentity = 1;
   cl.modelPrecache.splice(0, Infinity, null, model);
   cl.mtime[0] = cl.mtime[1] = 0;
@@ -53,7 +53,7 @@ function parse(write) {
   net.net_message.maxsize = 1024;
   common.szClear(net.net_message);
   write(net.net_message);
-  CL_ParseServerMessage();
+  clParseServerMessage();
 }
 
 /** The delta's flag bytes, each naming whether the next follows */
@@ -104,7 +104,7 @@ function writeMove(m, num, x) {
 Deno.test("replacement deltas keep entities until the stream removes them", () => {
   connect();
   const far = 0x4001; // needs the third number byte
-  cl_fte.requestResend = true;
+  clFte.requestResend = true;
 
   parse((m) =>
     writeFrame(m, 1, () => {
@@ -113,23 +113,23 @@ Deno.test("replacement deltas keep entities until the stream removes them", () =
       writeSpawn(m, far, 32);
     })
   );
-  assertEqual(cl_fte.requestResend, false, "removing the world resets");
-  assert(cl_entities[2].model === model, "entity 2 not linked");
-  assertEqual(cl_entities[far].msgOrigins[0][0], 32, "entity past 0x3fff");
+  assertEqual(clFte.requestResend, false, "removing the world resets");
+  assert(clEntities[2].model === model, "entity 2 not linked");
+  assertEqual(clEntities[far].msgOrigins[0][0], 32, "entity past 0x3fff");
 
   parse((m) => writeFrame(m, 2, () => writeMove(m, 2, 24)));
-  assertEqual(cl_entities[2].msgOrigins[0][0], 24, "new origin");
-  assertEqual(cl_entities[2].msgOrigins[1][0], 16, "lerps from the last");
-  assertEqual(cl_entities[far].msgtime, 2, "unsent entity stays current");
-  assert(cl_entities[far].model === model, "unsent entity dropped");
+  assertEqual(clEntities[2].msgOrigins[0][0], 24, "new origin");
+  assertEqual(clEntities[2].msgOrigins[1][0], 16, "lerps from the last");
+  assertEqual(clEntities[far].msgtime, 2, "unsent entity stays current");
+  assert(clEntities[far].model === model, "unsent entity dropped");
 
   // a second packet of the same time must not collapse the lerp
   parse((m) => writeFrame(m, 2, () => writeMove(m, 2, 28)));
-  assertEqual(cl_entities[2].msgOrigins[1][0], 16, "fragment moved the lerp");
+  assertEqual(clEntities[2].msgOrigins[1][0], 16, "fragment moved the lerp");
 
   parse((m) => writeFrame(m, 3, () => writeEntityNum(m, far, 0x8000)));
-  assertEqual(cl_entities[far].model, null, "removed entity still drawn");
-  assertEqual(cl_entities[2].msgtime, 3, "entity 2 stays");
+  assertEqual(clEntities[far].model, null, "removed entity still drawn");
+  assertEqual(clEntities[2].msgtime, 3, "entity 2 stays");
 });
 
 Deno.test("FTE stats give the view and status bar what svc_clientdata did", () => {

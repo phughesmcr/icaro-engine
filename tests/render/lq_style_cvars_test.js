@@ -37,9 +37,9 @@ await import(
   "../../src/core/server/sv_phys.ts"
 );
 // The renderer reads the blend, gamma and contrast from the bound frame
-const { TR_BindClient, cl_frame } = await import("../support/render_bind.js");
+const { TR_BindClient, clFrame } = await import("../support/render_bind.js");
 TR_BindClient();
-const v_blend = cl_frame.v_blend;
+const vBlend = clFrame.vBlend;
 
 function near(a, b) {
   return Math.abs(a - b) < 1e-9;
@@ -272,9 +272,9 @@ Deno.test("r_showtris and r_showbboxes: Ironwail's modes and colours", () => {
 
 Deno.test("r_softemu: the pass palettizes and takes over the view blend", () => {
   const oldSoftemu = softemu.r_softemu.value;
-  const oldGamma = cl_frame.v_gamma;
-  const oldContrast = cl_frame.v_contrast;
-  const oldBlend = Array.from(v_blend);
+  const oldGamma = clFrame.v_gamma;
+  const oldContrast = clFrame.v_contrast;
+  const oldBlend = Array.from(vBlend);
   const oldPolyblend = gl_polyblend.value;
   const renders = [];
   let target = null;
@@ -295,14 +295,14 @@ Deno.test("r_softemu: the pass palettizes and takes over the view blend", () => 
   };
   try {
     vid.VID_SetTestRenderer(r, 1);
-    cl_frame.v_gamma = 1;
-    cl_frame.v_contrast = 1;
+    clFrame.v_gamma = 1;
+    clFrame.v_contrast = 1;
     softemu.r_softemu.value = 0;
     assertEqual(R_PostprocessOwnsBlend(), false, "off: R_PolyBlend draws");
 
     softemu.r_softemu.value = 3;
     assertEqual(R_PostprocessOwnsBlend(), true, "on: the pass blends");
-    v_blend.set([1, 0.5, 0, 0.25]);
+    vBlend.set([1, 0.5, 0, 0.25]);
     gl_polyblend.value = 1;
     pp.R_PostprocessBeginView(r, true, 64, 48);
     pp.R_PostprocessEndView(r);
@@ -333,9 +333,9 @@ Deno.test("r_softemu: the pass palettizes and takes over the view blend", () => 
     vid.VID_SetTestRenderer(null, 1);
     pp.R_PostprocessContextRestored();
     softemu.r_softemu.value = oldSoftemu;
-    cl_frame.v_gamma = oldGamma;
-    cl_frame.v_contrast = oldContrast;
-    v_blend.set(oldBlend);
+    clFrame.v_gamma = oldGamma;
+    clFrame.v_contrast = oldContrast;
+    vBlend.set(oldBlend);
     gl_polyblend.value = oldPolyblend;
   }
 });

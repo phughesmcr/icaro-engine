@@ -8,12 +8,12 @@ import { assert } from "../../support/assert.js";
 import { headless_init, headless_map } from "../../../src/app/headless_host.ts";
 import { contentGame } from "../../../src/app/client_games.ts";
 import {
-  CL_ClearStuffText,
-  CL_ParseServerMessage,
-  CL_ParseStuffText,
-  CL_StuffTextIsLocal,
+  clClearStuffText,
+  clParseServerMessage,
+  clParseStuffText,
+  clStuffTextIsLocal,
 } from "../../../src/core/client/cl_parse.ts";
-import { CL_Disconnect } from "../../../src/core/client/cl_main.ts";
+import { clDisconnect } from "../../../src/core/client/cl_main.ts";
 import { cl, cls, CSHIFT_BONUS } from "../../../src/core/client/client.ts";
 import {
   cbufAddText,
@@ -38,7 +38,7 @@ import { conSetAgentHook } from "../../../src/core/console/console.ts";
 import { Host_WriteConfiguration } from "../../../src/core/host/host.ts";
 import { K_F11, K_F12 } from "../../../src/platform/ports/input_port.ts";
 import { keybindings } from "../../../src/core/keys/key_tables.ts";
-import { in_attack } from "../../../src/core/client/cl_input.ts";
+import { inAttack } from "../../../src/core/client/cl_input.ts";
 import { Fog_GetState } from "../../../src/core/draw/gl_fog.ts";
 import { sv } from "../../../src/core/server/server.ts";
 import { GD_BASE_MAPS } from "../../../gamedata/game_data.ts";
@@ -84,7 +84,7 @@ function stuff(...messages) {
   cmdExecuteString("developer 1", srcCommand);
   conSetAgentHook((txt) => lines.push(txt));
   try {
-    for (const m of messages) CL_ParseStuffText(m);
+    for (const m of messages) clParseStuffText(m);
     cbufExecute();
   } finally {
     conSetAgentHook(null);
@@ -94,8 +94,8 @@ function stuff(...messages) {
 }
 
 Deno.test("stufftext: the player's own server is local and fully trusted", () => {
-  assert(CL_StuffTextIsLocal() === true, "a loopback game is local");
-  CL_ClearStuffText();
+  assert(clStuffTextIsLocal() === true, "a loopback game is local");
+  clClearStuffText();
   try {
     stuff('bind F12 "impulse 9"\nalias stufftest_local "echo x"\n');
     assert(keybindings[K_F12] === "impulse 9", "local bind ran");
@@ -112,28 +112,28 @@ cmdAddCommand("stufftest", () => stuffed.push(cmdArgv(1)));
 
 Deno.test("stufftext runs a command split across messages only once whole", () => {
   stuffed.length = 0;
-  CL_ClearStuffText();
+  clClearStuffText();
 
-  CL_ParseStuffText("stufftest ab");
+  clParseStuffText("stufftest ab");
   cbufExecute();
   assert(stuffed.length === 0, "half a command is held back");
 
-  CL_ParseStuffText("cd\nstufftest e");
+  clParseStuffText("cd\nstufftest e");
   cbufExecute();
   assert(
     stuffed.join(",") === "abcd",
     "the completed line runs, the next fragment waits: " + stuffed,
   );
 
-  CL_ClearStuffText(); // CL_ClearState: a new server starts clean
-  CL_ParseStuffText("stufftest f\n");
+  clClearStuffText(); // CL_ClearState: a new server starts clean
+  clParseStuffText("stufftest f\n");
   cbufExecute();
   assert(stuffed.join(",") === "abcd,f", "cleared fragment is dropped");
 });
 
 Deno.test("a short message flushes stufftext that never sends a newline", () => {
   stuffed.length = 0;
-  CL_ClearStuffText();
+  clClearStuffText();
 
   const saved = {
     data: net_message.data,
@@ -146,7 +146,7 @@ Deno.test("a short message flushes stufftext that never sends a newline", () => 
     szClear(net_message);
     msgWriteByte(net_message, svc_stufftext);
     msgWriteString(net_message, "stufftest g");
-    CL_ParseServerMessage();
+    clParseServerMessage();
   } finally {
     Object.assign(net_message, saved);
   }
@@ -156,17 +156,17 @@ Deno.test("a short message flushes stufftext that never sends a newline", () => 
 });
 
 Deno.test("stufftext: demos and remote hosts are not local", () => {
-  asRemote(() => assert(CL_StuffTextIsLocal() === false, "remote socket"));
+  asRemote(() => assert(clStuffTextIsLocal() === false, "remote socket"));
   cls.demoplayback = true;
   try {
-    assert(CL_StuffTextIsLocal() === false, "demo playback");
+    assert(clStuffTextIsLocal() === false, "demo playback");
   } finally {
     cls.demoplayback = false;
   }
   const active = sv.active;
   sv.active = false;
   try {
-    assert(CL_StuffTextIsLocal() === false, "loopback with no server");
+    assert(clStuffTextIsLocal() === false, "loopback with no server");
   } finally {
     sv.active = active;
   }
@@ -178,7 +178,7 @@ Deno.test("stufftext: a remote host can't bind, alias, exec, connect or write a 
   const binding = keybindings[K_F11];
   let out = "";
   asRemote(() => {
-    CL_ClearStuffText();
+    clClearStuffText();
     out = stuff(
       'bind F11 "quit"\n',
       "alias stufftest_evil quit\n",
@@ -221,7 +221,7 @@ Deno.test("stufftext: a remote host can't bind, alias, exec, connect or write a 
 Deno.test("stufftext: a remote host can't slip a command past the allowlist", () => {
   const binding = keybindings[K_F11];
   asRemote(() => {
-    CL_ClearStuffText();
+    clClearStuffText();
     stuff(
       "bf;bind F11 quit\n", // a second command on an allowed line
       "bf;bf;bind F11 quit\n",
@@ -240,7 +240,7 @@ Deno.test("stufftext: a remote host can't slip a command past the allowlist", ()
   cmdExecuteString('alias r_skyfog "bind F11 quit"', srcCommand);
   try {
     asRemote(() => {
-      CL_ClearStuffText();
+      clClearStuffText();
       stuff("r_skyfog 0.25\n");
     });
     assert(keybindings[K_F11] === binding, "the alias ran");
@@ -256,7 +256,7 @@ Deno.test("stufftext: a remote host can't slip a command past the allowlist", ()
   // line into an unmarked command
   cbufAddText(" ");
   asRemote(() => {
-    CL_ClearStuffText();
+    clClearStuffText();
     stuff("bind F11 quit\n");
   });
   assert(keybindings[K_F11] === binding, "F11 was rebound after a blank");
@@ -265,7 +265,7 @@ Deno.test("stufftext: a remote host can't slip a command past the allowlist", ()
   // nothing but its own empty remainder: the player's next command runs
   let out = "";
   asRemote(() => {
-    CL_ClearStuffText();
+    clClearStuffText();
     out = stuff(
       'sky "x;bind F11 quit"\n',
       "bf;\n",
@@ -287,8 +287,8 @@ Deno.test("stufftext: a remote host can't slip a command past the allowlist", ()
 
   // a remote fragment is never completed by local text
   asRemote(() => {
-    CL_ClearStuffText();
-    CL_ParseStuffText("bind F11 qu");
+    clClearStuffText();
+    clParseStuffText("bind F11 qu");
   });
   stuff("it\n");
   assert(keybindings[K_F11] === binding, "a remote fragment ran as local");
@@ -296,13 +296,13 @@ Deno.test("stufftext: a remote host can't slip a command past the allowlist", ()
 
 Deno.test("stufftext: allowed commands from a remote host still run", () => {
   cl.cshifts[CSHIFT_BONUS].percent = 0;
-  in_attack.state = 1;
+  inAttack.state = 1;
   asRemote(() => {
-    CL_ClearStuffText();
+    clClearStuffText();
     stuff("bf\n", "-attack\n", "fog 0.5 0.1 0.2 0.3\n");
   });
   assert(cl.cshifts[CSHIFT_BONUS].percent === 50, "bf ran");
-  assert((in_attack.state & 1) === 0, "-attack ran");
+  assert((inAttack.state & 1) === 0, "-attack ran");
   assert(Fog_GetState().density === 0.5, "fog ran");
 });
 
@@ -317,7 +317,7 @@ Deno.test("stufftext: a remote host's settings aren't saved and go on disconnect
   assert(storedColor === color.string, "the player's colour is saved");
 
   asRemote(() => {
-    CL_ClearStuffText();
+    clClearStuffText();
     stuff("color 4 5\n", "sizedown\n", "r_skyfog 0.1\n");
   });
   assert(color.value === 4 * 16 + 5, "the host's colour is used");
@@ -351,7 +351,7 @@ Deno.test("stufftext: a remote host's settings aren't saved and go on disconnect
     "the player's viewsize isn't saved",
   );
 
-  CL_Disconnect();
+  clDisconnect();
   assert(color.string === storedColor, "colour not restored on disconnect");
   assert(viewsize.value === 110, "the player's own viewsize was undone");
   assert(skyfog.string === "0.5", "r_skyfog not restored on disconnect");

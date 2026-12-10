@@ -39,14 +39,14 @@ const gl_rmain = await import("../../src/render/gl_rmain.ts");
 // What CL_Host_Register and Renderer.init do (docs/design/engine-interfaces.md 2.1,
 // 2.2): bind the client's frame and world, register the model uploader
 const { R_BindScene } = await import("../../src/core/draw/r_bind.ts");
-const { cl_frame, cl_world } = await import(
+const { clFrame, clWorld } = await import(
   "../../src/core/client/cl_frame.ts"
 );
 const { GL_ModelUploader } = await import(
   "../../src/render/gl_model_upload.ts"
 );
 const { Mod_RegisterUploader } = await import("../../src/core/model/model.ts");
-R_BindScene(cl_frame, cl_world);
+R_BindScene(clFrame, clWorld);
 Mod_RegisterUploader(GL_ModelUploader);
 
 await bench_mount(args, () => {

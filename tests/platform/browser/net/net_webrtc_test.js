@@ -1413,7 +1413,7 @@ Deno.test("RTC: bad addresses, no lobby, and NET_Connect routing", async () => {
 // rejoin's data channel never opens (the 2026-11-28 browser check's failure),
 // and a retry gets the guest back in.
 Deno.test("RTC: a guest whose map download is slow, and whose first rejoin fails, still gets in", async () => {
-  const { CL_ParseServerMessage } = await import(
+  const { clParseServerMessage } = await import(
     "../../../../src/core/client/cl_parse.ts"
   );
   const { cls, ca_connected, ca_disconnected } = await import(
@@ -1474,7 +1474,7 @@ Deno.test("RTC: a guest whose map download is slow, and whose first rejoin fails
 
     const results = [];
     const giveUps = [];
-    clr.CLR_Init({
+    clr.clrInit({
       // What CL_EstablishConnection does for a quiet retry
       connect: async (host) => {
         const next = await rtc.RTC_Connect(host);
@@ -1518,7 +1518,7 @@ Deno.test("RTC: a guest whose map download is slow, and whose first rejoin fails
     const { output } = await captureOutput(async () => {
       let thrown = null;
       try {
-        CL_ParseServerMessage();
+        clParseServerMessage();
       } catch (error) {
         thrown = error;
       }
@@ -1575,7 +1575,7 @@ Deno.test("RTC: a guest whose map download is slow, and whose first rejoin fails
     assertEqual(giveUps.length, 0, "no give up");
   } finally {
     endFetch();
-    clr.CLR_Cancel();
+    clr.clrCancel();
     FakeRTCPeerConnection.neverLink = 0;
     Deno.readFile = saved.readFile;
     COM_SetLooseFileBasePaths(basePaths);

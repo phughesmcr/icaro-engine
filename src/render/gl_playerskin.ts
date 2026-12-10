@@ -40,10 +40,8 @@ export function R_RetranslatePlayerSkin(playernum: number): void {
  * which the client passes in (the renderer no longer reads the scoreboard).
  */
 export function R_TranslatePlayerSkin(playernum: number, colors: number): void {
-  const cl_entities = r_bound.r_world !== null ?
-    r_bound.r_world.entities :
-    null;
-  if (cl_entities === null) {
+  const clEntities = r_bound.r_world !== null ? r_bound.r_world.entities : null;
+  if (clEntities === null) {
     return;
   }
   _playerSkinColors[playernum] = colors;
@@ -74,7 +72,7 @@ export function R_TranslatePlayerSkin(playernum: number, colors: number): void {
   }
 
   // locate the original skin pixels
-  const entity = cl_entities[1 + playernum];
+  const entity = clEntities[1 + playernum];
   if (entity == null || entity.model == null) {
     return; // player doesn't have a model yet
   }

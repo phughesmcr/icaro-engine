@@ -16,7 +16,7 @@ import { qc_services } from "../../src/games/shared/qc_services.ts";
 import { cl, cls } from "../../src/core/client/client.ts";
 import { sv } from "../../src/core/server/server.ts";
 import { host_timing } from "../../src/core/host/host_state.ts";
-import { cl_state } from "../../src/core/client/cl_state.ts";
+import { clState } from "../../src/core/client/cl_state.ts";
 
 const defaults = { ...qc_services };
 const engine = { cl, cls, sv, host_timing };
@@ -86,9 +86,9 @@ export function TC_RestoreState() {
  */
 export async function TC_InitClMain() {
   const m = await import("../../src/core/client/cl_main.ts");
-  cl_state.CL_Disconnect = m.CL_Disconnect;
-  cl_state.CL_ClearState = m.CL_ClearState;
-  cl_state.CL_SignonReply = m.CL_SignonReply;
+  clState.clDisconnect = m.clDisconnect;
+  clState.clClearState = m.clClearState;
+  clState.clSignonReply = m.clSignonReply;
 }
 
 /**

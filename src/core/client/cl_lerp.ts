@@ -78,7 +78,7 @@ let _toSeq = -1;
 let _frac = 1;
 
 /** Forgets every snapshot and the clock (a new level, a new server) */
-export function CL_LerpReset(): void {
+export function clLerpReset(): void {
   _seq.fill(-1);
   _ready.fill(0);
   _newestSeq = -1;
@@ -109,7 +109,7 @@ function claim(seq: number): number {
  * Keeps a player's origin and angles in snapshot seq (svc_playerinfo, which
  * comes before the snapshot's packet entities)
  */
-export function CL_LerpRecordPlayer(
+export function clLerpRecordPlayer(
   seq: number,
   playernum: number,
   origin: Vec3Read,
@@ -133,9 +133,9 @@ export function CL_LerpRecordPlayer(
  * Snapshot seq, of server time `time`, has been parsed (its packet entities):
  * it can be drawn, and it says where the server's clock is
  */
-export function CL_LerpAddSnapshot(seq: number, time: number): void {
+export function clLerpAddSnapshot(seq: number, time: number): void {
   if (_newestSeq >= 0 && time < _newestTime - LERP_RESET) {
-    CL_LerpReset(); // the server's clock went back: a new level
+    clLerpReset(); // the server's clock went back: a new level
   }
   const slot = claim(seq);
   _time[slot] = time;
@@ -174,7 +174,7 @@ function usable(seq: number): boolean {
  * host, cl_nolerp), there is no clock to draw by or cl_interp_ratio is 0:
  * CL_LerpPoint's lerp is used instead.
  */
-export function CL_LerpUpdate(enabled: boolean): boolean {
+export function clLerpUpdate(enabled: boolean): boolean {
   if (
     enabled === false || _clockSet === false || cl_interp_ratio.value <= 0
   ) {
@@ -221,22 +221,22 @@ export function CL_LerpUpdate(enabled: boolean): boolean {
 }
 
 /** The server time this frame draws other players and entities at */
-export function CL_LerpTime(): number {
+export function clLerpTime(): number {
   return _lerpTime;
 }
 
 /** The snapshot before the render time (CL_LerpUpdate), or -1 */
-export function CL_LerpFromSequence(): number {
+export function clLerpFromSequence(): number {
   return _fromSeq;
 }
 
 /** The snapshot after it, or the same one */
-export function CL_LerpToSequence(): number {
+export function clLerpToSequence(): number {
   return _toSeq;
 }
 
 /** How far the render time is from the one snapshot to the other */
-export function CL_LerpFrac(): number {
+export function clLerpFrac(): number {
   return _frac;
 }
 
@@ -246,7 +246,7 @@ export function CL_LerpFrac(): number {
  * teleported in, nor over 100 units on an axis. False if it isn't in the
  * snapshot after the render time.
  */
-export function CL_LerpPlayer(
+export function clLerpPlayer(
   playernum: number,
   origin: Float32Array,
   angles: Float32Array,
@@ -282,6 +282,6 @@ export function CL_LerpPlayer(
   return true;
 }
 
-export function CL_LerpInit(): void {
+export function clLerpInit(): void {
   cvarRegisterVariable(cl_interp_ratio);
 }

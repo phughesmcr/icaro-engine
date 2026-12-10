@@ -9,8 +9,8 @@ await import("../../src/render/gl_rsurf.ts");
 const { R_SetupAliasFrame, R_SetupEntityTransform, lerpdata_t } = await import(
   "../../src/render/gl_mesh.ts"
 );
-const { CL_RelinkEntities } = await import("../../src/core/client/cl_main.ts");
-const { cl, cls, cl_entities, Entity } = await import(
+const { clRelinkEntities } = await import("../../src/core/client/cl_main.ts");
+const { cl, cls, clEntities, Entity } = await import(
   "../../src/core/client/client.ts"
 );
 const { sv } = await import("../../src/core/server/server.ts");
@@ -18,10 +18,10 @@ const { PS_NOLERP, PS_BOX } = await import(
   "../../src/games/shared/protocol.ts"
 );
 const {
-  CL_ResetPrediction,
-  CL_SetValidSequence,
-  CL_SetServerSequence,
-  CL_GetEntityFrame,
+  clResetPrediction,
+  clSetValidSequence,
+  clSetServerSequence,
+  clGetEntityFrame,
 } = await import("../../src/core/client/cl_pred.ts");
 const {
   r_lerpmodels,
@@ -317,10 +317,10 @@ Deno.test("R_SetupEntityTransform slides MOVETYPE_STEP entities over 0.1 s", () 
   }));
 
 function sendPacket(seq, x, effects) {
-  CL_SetServerSequence(seq);
-  CL_SetValidSequence(seq);
-  const pak = CL_GetEntityFrame(seq).packet_entities;
-  pak.num_entities = 2;
+  clSetServerSequence(seq);
+  clSetValidSequence(seq);
+  const pak = clGetEntityFrame(seq).packetEntities;
+  pak.numEntities = 2;
   for (let i = 0; i < 2; i++) {
     const s = pak.state(i);
     s.number = 2 + i;
@@ -337,7 +337,7 @@ function saveClient() {
   return {
     active: sv.active,
     maxclients: cl.maxclients,
-    num: cl.num_entities,
+    num: cl.numEntities,
     view: cl.viewentity,
     model: cl.modelPrecache[1],
     time: cl.time,
@@ -349,10 +349,10 @@ function saveClient() {
 }
 
 function restoreClient(old) {
-  CL_ResetPrediction();
+  clResetPrediction();
   sv.active = old.active;
   cl.maxclients = old.maxclients;
-  cl.num_entities = old.num;
+  cl.numEntities = old.num;
   cl.viewentity = old.view;
   cl.modelPrecache[1] = old.model;
   cl.time = old.time;
@@ -361,9 +361,9 @@ function restoreClient(old) {
   cls.demoplayback = old.demo;
   cls.timedemo = old.timedemo;
   for (let i = 2; i <= 3; i++) {
-    cl_entities[i].model = null;
-    cl_entities[i]._lastPESeq = 0;
-    cl_entities[i].lerpflags = LERP_RESETMOVE | LERP_RESETANIM;
+    clEntities[i].model = null;
+    clEntities[i]._lastPESeq = 0;
+    clEntities[i].lerpflags = LERP_RESETMOVE | LERP_RESETANIM;
   }
 }
 
@@ -371,66 +371,66 @@ Deno.test("CL_LinkPacketEntities sets lerpflags from the packet", () =>
   withLerp(1, 1, () => {
     const old = saveClient();
     try {
-      CL_ResetPrediction();
+      clResetPrediction();
       sv.active = false;
       cls.demoplayback = false;
       cls.timedemo = false;
       cl.maxclients = 1;
       cl.viewentity = 1;
-      cl.num_entities = 4;
+      cl.numEntities = 4;
       cl.modelPrecache[1] = {
         name: "progs/ogre.mdl",
         type: mod_alias,
         flags: 0,
         synctype: 0,
       };
-      cl_entities[2]._lastPESeq = 0;
-      cl_entities[3]._lastPESeq = 0;
+      clEntities[2]._lastPESeq = 0;
+      clEntities[3]._lastPESeq = 0;
 
       cl.mtime[1] = 0.9;
       cl.mtime[0] = 1.0;
       cl.time = 1.0;
       sendPacket(1, 0, 0);
-      cl_entities[2].lerpflags = 0;
-      cl_entities[3].lerpflags = 0;
-      CL_RelinkEntities();
+      clEntities[2].lerpflags = 0;
+      clEntities[3].lerpflags = 0;
+      clRelinkEntities();
 
       // first appearance: nothing to lerp from
       assertEqual(
-        cl_entities[2].lerpflags & (LERP_RESETMOVE | LERP_RESETANIM),
+        clEntities[2].lerpflags & (LERP_RESETMOVE | LERP_RESETANIM),
         LERP_RESETMOVE | LERP_RESETANIM,
         "new entity resets",
       );
       assertEqual(
-        cl_entities[2].lerpflags & LERP_MOVESTEP,
+        clEntities[2].lerpflags & LERP_MOVESTEP,
         LERP_MOVESTEP,
         "PS_NOLERP sets LERP_MOVESTEP",
       );
       assertEqual(
-        cl_entities[3].lerpflags & LERP_MOVESTEP,
+        clEntities[3].lerpflags & LERP_MOVESTEP,
         0,
         "no PS_NOLERP, no LERP_MOVESTEP",
       );
 
       // a step, then a muzzle flash
-      cl_entities[2].lerpflags &= ~(LERP_RESETMOVE | LERP_RESETANIM);
+      clEntities[2].lerpflags &= ~(LERP_RESETMOVE | LERP_RESETANIM);
       cl.mtime[1] = 1.0;
       cl.mtime[0] = 1.1;
       cl.time = 1.1;
       sendPacket(2, 8, 0x0002); // EF_MUZZLEFLASH
-      CL_RelinkEntities();
+      clRelinkEntities();
       assertEqual(
-        cl_entities[2].lerpflags & LERP_RESETMOVE,
+        clEntities[2].lerpflags & LERP_RESETMOVE,
         0,
         "a step is not a teleport",
       );
       assertEqual(
-        cl_entities[2].lerpflags & (LERP_RESETANIM | LERP_RESETANIM2),
+        clEntities[2].lerpflags & (LERP_RESETANIM | LERP_RESETANIM2),
         LERP_RESETANIM | LERP_RESETANIM2,
         "muzzle flash stops the anim lerp",
       );
       assertNear(
-        cl_entities[2].origin[0],
+        clEntities[2].origin[0],
         8,
         1e-4,
         "MOVESTEP still snaps for r_lerpmove",
@@ -438,21 +438,21 @@ Deno.test("CL_LinkPacketEntities sets lerpflags from the packet", () =>
 
       // with r_lerpmodels 2 the flash doesn't
       setCvar(r_lerpmodels, 2);
-      cl_entities[2].lerpflags &= ~(LERP_RESETANIM | LERP_RESETANIM2);
+      clEntities[2].lerpflags &= ~(LERP_RESETANIM | LERP_RESETANIM2);
       cl.mtime[1] = 1.1;
       cl.mtime[0] = 1.2;
       cl.time = 1.2;
       sendPacket(3, 16, 0x0002);
-      CL_RelinkEntities();
+      clRelinkEntities();
       assertEqual(
-        cl_entities[2].lerpflags & LERP_RESETANIM2,
+        clEntities[2].lerpflags & LERP_RESETANIM2,
         0,
         "r_lerpmodels 2 ignores the flash",
       );
       // CL_RelinkEntities's NQ loop clears ent.model at every packet on
       // this path; that mustn't count as a model change or a removal
       assertEqual(
-        cl_entities[2].lerpflags & (LERP_RESETANIM | LERP_RESETMOVE),
+        clEntities[2].lerpflags & (LERP_RESETANIM | LERP_RESETMOVE),
         0,
         "a new packet keeps the lerps",
       );
@@ -462,14 +462,14 @@ Deno.test("CL_LinkPacketEntities sets lerpflags from the packet", () =>
       cl.mtime[0] = 1.3;
       cl.time = 1.3;
       sendPacket(4, 500, 0);
-      CL_RelinkEntities();
+      clRelinkEntities();
       assertEqual(
-        cl_entities[2].lerpflags & LERP_RESETMOVE,
+        clEntities[2].lerpflags & LERP_RESETMOVE,
         LERP_RESETMOVE,
         "teleport resets the move lerp",
       );
       assertEqual(
-        cl_entities[3].lerpflags & LERP_RESETMOVE,
+        clEntities[3].lerpflags & LERP_RESETMOVE,
         LERP_RESETMOVE,
         "teleport (not MOVESTEP)",
       );
@@ -482,14 +482,14 @@ Deno.test("CL_RelinkEntities (NQ) resets the lerp on teleport and removal", () =
   withLerp(1, 1, () => {
     const old = saveClient();
     try {
-      CL_ResetPrediction();
-      CL_SetValidSequence(0); // NetQuake path
+      clResetPrediction();
+      clSetValidSequence(0); // NetQuake path
       sv.active = false;
       cls.demoplayback = false;
       cls.timedemo = false;
       cl.maxclients = 1;
       cl.viewentity = 1;
-      cl.num_entities = 4;
+      cl.numEntities = 4;
       cl.mtime[1] = 1.0;
       cl.mtime[0] = 1.1;
       cl.time = 1.05;
@@ -500,14 +500,14 @@ Deno.test("CL_RelinkEntities (NQ) resets the lerp on teleport and removal", () =
         synctype: 0,
       };
 
-      const e = cl_entities[2];
+      const e = clEntities[2];
       e.model = model;
       e.msgtime = 1.1;
       e.forcelink = false;
       e.lerpflags = 0;
       e.msgOrigins[1][0] = 0;
       e.msgOrigins[0][0] = 500;
-      CL_RelinkEntities();
+      clRelinkEntities();
       assertEqual(e.lerpflags & LERP_RESETMOVE, LERP_RESETMOVE, "teleport");
       assertNear(e.origin[0], 500, 1e-4, "teleport snaps");
 
@@ -515,15 +515,15 @@ Deno.test("CL_RelinkEntities (NQ) resets the lerp on teleport and removal", () =
       e.lerpflags = LERP_MOVESTEP;
       e.msgOrigins[1][0] = 0;
       e.msgOrigins[0][0] = 8;
-      CL_RelinkEntities();
+      clRelinkEntities();
       assertNear(e.origin[0], 8, 1e-4, "MOVESTEP not cl_lerped");
       e.lerpflags = 0;
-      CL_RelinkEntities();
+      clRelinkEntities();
       assertNear(e.origin[0], 4, 1e-4, "others are cl_lerped");
 
       // left out of the last message: removed, and reset for the next user
       e.msgtime = 1.0;
-      CL_RelinkEntities();
+      clRelinkEntities();
       assertEqual(e.model, null, "removed");
       assertEqual(
         e.lerpflags & (LERP_RESETMOVE | LERP_RESETANIM),
@@ -536,35 +536,35 @@ Deno.test("CL_RelinkEntities (NQ) resets the lerp on teleport and removal", () =
   }));
 
 Deno.test("CL_EntityNum and CL_NoLerpMuzzleFlash set the reset flags", async () => {
-  const { CL_EntityNum } = await import("../../src/core/client/cl_parse.ts");
-  const { CL_NoLerpMuzzleFlash } = await import(
+  const { clEntityNum } = await import("../../src/core/client/cl_parse.ts");
+  const { clNoLerpMuzzleFlash } = await import(
     "../../src/core/client/cl_main.ts"
   );
   const old = saveClient();
   const oldView = cl.viewent.lerpflags;
   try {
     // A new slot starts with its lerps reset (CL_EntityNum, johnfitz).
-    cl.num_entities = 2;
-    cl_entities[2].lerpflags = 0;
-    cl_entities[3].lerpflags = 0;
-    CL_EntityNum(3);
-    assertEqual(cl.num_entities, 4, "slots grow to the number");
+    cl.numEntities = 2;
+    clEntities[2].lerpflags = 0;
+    clEntities[3].lerpflags = 0;
+    clEntityNum(3);
+    assertEqual(cl.numEntities, 4, "slots grow to the number");
     assertEqual(
-      cl_entities[2].lerpflags,
+      clEntities[2].lerpflags,
       LERP_RESETMOVE | LERP_RESETANIM,
       "skipped slot reset",
     );
     assertEqual(
-      cl_entities[3].lerpflags,
+      clEntities[3].lerpflags,
       LERP_RESETMOVE | LERP_RESETANIM,
       "new slot reset",
     );
 
     // An existing slot keeps its flags.
-    cl_entities[3].lerpflags = LERP_MOVESTEP;
-    CL_EntityNum(3);
+    clEntities[3].lerpflags = LERP_MOVESTEP;
+    clEntityNum(3);
     assertEqual(
-      cl_entities[3].lerpflags,
+      clEntities[3].lerpflags,
       LERP_MOVESTEP,
       "existing slot untouched",
     );
@@ -573,20 +573,20 @@ Deno.test("CL_EntityNum and CL_NoLerpMuzzleFlash set the reset flags", async () 
     // for the view entity and on the entity itself otherwise.
     cl.viewentity = 2;
     cl.viewent.lerpflags = 0;
-    CL_NoLerpMuzzleFlash(2);
+    clNoLerpMuzzleFlash(2);
     assertEqual(
       cl.viewent.lerpflags,
       LERP_RESETANIM | LERP_RESETANIM2,
       "gun reset",
     );
     assertEqual(
-      cl_entities[2].lerpflags & LERP_RESETANIM2,
+      clEntities[2].lerpflags & LERP_RESETANIM2,
       0,
       "view entity itself untouched",
     );
-    CL_NoLerpMuzzleFlash(3);
+    clNoLerpMuzzleFlash(3);
     assertEqual(
-      cl_entities[3].lerpflags,
+      clEntities[3].lerpflags,
       LERP_MOVESTEP | LERP_RESETANIM | LERP_RESETANIM2,
       "other entity reset",
     );
@@ -625,10 +625,10 @@ async function lerpFinishRoundTrip(
     "../../src/core/server/sv_main.ts"
   );
   const { SV_TestState } = await import("../support/sv_test_state.js");
-  const { CL_ParseServerMessage, CL_SetProtocol, cl_icaro } = await import(
+  const { clParseServerMessage, clSetProtocol, clIcaro } = await import(
     "../../src/core/client/cl_parse.ts"
   );
-  const { cl_state } = await import("../../src/core/client/cl_state.ts");
+  const { clState } = await import("../../src/core/client/cl_state.ts");
   const common = await import("../../src/core/common/common.ts");
   const { msgState } = await import("../../src/core/common/msg_state.ts");
   const net = await import("../../src/core/net/net.ts");
@@ -654,11 +654,11 @@ async function lerpFinishRoundTrip(
     msgMax: net.net_message.maxsize,
     msgSize: net.net_message.cursize,
     common: msgState.net_message,
-    optional: [...cl_icaro.optional],
+    optional: [...clIcaro.optional],
     protocol: cl.protocol,
     signon: cls.signon,
     viewent: cl.viewent.lerpflags,
-    playerindex: cl_state.cl_playerindex,
+    playerindex: clState.clPlayerindex,
   };
   const old = saveClient();
   const edicts = prAllocEdicts(count, 105);
@@ -785,30 +785,30 @@ async function lerpFinishRoundTrip(
     msgState.net_message = net.net_message;
     net.net_message.data = new Uint8Array(4096);
     net.net_message.maxsize = 4096;
-    CL_SetProtocol(protocol.PROTOCOL_ICARO, 0);
-    cl_state.cl_playerindex = 1; // progs/player.mdl, as the model list sets
+    clSetProtocol(protocol.PROTOCOL_ICARO, 0);
+    clState.clPlayerindex = 1; // progs/player.mdl, as the model list sets
 
     for (const optional of optionals) {
-      CL_ResetPrediction();
-      cl.num_entities = count;
+      clResetPrediction();
+      cl.numEntities = count;
       for (let num = 1; num < count; num++) {
-        cl_entities[num].lerpflags = staleFlags;
-        cl_entities[num].lerpfinish = 0;
-        cl_entities[num]._lastPESeq = 0;
+        clEntities[num].lerpflags = staleFlags;
+        clEntities[num].lerpfinish = 0;
+        clEntities[num]._lastPESeq = 0;
       }
       cl.mtime[0] = sv.time - 0.0125;
-      cl_icaro.optional.length = 0;
-      cl_icaro.optional.push(...optional);
+      clIcaro.optional.length = 0;
+      clIcaro.optional.push(...optional);
       common.szClear(net.net_message);
       common.szWrite(net.net_message, bytes, bytes.length);
-      CL_ParseServerMessage();
+      clParseServerMessage();
       assertEqual(
         msgState.msgReadCount,
         bytes.length,
         "the client read the whole message",
       );
       cl.time = cl.mtime[0];
-      CL_RelinkEntities();
+      clRelinkEntities();
       check(bytes, optional, protocol);
     }
   } finally {
@@ -827,14 +827,14 @@ async function lerpFinishRoundTrip(
     net.net_message.maxsize = saved.msgMax;
     net.net_message.cursize = saved.msgSize;
     msgState.net_message = saved.common;
-    cl_icaro.optional.length = 0;
-    cl_icaro.optional.push(...saved.optional);
+    clIcaro.optional.length = 0;
+    clIcaro.optional.push(...saved.optional);
     cl.protocol = saved.protocol;
     cls.signon = saved.signon;
     cl.viewent.lerpflags = saved.viewent;
-    cl_state.cl_playerindex = saved.playerindex;
+    clState.clPlayerindex = saved.playerindex;
     restoreClient(old);
-    for (let num = 1; num < count; num++) cl_entities[num].model = null;
+    for (let num = 1; num < count; num++) clEntities[num].model = null;
   }
 }
 
@@ -871,7 +871,7 @@ Deno.test("a 0.2 s think reaches the client as lerpfinish, if it has the capabil
       );
       const known = ((optional[0] ?? 0) & ICAP_OPT_LERPFINISH) !== 0;
       for (const num of [1, 2, 3]) {
-        const ent = cl_entities[num];
+        const ent = clEntities[num];
         assertEqual(
           (ent.lerpflags & LERP_FINISH) !== 0,
           known,
@@ -907,7 +907,7 @@ Deno.test("a 0.1 s think sends nothing", async () => {
       assertEqual(hasLerpFinishExt(bytes, protocol), false, "no escape");
       for (const num of [1, 2, 3, 4]) {
         assertEqual(
-          cl_entities[num].lerpflags & LERP_FINISH,
+          clEntities[num].lerpflags & LERP_FINISH,
           0,
           `entity ${num} LERP_FINISH`,
         );
@@ -924,14 +924,14 @@ Deno.test("an entity whose think interval returns to 0.1 s loses LERP_FINISH", a
     { 1: { interval: 0.1 }, 2: { interval: 0.2 } },
     [[ICAP_OPT_LERPFINISH]],
     () => {
-      assertEqual(cl_entities[2].lerpflags & LERP_FINISH, LERP_FINISH, "set");
+      assertEqual(clEntities[2].lerpflags & LERP_FINISH, LERP_FINISH, "set");
     },
   );
   await lerpFinishRoundTrip(
     { 1: { interval: 0.1 }, 2: { interval: 0.1 } },
     [[ICAP_OPT_LERPFINISH]],
     () => {
-      assertEqual(cl_entities[2].lerpflags & LERP_FINISH, 0, "cleared");
+      assertEqual(clEntities[2].lerpflags & LERP_FINISH, 0, "cleared");
     },
     LERP_FINISH,
   );
@@ -956,7 +956,7 @@ Deno.test("the view weapon blends over the time to the player's lerpfinish", asy
   const { ICAP_OPT_LERPFINISH } = await import(
     "../../src/games/shared/protocol.ts"
   );
-  const { V_CalcRefdef } = await import("../../src/core/client/view.ts");
+  const { vCalcRefdef } = await import("../../src/core/client/view.ts");
   const { r_refdef } = await import("../../src/core/draw/render.ts");
   const { STAT_WEAPON, STAT_WEAPONFRAME } = await import(
     "../../src/games/quake/quakedef.ts"
@@ -986,7 +986,7 @@ Deno.test("the view weapon blends over the time to the player's lerpfinish", asy
           const t0 = cl.time;
           cl.stats[STAT_WEAPON] = 1;
           cl.stats[STAT_WEAPONFRAME] = 0;
-          V_CalcRefdef();
+          vCalcRefdef();
           assertEqual(
             view.lerpflags,
             known ? LERP_FINISH | LERP_RESETANIM2 : LERP_RESETANIM2,
@@ -995,7 +995,7 @@ Deno.test("the view weapon blends over the time to the player's lerpfinish", asy
           if (known) {
             assertEqual(
               view.lerpfinish,
-              cl_entities[1].lerpfinish,
+              clEntities[1].lerpfinish,
               "lerpfinish",
             );
           }
@@ -1004,7 +1004,7 @@ Deno.test("the view weapon blends over the time to the player's lerpfinish", asy
           view.lerpflags |= LERP_RESETANIM;
           R_SetupAliasFrame(view, hdr, view.frame, ld);
           cl.stats[STAT_WEAPONFRAME] = 1;
-          V_CalcRefdef();
+          vCalcRefdef();
           R_SetupAliasFrame(view, hdr, view.frame, ld); // the blend starts
           cl.time = t0 + 0.1;
           R_SetupAliasFrame(view, hdr, view.frame, ld);
@@ -1012,7 +1012,7 @@ Deno.test("the view weapon blends over the time to the player's lerpfinish", asy
           // 0.19 s of the 0.2 s are left; without lerpfinish it is 0.1 s.
           assertNear(
             ld.blend,
-            known ? 0.1 / (cl_entities[1].lerpfinish - t0) : 1,
+            known ? 0.1 / (clEntities[1].lerpfinish - t0) : 1,
             1e-4,
             "gun blend 0.1 s after the frame change",
           );

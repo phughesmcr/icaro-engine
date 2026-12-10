@@ -39,51 +39,53 @@ const MAX_CLIP_PLANES = 5;
 const DIST_EPSILON = 0.03125; // 1/32 epsilon for floating point
 
 // Player bounds
-export const player_mins = new Float32Array([-16, -16, -24]);
-export const player_maxs = new Float32Array([16, 16, 32]);
+/** @see QW/client/pmove.c player_mins */
+export const playerMins = new Float32Array([-16, -16, -24]);
+/** @see QW/client/pmove.c player_maxs */
+export const playerMaxs = new Float32Array([16, 16, 32]);
 
 // Cached buffers to avoid per-call allocations (Golden Rule #4)
-const _nq_ladder_ahead = new Float32Array(3);
-const _pm_flymove_original_velocity = new Float32Array(3);
-const _pm_flymove_primal_velocity = new Float32Array(3);
-const _pm_flymove_end = new Float32Array(3);
-const _pm_flymove_dir = new Float32Array(3);
-const _pm_flymove_planes: Float32Array[] = [];
+const _nqLadderAhead = new Float32Array(3);
+const _pmFlymoveOriginalVelocity = new Float32Array(3);
+const _pmFlymovePrimalVelocity = new Float32Array(3);
+const _pmFlymoveEnd = new Float32Array(3);
+const _pmFlymoveDir = new Float32Array(3);
+const _pmFlymovePlanes: Float32Array[] = [];
 for (let i = 0; i < MAX_CLIP_PLANES; i++) {
-  _pm_flymove_planes[i] = new Float32Array(3);
+  _pmFlymovePlanes[i] = new Float32Array(3);
 }
 
 // PM_RecursiveHullCheck's `mid` is recursive: one scratch vector per depth
-const _pm_hullmid_pool: Float32Array[] = [];
-const _pm_testpos_mins = new Float32Array(3);
-const _pm_testpos_maxs = new Float32Array(3);
-const _pm_testpos_test = new Float32Array(3);
-const _pm_move_mins = new Float32Array(3);
-const _pm_move_maxs = new Float32Array(3);
-const _pm_move_offset = new Float32Array(3);
-const _pm_move_start_l = new Float32Array(3);
-const _pm_move_end_l = new Float32Array(3);
-const _pm_friction_start = new Float32Array(3);
-const _pm_friction_stop = new Float32Array(3);
-const _pm_watermove_wishvel = new Float32Array(3);
-const _pm_watermove_wishdir = new Float32Array(3);
-const _pm_watermove_dest = new Float32Array(3);
-const _pm_watermove_start = new Float32Array(3);
-const _pm_groundmove_dest = new Float32Array(3);
-const _pm_groundmove_original = new Float32Array(3);
-const _pm_groundmove_originalvel = new Float32Array(3);
-const _pm_groundmove_down = new Float32Array(3);
-const _pm_groundmove_downvel = new Float32Array(3);
-const _pm_groundmove_up = new Float32Array(3);
-const _pm_airmove_wishvel = new Float32Array(3);
-const _pm_airmove_wishdir = new Float32Array(3);
-const _pm_catpos_point = new Float32Array(3);
-const _pm_waterjump_flatforward = new Float32Array(3);
-const _pm_waterjump_spot = new Float32Array(3);
-const _pm_nudge_base = new Float32Array(3);
-const _pm_nudge_sign = [0, -1, 1];
-const _pm_spectator_wishvel = new Float32Array(3);
-const _pm_spectator_wishdir = new Float32Array(3);
+const _pmHullmidPool: Float32Array[] = [];
+const _pmTestposMins = new Float32Array(3);
+const _pmTestposMaxs = new Float32Array(3);
+const _pmTestposTest = new Float32Array(3);
+const _pmMoveMins = new Float32Array(3);
+const _pmMoveMaxs = new Float32Array(3);
+const _pmMoveOffset = new Float32Array(3);
+const _pmMoveStartL = new Float32Array(3);
+const _pmMoveEndL = new Float32Array(3);
+const _pmFrictionStart = new Float32Array(3);
+const _pmFrictionStop = new Float32Array(3);
+const _pmWatermoveWishvel = new Float32Array(3);
+const _pmWatermoveWishdir = new Float32Array(3);
+const _pmWatermoveDest = new Float32Array(3);
+const _pmWatermoveStart = new Float32Array(3);
+const _pmGroundmoveDest = new Float32Array(3);
+const _pmGroundmoveOriginal = new Float32Array(3);
+const _pmGroundmoveOriginalvel = new Float32Array(3);
+const _pmGroundmoveDown = new Float32Array(3);
+const _pmGroundmoveDownvel = new Float32Array(3);
+const _pmGroundmoveUp = new Float32Array(3);
+const _pmAirmoveWishvel = new Float32Array(3);
+const _pmAirmoveWishdir = new Float32Array(3);
+const _pmCatposPoint = new Float32Array(3);
+const _pmWaterjumpFlatforward = new Float32Array(3);
+const _pmWaterjumpSpot = new Float32Array(3);
+const _pmNudgeBase = new Float32Array(3);
+const _pmNudgeSign = [0, -1, 1];
+const _pmSpectatorWishvel = new Float32Array(3);
+const _pmSpectatorWishdir = new Float32Array(3);
 
 // Movement variables (sent from server, used for physics)
 export const movevars = {
@@ -114,21 +116,25 @@ export const PM_MOVETYPE_WALK = 3;
 export const PM_MOVETYPE_FLY = 5;
 export const PM_MOVETYPE_NOCLIP = 8;
 
-/** QW pmplane_t: a trace's impact plane */
-export interface pmplane_t {
+/**
+ * QW pmplane_t: a trace's impact plane
+ * @see QW/client/pmove.h pmplane_t
+ */
+export interface PmPlane {
   normal: Float32Array;
   dist: number;
 }
 
 // Trace result structure
-export class pmtrace_t {
+/** @see QW/client/pmove.h pmtrace_t */
+export class PmTrace {
   declare allsolid: boolean; // if true, plane is not valid
   declare startsolid: boolean; // if true, the initial point was in a solid area
   declare inopen: boolean;
   declare inwater: boolean;
   declare fraction: number; // time completed, 1.0 = didn't hit anything
   declare endpos: Float32Array; // final position
-  declare plane: pmplane_t; // surface normal at impact
+  declare plane: PmPlane; // surface normal at impact
   declare ent: number; // physents index, or -1
 
   constructor() {
@@ -147,15 +153,16 @@ export class pmtrace_t {
 }
 
 // Cached pmtrace_t buffers (must be after class definition)
-const _pm_move_total = new pmtrace_t();
-const _pm_move_trace = new pmtrace_t();
-const _pm_nq_total = new pmtrace_t();
-const _pm_nq_trace = new pmtrace_t();
-const _pm_point_start_l = new Float32Array(3);
-const _pm_point_end_l = new Float32Array(3);
+const _pmMoveTotal = new PmTrace();
+const _pmMoveTrace = new PmTrace();
+const _pmNqTotal = new PmTrace();
+const _pmNqTrace = new PmTrace();
+const _pmPointStartL = new Float32Array(3);
+const _pmPointEndL = new Float32Array(3);
 
 // Physics entity (world + other players/entities to collide with)
-export class physent_t {
+/** @see QW/client/pmove.h physent_t */
+export class PhysEnt {
   declare origin: Float32Array;
   declare model: model_t | null; // only for bsp models
   declare mins: Float32Array; // only for non-bsp models
@@ -174,7 +181,7 @@ export class physent_t {
 }
 
 /** QW usercmd_t as pmove reads it */
-export interface pm_usercmd_t {
+export interface PmUsercmd {
   msec: number;
   angles: Float32Array;
   forwardmove: number;
@@ -183,8 +190,11 @@ export interface pm_usercmd_t {
   buttons: number;
 }
 
-/** QW playermove_t, plus the NetQuake-physics edict state */
-export interface playermove_t {
+/**
+ * QW playermove_t, plus the NetQuake-physics edict state
+ * @see QW/client/pmove.h playermove_t
+ */
+export interface PlayerMove {
   sequence: number;
   origin: Float32Array;
   angles: Float32Array;
@@ -206,14 +216,14 @@ export interface playermove_t {
   teleporttime: number;
   punchangle: Float32Array;
   numphysent: number;
-  physents: physent_t[];
-  cmd: pm_usercmd_t;
+  physents: PhysEnt[];
+  cmd: PmUsercmd;
   numtouch: number;
   touchindex: number[];
 }
 
 // Main player move state
-export const pmove: playermove_t = {
+export const pmove: PlayerMove = {
   sequence: 0,
 
   // Player state
@@ -264,7 +274,7 @@ export const pmove: playermove_t = {
 // entities (monsters) in view, and CL_SetSolidEntities adds them all.
 export const MAX_PHYSENTS = 128;
 for (let i = 0; i < MAX_PHYSENTS; i++) {
-  pmove.physents.push(new physent_t());
+  pmove.physents.push(new PhysEnt());
   pmove.touchindex.push(0);
 }
 
@@ -280,24 +290,24 @@ const right = new Float32Array(3);
 const up = new Float32Array(3);
 
 // Export state accessors
-export function PM_GetOnGround(): number {
+export function pmGetOnGround(): number {
   return onground;
 }
-export function PM_GetWaterLevel(): number {
+export function pmGetWaterLevel(): number {
   return waterlevel;
 }
-export function PM_GetWaterType(): number {
+export function pmGetWaterType(): number {
   return watertype;
 }
 
 /** a clipnode as the box hull's objects and mod_types.ts dclipnode_t hold it */
-interface pm_clipnode_like_t {
+interface PmClipnodeLike {
   planenum: number;
   children: ArrayLike<number>;
 }
 
 /** a plane as the box hull's objects and mod_types.ts mplane_t hold it */
-interface pm_plane_like_t {
+interface PmPlaneLike {
   normal: ArrayLike<number>;
   dist: number;
   type: number;
@@ -307,15 +317,15 @@ interface pm_plane_like_t {
  * hull_t as pmove traces it: a loaded model's hull_t, or the box hull, whose
  * clipnodes and planes are plain objects.
  */
-export interface pm_hull_t {
-  clipnodes: pm_clipnode_like_t[] | null;
-  planes: pm_plane_like_t[] | null;
+export interface PmHull {
+  clipnodes: PmClipnodeLike[] | null;
+  planes: PmPlaneLike[] | null;
   firstclipnode: number;
   lastclipnode: number;
 }
 
 /** the box hull, whose clipnodes PM_InitBoxHull rewrites */
-interface pm_box_hull_t {
+interface PmBoxHull {
   clipnodes: { planenum: number; children: number[] }[];
   planes: { type: number; normal: Float32Array; dist: number }[];
   firstclipnode: number;
@@ -324,7 +334,7 @@ interface pm_box_hull_t {
 
 // Box hull for non-BSP collision (other players)
 /** @see QW/client/pmovetst.c box_hull */
-const boxHull: pm_box_hull_t = {
+const boxHull: PmBoxHull = {
   clipnodes: [],
   planes: [],
   firstclipnode: 0,
@@ -340,8 +350,9 @@ for (let i = 0; i < 6; i++) {
 /**
  * Set up the planes and clipnodes so that the six floats of a bounding box
  * can just be stored out and get a proper hull_t structure.
+ * @see QW/client/pmovetst.c PM_InitBoxHull
  */
-export function PM_InitBoxHull(): void {
+export function pmInitBoxHull(): void {
   for (let i = 0; i < 6; i++) {
     boxHull.clipnodes[i].planenum = i;
 
@@ -363,8 +374,9 @@ export function PM_InitBoxHull(): void {
 /**
  * To keep everything totally uniform, bounding boxes are turned into small
  * BSP trees instead of being compared directly.
+ * @see QW/client/pmovetst.c PM_HullForBox
  */
-export function PM_HullForBox(mins: Vec3Read, maxs: Vec3Read): pm_box_hull_t {
+export function pmHullForBox(mins: Vec3Read, maxs: Vec3Read): PmBoxHull {
   boxHull.planes[0].dist = maxs[0];
   boxHull.planes[1].dist = mins[0];
   boxHull.planes[2].dist = maxs[1];
@@ -393,8 +405,8 @@ export function PM_HullForBox(mins: Vec3Read, maxs: Vec3Read): pm_box_hull_t {
 // distances into boxFlat directly. (world.ts does the same for the server's
 // traces; pmove.ts can't import it, as the cycle it is in with cl_pred.ts
 // fails with a TDZ error.)
-class pm_hull_flat_t {
-  declare planes: pm_plane_like_t[] | null;
+class PmHullFlat {
+  declare planes: PmPlaneLike[] | null;
   declare child0: Int32Array;
   declare child1: Int32Array;
   declare type: Int8Array;
@@ -411,14 +423,14 @@ class pm_hull_flat_t {
   }
 }
 
-const pm_hull_flats = new WeakMap<pm_clipnode_like_t[], pm_hull_flat_t>(); // clipnodes array -> pm_hull_flat_t
-const boxFlat = new pm_hull_flat_t(6);
+const pmHullFlats = new WeakMap<PmClipnodeLike[], PmHullFlat>(); // clipnodes array -> pm_hull_flat_t
+const boxFlat = new PmHullFlat(6);
 for (let i = 0; i < 6; i++) {
   boxFlat.normal[i * 3 + (i >> 1)] = 1;
   boxFlat.type[i] = i >> 1;
 }
 
-function pm_hull_flat(hull: pm_hull_t): pm_hull_flat_t {
+function pm_hull_flat(hull: PmHull): PmHullFlat {
   if (hull === boxHull) {
     // PM_InitBoxHull may have been run since: take its tree
     for (let i = 0; i < 6; i++) {
@@ -430,7 +442,7 @@ function pm_hull_flat(hull: pm_hull_t): pm_hull_flat_t {
 
   // a traced hull has its clipnodes and planes loaded, as C assumes
   const clipnodes = hull.clipnodes!;
-  let f = pm_hull_flats.get(clipnodes);
+  let f = pmHullFlats.get(clipnodes);
   if (
     f !== undefined && f.planes === hull.planes &&
     f.child0.length === clipnodes.length
@@ -439,7 +451,7 @@ function pm_hull_flat(hull: pm_hull_t): pm_hull_flat_t {
   }
 
   const count = clipnodes.length;
-  f = new pm_hull_flat_t(count);
+  f = new PmHullFlat(count);
   f.planes = hull.planes;
   for (let i = 0; i < count; i++) {
     const node = clipnodes[i];
@@ -456,13 +468,13 @@ function pm_hull_flat(hull: pm_hull_t): pm_hull_flat_t {
     f.dist[i] = plane.dist;
   }
 
-  pm_hull_flats.set(clipnodes, f);
+  pmHullFlats.set(clipnodes, f);
   return f;
 }
 
 // PM_HullPointContents
 function pm_hull_point_contents(
-  f: pm_hull_flat_t,
+  f: PmHullFlat,
   firstclipnode: number,
   lastclipnode: number,
   num: number,
@@ -500,8 +512,9 @@ function pm_hull_point_contents(
   return num;
 }
 
-export function PM_HullPointContents(
-  hull: pm_hull_t,
+/** @see QW/client/pmovetst.c PM_HullPointContents */
+export function pmHullPointContents(
+  hull: PmHull,
   num: number,
   p: Vec3Read,
 ): number {
@@ -514,7 +527,8 @@ export function PM_HullPointContents(
   );
 }
 
-export function PM_PointContents(p: Vec3Read): number {
+/** @see QW/client/pmovetst.c PM_PointContents */
+export function pmPointContents(p: Vec3Read): number {
   if (pmove.numphysent === 0 || pmove.physents[0].model == null) {
     return CONTENTS_EMPTY;
   }
@@ -539,7 +553,7 @@ export function PM_PointContents(p: Vec3Read): number {
   }
 
   const hull = pmove.physents[0].model.hulls[0];
-  return PM_HullPointContents(hull, hull.firstclipnode, p);
+  return pmHullPointContents(hull, hull.firstclipnode, p);
 }
 
 // PM_RecursiveHullCheck
@@ -547,7 +561,7 @@ export function PM_PointContents(p: Vec3Read): number {
 // The C recurses for every branch; the cases that end in a tail call (both
 // points on one side, passing the node) loop here instead.
 function pm_recursive_hull_check(
-  f: pm_hull_flat_t,
+  f: PmHullFlat,
   firstclipnode: number,
   lastclipnode: number,
   num: number,
@@ -555,7 +569,7 @@ function pm_recursive_hull_check(
   p2f: number,
   p1: Vec3Read,
   p2: Vec3Read,
-  trace: pmtrace_t,
+  trace: PmTrace,
   depth: number,
 ): boolean {
   const type = f.type, dist = f.dist, normal = f.normal;
@@ -618,9 +632,9 @@ function pm_recursive_hull_check(
 
     let midf = p1f + (p2f - p1f) * frac;
     // recursive: one scratch vector per depth
-    let mid = _pm_hullmid_pool[depth];
+    let mid = _pmHullmidPool[depth];
     if (mid === undefined) {
-      mid = _pm_hullmid_pool[depth] = new Float32Array(3);
+      mid = _pmHullmidPool[depth] = new Float32Array(3);
     }
     mid[0] = p1[0] + frac * (p2[0] - p1[0]);
     mid[1] = p1[1] + frac * (p2[1] - p1[1]);
@@ -715,14 +729,15 @@ function pm_recursive_hull_check(
   }
 }
 
-export function PM_RecursiveHullCheck(
-  hull: pm_hull_t,
+/** @see QW/client/pmovetst.c PM_RecursiveHullCheck */
+export function pmRecursiveHullCheck(
+  hull: PmHull,
   num: number,
   p1f: number,
   p2f: number,
   p1: Vec3Read,
   p2: Vec3Read,
-  trace: pmtrace_t,
+  trace: PmTrace,
 ): boolean {
   return pm_recursive_hull_check(
     pm_hull_flat(hull),
@@ -740,7 +755,7 @@ export function PM_RecursiveHullCheck(
 
 /** Whether a point, or the player's box at `pos`, is inside `pe` */
 function insidePhysent(
-  pe: physent_t,
+  pe: PhysEnt,
   pos: Vec3Read,
   playerBox: boolean,
 ): boolean {
@@ -750,24 +765,27 @@ function insidePhysent(
   } else {
     vectorSubtract(
       pe.mins,
-      playerBox ? player_maxs : vec3Origin,
-      _pm_testpos_mins,
+      playerBox ? playerMaxs : vec3Origin,
+      _pmTestposMins,
     );
     vectorSubtract(
       pe.maxs,
-      playerBox ? player_mins : vec3Origin,
-      _pm_testpos_maxs,
+      playerBox ? playerMins : vec3Origin,
+      _pmTestposMaxs,
     );
-    hull = PM_HullForBox(_pm_testpos_mins, _pm_testpos_maxs);
+    hull = pmHullForBox(_pmTestposMins, _pmTestposMaxs);
   }
 
-  vectorSubtract(pos, pe.origin, _pm_testpos_test);
-  return PM_HullPointContents(hull, hull.firstclipnode, _pm_testpos_test) ===
+  vectorSubtract(pos, pe.origin, _pmTestposTest);
+  return pmHullPointContents(hull, hull.firstclipnode, _pmTestposTest) ===
     CONTENTS_SOLID;
 }
 
-/** Returns false if the given player position is not valid (in solid) */
-export function PM_TestPlayerPosition(pos: Vec3Read): boolean {
+/**
+ * Returns false if the given player position is not valid (in solid)
+ * @see QW/client/pmovetst.c PM_TestPlayerPosition
+ */
+export function pmTestPlayerPosition(pos: Vec3Read): boolean {
   for (let i = 0; i < pmove.numphysent; i++) {
     const pe = pmove.physents[i];
     if (!brushBlocks(pe.contents)) {
@@ -779,15 +797,15 @@ export function PM_TestPlayerPosition(pos: Vec3Read): boolean {
     if (pe.model != null) {
       hull = pe.model.hulls[1]; // hull 1 is player-sized
     } else {
-      vectorSubtract(pe.mins, player_maxs, _pm_testpos_mins);
-      vectorSubtract(pe.maxs, player_mins, _pm_testpos_maxs);
-      hull = PM_HullForBox(_pm_testpos_mins, _pm_testpos_maxs);
+      vectorSubtract(pe.mins, playerMaxs, _pmTestposMins);
+      vectorSubtract(pe.maxs, playerMins, _pmTestposMaxs);
+      hull = pmHullForBox(_pmTestposMins, _pmTestposMaxs);
     }
 
-    vectorSubtract(pos, pe.origin, _pm_testpos_test);
+    vectorSubtract(pos, pe.origin, _pmTestposTest);
 
     if (
-      PM_HullPointContents(hull, hull.firstclipnode, _pm_testpos_test) ===
+      pmHullPointContents(hull, hull.firstclipnode, _pmTestposTest) ===
         CONTENTS_SOLID
     ) {
       return false;
@@ -797,9 +815,12 @@ export function PM_TestPlayerPosition(pos: Vec3Read): boolean {
   return true;
 }
 
-/** Trace player from start to end, returns trace result */
-export function PM_PlayerMove(start: Vec3Read, end: Vec3Read): pmtrace_t {
-  const total = _pm_move_total;
+/**
+ * Trace player from start to end, returns trace result
+ * @see QW/client/pmovetst.c PM_PlayerMove
+ */
+export function pmPlayerMove(start: Vec3Read, end: Vec3Read): PmTrace {
+  const total = _pmMoveTotal;
   total.allsolid = false;
   total.startsolid = false;
   total.inopen = false;
@@ -823,21 +844,21 @@ export function PM_PlayerMove(start: Vec3Read, end: Vec3Read): pmtrace_t {
     if (pe.model != null) {
       hull = pe.model.hulls[1];
     } else {
-      vectorSubtract(pe.mins, player_maxs, _pm_move_mins);
-      vectorSubtract(pe.maxs, player_mins, _pm_move_maxs);
-      hull = PM_HullForBox(_pm_move_mins, _pm_move_maxs);
+      vectorSubtract(pe.mins, playerMaxs, _pmMoveMins);
+      vectorSubtract(pe.maxs, playerMins, _pmMoveMaxs);
+      hull = pmHullForBox(_pmMoveMins, _pmMoveMaxs);
     }
 
-    const offset = _pm_move_offset;
+    const offset = _pmMoveOffset;
     vectorCopy(pe.origin, offset);
 
-    const start_l = _pm_move_start_l;
-    const end_l = _pm_move_end_l;
-    vectorSubtract(start, offset, start_l);
-    vectorSubtract(end, offset, end_l);
+    const startL = _pmMoveStartL;
+    const endL = _pmMoveEndL;
+    vectorSubtract(start, offset, startL);
+    vectorSubtract(end, offset, endL);
 
     // fill in a default trace
-    const trace = _pm_move_trace;
+    const trace = _pmMoveTrace;
     trace.allsolid = true;
     trace.startsolid = false;
     trace.inopen = false;
@@ -851,13 +872,13 @@ export function PM_PlayerMove(start: Vec3Read, end: Vec3Read): pmtrace_t {
     vectorCopy(end, trace.endpos);
 
     // trace a line through the apropriate clipping hull
-    PM_RecursiveHullCheck(
+    pmRecursiveHullCheck(
       hull,
       hull.firstclipnode,
       0,
       1,
-      start_l,
-      end_l,
+      startL,
+      endL,
       trace,
     );
 
@@ -888,7 +909,7 @@ export function PM_PlayerMove(start: Vec3Read, end: Vec3Read): pmtrace_t {
 }
 
 /** C's struct assignment ( a = b ) for pmtrace_t */
-function PM_TraceCopy(src: pmtrace_t, dst: pmtrace_t): void {
+function pmTraceCopy(src: PmTrace, dst: PmTrace): void {
   dst.allsolid = src.allsolid;
   dst.startsolid = src.startsolid;
   dst.inopen = src.inopen;
@@ -913,12 +934,12 @@ function PM_TraceCopy(src: pmtrace_t, dst: pmtrace_t): void {
  * solid goes through and a probe from inside a brush that never leaves it
  * reports fraction 1; and the merge takes any trace that starts in solid.
  */
-export function PM_NQ_Move(
+export function pmNQMove(
   start: Vec3Read,
   end: Vec3Read,
   nomonsters: boolean,
-): pmtrace_t {
-  const total = _pm_nq_total;
+): PmTrace {
+  const total = _pmNqTotal;
   total.allsolid = false;
   total.startsolid = false;
   total.inopen = false;
@@ -947,9 +968,9 @@ export function PM_NQ_Move(
       if (nomonsters) {
         continue; // MOVE_NOMONSTERS clips only SOLID_BSP
       }
-      vectorSubtract(pe.mins, player_maxs, _pm_move_mins);
-      vectorSubtract(pe.maxs, player_mins, _pm_move_maxs);
-      hull = PM_HullForBox(_pm_move_mins, _pm_move_maxs);
+      vectorSubtract(pe.mins, playerMaxs, _pmMoveMins);
+      vectorSubtract(pe.maxs, playerMins, _pmMoveMaxs);
+      hull = pmHullForBox(_pmMoveMins, _pmMoveMaxs);
     }
 
     // svClipToLinks: might intersect, so do an exact clip
@@ -958,7 +979,7 @@ export function PM_NQ_Move(
     }
 
     // svClipMoveToEntity
-    const trace = first ? total : _pm_nq_trace;
+    const trace = first ? total : _pmNqTrace;
     trace.allsolid = true;
     trace.startsolid = false;
     trace.inopen = false;
@@ -969,16 +990,16 @@ export function PM_NQ_Move(
     trace.plane.normal.fill(0);
     vectorCopy(end, trace.endpos);
 
-    vectorSubtract(start, pe.origin, _pm_point_start_l);
-    vectorSubtract(end, pe.origin, _pm_point_end_l);
+    vectorSubtract(start, pe.origin, _pmPointStartL);
+    vectorSubtract(end, pe.origin, _pmPointEndL);
 
-    PM_RecursiveHullCheck(
+    pmRecursiveHullCheck(
       hull,
       hull.firstclipnode,
       0,
       1,
-      _pm_point_start_l,
-      _pm_point_end_l,
+      _pmPointStartL,
+      _pmPointEndL,
       trace,
     );
 
@@ -1002,7 +1023,7 @@ export function PM_NQ_Move(
     ) {
       trace.ent = i;
       const startsolid = total.startsolid;
-      PM_TraceCopy(trace, total);
+      pmTraceCopy(trace, total);
       if (startsolid) {
         total.startsolid = true;
       }
@@ -1015,8 +1036,9 @@ export function PM_NQ_Move(
 /**
  * Slide off of the impacting object
  * returns the blocked flags (1 = floor, 2 = step / wall)
+ * @see QW/client/pmove.c PM_ClipVelocity
  */
-function PM_ClipVelocity(
+function pmClipVelocity(
   inv: Vec3Read,
   normal: Vec3Read,
   out: Vec3Write,
@@ -1043,29 +1065,32 @@ function PM_ClipVelocity(
   return blocked;
 }
 
-/** The basic solid body movement clip that slides along multiple planes */
-function PM_FlyMove() {
+/**
+ * The basic solid body movement clip that slides along multiple planes
+ * @see QW/client/pmove.c PM_FlyMove
+ */
+function pmFlyMove() {
   const numbumps = 4;
   let blocked = 0;
 
   // Use cached buffers instead of allocating per-call
-  const original_velocity = _pm_flymove_original_velocity;
-  const primal_velocity = _pm_flymove_primal_velocity;
-  vectorCopy(pmove.velocity, original_velocity);
-  vectorCopy(pmove.velocity, primal_velocity);
+  const originalVelocity = _pmFlymoveOriginalVelocity;
+  const primalVelocity = _pmFlymovePrimalVelocity;
+  vectorCopy(pmove.velocity, originalVelocity);
+  vectorCopy(pmove.velocity, primalVelocity);
 
-  const planes = _pm_flymove_planes;
+  const planes = _pmFlymovePlanes;
   let numplanes = 0;
 
-  let time_left = frametime;
+  let timeLeft = frametime;
 
   for (let bumpcount = 0; bumpcount < numbumps; bumpcount++) {
-    const end = _pm_flymove_end;
+    const end = _pmFlymoveEnd;
     for (let i = 0; i < 3; i++) {
-      end[i] = pmove.origin[i] + time_left * pmove.velocity[i];
+      end[i] = pmove.origin[i] + timeLeft * pmove.velocity[i];
     }
 
-    const trace = PM_PlayerMove(pmove.origin, end);
+    const trace = pmPlayerMove(pmove.origin, end);
 
     if (trace.startsolid || trace.allsolid) {
       // entity is trapped in another solid
@@ -1096,7 +1121,7 @@ function PM_FlyMove() {
       blocked |= 2; // step
     }
 
-    time_left -= time_left * trace.fraction;
+    timeLeft -= timeLeft * trace.fraction;
 
     // clipped to another plane
     if (numplanes >= MAX_CLIP_PLANES) {
@@ -1111,7 +1136,7 @@ function PM_FlyMove() {
     // modify original_velocity so it parallels all of the clip planes
     let i;
     for (i = 0; i < numplanes; i++) {
-      PM_ClipVelocity(original_velocity, planes[i], pmove.velocity, 1);
+      pmClipVelocity(originalVelocity, planes[i], pmove.velocity, 1);
       let j;
       for (j = 0; j < numplanes; j++) {
         if (j !== i) {
@@ -1133,7 +1158,7 @@ function PM_FlyMove() {
         pmove.velocity.fill(0);
         break;
       }
-      const dir = _pm_flymove_dir;
+      const dir = _pmFlymoveDir;
       crossProduct(planes[0], planes[1], dir);
       const d = dotProduct(dir, pmove.velocity);
       vectorScale(dir, d, pmove.velocity);
@@ -1141,21 +1166,24 @@ function PM_FlyMove() {
 
     // if original velocity is against the original velocity, stop dead
     // to avoid tiny oscillations in sloping corners
-    if (dotProduct(pmove.velocity, primal_velocity) <= 0) {
+    if (dotProduct(pmove.velocity, primalVelocity) <= 0) {
       pmove.velocity.fill(0);
       break;
     }
   }
 
   if (pmove.waterjumptime > 0) {
-    vectorCopy(primal_velocity, pmove.velocity);
+    vectorCopy(primalVelocity, pmove.velocity);
   }
 
   return blocked;
 }
 
-/** Handles both ground friction and water friction */
-function PM_Friction() {
+/**
+ * Handles both ground friction and water friction
+ * @see QW/client/pmove.c PM_Friction
+ */
+function pmFriction() {
   if (pmove.waterjumptime > 0) {
     return;
   }
@@ -1173,14 +1201,14 @@ function PM_Friction() {
 
   // if the leading edge is over a dropoff, increase friction
   if (onground !== -1) {
-    const start = _pm_friction_start;
-    const stop = _pm_friction_stop;
+    const start = _pmFrictionStart;
+    const stop = _pmFrictionStop;
     start[0] = stop[0] = pmove.origin[0] + vel[0] / speed * 16;
     start[1] = stop[1] = pmove.origin[1] + vel[1] / speed * 16;
-    start[2] = pmove.origin[2] + player_mins[2];
+    start[2] = pmove.origin[2] + playerMins[2];
     stop[2] = start[2] - 34;
 
-    const trace = PM_PlayerMove(start, stop);
+    const trace = pmPlayerMove(start, stop);
 
     if (trace.fraction === 1) {
       friction *= 2;
@@ -1210,7 +1238,8 @@ function PM_Friction() {
   vel[2] = vel[2] * newspeed;
 }
 
-function PM_Accelerate(wishdir: Vec3Read, wishspeed: number, accel: number) {
+/** @see QW/client/pmove.c PM_Accelerate */
+function pmAccelerate(wishdir: Vec3Read, wishspeed: number, accel: number) {
   if (pmove.dead) {
     return;
   }
@@ -1234,7 +1263,8 @@ function PM_Accelerate(wishdir: Vec3Read, wishspeed: number, accel: number) {
   }
 }
 
-function PM_AirAccelerate(
+/** @see QW/client/pmove.c PM_AirAccelerate */
+function pmAirAccelerate(
   wishdir: Vec3Read,
   wishspeed: number,
   accel: number,
@@ -1267,8 +1297,9 @@ function PM_AirAccelerate(
   }
 }
 
-function PM_WaterMove() {
-  const wishvel = _pm_watermove_wishvel;
+/** @see QW/client/pmove.c PM_WaterMove */
+function pmWaterMove() {
+  const wishvel = _pmWatermoveWishvel;
 
   // user intentions
   for (let i = 0; i < 3; i++) {
@@ -1285,7 +1316,7 @@ function PM_WaterMove() {
     wishvel[2] += pmove.cmd.upmove;
   }
 
-  const wishdir = _pm_watermove_wishdir;
+  const wishdir = _pmWatermoveWishdir;
   vectorCopy(wishvel, wishdir);
   let wishspeed = vectorNormalize(wishdir);
 
@@ -1296,27 +1327,30 @@ function PM_WaterMove() {
   wishspeed *= 0.7;
 
   // water acceleration
-  PM_Accelerate(wishdir, wishspeed, movevars.wateraccelerate);
+  pmAccelerate(wishdir, wishspeed, movevars.wateraccelerate);
 
   // assume it is a stair or a slope, so press down from stepheight above
-  const dest = _pm_watermove_dest;
+  const dest = _pmWatermoveDest;
   vectorMA(pmove.origin, frametime, pmove.velocity, dest);
-  const start = _pm_watermove_start;
+  const start = _pmWatermoveStart;
   vectorCopy(dest, start);
   start[2] += STEPSIZE + 1;
 
-  const trace = PM_PlayerMove(start, dest);
+  const trace = pmPlayerMove(start, dest);
   if (!trace.startsolid && !trace.allsolid) {
     // walked up the step
     vectorCopy(trace.endpos, pmove.origin);
     return;
   }
 
-  PM_FlyMove();
+  pmFlyMove();
 }
 
-/** Player is on ground, with no upwards velocity */
-function PM_GroundMove() {
+/**
+ * Player is on ground, with no upwards velocity
+ * @see QW/client/pmove.c PM_GroundMove
+ */
+function pmGroundMove() {
   pmove.velocity[2] = 0;
   if (
     pmove.velocity[0] === 0 && pmove.velocity[1] === 0 &&
@@ -1326,13 +1360,13 @@ function PM_GroundMove() {
   }
 
   // first try just moving to the destination
-  const dest = _pm_groundmove_dest;
+  const dest = _pmGroundmoveDest;
   dest[0] = pmove.origin[0] + pmove.velocity[0] * frametime;
   dest[1] = pmove.origin[1] + pmove.velocity[1] * frametime;
   dest[2] = pmove.origin[2];
 
   // first try moving directly to the next spot
-  let trace = PM_PlayerMove(pmove.origin, dest);
+  let trace = pmPlayerMove(pmove.origin, dest);
   if (trace.fraction === 1) {
     vectorCopy(trace.endpos, pmove.origin);
     return;
@@ -1340,16 +1374,16 @@ function PM_GroundMove() {
 
   // try sliding forward both on ground and up 16 pixels
   // take the move that goes farthest
-  const original = _pm_groundmove_original;
-  const originalvel = _pm_groundmove_originalvel;
+  const original = _pmGroundmoveOriginal;
+  const originalvel = _pmGroundmoveOriginalvel;
   vectorCopy(pmove.origin, original);
   vectorCopy(pmove.velocity, originalvel);
 
   // slide move
-  PM_FlyMove();
+  pmFlyMove();
 
-  const down = _pm_groundmove_down;
-  const downvel = _pm_groundmove_downvel;
+  const down = _pmGroundmoveDown;
+  const downvel = _pmGroundmoveDownvel;
   vectorCopy(pmove.origin, down);
   vectorCopy(pmove.velocity, downvel);
 
@@ -1359,18 +1393,18 @@ function PM_GroundMove() {
   // move up a stair height
   vectorCopy(pmove.origin, dest);
   dest[2] += STEPSIZE;
-  trace = PM_PlayerMove(pmove.origin, dest);
+  trace = pmPlayerMove(pmove.origin, dest);
   if (!trace.startsolid && !trace.allsolid) {
     vectorCopy(trace.endpos, pmove.origin);
   }
 
   // slide move
-  PM_FlyMove();
+  pmFlyMove();
 
   // press down the stepheight
   vectorCopy(pmove.origin, dest);
   dest[2] -= STEPSIZE;
-  trace = PM_PlayerMove(pmove.origin, dest);
+  trace = pmPlayerMove(pmove.origin, dest);
   if (trace.plane.normal[2] < 0.7) {
     // use down move
     vectorCopy(down, pmove.origin);
@@ -1382,7 +1416,7 @@ function PM_GroundMove() {
     vectorCopy(trace.endpos, pmove.origin);
   }
 
-  const upMove = _pm_groundmove_up;
+  const upMove = _pmGroundmoveUp;
   vectorCopy(pmove.origin, upMove);
 
   // decide which one went farther
@@ -1400,7 +1434,8 @@ function PM_GroundMove() {
   }
 }
 
-function PM_AirMove() {
+/** @see QW/client/pmove.c PM_AirMove */
+function pmAirMove() {
   const fmove = pmove.cmd.forwardmove;
   const smove = pmove.cmd.sidemove;
 
@@ -1409,13 +1444,13 @@ function PM_AirMove() {
   vectorNormalize(forward);
   vectorNormalize(right);
 
-  const wishvel = _pm_airmove_wishvel;
+  const wishvel = _pmAirmoveWishvel;
   for (let i = 0; i < 2; i++) {
     wishvel[i] = forward[i] * fmove + right[i] * smove;
   }
   wishvel[2] = 0;
 
-  const wishdir = _pm_airmove_wishdir;
+  const wishdir = _pmAirmoveWishdir;
   vectorCopy(wishvel, wishdir);
   let wishspeed = vectorNormalize(wishdir);
 
@@ -1427,22 +1462,23 @@ function PM_AirMove() {
 
   if (onground !== -1) {
     pmove.velocity[2] = 0;
-    PM_Accelerate(wishdir, wishspeed, movevars.accelerate);
+    pmAccelerate(wishdir, wishspeed, movevars.accelerate);
     pmove.velocity[2] -= movevars.entgravity * movevars.gravity * frametime;
-    PM_GroundMove();
+    pmGroundMove();
   } else {
     // not on ground, so little effect on velocity
-    PM_AirAccelerate(wishdir, wishspeed, movevars.accelerate);
+    pmAirAccelerate(wishdir, wishspeed, movevars.accelerate);
 
     // add gravity
     pmove.velocity[2] -= movevars.entgravity * movevars.gravity * frametime;
 
-    PM_FlyMove();
+    pmFlyMove();
   }
 }
 
-function PM_CatagorizePosition() {
-  const point = _pm_catpos_point;
+/** @see QW/client/pmove.c PM_CatagorizePosition */
+function pmCatagorizePosition() {
+  const point = _pmCatposPoint;
 
   // if the player hull point one unit down is solid, the player is on ground
 
@@ -1454,7 +1490,7 @@ function PM_CatagorizePosition() {
   if (pmove.velocity[2] > 180) {
     onground = -1;
   } else {
-    const tr = PM_PlayerMove(pmove.origin, point);
+    const tr = pmPlayerMove(pmove.origin, point);
     if (tr.plane.normal[2] < 0.7) {
       onground = -1; // too steep
     } else {
@@ -1481,18 +1517,18 @@ function PM_CatagorizePosition() {
   waterlevel = 0;
   watertype = CONTENTS_EMPTY;
 
-  point[2] = pmove.origin[2] + player_mins[2] + 1;
-  let cont = PM_PointContents(point);
+  point[2] = pmove.origin[2] + playerMins[2] + 1;
+  let cont = pmPointContents(point);
 
   if (cont <= CONTENTS_WATER) {
     watertype = cont;
     waterlevel = 1;
-    point[2] = pmove.origin[2] + (player_mins[2] + player_maxs[2]) * 0.5;
-    cont = PM_PointContents(point);
+    point[2] = pmove.origin[2] + (playerMins[2] + playerMaxs[2]) * 0.5;
+    cont = pmPointContents(point);
     if (cont <= CONTENTS_WATER) {
       waterlevel = 2;
       point[2] = pmove.origin[2] + 22;
-      cont = PM_PointContents(point);
+      cont = pmPointContents(point);
       if (cont <= CONTENTS_WATER) {
         waterlevel = 3;
       }
@@ -1500,7 +1536,8 @@ function PM_CatagorizePosition() {
   }
 }
 
-function JumpButton() {
+/** @see QW/client/pmove.c JumpButton */
+function jumpButton() {
   if (pmove.dead) {
     pmove.oldbuttons |= BUTTON_JUMP; // don't jump again until released
     return;
@@ -1542,7 +1579,8 @@ function JumpButton() {
   pmove.oldbuttons |= BUTTON_JUMP; // don't jump again until released
 }
 
-function CheckWaterJump() {
+/** @see QW/client/pmove.c CheckWaterJump */
+function checkWaterJump() {
   if (pmove.waterjumptime > 0) {
     return;
   }
@@ -1553,22 +1591,22 @@ function CheckWaterJump() {
   }
 
   // see if near an edge
-  const flatforward = _pm_waterjump_flatforward;
+  const flatforward = _pmWaterjumpFlatforward;
   flatforward[0] = forward[0];
   flatforward[1] = forward[1];
   flatforward[2] = 0;
   vectorNormalize(flatforward);
 
-  const spot = _pm_waterjump_spot;
+  const spot = _pmWaterjumpSpot;
   vectorMA(pmove.origin, 24, flatforward, spot);
   spot[2] += 8;
-  let cont = PM_PointContents(spot);
+  let cont = pmPointContents(spot);
   if (cont !== CONTENTS_SOLID) {
     return;
   }
 
   spot[2] += 24;
-  cont = PM_PointContents(spot);
+  cont = pmPointContents(spot);
   if (cont !== CONTENTS_EMPTY) {
     return;
   }
@@ -1584,16 +1622,17 @@ function CheckWaterJump() {
  * If pmove.origin is in a solid position,
  * try nudging slightly on all axis to
  * allow for the cut precision of the net coordinates
+ * @see QW/client/pmove.c NudgePosition
  */
-function NudgePosition() {
-  const base = _pm_nudge_base;
+function nudgePosition() {
+  const base = _pmNudgeBase;
   vectorCopy(pmove.origin, base);
 
   for (let i = 0; i < 3; i++) {
     pmove.origin[i] = Math.floor(pmove.origin[i] * 8) * 0.125;
   }
 
-  const sign = _pm_nudge_sign;
+  const sign = _pmNudgeSign;
 
   for (let z = 0; z <= 2; z++) {
     for (let x = 0; x <= 2; x++) {
@@ -1601,7 +1640,7 @@ function NudgePosition() {
         pmove.origin[0] = base[0] + (sign[x] * 1.0 / 8);
         pmove.origin[1] = base[1] + (sign[y] * 1.0 / 8);
         pmove.origin[2] = base[2] + (sign[z] * 1.0 / 8);
-        if (PM_TestPlayerPosition(pmove.origin)) {
+        if (pmTestPlayerPosition(pmove.origin)) {
           return;
         }
       }
@@ -1611,7 +1650,8 @@ function NudgePosition() {
   vectorCopy(base, pmove.origin);
 }
 
-function SpectatorMove() {
+/** @see QW/client/pmove.c SpectatorMove */
+function spectatorMove() {
   // friction
   const speed = vectorLength(pmove.velocity);
   if (speed < 1) {
@@ -1638,13 +1678,13 @@ function SpectatorMove() {
   vectorNormalize(forward);
   vectorNormalize(right);
 
-  const wishvel = _pm_spectator_wishvel;
+  const wishvel = _pmSpectatorWishvel;
   for (let i = 0; i < 3; i++) {
     wishvel[i] = forward[i] * fmove + right[i] * smove;
   }
   wishvel[2] += pmove.cmd.upmove;
 
-  const wishdir = _pm_spectator_wishdir;
+  const wishdir = _pmSpectatorWishdir;
   vectorCopy(wishvel, wishdir);
   let wishspeed = vectorNormalize(wishdir);
 
@@ -1697,41 +1737,41 @@ const PITCH = 0;
 const YAW = 1;
 const ROLL = 2;
 
-const _nq_wishvel = new Float32Array(3);
-const _nq_wishdir = new Float32Array(3);
-const _nq_start = new Float32Array(3);
-const _nq_stop = new Float32Array(3);
-const _nq_point = new Float32Array(3);
-const _nq_flatforward = new Float32Array(3);
-const _nq_planes: Float32Array[] = [];
+const _nqWishvel = new Float32Array(3);
+const _nqWishdir = new Float32Array(3);
+const _nqStart = new Float32Array(3);
+const _nqStop = new Float32Array(3);
+const _nqPoint = new Float32Array(3);
+const _nqFlatforward = new Float32Array(3);
+const _nqPlanes: Float32Array[] = [];
 for (let i = 0; i < MAX_CLIP_PLANES; i++) {
-  _nq_planes[i] = new Float32Array(3);
+  _nqPlanes[i] = new Float32Array(3);
 }
-const _nq_original_velocity = new Float32Array(3);
-const _nq_primal_velocity = new Float32Array(3);
-const _nq_new_velocity = new Float32Array(3);
-const _nq_end = new Float32Array(3);
-const _nq_dir = new Float32Array(3);
-const _nq_steptrace_normal = new Float32Array(3); // steptrace.plane.normal in svWalkMove
-const _nq_oldorg = new Float32Array(3);
-const _nq_oldvel = new Float32Array(3);
-const _nq_nosteporg = new Float32Array(3);
-const _nq_nostepvel = new Float32Array(3);
-const _nq_upmove = new Float32Array(3);
-const _nq_downmove = new Float32Array(3);
-const _nq_unstick_oldorg = new Float32Array(3);
-const _nq_unstick_dir = new Float32Array(3);
-const _nq_airaccel_wishvel = new Float32Array(3);
-const _nq_stuck_org = new Float32Array(3);
-const _nq_into = new Float32Array(3);
-const _nq_side = new Float32Array(3);
+const _nqOriginalVelocity = new Float32Array(3);
+const _nqPrimalVelocity = new Float32Array(3);
+const _nqNewVelocity = new Float32Array(3);
+const _nqEnd = new Float32Array(3);
+const _nqDir = new Float32Array(3);
+const _nqSteptraceNormal = new Float32Array(3); // steptrace.plane.normal in svWalkMove
+const _nqOldorg = new Float32Array(3);
+const _nqOldvel = new Float32Array(3);
+const _nqNosteporg = new Float32Array(3);
+const _nqNostepvel = new Float32Array(3);
+const _nqUpmove = new Float32Array(3);
+const _nqDownmove = new Float32Array(3);
+const _nqUnstickOldorg = new Float32Array(3);
+const _nqUnstickDir = new Float32Array(3);
+const _nqAiraccelWishvel = new Float32Array(3);
+const _nqStuckOrg = new Float32Array(3);
+const _nqInto = new Float32Array(3);
+const _nqSide = new Float32Array(3);
 
 /**
  * V_CalcRoll (WinQuake view.c), which SV_ClientThink uses to roll the
  * player's angles by up to 4 * cl_rollangle while strafing. The roll
  * tilts the right vector, so it changes strafe acceleration slightly.
  */
-function PM_NQ_CalcRoll(angles: Vec3Read, velocity: Vec3Read): number {
+function pmNQCalcRoll(angles: Vec3Read, velocity: Vec3Read): number {
   angleVectors(angles, forward, right, up);
   let side = dotProduct(velocity, right);
   const sign = side < 0 ? -1 : 1;
@@ -1752,7 +1792,7 @@ function PM_NQ_CalcRoll(angles: Vec3Read, velocity: Vec3Read): number {
  * edge probe is a point trace through hull 0, edge factor is the
  * edgefriction cvar, no water branch (svWaterMove has its own).
  */
-function PM_NQ_UserFriction() {
+function pmNQUserFriction() {
   const vel = pmove.velocity;
 
   const speed = Math.sqrt(vel[0] * vel[0] + vel[1] * vel[1]);
@@ -1761,14 +1801,14 @@ function PM_NQ_UserFriction() {
   }
 
   // if the leading edge is over a dropoff, increase friction
-  const start = _nq_start;
-  const stop = _nq_stop;
+  const start = _nqStart;
+  const stop = _nqStop;
   start[0] = stop[0] = pmove.origin[0] + vel[0] / speed * 16;
   start[1] = stop[1] = pmove.origin[1] + vel[1] / speed * 16;
-  start[2] = pmove.origin[2] + player_mins[2];
+  start[2] = pmove.origin[2] + playerMins[2];
   stop[2] = start[2] - 34;
 
-  const trace = PM_NQ_Move(start, stop, true);
+  const trace = pmNQMove(start, stop, true);
 
   let friction;
   if (trace.fraction === 1) {
@@ -1795,8 +1835,8 @@ function PM_NQ_UserFriction() {
  * SV_WaterMove (WinQuake sv_user.c): full-pitch v_angle, sv_friction
  * water drag, sv_accelerate. No step press-down (that is QW pmove only).
  */
-function PM_NQ_WaterMove() {
-  const wishvel = _nq_wishvel;
+function pmNQWaterMove() {
+  const wishvel = _nqWishvel;
 
   // user intentions
   angleVectors(pmove.angles, forward, right, up);
@@ -1876,8 +1916,8 @@ function PM_NQ_WaterMove() {
  * can differ in the last float bit), capped at 30, scaled by the full
  * wishspeed.
  */
-function PM_NQ_AirAccelerate(wishveloc: Vec3Read, wishspeed: number) {
-  const wishvel = _nq_airaccel_wishvel;
+function pmNQAirAccelerate(wishveloc: Vec3Read, wishspeed: number) {
+  const wishvel = _nqAiraccelWishvel;
   vectorCopy(wishveloc, wishvel);
 
   let wishspd = vectorNormalize(wishvel);
@@ -1899,7 +1939,7 @@ function PM_NQ_AirAccelerate(wishveloc: Vec3Read, wishspeed: number) {
   }
 }
 
-function PM_NQ_AirMove() {
+function pmNQAirMove() {
   angleVectors(pmove.entangles, forward, right, up);
 
   let fmove = pmove.cmd.forwardmove;
@@ -1910,7 +1950,7 @@ function PM_NQ_AirMove() {
     fmove = 0;
   }
 
-  const wishvel = _nq_wishvel;
+  const wishvel = _nqWishvel;
   for (let i = 0; i < 3; i++) {
     wishvel[i] = forward[i] * fmove + right[i] * smove;
   }
@@ -1921,7 +1961,7 @@ function PM_NQ_AirMove() {
     wishvel[2] = 0;
   }
 
-  const wishdir = _nq_wishdir;
+  const wishdir = _nqWishdir;
   vectorCopy(wishvel, wishdir);
   let wishspeed = vectorNormalize(wishdir);
   if (wishspeed > movevars.maxspeed) {
@@ -1933,11 +1973,11 @@ function PM_NQ_AirMove() {
     // noclip
     vectorCopy(wishvel, pmove.velocity);
   } else if (pmove.onground) {
-    PM_NQ_UserFriction();
-    PM_Accelerate(wishdir, wishspeed, movevars.accelerate); // svAccelerate
+    pmNQUserFriction();
+    pmAccelerate(wishdir, wishspeed, movevars.accelerate); // svAccelerate
   } else {
     // not on ground, so little effect on velocity
-    PM_NQ_AirAccelerate(wishvel, wishspeed);
+    pmNQAirAccelerate(wishvel, wishspeed);
   }
 }
 
@@ -1946,7 +1986,7 @@ function PM_NQ_AirMove() {
  * server's sv_altnoclip is set: fly where v_angle points, upmove doubled,
  * capped at sv_maxspeed.
  */
-function PM_NQ_NoclipMove() {
+function pmNQNoclipMove() {
   angleVectors(pmove.angles, forward, right, up);
 
   const velocity = pmove.velocity;
@@ -1967,7 +2007,7 @@ function PM_NQ_NoclipMove() {
  * SV_ClientThink (WinQuake sv_user.c). pmove.angles is v_angle (the
  * quantised angles the server read from clc_move).
  */
-function PM_NQ_ClientThink() {
+function pmNQClientThink() {
   // DropPunchAngle. The start value is the punchangle of the last
   // svc_clientdata; the QC may set a new one later, which is not predicted.
   const punch = pmove.punchangle;
@@ -1992,7 +2032,7 @@ function PM_NQ_ClientThink() {
     angles[YAW] = yaw;
     angles[ROLL] = 0;
   }
-  angles[ROLL] = PM_NQ_CalcRoll(angles, pmove.velocity) * 4;
+  angles[ROLL] = pmNQCalcRoll(angles, pmove.velocity) * 4;
   angles[PITCH] = pitch;
   angles[YAW] = yaw;
 
@@ -2017,18 +2057,18 @@ function PM_NQ_ClientThink() {
   // walk
   // johnfitz -- alternate noclip
   if (pmove.movetype === PM_MOVETYPE_NOCLIP && movevars.altnoclip !== 0) {
-    PM_NQ_NoclipMove();
+    pmNQNoclipMove();
     return;
   }
 
   if (
     (waterlevel >= 2 || onladder) && pmove.movetype !== PM_MOVETYPE_NOCLIP
   ) {
-    PM_NQ_WaterMove();
+    pmNQWaterMove();
     return;
   }
 
-  PM_NQ_AirMove();
+  pmNQAirMove();
 }
 
 /**
@@ -2039,31 +2079,31 @@ function PM_NQ_ClientThink() {
  * the probe reaches 24 * cos ( pitch ) units, not 24. Each QC operation
  * rounds to float32.
  */
-function PM_NQ_CheckWaterJump() {
+function pmNQCheckWaterJump() {
   // makevectors ( self.angles ); v_forward_z = 0
   angleVectors(pmove.entangles, forward, right, up);
-  const flat = _nq_flatforward;
+  const flat = _nqFlatforward;
   flat[0] = forward[0];
   flat[1] = forward[1];
   flat[2] = 0;
 
-  const start = _nq_start;
-  const end = _nq_stop;
+  const start = _nqStart;
+  const end = _nqStop;
   vectorCopy(pmove.origin, start);
   start[2] += 8;
   for (let i = 0; i < 3; i++) {
     end[i] = start[i] + Math.fround(flat[i] * 24);
   }
 
-  let trace = PM_NQ_Move(start, end, true);
+  let trace = pmNQMove(start, end, true);
   if (Math.fround(trace.fraction) < 1) {
     // solid at waist
-    start[2] = Math.fround(start[2] + player_maxs[2]) - 8;
+    start[2] = Math.fround(start[2] + playerMaxs[2]) - 8;
     for (let i = 0; i < 3; i++) {
       end[i] = start[i] + Math.fround(flat[i] * 24);
     }
     vectorScale(trace.plane.normal, -50, pmove.movedir);
-    trace = PM_NQ_Move(start, end, true);
+    trace = pmNQMove(start, end, true);
     if (Math.fround(trace.fraction) === 1) {
       // open at eye level
       pmove.waterjumptime = 2; // FL_WATERJUMP
@@ -2079,7 +2119,7 @@ function PM_NQ_CheckWaterJump() {
  * frame gets ground friction and acceleration before the +270.
  * FL_JUMPRELEASED is !( pmove.oldbuttons & BUTTON_JUMP ).
  */
-function PM_NQ_PlayerJump() {
+function pmNQPlayerJump() {
   if (pmove.waterjumptime > 0) {
     return;
   }
@@ -2112,27 +2152,27 @@ function PM_NQ_PlayerJump() {
  * SV_CheckWater (WinQuake sv_phys.c). Currents count as water, as in
  * svPointContents. Returns true when waterlevel > 1.
  */
-function PM_NQ_CheckWater(yaw: number) {
+function pmNQCheckWater(yaw: number) {
   onladder = ladderAheadOfPlayer(yaw);
 
-  const point = _nq_point;
+  const point = _nqPoint;
   point[0] = pmove.origin[0];
   point[1] = pmove.origin[1];
-  point[2] = pmove.origin[2] + player_mins[2] + 1;
+  point[2] = pmove.origin[2] + playerMins[2] + 1;
 
   waterlevel = 0;
   watertype = CONTENTS_EMPTY;
 
-  let cont = PM_NQ_PointContents(point);
+  let cont = pmNQPointContents(point);
   if (cont <= CONTENTS_WATER) {
     watertype = cont;
     waterlevel = 1;
-    point[2] = pmove.origin[2] + (player_mins[2] + player_maxs[2]) * 0.5;
-    cont = PM_NQ_PointContents(point);
+    point[2] = pmove.origin[2] + (playerMins[2] + playerMaxs[2]) * 0.5;
+    cont = pmNQPointContents(point);
     if (cont <= CONTENTS_WATER) {
       waterlevel = 2;
       point[2] = pmove.origin[2] + 22; // view_ofs
-      cont = PM_NQ_PointContents(point);
+      cont = pmNQPointContents(point);
       if (cont <= CONTENTS_WATER) {
         waterlevel = 3;
       }
@@ -2157,16 +2197,16 @@ function ladderAheadOfPlayer(yaw: number): boolean {
     return false;
   }
 
-  const ahead = _nq_ladder_ahead;
+  const ahead = _nqLadderAhead;
   vectorCopy(pmove.origin, ahead);
   ahead[0] += 24 * Math.cos((Math.PI / 180) * yaw);
   ahead[1] += 24 * Math.sin((Math.PI / 180) * yaw);
-  return PM_NQ_Move(pmove.origin, ahead, false).fraction < 1;
+  return pmNQMove(pmove.origin, ahead, false).fraction < 1;
 }
 
 // SV_PointContents (WinQuake world.c): world hull 0, currents become water
-function PM_NQ_PointContents(p: Vec3Read): number {
-  const cont = PM_PointContents(p);
+function pmNQPointContents(p: Vec3Read): number {
+  const cont = pmPointContents(p);
   if (cont <= CONTENTS_CURRENT_0 && cont >= CONTENTS_CURRENT_DOWN) {
     return CONTENTS_WATER;
   }
@@ -2179,20 +2219,20 @@ function PM_NQ_PointContents(p: Vec3Read): number {
  * physent sets FL_ONGROUND, and the last vertical-plane hit is saved for
  * svWallFriction when savestep is true.
  */
-function PM_NQ_FlyMove(time: number, savestep: boolean): number {
+function pmNQFlyMove(time: number, savestep: boolean): number {
   const numbumps = 4;
   let blocked = 0;
 
-  const original_velocity = _nq_original_velocity;
-  const primal_velocity = _nq_primal_velocity;
-  const new_velocity = _nq_new_velocity;
-  const planes = _nq_planes;
-  const end = _nq_end;
-  vectorCopy(pmove.velocity, original_velocity);
-  vectorCopy(pmove.velocity, primal_velocity);
+  const originalVelocity = _nqOriginalVelocity;
+  const primalVelocity = _nqPrimalVelocity;
+  const newVelocity = _nqNewVelocity;
+  const planes = _nqPlanes;
+  const end = _nqEnd;
+  vectorCopy(pmove.velocity, originalVelocity);
+  vectorCopy(pmove.velocity, primalVelocity);
   let numplanes = 0;
 
-  let time_left = time;
+  let timeLeft = time;
 
   for (let bumpcount = 0; bumpcount < numbumps; bumpcount++) {
     if (
@@ -2203,10 +2243,10 @@ function PM_NQ_FlyMove(time: number, savestep: boolean): number {
     }
 
     for (let i = 0; i < 3; i++) {
-      end[i] = pmove.origin[i] + time_left * pmove.velocity[i];
+      end[i] = pmove.origin[i] + timeLeft * pmove.velocity[i];
     }
 
-    const trace = PM_NQ_Move(pmove.origin, end, false);
+    const trace = pmNQMove(pmove.origin, end, false);
 
     if (trace.allsolid) {
       // entity is trapped in another solid
@@ -2217,7 +2257,7 @@ function PM_NQ_FlyMove(time: number, savestep: boolean): number {
     if (trace.fraction > 0) {
       // actually covered some distance
       vectorCopy(trace.endpos, pmove.origin);
-      vectorCopy(pmove.velocity, original_velocity);
+      vectorCopy(pmove.velocity, originalVelocity);
       numplanes = 0;
     }
 
@@ -2236,11 +2276,11 @@ function PM_NQ_FlyMove(time: number, savestep: boolean): number {
     if (trace.plane.normal[2] === 0) {
       blocked |= 2; // step
       if (savestep) {
-        vectorCopy(trace.plane.normal, _nq_steptrace_normal);
+        vectorCopy(trace.plane.normal, _nqSteptraceNormal);
       }
     }
 
-    time_left -= time_left * trace.fraction;
+    timeLeft -= timeLeft * trace.fraction;
 
     // cliped to another plane
     if (numplanes >= MAX_CLIP_PLANES) {
@@ -2255,11 +2295,11 @@ function PM_NQ_FlyMove(time: number, savestep: boolean): number {
     // modify original_velocity so it parallels all of the clip planes
     let i;
     for (i = 0; i < numplanes; i++) {
-      PM_ClipVelocity(original_velocity, planes[i], new_velocity, 1);
+      pmClipVelocity(originalVelocity, planes[i], newVelocity, 1);
       let j;
       for (j = 0; j < numplanes; j++) {
         if (j !== i) {
-          if (dotProduct(new_velocity, planes[j]) < 0) {
+          if (dotProduct(newVelocity, planes[j]) < 0) {
             break; // not ok
           }
         }
@@ -2271,21 +2311,21 @@ function PM_NQ_FlyMove(time: number, savestep: boolean): number {
 
     if (i !== numplanes) {
       // go along this plane
-      vectorCopy(new_velocity, pmove.velocity);
+      vectorCopy(newVelocity, pmove.velocity);
     } else {
       // go along the crease
       if (numplanes !== 2) {
         pmove.velocity.fill(0);
         return 7;
       }
-      crossProduct(planes[0], planes[1], _nq_dir);
-      const d = dotProduct(_nq_dir, pmove.velocity);
-      vectorScale(_nq_dir, d, pmove.velocity);
+      crossProduct(planes[0], planes[1], _nqDir);
+      const d = dotProduct(_nqDir, pmove.velocity);
+      vectorScale(_nqDir, d, pmove.velocity);
     }
 
     // if original velocity is against the original velocity, stop dead
     // to avoid tiny occilations in sloping corners
-    if (dotProduct(pmove.velocity, primal_velocity) <= 0) {
+    if (dotProduct(pmove.velocity, primalVelocity) <= 0) {
       pmove.velocity.fill(0);
       return blocked;
     }
@@ -2298,9 +2338,9 @@ function PM_NQ_FlyMove(time: number, savestep: boolean): number {
  * SV_PushEntity (WinQuake sv_phys.c) for the player: trace the hull by
  * push and take the end position, even when the trace starts in solid.
  */
-function PM_NQ_PushEntity(push: Vec3Read): pmtrace_t {
-  vectorAdd(pmove.origin, push, _nq_end);
-  const trace = PM_NQ_Move(pmove.origin, _nq_end, false);
+function pmNQPushEntity(push: Vec3Read): PmTrace {
+  vectorAdd(pmove.origin, push, _nqEnd);
+  const trace = pmNQMove(pmove.origin, _nqEnd, false);
   vectorCopy(trace.endpos, pmove.origin);
   return trace;
 }
@@ -2309,9 +2349,9 @@ function PM_NQ_PushEntity(push: Vec3Read): pmtrace_t {
  * SV_WallFriction (WinQuake sv_phys.c): extra friction when running into
  * a wall, based on the full-pitch view angle.
  */
-function PM_NQ_WallFriction() {
+function pmNQWallFriction() {
   angleVectors(pmove.angles, forward, right, up);
-  let d = dotProduct(_nq_steptrace_normal, forward);
+  let d = dotProduct(_nqSteptraceNormal, forward);
 
   d += 0.5;
   if (d >= 0) {
@@ -2319,18 +2359,18 @@ function PM_NQ_WallFriction() {
   }
 
   // cut the tangential velocity
-  const i = dotProduct(_nq_steptrace_normal, pmove.velocity);
-  vectorScale(_nq_steptrace_normal, i, _nq_into);
-  vectorSubtract(pmove.velocity, _nq_into, _nq_side);
+  const i = dotProduct(_nqSteptraceNormal, pmove.velocity);
+  vectorScale(_nqSteptraceNormal, i, _nqInto);
+  vectorSubtract(pmove.velocity, _nqInto, _nqSide);
 
-  pmove.velocity[0] = _nq_side[0] * (1 + d);
-  pmove.velocity[1] = _nq_side[1] * (1 + d);
+  pmove.velocity[0] = _nqSide[0] * (1 + d);
+  pmove.velocity[1] = _nqSide[1] * (1 + d);
 }
 
 /** SV_TryUnstick (WinQuake sv_phys.c) */
-function PM_NQ_TryUnstick(oldvel: Vec3Read): number {
-  const oldorg = _nq_unstick_oldorg;
-  const dir = _nq_unstick_dir;
+function pmNQTryUnstick(oldvel: Vec3Read): number {
+  const oldorg = _nqUnstickOldorg;
+  const dir = _nqUnstickDir;
   vectorCopy(pmove.origin, oldorg);
   dir.fill(0);
 
@@ -2371,13 +2411,13 @@ function PM_NQ_TryUnstick(oldvel: Vec3Read): number {
         break;
     }
 
-    PM_NQ_PushEntity(dir);
+    pmNQPushEntity(dir);
 
     // retry the original move
     pmove.velocity[0] = oldvel[0];
     pmove.velocity[1] = oldvel[1];
     pmove.velocity[2] = 0;
-    const clip = PM_NQ_FlyMove(0.1, false); // C passes its own steptrace
+    const clip = pmNQFlyMove(0.1, false); // C passes its own steptrace
 
     if (
       Math.abs(oldorg[1] - pmove.origin[1]) > 4 ||
@@ -2400,16 +2440,16 @@ function PM_NQ_TryUnstick(oldvel: Vec3Read): number {
  * clear spot up to 17 units above and 1 to the side. svTestEntityPosition
  * is PM_TestPlayerPosition here.
  */
-function PM_NQ_CheckStuck() {
-  if (PM_TestPlayerPosition(pmove.origin)) {
+function pmNQCheckStuck() {
+  if (pmTestPlayerPosition(pmove.origin)) {
     vectorCopy(pmove.origin, pmove.oldorigin);
     return;
   }
 
-  const org = _nq_stuck_org;
+  const org = _nqStuckOrg;
   vectorCopy(pmove.origin, org);
   vectorCopy(pmove.oldorigin, pmove.origin);
-  if (PM_TestPlayerPosition(pmove.origin)) {
+  if (pmTestPlayerPosition(pmove.origin)) {
     return; // Unstuck.
   }
 
@@ -2419,7 +2459,7 @@ function PM_NQ_CheckStuck() {
         pmove.origin[0] = org[0] + i;
         pmove.origin[1] = org[1] + j;
         pmove.origin[2] = org[2] + z;
-        if (PM_TestPlayerPosition(pmove.origin)) {
+        if (pmTestPlayerPosition(pmove.origin)) {
           return; // Unstuck.
         }
       }
@@ -2430,13 +2470,13 @@ function PM_NQ_CheckStuck() {
 }
 
 /** SV_WalkMove (WinQuake sv_phys.c) */
-function PM_NQ_WalkMove() {
-  const oldorg = _nq_oldorg;
-  const oldvel = _nq_oldvel;
+function pmNQWalkMove() {
+  const oldorg = _nqOldorg;
+  const oldvel = _nqOldvel;
 
   // C leaves steptrace uninitialised; the server port zeroes it, and a
   // FlyMove trapped in solid returns 2 in its flags without writing it
-  _nq_steptrace_normal.fill(0);
+  _nqSteptraceNormal.fill(0);
 
   // do a regular slide move unless it looks like you ran into a step
   const oldonground = pmove.onground;
@@ -2445,7 +2485,7 @@ function PM_NQ_WalkMove() {
   vectorCopy(pmove.origin, oldorg);
   vectorCopy(pmove.velocity, oldvel);
 
-  let clip = PM_NQ_FlyMove(frametime, true);
+  let clip = pmNQFlyMove(frametime, true);
 
   if (!(clip & 2)) {
     return; // move didn't block on a step
@@ -2465,25 +2505,25 @@ function PM_NQ_WalkMove() {
     return; // FL_WATERJUMP
   }
 
-  vectorCopy(pmove.origin, _nq_nosteporg);
-  vectorCopy(pmove.velocity, _nq_nostepvel);
+  vectorCopy(pmove.origin, _nqNosteporg);
+  vectorCopy(pmove.velocity, _nqNostepvel);
 
   // try moving up and forward to go up a step
   vectorCopy(oldorg, pmove.origin); // back to start pos
 
-  _nq_upmove.fill(0);
-  _nq_downmove.fill(0);
-  _nq_upmove[2] = STEPSIZE;
-  _nq_downmove[2] = -STEPSIZE + oldvel[2] * frametime;
+  _nqUpmove.fill(0);
+  _nqDownmove.fill(0);
+  _nqUpmove[2] = STEPSIZE;
+  _nqDownmove[2] = -STEPSIZE + oldvel[2] * frametime;
 
   // move up
-  PM_NQ_PushEntity(_nq_upmove);
+  pmNQPushEntity(_nqUpmove);
 
   // move forward
   pmove.velocity[0] = oldvel[0];
   pmove.velocity[1] = oldvel[1];
   pmove.velocity[2] = 0;
-  clip = PM_NQ_FlyMove(frametime, true);
+  clip = pmNQFlyMove(frametime, true);
 
   // check for stuckness, possibly due to the limited precision of floats
   // in the clipping hulls
@@ -2493,17 +2533,17 @@ function PM_NQ_WalkMove() {
       Math.abs(oldorg[0] - pmove.origin[0]) < 0.03125
     ) {
       // stepping up didn't make any progress
-      clip = PM_NQ_TryUnstick(oldvel);
+      clip = pmNQTryUnstick(oldvel);
     }
   }
 
   // extra friction based on view angle
   if (clip & 2) {
-    PM_NQ_WallFriction();
+    pmNQWallFriction();
   }
 
   // move down
-  const downtrace = PM_NQ_PushEntity(_nq_downmove);
+  const downtrace = pmNQPushEntity(_nqDownmove);
 
   if (downtrace.plane.normal[2] > 0.7) {
     // The C sets FL_ONGROUND here only if the *player* is SOLID_BSP,
@@ -2513,8 +2553,8 @@ function PM_NQ_WalkMove() {
     // if the push down didn't end up on good ground, use the move without
     // the step up.  This happens near wall / slope combinations, and can
     // cause the player to hop up higher on a slope too steep to climb
-    vectorCopy(_nq_nosteporg, pmove.origin);
-    vectorCopy(_nq_nostepvel, pmove.velocity);
+    vectorCopy(_nqNosteporg, pmove.origin);
+    vectorCopy(_nqNostepvel, pmove.velocity);
   }
 }
 
@@ -2553,7 +2593,7 @@ function PM_NQ_WalkMove() {
  * 	- a progs.dat whose PlayerPreThink isn't id1's: this models id1's
  * 	  WaterMove drag, CheckWaterJump and PlayerJump
  */
-function PM_NQ_PlayerMove() {
+function pmNQPlayerMove() {
   if (pmove.movetype === PM_MOVETYPE_NOCLIP) {
     // svAirMove sets velocity to wishvel; svPhysicsClient then
     // moves without clipping
@@ -2566,21 +2606,21 @@ function PM_NQ_PlayerMove() {
       watertype = pmove.watertype;
     }
     onladder = false;
-    PM_NQ_ClientThink();
+    pmNQClientThink();
     vectorMA(pmove.origin, frametime, pmove.velocity, pmove.origin);
     pmove.nqvalid = true;
     onground = pmove.onground ? 0 : -1;
     return;
   }
 
-  NudgePosition();
+  nudgePosition();
 
   // v_angle is the command's angles
   vectorCopy(pmove.cmd.angles, pmove.angles);
 
   // last frame's svCheckWater result
   if (pmove.waterlevel < 0) {
-    PM_NQ_CheckWater(pmove.angles[YAW]);
+    pmNQCheckWater(pmove.angles[YAW]);
   } else {
     waterlevel = pmove.waterlevel;
     watertype = pmove.watertype;
@@ -2592,7 +2632,7 @@ function PM_NQ_PlayerMove() {
   }
 
   // svRunClients -> svClientThink
-  PM_NQ_ClientThink();
+  pmNQClientThink();
 
   // svPhysicsClient -> QC PlayerPreThink
 
@@ -2608,11 +2648,11 @@ function PM_NQ_PlayerMove() {
   }
 
   if (waterlevel === 2) {
-    PM_NQ_CheckWaterJump();
+    pmNQCheckWaterJump();
   }
 
   if (pmove.cmd.buttons & BUTTON_JUMP) {
-    PM_NQ_PlayerJump();
+    pmNQPlayerJump();
   } else {
     pmove.oldbuttons &= ~BUTTON_JUMP; // FL_JUMPRELEASED
   }
@@ -2635,18 +2675,18 @@ function PM_NQ_PlayerMove() {
   }
 
   if (pmove.movetype === PM_MOVETYPE_FLY) {
-    PM_NQ_FlyMove(frametime, false);
+    pmNQFlyMove(frametime, false);
   } else {
     // MOVETYPE_WALK
     if (
-      !PM_NQ_CheckWater(pmove.entangles[YAW]) && !(pmove.waterjumptime > 0) &&
+      !pmNQCheckWater(pmove.entangles[YAW]) && !(pmove.waterjumptime > 0) &&
       !onladder
     ) {
       pmove.velocity[2] -= movevars.entgravity * movevars.gravity * frametime; // svAddGravity
     }
 
-    PM_NQ_CheckStuck();
-    PM_NQ_WalkMove();
+    pmNQCheckStuck();
+    pmNQWalkMove();
   }
 
   pmove.waterlevel = waterlevel;
@@ -2661,7 +2701,7 @@ function PM_NQ_PlayerMove() {
  * (other players): standing on a BSP physent within one unit, and not
  * moving up fast (the PM_CatagorizePosition test).
  */
-export function PM_NQ_CheckGround(
+export function pmNQCheckGround(
   origin: Vec3Read,
   velocity: Vec3Read,
 ): boolean {
@@ -2669,11 +2709,11 @@ export function PM_NQ_CheckGround(
     return false;
   }
 
-  _nq_point[0] = origin[0];
-  _nq_point[1] = origin[1];
-  _nq_point[2] = origin[2] - 1;
+  _nqPoint[0] = origin[0];
+  _nqPoint[1] = origin[1];
+  _nqPoint[2] = origin[2] - 1;
 
-  const tr = PM_PlayerMove(origin, _nq_point);
+  const tr = pmPlayerMove(origin, _nqPoint);
   if (tr.fraction === 1 || tr.plane.normal[2] < 0.7) {
     return false;
   }
@@ -2686,13 +2726,14 @@ export function PM_NQ_CheckGround(
  *
  * Numtouch and touchindex[] will be set if any of the physents
  * were contacted during the move.
+ * @see QW/client/pmove.c PlayerMove
  */
-export function PlayerMove(): void {
+export function playerMove(): void {
   frametime = pmove.cmd.msec * 0.001;
   pmove.numtouch = 0;
 
   if (pmove.nqphysics === true && pmove.spectator !== true) {
-    PM_NQ_PlayerMove();
+    pmNQPlayerMove();
     // sv.time advances by one frame; teleport_time stays put
     if (pmove.teleporttime > 0) {
       pmove.teleporttime -= frametime;
@@ -2706,20 +2747,20 @@ export function PlayerMove(): void {
   angleVectors(pmove.angles, forward, right, up);
 
   if (pmove.spectator) {
-    SpectatorMove();
+    spectatorMove();
     return;
   }
 
-  NudgePosition();
+  nudgePosition();
 
   // take angles directly from command
   vectorCopy(pmove.cmd.angles, pmove.angles);
 
   // set onground, watertype, and waterlevel
-  PM_CatagorizePosition();
+  pmCatagorizePosition();
 
   if (waterlevel === 2) {
-    CheckWaterJump();
+    checkWaterJump();
   }
 
   if (pmove.velocity[2] < 0) {
@@ -2727,25 +2768,26 @@ export function PlayerMove(): void {
   }
 
   if (pmove.cmd.buttons & BUTTON_JUMP) {
-    JumpButton();
+    jumpButton();
   } else {
     pmove.oldbuttons &= ~BUTTON_JUMP;
   }
 
-  PM_Friction();
+  pmFriction();
 
   if (waterlevel >= 2) {
-    PM_WaterMove();
+    pmWaterMove();
   } else {
-    PM_AirMove();
+    pmAirMove();
   }
 
   // set onground, watertype, and waterlevel for final spot
-  PM_CatagorizePosition();
+  pmCatagorizePosition();
 }
 
-export function Pmove_Init(): void {
-  PM_InitBoxHull();
+/** @see QW/client/pmove.c Pmove_Init */
+export function pmoveInit(): void {
+  pmInitBoxHull();
 }
 
 INPUT_RegisterPort({ movevars });

@@ -1256,7 +1256,7 @@ export function Host_Error(error: string, ...args: unknown[]): never {
     }
 
     if (clhost !== null) {
-      clhost.CL_Disconnect();
+      clhost.clDisconnect();
       clhost.cls.demonum = -1;
       clhost.cl.intermission = 0; // johnfitz (QuakeSpasm/Ironwail) -- for errors during intermissions (changelevel with no map found, etc.)
     }
@@ -1292,9 +1292,9 @@ export function Host_EndGame(format: string, ...args: unknown[]): never {
   const clhost = client_host_state.host;
   if (clhost !== null) {
     if (clhost.cls.demonum !== -1) {
-      clhost.CL_NextDemo();
+      clhost.clNextDemo();
     } else {
-      clhost.CL_Disconnect();
+      clhost.clDisconnect();
     }
   }
 
@@ -1350,7 +1350,7 @@ export function Host_ShutdownServer(crash: boolean): void {
   // stop all client sounds immediately
   const clhost = client_host_state.host;
   if (clhost !== null && clhost.cls.state === ca_connected) {
-    clhost.CL_Disconnect();
+    clhost.clDisconnect();
   }
 
   // flush any pending messages - like the score!!!

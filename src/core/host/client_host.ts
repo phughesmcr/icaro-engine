@@ -140,16 +140,16 @@ export interface ClientHost {
   shutdownClient(): void;
 
   // cl_main.c and cl_demo.c, for host.c and host_cmd.c
-  CL_Disconnect(): void;
+  clDisconnect(): void;
   /**
    * Async here (WebTransport handshake): true once connected, false if it
    * failed or was given up
    */
-  CL_EstablishConnection(host: string): Promise<boolean>;
-  CL_NextDemo(): void;
-  CL_StopPlayback(): void;
+  clEstablishConnection(host: string): Promise<boolean>;
+  clNextDemo(): void;
+  clStopPlayback(): void;
   /** Starts the signon again (reconnect) */
-  CL_ClearSignons(): void;
+  clClearSignons(): void;
 }
 
 export interface client_host_state_t {

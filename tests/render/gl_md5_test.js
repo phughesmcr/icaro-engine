@@ -15,7 +15,7 @@ const model_mod = await import("../../src/core/model/model.ts");
 const alias_mod = await import("../../src/core/model/mod_alias.ts");
 const gl_mesh = await import("../../src/render/gl_mesh.ts");
 const gl_md5 = await import("../../src/render/gl_md5.ts");
-const { cl, cl_entities } = await import(
+const { cl, clEntities } = await import(
   "../../src/core/client/client.ts"
 );
 const gl_rmisc = await import("../../src/render/gl_rmisc.ts");
@@ -633,7 +633,7 @@ Deno.test("one entity drawn as the .mdl, then the MD5: geometry, frames and shad
 Deno.test("a player skin translated from the .mdl is translated again for its MD5, once", async () => {
   const name = addModel({ skins: [[3]] });
   const bare = addModel({ skins: [] }); // an MD5 with no skin files
-  const ent = cl_entities[1];
+  const ent = clEntities[1];
   const old = {
     scores: cl.scores,
     maxclients: cl.maxclients,

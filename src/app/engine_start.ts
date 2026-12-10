@@ -18,7 +18,7 @@ import {
   host_maxfps,
   Host_SetConfigDoneCallback,
 } from "../core/host/host.ts";
-import { CL_Host_Register } from "../core/client/cl_host.ts";
+import { clHostRegister } from "../core/client/cl_host.ts";
 import { Host_SetGameSwitcher } from "../core/host/host_cmd.ts";
 import {
   URLCfg_GameSwitchSearch,
@@ -53,7 +53,7 @@ import {
 } from "./server_worker_link.ts";
 import type { SW_Mount } from "./server_worker_protocol.ts";
 import { SCR_ModalMessage, SCR_SetA11yHook } from "../core/draw/gl_screen.ts";
-import { CL_SetPrintHook } from "../core/client/cl_parse.ts";
+import { clSetPrintHook } from "../core/client/cl_parse.ts";
 import { keyState } from "../core/keys/key_state.ts";
 import { key_menu } from "../core/keys/keys.ts";
 import { SIGNONS } from "../core/host/client_host.ts";
@@ -263,7 +263,7 @@ function A11y_Start() {
   SCR_SetA11yHook((str, prompt) =>
     prompt ? A11y_Prompt(str) : A11y_CenterPrint(str)
   );
-  CL_SetPrintHook(A11y_ServerPrint);
+  clSetPrintHook(A11y_ServerPrint);
 }
 
 /**
@@ -502,7 +502,7 @@ export async function Engine_Start(
   // The Renderer port (docs/design/engine-interfaces.md 2.5), plus the three.js
   // camera and scene for WebXR. Not `renderer`: that is vid.ts's device.
   const browserRenderer = R_CreateBrowserRenderer();
-  const clhost = CL_Host_Register({
+  const clhost = clHostRegister({
     vid,
     renderer: browserRenderer.renderer,
     // The game's client half: its menus, HUD and temp entities

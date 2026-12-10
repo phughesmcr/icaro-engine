@@ -32,7 +32,7 @@ const FILE_STATE = {
     faceanimtime: 0,
     maxclients: 1,
     levelname: "",
-    item_gettime: new Float32Array(32),
+    itemGettime: new Float32Array(32),
     viewentity: 0,
     worldmodel: null,
   },

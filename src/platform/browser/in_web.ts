@@ -117,8 +117,8 @@ const cmdAddCommand = (n: string, fn: () => void): void =>
   input_port.cmdAddCommand(n, fn);
 const conPrintf = (...args: Parameters<typeof input_port.conPrintf>): void =>
   input_port.conPrintf(...args);
-const CL_ClampPitch = () => input_port.clClampPitch();
-const V_StopPitchDrift = () => input_port.vStopPitchDrift();
+const clClampPitch = () => input_port.clClampPitch();
+const vStopPitchDrift = () => input_port.vStopPitchDrift();
 const SCR_FovScale = () => input_port.scrFovScale();
 const Host_AutoSave = () => input_port.hostAutoSave();
 const Host_AutosaveVisible = () => input_port.hostAutosaveVisible();
@@ -173,9 +173,9 @@ const cl_yawspeed = {
     return input_port.cl_yawspeed.value;
   },
 };
-const in_mlook = {
+const inMlook = {
   get state() {
-    return input_port.in_mlook.state;
+    return input_port.inMlook.state;
   },
 };
 const freelook = {
@@ -183,9 +183,9 @@ const freelook = {
     return input_port.freelook.value;
   },
 };
-const in_strafe = {
+const inStrafe = {
   get state() {
-    return input_port.in_strafe.state;
+    return input_port.inStrafe.state;
   },
 };
 const lookstrafe = {
@@ -1034,10 +1034,10 @@ function GP_PollSticks(cmd: MoveCmd | null | undefined): void {
   }
 
   if (ry !== 0 && cl !== null) {
-    V_StopPitchDrift();
+    vStopPitchDrift();
     cl.viewangles[PITCH] += ry * cl_pitchspeed.value * _hostFrametime() *
       gp_look_pitch.value;
-    CL_ClampPitch();
+    clClampPitch();
   }
 }
 
@@ -2291,8 +2291,8 @@ export function IN_Move(cmd: MoveCmd | null | undefined): void {
 
       cl.viewangles[PITCH] +=
         (m_pitch.value < 0 ? -touchLook.pitch : touchLook.pitch) * fovscale;
-      if (touchLook.pitch !== 0) V_StopPitchDrift();
-      CL_ClampPitch();
+      if (touchLook.pitch !== 0) vStopPitchDrift();
+      clClampPitch();
     }
 
     // Add touch joystick movement. The stick magnitude (0..1) ramps
@@ -2315,9 +2315,9 @@ export function IN_Move(cmd: MoveCmd | null | undefined): void {
 
   // add mouse X/Y movement to cmd (from in_win.c IN_MouseMove)
   // Ironwail in_sdl.c: freelook looks without +mlook
-  const mlook = (in_mlook.state & 1) !== 0 || freelook.value !== 0;
+  const mlook = (inMlook.state & 1) !== 0 || freelook.value !== 0;
 
-  if ((in_strafe.state & 1) || (lookstrafe.value !== 0 && mlook)) {
+  if ((inStrafe.state & 1) || (lookstrafe.value !== 0 && mlook)) {
     cmd.sidemove += m_side.value * mx;
   } else if (cl !== null) {
     cl.viewangles[YAW] -= m_yaw.value * mx;
@@ -2325,13 +2325,13 @@ export function IN_Move(cmd: MoveCmd | null | undefined): void {
 
   // Ironwail: only motion stops the drift (id: every frame with +mlook)
   if (mlook && (mx !== 0 || my !== 0)) {
-    V_StopPitchDrift();
+    vStopPitchDrift();
   }
 
-  if (mlook && (in_strafe.state & 1) === 0) {
+  if (mlook && (inStrafe.state & 1) === 0) {
     if (cl !== null) cl.viewangles[PITCH] += m_pitch.value * my;
-    CL_ClampPitch();
-  } else if ((in_strafe.state & 1) !== 0 && input_port.noclipAngleHack()) {
+    clClampPitch();
+  } else if ((inStrafe.state & 1) !== 0 && input_port.noclipAngleHack()) {
     // WinQuake in_win.c IN_MouseMove: +strafe in noclip climbs and dives
     cmd.upmove -= m_forward.value * my;
   } else {

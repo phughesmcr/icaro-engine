@@ -15,7 +15,7 @@ const keys = await import("../../../src/core/keys/keys.ts");
 const { keyStringToKeynum, keybindings } = await import(
   "../../../src/core/keys/key_tables.ts"
 );
-const { CL_InitInput, in_mlook } = await import(
+const { clInitInput, inMlook } = await import(
   "../../../src/core/client/cl_input.ts"
 );
 const { COM_AddPack, COM_FindFile } = await import(
@@ -38,7 +38,7 @@ common.conSetPrintFunctions(
 cmd.cbufInit();
 cmd.cmdInit(quakeGame.defaultCfg); // as Host_Init does
 keys.keyInit();
-CL_InitInput();
+clInitInput();
 
 // The cvars the config sets, registered by modules this test doesn't load
 for (
@@ -65,7 +65,7 @@ function snapshot() {
     name,
   ) => [name, cvar.cvarVariableString(name)]);
   const bindings = keybindings.slice();
-  const mlook = { state: in_mlook.state, down: in_mlook.down.slice() };
+  const mlook = { state: inMlook.state, down: inMlook.down.slice() };
   return () => {
     for (const [name, value] of values) {
       cvar.cvarSet(name, value);
@@ -73,8 +73,8 @@ function snapshot() {
     for (let i = 0; i < bindings.length; i++) {
       keybindings[i] = bindings[i];
     }
-    in_mlook.state = mlook.state;
-    in_mlook.down.set(mlook.down);
+    inMlook.state = mlook.state;
+    inMlook.down.set(mlook.down);
   };
 }
 

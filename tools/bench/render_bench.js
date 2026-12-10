@@ -24,10 +24,10 @@ const draw = await import("../../src/core/draw/gl_draw.ts");
 // What CL_Host_Register does through Renderer.bind: particles read the clock
 // from the client's frame
 const { R_BindScene } = await import("../../src/core/draw/r_bind.ts");
-const { cl_frame, cl_world } = await import(
+const { clFrame, clWorld } = await import(
   "../../src/core/client/cl_frame.ts"
 );
-R_BindScene(cl_frame, cl_world);
+R_BindScene(clFrame, clWorld);
 import { median } from "./args.js";
 
 const args = Deno.args;

@@ -20,7 +20,7 @@ import { conSetAgentHook } from "../console/console.ts";
 import { SCR_SetAgentHook } from "../draw/gl_screen.ts";
 import { scr_state } from "../draw/scr_state.ts";
 import { sv } from "../server/server.ts";
-import { CL_ClampPitch } from "../client/cl_input.ts";
+import { clClampPitch } from "../client/cl_input.ts";
 import {
   AGENT_BUTTONS,
   Agent_CenterHook,
@@ -316,7 +316,7 @@ export function Agent_ApplyLook(action: AgentAction): void {
   }
   if (typeof action.pitch === "number" && Number.isFinite(action.pitch)) {
     cl.viewangles[PITCH] += action.pitch;
-    CL_ClampPitch();
+    clClampPitch();
   }
 
   if (typeof action.face === "number" && Number.isFinite(action.face)) {

@@ -13,9 +13,9 @@ const mod_types = await import("../../src/core/model/mod_types.ts");
 const gl_rlight = await import("../../src/render/gl_rlight.ts");
 const view = await import("../../src/core/client/view.ts");
 const THREE = await import("three");
-const { cl, cl_dlights } = await import("../../src/core/client/client.ts");
+const { cl, clDlights } = await import("../../src/core/client/client.ts");
 const { r_origin } = await import("../../src/core/draw/render.ts");
-const { TR_BindClient, cl_frame, cl_world } = await import(
+const { TR_BindClient, clFrame, clWorld } = await import(
   "../support/render_bind.js"
 );
 const { TL_PlaneData } = await import("../support/lightmap_sample.js");
@@ -47,11 +47,11 @@ function nodeSurface(planeDist, fields) {
 }
 
 Deno.test("dynamic lights add their proximity blend to the displayed overlay", () => {
-  const oldBlend = new Float32Array(cl_frame.v_blend);
+  const oldBlend = new Float32Array(clFrame.vBlend);
   const oldFlashblend = glquake.gl_flashblend.value;
   const oldTime = cl.time;
   const oldOrigin = new Float32Array(r_origin);
-  const oldLights = cl_dlights.map((light) => ({
+  const oldLights = clDlights.map((light) => ({
     die: light.die,
     radius: light.radius,
     origin: new Float32Array(light.origin),
@@ -59,66 +59,66 @@ Deno.test("dynamic lights add their proximity blend to the displayed overlay", (
   const scene = new THREE.Scene();
 
   try {
-    assertEqual(view.v_blend, cl_frame.v_blend, "view blend is the frame's");
+    assertEqual(view.vBlend, clFrame.vBlend, "view blend is the frame's");
 
     glquake.gl_flashblend.value = 1;
     cl.time = 10;
     r_origin.fill(0);
-    cl_frame.v_blend.fill(0);
-    for (const light of cl_dlights) {
+    clFrame.vBlend.fill(0);
+    for (const light of clDlights) {
       light.die = 0;
       light.radius = 0;
     }
 
-    const light = cl_dlights[cl_dlights.length - 1];
+    const light = clDlights[clDlights.length - 1];
     light.die = 11;
     light.radius = 100;
     light.origin.fill(0);
 
-    gl_rlight.R_RenderDlights(cl_frame, scene);
+    gl_rlight.R_RenderDlights(clFrame, scene);
 
-    assertNear(cl_frame.v_blend[0], 1, 1e-6, "inside-light red blend");
-    assertNear(cl_frame.v_blend[1], 0.5, 1e-6, "inside-light green blend");
-    assertNear(cl_frame.v_blend[2], 0, 1e-6, "inside-light blue blend");
-    assertNear(cl_frame.v_blend[3], 0.03, 1e-6, "inside-light alpha blend");
+    assertNear(clFrame.vBlend[0], 1, 1e-6, "inside-light red blend");
+    assertNear(clFrame.vBlend[1], 0.5, 1e-6, "inside-light green blend");
+    assertNear(clFrame.vBlend[2], 0, 1e-6, "inside-light blue blend");
+    assertNear(clFrame.vBlend[3], 0.03, 1e-6, "inside-light alpha blend");
     assertEqual(scene.children.length, 0, "no corona around the view");
 
-    cl_frame.v_blend.fill(0);
+    clFrame.vBlend.fill(0);
     light.origin.set([50, 0, 0]);
-    gl_rlight.R_RenderDlights(cl_frame, scene);
+    gl_rlight.R_RenderDlights(clFrame, scene);
     assertEqual(scene.children.length, 1, "pooled light attached once");
     const pointLight = scene.children[0];
 
-    cl_frame.v_blend.fill(0);
-    gl_rlight.R_RenderDlights(cl_frame, scene);
+    clFrame.vBlend.fill(0);
+    gl_rlight.R_RenderDlights(clFrame, scene);
     assertEqual(scene.children.length, 1, "pooled light not duplicated");
     assertEqual(scene.children[0], pointLight, "pooled light reused");
 
-    cl_frame.v_blend.fill(0);
+    clFrame.vBlend.fill(0);
     light.origin.set([0, 0, 0]);
-    gl_rlight.R_RenderDlights(cl_frame, scene);
+    gl_rlight.R_RenderDlights(clFrame, scene);
     assertEqual(scene.children.length, 0, "view entered: corona removed");
 
-    cl_frame.v_blend.fill(0);
+    clFrame.vBlend.fill(0);
     light.origin.set([35, 0, 0]);
-    gl_rlight.R_RenderDlights(cl_frame, scene);
-    assertNear(cl_frame.v_blend[3], 0, 1e-6, "radius boundary has no blend");
+    gl_rlight.R_RenderDlights(clFrame, scene);
+    assertNear(clFrame.vBlend[3], 0, 1e-6, "radius boundary has no blend");
 
     light.die = 9;
-    gl_rlight.R_RenderDlights(cl_frame, scene);
+    gl_rlight.R_RenderDlights(clFrame, scene);
     assertEqual(scene.children.length, 0, "expired pooled light detached");
   } finally {
-    cl_dlights[cl_dlights.length - 1].die = 0;
-    cl_dlights[cl_dlights.length - 1].radius = 0;
-    gl_rlight.R_RenderDlights(cl_frame, scene);
-    cl_frame.v_blend.set(oldBlend);
+    clDlights[clDlights.length - 1].die = 0;
+    clDlights[clDlights.length - 1].radius = 0;
+    gl_rlight.R_RenderDlights(clFrame, scene);
+    clFrame.vBlend.set(oldBlend);
     glquake.gl_flashblend.value = oldFlashblend;
     cl.time = oldTime;
     r_origin.set(oldOrigin);
-    for (let i = 0; i < cl_dlights.length; i++) {
-      cl_dlights[i].die = oldLights[i].die;
-      cl_dlights[i].radius = oldLights[i].radius;
-      cl_dlights[i].origin.set(oldLights[i].origin);
+    for (let i = 0; i < clDlights.length; i++) {
+      clDlights[i].die = oldLights[i].die;
+      clDlights[i].radius = oldLights[i].radius;
+      clDlights[i].origin.set(oldLights[i].origin);
     }
   }
 });
@@ -128,7 +128,7 @@ Deno.test("dynamic light marks use the renderer frame counter", () => {
   const oldFlashblend = glquake.gl_flashblend.value;
   const oldTime = cl.time;
   const oldWorldmodel = cl.worldmodel;
-  const oldLights = cl_dlights.map((light) => ({
+  const oldLights = clDlights.map((light) => ({
     die: light.die,
     radius: light.radius,
     origin: new Float32Array(light.origin),
@@ -155,17 +155,17 @@ Deno.test("dynamic light marks use the renderer frame counter", () => {
     cl.time = 10;
     cl.worldmodel = { nodes: [root], surfaces: [surface] };
     glquake.gl_flashblend.value = 0;
-    for (const light of cl_dlights) {
+    for (const light of clDlights) {
       light.die = 0;
       light.radius = 0;
     }
 
-    cl_dlights[0].die = 11;
-    cl_dlights[0].radius = 64;
-    cl_dlights[0].origin.fill(0);
+    clDlights[0].die = 11;
+    clDlights[0].radius = 64;
+    clDlights[0].origin.fill(0);
 
     r_state.r_framecount = 41;
-    gl_rlight.R_PushDlights(cl_frame, cl_world);
+    gl_rlight.R_PushDlights(clFrame, clWorld);
 
     assertEqual(r_state.r_framecount, 41, "shared pre-frame count");
     assertEqual(r_state.r_dlightframecount, 42, "dynamic-light frame");
@@ -184,10 +184,10 @@ Deno.test("dynamic light marks use the renderer frame counter", () => {
     glquake.gl_flashblend.value = oldFlashblend;
     cl.time = oldTime;
     cl.worldmodel = oldWorldmodel;
-    for (let i = 0; i < cl_dlights.length; i++) {
-      cl_dlights[i].die = oldLights[i].die;
-      cl_dlights[i].radius = oldLights[i].radius;
-      cl_dlights[i].origin.set(oldLights[i].origin);
+    for (let i = 0; i < clDlights.length; i++) {
+      clDlights[i].die = oldLights[i].die;
+      clDlights[i].radius = oldLights[i].radius;
+      clDlights[i].origin.set(oldLights[i].origin);
     }
   }
 });
@@ -198,7 +198,7 @@ Deno.test("inline brush models receive dynamic light marks", () => {
   const oldFlashblend = glquake.gl_flashblend.value;
   const oldTime = cl.time;
   const oldWorldmodel = cl.worldmodel;
-  const oldLights = cl_dlights.map((light) => ({
+  const oldLights = clDlights.map((light) => ({
     die: light.die,
     radius: light.radius,
     origin: new Float32Array(light.origin),
@@ -265,17 +265,17 @@ Deno.test("inline brush models receive dynamic light marks", () => {
     cl.time = 10;
     cl.worldmodel = { nodes: [worldRoot], surfaces: [worldSurface] };
     glquake.gl_flashblend.value = 0;
-    for (const light of cl_dlights) {
+    for (const light of clDlights) {
       light.die = 0;
       light.radius = 0;
     }
 
-    cl_dlights[0].die = 11;
-    cl_dlights[0].radius = 64;
-    cl_dlights[0].origin.fill(0);
+    clDlights[0].die = 11;
+    clDlights[0].radius = 64;
+    clDlights[0].origin.fill(0);
 
     r_state.r_framecount = 41;
-    gl_rlight.R_PushDlights(cl_frame, cl_world);
+    gl_rlight.R_PushDlights(clFrame, clWorld);
     ++r_state.r_framecount;
     gl_brush.R_DrawBrushModel(entity);
 
@@ -287,16 +287,16 @@ Deno.test("inline brush models receive dynamic light marks", () => {
     glquake.gl_flashblend.value = oldFlashblend;
     cl.time = oldTime;
     cl.worldmodel = oldWorldmodel;
-    for (let i = 0; i < cl_dlights.length; i++) {
-      cl_dlights[i].die = oldLights[i].die;
-      cl_dlights[i].radius = oldLights[i].radius;
-      cl_dlights[i].origin.set(oldLights[i].origin);
+    for (let i = 0; i < clDlights.length; i++) {
+      clDlights[i].die = oldLights[i].die;
+      clDlights[i].radius = oldLights[i].radius;
+      clDlights[i].origin.set(oldLights[i].origin);
     }
   }
 });
 
 function saveLights() {
-  return cl_dlights.map((light) => ({
+  return clDlights.map((light) => ({
     die: light.die,
     radius: light.radius,
     minlight: light.minlight,
@@ -305,11 +305,11 @@ function saveLights() {
 }
 
 function restoreLights(saved) {
-  for (let i = 0; i < cl_dlights.length; i++) {
-    cl_dlights[i].die = saved[i].die;
-    cl_dlights[i].radius = saved[i].radius;
-    cl_dlights[i].minlight = saved[i].minlight;
-    cl_dlights[i].origin.set(saved[i].origin);
+  for (let i = 0; i < clDlights.length; i++) {
+    clDlights[i].die = saved[i].die;
+    clDlights[i].radius = saved[i].radius;
+    clDlights[i].minlight = saved[i].minlight;
+    clDlights[i].origin.set(saved[i].origin);
   }
 }
 
@@ -352,21 +352,21 @@ Deno.test("light 40 marks only its own surfaces and bit", () => {
     cl.time = 10;
     cl.worldmodel = { nodes: [root], surfaces: [surfaceA, surfaceB] };
     glquake.gl_flashblend.value = 0;
-    for (const light of cl_dlights) {
+    for (const light of clDlights) {
       light.die = 0;
       light.radius = 0;
     }
 
     // Frame 1: light 40 at A, light 3 at B.
-    cl_dlights[40].die = 11;
-    cl_dlights[40].radius = 64;
-    cl_dlights[40].origin.fill(0);
-    cl_dlights[3].die = 11;
-    cl_dlights[3].radius = 64;
-    cl_dlights[3].origin.set([1000, 0, 0]);
+    clDlights[40].die = 11;
+    clDlights[40].radius = 64;
+    clDlights[40].origin.fill(0);
+    clDlights[3].die = 11;
+    clDlights[3].radius = 64;
+    clDlights[3].origin.set([1000, 0, 0]);
 
     r_state.r_framecount = 10;
-    gl_rlight.R_PushDlights(cl_frame, cl_world);
+    gl_rlight.R_PushDlights(clFrame, clWorld);
 
     assertEqual(surfaceA.dlightbits[0], 0, "A: no alias onto light 8");
     assertEqual(surfaceA.dlightbits[1], 1 << 8, "A: light 40 bit");
@@ -375,10 +375,10 @@ Deno.test("light 40 marks only its own surfaces and bit", () => {
 
     // Frame 2: light 3 is gone and light 40 moves to B. B's stale
     // light 3 bit must not survive.
-    cl_dlights[3].radius = 0;
-    cl_dlights[40].origin.set([1000, 0, 0]);
+    clDlights[3].radius = 0;
+    clDlights[40].origin.set([1000, 0, 0]);
     r_state.r_framecount = 11;
-    gl_rlight.R_PushDlights(cl_frame, cl_world);
+    gl_rlight.R_PushDlights(clFrame, clWorld);
 
     assertEqual(surfaceB.dlightframe, 12, "B marked this frame");
     assertEqual(surfaceB.dlightbits[0], 0, "B: stale light 3 bit cleared");
@@ -464,7 +464,7 @@ Deno.test("lightmap dynamic lighting reads light 40, not light 8", () => {
     };
     cl.worldmodel = null;
     buildDynamicBlock();
-    for (const light of cl_dlights) {
+    for (const light of clDlights) {
       light.radius = 0;
       light.minlight = 0;
     }
@@ -473,13 +473,13 @@ Deno.test("lightmap dynamic lighting reads light 40, not light 8", () => {
 
     // Only light 40's bit is set. A bright light 8 must not be read.
     surface.dlightbits[1] = 1 << 8;
-    cl_dlights[8].radius = 200;
-    cl_dlights[8].origin.set([0, 0, 16]);
+    clDlights[8].radius = 200;
+    clDlights[8].origin.set([0, 0, 16]);
     assertEqual(dynamicLight(surface)[0], 0, "light 8 ignored");
 
     // Light 40 itself lights the surface.
-    cl_dlights[40].radius = 200;
-    cl_dlights[40].origin.set([0, 0, 16]);
+    clDlights[40].radius = 200;
+    clDlights[40].origin.set([0, 0, 16]);
     assertEqual(dynamicLight(surface)[0] > 0, true, "light 40 adds light");
   } finally {
     r_state.r_framecount = oldFrame;
@@ -524,16 +524,16 @@ Deno.test("R_PushDlights marks only the node surfaces a light can reach", () => 
     cl.time = 10;
     cl.worldmodel = { nodes: [root], surfaces: surfaces };
     glquake.gl_flashblend.value = 0;
-    for (const light of cl_dlights) {
+    for (const light of clDlights) {
       light.die = 0;
       light.radius = 0;
     }
-    cl_dlights[0].die = 11;
-    cl_dlights[0].radius = 50;
-    cl_dlights[0].origin.set([30, 0, 0]);
+    clDlights[0].die = 11;
+    clDlights[0].radius = 50;
+    clDlights[0].origin.set([30, 0, 0]);
 
     r_state.r_framecount = 20;
-    gl_rlight.R_PushDlights(cl_frame, cl_world);
+    gl_rlight.R_PushDlights(clFrame, clWorld);
 
     assertEqual(under.dlightframe, 21, "surface under the light");
     assertEqual(near.dlightframe, 21, "surface inside the radius");
@@ -563,12 +563,12 @@ Deno.test("surfaces R_PushDlights skips would not have been lit", () => {
     };
     cl.time = 10;
     glquake.gl_flashblend.value = 0;
-    for (const light of cl_dlights) {
+    for (const light of clDlights) {
       light.die = 0;
       light.radius = 0;
       light.minlight = 0;
     }
-    const light = cl_dlights[0];
+    const light = clDlights[0];
     const leaf = { contents: -1 };
     let marked = 0;
     let skipped = 0;
@@ -609,7 +609,7 @@ Deno.test("surfaces R_PushDlights skips would not have been lit", () => {
 
       cl.worldmodel = { nodes: [root], surfaces: [surface] };
       r_state.r_framecount = 30;
-      gl_rlight.R_PushDlights(cl_frame, cl_world);
+      gl_rlight.R_PushDlights(clFrame, clWorld);
       if (surface.dlightframe === 31) {
         marked++;
         continue;

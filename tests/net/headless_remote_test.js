@@ -16,9 +16,9 @@ import { cbufAddText } from "../../src/core/console/cmd.ts";
 import { cl, cls } from "../../src/core/client/client.ts";
 import { ca_connected } from "../../src/core/host/client_host.ts";
 import {
-  CL_GetFrame,
-  CL_GetIncomingSequence,
-  cl_simorg,
+  clGetFrame,
+  clGetIncomingSequence,
+  clSimorg,
 } from "../../src/core/client/cl_pred.ts";
 import { sv } from "../../src/core/server/server.ts";
 
@@ -90,7 +90,7 @@ async function startRoom(pak, port) {
 }
 
 const ackedOrigin = () =>
-  CL_GetFrame(CL_GetIncomingSequence()).playerstate.origin;
+  clGetFrame(clGetIncomingSequence()).playerstate.origin;
 
 const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
@@ -126,7 +126,7 @@ Deno.test("a headless client joins a room over WebSocket, moves and predicts", a
       let lead = 0;
       cbufAddText("+forward\n");
       await headless_run(0.5, () => {
-        lead = Math.max(lead, distance(cl_simorg, ackedOrigin()));
+        lead = Math.max(lead, distance(clSimorg, ackedOrigin()));
         return false;
       });
 

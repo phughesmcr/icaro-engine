@@ -57,7 +57,8 @@ export const CSHIFT_BONUS = 2;
 export const CSHIFT_POWERUP = 3;
 export const NUM_CSHIFTS = 4;
 
-export class usercmd_t {
+/** @see WinQuake/client.h usercmd_t */
+export class Usercmd {
   declare viewangles: Float32Array;
   declare forwardmove: number;
   declare sidemove: number;
@@ -73,7 +74,8 @@ export class usercmd_t {
   }
 }
 
-export class lightstyle_t {
+/** @see WinQuake/client.h lightstyle_t */
+export class Lightstyle {
   declare length: number;
   declare map: string;
 
@@ -83,7 +85,8 @@ export class lightstyle_t {
   }
 }
 
-export class scoreboard_t {
+/** @see WinQuake/client.h scoreboard_t */
+export class Scoreboard {
   declare name: string;
   declare entertime: number;
   declare frags: number;
@@ -99,7 +102,8 @@ export class scoreboard_t {
   }
 }
 
-export class cshift_t {
+/** @see WinQuake/client.h cshift_t */
+export class CShift {
   declare destcolor: Int32Array;
   declare _percent: Int32Array;
 
@@ -120,7 +124,8 @@ export class cshift_t {
   }
 }
 
-export class beam_t {
+/** @see WinQuake/client.h beam_t */
+export class Beam {
   declare entity: number;
   declare model: model_t | null;
   declare endtime: number;
@@ -136,7 +141,8 @@ export class beam_t {
   }
 }
 
-export class kbutton_t {
+/** @see WinQuake/client.h kbutton_t */
+export class KButton {
   declare down: Int32Array;
   declare state: number;
 
@@ -152,7 +158,8 @@ export { PacketEntities };
 
 // the client_static_t structure is persistant through an arbitrary number
 // of server connections
-export class client_static_t {
+/** @see WinQuake/client.h client_static_t */
+export class ClientStatic {
   /** ca_dedicated, ca_disconnected or ca_connected (client_host.ts) */
   declare state: number;
   declare mapstring: string;
@@ -175,9 +182,12 @@ export class client_static_t {
   declare demofile: boolean | null;
   declare demodata: Uint8Array | null;
   declare demopos: number;
-  declare td_lastframe: number;
-  declare td_startframe: number;
-  declare td_starttime: number;
+  /** @see WinQuake/client.h client_static_t.td_lastframe */
+  declare tdLastframe: number;
+  /** @see WinQuake/client.h client_static_t.td_startframe */
+  declare tdStartframe: number;
+  /** @see WinQuake/client.h client_static_t.td_starttime */
+  declare tdStarttime: number;
   declare signon: number;
   declare netcon: qsocket_t | null;
   declare message: SizeBuf;
@@ -204,9 +214,9 @@ export class client_static_t {
     this.demofile = null; // ArrayBuffer or file handle
     this.demodata = null; // Uint8Array for demo file data
     this.demopos = 0; // current read position in demo data
-    this.td_lastframe = 0; // to meter out one message a frame
-    this.td_startframe = 0; // host_framecount at start
-    this.td_starttime = 0; // realtime at second frame of timedemo
+    this.tdLastframe = 0; // to meter out one message a frame
+    this.tdStartframe = 0; // host_framecount at start
+    this.tdStarttime = 0; // realtime at second frame of timedemo
 
     // connection information
     this.signon = 0; // 0 to SIGNONS
@@ -217,21 +227,24 @@ export class client_static_t {
 
 // the client_state_t structure is wiped completely at every
 // server signon
-export class client_state_t {
+/** @see WinQuake/client.h client_state_t */
+export class ClientState {
   declare movemessages: number;
-  declare cmd: usercmd_t;
+  declare cmd: Usercmd;
   declare stats: Int32Array;
   /** Ironwail: the stats as floats (//st can carry a fraction) */
   declare statsf: Float32Array;
   /** Ironwail: the string stats (//sts), "" for none */
   declare statss: string[];
   /** the server's ping sample in ms, which arrives as stat STAT_PING */
-  declare server_ping: number;
+  declare serverPing: number;
   declare items: number;
-  declare item_gettime: Float32Array;
+  /** @see WinQuake/client.h client_state_t.item_gettime */
+  declare itemGettime: Float32Array;
   declare faceanimtime: number;
-  declare cshifts: cshift_t[];
-  declare prev_cshifts: cshift_t[];
+  declare cshifts: CShift[];
+  /** @see WinQuake/client.h client_state_t.prev_cshifts */
+  declare prevCshifts: CShift[];
   declare mviewangles: [Float32Array, Float32Array];
   declare viewangles: Float32Array;
   declare setangles: Float32Array;
@@ -251,7 +264,8 @@ export class client_state_t {
   declare inwater: boolean;
   /** 0, or 1 intermission, 2 finale, 3 cutscene */
   declare intermission: number;
-  declare completed_time: number;
+  /** @see WinQuake/client.h client_state_t.completed_time */
+  declare completedTime: number;
   declare mtime: Float64Array;
   declare time: number;
   declare oldtime: number;
@@ -264,7 +278,8 @@ export class client_state_t {
    * though the view isn't in a liquid leaf (a mod's liquid brush entity)
    */
   declare forceunderwater: boolean;
-  declare last_received_message: number;
+  /** @see WinQuake/client.h client_state_t.last_received_message */
+  declare lastReceivedMessage: number;
   /** @see WinQuake/client.h client_state_t.model_precache */
   declare modelPrecache: (model_t | null)[];
   /** @see WinQuake/client.h client_state_t.sound_precache */
@@ -280,33 +295,36 @@ export class client_state_t {
   declare gametype: number;
   declare protocol: number;
   declare worldmodel: model_t | null;
-  declare free_efrags: Efrag | null;
-  declare num_entities: number;
-  declare num_statics: number;
+  /** @see WinQuake/client.h client_state_t.free_efrags */
+  declare freeEfrags: Efrag | null;
+  /** @see WinQuake/client.h client_state_t.num_entities */
+  declare numEntities: number;
+  /** @see WinQuake/client.h client_state_t.num_statics */
+  declare numStatics: number;
   declare viewent: Entity;
   declare cdtrack: number;
   declare looptrack: number;
   /** [cl.maxclients], allocated by CL_ParseServerInfo */
-  declare scores: scoreboard_t[];
+  declare scores: Scoreboard[];
 
   constructor() {
     this.movemessages = 0; // since connecting to this server
-    this.cmd = new usercmd_t(); // last command sent to the server
+    this.cmd = new Usercmd(); // last command sent to the server
 
     // information for local display
     this.stats = new Int32Array(MAX_CL_STATS); // health, etc
     this.statsf = new Float32Array(MAX_CL_STATS);
     this.statss = new Array<string>(MAX_CL_STATS).fill("");
-    this.server_ping = 0;
+    this.serverPing = 0;
     this.items = 0; // inventory bit flags
-    this.item_gettime = new Float32Array(32); // cl.time of acquiring item, for blinking
+    this.itemGettime = new Float32Array(32); // cl.time of acquiring item, for blinking
     this.faceanimtime = 0; // use anim frame if cl.time < this
 
     this.cshifts = [];
-    this.prev_cshifts = [];
+    this.prevCshifts = [];
     for (let i = 0; i < NUM_CSHIFTS; i++) {
-      this.cshifts.push(new cshift_t());
-      this.prev_cshifts.push(new cshift_t());
+      this.cshifts.push(new CShift());
+      this.prevCshifts.push(new CShift());
     }
 
     // the client maintains its own idea of view angles, which are
@@ -340,7 +358,7 @@ export class client_state_t {
     this.inwater = false;
 
     this.intermission = 0; // don't change view angle, full screen, etc
-    this.completed_time = 0; // latched at intermission start
+    this.completedTime = 0; // latched at intermission start
 
     this.mtime = new Float64Array(2); // the timestamp of last two messages
     this.time = 0; // clients view of time, should be between
@@ -352,7 +370,7 @@ export class client_state_t {
     this.zoomdir = 0;
     this.forceunderwater = false;
 
-    this.last_received_message = 0; // (realtime) for net trouble icon
+    this.lastReceivedMessage = 0; // (realtime) for net trouble icon
 
     // information that is static for the entire time connected to a server
     this.modelPrecache = new Array(MAX_MODELS).fill(null);
@@ -367,9 +385,9 @@ export class client_state_t {
 
     // refresh related state
     this.worldmodel = null; // cl_entities[0].model
-    this.free_efrags = null;
-    this.num_entities = 0; // held in cl_entities array
-    this.num_statics = 0; // held in cl_staticentities array
+    this.freeEfrags = null;
+    this.numEntities = 0; // held in cl_entities array
+    this.numStatics = 0; // held in cl_staticentities array
     this.viewent = new Entity(); // the gun model
 
     this.cdtrack = 0;
@@ -382,35 +400,38 @@ export class client_state_t {
 
 // Global instances
 
-export const cls = new client_static_t();
-export const cl = new client_state_t();
+export const cls = new ClientStatic();
+export const cl = new ClientState();
 
 // FIXME: put these on hunk?
-export const cl_efrags: Efrag[] = [];
-for (let i = 0; i < MAX_EFRAGS; i++) cl_efrags.push(new Efrag());
+/** @see WinQuake/cl_main.c cl_efrags */
+export const clEfrags: Efrag[] = [];
+for (let i = 0; i < MAX_EFRAGS; i++) clEfrags.push(new Efrag());
 
 // Not in C, which holds MAX_EDICTS entities: with MAX_EDICTS at 32000 the
 // array starts at CL_INITIAL_ENTITIES and CL_EnsureEntities grows it when a
 // higher entity number arrives (CL_EntityNum, packet entities).
 export const CL_INITIAL_ENTITIES = 1024;
-export const cl_entities: Entity[] = [];
+/** @see WinQuake/cl_main.c cl_entities */
+export const clEntities: Entity[] = [];
 
-export function CL_EnsureEntities(count: number): void {
+export function clEnsureEntities(count: number): void {
   if (count > MAX_EDICTS) {
     count = MAX_EDICTS;
   }
-  for (let i = cl_entities.length; i < count; i++) {
+  for (let i = clEntities.length; i < count; i++) {
     const ent = new Entity();
     ent._entityIndex = i;
-    cl_entities.push(ent);
+    clEntities.push(ent);
   }
 }
 
-CL_EnsureEntities(CL_INITIAL_ENTITIES);
+clEnsureEntities(CL_INITIAL_ENTITIES);
 
-export const cl_static_entities: Entity[] = [];
+/** @see WinQuake/cl_main.c cl_static_entities */
+export const clStaticEntities: Entity[] = [];
 for (let i = 0; i < MAX_STATIC_ENTITIES; i++) {
-  cl_static_entities.push(new Entity());
+  clStaticEntities.push(new Entity());
 }
 
 /**
@@ -419,23 +440,28 @@ for (let i = 0; i < MAX_STATIC_ENTITIES; i++) {
  * QuakeSpasm and Ironwail do.
  */
 export const MAX_CL_LIGHTSTYLES = 256;
-export const cl_lightstyle: lightstyle_t[] = [];
+/** @see WinQuake/cl_main.c cl_lightstyle */
+export const clLightstyle: Lightstyle[] = [];
 for (let i = 0; i < MAX_CL_LIGHTSTYLES; i++) {
-  cl_lightstyle.push(new lightstyle_t());
+  clLightstyle.push(new Lightstyle());
 }
 
-export const cl_dlights: DLight[] = [];
-for (let i = 0; i < MAX_DLIGHTS; i++) cl_dlights.push(new DLight());
+/** @see WinQuake/cl_main.c cl_dlights */
+export const clDlights: DLight[] = [];
+for (let i = 0; i < MAX_DLIGHTS; i++) clDlights.push(new DLight());
 
-export const cl_temp_entities: Entity[] = [];
+/** @see WinQuake/cl_tent.c cl_temp_entities */
+export const clTempEntities: Entity[] = [];
 for (let i = 0; i < MAX_TEMP_ENTITIES; i++) {
-  cl_temp_entities.push(new Entity());
+  clTempEntities.push(new Entity());
 }
 
-export const cl_beams: beam_t[] = [];
-for (let i = 0; i < MAX_BEAMS; i++) cl_beams.push(new beam_t());
+/** @see WinQuake/cl_tent.c cl_beams */
+export const clBeams: Beam[] = [];
+for (let i = 0; i < MAX_BEAMS; i++) clBeams.push(new Beam());
 
-export const cl_visedicts: (Entity | null)[] = new Array(MAX_VISEDICTS).fill(
+/** @see WinQuake/cl_main.c cl_visedicts */
+export const clVisedicts: (Entity | null)[] = new Array(MAX_VISEDICTS).fill(
   null,
 );
 

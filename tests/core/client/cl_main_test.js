@@ -2,17 +2,17 @@
 import { assert, assertEqual, assertNear } from "../../support/assert.js";
 import { openSocket, useSockets } from "../../support/net_sockets.js";
 import { host_timing } from "../../../src/core/host/host_state.ts";
-import { cl_state } from "../../../src/core/client/cl_state.ts";
+import { clState } from "../../../src/core/client/cl_state.ts";
 import { msgState } from "../../../src/core/common/msg_state.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../../src/render/gl_rsurf.ts");
 const {
-  CL_ClearState,
-  CL_Init,
-  CL_LerpPoint,
-  CL_RelinkEntities,
-  CL_Disconnect,
+  clClearState,
+  clInit,
+  clLerpPoint,
+  clRelinkEntities,
+  clDisconnect,
 } = await import("../../../src/core/client/cl_main.ts");
 const { mod_brush, mod_alias } = await import(
   "../../../src/core/model/mod_types.ts"
@@ -24,18 +24,18 @@ const { sv } = await import("../../../src/core/server/server.ts");
 const { AUDIO_RegisterDriver } = await import(
   "../../../src/platform/ports/audio_port.ts"
 );
-const { cls, cl, cl_entities } = await import(
+const { cls, cl, clEntities } = await import(
   "../../../src/core/client/client.ts"
 );
 const { TC_BindClientHost } = await import("../../support/client_host_bind.js");
 const cmd = await import("../../../src/core/console/cmd.ts");
 const { HOST_NETINTERVAL } = await import("../../../src/core/host/host.ts");
 const {
-  CL_GetEntityFrame,
-  CL_ResetPrediction,
-  CL_SetPlayerInfo,
-  CL_SetServerSequence,
-  CL_SetValidSequence,
+  clGetEntityFrame,
+  clResetPrediction,
+  clSetPlayerInfo,
+  clSetServerSequence,
+  clSetValidSequence,
 } = await import("../../../src/core/client/cl_pred.ts");
 const { cvarFindVar, cvarRegisterVariable } = await import(
   "../../../src/core/console/cvar.ts"
@@ -44,7 +44,7 @@ const { PS_NOLERP, PS_BOX } = await import(
   "../../../src/games/shared/protocol.ts"
 );
 const view = await import("../../../src/core/client/view.ts");
-const { CL_KeepaliveMessage } = await import(
+const { clKeepaliveMessage } = await import(
   "../../../src/core/client/cl_parse.ts"
 );
 const client = await import("../../../src/core/client/client.ts");
@@ -69,7 +69,7 @@ Deno.test("remote client state changes invalidate map-owned models", () => {
     sv.active = false;
     cls.signon = 4;
 
-    CL_ClearState();
+    clClearState();
     assertEqual(brush.needload, true, "remote brush invalidation");
     assertEqual(alias.needload, false, "remote alias cache retention");
     assertEqual(cls.signon, 0, "remote host memory clear");
@@ -78,7 +78,7 @@ Deno.test("remote client state changes invalidate map-owned models", () => {
     sv.active = true;
     cls.signon = 3;
 
-    CL_ClearState();
+    clClearState();
     assertEqual(brush.needload, false, "local brush cache retention");
     assertEqual(cls.signon, 3, "local host memory retention");
   } finally {
@@ -95,7 +95,7 @@ Deno.test("remote client state changes invalidate map-owned models", () => {
 Deno.test("client initialization registers all demo commands", () => {
   cmd.cbufInit();
   cmd.cmdInit();
-  CL_Init();
+  clInit();
 
   for (const command of ["record", "stop", "playdemo", "timedemo"]) {
     assertEqual(
@@ -109,17 +109,17 @@ Deno.test("client initialization registers all demo commands", () => {
 Deno.test("entities lists an entity with an unknown model index", () => {
   cmd.cbufInit();
   cmd.cmdInit();
-  CL_Init();
-  const saved = { num: cl.num_entities, model: cl_entities[0].model };
+  clInit();
+  const saved = { num: cl.numEntities, model: clEntities[0].model };
   try {
-    cl.num_entities = 1;
+    cl.numEntities = 1;
     // what cl.modelPrecache[n] gives for an index past its end: printed as
     // EMPTY, not read as a model
-    cl_entities[0].model = undefined;
+    clEntities[0].model = undefined;
     cmd.cmdExecuteString("entities", cmd.srcCommand);
   } finally {
-    cl.num_entities = saved.num;
-    cl_entities[0].model = saved.model;
+    cl.numEntities = saved.num;
+    clEntities[0].model = saved.model;
   }
 });
 
@@ -161,12 +161,12 @@ Deno.test("CL_LerpPoint lerps a local server only under isolation", () => {
 
     host_timing.host_netinterval = 0;
     cl.time = 1.0 + HOST_NETINTERVAL / 2;
-    assertNear(CL_LerpPoint(), 1, 1e-4, "single loop frac");
+    assertNear(clLerpPoint(), 1, 1e-4, "single loop frac");
     assertNear(cl.time, cl.mtime[0], 1e-4, "single loop snaps cl.time");
 
     host_timing.host_netinterval = HOST_NETINTERVAL;
     cl.time = 1.0 + HOST_NETINTERVAL / 4;
-    assertNear(CL_LerpPoint(), 0.25, 1e-4, "isolated frac");
+    assertNear(clLerpPoint(), 0.25, 1e-4, "isolated frac");
     assertNear(cl.time, 1.0 + HOST_NETINTERVAL / 4, 1e-4, "cl.time kept");
   });
 });
@@ -177,11 +177,11 @@ Deno.test("the camera lerps between a local server's ticks under isolation", () 
   }
   const old = {
     maxclients: cl.maxclients,
-    num: cl.num_entities,
+    num: cl.numEntities,
     view: cl.viewentity,
     model: cl.modelPrecache[1],
   };
-  const ent = cl_entities[1];
+  const ent = clEntities[1];
   const oldEnt = { model: ent.model, origin: Array.from(ent.origin) };
   const zero = new Float32Array(3);
   let seq = 0;
@@ -191,19 +191,19 @@ Deno.test("the camera lerps between a local server's ticks under isolation", () 
     seq++;
     cl.mtime[1] = cl.mtime[0];
     cl.mtime[0] += HOST_NETINTERVAL;
-    CL_SetServerSequence(seq);
-    CL_SetValidSequence(seq);
-    CL_GetEntityFrame(seq).packet_entities.num_entities = 0;
-    CL_SetPlayerInfo(0, [x, 0, 0], zero, 0, 0, 0, 0, 0, 0, null, 1, 0);
+    clSetServerSequence(seq);
+    clSetValidSequence(seq);
+    clGetEntityFrame(seq).packetEntities.numEntities = 0;
+    clSetPlayerInfo(0, [x, 0, 0], zero, 0, 0, 0, 0, 0, 0, null, 1, 0);
   }
 
   withClientState(() => {
     try {
-      CL_ResetPrediction();
+      clResetPrediction();
       sv.active = true; // no client prediction: the camera is ent.origin
       cl.maxclients = 1;
       cl.viewentity = 1;
-      cl.num_entities = 2;
+      cl.numEntities = 2;
       cl.modelPrecache[1] = { name: "progs/player.mdl", flags: 0 };
       cl.mtime[0] = 1.0;
 
@@ -211,29 +211,29 @@ Deno.test("the camera lerps between a local server's ticks under isolation", () 
       message(100);
       message(110);
       cl.time = cl.mtime[1] + HOST_NETINTERVAL / 2;
-      CL_RelinkEntities();
+      clRelinkEntities();
       assertNear(ent.origin[0], 105, 1e-4, "isolated: halfway between ticks");
 
       cl.time = cl.mtime[0];
-      CL_RelinkEntities();
+      clRelinkEntities();
       assertNear(ent.origin[0], 110, 1e-4, "isolated: at the newest tick");
 
       // a teleport doesn't lerp
       message(400);
       cl.time = cl.mtime[1] + HOST_NETINTERVAL / 2;
-      CL_RelinkEntities();
+      clRelinkEntities();
       assertNear(ent.origin[0], 400, 1e-4, "teleport");
 
       // WinQuake's single loop: the newest server origin, as before
       host_timing.host_netinterval = 0;
       message(410);
       cl.time = cl.mtime[1] + HOST_NETINTERVAL / 2;
-      CL_RelinkEntities();
+      clRelinkEntities();
       assertNear(ent.origin[0], 410, 1e-4, "single loop");
     } finally {
-      CL_ResetPrediction();
+      clResetPrediction();
       cl.maxclients = old.maxclients;
-      cl.num_entities = old.num;
+      cl.numEntities = old.num;
       cl.viewentity = old.view;
       cl.modelPrecache[1] = old.model;
       ent.model = oldEnt.model;
@@ -245,10 +245,10 @@ Deno.test("the camera lerps between a local server's ticks under isolation", () 
 // MP-5: MOVETYPE_STEP entities (PS_NOLERP) snap to each packet instead of
 // lerping, like NQ's U_NOLERP.
 function sendPacket(seq, x) {
-  CL_SetServerSequence(seq);
-  CL_SetValidSequence(seq);
-  const pak = CL_GetEntityFrame(seq).packet_entities;
-  pak.num_entities = 2;
+  clSetServerSequence(seq);
+  clSetValidSequence(seq);
+  const pak = clGetEntityFrame(seq).packetEntities;
+  pak.numEntities = 2;
   for (let i = 0; i < 2; i++) {
     const s = pak.state(i);
     s.number = 2 + i;
@@ -264,7 +264,7 @@ Deno.test("CL_LinkPacketEntities snaps PS_NOLERP entities", () => {
   const old = {
     active: sv.active,
     maxclients: cl.maxclients,
-    num: cl.num_entities,
+    num: cl.numEntities,
     model: cl.modelPrecache[1],
     time: cl.time,
     m0: cl.mtime[0],
@@ -274,35 +274,35 @@ Deno.test("CL_LinkPacketEntities snaps PS_NOLERP entities", () => {
   };
 
   try {
-    CL_ResetPrediction();
+    clResetPrediction();
     sv.active = false;
     cls.demoplayback = false;
     cls.timedemo = false;
     cl.maxclients = 1;
-    cl.num_entities = 4;
+    cl.numEntities = 4;
     cl.modelPrecache[1] = { name: "progs/ogre.mdl", flags: 0, synctype: 0 };
 
     cl.mtime[1] = 0.9;
     cl.mtime[0] = 1.0;
     cl.time = 0.95;
     sendPacket(1, 0);
-    CL_RelinkEntities();
+    clRelinkEntities();
 
     cl.mtime[1] = 1.0;
     cl.mtime[0] = 1.1;
     cl.time = 1.05; // halfway between the two packets
     sendPacket(2, 10);
-    CL_RelinkEntities();
+    clRelinkEntities();
 
-    assertNear(cl_entities[2].origin[0], 10, 1e-4, "nolerp origin");
-    assertNear(cl_entities[2].angles[1], 10, 1e-4, "nolerp angles");
-    assertNear(cl_entities[3].origin[0], 5, 1e-4, "lerped origin");
-    assertNear(cl_entities[3].angles[1], 5, 1e-4, "lerped angles");
+    assertNear(clEntities[2].origin[0], 10, 1e-4, "nolerp origin");
+    assertNear(clEntities[2].angles[1], 10, 1e-4, "nolerp angles");
+    assertNear(clEntities[3].origin[0], 5, 1e-4, "lerped origin");
+    assertNear(clEntities[3].angles[1], 5, 1e-4, "lerped angles");
   } finally {
-    CL_ResetPrediction();
+    clResetPrediction();
     sv.active = old.active;
     cl.maxclients = old.maxclients;
-    cl.num_entities = old.num;
+    cl.numEntities = old.num;
     cl.modelPrecache[1] = old.model;
     cl.time = old.time;
     cl.mtime[0] = old.m0;
@@ -320,7 +320,7 @@ Deno.test("packet entities are drawn where their snapshots put them at the rende
   const old = {
     active: sv.active,
     maxclients: cl.maxclients,
-    num: cl.num_entities,
+    num: cl.numEntities,
     model: cl.modelPrecache[1],
     demo: cls.demoplayback,
     timedemo: cls.timedemo,
@@ -328,13 +328,13 @@ Deno.test("packet entities are drawn where their snapshots put them at the rende
     frametime: host_timing.host_frametime,
   };
   try {
-    CL_ResetPrediction();
-    lerp.CL_LerpReset();
+    clResetPrediction();
+    lerp.clLerpReset();
     sv.active = false;
     cls.demoplayback = false;
     cls.timedemo = false;
     cl.maxclients = 1;
-    cl.num_entities = 4;
+    cl.numEntities = 4;
     cl.modelPrecache[1] = { name: "progs/ogre.mdl", flags: 0, synctype: 0 };
     host_timing.host_frametime = 0.1;
 
@@ -350,35 +350,35 @@ Deno.test("packet entities are drawn where their snapshots put them at the rende
         cl.mtime[1] = cl.mtime[0];
         cl.mtime[0] = 1 + n / 10;
         sendPacket(n, 10 * n);
-        CL_GetEntityFrame(n).server_sequence = n; // as parsed
-        CL_GetEntityFrame(n).invalid = false;
-        lerp.CL_LerpAddSnapshot(n, cl.mtime[0]);
+        clGetEntityFrame(n).serverSequence = n; // as parsed
+        clGetEntityFrame(n).invalid = false;
+        lerp.clLerpAddSnapshot(n, cl.mtime[0]);
       }
-      CL_RelinkEntities();
+      clRelinkEntities();
       // no earlier than the first snapshot
-      const time = Math.max(lerp.CL_LerpTime(), 1.1);
+      const time = Math.max(lerp.clLerpTime(), 1.1);
       assertNear(
-        cl_entities[3].origin[0],
+        clEntities[3].origin[0],
         100 * (time - 1),
         1e-3,
         "at " + time,
       );
-      const to = lerp.CL_LerpToSequence();
-      assertEqual(cl_entities[2].origin[0], 10 * to, "nolerp");
+      const to = lerp.clLerpToSequence();
+      assertEqual(clEntities[2].origin[0], 10 * to, "nolerp");
     }
     assertEqual(
-      lerp.CL_LerpToSequence() - lerp.CL_LerpFromSequence(),
+      lerp.clLerpToSequence() - lerp.clLerpFromSequence(),
       1,
       "not between two snapshots in a row",
     );
-    const frac = lerp.CL_LerpFrac();
+    const frac = lerp.clLerpFrac();
     assert(frac > 0 && frac < 1, "not between them: " + frac);
   } finally {
-    CL_ResetPrediction();
-    lerp.CL_LerpReset();
+    clResetPrediction();
+    lerp.clLerpReset();
     sv.active = old.active;
     cl.maxclients = old.maxclients;
-    cl.num_entities = old.num;
+    cl.numEntities = old.num;
     cl.modelPrecache[1] = old.model;
     cls.demoplayback = old.demo;
     cls.timedemo = old.timedemo;
@@ -392,7 +392,7 @@ Deno.test("packet entities are drawn where their snapshots put them at the rende
 // visedicts list (cl_main.c CL_RelinkEntities does the same).
 Deno.test("CL_LinkPlayers fills in the view entity without drawing it", async () => {
   const client = await import("../../../src/core/client/client.ts");
-  const { CL_SetPlayerInfo, CL_SetServerState, CL_PredictMove, cl_simorg } =
+  const { clSetPlayerInfo, clSetServerState, clPredictMove, clSimorg } =
     await import("../../../src/core/client/cl_pred.ts");
   const { cvarRegisterVariable, cvarSet, cvarFindVar } = await import(
     "../../../src/core/console/cvar.ts"
@@ -403,14 +403,14 @@ Deno.test("CL_LinkPlayers fills in the view entity without drawing it", async ()
   const old = {
     active: sv.active,
     maxclients: cl.maxclients,
-    num: cl.num_entities,
+    num: cl.numEntities,
     view: cl.viewentity,
     model: cl.modelPrecache[1],
     m0: cl.mtime[0],
     demo: cls.demoplayback,
     chase: cvarFindVar("chase_active").string,
   };
-  const ent = cl_entities[1];
+  const ent = clEntities[1];
   const oldEnt = {
     model: ent.model,
     frame: ent.frame,
@@ -419,10 +419,10 @@ Deno.test("CL_LinkPlayers fills in the view entity without drawing it", async ()
   const zero = new Float32Array(3);
 
   function serverFrame(seq, modelindex) {
-    CL_SetServerSequence(seq);
-    CL_SetValidSequence(seq);
-    CL_GetEntityFrame(seq).packet_entities.num_entities = 0;
-    CL_SetPlayerInfo(
+    clSetServerSequence(seq);
+    clSetValidSequence(seq);
+    clGetEntityFrame(seq).packetEntities.numEntities = 0;
+    clSetPlayerInfo(
       0,
       [100, 0, 0],
       zero,
@@ -439,26 +439,26 @@ Deno.test("CL_LinkPlayers fills in the view entity without drawing it", async ()
   }
 
   try {
-    CL_ResetPrediction();
+    clResetPrediction();
     cls.demoplayback = false;
     cl.maxclients = 1;
     cl.viewentity = 1;
-    cl.num_entities = 2;
+    cl.numEntities = 2;
     cl.mtime[0] = 1.0;
     const player = { name: "progs/player.mdl", flags: 0, synctype: 0 };
     cl.modelPrecache[1] = player;
 
     // predicted origin (50) differs from the server's (100)
-    CL_SetServerState([50, 0, 0], zero, true);
+    clSetServerState([50, 0, 0], zero, true);
     sv.active = true; // CL_PredictMove copies the server state, no pmove
-    CL_PredictMove();
+    clPredictMove();
     sv.active = false;
-    if (cl_simorg[0] !== 50) {
-      throw new Error(`cl_simorg: expected 50, got ${cl_simorg[0]}`);
+    if (clSimorg[0] !== 50) {
+      throw new Error(`cl_simorg: expected 50, got ${clSimorg[0]}`);
     }
 
     serverFrame(1, 1);
-    CL_RelinkEntities();
+    clRelinkEntities();
 
     if (ent.model !== player) throw new Error("view entity model not set");
     if (ent.frame !== 3) {
@@ -469,16 +469,16 @@ Deno.test("CL_LinkPlayers fills in the view entity without drawing it", async ()
         `view entity origin: expected the server's 100, got ${ent.origin[0]}`,
       );
     }
-    if (cl_state.cl_numvisedicts !== 0) {
+    if (clState.clNumvisedicts !== 0) {
       throw new Error("view entity added to cl_visedicts");
     }
 
     // chase camera: drawn, at the predicted origin
     cvarSet("chase_active", "1");
     serverFrame(2, 1);
-    CL_RelinkEntities();
+    clRelinkEntities();
     cvarSet("chase_active", "0");
-    if (cl_state.cl_numvisedicts !== 1 || client.cl_visedicts[0] !== ent) {
+    if (clState.clNumvisedicts !== 1 || client.clVisedicts[0] !== ent) {
       throw new Error("chase: view entity not in cl_visedicts");
     }
     if (ent.origin[0] !== 50) {
@@ -490,26 +490,26 @@ Deno.test("CL_LinkPlayers fills in the view entity without drawing it", async ()
     // no model, then not in the server frame at all
     serverFrame(3, 0);
     ent.model = player;
-    CL_RelinkEntities();
+    clRelinkEntities();
     if (ent.model !== null) {
       throw new Error("view entity model kept after modelindex 0");
     }
 
     serverFrame(4, 1);
-    CL_SetServerSequence(5);
-    CL_SetValidSequence(5);
-    CL_GetEntityFrame(5).packet_entities.num_entities = 0;
+    clSetServerSequence(5);
+    clSetValidSequence(5);
+    clGetEntityFrame(5).packetEntities.numEntities = 0;
     ent.model = player;
-    CL_RelinkEntities();
+    clRelinkEntities();
     if (ent.model !== null) {
       throw new Error("view entity model kept while the player is inactive");
     }
   } finally {
-    CL_ResetPrediction();
+    clResetPrediction();
     cvarSet("chase_active", old.chase);
     sv.active = old.active;
     cl.maxclients = old.maxclients;
-    cl.num_entities = old.num;
+    cl.numEntities = old.num;
     cl.viewentity = old.view;
     cl.modelPrecache[1] = old.model;
     cl.mtime[0] = old.m0;
@@ -539,23 +539,23 @@ Deno.test("CL_Disconnect clears the intermission and colour shifts", () => {
     timedemo: cls.timedemo,
     signon: cls.signon,
     intermission: cl.intermission,
-    cshift: view.cshift_empty.percent,
-    blend: Float32Array.from(view.v_blend),
+    cshift: view.cshiftEmpty.percent,
+    blend: Float32Array.from(view.vBlend),
   };
 
   try {
     cls.state = ca_disconnected;
     cls.demoplayback = false;
     cl.intermission = 2;
-    view.cshift_empty.percent = 50;
-    view.v_blend.set([1, 0.5, 0.25, 0.75]);
+    view.cshiftEmpty.percent = 50;
+    view.vBlend.set([1, 0.5, 0.25, 0.75]);
 
-    CL_Disconnect();
+    clDisconnect();
 
     assertEqual(cl.intermission, 0, "intermission");
-    assertEqual(view.cshift_empty.percent, 0, "v_cshift percent");
+    assertEqual(view.cshiftEmpty.percent, 0, "v_cshift percent");
     for (let i = 0; i < 4; i++) {
-      assertEqual(view.v_blend[i], 0, "v_blend[" + i + "]");
+      assertEqual(view.vBlend[i], 0, "v_blend[" + i + "]");
     }
   } finally {
     cls.state = saved.state;
@@ -563,8 +563,8 @@ Deno.test("CL_Disconnect clears the intermission and colour shifts", () => {
     cls.timedemo = saved.timedemo;
     cls.signon = saved.signon;
     cl.intermission = saved.intermission;
-    view.cshift_empty.percent = saved.cshift;
-    view.v_blend.set(saved.blend);
+    view.cshiftEmpty.percent = saved.cshift;
+    view.vBlend.set(saved.blend);
   }
 });
 
@@ -665,7 +665,7 @@ Deno.test("CL_KeepaliveMessage reads queued datagrams and sends a nop", () => {
     szClear(net.net_message);
     szWrite(net.net_message, new Uint8Array([9, 8, 7]), 3);
 
-    CL_KeepaliveMessage();
+    clKeepaliveMessage();
 
     assertEqual(queue.length, 0, "queued messages read");
     assertEqual(net.net_message.cursize, 3, "net_message size restored");
@@ -685,12 +685,12 @@ Deno.test("CL_KeepaliveMessage errors on a reliable message", () => {
   const queue = [{ reliable: true, bytes: new Uint8Array([svc_print, 0]) }];
 
   // Host_Error disconnects through the ClientHost Host_Init installs
-  const unbind = TC_BindClientHost({ CL_Disconnect });
+  const unbind = TC_BindClientHost({ clDisconnect });
   withFakeServer(queue, () => {
     szClear(net.net_message);
     let thrown = null;
     try {
-      CL_KeepaliveMessage();
+      clKeepaliveMessage();
     } catch (e) {
       thrown = e;
     } finally {
@@ -720,7 +720,7 @@ Deno.test("CL_Disconnect stops the music (QuakeSpasm CL_Disconnect)", () => {
   });
   try {
     cls.state = ca_disconnected;
-    CL_Disconnect();
+    clDisconnect();
     assertEqual(stops, 1, "stopped");
   } finally {
     cls.state = state;

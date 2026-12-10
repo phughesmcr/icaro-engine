@@ -160,7 +160,7 @@ const conDPrintf = (...args: Parameters<NetPort["conDPrintf"]>) =>
 const SZ_Clear = (buf: SizeBufLike) => net_port.szClear(buf);
 const SZ_Write = (buf: SizeBufLike, data: Uint8Array, len: number) =>
   net_port.szWrite(buf, data, len);
-const CLR_GiveUp = (reason: string) => net_port.giveUpReconnect(reason);
+const clrGiveUp = (reason: string) => net_port.giveUpReconnect(reason);
 const NET_NewQSocket = (driver: number, pending?: number) =>
   net_port.newQSocket(driver, pending);
 const NET_FreeQSocket = (sock: QSocket) => net_port.freeQSocket(sock);
@@ -1687,7 +1687,7 @@ async function _RTC_ConnectAttempt(
       // errors (a full room still holding our dropped slot, a rate limit,
       // an unreachable lobby) may pass, so the retries go on.
       if (attempt.quiet === true && error.roomGone === true) {
-        CLR_GiveUp("The host has left the room");
+        clrGiveUp("The host has left the room");
         return null;
       }
       return NET_FailConnect(error.message, attempt.quiet, false);

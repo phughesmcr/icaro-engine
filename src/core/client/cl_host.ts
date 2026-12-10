@@ -30,21 +30,21 @@ import {
 import { cl, cls, SIGNONS } from "./client.ts";
 import {
   cl_color,
-  CL_DecayLights,
-  CL_Disconnect,
-  CL_EstablishConnection,
-  CL_Init,
   cl_name,
-  CL_NextDemo,
   cl_rate,
-  CL_ReadFromServer,
-  CL_SendCmd,
+  clDecayLights,
+  clDisconnect,
+  clEstablishConnection,
+  clInit,
+  clNextDemo,
+  clReadFromServer,
+  clSendCmd,
 } from "./cl_main.ts";
-import { CL_ShutdownCSProgs } from "./cl_csqc.ts";
-import { CL_AccumulateCmd } from "./cl_input.ts";
-import { CL_ClearSignons, CL_StopPlayback } from "./cl_demo.ts";
-import { V_Init } from "./view.ts";
-import { Chase_Init } from "./chase.ts";
+import { clShutdownCSProgs } from "./cl_csqc.ts";
+import { clAccumulateCmd } from "./cl_input.ts";
+import { clClearSignons, clStopPlayback } from "./cl_demo.ts";
+import { vInit } from "./view.ts";
+import { chaseInit } from "./chase.ts";
 import {
   sInit,
   sLocalSound,
@@ -81,8 +81,8 @@ import { scr_state } from "../draw/scr_state.ts";
 import { R_Efrag_Init } from "../draw/gl_refrag.ts";
 import { Fog_Init } from "../draw/gl_fog.ts";
 import { vec3Origin, vectorCopy } from "../common/mathlib.ts";
-import { cl_frame, cl_listener, cl_world } from "./cl_frame.ts";
-import { cl_state } from "./cl_state.ts";
+import { clFrame, clListener, clWorld } from "./cl_frame.ts";
+import { clState } from "./cl_state.ts";
 import { comArgsState } from "../common/com_args_state.ts";
 import {
   game_client_state,
@@ -140,7 +140,7 @@ export interface ClientPlatform {
  * game's temp entities. Without one there are no menus, HUD or temp
  * entities.
  */
-export function CL_Host_Register(platform: ClientPlatform = {}): ClientHost {
+export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
   const vid = platform.vid ?? { width: 640, height: 480, fullbright: 0 };
   const getPaletteTable = platform.getPaletteTable ?? (() => null);
   const VID_Init = platform.VID_Init ?? noop;
@@ -161,9 +161,9 @@ export function CL_Host_Register(platform: ClientPlatform = {}): ClientHost {
 
   // The client's frame and world, bound once; the renderer reads them every
   // frame (2.1, 2.2). Sound reads the listener (2.4).
-  cl_state.cl_renderer = renderer;
-  if (renderer !== null) renderer.bind(cl_frame, cl_world);
-  sSetListener(cl_listener);
+  clState.clRenderer = renderer;
+  if (renderer !== null) renderer.bind(clFrame, clWorld);
+  sSetListener(clListener);
 
   // The game's client half, made once with the engine's services; core's
   // keys.ts and console.ts, the client and the screen call it from here.
@@ -212,13 +212,13 @@ export function CL_Host_Register(platform: ClientPlatform = {}): ClientHost {
     autosave,
 
     clearMemory: () => {
-      CL_ShutdownCSProgs(); // host.c Host_ClearMemory
+      clShutdownCSProgs(); // host.c Host_ClearMemory
       if (renderer !== null) renderer.session.clearMemory(); // D_FlushCaches
     },
 
     initPreLocal: () => {
-      V_Init();
-      Chase_Init();
+      vInit();
+      chaseInit();
     },
 
     /** @see WinQuake/wad.c W_LoadWadFile */
@@ -270,7 +270,7 @@ export function CL_Host_Register(platform: ClientPlatform = {}): ClientHost {
       SCR_Init();
       // Fog_Init was in R_Init (Ironwail gl_rmisc.c); fog is client state
       // since the Renderer port, kept by hosts with no renderer too.
-      Fog_Init(cl_frame);
+      Fog_Init(clFrame);
       // R_Init, which also registers the model uploader (ModelUploader)
       if (renderer !== null) await renderer.init();
       sInit();
@@ -278,7 +278,7 @@ export function CL_Host_Register(platform: ClientPlatform = {}): ClientHost {
       // Sbar_Init
       const client = game_client_state.client;
       if (client !== null) client.initHud();
-      CL_Init();
+      clInit();
       IN_Init();
 
       // Wire cross-module externals
@@ -312,13 +312,13 @@ export function CL_Host_Register(platform: ClientPlatform = {}): ClientHost {
     },
 
     sendCmd: () => {
-      CL_SendCmd();
+      clSendCmd();
     },
 
-    accumulateCmd: () => CL_AccumulateCmd(),
+    accumulateCmd: () => clAccumulateCmd(),
 
     readFromServer: () => {
-      CL_ReadFromServer();
+      clReadFromServer();
     },
 
     isXRActive: () => isXRActive(),
@@ -340,18 +340,18 @@ export function CL_Host_Register(platform: ClientPlatform = {}): ClientHost {
         // renderer left r_origin, vpn, vright and vup (2.4).
         if (renderer !== null) {
           const fb = renderer.feedback;
-          vectorCopy(fb.r_origin, cl_listener.origin);
-          vectorCopy(fb.vpn, cl_listener.forward);
-          vectorCopy(fb.vright, cl_listener.right);
-          vectorCopy(fb.vup, cl_listener.up);
+          vectorCopy(fb.r_origin, clListener.origin);
+          vectorCopy(fb.vpn, clListener.forward);
+          vectorCopy(fb.vright, clListener.right);
+          vectorCopy(fb.vup, clListener.up);
         }
         sUpdate(
-          cl_listener.origin,
-          cl_listener.forward,
-          cl_listener.right,
-          cl_listener.up,
+          clListener.origin,
+          clListener.forward,
+          clListener.right,
+          clListener.up,
         );
-        CL_DecayLights();
+        clDecayLights();
       } else {
         sUpdate(vec3Origin, vec3Origin, vec3Origin, vec3Origin);
       }
@@ -374,10 +374,10 @@ export function CL_Host_Register(platform: ClientPlatform = {}): ClientHost {
       VID_Shutdown();
     },
 
-    CL_Disconnect,
-    CL_EstablishConnection,
-    CL_NextDemo,
-    CL_StopPlayback,
-    CL_ClearSignons,
+    clDisconnect,
+    clEstablishConnection,
+    clNextDemo,
+    clStopPlayback,
+    clClearSignons,
   };
 }

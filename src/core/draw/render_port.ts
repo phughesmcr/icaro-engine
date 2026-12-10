@@ -62,7 +62,7 @@ export interface RenderFrame {
   readonly sv_gravity: number; // accessor: sv_gravity.value (particle fall)
   // Written by V_RenderView before renderView():
   drawviewmodel: boolean; // !chase_active && !IT_INVISIBILITY && health > 0
-  readonly v_blend: Float32Array; // [4] RGBA from V_CalcBlend
+  readonly vBlend: Float32Array; // [4] RGBA from V_CalcBlend
   v_gamma: number; // gamma cvar (view.ts)
   v_contrast: number; // contrast cvar (view.ts)
 

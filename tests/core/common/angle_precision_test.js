@@ -18,8 +18,8 @@ import {
   szClear,
 } from "../../../src/core/common/common.ts";
 import {
-  CL_QuantizeAngle,
-  CL_SendMove,
+  clQuantizeAngle,
+  clSendMove,
 } from "../../../src/core/client/cl_input.ts";
 import { cl, cls } from "../../../src/core/client/client.ts";
 import { MAX_NET_DRIVERS, net_drivers } from "../../../src/core/net/net.ts";
@@ -148,7 +148,7 @@ Deno.test("SV_ReadClientMove reads the angles CL_SendMove predicts with", () => 
       cl.movemessages = 10;
       cl.viewangles.set(view);
       sent.cursize = 0;
-      CL_SendMove({ forwardmove: 200, sidemove: -100, upmove: 0 });
+      clSendMove({ forwardmove: 200, sidemove: -100, upmove: 0 });
       if (sent.cursize === 0) {
         throw new Error("CL_SendMove sent nothing");
       }
@@ -166,7 +166,7 @@ Deno.test("SV_ReadClientMove reads the angles CL_SendMove predicts with", () => 
       for (let i = 0; i < 3; i++) {
         assertNear(
           edict.v.v_angle[i],
-          CL_QuantizeAngle(cl.viewangles[i]),
+          clQuantizeAngle(cl.viewangles[i]),
           0,
           `v_angle[${i}] for ${view}`,
         );

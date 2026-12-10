@@ -14,7 +14,7 @@ import {
 } from "../common/mathlib.ts";
 import { cl } from "./client.ts";
 import { r_refdef } from "../draw/render.ts";
-import { PM_RecursiveHullCheck, pmtrace_t } from "./pmove.ts";
+import { pmRecursiveHullCheck, PmTrace } from "./pmove.ts";
 
 export const chase_back = new Cvar(
   "chase_back",
@@ -39,35 +39,41 @@ export const chase_active = new Cvar(
   URL_SAFE,
 );
 
-const chase_dest = new Float32Array(3);
+/** @see WinQuake/chase.c chase_dest */
+const chaseDest = new Float32Array(3);
 
 // Cached vectors for Chase_Update (Golden Rule #4 - no allocations in render loop)
-const _chase_forward = new Float32Array(3);
-const _chase_up = new Float32Array(3);
-const _chase_right = new Float32Array(3);
-const _chase_dest = new Float32Array(3);
-const _chase_stop = new Float32Array(3);
+const _chaseForward = new Float32Array(3);
+const _chaseUp = new Float32Array(3);
+const _chaseRight = new Float32Array(3);
+const _chaseDest = new Float32Array(3);
+const _chaseStop = new Float32Array(3);
 
 // chase.c traces with SV_RecursiveHullCheck; the client has no server, so
 // this uses pmove.ts's PM_RecursiveHullCheck, the same walk (QW pmovetst.c).
 // It differs only on a bad node number (SV calls Sys_Error, PM logs and
 // treats the node as empty) and lacks SV's "backup past 0" Con_DPrintf.
-const _chase_trace = new pmtrace_t();
+const _chaseTrace = new PmTrace();
 
-export function Chase_Init(): void {
+/** @see WinQuake/chase.c Chase_Init */
+export function chaseInit(): void {
   cvarRegisterVariable(chase_back);
   cvarRegisterVariable(chase_up);
   cvarRegisterVariable(chase_right);
   cvarRegisterVariable(chase_active);
 }
 
-export function Chase_Reset(): void {
+/** @see WinQuake/chase.c Chase_Reset */
+export function chaseReset(): void {
   // for respawning and teleporting
   // start position 12 units behind head
 }
 
-/** True if the trace stopped short of end. */
-export function TraceLine(
+/**
+ * True if the trace stopped short of end.
+ * @see WinQuake/chase.c TraceLine
+ */
+export function traceLine(
   start: Float32Array,
   end: Float32Array,
   impact: Float32Array,
@@ -75,27 +81,27 @@ export function TraceLine(
   // Use BSP collision if available (ported from chase.c)
   if (cl.worldmodel != null && cl.worldmodel.hulls != null) {
     // Reset trace
-    _chase_trace.allsolid = false;
-    _chase_trace.startsolid = false;
-    _chase_trace.inopen = false;
-    _chase_trace.inwater = false;
-    _chase_trace.fraction = 1.0;
-    _chase_trace.endpos[0] = end[0];
-    _chase_trace.endpos[1] = end[1];
-    _chase_trace.endpos[2] = end[2];
+    _chaseTrace.allsolid = false;
+    _chaseTrace.startsolid = false;
+    _chaseTrace.inopen = false;
+    _chaseTrace.inwater = false;
+    _chaseTrace.fraction = 1.0;
+    _chaseTrace.endpos[0] = end[0];
+    _chaseTrace.endpos[1] = end[1];
+    _chaseTrace.endpos[2] = end[2];
 
-    PM_RecursiveHullCheck(
+    pmRecursiveHullCheck(
       cl.worldmodel.hulls[0],
       0,
       0,
       1,
       start,
       end,
-      _chase_trace,
+      _chaseTrace,
     );
 
-    vectorCopy(_chase_trace.endpos, impact);
-    return _chase_trace.fraction < 1;
+    vectorCopy(_chaseTrace.endpos, impact);
+    return _chaseTrace.fraction < 1;
   }
 
   // Fallback: just copy end to impact
@@ -103,34 +109,35 @@ export function TraceLine(
   return false;
 }
 
-export function Chase_Update(): void {
+/** @see WinQuake/chase.c Chase_Update */
+export function chaseUpdate(): void {
   // Use cached vectors (Golden Rule #4)
-  const forward = _chase_forward;
-  const up = _chase_up;
-  const right = _chase_right;
-  const dest = _chase_dest;
-  const stop = _chase_stop;
+  const forward = _chaseForward;
+  const up = _chaseUp;
+  const right = _chaseRight;
+  const dest = _chaseDest;
+  const stop = _chaseStop;
 
   // if can't see player, reset
   angleVectors(cl.viewangles, forward, right, up);
 
   // calc exact destination
   for (let i = 0; i < 3; i++) {
-    chase_dest[i] = r_refdef.vieworg[i] -
+    chaseDest[i] = r_refdef.vieworg[i] -
       forward[i] * chase_back.value -
       right[i] * chase_right.value;
   }
-  chase_dest[2] = r_refdef.vieworg[2] + chase_up.value;
+  chaseDest[2] = r_refdef.vieworg[2] + chase_up.value;
 
   // Deliberate deviation, from Ironwail (chase.c Chase_UpdateForDrawing):
   // id never traces chase_dest, so the camera went through walls. Stop it
   // at the first wall between the eye and the ideal spot.
-  TraceLine(r_refdef.vieworg, chase_dest, stop);
-  vectorCopy(stop, chase_dest);
+  traceLine(r_refdef.vieworg, chaseDest, stop);
+  vectorCopy(stop, chaseDest);
 
   // find the spot the player is looking at
   vectorMA(r_refdef.vieworg, 4096, forward, dest);
-  TraceLine(r_refdef.vieworg, dest, stop);
+  traceLine(r_refdef.vieworg, dest, stop);
 
   // calculate pitch to look at the same spot from camera
   vectorSubtract(stop, r_refdef.vieworg, stop);
@@ -141,5 +148,5 @@ export function Chase_Update(): void {
   r_refdef.viewangles[PITCH] = -Math.atan(stop[2] / dist) / M_PI * 180;
 
   // move towards destination
-  vectorCopy(chase_dest, r_refdef.vieworg);
+  vectorCopy(chaseDest, r_refdef.vieworg);
 }

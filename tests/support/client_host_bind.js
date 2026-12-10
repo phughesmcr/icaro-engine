@@ -33,11 +33,11 @@ export function TC_ClientHost(overrides = {}) {
     endLoadingPlaque: noop,
     onServerShutdown: noop,
     shutdownClient: noop,
-    CL_Disconnect: noop,
-    CL_EstablishConnection: () => Promise.resolve(false),
-    CL_NextDemo: noop,
-    CL_StopPlayback: noop,
-    CL_ClearSignons: noop,
+    clDisconnect: noop,
+    clEstablishConnection: () => Promise.resolve(false),
+    clNextDemo: noop,
+    clStopPlayback: noop,
+    clClearSignons: noop,
     ...overrides,
   };
 }

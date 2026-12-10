@@ -32,7 +32,7 @@ const { cl, cls } = client;
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts reads it
 cmd.cbufInit();
 cmd.cmdInit();
-cl_main.CL_Init();
+cl_main.clInit();
 scr.SCR_Init();
 
 function exec(text) {
@@ -66,8 +66,8 @@ function withState(fn) {
     angles: Array.from(cl.viewangles),
     state: cls.state,
     signon: cls.signon,
-    mlook: cl_input.in_mlook.state,
-    down: Array.from(cl_input.in_mlook.down),
+    mlook: cl_input.inMlook.state,
+    down: Array.from(cl_input.inMlook.down),
     frametime: host_timing.host_frametime,
     dest: keyState.keyDest,
   };
@@ -90,8 +90,8 @@ function withState(fn) {
     cl.viewangles.set(saved.angles);
     cls.state = saved.state;
     cls.signon = saved.signon;
-    cl_input.in_mlook.state = saved.mlook;
-    cl_input.in_mlook.down.set(saved.down);
+    cl_input.inMlook.state = saved.mlook;
+    cl_input.inMlook.down.set(saved.down);
     host_timing.host_frametime = saved.frametime;
     keyState.keyDest = saved.dest;
   }
@@ -203,10 +203,10 @@ Deno.test("CL_RelinkEntities advances the zoom and CL_ClearState drops it", () =
     // equal message times: CL_LerpPoint sets cl.time = cl.mtime[0]
     cl.oldtime = 1;
     cl.mtime[0] = cl.mtime[1] = 1 + 1 / 16;
-    cl_main.CL_RelinkEntities();
+    cl_main.clRelinkEntities();
     assertEqual(cl.zoom, 0.5, "advanced by cl.time - cl.oldtime");
 
-    cl_main.CL_ClearState();
+    cl_main.clClearState();
     assertEqual(cl.zoom, 0, "zoom cleared");
     assertEqual(cl.zoomdir, 0, "zoomdir cleared");
   });
@@ -246,7 +246,7 @@ const TURN = 0.66;
 
 Deno.test("freelook 1 looks with the mouse without +mlook, freelook 0 doesn't", () => {
   withState(() => {
-    cl_input.in_mlook.state = 0;
+    cl_input.inMlook.state = 0;
     withPointerLock((body) => {
       cvar.cvarSet("freelook", "1");
       let r = moveMouse(body);
@@ -281,7 +281,7 @@ Deno.test("freelook 1 looks with the mouse without +mlook, freelook 0 doesn't", 
 Deno.test("+strafe in noclip moves up and down with mouse Y", () => {
   const { noclip_anglehack } = host_state;
   withState(() => {
-    cl_input.in_mlook.state = 0;
+    cl_input.inMlook.state = 0;
     cvar.cvarSet("freelook", "0");
     withPointerLock((body) => {
       exec("+strafe");
@@ -306,11 +306,11 @@ Deno.test("CL_AccumulateCmd turns the view between ticks only with mouse look", 
   withState(() => {
     cls.state = client.ca_connected;
     cls.signon = client.SIGNONS;
-    cl_input.in_mlook.state = 0;
+    cl_input.inMlook.state = 0;
     cvar.cvarSet("freelook", "1");
-    assertEqual(cl_input.CL_AccumulateCmd(), true, "freelook 1");
+    assertEqual(cl_input.clAccumulateCmd(), true, "freelook 1");
     cvar.cvarSet("freelook", "0");
-    assertEqual(cl_input.CL_AccumulateCmd(), false, "freelook 0");
+    assertEqual(cl_input.clAccumulateCmd(), false, "freelook 0");
   });
 });
 
@@ -373,7 +373,7 @@ Deno.test("running recentres the view only with lookspring (V_DriftPitch)", () =
         cl.time = 5;
         cl.cmd = { ...cl.cmd, forwardmove: 400 };
         host_timing.host_frametime = 1; // past v_centermove
-        view.V_CalcRefdef();
+        view.vCalcRefdef();
         assertEqual(!cl.nodrift, drifting, "lookspring " + lookspring);
       }
     } finally {
@@ -399,7 +399,7 @@ Deno.test("gamepad look works with freelook 0 and isn't scaled by zoom", () => {
   try {
     withState(() => {
       cvar.cvarSet("freelook", "0");
-      cl_input.in_mlook.state = 0;
+      cl_input.inMlook.state = 0;
       keyState.keyDest = keys.key_game;
       host_timing.host_frametime = 0.1;
       const pitch = () => {
@@ -431,7 +431,7 @@ Deno.test("touch drag looks with freelook 0, slower while zoomed", () => {
   withState(() => {
     cvar.cvarSet("fov", "90");
     cvar.cvarSet("freelook", "0");
-    cl_input.in_mlook.state = 0;
+    cl_input.inMlook.state = 0;
     withPointerLock((body) => {
       touch.Touch_Init(body);
       touch.Touch_Enable();

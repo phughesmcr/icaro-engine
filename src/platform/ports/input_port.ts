@@ -7,7 +7,7 @@
 
 import { Sys_Printf } from "../sys.ts";
 import type { CvarDesc } from "../vid_state.ts";
-import type { usercmd_t } from "../../core/client/client.ts";
+import type { Usercmd } from "../../core/client/client.ts";
 import type { Cvar } from "../../core/console/cvar.ts";
 import type { model_t } from "../../core/model/mod_types.ts";
 import { Port_Register } from "./port_register.ts";
@@ -108,13 +108,13 @@ export interface InputPort {
   cl_sidespeed: CvarValueRef;
   cl_yawspeed: CvarValueRef;
   clClampPitch: () => void;
-  in_mlook: { state: number };
-  in_strafe: { state: number };
+  inMlook: { state: number };
+  inStrafe: { state: number };
   /** The view player is in noclip (C's `noclip_anglehack`) */
   noclipAngleHack: () => boolean;
-  in_attack: KButtonLike;
-  in_down: KButtonLike;
-  in_jump: KButtonLike;
+  inAttack: KButtonLike;
+  inDown: KButtonLike;
+  inJump: KButtonLike;
   // cl_main
   freelook: CvarValueRef;
   lookstrafe: CvarValueRef;
@@ -126,7 +126,7 @@ export interface InputPort {
 }
 
 export interface InputDriver {
-  move: (cmd: usercmd_t) => void;
+  move: (cmd: Usercmd) => void;
   setAgentDriven: (flag: boolean) => void;
   touchExitFullscreen: () => void;
   touchMenuShown: () => boolean;
@@ -492,12 +492,12 @@ export const input_port: InputPort = {
   cl_sidespeed: { value: 350 },
   cl_yawspeed: { value: 140 },
   clClampPitch: () => {},
-  in_mlook: { state: 0 },
-  in_strafe: { state: 0 },
+  inMlook: { state: 0 },
+  inStrafe: { state: 0 },
   noclipAngleHack: () => false,
-  in_attack: { down: [0, 0], state: 0 },
-  in_down: { down: [0, 0], state: 0 },
-  in_jump: { down: [0, 0], state: 0 },
+  inAttack: { down: [0, 0], state: 0 },
+  inDown: { down: [0, 0], state: 0 },
+  inJump: { down: [0, 0], state: 0 },
   // cl_main
   freelook: { value: 1 },
   lookstrafe: { value: 0 },
@@ -515,7 +515,7 @@ export function INPUT_RegisterPort(hooks: Partial<InputPort>): void {
 
 // Driver callbacks registered by browser in_web.ts, touch.ts, turnstile.ts
 const _driver: InputDriver = {
-  move: (_cmd: usercmd_t) => {},
+  move: (_cmd: Usercmd) => {},
   setAgentDriven: (_flag: boolean) => {},
   touchExitFullscreen: () => {},
   touchMenuShown: () => false, // no touch driver: no menu overlay
@@ -538,7 +538,7 @@ export function INPUT_RegisterDriver(driver: Partial<InputDriver>): void {
   }
 }
 
-export function IN_Move(cmd: usercmd_t): void {
+export function IN_Move(cmd: Usercmd): void {
   _driver.move(cmd);
 }
 

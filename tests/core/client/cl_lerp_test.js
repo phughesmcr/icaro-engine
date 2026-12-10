@@ -3,15 +3,15 @@ import { assert, assertNear } from "../../support/assert.js";
 import { host_timing } from "../../../src/core/host/host_state.ts";
 import {
   cl_interp_ratio,
-  CL_LerpAddSnapshot,
-  CL_LerpFrac,
-  CL_LerpFromSequence,
-  CL_LerpPlayer,
-  CL_LerpRecordPlayer,
-  CL_LerpReset,
-  CL_LerpTime,
-  CL_LerpToSequence,
-  CL_LerpUpdate,
+  clLerpAddSnapshot,
+  clLerpFrac,
+  clLerpFromSequence,
+  clLerpPlayer,
+  clLerpRecordPlayer,
+  clLerpReset,
+  clLerpTime,
+  clLerpToSequence,
+  clLerpUpdate,
 } from "../../../src/core/client/cl_lerp.ts";
 
 const TICK = 1 / 60;
@@ -27,7 +27,7 @@ function play(fps, seconds, delay) {
   const { realtime, host_frametime } = host_timing;
   const frames = [];
   try {
-    CL_LerpReset();
+    clLerpReset();
     const arrivals = [];
     for (let n = 1; n * TICK < seconds; n++) {
       arrivals.push({ n, at: n * TICK + 0.05 + delay(n) });
@@ -41,17 +41,17 @@ function play(fps, seconds, delay) {
       host_timing.realtime = f / fps;
       while (next < arrivals.length && arrivals[next].at <= f / fps) {
         const { n } = arrivals[next++];
-        CL_LerpRecordPlayer(n, 1, [SPEED * n * TICK, 0, 0], NOANGLES, false);
-        CL_LerpAddSnapshot(n, n * TICK);
+        clLerpRecordPlayer(n, 1, [SPEED * n * TICK, 0, 0], NOANGLES, false);
+        clLerpAddSnapshot(n, n * TICK);
       }
-      if (CL_LerpUpdate(true) === false) continue;
-      assert(CL_LerpPlayer(1, origin, angles), "player not drawn");
-      frames.push({ real: f / fps, time: CL_LerpTime(), x: origin[0] });
+      if (clLerpUpdate(true) === false) continue;
+      assert(clLerpPlayer(1, origin, angles), "player not drawn");
+      frames.push({ real: f / fps, time: clLerpTime(), x: origin[0] });
     }
   } finally {
     host_timing.realtime = realtime;
     host_timing.host_frametime = host_frametime;
-    CL_LerpReset();
+    clLerpReset();
   }
   return frames;
 }
@@ -99,27 +99,27 @@ Deno.test("the render time stays cl_interp_ratio snapshots behind the newest", (
 Deno.test("the render time never passes the newest snapshot", () => {
   const { realtime, host_frametime } = host_timing;
   try {
-    CL_LerpReset();
+    clLerpReset();
     host_timing.host_frametime = 0.015;
     for (let n = 1; n <= 30; n++) {
       host_timing.realtime = n * TICK;
-      CL_LerpRecordPlayer(n, 1, [n, 0, 0], NOANGLES, false);
-      CL_LerpAddSnapshot(n, n * TICK);
-      CL_LerpUpdate(true);
+      clLerpRecordPlayer(n, 1, [n, 0, 0], NOANGLES, false);
+      clLerpAddSnapshot(n, n * TICK);
+      clLerpUpdate(true);
     }
     // the snapshots stop
     for (let f = 0; f < 20; f++) {
       host_timing.realtime += 0.015;
-      CL_LerpUpdate(true);
-      assert(CL_LerpTime() <= 30 * TICK, "past the newest");
+      clLerpUpdate(true);
+      assert(clLerpTime() <= 30 * TICK, "past the newest");
     }
-    assert(CL_LerpFromSequence() === 30, "from " + CL_LerpFromSequence());
-    assert(CL_LerpToSequence() === 30, "to " + CL_LerpToSequence());
-    assert(CL_LerpFrac() === 1, "frac");
+    assert(clLerpFromSequence() === 30, "from " + clLerpFromSequence());
+    assert(clLerpToSequence() === 30, "to " + clLerpToSequence());
+    assert(clLerpFrac() === 1, "frac");
   } finally {
     host_timing.realtime = realtime;
     host_timing.host_frametime = host_frametime;
-    CL_LerpReset();
+    clLerpReset();
   }
 });
 
@@ -129,25 +129,25 @@ Deno.test("a player that teleported or came into view is not lerped into", () =>
   const angles = new Float32Array(3);
   try {
     for (const [x2, snapped] of [[500, false], [10, true]]) {
-      CL_LerpReset();
+      clLerpReset();
       host_timing.realtime = 0;
-      CL_LerpRecordPlayer(1, 1, [0, 0, 0], NOANGLES, false);
-      CL_LerpAddSnapshot(1, TICK);
+      clLerpRecordPlayer(1, 1, [0, 0, 0], NOANGLES, false);
+      clLerpAddSnapshot(1, TICK);
       host_timing.realtime = TICK;
-      CL_LerpRecordPlayer(2, 1, [x2, 0, 0], NOANGLES, snapped);
-      CL_LerpAddSnapshot(2, 2 * TICK);
+      clLerpRecordPlayer(2, 1, [x2, 0, 0], NOANGLES, snapped);
+      clLerpAddSnapshot(2, 2 * TICK);
       // a render time half way between them
       host_timing.realtime = 2 * TICK;
-      CL_LerpUpdate(true);
-      assert(CL_LerpFromSequence() === 1, "from " + CL_LerpFromSequence());
-      assertNear(CL_LerpFrac(), 0.5, 1e-6, "between snapshots");
-      CL_LerpPlayer(1, origin, angles);
+      clLerpUpdate(true);
+      assert(clLerpFromSequence() === 1, "from " + clLerpFromSequence());
+      assertNear(clLerpFrac(), 0.5, 1e-6, "between snapshots");
+      clLerpPlayer(1, origin, angles);
       assert(origin[0] === x2, "lerped into " + x2 + ": " + origin[0]);
     }
   } finally {
     host_timing.realtime = realtime;
     host_timing.host_frametime = host_frametime;
-    CL_LerpReset();
+    clLerpReset();
   }
 });
 
@@ -156,42 +156,42 @@ Deno.test("a player absent at the render time isn't drawn from it, and cl_interp
   const origin = new Float32Array(3);
   const angles = new Float32Array(3);
   try {
-    CL_LerpReset();
+    clLerpReset();
     host_timing.realtime = 0;
-    CL_LerpAddSnapshot(1, TICK);
+    clLerpAddSnapshot(1, TICK);
     host_timing.realtime = TICK;
-    CL_LerpAddSnapshot(2, 2 * TICK);
+    clLerpAddSnapshot(2, 2 * TICK);
     host_timing.realtime = 2 * TICK;
-    CL_LerpRecordPlayer(3, 1, [5, 0, 0], NOANGLES, true);
-    CL_LerpAddSnapshot(3, 3 * TICK);
-    CL_LerpUpdate(true);
-    assert(CL_LerpToSequence() === 2, "to " + CL_LerpToSequence());
-    assert(CL_LerpPlayer(1, origin, angles) === false, "drawn before it came");
+    clLerpRecordPlayer(3, 1, [5, 0, 0], NOANGLES, true);
+    clLerpAddSnapshot(3, 3 * TICK);
+    clLerpUpdate(true);
+    assert(clLerpToSequence() === 2, "to " + clLerpToSequence());
+    assert(clLerpPlayer(1, origin, angles) === false, "drawn before it came");
 
-    assert(CL_LerpUpdate(false) === false, "on when not enabled");
-    assert(CL_LerpFromSequence() === -1, "left a bracket");
+    assert(clLerpUpdate(false) === false, "on when not enabled");
+    assert(clLerpFromSequence() === -1, "left a bracket");
     cl_interp_ratio.value = 0;
-    assert(CL_LerpUpdate(true) === false, "on with cl_interp_ratio 0");
+    assert(clLerpUpdate(true) === false, "on with cl_interp_ratio 0");
   } finally {
     cl_interp_ratio.value = 1.5;
     host_timing.realtime = realtime;
-    CL_LerpReset();
+    clLerpReset();
   }
 });
 
 Deno.test("a server clock that goes back (a new level) starts the clock again", () => {
   const { realtime } = host_timing;
   try {
-    CL_LerpReset();
+    clLerpReset();
     host_timing.realtime = 10;
-    CL_LerpAddSnapshot(100, 50);
-    CL_LerpAddSnapshot(101, 50 + TICK);
-    CL_LerpAddSnapshot(102, 1); // the new level's first
-    CL_LerpUpdate(true);
-    assert(CL_LerpToSequence() === 102, "to " + CL_LerpToSequence());
-    assert(CL_LerpTime() <= 1, "render time " + CL_LerpTime());
+    clLerpAddSnapshot(100, 50);
+    clLerpAddSnapshot(101, 50 + TICK);
+    clLerpAddSnapshot(102, 1); // the new level's first
+    clLerpUpdate(true);
+    assert(clLerpToSequence() === 102, "to " + clLerpToSequence());
+    assert(clLerpTime() <= 1, "render time " + clLerpTime());
   } finally {
     host_timing.realtime = realtime;
-    CL_LerpReset();
+    clLerpReset();
   }
 });

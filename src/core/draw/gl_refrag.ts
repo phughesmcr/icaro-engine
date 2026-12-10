@@ -20,7 +20,7 @@ const r_emaxs = new Float32Array(3);
 /** The parts of the client's cl the efrag code reads and writes */
 export interface EfragClientState {
   readonly worldmodel: model_t | null;
-  free_efrags: Efrag | null;
+  freeEfrags: Efrag | null;
 }
 
 /** The client state, set once by R_Efrag_Init; efrags are skipped until then */
@@ -163,8 +163,8 @@ export function R_RemoveEfrags(ent: Entity): void {
     ef = ef.entnext;
 
     // Put it on the free list
-    old.entnext = _cl.free_efrags;
-    _cl.free_efrags = old;
+    old.entnext = _cl.freeEfrags;
+    _cl.freeEfrags = old;
   }
 
   ent.efrag = null;
@@ -180,7 +180,7 @@ export function R_RemoveEfrags(ent: Entity): void {
 const EXTRA_EFRAGS = 128;
 
 function R_GetEfrag(cl: EfragClientState): Efrag {
-  let ef = cl.free_efrags;
+  let ef = cl.freeEfrags;
   if (ef === null) {
     ef = new Efrag();
     for (let i = 1; i < EXTRA_EFRAGS; i++) {
@@ -190,7 +190,7 @@ function R_GetEfrag(cl: EfragClientState): Efrag {
     }
   }
 
-  cl.free_efrags = ef.entnext;
+  cl.freeEfrags = ef.entnext;
   return ef;
 }
 
@@ -288,8 +288,8 @@ export function R_AddEfrags(ent: Entity): void {
 /** Add efrags to the visible entity list */
 export function R_StoreEfrags(
   ppefrag: Efrag | null,
-  cl_visedicts: (Entity | null)[],
-  cl_numvisedicts: number,
+  clVisedicts: (Entity | null)[],
+  clNumvisedicts: number,
   MAX_VISEDICTS: number,
   r_framecount: number,
 ): number {
@@ -302,13 +302,13 @@ export function R_StoreEfrags(
 
     if (
       clmodel != null && pent.visframe !== r_framecount &&
-      cl_numvisedicts < MAX_VISEDICTS
+      clNumvisedicts < MAX_VISEDICTS
     ) {
       // QSS: a model its r_effect replaces is only its particles
       // (CL_EmitStatics sets the flag, and goes by visframe)
       if (!pent.replacedByEffect) {
-        cl_visedicts[cl_numvisedicts] = pent;
-        cl_numvisedicts++;
+        clVisedicts[clNumvisedicts] = pent;
+        clNumvisedicts++;
       }
 
       // Mark that we've recorded this entity for this frame
@@ -318,5 +318,5 @@ export function R_StoreEfrags(
     pefrag = pefrag.leafnext;
   }
 
-  return cl_numvisedicts;
+  return clNumvisedicts;
 }

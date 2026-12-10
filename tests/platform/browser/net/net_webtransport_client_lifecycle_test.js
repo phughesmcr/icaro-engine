@@ -189,11 +189,11 @@ Deno.test("an accepted connection clears the Join menu error return", async () =
     cmd.cmdExecuteString("menu_lanconfig");
     await delay(0);
     menu.M_Keydown(keys.K_ENTER);
-    assert(menu.M_ShouldReturnOnError() === true, "Join sets the error return");
+    assert(menu.mShouldReturnOnError() === true, "Join sets the error return");
 
     const { sock } = await connectClient();
     assert(
-      menu.M_ShouldReturnOnError() === false,
+      menu.mShouldReturnOnError() === false,
       "cleared once the server accepts",
     );
     client.WT_Close(sock);

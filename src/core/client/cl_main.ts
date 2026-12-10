@@ -2,12 +2,12 @@
 // client main loop
 
 import {
-  CL_LerpFrac,
-  CL_LerpFromSequence,
-  CL_LerpInit,
-  CL_LerpReset,
-  CL_LerpToSequence,
-  CL_LerpUpdate,
+  clLerpFrac,
+  clLerpFromSequence,
+  clLerpInit,
+  clLerpReset,
+  clLerpToSequence,
+  clLerpUpdate,
 } from "./cl_lerp.ts";
 import { SERVER_OK, URL_SAFE } from "../../platform/trust.ts";
 import {
@@ -30,12 +30,12 @@ import {
 import type { qsocket_t } from "../net/net.ts";
 import { COM_ErrorMessage } from "../pak/pak_format.ts";
 import {
-  CLR_Cancel,
-  CLR_CanReconnect,
-  CLR_Connected,
-  CLR_ConnectionLost,
-  CLR_Init,
-  CLR_Phase,
+  clrCancel,
+  clrCanReconnect,
+  clrConnected,
+  clrConnectionLost,
+  clrInit,
+  clrPhase,
 } from "./cl_reconnect.ts";
 import {
   Cvar,
@@ -54,42 +54,42 @@ import {
   SV_RATE_DEFAULT,
 } from "../common/protocol_defs.ts";
 import {
-  CL_ClearSignons,
-  CL_GetMessage,
-  CL_PlayDemo_f,
-  CL_Record_f,
-  CL_Stop_f,
-  CL_StopPlayback,
-  CL_TimeDemo_f,
+  clClearSignons,
+  clGetMessage,
+  clPlayDemoF,
+  clRecordF,
+  clStopF,
+  clStopPlayback,
+  clTimeDemoF,
 } from "./cl_demo.ts";
 import {
-  CL_ClearStuffText,
-  CL_EntityEmitEffect,
-  CL_EntityLerpFinish,
-  CL_EntityScale,
-  CL_EntityTrailEffect,
-  CL_ParseServerMessage,
+  clClearStuffText,
+  clEntityEmitEffect,
+  clEntityLerpFinish,
+  clEntityScale,
+  clEntityTrailEffect,
+  clParseServerMessage,
 } from "./cl_parse.ts";
 import {
-  beam_t,
+  Beam,
   ca_connected,
   ca_dedicated,
   ca_disconnected,
   cl,
-  cl_beams,
-  cl_dlights,
-  cl_efrags,
-  CL_EnsureEntities,
-  cl_entities,
   CL_INITIAL_ENTITIES,
-  cl_lightstyle,
-  cl_static_entities,
-  cl_temp_entities,
-  cl_visedicts,
+  clBeams,
+  clDlights,
+  clEfrags,
+  clEnsureEntities,
+  clEntities,
+  clLightstyle,
   cls,
+  clStaticEntities,
+  clTempEntities,
+  clVisedicts,
   DLight,
   Entity,
-  lightstyle_t,
+  Lightstyle,
   MAX_BEAMS,
   MAX_CL_LIGHTSTYLES,
   MAX_DEMOS,
@@ -99,7 +99,7 @@ import {
   MAX_VISEDICTS,
   NUM_CSHIFTS,
   SIGNONS,
-  usercmd_t,
+  Usercmd,
 } from "./client.ts";
 import { EF_BLUE, EF_RED, mod_alias } from "../model/mod_types.ts";
 import { MAX_EDICTS, MAX_SCOREBOARD } from "../common/engine_defs.ts";
@@ -123,15 +123,15 @@ import {
   R_RemoveEfrags,
   vpn,
 } from "../draw/render.ts";
-import { TraceLine } from "./chase.ts";
-import { cl_particles } from "./cl_frame.ts";
+import { traceLine } from "./chase.ts";
+import { clParticles } from "./cl_frame.ts";
 import {
-  PScript_Emit,
-  PScript_ModelEffects,
-  PScript_Trail,
+  pscriptEmit,
+  pscriptModelEffects,
+  pscriptTrail,
 } from "./part_script.ts";
-import { cl_state } from "./cl_state.ts";
-import { CL_LoadCSProgs, cl_nocsqc, CL_ShutdownCSProgs } from "./cl_csqc.ts";
+import { clState } from "./cl_state.ts";
+import { cl_nocsqc, clLoadCSProgs, clShutdownCSProgs } from "./cl_csqc.ts";
 import { game_client_state } from "../game/game_client.ts";
 import { cl_shownet, freelook, lookspring, lookstrafe } from "./cl_shared.ts";
 import {
@@ -150,25 +150,25 @@ import {
 import { sStopAllSounds } from "../sound/snd_dma.ts";
 import { CDAudio_Stop } from "../../platform/ports/audio_port.ts";
 import { key_menu } from "../keys/keys.ts";
-import { V_ResetEffects, V_ResetPunchAngles, V_UsePrediction } from "./view.ts";
+import { vResetEffects, vResetPunchAngles, vUsePrediction } from "./view.ts";
 import { Sys_FloatTime, Sys_PageURL } from "../../platform/sys.ts";
 import {
-  CL_GetEntityFrame,
-  CL_GetPredictedPlayer,
-  CL_GetServerSequence,
-  CL_GetValidSequence,
-  CL_InitPrediction,
   cl_nopred,
-  CL_PredictMove,
-  CL_ResetPrediction,
-  CL_SetUpPlayerPrediction,
-  cl_simangles,
-  cl_simorg,
-  cl_simvel,
+  clGetEntityFrame,
+  clGetPredictedPlayer,
+  clGetServerSequence,
+  clGetValidSequence,
+  clInitPrediction,
+  clPredictMove,
+  clResetPrediction,
+  clSetUpPlayerPrediction,
+  clSimangles,
+  clSimorg,
+  clSimvel,
 } from "./cl_pred.ts";
 
 // Re-export prediction state for view.ts to use
-export { cl_nopred, cl_simangles, cl_simorg, cl_simvel };
+export { cl_nopred, clSimangles, clSimorg, clSimvel };
 
 // we need to declare some mouse variables here, because the menu system
 // references them even when on a unix system.
@@ -194,31 +194,32 @@ export const m_yaw = new Cvar("m_yaw", "0.022", true, false, URL_SAFE);
 export const m_forward = new Cvar("m_forward", "1", true, false, URL_SAFE);
 export const m_side = new Cvar("m_side", "0.8", true, false, URL_SAFE);
 
-export function CL_ClearState(): void {
+/** @see WinQuake/cl_main.c CL_ClearState */
+export function clClearState(): void {
   // CSQC_Shutdown and unloading (cl_main.c); Host_ClearMemory does it too
-  CL_ShutdownCSProgs();
+  clShutdownCSProgs();
 
   if (sv.active === false) {
     Host_ClearMemory();
   }
 
   // Reset client-side prediction state
-  CL_ResetPrediction();
+  clResetPrediction();
   _peCurSeq = 0;
   _pePrevSeq = 0;
-  CL_LerpReset();
+  clLerpReset();
 
   // wipe the entire cl structure
   // In JS we reset the fields instead of memset
   cl.movemessages = 0;
-  CL_ClearStuffText(); // cl.stuffcmdbuf (QuakeSpasm/Ironwail)
-  cl.cmd = new usercmd_t();
+  clClearStuffText(); // cl.stuffcmdbuf (QuakeSpasm/Ironwail)
+  cl.cmd = new Usercmd();
   cl.stats.fill(0);
   cl.statsf.fill(0);
   cl.statss.fill("");
-  cl.server_ping = 0;
+  cl.serverPing = 0;
   cl.items = 0;
-  cl.item_gettime.fill(0);
+  cl.itemGettime.fill(0);
   cl.faceanimtime = 0;
 
   for (let i = 0; i < NUM_CSHIFTS; i++) {
@@ -226,10 +227,10 @@ export function CL_ClearState(): void {
     cl.cshifts[i].destcolor[1] = 0;
     cl.cshifts[i].destcolor[2] = 0;
     cl.cshifts[i].percent = 0;
-    cl.prev_cshifts[i].destcolor[0] = 0;
-    cl.prev_cshifts[i].destcolor[1] = 0;
-    cl.prev_cshifts[i].destcolor[2] = 0;
-    cl.prev_cshifts[i].percent = 0;
+    cl.prevCshifts[i].destcolor[0] = 0;
+    cl.prevCshifts[i].destcolor[1] = 0;
+    cl.prevCshifts[i].destcolor[2] = 0;
+    cl.prevCshifts[i].percent = 0;
   }
 
   cl.mviewangles[0].fill(0);
@@ -240,7 +241,7 @@ export function CL_ClearState(): void {
   cl.mvelocity[1].fill(0);
   cl.velocity.fill(0);
   cl.punchangle.fill(0);
-  V_ResetPunchAngles(); //johnfitz -- v_punchangles
+  vResetPunchAngles(); //johnfitz -- v_punchangles
   cl.idealpitch = 0;
   cl.pitchvel = 0;
   cl.nodrift = false;
@@ -252,7 +253,7 @@ export function CL_ClearState(): void {
   cl.onground = false;
   cl.inwater = false;
   cl.intermission = 0;
-  cl.completed_time = 0;
+  cl.completedTime = 0;
   cl.mtime[0] = 0;
   cl.mtime[1] = 0;
   cl.time = 0;
@@ -260,7 +261,7 @@ export function CL_ClearState(): void {
   cl.zoom = 0;
   cl.zoomdir = 0;
   cl.forceunderwater = false;
-  cl.last_received_message = 0;
+  cl.lastReceivedMessage = 0;
   cl.modelPrecache.fill(null);
   cl.soundPrecache.fill(null);
   cl.particlePrecache.length = 0;
@@ -270,9 +271,9 @@ export function CL_ClearState(): void {
   cl.gametype = 0;
   cl.protocol = 0;
   cl.worldmodel = null;
-  cl.free_efrags = null;
-  cl.num_entities = 0;
-  cl.num_statics = 0;
+  cl.freeEfrags = null;
+  cl.numEntities = 0;
+  cl.numStatics = 0;
   cl.viewent = new Entity();
   cl.cdtrack = 0;
   cl.looptrack = 0;
@@ -282,63 +283,64 @@ export function CL_ClearState(): void {
 
   // clear other arrays
   for (let i = 0; i < MAX_EFRAGS; i++) {
-    cl_efrags[i].leaf = null;
-    cl_efrags[i].leafnext = null;
-    cl_efrags[i].entity = null;
-    cl_efrags[i].entnext = null;
+    clEfrags[i].leaf = null;
+    clEfrags[i].leafnext = null;
+    clEfrags[i].entity = null;
+    clEfrags[i].entnext = null;
   }
 
   // C clears all MAX_EDICTS; here the array drops back to its initial size
   // and grows again on demand (client.ts CL_EnsureEntities)
-  cl_entities.length = 0;
-  CL_EnsureEntities(CL_INITIAL_ENTITIES);
+  clEntities.length = 0;
+  clEnsureEntities(CL_INITIAL_ENTITIES);
 
   for (let i = 0; i < MAX_DLIGHTS; i++) {
-    cl_dlights[i] = new DLight();
+    clDlights[i] = new DLight();
   }
 
   for (let i = 0; i < MAX_CL_LIGHTSTYLES; i++) {
-    cl_lightstyle[i] = new lightstyle_t();
+    clLightstyle[i] = new Lightstyle();
   }
 
   for (let i = 0; i < MAX_TEMP_ENTITIES; i++) {
-    cl_temp_entities[i] = new Entity();
+    clTempEntities[i] = new Entity();
   }
 
   for (let i = 0; i < MAX_BEAMS; i++) {
-    cl_beams[i] = new beam_t();
+    clBeams[i] = new Beam();
   }
 
   // allocate the efrags and chain together into a free list
-  cl.free_efrags = cl_efrags[0];
+  cl.freeEfrags = clEfrags[0];
   for (let i = 0; i < MAX_EFRAGS - 1; i++) {
-    cl_efrags[i].entnext = cl_efrags[i + 1];
+    clEfrags[i].entnext = clEfrags[i + 1];
   }
-  cl_efrags[MAX_EFRAGS - 1].entnext = null;
+  clEfrags[MAX_EFRAGS - 1].entnext = null;
 }
 
 // Web-only: generation of the latest CL_EstablishConnection or disconnect. A
 // connect from an older one is dropped when it settles.
-let cl_connect_id = 0;
+let clConnectId = 0;
 
 /**
  * Sends a disconnect message to the server
  * This is also called on Host_Error, so it shouldn't cause any errors
  * retry (web-only) is a reconnect's own disconnect before it connects again.
+ * @see WinQuake/cl_main.c CL_Disconnect
  */
-export function CL_Disconnect(retry = false): void {
+export function clDisconnect(retry = false): void {
   // Web-only: a connect still in flight is no longer wanted
-  cl_connect_id++;
+  clConnectId++;
   NET_SetQuietConnect(false);
   NET_AbortConnect();
 
   // web-only: no held plaque callback outlives the connection
-  if (cl_state.cl_renderer !== null) {
-    cl_state.cl_renderer.session.cancelWarmup();
+  if (clState.clRenderer !== null) {
+    clState.clRenderer.session.cancelWarmup();
   }
   // Deviation (Ironwail unloads CSQC in CL_ClearState only): here too, while
   // the connection is still known and before its cvar changes are undone
-  CL_ShutdownCSProgs();
+  clShutdownCSProgs();
   cvarRestoreServerChanges(); // web-only: a remote server's cvars don't stay
 
   // Deviation (web-only, no C equivalent; see cl_reconnect.ts): tell a lost
@@ -359,10 +361,10 @@ export function CL_Disconnect(retry = false): void {
 
   // if running a local server, shut it down
   if (cls.demoplayback) {
-    CL_StopPlayback();
+    clStopPlayback();
   } else if (cls.state === ca_connected) {
     if (cls.demorecording) {
-      CL_Stop_f();
+      clStopF();
     }
 
     conDPrintf("Sending clc_disconnect\n");
@@ -387,28 +389,29 @@ export function CL_Disconnect(retry = false): void {
     // during a map change would otherwise hide the retries behind the
     // loading plaque
     SCR_EndLoadingPlaque();
-    CLR_ConnectionLost();
+    clrConnectionLost();
   } else if (
     wasConnected === true ||
-    (retry === false && CLR_Phase() === "connecting")
+    (retry === false && clrPhase() === "connecting")
   ) {
     // The second case: playdemo, map and the like disconnect while a retry
     // connects
-    CLR_Cancel();
+    clrCancel();
   }
 
   cls.demoplayback = cls.timedemo = false;
-  CL_ClearSignons();
+  clClearSignons();
   // Deliberate deviation, from QuakeSpasm/Ironwail (cl_main.c
   // CL_Disconnect): drop the intermission and the colour shifts, so the
   // console and menu aren't drawn under a stale intermission or tint.
   cl.intermission = 0;
-  V_ResetEffects();
+  vResetEffects();
 }
 
-export function CL_Disconnect_f(): void {
-  CL_Disconnect();
-  CLR_Cancel(); // web-only: also covers a retry waiting after a lost connection
+/** @see WinQuake/cl_main.c CL_Disconnect_f */
+export function clDisconnectF(): void {
+  clDisconnect();
+  clrCancel(); // web-only: also covers a retry waiting after a lost connection
   if (localServer().active) {
     Host_ShutdownServer(false);
   }
@@ -425,7 +428,8 @@ export function CL_Disconnect_f(): void {
 //
 // Host should be either "local" or a net address to be passed on
 // For remote connections, this handles async WebTransport connections.
-export async function CL_EstablishConnection(
+/** @see WinQuake/cl_main.c CL_EstablishConnection */
+export async function clEstablishConnection(
   host: string,
   quiet = false,
 ): Promise<boolean> {
@@ -437,15 +441,15 @@ export async function CL_EstablishConnection(
     return false;
   }
 
-  CL_Disconnect(quiet);
+  clDisconnect(quiet);
 
   // Web-only: a connect the player asked for replaces any reconnect in
   // progress. quiet is the reconnect's own retry (cl_reconnect.ts): the
   // drivers and this function then skip the menu pages shown on failure.
   if (quiet === false) {
-    CLR_Cancel();
+    clrCancel();
   }
-  const connect_id = ++cl_connect_id;
+  const connectId = ++clConnectId;
   NET_SetQuietConnect(quiet);
 
   // Clear room from browser URL when connecting to single player (local)
@@ -456,7 +460,7 @@ export async function CL_EstablishConnection(
     history.replaceState(null, "", Sys_PageURL(null));
   }
 
-  let connected_sock: qsocket_t | null = null;
+  let connectedSock: qsocket_t | null = null;
 
   // Web-only: WinQuake prints nothing here. Every connect passes through, so
   // this is the one place that prints it.
@@ -487,18 +491,18 @@ export async function CL_EstablishConnection(
       }, () => {});
 
       try {
-        connected_sock = await Promise.race([result, timeoutPromise]);
+        connectedSock = await Promise.race([result, timeoutPromise]);
       } finally {
         // the Promise executor above runs synchronously, so timer is set
         clearTimeout(timer!);
       }
     } else {
       // Sync connection (loopback)
-      connected_sock = result;
+      connectedSock = result;
     }
   } catch (error) {
     // Web-only: a newer connect or a disconnect gave this one up
-    if (connect_id !== cl_connect_id) return false;
+    if (connectId !== clConnectId) return false;
 
     NET_SetQuietConnect(false);
 
@@ -511,8 +515,8 @@ export async function CL_EstablishConnection(
     }
 
     // Return to menu if we should
-    if (M_ShouldReturnOnError()) {
-      M_ConnectionError(
+    if (mShouldReturnOnError()) {
+      mConnectionError(
         typeof message === "string" && message !== "" ?
           message :
           "Connection failed",
@@ -525,12 +529,12 @@ export async function CL_EstablishConnection(
 
   // Web-only: a newer connect or a disconnect came while this one waited;
   // drop this one
-  if (connect_id !== cl_connect_id) {
-    if (connected_sock != null) NET_Close(connected_sock);
+  if (connectId !== clConnectId) {
+    if (connectedSock != null) NET_Close(connectedSock);
     return false;
   }
 
-  cls.netcon = connected_sock;
+  cls.netcon = connectedSock;
 
   NET_SetQuietConnect(false);
 
@@ -542,8 +546,8 @@ export async function CL_EstablishConnection(
     }
 
     // Return to menu if we should
-    if (M_ShouldReturnOnError()) {
-      M_ConnectionError("Connection refused");
+    if (mShouldReturnOnError()) {
+      mConnectionError("Connection refused");
       keyState.keyDest = key_menu;
     }
 
@@ -567,20 +571,23 @@ export async function CL_EstablishConnection(
 
   cls.demonum = -1; // not in the demo loop now
   cls.state = ca_connected;
-  CL_ClearSignons(); // need all the signon messages before playing
+  clClearSignons(); // need all the signon messages before playing
 
   // Web-only: remember the address for cl_reconnect.ts (remote servers only)
-  CLR_Connected(host);
+  clrConnected(host);
   return true;
 }
 
-/** An svc_signonnum has been received, perform a client side setup */
-export function CL_SignonReply(): void {
+/**
+ * An svc_signonnum has been received, perform a client side setup
+ * @see WinQuake/cl_main.c CL_SignonReply
+ */
+export function clSignonReply(): void {
   conDPrintf("CL_SignonReply: %i\n", cls.signon);
 
   switch (cls.signon) {
     case 1:
-      CL_LoadCSProgs(); // host.c, before prespawn is sent
+      clLoadCSProgs(); // host.c, before prespawn is sent
       msgWriteByte(cls.message, clc_stringcmd);
       msgWriteString(cls.message, "prespawn");
       break;
@@ -616,8 +623,8 @@ export function CL_SignonReply(): void {
     case 4:
       // web-only: wait (briefly) for the level's shaders to compile; with
       // no renderer there is nothing to compile
-      if (cl_state.cl_renderer !== null) {
-        cl_state.cl_renderer.session.whenWarm(SCR_EndLoadingPlaque); // allow normal screen updates
+      if (clState.clRenderer !== null) {
+        clState.clRenderer.session.whenWarm(SCR_EndLoadingPlaque); // allow normal screen updates
       } else {
         SCR_EndLoadingPlaque();
       }
@@ -625,8 +632,11 @@ export function CL_SignonReply(): void {
   }
 }
 
-/** Called to play the next demo in the demo loop */
-export function CL_NextDemo(): void {
+/**
+ * Called to play the next demo in the demo loop
+ * @see WinQuake/cl_main.c CL_NextDemo
+ */
+export function clNextDemo(): void {
   if (cls.demonum === -1) {
     return; // don't play demos
   }
@@ -646,9 +656,10 @@ export function CL_NextDemo(): void {
   cls.demonum++;
 }
 
-function CL_PrintEntities_f() {
-  for (let i = 0; i < cl.num_entities; i++) {
-    const ent = cl_entities[i];
+/** @see WinQuake/cl_main.c CL_PrintEntities_f */
+function clPrintEntitiesF() {
+  for (let i = 0; i < cl.numEntities; i++) {
+    const ent = clEntities[i];
     conPrintf("%3i:", i);
     // undefined too: a model index past cl.modelPrecache, as a bad message sends
     if (ent.model === null || ent.model === undefined) {
@@ -670,12 +681,13 @@ function CL_PrintEntities_f() {
   }
 }
 
-export function CL_AllocDlight(key: number): DLight {
+/** @see WinQuake/cl_main.c CL_AllocDlight */
+export function clAllocDlight(key: number): DLight {
   // first look for an exact key match
   if (key !== 0) {
     for (let i = 0; i < MAX_DLIGHTS; i++) {
-      if (cl_dlights[i].key === key) {
-        const dl = cl_dlights[i];
+      if (clDlights[i].key === key) {
+        const dl = clDlights[i];
         dl.origin.fill(0);
         dl.radius = 0;
         dl.die = 0;
@@ -690,8 +702,8 @@ export function CL_AllocDlight(key: number): DLight {
 
   // then look for anything else
   for (let i = 0; i < MAX_DLIGHTS; i++) {
-    if (cl_dlights[i].die < cl.time) {
-      const dl = cl_dlights[i];
+    if (clDlights[i].die < cl.time) {
+      const dl = clDlights[i];
       dl.origin.fill(0);
       dl.radius = 0;
       dl.die = 0;
@@ -703,7 +715,7 @@ export function CL_AllocDlight(key: number): DLight {
     }
   }
 
-  const dl = cl_dlights[0];
+  const dl = clDlights[0];
   dl.origin.fill(0);
   dl.radius = 0;
   dl.die = 0;
@@ -724,13 +736,13 @@ export function CL_AllocDlight(key: number): DLight {
  * @see Quakespasm-Spiked Quake/cl_main.c CL_RelinkEntities
  * @see Ironwail Quake/cl_main.c CL_RelinkEntities
  */
-export function CL_ColorEffectLights(
+export function clColorEffectLights(
   effects: number,
   key: number,
   origin: Float32Array,
 ): void {
   if ((effects & (EF_BLUE | EF_RED)) !== 0) {
-    const dl = CL_AllocDlight(key);
+    const dl = clAllocDlight(key);
     vectorCopy(origin, dl.origin);
     dl.radius = 200 + (Math.random() * 32 | 0);
     dl.die = cl.time + 0.001;
@@ -740,7 +752,7 @@ export function CL_ColorEffectLights(
   }
 
   if (effects & 0x0010) { // EF_QEX_QUADLIGHT
-    const dl = CL_AllocDlight(key);
+    const dl = clAllocDlight(key);
     vectorCopy(origin, dl.origin);
     dl.radius = 200 + (Math.random() * 32 | 0);
     dl.die = cl.time + 0.001;
@@ -750,7 +762,7 @@ export function CL_ColorEffectLights(
   }
 
   if (effects & 0x0020) { // EF_QEX_PENTALIGHT
-    const dl = CL_AllocDlight(key);
+    const dl = clAllocDlight(key);
     vectorCopy(origin, dl.origin);
     dl.radius = 200 + (Math.random() * 32 | 0);
     dl.die = cl.time + 0.001;
@@ -760,11 +772,12 @@ export function CL_ColorEffectLights(
   }
 }
 
-export function CL_DecayLights(): void {
+/** @see WinQuake/cl_main.c CL_DecayLights */
+export function clDecayLights(): void {
   const time = cl.time - cl.oldtime;
 
   for (let i = 0; i < MAX_DLIGHTS; i++) {
-    const dl = cl_dlights[i];
+    const dl = clDlights[i];
     if (dl.die < cl.time || dl.radius <= 0) {
       continue;
     }
@@ -779,8 +792,9 @@ export function CL_DecayLights(): void {
 /**
  * Determines the fraction between the last two messages that the objects
  * should be put at.
+ * @see WinQuake/cl_main.c CL_LerpPoint
  */
-export function CL_LerpPoint(): number {
+export function clLerpPoint(): number {
   let f = cl.mtime[0] - cl.mtime[1];
 
   // QuakeSpasm/Ironwail: a local server's entities lerp too while
@@ -825,11 +839,11 @@ export function CL_LerpPoint(): number {
  * frames, on the gun when it is the view entity's flash. Shared by the NQ
  * relink and the QW player and packet-entity paths.
  */
-export function CL_NoLerpMuzzleFlash(num: number): void {
+export function clNoLerpMuzzleFlash(num: number): void {
   if (num === cl.viewentity) {
     cl.viewent.lerpflags |= LERP_RESETANIM | LERP_RESETANIM2; //no lerping for two frames
   } else {
-    cl_entities[num].lerpflags |= LERP_RESETANIM | LERP_RESETANIM2; //no lerping for two frames
+    clEntities[num].lerpflags |= LERP_RESETANIM | LERP_RESETANIM2; //no lerping for two frames
   }
 }
 
@@ -848,7 +862,7 @@ function trail(
   start: Float32Array,
   end: Float32Array,
 ): void {
-  const drawn = PScript_Trail(
+  const drawn = pscriptTrail(
     cl.worldmodel,
     name,
     key,
@@ -857,7 +871,7 @@ function trail(
     cl.time - cl.oldtime,
     cl.time,
   );
-  if (!drawn) cl_particles.rocketTrail(start, end, type);
+  if (!drawn) clParticles.rocketTrail(start, end, type);
 }
 
 /**
@@ -870,10 +884,10 @@ function modelTrail(
   start: Float32Array,
   end: Float32Array,
 ): boolean {
-  const name = PScript_ModelEffects(model)?.trail;
+  const name = pscriptModelEffects(model)?.trail;
   if (name === undefined || name === null) return false;
   const frametime = cl.time - cl.oldtime;
-  return PScript_Trail(
+  return pscriptTrail(
     cl.worldmodel,
     name,
     key,
@@ -902,7 +916,7 @@ function ownTrail(
   const name = cl.particlePrecache[effect];
   if (name === undefined) return;
   const frametime = cl.time - cl.oldtime;
-  PScript_Trail(cl.worldmodel, name, key, start, end, frametime, cl.time);
+  pscriptTrail(cl.worldmodel, name, key, start, end, frametime, cl.time);
 }
 
 /**
@@ -923,7 +937,7 @@ function emitAlong(
   } else if (ent.model!.type === mod_alias) {
     _emitDir[2] *= -1; // C: "vanilla bug"
   }
-  return PScript_Emit(
+  return pscriptEmit(
     cl.worldmodel,
     name,
     key,
@@ -945,7 +959,7 @@ function emit(effect: number, key: number, ent: Entity): void {
  * for the model.
  */
 function modelEmit(key: number, ent: Entity): boolean {
-  const effects = PScript_ModelEffects(ent.model!.name);
+  const effects = pscriptModelEffects(ent.model!.name);
   if (effects === undefined || effects.emit === null) return false;
   return emitAlong(effects.emit, key, ent, effects.forwards) &&
     effects.replace;
@@ -955,12 +969,12 @@ function modelEmit(key: number, ent: Entity): boolean {
  * Static entities emit while the last frame showed them.
  * @see Quakespasm-Spiked Quake/gl_refrag.c R_StoreEfrags
  */
-function CL_EmitStatics(): void {
-  const renderer = cl_state.cl_renderer;
+function clEmitStatics(): void {
+  const renderer = clState.clRenderer;
   if (renderer === null) return;
   const frame = renderer.feedback.r_framecount;
-  for (let i = 0; i < cl.num_statics; i++) {
-    const ent = cl_static_entities[i];
+  for (let i = 0; i < cl.numStatics; i++) {
+    const ent = clStaticEntities[i];
     if (ent.model === null || ent.visframe !== frame) continue;
     ent.replacedByEffect = false;
     if (ent.emiteffectnum !== 0) emit(ent.emiteffectnum, MAX_EDICTS + i, ent);
@@ -980,8 +994,8 @@ const _peUv = new Float32Array(3);
  * (ICARO_EXT_LERPFINISH, cl_parse.ts). The 15, 666 and 999 paths set the
  * flag as they parse, so only these two callers may clear it.
  */
-function CL_SetLerpFinish(ent: Entity, num: number): void {
-  const finish = CL_EntityLerpFinish(num);
+function clSetLerpFinish(ent: Entity, num: number): void {
+  const finish = clEntityLerpFinish(num);
   if (finish !== 0) {
     ent.lerpfinish = finish;
     ent.lerpflags |= LERP_FINISH;
@@ -994,13 +1008,15 @@ function CL_SetLerpFinish(ent: Entity, num: number): void {
 let _peCurSeq = 0;
 let _pePrevSeq = 0;
 
-/** The entity numbered num in a packet (sorted by number), or null */
-function CL_FindPacketEntity(
+/**
+ * The entity numbered num in a packet (sorted by number), or null
+ */
+function clFindPacketEntity(
   pack: PacketEntities,
   num: number,
 ): EntityState | null {
   let lo = 0;
-  let hi = pack.num_entities - 1;
+  let hi = pack.numEntities - 1;
   while (lo <= hi) {
     const mid = (lo + hi) >> 1;
     const n = pack.entities[mid].number;
@@ -1012,25 +1028,26 @@ function CL_FindPacketEntity(
 }
 
 /** A snapshot's packet entities, if they are still the ones parsed for it */
-function CL_LerpPacket(seq: number): PacketEntities | null {
+function clLerpPacket(seq: number): PacketEntities | null {
   if (seq < 0) return null;
-  const eframe = CL_GetEntityFrame(seq);
-  if (eframe.invalid || eframe.server_sequence !== seq) return null;
-  return eframe.packet_entities;
+  const eframe = clGetEntityFrame(seq);
+  if (eframe.invalid || eframe.serverSequence !== seq) return null;
+  return eframe.packetEntities;
 }
 
-function CL_LinkPacketEntities(frac: number): void {
-  const seq = CL_GetServerSequence();
-  if (CL_GetValidSequence() === 0) {
+/** @see QW/client/cl_ents.c CL_LinkPacketEntities */
+function clLinkPacketEntities(frac: number): void {
+  const seq = clGetServerSequence();
+  if (clGetValidSequence() === 0) {
     return;
   }
 
-  const eframe = CL_GetEntityFrame(seq);
+  const eframe = clGetEntityFrame(seq);
   if (eframe.invalid) {
     return;
   }
 
-  const pack = eframe.packet_entities;
+  const pack = eframe.packetEntities;
   const autorotate = anglemod(100 * cl.time);
 
   // remember which packet came before this one (for CL_LinkPacketEntities'
@@ -1041,13 +1058,11 @@ function CL_LinkPacketEntities(frac: number): void {
   }
 
   // at cl_lerp.ts's render time, between the snapshots each side of it
-  const toPack = CL_LerpPacket(CL_LerpToSequence());
-  const fromPack = toPack === null ?
-    null :
-    CL_LerpPacket(CL_LerpFromSequence());
-  const lerpFrac = CL_LerpFrac();
+  const toPack = clLerpPacket(clLerpToSequence());
+  const fromPack = toPack === null ? null : clLerpPacket(clLerpFromSequence());
+  const lerpFrac = clLerpFrac();
 
-  for (let pnum = 0; pnum < pack.num_entities; pnum++) {
+  for (let pnum = 0; pnum < pack.numEntities; pnum++) {
     const s1 = pack.entities[pnum];
 
     // if set to invisible, skip
@@ -1059,24 +1074,24 @@ function CL_LinkPacketEntities(frac: number): void {
     let lerpTo: EntityState | null = null;
     let lerpFrom: EntityState | null = null;
     if (toPack !== null) {
-      lerpTo = CL_FindPacketEntity(toPack, s1.number);
+      lerpTo = clFindPacketEntity(toPack, s1.number);
       if (lerpTo === null) {
         continue;
       }
       lerpFrom = fromPack === null || fromPack === toPack ?
         null :
-        CL_FindPacketEntity(fromPack, s1.number);
+        clFindPacketEntity(fromPack, s1.number);
     }
 
     // spawn light flashes, even ones coming from invisible objects
     if (s1.effects & 0x0001) { // EF_BRIGHTFIELD
       // Need entity origin — use cl_entities entry which has previous frame's origin
-      const bfEnt = cl_entities[s1.number];
-      cl_particles.entityParticles(bfEnt);
+      const bfEnt = clEntities[s1.number];
+      clParticles.entityParticles(bfEnt);
     }
 
     if (s1.effects & 0x0004) { // EF_BRIGHTLIGHT
-      const dl = CL_AllocDlight(s1.number);
+      const dl = clAllocDlight(s1.number);
       dl.origin[0] = s1.origin[0];
       dl.origin[1] = s1.origin[1];
       dl.origin[2] = s1.origin[2] + 16;
@@ -1085,7 +1100,7 @@ function CL_LinkPacketEntities(frac: number): void {
     }
 
     if (s1.effects & 0x0008) { // EF_DIMLIGHT
-      const dl = CL_AllocDlight(s1.number);
+      const dl = clAllocDlight(s1.number);
       dl.origin[0] = s1.origin[0];
       dl.origin[1] = s1.origin[1];
       dl.origin[2] = s1.origin[2];
@@ -1094,7 +1109,7 @@ function CL_LinkPacketEntities(frac: number): void {
     }
 
     if (s1.effects & 0x0002) { // EF_MUZZLEFLASH
-      const dl = CL_AllocDlight(s1.number);
+      const dl = clAllocDlight(s1.number);
       dl.origin[0] = s1.origin[0];
       dl.origin[1] = s1.origin[1];
       dl.origin[2] = s1.origin[2] + 16;
@@ -1106,20 +1121,20 @@ function CL_LinkPacketEntities(frac: number): void {
 
       //johnfitz -- assume muzzle flash accompanied by muzzle flare, which looks bad when lerped
       if (r_lerpmodels.value !== 2) {
-        CL_NoLerpMuzzleFlash(s1.number);
+        clNoLerpMuzzleFlash(s1.number);
       }
     }
 
     // after the muzzle flash, which would take the slot (Ironwail's order)
-    CL_ColorEffectLights(s1.effects, s1.number, s1.origin);
+    clColorEffectLights(s1.effects, s1.number, s1.origin);
 
     // create a new entity
-    if (cl_state.cl_numvisedicts >= MAX_VISEDICTS) {
+    if (clState.clNumvisedicts >= MAX_VISEDICTS) {
       break; // object list is full
     }
 
     // Use the cl_entities entry directly for rendering (it has the Three.js mesh cache)
-    const ent = cl_entities[s1.number];
+    const ent = clEntities[s1.number];
 
     // Update entity fields from packet entity state
     const model = cl.modelPrecache[s1.modelindex];
@@ -1144,8 +1159,8 @@ function CL_LinkPacketEntities(frac: number): void {
     ent.skinnum = s1.skin;
     ent.effects = s1.effects;
     ent.alpha = s1.alpha; //johnfitz -- alpha
-    ent.scale = CL_EntityScale(s1.number); // ICARO_EXT_ENTSCALE (cl_parse.ts)
-    CL_SetLerpFinish(ent, s1.number);
+    ent.scale = clEntityScale(s1.number); // ICARO_EXT_ENTSCALE (cl_parse.ts)
+    clSetLerpFinish(ent, s1.number);
 
     // set colormap
     if (s1.colormap === 0) {
@@ -1270,11 +1285,11 @@ function CL_LinkPacketEntities(frac: number): void {
     ent.msgtime = cl.mtime[0];
 
     // particle trails
-    const trailEffect = CL_EntityTrailEffect(s1.number);
+    const trailEffect = clEntityTrailEffect(s1.number);
     if (
       model != null &&
       (model.flags !== 0 || trailEffect !== 0 ||
-        PScript_ModelEffects(model.name) !== undefined)
+        pscriptModelEffects(model.name) !== undefined)
     ) {
       // Check for large position delta (teleport)
       let skipTrail = false;
@@ -1295,7 +1310,7 @@ function CL_LinkPacketEntities(frac: number): void {
           // drawn in place of id's
         } else if (model.flags & 0x01) { // EF_ROCKET
           trail("tr_rocket", 0, s1.number, _peOldorg, ent.origin);
-          const dl = CL_AllocDlight(s1.number);
+          const dl = clAllocDlight(s1.number);
           vectorCopy(ent.origin, dl.origin);
           dl.radius = 200;
           dl.die = cl.time + 0.01;
@@ -1317,14 +1332,14 @@ function CL_LinkPacketEntities(frac: number): void {
 
     ent.forcelink = false;
 
-    const emitEffect = CL_EntityEmitEffect(s1.number);
+    const emitEffect = clEntityEmitEffect(s1.number);
     if (model != null) {
       if (emitEffect !== 0) emit(emitEffect, s1.number, ent);
       else if (modelEmit(s1.number, ent)) continue;
     }
 
-    cl_visedicts[cl_state.cl_numvisedicts] = ent;
-    cl_state.cl_numvisedicts++;
+    clVisedicts[clState.clNumvisedicts] = ent;
+    clState.clNumvisedicts++;
   }
 }
 
@@ -1345,9 +1360,9 @@ const _lpTrailOrg = Array.from(
 );
 
 /** A player's own trail and emit effects, as CL_LinkPacketEntities draws */
-function CL_PlayerEffects(num: number, ent: Entity): void {
+function clPlayerEffects(num: number, ent: Entity): void {
   const old = _lpTrailOrg[num - 1];
-  const trailEffect = CL_EntityTrailEffect(num);
+  const trailEffect = clEntityTrailEffect(num);
   if (
     trailEffect !== 0 && Math.abs(old[0] - ent.origin[0]) <= 128 &&
     Math.abs(old[1] - ent.origin[1]) <= 128 &&
@@ -1356,7 +1371,7 @@ function CL_PlayerEffects(num: number, ent: Entity): void {
     ownTrail(trailEffect, num, old, ent.origin);
   }
   old.set(ent.origin);
-  const emitEffect = CL_EntityEmitEffect(num);
+  const emitEffect = clEntityEmitEffect(num);
   if (emitEffect !== 0) emit(emitEffect, num, ent);
 }
 
@@ -1369,7 +1384,7 @@ function CL_PlayerEffects(num: number, ent: Entity): void {
  * the newest server origin. A move over 100 units on an axis is a teleport,
  * as in CL_RelinkEntities.
  */
-function CL_LerpViewOrigin(ent: Entity, frac: number): void {
+function clLerpViewOrigin(ent: Entity, frac: number): void {
   let f = frac;
   for (let j = 0; j < 3; j++) {
     const d = ent.msgOrigins[0][j] - ent.msgOrigins[1][j];
@@ -1381,17 +1396,18 @@ function CL_LerpViewOrigin(ent: Entity, frac: number): void {
   }
 }
 
-function CL_LinkPlayers(frac: number): void {
-  const usePrediction = V_UsePrediction();
+/** @see QW/client/cl_ents.c CL_LinkPlayers */
+function clLinkPlayers(frac: number): void {
+  const usePrediction = vUsePrediction();
   const chase = cvarVariableValue("chase_active") !== 0;
 
   for (let j = 0; j < cl.maxclients; j++) {
     const isView = j + 1 === cl.viewentity;
 
     // Use the cl_entities entry for this player slot so Three.js mesh caching works
-    const ent = cl_entities[j + 1];
+    const ent = clEntities[j + 1];
 
-    const pplayer = CL_GetPredictedPlayer(j);
+    const pplayer = clGetPredictedPlayer(j);
     if (pplayer == null) {
       if (isView) {
         ent.model = null; // nothing for R_Mirror to draw
@@ -1405,7 +1421,7 @@ function CL_LinkPlayers(frac: number): void {
     // playback) CL_SetPlayerInfo has already put the server origin on the
     // view entity, which is what V_CalcRefdef uses too.
     if (isView && usePrediction === false) {
-      CL_LerpViewOrigin(ent, frac);
+      clLerpViewOrigin(ent, frac);
     }
     const origin = (isView && usePrediction === false) ?
       ent.origin :
@@ -1428,7 +1444,7 @@ function CL_LinkPlayers(frac: number): void {
     // (WinQuake cl_main.c CL_RelinkEntities, which does this for every
     // entity including cl.viewentity)
     if ((pplayer.effects & 0x0002) !== 0) { // EF_MUZZLEFLASH
-      const dl = CL_AllocDlight(j + 1);
+      const dl = clAllocDlight(j + 1);
       vectorCopy(origin, dl.origin);
       dl.origin[2] += 16;
       angleVectors(_lpAngles, _lpFv, _lpRv, _lpUv);
@@ -1439,12 +1455,12 @@ function CL_LinkPlayers(frac: number): void {
 
       //johnfitz -- assume muzzle flash accompanied by muzzle flare, which looks bad when lerped
       if (r_lerpmodels.value !== 2) {
-        CL_NoLerpMuzzleFlash(j + 1);
+        clNoLerpMuzzleFlash(j + 1);
       }
     }
 
     if ((pplayer.effects & 0x0004) !== 0) { // EF_BRIGHTLIGHT
-      const dl = CL_AllocDlight(j + 1);
+      const dl = clAllocDlight(j + 1);
       dl.origin[0] = origin[0];
       dl.origin[1] = origin[1];
       dl.origin[2] = origin[2] + 16;
@@ -1453,7 +1469,7 @@ function CL_LinkPlayers(frac: number): void {
     }
 
     if ((pplayer.effects & 0x0008) !== 0) { // EF_DIMLIGHT
-      const dl = CL_AllocDlight(j + 1);
+      const dl = clAllocDlight(j + 1);
       dl.origin[0] = origin[0];
       dl.origin[1] = origin[1];
       dl.origin[2] = origin[2];
@@ -1461,7 +1477,7 @@ function CL_LinkPlayers(frac: number): void {
       dl.die = cl.time + 0.001;
     }
 
-    CL_ColorEffectLights(pplayer.effects, j + 1, origin);
+    clColorEffectLights(pplayer.effects, j + 1, origin);
 
     if (pplayer.modelindex <= 0) {
       if (isView) {
@@ -1484,8 +1500,8 @@ function CL_LinkPlayers(frac: number): void {
     ent.frame = pplayer.frame;
     ent.effects = pplayer.effects;
     ent.alpha = pplayer.alpha; //johnfitz -- alpha (svc_playerinfo PF_ALPHA)
-    ent.scale = CL_EntityScale(j + 1); // ICARO_EXT_ENTSCALE (cl_parse.ts)
-    CL_SetLerpFinish(ent, j + 1);
+    ent.scale = clEntityScale(j + 1); // ICARO_EXT_ENTSCALE (cl_parse.ts)
+    clSetLerpFinish(ent, j + 1);
 
     // QW cl_ents.c: ent->colormap = info->translations
     // (NQ cl_parse.c: ent->colormap = cl.scores[i-1].translations)
@@ -1509,7 +1525,7 @@ function CL_LinkPlayers(frac: number): void {
     // Mark as updated
     ent.msgtime = cl.mtime[0];
 
-    CL_PlayerEffects(j + 1, ent); // the view entity's too (QSS)
+    clPlayerEffects(j + 1, ent); // the view entity's too (QSS)
 
     // the player object never gets added (the local player is the camera),
     // unless the chase camera is on (cl_main.c: i == cl.viewentity && !chase_active.value).
@@ -1521,12 +1537,12 @@ function CL_LinkPlayers(frac: number): void {
 
     // object list is full. QW breaks here; continue so a view entity in
     // a later slot is still filled in for R_Mirror.
-    if (cl_state.cl_numvisedicts >= MAX_VISEDICTS) {
+    if (clState.clNumvisedicts >= MAX_VISEDICTS) {
       continue;
     }
 
-    cl_visedicts[cl_state.cl_numvisedicts] = ent;
-    cl_state.cl_numvisedicts++;
+    clVisedicts[clState.clNumvisedicts] = ent;
+    clState.clNumvisedicts++;
   }
 }
 
@@ -1537,11 +1553,12 @@ const _relinkFv = new Float32Array(3);
 const _relinkRv = new Float32Array(3);
 const _relinkUv = new Float32Array(3);
 
-export function CL_RelinkEntities(): void {
+/** @see WinQuake/cl_main.c CL_RelinkEntities */
+export function clRelinkEntities(): void {
   // determine partial update time
-  const frac = CL_LerpPoint();
+  const frac = clLerpPoint();
 
-  cl_state.cl_numvisedicts = 0;
+  clState.clNumvisedicts = 0;
 
   // interpolate player info
   for (let i = 0; i < 3; i++) {
@@ -1572,13 +1589,13 @@ export function CL_RelinkEntities(): void {
   // servers), relink ALL entities using the NQ-style path. Demos recorded
   // by this port contain svc_packetentities/svc_playerinfo, so they use the
   // QW path during playback too (validsequence is reset by CL_ClearState).
-  const usePacketEntities = CL_GetValidSequence() !== 0;
+  const usePacketEntities = clGetValidSequence() !== 0;
 
   // Not in Ironwail: a remote PROTOCOL_ICARO server's players and packet
   // entities are drawn at cl_lerp.ts's render time. CL_LerpPoint's frac
   // still does for demos (the demo sets the pace), a listen host and
   // cl_nolerp.
-  CL_LerpUpdate(
+  clLerpUpdate(
     usePacketEntities && !cls.demoplayback && !cls.timedemo &&
       !localServer().active &&
       cl_nolerp.value === 0,
@@ -1588,15 +1605,15 @@ export function CL_RelinkEntities(): void {
     // QW path: predict player positions and add them to visedicts.
     // Don't extrapolate other players during demo playback: the demo
     // already holds every frame the server sent.
-    CL_SetUpPlayerPrediction(cls.demoplayback === false, frac);
-    CL_LinkPlayers(frac);
+    clSetUpPlayerPrediction(cls.demoplayback === false, frac);
+    clLinkPlayers(frac);
   }
 
   // For QW path, skip player entity slots (they're handled above).
   // For NQ path, process all entities including players.
   const firstRelinkEntity = usePacketEntities ? cl.maxclients + 1 : 1;
-  for (let i = firstRelinkEntity; i < cl.num_entities; i++) {
-    const ent = cl_entities[i];
+  for (let i = firstRelinkEntity; i < cl.numEntities; i++) {
+    const ent = clEntities[i];
     if (ent.model == null) {
       // empty slot
       if (ent.forcelink) {
@@ -1666,11 +1683,11 @@ export function CL_RelinkEntities(): void {
     }
 
     if (ent.effects & 0x0001) { // EF_BRIGHTFIELD
-      cl_particles.entityParticles(ent);
+      clParticles.entityParticles(ent);
     }
 
     if (ent.effects & 0x0002) { // EF_MUZZLEFLASH
-      const dl = CL_AllocDlight(i);
+      const dl = clAllocDlight(i);
       vectorCopy(ent.origin, dl.origin);
       dl.origin[2] += 16;
       angleVectors(ent.angles, _relinkFv, _relinkRv, _relinkUv);
@@ -1682,12 +1699,12 @@ export function CL_RelinkEntities(): void {
 
       //johnfitz -- assume muzzle flash accompanied by muzzle flare, which looks bad when lerped
       if (r_lerpmodels.value !== 2) {
-        CL_NoLerpMuzzleFlash(i);
+        clNoLerpMuzzleFlash(i);
       }
     }
 
     if (ent.effects & 0x0004) { // EF_BRIGHTLIGHT
-      const dl = CL_AllocDlight(i);
+      const dl = clAllocDlight(i);
       vectorCopy(ent.origin, dl.origin);
       dl.origin[2] += 16;
       dl.radius = 400 + (Math.random() * 32 | 0);
@@ -1695,13 +1712,13 @@ export function CL_RelinkEntities(): void {
     }
 
     if (ent.effects & 0x0008) { // EF_DIMLIGHT
-      const dl = CL_AllocDlight(i);
+      const dl = clAllocDlight(i);
       vectorCopy(ent.origin, dl.origin);
       dl.radius = 200 + (Math.random() * 32 | 0);
       dl.die = cl.time + 0.001;
     }
 
-    CL_ColorEffectLights(ent.effects, i, ent.origin);
+    clColorEffectLights(ent.effects, i, ent.origin);
 
     // Deliberate deviation, from QuakeSpasm/Ironwail (cl_main.c
     // CL_RelinkEntities, LERP_RESETMOVE resets the trail): no trail from
@@ -1726,7 +1743,7 @@ export function CL_RelinkEntities(): void {
         trail("tr_knightspike", 5, i, _relinkOldorg, ent.origin);
       } else if (ent.model.flags & 0x01) { // EF_ROCKET
         trail("tr_rocket", 0, i, _relinkOldorg, ent.origin);
-        const dl = CL_AllocDlight(i);
+        const dl = clAllocDlight(i);
         vectorCopy(ent.origin, dl.origin);
         dl.radius = 200;
         dl.die = cl.time + 0.01;
@@ -1745,27 +1762,30 @@ export function CL_RelinkEntities(): void {
       continue;
     }
 
-    if (cl_state.cl_numvisedicts < MAX_VISEDICTS) {
-      cl_visedicts[cl_state.cl_numvisedicts] = ent;
-      cl_state.cl_numvisedicts++;
+    if (clState.clNumvisedicts < MAX_VISEDICTS) {
+      clVisedicts[clState.clNumvisedicts] = ent;
+      clState.clNumvisedicts++;
     }
   }
 
   // Link non-player entities from QW-style packet_entities
   if (usePacketEntities) {
-    CL_LinkPacketEntities(frac);
+    clLinkPacketEntities(frac);
   }
-  CL_EmitStatics();
+  clEmitStatics();
 }
 
-/** Read all incoming data from the server */
-export function CL_ReadFromServer(): number {
+/**
+ * Read all incoming data from the server
+ * @see WinQuake/cl_main.c CL_ReadFromServer
+ */
+export function clReadFromServer(): number {
   cl.oldtime = cl.time;
   cl.time += host_timing.host_frametime;
 
   let ret;
   do {
-    ret = CL_GetMessage();
+    ret = clGetMessage();
 
     if (ret === -1) {
       // Deviation (web-only, see cl_reconnect.ts): a connection lost to a
@@ -1774,9 +1794,9 @@ export function CL_ReadFromServer(): number {
       if (
         cls.netcon != null && cls.netcon.lost === true &&
         !localServer().active &&
-        !cls.demoplayback && CLR_CanReconnect() === true
+        !cls.demoplayback && clrCanReconnect() === true
       ) {
-        CL_Disconnect();
+        clDisconnect();
         return 0;
       }
 
@@ -1787,16 +1807,16 @@ export function CL_ReadFromServer(): number {
       break;
     }
 
-    cl.last_received_message = host_timing.realtime;
-    CL_ParseServerMessage();
+    cl.lastReceivedMessage = host_timing.realtime;
+    clParseServerMessage();
   } while (ret !== 0 && cls.state === ca_connected);
 
   if (cl_shownet.value !== 0) {
     conPrintf("\n");
   }
 
-  CL_RelinkEntities();
-  CL_UpdateTEnts();
+  clRelinkEntities();
+  clUpdateTEnts();
 
   // Client-side prediction (QuakeWorld style)
   // Predicts local player position for responsive movement with low server tick rates
@@ -1804,32 +1824,33 @@ export function CL_ReadFromServer(): number {
   // the viewer's own input, never sent or acknowledged, and the demo's
   // playerinfo already places the recorded player every frame.
   if (!localServer().active && !cls.demoplayback) {
-    CL_PredictMove();
+    clPredictMove();
   } else {
     // When prediction is not running, copy NQ velocity to cl_simvel
     // so V_CalcBob and V_CalcRoll still work for weapon view bobbing
-    vectorCopy(cl.velocity, cl_simvel);
-    cl_state.cl_simonground = cl.onground ? 0 : -1;
+    vectorCopy(cl.velocity, clSimvel);
+    clState.clSimonground = cl.onground ? 0 : -1;
   }
 
   return 0;
 }
 
-export function CL_SendCmd(): void {
+/** @see WinQuake/cl_main.c CL_SendCmd */
+export function clSendCmd(): void {
   if (cls.state !== ca_connected) {
     return;
   }
 
   if (cls.signon === SIGNONS) {
     // get basic movement from keyboard
-    const cmd = new usercmd_t();
-    CL_BaseMove(cmd);
+    const cmd = new Usercmd();
+    clBaseMove(cmd);
 
     // allow mice or other external controllers to add to the move
     IN_Move(cmd);
 
     // send the unreliable message
-    CL_SendMove(cmd);
+    clSendMove(cmd);
   }
 
   if (cls.demoplayback) {
@@ -1854,34 +1875,40 @@ export function CL_SendCmd(): void {
   szClear(cls.message);
 }
 
-const _tracepos_end = new Float32Array(3);
-const _tracepos_hit = new Float32Array(3);
+const _traceposEnd = new Float32Array(3);
+const _traceposHit = new Float32Array(3);
 
-/** QuakeSpasm cl_main.c CL_Tracepos_f: where a trace along the view hits */
-function CL_Tracepos_f(): void {
+/**
+ * QuakeSpasm cl_main.c CL_Tracepos_f: where a trace along the view hits
+ * @see QuakeSpasm Quake/cl_main.c CL_Tracepos_f
+ */
+function clTraceposF(): void {
   if (cls.state !== ca_connected) return;
 
-  vectorMA(r_refdef.vieworg, 8192, vpn, _tracepos_end);
+  vectorMA(r_refdef.vieworg, 8192, vpn, _traceposEnd);
 
   // C prints "didn't hit" for the zeroed endpos of a trace that hit nothing
-  if (!TraceLine(r_refdef.vieworg, _tracepos_end, _tracepos_hit)) {
+  if (!traceLine(r_refdef.vieworg, _traceposEnd, _traceposHit)) {
     conPrintf("Tracepos: trace didn't hit anything\n");
   } else {
     conPrintf(
       "Tracepos: (%i %i %i)\n",
-      _tracepos_hit[0] | 0,
-      _tracepos_hit[1] | 0,
-      _tracepos_hit[2] | 0,
+      _traceposHit[0] | 0,
+      _traceposHit[1] | 0,
+      _traceposHit[2] | 0,
     );
   }
 }
 
-/** QuakeSpasm cl_main.c CL_Viewpos_f: the player's position and view angles */
-function CL_Viewpos_f(): void {
+/**
+ * QuakeSpasm cl_main.c CL_Viewpos_f: the player's position and view angles
+ * @see QuakeSpasm Quake/cl_main.c CL_Viewpos_f
+ */
+function clViewposF(): void {
   if (cls.state !== ca_connected) return;
 
   // no entity before the first update: C prints its zeroed one
-  const ent = cl_entities[cl.viewentity];
+  const ent = clEntities[cl.viewentity];
   const o = ent === undefined ? null : ent.origin;
   const a = cl.viewangles;
   conPrintf(
@@ -1895,18 +1922,19 @@ function CL_Viewpos_f(): void {
   );
 }
 
-export function CL_Init(): void {
+/** @see WinQuake/cl_main.c CL_Init */
+export function clInit(): void {
   szAlloc(cls.message, 1024);
 
   // for cl_input.ts, cl_demo.ts and cl_parse.ts, which don't import this one
-  cl_state.CL_Disconnect = CL_Disconnect;
-  cl_state.CL_ClearState = CL_ClearState;
-  cl_state.CL_SignonReply = CL_SignonReply;
+  clState.clDisconnect = clDisconnect;
+  clState.clClearState = clClearState;
+  clState.clSignonReply = clSignonReply;
 
   // Web-only: reconnect after a lost connection (cl_reconnect.ts)
-  CLR_Init({
+  clrInit({
     connect: async (host: string) => {
-      const ok = await CL_EstablishConnection(host, true);
+      const ok = await clEstablishConnection(host, true);
       if (ok === true) {
         SCR_BeginLoadingPlaque(); // as Host_Reconnect_f does after a connect
       }
@@ -1925,7 +1953,7 @@ export function CL_Init(): void {
         -1,
     giveUp: (reason: string) => {
       conPrintf("%s\n", reason);
-      M_ConnectionError(reason);
+      mConnectionError(reason);
       keyState.keyDest = key_menu;
     },
     now: () => Date.now(),
@@ -1933,9 +1961,9 @@ export function CL_Init(): void {
     clearTimer: (id: ReturnType<typeof setTimeout>) => clearTimeout(id),
   });
 
-  CL_InitInput();
-  CL_InitTEnts();
-  CL_InitPrediction();
+  clInitInput();
+  clInitTEnts();
+  clInitPrediction();
 
   // register our commands
   cvarRegisterVariable(cl_name);
@@ -1957,7 +1985,7 @@ export function CL_Init(): void {
   cvarRegisterVariable(cl_alwaysrun); // QuakeSpasm
   cvarRegisterVariable(cl_shownet);
   cvarRegisterVariable(cl_nolerp);
-  CL_LerpInit();
+  clLerpInit();
   cvarRegisterVariable(freelook); // Ironwail
   cvarRegisterVariable(lookspring);
   cvarRegisterVariable(lookstrafe);
@@ -1968,46 +1996,52 @@ export function CL_Init(): void {
   cvarRegisterVariable(m_forward);
   cvarRegisterVariable(m_side);
 
-  cmdAddCommand("entities", CL_PrintEntities_f);
-  cmdAddCommand("viewpos", CL_Viewpos_f);
-  cmdAddCommand("tracepos", CL_Tracepos_f);
+  cmdAddCommand("entities", clPrintEntitiesF);
+  cmdAddCommand("viewpos", clViewposF);
+  cmdAddCommand("tracepos", clTraceposF);
   // SERVER_OK: quakec_rogue and quakec_ctf teamplay.qc: team-change kick
-  cmdAddCommand("disconnect", CL_Disconnect_f, SERVER_OK);
-  cmdAddCommand("record", CL_Record_f);
-  cmdAddCommand("stop", CL_Stop_f);
-  cmdAddCommand("playdemo", CL_PlayDemo_f);
-  cmdAddCommand("timedemo", CL_TimeDemo_f);
+  cmdAddCommand("disconnect", clDisconnectF, SERVER_OK);
+  cmdAddCommand("record", clRecordF);
+  cmdAddCommand("stop", clStopF);
+  cmdAddCommand("playdemo", clPlayDemoF);
+  cmdAddCommand("timedemo", clTimeDemoF);
 }
 
 // These are imported from cl_input.ts -- declared as stubs for now
 // to avoid circular dependency issues. They will be replaced when cl_input.ts is loaded.
-function CL_InitInput() {
-  CL_InitInput_impl();
+function clInitInput() {
+  clInitInputImpl();
 }
 
 // The game's temp entities (protocol.tempEntities; Quake: cl_tent.ts) and
 // menus (its GameClient; Quake: menu.ts). None before CL_Host_Register.
 
-/** cl_tent.c CL_InitTEnts */
-function CL_InitTEnts() {
+/**
+ * cl_tent.c CL_InitTEnts
+ * @see WinQuake/cl_tent.c CL_InitTEnts
+ */
+function clInitTEnts() {
   const te = game_client_state.tempEntities;
   if (te !== null) te.init();
 }
 
-/** cl_tent.c CL_UpdateTEnts */
-function CL_UpdateTEnts() {
+/**
+ * cl_tent.c CL_UpdateTEnts
+ * @see WinQuake/cl_tent.c CL_UpdateTEnts
+ */
+function clUpdateTEnts() {
   const te = game_client_state.tempEntities;
   if (te !== null) te.update();
 }
 
 /** Web-only menu_join.ts M_ShouldReturnOnError */
-function M_ShouldReturnOnError() {
+function mShouldReturnOnError() {
   const client = game_client_state.client;
   return client !== null && client.shouldReturnOnError();
 }
 
 /** Web-only menu_join.ts M_ConnectionError */
-function M_ConnectionError(reason: string): void {
+function mConnectionError(reason: string): void {
   const client = game_client_state.client;
   if (client !== null) client.connectionError(reason);
 }
@@ -2019,15 +2053,15 @@ import {
   cl_alwaysrun,
   cl_anglespeedkey,
   cl_backspeed,
-  CL_BaseMove,
   cl_forwardspeed,
-  CL_InitInput as CL_InitInput_impl,
   cl_movespeedkey,
   cl_pitchspeed,
-  CL_SendMove,
   cl_sidespeed,
   cl_upspeed,
   cl_yawspeed,
+  clBaseMove,
+  clInitInput as clInitInputImpl,
+  clSendMove,
 } from "./cl_input.ts";
 import {
   IN_Move,

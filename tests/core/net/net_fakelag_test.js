@@ -17,7 +17,7 @@ const { URLCfg_Parse } = await import(
   "../../../src/platform/browser/url_config.ts"
 );
 const { cl, cls } = await import("../../../src/core/client/client.ts");
-const { CL_SendMove } = await import("../../../src/core/client/cl_input.ts");
+const { clSendMove } = await import("../../../src/core/client/cl_input.ts");
 const pred = await import("../../../src/core/client/cl_pred.ts");
 const { host_timing } = await import("../../../src/core/host/host_state.ts");
 const { clc_move } = await import("../../../src/core/common/protocol_defs.ts");
@@ -339,7 +339,7 @@ function playMoves(sock, onSnapshot) {
     upmove: 0,
   };
   try {
-    pred.CL_ResetPrediction();
+    pred.clResetPrediction();
     cls.netcon = sock;
     cl.movemessages = 2; // the first two are never sent
     let answered = 0;
@@ -349,8 +349,8 @@ function playMoves(sock, onSnapshot) {
       netMain.NET_Poll();
       // a reliable takes a transport sequence too
       if (i % 7 === 0) netMain.NET_SendMessage(sock, message(0x100));
-      cl.mtime[0] = pred.CL_GetOutgoingSequence();
-      CL_SendMove(cmd);
+      cl.mtime[0] = pred.clGetOutgoingSequence();
+      clSendMove(cmd);
       for (; answered < outbox.length; answered++) {
         const sent = outbox[answered];
         if (sent.bytes[0] !== clc_move) continue;
@@ -367,7 +367,7 @@ function playMoves(sock, onSnapshot) {
     cl.mtime[0] = old.mtime;
     cl.cmd = old.cmd;
     host_timing.realtime = old.realtime;
-    pred.CL_ResetPrediction();
+    pred.clResetPrediction();
   }
 }
 
@@ -378,7 +378,7 @@ function checkMoveSequences() {
     if (sent.bytes[0] !== clc_move) continue;
     const move = new DataView(sent.bytes.buffer).getFloat32(1, true);
     assertEqual(
-      pred.CL_GetFrame(move).netsequence,
+      pred.clGetFrame(move).netsequence,
       sent.sequence,
       "move " + move,
     );
@@ -393,15 +393,15 @@ Deno.test("a delayed move is acknowledged by the snapshot that answers it", () =
     let snapshots = 0;
     playMoves(sock, (move) => {
       // as CL_RelinkEntities does on parsing a snapshot
-      pred.CL_AcknowledgeTransportSequence(
+      pred.clAcknowledgeTransportSequence(
         sock.ackSequence,
         host_timing.realtime,
       );
-      assertEqual(pred.CL_GetIncomingSequence(), move, "acknowledged move");
+      assertEqual(pred.clGetIncomingSequence(), move, "acknowledged move");
       snapshots++;
       if (snapshots === 30) {
         checkMoveSequences();
-        const ping = pred.CL_CalcPing();
+        const ping = pred.clCalcPing();
         assert(ping >= 200 && ping <= 240, "round trip: " + ping);
       }
     });

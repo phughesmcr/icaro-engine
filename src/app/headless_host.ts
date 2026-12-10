@@ -83,7 +83,7 @@ import {
 import { type ServerWorker, ServerWorker_Start } from "./server_worker_link.ts";
 import type { SW_Mount } from "./server_worker_protocol.ts";
 import { Host_Frame, Host_Init } from "../core/host/host.ts";
-import { CL_Host_Register } from "../core/client/cl_host.ts";
+import { clHostRegister } from "../core/client/cl_host.ts";
 import type { GameChoice } from "../core/game/game_module.ts";
 import { cbufAddText } from "../core/console/cmd.ts";
 import { Mod_SetLoadClientAssets } from "../core/model/mod_shared.ts";
@@ -490,7 +490,7 @@ export async function headless_init(
 
   // No renderer (decision 4): no draw data, external skins, .lit or MD5
   Mod_SetLoadClientAssets(false);
-  const clhost = CL_Host_Register({
+  const clhost = clHostRegister({
     vid,
     renderer: null,
     // The game's client half: its menus, HUD and temp entities

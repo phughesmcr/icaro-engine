@@ -518,11 +518,11 @@ export const PE_UPDATE_MASK = PE_UPDATE_BACKUP - 1;
  * @see QW/client/protocol.h packet_entities_t
  */
 export class PacketEntities {
-  num_entities: number;
+  numEntities: number;
   entities: EntityState[];
 
   constructor() {
-    this.num_entities = 0;
+    this.numEntities = 0;
     this.entities = [];
   }
 

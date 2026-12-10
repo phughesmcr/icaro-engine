@@ -12,13 +12,13 @@ import {
   CONTENTS_WATER,
 } from "../../../src/core/model/bspfile.ts";
 import {
-  PM_HullForBox,
-  PM_HullPointContents,
-  PM_InitBoxHull,
-  PM_PlayerMove,
-  PM_RecursiveHullCheck,
+  pmHullForBox,
+  pmHullPointContents,
+  pmInitBoxHull,
   pmove,
-  pmtrace_t,
+  pmPlayerMove,
+  pmRecursiveHullCheck,
+  PmTrace,
 } from "../../../src/core/client/pmove.ts";
 
 const { svRecursiveHullCheck, Trace } = await import(
@@ -73,7 +73,7 @@ Deno.test("PM_PlayerMove keeps backed-up fraction aligned with endpos", () => {
 
     const start = new Float32Array([1, 10, 0]);
     const end = new Float32Array([-0.01, -10, 0]);
-    const trace = PM_PlayerMove(start, end);
+    const trace = pmPlayerMove(start, end);
 
     if (trace.startsolid === true || trace.allsolid === true) {
       throw new Error("expected an ordinary empty-to-solid trace");
@@ -97,7 +97,7 @@ Deno.test("PM_PlayerMove keeps backed-up fraction aligned with endpos", () => {
     }
 
     if (
-      PM_HullPointContents(hull, hull.firstclipnode, trace.endpos) !==
+      pmHullPointContents(hull, hull.firstclipnode, trace.endpos) !==
         CONTENTS_EMPTY
     ) {
       throw new Error("backed-up end position remained solid");
@@ -161,7 +161,7 @@ Deno.test("PM_HullPointContents matches the object-tree walk on random hulls", (
     const hull = make_hull(rnd);
     for (let n = 0; n < 300; n++) {
       for (let k = 0; k < 3; k++) p[k] = (rnd() - 0.5) * 600;
-      const a = PM_HullPointContents(hull, 0, p);
+      const a = pmHullPointContents(hull, 0, p);
       const b = ref_contents(hull, 0, p);
       if (a !== b) {
         throw new Error(`hull ${h} point ${n}: expected ${b}, got ${a}`);
@@ -177,7 +177,7 @@ Deno.test("PM_HullPointContents matches the object-tree walk on random hulls", (
     const moved = { ...hull, planes };
     for (let n = 0; n < 100; n++) {
       for (let k = 0; k < 3; k++) p[k] = (rnd() - 0.5) * 600;
-      if (PM_HullPointContents(moved, 0, p) !== ref_contents(moved, 0, p)) {
+      if (pmHullPointContents(moved, 0, p) !== ref_contents(moved, 0, p)) {
         throw new Error(`moved hull ${h} point ${n} differs`);
       }
     }
@@ -242,12 +242,12 @@ function ref_box(mins, maxs) {
 }
 
 Deno.test("PM_HullForBox traces match SV_RecursiveHullCheck on a freshly built box after the bounds change", () => {
-  PM_InitBoxHull();
+  pmInitBoxHull();
   let seed = 4242;
   const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
   const mins = new Float32Array(3), maxs = new Float32Array(3);
   const p1 = new Float32Array(3), p2 = new Float32Array(3);
-  const pm = new pmtrace_t();
+  const pm = new PmTrace();
   const sv = new Trace();
   let hits = 0;
 
@@ -257,7 +257,7 @@ Deno.test("PM_HullForBox traces match SV_RecursiveHullCheck on a freshly built b
       mins[k] = -10 - rnd() * 40;
       maxs[k] = 10 + rnd() * 40;
     }
-    const box = PM_HullForBox(mins, maxs);
+    const box = pmHullForBox(mins, maxs);
     const ref = ref_box(mins, maxs);
 
     for (let n = 0; n < 40; n++) {
@@ -267,11 +267,11 @@ Deno.test("PM_HullForBox traces match SV_RecursiveHullCheck on a freshly built b
       }
       reset(pm, true, p2);
       reset(sv, true, p2);
-      PM_RecursiveHullCheck(box, 0, 0, 1, p1, p2, pm);
+      pmRecursiveHullCheck(box, 0, 0, 1, p1, p2, pm);
       svRecursiveHullCheck(ref, 0, 0, 1, p1, p2, sv);
       sameTrace(pm, sv, `box ${b} trace ${n}`);
       if (sv.fraction < 1) hits++;
-      if (PM_HullPointContents(box, 0, p1) !== ref_contents(ref, 0, p1)) {
+      if (pmHullPointContents(box, 0, p1) !== ref_contents(ref, 0, p1)) {
         throw new Error(`box ${b} point ${n}: contents differ`);
       }
     }
@@ -287,7 +287,7 @@ Deno.test("PM_RecursiveHullCheck matches SV_RecursiveHullCheck on random hulls",
   const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
   const p1 = new Float32Array(3);
   const p2 = new Float32Array(3);
-  const pm = new pmtrace_t();
+  const pm = new PmTrace();
   const sv = new Trace();
   let hits = 0, startsolid = 0, allsolid = 0, total = 0;
 
@@ -302,7 +302,7 @@ Deno.test("PM_RecursiveHullCheck matches SV_RecursiveHullCheck on random hulls",
       for (const start_allsolid of [false, true]) {
         reset(pm, start_allsolid, p2);
         reset(sv, start_allsolid, p2);
-        const a = PM_RecursiveHullCheck(hull, 0, 0, 1, p1, p2, pm);
+        const a = pmRecursiveHullCheck(hull, 0, 0, 1, p1, p2, pm);
         const b = svRecursiveHullCheck(hull, 0, 0, 1, p1, p2, sv);
         const where = `hull ${h} trace ${n} allsolid=${start_allsolid}`;
         if (a !== b) {
@@ -346,11 +346,11 @@ function nanTrapHull() {
 Deno.test("PM_RecursiveHullCheck stops at the start for a NaN end instead of hanging", () => {
   const hull = nanTrapHull();
   const start = new Float32Array([-10, 0, 0]);
-  const trace = new pmtrace_t();
+  const trace = new PmTrace();
   trace.allsolid = true;
   trace.fraction = 1;
   trace.endpos.fill(NaN);
-  PM_RecursiveHullCheck(
+  pmRecursiveHullCheck(
     hull,
     0,
     0,

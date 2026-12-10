@@ -15,51 +15,53 @@
 
 import type { Renderer } from "../draw/render_port.ts";
 
-export interface cl_state_t {
+export interface ClState {
   /**
    * Entities in cl_visedicts this frame (cl_main.c). CL_RelinkEntities,
    * CL_UpdateTEnts and R_StoreEfrags append to it, so callers read it afresh.
+   * @see WinQuake/cl_main.c cl_numvisedicts
    */
-  cl_numvisedicts: number;
+  clNumvisedicts: number;
   /**
    * QW cl_parse.c (extern'd in cl_ents.c): the precache index of
    * the game's player model, or -1
+   * @see QW/client/cl_parse.c cl_playerindex
    */
-  cl_playerindex: number;
+  clPlayerindex: number;
   /**
    * Not in C (QW keeps onground in the predicted player_state_t): the
    * predicted onground, -1 in the air, >= 0 on the ground
    */
-  cl_simonground: number;
+  clSimonground: number;
   /** Not in C: true once CL_PredictMove has produced valid output */
-  cl_prediction_active: boolean;
+  clPredictionActive: boolean;
   /**
    * Not in C: the renderer the client was registered with (CL_Host_Register),
    * or null for a host that draws nothing (the headless host, decision 4).
    */
-  cl_renderer: Renderer | null;
+  clRenderer: Renderer | null;
   /**
    * cl_main.c CL_Disconnect (extern'd in client.h), for cl_input.ts,
    * cl_demo.ts and cl_parse.ts, which don't import cl_main.ts (it imports
    * them). CL_Init sets it; before that it does nothing.
    */
-  CL_Disconnect: () => void;
+  clDisconnect: () => void;
   /** cl_main.c CL_ClearState, for cl_parse.ts; set by CL_Init */
-  CL_ClearState: () => void;
+  clClearState: () => void;
   /** cl_main.c CL_SignonReply, for cl_parse.ts; set by CL_Init */
-  CL_SignonReply: () => void;
+  clSignonReply: () => void;
 }
 
-function CL_NotInitialised(): void {}
+function clNotInitialised(): void {}
 
 /** The client state (WinQuake cl_main.c and QW cl_parse.c globals). */
-export const cl_state: cl_state_t = {
-  cl_numvisedicts: 0,
-  cl_playerindex: -1,
-  cl_simonground: -1,
-  cl_prediction_active: false,
-  cl_renderer: null,
-  CL_Disconnect: CL_NotInitialised,
-  CL_ClearState: CL_NotInitialised,
-  CL_SignonReply: CL_NotInitialised,
+export const clState: ClState = {
+  clNumvisedicts: 0,
+  clPlayerindex: -1,
+  clSimonground: -1,
+  clPredictionActive: false,
+  clRenderer: null,
+  clDisconnect: clNotInitialised,
+  clClearState: clNotInitialised,
+  clSignonReply: clNotInitialised,
 };

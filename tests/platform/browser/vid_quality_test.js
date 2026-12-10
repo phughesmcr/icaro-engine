@@ -12,7 +12,7 @@ const THREE = await import("three");
 const glquake = await import("../../../src/render/glquake.ts");
 const gl_rlight = await import("../../../src/render/gl_rlight.ts");
 const r_part = await import("../../../src/render/r_part.ts");
-const { cl, cl_dlights } = await import("../../../src/core/client/client.ts");
+const { cl, clDlights } = await import("../../../src/core/client/client.ts");
 const { r_origin } = await import("../../../src/core/draw/render.ts");
 const { cvarRegisterVariable, cvarFindVar, cvarSet } = await import(
   "../../../src/core/console/cvar.ts"
@@ -23,7 +23,7 @@ const { R_SetParticleLimit, R_GetParticleLimit } = await import(
 const { advancedPages } = await import(
   "../../../src/games/shared/menu/menu_cvars.ts"
 );
-const { TR_BindClient, cl_frame } = await import(
+const { TR_BindClient, clFrame } = await import(
   "../../support/render_bind.js"
 );
 TR_BindClient();
@@ -304,7 +304,7 @@ Deno.test("R_RenderDlights adds at most the dlight cap of coronas, live", () => 
   const oldFlashblend = glquake.gl_flashblend.value;
   const oldTime = cl.time;
   const oldOrigin = new Float32Array(r_origin);
-  const oldLights = cl_dlights.map((light) => ({
+  const oldLights = clDlights.map((light) => ({
     die: light.die,
     radius: light.radius,
     minlight: light.minlight,
@@ -316,42 +316,42 @@ Deno.test("R_RenderDlights adds at most the dlight cap of coronas, live", () => 
     glquake.gl_flashblend.value = 1;
     cl.time = 10;
     r_origin.set([1000, 1000, 1000]);
-    for (const light of cl_dlights) {
+    for (const light of clDlights) {
       light.die = 0;
       light.radius = 0;
     }
 
     for (let i = 0; i < 6; i++) {
-      cl_dlights[i].origin.fill(0);
-      cl_dlights[i].radius = 200;
-      cl_dlights[i].minlight = 32;
-      cl_dlights[i].die = 20;
+      clDlights[i].origin.fill(0);
+      clDlights[i].radius = 200;
+      clDlights[i].minlight = 32;
+      clDlights[i].die = 20;
     }
 
     const count = () =>
       scene.children.filter((c) => c instanceof THREE.Sprite).length;
 
     gl_rlight.R_SetDlightLimit(64);
-    gl_rlight.R_RenderDlights(cl_frame, scene);
+    gl_rlight.R_RenderDlights(clFrame, scene);
     assertEqual(count(), 6, "cap above the count: all drawn");
 
     gl_rlight.R_SetDlightLimit(4);
-    gl_rlight.R_RenderDlights(cl_frame, scene);
+    gl_rlight.R_RenderDlights(clFrame, scene);
     assertEqual(count(), 4, "cap below the count: min( N, cap )");
 
     gl_rlight.R_SetDlightLimit(2);
-    gl_rlight.R_RenderDlights(cl_frame, scene);
+    gl_rlight.R_RenderDlights(clFrame, scene);
     assertEqual(count(), 2, "shrinking the cap removes the extras");
 
     gl_rlight.R_SetDlightLimit(64);
-    gl_rlight.R_RenderDlights(cl_frame, scene);
+    gl_rlight.R_RenderDlights(clFrame, scene);
     assertEqual(count(), 6, "growing it brings them back");
   } finally {
     gl_rlight.R_SetDlightLimit(64);
     glquake.gl_flashblend.value = oldFlashblend;
     cl.time = oldTime;
     r_origin.set(oldOrigin);
-    cl_dlights.forEach((light, i) => {
+    clDlights.forEach((light, i) => {
       light.die = oldLights[i].die;
       light.radius = oldLights[i].radius;
       light.minlight = oldLights[i].minlight;

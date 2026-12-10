@@ -1,7 +1,7 @@
 import { assertEqual, assertNear } from "../../support/assert.js";
 import {
-  PScript_ImportEffectInfo,
-  PScript_ParseParticleFont,
+  pscriptImportEffectInfo,
+  pscriptParseParticleFont,
 } from "../../../src/core/client/part_effectinfo.ts";
 
 const EFFECTS = `/* a block comment
@@ -37,8 +37,8 @@ time 2 3
 `;
 
 Deno.test("effectinfo blocks of one name make a chain, as QSS imports them", () => {
-  const font = PScript_ParseParticleFont("5 0.5 0.25 0.75 0.5\nnot a line\n");
-  const effects = PScript_ImportEffectInfo("effectinfo", EFFECTS, font);
+  const font = pscriptParseParticleFont("5 0.5 0.25 0.75 0.5\nnot a line\n");
+  const effects = pscriptImportEffectInfo("effectinfo", EFFECTS, font);
   assertEqual(effects.map((t) => t.name).join(), "te_gunshot,lamp,other");
 
   const decal = effects[0];

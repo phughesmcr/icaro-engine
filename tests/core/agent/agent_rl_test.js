@@ -28,7 +28,7 @@ import { cbufAddText } from "../../../src/core/console/cmd.ts";
 import { EDICT_NUM, prGetString } from "../../../src/core/progs/progs.ts";
 import { sv } from "../../../src/core/server/server.ts";
 import { svLinkEdict } from "../../../src/core/server/world.ts";
-import { cl_state } from "../../../src/core/client/cl_state.ts";
+import { clState } from "../../../src/core/client/cl_state.ts";
 import { scr_state } from "../../../src/core/draw/scr_state.ts";
 import { r_refdef } from "../../../src/core/draw/render.ts";
 import { GD_MAPS } from "../../../gamedata/game_data.ts";
@@ -512,7 +512,7 @@ Deno.test({
   fn: async () => {
     await call("start", { map: GRUNT_MAP, skill: 1, seed: 1 });
     const count = { frames: 0, reads: [] };
-    cl_state.cl_renderer = counting_renderer(count);
+    clState.clRenderer = counting_renderer(count);
     try {
       await Agent_Step({}, 4);
       assert(count.frames === 4, "drawn tics: " + count.frames);
@@ -531,7 +531,7 @@ Deno.test({
       assert(/needs lockstep/.test(error), "realtime: " + error);
     } finally {
       Agent_Attach("lockstep");
-      cl_state.cl_renderer = null;
+      clState.clRenderer = null;
     }
   },
 });
@@ -547,7 +547,7 @@ Deno.test({
 
     const count = { frames: 0, reads: [] };
     const { width, height } = r_refdef.vrect;
-    cl_state.cl_renderer = counting_renderer(count);
+    clState.clRenderer = counting_renderer(count);
     try {
       r_refdef.vrect.width = 640;
       r_refdef.vrect.height = 480;
@@ -559,7 +559,7 @@ Deno.test({
     } finally {
       r_refdef.vrect.width = width;
       r_refdef.vrect.height = height;
-      cl_state.cl_renderer = null;
+      clState.clRenderer = null;
     }
   },
 });

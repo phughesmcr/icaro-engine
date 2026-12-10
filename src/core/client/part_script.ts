@@ -24,12 +24,12 @@ import { conDPrintf, conPrintf } from "../common/con_print.ts";
 import { Cvar } from "../console/cvar.ts";
 import { applyRamp, ParticleType } from "./part_type.ts";
 import {
-  PScript_ImportEffectInfo,
-  PScript_ParseParticleFont,
+  pscriptImportEffectInfo,
+  pscriptParseParticleFont,
 } from "./part_effectinfo.ts";
-import { CL_AllocDlight } from "./cl_main.ts";
-import { cl, cl_visedicts } from "./client.ts";
-import { cl_state } from "./cl_state.ts";
+import { clAllocDlight } from "./cl_main.ts";
+import { cl, clVisedicts } from "./client.ts";
+import { clState } from "./cl_state.ts";
 import {
   crossProduct,
   rotatePointAroundVector,
@@ -37,15 +37,15 @@ import {
   vectorNormalize,
 } from "../common/mathlib.ts";
 import {
-  PScript_ClearDecals,
-  PScript_ClipDecal,
-  PScript_UpdateDecals,
+  pscriptClearDecals,
+  pscriptClipDecal,
+  pscriptUpdateDecals,
 } from "./part_decal.ts";
 import type { Entity } from "../common/engine_defs.ts";
 import { d_8to24table } from "../../platform/vid_state.ts";
 import { Mod_PointInLeaf } from "../model/model.ts";
 import { mod_brush, type model_t } from "../model/mod_types.ts";
-import { PM_RecursiveHullCheck, pmtrace_t } from "./pmove.ts";
+import { pmRecursiveHullCheck, PmTrace } from "./pmove.ts";
 import {
   CONTENTS_LAVA,
   CONTENTS_SLIME,
@@ -109,7 +109,7 @@ const modelEffects = new Map<string, ModelEffects>();
 /** Models that take none, as a large effect would show them through walls */
 const NO_MODEL_EFFECTS = ["player", "eyes", "flag", "tf_stan", ".bsp", "turr"];
 
-export function PScript_ModelEffects(
+export function pscriptModelEffects(
   model: string,
 ): ModelEffects | undefined {
   return modelEffects.size === 0 ? undefined : modelEffects.get(model);
@@ -147,7 +147,7 @@ function associateEffect(command: string, args: string[]): void {
       }
     }
   }
-  PScript_PrecacheEffect(effect);
+  pscriptPrecacheEffect(effect);
 }
 
 /** What each name without a config resolved to, looked up once */
@@ -169,7 +169,7 @@ function typeKey(config: string, name: string): string {
  * The first loaded type of this name, in any config.
  * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_FindParticleType
  */
-export function PScript_FindParticleType(name: string): ParticleType | null {
+export function pscriptFindParticleType(name: string): ParticleType | null {
   const n = name.toLowerCase();
   if (n.includes(".")) return types.get(n) ?? null;
   let found = named.get(n);
@@ -189,7 +189,7 @@ export function PScript_FindParticleType(name: string): ParticleType | null {
 let typesVersion = 0;
 
 /** Changes whenever the types do, so what holds some can take them again */
-export function PScript_TypesVersion(): number {
+export function pscriptTypesVersion(): number {
   return typesVersion;
 }
 
@@ -417,7 +417,7 @@ function finishType(t: ParticleType): void {
  * config is replaced; `+name` (a chain of effects) is not ported.
  * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_ParseParticleEffectFile
  */
-export function PScript_ParseParticleEffectFile(
+export function pscriptParseParticleEffectFile(
   config: string,
   text: string,
 ): void {
@@ -475,7 +475,7 @@ const implicit = new Set<string>();
  * which is loaded if it isn't.
  * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_FindParticleType
  */
-export function PScript_PrecacheEffect(name: string): void {
+export function pscriptPrecacheEffect(name: string): void {
   const dot = name.indexOf(".");
   if (dot <= 0) return;
   const config = name.slice(0, dot);
@@ -504,13 +504,13 @@ async function readFile(path: string): Promise<string | null> {
 }
 
 /** The types of an effectinfo file, with the pictures of its atlas */
-export function PScript_AddEffectInfo(
+export function pscriptAddEffectInfo(
   config: string,
   text: string,
   fontText: string | null,
 ): void {
-  const font = PScript_ParseParticleFont(fontText);
-  for (const t of PScript_ImportEffectInfo(config, text, font)) {
+  const font = pscriptParseParticleFont(fontText);
+  for (const t of pscriptImportEffectInfo(config, text, font)) {
     types.set(t.key, t);
   }
   forgetLookups();
@@ -528,12 +528,12 @@ async function loadConfigs(
       await readFile(`${name}.cfg`);
     if (generation !== loadGeneration) return;
     if (text !== null) {
-      PScript_ParseParticleEffectFile(name, text);
+      pscriptParseParticleEffectFile(name, text);
     } else if (name === "effectinfo" || name.startsWith("effectinfo_")) {
       text = await readFile(`${name}.txt`);
       const font = await readFile("particles/particlefont.txt");
       if (generation !== loadGeneration) return;
-      if (text !== null) PScript_AddEffectInfo(name, text, font);
+      if (text !== null) pscriptAddEffectInfo(name, text, font);
     }
   }
 }
@@ -543,7 +543,7 @@ async function loadConfigs(
  * either. The files may arrive later (loose files are fetched on demand).
  * @see Quakespasm-Spiked Quake/r_part_fte.c R_ParticleDesc_Callback
  */
-export function PScript_EnsureConfigs(world: model_t | null): void {
+export function pscriptEnsureConfigs(world: model_t | null): void {
   const desc = r_particledesc.string;
   if (desc === loadedDesc && world === loadedWorld) return;
   if (loadedDesc !== null && desc !== loadedDesc) {
@@ -554,7 +554,7 @@ export function PScript_EnsureConfigs(world: model_t | null): void {
       if (dot > 0) implicit.add(name.slice(0, dot));
     });
   }
-  PScript_ClearParticles();
+  pscriptClearParticles();
   loadedDesc = desc;
   loadedWorld = world;
   const map = world === null ?
@@ -571,7 +571,7 @@ export function PScript_EnsureConfigs(world: model_t | null): void {
 }
 
 /** Changes whenever the types are dropped, so what they use can be reloaded */
-export function PScript_Generation(): number {
+export function pscriptGeneration(): number {
   return loadGeneration;
 }
 
@@ -635,13 +635,16 @@ function sizePool(): void {
   trails.clear();
 }
 
-/** Drops the particles and the types, as for a new map */
-export function PScript_ClearParticles(): void {
+/**
+ * Drops the particles and the types, as for a new map
+ * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_ClearParticles
+ */
+export function pscriptClearParticles(): void {
   particles.count = 0;
   particles.type.fill(null);
   trails.clear();
   emitters.clear();
-  PScript_ClearDecals();
+  pscriptClearDecals();
   modelEffects.clear();
   types.clear();
   forgetLookups();
@@ -697,7 +700,7 @@ function cutMark(
   vectorNormalize(_tangent1);
   vectorNormalize(_tangent2);
 
-  PScript_ClipDecal(
+  pscriptClipDecal(
     t,
     entity?.model ?? world,
     entity,
@@ -765,7 +768,7 @@ function spawnDecal(
 }
 
 /** Spawns a type's whole chain, for what holds the type itself */
-export function PScript_RunType(
+export function pscriptRunType(
   org: Float32Array,
   dir: Float32Array,
   count: number,
@@ -806,7 +809,7 @@ function spawnLight(
   time: number,
   key: number,
 ): void {
-  const light = CL_AllocDlight(key);
+  const light = clAllocDlight(key);
   light.origin.set(org);
   light.radius = t.lightRadius;
   light.minlight = 0;
@@ -984,7 +987,7 @@ const PE_COLOUR = Array.from({ length: 256 }, (_, i) => "pe_" + i);
  * takes it, and the caller draws id's.
  * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_RunParticleEffect
  */
-export function PScript_RunParticle(
+export function pscriptRunParticle(
   world: model_t | null,
   org: Float32Array,
   dir: Float32Array,
@@ -992,12 +995,12 @@ export function PScript_RunParticle(
   count: number,
   time: number,
 ): boolean {
-  PScript_EnsureConfigs(world);
-  let t = PScript_FindParticleType(PE_COLOUR[color & 255]);
+  pscriptEnsureConfigs(world);
+  let t = pscriptFindParticleType(PE_COLOUR[color & 255]);
   if (t === null) {
-    if (count > 130) t = PScript_FindParticleType("pe_size3");
-    if (t === null && count > 20) t = PScript_FindParticleType("pe_size2");
-    t ??= PScript_FindParticleType("pe_default");
+    if (count > 130) t = pscriptFindParticleType("pe_size3");
+    if (t === null && count > 20) t = pscriptFindParticleType("pe_size2");
+    t ??= pscriptFindParticleType("pe_default");
     if (t === null) return false;
     t.colorIndex = color & ~7;
     t.colorRand = 8;
@@ -1011,7 +1014,7 @@ export function PScript_RunParticle(
  * draws id's. `dir` null stands still.
  * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_RunParticleEffectTypeString
  */
-export function PScript_RunEffect(
+export function pscriptRunEffect(
   world: model_t | null,
   name: string,
   org: Float32Array,
@@ -1019,8 +1022,8 @@ export function PScript_RunEffect(
   count: number,
   time: number,
 ): boolean {
-  PScript_EnsureConfigs(world);
-  const t = PScript_FindParticleType(name);
+  pscriptEnsureConfigs(world);
+  const t = pscriptFindParticleType(name);
   if (t === null) return false;
   runEffect(org, dir, count, t, -1, time);
   return true;
@@ -1073,7 +1076,7 @@ const emitters = new Map<number, number[]>();
  * light, `name` is lower case.
  * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_RunParticleEffectState
  */
-export function PScript_Emit(
+export function pscriptEmit(
   world: model_t | null,
   name: string,
   key: number,
@@ -1083,8 +1086,8 @@ export function PScript_Emit(
   time: number,
 ): boolean {
   sizePool();
-  PScript_EnsureConfigs(world);
-  const head = PScript_FindParticleType(name);
+  pscriptEnsureConfigs(world);
+  const head = pscriptFindParticleType(name);
   if (head === null) return false;
   if (frametime <= 0) return true;
   let owed = emitters.get(key);
@@ -1132,7 +1135,7 @@ const _trailOrg = new Float32Array(3);
  * dynamic light (0 any free one), `name` is lower case.
  * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_ParticleTrail
  */
-export function PScript_Trail(
+export function pscriptTrail(
   world: model_t | null,
   name: string,
   key: number,
@@ -1143,8 +1146,8 @@ export function PScript_Trail(
   lightKey = key,
 ): boolean {
   sizePool();
-  PScript_EnsureConfigs(world);
-  const head = PScript_FindParticleType(name);
+  pscriptEnsureConfigs(world);
+  const head = pscriptFindParticleType(name);
   if (head === null) return false;
   // paused: no trail at all
   if (frametime <= 0) return true;
@@ -1231,9 +1234,9 @@ function findWeatherType(
   const id = colour * 2 + (effect === "snow" ? 1 : 0);
   let found = weatherTypes.get(id);
   if (found === undefined) {
-    const own = PScript_FindParticleType(`te_${effect}_${colour}`);
-    const type = own ?? PScript_FindParticleType(`te_${effect}`) ??
-      PScript_FindParticleType("pe_default");
+    const own = pscriptFindParticleType(`te_${effect}_${colour}`);
+    const type = own ?? pscriptFindParticleType(`te_${effect}`) ??
+      pscriptFindParticleType("pe_default");
     found = { type, palette: own === null };
     weatherTypes.set(id, found);
   }
@@ -1246,7 +1249,7 @@ function findWeatherType(
  * two coloured from the palette. With none loaded, nothing is spawned.
  * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_RunParticleWeather
  */
-export function PScript_RunParticleWeather(
+export function pscriptRunParticleWeather(
   world: model_t | null,
   mins: Float32Array,
   maxs: Float32Array,
@@ -1257,7 +1260,7 @@ export function PScript_RunParticleWeather(
   time: number,
 ): void {
   sizePool();
-  PScript_EnsureConfigs(world);
+  pscriptEnsureConfigs(world);
   const found = findWeatherType(effect, colour);
   const t = found.type;
   if (t === null) return;
@@ -1312,7 +1315,7 @@ function remove(n: number): void {
   p.type[last] = null;
 }
 
-const _trace = new pmtrace_t();
+const _trace = new PmTrace();
 const _start = new Float32Array(3);
 const _end = new Float32Array(3);
 const _normal = new Float32Array(3);
@@ -1329,8 +1332,8 @@ let brushCount = -1;
 
 function gatherBrushes(world: model_t): void {
   brushCount = 0;
-  for (let i = 0; i < cl_state.cl_numvisedicts; i++) {
-    const ent = cl_visedicts[i];
+  for (let i = 0; i < clState.clNumvisedicts; i++) {
+    const ent = clVisedicts[i];
     const model = ent?.model;
     if (model == null || model === world || model.type !== mod_brush) continue;
     brushes[brushCount++] = ent!;
@@ -1361,7 +1364,7 @@ function traceModel(
   _trace.fraction = 1;
   _trace.endpos.set(_relEnd);
   const hull = model.hulls[0];
-  PM_RecursiveHullCheck(
+  pmRecursiveHullCheck(
     hull,
     hull.firstclipnode,
     0,
@@ -1413,7 +1416,7 @@ function traceBrushes(world: model_t): boolean {
  * type clips against the world and its brush entities.
  * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_DrawParticleTypes
  */
-export function PScript_UpdateParticles(
+export function pscriptUpdateParticles(
   world: model_t | null,
   frametime: number,
   time: number,
@@ -1422,7 +1425,7 @@ export function PScript_UpdateParticles(
   if (particles.capacity !== 0) sizePool();
   const p = particles;
   if (frametime <= 0) return;
-  PScript_UpdateDecals(frametime, time);
+  pscriptUpdateDecals(frametime, time);
 
   brushCount = -1;
   flurryTime -= frametime;

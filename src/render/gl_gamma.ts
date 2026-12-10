@@ -161,13 +161,13 @@ export function R_GammaCorrect(): void {
     gammaUniforms.uDither.value = softemu === SOFTEMU_FINE ?
       SOFTEMU_NOISESCALE :
       0;
-    const v_blend = r_bound.r_frame.v_blend;
-    if (v_blend[3] !== 0 && gl_polyblend.value !== 0) {
+    const vBlend = r_bound.r_frame.vBlend;
+    if (vBlend[3] !== 0 && gl_polyblend.value !== 0) {
       gammaUniforms.uBlendColor.value.set(
-        v_blend[0],
-        v_blend[1],
-        v_blend[2],
-        v_blend[3],
+        vBlend[0],
+        vBlend[1],
+        vBlend[2],
+        vBlend[3],
       );
     } else {
       gammaUniforms.uBlendColor.value.set(0, 0, 0, 0);

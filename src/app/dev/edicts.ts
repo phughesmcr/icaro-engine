@@ -21,13 +21,8 @@
 // cl_entities has at that number: current says whether the last server message
 // updated it.
 
-import { cl_state } from "../../core/client/cl_state.ts";
-import {
-  cl,
-  cl_entities,
-  cl_visedicts,
-  cls,
-} from "../../core/client/client.ts";
+import { clState } from "../../core/client/cl_state.ts";
+import { cl, clEntities, cls, clVisedicts } from "../../core/client/client.ts";
 import { ca_connected, SIGNONS } from "../../core/host/client_host.ts";
 import {
   ENTALPHA_ENCODE,
@@ -285,17 +280,17 @@ function Dev_State(s: EntityState): dev_state_t {
 }
 
 function Dev_Drawn(ent: Entity): boolean {
-  for (let i = 0; i < cl_state.cl_numvisedicts; i++) {
-    if (cl_visedicts[i] === ent) return true;
+  for (let i = 0; i < clState.clNumvisedicts; i++) {
+    if (clVisedicts[i] === ent) return true;
   }
   return false;
 }
 
 function Dev_ClientEntity(num: number): dev_client_entity_t | null {
   if (cls.state !== ca_connected || cls.signon !== SIGNONS) return null;
-  if (num >= cl_entities.length) return null;
+  if (num >= clEntities.length) return null;
 
-  const e = cl_entities[num];
+  const e = clEntities[num];
   return {
     model: e.model !== null ? e.model.name : null,
     frame: e.frame,

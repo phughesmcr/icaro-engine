@@ -12,7 +12,7 @@ import {
   cls,
   SIGNONS,
 } from "../../../src/core/client/client.ts";
-import { cl_state } from "../../../src/core/client/cl_state.ts";
+import { clState } from "../../../src/core/client/cl_state.ts";
 import {
   _Host_FilterTime,
   _Host_NetFrame,
@@ -25,26 +25,26 @@ import {
   Host_WorkerFrame,
 } from "../../../src/core/host/host.ts";
 import {
-  CL_AccumulateCmd,
   cl_yawspeed,
-  in_mlook,
-  in_right,
-  in_strafe,
+  clAccumulateCmd,
+  inMlook,
+  inRight,
+  inStrafe,
 } from "../../../src/core/client/cl_input.ts";
 import { freelook } from "../../../src/core/client/cl_shared.ts";
 import {
-  CL_AcknowledgeCommand,
-  CL_InitPrediction,
-  CL_PredictMove,
-  CL_ResetPrediction,
-  CL_SetServerState,
-  cl_simorg,
-  CL_StoreCommand,
+  clAcknowledgeCommand,
+  clInitPrediction,
+  clPredictMove,
+  clResetPrediction,
+  clSetServerState,
+  clSimorg,
+  clStoreCommand,
 } from "../../../src/core/client/cl_pred.ts";
 import { host_timing } from "../../../src/core/host/host_state.ts";
 // cl_main.ts registers the input port; the client's lower modules no longer
 // import it (CL_Host_Register does)
-import { CL_SendCmd } from "../../../src/core/client/cl_main.ts";
+import { clSendCmd } from "../../../src/core/client/cl_main.ts";
 import { TC_BindClientHost } from "../../support/client_host_bind.js";
 
 const I = HOST_NETINTERVAL;
@@ -327,19 +327,19 @@ function turnFor(mlook) {
   const oldMoves = cl.movemessages;
   const oldCmd = cl.cmd;
   const oldYaw = cl.viewangles[1];
-  const oldRight = in_right.state;
-  const oldMlook = in_mlook.state;
+  const oldRight = inRight.state;
+  const oldMlook = inMlook.state;
   const oldFreelook = freelook.value;
   // _Host_NetFrame sends and accumulates commands through the ClientHost
   const unbind = TC_BindClientHost({
-    sendCmd: CL_SendCmd,
-    accumulateCmd: CL_AccumulateCmd,
+    sendCmd: clSendCmd,
+    accumulateCmd: clAccumulateCmd,
   });
   try {
     cls.state = ca_connected;
     cls.signon = SIGNONS;
-    in_right.state = 1;
-    in_mlook.state = mlook ? 1 : 0;
+    inRight.state = 1;
+    inMlook.state = mlook ? 1 : 0;
     freelook.value = mlook ? 1 : 0;
     cl.viewangles[1] = 0;
     let turned = 0;
@@ -363,8 +363,8 @@ function turnFor(mlook) {
     cl.movemessages = oldMoves;
     cl.cmd = oldCmd;
     cl.viewangles[1] = oldYaw;
-    in_right.state = oldRight;
-    in_mlook.state = oldMlook;
+    inRight.state = oldRight;
+    inMlook.state = oldMlook;
     freelook.value = oldFreelook;
     unbind();
   }
@@ -389,32 +389,32 @@ Deno.test("CL_AccumulateCmd turns the view only while the mouse turns it", () =>
   const oldState = cls.state;
   const oldSignon = cls.signon;
   const oldYaw = cl.viewangles[1];
-  const oldRight = in_right.state;
-  const oldStrafe = in_strafe.state;
-  const oldMlook = in_mlook.state;
+  const oldRight = inRight.state;
+  const oldStrafe = inStrafe.state;
+  const oldMlook = inMlook.state;
   try {
     cls.state = ca_connected;
     cls.signon = SIGNONS;
-    in_right.state = 1;
-    in_mlook.state = 1;
+    inRight.state = 1;
+    inMlook.state = 1;
     cl.viewangles[1] = 90;
-    if (CL_AccumulateCmd() !== true || !(cl.viewangles[1] < 90)) {
+    if (clAccumulateCmd() !== true || !(cl.viewangles[1] < 90)) {
       throw new Error(`+mlook frame did not turn: yaw ${cl.viewangles[1]}`);
     }
 
     // +strafe: the mouse moves the player, so wait for CL_SendCmd
-    in_strafe.state = 1;
+    inStrafe.state = 1;
     cl.viewangles[1] = 90;
-    if (CL_AccumulateCmd() !== false || cl.viewangles[1] !== 90) {
+    if (clAccumulateCmd() !== false || cl.viewangles[1] !== 90) {
       throw new Error("+strafe frame turned the view");
     }
   } finally {
     cls.state = oldState;
     cls.signon = oldSignon;
     cl.viewangles[1] = oldYaw;
-    in_right.state = oldRight;
-    in_strafe.state = oldStrafe;
-    in_mlook.state = oldMlook;
+    inRight.state = oldRight;
+    inStrafe.state = oldStrafe;
+    inMlook.state = oldMlook;
   }
 });
 
@@ -453,7 +453,7 @@ let initialised = false;
 function withIsolatedPrediction(fn) {
   if (initialised === false) {
     initialised = true;
-    CL_InitPrediction();
+    clInitPrediction();
   }
 
   const oldWorld = cl.worldmodel;
@@ -461,7 +461,7 @@ function withIsolatedPrediction(fn) {
   const oldHealth = cl.stats[0];
   const oldAngles = cl.viewangles.slice();
   try {
-    CL_ResetPrediction();
+    clResetPrediction();
     cl.worldmodel = {
       name: "maps/test.bsp",
       hulls: [floorHull(0), floorHull(24)],
@@ -474,7 +474,7 @@ function withIsolatedPrediction(fn) {
   } finally {
     host_timing.host_netinterval = 0;
     host_timing.host_netaccum = 0;
-    CL_ResetPrediction();
+    clResetPrediction();
     cl.worldmodel = oldWorld;
     cl.viewentity = oldView;
     cl.stats[0] = oldHealth;
@@ -484,17 +484,17 @@ function withIsolatedPrediction(fn) {
 
 // Acknowledged state on the floor, then n commands moving forward
 function setupCommands(n) {
-  CL_SetServerState(new Float32Array([0, 0, 24]), new Float32Array(3), true);
-  CL_StoreCommand(forwardCmd(0), -2); // sequence 0, the acknowledged one
+  clSetServerState(new Float32Array([0, 0, 24]), new Float32Array(3), true);
+  clStoreCommand(forwardCmd(0), -2); // sequence 0, the acknowledged one
   for (let i = 0; i < n; i++) {
-    CL_StoreCommand(forwardCmd(I * 1000), -1 + i * 0.001);
+    clStoreCommand(forwardCmd(I * 1000), -1 + i * 0.001);
   }
 }
 
 function predictAt(accum) {
   host_timing.host_netaccum = accum;
-  CL_PredictMove();
-  return cl_simorg[0];
+  clPredictMove();
+  return clSimorg[0];
 }
 
 Deno.test("isolated prediction moves the view between ticks and runs on into the next command", () => {
@@ -520,7 +520,7 @@ Deno.test("isolated prediction moves the view between ticks and runs on into the
 
     // the next tick sends one interval with the same input; the view right
     // after it is where the partial move had it just before
-    CL_StoreCommand(forwardCmd(I * 1000), 0.5);
+    clStoreCommand(forwardCmd(I * 1000), 0.5);
     const afterTick = predictAt(0);
     assertNear(afterTick, fullTick, 1e-3, "view across the tick");
   });
@@ -529,8 +529,8 @@ Deno.test("isolated prediction moves the view between ticks and runs on into the
 Deno.test("isolated prediction runs on from the server state once every command is acknowledged", () => {
   withIsolatedPrediction(() => {
     setupCommands(1);
-    CL_AcknowledgeCommand(1); // the newest command; nothing left to predict
-    CL_SetServerState(
+    clAcknowledgeCommand(1); // the newest command; nothing left to predict
+    clSetServerState(
       new Float32Array([0, 0, 24]),
       new Float32Array([100, 0, 0]),
       true,
@@ -548,16 +548,16 @@ Deno.test("isolated prediction runs on from the server state once every command 
 
 Deno.test("isolated prediction leaves the view alone before any command is stored", () => {
   withIsolatedPrediction(() => {
-    CL_SetServerState(
+    clSetServerState(
       new Float32Array([0, 0, 24]),
       new Float32Array([100, 0, 0]),
       true,
     );
     predictAt(I / 2);
-    if (cl_state.cl_prediction_active !== false || cl_simorg[0] !== 0) {
+    if (clState.clPredictionActive !== false || clSimorg[0] !== 0) {
       throw new Error(
-        `predicted from an unused frame: active ${cl_state.cl_prediction_active}, x ${
-          cl_simorg[0]
+        `predicted from an unused frame: active ${clState.clPredictionActive}, x ${
+          clSimorg[0]
         }`,
       );
     }

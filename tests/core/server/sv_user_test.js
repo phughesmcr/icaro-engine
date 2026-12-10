@@ -39,11 +39,11 @@ import {
 import { svWriteMovevars } from "../../../src/core/server/sv_main.ts";
 import {
   movevars,
-  PlayerMove,
+  playerMove,
   PM_MOVETYPE_NOCLIP,
   pmove,
 } from "../../../src/core/client/pmove.ts";
-import { CL_InitPrediction } from "../../../src/core/client/cl_pred.ts";
+import { clInitPrediction } from "../../../src/core/client/cl_pred.ts";
 import { host_state, host_timing } from "../../../src/core/host/host_state.ts";
 
 // A client's usercmd_t is a struct inside client_t in C (server.h), zeroed by
@@ -181,7 +181,7 @@ function clientFrame(origin, velocity, viewangles, move, dt) {
   pmove.cmd.sidemove = move[1];
   pmove.cmd.upmove = move[2];
   pmove.cmd.buttons = 0;
-  PlayerMove();
+  playerMove();
   origin.set(pmove.origin);
   velocity.set(pmove.velocity);
 }
@@ -278,7 +278,7 @@ function initPrediction() {
   }
   initialised = true;
   try {
-    CL_InitPrediction();
+    clInitPrediction();
   } catch (e) {
     // cvar / command registration may already have happened in this isolate
     void e;

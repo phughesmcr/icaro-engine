@@ -19,8 +19,8 @@ import {
   M_ToggleMenu_f,
 } from "../shared/menu/menu_dispatch.ts";
 import {
-  M_ConnectionError,
-  M_ShouldReturnOnError,
+  mConnectionError,
+  mShouldReturnOnError,
 } from "../shared/menu/menu_join.ts";
 import {
   Sbar_Changed,
@@ -56,7 +56,7 @@ import type {
  * view.c V_CalcPowerupCshift's item checks: the powerup colour shift for the
  * item bits, written into cl.cshifts[CSHIFT_POWERUP]
  */
-function V_CalcPowerupCshift(items: number, cshift: ClientCshift) {
+function vCalcPowerupCshift(items: number, cshift: ClientCshift) {
   if (items & IT_QUAD) {
     cshift.destcolor[0] = 0;
     cshift.destcolor[1] = 0;
@@ -104,8 +104,8 @@ const quakeClient: GameClient = {
   menuMain: M_Menu_Main_f,
   menuState: M_AgentState,
   loadPics: M_LoadPics,
-  shouldReturnOnError: M_ShouldReturnOnError,
-  connectionError: M_ConnectionError,
+  shouldReturnOnError: mShouldReturnOnError,
+  connectionError: mConnectionError,
   hudLines: SCR_HudLines,
   hudLayoutChanged: SCR_HudLayoutChanged,
   hudChanged: Sbar_Changed,
@@ -113,7 +113,7 @@ const quakeClient: GameClient = {
   drawIntermission: Sbar_IntermissionOverlay,
   drawFinale: Sbar_FinaleOverlay,
   drawMenu: M_Draw,
-  powerupCshift: V_CalcPowerupCshift,
+  powerupCshift: vCalcPowerupCshift,
   hidesViewModel: V_HidesViewModel,
   updateScreen: SCR_UpdateScreen,
   beginLoadingPlaque: SCR_BeginLoadingPlaque,

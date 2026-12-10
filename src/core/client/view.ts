@@ -34,7 +34,7 @@ import { localServer } from "../host/local_server.ts";
 import { r_refdef } from "../draw/render.ts";
 import {
   cl,
-  cl_entities,
+  clEntities,
   cls,
   CSHIFT_BONUS,
   CSHIFT_CONTENTS,
@@ -48,21 +48,21 @@ import { conState } from "../console/con_state.ts";
 import { scr_viewsize } from "../draw/scr_state.ts";
 import { game_client_state } from "../game/game_client.ts";
 import {
-  CL_GetPredictedPlayer,
-  CL_GetValidSequence,
   cl_nopred,
-  cl_simangles,
-  cl_simorg,
-  cl_simsmooth,
-  cl_simvel,
+  clGetPredictedPlayer,
+  clGetValidSequence,
+  clSimangles,
+  clSimorg,
+  clSimsmooth,
+  clSimvel,
 } from "./cl_pred.ts";
 import { PF_NOCLIP } from "../common/protocol_defs.ts";
 import { isXRActive } from "../../platform/vid_state.ts";
 import { INPUT_RegisterPort } from "../../platform/ports/input_port.ts";
-import { cl_frame, v_blend } from "./cl_frame.ts";
-import { cl_state } from "./cl_state.ts";
+import { clFrame, vBlend } from "./cl_frame.ts";
+import { clState } from "./cl_state.ts";
 
-export { v_blend };
+export { vBlend };
 
 // Lazy-loaded Chase_Update (avoids circular dependency: in_web.ts → view.ts → chase.ts → client.ts)
 let _Chase_Update: (() => void) | null = null;
@@ -143,7 +143,8 @@ const gl_cshiftpercent_powerup = new Cvar(
   URL_SAFE,
 );
 // indexed by CSHIFT_CONTENTS, CSHIFT_DAMAGE, CSHIFT_BONUS, CSHIFT_POWERUP
-const cshiftpercent_cvars = [
+/** @see QuakeSpasm Quake/view.c cshiftpercent_cvars */
+const cshiftpercentCvars = [
   gl_cshiftpercent_contents,
   gl_cshiftpercent_damage,
   gl_cshiftpercent_bonus,
@@ -166,25 +167,29 @@ export const r_viewmodel_quake = new Cvar(
 //johnfitz -- copied from cl.punchangle. 0 is current, 1 is previous value.
 // Never the same unless the map just loaded. v_punchtime is Ironwail's
 // cl.punchtime, kept here because client_state_t lives in client.ts.
-const v_punchangles = [new Float32Array(3), new Float32Array(3)];
-let v_punchtime = 0;
+/** @see QuakeSpasm Quake/view.c v_punchangles */
+const vPunchangles = [new Float32Array(3), new Float32Array(3)];
+let vPunchtime = 0;
 
-let v_dmg_time = 0;
-let v_dmg_roll = 0;
-let v_dmg_pitch = 0;
+/** @see WinQuake/view.c v_dmg_time */
+let vDmgTime = 0;
+/** @see WinQuake/view.c v_dmg_roll */
+let vDmgRoll = 0;
+/** @see WinQuake/view.c v_dmg_pitch */
+let vDmgPitch = 0;
 
 // Cached buffers for V_ParseDamage (Golden Rule #4)
-const _damage_from = new Float32Array(3);
-const _damage_forward = new Float32Array(3);
-const _damage_right = new Float32Array(3);
-const _damage_up = new Float32Array(3);
+const _damageFrom = new Float32Array(3);
+const _damageForward = new Float32Array(3);
+const _damageRight = new Float32Array(3);
+const _damageUp = new Float32Array(3);
 
 // Cached buffers for V_CalcRefdef (Golden Rule #4)
-const _calcrefdef_forward = new Float32Array(3);
-const _calcrefdef_right = new Float32Array(3);
-const _calcrefdef_up = new Float32Array(3);
-const _calcrefdef_angles = new Float32Array(3);
-const _calcrefdef_origin = new Float32Array(3);
+const _calcrefdefForward = new Float32Array(3);
+const _calcrefdefRight = new Float32Array(3);
+const _calcrefdefUp = new Float32Array(3);
+const _calcrefdefAngles = new Float32Array(3);
+const _calcrefdefOrigin = new Float32Array(3);
 
 /**
  * True when the view should follow the QuakeWorld-style predicted state
@@ -193,23 +198,24 @@ const _calcrefdef_origin = new Float32Array(3);
  * playback; there the view uses cl_entities[cl.viewentity] and cl state,
  * as WinQuake's view.c does.
  */
-export function V_UsePrediction(): boolean {
+export function vUsePrediction(): boolean {
   return (localServer().active === false) && (cls.demoplayback === false) &&
-    (cl_nopred.value === 0) && cl_state.cl_prediction_active;
+    (cl_nopred.value === 0) && clState.clPredictionActive;
 }
 
 // V_CalcBob
 let _bobtime = 0;
 let _bob = 0;
 
-export function V_CalcBob(): number {
+/** @see WinQuake/view.c V_CalcBob */
+export function vCalcBob(): number {
   // Deliberate deviation, from Ironwail (view.c V_CalcBob): id divides by
   // cl_bobcycle, so "cl_bobcycle 0" made the view NaN.
   if (cl_bobcycle.value === 0) { // Avoid divide-by-zero, don't bob
     return 0;
   }
 
-  if (V_UsePrediction() === false) {
+  if (vUsePrediction() === false) {
     // WinQuake view.c V_CalcBob: phase from cl.time, server velocity,
     // keeps bobbing while airborne
     let cycle = cl.time -
@@ -239,7 +245,7 @@ export function V_CalcBob(): number {
   // spectator state (cl.spectator was never written), so the check is gone.
 
   // QuakeWorld: when in air, keep returning old bob value
-  if (cl_state.cl_simonground === -1) {
+  if (clState.clSimonground === -1) {
     return _bob;
   }
 
@@ -256,7 +262,7 @@ export function V_CalcBob(): number {
   // bob is proportional to SIMULATED velocity in the xy plane
   // (don't count Z, or jumping messes it up)
   // QuakeWorld uses cl.simvel for predicted velocity
-  _bob = Math.sqrt(cl_simvel[0] * cl_simvel[0] + cl_simvel[1] * cl_simvel[1]) *
+  _bob = Math.sqrt(clSimvel[0] * clSimvel[0] + clSimvel[1] * clSimvel[1]) *
     cl_bob.value;
   _bob = _bob * 0.3 + _bob * 0.7 * Math.sin(cycle);
   if (_bob > 4) {
@@ -276,7 +282,8 @@ const v_centerspeed = new Cvar(
   URL_SAFE,
 );
 
-export function V_StartPitchDrift(): void {
+/** @see WinQuake/view.c V_StartPitchDrift */
+export function vStartPitchDrift(): void {
   if (cl.laststop === cl.time) {
     return; // something else is keeping it from drifting
   }
@@ -292,29 +299,29 @@ export function V_StartPitchDrift(): void {
  * From Ironwail (cl_parse.c CL_ParseClientdata): remember the previous
  * punchangle and when it changed, for v_gunkick 2.
  */
-export function V_UpdatePunchAngles(): void {
-  const cur = v_punchangles[0];
+export function vUpdatePunchAngles(): void {
+  const cur = vPunchangles[0];
   if (
     cur[0] !== cl.punchangle[0] || cur[1] !== cl.punchangle[1] ||
     cur[2] !== cl.punchangle[2]
   ) {
-    v_punchangles[1].set(cur);
+    vPunchangles[1].set(cur);
     cur.set(cl.punchangle);
-    v_punchtime = cl.time;
+    vPunchtime = cl.time;
   }
 }
 
 /** The weapon kick from Ironwail's V_CalcRefdef (johnfitz v_gunkick) */
-export function V_AddPunchAngles(angles: Vec3Write): void {
+export function vAddPunchAngles(angles: Vec3Write): void {
   if (v_gunkick.value === 1) { // original quake kick
     vectorAdd(angles, cl.punchangle, angles);
   } else if (v_gunkick.value === 2) { // lerped kick
-    let punchblend = (cl.time - v_punchtime) / 0.1;
+    let punchblend = (cl.time - vPunchtime) / 0.1;
     if (punchblend < 0) punchblend = 0;
     if (punchblend > 1) punchblend = 1;
 
-    const prev = v_punchangles[1];
-    const cur = v_punchangles[0];
+    const prev = vPunchangles[1];
+    const cur = vPunchangles[0];
     for (let i = 0; i < 3; i++) {
       angles[i] += prev[i] + (cur[i] - prev[i]) * punchblend;
     }
@@ -322,25 +329,27 @@ export function V_AddPunchAngles(angles: Vec3Write): void {
 }
 
 // Ironwail clears these with client_state_t in CL_ClearState
-export function V_ResetPunchAngles(): void {
-  v_punchangles[0].fill(0);
-  v_punchangles[1].fill(0);
-  v_punchtime = 0;
+export function vResetPunchAngles(): void {
+  vPunchangles[0].fill(0);
+  vPunchangles[1].fill(0);
+  vPunchtime = 0;
 }
 
 /**
  * From Ironwail (view.c), called by CL_Disconnect: clear the screen blend and
  * damage kick so they don't linger after a disconnect.
+ * @see Ironwail Quake/view.c V_ResetEffects
  */
-export function V_ResetEffects(): void {
-  cshift_empty.percent = 0;
-  v_blend.fill(0);
-  v_dmg_time = 0;
-  v_dmg_roll = 0;
-  v_dmg_pitch = 0;
+export function vResetEffects(): void {
+  cshiftEmpty.percent = 0;
+  vBlend.fill(0);
+  vDmgTime = 0;
+  vDmgRoll = 0;
+  vDmgPitch = 0;
 }
 
-export function V_StopPitchDrift(): void {
+/** @see WinQuake/view.c V_StopPitchDrift */
+export function vStopPitchDrift(): void {
   cl.laststop = cl.time;
   cl.nodrift = true;
   cl.pitchvel = 0;
@@ -356,8 +365,9 @@ export function V_StopPitchDrift(): void {
  * Drifting is enabled when the center view key is hit, mlook is released and
  * lookspring is non 0, or when the player has run forward for v_centermove
  * seconds with lookspring non 0
+ * @see WinQuake/view.c V_DriftPitch
  */
-function V_DriftPitch() {
+function vDriftPitch() {
   if (host_state.noclip_anglehack || !cl.onground || cls.demoplayback) {
     cl.driftmove = 0;
     cl.pitchvel = 0;
@@ -375,7 +385,7 @@ function V_DriftPitch() {
     // Ironwail: only with lookspring, since freelook stops the drift only
     // while the mouse moves
     if (cl.driftmove > v_centermove.value && lookspring.value !== 0) {
-      V_StartPitchDrift();
+      vStartPitchDrift();
     }
 
     return;
@@ -410,10 +420,14 @@ function V_DriftPitch() {
 
 // PALETTE FLASHES
 
-export const cshift_empty = { destcolor: [130, 80, 50], percent: 0 };
-export const cshift_water = { destcolor: [130, 80, 50], percent: 128 };
-export const cshift_slime = { destcolor: [0, 25, 5], percent: 150 };
-export const cshift_lava = { destcolor: [255, 80, 0], percent: 150 };
+/** @see WinQuake/view.c cshift_empty */
+export const cshiftEmpty = { destcolor: [130, 80, 50], percent: 0 };
+/** @see WinQuake/view.c cshift_water */
+export const cshiftWater = { destcolor: [130, 80, 50], percent: 128 };
+/** @see WinQuake/view.c cshift_slime */
+export const cshiftSlime = { destcolor: [0, 25, 5], percent: 150 };
+/** @see WinQuake/view.c cshift_lava */
+export const cshiftLava = { destcolor: [255, 80, 0], percent: 150 };
 
 export const v_gamma = new Cvar("gamma", "1", true, false, URL_SAFE);
 /** QuakeSpasm gl_vidsdl.c vid_contrast; gl_gamma.ts applies both. */
@@ -421,7 +435,8 @@ export const v_contrast = new Cvar("contrast", "1", true, false, URL_SAFE);
 
 const gammatable = new Uint8Array(256);
 
-function BuildGammaTable(g: number): void {
+/** @see WinQuake/view.c BuildGammaTable */
+function buildGammaTable(g: number): void {
   if (g === 1.0) {
     for (let i = 0; i < 256; i++) {
       gammatable[i] = i;
@@ -444,23 +459,25 @@ function BuildGammaTable(g: number): void {
 // V_CheckGamma
 let _oldgammavalue = 0;
 
-function V_CheckGamma() {
+/** @see WinQuake/view.c V_CheckGamma */
+function vCheckGamma() {
   if (v_gamma.value === _oldgammavalue) {
     return false;
   }
   _oldgammavalue = v_gamma.value;
 
-  BuildGammaTable(v_gamma.value);
+  buildGammaTable(v_gamma.value);
   // vid.recalc_refdef = 1;  // force a surface cache flush
 
   return true;
 }
 
-export function V_ParseDamage(): void {
+/** @see WinQuake/view.c V_ParseDamage */
+export function vParseDamage(): void {
   const armor = msgReadByte();
   const blood = msgReadByte();
   // Use cached buffer to avoid per-call allocations (Golden Rule #4)
-  const from = _damage_from;
+  const from = _damageFrom;
   for (let i = 0; i < 3; i++) {
     from[i] = msgReadCoord();
   }
@@ -497,36 +514,40 @@ export function V_ParseDamage(): void {
   // calculate view angle kicks
   // QuakeWorld uses predicted origin and angles; WinQuake uses
   // cl_entities[cl.viewentity] (the only valid state without prediction)
-  const usePrediction = V_UsePrediction();
-  const ent = cl_entities[cl.viewentity];
+  const usePrediction = vUsePrediction();
+  const ent = clEntities[cl.viewentity];
 
-  vectorSubtract(from, usePrediction ? cl_simorg : ent.origin, from);
+  vectorSubtract(from, usePrediction ? clSimorg : ent.origin, from);
   vectorNormalize(from);
 
   // Use cached buffers to avoid per-call allocations (Golden Rule #4)
-  const forward = _damage_forward;
-  const right = _damage_right;
-  const up = _damage_up;
-  angleVectors(usePrediction ? cl_simangles : ent.angles, forward, right, up);
+  const forward = _damageForward;
+  const right = _damageRight;
+  const up = _damageUp;
+  angleVectors(usePrediction ? clSimangles : ent.angles, forward, right, up);
 
   let side = dotProduct(from, right);
-  v_dmg_roll = count * side * v_kickroll.value;
+  vDmgRoll = count * side * v_kickroll.value;
 
   side = dotProduct(from, forward);
-  v_dmg_pitch = count * side * v_kickpitch.value;
+  vDmgPitch = count * side * v_kickpitch.value;
 
-  v_dmg_time = v_kicktime.value;
+  vDmgTime = v_kicktime.value;
 }
 
-function V_cshift_f() {
-  cshift_empty.destcolor[0] = parseInt(cmdArgv(1)) || 0;
-  cshift_empty.destcolor[1] = parseInt(cmdArgv(2)) || 0;
-  cshift_empty.destcolor[2] = parseInt(cmdArgv(3)) || 0;
-  cshift_empty.percent = parseInt(cmdArgv(4)) || 0;
+/** @see WinQuake/view.c V_cshift_f */
+function vCshiftF() {
+  cshiftEmpty.destcolor[0] = parseInt(cmdArgv(1)) || 0;
+  cshiftEmpty.destcolor[1] = parseInt(cmdArgv(2)) || 0;
+  cshiftEmpty.destcolor[2] = parseInt(cmdArgv(3)) || 0;
+  cshiftEmpty.percent = parseInt(cmdArgv(4)) || 0;
 }
 
-/** When you run over an item, the server sends this command */
-function V_BonusFlash_f() {
+/**
+ * When you run over an item, the server sends this command
+ * @see WinQuake/view.c V_BonusFlash_f
+ */
+function vBonusFlashF() {
   cl.cshifts[CSHIFT_BONUS].destcolor[0] = 215;
   cl.cshifts[CSHIFT_BONUS].destcolor[1] = 186;
   cl.cshifts[CSHIFT_BONUS].destcolor[2] = 69;
@@ -542,43 +563,45 @@ const CONTENTS_SLIME = -4;
 const CONTENTS_LAVA = -5;
 const CONTENTS_SKY = -6;
 
-export function V_SetContentsColor(contents: number): void {
+/** @see WinQuake/view.c V_SetContentsColor */
+export function vSetContentsColor(contents: number): void {
   switch (contents) {
     case CONTENTS_EMPTY:
     case CONTENTS_SOLID:
     // Deviation (FitzQuake/QuakeSpasm): id's C falls to the default case
     // and gives the water tint inside sky brushes. No blend in sky.
     case CONTENTS_SKY: //johnfitz -- no blend in sky
-      cl.cshifts[CSHIFT_CONTENTS].destcolor[0] = cshift_empty.destcolor[0];
-      cl.cshifts[CSHIFT_CONTENTS].destcolor[1] = cshift_empty.destcolor[1];
-      cl.cshifts[CSHIFT_CONTENTS].destcolor[2] = cshift_empty.destcolor[2];
-      cl.cshifts[CSHIFT_CONTENTS].percent = cshift_empty.percent;
+      cl.cshifts[CSHIFT_CONTENTS].destcolor[0] = cshiftEmpty.destcolor[0];
+      cl.cshifts[CSHIFT_CONTENTS].destcolor[1] = cshiftEmpty.destcolor[1];
+      cl.cshifts[CSHIFT_CONTENTS].destcolor[2] = cshiftEmpty.destcolor[2];
+      cl.cshifts[CSHIFT_CONTENTS].percent = cshiftEmpty.percent;
       break;
     case CONTENTS_LAVA:
-      cl.cshifts[CSHIFT_CONTENTS].destcolor[0] = cshift_lava.destcolor[0];
-      cl.cshifts[CSHIFT_CONTENTS].destcolor[1] = cshift_lava.destcolor[1];
-      cl.cshifts[CSHIFT_CONTENTS].destcolor[2] = cshift_lava.destcolor[2];
-      cl.cshifts[CSHIFT_CONTENTS].percent = cshift_lava.percent;
+      cl.cshifts[CSHIFT_CONTENTS].destcolor[0] = cshiftLava.destcolor[0];
+      cl.cshifts[CSHIFT_CONTENTS].destcolor[1] = cshiftLava.destcolor[1];
+      cl.cshifts[CSHIFT_CONTENTS].destcolor[2] = cshiftLava.destcolor[2];
+      cl.cshifts[CSHIFT_CONTENTS].percent = cshiftLava.percent;
       break;
     case CONTENTS_SLIME:
-      cl.cshifts[CSHIFT_CONTENTS].destcolor[0] = cshift_slime.destcolor[0];
-      cl.cshifts[CSHIFT_CONTENTS].destcolor[1] = cshift_slime.destcolor[1];
-      cl.cshifts[CSHIFT_CONTENTS].destcolor[2] = cshift_slime.destcolor[2];
-      cl.cshifts[CSHIFT_CONTENTS].percent = cshift_slime.percent;
+      cl.cshifts[CSHIFT_CONTENTS].destcolor[0] = cshiftSlime.destcolor[0];
+      cl.cshifts[CSHIFT_CONTENTS].destcolor[1] = cshiftSlime.destcolor[1];
+      cl.cshifts[CSHIFT_CONTENTS].destcolor[2] = cshiftSlime.destcolor[2];
+      cl.cshifts[CSHIFT_CONTENTS].percent = cshiftSlime.percent;
       break;
     default:
-      cl.cshifts[CSHIFT_CONTENTS].destcolor[0] = cshift_water.destcolor[0];
-      cl.cshifts[CSHIFT_CONTENTS].destcolor[1] = cshift_water.destcolor[1];
-      cl.cshifts[CSHIFT_CONTENTS].destcolor[2] = cshift_water.destcolor[2];
-      cl.cshifts[CSHIFT_CONTENTS].percent = cshift_water.percent;
+      cl.cshifts[CSHIFT_CONTENTS].destcolor[0] = cshiftWater.destcolor[0];
+      cl.cshifts[CSHIFT_CONTENTS].destcolor[1] = cshiftWater.destcolor[1];
+      cl.cshifts[CSHIFT_CONTENTS].destcolor[2] = cshiftWater.destcolor[2];
+      cl.cshifts[CSHIFT_CONTENTS].percent = cshiftWater.percent;
   }
 }
 
 /**
  * view.c V_CalcPowerupCshift. The item bits' tints are the game's
  * (GameClient.powerupCshift; Quake: cl_game.ts).
+ * @see WinQuake/view.c V_CalcPowerupCshift
  */
-function V_CalcPowerupCshift() {
+function vCalcPowerupCshift() {
   const client = game_client_state.client;
   if (client !== null) {
     client.powerupCshift(cl.items, cl.cshifts[CSHIFT_POWERUP]);
@@ -587,7 +610,8 @@ function V_CalcPowerupCshift() {
   }
 }
 
-export function V_CalcBlend(): void {
+/** @see WinQuake/view.c V_CalcBlend */
+export function vCalcBlend(): void {
   let r = 0;
   let g = 0;
   let b = 0;
@@ -600,7 +624,7 @@ export function V_CalcBlend(): void {
 
     let a2 = ((cl.cshifts[j].percent * gl_cshiftpercent.value) / 100.0) / 255.0;
     // QuakeSpasm -- also scale by the specific gl_cshiftpercent_* cvar
-    a2 *= cshiftpercent_cvars[j].value / 100.0;
+    a2 *= cshiftpercentCvars[j].value / 100.0;
 
     if (a2 === 0) {
       continue;
@@ -612,33 +636,34 @@ export function V_CalcBlend(): void {
     b = b * (1 - a2) + cl.cshifts[j].destcolor[2] * a2;
   }
 
-  v_blend[0] = r / 255.0;
-  v_blend[1] = g / 255.0;
-  v_blend[2] = b / 255.0;
-  v_blend[3] = a;
-  if (v_blend[3] > 1) {
-    v_blend[3] = 1;
+  vBlend[0] = r / 255.0;
+  vBlend[1] = g / 255.0;
+  vBlend[2] = b / 255.0;
+  vBlend[3] = a;
+  if (vBlend[3] > 1) {
+    vBlend[3] = 1;
   }
-  if (v_blend[3] < 0) {
-    v_blend[3] = 0;
+  if (vBlend[3] < 0) {
+    vBlend[3] = 0;
   }
 }
 
-export function V_UpdatePalette(): void {
-  V_CalcPowerupCshift();
+/** @see WinQuake/view.c V_UpdatePalette */
+export function vUpdatePalette(): void {
+  vCalcPowerupCshift();
 
   let _new = false;
 
   for (let i = 0; i < NUM_CSHIFTS; i++) {
-    if (cl.cshifts[i].percent !== cl.prev_cshifts[i].percent) {
+    if (cl.cshifts[i].percent !== cl.prevCshifts[i].percent) {
       _new = true;
-      cl.prev_cshifts[i].percent = cl.cshifts[i].percent;
+      cl.prevCshifts[i].percent = cl.cshifts[i].percent;
     }
 
     for (let j = 0; j < 3; j++) {
-      if (cl.cshifts[i].destcolor[j] !== cl.prev_cshifts[i].destcolor[j]) {
+      if (cl.cshifts[i].destcolor[j] !== cl.prevCshifts[i].destcolor[j]) {
         _new = true;
-        cl.prev_cshifts[i].destcolor[j] = cl.cshifts[i].destcolor[j];
+        cl.prevCshifts[i].destcolor[j] = cl.cshifts[i].destcolor[j];
       }
     }
   }
@@ -655,12 +680,12 @@ export function V_UpdatePalette(): void {
     cl.cshifts[CSHIFT_BONUS].percent = 0;
   }
 
-  const force = V_CheckGamma();
+  const force = vCheckGamma();
   if (!_new && !force) {
     return;
   }
 
-  V_CalcBlend();
+  vCalcBlend();
 }
 
 // VIEW RENDERING
@@ -674,10 +699,11 @@ function angledelta(a: number): number {
 }
 
 // CalcGunAngle
-let _gun_oldyaw = 0;
-let _gun_oldpitch = 0;
+let _gunOldyaw = 0;
+let _gunOldpitch = 0;
 
-function CalcGunAngle() {
+/** @see WinQuake/view.c CalcGunAngle */
+function calcGunAngle() {
   let yaw = r_refdef.viewangles[YAW];
   let pitch = -r_refdef.viewangles[PITCH];
 
@@ -696,28 +722,28 @@ function CalcGunAngle() {
     pitch = -10;
   }
   const move = host_timing.host_frametime * 20;
-  if (yaw > _gun_oldyaw) {
-    if (_gun_oldyaw + move < yaw) {
-      yaw = _gun_oldyaw + move;
+  if (yaw > _gunOldyaw) {
+    if (_gunOldyaw + move < yaw) {
+      yaw = _gunOldyaw + move;
     }
   } else {
-    if (_gun_oldyaw - move > yaw) {
-      yaw = _gun_oldyaw - move;
+    if (_gunOldyaw - move > yaw) {
+      yaw = _gunOldyaw - move;
     }
   }
 
-  if (pitch > _gun_oldpitch) {
-    if (_gun_oldpitch + move < pitch) {
-      pitch = _gun_oldpitch + move;
+  if (pitch > _gunOldpitch) {
+    if (_gunOldpitch + move < pitch) {
+      pitch = _gunOldpitch + move;
     }
   } else {
-    if (_gun_oldpitch - move > pitch) {
-      pitch = _gun_oldpitch - move;
+    if (_gunOldpitch - move > pitch) {
+      pitch = _gunOldpitch - move;
     }
   }
 
-  _gun_oldyaw = yaw;
-  _gun_oldpitch = pitch;
+  _gunOldyaw = yaw;
+  _gunOldpitch = pitch;
 
   cl.viewent.angles[YAW] = r_refdef.viewangles[YAW] + yaw;
   cl.viewent.angles[PITCH] = -(r_refdef.viewangles[PITCH] + pitch);
@@ -730,7 +756,8 @@ function CalcGunAngle() {
     Math.sin(cl.time * v_iyaw_cycle.value) * v_iyaw_level.value;
 }
 
-function V_BoundOffsets(playerorg: Vec3Read): void {
+/** @see WinQuake/view.c V_BoundOffsets */
+function vBoundOffsets(playerorg: Vec3Read): void {
   // absolutely bound refresh reletive to entity clipping hull
   // so the view can never be inside a solid wall
 
@@ -751,8 +778,11 @@ function V_BoundOffsets(playerorg: Vec3Read): void {
   }
 }
 
-/** Idle swaying */
-function V_AddIdle() {
+/**
+ * Idle swaying
+ * @see WinQuake/view.c V_AddIdle
+ */
+function vAddIdle() {
   r_refdef.viewangles[ROLL] += v_idlescale.value *
     Math.sin(cl.time * v_iroll_cycle.value) * v_iroll_level.value;
   r_refdef.viewangles[PITCH] += v_idlescale.value *
@@ -761,8 +791,11 @@ function V_AddIdle() {
     Math.sin(cl.time * v_iyaw_cycle.value) * v_iyaw_level.value;
 }
 
-/** Roll is induced by movement and damage */
-export function V_CalcViewRoll(): void {
+/**
+ * Roll is induced by movement and damage
+ * @see WinQuake/view.c V_CalcViewRoll
+ */
+export function vCalcViewRoll(): void {
   // In WebXR the headset owns the view orientation: rolling or kicking the
   // rig is a comfort problem, so skip strafe roll, damage kick and the dead
   // roll (the kick timer still runs down).
@@ -771,19 +804,19 @@ export function V_CalcViewRoll(): void {
   // QuakeWorld uses predicted angles and velocity for roll calculation;
   // WinQuake uses cl_entities[cl.viewentity].angles and cl.velocity
   if (xr === false) {
-    const side = V_UsePrediction() ?
-      vCalcRoll(cl_simangles, cl_simvel) :
-      vCalcRoll(cl_entities[cl.viewentity].angles, cl.velocity);
+    const side = vUsePrediction() ?
+      vCalcRoll(clSimangles, clSimvel) :
+      vCalcRoll(clEntities[cl.viewentity].angles, cl.velocity);
     r_refdef.viewangles[ROLL] += side;
   }
 
-  if (v_dmg_time > 0) {
+  if (vDmgTime > 0) {
     if (xr === false) {
-      r_refdef.viewangles[ROLL] += v_dmg_time / v_kicktime.value * v_dmg_roll;
-      r_refdef.viewangles[PITCH] += v_dmg_time / v_kicktime.value * v_dmg_pitch;
+      r_refdef.viewangles[ROLL] += vDmgTime / v_kicktime.value * vDmgRoll;
+      r_refdef.viewangles[PITCH] += vDmgTime / v_kicktime.value * vDmgPitch;
     }
 
-    v_dmg_time -= host_timing.host_frametime;
+    vDmgTime -= host_timing.host_frametime;
   }
 
   if (xr === false && cl.stats[STAT_HEALTH] <= 0) {
@@ -792,10 +825,11 @@ export function V_CalcViewRoll(): void {
   }
 }
 
-export function V_CalcIntermissionRefdef(): void {
+/** @see WinQuake/view.c V_CalcIntermissionRefdef */
+export function vCalcIntermissionRefdef(): void {
   // ent is the player model (visible when out of body)
   // During intermission, the player entity is moved to info_intermission position
-  const ent = cl_entities[cl.viewentity];
+  const ent = clEntities[cl.viewentity];
   // view is the weapon model (only visible from inside body)
   const view = cl.viewent;
 
@@ -809,7 +843,7 @@ export function V_CalcIntermissionRefdef(): void {
   // ent.angles from cl.viewangles, so use the angles of the last
   // svc_setangle, which QuakeC sends with the same mangle (fixangle).
   vectorCopy(
-    CL_GetValidSequence() === 0 ? ent.angles : cl.setangles,
+    clGetValidSequence() === 0 ? ent.angles : cl.setangles,
     r_refdef.viewangles,
   );
   view.model = null;
@@ -818,7 +852,7 @@ export function V_CalcIntermissionRefdef(): void {
   if (isXRActive() === false) {
     const old = v_idlescale.value;
     v_idlescale.value = 1;
-    V_AddIdle();
+    vAddIdle();
     v_idlescale.value = old;
   }
 }
@@ -830,31 +864,32 @@ let _oldz = 0;
  * True when the view player is in noclip: noclip_anglehack where this
  * process runs the server, else PF_NOCLIP from its last svc_playerinfo.
  */
-function V_InNoclip() {
+function vInNoclip() {
   if (host_state.noclip_anglehack) {
     return true;
   }
 
-  const pplayer = CL_GetPredictedPlayer(cl.viewentity - 1);
+  const pplayer = clGetPredictedPlayer(cl.viewentity - 1);
   return pplayer !== null && (pplayer.flags & PF_NOCLIP) !== 0;
 }
 
-export function V_CalcRefdef(): void {
-  V_DriftPitch();
+/** @see WinQuake/view.c V_CalcRefdef */
+export function vCalcRefdef(): void {
+  vDriftPitch();
 
   // ent is the player model (visible when out of body)
-  const ent = cl_entities[cl.viewentity];
+  const ent = clEntities[cl.viewentity];
   // view is the weapon model (only visible from inside body)
   const view = cl.viewent;
 
   // Use predicted position for local player when running remotely (QuakeWorld-style prediction)
   // Use server-interpolated position when running locally, during demos, or if prediction is disabled
-  const usePrediction = V_UsePrediction();
+  const usePrediction = vUsePrediction();
   // a prediction correction decays in the view (Icaro, cl_pred.ts)
   let playerorg = ent.origin;
   if (usePrediction) {
-    vectorAdd(cl_simorg, cl_simsmooth, _calcrefdef_origin);
-    playerorg = _calcrefdef_origin;
+    vectorAdd(clSimorg, clSimsmooth, _calcrefdefOrigin);
+    playerorg = _calcrefdefOrigin;
   }
   const xr = isXRActive();
 
@@ -864,7 +899,7 @@ export function V_CalcRefdef(): void {
   ent.angles[PITCH] = -cl.viewangles[PITCH]; // the model should face the view dir
 
   // no view bob in WebXR (comfort)
-  const bob = xr ? 0 : V_CalcBob();
+  const bob = xr ? 0 : vCalcBob();
 
   // refresh position
   vectorCopy(playerorg, r_refdef.vieworg);
@@ -878,20 +913,20 @@ export function V_CalcRefdef(): void {
   r_refdef.vieworg[2] += 1.0 / 32;
 
   vectorCopy(cl.viewangles, r_refdef.viewangles);
-  V_CalcViewRoll();
+  vCalcViewRoll();
   if (xr === false) {
-    V_AddIdle();
+    vAddIdle();
   }
 
   // offsets - QuakeWorld uses simangles for prediction
-  const forward = _calcrefdef_forward;
-  const right = _calcrefdef_right;
-  const up = _calcrefdef_up;
+  const forward = _calcrefdefForward;
+  const right = _calcrefdefRight;
+  const up = _calcrefdefUp;
   if (usePrediction) {
-    angleVectors(cl_simangles, forward, right, up);
+    angleVectors(clSimangles, forward, right, up);
   } else {
     // Use entity angles like WinQuake for local play
-    const angles = _calcrefdef_angles;
+    const angles = _calcrefdefAngles;
     angles[PITCH] = -ent.angles[PITCH]; // because entity pitches are actually backward
     angles[YAW] = ent.angles[YAW];
     angles[ROLL] = ent.angles[ROLL];
@@ -904,16 +939,16 @@ export function V_CalcRefdef(): void {
       scr_ofsz.value * up[i];
   }
 
-  V_BoundOffsets(playerorg);
+  vBoundOffsets(playerorg);
 
   // set up gun position - QuakeWorld uses simangles for prediction
   if (usePrediction) {
-    vectorCopy(cl_simangles, view.angles);
+    vectorCopy(clSimangles, view.angles);
   } else {
     vectorCopy(cl.viewangles, view.angles);
   }
 
-  CalcGunAngle();
+  calcGunAngle();
 
   vectorCopy(playerorg, view.origin);
   view.origin[2] += cl.viewheight;
@@ -954,7 +989,7 @@ export function V_CalcRefdef(): void {
 
   // set up the refresh position (no weapon kick in WebXR)
   if (xr === false) {
-    V_AddPunchAngles(r_refdef.viewangles);
+    vAddPunchAngles(r_refdef.viewangles);
   }
 
   // smooth out stair step ups
@@ -963,10 +998,8 @@ export function V_CalcRefdef(): void {
   // no smoothing in noclip, where FL_ONGROUND stays set and flying up
   // lagged the view. Ironwail tests noclip_anglehack, which is only set
   // where the server runs, so also check the view player's PF_NOCLIP.
-  const onGround = usePrediction ?
-    (cl_state.cl_simonground !== -1) :
-    cl.onground;
-  if (V_InNoclip() === false && onGround && playerorg[2] - _oldz > 0) {
+  const onGround = usePrediction ? (clState.clSimonground !== -1) : cl.onground;
+  if (vInNoclip() === false && onGround && playerorg[2] - _oldz > 0) {
     let steptime = cl.time - cl.oldtime;
     if (steptime < 0) {
       steptime = 0;
@@ -996,7 +1029,7 @@ export function V_CalcRefdef(): void {
  * GameClient.hidesViewModel), or once dead. The renderer reads the
  * answer from RenderFrame.drawviewmodel.
  */
-export function V_DrawViewModel(): boolean {
+export function vDrawViewModel(): boolean {
   const client = game_client_state.client;
   return cvarVariableValue("chase_active") === 0 &&
     (client === null || !client.hidesViewModel(cl.items)) &&
@@ -1006,8 +1039,9 @@ export function V_DrawViewModel(): boolean {
 /**
  * The player's clipping box goes from (-16 -16 -24) to (16 16 32) from
  * the entity origin, so any view position inside that will be valid
+ * @see WinQuake/view.c V_RenderView
  */
-export function V_RenderView(): void {
+export function vRenderView(): void {
   if (conState.conForcedUp) {
     return;
   }
@@ -1021,20 +1055,20 @@ export function V_RenderView(): void {
 
   if (cl.intermission !== 0) {
     // intermission / finale rendering
-    V_CalcIntermissionRefdef();
+    vCalcIntermissionRefdef();
   } else {
     if (cl.paused === 0) {
-      V_CalcRefdef();
+      vCalcRefdef();
     }
   }
 
-  if (cl_state.cl_renderer === null) return;
+  if (clState.clRenderer === null) return;
 
   // The renderer reads these from the frame, not from client state
   // (docs/design/engine-interfaces.md 2.1)
-  cl_frame.drawviewmodel = V_DrawViewModel();
-  cl_frame.v_gamma = v_gamma.value;
-  cl_frame.v_contrast = v_contrast.value;
+  clFrame.drawviewmodel = vDrawViewModel();
+  clFrame.v_gamma = v_gamma.value;
+  clFrame.v_contrast = v_contrast.value;
   Fog_FillFrame();
 
   // gl_rmain.c R_SetupFrame finds the view leaf and calls V_SetContentsColor
@@ -1043,22 +1077,23 @@ export function V_RenderView(): void {
   // early (r_norefresh, no world), which left the blend alone before too.
   // Deviation (engine-interfaces 4.5): the two calls now run before
   // R_AnimateLight and the r_framecount increment, not after.
-  const contents = cl_state.cl_renderer.beginView(r_refdef.vieworg);
+  const contents = clState.clRenderer.beginView(r_refdef.vieworg);
   if (contents !== 0) {
-    V_SetContentsColor(contents);
-    V_CalcBlend();
+    vSetContentsColor(contents);
+    vCalcBlend();
   }
 
   // R_PushDlights then R_RenderView, which returns early on refused frames
-  cl_state.cl_renderer.renderView(cl_frame);
+  clState.clRenderer.renderView(clFrame);
 }
 
-export function V_Init(): void {
+/** @see WinQuake/view.c V_Init */
+export function vInit(): void {
   // SERVER_OK: AD, Copper t_void.qc, Alkaline and progs_dump cshift.qc
-  cmdAddCommand("v_cshift", V_cshift_f, SERVER_OK);
+  cmdAddCommand("v_cshift", vCshiftF, SERVER_OK);
   // SERVER_OK: quakec items.qc and every mod: bonus flash on pickup
-  cmdAddCommand("bf", V_BonusFlash_f, SERVER_OK);
-  cmdAddCommand("centerview", V_StartPitchDrift);
+  cmdAddCommand("bf", vBonusFlashF, SERVER_OK);
+  cmdAddCommand("centerview", vStartPitchDrift);
 
   cvarRegisterVariable(lcd_x);
   cvarRegisterVariable(lcd_yaw);
@@ -1099,17 +1134,17 @@ export function V_Init(): void {
   cvarRegisterVariable(cl_crossx);
   cvarRegisterVariable(cl_crossy);
 
-  BuildGammaTable(1.0); // no gamma yet
+  buildGammaTable(1.0); // no gamma yet
   cvarRegisterVariable(v_gamma);
   cvarRegisterVariable(v_contrast);
 
   // Lazy-load Chase_Update to avoid circular dependency
   import("./chase.ts").then((mod) => {
-    _Chase_Update = mod.Chase_Update;
+    _Chase_Update = mod.chaseUpdate;
   });
 }
 
 INPUT_RegisterPort({
-  vStopPitchDrift: V_StopPitchDrift,
+  vStopPitchDrift,
   noclipAngleHack: () => host_state.noclip_anglehack,
 });
