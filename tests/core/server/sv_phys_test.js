@@ -1,9 +1,9 @@
 // sv_phys.ts: server physics.
 import { assert, assertEqual, assertNear } from "../../support/assert.js";
 import {
-  edict_t,
-  PR_SetStatements,
-  PR_SetStringsData,
+  Edict,
+  prSetStatements,
+  prSetStringsData,
 } from "../../../src/core/progs/progs.ts";
 import {
   setPhysicsSoundDefaults,
@@ -39,9 +39,9 @@ import {
   OP_DONE,
 } from "../../../src/core/progs/pr_comp.ts";
 import {
-  PR_AllocEdicts,
-  pr_extfields,
-  pr_extfuncs,
+  prAllocEdicts,
+  prExtfields,
+  prExtfuncs,
 } from "../../../src/core/progs/pr_edict.ts";
 import {
   SOLID_BBOX,
@@ -90,13 +90,13 @@ import { SV_ClearWorld, SV_LinkEdict } from "../../../src/core/server/world.ts";
 
 Deno.test("SV_AddGravity reads a custom gravity field", () => {
   const gravityFieldOffset = 105;
-  const entity = new edict_t(1, gravityFieldOffset + 1);
+  const entity = new Edict(1, gravityFieldOffset + 1);
   const oldFrametime = host_timing.host_frametime;
   const oldGravityValue = sv_gravity.value;
-  const oldOffset = pr_extfields.gravity;
+  const oldOffset = prExtfields.gravity;
 
   try {
-    pr_extfields.gravity = gravityFieldOffset;
+    prExtfields.gravity = gravityFieldOffset;
     sv_gravity.value = 800;
     host_timing.host_frametime = 0.01;
 
@@ -115,7 +115,7 @@ Deno.test("SV_AddGravity reads a custom gravity field", () => {
       "zero field default velocity",
     );
 
-    pr_extfields.gravity = -1;
+    prExtfields.gravity = -1;
     entity._fieldAccessor.setFloat(gravityFieldOffset, 0.5);
     entity.v.velocity[2] = 0;
     SV_AddGravity(entity);
@@ -126,7 +126,7 @@ Deno.test("SV_AddGravity reads a custom gravity field", () => {
       "missing field default velocity",
     );
   } finally {
-    pr_extfields.gravity = oldOffset;
+    prExtfields.gravity = oldOffset;
     host_timing.host_frametime = oldFrametime;
     sv_gravity.value = oldGravityValue;
   }
@@ -173,12 +173,12 @@ const G_RECORD = 30;
 // otherMovetype.
 function runFrames(otherMovetype = MOVETYPE_NONE, setup = () => {}) {
   const saved = {
-    pr_builtins: qcvm.pr_builtins,
-    pr_numbuiltins: qcvm.pr_numbuiltins,
-    pr_functions: qcvm.pr_functions,
-    pr_globals_float: qcvm.pr_globals_float,
-    pr_globals_int: qcvm.pr_globals_int,
-    pr_statements: qcvm.pr_statements,
+    prBuiltins: qcvm.prBuiltins,
+    prNumbuiltins: qcvm.prNumbuiltins,
+    prFunctions: qcvm.prFunctions,
+    prGlobalsFloat: qcvm.prGlobalsFloat,
+    prGlobalsInt: qcvm.prGlobalsInt,
+    prStatements: qcvm.prStatements,
     progs_sv: server_context.sv,
     progs_svs: server_context.svs,
     cvar: [sv_freezenonclients.string, sv_freezenonclients.value],
@@ -197,7 +197,7 @@ function runFrames(otherMovetype = MOVETYPE_NONE, setup = () => {}) {
 
   // SV_LinkEdict is stubbed: there is no world to link into
   const restore = SV_TestState({
-    sv: { edicts: PR_AllocEdicts(3, 105), num_edicts: 3, time: 1 },
+    sv: { edicts: prAllocEdicts(3, 105), num_edicts: 3, time: 1 },
     svs: { maxclients: 1, clients: [{ active: true }] },
     globals: gs,
     phys: { SV_LinkEdict: () => {} },
@@ -207,24 +207,24 @@ function runFrames(otherMovetype = MOVETYPE_NONE, setup = () => {}) {
 
   try {
     const buffer = new ArrayBuffer(64 * 4);
-    qcvm.pr_globals_float = new Float32Array(buffer);
-    qcvm.pr_globals_int = new Int32Array(buffer);
-    qcvm.pr_globals_int[G_RECORD] = 2;
-    qcvm.pr_builtins = [null, () => ran.push(gs.self)];
-    qcvm.pr_numbuiltins = 2;
+    qcvm.prGlobalsFloat = new Float32Array(buffer);
+    qcvm.prGlobalsInt = new Int32Array(buffer);
+    qcvm.prGlobalsInt[G_RECORD] = 2;
+    qcvm.prBuiltins = [null, () => ran.push(gs.self)];
+    qcvm.prNumbuiltins = 2;
 
     // function 1 calls builtin #1 (function 2), which records self
-    const fn = (first_statement) => ({
-      first_statement,
-      parm_start: 0,
+    const fn = (firstStatement) => ({
+      firstStatement,
+      parmStart: 0,
       locals: 0,
       profile: 0,
-      s_name: 0,
+      sName: 0,
       numparms: 0,
-      parm_size: [],
+      parmSize: [],
     });
-    qcvm.pr_functions = [null, fn(0), fn(-1)];
-    PR_SetStatements([
+    qcvm.prFunctions = [null, fn(0), fn(-1)];
+    prSetStatements([
       { op: OP_CALL0, a: G_RECORD, b: 0, c: 0 },
       { op: OP_DONE, a: OFS_RETURN, b: 0, c: 0 },
     ]);
@@ -259,12 +259,12 @@ function runFrames(otherMovetype = MOVETYPE_NONE, setup = () => {}) {
 
     return frames;
   } finally {
-    qcvm.pr_builtins = saved.pr_builtins;
-    qcvm.pr_numbuiltins = saved.pr_numbuiltins;
-    qcvm.pr_functions = saved.pr_functions;
-    qcvm.pr_globals_float = saved.pr_globals_float;
-    qcvm.pr_globals_int = saved.pr_globals_int;
-    PR_SetStatements(saved.pr_statements);
+    qcvm.prBuiltins = saved.prBuiltins;
+    qcvm.prNumbuiltins = saved.prNumbuiltins;
+    qcvm.prFunctions = saved.prFunctions;
+    qcvm.prGlobalsFloat = saved.prGlobalsFloat;
+    qcvm.prGlobalsInt = saved.prGlobalsInt;
+    prSetStatements(saved.prStatements);
     server_context.sv = saved.progs_sv;
     server_context.svs = saved.progs_svs;
     restore();
@@ -391,31 +391,31 @@ Deno.test("SV_Physics skips a non-client with a bad movetype", () => {
 });
 
 Deno.test("SV_Physics calls the progs' EndFrame after the entities, as world", () => {
-  const old = pr_extfuncs.EndFrame;
+  const old = prExtfuncs.EndFrame;
   try {
-    pr_extfuncs.EndFrame = 1; // the recording function
+    prExtfuncs.EndFrame = 1; // the recording function
     const [normal] = runFrames(13);
     assertEqual(normal.ran, "0 0 1 1 0", "last, with self = world");
   } finally {
-    pr_extfuncs.EndFrame = old;
+    prExtfuncs.EndFrame = old;
   }
 });
 
 // As Quakespasm-Spiked and FTEQW
 Deno.test("an entity's .customphysics runs instead of its movetype", () => {
-  const oldStrings = qcvm.pr_strings_data;
-  const oldFields = qcvm.pr_fielddefs;
+  const oldStrings = qcvm.prStringsData;
+  const oldFields = qcvm.prFielddefs;
   try {
-    PR_SetStringsData(new TextEncoder().encode("\0customphysics\0"));
-    qcvm.pr_fielddefs = [{ type: 6, ofs: 104, s_name: 1 }];
+    prSetStringsData(new TextEncoder().encode("\0customphysics\0"));
+    qcvm.prFielddefs = [{ type: 6, ofs: 104, sName: 1 }];
     // a movetype that is otherwise skipped
     const [normal] = runFrames(13, (ent) => {
       ent._fieldAccessor.setInt32(104, 1);
     });
     assertEqual(normal.ran, "0 0 1 1 2", "entity 2 ran it");
   } finally {
-    PR_SetStringsData(oldStrings);
-    qcvm.pr_fielddefs = oldFields;
+    prSetStringsData(oldStrings);
+    qcvm.prFielddefs = oldFields;
   }
 });
 
@@ -444,12 +444,12 @@ Deno.test("a MOVETYPE_WALK non-client thinks, falls and moves", () => {
 // QuakeC time, and the server time of the frame it ran in.
 function thinkTimes(step, seconds) {
   const saved = {
-    pr_builtins: qcvm.pr_builtins,
-    pr_numbuiltins: qcvm.pr_numbuiltins,
-    pr_functions: qcvm.pr_functions,
-    pr_globals_float: qcvm.pr_globals_float,
-    pr_globals_int: qcvm.pr_globals_int,
-    pr_statements: qcvm.pr_statements,
+    prBuiltins: qcvm.prBuiltins,
+    prNumbuiltins: qcvm.prNumbuiltins,
+    prFunctions: qcvm.prFunctions,
+    prGlobalsFloat: qcvm.prGlobalsFloat,
+    prGlobalsInt: qcvm.prGlobalsInt,
+    prStatements: qcvm.prStatements,
     progs_sv: server_context.sv,
     progs_svs: server_context.svs,
   };
@@ -464,7 +464,7 @@ function thinkTimes(step, seconds) {
     force_retouch: 0,
   };
   const restore = SV_TestState({
-    sv: { edicts: PR_AllocEdicts(3, 105), num_edicts: 3, time: 1 },
+    sv: { edicts: prAllocEdicts(3, 105), num_edicts: 3, time: 1 },
     svs: { maxclients: 0, clients: [] },
     globals: gs,
     phys: { SV_LinkEdict: () => {} },
@@ -473,25 +473,25 @@ function thinkTimes(step, seconds) {
   const sv = server_sv;
   try {
     const buffer = new ArrayBuffer(64 * 4);
-    qcvm.pr_globals_float = new Float32Array(buffer);
-    qcvm.pr_globals_int = new Int32Array(buffer);
-    qcvm.pr_globals_int[G_RECORD] = 2;
-    qcvm.pr_builtins = [null, () => {
+    qcvm.prGlobalsFloat = new Float32Array(buffer);
+    qcvm.prGlobalsInt = new Int32Array(buffer);
+    qcvm.prGlobalsInt[G_RECORD] = 2;
+    qcvm.prBuiltins = [null, () => {
       thinks.push({ time: gs.time, sv: sv.time });
       sv.edicts[2].v.nextthink = gs.time + 0.1;
     }];
-    qcvm.pr_numbuiltins = 2;
-    const fn = (first_statement) => ({
-      first_statement,
-      parm_start: 0,
+    qcvm.prNumbuiltins = 2;
+    const fn = (firstStatement) => ({
+      firstStatement,
+      parmStart: 0,
       locals: 0,
       profile: 0,
-      s_name: 0,
+      sName: 0,
       numparms: 0,
-      parm_size: [],
+      parmSize: [],
     });
-    qcvm.pr_functions = [null, fn(0), fn(-1), fn(1)];
-    PR_SetStatements([
+    qcvm.prFunctions = [null, fn(0), fn(-1), fn(1)];
+    prSetStatements([
       { op: OP_CALL0, a: G_RECORD, b: 0, c: 0 },
       { op: OP_DONE, a: OFS_RETURN, b: 0, c: 0 },
     ]);
@@ -504,12 +504,12 @@ function thinkTimes(step, seconds) {
     for (let i = 0; i < frames; i++) SV_Physics();
     return { thinks, time: sv.time };
   } finally {
-    qcvm.pr_builtins = saved.pr_builtins;
-    qcvm.pr_numbuiltins = saved.pr_numbuiltins;
-    qcvm.pr_functions = saved.pr_functions;
-    qcvm.pr_globals_float = saved.pr_globals_float;
-    qcvm.pr_globals_int = saved.pr_globals_int;
-    PR_SetStatements(saved.pr_statements);
+    qcvm.prBuiltins = saved.prBuiltins;
+    qcvm.prNumbuiltins = saved.prNumbuiltins;
+    qcvm.prFunctions = saved.prFunctions;
+    qcvm.prGlobalsFloat = saved.prGlobalsFloat;
+    qcvm.prGlobalsInt = saved.prGlobalsInt;
+    prSetStatements(saved.prStatements);
     server_context.sv = saved.progs_sv;
     server_context.svs = saved.progs_svs;
     restore();
@@ -547,12 +547,12 @@ const G_POSTTHINK = 31;
 // set the player's waterlevel from think.pre and think.post
 function withServer(fn) {
   const saved = {
-    pr_builtins: qcvm.pr_builtins,
-    pr_numbuiltins: qcvm.pr_numbuiltins,
-    pr_functions: qcvm.pr_functions,
-    pr_globals_float: qcvm.pr_globals_float,
-    pr_globals_int: qcvm.pr_globals_int,
-    pr_statements: qcvm.pr_statements,
+    prBuiltins: qcvm.prBuiltins,
+    prNumbuiltins: qcvm.prNumbuiltins,
+    prFunctions: qcvm.prFunctions,
+    prGlobalsFloat: qcvm.prGlobalsFloat,
+    prGlobalsInt: qcvm.prGlobalsInt,
+    prStatements: qcvm.prStatements,
   };
   const rd = sv.reliable_datagram;
   const savedRd = { data: rd.data, maxsize: rd.maxsize, cursize: rd.cursize };
@@ -565,7 +565,7 @@ function withServer(fn) {
   client.spawned = true;
 
   const restore = SV_TestState({
-    sv: { edicts: PR_AllocEdicts(2, 105), num_edicts: 2, time: 1 },
+    sv: { edicts: prAllocEdicts(2, 105), num_edicts: 2, time: 1 },
     svs: { maxclients: 1, clients: [client] },
     globals: {
       self: 0,
@@ -590,25 +590,25 @@ function withServer(fn) {
     };
 
     const buffer = new ArrayBuffer(64 * 4);
-    qcvm.pr_globals_float = new Float32Array(buffer);
-    qcvm.pr_globals_int = new Int32Array(buffer);
-    qcvm.pr_globals_int[G_PRETHINK] = 3;
-    qcvm.pr_globals_int[G_POSTTHINK] = 4;
-    qcvm.pr_builtins = [null, () => set(think.pre), () => set(think.post)];
-    qcvm.pr_numbuiltins = 3;
+    qcvm.prGlobalsFloat = new Float32Array(buffer);
+    qcvm.prGlobalsInt = new Int32Array(buffer);
+    qcvm.prGlobalsInt[G_PRETHINK] = 3;
+    qcvm.prGlobalsInt[G_POSTTHINK] = 4;
+    qcvm.prBuiltins = [null, () => set(think.pre), () => set(think.post)];
+    qcvm.prNumbuiltins = 3;
 
     // functions 1 and 2 are the thinks, which call builtins 3 and 4
-    const func = (first_statement) => ({
-      first_statement,
-      parm_start: 0,
+    const func = (firstStatement) => ({
+      firstStatement,
+      parmStart: 0,
       locals: 0,
       profile: 0,
-      s_name: 0,
+      sName: 0,
       numparms: 0,
-      parm_size: [],
+      parmSize: [],
     });
-    qcvm.pr_functions = [null, func(0), func(2), func(-1), func(-2)];
-    PR_SetStatements([
+    qcvm.prFunctions = [null, func(0), func(2), func(-1), func(-2)];
+    prSetStatements([
       { op: OP_CALL0, a: G_PRETHINK, b: 0, c: 0 },
       { op: OP_DONE, a: 0, b: 0, c: 0 },
       { op: OP_CALL0, a: G_POSTTHINK, b: 0, c: 0 },
@@ -635,7 +635,7 @@ function withServer(fn) {
     fn({ client, player, frame, flush });
   } finally {
     Object.assign(qcvm, saved);
-    PR_SetStatements(saved.pr_statements);
+    prSetStatements(saved.prStatements);
     rd.data = savedRd.data;
     rd.maxsize = savedRd.maxsize;
     rd.cursize = savedRd.cursize;
@@ -779,7 +779,7 @@ function setupWorld(numEdicts) {
     maxs: new Float32Array([4096, 4096, 4096]),
   };
 
-  sv.edicts = PR_AllocEdicts(numEdicts, 105);
+  sv.edicts = prAllocEdicts(numEdicts, 105);
   sv.num_edicts = numEdicts;
   sv.max_edicts = numEdicts;
   sv.models = new Array(256).fill(null);
@@ -1039,8 +1039,8 @@ Deno.test("physics plays the game's landing and splash sounds, or none", () => {
   };
   withSavedServer(() => {
     const ent = setupWorld(2)[1];
-    const oldGlobals = qcvm.pr_global_struct;
-    qcvm.pr_global_struct = { self: 0, other: 0, time: 0 }; // SV_Impact
+    const oldGlobals = qcvm.prGlobalStruct;
+    qcvm.prGlobalStruct = { self: 0, other: 0, time: 0 }; // SV_Impact
     let contents = CONTENTS_EMPTY;
     const prev = SV_Phys_TestHooks({
       SV_PointContents: () => contents,
@@ -1078,7 +1078,7 @@ Deno.test("physics plays the game's landing and splash sounds, or none", () => {
       assertEqual(soundsOf(silent, land), "", "no landing sound");
       assert((ent.v.flags & FL_ONGROUND) !== 0, "it still lands");
     } finally {
-      qcvm.pr_global_struct = oldGlobals;
+      qcvm.prGlobalStruct = oldGlobals;
       SV_Phys_TestHooks(prev);
     }
   });

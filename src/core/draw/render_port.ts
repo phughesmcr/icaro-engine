@@ -86,7 +86,7 @@ export interface RenderWorld {
 /** Structural view of a local server edict, for r_showbboxes. */
 export interface DebugEdict {
   readonly free: boolean;
-  readonly num_leafs: number;
+  readonly numLeafs: number;
   readonly leafnums: Int32Array;
   readonly v: {
     readonly origin: Float32Array;

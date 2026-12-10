@@ -42,7 +42,7 @@ import {
   svc_updatename,
   svc_updatestat,
 } from "../common/protocol_defs.ts";
-import { Q_FormatFloat } from "../progs/pr_sprintf.ts";
+import { qFormatFloat } from "../progs/pr_sprintf.ts";
 import { vectorCopy } from "../common/mathlib.ts";
 import {
   ca_connected,
@@ -469,7 +469,7 @@ function CL_WriteConnectedState(): void {
         msgWriteByte(sb, svc_stufftext);
         msgWriteString(
           sb,
-          "//st " + i + " " + Q_FormatFloat("g", 0, -1, -1, value) + "\n",
+          "//st " + i + " " + qFormatFloat("g", 0, -1, -1, value) + "\n",
         );
       }
     }

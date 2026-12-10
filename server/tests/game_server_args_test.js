@@ -367,7 +367,7 @@ Deno.test("a dedicated room's rule cvars are registered, so QuakeC reads a death
 
   try {
     Room_RegisterRuleCvars();
-    // PF_cvar reads cvarVariableValue, which is 0 for an unregistered cvar
+    // pfCvar reads cvarVariableValue, which is 0 for an unregistered cvar
     assertEqual(
       names.map((n) => cvar.cvarVariableValue(n)).join(),
       "1,0,0,1",
@@ -393,7 +393,7 @@ Deno.test("room exit rules reach QuakeC through the cvar list: noexit/samelevel 
     n,
   ) => [n, cvar.cvarFindVar(n) === null ? null : cvar.cvarVariableString(n)]);
   try {
-    // PF_cvar reads cvarVariableValue, which is 0 for an unregistered cvar
+    // pfCvar reads cvarVariableValue, which is 0 for an unregistered cvar
     applyExitRules({});
     assertEqual(
       cvar.cvarVariableValue("noexit"),

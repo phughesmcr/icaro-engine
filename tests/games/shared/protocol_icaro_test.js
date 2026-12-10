@@ -155,10 +155,10 @@ const {
 } = await import("../../../src/core/client/cl_pred.ts");
 const { cl_shownet } = await import("../../../src/core/client/cl_main.ts");
 const {
-  edict_t,
-  PR_SetStringsData,
+  Edict,
+  prSetStringsData,
 } = await import("../../../src/core/progs/progs.ts");
-const { PR_AllocEdicts, ED_Alloc, ED_Free } = await import(
+const { prAllocEdicts, edAlloc, edFree } = await import(
   "../../../src/core/progs/pr_edict.ts"
 );
 const { FL_JUMPRELEASED, sv, svs } = await import(
@@ -1214,7 +1214,7 @@ function withServerEdicts(fn) {
     server_context.sv = {
       max_edicts: MAX_EDICTS,
       num_edicts: MAX_EDICTS,
-      edicts: PR_AllocEdicts(64, 105),
+      edicts: prAllocEdicts(64, 105),
     };
     fn();
   } finally {
@@ -1353,12 +1353,12 @@ Deno.test("ED_Alloc grows sv.edicts past its initial size and ED_Free resets alp
       max_edicts: 2000,
       num_edicts: 2,
       time: 0,
-      edicts: PR_AllocEdicts(8, 105),
+      edicts: prAllocEdicts(8, 105),
     };
     server_context.sv = s;
     server_context.svs = { maxclients: 1 };
     let last = null;
-    for (let i = 0; i < 1030; i++) last = ED_Alloc();
+    for (let i = 0; i < 1030; i++) last = edAlloc();
     assertEqual(s.num_edicts, 1032, "num_edicts after 1030 allocations");
     assertEqual(last.index, 1031, "last allocated edict number");
     assertEqual(s.edicts[1031], last, "edict stored at its number");
@@ -1370,19 +1370,19 @@ Deno.test("ED_Alloc grows sv.edicts past its initial size and ED_Free resets alp
     }
 
     last.alpha = 128;
-    ED_Free(last);
+    edFree(last);
     assertEqual(last.alpha, ENTALPHA_DEFAULT, "ED_Free resets alpha");
 
     // Ironwail's message names the cvar that raises the cap
     s.max_edicts = s.num_edicts;
-    assertEqual(ED_Alloc(), last, "the freed edict is reused first");
+    assertEqual(edAlloc(), last, "the freed edict is reused first");
     let error = null;
     const oldHostError = server_context.Host_Error;
     server_context.Host_Error = (m) => {
       throw new Error(m);
     };
     try {
-      ED_Alloc();
+      edAlloc();
     } catch (e) {
       error = e;
     } finally {
@@ -1437,7 +1437,7 @@ Deno.test("svc_sound uses SND_LARGEENTITY and SND_LARGESOUND past 8191 and 255",
     sv.datagram.maxsize = 256;
     sv.datagram.cursize = 0;
 
-    const entity = new edict_t(9000, 105);
+    const entity = new Edict(9000, 105);
     entity.v.origin[0] = 6000;
     SV_StartSound(entity, 5, "test/large.wav", 255, 1);
     assertEqual(sv.datagram.data[0], svc_sound, "svc_sound written");
@@ -1504,7 +1504,7 @@ Deno.test("svc_playerinfo carries a short model index and wide coords", () => {
   const oldMaxclients = svs.maxclients;
   const oldPrecache = sv.model_precache;
   const oldTime = sv.time;
-  const edicts = PR_AllocEdicts(3, 105);
+  const edicts = prAllocEdicts(3, 105);
 
   try {
     sv.model_precache = ["", "progs/player.mdl"];
@@ -1540,30 +1540,30 @@ Deno.test("svc_playerinfo carries a short model index and wide coords", () => {
 // table, serverflags 0 (as sv_main_test.js sets up)
 function withClientdataProgs(ent, fn) {
   const saved = {
-    fielddefs: qcvm.pr_fielddefs,
-    globals: qcvm.pr_global_struct,
-    strings: qcvm.pr_strings_data,
+    fielddefs: qcvm.prFielddefs,
+    globals: qcvm.prGlobalStruct,
+    strings: qcvm.prStringsData,
     player: host_state.sv_player,
     precache: sv.model_precache,
   };
   try {
-    qcvm.pr_fielddefs = [];
-    PR_SetStringsData(new TextEncoder().encode("\0"));
-    qcvm.pr_global_struct = { serverflags: 0 };
+    qcvm.prFielddefs = [];
+    prSetStringsData(new TextEncoder().encode("\0"));
+    qcvm.prGlobalStruct = { serverflags: 0 };
     sv.model_precache = [""];
     host_state.sv_player = ent;
     fn();
   } finally {
-    qcvm.pr_fielddefs = saved.fielddefs;
-    qcvm.pr_global_struct = saved.globals;
-    PR_SetStringsData(saved.strings);
+    qcvm.prFielddefs = saved.fielddefs;
+    qcvm.prGlobalStruct = saved.globals;
+    prSetStringsData(saved.strings);
     sv.model_precache = saved.precache;
     host_state.sv_player = saved.player;
   }
 }
 
 Deno.test("clientdata SU_WEAPONFRAME2 and SU_WEAPONALPHA ride on SU_EXTEND1 and SU_EXTEND2", () => {
-  const ent = new edict_t(1, 105);
+  const ent = new Edict(1, 105);
   ent.v.view_ofs[2] = 22; // DEFAULT_VIEWHEIGHT
   const savedFrame = cl.stats[STAT_WEAPONFRAME];
   const savedAlpha = cl.viewent.alpha;
@@ -1622,7 +1622,7 @@ Deno.test("another player's usercmd carries the jump button while it can act", (
   const oldMaxclients = svs.maxclients;
   const oldPrecache = sv.model_precache;
   const oldTime = sv.time;
-  const edicts = PR_AllocEdicts(3, 105);
+  const edicts = prAllocEdicts(3, 105);
 
   try {
     sv.model_precache = ["", "progs/player.mdl"];
@@ -1631,7 +1631,7 @@ Deno.test("another player's usercmd carries the jump button while it can act", (
     for (const e of [edicts[1], edicts[2]]) {
       e.v.modelindex = 1;
       e.v.health = 100;
-      e.num_leafs = 1;
+      e.numLeafs = 1;
       e.leafnums[0] = 0; // the one leaf in the PVS below
     }
     svs.clients = [
@@ -1703,7 +1703,7 @@ Deno.test("svc_playerinfo carries short frames and PF_ALPHA", () => {
   const oldMaxclients = svs.maxclients;
   const oldPrecache = sv.model_precache;
   const oldTime = sv.time;
-  const edicts = PR_AllocEdicts(4, 105);
+  const edicts = prAllocEdicts(4, 105);
 
   try {
     sv.model_precache = ["", "progs/player.mdl"];
@@ -1723,7 +1723,7 @@ Deno.test("svc_playerinfo carries short frames and PF_ALPHA", () => {
       { active: true, spawned: true, edict: self, localtime: 0 },
       { active: true, spawned: true, edict: other, localtime: 0 },
     ];
-    other.num_leafs = 1;
+    other.numLeafs = 1;
     other.leafnums[0] = 0;
     const msg = makeMsg(400);
     SV_WritePlayersToClient(svs.clients[0], self, new Uint8Array([1]), msg);

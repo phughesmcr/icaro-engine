@@ -50,7 +50,7 @@ import {
 import { chooseGame, gameContent, games } from "../src/app/games.ts";
 import { server_context } from "../src/core/host/server_context.ts";
 import { memoryInit } from "../src/core/common/zone.ts";
-import { PR_Init } from "../src/core/progs/pr_edict.ts";
+import { prInit } from "../src/core/progs/pr_edict.ts";
 import {
   SV_CheckForNewClients,
   SV_ClearDatagram,
@@ -566,7 +566,7 @@ async function Host_Init_Server() {
   }
 
   // Initialize server systems
-  PR_Init(game.progs);
+  prInit(game.progs);
   Mod_Init();
   R_InitTextures();
   SV_Init();
@@ -712,8 +712,8 @@ function Host_ServerFrame(step: number) {
 
   // host.c Host_ServerFrame: run the world state. QuakeC's frametime is the
   // tick's length (SV_RunCmd sets it to each move's while it runs one).
-  if (qcvm.pr_global_struct !== null) {
-    qcvm.pr_global_struct.frametime = step;
+  if (qcvm.prGlobalStruct !== null) {
+    qcvm.prGlobalStruct.frametime = step;
   }
 
   // Set the time and clear the general datagram

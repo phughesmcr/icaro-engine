@@ -18,7 +18,7 @@
 
 import { comHostError } from "../common/sizebuf.ts";
 import type { GameModule } from "../game/game_module.ts";
-import type { edict_t } from "../progs/progs.ts";
+import type { Edict } from "../progs/progs.ts";
 import type { client_t, server_static_t, server_t } from "../server/server.ts";
 import { Sys_Error } from "../../platform/sys.ts";
 
@@ -42,7 +42,7 @@ export interface ServerContext {
   /**
    * host.c: the skill the current level was spawned at, which can differ from
    * the skill cvar the user changes meanwhile (SV_SpawnServer sets it,
-   * ED_LoadFromFile reads it)
+   * edLoadFromFile reads it)
    */
   current_skill: number;
   /** host.c: shuts down the server and client and unwinds to Host_Frame */
@@ -56,19 +56,19 @@ export interface ServerContext {
   /** host.c in C, sv_main.ts here: drops host_client */
   SV_DropClient(client: client_t, crash: boolean): void;
   /** world.c: unlinks an edict from the areanodes (pr_edict.ts ED_Free) */
-  SV_UnlinkEdict(ed: edict_t): void;
+  SV_UnlinkEdict(ed: Edict): void;
   /**
    * Ironwail sv_main.c: room in the signon buffer for a spawn function's
-   * writes (pr_edict.ts ED_LoadFromFile)
+   * writes (pr_edict.ts edLoadFromFile)
    */
   SV_ReserveSignonSpace(numbytes: number): void;
   /**
    * Spawns an entity the progs has no spawn function for, if the engine can
-   * (pr_edict.ts ED_LoadFromFile). False leaves it to be freed.
+   * (pr_edict.ts edLoadFromFile). False leaves it to be freed.
    */
-  PF_SpawnFallback(ent: edict_t, classname: string): boolean;
+  PF_SpawnFallback(ent: Edict, classname: string): boolean;
   /** a map or savegame key naming a particle effect (pr_particles.ts) */
-  SV_ParseEffectKey(ent: edict_t, key: string, value: string): boolean;
+  SV_ParseEffectKey(ent: Edict, key: string, value: string): boolean;
   /** pr_cmds.c: the changeyaw builtin, which sv_move.c calls directly */
   PF_changeyaw(): void;
 }

@@ -25,7 +25,7 @@ import {
 } from "../common/common.ts";
 import { cmdAddCommand, cmdArgc, cmdArgv } from "../console/cmd.ts";
 import { Cvar, cvarRegisterVariable } from "../console/cvar.ts";
-import { Q_FormatFloat } from "../progs/pr_sprintf.ts";
+import { qFormatFloat } from "../progs/pr_sprintf.ts";
 import type { model_t } from "../model/mod_types.ts";
 import type { RenderFog } from "./render_port.ts";
 
@@ -147,7 +147,7 @@ export function Fog_ParseServerMessage(): void {
 }
 
 function _g(v: number) {
-  return Q_FormatFloat("g", 0, -1, -1, v);
+  return qFormatFloat("g", 0, -1, -1, v);
 }
 
 /** handle the 'fog' console command */

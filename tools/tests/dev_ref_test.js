@@ -113,8 +113,8 @@ Deno.test("Icaro's cvar, command and function forms are found", () => {
 Deno.test("Icaro's builtin tables are read", () => {
   const table = [
     "  PF_setorigin, // void(entity e, vector o) setorigin = #2;",
-    '  ["sin", PF_Sin, 60, "DP_QC_SINCOSSQRTPOW"], // float(float angle)',
-    '  ["stof", pf.PF_stof, 81],',
+    '  ["sin", pfSin, 60, "DP_QC_SINCOSSQRTPOW"], // float(float angle)',
+    '  ["stof", pf.pfStof, 81],',
   ].join("\n");
   const find = (name) =>
     brief(findInTs("src/core/server/pr_cmds.ts", table, name));

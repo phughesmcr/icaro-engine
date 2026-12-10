@@ -122,7 +122,7 @@ Deno.test("god, notarget and give follow Ironwail on the base's start", async ()
     server.svs.maxclientslimit = 1;
     server.svs.clients = [new server.client_t()];
     output(() => {
-      pr_edict.PR_Init(quakeGame.progs);
+      pr_edict.prInit(quakeGame.progs);
       model_mod.Mod_Init();
       sv_main.SV_Init();
       cmd.cmdExecuteString("map start", cmd.srcCommand);
@@ -163,15 +163,15 @@ Deno.test("god, notarget and give follow Ironwail on the base's start", async ()
     assertEqual(has(server.FL_GODMODE), false, "god abc is off");
 
     // id's deathmatch gate stays: an unprivileged player can't cheat
-    const pr_global_struct = qcvm.pr_global_struct;
-    const oldDeathmatch = pr_global_struct.deathmatch;
+    const prGlobalStruct = qcvm.prGlobalStruct;
+    const oldDeathmatch = prGlobalStruct.deathmatch;
     try {
-      pr_global_struct.deathmatch = 1;
+      prGlobalStruct.deathmatch = 1;
       c.privileged = false;
       run("god 1");
       assertEqual(has(server.FL_GODMODE), false, "deathmatch blocks god");
     } finally {
-      pr_global_struct.deathmatch = oldDeathmatch;
+      prGlobalStruct.deathmatch = oldDeathmatch;
       c.privileged = true;
     }
 
@@ -349,7 +349,7 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
     server.svs.maxclientslimit = 1;
     server.svs.clients = [new server.client_t()];
     output(() => {
-      pr_edict.PR_Init(quakeGame.progs);
+      pr_edict.prInit(quakeGame.progs);
       model_mod.Mod_Init();
       sv_main.SV_Init();
       cmd.cmdExecuteString("map start.bsp", cmd.srcCommand);
@@ -360,7 +360,7 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
     // a level name with a newline, and a } inside an edict's string
     client.cl.levelname = "two\nlines";
     const player = progs.EDICT_NUM(1);
-    player.v.netname = pr_edict.ED_NewString("a } b");
+    player.v.netname = pr_edict.edNewString("a } b");
     player.v.v_angle[0] = 30;
     player.v.v_angle[1] = 90;
     player.v.angles[0] = -10;
@@ -389,7 +389,7 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
     assertEqual(server.sv.loadgame, true, "loaded");
     assertEqual(server.sv.num_edicts, before, "every edict loaded");
     assertEqual(
-      progs.PR_GetString(progs.EDICT_NUM(1).v.netname),
+      progs.prGetString(progs.EDICT_NUM(1).v.netname),
       "a } b",
       "netname",
     );
@@ -467,7 +467,7 @@ Deno.test("a level change asks for the loading plaque while still signed on (sv_
     server.svs.maxclientslimit = 1;
     server.svs.clients = [new server.client_t()];
     output(() => {
-      pr_edict.PR_Init(quakeGame.progs);
+      pr_edict.prInit(quakeGame.progs);
       model_mod.Mod_Init();
       sv_main.SV_Init();
       cmd.cmdExecuteString("map start", cmd.srcCommand);

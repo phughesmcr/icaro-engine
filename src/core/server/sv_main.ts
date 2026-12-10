@@ -65,7 +65,7 @@ import {
   ev_vector,
   OFS_RETURN,
 } from "../progs/pr_comp.ts";
-import { Q_FloatToInt, Q_FormatFloat } from "../progs/pr_sprintf.ts";
+import { qFloatToInt, qFormatFloat } from "../progs/pr_sprintf.ts";
 import "./progdefs.ts";
 import {
   CM_ANGLE1,
@@ -212,14 +212,14 @@ import { dotProduct, vectorAdd, vectorCopy } from "../common/mathlib.ts";
 import { Mod_ForName } from "../model/model.ts";
 import { Mod_LeafPVS } from "../model/mod_shared.ts";
 import {
-  ED_ClearEdict,
-  ED_LoadFromFile,
-  ED_NewString,
+  edClearEdict,
+  edLoadFromFile,
+  edNewString,
   nomonsters,
-  PR_AllocEdicts,
-  pr_extfields,
-  PR_LoadProgs,
-  PR_SetDeathmatch,
+  prAllocEdicts,
+  prExtfields,
+  prLoadProgs,
+  prSetDeathmatch,
 } from "../progs/pr_edict.ts";
 import {
   EDICT_NUM,
@@ -227,8 +227,8 @@ import {
   MAX_ENT_LEAFS,
   NEXT_EDICT,
   NUM_FOR_EDICT,
-  PR_GetString,
-  PR_HostError,
+  prGetString,
+  prHostError,
   PROG_TO_EDICT,
 } from "../progs/progs.ts";
 import { SV_ClearWorld } from "./world.ts";
@@ -250,7 +250,7 @@ import {
   sv_sound_watersplash,
   sv_stopspeed,
 } from "./sv_phys.ts";
-import { PR_ExecuteProgram } from "../progs/pr_exec.ts";
+import { prExecuteProgram } from "../progs/pr_exec.ts";
 import { PR_ParmKey } from "./progdefs.ts";
 import {
   sv_altnoclip,
@@ -265,9 +265,9 @@ import {
 } from "./sv_antilag.ts";
 import { host_state, host_timing } from "../host/host_state.ts";
 import { Perf_Mark, Perf_Measure } from "../../platform/perf_marks.ts";
-import { PR_GlobalStruct, qcvm } from "../progs/progs_state.ts";
+import { prGlobalStruct, qcvm } from "../progs/progs_state.ts";
 import { comArgsState } from "../common/com_args_state.ts";
-import type { edict_t } from "../progs/progs.ts";
+import type { Edict } from "../progs/progs.ts";
 import type { EntityState } from "../common/engine_defs.ts";
 import { R_SetDebugServerHooks } from "../draw/r_bind.ts";
 import type { PacketEntities } from "../common/protocol_defs.ts";
@@ -350,7 +350,7 @@ export function SV_Init() {
   cvarRegisterVariable(sv_sound_watersplash);
   cvarRegisterVariable(sv_sound_land);
   cvarRegisterVariable(max_edicts); //johnfitz
-  PR_SetDeathmatch(deathmatch);
+  prSetDeathmatch(deathmatch);
 
   for (let i = 0; i < MAX_MODELS; i++) {
     localmodels[i] = "*" + i;
@@ -363,7 +363,7 @@ R_SetDebugServerHooks({
   SV_FatPVS,
 });
 
-// pr_edict.ts ED_LoadFromFile reserves signon space through server_context
+// pr_edict.ts edLoadFromFile reserves signon space through server_context
 server_context.SV_ReserveSignonSpace = SV_ReserveSignonSpace;
 
 // sv_user.ts SV_RunClients drops a client through server_context
@@ -377,7 +377,7 @@ server_context.SV_DropClient = SV_DropClient;
  */
 export function SV_SendServerinfo(client: client_t): void {
   msgWriteByte(client.message, svc_print);
-  const message = "\x02\nVERSION 1.09 SERVER (" + qcvm.pr_crc + " CRC)";
+  const message = "\x02\nVERSION 1.09 SERVER (" + qcvm.prCrc + " CRC)";
   msgWriteString(client.message, message);
 
   // the client restarts its move sequences with the level
@@ -420,7 +420,7 @@ export function SV_SendServerinfo(client: client_t): void {
   const worldEdict = sv.edicts![0];
   msgWriteString(
     client.message,
-    worldEdict && worldEdict.v ? PR_GetString(worldEdict.v.message) : "",
+    worldEdict && worldEdict.v ? prGetString(worldEdict.v.message) : "",
   );
 
   // model precache list
@@ -570,9 +570,9 @@ export function SV_ConnectClient(clientnum: number): void {
     }
   } else {
     // call the progs to get default spawn parms for the new client
-    PR_ExecuteProgram(PR_GlobalStruct().SetNewParms);
+    prExecuteProgram(prGlobalStruct().SetNewParms);
     for (let i = 0; i < NUM_SPAWN_PARMS; i++) {
-      client.spawn_parms[i] = PR_GlobalStruct()[PR_ParmKey(i)];
+      client.spawn_parms[i] = prGlobalStruct()[PR_ParmKey(i)];
     }
   }
 
@@ -776,7 +776,7 @@ function SV_CalcStats(client: client_t): void {
         // otherwise be a TypeError here
         const e = PROG_TO_EDICT(ints[fld]);
         if (e === undefined) {
-          PR_HostError("NUM_FOR_EDICT: bad pointer");
+          prHostError("NUM_FOR_EDICT: bad pointer");
         }
         sv_statsi[idx] = NUM_FOR_EDICT(e);
         break;
@@ -791,7 +791,7 @@ function SV_CalcStats(client: client_t): void {
         sv_statsf[idx + 2] = floats[fld + 2];
         break;
       case ev_string: // clientstat refuses it, as in Ironwail
-        sv_statss[idx] = PR_GetString(ints[fld]);
+        sv_statss[idx] = prGetString(ints[fld]);
         break;
     }
   }
@@ -808,7 +808,7 @@ function SV_WriteStats(client: client_t): void {
   for (let i = STAT_NONCLIENT; i < MAX_CL_STATS; i++) {
     // small cleanup
     if (sv_statsi[i] === 0) {
-      sv_statsi[i] = Q_FloatToInt(sv_statsf[i]);
+      sv_statsi[i] = qFloatToInt(sv_statsf[i]);
     } else {
       sv_statsf[i] = 0;
     }
@@ -824,7 +824,7 @@ function SV_WriteStats(client: client_t): void {
         msgWriteByte(client.message, svc_stufftext);
         msgWriteString(
           client.message,
-          "//st " + i + " " + Q_FormatFloat("g", 0, -1, -1, statsf) + "\n",
+          "//st " + i + " " + qFormatFloat("g", 0, -1, -1, statsf) + "\n",
         );
       } else if (i < MAX_CL_BASE_STATS) {
         msgWriteByte(client.message, svc_updatestat);
@@ -1159,8 +1159,8 @@ function SV_SameBox(a: EntityState, b: EntityState): boolean {
  */
 export function SV_SetStateSolid(
   state: EntityState,
-  ent: edict_t,
-  clent: edict_t,
+  ent: Edict,
+  clent: Edict,
 ): void {
   let solid = 0;
   const s = ent.v.solid;
@@ -1370,8 +1370,8 @@ export function SV_EmitPacketEntities(
  * offset is outside the strings in use, or the first byte is the terminator.
  */
 function SV_StringIsEmpty(ofs: number): boolean {
-  return ofs < 0 || ofs >= qcvm.pr_strings_size ||
-    qcvm.pr_strings_data[ofs] === 0;
+  return ofs < 0 || ofs >= qcvm.prStringsSize ||
+    qcvm.prStringsData[ofs] === 0;
 }
 
 // SV_BuildEntityCandidates
@@ -1383,7 +1383,7 @@ function SV_StringIsEmpty(ofs: number): boolean {
 // changes while the messages are built, except when SV_DropClient or a
 // .customizeentityforclient runs QuakeC; they then clear sv_ec_valid so the
 // list is rebuilt for the clients after it.
-const sv_ec_ents: edict_t[] = [];
+const sv_ec_ents: Edict[] = [];
 const sv_ec_nums: number[] = [];
 let sv_ec_count = 0;
 let sv_ec_valid = false;
@@ -1408,13 +1408,13 @@ function SV_BuildEntityCandidates() {
   sv_ec_count = n;
 }
 
-function SV_HasNoModel(ent: edict_t): boolean {
+function SV_HasNoModel(ent: Edict): boolean {
   return ent.v.modelindex === 0 || SV_StringIsEmpty(ent.v.model);
 }
 
 // the entity's .customizeentityforclient function, or 0
-function SV_Customizer(ent: edict_t): number {
-  const ofs = pr_extfields.customizeentityforclient;
+function SV_Customizer(ent: Edict): number {
+  const ofs = prExtfields.customizeentityforclient;
   return ofs < 0 || ent.free ? 0 : ent._fieldAccessor.getInt32(ofs);
 }
 
@@ -1424,14 +1424,14 @@ function SV_Customizer(ent: edict_t): number {
  * it returns 0: they don't get the entity.
  * Quakespasm-Spiked sv_main.c SV_WriteEntitiesToClient
  */
-function SV_CustomizeEntity(func: number, ent: edict_t, clent: edict_t) {
-  const globals = PR_GlobalStruct();
+function SV_CustomizeEntity(func: number, ent: Edict, clent: Edict) {
+  const globals = prGlobalStruct();
   const saveSelf = globals.self;
   const saveOther = globals.other;
   globals.self = EDICT_TO_PROG(ent);
   globals.other = EDICT_TO_PROG(clent);
-  PR_ExecuteProgram(func);
-  const shown = qcvm.pr_globals_float![OFS_RETURN] !== 0;
+  prExecuteProgram(func);
+  const shown = qcvm.prGlobalsFloat![OFS_RETURN] !== 0;
   globals.self = saveSelf;
   globals.other = saveOther;
   sv_ec_valid = false; // it may have changed any entity
@@ -1446,8 +1446,8 @@ function SV_CustomizeEntity(func: number, ent: edict_t, clent: edict_t) {
  * .exteriormodeltoclient not to that client.
  * Quakespasm-Spiked sv_main.c SV_WriteEntitiesToClient
  */
-function SV_HiddenFromClient(ent: edict_t, viewer: number): boolean {
-  const fields = pr_extfields;
+function SV_HiddenFromClient(ent: Edict, viewer: number): boolean {
+  const fields = prExtfields;
   const accessor = ent._fieldAccessor;
   if (
     fields.nodrawtoclient >= 0 &&
@@ -1474,7 +1474,7 @@ function SV_HiddenFromClient(ent: edict_t, viewer: number): boolean {
 function SV_WireEffects(value: number): number {
   let effects = value | 0;
   if (qcvm.brokenEffects === false) {
-    return effects & qcvm.pr_effects_mask;
+    return effects & qcvm.prEffectsMask;
   }
   if ((effects & 0xf0) !== 0) {
     effects &= ~0xf0;
@@ -1490,7 +1490,7 @@ function SV_WireEffects(value: number): number {
  */
 export function SV_WriteEntitiesToClient(
   client: client_t,
-  clent: edict_t,
+  clent: Edict,
   pvs: Uint8Array,
   msg: SizeBufLike,
 ): void {
@@ -1520,7 +1520,7 @@ export function SV_WriteEntitiesToClient(
 
     // PVS check - ignore if not touching a PV leaf
     let visible = false;
-    for (let i = 0; i < ent.num_leafs; i++) {
+    for (let i = 0; i < ent.numLeafs; i++) {
       const leafnum = ent.leafnums[i];
       if (pvs[leafnum >> 3] & (1 << (leafnum & 7))) {
         visible = true;
@@ -1531,7 +1531,7 @@ export function SV_WriteEntitiesToClient(
     // C skips the entity here even when it touches MAX_ENT_LEAFS leafs,
     // where SV_FindTouchedLeafs stopped counting and the visible leaf may
     // be one it never recorded. Like Ironwail (ericw), always send those.
-    if (!visible && ent.num_leafs < MAX_ENT_LEAFS) {
+    if (!visible && ent.numLeafs < MAX_ENT_LEAFS) {
       continue;
     }
     if (SV_HiddenFromClient(ent, viewer)) continue;
@@ -1572,7 +1572,7 @@ export function SV_WriteEntitiesToClient(
     state.alpha = ent.alpha;
 
     // QuakeSpasm sv_main.c: ent->scale from the "scale" field
-    if (pr_extfields.scale >= 0) {
+    if (prExtfields.scale >= 0) {
       const scale = SV_EntScale(ent);
       if (scale !== ENTSCALE_DEFAULT) {
         sv_scale_nums[sv_scale_count] = e;
@@ -1620,7 +1620,7 @@ let sv_lerp_count = 0;
 const sv_effects = new Uint16Array(MAX_EDICTS * 3);
 let sv_effect_count = 0;
 
-function SV_AddEntEffects(ent: edict_t, num: number): void {
+function SV_AddEntEffects(ent: Edict, num: number): void {
   const trail = SV_TrailEffect(ent);
   const emit = SV_EmitEffect(ent);
   if (trail === 0 && emit === 0) return;
@@ -1651,7 +1651,7 @@ function SV_WriteEntEffects(msg: SizeBufLike): void {
 }
 
 /** A static entity's emit effect, right after its svc_spawnstatic2 */
-export function SV_WriteStaticEffects(ent: edict_t): void {
+export function SV_WriteStaticEffects(ent: Edict): void {
   const emit = SV_EmitEffect(ent);
   if (emit === 0) {
     return;
@@ -1669,7 +1669,7 @@ export function SV_WriteStaticEffects(ent: edict_t): void {
  * Deliberate deviation: a 0 is sent as 1. It would make lerpfinish equal the
  * message time, and the client's blend 0/0 on a pose change at that time.
  */
-function SV_AddLerpFinish(ent: edict_t, num: number): void {
+function SV_AddLerpFinish(ent: Edict, num: number): void {
   if (ent.sendinterval === false) {
     return;
   }
@@ -1714,7 +1714,7 @@ function SV_WriteLerpFinish(msg: SizeBufLike): void {
  * declares the "scale" field, so other streams don't change.
  */
 export function SV_EntScaleInUse() {
-  return pr_extfields.scale >= 0;
+  return prExtfields.scale >= 0;
 }
 
 /**
@@ -1722,11 +1722,11 @@ export function SV_EntScaleInUse() {
  * "scale" field, or ENTSCALE_DEFAULT when the progs lacks it. QuakeSpasm
  * stores it in ent->scale; nothing else here reads it, so it isn't kept.
  */
-export function SV_EntScale(ent: edict_t): number {
-  if (pr_extfields.scale < 0) {
+export function SV_EntScale(ent: Edict): number {
+  if (prExtfields.scale < 0) {
     return ENTSCALE_DEFAULT;
   }
-  return ENTSCALE_ENCODE(ent._fieldAccessor.getFloat(pr_extfields.scale));
+  return ENTSCALE_ENCODE(ent._fieldAccessor.getFloat(prExtfields.scale));
 }
 
 /**
@@ -1760,7 +1760,7 @@ function SV_WriteEntScale(msg: SizeBufLike): void {
  * ICARO_EXT_STATICSCALE right after the svc_spawnstatic2, when it isn't the
  * default; a client without ICAP_OPT_ENTSCALE skips it.
  */
-export function SV_WriteStaticScale(ent: edict_t): void {
+export function SV_WriteStaticScale(ent: Edict): void {
   const scale = SV_EntScale(ent);
   if (scale === ENTSCALE_DEFAULT) {
     return;
@@ -1779,16 +1779,16 @@ export function SV_WriteStaticScale(ent: edict_t): void {
  * and SV_WriteClientdataToMessage call this too. Ironwail's clientdata reads
  * the alpha from the previous frame's SV_WriteEntitiesToClient.
  */
-function SV_UpdateEntAlpha(ent: edict_t): void {
-  if (pr_extfields.alpha >= 0) {
+function SV_UpdateEntAlpha(ent: Edict): void {
+  if (prExtfields.alpha >= 0) {
     ent.alpha = ENTALPHA_ENCODE(
-      ent._fieldAccessor.getFloat(pr_extfields.alpha),
+      ent._fieldAccessor.getFloat(prExtfields.alpha),
     );
   }
 }
 
 export function SV_WriteClientdataToMessage(
-  ent: edict_t,
+  ent: Edict,
   msg: SizeBufLike,
 ): void {
   // send a damage message
@@ -1796,7 +1796,7 @@ export function SV_WriteClientdataToMessage(
     const other = PROG_TO_EDICT(ent.v.dmg_inflictor);
     // Not in C, which reads stray memory: a Host_Error, not a TypeError
     if (other === undefined) {
-      PR_HostError("bad dmg_inflictor edict number " + ent.v.dmg_inflictor);
+      prHostError("bad dmg_inflictor edict number " + ent.v.dmg_inflictor);
     }
     msgWriteByte(msg, svc_damage);
     msgWriteByte(msg, ent.v.dmg_save);
@@ -1838,12 +1838,12 @@ export function SV_WriteClientdataToMessage(
   // stuff the sigil bits into the high bits of items for sbar, or else
   // mix in the optional mission-pack items2 field
   let items;
-  if (pr_extfields.items2 >= 0) {
-    const value = ent._fieldAccessor.getFloat(pr_extfields.items2) | 0;
+  if (prExtfields.items2 >= 0) {
+    const value = ent._fieldAccessor.getFloat(prExtfields.items2) | 0;
     items = (ent.v.items | 0) | (value << 23);
   } else {
     const serverflags =
-      (qcvm.pr_global_struct !== null ? qcvm.pr_global_struct.serverflags : 0) |
+      (qcvm.prGlobalStruct !== null ? qcvm.prGlobalStruct.serverflags : 0) |
       0;
     items = (ent.v.items | 0) | (serverflags << 28);
   }
@@ -1937,7 +1937,7 @@ export function SV_WriteClientdataToMessage(
   // C writes a byte; PROTOCOL_ICARO a short (MAX_MODELS 4096). Ironwail
   // sends the high byte with SU_WEAPON2 instead.
   if (bits & SU_WEAPON) {
-    msgWriteShort(msg, SV_ModelIndex(PR_GetString(ent.v.weaponmodel)));
+    msgWriteShort(msg, SV_ModelIndex(prGetString(ent.v.weaponmodel)));
   }
 
   msgWriteShort(msg, ent.v.health);
@@ -2082,7 +2082,7 @@ let sv_playermodel = 0;
 /** QuakeWorld-style player info for client-side prediction */
 export function SV_WritePlayersToClient(
   _client: client_t,
-  clent: edict_t,
+  clent: Edict,
   pvs: Uint8Array,
   msg: SizeBufLike,
 ): void {
@@ -2117,7 +2117,7 @@ export function SV_WritePlayersToClient(
 
       // Check PVS - skip if not visible
       let i;
-      for (i = 0; i < ent.num_leafs; i++) {
+      for (i = 0; i < ent.numLeafs; i++) {
         const leafnum = ent.leafnums[i];
         if (pvs[leafnum >> 3] & (1 << (leafnum & 7))) {
           break;
@@ -2125,7 +2125,7 @@ export function SV_WritePlayersToClient(
       }
 
       // Ironwail's MAX_ENT_LEAFS exception, as in SV_WriteEntitiesToClient
-      if (i === ent.num_leafs && ent.num_leafs < MAX_ENT_LEAFS) {
+      if (i === ent.numLeafs && ent.numLeafs < MAX_ENT_LEAFS) {
         continue; // not visible
       }
     }
@@ -2142,7 +2142,7 @@ export function SV_WritePlayersToClient(
 
     // QuakeSpasm sends players with the other entities, U_SCALE included;
     // SV_WriteEntitiesToClient writes the list
-    if (pr_extfields.scale >= 0) {
+    if (prExtfields.scale >= 0) {
       const scale = SV_EntScale(ent);
       if (scale !== ENTSCALE_DEFAULT) {
         sv_scale_nums[sv_scale_count] = j + 1;
@@ -2545,10 +2545,10 @@ export function SV_DropClient(client: client_t, crash: boolean): void {
   if (client.edict != null && client.spawned) {
     // call the prog function for removing a client
     // this will set the body to a dead frame, among other things
-    const saveSelf = PR_GlobalStruct().self;
-    PR_GlobalStruct().self = EDICT_TO_PROG(client.edict);
-    PR_ExecuteProgram(PR_GlobalStruct().ClientDisconnect);
-    PR_GlobalStruct().self = saveSelf;
+    const saveSelf = prGlobalStruct().self;
+    prGlobalStruct().self = EDICT_TO_PROG(client.edict);
+    prExecuteProgram(prGlobalStruct().ClientDisconnect);
+    prGlobalStruct().self = saveSelf;
     sv_ec_valid = false; // QuakeC may have changed any entity; rebuilt per client until the frame ends
   }
 
@@ -2636,7 +2636,7 @@ function SV_SendReconnect() {
  * transition to another level
  */
 export function SV_SaveSpawnparms() {
-  svs.serverflags = PR_GlobalStruct().serverflags;
+  svs.serverflags = prGlobalStruct().serverflags;
 
   for (let i = 0; i < svs.maxclients; i++) {
     const client = svs.clients[i];
@@ -2645,10 +2645,10 @@ export function SV_SaveSpawnparms() {
     }
 
     // call the progs to get default spawn parms for the new client
-    PR_GlobalStruct().self = EDICT_TO_PROG(client.edict!);
-    PR_ExecuteProgram(PR_GlobalStruct().SetChangeParms);
+    prGlobalStruct().self = EDICT_TO_PROG(client.edict!);
+    prExecuteProgram(prGlobalStruct().SetChangeParms);
     for (let j = 0; j < NUM_SPAWN_PARMS; j++) {
-      client.spawn_parms[j] = PR_GlobalStruct()[PR_ParmKey(j)];
+      client.spawn_parms[j] = prGlobalStruct()[PR_ParmKey(j)];
     }
   }
 }
@@ -2709,7 +2709,7 @@ function SV_CreateBaseline() {
         svent.baseline.alpha = ENTALPHA_DEFAULT; //johnfitz -- alpha support
       } else {
         svent.baseline.colormap = 0;
-        svent.baseline.modelindex = SV_ModelIndex(PR_GetString(svent.v.model));
+        svent.baseline.modelindex = SV_ModelIndex(prGetString(svent.v.model));
         svent.baseline.alpha = svent.alpha; //johnfitz -- alpha support
       }
     }
@@ -2786,7 +2786,7 @@ export function SV_SpawnServer(server: string): void {
 
   // load progs to get entity field count
   const progsData = COM_LoadFile("progs.dat");
-  PR_LoadProgs(progsData);
+  prLoadProgs(progsData);
   Perf_Measure("sv-progs", "sv-spawn-start");
 
   // allocate server memory
@@ -2796,10 +2796,10 @@ export function SV_SpawnServer(server: string): void {
   ); //johnfitz -- max_edicts cvar
 
   // Allocate edicts array using entityfields from loaded progs. Unlike C,
-  // only the first SV_INITIAL_EDICTS: EDICT_NUM and ED_Alloc grow the
-  // array up to sv.max_edicts (progs.ts ED_GrowEdicts).
+  // only the first SV_INITIAL_EDICTS: EDICT_NUM and edAlloc grow the
+  // array up to sv.max_edicts (progs.ts edGrowEdicts).
   const entityfields = qcvm.progs ? qcvm.progs.entityfields : 105; // 105 is default for standard Quake
-  sv.edicts = PR_AllocEdicts(
+  sv.edicts = prAllocEdicts(
     Math.min(SV_INITIAL_EDICTS, sv.max_edicts),
     entityfields,
   );
@@ -2870,33 +2870,33 @@ export function SV_SpawnServer(server: string): void {
 
   // load the rest of the entities
   const ent = EDICT_NUM(0);
-  ED_ClearEdict(ent);
+  edClearEdict(ent);
   ent.free = false;
 
   if (ent.v) {
-    ent.v.model = ED_NewString(sv.worldmodel.name);
+    ent.v.model = edNewString(sv.worldmodel.name);
     ent.v.modelindex = 1; // world model
     ent.v.solid = SOLID_BSP;
     ent.v.movetype = MOVETYPE_PUSH;
 
     if (coop.value) {
-      PR_GlobalStruct().coop = coop.value;
+      prGlobalStruct().coop = coop.value;
     } else {
-      PR_GlobalStruct().deathmatch = deathmatch.value;
+      prGlobalStruct().deathmatch = deathmatch.value;
     }
 
-    PR_GlobalStruct().mapname = ED_NewString(sv.name);
+    prGlobalStruct().mapname = edNewString(sv.name);
   }
 
   // serverflags are for cross level information (sigils)
-  if (qcvm.pr_global_struct) {
-    qcvm.pr_global_struct.serverflags = svs.serverflags;
+  if (qcvm.prGlobalStruct) {
+    qcvm.prGlobalStruct.serverflags = svs.serverflags;
   }
 
   sv.skyroomPos = SV_ParseSkyRoom(sv.worldmodel?.entities);
 
   if (sv.worldmodel && sv.worldmodel.entities) {
-    ED_LoadFromFile(sv.worldmodel.entities);
+    edLoadFromFile(sv.worldmodel.entities);
   }
   Perf_Measure("sv-entities", "sv-spawn-start");
 
