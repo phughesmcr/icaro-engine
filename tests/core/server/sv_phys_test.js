@@ -34,6 +34,7 @@ import {
 import {
   PR_AllocEdicts,
   pr_extfields,
+  pr_extfuncs,
 } from "../../../src/core/progs/pr_edict.ts";
 import {
   SOLID_BBOX,
@@ -278,6 +279,17 @@ Deno.test("SV_Physics skips a non-client with a bad movetype", () => {
   const [normal] = runFrames(13);
   assertEqual(normal.ran, "0 0 1 1", "entity 2 neither moves nor thinks");
   assertEqual(normal.time, 1.1, "the frame finishes");
+});
+
+Deno.test("SV_Physics calls the progs' EndFrame after the entities, as world", () => {
+  const old = pr_extfuncs.EndFrame;
+  try {
+    pr_extfuncs.EndFrame = 1; // the recording function
+    const [normal] = runFrames(13);
+    assertEqual(normal.ran, "0 0 1 1 0", "last, with self = world");
+  } finally {
+    pr_extfuncs.EndFrame = old;
+  }
 });
 
 // Runs `seconds` of SV_Physics frames of `step` with entity 2 thinking every

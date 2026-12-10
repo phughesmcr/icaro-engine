@@ -31,7 +31,7 @@ import {
   PR_GetString,
   PROG_TO_EDICT,
 } from "../progs/progs.ts";
-import { pr_extfields } from "../progs/pr_edict.ts";
+import { pr_extfields, pr_extfuncs } from "../progs/pr_edict.ts";
 import { PR_ExecuteProgram } from "../progs/pr_exec.ts";
 import { qcvm } from "../progs/progs_state.ts";
 import {
@@ -1648,6 +1648,14 @@ export function SV_Physics(): void {
 
   if (globals.force_retouch) {
     globals.force_retouch--;
+  }
+
+  // @see Quakespasm-Spiked Quake/sv_phys.c SV_Physics
+  if (pr_extfuncs.EndFrame !== 0) {
+    globals.self = EDICT_TO_PROG(sv.edicts![0]);
+    globals.other = EDICT_TO_PROG(sv.edicts![0]);
+    globals.time = sv.time;
+    PR_ExecuteProgram(pr_extfuncs.EndFrame);
   }
 
   if (sv_freezenonclients.value === 0) {

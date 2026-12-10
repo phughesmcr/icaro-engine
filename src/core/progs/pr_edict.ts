@@ -830,17 +830,25 @@ export function PR_LoadProgs(fileData: ArrayBuffer | null): void {
   // Ironwail PR_EnableExtensions, for the server's progs
   pr_extfuncs.SV_ParseClientCommand = 0;
   pr_extfuncs.clientCommand = 0;
+  pr_extfuncs.EndFrame = 0;
   if (pr_checkextension.value !== 0) {
     PR_FindParseClientCommand();
+    // @see Quakespasm-Spiked Quake/progs.h QCEXTFUNCS_GAME EndFrame
+    pr_extfuncs.EndFrame = Math.max(0, ED_FindFunctionIndex("EndFrame"));
     PR_EnableAutocvars();
   }
 }
 
 /**
- * Ironwail's extfuncs.SV_ParseClientCommand, the server progs' function number
- * (0 without one), and the offset of the string its argument is passed in
+ * The server progs' optional entry points (Ironwail's and QSS's extfuncs), as
+ * function numbers, 0 without one; and the offset of the string
+ * SV_ParseClientCommand's argument is passed in
  */
-export const pr_extfuncs = { SV_ParseClientCommand: 0, clientCommand: 0 };
+export const pr_extfuncs = {
+  SV_ParseClientCommand: 0,
+  clientCommand: 0,
+  EndFrame: 0,
+};
 
 /** The longest clc_stringcmd, with its NUL (MSG_ReadString) */
 export const CLIENT_COMMAND_SIZE = 2048;
