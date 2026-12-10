@@ -569,6 +569,8 @@ const csqc_rows: [string, builtin_t, number][] = [
   ["tan", pf.PF_tan, 475],
   ["tokenize_console", pf.PF_tokenize_console, 514],
   ["sprintf", pf.PF_sprintf, 627],
+  // Quakespasm-Spiked's, offered by FTE_QC_CROSSPRODUCT
+  ["crossproduct", pf.PF_crossproduct, 0],
 ];
 
 let csqc_builtins: builtin_t[] | null = null;
