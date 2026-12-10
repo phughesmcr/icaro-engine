@@ -26,6 +26,7 @@ import {
   PScript_ParseParticleFont,
 } from "./part_effectinfo.ts";
 import { CL_AllocDlight } from "./cl_main.ts";
+import { cl } from "./client.ts";
 import { d_8to24table } from "../../platform/vid_state.ts";
 import { Mod_PointInLeaf } from "../model/model.ts";
 import type { model_t } from "../model/mod_types.ts";
@@ -283,7 +284,10 @@ export function PScript_ParseParticleEffectFile(
   forgetLookups();
 }
 
-/** Configs that "config.effect" precaches name, loaded beside the others */
+/**
+ * Configs that "config.effect" precaches name, loaded beside the others. As in
+ * QSS they last until r_particledesc changes, across maps and servers.
+ */
 const implicit = new Set<string>();
 
 /**
@@ -362,6 +366,14 @@ async function loadConfigs(
 export function PScript_EnsureConfigs(world: model_t | null): void {
   const desc = r_particledesc.string;
   if (desc === loadedDesc && world === loadedWorld) return;
+  if (loadedDesc !== null && desc !== loadedDesc) {
+    // QSS's R_Particles_KillAllEffects, then this level's precaches again
+    implicit.clear();
+    cl.particle_precache.forEach((name) => {
+      const dot = name.indexOf(".");
+      if (dot > 0) implicit.add(name.slice(0, dot));
+    });
+  }
   PScript_ClearParticles();
   loadedDesc = desc;
   loadedWorld = world;

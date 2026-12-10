@@ -13,8 +13,10 @@ await TC_InitClMain();
 const {
   particles,
   PScript_FindParticleType,
+  PScript_EnsureConfigs,
   PScript_ParseParticleEffectFile,
   PScript_RunEffect,
+  r_particledesc,
 } = await import("../../../src/core/client/part_script.ts");
 const { COM_AddVirtualFile } = await import("../../../src/core/pak/pak.ts");
 const { qcvm } = await import("../../../src/core/progs/progs_state.ts");
@@ -184,6 +186,22 @@ Deno.test("a dotted effect name loads the config it names", async () => {
   parse(joiner.message);
   for (let i = 0; i < 20; i++) await Promise.resolve();
   assert(PScript_FindParticleType("late.te_drop") !== null, "loaded");
+
+  const reload = async (desc) => {
+    r_particledesc.string = desc;
+    PScript_EnsureConfigs(null);
+    for (let i = 0; i < 20; i++) await Promise.resolve();
+    return PScript_FindParticleType("late.te_drop") !== null;
+  };
+  const was = r_particledesc.string;
+  try {
+    PScript_EnsureConfigs(null);
+    assert(await reload("classic other"), "this level's precache reloads it");
+    cl.particle_precache.length = 0; // a level that doesn't name it
+    assert(!await reload("classic"), "else r_particledesc drops it");
+  } finally {
+    r_particledesc.string = was;
+  }
 });
 
 Deno.test("an effectinfo name numbers the whole file", () => {
