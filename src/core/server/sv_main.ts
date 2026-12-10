@@ -4,7 +4,7 @@
 import { SV_SendParticlePrecaches } from "./pr_particles.ts";
 import { Sys_Error, Sys_Printf } from "../../platform/sys.ts";
 import type { SizeBufLike } from "../../platform/net/net_framing.ts";
-import { EF_MUZZLEFLASH } from "../model/mod_types.ts";
+import { EF_BLUE, EF_MUZZLEFLASH, EF_RED } from "../model/mod_types.ts";
 import {
   Con_DPrintf,
   Con_Printf,
@@ -77,6 +77,7 @@ import {
   GAME_DEATHMATCH,
   ICAP_OPT_ENTSCALE,
   ICAP_OPT_LERPFINISH,
+  ICARO_BASELINE_BITS,
   ICARO_EXT_ENTSCALE,
   ICARO_EXT_HEADER_BYTES,
   ICARO_EXT_LERPFINISH,
@@ -151,7 +152,7 @@ import {
   svc_setangle,
   svc_setview,
   svc_signonnum,
-  svc_spawnbaseline,
+  svc_spawnbaseline2,
   svc_stufftext,
   svc_time,
   svc_updatecolors,
@@ -163,6 +164,8 @@ import {
   client_t,
   coop,
   deathmatch,
+  EF_QEX_PENTALIGHT,
+  EF_QEX_QUADLIGHT,
   FL_JUMPRELEASED,
   FL_ONGROUND,
   MAX_SIGNON_BUFFERS,
@@ -430,6 +433,7 @@ export function SV_SendServerinfo(client: client_t): void {
   MSG_WriteByte(client.message, svc_signonnum);
   MSG_WriteByte(client.message, 1);
 
+  client.onladder = false;
   client.sendsignon = PRESPAWN_FLUSH;
   client.spawned = false; // need prespawn, spawn, etc
 
@@ -1442,6 +1446,25 @@ function SV_HiddenFromClient(ent: edict_t, viewer: number): boolean {
 }
 
 /**
+ * The effect bits an entity is sent with. For the 2021 rerelease's progs, quad
+ * and pent become blue and red and the other bits from 16 to 128 go, as in
+ * Quakespasm-Spiked; otherwise Ironwail's effects mask applies.
+ * @see Quakespasm-Spiked Quake/sv_main.c SV_WriteEntitiesToClient
+ */
+function SV_WireEffects(value: number): number {
+  let effects = value | 0;
+  if (qcvm.brokenEffects === false) {
+    return effects & qcvm.pr_effects_mask;
+  }
+  if ((effects & 0xf0) !== 0) {
+    effects &= ~0xf0;
+    if (((value | 0) & EF_QEX_QUADLIGHT) !== 0) effects |= EF_BLUE;
+    if (((value | 0) & EF_QEX_PENTALIGHT) !== 0) effects |= EF_RED;
+  }
+  return effects;
+}
+
+/**
  * Encodes the current state of the world as a svc_packetentities message.
  * Ported from: QW/server/sv_ents.c
  */
@@ -1463,7 +1486,6 @@ export function SV_WriteEntitiesToClient(
     SV_BuildEntityCandidates();
   }
 
-  const effects_mask = qcvm.pr_effects_mask;
   const viewer = EDICT_TO_PROG(clent);
   for (let c = 0; c < sv_ec_count; c++) {
     const e = sv_ec_nums[c];
@@ -1497,9 +1519,7 @@ export function SV_WriteEntitiesToClient(
     //johnfitz -- alpha (Ironwail sv_main.c SV_WriteEntitiesToClient)
     SV_UpdateEntAlpha(ent);
 
-    // Ironwail: qcvm->effects_mask drops the 2021 rerelease light bits
-    // for a progs that doesn't define them
-    const effects = (ent.v.effects | 0) & effects_mask;
+    const effects = SV_WireEffects(ent.v.effects);
 
     //don't send invisible entities unless they have effects
     if (ent.alpha === ENTALPHA_ZERO && effects === 0) {
@@ -1665,7 +1685,7 @@ function SV_WriteEntScale(msg: SizeBufLike): void {
 
 /**
  * QuakeSpasm pr_cmds.c PF_makestatic: B_SCALE. Icaro writes the scale as
- * ICARO_EXT_STATICSCALE right after the svc_spawnstatic, when it isn't the
+ * ICARO_EXT_STATICSCALE right after the svc_spawnstatic2, when it isn't the
  * default; a client without ICAP_OPT_ENTSCALE skips it.
  */
 export function SV_WriteStaticScale(ent: edict_t): void {
@@ -2070,8 +2090,7 @@ export function SV_WritePlayersToClient(
       }
     }
 
-    // Ironwail's qcvm->effects_mask, as for the packet entities
-    const effects = (ent.v.effects | 0) & qcvm.pr_effects_mask;
+    const effects = SV_WireEffects(ent.v.effects);
     if (effects !== 0) {
       pflags |= PF_EFFECTS;
     }
@@ -2623,13 +2642,14 @@ function SV_CreateBaseline() {
 
     // add to the message
     //
-    // PROTOCOL_ICARO's baseline (protocol.ts): a short model index, a
-    // short frame (Ironwail B_LARGEFRAME), 4-byte coords and an alpha
-    // byte. svc + entnum + model + frame + colormap, skin + 3 coords and
+    // svc_spawnbaseline2 with a short model index, a short frame (Ironwail
+    // B_LARGEFRAME) and an alpha byte, and PROTOCOL_ICARO's 4-byte coords.
+    // svc + entnum + bits + model + frame + colormap, skin + 3 coords and
     // angles + alpha.
-    SV_ReserveSignonSpace(1 + 2 + 2 + 2 + 2 + 3 * (4 + 1) + 1);
-    MSG_WriteByte(sv.signon!, svc_spawnbaseline);
+    SV_ReserveSignonSpace(1 + 2 + 1 + 2 + 2 + 2 + 3 * (4 + 1) + 1);
+    MSG_WriteByte(sv.signon!, svc_spawnbaseline2);
     MSG_WriteShort(sv.signon!, entnum);
+    MSG_WriteByte(sv.signon!, ICARO_BASELINE_BITS);
 
     MSG_WriteShort(sv.signon!, svent.baseline.modelindex);
     MSG_WriteShort(sv.signon!, svent.baseline.frame);

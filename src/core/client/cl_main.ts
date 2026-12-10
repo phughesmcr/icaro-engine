@@ -1,4 +1,4 @@
-// Origin: WinQuake/cl_main.c; QW/client/cl_ents.c; QuakeSpasm Quake/cl_main.c; Ironwail Quake/cl_main.c
+// Origin: WinQuake/cl_main.c; QW/client/cl_ents.c; QuakeSpasm Quake/cl_main.c; Ironwail Quake/cl_main.c; Quakespasm-Spiked Quake/cl_main.c
 // client main loop
 
 import {
@@ -99,6 +99,7 @@ import {
   SIGNONS,
   usercmd_t,
 } from "./client.ts";
+import { EF_BLUE, EF_RED } from "../model/mod_types.ts";
 import {
   anglemod,
   AngleVectors,
@@ -115,8 +116,11 @@ import {
   LERP_RESETMOVE,
   r_lerpmodels,
   r_lerpmove,
+  r_refdef,
   R_RemoveEfrags,
+  vpn,
 } from "../draw/render.ts";
+import { TraceLine } from "./chase.ts";
 import { cl_particles } from "./cl_frame.ts";
 import { cl_state } from "./cl_state.ts";
 import { CL_LoadCSProgs, cl_nocsqc, CL_ShutdownCSProgs } from "./cl_csqc.ts";
@@ -365,7 +369,7 @@ export function CL_Disconnect(retry = false): void {
     }
 
     cls.state = ca_disconnected;
-    if (sv.active) {
+    if (localServer().active) {
       Host_ShutdownServer(false);
     }
   }
@@ -397,7 +401,7 @@ export function CL_Disconnect(retry = false): void {
 export function CL_Disconnect_f(): void {
   CL_Disconnect();
   CLR_Cancel(); // web-only: also covers a retry waiting after a lost connection
-  if (sv.active) {
+  if (localServer().active) {
     Host_ShutdownServer(false);
   }
 
@@ -703,16 +707,30 @@ export function CL_AllocDlight(key: number): dlight_t {
 }
 
 /**
- * The 2021 rerelease's coloured powerup glows, from Ironwail's
- * CL_RelinkEntities (cl_main.c), shared by the three places this port links
- * entities. The server sends these bits only for a progs that defines them
- * (PR_FindSupportedEffects). EF_QEX_CANDLELIGHT gets no light, as in Ironwail.
+ * The coloured glows, shared by the three places this port links entities.
+ * `EF_BLUE` (64) and `EF_RED` (128) are one dim light in that colour, from
+ * Quakespasm-Spiked: Icaro's server sends the 2021 rerelease's quad and pent
+ * so. Bits 16 and 32 are the rerelease's own, from Ironwail, for other
+ * engines' demos; their bit 64 (candle, no light in Ironwail) reads as blue.
+ * Each takes the entity's light slot, so it replaces a dim light.
+ * @see Quakespasm-Spiked Quake/cl_main.c CL_RelinkEntities
+ * @see Ironwail Quake/cl_main.c CL_RelinkEntities
  */
-export function CL_QexEffectLights(
+export function CL_ColorEffectLights(
   effects: number,
   key: number,
   origin: Float32Array,
 ): void {
+  if ((effects & (EF_BLUE | EF_RED)) !== 0) {
+    const dl = CL_AllocDlight(key);
+    VectorCopy(origin, dl.origin);
+    dl.radius = 200 + (Math.random() * 32 | 0);
+    dl.die = cl.time + 0.001;
+    dl.color[0] = (effects & EF_RED) !== 0 ? 1 : 0;
+    dl.color[1] = 0;
+    dl.color[2] = (effects & EF_BLUE) !== 0 ? 1 : 0;
+  }
+
   if (effects & 0x0010) { // EF_QEX_QUADLIGHT
     const dl = CL_AllocDlight(key);
     VectorCopy(origin, dl.origin);
@@ -957,7 +975,7 @@ function CL_LinkPacketEntities(frac: number): void {
     }
 
     // after the muzzle flash, which would take the slot (Ironwail's order)
-    CL_QexEffectLights(s1.effects, s1.number, s1.origin);
+    CL_ColorEffectLights(s1.effects, s1.number, s1.origin);
 
     // create a new entity
     if (cl_state.cl_numvisedicts >= MAX_VISEDICTS) {
@@ -1269,7 +1287,7 @@ function CL_LinkPlayers(frac: number): void {
       dl.die = cl.time + 0.001;
     }
 
-    CL_QexEffectLights(pplayer.effects, j + 1, origin);
+    CL_ColorEffectLights(pplayer.effects, j + 1, origin);
 
     if (pplayer.modelindex <= 0) {
       if (isView) {
@@ -1507,7 +1525,7 @@ export function CL_RelinkEntities(): void {
       dl.die = cl.time + 0.001;
     }
 
-    CL_QexEffectLights(ent.effects, i, ent.origin);
+    CL_ColorEffectLights(ent.effects, i, ent.origin);
 
     // Deliberate deviation, from QuakeSpasm/Ironwail (cl_main.c
     // CL_RelinkEntities, LERP_RESETMOVE resets the trail): no trail from
@@ -1655,6 +1673,28 @@ export function CL_SendCmd(): void {
   SZ_Clear(cls.message);
 }
 
+const _tracepos_end = new Float32Array(3);
+const _tracepos_hit = new Float32Array(3);
+
+/** QuakeSpasm cl_main.c CL_Tracepos_f: where a trace along the view hits */
+function CL_Tracepos_f(): void {
+  if (cls.state !== ca_connected) return;
+
+  VectorMA(r_refdef.vieworg, 8192, vpn, _tracepos_end);
+
+  // C prints "didn't hit" for the zeroed endpos of a trace that hit nothing
+  if (!TraceLine(r_refdef.vieworg, _tracepos_end, _tracepos_hit)) {
+    Con_Printf("Tracepos: trace didn't hit anything\n");
+  } else {
+    Con_Printf(
+      "Tracepos: (%i %i %i)\n",
+      _tracepos_hit[0] | 0,
+      _tracepos_hit[1] | 0,
+      _tracepos_hit[2] | 0,
+    );
+  }
+}
+
 /** QuakeSpasm cl_main.c CL_Viewpos_f: the player's position and view angles */
 function CL_Viewpos_f(): void {
   if (cls.state !== ca_connected) return;
@@ -1749,6 +1789,7 @@ export function CL_Init(): void {
 
   Cmd_AddCommand("entities", CL_PrintEntities_f);
   Cmd_AddCommand("viewpos", CL_Viewpos_f);
+  Cmd_AddCommand("tracepos", CL_Tracepos_f);
   // SERVER_OK: quakec_rogue and quakec_ctf teamplay.qc: team-change kick
   Cmd_AddCommand("disconnect", CL_Disconnect_f, SERVER_OK);
   Cmd_AddCommand("record", CL_Record_f);

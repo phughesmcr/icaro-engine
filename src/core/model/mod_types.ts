@@ -6,7 +6,7 @@
  * Imports nothing from the loaders or model cache so `model.ts` and
  * `mod_alias.ts` can instantiate these structs at module load.
  *
- * Origin: WinQuake/gl_model.h; WinQuake/modelgen.h; WinQuake/spritegn.h; QuakeSpasm Quake/gl_model.h; QuakeSpasm Quake/gl_rmain.c; Ironwail Quake/gl_model.h
+ * Origin: WinQuake/gl_model.h; WinQuake/modelgen.h; WinQuake/spritegn.h; QuakeSpasm Quake/gl_model.h; QuakeSpasm Quake/gl_rmain.c; Ironwail Quake/gl_model.h; Quakespasm-Spiked Quake/protocol.h
  *
  * @module
  */
@@ -153,6 +153,13 @@ export const EF_BRIGHTLIGHT: number = 4;
 
 /** Entity effect flag: smaller persistent dynamic light around the entity. */
 export const EF_DIMLIGHT: number = 8;
+
+/**
+ * Entity effect flags: blue and red lights, DarkPlaces' and QuakeSpasm-Spiked's.
+ * @see Quakespasm-Spiked Quake/protocol.h EF_BLUE, EF_RED
+ */
+export const EF_BLUE: number = 64;
+export const EF_RED: number = 128;
 
 // Surface flags
 

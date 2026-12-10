@@ -188,6 +188,7 @@ export class player_state_t {
   declare weaponframe: number;
   declare waterlevel: number;
   declare watertype: number;
+  declare onladder: boolean;
   declare entangles: Float32Array;
   declare oldorigin: Float32Array;
   declare nqvalid: boolean;
@@ -208,6 +209,7 @@ export class player_state_t {
     // NetQuake-physics edict state (see pmove.ts PM_NQ_PlayerMove)
     this.waterlevel = -1; // -1 = unknown, recomputed from origin
     this.watertype = CONTENTS_EMPTY;
+    this.onladder = false;
     this.entangles = new Float32Array(3); // ent->v.angles
     this.oldorigin = new Float32Array(3); // ent->v.oldorigin
     this.nqvalid = false; // entangles and oldorigin are a NQ step's
@@ -227,6 +229,7 @@ export class player_state_t {
     this.weaponframe = other.weaponframe;
     this.waterlevel = other.waterlevel;
     this.watertype = other.watertype;
+    this.onladder = other.onladder;
     VectorCopy(other.entangles, this.entangles);
     VectorCopy(other.oldorigin, this.oldorigin);
     this.nqvalid = other.nqvalid;
@@ -246,6 +249,7 @@ export class player_state_t {
     this.weaponframe = 0;
     this.waterlevel = -1;
     this.watertype = CONTENTS_EMPTY;
+    this.onladder = false;
     this.entangles.fill(0);
     this.oldorigin.fill(0);
     this.nqvalid = false;
@@ -1194,11 +1198,21 @@ function CL_SetPhysentsWorld() {
     pmove.physents[0].model = cl.worldmodel;
     pmove.physents[0].origin.fill(0);
     pmove.physents[0].info = 0;
+    pmove.physents[0].contents = 0;
     pmove.numphysent = 1;
   }
 
   // Add brush entities (doors, platforms) as collision objects
   CL_SetSolidEntities();
+}
+
+/**
+ * The contents volume a solid entity's skin makes it (world.ts
+ * SV_EntityContents), or 0. A negative skin arrives as its byte; no model has
+ * 128 skins.
+ */
+function skinContents(skin: number): number {
+  return skin >= 128 ? skin - 256 : 0;
 }
 
 /**
@@ -1259,6 +1273,7 @@ function CL_SetSolidEntities() {
     pent.model = model;
     VectorCopy(state.origin, pent.origin);
     pent.info = state.number;
+    pent.contents = skinContents(state.skin);
     pmove.numphysent++;
   }
 
@@ -1278,6 +1293,7 @@ function CL_SetSolidEntities() {
     VectorCopy(state.mins, pent.mins);
     VectorCopy(state.maxs, pent.maxs);
     pent.info = state.number;
+    pent.contents = skinContents(state.skin);
     pmove.numphysent++;
   }
 }
@@ -1330,6 +1346,7 @@ function CL_SetSolidPlayers(playernum: number) {
     VectorCopy(player_mins, pent.mins);
     VectorCopy(player_maxs, pent.maxs);
     pent.info = j; // Store player number
+    pent.contents = 0;
 
     pmove.numphysent++;
   }
@@ -1886,6 +1903,7 @@ function CL_PredictUsercmdStep(
   pmove.onground = from.onground;
   pmove.waterlevel = from.waterlevel;
   pmove.watertype = from.watertype;
+  pmove.onladder = from.onladder;
   VectorCopy(from.entangles, pmove.entangles);
   VectorCopy(from.oldorigin, pmove.oldorigin);
   pmove.nqvalid = from.nqvalid;
@@ -1926,6 +1944,7 @@ function CL_PredictUsercmdStep(
     to.onground = pmove.onground;
     to.waterlevel = pmove.waterlevel;
     to.watertype = pmove.watertype;
+    to.onladder = pmove.onladder;
     VectorCopy(pmove.entangles, to.entangles);
     VectorCopy(pmove.oldorigin, to.oldorigin);
     to.nqvalid = pmove.nqvalid;
@@ -1937,6 +1956,7 @@ function CL_PredictUsercmdStep(
     to.onground = PM_GetOnGround() !== -1; // Use proper onground from pmove
     to.waterlevel = -1; // QW levels mean something else; recompute if switched
     to.watertype = PM_GetWaterType();
+    to.onladder = false;
     to.nqvalid = false;
     VectorCopy(from.movedir, to.movedir);
     to.teleporttime = from.teleporttime;

@@ -697,11 +697,15 @@ export class CommandSystem {
   #alias(): void {
     const argc = this.line.argc;
     if (argc === 1) {
-      this.#printf("Current alias commands:\n");
+      // Ironwail's listing, newest first
       const aliases = Array.from(this.state.cmd_alias.values());
       for (let i = aliases.length - 1; i >= 0; i--) {
-        const alias = aliases[i];
-        this.#printf(`${alias.name} : ${alias.value}\n`);
+        this.#printf("   %s: %s", aliases[i].name, aliases[i].value);
+      }
+      if (aliases.length > 0) {
+        this.#printf("%i alias command(s)\n", aliases.length);
+      } else {
+        this.#printf("no alias commands found\n");
       }
       return;
     }
@@ -711,7 +715,7 @@ export class CommandSystem {
     if (argc === 2) {
       const alias = this.#aliasIndex.get(this.line.argv(1));
       if (alias !== undefined) {
-        this.#printf(`   ${alias.name}: ${alias.value}`);
+        this.#printf("   %s: %s", alias.name, alias.value);
       }
       return;
     }

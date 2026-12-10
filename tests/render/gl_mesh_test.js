@@ -12,7 +12,15 @@ const { GL_AliasLight, cl_gun_fovscale, R_GunFovScale } = await import(
 const { cl, entity_t } = await import("../../src/core/client/client.ts");
 const { TR_BindClient } = await import("../support/render_bind.js");
 TR_BindClient();
-const { r_refdef } = await import("../../src/core/draw/render.ts");
+const {
+  cl_gun_x,
+  cl_gun_y,
+  cl_gun_z,
+  r_refdef,
+  vpn,
+  vright,
+  vup,
+} = await import("../../src/core/draw/render.ts");
 const { SCR_Init } = await import("../../src/core/draw/gl_screen.ts");
 const { r_waterwarp } = await import("../../src/render/glquake.ts");
 const { Cvar_FindVar } = await import("../../src/core/console/cvar.ts");
@@ -488,4 +496,28 @@ Deno.test("alias model and surface limits match Ironwail", () => {
   assertEqual(types_mod.MAXALIASVERTS, 0x7fff, "MAXALIASVERTS");
   assertEqual(types_mod.MAXALIASFRAMES, 1024, "MAXALIASFRAMES");
   assertEqual(types_mod.MAX_SURFACE_EXTENTS, 2000, "surface extents");
+});
+
+Deno.test("cl_gun_x/y/z move the view model right, up and forward (Ironwail r_alias.c)", () => {
+  const saved = [vpn, vright, vup].map((v) => Array.from(v));
+  try {
+    vpn.set([1, 0, 0]);
+    vright.set([0, -1, 0]);
+    vup.set([0, 0, 1]);
+    cl_gun_x.value = 2;
+    cl_gun_y.value = 3;
+    cl_gun_z.value = 5;
+
+    const position = { x: 10, y: 20, z: 30 };
+    // x and y take the fov scale, forward doesn't
+    gl_mesh.R_GunOffset(position, [0.5, 0.25, 2], 2);
+    assertNear(position.x, 10 + 5 * 2, 1e-6, "forward");
+    assertNear(position.y, 20 - 2 * 0.5 * 2, 1e-6, "right");
+    assertNear(position.z, 30 + 3 * 0.25 * 2, 1e-6, "up");
+  } finally {
+    cl_gun_x.value = cl_gun_y.value = cl_gun_z.value = 0;
+    vpn.set(saved[0]);
+    vright.set(saved[1]);
+    vup.set(saved[2]);
+  }
 });

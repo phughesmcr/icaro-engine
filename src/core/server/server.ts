@@ -225,6 +225,8 @@ export class client_t {
   declare active: boolean;
   declare spawned: boolean;
   declare dropasap: boolean;
+  /** @see Quakespasm-Spiked Quake/progs.h edict_t.onladder */
+  declare onladder: boolean;
   declare privileged: boolean;
   declare sendsignon: number;
   declare signonidx: number;
@@ -312,6 +314,7 @@ export class client_t {
     this.active = false; // false = client is free
     this.spawned = false; // false = don't send datagrams
     this.dropasap = false; // has been told to go to another level
+    this.onladder = false;
     this.privileged = false; // can execute any host command
     this.sendsignon = PRESPAWN_DONE; // only valid before spawned
     this.signonidx = 0; // next sv.signon_buffers entry to send

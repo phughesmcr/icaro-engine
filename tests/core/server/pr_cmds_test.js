@@ -60,8 +60,9 @@ import { qcvm } from "../../../src/core/progs/progs_state.ts";
 import { server_context } from "../../../src/core/host/server_context.ts";
 import { Mod_ForName, Mod_PointInLeaf } from "../../../src/core/model/model.ts";
 import {
+  ICARO_BASELINE_BITS,
   PROTOCOL_ICARO,
-  svc_spawnstatic,
+  svc_spawnstatic2,
 } from "../../../src/core/common/protocol_defs.ts";
 import { ProgsWriter } from "../../support/synthetic_progs.js";
 import { msg_state } from "../../../src/core/common/msg_state.ts";
@@ -722,7 +723,8 @@ Deno.test("ED_LoadFromFile prefers spawnfunc_ functions and spawns detail entiti
 
     assertEqual(qcvm.pr_globals_float[total], 11, "spawn functions run");
     assertEqual(sv.model_precache.join(), "," + ROOM, "precached once");
-    assertEqual(signon.data[0], svc_spawnstatic, "misc_model is static");
+    assertEqual(signon.data[0], svc_spawnstatic2, "misc_model is static");
+    assertEqual(signon.data[1], ICARO_BASELINE_BITS, "wide indexes");
 
     const left = sv.edicts.slice(2, sv.num_edicts).filter((e) => !e.free);
     const detail = left.filter((e) =>

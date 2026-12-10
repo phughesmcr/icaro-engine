@@ -16,6 +16,8 @@
 //   ?particles=<n>       -particles <n>
 //   ?listen[=<n>]        -listen [n]
 //   ?agent=<mode>        attach the agent API (docs/design/agent-interface.md)
+//   ?serverworker=<0|1>  run the local server in a Worker, or on the page
+//                        (host_serverworker, docs/design/server-worker.md)
 //   ?map=<name>          start this map, with ?skill=<0-3>
 //   ?launcher=1          show the launcher (intro.ts) where it would be
 //                        skipped; 1 is its only value and it loads nothing
@@ -85,6 +87,8 @@ export interface URLCfg_Config {
   readonly particles: string | null;
   readonly listen: string | null;
   readonly agent: string | null;
+  /** ?serverworker=: true for 1, false for 0, null when absent */
+  readonly serverWorker: boolean | null;
   readonly map: string | null;
   readonly skill: number;
   readonly cvars: readonly (readonly [string, string])[];
@@ -131,6 +135,12 @@ const LISTEN_ARG = /^[0-9]{1,3}$/;
 const AGENT_MODES = ["lockstep", "realtime"];
 const AGENT_MAP_ARG = /^[A-Za-z0-9_]{1,32}$/;
 const SKILL_ARG = /^[0-3]$/;
+
+// ?serverworker= overrides host_serverworker for this page load
+const SERVERWORKER_ARGS: Readonly<Record<string, boolean>> = Object.freeze({
+  "0": false,
+  "1": true,
+});
 
 /** A plain decimal number: no hex, exponent, Infinity or empty string */
 const DECIMAL = /^-?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)$/;
@@ -524,6 +534,7 @@ export function URLCfg_Launcher(params: URLSearchParams): boolean {
  * - particles: the -particles count as a string, or null
  * - listen: null, "" (-listen alone) or the count as a string
  * - agent: "lockstep", "realtime" or null; map: a checked map name or null;
+ * - serverWorker: ?serverworker= as true (1), false (0) or null
  *   skill: 0-3 (1 when absent or invalid)
  * - cvars: [[name, value]] from ?cfg. (URLCfg_ParseCvars)
  * - messages: what was ignored, for the console
@@ -574,6 +585,20 @@ export function URLCfg_Parse(search: string | URLSearchParams): URLCfg_Config {
     );
   }
 
+  const serverWorkerArg = params.get("serverworker");
+  let serverWorker: boolean | null = null;
+  if (serverWorkerArg !== null) {
+    if (Object.hasOwn(SERVERWORKER_ARGS, serverWorkerArg)) {
+      serverWorker = SERVERWORKER_ARGS[serverWorkerArg];
+    } else {
+      messages.push(
+        'Ignoring serverworker "' +
+          serverWorkerArg.slice(0, URLCFG_MAX_VALUE_LENGTH) +
+          '" (expected 0 or 1)',
+      );
+    }
+  }
+
   let map = params.get("map");
   if (map !== null && AGENT_MAP_ARG.test(map) === false) {
     messages.push(
@@ -621,6 +646,7 @@ export function URLCfg_Parse(search: string | URLSearchParams): URLCfg_Config {
     particles,
     listen,
     agent,
+    serverWorker,
     map,
     skill,
     cvars: Object.freeze(cfg.cvars),
@@ -710,6 +736,9 @@ export function URLCfg_GameSwitchSearch(
   if (cfg.particles !== null) out.set("particles", cfg.particles);
   if (cfg.listen !== null) out.set("listen", cfg.listen);
   if (cfg.agent !== null) out.set("agent", cfg.agent);
+  if (cfg.serverWorker !== null) {
+    out.set("serverworker", cfg.serverWorker ? "1" : "0");
+  }
   const dpr = URLCfg_PixelRatio(old);
   if (dpr !== null) out.set("dpr", String(dpr));
   if (Number.isFinite(parseFloat(old.get("scale") ?? ""))) {

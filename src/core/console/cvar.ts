@@ -144,7 +144,7 @@ export function Cvar_Command(ctx?: CmdExecutionContext): boolean {
 
 /**
  * Writes lines containing archived variables (and `seta` prefixes for
- * user-defined/seta cvars), newest first (WinQuake `cvar.c`).
+ * user-defined/seta cvars), sorted by name (Ironwail `cvar.c`).
  */
 export function Cvar_WriteVariables(): string {
   return defaultConsole.cvars.writeVariables();

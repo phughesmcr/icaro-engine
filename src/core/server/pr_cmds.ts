@@ -149,11 +149,12 @@ import {
 import { Mod_ForName, Mod_PointInLeaf } from "../model/model.ts";
 import { Mod_LeafPVS } from "../model/mod_shared.ts";
 import {
+  ICARO_BASELINE_BITS,
   svc_centerprint,
   svc_lightstyle,
   svc_print,
-  svc_spawnstatic,
-  svc_spawnstaticsound,
+  svc_spawnstatic2,
+  svc_spawnstaticsound2,
   svc_stufftext,
   svc_temp_entity,
   svc_updatecolors,
@@ -501,12 +502,13 @@ function PF_ambientsound(): void {
     return;
   }
 
-  // PROTOCOL_ICARO (protocol.ts): 4-byte coords and a short sound index
+  // PROTOCOL_ICARO (protocol.ts): 4-byte coords and, in
+  // svc_spawnstaticsound2, a short sound index
   SV_ReserveSignonSpace(1 + 3 * 4 + 2 + 1 + 1);
 
   // write it to the signon buffer
   const signon = PF_Signon();
-  MSG_WriteByte(signon, svc_spawnstaticsound);
+  MSG_WriteByte(signon, svc_spawnstaticsound2);
   for (let i = 0; i < 3; i++) {
     MSG_WriteCoord(signon, pos[i]);
   }
@@ -1362,13 +1364,13 @@ function PF_makestatic(): void {
   }
   //johnfitz
 
-  // PROTOCOL_ICARO (protocol.ts): a short model index, a short frame,
-  // 4-byte coords and an alpha byte (Ironwail's svc_spawnstatic2 sends
-  // them with B_LARGEMODEL, B_LARGEFRAME and B_ALPHA)
-  SV_ReserveSignonSpace(1 + 2 + 2 + 2 + 3 * (4 + 1) + 1);
+  // svc_spawnstatic2 with a short model index, a short frame and an alpha
+  // byte (ICARO_BASELINE_BITS), and PROTOCOL_ICARO's 4-byte coords
+  SV_ReserveSignonSpace(1 + 1 + 2 + 2 + 2 + 3 * (4 + 1) + 1);
 
   const signon = PF_Signon();
-  MSG_WriteByte(signon, svc_spawnstatic);
+  MSG_WriteByte(signon, svc_spawnstatic2);
+  MSG_WriteByte(signon, ICARO_BASELINE_BITS);
   MSG_WriteShort(signon, ent.v.modelindex | 0);
   MSG_WriteShort(signon, ent.v.frame | 0);
   MSG_WriteByte(signon, ent.v.colormap | 0);
