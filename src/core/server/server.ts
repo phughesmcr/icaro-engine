@@ -172,7 +172,7 @@ export class server_t {
     this.lightstyles = new Array(MAX_LIGHTSTYLES).fill(null);
     this.num_edicts = 0;
     this.max_edicts = 0;
-    this.edicts = null; // Edict * -- can NOT be array indexed (variable sized)
+    this.edicts = null; // edict_t * -- can NOT be array indexed (variable sized)
     this.state = ss_loading; // some actions are only valid during load
 
     this.datagram = new SizeBuf();
@@ -338,7 +338,7 @@ export class client_t {
 
     this.message = new SizeBuf(); // can be added to at any time, copied and clear once per frame
     this.msgbuf = new Uint8Array(MAX_MSGLEN);
-    this.edict = null; // Edict * -- EDICT_NUM(clientnum+1)
+    this.edict = null; // edict_t * -- EDICT_NUM(clientnum+1)
     this.name = ""; // for printing to other people (max 32)
     this.colors = 0;
 

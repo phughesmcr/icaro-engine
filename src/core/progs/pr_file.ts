@@ -22,7 +22,7 @@ import {
 } from "./pr_comp.ts";
 import { ENTVARS_COUNT, GLOBALVARS_COUNT } from "../server/progdefs.ts";
 
-/** sizeof(DPrograms): 15 int32s */
+/** sizeof(dprograms_t): 15 int32s */
 export const DPROGRAMS_SIZE = 15 * 4;
 const DSTATEMENT_SIZE = 8;
 const DDEF_SIZE = 8;

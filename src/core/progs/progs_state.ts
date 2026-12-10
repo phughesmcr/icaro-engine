@@ -284,11 +284,11 @@ export interface Qcvm {
   /** G_VECTOR's views, by slot, and the prGlobalsFloat they are on */
   gVectorViews: (Float32Array | null)[];
   gVectorFloats: Float32Array | null;
-  /** @see Ironwail Quake/progs.h ht_fields */
+  /** @see Ironwail Quake/progs.h qcvm_t.ht_fields */
   htFields: PrIndex;
-  /** @see Ironwail Quake/progs.h ht_functions */
+  /** @see Ironwail Quake/progs.h qcvm_t.ht_functions */
   htFunctions: PrIndex;
-  /** @see Ironwail Quake/progs.h ht_globals */
+  /** @see Ironwail Quake/progs.h qcvm_t.ht_globals */
   htGlobals: PrIndex;
   /**
    * The last tokenize's tokens (pr_builtins.ts). Ironwail's are one static
