@@ -911,54 +911,57 @@ Deno.test("a water brush entity is swum in, and a ladder one with a wall ahead s
       const hooks = SV_Phys_TestHooks({
         SV_PointContents: () => CONTENTS_EMPTY,
       });
-      player.v.movetype = MOVETYPE_WALK;
-      player.v.mins.set([-16, -16, -24]);
-      player.v.maxs.set([16, 16, 32]);
-      player.v.view_ofs.set([0, 0, 22]);
+      try {
+        player.v.movetype = MOVETYPE_WALK;
+        player.v.mins.set([-16, -16, -24]);
+        player.v.maxs.set([16, 16, 32]);
+        player.v.view_ofs.set([0, 0, 22]);
 
-      brushVolume(edicts[2], [0, 0, 0], [-64, -64, -64], [20, 64, 64], -3);
-      assert(SV_CheckWater(player), "swimming");
-      assertEqual(player.v.waterlevel, 3, "waterlevel");
-      assertEqual(player.v.watertype, CONTENTS_WATER, "watertype");
-      assert(!client.onladder, "water is no ladder");
+        brushVolume(edicts[2], [0, 0, 0], [-64, -64, -64], [20, 64, 64], -3);
+        assert(SV_CheckWater(player), "swimming");
+        assertEqual(player.v.waterlevel, 3, "waterlevel");
+        assertEqual(player.v.watertype, CONTENTS_WATER, "watertype");
+        assert(!client.onladder, "water is no ladder");
 
-      edicts[2].v.skin = -16; // CONTENTS_LADDER
-      assert(!SV_CheckWater(player), "a ladder is not water");
-      assert(!client.onladder, "nothing ahead");
+        edicts[2].v.skin = -16; // CONTENTS_LADDER
+        assert(!SV_CheckWater(player), "a ladder is not water");
+        assert(!client.onladder, "nothing ahead");
 
-      // a wall: a brush solid from x = 20 for a player's hull
-      const wall = edicts[3];
-      sv.models[3] = {
-        type: 0,
-        hulls: [null, {
-          firstclipnode: 0,
-          lastclipnode: 0,
-          clipnodes: [{
-            planenum: 0,
-            children: new Int16Array([CONTENTS_SOLID, CONTENTS_EMPTY]),
+        // a wall: a brush solid from x = 20 for a player's hull
+        const wall = edicts[3];
+        sv.models[3] = {
+          type: 0,
+          hulls: [null, {
+            firstclipnode: 0,
+            lastclipnode: 0,
+            clipnodes: [{
+              planenum: 0,
+              children: new Int16Array([CONTENTS_SOLID, CONTENTS_EMPTY]),
+            }],
+            planes: [{ type: 0, dist: -10, normal: [1, 0, 0], signbits: 0 }],
+            clip_mins: new Float32Array([-16, -16, -24]),
           }],
-          planes: [{ type: 0, dist: -10, normal: [1, 0, 0], signbits: 0 }],
-          clip_mins: new Float32Array([-16, -16, -24]),
-        }],
-      };
-      wall.v.origin.set([30, 0, 0]);
-      wall.v.mins.set([-10, -64, -64]);
-      wall.v.maxs.set([10, 64, 64]);
-      wall.v.solid = SOLID_BSP;
-      wall.v.modelindex = 3;
-      SV_LinkEdict(wall, false);
-      player.v.velocity.fill(0);
-      SV_Physics_Client(player, 1);
-      assert(client.onladder, "a wall ahead");
-      assertEqual(player.v.velocity[2], 0, "no gravity");
+        };
+        wall.v.origin.set([30, 0, 0]);
+        wall.v.mins.set([-10, -64, -64]);
+        wall.v.maxs.set([10, 64, 64]);
+        wall.v.solid = SOLID_BSP;
+        wall.v.modelindex = 3;
+        SV_LinkEdict(wall, false);
+        player.v.velocity.fill(0);
+        SV_Physics_Client(player, 1);
+        assert(client.onladder, "a wall ahead");
+        assertEqual(player.v.velocity[2], 0, "no gravity");
 
-      edicts[2].v.skin = -3;
-      edicts[2].v.solid = SOLID_NOT;
-      SV_LinkEdict(edicts[2], false);
-      player.v.velocity.fill(0);
-      SV_Physics_Client(player, 1);
-      assert(player.v.velocity[2] < 0, "falls without the ladder");
-      SV_Phys_TestHooks(hooks);
+        edicts[2].v.skin = -3;
+        edicts[2].v.solid = SOLID_NOT;
+        SV_LinkEdict(edicts[2], false);
+        player.v.velocity.fill(0);
+        SV_Physics_Client(player, 1);
+        assert(player.v.velocity[2] < 0, "falls without the ladder");
+      } finally {
+        SV_Phys_TestHooks(hooks);
+      }
     });
   });
 });
