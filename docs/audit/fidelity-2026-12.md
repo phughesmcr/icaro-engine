@@ -310,7 +310,7 @@ regressions.
   `r_wateralpha` (`CVAR_ARCHIVE | CVAR_SHADERSYSTEM`) archived.
 - **Size:** S. **Confidence:** read.
 
-### V7. Key names from QuakeSpasm and Ironwail configs are rejected **Fixed (#869)**
+### V7. Key names from QuakeSpasm and Ironwail configs are rejected **Fixed (#869)**, `DPAD_*` **Fixed (#906)**
 
 - **Where:** Client and Platform (keys). `src/core/keys/key_tables.ts`
   `keynames`. Reference: `QuakeSpasm Quake/keys.c` and Ironwail `Quake/keys.c`
