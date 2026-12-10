@@ -190,7 +190,7 @@ Deno.test("the found image's _glow, else _luma, is the fullbright layer", async 
   const noglow = textureNamed(mod, "__noglow").gl_texture;
   // the 8-bit pixels (all 0) have no fullbrights: a blank layer for the glow
   if (glow._fullbright === undefined) throw new Error("no fullbright layer");
-  assertEqual(glow._fullbright.image.data[3], 255, "blank layer is black");
+  assertEqual(glow._fullbright.image.data[3], 0, "blank layer");
   assertEqual(noglow._fullbright, undefined, "no glow, no layer");
 
   await upload.GL_WaitExternalTextures();
@@ -200,6 +200,8 @@ Deno.test("the found image's _glow, else _luma, is the fullbright layer", async 
   assertEqual(glow._fullbright.image.width, 1, "undecodable glow");
   assertEqual(luma._fullbright.image.data[0], 200, "_luma red");
   assertEqual(luma._fullbright.image.data[2], 50, "_luma blue");
+  // alpha 0: gl_fullbrights 0 must not add a glow image into the base
+  assertEqual(luma._fullbright.image.data[3], 0, "_luma alpha");
   assertEqual(luma._fullbright.image.width, 2, "_luma width");
 });
 
