@@ -113,7 +113,7 @@ function M_Quit_Key(key: number) {
     case K_RIGHTARROW:
     case K_UPARROW:
     case K_DOWNARROW:
-      qc_services.S_LocalSound("misc/menu1.wav");
+      qc_services.sLocalSound("misc/menu1.wav");
       m_quit_yes = !m_quit_yes;
       break;
 

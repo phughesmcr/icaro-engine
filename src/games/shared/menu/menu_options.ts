@@ -61,7 +61,7 @@ import { qc_services } from "../qc_services.ts";
 // OPTIONS MENU HELPERS
 
 function M_AdjustSliders(dir: number) {
-  qc_services.S_LocalSound("misc/menu3.wav");
+  qc_services.sLocalSound("misc/menu3.wav");
 
   switch (m_options_cursor) {
     case 3: // texture filtering (port addition): flips the gl_texturemode
@@ -326,14 +326,14 @@ function M_Options_Key(key: number) {
 
       break;
     case K_UPARROW:
-      qc_services.S_LocalSound("misc/menu1.wav");
+      qc_services.sLocalSound("misc/menu1.wav");
       m_options_cursor--;
       if (m_options_cursor < 0) {
         m_options_cursor = OPTIONS_ITEMS - 1;
       }
       break;
     case K_DOWNARROW:
-      qc_services.S_LocalSound("misc/menu1.wav");
+      qc_services.sLocalSound("misc/menu1.wav");
       m_options_cursor++;
       if (m_options_cursor >= OPTIONS_ITEMS) {
         m_options_cursor = 0;
@@ -350,7 +350,7 @@ function M_Options_Key(key: number) {
 
 // Set an Options slider (rows 4 to 8) from a fraction of its range
 function M_Options_SetSlider(item: number, r: number) {
-  qc_services.S_LocalSound("misc/menu3.wav");
+  qc_services.sLocalSound("misc/menu3.wav");
 
   switch (item) {
     case 4: // screen size, 30 to 120 in steps of 10

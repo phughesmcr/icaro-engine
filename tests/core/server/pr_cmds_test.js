@@ -497,7 +497,7 @@ Deno.test("the client parses svc_localsound and goes on to the next message", ()
     net.net_message.data = new Uint8Array(64);
     net.net_message.maxsize = 64;
 
-    // a precached sound: S_LocalSound returns at once, as sound isn't started
+    // a precached sound: sLocalSound returns at once, as sound isn't started
     cl.sound_precache[2] = { name: "items/r_item1.wav" };
     common.SZ_Clear(net.net_message);
     common.MSG_WriteByte(net.net_message, svc_localsound);

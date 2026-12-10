@@ -144,7 +144,7 @@ import {
   SCR_EndLoadingPlaque,
   SCR_UpdateZoom,
 } from "../draw/gl_screen.ts";
-import { S_StopAllSounds } from "../sound/snd_dma.ts";
+import { sStopAllSounds } from "../sound/snd_dma.ts";
 import { CDAudio_Stop } from "../../platform/ports/audio_port.ts";
 import { key_menu } from "../keys/keys.ts";
 import { V_ResetEffects, V_ResetPunchAngles, V_UsePrediction } from "./view.ts";
@@ -348,7 +348,7 @@ export function CL_Disconnect(retry = false): void {
   const wasConnected = cls.state === ca_connected;
 
   // stop sounds (especially looping!)
-  S_StopAllSounds();
+  sStopAllSounds();
   CDAudio_Stop(); // QuakeSpasm: the music too
 
   // bring the console down and fade the colors back to normal

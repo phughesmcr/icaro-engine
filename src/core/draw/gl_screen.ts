@@ -80,7 +80,7 @@ import {
   r_refdef as _r_refdef,
   r_waterwarp,
 } from "./render.ts";
-import { S_StopAllSounds } from "../sound/snd_dma.ts";
+import { sStopAllSounds } from "../sound/snd_dma.ts";
 import { cl, cls } from "../client/client.ts";
 import { V_RenderView, V_UpdatePalette } from "../client/view.ts";
 import { game_client_state } from "../game/game_client.ts";
@@ -1328,7 +1328,7 @@ function SCR_DoScreenShot() {
 }
 
 export function SCR_BeginLoadingPlaque(): void {
-  S_StopAllSounds();
+  sStopAllSounds();
 
   if (cls.state !== 2) { // ca_connected
     return;

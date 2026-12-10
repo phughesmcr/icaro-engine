@@ -7,7 +7,7 @@ import { assertEqual } from "../support/assert.js";
 await import("../../src/render/gl_rsurf.ts");
 
 const r_part = await import("../../src/render/r_part.ts");
-import { sound_state } from "../../src/core/sound/snd_dma.ts";
+import { soundState } from "../../src/core/sound/snd_dma.ts";
 const snd_dma = await import("../../src/core/sound/snd_dma.ts");
 const cmd = await import("../../src/core/console/cmd.ts");
 
@@ -74,39 +74,39 @@ Deno.test("S_BlockSound suspends on the first block and resumes on the last unbl
   cmd.cmdInit();
 
   try {
-    snd_dma.S_Init();
+    snd_dma.sInit();
 
-    snd_dma.S_BlockSound();
-    snd_dma.S_BlockSound();
-    assertEqual(sound_state.snd_blocked, 2, "counted");
+    snd_dma.sBlockSound();
+    snd_dma.sBlockSound();
+    assertEqual(soundState.sndBlocked, 2, "counted");
     assertEqual(calls.join(","), "suspend", "suspended once");
 
-    snd_dma.S_UnlockAudio();
+    snd_dma.sUnlockAudio();
     assertEqual(calls.join(","), "suspend", "a key press does not unblock");
 
-    snd_dma.S_UnblockSound();
+    snd_dma.sUnblockSound();
     assertEqual(calls.join(","), "suspend", "still blocked once");
-    snd_dma.S_UnblockSound();
-    assertEqual(sound_state.snd_blocked, 0, "unblocked");
+    snd_dma.sUnblockSound();
+    assertEqual(soundState.sndBlocked, 0, "unblocked");
     assertEqual(calls.join(","), "suspend,resume", "resumed");
 
     // a context created while blocked starts suspended
-    snd_dma.S_Shutdown();
-    snd_dma.S_BlockSound();
+    snd_dma.sShutdown();
+    snd_dma.sBlockSound();
     calls.length = 0;
-    snd_dma.S_Init();
+    snd_dma.sInit();
     assertEqual(calls.join(","), "suspend", "new context suspended");
-    snd_dma.S_UnblockSound();
+    snd_dma.sUnblockSound();
     assertEqual(calls.join(","), "suspend,resume", "new context resumed");
 
     // suspend() settles later than it returns: a quick hide/show, while
     // the state still reads 'running', must still resume
-    snd_dma.S_Shutdown();
+    snd_dma.sShutdown();
     FakeAudioContext.lazy = true;
-    snd_dma.S_Init();
+    snd_dma.sInit();
     calls.length = 0;
-    snd_dma.S_BlockSound();
-    snd_dma.S_UnblockSound();
+    snd_dma.sBlockSound();
+    snd_dma.sUnblockSound();
     assertEqual(
       calls.join(","),
       "suspend,resume",
@@ -115,8 +115,8 @@ Deno.test("S_BlockSound suspends on the first block and resumes on the last unbl
   } finally {
     FakeAudioContext.lazy = false;
 
-    snd_dma.S_Shutdown();
-    sound_state.snd_blocked = 0;
+    snd_dma.sShutdown();
+    soundState.sndBlocked = 0;
     if (hadWindow) globalThis.window = oldWindow;
     else delete globalThis.window;
   }

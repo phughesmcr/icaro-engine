@@ -86,7 +86,7 @@ export interface ConExternals {
   /** Sets the alpha of the 2D drawing that follows (fading notify lines). */
   Draw_SetAlpha?: (alpha: number) => void;
   /** Plays a local UI sound (used for `\x01` chat prefix in `conPrint`). */
-  S_LocalSound?: (name: string) => void;
+  sLocalSound?: (name: string) => void;
 }
 
 /** Fully populated external callbacks and state read by `ConsoleHost`. */
@@ -102,7 +102,7 @@ export interface ConExternalsResolved extends ConDrawExternals {
   /** `developer` cvar reference gating `dprintf`. */
   developer: { value: number };
   /** Plays a local UI sound (used for `\x01` chat prefix in `print`), or null. */
-  S_LocalSound: ((name: string) => void) | null;
+  sLocalSound: ((name: string) => void) | null;
 }
 
 /** Mutable per-instance runtime flags and hooks owned by `ConsoleHost`. */
@@ -251,7 +251,7 @@ export class ConsoleHost {
       Draw_String: null,
       Draw_ConsoleBackground: null,
       Draw_SetAlpha: null,
-      S_LocalSound: null,
+      sLocalSound: null,
     };
     this.ext = ext;
     this.runtime = {
@@ -308,8 +308,8 @@ export class ConsoleHost {
     if (externals.Draw_SetAlpha !== undefined) {
       this.ext.Draw_SetAlpha = externals.Draw_SetAlpha;
     }
-    if (externals.S_LocalSound !== undefined) {
-      this.ext.S_LocalSound = externals.S_LocalSound;
+    if (externals.sLocalSound !== undefined) {
+      this.ext.sLocalSound = externals.sLocalSound;
     }
   }
 
@@ -424,7 +424,7 @@ export class ConsoleHost {
       this.state,
       txt,
       this.ext.getRealtime,
-      this.ext.S_LocalSound,
+      this.ext.sLocalSound,
     );
   }
 

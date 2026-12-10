@@ -226,7 +226,7 @@ function M_Keys_Key(key: number) {
   if (menu_state.bind_grab) {
     // Grabbed a key
     menu_state.bind_grab_key = key;
-    qc_services.S_LocalSound("misc/menu1.wav");
+    qc_services.sLocalSound("misc/menu1.wav");
     if (key === K_ESCAPE) {
       menu_state.bind_grab = false;
     } else if (key !== 96) { // '`'
@@ -247,7 +247,7 @@ function M_Keys_Key(key: number) {
       break;
     case K_LEFTARROW:
     case K_UPARROW:
-      qc_services.S_LocalSound("misc/menu1.wav");
+      qc_services.sLocalSound("misc/menu1.wav");
       m_keys_cursor--;
       if (m_keys_cursor < 0) {
         m_keys_cursor = menu_game.bindnames.length - 1;
@@ -256,7 +256,7 @@ function M_Keys_Key(key: number) {
       break;
     case K_DOWNARROW:
     case K_RIGHTARROW:
-      qc_services.S_LocalSound("misc/menu1.wav");
+      qc_services.sLocalSound("misc/menu1.wav");
       m_keys_cursor++;
       if (m_keys_cursor >= menu_game.bindnames.length) {
         m_keys_cursor = 0;
@@ -271,7 +271,7 @@ function M_Keys_Key(key: number) {
       break;
     case K_ENTER: {
       const keys = M_FindKeysForCommand(menu_game.bindnames[m_keys_cursor][0]);
-      qc_services.S_LocalSound("misc/menu2.wav");
+      qc_services.sLocalSound("misc/menu2.wav");
       if (keys[1] !== -1) {
         M_UnbindCommand(menu_game.bindnames[m_keys_cursor][0]);
       }
@@ -280,7 +280,7 @@ function M_Keys_Key(key: number) {
     }
     case K_BACKSPACE:
     case K_DEL:
-      qc_services.S_LocalSound("misc/menu2.wav");
+      qc_services.sLocalSound("misc/menu2.wav");
       M_UnbindCommand(menu_game.bindnames[m_keys_cursor][0]);
       break;
   }

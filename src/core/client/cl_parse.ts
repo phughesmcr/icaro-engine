@@ -319,11 +319,11 @@ import {
   Fog_ParseServerMessage,
 } from "../draw/gl_fog.ts";
 import {
-  S_LocalSound,
-  S_PrecacheSound,
-  S_StartSound,
-  S_StaticSound,
-  S_StopSound,
+  sLocalSound,
+  sPrecacheSound,
+  sStartSound,
+  sStaticSound,
+  sStopSound,
 } from "../sound/snd_dma.ts";
 import {
   CDAudio_Pause,
@@ -468,7 +468,7 @@ export function CL_ParseStartSoundPacket(): void {
     );
   }
 
-  S_StartSound(ent, ch, sfx, pos, volume / 255.0, attenuation);
+  sStartSound(ent, ch, sfx, pos, volume / 255.0, attenuation);
 }
 
 // CL_ParseLocalSound - for 2021 rerelease
@@ -487,7 +487,7 @@ export function CL_ParseLocalSound(): void {
     return;
   }
 
-  S_LocalSound(sfx.name);
+  sLocalSound(sfx.name);
 }
 
 // CL_KeepaliveMessage
@@ -803,7 +803,7 @@ export function CL_ParseServerInfo(): void {
   Perf_Mark("map-sounds-start");
   conDPrintf("Sound precache list:\n");
   for (i = 1; i < numsounds; i++) {
-    cl.sound_precache[i] = S_PrecacheSound(sound_precache[i]);
+    cl.sound_precache[i] = sPrecacheSound(sound_precache[i]);
     conDPrintf("  %d: %s\n", i, sound_precache[i]);
     CL_KeepaliveMessage();
   }
@@ -2107,7 +2107,7 @@ export function CL_ParseStaticSound(version: number): void { // Ironwail added t
     return;
   }
 
-  S_StaticSound(cl.sound_precache[sound_num], org, vol, atten);
+  sStaticSound(cl.sound_precache[sound_num], org, vol, atten);
 }
 
 // CL_ParseStuffText
@@ -2452,7 +2452,7 @@ function CL_Parse_svc_sound(_cmd: number) {
 
 function CL_Parse_svc_stopsound(_cmd: number) {
   const i = MSG_ReadShort();
-  S_StopSound(i >> 3, i & 7);
+  sStopSound(i >> 3, i & 7);
 }
 
 function CL_Parse_svc_updatename(_cmd: number) {
@@ -2927,7 +2927,7 @@ function CL_Parse_svcdp_precache(_cmd: number) {
     cl.particle_precache[index] = name.toLowerCase();
     PScript_PrecacheEffect(name);
   } else if (kind === 2 && index < MAX_SOUNDS) {
-    cl.sound_precache[index] = S_PrecacheSound(name);
+    cl.sound_precache[index] = sPrecacheSound(name);
   }
 }
 
