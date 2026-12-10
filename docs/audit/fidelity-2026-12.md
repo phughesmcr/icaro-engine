@@ -1152,7 +1152,7 @@ The code changes go in their own PRs.
 
 Also decided (2026-12-10), as QuakeSpasm, from the second pass's gaps:
 
-- [N31](#n31-ssqc-entry-points-qss-and-fte-call-decided-as-quakespasm-882):
+- N31:
   `SV_RunClientCommand` and `SV_PlayerPhysics` stay unsupported; QuakeSpasm
   calls neither. This does not cover `EndFrame`, which is a separate fix.
 - N43: the temp-string ring stays, with no FTEQW lifetime change (QuakeSpasm
