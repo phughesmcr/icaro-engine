@@ -525,6 +525,34 @@ function GL_CreateFallbackTexture(fallback: texture_t): void {
   fallback.gl_texture = _asQuakeTexture(texture);
 }
 
+// A 32-bit sprite frame (QSS gl_model.c, spr32): TexMgr_LoadImage's SRC_RGBA
+// with TEXPREF_ALPHA and TEXPREF_NOPICMIP, so no gl_picmip, and
+// TexMgr_AlphaEdgeFix recolours the transparent texels.
+export function GL_LoadSpriteRGBA(
+  name: string,
+  width: number,
+  height: number,
+  data: Uint8Array,
+): QuakeTexture {
+  const rgba = data.slice(0, width * height * 4);
+  TexMgr_AlphaEdgeFix(rgba, width, height);
+
+  const texture = _asQuakeTexture(
+    new THREE.DataTexture(rgba, width, height, THREE.RGBAFormat),
+  );
+  texture.name = name;
+  GL_SetTextureFilter(texture, true);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.generateMipmaps = true;
+  texture.anisotropy = GL_TextureAnisotropy();
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.needsUpdate = true;
+  GL_RegisterTexture(texture);
+  model_state.loadmodel?._threeTextures.add(texture);
+  return texture;
+}
+
 /**
  * The three.js renderer's ModelUploader (docs/design/engine-interfaces.md 2.2): the
  * GPU texture and mesh calls model loading makes. Renderer.models.
@@ -536,6 +564,7 @@ export const GL_ModelUploader: ModelUploader = {
   unregisterTexture: GL_UnregisterGpuTexture,
   createFallbackTexture: GL_CreateFallbackTexture,
   loadTexture: GL_LoadTexture,
+  loadSpriteRGBA: GL_LoadSpriteRGBA,
   loadExternalTexture: GL_LoadExternalTexture,
   loadExternalSkin: GL_LoadExternalSkin,
   subdivideSurface: GL_SubdivideSurface,
