@@ -603,7 +603,7 @@ relative to `Quake/` and FTE paths to `engine/`.
   to do it).
 - **Size:** M (server tolerance S; client parse and protocol piece M).
 
-#### N5. A mod over Quoth or a mission pack can't start from its own directory **Fixed (#PR)**
+#### N5. A mod over Quoth or a mission pack can't start from its own directory **Fixed (#846)**
 
 - **Area:** Platform. **Kind:** regression against QuakeSpasm and Ironwail.
 - **`src/`:** `src/core/host/host_cmd.ts` `Host_Game_f` (`"game" can't add a
