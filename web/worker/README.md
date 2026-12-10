@@ -168,7 +168,7 @@ its base and its engine pak, and a fork's game directory's when it builds with
 data live in the player's browser storage.
 
 LibreQuake's release zips are too big for static assets (25 MiB a file) and
-aren't deployed here: `../../cloudflare/librequake/` serves `/static/librequake/v0.09-beta/`
+aren't deployed here: `../librequake_worker/` serves `/static/librequake/v0.09-beta/`
 from R2 on a route in front of this Worker (see `docs/librequake-content.md`,
 Hosting). Until it is deployed the intro page's download button reports the
 download isn't available, and only a player's own Quake files (Options, Game
