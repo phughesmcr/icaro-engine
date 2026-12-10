@@ -135,7 +135,14 @@ function parseKey(t: ParticleType, key: string, args: string[]): void {
         t.randDie = t.die - Math.min(a, b);
       }
       break;
+    case "step":
+      t.countSpacing = a;
+      t.count = a !== 0 ? 1 / a : 0;
+      if (n > 1 && b !== 0) t.countRand = 1 / b;
+      if (n > 2) t.countExtra = Number(args[2]) || 0;
+      break;
     case "count":
+      t.countSpacing = 0;
       t.count = a;
       if (n > 1) t.countRand = b;
       if (n > 2) t.countExtra = Number(args[2]) || 0;
@@ -382,6 +389,7 @@ export const particles = {
 export function PScript_ClearParticles(): void {
   particles.count = 0;
   particles.type.fill(null);
+  trails.clear();
   types.clear();
   forgetLookups();
   loadedDesc = null;
@@ -418,7 +426,7 @@ function runEffect(
       const wet = inFluid(world, org);
       if (wet ? t.notUnderwater : t.underwaterOnly) continue;
     }
-    if (t.lightRadius > 0) spawnLight(org, t, time);
+    if (t.lightRadius > 0) spawnLight(org, t, time, 0);
     if (!t.invisible) {
       spawn(org, dir, count, t, palette < 0 ? t.colorIndex : palette, time);
     }
@@ -426,8 +434,14 @@ function runEffect(
 }
 
 /** @see Quakespasm-Spiked Quake/r_part_fte.c PScript_EffectSpawned */
-function spawnLight(org: Float32Array, t: ParticleType, time: number): void {
-  const light = CL_AllocDlight(0);
+/** `key` is the entity's, so that its trail keeps to one light; else 0 */
+function spawnLight(
+  org: Float32Array,
+  t: ParticleType,
+  time: number,
+  key: number,
+): void {
+  const light = CL_AllocDlight(key);
   light.origin.set(org);
   light.radius = t.lightRadius;
   light.minlight = 0;
@@ -437,29 +451,23 @@ function spawnLight(org: Float32Array, t: ParticleType, time: number): void {
 }
 
 /** One type's particles */
-function spawn(
-  org: Float32Array,
-  dir: Float32Array | null,
-  count: number,
-  t: ParticleType,
-  colorIndex: number,
-  time: number,
-): void {
-  const pcount = t.countExtra +
-    count * (t.count + t.countRand * Math.random());
-  const dirLength = dir === null ? 0 : Math.hypot(dir[0], dir[1], dir[2]);
-  // veladd goes by dir's length; without a dir it is taken as it is
-  const velScale = dir === null ? 1 : dirLength;
+// the frame particles spawn in: axis 2 is dir, 0 and 1 are across it, and
+// orgadd and veladd go along f
+let fx = 0, fy = 0, fz = -1;
+let rx = 1, ry = 0, rz = 0;
+let ux = 0, uy = 1, uz = 0;
+let ax = 0, ay = 0, az = -1;
 
+function setFrame(dir: Float32Array | null, dirLength: number): void {
   // axis 2 is dir, or straight down without one
-  let ax = 0, ay = 0, az = -1;
+  ax = 0, ay = 0, az = -1;
   if (dir !== null && dirLength > 0) {
     ax = dir[0] / dirLength;
     ay = dir[1] / dirLength;
     az = dir[2] / dirLength;
   }
   // axis 0 is perpendicular to it, axis 1 completes the frame
-  let rx = 1, ry = 0, rz = 0, ux = 0, uy = 1, uz = 0;
+  rx = 1, ry = 0, rz = 0, ux = 0, uy = 1, uz = 0;
   if (dirLength > 0) {
     if (Math.abs(ax) < 0.9) {
       rx = 1 - ax * ax;
@@ -478,88 +486,117 @@ function spawn(
     uy = az * rx - ax * rz;
     uz = ax * ry - ay * rx;
   }
+  fx = ax;
+  fy = ay;
+  fz = az;
+}
 
+/** One particle of `t` at `org`, in the frame `setFrame` left */
+function spawnOne(
+  org: Float32Array,
+  velScale: number,
+  t: ParticleType,
+  colorIndex: number,
+  time: number,
+): void {
+  const p = particles;
+  const n = p.count++;
+  const o = n * 3;
+
+  let sx = 0, sy = 0, sz = 0;
+  if (t.spawnMode === 0) {
+    sx = crandom();
+    sy = crandom();
+    sz = crandom();
+  } else {
+    sx = Math.random() - 0.5;
+    sy = Math.random() - 0.5;
+    sz = t.areaSpreadVert !== 0 ? Math.random() - 0.5 : 0;
+    const len = Math.hypot(sx, sy, sz) || 1;
+    const r = t.spawnMode === 2 ? Math.random() / len : 1 / len;
+    sx *= r;
+    sy *= r;
+    sz *= r;
+  }
+  const orgAdd = t.orgAdd + Math.random() * t.randomOrgAdd +
+    sz * t.areaSpreadVert;
+  const velAdd = (t.velAdd + Math.random() * t.randomVelAdd) * velScale;
+  const x = sx * t.areaSpread, y = sy * t.areaSpread;
+  const vx = sx * t.spawnVel, vy = sy * t.spawnVel;
+  const vz = sz * t.spawnVelVert;
+
+  p.org[o] = org[0] + rx * x + ux * y + fx * orgAdd;
+  p.org[o + 1] = org[1] + ry * x + uy * y + fy * orgAdd;
+  p.org[o + 2] = org[2] + rz * x + uz * y + fz * orgAdd;
+  p.vel[o] = rx * vx + ux * vy + ax * vz + fx * velAdd;
+  p.vel[o + 1] = ry * vx + uy * vy + ay * vz + fy * velAdd;
+  p.vel[o + 2] = rz * vx + uz * vy + az * vz + fz * velAdd;
+
+  // a random point in the unit sphere, for the world-axis randomness
+  let wx = 0, wy = 0, wz = 0;
+  do {
+    wx = crandom();
+    wy = crandom();
+    wz = crandom();
+  } while (wx * wx + wy * wy + wz * wz > 1);
+  p.org[o] += wx * t.orgWRand[0] + t.orgBias[0];
+  p.org[o + 1] += wy * t.orgWRand[1] + t.orgBias[1];
+  p.org[o + 2] += wz * t.orgWRand[2] + t.orgBias[2];
+  p.vel[o] += wx * t.velWRand[0] + t.velBias[0];
+  p.vel[o + 1] += wy * t.velWRand[1] + t.velBias[1];
+  p.vel[o + 2] += wz * t.velWRand[2] + t.velBias[2];
+  p.oldOrg[o] = p.org[o];
+  p.oldOrg[o + 1] = p.org[o + 1];
+  p.oldOrg[o + 2] = p.org[o + 2];
+
+  const age = t.randDie * Math.random();
+  p.die[n] = time + t.die - age;
+  p.scale[n] = t.scale + t.scaleRand * Math.random();
+  p.angle[n] = t.spinStart + t.spinStartRand * Math.random();
+  p.spin[n] = t.spin + t.spinRand * Math.random();
+  p.tex[n] = t.texCount === 1 ?
+    0 :
+    t.texStride * Math.floor(Math.random() * t.texCount);
+  p.type[n] = t;
+
+  const c = n * 4;
+  p.rgba[c + 3] = (t.die !== 0 ? t.alpha + age * t.alphaChange : t.alpha) +
+    t.alphaRand * Math.random();
+  if (colorIndex >= 0) {
+    const rand = t.colorRand > 0 ? Math.floor(Math.random() * t.colorRand) : 0;
+    const index = colorIndex + rand;
+    // Hexen II's transparency
+    if (index > 255) p.rgba[c + 3] /= 2;
+    const rgb = d_8to24table[index & 255];
+    p.rgba[c] = (rgb & 255) / 255;
+    p.rgba[c + 1] = ((rgb >>> 8) & 255) / 255;
+    p.rgba[c + 2] = ((rgb >>> 16) & 255) / 255;
+  } else {
+    const shade = Math.random();
+    p.rgba[c] = t.rgb[0] + shade * t.rgbRand[0];
+    p.rgba[c + 1] = t.rgb[1] + shade * t.rgbRand[1];
+    p.rgba[c + 2] = t.rgb[2] + shade * t.rgbRand[2];
+  }
+}
+
+function spawn(
+  org: Float32Array,
+  dir: Float32Array | null,
+  count: number,
+  t: ParticleType,
+  colorIndex: number,
+  time: number,
+): void {
+  const pcount = t.countExtra +
+    count * (t.count + t.countRand * Math.random());
+  const dirLength = dir === null ? 0 : Math.hypot(dir[0], dir[1], dir[2]);
+  // veladd goes by dir's length; without a dir it is taken as it is
+  const velScale = dir === null ? 1 : dirLength;
+
+  setFrame(dir, dirLength);
   const p = particles;
   for (let i = 0; i < pcount && p.count < MAX_SCRIPT_PARTICLES; i++) {
-    const n = p.count++;
-    const o = n * 3;
-
-    let sx = 0, sy = 0, sz = 0;
-    if (t.spawnMode === 0) {
-      sx = crandom();
-      sy = crandom();
-      sz = crandom();
-    } else {
-      sx = Math.random() - 0.5;
-      sy = Math.random() - 0.5;
-      sz = t.areaSpreadVert !== 0 ? Math.random() - 0.5 : 0;
-      const len = Math.hypot(sx, sy, sz) || 1;
-      const r = t.spawnMode === 2 ? Math.random() / len : 1 / len;
-      sx *= r;
-      sy *= r;
-      sz *= r;
-    }
-    const orgAdd = t.orgAdd + Math.random() * t.randomOrgAdd +
-      sz * t.areaSpreadVert;
-    const velAdd = (t.velAdd + Math.random() * t.randomVelAdd) * velScale;
-    const x = sx * t.areaSpread, y = sy * t.areaSpread;
-    const vx = sx * t.spawnVel, vy = sy * t.spawnVel;
-    const vz = velAdd + sz * t.spawnVelVert;
-
-    p.org[o] = org[0] + rx * x + ux * y + ax * orgAdd;
-    p.org[o + 1] = org[1] + ry * x + uy * y + ay * orgAdd;
-    p.org[o + 2] = org[2] + rz * x + uz * y + az * orgAdd;
-    p.vel[o] = rx * vx + ux * vy + ax * vz;
-    p.vel[o + 1] = ry * vx + uy * vy + ay * vz;
-    p.vel[o + 2] = rz * vx + uz * vy + az * vz;
-
-    // a random point in the unit sphere, for the world-axis randomness
-    let wx = 0, wy = 0, wz = 0;
-    do {
-      wx = crandom();
-      wy = crandom();
-      wz = crandom();
-    } while (wx * wx + wy * wy + wz * wz > 1);
-    p.org[o] += wx * t.orgWRand[0] + t.orgBias[0];
-    p.org[o + 1] += wy * t.orgWRand[1] + t.orgBias[1];
-    p.org[o + 2] += wz * t.orgWRand[2] + t.orgBias[2];
-    p.vel[o] += wx * t.velWRand[0] + t.velBias[0];
-    p.vel[o + 1] += wy * t.velWRand[1] + t.velBias[1];
-    p.vel[o + 2] += wz * t.velWRand[2] + t.velBias[2];
-    p.oldOrg[o] = p.org[o];
-    p.oldOrg[o + 1] = p.org[o + 1];
-    p.oldOrg[o + 2] = p.org[o + 2];
-
-    const age = t.randDie * Math.random();
-    p.die[n] = time + t.die - age;
-    p.scale[n] = t.scale + t.scaleRand * Math.random();
-    p.angle[n] = t.spinStart + t.spinStartRand * Math.random();
-    p.spin[n] = t.spin + t.spinRand * Math.random();
-    p.tex[n] = t.texCount === 1 ?
-      0 :
-      t.texStride * Math.floor(Math.random() * t.texCount);
-    p.type[n] = t;
-
-    const c = n * 4;
-    p.rgba[c + 3] = (t.die !== 0 ? t.alpha + age * t.alphaChange : t.alpha) +
-      t.alphaRand * Math.random();
-    if (colorIndex >= 0) {
-      const rand = t.colorRand > 0 ?
-        Math.floor(Math.random() * t.colorRand) :
-        0;
-      const index = colorIndex + rand;
-      // Hexen II's transparency
-      if (index > 255) p.rgba[c + 3] /= 2;
-      const rgb = d_8to24table[index & 255];
-      p.rgba[c] = (rgb & 255) / 255;
-      p.rgba[c + 1] = ((rgb >>> 8) & 255) / 255;
-      p.rgba[c + 2] = ((rgb >>> 16) & 255) / 255;
-    } else {
-      const shade = Math.random();
-      p.rgba[c] = t.rgb[0] + shade * t.rgbRand[0];
-      p.rgba[c + 1] = t.rgb[1] + shade * t.rgbRand[1];
-      p.rgba[c + 2] = t.rgb[2] + shade * t.rgbRand[2];
-    }
+    spawnOne(org, velScale, t, colorIndex, time);
   }
 }
 
@@ -582,6 +619,85 @@ export function PScript_RunEffect(
   const t = PScript_FindParticleType(name);
   if (t === null) return false;
   runEffect(org, dir, count, t, -1, time);
+  return true;
+}
+
+/** Per trail, per type of the chain: what the next particle is still owed */
+const trails = new Map<number, number[]>();
+
+const _trailDir = new Float32Array(3);
+const _trailOrg = new Float32Array(3);
+
+/**
+ * Draws the loaded effect of this name along an entity's last move, if there
+ * is one; else the caller draws id's. `key` names the trail, `name` is lower
+ * case.
+ * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_ParticleTrail
+ */
+export function PScript_Trail(
+  world: model_t | null,
+  name: string,
+  key: number,
+  start: Float32Array,
+  end: Float32Array,
+  frametime: number,
+  time: number,
+): boolean {
+  PScript_EnsureConfigs(world);
+  const head = PScript_FindParticleType(name);
+  if (head === null) return false;
+  // paused: no trail at all
+  if (frametime <= 0) return true;
+  let owed = trails.get(key);
+  if (owed === undefined) {
+    owed = [];
+    trails.set(key, owed);
+  }
+  for (let j = 0; j < 3; j++) _trailDir[j] = end[j] - start[j];
+  const length = Math.hypot(_trailDir[0], _trailDir[1], _trailDir[2]);
+  if (length > 0) {
+    for (let j = 0; j < 3; j++) _trailDir[j] /= length;
+  }
+  // a trail's spread is along the world's axes, its orgadd and veladd along it
+  setFrame(null, 0);
+  az = 1;
+  fx = _trailDir[0];
+  fy = _trailDir[1];
+  fz = _trailDir[2];
+
+  let wet: boolean | null = null;
+  let i = 0;
+  for (let t: ParticleType | null = head; t !== null; t = t.next, i++) {
+    if (loadedWorld !== null && (t.underwaterOnly || t.notUnderwater)) {
+      wet ??= inFluid(loadedWorld, start);
+      if (wet ? t.notUnderwater : t.underwaterOnly) continue;
+    }
+    if (t.lightRadius > 0) spawnLight(start, t, time, key);
+    if (t.invisible) continue;
+
+    let count = 0;
+    let step = 0;
+    if (t.countSpacing > 0) {
+      step = t.countSpacing;
+      if (t.countExtra !== 0) step = length / (t.countExtra + length / step);
+      const pending = (owed[i] ?? 0) + length;
+      if (pending > 0 && step > 0) count = Math.ceil(pending / step);
+      owed[i] = pending - count * step;
+    } else {
+      const due = t.count * frametime + t.countExtra + (owed[i] ?? 0);
+      count = Math.max(Math.floor(due), 0);
+      owed[i] = due - count;
+      if (count > 0) step = length / count;
+    }
+    for (let k = 0; k < count; k++) {
+      if (particles.count >= MAX_SCRIPT_PARTICLES) break;
+      for (let j = 0; j < 3; j++) {
+        _trailOrg[j] = start[j] + _trailDir[j] * step * k;
+      }
+      // a trail's veladd is against its direction
+      spawnOne(_trailOrg, -1, t, t.colorIndex, time);
+    }
+  }
   return true;
 }
 
