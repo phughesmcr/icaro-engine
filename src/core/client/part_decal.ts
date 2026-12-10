@@ -1,0 +1,319 @@
+// Origin: Quakespasm-Spiked Quake/r_part_fte.c
+/**
+ * Clipped decals: the marks a `type decal` effect leaves, cut from the
+ * surfaces of the world or a brush entity. No renderer code: the renderer
+ * draws the pool (render/r_part_script.ts).
+ */
+
+import { Cvar } from "../console/cvar.ts";
+import type { Entity } from "../common/engine_defs.ts";
+import { d_8to24table } from "../../platform/vid_state.ts";
+import {
+  type mnode_t,
+  type model_t,
+  type msurface_t,
+  SURF_DRAWSKY,
+  SURF_DRAWTURB,
+  SURF_PLANEBACK,
+} from "../model/mod_types.ts";
+import { applyRamp, type ParticleType } from "./part_type.ts";
+
+/**
+ * 1 marks only surfaces that face the impact, and doesn't fade a mark with
+ * depth
+ * @see Quakespasm-Spiked Quake/r_part_fte.c r_decal_noperpendicular
+ */
+export const r_decal_noperpendicular = new Cvar("r_decal_noperpendicular", "1");
+
+/** In triangles: QSS's default `r_part_maxdecals` */
+export const MAX_SCRIPT_DECALS = 8192;
+
+/** The live decals, a triangle each, in no order */
+export const decals = {
+  count: 0,
+  /** relative to the entity's origin, where there is one */
+  vertex: new Float32Array(MAX_SCRIPT_DECALS * 9),
+  texcoord: new Float32Array(MAX_SCRIPT_DECALS * 6),
+  /** each corner's share of the alpha */
+  fade: new Float32Array(MAX_SCRIPT_DECALS * 3),
+  /** sRGB colour and alpha, 0 to 1 */
+  rgba: new Float32Array(MAX_SCRIPT_DECALS * 4),
+  die: new Float64Array(MAX_SCRIPT_DECALS),
+  type: new Array<ParticleType | null>(MAX_SCRIPT_DECALS).fill(null),
+  /** the brush entity it is on, or null for the world */
+  entity: new Array<Entity | null>(MAX_SCRIPT_DECALS).fill(null),
+};
+
+/** The next decals to give up when the pool is full */
+let recycle = 0;
+
+export function PScript_ClearDecals(): void {
+  decals.count = 0;
+  decals.type.fill(null);
+  decals.entity.fill(null);
+  recycle = 0;
+}
+
+const MAX_FRAGMENT_VERTS = 128 * 3;
+/** A polygon being clipped, and where it is clipped to */
+const _polys = [
+  new Float32Array(MAX_FRAGMENT_VERTS * 3),
+  new Float32Array(MAX_FRAGMENT_VERTS * 3),
+];
+const _sides = new Float32Array(MAX_FRAGMENT_VERTS);
+
+/** The mark being cut: its box, its texture and who it is on */
+const _mark = {
+  type: null as ParticleType | null,
+  entity: null as Entity | null,
+  center: new Float32Array(3),
+  normal: new Float32Array(3),
+  tangent1: new Float32Array(3),
+  tangent2: new Float32Array(3),
+  /** half the box's side */
+  radius: 0,
+  scale0: 0,
+  scale1: 0,
+  scale2: 0,
+  bias1: 0,
+  bias2: 0,
+  time: 0,
+};
+
+/**
+ * What of the polygon is on the near side of a face of the mark's box; the
+ * face is `sign * axis`.
+ * @see Quakespasm-Spiked Quake/r_part_fte.c Fragment_ClipPolyToPlane
+ */
+function clip(
+  input: Float32Array,
+  output: Float32Array,
+  count: number,
+  axis: Float32Array,
+  sign: number,
+): number {
+  const epsilon = 1 / 32;
+  const c = _mark.center;
+  const x = axis[0] * sign, y = axis[1] * sign, z = axis[2] * sign;
+  const dist = c[0] * x + c[1] * y + c[2] * z - _mark.radius;
+  for (let i = 0; i < count; i++) {
+    _sides[i] = input[i * 3] * x + input[i * 3 + 1] * y +
+      input[i * 3 + 2] * z - dist;
+  }
+  let out = 0;
+  for (let i = 0; i < count && out < MAX_FRAGMENT_VERTS - 1; i++) {
+    const next = (i + 1) % count;
+    const d = _sides[i], e = _sides[next];
+    const o = i * 3;
+    if (d >= -epsilon) {
+      for (let j = 0; j < 3; j++) output[out * 3 + j] = input[o + j];
+      out++;
+    }
+    // the edge crosses the face, with neither end on it
+    if (d > epsilon && e < -epsilon || d < -epsilon && e > epsilon) {
+      const f = d / (d - e);
+      for (let j = 0; j < 3; j++) {
+        output[out * 3 + j] = input[o + j] +
+          (input[next * 3 + j] - input[o + j]) * f;
+      }
+      out++;
+    }
+  }
+  return out;
+}
+
+/**
+ * One triangle of the mark, with its own colour and life, as in QSS
+ * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_AddDecals
+ */
+function addTriangle(
+  poly: Float32Array,
+  a: number,
+  b: number,
+  c: number,
+): void {
+  const t = _mark.type!;
+  const n = decals.count++;
+  for (let i = 0; i < 3; i++) {
+    const from = (i === 0 ? a : i === 1 ? b : c) * 3;
+    let s = 0, u = 0, depth = 0;
+    for (let j = 0; j < 3; j++) {
+      const v = poly[from + j];
+      decals.vertex[n * 9 + i * 3 + j] = v;
+      s += (v - _mark.center[j]) * _mark.tangent1[j];
+      u += (v - _mark.center[j]) * _mark.tangent2[j];
+      depth += (v - _mark.center[j]) * _mark.normal[j];
+    }
+    decals.texcoord[n * 6 + i * 2] = s * _mark.scale1 + _mark.bias1;
+    decals.texcoord[n * 6 + i * 2 + 1] = u * _mark.scale2 + _mark.bias2;
+    decals.fade[n * 3 + i] = r_decal_noperpendicular.value !== 0 ?
+      1 :
+      1 - Math.abs(depth * _mark.scale0);
+  }
+
+  const age = t.randDie * Math.random();
+  const o = n * 4;
+  decals.rgba[o + 3] = (t.die !== 0 ? t.alpha + age * t.alphaChange : t.alpha) +
+    t.alphaRand * Math.random();
+  if (t.colorIndex >= 0) {
+    const rand = t.colorRand > 0 ? Math.floor(Math.random() * t.colorRand) : 0;
+    const index = t.colorIndex + rand;
+    // Hexen II's transparency
+    if (index > 255) decals.rgba[o + 3] /= 2;
+    const rgb = d_8to24table[index & 255];
+    decals.rgba[o] = (rgb & 255) / 255;
+    decals.rgba[o + 1] = ((rgb >>> 8) & 255) / 255;
+    decals.rgba[o + 2] = ((rgb >>> 16) & 255) / 255;
+  } else {
+    const shade = Math.random();
+    for (let j = 0; j < 3; j++) {
+      decals.rgba[o + j] = t.rgb[j] + shade * t.rgbRand[j];
+    }
+  }
+  decals.die[n] = _mark.time + t.die - age;
+  decals.type[n] = t;
+  decals.entity[n] = _mark.entity;
+}
+
+/**
+ * Cuts one surface to the mark's box
+ * @see Quakespasm-Spiked Quake/r_part_fte.c Q1BSP_Fragment_Surface
+ */
+function markSurface(model: model_t, surf: msurface_t): void {
+  // water and sky take no decals
+  if ((surf.flags & (SURF_DRAWSKY | SURF_DRAWTURB)) !== 0) return;
+  let count = surf.numedges;
+  if (count < 3 || count > MAX_FRAGMENT_VERTS) return;
+  if (r_decal_noperpendicular.value !== 0) {
+    const side = (surf.flags & SURF_PLANEBACK) !== 0 ? -1 : 1;
+    const p = surf.plane!.normal, m = _mark.normal;
+    if (side * (p[0] * m[0] + p[1] * m[1] + p[2] * m[2]) > -0.5) return;
+  }
+  let input = _polys[0], output = _polys[1];
+  for (let i = 0; i < count; i++) {
+    const e = model.surfedges![surf.firstedge + i];
+    const v = e >= 0 ? model.edges![e].v[0] : model.edges![-e].v[1];
+    input.set(model.vertexes![v].position, i * 3);
+  }
+  for (let face = 0; face < 6 && count >= 3; face++) {
+    const axis = face < 2 ?
+      _mark.tangent1 :
+      face < 4 ?
+      _mark.tangent2 :
+      _mark.normal;
+    count = clip(input, output, count, axis, (face & 1) === 0 ? 1 : -1);
+    const swap = input;
+    input = output;
+    output = swap;
+  }
+  for (; count > 2 && decals.count < MAX_SCRIPT_DECALS; count--) {
+    addTriangle(input, 0, count - 2, count - 1);
+  }
+}
+
+/** @see Quakespasm-Spiked Quake/r_part_fte.c Q1BSP_ClipDecalToNodes */
+function markNode(model: model_t, node: mnode_t): void {
+  if (node.contents < 0) return;
+  const plane = node.plane!;
+  const c = _mark.center;
+  const dist = c[0] * plane.normal[0] + c[1] * plane.normal[1] +
+    c[2] * plane.normal[2] - plane.dist;
+  const near = dist <= _mark.radius && dist >= -_mark.radius;
+  if (near) {
+    for (let i = 0; i < node.numsurfaces; i++) {
+      markSurface(model, model.surfaces![node.firstsurface + i]);
+    }
+  }
+  if (near || dist > 0) markNode(model, node.children[0] as mnode_t);
+  if (near || dist < 0) markNode(model, node.children[1] as mnode_t);
+}
+
+/**
+ * Marks the surfaces of `model` in a box of side `size` about `center`, in the
+ * model's own space. `normal` points into the surface hit, and the tangents,
+ * at right angles to it and each other, are the texture's axes. `anyCell`
+ * picks one of the type's `texCount` pictures.
+ * @see Quakespasm-Spiked Quake/r_part_fte.c Mod_ClipDecal
+ */
+export function PScript_ClipDecal(
+  t: ParticleType,
+  model: model_t,
+  entity: Entity | null,
+  center: Float32Array,
+  normal: Float32Array,
+  tangent1: Float32Array,
+  tangent2: Float32Array,
+  size: number,
+  time: number,
+  anyCell = true,
+): void {
+  if (!(size > 0) || model.nodes === null) return;
+  _mark.type = t;
+  _mark.entity = entity;
+  _mark.center.set(center);
+  _mark.normal.set(normal);
+  _mark.tangent1.set(tangent1);
+  _mark.tangent2.set(tangent2);
+  _mark.radius = size / 2;
+  _mark.scale0 = 2 / size;
+  _mark.scale1 = (t.s2 - t.s1) / size;
+  _mark.scale2 = (t.t2 - t.t1) / size;
+  _mark.bias1 = t.s1 + (t.s2 - t.s1) / 2;
+  _mark.bias2 = t.t1 + (t.t2 - t.t1) / 2;
+  if (anyCell && t.texCount > 1) {
+    _mark.bias1 += t.texStride * Math.floor(Math.random() * t.texCount);
+  }
+  _mark.time = time;
+  markNode(model, model.nodes[model.hulls[0].firstclipnode]);
+}
+
+function remove(n: number): void {
+  const last = --decals.count;
+  if (n !== last) {
+    decals.vertex.copyWithin(n * 9, last * 9, last * 9 + 9);
+    decals.texcoord.copyWithin(n * 6, last * 6, last * 6 + 6);
+    decals.fade.copyWithin(n * 3, last * 3, last * 3 + 3);
+    decals.rgba.copyWithin(n * 4, last * 4, last * 4 + 4);
+    decals.die[n] = decals.die[last];
+    decals.type[n] = decals.type[last];
+    decals.entity[n] = decals.entity[last];
+  }
+  decals.type[last] = null;
+  decals.entity[last] = null;
+}
+
+/** Decals don't shrink or grow, but a ramp writes a size */
+const _scale = new Float32Array(1);
+
+/**
+ * Fades the decals by `frametime` and drops the dead, and those on an entity
+ * that has turned.
+ * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_DrawParticleTypes
+ */
+export function PScript_UpdateDecals(frametime: number, time: number): void {
+  if (frametime <= 0) return;
+  // a full pool gives up some, so that new ones show
+  if (decals.count >= MAX_SCRIPT_DECALS) {
+    for (let i = 0; i < 256; i++) {
+      decals.die[recycle] = -1;
+      recycle = (recycle + 1) % MAX_SCRIPT_DECALS;
+    }
+  }
+  for (let n = decals.count - 1; n >= 0; n--) {
+    const t = decals.type[n]!;
+    const angles = decals.entity[n]?.angles;
+    if (
+      decals.die[n] < time || angles !== undefined &&
+        (angles[0] !== 0 || angles[1] !== 0 || angles[2] !== 0)
+    ) {
+      remove(n);
+      continue;
+    }
+    if (t.rampMode !== "none" && t.die > 0) {
+      const left = decals.die[n] - time;
+      applyRamp(t, left, frametime, decals.rgba, n * 4, _scale, 0);
+    } else {
+      decals.rgba[n * 4 + 3] += t.alphaChange * frametime;
+    }
+  }
+}
