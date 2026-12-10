@@ -153,11 +153,13 @@ export function GL_LoadTexture(
           rgba[i * 4 + 1] = 0;
           rgba[i * 4 + 2] = 0;
         }
-      } else if (fence === true && palIdx !== 255) {
-        // Ironwail's d_8to24table_fbright_fence: only index 255 is
-        // transparent; the other non-fullbright texels are opaque black, so
-        // TexMgr_AlphaEdgeFix averages them in. The emissive map reads RGB
-        // only, so their alpha changes nothing else.
+      } else if (
+        (fence === true || keepBase === false) && !(alpha && palIdx === 255)
+      ) {
+        // A world layer is opaque black elsewhere: its alpha 1 tells the
+        // shader the base was blacked out (gl_materials.ts _worldTexel). A
+        // fence's is Ironwail's d_8to24table_fbright_fence, which
+        // TexMgr_AlphaEdgeFix averages in. A skin's alpha is its mask.
         fbRgba[i * 4 + 3] = 255;
       }
     }
@@ -338,10 +340,9 @@ export function GL_CheckAnisotropy(maxAnisotropy = GL_MaxAnisotropy()): void {
 // The installs still running (GL_WaitExternalTextures)
 const pendingExternal = new Set<Promise<void>>();
 
-// The fullbright layer's pixel for "no fullbrights": black for a world
-// texture's emissive map, transparent for an alias skin's mask
-const NO_GLOW = new Uint8Array([0, 0, 0, 255]);
-const NO_GLOW_MASK = new Uint8Array([0, 0, 0, 0]);
+// The fullbright layer's pixel for "no fullbrights": black, with alpha 0 (an
+// alias skin's mask; a world texture's glow is never added to its base)
+const NO_GLOW = new Uint8Array([0, 0, 0, 0]);
 
 /**
  * Replaces texture, made by GL_LoadTexture from the 8-bit pixels, with the
@@ -368,7 +369,7 @@ export function GL_LoadExternalTexture(
   if (glow !== null && texture._fullbright === undefined) {
     const fullbright = _asQuakeTexture(
       new THREE.DataTexture(
-        mask === true ? NO_GLOW_MASK : NO_GLOW,
+        NO_GLOW,
         1,
         1,
         THREE.RGBAFormat,
@@ -457,14 +458,16 @@ async function GL_InstallExternalTexture(
     if (glowImage !== null) {
       GL_SetTextureImage(
         fullbright,
-        mask === true ? GL_GlowMask(glowImage.data) : glowImage.data,
+        mask === true ?
+          GL_GlowMask(glowImage.data) :
+          _worldGlow(glowImage.data),
         glowImage.width,
         glowImage.height,
       );
     } else {
       GL_SetTextureImage(
         fullbright,
-        mask === true ? NO_GLOW_MASK : NO_GLOW,
+        NO_GLOW,
         1,
         1,
       );
@@ -472,6 +475,13 @@ async function GL_InstallExternalTexture(
   } catch (e) {
     conPrintf("Couldn't load " + base + ": " + (e as Error).message + "\n");
   }
+}
+
+// An external glow image is added over the base, which has all its colours:
+// alpha 0 keeps gl_fullbrights 0 from adding it there too
+function _worldGlow(rgba: Uint8Array): Uint8Array {
+  for (let i = 3; i < rgba.length; i += 4) rgba[i] = 0;
+  return rgba;
 }
 
 // New RGBA pixels, top row first, for a texture already in use. Disposing

@@ -169,6 +169,7 @@ import {
   gl_doubleeyes,
   gl_finish,
   gl_flashblend,
+  gl_fullbrights,
   gl_keeptjunctions,
   gl_max_size,
   gl_nocolors,
@@ -1149,10 +1150,13 @@ export function R_SetupAliasLighting(
 
   // HACK HACK HACK -- no fullbright colors, so make torches full light.
   // QuakeSpasm and Ironwail skip it with gl_overbright_models, as the
-  // fullbright pixels light the flames.
+  // fullbright pixels light the flames, and with gl_fullbrights 0.
   // model is not null: only entities with a model are drawn
   const clmodel = e.model!;
-  if (overbright === false && clmodel.fulllight === true) {
+  if (
+    overbright === false && gl_fullbrights.value !== 0 &&
+    clmodel.fulllight === true
+  ) {
     ambientlight = shadelight = 256;
     shadecolor[0] = shadecolor[1] = shadecolor[2] = 256;
   }
