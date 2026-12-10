@@ -8,3 +8,4 @@ static/vendor/** -text
 base/** -text
 # Compiled from base/qc/ by deno task base-qc
 base/qc/progs.dat binary
+*.dem binary
