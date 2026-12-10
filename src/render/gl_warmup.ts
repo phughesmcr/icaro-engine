@@ -32,7 +32,7 @@ import type { model_t } from "../core/model/mod_types.ts";
 export const R_WARMUP_MAX_WAIT_MS = 1500;
 
 /** Tests only (R_WarmupSetTest): a stand-in renderer and scene. */
-export interface WarmupTestHooks {
+interface WarmupTestHooks {
   renderer: RendererLike | null;
   scene: FogScene | null;
 }

@@ -148,16 +148,8 @@ export function GL_SetLightmapOnly(value: number): void {
   _uLightmapOnly.value = value;
 }
 
-export function GL_GetLightmapOnly(): number {
-  return _uLightmapOnly.value;
-}
-
 export function GL_SetLightmapScale(value: number): void {
   _uLightmapScale.value = value;
-}
-
-export function GL_GetLightmapScale(): number {
-  return _uLightmapScale.value;
 }
 
 export function GL_SetWaterWarpTime(value: number): void {
@@ -180,24 +172,12 @@ export function GL_SetSkyOrigin(x: number, y: number, z: number): void {
   _uSkyOrigin.value.set(x, y, z);
 }
 
-export function GL_GetSkyOrigin(): THREE.Vector3 {
-  return _uSkyOrigin.value;
-}
-
 export function GL_SetSolidSkySpeed(value: number): void {
   _uSolidSkySpeed.value = value;
 }
 
-export function GL_GetSolidSkySpeed(): number {
-  return _uSolidSkySpeed.value;
-}
-
 export function GL_SetAlphaSkySpeed(value: number): void {
   _uAlphaSkySpeed.value = value;
-}
-
-export function GL_GetAlphaSkySpeed(): number {
-  return _uAlphaSkySpeed.value;
 }
 
 export function GL_SetSkyFog(
@@ -253,10 +233,6 @@ export function GL_GetSceneFogNode(): Vec4Node {
 
 export function GL_SetParticleUnits(value: number): void {
   _uParticleUnits.value = value;
-}
-
-export function GL_GetParticleUnits(): number {
-  return _uParticleUnits.value;
 }
 
 // Lightmaps (used by sections 1 and 2)
@@ -416,7 +392,7 @@ function _quakeLightNode(
 
 // 1. World & Brush BSP Surfaces
 
-export interface WorldMaterialOptions {
+interface WorldMaterialOptions {
   diffuseMap: THREE.Texture | null;
   lightmap?: LightmapTextures | null;
   fullbrightMap?: THREE.Texture | null;
@@ -424,7 +400,7 @@ export interface WorldMaterialOptions {
   alphaTest?: number;
 }
 
-export interface WorldMaterialState {
+interface WorldMaterialState {
   diffuseTexNode: TexNode;
   uHasDiffuse: FloatUniform;
   fullbrightTexNode: TexNode | null;
@@ -554,7 +530,7 @@ export function GL_CreateWorldMaterial(
   return material;
 }
 
-export interface WorldArrayMaterialOptions {
+interface WorldArrayMaterialOptions {
   diffuseArray: THREE.Texture;
   fullbrightArray: THREE.Texture | null;
   /**
@@ -676,7 +652,7 @@ export function GL_UpdateWorldMaterialTextures(
 
 // 2. Turbulent Liquid Surfaces (r_litwater 0 and r_litwater 1)
 
-export interface TurbMaterialOptions {
+interface TurbMaterialOptions {
   diffuseMap: THREE.Texture | null;
   lightmap?: LightmapTextures | null;
   opacity?: number;
@@ -765,7 +741,7 @@ export function GL_CreateTurbMaterial(
 
 // 3. Sky Surfaces (Dual-Layer Scrolling Sky & Cubemap Skybox)
 
-export interface SkyMaterialOptions {
+interface SkyMaterialOptions {
   map: THREE.Texture | null;
   layer: "solid" | "alpha";
   fallbackColor?: number;
@@ -874,7 +850,7 @@ export function GL_SetSkyBoxCubemap(
 
 // 4. Alias & MD5 Models (GPU Pose Lerp + GPU Directional Vertex Lighting)
 
-export interface AliasMaterialOptions {
+interface AliasMaterialOptions {
   map?: THREE.Texture | null;
   fullbrightMap?: THREE.Texture | null;
   color?: THREE.ColorRepresentation;

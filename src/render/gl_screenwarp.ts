@@ -55,7 +55,7 @@ export function R_WaterWarpActive(
  * draws the view off-screen (gl_postprocess.ts), as whether the eye is in a
  * liquid is only known once R_MarkLeaves has run.
  */
-export function R_WaterWarpEnabled(value: number): boolean {
+function R_WaterWarpEnabled(value: number): boolean {
   return value !== 0 && value <= 1;
 }
 
