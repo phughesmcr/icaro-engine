@@ -373,6 +373,9 @@ export class texture_t {
   width = 0;
   /** Texture height in texels. */
   height = 0;
+  /** Quake 64 only: surface texture coordinates are divided by twice this
+   * when positive. @see QuakeSpasm Quake/gl_model.h texture_t.shift */
+  shift = 0;
   /** Legacy numeric GL texture identifier slot. */
   gl_texturenum = 0;
   /** Head of per-texture surface draw chain (`gl_texsort`). */
@@ -894,6 +897,9 @@ export type ModelCacheData = aliashdr_t | msprite_t | null;
 export class model_t {
   /** Model path or inline brush submodel name (`"*1"`, `"maps/e1m1.bsp"`, etc.). */
   name = "";
+  /** A brush model's file version (0 for other models).
+   * @see QuakeSpasm Quake/gl_model.h qmodel_t.bspversion */
+  bspversion = 0;
   /** When true, the model must be loaded from disk before use (bmodels and sprites). */
   needload = false;
 
