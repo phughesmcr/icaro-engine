@@ -6,10 +6,10 @@
  * (render/r_part_script.ts).
  *
  * A part of QSS's r_part_fte.c: the keys that falling and splashing particles
- * use, ramps, beams, and the `r_effect`/`r_trail` lines that give models
- * effects. Not ported: the trails particles emit themselves, clipped decals,
- * sounds, emitters (rain from sky surfaces among them) and `+name` chains in
- * `r_part` configs.
+ * use, ramps, beams, clipped decals (part_decal.ts), and the
+ * `r_effect`/`r_trail` lines that give models effects. Not ported: the trails
+ * particles emit themselves, sounds, emitters (rain from sky surfaces among
+ * them) and `+name` chains in `r_part` configs.
  * Unknown keys are ignored.
  */
 
@@ -22,7 +22,7 @@ import { comParse } from "../common/common.ts";
 import { createParseState } from "../common/parse_state.ts";
 import { conDPrintf, conPrintf } from "../common/con_print.ts";
 import { Cvar } from "../console/cvar.ts";
-import { ParticleType, RAMP_STRIDE } from "./part_type.ts";
+import { applyRamp, ParticleType } from "./part_type.ts";
 import {
   PScript_ImportEffectInfo,
   PScript_ParseParticleFont,
@@ -30,7 +30,17 @@ import {
 import { CL_AllocDlight } from "./cl_main.ts";
 import { cl, cl_visedicts } from "./client.ts";
 import { cl_state } from "./cl_state.ts";
-import { vec3Origin } from "../common/mathlib.ts";
+import {
+  crossProduct,
+  rotatePointAroundVector,
+  vec3Origin,
+  vectorNormalize,
+} from "../common/mathlib.ts";
+import {
+  PScript_ClearDecals,
+  PScript_ClipDecal,
+  PScript_UpdateDecals,
+} from "./part_decal.ts";
 import type { Entity } from "../common/engine_defs.ts";
 import { d_8to24table } from "../../platform/vid_state.ts";
 import { Mod_PointInLeaf } from "../model/model.ts";
@@ -188,6 +198,11 @@ function parseKey(t: ParticleType, key: string, args: string[]): void {
     case "type":
       t.spark = args[0] === "texturedspark";
       t.beam = args[0] === "beam";
+      t.decal = args[0] === "decal" || args[0] === "cdecal";
+      t.flat = args[0] === "udecal";
+      break;
+    case "clippeddecal": // its surface flags' mask and match are ignored
+      t.decal = true;
       break;
     case "isbeam": // deprecated by QSS for "type beam"
       t.beam = true;
@@ -577,6 +592,7 @@ export function PScript_ClearParticles(): void {
   particles.type.fill(null);
   trails.clear();
   emitters.clear();
+  PScript_ClearDecals();
   modelEffects.clear();
   types.clear();
   forgetLookups();
@@ -600,6 +616,105 @@ function inFluid(world: model_t, point: Float32Array): boolean {
  * own count, moving along `dir`. `palette` colours them all, unless -1.
  * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_RunParticleEffectState
  */
+const _splash = new Float32Array(3);
+const _decalOrg = new Float32Array(3);
+const _decalDir = new Float32Array(3);
+const _into = new Float32Array(3);
+const _tangent1 = new Float32Array(3);
+const _tangent2 = new Float32Array(3);
+/** Any direction a surface isn't likely to face, to make tangents from */
+const _skew = new Float32Array(3).fill(1 / Math.sqrt(3));
+
+/**
+ * Cuts a mark about `_decalOrg` into the surface that `_decalDir` points out
+ * of, with the texture turned any way
+ */
+function cutMark(
+  t: ParticleType,
+  world: model_t,
+  entity: Entity | null,
+  size: number,
+  time: number,
+  anyCell = true,
+): void {
+  if (entity !== null) {
+    for (let j = 0; j < 3; j++) _decalOrg[j] -= entity.origin[j];
+  }
+  const len = Math.hypot(_decalDir[0], _decalDir[1], _decalDir[2]) || 1;
+  for (let j = 0; j < 3; j++) _into[j] = -_decalDir[j] / len;
+  crossProduct(_into, _skew, _tangent1);
+  rotatePointAroundVector(_tangent2, _into, _tangent1, Math.random() * 360);
+  crossProduct(_into, _tangent2, _tangent1);
+  vectorNormalize(_tangent1);
+  vectorNormalize(_tangent2);
+
+  PScript_ClipDecal(
+    t,
+    entity?.model ?? world,
+    entity,
+    _decalOrg,
+    _into,
+    _tangent1,
+    _tangent2,
+    size,
+    time,
+    anyCell,
+  );
+}
+
+/**
+ * Marks the surface along `dir` from the point, else the nearest one within 16
+ * units of it, once whatever the count
+ * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_RunParticleEffectState
+ */
+function spawnDecal(
+  org: Float32Array,
+  dir: Float32Array | null,
+  t: ParticleType,
+  time: number,
+): void {
+  const world = loadedWorld;
+  if (world === null) return;
+  brushCount = -1;
+  let entity: Entity | null = null;
+  _decalOrg.set(org);
+  if (dir === null || dir[0] === 0 && dir[1] === 0 && dir[2] === 0) {
+    _decalDir[0] = 0;
+    _decalDir[1] = _decalDir[2] = Math.SQRT1_2;
+    let best = 1;
+    for (let i = 0; i < 6; i++) {
+      for (let j = 0; j < 3; j++) {
+        const reach = i % 3 === j ? (i < 3 ? 16 : -16) : 0;
+        _start[j] = org[j] + reach;
+        _end[j] = org[j] - reach;
+      }
+      if (!traceBrushes(world)) continue;
+      let frac = 0;
+      for (let j = 0; j < 3; j++) {
+        frac += (_hit[j] - _start[j]) * (_end[j] - _start[j]);
+      }
+      frac /= 32 * 32;
+      if (frac >= best) continue;
+      best = frac;
+      _decalDir.set(_normal);
+      _decalOrg.set(_hit);
+      entity = hitEntity;
+    }
+  } else {
+    // onto the plane: the point may be further off it than the mark reaches
+    for (let j = 0; j < 3; j++) {
+      _start[j] = org[j] - dir[j];
+      _end[j] = org[j] + dir[j];
+    }
+    if (traceBrushes(world)) {
+      _decalOrg.set(_hit);
+      entity = hitEntity;
+    } else _decalOrg.set(_end);
+    _decalDir.set(dir);
+  }
+  cutMark(t, world, entity, t.scale + Math.random() * t.scaleRand, time);
+}
+
 function runEffect(
   org: Float32Array,
   dir: Float32Array | null,
@@ -615,7 +730,8 @@ function runEffect(
       if (wet ? t.notUnderwater : t.underwaterOnly) continue;
     }
     if (t.lightRadius > 0) spawnLight(org, t, time, 0);
-    if (!t.invisible && !(t.beam && r_part_beams.value <= 0)) {
+    if (t.decal) spawnDecal(org, dir, t, time);
+    else if (!(t.beam && r_part_beams.value <= 0)) {
       spawn(org, dir, count, t, palette < 0 ? t.colorIndex : palette, time);
     }
   }
@@ -925,7 +1041,11 @@ export function PScript_Emit(
       if (wet ? t.notUnderwater : t.underwaterOnly) continue;
     }
     if (t.lightRadius > 0) spawnLight(org, t, time, key);
-    if (t.invisible || (t.beam && r_part_beams.value <= 0)) continue;
+    if (t.decal) {
+      spawnDecal(org, dir, t, time);
+      continue;
+    }
+    if (t.beam && r_part_beams.value <= 0) continue;
     const count = t.countExtra +
       frametime * (t.count + t.countRand * Math.random()) + (owed[i] ?? 0);
     setFrame(dir, dirLength);
@@ -1001,7 +1121,7 @@ export function PScript_Trail(
       if (wet ? t.notUnderwater : t.underwaterOnly) continue;
     }
     if (t.lightRadius > 0) spawnLight(start, t, time, lightKey);
-    if (t.invisible || (t.beam && r_part_beams.value <= 0)) continue;
+    if (t.decal || (t.beam && r_part_beams.value <= 0)) continue;
 
     let count = 0;
     let step = 0;
@@ -1157,6 +1277,8 @@ function gatherBrushes(world: model_t): void {
 
 const _relStart = new Float32Array(3);
 const _relEnd = new Float32Array(3);
+/** The brush entity of the nearest hit, or null for the world */
+let hitEntity: Entity | null = null;
 /** Where the nearest hit of the last traceBrushes was */
 const _hit = new Float32Array(3);
 
@@ -1211,47 +1333,17 @@ function nearBrush(ent: Entity): boolean {
 function traceBrushes(world: model_t): boolean {
   if (brushCount < 0) gatherBrushes(world);
   let frac = traceModel(world, vec3Origin, 1);
+  hitEntity = null;
   for (let i = 0; i < brushCount; i++) {
     const ent = brushes[i];
-    if (nearBrush(ent)) frac = traceModel(ent.model!, ent.origin, frac);
+    if (!nearBrush(ent)) continue;
+    const nearer = traceModel(ent.model!, ent.origin, frac);
+    if (nearer < frac) {
+      frac = nearer;
+      hitEntity = ent;
+    }
   }
   return frac < 1;
-}
-
-/**
- * Colour, alpha and scale from the type's ramp, a step for each part of its
- * `die`.
- * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_DrawParticleTypes
- */
-function applyRamp(
-  n: number,
-  t: ParticleType,
-  frametime: number,
-  time: number,
-): void {
-  const p = particles;
-  const ramp = t.ramp;
-  const steps = ramp.length / RAMP_STRIDE;
-  const at = steps * (t.die - (p.die[n] - time)) / t.die;
-  const step = Math.max(0, Math.min(Math.trunc(at), steps - 1));
-  const r = step * RAMP_STRIDE;
-  const c = n * 4;
-  if (t.rampMode === "nearest") {
-    for (let i = 0; i < 4; i++) p.rgba[c + i] = ramp[r + i];
-    p.scale[n] = ramp[r + 4];
-  } else if (t.rampMode === "lerp") {
-    // as C, past the last step the fraction runs on, with both ends the last
-    const next = Math.min(step + 1, steps - 1) * RAMP_STRIDE;
-    const frac = at - step;
-    for (let i = 0; i < 4; i++) {
-      p.rgba[c + i] = ramp[r + i] + (ramp[next + i] - ramp[r + i]) * frac;
-    }
-    p.scale[n] = ramp[r + 4] + (ramp[next + 4] - ramp[r + 4]) * frac;
-  } else {
-    for (let i = 0; i < 3; i++) p.rgba[c + i] += frametime * ramp[r + i];
-    p.rgba[c + 3] -= frametime * ramp[r + 3];
-    p.scale[n] += frametime * ramp[r + 4];
-  }
 }
 
 /**
@@ -1266,6 +1358,7 @@ export function PScript_UpdateParticles(
 ): void {
   const p = particles;
   if (frametime <= 0) return;
+  PScript_UpdateDecals(frametime, time);
 
   brushCount = -1;
   flurryTime -= frametime;
@@ -1295,7 +1388,7 @@ export function PScript_UpdateParticles(
     }
     // C divides by die; a type that lives one frame keeps its spawn colour
     if (t.rampMode !== "none" && t.die > 0) {
-      applyRamp(n, t, frametime, time);
+      applyRamp(t, p.die[n] - time, frametime, p.rgba, n * 4, p.scale, n);
     } else {
       p.rgba[n * 4 + 3] += t.alphaChange * frametime;
       p.scale[n] += t.scaleDelta * frametime;
@@ -1322,7 +1415,15 @@ export function PScript_UpdateParticles(
     }
     if (!traceBrushes(world)) continue;
 
-    if (t.clipBounce < 0) {
+    if (t.splat) {
+      // as QSS, about where the particle got to, which may be past the surface
+      // by more than the mark reaches; and a little bigger, "for some reason"
+      const size = p.scale[n] * (1.5 + Math.random() * 0.5) * 0.5;
+      for (let j = 0; j < 3; j++) _decalOrg[j] = p.org[o + j];
+      _decalDir.set(_normal);
+      cutMark(t, world, hitEntity, size, time, false);
+      remove(n);
+    } else if (t.clipBounce < 0) {
       remove(n);
     } else if (t.clipType === t.key) {
       const into = (p.vel[o] * _normal[0] + p.vel[o + 1] * _normal[1] +
@@ -1341,8 +1442,10 @@ export function PScript_UpdateParticles(
       }
       remove(n);
       if (splash !== undefined && splash.count > 0) {
+        // the effect's own traces would overwrite _hit
+        _splash.set(_hit);
         runEffect(
-          _hit,
+          _splash,
           _dir,
           t.clipCount / splash.count,
           splash,

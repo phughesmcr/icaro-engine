@@ -15,6 +15,10 @@ import {
   r_part_beams,
   r_particledesc,
 } from "../../../src/core/client/part_script.ts";
+import {
+  decals,
+  r_decal_noperpendicular,
+} from "../../../src/core/client/part_decal.ts";
 import { cl_visedicts } from "../../../src/core/client/client.ts";
 import { cl_state } from "../../../src/core/client/cl_state.ts";
 import { mod_brush } from "../../../src/core/model/mod_types.ts";
@@ -199,6 +203,54 @@ Deno.test("a loaded effect spawns its whole chain, else the caller draws id's", 
     assertNear(particles.angle[3], angle + particles.spin[3] * 0.1, 1e-5);
   } finally {
     r_particledesc.string = desc;
+    PScript_ClearParticles();
+  }
+});
+
+Deno.test("DarkPlaces blood that hits the world stays as a decal", () => {
+  // floorWorld's floor, with a surface to mark
+  const world = floorWorld();
+  const plane = world.hulls[0].planes[0];
+  const corners = [[-64, -64], [-64, 64], [64, 64], [64, -64]];
+  Object.assign(world, {
+    nodes: [{
+      contents: 0,
+      plane,
+      firstsurface: 0,
+      numsurfaces: 1,
+      children: [{ contents: -1 }, { contents: -2 }],
+    }],
+    surfaces: [{ flags: 0, plane, firstedge: 0, numedges: 4 }],
+    surfedges: new Int32Array([0, 1, 2, 3]),
+    edges: corners.map((_, i) => ({ v: [i, (i + 1) % 4] })),
+    vertexes: corners.map(([x, y]) => ({
+      position: new Float32Array([x, y, 0]),
+    })),
+  });
+  const desc = r_particledesc.string;
+  const facing = r_decal_noperpendicular.value;
+  try {
+    r_particledesc.string = "classic";
+    r_decal_noperpendicular.value = 1; // its default
+    PScript_ClearParticles();
+    const at = new Float32Array([0, 0, 20]);
+    // the first run loads for this r_particledesc, dropping the types
+    PScript_RunEffect(null, "drip", at, null, 1, 1);
+    PScript_AddEffectInfo(
+      "effectinfo",
+      "effect drip\ncountabsolute 1\ntype blood\nbounce -1\nsize 4 4\nvelocityoffset 0 0 -400\n",
+      null,
+    );
+    PScript_RunEffect(null, "drip", at, null, 1, 1);
+    assertEqual(particles.count, 1);
+    // the mark is cut where the particle got to, so end it just past the floor
+    PScript_UpdateParticles(world, 0.055, 1.055);
+    assertEqual(particles.count, 0, "gone where it hit");
+    assert(decals.count > 0, "and left its mark");
+    assertEqual(decals.vertex[2], 0, "on the floor");
+  } finally {
+    r_particledesc.string = desc;
+    r_decal_noperpendicular.value = facing;
     PScript_ClearParticles();
   }
 });

@@ -17,6 +17,7 @@ import {
   PScript_RunParticleWeather,
   PScript_UpdateParticles,
 } from "../core/client/part_script.ts";
+import { decals, MAX_SCRIPT_DECALS } from "../core/client/part_decal.ts";
 import type { ParticleType } from "../core/client/part_type.ts";
 import { r_bound } from "../core/draw/r_bind.ts";
 import {
@@ -65,6 +66,8 @@ interface Batch {
 }
 
 const batches: (Batch | null)[] = [null, null, null, null];
+/** The decals' triangles, by the same kinds */
+const decalBatches: (Batch | null)[] = [null, null, null];
 
 /** particles/particlefont, once loaded */
 let atlas: THREE.DataTexture | null = null;
@@ -131,6 +134,77 @@ function createBatch(kind: number): Batch {
   mesh.frustumCulled = false;
   mesh.renderOrder = kind;
   return { mesh, position, tint, uv, count: 0 };
+}
+
+/** The triangles' buffers, made when the first decal of a kind is drawn */
+function createDecalBatch(kind: number): Batch {
+  const max = MAX_SCRIPT_DECALS;
+  const position = new THREE.BufferAttribute(new Float32Array(max * 9), 3);
+  const tint = new THREE.BufferAttribute(new Float32Array(max * 12), 4);
+  const uv = new THREE.BufferAttribute(new Float32Array(max * 6), 2);
+  position.setUsage(THREE.DynamicDrawUsage);
+  tint.setUsage(THREE.DynamicDrawUsage);
+  uv.setUsage(THREE.DynamicDrawUsage);
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", position);
+  geometry.setAttribute("tint", tint);
+  geometry.setAttribute("uv", uv);
+
+  let material: MeshBasicNodeMaterial;
+  if (kind === BALL) material = GL_CreateScriptParticleMaterial();
+  else {
+    const made = GL_CreateAtlasParticleMaterial(atlas!, kind === INVMOD);
+    atlasMaterials.push(made);
+    material = made.material;
+  }
+  // over the surface it lies on
+  material.polygonOffset = true;
+  material.polygonOffsetFactor = -1;
+  material.polygonOffsetUnits = -1;
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.frustumCulled = false;
+  // under the particles
+  mesh.renderOrder = kind - decalBatches.length;
+  return { mesh, position, tint, uv, count: 0 };
+}
+
+/**
+ * Decal `n` as the batch's next triangle
+ * @see Quakespasm-Spiked Quake/r_part_fte.c R_AddClippedDecal
+ */
+function writeDecal(batch: Batch, kind: number, n: number): void {
+  const d = decals;
+  const t = d.type[n]!;
+  const triangle = batch.count++;
+  vertices = batch.position.array as Float32Array;
+  const origin = d.entity[n]?.origin;
+  const uvs = batch.uv.array;
+  const atlased = isAtlas(kind);
+  for (let i = 0; i < 3; i++) {
+    const v = n * 9 + i * 3;
+    corner(
+      triangle * 3 + i,
+      d.vertex[v] + (origin?.[0] ?? 0),
+      d.vertex[v + 1] + (origin?.[1] ?? 0),
+      d.vertex[v + 2] + (origin?.[2] ?? 0),
+    );
+    uvs[triangle * 6 + i * 2] = d.texcoord[n * 6 + i * 2];
+    uvs[triangle * 6 + i * 2 + 1] = d.texcoord[n * 6 + i * 2 + 1];
+    // premultiplied, the corner's share is of the whole colour
+    const fade = Math.max(0, d.fade[n * 3 + i]);
+    tint(
+      batch,
+      triangle * 12 + i * 4,
+      1,
+      d.rgba,
+      n * 4,
+      atlased,
+      t.blend !== "alpha",
+      atlased ? fade : 1,
+    );
+    if (!atlased) batch.tint.array[triangle * 12 + i * 4 + 3] *= fade;
+  }
 }
 
 /** The positions of the batch being written */
@@ -251,7 +325,7 @@ function write(batch: Batch, kind: number, n: number): void {
   else billboard(n, quad * 4);
 
   const atlased = isAtlas(kind);
-  tint(batch, quad * 16, 4, n, atlased, t.blend === "add");
+  tint(batch, quad * 16, 4, particles.rgba, n * 4, atlased, t.blend === "add");
   if (atlased) {
     const s1 = t.s1 + p.tex[n], s2 = t.s2 + p.tex[n];
     setUvs(batch, quad, s1, s2, t);
@@ -278,17 +352,17 @@ function setUvs(
   uvs[u + 7] = t.t1;
 }
 
-/** Colours `corners` corners from float `at` as particle `n` */
+/** Colours `corners` corners from float `at` as the colour at `c` of `rgba` */
 function tint(
   batch: Batch,
   at: number,
   corners: number,
-  n: number,
+  rgba: Float32Array,
+  c: number,
   premultiply: boolean,
   add: boolean,
+  fade = 1,
 ): void {
-  const rgba = particles.rgba;
-  const c = n * 4;
   let r = srgbToLinear[(rgba[c] * 255) & 255];
   let g = srgbToLinear[(rgba[c + 1] * 255) & 255];
   let b = srgbToLinear[(rgba[c + 2] * 255) & 255];
@@ -299,6 +373,10 @@ function tint(
     g *= a;
     b *= a;
     if (add) a = 0;
+    r *= fade;
+    g *= fade;
+    b *= fade;
+    a *= fade;
   }
   const colours = batch.tint.array;
   for (let i = at; i < at + corners * 4; i += 4) {
@@ -356,8 +434,8 @@ function writeBeam(
   beamEnd(quad * 4 + 2, n, p.beamPrev[n], 1);
 
   // as QSS, a beam's colour isn't multiplied by its alpha, even to add
-  tint(batch, quad * 16, 2, next, false, false);
-  tint(batch, quad * 16 + 8, 2, n, false, false);
+  tint(batch, quad * 16, 2, p.rgba, next * 4, false, false);
+  tint(batch, quad * 16 + 8, 2, p.rgba, n * 4, false, false);
   if (isAtlas(kind)) {
     // along the beam: s repeats across the whole atlas, not the type's cell
     const s1 = p.beamS[next] * p.angle[next] + time * p.spin[next];
@@ -370,6 +448,18 @@ function upload(attribute: THREE.BufferAttribute, length: number): void {
   attribute.clearUpdateRanges();
   attribute.addUpdateRange(0, length);
   attribute.needsUpdate = true;
+}
+
+/** The batch a type is drawn in, loading the atlas its first one needs */
+function batchKind(t: ParticleType): number {
+  if (!t.atlas) return BALL;
+  if (atlasGeneration !== PScript_Generation()) {
+    atlasGeneration = PScript_Generation();
+    loadAtlas().catch((e) => conDPrintf("particlefont: %s\n", String(e)));
+  }
+  // without the atlas yet, or at all, a ball
+  if (atlas === null) return BALL;
+  return t.blend === "invmod" ? INVMOD : ATLAS;
 }
 
 /**
@@ -389,17 +479,16 @@ export function R_DrawScriptParticles(scene: THREE.Scene | null): void {
   for (const batch of batches) {
     if (batch !== null) batch.count = 0;
   }
+  for (const batch of decalBatches) {
+    if (batch !== null) batch.count = 0;
+  }
+  for (let n = 0; n < decals.count; n++) {
+    const kind = batchKind(decals.type[n]!);
+    writeDecal(decalBatches[kind] ??= createDecalBatch(kind), kind, n);
+  }
   for (let n = 0; n < particles.count; n++) {
     const t = particles.type[n]!;
-    let kind = BALL;
-    if (t.atlas) {
-      if (atlasGeneration !== PScript_Generation()) {
-        atlasGeneration = PScript_Generation();
-        loadAtlas().catch((e) => conDPrintf("particlefont: %s\n", String(e)));
-      }
-      // without the atlas yet, or at all, a ball
-      if (atlas !== null) kind = t.blend === "invmod" ? INVMOD : ATLAS;
-    }
+    let kind = batchKind(t);
     if (!t.beam) {
       write(batches[kind] ??= createBatch(kind), kind, n);
       continue;
@@ -412,16 +501,29 @@ export function R_DrawScriptParticles(scene: THREE.Scene | null): void {
 
   for (let kind = 0; kind < batches.length; kind++) {
     const batch = batches[kind];
-    if (batch === null) continue;
-    const count = batch.count;
-    if (count === 0) {
-      if (batch.mesh.parent !== null) scene.remove(batch.mesh);
-      continue;
-    }
-    upload(batch.position, count * 12);
-    upload(batch.tint, count * 16);
-    if (isAtlas(kind)) upload(batch.uv, count * 8);
-    batch.mesh.geometry.setDrawRange(0, count * 6);
-    if (batch.mesh.parent !== scene) scene.add(batch.mesh);
+    if (batch === null || !show(scene, batch, 4)) continue;
+    batch.mesh.geometry.setDrawRange(0, batch.count * 6);
   }
+  for (const batch of decalBatches) {
+    if (batch === null || !show(scene, batch, 3)) continue;
+    batch.mesh.geometry.setDrawRange(0, batch.count * 3);
+  }
+}
+
+/**
+ * Uploads what was written and puts the batch in the scene, or takes an empty
+ * one out. `corners` a primitive.
+ */
+function show(scene: THREE.Scene, batch: Batch, corners: number): boolean {
+  const count = batch.count * corners;
+  if (count === 0) {
+    if (batch.mesh.parent !== null) scene.remove(batch.mesh);
+    return false;
+  }
+  upload(batch.position, count * 3);
+  upload(batch.tint, count * 4);
+  // the untextured quads' uvs don't change
+  if (batch.uv.usage === THREE.DynamicDrawUsage) upload(batch.uv, count * 2);
+  if (batch.mesh.parent !== scene) scene.add(batch.mesh);
+  return true;
 }
