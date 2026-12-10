@@ -18,12 +18,14 @@ import {
   pr_checkextension,
   pr_extnames,
   pr_qcextensions,
+  PR_Strftime,
 } from "../../../src/core/progs/pr_builtins.ts";
 import {
   PROTOCOL_FITZQUAKE,
   PROTOCOL_ICARO,
   PROTOCOL_RMQ,
   PROTOCOL_VERSION,
+  svc_updatecolors,
 } from "../../../src/core/common/protocol_defs.ts";
 import {
   pr_extbuiltins,
@@ -995,11 +997,20 @@ const PROBED_NAMES = [
   "fte_qc_checkcommand",
 ];
 
-const OFFERED = "DP_CON_SET DP_CON_SETA DP_EF_NOSHADOW DP_ENT_ALPHA " +
-  "DP_ENT_SCALE DP_QC_AUTOCVARS DP_QC_ASINACOSATANATAN2TAN DP_QC_ETOS " +
-  "DP_QC_MINMAXBOUND DP_QC_MULTIPLETEMPSTRINGS DP_QC_SINCOSSQRTPOW " +
-  "DP_QC_SPRINTF DP_QC_VECTORVECTORS FTE_QC_CHECKCOMMAND FTE_QC_INFOKEY " +
-  "KRIMZON_SV_PARSECLIENTCOMMAND";
+const OFFERED =
+  "DP_CON_SET DP_CON_SETA DP_EF_NOSHADOW DP_INPUTBUTTONS DP_ENT_ALPHA " +
+  "DP_ENT_SCALE DP_QC_AUTOCVARS DP_QC_ASINACOSATANATAN2TAN " +
+  "DP_QC_CVAR_DEFSTRING DP_QC_CVAR_STRING DP_QC_CVAR_TYPE DP_QC_ETOS " +
+  "DP_QC_GETSURFACE DP_QC_MINMAXBOUND DP_QC_MULTIPLETEMPSTRINGS " +
+  "DP_QC_RANDOMVEC DP_QC_SINCOSSQRTPOW DP_QC_SPRINTF DP_QC_STRFTIME " +
+  "DP_QC_STRING_CASE_FUNCTIONS DP_QC_STRINGCOLORFUNCTIONS " +
+  "DP_QC_STRREPLACE DP_QC_TOKENIZEBYSEPARATOR DP_QC_TRACETOSS " +
+  "DP_QC_VECTOANGLES_WITH_ROLL DP_QC_VECTORVECTORS " +
+  "DP_SV_CUSTOMIZEENTITYFORCLIENT DP_SV_DRAWONLYTOCLIENT " +
+  "DP_SV_NODRAWTOCLIENT DP_SV_SETCOLOR DP_SV_SPAWNFUNC_PREFIX " +
+  "DP_TE_PARTICLERAIN DP_TE_PARTICLESNOW FRIK_FILE " +
+  "FTE_QC_CHECKCOMMAND FTE_QC_CROSSPRODUCT FTE_QC_INFOKEY " +
+  "FTE_QC_INTCONV FTE_STRINGS KRIMZON_SV_PARSECLIENTCOMMAND";
 
 // Asks checkextension for each name; returns the ones it offers
 function offered(names) {
@@ -1187,6 +1198,288 @@ Deno.test("Only Ironwail's CSQC-only builtins stay unimplemented, and pr_checkex
     assertEqual(pr_checkextension.name, "pr_checkextension", "cvar name");
     assertEqual(pr_checkextension.string, "1", "cvar default");
   } finally {
+    restore();
+  }
+});
+
+// the slot of a numberless builtin: they count down from 1278 in table order
+const PR_Number = (name) =>
+  1278 -
+  pr_extbuiltins.filter((row) => row[2] === 0).findIndex((row) =>
+    row[0] === name
+  );
+
+const retV = () =>
+  Array.from(qcvm.pr_globals_float.subarray(OFS_RETURN, OFS_RETURN + 3))
+    .map((v) => Math.round(v * 100) / 100).join(" ");
+const retI = () => qcvm.pr_globals_int[OFS_RETURN];
+
+Deno.test("strstrofs, strncmp and strcasecmp compare as Quakespasm-Spiked's", () => {
+  const restore = setup();
+
+  try {
+    call(221, "hello hello", "lo");
+    assertEqual(retF(), 3, "first match");
+    call(221, "hello hello", "lo", 4);
+    assertEqual(retF(), 9, "from an offset");
+    call(221, "hello", "z");
+    assertEqual(retF(), -1, "no match");
+    call(221, "hello", "l", 9);
+    assertEqual(retF(), -1, "offset past the end");
+
+    call(228, "abc", "abd");
+    assertEqual(retF(), -1, "strncmp whole strings");
+    call(228, "abc", "abd", 2);
+    assertEqual(retF(), 0, "strncmp of two characters");
+    call(228, "xxabc", "abz", 2, 2);
+    assertEqual(retF(), 0, "strncmp from an offset");
+
+    call(229, "ABC", "abc");
+    assertEqual(retF(), 0, "strcasecmp equal");
+    call(229, "a", "C");
+    assertEqual(retF(), -2, "strcasecmp difference");
+    call(230, "FOObar", "fooQUX", 3);
+    assertEqual(retF(), 0, "strncasecmp of three characters");
+    call(230, "FOObar", "BAR", 3, 3);
+    assertEqual(retF(), 0, "strncasecmp from an offset");
+  } finally {
+    restore();
+  }
+});
+
+Deno.test("strpad, infoadd and infoget build strings as Quakespasm-Spiked's", () => {
+  const restore = setup();
+
+  try {
+    call(225, 5, "ab");
+    assertEqual(retS(), "ab   ", "padded on the right");
+    call(225, -5, "ab");
+    assertEqual(retS(), "   ab", "padded on the left");
+    call(225, 1, "abc");
+    assertEqual(retS(), "abc", "never cut");
+
+    call(226, "", "name", "player");
+    assertEqual(retS(), "\\name\\player", "added");
+    call(226, "\\a\\1\\b\\2", "a", "3");
+    assertEqual(retS(), "\\b\\2\\a\\3", "replaced at the end");
+    call(226, "\\a\\1\\b\\2", "a", "");
+    assertEqual(retS(), "\\b\\2", "removed");
+    call(226, "\\a\\1", "b", "x\\y");
+    assertEqual(retS(), "\\a\\1", "a value with a backslash");
+    call(227, "\\a\\1\\name\\bob", "name");
+    assertEqual(retS(), "bob", "found");
+    call(227, "\\a\\1", "b");
+    assertEqual(retI(), 0, "missing");
+  } finally {
+    restore();
+  }
+});
+
+Deno.test("stoi, itos, stoh and htos convert whole 32 bit integers", () => {
+  const restore = setup();
+
+  try {
+    call(259, " -42x");
+    assertEqual(retI(), -42, "stoi");
+    call(259, "x");
+    assertEqual(retI(), 0, "stoi of junk");
+    call(260, { int: -2000000001 });
+    assertEqual(retS(), "-2000000001", "itos");
+    call(261, "0xfF");
+    assertEqual(retI(), 255, "stoh with 0x");
+    call(261, "ffffffff");
+    assertEqual(retI(), -1, "stoh wraps");
+    call(262, { int: -1 });
+    assertEqual(retS(), "ffffffff", "htos");
+  } finally {
+    restore();
+  }
+});
+
+Deno.test("cvar_string, cvar_defstring and cvar_type read a cvar", () => {
+  const restore = setup();
+  const name = "test_qc_strings_cvar";
+
+  try {
+    if (Cvar_FindVar(name) === null) {
+      Cvar_RegisterVariable(new cvar_t(name, "first", true));
+    }
+    Cvar_Set(name, "second");
+    call(448, name);
+    assertEqual(retS(), "second", "cvar_string");
+    call(482, name);
+    assertEqual(retS(), "first", "cvar_defstring");
+    call(495, name);
+    assertEqual(retF(), 1 + 2 + 8, "cvar_type of a saved engine cvar");
+
+    call(448, "no_such_cvar");
+    assertEqual(retI(), 0, "no cvar");
+    call(495, "no_such_cvar");
+    assertEqual(retF(), 0, "no type");
+    call(448, "game");
+    assertEqual(retS().split(";")[0], "id1", "game");
+  } finally {
+    Cvar_Set(name, "first");
+    restore();
+  }
+});
+
+Deno.test("strtolower, strtoupper, strreplace and strireplace", () => {
+  const restore = setup();
+
+  try {
+    call(480, "AbC1");
+    assertEqual(retS(), "abc1", "lower");
+    call(481, "AbC1");
+    assertEqual(retS(), "ABC1", "upper");
+    call(484, "a", "xy", "banana");
+    assertEqual(retS(), "bxynxynxy", "replaced");
+    call(484, "A", "x", "banana");
+    assertEqual(retS(), "banana", "case matters");
+    call(485, "AN", "-", "bananA");
+    assertEqual(retS(), "b--A", "without case");
+    call(484, "", "x", "same");
+    assertEqual(retS(), "same", "empty search");
+  } finally {
+    restore();
+  }
+});
+
+Deno.test("tokenizebyseparator splits at any separator, for argv", () => {
+  const restore = setup();
+  const args = () => {
+    const n = retF();
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      call(442, i);
+      out.push(retS());
+    }
+    return out.join("|");
+  };
+
+  try {
+    call(479, "a, b;c", ", ", ";");
+    assertEqual(args(), "a|b|c", "two separators");
+    call(479, "a,,b,", ",");
+    assertEqual(args(), "a|,b", "the character after a separator is kept");
+    call(479, "ab", "");
+    assertEqual(args(), "|a|b", "an empty separator, as the C");
+    call(479, "", ",");
+    assertEqual(args(), "", "empty string");
+  } finally {
+    restore();
+  }
+});
+
+Deno.test("strlennocol and strdecolorize drop FTE colour markup", () => {
+  const restore = setup();
+
+  try {
+    const text = "^1red^x0f0g^&0F^^";
+    call(477, text);
+    assertEqual(retS(), "redg^", "codes dropped");
+    call(476, text);
+    assertEqual(retF(), 5, "length");
+    call(477, "^mA^mB^U0043^{44}^q");
+    assertEqual(retS(), "ÁBCD^q", "high bit, code points, unknown code");
+    call(477, "\x01A");
+    assertEqual(retS(), "Á", "a coloured line");
+  } finally {
+    restore();
+  }
+});
+
+Deno.test("strftime formats as C's, and print writes to the console", () => {
+  const restore = setup();
+
+  try {
+    const date = new Date(Date.UTC(2026, 0, 5, 14, 7, 9));
+    assertEqual(
+      PR_Strftime("%a %b %e %F %T %I%p %j %y %% %Q", date, true),
+      "Mon Jan  5 2026-01-05 14:07:09 02PM 005 26 % %Q",
+      "conversions",
+    );
+    call(478, 0, "%Y");
+    assertEqual(retS(), String(new Date().getUTCFullYear()), "the year");
+
+    call(339, "one ", "two");
+    assertEqual(printed.join(""), "one two", "print");
+  } finally {
+    restore();
+  }
+});
+
+Deno.test("anglemod, randomvec, crossproduct and vectoangles with up", () => {
+  const restore = setup();
+
+  try {
+    call(102, 725);
+    assertEqual(retF(), 5, "anglemod down");
+    call(102, -90);
+    assertEqual(retF(), 270, "anglemod up");
+    call(102, Infinity);
+    assertEqual(retF(), Infinity, "anglemod of infinity returns");
+
+    for (let i = 0; i < 20; i++) {
+      call(91);
+      const [x, y, z] = qcvm.pr_globals_float.subarray(OFS_RETURN);
+      assertEqual(x * x + y * y + z * z < 1, true, "inside the unit sphere");
+    }
+
+    // numberless: the first slot below infokeyf's
+    call(PR_Number("crossproduct"), [1, 0, 0], [0, 1, 0]);
+    assertEqual(retV(), "0 0 1", "crossproduct");
+
+    // id's builtin with one argument, in whole degrees of 0..360
+    call(51, [1, -1, 1]);
+    assertEqual(retV(), "35 315 0", "one argument");
+    // with an up vector: models' pitch, -180..180 and roll
+    call(51, [1, -1, 0], [0, 0, 1]);
+    assertEqual(retV(), "0 -45 0", "level");
+    call(51, [1, 0, 0], [0, 1, 0]);
+    assertEqual(retV(), "0 0 -90", "rolled");
+    call(51, [0, 0, 1], [-1, 0, 0]);
+    assertEqual(retV(), "90 0 0", "straight up");
+  } finally {
+    restore();
+  }
+});
+
+Deno.test("setcolors sets a player's colours and team and tells the clients (#401)", () => {
+  const restore = setup();
+  const savedSV = server_context.sv;
+  const savedClients = server.svs.clients;
+  const savedMax = server.svs.maxclients;
+  const client = { colors: 0 };
+  const ed = { index: 1, v: { team: 0 } };
+  const datagram = new common.sizebuf_t();
+  common.SZ_Alloc(datagram, 64);
+  server_context.sv = {
+    edicts: [{ index: 0, v: {} }, ed],
+    num_edicts: 2,
+    max_edicts: 2,
+    reliable_datagram: datagram,
+  };
+  server.svs.clients = [client];
+  server.svs.maxclients = 1;
+
+  try {
+    call(401, { int: 1 }, 4 * 16 + 13);
+    assertEqual(client.colors, 77, "colors");
+    assertEqual(ed.v.team, 14, "team");
+    const sent = [...datagram.data.subarray(0, datagram.cursize)];
+    assertEqual(sent.join(), [svc_updatecolors, 0, 77].join(), "sent");
+
+    call(401, { int: 1 }, 77);
+    assertEqual(datagram.cursize, 3, "an unchanged color sends nothing");
+
+    printed.length = 0;
+    call(401, { int: 0 }, 1);
+    assertEqual(printed.join(""), "tried to setcolor a non-client\n", "world");
+  } finally {
+    server_context.sv = savedSV;
+    server.svs.clients = savedClients;
+    server.svs.maxclients = savedMax;
     restore();
   }
 });

@@ -81,6 +81,11 @@ Deno.test("dynamic lights add their proximity blend to the displayed overlay", (
     assertNear(cl_frame.v_blend[1], 0.5, 1e-6, "inside-light green blend");
     assertNear(cl_frame.v_blend[2], 0, 1e-6, "inside-light blue blend");
     assertNear(cl_frame.v_blend[3], 0.03, 1e-6, "inside-light alpha blend");
+    assertEqual(scene.children.length, 0, "no corona around the view");
+
+    cl_frame.v_blend.fill(0);
+    light.origin.set([50, 0, 0]);
+    gl_rlight.R_RenderDlights(cl_frame, scene);
     assertEqual(scene.children.length, 1, "pooled light attached once");
     const pointLight = scene.children[0];
 
@@ -88,6 +93,11 @@ Deno.test("dynamic lights add their proximity blend to the displayed overlay", (
     gl_rlight.R_RenderDlights(cl_frame, scene);
     assertEqual(scene.children.length, 1, "pooled light not duplicated");
     assertEqual(scene.children[0], pointLight, "pooled light reused");
+
+    cl_frame.v_blend.fill(0);
+    light.origin.set([0, 0, 0]);
+    gl_rlight.R_RenderDlights(cl_frame, scene);
+    assertEqual(scene.children.length, 0, "view entered: corona removed");
 
     cl_frame.v_blend.fill(0);
     light.origin.set([35, 0, 0]);

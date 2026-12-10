@@ -1,4 +1,4 @@
-// Origin: WinQuake/cl_tent.c
+// Origin: WinQuake/cl_tent.c; Quakespasm-Spiked Quake/cl_tent.c
 // client side temporary entities
 
 import { Con_Printf } from "../../core/common/common.ts";
@@ -7,6 +7,7 @@ import {
   MSG_ReadByte,
   MSG_ReadCoord,
   MSG_ReadShort,
+  MSG_ReadString,
 } from "../../core/common/common.ts";
 import {
   TE_BEAM,
@@ -23,6 +24,25 @@ import {
   TE_TAREXPLOSION,
   TE_TELEPORT,
   TE_WIZSPIKE,
+  TEDP_BLOOD,
+  TEDP_BLOODSHOWER,
+  TEDP_CUSTOMFLASH,
+  TEDP_EXPLOSIONQUAD,
+  TEDP_EXPLOSIONRGB,
+  TEDP_FLAMEJET,
+  TEDP_GUNSHOTQUAD,
+  TEDP_PARTICLECUBE,
+  TEDP_PARTICLERAIN,
+  TEDP_PARTICLESNOW,
+  TEDP_PLASMABURN,
+  TEDP_SMALLFLASH,
+  TEDP_SPARK,
+  TEDP_SPIKEQUAD,
+  TEDP_SUPERSPIKEQUAD,
+  TEFTE_EXPLOSION_SPRITE,
+  TEFTE_GUNSHOT_COUNT,
+  TENEH_EXPLOSION3,
+  TENEH_LIGHTNING4,
 } from "./protocol.ts";
 import {
   cl,
@@ -70,7 +90,7 @@ export function CL_InitTEnts(): void {
   cl_sfx_r_exp3 = S_PrecacheSound("weapons/r_exp3.wav");
 }
 
-function CL_ParseBeam(m: model_t) {
+function CL_ParseBeam(m: model_t | null) {
   const start = new Float32Array(3);
   const end = new Float32Array(3);
 
@@ -117,6 +137,18 @@ function CL_ParseBeam(m: model_t) {
   Con_Printf("beam list overflow!\n");
 }
 
+const _mins = new Float32Array(3);
+const _maxs = new Float32Array(3);
+const _dir = new Float32Array(3);
+
+function CL_ReadCoords(out: Float32Array) {
+  for (let i = 0; i < 3; i++) out[i] = MSG_ReadCoord();
+}
+
+function CL_SkipCoords(count: number) {
+  for (let i = 0; i < count; i++) MSG_ReadCoord();
+}
+
 export function CL_ParseTEnt(): void {
   const pos = new Float32Array(3);
 
@@ -138,6 +170,7 @@ export function CL_ParseTEnt(): void {
       S_StartSound(-1, 0, cl_sfx_knighthit, pos, 1, 1);
       break;
 
+    case TEDP_SPIKEQUAD:
     case TE_SPIKE: // spike hitting wall
       pos[0] = MSG_ReadCoord();
       pos[1] = MSG_ReadCoord();
@@ -158,6 +191,7 @@ export function CL_ParseTEnt(): void {
 
       break;
 
+    case TEDP_SUPERSPIKEQUAD:
     case TE_SUPERSPIKE: // super spike hitting wall
       pos[0] = MSG_ReadCoord();
       pos[1] = MSG_ReadCoord();
@@ -178,13 +212,23 @@ export function CL_ParseTEnt(): void {
 
       break;
 
+    case TEDP_GUNSHOTQUAD:
+    case TEFTE_GUNSHOT_COUNT: // a [byte] of shots follows
     case TE_GUNSHOT: // bullet hitting wall
       pos[0] = MSG_ReadCoord();
       pos[1] = MSG_ReadCoord();
       pos[2] = MSG_ReadCoord();
-      cl_particles.runParticleEffect(pos, vec3_origin, 0, 20);
+      cl_particles.runParticleEffect(
+        pos,
+        vec3_origin,
+        0,
+        type === TEFTE_GUNSHOT_COUNT ? 20 * MSG_ReadByte() : 20,
+      );
       break;
 
+    case TEFTE_EXPLOSION_SPRITE: // without its sprite
+    case TEDP_EXPLOSIONQUAD:
+    case TENEH_EXPLOSION3:
     case TE_EXPLOSION: { // rocket explosion
       pos[0] = MSG_ReadCoord();
       pos[1] = MSG_ReadCoord();
@@ -195,6 +239,10 @@ export function CL_ParseTEnt(): void {
       dl.radius = 350;
       dl.die = cl.time + 0.5;
       dl.decay = 300;
+      if (type === TENEH_EXPLOSION3) {
+        // twice the value, as DarkPlaces expects (Quakespasm-Spiked)
+        for (let i = 0; i < 3; i++) dl.color[i] = MSG_ReadCoord() * 2;
+      }
       S_StartSound(-1, 0, cl_sfx_r_exp3, pos, 1, 1);
       break;
     }
@@ -254,6 +302,75 @@ export function CL_ParseTEnt(): void {
       S_StartSound(-1, 0, cl_sfx_r_exp3, pos, 1, 1);
       break;
     }
+
+    case TENEH_LIGHTNING4:
+      CL_ParseBeam(Mod_ForName(MSG_ReadString(), false));
+      break;
+
+    case TEDP_CUSTOMFLASH: {
+      const dl = CL_AllocDlight(0);
+      for (let i = 0; i < 3; i++) dl.origin[i] = MSG_ReadCoord();
+      dl.radius = 8 * MSG_ReadByte();
+      const life = (MSG_ReadByte() + 1) / 256;
+      dl.decay = dl.radius / life;
+      dl.die = cl.time + life;
+      for (let i = 0; i < 3; i++) dl.color[i] = MSG_ReadByte() / 127;
+      break;
+    }
+
+    // The rest are read and not drawn: Quakespasm-Spiked draws them with
+    // scripted particles, or not at all
+    case TEDP_PARTICLERAIN:
+    case TEDP_PARTICLESNOW: {
+      CL_ReadCoords(_mins);
+      CL_ReadCoords(_maxs);
+      CL_ReadCoords(_dir);
+      const count = MSG_ReadShort() & 0xffff;
+      const colour = MSG_ReadByte();
+      cl_particles.particleWeather(
+        _mins,
+        _maxs,
+        _dir,
+        count,
+        colour,
+        type === TEDP_PARTICLERAIN ? "rain" : "snow",
+      );
+      break;
+    }
+
+    case TEDP_BLOOD:
+    case TEDP_SPARK:
+      CL_SkipCoords(3);
+      for (let i = 0; i < 4; i++) MSG_ReadByte(); // direction, count
+      break;
+
+    case TEDP_SMALLFLASH:
+    case TEDP_PLASMABURN:
+      CL_SkipCoords(3);
+      break;
+
+    case TEDP_BLOODSHOWER:
+      CL_SkipCoords(7); // mins, maxs, speed
+      MSG_ReadShort(); // count
+      break;
+
+    case TEDP_EXPLOSIONRGB:
+      CL_SkipCoords(3);
+      for (let i = 0; i < 3; i++) MSG_ReadByte(); // colour
+      break;
+
+    case TEDP_PARTICLECUBE:
+      CL_SkipCoords(9); // mins, maxs, direction
+      MSG_ReadShort(); // count
+      MSG_ReadByte(); // first colour
+      MSG_ReadByte(); // random colours
+      CL_SkipCoords(1); // speed
+      break;
+
+    case TEDP_FLAMEJET:
+      CL_SkipCoords(6); // origin, direction
+      MSG_ReadByte(); // count
+      break;
 
     default:
       // Deviation: Sys_Error in id's C and Ironwail, which in the browser

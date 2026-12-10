@@ -19,6 +19,7 @@ import {
   BSP2VERSION_2PSB,
   BSP2VERSION_BSP2,
   BSPVERSION,
+  BSPVERSION_QUAKE64,
   CONTENTS_LAVA,
   CONTENTS_SLIME,
   CONTENTS_WATER,
@@ -288,6 +289,8 @@ export function RadiusFromBounds(
 function parseBspFormat(version: number, modName: string): BspFormat {
   switch (version) {
     case BSPVERSION:
+    // QuakeSpasm: the lumps are BSP29's; textures and lighting differ
+    case BSPVERSION_QUAKE64:
       return BSP_FORMAT_29;
     case BSP2VERSION_2PSB:
       return BSP_FORMAT_2PSB;
@@ -302,7 +305,7 @@ function parseBspFormat(version: number, modName: string): BspFormat {
 }
 
 /**
- * Parses a Quake `.bsp` (BSP29, RMQ `2PSB`, or `BSP2`) binary buffer into `mod`
+ * Parses a Quake `.bsp` (BSP29, RMQ `2PSB`, `BSP2` or Quake 64) into `mod`
  * and its `*1..*N` brush submodels (`WinQuake/gl_model.c` / `Ironwail`
  * `Mod_LoadBrushModel`). Validates the header and every lump's byte range,
  * synchronizes `model_state.loadmodel` for `gl_model_upload.ts` hooks in a
@@ -323,7 +326,9 @@ export function Mod_LoadBrushModel(mod: model_t, buffer: ArrayBuffer): void {
   // as well as BSP29 (see BSP2VERSION_BSP2 and BSP2VERSION_2PSB in
   // bspfile.ts). Edges, faces, marksurfaces and clipnodes are the same in
   // both; nodes and leafs differ.
-  const format = parseBspFormat(view.getInt32(0, true), mod.name);
+  const version = view.getInt32(0, true);
+  const format = parseBspFormat(version, mod.name);
+  mod.bspversion = version;
 
   // Read lump directory: version (4 bytes) + HEADER_LUMPS * 2 ints (fileofs, filelen)
   const lumps = new Array<lump_t>(HEADER_LUMPS);
@@ -429,6 +434,7 @@ export function Mod_LoadBrushModel(mod: model_t, buffer: ArrayBuffer): void {
 
           // Copy all properties
           nextmodel.type = current.type;
+          nextmodel.bspversion = current.bspversion;
           nextmodel.contentstransparent = current.contentstransparent; // C copies the whole struct
           nextmodel.numframes = current.numframes;
           nextmodel.synctype = current.synctype;

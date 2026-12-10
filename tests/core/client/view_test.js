@@ -540,3 +540,20 @@ Deno.test("svc_clientdata feeds the lerped kick and V_ResetPunchAngles clears it
     V_ResetPunchAngles();
   }
 });
+
+Deno.test("the view cvars Ironwail archives are saved in config.cfg", () => {
+  view.V_Init();
+  for (
+    const name of [
+      "cl_bob",
+      "cl_rollangle",
+      "gl_cshiftpercent",
+      "gl_cshiftpercent_contents",
+      "gl_cshiftpercent_damage",
+      "gl_cshiftpercent_bonus",
+      "gl_cshiftpercent_powerup",
+    ]
+  ) {
+    assertEqual(Cvar_FindVar(name)?.archive, true, name);
+  }
+});

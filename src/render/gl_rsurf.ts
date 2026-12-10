@@ -755,6 +755,12 @@ export function BuildSurfaceDisplayList(fa: msurface_t, model: model_t): void {
       let t = DotProduct(vec, vecT) + vecT[3];
       t /= texture.height;
 
+      // QuakeSpasm r_brush.c BuildSurfaceDisplayList: Quake 64 texture shift
+      if (texture.shift > 0) {
+        s /= 2 * texture.shift;
+        t /= 2 * texture.shift;
+      }
+
       const vi = i * VERTEXSIZE;
       poly.verts[vi + 0] = vec[0];
       poly.verts[vi + 1] = vec[1];

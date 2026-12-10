@@ -101,9 +101,62 @@ Deno.test("RGBLIGHTING is found among unknown lumps, which are ignored", () => {
     ["LIGHTINGDIR", new Uint8Array(2)],
     ["SOMETHING_NEW", new Uint8Array(13)],
     ["RGBLIGHTING", rgbLighting(LIGHT_LEN)],
-    ["LIGHTING_E5BGR9", new Uint8Array(LIGHT_LEN * 4)],
   ]));
   assertRgb(mod, "mixed table");
+});
+
+// E5BGR9 words: mantissas r, g, b and the shared exponent in the top 5 bits
+function e5bgr9(samples, r, g, b, e) {
+  const out = new Uint8Array(samples * 4);
+  const view = new DataView(out.buffer);
+  for (let i = 0; i < samples; i++) {
+    view.setUint32(i * 4, (r | g << 9 | b << 18 | e << 27) >>> 0, true);
+  }
+  return out;
+}
+
+function hdrLit(words) {
+  const lit = new Uint8Array(8 + words.length);
+  lit.set(new TextEncoder().encode("QLIT"), 0);
+  new DataView(lit.buffer).setInt32(4, 0x10001, true);
+  lit.set(words, 8);
+  return lit;
+}
+
+// exponent 16: a mantissa m is m * 2^-8, so byte m/2; 511 at exponent 17 clips
+const HDR = e5bgr9(LIGHT_LEN, 256, 128, 2, 16);
+
+function assertHdr(mod, message) {
+  assertEqual(mod.litfile, true, message + ": litfile");
+  assertEqual(mod.lightdata.length, LIGHT_LEN * 3, message + ": RGB length");
+  assertEqual(
+    [...mod.lightdata.subarray(0, 3)].join(),
+    "128,64,1",
+    message + ": decoded",
+  );
+  assertEqual(mod.surfaces[1].sampleOffset, 64 * 3, message + ": lightofs*3");
+}
+
+Deno.test("LIGHTING_E5BGR9 is the lighting before RGBLIGHTING", () => {
+  const lumps = [
+    ["RGBLIGHTING", rgbLighting(LIGHT_LEN)],
+    ["LIGHTING_E5BGR9", HDR],
+  ];
+  assertHdr(loadBytes(mapWith(lumps)), "with mono");
+  assertHdr(loadBytes(mapWith(lumps, { mono: false })), "no mono lump");
+
+  const bright = loadBytes(mapWith([
+    ["LIGHTING_E5BGR9", e5bgr9(LIGHT_LEN, 511, 0, 0, 17)],
+  ]));
+  assertEqual(bright.lightdata[0], 255, "over 255/128 clips");
+});
+
+Deno.test("an HDR .lit (version 0x10001) is the lighting", () => {
+  assertHdr(loadBytes(mapWith([]), hdrLit(HDR)), "HDR .lit");
+  assertMono(
+    loadBytes(mapWith([]), hdrLit(HDR.subarray(4))),
+    "an HDR .lit of the wrong size",
+  );
 });
 
 Deno.test("a good .lit wins over RGBLIGHTING (Quakespasm-Spiked order)", () => {

@@ -1,4 +1,4 @@
-// Origin: WinQuake/menu.c
+// Origin: WinQuake/menu.c; QuakeSpasm Quake/menu.c
 // the Load and Save menus
 
 import { cl } from "../../../core/client/client.ts";
@@ -34,7 +34,7 @@ import { qc_services } from "../qc_services.ts";
 // LOAD/SAVE MENU
 
 let load_cursor = 0;
-const MAX_SAVEGAMES = 12;
+const MAX_SAVEGAMES = 20; // QuakeSpasm and Ironwail menu.c (id: 12)
 const SAVE_STORAGE_PREFIX = "quake_save_";
 
 const m_filenames: string[] = [];

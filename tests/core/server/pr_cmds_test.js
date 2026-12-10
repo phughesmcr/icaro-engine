@@ -19,13 +19,21 @@ import {
   PR_InitBuiltins,
 } from "../../../src/core/server/pr_cmds.ts";
 import {
+  ev_string,
   OFS_PARM0,
   OFS_PARM2,
   OFS_PARM3,
   OFS_PARM4,
   OFS_RETURN,
+  OP_ADD_F,
+  OP_DONE,
 } from "../../../src/core/progs/pr_comp.ts";
-import { PR_AllocEdicts } from "../../../src/core/progs/pr_edict.ts";
+import {
+  ED_LoadFromFile,
+  PR_AllocEdicts,
+  PR_LoadProgs,
+} from "../../../src/core/progs/pr_edict.ts";
+import { EDICT_TO_PROG } from "../../../src/core/progs/progs.ts";
 import {
   PR_GetString,
   PR_SetStringsData,
@@ -50,7 +58,12 @@ import {
 } from "../../../src/core/server/world.ts";
 import { qcvm } from "../../../src/core/progs/progs_state.ts";
 import { server_context } from "../../../src/core/host/server_context.ts";
-import { Mod_PointInLeaf } from "../../../src/core/model/model.ts";
+import { Mod_ForName, Mod_PointInLeaf } from "../../../src/core/model/model.ts";
+import {
+  PROTOCOL_ICARO,
+  svc_spawnstatic,
+} from "../../../src/core/common/protocol_defs.ts";
+import { ProgsWriter } from "../../support/synthetic_progs.js";
 import { msg_state } from "../../../src/core/common/msg_state.ts";
 import { com_args_state } from "../../../src/core/common/com_args_state.ts";
 import { Room_Build, Room_Parse } from "../../../base/gen/room.js";
@@ -366,8 +379,8 @@ function localsound(entnum, sample, left = null) {
     strings: qcvm.pr_strings_data,
     progs_sv: server_context.sv,
     progs_svs: server_context.svs,
-    maxclients: server.svs.maxclients,
-    clients: server.svs.clients,
+    maxclients: svs.maxclients,
+    clients: svs.clients,
     precache: server.sv.sound_precache,
   };
 
@@ -383,11 +396,11 @@ function localsound(entnum, sample, left = null) {
       edicts.push({ index: i });
     }
     server_context.sv = { edicts, num_edicts: 4 };
-    server_context.svs = server.svs;
+    server_context.svs = svs;
 
-    server.svs.maxclients = 2;
-    server.svs.clients = [new server.client_t(), new server.client_t()];
-    for (const client of server.svs.clients) {
+    svs.maxclients = 2;
+    svs.clients = [new server.client_t(), new server.client_t()];
+    for (const client of svs.clients) {
       common.SZ_Alloc(client.message, 16);
       if (left !== null) {
         client.message.cursize = client.message.maxsize - left;
@@ -401,10 +414,10 @@ function localsound(entnum, sample, left = null) {
     qcvm.pr_globals_int[OFS_PARM0] = entnum;
     qcvm.pr_globals_int[OFS_PARM1] = 1;
     printed.length = 0;
-    const start = server.svs.clients.map((c) => c.message.cursize);
+    const start = svs.clients.map((c) => c.message.cursize);
     exLocalsound();
 
-    return server.svs.clients.map((c, i) =>
+    return svs.clients.map((c, i) =>
       Array.from(c.message.data.subarray(start[i], c.message.cursize)).join(",")
     ).join(" | ");
   } finally {
@@ -415,8 +428,8 @@ function localsound(entnum, sample, left = null) {
     progs.PR_SetStringsData(saved.strings);
     server_context.sv = saved.progs_sv;
     server_context.svs = saved.progs_svs;
-    server.svs.maxclients = saved.maxclients;
-    server.svs.clients = saved.clients;
+    svs.maxclients = saved.maxclients;
+    svs.clients = saved.clients;
     server.sv.sound_precache = saved.precache;
   }
 }
@@ -543,10 +556,10 @@ function makePak(entries) {
   return bytes;
 }
 
-// A server that honours Range requests for PAK_URL and has nothing else
-function stubFetch(pak) {
+// A server that honours Range requests for pakUrl and has nothing else
+function stubFetch(pak, pakUrl = PAK_URL) {
   return (url, init) => {
-    if (url !== PAK_URL) {
+    if (url !== pakUrl) {
       return Promise.resolve(new Response(null, { status: 404 }));
     }
     const m = /^bytes=(\d+)-(\d+)$/.exec(init.headers.Range);
@@ -629,6 +642,111 @@ Deno.test("precache_model loads a brush model over 32k in a subdirectory of maps
     COM_SetLazyPakSize(COM_LAZY_PAK_SIZE);
     globalThis.fetch = realFetch;
     com_args_state.com_modified = wasModified; // test paks are not the original pak0
+  }
+});
+
+// Quakespasm-Spiked pr_edict.c ED_LoadFromFile and pr_cmds.c
+// PR_spawnfunc_misc_model; FTEQW pr_cmds.c PR_FallbackSpawn_Func_Detail
+Deno.test("ED_LoadFromFile prefers spawnfunc_ functions and spawns detail entities the progs lacks", async () => {
+  const ROOM = "maps/fallback/room.bsp";
+  const url = "http://pak.test/fallback/pak0.pak";
+  const room = Room_Build(Room_Parse("room", {
+    title: "room",
+    size: [256, 256, 128],
+    light: [64, 176],
+    start: { origin: [96, 96, 24], angle: 0 },
+  }));
+
+  // each spawn function adds its own number to a global
+  const p = new ProgsWriter();
+  p.field("classname", ev_string, 28);
+  p.field("model", ev_string, 29);
+  const total = p.float(0);
+  const adds = (name, n) => {
+    const v = p.float(n);
+    p.function(name, {}, () => [[OP_ADD_F, total, v, total], [OP_DONE]]);
+  };
+  adds("worldspawn", 0);
+  adds("spawnfunc_info_a", 1);
+  adds("info_b", 100);
+  adds("spawnfunc_info_b", 10);
+
+  const saved = {
+    crc: progs.pr_profile.headerCrc,
+    functions: qcvm.pr_functions,
+    statements: qcvm.pr_statements,
+    sv: server_context.sv,
+    svs: server_context.svs,
+    svFields: Object.assign({}, sv),
+    maxclients: svs.maxclients,
+  };
+  const wasModified = com_args_state.com_modified;
+  const realFetch = globalThis.fetch;
+  COM_SetLazyPakSize(0);
+  globalThis.fetch = stubFetch(makePak([[ROOM, room]]), url);
+  try {
+    assert(await COM_AddPakSequence(url) === 1, "pak added");
+    progs.pr_profile.headerCrc = 5927;
+    PR_LoadProgs(p.build({ crc: 5927 }));
+
+    server_context.sv = sv;
+    server_context.svs = svs;
+    svs.maxclients = 1;
+    sv.edicts = PR_AllocEdicts(16, 128);
+    sv.num_edicts = 2;
+    sv.max_edicts = 16;
+    sv.time = 1;
+    sv.state = ss_loading;
+    sv.nomonsters = false;
+    sv.protocol = PROTOCOL_ICARO;
+    sv.worldmodel = Mod_ForName(ROOM, true);
+    sv.model_precache = [""];
+    sv.models = [null];
+    const signon = new common.sizebuf_t();
+    common.SZ_Alloc(signon, 4000);
+    sv.signon = signon;
+    sv.signon_buffers = [signon];
+    sv.num_signon_buffers = 1;
+    SV_ClearWorld();
+    printed.length = 0;
+
+    ED_LoadFromFile(`
+      { "classname" "worldspawn" }
+      { "classname" "info_a" }
+      { "classname" "info_b" }
+      { "classname" "misc_model" "model" "progs/nothere.mdl" }
+      { "classname" "misc_model" "model" "progs/format.md3" }
+      { "classname" "misc_model" "model" "${ROOM}" }
+      { "classname" "func_detail" "model" "${ROOM}" }
+    `);
+
+    assertEqual(qcvm.pr_globals_float[total], 11, "spawn functions run");
+    assertEqual(sv.model_precache.join(), "," + ROOM, "precached once");
+    assertEqual(signon.data[0], svc_spawnstatic, "misc_model is static");
+
+    const left = sv.edicts.slice(2, sv.num_edicts).filter((e) => !e.free);
+    const detail = left.filter((e) =>
+      progs.PR_GetString(e.v.classname) === "func_detail"
+    );
+    assertEqual(detail.length, 1, "func_detail stays");
+    assertEqual(detail[0].v.solid, SOLID_BSP, "solid");
+    assertEqual(detail[0].v.movetype, MOVETYPE_PUSH, "movetype");
+    assertEqual(detail[0].v.modelindex, 1, "modelindex");
+    assert(
+      !left.some((e) => progs.PR_GetString(e.v.classname) === "misc_model"),
+      "misc_models freed",
+    );
+  } finally {
+    COM_SetLazyPakSize(COM_LAZY_PAK_SIZE);
+    globalThis.fetch = realFetch;
+    com_args_state.com_modified = wasModified;
+    progs.pr_profile.headerCrc = saved.crc;
+    qcvm.pr_functions = saved.functions;
+    progs.PR_SetStatements(saved.statements);
+    Object.assign(sv, saved.svFields);
+    server_context.sv = saved.sv;
+    server_context.svs = saved.svs;
+    svs.maxclients = saved.maxclients;
   }
 });
 
@@ -891,9 +1009,9 @@ Deno.test("PF_sound raises Host_Error for a bad volume, attenuation or channel",
     };
     PR_SetStringsData(new TextEncoder().encode("\0misc/null.wav\0"));
     const cases = [
-      [0, 2, 1, "SV_StartSound: volume = 510"],
+      [0, -1, 1, "SV_StartSound: volume = -255"],
       [0, 1, 5, "SV_StartSound: attenuation = 5.000000"],
-      [8, 1, 1, "SV_StartSound: channel = 8"],
+      [256, 1, 1, "SV_StartSound: channel = 256"],
     ];
 
     for (const [channel, volume, attenuation, expected] of cases) {
@@ -1039,8 +1157,8 @@ function infokey(entnum, key, asFloat = false) {
   const restore = setupGlobals({});
   const saved = {
     progs_svs: server_context.svs,
-    maxclients: server.svs.maxclients,
-    clients: server.svs.clients,
+    maxclients: svs.maxclients,
+    clients: svs.clients,
   };
 
   try {
@@ -1054,16 +1172,16 @@ function infokey(entnum, key, asFloat = false) {
     const edicts = [];
     for (let i = 0; i < 5; i++) edicts.push({ index: i });
     server_context.sv = { edicts, num_edicts: 5 };
-    server_context.svs = server.svs;
-    server.svs.maxclients = 3;
-    server.svs.clients = [0, 1, 2].map(() => new server.client_t());
-    const player = server.svs.clients[0];
+    server_context.svs = svs;
+    svs.maxclients = 3;
+    svs.clients = [0, 1, 2].map(() => new server.client_t());
+    const player = svs.clients[0];
     player.active = true;
     player.name = "Ranger";
     player.colors = (4 << 4) | 13;
     player.netconnection = { address: "198.51.100.7:26000" };
     player.ping_times.fill(0.05);
-    server.svs.clients[1].active = true; // no netconnection
+    svs.clients[1].active = true; // no netconnection
     // client 3 is not active
 
     qcvm.pr_globals_int[OFS_PARM0] = entnum;
@@ -1078,8 +1196,8 @@ function infokey(entnum, key, asFloat = false) {
     return ofs === 0 ? null : PR_GetString(ofs);
   } finally {
     server_context.svs = saved.progs_svs;
-    server.svs.maxclients = saved.maxclients;
-    server.svs.clients = saved.clients;
+    svs.maxclients = saved.maxclients;
+    svs.clients = saved.clients;
     restore();
   }
 }
@@ -1280,5 +1398,157 @@ Deno.test("walkmove and movetogoal with an enemy or goalentity that names no edi
     sv.num_edicts = oldNumEdicts;
     sv.max_edicts = oldMaxEdicts;
     restore();
+  }
+});
+
+Deno.test("te_particlerain sends the box, velocity, count and colour", () => {
+  const rain = pr_extbuiltins.find((row) => row[2] === 409)[1];
+  const saved = {
+    float: qcvm.pr_globals_float,
+    sv: server_context.sv,
+  };
+  try {
+    const globals = new Float32Array(64);
+    qcvm.pr_globals_float = globals;
+    const datagram = new common.sizebuf_t();
+    common.SZ_Alloc(datagram, 256);
+    server_context.sv = { datagram };
+
+    // parms are three globals apart, from 4
+    globals.set([-64, -32, 100], 4);
+    globals.set([64, 32, 200], 7);
+    globals.set([0, 0, -600], 10);
+    globals[13] = 70000; // clamped to 65535
+    globals[16] = 15;
+    rain();
+
+    const expected = new common.sizebuf_t();
+    common.SZ_Alloc(expected, 256);
+    common.MSG_WriteByte(expected, 23); // svc_temp_entity
+    common.MSG_WriteByte(expected, 55); // TEDP_PARTICLERAIN
+    for (const c of [-64, -32, 100, 64, 32, 200, 0, 0, -600]) {
+      common.MSG_WriteCoord(expected, c);
+    }
+    common.MSG_WriteShort(expected, 65535);
+    common.MSG_WriteByte(expected, 15);
+    assertEqual(
+      datagram.data.subarray(0, datagram.cursize).join(","),
+      expected.data.subarray(0, expected.cursize).join(","),
+      "message",
+    );
+
+    common.SZ_Clear(datagram);
+    globals[13] = 0;
+    rain();
+    assertEqual(datagram.cursize, 0, "a count below 1 sends nothing");
+  } finally {
+    qcvm.pr_globals_float = saved.float;
+    server_context.sv = saved.sv;
+  }
+});
+
+Deno.test("tracetoss follows the toss path and leaves a fraction of 0", () => {
+  const qcGlobals = {
+    trace_endpos: new Float32Array(3),
+    trace_plane_normal: new Float32Array(3),
+  };
+  const restore = setupGlobals(qcGlobals);
+  const oldEdicts = sv.edicts;
+  const oldNumEdicts = sv.num_edicts;
+  const oldMaxEdicts = sv.max_edicts;
+  const oldModels = sv.models;
+  const oldWorldmodel = sv.worldmodel;
+
+  const emptyHull = {
+    firstclipnode: CONTENTS_EMPTY,
+    lastclipnode: CONTENTS_EMPTY,
+    clipnodes: [],
+    planes: [],
+    clip_mins: new Float32Array(3),
+  };
+  const worldmodel = {
+    type: 0,
+    hulls: [emptyHull, emptyHull, emptyHull],
+    mins: new Float32Array([-4096, -4096, -4096]),
+    maxs: new Float32Array([4096, 4096, 4096]),
+  };
+
+  try {
+    sv.edicts = PR_AllocEdicts(2, 105);
+    sv.num_edicts = 2;
+    sv.max_edicts = 2;
+    sv.models = new Array(256).fill(null);
+    sv.models[1] = worldmodel;
+    sv.worldmodel = worldmodel;
+    server_context.sv = sv;
+    sv.edicts[0].v.solid = SOLID_BSP;
+    sv.edicts[0].v.movetype = MOVETYPE_PUSH;
+    sv.edicts[0].v.modelindex = 1;
+    SV_ClearWorld();
+    sv.edicts[1].v.velocity.set([100, 0, 0]);
+
+    qcvm.pr_globals_int[OFS_PARM0] = EDICT_TO_PROG(sv.edicts[1]);
+    qcvm.pr_globals_int[OFS_PARM1] = 0;
+    qcvm.pr_builtins[64]();
+
+    // 200 moves of a twentieth of a second, falling at up to sv_maxvelocity
+    const end = qcGlobals.trace_endpos;
+    assertEqual(end[0] > 400 && end[0] < 1000, true, "carried forward " + end);
+    assertEqual(end[2] < -10000, true, "fallen " + end);
+    assertEqual(qcGlobals.trace_fraction, 0, "fraction");
+    assertEqual(
+      Array.from(sv.edicts[1].v.origin).join(","),
+      "0,0,0",
+      "the entity stays",
+    );
+  } finally {
+    sv.edicts = oldEdicts;
+    sv.num_edicts = oldNumEdicts;
+    sv.max_edicts = oldMaxEdicts;
+    sv.models = oldModels;
+    sv.worldmodel = oldWorldmodel;
+    SV_ClearWorld();
+    restore();
+  }
+});
+
+Deno.test("a precache after loading accepts a name already precached", () => {
+  const saved = {
+    builtins: qcvm.pr_builtins,
+    numbuiltins: qcvm.pr_numbuiltins,
+    float: qcvm.pr_globals_float,
+    int: qcvm.pr_globals_int,
+    strings: qcvm.pr_strings_data,
+    state: server.sv.state,
+    precache: server.sv.sound_precache,
+  };
+
+  try {
+    const buffer = new ArrayBuffer(64 * 4);
+    qcvm.pr_globals_float = new Float32Array(buffer);
+    qcvm.pr_globals_int = new Int32Array(buffer);
+    progs.PR_SetStringsData(
+      new TextEncoder().encode("\0misc/talk.wav\0misc/new.wav\0"),
+    );
+    PR_InitBuiltins();
+    const precache = qcvm.pr_builtins[19];
+    server.sv.state = ss_active;
+    server.sv.sound_precache = new Array(256).fill(null);
+    server.sv.sound_precache[1] = "misc/talk.wav";
+
+    qcvm.pr_globals_int[OFS_PARM0] = 1;
+    precache();
+    assertEqual(qcvm.pr_globals_int[OFS_RETURN], 1, "returns the name");
+    qcvm.pr_globals_int[OFS_PARM0] = 15;
+    assertThrows(precache, /./, "a new name");
+    assertEqual(server.sv.sound_precache[2], null, "not added");
+  } finally {
+    qcvm.pr_builtins = saved.builtins;
+    qcvm.pr_numbuiltins = saved.numbuiltins;
+    qcvm.pr_globals_float = saved.float;
+    qcvm.pr_globals_int = saved.int;
+    progs.PR_SetStringsData(saved.strings);
+    server.sv.state = saved.state;
+    server.sv.sound_precache = saved.precache;
   }
 });

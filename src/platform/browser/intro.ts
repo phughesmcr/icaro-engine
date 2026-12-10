@@ -50,7 +50,7 @@ import {
   LQ_Installed,
   type LQ_InstallOpts,
 } from "./librequake.ts";
-import { URLCfg_Game, URLCfg_Launcher } from "./url_config.ts";
+import { URLCfg_Games, URLCfg_Launcher } from "./url_config.ts";
 import {
   UD_CHOICE_KEY,
   UD_ErrorField,
@@ -389,7 +389,7 @@ export function Intro_Want(
 ): Intro_Wanted {
   const base = params.get("base");
   if (base !== null && base !== "id1") return { base, named: true };
-  if (base === "id1" || URLCfg_Game(params.get("game")) !== null) {
+  if (base === "id1" || URLCfg_Games(params).length > 0) {
     if (id1) return { base: null, named: true, missing: false };
     return { base: "librequake", named: true, missing: true };
   }
@@ -428,7 +428,8 @@ export function Intro_Decide(
 /** What a URL that names its content starts, in words. */
 export function Intro_Describe(params: URLSearchParams): string {
   const { intro } = Products_Get();
-  const game = URLCfg_Game(params.get("game"));
+  // the last directory is the one on top
+  const game = URLCfg_Games(params).at(-1) ?? null;
   const label = game !== null && Object.hasOwn(intro.gameLabels, game.dir) ?
     intro.gameLabels[game.dir] :
     null;
@@ -848,7 +849,7 @@ function Intro_Show(
     if (link === false || want.base !== "librequake") {
       const base = link ? want.base : "icaro";
       // Icaro's base alone; a game directory over it goes by its own name
-      const game = link ? URLCfg_Game(params.get("game")) : null;
+      const game = link ? URLCfg_Games(params).at(-1) ?? null : null;
       const own = base === "icaro" && (game === null || game.mission);
       const section = card(own ? "Icaro" : Intro_Describe(params));
       if (own) {
@@ -1137,8 +1138,8 @@ function Intro_Show(
     if (want.missing === true) {
       const section = card("Your Quake data");
       // the link's mission pack or mod needs its own pak0.pak too
-      const game = URLCfg_Game(params.get("game"));
-      const mod = game !== null && game.mission === false ? game.dir : null;
+      const games = URLCfg_Games(params);
+      const mod = games.findLast((g) => g.mission === false)?.dir ?? null;
       if (mod !== null) {
         small("For this link's mod, the folder name is " + mod + ".", section);
       }
@@ -1148,8 +1149,9 @@ function Intro_Show(
         missing.textContent = "";
         const base = keys.has(UD_PakKey("id1/pak0"));
         // the page's own game directory, as the store's keys spell it
-        const needed = game !== null &&
-            keys.has(UD_PakKey(game.dir.toLowerCase())) === false ?
+        const needed = games.some((g) =>
+            keys.has(UD_PakKey(g.dir.toLowerCase())) === false
+          ) ?
           "the pak for " + Intro_Describe(params) :
           null;
         const full = mod !== null && keys.has(UD_PakKey("id1")) === false ?
@@ -1165,7 +1167,8 @@ function Intro_Show(
           why.textContent = "Added. This link starts " +
             Intro_Describe(params) + ".";
         }
-        play ??= button(section, "", () => finish(null));
+        play ??= button(section, "", () =>
+          finish(null));
         play.textContent = keys.has(UD_PakKey("id1")) ?
           "Play Quake (registered)" :
           "Play Quake";
