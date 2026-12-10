@@ -218,7 +218,7 @@ export const advancedPages: MenuCvarPage[] = [
 		note: 'Your own games only. Not saved.',
 		when: 'local',
 		items: [
-			// PF_aim picks the target nearest the crosshair whose direction's
+			// pfAim picks the target nearest the crosshair whose direction's
 			// dot product with the view is above sv_aim; nothing is above 1
 			{ label: 'Autoaim', cvar: 'sv_aim', values: [ 0.93, 1 ], names: [ 'on', 'off' ] },
 			// FitzQuake's host_timescale: it scales the host's frame time, and

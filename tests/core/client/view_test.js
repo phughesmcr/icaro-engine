@@ -141,7 +141,7 @@ Deno.test("Chase_Update stops the camera at a wall", () => {
     cl.worldmodel = { hulls: [wallHull(-64)] };
     r_refdef.vieworg.fill(0);
     Chase_Update();
-    // SV_RecursiveHullCheck stops DIST_EPSILON in front of the plane
+    // svRecursiveHullCheck stops DIST_EPSILON in front of the plane
     assertNear(r_refdef.vieworg[0], -64 + 0.03125, 1e-3, "walled camera x");
     assertEqual(
       r_refdef.vieworg[2] > 0 && r_refdef.vieworg[2] < 16,

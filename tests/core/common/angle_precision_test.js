@@ -4,7 +4,7 @@
 // instead of dropping the fraction of a degree first. msgWriteAngle16
 // quantises the angle itself, as QW's common.c does. clc_move carries its
 // view angles as angle16, and CL_QuantizeAngle (the angle client prediction
-// uses) must equal what SV_ReadClientMove stores in v_angle. The sweep of
+// uses) must equal what svReadClientMove stores in v_angle. The sweep of
 // CL_QuantizeAngle against the angle16 round trip is in cl_pred_nq_test.js.
 
 import { assertNear } from "../../support/assert.js";
@@ -24,7 +24,7 @@ import {
 import { cl, cls } from "../../../src/core/client/client.ts";
 import { MAX_NET_DRIVERS, net_drivers } from "../../../src/core/net/net.ts";
 import { clc_move } from "../../../src/games/shared/protocol.ts";
-import { SV_ReadClientMove } from "../../../src/core/server/sv_user.ts";
+import { svReadClientMove } from "../../../src/core/server/sv_user.ts";
 import { SV_TestState } from "../../support/sv_test_state.js";
 import { msgState } from "../../../src/core/common/msg_state.ts";
 
@@ -113,16 +113,16 @@ Deno.test("SV_ReadClientMove reads the angles CL_SendMove predicts with", () => 
   const edict = {
     v: { v_angle: new Float32Array(3), button0: 0, button2: 0, impulse: 0 },
   };
-  // not spawned: SV_ReadClientMove reads its moves without running them
+  // not spawned: svReadClientMove reads its moves without running them
   const move = { forwardmove: 0, sidemove: 0, upmove: 0 };
   const client = {
-    ping_times: new Float32Array(16),
-    num_pings: 0,
+    pingTimes: new Float32Array(16),
+    numPings: 0,
     edict: edict,
     lastcmd: null,
     cmd: move,
     spawned: false,
-    move_sequence: -1,
+    moveSequence: -1,
   };
   const restoreServer = SV_TestState({ sv: { time: 0 }, client });
 
@@ -158,7 +158,7 @@ Deno.test("SV_ReadClientMove reads the angles CL_SendMove predicts with", () => 
       if (msgReadByte() !== clc_move) {
         throw new Error("expected clc_move");
       }
-      SV_ReadClientMove(client);
+      svReadClientMove(client);
       if (msgState.msgBadRead) {
         throw new Error("clc_move read past the end");
       }

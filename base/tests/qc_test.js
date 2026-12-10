@@ -15,8 +15,8 @@ import { qcvm } from "../../src/core/progs/progs_state.ts";
 import { quakeGame } from "../../src/games/quake/game.ts";
 import {
   ENTVARS_COUNT,
-  entvars_t_fields,
-  globalvars_t_fields,
+  entVarsFields,
+  globalVarsFields,
   PROGHEADER_CRC,
 } from "../../src/core/server/progdefs.ts";
 import { ev_entity, PROG_VERSION } from "../../src/core/progs/pr_comp.ts";
@@ -29,7 +29,7 @@ const BASE_DIR = fileURLToPath(new URL("../", import.meta.url));
 const sources = Base_ReadSources(BASE_DIR);
 const progs = Base_Progs(sources);
 
-// What the engine calls without being asked: globalvars_t's entry points, and
+// What the engine calls without being asked: GlobalVars's entry points, and
 // the spawn functions the base's maps use
 const REQUIRED_FUNCTIONS = [
   "main",
@@ -118,7 +118,7 @@ Deno.test("base qc: the system globals and fields sit where the engine expects t
   const globals = new Map(
     qcvm.prGlobaldefs.map((d) => [prGetString(d.sName), d]),
   );
-  for (const [name, ofs] of globalvars_t_fields) {
+  for (const [name, ofs] of globalVarsFields) {
     const def = globals.get(name);
     assert(def !== undefined, "global " + name + " is defined");
     assertEqual(def.ofs, ofs, "global " + name);
@@ -126,7 +126,7 @@ Deno.test("base qc: the system globals and fields sit where the engine expects t
   const fields = new Map(
     qcvm.prFielddefs.map((d) => [prGetString(d.sName), d]),
   );
-  for (const [name, ofs] of entvars_t_fields) {
+  for (const [name, ofs] of entVarsFields) {
     const def = fields.get(name);
     assert(def !== undefined, "field " + name + " is defined");
     assertEqual(def.ofs, ofs, "field " + name);

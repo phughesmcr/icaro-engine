@@ -42,8 +42,8 @@ import {
 import { PROGHEADER_CRC } from "../../core/server/progdefs.ts";
 import { pr_checkextension } from "../../core/progs/pr_builtins.ts";
 import {
-  PR_InitBuiltins,
-  PR_InitProgsBuiltins,
+  prInitBuiltins,
+  prInitProgsBuiltins,
 } from "../../core/server/pr_cmds.ts";
 import { default_cfg } from "./default_cfg.ts";
 import { ICARO_GAME_QUAKE } from "../shared/protocol.ts";
@@ -61,8 +61,8 @@ export const quakeGame: GameModule = {
   protocolId: ICARO_GAME_QUAKE,
   progs: {
     headerCrc: PROGHEADER_CRC,
-    initBuiltins: PR_InitBuiltins,
-    initProgsBuiltins: PR_InitProgsBuiltins,
+    initBuiltins: prInitBuiltins,
+    initProgsBuiltins: prInitProgsBuiltins,
     checkextensionCvar: pr_checkextension,
   },
   assets: quakeAssets,

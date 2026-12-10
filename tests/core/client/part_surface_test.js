@@ -72,7 +72,7 @@ function withLevel(world, fn) {
     r_part_rain_quantity.value,
     cl.num_entities,
     cl_entities[0],
-    cl.model_precache,
+    cl.modelPrecache,
   ];
   try {
     r_particledesc.string = "classic";
@@ -86,7 +86,7 @@ function withLevel(world, fn) {
     ent.model = world;
     cl_entities[0] = ent;
     cl.num_entities = 1;
-    cl.model_precache = [null, world];
+    cl.modelPrecache = [null, world];
     fn();
   } finally {
     [
@@ -95,7 +95,7 @@ function withLevel(world, fn) {
       r_part_rain_quantity.value,
       cl.num_entities,
       cl_entities[0],
-      cl.model_precache,
+      cl.modelPrecache,
     ] = saved;
     PScript_ClearParticles();
   }

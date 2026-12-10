@@ -6,7 +6,7 @@ import { assert, assertEqual } from "../../support/assert.js";
 import * as common from "../../../src/core/common/common.ts";
 import { server_context } from "../../../src/core/host/server_context.ts";
 import { CONTENTS_EMPTY } from "../../../src/core/model/bspfile.ts";
-import { PR_InitBuiltins } from "../../../src/core/server/pr_cmds.ts";
+import { prInitBuiltins } from "../../../src/core/server/pr_cmds.ts";
 import {
   ev_entity,
   ev_float,
@@ -35,12 +35,12 @@ import { SOLID_BBOX } from "../../../src/core/common/engine_defs.ts";
 import { ss_active, sv, svs } from "../../../src/core/server/server.ts";
 import {
   MOVE_NORMAL,
-  SV_ClearWorld,
-  SV_LinkEdict,
-  SV_Move,
+  svClearWorld,
+  svLinkEdict,
+  svMove,
 } from "../../../src/core/server/world.ts";
 import { qcvm } from "../../../src/core/progs/progs_state.ts";
-import { SV_StartSound } from "../../../src/core/server/sv_main.ts";
+import { svStartSound } from "../../../src/core/server/sv_main.ts";
 
 const { Room_RunFrame } = await import("../../../server/game_server.ts");
 
@@ -97,7 +97,7 @@ function setupWorld(numEdicts) {
     lastclipnode: CONTENTS_EMPTY,
     clipnodes: [],
     planes: [],
-    clip_mins: new Float32Array(3),
+    clipMins: new Float32Array(3),
   };
   const worldmodel = {
     type: 0,
@@ -107,14 +107,14 @@ function setupWorld(numEdicts) {
   };
 
   sv.edicts = prAllocEdicts(numEdicts, 105);
-  sv.num_edicts = numEdicts;
-  sv.max_edicts = numEdicts;
+  sv.numEdicts = numEdicts;
+  sv.maxEdicts = numEdicts;
   sv.models = new Array(256).fill(null);
   sv.models[1] = worldmodel;
   sv.worldmodel = worldmodel;
   sv.time = 1;
   server_context.sv = sv;
-  SV_ClearWorld();
+  svClearWorld();
 }
 
 function setupGlobals() {
@@ -169,7 +169,7 @@ Deno.test("PF_objerror frees self without ending the level", () => {
     qcvm.prFielddefs = [];
     qcvm.prGlobalStruct = { self: 2 };
     qcvm.prXfunction = makeFunction(0);
-    PR_InitBuiltins();
+    prInitBuiltins();
     qcvm.prGlobalsInt[OFS_PARM0] = 1; // "test_fn"
 
     const message = hostErrorOf(() => qcvm.prBuiltins[PF_OBJERROR]());
@@ -361,7 +361,7 @@ Deno.test("A builtin given a bad edict number is a PR_RunError, not a TypeError"
     setupGlobals();
     qcvm.prGlobalStruct = { self: 0, time: 0 };
     sv.state = ss_active;
-    PR_InitBuiltins();
+    prInitBuiltins();
     const PF_SETORIGIN = 2;
     qcvm.prFunctions = [null, makeFunction(0), makeFunction(-PF_SETORIGIN)];
     const FN = 40;
@@ -399,7 +399,7 @@ Deno.test("An edict past the allocated ones but below max_edicts reads as zeroed
 
   try {
     setupWorld(4);
-    sv.max_edicts = 64; // C allocates all 64; sv.edicts holds 4
+    sv.maxEdicts = 64; // C allocates all 64; sv.edicts holds 4
     setupGlobals();
     qcvm.prGlobalStruct = { self: 0, time: 0 };
     sv.state = ss_active;
@@ -489,7 +489,7 @@ Deno.test("An edict past the allocated ones but below max_edicts reads as zeroed
       "OP_STATE at max_edicts",
     );
 
-    assertEqual(sv.num_edicts, 4, "num_edicts unchanged");
+    assertEqual(sv.numEdicts, 4, "num_edicts unchanged");
   } finally {
     restore();
   }
@@ -508,25 +508,25 @@ Deno.test("SV_Move returns its own trace, clipped to the nearest entity", () => 
       ent.v.origin[0] = x;
       ent.v.mins.fill(-8);
       ent.v.maxs.fill(8);
-      SV_LinkEdict(ent, false);
+      svLinkEdict(ent, false);
     }
 
     const zero = new Float32Array(3);
     const start = new Float32Array([0, 0, 0]);
     const end = new Float32Array([300, 0, 0]);
-    const first = SV_Move(start, zero, zero, end, MOVE_NORMAL, null);
+    const first = svMove(start, zero, zero, end, MOVE_NORMAL, null);
     assertEqual(first.ent, near, "hit the near box");
     assertEqual(first.endpos[0] < 100, true, "stopped before the near box");
     assertEqual(first.plane.normal[0], -1, "plane normal");
 
     const back = new Float32Array([150, 0, 0]);
-    const second = SV_Move(back, zero, zero, end, MOVE_NORMAL, null);
+    const second = svMove(back, zero, zero, end, MOVE_NORMAL, null);
     assertEqual(second.ent, far, "second trace hit the far box");
     assertEqual(second !== first, true, "new trace object");
     assertEqual(first.ent, near, "first trace unchanged");
     assertEqual(first.endpos[0] < 100, true, "first endpos unchanged");
 
-    const clear = SV_Move(
+    const clear = svMove(
       start,
       zero,
       zero,
@@ -577,15 +577,15 @@ Deno.test("map and QuakeC errors that Ironwail made recoverable use Host_Error",
   withSavedServer(() => {
     sv.active = false; // no server to shut down
     expectHostError(
-      () => SV_StartSound(null, 0, "x.wav", -1, 1),
+      () => svStartSound(null, 0, "x.wav", -1, 1),
       "SV_StartSound: volume = -1",
     );
     expectHostError(
-      () => SV_StartSound(null, 0, "x.wav", 255, 5),
+      () => svStartSound(null, 0, "x.wav", 255, 5),
       "SV_StartSound: attenuation = 5",
     );
     expectHostError(
-      () => SV_StartSound(null, 256, "x.wav", 255, 1),
+      () => svStartSound(null, 256, "x.wav", 255, 1),
       "SV_StartSound: channel = 256",
     );
   });

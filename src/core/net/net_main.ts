@@ -1382,7 +1382,7 @@ export function NET_RoomURL(
 export function NET_CheckNewConnections(): qsocket_t | null {
   SetNetTime();
 
-  // SV_CheckForNewClients calls Sys_Error when it gets a connection with no
+  // svCheckForNewClients calls Sys_Error when it gets a connection with no
   // free client slot. Leave connections queued in their driver until a slot
   // frees up (the driver times out ones that wait too long).
   if (NET_HasFreeClientSlot() === false) {

@@ -463,7 +463,7 @@ let _rand_a = 0, _rand_b = 0, _rand_c = 0, _rand_d = 0;
 
 /**
  * Server-side gameplay randomness, 0 <= num < 1: QuakeC random() (PF_random)
- * and monster chase moves (SV_NewChaseDir, SV_MoveToGoal).
+ * and monster chase moves (svNewChaseDir, svMoveToGoal).
  *
  * Deliberate deviation: Quake drew these from the C library's rand(), which
  * nothing outside the engine could seed. The port used Math.random; it still

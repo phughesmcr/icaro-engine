@@ -324,8 +324,8 @@ export function R_ShowBoundingBoxes(camera: THREE.Camera | null): void {
   }
 
   _bboxVerts = 0;
-  const num_edicts = sv.numEdicts();
-  for (let e = 1; e < num_edicts; e++) {
+  const numEdicts = sv.numEdicts();
+  for (let e = 1; e < numEdicts; e++) {
     const ed = sv.edict(e);
     if (ed === sv_player || ed.free === true) continue;
 

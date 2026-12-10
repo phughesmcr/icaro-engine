@@ -18,7 +18,7 @@ const { writeMap, smallMap, buildBsp } = await import(
   "../../../tools/formats/synthetic_bsp.js"
 );
 const { COM_AddPack } = await import("../../../src/core/pak/pak.ts");
-const { SV_HullPointContents, SV_FindTouchedLeafs } = await import(
+const { svHullPointContents, svFindTouchedLeafs } = await import(
   "../../../src/core/server/world.ts"
 );
 const { PM_HullPointContents } = await import(
@@ -284,7 +284,7 @@ Deno.test("BSP2 clipnode children past 16 bits work in world.ts and pmove.ts", (
   for (const [p, contents] of cases) {
     const v = new Float32Array(p);
     assertEqual(
-      SV_HullPointContents(hull, 0, v),
+      svHullPointContents(hull, 0, v),
       contents,
       `SV_HullPointContents ${p}`,
     );
@@ -483,7 +483,7 @@ Deno.test("BSP2 has no leaf limit, BSP29 keeps MAX_MAP_LEAFS", () => {
     absmin: new Float32Array([8, 16, -8]),
     absmax: new Float32Array([12, 20, 8]),
   };
-  SV_FindTouchedLeafs(ent, mod.nodes[0]);
+  svFindTouchedLeafs(ent, mod.nodes[0]);
   assertEqual(ent.numLeafs, 1, "one leaf touched");
   assertEqual(ent.leafnums[0], far - 1, "leaf number past 32767");
 });

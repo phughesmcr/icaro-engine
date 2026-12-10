@@ -257,7 +257,7 @@ export function Agent_StateHash(): string {
   for (let i = 0; i < qcvm.prGlobalsInt.length; i++) { // loaded with the server
     h = fnv(h, qcvm.prGlobalsInt[i]);
   }
-  for (let e = 0; e < sv.num_edicts; e++) {
+  for (let e = 0; e < sv.numEdicts; e++) {
     const ent = sv.edicts![e]; // sv.active
     h = fnv(h, ent.free === true ? 1 : 0);
     if (ent.free === true) continue;

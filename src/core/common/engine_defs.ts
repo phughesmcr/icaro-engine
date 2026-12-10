@@ -63,7 +63,7 @@ export const MAX_MSGLEN = 64000; // max length of a reliable message
 // QuakeSpasm's and Ironwail's size (quakedef.h; id: 1024): MAX_DATAGRAM sizes
 // sv.datagram and the local client's datagram, so a big map's entities fit one
 // frame. A nonlocal client gets at most DATAGRAM_MTU, so its datagrams aren't
-// fragmented (see SV_ClientDatagramSize). It must stay within MAX_MSGLEN: a
+// fragmented (see svClientDatagramSize). It must stay within MAX_MSGLEN: a
 // demo records the local client's datagrams as they are.
 export const MAX_DATAGRAM = 64000; // max length of unreliable message
 export const DATAGRAM_MTU = 1400; // FitzQuake: actual limit for unreliable messages to nonlocal clients
@@ -100,7 +100,7 @@ export const MAX_STYLESTRING = 64;
 // (quakedef.h in id's C and QuakeSpasm: the engine's stats layout, read by
 // svc_updatestat and svc_clientdata)
 // Ironwail's sizes: id's MAX_CL_STATS is 32, which stays the part
-// svc_updatestat carries custom stats in (SV_WriteStats).
+// svc_updatestat carries custom stats in (svWriteStats).
 export const MAX_CL_BASE_STATS = 32;
 export const MAX_CL_STATS = 256;
 /** Ironwail: the first stat SV_WriteStats may send */
@@ -365,7 +365,7 @@ export class Entity {
   /** `ENTSCALE_*` scale byte (`16` = `1.0`). */
   scale: number = ENTSCALE_DEFAULT;
   /**
-   * A static entity's particle effect (`cl.particle_precache` number), or 0.
+   * A static entity's particle effect (`cl.particlePrecache` number), or 0.
    * @see Quakespasm-Spiked Quake/quakedef.h entity_state_t.emiteffectnum
    */
   emiteffectnum = 0;

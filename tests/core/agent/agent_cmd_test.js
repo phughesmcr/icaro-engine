@@ -36,7 +36,7 @@ Deno.test({
     // The client's first two moves after a load aren't sent, so step past
     // them: from then on each tic's move is queued ahead of a server command,
     // and the server reads both in one frame. The player's QuakeC sees the
-    // command with the next move (SV_RunCmd runs a move as it is read), so a
+    // command with the next move (svRunCmd runs a move as it is read), so a
     // server command runs one more tic.
     await call("step", { tics: 4 });
     let tic = Agent_Tics();

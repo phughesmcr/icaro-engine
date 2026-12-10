@@ -120,11 +120,11 @@ Deno.test("god, notarget and give follow Ironwail on the base's start", async ()
     client.cls.state = client.ca_dedicated; // no local client connects
     server.svs.maxclients = 1;
     server.svs.maxclientslimit = 1;
-    server.svs.clients = [new server.client_t()];
+    server.svs.clients = [new server.Client()];
     output(() => {
       pr_edict.prInit(quakeGame.progs);
       model_mod.Mod_Init();
-      sv_main.SV_Init();
+      sv_main.svInit();
       cmd.cmdExecuteString("map start", cmd.srcCommand);
     });
     assertEqual(server.sv.active, true, "map start ran");
@@ -347,11 +347,11 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
     client.cls.state = client.ca_dedicated; // no local client connects
     server.svs.maxclients = 1;
     server.svs.maxclientslimit = 1;
-    server.svs.clients = [new server.client_t()];
+    server.svs.clients = [new server.Client()];
     output(() => {
       pr_edict.prInit(quakeGame.progs);
       model_mod.Mod_Init();
-      sv_main.SV_Init();
+      sv_main.svInit();
       cmd.cmdExecuteString("map start.bsp", cmd.srcCommand);
     });
     assertEqual(server.sv.active, true, "map start.bsp ran");
@@ -365,7 +365,7 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
     player.v.v_angle[1] = 90;
     player.v.angles[0] = -10;
     player.v.angles[1] = 90;
-    const before = server.sv.num_edicts;
+    const before = server.sv.numEdicts;
 
     assertEqual(persistCalls, 0, "no persist request before a save");
     output(() => cmd.cmdExecuteString("save t1", cmd.srcCommand));
@@ -387,7 +387,7 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
 
     output(() => cmd.cmdExecuteString("load t1", cmd.srcCommand));
     assertEqual(server.sv.loadgame, true, "loaded");
-    assertEqual(server.sv.num_edicts, before, "every edict loaded");
+    assertEqual(server.sv.numEdicts, before, "every edict loaded");
     assertEqual(
       progs.prGetString(progs.EDICT_NUM(1).v.netname),
       "a } b",
@@ -465,11 +465,11 @@ Deno.test("a level change asks for the loading plaque while still signed on (sv_
     client.cls.state = client.ca_dedicated;
     server.svs.maxclients = 1;
     server.svs.maxclientslimit = 1;
-    server.svs.clients = [new server.client_t()];
+    server.svs.clients = [new server.Client()];
     output(() => {
       pr_edict.prInit(quakeGame.progs);
       model_mod.Mod_Init();
-      sv_main.SV_Init();
+      sv_main.svInit();
       cmd.cmdExecuteString("map start", cmd.srcCommand);
     });
     client.cls.state = client.ca_connected;
@@ -477,7 +477,7 @@ Deno.test("a level change asks for the loading plaque while still signed on (sv_
     game_client_state.client = {
       beginLoadingPlaque: () => plaques.push(client.cls.signon),
     };
-    output(() => sv_main.SV_SpawnServer("start"));
+    output(() => sv_main.svSpawnServer("start"));
     assertEqual(JSON.stringify(plaques), "[4]", "asked during the spawn");
   } finally {
     game_client_state.client = oldClient;
@@ -516,7 +516,7 @@ Deno.test("game switches on Icaro's base without the registered version", async 
 
 Deno.test("rate sets a client's budget within the clamp (QW SV_Rate_f)", () => {
   const saved = host_state.host_client;
-  const client = new server.client_t();
+  const client = new server.Client();
   client.message.data = client.msgbuf;
   client.message.maxsize = client.msgbuf.length;
   host_state.host_client = client;

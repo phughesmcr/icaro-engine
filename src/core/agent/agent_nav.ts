@@ -29,7 +29,7 @@ import { NET_CanSendMessage } from "../net/net_main.ts";
 import { K_DOWNARROW, K_ENTER, keyEvent } from "../keys/keys.ts";
 import { FL_MONSTER, sv } from "../server/server.ts";
 import { type Edict, prGetString } from "../progs/progs.ts";
-import { MOVE_NORMAL, SV_MoveInto, trace_t } from "../server/world.ts";
+import { MOVE_NORMAL, svMoveInto, Trace } from "../server/world.ts";
 import { CL_ClampPitch } from "../client/cl_input.ts";
 import { COM_EnsureFile } from "../pak/pak.ts";
 import {
@@ -290,12 +290,12 @@ function Agent_GraphEntEdict(rec: NavEnt): number {
   if (sv.active !== true) return -1;
   const want = rec.model > 0 ? "*" + rec.model : null;
   let by_box = -1;
-  for (let i = 1; i < sv.num_edicts; i++) {
+  for (let i = 1; i < sv.numEdicts; i++) {
     const ed = Agent_Edict(i);
     if (ed === null) continue;
     const model = prGetString(ed.v.model);
     if (want !== null && model === want) return i;
-    // SV_LinkEdict widens absmin/absmax by 1
+    // svLinkEdict widens absmin/absmax by 1
     if (
       by_box < 0 && model === "" && rec.mins !== null && rec.maxs !== null &&
       Math.abs(ed.v.absmin[0] + 1 - rec.mins[0]) < 2 &&
@@ -364,7 +364,7 @@ function Agent_GotoAvoidUpdate() {
 function Agent_GotoMonsterNear() {
   if (sv.active !== true) return 0;
   const p = goto_me;
-  for (let i = 1; i < sv.num_edicts; i++) {
+  for (let i = 1; i < sv.numEdicts; i++) {
     const ed = Agent_Edict(i);
     if (ed === null || (ed.v.flags & FL_MONSTER) === 0 || ed.v.health <= 0) {
       continue;
@@ -746,7 +746,7 @@ let use_frame = 0;
 const use_eye = new Float32Array(3);
 const use_at = new Float32Array(3);
 const use_zero = new Float32Array(3);
-const use_trace = new trace_t();
+const use_trace = new Trace();
 
 // A button or door's edict, or null
 function Agent_UseEdict(num: number): Edict | null {
@@ -788,7 +788,7 @@ function Agent_UseInLine(ed: Edict): boolean {
   for (let k = 0; k < 3; k++) {
     use_at[k] = (ed.v.absmin[k] + ed.v.absmax[k]) / 2;
   }
-  SV_MoveInto(
+  svMoveInto(
     use_eye,
     use_zero,
     use_zero,
@@ -838,7 +838,7 @@ function Agent_UsePick(): number {
   const me = Agent_Edict(1)!; // a local game has its player
   let near = 0, near_dist = USE_REACH;
   let faced = 0, faced_dist = USE_REACH;
-  for (let i = 1; i < sv.num_edicts; i++) {
+  for (let i = 1; i < sv.numEdicts; i++) {
     const ed = Agent_UseEdict(i);
     if (ed === null || Agent_UseMoving(ed) || Agent_UsePressed(ed)) continue;
     let d2 = 0;

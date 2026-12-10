@@ -199,7 +199,7 @@ function botFrame(now) {
         }
       } else {
         bot.unreliable++;
-        // svc_time float, svc_serversequence long (SV_SendClientDatagram)
+        // svc_time float, svc_serversequence long (svSendClientDatagram)
         if (len >= 10 && d[0] === 7 && d[5] === svc_serversequence) {
           const v = new DataView(d.buffer, d.byteOffset, len);
           bot.time = v.getFloat32(1, true);

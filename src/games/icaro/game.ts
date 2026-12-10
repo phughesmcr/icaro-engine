@@ -19,8 +19,8 @@ import { Host_CheatAllowed } from "../../core/host/host_cmd.ts";
 import { host_state } from "../../core/host/host_state.ts";
 import { pr_checkextension } from "../../core/progs/pr_builtins.ts";
 import {
-  PR_InitBuiltins,
-  PR_InitProgsBuiltins,
+  prInitBuiltins,
+  prInitProgsBuiltins,
 } from "../../core/server/pr_cmds.ts";
 import { PROGHEADER_CRC } from "../../core/server/progdefs.ts";
 import { CLIENT_OK } from "../../platform/trust.ts";
@@ -38,8 +38,8 @@ export const icaroGame: GameModule = {
   protocolId: ICARO_GAME_QUAKE,
   progs: {
     headerCrc: PROGHEADER_CRC,
-    initBuiltins: PR_InitBuiltins,
-    initProgsBuiltins: PR_InitProgsBuiltins,
+    initBuiltins: prInitBuiltins,
+    initProgsBuiltins: prInitProgsBuiltins,
     checkextensionCvar: pr_checkextension,
   },
   assets: icaroAssets,

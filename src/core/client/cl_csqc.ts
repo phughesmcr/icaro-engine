@@ -591,7 +591,7 @@ function CSQC_Builtins(): Builtin[] {
   return table;
 }
 
-/** PR_InitBuiltins for the client's VM, which is active */
+/** prInitBuiltins for the client's VM, which is active */
 function CSQC_InitBuiltins(): void {
   qcvm.prBuiltins = CSQC_Builtins();
   qcvm.prNumbuiltins = MAX_BUILTINS;

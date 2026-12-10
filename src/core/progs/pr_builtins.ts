@@ -1027,7 +1027,7 @@ const MAXQCTOKENS = 64;
 
 // The tokens are qcvm.qctoken.
 
-/** Forgets the last tokenize's tokens (PR_InitProgsBuiltins, on a new progs). */
+/** Forgets the last tokenize's tokens (prInitProgsBuiltins, on a new progs). */
 export function prClearQCTokens(): void {
   qcvm.qctoken.length = 0;
 }

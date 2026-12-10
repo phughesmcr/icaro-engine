@@ -7,24 +7,24 @@ import {
 } from "../../../src/core/progs/progs.ts";
 import {
   setPhysicsSoundDefaults,
-  SV_AddGravity,
-  SV_CheckWater,
-  SV_CheckWaterTransition,
   sv_edgefriction,
   sv_freezenonclients,
   sv_gameplayfix_bouncedownslopes,
   sv_gameplayfix_spawnbeforethinks,
   sv_gravity,
-  SV_Phys_TestHooks,
-  SV_Physics,
-  SV_Physics_Client,
-  SV_Physics_Follow,
-  SV_Physics_Pusher,
-  SV_Physics_Step,
-  SV_Physics_Toss,
-  SV_PushMove,
-  SV_PushRotate,
-  SV_WalkMove,
+  svAddGravity,
+  svCheckWater,
+  svCheckWaterTransition,
+  svPhysics,
+  svPhysicsClient,
+  svPhysicsFollow,
+  svPhysicsPusher,
+  svPhysicsStep,
+  svPhysicsToss,
+  svPhysTestHooks,
+  svPushMove,
+  svPushRotate,
+  svWalkMove,
 } from "../../../src/core/server/sv_phys.ts";
 import { host_timing } from "../../../src/core/host/host_state.ts";
 import { cmdExecuteString, srcCommand } from "../../../src/core/console/cmd.ts";
@@ -52,7 +52,7 @@ import {
 } from "../../../src/core/common/engine_defs.ts";
 import { pr_checkextension } from "../../../src/core/progs/pr_builtins.ts";
 import {
-  client_t,
+  Client,
   FL_ONGROUND,
   FL_WATERJUMP,
   MOVETYPE_BOUNCE,
@@ -64,7 +64,7 @@ import {
   MOVETYPE_WALK,
   sv,
   sv as server_sv,
-  SV_MoveType,
+  svMoveType,
   svs,
   svs as server_svs,
 } from "../../../src/core/server/server.ts";
@@ -76,8 +76,8 @@ import {
   SizeBuf,
 } from "../../../src/core/common/common.ts";
 import {
-  SV_CheckMovevars,
-  SV_UpdateToReliableMessages,
+  svCheckMovevars,
+  svUpdateToReliableMessages,
 } from "../../../src/core/server/sv_main.ts";
 import { svc_stufftext } from "../../../src/games/shared/protocol.ts";
 import {
@@ -86,7 +86,7 @@ import {
   CONTENTS_WATER,
 } from "../../../src/core/model/bspfile.ts";
 import { quakeGame } from "../../../src/games/quake/game.ts";
-import { SV_ClearWorld, SV_LinkEdict } from "../../../src/core/server/world.ts";
+import { svClearWorld, svLinkEdict } from "../../../src/core/server/world.ts";
 
 Deno.test("SV_AddGravity reads a custom gravity field", () => {
   const gravityFieldOffset = 105;
@@ -102,12 +102,12 @@ Deno.test("SV_AddGravity reads a custom gravity field", () => {
 
     entity._fieldAccessor.setFloat(gravityFieldOffset, 0.5);
     entity.v.velocity[2] = 0;
-    SV_AddGravity(entity);
+    svAddGravity(entity);
     assertNear(entity.v.velocity[2], -4, 0.00001, "half gravity velocity");
 
     entity._fieldAccessor.setFloat(gravityFieldOffset, 0);
     entity.v.velocity[2] = 0;
-    SV_AddGravity(entity);
+    svAddGravity(entity);
     assertNear(
       entity.v.velocity[2],
       -8,
@@ -118,7 +118,7 @@ Deno.test("SV_AddGravity reads a custom gravity field", () => {
     prExtfields.gravity = -1;
     entity._fieldAccessor.setFloat(gravityFieldOffset, 0.5);
     entity.v.velocity[2] = 0;
-    SV_AddGravity(entity);
+    svAddGravity(entity);
     assertNear(
       entity.v.velocity[2],
       -8,
@@ -195,12 +195,12 @@ function runFrames(otherMovetype = MOVETYPE_NONE, setup = () => {}) {
     force_retouch: 0,
   };
 
-  // SV_LinkEdict is stubbed: there is no world to link into
+  // svLinkEdict is stubbed: there is no world to link into
   const restore = SV_TestState({
-    sv: { edicts: prAllocEdicts(3, 105), num_edicts: 3, time: 1 },
+    sv: { edicts: prAllocEdicts(3, 105), numEdicts: 3, time: 1 },
     svs: { maxclients: 1, clients: [{ active: true }] },
     globals: gs,
-    phys: { SV_LinkEdict: () => {} },
+    phys: { svLinkEdict: () => {} },
     frametime: 0.1,
   });
   const sv = server_sv;
@@ -250,7 +250,7 @@ function runFrames(otherMovetype = MOVETYPE_NONE, setup = () => {}) {
       }
 
       ran.length = 0;
-      SV_Physics();
+      svPhysics();
       frames.push({
         ran: ran.join(" "),
         time: Math.round(sv.time * 1000) / 1000,
@@ -293,13 +293,13 @@ Deno.test("sv_gameplayfix_bouncedownslopes keeps a grenade bouncing down a slope
       globals: { self: 0, other: 0, time: 0 },
       frametime: 0,
       phys: {
-        SV_Move: (start) => ({
+        svMove: (start) => ({
           fraction: 0.5,
           endpos: start,
           plane: { normal: [0.6, 0, 0.8] },
           ent: ent,
         }),
-        SV_PointContents: () => CONTENTS_EMPTY,
+        svPointContents: () => CONTENTS_EMPTY,
       },
     });
     const saved = sv_gameplayfix_bouncedownslopes.value;
@@ -311,7 +311,7 @@ Deno.test("sv_gameplayfix_bouncedownslopes keeps a grenade bouncing down a slope
         ent.v.flags = 0;
         ent.v.velocity[0] = 100;
         ent.v.velocity[2] = -300;
-        SV_Physics_Toss(ent);
+        svPhysicsToss(ent);
         assertEqual((ent.v.flags & FL_ONGROUND) !== 0, grounded, `${cvar}`);
       }
     } finally {
@@ -334,12 +334,12 @@ Deno.test("a MOVETYPE_FOLLOW entity turns with its aiment", () => {
       ent.v.view_ofs[0] = 16; // 16 ahead when attached
       ent.v.v_angle[1] = 5;
 
-      SV_Physics_Follow(ent);
+      svPhysicsFollow(ent);
       assertNear(ent.v.origin[0], 116, 0.001, "ahead");
       assertNear(ent.v.angles[1], 5, 0.001, "relative yaw");
 
       aiment.v.angles[1] = 90;
-      SV_Physics_Follow(ent);
+      svPhysicsFollow(ent);
       assertNear(ent.v.origin[0], 100, 0.001, "x after the turn");
       assertNear(ent.v.origin[1], 16, 0.001, "y after the turn");
       assertNear(ent.v.angles[1], 95, 0.001, "yaw after the turn");
@@ -356,13 +356,13 @@ Deno.test("movetype 11 bounces off walls, but is tossed for the rerelease's prog
       globals: { self: 0, other: 0, time: 0 },
       frametime: 0.1,
       phys: {
-        SV_Move: (start) => ({
+        svMove: (start) => ({
           fraction: 0.5,
           endpos: start,
           plane: { normal: [-1, 0, 0] },
           ent: null,
         }),
-        SV_PointContents: () => CONTENTS_EMPTY,
+        svPointContents: () => CONTENTS_EMPTY,
       },
     });
     const qex = qcvm.qexProgs;
@@ -372,7 +372,7 @@ Deno.test("movetype 11 bounces off walls, but is tossed for the rerelease's prog
         setBox(ent, [0, 0, 0], 8);
         ent.v.movetype = MOVETYPE_BOUNCEMISSILE;
         ent.v.velocity[0] = 100;
-        SV_Physics_Toss(ent);
+        svPhysicsToss(ent);
         assertNear(ent.v.velocity[0], speed, 0.001, `rerelease ${rerelease}`);
       }
     } finally {
@@ -422,24 +422,24 @@ Deno.test("an entity's .customphysics runs instead of its movetype", () => {
 // As Quakespasm-Spiked and FTEQW; id's SV_Physics has no such case
 Deno.test("a MOVETYPE_WALK non-client thinks, falls and moves", () => {
   const ends = [];
-  const hooks = SV_Phys_TestHooks({
-    SV_Move: (_start, _mins, _maxs, end) => {
+  const hooks = svPhysTestHooks({
+    svMove: (_start, _mins, _maxs, end) => {
       ends.push(end[2]);
       return { fraction: 1, allsolid: false, endpos: end, ent: null };
     },
-    SV_PointContents: () => CONTENTS_EMPTY,
-    SV_TestEntityPosition: () => null,
+    svPointContents: () => CONTENTS_EMPTY,
+    svTestEntityPosition: () => null,
   });
   try {
     const [normal] = runFrames(MOVETYPE_WALK);
     assertEqual(normal.ran, "0 0 1 1 2", "it thinks");
     assert(ends.length > 0 && ends[0] < 0, "moved, downwards");
   } finally {
-    SV_Phys_TestHooks(hooks);
+    svPhysTestHooks(hooks);
   }
 });
 
-// Runs `seconds` of SV_Physics frames of `step` with entity 2 thinking every
+// Runs `seconds` of svPhysics frames of `step` with entity 2 thinking every
 // 0.1 s, as a QuakeC `self.nextthink = time + 0.1` does. Returns each think's
 // QuakeC time, and the server time of the frame it ran in.
 function thinkTimes(step, seconds) {
@@ -464,10 +464,10 @@ function thinkTimes(step, seconds) {
     force_retouch: 0,
   };
   const restore = SV_TestState({
-    sv: { edicts: prAllocEdicts(3, 105), num_edicts: 3, time: 1 },
+    sv: { edicts: prAllocEdicts(3, 105), numEdicts: 3, time: 1 },
     svs: { maxclients: 0, clients: [] },
     globals: gs,
-    phys: { SV_LinkEdict: () => {} },
+    phys: { svLinkEdict: () => {} },
     frametime: step,
   });
   const sv = server_sv;
@@ -501,7 +501,7 @@ function thinkTimes(step, seconds) {
     sv.edicts[2].v.think = 1;
     sv.edicts[2].v.nextthink = 1.1;
     const frames = Math.round(seconds / step);
-    for (let i = 0; i < frames; i++) SV_Physics();
+    for (let i = 0; i < frames; i++) svPhysics();
     return { thinks, time: sv.time };
   } finally {
     qcvm.prBuiltins = saved.prBuiltins;
@@ -535,7 +535,7 @@ Deno.test("a think every 0.1 s keeps its QuakeC times at a 60 Hz tick as at 20 H
 
 // Ironwail's forced underwater state, server half: SV_Physics_Client marks a
 // player whose waterlevel PlayerPostThink raises to 3, and
-// SV_WriteUnderwaterOverride stuffs "//v_water <n>" once per change.
+// svWriteUnderwaterOverride stuffs "//v_water <n>" once per change.
 const G_PRETHINK = 30;
 
 // global holding builtin #1's function number
@@ -554,10 +554,10 @@ function withServer(fn) {
     prGlobalsInt: qcvm.prGlobalsInt,
     prStatements: qcvm.prStatements,
   };
-  const rd = sv.reliable_datagram;
+  const rd = sv.reliableDatagram;
   const savedRd = { data: rd.data, maxsize: rd.maxsize, cursize: rd.cursize };
 
-  const client = new client_t();
+  const client = new Client();
   client.message = new SizeBuf();
   client.message.data = new Uint8Array(1024);
   client.message.maxsize = 1024;
@@ -565,7 +565,7 @@ function withServer(fn) {
   client.spawned = true;
 
   const restore = SV_TestState({
-    sv: { edicts: prAllocEdicts(2, 105), num_edicts: 2, time: 1 },
+    sv: { edicts: prAllocEdicts(2, 105), numEdicts: 2, time: 1 },
     svs: { maxclients: 1, clients: [client] },
     globals: {
       self: 0,
@@ -574,7 +574,7 @@ function withServer(fn) {
       PlayerPreThink: 1,
       PlayerPostThink: 2,
     },
-    phys: { SV_LinkEdict: () => {} }, // there is no world to link into
+    phys: { svLinkEdict: () => {} }, // there is no world to link into
     frametime: 0.1,
   });
 
@@ -582,7 +582,7 @@ function withServer(fn) {
     const player = sv.edicts[1];
     player.v.movetype = MOVETYPE_NONE;
     client.edict = player;
-    client.old_frags = player.v.frags;
+    client.oldFrags = player.v.frags;
 
     const think = { pre: null, post: null };
     const set = (level) => {
@@ -617,18 +617,18 @@ function withServer(fn) {
 
     rd.data = new Uint8Array(1024);
     rd.maxsize = 1024;
-    SV_CheckMovevars(); // sync the snapshot so no _movevars is queued
+    svCheckMovevars(); // sync the snapshot so no _movevars is queued
     rd.cursize = 0;
 
     // One physics frame, then what the reliable message gained
     const frame = (pre, post) => {
       think.pre = pre;
       think.post = post;
-      SV_Physics_Client(player, 1);
+      svPhysicsClient(player, 1);
     };
     const flush = () => {
       client.message.cursize = 0;
-      SV_UpdateToReliableMessages();
+      svUpdateToReliableMessages();
       return client.message.data.slice(0, client.message.cursize);
     };
 
@@ -706,8 +706,8 @@ Deno.test("sv_gameplayfix_spawnbeforethinks holds PreThink until the spawn", () 
 
 Deno.test("a player with movetype 11 is tossed, as in Ironwail", () => {
   withServer(({ player, frame }) => {
-    const hooks = SV_Phys_TestHooks({
-      SV_Move: (_start, _mins, _maxs, end) => ({
+    const hooks = svPhysTestHooks({
+      svMove: (_start, _mins, _maxs, end) => ({
         fraction: 1,
         endpos: end,
         ent: null,
@@ -720,7 +720,7 @@ Deno.test("a player with movetype 11 is tossed, as in Ironwail", () => {
       assertNear(player.v.origin[0], 10, 0.001, "moved");
       assert(player.v.velocity[2] < 0, "gravity");
     } finally {
-      SV_Phys_TestHooks(hooks);
+      svPhysTestHooks(hooks);
     }
   });
 });
@@ -770,7 +770,7 @@ function setupWorld(numEdicts) {
     lastclipnode: CONTENTS_EMPTY,
     clipnodes: [],
     planes: [],
-    clip_mins: new Float32Array(3),
+    clipMins: new Float32Array(3),
   };
   const worldmodel = {
     type: 0,
@@ -780,14 +780,14 @@ function setupWorld(numEdicts) {
   };
 
   sv.edicts = prAllocEdicts(numEdicts, 105);
-  sv.num_edicts = numEdicts;
-  sv.max_edicts = numEdicts;
+  sv.numEdicts = numEdicts;
+  sv.maxEdicts = numEdicts;
   sv.models = new Array(256).fill(null);
   sv.models[1] = worldmodel;
   sv.worldmodel = worldmodel;
   sv.time = 1;
   server_context.sv = sv;
-  SV_ClearWorld();
+  svClearWorld();
   return sv.edicts;
 }
 
@@ -809,9 +809,9 @@ Deno.test("SV_PushMove and SV_PushRotate leave a pusher with its own solid", () 
       const rider = edicts[2];
 
       for (
-        const [name, push] of [["SV_PushMove", SV_PushMove], [
+        const [name, push] of [["SV_PushMove", svPushMove], [
           "SV_PushRotate",
-          SV_PushRotate,
+          svPushRotate,
         ]]
       ) {
         for (
@@ -826,13 +826,13 @@ Deno.test("SV_PushMove and SV_PushRotate leave a pusher with its own solid", () 
           pusher.v.movetype = MOVETYPE_NONE; // not skipped as a pusher is
           pusher.v.velocity.fill(0);
           pusher.v.avelocity.fill(0);
-          if (push === SV_PushMove) {
+          if (push === svPushMove) {
             pusher.v.velocity[0] = 100; // 10 units in x
           } else {
             pusher.v.avelocity[1] = 900; // 90 degrees of yaw
           }
           pusher.v.ltime = 0;
-          SV_LinkEdict(pusher, false);
+          svLinkEdict(pusher, false);
 
           // off the rotation axis, so a rotation moves it too
           setBox(rider, [20, 0, 40], 8);
@@ -840,7 +840,7 @@ Deno.test("SV_PushMove and SV_PushRotate leave a pusher with its own solid", () 
           rider.v.movetype = MOVETYPE_WALK;
           rider.v.flags = FL_ONGROUND;
           rider.v.groundentity = pusher.index;
-          SV_LinkEdict(rider, false);
+          svLinkEdict(rider, false);
 
           push(pusher, 0.1);
 
@@ -877,16 +877,16 @@ Deno.test("a rotating pusher with a velocity also travels, with its rider", () =
       pusher.v.movetype = MOVETYPE_NONE; // not skipped as a pusher is
       pusher.v.velocity[0] = 100;
       pusher.v.avelocity[1] = 900; // 90 degrees of yaw
-      SV_LinkEdict(pusher, false);
+      svLinkEdict(pusher, false);
 
       setBox(rider, [20, 0, 40], 8);
       rider.v.solid = SOLID_SLIDEBOX;
       rider.v.movetype = MOVETYPE_WALK;
       rider.v.flags = FL_ONGROUND;
       rider.v.groundentity = pusher.index;
-      SV_LinkEdict(rider, false);
+      svLinkEdict(rider, false);
 
-      SV_PushRotate(pusher, 0.1);
+      svPushRotate(pusher, 0.1);
 
       assertNear(pusher.v.origin[0], 10, 0.001, "pusher");
       assertNear(rider.v.origin[0], 10, 0.001, "rider x");
@@ -912,16 +912,16 @@ Deno.test("a rider on a pusher keeps FL_ONGROUND unless pr_checkextension is 0",
         pusher.v.solid = SOLID_BBOX;
         pusher.v.movetype = MOVETYPE_NONE; // not skipped as a pusher is
         pusher.v.velocity[0] = 100;
-        SV_LinkEdict(pusher, false);
+        svLinkEdict(pusher, false);
 
         setBox(rider, [20, 0, 40], 8);
         rider.v.solid = SOLID_TRIGGER; // as an item
         rider.v.movetype = MOVETYPE_TOSS;
         rider.v.flags = FL_ONGROUND;
         rider.v.groundentity = pusher.index;
-        SV_LinkEdict(rider, false);
+        svLinkEdict(rider, false);
 
-        SV_PushMove(pusher, 0.1);
+        svPushMove(pusher, 0.1);
 
         assertNear(rider.v.origin[0], 30, 0.001, "carried");
         assertEqual(rider.v.flags & FL_ONGROUND, kept, `cvar ${cvar}`);
@@ -963,8 +963,8 @@ Deno.test("a pusher's avelocity turns it only once the progs asked for DP_SV_ROT
         pusher.v.avelocity.set([0, 900, 0]);
         pusher.v.ltime = 0;
         pusher.v.nextthink = 100;
-        SV_LinkEdict(pusher, false);
-        SV_Physics_Pusher(pusher);
+        svLinkEdict(pusher, false);
+        svPhysicsPusher(pusher);
         return [pusher.v.angles[1], pusher.v.origin[0], pusher.v.ltime];
       };
 
@@ -983,7 +983,7 @@ Deno.test("a pusher's avelocity turns it only once the progs asked for DP_SV_ROT
       run();
       assertEqual(printed.length, 2, "warned once per progs");
 
-      // origin is not checked: SV_PushRotate still drops the linear move
+      // origin is not checked: svPushRotate still drops the linear move
       // (fidelity audit V1, a separate fix)
       qcvm.rotatingBmodel = true;
       [yaw, , ltime] = run();
@@ -1004,7 +1004,7 @@ Deno.test("a pusher's avelocity turns it only once the progs asked for DP_SV_ROT
 function soundsOf(game, fn) {
   const old = {
     game: server_context.game,
-    precache: sv.sound_precache,
+    precache: sv.soundPrecache,
     data: sv.datagram.data,
     maxsize: sv.datagram.maxsize,
     cursize: sv.datagram.cursize,
@@ -1012,7 +1012,7 @@ function soundsOf(game, fn) {
   try {
     server_context.game = game;
     setPhysicsSoundDefaults(game);
-    sv.sound_precache = ["", "demon/dland2.wav", "misc/h2ohit1.wav", null];
+    sv.soundPrecache = ["", "demon/dland2.wav", "misc/h2ohit1.wav", null];
     sv.datagram.data = new Uint8Array(1024);
     sv.datagram.maxsize = 1024;
     sv.datagram.cursize = 0;
@@ -1025,7 +1025,7 @@ function soundsOf(game, fn) {
   } finally {
     server_context.game = old.game;
     setPhysicsSoundDefaults(null);
-    sv.sound_precache = old.precache;
+    sv.soundPrecache = old.precache;
     sv.datagram.data = old.data;
     sv.datagram.maxsize = old.maxsize;
     sv.datagram.cursize = old.cursize;
@@ -1040,13 +1040,13 @@ Deno.test("physics plays the game's landing and splash sounds, or none", () => {
   withSavedServer(() => {
     const ent = setupWorld(2)[1];
     const oldGlobals = qcvm.prGlobalStruct;
-    qcvm.prGlobalStruct = { self: 0, other: 0, time: 0 }; // SV_Impact
+    qcvm.prGlobalStruct = { self: 0, other: 0, time: 0 }; // svImpact
     let contents = CONTENTS_EMPTY;
-    const prev = SV_Phys_TestHooks({
-      SV_PointContents: () => contents,
-      SV_LinkEdict: () => {},
+    const prev = svPhysTestHooks({
+      svPointContents: () => contents,
+      svLinkEdict: () => {},
       // a floor under the entity
-      SV_Move: (start) => ({
+      svMove: (start) => ({
         allsolid: false,
         startsolid: false,
         inopen: true,
@@ -1060,15 +1060,15 @@ Deno.test("physics plays the game's landing and splash sounds, or none", () => {
     const splash = () => {
       ent.v.watertype = CONTENTS_EMPTY;
       contents = CONTENTS_WATER;
-      SV_CheckWaterTransition(ent); // in
+      svCheckWaterTransition(ent); // in
       contents = CONTENTS_EMPTY;
-      SV_CheckWaterTransition(ent); // out
+      svCheckWaterTransition(ent); // out
     };
     const land = () => {
       ent.v.flags = 0;
       ent.v.watertype = CONTENTS_EMPTY;
       ent.v.velocity[2] = -400;
-      SV_Physics_Step(ent);
+      svPhysicsStep(ent);
     };
     try {
       sv.edicts[0].v.solid = SOLID_BSP;
@@ -1079,22 +1079,22 @@ Deno.test("physics plays the game's landing and splash sounds, or none", () => {
       assert((ent.v.flags & FL_ONGROUND) !== 0, "it still lands");
     } finally {
       qcvm.prGlobalStruct = oldGlobals;
-      SV_Phys_TestHooks(prev);
+      svPhysTestHooks(prev);
     }
   });
 });
 
 Deno.test("SV_MoveType truncates a QuakeC movetype as C's (int) does", () => {
-  assertEqual(SV_MoveType(MOVETYPE_WALK), MOVETYPE_WALK, "walk");
-  assertEqual(SV_MoveType(3.9), MOVETYPE_WALK, "3.9");
-  assertEqual(SV_MoveType(-0.5), MOVETYPE_NONE, "-0.5");
-  assertEqual(SV_MoveType(MOVETYPE_FOLLOW), MOVETYPE_FOLLOW, "follow");
-  assertEqual(SV_MoveType(13), -1, "13");
-  assertEqual(SV_MoveType(-1), -1, "-1");
+  assertEqual(svMoveType(MOVETYPE_WALK), MOVETYPE_WALK, "walk");
+  assertEqual(svMoveType(3.9), MOVETYPE_WALK, "3.9");
+  assertEqual(svMoveType(-0.5), MOVETYPE_NONE, "-0.5");
+  assertEqual(svMoveType(MOVETYPE_FOLLOW), MOVETYPE_FOLLOW, "follow");
+  assertEqual(svMoveType(13), -1, "13");
+  assertEqual(svMoveType(-1), -1, "-1");
 });
 
 // Quakespasm-Spiked's SV_WalkMove tests the walker's own FL_WATERJUMP, where
-// id's tests sv_player, the last client SV_RunClients ran
+// id's tests sv_player, the last client svRunClients ran
 Deno.test("SV_WalkMove's water jump is the walker's own, with or without an sv_player", () => {
   withSavedServer(() => {
     const edicts = setupWorld(4);
@@ -1107,7 +1107,7 @@ Deno.test("SV_WalkMove's water jump is the walker's own, with or without an sv_p
     step.v.origin.set([65, 0, -19]);
     step.v.mins.set([-35, -64, -5]);
     step.v.maxs.set([35, 64, 5]);
-    SV_LinkEdict(step, false);
+    svLinkEdict(step, false);
 
     const walk = (flags, player) => {
       walker.v.origin.set([0, 0, 0]);
@@ -1117,14 +1117,14 @@ Deno.test("SV_WalkMove's water jump is the walker's own, with or without an sv_p
       walker.v.solid = SOLID_SLIDEBOX;
       walker.v.movetype = MOVETYPE_WALK;
       walker.v.flags = FL_ONGROUND | flags;
-      SV_LinkEdict(walker, false);
+      svLinkEdict(walker, false);
       const restore = SV_TestState({
         globals: { self: 0, other: 0, time: 0 },
         player,
         frametime: 0.1,
       });
       try {
-        SV_WalkMove(walker);
+        svWalkMove(walker);
       } finally {
         restore();
       }
@@ -1159,7 +1159,7 @@ function brushVolume(ent, origin, mins, maxs, skin) {
     lastclipnode: CONTENTS_SOLID,
     clipnodes: [],
     planes: [],
-    clip_mins: new Float32Array(3),
+    clipMins: new Float32Array(3),
   };
   sv.models[2] = { type: 0, hulls: [hull, hull, hull] };
   ent.v.origin.set(origin);
@@ -1168,7 +1168,7 @@ function brushVolume(ent, origin, mins, maxs, skin) {
   ent.v.solid = SOLID_BSP;
   ent.v.modelindex = 2;
   ent.v.skin = skin;
-  SV_LinkEdict(ent, false);
+  svLinkEdict(ent, false);
 }
 
 Deno.test("a water brush entity is swum in, and a ladder one with a wall ahead stops gravity", () => {
@@ -1180,8 +1180,8 @@ Deno.test("a water brush entity is swum in, and a ladder one with a wall ahead s
       edicts[0].v.solid = SOLID_BSP; // or traces hit a box at the origin
       edicts[0].v.modelindex = 1;
       // the world has no brushes to look a point up in
-      const hooks = SV_Phys_TestHooks({
-        SV_PointContents: () => CONTENTS_EMPTY,
+      const hooks = svPhysTestHooks({
+        svPointContents: () => CONTENTS_EMPTY,
       });
       try {
         player.v.movetype = MOVETYPE_WALK;
@@ -1190,13 +1190,13 @@ Deno.test("a water brush entity is swum in, and a ladder one with a wall ahead s
         player.v.view_ofs.set([0, 0, 22]);
 
         brushVolume(edicts[2], [0, 0, 0], [-64, -64, -64], [20, 64, 64], -3);
-        assert(SV_CheckWater(player), "swimming");
+        assert(svCheckWater(player), "swimming");
         assertEqual(player.v.waterlevel, 3, "waterlevel");
         assertEqual(player.v.watertype, CONTENTS_WATER, "watertype");
         assert(!client.onladder, "water is no ladder");
 
         edicts[2].v.skin = -16; // CONTENTS_LADDER
-        assert(!SV_CheckWater(player), "a ladder is not water");
+        assert(!svCheckWater(player), "a ladder is not water");
         assert(!client.onladder, "nothing ahead");
 
         // a wall: a brush solid from x = 20 for a player's hull
@@ -1211,7 +1211,7 @@ Deno.test("a water brush entity is swum in, and a ladder one with a wall ahead s
               children: new Int16Array([CONTENTS_SOLID, CONTENTS_EMPTY]),
             }],
             planes: [{ type: 0, dist: -10, normal: [1, 0, 0], signbits: 0 }],
-            clip_mins: new Float32Array([-16, -16, -24]),
+            clipMins: new Float32Array([-16, -16, -24]),
           }],
         };
         wall.v.origin.set([30, 0, 0]);
@@ -1219,20 +1219,20 @@ Deno.test("a water brush entity is swum in, and a ladder one with a wall ahead s
         wall.v.maxs.set([10, 64, 64]);
         wall.v.solid = SOLID_BSP;
         wall.v.modelindex = 3;
-        SV_LinkEdict(wall, false);
+        svLinkEdict(wall, false);
         player.v.velocity.fill(0);
-        SV_Physics_Client(player, 1);
+        svPhysicsClient(player, 1);
         assert(client.onladder, "a wall ahead");
         assertEqual(player.v.velocity[2], 0, "no gravity");
 
         edicts[2].v.skin = -3;
         edicts[2].v.solid = SOLID_NOT;
-        SV_LinkEdict(edicts[2], false);
+        svLinkEdict(edicts[2], false);
         player.v.velocity.fill(0);
-        SV_Physics_Client(player, 1);
+        svPhysicsClient(player, 1);
         assert(player.v.velocity[2] < 0, "falls without the ladder");
       } finally {
-        SV_Phys_TestHooks(hooks);
+        svPhysTestHooks(hooks);
       }
     });
   });
@@ -1252,9 +1252,9 @@ Deno.test("a moving water brush carries the swimmer inside it", () => {
       setBox(swimmer, [0, 0, 0], 8);
       swimmer.v.solid = SOLID_SLIDEBOX;
       swimmer.v.movetype = MOVETYPE_WALK;
-      SV_LinkEdict(swimmer, false);
+      svLinkEdict(swimmer, false);
 
-      SV_PushMove(water, 0.1);
+      svPushMove(water, 0.1);
 
       assertNear(swimmer.v.origin[0], 10, 0.001, "carried");
       assertNear(water.v.origin[0], 10, 0.001, "not blocked");

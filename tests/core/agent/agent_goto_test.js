@@ -17,7 +17,7 @@ import {
 } from "../../../src/core/agent/agent.ts";
 import { NAV_NODE_EXIT } from "../../../src/core/agent/nav.ts";
 import { sv } from "../../../src/core/server/server.ts";
-import { SV_LinkEdict } from "../../../src/core/server/world.ts";
+import { svLinkEdict } from "../../../src/core/server/world.ts";
 import { GD_MAPS } from "../../../gamedata/game_data.ts";
 
 // One host per process, kept across tests (see agent_mcp_test.js)
@@ -387,7 +387,7 @@ Deno.test({
 async function stand(at) {
   const me = sv.edicts[1];
   me.v.origin.set(at);
-  SV_LinkEdict(me, false);
+  svLinkEdict(me, false);
   await Agent_Step({}, 18, { ents: 0 });
 }
 const moved = (ed, from) =>

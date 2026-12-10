@@ -313,7 +313,7 @@ Deno.test("water turbulence follows cl.time, so it stops while paused", async ()
   const { GL_GetTurbTime } = await import("../../src/render/gl_materials.ts");
   const THREE = await import("three");
   const oldWorldmodel = cl.worldmodel;
-  const oldModels = cl.model_precache.slice();
+  const oldModels = cl.modelPrecache.slice();
   const oldTime = cl.time;
   const oldFrame = r_state.r_framecount;
   const geometry = {
@@ -347,7 +347,7 @@ Deno.test("water turbulence follows cl.time, so it stops while paused", async ()
       numsurfaces: 0,
       surfaces: [],
     };
-    cl.model_precache.fill(null);
+    cl.modelPrecache.fill(null);
     gl_rsurf.GL_BuildLightmaps();
 
     cl.time = Math.PI / 2 + 0.001;
@@ -375,7 +375,7 @@ Deno.test("water turbulence follows cl.time, so it stops while paused", async ()
   } finally {
     gl_rsurf.GL_BuildLightmaps();
     cl.worldmodel = oldWorldmodel;
-    cl.model_precache.splice(0, cl.model_precache.length, ...oldModels);
+    cl.modelPrecache.splice(0, cl.modelPrecache.length, ...oldModels);
     cl.time = oldTime;
     r_state.r_framecount = oldFrame;
   }

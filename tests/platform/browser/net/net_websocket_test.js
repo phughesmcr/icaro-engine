@@ -18,7 +18,7 @@ const { NET_RegisterBrowserTransports } = await import(
 );
 NET_RegisterBrowserTransports();
 const net = await import("../../../../src/core/net/net.ts");
-const { SV_ReadClientMessage } = await import(
+const { svReadClientMessage } = await import(
   "../../../../src/core/server/sv_user.ts"
 );
 const { host_state } = await import("../../../../src/core/host/host_state.ts");
@@ -347,10 +347,10 @@ Deno.test("WS: a server reads every queued move, so an impulse survives", async 
       netconnection: serverSock,
       edict,
       cmd: { forwardmove: 0, sidemove: 0, upmove: 0 },
-      ping_times: new Float32Array(16),
-      num_pings: 0,
+      pingTimes: new Float32Array(16),
+      numPings: 0,
       spawned: false, // read, not run
-      move_sequence: -1,
+      moveSequence: -1,
       lastcmd: null,
     };
     // NET_GetMessage reads through the socket's driver
@@ -363,10 +363,10 @@ Deno.test("WS: a server reads every queued move, so an impulse survives", async 
       1000,
       "both moves queued",
     );
-    assert(SV_ReadClientMessage(host_state.host_client), "client kept");
+    assert(svReadClientMessage(host_state.host_client), "client kept");
 
     assertEqual(edict.v.impulse, 7, "impulse");
-    assertEqual(host_state.host_client.move_sequence, 2, "newest move");
+    assertEqual(host_state.host_client.moveSequence, 2, "newest move");
     assertEqual(serverSock.driverdata.pendingMessages.length, 0, "all read");
 
     client.WS_Close(sock);

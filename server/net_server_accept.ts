@@ -57,7 +57,7 @@ export interface SessionReservation {
 export class ServerAccept<C extends ServerConnection> {
   allocator: SocketAllocator | null = null;
   freer: SocketFreer | null = null;
-  /** Sockets handed out for sessions SV_CheckForNewClients hasn't accepted. */
+  /** Sockets handed out for sessions svCheckForNewClients hasn't accepted. */
   readonly pending: QSocket[] = [];
   /** Sessions still handshaking, all clients; open sessions per client IP. */
   maxHandshaking = 16;

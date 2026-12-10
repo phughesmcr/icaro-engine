@@ -199,7 +199,7 @@ interface FetchPakResult {
 }
 
 // Loose files asked for when a web server gives a game directory no listing
-// (LOOSE_LISTING_FILE): SV_SpawnServer and CL_LoadCSProgs read them
+// (LOOSE_LISTING_FILE): svSpawnServer and CL_LoadCSProgs read them
 // synchronously, and mods ship them beside their pak. Any other loose file is
 // fetched only when no pak has it.
 const UNLISTED_PROBES: readonly string[] = ["progs.dat", "csprogs.dat"];

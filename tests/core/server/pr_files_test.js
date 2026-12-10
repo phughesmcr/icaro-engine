@@ -3,12 +3,12 @@
 
 import { assertEqual } from "../../support/assert.js";
 import {
-  PF_fclose,
-  PF_fgets,
-  PF_fopen,
-  PF_fputs,
-  PR_CloseFiles,
-  PR_FixFileName,
+  pfFclose,
+  pfFgets,
+  pfFopen,
+  pfFputs,
+  prCloseFiles,
+  prFixFileName,
 } from "../../../src/core/server/pr_files.ts";
 import {
   OFS_PARM0,
@@ -42,7 +42,7 @@ function setup() {
   qcvm.prStringTempOfs = 1;
   localStorage.clear();
   return () => {
-    PR_CloseFiles();
+    prCloseFiles();
     localStorage.clear();
     qcvm.prGlobalsFloat = saved.prGlobalsFloat;
     qcvm.prGlobalsInt = saved.prGlobalsInt;
@@ -56,7 +56,7 @@ function open(name, mode) {
   qcvm.prArgc = 2;
   qcvm.prGlobalsInt[OFS_PARM0] = prAppendString(name);
   qcvm.prGlobalsFloat[OFS_PARM1] = mode;
-  PF_fopen();
+  pfFopen();
   return qcvm.prGlobalsFloat[OFS_RETURN];
 }
 
@@ -64,14 +64,14 @@ function puts(handle, text) {
   qcvm.prArgc = 2;
   qcvm.prGlobalsFloat[OFS_PARM0] = handle;
   qcvm.prGlobalsInt[OFS_PARM1] = prAppendString(text);
-  PF_fputs();
+  pfFputs();
 }
 
 // the next line, or null at the end
 function gets(handle) {
   qcvm.prArgc = 1;
   qcvm.prGlobalsFloat[OFS_PARM0] = handle;
-  PF_fgets();
+  pfFgets();
   const ofs = qcvm.prGlobalsInt[OFS_RETURN];
   return ofs === 0 ? null : prGetString(ofs);
 }
@@ -79,7 +79,7 @@ function gets(handle) {
 function close(handle) {
   qcvm.prArgc = 1;
   qcvm.prGlobalsFloat[OFS_PARM0] = handle;
-  PF_fclose();
+  pfFclose();
 }
 
 function lines(name) {
@@ -95,13 +95,13 @@ function lines(name) {
 
 Deno.test("a QuakeC path stays under data/, and a config has no fallback", () => {
   for (const name of ["", "/etc/passwd", "../a", "a/../b", "c:x", "a\\b"]) {
-    assertEqual(PR_FixFileName(name), null, "refused: " + name);
+    assertEqual(prFixFileName(name), null, "refused: " + name);
   }
-  assertEqual(PR_FixFileName("save.txt").path, "data/save.txt", "under data/");
-  assertEqual(PR_FixFileName("save.txt").fallback, "save.txt", "may be read");
-  assertEqual(PR_FixFileName("config.cfg").fallback, null, "a user's config");
+  assertEqual(prFixFileName("save.txt").path, "data/save.txt", "under data/");
+  assertEqual(prFixFileName("save.txt").fallback, "save.txt", "may be read");
+  assertEqual(prFixFileName("config.cfg").fallback, null, "a user's config");
   assertEqual(
-    PR_FixFileName("models/x.cfg").fallback,
+    prFixFileName("models/x.cfg").fallback,
     "models/x.cfg",
     "a model's cfg",
   );
@@ -150,7 +150,7 @@ Deno.test("a file left open is saved when the progs' files are closed", () => {
     const second = open("b.txt", WRITE);
     assertEqual(second !== first, true, "two handles");
     puts(first, "kept");
-    PR_CloseFiles();
+    prCloseFiles();
     assertEqual(lines("a.txt").join("|"), "kept", "saved");
     assertEqual(gets(second), null, "its handle is gone");
     assertEqual(open("x", 7), -1, "unsupported mode");

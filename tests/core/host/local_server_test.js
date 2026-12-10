@@ -3,7 +3,7 @@
 
 import { assertEqual } from "../../support/assert.js";
 
-const { sv, svs, client_t } = await import(
+const { sv, svs, Client } = await import(
   "../../../src/core/server/server.ts"
 );
 const {
@@ -53,7 +53,7 @@ Deno.test("the default view reads the server on this thread", () => {
     svs.maxclients = 2;
     svs.maxclientslimit = 4;
     svs.spawncount = 7;
-    svs.clients = [new client_t(), new client_t(), new client_t()];
+    svs.clients = [new Client(), new Client(), new Client()];
     svs.clients[1].active = true;
     // past maxclients: not counted
     svs.clients[2].active = true;
