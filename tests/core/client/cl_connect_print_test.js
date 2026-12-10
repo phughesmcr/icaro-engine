@@ -6,6 +6,7 @@ await import("../../../src/render/gl_rsurf.ts");
 
 const common = await import("../../../src/core/common/common.ts");
 const cmd = await import("../../../src/core/console/cmd.ts");
+const cmd_state = await import("../../../src/core/console/cmd_state.ts");
 const zone = await import("../../../src/core/common/zone.ts");
 const host_cmd = await import("../../../src/core/host/host_cmd.ts");
 const { quakeGame } = await import("../../../src/games/quake/game.ts");
@@ -15,8 +16,9 @@ const { NET_RegisterBrowserTransports } = await import(
 );
 NET_RegisterBrowserTransports();
 const sprintf_ns = await import("../../../src/core/console/sprintf.ts");
-const { cls, ca_disconnected } = await import(
-  "../../../src/core/client/client.ts"
+const { cls } = await import("../../../src/core/client/client.ts");
+const { ca_disconnected } = await import(
+  "../../../src/core/host/client_host.ts"
 );
 const { clDisconnect, clEstablishConnection } = await import(
   "../../../src/core/client/cl_main.ts"
@@ -68,7 +70,7 @@ function assertOneLine(lines, host) {
 
 Deno.test("connect: a remote server prints Connecting to once", async () => {
   const lines = await connectingLines(() =>
-    cmd.cmdExecuteString(`connect "${REMOTE}"`, cmd.srcCommand)
+    cmd.cmdExecuteString(`connect "${REMOTE}"`, cmd_state.srcCommand)
   );
   assertOneLine(lines, REMOTE);
 });
@@ -84,7 +86,7 @@ Deno.test("connect: a quiet retry prints Connecting to once", async () => {
 
 Deno.test("connect: a local server prints Connecting to once", async () => {
   const lines = await connectingLines(() =>
-    cmd.cmdExecuteString("connect local", cmd.srcCommand)
+    cmd.cmdExecuteString("connect local", cmd_state.srcCommand)
   );
   assertOneLine(lines, "local");
 });

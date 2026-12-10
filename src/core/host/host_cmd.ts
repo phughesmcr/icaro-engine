@@ -12,7 +12,10 @@ import {
   Sys_Printf,
   URLCfg_MapPathIsSafe,
 } from "../../platform/sys.ts";
-import { INPUT_RegisterPort } from "../../platform/ports/input_port.ts";
+import {
+  INPUT_RegisterPort,
+  key_game,
+} from "../../platform/ports/input_port.ts";
 import {
   Storage_GetSetting,
   Storage_ListSettingKeys,
@@ -76,7 +79,6 @@ import {
   nomonsters,
 } from "../progs/pr_edict.ts";
 import {
-  Cvar,
   cvarFindVar,
   cvarRegisterVariable,
   cvarSet,
@@ -84,6 +86,7 @@ import {
   cvarVariableString,
   cvarVariableValue,
 } from "../console/cvar.ts";
+import { Cvar } from "../console/cvar_registry.ts";
 import { net_state } from "../net/net_state.ts";
 import {
   cbufAddText,
@@ -94,8 +97,6 @@ import {
   cmdArgv,
   cmdExecuteString,
   cmdForwardToServer,
-  srcClient,
-  srcCommand,
 } from "../console/cmd.ts";
 import {
   svDropClient,
@@ -125,7 +126,7 @@ import {
   MAX_DEMOS,
   SIGNONS,
 } from "./client_host.ts";
-import { key_game, keyModalActive } from "../keys/keys.ts";
+import { keyModalActive } from "../keys/keys.ts";
 import { MAXCMDLINE } from "../keys/key_tables.ts";
 import { NET_IsLocalServerSocket } from "../net/net_main.ts";
 import { hostname } from "../net/net.ts";
@@ -155,7 +156,7 @@ import {
   localServerLink,
 } from "./local_server.ts";
 import { prGlobalStruct, qcvm } from "../progs/progs_state.ts";
-import { cmdState } from "../console/cmd_state.ts";
+import { cmdState, srcClient, srcCommand } from "../console/cmd_state.ts";
 import { sprintf } from "../console/sprintf.ts";
 import { keyState } from "../keys/key_state.ts";
 import { game_client_state } from "../game/game_client.ts";

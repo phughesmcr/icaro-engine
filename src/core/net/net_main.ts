@@ -16,7 +16,11 @@ import {
   qAtoi,
   szAlloc,
 } from "../common/common.ts";
-import { NET_RegisterPort } from "../../platform/net/net_framing.ts";
+import {
+  NET_MAXMESSAGE,
+  net_message,
+  NET_RegisterPort,
+} from "../../platform/net/net_framing.ts";
 import { NetChannel_IsNewerSequence } from "../../platform/net/net_channel.ts";
 import {
   cbufAddText,
@@ -24,15 +28,14 @@ import {
   cmdArgc,
   cmdArgv,
 } from "../console/cmd.ts";
-import { Cvar, cvarRegisterVariable, cvarSet } from "../console/cvar.ts";
+import { cvarRegisterVariable, cvarSet } from "../console/cvar.ts";
+import { Cvar } from "../console/cvar_registry.ts";
 import {
   hostcache,
   hostname,
   net_counts,
   type net_driver_t,
   net_drivers,
-  NET_MAXMESSAGE,
-  net_message,
   qsocket_t,
 } from "./net.ts";
 import type {

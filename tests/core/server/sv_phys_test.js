@@ -27,7 +27,8 @@ import {
 } from "../../../src/core/server/sv_phys.ts";
 import { sv_gravity } from "../../../src/core/common/phys_cvars.ts";
 import { hostTiming } from "../../../src/core/host/host_state.ts";
-import { cmdExecuteString, srcCommand } from "../../../src/core/console/cmd.ts";
+import { cmdExecuteString } from "../../../src/core/console/cmd.ts";
+import { srcCommand } from "../../../src/core/console/cmd_state.ts";
 import {
   cvarFindVar,
   cvarRegisterVariable,

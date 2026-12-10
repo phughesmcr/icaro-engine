@@ -12,7 +12,8 @@ const { clFte, fteReset } = await import(
   "../../../src/core/client/cl_fte.ts"
 );
 const client = await import("../../../src/core/client/client.ts");
-const net = await import("../../../src/core/net/net.ts");
+const client_host = await import("../../../src/core/host/client_host.ts");
+const net_framing = await import("../../../src/platform/net/net_framing.ts");
 const common = await import("../../../src/core/common/common.ts");
 const { msgState } = await import("../../../src/core/common/msg_state.ts");
 const { TC_InitClMain } = await import("../../support/client_bind.js");
@@ -44,15 +45,15 @@ function connect() {
   cl.viewentity = 1;
   cl.modelPrecache.splice(0, Infinity, null, model);
   cl.mtime[0] = cl.mtime[1] = 0;
-  cls.signon = client.SIGNONS;
+  cls.signon = client_host.SIGNONS;
 }
 
 function parse(write) {
-  msgState.net_message = net.net_message; // hostInit does this
-  net.net_message.data = new Uint8Array(1024);
-  net.net_message.maxsize = 1024;
-  common.szClear(net.net_message);
-  write(net.net_message);
+  msgState.net_message = net_framing.net_message; // hostInit does this
+  net_framing.net_message.data = new Uint8Array(1024);
+  net_framing.net_message.maxsize = 1024;
+  common.szClear(net_framing.net_message);
+  write(net_framing.net_message);
   clParseServerMessage();
 }
 

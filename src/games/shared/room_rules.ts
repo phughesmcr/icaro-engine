@@ -11,11 +11,11 @@
 
 import { Sys_Printf } from "../../platform/sys.ts";
 import {
-  type Cvar,
   cvarFindVar,
   cvarRegisterVariable,
   cvarSetValue,
 } from "../../core/console/cvar.ts";
+import { type Cvar } from "../../core/console/cvar_registry.ts";
 import type { RoomOptions } from "../../core/game/game_module.ts";
 import { noexit, samelevel } from "../../core/host/host.ts";
 import {

@@ -14,9 +14,8 @@ import {
   cmdAddCommand,
   cmdArgv,
   cmdForwardToServer,
-  srcCommand,
 } from "../../core/console/cmd.ts";
-import { cmdState } from "../../core/console/cmd_state.ts";
+import { cmdState, srcCommand } from "../../core/console/cmd_state.ts";
 import { quake_args_state } from "./content.ts";
 import { edFindFieldOffset } from "../../core/progs/pr_edict.ts";
 import {

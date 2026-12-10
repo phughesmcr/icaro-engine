@@ -7,6 +7,7 @@ await import("../../../src/render/gl_rsurf.ts");
 const r = await import("../../../src/core/client/cl_reconnect.ts");
 const common = await import("../../../src/core/common/common.ts");
 const cmd = await import("../../../src/core/console/cmd.ts");
+const cmd_state = await import("../../../src/core/console/cmd_state.ts");
 const zone = await import("../../../src/core/common/zone.ts");
 const host_cmd = await import("../../../src/core/host/host_cmd.ts");
 const { quakeGame } = await import("../../../src/games/quake/game.ts");
@@ -21,8 +22,9 @@ const { WS_Connect } = await import(
   "../../../src/platform/browser/net/net_websocket.ts"
 );
 const { svs } = await import("../../../src/core/server/server.ts");
-const { cls, ca_connected, ca_disconnected } = await import(
-  "../../../src/core/client/client.ts"
+const { cls } = await import("../../../src/core/client/client.ts");
+const { ca_connected, ca_disconnected } = await import(
+  "../../../src/core/host/client_host.ts"
 );
 const { clDisconnect, clDisconnectF, clEstablishConnection } = await import(
   "../../../src/core/client/cl_main.ts"
@@ -600,7 +602,7 @@ Deno.test("reconnect: a retry that is not interrupted still connects", async () 
 // connect that connected. A given-up connect can settle while a new game runs.
 Deno.test("connect: a connect given up leaves the next game's signon", async () => {
   await withPendingDriver(async (env) => {
-    cmd.cmdExecuteString("connect " + HOST, cmd.srcCommand);
+    cmd.cmdExecuteString("connect " + HOST, cmd_state.srcCommand);
     assertEqual(env.connects.length, 1, "connecting");
     clDisconnect(); // map, playdemo and the like
     cls.signon = 4; // the game started meanwhile
@@ -612,7 +614,7 @@ Deno.test("connect: a connect given up leaves the next game's signon", async () 
 
 Deno.test("connect: a failed connect leaves signon alone", async () => {
   await withPendingDriver(async (env) => {
-    cmd.cmdExecuteString("connect " + HOST, cmd.srcCommand);
+    cmd.cmdExecuteString("connect " + HOST, cmd_state.srcCommand);
     cls.signon = 4; // stands in for any state hostReconnectF would reset
     env.connects[0].reject(new Error("refused"));
     await settle();
@@ -622,7 +624,7 @@ Deno.test("connect: a failed connect leaves signon alone", async () => {
 
 Deno.test("connect: a connect that connects resets signon", async () => {
   await withPendingDriver(async (env) => {
-    cmd.cmdExecuteString("connect " + HOST, cmd.srcCommand);
+    cmd.cmdExecuteString("connect " + HOST, cmd_state.srcCommand);
     const sock = env.socket();
     env.connects[0].resolve(sock);
     cls.signon = 4;

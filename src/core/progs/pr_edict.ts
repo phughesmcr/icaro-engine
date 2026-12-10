@@ -12,11 +12,11 @@ import { Sys_Error } from "../../platform/sys.ts";
 import { ComParser, conDPrintf, conPrintf, qAtof } from "../common/common.ts";
 import { cmdAddCommand, cmdArgv } from "../console/cmd.ts";
 import {
-  Cvar,
   cvarCreate,
   cvarRegisterVariable,
   cvarSetAutocvarCallback,
 } from "../console/cvar.ts";
+import { Cvar } from "../console/cvar_registry.ts";
 import {
   ENTALPHA_DEFAULT,
   ENTALPHA_ENCODE,

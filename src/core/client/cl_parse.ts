@@ -77,7 +77,7 @@ import { COM_EnsureFile, COM_FindFile } from "../pak/pak.ts";
 import { URLCfg_MapPathIsSafe } from "../../platform/sys.ts";
 import { cbufAddServerText, cbufAddText } from "../console/cmd.ts";
 import { cmdExecuteString } from "../console/cmd.ts";
-import { srcCommand } from "../console/cmd.ts";
+import { srcCommand } from "../console/cmd_state.ts";
 import {
   B_ALPHA,
   B_LARGEFRAME,
@@ -281,8 +281,8 @@ import {
   cls,
   clStaticEntities,
   Scoreboard,
-  SIGNONS,
 } from "./client.ts";
+import { SIGNONS } from "../host/client_host.ts";
 import { vectorCopy } from "../common/mathlib.ts";
 import { vParseDamage, vStopPitchDrift, vUpdatePunchAngles } from "./view.ts";
 import { Mod_ForName } from "../model/model.ts";

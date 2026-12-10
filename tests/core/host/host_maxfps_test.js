@@ -6,12 +6,8 @@ import {
   CONTENTS_EMPTY,
   CONTENTS_SOLID,
 } from "../../../src/core/model/bspfile.ts";
-import {
-  ca_connected,
-  cl,
-  cls,
-  SIGNONS,
-} from "../../../src/core/client/client.ts";
+import { cl, cls } from "../../../src/core/client/client.ts";
+import { ca_connected, SIGNONS } from "../../../src/core/host/client_host.ts";
 import { clState } from "../../../src/core/client/cl_state.ts";
 import {
   _hostFilterTime,

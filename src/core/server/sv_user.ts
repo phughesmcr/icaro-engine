@@ -4,13 +4,13 @@
 import { Sys_Printf } from "../../platform/sys.ts";
 import { MOVE_NOMONSTERS, svMoveInto, Trace } from "./world.ts";
 import { ANTILAG_NONE, svAntilagBegin, svAntilagEnd } from "./sv_antilag.ts";
-import { Cvar } from "../console/cvar.ts";
+import { Cvar } from "../console/cvar_registry.ts";
 import {
   cbufInsertText,
   cmdClientNames,
   cmdExecuteString,
-  srcClient,
 } from "../console/cmd.ts";
+import { srcClient } from "../console/cmd_state.ts";
 import { NET_GetMessage } from "../net/net_main.ts";
 import { serverContext } from "../host/server_context.ts";
 import { vCalcRoll as _vCalcRoll } from "../common/v_roll.ts";

@@ -8,7 +8,8 @@ import {
   headless_map,
 } from "../src/app/headless_host.ts";
 import { contentGame } from "../src/app/client_games.ts";
-import { ca_disconnected, cls } from "../src/core/client/client.ts";
+import { cls } from "../src/core/client/client.ts";
+import { ca_disconnected } from "../src/core/host/client_host.ts";
 import { conSetPrintFunctions } from "../src/core/common/common.ts";
 import { cbufAddText } from "../src/core/console/cmd.ts";
 import { sv } from "../src/core/server/server.ts";

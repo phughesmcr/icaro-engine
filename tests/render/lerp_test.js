@@ -10,9 +10,8 @@ const { R_SetupAliasFrame, R_SetupEntityTransform, lerpdata_t } = await import(
   "../../src/render/gl_mesh.ts"
 );
 const { clRelinkEntities } = await import("../../src/core/client/cl_main.ts");
-const { cl, cls, clEntities, Entity } = await import(
-  "../../src/core/client/client.ts"
-);
+const { cl, cls, clEntities } = await import("../../src/core/client/client.ts");
+const { Entity } = await import("../../src/core/common/engine_defs.ts");
 const { sv } = await import("../../src/core/server/server.ts");
 const { PS_NOLERP, PS_BOX } = await import(
   "../../src/games/shared/protocol.ts"
@@ -631,7 +630,7 @@ async function lerpFinishRoundTrip(
   const { clState } = await import("../../src/core/client/cl_state.ts");
   const common = await import("../../src/core/common/common.ts");
   const { msgState } = await import("../../src/core/common/msg_state.ts");
-  const net = await import("../../src/core/net/net.ts");
+  const net_framing = await import("../../src/platform/net/net_framing.ts");
   const protocol = await import("../../src/games/shared/protocol.ts");
   const { PacketEntities } = await import(
     "../../src/games/quake/quakedef.ts"
@@ -650,9 +649,9 @@ async function lerpFinishRoundTrip(
     statements: qcvm.prStatements,
     ctxSv: serverContext.sv,
     ctxSvs: serverContext.svs,
-    msgData: net.net_message.data,
-    msgMax: net.net_message.maxsize,
-    msgSize: net.net_message.cursize,
+    msgData: net_framing.net_message.data,
+    msgMax: net_framing.net_message.maxsize,
+    msgSize: net_framing.net_message.cursize,
     common: msgState.net_message,
     optional: [...clIcaro.optional],
     protocol: cl.protocol,
@@ -782,9 +781,9 @@ async function lerpFinishRoundTrip(
       flags: 0,
       synctype: 0,
     };
-    msgState.net_message = net.net_message;
-    net.net_message.data = new Uint8Array(4096);
-    net.net_message.maxsize = 4096;
+    msgState.net_message = net_framing.net_message;
+    net_framing.net_message.data = new Uint8Array(4096);
+    net_framing.net_message.maxsize = 4096;
     clSetProtocol(protocol.PROTOCOL_ICARO, 0);
     clState.clPlayerindex = 1; // progs/player.mdl, as the model list sets
 
@@ -799,8 +798,8 @@ async function lerpFinishRoundTrip(
       cl.mtime[0] = sv.time - 0.0125;
       clIcaro.optional.length = 0;
       clIcaro.optional.push(...optional);
-      common.szClear(net.net_message);
-      common.szWrite(net.net_message, bytes, bytes.length);
+      common.szClear(net_framing.net_message);
+      common.szWrite(net_framing.net_message, bytes, bytes.length);
       clParseServerMessage();
       assertEqual(
         msgState.msgReadCount,
@@ -823,9 +822,9 @@ async function lerpFinishRoundTrip(
     serverContext.sv = saved.ctxSv;
     serverContext.svs = saved.ctxSvs;
     restore();
-    net.net_message.data = saved.msgData;
-    net.net_message.maxsize = saved.msgMax;
-    net.net_message.cursize = saved.msgSize;
+    net_framing.net_message.data = saved.msgData;
+    net_framing.net_message.maxsize = saved.msgMax;
+    net_framing.net_message.cursize = saved.msgSize;
     msgState.net_message = saved.common;
     clIcaro.optional.length = 0;
     clIcaro.optional.push(...saved.optional);

@@ -3,22 +3,19 @@ import { freeSocketCount } from "../../../support/net_sockets.js";
 import { keyState } from "../../../../src/core/keys/key_state.ts"; // Lifecycle tests for the browser driver (src/platform/browser/net/net_webtransport.ts), connected
 // to the real server driver through in-memory WebTransport pairs.
 
+const { server, FrameReader, openSession, setupServer, drainMessages } =
+  await import("../../../support/webtransport_test_env.js");
 const {
-  server,
   net,
   net_state,
   netFraming,
   netMain,
   net_message,
-  FrameReader,
-  openSession,
   svCheckForNewClients,
-  setupServer,
-  drainMessages,
   message,
   svs,
   captureOutput,
-} = await import("../../../support/webtransport_test_env.js");
+} = await import("../../../support/net_driver.js");
 const client = await import(
   "../../../../src/platform/browser/net/net_webtransport.ts"
 );
@@ -26,7 +23,7 @@ const { qsocket_t } = net;
 const { svc_disconnect, clc_disconnect, clc_nop } = await import(
   "../../../../src/games/shared/protocol.ts"
 );
-const keys = await import("../../../../src/core/keys/keys.ts");
+const input_port = await import("../../../../src/platform/ports/input_port.ts");
 const { watchConnectFailure } = await import("../../../support/net_failure.js");
 const {
   createFakeWebTransportPair,
@@ -195,7 +192,7 @@ Deno.test("an accepted connection clears the Join menu error return", async () =
     });
     cmd.cmdExecuteString("menu_lanconfig");
     await delay(0);
-    menu_dispatch.M_Keydown(keys.K_ENTER);
+    menu_dispatch.M_Keydown(input_port.K_ENTER);
     assert(
       menu_join.mShouldReturnOnError() === true,
       "Join sets the error return",
@@ -209,7 +206,7 @@ Deno.test("an accepted connection clears the Join menu error return", async () =
     client.WT_Close(sock);
   } finally {
     cmd.cbufInit();
-    keyState.keyDest = keys.key_game;
+    keyState.keyDest = input_port.key_game;
     for (const name of Object.keys(saved)) {
       if (saved[name] === undefined) delete globalThis[name];
       else globalThis[name] = saved[name];
@@ -223,7 +220,7 @@ Deno.test("a full server rejects with a reason and the client frees everything",
   try {
     const first = await connectClient();
     const free = freeSocketCount();
-    keyState.keyDest = keys.key_game;
+    keyState.keyDest = input_port.key_game;
 
     const pairs = useServerDriver();
     const { result, output } = await captureOutput(() =>
@@ -232,7 +229,7 @@ Deno.test("a full server rejects with a reason and the client frees everything",
     assertEqual(result, null, "connect result");
     assert(output.includes("Server is full"), "reason shown: " + output);
     assertEqual(freeSocketCount(), free, "no client socket leaked");
-    assertEqual(keyState.keyDest, keys.key_menu, "back in the menu");
+    assertEqual(keyState.keyDest, input_port.key_menu, "back in the menu");
     await waitFor(
       () => pairs[0].session.isClosed,
       2000,
@@ -787,13 +784,13 @@ function assertPattern(n, what) {
 Deno.test("a NET_MAXMESSAGE (64000-byte) reliable message crosses both ways; a bigger one is refused", async () => {
   const teardown = setupServer({ maxclients: 4, sockets: 10 });
   try {
-    assertEqual(net.NET_MAXMESSAGE, 64000, "NET_MAXMESSAGE");
+    assertEqual(netFraming.NET_MAXMESSAGE, 64000, "NET_MAXMESSAGE");
     assert(
       netFraming.WT_MAX_FRAME_PAYLOAD <= 0xffff,
       "frame fits its u16 length",
     );
     const { sock, serverSock } = await connectClient();
-    const size = net.NET_MAXMESSAGE;
+    const size = netFraming.NET_MAXMESSAGE;
 
     assertEqual(
       server.WT_QSendMessage(serverSock, patternMessage(size)),

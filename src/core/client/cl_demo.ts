@@ -23,12 +23,7 @@ import {
   szClear,
 } from "../common/common.ts";
 import { comDefaultExtension } from "../common/path.ts";
-import {
-  cmdArgc,
-  cmdArgv,
-  cmdExecuteString,
-  srcCommand,
-} from "../console/cmd.ts";
+import { cmdArgc, cmdArgv, cmdExecuteString } from "../console/cmd.ts";
 import {
   PROTOCOL_ICARO,
   svc_disconnect,
@@ -44,21 +39,15 @@ import {
 } from "../common/protocol_defs.ts";
 import { qFormatFloat } from "../progs/pr_sprintf.ts";
 import { vectorCopy } from "../common/mathlib.ts";
-import {
-  ca_connected,
-  ca_disconnected,
-  cl,
-  clLightstyle,
-  cls,
-  SIGNONS,
-} from "./client.ts";
+import { cl, clLightstyle, cls } from "./client.ts";
+import { ca_connected, ca_disconnected, SIGNONS } from "../host/client_host.ts";
 import { hostError } from "../host/host.ts";
 import { NET_GetMessage } from "../net/net_main.ts";
 import { COM_EnsureFile, COM_FindFile } from "../pak/pak.ts";
 import { UD_KeepDemo } from "../../platform/ports/userdata_port.ts";
 import { hostTiming } from "../host/host_state.ts";
 import { clState } from "./cl_state.ts";
-import { cmdState } from "../console/cmd_state.ts";
+import { cmdState, srcCommand } from "../console/cmd_state.ts";
 import { msgState } from "../common/msg_state.ts";
 
 // DEMO CODE

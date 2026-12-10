@@ -4,7 +4,7 @@
 import { Sys_Error } from "../../platform/sys.ts";
 import { CONTENTS_EMPTY, CONTENTS_WATER } from "../model/bspfile.ts";
 import { conDPrintf, conPrintf, conWarning } from "../common/common.ts";
-import { Cvar } from "../console/cvar.ts";
+import { Cvar } from "../console/cvar_registry.ts";
 import { sv_gravity } from "../common/phys_cvars.ts";
 import {
   angleVectors,

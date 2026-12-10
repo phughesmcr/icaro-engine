@@ -6,11 +6,13 @@ import { assert, assertEqual, assertJson } from "../../support/assert.js";
 // Load the renderer's module cycle in its safe order.
 await import("../../../src/render/gl_rsurf.ts");
 const net = await import("../../../src/core/net/net.ts");
+const net_framing = await import("../../../src/platform/net/net_framing.ts");
 const netMain = await import("../../../src/core/net/net_main.ts");
 const net_qsocket = await import("../../../src/core/net/net_qsocket.ts");
 const { net_state } = await import("../../../src/core/net/net_state.ts");
 const common = await import("../../../src/core/common/common.ts");
 const cmd = await import("../../../src/core/console/cmd.ts");
+const cmd_state = await import("../../../src/core/console/cmd_state.ts");
 const cvar = await import("../../../src/core/console/cvar.ts");
 const sys = await import("../../../src/platform/sys.ts");
 const { SERVER_OK, URL_SAFE } = await import("../../../src/platform/trust.ts");
@@ -52,8 +54,8 @@ const driver = {
   QGetMessage: (_sock) => {
     const message = inbox.shift();
     if (message === undefined) return remoteClosed ? -1 : 0;
-    common.szClear(net.net_message);
-    common.szWrite(net.net_message, message.data, message.data.length);
+    common.szClear(net_framing.net_message);
+    common.szWrite(net_framing.net_message, message.data, message.data.length);
     return message.type;
   },
   QSendMessage: (sock, data) => record(sock, 1, data),
@@ -147,7 +149,7 @@ function drain(sock) {
   for (;;) {
     const type = netMain.NET_GetMessage(sock);
     if (type !== 1 && type !== 2) return got;
-    got.push({ type, id: id(net.net_message.data), time: now });
+    got.push({ type, id: id(net_framing.net_message.data), time: now });
   }
 }
 
@@ -262,12 +264,12 @@ Deno.test("a full delay queue keeps every reliable, in order", () => {
   withConnection((sock) => {
     setFake(1000, 0, 0);
     for (let i = 0; i < 40; i++) {
-      netMain.NET_SendMessage(sock, message(i, net.NET_MAXMESSAGE));
+      netMain.NET_SendMessage(sock, message(i, net_framing.NET_MAXMESSAGE));
     }
     now += 1.1;
     netMain.NET_Poll();
     assertJson(ids(outbox), [...Array(40).keys()], "all, in order");
-    assert(outbox.every((m) => m.size === net.NET_MAXMESSAGE), "whole");
+    assert(outbox.every((m) => m.size === net_framing.NET_MAXMESSAGE), "whole");
   });
 });
 
@@ -282,11 +284,15 @@ Deno.test("delayed messages of any size arrive whole as the queue wraps", () => 
       data.data[sizes[i] - 1] ^= 0x5a;
       inbox.push({ type: 2, data: data.data });
       for (const m of drain(sock)) {
-        const size = net.net_message.cursize;
+        const size = net_framing.net_message.cursize;
         assertEqual(size, sizes[m.id], "size of " + m.id);
         const expected = message(m.id, size).data;
         expected[size - 1] ^= 0x5a;
-        assertEqual(net.net_message.data[size - 1], expected[size - 1], "end");
+        assertEqual(
+          net_framing.net_message.data[size - 1],
+          expected[size - 1],
+          "end",
+        );
       }
       now += 0.01;
     }
@@ -375,7 +381,9 @@ Deno.test("net_stats counts a remote connection's messages and fake drops", () =
     fakeDroppedReceived: 1,
   }, "counts");
 
-  const text = quietly(() => cmd.cmdExecuteString("net_stats", cmd.srcCommand));
+  const text = quietly(() =>
+    cmd.cmdExecuteString("net_stats", cmd_state.srcCommand)
+  );
   const c = net.net_counts;
   for (
     const [label, value] of [

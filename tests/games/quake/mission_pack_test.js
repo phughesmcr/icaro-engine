@@ -9,6 +9,7 @@ const pak = await import("../../../src/core/pak/pak.ts");
 const cmd = await import("../../../src/core/console/cmd.ts");
 const cvar = await import("../../../src/core/console/cvar.ts");
 const keys = await import("../../../src/core/keys/keys.ts");
+const input_port = await import("../../../src/platform/ports/input_port.ts");
 import { sbar_state } from "../../../src/games/quake/sbar_state.ts";
 import { comArgsState } from "../../../src/core/common/com_args_state.ts";
 import {
@@ -473,25 +474,25 @@ Deno.test("game options menu: hipnotic and rogue episode and level lists, rogue 
     );
     // cursor to Episode (row 7), one episode on, then one level on
     gameOptionsKeys(
-      keys.K_DOWNARROW,
-      keys.K_DOWNARROW,
-      keys.K_DOWNARROW,
-      keys.K_DOWNARROW,
-      keys.K_DOWNARROW,
-      keys.K_DOWNARROW,
-      keys.K_DOWNARROW,
-      keys.K_RIGHTARROW,
-      keys.K_DOWNARROW,
-      keys.K_RIGHTARROW,
+      input_port.K_DOWNARROW,
+      input_port.K_DOWNARROW,
+      input_port.K_DOWNARROW,
+      input_port.K_DOWNARROW,
+      input_port.K_DOWNARROW,
+      input_port.K_DOWNARROW,
+      input_port.K_DOWNARROW,
+      input_port.K_RIGHTARROW,
+      input_port.K_DOWNARROW,
+      input_port.K_RIGHTARROW,
     );
     assertEqual(
       menu_gameoptions.M_StartLevel().name,
       "hip1m2",
       "Fortress of the Dead, second level",
     );
-    menu_dispatch.M_Keydown(keys.K_UPARROW);
-    menu_dispatch.M_Keydown(keys.K_LEFTARROW);
-    menu_dispatch.M_Keydown(keys.K_LEFTARROW);
+    menu_dispatch.M_Keydown(input_port.K_UPARROW);
+    menu_dispatch.M_Keydown(input_port.K_LEFTARROW);
+    menu_dispatch.M_Keydown(input_port.K_LEFTARROW);
     assertEqual(
       menu_gameoptions.M_StartLevel().name,
       "hipdm1",
@@ -501,7 +502,7 @@ Deno.test("game options menu: hipnotic and rogue episode and level lists, rogue 
     common.comInitArgv(["quake", "-rogue"]);
     menu.M_Init();
     assertEqual(menu_levels.M_NumEpisodes(), 4, "rogue episodes");
-    menu_dispatch.M_Keydown(keys.K_LEFTARROW);
+    menu_dispatch.M_Keydown(input_port.K_LEFTARROW);
     assertEqual(
       menu_gameoptions.M_StartLevel().name,
       "ctf1",
@@ -510,17 +511,17 @@ Deno.test("game options menu: hipnotic and rogue episode and level lists, rogue 
 
     // up to Teamplay (row 3); one step left from Off wraps to the last mode
     cvar.cvarSetValue("teamplay", 0);
-    for (let i = 0; i < 4; i++) menu_dispatch.M_Keydown(keys.K_UPARROW);
-    menu_dispatch.M_Keydown(keys.K_LEFTARROW);
+    for (let i = 0; i < 4; i++) menu_dispatch.M_Keydown(input_port.K_UPARROW);
+    menu_dispatch.M_Keydown(input_port.K_LEFTARROW);
     assertEqual(server.teamplay.value, 6, "rogue wraps to Three Team CTF");
 
     common.comInitArgv([]);
     cvar.cvarSetValue("teamplay", 0);
-    menu_dispatch.M_Keydown(keys.K_LEFTARROW);
+    menu_dispatch.M_Keydown(input_port.K_LEFTARROW);
     assertEqual(server.teamplay.value, 2, "id1 wraps to Friendly Fire");
   } finally {
     common.comInitArgv([]);
     cvar.cvarSetValue("teamplay", oldTeamplay);
-    keyState.keyDest = keys.key_game;
+    keyState.keyDest = input_port.key_game;
   }
 });

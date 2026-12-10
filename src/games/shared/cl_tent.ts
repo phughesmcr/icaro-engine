@@ -52,8 +52,8 @@ import {
   clVisedicts,
   MAX_BEAMS,
   MAX_TEMP_ENTITIES,
-  MAX_VISEDICTS,
 } from "../../core/client/client.ts";
+import { MAX_VISEDICTS } from "../../core/common/engine_defs.ts";
 import { clAllocDlight } from "../../core/client/cl_main.ts";
 import {
   pscriptBeamImpact,

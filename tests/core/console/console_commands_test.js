@@ -16,9 +16,8 @@ import {
   cbufAddText,
   cbufExecute,
   cmdExecuteString,
-  srcClient,
-  srcCommand,
 } from "../../../src/core/console/cmd.ts";
+import { srcClient, srcCommand } from "../../../src/core/console/cmd_state.ts";
 import { conSetAgentHook } from "../../../src/core/console/console.ts";
 import { cl, clEntities, cls } from "../../../src/core/client/client.ts";
 import { clDisconnect } from "../../../src/core/client/cl_main.ts";

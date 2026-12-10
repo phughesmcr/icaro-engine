@@ -21,7 +21,7 @@ import type { Edict } from "../progs/progs.ts";
 import type { model_t } from "../model/mod_types.ts";
 import type { qsocket_t } from "../net/net.ts";
 import { serverContext } from "../host/server_context.ts";
-import { Cvar } from "../console/cvar.ts";
+import { Cvar } from "../console/cvar_registry.ts";
 import { SERVER_OK } from "../../platform/trust.ts";
 import { HOSTHIDDEN_RegisterPort } from "../../platform/ports/host_hidden_port.ts";
 

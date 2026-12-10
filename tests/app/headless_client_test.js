@@ -10,16 +10,11 @@ import {
   headless_map,
 } from "../../src/app/headless_host.ts";
 import { fixedGame } from "../../src/app/client_games.ts";
-import {
-  ca_connected,
-  cl,
-  clEntities,
-  cls,
-  SIGNONS,
-} from "../../src/core/client/client.ts";
+import { cl, clEntities, cls } from "../../src/core/client/client.ts";
+import { ca_connected, SIGNONS } from "../../src/core/host/client_host.ts";
 import { sv, svs } from "../../src/core/server/server.ts";
 import { cbufAddText, cmdExists } from "../../src/core/console/cmd.ts";
-import { key_game } from "../../src/core/keys/keys.ts";
+import { key_game } from "../../src/platform/ports/input_port.ts";
 import { IT_QUAD, STAT_HEALTH } from "../../src/games/quake/quakedef.ts";
 import { GD_BASE_MAPS } from "../../gamedata/game_data.ts";
 import { TD_WithBasePak } from "../support/test_data.js";

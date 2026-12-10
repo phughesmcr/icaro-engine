@@ -259,6 +259,7 @@ async function initClient() {
   C = {
     parse: await import("../../src/core/client/cl_parse.ts"),
     client: await import("../../src/core/client/client.ts"),
+    host: await import("../../src/core/host/client_host.ts"),
     pred: await import("../../src/core/client/cl_pred.ts"),
     common: await import("../../src/core/common/common.ts"),
     protocol: await import("../../src/games/shared/protocol.ts"),
@@ -281,7 +282,7 @@ if (CLIENT) {
 const PRED_CALLS = Number(arg("-predcalls", "2000"));
 
 function clientBench(packets) {
-  const { parse, client, pred, protocol } = C;
+  const { parse, client, host, pred, protocol } = C;
   const { cl, cls } = client;
   const parseTimes = [];
   const predTimes = [];
@@ -294,8 +295,8 @@ function clientBench(packets) {
     cl.maxclients = CLIENTS;
     parse.clSetProtocol(protocol.PROTOCOL_ICARO, 0);
     cl.numEntities = 0;
-    cls.signon = client.SIGNONS;
-    cls.state = client.ca_connected;
+    cls.signon = host.SIGNONS;
+    cls.state = host.ca_connected;
     cls.netcon = null;
     for (
       let i = 0;

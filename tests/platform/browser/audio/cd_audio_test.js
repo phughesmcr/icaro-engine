@@ -5,6 +5,7 @@ import { assertEqual } from "../../../support/assert.js";
 import { soundState } from "../../../../src/core/sound/snd_dma.ts";
 
 const cmd = await import("../../../../src/core/console/cmd.ts");
+const cmd_state = await import("../../../../src/core/console/cmd_state.ts");
 const cvar = await import("../../../../src/core/console/cvar.ts");
 const cd_audio = await import(
   "../../../../src/platform/browser/audio/cd_audio.ts"
@@ -84,7 +85,7 @@ async function withCD(fn) {
 }
 
 function stopMusic() {
-  cmd.cmdExecuteString("music_stop", cmd.srcCommand);
+  cmd.cmdExecuteString("music_stop", cmd_state.srcCommand);
 }
 
 Deno.test("a stopped track does not come back on unpause", async () => {

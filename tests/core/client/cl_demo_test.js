@@ -6,10 +6,13 @@ import { msgState } from "../../../src/core/common/msg_state.ts";
 await import("../../../src/render/gl_rsurf.ts");
 const common = await import("../../../src/core/common/common.ts");
 const cmd = await import("../../../src/core/console/cmd.ts");
+const cmd_state = await import("../../../src/core/console/cmd_state.ts");
 const demo = await import("../../../src/core/client/cl_demo.ts");
 const net = await import("../../../src/core/net/net.ts");
-const { cl, cls, ca_disconnected } = await import(
-  "../../../src/core/client/client.ts"
+const net_framing = await import("../../../src/platform/net/net_framing.ts");
+const { cl, cls } = await import("../../../src/core/client/client.ts");
+const { ca_disconnected } = await import(
+  "../../../src/core/host/client_host.ts"
 );
 const {
   svc_nop,
@@ -42,6 +45,7 @@ const zone = await import("../../../src/core/common/zone.ts");
 const host_cmd = await import("../../../src/core/host/host_cmd.ts");
 const { quakeGame } = await import("../../../src/games/quake/game.ts");
 const client = await import("../../../src/core/client/client.ts");
+const client_host = await import("../../../src/core/host/client_host.ts");
 const { TC_BindClientHost } = await import("../../support/client_host_bind.js");
 // hostPauseF reads cls through the ClientHost hostInit installs
 TC_BindClientHost({ clStopPlayback: demo.clStopPlayback });
@@ -71,9 +75,9 @@ Deno.test("demo recording writes each received non-keepalive message", async () 
   const driver = {};
   net.net_drivers[7] = driver;
   const oldCommonNetMessage = msgState.net_message;
-  const oldNetData = net.net_message.data;
-  const oldNetMaxsize = net.net_message.maxsize;
-  const oldNetCursize = net.net_message.cursize;
+  const oldNetData = net_framing.net_message.data;
+  const oldNetMaxsize = net_framing.net_message.maxsize;
+  const oldNetCursize = net_framing.net_message.cursize;
   const oldState = cls.state;
   const oldNetcon = cls.netcon;
   const oldPlayback = cls.demoplayback;
@@ -110,8 +114,8 @@ Deno.test("demo recording writes each received non-keepalive message", async () 
   });
 
   try {
-    common.szAlloc(net.net_message, 256);
-    msgState.net_message = net.net_message;
+    common.szAlloc(net_framing.net_message, 256);
+    msgState.net_message = net_framing.net_message;
     cls.state = ca_disconnected;
     cls.demoplayback = false;
     cls.netcon = {
@@ -121,19 +125,19 @@ Deno.test("demo recording writes each received non-keepalive message", async () 
     };
     cl.viewangles.set([12.5, -90.25, 3.75]);
     driver.QGetMessage = () => {
-      common.szClear(net.net_message);
+      common.szClear(net_framing.net_message);
       if (messageIndex++ === 0) {
-        net.net_message.data[0] = svc_nop;
-        net.net_message.cursize = 1;
+        net_framing.net_message.data[0] = svc_nop;
+        net_framing.net_message.cursize = 1;
         return 1;
       }
       if (messageIndex === 2) {
-        net.net_message.data.set([0x10, 0x20, 0x30], 0);
-        net.net_message.cursize = 3;
+        net_framing.net_message.data.set([0x10, 0x20, 0x30], 0);
+        net_framing.net_message.cursize = 3;
         return 2;
       }
-      net.net_message.data.set([0x40, 0x50], 0);
-      net.net_message.cursize = 2;
+      net_framing.net_message.data.set([0x40, 0x50], 0);
+      net_framing.net_message.cursize = 2;
       return 1;
     };
 
@@ -187,9 +191,9 @@ Deno.test("demo recording writes each received non-keepalive message", async () 
       demo.clStopF();
     }
     net.net_drivers[7] = oldDriver;
-    net.net_message.data = oldNetData;
-    net.net_message.maxsize = oldNetMaxsize;
-    net.net_message.cursize = oldNetCursize;
+    net_framing.net_message.data = oldNetData;
+    net_framing.net_message.maxsize = oldNetMaxsize;
+    net_framing.net_message.cursize = oldNetCursize;
     msgState.net_message = oldCommonNetMessage;
     cls.state = oldState;
     cls.netcon = oldNetcon;
@@ -517,7 +521,7 @@ Deno.test("pause during a demo freezes it, and a second pause resumes", () => {
     assertEqual(cls.demopaused, false, "starts unpaused");
     cls.signon = 0; // always grab until fully connected
 
-    cmd.cmdExecuteString("pause", cmd.srcCommand);
+    cmd.cmdExecuteString("pause", cmd_state.srcCommand);
     assertEqual(cls.demopaused, true, "paused");
     assertEqual(Boolean(cl.paused), true, "cl.paused shows the plaque");
 
@@ -529,13 +533,13 @@ Deno.test("pause during a demo freezes it, and a second pause resumes", () => {
     assertEqual(cl.time, 1, "cl.time held");
     assertEqual(cls.demopos, pos, "nothing read");
 
-    cmd.cmdExecuteString("pause", cmd.srcCommand);
+    cmd.cmdExecuteString("pause", cmd_state.srcCommand);
     assertEqual(cls.demopaused, false, "resumed");
     assertEqual(Boolean(cl.paused), false, "plaque gone");
     assertEqual(demo.clGetMessage(), 1, "reads again");
 
     // stopping a paused demo clears the pause
-    cmd.cmdExecuteString("pause", cmd.srcCommand);
+    cmd.cmdExecuteString("pause", cmd_state.srcCommand);
     demo.clStopPlayback();
     assertEqual(cls.demopaused, false, "stop clears demopaused");
     assertEqual(Boolean(cl.paused), false, "stop clears cl.paused");
@@ -543,7 +547,7 @@ Deno.test("pause during a demo freezes it, and a second pause resumes", () => {
     msgState.net_message = oldMessage;
     client.cls.demoplayback = false;
     client.cls.demodata = null;
-    client.cls.state = client.ca_disconnected;
+    client.cls.state = client_host.ca_disconnected;
   }
 });
 
@@ -583,7 +587,7 @@ Deno.test("a demo message with a negative or oversized length is a Host_Error, n
       client.cls.demodata = data;
       client.cls.demopos = 0;
       client.cls.signon = 0;
-      client.cls.state = client.ca_connected;
+      client.cls.state = client_host.ca_connected;
       output(() =>
         assertThrows(
           () => demo.clGetMessage(),
@@ -597,6 +601,6 @@ Deno.test("a demo message with a negative or oversized length is a Host_Error, n
     msgState.net_message = oldMessage;
     client.cls.demoplayback = false;
     client.cls.demodata = null;
-    client.cls.state = client.ca_disconnected;
+    client.cls.state = client_host.ca_disconnected;
   }
 });

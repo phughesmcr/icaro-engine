@@ -6,6 +6,7 @@ import { assertEqual } from "../../support/assert.js";
 await import("../../../src/render/gl_rsurf.ts");
 const common = await import("../../../src/core/common/common.ts");
 const cmd = await import("../../../src/core/console/cmd.ts");
+const cmd_state = await import("../../../src/core/console/cmd_state.ts");
 const cvar = await import("../../../src/core/console/cvar.ts");
 const zone = await import("../../../src/core/common/zone.ts");
 const host_cmd = await import("../../../src/core/host/host_cmd.ts");
@@ -47,7 +48,7 @@ Deno.test("save is refused while the map was spawned with nomonsters", () => {
     server.sv.active = true;
     server.sv.nomonsters = true;
     assertEqual(
-      output(() => cmd.cmdExecuteString("save t1", cmd.srcCommand)),
+      output(() => cmd.cmdExecuteString("save t1", cmd_state.srcCommand)),
       'Can\'t save when using "nomonsters".\n',
       "refused",
     );
@@ -74,7 +75,7 @@ Deno.test("load turns nomonsters off before loading", () => {
   try {
     cvar.cvarSetValue("nomonsters", 1);
     const text = output(() =>
-      cmd.cmdExecuteString("load missing", cmd.srcCommand)
+      cmd.cmdExecuteString("load missing", cmd_state.srcCommand)
     );
     assertEqual(
       text.startsWith(
@@ -87,7 +88,7 @@ Deno.test("load turns nomonsters off before loading", () => {
 
     // no warning when it is already off
     const again = output(() =>
-      cmd.cmdExecuteString("load missing", cmd.srcCommand)
+      cmd.cmdExecuteString("load missing", cmd_state.srcCommand)
     );
     assertEqual(again.includes("nomonsters"), false, "no warning: " + again);
   } finally {

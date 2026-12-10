@@ -9,8 +9,9 @@ import {
   GOTO_DEFAULT_TICS,
   GOTO_MAX_TICS,
 } from "./agent_limits.ts";
-import { cl, clEntities, cls, type Entity } from "../client/client.ts";
+import { cl, clEntities, cls } from "../client/client.ts";
 import {
+  type Entity,
   MAX_EDICTS,
   PITCH,
   SOLID_BSP,
@@ -19,14 +20,11 @@ import {
   YAW,
 } from "../common/engine_defs.ts";
 import { game_client_state } from "../game/game_client.ts";
-import {
-  cbufAddText,
-  cbufExecute,
-  cmdExecuteString,
-  srcCommand,
-} from "../console/cmd.ts";
+import { cbufAddText, cbufExecute, cmdExecuteString } from "../console/cmd.ts";
+import { srcCommand } from "../console/cmd_state.ts";
 import { NET_CanSendMessage } from "../net/net_main.ts";
-import { K_DOWNARROW, K_ENTER, keyEvent } from "../keys/keys.ts";
+import { keyEvent } from "../keys/keys.ts";
+import { K_DOWNARROW, K_ENTER } from "../../platform/ports/input_port.ts";
 import { FL_MONSTER, sv } from "../server/server.ts";
 import { type Edict, prGetString } from "../progs/progs.ts";
 import { MOVE_NORMAL, svMoveInto, Trace } from "../server/world.ts";

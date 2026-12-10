@@ -18,7 +18,8 @@ const {
   headless_server_worker,
 } = await import("../../src/app/headless_host.ts");
 const { contentGame } = await import("../../src/app/client_games.ts");
-const { cl, cls, SIGNONS } = await import("../../src/core/client/client.ts");
+const { cl, cls } = await import("../../src/core/client/client.ts");
+const { SIGNONS } = await import("../../src/core/host/client_host.ts");
 const { cbufAddText } = await import("../../src/core/console/cmd.ts");
 const { clientHostState } = await import(
   "../../src/core/host/client_host.ts"

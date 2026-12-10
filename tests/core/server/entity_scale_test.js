@@ -13,7 +13,7 @@ import { msgState } from "../../../src/core/common/msg_state.ts";
 await import("../../../src/render/gl_rsurf.ts");
 
 const common = await import("../../../src/core/common/common.ts");
-const net = await import("../../../src/core/net/net.ts");
+const net_framing = await import("../../../src/platform/net/net_framing.ts");
 const { MAX_MSGLEN, EntityState } = await import(
   "../../../src/games/quake/quakedef.ts"
 );
@@ -35,7 +35,10 @@ const {
   svc_version,
 } = await import("../../../src/games/shared/protocol.ts");
 const client = await import("../../../src/core/client/client.ts");
-const { cl, cls, clStaticEntities, SIGNONS } = client;
+const { cl, cls, clStaticEntities } = client;
+const { SIGNONS } = await import(
+  "../../../src/core/host/client_host.ts"
+);
 const engine_defs = await import("../../../src/core/common/engine_defs.ts");
 const { clEntityScale, clParseServerMessage, clSetProtocol, clIcaro } =
   await import("../../../src/core/client/cl_parse.ts");
@@ -110,9 +113,9 @@ function setEffects(ed, trail, emit) {
 // Restores the client state it touches.
 function clientParse(optional, write, check) {
   const saved = {
-    data: net.net_message.data,
-    maxsize: net.net_message.maxsize,
-    cursize: net.net_message.cursize,
+    data: net_framing.net_message.data,
+    maxsize: net_framing.net_message.maxsize,
+    cursize: net_framing.net_message.cursize,
     common: msgState.net_message,
     protocol: cl.protocol,
     signon: cls.signon,
@@ -121,27 +124,27 @@ function clientParse(optional, write, check) {
   };
 
   try {
-    msgState.net_message = net.net_message;
-    net.net_message.data = new Uint8Array(net.NET_MAXMESSAGE);
-    net.net_message.maxsize = net.NET_MAXMESSAGE;
-    common.szClear(net.net_message);
+    msgState.net_message = net_framing.net_message;
+    net_framing.net_message.data = new Uint8Array(net_framing.NET_MAXMESSAGE);
+    net_framing.net_message.maxsize = net_framing.NET_MAXMESSAGE;
+    common.szClear(net_framing.net_message);
     clSetProtocol(PROTOCOL_ICARO, 0);
     clIcaro.optional.length = 0;
     clIcaro.optional.push(...optional);
-    common.msgWriteByte(net.net_message, svc_version);
-    common.msgWriteLong(net.net_message, PROTOCOL_ICARO);
-    write(net.net_message);
+    common.msgWriteByte(net_framing.net_message, svc_version);
+    common.msgWriteLong(net_framing.net_message, PROTOCOL_ICARO);
+    write(net_framing.net_message);
     clParseServerMessage();
     assertEqual(
       msgState.msgReadCount,
-      net.net_message.cursize,
+      net_framing.net_message.cursize,
       "client read the whole message",
     );
     check();
   } finally {
-    net.net_message.data = saved.data;
-    net.net_message.maxsize = saved.maxsize;
-    net.net_message.cursize = saved.cursize;
+    net_framing.net_message.data = saved.data;
+    net_framing.net_message.maxsize = saved.maxsize;
+    net_framing.net_message.cursize = saved.cursize;
     msgState.net_message = saved.common;
     clSetProtocol(PROTOCOL_ICARO, 0);
     cl.protocol = saved.protocol;
@@ -195,7 +198,11 @@ Deno.test("ENTSCALE_ENCODE matches QuakeSpasm's macro, 0 meaning 1", () => {
 });
 
 Deno.test("entities and entity states default to ENTSCALE_DEFAULT", () => {
-  assertEqual(new client.Entity().scale, ENTSCALE_DEFAULT, "client entity");
+  assertEqual(
+    new engine_defs.Entity().scale,
+    ENTSCALE_DEFAULT,
+    "client entity",
+  );
   assertEqual(
     new engine_defs.Entity().scale,
     ENTSCALE_DEFAULT,

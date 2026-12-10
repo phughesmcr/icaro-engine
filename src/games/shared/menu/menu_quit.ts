@@ -13,7 +13,7 @@ import {
   K_RIGHTARROW,
   K_UPARROW,
   key_menu,
-} from "../../../core/keys/keys.ts";
+} from "../../../platform/ports/input_port.ts";
 import { localServer } from "../../../core/host/local_server.ts";
 import { _vid, M_DrawTextBox, M_Print } from "./menu_draw.ts";
 import { menu_game } from "./menu_game.ts";

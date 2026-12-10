@@ -38,11 +38,11 @@ import {
   clrPhase,
 } from "./cl_reconnect.ts";
 import {
-  Cvar,
   cvarRegisterVariable,
   cvarRestoreServerChanges,
   cvarVariableValue,
 } from "../console/cvar.ts";
+import { Cvar } from "../console/cvar_registry.ts";
 import { cmdAddCommand } from "../console/cmd.ts";
 import { cbufInsertText } from "../console/cmd.ts";
 import {
@@ -75,9 +75,6 @@ import {
 } from "./cl_parse.ts";
 import {
   Beam,
-  ca_connected,
-  ca_dedicated,
-  ca_disconnected,
   cl,
   CL_INITIAL_ENTITIES,
   clBeams,
@@ -90,29 +87,34 @@ import {
   clStaticEntities,
   clTempEntities,
   clVisedicts,
-  DLight,
-  Entity,
   LightStyle,
   MAX_BEAMS,
   MAX_CL_LIGHTSTYLES,
-  MAX_DEMOS,
-  MAX_DLIGHTS,
   MAX_EFRAGS,
   MAX_TEMP_ENTITIES,
-  MAX_VISEDICTS,
   NUM_CSHIFTS,
-  SIGNONS,
   Usercmd,
 } from "./client.ts";
+import {
+  ca_connected,
+  ca_dedicated,
+  ca_disconnected,
+  MAX_DEMOS,
+  SIGNONS,
+} from "../host/client_host.ts";
 import { EF_BLUE, EF_RED, mod_alias } from "../model/mod_types.ts";
 import {
+  DLight,
+  Entity,
   LERP_FINISH,
   LERP_MOVESTEP,
   LERP_RESETANIM,
   LERP_RESETANIM2,
   LERP_RESETMOVE,
+  MAX_DLIGHTS,
   MAX_EDICTS,
   MAX_SCOREBOARD,
+  MAX_VISEDICTS,
 } from "../common/engine_defs.ts";
 import {
   anglemod,
@@ -156,7 +158,6 @@ import {
 } from "../draw/gl_screen.ts";
 import { sStopAllSounds } from "../sound/snd_dma.ts";
 import { CDAudio_Stop } from "../../platform/ports/audio_port.ts";
-import { key_menu } from "../keys/keys.ts";
 import { vResetEffects, vResetPunchAngles, vUsePrediction } from "./view.ts";
 import { Sys_FloatTime, Sys_PageURL } from "../../platform/sys.ts";
 import {
@@ -2073,6 +2074,7 @@ import {
 import {
   IN_Move,
   INPUT_RegisterPort,
+  key_menu,
 } from "../../platform/ports/input_port.ts";
 import { hostTiming } from "../host/host_state.ts";
 import { keyState } from "../keys/key_state.ts";

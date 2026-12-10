@@ -3,7 +3,13 @@
 
 import { cbufAddText } from "../../../core/console/cmd.ts";
 import { hostTiming } from "../../../core/host/host_state.ts";
+import { keyIsDown, keySetBinding } from "../../../core/keys/keys.ts";
 import {
+  keybindings,
+  keyKeynumToString,
+} from "../../../core/keys/key_tables.ts";
+import {
+  gamepadAltKey,
   K_BACKSPACE,
   K_DEL,
   K_DOWNARROW,
@@ -15,14 +21,7 @@ import {
   K_RIGHTARROW,
   K_UPARROW,
   key_menu,
-  keyIsDown,
-  keySetBinding,
-} from "../../../core/keys/keys.ts";
-import {
-  keybindings,
-  keyKeynumToString,
-} from "../../../core/keys/key_tables.ts";
-import { gamepadAltKey } from "../../../platform/ports/input_port.ts";
+} from "../../../platform/ports/input_port.ts";
 import { M_UpdateHover } from "./menu_dispatch.ts";
 import {
   M_DrawCharacter,

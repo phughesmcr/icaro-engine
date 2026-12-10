@@ -11,7 +11,7 @@ await import("../../../src/render/gl_rsurf.ts");
 
 const cmd = await import("../../../src/core/console/cmd.ts");
 const cvar = await import("../../../src/core/console/cvar.ts");
-const keys = await import("../../../src/core/keys/keys.ts");
+const input_port = await import("../../../src/platform/ports/input_port.ts");
 await import("../../../src/core/host/host.ts");
 const cl_input = await import("../../../src/core/client/cl_input.ts");
 const input = await import("../../../src/platform/browser/in_web.ts");
@@ -94,7 +94,7 @@ Deno.test("gamepad look clamps pitch to cl_maxpitch", () => {
   const oldDest = keyState.keyDest;
 
   try {
-    keyState.keyDest = keys.key_game;
+    keyState.keyDest = input_port.key_game;
     hostTiming.hostFrametime = 1;
 
     withPitchLimits("85", "-70", () => {

@@ -55,8 +55,8 @@ import type { SW_Mount } from "./server_worker_protocol.ts";
 import { SCR_ModalMessage, SCR_SetA11yHook } from "../core/draw/gl_screen.ts";
 import { clSetPrintHook } from "../core/client/cl_parse.ts";
 import { keyState } from "../core/keys/key_state.ts";
-import { key_menu } from "../core/keys/keys.ts";
-import { SIGNONS } from "../core/host/client_host.ts";
+import { key_menu } from "../platform/ports/input_port.ts";
+import { ca_connected, SIGNONS } from "../core/host/client_host.ts";
 import {
   STAT_HEALTH,
   STAT_MONSTERS,
@@ -80,7 +80,7 @@ import {
   NET_UnconfirmedLobby,
 } from "../core/net/net_main.ts";
 import { NET_RegisterBrowserTransports } from "./net_browser.ts";
-import { ca_connected, cl, cls } from "../core/client/client.ts";
+import { cl, cls } from "../core/client/client.ts";
 import { sv } from "../core/server/server.ts";
 import { R_CreateBrowserRenderer } from "./render_browser.ts";
 import {

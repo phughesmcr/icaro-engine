@@ -27,7 +27,8 @@ import {
   NET_QueryRooms,
   NET_RoomURL,
 } from "../net/net_main.ts";
-import { cl, cls, SIGNONS } from "./client.ts";
+import { cl, cls } from "./client.ts";
+import { SIGNONS } from "../host/client_host.ts";
 import {
   cl_color,
   cl_name,

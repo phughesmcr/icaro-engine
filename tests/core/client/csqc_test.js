@@ -30,9 +30,8 @@ import {
   cbufExecute,
   cmdExecuteString,
   cmdFindCommand,
-  srcCommand,
 } from "../../../src/core/console/cmd.ts";
-import { cmdState } from "../../../src/core/console/cmd_state.ts";
+import { cmdState, srcCommand } from "../../../src/core/console/cmd_state.ts";
 import {
   cvarFindVar,
   cvarRestoreServerChanges,
@@ -43,8 +42,11 @@ import { COM_AddVirtualFile } from "../../../src/core/pak/pak.ts";
 import { pr_checkextension } from "../../../src/core/progs/pr_builtins.ts";
 import { clQcvm, qcvm, svQcvm } from "../../../src/core/progs/progs_state.ts";
 import { PROGHEADER_CRC } from "../../../src/core/server/progdefs.ts";
-import { K_F11, K_F12 } from "../../../src/platform/ports/input_port.ts";
-import { key_menu } from "../../../src/core/keys/keys.ts";
+import {
+  K_F11,
+  K_F12,
+  key_menu,
+} from "../../../src/platform/ports/input_port.ts";
 import { keybindings } from "../../../src/core/keys/key_tables.ts";
 import { keyState } from "../../../src/core/keys/key_state.ts";
 import {

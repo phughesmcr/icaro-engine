@@ -6,6 +6,7 @@ await import("../../../src/render/gl_rsurf.ts");
 const common = await import("../../../src/core/common/common.ts");
 await import("../../../src/core/pak/pak.ts");
 const cmd = await import("../../../src/core/console/cmd.ts");
+const cmd_state = await import("../../../src/core/console/cmd_state.ts");
 const zone = await import("../../../src/core/common/zone.ts");
 const host_cmd = await import("../../../src/core/host/host_cmd.ts");
 const { quakeGame } = await import("../../../src/games/quake/game.ts");
@@ -25,6 +26,9 @@ const sprintf_ns = await import("../../../src/core/console/sprintf.ts");
 const cbuf = await import("../../../src/core/console/cbuf.ts");
 const cmdArgs = await import("../../../src/core/console/cmd_args.ts");
 const cvar = await import("../../../src/core/console/cvar.ts");
+const cvar_registry = await import(
+  "../../../src/core/console/cvar_registry.ts"
+);
 const { cmdState } = await import("../../../src/core/console/cmd_state.ts");
 const { cvarState } = await import("../../../src/core/console/cvar_state.ts");
 const { conState } = await import("../../../src/core/console/con_state.ts");
@@ -121,7 +125,7 @@ Deno.test("Cmd_FindCommand picks the newest registration ignoring case, and Cmd_
       "zz_casecmd",
       "newest wins",
     );
-    cmd.cmdExecuteString("ZZ_CASECMD", cmd.srcCommand);
+    cmd.cmdExecuteString("ZZ_CASECMD", cmd_state.srcCommand);
     assertEqual(hits.join(","), "newer", "runs newest");
 
     cmd.cmdRemoveCommand("zz_casecmd");
@@ -130,7 +134,7 @@ Deno.test("Cmd_FindCommand picks the newest registration ignoring case, and Cmd_
       "zz_CaseCmd",
       "older twin restored",
     );
-    cmd.cmdExecuteString("zz_casecmd", cmd.srcCommand);
+    cmd.cmdExecuteString("zz_casecmd", cmd_state.srcCommand);
     assertEqual(hits.join(","), "newer,older", "runs restored twin");
 
     cmd.cmdRemoveCommand("zz_CaseCmd");
@@ -441,7 +445,7 @@ Deno.test("isolated ConsoleSystem instances do not interfere with each other or 
   a.cmds.addCommand("iso_cmd", () => {
     seenOnA.push(a.cmds.line.argv(1));
   });
-  const isoVar = new cvar.Cvar("iso_var", "10");
+  const isoVar = new cvar_registry.Cvar("iso_var", "10");
   a.cvars.registerVariable(isoVar);
   a.cmds.executeString('alias iso_alias "echo from_alias"');
 
@@ -554,8 +558,14 @@ Deno.test("CommandBuffer with injected printf routes overflow without leaking to
 Deno.test("CommandSystem re-entrant cbufExecute preserves scratch buffer and execution contexts", () => {
   const sys = new ConsoleSystem();
   sys.cmds.init();
-  const localVar = new cvar.Cvar("reent_local", "0");
-  const srvVar = new cvar.Cvar("reent_srv", "0", false, false, SERVER_OK);
+  const localVar = new cvar_registry.Cvar("reent_local", "0");
+  const srvVar = new cvar_registry.Cvar(
+    "reent_srv",
+    "0",
+    false,
+    false,
+    SERVER_OK,
+  );
   sys.cvars.registerVariable(localVar);
   sys.cvars.registerVariable(srvVar);
 

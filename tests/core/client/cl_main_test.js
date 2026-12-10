@@ -29,6 +29,7 @@ const { cls, cl, clEntities } = await import(
 );
 const { TC_BindClientHost } = await import("../../support/client_host_bind.js");
 const cmd = await import("../../../src/core/console/cmd.ts");
+const cmd_state = await import("../../../src/core/console/cmd_state.ts");
 const { HOST_NETINTERVAL } = await import("../../../src/core/host/host.ts");
 const {
   clGetEntityFrame,
@@ -48,7 +49,6 @@ const cl_frame = await import("../../../src/core/client/cl_frame.ts");
 const { clKeepaliveMessage } = await import(
   "../../../src/core/client/cl_parse.ts"
 );
-const client = await import("../../../src/core/client/client.ts");
 
 Deno.test("remote client state changes invalidate map-owned models", () => {
   const brush = Mod_FindName("__test_remote_clear_brush.bsp");
@@ -117,7 +117,7 @@ Deno.test("entities lists an entity with an unknown model index", () => {
     // what cl.modelPrecache[n] gives for an index past its end: printed as
     // EMPTY, not read as a model
     clEntities[0].model = undefined;
-    cmd.cmdExecuteString("entities", cmd.srcCommand);
+    cmd.cmdExecuteString("entities", cmd_state.srcCommand);
   } finally {
     cl.numEntities = saved.num;
     clEntities[0].model = saved.model;
@@ -521,9 +521,12 @@ Deno.test("CL_LinkPlayers fills in the view entity without drawing it", async ()
   }
 });
 
-const { ca_connected, ca_disconnected } = client;
+const { ca_connected, ca_disconnected } = await import(
+  "../../../src/core/host/client_host.ts"
+);
 
 const net = await import("../../../src/core/net/net.ts");
+const net_framing = await import("../../../src/platform/net/net_framing.ts");
 
 const { szAlloc, szClear, szWrite } = await import(
   "../../../src/core/common/common.ts"
@@ -583,9 +586,9 @@ function withFakeServer(queue, fn) {
     svactive: sv.active,
   };
   const savedMessage = {
-    data: net.net_message.data,
-    maxsize: net.net_message.maxsize,
-    cursize: net.net_message.cursize,
+    data: net_framing.net_message.data,
+    maxsize: net_framing.net_message.maxsize,
+    cursize: net_framing.net_message.cursize,
   };
   const savedCommonMessage = msgState.net_message;
   const savedClientMessage = {
@@ -602,8 +605,8 @@ function withFakeServer(queue, fn) {
         return 0;
       }
       const msg = queue.shift();
-      szClear(net.net_message);
-      szWrite(net.net_message, msg.bytes, msg.bytes.length);
+      szClear(net_framing.net_message);
+      szWrite(net_framing.net_message, msg.bytes, msg.bytes.length);
       return msg.reliable ? 1 : 2;
     },
     QSendMessage(_sock, data) {
@@ -629,9 +632,9 @@ function withFakeServer(queue, fn) {
     sv.active = false;
     szAlloc(cls.message, 1024);
 
-    msgState.net_message = net.net_message;
-    net.net_message.data = new Uint8Array(1024);
-    net.net_message.maxsize = 1024;
+    msgState.net_message = net_framing.net_message;
+    net_framing.net_message.data = new Uint8Array(1024);
+    net_framing.net_message.maxsize = 1024;
 
     fn();
     return sent;
@@ -647,9 +650,9 @@ function withFakeServer(queue, fn) {
     cls.message.data = savedClientMessage.data;
     cls.message.maxsize = savedClientMessage.maxsize;
     szClear(cls.message);
-    net.net_message.data = savedMessage.data;
-    net.net_message.maxsize = savedMessage.maxsize;
-    net.net_message.cursize = savedMessage.cursize;
+    net_framing.net_message.data = savedMessage.data;
+    net_framing.net_message.maxsize = savedMessage.maxsize;
+    net_framing.net_message.cursize = savedMessage.cursize;
     msgState.net_message = savedCommonMessage;
   }
 }
@@ -663,15 +666,19 @@ Deno.test("CL_KeepaliveMessage reads queued datagrams and sends a nop", () => {
 
   const sent = withFakeServer(queue, () => {
     // the message being parsed (clParseServerInfo's)
-    szClear(net.net_message);
-    szWrite(net.net_message, new Uint8Array([9, 8, 7]), 3);
+    szClear(net_framing.net_message);
+    szWrite(net_framing.net_message, new Uint8Array([9, 8, 7]), 3);
 
     clKeepaliveMessage();
 
     assertEqual(queue.length, 0, "queued messages read");
-    assertEqual(net.net_message.cursize, 3, "net_message size restored");
     assertEqual(
-      Array.from(net.net_message.data.subarray(0, 3)).join(","),
+      net_framing.net_message.cursize,
+      3,
+      "net_message size restored",
+    );
+    assertEqual(
+      Array.from(net_framing.net_message.data.subarray(0, 3)).join(","),
       "9,8,7",
       "net_message data restored",
     );
@@ -688,7 +695,7 @@ Deno.test("CL_KeepaliveMessage errors on a reliable message", () => {
   // hostError disconnects through the ClientHost hostInit installs
   const unbind = TC_BindClientHost({ clDisconnect });
   withFakeServer(queue, () => {
-    szClear(net.net_message);
+    szClear(net_framing.net_message);
     let thrown = null;
     try {
       clKeepaliveMessage();

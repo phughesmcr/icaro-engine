@@ -198,8 +198,10 @@ async function fakeCvars() {
  */
 async function signedOn() {
   const src = (globalThis as unknown as page_state_t).__icaroDevSrc;
-  const { cl, cls, SIGNONS } = await import(src + "core/client/client.ts");
-  const { ca_connected } = await import(src + "core/host/client_host.ts");
+  const { cl, cls } = await import(src + "core/client/client.ts");
+  const { ca_connected, SIGNONS } = await import(
+    src + "core/host/client_host.ts"
+  );
   return cls.state === ca_connected && cls.demoplayback === false &&
     cls.signon === SIGNONS && cl.worldmodel !== null;
 }
@@ -219,9 +221,11 @@ async function measure(
   const page = globalThis as unknown as page_state_t;
   const src = page.__icaroDevSrc;
   const { read } = await import(src + "app/dev/netplay.ts");
-  const { cl, cls, SIGNONS } = await import(src + "core/client/client.ts");
+  const { cl, cls } = await import(src + "core/client/client.ts");
   const { net_counts } = await import(src + "core/net/net.ts");
-  const { ca_connected } = await import(src + "core/host/client_host.ts");
+  const { ca_connected, SIGNONS } = await import(
+    src + "core/host/client_host.ts"
+  );
   const { STAT_HEALTH } = await import(src + "core/common/engine_defs.ts");
 
   const errors: number[] = [];

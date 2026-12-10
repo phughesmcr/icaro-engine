@@ -5,7 +5,7 @@ import { assert, assertEqual, assertJson } from "../../support/assert.js";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../../src/render/gl_rsurf.ts");
-const net = await import("../../../src/core/net/net.ts");
+const net_framing = await import("../../../src/platform/net/net_framing.ts");
 const netMain = await import("../../../src/core/net/net_main.ts");
 const net_qsocket = await import("../../../src/core/net/net_qsocket.ts");
 const diag = await import("../../../src/core/net/net_diag.ts");
@@ -31,8 +31,8 @@ const driver = {
     if (message === undefined) return 0;
     if (message.reliable) sock.receiveSequence = message.sequence;
     else sock.unreliableReceiveSequence = message.sequence;
-    common.szClear(net.net_message);
-    common.szWrite(net.net_message, new Uint8Array(8), 8);
+    common.szClear(net_framing.net_message);
+    common.szWrite(net_framing.net_message, new Uint8Array(8), 8);
     return message.reliable ? 1 : 2;
   },
   QSendMessage: (sock) => number(sock),

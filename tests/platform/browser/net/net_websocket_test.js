@@ -24,7 +24,9 @@ const { svReadClientMessage } = await import(
   "../../../../src/core/server/sv_user.ts"
 );
 const { hostState } = await import("../../../../src/core/host/host_state.ts");
-const keys = await import("../../../../src/core/keys/keys.ts");
+const input_port = await import("../../../../src/platform/ports/input_port.ts");
+// keys.ts registers the input port, which sets the key destination
+await import("../../../../src/core/keys/keys.ts");
 const { svc_disconnect, clc_disconnect, clc_move, clc_nop } = await import(
   "../../../../src/games/shared/protocol.ts"
 );
@@ -212,7 +214,7 @@ Deno.test("WS: client and server handshake and exchange reliable and unreliable 
     assertEqual(pair.server.binaryType, "arraybuffer", "server binaryType");
     assertEqual(
       serverSock.maxdatagram,
-      net.NET_MAXMESSAGE,
+      net_framing.NET_MAXMESSAGE,
       "server maxdatagram",
     );
     assertEqual(client.WS_QGetMessage(sock), 0, "client idle");
@@ -394,7 +396,7 @@ Deno.test("WS: a full server rejects with a reason and the client frees everythi
   try {
     const first = await connectClient();
     const free = freeSocketCount();
-    keyState.keyDest = keys.key_game;
+    keyState.keyDest = input_port.key_game;
 
     const pairs = useServerDriver();
     const { result, output } = await captureOutput(() =>
@@ -403,7 +405,7 @@ Deno.test("WS: a full server rejects with a reason and the client frees everythi
     assertEqual(result, null, "connect result");
     assert(output.includes("Server is full"), "reason shown: " + output);
     assertEqual(freeSocketCount(), free, "no socket leaked");
-    assertEqual(keyState.keyDest, keys.key_menu, "back in the menu");
+    assertEqual(keyState.keyDest, input_port.key_menu, "back in the menu");
     await waitFor(
       () => pairs[0].client.readyState === CLOSED,
       2000,
@@ -907,7 +909,7 @@ Deno.test("WS: a room address joins through the lobby, then connects to /room/<i
 });
 
 Deno.test("WS: a lobby error is shown to the player", async () => {
-  keyState.keyDest = keys.key_game;
+  keyState.keyDest = input_port.key_game;
   socketFactory = (url) => {
     const pair = createFakeWebSocketPair(url);
     pair.server.onmessage = () => {
@@ -930,7 +932,7 @@ Deno.test("WS: a lobby error is shown to the player", async () => {
     output.includes("Join failed: Room not found"),
     "reason shown: " + output,
   );
-  assertEqual(keyState.keyDest, keys.key_menu, "back in the menu");
+  assertEqual(keyState.keyDest, input_port.key_menu, "back in the menu");
 });
 
 Deno.test("WS: room list over the lobby socket", async () => {
@@ -1571,7 +1573,7 @@ Deno.test("WS: a NET_MAXMESSAGE (64000-byte) reliable message crosses both ways;
   const teardown = setupServer({ maxclients: 4, sockets: 10 });
   try {
     const { sock, serverSock } = await connectClient();
-    const size = net.NET_MAXMESSAGE;
+    const size = net_framing.NET_MAXMESSAGE;
     assertEqual(size, 64000, "NET_MAXMESSAGE");
 
     assertEqual(
