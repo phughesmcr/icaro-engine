@@ -9,7 +9,7 @@
  * one, switched by PR_SwitchQCVM. Deliberate deviation from Ironwail, which
  * has no active VM outside a switch: the server's is active by default.
  *
- * Origin: WinQuake/progs.h; WinQuake/pr_edict.c; WinQuake/pr_exec.c; Ironwail Quake/progs.h; Ironwail Quake/pr_edict.c
+ * Origin: WinQuake/progs.h; WinQuake/pr_edict.c; WinQuake/pr_exec.c; Ironwail Quake/progs.h; Ironwail Quake/pr_edict.c; Quakespasm-Spiked Quake/progs.h
  *
  * @module
  */
@@ -203,6 +203,19 @@ export interface qcvm_t {
    */
   pr_effects_mask: number;
   /**
+   * The progs has asked checkextension for DP_SV_ROTATINGBMODEL, so a
+   * MOVETYPE_PUSH with avelocity rotates (SV_Physics_Pusher). Cleared when
+   * a progs loads.
+   * @see Quakespasm-Spiked Quake/progs.h qcvm_t.rotatingbmodel
+   */
+  rotatingBmodel: boolean;
+  /**
+   * The once-per-progs warning that a pusher's avelocity was ignored has
+   * been printed.
+   * @see Quakespasm-Spiked Quake/progs.h qcvm_t.warned_rotatingbmodel
+   */
+  warnedRotatingBmodel: boolean;
+  /**
    * null for the server VM, whose edicts are server_context.sv's, read live
    * (PR_EdictTable, progs.ts)
    */
@@ -269,6 +282,8 @@ function PR_NewQCVM(edict_table: edict_table_t | null): qcvm_t {
     pr_xfunction: null,
     pr_xstatement: 0,
     pr_effects_mask: -1,
+    rotatingBmodel: false,
+    warnedRotatingBmodel: false,
     edict_table,
     pr_stack,
     pr_depth: 0,

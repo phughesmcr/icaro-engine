@@ -10,6 +10,7 @@ import {
   SV_Phys_TestHooks,
   SV_Physics,
   SV_Physics_Client,
+  SV_Physics_Pusher,
   SV_Physics_Step,
   SV_PushMove,
   SV_PushRotate,
@@ -58,7 +59,10 @@ import {
 import { SV_TestState } from "../../support/sv_test_state.js";
 import { qcvm } from "../../../src/core/progs/progs_state.ts";
 import { server_context } from "../../../src/core/host/server_context.ts";
-import { sizebuf_t } from "../../../src/core/common/common.ts";
+import {
+  Con_SetPrintFunctions,
+  sizebuf_t,
+} from "../../../src/core/common/common.ts";
 import {
   SV_CheckMovevars,
   SV_UpdateToReliableMessages,
@@ -652,6 +656,72 @@ Deno.test("SV_PushMove and SV_PushRotate leave a pusher with its own solid", () 
         }
       }
     } finally {
+      restore();
+    }
+  });
+});
+
+// Quakespasm-Spiked's SV_PushMove: avelocity turns a pusher only for a progs
+// that asked checkextension for DP_SV_ROTATINGBMODEL (qcvm.rotatingBmodel);
+// otherwise it is ignored, with one warning, and the pusher moves as id's.
+Deno.test("a pusher's avelocity turns it only once the progs asked for DP_SV_ROTATINGBMODEL", () => {
+  withSavedServer(() => {
+    const edicts = setupWorld(4);
+    const restore = SV_TestState({ globals: { self: 0, other: 0, time: 0 } });
+    const printed = [];
+    Con_SetPrintFunctions((fmt, ...args) => {
+      printed.push(args.length > 0 ? fmt.replace("%s", args[0]) : fmt);
+    }, null);
+    const old = {
+      frametime: host_timing.host_frametime,
+      rotating: qcvm.rotatingBmodel,
+      warned: qcvm.warnedRotatingBmodel,
+    };
+    try {
+      host_timing.host_frametime = 0.1;
+      const pusher = edicts[1];
+      pusher.v.classname = 0;
+      // turn and slide for one 0.1 s frame
+      const run = () => {
+        setBox(pusher, [0, 0, 0], 8);
+        pusher.v.angles.fill(0);
+        pusher.v.solid = SOLID_BSP;
+        pusher.v.movetype = MOVETYPE_PUSH;
+        pusher.v.velocity.set([100, 0, 0]);
+        pusher.v.avelocity.set([0, 900, 0]);
+        pusher.v.ltime = 0;
+        pusher.v.nextthink = 100;
+        SV_LinkEdict(pusher, false);
+        SV_Physics_Pusher(pusher);
+        return [pusher.v.angles[1], pusher.v.origin[0], pusher.v.ltime];
+      };
+
+      qcvm.rotatingBmodel = false;
+      qcvm.warnedRotatingBmodel = false;
+      let [yaw, x, ltime] = run();
+      assertEqual(yaw, 0, "not asked: avelocity ignored");
+      assertNear(x, 10, 1e-4, "not asked: the linear move still runs");
+      assertNear(ltime, 0.1, 1e-6, "not asked: ltime advances");
+      assertEqual(printed.length, 2, "one warning (prefix and message)");
+      assertEqual(
+        printed[1],
+        'MOVETYPE_PUSH("") has avelocity, but DP_SV_ROTATINGBMODEL is not enabled\n',
+        "warning text",
+      );
+      run();
+      assertEqual(printed.length, 2, "warned once per progs");
+
+      // origin is not checked: SV_PushRotate still drops the linear move
+      // (fidelity audit V1, a separate fix)
+      qcvm.rotatingBmodel = true;
+      [yaw, , ltime] = run();
+      assertNear(yaw, 90, 1e-4, "asked: the pusher turns");
+      assertNear(ltime, 0.1, 1e-6, "asked: ltime advances");
+    } finally {
+      host_timing.host_frametime = old.frametime;
+      qcvm.rotatingBmodel = old.rotating;
+      qcvm.warnedRotatingBmodel = old.warned;
+      Con_SetPrintFunctions(null, null);
       restore();
     }
   });

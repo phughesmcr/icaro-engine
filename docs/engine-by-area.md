@@ -250,7 +250,7 @@ Ironwail, and sezero QuakeSpasm passes.
 | Engine | Status | Where | Gap | In src/ |
 | --- | --- | --- | --- | --- |
 | QuakeSpasm-Spiked | Not ported | movement cvars | sv_nqplayerphysics, pm_bunny*, pm_slidefix, and sv_airaccelerate. Also: pm_bunny and pm_slidefix are client prediction. sv_nqplayerphysics and sv_airaccelerate are server movement, so the row stays here. | cl_nopred is ported in cl_main.ts. Those cvars are not. |
-| FTE | Not ported | sv_phys.c | sv_gameplayfix_* suite: stepdown, trappedwithin, multiplethinks, honest tracelines, and setmodelrealbox. | Distinct from the Ironwail cvars sv_gameplayfix_elevators and sv_gameplayfix_random. |
+| FTE | Not ported | sv_phys.c | sv_gameplayfix_* suite: stepdown, trappedwithin, multiplethinks, and honest tracelines. | Distinct from the Ironwail cvars sv_gameplayfix_elevators and sv_gameplayfix_random. setmodelrealbox is not needed: setmodel gives an alias model its real bounds, as QuakeSpasm (Mod_CalcAliasBounds). |
 | FTE | Not ported | EXT_DIMENSION_* | EXT_DIMENSION_* visibility layers. Also: An extension name with no builtin row of its own. Visibility would also change what the renderer draws. Counted with the server because it selects which entities exist. | Not in src/. |
 | FTE | Not ported | specs/spawning-entities-from-external-bsps.md | Spawning entities from external BSPs. Also: Loading the BSP is the model path. This gap is spawning entities from that model. | This is not BSP2. BSP2 is ported. |
 
@@ -262,7 +262,8 @@ Noclip. These are in src/, so they are confirmation items, not gap rows.
 Source: Ironwail /tmp/ironwail/Quake and QuakeSpasm /tmp/quakespasm/Quake,
 compared with src/ Origin headers and symbol searches, December 2026.
 
-QuakeSpasm-Spiked: trigger-touch fix in world.ts. These are in src/, so they are
+QuakeSpasm-Spiked: trigger-touch fix in world.ts, sv_aim's default of 1
+(autoaim off, also QuakeSpasm and Ironwail). These are in src/, so they are
 confirmation items, not gap rows.
 
 Source: Shpoike/Quakespasm qsrebase and fte-team/fteqw, compared with src/,
@@ -340,13 +341,13 @@ Ironwail, and sezero QuakeSpasm passes.
 
 | Engine | Status | Where | Gap | In src/ |
 | --- | --- | --- | --- | --- |
-| QSS and FTE | Partial | pr_builtins.ts | PF_checkextension returns true only for FTE_QC_CHECKCOMMAND. Mods that gate on FRIK_FILE, DP_QC_*, EXT_CSQC, or DP_SV_ROTATINGBMODEL still take the fallback. Also: The rotating push is server physics and is already in. This row is the extension check. | Many of those builtins already exist. Rotating .avelocity push is in sv_phys.ts. DP_SV_ROTATINGBMODEL physics is in; the extension check still returns false. |
+| QSS and FTE | Partial | pr_builtins.ts | PF_checkextension returns true only for FTE_QC_CHECKCOMMAND. Mods that gate on FRIK_FILE, DP_QC_*, EXT_CSQC, or DP_SV_ROTATINGBMODEL still take the fallback. Also: The rotating push is server physics and is already in. This row is the extension check. | Many of those builtins already exist. Rotating .avelocity push is in sv_phys.ts. As in QSS (PR_CanPushRotate), a progs that asks for DP_SV_ROTATINGBMODEL turns it on; otherwise avelocity is ignored, with one warning. The check still answers false, because world.ts doesn't clip rotated brush models. |
 | QSS and FTE | Not ported | pr_cmds.ts | tracebox (#90; QSS pr_ext.c PF_tracebox, FTE PF_traceboxdp), and FTE's PF_svtraceline, which passes its third argument whole to World_Move as MOVE_* bits (3 world only, 4 model meshes, 16 triggers, 32 everything, 64 lag-compensated, 128 entity chain, 256 other only), takes self as the ignore entity in a 3-argument call and mins/maxs in a 6-argument call, and sets trace_endcontents, trace_surfaceflags, trace_dphittexturename and the other DP/FTE trace globals. Also: QSS keeps id's four arguments (SV_Move uses type & 3, plus MOVE_HITALLCONTENTS 1<<9). The trace runs in server world collision. The missing piece is the builtin. | traceline takes id's four arguments (v1, v2, nomonsters, ignore entity) and zeroes NaN vectors, as QuakeSpasm does; nomonsters goes to SV_Move unmasked, whose === tests make 3, or 1 with a higher bit set, a normal trace that hits monsters (FTE: world only). Only id's trace globals are set. No tracebox. |
 | QSS and FTE | Not ported | file builtins | fopen, whichpack, and search_begin. | No file-IO builtins of that set. |
 | QSS and FTE | Not ported | find builtins | findfloat, findchain, findflags, findradius_list, and copyentity. | findradius still uses .chain. |
 | QSS and FTE | Not ported | bitshift | bitshift. | Not in the builtin set. |
 | QSS and FTE | Partial | cl_csqc.ts | Missing renderscene, setproperty, getentity, getinputstate, runstandardplayerphysics, UpdateView, InputEvent, Parse_Event, Parse_Damage, Parse_Print, particleeffectnum, setattachment, and getentitytoken. Also: renderscene would be the renderer, and input would be the client. The missing calls are the client progs VM. | CSQC is HUD-only: CSQC_Init, DrawHud, DrawScores, Shutdown, plus draw and stat builtins. |
-| QuakeSpasm-Spiked | Not ported | pr_ext.c | multicast, infokey, registercvar, forceinfokey, and globalstat. Also: registercvar writes a cvar. infokey reads net userinfo. The row is the builtin set. | Not in the builtin set. |
+| QuakeSpasm-Spiked | Not ported | pr_ext.c | multicast, registercvar, forceinfokey, and globalstat. Also: registercvar writes a cvar. The row is the builtin set. | Not in the builtin set. infokey (#80, as QSS) and infokeyf are in pr_cmds.ts. |
 | QuakeSpasm-Spiked | Not ported | pr_ext.c | infoadd, infoget, strncmp, strpad, checkbuiltin, and builtin_find. | Not in the builtin set. |
 | QuakeSpasm-Spiked | Not ported | menu.c | MenuQC, a third VM (cls.menu_qcvm, m_draw, m_toggle). Also: The client menu under Client stays the C menu. This row is the third progs VM. | No menu_qcvm in src/. |
 | QSS and FTE | Not ported | QSS pr_ext.c, FTE pr_cmds.c | te_gunshot, te_spark, and the other QC temp-entity helpers (QSS registers #405 to 433 as well as FTE). Also: The effects would be temp entities on the client. The gap is the builtin set. | Not in the builtin set. |
@@ -375,7 +376,8 @@ December 2026, on top of the earlier WinQuake (127 .c), QuakeWorld (109 .c),
 Ironwail, and sezero QuakeSpasm passes.
 
 FTE: core SSQC, Ironwail-class extension builtins that are implemented, HUD
-CSQC, numeric clientstat. These are in src/, so they are confirmation items, not
+CSQC, numeric clientstat, ftos and vtos number formats (Q_ftoa; the
+pr_brokenfloatconvert cvar restores id's %5.1f). These are in src/, so they are confirmation items, not
 gap rows.
 
 Source: Shpoike/Quakespasm qsrebase and fte-team/fteqw, compared with src/,
@@ -384,8 +386,9 @@ Ironwail, and sezero QuakeSpasm passes.
 
 ### Undecided
 
-These comparisons stayed open, so they are not rows. Whether a given mod sets
-.avelocity only after checkextension is open.
+These comparisons stayed open, so they are not rows. None is open for this
+area: a pusher's .avelocity turns it only after the progs asks
+checkextension for DP_SV_ROTATINGBMODEL, as in QSS.
 
 ## Net
 

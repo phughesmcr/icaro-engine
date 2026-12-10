@@ -716,6 +716,7 @@ export const ORIGIN_ENGINES = [
   "QuakeSpasm",
   "Ironwail",
   "Quakespasm-Spiked",
+  "FTEQW",
 ];
 
 const PATH = "[\\w.-]+(?:/[\\w.-]+)*";
@@ -725,13 +726,14 @@ const SOURCE_FORMATS = [
   ["QuakeSpasm", new RegExp(`^QuakeSpasm (?:Quake|Misc)/${PATH}$`)],
   ["Ironwail", new RegExp(`^Ironwail Quake/${PATH}$`)],
   ["Quakespasm-Spiked", new RegExp(`^Quakespasm-Spiked Quake/${PATH}$`)],
+  ["FTEQW", new RegExp(`^FTEQW engine/${PATH}$`)],
 ];
 
 /**
  * The engine an Origin source names, or null when it doesn't fit
  * `<engine> <path in its repository>`: `WinQuake/cmd.c`,
  * `QW/client/pmove.c`, `QuakeSpasm Quake/image.c`, `Ironwail Quake/gl_fog.c`,
- * `Quakespasm-Spiked Quake/cvar.c`.
+ * `Quakespasm-Spiked Quake/cvar.c`, `FTEQW engine/common/common.c`.
  */
 export function originEngine(source) {
   for (const [engine, re] of SOURCE_FORMATS) {

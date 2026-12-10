@@ -2089,13 +2089,15 @@ export function Touch_Frame(): void {
 // player); an online room runs its own.
 
 // sv_aim for each level, about 0, 14, 22, 30 and 37 degrees each side;
-// level 2 is Quake's default
+// level 2 is id's default (0.93). sv_aim itself defaults to 1, autoaim off,
+// as QuakeSpasm-Spiked (sv_main.ts)
 const AIM_ASSIST_CONES = [1, 0.97, 0.93, 0.87, 0.8];
 const AIM_ASSIST_DEFAULT = 2;
 
 // The level last written to sv_aim. Starting at the default means a player
-// who never moves the slider keeps sv_aim as the console or a config set it,
-// and a saved level other than the default is applied on the first frame.
+// who never moves the slider keeps sv_aim as the console or a config set it
+// (so autoaim stays off while the slider shows level 2), and a saved level
+// other than the default is applied on the first frame.
 // The Local game page's Autoaim row (menu_cvars.ts) writes sv_aim too; the
 // one changed last wins, as with a console sv_aim.
 let aimAssistApplied = AIM_ASSIST_DEFAULT;

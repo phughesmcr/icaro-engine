@@ -464,8 +464,12 @@ Deno.test("finaleFinished returns false", () => {
   const restore = setup();
 
   try {
+    // numberless, as in Quakespasm-Spiked: #79 is not finaleFinished
+    const finaleFinished = pr_extbuiltins.find((row) =>
+      row[0] === "ex_finalefinished"
+    )[1];
     qcvm.pr_globals_float[OFS_RETURN] = 5;
-    call(79);
+    finaleFinished();
     assertEqual(retF(), 0, "finaleFinished");
   } finally {
     restore();
@@ -556,6 +560,7 @@ Deno.test('PR_InitProgsBuiltins binds "= #0" functions by name', () => {
       "localsound",
       "ex_bprint",
       "ex_localsound",
+      "ex_finaleFinished",
     ];
     const functions = [makeFunction(0)];
     for (const name of names) {
@@ -571,26 +576,32 @@ Deno.test('PR_InitProgsBuiltins binds "= #0" functions by name', () => {
     assertEqual(functions[3].first_statement, -1, "makevectors");
     assertEqual(functions[4].first_statement, 0, "unknown name");
     assertEqual(functions[5].first_statement, 0, "function with locals");
-    assertEqual(
-      functions[6].first_statement,
-      -80,
-      "localsound is bound to its slot",
-    );
-    assertEqual(
-      qcvm.pr_builtins[80] !== qcvm.pr_builtins[0],
-      true,
-      "localsound slot is not PF_Fixme",
-    );
+    // Quakespasm-Spiked has no plain "localsound"; #80 is infokey
+    assertEqual(functions[6].first_statement, 0, "localsound: no such name");
     assertEqual(functions[7].first_statement, -1277, "ex_bprint");
     assertEqual(
       qcvm.pr_builtins[1277],
       qcvm.pr_builtins[23],
       "ex_bprint is bprint",
     );
+    assertEqual(functions[8].first_statement, -1272, "ex_localsound");
     assertEqual(
-      qcvm.pr_builtins[-functions[8].first_statement],
-      qcvm.pr_builtins[80],
+      qcvm.pr_builtins[1272],
+      pr_extbuiltins.find((row) => row[0] === "ex_localsound")[1],
       "ex_localsound is localsound",
+    );
+    assertEqual(
+      qcvm.pr_builtins[1272] !== qcvm.pr_builtins[80],
+      true,
+      "ex_localsound is not #80",
+    );
+    // the re-release's spelling; #79 is unassigned, as in Quakespasm-Spiked
+    const finale = -functions[9].first_statement;
+    assertEqual(finale > 80, true, "ex_finaleFinished: a numberless slot");
+    assertEqual(
+      qcvm.pr_builtins[finale],
+      pr_extbuiltins.find((row) => row[0] === "ex_finalefinished")[1],
+      "ex_finaleFinished is finaleFinished",
     );
   } finally {
     restore();

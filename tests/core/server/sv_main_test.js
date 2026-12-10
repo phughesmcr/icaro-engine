@@ -36,6 +36,7 @@ import {
 } from "../../../src/core/server/sv_phys.ts";
 import { sv_altnoclip } from "../../../src/core/server/sv_user.ts";
 import {
+  sv_aim,
   SV_CheckMovevars,
   SV_ClearDatagram,
   SV_ClientDatagramSize,
@@ -69,6 +70,14 @@ import {
 } from "../../../src/core/host/host.ts";
 import { SV_RunClients } from "../../../src/core/server/sv_user.ts";
 import { SV_TestState } from "../../support/sv_test_state.js";
+
+// QuakeSpasm and Quakespasm-Spiked's "1" ("ericw -- turn autoaim off by
+// default. was 0.93"): PF_aim finds no target, so shots go where the player
+// looks
+Deno.test("sv_aim defaults to 1, autoaim off", () => {
+  assertEqual(sv_aim.string, "1", "sv_aim");
+  assertEqual(sv_aim.value, 1, "sv_aim value");
+});
 
 Deno.test("SV_StartSound encodes the source edict index", () => {
   const oldProgsSV = server_context.sv;

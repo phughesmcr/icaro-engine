@@ -158,11 +158,20 @@ rg -il 'ironwail|quakespasm|fitzquake|johnfitz' src server
   (file header). Source:
   [sezero/quakespasm](https://github.com/sezero/quakespasm).
 - **Quakespasm-Spiked, Spike.** `mod_alias.ts` and `mod_brush.ts` cite it for two features (holey
-  alias skins and the water visibility check), and `world.ts` credits Spike for
-  a fix taken by way of Ironwail. Licence:
+  alias skins and the water visibility check), `pr_cmds.ts` for `infokey` and
+  the numbers of builtins #79 and #80, `sv_phys.ts` and `pr_builtins.ts` for
+  rotating pushers only after `DP_SV_ROTATINGBMODEL` is asked for, and
+  `sv_main.ts` for the `sv_aim` default; `world.ts` credits Spike for a fix
+  taken by way of Ironwail. Licence:
   [GPL version 2 or later](https://github.com/Shpoike/Quakespasm/blob/4c0c55f7830715cf8670f586c7be01ebce262d23/Quake/gl_model.c#L1-L22)
   (file headers). Source:
   [Shpoike/Quakespasm](https://github.com/Shpoike/Quakespasm).
+- **FTEQW, the FTE team.** `pr_builtins.ts` ports its `Q_ftoa` and the
+  `ftos` and `vtos` number formats, with the `pr_brokenfloatconvert` cvar.
+  Licence:
+  [GPL version 2 or later](https://github.com/fte-team/fteqw/blob/f09ac7cccd2d713ddf881d3f1324703082c2cfe4/engine/common/common.c#L1-L19)
+  (file headers). Source:
+  [fte-team/fteqw](https://github.com/fte-team/fteqw).
 - **DarkPlaces `sprintf`.** `pr_sprintf.ts` ports Ironwail's
   `PF_sprintf_internal`, which its header traces to DarkPlaces' `VM_sprintf`.
   Licence: DarkPlaces'

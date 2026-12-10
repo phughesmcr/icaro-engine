@@ -64,7 +64,9 @@ this doc is the older snapshot.
   - 23, store wrappers: not built. It needs the maintainer's store accounts.
   - 24, aim assist (#250): the Touch Controls page's Aim Assist slider
     (`touch_aimassist` 0–4, default 2) sets `sv_aim` (1 to 0.8; level 2 is
-    Quake's 0.93). Only the browser's own server reads `sv_aim`, so it does
+    id's 0.93). It writes only when the level changes, and `sv_aim` defaults
+    to 1 (autoaim off, as QuakeSpasm-Spiked), so autoaim stays off until the
+    slider moves. Only the browser's own server reads `sv_aim`, so it does
     nothing in a lobby room, and `PF_aim` adjusts only pitch, so the help is
     vertical.
 - **Confirmed bugs:** each has a fix in `dev`: B1 #180, B2 #210, B3 #208, B4 and

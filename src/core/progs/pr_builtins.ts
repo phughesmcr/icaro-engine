@@ -6,7 +6,7 @@
  * table and the server-only builtins are in src/core/server/pr_cmds.ts, which
  * the client may not import (docs/design/csqc-design-2026-12.md).
  *
- * Origin: WinQuake/pr_cmds.c; Ironwail Quake/pr_cmds.c; Ironwail Quake/pr_exec.c
+ * Origin: WinQuake/pr_cmds.c; Ironwail Quake/pr_cmds.c; Ironwail Quake/pr_exec.c; Quakespasm-Spiked Quake/pr_ext.c; FTEQW engine/common/pr_bgcmd.c; FTEQW engine/common/common.c
  *
  * @module
  */
@@ -211,15 +211,112 @@ export function PF_dprint(): void {
   Con_DPrintf("%s", PF_VarString(0));
 }
 
-// ftos/vtos return a temp string in pr_strings space (PR_SetTempString)
+/**
+ * 1 brings back id's "%5.1f" for ftos and vtos; 0 (the default) prints as
+ * FTEQW (`ftos`, `vtos`). Deviation from FTEQW, whose cvar changes only
+ * ftos: here it changes vtos too, as id's vtos is "%5.1f" as well.
+ * @see FTEQW engine/common/pr_bgcmd.c pr_brokenfloatconvert
+ */
+export const pr_brokenfloatconvert = new cvar_t("pr_brokenfloatconvert", "0");
+
+// Reads the float32 value of a bit pattern (the sign and payload of a NaN
+// come from the bits, which a JS number may not keep)
+const float32Scratch = new Float32Array(1);
+const float32Bits = new Int32Array(float32Scratch.buffer);
+
+// Number of binary digits after the point in a finite float32's exact
+// value: 0 for integers and zeros
+function fractionBits(bits: number): number {
+  const exp = (bits >>> 23) & 0xff;
+  const mant = bits & 0x7fffff;
+  if (exp === 0) { // zero or subnormal: mant * 2^-149
+    return mant === 0 ? 0 : 149 - (31 - Math.clz32(mant & -mant));
+  }
+  const sig = mant | 0x800000; // value is sig * 2^(exp - 150)
+  const k = 150 - exp - (31 - Math.clz32(sig & -sig));
+  return k > 0 ? k : 0;
+}
+
+/**
+ * C's `printf("%.*f", prec, f)` of a float32 given by its bits, for
+ * 0 <= prec <= 99, as glibc prints it: "inf", "nan" (each with its sign),
+ * and an exact tie rounded to even, where toFixed rounds it away from zero.
+ */
+export function formatFloat32Fixed(bits: number, prec: number): string {
+  const negative = bits < 0; // the sign bit, so -0 and -nan print "-"
+  if (((bits >>> 23) & 0xff) === 0xff) {
+    const name = (bits & 0x7fffff) === 0 ? "inf" : "nan";
+    return negative ? "-" + name : name;
+  }
+  float32Bits[0] = bits & 0x7fffffff;
+  const a = float32Scratch[0];
+
+  let body: string;
+  if (a >= 1e21) {
+    // toFixed switches to exponent form; a float this big is an integer
+    body = BigInt(a).toString();
+    if (prec > 0) body += "." + "0".repeat(prec);
+  } else {
+    body = a.toFixed(prec);
+    // The exact value has fractionBits decimals, the last a 5: one more than
+    // prec is a tie. toFixed chose the larger; keep the smaller if it's even.
+    if (fractionBits(bits) === prec + 1) {
+      const exact = a.toFixed(prec + 1);
+      const down = exact.slice(0, prec === 0 ? -2 : -1);
+      if ((down.charCodeAt(down.length - 1) & 1) === 0) body = down;
+    }
+  }
+  return negative ? "-" + body : body;
+}
+
+/**
+ * Prints a float32 (given by its bits) with as many decimals as its exponent
+ * can hold, trailing zeros trimmed: 0.25 gives "0.25", 0.1 gives
+ * "0.100000001", 1e10 gives "10000000000", and infinity and nan "1.#INF" and
+ * "1.#NAN" (with their sign).
+ * @see FTEQW engine/common/common.c Q_ftoa
+ */
+export function floatToString(bits: number): string {
+  const sign = bits < 0 ? "-" : "";
+  const biased = (bits >>> 23) & 0xff;
+  if (biased === 0xff) { // 255 (NaN/Infinity bits)
+    return sign + ((bits & 0x7fffff) === 0 ? "1.#INF" : "1.#NAN");
+  }
+
+  // convert base 2 to base 10, in float as the C
+  let exp = -(biased - 127);
+  exp = Math.trunc(Math.fround(exp * Math.fround(0.30102999957)));
+  exp += 8;
+
+  if (exp <= 0) return formatFloat32Fixed(bits, 0);
+  const str = formatFloat32Fixed(bits, exp);
+  // find last significant digit and trim
+  let lsig = -1;
+  for (let i = 0; i < str.length; i++) {
+    const c = str.charCodeAt(i);
+    if (c >= 0x31 && c <= 0x39) lsig = i; // '1'-'9'
+    else if (c === 0x2e) lsig = i - 1; // '.'
+  }
+  return str.slice(0, lsig + 1);
+}
+
+/**
+ * ftos: an integer as "%d" (as id), anything else with FTEQW's Q_ftoa
+ * (floatToString), or id's "%5.1f" with pr_brokenfloatconvert. Deviation
+ * from id, which prints "%5.1f".
+ * @see FTEQW engine/common/pr_bgcmd.c PF_ftos
+ */
 export function PF_ftos(): void {
   const v = G_FLOAT(OFS_PARM0);
   let str;
 
+  // C's v == (int)v; x86 gives INT_MIN for a float out of int's range
   if (v === (v | 0)) {
     str = String(v | 0); // %d
-  } else {
+  } else if (pr_brokenfloatconvert.value !== 0) {
     str = PF_Format5_1f(v); // %5.1f
+  } else {
+    str = floatToString(G_INT(OFS_PARM0));
   }
 
   // Write into the next pr_string_temp buffer (see PR_SetTempString)
@@ -232,11 +329,22 @@ export function PF_fabs(): void {
   G_FLOAT_SET(OFS_RETURN, Math.abs(v));
 }
 
+/**
+ * vtos: "'%f %f %f'" as FTEQW, or id's "'%5.1f %5.1f %5.1f'" with
+ * pr_brokenfloatconvert (FTEQW's vtos ignores it). Deviation from id.
+ * @see FTEQW engine/common/pr_bgcmd.c PF_vtos
+ */
 export function PF_vtos(): void {
-  const v = G_VECTOR(OFS_PARM0);
-  // sprintf( pr_string_temp, "'%5.1f %5.1f %5.1f'", ... )
-  const str = "'" + PF_Format5_1f(v[0]) + " " + PF_Format5_1f(v[1]) + " " +
-    PF_Format5_1f(v[2]) + "'";
+  let str;
+  if (pr_brokenfloatconvert.value !== 0) {
+    const v = G_VECTOR(OFS_PARM0);
+    str = "'" + PF_Format5_1f(v[0]) + " " + PF_Format5_1f(v[1]) + " " +
+      PF_Format5_1f(v[2]) + "'";
+  } else {
+    str = "'" + formatFloat32Fixed(G_INT(OFS_PARM0), 6) + " " +
+      formatFloat32Fixed(G_INT(OFS_PARM0 + 1), 6) + " " +
+      formatFloat32Fixed(G_INT(OFS_PARM0 + 2), 6) + "'";
+  }
 
   // Write into the next pr_string_temp buffer (see PR_SetTempString)
   const ofs = PR_SetTempString(str);
@@ -334,9 +442,21 @@ export function PR_FindExtensionByName(name: string): number {
  * builtins exist: mods trust the answer. Ironwail's checked_ext and
  * advertised_ext bits only feed its developer warnings
  * (PR_CheckBuiltinExtension), which are not ported.
+ *
+ * Asking for DP_SV_ROTATINGBMODEL lets the progs' pushers rotate
+ * (`qcvm.rotatingBmodel`, SV_Physics_Pusher), as in Quakespasm-Spiked, whose
+ * PR_CanPushRotate records the question. Deviation: the answer stays false,
+ * where Quakespasm-Spiked says true, because world.ts doesn't clip against
+ * a rotated brush model (Quakespasm-Spiked's world.c does), so a mod that
+ * trusts it would get rotating doors that collide unrotated.
+ * @see Quakespasm-Spiked Quake/pr_ext.c PR_CanPushRotate
  */
 export function PF_checkextension(): void {
-  const i = PR_FindExtensionByName(G_STRING(OFS_PARM0));
+  const name = G_STRING(OFS_PARM0);
+  if (name === "DP_SV_ROTATINGBMODEL") {
+    qcvm.rotatingBmodel = true;
+  }
+  const i = PR_FindExtensionByName(name);
   G_FLOAT_SET(OFS_RETURN, i === FTE_QC_CHECKCOMMAND ? 1 : 0);
 }
 

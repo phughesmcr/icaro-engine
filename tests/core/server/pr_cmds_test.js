@@ -1,4 +1,4 @@
-// pr_cmds.ts: QuakeC builtins (aim, leaf contents, localsound, precache
+// pr_cmds.ts: QuakeC builtins (aim, leaf contents, localsound, setmodel, infokey, precache
 // from lazy paks).
 import {
   assert,
@@ -7,8 +7,15 @@ import {
   assertThrows,
 } from "../../support/assert.js";
 import { CONTENTS_EMPTY } from "../../../src/core/model/bspfile.ts";
+import { mod_alias, mod_brush } from "../../../src/core/model/mod_types.ts";
+import {
+  Cvar_FindVar,
+  Cvar_RegisterVariable,
+  Cvar_Set,
+} from "../../../src/core/console/cvar.ts";
 import {
   PF_LeafIndexForPoint,
+  pr_extbuiltins,
   PR_InitBuiltins,
 } from "../../../src/core/server/pr_cmds.ts";
 import {
@@ -343,7 +350,12 @@ common.Con_SetPrintFunctions(
   () => {},
 );
 
-// Calls builtin #80 as QuakeC would: localsound( EDICT_NUM( entnum ), sample ).
+// The builtin a progs's "= #0" ex_localsound binds to (the 2021 re-release
+// has no number for it; #80 is infokey, as Quakespasm-Spiked)
+const exLocalsound =
+  pr_extbuiltins.find((row) => row[0] === "ex_localsound")[1];
+
+// Calls ex_localsound as QuakeC would: localsound( EDICT_NUM( entnum ), sample ).
 // Returns the bytes written to each client's message, joined.
 function localsound(entnum, sample, left = null) {
   const saved = {
@@ -390,7 +402,7 @@ function localsound(entnum, sample, left = null) {
     qcvm.pr_globals_int[OFS_PARM1] = 1;
     printed.length = 0;
     const start = server.svs.clients.map((c) => c.message.cursize);
-    qcvm.pr_builtins[80]();
+    exLocalsound();
 
     return server.svs.clients.map((c, i) =>
       Array.from(c.message.data.subarray(start[i], c.message.cursize)).join(",")
@@ -630,6 +642,13 @@ const PF_VTOS = 27;
 
 const PF_LIGHTSTYLE = 35;
 
+const PF_SETMODEL = 3;
+
+const PF_INFOKEY = 80;
+
+// numberless: called directly, not through a slot
+const PF_infokeyf = pr_extbuiltins.find((row) => row[0] === "infokeyf")[1];
+
 // Install fresh globals and builtins for one test; returns a restore function.
 function setupGlobals(qcGlobals) {
   const oldBuiltins = qcvm.pr_builtins;
@@ -816,8 +835,8 @@ Deno.test("ftos and vtos results survive later temp strings until the ring wraps
     const c = qcvm.pr_globals_int[OFS_RETURN];
 
     assertEqual(PR_GetString(a), "12", "first ftos");
-    assertEqual(PR_GetString(b), "  3.5", "second ftos");
-    assertEqual(PR_GetString(c), "'  1.0  -2.0   3.5'", "vtos");
+    assertEqual(PR_GetString(b), "3.5", "second ftos");
+    assertEqual(PR_GetString(c), "'1.000000 -2.000000 3.500000'", "vtos");
 
     // STRINGTEMP_BUFFERS calls later the first buffer is reused
     for (let i = 0; i < STRINGTEMP_BUFFERS - 3; i++) {
@@ -831,7 +850,7 @@ Deno.test("ftos and vtos results survive later temp strings until the ring wraps
       "ring wrapped to the first buffer",
     );
     assertEqual(PR_GetString(a), "7", "wrapped buffer rewritten");
-    assertEqual(PR_GetString(b), "  3.5", "next buffer still intact");
+    assertEqual(PR_GetString(b), "3.5", "next buffer still intact");
 
     const offsets = new Set();
     for (let i = 0; i < STRINGTEMP_BUFFERS; i++) {
@@ -931,7 +950,194 @@ Deno.test("find() with an empty string matches an empty field", () => {
   }
 });
 
-Deno.test("ftos and vtos pad numbers to %5.1f", () => {
+// setmodel( e, m ) on each kind of model; returns e's mins, maxs and size
+function setmodel(name, models) {
+  const restore = setupGlobals({});
+  const oldEdicts = sv.edicts;
+  const oldNumEdicts = sv.num_edicts;
+  const oldMaxEdicts = sv.max_edicts;
+  const oldModels = sv.models;
+  const oldPrecache = sv.model_precache;
+  const oldWorldmodel = sv.worldmodel;
+
+  const emptyHull = {
+    firstclipnode: CONTENTS_EMPTY,
+    lastclipnode: CONTENTS_EMPTY,
+    clipnodes: [],
+    planes: [],
+    clip_mins: new Float32Array(3),
+  };
+  const worldmodel = {
+    type: mod_brush,
+    hulls: [emptyHull, emptyHull, emptyHull],
+    mins: new Float32Array([-4096, -4096, -4096]),
+    maxs: new Float32Array([4096, 4096, 4096]),
+  };
+
+  try {
+    sv.edicts = PR_AllocEdicts(2, 105);
+    sv.num_edicts = 2;
+    sv.max_edicts = 2;
+    sv.model_precache = ["", "maps/test.bsp", ...Object.keys(models), null];
+    sv.models = [null, worldmodel, ...Object.values(models)];
+    sv.worldmodel = worldmodel;
+    server_context.sv = sv;
+    SV_ClearWorld();
+    PR_SetStringsData(new TextEncoder().encode("\0" + name + "\0"));
+
+    qcvm.pr_globals_int[OFS_PARM0] = 1;
+    qcvm.pr_globals_int[OFS_PARM1] = 1;
+    qcvm.pr_builtins[PF_SETMODEL]();
+    const v = sv.edicts[1].v;
+    return [v.mins, v.maxs, v.size].map((a) => Array.from(a).join())
+      .join(" / ");
+  } finally {
+    sv.edicts = oldEdicts;
+    sv.num_edicts = oldNumEdicts;
+    sv.max_edicts = oldMaxEdicts;
+    sv.models = oldModels;
+    sv.model_precache = oldPrecache;
+    sv.worldmodel = oldWorldmodel;
+    SV_ClearWorld();
+    restore();
+  }
+}
+
+// QuakeSpasm and Ironwail's PF_setmodel ("johnfitz -- correct physics
+// cullboxes for bmodels"). id copies mins and maxs for every type, and gave
+// alias models +/-16.
+Deno.test("setmodel gives an alias model its bounds and a brush model its clip box", () => {
+  const models = {
+    "progs/thing.mdl": {
+      type: mod_alias,
+      mins: new Float32Array([-10, -4, -24]),
+      maxs: new Float32Array([0, 13, 24]),
+    },
+    "*1": {
+      type: mod_brush,
+      mins: new Float32Array([-64, -64, 0]),
+      maxs: new Float32Array([64, 64, 8]),
+      clipmins: new Float32Array([-72, -64, 0]),
+      clipmaxs: new Float32Array([64, 80, 8]),
+    },
+  };
+  assertEqual(
+    setmodel("progs/thing.mdl", models),
+    "-10,-4,-24 / 0,13,24 / 10,17,48",
+    "alias model: its bounds",
+  );
+  assertEqual(
+    setmodel("*1", models),
+    "-72,-64,0 / 64,80,8 / 136,144,8",
+    "brush model: its clip box",
+  );
+});
+
+// infokey( EDICT_NUM( entnum ), key ), or infokeyf, with three client slots;
+// returns the string (null for the null string) or the float
+function infokey(entnum, key, asFloat = false) {
+  const restore = setupGlobals({});
+  const saved = {
+    progs_svs: server_context.svs,
+    maxclients: server.svs.maxclients,
+    clients: server.svs.clients,
+  };
+
+  try {
+    const temp = STRINGTEMP_BUFFERS * STRINGTEMP_LENGTH;
+    const keyBytes = new TextEncoder().encode(key + "\0");
+    const strings = new Uint8Array(1 + temp + keyBytes.length);
+    strings.set(keyBytes, 1 + temp);
+    PR_SetStringsData(strings);
+    qcvm.pr_string_temp_ofs = 1;
+
+    const edicts = [];
+    for (let i = 0; i < 5; i++) edicts.push({ index: i });
+    server_context.sv = { edicts, num_edicts: 5 };
+    server_context.svs = server.svs;
+    server.svs.maxclients = 3;
+    server.svs.clients = [0, 1, 2].map(() => new server.client_t());
+    const player = server.svs.clients[0];
+    player.active = true;
+    player.name = "Ranger";
+    player.colors = (4 << 4) | 13;
+    player.netconnection = { address: "198.51.100.7:26000" };
+    player.ping_times.fill(0.05);
+    server.svs.clients[1].active = true; // no netconnection
+    // client 3 is not active
+
+    qcvm.pr_globals_int[OFS_PARM0] = entnum;
+    qcvm.pr_globals_int[OFS_PARM1] = 1 + temp;
+    qcvm.pr_globals_int[OFS_RETURN] = 12345;
+    if (asFloat) {
+      PF_infokeyf();
+      return qcvm.pr_globals_float[OFS_RETURN];
+    }
+    qcvm.pr_builtins[PF_INFOKEY]();
+    const ofs = qcvm.pr_globals_int[OFS_RETURN];
+    return ofs === 0 ? null : PR_GetString(ofs);
+  } finally {
+    server_context.svs = saved.progs_svs;
+    server.svs.maxclients = saved.maxclients;
+    server.svs.clients = saved.clients;
+    restore();
+  }
+}
+
+// Quakespasm-Spiked's PF_infokey_internal: FTE_QC_INFOKEY's #80
+Deno.test("infokey reads a player's keys, and the serverinfo for world", () => {
+  assertEqual(infokey(1, "name"), "Ranger", "name");
+  assertEqual(infokey(1, "topcolor"), "4", "topcolor");
+  assertEqual(infokey(1, "bottomcolor"), "13", "bottomcolor");
+  assertEqual(infokey(1, "team"), "t14", "team");
+  assertEqual(infokey(1, "ip"), "198.51.100.7:26000", "ip");
+  assertEqual(infokey(1, "ping"), "0.050000", "ping (seconds, %f)");
+  assertEqual(infokey(1, "protocol"), "", "protocol: not one QSS names");
+  assertEqual(infokey(1, "*spectator"), "", "*spectator");
+  assertEqual(infokey(1, "csqcactive"), "0", "csqcactive");
+  assertEqual(infokey(1, "skin"), null, "no userinfo key");
+  assertEqual(infokey(2, "ip"), "", "a client with no connection");
+  assertEqual(infokey(3, "name"), null, "an inactive client");
+  assertEqual(infokey(4, "name"), null, "not a client");
+  assertEqual(infokey(1, "topcolor", true), 4, "infokeyf");
+  assertEqual(infokey(1, "name", true), 0, "infokeyf of a word");
+  assertEqual(infokey(1, "skin", true), 0, "infokeyf of no key");
+
+  assertEqual(infokey(0, "*version").startsWith("Icaro "), true, "*version");
+  assertEqual(infokey(0, "nokey"), null, "no serverinfo key");
+
+  for (const cvar of [server.deathmatch, sv_aim]) {
+    if (Cvar_FindVar(cvar.name) === null) Cvar_RegisterVariable(cvar);
+  }
+  assertEqual(infokey(0, "sv_aim"), null, "a cvar that isn't serverinfo");
+  const old = server.deathmatch.string;
+  try {
+    Cvar_Set("deathmatch", "2");
+    assertEqual(infokey(0, "deathmatch"), "2", "serverinfo cvar");
+    assertEqual(infokey(0, "deathmatch", true), 2, "infokeyf of a cvar");
+    Cvar_Set("deathmatch", "");
+    assertEqual(infokey(0, "deathmatch"), null, "an empty value is no key");
+  } finally {
+    Cvar_Set("deathmatch", old);
+  }
+});
+
+// Quakespasm-Spiked's (and FTEQW's) numbers, not Ironwail's finaleFinished
+// and localsound, which the 2021 re-release's progs bind by name
+// (qc_extension_builtins_test.js)
+Deno.test("builtin #80 is infokey and #79 is unassigned", () => {
+  const restore = setupGlobals({});
+  try {
+    const row = pr_extbuiltins.find((r) => r[0] === "infokey");
+    assertEqual(row[2], 80, "infokey's number");
+    assertEqual(qcvm.pr_builtins[80], row[1], "#80 is infokey");
+    assertEqual(qcvm.pr_builtins[79], qcvm.pr_builtins[0], "#79 is PF_Fixme");
+  } finally {
+    restore();
+  }
+});
+
+Deno.test("id's %5.1f (pr_brokenfloatconvert) pads to five columns", () => {
   assertEqual(PF_Format5_1f(1.5), "  1.5", "%5.1f pads");
   assertEqual(PF_Format5_1f(-12.34), "-12.3", "%5.1f negative");
   assertEqual(PF_Format5_1f(12345.5), "12345.5", "%5.1f wider than field");

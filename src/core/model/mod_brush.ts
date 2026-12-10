@@ -408,6 +408,17 @@ export function Mod_LoadBrushModel(mod: model_t, buffer: ArrayBuffer): void {
 
         current.radius = RadiusFromBounds(current.mins, current.maxs);
 
+        // Ironwail: "johnfitz -- correct physics cullboxes so that outlying
+        // clip brushes on doors and stuff are handled right": the clip box
+        // PF_setmodel gives a brush model starts as its hull 0 bounds (its
+        // hull 1 pass, Mod_BoundsFromClipNode, is disabled there). Deviation:
+        // Ironwail skips submodel 0 of the server's world, leaving it zero;
+        // here every submodel gets one, as model loading doesn't know which
+        // map the server runs.
+        // @see Ironwail Quake/gl_model.c Mod_LoadBrushModel
+        VectorCopy(current.maxs, current.clipmaxs);
+        VectorCopy(current.mins, current.clipmins);
+
         current.numleafs = bm.visleafs;
 
         if (i < current.numsubmodels - 1) {
