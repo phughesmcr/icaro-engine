@@ -991,3 +991,26 @@ Deno.test("a player standing still is sent where it is", async () => {
     );
   });
 });
+
+Deno.test("a move sets button3 to button8 and .movement where the progs has them", async () => {
+  const { queue, client, read } = await reader();
+  const edict = client.edict = new edict_t(1, 114);
+  const { pr_extfields } = await import("../../../src/core/progs/pr_edict.ts");
+  const saved = { ...pr_extfields };
+  const names = [3, 4, 5, 6, 7, 8].map((n) => "button" + n);
+  names.forEach((name, i) => pr_extfields[name] = 105 + i);
+  pr_extfields.movement = 111;
+
+  try {
+    // button3, button5 and button8, with attack held too
+    queue.push(move({ sequence: 1, forwardmove: 200, buttons: 0x95 }));
+    assert(read(), "client kept");
+    const field = (ofs) => edict._fieldAccessor.getFloat(ofs);
+    const pressed = names.map((name) => field(pr_extfields[name])).join("");
+    assert(pressed === "101001", "buttons " + pressed);
+    assert(edict.v.button0 === 1, "attack");
+    assert(field(111) === 200 && field(112) === 0, "movement " + field(111));
+  } finally {
+    Object.assign(pr_extfields, saved);
+  }
+});

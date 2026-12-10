@@ -330,9 +330,10 @@ export function PR_ExecuteProgram(fnum: number): void {
 
   const f = vm.pr_functions[fnum];
 
-  // Deliberate deviation from id (100000): Ironwail/QuakeSpasm's 0x1000000
+  // Deliberate deviation from id (100000): Quakespasm-Spiked's 0x10000000
   // statements before "runaway loop error", for mods with big loops
-  runaway = 0x1000000;
+  // (Ironwail stops at 0x1000000)
+  runaway = 0x10000000;
   vm.pr_trace = false;
 
   // make a stack frame
