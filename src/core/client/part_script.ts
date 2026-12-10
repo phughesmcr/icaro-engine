@@ -8,8 +8,8 @@
  * A part of QSS's r_part_fte.c: the keys that falling and splashing particles
  * use, ramps, beams, clipped decals (part_decal.ts), and the
  * `r_effect`/`r_trail` lines that give models effects, and the rain surfaces
- * emit (part_surface.ts). Not ported: the trails particles emit themselves,
- * sounds and `+name` chains in `r_part` configs.
+ * emit (part_surface.ts), the trails and bursts particles emit, sounds, and
+ * `assoc` and `+name` chains. Not ported: `inwater`.
  * Unknown keys are ignored.
  */
 
@@ -167,6 +167,30 @@ function typeKey(config: string, name: string): string {
 }
 
 /**
+ * What spawns along with `t`: the next of its `+` chain, or the type its
+ * `assoc` names
+ */
+function nextType(t: ParticleType): ParticleType | null {
+  return t.assoc === null ? t.next : types.get(t.assoc) ?? null;
+}
+
+/**
+ * `assoc name`, refused if `name`'s own chain leads back to `t`
+ * @see Quakespasm-Spiked Quake/r_part_fte.c CheckAssosiation
+ */
+function setAssoc(t: ParticleType, name: string): void {
+  const key = typeKey(t.config, name);
+  let u = types.get(key) ?? null;
+  while (u !== null && u !== t) u = nextType(u);
+  if (u === null) {
+    t.assoc = key;
+    return;
+  }
+  conPrintf("Association of " + name + " would cause an infinite loop\n");
+  t.assoc = null;
+}
+
+/**
  * The first loaded type of this name, in any config.
  * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_FindParticleType
  */
@@ -210,7 +234,7 @@ const SPAWN_MODES = ["circle", "ball", "uniformcircle"];
 /**
  * `sound name [volume attenuation pitch delay weight]`, or `name=value` for
  * any of them; pitch and delay are read and unused, as in QSS
- * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_ParseParticleEffectFile
+ * @see Quakespasm-Spiked Quake/r_part_fte.c pscriptParseParticleEffectFile
  */
 function addSound(t: ParticleType, args: string[]): void {
   const sound = {
@@ -450,6 +474,9 @@ function parseKey(t: ParticleType, key: string, args: string[]): void {
     case "clipcount":
       t.clipCount = a;
       break;
+    case "assoc":
+      setAssoc(t, args[0] ?? "");
+      break;
     case "cliptype":
       t.clipType = typeKey(t.config, args[0] ?? "");
       break;
@@ -459,7 +486,7 @@ function parseKey(t: ParticleType, key: string, args: string[]): void {
   }
 }
 
-/** @see Quakespasm-Spiked Quake/r_part_fte.c PScript_ParseParticleEffectFile */
+/** @see Quakespasm-Spiked Quake/r_part_fte.c pscriptParseParticleEffectFile */
 function finishType(t: ParticleType): void {
   if (t.clipCount < 1) t.clipCount = 1;
   // without alphadelta, alphadelta's default 1 means: fade out over `die`
@@ -482,7 +509,7 @@ function finishType(t: ParticleType): void {
 /**
  * The type a block defines, replacing any of its name and chain. `+name` adds
  * to the end of `name`'s chain, so that the effect spawns both.
- * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_ParseParticleEffectFile
+ * @see Quakespasm-Spiked Quake/r_part_fte.c pscriptParseParticleEffectFile
  */
 function defineType(config: string, name: string): ParticleType {
   const chained = name.startsWith("+");
@@ -500,13 +527,20 @@ function defineType(config: string, name: string): ParticleType {
     tail === undefined ? base : `+${links}${base}`,
   );
   types.set(t.key, t);
-  if (tail !== undefined) tail.next = t;
+  if (tail !== undefined) {
+    // C: the chain and assoc are one link
+    if (tail.assoc !== null) {
+      conPrintf("warning: assoc on particle chain " + base + " overridden\n");
+      tail.assoc = null;
+    }
+    tail.next = t;
+  }
   return t;
 }
 
 /**
  * Adds the `r_part` blocks of one config file.
- * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_ParseParticleEffectFile
+ * @see Quakespasm-Spiked Quake/r_part_fte.c pscriptParseParticleEffectFile
  */
 export function pscriptParseParticleEffectFile(
   config: string,
@@ -695,6 +729,29 @@ export const particles = {
   type: [] as (ParticleType | null)[],
 };
 
+/** r_part_adaptive's limit (src/render/r_part_cap.ts), below the pool's size */
+let particleLimit = Infinity;
+
+/** Web-only: no particle spawns while this many are live */
+export function pscriptSetParticleLimit(limit: number): void {
+  particleLimit = limit;
+}
+
+/** Web-only: the live particles */
+export function pscriptParticleCount(): number {
+  return particles.count;
+}
+
+/** Web-only: drops the particles past `count`, from the end of the pool */
+export function pscriptTrimParticles(count: number): void {
+  while (particles.count > count) remove(particles.count - 1);
+}
+
+/** How many particles may be live */
+function room(): number {
+  return Math.min(particles.capacity, particleLimit);
+}
+
 /**
  * Allocates the pool if r_part_maxparticles isn't what it was made for, so
  * only the first particle and a change of the cvar pay for it
@@ -881,7 +938,7 @@ function runEffect(
   time: number,
 ): void {
   sizePool();
-  for (let t: ParticleType | null = type; t !== null; t = t.next) {
+  for (let t: ParticleType | null = type; t !== null; t = nextType(t)) {
     const world = loadedWorld;
     if (world !== null && (t.underwaterOnly || t.notUnderwater)) {
       const wet = inFluid(world, org);
@@ -1113,7 +1170,7 @@ function spawn(
   setFrame(dir, dirLength);
   const p = particles;
   const step = circleStep(t, pcount);
-  for (let i = 0; i < pcount && p.count < p.capacity; i++) {
+  for (let i = 0; i < pcount && p.count < room(); i++) {
     const angle = step === null ? null : step * i;
     spawnOne(org, velScale, t, colorIndex, time, angle);
     if (t.beam) {
@@ -1278,7 +1335,7 @@ export function pscriptEmit(
   const dirLength = Math.hypot(dir[0], dir[1], dir[2]);
   let wet: boolean | null = null;
   let i = 0;
-  for (let t: ParticleType | null = head; t !== null; t = t.next, i++) {
+  for (let t: ParticleType | null = head; t !== null; t = nextType(t), i++) {
     if (loadedWorld !== null && (t.underwaterOnly || t.notUnderwater)) {
       wet ??= inFluid(loadedWorld, org);
       if (wet ? t.notUnderwater : t.underwaterOnly) continue;
@@ -1295,7 +1352,7 @@ export function pscriptEmit(
     const p = particles;
     const step = circleStep(t, count);
     let n = 0;
-    for (; n < count && p.count < p.capacity; n++) {
+    for (; n < count && p.count < room(); n++) {
       const angle = step === null ? null : step * n;
       spawnOne(org, dirLength, t, t.colorIndex, time, angle);
       if (t.beam) {
@@ -1375,7 +1432,7 @@ function drawTrail(
 
   let wet: boolean | null = null;
   let i = 0;
-  for (let t: ParticleType | null = head; t !== null; t = t.next, i++) {
+  for (let t: ParticleType | null = head; t !== null; t = nextType(t), i++) {
     if (loadedWorld !== null && (t.underwaterOnly || t.notUnderwater)) {
       wet ??= inFluid(loadedWorld, start);
       if (wet ? t.notUnderwater : t.underwaterOnly) continue;
@@ -1401,7 +1458,7 @@ function drawTrail(
     let tail = t.die > 0 ? state.tail[i] ?? -1 : -1;
     const dist = state.dist[i] ?? 0;
     for (let k = 0; k < count; k++) {
-      if (particles.count >= particles.capacity) break;
+      if (particles.count >= room()) break;
       for (let j = 0; j < 3; j++) {
         _trailOrg[j] = start[j] + _trailDir[j] * step * k;
       }
@@ -1472,7 +1529,7 @@ export function pscriptRunParticleWeather(
   const calls = count * t.count;
   _dir.set(dir);
   for (let i = 0; i < calls; i++) {
-    if (particles.count >= particles.capacity) return;
+    if (particles.count >= room()) return;
     for (let j = 0; j < 3; j++) {
       _org[j] = mins[j] + Math.random() * (maxs[j] - mins[j]);
     }

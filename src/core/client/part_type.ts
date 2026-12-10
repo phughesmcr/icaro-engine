@@ -131,6 +131,8 @@ export class ParticleType {
   readonly lightColor = new Float32Array([1, 1, 1]);
   /** the next type of the same effect, spawned along with this one */
   next: ParticleType | null = null;
+  /** `assoc`: a type of this name takes the place of `next` */
+  assoc: string | null = null;
 
   /** "config.name", the key it is stored and referred to by */
   readonly key: string;
