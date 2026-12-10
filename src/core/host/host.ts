@@ -82,6 +82,7 @@ import {
 } from "../server/sv_main.ts";
 import { SV_RunClients } from "../server/sv_user.ts";
 import { SV_Physics } from "../server/sv_phys.ts";
+import { PR_CloseFiles } from "../server/pr_files.ts";
 import {
   client_t,
   coop,
@@ -1340,6 +1341,8 @@ export function Host_ShutdownServer(crash: boolean): void {
   }
 
   sv.active = false;
+
+  PR_CloseFiles(); // QuakeC's open files, saved
 
   // stop all client sounds immediately
   const clhost = client_host_state.host;
