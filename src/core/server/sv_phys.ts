@@ -208,7 +208,6 @@ const _pushrotateMovedFrom: Float32Array[] = [];
 // cvars (proper Cvar instances, registered in sv_main.ts svInit)
 export const sv_maxvelocity = new Cvar("sv_maxvelocity", "2000");
 // sv_gravity is defined in ../phys_cvars.ts (the client reads it too)
-export { sv_gravity };
 export const sv_nostep = new Cvar("sv_nostep", "0");
 export const sv_friction = new Cvar("sv_friction", "4", false, true);
 export const sv_edgefriction = new Cvar("edgefriction", "2");
@@ -249,16 +248,6 @@ export function setPhysicsSoundDefaults(game: GameModule | null): void {
   sv_sound_watersplash.string = game?.assets.splashSound ?? "";
   sv_sound_land.string = game?.assets.landSound ?? "";
 }
-
-// sv and svs belong to server.ts; re-exported here for the modules that import
-// them from this one. host_frametime and sv_player are host_timing's and
-// host_state's (host_state.ts).
-export { sv, svs } from "./server.ts";
-
-// Re-exported for the modules that import them from this one.
-export { NEXT_EDICT, PROG_TO_EDICT } from "../progs/progs.ts";
-export { prExecuteProgram } from "../progs/pr_exec.ts";
-export { svStartSound } from "./sv_send.ts";
 
 // Call targets tests stub to run the physics over hand-built edicts and hulls
 // (SV_Phys_TestHooks). In C they are plain calls; production binds them once,

@@ -41,7 +41,6 @@ import {
 } from "./gl_rdebug.ts";
 import { VID_DynResInit } from "./vid_dynres.ts";
 import {
-  Entity,
   r_nolerp_list,
   r_origin,
   r_refdef,
@@ -81,21 +80,17 @@ import {
   CONTENTS_EMPTY,
   CONTENTS_SOLID,
   PLANE_ANYZ,
-  PLANE_X,
-  PLANE_Y,
-  PLANE_Z,
 } from "../core/model/bspfile.ts";
 import {
   ENTALPHA_ZERO,
+  Entity,
   ENTSCALE_DECODE,
   MAX_DLIGHTS,
-  MAX_VISEDICTS,
 } from "../core/common/engine_defs.ts";
 import {
   mod_alias,
   mod_brush,
   mod_sprite,
-  mplane_t,
   SPR_FACING_UPRIGHT,
   SPR_ORIENTED,
   SPR_SINGLE,
@@ -122,14 +117,7 @@ import type {
   RenderAliasHeader,
   RenderEntity,
 } from "./glquake.ts";
-import {
-  frustum,
-  modelorg,
-  R_CullBox,
-  R_CullBoxViews,
-  R_SetupXRFrustum,
-  SignbitsForPlane,
-} from "./gl_frustum.ts";
+import { frustum, R_SetupXRFrustum, SignbitsForPlane } from "./gl_frustum.ts";
 import { Mod_PointInLeaf } from "../core/model/model.ts";
 import { Mod_EnhancedAliasHeader } from "../core/model/mod_alias.ts";
 import {
@@ -172,69 +160,24 @@ import {
 } from "../core/client/part_surface.ts";
 import {
   d_lightstylevalue,
-  gl_affinemodels,
   gl_clear,
-  gl_cull,
-  gl_doubleeyes,
   gl_finish,
   gl_flashblend,
   gl_fullbrights,
-  gl_keeptjunctions,
-  gl_max_size,
-  gl_nocolors,
   gl_overbright_models,
-  gl_playermip,
   gl_polyblend,
   GL_RegisterCullMaterial,
-  gl_reporttjunctions,
-  gl_smoothmodels,
-  gl_texsort,
   GL_UpdateCull,
   r_drawentities,
   r_drawviewmodel,
-  r_drawworld,
-  r_dynamic,
   r_fullbright,
-  r_lightmap,
   r_mirroralpha,
   r_norefresh,
-  r_novis,
   r_shadows,
   r_speeds,
-  r_wateralpha,
-  r_waterwarp,
 } from "./glquake.ts";
 import { r_bound } from "../core/draw/r_bind.ts";
 import { r_state } from "./r_state.ts";
-export { GL_BuildLightmaps_rsurf as GL_BuildLightmaps };
-export {
-  gl_affinemodels,
-  gl_clear,
-  gl_cull,
-  gl_doubleeyes,
-  gl_flashblend,
-  gl_keeptjunctions,
-  gl_max_size,
-  gl_nocolors,
-  gl_playermip,
-  gl_polyblend,
-  gl_reporttjunctions,
-  gl_smoothmodels,
-  gl_texsort,
-  r_drawentities,
-  r_drawviewmodel,
-  r_drawworld,
-  r_dynamic,
-  r_fullbright,
-  r_lightmap,
-  r_mirroralpha,
-  r_norefresh,
-  r_novis,
-  r_shadows,
-  r_speeds,
-  r_wateralpha,
-  r_waterwarp,
-};
 
 // glquake.h constants
 
@@ -254,35 +197,13 @@ export const gl_farclip: CvarDesc = {
   flags: URL_SAFE,
 };
 
-// plane types for fast side tests (canonical values in bspfile.ts)
-export { PLANE_ANYZ, PLANE_X, PLANE_Y, PLANE_Z };
-
-// max dlights; MAX_DLIGHTS and MAX_VISEDICTS are defined in engine_defs.ts
-export { MAX_DLIGHTS, MAX_VISEDICTS };
-
 // Globals from gl_rmain.c (the mutable ones, r_worldentity, r_viewleaf and the
 // rest, are fields of r_state in r_state.ts). currententity is gone: the
 // drawing functions take the entity, as in Ironwail
 
-// frustum planes, modelorg and R_CullBox live in gl_frustum.ts, which
-// gl_rsurf.ts and gl_rdebug.ts import without importing this module
-export {
-  frustum,
-  modelorg,
-  mplane_t,
-  R_CullBox,
-  R_CullBoxViews,
-  R_SetupXRFrustum,
-};
-
-// d_lightstylevalue is owned by glquake.ts and re-exported here for importers
-// of gl_rmain.ts; gl_rsurf.ts imports it from glquake.ts directly.
-export { d_lightstylevalue };
-
 // Cvars
 
-// Most cvars are defined in glquake.ts and imported+re-exported above.
-// They are registered in gl_rmisc.ts R_Init().
+// Most cvars are defined in glquake.ts. They are registered in gl_rmisc.ts R_Init().
 
 // R_SetFrustum
 

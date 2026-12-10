@@ -122,7 +122,7 @@ one bundle.
 | `cvar`: every cvar the page sets       | `cvar`: every cvar the server or QuakeC sets      |
 | `tick`: frame time and `key_dest` is game (single player) | `status`: `sv.active`, `sv.name`, `sv.paused`, `svs.maxclients`, active players, and the id of the request it answers |
 | `spawn`: `map` or `load` text, the map file, a `load`'s save text | `spawned`: whether the map started, after the Worker's next frame |
-| `shutdown`, `autosave`                 | `tock` (a tick ran), `autosaved` (the map, or none) |
+| `shutdown`, `autosave`                 | `tock` (a tick ran), `loading` (a map is about to load), `autosaved` (the map, or none) |
 | `tell`: a notice for the room's joiners | |
 | `rtc`: a joiner's channel and its events (the relay) | `rtc`: the Worker's sends and closes (the relay) |
 | `fetched`: whether the page has the file | `fetch`: a map a `changelevel` must fetch, which the page fetches too, so its client finds it on the reconnect |
@@ -198,8 +198,12 @@ Surveyed on `ed534fa`; each line is what the site becomes in Worker mode.
   that can't start (an error, or no answer to `init` within 10 s) leaves the
   server on the page's thread for that load. One that fails after starting
   (`error`, or `failed`) disconnects the page's client and closes the room,
-  with a console message; the server then needs a page reload. A Worker that
-  hangs without an error is not detected.
+  with a console message; the server then needs a page reload. So does one
+  that leaves a `tick` unanswered for 5 s of the page's frames, which the page
+  also ends: it is not restarted. While a map loads, which blocks the Worker
+  (it says `loading` first), the limit is 60 s. A page that stalls, sleeps or
+  is hidden runs no frames, so it adds nothing; a hidden host notices a hung
+  Worker when it is shown.
 - **`svSpawnServer`'s direct `reconnect`** of the local client and
   `Host_ClearMemory`'s client half don't run in the Worker (no `ClientHost`);
   the page gets `reconnect` by `stufftext` and clears its models on the new
@@ -389,7 +393,10 @@ In desktop Chromium, with LibreQuake and a local lobby (2026-12-10):
   chat arrives, a late joiner gets in, and the host recovers.
 - An error thrown in the Worker with a joiner connected: the host says that
   the server needs a reload, and the joiner's connection closes.
-- A Worker stuck in a loop: host and joiner freeze with no message.
+- A Worker stuck in a loop: after 5 s the host prints the reload message and
+  the joiner loses the connection. Not counted as stuck: a Worker blocked for
+  3 s, or for 8 s while loading a map (`map`, `changelevel`, `restart`), a
+  page busy for 10 s and a tab hidden for 20 s.
 - The host's own view: single player moves as evenly as with
   `?serverworker=0`. A room host's did not while it lerped: noclipping on a
   60 Hz display, 22% of frames barely moved the view (12% on the page). With
@@ -408,9 +415,14 @@ Not checked: Safari itself, Firefox (Playwright's build didn't start on the
 test machine), real phones (so `perf.js`'s Android mode has not run), and a
 hidden host outside Chromium.
 
+Decided 2026-12-10: the page watches for a hung Worker and treats it as a
+crash, with no restart (Failure, above).
+
+Decided 2026-12-10: a room's host predicts its own movement as a joiner does
+(Timing, above), for the uneven view that lerping gave.
+
 ## Not decided here
 
-- Whether the page should watch for a hung Worker, and what it does then.
 - An agent API that steps a Worker server (async `step`), so lockstep and
   `truth` work in Worker mode.
 - Memory on low-end phones with two engine copies [unmeasured].

@@ -14,7 +14,7 @@ const { NET_RegisterBrowserTransports } = await import(
   "../../../src/app/net_browser.ts"
 );
 NET_RegisterBrowserTransports();
-const consolejs = await import("../../../src/core/console/console.ts");
+const sprintf_ns = await import("../../../src/core/console/sprintf.ts");
 const { cls, ca_disconnected } = await import(
   "../../../src/core/client/client.ts"
 );
@@ -26,7 +26,7 @@ const { TC_BindClientHost } = await import("../../support/client_host_bind.js");
 const printed = [];
 const capture = (fmt, ...args) =>
   printed.push(
-    args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),
+    args.length === 0 ? String(fmt) : sprintf_ns.sprintf(fmt, ...args),
   );
 common.conSetPrintFunctions(capture, () => {});
 

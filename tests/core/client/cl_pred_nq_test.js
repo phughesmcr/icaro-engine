@@ -48,9 +48,9 @@ import { movevars, pmove } from "../../../src/core/client/pmove.ts";
 import {
   cl_nqpmove,
   clPredictUsercmd,
+  clQuantizeAngle,
   PlayerState,
 } from "../../../src/core/client/cl_pred.ts";
-import { clQuantizeAngle } from "../../../src/core/client/cl_input.ts";
 import { host_state, host_timing } from "../../../src/core/host/host_state.ts";
 import { msgState } from "../../../src/core/common/msg_state.ts";
 

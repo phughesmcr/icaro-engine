@@ -6,12 +6,8 @@
 
 import { R_BindScene, r_bound, R_SetDebugServer } from "../core/draw/r_bind.ts";
 import { R_BeginView, R_CheckQuality, R_RenderView } from "./gl_rmain.ts";
-import {
-  D_FlushCaches,
-  R_Init,
-  R_NewMap,
-  R_TranslatePlayerSkin,
-} from "./gl_rmisc.ts";
+import { D_FlushCaches, R_Init, R_NewMap } from "./gl_rmisc.ts";
+import { R_TranslatePlayerSkin } from "./gl_playerskin.ts";
 import { R_PushDlights } from "./gl_rlight.ts";
 import {
   R_WarmupCancel,

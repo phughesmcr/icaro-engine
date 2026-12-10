@@ -21,14 +21,16 @@ import {
   URLCfg_Launcher,
   URLCfg_LobbyPrompt,
   URLCfg_LobbyServer,
-  URLCfg_MapPathIsSafe,
   URLCFG_MAX_CVARS,
   URLCfg_Parse,
   URLCfg_ParseCvarValue,
   URLCfg_PixelRatio,
   URLCfg_RenderScale,
 } from "../../../src/platform/browser/url_config.ts";
-import { URLCfg_AssetPathIsSafe } from "../../../src/platform/sys.ts";
+import {
+  URLCfg_AssetPathIsSafe,
+  URLCfg_MapPathIsSafe,
+} from "../../../src/platform/sys.ts";
 import {
   cvarFindVar,
   cvarRestoreServerChanges,

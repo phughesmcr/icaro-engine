@@ -6,7 +6,7 @@
 // NodeMaterial (gl_materials.ts) so it runs on both WebGPU and WebGL2.
 
 import * as THREE from "three";
-import { r_waterwarp } from "./glquake.ts";
+import { r_waterwarp } from "../core/draw/render.ts";
 import {
   CONTENTS_LAVA,
   CONTENTS_SLIME,

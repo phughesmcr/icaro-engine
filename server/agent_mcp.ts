@@ -149,7 +149,7 @@ export const AGENT_MCP_USAGE = `arguments: [--http [--port <n>]] [-base ${
 export async function agent_mcp_parse_args(
   args: string[],
 ): Promise<AgentMcpContent> {
-  const { COM_GameDirIsValid } = await import("../src/core/common/common.ts");
+  const { COM_GameDirIsValid } = await import("../src/platform/sys.ts");
   const content: AgentMcpContent = { base: null, argv: [], gamedirs: [] };
 
   for (let i = 0; i < args.length; i++) {

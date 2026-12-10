@@ -3,8 +3,8 @@
 
 // net_driver.js comes first: it bootstraps the module graph.
 const {
-  net,
-  netMain,
+  netFraming,
+  netQsocket,
   net_message,
   setupNetServer,
   delay,
@@ -16,7 +16,9 @@ export {
   net,
   net_message,
   net_state,
+  netFraming,
   netMain,
+  netQsocket,
   svCheckForNewClients,
   svs,
 } from "./net_driver.js";
@@ -83,7 +85,7 @@ export async function rawClient(pair, { hello = true } = {}) {
   const stream = await pair.client.createBidirectionalStream();
   const writer = stream.writable.getWriter();
   const frames = new FrameReader(stream.readable.getReader());
-  if (hello) await writer.write(net.WT_BuildHelloFrame());
+  if (hello) await writer.write(netFraming.WT_BuildHelloFrame());
   return { pair, writer, frames };
 }
 
@@ -106,7 +108,7 @@ export async function connectRaw(ip = null) {
   const { pair, accepted } = openSession(ip);
   const client = await rawClient(pair);
   await accepted;
-  const reply = net.WT_ParseHandshakeReply(await client.frames.read());
+  const reply = netFraming.WT_ParseHandshakeReply(await client.frames.read());
   return { ...client, reply };
 }
 
@@ -125,8 +127,10 @@ export function setupServer({ maxclients = 2, sockets = 8, config = {} } = {}) {
     sockets,
   });
 
-  server.WT_SetSocketAllocator((pending) => netMain.NET_NewQSocket(1, pending));
-  server.WT_SetSocketFreer(netMain.NET_FreeQSocket);
+  server.WT_SetSocketAllocator((pending) =>
+    netQsocket.NET_NewQSocket(1, pending)
+  );
+  server.WT_SetSocketFreer(netQsocket.NET_FreeQSocket);
   server.WT_SetConfig({
     ...DEFAULT_CONFIG,
     handshakeTimeoutMs: 300,

@@ -101,9 +101,7 @@ async function headless_options(options: Record<string, unknown>, dir: string) {
   }
 
   const mcp = await import("../../server/agent_mcp.ts");
-  const { COM_GameDirIsValid } = await import(
-    "../../src/core/common/common.ts"
-  );
+  const { COM_GameDirIsValid } = await import("../../src/platform/sys.ts");
 
   const chosen = base === undefined ?
     null :

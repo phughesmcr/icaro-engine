@@ -6,40 +6,19 @@ import * as THREE from "three";
 import { WebGPURenderer } from "three/webgpu";
 import { Sys_Printf } from "../sys.ts";
 import {
-  d_8to16table,
-  d_8to24table,
   type RendererLike,
   vid,
-  VID_CBITS,
   vid_dprcap,
   VID_GRADES,
-  VID_MaxScale,
   VID_RegisterDriver,
   VID_SetPalette,
-  VID_ShiftPalette,
   vid_state,
-  viddef_t,
-  vrect_t,
 } from "../vid_state.ts";
 import {
   URLCfg_PixelRatio,
   URLCfg_Renderer,
   URLCfg_RenderScale,
 } from "./url_config.ts";
-
-export {
-  d_8to16table,
-  d_8to24table,
-  vid,
-  VID_CBITS,
-  vid_dprcap,
-  VID_GRADES,
-  VID_MaxScale,
-  VID_SetPalette,
-  VID_ShiftPalette,
-  viddef_t,
-  vrect_t,
-};
 
 // menu callback function pointers (stubs for browser)
 export const vid_menudrawfn = null;

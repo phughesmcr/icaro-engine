@@ -8,6 +8,7 @@ globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the virtual scr
 
 const draw = await import("../../../src/core/draw/gl_draw.ts");
 const scr = await import("../../../src/core/draw/gl_screen.ts");
+const scr_state = await import("../../../src/core/draw/scr_state.ts");
 const view = await import("../../../src/core/client/view.ts");
 const cvar = await import("../../../src/core/console/cvar.ts");
 const sbar_common = await import("../../../src/games/quake/sbar_common.ts");
@@ -88,9 +89,9 @@ Deno.test("the crosshair is centred on scr_vrect, ignores cl_crossx/y and shows 
     );
 
     // viewsize 60: a 192x144 view at ( 64, 24 ), still centred on ( 160, 96 )
-    const oldViewsize = scr.scr_viewsize.value;
+    const oldViewsize = scr_state.scr_viewsize.value;
     try {
-      scr.scr_viewsize.value = 60;
+      scr_state.scr_viewsize.value = 60;
       scr.SCR_CalcRefdef();
       assertEqual(
         r_refdef.vrect.x + "," + r_refdef.vrect.y + " " + r_refdef.vrect.width +
@@ -104,7 +105,7 @@ Deno.test("the crosshair is centred on scr_vrect, ignores cl_crossx/y and shows 
         "offset by scr_vrect.x and .y",
       );
     } finally {
-      scr.scr_viewsize.value = oldViewsize;
+      scr_state.scr_viewsize.value = oldViewsize;
       scr.SCR_CalcRefdef();
     }
 

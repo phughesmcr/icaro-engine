@@ -79,7 +79,7 @@ import {
 } from "../../../src/platform/ports/input_port.ts";
 import { cmdExecuteString, srcCommand } from "../../../src/core/console/cmd.ts";
 import { conSetPrintFunctions } from "../../../src/core/common/common.ts";
-import { sprintf } from "../../../src/core/console/console.ts";
+import { sprintf } from "../../../src/core/console/sprintf.ts";
 import { NET_DiagIncoming } from "../../../src/core/net/net_diag.ts";
 import { clSendCmd } from "../../../src/core/client/cl_main.ts";
 import { clSendMove } from "../../../src/core/client/cl_input.ts";

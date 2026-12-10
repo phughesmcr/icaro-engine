@@ -30,10 +30,10 @@ import {
   PAK_LIST_FILE,
   PakError,
   type PakErrorCode,
-  type PakFileRead,
   pakValidationMessage,
   validatePack,
 } from "./pak_format.ts";
+import { type PakFileRead } from "../../platform/ports/audio_port.ts";
 import {
   COM_LAZY_PAK_SIZE,
   createFileReader,

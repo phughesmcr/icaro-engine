@@ -15,7 +15,7 @@ const { COM_LAZY_PAK_SIZE } = await import(
 );
 const wad = await import("../../../src/core/draw/wad.ts");
 const { VID_SetPalette, d_8to24table } = await import(
-  "../../../src/platform/browser/vid.ts"
+  "../../../src/platform/vid_state.ts"
 );
 
 // Every canvas the document made, in order; "source" arguments are logged as

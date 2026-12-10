@@ -8,7 +8,11 @@ import { r_state } from "../../../src/render/r_state.ts";
 // Load the renderer's module cycle in its safe order.
 await import("../../../src/render/gl_rsurf.ts");
 const webxr = await import("../../../src/platform/browser/webxr.ts");
+const vid_state = await import("../../../src/platform/vid_state.ts");
 const gl_rmain = await import("../../../src/render/gl_rmain.ts");
+const mod_types = await import("../../../src/core/model/mod_types.ts");
+const bspfile = await import("../../../src/core/model/bspfile.ts");
+const gl_frustum = await import("../../../src/render/gl_frustum.ts");
 const render = await import("../../../src/core/draw/render.ts");
 const { angleVectors } = await import("../../../src/core/common/mathlib.ts");
 const glquake = await import("../../../src/render/glquake.ts");
@@ -295,10 +299,10 @@ Deno.test("webxr: ENTER VR button alongside offerSession, first session wins", a
 // WebXR render path. XR-1: R_CullBox culls with the headset's eye frusta,
 // not the body's frustum from r_refdef.viewangles. XR-2: R_PolyBlend draws
 // vBlend in the headset.
-const S = webxr.XR_SCALE;
+const S = vid_state.XR_SCALE;
 
 function newPlanes() {
-  return [0, 1, 2, 3].map(() => new gl_rmain.mplane_t());
+  return [0, 1, 2, 3].map(() => new mod_types.mplane_t());
 }
 
 // Column-major off-axis projection, as THREE.Matrix4.makePerspective. The
@@ -347,7 +351,7 @@ function eyeWorld(angles, origin, side = 0) {
 
 function finalize(planes) {
   for (const p of planes) {
-    p.type = gl_rmain.PLANE_ANYZ;
+    p.type = bspfile.PLANE_ANYZ;
     let bits = 0;
     for (let j = 0; j < 3; j++) if (p.normal[j] < 0) bits |= 1 << j;
     p.signbits = bits;
@@ -418,7 +422,7 @@ Deno.test("a symmetric eye frustum matches R_SetFrustum for the same view", () =
     );
 
     withBodyView(angles, origin, fov_x, fov_y, () => {
-      for (const q of gl_rmain.frustum) {
+      for (const q of gl_frustum.frustum) {
         const len = Math.hypot(q.normal[0], q.normal[1], q.normal[2]);
         const match = planes.find((p) =>
           p.normal[0] * q.normal[0] + p.normal[1] * q.normal[1] +
@@ -455,21 +459,21 @@ Deno.test("a head turned from the body keeps what it sees and culls what is behi
   withBodyView([0, 0, 0], origin, 90, 90, () => {
     // The old behaviour: the body's frustum culls what the head is looking at
     assert(
-      gl_rmain.R_CullBox(seenMins, seenMaxs) === true,
+      gl_frustum.R_CullBox(seenMins, seenMaxs) === true,
       "body frustum culls the box the head sees",
     );
   });
 
   assert(
-    gl_rmain.R_CullBoxViews(seenMins, seenMaxs, views, 1) === false,
+    gl_frustum.R_CullBoxViews(seenMins, seenMaxs, views, 1) === false,
     "eye frustum keeps the box the head sees",
   );
   assert(
-    gl_rmain.R_CullBoxViews(behindMins, behindMaxs, views, 1) === true,
+    gl_frustum.R_CullBoxViews(behindMins, behindMaxs, views, 1) === true,
     "eye frustum culls the box behind the head",
   );
   assert(
-    gl_rmain.R_CullBoxViews(aheadMins, aheadMaxs, views, 1) === true,
+    gl_frustum.R_CullBoxViews(aheadMins, aheadMaxs, views, 1) === true,
     "eye frustum culls the box the body faces",
   );
 });
@@ -495,46 +499,46 @@ Deno.test("asymmetric eyes keep a box only one eye sees", () => {
   // Forward is +x and left is +y. At tan 1.0 to the left only the left eye sees it.
   const [leftMins, leftMaxs] = box(origin, [1, 1.0, 0], 400);
   assert(
-    gl_rmain.R_CullBoxViews(leftMins, leftMaxs, [views[1]], 1) === true,
+    gl_frustum.R_CullBoxViews(leftMins, leftMaxs, [views[1]], 1) === true,
     "right eye alone culls it",
   );
   assert(
-    gl_rmain.R_CullBoxViews(leftMins, leftMaxs, views, 2) === false,
+    gl_frustum.R_CullBoxViews(leftMins, leftMaxs, views, 2) === false,
     "both eyes keep it",
   );
 
   const [rightMins, rightMaxs] = box(origin, [1, -1.0, 0], 400);
   assert(
-    gl_rmain.R_CullBoxViews(rightMins, rightMaxs, [views[0]], 1) === true,
+    gl_frustum.R_CullBoxViews(rightMins, rightMaxs, [views[0]], 1) === true,
     "left eye alone culls it",
   );
   assert(
-    gl_rmain.R_CullBoxViews(rightMins, rightMaxs, views, 2) === false,
+    gl_frustum.R_CullBoxViews(rightMins, rightMaxs, views, 2) === false,
     "both eyes keep the right one",
   );
 
   // Beyond either eye's outer edge (tan 1.5)
   const [farMins, farMaxs] = box(origin, [1, 1.5, 0], 400);
   assert(
-    gl_rmain.R_CullBoxViews(farMins, farMaxs, views, 2) === true,
+    gl_frustum.R_CullBoxViews(farMins, farMaxs, views, 2) === true,
     "outside both eyes is culled",
   );
 
   // Up and down use rows 1 and 3
   const [upMins, upMaxs] = box(origin, [1, 0, 1.5], 400);
   assert(
-    gl_rmain.R_CullBoxViews(upMins, upMaxs, views, 2) === true,
+    gl_frustum.R_CullBoxViews(upMins, upMaxs, views, 2) === true,
     "above both eyes is culled",
   );
   const [fwdMins, fwdMaxs] = box(origin, [1, 0, 0.5], 400);
   assert(
-    gl_rmain.R_CullBoxViews(fwdMins, fwdMaxs, views, 2) === false,
+    gl_frustum.R_CullBoxViews(fwdMins, fwdMaxs, views, 2) === false,
     "in front is kept",
   );
 
   // With no views (no pose yet) nothing is culled
   assert(
-    gl_rmain.R_CullBoxViews(farMins, farMaxs, views, 0) === false,
+    gl_frustum.R_CullBoxViews(farMins, farMaxs, views, 0) === false,
     "no views culls nothing",
   );
 });
@@ -613,45 +617,45 @@ Deno.test("R_SetupXRFrustum culls with the posed eyes in XR and with frustum[] o
 
     withBodyView([0, 0, 0], origin, 90, 90, () => {
       // Not in a session: frustum[] (the body) decides
-      gl_rmain.R_SetupXRFrustum();
+      gl_frustum.R_SetupXRFrustum();
       assert(
-        gl_rmain.R_CullBox(seenMins, seenMaxs) === true,
+        gl_frustum.R_CullBox(seenMins, seenMaxs) === true,
         "outside XR the body frustum culls +y",
       );
       assert(
-        gl_rmain.R_CullBox(aheadMins, aheadMaxs) === false,
+        gl_frustum.R_CullBox(aheadMins, aheadMaxs) === false,
         "outside XR the body frustum keeps +x",
       );
 
       fake.fire("sessionstart");
-      gl_rmain.R_SetupXRFrustum();
+      gl_frustum.R_SetupXRFrustum();
       assert(
-        gl_rmain.R_CullBox(seenMins, seenMaxs) === false,
+        gl_frustum.R_CullBox(seenMins, seenMaxs) === false,
         "in XR the head keeps +y",
       );
       assert(
-        gl_rmain.R_CullBox(aheadMins, aheadMaxs) === true,
+        gl_frustum.R_CullBox(aheadMins, aheadMaxs) === true,
         "in XR the head culls +x",
       );
 
       // Before the first pose nothing is culled
       cameras.length = 0;
-      gl_rmain.R_SetupXRFrustum();
+      gl_frustum.R_SetupXRFrustum();
       assert(
-        gl_rmain.R_CullBox(aheadMins, aheadMaxs) === false,
+        gl_frustum.R_CullBox(aheadMins, aheadMaxs) === false,
         "no pose culls nothing",
       );
 
       fake.fire("sessionend");
-      gl_rmain.R_SetupXRFrustum();
+      gl_frustum.R_SetupXRFrustum();
       assert(
-        gl_rmain.R_CullBox(seenMins, seenMaxs) === true,
+        gl_frustum.R_CullBox(seenMins, seenMaxs) === true,
         "after XR the body frustum is back",
       );
     });
   } finally {
     if (webxr.isXRActive()) fake.fire("sessionend");
-    gl_rmain.R_SetupXRFrustum();
+    gl_frustum.R_SetupXRFrustum();
     webxr.XR_SetTestOverrides();
   }
 });
@@ -929,7 +933,7 @@ Deno.test("R_BeginView uses the head for r_origin and the view leaf only while p
     assert(r_state.r_viewleaf === emptyLeaf, "no pose yet: body leaf");
 
     // R_SetupGL has posed the rig and the eyes are known
-    gl_rmain.R_SetupXRFrustum();
+    gl_frustum.R_SetupXRFrustum();
 
     // The next frame uses that head
     gl_rmain.R_BeginView(render.r_refdef.vieworg);
@@ -951,7 +955,7 @@ Deno.test("R_BeginView uses the head for r_origin and the view leaf only while p
       render.r_origin[0] === 64 + 1000,
       "after a jump r_origin is vieworg",
     );
-    gl_rmain.R_SetupXRFrustum();
+    gl_frustum.R_SetupXRFrustum();
     gl_rmain.R_BeginView(render.r_refdef.vieworg);
     assert(
       Math.abs(render.r_origin[0] - (64 + S)) < 1e-3,
@@ -1256,7 +1260,7 @@ Deno.test("XR session uses local-floor, falling back to local", async () => {
       assertEqual(webxr.isXRActive(), true, "session started");
 
       const offset = webxr.getXRRig().children[0];
-      const expectedY = floorGranted ? -46 / webxr.XR_SCALE : 0;
+      const expectedY = floorGranted ? -46 / vid_state.XR_SCALE : 0;
       assertEqual(
         Math.abs(offset.position.y - expectedY) < 1e-9,
         true,
@@ -1264,7 +1268,7 @@ Deno.test("XR session uses local-floor, falling back to local", async () => {
       );
       assertEqual(
         scene.scale.value,
-        1 / webxr.XR_SCALE,
+        1 / vid_state.XR_SCALE,
         "scene scaled to meters",
       );
     }, {

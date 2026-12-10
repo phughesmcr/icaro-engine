@@ -56,8 +56,6 @@ import {
   netplay_impair_websocket,
 } from "./impair.ts";
 
-export type { netplay_drawn_t, netplay_inputs_t, netplay_probe_t };
-
 /** Where a profile is applied: the engine's cvars, or the socket (impair.ts) */
 export type netplay_impair_t = "cvars" | "socket";
 

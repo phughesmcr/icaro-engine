@@ -11,11 +11,8 @@
 import { INPUT_RegisterPort } from "../../platform/ports/input_port.ts";
 import { HOSTHIDDEN_RegisterPort } from "../../platform/ports/host_hidden_port.ts";
 import { STORAGE_RegisterPort } from "../../platform/ports/userdata_port.ts";
-import { sprintf } from "./sprintf.ts";
 import type { ConExternals } from "./console_host.ts";
 import { defaultConsole } from "./console_system.ts";
-
-export { sprintf };
 
 /** Replaces any provided console external callbacks or state references. */
 export function conSetExternals(externals: ConExternals): void {

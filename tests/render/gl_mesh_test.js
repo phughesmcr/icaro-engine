@@ -5,10 +5,12 @@ import { assertEqual, assertNear, assertThrows } from "../support/assert.js";
 // Load the renderer's module cycle in its safe order.
 await import("../../src/render/gl_rsurf.ts");
 const gl_mesh = await import("../../src/render/gl_mesh.ts");
+const gl_materials = await import("../../src/render/gl_materials.ts");
 const glquake = await import("../../src/render/glquake.ts");
-const { GL_AliasLight, cl_gun_fovscale, R_GunFovScale } = await import(
+const { GL_AliasLight, R_GunFovScale } = await import(
   "../../src/render/gl_mesh.ts"
 );
+const { cl_gun_fovscale } = await import("../../src/core/draw/render.ts");
 const { cl, Entity } = await import("../../src/core/client/client.ts");
 const { TR_BindClient } = await import("../support/render_bind.js");
 TR_BindClient();
@@ -22,7 +24,7 @@ const {
   vup,
 } = await import("../../src/core/draw/render.ts");
 const { SCR_Init } = await import("../../src/core/draw/gl_screen.ts");
-const { r_waterwarp } = await import("../../src/render/glquake.ts");
+const { r_waterwarp } = await import("../../src/core/draw/render.ts");
 const { cvarFindVar } = await import("../../src/core/console/cvar.ts");
 const types_mod = await import("../../src/core/model/mod_types.ts");
 const model_mod = await import("../../src/core/model/model.ts");
@@ -88,7 +90,7 @@ Deno.test("R_DrawAliasModel drives GPU alias lighting uniforms with zero CPU col
     assertEqual(geo.attributes.normal1 !== undefined, true, "normal1 bound");
 
     assertEqual(
-      mat instanceof gl_mesh.AliasMaterial,
+      mat instanceof gl_materials.AliasMaterial,
       true,
       "TSL AliasMaterial",
     );

@@ -7,6 +7,7 @@ import { comArgsState } from "../../../src/core/common/com_args_state.ts";
 await import("../../../src/render/gl_rsurf.ts");
 const common = await import("../../../src/core/common/common.ts");
 const host = await import("../../../src/core/host/host.ts");
+const server = await import("../../../src/core/server/server.ts");
 const cvar = await import("../../../src/core/console/cvar.ts");
 const net = await import("../../../src/core/net/net.ts");
 const { net_state } = await import("../../../src/core/net/net_state.ts");
@@ -35,7 +36,7 @@ Deno.test("Host_FindMaxClients: -listen sets the slots and deathmatch as in the 
     clients: svs.clients,
   };
   if (cvar.cvarFindVar("deathmatch") === null) {
-    cvar.cvarRegisterVariable(host.deathmatch);
+    cvar.cvarRegisterVariable(server.deathmatch);
   }
   const savedDeathmatch = cvar.cvarVariableString("deathmatch");
 
@@ -59,7 +60,7 @@ Deno.test("Host_FindMaxClients: -listen sets the slots and deathmatch as in the 
       assertEqual(svs.maxclients, maxclients, label + ": maxclients");
       assertEqual(svs.maxclientslimit, limit, label + ": maxclientslimit");
       assertEqual(svs.clients.length, limit, label + ": client slots");
-      assertEqual(host.deathmatch.value, dm, label + ": deathmatch");
+      assertEqual(server.deathmatch.value, dm, label + ": deathmatch");
     }
   } finally {
     common.comInitArgv(savedArgv);

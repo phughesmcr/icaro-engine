@@ -9,6 +9,7 @@ globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the virtual scr
 const draw = await import("../../../src/core/draw/gl_draw.ts");
 const scr = await import("../../../src/core/draw/gl_screen.ts");
 const sbar_common = await import("../../../src/games/quake/sbar_common.ts");
+const hud_cvars = await import("../../../src/games/shared/hud_cvars.ts");
 const hud = await import("../../../src/games/quake/gl_screen_hud.ts");
 const { cl } = await import("../../../src/core/client/client.ts");
 const { r_refdef } = await import("../../../src/core/draw/render.ts");
@@ -87,7 +88,7 @@ Deno.test("SCR_CalcRefdef leaves room for the scaled status bar", () => {
   });
   const restoreRefdef = TC_Set(r_refdef, { vrectScale: 1 });
 
-  const saved = sbar_common.scr_sbarscale.value;
+  const saved = hud_cvars.scr_sbarscale.value;
   const savedAlpha = sbar_common.scr_sbaralpha.value;
   try {
     sbar_common.scr_sbaralpha.value = 1; // an opaque bar takes lines from the view
@@ -98,7 +99,7 @@ Deno.test("SCR_CalcRefdef leaves room for the scaled status bar", () => {
         240 - 48,
       ], [4, 240 - 48]]
     ) {
-      sbar_common.scr_sbarscale.value = value;
+      hud_cvars.scr_sbarscale.value = value;
       scr.SCR_CalcRefdef();
       assertEqual(
         r_refdef.vrect.height,
@@ -108,7 +109,7 @@ Deno.test("SCR_CalcRefdef leaves room for the scaled status bar", () => {
     }
 
     // A translucent status bar or the intermission takes no lines at any scale
-    sbar_common.scr_sbarscale.value = 1;
+    hud_cvars.scr_sbarscale.value = 1;
     sbar_common.scr_sbaralpha.value = 0.5;
     scr.SCR_CalcRefdef();
     assertEqual(r_refdef.vrect.height, 240, "translucent status bar");
@@ -118,7 +119,7 @@ Deno.test("SCR_CalcRefdef leaves room for the scaled status bar", () => {
     scr.SCR_CalcRefdef();
     assertEqual(r_refdef.vrect.height, 240, "intermission");
   } finally {
-    sbar_common.scr_sbarscale.value = saved;
+    hud_cvars.scr_sbarscale.value = saved;
     sbar_common.scr_sbaralpha.value = savedAlpha;
     restoreRefdef();
     restoreCl();
@@ -129,7 +130,7 @@ Deno.test("SCR_CalcRefdef leaves room for the scaled status bar", () => {
 // 320 * scr_sbarscale physical pixels of 640 wide.
 Deno.test("Sbar_Draw tiles beside a status bar narrower than the screen", () => {
   const restoreCl = TC_Set(cl, { intermission: 0, gametype: 0 });
-  const savedScale = sbar_common.scr_sbarscale.value;
+  const savedScale = hud_cvars.scr_sbarscale.value;
   const savedAlpha = sbar_common.scr_sbaralpha.value;
   const savedStyle = sbar_common.scr_hudstyle.value;
   const strips = (size = 100) => {
@@ -140,7 +141,7 @@ Deno.test("Sbar_Draw tiles beside a status bar narrower than the screen", () => 
   try {
     sbar_common.scr_hudstyle.value = 0;
     sbar_common.scr_sbaralpha.value = 1;
-    sbar_common.scr_sbarscale.value = 1; // 160 of 320 virtual pixels
+    hud_cvars.scr_sbarscale.value = 1; // 160 of 320 virtual pixels
     assertEqual(strips(100), "24:0,80,240,80", "viewsize 100");
     assertEqual(strips(110), "12:0,80,240,80", "viewsize 110");
     assertEqual(strips(120), "0:", "viewsize 120");
@@ -153,9 +154,9 @@ Deno.test("Sbar_Draw tiles beside a status bar narrower than the screen", () => 
     assertEqual(strips(), "24:", "intermission");
     cl.intermission = 0;
 
-    sbar_common.scr_sbarscale.value = 0; // the bar is as wide as the screen
+    hud_cvars.scr_sbarscale.value = 0; // the bar is as wide as the screen
     assertEqual(strips(), "48:", "full-width bar");
-    sbar_common.scr_sbarscale.value = 1;
+    hud_cvars.scr_sbarscale.value = 1;
 
     // the view is under the bar
     for (const alpha of [0.75, 0]) {
@@ -166,7 +167,7 @@ Deno.test("Sbar_Draw tiles beside a status bar narrower than the screen", () => 
     sbar_common.scr_hudstyle.value = 1;
     assertEqual(strips(), "0:", "modern HUD");
   } finally {
-    sbar_common.scr_sbarscale.value = savedScale;
+    hud_cvars.scr_sbarscale.value = savedScale;
     sbar_common.scr_sbaralpha.value = savedAlpha;
     sbar_common.scr_hudstyle.value = savedStyle;
     restoreCl();

@@ -59,8 +59,8 @@ import {
   conDPrintf as RealConDPrintf,
   conInit,
   conPrintf as RealConPrintf,
-  sprintf,
 } from "../console/console.ts";
+import { sprintf } from "../console/sprintf.ts";
 import { USER_FILE_PREFIX } from "../console/console_host.ts";
 import { prInit } from "../progs/pr_edict.ts";
 import { Mod_ClearAll, Mod_Init, R_InitTextures } from "../model/model.ts";
@@ -200,20 +200,6 @@ let host_renderaccum = 0;
 let host_rawframetime = 0;
 // render time since the view last turned (clAccumulateCmd)
 let host_lookframetime = 0;
-
-// Re-exported from server.ts under the names the client modules import from
-// here: sv (client-side prediction) and the game cvars.
-export {
-  coop,
-  deathmatch,
-  fraglimit,
-  skill,
-  sv,
-  teamplay,
-  timelimit,
-} from "../server/server.ts";
-// Host.c's, moved to sv_send.ts so the server needn't import this module
-export { svBroadcastPrintf, svClientPrintf } from "../server/sv_send.ts";
 
 /**
  * This clears all the memory used by both the client and server, but does

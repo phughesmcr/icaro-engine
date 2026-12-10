@@ -29,11 +29,11 @@ import {
   d_lightstylevalue,
   gl_fullbrights,
   gl_overbright,
-  MAXLIGHTMAPS,
   r_dynamic,
   r_fullbright,
   r_lightmap,
 } from "./glquake.ts";
+import { MAXLIGHTMAPS } from "../core/model/bspfile.ts";
 import {
   glpoly_t,
   type msurface_t,

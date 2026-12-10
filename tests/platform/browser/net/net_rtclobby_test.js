@@ -9,6 +9,7 @@ await import("../../../../src/render/gl_rsurf.ts");
 
 const rtc = await import("../../../../src/platform/browser/net/net_webrtc.ts");
 const netMain = await import("../../../../src/core/net/net_main.ts");
+const net_qsocket = await import("../../../../src/core/net/net_qsocket.ts");
 const { NET_RegisterBrowserTransports } = await import(
   "../../../../src/app/net_browser.ts"
 );
@@ -233,14 +234,14 @@ async function joinerLosesConnection(sock) {
   assertEqual(netMain.NET_GetMessage(sock), -1, "the read fails");
   assertEqual(sock.lost, true, "flagged lost, not a deliberate disconnect");
   rtc.RTC_Close(sock);
-  netMain.NET_FreeQSocket(sock);
+  net_qsocket.NET_FreeQSocket(sock);
   assertEqual(clr.clrConnectionLost(), true, "a reconnect starts");
 }
 
 // What svDropClient does for the host's side of a dead joiner
 function hostDropsClient(serverSock) {
   rtc.RTC_Close(serverSock);
-  netMain.NET_FreeQSocket(serverSock);
+  net_qsocket.NET_FreeQSocket(serverSock);
   const client = svs.clients.find((c) => c.netconnection === serverSock);
   client.active = false;
   client.netconnection = null;

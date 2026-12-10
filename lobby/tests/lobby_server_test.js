@@ -34,11 +34,11 @@ import {
   OPEN as WS_OPEN,
 } from "../../tests/support/fake_websocket.js";
 import {
-  MAX_HOST_NAME_BYTES,
   RoomManager_HasRoom,
   RoomManager_SanitizeGameOptions,
   RoomManager_SetConfig,
 } from "../../server/room_process_manager.ts";
+import { MAX_HOST_NAME_BYTES } from "../../server/room_config.ts";
 import { waitFor } from "../../tests/support/fake_webtransport.js";
 
 const encoder = new TextEncoder();

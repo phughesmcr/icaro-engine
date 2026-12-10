@@ -47,5 +47,3 @@ export const game_client_state: game_client_state_t = {
   assets: NO_CLIENT_ASSETS,
   agent: NO_AGENT_GAME,
 };
-
-export { NO_AGENT_GAME };

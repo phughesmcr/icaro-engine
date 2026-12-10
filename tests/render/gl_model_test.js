@@ -9,6 +9,7 @@ const types_mod = await import("../../src/core/model/mod_types.ts");
 const shared_mod = await import("../../src/core/model/mod_shared.ts");
 const model_mod = await import("../../src/core/model/model.ts");
 const glquake = await import("../../src/render/glquake.ts");
+const gl_texfilter_ns = await import("../../src/core/draw/gl_texfilter.ts");
 await import("../../src/render/gl_rsurf.ts");
 const gl_surf_anim = await import("../../src/render/gl_surf_anim.ts");
 const THREE = await import("three");
@@ -16,9 +17,7 @@ const { TR_BindClient } = await import("../support/render_bind.js");
 TR_BindClient();
 const { cvarFindVar, cvarRegisterVariable, cvarSet, cvarWriteVariables } =
   await import("../../src/core/console/cvar.ts");
-const { VID_SetPalette } = await import(
-  "../../src/platform/browser/vid.ts"
-);
+const { VID_SetPalette } = await import("../../src/platform/vid_state.ts");
 const gl_warp = await import("../../src/render/gl_warp.ts");
 const { cmdExecuteString, srcCommand } = await import(
   "../../src/core/console/cmd.ts"
@@ -128,8 +127,8 @@ Deno.test("model clearing disposes only map-owned Three textures", () => {
       "particle registry retention",
     );
 
-    gl_texfilter.gl_filter_min = glquake.GL_LINEAR_MIPMAP_LINEAR;
-    gl_texfilter.gl_filter_max = glquake.GL_LINEAR;
+    gl_texfilter.gl_filter_min = gl_texfilter_ns.GL_LINEAR_MIPMAP_LINEAR;
+    gl_texfilter.gl_filter_max = gl_texfilter_ns.GL_LINEAR;
     glquake.GL_UpdateTextureFiltering();
     assertEqual(aliasTexture.needsUpdate, true, "alias filtering update");
     assertEqual(

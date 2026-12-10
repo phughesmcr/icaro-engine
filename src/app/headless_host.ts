@@ -65,11 +65,11 @@
 // The process holds one host: Host_Init can't run twice.
 
 import {
-  COM_GameDirIsValid,
   comGameDirArgs,
   comInitArgv,
   comSetContent,
 } from "../core/common/common.ts";
+import { COM_GameDirIsValid } from "../platform/sys.ts";
 import {
   COM_AddGameDirectory,
   COM_AddPack,
@@ -112,12 +112,8 @@ import {
   WS_Shutdown,
   WS_ToWebSocketURL,
 } from "../platform/browser/net/net_websocket.ts";
-import {
-  d_8to24table,
-  vid,
-  VID_Init,
-  VID_Shutdown,
-} from "../platform/browser/vid.ts";
+import { VID_Init, VID_Shutdown } from "../platform/browser/vid.ts";
+import { d_8to24table, vid } from "../platform/vid_state.ts";
 import {
   IN_Commands,
   IN_Init,

@@ -84,11 +84,8 @@ import { vec3Origin, vectorCopy } from "../common/mathlib.ts";
 import { clFrame, clListener, clWorld } from "./cl_frame.ts";
 import { clState } from "./cl_state.ts";
 import { comArgsState } from "../common/com_args_state.ts";
-import {
-  game_client_state,
-  NO_AGENT_GAME,
-  NO_CLIENT_ASSETS,
-} from "../game/game_client.ts";
+import { game_client_state, NO_CLIENT_ASSETS } from "../game/game_client.ts";
+import { NO_AGENT_GAME } from "../game/agent_game.ts";
 import { r_nolerp_list } from "../draw/render.ts";
 import type { DrawVid } from "../draw/gl_draw.ts";
 import type { ClientAutosave, ClientHost } from "../host/client_host.ts";

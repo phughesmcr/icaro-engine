@@ -5,7 +5,7 @@
 // Usage: see server/README.md ("Run the Lobby Server") for the scoped
 // permission flags, or `deno task lobby` from the repository root.
 
-import { Sys_Printf } from "../src/platform/sys.ts";
+import { COM_GameDirIsValid, Sys_Printf } from "../src/platform/sys.ts";
 import {
   QUIC_CloseEndpoints,
   QUIC_OpenEndpoints,
@@ -24,7 +24,6 @@ import {
   RoomManager_ShutdownAll,
 } from "../server/room_process_manager.ts";
 import { GD_PAK } from "../gamedata/game_data.ts";
-import { COM_GameDirIsValid } from "../src/core/common/common.ts";
 import {
   handleLobbyRequest,
   Lobby_SetTurnstile,

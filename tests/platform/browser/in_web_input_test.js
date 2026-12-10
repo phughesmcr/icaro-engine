@@ -24,6 +24,7 @@ await import("../../../src/render/gl_rsurf.ts");
 const cmd = await import("../../../src/core/console/cmd.ts");
 const keys = await import("../../../src/core/keys/keys.ts");
 const cl_input = await import("../../../src/core/client/cl_input.ts");
+const cl_shared = await import("../../../src/core/client/cl_shared.ts");
 const input = await import("../../../src/platform/browser/in_web.ts");
 const { keyStringToKeynum } = await import(
   "../../../src/core/keys/key_tables.ts"
@@ -2020,7 +2021,7 @@ Deno.test("IN: browser Back sends Escape once the guard is armed, and keeps the 
 
 Deno.test("touch joystick run speed in IN_Move", async () => {
   const { movevars } = await import("../../../src/core/client/pmove.ts");
-  const oldFwd = cl_input.cl_forwardspeed.value;
+  const oldFwd = cl_shared.cl_forwardspeed.value;
 
   withFakeDom(() => {
     touch.Touch_Init(document.body);
@@ -2039,7 +2040,7 @@ Deno.test("touch joystick run speed in IN_Move", async () => {
     try {
       // Default speeds, then Always Run (cl_forwardspeed 400)
       for (const fwdspeed of [200, 400]) {
-        cl_input.cl_forwardspeed.value = fwdspeed;
+        cl_shared.cl_forwardspeed.value = fwdspeed;
         const fwd = fwdspeed;
         const back = cl_input.cl_backspeed.value;
         const top = Math.min(fwd * key, movevars.maxspeed);
@@ -2083,12 +2084,12 @@ Deno.test("touch joystick run speed in IN_Move", async () => {
       }
 
       // Walk speed is reached mid-throw at default speeds
-      cl_input.cl_forwardspeed.value = 200;
+      cl_shared.cl_forwardspeed.value = 200;
       const top = Math.min(200 * key, movevars.maxspeed);
       touch.Touch_SetJoystick(0, -(0.15 + 0.75 * 200 / top));
       near(move().forwardmove, 200, "mid-throw walks at cl_forwardspeed");
     } finally {
-      cl_input.cl_forwardspeed.value = oldFwd;
+      cl_shared.cl_forwardspeed.value = oldFwd;
     }
 
     touch.Touch_Disable();

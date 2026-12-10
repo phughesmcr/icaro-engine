@@ -127,7 +127,8 @@ import {
 } from "./client_host.ts";
 import { key_game, keyModalActive } from "../keys/keys.ts";
 import { MAXCMDLINE } from "../keys/key_tables.ts";
-import { hostname, NET_IsLocalServerSocket } from "../net/net_main.ts";
+import { NET_IsLocalServerSocket } from "../net/net_main.ts";
+import { hostname } from "../net/net.ts";
 import { NET_DiagChoke, NET_DiagLoss } from "../net/net_diag.ts";
 import { svLinkEdict } from "../server/world.ts";
 import { svBroadcastPrintf, svClientPrintf } from "../server/sv_send.ts";
@@ -2678,7 +2679,11 @@ function Host_Begin_f() {
     return;
   }
 
-  Host_CommandClient().spawned = true;
+  const client = Host_CommandClient();
+  client.spawned = true;
+  // Not in C: moves of the level before may still arrive after serverinfo,
+  // and their sequences would hold back this level's, which start again at 0
+  client.moveSequence = -1;
 }
 
 INPUT_RegisterPort({

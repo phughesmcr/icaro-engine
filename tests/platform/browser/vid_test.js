@@ -9,11 +9,11 @@ const {
   VID_GetPixelRatio,
   VID_ResetPixelRatio,
   VID_ParseRenderScale,
-  VID_SetPalette,
   VID_Resize,
-  vid,
-  d_8to24table,
 } = await import("../../../src/platform/browser/vid.ts");
+const { VID_SetPalette, vid, d_8to24table } = await import(
+  "../../../src/platform/vid_state.ts"
+);
 const { R_VrectToViewport } = await import("../../../src/render/gl_rmain.ts");
 const { R_InitSky } = await import("../../../src/render/gl_warp.ts");
 

@@ -169,16 +169,8 @@ export type RenderEntity = Entity;
 
 // GL DEFINITIONS AND STATE
 
-// glpoly_t and lightmap sizes, defined in core with the types that use them
-export { MAXLIGHTMAPS } from "../core/model/bspfile.ts";
-export { VERTEXSIZE } from "../core/model/mod_types.ts";
-
 /** glquake.h */
 export const BACKFACE_EPSILON = 0.01;
-
-// POLYGON STRUCTURE (canonical definition in mod_types.js)
-
-export { glpoly_t } from "../core/model/mod_types.ts";
 
 // RENDER STATE VARIABLES
 
@@ -212,9 +204,6 @@ export const r_drawviewmodel: CvarDesc = {
   flags: URL_SAFE,
 };
 export const r_speeds: CvarDesc = { name: "r_speeds", string: "0", value: 0 };
-// r_waterwarp and cl_gun_fovscale live in render.ts (three-free), so SCR_Init
-// can register them on a host with no renderer.
-export { cl_gun_fovscale, r_waterwarp } from "../core/draw/render.ts";
 export const r_fullbright: CvarDesc = {
   name: "r_fullbright",
   string: "0",
@@ -393,16 +382,7 @@ export const gl_subdivide_size: CvarDesc = {
 };
 
 // gl_draw.c gl_filter_min / gl_filter_max live in the three-free
-// gl_texfilter.ts (docs/design/engine-interfaces.md 3.1, 2D); re-exported here for
-// the renderer modules and tests that read them through glquake.ts.
-export {
-  GL_LINEAR,
-  GL_LINEAR_MIPMAP_LINEAR,
-  GL_LINEAR_MIPMAP_NEAREST,
-  GL_NEAREST,
-  GL_NEAREST_MIPMAP_LINEAR,
-  GL_NEAREST_MIPMAP_NEAREST,
-} from "../core/draw/gl_texfilter.ts";
+// gl_texfilter.ts (docs/design/engine-interfaces.md 3.1, 2D).
 
 // The GL filter enum as the matching Three.js filter constant. Only the
 // modes[] values reach here (Draw_TextureMode_f rejects any other name).

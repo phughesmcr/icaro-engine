@@ -1027,3 +1027,23 @@ Deno.test("a move sets button3 to button8 and .movement where the progs has them
     Object.assign(prExtfields, saved);
   }
 });
+
+Deno.test("a late move of the level before doesn't hold back the new level's", async () => {
+  await onStartMap("late-move", (client, queue, m) => {
+    // a level change: serverinfo restarts the sequences, then a move sent
+    // before the client knew arrives
+    client.spawned = false;
+    client.moveSequence = -1;
+    queue.push(move({ sequence: 900 }));
+    m.svRunClients();
+    queue.push(
+      Uint8Array.of(clc_stringcmd, ...new TextEncoder().encode("begin"), 0),
+    );
+    m.svRunClients();
+
+    queue.push(move({ sequence: 0, msec: 14, forwardmove: 400 }));
+    m.svRunClients();
+    assert(client.moveSequence === 0, `sequence ${client.moveSequence}`);
+    assert(client.edict.v.velocity[0] !== 0, "the move did not run");
+  });
+});

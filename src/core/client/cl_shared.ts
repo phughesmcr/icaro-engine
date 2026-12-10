@@ -3,8 +3,7 @@
 // modules (cl_input.ts, cl_parse.ts, view.ts) use. In C they are extern'd in
 // client.h. Here they live in this leaf, so those modules don't import
 // cl_main.ts or cl_input.ts, which import them: the client's modules form no
-// import cycle. cl_main.ts and cl_input.ts re-export them under their own
-// names; the cl_main.c functions those modules call are cl_state's.
+// import cycle. The cl_main.c functions those modules call are cl_state's.
 
 import { Cvar } from "../console/cvar.ts";
 import { URL_SAFE } from "../../platform/trust.ts";

@@ -11,7 +11,6 @@ import {
   sv_freezenonclients,
   sv_gameplayfix_bouncedownslopes,
   sv_gameplayfix_spawnbeforethinks,
-  sv_gravity,
   svAddGravity,
   svCheckWater,
   svCheckWaterTransition,
@@ -26,6 +25,7 @@ import {
   svPushRotate,
   svWalkMove,
 } from "../../../src/core/server/sv_phys.ts";
+import { sv_gravity } from "../../../src/core/common/phys_cvars.ts";
 import { host_timing } from "../../../src/core/host/host_state.ts";
 import { cmdExecuteString, srcCommand } from "../../../src/core/console/cmd.ts";
 import {
