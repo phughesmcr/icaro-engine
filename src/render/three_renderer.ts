@@ -51,6 +51,7 @@ import type {
   RenderFeedback,
   RenderSession,
 } from "../core/draw/render_port.ts";
+import { R_ParticleWeather } from "./r_part_script.ts";
 
 const session: RenderSession = {
   newMap: R_NewMap,
@@ -72,6 +73,7 @@ const particles: ParticleSink = {
   blobExplosion: R_BlobExplosion,
   lavaSplash: R_LavaSplash,
   teleportSplash: R_TeleportSplash,
+  particleWeather: R_ParticleWeather,
   clear: R_ClearParticles,
 };
 

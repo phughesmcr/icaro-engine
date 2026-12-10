@@ -13,7 +13,7 @@
  * @module
  */
 
-import { MAX_MAP_LEAFS } from "./bspfile.ts";
+import { BSPVERSION_QUAKE64, MAX_MAP_LEAFS } from "./bspfile.ts";
 import { Image_FindExternal } from "../draw/image.ts";
 import { Con_DPrintf, Con_Printf } from "../common/common.ts";
 import { COM_SkipPath, COM_StripExtension } from "../common/path.ts";
@@ -150,9 +150,9 @@ export function loadLightingData(
   // renderer which it is, so maps without a .lit cost nothing extra. A host
   // that loads no client assets (dedicated, headless) does not read the .lit.
   // COM_EnsureFile fetches the .lit with its map (pak.ts COM_EnsureLitFile).
-  // Without a good .lit, a BSPX RGBLIGHTING lump is the RGB data, as in
-  // Quakespasm-Spiked (litfile then means "lightdata is RGB", whichever
-  // source it came from).
+  // Without a good .lit, a BSPX LIGHTING_E5BGR9 lump, then RGBLIGHTING, is
+  // the RGB data, as in Quakespasm-Spiked (litfile then means "lightdata is
+  // RGB", whichever source it came from).
   const loadmodel = ctx.mod;
   loadmodel.lightdata = null;
   loadmodel.litfile = false;
@@ -178,11 +178,15 @@ export function loadLightingData(
     ) { // "QLIT"
       const version = data[4] | (data[5] << 8) | (data[6] << 16) |
         (data[7] << 24);
-      if (version === 1) {
-        if (8 + filelen * 3 === lit.size) {
+      if (version === 1 || version === LIT_VERSION_HDR) {
+        // bytes a sample: r g b, or one E5BGR9 word
+        const width = version === 1 ? 3 : 4;
+        if (8 + filelen * width === lit.size) {
           Con_DPrintf("%s loaded\n", litfilename);
           // a view of the pak data: nothing writes lightdata
-          loadmodel.lightdata = data.subarray(8, lit.size);
+          loadmodel.lightdata = version === 1 ?
+            data.subarray(8, lit.size) :
+            decodeE5BGR9(data.subarray(8, lit.size));
           loadmodel.litfile = true;
           return;
         }
@@ -190,7 +194,7 @@ export function loadLightingData(
         Con_Printf(
           "Outdated .lit file (%s should be %d bytes, not %d)\n",
           litfilename,
-          8 + filelen * 3,
+          8 + filelen * width,
           lit.size,
         );
       } else {
@@ -199,6 +203,39 @@ export function loadLightingData(
     } else {
       Con_Printf("Corrupt .lit file (old version?), ignoring\n");
     }
+  }
+
+  // QuakeSpasm Mod_LoadLighting: Quake 64 samples are 16 bits of RGB,
+  // RRRRRGGG GGBBBBBB.
+  if (loadmodel.bspversion === BSPVERSION_QUAKE64) {
+    if (filelen === 0) return;
+    const samples = filelen >> 1;
+    const out = new Uint8Array(samples * 3);
+    for (let i = 0; i < samples; i++) {
+      const b0 = ctx.bytes[fileofs + i * 2];
+      const b1 = ctx.bytes[fileofs + i * 2 + 1];
+      out[i * 3] = b0 & 0xf8;
+      out[i * 3 + 1] = ((b0 & 0x07) << 5) + ((b1 & 0xc0) >> 5);
+      out[i * 3 + 2] = (b1 & 0x3f) << 2;
+    }
+    loadmodel.lightdata = out;
+    loadmodel.litfile = true;
+    return;
+  }
+
+  const hdr = clientAssets === true ?
+    findBspxLump(ctx, "LIGHTING_E5BGR9") :
+    null;
+  if (
+    hdr !== null &&
+    (filelen === 0 || (hdr.filelen !== 0 && hdr.filelen === filelen * 4))
+  ) {
+    loadmodel.lightdata = decodeE5BGR9(
+      ctx.bytes.subarray(hdr.fileofs, hdr.fileofs + hdr.filelen),
+    );
+    loadmodel.litfile = true;
+    Con_DPrintf("bspx hdr lighting loaded\n");
+    return;
   }
 
   const rgb = clientAssets === true ? findBspxLump(ctx, "RGBLIGHTING") : null;
@@ -220,6 +257,32 @@ export function loadLightingData(
   }
 
   loadmodel.lightdata = ctx.bytes.slice(fileofs, fileofs + filelen);
+}
+
+/** `.lit` version of Quakespasm-Spiked's HDR samples, one E5BGR9 word each. */
+const LIT_VERSION_HDR = 0x10001;
+
+/**
+ * Turns E5BGR9 samples (little-endian words: 9-bit red, green and blue
+ * mantissas and a shared 5-bit exponent) into the RGB bytes the lightmaps take,
+ * where 128 is a value of 1. Deviation: Quakespasm-Spiked keeps them as HDR in
+ * RGB9_E5 textures where the GPU has them; Icaro's lightmaps are 8-bit, so a
+ * value over 255/128 clips, as in QSS's 8-bit path.
+ *
+ * @see Quakespasm-Spiked Quake/r_brush.c R_BuildLightMap
+ */
+function decodeE5BGR9(data: Uint8Array): Uint8Array {
+  const samples = data.length >> 2;
+  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+  const out = new Uint8Array(samples * 3);
+  for (let i = 0; i < samples; i++) {
+    const word = view.getUint32(i * 4, true);
+    const scale = 2 ** ((word >>> 27) - 17);
+    out[i * 3] = Math.min(255, (word & 0x1ff) * scale);
+    out[i * 3 + 1] = Math.min(255, ((word >>> 9) & 0x1ff) * scale);
+    out[i * 3 + 2] = Math.min(255, ((word >>> 18) & 0x1ff) * scale);
+  }
+  return out;
 }
 
 /**

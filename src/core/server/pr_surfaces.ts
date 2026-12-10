@@ -1,0 +1,188 @@
+// Origin: Quakespasm-Spiked Quake/pr_ext.c
+/**
+ * DP_QC_GETSURFACE: QuakeC's queries of a brush entity's faces. A surface
+ * number counts from 0 within the entity's own model.
+ *
+ * @module
+ */
+
+import {
+  OFS_PARM0,
+  OFS_PARM1,
+  OFS_PARM2,
+  OFS_RETURN,
+} from "../progs/pr_comp.ts";
+import {
+  G_EDICT,
+  G_FLOAT,
+  G_FLOAT_SET,
+  G_INT_SET,
+  G_VECTOR,
+  PR_SetTempString,
+} from "../progs/progs.ts";
+import {
+  mod_brush,
+  type model_t,
+  type msurface_t,
+  SURF_PLANEBACK,
+} from "../model/mod_types.ts";
+import { server_context } from "../host/server_context.ts";
+
+// the entity's model, when it is a brush model
+function PR_BrushModel(): model_t | null {
+  const modelindex = Math.trunc(G_EDICT(OFS_PARM0).v.modelindex);
+  const model = server_context.sv?.models[modelindex] ?? null;
+  return model !== null && model.type === mod_brush ? model : null;
+}
+
+// the surface the second parameter numbers in that model, or null
+function PR_Surface(model: model_t | null): msurface_t | null {
+  const index = Math.trunc(G_FLOAT(OFS_PARM1));
+  if (model === null || index < 0 || index >= model.nummodelsurfaces) {
+    return null;
+  }
+  return model.surfaces![model.firstmodelsurface + index];
+}
+
+// the position of a surface's vertex n (a view, not a copy)
+function PR_SurfaceVertex(
+  model: model_t,
+  surf: msurface_t,
+  n: number,
+): Float32Array {
+  const edge = model.surfedges![surf.firstedge + n];
+  const vertex = edge >= 0 ? model.edges![edge].v[0] : model.edges![-edge].v[1];
+  return model.vertexes![vertex].position;
+}
+
+function PR_ReturnVector(x: number, y: number, z: number): void {
+  G_FLOAT_SET(OFS_RETURN, x);
+  G_FLOAT_SET(OFS_RETURN + 1, y);
+  G_FLOAT_SET(OFS_RETURN + 2, z);
+}
+
+/** float(entity e, float s) getsurfacenumpoints = #434 */
+export function PF_getsurfacenumpoints(): void {
+  G_FLOAT_SET(OFS_RETURN, PR_Surface(PR_BrushModel())?.numedges ?? 0);
+}
+
+/** vector(entity e, float s, float n) getsurfacepoint = #435 */
+export function PF_getsurfacepoint(): void {
+  const model = PR_BrushModel();
+  const surf = PR_Surface(model);
+  const n = Math.trunc(G_FLOAT(OFS_PARM2));
+  if (surf === null || n < 0 || n >= surf.numedges) {
+    PR_ReturnVector(0, 0, 0);
+    return;
+  }
+  const p = PR_SurfaceVertex(model!, surf, n);
+  PR_ReturnVector(p[0], p[1], p[2]);
+}
+
+/** vector(entity e, float s) getsurfacenormal = #436 */
+export function PF_getsurfacenormal(): void {
+  const surf = PR_Surface(PR_BrushModel());
+  if (surf === null) {
+    PR_ReturnVector(0, 0, 0);
+    return;
+  }
+  const n = surf.plane!.normal;
+  const side = (surf.flags & SURF_PLANEBACK) !== 0 ? -1 : 1;
+  PR_ReturnVector(side * n[0], side * n[1], side * n[2]);
+}
+
+/** string(entity e, float s) getsurfacetexture = #437 */
+export function PF_getsurfacetexture(): void {
+  const surf = PR_Surface(PR_BrushModel());
+  const name = surf?.texinfo?.texture?.name ?? null;
+  G_INT_SET(OFS_RETURN, name === null ? 0 : PR_SetTempString(name));
+}
+
+const clipped = new Float32Array(3);
+
+// Clips point into the surface's polygon. When the squared distance to it
+// beats bestdist, leaves it in `best` and returns that distance. As in
+// Quakespasm-Spiked and FTEQW the point is mirrored through the plane rather
+// than dropped onto it, which gives the same distance.
+// Quakespasm-Spiked pr_ext.c getsurface_clippointpoly
+function PR_ClipPointToSurface(
+  model: model_t,
+  surf: msurface_t,
+  point: Float32Array,
+  best: Float32Array,
+  bestdist: number,
+): number {
+  const normal = surf.plane!.normal;
+  const away = point[0] * normal[0] + point[1] * normal[1] +
+    point[2] * normal[2] - surf.plane!.dist;
+  if (away * away >= bestdist) return bestdist;
+
+  const c = clipped;
+  for (let i = 0; i < 3; i++) c[i] = point[i] + away * normal[i];
+  const side = (surf.flags & SURF_PLANEBACK) !== 0 ? 1 : -1;
+  for (let e = surf.numedges - 1; e >= 0; e--) {
+    const edge = model.surfedges![surf.firstedge + e];
+    const v = model.edges![Math.abs(edge)].v;
+    const v1 = model.vertexes![edge < 0 ? v[0] : v[1]].position;
+    const v2 = model.vertexes![edge < 0 ? v[1] : v[0]].position;
+    const dx = v1[0] - v2[0], dy = v1[1] - v2[1], dz = v1[2] - v2[2];
+    // the edge's outward normal in the plane
+    let x = side * (dy * normal[2] - dz * normal[1]);
+    let y = side * (dz * normal[0] - dx * normal[2]);
+    let z = side * (dx * normal[1] - dy * normal[0]);
+    const length = Math.hypot(x, y, z);
+    if (length === 0) continue;
+    x /= length;
+    y /= length;
+    z /= length;
+    const inside = (v1[0] - c[0]) * x + (v1[1] - c[1]) * y +
+      (v1[2] - c[2]) * z;
+    if (inside < 0) {
+      c[0] += inside * x;
+      c[1] += inside * y;
+      c[2] += inside * z;
+    }
+  }
+
+  const dx = c[0] - point[0], dy = c[1] - point[1], dz = c[2] - point[2];
+  const dist = dx * dx + dy * dy + dz * dz;
+  if (dist >= bestdist) return bestdist;
+  best.set(c);
+  return dist;
+}
+
+const found = new Float32Array(3);
+
+/**
+ * float(entity e, vector p) getsurfacenearpoint = #438: the surface within 16
+ * units that is closest to the point, or -1
+ */
+export function PF_getsurfacenearpoint(): void {
+  G_FLOAT_SET(OFS_RETURN, -1);
+  const model = PR_BrushModel();
+  if (model === null) return;
+  const point = G_VECTOR(OFS_PARM1);
+  let bestdist = 256;
+  let best = -1;
+  for (let i = 0; i < model.nummodelsurfaces; i++) {
+    const surf = model.surfaces![model.firstmodelsurface + i];
+    const dist = PR_ClipPointToSurface(model, surf, point, found, bestdist);
+    if (dist < bestdist) {
+      bestdist = dist;
+      best = i;
+    }
+  }
+  G_FLOAT_SET(OFS_RETURN, best);
+}
+
+/** vector(entity e, float s, vector p) getsurfaceclippedpoint = #439 */
+export function PF_getsurfaceclippedpoint(): void {
+  const point = G_VECTOR(OFS_PARM2);
+  found.set(point);
+  const model = PR_BrushModel();
+  const surf = PR_Surface(model);
+  if (surf !== null) {
+    PR_ClipPointToSurface(model!, surf, point, found, 0x7fffffff);
+  }
+  PR_ReturnVector(found[0], found[1], found[2]);
+}

@@ -421,6 +421,7 @@ Deno.test("load menu discovers and opens browser save slots", () => {
   const saved = new Map();
   const comment = "THE_NECROPOLIS_KILLS_12_15_____________";
   saved.set("quake_save_s0", "5\n" + comment + "\nrest");
+  saved.set("quake_save_s19", "5\n" + comment + "\nrest");
   Object.defineProperty(globalThis, "localStorage", {
     configurable: true,
     value: {
@@ -468,6 +469,13 @@ Deno.test("load menu discovers and opens browser save slots", () => {
     assertEqual(loadedSlot, "s0", "selected save slot");
     assertEqual(menu_state.m_state, menu.m_none, "closed load menu state");
     assertEqual(keyState.keyDest, keys.key_game, "game key destination");
+
+    // QuakeSpasm menu.c MAX_SAVEGAMES 20: up from the first slot is s19
+    cmd.Cmd_ExecuteString("menu_load");
+    menu.M_Keydown(keys.K_UPARROW);
+    menu.M_Keydown(keys.K_ENTER);
+    cmd.Cbuf_Execute();
+    assertEqual(loadedSlot, "s19", "last save slot");
   } finally {
     if (oldStorageDescriptor === undefined) {
       delete globalThis.localStorage;

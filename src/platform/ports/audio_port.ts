@@ -76,6 +76,7 @@ export interface AudioDriver {
   readonly play: (track: number, looping: boolean) => void;
   readonly pause: () => void;
   readonly resume: () => void;
+  readonly stop: () => void;
 }
 
 /** pak.ts's part of the port */
@@ -129,4 +130,9 @@ export function CDAudio_Pause(): void {
 
 export function CDAudio_Resume(): void {
   if (driver !== null) driver.resume();
+}
+
+/** bgmusic.c BGM_Stop and cd_win.c CDAudio_Stop, which are one here */
+export function CDAudio_Stop(): void {
+  if (driver !== null) driver.stop();
 }

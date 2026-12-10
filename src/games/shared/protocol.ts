@@ -40,3 +40,22 @@ export const TE_LAVASPLASH = 10;
 export const TE_TELEPORT = 11;
 export const TE_EXPLOSION2 = 12;
 export const TE_BEAM = 13;
+// Temp entities of Nehahra, FTE and DarkPlaces that the client reads, as
+// Quakespasm-Spiked does (protocol.h)
+export const TENEH_EXPLOSION3 = 16; // [coord3] origin [coord3] colour
+export const TENEH_LIGHTNING4 = 17; // [string] model, then a beam
+export const TEFTE_EXPLOSION_SPRITE = 20;
+export const TEFTE_GUNSHOT_COUNT = 21;
+export const TEDP_BLOOD = 50;
+export const TEDP_SPARK = 51;
+export const TEDP_BLOODSHOWER = 52;
+export const TEDP_EXPLOSIONRGB = 53;
+export const TEDP_PARTICLECUBE = 54;
+export const TEDP_GUNSHOTQUAD = 57;
+export const TEDP_SPIKEQUAD = 58;
+export const TEDP_SUPERSPIKEQUAD = 59;
+export const TEDP_EXPLOSIONQUAD = 70;
+export const TEDP_SMALLFLASH = 72;
+export const TEDP_CUSTOMFLASH = 73;
+export const TEDP_FLAMEJET = 74;
+export const TEDP_PLASMABURN = 75;

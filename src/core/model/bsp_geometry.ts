@@ -14,7 +14,12 @@
  * @module
  */
 
-import { MAXLIGHTMAPS, MIPLEVELS, TEX_SPECIAL } from "./bspfile.ts";
+import {
+  BSPVERSION_QUAKE64,
+  MAXLIGHTMAPS,
+  MIPLEVELS,
+  TEX_SPECIAL,
+} from "./bspfile.ts";
 import { Sys_Error } from "../../platform/sys.ts";
 import {
   COM_HostError,
@@ -75,6 +80,8 @@ const SIZEOF_TEXINFO = 40; // float vecs[2][4], int miptex, int flags
 
 // miptex header size is 16 (name) + 4 (width) + 4 (height) + 4*4 (offsets) = 40
 const SIZEOF_MIPTEX = 40;
+// Quake 64's miptex64_t has a shift before the offsets
+const SIZEOF_MIPTEX64 = SIZEOF_MIPTEX + 4;
 const ANIM_CYCLE = 2;
 const FLT_MAX = 3.4028234663852886e+38;
 
@@ -117,6 +124,7 @@ function linkAnimRing(
 export function sequenceAnimatedTextures(
   textures: readonly (texture_t | null)[],
   nummiptex: number,
+  quake64 = false,
 ): void {
   for (let i = 0; i < nummiptex; i++) {
     const tx = textures[i];
@@ -159,6 +167,10 @@ export function sequenceAnimatedTextures(
         Sys_Error("Bad animating texture " + tx.name);
       }
     }
+
+    // QuakeSpasm Mod_CheckAnimTextureArrayQ64: a Quake 64 set with a frame
+    // missing stays unanimated instead of stopping the load
+    if (quake64 && anims.slice(0, max).includes(null)) continue;
 
     // link them all together
     linkAnimRing(anims, max, altmax !== 0 ? altanims[0] : null, tx.name);
@@ -208,6 +220,8 @@ export function loadTextures(ctx: BspLoadContext, lump: lump_t): void {
   const textures = new Array<texture_t | null>(nummiptex);
   loadmodel.textures = textures;
   const loadClientAssets = Mod_LoadClientAssets();
+  const quake64 = loadmodel.bspversion === BSPVERSION_QUAKE64;
+  const headerSize = quake64 ? SIZEOF_MIPTEX64 : SIZEOF_MIPTEX;
 
   for (let i = 0; i < nummiptex; i++) {
     const dataofs = view.getInt32(fileofs + 4 + i * 4, true);
@@ -216,7 +230,7 @@ export function loadTextures(ctx: BspLoadContext, lump: lump_t): void {
       continue;
     }
 
-    if (dataofs < 0 || dataofs + SIZEOF_MIPTEX > filelen) {
+    if (dataofs < 0 || dataofs + headerSize > filelen) {
       Con_Printf(
         "Mod_LoadTextures: miptex " + i + " offset " + dataofs +
           " outside lump in " + loadmodel.name + "\n",
@@ -257,8 +271,8 @@ export function loadTextures(ctx: BspLoadContext, lump: lump_t): void {
     // QuakeSpasm and Ironwail gl_model.c Mod_LoadTextures: a Con_Warning,
     // not id's Sys_Error, after the zero size check. Nothing here depends on
     // the alignment; the mip offsets come from the file. Both skip it for
-    // BSPVERSION_QUAKE64, which Mod_LoadBrushModel never loads.
-    if ((width & 15) !== 0 || (height & 15) !== 0) {
+    // Quake 64.
+    if (!quake64 && ((width & 15) !== 0 || (height & 15) !== 0)) {
       Con_Warning(
         "Texture " + name + " (" + width + " x " + height +
           ") is not 16 aligned\n",
@@ -273,8 +287,10 @@ export function loadTextures(ctx: BspLoadContext, lump: lump_t): void {
     tx.name = name;
     tx.width = width;
     tx.height = height;
+    // @see QuakeSpasm Quake/bspfile.h miptex64_t.shift
+    if (quake64) tx.shift = view.getUint32(mtOfs + 24, true);
     for (let j = 0; j < MIPLEVELS; j++) {
-      tx.offsets[j] = view.getUint32(mtOfs + 24 + j * 4, true);
+      tx.offsets[j] = view.getUint32(mtOfs + headerSize - 16 + j * 4, true);
     }
 
     // Copy the pixel data (follows the miptex header in the file)
@@ -282,14 +298,16 @@ export function loadTextures(ctx: BspLoadContext, lump: lump_t): void {
 
     // Deliberate deviation (QuakeSpasm, ericw): pixels running past the
     // end of the lump are copied up to the lump's end; the rest stay 0.
-    let copy = totalPixels;
-    if (dataofs + SIZEOF_MIPTEX + totalPixels > filelen) {
+    // QuakeSpasm copies only the first mip of a Quake 64 texture.
+    const stored = quake64 ? width * height : totalPixels;
+    let copy = stored;
+    if (dataofs + headerSize + stored > filelen) {
       Con_DPrintf("Texture " + name + " extends past end of lump\n");
-      copy = Math.max(0, filelen - (dataofs + SIZEOF_MIPTEX));
+      copy = Math.max(0, filelen - (dataofs + headerSize));
     }
 
     if (copy > 0) {
-      const srcStart = mtOfs + SIZEOF_MIPTEX;
+      const srcStart = mtOfs + headerSize;
       tx.pixels.set(bytes.subarray(srcStart, srcStart + copy));
     }
 
@@ -320,7 +338,7 @@ export function loadTextures(ctx: BspLoadContext, lump: lump_t): void {
     }
   }
 
-  sequenceAnimatedTextures(textures, nummiptex);
+  sequenceAnimatedTextures(textures, nummiptex, quake64);
 }
 
 /**
@@ -718,6 +736,12 @@ export function loadFaces(ctx: BspLoadContext, lump: lump_t): void {
     // lighting info
     for (let i = 0; i < MAXLIGHTMAPS; i++) {
       s.styles[i] = bytes[base + stylesofs + i];
+    }
+
+    // Deliberate deviation: QuakeSpasm halves a Quake 64 offset (its samples
+    // are 16 bits) before testing for -1, which C's division turns into 0.
+    if (lightofs !== -1 && loadmodel.bspversion === BSPVERSION_QUAKE64) {
+      lightofs = (lightofs / 2) | 0;
     }
 
     if (lightofs === -1) {

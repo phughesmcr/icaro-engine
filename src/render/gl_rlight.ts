@@ -235,13 +235,14 @@ export function R_DlightDistance(light: dlight_t): number {
 function R_RenderDlight(
   light: dlight_t,
   dlightIndex: number,
-): THREE.Sprite {
+): THREE.Sprite | null {
   const rad = light.radius * 0.35;
 
   VectorSubtract(light.origin, r_origin, _dlightV);
   if (Length(_dlightV) < rad) {
-    // view is inside the dlight - add screen blend
+    // view is inside the dlight - add screen blend, and no corona
     AddLightBlend(1, 0.5, 0, light.radius * 0.0003);
+    return null;
   }
 
   const corona = _getDlightCorona(dlightIndex);
@@ -301,7 +302,11 @@ export function R_RenderDlights(
       rendered++;
 
       const corona = R_RenderDlight(l, i);
-      if (scene != null && corona.parent == null) {
+      if (corona === null) {
+        if (pooled != null && pooled.parent != null) {
+          pooled.parent.remove(pooled);
+        }
+      } else if (scene != null && corona.parent == null) {
         scene.add(corona);
       }
     } else if (pooled != null && pooled.parent != null) {
