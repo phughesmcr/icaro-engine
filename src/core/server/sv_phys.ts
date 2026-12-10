@@ -1515,6 +1515,13 @@ export function SV_Physics_Toss(ent: edict_t): void {
   let backoff;
   if (ent.v.movetype === MOVETYPE_BOUNCE) {
     backoff = 1.5;
+  } else if (
+    ent.v.movetype === MOVETYPE_BOUNCEMISSILE && qcvm.qexProgs === false
+  ) {
+    // Not in id's: as QSS. The rerelease's progs use 11 for gibs, which
+    // Ironwail tosses. Like QSS, the floor test below still stops it.
+    // @see Quakespasm-Spiked Quake/sv_phys.c SV_Physics_Toss
+    backoff = 2;
   } else {
     backoff = 1;
   }
