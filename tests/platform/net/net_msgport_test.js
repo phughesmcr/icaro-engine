@@ -257,7 +257,7 @@ Deno.test("msgport: a new connection ends the last and drops its messages", asyn
     assert(s2 !== null, "the new one");
     assertEqual(p.server.QGetMessage(s2), 1);
     assertEqual(received().join(), "2", "only its own");
-    p.server.Close(s1); // as SV_DropClient would, after
+    p.server.Close(s1); // as svDropClient would, after
     assertEqual(p.server.isConnection(s2), true, "closing the old is harmless");
   } finally {
     p.close();

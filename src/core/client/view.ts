@@ -948,7 +948,7 @@ export function V_CalcRefdef(): void {
     view.lerpflags &= ~LERP_FINISH;
   }
 
-  view.model = cl.model_precache[cl.stats[STAT_WEAPON]];
+  view.model = cl.modelPrecache[cl.stats[STAT_WEAPON]];
   view.frame = cl.stats[STAT_WEAPONFRAME];
   view.colormap = null; // vid.colormap
 

@@ -46,16 +46,16 @@ const { prAllocEdicts, prExtfields } = await import(
   "../../../src/core/progs/pr_edict.ts"
 );
 const { prSetStringsData } = await import("../../../src/core/progs/progs.ts");
-const { client_t, sv, svs } = await import(
+const { Client, sv, svs } = await import(
   "../../../src/core/server/server.ts"
 );
 const {
-  SV_EntScale,
-  SV_SendServerinfo,
-  SV_WriteEntitiesToClient,
-  SV_WritePlayersToClient,
-  SV_WriteStaticEffects,
-  SV_WriteStaticScale,
+  svEntScale,
+  svSendServerinfo,
+  svWriteEntitiesToClient,
+  svWritePlayersToClient,
+  svWriteStaticEffects,
+  svWriteStaticScale,
 } = await import("../../../src/core/server/sv_main.ts");
 const { ICAP_OPT_ENTEFFECTS } = await import(
   "../../../src/core/common/protocol_defs.ts"
@@ -209,12 +209,12 @@ Deno.test("SV_EntScale reads the scale field only when the progs has one", () =>
   const ed = prAllocEdicts(2, 105)[1];
   ed._fieldAccessor.setFloat(SCALE_OFS, 2);
   withScaleField(-1, () => {
-    assertEqual(SV_EntScale(ed), ENTSCALE_DEFAULT, "no scale field");
+    assertEqual(svEntScale(ed), ENTSCALE_DEFAULT, "no scale field");
   });
   withScaleField(SCALE_OFS, () => {
-    assertEqual(SV_EntScale(ed), 32, "scale 2");
+    assertEqual(svEntScale(ed), 32, "scale 2");
     ed._fieldAccessor.setFloat(SCALE_OFS, 0);
-    assertEqual(SV_EntScale(ed), ENTSCALE_DEFAULT, "scale 0 means 1");
+    assertEqual(svEntScale(ed), ENTSCALE_DEFAULT, "scale 0 means 1");
   });
 });
 
@@ -224,17 +224,17 @@ Deno.test("the hello sets ICAP_OPT_ENTSCALE only for a progs with scale", () => 
     maxclients: svs.maxclients,
     clients: svs.clients,
     edicts: sv.edicts,
-    models: sv.model_precache,
-    sounds: sv.sound_precache,
+    models: sv.modelPrecache,
+    sounds: sv.soundPrecache,
     game: server_context.game,
   };
   // the optional word count, and the word if there is one
   const hello = () => {
-    const c = new client_t();
+    const c = new Client();
     c.message.data = c.msgbuf;
     c.message.maxsize = MAX_MSGLEN;
     svs.clients = [c];
-    SV_SendServerinfo(c);
+    svSendServerinfo(c);
     const m = c.message.data;
     const game = m.indexOf(0x71, m.indexOf(0, 1)); // "quake"
     const o = m.indexOf(0, game) + 2; // past the string and required count
@@ -247,8 +247,8 @@ Deno.test("the hello sets ICAP_OPT_ENTSCALE only for a progs with scale", () => 
     server_context.game = quakeGame; // the hello's "quake" profile
     svs.maxclients = 4;
     sv.edicts = [{ v: { message: -1, sounds: 0 } }];
-    sv.model_precache = [null, "maps/x.bsp"];
-    sv.sound_precache = [null];
+    sv.modelPrecache = [null, "maps/x.bsp"];
+    sv.soundPrecache = [null];
     withScaleField(-1, () => {
       const [n, word] = hello();
       assertEqual(n, 1, "one optional word");
@@ -271,8 +271,8 @@ Deno.test("the hello sets ICAP_OPT_ENTSCALE only for a progs with scale", () => 
     svs.maxclients = saved.maxclients;
     svs.clients = saved.clients;
     sv.edicts = saved.edicts;
-    sv.model_precache = saved.models;
-    sv.sound_precache = saved.sounds;
+    sv.modelPrecache = saved.models;
+    sv.soundPrecache = saved.sounds;
     server_context.game = saved.game;
   }
 });
@@ -301,12 +301,12 @@ function withServer(fn) {
 // the given scale field values, all visible
 function writeEntities(scales, playerScale, setup) {
   const edicts = prAllocEdicts(8, 105);
-  server_context.sv = { max_edicts: 8, num_edicts: 8, edicts };
-  sv.num_edicts = 8;
+  server_context.sv = { maxEdicts: 8, numEdicts: 8, edicts };
+  sv.numEdicts = 8;
   sv.time = 1;
-  sv.model_precache = ["", "maps/x.bsp", "progs/a.mdl", "progs/player.mdl"];
+  sv.modelPrecache = ["", "maps/x.bsp", "progs/a.mdl", "progs/player.mdl"];
   svs.maxclients = 1;
-  const c = new client_t();
+  const c = new Client();
   c.active = true;
   c.spawned = true;
   c.edict = edicts[1];
@@ -325,8 +325,8 @@ function writeEntities(scales, playerScale, setup) {
   setup?.(edicts);
   const pvs = new Uint8Array([1]);
   const msg = makeMsg(MAX_MSGLEN);
-  SV_WritePlayersToClient(c, edicts[1], pvs, msg);
-  SV_WriteEntitiesToClient(c, edicts[1], pvs, msg);
+  svWritePlayersToClient(c, edicts[1], pvs, msg);
+  svWriteEntitiesToClient(c, edicts[1], pvs, msg);
   return msg;
 }
 
@@ -409,15 +409,15 @@ Deno.test("ICARO_EXT_STATICSCALE follows a makestatic and scales that static", (
   withServer(() => {
     const signon = makeMsg(1024);
     sv.signon = signon;
-    sv.signon_buffers = [signon];
-    sv.num_signon_buffers = 1;
+    sv.signonBuffers = [signon];
+    sv.numSignonBuffers = 1;
     const ed = prAllocEdicts(2, 105)[1];
     withScaleField(SCALE_OFS, () => {
       ed._fieldAccessor.setFloat(SCALE_OFS, 1);
-      SV_WriteStaticScale(ed);
+      svWriteStaticScale(ed);
       assertEqual(sv.signon.cursize, 0, "nothing for the default scale");
       ed._fieldAccessor.setFloat(SCALE_OFS, 3);
-      SV_WriteStaticScale(ed);
+      svWriteStaticScale(ed);
     });
     const ext = sv.signon;
     assertEqual(ext.cursize, 6, "header and one byte");
@@ -425,7 +425,7 @@ Deno.test("ICARO_EXT_STATICSCALE follows a makestatic and scales that static", (
     assertEqual(ext.data[1] | (ext.data[2] << 8), ICARO_EXT_STATICSCALE, "id");
     assertEqual(ext.data[5], 48, "scale 3");
 
-    // PF_makestatic's layout, then the escape
+    // pfMakestatic's layout, then the escape
     const spawnstatic = (m) => {
       common.msgWriteByte(m, svc_spawnstatic2);
       common.msgWriteByte(m, ICARO_BASELINE_BITS);
@@ -504,12 +504,12 @@ Deno.test("without the effects capability the messages are skipped and the rest 
   withServer(() => {
     const signon = makeMsg(1024);
     sv.signon = signon;
-    sv.signon_buffers = [signon];
-    sv.num_signon_buffers = 1;
+    sv.signonBuffers = [signon];
+    sv.numSignonBuffers = 1;
     const ed = prAllocEdicts(2, 105)[1];
     const datagram = withEffectFields(() => {
       setEffects(ed, 0, 9);
-      SV_WriteStaticEffects(ed);
+      svWriteStaticEffects(ed);
       return writeEntities([0, 0, 0], 0, (edicts) => {
         setEffects(edicts[1], 3, 4);
       });
@@ -563,15 +563,15 @@ Deno.test("a static entity keeps its emit effect", () => {
   withServer(() => {
     const signon = makeMsg(1024);
     sv.signon = signon;
-    sv.signon_buffers = [signon];
-    sv.num_signon_buffers = 1;
+    sv.signonBuffers = [signon];
+    sv.numSignonBuffers = 1;
     const ed = prAllocEdicts(2, 105)[1];
     withEffectFields(() => {
       setEffects(ed, 3, 0);
-      SV_WriteStaticEffects(ed);
+      svWriteStaticEffects(ed);
       assertEqual(sv.signon.cursize, 0, "a static has no trail");
       setEffects(ed, 3, 9);
-      SV_WriteStaticEffects(ed);
+      svWriteStaticEffects(ed);
     });
     const spawnstatic = (m) => {
       common.msgWriteByte(m, svc_spawnstatic2);

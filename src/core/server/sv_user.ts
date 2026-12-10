@@ -2,8 +2,8 @@
 // server code for moving users
 
 import { Sys_Printf } from "../../platform/sys.ts";
-import { MOVE_NOMONSTERS, SV_MoveInto, trace_t } from "./world.ts";
-import { ANTILAG_NONE, SV_AntilagBegin, SV_AntilagEnd } from "./sv_antilag.ts";
+import { MOVE_NOMONSTERS, svMoveInto, Trace } from "./world.ts";
+import { ANTILAG_NONE, svAntilagBegin, svAntilagEnd } from "./sv_antilag.ts";
 import { Cvar } from "../console/cvar.ts";
 import {
   cbufInsertText,
@@ -13,7 +13,7 @@ import {
 } from "../console/cmd.ts";
 import { NET_GetMessage } from "../net/net_main.ts";
 import { server_context } from "../host/server_context.ts";
-import { vCalcRoll as _V_CalcRoll } from "../common/v_roll.ts";
+import { vCalcRoll as _vCalcRoll } from "../common/v_roll.ts";
 import {
   clc_delta,
   clc_disconnect,
@@ -54,9 +54,9 @@ import {
   sv_friction,
   sv_idealpitchscale,
   sv_maxspeed,
-  SV_Move,
-  SV_Physics_Client,
   sv_stopspeed,
+  svMove,
+  svPhysicsClient,
   svs,
 } from "./sv_phys.ts";
 import { host_state, host_timing } from "../host/host_state.ts";
@@ -71,7 +71,7 @@ import {
 import { prExecuteProgram } from "../progs/pr_exec.ts";
 import { type Edict, EDICT_TO_PROG, G_INT_SET } from "../progs/progs.ts";
 import { prGlobalStruct, qcvm } from "../progs/progs_state.ts";
-import type { client_t } from "./server.ts";
+import type { Client } from "./server.ts";
 import {
   FL_ONGROUND,
   FL_WATERJUMP,
@@ -86,9 +86,9 @@ import { net_state } from "../net/net_state.ts";
 // C's movement functions read the globals host_client and sv_player; here
 // they take the client or its edict, as QuakeWorld's server passes the client.
 // SV_RunClients still sets sv_player, which C reads where it isn't the moving
-// edict: SV_WalkMove's waterjump test, and SV_SetIdealPitch for
-// SV_WriteClientdataToMessage. host_client is set only for a client's
-// commands, by SV_ExecuteUserCommand.
+// edict: svWalkMove's waterjump test, and svSetIdealPitch for
+// svWriteClientdataToMessage. host_client is set only for a client's
+// commands, by svExecuteUserCommand.
 
 const MAX_FORWARD = 6;
 
@@ -107,15 +107,15 @@ const wishdir = new Float32Array(3);
 let wishspeed = 0;
 
 // Cached buffers to avoid per-frame allocations (Golden Rule #4)
-const _airaccel_wishvel = new Float32Array(3);
-const _idealpitch_z = new Float32Array(MAX_FORWARD);
-const _idealpitch_top = new Float32Array(3);
-const _idealpitch_bottom = new Float32Array(3);
-const _watermove_wishvel = new Float32Array(3);
-const _airmove_wishvel = new Float32Array(3);
-const _clientthink_v_angle = new Float32Array(3);
-const _userfriction_start = new Float32Array(3);
-const _userfriction_stop = new Float32Array(3);
+const _airaccelWishvel = new Float32Array(3);
+const _idealpitchZ = new Float32Array(MAX_FORWARD);
+const _idealpitchTop = new Float32Array(3);
+const _idealpitchBottom = new Float32Array(3);
+const _watermoveWishvel = new Float32Array(3);
+const _airmoveWishvel = new Float32Array(3);
+const _clientthinkVAngle = new Float32Array(3);
+const _userfrictionStart = new Float32Array(3);
+const _userfrictionStop = new Float32Array(3);
 
 // world. C's unchecked float * globals: SV_ClientThink sets them before any
 // move function reads them.
@@ -126,7 +126,7 @@ let velocity: Float32Array = null!; // float *
 // qboolean in C: SV_ClientThink stores flags & FL_ONGROUND
 let onground: boolean | number = false;
 
-let cmd: client_t["cmd"] = { forwardmove: 0, sidemove: 0, upmove: 0 };
+let cmd: Client["cmd"] = { forwardmove: 0, sidemove: 0, upmove: 0 };
 
 // key_game is keys.ts's and srcClient cmd.ts's; re-exported here
 
@@ -135,21 +135,21 @@ export { srcClient } from "../console/cmd.ts";
 
 // The roll a client's view gets (v_roll.ts), a call target tests stub
 // (SV_User_TestHooks). In C it is a plain call; production binds it once, here.
-let vCalcRoll = _V_CalcRoll;
+let vCalcRoll = _vCalcRoll;
 
-/** The call targets SV_User_TestHooks can replace. */
-export interface sv_user_hooks_t {
-  vCalcRoll?: typeof _V_CalcRoll;
+/** The call targets svUserTestHooks can replace. */
+export interface SvUserHooks {
+  vCalcRoll?: typeof _vCalcRoll;
 }
 
 /**
  * Test-only: replaces vCalcRoll and returns the one it replaced, for the test
  * to pass back in its finally. Production code never calls it.
  */
-export function SV_User_TestHooks(
-  hooks: sv_user_hooks_t,
-): sv_user_hooks_t {
-  const prev: sv_user_hooks_t = {};
+export function svUserTestHooks(
+  hooks: SvUserHooks,
+): SvUserHooks {
+  const prev: SvUserHooks = {};
   if (hooks.vCalcRoll !== undefined) {
     prev.vCalcRoll = vCalcRoll;
     vCalcRoll = hooks.vCalcRoll;
@@ -157,7 +157,7 @@ export function SV_User_TestHooks(
   return prev;
 }
 
-function SV_EnsureClientCmd(client: client_t): client_t["cmd"] {
+function svEnsureClientCmd(client: Client): Client["cmd"] {
   if (client.cmd == null) {
     client.cmd = { forwardmove: 0, sidemove: 0, upmove: 0 };
   }
@@ -169,19 +169,20 @@ function SV_EnsureClientCmd(client: client_t): client_t["cmd"] {
  * Whether s begins with the command word name, in any case: what follows must
  * end the word as comParse would
  */
-function SV_CommandIs(s: string, name: string): boolean {
-  if (!Q_strncasecmp(s, name, name.length)) return false;
+function svCommandIs(s: string, name: string): boolean {
+  if (!qStrncasecmp(s, name, name.length)) return false;
   return s.length === name.length || s.charCodeAt(name.length) <= 32 ||
     "{}()':".includes(s[name.length]);
 }
 
-function Q_strncasecmp(s1: string, s2: string, n: number): boolean {
+/** @see WinQuake/common.c Q_strncasecmp */
+function qStrncasecmp(s1: string, s2: string, n: number): boolean {
   return s1.substring(0, n).toLowerCase() === s2.substring(0, n).toLowerCase();
 }
 
 /**
- * The commands a client may send (id's list in SV_ReadClientMessage). Also
- * checked by PF_clientcommand, which runs a command as if a client had sent
+ * The commands a client may send (id's list in svReadClientMessage). Also
+ * checked by pfClientcommand, which runs a command as if a client had sent
  * it. Web-only: the list is the commands registered with the CLIENT_OK flag
  * (platform/trust.ts). Deliberate deviation: id matches each name as a
  * prefix, so "sayfoo" passed on say's flag and a command that merely started
@@ -189,10 +190,10 @@ function Q_strncasecmp(s1: string, s2: string, n: number): boolean {
  * in any case. Host_Init and game_server.ts register them before NET_Init,
  * so before any client message.
  */
-export function SV_ClientCommandAllowed(s: string): boolean {
+export function svClientCommandAllowed(s: string): boolean {
   const names = cmdClientNames();
   for (let i = 0; i < names.length; i++) {
-    if (SV_CommandIs(s, names[i])) return true;
+    if (svCommandIs(s, names[i])) return true;
   }
 
   // id's list also names ban (net_dgrm.c NET_Ban_f, built with BAN_TEST),
@@ -200,7 +201,7 @@ export function SV_ClientCommandAllowed(s: string): boolean {
   // as id had it: a client's "ban..." line passes here, and Cmd_ExecuteString
   // then finds no command and, for src_client, runs no alias or cvar
   // (QuakeSpasm).
-  return SV_CommandIs(s, "ban");
+  return svCommandIs(s, "ban");
 }
 
 /**
@@ -209,11 +210,11 @@ export function SV_ClientCommandAllowed(s: string): boolean {
  * with clientcommand. spawn, begin and prespawn stay the engine's, so that a
  * client can always join. Returns whether the progs got s.
  */
-function SV_QCParseClientCommand(client: client_t, s: string): boolean {
+function svQCParseClientCommand(client: Client, s: string): boolean {
   const fnum = prExtfuncs.SV_ParseClientCommand;
   if (
-    fnum === 0 || Q_strncasecmp(s, "spawn", 5) ||
-    Q_strncasecmp(s, "begin", 5) || Q_strncasecmp(s, "prespawn", 8)
+    fnum === 0 || qStrncasecmp(s, "spawn", 5) ||
+    qStrncasecmp(s, "begin", 5) || qStrncasecmp(s, "prespawn", 8)
   ) {
     return false;
   }
@@ -233,11 +234,12 @@ function SV_QCParseClientCommand(client: client_t, s: string): boolean {
   return true;
 }
 
-export function SV_SetIdealPitch(ent: Edict): void {
+/** @see WinQuake/sv_user.c SV_SetIdealPitch */
+export function svSetIdealPitch(ent: Edict): void {
   // Use cached buffers instead of allocating per-call
-  const z = _idealpitch_z;
-  const top = _idealpitch_top;
-  const bottom = _idealpitch_bottom;
+  const z = _idealpitchZ;
+  const top = _idealpitchTop;
+  const bottom = _idealpitchBottom;
 
   if (!((ent.v.flags | 0) & FL_ONGROUND)) {
     return;
@@ -257,7 +259,7 @@ export function SV_SetIdealPitch(ent: Edict): void {
     bottom[1] = top[1];
     bottom[2] = top[2] - 160;
 
-    const tr = SV_Move(
+    const tr = svMove(
       top,
       vec3Origin,
       vec3Origin,
@@ -304,10 +306,11 @@ export function SV_SetIdealPitch(ent: Edict): void {
   ent.v.idealpitch = -dir * sv_idealpitchscale.value;
 }
 
-export function SV_UserFriction(ent: Edict): void {
+/** @see WinQuake/sv_user.c SV_UserFriction */
+export function svUserFriction(ent: Edict): void {
   const vel = velocity;
-  const start = _userfriction_start;
-  const stop = _userfriction_stop;
+  const start = _userfrictionStart;
+  const stop = _userfrictionStop;
 
   const speed = Math.sqrt(vel[0] * vel[0] + vel[1] * vel[1]);
   if (speed === 0) {
@@ -320,7 +323,7 @@ export function SV_UserFriction(ent: Edict): void {
   start[2] = origin[2] + ent.v.mins[2];
   stop[2] = start[2] - 34;
 
-  const trace = SV_Move(
+  const trace = svMove(
     start,
     vec3Origin,
     vec3Origin,
@@ -350,7 +353,8 @@ export function SV_UserFriction(ent: Edict): void {
   vel[2] = vel[2] * newspeed;
 }
 
-export function SV_Accelerate(): void {
+/** @see WinQuake/sv_user.c SV_Accelerate */
+export function svAccelerate(): void {
   const currentspeed = dotProduct(velocity, wishdir);
   const addspeed = wishspeed - currentspeed;
   if (addspeed <= 0) {
@@ -366,17 +370,18 @@ export function SV_Accelerate(): void {
   }
 }
 
-export function SV_AirAccelerate(wishveloc: ArrayLike<number>): void {
+/** @see WinQuake/sv_user.c SV_AirAccelerate */
+export function svAirAccelerate(wishveloc: ArrayLike<number>): void {
   // Use cached buffer instead of allocating per-call
-  _airaccel_wishvel[0] = wishveloc[0];
-  _airaccel_wishvel[1] = wishveloc[1];
-  _airaccel_wishvel[2] = wishveloc[2];
+  _airaccelWishvel[0] = wishveloc[0];
+  _airaccelWishvel[1] = wishveloc[1];
+  _airaccelWishvel[2] = wishveloc[2];
 
-  let wishspd = vectorNormalize(_airaccel_wishvel);
+  let wishspd = vectorNormalize(_airaccelWishvel);
   if (wishspd > 30) {
     wishspd = 30;
   }
-  const currentspeed = dotProduct(velocity, _airaccel_wishvel);
+  const currentspeed = dotProduct(velocity, _airaccelWishvel);
   const addspeed = wishspd - currentspeed;
   if (addspeed <= 0) {
     return;
@@ -388,7 +393,7 @@ export function SV_AirAccelerate(wishveloc: ArrayLike<number>): void {
   }
 
   for (let i = 0; i < 3; i++) {
-    velocity[i] += accelspeed * _airaccel_wishvel[i];
+    velocity[i] += accelspeed * _airaccelWishvel[i];
   }
 }
 
@@ -406,9 +411,10 @@ function DropPunchAngle(ent: Edict): void {
   );
 }
 
-export function SV_WaterMove(ent: Edict, onladder = false): void {
+/** @see WinQuake/sv_user.c SV_WaterMove */
+export function svWaterMove(ent: Edict, onladder = false): void {
   // Use cached buffer instead of allocating per-call
-  const wishvel = _watermove_wishvel;
+  const wishvel = _watermoveWishvel;
 
   // user intentions
   angleVectors(ent.v.v_angle, forward, right, up);
@@ -477,7 +483,8 @@ export function SV_WaterMove(ent: Edict, onladder = false): void {
   }
 }
 
-function SV_WaterJump(ent: Edict): void {
+/** @see WinQuake/sv_user.c SV_WaterJump */
+function svWaterJump(ent: Edict): void {
   if (
     sv.time > ent.v.teleport_time ||
     ent.v.waterlevel === 0
@@ -491,10 +498,11 @@ function SV_WaterJump(ent: Edict): void {
   ent.v.velocity[1] = ent.v.movedir[1];
 }
 
-// SV_NoclipMove -- johnfitz
+// svNoclipMove -- johnfitz
 //
-// new, alternate noclip. old noclip is still handled in SV_AirMove
-export function SV_NoclipMove(ent: Edict): void {
+// new, alternate noclip. old noclip is still handled in svAirMove
+/** @see QuakeSpasm Quake/sv_user.c SV_NoclipMove */
+export function svNoclipMove(ent: Edict): void {
   angleVectors(ent.v.v_angle, forward, right, up);
 
   velocity[0] = forward[0] * cmd.forwardmove + right[0] * cmd.sidemove;
@@ -508,9 +516,10 @@ export function SV_NoclipMove(ent: Edict): void {
   }
 }
 
-export function SV_AirMove(ent: Edict): void {
+/** @see WinQuake/sv_user.c SV_AirMove */
+export function svAirMove(ent: Edict): void {
   // Use cached buffer instead of allocating per-call
-  const wishvel = _airmove_wishvel;
+  const wishvel = _airmoveWishvel;
 
   angleVectors(ent.v.angles, forward, right, up);
 
@@ -543,22 +552,23 @@ export function SV_AirMove(ent: Edict): void {
     // noclip
     vectorCopy(wishvel, velocity);
   } else if (onground) {
-    SV_UserFriction(ent);
-    SV_Accelerate();
+    svUserFriction(ent);
+    svAccelerate();
   } else {
     // not on ground, so little effect on velocity
-    SV_AirAccelerate(wishvel);
+    svAirAccelerate(wishvel);
   }
 }
 
 /**
  * the move fields specify an intended velocity in pix/sec
  * the angle fields specify an exact angular motion in degrees
+ * @see WinQuake/sv_user.c SV_ClientThink
  */
-export function SV_ClientThink(client: client_t): void {
+export function svClientThink(client: Client): void {
   const ent = client.edict!;
   // Use cached buffer instead of allocating per-call
-  const v_angle = _clientthink_v_angle;
+  const v_angle = _clientthinkVAngle;
 
   if (ent.v.movetype === MOVETYPE_NONE) {
     return;
@@ -578,7 +588,7 @@ export function SV_ClientThink(client: client_t): void {
 
   // angles
   // show 1/3 the pitch angle and all the roll angle
-  cmd = SV_EnsureClientCmd(client);
+  cmd = svEnsureClientCmd(client);
   angles = ent.v.angles;
 
   vectorAdd(
@@ -597,7 +607,7 @@ export function SV_ClientThink(client: client_t): void {
   }
 
   if ((ent.v.flags | 0) & FL_WATERJUMP) {
-    SV_WaterJump(ent);
+    svWaterJump(ent);
     return;
   }
 
@@ -608,7 +618,7 @@ export function SV_ClientThink(client: client_t): void {
     ent.v.movetype === MOVETYPE_NOCLIP &&
     sv_altnoclip.value !== 0
   ) {
-    SV_NoclipMove(ent);
+    svNoclipMove(ent);
     return;
   }
 
@@ -616,24 +626,24 @@ export function SV_ClientThink(client: client_t): void {
     (ent.v.waterlevel >= 2 || client.onladder === true) &&
     (ent.v.movetype !== MOVETYPE_NOCLIP)
   ) {
-    SV_WaterMove(ent, client.onladder === true);
+    svWaterMove(ent, client.onladder === true);
     return;
   }
 
-  SV_AirMove(ent);
+  svAirMove(ent);
 }
 
 /**
  * The move flood limit (server.ts SV_MOVE_FLOOD_RATE): takes one move from the
  * client's bucket at `now`, or returns false if it is empty. Not in C.
  */
-export function SV_MoveAllowed(client: client_t, now: number): boolean {
-  const filled = client.move_tokens +
-    Math.max(0, now - client.move_time) * SV_MOVE_FLOOD_RATE;
-  client.move_tokens = Math.min(filled, SV_MOVE_FLOOD_BURST);
-  client.move_time = now;
-  if (client.move_tokens < 1) return false;
-  client.move_tokens--;
+export function svMoveAllowed(client: Client, now: number): boolean {
+  const filled = client.moveTokens +
+    Math.max(0, now - client.moveTime) * SV_MOVE_FLOOD_RATE;
+  client.moveTokens = Math.min(filled, SV_MOVE_FLOOD_BURST);
+  client.moveTime = now;
+  if (client.moveTokens < 1) return false;
+  client.moveTokens--;
   return true;
 }
 
@@ -641,13 +651,13 @@ export function SV_MoveAllowed(client: client_t, now: number): boolean {
 // CLC_MOVE_BACKUP moves, oldest first, with their lengths, and the server runs
 // every new one on its own as it reads it, as QW's SV_ExecuteClientMessage and
 // SV_RunCmd do (QW/server/sv_user.c), instead of WinQuake's one SV_ClientThink
-// and SV_Physics_Client a frame with the newest. The player's physics are
+// and svPhysicsClient a frame with the newest. The player's physics are
 // still NetQuake's: each move is one SV_ClientThink and SV_Physics_Client
 // with host_frametime set to its length, which is what the client's
 // prediction (pmove.ts PM_NQ_PlayerMove) runs for it.
 
 /** One move of a clc_move */
-interface sv_move_t {
+interface SvMove {
   sequence: number;
   msec: number;
   angles: Float32Array;
@@ -663,7 +673,7 @@ interface sv_move_t {
   viewtime: number;
 }
 
-function SV_NewMove(): sv_move_t {
+function svNewMove(): SvMove {
   return {
     sequence: 0,
     msec: 0,
@@ -677,9 +687,9 @@ function SV_NewMove(): sv_move_t {
   };
 }
 
-const _moves: sv_move_t[] = [];
-for (let i = 0; i < CLC_MOVE_BACKUP; i++) _moves.push(SV_NewMove());
-const _fillmove = SV_NewMove();
+const _moves: SvMove[] = [];
+for (let i = 0; i < CLC_MOVE_BACKUP; i++) _moves.push(svNewMove());
+const _fillmove = svNewMove();
 
 /**
  * How far a client's moves may run ahead of the move clock, in seconds: a
@@ -700,18 +710,18 @@ const SV_MOVE_STEP_MSEC = 100;
 // longer (cl_input.ts CL_SendMove).
 const SV_MOVE_MAX_MSEC = 1000;
 
-// The seconds the server has run moves for: SV_RunClients adds each frame's
-// host_frametime. It never goes back, so a client's cmd_time is only ever
+// The seconds the server has run moves for: svRunClients adds each frame's
+// host_frametime. It never goes back, so a client's cmdTime is only ever
 // compared with it.
-let sv_moveclock = 0;
+let svMoveclock = 0;
 
 /**
  * Not in C. A client's moves arrive whenever its frames end, so how much of
  * its time a tick holds varies: a player sending 15 ms moves to a 60 Hz tick
  * gets one move in most ticks and two in about one tick of ten. Other clients
- * are sent its player at the tick's time instead (SV_PlayerTickOrigin): moved
+ * are sent its player at the tick's time instead (svPlayerTickOrigin): moved
  * on by its velocity for as long as its state is behind the tick (back, if
- * ahead), by move_lead, the average of how far cmd_time runs ahead of the move
+ * ahead), by moveLead, the average of how far cmdTime runs ahead of the move
  * clock over this many seconds. Quake III's g_smoothClients does the same.
  */
 export const SV_MOVE_LEAD_SMOOTH = 0.5;
@@ -719,12 +729,12 @@ export const SV_MOVE_LEAD_SMOOTH = 0.5;
 export const SV_MOVE_AGE_MAX = 0.05;
 
 /** The move clock, in seconds (for tests) */
-export function SV_MoveClock(): number {
-  return sv_moveclock;
+export function svMoveClock(): number {
+  return svMoveclock;
 }
 
 /** Whether a 16-bit move sequence comes after the last one run */
-function SV_MoveIsNew(sequence: number, last: number): boolean {
+function svMoveIsNew(sequence: number, last: number): boolean {
   if (last < 0) return true;
   const ahead = (sequence - last) & 0xffff;
   return ahead !== 0 && ahead < 0x8000;
@@ -734,7 +744,7 @@ function SV_MoveIsNew(sequence: number, last: number): boolean {
  * Whether the client's moves run now: NetQuake's SV_RunClients test (a
  * spawned client, not paused, and single player not in the console or menus)
  */
-function SV_MovesRun(client: client_t): boolean {
+function svMovesRun(client: Client): boolean {
   return client.spawned &&
     !sv.paused &&
     (svs.maxclients > 1 || localClient().inGame);
@@ -745,7 +755,7 @@ function SV_MovesRun(client: client_t): boolean {
  * declares them.
  * @see Quakespasm-Spiked Quake/sv_user.c SV_ReadClientMove
  */
-function SV_SetExtInputs(ent: Edict, m: sv_move_t): void {
+function svSetExtInputs(ent: Edict, m: SvMove): void {
   const fields = prExtfields;
   const accessor = ent._fieldAccessor;
   const bits = m.buttons;
@@ -764,16 +774,16 @@ function SV_SetExtInputs(ent: Edict, m: sv_move_t): void {
 }
 
 /** Puts move m's view angles, buttons, impulse and movement on the client */
-function SV_ApplyMove(client: client_t, m: sv_move_t, impulse: number): void {
+function svApplyMove(client: Client, m: SvMove, impulse: number): void {
   const ent = client.edict!;
   vectorCopy(m.angles, ent.v.v_angle);
   ent.v.button0 = m.buttons & 1;
   ent.v.button2 = (m.buttons & 2) >> 1;
-  SV_SetExtInputs(ent, m);
+  svSetExtInputs(ent, m);
   if (impulse !== 0) {
     ent.v.impulse = impulse;
   }
-  const move = SV_EnsureClientCmd(client);
+  const move = svEnsureClientCmd(client);
   move.forwardmove = m.forwardmove;
   move.sidemove = m.sidemove;
   move.upmove = m.upmove;
@@ -784,20 +794,21 @@ function SV_ApplyMove(client: client_t, m: sv_move_t, impulse: number): void {
  * physics. The move's time is cut to what the move clock allows
  * (SV_MOVE_LEAD), and a move over SV_MOVE_STEP_MSEC runs as equal halves,
  * the impulse with the first (QW). Returns the milliseconds it ran.
+ * @see QW/server/sv_user.c SV_RunCmd
  */
-export function SV_RunCmd(client: client_t, m: sv_move_t): number {
+export function svRunCmd(client: Client, m: SvMove): number {
   let msec = m.msec;
   if (!(msec > 0)) msec = 0; // NaN too
   if (msec > SV_MOVE_MAX_MSEC) msec = SV_MOVE_MAX_MSEC;
-  const room = (sv_moveclock + SV_MOVE_LEAD - client.cmd_time) * 1000;
+  const room = (svMoveclock + SV_MOVE_LEAD - client.cmdTime) * 1000;
   if (msec > room) msec = room > 0 ? room : 0;
 
   if (msec === 0) {
     // nothing to run: the next move or fill sees its buttons and impulse
-    SV_ApplyMove(client, m, m.impulse);
+    svApplyMove(client, m, m.impulse);
     return 0;
   }
-  client.cmd_time += msec / 1000;
+  client.cmdTime += msec / 1000;
 
   const num = svs.clients.indexOf(client) + 1;
   let step = msec;
@@ -814,14 +825,14 @@ export function SV_RunCmd(client: client_t, m: sv_move_t): number {
     host_timing.host_frametime = step * 0.001;
     if (globals !== null) globals.frametime = host_timing.host_frametime;
     // revision 6: its shots find the others where its frame drew them
-    SV_AntilagBegin(client.edict!, m.viewtime);
+    svAntilagBegin(client.edict!, m.viewtime);
     for (let i = 0; i < steps && client.active; i++) {
-      SV_ApplyMove(client, m, i === 0 ? m.impulse : 0);
-      SV_ClientThink(client);
-      SV_Physics_Client(client.edict!, num);
+      svApplyMove(client, m, i === 0 ? m.impulse : 0);
+      svClientThink(client);
+      svPhysicsClient(client.edict!, num);
     }
   } finally {
-    SV_AntilagEnd();
+    svAntilagEnd();
     host_timing.host_frametime = frametime;
     if (globals !== null) globals.frametime = qcframetime;
   }
@@ -833,8 +844,9 @@ export function SV_RunCmd(client: client_t, m: sv_move_t): number {
  * run. A count outside 1 to CLC_MOVE_BACKUP is a bad read, which drops the
  * client. Moves read while the player can't move (not spawned, paused) still
  * set the sequence the server acknowledges and the client's buttons.
+ * @see WinQuake/sv_user.c SV_ReadClientMove
  */
-export function SV_ReadClientMove(client: client_t): void {
+export function svReadClientMove(client: Client): void {
   const ping = msgReadFloat();
   const count = msgReadByte();
   if (count < 1 || count > CLC_MOVE_BACKUP) {
@@ -867,34 +879,34 @@ export function SV_ReadClientMove(client: client_t): void {
   const sock = client.netconnection;
   if (
     sock !== null && sock !== undefined && sock.driver !== 0 &&
-    !SV_MoveAllowed(client, net_state.net_time)
+    !svMoveAllowed(client, net_state.net_time)
   ) {
-    if (client.moves_limited++ === 0) {
+    if (client.movesLimited++ === 0) {
       Sys_Printf("%s is flooding moves; ignoring the excess\n", client.name);
     }
     return;
   }
 
-  client.ping_times[client.num_pings % NUM_PING_TIMES] = sv.time - ping;
-  client.num_pings++;
+  client.pingTimes[client.numPings % NUM_PING_TIMES] = sv.time - ping;
+  client.numPings++;
 
-  const runs = SV_MovesRun(client);
+  const runs = svMovesRun(client);
   for (let i = 0; i < count; i++) {
     const m = _moves[i];
-    if (!SV_MoveIsNew(m.sequence, client.move_sequence)) {
+    if (!svMoveIsNew(m.sequence, client.moveSequence)) {
       continue;
     }
-    client.move_sequence = m.sequence;
+    client.moveSequence = m.sequence;
     if (runs) {
-      client.runs_moves = true;
-      SV_RunCmd(client, m);
+      client.runsMoves = true;
+      svRunCmd(client, m);
       if (!client.active) return; // the QuakeC dropped it
     } else {
-      SV_ApplyMove(client, m, m.impulse);
+      svApplyMove(client, m, m.impulse);
     }
   }
 
-  // Save the newest command for SV_WritePlayersToClient (player angle
+  // Save the newest command for svWritePlayersToClient (player angle
   // broadcasting)
   const newest = _moves[count - 1];
   if (client.lastcmd == null) {
@@ -921,13 +933,13 @@ export function SV_ReadClientMove(client: client_t): void {
  * cleared). Its prediction is wrong for this time, as QW's is for a lost
  * packet.
  */
-function SV_FillMoves(client: client_t): void {
-  const behind = sv_moveclock - SV_MOVE_LAG - client.cmd_time;
+function svFillMoves(client: Client): void {
+  const behind = svMoveclock - SV_MOVE_LAG - client.cmdTime;
   if (!(behind > 0)) return;
   const m = _fillmove;
   const ent = client.edict!;
   vectorCopy(ent.v.v_angle, m.angles);
-  const last = SV_EnsureClientCmd(client);
+  const last = svEnsureClientCmd(client);
   m.forwardmove = last.forwardmove;
   m.sidemove = last.sidemove;
   m.upmove = last.upmove;
@@ -935,10 +947,10 @@ function SV_FillMoves(client: client_t): void {
   m.impulse = 0;
   m.viewtime = ANTILAG_NONE;
   m.msec = behind * 1000;
-  SV_RunCmd(client, m);
+  svRunCmd(client, m);
 }
 
-// SV_ReadClientMessage
+// svReadClientMessage
 //
 // Returns false if the client should be killed
 
@@ -952,9 +964,10 @@ const MAX_UNRELIABLE_PER_CLIENT = 32;
 let _msgLoopCount = 0;
 const MAX_MSG_LOOP_WARN = 100;
 
-export function SV_ReadClientMessage(client: client_t): boolean {
+/** @see WinQuake/sv_user.c SV_ReadClientMessage */
+export function svReadClientMessage(client: Client): boolean {
   // QW sv_user.c SV_ExecuteClientMessage: the client's commands run with its
-  // edict as sv_player (SV_ExecuteUserCommand sets host_client)
+  // edict as sv_player (svExecuteUserCommand sets host_client)
   host_state.sv_player = client.edict;
   let ret;
   let reliableProcessed = 0;
@@ -1002,8 +1015,8 @@ export function SV_ReadClientMessage(client: client_t): boolean {
     // Mark message time so PF_MSEC reflects how old this client's move is.
     client.localtime = sv.time;
 
-    // Reset delta_sequence — no delta unless client requests it
-    client.delta_sequence = -1;
+    // Reset deltaSequence — no delta unless client requests it
+    client.deltaSequence = -1;
 
     let nextmsg = false;
     while (true) {
@@ -1034,7 +1047,7 @@ export function SV_ReadClientMessage(client: client_t): boolean {
           break;
 
         case clc_delta:
-          client.delta_sequence = msgReadByte();
+          client.deltaSequence = msgReadByte();
           break;
 
         case clc_icaro_ext: {
@@ -1057,14 +1070,14 @@ export function SV_ReadClientMessage(client: client_t): boolean {
         }
 
         case clc_stringcmd:
-          SV_ExecuteUserCommand(client, msgReadString(), false);
+          svExecuteUserCommand(client, msgReadString(), false);
           break;
 
         case clc_disconnect:
           return false;
 
         case clc_move:
-          SV_ReadClientMove(client);
+          svReadClientMove(client);
           break;
       }
 
@@ -1080,18 +1093,19 @@ export function SV_ReadClientMessage(client: client_t): boolean {
  * place host_client is set: to client while the command and Ironwail's
  * SV_ParseClientCommand hook run, then back, so it is null outside a client's
  * command (C leaves it past svs.clients) and clientcommand nests.
+ * @see QW/server/sv_user.c SV_ExecuteUserCommand
  */
-export function SV_ExecuteUserCommand(
-  client: client_t,
+export function svExecuteUserCommand(
+  client: Client,
   s: string,
   fromProgs: boolean,
 ): void {
   const outer = host_state.host_client;
   host_state.host_client = client;
   try {
-    if (fromProgs === false && SV_QCParseClientCommand(client, s)) return;
+    if (fromProgs === false && svQCParseClientCommand(client, s)) return;
 
-    if (SV_ClientCommandAllowed(s)) {
+    if (svClientCommandAllowed(s)) {
       cmdExecuteString(s, srcClient);
     } else if (fromProgs === false && client.privileged) {
       cbufInsertText(s); // runs later, from the console
@@ -1103,8 +1117,9 @@ export function SV_ExecuteUserCommand(
   }
 }
 
-export function SV_RunClients(): void {
-  sv_moveclock += host_timing.host_frametime;
+/** @see WinQuake/sv_user.c SV_RunClients */
+export function svRunClients(): void {
+  svMoveclock += host_timing.host_frametime;
 
   for (let i = 0; i < svs.maxclients; i++) {
     const client = svs.clients[i];
@@ -1115,38 +1130,38 @@ export function SV_RunClients(): void {
 
     host_state.sv_player = client.edict;
 
-    if (!SV_ReadClientMessage(client)) {
-      server_context.SV_DropClient(client, false); // client misbehaved...
+    if (!svReadClientMessage(client)) {
+      server_context.svDropClient(client, false); // client misbehaved...
       continue;
     }
 
     if (!client.spawned) {
       // clear client movement until a new packet is received
-      const clientCmd = SV_EnsureClientCmd(client);
+      const clientCmd = svEnsureClientCmd(client);
       clientCmd.forwardmove = 0;
       clientCmd.sidemove = 0;
       clientCmd.upmove = 0;
-      client.cmd_time = sv_moveclock;
+      client.cmdTime = svMoveclock;
       continue;
     }
 
     // always pause in single player if in console or menus
-    if (!SV_MovesRun(client)) {
-      client.cmd_time = sv_moveclock;
-    } else if (client.runs_moves) {
+    if (!svMovesRun(client)) {
+      client.cmdTime = svMoveclock;
+    } else if (client.runsMoves) {
       // revision 5: its moves ran as they were read
-      SV_FillMoves(client);
-      SV_UpdateMoveAge(client);
+      svFillMoves(client);
+      svUpdateMoveAge(client);
       continue;
     } else {
       // no move yet this level: NetQuake's frame, and its moves' time
       // starts from now
-      SV_ClientThink(client);
-      client.cmd_time = sv_moveclock;
+      svClientThink(client);
+      client.cmdTime = svMoveclock;
     }
-    client.move_lead = 0;
-    client.move_age = 0;
-    client.tick_origin_time = -1; // sv.time starts again each level
+    client.moveLead = 0;
+    client.moveAge = 0;
+    client.tickOriginTime = -1; // sv.time starts again each level
   }
 }
 
@@ -1154,42 +1169,42 @@ export function SV_RunClients(): void {
  * Not in C: averages how far the client's moves run ahead of the move clock,
  * and sets how far behind this tick that leaves its player (SV_MOVE_LEAD_SMOOTH)
  */
-function SV_UpdateMoveAge(client: client_t): void {
-  const lead = client.cmd_time - sv_moveclock;
+function svUpdateMoveAge(client: Client): void {
+  const lead = client.cmdTime - svMoveclock;
   const k = host_timing.host_frametime / SV_MOVE_LEAD_SMOOTH;
-  client.move_lead += (lead - client.move_lead) * (k < 1 ? k : 1);
-  let age = client.move_lead - lead;
+  client.moveLead += (lead - client.moveLead) * (k < 1 ? k : 1);
+  let age = client.moveLead - lead;
   if (age > SV_MOVE_AGE_MAX) age = SV_MOVE_AGE_MAX;
   else if (age < -SV_MOVE_AGE_MAX) age = -SV_MOVE_AGE_MAX;
-  client.move_age = age;
+  client.moveAge = age;
 }
 
 const _tickEnd = new Float32Array(3);
-const _tickTrace = new trace_t();
+const _tickTrace = new Trace();
 
 /**
  * Not in C: where other clients are sent the client's player this tick, its
- * origin moved on by its velocity for move_age seconds and stopped by the
+ * origin moved on by its velocity for moveAge seconds and stopped by the
  * world, so that every snapshot holds a tick's worth of its movement
  * (SV_MOVE_LEAD_SMOOTH). Worked out once a tick. Its own client is sent the
  * origin itself, which its prediction replays from.
  */
-export function SV_PlayerTickOrigin(client: client_t): Vec3Read {
+export function svPlayerTickOrigin(client: Client): Vec3Read {
   const ent = client.edict!;
-  const age = client.move_age;
+  const age = client.moveAge;
   const v = ent.v.velocity;
   if (age === 0 || (v[0] === 0 && v[1] === 0 && v[2] === 0)) {
     return ent.v.origin;
   }
-  const out = client.tick_origin;
-  if (client.tick_origin_time === sv.time) return out;
-  client.tick_origin_time = sv.time;
+  const out = client.tickOrigin;
+  if (client.tickOriginTime === sv.time) return out;
+  client.tickOriginTime = sv.time;
   vectorMA(ent.v.origin, age, v, _tickEnd);
   if (ent.v.movetype === MOVETYPE_NOCLIP) {
     vectorCopy(_tickEnd, out);
     return out;
   }
-  const trace = SV_MoveInto(
+  const trace = svMoveInto(
     ent.v.origin,
     ent.v.mins,
     ent.v.maxs,

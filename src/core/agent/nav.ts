@@ -43,9 +43,9 @@
 // overwritten by the next query on the same graph.
 
 import {
-  SV_HullPointContents,
-  SV_RecursiveHullCheck,
-  trace_t,
+  svHullPointContents,
+  svRecursiveHullCheck,
+  Trace,
 } from "../server/world.ts";
 import type { hull_t, model_t, msurface_t } from "../model/mod_types.ts";
 import type { Vec3Read } from "../common/mathlib.ts";
@@ -82,7 +82,7 @@ const STEPSIZE = 18; // sv_phys.c
 const PLAYER_MINS = [-16, -16, -24]; // VEC_HULL_MIN
 const PLAYER_MAXS = [16, 16, 32]; // VEC_HULL_MAX
 const SUBSTEP = 16; // longest walk simulation step
-const FLOOR_Z = 0.7; // steepest walkable plane, as in SV_FlyMove
+const FLOOR_Z = 0.7; // steepest walkable plane, as in svFlyMove
 const MAX_WATER_DROP = 4096; // longest fall or sink into liquid linked
 
 // Spawnflags ED_LoadFromFile filters on (pr_edict.c)
@@ -241,8 +241,8 @@ const DEFAULT_OPTS: NavOptsFull = {
 
 // TypeScript keeps a narrowed tr.startsolid across nav_trace() calls, so a
 // check after an earlier "=== true" one reads it as a plain boolean
-const tr = new trace_t();
-const tr_sub = new trace_t();
+const tr = new Trace();
+const tr_sub = new Trace();
 const t_start = new Float32Array(3);
 const t_end = new Float32Array(3);
 const t_start_l = new Float32Array(3);
@@ -256,7 +256,7 @@ let b_hull0: hull_t | null = null;
 let b_clips: NavClip[] = [];
 let trace_hit_clip = -1; // clip the last trace stopped on, -1 for the world
 
-function trace_reset(t: trace_t, end: Vec3Read): void {
+function trace_reset(t: Trace, end: Vec3Read): void {
   t.allsolid = true;
   t.startsolid = false;
   t.inopen = false;
@@ -274,12 +274,12 @@ function trace_reset(t: trace_t, end: Vec3Read): void {
 
 // Player-box trace from t_start to t_end against the world and the clips
 // (movers too when movers is true). The result is in tr; trace_hit_clip
-// says what it stopped on. Like SV_Move with MOVE_NOMONSTERS, but on
+// says what it stopped on. Like svMove with MOVE_NOMONSTERS, but on
 // submodel hulls straight from the world model, so no server is needed.
 function nav_trace(movers: boolean): void {
   trace_reset(tr, t_end);
   trace_hit_clip = -1;
-  SV_RecursiveHullCheck(
+  svRecursiveHullCheck(
     b_hull1!,
     b_hull1!.firstclipnode,
     0,
@@ -316,7 +316,7 @@ function nav_trace(movers: boolean): void {
     }
 
     trace_reset(tr_sub, t_end_l);
-    SV_RecursiveHullCheck(
+    svRecursiveHullCheck(
       b_hull1!,
       c.headnode,
       0,
@@ -355,7 +355,7 @@ function nav_trace(movers: boolean): void {
 // lowered plat
 function nav_fits(p: Vec3Read): boolean {
   if (
-    SV_HullPointContents(b_hull1!, b_hull1!.firstclipnode, p) === CONTENTS_SOLID
+    svHullPointContents(b_hull1!, b_hull1!.firstclipnode, p) === CONTENTS_SOLID
   ) {
     return false;
   }
@@ -375,7 +375,7 @@ function nav_fits(p: Vec3Read): boolean {
     t_point[1] = p[1] - c.offset[1];
     t_point[2] = p[2] - c.offset[2];
     if (
-      SV_HullPointContents(b_hull1!, c.headnode, t_point) === CONTENTS_SOLID
+      svHullPointContents(b_hull1!, c.headnode, t_point) === CONTENTS_SOLID
     ) {
       return false;
     }
@@ -388,7 +388,7 @@ function point_contents0(x: number, y: number, z: number): number {
   t_point[0] = x;
   t_point[1] = y;
   t_point[2] = z;
-  return SV_HullPointContents(b_hull0!, b_hull0!.firstclipnode, t_point);
+  return svHullPointContents(b_hull0!, b_hull0!.firstclipnode, t_point);
 }
 
 function is_liquid(c: number): boolean {
@@ -1572,7 +1572,7 @@ function build_cells(graph: NavGraph, pcell: number[]): void {
 const NEAREST_K = 8;
 const near_node = new Int32Array(NEAREST_K);
 const near_score = new Float64Array(NEAREST_K);
-const los_trace = new trace_t();
+const los_trace = new Trace();
 const los_start = new Float32Array(3);
 const los_end = new Float32Array(3);
 
@@ -1583,7 +1583,7 @@ function node_visible(graph: NavGraph, p: Vec3Read, i: number): boolean {
   los_start[1] = p[1];
   los_start[2] = p[2];
   if (
-    SV_HullPointContents(hull, hull.firstclipnode, los_start) === CONTENTS_SOLID
+    svHullPointContents(hull, hull.firstclipnode, los_start) === CONTENTS_SOLID
   ) {
     los_start[2] += 16; // an item origin on the floor
   }
@@ -1591,7 +1591,7 @@ function node_visible(graph: NavGraph, p: Vec3Read, i: number): boolean {
   los_end[1] = graph.node_pos[i * 3 + 1];
   los_end[2] = graph.node_pos[i * 3 + 2];
   trace_reset(los_trace, los_end);
-  SV_RecursiveHullCheck(
+  svRecursiveHullCheck(
     hull,
     hull.firstclipnode,
     0,

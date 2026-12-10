@@ -24,7 +24,7 @@ import {
 import { key_console, key_menu, key_message } from "../keys/keys.ts";
 import { FL_MONSTER, sv } from "../server/server.ts";
 import { type Edict, prGetString } from "../progs/progs.ts";
-import { SV_RecursiveHullCheck, trace_t } from "../server/world.ts";
+import { svRecursiveHullCheck, Trace } from "../server/world.ts";
 import { keyState } from "../keys/key_state.ts";
 import type { Vec3Read } from "../common/mathlib.ts";
 import {
@@ -213,7 +213,7 @@ export function Agent_StatusText(): string {
 }
 
 // Scratch for the line-of-sight trace (Golden Rule #4)
-const los_trace = new trace_t();
+const los_trace = new Trace();
 export const los_start = new Float32Array(3);
 const los_end = new Float32Array(3);
 export function Agent_LineOfSight(from: Vec3Read, to: Vec3Read): boolean {
@@ -231,7 +231,7 @@ export function Agent_ModelKind(ent: Entity): string | null {
 
 // The server's edict for a client entity, when this game runs a local server
 export function Agent_Edict(num: number): Edict | null {
-  if (sv.active !== true || num >= sv.num_edicts) return null;
+  if (sv.active !== true || num >= sv.numEdicts) return null;
   const ed = sv.edicts![num]; // an active server has its edicts
   return ed === undefined || ed === null || ed.free === true ? null : ed;
 }
@@ -289,7 +289,7 @@ export function Agent_Entities(max = 10, truth = true): AgentEntities {
   }
 
   if (useTruth) {
-    for (let i = 1; i < sv.num_edicts; i++) {
+    for (let i = 1; i < sv.numEdicts; i++) {
       const ed = Agent_Edict(i);
       if (ed === null) continue;
       const kind = TRIGGER_KINDS[prGetString(ed.v.classname)];
@@ -361,6 +361,6 @@ export function Agent_WorldTrace(from: Vec3Read, to: Vec3Read): number {
   los_trace.endpos[0] = to[0];
   los_trace.endpos[1] = to[1];
   los_trace.endpos[2] = to[2];
-  SV_RecursiveHullCheck(cl.worldmodel.hulls[0], 0, 0, 1, from, to, los_trace);
+  svRecursiveHullCheck(cl.worldmodel.hulls[0], 0, 0, 1, from, to, los_trace);
   return los_trace.allsolid ? 0 : los_trace.fraction;
 }

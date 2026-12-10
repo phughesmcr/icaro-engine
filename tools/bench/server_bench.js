@@ -28,12 +28,12 @@ import {
 import { cvarRegisterVariable } from "../../src/core/console/cvar.ts";
 import { prInit } from "../../src/core/progs/pr_edict.ts";
 import {
-  SV_ClearDatagram,
-  SV_Init,
-  SV_SpawnServer,
+  svClearDatagram,
+  svInit,
+  svSpawnServer,
 } from "../../src/core/server/sv_main.ts";
-import { SV_Physics } from "../../src/core/server/sv_phys.ts";
-import { SV_Move } from "../../src/core/server/world.ts";
+import { svPhysics } from "../../src/core/server/sv_phys.ts";
+import { svMove } from "../../src/core/server/world.ts";
 import { sv } from "../../src/core/server/server.ts";
 import { Mod_SetLoadClientAssets } from "../../src/core/model/mod_shared.ts";
 import { Mod_Init, R_InitTextures } from "../../src/core/model/model.ts";
@@ -68,7 +68,7 @@ await bench_mount(args, () => {
   prInit(quakeGame.progs);
   Mod_Init();
   R_InitTextures();
-  SV_Init();
+  svInit();
   cvarRegisterVariable(campaign);
   cvarRegisterVariable(horde);
   cvarRegisterVariable(sv_cheats);
@@ -100,7 +100,7 @@ for (const map of MAPS) {
     // so the checksum only changes when behaviour does
     Math.random = mulberry32(42);
     let t = performance.now();
-    SV_SpawnServer(map);
+    svSpawnServer(map);
     load.push(performance.now() - t);
     if (sv.active !== true) {
       throw new Error("could not spawn " + map);
@@ -109,8 +109,8 @@ for (const map of MAPS) {
     host_timing.host_frametime = 0.1;
     t = performance.now();
     for (let f = 0; f < FRAMES; f++) {
-      SV_ClearDatagram();
-      SV_Physics();
+      svClearDatagram();
+      svPhysics();
     }
 
     phys.push(performance.now() - t);
@@ -127,7 +127,7 @@ for (const map of MAPS) {
         end[k] = lo + rand() * span;
       }
 
-      const tr = SV_Move(
+      const tr = svMove(
         start,
         (i & 1) !== 0 ? mins : zero,
         (i & 1) !== 0 ? maxs : zero,
@@ -139,7 +139,7 @@ for (const map of MAPS) {
     }
 
     trace.push(performance.now() - t);
-    checksum = hits + sv.num_edicts * 1e6;
+    checksum = hits + sv.numEdicts * 1e6;
   }
 
   results[map] = {

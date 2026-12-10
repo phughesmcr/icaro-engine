@@ -8,7 +8,7 @@ import { game_client_state } from "../game/game_client.ts";
 import { SOLID_BSP, YAW } from "../common/engine_defs.ts";
 import { FL_MONSTER, sv } from "../server/server.ts";
 import { prGetString } from "../progs/progs.ts";
-import { SV_HullPointContents } from "../server/world.ts";
+import { svHullPointContents } from "../server/world.ts";
 import {
   CONTENTS_LAVA,
   CONTENTS_SKY,
@@ -251,7 +251,7 @@ export function Agent_MapFill(size: number, truth: boolean): number {
       map_point[0] = x;
       map_point[1] = y;
       map_point[2] = map_me[2];
-      const contents = SV_HullPointContents(
+      const contents = svHullPointContents(
         hull0,
         hull0.firstclipnode,
         map_point,
@@ -335,7 +335,7 @@ export function Agent_MapFill(size: number, truth: boolean): number {
 
   // Exits and teleporters (server truth): their whole box
   if (useTruth) {
-    for (let e = 1; e < sv.num_edicts; e++) {
+    for (let e = 1; e < sv.numEdicts; e++) {
       const ed = Agent_Edict(e);
       if (ed === null) continue;
       const kind = TRIGGER_KINDS[prGetString(ed.v.classname)];

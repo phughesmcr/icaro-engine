@@ -153,7 +153,7 @@ export class kbutton_t {
 }
 
 // packet_entities_t lives in quakedef.ts, next to entity_state_t, so the
-// server's client_frame_t can share it
+// server's ClientFrame can share it
 export { PacketEntities };
 
 // the client_static_t structure is persistant through an arbitrary number
@@ -271,13 +271,15 @@ export class client_state_t {
    */
   declare forceunderwater: boolean;
   declare last_received_message: number;
-  declare model_precache: (model_t | null)[];
-  declare sound_precache: (Sfx | null)[];
+  /** @see WinQuake/client.h client_state_t.model_precache */
+  declare modelPrecache: (model_t | null)[];
+  /** @see WinQuake/client.h client_state_t.sound_precache */
+  declare soundPrecache: (Sfx | null)[];
   /**
    * Scripted particle effect names by the server's numbers, sparse.
    * @see Quakespasm-Spiked Quake/client.h client_state_t.particle_precache
    */
-  declare particle_precache: string[];
+  declare particlePrecache: string[];
   declare levelname: string;
   declare viewentity: number;
   declare maxclients: number;
@@ -359,9 +361,9 @@ export class client_state_t {
     this.last_received_message = 0; // (realtime) for net trouble icon
 
     // information that is static for the entire time connected to a server
-    this.model_precache = new Array(MAX_MODELS).fill(null);
-    this.sound_precache = new Array(MAX_SOUNDS).fill(null);
-    this.particle_precache = [];
+    this.modelPrecache = new Array(MAX_MODELS).fill(null);
+    this.soundPrecache = new Array(MAX_SOUNDS).fill(null);
+    this.particlePrecache = [];
 
     this.levelname = ""; // for display on solo scoreboard
     this.viewentity = 0; // cl_entities[cl.viewentity] = player

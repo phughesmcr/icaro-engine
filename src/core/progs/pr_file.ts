@@ -80,8 +80,8 @@ export function prParseHeader(fileData: ArrayBuffer): DPrograms {
  * Not in C, which trusts these: why the header doesn't fit a file of size
  * bytes, or null if it does. Every lump it names must lie in the file, an
  * edict's fields must be addressable (16 bits, pr_exec.ts) and hold the system
- * fields (entvars_t), and the globals must hold the parms and the system
- * globals (globalvars_t). The engine reads and writes both without checking.
+ * fields (EntVars), and the globals must hold the parms and the system
+ * globals (GlobalVars). The engine reads and writes both without checking.
  */
 export function prHeaderError(
   header: DPrograms,

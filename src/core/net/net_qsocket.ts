@@ -17,7 +17,7 @@ import { qsocket_t } from "./net.ts";
  *
  * driver: the caller's index in net_drivers (C reads net_driverlevel).
  * pendingConnections: sockets the calling driver has already handed out for
- * incoming sessions that SV_CheckForNewClients has not accepted yet. A server
+ * incoming sessions that svCheckForNewClients has not accepted yet. A server
  * driver passes its queue length so that connections opened in the same frame
  * cannot claim more sockets than there are free client slots (net_activeconnections
  * only rises once a socket is accepted). Outgoing and loopback callers pass 0.

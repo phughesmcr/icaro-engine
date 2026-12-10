@@ -27,7 +27,7 @@ import {
 import { cbufAddText } from "../../../src/core/console/cmd.ts";
 import { EDICT_NUM, prGetString } from "../../../src/core/progs/progs.ts";
 import { sv } from "../../../src/core/server/server.ts";
-import { SV_LinkEdict } from "../../../src/core/server/world.ts";
+import { svLinkEdict } from "../../../src/core/server/world.ts";
 import { cl_state } from "../../../src/core/client/cl_state.ts";
 import { scr_state } from "../../../src/core/draw/scr_state.ts";
 import { r_refdef } from "../../../src/core/draw/render.ts";
@@ -408,7 +408,7 @@ Deno.test({
     await call("cmd", { text: "god" });
     // Put the player in the exit's trigger (the server's copy)
     let exit = null;
-    for (let e = 1; e < sv.num_edicts && exit === null; e++) {
+    for (let e = 1; e < sv.numEdicts && exit === null; e++) {
       const ed = EDICT_NUM(e);
       if (
         ed.free !== true &&
@@ -422,7 +422,7 @@ Deno.test({
     for (let k = 0; k < 3; k++) {
       player.v.origin[k] = (exit.v.absmin[k] + exit.v.absmax[k]) / 2;
     }
-    SV_LinkEdict(player, true);
+    svLinkEdict(player, true);
 
     const reward = { exit: 3, tic: 0 };
     let d = null;

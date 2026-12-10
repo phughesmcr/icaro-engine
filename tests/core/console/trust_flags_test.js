@@ -1,6 +1,6 @@
 // The trust flags (cvar.ts SERVER_OK, CLIENT_OK, URL_SAFE) replaced three
 // name lists: cmd.ts cmd_server_allowed (what a remote server's stuffcmd may
-// run), sv_user.ts SV_ClientCommandAllowed's own list (what a client may
+// run), sv_user.ts svClientCommandAllowed's own list (what a client may
 // send) and url_config.ts MENU_CVARS / OWN_CVARS (what a ?cfg. link may set).
 // The old lists are frozen here, as they were before the flags, and a corpus
 // runs through the old predicate and the new path: both must accept and
@@ -28,7 +28,7 @@ import {
   cvarSetTransient,
 } from "../../../src/core/console/cvar.ts";
 import { CLIENT_OK, SERVER_OK, URL_SAFE } from "../../../src/platform/trust.ts";
-import { SV_ClientCommandAllowed } from "../../../src/core/server/sv_user.ts";
+import { svClientCommandAllowed } from "../../../src/core/server/sv_user.ts";
 import {
   URLCFG_CVARS,
   URLCfg_Parse,
@@ -58,7 +58,7 @@ const OLD_SERVER_ALLOWED = Object.freeze([
   "-strafe",
 ]);
 
-// sv_user.ts SV_ClientCommandAllowed's list (id's), frozen
+// sv_user.ts svClientCommandAllowed's list (id's), frozen
 const OLD_CLIENT_PREFIXES = Object.freeze([
   "status",
   "god",
@@ -169,7 +169,7 @@ Deno.test("CLIENT_OK is on exactly id's client list, but ban", () => {
   ].sort();
   assertJson(flagged(CLIENT_OK), expected, "flagged");
   assertJson([...cmdClientNames()].sort(), expected, "Cmd_ClientNames");
-  // ban is no registered command: SV_ClientCommandAllowed names it itself
+  // ban is no registered command: svClientCommandAllowed names it itself
   for (const cmd of cmdState.cmdFunctions.values()) {
     assertJson(cmd.name.toLowerCase() === "ban", false, "ban registered");
   }
@@ -270,7 +270,7 @@ Deno.test("a client's stringcmd is allowed when its whole first word is listed",
   ];
   for (const s of corpus) {
     assertJson(
-      SV_ClientCommandAllowed(s),
+      svClientCommandAllowed(s),
       listedClientCommand(s),
       JSON.stringify(s),
     );

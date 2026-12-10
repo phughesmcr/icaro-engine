@@ -339,7 +339,7 @@ function saveClient() {
     maxclients: cl.maxclients,
     num: cl.num_entities,
     view: cl.viewentity,
-    model: cl.model_precache[1],
+    model: cl.modelPrecache[1],
     time: cl.time,
     m0: cl.mtime[0],
     m1: cl.mtime[1],
@@ -354,7 +354,7 @@ function restoreClient(old) {
   cl.maxclients = old.maxclients;
   cl.num_entities = old.num;
   cl.viewentity = old.view;
-  cl.model_precache[1] = old.model;
+  cl.modelPrecache[1] = old.model;
   cl.time = old.time;
   cl.mtime[0] = old.m0;
   cl.mtime[1] = old.m1;
@@ -378,7 +378,7 @@ Deno.test("CL_LinkPacketEntities sets lerpflags from the packet", () =>
       cl.maxclients = 1;
       cl.viewentity = 1;
       cl.num_entities = 4;
-      cl.model_precache[1] = {
+      cl.modelPrecache[1] = {
         name: "progs/ogre.mdl",
         type: mod_alias,
         flags: 0,
@@ -599,7 +599,7 @@ Deno.test("CL_EntityNum and CL_NoLerpMuzzleFlash set the reset flags", async () 
 // U_LERPFINISH under PROTOCOL_ICARO (ICARO_EXT_LERPFINISH): the real server
 // physics and datagram writers, then the client parser and relink.
 
-// Runs one SV_Physics frame over thinking entities, writes the datagram the
+// Runs one svPhysics frame over thinking entities, writes the datagram the
 // server would send, and has the client parse and link it, once for each
 // entry of `optionals` (the hello's optional capability words). plans[num] is
 // that entity's think: { interval, movetype }. Calls check(bytes) with the
@@ -620,8 +620,8 @@ async function lerpFinishRoundTrip(
     "../../src/core/host/server_context.ts"
   );
   const { svs } = await import("../../src/core/server/server.ts");
-  const { SV_Physics } = await import("../../src/core/server/sv_phys.ts");
-  const { SV_WriteEntitiesToClient, SV_WritePlayersToClient } = await import(
+  const { svPhysics } = await import("../../src/core/server/sv_phys.ts");
+  const { svWriteEntitiesToClient, svWritePlayersToClient } = await import(
     "../../src/core/server/sv_main.ts"
   );
   const { SV_TestState } = await import("../support/sv_test_state.js");
@@ -674,10 +674,10 @@ async function lerpFinishRoundTrip(
   const restore = SV_TestState({
     sv: {
       edicts,
-      num_edicts: count,
-      max_edicts: count,
+      numEdicts: count,
+      maxEdicts: count,
       time: 10,
-      model_precache: ["", "progs/player.mdl"],
+      modelPrecache: ["", "progs/player.mdl"],
     },
     svs: {
       maxclients: 1,
@@ -696,7 +696,7 @@ async function lerpFinishRoundTrip(
       }],
     },
     globals: gs,
-    phys: { SV_LinkEdict: () => {}, SV_PointContents: () => -1 },
+    phys: { svLinkEdict: () => {}, svPointContents: () => -1 },
     frametime: 0.0125,
   });
 
@@ -747,7 +747,7 @@ async function lerpFinishRoundTrip(
       e.leafnums[0] = 0;
     }
 
-    SV_Physics();
+    svPhysics();
 
     const msg = new common.SizeBuf();
     msg.data = new Uint8Array(4096);
@@ -761,13 +761,13 @@ async function lerpFinishRoundTrip(
         { length: 64 },
         () => ({ entities: new PacketEntities() }),
       ),
-      outgoing_sequence: 1,
-      delta_sequence: -1,
-      pe_cursor: 0,
+      outgoingSequence: 1,
+      deltaSequence: -1,
+      peCursor: 0,
     };
     const pvs = new Uint8Array([1]);
-    SV_WritePlayersToClient(client, edicts[1], pvs, msg);
-    SV_WriteEntitiesToClient(client, edicts[1], pvs, msg);
+    svWritePlayersToClient(client, edicts[1], pvs, msg);
+    svWriteEntitiesToClient(client, edicts[1], pvs, msg);
     const bytes = msg.data.slice(0, msg.cursize);
 
     sv.active = false;
@@ -776,7 +776,7 @@ async function lerpFinishRoundTrip(
     cls.signon = 4; // SIGNONS: no reply to the server
     cl.maxclients = 1;
     cl.viewentity = 1;
-    cl.model_precache[1] = {
+    cl.modelPrecache[1] = {
       name: "progs/ogre.mdl",
       type: mod_alias,
       flags: 0,

@@ -71,13 +71,13 @@ export interface RoomRules {
  */
 export interface GameAssets {
   /**
-   * The model of a client's baseline (SV_CreateBaseline), which the game's
+   * The model of a client's baseline (svCreateBaseline), which the game's
    * worldspawn must precache. Players with it are sent without a model number.
    */
   readonly playerModel: string | null;
-  /** SV_Physics_Step: a monster lands after a fall */
+  /** svPhysicsStep: a monster lands after a fall */
   readonly landSound: string | null;
-  /** SV_CheckWaterTransition: an entity enters or leaves a liquid */
+  /** svCheckWaterTransition: an entity enters or leaves a liquid */
   readonly splashSound: string | null;
 }
 

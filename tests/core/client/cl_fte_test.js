@@ -42,7 +42,7 @@ function connect() {
   cl.maxclients = 1;
   cl.scores = [new client.scoreboard_t()];
   cl.viewentity = 1;
-  cl.model_precache.splice(0, Infinity, null, model);
+  cl.modelPrecache.splice(0, Infinity, null, model);
   cl.mtime[0] = cl.mtime[1] = 0;
   cls.signon = client.SIGNONS;
 }

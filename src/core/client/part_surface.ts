@@ -149,7 +149,7 @@ function rebuild(world: model_t): void {
   builtWorld = world;
   builtVersion = PScript_TypesVersion();
   emitters.clear();
-  for (const model of [world, ...cl.model_precache]) {
+  for (const model of [world, ...cl.modelPrecache]) {
     if (model === null || model === undefined || emitters.has(model)) continue;
     if (model.type !== mod_brush) continue;
     const found = modelEmitters(model);

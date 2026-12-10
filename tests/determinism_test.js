@@ -30,11 +30,11 @@ import {
 } from "../src/core/progs/pr_comp.ts";
 import { EDICT_TO_PROG } from "../src/core/progs/progs.ts";
 import {
-  SV_ClearDatagram,
-  SV_Init,
-  SV_SpawnServer,
+  svClearDatagram,
+  svInit,
+  svSpawnServer,
 } from "../src/core/server/sv_main.ts";
-import { SV_Physics } from "../src/core/server/sv_phys.ts";
+import { svPhysics } from "../src/core/server/sv_phys.ts";
 import { FL_MONSTER, sv, svs } from "../src/core/server/server.ts";
 import { Mod_Init, R_InitTextures } from "../src/core/model/model.ts";
 import {
@@ -72,7 +72,7 @@ function initEngine() {
       prInit(quakeGame.progs);
       Mod_Init();
       R_InitTextures();
-      SV_Init();
+      svInit();
       cvarRegisterVariable(campaign);
       cvarRegisterVariable(horde);
       cvarRegisterVariable(sv_cheats);
@@ -123,7 +123,7 @@ function stateHash() {
     h = fnv(h, qcvm.prGlobalsInt[i]);
   }
   const monsters = [];
-  for (let e = 0; e < sv.num_edicts; e++) {
+  for (let e = 0; e < sv.numEdicts; e++) {
     const ent = sv.edicts[e];
     h = fnv(h, ent.free ? 1 : 0);
     if (ent.free) {
@@ -168,7 +168,7 @@ async function runSeeded(seed) {
 
     Sys_SetRandomSeed(seed);
     const spawns = svs.spawncount;
-    SV_SpawnServer(GD_MAPS.level);
+    svSpawnServer(GD_MAPS.level);
     assert(sv.active === true, "could not spawn " + GD_MAPS.level);
     // net_rtclobby.ts tells a spawn by it
     assert(svs.spawncount === spawns + 1, "spawncount counts the spawn");
@@ -176,12 +176,12 @@ async function runSeeded(seed) {
     host_timing.host_frametime = 0.1;
     // let monsters drop to the floor and start their idle think
     for (let f = 0; f < 10; f++) {
-      SV_ClearDatagram();
-      SV_Physics();
+      svClearDatagram();
+      svPhysics();
     }
 
     const monsters = [];
-    for (let e = 1; e < sv.num_edicts; e++) {
+    for (let e = 1; e < sv.numEdicts; e++) {
       const ent = sv.edicts[e];
       if (
         ent.free !== true && (ent.v.flags & FL_MONSTER) !== 0 &&
@@ -199,8 +199,8 @@ async function runSeeded(seed) {
     callQC("T_Damage", monsters[1], monsters[0], monsters[0], 1);
 
     for (let f = 0; f < FRAMES; f++) {
-      SV_ClearDatagram();
-      SV_Physics();
+      svClearDatagram();
+      svPhysics();
     }
 
     const moved = fighters.some((ent, i) =>

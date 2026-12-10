@@ -50,7 +50,7 @@ import { msgState } from "../../../src/core/common/msg_state.ts";
 import * as net from "../../../src/core/net/net.ts";
 import * as net_loop from "../../../src/core/net/net_loop.ts";
 import { clc_stringcmd } from "../../../src/core/common/protocol_defs.ts";
-import { SV_ReadClientMessage } from "../../../src/core/server/sv_user.ts";
+import { svReadClientMessage } from "../../../src/core/server/sv_user.ts";
 import { SV_TestState } from "../../support/sv_test_state.js";
 import { ProgsWriter } from "../../support/synthetic_progs.js";
 
@@ -72,8 +72,8 @@ function withServerProgs(data, body) {
     prLoadProgs(data);
     server_context.sv = {
       edicts: prAllocEdicts(4, ENTITYFIELDS),
-      num_edicts: 4,
-      max_edicts: 4,
+      numEdicts: 4,
+      maxEdicts: 4,
       state: 1,
     };
     body();
@@ -105,7 +105,7 @@ function hookProgs() {
   return { data: p.build({ crc: CRC, entityfields: ENTITYFIELDS }), out };
 }
 
-/** SV_ReadClientMessage over one clc_stringcmd from a loopback client */
+/** svReadClientMessage over one clc_stringcmd from a loopback client */
 function sendCommand(command) {
   const saved = {
     data: net.net_message.data,
@@ -145,7 +145,7 @@ function sendCommand(command) {
     net.net_message.data = new Uint8Array(net.NET_MAXMESSAGE);
     net.net_message.maxsize = net.NET_MAXMESSAGE;
     common.szClear(net.net_message);
-    assertEqual(SV_ReadClientMessage(client), true, `${command}: read`);
+    assertEqual(svReadClientMessage(client), true, `${command}: read`);
     assertEqual(host_state.host_client, null, `${command}: host_client after`);
   } finally {
     net.net_drivers[0] = saved.driver;

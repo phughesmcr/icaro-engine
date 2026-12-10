@@ -55,8 +55,8 @@ Deno.test("ED_Alloc never reuses reserved client edicts", () => {
   const oldSV = server_context.sv;
   const oldSVS = server_context.svs;
   const server = {
-    max_edicts: 10,
-    num_edicts: 6,
+    maxEdicts: 10,
+    numEdicts: 6,
     time: 10,
     edicts: prAllocEdicts(10, 105),
   };
@@ -81,8 +81,8 @@ Deno.test("ED_Alloc never reuses reserved client edicts", () => {
     if (server.edicts[5].free !== false) {
       throw new Error("allocated edict 5 was not activated");
     }
-    if (server.num_edicts !== 6) {
-      throw new Error(`expected 6 edicts, got ${server.num_edicts}`);
+    if (server.numEdicts !== 6) {
+      throw new Error(`expected 6 edicts, got ${server.numEdicts}`);
     }
   } finally {
     server_context.sv = oldSV;
@@ -329,7 +329,7 @@ Deno.test('ED_ParseEdict turns "angle" into a yaw and leaves the next key alone'
 Deno.test("ED_Alloc reuses a freed edict only after half a second", () => {
   withVM(() => {
     const edicts = prAllocEdicts(8, 8);
-    const fake = { edicts, num_edicts: 4, max_edicts: 8, time: 10 };
+    const fake = { edicts, numEdicts: 4, maxEdicts: 8, time: 10 };
     server_context.sv = fake;
     const oldSvs = server_context.svs;
     server_context.svs = { maxclients: 1 };
@@ -340,9 +340,9 @@ Deno.test("ED_Alloc reuses a freed edict only after half a second", () => {
       edicts[3].freetime = 9;
       assertEqual(edAlloc(), edicts[3], "reused");
       assertEqual(edicts[3].free, false, "cleared");
-      assertEqual(fake.num_edicts, 4, "no growth");
+      assertEqual(fake.numEdicts, 4, "no growth");
       assertEqual(edAlloc(), edicts[4], "appended");
-      assertEqual(fake.num_edicts, 5, "grown");
+      assertEqual(fake.numEdicts, 5, "grown");
     } finally {
       server_context.svs = oldSvs;
     }
@@ -426,7 +426,7 @@ Deno.test("EDICT_NUM and NUM_FOR_EDICT raise Host_Error", () => {
 
   try {
     const edicts = prAllocEdicts(2, 105);
-    server_context.sv = { num_edicts: 1, max_edicts: 2, edicts };
+    server_context.sv = { numEdicts: 1, maxEdicts: 2, edicts };
 
     let threw = false;
     try {
@@ -464,7 +464,7 @@ Deno.test("ED_Free unlinks the edict from the area node list", () => {
   clearLink(head);
 
   try {
-    server_context.sv = { time: 5, num_edicts: 4, max_edicts: 4, edicts };
+    server_context.sv = { time: 5, numEdicts: 4, maxEdicts: 4, edicts };
     insertLinkBefore(edicts[2].area, head);
     assertEqual(head.next, edicts[2].area, "linked before free");
 

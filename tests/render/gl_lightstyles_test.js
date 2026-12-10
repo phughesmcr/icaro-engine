@@ -148,8 +148,8 @@ const STYLE_STRINGS = [
 function withWorld(litfile, surfaces, fn) {
   const saved = {
     frame: r_state.r_framecount,
-    model: cl.model_precache[1],
-    next: cl.model_precache[2],
+    model: cl.modelPrecache[1],
+    next: cl.modelPrecache[2],
     worldmodel: cl.worldmodel,
     styles: Array.from(glquake.d_lightstylevalue),
     maps: STYLE_STRINGS.map((_, i) => cl_lightstyle[i].map),
@@ -179,16 +179,16 @@ function withWorld(litfile, surfaces, fn) {
       surfedges: [],
     };
     cl.worldmodel = world;
-    cl.model_precache[1] = world;
-    cl.model_precache[2] = null;
+    cl.modelPrecache[1] = world;
+    cl.modelPrecache[2] = null;
     for (const light of cl_dlights) light.radius = 0;
     gl_rsurf.GL_BuildLightmaps();
     fn(world);
   } finally {
     saved.maps.forEach((map, i) => setStyle(i, map));
     glquake.d_lightstylevalue.set(saved.styles);
-    cl.model_precache[1] = saved.model;
-    cl.model_precache[2] = saved.next;
+    cl.modelPrecache[1] = saved.model;
+    cl.modelPrecache[2] = saved.next;
     cl.worldmodel = saved.worldmodel;
     glquake.gl_overbright.value = saved.overbright;
     glquake.r_fullbright.value = saved.fullbright;

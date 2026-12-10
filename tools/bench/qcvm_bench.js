@@ -159,7 +159,7 @@ prInit({
 server_context.sv = sv;
 prLoadProgs(p.build({ crc: CRC, entityfields: ENTITYFIELDS }));
 sv.edicts = prAllocEdicts(4, ENTITYFIELDS);
-sv.num_edicts = sv.max_edicts = 4;
+sv.numEdicts = sv.maxEdicts = 4;
 
 /** One run from the same start; returns milliseconds */
 function run(number) {

@@ -23,7 +23,7 @@ import {
 } from "../../../src/core/progs/pr_edict.ts";
 import { prSetStringsData } from "../../../src/core/progs/progs.ts";
 import {
-  client_t,
+  Client,
   EF_QEX_CANDLELIGHT,
   EF_QEX_PENTALIGHT,
   EF_QEX_QUADLIGHT,
@@ -32,8 +32,8 @@ import {
 } from "../../../src/core/server/server.ts";
 import { ENTALPHA_ZERO } from "../../../src/games/shared/protocol.ts";
 import {
-  SV_WriteEntitiesToClient,
-  SV_WritePlayersToClient,
+  svWriteEntitiesToClient,
+  svWritePlayersToClient,
 } from "../../../src/core/server/sv_main.ts";
 import {
   EdictFieldAccessor,
@@ -197,9 +197,9 @@ Deno.test("SV_WriteEntitiesToClient translates the rerelease's effect bits, or m
     for (const [qc, wire] of cases) {
       withServer(mask, translate, () => {
         const edicts = prAllocEdicts(8, 105);
-        server_context.sv = { max_edicts: 8, num_edicts: 8, edicts };
-        sv.num_edicts = 4;
-        sv.model_precache = ["", "maps/x.bsp", "progs/a.mdl"];
+        server_context.sv = { maxEdicts: 8, numEdicts: 8, edicts };
+        sv.numEdicts = 4;
+        sv.modelPrecache = ["", "maps/x.bsp", "progs/a.mdl"];
         svs.maxclients = 1;
 
         // 2 is visible with lights; 3 is invisible with only the candle bit
@@ -214,8 +214,8 @@ Deno.test("SV_WriteEntitiesToClient translates the rerelease's effect bits, or m
         edicts[3].v.effects = EF_QEX_CANDLELIGHT;
         edicts[3].alpha = ENTALPHA_ZERO;
 
-        const client = new client_t();
-        SV_WriteEntitiesToClient(
+        const client = new Client();
+        svWriteEntitiesToClient(
           client,
           edicts[1],
           new Uint8Array([1]),
@@ -245,7 +245,7 @@ Deno.test("SV_WritePlayersToClient translates the rerelease's effect bits, or ma
   // (PF_EFFECTS), and ends the message here (no skin or weaponframe).
   const write = (effects) => {
     const edicts = prAllocEdicts(4, 105);
-    sv.model_precache = ["", "progs/player.mdl"];
+    sv.modelPrecache = ["", "progs/player.mdl"];
     sv.time = 1;
     svs.maxclients = 2;
     svs.clients = [];
@@ -270,7 +270,7 @@ Deno.test("SV_WritePlayersToClient translates the rerelease's effect bits, or ma
 
     edicts[2].v.effects = effects;
     const msg = makeMsg(1024);
-    SV_WritePlayersToClient(
+    svWritePlayersToClient(
       svs.clients[0],
       edicts[1],
       new Uint8Array([1]),
@@ -402,7 +402,7 @@ Deno.test("CL_LinkPacketEntities keeps the quad glow over a muzzle flash", () =>
     active: sv.active,
     maxclients: cl.maxclients,
     num: cl.num_entities,
-    model: cl.model_precache[1],
+    model: cl.modelPrecache[1],
     time: cl.time,
     m0: cl.mtime[0],
     m1: cl.mtime[1],
@@ -418,7 +418,7 @@ Deno.test("CL_LinkPacketEntities keeps the quad glow over a muzzle flash", () =>
     cls.timedemo = false;
     cl.maxclients = 1;
     cl.num_entities = 3;
-    cl.model_precache[1] = { name: "progs/soldier.mdl", flags: 0, synctype: 0 };
+    cl.modelPrecache[1] = { name: "progs/soldier.mdl", flags: 0, synctype: 0 };
     cl.mtime[1] = 0.9;
     cl.mtime[0] = 1.0;
     cl.time = 1.0;
@@ -452,7 +452,7 @@ Deno.test("CL_LinkPacketEntities keeps the quad glow over a muzzle flash", () =>
     sv.active = old.active;
     cl.maxclients = old.maxclients;
     cl.num_entities = old.num;
-    cl.model_precache[1] = old.model;
+    cl.modelPrecache[1] = old.model;
     cl.time = old.time;
     cl.mtime[0] = old.m0;
     cl.mtime[1] = old.m1;

@@ -26,23 +26,23 @@ import { memoryInit } from "../../src/core/common/zone.ts";
 import { prInit } from "../../src/core/progs/pr_edict.ts";
 import { prGetString } from "../../src/core/progs/progs.ts";
 import {
-  PR_InitBuiltins,
-  PR_InitProgsBuiltins,
+  prInitBuiltins,
+  prInitProgsBuiltins,
 } from "../../src/core/server/pr_cmds.ts";
-import { SV_Init, SV_SpawnServer } from "../../src/core/server/sv_main.ts";
-import { SV_Physics } from "../../src/core/server/sv_phys.ts";
+import { svInit, svSpawnServer } from "../../src/core/server/sv_main.ts";
+import { svPhysics } from "../../src/core/server/sv_phys.ts";
 import {
-  SV_HullPointContents,
-  SV_LinkEdict,
-  SV_PointContents,
-  SV_TestEntityPosition,
+  svHullPointContents,
+  svLinkEdict,
+  svPointContents,
+  svTestEntityPosition,
 } from "../../src/core/server/world.ts";
 import {
   SOLID_SLIDEBOX,
   SOLID_TRIGGER,
 } from "../../src/core/common/engine_defs.ts";
 import {
-  client_t,
+  Client,
   FL_ONGROUND,
   MOVETYPE_FLY,
   MOVETYPE_WALK,
@@ -51,8 +51,8 @@ import {
 } from "../../src/core/server/server.ts";
 import {
   ENTVARS_COUNT,
-  entvars_t_fields,
-  globalvars_t_fields,
+  entVarsFields,
+  globalVarsFields,
 } from "../../src/core/server/progdefs.ts";
 import {
   ev_entity,
@@ -98,8 +98,8 @@ const stubGame = {
   protocolId: "stub",
   progs: {
     headerCrc: CRC,
-    initBuiltins: PR_InitBuiltins,
-    initProgsBuiltins: PR_InitProgsBuiltins,
+    initBuiltins: prInitBuiltins,
+    initProgsBuiltins: prInitProgsBuiltins,
     checkextensionCvar: null,
   },
   assets: { playerModel: null, landSound: null, splashSound: null },
@@ -108,8 +108,8 @@ const stubGame = {
   initCommands() {},
 };
 
-// The progs' globals, after globalvars_t's last
-const G0 = globalvars_t_fields.at(-1)[1] + 1;
+// The progs' globals, after GlobalVars's last
+const G0 = globalVarsFields.at(-1)[1] + 1;
 const G_TOUCHES = G0; // float: the touch function adds 1
 const G_ONE = G0 + 1; // float 1, also SOLID_TRIGGER
 const G_MDL = G0 + 2; // string "progs/player.mdl"
@@ -122,7 +122,7 @@ const G_TOUCH = G0 + 8; // function: the touch function
 const G_PTR = G0 + 9; // OP_ADDRESS's result
 const NUM_GLOBALS = G0 + 10;
 
-const SELF = globalvars_t_fields.find((f) => f[0] === "self")[1];
+const SELF = globalVarsFields.find((f) => f[0] === "self")[1];
 
 const ENTRY_POINTS = [
   "main",
@@ -146,7 +146,7 @@ const DEF_TYPES = {
 };
 
 function fieldOfs(name) {
-  return entvars_t_fields.find((f) => f[0] === name)[1];
+  return entVarsFields.find((f) => f[0] === name)[1];
 }
 
 /**
@@ -218,7 +218,7 @@ function buildProgs() {
   const gi = new Int32Array(globals);
   const gf = new Float32Array(globals);
   const globaldefs = [[ev_void, 0, ""]];
-  for (const [name, ofs, type] of globalvars_t_fields) {
+  for (const [name, ofs, type] of globalVarsFields) {
     globaldefs.push([DEF_TYPES[type], ofs, name]);
     if (type === "func") gi[ofs] = entryFn.get(name);
   }
@@ -232,7 +232,7 @@ function buildProgs() {
   gi[G_TOUCH] = touchFn;
 
   const fielddefs = [[ev_void, 0, ""]];
-  for (const [name, ofs, , type] of entvars_t_fields) {
+  for (const [name, ofs, , type] of entVarsFields) {
     fielddefs.push([DEF_TYPES[type], ofs, name]);
   }
 
@@ -369,11 +369,11 @@ try {
   Mod_SetLoadClientAssets(false);
   svs.maxclients = 1;
   svs.maxclientslimit = 1;
-  svs.clients = [new client_t()];
+  svs.clients = [new Client()];
   prInit(stubGame.progs);
   Mod_Init();
   R_InitTextures();
-  SV_Init();
+  svInit();
   cvarRegisterVariable(campaign);
   cvarRegisterVariable(horde);
   cvarRegisterVariable(sv_cheats);
@@ -414,7 +414,7 @@ async function spawn(name) {
     );
     // the previous map's player slot must not be sent a signon
     svs.clients[0].active = false;
-    SV_SpawnServer(name);
+    svSpawnServer(name);
   } finally {
     console.log = realLog;
   }
@@ -423,7 +423,7 @@ async function spawn(name) {
 
   let start = null;
   let trigger = null;
-  for (let e = 2; e < sv.num_edicts; e++) {
+  for (let e = 2; e < sv.numEdicts; e++) {
     const ent = sv.edicts[e];
     if (ent.free === true) continue;
     const cls = prGetString(ent.v.classname);
@@ -465,14 +465,14 @@ function place(player, x, y, z) {
   player.v.velocity[1] = 0;
   player.v.velocity[2] = 0;
   player.v.flags = (player.v.flags | 0) & ~FL_ONGROUND;
-  SV_LinkEdict(player, false);
+  svLinkEdict(player, false);
 }
 
 function frames(n) {
   const realLog = console.log;
   console.log = () => {};
   try {
-    for (let i = 0; i < n; i++) SV_Physics();
+    for (let i = 0; i < n; i++) svPhysics();
   } finally {
     console.log = realLog;
   }
@@ -611,35 +611,35 @@ for (const name of ["start", "next"]) {
     }
 
     // the hulls and their bounds, from the loader's own table
-    assertEqual(w.hulls[1].clip_mins.join(), "-16,-16,-24", "hull 1 mins");
-    assertEqual(w.hulls[2].clip_maxs.join(), "32,32,64", "hull 2 maxs");
+    assertEqual(w.hulls[1].clipMins.join(), "-16,-16,-24", "hull 1 mins");
+    assertEqual(w.hulls[2].clipMaxs.join(), "32,32,64", "hull 2 maxs");
     assertEqual(w.numclipnodes, desc.exit === undefined ? 12 : 24, "clipnodes");
     assertEqual(w.numsubmodels, desc.exit === undefined ? 1 : 2, "submodels");
 
     // the room is empty inside and solid out, in all three hulls
     const mid = [W / 2, D / 2, H / 2];
-    assertEqual(SV_PointContents(mid), bspfile.CONTENTS_EMPTY, "inside");
+    assertEqual(svPointContents(mid), bspfile.CONTENTS_EMPTY, "inside");
     assertEqual(
-      SV_PointContents([-1, mid[1], mid[2]]),
+      svPointContents([-1, mid[1], mid[2]]),
       bspfile.CONTENTS_SOLID,
       "outside",
     );
     for (const h of [1, 2]) {
       const hull = w.hulls[h];
       assertEqual(
-        SV_HullPointContents(hull, hull.firstclipnode, mid),
+        svHullPointContents(hull, hull.firstclipnode, mid),
         bspfile.CONTENTS_EMPTY,
         "hull " + h + " inside",
       );
       assertEqual(
-        SV_HullPointContents(hull, hull.firstclipnode, [3, mid[1], mid[2]]),
+        svHullPointContents(hull, hull.firstclipnode, [3, mid[1], mid[2]]),
         bspfile.CONTENTS_SOLID,
         "hull " + h + " near a wall",
       );
     }
 
     // the entities: worldspawn ran, info_player_start is where it was put
-    assert(sv.model_precache.includes("progs/player.mdl"), "worldspawn ran");
+    assert(sv.modelPrecache.includes("progs/player.mdl"), "worldspawn ran");
     assert(start !== null, "no info_player_start");
     assertEqual(
       [...start.v.origin].join(),
@@ -663,7 +663,7 @@ for (const name of ["start", "next"]) {
       assert(w.entities.includes('"map" "' + desc.exit.map + '"'), "exit map");
       assertEqual(trigger.v.solid, SOLID_TRIGGER, "trigger solid");
       assert(trigger.v.touch !== 0, "trigger touch");
-      // setmodel took the brush's bounds (the loader spreads them by 1, SV_LinkEdict by 1 more)
+      // setmodel took the brush's bounds (the loader spreads them by 1, svLinkEdict by 1 more)
       for (let a = 0; a < 3; a++) {
         assertEqual(trigger.v.absmin[a], desc.exit.mins[a] - 2, "absmin " + a);
         assertEqual(trigger.v.absmax[a], desc.exit.maxs[a] + 2, "absmax " + a);
@@ -679,7 +679,7 @@ for (const name of ["start", "next"]) {
     // where QuakeC's PutClientInServer puts a player: one unit above the spot
     place(player, start.v.origin[0], start.v.origin[1], start.v.origin[2] + 1);
     assertEqual(
-      SV_TestEntityPosition(player),
+      svTestEntityPosition(player),
       null,
       "stuck in a wall at the start",
     );
@@ -698,7 +698,7 @@ for (const name of ["start", "next"]) {
         "rests at z " + rest + ", not " + -hull.mins[2],
       );
       assertEqual(player.v.velocity[2], 0, "stopped");
-      assertEqual(SV_TestEntityPosition(player), null, "stuck on the floor");
+      assertEqual(svTestEntityPosition(player), null, "stuck on the floor");
     }
   });
 
@@ -756,13 +756,13 @@ Deno.test("base maps: the exit brush is a solid box in hulls 0 to 2, grown by th
   const c = desc.exit.mins.map((v, i) => (v + desc.exit.maxs[i]) / 2);
   for (const h of [0, 1, 2]) {
     const hull = m.hulls[h];
-    const inside = SV_HullPointContents(hull, hull.firstclipnode, c);
+    const inside = svHullPointContents(hull, hull.firstclipnode, c);
     assertEqual(inside, bspfile.CONTENTS_SOLID, "hull " + h + " centre");
     // outside the box by 1 unit: empty in hull 0; in hull h it is inside the
     // grown box when within the hull's reach of the face
     const pt = [desc.exit.mins[0] - 1, c[1], c[2]];
     const reach = h === 0 ? 0 : -ROOM_HULLS[h].maxs[0]; // low side grows by maxs
-    const got = SV_HullPointContents(hull, hull.firstclipnode, pt);
+    const got = svHullPointContents(hull, hull.firstclipnode, pt);
     assertEqual(
       got,
       h === 0 ? bspfile.CONTENTS_EMPTY : bspfile.CONTENTS_SOLID,
@@ -770,7 +770,7 @@ Deno.test("base maps: the exit brush is a solid box in hulls 0 to 2, grown by th
     );
     const far = [desc.exit.mins[0] - 40, c[1], c[2]];
     assertEqual(
-      SV_HullPointContents(hull, hull.firstclipnode, far),
+      svHullPointContents(hull, hull.firstclipnode, far),
       bspfile.CONTENTS_EMPTY,
       "hull " + h + " far from the box",
     );
@@ -779,12 +779,12 @@ Deno.test("base maps: the exit brush is a solid box in hulls 0 to 2, grown by th
   // shambler's grown box (reach 32), outside the player's (16)
   const p20 = [desc.exit.mins[0] - 20, c[1], c[2]];
   assertEqual(
-    SV_HullPointContents(m.hulls[1], m.hulls[1].firstclipnode, p20),
+    svHullPointContents(m.hulls[1], m.hulls[1].firstclipnode, p20),
     bspfile.CONTENTS_EMPTY,
     "hull 1, 20 off",
   );
   assertEqual(
-    SV_HullPointContents(m.hulls[2], m.hulls[2].firstclipnode, p20),
+    svHullPointContents(m.hulls[2], m.hulls[2].firstclipnode, p20),
     bspfile.CONTENTS_SOLID,
     "hull 2, 20 off",
   );

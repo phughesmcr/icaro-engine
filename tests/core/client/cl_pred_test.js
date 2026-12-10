@@ -132,7 +132,7 @@ function idleCmd() {
 
 function withClient(fn) {
   const oldWorld = cl.worldmodel;
-  const oldPrecache = cl.model_precache.slice();
+  const oldPrecache = cl.modelPrecache.slice();
   const oldTime = cl.time;
   const oldView = cl.viewentity;
   const oldHealth = cl.stats[0];
@@ -145,7 +145,7 @@ function withClient(fn) {
     CL_ResetPrediction();
     cl.worldmodel = oldWorld;
     for (let i = 0; i < oldPrecache.length; i++) {
-      cl.model_precache[i] = oldPrecache[i];
+      cl.modelPrecache[i] = oldPrecache[i];
     }
     cl.time = oldTime;
     cl.viewentity = oldView;
@@ -324,7 +324,7 @@ Deno.test("CL_PredictMove leaves cl.time alone and survives a full physents list
   withClient(() => {
     // solid brush entities: more than pmove.physents can hold
     const brush = { name: "*1", hulls: [floorHull(-1000), floorHull(-1000)] };
-    cl.model_precache[1] = brush;
+    cl.modelPrecache[1] = brush;
     CL_SetValidSequence(1);
     const pak = CL_GetEntityFrame(1).packet_entities;
     const count = pmove.physents.length + 10;
@@ -428,8 +428,8 @@ Deno.test("CL_SetSolidEntities uses the PE_SOLID info, brush entities first", ()
     doorHull.firstclipnode = doorHull.lastclipnode = 1;
     const door = { name: "*1", hulls: [floorHull(-1000), doorHull] };
     const monster = { name: "progs/ogre.mdl" }; // alias model: no hulls
-    cl.model_precache[1] = monster;
-    cl.model_precache[2] = door;
+    cl.modelPrecache[1] = monster;
+    cl.modelPrecache[2] = door;
     CL_SetValidSequence(1);
     const pak = CL_GetEntityFrame(1).packet_entities;
 
@@ -1134,7 +1134,7 @@ Deno.test("netstats leaves out what is recorded behind the console", () => {
 });
 
 // Server frames: against a slow server that runs the newest move once a frame
-// (revisions 3 and 4, before SV_RunCmd), the replay moves once per server
+// (revisions 3 and 4, before svRunCmd), the replay moves once per server
 // frame, as WinQuake's SV_RunClients and SV_Physics do
 
 const START = [0, 0, 24];
@@ -1549,7 +1549,7 @@ function withBrush(model, world, fn) {
   init();
   withClient(() => {
     cl.worldmodel = world;
-    cl.model_precache[1] = model;
+    cl.modelPrecache[1] = model;
     cl.stats[0] = 100; // STAT_HEALTH
     fn();
   });
@@ -1633,7 +1633,7 @@ Deno.test("a closing door is predicted to push the player", () => {
  */
 function drawnLift() {
   const ent = cl_entities[2];
-  ent.model = cl.model_precache[1];
+  ent.model = cl.modelPrecache[1];
   ent.origin.fill(0); // where CL_RelinkEntities would have lerped it
   CL_PredictMove();
   assertNear(cl_simorg[2] - ent.origin[2], onLift(0)[2], 0.1);

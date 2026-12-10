@@ -204,8 +204,8 @@ export function NET_FailCaughtConnect(
  * the old slot itself, because _Datagram_CheckNewConnections (net_dgrm.c) closes
  * any qsocket from the connecting IP. That rule would also drop other players
  * behind the same NAT or in another tab, so the client waits for the server
- * instead. Without the wait, the room server (20 Hz, SV_CheckForNewClients
- * before SV_RunClients) can accept the reconnect into a new slot in the same
+ * instead. Without the wait, the room server (20 Hz, svCheckForNewClients
+ * before svRunClients) can accept the reconnect into a new slot in the same
  * tick that it drops the old one.
  */
 export class NetClosingSet<Conn> {

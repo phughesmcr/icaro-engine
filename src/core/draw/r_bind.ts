@@ -46,16 +46,16 @@ export function R_SetDebugServer(view: DebugServerView | null): void {
   r_bound.r_debugserver = view;
 }
 
-/** What sv_main.ts registers: its live server objects and SV_FatPVS. */
+/** What sv_main.ts registers: its live server objects and svFatPVS. */
 export interface DebugServerHooks {
   getSv: () => {
     active: boolean;
-    num_edicts: number;
+    numEdicts: number;
     edicts: DebugEdict[] | null;
     models: (model_t | null | undefined)[];
   };
   getSvPlayer: () => DebugEdict | null;
-  SV_FatPVS: (org: Float32Array) => Uint8Array;
+  svFatPVS: (org: Float32Array) => Uint8Array;
 }
 
 /**
@@ -65,13 +65,13 @@ export interface DebugServerHooks {
  * the server's own objects, not wrappers, so the view allocates nothing.
  */
 export function R_SetDebugServerHooks(hooks: DebugServerHooks): void {
-  const { getSv, getSvPlayer, SV_FatPVS } = hooks;
+  const { getSv, getSvPlayer, svFatPVS } = hooks;
   const view: DebugServerView = {
     active: () => {
       const sv = getSv();
       return sv.active === true && sv.edicts !== null;
     },
-    numEdicts: () => getSv().num_edicts,
+    numEdicts: () => getSv().numEdicts,
     edict: (n: number) => (getSv().edicts as DebugEdict[])[n],
     player: () => getSvPlayer(),
     model: (index: number) => {
@@ -79,7 +79,7 @@ export function R_SetDebugServerHooks(hooks: DebugServerHooks): void {
       const m = index >= 0 && index < models.length ? models[index] : null;
       return m !== null && m !== undefined ? m : null;
     },
-    fatPVS: (org: Float32Array) => SV_FatPVS(org),
+    fatPVS: (org: Float32Array) => svFatPVS(org),
   };
   R_SetDebugServer(view);
 }

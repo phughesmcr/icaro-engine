@@ -440,7 +440,7 @@ function fteEntitiesDeltaed(): void {
       null;
 
     if (state.modelindex >= MAX_MODELS) Host_Error("CL_ParseModel: bad modnum");
-    const model = cl.model_precache[state.modelindex] ?? null;
+    const model = cl.modelPrecache[state.modelindex] ?? null;
     if (model !== ent.model) {
       ent.model = model;
       if (model !== null) {

@@ -10,8 +10,8 @@
 // (net_main.ts, net_loop.ts, progs.ts), which can't import the game layer.
 //
 // Each owner fills its members when its module loads: server.ts sets sv and
-// svs, host.ts the Host_ functions, sv_main.ts SV_DropClient and
-// SV_ReserveSignonSpace, world.ts SV_UnlinkEdict, pr_cmds.ts PF_changeyaw.
+// svs, host.ts the Host_ functions, sv_main.ts svDropClient and
+// svReserveSignonSpace, world.ts svUnlinkEdict, pr_cmds.ts pfChangeyaw.
 // Until then the defaults below raise an error, except the two pr_edict.ts
 // calls, which do nothing until the server loads. Tests swap a member and
 // restore it in finally.
@@ -19,7 +19,7 @@
 import { comHostError } from "../common/sizebuf.ts";
 import type { GameModule } from "../game/game_module.ts";
 import type { Edict } from "../progs/progs.ts";
-import type { client_t, server_static_t, server_t } from "../server/server.ts";
+import type { Client, Server, ServerStatic } from "../server/server.ts";
 import { Sys_Error } from "../../platform/sys.ts";
 
 export interface ServerContext {
@@ -29,19 +29,19 @@ export interface ServerContext {
    */
   game: GameModule | null;
   /**
-   * server_t, the local server (server.ts), or null until server.ts loads.
+   * Server, the local server (server.ts), or null until server.ts loads.
    * Code that runs only with a server reads it through SV_Server.
    */
-  sv: server_t | null;
+  sv: Server | null;
   /**
-   * server_static_t, persistent server info (server.ts), or null until
+   * ServerStatic, persistent server info (server.ts), or null until
    * server.ts loads. Code that runs only with a server reads it through
    * SV_ServerStatic.
    */
-  svs: server_static_t | null;
+  svs: ServerStatic | null;
   /**
    * host.c: the skill the current level was spawned at, which can differ from
-   * the skill cvar the user changes meanwhile (SV_SpawnServer sets it,
+   * the skill cvar the user changes meanwhile (svSpawnServer sets it,
    * edLoadFromFile reads it)
    */
   current_skill: number;
@@ -54,23 +54,23 @@ export interface ServerContext {
   /** host.c: ends the local server, telling its clients */
   Host_ShutdownServer(crash: boolean): void;
   /** host.c in C, sv_main.ts here: drops host_client */
-  SV_DropClient(client: client_t, crash: boolean): void;
+  svDropClient(client: Client, crash: boolean): void;
   /** world.c: unlinks an edict from the areanodes (pr_edict.ts ED_Free) */
-  SV_UnlinkEdict(ed: Edict): void;
+  svUnlinkEdict(ed: Edict): void;
   /**
    * Ironwail sv_main.c: room in the signon buffer for a spawn function's
    * writes (pr_edict.ts edLoadFromFile)
    */
-  SV_ReserveSignonSpace(numbytes: number): void;
+  svReserveSignonSpace(numbytes: number): void;
   /**
    * Spawns an entity the progs has no spawn function for, if the engine can
    * (pr_edict.ts edLoadFromFile). False leaves it to be freed.
    */
-  PF_SpawnFallback(ent: Edict, classname: string): boolean;
+  pfSpawnFallback(ent: Edict, classname: string): boolean;
   /** a map or savegame key naming a particle effect (pr_particles.ts) */
-  SV_ParseEffectKey(ent: Edict, key: string, value: string): boolean;
+  svParseEffectKey(ent: Edict, key: string, value: string): boolean;
   /** pr_cmds.c: the changeyaw builtin, which sv_move.c calls directly */
-  PF_changeyaw(): void;
+  pfChangeyaw(): void;
 }
 
 function _notRegistered(name: string): never {
@@ -92,23 +92,23 @@ export const server_context: ServerContext = {
   Host_ClearMemory: () => _notRegistered("Host_ClearMemory"),
   Host_Shutdown: () => _notRegistered("Host_Shutdown"),
   Host_ShutdownServer: () => _notRegistered("Host_ShutdownServer"),
-  SV_DropClient: () => _notRegistered("SV_DropClient"),
-  SV_UnlinkEdict: () => {},
-  SV_ReserveSignonSpace: () => {},
-  PF_SpawnFallback: () => false,
-  SV_ParseEffectKey: () => false,
-  PF_changeyaw: () => _notRegistered("PF_changeyaw"),
+  svDropClient: () => _notRegistered("SV_DropClient"),
+  svUnlinkEdict: () => {},
+  svReserveSignonSpace: () => {},
+  pfSpawnFallback: () => false,
+  svParseEffectKey: () => false,
+  pfChangeyaw: () => _notRegistered("PF_changeyaw"),
 };
 
 /** server_context.sv, for code that runs only once server.ts has loaded */
-export function SV_Server(): server_t {
+export function SV_Server(): Server {
   const sv = server_context.sv;
   if (sv === null) throw new Error("SV_Server: server.ts has not loaded");
   return sv;
 }
 
 /** server_context.svs, for code that runs only once server.ts has loaded */
-export function SV_ServerStatic(): server_static_t {
+export function SV_ServerStatic(): ServerStatic {
   const svs = server_context.svs;
   if (svs === null) {
     throw new Error("SV_ServerStatic: server.ts has not loaded");

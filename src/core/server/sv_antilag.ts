@@ -2,7 +2,7 @@
 /**
  * Hitscan lag compensation. A PROTOCOL_ICARO revision 6 move carries the
  * time its frame drew other players at (cl_lerp.ts `CL_LerpTime`, on the
- * server's clock). While the move runs (sv_user.ts `SV_RunCmd`), a
+ * server's clock). While the move runs (sv_user.ts `svRunCmd`), a
  * `traceline` or `aim` that ignores the player who sent it finds the other
  * players where that frame drew them, from a history of where the server
  * sent them each tick, so a shot that was on target on screen hits.
@@ -27,9 +27,9 @@ import type { Edict } from "../progs/progs.ts";
 import { sv, svs } from "./server.ts";
 import {
   MOVE_NOMONSTERS,
-  SV_MoveInto,
-  SV_MoveLaggedInto,
-  type trace_t,
+  svMoveInto,
+  svMoveLaggedInto,
+  type Trace,
 } from "./world.ts";
 
 /** 0 turns lag compensation off */
@@ -63,12 +63,12 @@ let _players = 0;
 const _lagged: Float32Array[] = [];
 for (let i = 0; i < MAX_SERVER_CLIENTS; i++) _lagged.push(new Float32Array(3));
 
-export function SV_AntilagInit(): void {
+export function svAntilagInit(): void {
   cvarRegisterVariable(sv_antilag);
 }
 
 /** Forgets the history (a new level: sv.time starts again) */
-export function SV_AntilagClear(): void {
+export function svAntilagClear(): void {
   _newest = -1;
   _count = 0;
   _shooter = null;
@@ -78,10 +78,10 @@ export function SV_AntilagClear(): void {
  * Starts recording the tick at time, which the snapshots about to be sent
  * carry (svc_time). A time before the last one's starts the history again.
  */
-export function SV_AntilagRecordTick(time: number): void {
+export function svAntilagRecordTick(time: number): void {
   if (_count > 0) {
     const last = _tickTime[_newest & ANTILAG_MASK];
-    if (time < last) SV_AntilagClear();
+    if (time < last) svAntilagClear();
     else if (time === last) _newest--; // the same tick again: record it anew
   }
   _newest++;
@@ -93,9 +93,9 @@ export function SV_AntilagRecordTick(time: number): void {
 
 /**
  * Records where player n (from 0) was sent this tick (sv_main.ts
- * SV_WritePlayersToClient's origin for other players)
+ * svWritePlayersToClient's origin for other players)
  */
-export function SV_AntilagRecordPlayer(n: number, origin: Vec3Read): void {
+export function svAntilagRecordPlayer(n: number, origin: Vec3Read): void {
   if (_count === 0 || n < 0 || n >= MAX_SERVER_CLIENTS) return;
   const i = (_newest & ANTILAG_MASK) * MAX_SERVER_CLIENTS + n;
   _present[i] = 1;
@@ -105,10 +105,10 @@ export function SV_AntilagRecordPlayer(n: number, origin: Vec3Read): void {
 }
 
 /**
- * Rewinds traces that ignore ent to viewtime until SV_AntilagEnd. A
+ * Rewinds traces that ignore ent to viewtime until svAntilagEnd. A
  * viewtime that isn't a time (ANTILAG_NONE, NaN) rewinds nothing.
  */
-export function SV_AntilagBegin(ent: Edict, viewtime: number): void {
+export function svAntilagBegin(ent: Edict, viewtime: number): void {
   _shooter = null;
   if (sv_antilag.value === 0 || !(viewtime >= 0) || _count === 0) return;
   _shooter = ent;
@@ -116,12 +116,12 @@ export function SV_AntilagBegin(ent: Edict, viewtime: number): void {
   _prepared = false;
 }
 
-export function SV_AntilagEnd(): void {
+export function svAntilagEnd(): void {
   _shooter = null;
 }
 
 /** Whether traces that ignore ent are rewound now */
-export function SV_AntilagActive(ent: Edict | null): boolean {
+export function svAntilagActive(ent: Edict | null): boolean {
   return _shooter !== null && ent === _shooter;
 }
 
@@ -130,7 +130,7 @@ export function SV_AntilagActive(ent: Edict | null): boolean {
  * either side as cl_lerp.ts CL_LerpPlayer does: not over 100 units on an
  * axis, and where it is now if it wasn't sent at the tick after.
  */
-function SV_AntilagPrepare(): void {
+function svAntilagPrepare(): void {
   let time = _time;
   const newestTime = _tickTime[_newest & ANTILAG_MASK];
   if (time > newestTime) time = newestTime;
@@ -185,25 +185,25 @@ function SV_AntilagPrepare(): void {
 }
 
 /**
- * SV_MoveInto, with the other players where the shooter saw them when
- * passedict is the shooter and the trace hits monsters (SV_AntilagBegin)
+ * svMoveInto, with the other players where the shooter saw them when
+ * passedict is the shooter and the trace hits monsters (svAntilagBegin)
  */
-export function SV_AntilagMoveInto(
+export function svAntilagMoveInto(
   start: Vec3Read,
   mins: Vec3Read,
   maxs: Vec3Read,
   end: Vec3Read,
   type: number,
   passedict: Edict | null,
-  trace: trace_t,
-): trace_t {
+  trace: Trace,
+): Trace {
   if (
     _shooter === null || passedict !== _shooter || type === MOVE_NOMONSTERS
   ) {
-    return SV_MoveInto(start, mins, maxs, end, type, passedict, trace);
+    return svMoveInto(start, mins, maxs, end, type, passedict, trace);
   }
-  if (_prepared === false) SV_AntilagPrepare();
-  return SV_MoveLaggedInto(
+  if (_prepared === false) svAntilagPrepare();
+  return svMoveLaggedInto(
     start,
     mins,
     maxs,
@@ -218,9 +218,9 @@ export function SV_AntilagMoveInto(
 
 /**
  * Where ent is for a trace that ignores passedict: rewound if it is a player
- * and SV_AntilagMoveInto would rewind that trace, else its origin
+ * and svAntilagMoveInto would rewind that trace, else its origin
  */
-export function SV_AntilagOrigin(
+export function svAntilagOrigin(
   ent: Edict,
   passedict: Edict | null,
 ): Vec3Read {
@@ -229,6 +229,6 @@ export function SV_AntilagOrigin(
   if (n < 1 || n > MAX_SERVER_CLIENTS || n > svs.maxclients) {
     return ent.v.origin;
   }
-  if (_prepared === false) SV_AntilagPrepare();
+  if (_prepared === false) svAntilagPrepare();
   return _lagged[n - 1];
 }

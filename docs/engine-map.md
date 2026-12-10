@@ -79,7 +79,7 @@ andrei-drexler/ironwail, compared with src/ Origin headers. December 2026.
 
 | Folder | Quake pieces |
 | --- | --- |
-| `src/core/server/` | sv_main, sv_phys, sv_move, sv_user, sv_send, world, server.h, progdefs, server builtins, and Icaro's sv_antilag. QW sv_nchan reliable-buffer behaviour is inside sv_main.ts SV_UpdateToReliableMessages, not its own file. |
+| `src/core/server/` | sv_main, sv_phys, sv_move, sv_user, sv_send, world, server.h, progdefs, server builtins, and Icaro's sv_antilag. QW sv_nchan reliable-buffer behaviour is inside sv_main.ts svUpdateToReliableMessages, not its own file. |
 | `src/core/client/` | cl_*, view, chase, QW pmove and cl_pred. |
 | `src/core/progs/` | Interpreter, edicts, progs.dat, shared builtins, svQcvm and clQcvm. |
 | `src/core/console/` | console, cmd, cvar (`ConsoleSystem`, `CommandSystem`, `CvarRegistry`, `ConsoleHost`, `cbuf`, `cmd_args`, `con_buffer`, `con_tab`, `con_draw`, `sprintf`). |
@@ -172,7 +172,7 @@ part.
 
 set, seta, and cvarCreate (cvar.ts cites Quakespasm-Spiked cvar.c), BSPX
 RGBLIGHTING, protocols 666 and 999, clientstat, HUD CSQC draw, DP math and FRIK
-strings that pr_extbuiltins already implements, pr_checkextension cvar (default
+strings that prExtbuiltins already implements, pr_checkextension cvar (default
 1), and checkextension's answers (see the shared row), external _glow and _luma, external images as
 QC pics (gl_draw.ts), trigger-touch
 fix in world.ts, unsigned clipnode children in bsp_tree.ts and Mod_MakeHull0 in mod_brush.ts. These are in src/, so they are confirmation items, not gap
@@ -200,7 +200,7 @@ DP_SV_ROTATINGBMODEL stays on the shared checkextension row.
 | partial | client/p_script.c, p_classic.c | svc_particle and QC particle() go through the scripted system (PScript_RunParticleEffect): a loaded config's `pe_<colour>` effect, else pe_size3 (count over 130), pe_size2 (over 20) or pe_default, colour & ~7 with 8 random; count 255 runs pt_explosion. With no config, the defaults of a PSET_CLASSIC build (r_particlesystem "script", r_particledesc "classic"; without PSET_CLASSIC r_particledesc is "") hand everything to p_classic.c Classic_RunParticleEffect, id's NQ maths scaled by r_part_density (1). Per-map `particles/map_<name>.cfg`, r_part, particleeffectnum, pointparticles and trailparticles restyle or add effects. | As QSS: a loaded config's `pe_*` effects (`te_explosion` for count 255) take svc_particle, else id's (cl_parse.ts CL_ParseParticleEffect, part_script.ts PScript_RunParticle, r_part.ts R_RunParticleEffect), without r_part_density. No svcfte_particle2/3/4. |
 | not ported | pr_cmds.c | addprogs and externcall (FTE_MULTIPROGS), isbackbuffered, uri_get, digest_hex, and sleep, fork, and abort. | Not in the builtin set. |
 | not ported | pr_cmds.c | PF_lightstyle RGB vector (PEXT_LIGHTSTYLECOL). | PF_lightstyle is 2-arg. |
-| not ported | pr_cmds.ts | String clientstat. PR_CustomStat rejects ev_string. | SV_WriteStats can send strings. Numeric clientstat is ported. |
+| not ported | pr_cmds.ts | String clientstat. prCustomStat rejects ev_string. | svWriteStats can send strings. Numeric clientstat is ported. |
 | not ported | sv_phys.c | sv_gameplayfix_* suite: stepdown, trappedwithin, multiplethinks, and honest tracelines. | Distinct from the Ironwail cvars sv_gameplayfix_elevators and sv_gameplayfix_random. setmodelrealbox is not needed: setmodel gives an alias model its real bounds, as QuakeSpasm (Mod_CalcAliasBounds). |
 | not ported | protocol extensions | PEXT_CHUNKEDDOWNLOADS, PEXT_SHOWPIC, and PEXT_CUSTOMTEMPEFFECTS / CSQC_Parse_TempEntity. | Not in src/. |
 | not ported | CSQC | skel_* skeletal CSQC, and shaderforname / forceshader (FTE_GFX_QUAKE3SHADERS). | Not in the HUD CSQC VM. |
@@ -265,7 +265,7 @@ compared with src/ Origin headers and symbol searches, December 2026.
 | Status | C file | What that tree does | What src/ does |
 | --- | --- | --- | --- |
 | not ported | host_cmd.c | Host_Loadgame_f accepts SAVEGAME_VERSION_KEX 6. | host_cmd.ts accepts save version 5 only. |
-| not ported | sv_phys.c | sv_gameplayfix_elevators nudges a rider up when a lift would crush them. | sv_phys.ts SV_PushMove blocks the rider. |
+| not ported | sv_phys.c | sv_gameplayfix_elevators nudges a rider up when a lift would crush them. | sv_phys.ts svPushMove blocks the rider. |
 | not ported | pr_cmds.c | sv_gameplayfix_random and the PF_random formula. | pfRandom uses Sys_Random() in pr_builtins.ts. |
 | not ported | gl_model.c | Mod_LoadMD3Model, and r_enhancedmodels_priority "md3,md5". | MD5 is ported. MD3 is not, in mod_alias.ts. |
 | not ported | sv_main.c | sv_netsort keeps the nearest edicts when the client entity cap is hit. | No sv_netsort in sv_main.ts. |
@@ -493,7 +493,7 @@ Ported. Path is the row's cited file.
 | Partial | SV_RunCmd | Per-command msec physics, three delta usercmds, and loss replay. | QuakeWorld | src/core/server/sv_user.ts | PROTOCOL_ICARO revision 5: sv_user.ts SV_RunCmd runs each move for its own msec, halving moves over 100 ms (QW: 50), and each clc_move resends the last CLC_MOVE_BACKUP (3) moves. Not ported: delta-compressed usercmds, and pmove on the server; each move is WinQuake's SV_ClientThink and SV_Physics_Client. sv_user.ts's Origin line does not cite QW/server/sv_user.c. |
 | QuakeWorld | COM_BlockSequenceCRCByte | Block-sequence CRC used by QuakeWorld netchan. | QuakeWorld | QW/client/common.c | This is not in WinQuake crc.c. |
 | QuakeWorld | cl_cam.c | cl_hightrack, cl_chasecam, Cam_Track, and ptrack. | QuakeWorld | QW/client/cl_cam.c | chase.ts is WinQuake chase.c. It is not this file. |
-| QuakeWorld | QW net_chan.c packet format | QuakeWorld packet header and reliable sequencing. | QuakeWorld | QW/client/net_chan.c | The packet format is not ported. SV_RateCanPacket and SV_RateCharge in sv_main.ts still follow Netchan_CanPacket. |
+| QuakeWorld | QW net_chan.c packet format | QuakeWorld packet header and reliable sequencing. | QuakeWorld | QW/client/net_chan.c | The packet format is not ported. svRateCanPacket and svRateCharge in sv_main.ts still follow Netchan_CanPacket. |
 | QuakeWorld | SpectatorMove | Spectator movement inside pmove. | QuakeWorld | src/core/client/pmove.ts | The function is present. Every CL_PredictUsercmd caller passes spectator false, so it does not run. |
 | QuakeWorld | md4.c | CD-key hash. | QuakeWorld | QW md4.c | QuakeWorld-only. Not part of WinQuake. |
 | QuakeWorld | buildnum.c | QuakeWorld build number. | QuakeWorld | QW buildnum.c | QuakeWorld-only. Not part of WinQuake. |

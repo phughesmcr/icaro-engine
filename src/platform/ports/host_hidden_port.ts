@@ -41,7 +41,7 @@ export interface DynResStateLike {
   probeAt: number;
 }
 
-/** What HostHidden_TellJoiners reads of a client_t (server.ts). */
+/** What HostHidden_TellJoiners reads of a Client (server.ts). */
 export interface HostHiddenClientLike {
   active: boolean;
   spawned: boolean;
@@ -49,7 +49,7 @@ export interface HostHiddenClientLike {
   message: SizeBufLike;
 }
 
-/** What HostHidden_TellJoiners reads of svs (server.ts server_static_t). */
+/** What HostHidden_TellJoiners reads of svs (server.ts ServerStatic). */
 export interface HostHiddenServerLike {
   maxclients: number;
   clients: HostHiddenClientLike[];

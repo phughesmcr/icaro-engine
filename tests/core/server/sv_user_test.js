@@ -2,21 +2,21 @@
 import { assert, assertNear } from "../../support/assert.js";
 import { openSocket } from "../../support/net_sockets.js";
 import {
-  client_t,
+  Client,
   MOVETYPE_NOCLIP,
   MOVETYPE_WALK,
 } from "../../../src/core/server/server.ts";
 import { Edict } from "../../../src/core/progs/progs.ts";
 import {
   sv_maxspeed,
-  SV_Physics_Noclip,
+  svPhysicsNoclip,
 } from "../../../src/core/server/sv_phys.ts";
 import {
   sv_altnoclip,
-  SV_ClientCommandAllowed,
-  SV_ClientThink,
-  SV_ExecuteUserCommand,
-  SV_MoveAllowed,
+  svClientCommandAllowed,
+  svClientThink,
+  svExecuteUserCommand,
+  svMoveAllowed,
 } from "../../../src/core/server/sv_user.ts";
 import {
   SV_MOVE_FLOOD_BURST,
@@ -36,7 +36,7 @@ import {
   clc_stringcmd,
   svc_stufftext,
 } from "../../../src/games/shared/protocol.ts";
-import { SV_WriteMovevars } from "../../../src/core/server/sv_main.ts";
+import { svWriteMovevars } from "../../../src/core/server/sv_main.ts";
 import {
   movevars,
   PlayerMove,
@@ -47,9 +47,9 @@ import { CL_InitPrediction } from "../../../src/core/client/cl_pred.ts";
 import { host_state, host_timing } from "../../../src/core/host/host_state.ts";
 
 // A client's usercmd_t is a struct inside client_t in C (server.h), zeroed by
-// SV_ConnectClient's memset, so SV_ClientThink can always read it. A client
+// svConnectClient's memset, so svClientThink can always read it. A client
 // that spawns before its first clc_move (a browser-hosted room whose host was
-// paused while the joiner's signon queued up) used to reach SV_AirMove with
+// paused while the joiner's signon queued up) used to reach svAirMove with
 // a null cmd and throw, which stopped the host's frame loop.
 function makeAirbornePlayer() {
   const ent = new Edict(1, 106);
@@ -57,7 +57,7 @@ function makeAirbornePlayer() {
   ent.v.maxs.set([16, 16, 32]);
   ent.v.movetype = MOVETYPE_WALK;
   ent.v.health = 100;
-  ent.v.flags = 0; // not on ground: SV_AirMove's air branch
+  ent.v.flags = 0; // not on ground: svAirMove's air branch
   ent.v.velocity.set([30, -20, 0]);
   return ent;
 }
@@ -67,16 +67,16 @@ function think(client, setup = () => {}) {
   setup(ent);
   client.edict = ent;
   const restore = SV_TestState({
-    sv: { time: 10, edicts: [], num_edicts: 1 },
+    sv: { time: 10, edicts: [], numEdicts: 1 },
     globals: { self: 0, other: 0, time: 0 },
-    phys: { SV_LinkEdict: () => {}, EDICT_TO_PROG: () => 0 },
+    phys: { svLinkEdict: () => {}, EDICT_TO_PROG: () => 0 },
     user: { vCalcRoll: () => 0 },
     client,
     player: ent,
     frametime: 1 / 72,
   });
   try {
-    SV_ClientThink(client);
+    svClientThink(client);
   } finally {
     restore();
   }
@@ -84,23 +84,23 @@ function think(client, setup = () => {}) {
 }
 
 Deno.test("client_t starts with a zeroed usercmd, as C's memset leaves it", () => {
-  const client = new client_t();
+  const client = new Client();
   assert(client.cmd !== null, "cmd is null");
   assert(client.cmd.forwardmove === 0, "forwardmove");
   assert(client.cmd.sidemove === 0, "sidemove");
   assert(client.cmd.upmove === 0, "upmove");
-  assert(new client_t().cmd !== client.cmd, "clients share one cmd");
+  assert(new Client().cmd !== client.cmd, "clients share one cmd");
 });
 
 Deno.test("SV_ClientThink runs a spawned client that has sent no clc_move", () => {
-  const ent = think(new client_t());
+  const ent = think(new Client());
   // no movement asked for: the air branch leaves the velocity alone
   assert(ent.v.velocity[0] === 30, "velocity x " + ent.v.velocity[0]);
   assert(ent.v.velocity[1] === -20, "velocity y " + ent.v.velocity[1]);
 });
 
 Deno.test("on a ladder jump climbs, and nothing sinks the player", () => {
-  const climber = new client_t();
+  const climber = new Client();
   climber.onladder = true;
   const up = think(climber, (ent) => {
     ent.v.velocity.fill(0);
@@ -123,15 +123,15 @@ Deno.test("SV_ClientThink runs a hand-built client whose cmd is null", () => {
 // v_angle points, with upmove doubled and the speed capped at sv_maxspeed.
 // The server sends the cvar to the client as _movevars argument 13 so that
 // NetQuake-physics prediction (pmove.ts) does the same.
-// Server side: SV_ClientThink then SV_Physics_Client's MOVETYPE_NOCLIP case
+// Server side: svClientThink then svPhysicsClient's MOVETYPE_NOCLIP case
 const hostClient = { cmd: { forwardmove: 0, sidemove: 0, upmove: 0 } };
 
 /** Returns the function that restores the server state */
 function setupServer() {
   return SV_TestState({
-    sv: { time: 10, edicts: [], num_edicts: 1 },
+    sv: { time: 10, edicts: [], numEdicts: 1 },
     globals: { self: 0, other: 0, time: 0 },
-    phys: { SV_LinkEdict: () => {}, EDICT_TO_PROG: () => 0 },
+    phys: { svLinkEdict: () => {}, EDICT_TO_PROG: () => 0 },
     user: { vCalcRoll: () => 0 },
     client: hostClient,
   });
@@ -157,8 +157,8 @@ function serverFrame(ent, viewangles, move, dt) {
   hostClient.cmd.forwardmove = move[0];
   hostClient.cmd.sidemove = move[1];
   hostClient.cmd.upmove = move[2];
-  SV_ClientThink(hostClient);
-  SV_Physics_Noclip(ent);
+  svClientThink(hostClient);
+  svPhysicsNoclip(ent);
 }
 
 // Client side: the same PlayerMove that CL_PredictUsercmd runs, in NetQuake mode
@@ -254,7 +254,7 @@ Deno.test("sv_altnoclip 1: upmove is doubled and speeds below sv_maxspeed are ke
 Deno.test("sv_altnoclip 0: noclip keeps id's SV_AirMove (pitch ignored, upmove not doubled)", () => {
   withAltnoclip(0, () => {
     const ent = runDifferential("id pitch 45", [45, 0, 0], [200, 0, 100]);
-    // SV_AirMove moves on v.angles, whose pitch is -v_angle / 3, and
+    // svAirMove moves on v.angles, whose pitch is -v_angle / 3, and
     // sets wishvel[ 2 ] to upmove for any movetype other than walk
     const pitch = 45 / 3 * Math.PI / 180;
     assertNear(ent.v.velocity[0], 200 * Math.cos(pitch), 0.01, "velocity x");
@@ -297,7 +297,7 @@ Deno.test("the client takes sv_altnoclip from _movevars, and an older server's l
     // sv_main_test.js checks the server writes it as argument 13
     sv_altnoclip.value = 1;
     movevars.altnoclip = 0;
-    SV_WriteMovevars(msg);
+    svWriteMovevars(msg);
     const text = stufftextOf(msg);
     const args = text.trim().split(" ");
     cmdExecuteString(text, srcCommand);
@@ -309,7 +309,7 @@ Deno.test("the client takes sv_altnoclip from _movevars, and an older server's l
 
     szClear(msg);
     sv_altnoclip.value = 0;
-    SV_WriteMovevars(msg);
+    svWriteMovevars(msg);
     cmdExecuteString(stufftextOf(msg), srcCommand);
     assert(movevars.altnoclip === 0, `client altnoclip ${movevars.altnoclip}`);
   } finally {
@@ -318,7 +318,7 @@ Deno.test("the client takes sv_altnoclip from _movevars, and an older server's l
   }
 });
 
-// Fuzzed client messages (S10): SV_RunClients on a server running the base's
+// Fuzzed client messages (S10): svRunClients on a server running the base's
 // start map, with the client on a fake driver that hands it the case.
 
 /** The commands a client sends, with arguments that stress their handlers */
@@ -395,12 +395,12 @@ function clientCorpus({ FZ_Bytes }, common, protocol, names) {
   };
 }
 
-// Runs SV_ReadClientMessage once over queued messages: moves are unreliable
+// Runs svReadClientMessage once over queued messages: moves are unreliable
 // (NET_GetMessage 2) and anything else here is reliable (1).
 async function reader() {
   const net = await import("../../../src/core/net/net.ts");
   const { szWrite } = await import("../../../src/core/common/common.ts");
-  const { SV_ReadClientMessage } = await import(
+  const { svReadClientMessage } = await import(
     "../../../src/core/server/sv_user.ts"
   );
   const queue = [];
@@ -414,15 +414,15 @@ async function reader() {
   const client = {
     active: true,
     spawned: false,
-    move_sequence: -1,
+    moveSequence: -1,
     lastcmd: null,
-    move_tokens: SV_MOVE_FLOOD_BURST,
-    move_time: 0,
+    moveTokens: SV_MOVE_FLOOD_BURST,
+    moveTime: 0,
     netconnection: sock,
     edict,
     cmd: { forwardmove: 0, sidemove: 0, upmove: 0 },
-    ping_times: new Float32Array(16),
-    num_pings: 0,
+    pingTimes: new Float32Array(16),
+    numPings: 0,
   };
   return {
     queue,
@@ -447,7 +447,7 @@ async function reader() {
       net.net_message.data = new Uint8Array(128);
       net.net_message.maxsize = 128;
       try {
-        return SV_ReadClientMessage(client);
+        return svReadClientMessage(client);
       } finally {
         host_state.host_client = savedClient;
         host_state.sv_player = savedPlayer;
@@ -483,12 +483,12 @@ Deno.test("a read keeps the sequence of the newest move, past the wrap", async (
 
   queue.push(move({ sequence: 0xfffe }), move({ sequence: 1 }));
   assert(read(), "client kept");
-  assert(client.move_sequence === 1, `got ${client.move_sequence}`);
+  assert(client.moveSequence === 1, `got ${client.moveSequence}`);
 
   // an older move arriving late is not taken
   queue.push(move({ sequence: 0xfff0, impulse: 9 }));
   assert(read(), "client kept");
-  assert(client.move_sequence === 1, `went back to ${client.move_sequence}`);
+  assert(client.moveSequence === 1, `went back to ${client.moveSequence}`);
 });
 
 Deno.test("a move repeated in a later clc_move is taken once", async () => {
@@ -502,7 +502,7 @@ Deno.test("a move repeated in a later clc_move is taken once", async () => {
   queue.push(move({ sequence: 1, impulse: 5 }, { sequence: 2 }));
   assert(read(), "client kept");
   assert(edict.v.impulse === 0, "impulse taken twice");
-  assert(client.move_sequence === 2, `sequence ${client.move_sequence}`);
+  assert(client.moveSequence === 2, `sequence ${client.moveSequence}`);
 });
 
 Deno.test("a lost move arrives with the next clc_move", async () => {
@@ -516,7 +516,7 @@ Deno.test("a lost move arrives with the next clc_move", async () => {
   );
   assert(read(), "client kept");
   assert(edict.v.impulse === 7, "the lost impulse " + edict.v.impulse);
-  assert(client.move_sequence === 3, `sequence ${client.move_sequence}`);
+  assert(client.moveSequence === 3, `sequence ${client.moveSequence}`);
 });
 
 Deno.test("a clc_move of no moves, or more than three, drops the client", async () => {
@@ -571,7 +571,7 @@ async function startMapClient(address) {
   const net = await import("../../../src/core/net/net.ts");
   const common = await import("../../../src/core/common/common.ts");
   const { svs } = await import("../../../src/core/server/server.ts");
-  const { SV_ConnectClient } = await import(
+  const { svConnectClient } = await import(
     "../../../src/core/server/sv_main.ts"
   );
   const { net_state } = await import("../../../src/core/net/net_state.ts");
@@ -600,7 +600,7 @@ async function startMapClient(address) {
     queue,
     client,
     connect() {
-      // SV_DropClient closes it
+      // svDropClient closes it
       const sock = openSocket({
         driver,
         address,
@@ -608,7 +608,7 @@ async function startMapClient(address) {
       });
       net_state.net_activeconnections++;
       client.netconnection = sock;
-      SV_ConnectClient(0);
+      svConnectClient(0);
       client.spawned = true;
     },
     restore() {
@@ -626,7 +626,7 @@ Deno.test("fuzzed client messages never throw, and a bad client is dropped", asy
   const protocol = await import("../../../src/games/shared/protocol.ts");
   const { cmdClientNames } = await import("../../../src/core/console/cmd.ts");
   const { sv } = await import("../../../src/core/server/server.ts");
-  const { SV_RunClients } = await import("../../../src/core/server/sv_user.ts");
+  const { svRunClients } = await import("../../../src/core/server/sv_user.ts");
   const { msgState } = await import("../../../src/core/common/msg_state.ts");
 
   const corpus = clientCorpus(fuzz, common, protocol, cmdClientNames());
@@ -641,7 +641,7 @@ Deno.test("fuzzed client messages never throw, and a bad client is dropped", asy
     // "opcode" cases could pass for the wrong reason
     for (const bytes of corpus.commands) {
       queue.push(bytes);
-      SV_RunClients();
+      svRunClients();
       assert(client.active, "a valid command dropped the client: " + bytes);
       sv.paused = false;
     }
@@ -651,7 +651,7 @@ Deno.test("fuzzed client messages never throw, and a bad client is dropped", asy
       // a second message in the same frame checks that reading goes on
       queue.push(c.bytes, corpus.commands[0]);
       szClear(client.message);
-      SV_RunClients();
+      svRunClients();
       if (client.active) {
         assert(!c.mustFail, "the bad client was not dropped");
         assert(queue.length === 0, "messages left unread");
@@ -678,7 +678,7 @@ Deno.test("host_client is the client only while its command runs, and nests", ()
   cmdAddCommand("ctx_outer", () => {
     seen.push(host_state.host_client);
     // clientcommand from QuakeC, run for another client inside this one's
-    SV_ExecuteUserCommand(host, "ctx_inner", true);
+    svExecuteUserCommand(host, "ctx_inner", true);
     seen.push(host_state.host_client);
   }, CLIENT_OK);
   cmdAddCommand(
@@ -689,7 +689,7 @@ Deno.test("host_client is the client only while its command runs, and nests", ()
   const saved = host_state.host_client;
   host_state.host_client = null;
   try {
-    SV_ExecuteUserCommand(guest, "ctx_outer", false);
+    svExecuteUserCommand(guest, "ctx_outer", false);
     assert(seen.length === 3, "ran " + seen.length);
     assert(seen[0] === guest, "outer sees its client");
     assert(seen[1] === host, "clientcommand sees the client it runs for");
@@ -701,7 +701,7 @@ Deno.test("host_client is the client only while its command runs, and nests", ()
     }, CLIENT_OK);
     let threw = false;
     try {
-      SV_ExecuteUserCommand(guest, "ctx_throw", false);
+      svExecuteUserCommand(guest, "ctx_throw", false);
     } catch {
       threw = true;
     }
@@ -718,13 +718,13 @@ Deno.test("a client's command must be a listed word, not only start with one", (
   for (const text of ["say hi", "SAY hi", "say", 'say"', "say\n", "ban x"]) {
     // comParse ends a word at white space and at {}()':
     const expected = text !== 'say"';
-    assert(SV_ClientCommandAllowed(text) === expected, JSON.stringify(text));
+    assert(svClientCommandAllowed(text) === expected, JSON.stringify(text));
   }
   for (const text of ["say_team hi", "say:x", "say(x)"]) {
-    assert(SV_ClientCommandAllowed(text), "allowed " + text);
+    assert(svClientCommandAllowed(text), "allowed " + text);
   }
   for (const text of ["sayfoo", "say_teams", "banana", " say", "kickban"]) {
-    assert(SV_ClientCommandAllowed(text) === false, "refused " + text);
+    assert(svClientCommandAllowed(text) === false, "refused " + text);
   }
 });
 
@@ -735,7 +735,7 @@ function allowed(client, arrivals) {
   for (const { at, count } of arrivals) {
     for (let i = 0; i < count; i++) {
       sent++;
-      if (SV_MoveAllowed(client, at)) taken++;
+      if (svMoveAllowed(client, at)) taken++;
     }
   }
   return { taken, sent };
@@ -752,7 +752,7 @@ Deno.test("the flood limit passes 72 moves a second, bunched by jitter", () => {
     arrivals.push({ at: 100 + tick / 20, count: Math.floor(due) });
     due -= Math.floor(due);
   }
-  const { taken, sent } = allowed(new client_t(), arrivals);
+  const { taken, sent } = allowed(new Client(), arrivals);
   assert(sent > 4200, "sent " + sent);
   assert(taken === sent, `${sent - taken} of ${sent} refused`);
 });
@@ -763,16 +763,16 @@ Deno.test("the flood limit holds a flooding client to its rate", () => {
   for (let tick = 1; tick <= 200; tick++) {
     arrivals.push({ at: 100 + tick / 20, count: 32 });
   }
-  const { taken } = allowed(new client_t(), arrivals);
+  const { taken } = allowed(new Client(), arrivals);
   const most = SV_MOVE_FLOOD_BURST + 10 * SV_MOVE_FLOOD_RATE;
   assert(taken <= most && taken > most - 10, `took ${taken}, limit ${most}`);
 });
 
 Deno.test("a move over the flood limit changes nothing", async () => {
   const { queue, edict, client, read } = await reader();
-  client.move_tokens = 1;
-  client.move_time = Infinity; // no refill
-  client.moves_limited = 0;
+  client.moveTokens = 1;
+  client.moveTime = Infinity; // no refill
+  client.movesLimited = 0;
   client.name = "flood";
 
   queue.push(
@@ -797,11 +797,11 @@ Deno.test("a move over the flood limit changes nothing", async () => {
   );
   assert(edict.v.impulse === 3, "impulse " + edict.v.impulse);
   assert(edict.v.button2 === 0, "the refused jump");
-  assert(client.move_sequence === 1, "sequence " + client.move_sequence);
-  assert(client.moves_limited === 1, "counted " + client.moves_limited);
+  assert(client.moveSequence === 1, "sequence " + client.moveSequence);
+  assert(client.movesLimited === 1, "counted " + client.movesLimited);
 });
 
-/** A move for SV_RunCmd: forward at 400, looking along +x */
+/** A move for svRunCmd: forward at 400, looking along +x */
 function runMove(msec, forwardmove = 400) {
   return {
     sequence: 0,
@@ -836,8 +836,8 @@ async function onStartMap(address, fn) {
     }
     host_timing.host_frametime = 0.05;
     for (let i = 0; i < 20; i++) {
-      user.SV_RunClients();
-      phys.SV_Physics();
+      user.svRunClients();
+      phys.svPhysics();
     }
     const ent = map.client.edict;
     assert((ent.v.flags & server.FL_ONGROUND) !== 0, "not on the floor");
@@ -852,16 +852,16 @@ Deno.test("a move runs as it is read, for its own length, and SV_Physics leaves 
   await onStartMap("moves", (client, queue, m) => {
     const ent = client.edict;
     const start = Float32Array.from(ent.v.origin);
-    const clock = m.SV_MoveClock();
+    const clock = m.svMoveClock();
 
     queue.push(move({ sequence: 1, msec: 50, forwardmove: 400 }));
-    m.SV_RunClients();
-    assert(client.runs_moves, "its moves don't run as they arrive");
+    m.svRunClients();
+    assert(client.runsMoves, "its moves don't run as they arrive");
     assert(ent.v.origin[0] - start[0] > 1, "not moved: " + ent.v.origin);
-    assertNear(client.cmd_time, clock + 0.05, 1e-9, "the move's time");
+    assertNear(client.cmdTime, clock + 0.05, 1e-9, "the move's time");
 
     const moved = Float32Array.from(ent.v.origin);
-    m.SV_Physics();
+    m.svPhysics();
     for (let i = 0; i < 3; i++) {
       assert(ent.v.origin[i] === moved[i], "SV_Physics moved it: " + i);
     }
@@ -880,17 +880,17 @@ Deno.test("a move over 100 ms runs as its halves, as CL_PredictUsercmd splits it
       ent.v.velocity.set(velocity);
       ent.v.flags = flags;
       ent.v.groundentity = groundentity;
-      m.SV_LinkEdict(ent, false);
-      client.cmd_time = m.SV_MoveClock();
+      m.svLinkEdict(ent, false);
+      client.cmdTime = m.svMoveClock();
     };
 
     reset();
-    assert(m.SV_RunCmd(client, runMove(150)) === 150, "ran less than 150 ms");
+    assert(m.svRunCmd(client, runMove(150)) === 150, "ran less than 150 ms");
     const whole = Float32Array.from(ent.v.origin);
 
     reset();
-    m.SV_RunCmd(client, runMove(75));
-    m.SV_RunCmd(client, runMove(75));
+    m.svRunCmd(client, runMove(75));
+    m.svRunCmd(client, runMove(75));
     for (let i = 0; i < 3; i++) {
       assert(
         ent.v.origin[i] === whole[i],
@@ -903,30 +903,30 @@ Deno.test("a move over 100 ms runs as its halves, as CL_PredictUsercmd splits it
 
 Deno.test("a move is cut to the time the move clock allows", async () => {
   await onStartMap("budget", (client, _queue, m) => {
-    client.cmd_time = m.SV_MoveClock();
-    const ran = m.SV_RunCmd(client, runMove(1000, 0));
+    client.cmdTime = m.svMoveClock();
+    const ran = m.svRunCmd(client, runMove(1000, 0));
     assertNear(ran, m.SV_MOVE_LEAD * 1000, 1e-6, "ran");
-    assert(m.SV_RunCmd(client, runMove(10, 0)) === 0, "ran past the lead");
-    assert(m.SV_RunCmd(client, runMove(NaN, 0)) === 0, "ran a NaN length");
-    assert(m.SV_RunCmd(client, runMove(-5, 0)) === 0, "ran backwards");
+    assert(m.svRunCmd(client, runMove(10, 0)) === 0, "ran past the lead");
+    assert(m.svRunCmd(client, runMove(NaN, 0)) === 0, "ran a NaN length");
+    assert(m.svRunCmd(client, runMove(-5, 0)) === 0, "ran backwards");
   });
 });
 
 Deno.test("a client that stops sending moves is moved once it falls behind", async () => {
   await onStartMap("silent", (client, queue, m) => {
     queue.push(move({ sequence: 1, msec: 50 }));
-    m.SV_RunClients();
-    const sent = client.cmd_time;
+    m.svRunClients();
+    const sent = client.cmdTime;
 
     // within the lag nothing runs for it
-    m.SV_RunClients();
-    m.SV_RunClients();
-    assert(client.cmd_time === sent, "moved within the lag");
+    m.svRunClients();
+    m.svRunClients();
+    assert(client.cmdTime === sent, "moved within the lag");
 
-    for (let i = 0; i < 10; i++) m.SV_RunClients();
+    for (let i = 0; i < 10; i++) m.svRunClients();
     assertNear(
-      client.cmd_time,
-      m.SV_MoveClock() - m.SV_MOVE_LAG,
+      client.cmdTime,
+      m.svMoveClock() - m.SV_MOVE_LAG,
       1e-9,
       "the fill",
     );
@@ -938,7 +938,7 @@ Deno.test("at a 60 Hz tick a 72 Hz client's moves all run, and the tick's length
     const tick = 1 / 60;
     const msec = 1000 / 72;
     host_timing.host_frametime = tick;
-    const clock = m.SV_MoveClock();
+    const clock = m.svMoveClock();
     const start = client.edict.v.origin[0];
     let sequence = 0;
     let sent = 0; // seconds of moves sent
@@ -948,13 +948,13 @@ Deno.test("at a 60 Hz tick a 72 Hz client's moves all run, and the tick's length
         queue.push(move({ sequence: ++sequence, msec, forwardmove: 200 }));
         sent += Math.fround(msec) / 1000;
       }
-      m.SV_RunClients();
-      m.SV_Physics();
+      m.svRunClients();
+      m.svPhysics();
       assert(host_timing.host_frametime === tick, "tick length changed");
     }
     assert(sequence >= 143, "moves sent in 2 s: " + sequence);
-    assertNear(m.SV_MoveClock() - clock, 2, 1e-9, "the move clock");
-    assertNear(client.cmd_time - clock, sent, 1e-6, "every move ran");
+    assertNear(m.svMoveClock() - clock, 2, 1e-9, "the move clock");
+    assertNear(client.cmdTime - clock, sent, 1e-6, "every move ran");
     assert(client.edict.v.origin[0] - start > 100, "not moved");
   });
 });
@@ -974,9 +974,9 @@ Deno.test("other clients are sent a 72 Hz client's player a tick's movement each
         queue.push(move({ sequence: ++sequence, msec, forwardmove: 200 }));
         sent += Math.fround(msec) / 1000;
       }
-      m.SV_RunClients();
-      m.SV_Physics();
-      const origin = m.SV_PlayerTickOrigin(client)[0];
+      m.svRunClients();
+      m.svPhysics();
+      const origin = m.svPlayerTickOrigin(client)[0];
       const now = [client.edict.v.origin[0], origin];
       // past the speed-up and SV_MOVE_LEAD_SMOOTH's settling, short of a wall
       if (last !== null && n > 70) {
@@ -988,18 +988,18 @@ Deno.test("other clients are sent a 72 Hz client's player a tick's movement each
     const spread = (steps) => Math.max(...steps) / Math.min(...steps);
     assert(spread(raw) > 1.5, "the moves were even: " + spread(raw));
     assert(spread(ticked) < 1.1, "steps sent: " + ticked.join(" "));
-    assert(Math.abs(client.move_age) <= m.SV_MOVE_AGE_MAX, "age");
+    assert(Math.abs(client.moveAge) <= m.SV_MOVE_AGE_MAX, "age");
   });
 });
 
 Deno.test("a player standing still is sent where it is", async () => {
   await onStartMap("tickstill", (client, queue, m) => {
     queue.push(move({ sequence: 1, msec: 50 }));
-    m.SV_RunClients();
+    m.svRunClients();
     client.edict.v.velocity.fill(0);
-    client.move_age = 0.03;
+    client.moveAge = 0.03;
     assert(
-      m.SV_PlayerTickOrigin(client) === client.edict.v.origin,
+      m.svPlayerTickOrigin(client) === client.edict.v.origin,
       "moved a player standing still",
     );
   });
