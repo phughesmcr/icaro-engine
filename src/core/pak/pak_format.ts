@@ -29,6 +29,15 @@ export const PAK0_CRC = 32981;
 export const GAME_MODULE_FILE = "icaro-module.txt";
 
 /**
+ * Not in any engine. The listing of a game directory's loose files that a web
+ * server answers at `<dir>/icaro-files.json`, as `{"files": [[name, size],
+ * ...]}` with names relative to the directory: HTTP can't list a folder, and
+ * without it a loose file that should replace a pak's would cost a request per
+ * file. `desktop/paths.js` `DESKTOP_LOOSE_LISTING` is the servers' copy.
+ */
+export const LOOSE_LISTING_FILE = "icaro-files.json";
+
+/**
  * `path_id` assigned to the base game directory's paks: every entry point
  * mounts the base first, and subsequent game directories receive higher IDs.
  */
@@ -152,7 +161,11 @@ export interface com_file_t {
   data: Uint8Array;
   /** File length in bytes. */
   size: number;
-  /** Search-path directory identifier (`0` for loose files and the engine pak). */
+  /**
+   * Search-path directory identifier, shared by a game directory's loose files
+   * and its paks (`0` for the engine pak and loose files outside a game
+   * directory).
+   */
   path_id: number;
 }
 

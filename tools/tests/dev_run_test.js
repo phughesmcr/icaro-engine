@@ -387,7 +387,7 @@ Deno.test("dev-run: a game directory beside Icaro's base", async () => {
       decoder.decode(output.stdout),
     );
     assert(
-      /icaro\/nosuch\/pak0\.pak not found/.test(missing),
+      /icaro\/nosuch not found/.test(missing),
       "a missing game: " + missing,
     );
     assert(/^from mygame$/m.test(said), "the game's pak is mounted: " + said);

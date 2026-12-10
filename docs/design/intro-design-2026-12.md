@@ -326,10 +326,10 @@ Colour art is RGBA PNG, not palette lumps: each game has its own palette.
 ### Names
 
 Every file is under `icaro/` (for example `icaro/menu/continue.png`), and a test
-fails on any other name. This matters because **any pak outranks every loose
-file**: `COM_FindFile` (`src/core/pak/pak.ts`) searches all packs first and the
-preloaded loose files after, so a `gfx/...` name here would hide a mod's loose
-file and LibreQuake's unpacked ones. It never holds `gfx/pop.lmp`.
+fails on any other name. The engine pak is searched after every game
+directory (`COM_AddEnginePak`, `src/core/pak/pak.ts`), but before the loose
+files outside them (`static/`, a server's `<data>/id1/`), so a `gfx/...` name
+here would hide those. It never holds `gfx/pop.lmp`.
 
 ### How it is found and mounted
 

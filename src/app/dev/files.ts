@@ -5,17 +5,20 @@
 // on the Vite dev server, so arguments and results are plain JSON. Nothing the
 // game or the room server loads may import src/app/dev/.
 //
-// find lists every place that has a file, in the order pak.ts searches:
-// - "pak": an entry in a pak. Every pak outranks every loose file (a deviation
-//   from common.c; see COM_FindFile).
-// - "loaded": a loose file the engine holds in memory (COM_PreloadLooseFile,
-//   COM_AddVirtualFile).
-// - "stored" and "loose": a file under a loose base path, in the browser's
-//   storage or else on disk (Deno) or the web server (browser). COM_FindFile
-//   doesn't see it until something loads it (COM_EnsureFile, or at startup
-//   COM_PreloadLooseConfigs for *.cfg), so with no pak copy the winner is null
-//   until then. In a browser each loose base path is asked over HTTP, and a
-//   miss shows in the console as a 404.
+// find lists every place that has a file, in the order pak.ts searches
+// (Quakespasm-Spiked COM_FindFile), and names the one COM_FindFile takes
+// (COM_FileSource):
+// - each game directory, the last mounted first: its "stored" or "loose" file
+//   (in the browser's storage, else on disk or the web server), then each of
+//   its paks' entries ("pak");
+// - "loaded": a loose file the engine holds in memory outside every game
+//   directory (COM_PreloadLooseFile, COM_AddVirtualFile);
+// - "stored" and "loose" under the other loose base paths (static/, a
+//   server's id1/). COM_FindFile doesn't see those until something loads one
+//   (COM_EnsureFile, or at startup COM_PreloadLooseConfigs for *.cfg), so
+//   the winner can be null until then.
+// In a browser each directory is asked over HTTP, and a miss shows in the
+// console as a 404.
 //
 // Nothing here writes engine state: it doesn't call COM_FindFile, which keeps
 // what it reads from a lazily opened pak and prints a warning for an unfetched
@@ -26,6 +29,7 @@
 // ones, and cmd.ts has a fallback default.cfg.
 
 import {
+  COM_FileSource,
   COM_GameDirName,
   COM_GetLooseFileBasePaths,
   COM_ListMaps,
@@ -49,7 +53,15 @@ export interface dev_search_path_t {
   mods: { name: string; path_id: number }[];
   /** first searched first */
   paks: dev_pack_t[];
-  /** loose base paths, first searched first, all after the paks */
+  /**
+   * the search path, first searched first: each game directory (its loose
+   * files, path ending in "/") above its paks
+   */
+  order: { where: string; path_id: number }[];
+  /**
+   * loose base paths, first searched first: those that aren't game
+   * directories are searched after every pak
+   */
   loose: string[];
   /** the names of the loose files in memory */
   loaded: string[];
@@ -59,7 +71,7 @@ export interface dev_file_place_t {
   kind: "pak" | "loaded" | "stored" | "loose";
   /** the pak, or the loose file's URL or path; null for "loaded" */
   where: string | null;
-  /** 0 for a loose file */
+  /** its game directory's, or 0 for a loose file outside them */
   path_id: number;
   size: number;
   sha256: string;
@@ -74,9 +86,8 @@ export interface dev_file_t {
   name: string;
   places: dev_file_place_t[];
   /**
-   * the index in places of the one that hides the rest (the first pak entry,
-   * else the loaded file), which COM_FindFile returns if its fetched is true.
-   * null: no pak has it and no loose copy is loaded
+   * the index in places of the one COM_FindFile takes (COM_FileSource), which
+   * it returns if its fetched is true. null: the engine doesn't find it
    */
   winner: number | null;
 }
@@ -93,7 +104,7 @@ export function maps(): com_map_t[] {
 /** The paks, loose base paths and loaded loose files */
 
 export function searchPath(): dev_search_path_t {
-  const { packs, loaded } = COM_Mounts();
+  const { packs, searchpath, loaded } = COM_Mounts();
   return {
     game: COM_GameDirName(),
     mods: COM_ModDirs(),
@@ -102,6 +113,10 @@ export function searchPath(): dev_search_path_t {
       files: pack.files.length,
       path_id,
       lazy: pack.data === null,
+    })),
+    order: searchpath.map(({ pack, path, path_id }) => ({
+      where: path ?? (pack !== null ? pack.filename : ""),
+      path_id,
     })),
     loose: COM_GetLooseFileBasePaths(),
     loaded: [...loaded.keys()].sort(),
@@ -178,10 +193,33 @@ async function Dev_ReadLoose(url: string): Promise<Uint8Array | null> {
  */
 export async function find(name: string): Promise<dev_file_t> {
   const search = name.toLowerCase();
-  const { packs, loaded, stored } = COM_Mounts();
+  const { searchpath, loaded, stored } = COM_Mounts();
   const places: dev_file_place_t[] = [];
 
-  for (const { pack, path, path_id } of packs) {
+  // a loose file in a directory, stored or else on disk or the web server
+  const addLoose = async (dir: string, path_id: number) => {
+    const url = dir + name;
+    const blob = stored.get(url.toLowerCase());
+    if (blob !== undefined) {
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      places.push(await Dev_Place("stored", url, path_id, bytes));
+      return;
+    }
+    const bytes = await Dev_ReadLoose(url);
+    if (bytes !== null) {
+      places.push(await Dev_Place("loose", url, path_id, bytes));
+    }
+  };
+
+  const gamedirs = new Set<string>();
+  for (const { pack, path, path_id } of searchpath) {
+    if (pack === null) {
+      if (path !== null) {
+        gamedirs.add(path);
+        await addLoose(path, path_id);
+      }
+      continue;
+    }
     const place = await Dev_PakEntry(
       pack,
       path ?? pack.filename,
@@ -195,22 +233,17 @@ export async function find(name: string): Promise<dev_file_t> {
   if (memory !== undefined) {
     places.push(await Dev_Place("loaded", null, 0, memory));
   }
-  // the first pak entry, else the loaded file: both are listed first
-  const winner = places.length > 0 ? 0 : null;
 
   for (const basePath of COM_GetLooseFileBasePaths()) {
-    const url = basePath + name;
-    const blob = stored.get(url.toLowerCase());
-    if (blob !== undefined) {
-      const bytes = new Uint8Array(await blob.arrayBuffer());
-      places.push(await Dev_Place("stored", url, 0, bytes));
-      continue;
-    }
-    const bytes = await Dev_ReadLoose(url);
-    if (bytes !== null) {
-      places.push(await Dev_Place("loose", url, 0, bytes));
-    }
+    if (!gamedirs.has(basePath)) await addLoose(basePath, 0);
   }
 
-  return { name, places, winner };
+  const source = COM_FileSource(name);
+  const index = source === null ?
+    -1 :
+    places.findIndex((place) =>
+      source === "" ? place.kind === "loaded" : place.where !== null &&
+        place.where.toLowerCase() === source.toLowerCase()
+    );
+  return { name, places, winner: index === -1 ? null : index };
 }

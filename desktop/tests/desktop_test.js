@@ -14,9 +14,12 @@ import { Desktop_CandidateEntries, Desktop_Handler } from "../files.js";
 import {
   Desktop_IsAllowedGameFile,
   Desktop_IsPathWithinRoot,
+  Desktop_ListingDir,
+  DESKTOP_LOOSE_LISTING,
   Desktop_ParseRange,
   Desktop_SafePath,
 } from "../paths.js";
+import { LOOSE_LISTING_FILE } from "../../src/core/pak/pak_format.ts";
 import {
   Desktop_BuildCSP,
   Desktop_BuildWebPreferences,
@@ -372,6 +375,14 @@ Deno.test("desktop files: handler enforces host, token, ranges, and blocks symli
     await Deno.writeTextFile(outside + "/secret.pak", "TOPSECRET");
     // Symlink inside basedir pointing outside basedir must be blocked!
     await Deno.symlink(outside + "/secret.pak", basedir + "/id1/pak1.pak");
+    // loose files, and a game directory with no pak0.pak
+    await Deno.mkdir(basedir + "/id1/maps", { recursive: true });
+    await Deno.writeTextFile(basedir + "/id1/maps/e1m1.lit", "LIT");
+    await Deno.writeTextFile(basedir + "/id1/.hidden.cfg", "x");
+    await Deno.writeTextFile(outside + "/secret.cfg", "TOPSECRET");
+    await Deno.symlink(outside + "/secret.cfg", basedir + "/id1/link.cfg");
+    await Deno.mkdir(basedir + "/bare", { recursive: true });
+    await Deno.writeTextFile(basedir + "/bare/progs.dat", "PROGS");
 
     const handle = Desktop_Handler({
       host: "127.0.0.1:4321",
@@ -428,6 +439,26 @@ Deno.test("desktop files: handler enforces host, token, ranges, and blocks symli
     // Symlink escaping basedir MUST be rejected
     const escape = await get("/static/pak1.pak");
     assertJson(escape.status, 404, "symlink escape blocked");
+
+    // A game directory's listing of loose files: no paks, dotfiles or
+    // symlinks; any directory has one, a missing one none
+    const id1 = await get("/static/" + DESKTOP_LOOSE_LISTING);
+    assertJson(
+      [id1.status, await id1.json()],
+      [200, { files: [["maps/e1m1.lit", 3]] }],
+      "id1 listing",
+    );
+    const bare = await get("/static/bare/" + DESKTOP_LOOSE_LISTING);
+    assertJson(
+      [bare.status, await bare.json()],
+      [200, { files: [["progs.dat", 5]] }],
+      "pak-less game directory listing",
+    );
+    assertJson(
+      (await get("/static/typo/" + DESKTOP_LOOSE_LISTING)).status,
+      404,
+      "missing game directory",
+    );
 
     assertJson((await get("/", { range: "bytes=20-" })).status, 416, "416");
     assertJson((await get("/", { host: "evil:4321" })).status, 403, "host");
@@ -902,4 +933,19 @@ Deno.test("desktop host: boots loopback server, validates webPreferences, and en
     await Deno.remove(distDir, { recursive: true });
     await Deno.remove(dataDir, { recursive: true });
   }
+});
+
+Deno.test("desktop paths: the listing's name is the engine's, and names its directory", () => {
+  assertJson(DESKTOP_LOOSE_LISTING, LOOSE_LISTING_FILE, "same file name");
+  assertJson(
+    [
+      Desktop_ListingDir("static/" + LOOSE_LISTING_FILE),
+      Desktop_ListingDir("static/copper/" + LOOSE_LISTING_FILE),
+      Desktop_ListingDir("static/icaro/id1/" + LOOSE_LISTING_FILE),
+      Desktop_ListingDir("static/copper/progs.dat"),
+      Desktop_ListingDir("index.html"),
+    ],
+    ["", "copper/", "icaro/id1/", null, null],
+    "listing directories",
+  );
 });

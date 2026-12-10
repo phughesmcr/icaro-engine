@@ -115,16 +115,18 @@ and the commands that build, pack and open it.
   readable starting point (a player who can walk, jump and change map; see its
   README); LibreQuake's QuakeC is a full game. `deno task base-qc` compiles
   only `base/qc/`; for a game directory, run FTEQCC on your own sources.
-- **Packing**: a game directory needs a `pak0.pak` (in the browser a game is
-  found by its `pak0.pak`, because HTTP can't list a folder).
+- **Packing**: while you work, a game directory needs no pak: its loose files
+  are found before its own paks and those of the directories below, as in
+  Quakespasm-Spiked, so a map, model or `progs.dat` you rebuild is used
+  without repacking. The dev server and the desktop app list a game
+  directory's loose files for the browser (`icaro-files.json`), and a folder
+  with none of a `pak0.pak`, a listing or a `progs.dat` is no game directory.
   `deno task pak <folder> <out.pak>` packs every file under a folder, leaving
   out dot files and `.pak` files, and refuses to write into the repository:
-  `deno task pak build <data>/icaro/<game>/pak0.pak`. Loose files in the game
-  directory, such as a map you're working on, are found after the paks, so you
-  needn't repack for every change; but a file in the pak hides a loose one of
-  the same name, so repack after rebuilding a file the pak holds. Keep
-  `progs.dat` in the pak. Only the paks are deployed to the web, so everything
-  the game needs goes in them in the end.
+  `deno task pak build <data>/icaro/<game>/pak0.pak`. Only the paks are
+  deployed to the web, so everything the game needs goes in them in the end
+  (and the `icaro-module.txt` that picks the game module is read from a pak
+  only).
 
 ## Run and check it
 

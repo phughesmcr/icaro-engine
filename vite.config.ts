@@ -6,9 +6,12 @@ import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 import {
   Desktop_IsAllowedGameFile,
+  Desktop_ListingDir,
+  DESKTOP_LOOSE_LISTING,
   Desktop_ParseRange,
   Desktop_SafePath,
 } from "./desktop/paths.js";
+import { Desktop_ListLooseFiles } from "./desktop/files.js";
 import { DataDir_Get } from "./gamedata/data_dir.ts";
 import { DataDir_Candidates } from "./gamedata/data_files.ts";
 import { BASE_PAK_PATH } from "./base/gen/build.js";
@@ -309,7 +312,11 @@ function icaroArtPlugin(): Plugin {
  * game file extensions (and .zip) are served, GET and HEAD only, with HTTP
  * Range as the engine's pak reads need. What the data folder lacks falls
  * through to Vite, which serves the repository's own static/ files (the SVG
- * icon, screenshots, vendor).
+ * icon, screenshots, vendor). A game directory's icaro-files.json is the
+ * listing of its loose files (desktop/files.js Desktop_ListLooseFiles), so
+ * the engine knows which come before its paks; Icaro's base, which the dev
+ * server builds in memory, has an empty one when the data folder has no
+ * such directory.
  */
 function icaroGameDataPlugin(): Plugin {
   let data: string | null = null;
@@ -332,6 +339,24 @@ function icaroGameDataPlugin(): Plugin {
       const path = Desktop_SafePath(pathname);
       if (path === null) return next();
       const rest = path.slice("static/".length);
+      const listingDir = Desktop_ListingDir(path);
+      if (listingDir !== null) {
+        let body: string | null = null;
+        for (const candidate of DataDir_Candidates(rest, data)) {
+          body = await Desktop_ListLooseFiles(
+            candidate.slice(0, -DESKTOP_LOOSE_LISTING.length),
+          );
+          if (body !== null) break;
+        }
+        if (body === null && listingDir === dirname(BASE_PAK_PATH) + "/") {
+          body = JSON.stringify({ files: [] });
+        }
+        if (body === null) return next();
+        res.setHeader("Content-Type", "application/json");
+        res.setHeader("Cache-Control", "no-cache");
+        res.end(req.method === "HEAD" ? undefined : body);
+        return;
+      }
       if (
         Desktop_IsAllowedGameFile(rest) === false &&
         /\.zip$/i.test(rest) === false

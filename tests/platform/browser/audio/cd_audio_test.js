@@ -475,7 +475,7 @@ function failElement() {
   FakeAudio.last.onerror();
 }
 
-Deno.test("a track in a pak is searched for game directory first, then extension, pak before loose", async () => {
+Deno.test("a track in a pak is searched for game directory first, then extension, pak before an unlisted loose file", async () => {
   await mountPaks({
     "order/id1": {
       "music/track02.ogg": "id1 ogg",

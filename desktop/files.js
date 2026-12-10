@@ -5,13 +5,15 @@
 // validation. Without -lqmirror the two pinned LibreQuake zips are streamed
 // from their GitHub release. Uses node:* modules so it runs natively in both Electron and Deno.
 
-import { open, realpath } from "node:fs/promises";
+import { open, readdir, realpath, stat } from "node:fs/promises";
 import { createServer } from "node:http";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import {
   Desktop_IsAllowedGameFile,
   Desktop_IsPathWithinRoot,
+  Desktop_ListingDir,
+  DESKTOP_LOOSE_LISTING,
   Desktop_ParseRange,
   Desktop_SafePath,
 } from "./paths.js";
@@ -82,6 +84,85 @@ async function fetchRelease(url, request, headers, releaseFetch) {
     status: upstream.status,
     headers: out,
   });
+}
+
+// The most files, and folders deep, a listing goes
+const LISTING_MAX_FILES = 20000;
+const LISTING_MAX_DEPTH = 8;
+
+/**
+ * The body of dir's DESKTOP_LOOSE_LISTING, {"files": [[name, size], ...]}
+ * with names relative to dir: each file under it a Quake folder may serve
+ * (Desktop_IsAllowedGameFile), leaving out paks (mounted on their own), dot
+ * files and symlinks, at most LISTING_MAX_FILES files and LISTING_MAX_DEPTH
+ * folders deep. null when dir isn't a directory. The engine reads what it
+ * lists (src/core/pak/pak_fs.ts), so a game directory's loose files come
+ * before its paks without a request per file. Used by this host and by
+ * vite.config.ts.
+ */
+export async function Desktop_ListLooseFiles(dir) {
+  try {
+    if ((await stat(dir)).isDirectory() === false) return null;
+  } catch {
+    return null;
+  }
+  const files = [];
+  const walk = async (rel, depth) => {
+    let entries;
+    try {
+      entries = await readdir(joinPath(dir, rel), { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      if (files.length >= LISTING_MAX_FILES) return;
+      if (entry.name.startsWith(".")) continue;
+      const name = rel === "" ? entry.name : rel + "/" + entry.name;
+      if (entry.isDirectory()) {
+        if (depth < LISTING_MAX_DEPTH) await walk(name, depth + 1);
+      } else if (
+        entry.isFile() && Desktop_IsAllowedGameFile(name) &&
+        /\.pak$/i.test(name) === false && name !== DESKTOP_LOOSE_LISTING
+      ) {
+        try {
+          files.push([name, (await stat(joinPath(dir, name))).size]);
+        } catch {
+          // gone since the folder was read
+        }
+      }
+    }
+  };
+  await walk("", 0);
+  return JSON.stringify({ files });
+}
+
+/**
+ * The listing of a -basedir game directory (Desktop_ListingDir's dir, "" for
+ * id1), from the first of <basedir>/<dir> and <basedir>/id1/<dir> that is a
+ * directory inside basedir, or null.
+ */
+async function basedirListing(dir, basedir) {
+  const candidates = dir === "" ?
+    [joinPath(basedir, "id1")] :
+    [joinPath(basedir, dir), joinPath(basedir, "id1/" + dir)];
+  let realRoot;
+  try {
+    realRoot = await realpath(basedir);
+  } catch {
+    return null;
+  }
+  for (const candidate of candidates) {
+    let real;
+    try {
+      real = await realpath(candidate);
+    } catch {
+      continue;
+    }
+    if (Desktop_IsPathWithinRoot(real, realRoot) === false) continue;
+    const body = await Desktop_ListLooseFiles(real);
+    if (body !== null) return body;
+  }
+  return null;
 }
 
 /**
@@ -221,6 +302,23 @@ export function Desktop_Handler(
     const releaseURL = mirror === null ? Desktop_ReleaseURL(path) : null;
     if (releaseURL !== null && releaseFetch !== null) {
       return await fetchRelease(releaseURL, request, headers, releaseFetch);
+    }
+
+    // A -basedir game directory's loose files (DESKTOP_LOOSE_LISTING): any
+    // folder there is a game directory, as in Quakespasm-Spiked
+    const listingDir = Desktop_ListingDir(path);
+    const basedir = roots.basedir ?? null;
+    if (listingDir !== null && basedir !== null) {
+      const body = await basedirListing(listingDir, basedir);
+      if (body !== null) {
+        const out = new Headers(headers);
+        out.set("content-type", CONTENT_TYPES.json);
+        out.set("cache-control", "no-cache");
+        return new Response(request.method === "HEAD" ? null : body, {
+          status: 200,
+          headers: out,
+        });
+      }
     }
 
     let found = null;
