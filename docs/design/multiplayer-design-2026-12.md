@@ -51,8 +51,8 @@ The dedicated server runs a fixed tick of `sys_ticrate`, 1/60 s by default
 (WinQuake's is 0.05): `host_frametime` is always the tick's length, and the
 loop sleeps until the next tick is due and runs as many as wall time has
 accrued, 0.1 s of them at most; the rest are dropped, so a room that can't keep
-up slows down rather than falls behind (`server/game_server.ts`
-`Room_TicksDue`). Each tick sends each client a snapshot, which the client's
+up slows down rather than falls behind (`server/game_server.ts`, with
+`Room_TicksDue` from `src/core/host/room_clock.ts`). Each tick sends each client a snapshot, which the client's
 `rate` may choke (`SV_ChokeClient`): with 4 players on `lqdm7` that is 5.2 to
 8.0 KB/s down per client, about 2.9 times 20 Hz's, and the room's CPU about
 doubles. The default sends them all: a `rate` that held a 60 Hz room to about
