@@ -1027,6 +1027,16 @@ function R_ShadeColorFloor(shadelight: number, floor: number): void {
   shadecolor[2] = floor + (shadecolor[2] - shadelight);
 }
 
+// QuakeSpasm's minimum light: lifts the channels alike until they sum to floor
+function R_ShadeSumFloor(floor: number): void {
+  const add = floor - (shadecolor[0] + shadecolor[1] + shadecolor[2]);
+  if (add > 0) {
+    shadecolor[0] += add / 3;
+    shadecolor[1] += add / 3;
+    shadecolor[2] += add / 3;
+  }
+}
+
 /**
  * The lighting block of id's R_DrawAliasModel (gl_rmain.c), carrying
  * QuakeSpasm's lightcolor beside the scalar shadelight so .lit maps tint alias
@@ -1041,10 +1051,12 @@ function R_ShadeColorFloor(shadelight: number, floor: number): void {
  * scales them. Without a .lit every channel equals shadelight at each step, so
  * the shade is exactly id's.
  *
- * gl_overbright_models (on by default, as in QuakeSpasm) swaps id's clamps for
- * QuakeSpasm's: the three channels may sum to 288 (96 each), the flame hack is
- * skipped, and gl_mesh.ts doubles the shade after clamping it to 1 (QuakeSpasm
- * and Ironwail r_alias.c R_SetupAliasLighting and the alias shader).
+ * gl_overbright_models (on by default, as in QuakeSpasm) is QuakeSpasm's order
+ * and clamp: the gun's and players' minimums after the dlights (the channels
+ * summing to at least 72 and 24), then the channels may sum to 288 (96 each),
+ * the flame hack is skipped, and gl_mesh.ts doubles the shade after clamping
+ * it to 1 (QuakeSpasm and Ironwail r_alias.c R_SetupAliasLighting and the
+ * alias shader).
  */
 export function R_SetupAliasLighting(
   e: entity_t,
@@ -1060,8 +1072,14 @@ export function R_SetupAliasLighting(
   shadecolor[1] = lightcolor[1];
   shadecolor[2] = lightcolor[2];
 
-  // always give the gun some light
-  if (e === cl.viewent && ambientlight < 24) {
+  const overbright = gl_overbright_models.value !== 0;
+  const gun = e === cl.viewent;
+  const index = e._entityIndex;
+  const player = cl_entities != null && index !== undefined && index >= 1 &&
+    index <= cl.maxclients;
+
+  // always give the gun some light (id's order: before the dlights)
+  if (overbright === false && gun && ambientlight < 24) {
     R_ShadeColorFloor(shadelight, 24);
     ambientlight = shadelight = 24;
   }
@@ -1087,8 +1105,11 @@ export function R_SetupAliasLighting(
     }
   }
 
-  const overbright = gl_overbright_models.value !== 0;
   if (overbright) {
+    // QuakeSpasm R_SetupAliasLighting: the gun's and players' minimums come
+    // after the dlights, each on the sum of the channels
+    if (gun) R_ShadeSumFloor(72);
+    if (player) R_ShadeSumFloor(24);
     // QuakeSpasm/Ironwail r_alias.c: clamp lighting so it doesn't overbright
     // as much (96). It takes the place of id's two clamps; gl_mesh.ts then
     // doubles the shade.
@@ -1098,7 +1119,6 @@ export function R_SetupAliasLighting(
       shadecolor[0] *= scale;
       shadecolor[1] *= scale;
       shadecolor[2] *= scale;
-      shadelight *= scale;
     }
   } else {
     // clamp lighting so it doesn't overbright as much
@@ -1116,14 +1136,9 @@ export function R_SetupAliasLighting(
   }
 
   // ZOID: never allow players to go totally black
-  if (cl_entities != null && cl.maxclients > 0) {
-    const idx = e._entityIndex;
-    if (idx !== undefined && idx >= 1 && idx <= cl.maxclients) {
-      if (ambientlight < 8) {
-        R_ShadeColorFloor(shadelight, 8);
-        ambientlight = shadelight = 8;
-      }
-    }
+  if (overbright === false && player && ambientlight < 8) {
+    R_ShadeColorFloor(shadelight, 8);
+    ambientlight = shadelight = 8;
   }
 
   // HACK HACK HACK -- no fullbright colors, so make torches full light.
