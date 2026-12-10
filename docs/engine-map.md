@@ -7,7 +7,8 @@ loop, not a second sv_*.c. Ironwail and sezero QuakeSpasm stay under Ironwail,
 QuakeSpasm, and Partial. QuakeSpasm-Spiked and FTE are the next section, under
 those filters, still above the file census. A gap both forks share is one row
 tagged QSS and FTE. The same rows grouped by engine area are in
-`engine-by-area.md`.
+`engine-by-area.md`, which was rechecked against the code on 2026-12-10: where
+the two differ, `engine-by-area.md` is current and this file is not yet.
 
 ## The server is NetQuake
 

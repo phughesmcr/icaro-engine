@@ -1,9 +1,10 @@
 # Quake engine by area
 
 Where each engine area lives under `src/`, the original Quake files it comes
-from, and the port status of every row in the source map. This is the same
-December 2026 map as `engine-map.md`, grouped by area. Each area below is one
-canvas filter. All is this file.
+from, and the port status of every row in the source map. This is the
+December 2026 map of `engine-map.md`, grouped by area, with its rows rechecked
+on 2026-12-10; where the two differ, this file is current. Each area below is
+one canvas filter. All is this file.
 
 Not ported counts QuakeWorld, the software renderer, and not-ported rows from
 Ironwail, QuakeSpasm, QuakeSpasm-Spiked, and FTE. Partial is mostly those later
@@ -18,7 +19,7 @@ behaviour found along the way is in `audit/fidelity-2026-12.md`.
 
 ## Counts
 
-Census rows plus Ironwail, QuakeSpasm, QuakeSpasm-Spiked, and FTE gaps. 146
+Census rows plus Ironwail, QuakeSpasm, QuakeSpasm-Spiked, and FTE gaps. 147
 rows, 9 areas.
 
 | Area | Rows | Ported, split, or merged | Replaced | Partial | Not ported |
@@ -28,11 +29,11 @@ rows, 9 areas.
 | Server | 23 | 11 | 0 | 4 | 8 |
 | QuakeC | 24 | 7 | 0 | 2 | 15 |
 | Net | 12 | 4 | 1 | 0 | 7 |
-| Renderer | 28 | 12 | 1 | 5 | 10 |
+| Renderer | 29 | 12 | 1 | 5 | 11 |
 | Sound | 7 | 2 | 2 | 0 | 3 |
 | Platform | 16 | 4 | 4 | 2 | 6 |
 | Model | 10 | 3 | 0 | 4 | 3 |
-| All | 146 | 61 | 8 | 20 | 57 |
+| All | 147 | 61 | 8 | 20 | 58 |
 
 ## Console
 
@@ -539,6 +540,7 @@ searches, December 2026.
 | QuakeSpasm | Not ported | gl_warp.c, r_world.c | r_oldwater. | r_litwater is ported in gl_water.ts. r_oldwater is not. |
 | QuakeSpasm | Not ported | gl_warp.c | r_waterquality. | Not in src/. |
 | QuakeSpasm | Not ported | gl_rmain.c | r_oldskyleaf. | Not in src/. |
+| QuakeSpasm | Not ported | r_part.c | r_quadparticles. | Particle style is r_particles 0/1/2 in src/render/r_part.ts. |
 | QuakeSpasm | Not ported | host.c, gl_rmisc.c | devstats, plus r_drawflat, r_pos, r_stereo, and r_stereodepth. | Not in src/. Also: devstats is host.c. The other names are renderer debug, so the row stays with the renderer. |
 | QuakeSpasm | Partial | gl_model.c | r_noshadow_list and MOD_NOSHADOW skip shadows on listed models. | MOD_NOLERP is ported in mod_alias.ts. gl_rmain.ts still draws shadows for every alias model. Also: The flag would be set at model load. The gap that shows is the renderer drawing every alias shadow. |
 
