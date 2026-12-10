@@ -624,3 +624,52 @@ Deno.test("the button after the standard 17 sends TOUCHPAD on Sony pads, else MI
     used.forEach((key, i) => keybindings[key] = saved[i]);
   }
 });
+
+Deno.test("a bound d-pad direction sends DPAD_*, an unbound one its arrow key", () => {
+  const used = [
+    "DPAD_UP",
+    "DPAD_UP_ALT",
+    "UPARROW",
+    "DOWNARROW",
+    "ABUTTON",
+  ].map((name) => keyStringToKeynum(name));
+  const [dpadUp, dpadUpAlt, up, down, modifier] = used;
+  const saved = used.map((key) => keybindings[key]);
+  const log = [];
+  for (const name of ["dpad", "dpadalt", "up", "down"]) {
+    cmd.cmdAddCommand("+d_" + name, () => log.push(name));
+    cmd.cmdAddCommand("-d_" + name, () => {});
+  }
+  const press = (index, isDown) => {
+    pad.buttons[index] = { pressed: isDown, value: isDown ? 1 : 0 };
+    log.length = 0;
+    input.IN_Commands();
+    cmd.cbufExecute();
+    return log.join(" ");
+  };
+  const tap = (index) => {
+    const sent = press(index, true);
+    press(index, false);
+    return sent;
+  };
+  try {
+    withPad({}, () => {
+      keybindings[dpadUp] = "";
+      keybindings[dpadUpAlt] = "";
+      keybindings[up] = "+d_up";
+      keybindings[down] = "+d_down";
+      keybindings[modifier] = "+altmodifier";
+      assertEqual(tap(12), "up", "unbound");
+      keybindings[dpadUp] = "+d_dpad";
+      assertEqual(tap(12), "dpad", "bound");
+      assertEqual(tap(13), "down", "the others keep their arrows");
+      keybindings[dpadUpAlt] = "+d_dpadalt";
+      press(0, true);
+      assertEqual(tap(12), "dpadalt", "with +altmodifier");
+      press(0, false);
+    });
+  } finally {
+    input.IN_ClearAllStates();
+    used.forEach((key, i) => keybindings[key] = saved[i]);
+  }
+});
