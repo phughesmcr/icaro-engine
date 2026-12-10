@@ -40,6 +40,7 @@ import {
   r_showtris,
 } from "./gl_rdebug.ts";
 import { VID_DynResInit } from "./vid_dynres.ts";
+import { R_PartCapInit } from "./r_part_cap.ts";
 import {
   Entity,
   r_nolerp_list,
@@ -1970,6 +1971,7 @@ export function R_Init(): void {
   cvarRegisterVariable(r_softemu); // Ironwail registers these in TexMgr_Init
   cvarRegisterVariable(r_softemu_metric);
   VID_DynResInit(); // web-only: vid_dynres; Ironwail's r_scale
+  R_PartCapInit(); // web-only: r_part_adaptive
 
   // create the Three.js scene
   r_state.scene = new THREE.Scene();

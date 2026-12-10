@@ -36,6 +36,7 @@ import { GL_ModelUploader } from "./gl_model_upload.ts";
 import { R_WarpScreen } from "./gl_screenwarp.ts";
 import { R_GammaCorrect } from "./gl_gamma.ts";
 import { DynRes_Held, VID_DynResFrame } from "./vid_dynres.ts";
+import { R_PartCapFrame } from "./r_part_cap.ts";
 import { isXRActive, vid_vsync } from "../platform/vid_state.ts";
 import { r_state } from "./r_state.ts";
 import { R_ReadViewBuffers } from "./gl_viewbuffers.ts";
@@ -112,11 +113,9 @@ const renderer: Renderer = {
   beginFrame(maxfps, timedemo, now) {
     R_GPUTime_BeginFrame();
     R_CheckQuality();
-    VID_DynResFrame(
-      maxfps,
-      DynRes_Held(timedemo, isXRActive(), vid_vsync.value),
-      now,
-    );
+    const hold = DynRes_Held(timedemo, isXRActive(), vid_vsync.value);
+    VID_DynResFrame(maxfps, hold, now);
+    R_PartCapFrame(maxfps, hold, now);
   },
   renderView(frame) {
     R_PushDlights(frame, r_bound.r_world);

@@ -613,8 +613,11 @@ async function runOne(context, profile, renderer, path) {
   const thermals = DEVICE !== null ? androidThermals() : null;
   // Invulnerable and unseen, so the spin at the spawn point is the same
   // every run; frames uncapped (requestAnimationFrame is unthrottled by the
-  // browser flags; host_maxfps 0 is QuakeSpasm's no cap)
-  for (const cmd of ["god", "notarget", "host_maxfps 0"]) {
+  // browser flags; host_maxfps 0 is QuakeSpasm's no cap), and the particle
+  // limit fixed (r_part_adaptive follows the frame time)
+  for (
+    const cmd of ["god", "notarget", "host_maxfps 0", "r_part_adaptive 0"]
+  ) {
     await page.evaluate((c) => globalThis.icaro.cmd(c), cmd);
   }
   // The engine's User Timing marks (src/platform/perf_marks.ts): `startMs`
@@ -783,7 +786,15 @@ async function runSustain(context, profile, renderer) {
   // UNCAPPED is false off a phone
   const uncapped = UNCAPPED && SERVER.mode !== "prod";
   const cmd = (c) => page.evaluate((c) => globalThis.icaro.cmd(c), c);
-  for (const c of ["god", "notarget", "host_maxfps 0", "r_gputime 1"]) {
+  for (
+    const c of [
+      "god",
+      "notarget",
+      "host_maxfps 0",
+      "r_part_adaptive 0",
+      "r_gputime 1",
+    ]
+  ) {
     await cmd(c);
   }
   const yaw0 = await page.evaluate(() => globalThis.cl.viewangles[1]);

@@ -695,6 +695,29 @@ export const particles = {
   type: [] as (ParticleType | null)[],
 };
 
+/** r_part_adaptive's limit (src/render/r_part_cap.ts), below the pool's size */
+let particleLimit = Infinity;
+
+/** Web-only: no particle spawns while this many are live */
+export function PScript_SetParticleLimit(limit: number): void {
+  particleLimit = limit;
+}
+
+/** Web-only: the live particles */
+export function PScript_ParticleCount(): number {
+  return particles.count;
+}
+
+/** Web-only: drops the particles past `count`, from the end of the pool */
+export function PScript_TrimParticles(count: number): void {
+  while (particles.count > count) remove(particles.count - 1);
+}
+
+/** How many particles may be live */
+function room(): number {
+  return Math.min(particles.capacity, particleLimit);
+}
+
 /**
  * Allocates the pool if r_part_maxparticles isn't what it was made for, so
  * only the first particle and a change of the cvar pay for it
@@ -1110,7 +1133,7 @@ function spawn(
   setFrame(dir, dirLength);
   const p = particles;
   const step = circleStep(t, pcount);
-  for (let i = 0; i < pcount && p.count < p.capacity; i++) {
+  for (let i = 0; i < pcount && p.count < room(); i++) {
     const angle = step === null ? null : step * i;
     spawnOne(org, velScale, t, colorIndex, time, angle);
     if (t.beam) {
@@ -1292,7 +1315,7 @@ export function PScript_Emit(
     const p = particles;
     const step = circleStep(t, count);
     let n = 0;
-    for (; n < count && p.count < p.capacity; n++) {
+    for (; n < count && p.count < room(); n++) {
       const angle = step === null ? null : step * n;
       spawnOne(org, dirLength, t, t.colorIndex, time, angle);
       if (t.beam) {
@@ -1398,7 +1421,7 @@ function drawTrail(
     let tail = t.die > 0 ? state.tail[i] ?? -1 : -1;
     const dist = state.dist[i] ?? 0;
     for (let k = 0; k < count; k++) {
-      if (particles.count >= particles.capacity) break;
+      if (particles.count >= room()) break;
       for (let j = 0; j < 3; j++) {
         _trailOrg[j] = start[j] + _trailDir[j] * step * k;
       }
@@ -1469,7 +1492,7 @@ export function PScript_RunParticleWeather(
   const calls = count * t.count;
   _dir.set(dir);
   for (let i = 0; i < calls; i++) {
-    if (particles.count >= particles.capacity) return;
+    if (particles.count >= room()) return;
     for (let j = 0; j < 3; j++) {
       _org[j] = mins[j] + Math.random() * (maxs[j] - mins[j]);
     }

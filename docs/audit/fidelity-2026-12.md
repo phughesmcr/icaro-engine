@@ -847,6 +847,9 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
   `+name` chains and `spawnmode uniformcircle`. `clippeddecal`'s surface mask
   needs nothing: QSS compiles it out.
 - **Part 16 (#930):** types' `sound`s, one picked by weight at each spawn.
+- **Part 17:** `r_part_adaptive`, Icaro's own: on touch-primary devices the
+  scripted particles' limit comes down below `r_part_maxparticles` while frames
+  are slow. id's particles (`r_particlecap`) are unchanged.
 
 #### N16. Rain and snow (`DP_TE_PARTICLERAIN`, `DP_TE_PARTICLESNOW`) **Fixed (#878, #892)**
 
