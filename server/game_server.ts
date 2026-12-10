@@ -11,6 +11,7 @@ import {
   COM_AddGameDirectory,
   COM_AddPakSequence,
   COM_EnsureFile,
+  COM_GameDirPathExists,
   COM_SetLooseFileBasePaths,
 } from "../src/core/pak/pak.ts";
 import {
@@ -434,9 +435,14 @@ async function Host_Init_Server() {
     CONFIG.pakPath,
     COM_GameDirArgs(com_args_state.com_argv),
   );
+  // Quakespasm-Spiked COM_AddGameDirectory: any existing directory, with or
+  // without paks
   for (const dir of gameDirs) {
-    if (await COM_AddGameDirectory(dir) === 0) {
-      throw new Error("The game directory " + dir + " needs its pak0.pak");
+    if (
+      await COM_AddGameDirectory(dir) === 0 &&
+      await COM_GameDirPathExists(dir) === false
+    ) {
+      throw new Error("The game directory " + dir + " was not found");
     }
   }
 

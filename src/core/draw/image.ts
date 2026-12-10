@@ -96,12 +96,13 @@ export const IMAGE_EXTENSIONS: readonly [".png", ".tga", ".jpg"] = [
  * Returns the first of `<name>.png`, `<name>.tga`, or `<name>.jpg` present in
  * the pak/virtual search path, or `null` if none exists.
  *
- * Deliberate deviation: Ironwail opens each name in turn; this asks only the
- * directories of the paks in the search path (the player's own paks too) and
- * the virtual files (`COM_FileExists`), never the server, so a map whose
- * textures have no replacement costs no request. A loose image, on the
- * server (`static/textures/`) or among the player's imported loose files, is
- * therefore not found: replacements go in a pak.
+ * Deliberate deviation: Ironwail opens each name in turn; this asks only what
+ * the search path already knows (`COM_FileExists`): the paks' directories
+ * (the player's own paks too), the game directories' loose files on disk, in
+ * the player's storage or in the web server's listing, and the virtual files.
+ * It never asks the server for a name, so a map whose textures have no
+ * replacement costs no request, and a loose image on a server that gives no
+ * listing is not found.
  */
 export function Image_FindExternal(name: string): string | null {
   for (let i = 0; i < IMAGE_EXTENSIONS.length; i++) {

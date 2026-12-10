@@ -12,6 +12,29 @@ const GAME_FILE = new RegExp(
   "i",
 );
 
+/**
+ * The file a game directory's URL answers with the listing of its loose files
+ * (src/core/pak/pak_format.ts LOOSE_LISTING_FILE, which desktop_test.js checks
+ * this matches).
+ */
+export const DESKTOP_LOOSE_LISTING = "icaro-files.json";
+
+/**
+ * The game directory, relative to static/ and ending in "/" ("" for id1's
+ * static/), whose listing a request path (a Desktop_SafePath result) asks
+ * for, or null when it doesn't name DESKTOP_LOOSE_LISTING.
+ */
+export function Desktop_ListingDir(path) {
+  if (path === "static/" + DESKTOP_LOOSE_LISTING) return "";
+  if (
+    path.startsWith("static/") === false ||
+    path.endsWith("/" + DESKTOP_LOOSE_LISTING) === false
+  ) {
+    return null;
+  }
+  return path.slice("static/".length, -DESKTOP_LOOSE_LISTING.length);
+}
+
 /** Whether a relative path under static/ has an allowed Quake game extension. */
 export function Desktop_IsAllowedGameFile(relPath) {
   return GAME_FILE.test(relPath);

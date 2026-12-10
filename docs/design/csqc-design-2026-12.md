@@ -127,17 +127,17 @@ Follows `host.c CL_LoadCSProgs`.
 
 ### A prerequisite: loose `progs.dat`
 
-The reference searches a game directory's paks, then its loose files, then the
-directory below. Copper needs that order for `progs.dat` and `csprogs.dat`,
-which it ships loose beside its pak. Before part f Icaro searched every pak
-before any loose file, so it ran id's QuakeC under Copper; the Copper rows of
-the fidelity baseline's tour were made that way.
+Copper ships `progs.dat` and `csprogs.dat` loose beside its pak, so they must
+be searched before the directories below. Before part f Icaro searched every
+pak before any loose file, so it ran id's QuakeC under Copper; the Copper rows
+of the fidelity baseline's tour were made that way.
 
-`pak.ts` reads those two names, and no others, as each game directory mounts
-(`COM_LoadGameDirFiles`), and `COM_FindFile` gives them their directory's place
-in the search path. HTTP has no directory listing, so a browser asks for each
-one the directory's own paks don't hold. Deviation: over HTTP, id1 is asked only
-for files the player stored.
+Part f gave those two names, and no others, their directory's place in the
+search path. Since then every loose file in a game directory has it, and in
+Quakespasm-Spiked's order: the directory's loose files, then its paks, then the
+directory below (`src/core/pak/pak_fs.ts`). Over HTTP a browser reads the
+directory's `icaro-files.json` listing; without one it asks for the two progs
+files of a directory other than the base.
 
 ## What a remote server may make a client load
 

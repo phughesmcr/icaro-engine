@@ -27,6 +27,7 @@ import {
 } from "../../../src/core/console/cvar.ts";
 import { Cvar_StorageKey } from "../../../src/core/console/cvar_registry.ts";
 import {
+  COM_AddGameDirectory,
   COM_AddPack,
   COM_AddVirtualFile,
   COM_FileExists,
@@ -361,6 +362,39 @@ Deno.test("dev files: places, winner, size and hash, without writing", async () 
     );
     assertJson(path.loose, loose, "loose paths");
     assert(path.loaded.includes("quake.rc"), "loaded names");
+
+    // a game directory's loose file comes before its own pak (Quakespasm-
+    // Spiked COM_FindFile); the last test here, as the mount stays
+    await Deno.mkdir(dir + "/game");
+    await Deno.writeFile(
+      dir + "/game/pak0.pak",
+      Dev_SyntheticPakBytes("devgame.txt", cfg),
+    );
+    await Deno.writeFile(dir + "/game/devgame.txt", progs);
+    assertJson(await COM_AddGameDirectory(dir + "/game"), 1, "game mounted");
+    const game = resultJson(await files.find("devgame.txt"));
+    assertJson(
+      game.places.map((p) => [p.kind, p.where]),
+      [
+        ["loose", dir + "/game/devgame.txt"],
+        ["pak", dir + "/game/pak0.pak"],
+      ],
+      "the directory, then its pak",
+    );
+    assertJson(game.winner, 0, "the loose file wins");
+    assertJson(
+      game.places[0].path_id,
+      game.places[1].path_id,
+      "the directory's path_id",
+    );
+    assertJson(
+      resultJson(files.searchPath()).order.slice(0, 2),
+      [
+        { where: dir + "/game/", path_id: game.places[0].path_id },
+        { where: dir + "/game/pak0.pak", path_id: game.places[0].path_id },
+      ],
+      "the directory above its pak",
+    );
   } finally {
     COM_SetLooseFileBasePaths(loosePaths);
     await Deno.remove(dir, { recursive: true });
@@ -369,6 +403,14 @@ Deno.test("dev files: places, winner, size and hash, without writing", async () 
 
 /** A pak named later.pak holding one file */
 function Dev_SyntheticPak(name, data) {
+  return COM_LoadPackFile(
+    "later.pak",
+    Dev_SyntheticPakBytes(name, data).buffer,
+  );
+}
+
+/** The bytes of a pak holding one file */
+function Dev_SyntheticPakBytes(name, data) {
   const bytes = new Uint8Array(12 + data.length + 64);
   const view = new DataView(bytes.buffer);
   bytes.set(new TextEncoder().encode("PACK"), 0);
@@ -378,5 +420,5 @@ function Dev_SyntheticPak(name, data) {
   bytes.set(new TextEncoder().encode(name), 12 + data.length);
   view.setInt32(12 + data.length + 56, 12, true);
   view.setInt32(12 + data.length + 60, data.length, true);
-  return COM_LoadPackFile("later.pak", bytes.buffer);
+  return bytes;
 }

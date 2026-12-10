@@ -248,9 +248,11 @@ function CDAudio_StoredOr(url: string): string {
 }
 
 /**
- * Adds the candidates for one file of one game directory: its entry in the
- * directory's paks, if there is one, then its loose file (or stored one), as
- * common.c searches a directory's paks before its loose files.
+ * Adds the candidates for one file of one game directory: its loose file (or
+ * stored one) and its entry in the directory's paks, if there is one. As
+ * Quakespasm-Spiked's common.c searches a directory's loose files before its
+ * paks, a loose file known to be there (pak.ts COM_GameDirHasLoose) comes
+ * first; one that would have to be asked for comes after the pak's.
  */
 function CDAudio_AddCandidates(
   urls: string[],
@@ -258,13 +260,18 @@ function CDAudio_AddCandidates(
   name: string,
 ): void {
   const path = MUSIC_DIRNAME + "/" + name;
+  const loose = CDAudio_StoredOr(dir + "/" + path);
   const read = audio_port.gameDirPakFile(dir, path);
-  if (read !== null) {
-    const url = "pak:" + dir + "/" + path;
-    pakFiles.set(url, read);
-    urls.push(url);
+  if (read === null) {
+    urls.push(loose);
+    return;
   }
-  urls.push(CDAudio_StoredOr(dir + "/" + path));
+  const known = audio_port.gameDirHasLoose(dir, path);
+  if (known) urls.push(loose);
+  const url = "pak:" + dir + "/" + path;
+  pakFiles.set(url, read);
+  urls.push(url);
+  if (!known) urls.push(loose);
 }
 
 /**
@@ -273,8 +280,9 @@ function CDAudio_AddCandidates(
  * (the mission pack's before id1's), and within a directory the extensions
  * in bgmusic.c order (ogg, opus, mp3, flac, wav, it, s3m, xm, mod, umx),
  * leaving out what this browser can't play. gamedirs lists the directories
- * highest priority first. A track in a directory's paks is a "pak:" candidate
- * before the loose file of the same name; only those need no probing.
+ * highest priority first. A track in a directory's paks is a "pak:" candidate,
+ * after the loose file of the same name when the directory's listing names
+ * it, else before; only those need no probing.
  */
 export function CDAudio_TrackURLs(
   track: number,

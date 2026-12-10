@@ -74,8 +74,10 @@ export function COM_LoadPackFile(
 }
 
 /**
- * Adds `pak0.pak`, `pak1.pak`, ... from `dir` (without trailing slash) ahead
- * of existing search paths (`common.c` `COM_AddGameDirectory`).
+ * Mounts the game directory `dir` (without trailing slash) ahead of existing
+ * search paths: its loose files, then its `pak0.pak`, `pak1.pak`, ...
+ * (Quakespasm-Spiked `common.c` `COM_AddGameDirectory`). Returns the number of
+ * paks; a directory with none is mounted too (see `COM_GameDirPathExists`).
  */
 export function COM_AddGameDirectory(
   dir: string,
@@ -101,7 +103,11 @@ export function COM_AddPack(
   defaultPakFs.addPack(pack, path_id, path);
 }
 
-/** Searches mounted paks and loose files for `filename`, returning `{ data, size, path_id }` or `null`. */
+/**
+ * Searches the search path for `filename`, returning `{ data, size, path_id }`
+ * or `null`: each game directory's loose files, then its paks, the most
+ * recently mounted directory first (Quakespasm-Spiked `COM_FindFile`).
+ */
 export function COM_FindFile(filename: string): com_file_t | null {
   return defaultPakFs.findFile(filename);
 }
@@ -119,6 +125,14 @@ export function COM_GameModuleName(): string | null {
 /** Returns true when the base `pak0.pak` (`BASE_PATH_ID`) declares its own game data. */
 export function COM_BaseIsOwnData(): boolean {
   return defaultPakFs.baseIsOwnData();
+}
+
+/**
+ * Whether game directory `gamedir`'s loose file `name` is known to be there
+ * without asking for it: on disk, stored, or in the web server's listing.
+ */
+export function COM_GameDirHasLoose(gamedir: string, name: string): boolean {
+  return defaultPakFs.gameDirHasLoose(gamedir, name);
 }
 
 /** Returns a reader for `name` inside `gamedir`'s paks, or `null` if absent. */
@@ -173,9 +187,27 @@ export function COM_ListGameDirs(): string[] {
   return defaultPakFs.listGameDirs();
 }
 
-/** Probes whether game directory `dir` has a mountable `pak0.pak` without loading it. */
+/** Whether `dir`, beside the base directory, is a game directory (`COM_GameDirPathExists`). */
 export function COM_GameDirExists(dir: string): Promise<boolean> {
   return defaultPakFs.gameDirExists(dir);
+}
+
+/**
+ * Whether `path` (no trailing slash) is a game directory, without mounting
+ * it: on disk any directory; over HTTP one that answers its `pak0.pak`, its
+ * listing of loose files or its `progs.dat`, or one the player stored a pak,
+ * `progs.dat` or map in.
+ */
+export function COM_GameDirPathExists(path: string): Promise<boolean> {
+  return defaultPakFs.gameDirPathExists(path);
+}
+
+/**
+ * Where `filename` is found, without reading it: the pak, or the game
+ * directory's loose file; `""` for a loose file in memory, `null` if absent.
+ */
+export function COM_FileSource(filename: string): string | null {
+  return defaultPakFs.fileSource(filename);
 }
 
 /** Sets a single loose-file base path for on-demand fetching. */
@@ -198,7 +230,7 @@ export function COM_EnsureFile(filename: string): Promise<boolean> {
   return defaultPakFs.ensureFile(filename);
 }
 
-/** Registers an in-memory loose file searched after all paks (`path_id: 0`). */
+/** Registers an in-memory loose file outside any game directory, searched after all paks (`path_id: 0`). */
 export function COM_AddVirtualFile(filename: string, data: Uint8Array): void {
   defaultPakFs.addVirtualFile(filename, data);
 }
@@ -273,7 +305,7 @@ export function COM_FetchPak(
   return defaultPakFs.fetchPak(url, filename, onProgress, optional);
 }
 
-/** Loads `pak0.pak`, `pak1.pak`, ... from `pak0Url`'s directory and its loose progs. */
+/** Mounts `pak0Url`'s game directory: its loose files, then `pak0.pak`, `pak1.pak`, ... */
 export function COM_AddPakSequence(
   pak0Url: string,
   onProgress?: com_progress_t,
@@ -281,7 +313,10 @@ export function COM_AddPakSequence(
   return defaultPakFs.addPakSequence(pak0Url, onProgress);
 }
 
-AUDIO_RegisterPort({ gameDirPakFile: COM_GameDirPakFile });
+AUDIO_RegisterPort({
+  gameDirPakFile: COM_GameDirPakFile,
+  gameDirHasLoose: COM_GameDirHasLoose,
+});
 
 STORAGE_RegisterPort({
   comAddVirtualFile: COM_AddVirtualFile,

@@ -75,6 +75,7 @@ import {
   COM_AddPack,
   COM_AddPakSequence,
   COM_FetchPak,
+  COM_GameDirPathExists,
   COM_SetLooseFileBasePaths,
 } from "../core/pak/pak.ts";
 import { Host_Frame, Host_Init } from "../core/host/host.ts";
@@ -422,12 +423,14 @@ export function headless_search_paths(
  * opts.websocket: also register the client's WebSocket driver, for
  *   headless_connect. Off by default (loopback only).
  *
- * Every game directory needs a pak0.pak (pak1.pak... are mounted too). All
- * of them are mounted before Host_Init, which loads gfx.wad, the palette and
- * quake.rc from the search path. Loose files (maps not in a pak, .lit files)
- * are looked up in the game directories, last mounted first, then next to the
- * id1 pak, then in the data folder's id1/ when opts.base is set (as src/app/main.ts does with
- * static/).
+ * Every game directory must exist, with or without paks (pak0.pak, pak1.pak...
+ * are mounted if there). All of them are mounted before Host_Init, which loads
+ * gfx.wad, the palette and quake.rc from the search path. A game directory's
+ * loose files come before its own paks, the last mounted directory first
+ * (Quakespasm-Spiked COM_FindFile). Loose files outside them are looked up
+ * after every pak: next to the pak when it isn't mounted as a directory, then
+ * in the data folder's id1/ when opts.base is set (as src/app/main.ts does
+ * with static/).
  */
 export async function headless_init(
   choice: GameChoice,
@@ -457,8 +460,11 @@ export async function headless_init(
     COM_AddPack(pack);
   }
   for (const dir of game_dirs) {
-    if (await COM_AddGameDirectory(dir) === 0) {
-      throw new Error("headless_init: " + dir + "/pak0.pak not found");
+    if (
+      await COM_AddGameDirectory(dir) === 0 &&
+      await COM_GameDirPathExists(dir) === false
+    ) {
+      throw new Error("headless_init: " + dir + " not found");
     }
   }
 

@@ -53,6 +53,11 @@ export interface AudioPort {
   getLooseFileBasePaths: () => readonly string[];
   /** pak.ts COM_GameDirPakFile: a file in a game directory's paks, or null */
   gameDirPakFile: (gamedir: string, name: string) => PakFileRead | null;
+  /**
+   * pak.ts COM_GameDirHasLoose: whether a game directory's loose file is
+   * known to be there (listed by the web server, stored, or on disk)
+   */
+  gameDirHasLoose: (gamedir: string, name: string) => boolean;
   bgmvolume: { value: number };
   getAudioContext: () => AudioContext | null;
   setSoundCallbacks: (cbs: SoundCallbacks) => void;
@@ -74,9 +79,9 @@ export interface AudioDriver {
 }
 
 /** pak.ts's part of the port */
-type AudioPakHooks = Pick<AudioPort, "gameDirPakFile">;
+type AudioPakHooks = Pick<AudioPort, "gameDirPakFile" | "gameDirHasLoose">;
 /** snd_dma.ts's part: all the rest */
-type AudioSoundHooks = Omit<AudioPort, "gameDirPakFile">;
+type AudioSoundHooks = Omit<AudioPort, "gameDirPakFile" | "gameDirHasLoose">;
 
 export const audio_port: AudioPort = {
   conPrintf: (fmt: string, ...args: unknown[]) => Sys_Printf(fmt, ...args),
@@ -90,6 +95,7 @@ export const audio_port: AudioPort = {
   cvarSetValue: (_name: string, _val: number) => {},
   getLooseFileBasePaths: () => [],
   gameDirPakFile: (_gamedir: string, _name: string) => null,
+  gameDirHasLoose: (_gamedir: string, _name: string) => false,
   bgmvolume: { value: 1 },
   getAudioContext: () => null,
   setSoundCallbacks: (_cbs: SoundCallbacks) => {},

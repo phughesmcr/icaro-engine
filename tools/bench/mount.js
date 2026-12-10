@@ -3,6 +3,7 @@
 import {
   COM_AddGameDirectory,
   COM_AddPakSequence,
+  COM_GameDirPathExists,
   COM_SetLooseFileBasePaths,
 } from "../../src/core/pak/pak.ts";
 import { COM_InitArgv, COM_SetContent } from "../../src/core/common/common.ts";
@@ -58,8 +59,11 @@ export async function bench_mount(args, setup) {
     throw new Error(pak0 + " missing");
   }
   for (const dir of dirs) {
-    if (await COM_AddGameDirectory(dir) === 0) {
-      throw new Error(dir + "/pak0.pak missing");
+    if (
+      await COM_AddGameDirectory(dir) === 0 &&
+      await COM_GameDirPathExists(dir) === false
+    ) {
+      throw new Error(dir + " missing");
     }
   }
   LOC_Init();

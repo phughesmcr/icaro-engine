@@ -30,6 +30,7 @@ import {
   LauncherArt_Paths,
 } from "../../base/gen/launcher_art.js";
 import { Base_IsSource } from "../../base/gen/sources.js";
+import { LOOSE_LISTING_FILE } from "../../src/core/pak/pak_format.ts";
 import {
   Client_GamePage,
   Client_Headers,
@@ -273,6 +274,19 @@ async function main() {
   }
   const paks = [...CLIENT_PAKS, ...gamePaks.map((p) => p.path)];
 
+  // Each shipped game directory's listing of its loose files: none ship, so
+  // the engine asks for none (src/core/pak/pak_fs.ts)
+  const listings = [
+    ...new Set(
+      [CLIENT_BASE_PAK, ...gamePaks.map((p) => p.path)].map((path) =>
+        path.slice(0, path.lastIndexOf("/") + 1) + LOOSE_LISTING_FILE
+      ),
+    ),
+  ];
+  for (const path of listings) {
+    await Deno.writeTextFile(new URL(path, dist), '{"files":[]}\n');
+  }
+
   const pageURL = new URL("index.html", dist);
   if (game !== null) {
     await Deno.writeTextFile(
@@ -320,10 +334,13 @@ async function main() {
     ...viteFiles,
     CLIENT_HEADERS_FILE,
     ...paks,
+    ...listings,
     ...LauncherArt_Paths(),
   ];
   const landed = (await listDist(dist, "", [])).sort();
-  const strays = Client_CheckDist(landed, expected, paks);
+  // the listings sit beside the paks, in folders such as id1/ that the deny
+  // check refuses for any other file
+  const strays = Client_CheckDist(landed, expected, [...paks, ...listings]);
   if (strays.length > 0 || landed.length !== expected.length) {
     fail("dist/ doesn't match the allowlist: " + strays.join(", "));
   }

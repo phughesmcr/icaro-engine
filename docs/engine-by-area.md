@@ -538,7 +538,7 @@ searches, December 2026.
 | Ironwail | Not ported | gl_sky.c | r_skyalpha, r_fastsky, and skywind. | Skybox load is ported in gl_sky.ts. Those commands are not. |
 | Ironwail | Not ported | gl_rmain.c | r_oit, r_alphasort, and gl_zfix. | No those cvars under src/render/. Three.js transparency is used instead. |
 | Ironwail | Partial | gl_fullbrights | A cvar controls fullbright textures. | The behaviour is always on. There is no cvar. |
-| Ironwail | Partial | image.c | png, jpg, tga, pcx, and lmp, including loose server files. Skybox load is not limited to tga. | png, jpg, and tga from paks. No pcx or lmp. Image_FindExternal skips loose server files. Sync skybox load is tga only. |
+| Ironwail | Partial | image.c | png, jpg, tga, pcx, and lmp, including loose server files. Skybox load is not limited to tga. | png, jpg, and tga from paks, and from a game directory's loose files the engine knows of (on disk, stored, or in the web server's `icaro-files.json`). No pcx or lmp. Image_FindExternal asks the server for no unlisted name. Sync skybox load is tga only. |
 | Ironwail | Partial | r_showbboxes | Filters, links, and health colors on entity boxes. | Basic 0/1/2 in gl_rdebug.ts. Those extras are not. |
 | QuakeSpasm | Not ported | gl_warp.c, r_world.c | r_oldwater. | r_litwater is ported in gl_water.ts. r_oldwater is not. |
 | QuakeSpasm | Not ported | gl_warp.c | r_waterquality. | Not in src/. |
@@ -682,7 +682,7 @@ Origin headers. December 2026.
 | `src/platform/browser/vid.ts` | VID_Init, the window, and the GL context. Three.js owns the context. |
 | `src/platform/browser/in_web.ts` | IN_Init, IN_Move, mouse, and joystick. Pointer lock replaces the OS input layer. |
 | `src/core/common/` | COM_Init (`common.ts`), COM_Parse / `ComParser` (`parse.ts`, `parse_state.ts`), `SizeBuf` (`sizebuf.ts`), `MSG_Read*` (`msg.ts`), `MSG_Write*` (`msg_io.ts`), `msg_state.ts`, `CommandArgs` (`com_args_host.ts`, `com_args.ts`, `com_args_state.ts`). |
-| `src/core/pak/` | Virtual filesystem (`PakFileSystem`, binary `.pak` format/validation, lazy disk/Range/Blob readers) + thin `COM_*` facade (`pak.ts`). |
+| `src/core/pak/` | Virtual filesystem (`PakFileSystem`, binary `.pak` format/validation, lazy disk/Range/Blob readers) + thin `COM_*` facade (`pak.ts`). Search order as Quakespasm-Spiked's `COM_AddGameDirectory`: each game directory's loose files above its own paks, and a game directory needs no pak; over HTTP a directory's loose files come from its `icaro-files.json` listing. |
 | `src/core/common/mathlib.ts` | AngleVectors, BoxOnPlaneSide, and anglemod. |
 | `src/core/common/loc_store.ts`, `loc.ts`, `unicode_translit.ts` | Localization strings (`LocalizationStore` + thin `LOC_*` facade, `UTF8_ToQuake`). |
 | `src/core/common/zone.ts` | Only `Memory_Init` and the no-op `flush` command; the JS heap replaces the C zone, hunk, and cache allocators. |

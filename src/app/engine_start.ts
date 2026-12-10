@@ -39,6 +39,7 @@ import {
   COM_AddPakSequence,
   COM_ENGINE_PAK_URL,
   COM_FindFile,
+  COM_GameDirPathExists,
   COM_SetLooseFileBasePaths,
 } from "../core/pak/pak.ts";
 import { Pak_DropPrefetched } from "../platform/pak_prefetch.ts";
@@ -408,18 +409,24 @@ export async function Engine_Start(
   // common.c COM_InitFilesystem: the mission pack's or -game directory
   // after id1, so its progs.dat, gfx.wad and maps are found first. Taken
   // from the arguments, not Quake's flags: -quoth sets the hipnotic flag but
-  // mounts only quoth. A directory must have a pak0.pak: HTTP has no
-  // directory listing, so without one a mistyped name would quietly play
-  // id1 (Ironwail stops on a missing directory too).
+  // mounts only quoth. A directory needs no pak0.pak (Quakespasm-Spiked
+  // COM_AddGameDirectory), but HTTP has no directory listing, so it must
+  // answer a pak0.pak, its listing of loose files or a progs.dat: a mistyped
+  // name doesn't quietly play id1 (Ironwail stops on a missing directory
+  // too).
   const gameDirs = [];
   for (const dir of COM_GameDirArgs(parms.argv)) {
-    if (await COM_AddGameDirectory(basedir + "/" + dir, setProgress) === 0) {
+    const path = basedir + "/" + dir;
+    if (
+      await COM_AddGameDirectory(path, setProgress) === 0 &&
+      await COM_GameDirPathExists(path) === false
+    ) {
       Sys_Error(
-        basedir + "/" + dir + "/pak0.pak not found. The game directory " +
-          dir + " needs its pak0.pak there.",
+        path + " not found. The game directory " + dir +
+          " needs a pak0.pak, a progs.dat or maps there.",
       );
     }
-    gameDirs.push(basedir + "/" + dir);
+    gameDirs.push(path);
   }
 
   // what the launcher fetched and this launch didn't use (another base)
@@ -427,8 +434,10 @@ export async function Engine_Start(
   Perf_Measure("paks", "paks-start");
   const { game, clientGame } = contentGame.choose();
 
-  // Loose files (custom maps) from the game directory, then id1's, then
-  // static/ where this port has always kept them
+  // Where a loose file in no pak is asked for: the game directories, then
+  // id1's (each mounted with its loose files above its paks, as listed by
+  // the web server), then static/ where this port has always kept custom
+  // maps, below every pak
   const looseDirs = [...gameDirs, id1dir];
   if (id1dir !== "static") looseDirs.push("static");
   COM_SetLooseFileBasePaths(looseDirs.map((dir) => dir + "/"));

@@ -23,6 +23,7 @@ import {
   decodeLatin1,
   GAME_MODULE_FILE,
   loadPackFile,
+  LOOSE_LISTING_FILE,
   PakError,
   pakValidationMessage,
   validatePack,
@@ -49,9 +50,9 @@ import { GD_PAK_PATH } from "../../../gamedata/game_data.ts";
 
 COM_SetContent(quakeContent);
 
-// A game directory's loose progs.dat and csprogs.dat take common.c's place in
-// the search path: its paks, then the loose file, then the directory below.
-// The directories are built in a temp directory: no pak may be tracked.
+// A game directory's loose files come before its own paks, then the directory
+// below (Quakespasm-Spiked common.c COM_AddGameDirectory, COM_FindFile). The
+// directories are built in a temp directory: no pak may be tracked.
 // A pack of files, a map of name to text
 function makePak(files) {
   const enc = new TextEncoder();
@@ -81,11 +82,14 @@ globalThis.addEventListener("unload", () => {
   Deno.removeSync(tmp, { recursive: true });
 });
 
-/** Writes <tmp>/<name>/pak0.pak holding packed, and the loose files beside it */
+/**
+ * Writes <tmp>/<name>/pak0.pak holding packed (none when null), and the loose
+ * files beside it
+ */
 async function gameDir(name, packed, loose = {}) {
   const dir = tmp + "/" + name;
   await Deno.mkdir(dir);
-  await Deno.writeFile(dir + "/pak0.pak", makePak(packed));
+  if (packed !== null) await Deno.writeFile(dir + "/pak0.pak", makePak(packed));
   for (const [file, text] of Object.entries(loose)) {
     await Deno.writeTextFile(dir + "/" + file, text);
   }
@@ -105,16 +109,24 @@ const wasModified = com_args_state.com_modified;
 
 // The search path only grows, so the tests run in order
 
-Deno.test("loose progs: a directory's paks beat its own loose file", async () => {
-  const id1 = await gameDir("id1", { "progs.dat": "id1 pak" }, {
+Deno.test("search order: a directory's loose file beats its own paks", async () => {
+  const id1 = await gameDir("id1", {
+    "progs.dat": "id1 pak",
+    "gfx/palette.lmp": "id1 pak palette",
+  }, {
     "progs.dat": "id1 loose",
     "other.dat": "id1 other",
   });
   await COM_AddPakSequence(id1 + "/pak0.pak");
-  assertEqual(progs(), "id1 pak, ", "id1");
+  assertEqual(progs(), "id1 loose, ", "id1");
+  assertEqual(
+    COM_LoadFileAsString("gfx/palette.lmp"),
+    "id1 pak palette",
+    "the pak still has what the directory lacks",
+  );
 });
 
-Deno.test("loose progs: a mod's loose files beat the paks below", async () => {
+Deno.test("search order: a mod's loose files beat the paks below", async () => {
   const mod = await gameDir("mod", { "a.txt": "mod" }, {
     "progs.dat": "mod loose",
     "csprogs.dat": "mod hud",
@@ -126,29 +138,24 @@ Deno.test("loose progs: a mod's loose files beat the paks below", async () => {
     COM_FileExists("a.txt"),
     "the loose file has its directory's path_id",
   );
-  // a loose file of any other name still comes after every pak
+  // a loose file outside any game directory still comes after every pak
   COM_AddVirtualFile("a.txt", new TextEncoder().encode("loose"));
-  assertEqual(COM_LoadFileAsString("a.txt"), "mod", "other names unchanged");
+  assertEqual(COM_LoadFileAsString("a.txt"), "mod", "virtual files last");
 });
 
-Deno.test("loose progs: a higher directory's pak beats a lower loose file", async () => {
-  const upper = await gameDir("upper", { "progs.dat": "upper pak" }, {
-    "progs.dat": "upper loose",
-  });
+Deno.test("search order: a higher directory's pak beats a lower loose file", async () => {
+  const upper = await gameDir("upper", { "progs.dat": "upper pak" });
   await COM_AddGameDirectory(upper);
   assertEqual(progs(), "upper pak, mod hud", "upper");
 });
 
-Deno.test("loose progs: a web server's page for a missing file is no file", async () => {
-  const soft = await gameDir("soft", { "b.txt": "soft" }, {
-    "progs.dat": "<!doctype html>",
-    "csprogs.dat": "<!doctype html>",
-  });
-  await COM_AddGameDirectory(soft);
-  assertEqual(progs(), "upper pak, mod hud", "soft 404");
+Deno.test("search order: a directory with no pak0.pak is mounted with its loose files", async () => {
+  const bare = await gameDir("bare", null, { "csprogs.dat": "bare hud" });
+  assertEqual(await COM_AddGameDirectory(bare), 0, "no paks");
+  assertEqual(progs(), "upper pak, bare hud", "bare");
 });
 
-Deno.test("loose progs: the player's stored file is read first", async () => {
+Deno.test("search order: the player's stored file is read first", async () => {
   const stored = await gameDir("stored", { "c.txt": "stored" });
   COM_SetUserFiles(
     new Map([[
@@ -159,6 +166,11 @@ Deno.test("loose progs: the player's stored file is read first", async () => {
   try {
     await COM_AddGameDirectory(stored);
     assertEqual(progs(), "upper pak, stored hud", "stored");
+    assertEqual(
+      COM_FileExists("csprogs.dat"),
+      COM_FileExists("c.txt"),
+      "a stored file has its directory's path_id",
+    );
   } finally {
     COM_SetUserFiles(new Map());
     com_args_state.com_modified = wasModified; // the last loose progs test
@@ -372,8 +384,9 @@ Deno.test("COM_FetchPak over HTTP with Range: directory and engine files at load
     );
     // header, directory, one coalesced range for the three engine files (the
     // 40000-byte map between them is under RANGE_GAP), then the 404s for
-    // pak1.pak and PAK1.PAK
-    assertEqual(log.length, 5, "requests at load: " + log.join(", "));
+    // pak1.pak and PAK1.PAK, the directory's listing of loose files and,
+    // without one, its loose progs.dat and csprogs.dat
+    assertEqual(log.length, 8, "requests at load: " + log.join(", "));
     assertEqual(log[0], "bytes=0-11", "header first");
 
     assertEqual(await COM_EnsureFile("maps/lazyhttp.bsp"), true, "map fetched");
@@ -406,8 +419,9 @@ Deno.test("COM_FetchPak over HTTP falls back to the whole pak when Range is igno
     );
     assertEqual(
       log.length,
-      3,
-      "one request for pak0, two for pak1 (both cases): " + log.join(", "),
+      6,
+      "one request for pak0, two for pak1 (both cases), three for the " +
+        "loose files: " + log.join(", "),
     );
   });
 });
@@ -522,8 +536,9 @@ Deno.test("COM_FetchPak splits eager entries farther apart than RANGE_GAP and re
       1,
       "pak added",
     );
-    // header, directory, two entry ranges, pak1.pak and PAK1.PAK probes
-    assertEqual(log.length, 6, "requests: " + log.join(", "));
+    // header, directory, two entry ranges, pak1.pak and PAK1.PAK probes, the
+    // listing and the two loose progs
+    assertEqual(log.length, 9, "requests: " + log.join(", "));
     assertEqual(COM_FindFile("gapa/b.wav").size, 10, "second range");
     assertEqual(COM_FindFile("gapa/empty.cfg").size, 0, "empty entry found");
     assertEqual(progress[progress.length - 1], 1, "progress ends at 1");
@@ -1111,14 +1126,19 @@ Deno.test("PakFileSystem: O(1) pack index keeps first-entry-wins duplicates and 
   );
 });
 
-Deno.test("PakFileSystem: progs.dat/csprogs.dat loose priority vs normal loose files", async () => {
-  const dir = await Deno.makeTempDir({ prefix: "pak_fs_iso_progs_" });
+Deno.test("PakFileSystem: a game directory's loose files of any name come before its paks", async () => {
+  const dir = await Deno.makeTempDir({ prefix: "pak_fs_iso_order_" });
   try {
     const mkDir = async (name, packed, loose = {}) => {
       const p = dir + "/" + name;
-      await Deno.mkdir(p);
-      await Deno.writeFile(p + "/pak0.pak", makePak(packed));
+      await Deno.mkdir(p, { recursive: true });
+      if (packed !== null) {
+        await Deno.writeFile(p + "/pak0.pak", makePak(packed));
+      }
       for (const [k, v] of Object.entries(loose)) {
+        await Deno.mkdir(p + "/" + k.slice(0, k.lastIndexOf("/") + 1), {
+          recursive: true,
+        });
         await Deno.writeTextFile(p + "/" + k, v);
       }
       return p;
@@ -1127,57 +1147,216 @@ Deno.test("PakFileSystem: progs.dat/csprogs.dat loose priority vs normal loose f
     const fs = new PakFileSystem();
     const base = await mkDir("id1", {
       "progs.dat": "base-pak-progs",
+      "maps/start.bsp": "base-pak-map",
       "normal.txt": "base-pak-normal",
     }, {
       "progs.dat": "base-loose-progs",
+      "maps/start.lit": "base-loose-lit",
     });
-    const mod = await mkDir("mod", {
-      "mod_only.txt": "mod-pak",
-    }, {
-      "progs.dat": "mod-loose-progs",
-      "csprogs.dat": "mod-loose-csprogs",
+    const mod = await mkDir("mod", { "mod_only.txt": "mod-pak" }, {
+      "normal.txt": "mod-loose-normal",
     });
+    const bare = await mkDir("bare", null, { "maps/bare.bsp": "bare-map" });
 
     await fs.addPakSequence(base + "/pak0.pak");
     assertEqual(
       fs.loadFileAsString("progs.dat"),
-      "base-pak-progs",
-      "directory pak beats its own loose progs.dat",
+      "base-loose-progs",
+      "loose progs.dat beats its own pak",
+    );
+    // Quakespasm-Spiked gl_model.c Mod_LoadLighting takes a .lit from the
+    // map's directory or above: the loose one beside the pak's map is
+    assertEqual(
+      fs.fileExists("maps/start.lit"),
+      fs.fileExists("maps/start.bsp"),
+      "a loose .lit beside a map in a pak has the map's path_id",
+    );
+    assertEqual(
+      fs.fileSource("maps/start.lit"),
+      base + "/maps/start.lit",
+      "the .lit is the loose file",
+    );
+    assertEqual(
+      fs.fileSource("maps/start.bsp"),
+      base + "/pak0.pak",
+      "the map is the pak's",
     );
 
     await fs.addGameDirectory(mod);
     assertEqual(
-      fs.loadFileAsString("progs.dat"),
-      "mod-loose-progs",
-      "mod loose progs.dat beats lower base pak",
+      fs.loadFileAsString("normal.txt"),
+      "mod-loose-normal",
+      "a mod's loose file beats the paks below",
     );
     assertEqual(
-      fs.loadFileAsString("csprogs.dat"),
-      "mod-loose-csprogs",
-      "mod loose csprogs.dat found",
-    );
-    assertEqual(
-      fs.fileExists("progs.dat"),
+      fs.fileExists("normal.txt"),
       fs.fileExists("mod_only.txt"),
-      "loose progs.dat shares mod path_id",
+      "a loose file shares its directory's path_id",
     );
 
-    // Normal loose files always rank below all paks (path_id: 0)
-    fs.addVirtualFile("normal.txt", new TextEncoder().encode("loose-normal"));
+    // A loose file outside every game directory comes after every pak
+    fs.addVirtualFile("mod_only.txt", new TextEncoder().encode("virtual"));
+    assertEqual(fs.loadFileAsString("mod_only.txt"), "mod-pak", "pak first");
+    fs.addVirtualFile("loose_only.txt", new TextEncoder().encode("only"));
+    assertEqual(fs.fileExists("loose_only.txt"), 0, "virtual path_id 0");
+
+    // A game directory needs no pak0.pak (Quakespasm-Spiked
+    // COM_AddGameDirectory); on disk any directory is one
+    assertEqual(await fs.gameDirPathExists(bare), true, "pak-less directory");
+    assertEqual(await fs.gameDirExists("bare"), true, "beside the base");
+    assertEqual(await fs.gameDirExists("typo"), false, "missing directory");
+    assertEqual(fs.listGameDirs().includes("bare"), true, "listed");
+    assertEqual(await fs.addGameDirectory(bare), 0, "mounted without paks");
+    assertEqual(fs.loadFileAsString("maps/bare.bsp"), "bare-map", "its map");
     assertEqual(
-      fs.loadFileAsString("normal.txt"),
-      "base-pak-normal",
-      "pak beats normal virtual loose file",
-    );
-    fs.addVirtualFile("loose_only.txt", new TextEncoder().encode("only-loose"));
-    assertEqual(
-      fs.fileExists("loose_only.txt"),
-      0,
-      "normal loose file has path_id 0",
+      fs.loadFileAsString("progs.dat"),
+      "base-loose-progs",
+      "the directories below still answer",
     );
   } finally {
     await Deno.remove(dir, { recursive: true });
   }
+});
+
+// A web server with listings of loose files (LOOSE_LISTING_FILE): url -> body
+function listedServer(files, log) {
+  return (url, init) => {
+    const range = init !== undefined && init.headers !== undefined ?
+      init.headers.Range :
+      undefined;
+    log.push(
+      url.replace("http://h.test/", "") +
+        (range === undefined ? "" : " " + range),
+    );
+    let body = files.get(url);
+    // a single-page host answers every missing name but a pak with its page
+    if (
+      body === undefined && url.startsWith("http://h.test/spa/") &&
+      !url.toLowerCase().endsWith(".pak")
+    ) {
+      body = "<!doctype html><title>app</title>";
+    }
+    if (body === undefined) {
+      return Promise.resolve(new Response("missing", { status: 404 }));
+    }
+    const bytes = typeof body === "string" ?
+      new TextEncoder().encode(body) :
+      body;
+    if (range !== undefined) {
+      const m = /^bytes=(\d+)-(\d+)$/.exec(range);
+      const start = parseInt(m[1], 10);
+      const end = Math.min(parseInt(m[2], 10), bytes.length - 1);
+      return Promise.resolve(
+        new Response(bytes.slice(start, end + 1), {
+          status: 206,
+          headers: {
+            "content-range": `bytes ${start}-${end}/${bytes.length}`,
+          },
+        }),
+      );
+    }
+    return Promise.resolve(new Response(bytes, { status: 200 }));
+  };
+}
+
+function listing(files) {
+  return JSON.stringify({ files: Object.entries(files) });
+}
+
+Deno.test("PakFileSystem over HTTP: a listed loose file beats its pak, fetched at mount unless deferred", async () => {
+  const log = [];
+  const files = new Map([
+    [
+      "http://h.test/id1/pak0.pak",
+      makePak({
+        "progs.dat": "pak progs",
+        "maps/e1m1.bsp": "pak map",
+        [GAME_MODULE_FILE]: "quake\n",
+      }),
+    ],
+    [
+      "http://h.test/id1/" + LOOSE_LISTING_FILE,
+      listing({
+        "progs.dat": 11,
+        "maps/E1M1.lit": 9,
+        "demos/a.dem": 4,
+        [GAME_MODULE_FILE]: 6,
+      }),
+    ],
+    ["http://h.test/id1/progs.dat", "loose progs"],
+    ["http://h.test/id1/maps/E1M1.lit", "loose lit"],
+    ["http://h.test/id1/demos/a.dem", "demo"],
+    ["http://h.test/id1/" + GAME_MODULE_FILE, "icaro\n"],
+  ]);
+  const fs = new PakFileSystem({ fetchFn: listedServer(files, log) });
+  assertEqual(await fs.addPakSequence("http://h.test/id1/pak0.pak"), 1, "pak");
+
+  assertEqual(fs.loadFileAsString("progs.dat"), "loose progs", "loose first");
+  assertEqual(fs.findFile("maps/e1m1.lit"), null, "a .lit waits for its map");
+  assertEqual(await fs.ensureFile("maps/e1m1.bsp"), true, "map ensured");
+  assertEqual(
+    fs.loadFileAsString("maps/e1m1.lit"),
+    "loose lit",
+    "a listed .lit beside the pak's map is fetched with it",
+  );
+  assertEqual(
+    fs.fileExists("maps/e1m1.lit"),
+    fs.fileExists("maps/e1m1.bsp"),
+    "the .lit has the map's path_id",
+  );
+  assertEqual(fs.findFile("demos/a.dem"), null, "a demo waits");
+  assertEqual(
+    log.some((line) => line.startsWith("id1/csprogs.dat")),
+    false,
+    "nothing unlisted is asked for: " + log.join(", "),
+  );
+  assertEqual(await fs.ensureFile("demos/a.dem"), true, "demo fetched");
+  assertEqual(fs.loadFileAsString("demos/a.dem"), "demo", "demo read");
+  assertEqual(
+    fs.gameModuleName(),
+    "quake",
+    "icaro-module.txt is read from the paks only",
+  );
+});
+
+Deno.test("PakFileSystem over HTTP: a game directory needs a pak0.pak, a listing or a progs.dat", async () => {
+  const log = [];
+  const files = new Map([
+    [
+      "http://h.test/id1/pak0.pak",
+      makePak({ "gfx.wad": "wad", [GAME_MODULE_FILE]: "icaro\n" }),
+    ],
+    [
+      "http://h.test/bare/" + LOOSE_LISTING_FILE,
+      listing({ "maps/bare.bsp": 8, [GAME_MODULE_FILE]: 6 }),
+    ],
+    ["http://h.test/bare/maps/bare.bsp", "bare map"],
+    ["http://h.test/bare/" + GAME_MODULE_FILE, "quake\n"],
+    ["http://h.test/progsonly/progs.dat", "progs"],
+    ["http://h.test/spa/pak0.pak", makePak({ "a.txt": "spa pak" })],
+  ]);
+  const fs = new PakFileSystem({ fetchFn: listedServer(files, log) });
+  assertEqual(await fs.addPakSequence("http://h.test/id1/pak0.pak"), 1, "id1");
+
+  assertEqual(await fs.gameDirExists("bare"), true, "a listing");
+  assertEqual(await fs.gameDirExists("progsonly"), true, "a progs.dat");
+  assertEqual(await fs.gameDirExists("typo"), false, "nothing");
+  assertEqual(await fs.gameDirExists("spa"), true, "a pak0.pak");
+  assertEqual(
+    await fs.gameDirPathExists("http://h.test/spa/sub"),
+    false,
+    "a single-page host's fallback page is no game directory",
+  );
+
+  assertEqual(await fs.addGameDirectory("http://h.test/bare"), 0, "no paks");
+  assertEqual(fs.loadFileAsString("maps/bare.bsp"), "bare map", "its map");
+  assertEqual(fs.gameModuleName(), "icaro", "the paks' module still plays");
+  assertEqual(fs.baseIsOwnData(), true, "the base's pak0.pak still decides");
+
+  // Without a listing, a page for a missing name is no loose file
+  assertEqual(await fs.addGameDirectory("http://h.test/spa"), 1, "spa pak");
+  assertEqual(fs.findFile("progs.dat"), null, "no progs.dat in a page");
+  assertEqual(fs.loadFileAsString("a.txt"), "spa pak", "its pak");
 });
 
 Deno.test("PakFileSystem: baseIsOwnData only checks base pak0.pak (BASE_PATH_ID)", async () => {

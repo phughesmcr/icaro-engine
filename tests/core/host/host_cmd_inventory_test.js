@@ -356,8 +356,9 @@ Deno.test("a loose map named like an id1 pak map is listed", async () => {
   }
 });
 
-Deno.test("mods and games list the directories with a pak0.pak (Host_Mods_f)", () => {
-  const expected = "   mymod\n   other\n2 mods\n";
+// QuakeSpasm host_cmd.c Modlist_Init: any directory, with or without paks
+Deno.test("mods and games list the game directories (Host_Mods_f)", () => {
+  const expected = "   empty\n   mymod\n   other\n3 mods\n";
   assertEqual(run("mods"), expected, "mods");
   assertEqual(run("games"), expected, "games is an alias");
   assertEqual(run("mods oth"), '   other\n1 mod containing "oth"\n', "substr");
@@ -420,15 +421,15 @@ Deno.test("randmap starts one of the listed maps (Host_Randmap_f)", () => {
   }
 });
 
-Deno.test("path prints the paks, first searched first, then the loose directories (COM_Path_f)", () => {
+Deno.test("path prints each game directory above its paks, first searched first (COM_Path_f)", () => {
   assertEqual(
     run("path"),
     [
       "Current search path:",
-      gamedata + "/mymod/pak0.pak (4 files)",
-      gamedata + "/id1/pak0.pak (2 files)",
       gamedata + "/mymod/",
+      gamedata + "/mymod/pak0.pak (4 files)",
       gamedata + "/id1/",
+      gamedata + "/id1/pak0.pak (2 files)",
       "",
     ].join("\n"),
     "path",
@@ -456,7 +457,7 @@ Deno.test("game needs no registered version when the content has none", async ()
   });
 });
 
-Deno.test("game refuses shareware, paths, missing directories and the current game", async () => {
+Deno.test("game refuses shareware, paths, missing directories and the current game, not a directory without paks", async () => {
   await withGame("0", (switches) => {
     assertEqual(
       run("game other"),
@@ -479,7 +480,6 @@ Deno.test("game refuses shareware, paths, missing directories and the current ga
     await refused("game a/b", path);
     await refused('game ""', path);
     await refused("game nosuch", 'No such game directory "nosuch"\n');
-    await refused("game empty", 'No such game directory "empty"\n');
     await refused("game music", 'No such game directory "music"\n');
     await refused("game a;b", 'No such game directory "a;b"\n');
     await refused("game MyMod", '"game" is already "mymod"\n');
@@ -495,6 +495,11 @@ Deno.test("game refuses shareware, paths, missing directories and the current ga
       "game other -rogue",
       '"game" can\'t add a mission pack to another game here\n',
     );
+
+    // Quakespasm-Spiked COM_AddGameDirectory: a directory needs no pak
+    cmd.Cmd_ExecuteString("game empty", cmd.src_command);
+    await host_cmd.Host_GameSettled();
+    assertEqual(switches.length, 1, "game empty switches");
   });
 });
 
