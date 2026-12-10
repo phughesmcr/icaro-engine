@@ -1639,6 +1639,19 @@ export function SV_Physics(): void {
       ent.v.movetype === MOVETYPE_FLYMISSILE
     ) {
       SV_Physics_Toss(ent);
+    } else if (ent.v.movetype === MOVETYPE_WALK) {
+      // Not in id's: a walker that is no client (QC bots), as QSS and FTE. It
+      // is relinked afterwards, as FTE does; QSS doesn't.
+      // @see Quakespasm-Spiked Quake/sv_phys.c SV_Physics
+      // @see FTEQW engine/server/sv_phys.c WPhys_RunEntity
+      if (SV_RunThink(ent)) {
+        if (!SV_CheckWater(ent) && !((ent.v.flags | 0) & FL_WATERJUMP)) {
+          SV_AddGravity(ent);
+        }
+        SV_CheckStuck(ent);
+        SV_WalkMove(ent);
+        SV_LinkEdict(ent, true);
+      }
     }
     // id's SV_Physics calls Sys_Error for any other movetype. Deviation
     // (FTEQW WPhys_RunEntity): the entity neither moves nor thinks this frame.
