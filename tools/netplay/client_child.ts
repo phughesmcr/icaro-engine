@@ -15,6 +15,10 @@ import { contentGame } from "../../src/app/client_games.ts";
 import { read } from "../../src/app/dev/netplay.ts";
 import { Cbuf_AddText } from "../../src/core/console/cmd.ts";
 import { cl_event_counts } from "../../src/core/client/cl_parse.ts";
+import {
+  CL_LerpFromSequence,
+  CL_LerpTime,
+} from "../../src/core/client/cl_lerp.ts";
 import { cl, cls } from "../../src/core/client/client.ts";
 import {
   CL_CalcPing,
@@ -333,6 +337,7 @@ async function measure(
         drawn: Array.from(player.origin),
         server: Array.from(player.state_origin),
         speed: Math.hypot(...player.state_velocity),
+        drawnTime: CL_LerpFromSequence() >= 0 ? CL_LerpTime() : cl.time,
       });
     }
     frames++;

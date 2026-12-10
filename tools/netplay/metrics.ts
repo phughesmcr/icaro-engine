@@ -114,6 +114,8 @@ export interface netplay_sample_t {
   server: number[];
   /** The newest snapshot's velocity, units a second */
   speed: number;
+  /** The server time the player is drawn at, if the client says */
+  drawnTime?: number;
 }
 
 export interface netplay_steps_t {
@@ -180,15 +182,41 @@ function steps(
   };
 }
 
-/** The snapshots one behind: position at each sample's time */
-function interpolate(samples: netplay_sample_t[], behind: number) {
-  const shots: { at: number; seen: number; origin: number[] }[] = [];
+type shot_t = { at: number; seen: number; origin: number[] };
+
+/** Each new snapshot the samples saw */
+function snapshots(samples: netplay_sample_t[]): shot_t[] {
+  const shots: shot_t[] = [];
   for (const s of samples) {
     const last = shots[shots.length - 1];
     if (last === undefined || s.serverTime > last.at) {
       shots.push({ at: s.serverTime, seen: s.time, origin: s.server });
     }
   }
+  return shots;
+}
+
+/**
+ * The player's speed along the snapshots' path at server time `t`, or null
+ * if no two snapshots close together bracket it
+ */
+function speedAt(shots: shot_t[], t: number): number | null {
+  let lo = 0;
+  let hi = shots.length - 1;
+  if (hi < 1 || t < shots[0].at || t >= shots[hi].at) return null;
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1;
+    if (shots[mid].at <= t) lo = mid;
+    else hi = mid;
+  }
+  const dt = shots[hi].at - shots[lo].at;
+  if (!(dt > 0) || dt > 0.25) return null;
+  return distance(shots[lo].origin, shots[hi].origin) / dt;
+}
+
+/** The snapshots one behind: position at each sample's time */
+function interpolate(samples: netplay_sample_t[], behind: number) {
+  const shots = snapshots(samples);
   // The client's estimate of the server clock: the median over the window
   const offsets = shots.map((s) => s.at - s.seen).sort((a, b) => a - b);
   const offset = offsets[offsets.length >> 1] ?? 0;
@@ -222,15 +250,21 @@ export function drawn_steps(
   const ideal: number[] = [];
   for (const samples of players) {
     const lerped = interpolate(samples, behind);
+    const shots = snapshots(samples);
     for (let i = 1; i < samples.length; i++) {
       const a = samples[i - 1];
       const b = samples[i];
-      if (b.frame !== a.frame + 1 || b.speed < MOVING_SPEED) continue;
+      // the speed where the player is drawn, if the client says when that
+      // is: a player drawn further back is still moving as it was then
+      const speed = b.drawnTime === undefined ?
+        b.speed :
+        speedAt(shots, b.drawnTime) ?? b.speed;
+      if (b.frame !== a.frame + 1 || speed < MOVING_SPEED) continue;
       if (distance(a.server, b.server) > MAX_STEP) continue;
       if (!(b.time > a.time)) continue;
       extrapolated.push(distance(a.drawn, b.drawn));
       interpolated.push(distance(lerped[i - 1], lerped[i]));
-      ideal.push(b.speed * (b.time - a.time));
+      ideal.push(speed * (b.time - a.time));
     }
   }
   return {
