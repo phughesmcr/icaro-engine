@@ -26,8 +26,9 @@ import {
   MAX_LBM_HEIGHT,
   MAX_SKINS,
   MAXALIASFRAMES,
-  MAXALIASTRIS,
+  MAXALIASTRIS_QS,
   MAXALIASVERTS,
+  MAXALIASVERTS_QS,
   MD5_DONE,
   MD5_PENDING,
   MD5_UNTRIED,
@@ -76,30 +77,20 @@ const FLOODFILL_FIFO_MASK = FLOODFILL_FIFO_SIZE - 1;
 const floodFillFifoX = new Int16Array(FLOODFILL_FIFO_SIZE);
 const floodFillFifoY = new Int16Array(FLOODFILL_FIFO_SIZE);
 
-// Lazily allocated module-private scratch buffers reused across alias loads
-// (zero eager allocations at import time, zero allocations on subsequent loads).
-let scratchStverts: stvert_t[] | null = null;
-let scratchTriangles: mtriangle_t[] | null = null;
+// Module-private scratch buffers reused across alias loads. They start empty
+// and grow to the largest model loaded.
+const scratchStverts: stvert_t[] = [];
+const scratchTriangles: mtriangle_t[] = [];
 let scratchPoseOffsets: Int32Array | null = null;
 
-function getScratchStverts(): stvert_t[] {
-  if (scratchStverts === null) {
-    const verts = new Array<stvert_t>(MAXALIASVERTS);
-    for (let i = 0; i < MAXALIASVERTS; i++) {
-      verts[i] = new stvert_t();
-    }
-    scratchStverts = verts;
-  }
+function getScratchStverts(count: number): stvert_t[] {
+  while (scratchStverts.length < count) scratchStverts.push(new stvert_t());
   return scratchStverts;
 }
 
-function getScratchTriangles(): mtriangle_t[] {
-  if (scratchTriangles === null) {
-    const tris = new Array<mtriangle_t>(MAXALIASTRIS);
-    for (let i = 0; i < MAXALIASTRIS; i++) {
-      tris[i] = new mtriangle_t();
-    }
-    scratchTriangles = tris;
+function getScratchTriangles(count: number): mtriangle_t[] {
+  while (scratchTriangles.length < count) {
+    scratchTriangles.push(new mtriangle_t());
   }
   return scratchTriangles;
 }
@@ -572,13 +563,22 @@ export function Mod_LoadAliasModel(mod: model_t, buffer: ArrayBuffer): void {
   if (header.numverts > MAXALIASVERTS) {
     Sys_Error("model " + mod.name + " has too many vertices");
   }
+  if (header.numverts > MAXALIASVERTS_QS) {
+    Con_DPrintf(
+      "model " + mod.name + " vertex count of " + header.numverts +
+        " exceeds QS limit of " + MAXALIASVERTS_QS + "\n",
+    );
+  }
   if (header.numtris <= 0) {
     Sys_Error("model " + mod.name + " has no triangles");
   }
-  // Deliberate deviation (QuakeSpasm): the C has no check, and the
-  // triangles array (and gl_mesh.ts's BuildTris buffers) hold MAXALIASTRIS
-  if (header.numtris > MAXALIASTRIS) {
-    Sys_Error("model " + mod.name + " has too many triangles");
+  // Ironwail: no triangle limit. The file's length bounds it (checked before
+  // the buffers grow).
+  if (header.numtris > MAXALIASTRIS_QS) {
+    Con_DPrintf(
+      "model " + mod.name + " triangle count of " + header.numtris +
+        " exceeds QS limit of " + MAXALIASTRIS_QS + "\n",
+    );
   }
   // Deliberate deviation (QuakeSpasm): the C checks only < 1, but every frame
   // takes a pose and more than MAXALIASFRAMES poses is its Sys_Error. Checked
@@ -632,7 +632,7 @@ export function Mod_LoadAliasModel(mod: model_t, buffer: ArrayBuffer): void {
       );
     }
     if (hasUploader === true) {
-      const stverts = getScratchStverts();
+      const stverts = getScratchStverts(header.numverts);
       for (let i = 0; i < header.numverts; i++) {
         const o = pos + i * SIZEOF_STVERT;
         stverts[i].onseam = view.getInt32(o, true);
@@ -651,7 +651,7 @@ export function Mod_LoadAliasModel(mod: model_t, buffer: ArrayBuffer): void {
       );
     }
     if (hasUploader === true) {
-      const triangles = getScratchTriangles();
+      const triangles = getScratchTriangles(header.numtris);
       for (let i = 0; i < header.numtris; i++) {
         const o = pos + i * SIZEOF_DTRIANGLE;
         triangles[i].facesfront = view.getInt32(o, true);
@@ -718,8 +718,8 @@ export function Mod_LoadAliasModel(mod: model_t, buffer: ArrayBuffer): void {
       }
 
       // Wire up data needed by GL_MakeAliasModelDisplayLists
-      header.triangles = getScratchTriangles();
-      header.stverts = getScratchStverts();
+      header.triangles = getScratchTriangles(header.numtris);
+      header.stverts = getScratchStverts(header.numverts);
       header.poseverts = poseviews;
 
       // build the draw lists

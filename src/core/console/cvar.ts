@@ -35,6 +35,16 @@ export function Cvar_SetAutocvarCallback(
   defaultConsole.cvars.setAutocvarCallback(fn);
 }
 
+/**
+ * Web-only: registers or clears the callback invoked when any cvar's value
+ * changes (the server Worker's cvar mirror).
+ */
+export function Cvar_SetChangeListener(
+  fn: ((variable: cvar_t) => void) | null,
+): void {
+  defaultConsole.cvars.setChangeListener(fn);
+}
+
 /** Finds a registered cvar by exact name, or returns null (WinQuake `cvar.c`). */
 export function Cvar_FindVar(var_name: string): cvar_t | null {
   return defaultConsole.cvars.findVar(var_name);
@@ -134,7 +144,7 @@ export function Cvar_Command(ctx?: CmdExecutionContext): boolean {
 
 /**
  * Writes lines containing archived variables (and `seta` prefixes for
- * user-defined/seta cvars), newest first (WinQuake `cvar.c`).
+ * user-defined/seta cvars), sorted by name (Ironwail `cvar.c`).
  */
 export function Cvar_WriteVariables(): string {
   return defaultConsole.cvars.writeVariables();

@@ -123,12 +123,11 @@ import {
 } from "./client_host.ts";
 import { key_game, keyModalActive } from "../keys/keys.ts";
 import { MAXCMDLINE } from "../keys/key_tables.ts";
-import { hostname } from "../net/net_main.ts";
+import { hostname, NET_IsLocalServerSocket } from "../net/net_main.ts";
 import { NET_DiagChoke, NET_DiagLoss } from "../net/net_diag.ts";
 import { SV_LinkEdict } from "../server/world.ts";
 import { SV_BroadcastPrintf, SV_ClientPrintf } from "../server/sv_send.ts";
 import { server_context } from "./server_context.ts";
-import { Loop_IsServerSocket } from "../net/net_loop.ts";
 import {
   COM_BaseIsOwnData,
   COM_EnsureFile,
@@ -144,6 +143,12 @@ import { mod_alias, type model_t } from "../model/mod_types.ts";
 import { Mod_Extradata, Mod_ForName, Mod_Print } from "../model/model.ts";
 import { Host_CommandClient, host_state } from "./host_state.ts";
 import { localClient } from "./local_client.ts";
+import {
+  localServerCommandText,
+  localServerForward,
+  type LocalServerLink,
+  localServerLink,
+} from "./local_server.ts";
 import { PR_GlobalStruct, qcvm } from "../progs/progs_state.ts";
 import { cmd_state } from "../console/cmd_state.ts";
 import { keyState } from "../keys/key_state.ts";
@@ -208,6 +213,32 @@ function SCR_BeginLoadingPlaque() {
   if (client !== null) client.beginLoadingPlaque();
 }
 
+/** gl_screen.c SCR_EndLoadingPlaque, through the game client if there is one */
+function SCR_EndLoadingPlaque() {
+  const client = game_client_state.client;
+  if (client !== null) client.endLoadingPlaque();
+}
+
+/**
+ * Web-only: on a page whose server runs in a Worker, the server half of map
+ * and load runs there; once it has spawned, the client connects as it does
+ * after SV_SpawnServer here. A server that didn't spawn takes the plaque
+ * down, as a failed connect does (docs/design/server-worker.md, Failure).
+ */
+function Host_SpawnInWorker(
+  link: LocalServerLink,
+  mapfile: string,
+  save: { readonly key: string; readonly value: string } | null,
+): void {
+  link.spawn(localServerCommandText(), mapfile, save, (spawned) => {
+    if (spawned === true) {
+      Cbuf_AddText("connect local\n");
+    } else {
+      SCR_EndLoadingPlaque();
+    }
+  });
+}
+
 // Host_InitCommands
 
 // Web-only cvar (no Quake equivalent): save the game when the page is hidden
@@ -234,7 +265,7 @@ export const sv_autoload = new cvar_t("sv_autoload", "2", true);
  */
 export function Host_ClientIsGuest(client: client_t): boolean {
   return client.privileged === false &&
-    Loop_IsServerSocket(client.netconnection) === false;
+    NET_IsLocalServerSocket(client.netconnection) === false;
 }
 
 /**
@@ -468,6 +499,7 @@ export function Host_InitCommands(game: GameModule): void {
   // No flags: neither a client nor a remote server's stuffcmd may run these
   // (platform/trust.ts)
   Cmd_AddCommand("game", Host_Game_f);
+  Cmd_AddCommand("gamedir", Host_Game_f); // Quakespasm-Spiked, FTEQW
   Cmd_AddCommand("games", Host_Mods_f); // QuakeSpasm: an alias of "mods"
   Cmd_AddCommand("mods", Host_Mods_f);
   Cmd_AddCommand("maps", Host_Maps_f);
@@ -691,7 +723,7 @@ function COM_Path_f(): void {
  * Web-only: restarts the game with the game directory dir, or with id1 alone
  * when null. The browser's reloads the page with ?game= (app/engine_start.ts).
  */
-export type host_gameswitch_t = (dir: string | null) => void;
+export type host_gameswitch_t = (dirs: readonly string[]) => void;
 
 let host_gameswitch: host_gameswitch_t | null = null;
 
@@ -734,14 +766,15 @@ export function Host_GameSwitchRefusal(): string | null {
 }
 
 /**
- * QuakeSpasm common.c COM_Game_f: game [directory].
+ * game [directory ...] [-pack ...], also `gamedir`: "-" arguments (mission
+ * packs) are mounted first, then the directories in the order given.
  *
  * Deliberate deviation: C switches the file system in place. The browser
- * reloads the page with ?game=<directory> instead (Host_SetGameSwitcher), so
- * one game directory can be asked for: not QuakeSpasm's second, different
- * mission pack argument, nor Ironwail's list of directories. With no switcher
- * (a dedicated server, the desktop app) it only says what to do. Over a
- * base that isn't id's data it switches without the registered version (Host_GameNeedsRegistered).
+ * reloads the page with one ?game= per directory instead
+ * (Host_SetGameSwitcher). With no switcher (a dedicated server, the desktop
+ * app) it only says what to do. Over a base that isn't id's data it switches
+ * without the registered version (Host_GameNeedsRegistered).
+ * @see Quakespasm-Spiked Quake/common.c COM_Game_f
  */
 function Host_Game_f(): void {
   // not C: a client's or a remote server's command never reloads the page
@@ -759,40 +792,35 @@ function Host_Game_f(): void {
     return;
   }
 
-  let p = Cmd_Argv(1);
-  if (p === "" || p === "." || /\.\.|[/\\:]/.test(p)) {
-    Con_Printf("gamedir should be a single directory name, not a path\n");
-    return;
-  }
-
-  const lower = p.toLowerCase();
-  if (COM_IsMissionPack(lower)) p = lower;
-
-  if (Cmd_Argc() > 2) {
-    const p2 = Cmd_Argv(2).toLowerCase();
-    if (
-      p2.startsWith("-") === false || !COM_IsMissionPack(p2.slice(1))
-    ) {
-      Con_Printf('invalid mission pack argument to "game"\n');
+  const packs: string[] = [];
+  const named: string[] = [];
+  for (let i = 1; i < Cmd_Argc(); i++) {
+    let p = Cmd_Argv(i);
+    const pack = p.startsWith("-");
+    if (pack) p = p.slice(1);
+    if (p === "" || p === "." || /\.\.|[/\\:]/.test(p)) {
+      Con_Printf("gamedir should be a single directory name, not a path\n");
       return;
     }
-    if (lower === "id1") {
-      Con_Printf("no mission pack arguments to id1 game\n");
+    const lower = p.toLowerCase();
+    if (lower === "id1") continue; // always there
+    if (COM_IsMissionPack(lower)) p = lower;
+    if (COM_GameDirIsValid(p) === false) {
+      Con_Printf('No such game directory "%s"\n', p);
       return;
     }
-    if (p2.slice(1) !== lower) {
-      Con_Printf('"game" can\'t add a mission pack to another game here\n');
-      return;
-    }
+    (pack ? packs : named).push(p);
   }
 
-  const dir = lower === "id1" ? null : p;
-  if (dir !== null && COM_GameDirIsValid(dir) === false) {
-    Con_Printf('No such game directory "%s"\n', p);
-    return;
-  }
-
-  if (lower === Host_GameName().toLowerCase()) {
+  const seen = new Set<string>();
+  const dirs = [...packs, ...named].filter((dir) => {
+    const lower = dir.toLowerCase();
+    if (seen.has(lower)) return false;
+    seen.add(lower);
+    return true;
+  });
+  const current = COM_GameDirArgs(com_args_state.com_argv);
+  if (dirs.join(";").toLowerCase() === current.join(";").toLowerCase()) {
     Con_Printf('"game" is already "%s"\n', Host_GameName());
     return;
   }
@@ -805,10 +833,10 @@ function Host_Game_f(): void {
     return;
   }
 
-  const exists = dir === null ? Promise.resolve(true) : COM_GameDirExists(dir);
-  host_gamecheck = exists.then((found) => {
-    if (found === false) {
-      Con_Printf('No such game directory "%s"\n', p);
+  host_gamecheck = Promise.all(dirs.map(COM_GameDirExists)).then((found) => {
+    const missing = found.indexOf(false);
+    if (missing !== -1) {
+      Con_Printf('No such game directory "%s"\n', dirs[missing]);
       return;
     }
 
@@ -817,8 +845,8 @@ function Host_Game_f(): void {
     if (clhost !== null) clhost.CL_Disconnect();
     server_context.Host_ShutdownServer(true);
 
-    Con_Printf('"game" changed to "%s"\n', dir ?? "id1");
-    gameswitch(dir);
+    Con_Printf('"game" changed to "%s"\n', dirs.join(";") || "id1");
+    gameswitch(dirs);
   });
 }
 
@@ -894,6 +922,17 @@ function Host_Map_f() {
     cls.mapstring += "\n";
   }
 
+  const link = localServerLink();
+  if (link !== null && clhost !== null) {
+    const cls = clhost.cls;
+    cls.spawnparms = "";
+    for (let i = 2; i < Cmd_Argc(); i++) {
+      cls.spawnparms += Cmd_Argv(i) + " ";
+    }
+    Host_SpawnInWorker(link, filename, null);
+    return;
+  }
+
   svs.serverflags = 0; // haven't completed an episode yet
 
   SV_SpawnServer(name);
@@ -917,6 +956,20 @@ function Host_Map_f() {
 // Web-only: the level whose map the last changelevel failed to fetch, for the
 // command it queues to raise the error
 let changelevel_missing: string | null = null;
+
+// Web-only: how a changelevel fetches a map this thread lacks
+let changelevel_fetch: (filename: string) => Promise<boolean> = COM_EnsureFile;
+
+/**
+ * Web-only: replaces how changelevel fetches a missing map (null: this
+ * thread's COM_EnsureFile). A server in a Worker also has the page fetch it,
+ * whose client loads the map from its own files when it reconnects.
+ */
+export function Host_SetChangelevelFetch(
+  fetch: ((filename: string) => Promise<boolean>) | null,
+): void {
+  changelevel_fetch = fetch !== null ? fetch : COM_EnsureFile;
+}
 
 /**
  * Loads sv.lastsave. False if the load failed: its SV_SpawnServer is what
@@ -975,6 +1028,7 @@ function Host_AutoLoad(command: string): boolean {
 }
 
 function Host_Changelevel_f() {
+  if (localServerForward()) return; // web-only: a server in a Worker
   if (Cmd_Argc() !== 2) {
     Con_Printf("changelevel <levelname> : continue game on a new level\n");
     return;
@@ -1016,7 +1070,7 @@ function Host_Changelevel_f() {
 
       Cbuf_AddText("changelevel " + level + "\n");
     };
-    COM_EnsureFile(filename).then(done, () => done(false));
+    changelevel_fetch(filename).then(done, () => done(false));
     return;
   }
 
@@ -1032,6 +1086,7 @@ function Host_Changelevel_f() {
 
 /** Restarts the current server for a dead player */
 function Host_Restart_f() {
+  if (Host_DemoPlayback() === false && localServerForward()) return; // web-only
   if (Host_DemoPlayback() || !sv.active) {
     return;
   }
@@ -1056,7 +1111,7 @@ function Host_Reconnect_f() {
 
   SCR_BeginLoadingPlaque();
   const clhost = client_host_state.host;
-  if (clhost !== null) clhost.cls.signon = 0; // need new connection messages
+  if (clhost !== null) clhost.CL_ClearSignons(); // need new connection messages
 }
 
 function Host_Connect_f() {
@@ -1083,13 +1138,14 @@ function Host_Connect_f() {
     return;
   }
 
-  // CL_EstablishConnection is async (WebTransport handshake), so
-  // Host_Reconnect_f runs when it settles, and only if it connected: in C a
-  // failed connect is a Host_Error, which never returns here. A connect that
-  // failed, or that a disconnect or newer connect gave up, may settle while
-  // another game runs, whose signon it must not reset.
+  // CL_EstablishConnection is async (WebTransport handshake), so the loading
+  // plaque of C's Host_Reconnect_f goes up when it settles, and only if it
+  // connected: in C a failed connect is a Host_Error, which never returns here.
+  // Its other half, clearing the signons, is not repeated: the connection has
+  // done it, and by now the first signon message may have been read, which a
+  // mid-game record needs.
   clhost.CL_EstablishConnection(name).then((connected) => {
-    if (connected === true) Host_Reconnect_f();
+    if (connected === true && !Host_DemoPlayback()) SCR_BeginLoadingPlaque();
   }).catch((e) => {
     Con_Printf("connect: %s\n", e.message);
   });
@@ -1109,8 +1165,9 @@ function Host_Name_f() {
     newName = Cmd_Args()!; // three or more tokens
   }
 
-  // Sanitize name: only printable ASCII, max 15 chars
-  newName = newName.replace(/[^\x20-\x7E]/g, ""); // Remove non-printable chars
+  // Max 15 chars. Bytes 128 to 255 are Quake's gold and red glyphs, which C
+  // keeps; control characters and anything wider than a byte are removed.
+  newName = newName.replace(/[^\x20-\x7E\x80-\xFF]/g, "");
   if (newName.length > 15) {
     newName = newName.substring(0, 15);
   }
@@ -1749,7 +1806,8 @@ function Host_Kick_f() {
 }
 
 const SAVEGAME_VERSION = 5;
-const SAVE_STORAGE_PREFIX = "quake_save_";
+/** The localStorage key prefix of a save slot (a server Worker's too) */
+export const SAVE_STORAGE_PREFIX = "quake_save_";
 /** Ironwail host.c Host_CheckAutosave's save folder */
 const AUTOSAVE_DIR = "autosave/";
 
@@ -1797,6 +1855,7 @@ function Host_SavegameComment() {
 
 function Host_Savegame_f() {
   if (cmd_state.cmd_source !== src_command) return;
+  if (localServerForward()) return; // web-only: a server in a Worker
 
   const refusal = Host_SaveRefusal();
   if (refusal !== null) {
@@ -1938,12 +1997,16 @@ function Host_WriteSave(name: string): boolean {
 // Web-only deviation (mobile roadmap Tier 2 item 14, rules in autosave.ts): iOS
 // discards background tabs, so in_web.ts calls this when the page is hidden
 // (visibilitychange, pagehide). A local single-player game in progress is saved
-// into the reserved slot "autosave", which the s0-s11 menu slots never touch.
+// into the reserved slot "autosave", which the s0-s19 menu slots never touch.
 // It uses the refusals of Host_Savegame_f but prints nothing, and it is
 // synchronous (localStorage), so it finishes inside the event. Returns true if
-// a save was written.
+// a save was written. A server in a Worker saves after the event (false
+// here), and its answer writes the record.
+// the map of the autosave this page wrote, "" for none
 let autosave_last_name = "";
-let autosave_last_time = -1;
+// the server's record of the moment it saved, for the server half
+let autosave_saved_name = "";
+let autosave_saved_time = -1;
 
 export function Host_AutoSave() {
   if (web_autosave.value === 0) return false;
@@ -1955,37 +2018,62 @@ export function Host_AutoSave() {
   if (
     cls.state !== ca_connected || cls.signon !== SIGNONS || cls.demoplayback
   ) return false;
-  if (sv.active !== true || svs.clients.length === 0) {
+
+  // Web-only: a server in a Worker saves, and says so once it has. A page
+  // that is going away may not hear back (docs/design/server-worker.md).
+  const link = localServerLink();
+  if (link !== null) {
+    link.autosave((map) => {
+      if (map !== null) Host_AutoSaveWritten(map);
+    });
     return false;
+  }
+
+  if (Host_AutoSaveServer() !== "written") return false;
+  Host_AutoSaveWritten(sv.name);
+  return true;
+}
+
+/**
+ * Host_AutoSave's server half, also run by a server in a Worker: "written"
+ * when it saved the game into the autosave slot, "same" when the slot
+ * already holds this moment (visibilitychange and pagehide both fire), null
+ * when the game can't be saved.
+ */
+export function Host_AutoSaveServer(): "written" | "same" | null {
+  if (sv.active !== true || svs.clients.length === 0) {
+    return null;
   }
   if (svs.clients[0].active !== true || svs.clients[0].spawned !== true) {
-    return false;
+    return null;
   }
 
-  if (Host_SaveRefusal() !== null) return false;
-  if (Host_SaveDeadRefusal() !== null) return false;
+  if (Host_SaveRefusal() !== null) return null;
+  if (Host_SaveDeadRefusal() !== null) return null;
 
   // visibilitychange and pagehide both fire: don't write the same moment twice
-  if (sv.name === autosave_last_name && sv.time === autosave_last_time) {
-    return false;
+  if (sv.name === autosave_saved_name && sv.time === autosave_saved_time) {
+    return "same";
   }
 
-  const autosave = clhost.autosave;
-  const slot = autosave !== null ? autosave.AUTOSAVE_SLOT : AUTOSAVE_SLOT;
-  if (Host_StoreSave(slot) !== true) return false;
+  if (Host_StoreSave(AUTOSAVE_SLOT) !== true) return null;
   Host_RequestPersistentStorage();
   // if that took the room of the save death would load, load this newer one
   if (
     sv.lastsave.startsWith(AUTOSAVE_DIR) &&
     Storage_GetSetting(SAVE_STORAGE_PREFIX + sv.lastsave) === null
-  ) sv.lastsave = slot;
+  ) sv.lastsave = AUTOSAVE_SLOT;
 
-  autosave_last_name = sv.name;
-  autosave_last_time = sv.time;
-  if (autosave !== null) {
-    autosave.Autosave_WriteMeta(Date.now(), sv.name);
-  }
-  return true;
+  autosave_saved_name = sv.name;
+  autosave_saved_time = sv.time;
+  return "written";
+}
+
+/** The autosave slot now holds a game on map: the page's record of it */
+function Host_AutoSaveWritten(map: string): void {
+  autosave_last_name = map;
+  const autosave = Host_Autosave();
+  if (autosave !== null) autosave.Autosave_WriteMeta(Date.now(), map);
 }
 
 /**
@@ -2000,7 +2088,8 @@ export function Host_AutosaveVisible() {
     autosave.Autosave_Consume();
   }
   autosave_last_name = "";
-  autosave_last_time = -1;
+  autosave_saved_name = "";
+  autosave_saved_time = -1;
 }
 
 // Host_MaybeOfferContinue
@@ -2078,7 +2167,9 @@ function Host_Loadgame_f() {
 
   const name = Cmd_Argv(1);
 
-  Con_Printf("Loading game from %s...\n", name);
+  // web-only: a server in a Worker loads it, and says so
+  const link = localServerLink();
+  if (link === null) Con_Printf("Loading game from %s...\n", name);
 
   const saveData = Storage_GetSetting(SAVE_STORAGE_PREFIX + name);
 
@@ -2142,6 +2233,14 @@ function Host_Loadgame_f() {
   }
 
   if (clhost !== null) clhost.CL_Disconnect();
+
+  if (link !== null) {
+    Host_SpawnInWorker(link, mapfilename, {
+      key: SAVE_STORAGE_PREFIX + name,
+      value: saveData,
+    });
+    return;
+  }
 
   SV_SpawnServer(mapname);
 

@@ -6,7 +6,9 @@
  * Frame textures are uploaded through `mod_shared.ts` (`gl_model_upload.ts`);
  * this module does not import `three`.
  *
- * Origin: WinQuake/gl_model.c
+ * 32-bit sprites (version 32, RGBA frames) as Quakespasm-Spiked.
+ *
+ * Origin: WinQuake/gl_model.c; Quakespasm-Spiked Quake/gl_model.c
  *
  * @module
  */
@@ -20,13 +22,14 @@ import {
   mspritegroup_t,
   SPR_GROUP,
   SPR_SINGLE,
+  SPRITE32_VERSION,
   SPRITE_VERSION,
   type spriteframetype_t,
 } from "./mod_types.ts";
-import { GL_LoadTexture } from "./mod_shared.ts";
+import { GL_LoadSpriteRGBA, GL_LoadTexture } from "./mod_shared.ts";
 import { model_state } from "./model_state.ts";
 import { Sys_Error } from "../../platform/sys.ts";
-import { COM_HostError } from "../common/common.ts";
+import { COM_HostError, Con_Printf } from "../common/common.ts";
 
 const SIZEOF_DSPRITE = 36;
 const SIZEOF_DSPRITEFRAMETYPE = 4;
@@ -39,6 +42,8 @@ interface SpriteLoadContext {
   readonly view: DataView;
   readonly bytes: Uint8Array;
   readonly byteLength: number;
+  /** Bytes a texel: 1 palette index, or 4 of RGBA in a 32-bit sprite. */
+  readonly texelBytes: 1 | 4;
 }
 
 function Mod_LoadSpriteFrame(
@@ -46,7 +51,7 @@ function Mod_LoadSpriteFrame(
   offset: number,
   framenum: number,
 ): { frame: mspriteframe_t; nextOffset: number } {
-  const { mod, view, bytes, byteLength } = ctx;
+  const { mod, view, bytes, byteLength, texelBytes } = ctx;
 
   // dspriteframe_t: int origin[2], int width, int height = 16 bytes
   if (offset + SIZEOF_DSPRITEFRAME > byteLength) {
@@ -67,7 +72,7 @@ function Mod_LoadSpriteFrame(
     );
   }
 
-  const size = width * height;
+  const size = width * height * texelBytes;
   const pixelOffset = offset + SIZEOF_DSPRITEFRAME;
   const nextOffset = pixelOffset + size;
   if (nextOffset > byteLength) {
@@ -87,15 +92,9 @@ function Mod_LoadSpriteFrame(
 
   const name = mod.name + "_" + framenum;
   const pixelData = bytes.subarray(pixelOffset, nextOffset);
-  pspriteframe.gl_texturenum = GL_LoadTexture(
-    name,
-    width,
-    height,
-    pixelData,
-    true,
-    true,
-    false,
-  );
+  pspriteframe.gl_texturenum = texelBytes === 4 ?
+    GL_LoadSpriteRGBA(name, width, height, pixelData) :
+    GL_LoadTexture(name, width, height, pixelData, true, true, false);
 
   return { frame: pspriteframe, nextOffset };
 }
@@ -174,11 +173,21 @@ export function Mod_LoadSpriteModel(mod: model_t, buffer: ArrayBuffer): void {
   //            int width, int height, int numframes, float beamlength,
   //            synctype_t synctype = 36 bytes
   const version = view.getInt32(4, true);
-  if (version !== SPRITE_VERSION) {
-    Sys_Error(
-      mod.name + " has wrong version number (" + version + " should be " +
-        SPRITE_VERSION + ")",
+  if (version !== SPRITE_VERSION && version !== SPRITE32_VERSION) {
+    // QSS: "Spike -- made this more tolerant": warn and carry on with a
+    // sprite that has no frames, so it is never drawn
+    Con_Printf(
+      "%s has wrong version number (%i should be %i)\n",
+      mod.name,
+      version,
+      SPRITE_VERSION,
     );
+    mod.cache.data = new msprite_t();
+    mod.mins.fill(0);
+    mod.maxs.fill(0);
+    mod.numframes = 0;
+    mod.type = mod_sprite;
+    return;
   }
 
   const numframes = view.getInt32(24, true);
@@ -205,7 +214,13 @@ export function Mod_LoadSpriteModel(mod: model_t, buffer: ArrayBuffer): void {
   mod.numframes = numframes;
   psprite.frames = new Array<mspriteframedesc_t>(numframes);
 
-  const ctx: SpriteLoadContext = { mod, view, bytes, byteLength };
+  const ctx: SpriteLoadContext = {
+    mod,
+    view,
+    bytes,
+    byteLength,
+    texelBytes: version === SPRITE32_VERSION ? 4 : 1,
+  };
 
   // Keep model_state.loadmodel synchronized for gl_model_upload.ts GL_LoadTexture.
   const prevLoadModel = model_state.loadmodel;

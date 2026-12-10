@@ -32,6 +32,8 @@ import { host_state } from "../../../src/core/host/host_state.ts";
 import { K_F11 } from "../../../src/platform/ports/input_port.ts";
 import { keybindings } from "../../../src/core/keys/key_tables.ts";
 import { COM_AddGameDirectory } from "../../../src/core/pak/pak.ts";
+import { r_refdef, vpn } from "../../../src/core/draw/render.ts";
+import { VectorCopy } from "../../../src/core/common/mathlib.ts";
 
 // Host_Init runs once per process; the tests share this host and run in order
 await headless_init(contentGame);
@@ -108,6 +110,26 @@ Deno.test("setpos moves the player in noclip (QS Host_SetPos_f)", () => {
   assertJson(origin(), [-16, 8.5, 280], "usage moves nothing");
 });
 
+Deno.test("name keeps Quake's high characters and drops control ones", () => {
+  const client = svs.clients[0];
+  const { name } = client;
+  const oldClient = host_state.host_client;
+  try {
+    // as the server runs a client's own command
+    host_state.host_client = client;
+    output(() =>
+      Cmd_ExecuteString(
+        'name "\xd0\x01l\x7fa\u0100\xa0\x8d"',
+        src_client,
+      )
+    );
+    assertJson(client.name, "\xd0la\xa0\x8d", "name");
+  } finally {
+    client.name = name;
+    host_state.host_client = oldClient;
+  }
+});
+
 Deno.test("setpos follows the cheat commands' deathmatch rule", () => {
   const before = origin();
   const old = qcvm.pr_global_struct.deathmatch;
@@ -142,6 +164,29 @@ Deno.test("viewpos prints the player's position and angles (QS CL_Viewpos_f)", (
     `Viewpos: (40 -24 320) ${a[0] | 0} ${a[1] | 0} ${a[2] | 0}\n`,
     "output",
   );
+});
+
+Deno.test("tracepos prints where the view hits a wall (QS CL_Tracepos_f)", () => {
+  const origin = Array.from(r_refdef.vieworg);
+  const forward = Array.from(vpn);
+  try {
+    run("setpos 40 -24 320 0 0 0", 8);
+    VectorCopy(cl_entities[cl.viewentity].origin, r_refdef.vieworg);
+    vpn.set([0, 0, -1]);
+    const down = /^Tracepos: \((-?\d+) (-?\d+) (-?\d+)\)\n$/.exec(
+      run("tracepos"),
+    );
+    assert(down !== null, "hit");
+    assertJson([+down[1], +down[2]], [40, -24], "straight down");
+    assert(+down[3] < 320, "below the start");
+
+    // a view origin in solid never sets C's endpos
+    r_refdef.vieworg.set([100000, 100000, 100000]);
+    assertJson(run("tracepos"), "Tracepos: trace didn't hit anything\n");
+  } finally {
+    r_refdef.vieworg.set(origin);
+    vpn.set(forward);
+  }
 });
 
 Deno.test("bindlist lists every binding and counts them (QS Key_Bindlist_f)", () => {

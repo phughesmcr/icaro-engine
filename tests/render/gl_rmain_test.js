@@ -112,6 +112,7 @@ function floorAt(dist, value) {
     plane: plane,
     texinfo: { vecs: [[1, 0, 0, 0], [0, 1, 0, 0]] },
     texturemins: [-64, -64],
+    lmshift: 4,
     extents: [128, 128],
     samples: new Uint8Array(9 * 9).fill(value),
     sampleOffset: 0,
@@ -209,6 +210,7 @@ function floor(rgb) {
     plane: plane,
     texinfo: { vecs: [[1, 0, 0, 0], [0, 1, 0, 0]] },
     texturemins: [-64, -64],
+    lmshift: 4,
     extents: [128, 128],
     samples: samples,
     rgbsamples: lit,
@@ -501,6 +503,35 @@ Deno.test("R_SetupAliasLighting: gl_overbright_models clamps the sum at 288 and 
   withClient({ world: floor([60]), overbright: 1 }, () => {
     const { c } = shade(aliasEntityAliasTint("progs/flame.mdl"));
     assertEqual(c[0], 60 / 200, "flame lit normally");
+  });
+});
+
+Deno.test("R_SetupAliasLighting: gl_overbright_models floors the gun and players after the dlights", () => {
+  // black, with a dlight adding 20: id's order would give 24 + 20, QuakeSpasm
+  // only lifts a sum under 72
+  const e = aliasEntityAliasTint();
+  withClient({
+    world: floor([0]),
+    viewent: e,
+    dlights: [dlightAt(0, 20)],
+    overbright: 1,
+  }, () => {
+    assertNear(shade(e).c[0], 24 / 200, 1e-9, "gun floor after the dlight");
+  });
+
+  // a dim blue dlight: channel sum 12 + 12 + 24 floors, 2 + 2 + 8 does not
+  const player = aliasEntityAliasTint();
+  player._entityIndex = 1;
+  const blue = Object.assign(dlightAt(0, 8), { color: [0.25, 0.25, 1] });
+  withClient({
+    world: floor([0]),
+    maxclients: 4,
+    dlights: [blue],
+    overbright: 1,
+  }, () => {
+    const { c } = shade(player);
+    assertNear(c[0], 6 / 200, 1e-9, "player r");
+    assertNear(c[2], 12 / 200, 1e-9, "player b");
   });
 });
 

@@ -505,7 +505,7 @@ Deno.test("game switches on Icaro's base without the registered version", async 
     cmd.Cmd_ExecuteString("game id1", cmd.src_command);
     await host_cmd.Host_GameSettled();
     assertEqual(printed.join(""), '"game" changed to "id1"\n', "printed");
-    assertEqual(JSON.stringify(switches), "[null]", "switched");
+    assertEqual(JSON.stringify(switches), "[[]]", "switched");
   } finally {
     host_cmd.Host_SetGameSwitcher(null);
     common.COM_SetContent(null);

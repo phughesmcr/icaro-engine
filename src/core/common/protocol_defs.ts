@@ -28,11 +28,11 @@ export const SV_RATE_DEFAULT = 100000;
 // - coordinates are int32 in 1/8 units (MSG_WriteCoord), not shorts, so
 //   positions past +-4096 don't wrap; the 1/8 grid prediction snaps to is
 //   unchanged;
-// - model indexes are shorts in svc_spawnbaseline, svc_spawnstatic, the
+// - model indexes are shorts in svc_spawnbaseline2, svc_spawnstatic2, the
 //   svc_clientdata weapon model and svc_playerinfo (MAX_MODELS 4096), and
-//   svc_spawnstaticsound sends a short sound index (MAX_SOUNDS 2048);
-// - svc_spawnbaseline and svc_spawnstatic send the frame as a short (Ironwail
-//   B_LARGEFRAME) and end with an alpha byte (ENTALPHA_ENCODE);
+//   svc_spawnstaticsound2 sends a short sound index (MAX_SOUNDS 2048);
+// - svc_spawnbaseline2 and svc_spawnstatic2 send the frame as a short
+//   (Ironwail B_LARGEFRAME) and end with an alpha byte (ENTALPHA_ENCODE);
 // - svc_clientdata sends Ironwail's SU_EXTEND1/SU_EXTEND2 bytes, with
 //   SU_WEAPONFRAME2 and SU_WEAPONALPHA;
 // - svc_playerinfo sends the frame and weaponframe as shorts and the
@@ -65,8 +65,12 @@ export const PROTOCOL_ICARO = 1015;
 // time its frame drew other players at (float, -1 for none), which the
 // server rewinds the player's hitscan to (sv_antilag.ts). The client reads
 // revisions 1 to 6 with one table (1 and 2 hold no svc_moveack, 1 to 3 no
-// svc_chokecount).
-export const ICARO_REVISION = 6;
+// svc_chokecount). Revisions 1 to 6 widened svc_spawnbaseline,
+// svc_spawnstatic and svc_spawnstaticsound in place, so QuakeC that writes
+// them byte by byte, in id's layout, misparsed. Revision 7 gives the three
+// back id's layout and sends the wide fields as FitzQuake's *2 messages (42 to
+// 44, ICARO_BASELINE_BITS), as QuakeSpasm does.
+export const ICARO_REVISION = 7;
 /** The most moves one clc_move carries: QW's three (CL_SendCmd) */
 export const CLC_MOVE_BACKUP = 3;
 export const ICARO_HELLO_MARKER = 0;
@@ -90,6 +94,11 @@ export const ICAP_OPTIONAL_KNOWN = Object.freeze([
 // them for demos (cl_parse.ts); the server never writes them.
 export const PROTOCOL_FITZQUAKE = 666; //johnfitz -- added new protocol for fitzquake 0.85
 export const PROTOCOL_RMQ = 999;
+
+// from Quakespasm-Spiked and FTEQW: svc_serverinfo may name protocol
+// extensions, each a mask, before the protocol number
+export const PROTOCOL_FTE_PEXT1 = 0x58455446; // "FTEX"
+export const PROTOCOL_FTE_PEXT2 = 0x32455446; // "FTE2"
 
 // PROTOCOL_RMQ protocol flags: a long after the version in svc_serverinfo
 export const PRFL_SHORTANGLE = 1 << 1;
@@ -119,6 +128,8 @@ export const U_COLORMAP = 1 << 11;
 export const U_SKIN = 1 << 12;
 export const U_EFFECTS = 1 << 13;
 export const U_LONGENTITY = 1 << 14;
+// Nehahra's, read only under protocol 15; 666 and 999 call the bit U_EXTEND1
+export const U_TRANS = 1 << 15;
 //johnfitz -- PROTOCOL_FITZQUAKE -- new bits (Ironwail protocol.h). Read only
 // under 666 and 999; Icaro's server sends no fast updates.
 export const U_EXTEND1 = 1 << 15;
@@ -174,6 +185,12 @@ export const B_LARGEMODEL = 1 << 0; // modelindex is short instead of byte
 export const B_LARGEFRAME = 1 << 1; // frame is short instead of byte
 export const B_ALPHA = 1 << 2; // 1 byte, uses ENTALPHA_ENCODE, not sent if ENTALPHA_DEFAULT
 export const B_SCALE = 1 << 3; // 1 byte, ENTSCALE_* (PROTOCOL_RMQ)
+/**
+ * The B_* byte of every svc_spawnbaseline2 and svc_spawnstatic2 Icaro's server
+ * sends: a short model index, a short frame and an alpha byte. A static's
+ * scale goes in ICARO_EXT_STATICSCALE instead of B_SCALE.
+ */
+export const ICARO_BASELINE_BITS = B_LARGEMODEL | B_LARGEFRAME | B_ALPHA;
 
 // defaults for clientinfo messages
 export const DEFAULT_VIEWHEIGHT = 22;
@@ -225,9 +242,20 @@ export const svc_finale = 31; // [string] music [string] text
 export const svc_cdtrack = 32; // [byte] track [byte] looptrack
 export const svc_sellscreen = 33;
 export const svc_cutscene = 34;
+// DarkPlaces' numbers, which Nehahra sends. The client parses and drops them
+// (Quakespasm-Spiked cl_parse.c CL_ParseServerMessage).
+export const svcdp_showpic = 35; // [string] slot [string] pic [byte] x [byte] y
+export const svcdp_hidepic = 36; // [string] slot
+// [short] kind << 14 | index [string] name; kind 0 model, 1 particle, 2 sound
+export const svcdp_precache = 54;
+// DP particle effects; [short] effect, then org, and for 60 vel and [short]
+// count. 62 starts with a [short] entity and has start and end points.
+export const svcdp_pointparticles = 60;
+export const svcdp_pointparticles1 = 61;
+export const svcdp_trailparticles = 62;
 //johnfitz -- PROTOCOL_FITZQUAKE -- new server messages (Ironwail
-// protocol.h). The client reads them under 666 and 999 only (42 was Icaro's
-// svc_playerinfo under PROTOCOL_ICARO revision 0).
+// protocol.h). The client reads them under 15, 666 and 999, not under
+// PROTOCOL_ICARO (whose revision 0 used 42 for svc_playerinfo).
 export const svc_skybox = 37; // [string] name
 export const svc_bf = 40; // no data
 export const svc_fog = 41; // [byte] density [byte] red [byte] green [byte] blue [short] time (hundredths)
@@ -336,7 +364,7 @@ export const ICARO_EXT_HEADER_BYTES = 1 + 2 + 2;
 // deltas, whose PE_* bits have no room without a new revision.
 export const ICARO_EXT_ENTSCALE = 0x0001;
 // ICARO_EXT_STATICSCALE, with ICAP_OPT_ENTSCALE: [byte scale] for the
-// svc_spawnstatic just before it, sent only when not ENTSCALE_DEFAULT
+// static entity just before it, sent only when not ENTSCALE_DEFAULT
 export const ICARO_EXT_STATICSCALE = 0x0002;
 // ICARO_EXT_LERPFINISH, with ICAP_OPT_LERPFINISH: [short entnum] [byte time]
 // pairs, time being nextthink - sv.time in 1/255 s as U_LERPFINISH's byte
@@ -428,3 +456,8 @@ export class packet_entities_t {
     return entities[i];
   }
 }
+
+// DarkPlaces' rain and snow temp entities: here with the engine, because its
+// builtins send them (the rest are in games/shared/protocol.ts)
+export const TEDP_PARTICLERAIN = 55;
+export const TEDP_PARTICLESNOW = 56;

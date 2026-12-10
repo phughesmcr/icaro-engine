@@ -171,6 +171,13 @@ export interface ModelUploader {
     keepBase: boolean,
     fence: boolean,
   ): GpuTexture | null;
+  /** Uploads a 32-bit sprite frame's RGBA pixels (`spr32`). */
+  loadSpriteRGBA(
+    name: string,
+    width: number,
+    height: number,
+    data: Uint8Array,
+  ): GpuTexture | null;
   /** Removes a disposed texture from the renderer's global texture registry. */
   unregisterTexture(texture: GpuTexture): void;
   /** Creates and attaches the fallback checkerboard GPU texture on `tx`. */
@@ -245,6 +252,15 @@ export interface ParticleSink {
   blobExplosion(org: Float32Array): void;
   lavaSplash(org: Float32Array): void;
   teleportSplash(org: Float32Array): void;
+  /** DarkPlaces rain or snow in a box (part_script.ts) */
+  particleWeather(
+    mins: Float32Array,
+    maxs: Float32Array,
+    dir: Float32Array,
+    count: number,
+    colour: number,
+    effect: "rain" | "snow",
+  ): void;
   clear(): void; // R_ClearParticles
 }
 

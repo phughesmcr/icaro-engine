@@ -23,6 +23,7 @@ import { COM_LoadFile } from "../pak/pak.ts";
 import { Cvar_RegisterVariable } from "../console/cvar.ts";
 import { Mod_LoadBrushModel } from "./mod_brush.ts";
 import { external_ents, external_vis } from "./bsp_external.ts";
+import { mod_ignorelmscale } from "./bsp_lightscale.ts";
 import { Mod_LoadAliasModel, r_enhancedmodels } from "./mod_alias.ts";
 import { Mod_LoadSpriteModel } from "./mod_sprite.ts";
 import type { ModelUploader } from "../draw/render_port.ts";
@@ -71,6 +72,7 @@ export function Mod_Init(): void {
   Cvar_RegisterVariable(r_enhancedmodels);
   Cvar_RegisterVariable(external_vis);
   Cvar_RegisterVariable(external_ents);
+  Cvar_RegisterVariable(mod_ignorelmscale);
 }
 
 /** Returns cached alias/sprite payload for `mod`, loading it on demand (`Mod_Extradata`). */

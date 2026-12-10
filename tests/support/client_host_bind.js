@@ -37,6 +37,7 @@ export function TC_ClientHost(overrides = {}) {
     CL_EstablishConnection: () => Promise.resolve(false),
     CL_NextDemo: noop,
     CL_StopPlayback: noop,
+    CL_ClearSignons: noop,
     ...overrides,
   };
 }

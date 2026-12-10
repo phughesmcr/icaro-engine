@@ -32,9 +32,60 @@ import {
 } from "./progs.ts";
 import { type EdictFieldAccessor, qcvm } from "./progs_state.ts";
 
-/** C's "%5.1f" */
+// Reads the float32 value of a bit pattern (the sign and payload of a NaN
+// come from the bits, which a JS number may not keep)
+const float32Scratch = new Float32Array(1);
+const float32Bits = new Int32Array(float32Scratch.buffer);
+
+// Number of binary digits after the point in a finite float32's exact
+// value: 0 for integers and zeros
+function fractionBits(bits: number): number {
+  const exp = (bits >>> 23) & 0xff;
+  const mant = bits & 0x7fffff;
+  if (exp === 0) { // zero or subnormal: mant * 2^-149
+    return mant === 0 ? 0 : 149 - (31 - Math.clz32(mant & -mant));
+  }
+  const sig = mant | 0x800000; // value is sig * 2^(exp - 150)
+  const k = 150 - exp - (31 - Math.clz32(sig & -sig));
+  return k > 0 ? k : 0;
+}
+
+/**
+ * C's `printf("%.*f", prec, f)` of a float32 given by its bits, for
+ * 0 <= prec <= 99, as glibc prints it: "inf", "nan" (each with its sign),
+ * and an exact tie rounded to even, where toFixed rounds it away from zero.
+ */
+export function formatFloat32Fixed(bits: number, prec: number): string {
+  const negative = bits < 0; // the sign bit, so -0 and -nan print "-"
+  if (((bits >>> 23) & 0xff) === 0xff) {
+    const name = (bits & 0x7fffff) === 0 ? "inf" : "nan";
+    return negative ? "-" + name : name;
+  }
+  float32Bits[0] = bits & 0x7fffffff;
+  const a = float32Scratch[0];
+
+  let body: string;
+  if (a >= 1e21) {
+    // toFixed switches to exponent form; a float this big is an integer
+    body = BigInt(a).toString();
+    if (prec > 0) body += "." + "0".repeat(prec);
+  } else {
+    body = a.toFixed(prec);
+    // The exact value has fractionBits decimals, the last a 5: one more than
+    // prec is a tie. toFixed chose the larger; keep the smaller if it's even.
+    if (fractionBits(bits) === prec + 1) {
+      const exact = a.toFixed(prec + 1);
+      const down = exact.slice(0, prec === 0 ? -2 : -1);
+      if ((down.charCodeAt(down.length - 1) & 1) === 0) body = down;
+    }
+  }
+  return negative ? "-" + body : body;
+}
+
+/** C's "%5.1f" of a float */
 export function PF_Format5_1f(v: number): string {
-  return v.toFixed(1).padStart(5, " ");
+  float32Scratch[0] = v;
+  return formatFloat32Fixed(float32Bits[0], 1).padStart(5, " ");
 }
 
 function ED_GlobalAtOfs(ofs: number): ddef_t | null {
@@ -149,11 +200,11 @@ export function PR_UglyValueString(
     case ev_void:
       return "void";
     case ev_float:
-      return "" + accessor.getFloat(ofs);
-    case ev_vector: {
-      const v = accessor.getVector(ofs);
-      return v[0] + " " + v[1] + " " + v[2];
-    }
+      return formatFloat32Fixed(accessor.getInt32(ofs), 6); // "%f"
+    case ev_vector: // "%f %f %f"
+      return formatFloat32Fixed(accessor.getInt32(ofs), 6) + " " +
+        formatFloat32Fixed(accessor.getInt32(ofs + 1), 6) + " " +
+        formatFloat32Fixed(accessor.getInt32(ofs + 2), 6);
 
     case ev_pointer:
     case ev_ext_integer:
