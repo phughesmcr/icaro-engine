@@ -898,7 +898,7 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 - **Content:** inferred (any map with items on moving platforms).
 - **Size:** S.
 
-#### N21. `MOVETYPE_FOLLOW` follows id's QUAKE2 code, not DP's
+#### N21. `MOVETYPE_FOLLOW` follows id's QUAKE2 code, not DP's **Fixed (#849)**
 
 - **Area:** Server. **Kind:** extension (DP semantics); QuakeSpasm and
   Ironwail not read.

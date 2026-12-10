@@ -11,6 +11,7 @@ import {
   SV_Phys_TestHooks,
   SV_Physics,
   SV_Physics_Client,
+  SV_Physics_Follow,
   SV_Physics_Pusher,
   SV_Physics_Step,
   SV_Physics_Toss,
@@ -276,6 +277,34 @@ Deno.test("SV_Physics freezes non-clients and time when sv_freezenonclients is s
   // StartFrame, the world and the client still run; entity 2 is past the cap
   assertEqual(frozen.ran, "0 0 1 1", "cvar on: only the world and clients");
   assertEqual(frozen.time, 1.1, "cvar on: time stands still");
+});
+
+// As Quakespasm-Spiked; id's QUAKE2 code only adds v_angle to the origin
+Deno.test("a MOVETYPE_FOLLOW entity turns with its aiment", () => {
+  withSavedServer(() => {
+    const edicts = setupWorld(4);
+    const restore = SV_TestState({ globals: { self: 0, other: 0, time: 0 } });
+    try {
+      const aiment = edicts[1];
+      const ent = edicts[2];
+      aiment.v.origin[0] = 100;
+      ent.v.aiment = aiment.index;
+      ent.v.view_ofs[0] = 16; // 16 ahead when attached
+      ent.v.v_angle[1] = 5;
+
+      SV_Physics_Follow(ent);
+      assertNear(ent.v.origin[0], 116, 0.001, "ahead");
+      assertNear(ent.v.angles[1], 5, 0.001, "relative yaw");
+
+      aiment.v.angles[1] = 90;
+      SV_Physics_Follow(ent);
+      assertNear(ent.v.origin[0], 100, 0.001, "x after the turn");
+      assertNear(ent.v.origin[1], 16, 0.001, "y after the turn");
+      assertNear(ent.v.angles[1], 95, 0.001, "yaw after the turn");
+    } finally {
+      restore();
+    }
+  });
 });
 
 Deno.test("movetype 11 bounces off walls, but is tossed for the rerelease's progs", () => {
