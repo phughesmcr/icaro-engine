@@ -66,7 +66,7 @@ interface WebGLLightmapBackend extends RendererBackendLike {
 export const BLOCK_WIDTH = 256;
 export const BLOCK_HEIGHT = 256;
 // Deliberate deviation, from QuakeSpasm r_brush.c: GLQuake had a fixed 64
-// blocks and Sys_Error'd "allocBlock: full" past them, which maps with many
+// blocks and Sys_Error'd "AllocBlock: full" past them, which maps with many
 // large surfaces hit now that extents go to 2000 (mod_types.ts). allocBlock
 // adds blocks on demand up to MAX_SANITY_LIGHTMAPS. MAX_LIGHTMAPS is only how
 // many blocks are allocated at start-up, so id-sized maps allocate none.
@@ -138,7 +138,7 @@ class GLRect {
 
 // Per-block state, indexed by lightmap block number. Each array holds at
 // least lightmapCount blocks; glGrowLightmaps adds more (QuakeSpasm's
-// realloc of lightmaps[] in allocBlock).
+// realloc of lightmaps[] in AllocBlock).
 /** @see WinQuake/gl_rsurf.c lightmap_polys */
 export const lightmapPolys: (glpoly_t | null)[] = [];
 /** @see WinQuake/gl_rsurf.c lightmap_modified */
@@ -415,7 +415,7 @@ function rFillSurfaceLightmap(surf: msurface_t): void {
 // R_CheckLightmapCvars
 //
 // GLQuake reads r_fullbright and gl_overbright in R_BuildLightMap and
-// r_lightmap in rBlendLightmaps, and rebuilds lightmaps when one changes
+// r_lightmap in R_BlendLightmaps, and rebuilds lightmaps when one changes
 // (QuakeSpasm's R_RebuildAllLightmaps). Here the shader reads them and the
 // styles' values from shared uniforms, so nothing is rebuilt.
 export function rUpdateLightmapUniforms(): void {

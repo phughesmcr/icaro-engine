@@ -43,8 +43,8 @@ import {
 } from "./glquake.ts";
 import {
   rBeginView,
-  rInit as R_Init_rmain,
-  rNewMap as R_NewMap_rmain,
+  rInit as rInitRmain,
+  rNewMap as rNewMapRmain,
   rRenderView,
 } from "./gl_rmain.ts";
 import { r_litwater } from "./gl_water.ts";
@@ -150,6 +150,7 @@ export function rTimeRefreshF(): void {
   );
 }
 
+/** @see WinQuake/gl_rmisc.c R_Init */
 export function rInit(): { particleTexture: THREE.DataTexture } {
   glModelUploadInit();
   // Register commands
@@ -218,12 +219,15 @@ export function rInit(): { particleTexture: THREE.DataTexture } {
   skyInit(); // johnfitz
 
   // Initialize gl_rmain scene/camera
-  R_Init_rmain();
+  rInitRmain();
 
   return { particleTexture: particleTex };
 }
 
-/** RenderSession.newMap: `cl` is the client's RenderWorld. */
+/**
+ * RenderSession.newMap: `cl` is the client's RenderWorld.
+ * @see WinQuake/gl_rmisc.c R_NewMap
+ */
 export function rNewMap(cl: RenderWorld): {
   worldEntity: Entity | null;
   skytexturenum: number;
@@ -237,7 +241,7 @@ export function rNewMap(cl: RenderWorld): {
   // clear out efrags in case the level hasn't been reloaded
   R_ClearLeafEfrags(cl.worldmodel);
 
-  R_NewMap_rmain();
+  rNewMapRmain();
 
   // identify sky texture
   let skyTexNum = -1;

@@ -206,6 +206,7 @@ export function subdividePolygon(numverts: number, verts: Float32Array): void {
  * Breaks a polygon up along axial 64 unit
  * boundaries so that turbulent and sky warps
  * can be done reasonably.
+ * @see WinQuake/gl_warp.c GL_SubdivideSurface
  */
 export function glSubdivideSurface(fa: msurface_t): void {
   warpface = fa;
@@ -264,6 +265,7 @@ interface SkyTextures {
  *
  * A Quake 64 sky (QuakeSpasm Sky_LoadTextureQ64) is 32x64: the front layer on
  * top, drawn at alpha 128 all over, and the opaque back layer below it.
+ * @see WinQuake/gl_warp.c R_InitSky
  */
 export function rInitSky(
   mt: SkyMiptex,

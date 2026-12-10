@@ -1,4 +1,4 @@
-// Origin: WinQuake/gl_rmain.c; WinQuake/glquake.h; WinQuake/r_sprite.c; QuakeSpasm Quake/gl_rmain.c; QuakeSpasm Quake/r_alias.c; QuakeSpasm Quake/r_sprite.c; Ironwail Quake/gl_rmain.c; Ironwail Quake/r_alias.c; Quakespasm-Spiked Quake/gl_rmain.c; WinQuake/gl_rmisc.c; WinQuake/gl_rsurf.c; WinQuake/r_part.c
+// Origin: WinQuake/gl_rmain.c; WinQuake/glquake.h; WinQuake/r_sprite.c; QuakeSpasm Quake/gl_rmain.c; QuakeSpasm Quake/r_alias.c; QuakeSpasm Quake/r_sprite.c; Ironwail Quake/gl_rmain.c; Ironwail Quake/r_alias.c; Quakespasm-Spiked Quake/gl_rmain.c; WinQuake/gl_rmisc.c
 // Main GL renderer, and the GL definitions.
 // gl_overbright_models: Ironwail Quake/r_alias.c (R_SetupAliasLighting)
 
@@ -63,13 +63,13 @@ import {
   vectorSubtract,
 } from "../core/common/mathlib.ts";
 import {
-  glBuildLightmaps as GL_BuildLightmaps_rsurf,
-  rCleanupWaterMeshes as R_CleanupWaterMeshes_rsurf,
-  rDrawWaterSurfaces as R_DrawWaterSurfaces_rsurf,
-  rDrawWorld as R_DrawWorld_impl,
-  rMarkLeaves as R_MarkLeaves_impl,
+  glBuildLightmaps as glBuildLightmapsRsurf,
+  rCleanupWaterMeshes as rCleanupWaterMeshesRsurf,
+  rDrawWaterSurfaces as rDrawWaterSurfacesRsurf,
+  rDrawWorld as rDrawWorldImpl,
+  rMarkLeaves as rMarkLeavesImpl,
 } from "./gl_rsurf.ts";
-import { rDrawBrushModel as R_DrawBrushModel_rsurf } from "./gl_brush.ts";
+import { rDrawBrushModel as rDrawBrushModelRsurf } from "./gl_brush.ts";
 import { rGetMirrorItems } from "./gl_mirrorchain.ts";
 import { rMirrorCleanup, rMirrorGate, rMirrorPass } from "./gl_rmirror.ts";
 import {
@@ -124,11 +124,11 @@ import { Mod_EnhancedAliasHeader } from "../core/model/mod_alias.ts";
 import {
   lightcolor,
   lightspot,
-  rAnimateLight as R_AnimateLight_impl,
+  rAnimateLight as rAnimateLightImpl,
   rDlightDistance,
   rLightPoint,
   rPushDlights,
-  rRenderDlights as R_RenderDlights_impl,
+  rRenderDlights as rRenderDlightsImpl,
   rSetDlightLimit,
 } from "./gl_rlight.ts";
 import { skyroom, skySkyRoomView } from "./gl_sky.ts";
@@ -137,13 +137,13 @@ import { _waterMeshesThisFrame } from "./gl_surf_state.ts";
 import {
   aliasLerpData,
   glDrawAliasShadow,
-  rDrawAliasModel as R_DrawAliasModel_mesh,
+  rDrawAliasModel as rDrawAliasModelMesh,
 } from "./gl_mesh.ts";
 import { rAvertexNormalDots } from "./anorm_dots.ts";
 import {
   r_particles,
   rClearParticles,
-  rDrawParticles as R_DrawParticles_impl,
+  rDrawParticles as rDrawParticlesImpl,
   rInitParticles,
   rSetParticleLimit,
   rSetParticleScene,
@@ -260,7 +260,7 @@ export function rSetFrustum(): void {
 
 /**
  * Renderer.beginView (docs/design/engine-interfaces.md 2.3): the head of C's
- * rSetupFrame that the client needs back before it draws. Returns 0 when
+ * R_SetupFrame that the client needs back before it draws. Returns 0 when
  * rRenderView would draw nothing (r_norefresh, or no world yet), so
  * vRenderView skips vSetContentsColor and vCalcBlend as rSetupFrame did.
  * Otherwise sets r_origin and the view leaf and returns the leaf's contents,
@@ -1111,6 +1111,7 @@ export function rSetupAliasLighting(
   ];
 }
 
+/** @see WinQuake/gl_rmain.c R_DrawAliasModel */
 function rDrawAliasModel(e: RenderEntity): void {
   if (!e || !e.model) return;
   // the .mdl, or its MD5 replacement (r_enhancedmodels); C casts
@@ -1139,7 +1140,7 @@ function rDrawAliasModel(e: RenderEntity): void {
     _shadevector[2] /= svLen;
   }
 
-  const mesh = R_DrawAliasModel_mesh(
+  const mesh = rDrawAliasModelMesh(
     e,
     paliashdr,
     shadedots,
@@ -1192,7 +1193,7 @@ function rDrawAliasModel(e: RenderEntity): void {
 // rDrawBrushModel (stub -- full implementation in gl_brush.ts)
 
 function rDrawBrushModel(e: RenderEntity): void {
-  R_DrawBrushModel_rsurf(e);
+  rDrawBrushModelRsurf(e);
   rEntAlphaApply(e); //johnfitz -- entity alpha (gl_entalpha.ts)
 }
 
@@ -1497,7 +1498,7 @@ export function rPolyBlend(): void {
     polyBlendCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
     const geometry = new THREE.PlaneGeometry(2, 2);
-    // toneMapped: false draws rPolyBlend's glColor4fv( vBlend ) as is, as
+    // toneMapped: false draws R_PolyBlend's glColor4fv( vBlend ) as is, as
     // GLQuake does. (The gamma cvar is gl_gamma.ts's pass, which runs after.)
     const material = glCreatePolyBlendMaterial();
     polyBlendMesh = new THREE.Mesh(geometry, material);
@@ -1668,7 +1669,7 @@ function rRenderSkyRoom(): THREE.Scene | null {
   rState.mirror = false;
   // the room's water and sky meshes stay out of the view
   _waterMeshesThisFrame.clear();
-  R_CleanupWaterMeshes_rsurf();
+  rCleanupWaterMeshesRsurf();
   // static entities are added by each world walk
   cl.numvisedicts = numvisedicts;
   // each view is a frame to the dynamic lights' marks
@@ -1779,7 +1780,7 @@ export function rRenderView(): void {
   }
 
   // Clean up water meshes AFTER rendering (they need to exist during render)
-  R_CleanupWaterMeshes_rsurf();
+  rCleanupWaterMeshesRsurf();
 
   if (r_speeds.value) {
     time2 = Sys_FloatTime();
@@ -2008,7 +2009,7 @@ export function rNewMap(): void {
   }
 
   // rebuild lightmaps
-  GL_BuildLightmaps_rsurf();
+  glBuildLightmapsRsurf();
 }
 
 // Stub functions for external dependencies
@@ -2016,31 +2017,28 @@ export function rNewMap(): void {
 
 function rAnimateLight() {
   if (r_bound.r_frame !== null) {
-    R_AnimateLight_impl(r_bound.r_frame, r_bound.r_frame.lightstyles);
+    rAnimateLightImpl(r_bound.r_frame, r_bound.r_frame.lightstyles);
   }
 }
 
 // Mod_PointInLeaf: imported from model.ts
 
-/** @see WinQuake/gl_rsurf.c R_MarkLeaves */
 function rMarkLeaves() {
-  R_MarkLeaves_impl();
+  rMarkLeavesImpl();
 }
 
-/** @see WinQuake/gl_rsurf.c R_DrawWorld */
 function rDrawWorld() {
-  R_DrawWorld_impl();
+  rDrawWorldImpl();
 }
 
-/** @see WinQuake/gl_rsurf.c R_DrawWaterSurfaces */
 function rDrawWaterSurfaces() {
-  R_DrawWaterSurfaces_rsurf();
+  rDrawWaterSurfacesRsurf();
 }
 
 function rRenderDlights() {
   if (r_bound.r_frame !== null) {
     rSetDlightLimit(rDlightCap());
-    R_RenderDlights_impl(r_bound.r_frame, rState.scene);
+    rRenderDlightsImpl(r_bound.r_frame, rState.scene);
   }
 }
 
@@ -2142,8 +2140,7 @@ export function rResetQuality(): void {
   _appliedQuality = -1;
 }
 
-/** @see WinQuake/r_part.c R_DrawParticles */
 function rDrawParticles() {
-  R_DrawParticles_impl();
+  rDrawParticlesImpl();
   rDrawScriptParticles(rState.scene);
 }

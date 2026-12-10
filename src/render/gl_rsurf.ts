@@ -355,6 +355,7 @@ export function rRecursiveWorldNode(node: mnode_t | mleaf_t | null): void {
 
 // rDrawWorld
 
+/** @see WinQuake/gl_rsurf.c R_DrawWorld */
 export function rDrawWorld(): void {
   const clRef = r_bound.r_world;
   if (!clRef || !clRef.worldmodel) return;
@@ -436,7 +437,7 @@ export function drawTextureChains(): void {
 
     // QuakeSpasm Sky_ProcessTextureChains: every sky texture's chain, not
     // only skytexturenum's (id's other sky chains reach EmitBothSkyLayers
-    // through rRenderBrushPoly, which here skips them). All sample the one
+    // through R_RenderBrushPoly, which here skips them). All sample the one
     // cloud pair, the last sky texture loaded (Sky_LoadTexture); Ironwail
     // keeps a pair per texture.
     if (s.flags & SURF_DRAWSKY) {
@@ -462,6 +463,7 @@ export function drawTextureChains(): void {
 
 // rDrawWaterSurfaces
 
+/** @see WinQuake/gl_rsurf.c R_DrawWaterSurfaces */
 export function rDrawWaterSurfaces(): void {
   const clRef = r_bound.r_world;
   rReadFrameClock();
@@ -520,6 +522,7 @@ export function rDrawWaterSurfaces(): void {
 // Cached buffer for r_novis solid visibility (matches C's static byte solid[4096])
 let _markleavesSolid = new Uint8Array(4096);
 
+/** @see WinQuake/gl_rsurf.c R_MarkLeaves */
 export function rMarkLeaves(): void {
   // r_world.worldmodel is a getter (cl_frame.ts clWorld): read it once, not
   // twice per leaf in the loop below.

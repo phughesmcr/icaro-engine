@@ -1,4 +1,4 @@
-// Origin: WinQuake/gl_model.c; WinQuake/gl_draw.c; QuakeSpasm Quake/gl_model.c; QuakeSpasm Quake/gl_texmgr.c; QuakeSpasm Quake/gl_sky.c; Ironwail Quake/gl_model.c; Ironwail Quake/gl_texmgr.c; Ironwail Quake/gl_sky.c; Quakespasm-Spiked Quake/gl_model.c; WinQuake/gl_warp.c
+// Origin: WinQuake/gl_model.c; WinQuake/gl_draw.c; QuakeSpasm Quake/gl_model.c; QuakeSpasm Quake/gl_texmgr.c; QuakeSpasm Quake/gl_sky.c; Ironwail Quake/gl_model.c; Ironwail Quake/gl_texmgr.c; Ironwail Quake/gl_sky.c; Quakespasm-Spiked Quake/gl_model.c
 // glLoadTexture, R_InitTextures, TexMgr_AlphaEdgeFix,
 // gl_texture_anisotropy and Sky_LoadTexture (via rInitSky).
 // The renderer side of model loading, split out of the model code
@@ -15,14 +15,14 @@ import {
 import { d_8to24table, vid, vid_state } from "../platform/vid_state.ts";
 import { cvarRegisterVariable, cvarSetValue } from "../core/console/cvar.ts";
 import {
-  glSubdivideSurface as GL_SubdivideSurface_warp,
+  glSubdivideSurface as glSubdivideSurfaceWarp,
   glWarpSetLoadmodel,
-  rInitSky as R_InitSky_warp,
+  rInitSky as rInitSkyWarp,
 } from "./gl_warp.ts";
 import {
-  glMakeAliasModelDisplayLists as GL_MakeAliasModelDisplayLists_mesh,
+  glMakeAliasModelDisplayLists as glMakeAliasModelDisplayListsMesh,
 } from "./gl_mesh.ts";
-import { modLoadMD5MeshModel as Mod_LoadMD5MeshModel_md5 } from "./gl_md5.ts";
+import { modLoadMD5MeshModel as modLoadMD5MeshModelMd5 } from "./gl_md5.ts";
 import { r_nolerp_list } from "../core/draw/render.ts";
 import { conPrintf } from "../core/common/common.ts";
 import {
@@ -219,17 +219,16 @@ export function glLoadTexture(
   return texture;
 }
 
-/** @see WinQuake/gl_warp.c GL_SubdivideSurface */
 export function glSubdivideSurface(s: msurface_t): void {
   glWarpSetLoadmodel(model_state.loadmodel);
-  GL_SubdivideSurface_warp(s);
+  glSubdivideSurfaceWarp(s);
 }
 
 export function glMakeAliasModelDisplayLists(
   mod: model_t,
   hdr: aliashdr_t,
 ): void {
-  GL_MakeAliasModelDisplayLists_mesh(mod, hdr);
+  glMakeAliasModelDisplayListsMesh(mod, hdr);
 }
 
 // gl_md5.ts parses the rerelease's MD5 replacement and builds its GPU data
@@ -238,10 +237,9 @@ export function modLoadMD5MeshModel(
   meshText: string,
   animText: string | null,
 ): aliashdr_t | null {
-  return Mod_LoadMD5MeshModel_md5(mod, meshText, animText);
+  return modLoadMD5MeshModelMd5(mod, meshText, animText);
 }
 
-/** @see WinQuake/gl_warp.c R_InitSky */
 export function rInitSky(tx: texture_t): void {
   const loadmodel = model_state.loadmodel;
   // QuakeSpasm Sky_LoadTexture: the solid layer is the right half and the
@@ -259,7 +257,7 @@ export function rInitSky(tx: texture_t): void {
     // QuakeSpasm Mod_LoadTextures: Sky_LoadTextureQ64 for a Quake 64 map
     quake64: loadmodel !== null && loadmodel.bspversion === BSPVERSION_QUAKE64,
   };
-  const result = R_InitSky_warp(mt, d_8to24table);
+  const result = rInitSkyWarp(mt, d_8to24table);
   if (result === null) {
     return; // as QuakeSpasm: no sky (Mod_ClearAll already cleared the last map's)
   }

@@ -435,7 +435,7 @@ export type WorldNodeMaterial = MeshBasicNodeMaterial & {
 
 /**
  * Builds the SURF_UNDERWATER vertex displacement node (WinQuake/gl_rsurf.c
- * drawGLWaterPoly):
+ * DrawGLWaterPoly):
  *   nv[0] = v[0] + 8 * sin(v[1] * 0.05 + t) * sin(v[2] * 0.05 + t)
  *   nv[1] = v[1] + 8 * sin(v[0] * 0.05 + t) * sin(v[2] * 0.05 + t)
  *   nv[2] = v[2]

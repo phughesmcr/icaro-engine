@@ -393,8 +393,8 @@ export function rMirrorPass(
   // lightmap, as in GLQuake: R_Mirror's overlay loop calls R_RenderBrushPoly,
   // which draws the texture and only chains the poly onto lightmapPolys.
   // Both R_BlendLightmaps calls (gl_rsurf.c R_DrawBrushModel :1169 and
-  // rDrawWorld :1336) have already run for the frame, and the next
-  // rDrawWorld clears the chains, so the overlay is never lightmapped.
+  // R_DrawWorld :1336) have already run for the frame, and the next
+  // R_DrawWorld clears the chains, so the overlay is never lightmapped.
   const material = _material === null ?
     (_material = glCreateMirrorMaterial(_textureMatrix)) :
     _material;

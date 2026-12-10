@@ -137,6 +137,7 @@ let tracercount = 0;
 
 /**
  * Matches gl_rmisc.c R_InitParticleTexture — 8x8 white dot with alpha diamond
+ * @see WinQuake/gl_rmisc.c R_InitParticleTexture
  */
 function rInitParticleTexture(): void {
   const dottexture = [
@@ -817,6 +818,7 @@ export function rGetParticleMaterial(): ParticleNodeMaterial {
   return pointsMaterial!; // rEnsureParticleMesh just built it
 }
 
+/** @see WinQuake/r_part.c R_DrawParticles */
 export function rDrawParticles(): void {
   const cl = r_bound.r_frame;
   if (cl === null || _scene === null) return;

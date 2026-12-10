@@ -683,7 +683,7 @@ export function rWorldSurfaceGeometry(
  * neighbouring instances (rMergeBatchDraws), not one per instance: on WebGPU
  * every instance was a draw.
  * C culls BSP nodes, not single surfaces, against the frustum (R_CullBox in
- * rRecursiveWorldNode); the whole-batch bounding-sphere test stays on.
+ * R_RecursiveWorldNode); the whole-batch bounding-sphere test stays on.
  *
  * An underwater group also turns that off: the warp moves vertices up to 8
  * units past the static bounds Three.js culls with, so culling could drop a

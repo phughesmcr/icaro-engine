@@ -1,6 +1,6 @@
 // Origin: WinQuake/gl_rsurf.c; WinQuake/gl_warp.c; QuakeSpasm Quake/gl_rmisc.c; Ironwail Quake/gl_rmisc.c; QuakeSpasm Quake/r_world.c; Ironwail Quake/r_brush.c; Ironwail Quake/gl_rmain.c
-// The turbulent branches of rRenderBrushPoly, rDrawWaterSurfaces and
-// rDrawBrushModel, and EmitWaterPolys.
+// The turbulent branches of R_RenderBrushPoly, R_DrawWaterSurfaces and
+// R_DrawBrushModel, and EmitWaterPolys.
 // Liquid alpha: QuakeSpasm Quake/gl_rmisc.c (GL_WaterAlphaForTextureType,
 // R_SetWateralpha_f), Ironwail Quake/gl_rmisc.c R_ParseWorldspawn
 // Lit water and brush liquids: QuakeSpasm Quake/r_world.c

@@ -386,7 +386,7 @@ function makeBlockSizedSurface() {
 }
 
 // gl_rsurf.c R_DrawSequentialPoly uploads a changed lightmap block itself
-// when gl_texsort is 0 (rBlendLightmaps returns early then), so dynamic lights
+// when gl_texsort is 0 (R_BlendLightmaps returns early then), so dynamic lights
 // still show on the world.
 Deno.test("gl_texsort 0 still uploads changed lightmaps", async () => {
   const { gl_texsort } = await import("../../src/render/glquake.ts");
