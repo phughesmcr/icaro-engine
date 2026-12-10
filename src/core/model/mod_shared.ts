@@ -93,6 +93,16 @@ export function Mod_LoadExternalTextureHook(
   defaultModelCache.loadExternalTexture(texture, base, glow, mask);
 }
 
+/** Delegates to the registered renderer's `loadSpriteRGBA`, or `null` on CPU-only. */
+export function GL_LoadSpriteRGBA(
+  name: string,
+  width: number,
+  height: number,
+  data: Uint8Array,
+): GpuTexture | null {
+  return defaultModelCache.loadSpriteRGBA(name, width, height, data);
+}
+
 /** Delegates to the registered renderer's `loadExternalSkin` hook. */
 export function Mod_LoadExternalSkinHook(
   texture: GpuTexture | null,

@@ -9,6 +9,9 @@ import {
   Sky_LoadSkyBoxFaces,
   Sky_NewMap,
   Sky_SkyCommand_f,
+  Sky_SkyRoomCommand_f,
+  Sky_SkyRoomView,
+  skyroom,
 } from "../../src/render/gl_sky.ts";
 import {
   COM_AddPack,
@@ -751,4 +754,50 @@ Deno.test("a brush entity's sky faces are drawn in world space", () => {
       }
     }
   });
+});
+
+// Quakespasm-Spiked gl_sky.c Sky_SkyRoomCommand_f and gl_rmain.c's camera
+Deno.test("skyroom: the worldspawn key, the command and the camera", () => {
+  const printed = [];
+  Con_SetPrintFunctions((s) => printed.push(s), () => {});
+  const command = (line) => {
+    printed.length = 0;
+    Cmd_TokenizeString(line);
+    Sky_SkyRoomCommand_f();
+    return printed.join("");
+  };
+  try {
+    Sky_NewMap('{\n"_skyroom" "100 200 300 0.5 90 0 0 1"\n}');
+    assertEqual(
+      command("skyroom"),
+      '"skyroom" is "100.000000 200.000000 300.000000 0.500000 90.000000 ' +
+        '0.000000 0.000000 1.000000"\n',
+    );
+
+    // origin + paralax * view, turned 90 degrees a second about z
+    const org = new Float32Array([10, 20, 30]);
+    const angles = new Float32Array([20, 30, 40]);
+    Sky_SkyRoomView(org, angles, 1);
+    assertEqual([...org].join(), "105,210,315");
+    assertEqual([...angles].map(Math.round).join(), "20,120,40");
+
+    // speed 0 leaves the angles; missing axis values are 0
+    command("skyroom 1 2 3");
+    angles.set([20, 30, 40]);
+    org.set([10, 20, 30]);
+    Sky_SkyRoomView(org, angles, 1);
+    assertEqual([...org].join(), "1,2,3");
+    assertEqual([...angles].join(), "20,30,40");
+
+    assert(command("skyroom 1 2").startsWith("usage: skyroom"), "usage");
+    command("skyroom off");
+    assertEqual(skyroom.enabled, false);
+    assertEqual(command("skyroom"), '"skyroom" is ""\n');
+
+    command("skyroom 1 2 3");
+    Sky_NewMap('{\n"classname" "worldspawn"\n}');
+    assertEqual(skyroom.enabled, false, "a new map has none");
+  } finally {
+    Con_SetPrintFunctions(() => {}, () => {});
+  }
 });

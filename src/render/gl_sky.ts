@@ -1,5 +1,7 @@
-// Origin: Ironwail Quake/gl_sky.c
+// Origin: Ironwail Quake/gl_sky.c; Quakespasm-Spiked Quake/gl_sky.c; Quakespasm-Spiked Quake/gl_rmain.c; Quakespasm-Spiked Quake/mathlib.c
 // Skyboxes: Sky_LoadSkyBox, Sky_NewMap, Sky_SkyCommand_f and Sky_ClearAll.
+// Skyrooms (Quakespasm-Spiked): the skyroom settings and its camera;
+// gl_rmain.ts draws it behind the sky surfaces.
 //
 // Not in WinQuake: id's GLQuake draws only the scrolling sky (gl_warp.c).
 // The skyfog part of Sky_NewMap is Sky_ParseSkyfog in gl_fog.ts, and the
@@ -19,7 +21,13 @@
 
 import { SERVER_OK } from "../platform/trust.ts";
 import * as THREE from "three";
-import { ComParser, Con_Printf } from "../core/common/common.ts";
+import { Con_Printf, Q_atof } from "../core/common/common.ts";
+import { parseWorldspawn } from "../core/common/worldspawn.ts";
+import {
+  AngleVectors,
+  RotatePointAroundVector,
+  VectorNormalize,
+} from "../core/common/mathlib.ts";
 import { Cmd_AddCommand, Cmd_Argc, Cmd_Argv } from "../core/console/cmd.ts";
 import {} from "../core/console/cvar.ts";
 import { COM_EnsureFile } from "../core/pak/pak.ts";
@@ -207,6 +215,7 @@ export function Sky_LoadSkyBox(name: string): Promise<void> {
  * otherwise).
  */
 export function Sky_ClearAll(): void {
+  skyroom.enabled = false;
   skybox_serial++;
   skybox = null;
   skybox_name = "";
@@ -223,9 +232,12 @@ export function Sky_NewMap(
   Sky_ClearAll();
 
   let name = "";
-  Sky_ParseWorldspawn(entities, (key: string, value: string) => {
+  parseWorldspawn(entities, (key: string, value: string) => {
     if (key === "sky" || key === "skyname" || key === "qlsky") {
       name = value;
+    } else if (key === "skyroom") {
+      // "_skyroom" "x y z paralax speed axis_x axis_y axis_z"
+      Sky_SetSkyRoom(value.trim().split(/\s+/));
     }
   });
 
@@ -235,43 +247,6 @@ export function Sky_NewMap(
   }
 
   return Sky_LoadSkyBox(name);
-}
-
-/**
- * The worldspawn loop of Sky_NewMap: calls fn( key, value ) for each pair,
- * the key without a leading '_' and trailing spaces
- */
-function Sky_ParseWorldspawn(
-  entities: string | null | undefined,
-  fn: (key: string, value: string) => void,
-): void {
-  if (entities === null || entities === undefined) {
-    return;
-  }
-
-  const parser = new ComParser(entities);
-  if (parser.next() === false) { // should never happen
-    return; // error
-  }
-  if (parser.token.charAt(0) !== "{") { // should never happen
-    return; // error
-  }
-  while (true) {
-    if (parser.next() === false) {
-      return; // error
-    }
-    if (parser.token.charAt(0) === "}") {
-      break; // end of worldspawn
-    }
-    const key = (parser.token.charAt(0) === "_" ?
-      parser.token.substring(1) :
-      parser.token)
-      .replace(/ +$/, "");
-    if (parser.next() === false) {
-      return; // error
-    }
-    fn(key, parser.token);
-  }
 }
 
 export function Sky_SkyCommand_f(): void {
@@ -287,10 +262,124 @@ export function Sky_SkyCommand_f(): void {
   }
 }
 
+/**
+ * The map's skyroom: a part of the world drawn behind the sky surfaces, from a
+ * camera at `origin` (x, y, z), which follows the view by `origin[3]` (paralax)
+ * and turns about the axis `orientation[0..2]` at `orientation[3]` degrees a
+ * second.
+ *
+ * @see Quakespasm-Spiked Quake/gl_sky.c skyroom_enabled, skyroom_origin,
+ * skyroom_orientation
+ */
+export const skyroom = {
+  enabled: false,
+  origin: new Float32Array(4),
+  orientation: new Float32Array(4),
+};
+
+// origin x y z paralax, then speed axis_x axis_y axis_z; the rest are 0
+function Sky_SetSkyRoom(args: readonly string[]): void {
+  const arg = (i: number) => i < args.length ? Q_atof(args[i]) : 0;
+  for (let i = 0; i < 4; i++) skyroom.origin[i] = arg(i);
+  skyroom.orientation[3] = arg(4);
+  for (let i = 0; i < 3; i++) skyroom.orientation[i] = arg(5 + i);
+  skyroom.enabled = true;
+}
+
+/** @see Quakespasm-Spiked Quake/gl_sky.c Sky_SkyRoomCommand_f */
+export function Sky_SkyRoomCommand_f(): void {
+  const argc = Cmd_Argc();
+  if (argc === 1) {
+    const o = skyroom.origin;
+    const r = skyroom.orientation;
+    const text = skyroom.enabled ?
+      [o[0], o[1], o[2], o[3], r[3], r[0], r[1], r[2]]
+        .map((x) => x.toFixed(6)).join(" ") :
+      "";
+    Con_Printf('"skyroom" is "' + text + '"\n');
+  } else if (argc >= 4 && argc <= 9) {
+    const args: string[] = [];
+    for (let i = 1; i < argc; i++) args.push(Cmd_Argv(i));
+    Sky_SetSkyRoom(args);
+  } else if (
+    argc === 2 && (Cmd_Argv(1) === "" || Cmd_Argv(1).toLowerCase() === "off")
+  ) {
+    skyroom.enabled = false;
+  } else {
+    Con_Printf(
+      "usage: skyroom origin_x origin_y origin_z paralax_scale speed " +
+        "axis_x axis_y axis_z\n",
+    );
+  }
+}
+
+const _skyForward = new Float32Array(3);
+const _skyRight = new Float32Array(3);
+const _skyUp = new Float32Array(3);
+const _skyAxis = new Float32Array(3);
+const _skyTurnedForward = new Float32Array(3);
+const _skyTurnedUp = new Float32Array(3);
+
+/**
+ * Moves a view (in place) into the skyroom.
+ *
+ * @see Quakespasm-Spiked Quake/gl_rmain.c R_RenderView
+ */
+export function Sky_SkyRoomView(
+  vieworg: Float32Array,
+  viewangles: Float32Array,
+  time: number,
+): void {
+  const o = skyroom.origin;
+  for (let i = 0; i < 3; i++) vieworg[i] = o[i] + o[3] * vieworg[i];
+
+  const speed = skyroom.orientation[3];
+  if (speed === 0) return;
+  _skyAxis[0] = skyroom.orientation[0];
+  _skyAxis[1] = skyroom.orientation[1];
+  _skyAxis[2] = skyroom.orientation[2];
+  if (_skyAxis[0] === 0 && _skyAxis[1] === 0 && _skyAxis[2] === 0) {
+    _skyAxis[2] = 1;
+  }
+  VectorNormalize(_skyAxis);
+  // the C turns the last drawn view's axes; these are this view's
+  AngleVectors(viewangles, _skyForward, _skyRight, _skyUp);
+  const degrees = speed * time;
+  RotatePointAroundVector(_skyTurnedForward, _skyAxis, _skyForward, degrees);
+  RotatePointAroundVector(_skyTurnedUp, _skyAxis, _skyUp, degrees);
+  Sky_VectorAngles(_skyTurnedForward, _skyTurnedUp, viewangles);
+}
+
+/** @see Quakespasm-Spiked Quake/mathlib.c VectorAngles */
+function Sky_VectorAngles(
+  forward: Float32Array,
+  up: Float32Array,
+  angles: Float32Array,
+): void {
+  const toDegrees = 180 / Math.PI;
+  if (forward[0] === 0 && forward[1] === 0) {
+    const sign = forward[2] > 0 ? -1 : 1;
+    angles[0] = sign * 90;
+    angles[1] = Math.atan2(sign * up[1], sign * up[0]) * toDegrees;
+    angles[2] = 0;
+    return;
+  }
+  const pitch = -Math.atan2(forward[2], Math.hypot(forward[0], forward[1]));
+  const yaw = Math.atan2(forward[1], forward[0]);
+  const sp = Math.sin(pitch), cp = Math.cos(pitch);
+  const sy = Math.sin(yaw), cy = Math.cos(yaw);
+  const left = -up[0] * sy + up[1] * cy;
+  const level = up[0] * sp * cy + up[1] * sp * sy + up[2] * cp;
+  angles[0] = pitch * toDegrees;
+  angles[1] = yaw * toDegrees;
+  angles[2] = -Math.atan2(left, level) * toDegrees;
+}
+
 /** The skybox part: r_skyfog is registered by Fog_Init (gl_fog.ts) */
 export function Sky_Init(): void {
   // SERVER_OK: AD targets.qc, Alkaline misc.qc: skybox changes
   Cmd_AddCommand("sky", Sky_SkyCommand_f, SERVER_OK);
+  Cmd_AddCommand("skyroom", Sky_SkyRoomCommand_f, SERVER_OK);
 }
 
 /**

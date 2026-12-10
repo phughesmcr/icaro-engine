@@ -313,6 +313,17 @@ export class ModelCache {
     );
   }
 
+  /** Delegates to the bound uploader's `loadSpriteRGBA`, or returns `null` in CPU-only mode. */
+  loadSpriteRGBA(
+    name: string,
+    width: number,
+    height: number,
+    data: Uint8Array,
+  ): GpuTexture | null {
+    if (this.state.uploader === null) return null;
+    return this.state.uploader.loadSpriteRGBA(name, width, height, data);
+  }
+
   /** Delegates to the bound uploader's `checkAnisotropy` (`GL_CheckAnisotropy`). */
   checkAnisotropy(maxAnisotropy: number): void {
     if (this.state.uploader === null) return;
