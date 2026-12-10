@@ -120,6 +120,18 @@ import {
   PE_SKIN,
   PE_SOLID,
   PE_UPDATE_BACKUP,
+  PEXT1_CSQC,
+  PEXT1_HLBSP,
+  PEXT1_Q2BSP,
+  PEXT1_Q3BSP,
+  PEXT2_INFOBLOBS,
+  PEXT2_MAXPLAYERS,
+  PEXT2_NEWSIZEENCODING,
+  PEXT2_PREDINFO,
+  PEXT2_PRYDONCURSOR,
+  PEXT2_REPLACEMENTDELTAS,
+  PEXT2_SETANGLEDELTA,
+  PEXT2_VOICECHAT,
   PF_ALPHA,
   PF_COMMAND,
   PF_EFFECTS,
@@ -145,6 +157,7 @@ import {
   PROTOCOL_VERSION,
   PS_BOX,
   SND_ATTENUATION,
+  SND_FTE_MOREFLAGS,
   SND_LARGEENTITY,
   SND_LARGESOUND,
   SND_VOLUME,
@@ -220,12 +233,22 @@ import {
   svc_updatename,
   svc_updatestat,
   svc_version,
+  svcdp_csqcentities,
   svcdp_hidepic,
   svcdp_pointparticles,
   svcdp_pointparticles1,
   svcdp_precache,
   svcdp_showpic,
   svcdp_trailparticles,
+  svcdp_updatestatbyte,
+  svcfte_cgamepacket,
+  svcfte_setangledelta,
+  svcfte_spawnbaseline2,
+  svcfte_spawnstatic2,
+  svcfte_updateentities,
+  svcfte_updatestatfloat,
+  svcfte_updatestatstring,
+  svcfte_voicechat,
   U_ALPHA,
   U_ANGLE1,
   U_ANGLE2,
@@ -290,6 +313,18 @@ import {
 import { vid } from "../../platform/vid_state.ts";
 import { cl_frame, cl_particles, cl_world } from "./cl_frame.ts";
 import { cl_state } from "./cl_state.ts";
+import {
+  cl_fte,
+  fteParseEntitiesUpdate,
+  fteParseSpawnBaseline,
+  fteReadAngle16,
+  fteReadBaseline,
+  fteReadUInt64,
+  fteReset,
+  fteSetStat,
+  fteSkipSoundExtras,
+  fteSyncItems,
+} from "./cl_fte.ts";
 import {
   LERP_FINISH,
   LERP_MOVESTEP,
@@ -407,6 +442,11 @@ export function CL_ParseStartSoundPacket(): void {
   const pos = _soundPos;
 
   const field_mask = msgReadByte();
+  // Quakespasm-Spiked reads these under any protocol; here only a stream with
+  // FTE extensions sets the bits
+  const more = cl_fte.pext2 !== 0 && (field_mask & SND_FTE_MOREFLAGS) !== 0 ?
+    fteReadUInt64() :
+    0;
 
   let volume;
   if (field_mask & SND_VOLUME) {
@@ -420,6 +460,9 @@ export function CL_ParseStartSoundPacket(): void {
     attenuation = msgReadByte() / 64.0;
   } else {
     attenuation = DEFAULT_SOUND_PACKET_ATTENUATION;
+  }
+  if ((cl_fte.pext2 & PEXT2_REPLACEMENTDELTAS) !== 0) {
+    fteSkipSoundExtras(field_mask, more);
   }
 
   // Ironwail cl_parse.c: large entity / large sound flags
@@ -623,21 +666,27 @@ export function CL_ParseServerInfo(): void {
   // Fitz/Ironwail accept several protocols; Icaro accepts NetQuake 15 (the
   // shareware attract demos) and its own PROTOCOL_ICARO (protocol.ts)
   let i = msgReadLong();
-  // from Quakespasm-Spiked: an FTE server names its protocol extensions first.
-  // Icaro has none of them, and each changes the stream, so only an empty mask
-  // is let past.
+  // from Quakespasm-Spiked: an FTE server, and a demo of one, names its
+  // protocol extensions first (cl_fte.ts). Masks with bits it doesn't read
+  // either are refused, since each changes the stream.
+  fteReset();
   while (i === PROTOCOL_FTE_PEXT1 || i === PROTOCOL_FTE_PEXT2) {
+    const first = i === PROTOCOL_FTE_PEXT1;
     const mask = msgReadLong();
-    if (mask !== 0) {
+    if ((mask & ~(first ? PEXT1_ACCEPTED : PEXT2_ACCEPTED)) !== 0) {
       Host_Error(
-        "Server returned FTE" + (i === PROTOCOL_FTE_PEXT1 ? 1 : 2) +
+        "Server returned FTE" + (first ? 1 : 2) +
           " protocol extensions that are not supported (0x" +
           (mask >>> 0).toString(16) + ")",
       );
     }
+    if (first) cl_fte.pext1 = mask;
+    else cl_fte.pext2 = mask;
     i = msgReadLong();
   }
-  if (CL_FindReader(i, ICARO_REVISION) === null) {
+  const pext2 = cl_fte.pext2;
+  const reader = CL_FindReader(i, ICARO_REVISION);
+  if (reader === null || (pext2 !== 0 && reader.fteHandlers === undefined)) {
     Host_Error(
       "Server returned version " + i + ", not " + CL_SUPPORTED_PROTOCOLS,
     );
@@ -679,7 +728,10 @@ export function CL_ParseServerInfo(): void {
       legacyMaxclients = marker;
     }
   }
-  CL_SetProtocol(i, protocolflags, revision);
+  CL_SetProtocol(i, protocolflags, revision, pext2);
+  cl_fte.requestResend = (pext2 & PEXT2_REPLACEMENTDELTAS) !== 0;
+  // the server's game directory, which QSS only warns about
+  if ((pext2 & PEXT2_PREDINFO) !== 0) msgReadString();
 
   // parse maxclients
   cl.maxclients = legacyMaxclients !== null ? legacyMaxclients : msgReadByte();
@@ -1621,6 +1673,8 @@ const VERSION_NETQUAKE = 1;
 const VERSION_FITZ = 2;
 /** PROTOCOL_ICARO's wide layouts (protocol.ts). Not in C. */
 const VERSION_ICARO = 3;
+/** FTE's baselines, which are entity deltas (Quakespasm-Spiked's version 6) */
+const VERSION_FTE = 6;
 
 /**
  * Ironwail added the version argument. Version 2 (FitzQuake) starts with a
@@ -1630,6 +1684,12 @@ const VERSION_ICARO = 3;
  * QuakeSpasm and QSS the byte is read whenever the bit is set.
  */
 export function CL_ParseBaseline(ent: Entity, version: number): void {
+  if (version === VERSION_FTE) {
+    const state = fteReadBaseline();
+    ent.baseline.copyFrom(state);
+    ent.emiteffectnum = state.emitEffect;
+    return;
+  }
   let bits = 0;
   if (version === VERSION_FITZ) {
     bits = msgReadByte();
@@ -2011,7 +2071,7 @@ function CL_ParsePlayerInfo() {
  * the client hands over the slot's colours, which the renderer used to read
  * from cl.scores itself.
  */
-function CL_TranslatePlayerSkin(slot: number) {
+export function CL_TranslatePlayerSkin(slot: number): void {
   if (cl_state.cl_renderer !== null) {
     cl_state.cl_renderer.session.translatePlayerSkin(
       slot,
@@ -2068,6 +2128,7 @@ export function CL_ParseStatic(version: number): void { // Ironwail added the ar
   if (i === cl_static_entities.length) cl_static_entities.push(new Entity());
   const ent = cl_static_entities[i];
   cl.num_statics++;
+  ent.emiteffectnum = 0; // an FTE baseline sets it
   CL_ParseBaseline(ent, version);
 
   // copy it to the current state
@@ -2079,7 +2140,6 @@ export function CL_ParseStatic(version: number): void { // Ironwail added the ar
   ent.effects = ent.baseline.effects;
   ent.alpha = ent.baseline.alpha; //johnfitz -- alpha (Ironwail cl_parse.c)
   ent.scale = ent.baseline.scale; // QuakeSpasm cl_parse.c
-  ent.emiteffectnum = 0;
   cl_static_scalable = ent; // ICARO_EXT_STATICSCALE may follow
   cl_static_emitter = ent; // and ICARO_EXT_STATICEFFECTS
 
@@ -2346,7 +2406,9 @@ function CL_Parse_svc_version(_cmd: number) {
   const revision = i === PROTOCOL_ICARO && cl.protocol === PROTOCOL_ICARO ?
     cl_icaro.revision :
     ICARO_REVISION;
-  if (CL_SetProtocol(i, cl_protocolflags, revision) === false) {
+  if (
+    CL_SetProtocol(i, cl_protocolflags, revision, cl_fte.pext2) === false
+  ) {
     Host_Error(
       "CL_ParseServerMessage: Server is protocol " + i + " instead of " +
         CL_SUPPORTED_PROTOCOLS,
@@ -2874,6 +2936,24 @@ function CL_ParseEntEffects(length: number) {
 }
 
 /**
+ * One entity's particle effects from an FTE delta (cl_fte.ts), which keeps
+ * them in netstate. CL_ResetEntEffects forgets them at the next serverinfo.
+ */
+export function CL_SetEntityEffects(
+  num: number,
+  trail: number,
+  emit: number,
+): void {
+  if (num >= MAX_EDICTS) return;
+  if (cl_trailnum[num] === 0 && cl_emitnum[num] === 0) {
+    if (trail === 0 && emit === 0) return;
+    cl_effects_nums[cl_effects_count++] = num;
+  }
+  cl_trailnum[num] = trail;
+  cl_emitnum[num] = emit;
+}
+
+/**
  * ICARO_EXT_STATICSCALE: the scale of the static entity just parsed
  * (QuakeSpasm's B_SCALE in svc_spawnstatic2). CL_ParseStatic linked it into
  * the world at the default scale, so it is linked again at its own size.
@@ -3075,6 +3155,106 @@ function CL_SetCoordModesIcaro(_flags: number) {
   msgState.msgAngleMode = MSG_ANGLE_8;
 }
 
+// The messages of a stream with FTE extensions (Quakespasm-Spiked cl_parse.c
+// CL_ParseServerMessage). The 15, 666 and 999 messages stay, so these add to
+// them; PROTOCOL_ICARO takes no extensions.
+
+function CL_CheckFte(bit: number, name: string): void {
+  if ((cl_fte.pext2 & bit) === 0) {
+    Host_Error("Received " + name + " but extension not active");
+  }
+}
+
+function CL_Parse_svc_time_fte(cmd: number) {
+  CL_Parse_svc_time(cmd);
+  // the server's ack of our move sequence
+  if ((cl_fte.pext2 & PEXT2_PREDINFO) !== 0) msgReadShort();
+}
+
+function CL_Parse_svc_updatestat_fte(_cmd: number) {
+  const i = msgReadByte();
+  const value = msgReadLong();
+  fteSetStat(i, value, value);
+}
+
+function CL_Parse_svcdp_updatestatbyte(_cmd: number) {
+  CL_CheckFte(PEXT2_REPLACEMENTDELTAS, "svcdp_updatestatbyte");
+  const i = msgReadByte();
+  const value = msgReadByte();
+  fteSetStat(i, value, value);
+}
+
+function CL_Parse_svcfte_updatestatfloat(_cmd: number) {
+  CL_CheckFte(PEXT2_REPLACEMENTDELTAS, "svcfte_updatestatfloat");
+  const i = msgReadByte();
+  const value = msgReadFloat();
+  fteSetStat(i, Math.trunc(value) | 0, value);
+}
+
+// CSQC's string stats: nothing here reads them
+function CL_Parse_svcfte_updatestatstring(_cmd: number) {
+  CL_CheckFte(PEXT2_REPLACEMENTDELTAS, "svcfte_updatestatstring");
+  msgReadByte();
+  msgReadString();
+}
+
+function CL_Parse_svcfte_spawnstatic2(_cmd: number) {
+  CL_CheckFte(PEXT2_REPLACEMENTDELTAS, "svcfte_spawnstatic2");
+  CL_ParseStatic(VERSION_FTE);
+}
+
+function CL_Parse_svcfte_spawnbaseline2(_cmd: number) {
+  CL_CheckFte(PEXT2_REPLACEMENTDELTAS, "svcfte_spawnbaseline2");
+  fteParseSpawnBaseline();
+}
+
+function CL_Parse_svcfte_updateentities(_cmd: number) {
+  CL_CheckFte(PEXT2_REPLACEMENTDELTAS, "svcfte_updateentities");
+  fteParseEntitiesUpdate();
+}
+
+function CL_Parse_svcfte_setangledelta(_cmd: number) {
+  for (let i = 0; i < 3; i++) {
+    cl.viewangles[i] += fteReadAngle16();
+  }
+  vectorCopy(cl.viewangles, cl.setangles);
+}
+
+// Voice chat is not played: [byte] sender, gen, seq, [short] length, data
+function CL_Parse_svcfte_voicechat(_cmd: number) {
+  CL_CheckFte(PEXT2_VOICECHAT, "svcfte_voicechat");
+  for (let i = 0; i < 3; i++) msgReadByte();
+  for (let i = msgReadShort() & 0xffff; i > 0; i--) msgReadByte();
+}
+
+// A mod's CSQC entities and events need its client program, which Icaro does
+// not run for these
+function CL_Parse_svcdp_csqcentities(_cmd: number) {
+  Host_Error("Received svc_csqcentities but unable to parse");
+}
+
+function CL_Parse_svcfte_cgamepacket(_cmd: number) {
+  Host_Error("CSQC_Parse_Event: Missing or incompatible CSQC");
+}
+
+function CL_FteHandlers(): [number, svc_handler_t][] {
+  return [
+    ...CL_NetQuakeHandlers(),
+    [svc_time, CL_Parse_svc_time_fte],
+    [svc_updatestat, CL_Parse_svc_updatestat_fte],
+    [svcdp_updatestatbyte, CL_Parse_svcdp_updatestatbyte],
+    [svcfte_updatestatfloat, CL_Parse_svcfte_updatestatfloat],
+    [svcfte_updatestatstring, CL_Parse_svcfte_updatestatstring],
+    [svcfte_spawnstatic2, CL_Parse_svcfte_spawnstatic2],
+    [svcfte_spawnbaseline2, CL_Parse_svcfte_spawnbaseline2],
+    [svcfte_updateentities, CL_Parse_svcfte_updateentities],
+    [svcfte_setangledelta, CL_Parse_svcfte_setangledelta],
+    [svcfte_voicechat, CL_Parse_svcfte_voicechat],
+    [svcdp_csqcentities, CL_Parse_svcdp_csqcentities],
+    [svcfte_cgamepacket, CL_Parse_svcfte_cgamepacket],
+  ];
+}
+
 // A protocol reader (docs/design/protocol-design.md, "Client dispatch"): the
 // protocol number, the function that sets the coordinate and angle modes
 // from the protocol flags, and the handler table. Not in C, where one switch
@@ -3086,6 +3266,8 @@ type cl_reader_t = {
   revision?: number;
   setmodes: (flags: number) => void;
   handlers: svc_handler_t[];
+  /** The table for a stream with FTE2 extensions; absent: none are read */
+  fteHandlers?: svc_handler_t[];
 };
 
 // FitzQuake 666 and RMQ 999 (Ironwail's demos and servers), read only: id's
@@ -3127,10 +3309,15 @@ const cl_reader_netquake: cl_reader_t = {
   protocol: PROTOCOL_VERSION,
   setmodes: CL_SetCoordModesFromFlags,
   handlers: CL_BuildHandlers(CL_NetQuakeHandlers(), CL_ParseFastUpdate),
+  fteHandlers: CL_BuildHandlers(CL_FteHandlers(), CL_ParseFastUpdate),
 };
 
 const cl_handlers_fitz = CL_BuildHandlers(
   CL_NetQuakeHandlers(),
+  CL_ParseFastUpdateFitz,
+);
+const cl_handlers_fitz_fte = CL_BuildHandlers(
+  CL_FteHandlers(),
   CL_ParseFastUpdateFitz,
 );
 
@@ -3139,6 +3326,7 @@ const cl_reader_fitzquake: cl_reader_t = {
   protocol: PROTOCOL_FITZQUAKE,
   setmodes: CL_SetCoordModesFromFlags,
   handlers: cl_handlers_fitz,
+  fteHandlers: cl_handlers_fitz_fte,
 };
 
 /** PROTOCOL_RMQ (999): FitzQuake's messages with svc_serverinfo's PRFL_* */
@@ -3146,6 +3334,7 @@ const cl_reader_rmq: cl_reader_t = {
   protocol: PROTOCOL_RMQ,
   setmodes: CL_SetCoordModesFromFlags,
   handlers: cl_handlers_fitz,
+  fteHandlers: cl_handlers_fitz_fte,
 };
 
 /** What every PROTOCOL_ICARO revision reads (protocol.ts) */
@@ -3261,6 +3450,13 @@ const cl_reader_icaro: cl_reader_t = {
 const CL_SUPPORTED_PROTOCOLS = PROTOCOL_VERSION + ", " + PROTOCOL_FITZQUAKE +
   ", " + PROTOCOL_RMQ + " or " + PROTOCOL_ICARO;
 
+// The FTE bits a stream may have (Quakespasm-Spiked protocol.h
+// PEXT1_ACCEPTED_CLIENT and PEXT2_ACCEPTED_CLIENT)
+const PEXT1_ACCEPTED = PEXT1_CSQC | PEXT1_HLBSP | PEXT1_Q2BSP | PEXT1_Q3BSP;
+const PEXT2_ACCEPTED = PEXT2_PRYDONCURSOR | PEXT2_VOICECHAT |
+  PEXT2_SETANGLEDELTA | PEXT2_REPLACEMENTDELTAS | PEXT2_MAXPLAYERS |
+  PEXT2_PREDINFO | PEXT2_NEWSIZEENCODING | PEXT2_INFOBLOBS;
+
 /** The PRFL_* flags CL_SetCoordModesFromFlags reads (Ironwail's list) */
 const PRFL_SUPPORTED = PRFL_SHORTANGLE | PRFL_FLOATANGLE | PRFL_24BITCOORD |
   PRFL_FLOATCOORD | PRFL_EDICTSCALE | PRFL_INT32COORD;
@@ -3302,7 +3498,7 @@ function CL_FindReader(
 // writes it. Like the coordinate modes in common.ts, it outlives
 // CL_ClearState (which zeroes cl.protocol) until the next svc_serverinfo or
 // svc_version.
-let cl_reader: cl_reader_t = cl_reader_icaro;
+let cl_handlers: svc_handler_t[] = cl_reader_icaro.handlers;
 // Ironwail's cl.protocolflags (client.ts has no field for it)
 let cl_protocolflags = 0;
 
@@ -3327,8 +3523,9 @@ export const cl_icaro: {
 /**
  * Selects the reader for `protocol` with the protocol flags `flags` (and,
  * under PROTOCOL_ICARO, `revision`, by default the one the server sends),
- * and sets cl.protocol and the coordinate and angle modes. Returns false,
- * and changes nothing, if the client can't read the protocol.
+ * and sets cl.protocol and the coordinate and angle modes. `pext2` is the
+ * stream's FTE2 extensions. Returns false, and changes nothing, if the client
+ * can't read the protocol.
  * svc_serverinfo and svc_version call it; tests and tools call it to read a
  * message without either.
  */
@@ -3336,14 +3533,15 @@ export function CL_SetProtocol(
   protocol: number,
   flags: number,
   revision = ICARO_REVISION,
+  pext2 = 0,
 ): boolean {
   const reader = CL_FindReader(protocol, revision);
-  if (reader === null) {
+  if (reader === null || (pext2 !== 0 && reader.fteHandlers === undefined)) {
     return false;
   }
+  cl_handlers = pext2 !== 0 ? reader.fteHandlers! : reader.handlers;
   cl.protocol = protocol;
   cl_protocolflags = flags;
-  cl_reader = reader;
   if (protocol === PROTOCOL_ICARO) {
     cl_icaro.revision = revision;
   }
@@ -3388,6 +3586,8 @@ export function CL_ParseServerMessage(): void {
         CL_ParseStuffText("\n");
       }
 
+      if (cl_fte.pext2 !== 0) fteSyncItems();
+
       return; // end of message
     }
 
@@ -3401,6 +3601,6 @@ export function CL_ParseServerMessage(): void {
     }
 
     // svc_serverinfo and svc_version can change the reader mid-message
-    cl_reader.handlers[cmd](cmd);
+    cl_handlers[cmd](cmd);
   }
 }
