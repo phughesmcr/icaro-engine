@@ -403,7 +403,7 @@ regressions.
 - **Size:** S. **Confidence:** read for the engines; the content is
   inferred.
 
-### V8. Player names lose Quake's high-bit characters
+### V8. Player names lose Quake's high-bit characters **Fixed (#840)**
 
 - **Where:** Server. `src/core/host/host_cmd.ts` `Host_Name_f`. Reference:
   `WinQuake/host_cmd.c` `Host_Name_f`.
