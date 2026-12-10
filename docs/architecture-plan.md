@@ -450,7 +450,8 @@ Each step is one session and one PR. Each keeps `deno task ci`,
   `PROTOCOL_ICARO` change.
 - What the game supplies is bound once, at start or at model load. No lookups by
   name and no allocations per frame.
-- Code that moves keeps its C names and its origin line.
+- Code that moves keeps its names and its origin line; renames are their own
+  PR.
 - A directory move is its own mechanical PR (AGENTS.md, Git workflow). If 10.6a
   needs code changes before its files can move, they go in a PR before it.
 - 10.4, 10.6b, 10.7, 10.8 and 10.10 need the `icaro-browser-check` skill.
