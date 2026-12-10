@@ -1,8 +1,8 @@
 // host_timescale and the console under it.
 import { assertEqual, assertNear } from "../../support/assert.js";
 import {
-  _Host_FilterTime,
-  _Host_NetFrame,
+  _hostFilterTime,
+  _hostNetFrame,
   host_maxfps,
   HOST_NETINTERVAL,
   host_timescale,
@@ -45,7 +45,7 @@ function withCvars(maxfps, timescale, fn) {
       host_timescale.string,
       host_timescale.value,
     ] = old;
-    _Host_FilterTime(1); // back to the single loop
+    _hostFilterTime(1); // back to the single loop
   }
 }
 
@@ -59,8 +59,8 @@ Deno.test("host_timescale defaults to 0, and scales the frame time past the clam
     ]
   ) {
     withCvars(72, scale, () => {
-      _Host_FilterTime(1);
-      _Host_FilterTime(0.02);
+      _hostFilterTime(1);
+      _hostFilterTime(0.02);
       assertNear(hostTiming.hostFrametime, want, 1e-12, message);
     });
   }
@@ -68,16 +68,16 @@ Deno.test("host_timescale defaults to 0, and scales the frame time past the clam
 
 Deno.test("host_timescale scales each tick in the isolated loop, not the tick rate", () => {
   withCvars(0, 2, () => {
-    _Host_FilterTime(1);
+    _hostFilterTime(1);
     if (hostTiming.hostNetinterval !== HOST_NETINTERVAL) {
       throw new Error("host_maxfps 0 did not isolate");
     }
-    _Host_NetFrame(); // drain the 1 s frame
+    _hostNetFrame(); // drain the 1 s frame
     let ticks = 0;
     for (let i = 0; i < 144; i++) {
-      _Host_FilterTime(1 / 144);
+      _hostFilterTime(1 / 144);
       const before = hostTiming.hostNetaccum;
-      _Host_NetFrame();
+      _hostNetFrame();
       if (hostTiming.hostNetaccum < before) {
         ticks++;
         assertNear(

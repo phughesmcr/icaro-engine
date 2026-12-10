@@ -121,7 +121,7 @@ stateTest(
     // Advance realtime so the offset isn't 0 (stays below len, so one wrap at most)
     const { realtime } = hostTiming;
     try {
-      host._Host_FilterTime(3.4 - hostTiming.realtime);
+      host._hostFilterTime(3.4 - hostTiming.realtime);
       const name = "An extremely long level name for scrolling";
       cl.levelname = name;
       drawn.length = 0;

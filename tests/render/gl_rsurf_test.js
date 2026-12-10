@@ -765,7 +765,7 @@ Deno.test("R_DrawWorld advances the underwater warp time from realtime", async (
   try {
     r_state.r_worldentity = { model: null, frame: 0 }; // R_Init's Entity
 
-    host._Host_FilterTime(7.25); // realtime += 7.25
+    host._hostFilterTime(7.25); // realtime += 7.25
     const expected = gl_surf_anim.R_WaterWarpTime(hostTiming.realtime);
     if (expected === oldValue) {
       throw new Error(

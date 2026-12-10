@@ -1325,6 +1325,7 @@ function SCR_DoScreenShot() {
   }
 }
 
+/** @see WinQuake/gl_screen.c SCR_BeginLoadingPlaque */
 export function scrBeginLoadingPlaque(): void {
   sStopAllSounds();
 
@@ -1350,6 +1351,7 @@ export function scrBeginLoadingPlaque(): void {
   scr_disabled_time = hostTiming.realtime;
 }
 
+/** @see WinQuake/gl_screen.c SCR_EndLoadingPlaque */
 export function scrEndLoadingPlaque(): void {
   scr_state.scr_disabled_for_loading = false;
   conClearNotify();

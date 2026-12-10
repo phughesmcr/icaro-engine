@@ -770,12 +770,12 @@ let serverprofileTimecount = 0;
 /** @see WinQuake/host.c Host_Frame */
 export function hostFrame(time: number): void {
   if (serverprofile.value === 0) {
-    _Host_Frame(time);
+    _hostFrame(time);
     return;
   }
 
   const time1 = Sys_FloatTime();
-  _Host_Frame(time);
+  _hostFrame(time);
   const time2 = Sys_FloatTime();
 
   serverprofileTimetotal += time2 - time1;
@@ -802,9 +802,10 @@ export function hostFrame(time: number): void {
 }
 
 // host.c _Host_Frame; the try/catch stands in for its setjmp(host_abortserver)
-function _Host_Frame(time: number): void {
+/** @see WinQuake/host.c _Host_Frame */
+function _hostFrame(time: number): void {
   try {
-    _Host_Frame_Internal(time);
+    _hostFrameInternal(time);
   } catch (e) {
     // Host_Error and Host_EndGame throw to recover (like C's longjmp).
     // Catch and continue to next frame. A plain Error is not one of them,
@@ -828,8 +829,8 @@ let hostSpeedsTime3 = 0;
 let autosaveOfferDone = false;
 
 /** Web-only: this frame's server tick, or -1 when it had none */
-let hostWorkertick = -1;
-let hostWorkerticker: ((frametime: number) => void) | null = null;
+let hostWorkerTick = -1;
+let hostWorkerTicker: ((frametime: number) => void) | null = null;
 
 /**
  * Web-only: on a page whose server runs in a Worker, ticker is called at the
@@ -840,7 +841,7 @@ let hostWorkerticker: ((frametime: number) => void) | null = null;
 export function hostSetWorkerTicker(
   ticker: ((frametime: number) => void) | null,
 ): void {
-  hostWorkerticker = ticker;
+  hostWorkerTicker = ticker;
 }
 
 /**
@@ -869,7 +870,7 @@ export function hostWorkerFrame(frametime: number): boolean {
 }
 
 /** Web-only: run once by the first frame that empties the command buffer */
-let hostConfigdone: (() => void) | null = null;
+let hostConfigDone: (() => void) | null = null;
 
 /**
  * Web-only: calls callback once the startup command text (quake.rc with the
@@ -880,15 +881,15 @@ let hostConfigdone: (() => void) | null = null;
 export function hostSetConfigDoneCallback(
   callback: (() => void) | null,
 ): void {
-  hostConfigdone = callback;
+  hostConfigDone = callback;
 }
 
-function _Host_Frame_Internal(time: number): void {
+function _hostFrameInternal(time: number): void {
   // keep the random time dependent
   // Math.random() is already random in JS
 
   // decide the simulation time
-  if (!_Host_FilterTime(time)) {
+  if (!_hostFilterTime(time)) {
     return; // don't run too fast, or packets will flood out
   }
 
@@ -901,9 +902,9 @@ function _Host_Frame_Internal(time: number): void {
 
   // Web-only: once quake.rc and the saved config have run (src/app/main.ts: a URL's
   // ?cfg. settings go on top of them)
-  if (hostConfigdone !== null && cbufIsEmpty()) {
-    const callback = hostConfigdone;
-    hostConfigdone = null;
+  if (hostConfigDone !== null && cbufIsEmpty()) {
+    const callback = hostConfigDone;
+    hostConfigDone = null;
     callback();
   }
 
@@ -935,9 +936,9 @@ function _Host_Frame_Internal(time: number): void {
     if (!sv.active && clhost !== null) {
       clhost.sendCmd();
     }
-    if (!sv.active) hostWorkertick = hostTiming.hostNetframetime;
+    if (!sv.active) hostWorkerTick = hostTiming.hostNetframetime;
   } else {
-    _Host_NetFrame();
+    _hostNetFrame();
   }
 
   hostTiming.hostTime += hostTiming.hostFrametime;
@@ -949,10 +950,10 @@ function _Host_Frame_Internal(time: number): void {
 
   // Web-only: the tick this frame ran for a server Worker, after the reads,
   // so what it says was read goes first (docs/design/server-worker.md)
-  if (hostWorkertick >= 0) {
-    const tick = hostWorkertick;
-    hostWorkertick = -1;
-    if (hostWorkerticker !== null) hostWorkerticker(tick);
+  if (hostWorkerTick >= 0) {
+    const tick = hostWorkerTick;
+    hostWorkerTick = -1;
+    if (hostWorkerTicker !== null) hostWorkerTicker(tick);
   }
 
   // update video
@@ -1022,13 +1023,13 @@ export function hostNetTickTime(accum: number, interval: number): number {
  * sets the frame rate and every XR frame has to be drawn. A timedemo keeps
  * the single loop, so it runs as fast as WinQuake's.
  */
-function _Host_IsXRActive() {
+function _hostIsXRActive() {
   const clhost = clientHostState.host;
   return clhost !== null && clhost.isXRActive() === true;
 }
 
 /** cls.timedemo, false with no client */
-function _Host_TimeDemo() {
+function _hostTimeDemo() {
   const clhost = clientHostState.host;
   return clhost !== null && clhost.cls.timedemo === true;
 }
@@ -1037,8 +1038,8 @@ function hostUpdateNetInterval() {
   const maxfps = host_maxfps.value;
   let interval = 0;
   if (
-    _Host_TimeDemo() === false &&
-    (maxfps > 72 || maxfps <= 0 || _Host_IsXRActive())
+    _hostTimeDemo() === false &&
+    (maxfps > 72 || maxfps <= 0 || _hostIsXRActive())
   ) {
     interval = HOST_NETINTERVAL;
   }
@@ -1062,8 +1063,9 @@ function hostUpdateNetInterval() {
 /**
  * Returns false if the time is too short to run a frame
  * (exported for tests)
+ * @see WinQuake/host.c Host_FilterTime
  */
-export function _Host_FilterTime(time: number): boolean {
+export function _hostFilterTime(time: number): boolean {
   hostTiming.realtime += time;
 
   hostUpdateNetInterval();
@@ -1073,7 +1075,7 @@ export function _Host_FilterTime(time: number): boolean {
     // QuakeSpasm clamps it to 10 or more)
     // This prevents packets from flooding out and keeps physics consistent
     if (
-      _Host_TimeDemo() === false &&
+      _hostTimeDemo() === false &&
       hostTiming.realtime - oldrealtime < 1.0 / Math.max(10, host_maxfps.value)
     ) {
       return false; // framerate is too high
@@ -1082,7 +1084,7 @@ export function _Host_FilterTime(time: number): boolean {
     // QuakeSpasm/Ironwail Host_GetFrameInterval: cap render frames at
     // host_maxfps (0 = uncapped). A WebXR session draws every XR frame.
     const maxfps = host_maxfps.value;
-    if (maxfps > 0 && _Host_IsXRActive() !== true) {
+    if (maxfps > 0 && _hostIsXRActive() !== true) {
       hostRenderaccum += time;
       const step = hostNetTickTime(
         hostRenderaccum,
@@ -1131,7 +1133,7 @@ export function _Host_FilterTime(time: number): boolean {
  * to the tick's length.
  * (exported for tests)
  */
-export function _Host_NetFrame() {
+export function _hostNetFrame() {
   let dt = hostRawframetime;
   if (dt < 0) dt = 0;
   if (dt > 0.2) dt = 0.2; // Ironwail's CLAMP( 0.0, time, 0.2 )
@@ -1173,7 +1175,7 @@ export function _Host_NetFrame() {
 
   // if running the server locally, make intentions now
   if (sv.active) {
-    _Host_SendCmd(lookframetime);
+    _hostSendCmd(lookframetime);
   }
 
   if (sv.active) {
@@ -1189,13 +1191,13 @@ export function _Host_NetFrame() {
   // if running the server remotely, send intentions now after
   // the incoming messages have been read
   if (!sv.active) {
-    _Host_SendCmd(lookframetime);
-    hostWorkertick = hostTiming.hostNetframetime;
+    _hostSendCmd(lookframetime);
+    hostWorkerTick = hostTiming.hostNetframetime;
   }
 }
 
 // clSendCmd with hostFrametime set to lookframetime
-function _Host_SendCmd(lookframetime: number): void {
+function _hostSendCmd(lookframetime: number): void {
   const clhost = clientHostState.host;
   if (clhost === null) return;
   const renderframetime = hostTiming.hostFrametime;
@@ -1210,7 +1212,7 @@ function _Host_SendCmd(lookframetime: number): void {
 // The vsprintf of Host_Error and Host_EndGame. Deviation from C: a message
 // with no arguments is left as it is, because callers join map, model and
 // player names into it, and a % in one isn't a conversion.
-function _Host_FormatMessage(format: string, args: unknown[]): string {
+function _hostFormatMessage(format: string, args: unknown[]): string {
   return args.length === 0 ? String(format) : sprintf(format, ...args);
 }
 
@@ -1221,7 +1223,7 @@ let hostErrorReentrancy = false;
 
 /** @see WinQuake/host.c Host_Error */
 export function hostError(error: string, ...args: unknown[]): never {
-  const message = _Host_FormatMessage(error, args);
+  const message = _hostFormatMessage(error, args);
 
   if (hostErrorReentrancy) {
     Sys_Error("Host_Error: recursively entered - " + message);
@@ -1281,7 +1283,7 @@ serverContext.hostShutdownServer = hostShutdownServer;
  * @see WinQuake/host.c Host_EndGame
  */
 export function hostEndGame(format: string, ...args: unknown[]): never {
-  const message = _Host_FormatMessage(format, args);
+  const message = _hostFormatMessage(format, args);
 
   conDPrintf("Host_EndGame: %s\n", message);
 
@@ -1320,19 +1322,19 @@ const _shutdownMsg = {
 // a backed-up connection to drain and 5 s more in NET_SendToAll, so it tries
 // each send once. A server Worker always does: what the page has read only
 // arrives between its frames, so it can't wait inside one.
-let hostShutdownNowait = false;
-let hostShutdownAlwaysnowait = false;
+let hostShutdownSkipWait = false;
+let hostShutdownAlwaysSkipWait = false;
 
 /**
  * Web-only: a server Worker's host never waits in hostShutdownServer
  * (docs/design/server-worker.md).
  */
 export function hostSetShutdownNoWait(nowait: boolean): void {
-  hostShutdownAlwaysnowait = nowait;
+  hostShutdownAlwaysSkipWait = nowait;
 }
 
 function hostShutdownNoWait(): boolean {
-  return hostShutdownNowait === true || hostShutdownAlwaysnowait === true;
+  return hostShutdownSkipWait === true || hostShutdownAlwaysSkipWait === true;
 }
 
 /** @see WinQuake/host.c Host_ShutdownServer */
@@ -1425,11 +1427,11 @@ export function hostPageHide() {
     return;
   }
   if (sv.active === true && svs.maxclients > 1) {
-    hostShutdownNowait = true;
+    hostShutdownSkipWait = true;
     try {
       hostShutdownServer(false);
     } finally {
-      hostShutdownNowait = false;
+      hostShutdownSkipWait = false;
     }
   }
 }

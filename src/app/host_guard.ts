@@ -63,7 +63,7 @@ export interface hostguard_externals_t {
   frame?: (time: number) => void;
   /** hostFramecount: rises with each completed frame */
   framecount?: () => number;
-  /** hostError */
+  /** @see WinQuake/host.c Host_Error */
   hostError?: (error: string) => void;
   /** Con_SafePrintf */
   print?: (fmt: string, ...args: unknown[]) => void;

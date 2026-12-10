@@ -475,7 +475,7 @@ export function edParseGlobalsFromParser(parser: ComParser): void {
     }
 
     if (!edParseEpair(qcvm.prGlobals, key, parser.token)) {
-      prHostError("ED_ParseGlobals: parse error"); // hostError as in id
+      prHostError("ED_ParseGlobals: parse error"); // Host_Error as in id
     }
   }
 }
@@ -681,7 +681,7 @@ export function edParseEdictFromParser(
     }
 
     if (!edParseEpair(ent._fieldAccessor, key, value)) {
-      prHostError("ED_ParseEdict: parse error"); // hostError as in id
+      prHostError("ED_ParseEdict: parse error"); // Host_Error as in id
     }
   }
 

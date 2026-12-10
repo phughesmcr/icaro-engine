@@ -369,6 +369,7 @@ export interface DrawVid {
 /** What Draw_SetExternals takes; each field it is given replaces the default */
 export interface DrawExternals {
   vid?: DrawVid;
+  /** @see WinQuake/host.c host_basepal */
   hostBasepal?: Uint8Array | null;
   d_8to24table?: Uint32Array | null;
   Sbar_Changed?: (() => void) | null;

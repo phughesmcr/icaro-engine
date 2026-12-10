@@ -14,8 +14,8 @@ import {
 } from "../../../src/core/client/client.ts";
 import { clState } from "../../../src/core/client/cl_state.ts";
 import {
-  _Host_FilterTime,
-  _Host_NetFrame,
+  _hostFilterTime,
+  _hostNetFrame,
   host_maxfps,
   HOST_NETINTERVAL,
   HOST_NETTICK_SLACK,
@@ -159,13 +159,13 @@ function withMaxfps(value, fn) {
   } finally {
     host_maxfps.string = oldString;
     host_maxfps.value = oldValue;
-    _Host_FilterTime(1); // back to the default's isolation state
+    _hostFilterTime(1); // back to the default's isolation state
   }
 }
 
 Deno.test("_Host_FilterTime at host_maxfps 72 (a saved WinQuake value) matches WinQuake frame for frame", () => {
   withMaxfps(72, () => {
-    _Host_FilterTime(1); // a frame always runs: realtime and oldrealtime agree
+    _hostFilterTime(1); // a frame always runs: realtime and oldrealtime agree
     let realtime = 0;
     let oldrealtime = 0;
     for (const hz of [60, 72, 90, 120, 144]) {
@@ -175,7 +175,7 @@ Deno.test("_Host_FilterTime at host_maxfps 72 (a saved WinQuake value) matches W
         if (expected) {
           oldrealtime = realtime;
         }
-        const ran = _Host_FilterTime(dt);
+        const ran = _hostFilterTime(dt);
         if (ran !== expected) {
           throw new Error(`${hz} Hz: frame ran ${ran}, WinQuake ${expected}`);
         }
@@ -195,8 +195,8 @@ Deno.test("the default host_maxfps draws every display frame and ticks the game 
   }
   withMaxfps(250, () => {
     for (const hz of [60, 72, 90, 120, 144, 165, 240]) {
-      _Host_FilterTime(1);
-      _Host_NetFrame(); // settle the carry after the long frame
+      _hostFilterTime(1);
+      _hostNetFrame(); // settle the carry after the long frame
       if (hostTiming.hostNetinterval !== I) {
         throw new Error(`${hz} Hz: isolation is off`);
       }
@@ -206,10 +206,10 @@ Deno.test("the default host_maxfps draws every display frame and ticks the game 
       let ticks = 0;
       let ticked = 0;
       for (const dt of times) {
-        if (_Host_FilterTime(dt) !== true) continue;
+        if (_hostFilterTime(dt) !== true) continue;
         frames++;
         const before = hostTiming.hostNetaccum;
-        _Host_NetFrame();
+        _hostNetFrame();
         const tick = before + dt - hostTiming.hostNetaccum;
         if (tick > 1e-9) {
           ticks++;
@@ -249,7 +249,7 @@ Deno.test("the default host_maxfps draws every display frame and ticks the game 
 Deno.test("a saved host_maxfps of 72 or below keeps the single loop", () => {
   for (const saved of [72, 60, 30]) {
     withMaxfps(saved, () => {
-      _Host_FilterTime(1);
+      _hostFilterTime(1);
       if (hostTiming.hostNetinterval !== 0) {
         throw new Error(`host_maxfps ${saved} isolated`);
       }
@@ -268,13 +268,13 @@ Deno.test("_Host_FilterTime renders up to host_maxfps once isolated", () => {
     ]
   ) {
     withMaxfps(maxfps, () => {
-      _Host_FilterTime(1);
+      _hostFilterTime(1);
       if (hostTiming.hostNetinterval !== I) {
         throw new Error(`host_maxfps ${maxfps} did not isolate`);
       }
       let frames = 0;
       for (const dt of frameTimes(hz, 0.0003, 10)) {
-        if (_Host_FilterTime(dt)) {
+        if (_hostFilterTime(dt)) {
           frames++;
         }
       }
@@ -291,15 +291,15 @@ Deno.test("_Host_FilterTime renders up to host_maxfps once isolated", () => {
 
 Deno.test("_Host_NetFrame sends one interval per tick and caps a hitch at 0.1", () => {
   withMaxfps(0, () => {
-    _Host_FilterTime(1);
-    _Host_NetFrame(); // a 1 s frame: one capped tick, carry back to an interval
+    _hostFilterTime(1);
+    _hostNetFrame(); // a 1 s frame: one capped tick, carry back to an interval
     // host_timescale_test.js counts the ticks at 144 Hz
     let ticks = 0;
     for (const dt of frameTimes(144, 0, 1)) {
-      _Host_FilterTime(dt);
+      _hostFilterTime(dt);
       const before = hostTiming.hostNetaccum;
       const renderframetime = hostTiming.hostFrametime;
-      _Host_NetFrame();
+      _hostNetFrame();
       if (hostTiming.hostNetaccum < before) {
         ticks++;
         assertNear(hostTiming.hostNetframetime, I, 1e-12, "tick length");
@@ -311,8 +311,8 @@ Deno.test("_Host_NetFrame sends one interval per tick and caps a hitch at 0.1", 
     }
     if (ticks === 0) throw new Error("no tick in a second");
 
-    _Host_FilterTime(0.25); // a hitch: Ironwail adds at most 0.2
-    _Host_NetFrame();
+    _hostFilterTime(0.25); // a hitch: Ironwail adds at most 0.2
+    _hostNetFrame();
     assertNear(hostTiming.hostNetframetime, 0.1, 0, "hitch tick");
     if (hostTiming.hostNetaccum > I + 1e-12) {
       throw new Error(`carry ${hostTiming.hostNetaccum} after the hitch`);
@@ -344,13 +344,13 @@ function turnFor(mlook) {
     cl.viewangles[1] = 0;
     let turned = 0;
     let elapsed = 0;
-    _Host_FilterTime(1);
+    _hostFilterTime(1);
     for (const dt of frameTimes(144, 0, 1)) {
-      _Host_FilterTime(dt);
+      _hostFilterTime(dt);
       elapsed += hostTiming.hostFrametime;
       const yaw = cl.viewangles[1];
       cl.movemessages = 0; // clSendMove drops the first two: nothing is sent
-      _Host_NetFrame();
+      _hostNetFrame();
       let d = yaw - cl.viewangles[1];
       if (d < 0) d += 360;
       turned += d;

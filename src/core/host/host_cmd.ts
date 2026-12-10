@@ -208,7 +208,7 @@ function hostClRate() {
 }
 
 /** The page's autosave (autosave.ts), or null */
-function hostAutosave() {
+function hostPageAutosave() {
   const clhost = clientHostState.host;
   return clhost !== null ? clhost.autosave : null;
 }
@@ -756,20 +756,20 @@ function comPathF(): void {
  * Web-only: restarts the game with the game directory dir, or with id1 alone
  * when null. The browser's reloads the page with ?game= (app/engine_start.ts).
  */
-export type HostGameswitch = (dirs: readonly string[]) => void;
+export type HostGameSwitch = (dirs: readonly string[]) => void;
 
-let hostGameswitch: HostGameswitch | null = null;
+let hostGameSwitch: HostGameSwitch | null = null;
 
-export function hostSetGameSwitcher(fn: HostGameswitch | null): void {
-  hostGameswitch = fn;
+export function hostSetGameSwitcher(fn: HostGameSwitch | null): void {
+  hostGameSwitch = fn;
 }
 
 // COM_GameDirExists is asynchronous in the browser: the check in flight
-let hostGamecheck: Promise<void> = Promise.resolve();
+let hostGameCheck: Promise<void> = Promise.resolve();
 
 /** Resolves once the last `game` command has switched or refused (tests) */
 export function hostGameSettled(): Promise<void> {
-  return hostGamecheck;
+  return hostGameCheck;
 }
 
 /** The game directory loaded after id1, or "id1" */
@@ -794,7 +794,7 @@ function hostGameNeedsRegistered(): boolean {
 /** Why `game` can't switch here at all, for the Mods menu, or null */
 export function hostGameSwitchRefusal(): string | null {
   if (hostGameNeedsRegistered()) return "Mods need the registered version.";
-  if (hostGameswitch === null) return "To switch, restart with -game <dir>.";
+  if (hostGameSwitch === null) return "To switch, restart with -game <dir>.";
   return null;
 }
 
@@ -859,7 +859,7 @@ function hostGameF(): void {
     return;
   }
 
-  const gameswitch = hostGameswitch;
+  const gameswitch = hostGameSwitch;
   if (gameswitch === null) {
     conPrintf(
       '"game" can\'t be changed while running: restart with -game <dir>\n',
@@ -867,7 +867,7 @@ function hostGameF(): void {
     return;
   }
 
-  hostGamecheck = Promise.all(dirs.map(COM_GameDirExists)).then((found) => {
+  hostGameCheck = Promise.all(dirs.map(COM_GameDirExists)).then((found) => {
     const missing = found.indexOf(false);
     if (missing !== -1) {
       conPrintf('No such game directory "%s"\n', dirs[missing]);
@@ -938,7 +938,7 @@ function hostMapF() {
 
   if (clhost !== null) clhost.cls.demonum = -1; // stop demo loop in case this fails
 
-  const autosave = hostAutosave();
+  const autosave = hostPageAutosave();
   if (autosave !== null) autosave.Autosave_Consume(); // web-only: a new game replaces the autosave's game (autosave.ts)
 
   if (clhost !== null) clhost.clDisconnect();
@@ -2155,7 +2155,7 @@ export function hostAutoSaveServer(): "written" | "same" | null {
 /** The autosave slot now holds a game on map: the page's record of it */
 function hostAutoSaveWritten(map: string): void {
   autosaveLastName = map;
-  const autosave = hostAutosave();
+  const autosave = hostPageAutosave();
   if (autosave !== null) autosave.Autosave_WriteMeta(Date.now(), map);
 }
 
@@ -2166,7 +2166,7 @@ function hostAutoSaveWritten(map: string): void {
 export function hostAutosaveVisible() {
   // Only the autosave this page wrote: one left by an earlier page waits
   // for the Continue offer, even if the player switches tabs first
-  const autosave = hostAutosave();
+  const autosave = hostPageAutosave();
   if (autosaveLastName !== "" && autosave !== null) {
     autosave.Autosave_Consume();
   }
@@ -2187,7 +2187,7 @@ export function hostMaybeOfferContinue() {
   offerFrames++;
 
   if (web_autosave.value === 0) return true; // autosave is off: offer nothing
-  const autosave = hostAutosave();
+  const autosave = hostPageAutosave();
   if (autosave === null) {
     return true;
   }

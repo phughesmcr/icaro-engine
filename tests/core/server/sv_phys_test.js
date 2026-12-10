@@ -1094,7 +1094,7 @@ Deno.test("SV_MoveType truncates a QuakeC movetype as C's (int) does", () => {
 });
 
 // Quakespasm-Spiked's SV_WalkMove tests the walker's own FL_WATERJUMP, where
-// id's tests svPlayer, the last client svRunClients ran
+// id's tests sv_player, the last client svRunClients ran
 Deno.test("SV_WalkMove's water jump is the walker's own, with or without an sv_player", () => {
   withSavedServer(() => {
     const edicts = setupWorld(4);

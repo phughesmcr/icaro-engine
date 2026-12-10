@@ -65,8 +65,8 @@ import {
 } from "../../../src/core/client/cl_pred.ts";
 import { read as readNetplay } from "../../../src/app/dev/netplay.ts";
 import {
-  _Host_FilterTime,
-  _Host_NetFrame,
+  _hostFilterTime,
+  _hostNetFrame,
   host_maxfps,
   host_timescale,
 } from "../../../src/core/host/host.ts";
@@ -724,10 +724,10 @@ function setCvar(v, value) {
 
 // Runs one network frame of dt real seconds and returns the stored msec
 function sendFrame(dt) {
-  _Host_FilterTime(dt);
+  _hostFilterTime(dt);
   cl.movemessages = 0; // clSendMove drops the first two: nothing is sent
   const before = clGetOutgoingSequence();
-  _Host_NetFrame();
+  _hostNetFrame();
   if (clGetOutgoingSequence() === before) {
     throw new Error("no command stored");
   }
@@ -749,7 +749,7 @@ function withConnected(fn) {
     cls.state = ca_connected;
     cls.signon = SIGNONS;
     setCvar(host_maxfps, 0);
-    _Host_FilterTime(1);
+    _hostFilterTime(1);
     fn();
   } finally {
     cls.state = old.state;
@@ -758,7 +758,7 @@ function withConnected(fn) {
     cl.cmd = old.cmd;
     setCvar(host_maxfps, Number(old.maxfps));
     setCvar(host_timescale, Number(old.timescale));
-    _Host_FilterTime(1);
+    _hostFilterTime(1);
     unbind();
   }
 }
