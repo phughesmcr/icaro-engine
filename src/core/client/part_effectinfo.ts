@@ -81,7 +81,14 @@ function finishBlock(b: Block): void {
   const t = b.type;
   t.alphaChange = b.alphaChange;
   t.alphaDelta = true;
-
+  // sizes below are as drawn: no growing with distance
+  t.scaleFactor = 1;
+  t.die = b.die ??
+    (t.alphaChange !== 0 ? (t.alpha + t.alphaRand) / -t.alphaChange : 15);
+  // a block that draws nothing may still light
+  if (t.lightDecay !== 0 && t.lightTime === 0) {
+    t.lightTime = t.lightRadius / t.lightDecay;
+  }
   if (t.invisible) return;
   let size = 1;
   if (t.flat) {
@@ -98,12 +105,6 @@ function finishBlock(b: Block): void {
   // and QSS's scalefactor of 2, taken into the size
   t.scale *= size * 2;
   t.scaleRand *= size * 2;
-
-  t.die = b.die ??
-    (t.alphaChange !== 0 ? (t.alpha + t.alphaRand) / -t.alphaChange : 15);
-  if (t.lightDecay !== 0 && t.lightTime === 0) {
-    t.lightTime = t.lightRadius / t.lightDecay;
-  }
 }
 
 function setVec(out: Float32Array, a: number, b: number, c: number): void {

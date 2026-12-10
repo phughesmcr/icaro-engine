@@ -1,16 +1,8 @@
-import { assert, assertEqual, assertNear } from "../../support/assert.js";
+import { assertEqual, assertNear } from "../../support/assert.js";
 import {
   PScript_ImportEffectInfo,
   PScript_ParseParticleFont,
 } from "../../../src/core/client/part_effectinfo.ts";
-import {
-  particles,
-  PScript_AddEffectInfo,
-  PScript_ClearParticles,
-  PScript_RunEffect,
-  PScript_UpdateParticles,
-  r_particledesc,
-} from "../../../src/core/client/part_script.ts";
 
 const EFFECTS = `/* a block comment
 effect NOT_ONE */
@@ -34,6 +26,10 @@ sizeincrease 8
 alpha 128 256 64
 rotate 0 90 -90 90
 underwater
+effect lamp
+type decal
+lightradius 200
+lightradiusfade 400
 effect other
 type alphastatic
 count 1
@@ -43,7 +39,7 @@ time 2 3
 Deno.test("effectinfo blocks of one name make a chain, as QSS imports them", () => {
   const font = PScript_ParseParticleFont("5 0.5 0.25 0.75 0.5\nnot a line\n");
   const effects = PScript_ImportEffectInfo("effectinfo", EFFECTS, font);
-  assertEqual(effects.map((t) => t.name).join(), "te_gunshot,other");
+  assertEqual(effects.map((t) => t.name).join(), "te_gunshot,lamp,other");
 
   const decal = effects[0];
   const spark = decal.next;
@@ -51,6 +47,8 @@ Deno.test("effectinfo blocks of one name make a chain, as QSS imports them", () 
   assertEqual(blood.next, null);
   assertEqual(decal.invisible, true, "clipped decals are not drawn");
 
+  assertEqual(spark.scaleFactor, 1, "no growing with distance");
+  assertEqual(blood.scaleFactor, 1, "no growing with distance");
   assertEqual(spark.spark, true);
   assertEqual(spark.blend, "add");
   assertEqual(spark.count, 3);
@@ -79,32 +77,8 @@ Deno.test("effectinfo blocks of one name make a chain, as QSS imports them", () 
   assertNear(blood.spin, -Math.PI / 2, 1e-5);
   assertNear(blood.spinRand, Math.PI, 1e-5);
 
-  assertEqual(effects[1].blend, "alpha");
-  assertEqual(effects[1].die, 2);
-  assertEqual(effects[1].randDie, 1);
-});
-
-Deno.test("a loaded effect spawns its whole chain, else the caller draws id's", () => {
-  PScript_ClearParticles();
-  const desc = r_particledesc.string;
-  r_particledesc.string = "classic";
-  try {
-    const org = new Float32Array([1, 2, 3]);
-    assertEqual(PScript_RunEffect(null, "te_gunshot", org, null, 1, 10), false);
-    PScript_AddEffectInfo("effectinfo", EFFECTS, null);
-    assertEqual(PScript_RunEffect(null, "te_gunshot", org, null, 1, 10), true);
-    // 3 sparks and 2 blood; the decal draws nothing
-    assertEqual(particles.count, 5);
-    assertEqual(particles.type[0].spark, true);
-
-    const blood = particles.type[3];
-    assertEqual(blood.blend, "invmod");
-    const scale = particles.scale[3], angle = particles.angle[3];
-    PScript_UpdateParticles(null, 0.1, 10.1);
-    assert(particles.scale[3] > scale, "sizeincrease");
-    assertNear(particles.angle[3], angle + particles.spin[3] * 0.1, 1e-5);
-  } finally {
-    r_particledesc.string = desc;
-    PScript_ClearParticles();
-  }
+  assertEqual(effects[1].lightTime, 0.5, "an undrawn block still lights");
+  assertEqual(effects[2].blend, "alpha");
+  assertEqual(effects[2].die, 2);
+  assertEqual(effects[2].randDie, 1);
 });

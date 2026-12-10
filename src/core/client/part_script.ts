@@ -406,7 +406,7 @@ function inFluid(world: model_t, point: Float32Array): boolean {
  */
 function runEffect(
   org: Float32Array,
-  dir: Float32Array,
+  dir: Float32Array | null,
   count: number,
   type: ParticleType,
   palette: number,
@@ -439,7 +439,7 @@ function spawnLight(org: Float32Array, t: ParticleType, time: number): void {
 /** One type's particles */
 function spawn(
   org: Float32Array,
-  dir: Float32Array,
+  dir: Float32Array | null,
   count: number,
   t: ParticleType,
   colorIndex: number,
@@ -447,11 +447,13 @@ function spawn(
 ): void {
   const pcount = t.countExtra +
     count * (t.count + t.countRand * Math.random());
-  const dirLength = Math.hypot(dir[0], dir[1], dir[2]);
+  const dirLength = dir === null ? 0 : Math.hypot(dir[0], dir[1], dir[2]);
+  // veladd goes by dir's length; without a dir it is taken as it is
+  const velScale = dir === null ? 1 : dirLength;
 
   // axis 2 is dir, or straight down without one
   let ax = 0, ay = 0, az = -1;
-  if (dirLength > 0) {
+  if (dir !== null && dirLength > 0) {
     ax = dir[0] / dirLength;
     ay = dir[1] / dirLength;
     az = dir[2] / dirLength;
@@ -499,7 +501,7 @@ function spawn(
     }
     const orgAdd = t.orgAdd + Math.random() * t.randomOrgAdd +
       sz * t.areaSpreadVert;
-    const velAdd = (t.velAdd + Math.random() * t.randomVelAdd) * dirLength;
+    const velAdd = (t.velAdd + Math.random() * t.randomVelAdd) * velScale;
     const x = sx * t.areaSpread, y = sy * t.areaSpread;
     const vx = sx * t.spawnVel, vy = sy * t.spawnVel;
     const vz = velAdd + sz * t.spawnVelVert;
@@ -579,9 +581,7 @@ export function PScript_RunEffect(
   PScript_EnsureConfigs(world);
   const t = PScript_FindParticleType(name);
   if (t === null) return false;
-  if (dir === null) _dir.fill(0);
-  else _dir.set(dir);
-  runEffect(org, _dir, count, t, -1, time);
+  runEffect(org, dir, count, t, -1, time);
   return true;
 }
 
@@ -711,7 +711,8 @@ export function PScript_UpdateParticles(
     p.angle[n] += p.spin[n] * frametime;
 
     if (world === null) continue;
-    if (t.notUnderwater && underwater(world, o)) {
+    // effectinfo's is only checked at the spawn, as QSS checks it
+    if (t.notUnderwater && !t.atlas && underwater(world, o)) {
       remove(n);
       continue;
     }
