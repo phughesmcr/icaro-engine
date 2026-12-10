@@ -26,7 +26,7 @@ import {
 } from "../model/bspfile.ts";
 
 /** @see Quakespasm-Spiked Quake/r_part_fte.c r_particledesc */
-export const r_particledesc = new cvar_t("r_particledesc", "classic", true);
+export const r_particledesc = new cvar_t("r_particledesc", "classic");
 
 /** Live scripted particles at most (their own pool, apart from id's) */
 export const MAX_SCRIPT_PARTICLES = 8192;
@@ -77,11 +77,22 @@ export class ParticleType {
   clipType: string | null = null;
   notUnderwater = false;
 
-  constructor(readonly config: string, readonly name: string) {}
+  /** "config.name", the key it is stored and referred to by */
+  readonly key: string;
+
+  constructor(readonly config: string, readonly name: string) {
+    this.key = config + "." + name;
+  }
 }
 
 /** Loaded types by "config.name" in lower case, in load order */
 const types = new Map<string, ParticleType>();
+
+/** The weather type for each effect and colour, looked up once */
+const weatherTypes = new Map<
+  number,
+  { type: ParticleType | null; palette: boolean }
+>();
 
 /** "config.name", where a dotted name carries its own config */
 function typeKey(config: string, name: string): string {
@@ -221,7 +232,7 @@ function parseKey(t: ParticleType, key: string, args: string[]): void {
       break;
     case "clipbounce":
       t.clipBounce = a;
-      if (a < 0 && t.clipType === null) t.clipType = t.config + "." + t.name;
+      if (a < 0 && t.clipType === null) t.clipType = t.key;
       break;
     case "clipcount":
       t.clipCount = a;
@@ -296,10 +307,12 @@ export function PScript_ParseParticleEffectFile(
       pending = named ? tokens[1] : null;
     }
   }
+  weatherTypes.clear();
 }
 
-/** The configs the types were loaded for: r_particledesc and the map's */
-let loadedFor: string | null = null;
+/** What the types were loaded for: r_particledesc's value and the map */
+let loadedDesc: string | null = null;
+let loadedWorld: model_t | null = null;
 let loadGeneration = 0;
 
 async function loadConfigs(
@@ -327,13 +340,14 @@ async function loadConfigs(
  * @see Quakespasm-Spiked Quake/r_part_fte.c R_ParticleDesc_Callback
  */
 function ensureConfigs(world: model_t | null): void {
+  const desc = r_particledesc.string;
+  if (desc === loadedDesc && world === loadedWorld) return;
+  PScript_ClearParticles();
+  loadedDesc = desc;
+  loadedWorld = world;
   const map = world === null ?
     "" :
     world.name.slice(world.name.lastIndexOf("/") + 1).replace(/\.\w+$/, "");
-  const wanted = r_particledesc.string + "|" + map;
-  if (wanted === loadedFor) return;
-  PScript_ClearParticles();
-  loadedFor = wanted;
   const names = r_particledesc.string.split(/\s+/).filter((n) => n !== "");
   if (map !== "") names.push("map_" + map);
   loadConfigs(names, loadGeneration).catch((e) =>
@@ -361,7 +375,9 @@ export function PScript_ClearParticles(): void {
   particles.count = 0;
   particles.type.fill(null);
   types.clear();
-  loadedFor = null;
+  weatherTypes.clear();
+  loadedDesc = null;
+  loadedWorld = null;
   loadGeneration++;
 }
 
@@ -493,6 +509,23 @@ function runEffect(
 
 const _org = new Float32Array(3);
 
+/** `palette`: the type is not this colour's own, so the caller's colours it */
+function findWeatherType(
+  effect: "rain" | "snow",
+  colour: number,
+): { type: ParticleType | null; palette: boolean } {
+  const id = colour * 2 + (effect === "snow" ? 1 : 0);
+  let found = weatherTypes.get(id);
+  if (found === undefined) {
+    const own = PScript_FindParticleType(`te_${effect}_${colour}`);
+    const type = own ?? PScript_FindParticleType(`te_${effect}`) ??
+      PScript_FindParticleType("pe_default");
+    found = { type, palette: own === null };
+    weatherTypes.set(id, found);
+  }
+  return found;
+}
+
 /**
  * DarkPlaces rain or snow: `count` particles at random in the box. The type is
  * `te_<effect>_<colour>`, else `te_<effect>`, else `pe_default`, the latter
@@ -510,14 +543,10 @@ export function PScript_RunParticleWeather(
   time: number,
 ): void {
   ensureConfigs(world);
-  let colorIndex = -1;
-  let t = PScript_FindParticleType(`te_${effect}_${colour}`);
-  if (t === null) {
-    t = PScript_FindParticleType(`te_${effect}`) ??
-      PScript_FindParticleType("pe_default");
-    colorIndex = colour;
-  }
+  const found = findWeatherType(effect, colour);
+  const t = found.type;
   if (t === null) return;
+  const colorIndex = found.palette ? colour : t.colorIndex;
 
   // QSS calls the effect once per particle: count * type.count of them
   const calls = count * t.count;
@@ -527,14 +556,7 @@ export function PScript_RunParticleWeather(
     for (let j = 0; j < 3; j++) {
       _org[j] = mins[j] + Math.random() * (maxs[j] - mins[j]);
     }
-    runEffect(
-      _org,
-      _dir,
-      1 / t.count,
-      t,
-      colorIndex >= 0 ? colorIndex : t.colorIndex,
-      time,
-    );
+    runEffect(_org, _dir, 1 / t.count, t, colorIndex, time);
   }
 }
 
@@ -639,7 +661,7 @@ export function PScript_UpdateParticles(
 
     if (t.clipBounce < 0) {
       remove(n);
-    } else if (t.clipType === t.config + "." + t.name) {
+    } else if (t.clipType === t.key) {
       const into = (p.vel[o] * _normal[0] + p.vel[o + 1] * _normal[1] +
         p.vel[o + 2] * _normal[2]) * -t.clipBounce;
       for (let j = 0; j < 3; j++) {

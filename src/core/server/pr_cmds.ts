@@ -395,7 +395,7 @@ function sendWeather(type: number): void {
   if (count < 1 || datagram.cursize > datagram.maxsize - 43) return;
   MSG_WriteByte(datagram, svc_temp_entity);
   MSG_WriteByte(datagram, type);
-  for (const parm of [OFS_PARM0, OFS_PARM1, OFS_PARM2]) {
+  for (let parm = OFS_PARM0; parm <= OFS_PARM2; parm += 3) {
     const v = G_VECTOR(parm);
     for (let i = 0; i < 3; i++) MSG_WriteCoord(datagram, v[i]);
   }
