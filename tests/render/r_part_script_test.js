@@ -65,7 +65,7 @@ Deno.test("a colour a ramp or delta took out of range is clamped, not wrapped", 
     cl.oldtime = cl.time = 10;
     spawn(1);
     particles.rgba.set([-0.5, 2, 0.5, 1]);
-    R_DrawScriptParticles(scene);
+    rDrawScriptParticles(scene);
     let tint = null;
     scene.traverse((o) => {
       tint ??= o.geometry?.getAttribute("tint")?.array ?? null;
