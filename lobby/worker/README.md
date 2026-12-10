@@ -102,9 +102,6 @@ allowance. Cloudflare also says
 its analytics aren't the measure it bills by, and the allowance is shared with
 Realtime SFU, which this doesn't count.
 
-Deploy the client before, or with, the Worker: an older client doesn't renew, so
-its relayed connections would drop after about an hour.
-
 ## Abuse limits
 
 Three layers, from the edge in:
