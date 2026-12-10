@@ -104,6 +104,14 @@ export interface ServerWorkerMounts {
   readonly looseDirs: readonly string[];
 }
 
+/**
+ * How long a tick may go unanswered, in seconds of page frames, before the
+ * Worker counts as hung; and while it loads a map, as long as gl_screen.c
+ * SCR_UpdateScreen keeps a loading plaque up.
+ */
+const SW_HUNG_S = 5;
+const SW_LOADING_HUNG_S = 60;
+
 /** A started Worker, ready for the page's Host_Init. */
 export interface ServerWorker {
   /** Before Host_Init: the driver, the view and link, the ticker. */
@@ -233,6 +241,10 @@ function createServerWorker(
   // a burst of them; at most _Host_FilterTime's 0.1 s at once
   let tickTime = 0;
   let tickAwaited = false;
+  // seconds of page frames the awaited tock is late by
+  let silent = 0;
+  // a map loads there: its answer takes longer
+  let loading = false;
   const tickClient = {
     inGame: false,
     signedOn: false,
@@ -285,7 +297,20 @@ function createServerWorker(
   const ticker = (frametime: number): void => {
     if (stopped === true) return;
     tickTime += frametime;
-    if (tickAwaited === false) sendTick();
+    if (tickAwaited === false) {
+      silent = 0;
+      sendTick();
+      return;
+    }
+    // Frames of this page, not clock time: after the page itself stalls or
+    // sleeps, the tock is read before this adds up
+    silent += frametime > 0.1 ? 0.1 : frametime;
+    const limit = loading === true ? SW_LOADING_HUNG_S : SW_HUNG_S;
+    if (silent >= limit) {
+      // one that woke later mustn't write saves or bring the server back
+      worker.terminate();
+      serverStopped("no answer for " + limit + " s");
+    }
   };
 
   const serverStopped = (why: string): void => {
@@ -360,6 +385,10 @@ function createServerWorker(
     switch (message.t) {
       case "tock":
         tickAwaited = false;
+        loading = false;
+        return;
+      case "loading":
+        loading = true;
         return;
       case "print":
         conPrintf("%s", message.text);
