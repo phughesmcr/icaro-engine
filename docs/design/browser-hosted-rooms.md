@@ -328,7 +328,7 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
   codes without 0, O, 1 or I, so they never collide with the Deno lobby's
   6-character codes, and an ended one's code doesn't make the Deno lobby
   re-create it. `LOBBY_LIST` lists them only when its payload is
-  `{ "rtc": true }`, since older clients would look for a port. A joiner may
+  `{ "rtc": true }`, since clients that can't join them would look for a port. A joiner may
   signal only the room it joined, a host only that room's joiners, and failed
   joins of browser-room codes are rate limited per IP. ICE servers (and TURN
   credentials) go to a client that has just hosted or joined, again to a live
@@ -397,8 +397,7 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
     stay, so nothing reconnects and queued reliable messages are not lost.
   - By then the lobby socket is gone, so the offer, answer and candidates cross
     the reliable channel as string messages `{ kind, id, data }` (game packets
-    are binary). Both ends must have said `restart: true` in the first offer and
-    answer; an older build gets the behaviour without restarts.
+    are binary).
   - A joiner also restarts when its connection stays `disconnected` for 3 s or
     turns `failed`. Either end then waits 10 s for a `failed` connection to come
     back before closing it, after which the joiner reconnects as below.
