@@ -767,7 +767,7 @@ server still hosts 16.
 
 Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 
-#### N15. Point particles and scripted effects **Partly fixed (#878, #884, #886, #887, #889, #892, #893, #909, #912, #916)**: decals and sky-surface rain are not drawn
+#### N15. Point particles and scripted effects **Partly fixed (#878, #884, #886, #887, #889, #892, #893, #909, #912, #916)**: sky-surface rain is not drawn
 
 - **Area:** QuakeC, Client and Renderer. **Kind:** extension. Merges the
   QuakeC (`FTE_SV_POINTPARTICLES`, `DP_ENT_TRAILEFFECTNUM`) and renderer
@@ -825,6 +825,10 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
   a textured one's s runs across the whole atlas and its colour isn't
   multiplied by its alpha, so an effectinfo beam is no longer additive where
   the atlas is opaque.
+- **Part 11:** clipped decals (`type decal`/`cdecal`, `clippeddecal`,
+  `r_decal_noperpendicular`) on the world and brush entities, and the ones
+  DarkPlaces blood leaves where it hits. Stains are not ported: QSS compiles
+  them out (`#if UNSUPPORTED`).
 
 #### N16. Rain and snow (`DP_TE_PARTICLERAIN`, `DP_TE_PARTICLESNOW`) **Fixed (#878, #892)**
 
