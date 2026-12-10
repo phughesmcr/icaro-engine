@@ -138,14 +138,15 @@ Deno.test("a server in a Worker runs single player for the page's client", async
       null,
       "a record already",
     );
-    for (let i = 0; i < 10; i++) {
-      headless_frame();
-      await nextTask();
-    }
-    Host_AutoSave();
+    // the restart wait can end on the old signon, before the client follows
+    // the reconnect, and Host_AutoSave asks nothing until it is signed on
+    let frame = 0;
     await framesUntil(
-      () => Storage_GetSetting(AUTOSAVE_META_KEY) !== null,
-      500,
+      () => {
+        if (frame++ % 20 === 0 && cls.signon === SIGNONS) Host_AutoSave();
+        return Storage_GetSetting(AUTOSAVE_META_KEY) !== null;
+      },
+      1000,
       "no autosave record",
     );
     assert(
