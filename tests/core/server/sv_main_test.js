@@ -13,8 +13,10 @@ import {
   edict_t,
   EDICT_TO_PROG,
   MAX_ENT_LEAFS,
+  PR_SetStatements,
   PR_SetStringsData,
 } from "../../../src/core/progs/progs.ts";
+import { OP_DONE } from "../../../src/core/progs/pr_comp.ts";
 import {
   DEFAULT_VIEWHEIGHT,
   SU_ITEMS,
@@ -824,6 +826,68 @@ Deno.test("nodrawtoclient and its kin keep an entity or player from a client", (
       assert(own.cursize === hidden.cursize, "a player still gets themself");
     } finally {
       Object.assign(pr_extfields, saved);
+    }
+  });
+});
+
+Deno.test("customizeentityforclient hides an entity by returning 0, with self and other put back", () => {
+  withSavedServer(() => {
+    const edicts = PR_AllocEdicts(3, 109);
+    server_context.sv = { max_edicts: 3, num_edicts: 3, edicts };
+    sv.num_edicts = 3;
+    svs.maxclients = 1;
+    const savedField = pr_extfields.customizeentityforclient;
+    const saved = {
+      pr_functions: qcvm.pr_functions,
+      pr_global_struct: qcvm.pr_global_struct,
+      pr_globals_float: qcvm.pr_globals_float,
+      pr_globals_int: qcvm.pr_globals_int,
+      pr_statements: qcvm.pr_statements,
+    };
+    const buffer = new ArrayBuffer(64 * 4);
+    const result = 40; // the global the function returns
+    try {
+      qcvm.pr_globals_float = new Float32Array(buffer);
+      qcvm.pr_globals_int = new Int32Array(buffer);
+      qcvm.pr_global_struct = { self: 7, other: 8 };
+      qcvm.pr_functions = [null, {
+        first_statement: 0,
+        parm_start: 0,
+        locals: 0,
+        profile: 0,
+        s_name: 0,
+        s_file: 0,
+        numparms: 0,
+        parm_size: [],
+      }];
+      PR_SetStatements([{ op: OP_DONE, a: result, b: 0, c: 0 }]);
+      pr_extfields.customizeentityforclient = 105;
+      edicts[2].v.modelindex = 1;
+      edicts[2].num_leafs = 1;
+      edicts[2].leafnums[0] = 0;
+      edicts[2]._fieldAccessor.setInt32(105, 1);
+
+      withStrings(() => {
+        for (const shown of [0, 1]) {
+          qcvm.pr_globals_float[result] = shown;
+          const client = new client_t();
+          SV_WriteEntitiesToClient(
+            client,
+            edicts[1],
+            new Uint8Array([1]),
+            makeMsg(1024),
+          );
+          const count = client.frames[0].entities.num_entities;
+          assert(count === shown, `returned ${shown}, sent ${count}`);
+        }
+      });
+      assert(qcvm.pr_global_struct.self === 7, "self put back");
+      assert(qcvm.pr_global_struct.other === 8, "other put back");
+    } finally {
+      pr_extfields.customizeentityforclient = savedField;
+      const { pr_statements, ...rest } = saved;
+      Object.assign(qcvm, rest);
+      PR_SetStatements(pr_statements ?? []);
     }
   });
 });
