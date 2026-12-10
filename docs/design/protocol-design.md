@@ -671,7 +671,7 @@ adds escape ids from `0x8000`, or registers its own profile id.
 
 | Reader      | Coords             | Fast updates   | Extra svcs                                    |
 | ----------- | ------------------ | -------------- | --------------------------------------------- |
-| 15          | short              | NetQuake `U_*` | none                                          |
+| 15          | short              | NetQuake `U_*` | 35, 36, 37, 40, 41, 42 to 44, 52, 56          |
 | 666         | short              | Fitz `U_*`     | 37, 40, 41, 42 to 44, 52, 56                  |
 | 999         | per `PRFL_*` flags | Fitz `U_*`     | as 666                                        |
 | 1015 rev 0  | int32              | none           | 42, 47 to 49, 52, 56 (only if kept for demos) |
@@ -684,8 +684,8 @@ adds escape ids from `0x8000`, or registers its own profile id.
 - **Rerelease-only numbers** (38, 45 to 51, 53 to 55) end the demo as Ironwail
   does (`ironwail/Quake/cl_parse.c:1124-1128`) unless a demo is found that needs
   them.
-- **Fog, skybox and `bf`.** The 37, 40 and 41 handlers are shared by the 666,
-  999 and Quake-profile tables. QuakeC that writes them by hand works on Icaro
+- **Fog, skybox and `bf`.** The 37, 40 and 41 handlers are shared by the 15,
+  666, 999 and Quake-profile tables. QuakeC that writes them by hand works on Icaro
   too.
 
 ## Migration plan

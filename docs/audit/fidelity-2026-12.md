@@ -532,7 +532,7 @@ relative to `Quake/` and FTE paths to `engine/`.
 - **Size:** L (S to strip the prefix and refuse cleanly; the stream behind it
   needs replacement deltas).
 
-#### N2. Nehahra's svcs 35 and 36, and 37 to 44 on protocol 15
+#### N2. Nehahra's svcs 35 and 36, and 37 to 44 on protocol 15 **Fixed (#PR)**
 
 - **Area:** Client. **Kind:** extension for 35 and 36; regression against
   QuakeSpasm and Ironwail for 37 to 44 on protocol 15, where `src/` refuses
