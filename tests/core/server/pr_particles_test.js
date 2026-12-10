@@ -33,6 +33,7 @@ const { server_context } = await import(
 const {
   PF_particleeffectnum,
   PF_pointparticles,
+  PF_trailparticles,
   SV_LoadParticlePrecaches,
   SV_SaveParticlePrecaches,
   SV_SendParticlePrecaches,
@@ -59,6 +60,7 @@ const NAMES = [
   "TE_PUFF",
   "weather.te_rain",
   "late.te_drop",
+  "spark.thread",
 ];
 const strings = "\0" + NAMES.join("\0") + "\0";
 PR_SetStringsData(new TextEncoder().encode(strings));
@@ -234,4 +236,39 @@ Deno.test("savegames keep the effect numbers", () => {
   level(ss_loading);
   SV_LoadParticlePrecaches(["}"]);
   assertEqual(sv.particle_precache[1], null, "a save without them");
+});
+
+Deno.test("trailparticles draws along the line, in either argument order", () => {
+  PScript_RunEffect(null, "none", [0, 0, 0], null, 1, 0);
+  PScript_ParseParticleEffectFile(
+    "spark",
+    "r_part thread\n{\n step 10\n die 5\n}\n",
+  );
+  level(ss_active);
+  const thread = effectnum("spark.thread");
+  const joiner = new client_t();
+  joiner.message = buffer(1024);
+  SV_SendParticlePrecaches(joiner);
+  parse(joiner.message);
+
+  qcvm.edict_table = {
+    edicts: [{ index: 0 }],
+    num_edicts: 1,
+    max_edicts: 1,
+  };
+  const f = qcvm.pr_globals_float;
+  for (const entityFirst of [false, true]) {
+    SZ_Clear(sv.datagram);
+    // the entity is world, whose number reads the same as an int or a float
+    f[entityFirst ? OFS_PARM0 : OFS_PARM1] = 0;
+    f[entityFirst ? OFS_PARM1 : OFS_PARM0] = thread;
+    f.set([0, 0, 0], OFS_PARM2);
+    f.set([100, 0, 0], OFS_PARM3);
+    PF_trailparticles();
+    particles.count = 0;
+    cl.time += 1;
+    parse(sv.datagram);
+    assert(particles.count >= 10, "one every 10 units");
+    assertNear(particles.org[3 * (particles.count - 1)], 95, 15, "to the end");
+  }
 });

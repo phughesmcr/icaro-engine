@@ -84,7 +84,11 @@ import {
   ED_PrintNum,
   pr_extfields,
 } from "../progs/pr_edict.ts";
-import { PF_particleeffectnum, PF_pointparticles } from "./pr_particles.ts";
+import {
+  PF_particleeffectnum,
+  PF_pointparticles,
+  PF_trailparticles,
+} from "./pr_particles.ts";
 import { sv_gravity } from "../common/phys_cvars.ts";
 import { SV_CheckVelocity, sv_maxvelocity } from "./sv_phys.ts";
 import { ED_Print } from "../progs/pr_print.ts";
@@ -1991,6 +1995,7 @@ export const pr_extbuiltins: pr_extbuiltin_t[] = [
   ["te_particlerain", PF_te_particlerain, 409, null], // void(vector min, vector max, vector vel, float count, float color)
   ["te_particlesnow", PF_te_particlesnow, 410, null], // void(vector min, vector max, vector vel, float count, float color)
   ["particleeffectnum", PF_particleeffectnum, 335, null], // float(string effectname)
+  ["trailparticles", PF_trailparticles, 336, null], // void(float effectnum, entity ent, vector start, vector end)
   ["pointparticles", PF_pointparticles, 337, null], // void(float effectnum, vector origin, optional vector dir, optional float count)
   ["tokenize_console", PF_tokenize_console, 514, "DP_QC_TOKENIZE_CONSOLE"], // float(string str)
   ["sprintf", PF_sprintf, 627, "DP_QC_SPRINTF"], // string(string fmt, ...)
