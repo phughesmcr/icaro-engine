@@ -208,7 +208,11 @@ import {
   svc_updatestat,
   svc_version,
   svcdp_hidepic,
+  svcdp_pointparticles,
+  svcdp_pointparticles1,
+  svcdp_precache,
   svcdp_showpic,
+  svcdp_trailparticles,
   U_ALPHA,
   U_ANGLE1,
   U_ANGLE2,
@@ -2795,6 +2799,39 @@ function CL_Parse_svcdp_hidepic(_cmd: number) {
   Con_DPrintf("Ignoring svcdp_hidepic\n");
 }
 
+// A precache sent during a level, as QuakeSpasm-Spiked's server and its
+// mid-map demos do (cl_parse.c CL_ParsePrecache). Deviation: QSS refuses it
+// without its protocol extensions, which no Icaro stream negotiates. There
+// are no scripted particles here, so particle names are dropped.
+function CL_Parse_svcdp_precache(_cmd: number) {
+  const code = MSG_ReadShort() & 0xffff;
+  const index = code & 0x3fff;
+  const name = MSG_ReadString();
+  const kind = code >> 14;
+  if (index === 0) return;
+  if (kind === 0 && index < MAX_MODELS) {
+    cl.model_precache[index] = Mod_ForName(name, false);
+  } else if (kind === 2 && index < MAX_SOUNDS) {
+    cl.sound_precache[index] = S_PrecacheSound(name);
+  }
+}
+
+// DarkPlaces' scripted particle effects: read, not drawn (QuakeSpasm-Spiked
+// cl_parse.c CL_ParseParticles)
+function CL_Parse_svcdp_pointparticles(cmd: number) {
+  MSG_ReadShort(); // effect
+  for (let i = 0; i < 3; i++) MSG_ReadCoord(); // origin
+  if (cmd === svcdp_pointparticles1) return;
+  for (let i = 0; i < 3; i++) MSG_ReadCoord(); // velocity
+  MSG_ReadShort(); // count
+}
+
+function CL_Parse_svcdp_trailparticles(_cmd: number) {
+  MSG_ReadShort(); // entity
+  MSG_ReadShort(); // effect
+  for (let i = 0; i < 6; i++) MSG_ReadCoord(); // start and end
+}
+
 /** An svc handler; it takes the command byte */
 type svc_handler_t = (cmd: number) => void;
 
@@ -2918,6 +2955,10 @@ function CL_NetQuakeHandlers(): [number, svc_handler_t][] {
     [svc_spawnstaticsound, CL_Parse_svc_spawnstaticsound],
     [svcdp_showpic, CL_Parse_svcdp_showpic],
     [svcdp_hidepic, CL_Parse_svcdp_hidepic],
+    [svcdp_precache, CL_Parse_svcdp_precache],
+    [svcdp_pointparticles, CL_Parse_svcdp_pointparticles],
+    [svcdp_pointparticles1, CL_Parse_svcdp_pointparticles],
+    [svcdp_trailparticles, CL_Parse_svcdp_trailparticles],
     [svc_skybox, CL_Parse_svc_skybox],
     [svc_bf, CL_Parse_svc_bf],
     [svc_fog, CL_Parse_svc_fog],

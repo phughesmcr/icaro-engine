@@ -1080,6 +1080,33 @@ Deno.test("protocol 15 reads FitzQuake's svcs and Nehahra's pictures", () => {
   }, () => {});
 });
 
+Deno.test("DP's precache and particle svcs are read under 15, 666 and 999", () => {
+  for (
+    const protocol of [PROTOCOL_VERSION, PROTOCOL_FITZQUAKE, PROTOCOL_RMQ]
+  ) {
+    clientParse(protocol, (m) => {
+      const coords = (n) => {
+        for (let i = 0; i < n; i++) common.MSG_WriteShort(m, 8);
+      };
+      common.MSG_WriteByte(m, 54); // svcdp_precache, a particle
+      common.MSG_WriteShort(m, 0x4001);
+      common.MSG_WriteString(m, "effectinfo.TE_SPARK");
+      common.MSG_WriteByte(m, 60);
+      common.MSG_WriteShort(m, 1);
+      coords(6);
+      common.MSG_WriteShort(m, 10);
+      common.MSG_WriteByte(m, 61);
+      common.MSG_WriteShort(m, 1);
+      coords(3);
+      common.MSG_WriteByte(m, 62);
+      common.MSG_WriteShort(m, 1);
+      common.MSG_WriteShort(m, 1);
+      coords(6);
+      common.MSG_WriteByte(m, 1); // svc_nop
+    }, () => {});
+  }
+});
+
 Deno.test("svc_spawnstatic and svc_spawnstaticsound read short indexes, frames and alpha", () => {
   clientParse(PROTOCOL_ICARO, (m) => {
     // PF_makestatic's layout

@@ -671,9 +671,9 @@ adds escape ids from `0x8000`, or registers its own profile id.
 
 | Reader      | Coords             | Fast updates   | Extra svcs                                    |
 | ----------- | ------------------ | -------------- | --------------------------------------------- |
-| 15          | short              | NetQuake `U_*` | 35, 36, 37, 40, 41, 42 to 44, 52, 56          |
-| 666         | short              | Fitz `U_*`     | 37, 40, 41, 42 to 44, 52, 56                  |
-| 999         | per `PRFL_*` flags | Fitz `U_*`     | as 666                                        |
+| 15          | short              | NetQuake `U_*` | 35 to 37, 40 to 44, 52, 54, 56, 60 to 62      |
+| 666         | short              | Fitz `U_*`     | as 15                                         |
+| 999         | per `PRFL_*` flags | Fitz `U_*`     | as 15                                         |
 | 1015 rev 0  | int32              | none           | 42, 47 to 49, 52, 56 (only if kept for demos) |
 | 1015 rev 1+ | int32              | none           | the profile's table, engine 96 to 127         |
 
