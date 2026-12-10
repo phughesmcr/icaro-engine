@@ -12,7 +12,7 @@
 // NetQuake 15 (the shareware attract demos) must still parse, and so must
 // FitzQuake 666 and RMQ 999 (Ironwail's demos), which the client only reads.
 
-import { assertEqual } from "../../support/assert.js";
+import { assert, assertEqual } from "../../support/assert.js";
 import { TD_Mount } from "../../support/test_data.js";
 import { server_context } from "../../../src/core/host/server_context.ts";
 import { qcvm } from "../../../src/core/progs/progs_state.ts";
@@ -1960,7 +1960,9 @@ Deno.test("revision 3 reads svc_moveack; revisions 1 and 2 still parse", () => {
   assertEqual(pred.cl_moveviewtime, true, "view times at 6");
   assertEqual(CL_SetProtocol(PROTOCOL_ICARO, 0, 7), true, "revision 7");
   assertEqual(pred.cl_moveviewtime, true, "view times at 7");
-  assertEqual(CL_SetProtocol(PROTOCOL_ICARO, 0, 8), false, "revision 8");
+  assertEqual(CL_SetProtocol(PROTOCOL_ICARO, 0, 8), true, "revision 8");
+  assertEqual(pred.cl_moveviewtime, true, "view times at 8");
+  assertEqual(CL_SetProtocol(PROTOCOL_ICARO, 0, 9), false, "revision 9");
   CL_SetProtocol(PROTOCOL_VERSION, 0);
   assertEqual(pred.cl_moveacks, false, "no move sequences under 15");
   assertEqual(pred.cl_movemsec, false, "no move lengths under 15");
@@ -1989,4 +1991,26 @@ Deno.test("revision 4 reads svc_chokecount, and older revisions still parse", ()
     );
   }
   CL_SetProtocol(PROTOCOL_ICARO, 0);
+});
+
+Deno.test("revision 8 reads the particle messages, and 7 doesn't", () => {
+  const precache = (m) => {
+    common.MSG_WriteByte(m, 54); // svcdp_precache
+    common.MSG_WriteShort(m, 3 | 0x4000);
+    common.MSG_WriteString(m, "te_puff");
+  };
+  clientParse(
+    PROTOCOL_ICARO,
+    precache,
+    () => assertEqual(cl.particle_precache[3], "te_puff", "named"),
+  );
+  let error = null;
+  try {
+    clientParse(PROTOCOL_ICARO, precache, () => {}, 0, 7);
+  } catch (e) {
+    error = e;
+  } finally {
+    cl.particle_precache.length = 0;
+  }
+  assert(String(error?.message).includes("Illegible"), "not in 7");
 });

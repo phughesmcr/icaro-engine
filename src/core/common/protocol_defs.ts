@@ -69,8 +69,10 @@ export const PROTOCOL_ICARO = 1015;
 // svc_spawnstatic and svc_spawnstaticsound in place, so QuakeC that writes
 // them byte by byte, in id's layout, misparsed. Revision 7 gives the three
 // back id's layout and sends the wide fields as FitzQuake's *2 messages (42 to
-// 44, ICARO_BASELINE_BITS), as QuakeSpasm does.
-export const ICARO_REVISION = 7;
+// 44, ICARO_BASELINE_BITS), as QuakeSpasm does. Revision 8 adds the particle
+// effect messages (svcdp_precache, svcdp_pointparticles,
+// svcdp_pointparticles1 and svcdp_trailparticles).
+export const ICARO_REVISION = 8;
 /** The most moves one clc_move carries: QW's three (CL_SendCmd) */
 export const CLC_MOVE_BACKUP = 3;
 export const ICARO_HELLO_MARKER = 0;

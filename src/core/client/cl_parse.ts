@@ -3051,10 +3051,6 @@ function CL_IcaroWideHandlers(): [number, svc_handler_t][] {
     [svc_spawnbaseline, CL_Parse_svc_spawnbaseline_icaro],
     [svc_spawnstatic, CL_Parse_svc_spawnstatic_icaro],
     [svc_spawnstaticsound, CL_Parse_svc_spawnstaticsound_icaro],
-    [svcdp_precache, CL_Parse_svcdp_precache],
-    [svcdp_pointparticles, CL_Parse_svcdp_pointparticles],
-    [svcdp_pointparticles1, CL_Parse_svcdp_pointparticles],
-    [svcdp_trailparticles, CL_Parse_svcdp_trailparticles],
   ];
 }
 
@@ -3110,14 +3106,11 @@ const cl_reader_icaro_wide: cl_reader_t = {
 };
 
 /**
- * Revision 7, the one the server sends: id's layouts under their own numbers,
- * for QuakeC that writes them, and FitzQuake's *2 messages for the wide fields
+ * Revision 7 on: id's layouts under their own numbers, for QuakeC that writes
+ * them, and FitzQuake's *2 messages for the wide fields
  */
-const cl_reader_icaro: cl_reader_t = {
-  protocol: PROTOCOL_ICARO,
-  revision: 7,
-  setmodes: CL_SetCoordModesIcaro,
-  handlers: CL_BuildHandlers([
+function CL_IcaroIdHandlers(): [number, svc_handler_t][] {
+  return [
     ...CL_IcaroHandlers(),
     [svc_spawnbaseline, CL_Parse_svc_spawnbaseline],
     [svc_spawnstatic, CL_Parse_svc_spawnstatic],
@@ -3126,6 +3119,28 @@ const cl_reader_icaro: cl_reader_t = {
     [svc_spawnstatic2, CL_Parse_svc_spawnstatic2],
     [svc_spawnstaticsound2, CL_Parse_svc_spawnstaticsound2],
     ...CL_IcaroEngineHandlers(),
+  ];
+}
+
+/** PROTOCOL_ICARO revision 7, for demos */
+const cl_reader_icaro_v7: cl_reader_t = {
+  protocol: PROTOCOL_ICARO,
+  revision: 7,
+  setmodes: CL_SetCoordModesIcaro,
+  handlers: CL_BuildHandlers(CL_IcaroIdHandlers(), CL_ParseIllegible),
+};
+
+/** Revision 8, the one the server sends: 7 with the particle effect messages */
+const cl_reader_icaro: cl_reader_t = {
+  protocol: PROTOCOL_ICARO,
+  revision: 8,
+  setmodes: CL_SetCoordModesIcaro,
+  handlers: CL_BuildHandlers([
+    ...CL_IcaroIdHandlers(),
+    [svcdp_precache, CL_Parse_svcdp_precache],
+    [svcdp_pointparticles, CL_Parse_svcdp_pointparticles],
+    [svcdp_pointparticles1, CL_Parse_svcdp_pointparticles],
+    [svcdp_trailparticles, CL_Parse_svcdp_trailparticles],
   ], CL_ParseIllegible),
 };
 
@@ -3160,6 +3175,9 @@ function CL_FindReader(
       // change only clc_move
       if (revision === ICARO_REVISION) {
         return cl_reader_icaro;
+      }
+      if (revision === 7) {
+        return cl_reader_icaro_v7;
       }
       return revision >= 1 && revision <= 6 ? cl_reader_icaro_wide : null;
     default:
