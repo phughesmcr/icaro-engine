@@ -306,18 +306,20 @@ export const MF_HOLEY: number = 1 << 14;
 /** Maximum number of skins per alias model. */
 export const MAX_SKINS: number = 32;
 
-// Deliberate deviation: QuakeSpasm's limits, were 1024, 256 and 2048 in
-// GLQuake. gl_mesh.ts sizes its BuildTris buffers from MAXALIASTRIS and keeps
-// its own copy of it (import cycle), so change both together.
+// Deliberate deviation: Ironwail's limits (@see Ironwail Quake/gl_model.h).
+// GLQuake had 1024 vertices, 256 frames and 2048 triangles.
 
-/** Maximum number of vertices in an alias model (QuakeSpasm limit). */
-export const MAXALIASVERTS: number = 2400;
+/** Maximum number of vertices in an alias model (Ironwail limit). */
+export const MAXALIASVERTS: number = 0x7fff;
+
+/** Past this a developer warning: QuakeSpasm stops here (Ironwail's value). */
+export const MAXALIASVERTS_QS: number = 2000;
 
 /** Maximum number of frames in an alias model (QuakeSpasm limit). */
 export const MAXALIASFRAMES: number = 1024;
 
-/** Maximum number of triangles in an alias model (QuakeSpasm limit). */
-export const MAXALIASTRIS: number = 4096;
+/** Past this a developer warning: QuakeSpasm stops here. No triangle limit. */
+export const MAXALIASTRIS_QS: number = 4096;
 
 // Deliberate deviation: QuakeSpasm's surface extents limit, 512 in GLQuake
 
