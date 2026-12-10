@@ -475,6 +475,7 @@ export const pr_qcextensions: readonly QcExtension[] = [
   qcExtension("DP_QC_AUTOCVARS", []),
   qcExtension("DP_QC_ASINACOSATANATAN2TAN", [471, 472, 473, 474, 475]),
   qcExtension("DP_QC_ETOS", [65]),
+  qcExtension("DP_QC_GETSURFACE", [434, 435, 436, 437, 438, 439]),
   qcExtension("DP_QC_MINMAXBOUND", [94, 95, 96], 1),
   qcExtension("DP_QC_MULTIPLETEMPSTRINGS", []),
   qcExtension("DP_QC_SINCOSSQRTPOW", [60, 61, 62, 97], 1),
