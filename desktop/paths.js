@@ -8,7 +8,7 @@ import { sep } from "node:path";
 /** A Quake folder serves only these extensions, whatever folder -basedir names. */
 const GAME_FILE = new RegExp(
   "\\.(pak|bsp|lit|vis|ent|mdl|spr|wav|ogg|mp3|dat|cfg|rc|lmp|wad|tga|png|" +
-    "jpg|loc|way|nav|txt|json|dem|mod|s3m|xm|it|umx)$",
+    "jpg|loc|way|nav|txt|json|dem|mod|s3m|xm|it|umx)$|(^|/)pak\\.lst$",
   "i",
 );
 

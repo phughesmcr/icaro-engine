@@ -22,6 +22,7 @@ import {
   type mnode_t,
   mod_alias,
   mod_brush,
+  mod_ext_invalid,
   mod_sprite,
   model_t,
   type ModelCacheData,
@@ -30,6 +31,26 @@ import {
   texture_t,
 } from "./mod_types.ts";
 import { createModelState, type model_state_t } from "./model_state.ts";
+
+// Model formats Quakespasm-Spiked knows and this engine doesn't load, by
+// their first four bytes (Quake/gl_model.c Mod_LoadModel)
+const UNSUPPORTED_FORMATS = new Map<number, string>(
+  ([
+    ["MD16", "16-bit mdl"],
+    ["IDP2", "md2"],
+    ["IDP3", "md3"],
+    ["MD5V", "md5mesh"],
+    ["INTE", "iqm"],
+    ["RAPO", "Hexen II mission pack model"],
+    ["DARK", "dpm"],
+    ["ACTR", "psk"],
+    ["IBSP", "Quake II or III bsp"],
+  ] as const).map(([tag, name]) => [
+    tag.charCodeAt(0) | tag.charCodeAt(1) << 8 | tag.charCodeAt(2) << 16 |
+    tag.charCodeAt(3) << 24,
+    name,
+  ]),
+);
 
 // Deliberate deviation: 2048 (id: 512; Ironwail's is 4096). mg3/secret2 alone
 // has 525 brush submodels. Only the first 512 are allocated up front; findName
@@ -676,14 +697,31 @@ export class ModelCache {
       return null;
     }
 
+    const view = new DataView(buf);
+    const magic = view.getInt32(0, true);
+
+    // Quakespasm-Spiked: fatal only where the caller needs the model (a
+    // server's world); a mod's precache of one warns and goes on
+    const unsupported = UNSUPPORTED_FORMATS.get(magic);
+    if (unsupported !== undefined) {
+      if (crash === true) {
+        this.#hostError(
+          "Mod_LoadModel: " + mod.name + " is an unsupported " + unsupported,
+        );
+      }
+      this.#printf(
+        "Warning: " + mod.name + " is an unsupported " + unsupported + "\n",
+      );
+      mod.type = mod_ext_invalid;
+      mod.needload = false;
+      return mod;
+    }
+
     // allocate a new model
     this.state.loadmodel = mod;
 
     // fill it in; call the appropriate loader
     mod.needload = false;
-
-    const view = new DataView(buf);
-    const magic = view.getInt32(0, true);
 
     // Not in C, which keeps a half-built model marked as loaded: a Host_Error
     // for a damaged file returns to the console, so the next use tries again

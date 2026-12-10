@@ -146,6 +146,14 @@ export const pr_extfields = {
   scale: -1,
   gravity: -1,
   items2: -1,
+  // a client's extra buttons and move, for QuakeC (sv_user.ts)
+  button3: -1,
+  button4: -1,
+  button5: -1,
+  button6: -1,
+  button7: -1,
+  button8: -1,
+  movement: -1,
   // which clients an entity is sent to (sv_main.ts)
   nodrawtoclient: -1,
   drawonlytoclient: -1,
@@ -477,6 +485,17 @@ export function ED_NewString(string: string): number {
   return PR_AppendString(chars.join(""));
 }
 
+// C's atof: 0 where there is no number, but "inf" and "nan", which %f writes
+// to a save, read back (parseFloat knows neither)
+function ED_atof(s: string): number {
+  const v = parseFloat(s);
+  if (!Number.isNaN(v)) return v;
+  const m = /^\s*([+-]?)(inf|nan)/i.exec(s);
+  if (m === null) return 0;
+  if (m[2].toLowerCase() === "nan") return NaN;
+  return m[1] === "-" ? -Infinity : Infinity;
+}
+
 /**
  * Can parse either fields or globals
  * returns false if error
@@ -495,15 +514,14 @@ export function ED_ParseEpair(
       break;
 
     case ev_float:
-      // atof() gives 0 where parseFloat gives NaN (e.g. "wait" "")
-      accessor.setFloat(ofs, parseFloat(s) || 0);
+      accessor.setFloat(ofs, ED_atof(s));
       break;
 
     case ev_vector: {
       const parts = s.split(" ");
-      accessor.setFloat(ofs, parseFloat(parts[0]) || 0);
-      accessor.setFloat(ofs + 1, parseFloat(parts[1]) || 0);
-      accessor.setFloat(ofs + 2, parseFloat(parts[2]) || 0);
+      accessor.setFloat(ofs, ED_atof(parts[0] ?? ""));
+      accessor.setFloat(ofs + 1, ED_atof(parts[1] ?? ""));
+      accessor.setFloat(ofs + 2, ED_atof(parts[2] ?? ""));
       break;
     }
 
@@ -730,10 +748,16 @@ export function ED_LoadFromFile(data: string | null): void {
       continue;
     }
 
-    // look for the spawn function
-    const func = ED_FindFunction(classname);
+    // look for the spawn function, a spawnfunc_<classname> one first
+    // (DP_SV_SPAWNFUNC_PREFIX, as Quakespasm-Spiked)
+    let func = ED_FindFunctionIndex("spawnfunc_" + classname);
+    if (func < 0) func = ED_FindFunctionIndex(classname);
 
-    if (func == null) {
+    if (func < 0) {
+      // not the world, which can't become anything else
+      if (ent !== EDICT_NUM(0)) {
+        if (server_context.PF_SpawnFallback(ent, classname)) continue;
+      }
       Con_Printf("No spawn function for:\n");
       ED_Print(ent);
       ED_Free(ent);
@@ -745,7 +769,7 @@ export function ED_LoadFromFile(data: string | null): void {
     server_context.SV_ReserveSignonSpace(512);
 
     PR_GlobalStruct().self = EDICT_TO_PROG(ent);
-    PR_ExecuteProgram(ED_FindFunctionIndex(classname));
+    PR_ExecuteProgram(func);
   }
 
   Con_DPrintf("%i entities inhibited\n", inhibit);
@@ -825,6 +849,13 @@ export function PR_LoadProgs(fileData: ArrayBuffer | null): void {
   pr_extfields.scale = ED_FindFieldOffset("scale");
   pr_extfields.gravity = ED_FindFieldOffset("gravity");
   pr_extfields.items2 = ED_FindFieldOffset("items2");
+  pr_extfields.button3 = ED_FindFieldOffset("button3");
+  pr_extfields.button4 = ED_FindFieldOffset("button4");
+  pr_extfields.button5 = ED_FindFieldOffset("button5");
+  pr_extfields.button6 = ED_FindFieldOffset("button6");
+  pr_extfields.button7 = ED_FindFieldOffset("button7");
+  pr_extfields.button8 = ED_FindFieldOffset("button8");
+  pr_extfields.movement = ED_FindFieldOffset("movement");
   pr_extfields.nodrawtoclient = ED_FindFieldOffset("nodrawtoclient");
   pr_extfields.drawonlytoclient = ED_FindFieldOffset("drawonlytoclient");
   pr_extfields.viewmodelforclient = ED_FindFieldOffset("viewmodelforclient");

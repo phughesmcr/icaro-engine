@@ -176,6 +176,28 @@ Deno.test("Host_PageHide: a listen server sends svc_disconnect to its players; s
     assertEqual(sv.active, false, "server shut down");
     assertEqual(closed, 1, "connection closed");
     assertEqual(stuck.active, false, "player dropped");
+
+    // A server Worker never waits either, single player included: what its
+    // page has read arrives only between its frames
+    closed = 0;
+    svs.maxclients = 1;
+    svs.clients = [remotePlayer()];
+    svs.clients[0].message.cursize = 1;
+    sv.active = true;
+    host.Host_SetShutdownNoWait(true);
+    const workerStart = performance.now();
+    try {
+      quiet(() => host.Host_ShutdownServer(false));
+    } finally {
+      host.Host_SetShutdownNoWait(false);
+    }
+    assertEqual(
+      performance.now() - workerStart < 1000,
+      true,
+      "no wait in a Worker",
+    );
+    assertEqual(sv.active, false, "Worker's server shut down");
+    assertEqual(closed, 1, "Worker's connection closed");
   } finally {
     restoreSockets();
     net_state.net_numdrivers = saved.numdrivers;
