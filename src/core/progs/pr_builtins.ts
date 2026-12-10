@@ -507,6 +507,9 @@ export const pr_qcextensions: readonly QcExtension[] = [
   qcExtension("DP_SV_NODRAWTOCLIENT", []),
   qcExtension("DP_SV_SETCOLOR", [401]),
   qcExtension("DP_SV_SPAWNFUNC_PREFIX", []),
+  // drawn by the scripted particles, once r_particledesc names a config
+  qcExtension("DP_TE_PARTICLERAIN", [409]),
+  qcExtension("DP_TE_PARTICLESNOW", [410]),
   qcExtension("EX_EXTENDED_EF", [], 4),
   qcExtension(
     "FRIK_FILE",

@@ -1401,6 +1401,52 @@ Deno.test("walkmove and movetogoal with an enemy or goalentity that names no edi
   }
 });
 
+Deno.test("te_particlerain sends the box, velocity, count and colour", () => {
+  const rain = pr_extbuiltins.find((row) => row[2] === 409)[1];
+  const saved = {
+    float: qcvm.pr_globals_float,
+    sv: server_context.sv,
+  };
+  try {
+    const globals = new Float32Array(64);
+    qcvm.pr_globals_float = globals;
+    const datagram = new common.sizebuf_t();
+    common.SZ_Alloc(datagram, 256);
+    server_context.sv = { datagram };
+
+    // parms are three globals apart, from 4
+    globals.set([-64, -32, 100], 4);
+    globals.set([64, 32, 200], 7);
+    globals.set([0, 0, -600], 10);
+    globals[13] = 70000; // clamped to 65535
+    globals[16] = 15;
+    rain();
+
+    const expected = new common.sizebuf_t();
+    common.SZ_Alloc(expected, 256);
+    common.MSG_WriteByte(expected, 23); // svc_temp_entity
+    common.MSG_WriteByte(expected, 55); // TEDP_PARTICLERAIN
+    for (const c of [-64, -32, 100, 64, 32, 200, 0, 0, -600]) {
+      common.MSG_WriteCoord(expected, c);
+    }
+    common.MSG_WriteShort(expected, 65535);
+    common.MSG_WriteByte(expected, 15);
+    assertEqual(
+      datagram.data.subarray(0, datagram.cursize).join(","),
+      expected.data.subarray(0, expected.cursize).join(","),
+      "message",
+    );
+
+    common.SZ_Clear(datagram);
+    globals[13] = 0;
+    rain();
+    assertEqual(datagram.cursize, 0, "a count below 1 sends nothing");
+  } finally {
+    qcvm.pr_globals_float = saved.float;
+    server_context.sv = saved.sv;
+  }
+});
+
 Deno.test("tracetoss follows the toss path and leaves a fraction of 0", () => {
   const qcGlobals = {
     trace_endpos: new Float32Array(3),

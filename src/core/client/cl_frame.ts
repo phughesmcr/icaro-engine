@@ -169,6 +169,12 @@ export const cl_particles: ParticleSink = {
     const r = cl_state.cl_renderer;
     if (r !== null) r.particles.teleportSplash(org);
   },
+  particleWeather(mins, maxs, dir, count, colour, effect) {
+    const r = cl_state.cl_renderer;
+    if (r !== null) {
+      r.particles.particleWeather(mins, maxs, dir, count, colour, effect);
+    }
+  },
   clear() {
     const r = cl_state.cl_renderer;
     if (r !== null) r.particles.clear();

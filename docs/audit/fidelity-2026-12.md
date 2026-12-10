@@ -797,8 +797,11 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
   marks effects "FTE/QSS only"). Config-only restyles: inferred.
 - **Size:** L (scripted particles and effectinfo on the client, a protocol
   field; the SSQC builtins alone are S).
+- **Part 1 (#878):** `r_part` configs named by `r_particledesc` and
+  `particles/map_<mapname>.cfg`, with the keys falling and splashing particles
+  use. The rest of this finding is open.
 
-#### N16. Rain and snow (`DP_TE_PARTICLERAIN`, `DP_TE_PARTICLESNOW`)
+#### N16. Rain and snow (`DP_TE_PARTICLERAIN`, `DP_TE_PARTICLESNOW`) **Partly fixed (#878)**: builtins, message and drawing; AD's weather waits for N15
 
 - **Area:** QuakeC and Client. **Kind:** extension.
 - **`src/`:** absent (`te_particlerain` #409 and `te_particlesnow` #410).
@@ -814,6 +817,10 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
   `te_*` row now says so.
 - **Content:** Arcane Dimensions 1.80 (read).
 - **Size:** M.
+- **Left after #878:** AD still shows no weather. Its `misc_weather` starts the
+  rain only when `FTE_SV_POINTPARTICLES` is offered too
+  ([N15](#n15-point-particles-and-scripted-effects)'s remainder); started by
+  hand, it draws.
 
 #### N17. Surface queries (`DP_QC_GETSURFACE`, #434 to 439) **Fixed (#864)**
 
@@ -1386,7 +1393,7 @@ is the same question.
 
 **Decided (2026-12-10): as QSS, for the names `src/` can keep.** Icaro
 supports only the latest Arcane Dimensions, so Ironwail's 1.42 workaround
-goes. `pr_qcextensions` (`pr_builtins.ts`) offers those names, each only when
+goes. `pr_qcextensions` (`pr_builtins.ts`) offers them, each only when
 every builtin it promises is bound in the asking VM, behind QSS's
 `PR_NotQEX` and protocol gates and its `pr_ext_<name>` cvars.
 `DP_SV_ROTATINGBMODEL` still says no (D9). Moved here from the second
