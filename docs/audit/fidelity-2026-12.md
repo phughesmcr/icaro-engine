@@ -1100,7 +1100,7 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 - **Content:** maps compiled with ericw-tools 2.0 scale options; inferred.
 - **Size:** L.
 
-#### N35. Skyrooms are not drawn
+#### N35. Skyrooms are not drawn **Fixed (#868)**
 
 - **Area:** Renderer and Server. **Kind:** extension (QuakeSpasm and Ironwail
   lack it).
