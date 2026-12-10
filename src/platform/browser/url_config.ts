@@ -18,7 +18,8 @@
 //   ?agent=<mode>        attach the agent API (docs/design/agent-interface.md)
 //   ?serverworker=<0|1>  run the local server in a Worker, or on the page
 //                        (host_serverworker, docs/design/server-worker.md)
-//   ?map=<name>          start this map, with ?skill=<0-3>
+//   ?map=<name>          start this map, with ?skill=<0-3>: single player,
+//                        or with ?listen a server for that many players
 //   ?launcher=1          show the launcher (intro.ts) where it would be
 //                        skipped; 1 is its only value and it loads nothing
 //   ?dpr=<n|native>      the renderer's pixel ratio (vid.ts)

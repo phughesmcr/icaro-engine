@@ -1333,12 +1333,18 @@ async function Agent_WaitReply() {
 
 /**
  * Starts a single-player map at a skill (0 easy to 3 nightmare). Host_Map_f
- * closes the console and menu, as in C.
+ * closes the console and menu, as in C. With listen (?listen beside ?map=)
+ * the game keeps the maxplayers, deathmatch and coop it has, as
+ * `-listen <n> +map` does.
  */
-export function Agent_NewGame(map = "start", skill = 1): Promise<string> {
-  return Agent_Serial(() => Agent_NewGameNow(map, skill));
+export function Agent_NewGame(
+  map = "start",
+  skill = 1,
+  listen = false,
+): Promise<string> {
+  return Agent_Serial(() => Agent_NewGameNow(map, skill, listen));
 }
-async function Agent_NewGameNow(map: string, skill: number) {
+async function Agent_NewGameNow(map: string, skill: number, listen: boolean) {
   if (/^[A-Za-z0-9_]+$/.test(map) === false) throw new Error("bad map name");
   skill = Math.max(0, Math.min(3, Math.floor(Number(skill) || 0)));
   if (agent_state.mode === "off") Agent_Attach("realtime");
@@ -1352,9 +1358,8 @@ async function Agent_NewGameNow(map: string, skill: number) {
   // Disconnect first, so the level counts as loaded only once the new one is
   // (the same map reloaded keeps its cached world model)
   cmdExecuteString("disconnect", srcCommand);
-  await Agent_CommandNow(
-    "skill " + skill + "\nmaxplayers 1\ndeathmatch 0\ncoop 0\nmap " + map,
-  );
+  const single = listen ? "" : "maxplayers 1\ndeathmatch 0\ncoop 0\n";
+  await Agent_CommandNow("skill " + skill + "\n" + single + "map " + map);
   const ok = await Agent_WaitFor(() =>
     Agent_Ready() && Agent_MapName() === map.toLowerCase()
   );

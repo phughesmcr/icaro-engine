@@ -549,7 +549,9 @@ document it. A useful `goto` needs a graph. Options, in order:
     `?agent=realtime` attaches at startup, and `?map=lq_e1m1&skill=1` starts
     that map instead of the intro demos, once a person (or the agent) presses
     the launcher's button (`src/platform/browser/intro.ts`; no game starts
-    before it).
+    before it). Beside
+    `?listen`, the map starts with the listen server's player count and rules
+    instead of single player's.
   - Discovery (as built): `static/llms.txt` describes the play surface.
     `index.html` links it with a `<link rel="alternate">` tag, and the deployed
     client ships it.
