@@ -10,8 +10,10 @@ import {
 } from "../../tests/support/assert.js";
 import {
   Dev_BrowserOptions,
-  Dev_ContentPaks,
+  Dev_CheckMounted,
+  Dev_ContentFiles,
   Dev_LoopbackOrigin,
+  Dev_RequirePaks,
   Dev_ShotPath,
 } from "../dev/browser_backend.js";
 import { dev_args, dev_options } from "../dev/run.ts";
@@ -85,20 +87,25 @@ Deno.test("dev browser: open refuses what the page can't be given", () => {
   }
 });
 
-Deno.test("dev browser: the paks a base and game need", () => {
+Deno.test("dev browser: the files a base and game need", () => {
+  const game = (dir) => [
+    dir + "pak0.pak",
+    dir + "icaro-files.json",
+    dir + "progs.dat",
+  ];
   assertJson(
-    Dev_ContentPaks("id1", "hipnotic"),
-    ["static/pak0.pak", "static/hipnotic/pak0.pak"],
+    Dev_ContentFiles("id1", "hipnotic"),
+    [["static/pak0.pak"], game("static/hipnotic/")],
     "id's data is static/ itself",
   );
   assertJson(
-    Dev_ContentPaks("librequake", null),
-    ["static/librequake/id1/pak0.pak"],
+    Dev_ContentFiles("librequake", null),
+    [["static/librequake/id1/pak0.pak"]],
     "a base's id1",
   );
   assertJson(
-    Dev_ContentPaks("icaro", "mygame"),
-    ["static/icaro/id1/pak0.pak", "static/icaro/mygame/pak0.pak"],
+    Dev_ContentFiles("icaro", "mygame"),
+    [["static/icaro/id1/pak0.pak"], game("static/icaro/mygame/")],
     "a game beside Icaro's base",
   );
   assertJson(
@@ -146,5 +153,45 @@ Deno.test("dev-run: flags are open's defaults", () => {
     dev_options({ renderer: "webgpu" }, defaults),
     { backend: "browser", renderer: "webgpu" },
     "the script's renderer wins",
+  );
+});
+
+Deno.test("dev browser: a game directory needs no pak0.pak", async () => {
+  const realFetch = globalThis.fetch;
+  const have = new Set(["/static/icaro/id1/pak0.pak"]);
+  globalThis.fetch = (url) => {
+    const ok = have.has(new URL(url).pathname);
+    return Promise.resolve({ ok });
+  };
+  try {
+    const open = () => Dev_RequirePaks("http://127.0.0.1:1", "icaro", "mygame");
+    let message = "";
+    await open().catch((e) => message = e.message);
+    assert(
+      message.includes("static/icaro/mygame/progs.dat"),
+      "no directory: " + message,
+    );
+    have.add("/static/icaro/mygame/icaro-files.json");
+    await open();
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+Deno.test("dev browser: the page must mount the base's pak and the game", () => {
+  const base = "static/icaro/id1/pak0.pak";
+  Dev_CheckMounted([base, "static/icaro/Mygame"], "icaro", "mygame");
+  Dev_CheckMounted(
+    [base, "static/icaro/mygame/pak0.pak"],
+    "icaro",
+    "mygame",
+  );
+  assertThrows(
+    () => Dev_CheckMounted([base], "icaro", "mygame"),
+    /did not mount static\/icaro\/mygame/,
+  );
+  assertThrows(
+    () => Dev_CheckMounted(["static/icaro/id1"], "icaro", null),
+    /did not mount static\/icaro\/id1\/pak0\.pak/,
   );
 });
