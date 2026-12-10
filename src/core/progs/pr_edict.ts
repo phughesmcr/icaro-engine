@@ -466,6 +466,17 @@ export function ED_NewString(string: string): number {
   return PR_AppendString(chars.join(""));
 }
 
+// C's atof: 0 where there is no number, but "inf" and "nan", which %f writes
+// to a save, read back (parseFloat knows neither)
+function ED_atof(s: string): number {
+  const v = parseFloat(s);
+  if (!Number.isNaN(v)) return v;
+  const m = /^\s*([+-]?)(inf|nan)/i.exec(s);
+  if (m === null) return 0;
+  if (m[2].toLowerCase() === "nan") return NaN;
+  return m[1] === "-" ? -Infinity : Infinity;
+}
+
 /**
  * Can parse either fields or globals
  * returns false if error
@@ -484,15 +495,14 @@ export function ED_ParseEpair(
       break;
 
     case ev_float:
-      // atof() gives 0 where parseFloat gives NaN (e.g. "wait" "")
-      accessor.setFloat(ofs, parseFloat(s) || 0);
+      accessor.setFloat(ofs, ED_atof(s));
       break;
 
     case ev_vector: {
       const parts = s.split(" ");
-      accessor.setFloat(ofs, parseFloat(parts[0]) || 0);
-      accessor.setFloat(ofs + 1, parseFloat(parts[1]) || 0);
-      accessor.setFloat(ofs + 2, parseFloat(parts[2]) || 0);
+      accessor.setFloat(ofs, ED_atof(parts[0] ?? ""));
+      accessor.setFloat(ofs + 1, ED_atof(parts[1] ?? ""));
+      accessor.setFloat(ofs + 2, ED_atof(parts[2] ?? ""));
       break;
     }
 
