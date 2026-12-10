@@ -25,6 +25,7 @@ import {
   PROTOCOL_ICARO,
   PROTOCOL_RMQ,
   PROTOCOL_VERSION,
+  svc_updatecolors,
 } from "../../../src/core/common/protocol_defs.ts";
 import {
   pr_extbuiltins,
@@ -1004,7 +1005,7 @@ const OFFERED =
   "DP_QC_SINCOSSQRTPOW DP_QC_SPRINTF DP_QC_STRFTIME " +
   "DP_QC_STRING_CASE_FUNCTIONS DP_QC_STRINGCOLORFUNCTIONS " +
   "DP_QC_STRREPLACE DP_QC_TOKENIZEBYSEPARATOR DP_QC_TRACETOSS " +
-  "DP_QC_VECTOANGLES_WITH_ROLL DP_QC_VECTORVECTORS " +
+  "DP_QC_VECTOANGLES_WITH_ROLL DP_QC_VECTORVECTORS DP_SV_SETCOLOR " +
   "DP_SV_SPAWNFUNC_PREFIX FTE_QC_CHECKCOMMAND FTE_QC_CROSSPRODUCT " +
   "FTE_QC_INFOKEY FTE_QC_INTCONV FTE_STRINGS " +
   "KRIMZON_SV_PARSECLIENTCOMMAND";
@@ -1438,6 +1439,45 @@ Deno.test("anglemod, randomvec, crossproduct and vectoangles with up", () => {
     call(51, [0, 0, 1], [-1, 0, 0]);
     assertEqual(retV(), "90 0 0", "straight up");
   } finally {
+    restore();
+  }
+});
+
+Deno.test("setcolors sets a player's colours and team and tells the clients (#401)", () => {
+  const restore = setup();
+  const savedSV = server_context.sv;
+  const savedClients = server.svs.clients;
+  const savedMax = server.svs.maxclients;
+  const client = { colors: 0 };
+  const ed = { index: 1, v: { team: 0 } };
+  const datagram = new common.sizebuf_t();
+  common.SZ_Alloc(datagram, 64);
+  server_context.sv = {
+    edicts: [{ index: 0, v: {} }, ed],
+    num_edicts: 2,
+    max_edicts: 2,
+    reliable_datagram: datagram,
+  };
+  server.svs.clients = [client];
+  server.svs.maxclients = 1;
+
+  try {
+    call(401, { int: 1 }, 4 * 16 + 13);
+    assertEqual(client.colors, 77, "colors");
+    assertEqual(ed.v.team, 14, "team");
+    const sent = [...datagram.data.subarray(0, datagram.cursize)];
+    assertEqual(sent.join(), [svc_updatecolors, 0, 77].join(), "sent");
+
+    call(401, { int: 1 }, 77);
+    assertEqual(datagram.cursize, 3, "an unchanged color sends nothing");
+
+    printed.length = 0;
+    call(401, { int: 0 }, 1);
+    assertEqual(printed.join(""), "tried to setcolor a non-client\n", "world");
+  } finally {
+    server_context.sv = savedSV;
+    server.svs.clients = savedClients;
+    server.svs.maxclients = savedMax;
     restore();
   }
 });

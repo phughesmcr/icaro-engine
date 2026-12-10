@@ -416,9 +416,12 @@ export function PR_ExecuteProgram(fnum: number): void {
           gf[stC] = gf[stA] * gf[stB];
           break;
         case 2: // OP_MUL_V
-          gf[stC] = gf[stA] * gf[stB] +
-            gf[stA + 1] * gf[stB + 1] +
-            gf[stA + 2] * gf[stB + 2];
+          // C's float arithmetic: each product and sum rounds to float32
+          // (the store rounds the last)
+          gf[stC] = Math.fround(
+            Math.fround(gf[stA] * gf[stB]) +
+              Math.fround(gf[stA + 1] * gf[stB + 1]),
+          ) + Math.fround(gf[stA + 2] * gf[stB + 2]);
           break;
         case 3: // OP_MUL_FV
           gf[stC] = gf[stA] * gf[stB];

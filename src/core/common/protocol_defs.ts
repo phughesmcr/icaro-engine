@@ -119,6 +119,8 @@ export const U_COLORMAP = 1 << 11;
 export const U_SKIN = 1 << 12;
 export const U_EFFECTS = 1 << 13;
 export const U_LONGENTITY = 1 << 14;
+// Nehahra's, read only under protocol 15; 666 and 999 call the bit U_EXTEND1
+export const U_TRANS = 1 << 15;
 //johnfitz -- PROTOCOL_FITZQUAKE -- new bits (Ironwail protocol.h). Read only
 // under 666 and 999; Icaro's server sends no fast updates.
 export const U_EXTEND1 = 1 << 15;

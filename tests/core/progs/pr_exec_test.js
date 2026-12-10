@@ -20,6 +20,7 @@ import {
   OP_GOTO,
   OP_IF,
   OP_LT,
+  OP_MUL_V,
   OP_NE_S,
 } from "../../../src/core/progs/pr_comp.ts";
 import * as pr_comp from "../../../src/core/progs/pr_comp.ts";
@@ -491,5 +492,23 @@ Deno.test("a loop of more than 0x1000000 statements finishes", () => {
   withProgs(p, () => {
     PR_ExecuteProgram(f.number);
     assert(qcvm.pr_globals_float[count] === 0x600000, "loop ran out");
+  });
+});
+
+// WinQuake/pr_exec.c OP_MUL_V adds floats: 2^24 + 1 + 1 stays 2^24
+Deno.test("OP_MUL_V rounds each product and sum to float32", () => {
+  const p = new ProgsWriter();
+  const a = p.float(16777216);
+  p.float(1);
+  p.float(1);
+  const b = p.float(1);
+  p.float(1);
+  p.float(1);
+  const dot = p.float(0);
+  const f = p.function("dot", {}, () => [[OP_MUL_V, a, b, dot], [OP_DONE]]);
+
+  withProgs(p, () => {
+    PR_ExecuteProgram(f.number);
+    assert(qcvm.pr_globals_float[dot] === 16777216, "rounded as it adds");
   });
 });

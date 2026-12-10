@@ -139,6 +139,7 @@ import {
   svc_spawnstatic,
   svc_spawnstaticsound,
   svc_stufftext,
+  svc_updatecolors,
 } from "../common/protocol_defs.ts";
 import { type builtin_t, PR_GlobalStruct, qcvm } from "../progs/progs_state.ts";
 import { PR_ParmKey } from "./progdefs.ts";
@@ -981,7 +982,7 @@ function PF_walkmove(): void {
     return;
   }
 
-  const yawRad = yaw * M_PI / 180;
+  const yawRad = Math.fround(yaw * M_PI * 2 / 360); // C's float yaw
   const move = walkmove_move;
   move[0] = Math.cos(yawRad) * dist;
   move[1] = Math.sin(yawRad) * dist;
@@ -1639,6 +1640,31 @@ function PF_clientcommand(): void {
   }
 }
 
+/**
+ * void(entity e, float colors) setcolors = #401 (DP_SV_SETCOLOR): a player's
+ * shirt (bits 4-7) and trouser (bits 0-3) colours, and with a change, its team
+ * @see Quakespasm-Spiked Quake/pr_ext.c PF_setcolors
+ * @see Quakespasm-Spiked Quake/cl_main.c SV_UpdateInfo
+ */
+function PF_setcolors(): void {
+  const i = G_EDICTNUM(OFS_PARM0) - 1;
+  const colors = Q_FloatToInt(G_FLOAT(OFS_PARM1)) & 255;
+  if (i < 0 || i >= svs.maxclients) {
+    Con_Printf("tried to setcolor a non-client\n");
+    return;
+  }
+
+  const client = svs.clients[i];
+  if (client.colors === colors) return;
+  client.colors = colors;
+  G_EDICT(OFS_PARM0).v.team = (colors & 15) + 1;
+
+  const datagram = SV_Server().reliable_datagram;
+  MSG_WriteByte(datagram, svc_updatecolors);
+  MSG_WriteByte(datagram, i);
+  MSG_WriteByte(datagram, colors);
+}
+
 // Builtin dispatch table
 // This matches the C pr_builtin[] array exactly
 
@@ -1889,6 +1915,7 @@ export const pr_extbuiltins: pr_extbuiltin_t[] = [
   ["getplayerkeyfloat", PF_Fixme, 0, null],
   ["registercommand", PF_Fixme, 352, null],
   ["vectorvectors", PF_vectorvectors, 432, "DP_QC_VECTORVECTORS"], // void(vector dir)
+  ["setcolors", PF_setcolors, 401, null], // void(entity e, float colors)
   ["clientcommand", PF_clientcommand, 440, "KRIMZON_SV_PARSECLIENTCOMMAND"], // void(entity e, string s)
   ["tokenize", PF_Tokenize, 441, "KRIMZON_SV_PARSECLIENTCOMMAND"], // float(string s)
   ["argv", PF_ArgV, 442, "KRIMZON_SV_PARSECLIENTCOMMAND"], // string(float n)

@@ -498,6 +498,7 @@ export const pr_qcextensions: readonly QcExtension[] = [
   qcExtension("DP_QC_TRACETOSS", [64]),
   qcExtension("DP_QC_VECTOANGLES_WITH_ROLL", [51]),
   qcExtension("DP_QC_VECTORVECTORS", [432]),
+  qcExtension("DP_SV_SETCOLOR", [401]),
   qcExtension("DP_SV_SPAWNFUNC_PREFIX", []),
   qcExtension("FTE_QC_CHECKCOMMAND", [294]),
   qcExtension("FTE_QC_CROSSPRODUCT", []),

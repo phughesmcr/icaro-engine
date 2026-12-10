@@ -4,12 +4,12 @@
 import { CL_LerpAddSnapshot } from "./cl_lerp.ts";
 import {
   ENTALPHA_DEFAULT,
+  ENTALPHA_ENCODE,
   entity_state_t,
   type entity_t,
   ENTSCALE_DEFAULT,
   MAX_CL_STATS,
   MAX_EDICTS,
-  MAX_LIGHTSTYLES,
   MAX_MODELS,
   MAX_SCOREBOARD,
   MAX_SCOREBOARDNAME,
@@ -33,6 +33,7 @@ import {
 import {
   Con_DPrintf,
   Con_Printf,
+  Con_Warning,
   MSG_BeginReading,
   MSG_ReadAngle,
   MSG_ReadAngle16,
@@ -227,6 +228,7 @@ import {
   U_ORIGIN3,
   U_SCALE,
   U_SKIN,
+  U_TRANS,
 } from "../common/protocol_defs.ts";
 import {
   cl,
@@ -594,6 +596,7 @@ export function CL_ParseServerInfo(): void {
 
   // wipe the client_state_t struct
   cl_state.CL_ClearState();
+  cl_nehahra.warn = true;
 
   // parse protocol version number
   // Deviation (QuakeSpasm/Ironwail): id's C prints and returns at each of
@@ -1152,6 +1155,9 @@ const _playerinfo_cmd = {
   impulse: 0,
 };
 
+/** Reset by svc_serverinfo (C: warn_about_nehahra_protocol) */
+const cl_nehahra = { warn: true };
+
 export function CL_ParseUpdate(bits: number): void {
   if (cls.signon === SIGNONS - 1) {
     // first update is the final signon stage
@@ -1321,6 +1327,19 @@ export function CL_ParseUpdate(bits: number): void {
     ent.forcelink = true;
   } else {
     ent.lerpflags &= ~LERP_MOVESTEP;
+  }
+
+  // A protocol 15 stream that sets bit 15 is Nehahra's: floats for the
+  // transparency follow (QuakeSpasm and Ironwail CL_ParseUpdate)
+  if (cl.protocol === PROTOCOL_VERSION && (bits & U_TRANS) !== 0) {
+    if (cl_nehahra.warn) {
+      Con_Warning("nonstandard update bit, assuming Nehahra protocol\n");
+      cl_nehahra.warn = false;
+    }
+    const a = MSG_ReadFloat();
+    const b = MSG_ReadFloat(); // alpha
+    if (a === 2) MSG_ReadFloat(); // fullbright, which QuakeSpasm drops too
+    ent.alpha = ENTALPHA_ENCODE(b);
   }
 
   if (forcelink) {
@@ -2359,10 +2378,10 @@ function CL_Parse_svc_setview(_cmd: number) {
 
 function CL_Parse_svc_lightstyle(_cmd: number) {
   const i = MSG_ReadByte();
-  // Deviation: Sys_Error in id's C and Ironwail; Host_Error keeps the page.
+  // id and Ironwail stop past 63; QuakeSpasm-Spiked takes every byte.
   // A read past the end is -1, which C indexes with (see svc_updatename).
-  if (i < 0 || i >= MAX_LIGHTSTYLES) {
-    Host_Error("svc_lightstyle > MAX_LIGHTSTYLES");
+  if (i < 0) {
+    Host_Error("svc_lightstyle: cut message");
   }
   // QuakeSpasm (cl_parse.c) q_strlcpy's into map[MAX_STYLESTRING]: at most
   // 63 characters are kept

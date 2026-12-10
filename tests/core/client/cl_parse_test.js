@@ -356,6 +356,9 @@ const { svc_lightstyle } = await import(
 );
 
 const { MSG_WriteShort } = common;
+const { ENTALPHA_ENCODE } = await import(
+  "../../../src/core/common/engine_defs.ts"
+);
 
 function expectHostError(fn, prefix) {
   let thrown = null;
@@ -403,22 +406,28 @@ Deno.test("CL_EntityNum rejects a negative entity number", () => {
   );
 });
 
-Deno.test("bad svc_lightstyle and svc_updatestat indexes are Host_Errors", () => {
-  const savedState = cls.state;
+Deno.test("svc_lightstyle stores a style past 63", () => {
+  const map = client.cl_lightstyle[255].map;
   try {
     withServerMessage(
       (m) => {
         MSG_WriteByte(m, svc_lightstyle);
         MSG_WriteByte(m, 255);
-        MSG_WriteString(m, "m");
+        MSG_WriteString(m, "mz");
       },
-      () =>
-        expectHostError(
-          () => CL_ParseServerMessage(),
-          "svc_lightstyle > MAX_LIGHTSTYLES",
-        ),
+      () => CL_ParseServerMessage(),
     );
+    assertEqual(client.cl_lightstyle[255].map, "mz", "map");
+    assertEqual(client.cl_lightstyle[255].length, 2, "length");
+  } finally {
+    client.cl_lightstyle[255].map = map;
+    client.cl_lightstyle[255].length = map.length;
+  }
+});
 
+Deno.test("a bad svc_updatestat index is a Host_Error", () => {
+  const savedState = cls.state;
+  try {
     // every byte is a stat (MAX_CL_STATS 256), so only a cut message is bad
     withServerMessage(
       (m) => {
@@ -451,11 +460,34 @@ function withServerBytes(protocol, bytes, fn) {
   }
 }
 
+Deno.test("protocol 15 reads Nehahra's U_TRANS floats as the entity's alpha", () => {
+  const signon = cls.signon;
+  const floats = (
+    ...values
+  ) => [...new Uint8Array(Float32Array.from(values).buffer)];
+  const num = 3;
+  try {
+    cls.signon = 0;
+    // U_SIGNAL | U_MOREBITS, then U_TRANS's high byte; the lightstyle after
+    // each update parses only if every float was read
+    const update = (...values) => [0x81, 0x80, num, ...floats(...values)];
+    const style = [svc_lightstyle, 1, "z".charCodeAt(0), 0];
+    for (const values of [[1, 0.5], [2, 0.5, 1]]) {
+      withServerBytes(15, [...update(...values), ...style], () => {
+        CL_ParseServerMessage();
+        assertEqual(CL_EntityNum(num).alpha, ENTALPHA_ENCODE(0.5), "alpha");
+      });
+    }
+  } finally {
+    cls.signon = signon;
+  }
+});
+
 Deno.test("a message that ends where an index goes is a Host_Error", () => {
   const colormap = "CL_ParseUpdate: colormap -1";
   for (
     const [protocol, bytes, error] of [
-      [15, [0x0c], "svc_lightstyle > MAX_LIGHTSTYLES"],
+      [15, [0x0c], "svc_lightstyle: cut message"],
       [15, [0x0d], "CL_ParseServerMessage: svc_updatename"],
       [15, [0x0e], "CL_ParseServerMessage: svc_updatefrags"],
       [15, [0x11], "CL_ParseServerMessage: svc_updatecolors"],
@@ -664,6 +696,7 @@ function serverCorpus(fuzz, protocol, flags, defs) {
     svc("svc_setview", short(1)),
     svc("svc_setangle", angle3),
     svc("svc_lightstyle", byte(3), text("amza")),
+    svc("svc_lightstyle", byte(255), text("m")),
     svc("svc_sound", byte(3), byte(200), byte(64), short(8), byte(1), coord3),
     svc("svc_stopsound", short(8)),
     svc("svc_updatename", byte(0), text("fuzz")),
@@ -722,8 +755,6 @@ function serverCorpus(fuzz, protocol, flags, defs) {
     svc("svc_disconnect"),
     svc("svc_version", long(12345)),
     svc("svc_serverinfo", long(12345)),
-    svc("svc_lightstyle", byte(64), text("m")),
-    svc("svc_lightstyle", byte(255), text("m")),
     svc("svc_updatename", byte(1), text("fuzz")),
     svc("svc_updatefrags", byte(255), short(0)),
     svc("svc_updatecolors", byte(16), byte(0)),
