@@ -7,9 +7,9 @@
  *
  * A part of QSS's r_part_fte.c: the keys that falling and splashing particles
  * use, ramps, beams, clipped decals (part_decal.ts), and the
- * `r_effect`/`r_trail` lines that give models effects. Not ported: the trails
- * particles emit themselves, sounds, emitters (rain from sky surfaces among
- * them) and `+name` chains in `r_part` configs.
+ * `r_effect`/`r_trail` lines that give models effects, and the rain surfaces
+ * emit (part_surface.ts). Not ported: the trails particles emit themselves,
+ * sounds and `+name` chains in `r_part` configs.
  * Unknown keys are ignored.
  */
 
@@ -181,7 +181,15 @@ export function PScript_FindParticleType(name: string): ParticleType | null {
   return found;
 }
 
+let typesVersion = 0;
+
+/** Changes whenever the types do, so what holds some can take them again */
+export function PScript_TypesVersion(): number {
+  return typesVersion;
+}
+
 function forgetLookups(): void {
+  typesVersion++;
   named.clear();
   weatherTypes.clear();
 }
@@ -228,6 +236,9 @@ function parseKey(t: ParticleType, key: string, args: string[]): void {
     case "scale":
       t.scale = a;
       if (n > 1) t.scaleRand = b - a;
+      break;
+    case "rainfrequency":
+      t.rainFrequency = a;
       break;
     case "scalefactor":
       t.scaleFactor = a;
@@ -713,6 +724,17 @@ function spawnDecal(
     _decalDir.set(dir);
   }
   cutMark(t, world, entity, t.scale + Math.random() * t.scaleRand, time);
+}
+
+/** Spawns a type's whole chain, for what holds the type itself */
+export function PScript_RunType(
+  org: Float32Array,
+  dir: Float32Array,
+  count: number,
+  type: ParticleType,
+  time: number,
+): void {
+  runEffect(org, dir, count, type, -1, time);
 }
 
 function runEffect(

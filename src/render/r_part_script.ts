@@ -18,6 +18,7 @@ import {
   PScript_UpdateParticles,
 } from "../core/client/part_script.ts";
 import { decals, MAX_SCRIPT_DECALS } from "../core/client/part_decal.ts";
+import { runSurfaceEmitters } from "../core/client/part_surface.ts";
 import type { ParticleType } from "../core/client/part_type.ts";
 import { r_bound } from "../core/draw/r_bind.ts";
 import {
@@ -29,6 +30,7 @@ import { Image_FindExternal, Image_LoadExternal } from "../core/draw/image.ts";
 import { conDPrintf } from "../core/common/con_print.ts";
 import { r_origin, vpn, vright, vup } from "../core/draw/render.ts";
 import { srgbToLinear } from "./r_part.ts";
+import { r_state } from "./r_state.ts";
 
 /** ParticleSink.particleWeather */
 export function R_ParticleWeather(
@@ -471,9 +473,13 @@ export function R_DrawScriptParticles(scene: THREE.Scene | null): void {
   if (cl === null || scene === null) return;
 
   const world = r_bound.r_world?.worldmodel ?? null;
-  // loaded with the map, so that its first temp entity has them
-  if (world !== null) PScript_EnsureConfigs(world);
   const frametime = Math.max(0, Math.min(cl.time - cl.oldtime, 0.5));
+  if (world !== null) {
+    // loaded with the map, so that its first temp entity has them
+    PScript_EnsureConfigs(world);
+    const { r_framecount } = r_state;
+    runSurfaceEmitters(world, frametime, cl.time, r_framecount, r_origin);
+  }
   PScript_UpdateParticles(world, frametime, cl.time);
 
   for (const batch of batches) {
