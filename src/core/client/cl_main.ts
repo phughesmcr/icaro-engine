@@ -135,6 +135,7 @@ import {
   SCR_UpdateZoom,
 } from "../draw/gl_screen.ts";
 import { S_StopAllSounds } from "../sound/snd_dma.ts";
+import { CDAudio_Stop } from "../../platform/ports/audio_port.ts";
 import { key_menu } from "../keys/keys.ts";
 import { V_ResetEffects, V_ResetPunchAngles, V_UsePrediction } from "./view.ts";
 import { Sys_FloatTime, Sys_PageURL } from "../../platform/sys.ts";
@@ -337,6 +338,7 @@ export function CL_Disconnect(retry = false): void {
 
   // stop sounds (especially looping!)
   S_StopAllSounds();
+  CDAudio_Stop(); // QuakeSpasm: the music too
 
   // bring the console down and fade the colors back to normal
   // SCR_BringDownConsole();
