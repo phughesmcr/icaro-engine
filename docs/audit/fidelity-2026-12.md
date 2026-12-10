@@ -699,7 +699,7 @@ relative to `Quake/` and FTE paths to `engine/`.
 - **Content:** inferred.
 - **Size:** S to accept and store; M to raise the limit.
 
-#### N10. `sound()` on channels 8 to 255, or louder than 1, ends the map
+#### N10. `sound()` on channels 8 to 255, or louder than 1, ends the map **Fixed (#831)**
 
 - **Area:** QuakeC and Server. **Kind:** extension (`src/` matches QuakeSpasm
   and Ironwail `sv_main.c` `SV_StartSound`).

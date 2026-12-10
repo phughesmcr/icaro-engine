@@ -441,8 +441,10 @@ function PF_sound(): void {
   const attenuation = G_FLOAT(OFS_PARM4);
 
   // id has Sys_Error; Host_Error is Ironwail's (deliberate deviation), so a
-  // bad QuakeC sound() call ends the map instead of killing the engine
-  if (volume < 0 || volume > 255) {
+  // bad QuakeC sound() call ends the map instead of killing the engine. As
+  // Quakespasm-Spiked, SV_StartSound clamps a volume over 1 and takes
+  // channels up to 255.
+  if (volume < 0) {
     PR_HostError("SV_StartSound: volume = " + volume);
   }
 
@@ -450,7 +452,7 @@ function PF_sound(): void {
     PR_HostError("SV_StartSound: attenuation = " + attenuation.toFixed(6));
   }
 
-  if (channel < 0 || channel > 7) {
+  if (channel < 0 || channel > 255) {
     PR_HostError("SV_StartSound: channel = " + channel);
   }
 
