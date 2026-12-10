@@ -467,7 +467,7 @@ from that file are in the server map.
 | Area | C file | Original job | What replaced it | In this repo | Upstream |
 | --- | --- | --- | --- | --- | --- |
 | Platform | zone.c | Zone, hunk, and cache allocators (`Z_Malloc`, `Hunk_Alloc`, `Cache_Alloc`). | Replaced by the JS garbage-collected heap; `zone.ts` keeps only `Memory_Init` and the no-op `flush` command for console/config parity. | src/core/common/zone.ts | WinQuake |
-| Platform | sys_win.c | Sys_Printf and Sys_Error. Sys_FloatTime comes from sys_determinism.ts. | The Windows process layer is the browser host. | src/platform/sys.ts, sys_determinism.ts | WinQuake |
+| Platform | sys_win.c | Sys_Printf, Sys_Error and Sys_FloatTime. | The Windows process layer is the browser host. | src/platform/sys.ts | WinQuake |
 | Client | in_win.c, in_sdl.c | IN_Init, IN_Move, mouse, and joystick. | Pointer lock and browser mouse events replace the OS input layer. | src/platform/browser/in_web.ts | WinQuake |
 | Renderer | gl_vidnt.c | VID_Init, the window, and the GL context. | Three.js owns the context (WebGPU, with a WebGL2 fallback). | src/platform/browser/vid.ts | GLQuake |
 | Platform | snd_mix.c, snd_win.c | S_PaintChannels and the paintbuffer. | A Web Audio graph replaces the mixer. snd_dma.ts still starts and places sounds. | src/core/sound/snd_dma.ts | WinQuake |
