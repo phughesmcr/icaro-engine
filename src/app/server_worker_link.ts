@@ -21,8 +21,9 @@ import {
   Cvar_Set,
   Cvar_SetChangeListener,
   Cvar_SortedList,
-  type cvar_t,
+  cvar_t,
 } from "../core/console/cvar.ts";
+import type { GameModule } from "../core/game/game_module.ts";
 import { Host_SetWorkerTicker } from "../core/host/host.ts";
 import { SAVE_STORAGE_PREFIX } from "../core/host/host_cmd.ts";
 import { localClient } from "../core/host/local_client.ts";
@@ -49,6 +50,51 @@ import {
   SW_READY_TIMEOUT_MS,
   type SW_WorkerMessage,
 } from "./server_worker_protocol.ts";
+import { games } from "./games.ts";
+
+/**
+ * host_serverworker 1 runs the local server (single player) in a Worker
+ * from the next page load. Off by default while the Worker is new.
+ */
+export const host_serverworker = new cvar_t("host_serverworker", "0", true);
+
+/** What else decides whether a page load runs the server in a Worker. */
+export interface ServerWorkerChoice {
+  /** ?serverworker=, which overrides host_serverworker for the load */
+  readonly url: boolean | null;
+  /** ?agent=: the agent API steps the server on the page */
+  readonly agent: boolean;
+  /** com_argv: -listen hosts rooms, which the Worker doesn't yet */
+  readonly argv: readonly string[];
+}
+
+/**
+ * Whether this load runs the server in a Worker and, when it was asked for
+ * but the agent or -listen rules it out, why (for the console).
+ */
+export function ServerWorker_Wanted(
+  choice: ServerWorkerChoice,
+): { readonly use: boolean; readonly why: string | null } {
+  const asked = choice.url !== null ?
+    choice.url :
+    host_serverworker.value !== 0;
+  if (asked === false) return { use: false, why: null };
+  if (choice.agent === true) {
+    return { use: false, why: "the agent API runs the server on the page" };
+  }
+  if (choice.argv.includes("-listen")) {
+    return { use: false, why: "-listen hosts rooms on the page" };
+  }
+  return { use: true, why: null };
+}
+
+/** The name games.ts gives a game module, for the Worker ("" if none). */
+export function ServerWorker_GameName(game: GameModule): string {
+  for (const [name, g] of Object.entries(games)) {
+    if (g === game) return name;
+  }
+  return "";
+}
 
 /** What the page mounted, for the Worker to mount the same. */
 export interface ServerWorkerMounts {

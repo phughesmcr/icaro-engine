@@ -123,9 +123,9 @@ function withInjected(edges, file, extra) {
   );
 }
 
-/** The client, renderer and agent files reachable from game_server.ts, as chains. */
-function clientChains(edges) {
-  const seen = reachable(edges, "server/game_server.ts");
+/** The client, renderer and agent files reachable from entry, as chains. */
+function clientChains(edges, entry = "server/game_server.ts") {
+  const seen = reachable(edges, entry);
   return [...seen.keys()].filter((f) =>
     f.startsWith("src/core/client/") || f.startsWith("src/render/") ||
     f.startsWith("src/core/agent/") ||
@@ -164,6 +164,30 @@ Deno.test("the dedicated server's import graph has no client or agent module", (
   const three = result.three.filter((f) => seen.has(f));
   if (three.length > 0) {
     throw new Error("the dedicated server imports three: " + three.join(", "));
+  }
+});
+
+Deno.test("the server Worker's import graph has no client or agent module", () => {
+  // docs/design/server-worker.md: the page's single player server, in a
+  // module Worker, loads the host and the games' server halves only
+  const entry = "src/app/server_worker.ts";
+  const result = analyse();
+  const seen = reachable(result.edges, entry);
+  for (const f of ["src/core/host/host.ts", "src/core/server/sv_main.ts"]) {
+    if (!seen.has(f)) throw new Error("the walk from " + entry + " misses " + f);
+  }
+
+  const bad = clientChains(result.edges, entry);
+  if (bad.length > 0) {
+    throw new Error(
+      "client or agent modules in the server Worker's graph:\n" +
+        bad.map((c) => "  " + c).join("\n"),
+    );
+  }
+
+  const three = result.three.filter((f) => seen.has(f));
+  if (three.length > 0) {
+    throw new Error("the server Worker imports three: " + three.join(", "));
   }
 });
 

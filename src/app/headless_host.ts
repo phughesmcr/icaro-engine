@@ -80,8 +80,11 @@ import {
   COM_UserFiles,
   COM_UserPaks,
 } from "../core/pak/pak.ts";
-import { games } from "./games.ts";
-import { type ServerWorker, ServerWorker_Start } from "./server_worker_link.ts";
+import {
+  type ServerWorker,
+  ServerWorker_GameName,
+  ServerWorker_Start,
+} from "./server_worker_link.ts";
 import type { SW_Mount } from "./server_worker_protocol.ts";
 import { Host_Frame, Host_Init } from "../core/host/host.ts";
 import { CL_Host_Register } from "../core/client/cl_host.ts";
@@ -522,11 +525,10 @@ export async function headless_init(
       url: pak,
     }];
     for (const path of game_dirs) mounts.push({ kind: "gamedir", path });
-    const name = Object.entries(games).find(([, g]) => g === game);
     const serverWorker = await ServerWorker_Start({
       baseURL: "",
       argv,
-      game: name !== undefined ? name[0] : "",
+      game: ServerWorker_GameName(game),
       mounts,
       userPaks: COM_UserPaks(),
       userFiles: COM_UserFiles(),
