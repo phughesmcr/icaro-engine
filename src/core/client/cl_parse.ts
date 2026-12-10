@@ -2523,20 +2523,33 @@ function CL_Parse_svc_foundsecret(_cmd: number) {
   cl.statsf[STAT_SECRETS] = cl.stats[STAT_SECRETS];
 }
 
-function CL_Parse_svc_updatestat(_cmd: number) {
-  const i = MSG_ReadByte();
-  // Deviation: Sys_Error in id's C and Ironwail; Host_Error keeps the page
+// Deviation: Sys_Error in id's C and Ironwail; Host_Error keeps the page
+function CL_CheckStat(i: number): number {
   if (i < 0 || i >= MAX_CL_STATS) {
     Host_Error("svc_updatestat: " + i + " is invalid");
   }
-  const value = MSG_ReadLong();
-  // The server's ping keeps its own field: cl.stats[STAT_ITEMS] has its number
-  if (i === STAT_PING) {
-    cl.server_ping = value;
-    return;
-  }
+  return i;
+}
+
+function CL_Parse_svc_updatestat(_cmd: number) {
+  const i = CL_CheckStat(MSG_ReadByte());
+  CL_SetStat(i, MSG_ReadLong());
+}
+
+function CL_SetStat(i: number, value: number) {
   cl.stats[i] = value;
   cl.statsf[i] = value;
+}
+
+// Icaro's server sends its ping under STAT_ITEMS's number, which other
+// servers and QuakeSpasm's mid-map demos mean as the items
+function CL_Parse_svc_updatestat_icaro(_cmd: number) {
+  const i = MSG_ReadByte();
+  if (i !== STAT_PING) {
+    CL_SetStat(CL_CheckStat(i), MSG_ReadLong());
+    return;
+  }
+  cl.server_ping = MSG_ReadLong();
 }
 
 function CL_Parse_svc_spawnstaticsound(_cmd: number) {
@@ -3039,6 +3052,7 @@ const cl_reader_rmq: cl_reader_t = {
 function CL_IcaroHandlers(): [number, svc_handler_t][] {
   return [
     ...CL_SharedHandlers(),
+    [svc_updatestat, CL_Parse_svc_updatestat_icaro],
     [svc_clientdata, CL_Parse_svc_clientdata_icaro],
   ];
 }

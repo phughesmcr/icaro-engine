@@ -476,6 +476,23 @@ function withServerBytes(protocol, bytes, fn) {
   }
 }
 
+Deno.test("stat 15 is the items outside PROTOCOL_ICARO", () => {
+  const ping = cl.server_ping;
+  const items = cl.stats[15];
+  try {
+    // svc_updatestat 15, 4097
+    withServerBytes(15, [3, 15, 1, 16, 0, 0], () => {
+      cl.server_ping = 0;
+      CL_ParseServerMessage();
+      assertEqual(cl.stats[15], 4097, "stats[15]");
+      assertEqual(cl.server_ping, 0, "server_ping");
+    });
+  } finally {
+    cl.server_ping = ping;
+    cl.stats[15] = items;
+  }
+});
+
 Deno.test("a static entity past 4096 is added, not an error", () => {
   const numStatics = cl.num_statics;
   const length = client.cl_static_entities.length;
