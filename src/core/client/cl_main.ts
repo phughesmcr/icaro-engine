@@ -325,7 +325,7 @@ let clConnectId = 0;
 
 /**
  * Sends a disconnect message to the server
- * This is also called on Host_Error, so it shouldn't cause any errors
+ * This is also called on hostError, so it shouldn't cause any errors
  * retry (web-only) is a reconnect's own disconnect before it connects again.
  * @see WinQuake/cl_main.c CL_Disconnect
  */
@@ -348,7 +348,7 @@ export function clDisconnect(retry = false): void {
   // Deviation (web-only, no C equivalent; see cl_reconnect.ts): tell a lost
   // connection (the transport died, NET_GetMessage/NET_Send* flagged the
   // socket) from a deliberate disconnect. A lost one is retried; anything
-  // else (the disconnect command, a kick, a new connect, Host_Error on a live
+  // else (the disconnect command, a kick, a new connect, hostError on a live
   // connection) forgets the session so nothing reconnects behind the player.
   const lost = cls.state === ca_connected && cls.demoplayback === false &&
     cls.netcon != null && cls.netcon.lost === true;
@@ -387,7 +387,7 @@ export function clDisconnect(retry = false): void {
   }
 
   if (lost === true) {
-    // Host_Error, which a lost connection used to reach, did this: a drop
+    // hostError, which a lost connection used to reach, did this: a drop
     // during a map change would otherwise hide the retries behind the
     // loading plaque
     scrEndLoadingPlaque();
@@ -1792,7 +1792,7 @@ export function clReadFromServer(): number {
     if (ret === -1) {
       // Deviation (web-only, see cl_reconnect.ts): a connection lost to a
       // remote server (iOS froze the page, Wi-Fi to cellular) is retried
-      // instead of ending in Host_Error. clDisconnect starts the retries.
+      // instead of ending in hostError. clDisconnect starts the retries.
       if (
         cls.netcon != null && cls.netcon.lost === true &&
         !localServer().active &&
@@ -1944,7 +1944,7 @@ export function clInit(): void {
     connect: async (host: string) => {
       const ok = await clEstablishConnection(host, true);
       if (ok === true) {
-        scrBeginLoadingPlaque(); // as Host_Reconnect_f does after a connect
+        scrBeginLoadingPlaque(); // as hostReconnectF does after a connect
       }
       return ok;
     },

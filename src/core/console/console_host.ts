@@ -129,7 +129,7 @@ export interface ConsoleHostDeps {
 export interface ConGameClient {
   /** Opens the main menu when closing the console while disconnected (`M_Menu_Main_f`). */
   menuMain(): void;
-  /** Ends any active loading plaque when toggling the console (`SCR_EndLoadingPlaque`). */
+  /** Ends any active loading plaque when toggling the console (`scrEndLoadingPlaque`). */
   endLoadingPlaque(): void;
   /** Forces an immediate screen update during signon prints (`SCR_UpdateScreen`). */
   updateScreen(): void;

@@ -112,7 +112,7 @@ export function Agent_StatEvents(): void {
 
 /**
  * mode 'realtime' leaves the game running; 'lockstep' freezes it between
- * Agent_Step calls (src/app/main.ts stops calling Host_Frame) and pins the frame time
+ * Agent_Step calls (src/app/main.ts stops calling hostFrame) and pins the frame time
  * to one tic, so each step tic is exactly 1/72 s of game time.
  */
 export function Agent_Attach(mode: string = "realtime"): AgentMode {
@@ -173,7 +173,7 @@ export function Agent_Tics(): number {
   return agent_state.tics;
 }
 
-// src/app/main.ts skips its own Host_Frame while this is true
+// src/app/main.ts skips its own hostFrame while this is true
 export function Agent_Lockstep(): boolean {
   return agent_state.mode === "lockstep";
 }
@@ -223,7 +223,7 @@ export function Agent_Serial<T>(fn: () => Promise<T> | T): Promise<T> {
   return run;
 }
 
-// Longest wait in lockstep, in tics: a load that fails (a Host_Error while
+// Longest wait in lockstep, in tics: a load that fails (a hostError while
 // spawning) gives up after this, not after timeout_ms of frames run as fast
 // as they go, which headless is hundreds of thousands of tics
 const AGENT_WAIT_TICS = 72 * 120;

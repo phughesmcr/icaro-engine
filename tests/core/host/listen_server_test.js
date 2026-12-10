@@ -2,7 +2,7 @@ import { assertEqual } from "../../support/assert.js";
 import { openSocket, useSockets } from "../../support/net_sockets.js";
 import { comArgsState } from "../../../src/core/common/com_args_state.ts";
 // Listen-server rules: -listen in Host_FindMaxClients (WinQuake/host.c), and
-// a host tab going away telling its players (Host_PageHide, a web addition).
+// a host tab going away telling its players (hostPageHide, a web addition).
 
 await import("../../../src/render/gl_rsurf.ts");
 const common = await import("../../../src/core/common/common.ts");

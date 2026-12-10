@@ -162,7 +162,7 @@ function results(progs) {
 
 /**
  * Loads a server progs and a client progs, runs body, and puts back what it
- * set. The server has four edicts and is active; Host_Error throws.
+ * set. The server has four edicts and is active; hostError throws.
  */
 function withTwoVMs(body, options = {}) {
   const savedSv = serverContext.sv;

@@ -87,7 +87,7 @@ import { net_state } from "../net/net_state.ts";
 // they take the client or its edict, as QuakeWorld's server passes the client.
 // SV_RunClients still sets sv_player, which C reads where it isn't the moving
 // edict: svWalkMove's waterjump test, and svSetIdealPitch for
-// svWriteClientdataToMessage. host_client is set only for a client's
+// svWriteClientdataToMessage. hostClient is set only for a client's
 // commands, by svExecuteUserCommand.
 
 const MAX_FORWARD = 6;
@@ -182,7 +182,7 @@ function qStrncasecmp(s1: string, s2: string, n: number): boolean {
  * (platform/trust.ts). Deliberate deviation: id matches each name as a
  * prefix, so "sayfoo" passed on say's flag and a command that merely started
  * with a listed name would have too (#294); here the whole word must match,
- * in any case. Host_Init and game_server.ts register them before NET_Init,
+ * in any case. hostInit and game_server.ts register them before NET_Init,
  * so before any client message.
  */
 export function svClientCommandAllowed(s: string): boolean {
@@ -648,7 +648,7 @@ export function svMoveAllowed(client: Client, now: number): boolean {
 // SV_RunCmd do (QW/server/sv_user.c), instead of WinQuake's one SV_ClientThink
 // and svPhysicsClient a frame with the newest. The player's physics are
 // still NetQuake's: each move is one SV_ClientThink and SV_Physics_Client
-// with host_frametime set to its length, which is what the client's
+// with hostFrametime set to its length, which is what the client's
 // prediction (pmove.ts pmNQPlayerMove) runs for it.
 
 /** One move of a clc_move */
@@ -706,7 +706,7 @@ const SV_MOVE_STEP_MSEC = 100;
 const SV_MOVE_MAX_MSEC = 1000;
 
 // The seconds the server has run moves for: svRunClients adds each frame's
-// host_frametime. It never goes back, so a client's cmdTime is only ever
+// hostFrametime. It never goes back, so a client's cmdTime is only ever
 // compared with it.
 let svMoveclock = 0;
 
@@ -962,7 +962,7 @@ const MAX_MSG_LOOP_WARN = 100;
 /** @see WinQuake/sv_user.c SV_ReadClientMessage */
 export function svReadClientMessage(client: Client): boolean {
   // QW sv_user.c SV_ExecuteClientMessage: the client's commands run with its
-  // edict as sv_player (svExecuteUserCommand sets host_client)
+  // edict as svPlayer (svExecuteUserCommand sets hostClient)
   hostState.svPlayer = client.edict;
   let ret;
   let reliableProcessed = 0;

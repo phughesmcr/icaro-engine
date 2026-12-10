@@ -254,7 +254,7 @@ export function parseArgs(
     } else if (arg === "-trustproxy") {
       config.trustProxy = true;
     } else if (arg === "-ticrate" && args[i + 1]) {
-      // the tick lengths Room_TickLength takes
+      // the tick lengths roomTickLength takes
       const t = Number(args[++i]);
       if (t >= 0.001 && t <= 0.1) config.ticrate = t;
     } else if (
@@ -420,7 +420,7 @@ const HEARTBEAT_INTERVAL = 30; // Log every 30 seconds
  * Initialize the game server
  */
 /**
- * Registers the rule cvars Host_InitLocal would (this process never calls it)
+ * Registers the rule cvars hostInitLocal would (this process never calls it)
  * and starts the room in deathmatch, so respawn() doesn't restart the server.
  * QuakeC's cvar() and Cvar_SetValue find only registered cvars. SV_SpawnServer
  * sets deathmatch back to 0 when coop is set.
@@ -477,7 +477,7 @@ async function Host_Init_Server() {
   cmdInit(game.defaultCfg);
   hostInitCommands(game); // Register prespawn, spawn, begin commands
 
-  // Dedicated: no ClientHost (client_host.ts) is installed, so Host_Map_f
+  // Dedicated: no ClientHost (client_host.ts) is installed, so hostMapF
   // connects no local client, and no client module loads
   // No renderer and no client: models load without client assets
   // (docs/design/engine-interfaces.md 2.2; was r_scene.isDedicated)
@@ -677,8 +677,8 @@ function countActivePlayers() {
 }
 
 /**
- * Run one server tick of `step` seconds: host_frametime is exactly the tick's
- * length, whenever the loop got to run it (Room_TicksDue).
+ * Run one server tick of `step` seconds: hostFrametime is exactly the tick's
+ * length, whenever the loop got to run it (roomTicksDue).
  */
 function hostServerFrame(step: number) {
   hostFrametime = step;
@@ -764,7 +764,7 @@ function hostServerFrame(step: number) {
 /**
  * Run one server frame and say whether the room must exit.
  *
- * Host_Error (or a failed level change) shuts the server down and nothing
+ * hostError (or a failed level change) shuts the server down and nothing
  * restarts it, so the room exits rather than linger as a dead room.
  *
  * Any other throw (Sys_Error, a JavaScript error) leaves sv.active set
@@ -773,7 +773,7 @@ function hostServerFrame(step: number) {
  * deterministic, and restarting the map would carry it into the next level
  * through the spawn parms. In C, Sys_Error quits the program, so the room
  * does the same: it shuts the server down (svc_disconnect to every client)
- * and exits. Host_ShutdownServer( true ) skips each client's own final
+ * and exits. hostShutdownServer( true ) skips each client's own final
  * message; the port's SV_DropClient still runs QuakeC's ClientDisconnect,
  * and if that throws on the broken state the server is marked inactive
  * anyway.
@@ -805,7 +805,7 @@ export function Room_RunFrame(
   return wasActive && sv.active !== true;
 }
 
-/** The dedicated server's clock (Room_TicksDue) */
+/** The dedicated server's clock (roomTicksDue) */
 const room_clock: RoomClock = { start: 0, step: 0, n: 0, dropped: 0 };
 
 /**

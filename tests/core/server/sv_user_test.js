@@ -817,7 +817,7 @@ function runMove(msec, forwardmove = 400) {
 
 /**
  * Runs fn(client, modules) with client 0 spawned on the start map and
- * standing still on its floor, host_frametime 0.05
+ * standing still on its floor, hostFrametime 0.05
  */
 async function onStartMap(address, fn) {
   const map = await startMapClient(address);

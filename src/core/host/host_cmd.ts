@@ -161,7 +161,7 @@ import { keyState } from "../keys/key_state.ts";
 import { game_client_state } from "../game/game_client.ts";
 import type { GameModule } from "../game/game_module.ts";
 
-// The engine client is client_host_state.host (client_host.ts), null on a
+// The engine client is clientHostState.host (client_host.ts), null on a
 // dedicated server. The screen (the loading plaque, modal prompts) is the
 // game client's (game_client_state.client, null on a dedicated server).
 
@@ -245,16 +245,16 @@ function hostSpawnInWorker(
   });
 }
 
-// Host_InitCommands
+// hostInitCommands
 
 // Web-only cvar (no Quake equivalent): save the game when the page is hidden
-// (Host_AutoSave). 0 turns it off.
+// (hostAutoSave). 0 turns it off.
 const web_autosave = new Cvar("web_autosave", "1", true);
 
 // Deliberate deviation from host_cmd.c, which trusts every client: it gates
 // god, notarget, fly, noclip, give and kick on deathmatch alone, and pause not
 // at all, because NetQuake assumed a LAN of friends. Anyone with an Icaro
-// room's link can join it, so a guest (Host_ClientIsGuest) can't kick or
+// room's link can join it, so a guest (hostClientIsGuest) can't kick or
 // pause, and gets the cheats only when the server sets sv_guestcheats 1. The
 // player at this machine (single-player, a room's host, the agent's headless
 // host) keeps id's powers. Not saved: every server starts with guests barred.
@@ -298,7 +298,7 @@ export function hostCheatAllowed(): boolean {
 }
 
 // QuakeWorld's chat flood protection (QW/server/sv_ccmds.c): more than
-// fp_messages lines in fp_persecond seconds silences the client for
+// fpMessages lines in fpPersecond seconds silences the client for
 // fp_secondsdead seconds. NetQuake has none. Icaro applies it to guests only.
 // QW times it with realtime; net_time is the same clock, and NET_GetMessage
 // refreshes it just before the client's command runs.
@@ -452,7 +452,7 @@ export function hostNameFlooded(client: Client): boolean {
 }
 
 /**
- * Host_NameFlooded's limit for color commands, which QW doesn't limit. Counted
+ * hostNameFlooded's limit for color commands, which QW doesn't limit. Counted
  * apart from names: a client sends both at every signon.
  */
 export function hostColorFlooded(client: Client): boolean {
@@ -568,7 +568,7 @@ function hostStatusF() {
   // Deliberate deviation from host_cmd.c, which shows every client everyone's
   // address: a guest (see sv_guestcheats above) sees only its own, which says
   // nothing about anyone else. The console's status doesn't consult
-  // host_client, which is null there.
+  // hostClient, which is null there.
   const hideOthers = cmdState.cmdSource !== srcCommand &&
     hostClientIsGuest(hostCommandClient());
 
@@ -804,9 +804,9 @@ export function hostGameSwitchRefusal(): string | null {
  *
  * Deliberate deviation: C switches the file system in place. The browser
  * reloads the page with one ?game= per directory instead
- * (Host_SetGameSwitcher). With no switcher (a dedicated server, the desktop
+ * (hostSetGameSwitcher). With no switcher (a dedicated server, the desktop
  * app) it only says what to do. Over a base that isn't id's data it switches
- * without the registered version (Host_GameNeedsRegistered).
+ * without the registered version (hostGameNeedsRegistered).
  * @see Quakespasm-Spiked Quake/common.c COM_Game_f
  * @see QuakeSpasm Quake/common.c COM_Game_f
  */
@@ -820,7 +820,7 @@ function hostGameF(): void {
   }
 
   // disable shareware quake (COM_CheckRegistered would stop the new page),
-  // except over a base that isn't id's data (Host_GameNeedsRegistered)
+  // except over a base that isn't id's data (hostGameNeedsRegistered)
   if (hostGameNeedsRegistered()) {
     conPrintf("You must have the registered version to use modified games\n");
     return;
@@ -1086,7 +1086,7 @@ function hostChangelevelF() {
     // QuakeSpasm/Ironwail (host_cmd.c Host_Changelevel_f): a map that isn't
     // there is a Host_Error, raised before anything else; WinQuake has no
     // check. Deviation: only a failed fetch shows it's missing, so the server
-    // runs on until then, and the fetch queues the command again. Host_Error
+    // runs on until then, and the fetch queues the command again. hostError
     // must come from a command, where the frame catches what it throws.
     if (missing === true) {
       serverContext.hostError("cannot find map %s", filename);
@@ -1117,7 +1117,7 @@ function hostChangelevelF() {
   svSaveSpawnparms();
   svSpawnServer(level);
   // Note: svSpawnServer handles client reconnection internally via svSendReconnect
-  // which runs Host_Reconnect_f at once. We do NOT call clEstablishConnection
+  // which runs hostReconnectF at once. We do NOT call clEstablishConnection
   // here because the client is already connected - it just needs new signon messages.
 }
 
@@ -1514,7 +1514,7 @@ function hostColorF() {
 
   // Icaro: a guest's color commands are rate limited like its name changes.
   // Repeats count too, as each is broadcast. They can't be skipped: an empty
-  // slot keeps its last player's colors, which Host_Spawn_f sends, so even a
+  // slot keeps its last player's colors, which hostSpawnF sends, so even a
   // new client's color 0 may be news to others.
   const hostClient = hostCommandClient();
   if (hostColorFlooded(hostClient)) return;
@@ -1535,7 +1535,7 @@ function hostColorF() {
 function hostKillF() {
   if (cmdState.cmdSource === srcCommand) {
     // always forward, even to a local server, so the server runs it with
-    // host_client / sv_player set to the client that typed it
+    // hostClient / svPlayer set to the client that typed it
     cmdForwardToServer();
     return;
   }
@@ -1983,7 +1983,7 @@ function hostSavegameF() {
 }
 
 /**
- * Host_WriteSave, making room if storage is full: an autosave/ save (but
+ * hostWriteSave, making room if storage is full: an autosave/ save (but
  * name's own) gives way to any other save
  */
 function hostStoreSave(name: string): boolean {
@@ -2004,8 +2004,8 @@ function hostPruneAutosaves(keep: string): void {
   }
 }
 
-// The refusals Host_Savegame_f makes before it looks at its arguments: the
-// message to print, or null if the game can be saved. Host_AutoSave shares them.
+// The refusals hostSavegameF makes before it looks at its arguments: the
+// message to print, or null if the game can be saved. hostAutoSave shares them.
 function hostSaveRefusal() {
   if (sv.active === false) return "Not playing a local game.\n";
 
@@ -2075,13 +2075,13 @@ function hostWriteSave(name: string): boolean {
   return Storage_SetSetting(SAVE_STORAGE_PREFIX + name, saveData);
 }
 
-// Host_AutoSave
+// hostAutoSave
 //
 // Web-only deviation (mobile roadmap Tier 2 item 14, rules in autosave.ts): iOS
 // discards background tabs, so in_web.ts calls this when the page is hidden
 // (visibilitychange, pagehide). A local single-player game in progress is saved
 // into the reserved slot "autosave", which the s0-s19 menu slots never touch.
-// It uses the refusals of Host_Savegame_f but prints nothing, and it is
+// It uses the refusals of hostSavegameF but prints nothing, and it is
 // synchronous (localStorage), so it finishes inside the event. Returns true if
 // a save was written. A server in a Worker saves after the event (false
 // here), and its answer writes the record.
@@ -2118,7 +2118,7 @@ export function hostAutoSave() {
 }
 
 /**
- * Host_AutoSave's server half, also run by a server in a Worker: "written"
+ * hostAutoSave's server half, also run by a server in a Worker: "written"
  * when it saved the game into the autosave slot, "same" when the slot
  * already holds this moment (visibilitychange and pagehide both fire), null
  * when the game can't be saved.
@@ -2175,9 +2175,9 @@ export function hostAutosaveVisible() {
   autosaveSavedTime = -1;
 }
 
-// Host_MaybeOfferContinue
+// hostMaybeOfferContinue
 //
-// Web-only. Called once per frame by Host_Frame until it returns true. On the
+// Web-only. Called once per frame by hostFrame until it returns true. On the
 // first page load after an autosave it asks, with the engine's YES/NO prompt
 // (SCR_ModalMessage, which takes touch taps), whether to continue. Yes loads
 // the autosave; either answer consumes it. Rules: autosave.ts.

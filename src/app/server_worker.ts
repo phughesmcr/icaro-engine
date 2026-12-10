@@ -1,7 +1,7 @@
 // Origin: Icaro
 /**
  * The local server in a module Worker (docs/design/server-worker.md): host.ts's
- * Host_Init with no client, over the paks the page mounted, connected to the
+ * hostInit with no client, over the paks the page mounted, connected to the
  * page's client by a MessagePort driver in loopback's place. The page drives
  * single player's clock with `tick`s; a room (maxplayers above 1) keeps its
  * own, and its WebRTC joiners, whose peer connections the page holds, come
@@ -248,7 +248,7 @@ async function start(init: SW_Init): Promise<void> {
     { startupConfigs: false },
   );
 
-  // After Host_Init, which installs the console's own
+  // After hostInit, which installs the console's own
   conSetPrintFunctions(printf, dprintf);
   cvarSetChangeListener(cvarChanged);
   ready = true;
@@ -318,7 +318,7 @@ function tellJoiners(text: string): void {
  * server frame would be: HOST_NETINTERVAL (1/72 s) when host_maxfps (the
  * page's, mirrored) turns renderer/network isolation on, else 1/host_maxfps
  * clamped to 10 or more, as _Host_FilterTime caps frames. The Worker has no
- * renderer, so its own host_netinterval stays 0.
+ * renderer, so its own hostNetinterval stays 0.
  */
 const room_clock: RoomClock = { start: 0, step: 0, n: 0, dropped: 0 };
 let roomTimer: ReturnType<typeof setTimeout> | null = null;
@@ -354,7 +354,7 @@ function roomWake(): void {
     try {
       hostWorkerFrame(step);
     } catch (e) {
-      // Host_WorkerFrame catches the host's own errors; this is anything else
+      // hostWorkerFrame catches the host's own errors; this is anything else
       printf("Server Worker: %s\n", e instanceof Error ? e.message : String(e));
     }
     afterFrame();
@@ -463,7 +463,7 @@ function afterFrame(): void {
 
 /**
  * map or load: the BSP first, so the command runs at once in the next
- * frame (Host_Map_f would otherwise fetch it and queue itself again, with
+ * frame (hostMapF would otherwise fetch it and queue itself again, with
  * nothing to say when it gave up).
  */
 async function spawn(
@@ -545,7 +545,7 @@ function onControl(data: unknown): void {
       }
     }
   } catch (e) {
-    // Host_WorkerFrame catches the host's own errors; this is anything else
+    // hostWorkerFrame catches the host's own errors; this is anything else
     printf("Server Worker: %s\n", e instanceof Error ? e.message : String(e));
     if (message.t === "tick") post(TOCK);
   }

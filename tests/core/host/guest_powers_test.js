@@ -146,7 +146,7 @@ function runAs(c, text) {
   hostState.hostClient = c;
   hostState.svPlayer = c.edict;
   printed.length = 0;
-  const log = console.log; // Host_Say echoes chat with Sys_Printf
+  const log = console.log; // hostSay echoes chat with Sys_Printf
   console.log = () => {};
   try {
     cmd.cmdExecuteString(text, cmd.srcClient);
@@ -254,7 +254,7 @@ Deno.test("say reaches every player and tell only the one named", async () => {
   }
 });
 
-// Every command that reads host_client, from the console: host_client is
+// Every command that reads hostClient, from the console: hostClient is
 // null there, so a path that reached a client-only read would throw
 // NoCommandClientError and stop the host's frame loop.
 const CONSOLE_SWEEP = [
@@ -326,7 +326,7 @@ Deno.test("no console command reads host_client", async () => {
 
 Deno.test("a guest can't pause; the loopback player can", async () => {
   await setup();
-  // host.ts registers pausable in Host_InitLocal, which this test skips
+  // host.ts registers pausable in hostInitLocal, which this test skips
   if (cvar.cvarFindVar("pausable") === null) {
     cvar.cvarRegisterVariable(new cvar.Cvar("pausable", "1"));
   }
@@ -619,7 +619,7 @@ Deno.test("a guest's status shows only its own address", async () => {
     out = queued(guestClient);
     assertEqual(shows(out, "LOCAL"), true, "privileged sees all");
 
-    // the host's console, with host_client left on a guest
+    // the host's console, with hostClient left on a guest
     reset();
     hostState.hostClient = guestClient;
     printed.length = 0;

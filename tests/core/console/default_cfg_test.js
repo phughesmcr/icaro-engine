@@ -36,7 +36,7 @@ common.conSetPrintFunctions(
 );
 
 cmd.cbufInit();
-cmd.cmdInit(quakeGame.defaultCfg); // as Host_Init does
+cmd.cmdInit(quakeGame.defaultCfg); // as hostInit does
 keys.keyInit();
 clInitInput();
 
@@ -146,7 +146,7 @@ Deno.test("exec default.cfg runs a pak's default.cfg, and other names don't fall
   }
 });
 
-// Startup order (host.ts Host_QueueStartupConfigs): the web defaults go over
+// Startup order (host.ts hostQueueStartupConfigs): the web defaults go over
 // the base's default.cfg and under a mod's configs and the saved config. Packs
 // stay mounted, so each test adds its pak over the ones before.
 
@@ -181,7 +181,7 @@ const QUAKE_RC = "exec default.cfg\nexec config.cfg\nexec autoexec.cfg\n" +
 
 const bind = (key) => keybindings[keyStringToKeynum(key)] || "";
 
-// Runs the startup configs as Host_Init does, from the engine's start state
+// Runs the startup configs as hostInit does, from the engine's start state
 function startup(saved, check) {
   const restore = snapshot();
   const speeds = ["cl_forwardspeed", "cl_backspeed"].map((

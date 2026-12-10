@@ -5,10 +5,10 @@
  * (docs/design/server-worker.md). In C they read sv and svs, which only works
  * while the server runs on the client's own thread. Code that asks "is there
  * a local server, and what is it running" reads localServer(); code that acts
- * on the server itself, or needs it inside this Host_Frame (no lerp, the
+ * on the server itself, or needs it inside this hostFrame (no lerp, the
  * shared model cache), still reads sv.
  *
- * The default view reads server_context's sv and svs, the server in this
+ * The default view reads serverContext's sv and svs, the server in this
  * thread. A Worker server installs its own with setLocalServer.
  *
  * @module
@@ -34,7 +34,7 @@ export interface LocalServer {
   readonly activeClients: number;
 }
 
-/** The server on this thread, read from server_context. */
+/** The server on this thread, read from serverContext. */
 const inThreadServer: LocalServer = {
   get active() {
     const sv = serverContext.sv;
@@ -105,10 +105,10 @@ export interface LocalServerLink {
     save: { readonly key: string; readonly value: string } | null,
     done: (spawned: boolean) => void,
   ): void;
-  /** Host_ShutdownServer there. */
+  /** hostShutdownServer there. */
   shutdown(crash: boolean): void;
   /**
-   * Host_AutoSave's server half there. done(map) with the map whose game the
+   * hostAutoSave's server half there. done(map) with the map whose game the
    * autosave slot now holds, or done(null) when the server refused.
    */
   autosave(done: (map: string | null) => void): void;

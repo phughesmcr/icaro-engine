@@ -15,7 +15,7 @@
 // With no arguments the repository's data (gamedata/game_data.ts) is mounted.
 // Arguments after the command choose other content in that folder (see
 // agent_mcp_parse_args). They are arguments of the process, not of the start
-// tool, because content mounts before Host_Init, which runs once. The SDK
+// tool, because content mounts before hostInit, which runs once. The SDK
 // and zod are npm packages mapped in deno.json and server/deno.json (keep
 // the two in step) and pinned in the workspace deno.lock.
 //

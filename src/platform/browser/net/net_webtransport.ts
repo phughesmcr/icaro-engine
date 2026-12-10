@@ -1084,7 +1084,7 @@ async function _WT_ConnectDirect(
     // Handle connection close
     // Per original Quake design: don't set sock.disconnected here
     // Only set conn.connected = false, which makes WT_QGetMessage return -1
-    // This triggers proper cleanup via Host_Error -> clDisconnect -> NET_Close
+    // This triggers proper cleanup via hostError -> clDisconnect -> NET_Close
     // The handler only touches this connection object, never the (pooled) socket.
     // conn is let, so the closures below read this const
     const closedConn = conn;

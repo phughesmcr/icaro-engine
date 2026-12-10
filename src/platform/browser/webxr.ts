@@ -194,7 +194,7 @@ export function XR_SetSessionEndCallback(
 
 // XR_Init
 //
-// Called after Host_Init when renderer and scene are ready.
+// Called after hostInit when renderer and scene are ready.
 // Creates the camera rig, sets up controllers, and offers VR session.
 //
 // The rig is NOT added to the scene. Instead, the scene is scaled down

@@ -36,7 +36,7 @@ import { COM_AddGameDirectory } from "../../../src/core/pak/pak.ts";
 import { r_refdef, vpn } from "../../../src/core/draw/render.ts";
 import { vectorCopy } from "../../../src/core/common/mathlib.ts";
 
-// Host_Init runs once per process; the tests share this host and run in order
+// hostInit runs once per process; the tests share this host and run in order
 await headless_init(contentGame);
 await headless_map(GD_MAPS.level);
 

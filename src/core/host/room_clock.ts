@@ -2,7 +2,7 @@
 /**
  * The fixed-tick clock a room runs on: the dedicated server's loop
  * (server/game_server.ts) and a server in a page's Worker
- * (src/app/server_worker.ts). Pure functions over a room_clock_t.
+ * (src/app/server_worker.ts). Pure functions over a RoomClock.
  *
  * @module
  */

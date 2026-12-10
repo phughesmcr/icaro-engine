@@ -138,8 +138,8 @@ function makePak(files) {
 }
 
 // A colormap no Quake pak ships, so finding it in host_colormap shows the
-// fixture's gfx/colormap.lmp was mounted when Host_Init loaded it. (Not the
-// palette: VID_Init applies gamma to host_basepal in place.)
+// fixture's gfx/colormap.lmp was mounted when hostInit loaded it. (Not the
+// palette: VID_Init applies gamma to hostBasepal in place.)
 const FIXTURE_COLORMAP = new Uint8Array(64 * 256 + 1);
 for (let i = 0; i < FIXTURE_COLORMAP.length; i++) {
   FIXTURE_COLORMAP[i] = (i * 7 + 3) & 255;
@@ -199,7 +199,7 @@ await Deno.writeTextFile(
   "fixb loose",
 );
 
-// Host_Init runs once per process, so every test shares this host and they
+// hostInit runs once per process, so every test shares this host and they
 // run in order
 await headless_init(contentGame, {
   base: tmp,

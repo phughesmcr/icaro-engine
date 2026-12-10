@@ -797,7 +797,7 @@ async function _WS_ConnectDirect(
     };
     // Per original Quake design: don't set sock.disconnected here. A
     // closed connection makes WS_QGetMessage return -1, which leads to
-    // Host_Error -> clDisconnect -> NET_Close.
+    // hostError -> clDisconnect -> NET_Close.
     socket.onclose = () => {
       if (conn.closing !== true && conn.connected === true) {
         conPrintf("WebSocket connection closed\n");

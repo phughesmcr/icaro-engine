@@ -690,7 +690,7 @@ function csqcCanCall(): boolean {
 
 /**
  * Runs fnum in the client's VM, which is active. Anything thrown (a run
- * error's Host_Error included) unloads the program without running it again.
+ * error's hostError included) unloads the program without running it again.
  */
 function csqcExecute(fnum: number): void {
   try {
@@ -836,7 +836,7 @@ export function clShutdownCSProgs(): void {
 
 /**
  * Unloads without running any of the program: after an error in it, or once
- * Host_Error has cleared its VM.
+ * hostError has cleared its VM.
  */
 export function clClearCSProgs(): void {
   if (csqc.active === false) return;

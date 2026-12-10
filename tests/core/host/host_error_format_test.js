@@ -1,6 +1,6 @@
 import { assertEqual } from "../../support/assert.js";
 import { msgState } from "../../../src/core/common/msg_state.ts";
-// Host_Error, Host_EndGame and Sys_Error take printf-style arguments, as in
+// hostError, hostEndGame and Sys_Error take printf-style arguments, as in
 // C. A lone message is left as it is, whatever % it holds.
 
 // Bootstrap the client renderer graph in its established safe import order.
@@ -63,7 +63,7 @@ function parseServerMessage(write) {
     signon: cls.signon,
   };
   try {
-    msgState.net_message = net.net_message; // Host_Init does this
+    msgState.net_message = net.net_message; // hostInit does this
     net.net_message.data = new Uint8Array(64);
     net.net_message.maxsize = 64;
     common.szClear(net.net_message);

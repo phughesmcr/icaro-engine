@@ -132,7 +132,7 @@ function startup(stored, check) {
   }
 }
 
-// Host_WriteConfiguration needs a host that finished Host_Init
+// hostWriteConfiguration needs a host that finished hostInit
 function written(fn) {
   const initialized = hostState.hostInitialized;
   hostState.hostInitialized = true;
@@ -250,7 +250,7 @@ Deno.test("hiding or leaving the page saves the config, but not before the start
   startup({}, () => {
     hostState.hostInitialized = true;
     try {
-      // queued but not yet run, as between Host_Init and the first frame
+      // queued but not yet run, as between hostInit and the first frame
       localStorage.setItem(storage_port.configKey(), stored);
       hostQueueStartupConfigs();
       hide();

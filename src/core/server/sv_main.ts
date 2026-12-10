@@ -317,7 +317,7 @@ export function svAllocFatPVS(worldmodel: model_t): void {
 export const sv_aim = new Cvar("sv_aim", "1");
 
 // Ironwail host.c: read by SV_SpawnServer, so a change applies from the next
-// map. Deviation: registered in svInit, not Host_InitLocal, and without
+// map. Deviation: registered in svInit, not hostInitLocal, and without
 // Ironwail's Max_Edicts_f callback ("Changes to max_edicts will not take
 // effect until the next time a map is loaded."), as cvar.ts has no callbacks.
 export const max_edicts = new Cvar("max_edicts", "16384"); //johnfitz //ericw -- changed from 2048 to 8192, removed CVAR_ARCHIVE
@@ -356,10 +356,10 @@ R_SetDebugServerHooks({
   svFatPVS,
 });
 
-// pr_edict.ts edLoadFromFile reserves signon space through server_context
+// pr_edict.ts edLoadFromFile reserves signon space through serverContext
 serverContext.svReserveSignonSpace = svReserveSignonSpace;
 
-// sv_user.ts svRunClients drops a client through server_context
+// sv_user.ts svRunClients drops a client through serverContext
 serverContext.svDropClient = svDropClient;
 
 // CLIENT SPAWNING
@@ -389,7 +389,7 @@ export function svSendServerinfo(client: Client): void {
   msgWriteByte(client.message, ICARO_HELLO_MARKER);
   msgWriteShort(client.message, ICARO_REVISION);
   // The game module's profile id. With no module installed (only unit tests;
-  // Host_Init and game_server.ts install one) the id is deliberately "": the
+  // hostInit and game_server.ts install one) the id is deliberately "": the
   // engine names no game, and a client expects "" only when it has none too.
   const game = serverContext.game;
   msgWriteString(client.message, game !== null ? game.protocolId : "");
@@ -893,7 +893,7 @@ export function svUpdateToReliableMessages() {
       continue;
     }
     // Deviation: Ironwail writes stats from serverinfo on, where
-    // Host_Spawn_f's szClear can drop one it has recorded as sent. Here
+    // hostSpawnF's szClear can drop one it has recorded as sent. Here
     // they wait for "begin". Nothing is written when nothing is registered.
     if (client.spawned && svCustomstats.length > 0) {
       svWriteStats(client);
@@ -2650,7 +2650,7 @@ function svSendReconnect() {
   NET_SendToAll(_sendReconnectMsg, 5);
 
   // sv_main.c: run now, not queued, so the local client draws the loading
-  // plaque while still signed on, before Host_ClearMemory resets signon. It
+  // plaque while still signed on, before hostClearMemory resets signon. It
   // re-tokenizes, so a caller reads no cmdArgv after svSpawnServer
   const clhost = clientHostState.host;
   if (clhost !== null && clhost.cls.state !== ca_dedicated) {
@@ -2888,7 +2888,7 @@ export function svSpawnServer(server: string): void {
 
   // Neither id's C nor Ironwail checks this, and both run past
   // modelPrecache and localmodels on a map with MAX_MODELS or more
-  // submodels. A Host_Error instead (deliberate deviation).
+  // submodels. A hostError instead (deliberate deviation).
   if (sv.worldmodel.numsubmodels > MAX_MODELS - 1) {
     serverContext.hostError(
       "SV_SpawnServer: too many submodels (%d, max = %d)",

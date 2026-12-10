@@ -11,7 +11,7 @@
 // modules (which import each other) can all import it without joining that
 // cycle or changing which modules load, or in which order. The object is plain
 // data, every field initialised here in a fixed order and none behind an
-// accessor. SCR_BeginLoadingPlaque, SCR_EndLoadingPlaque and the console slide
+// accessor. scrBeginLoadingPlaque, scrEndLoadingPlaque and the console slide
 // change these mid-frame, so code reads them afresh rather than caching them.
 
 import { URL_SAFE } from "../../platform/trust.ts";
@@ -21,7 +21,7 @@ export interface scr_state_t {
   scr_con_current: number;
   /** ready to draw */
   scr_initialized: boolean;
-  /** screen updates are off while a map loads (SCR_BeginLoadingPlaque) */
+  /** screen updates are off while a map loads (scrBeginLoadingPlaque) */
   scr_disabled_for_loading: boolean;
   /** draw the loading plaque on the next update */
   scr_drawloading: boolean;

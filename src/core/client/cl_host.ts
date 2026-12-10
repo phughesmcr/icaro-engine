@@ -2,7 +2,7 @@
 // Client half of WinQuake/host.c and host_cmd.c (step 6, S2/S3).
 // Makes the ClientHost (client_host.ts): the client init, frame, shutdown and
 // command calls host.ts, host_cmd.ts and cmd.ts make, which the entry point
-// passes to Host_Init, so dedicated servers (server/game_server.ts) do not
+// passes to hostInit, so dedicated servers (server/game_server.ts) do not
 // pull in the client, renderer, or Three.js. Browser-only platform modules are
 // passed in by the entry point (src/app/main.ts) via clHostRegister(), with the
 // game's client half (platform.game: its GameClient and temp entities), which
@@ -127,7 +127,7 @@ export interface ClientPlatform {
 
 /**
  * Binds the client to the renderer, sound and the game's client half, and
- * returns the ClientHost (client_host.ts) the entry point passes to Host_Init.
+ * returns the ClientHost (client_host.ts) the entry point passes to hostInit.
  * `platform` carries the browser-only modules supplied by src/app/main.ts (or defaults
  * to no-ops when omitted). `platform.renderer` is the Renderer port
  * (docs/design/engine-interfaces.md 2.5), or null for a host that draws nothing

@@ -308,7 +308,7 @@ function prCheckBadEdict(): void {
  * only under PARANOID). A number below sv.maxEdicts is not bad: as in C it
  * reads a zeroed edict (PROG_TO_EDICT grows sv.edicts). For a negative one,
  * or one at or past sv.maxEdicts, sv.edicts[ n ] is undefined and the opcode
- * throws a TypeError, which Host_Frame rethrows and the room dies. Turn that
+ * throws a TypeError, which hostFrame rethrows and the room dies. Turn that
  * into a PR_RunError (a Host_Error, as Ironwail's PARANOID NUM_FOR_EDICT
  * check does). A builtin's edict argument does the same: G_EDICT throws a
  * PR_BadEdictError. The check runs only after a throw, so the interpreter
@@ -328,7 +328,7 @@ export function prExecuteProgram(fnum: number): void {
   // checks it)
   if (fnum <= 0 || fnum >= vm.prFunctions.length) {
     // Not in C, which prints stray memory: a self that names no edict isn't
-    // printed, so the Host_Error below comes out rather than a TypeError
+    // printed, so the hostError below comes out rather than a TypeError
     const self = prGlobalStruct().self;
     if (self !== 0) {
       const ed = PROG_TO_EDICT(self);
@@ -711,7 +711,7 @@ export function prExecuteProgram(fnum: number): void {
   } finally {
     // Unwind, however the program ended. id's C leaves the locals of a program
     // that failed on the stack for good, and Ironwail until Host_ClearMemory
-    // clears the VM. An exception that isn't a Host_Error, which the browser's
+    // clears the VM. An exception that isn't a hostError, which the browser's
     // frame loop survives (host_guard.ts), would leave the calls there too.
     vm.prDepth = exitdepth;
     vm.localstackUsed = exitlocals;

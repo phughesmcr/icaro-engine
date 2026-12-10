@@ -52,7 +52,7 @@ const LIT_404 = /\/maps\/[^/]+\.lit$/;
 
 /**
  * What a log entry means for a tour. Errors fail it: console.error and uncaught
- * errors, WebGPU validation errors and warnings, a Host_Error the engine
+ * errors, WebGPU validation errors and warnings, a hostError the engine
  * printed, and a failed request. strict is for LibreQuake and Icaro's base,
  * whose expected 404s the backend already leaves out (tools/browser/lib.js
  * ALLOWED_404), but for a loose map's missing .lit, which is optional. Other

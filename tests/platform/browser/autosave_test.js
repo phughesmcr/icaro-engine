@@ -1,9 +1,9 @@
-// Autosave on hide (src/platform/browser/autosave.ts, host_cmd.ts Host_AutoSave
+// Autosave on hide (src/platform/browser/autosave.ts, host_cmd.ts hostAutoSave
 // and
-// Host_MaybeOfferContinue): when to save, when to offer Continue, and the
+// hostMaybeOfferContinue): when to save, when to offer Continue, and the
 // save slot round trip on the headless host. Then Ironwail's autosave during
-// play (host.ts Host_CheckAutosave, sv_autosave) and autoload (host_cmd.ts
-// Host_AutoLoad, sv_autoload): when it saves and what death loads.
+// play (host.ts hostCheckAutosave, sv_autosave) and autoload (host_cmd.ts
+// hostAutoLoad, sv_autoload): when it saves and what death loads.
 
 import { assert } from "../../support/assert.js";
 import { conSetPrintFunctions } from "../../../src/core/common/common.ts";
@@ -226,7 +226,7 @@ Deno.test("autosave: refusals match save, without printing", () => {
       );
       assert(printed.length === 0, what + ": printed " + printed.join(""));
     } finally {
-      conSetPrintFunctions(conPrintf, conDPrintf); // as Host_Init set them
+      conSetPrintFunctions(conPrintf, conDPrintf); // as hostInit set them
       restore();
     }
   };
@@ -573,7 +573,7 @@ Deno.test("sv_autosave: Ironwail's score", async () => {
 Deno.test("sv_autosave: the server frame checks, and the save command runs", async () => {
   await newGame();
   calm(100);
-  headless_frame(); // Host_ServerFrame queues the command
+  headless_frame(); // hostServerFrame queues the command
   headless_frame(); // which runs
   assert(localStorage.getItem(LEVEL_KEY) !== null, "no autosave from a frame");
 });

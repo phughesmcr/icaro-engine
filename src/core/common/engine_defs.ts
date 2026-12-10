@@ -142,7 +142,7 @@ export const SOUND_CHANNELS = 8;
  * quakedef.h quakeparms_t: the host system specifies the base of the
  * directory tree, the command line parms passed to the program, and the
  * amount of memory available for the program to use. host_state.ts types the
- * parms Host_Init's caller fills.
+ * parms hostInit's caller fills.
  * @see WinQuake/quakedef.h quakeparms_t
  */
 export class QuakeParms {

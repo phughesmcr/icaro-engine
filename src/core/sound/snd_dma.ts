@@ -115,7 +115,7 @@ const listenerRight = new Float32Array(3);
 
 /**
  * The client's SoundListener (docs/design/engine-interfaces.md 2.4): the view
- * entity, the world for ambient sounds and host_frametime. Null until bound.
+ * entity, the world for ambient sounds and hostFrametime. Null until bound.
  */
 let listener: SoundListener | null = null;
 /** The music driver's (cd_audio.ts), null until it starts */

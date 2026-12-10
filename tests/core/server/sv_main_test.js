@@ -217,7 +217,7 @@ Deno.test("SV_WriteClientdataToMessage with a dmg_inflictor that names no edict 
     try {
       svWriteClientdataToMessage(ent, msg);
     } catch (_) {
-      // the Host_Error
+      // the hostError
     }
   } finally {
     sv.edicts = oldEdicts;
@@ -345,7 +345,7 @@ function clientMsg(used, room) {
   const msg = new SizeBuf();
   szAlloc(msg, used + room);
   msg.maxsize = used + room; // szAlloc rounds small sizes up to 256
-  msg.allowoverflow = false; // as _scdMsg: a bad length check is a Host_Error
+  msg.allowoverflow = false; // as _scdMsg: a bad length check is a hostError
   msg.cursize = used;
   return msg;
 }
@@ -647,7 +647,7 @@ function makeMsg(size) {
   return msg;
 }
 
-// Save and restore every sv field a test may change (Host_ShutdownServer
+// Save and restore every sv field a test may change (hostShutdownServer
 // replaces them all).
 function withSavedServer(fn) {
   const saved = Object.assign({}, sv);
@@ -931,7 +931,7 @@ Deno.test("SV_FatPVS is sized from the world model, not a fixed MAX_MAP_LEAFS", 
   });
 });
 
-// server_context (src/core/host/server_context.ts) carries the calls that go up
+// serverContext (src/core/host/server_context.ts) carries the calls that go up
 // the server's import graph. Its owners fill it when they load; a slot left
 // at its default raises "not registered" the first time the server needs it
 // (a client dropping, a map change).

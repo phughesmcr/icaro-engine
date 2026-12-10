@@ -2,7 +2,7 @@
 // Deno on the base pak and nothing else, no LibreQuake and no id data. `map
 // start` runs the committed progs.dat (base/qc/): the player spawns at info_player_start,
 // stands on the floor, walks, jumps, and reaches `next` through the
-// trigger_changelevel. Host_Init runs once per process, so this is its own
+// trigger_changelevel. hostInit runs once per process, so this is its own
 // file and its tests run in order.
 
 import { assert, assertEqual } from "../../tests/support/assert.js";
@@ -40,7 +40,7 @@ const pakPath = join(dir, "pak0.pak");
 writeFileSync(pakPath, Base_Build(sources, Base_Progs(sources)));
 const start = Map_Describe(sources, BASE_MAP_NAMES[0]);
 
-// What the engine says about itself while the tests run: a Host_Error, a
+// What the engine says about itself while the tests run: a hostError, a
 // missing file or a QuakeC error shows up here
 const lines = [];
 const realLog = console.log;
@@ -54,7 +54,7 @@ try {
   console.log = realLog;
   globalThis.__ICARO_QUIET_LOGS = quiet;
 }
-// Host_Init's own lines (no audio device) are not the game's
+// hostInit's own lines (no audio device) are not the game's
 lines.length = 0;
 
 function player() {

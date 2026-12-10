@@ -59,7 +59,7 @@ Deno.test("remote client state changes invalidate map-owned models", () => {
   const oldBrushNeedload = brush.needload;
   const oldAliasType = alias.type;
   const oldAliasNeedload = alias.needload;
-  // Host_ClearMemory clears the signon of the client Host_Init installs
+  // hostClearMemory clears the signon of the client hostInit installs
   const unbind = TC_BindClientHost();
 
   try {
@@ -685,7 +685,7 @@ Deno.test("CL_KeepaliveMessage reads queued datagrams and sends a nop", () => {
 Deno.test("CL_KeepaliveMessage errors on a reliable message", () => {
   const queue = [{ reliable: true, bytes: new Uint8Array([svc_print, 0]) }];
 
-  // Host_Error disconnects through the ClientHost Host_Init installs
+  // hostError disconnects through the ClientHost hostInit installs
   const unbind = TC_BindClientHost({ clDisconnect });
   withFakeServer(queue, () => {
     szClear(net.net_message);

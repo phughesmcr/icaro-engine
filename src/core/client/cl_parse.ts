@@ -599,7 +599,7 @@ export function clKeepaliveMessage(): void {
 /**
  * Reads the rest of PROTOCOL_ICARO's versioned hello after the marker
  * (protocol.ts) into clIcaro. A revision, game
- * profile or required capability bit this client can't read is a Host_Error
+ * profile or required capability bit this client can't read is a hostError
  * that names it. Unknown optional bits are kept but don't matter: they only
  * gate svc_icaro_ext ids, which the client skips.
  */
@@ -719,7 +719,7 @@ export function clParseServerInfo(): void {
   // parse protocol version number
   // Deviation (QuakeSpasm/Ironwail): id's C prints and returns at each of
   // the failure checks below, leaving the client half-connected with no
-  // world. Host_Error drops back to the console instead.
+  // world. hostError drops back to the console instead.
   // Fitz/Ironwail accept several protocols; Icaro accepts NetQuake 15 (the
   // shareware attract demos) and its own PROTOCOL_ICARO (protocol.ts)
   let i = msgReadLong();
@@ -2782,7 +2782,7 @@ function clParseSvcDeltapacketentities(_cmd: number) {
  * svc_icaro_ext (protocol.ts): an optional extension. A known id whose
  * capability the server set runs its handler, and what that leaves of the
  * length is skipped after it; any other id is skipped by its length. A length
- * past the end of the message is a Host_Error.
+ * past the end of the message is a hostError.
  */
 function clParseSvcIcaroExt(_cmd: number) {
   const id = msgReadShort() & 0xffff;

@@ -76,7 +76,7 @@ export interface SW_ClientState {
 
 /** Page to Worker, over the port. */
 export type SW_PageMessage =
-  /** Every cvar the page has, after its Host_Init */
+  /** Every cvar the page has, after its hostInit */
   | {
     readonly t: "cvars";
     readonly list: readonly (readonly [string, string])[];
@@ -99,9 +99,9 @@ export type SW_PageMessage =
     readonly mapfile: string;
     readonly save: { readonly key: string; readonly value: string } | null;
   }
-  /** Host_ShutdownServer */
+  /** hostShutdownServer */
   | { readonly t: "shutdown"; readonly id: number; readonly crash: boolean }
-  /** Host_AutoSaveServer: answered by `autosaved` */
+  /** hostAutoSaveServer: answered by `autosaved` */
   | { readonly t: "autosave"; readonly id: number }
   /** The answer to the Worker's `fetch`: whether the page has the file */
   | { readonly t: "fetched"; readonly id: number; readonly ok: boolean }
@@ -152,7 +152,7 @@ export type SW_WorkerMessage =
     readonly map: string | null;
   }
   /**
-   * A map a changelevel fetches (Host_SetChangelevelFetch), which the page's
+   * A map a changelevel fetches (hostSetChangelevelFetch), which the page's
    * client needs as well: answered by `fetched`
    */
   | { readonly t: "fetch"; readonly id: number; readonly file: string }

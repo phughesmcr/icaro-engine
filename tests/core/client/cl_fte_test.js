@@ -48,7 +48,7 @@ function connect() {
 }
 
 function parse(write) {
-  msgState.net_message = net.net_message; // Host_Init does this
+  msgState.net_message = net.net_message; // hostInit does this
   net.net_message.data = new Uint8Array(1024);
   net.net_message.maxsize = 1024;
   common.szClear(net.net_message);

@@ -168,8 +168,8 @@ export function prSetStatements(s: DStatement[]): void {
   qcvm.prCode = code;
 }
 
-// Host_Error lives in host.ts, above core; the VM raises it through
-// server_context (server_context.ts), which host.ts fills. Kept in progs.ts so
+// hostError lives in host.ts, above core; the VM raises it through
+// serverContext (server_context.ts), which host.ts fills. Kept in progs.ts so
 // EDICT_NUM and NUM_FOR_EDICT can use it.
 export function prHostError(error: string): never {
   serverContext.hostError(error);
@@ -381,7 +381,7 @@ export function prStrcmpOfs(a: number, b: number): number {
 /**
  * The active VM's edicts (Ironwail's qcvm->edicts, num_edicts, max_edicts).
  * The server's are server.ts's Server, which core reaches through
- * server_context.
+ * serverContext.
  */
 export function prEdictTable(): EdictTable {
   const table = qcvm.edictTable;

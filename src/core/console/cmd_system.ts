@@ -214,7 +214,7 @@ export class CommandSystem {
   readonly #runBufferedLineBound: CbufRunLine;
   // Runaway alias and exec loops (CMD_MAX_ALIAS_EXPANSIONS): counted per
   // outermost cbufExecute, so a command that runs the buffer itself
-  // (Host_LoadLastSave) doesn't reset the count
+  // (hostLoadLastSave) doesn't reset the count
   #executeDepth = 0;
   #aliasExpansions = 0;
   #execs = 0;
@@ -365,7 +365,7 @@ export class CommandSystem {
     this.addCommand("find", apropos);
 
     // Ironwail calls Cvar_Init from Host_Init, after Cmd_Init. The room
-    // server (server/game_server.ts) calls cmdInit but not Host_Init, so the
+    // server (server/game_server.ts) calls cmdInit but not hostInit, so the
     // cvar commands are registered here to reach both.
     this.#cvars.registerCommands((name, fn, flags) =>
       this.addCommand(name, fn, flags)

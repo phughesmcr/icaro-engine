@@ -5,7 +5,7 @@
  * client's key_dest, cl and cls directly, which only works while client and
  * server share a thread. Server code reads localClient() instead.
  *
- * The default view reads this thread's client (client_host_state, key_state).
+ * The default view reads this thread's client (clientHostState, key_state).
  * A server in a Worker installs one that the page keeps current.
  *
  * @module
@@ -25,7 +25,7 @@ export interface LocalClient {
   readonly present: boolean;
   /**
    * key_dest is key_game: single player runs only then, not in the console
-   * or a menu (svRunClients, Host_ServerFrame). True with no client.
+   * or a menu (svRunClients, hostServerFrame). True with no client.
    */
   readonly inGame: boolean;
   /** The client has every signon message (cls.signon === SIGNONS) */
@@ -40,7 +40,7 @@ export interface LocalClient {
   readonly totalMonsters: number;
 }
 
-/** The client on this thread, read from client_host_state and key_state. */
+/** The client on this thread, read from clientHostState and key_state. */
 const inThreadClient: LocalClient = {
   get present() {
     return clientHostState.host !== null;

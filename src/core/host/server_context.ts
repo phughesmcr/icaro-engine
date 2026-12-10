@@ -25,18 +25,18 @@ import { Sys_Error } from "../../platform/sys.ts";
 export interface ServerContext {
   /**
    * Not in C: the game module the host runs (game_module.ts), or null before
-   * Host_Init (or the dedicated server's Host_Init_Server) sets it
+   * hostInit (or the dedicated server's Host_Init_Server) sets it
    */
   game: GameModule | null;
   /**
    * Server, the local server (server.ts), or null until server.ts loads.
-   * Code that runs only with a server reads it through SV_Server.
+   * Code that runs only with a server reads it through svServer.
    */
   sv: Server | null;
   /**
    * ServerStatic, persistent server info (server.ts), or null until
    * server.ts loads. Code that runs only with a server reads it through
-   * SV_ServerStatic.
+   * svServerStatic.
    */
   svs: ServerStatic | null;
   /**
@@ -83,7 +83,7 @@ export const serverContext: ServerContext = {
   sv: null,
   svs: null,
   currentSkill: 0,
-  // COM_HostError calls host.ts's Host_Error once it has loaded, and
+  // COM_HostError calls host.ts's hostError once it has loaded, and
   // otherwise throws a HostError (unit tests)
   hostError(error: string, ...args: unknown[]): never {
     return comHostError(
@@ -101,14 +101,14 @@ export const serverContext: ServerContext = {
   pfChangeyaw: () => _notRegistered("PF_changeyaw"),
 };
 
-/** server_context.sv, for code that runs only once server.ts has loaded */
+/** serverContext.sv, for code that runs only once server.ts has loaded */
 export function svServer(): Server {
   const sv = serverContext.sv;
   if (sv === null) throw new Error("SV_Server: server.ts has not loaded");
   return sv;
 }
 
-/** server_context.svs, for code that runs only once server.ts has loaded */
+/** serverContext.svs, for code that runs only once server.ts has loaded */
 export function svServerStatic(): ServerStatic {
   const svs = serverContext.svs;
   if (svs === null) {

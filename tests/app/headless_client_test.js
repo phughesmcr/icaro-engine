@@ -1,4 +1,4 @@
-// src/app/headless_host.ts: the whole engine (Host_Init, a local server and a
+// src/app/headless_host.ts: the whole engine (hostInit, a local server and a
 // client over the loopback driver) runs under Deno on Icaro's base pak, with
 // no browser and no WebGL, and the client's state advances frame by frame.
 
@@ -36,7 +36,7 @@ import {
   clSignonReply,
 } from "../../src/core/client/cl_main.ts";
 
-// Host_Init runs once per process, so every test shares this host and they
+// hostInit runs once per process, so every test shares this host and they
 // run in order
 await TD_WithBasePak((pak) => headless_init(fixedGame("quake"), { pak }));
 
@@ -69,7 +69,7 @@ Deno.test("headless: CL_Host_Register installs Quake's GameClient", () => {
   assert(clState.clDisconnect === clDisconnect, "CL_Disconnect");
   assert(clState.clClearState === clClearState, "CL_ClearState");
   assert(clState.clSignonReply === clSignonReply, "CL_SignonReply");
-  // initMenus, initScreen and initHud ran in Host_Init
+  // initMenus, initScreen and initHud ran in hostInit
   for (const name of ["menu_main", "menu_quit", "+showscores"]) {
     assert(cmdExists(name), name + " not registered");
   }

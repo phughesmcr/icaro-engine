@@ -6,7 +6,7 @@
 // 2D overlay (menus, HUD, console) is a separate canvas and stays sharp.
 //
 // "Slower than they should" compares an EMA of the time between rendered
-// frames (on the frame loop's clock, host_timing.realtime, which sums the
+// frames (on the frame loop's clock, hostTiming.realtime, which sums the
 // animation frames' timestamps; a callback that runs late doesn't move it)
 // with the interval host_maxfps and the display's refresh allow: a 72 fps cap on a 60 Hz screen draws every vsync (16.7 ms), on a
 // 90 Hz screen every second one (22.2 ms), and neither is the GPU's fault.
@@ -329,10 +329,10 @@ export function DynRes_Held(
 }
 
 /**
- * Once a frame, before the screen is drawn (Host_Frame), so a new buffer size
+ * Once a frame, before the screen is drawn (hostFrame), so a new buffer size
  * never clears a drawn frame. Does nothing without a renderer (the server and
  * the headless host); hold (DynRes_Held) puts the full scale back. now is
- * host_timing.realtime (see the file header).
+ * hostTiming.realtime (see the file header).
  */
 export function VID_DynResFrame(
   maxfps: number,

@@ -16,7 +16,7 @@ import {
 } from "../../src/platform/browser/vid_vsync.ts";
 import { vid_vsync } from "../../src/platform/vid_state.ts";
 
-// A guard over a stand-in Host_Frame. next is what the following frames do:
+// A guard over a stand-in hostFrame. next is what the following frames do:
 // "run" to the end, "skip" (as when _Host_FilterTime does) or throw.
 function setup(externals = {}) {
   const state = {
@@ -213,7 +213,7 @@ Deno.test("host guard: Sys_Error stays fatal", () => {
   assertEqual(s.step("run"), false, "no frame after it");
   assertEqual(s.calls, 1, "Host_Frame not run again");
 
-  // from the cut-off's own Host_Error too ("recursively entered")
+  // from the cut-off's own hostError too ("recursively entered")
   const s2 = setup({
     hostError() {
       throw fatal;

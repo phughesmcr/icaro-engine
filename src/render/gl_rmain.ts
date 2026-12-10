@@ -2098,7 +2098,7 @@ export function R_ApplyQualityPreset(preset: number): void {
   cvarSetValue("gl_texture_anisotropy", row[4]);
 }
 
-// Once a frame (Host_Frame calls it, so it also runs on the title screen): applies a changed vid_quality, and the live cvars it drives
+// Once a frame (hostFrame calls it, so it also runs on the title screen): applies a changed vid_quality, and the live cvars it drives
 // (the DPR cap, the particle limit). The anisotropy change is picked up by
 // GL_CheckAnisotropy, and host_maxfps by the frame filter.
 export function R_CheckQuality(): void {

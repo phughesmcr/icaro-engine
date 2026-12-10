@@ -45,7 +45,7 @@ import { GD_BASE_MAPS } from "../../../gamedata/game_data.ts";
 import { TD_WithBasePak } from "../../support/test_data.js";
 import { cmdState } from "../../../src/core/console/cmd_state.ts";
 
-// Host_Init runs once per process; the tests share this host and run in order
+// hostInit runs once per process; the tests share this host and run in order
 await TD_WithBasePak((pak) => headless_init(contentGame, { pak }));
 await headless_map(GD_BASE_MAPS.hub);
 

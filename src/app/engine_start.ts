@@ -460,7 +460,7 @@ export async function Engine_Start(
   // Registered here, the cvar has its saved value already. Not on desktop
   // yet, whose files the Worker can't fetch the page's way.
   cvarRegisterVariable(host_serverworker);
-  // The console prints only from Host_Init on, so why the server stays on
+  // The console prints only from hostInit on, so why the server stays on
   // the page waits for it
   let serverWorker: ServerWorker | null = null;
   const wanted = ServerWorker_Wanted({
@@ -495,7 +495,7 @@ export async function Engine_Start(
     }
   }
 
-  // Register browser remote transports and client host before Host_Init
+  // Register browser remote transports and client host before hostInit
   NET_RegisterBrowserTransports();
   // The Renderer port (docs/design/engine-interfaces.md 2.5), plus the three.js
   // camera and scene for WebXR. Not `renderer`: that is vid.ts's device.
@@ -527,7 +527,7 @@ export async function Engine_Start(
     },
   });
 
-  // `game <dir>` reloads the page (host_cmd.ts Host_Game_f). Not on desktop:
+  // `game <dir>` reloads the page (host_cmd.ts hostGameF). Not on desktop:
   // its command line, not the URL, picks the game (main.ts).
   if (desktop === null) {
     hostSetGameSwitcher((dirs) => {
@@ -535,7 +535,7 @@ export async function Engine_Start(
     });
   }
 
-  // Opt-in WebMCP (webmcp.ts): registered before Host_Init so its saved
+  // Opt-in WebMCP (webmcp.ts): registered before hostInit so its saved
   // value is loaded before the config runs
   cvarRegisterVariable(webmcp);
 
@@ -591,7 +591,7 @@ export async function Engine_Start(
     });
   }
 
-  // Initialize WebXR (creates rig, offers VR session — must be after Host_Init)
+  // Initialize WebXR (creates rig, offers VR session — must be after hostInit)
   XR_Init(browserRenderer.scene);
 
   window.icaro = Agent_API();

@@ -340,7 +340,7 @@ Deno.test({
         "StartFrame ran " + qcvm.prGlobalsFloat[G_FRAMES] + " times",
       );
 
-      // game_server.ts Host_ServerFrame, without the network
+      // game_server.ts hostServerFrame, without the network
       const FRAMES = 10;
       const t0 = sv.time;
       hostTiming.hostFrametime = 0.1;

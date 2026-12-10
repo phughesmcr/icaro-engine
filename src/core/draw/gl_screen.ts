@@ -933,7 +933,7 @@ export function SCR_SetUpToDrawConsole(): void {
     scr_conlines = 0; // none visible
   }
 
-  // johnfitz -- host_frametime is scaled by host_timescale; undo that so the
+  // johnfitz -- hostFrametime is scaled by host_timescale; undo that so the
   // console slides at the same speed at any timescale
   const timescale = host_timescale.value > 0 ? host_timescale.value : 1;
 

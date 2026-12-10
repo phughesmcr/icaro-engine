@@ -131,8 +131,8 @@ import { comArgsState } from "../common/com_args_state.ts";
 //
 // Memory is cleared / released when a server or client begins, not when they end.
 
-// host_parms, host_initialized, host_basepal, host_colormap and host_client
-// are host_state's fields, and the timing globals host_timing's
+// hostParms, hostInitialized, hostBasepal, hostColormap and hostClient
+// are hostState's fields, and the timing globals hostTiming's
 // (host_state.ts).
 
 let oldrealtime = 0;
@@ -190,9 +190,9 @@ export const sv_cheats = new Cvar("sv_cheats", "0");
  * the local server frame run at their own 72 Hz tick.
  *
  * host_netinterval: the tick length, or 0 when off (WinQuake's single loop)
- * host_netframetime: the length of this frame's tick, which clSendMove sends
- * 	as msec. It equals host_frametime when isolation is off.
- * host_netaccum: game time not yet ticked. Client prediction runs a partial
+ * hostNetframetime: the length of this frame's tick, which clSendMove sends
+ * 	as msec. It equals hostFrametime when isolation is off.
+ * hostNetaccum: game time not yet ticked. Client prediction runs a partial
  * 	command of this length so the view moves between ticks.
  */
 export const HOST_NETINTERVAL = 1.0 / 72.0;
@@ -266,7 +266,7 @@ function hostInitLocal(game: GameModule): void {
 
 /**
  * Mirrors WinQuake/host.c Host_FindMaxClients, without -dedicated: the
- * dedicated room is server/game_server.ts, which never runs Host_Init. In the
+ * dedicated room is server/game_server.ts, which never runs hostInit. In the
  * browser, src/app/main.ts passes -listen from ?listen=N.
  * @see WinQuake/host.c Host_FindMaxClients
  */
@@ -458,7 +458,7 @@ function hostExecFilter(name: string, text: string | null): string | null {
 /**
  * Web-only: runs after quake.rc, for one that lacks "exec default.cfg" or
  * "exec config.cfg" (or is missing): the web defaults and the saved config
- * must not be lost, since Host_WriteConfiguration overwrites the latter.
+ * must not be lost, since hostWriteConfiguration overwrites the latter.
  */
 function hostStartupConfigsEndF(): void {
   // inserted first, so it runs after whatever is inserted below
@@ -510,7 +510,7 @@ function hostSaveConfigOnHide(): void {
 }
 
 /**
- * Web-only: the page events Host_Init listens for. Phones can discard a hidden
+ * Web-only: the page events hostInit listens for. Phones can discard a hidden
  * tab with no further event, so the config is saved on hiding as well as on
  * pagehide. Exported for the tests.
  */
@@ -527,7 +527,7 @@ export function hostAddPageListeners(
   });
 }
 
-// Host_Init
+// hostInit
 
 /**
  * game is the game module (GameModule, game_module.ts) the entry point
@@ -759,7 +759,7 @@ export function hostServerFrame() {
   hostCheckAutosave();
 }
 
-// Host_Frame
+// hostFrame
 //
 // Runs all active servers
 
@@ -833,7 +833,7 @@ let hostWorkerticker: ((frametime: number) => void) | null = null;
 
 /**
  * Web-only: on a page whose server runs in a Worker, ticker is called at the
- * end of every frame that would have run Host_ServerFrame here, with that
+ * end of every frame that would have run hostServerFrame here, with that
  * tick's frame time, so the Worker runs the ticks this host would have
  * (docs/design/server-worker.md, Timing). null stops it.
  */
@@ -846,7 +846,7 @@ export function hostSetWorkerTicker(
 /**
  * Web-only: a server Worker's frame, run for each tick its page posts: what
  * _Host_Frame does with no client and the frame time decided by the page.
- * Returns false when Host_Error or Host_EndGame ended it.
+ * Returns false when hostError or hostEndGame ended it.
  */
 export function hostWorkerFrame(frametime: number): boolean {
   try {
@@ -873,7 +873,7 @@ let hostConfigdone: (() => void) | null = null;
 
 /**
  * Web-only: calls callback once the startup command text (quake.rc with the
- * default binds and the saved config, queued by Host_Init) has run, at the
+ * default binds and the saved config, queued by hostInit) has run, at the
  * end of the first frame that leaves the command buffer empty. A `wait` in a
  * config only delays it.
  */
@@ -990,7 +990,7 @@ function _Host_Frame_Internal(time: number): void {
   hostTiming.hostFramecount++;
 }
 
-// Host_NetTickTime
+// hostNetTickTime
 //
 // Renderer/network isolation: how much of the untimed game time accum (in
 // seconds, this frame's time included) to run as this frame's tick, or 0 for
@@ -1120,14 +1120,14 @@ export function _Host_FilterTime(time: number): boolean {
 
 /**
  * Ironwail _Host_Frame's network block, run instead of WinQuake's CL_SendCmd /
- * Host_ServerFrame calls while isolation is on. A frame with no tick only
+ * hostServerFrame calls while isolation is on. A frame with no tick only
  * turns the view (clAccumulateCmd).
  *
- * During clSendCmd host_frametime is the render time since the view last
+ * During clSendCmd hostFrametime is the render time since the view last
  * turned: this frame's, or every frame's since the last tick when
  * clAccumulateCmd couldn't turn it. So keyboard, stick and XR turning in
  * clBaseMove / IN_Move cover each frame once. clSendMove sends the tick's
- * length (host_netframetime). The local server runs with host_frametime set
+ * length (hostNetframetime). The local server runs with hostFrametime set
  * to the tick's length.
  * (exported for tests)
  */
@@ -1194,7 +1194,7 @@ export function _Host_NetFrame() {
   }
 }
 
-// clSendCmd with host_frametime set to lookframetime
+// clSendCmd with hostFrametime set to lookframetime
 function _Host_SendCmd(lookframetime: number): void {
   const clhost = clientHostState.host;
   if (clhost === null) return;
@@ -1214,7 +1214,7 @@ function _Host_FormatMessage(format: string, args: unknown[]): string {
   return args.length === 0 ? String(format) : sprintf(format, ...args);
 }
 
-// Host_Error
+// hostError
 //
 // This shuts down both the client and server
 let hostErrorReentrancy = false;
@@ -1231,11 +1231,11 @@ export function hostError(error: string, ...args: unknown[]): never {
 
   // Web deviation: finally, because a JavaScript exception in the shutdown
   // doesn't end the program (host_guard.ts carries on), and a flag left set
-  // would make the next Host_Error fatal
+  // would make the next hostError fatal
   try {
     // Ironwail: the error may come from a client program (CSQC); the shutdown
     // below runs the server's. The client program is dropped without running
-    // more of it (CSQC_Shutdown's error here would be a recursive Host_Error);
+    // more of it (CSQC_Shutdown's error here would be a recursive hostError);
     // clDisconnect tidies up after it.
     prSwitchQCVM(null);
     svQcvm.prDepth = 0;
@@ -1265,9 +1265,9 @@ export function hostError(error: string, ...args: unknown[]): never {
   throw new HostError("Host_Error: " + message);
 }
 
-// common.ts can't import this module, so SZ_GetSpace reaches Host_Error
+// common.ts can't import this module, so SZ_GetSpace reaches hostError
 // through this hook. Installed at load so the room server, which doesn't run
-// Host_Init, has it too.
+// hostInit, has it too.
 comSetHostError(hostError);
 
 // The host services the server modules call up into (core/server_context.ts)
@@ -1302,11 +1302,11 @@ export function hostEndGame(format: string, ...args: unknown[]): never {
   throw new HostEndGame("Host_EndGame: " + message);
 }
 
-// Host_ShutdownServer
+// hostShutdownServer
 //
 // This only happens at the end of a game, not between levels
 
-// Cached buffer for Host_ShutdownServer disconnect message (avoid per-call allocations)
+// Cached buffer for hostShutdownServer disconnect message (avoid per-call allocations)
 const _shutdownBuf = new Uint8Array(4);
 const _shutdownMsg = {
   allowoverflow: false,
@@ -1316,7 +1316,7 @@ const _shutdownMsg = {
   cursize: 0,
 };
 
-// Web addition: set by Host_PageHide. A closing tab can't wait up to 3 s for
+// Web addition: set by hostPageHide. A closing tab can't wait up to 3 s for
 // a backed-up connection to drain and 5 s more in NET_SendToAll, so it tries
 // each send once. A server Worker always does: what the page has read only
 // arrives between its frames, so it can't wait inside one.
@@ -1324,7 +1324,7 @@ let hostShutdownNowait = false;
 let hostShutdownAlwaysnowait = false;
 
 /**
- * Web-only: a server Worker's host never waits in Host_ShutdownServer
+ * Web-only: a server Worker's host never waits in hostShutdownServer
  * (docs/design/server-worker.md).
  */
 export function hostSetShutdownNoWait(nowait: boolean): void {
@@ -1406,7 +1406,7 @@ export function hostShutdownServer(crash: boolean): void {
 
 /**
  * Web addition. A listen server's tab going away ends its game as quitting
- * does (Host_Quit_f -> clDisconnect -> Host_ShutdownServer), so the other
+ * does (hostQuitF -> clDisconnect -> hostShutdownServer), so the other
  * players get svc_disconnect instead of waiting out net_messagetimeout. A
  * page that is going away may not flush what it sends; joiners then see
  * their connection close. Single player has no one to tell. Each send is
@@ -1434,7 +1434,7 @@ export function hostPageHide() {
   }
 }
 
-// Host_WriteConfiguration
+// hostWriteConfiguration
 //
 // Writes key bindings and archived cvars to localStorage, under the running
 // game directory's key (QuakeSpasm writes <com_gamedir>/config.cfg)

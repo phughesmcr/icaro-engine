@@ -291,7 +291,7 @@ function tapQuit(vx, vy) {
 function withNewGameMenu(fn) {
   issued.length = 0;
 
-  // menu.ts reads the time from host_timing.realtime
+  // menu.ts reads the time from hostTiming.realtime
   const clock = {
     get now() {
       return hostTiming.realtime;

@@ -1831,5 +1831,5 @@ function svClipToLagged(
   }
 }
 
-// pr_edict.ts edFree unlinks through server_context
+// pr_edict.ts edFree unlinks through serverContext
 serverContext.svUnlinkEdict = svUnlinkEdict;

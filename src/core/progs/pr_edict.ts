@@ -475,14 +475,14 @@ export function edParseGlobalsFromParser(parser: ComParser): void {
     }
 
     if (!edParseEpair(qcvm.prGlobals, key, parser.token)) {
-      prHostError("ED_ParseGlobals: parse error"); // Host_Error as in id
+      prHostError("ED_ParseGlobals: parse error"); // hostError as in id
     }
   }
 }
 
 /**
  * Returns the text after the closing brace, as Ironwail's does (id's returns
- * nothing; Host_Loadgame_f needs it to go on to the edicts).
+ * nothing; hostLoadgameF needs it to go on to the edicts).
  * @see WinQuake/pr_edict.c ED_ParseGlobals
  */
 export function edParseGlobals(data: string | null): string | null {
@@ -681,7 +681,7 @@ export function edParseEdictFromParser(
     }
 
     if (!edParseEpair(ent._fieldAccessor, key, value)) {
-      prHostError("ED_ParseEdict: parse error"); // Host_Error as in id
+      prHostError("ED_ParseEdict: parse error"); // hostError as in id
     }
   }
 

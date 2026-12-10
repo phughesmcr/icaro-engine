@@ -36,7 +36,7 @@ cmd.cmdInit();
 host_cmd.hostInitCommands(quakeGame);
 netMain.NET_Init();
 cls.state = ca_disconnected;
-// The client host_cmd.ts's connect reaches (Host_Init installs it)
+// The client host_cmd.ts's connect reaches (hostInit installs it)
 TC_BindClientHost({ clDisconnect, clEstablishConnection });
 
 // An unparseable ws:// address: the WebSocket driver's connect is async, like

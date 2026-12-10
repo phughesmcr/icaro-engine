@@ -371,7 +371,7 @@ Deno.test("an unknown protocol is a Host_Error, and CL_SetProtocol keeps the rea
   }
 });
 
-/** Throws unless parsing `write` under `protocol` is a Host_Error with `text` */
+/** Throws unless parsing `write` under `protocol` is a hostError with `text` */
 function expectParseError(protocol, write, text, what) {
   let error = null;
   try {

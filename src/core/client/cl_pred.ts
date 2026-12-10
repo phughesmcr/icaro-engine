@@ -1519,7 +1519,7 @@ function clRecordPlayerMove(
  * one temp state across levels, so deeper levels overwrote the outer
  * level's msec. This runs the same steps iteratively with two scratch
  * states. NetQuake mode splits only above 100 ms, the server's longest
- * frame (Host_FilterTime clamps host_frametime to 0.1), and keeps
+ * frame (Host_FilterTime clamps hostFrametime to 0.1), and keeps
  * fractional msec. A move longer than MAX_PRED_MSEC runs as that long.
  *
  * dead defaults to the local player's health, as in QW.
@@ -1717,7 +1717,7 @@ const _partialstate = new PlayerState();
  * state until the next one. Not in QW, which sends a command every frame.
  *
  * Predicts from the newest command's state (last) for the game time that
- * hasn't been sent yet (host_netaccum), with the newest command's moves and
+ * hasn't been sent yet (hostNetaccum), with the newest command's moves and
  * buttons and the angles the next command will send. The next command
  * covers that same time, so the view runs on into it rather than snapping.
  * With no time to predict, the state is the newest command's.

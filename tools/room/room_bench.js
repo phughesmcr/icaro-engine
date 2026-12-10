@@ -166,7 +166,7 @@ function sendStringCmds(bot, cmds) {
 }
 
 // svc_signonnum n anywhere in a reliable message (it ends the serverinfo and
-// prespawn messages; Host_Spawn_f's is followed by a few more bytes). A
+// prespawn messages; hostSpawnF's is followed by a few more bytes). A
 // false match only sends the next signon command early.
 function findSignon(data, len, n) {
   for (let i = 0; i + 1 < len; i++) {

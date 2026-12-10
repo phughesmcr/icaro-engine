@@ -43,7 +43,7 @@ const host_cmd = await import("../../../src/core/host/host_cmd.ts");
 const { quakeGame } = await import("../../../src/games/quake/game.ts");
 const client = await import("../../../src/core/client/client.ts");
 const { TC_BindClientHost } = await import("../../support/client_host_bind.js");
-// Host_Pause_f reads cls through the ClientHost Host_Init installs
+// hostPauseF reads cls through the ClientHost hostInit installs
 TC_BindClientHost({ clStopPlayback: demo.clStopPlayback });
 common.conSetPrintFunctions(
   (

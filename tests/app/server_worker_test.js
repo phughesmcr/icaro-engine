@@ -140,7 +140,7 @@ Deno.test("a server in a Worker runs single player for the page's client", async
       "a record already",
     );
     // the restart wait can end on the old signon, before the client follows
-    // the reconnect, and Host_AutoSave asks nothing until it is signed on
+    // the reconnect, and hostAutoSave asks nothing until it is signed on
     let frame = 0;
     await framesUntil(
       () => {

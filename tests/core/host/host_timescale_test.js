@@ -108,7 +108,7 @@ Deno.test("the console slides at the same speed at any host_timescale", () => {
   const savedScale = host.host_timescale.value;
   const savedFrametime = hostTiming.hostFrametime;
   try {
-    // host_frametime is real time * host_timescale (host.ts _Host_FilterTime)
+    // hostFrametime is real time * host_timescale (host.ts _Host_FilterTime)
     for (const timescale of [0, 0.5, 2]) {
       // No world: the console is forced fully down
       cl.worldmodel = null;

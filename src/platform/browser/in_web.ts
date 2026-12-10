@@ -1734,7 +1734,7 @@ export function IN_SetAgentDriven(driven: boolean): void {
 
 // Web-only deviation: save a single-player game into the reserved autosave
 // slot when the page is hidden or going away, so the next page load can offer
-// to continue (iOS discards background tabs). Host_AutoSave applies the same
+// to continue (iOS discards background tabs). hostAutoSave applies the same
 // refusals as `save` without printing, and writes synchronously. Not while an
 // agent drives the game.
 function handlePageHide(): void {
@@ -1751,7 +1751,7 @@ function handleVisibilityChange(): void {
 
     // Web-only deviation: a single-player game goes to the menu when the
     // page is hidden (tab switch, app switch, screen lock). In NQ the menu
-    // halts svPhysics in single player (Host_Frame: svs.maxclients > 1 ||
+    // halts svPhysics in single player (hostFrame: svs.maxclients > 1 ||
     // key_dest == key_game), so the game is paused when the player
     // returns. The same Escape that handlePointerLockChange sends on
     // desktop; whichever runs first leaves key_dest at key_menu, so the

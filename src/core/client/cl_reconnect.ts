@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 // Origin: Icaro
 // Reconnect after a lost multiplayer connection. WinQuake treats a dead
-// connection as fatal (Host_Error in clReadFromServer). A browser loses its
+// connection as fatal (hostError in clReadFromServer). A browser loses its
 // connection far more often: iOS freezes a background page, or the phone
 // moves from Wi-Fi to cellular. This module remembers the address of the
 // remote server the client joined and, when the connection is lost (not when

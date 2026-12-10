@@ -472,7 +472,7 @@ Deno.test("a sky texture too small to split loads no sky", () => {
     throw new Error("the 256 x 128 sky did not load");
   }
 
-  model_mod.Mod_ClearAll(); // as Host_ClearMemory does before each map
+  model_mod.Mod_ClearAll(); // as hostClearMemory does before each map
   loadSkyBsp("maps/__sky_tiny.bsp", 1, 16);
   assertEqual(model_state.solidskytexture, null, "no solid sky");
   assertEqual(model_state.alphaskytexture, null, "no alpha sky");

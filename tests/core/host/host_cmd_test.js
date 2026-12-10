@@ -134,7 +134,7 @@ Deno.test("god, notarget and give follow Ironwail on the base's start", async ()
     c.message.maxsize = c.msgbuf.length;
     c.message.allowoverflow = true;
     c.edict = progs.EDICT_NUM(1);
-    // not a guest (Host_ClientIsGuest): guests get no cheats
+    // not a guest (hostClientIsGuest): guests get no cheats
     c.privileged = true;
     hostState.hostClient = c;
     hostState.svPlayer = c.edict;
@@ -394,7 +394,7 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
       "netname",
     );
 
-    // a broken file is a Host_Error, not a Sys_Error
+    // a broken file is a hostError, not a Sys_Error
     store.set(
       "quake_save_bad",
       store.get("quake_save_t1").replace(/\n\{\n/, "\nx\n"),

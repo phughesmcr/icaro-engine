@@ -72,7 +72,7 @@ function prFileKey(dir: string | null, path: string): string {
 }
 
 // The text of a file: in each directory, first searched first, what was
-// written there, then the game's own (host.ts Host_StoredFile). Only a path
+// written there, then the game's own (host.ts hostStoredFile). Only a path
 // under data/ has written text.
 function prReadFile(path: string, written: boolean): string | null {
   const found = COM_FindFile(path);

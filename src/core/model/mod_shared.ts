@@ -37,7 +37,7 @@ export const mod_known: model_t[] = defaultModelCache.known;
 /**
  * Sets whether client-only assets (external textures/skins, MD5 replacements,
  * `.lit` files) are loaded; dedicated and headless hosts set this `false`
- * before `Host_Init`.
+ * before `hostInit`.
  */
 export function Mod_SetLoadClientAssets(load: boolean): void {
   defaultModelCache.setLoadClientAssets(load);

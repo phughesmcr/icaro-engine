@@ -1,5 +1,5 @@
 // Origin: Icaro
-// Headless single-player host for Deno: the whole engine (Host_Init, a local
+// Headless single-player host for Deno: the whole engine (hostInit, a local
 // server, and a client signed on over the loopback driver, net_loop.ts) with
 // no browser, no WebGL and no audio, stepped as fast as the caller likes.
 // Web-only. A dedicated server (game_server.ts) has no
@@ -7,7 +7,7 @@
 //
 //   import { headless_init, headless_map, headless_frame } from './src/app/headless_host.ts';
 //   import { contentGame } from './src/app/client_games.ts';
-//   await headless_init(contentGame);     // mounts the repository's data, runs Host_Init
+//   await headless_init(contentGame);     // mounts the repository's data, runs hostInit
 //   await headless_map(GD_MAPS.level);    // resolves once the client has signed on
 //   for (let i = 0; i < 720; i++) headless_frame(); // 10 s of game time
 //
@@ -62,7 +62,7 @@
 // Console output goes to console.log (Sys_Printf), so stdout is not free for
 // a protocol: a stdio server has to redirect console.log.
 //
-// The process holds one host: Host_Init can't run twice.
+// The process holds one host: hostInit can't run twice.
 
 import {
   comGameDirArgs,
@@ -292,7 +292,7 @@ function memoryStorage() {
 }
 
 /**
- * Installs the browser globals Host_Init and the frame loop reach for: a
+ * Installs the browser globals hostInit and the frame loop reach for: a
  * window and document with fake elements, and an in-memory localStorage.
  * An existing window or document is kept. localStorage is always replaced,
  * since Deno's own persists to disk.
@@ -406,7 +406,7 @@ export function headless_search_paths(
 }
 
 /**
- * Starts the host: mounts the game data, runs Host_Init (quake.rc included,
+ * Starts the host: mounts the game data, runs hostInit (quake.rc included,
  * minus its demo loop) and turns the 3D view off. Resolves once the host is
  * ready for commands and frames.
  *
@@ -437,7 +437,7 @@ export function headless_search_paths(
  *   frames then need the event loop between them for its replies.
  *
  * Every game directory must exist, with or without paks (pak0.pak, pak1.pak...
- * are mounted if there). All of them are mounted before Host_Init, which loads
+ * are mounted if there). All of them are mounted before hostInit, which loads
  * gfx.wad, the palette and quake.rc from the search path. A game directory's
  * loose files come before its own paks, the last mounted directory first
  * (Quakespasm-Spiked COM_FindFile). Loose files outside them are looked up
@@ -586,7 +586,7 @@ export async function headless_wait_signon(
  * first, so a client already in a level doesn't count as ready on the old
  * one while the map file is fetched. That relies on signon taking more than
  * one frame, as it does over loopback (one signon reply per frame). Rejects after max_frames (a missing map,
- * or a Host_Error while spawning, which the frame loop prints and swallows).
+ * or a hostError while spawning, which the frame loop prints and swallows).
  */
 export async function headless_map(
   name: string,

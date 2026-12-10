@@ -255,7 +255,7 @@ export interface Qcvm {
    */
   protocol: number;
   /**
-   * null for the server VM, whose edicts are server_context.sv's, read live
+   * null for the server VM, whose edicts are serverContext.sv's, read live
    * (prEdictTable, progs.ts)
    */
   edictTable: EdictTable | null;

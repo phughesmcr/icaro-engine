@@ -2,8 +2,8 @@
 // than one: spawn selection and the telefrag. A file of its own because the
 // host needs 16 client slots (play_test.js plays alone). The loopback
 // client is player 0; the others are guests with no connection, spawned as
-// Host_Spawn_f does and moved by svClientThink and svPhysics, so no host
-// frame runs while they are in. Host_Init runs once per process, so the tests
+// hostSpawnF does and moved by svClientThink and svPhysics, so no host
+// frame runs while they are in. hostInit runs once per process, so the tests
 // run in order.
 
 import { assert, assertEqual } from "../../tests/support/assert.js";

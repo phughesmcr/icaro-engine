@@ -745,7 +745,7 @@ Deno.test('"//v_water" waits for the client to spawn', () => {
   });
 });
 
-// Save and restore every sv field a test may change (Host_ShutdownServer
+// Save and restore every sv field a test may change (hostShutdownServer
 // replaces them all).
 function withSavedServer(fn) {
   const saved = Object.assign({}, sv);
@@ -1094,7 +1094,7 @@ Deno.test("SV_MoveType truncates a QuakeC movetype as C's (int) does", () => {
 });
 
 // Quakespasm-Spiked's SV_WalkMove tests the walker's own FL_WATERJUMP, where
-// id's tests sv_player, the last client svRunClients ran
+// id's tests svPlayer, the last client svRunClients ran
 Deno.test("SV_WalkMove's water jump is the walker's own, with or without an sv_player", () => {
   withSavedServer(() => {
     const edicts = setupWorld(4);

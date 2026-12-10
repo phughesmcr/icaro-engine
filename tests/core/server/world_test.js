@@ -375,7 +375,7 @@ Deno.test("SV_HullForBox traces match the object-tree walk for each box", () => 
   }
 });
 
-// Save and restore every sv field a test may change (Host_ShutdownServer
+// Save and restore every sv field a test may change (hostShutdownServer
 // replaces them all).
 function withSavedServer(fn) {
   const saved = Object.assign({}, sv);

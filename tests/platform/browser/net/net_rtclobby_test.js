@@ -807,7 +807,7 @@ Deno.test("RTC lobby: a registration the lobby never answers leaves the shutdown
       "the game still runs with its rules",
     );
 
-    // Host_ShutdownServer ends the unlisted game
+    // hostShutdownServer ends the unlisted game
     RTCLobby_ServerShutdown();
     assertEqual(cvarFindVar("noexit").value, 0, "noexit reset");
     assertEqual(cvarFindVar("samelevel").value, 0, "samelevel reset");

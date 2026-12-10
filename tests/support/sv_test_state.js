@@ -1,5 +1,5 @@
 // Test helper, not a test. Sets the server state the physics and client-move
-// code read (server.ts sv, svs, host_client, sv_player and host_frametime;
+// code read (server.ts sv, svs, hostClient, svPlayer and hostFrametime;
 // progs.ts prGlobalStruct) and the call targets tests stub
 // (svPhysTestHooks, svUserTestHooks), and returns a function that puts
 // everything back, for the test's finally.
@@ -24,8 +24,8 @@ function assignSaved(target, fields) {
  * @param {{
  *   sv?: object, svs?: object, globals?: object, client?: object,
  *   player?: object, frametime?: number, phys?: object, user?: object,
- * }} state fields of sv and svs to set, the globals struct, host_client,
- *   sv_player, host_frametime, and svPhysTestHooks / svUserTestHooks
+ * }} state fields of sv and svs to set, the globals struct, hostClient,
+ *   svPlayer, hostFrametime, and svPhysTestHooks / svUserTestHooks
  *   call targets
  * @returns {() => void} restores everything it set
  */

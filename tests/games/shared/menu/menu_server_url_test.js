@@ -431,7 +431,7 @@ Deno.test("Start Game sends the Game Options rows in the room request", async ()
   const cvar = await import("../../../../src/core/console/cvar.ts");
   const server = await import("../../../../src/core/server/server.ts");
   const names = ["coop", "teamplay", "skill", "fraglimit", "timelimit"];
-  // The client registers these in Host_InitLocal, which this test doesn't run
+  // The client registers these in hostInitLocal, which this test doesn't run
   for (const n of names) {
     if (cvar.cvarFindVar(n) === null) cvar.cvarRegisterVariable(server[n]);
   }
@@ -497,7 +497,7 @@ Deno.test("a refused Start Game takes the loading plaque down", async () => {
     try {
       initMenu();
       menu_dispatch.M_Keydown(keys.K_ENTER);
-      // SCR_BeginLoadingPlaque sets this only in a running game
+      // scrBeginLoadingPlaque sets this only in a running game
       scr_state.scr_disabled_for_loading = true;
       createCalls[0].d.reject(new Error("This lobby can't start rooms."));
       await settle();

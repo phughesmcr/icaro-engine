@@ -42,7 +42,7 @@ const pad = {
 };
 
 // Runs one IN_Move with the sticks at the given axes; returns the move and
-// the yaw change (cl_yawspeed 140, host_frametime 1, gp_look_yaw 1)
+// the yaw change (cl_yawspeed 140, hostFrametime 1, gp_look_yaw 1)
 function poll(axes) {
   pad.axes = axes;
   const move = { forwardmove: 0, sidemove: 0, upmove: 0 };

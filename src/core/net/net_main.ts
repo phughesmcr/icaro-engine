@@ -1586,7 +1586,7 @@ export function NET_SendToAll(data: SizeBufLike, blocktime: number): number {
   // The C leaves these uninitialized, so a slot with no netconnection,
   // which the first loop skips, holds whatever was on the stack. Starting
   // at false made the second loop wait on empty slots until blocktime ran
-  // out (5 s in Host_ShutdownServer) whenever a remote client was
+  // out (5 s in hostShutdownServer) whenever a remote client was
   // connected. True means "nothing to send", which is what an empty slot
   // needs.
   const state1 = new Array(MAX_SERVER_CLIENTS).fill(true);

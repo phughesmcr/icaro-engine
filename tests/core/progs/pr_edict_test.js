@@ -366,7 +366,7 @@ Deno.test("PR_LoadProgs raises a Sys_Error when progs.dat is missing", () => {
 });
 
 // ED_ParseGlobals returns the text after the globals block (Ironwail), so
-// Host_Loadgame_f can go on to parse the edicts from there.
+// hostLoadgameF can go on to parse the edicts from there.
 Deno.test("ED_ParseGlobals returns the text after the closing brace", () => {
   const printed = [];
   common.conSetPrintFunctions(

@@ -48,7 +48,7 @@ export interface RenderFrame {
   readonly time: number; // cl.time
   readonly oldtime: number; // cl.oldtime
   readonly realtime: number; // host.ts realtime (water warp)
-  readonly frametime: number; // host_frametime (sound mixing, dlight decay)
+  readonly frametime: number; // hostFrametime (sound mixing, dlight decay)
 
   // View.
   readonly refdef: RefDef; // r_refdef itself (plain field)
@@ -107,7 +107,7 @@ export interface DebugServerView {
   active(): boolean; // sv.active
   numEdicts(): number; // sv.numEdicts
   edict(n: number): DebugEdict; // sv.edicts[n]
-  player(): DebugEdict | null; // sv_player
+  player(): DebugEdict | null; // svPlayer
   model(index: number): model_t | null; // sv.models[index]
   /** sv_main.ts svFatPVS(org): bytes valid until the next call. */
   fatPVS(org: Float32Array): Uint8Array;
@@ -218,7 +218,7 @@ export interface ModelUploader {
 export interface RenderSession {
   /** clParseServerInfo, after the models are precached (R_NewMap). */
   newMap(world: RenderWorld): void;
-  /** Leaving a map or Host_ClearMemory (D_FlushCaches). */
+  /** Leaving a map or hostClearMemory (D_FlushCaches). */
   clearMemory(): void;
   /**
    * Compile the first frame's pipelines (R_WarmupStart). `frame` holds the
@@ -298,7 +298,7 @@ export interface Renderer {
    * clHostRegister: binds the client's frame and world once (2.1, 2.2).
    */
   bind(frame: RenderFrame, world: RenderWorld): void;
-  /** Host_Init, client only (R_Init, GL_ModelUpload_Init). */
+  /** hostInit, client only (R_Init, GL_ModelUpload_Init). */
   init(): Promise<void> | void;
   readonly models: ModelUploader;
   readonly session: RenderSession;
@@ -340,6 +340,6 @@ export interface SoundListener {
   readonly up: Float32Array; // [3]
   readonly viewentity: number; // cl.viewentity: its sounds aren't spatialized
   readonly worldmodel: model_t | null; // listener's leaf; null unless connected
-  readonly frametime: number; // host_frametime (ambient fade)
+  readonly frametime: number; // hostFrametime (ambient fade)
   readonly forceunderwater: boolean; // cl.forceunderwater (//v_water)
 }

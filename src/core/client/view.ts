@@ -858,7 +858,7 @@ export function vCalcIntermissionRefdef(): void {
 let _oldz = 0;
 
 /**
- * True when the view player is in noclip: noclip_anglehack where this
+ * True when the view player is in noclip: noclipAnglehack where this
  * process runs the server, else PF_NOCLIP from its last svc_playerinfo.
  */
 function vInNoclip() {

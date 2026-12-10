@@ -137,7 +137,7 @@ function sendCommand(command) {
     privileged: false,
     edict: EDICT_NUM(1),
   };
-  // host_client is null outside a client's command
+  // hostClient is null outside a client's command
   const restoreServer = SV_TestState({ client: null, sv: { time: 12.5 } });
   try {
     net.net_drivers[0] = { QGetMessage: net_loop.Loop_GetMessage };

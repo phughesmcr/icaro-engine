@@ -64,7 +64,7 @@ let _newestSeq = -1;
 let _newestTime = 0;
 /** Mean seconds between snapshots */
 let _interval = 0;
-/** The server's clock less host_timing.realtime, when set */
+/** The server's clock less hostTiming.realtime, when set */
 let _offset = 0;
 let _clockSet = false;
 /** The render time, unclamped, and whether it is running */

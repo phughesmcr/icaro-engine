@@ -4,7 +4,7 @@
  * starts server_worker.ts over the page's mounts and, once it is ready,
  * puts a MessagePort driver in loopback's place, installs the localServer()
  * view and link the client and the host commands use, ticks the Worker's
- * clock from Host_Frame, mirrors cvars both ways, prints the Worker's
+ * clock from hostFrame, mirrors cvars both ways, prints the Worker's
  * console text and keeps the save slots it writes. A Worker that doesn't
  * start leaves the page to run the server itself.
  *
@@ -104,11 +104,11 @@ export interface ServerWorkerMounts {
   readonly looseDirs: readonly string[];
 }
 
-/** A started Worker, ready for the page's Host_Init. */
+/** A started Worker, ready for the page's hostInit. */
 export interface ServerWorker {
-  /** Before Host_Init: the driver, the view and link, the ticker. */
+  /** Before hostInit: the driver, the view and link, the ticker. */
   install(): void;
-  /** After Host_Init: sends every cvar, and each change from then on. */
+  /** After hostInit: sends every cvar, and each change from then on. */
   afterHostInit(): void;
   /** Ends the Worker and puts the server in this thread back (tests). */
   stop(): void;
@@ -127,7 +127,7 @@ const workerServer: { -readonly [K in keyof LocalServer]: LocalServer[K] } = {
 /**
  * Starts the server Worker and resolves once it is ready, or with why it
  * can't start (no Worker, a CSP refusal, an error or no answer within
- * SW_READY_TIMEOUT_MS). Runs before Host_Init, whose console would drop a
+ * SW_READY_TIMEOUT_MS). Runs before hostInit, whose console would drop a
  * print, so the caller says why once it can.
  */
 export async function ServerWorker_Start(
@@ -257,7 +257,7 @@ function createServerWorker(
   };
 
   /**
-   * The room hosted here, if any, ends with the server: Host_ShutdownServer
+   * The room hosted here, if any, ends with the server: hostShutdownServer
    * runs in the Worker, so the page's own (host.ts) doesn't get to
    * onServerShutdown (net_rtclobby.ts RTCLobby_ServerShutdown). Before the
    * room's map is up, as for the menu's "disconnect" ahead of it, that does

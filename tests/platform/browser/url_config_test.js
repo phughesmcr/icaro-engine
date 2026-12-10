@@ -337,7 +337,7 @@ await TD_WithBasePak((pak) => headless_init(fixedGame("quake"), { pak }));
 await (await import("../../../src/render/three_renderer.ts"))
   .createThreeRenderer()
   .renderer.init();
-// the startup configs queued by Host_Init run first (they hold a wait)
+// the startup configs queued by hostInit run first (they hold a wait)
 for (let i = 0; i < 10 && !cbufIsEmpty(); i++) headless_frame();
 
 Deno.test("every URLCFG_CVARS name is a registered client cvar", () => {

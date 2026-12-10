@@ -838,7 +838,7 @@ export class PakFileSystem {
   }
 
   /**
-   * Formats `COM_Path_f` search-path output lines: game directories and paks
+   * Formats `comPathF` search-path output lines: game directories and paks
    * in search order, then the loose base paths outside a game directory.
    */
   searchPathLines(): string[] {

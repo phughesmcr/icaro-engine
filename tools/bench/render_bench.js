@@ -153,7 +153,7 @@ function stubCanvas() {
 globalThis.document = { createElement: () => stubCanvas() };
 
 // The charset and pics come from gfx.wad, the palette from gfx/palette.lmp,
-// as Host_Init loads them (gamedata/game_data.ts names the data)
+// as hostInit loads them (gamedata/game_data.ts names the data)
 const { GD_PAK_PATH } = await import("../../gamedata/game_data.ts");
 const { COM_AddPakSequence, COM_LoadFile } = await import(
   "../../src/core/pak/pak.ts"

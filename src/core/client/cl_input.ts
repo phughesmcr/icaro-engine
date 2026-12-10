@@ -662,7 +662,7 @@ export function clSendMove(cmd: Usercmd): void {
   // Store command for client-side prediction (QuakeWorld style)
   //
   // The move's length is the tick's (with renderer/network isolation;
-  // host_netframetime equals host_frametime without it), fraction and all:
+  // hostNetframetime equals hostFrametime without it), fraction and all:
   // it is sent as a float, which prediction uses as the server reads it;
   // flooring it to whole milliseconds as QW does would fall short of it
   // (PRED-3). No 255 cap either:

@@ -1332,7 +1332,7 @@ async function Agent_WaitReply() {
 }
 
 /**
- * Starts a single-player map at a skill (0 easy to 3 nightmare). Host_Map_f
+ * Starts a single-player map at a skill (0 easy to 3 nightmare). hostMapF
  * closes the console and menu, as in C. With listen (?listen beside ?map=)
  * the game keeps the maxplayers, deathmatch and coop it has, as
  * `-listen <n> +map` does.

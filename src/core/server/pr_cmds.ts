@@ -1762,7 +1762,7 @@ function pfClientstat(): void {
  * Ironwail's Cmd_ExecuteString runs only client commands for src_client.
  * Icaro's runs anything, and the server checks a client's commands against
  * id's list first (svClientCommandAllowed), so svExecuteUserCommand checks
- * the same list here, and sets host_client to the client and back.
+ * the same list here, and sets hostClient to the client and back.
  * @see Ironwail Quake/pr_cmds.c PF_clientcommand
  */
 function pfClientcommand(): void {

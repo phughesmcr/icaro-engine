@@ -811,7 +811,7 @@ Deno.test("SizeBuf instances operate independently with isolated onHostError wit
   assertEqual(bufB.cursize, 2, "bufB cursize independent");
   assertEqual(bufA.cursize, 10, "bufA cursize untouched by bufB");
 
-  // Overflowing bufA invokes its isolated onHostError without calling global Host_Error
+  // Overflowing bufA invokes its isolated onHostError without calling global hostError
   bufA.cursize = 255;
   client.cl.intermission = 1;
   assertThrows(

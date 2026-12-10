@@ -15,7 +15,7 @@
 // Math.random for a seeded one (a new stream at each freeze), removes the particles, puts every entity's
 // animation phase (syncbase) at 0 and then runs the game to a given cl.time.
 // Frozen draws hold the clocks: realtime is cl.time, so the underwater warp
-// stops with the game, and no time passes between frames (host_frametime 0).
+// stops with the game, and no time passes between frames (hostFrametime 0).
 // Nothing but a frozen draw sees the substituted clocks. three.js keeps a
 // clock of its own (NodeFrame), which only its time and deltaTime nodes read;
 // the engine uses neither.

@@ -124,7 +124,7 @@ function setupGlobals() {
   prSetStringsData(new TextEncoder().encode("\0test_fn\0"));
 }
 
-// Runs action and returns the Host_Error message it raised, or null
+// Runs action and returns the hostError message it raised, or null
 function hostErrorOf(action) {
   const sentinel = new Error("Host_Error sentinel");
   let message = null;
@@ -541,7 +541,7 @@ Deno.test("SV_Move returns its own trace, clipped to the nearest entity", () => 
   }
 });
 
-// Save and restore every sv field a test may change (Host_ShutdownServer
+// Save and restore every sv field a test may change (hostShutdownServer
 // replaces them all).
 function withSavedServer(fn) {
   const saved = Object.assign({}, sv);
@@ -609,7 +609,7 @@ Deno.test("Room_RunFrame ends the room on any error, shutting the server down", 
     );
     assert(sv.active === false, "the server was shut down");
 
-    // Host_Error has already shut the server down before throwing
+    // hostError has already shut the server down before throwing
     sv.active = true;
     assert(
       Room_RunFrame(() => {

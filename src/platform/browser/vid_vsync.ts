@@ -2,7 +2,7 @@
 // Origin: Icaro; QuakeSpasm Quake/gl_vidsdl.c; Ironwail Quake/gl_vidsdl.c
 // vid_vsync (QuakeSpasm/Ironwail gl_vidsdl.c): nonzero waits for the
 // display's refresh, 0 draws frames as fast as host_maxfps allows. A browser
-// has no swap interval to set, so here it picks what drives Host_Frame:
+// has no swap interval to set, so here it picks what drives hostFrame:
 // nonzero is requestAnimationFrame, as before; 0 is a MessageChannel and
 // setTimeout loop paced by host_maxfps while the tab is visible and no WebXR
 // session is active, falling back to requestAnimationFrame otherwise.
@@ -11,7 +11,7 @@
 // that are never shown and costs CPU and battery without a smoother picture.
 // What it is good for is what it is used for in QuakeSpasm: timedemo and
 // other benchmarks, which run at the engine's speed instead of the display's.
-// The game ticks at 72 Hz either way (host.ts host_netinterval).
+// The game ticks at 72 Hz either way (host.ts hostNetinterval).
 //
 // Deviations: the default is 1 (QuakeSpasm and Ironwail default to 0), as the
 // browser has always synced frames to the display. Ironwail's swap intervals

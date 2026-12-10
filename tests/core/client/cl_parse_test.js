@@ -80,7 +80,7 @@ Deno.test("svc_achievement is read and ignored, and the next message still parse
   const savedStat = cl.stats[STAT_TOTALSECRETS];
 
   try {
-    msgState.net_message = net.net_message; // Host_Init does this
+    msgState.net_message = net.net_message; // hostInit does this
     net.net_message.data = new Uint8Array(256);
     net.net_message.maxsize = 256;
     szClear(net.net_message);
@@ -158,7 +158,7 @@ async function lazyMapCase(write, check, prepare = null) {
       address: "wts://127.0.0.1:4434",
     });
 
-    // Connected to a remote server, as Host_Connect_f leaves it.
+    // Connected to a remote server, as hostConnectF leaves it.
     cls.state = ca_connected;
     cls.netcon = sock;
     cls.signon = 0;
@@ -167,7 +167,7 @@ async function lazyMapCase(write, check, prepare = null) {
     szAlloc(cls.message, 1024); // clInit allocates it
     COM_SetLooseFileBasePath(tempDir + "/");
 
-    msgState.net_message = net.net_message; // Host_Init does this
+    msgState.net_message = net.net_message; // hostInit does this
     net.net_message.data = new Uint8Array(1024);
     net.net_message.maxsize = 1024;
     szClear(net.net_message);
@@ -470,7 +470,7 @@ function withServerMessage(write, fn) {
   };
   const savedCommon = msgState.net_message;
   try {
-    msgState.net_message = net.net_message; // Host_Init does this
+    msgState.net_message = net.net_message; // hostInit does this
     net.net_message.data = new Uint8Array(1024);
     net.net_message.maxsize = 1024;
     szClear(net.net_message);
@@ -700,7 +700,7 @@ function writeHello(m, revision, game, required, optional, maxclients = 0) {
 }
 
 /**
- * Parses `write`'s serverinfo, expecting a Host_Error starting `prefix`, then
+ * Parses `write`'s serverinfo, expecting a hostError starting `prefix`, then
  * runs `check` before restoring Icaro's reader
  */
 function expectServerinfoError(write, prefix, check = () => {}) {
@@ -969,7 +969,7 @@ let fuzzSession = null;
 
 /**
  * Runs the base's start map once, keeps what the server sent the client, and
- * disconnects, so that a Host_Error has no server to shut down
+ * disconnects, so that a hostError has no server to shut down
  */
 function fuzzClient() {
   fuzzSession ??= (async () => {

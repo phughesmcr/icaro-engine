@@ -43,7 +43,7 @@ export interface HostTiming {
   hostNetinterval: number;
   /**
    * The length of this frame's tick, which clSendMove sends as msec. It
-   * equals host_frametime when isolation is off.
+   * equals hostFrametime when isolation is off.
    */
   hostNetframetime: number;
   /**
@@ -83,7 +83,7 @@ export interface HostState {
    * host.c: the client whose command is running. Set only by
    * svExecuteUserCommand (sv_user.ts), and null outside a client's command,
    * where C leaves it past the end of svs.clients. Read it with
-   * Host_CommandClient.
+   * hostCommandClient.
    * @see WinQuake/host.c host_client
    */
   hostClient: Client | null;
