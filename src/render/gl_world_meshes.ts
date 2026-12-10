@@ -139,7 +139,7 @@ export interface WorldSurfaceData {
 }
 
 /** The world surfaces sharing a texture, lightmap block and underwater flag. */
-export interface WorldBatchGroup {
+interface WorldBatchGroup {
   texture: BatchTexture;
   lmNum: number;
   underwater: boolean;
@@ -335,7 +335,7 @@ function R_WorldArrayFrame(base: texture_t): QuakeTexture | null {
 }
 
 /** A merged world batch: surfaces of many textures, and so of many groups. */
-export interface WorldMergedBatch {
+interface WorldMergedBatch {
   ref: WorldTextureRef;
   lit: boolean;
   /** the lightmap array its blocks are in (R_LightmapArray), 0 when unlit */
@@ -358,7 +358,7 @@ export interface WorldMergedBatch {
  * larger of the least and a fraction of the map's longest side.
  */
 export const WORLD_REGION_MIN_EDGE = 512;
-export const WORLD_REGIONS_PER_SIDE = 6;
+const WORLD_REGIONS_PER_SIDE = 6;
 
 /**
  * Second pass of R_BuildWorldMeshes: merges the groups of

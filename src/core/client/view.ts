@@ -30,7 +30,7 @@ import {
   VectorSubtract,
 } from "../common/mathlib.ts";
 import type { Vec3Read, Vec3Write } from "../common/mathlib.ts";
-import { sv } from "../host/host.ts";
+import { localServer } from "../host/local_server.ts";
 import { r_refdef } from "../draw/render.ts";
 import {
   cl,
@@ -196,7 +196,7 @@ const _calcrefdef_origin = new Float32Array(3);
  * as WinQuake's view.c does.
  */
 export function V_UsePrediction(): boolean {
-  return (sv.active === false) && (cls.demoplayback === false) &&
+  return (localServer().active === false) && (cls.demoplayback === false) &&
     (cl_nopred.value === 0) && cl_state.cl_prediction_active;
 }
 

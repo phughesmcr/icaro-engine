@@ -92,7 +92,7 @@ export const RTCLOBBY_ROOM_CODE = /^[A-HJ-NP-Z2-9]{8}$/;
 
 // How the lobby's LOBBY_ERROR for a missing room begins (lobby/lobby_rtc.ts
 // _join and _signal): the room's host has left, so a reconnect to it gives up
-// (net_webrtc.ts). tests/net_rtclobby_test.js checks it against the lobby.
+// (net_webrtc.ts). tests/platform/browser/net/net_rtclobby_test.js checks it against the lobby.
 export const RTCLOBBY_ROOM_GONE = "Room not found";
 
 // STUN only, until the lobby sends its list
@@ -455,13 +455,8 @@ export function RTCLobby_CanHost(): boolean {
 }
 
 function _RTCLobby_PlayerCount(): number {
-  const { svs } = net_port.getServer();
-  if (svs === null || svs.clients.length === 0) return 0;
-  let players = 0;
-  for (let i = 0; i < svs.maxclients; i++) {
-    if (svs.clients[i] != null && svs.clients[i].active) players++;
-  }
-  return players;
+  const server = net_port.getServer();
+  return server !== null ? server.activeClients : 0;
 }
 
 function _RTCLobby_Wait(ms: number): Promise<void> {
@@ -497,23 +492,24 @@ export async function RTCLobby_HostRoom(
   const deadline = Date.now() + RTCLOBBY_SPAWN_TIMEOUT_MS;
   for (;;) {
     if (token !== host_token) throw _RTCLobby_Cancelled();
-    const { sv, svs } = net_port.getServer();
+    const server = net_port.getServer();
 
     // The caller queued one map: a second spawn, or another map, means
     // the room's game ended before it registered and something else runs
     if (
-      svs !== null && sv !== null &&
-      svs.spawncount !== spawnCount && (svs.spawncount !== spawnCount + 1 ||
-        (typeof config.map === "string" && sv.name !== config.map))
+      server !== null &&
+      server.spawnCount !== spawnCount &&
+      (server.spawnCount !== spawnCount + 1 ||
+        (typeof config.map === "string" && server.name !== config.map))
     ) {
       _RTCLobby_ResetRules();
       throw _RTCLobby_Error("Another game started before the room was listed");
     }
 
     if (
-      svs !== null && sv !== null &&
-      svs.spawncount !== spawnCount && sv.active === true &&
-      svs.maxclients >= 2 &&
+      server !== null &&
+      server.spawnCount !== spawnCount && server.active === true &&
+      server.maxClients >= 2 &&
       rtclobby_listening !== null && rtclobby_listening() === true
     ) break;
 
@@ -532,10 +528,10 @@ export async function RTCLobby_HostRoom(
   // it as a boolean.
   host_armed = true;
 
-  const { sv, svs } = net_port.getServer();
+  const server = net_port.getServer();
   const request: rtclobby_host_request_t = {
-    map: sv !== null ? sv.name : "",
-    maxPlayers: svs !== null ? svs.maxclients : 0,
+    map: server !== null ? server.name : "",
+    maxPlayers: server !== null ? server.maxClients : 0,
     hostName: config.hostName,
     public: config.public === true,
   };

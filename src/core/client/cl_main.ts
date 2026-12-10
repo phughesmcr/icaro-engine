@@ -127,6 +127,7 @@ import {
   Host_ShutdownServer,
   sv,
 } from "../host/host.ts";
+import { localServer } from "../host/local_server.ts";
 import {
   SCR_BeginLoadingPlaque,
   SCR_CenterPrint,
@@ -753,7 +754,9 @@ export function CL_LerpPoint(): number {
   let f = cl.mtime[0] - cl.mtime[1];
 
   // QuakeSpasm/Ironwail: a local server's entities lerp too while
-  // renderer/network isolation draws frames between its ticks
+  // renderer/network isolation draws frames between its ticks. sv, not
+  // localServer(): a server in a Worker doesn't tick inside this frame, so
+  // its entities lerp as a remote one's do (docs/design/server-worker.md).
   if (
     f === 0 || cl_nolerp.value !== 0 || cls.timedemo ||
     (sv.active && host_timing.host_netinterval === 0)
@@ -1378,7 +1381,8 @@ export function CL_RelinkEntities(): void {
   // still does for demos (the demo sets the pace), a listen host and
   // cl_nolerp.
   CL_LerpUpdate(
-    usePacketEntities && !cls.demoplayback && !cls.timedemo && !sv.active &&
+    usePacketEntities && !cls.demoplayback && !cls.timedemo &&
+      !localServer().active &&
       cl_nolerp.value === 0,
   );
 
@@ -1565,7 +1569,8 @@ export function CL_ReadFromServer(): number {
       // remote server (iOS froze the page, Wi-Fi to cellular) is retried
       // instead of ending in Host_Error. CL_Disconnect starts the retries.
       if (
-        cls.netcon != null && cls.netcon.lost === true && !sv.active &&
+        cls.netcon != null && cls.netcon.lost === true &&
+        !localServer().active &&
         !cls.demoplayback && CLR_CanReconnect() === true
       ) {
         CL_Disconnect();
@@ -1595,7 +1600,7 @@ export function CL_ReadFromServer(): number {
   // Skip during demo playback: the commands CL_SendMove stores then are
   // the viewer's own input, never sent or acknowledged, and the demo's
   // playerinfo already places the recorded player every frame.
-  if (!sv.active && !cls.demoplayback) {
+  if (!localServer().active && !cls.demoplayback) {
     CL_PredictMove();
   } else {
     // When prediction is not running, copy NQ velocity to cl_simvel
@@ -1683,7 +1688,8 @@ export function CL_Init(): void {
       return ok;
     },
     canReconnect: () =>
-      !sv.active && !cls.demoplayback && cls.state !== ca_dedicated,
+      !localServer().active && !cls.demoplayback &&
+      cls.state !== ca_dedicated,
     isHidden: () =>
       typeof document !== "undefined" && document.visibilityState === "hidden",
     print: (str: string) => Con_Printf("%s", str),

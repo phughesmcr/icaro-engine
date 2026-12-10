@@ -290,7 +290,7 @@ room as an uncaught throw.
   lost. FTEQW's statement printer checks the index.
 - A builtin given an out-of-range entity number (`G_EDICT`,
   `src/core/progs/progs.ts:489`). FTEQW maps it to the world.
-  `tests/csqc_test.js` pins the TypeError today.
+  `tests/core/client/csqc_test.js` pins the TypeError today.
 - A non-numeric `.entity` value in a map or save gives `EDICT_NUM(NaN)`
   (`src/core/progs/pr_edict.ts:499`). C's `atoi` and FTEQW's `ED_ParseEpair`
   give entity 0. Found by two reviewers.
@@ -406,7 +406,7 @@ QW's 255 doesn't apply.
 
 - `MSG_ReadString` stops at byte 0xFF (`src/core/common/msg.ts:154`) under
   every protocol, as id's signed `MSG_ReadChar` does; QuakeSpasm, Ironwail and
-  FTEQW read through it, and `tests/common_test.js` pins id's behaviour. A
+  FTEQW read through it, and `tests/core/common/common_test.js` pins id's behaviour. A
   remote client can't use it against other clients: the server's strings never
   hold a 0xFF byte, and `Host_Name_f` keeps only printable ASCII. Against a
   QuakeSpasm or FTEQW server that sends 0xFF in text, an Icaro client would end

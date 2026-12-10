@@ -68,25 +68,25 @@ as Hexen II and custom Icaro games.
 
 - **Hello.** `SV_SendServerinfo` writes `svc_serverinfo`, then `PROTOCOL_ICARO`,
   then `maxclients`, the game type, the level name, the model list and the sound
-  list (`src/core/server/sv_main.js:570-602`). Nothing describes the features in
+  list (`src/core/server/sv_main.ts`). Nothing describes the features in
   use.
 - **Client check.** `CL_ParseServerInfo` accepts 15 or 1015 and errors otherwise
-  (`src/core/client/cl_parse.js:461-468`). It then switches coordinate width
-  with `MSG_SetCoord32` (`src/core/client/cl_parse.js:469`,
-  `src/common.js:492-502` at `bbcb183`). Any `maxclients` below 1 is a
-  `Host_Error` (`src/core/client/cl_parse.js:473-474`). `svc_version` repeats
-  the check mid-stream (`src/core/client/cl_parse.js:1560-1571`).
+  (`src/core/client/cl_parse.ts`). It then switches coordinate width
+  with `MSG_SetCoord32` (`src/core/client/cl_parse.ts`,
+  `src/core/common/common.ts` at `bbcb183`). Any `maxclients` below 1 is a
+  `Host_Error` (`src/core/client/cl_parse.ts`). `svc_version` repeats
+  the check mid-stream (`src/core/client/cl_parse.ts`).
 - **Dispatch.** One `switch (cmd)` covers both protocols
-  (`src/core/client/cl_parse.js:1541-1790`), with
+  (`src/core/client/cl_parse.ts`), with
   `cl.protocol === PROTOCOL_ICARO` tests inside the shared parsers (for example
-  `src/core/client/cl_parse.js:1106`, `:1199-1200`, `:1453-1454`). A command
+  `src/core/client/cl_parse.ts`, `:1199-1200`, `:1453-1454`). A command
   byte with the high bit set is a NetQuake fast update
-  (`src/core/client/cl_parse.js:1527-1533`).
+  (`src/core/client/cl_parse.ts`).
 - **Private numbers.** `svc_playerinfo` 42 (`src/core/common/protocol_defs.ts:162`),
   `svc_packetentities` 47, `svc_deltapacketentities` 48 and `svc_serversequence`
   49 (`src/core/common/protocol_defs.ts:208-210`). There is also `clc_delta` 5
   (`src/core/common/protocol_defs.ts:212`, repeated in
-  `src/core/server/sv_user.js:105`).
+  `src/core/server/sv_user.ts`).
 - **KEX numbers already used.** `svc_achievement` 52 and `svc_localsound` 56
   (`src/core/common/protocol_defs.ts:132`, `:135`) match Ironwail
   (`ironwail/Quake/protocol.h:221`, `:225`).
@@ -94,27 +94,27 @@ as Hexen II and custom Icaro games.
   - Packet entities use a byte of `PE_*` bits, then a second byte when
     `PE_MOREBITS` is set. Bits 8 to 14 are taken, so only bit 15 is free
     (`src/core/common/protocol_defs.ts:220-244`, writer
-    `src/core/server/sv_main.js:1034-1036`).
+    `src/core/server/sv_main.ts`).
   - `svc_playerinfo` sends its `PF_*` flags as a short
-    (`src/core/server/sv_main.js:1796-1798`). Bits 0 to 14 are taken, so only
+    (`src/core/server/sv_main.ts`). Bits 0 to 14 are taken, so only
     bit 15 is free (`src/core/common/protocol_defs.ts:167-186`).
   - `svc_spawnbaseline` has a fixed layout: short entity, short model, short
     frame, colormap, skin, coords and angles, and alpha
-    (`src/core/server/sv_main.js:2216-2231`). A new entity field can't get a
+    (`src/core/server/sv_main.ts`). A new entity field can't get a
     baseline without a new layout.
 - **The server never sends fast updates.** No `src/core/server/sv_*` file writes
   `U_SIGNAL` or a command byte with the high bit set. The client's fast-update
   path is reached only by protocol 15 demos.
 - **Transports.** WebTransport, WebSocket and WebRTC open with an `"ICARO"`
-  hello carrying `WT_PROTOCOL_VERSION` 1 (`src/net.js:258-271` at `bbcb183`). On
+  hello carrying `WT_PROTOCOL_VERSION` 1 (`src/core/net/net.ts` at `bbcb183`). On
   a version mismatch the host rejects the client with "Protocol version N not
   supported (server uses M)" before any game data
-  (`src/platform/browser/net_webrtc.js:626-638`; the WebSocket and WebTransport
+  (`src/platform/browser/net/net_webrtc.ts`; the WebSocket and WebTransport
   servers do the same). `NET_PROTOCOL_VERSION` and `CCREQ_CONNECT`
-  (`src/core/net.js:23`, `:26`) are defined but nothing uses them. Loopback
+  (`src/core/net/net.ts`, `:26`) are defined but nothing uses them. Loopback
   games and demos have no transport hello at all.
 - **Demos.** Recording must start before connecting
-  (`src/core/client/cl_demo.js:297-302`), so a demo always starts with
+  (`src/core/client/cl_demo.ts`), so a demo always starts with
   `svc_serverinfo`. Demos from builds before 1015 stopped playing when 1015
   arrived (`src/core/common/protocol_defs.ts:24-25`).
 
@@ -381,7 +381,7 @@ string  sounds[]...   then a 0 byte
 ```
 
 - **Old clients.** They read the 0 as `maxclients` and stop with "Bad maxclients
-  (0) from server" (`src/core/client/cl_parse.js:473-474`). That is a clean
+  (0) from server" (`src/core/client/cl_parse.ts`). That is a clean
   failure, not a misparse. Over the network they never get that far, because
   `WT_PROTOCOL_VERSION` is bumped in the same change (see Transports).
 - **Legacy demos.** A new reader sees a byte of 1 or more after `1015` and knows
@@ -448,9 +448,9 @@ string  sounds[]...   then a 0 byte
   The audit suggested turning today's features into bits; this design keeps bits
   for features the server can turn off.
 - **No per-client tailoring.** The hello itself goes to each client's own
-  message buffer (`src/core/server/sv_main.js:570-576`), but the signon buffers
+  message buffer (`src/core/server/sv_main.ts`), but the signon buffers
   that follow it are built once per map and shared by every client
-  (`src/core/server/sv_main.js:2164-2172`, sent at `:810-829`). A capability
+  (`src/core/server/sv_main.ts`, sent at `:810-829`). A capability
   that changes how signon messages are laid out therefore has to be the same for
   every client, so the stream's capabilities are per server, not per client.
 
@@ -641,11 +641,11 @@ adds escape ids from `0x8000`, or registers its own profile id.
 
 ### Transports, loopback and demos
 
-- **Network clients.** `WT_PROTOCOL_VERSION` (`src/net.js:271` at `bbcb183`)
+- **Network clients.** `WT_PROTOCOL_VERSION` (`src/core/net/net.ts` at `bbcb183`)
   gates WebTransport, WebSocket and WebRTC before any game data. Bumping it
   turns a stale client (for example a cached PWA joining a newer
   browser-hosted room) away with "Protocol version N not supported"
-  (`src/platform/browser/net_webrtc.js:636-637`) before the hello. Revisions 1
+  (`src/platform/browser/net/net_webrtc.ts`) before the hello. Revisions 1
   and 2 bumped it. Revisions 3 and 4 left it alone, as the transport hello
   didn't change: a stale client is refused by the `svc_serverinfo` revision
   instead.
@@ -699,7 +699,7 @@ the PR can't play together, and a demo recorded before it may stop playing.
    - Replace `MSG_SetCoord32` with a reader's coordinate and angle modes.
    - 15 and 1015 behave as before; the net bench checksum must not change.
    - Files: `src/core/client/cl_parse.ts`, `src/core/common/msg.ts`,
-     `src/core/common/msg_io.ts`; tests in `tests/protocol_icaro_test.js`.
+     `src/core/common/msg_io.ts`; tests in `tests/games/shared/protocol_icaro_test.js`.
 2. **666 and 999 demo readers.** Client only, no wire break.
    - Add the Fitz `U_*`, `B_*` and `PRFL_*` constants.
    - Add the 666/999 `CL_ParseUpdate`, baseline, static, static-sound and
@@ -727,13 +727,13 @@ the PR can't play together, and a demo recorded before it may stop playing.
      - `src/core/client/cl_input.ts` (`clc_delta`);
      - `src/core/net/net.ts` (`WT_PROTOCOL_VERSION`).
    - Tests that build or read these messages:
-     - `tests/protocol_icaro_test.js`
-     - `tests/sv_signon_test.js`
-     - `tests/sv_packetentities_test.js`
-     - `tests/cl_pred_nq_test.js`
-     - `tests/cl_main_test.js`
-     - `tests/cl_parse_test.js`
-     - `tests/cl_tent_test.js`
+     - `tests/games/shared/protocol_icaro_test.js`
+     - `tests/core/server/sv_signon_test.js`
+     - `tests/core/server/sv_packetentities_test.js`
+     - `tests/core/client/cl_pred_nq_test.js`
+     - `tests/core/client/cl_main_test.js`
+     - `tests/core/client/cl_parse_test.js`
+     - `tests/games/shared/cl_tent_test.js`
    - Tools:
      - `tools/room/room_bench.js` checks for `svc_serversequence` (49)
        in each bot's unreliable messages.
@@ -753,7 +753,7 @@ the PR can't play together, and a demo recorded before it may stop playing.
    - Files: `src/core/common/protocol_defs.ts`, `src/core/server/sv_main.ts`
      (`SV_CreateBaseline`, `SV_WriteEntitiesToClient`, the player writer),
      `src/core/client/cl_parse.ts`, the renderer (scale),
-     `tests/sv_packetentities_test.js`, `tests/sv_signon_test.js`,
+     `tests/core/server/sv_packetentities_test.js`, `tests/core/server/sv_signon_test.js`,
      `tools/bench/net_bench.js` (checksum).
 6. **Hexen II profile.** Later, and not protocol-only. The protocol part is a
    `"hexen2"` profile:

@@ -38,7 +38,7 @@ type RgbaImage = { data: Uint8Array; width: number; height: number };
 type UniformArrayNode = ReturnType<typeof uniformArray>;
 
 /** The textures of one size: one array of diffuse layers, one of fullbright. */
-export interface WorldTextureClass {
+interface WorldTextureClass {
   /** the order the arrays were made in */
   id: number;
   w: number;
@@ -80,7 +80,7 @@ function WorldArrays_Pixels(
 }
 
 /** The textures a base texture's animation shows (itself if it is still). */
-export function WorldArrays_Frames(base: texture_t): texture_t[] {
+function WorldArrays_Frames(base: texture_t): texture_t[] {
   const frames: texture_t[] = [base];
   if (base.anim_total === 0) return frames;
   for (

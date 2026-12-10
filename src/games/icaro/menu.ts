@@ -14,7 +14,7 @@ import {
   key_menu,
 } from "../../core/keys/keys.ts";
 import { COM_FindFile, COM_ListMaps } from "../../core/pak/pak.ts";
-import { sv, svs } from "../../core/server/server.ts";
+import { localServer } from "../../core/host/local_server.ts";
 import { advancedScreen, advPageScreen } from "../shared/menu/menu_advanced.ts";
 import {
   M_InGame,
@@ -138,7 +138,7 @@ const mainRows: readonly MainRow[] = [
     id: "main.save",
     label: "Save",
     // M_Menu_Save_f opens nothing without a single player game
-    shown: () => sv.active && svs.maxclients === 1,
+    shown: () => localServer().active && localServer().maxClients === 1,
     run: M_Menu_Save_f,
   },
   {

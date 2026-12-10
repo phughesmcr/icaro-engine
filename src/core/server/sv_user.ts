@@ -11,7 +11,6 @@ import {
   Cmd_ExecuteString,
   src_client,
 } from "../console/cmd.ts";
-import { key_game } from "../keys/keys.ts";
 import { NET_GetMessage } from "../net/net_main.ts";
 import { server_context } from "../host/server_context.ts";
 import { V_CalcRoll as _V_CalcRoll } from "../common/v_roll.ts";
@@ -61,7 +60,7 @@ import {
   svs,
 } from "./sv_phys.ts";
 import { host_state, host_timing } from "../host/host_state.ts";
-import { key_state } from "../keys/key_state.ts";
+import { localClient } from "../host/local_client.ts";
 import { msg_state } from "../common/msg_state.ts";
 import { OFS_PARM0 } from "../progs/pr_comp.ts";
 import { CLIENT_COMMAND_SIZE, pr_extfuncs } from "../progs/pr_edict.ts";
@@ -723,7 +722,7 @@ function SV_MoveIsNew(sequence: number, last: number): boolean {
 function SV_MovesRun(client: client_t): boolean {
   return client.spawned &&
     !sv.paused &&
-    (svs.maxclients > 1 || key_state.key_dest === key_game);
+    (svs.maxclients > 1 || localClient().inGame);
 }
 
 /** Puts move m's view angles, buttons, impulse and movement on the client */

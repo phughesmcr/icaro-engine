@@ -136,7 +136,7 @@ export interface BrushLiquid {
 }
 
 /** A cached sky geometry (gl_skychain.ts EmitSkyPolysQuake). */
-export interface SkyGeometryCache {
+interface SkyGeometryCache {
   geometry: THREE.BufferGeometry;
   vertexCount: number;
 }
@@ -520,7 +520,7 @@ function _onCullMaterialDispose(event: { target: THREE.Material }): void {
   event.target.removeEventListener("dispose", _onCullMaterialDispose);
 }
 
-export function GL_CullSide(): THREE.Side {
+function GL_CullSide(): THREE.Side {
   return gl_cull.value !== 0 ? THREE.FrontSide : THREE.DoubleSide;
 }
 

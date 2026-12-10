@@ -1,7 +1,7 @@
 // Origin: Icaro
 // The default.cfg of a game whose paks have none (GameModule.defaultCfg).
 // Every command it names is the engine's or this game's
-// (tests/icaro_game_test.js). F11 is left alone: it is the browser's
+// (tests/games/icaro/icaro_game_test.js). F11 is left alone: it is the browser's
 // fullscreen key.
 //
 // Every base shares one saved config (host.ts), so what this sets is what

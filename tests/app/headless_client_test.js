@@ -1,0 +1,211 @@
+// src/app/headless_host.ts: the whole engine (Host_Init, a local server and a
+// client over the loopback driver) runs under Deno on Icaro's base pak, with
+// no browser and no WebGL, and the client's state advances frame by frame.
+
+import { assert } from "../support/assert.js";
+import {
+  headless_frame,
+  HEADLESS_FRAMETIME,
+  headless_init,
+  headless_map,
+} from "../../src/app/headless_host.ts";
+import { fixedGame } from "../../src/app/client_games.ts";
+import {
+  ca_connected,
+  cl,
+  cl_entities,
+  cls,
+  SIGNONS,
+} from "../../src/core/client/client.ts";
+import { sv, svs } from "../../src/core/server/server.ts";
+import { Cbuf_AddText, Cmd_Exists } from "../../src/core/console/cmd.ts";
+import { key_game } from "../../src/core/keys/keys.ts";
+import { IT_QUAD, STAT_HEALTH } from "../../src/games/quake/quakedef.ts";
+import { GD_BASE_MAPS } from "../../gamedata/game_data.ts";
+import { TD_WithBasePak } from "../support/test_data.js";
+import { key_state } from "../../src/core/keys/key_state.ts";
+import { Cvar_FindVar } from "../../src/core/console/cvar.ts";
+import { r_nolerp_list } from "../../src/core/draw/render.ts";
+import { game_client_state } from "../../src/core/game/game_client.ts";
+import { createQuakeClient } from "../../src/games/quake/cl_game.ts";
+import { quakeTempEntities } from "../../src/games/shared/cl_tent.ts";
+import { cl_state } from "../../src/core/client/cl_state.ts";
+import {
+  CL_ClearState,
+  CL_Disconnect,
+  CL_SignonReply,
+} from "../../src/core/client/cl_main.ts";
+
+// Host_Init runs once per process, so every test shares this host and they
+// run in order
+await TD_WithBasePak((pak) => headless_init(fixedGame("quake"), { pak }));
+
+function stepFrames(count) {
+  let ran = 0;
+  for (let i = 0; i < count; i++) {
+    if (headless_frame() === true) ran++;
+  }
+
+  return ran;
+}
+
+function playerOrigin() {
+  const ent = cl_entities[cl.viewentity];
+  return [ent.origin[0], ent.origin[1], ent.origin[2]];
+}
+
+Deno.test("headless: CL_Host_Register installs Quake's GameClient", () => {
+  // the game's client half (docs/design/engine-interfaces.md 2.7): menus, HUD and
+  // temp entities reach the engine only through these
+  assert(
+    game_client_state.client === createQuakeClient({}),
+    "game_client_state.client is not Quake's GameClient",
+  );
+  assert(
+    game_client_state.tempEntities === quakeTempEntities,
+    "game_client_state.tempEntities is not cl_tent.ts's",
+  );
+  // CL_Init gave cl_state the cl_main.c calls the client's lower modules make
+  assert(cl_state.CL_Disconnect === CL_Disconnect, "CL_Disconnect");
+  assert(cl_state.CL_ClearState === CL_ClearState, "CL_ClearState");
+  assert(cl_state.CL_SignonReply === CL_SignonReply, "CL_SignonReply");
+  // initMenus, initScreen and initHud ran in Host_Init
+  for (const name of ["menu_main", "menu_quit", "+showscores"]) {
+    assert(Cmd_Exists(name), name + " not registered");
+  }
+  for (const name of ["hudstyle", "scr_sbaralpha", "scr_sbarscale"]) {
+    assert(Cvar_FindVar(name) !== null, name + " not registered");
+  }
+
+  // view.ts's powerup colour shift comes from the game
+  const cshift = { destcolor: [0, 0, 0], percent: 0 };
+  game_client_state.client.powerupCshift(IT_QUAD, cshift);
+  assert(
+    cshift.destcolor.join() === "0,0,255" && cshift.percent === 30,
+    "quad cshift " + JSON.stringify(cshift),
+  );
+  game_client_state.client.powerupCshift(0, cshift);
+  assert(cshift.percent === 0, "no powerup, no cshift");
+});
+
+Deno.test("headless: map start signs a loopback client on", async () => {
+  const frames = await headless_map(GD_BASE_MAPS.hub);
+
+  assert(frames < 20, "signon took " + frames + " frames");
+  assert(cls.signon === SIGNONS, "cls.signon " + cls.signon);
+  assert(cls.state === ca_connected, "cls.state " + cls.state);
+  assert(cls.demoplayback === false, "a demo is playing");
+  assert(
+    cls.netcon !== null && cls.netcon.address === "localhost",
+    "not on the loopback driver",
+  );
+  assert(
+    sv.active === true && sv.name === GD_BASE_MAPS.hub,
+    "server map " + sv.name,
+  );
+  assert(svs.maxclients === 1, "maxclients " + svs.maxclients);
+  assert(
+    cl.worldmodel !== null &&
+      cl.worldmodel.name === "maps/" + GD_BASE_MAPS.hub + ".bsp",
+    "client world model",
+  );
+  assert(
+    key_state.key_dest === key_game,
+    "key_dest " + key_state.key_dest + ": the server would not run physics",
+  );
+});
+
+Deno.test("headless: frames advance client time, stats and entities", () => {
+  const cltime = cl.time;
+  const svtime = sv.time;
+
+  const ran = stepFrames(720);
+
+  assert(ran === 720, ran + " of 720 frames ran");
+  const expected = 720 * HEADLESS_FRAMETIME;
+  assert(
+    Math.abs(sv.time - svtime - expected) < 0.01,
+    "sv.time advanced " + (sv.time - svtime),
+  );
+  assert(
+    Math.abs(cl.time - cltime - expected) < 0.05,
+    "cl.time advanced " + (cl.time - cltime),
+  );
+  assert(cl.stats[STAT_HEALTH] === 100, "health " + cl.stats[STAT_HEALTH]);
+
+  // The signon sends a baseline for each entity with a model. In the base's
+  // rooms that is the player alone (the exit trigger has none)
+  let baselines = 0;
+  let seen = 0;
+  for (let i = 1; i < cl.num_entities; i++) {
+    if (cl_entities[i].baseline.modelindex !== 0) baselines++;
+    if (cl_entities[i].model !== null) seen++;
+  }
+
+  const player = cl_entities[cl.viewentity];
+  assert(baselines === 1, baselines + " entity baselines with a model");
+  assert(seen === 1, seen + " entities with a model");
+  assert(
+    player.model !== null && player.model.name === "progs/player.mdl",
+    "player model",
+  );
+  // CL_Host_Register gives the cvar the game's list before it registers
+  assert(
+    r_nolerp_list.string.startsWith("progs/flame.mdl,progs/flame2.mdl,"),
+    "r_nolerp_list: " + r_nolerp_list.string,
+  );
+  assert(player.msgtime === cl.mtime[0], "player not in the latest update");
+});
+
+Deno.test("headless: console commands move the player", () => {
+  const start = playerOrigin();
+  try {
+    Cbuf_AddText("+forward\n");
+    stepFrames(72);
+  } finally {
+    Cbuf_AddText("-forward\n");
+    stepFrames(2);
+  }
+
+  const end = playerOrigin();
+  const moved = Math.hypot(end[0] - start[0], end[1] - start[1]);
+  assert(
+    moved > 50,
+    "player moved " + moved + " units in a second of +forward",
+  );
+});
+
+Deno.test("headless: a second map waits for the new level", async () => {
+  await headless_map(GD_BASE_MAPS.next);
+
+  assert(cls.signon === SIGNONS, "cls.signon " + cls.signon);
+  assert(sv.name === GD_BASE_MAPS.next, "server map " + sv.name);
+  assert(
+    cl.worldmodel !== null &&
+      cl.worldmodel.name === "maps/" + GD_BASE_MAPS.next + ".bsp",
+    "client world model",
+  );
+
+  const cltime = cl.time;
+  stepFrames(72);
+  assert(cl.time > cltime + 0.9, "cl.time advanced " + (cl.time - cltime));
+});
+
+Deno.test("headless: a missing map rejects instead of hanging", async () => {
+  let error = null;
+  try {
+    await headless_map("nosuchmap", 30);
+  } catch (e) {
+    error = e;
+  }
+
+  assert(
+    error !== null && /did not start/.test(error.message),
+    "expected a rejection, got " + error,
+  );
+  // The old level keeps running
+  assert(
+    cls.signon === SIGNONS && sv.name === GD_BASE_MAPS.next,
+    "next is no longer running",
+  );
+});

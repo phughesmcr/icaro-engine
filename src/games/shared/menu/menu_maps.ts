@@ -12,7 +12,7 @@ import {
   key_game,
   key_menu,
 } from "../../../core/keys/keys.ts";
-import { sv } from "../../../core/server/server.ts";
+import { localServer } from "../../../core/host/local_server.ts";
 import { Touch_MenuShown } from "../../../platform/ports/input_port.ts";
 import { COM_ListGameDirs, COM_ListMaps } from "../../../core/pak/pak.ts";
 import {
@@ -565,7 +565,7 @@ function M_Maps_Launch(name: string) {
   setKeyDest(key_game);
   menu_state.m_state = m_none;
   qc_services.IN_RequestPointerLock();
-  if (sv.active) {
+  if (localServer().active) {
     Cbuf_AddText("disconnect\n");
   }
   Cbuf_AddText("maxplayers 1\n");

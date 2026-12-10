@@ -1,0 +1,676 @@
+// cmd.ts: the command buffer (Cbuf_InsertText, Cbuf_Execute and its size).
+import { assertEqual } from "../../support/assert.js";
+
+// Load the renderer's module cycle in its safe order.
+await import("../../../src/render/gl_rsurf.ts");
+const common = await import("../../../src/core/common/common.ts");
+await import("../../../src/core/pak/pak.ts");
+const cmd = await import("../../../src/core/console/cmd.ts");
+const zone = await import("../../../src/core/common/zone.ts");
+const host_cmd = await import("../../../src/core/host/host_cmd.ts");
+const { quakeGame } = await import("../../../src/games/quake/game.ts");
+await import("../../../src/core/server/sv_phys.ts");
+const demo = await import("../../../src/core/client/cl_demo.ts");
+const { TC_InitClMain } = await import("../../support/client_bind.js");
+await TC_InitClMain();
+const { TC_BindClientHost } = await import("../../support/client_host_bind.js");
+const cl_main = await import("../../../src/core/client/cl_main.ts");
+TC_BindClientHost({
+  CL_Disconnect: cl_main.CL_Disconnect,
+  CL_EstablishConnection: cl_main.CL_EstablishConnection,
+  CL_NextDemo: cl_main.CL_NextDemo,
+  CL_StopPlayback: demo.CL_StopPlayback,
+});
+const consolejs = await import("../../../src/core/console/console.ts");
+const cbuf = await import("../../../src/core/console/cbuf.ts");
+const cmdArgs = await import("../../../src/core/console/cmd_args.ts");
+const cvar = await import("../../../src/core/console/cvar.ts");
+const { cmd_state } = await import("../../../src/core/console/cmd_state.ts");
+const { cvar_state } = await import("../../../src/core/console/cvar_state.ts");
+const { con_state } = await import("../../../src/core/console/con_state.ts");
+const { ConsoleSystem, defaultConsole } = await import(
+  "../../../src/core/console/console_system.ts"
+);
+const { SERVER_OK } = await import("../../../src/platform/trust.ts");
+
+const printed = [];
+
+common.Con_SetPrintFunctions(
+  (fmt, ...args) =>
+    printed.push(
+      args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),
+    ),
+  () => {},
+);
+
+function output(fn) {
+  printed.length = 0;
+  fn();
+  return printed.join("");
+}
+
+zone.Memory_Init();
+
+cmd.Cbuf_Init();
+
+cmd.Cmd_Init();
+
+host_cmd.Host_InitCommands(quakeGame);
+
+// a command that records its arguments
+const ran = [];
+
+cmd.Cmd_AddCommand(
+  "zz_record",
+  () => ran.push(cmd.Cmd_Args() === null ? "" : cmd.Cmd_Args()),
+);
+
+function execute(text) {
+  ran.length = 0;
+  cmd.Cbuf_AddText(text);
+  cmd.Cbuf_Execute();
+  return ran.slice();
+}
+
+Deno.test("Cbuf_InsertText adds a newline, so a file without one ends its last command (QuakeSpasm)", () => {
+  ran.length = 0;
+  cmd.Cbuf_AddText("zz_record b\n");
+  cmd.Cbuf_InsertText("zz_record a");
+  cmd.Cbuf_Execute();
+  assertEqual(ran.join("|"), "a|b", "two commands");
+});
+
+Deno.test("Cbuf_Execute: a ; after a // comment does not split (Ironwail)", () => {
+  assertEqual(
+    execute("zz_record a // note; zz_record b\n").join("|"),
+    "a // note; zz_record b",
+    "commented ;",
+  );
+  assertEqual(
+    execute("zz_record a; zz_record b\n").join("|"),
+    "a|b",
+    "plain ;",
+  );
+  assertEqual(
+    execute('zz_record "x//y"; zz_record b\n').join("|"),
+    '"x//y"|b',
+    "// inside quotes",
+  );
+  assertEqual(
+    execute("zz_record wts://h:1/x;zz_record b\n").join("|"),
+    "wts://h:1/x|b",
+    "// inside a word",
+  );
+});
+
+Deno.test("the command buffer holds 1<<18 bytes (QuakeSpasm/Ironwail)", () => {
+  const long = "zz_record " + "a".repeat(100000) + "\n";
+  const out = output(() => execute(long));
+  assertEqual(out.includes("overflow"), false, "no overflow");
+  assertEqual(ran.length, 1, "ran");
+  assertEqual(ran[0].length, 100000, "whole argument");
+});
+
+Deno.test("Cmd_FindCommand picks the newest registration ignoring case, and Cmd_RemoveCommand restores the older twin", () => {
+  const hits = [];
+  cmd.Cmd_AddCommand("zz_CaseCmd", () => hits.push("older"));
+  cmd.Cmd_AddCommand("zz_casecmd", () => hits.push("newer"));
+  try {
+    assertEqual(
+      cmd.Cmd_FindCommand("ZZ_CASECMD")?.name,
+      "zz_casecmd",
+      "newest wins",
+    );
+    cmd.Cmd_ExecuteString("ZZ_CASECMD", cmd.src_command);
+    assertEqual(hits.join(","), "newer", "runs newest");
+
+    cmd.Cmd_RemoveCommand("zz_casecmd");
+    assertEqual(
+      cmd.Cmd_FindCommand("ZZ_CASECMD")?.name,
+      "zz_CaseCmd",
+      "older twin restored",
+    );
+    cmd.Cmd_ExecuteString("zz_casecmd", cmd.src_command);
+    assertEqual(hits.join(","), "newer,older", "runs restored twin");
+
+    cmd.Cmd_RemoveCommand("zz_CaseCmd");
+    assertEqual(cmd.Cmd_FindCommand("zz_casecmd"), null, "removed completely");
+  } finally {
+    cmd.Cmd_RemoveCommand("zz_casecmd");
+    cmd.Cmd_RemoveCommand("zz_CaseCmd");
+  }
+});
+
+Deno.test("CommandBuffer handles window advance, lazy compaction, and overflow", () => {
+  const buf = new cbuf.CommandBuffer(32);
+  const lines = [];
+
+  // Fill part of the buffer, consume first line with wait() so head > 0
+  buf.addText("alpha\nbeta\n", "a.cfg");
+  buf.execute((line, source, mark) => {
+    lines.push([line, source, mark]);
+    if (line === "alpha") buf.wait();
+  });
+  assertEqual(lines.length, 1, "stopped on wait");
+  assertEqual(lines[0][0], "alpha", "first line");
+  assertEqual(lines[0][1], "a.cfg", "source tag");
+  assertEqual(buf.isEmpty(), false, "beta remains");
+
+  // Append enough that tail + len > maxsize while active + len < maxsize -> lazy compact
+  buf.addText("0123456789012345678901\n", "b.cfg");
+  assertEqual(buf.length, 28, "compacted and appended");
+
+  // Overflow leaves buffer intact
+  const overflowOut = output(() => buf.addText("overflow!\n"));
+  assertEqual(overflowOut, "Cbuf_AddText: overflow\n", "overflow warning");
+  assertEqual(buf.length, 28, "length unchanged on overflow");
+
+  buf.execute((line, source, mark) => lines.push([line, source, mark]));
+  assertEqual(buf.isEmpty(), true, "empty after execute");
+  assertEqual(lines.length, 3, "all three lines ran");
+  assertEqual(lines[1][0], "beta", "second line");
+  assertEqual(lines[1][1], "a.cfg", "second line kept original tag");
+  assertEqual(lines[2][0], "0123456789012345678901", "third line");
+  assertEqual(lines[2][1], "b.cfg", "third line tag");
+});
+
+Deno.test("CommandBuffer insertText uses headroom when available and shifts in place otherwise", () => {
+  const buf = new cbuf.CommandBuffer(64);
+  const events = [];
+
+  // 1) Headroom path: consume a long first line, pause, then insert short line
+  buf.addText("first_long_command\ntrailing\n", "outer.cfg");
+  buf.execute((line, source) => {
+    events.push(`${source}:${line}`);
+    if (line === "first_long_command") {
+      buf.insertText("inserted", "inner.cfg");
+    }
+  });
+  assertEqual(
+    events.join("|"),
+    "outer.cfg:first_long_command|inner.cfg:inserted|outer.cfg:trailing",
+    "headroom insert order and source tags",
+  );
+
+  // 2) Shift path: head is 0, insert before existing content
+  events.length = 0;
+  buf.addText("second\n", "second.cfg");
+  buf.insertText("first", "first.cfg");
+  buf.execute((line, source) => events.push(`${source}:${line}`));
+  assertEqual(
+    events.join("|"),
+    "first.cfg:first|second.cfg:second",
+    "shift insert order and source tags",
+  );
+
+  // 3) Insert overflow guard
+  const small = new cbuf.CommandBuffer(16);
+  small.addText("1234567890\n");
+  const err = output(() => small.insertText("abcdef"));
+  assertEqual(err, "Cbuf_InsertText: overflow\n", "insert overflow warning");
+  events.length = 0;
+  small.execute((line) => events.push(line));
+  assertEqual(events.join("|"), "1234567890", "existing text preserved");
+});
+
+Deno.test("CommandBuffer propagates server and CSQC marks across semicolons and handles 0x80..0x9F + 100KB lines", () => {
+  const buf = new cbuf.CommandBuffer();
+  const ran = [];
+
+  buf.addText("local_cmd");
+  buf.addMarkedText("srv_a; srv_b; srv_c\nsrv_d\n", cbuf.CMD_MARK_SERVER);
+  buf.addMarkedText("csqc_a; csqc_b;\n", cbuf.CMD_MARK_CSQC);
+  buf.execute((line, _source, mark) => ran.push([line.trim(), mark]));
+
+  assertEqual(ran.length, 8, "line count including trailing empty after ;");
+  assertEqual(ran[0][0], "local_cmd", "local before server");
+  assertEqual(ran[0][1], cbuf.CMD_MARK_NONE, "local unmarked");
+  assertEqual(ran[1][0], "srv_a", "srv_a");
+  assertEqual(ran[1][1], cbuf.CMD_MARK_SERVER, "srv_a marked");
+  assertEqual(ran[2][0], "srv_b", "srv_b");
+  assertEqual(ran[2][1], cbuf.CMD_MARK_SERVER, "srv_b propagated");
+  assertEqual(ran[3][0], "srv_c", "srv_c");
+  assertEqual(ran[3][1], cbuf.CMD_MARK_SERVER, "srv_c propagated");
+  assertEqual(ran[4][0], "srv_d", "srv_d");
+  assertEqual(ran[4][1], cbuf.CMD_MARK_SERVER, "srv_d marked");
+  assertEqual(ran[5][0], "csqc_a", "csqc_a");
+  assertEqual(ran[5][1], cbuf.CMD_MARK_CSQC, "csqc_a marked");
+  assertEqual(ran[6][0], "csqc_b", "csqc_b");
+  assertEqual(ran[6][1], cbuf.CMD_MARK_CSQC, "csqc_b propagated");
+  assertEqual(ran[7][0], "", "empty segment after trailing semicolon");
+  assertEqual(ran[7][1], cbuf.CMD_MARK_CSQC, "trailing segment stays marked");
+
+  // 0x80..0x9F bytes must round-trip 1-to-1 (not windows-1252 decoded)
+  let raw = "echo ";
+  for (let b = 0x80; b <= 0x9F; b++) raw += String.fromCharCode(b);
+  let decoded = "";
+  buf.addText(raw + "\n");
+  buf.execute((line) => {
+    decoded = line;
+  });
+  assertEqual(decoded, raw, "0x80..0x9F preserved 1-to-1");
+
+  // 100KB line decodes without call-stack overflow
+  const huge = "say " + "z".repeat(100000);
+  let hugeOut = "";
+  buf.addText(huge + "\n");
+  buf.execute((line) => {
+    hugeOut = line;
+  });
+  assertEqual(hugeOut.length, huge.length, "100KB line length");
+  assertEqual(hugeOut, huge, "100KB line exact content");
+});
+
+Deno.test("CommandLine matches COM_Parse grammar across quotes, comments, punctuation, MAX_ARGS, and CheckParm", () => {
+  // Reference tokenizer using common.COM_Parse directly
+  function refTokenize(text) {
+    const tokens = [];
+    let args = null;
+    let pos = 0;
+    const state = { com_token: "" };
+    while (true) {
+      while (
+        pos < text.length && text.charCodeAt(pos) <= 32 &&
+        text.charAt(pos) !== "\n"
+      ) {
+        pos++;
+      }
+      if (pos >= text.length || text.charAt(pos) === "\n") break;
+      if (tokens.length === 1) args = text.substring(pos);
+      const rem = common.COM_Parse(text.substring(pos), state);
+      if (rem === null) break;
+      pos = text.length - rem.length;
+      if (tokens.length < 80) tokens.push(state.com_token);
+    }
+    return { tokens, args };
+  }
+
+  const samples = [
+    "",
+    "   \t  \nignored",
+    "say hello world",
+    'bind "F1" "say hello; wait"',
+    'echo "unterminated quote',
+    "foo // line comment\nbar baz",
+    "foo /* block comment */ bar /* unclosed",
+    "cmd {a}(b)'c' :leading mid:colon https://example.com:4433/room",
+    "cmd " + Array.from({ length: 85 }, (_, i) => `a${i}`).join(" "),
+  ];
+
+  const cl = new cmdArgs.CommandLine();
+  for (const sample of samples) {
+    const ref = refTokenize(sample);
+    cl.tokenize(sample);
+    assertEqual(
+      cl.argc,
+      ref.tokens.length,
+      `argc for ${JSON.stringify(sample)}`,
+    );
+    assertEqual(cl.args, ref.args, `args for ${JSON.stringify(sample)}`);
+    for (let i = 0; i < ref.tokens.length; i++) {
+      assertEqual(
+        cl.argv(i),
+        ref.tokens[i],
+        `argv(${i}) for ${JSON.stringify(sample)}`,
+      );
+    }
+    assertEqual(cl.argv(-1), "", "negative argv returns empty");
+    assertEqual(cl.argv(cl.argc), "", "out-of-range argv returns empty");
+  }
+
+  // checkParm is case-insensitive and handles null
+  cl.tokenize("prog -Game Foo -Debug");
+  assertEqual(cl.checkParm("-game"), 1, "checkParm case-insensitive");
+  assertEqual(cl.checkParm("-DEBUG"), 3, "checkParm uppercase");
+  assertEqual(cl.checkParm("prog"), 0, "checkParm skips argv(0)");
+  assertEqual(cl.checkParm("-missing"), 0, "checkParm missing");
+  const nullMsg = output(() => {
+    assertEqual(cl.checkParm(null), 0, "checkParm null returns 0");
+  });
+  assertEqual(nullMsg, "Cmd_CheckParm: NULL\n", "checkParm null warns");
+});
+
+Deno.test("CommandBuffer handles partial lines across addText calls and addMarkedText separation", () => {
+  const buf = new cbuf.CommandBuffer();
+  const lines = [];
+
+  // Partial line split across consecutive addText calls
+  buf.addText("zz_record ", "split.cfg");
+  buf.addText("hello\n", "other.cfg");
+  buf.execute((line, source, mark) => lines.push([line, source, mark]));
+  assertEqual(lines.length, 1, "merged into one line");
+  assertEqual(lines[0][0], "zz_record hello", "joined line text");
+  assertEqual(lines[0][1], "split.cfg", "keeps first chunk source");
+  assertEqual(lines[0][2], cbuf.CMD_MARK_NONE, "unmarked");
+
+  // Unterminated local text separated from following marked server text
+  lines.length = 0;
+  buf.addText("local_partial");
+  buf.addMarkedText("srv_cmd\n", cbuf.CMD_MARK_SERVER);
+  buf.execute((line, _source, mark) => lines.push([line, mark]));
+  assertEqual(lines.length, 2, "separated into two lines");
+  assertEqual(lines[0][0], "local_partial", "local line");
+  assertEqual(lines[0][1], cbuf.CMD_MARK_NONE, "local unmarked");
+  assertEqual(lines[1][0], "srv_cmd", "server line");
+  assertEqual(lines[1][1], cbuf.CMD_MARK_SERVER, "server marked");
+});
+
+Deno.test("CommandBuffer carries marks across semicolons even across chunk boundaries", () => {
+  const buf = new cbuf.CommandBuffer();
+  const lines = [];
+
+  // Marked fragment continued by unmarked text containing ';' and a subsequent local line
+  buf.addMarkedText("srv_part", cbuf.CMD_MARK_SERVER);
+  buf.addText("1; srv_part2\nlocal_after\n", "local.cfg");
+  buf.execute((line, source, mark) => lines.push([line.trim(), source, mark]));
+
+  assertEqual(lines.length, 3, "three commands");
+  assertEqual(lines[0][0], "srv_part1", "first marked fragment");
+  assertEqual(lines[0][2], cbuf.CMD_MARK_SERVER, "first marked");
+  assertEqual(lines[1][0], "srv_part2", "after semicolon on same line");
+  assertEqual(lines[1][2], cbuf.CMD_MARK_SERVER, "inherited server mark");
+  assertEqual(lines[2][0], "local_after", "next line after newline");
+  assertEqual(lines[2][1], "local.cfg", "next line keeps its source");
+  assertEqual(lines[2][2], cbuf.CMD_MARK_NONE, "next line is unmarked");
+});
+
+Deno.test("CommandBuffer preserves more than 256 distinct exec sources", () => {
+  const buf = new cbuf.CommandBuffer();
+  const seen = [];
+  for (let i = 0; i < 300; i++) {
+    buf.addText(`cmd_${i}\n`, `cfg_${i}.cfg`);
+  }
+  buf.execute((line, source) => seen.push(`${source}:${line}`));
+  assertEqual(seen.length, 300, "all 300 lines executed");
+  assertEqual(seen[0], "cfg_0.cfg:cmd_0", "first source preserved");
+  assertEqual(seen[260], "cfg_260.cfg:cmd_260", "source > 255 preserved");
+  assertEqual(seen[299], "cfg_299.cfg:cmd_299", "last source preserved");
+});
+
+Deno.test("CommandBuffer wait pauses mid-chunk and insertText runs ahead of remaining commands", () => {
+  const buf = new cbuf.CommandBuffer();
+  const ran = [];
+
+  buf.addText("a; b; c\nd\n", "main.cfg");
+  buf.execute((line, source) => {
+    ran.push(`${source}:${line.trim()}`);
+    if (line.trim() === "a") {
+      buf.insertText("alias_1; alias_2", "alias.cfg");
+    }
+    if (line.trim() === "alias_1") {
+      buf.wait();
+    }
+  });
+
+  assertEqual(
+    ran.join("|"),
+    "main.cfg:a|alias.cfg:alias_1",
+    "paused right after alias_1",
+  );
+  assertEqual(buf.isEmpty(), false, "remaining commands queued");
+
+  buf.execute((line, source) => ran.push(`${source}:${line.trim()}`));
+  assertEqual(
+    ran.join("|"),
+    "main.cfg:a|alias.cfg:alias_1|alias.cfg:alias_2|main.cfg:b|main.cfg:c|main.cfg:d",
+    "resumed alias_2 then remaining mid-chunk commands in order",
+  );
+  assertEqual(buf.isEmpty(), true, "empty after resume");
+});
+
+Deno.test("defaultConsole preserves exact cmd_state, cvar_state, and con_state identity", () => {
+  assertEqual(defaultConsole.cmdState, cmd_state, "cmd_state identity");
+  assertEqual(defaultConsole.cvarState, cvar_state, "cvar_state identity");
+  assertEqual(defaultConsole.conState, con_state, "con_state identity");
+});
+
+Deno.test("isolated ConsoleSystem instances do not interfere with each other or defaultConsole", () => {
+  const globalCmdCount = cmd_state.cmd_functions.size;
+  const globalAliasCount = cmd_state.cmd_alias.size;
+  const globalCvarCount = cvar_state.cvar_vars.size;
+  const globalConInit = con_state.con_initialized;
+  printed.length = 0;
+
+  const a = new ConsoleSystem();
+  const b = new ConsoleSystem();
+
+  a.con.init();
+  a.cmds.init();
+
+  const seenOnA = [];
+  a.cmds.addCommand("iso_cmd", () => {
+    seenOnA.push(a.cmds.line.argv(1));
+  });
+  const isoVar = new cvar.cvar_t("iso_var", "10");
+  a.cvars.registerVariable(isoVar);
+  a.cmds.executeString('alias iso_alias "echo from_alias"');
+
+  a.cmds.cbuf.addText("iso_cmd alpha; inc iso_var 5; iso_alias\n");
+  a.cmds.cbufExecute();
+  a.con.printf("direct_%d\n", 42);
+
+  assertEqual(seenOnA.join(","), "alpha", "custom command ran on a");
+  assertEqual(isoVar.string, "15", "inc updated a's cvar");
+  assertEqual(isoVar.value, 15, "inc updated a's numeric cvar value");
+  const dumpA = a.con.buffer.dumpText(a.con.state);
+  assertEqual(
+    dumpA.includes("from_alias"),
+    true,
+    "alias echo wrote to a's console buffer",
+  );
+  assertEqual(
+    dumpA.includes("direct_42"),
+    true,
+    "a.con.printf wrote to a's console buffer",
+  );
+
+  // Tab completion on a sees only a's commands, cvars, and aliases
+  a.con.tab.buildList("iso_");
+  assertEqual(
+    a.con.tab.tablist.map((t) => `${t.name}:${t.type}`).join(","),
+    "iso_alias:alias,iso_cmd:command,iso_var:cvar",
+    "a's tab list contains a's entries",
+  );
+
+  // Cvar value completion via the 3rd `add` argument populates only a's tablist
+  a.cvars.setCompletion(isoVar, (_variable, partial, add) => {
+    for (const value of ["low", "medium", "high"]) {
+      add(value, partial, "value");
+    }
+  });
+  defaultConsole.con.tab.clearList();
+  const editRow = a.con.keyLines[a.con.keyState.edit_line];
+  const inputLine = "iso_var m";
+  editRow[0] = 93; // ']'
+  for (let i = 0; i < inputLine.length; i++) {
+    editRow[1 + i] = inputLine.charCodeAt(i);
+  }
+  editRow[1 + inputLine.length] = 0;
+  a.con.keyState.key_linepos = 1 + inputLine.length;
+
+  a.con.tab.buildList("m");
+  assertEqual(
+    a.con.tab.tablist.map((t) => `${t.name}:${t.type}`).join(","),
+    "medium:value",
+    "cvar completion populated isolated ConsoleSystem tablist",
+  );
+  assertEqual(
+    defaultConsole.con.tab.tablist.length,
+    0,
+    "defaultConsole tablist left untouched by isolated cvar completion",
+  );
+
+  // Sibling instance b remains completely untouched
+  assertEqual(b.cmdState.cmd_functions.size, 0, "b has no commands");
+  assertEqual(b.cmdState.cmd_alias.size, 0, "b has no aliases");
+  assertEqual(b.cvarState.cvar_vars.size, 0, "b has no cvars");
+  assertEqual(b.conState.con_initialized, false, "b console uninitialized");
+  assertEqual(b.con.buffer.dumpText(b.con.state), "", "b console empty");
+  b.con.tab.buildList("iso_");
+  assertEqual(b.con.tab.tablist.length, 0, "b tab list empty");
+
+  // Global defaultConsole and state objects remain completely untouched
+  assertEqual(cmd_state.cmd_functions.size, globalCmdCount, "global cmds");
+  assertEqual(cmd_state.cmd_alias.size, globalAliasCount, "global aliases");
+  assertEqual(cvar_state.cvar_vars.size, globalCvarCount, "global cvars");
+  assertEqual(con_state.con_initialized, globalConInit, "global con init");
+  assertEqual(cmd.Cmd_Exists("iso_cmd"), false, "global has no iso_cmd");
+  assertEqual(cmd.Cmd_AliasExists("iso_alias"), false, "global has no alias");
+  assertEqual(cvar.Cvar_FindVar("iso_var"), null, "global has no iso_var");
+  assertEqual(printed.length, 0, "global Con_Printf untouched");
+
+  // Resetting a clears a without affecting defaultConsole
+  a.reset({ clearState: true });
+  assertEqual(a.cmdState.cmd_functions.size, 0, "a cmds cleared");
+  assertEqual(a.cmdState.cmd_alias.size, 0, "a aliases cleared");
+  assertEqual(a.cvarState.cvar_vars.size, 0, "a cvars cleared");
+  assertEqual(a.conState.con_initialized, false, "a con reset");
+  assertEqual(cmd_state.cmd_functions.size, globalCmdCount, "global kept");
+});
+
+Deno.test("CommandBuffer with injected printf routes overflow without leaking to Con_Printf", () => {
+  const captured = [];
+  const buf = new cbuf.CommandBuffer(16, (fmt, ...args) => {
+    captured.push(
+      args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),
+    );
+  });
+
+  const globalOut = output(() => {
+    buf.addText("1234567890\n");
+    buf.addText("overflow_add\n");
+    buf.addMarkedText("overflow_srv\n", cbuf.CMD_MARK_SERVER);
+    buf.insertText("overflow_ins");
+  });
+
+  assertEqual(globalOut, "", "global Con_Printf untouched");
+  assertEqual(
+    captured.join(""),
+    "Cbuf_AddText: overflow\nCbuf_AddText: overflow\nCbuf_InsertText: overflow\n",
+    "injected printf received overflow warnings",
+  );
+});
+
+Deno.test("CommandSystem re-entrant cbufExecute preserves scratch buffer and execution contexts", () => {
+  const sys = new ConsoleSystem();
+  sys.cmds.init();
+  const localVar = new cvar.cvar_t("reent_local", "0");
+  const srvVar = new cvar.cvar_t("reent_srv", "0", false, false, SERVER_OK);
+  sys.cvars.registerVariable(localVar);
+  sys.cvars.registerVariable(srvVar);
+
+  const observed = [];
+  sys.cmds.addCommand("reent_trigger", () => {
+    observed.push(
+      `before:${sys.cmds.fromServer()}:${sys.cmds.textSource()}`,
+    );
+    sys.cmds.cbuf.addMarkedText("reent_srv 9\n", cbuf.CMD_MARK_SERVER);
+    sys.cmds.cbufExecute();
+    observed.push(
+      `after:${sys.cmds.fromServer()}:${sys.cmds.textSource()}`,
+    );
+  });
+
+  sys.cmds.cbuf.addText("reent_trigger; reent_local 4\n", "outer.cfg");
+  sys.cmds.cbufExecute();
+
+  assertEqual(
+    observed.join("|"),
+    "before:false:outer.cfg|after:false:outer.cfg",
+    "outer context restored after nested cbufExecute",
+  );
+  assertEqual(srvVar.string, "9", "nested server cvar set");
+  assertEqual(srvVar.source, "stuffcmd", "nested server cvar source");
+  assertEqual(localVar.string, "4", "trailing local cvar set");
+  assertEqual(localVar.source, "outer.cfg", "trailing local cvar source");
+});
+
+const { CMD_MAX_ALIAS_EXPANSIONS, CMD_MAX_EXECS } = await import(
+  "../../../src/core/console/cmd_system.ts"
+);
+
+// A console whose `tick` command counts, and throws well past the limits so a
+// loop the limits miss fails the test rather than hanging it
+function loopConsole(files = {}) {
+  const lines = [];
+  const sys = new ConsoleSystem({
+    printf: (fmt, ...args) => lines.push(consolejs.sprintf(fmt, ...args)),
+    dprintf: () => {},
+    loadFileAsString: (path) => files[path] ?? null,
+  });
+  sys.cmds.init();
+  const counter = { ticks: 0, after: 0, lines };
+  sys.cmds.addCommand("after", () => counter.after++);
+  sys.cmds.addCommand("tick", () => {
+    if (++counter.ticks > 4 * CMD_MAX_ALIAS_EXPANSIONS) {
+      throw new Error("runaway loop");
+    }
+  });
+  return { sys, counter };
+}
+
+Deno.test("an alias that runs itself stops at the per-frame alias limit, with one warning", () => {
+  const { sys, counter } = loopConsole();
+  sys.cmds.executeString('alias a "tick; a"');
+  sys.cmds.cbuf.addText("a; after\n");
+  sys.cmds.cbufExecute();
+  assertEqual(counter.ticks, CMD_MAX_ALIAS_EXPANSIONS, "ticks before stop");
+  const warnings = counter.lines.filter((l) => l.includes("alias loop?"));
+  assertEqual(warnings.length, 1, "one warning");
+  assertEqual(sys.cmds.cbuf.isEmpty(), true, "the loop ended");
+  assertEqual(counter.after, 1, "commands queued behind the loop still run");
+
+  // the count is per frame: the next frame may run the alias again
+  counter.ticks = 0;
+  sys.cmds.cbuf.addText("a\n");
+  sys.cmds.cbufExecute();
+  assertEqual(counter.ticks, CMD_MAX_ALIAS_EXPANSIONS, "next frame resets");
+});
+
+Deno.test("a config that execs itself stops at the per-frame exec limit", () => {
+  const { sys, counter } = loopConsole({ "self.cfg": "tick\nexec self.cfg" });
+  sys.cmds.cbuf.addText("exec self.cfg\n");
+  sys.cmds.cbufExecute();
+  assertEqual(counter.ticks, CMD_MAX_EXECS, "ticks before stop");
+  const warnings = counter.lines.filter((l) => l.includes("exec loop?"));
+  assertEqual(warnings.length, 1, "one warning");
+  assertEqual(sys.cmds.cbuf.isEmpty(), true, "the loop ended");
+});
+
+Deno.test("the loop limits leave plain lines and wait loops alone", () => {
+  // a config of more plain lines than the alias limit runs in full
+  const { sys, counter } = loopConsole({
+    "big.cfg": "tick\n".repeat(CMD_MAX_ALIAS_EXPANSIONS + 10),
+  });
+  sys.cmds.cbuf.addText("exec big.cfg\n");
+  sys.cmds.cbufExecute();
+  assertEqual(counter.ticks, CMD_MAX_ALIAS_EXPANSIONS + 10, "plain lines");
+
+  // a wait loop runs one pass a frame, for more frames than the limit
+  counter.ticks = 0;
+  sys.cmds.executeString('alias l "tick; wait; l"');
+  sys.cmds.cbuf.addText("l\n");
+  for (let frame = 0; frame < CMD_MAX_ALIAS_EXPANSIONS + 10; frame++) {
+    sys.cmds.cbufExecute();
+  }
+  assertEqual(counter.ticks, CMD_MAX_ALIAS_EXPANSIONS + 10, "wait loop");
+  assertEqual(
+    counter.lines.some((l) => l.includes("loop?")),
+    false,
+    "no warning",
+  );
+});
+
+Deno.test("a command that runs the buffer itself doesn't reset the loop limit", () => {
+  const { sys, counter } = loopConsole();
+  sys.cmds.executeString('alias a "tick; a"');
+  let nested = 0;
+  sys.cmds.addCommand("again", () => {
+    if (++nested > 2) return;
+    sys.cmds.cbuf.addText("a; again\n");
+    sys.cmds.cbufExecute();
+  });
+  sys.cmds.cbuf.addText("a; again\n");
+  sys.cmds.cbufExecute();
+  assertEqual(counter.ticks, CMD_MAX_ALIAS_EXPANSIONS, "one count a frame");
+});

@@ -9,7 +9,7 @@ import { SCR_ModalMessage } from "../../../core/draw/gl_screen.ts";
 import { Cbuf_AddText } from "../../../core/console/cmd.ts";
 import { host_timing } from "../../../core/host/host_state.ts";
 import { key_game, key_menu } from "../../../core/keys/keys.ts";
-import { sv } from "../../../core/server/server.ts";
+import { localServer } from "../../../core/host/local_server.ts";
 import { Touch_ExitFullscreen } from "../../../platform/ports/input_port.ts";
 import { M_InGame } from "./menu_dispatch.ts";
 import {
@@ -59,7 +59,7 @@ export function M_Main_Continue(): void {
 function M_StartNewGame() {
   setKeyDest(key_game);
   qc_services.IN_RequestPointerLock();
-  if (sv.active) {
+  if (localServer().active) {
     Cbuf_AddText("disconnect\n");
   }
   Cbuf_AddText("maxplayers 1\n");
@@ -68,7 +68,7 @@ function M_StartNewGame() {
 
 /** M_SinglePlayer_Key's New Game: asks first if a game is running. */
 export function M_NewGame(): void {
-  if (sv.active) {
+  if (localServer().active) {
     menu_state.m_modal_time = host_timing.realtime;
     SCR_ModalMessage(
       "Are you sure you want to\nstart a new game?\n",

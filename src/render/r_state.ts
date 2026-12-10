@@ -27,7 +27,7 @@ import type { mleaf_t, mplane_t } from "../core/model/mod_types.ts";
 // (about 3 MB) but no per-frame upload.
 export const MAX_PARTICLES = 16384;
 
-export interface r_state_t {
+interface r_state_t {
   // gl_rmain.c
 
   /**

@@ -25,7 +25,7 @@
  *   load (cvar.ts Cvar_SetTransient refuses any other). Cvars only. A link
  *   is read before any cvar is registered, so url_config.ts also keeps a
  *   value check for each of these names and refuses names without one;
- *   tests/trust_flags_test.js keeps the two in step.
+ *   tests/core/console/trust_flags_test.js keeps the two in step.
  *
  * WebMCP has its own gate (the webmcp cvar) and reads none of these.
  */

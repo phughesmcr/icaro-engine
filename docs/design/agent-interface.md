@@ -55,7 +55,7 @@ usage). How it differs from the design below:
   item, ...). With a local server and `truth`, brush entities get their kind
   (`D`, `L`, `B`; a secret door stays `#`) and exits and teleporters are drawn;
   without it every brush entity is `#`. A 41x41 map takes about 0.4 ms headless;
-  the text form cuts blank rows and columns. `tests/agent_map_test.js` covers it
+  the text form cuts blank rows and columns. `tests/core/agent/agent_map_test.js` covers it
   on LibreQuake's lq_e1m1 and lq_e1m2, and doors and lifts on lq_e3m1 and
   lq_e4m1.
 - The `screen` tier, in the browser only (#246): `icaro.screenshot( width )` (a
@@ -148,7 +148,7 @@ Parts of phases 2 and 3 are built too (status checked against the code at `dev`
   `level done (intermission)` or `timeout` (default 10 s). The kill check runs
   first, so a killing shot reads `killed`. It aims for the agent, so it is aim
   assistance; the benchmark profile that would turn it off isn't built.
-  `tests/agent_attack_test.js` covers both on LibreQuake's lq_e1m2.
+  `tests/core/agent/agent_attack_test.js` covers both on LibreQuake's lq_e1m2.
 - Navigation: `src/core/agent/nav.ts` builds a walk graph from the BSP and
   answers A* path queries; `tools/agent/nav_build.js` builds graphs offline
   (#194). `agent_nav_graph.ts` marks the graph stale on each level event
@@ -178,7 +178,7 @@ Parts of phases 2 and 3 are built too (status checked against the code at `dev`
   the macro starts count as known, the macro's own target is never reported, and
   `(+N more)` counts others that appeared on the same tic.
   `stop_on_enemy: false` turns it off (on `attack` too). Not built: realtime
-  mode. `tests/agent_goto_test.js` covers it on LibreQuake's lq_e1m1 and
+  mode. `tests/core/agent/agent_goto_test.js` covers it on LibreQuake's lq_e1m1 and
   lq_e1m2; before the tests moved to LibreQuake, a scripted id1 e1m1 run with
   god and notarget (goto the exit; on a block, press the named button or shoot
   the monster) reached the far water rooms but not the exit. Stalls left: from
@@ -214,7 +214,7 @@ Parts of phases 2 and 3 are built too (status checked against the code at `dev`
     `why` is `died`, `level done`, `level changed` or `level restarted` when the
     episode ends.
   - The PR measured about 2,600 steps/s headless at 4 tics a step, and about 43
-    µs an observation (101 µs with a 21x21 map). `tests/agent_rl_test.js` covers
+    µs an observation (101 µs with a 21x21 map). `tests/core/agent/agent_rl_test.js` covers
     it; the `secret` weight, weapon impulses, the strafe and look signs and held
     buttons have no test.
 - Gymnasium env (#244): `tools/agent/icaro_env.py` (Python: gymnasium, numpy and
@@ -233,7 +233,7 @@ were checked in the code or measured in a browser (see "Measured here").
 
 ## Recommendation in brief
 
-Build one engine-side core, `src/games/quake/agent.js`, and put thin adapters on
+Build one engine-side core, `src/core/agent/agent.ts`, and put thin adapters on
 it.
 
 1. **Agent-held clock.** The game advances only when the agent calls `step`, so
@@ -280,7 +280,7 @@ existing `window.cl`/`cls`/`sv` debug globals.
   - Result: 2,358 `Host_Frame` calls in 1.0 s of wall time, and `cl.time`
     advanced by 2358 / 72 s, which is 33x real time.
   - Not shown: that every call simulated and rendered a frame. A call that
-    `_Host_FilterTime` rejects (`src/core/host.js:816`, the `host_maxfps` gate
+    `_Host_FilterTime` rejects (`src/core/host/host.ts`, the `host_maxfps` gate
     at `:827`) rolls its time into the next call, so the `cl.time` total matches
     either way, and `1/72` sits right on the gate's edge. Whatever rendering
     happened was queued GPU work, not presented or read back. Throughput with
@@ -355,7 +355,7 @@ not a complete survey. The 59- and 153-character figures above are our own.
 
 ## Design
 
-### Core: `src/games/quake/agent.js`
+### Core: `src/core/agent/agent.ts`
 
 This is a web-only addition, like `in_web.js`.
 
@@ -378,7 +378,7 @@ This is a web-only addition, like `in_web.js`.
     itself (`host_framerate`, or a bypass of `_Host_FilterTime`) rather than
     relying on `Host_Frame( 1 / 72 )` passing the `host_maxfps` gate.
   - `step` must be async. Map loads fetch files with promises (`COM_EnsureFile`
-    in `src/core/host_cmd.js:1534` and `src/core/client/cl_parse.js:419`), so
+    in `src/core/host/host_cmd.ts` and `src/core/client/cl_parse.ts`), so
     `map` and `changelevel` finish across event-loop turns. `step` should wait
     for the level to be ready before counting tics.
   - This removes the dependence on `requestAnimationFrame`, which browsers
@@ -387,12 +387,12 @@ This is a web-only addition, like `in_web.js`.
   - Rendering can be skipped on non-final tics (ViZDoom's
     `update_state =
     false`) with a flag checked around `SCR_UpdateScreen`
-    (`src/core/host.js:711`).
+    (`src/core/host/host.ts`).
 - **Determinism**, for RL and reproducible bug reports:
   - **Clock.** `Sys_FloatTime` reads `performance.now()`
     (`src/platform/sys.ts:314`). Lockstep needs a virtual clock behind it.
   - **RNG.** `Math.random` is used by QuakeC `random()`
-    (`src/core/server/pr_cmds.js:459`), monster movement
+    (`src/core/server/pr_cmds.ts`), monster movement
     (`src/core/server/sv_move.ts:382`, `403`, `474`), particles and temp
     entities. `tools/bench/net_bench.js` already replaces `Math.random` with a
     seeded generator, so reuse that approach behind a `seed` option.
@@ -411,12 +411,12 @@ and skip rereading.
 
 | Tier     | Content                                                                                                                                                                                                             | Approx. size           | Source                                                                                                       |
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `status` | map, time, health, armour, ammo, weapon, keys and powerups (`cl.stats`, `cl.items`), facing, on-ground or in-water, intermission                                                                                    | ~20 tokens             | `src/core/client/client.js:279`                                                                              |
+| `status` | map, time, health, armour, ammo, weapon, keys and powerups (`cl.stats`, `cl.items`), facing, on-ground or in-water, intermission                                                                                    | ~20 tokens             | `src/core/client/client.ts`                                                                              |
 | `ents`   | nearest N entities, egocentric: id, kind, distance, bearing L/R, up/down, visible flag, hp if known                                                                                                                 | ~5 to 10 tokens each   | `cl_entities` and `cl.model_precache` names, plus a line-of-sight trace                                      |
-| `events` | damage taken (from `svc_damage`), pickups, centerprints (`SCR_CenterPrint`, `src/core/client/gl_screen.js:149`), console and notify lines (`Con_Printf`, `src/core/console.js:407`), deaths and kills, level change | varies                 | ring buffer with a cursor                                                                                    |
-| `map`    | egocentric ASCII grid (for example 21x21 cells of 32 units, player at centre and facing up), with walls from hull traces and entity glyphs                                                                          | ~150 to 250 tokens     | world model hull traces (`SV_Move`, `src/world.js:1444` at `ad9a0fb`, or pmove traces)                       |
-| `ui`     | current menu name, items as text, cursor; console visible or not; last N console lines                                                                                                                              | ~30 tokens             | `m_state` (`src/games/quake/menu.js:105`), plus the cursor getter `M_AgentState` (`src/games/quake/menu.js`) |
-| `screen` | PNG or JPEG of the composited 3D canvas and 2D overlay at a chosen size                                                                                                                                             | ~100 tokens at 320x240 | read back right after render, since there is no `preserveDrawingBuffer` (`src/platform/browser/vid.js:211`)  |
+| `events` | damage taken (from `svc_damage`), pickups, centerprints (`SCR_CenterPrint`, `src/core/draw/gl_screen.ts`), console and notify lines (`Con_Printf`, `src/core/console/console.ts`), deaths and kills, level change | varies                 | ring buffer with a cursor                                                                                    |
+| `map`    | egocentric ASCII grid (for example 21x21 cells of 32 units, player at centre and facing up), with walls from hull traces and entity glyphs                                                                          | ~150 to 250 tokens     | world model hull traces (`SV_Move`, `src/core/server/world.ts` at `ad9a0fb`, or pmove traces)                       |
+| `ui`     | current menu name, items as text, cursor; console visible or not; last N console lines                                                                                                                              | ~30 tokens             | `m_state` (`src/games/quake/menu.ts`), plus the cursor getter `M_AgentState` (`src/games/quake/menu.ts`) |
+| `screen` | PNG or JPEG of the composited 3D canvas and 2D overlay at a chosen size                                                                                                                                             | ~100 tokens at 320x240 | read back right after render, since there is no `preserveDrawingBuffer` (`src/platform/browser/vid.ts`)  |
 | `rl`     | typed arrays: RGB, depth, per-pixel entity-id labels, automap                                                                                                                                                       | binary                 | RGB is `screen_rgba`, depth and labels `view_buffers` (Adapters); no automap                                 |
 
 Points about the tiers:
@@ -444,10 +444,10 @@ Points about the tiers:
     `{ buttons: 'forward,attack', yaw: -15, pitch: 0, impulse:
     7, tics: 8 }`.
   - **Buttons:** the agent sets `kbutton_t` state (`in_forward` and the others,
-    `src/core/client/cl_input.js:75-93`).
+    `src/core/client/cl_input.ts`).
   - **Look and impulse:** the agent adds view-angle deltas and the impulse
     between `CL_BaseMove` and `CL_SendMove` in `CL_SendCmd`
-    (`src/core/client/cl_main.js:1470-1476`). `CL_SendMove` drops a level's
+    (`src/core/client/cl_main.ts`). `CL_SendMove` drops a level's
     first two moves, as id's does, so in lockstep a step's impulse waits for
     the first tic whose move is sent. A step too short for that says so in an
     event, and the impulse goes with the next move.
@@ -598,7 +598,7 @@ document it. A useful `goto` needs a graph. Options, in order:
 - **WebMCP**: register the same tools on `document.modelContext` or
   `navigator.modelContext` when present. Use `readOnlyHint` for `observe`. It is
   a few dozen lines once the core exists.
-  - As built (`src/platform/browser/webmcp.js`): eight tools (`icaro_new_game`,
+  - As built (`src/platform/browser/webmcp.ts`): eight tools (`icaro_new_game`,
     `icaro_step`, `icaro_goto`, `icaro_turn_to`, `icaro_attack`,
     `icaro_observe`, `icaro_cmd`, `icaro_screenshot`) on `document.modelContext`
     only, without annotations.
@@ -647,11 +647,11 @@ document it. A useful `goto` needs a graph. Options, in order:
 | Need                     | Where                                                                                                                      | Change                                                                                                                                       |
 | ------------------------ | -------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | Clock override           | `main.js:213`, `src/platform/sys.ts:314`                                                                                   | lockstep driver; virtual `Sys_FloatTime`                                                                                                     |
-| Seeded RNG               | `src/core/server/pr_cmds.js:459`, `src/core/server/sv_move.ts`                                                             | route through a seedable generator (pattern in `tools/bench/net_bench.js`)                                                                   |
-| Action injection         | `src/core/client/cl_main.js:1470-1476`, `src/core/client/cl_input.js:75-93`                                                | one hook between `CL_BaseMove` and `CL_SendMove`                                                                                             |
-| Events                   | `src/core/console.js:407`, `src/core/client/gl_screen.js:149`, `src/core/client/cl_parse.js` (damage, stats, intermission) | push to a ring buffer when an agent is attached                                                                                              |
-| Menu state               | `src/games/quake/menu.js:38-63`                                                                                            | export a read-only cursor getter and item labels per menu (the items are drawn as pictures, e.g. `gfx/mainmenu.lmp`, so labels need a table) |
-| Render skip and readback | `src/core/host.js:711`, `src/platform/browser/vid.js:211`                                                                  | skip-render flag; capture after render                                                                                                       |
+| Seeded RNG               | `src/core/server/pr_cmds.ts`, `src/core/server/sv_move.ts`                                                             | route through a seedable generator (pattern in `tools/bench/net_bench.js`)                                                                   |
+| Action injection         | `src/core/client/cl_main.ts`, `src/core/client/cl_input.ts`                                                | one hook between `CL_BaseMove` and `CL_SendMove`                                                                                             |
+| Events                   | `src/core/console/console.ts`, `src/core/draw/gl_screen.ts`, `src/core/client/cl_parse.ts` (damage, stats, intermission) | push to a ring buffer when an agent is attached                                                                                              |
+| Menu state               | `src/games/quake/menu.ts`                                                                                            | export a read-only cursor getter and item labels per menu (the items are drawn as pictures, e.g. `gfx/mainmenu.lmp`, so labels need a table) |
+| Render skip and readback | `src/core/host/host.ts`, `src/platform/browser/vid.ts`                                                                  | skip-render flag; capture after render                                                                                                       |
 | Debug globals            | `main.js:199-205`                                                                                                          | already exposes `cl`, `cls`, `sv` and `Cbuf_AddText`; `window.icaro` replaces these as the supported surface                                 |
 
 ## Phased plan

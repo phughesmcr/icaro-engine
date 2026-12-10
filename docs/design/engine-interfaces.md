@@ -272,7 +272,7 @@ defined in core or game):
 | `Draw_SetExternals`      | `gl_draw.js:335`   | `cl_host.js`, `sbar.js`                                                  | 6     |
 | `Con_SetExternals`       | `console.js:96`    | `cl_host.js`, `gl_screen.js:629`                                         | 5     |
 | `M_SetExternals`         | `menu.js:711`      | `cl_host.js` (about 34 members: cls, sv, svs, cl, vid, Draw__, NET__, …) | 11    |
-| `SCR_SetExternals`       | `gl_screen.js:253` | `cl_host.js`; `server/headless_host.ts:381` (`{ V_RenderView: noop }`)   | 8     |
+| `SCR_SetExternals`       | `gl_screen.js:253` | `cl_host.js`; `src/app/headless_host.ts` (`{ V_RenderView: noop }`)   | 8     |
 | `Sbar_SetExternals`      | `sbar.js:175`      | `cl_host.js` (cl, vid, Draw_*, hipnotic, rogue)                          | 6     |
 | `R_Efrag_SetExternals`   | `gl_refrag.js:17`  | `cl_host.js:330`                                                         | 1     |
 | `R_SetParticleExternals` | `r_part.js:256`    | `cl_host.js:191`, `gl_rmain.js:1915`, `render_bench.js:55`               | 5     |
@@ -288,7 +288,7 @@ that, so the console reaches them without a port method.
 ### 1.8 What the hosts do today
 
 - **Browser** (`main.js:328`): `CL_Host_Register(platform)`, then `Host_Init`.
-- **Headless** (`server/headless_host.ts:357`): also calls `CL_Host_Register`,
+- **Headless** (`src/app/headless_host.ts`): also calls `CL_Host_Register`,
   with a `VID_Init({ headless: true })` stub and
   `SCR_SetExternals({ V_RenderView: noop })`. It runs the client with a stub
   renderer, not without one: it still loads client assets (`.lit`, external
@@ -837,11 +837,11 @@ is null unless connected, as C's `S_UpdateAmbientSounds` does nothing then.
 guard `main.js` runs `Host_Frame` through) and `net_browser.js`
 (`NET_RegisterBrowserTransports`, which registers the browser network drivers
 and which dedicated and headless hosts don't import). The renderer follows the
-same pattern: a new `src/app/render_browser.js` builds the three.js renderer and
+same pattern: a new `src/app/render_browser.ts` builds the three.js renderer and
 is imported only by `main.js`. Today's three hosts become:
 
 ```js
-// src/app/render_browser.js (new): the only importer of the implementation
+// src/app/render_browser.ts (new): the only importer of the implementation
 import { createThreeRenderer } from "../render/three_renderer.js";
 export function R_CreateBrowserRenderer(vid) {
   return createThreeRenderer(vid); // { renderer, camera, scene }
@@ -857,12 +857,12 @@ XR_Init(camera, scene);
 Mod_SetLoadClientAssets(false); // no CL_Host_Register, no renderer
 Host_Init(params);
 
-// server/headless_host.ts
+// src/app/headless_host.ts
 Mod_SetLoadClientAssets(false);
 CL_Host_Register(platform, { renderer: null });
 ```
 
-- **Only `src/app/render_browser.js` imports the three.js implementation**, and
+- **Only `src/app/render_browser.ts` imports the three.js implementation**, and
   only `main.js` imports it. `core/` defines the port and never imports three;
   the implementation lives in `src/render/` (moved there by 2F); `games/`
   reaches the renderer only through the port it is handed.
@@ -1152,11 +1152,11 @@ How the seams map. The middle column is the snapshot this doc measured
 | protocol (`protocol-design.md` "Game profiles")  | game-layer svc 0 to 95, TE table (`cl_tent.js`, imported by `cl_parse.js`), PE/PF bits, stats                                 | `protocolId` and `ClientGame.protocol` (`id`, `tempEntities`); the svc table joins at protocol migration step 4                 |
 | room rules                                       | `room_rules.js`, imported by `menu.js` and `server/game_server.ts`                                                            | `roomRules`, which `server/game_server.ts` reads; `menu.js`, a game module itself, still imports `Room_ExitRuleValues` directly |
 
-The Quake implementation, abridged (`src/games/quake/game.js` and
-`src/games/quake/cl_game.js`):
+The Quake implementation, abridged (`src/games/quake/game.ts` and
+`src/games/quake/cl_game.ts`):
 
 ```js
-// src/games/quake/game.js: loaded by every entry point
+// src/games/quake/game.ts: loaded by every entry point
 export const quakeGame = {
   name: "quake",
   protocolId: ICARO_GAME_QUAKE,
@@ -1225,9 +1225,9 @@ export interface ClientHost {
 }
 ```
 
-- **`CL_Host_Register`** (`src/core/client/cl_host.js`) makes it, after binding
+- **`CL_Host_Register`** (`src/core/client/cl_host.ts`) makes it, after binding
   the client to the renderer, the sound listener and the game's client half.
-- **`main.js` and `server/headless_host.ts` pass it** as `Host_Init`'s third
+- **`main.js` and `src/app/headless_host.ts` pass it** as `Host_Init`'s third
   argument, which `Host_Init` stores in `client_host_state.host`. The host reads
   it from there and checks it for `null`.
 - **No `ClientHost` means a dedicated server.** `server/game_server.ts` calls
@@ -1341,7 +1341,7 @@ Neither 2D nor 2E renames or moves a file; that is 2F.
 **2D: renderer behind the port.**
 
 - Add `src/core/draw/render_port.ts` with 2.1 to 2.4, and `createThreeRenderer` in an
-  existing renderer module (proposed: a new `src/core/three_renderer.js` that 2F
+  existing renderer module (proposed: a new `src/render/three_renderer.ts` that 2F
   moves).
 - The client fills the frame and the sound listener; the renderer and sound read
   only the port types.
@@ -1391,7 +1391,7 @@ Neither 2D nor 2E renames or moves a file; that is 2F.
   gives `src/render/` its own layer: it may import `core/` and target-neutral
   `platform/`; `core/`, `platform/` and `games/` may not import it, it may not
   import `games/`, and no `server/` file may import it. Only
-  `src/app/render_browser.js` does.
+  `src/app/render_browser.ts` does.
 - Renames `server.js`, `sv_move.js` and `sv_send.js` in `src/games/quake/` to
   `.ts`. The other server files 2E touched stay `.js` until Phase 3 types them.
 
@@ -1418,7 +1418,7 @@ either list. Proposed ownership, by line at `791098b`:
 | `cl_tent.js`                                                                                   | renderer imports and their call sites | 2D    | particles                                                                            |
 | `gl_screen.js`                                                                                 | `SCR_UpdateScreen`, renderer imports  | 2D    | `beginFrame`, `endFrame`, `r_framecount`                                             |
 | `main.js`                                                                                      | renderer imports, `CL_Host_Register`  | 2D    | browser composition root                                                             |
-| `server/headless_host.ts`                                                                      | 357–381                               | 2D    | null renderer (decision 4), `Mod_SetLoadClientAssets(false)`                         |
+| `src/app/headless_host.ts`                                                                      | 357–381                               | 2D    | null renderer (decision 4), `Mod_SetLoadClientAssets(false)`                         |
 | `server/game_server.ts`                                                                        | next to 394 (`ca_dedicated`)          | 2D    | one added line, `Mod_SetLoadClientAssets(false)`                                     |
 | `sv_phys.js`, `sv_user.js`, `sv_move.js`, `pr_cmds.js`, `world.js`, `server.js`, `host_cmd.js` | all                                   | 2E    |                                                                                      |
 
@@ -1470,11 +1470,11 @@ in `gl_fog.js`:
 `R_Efrag_SetExternals` (1) and `Mod_SetRendererHooks(null)` in `net_bench.js`.
 Also these, which reach state the port replaces:
 
-- `tests/gl_rmain_test.js:6` and `:25` import `r_scene` and check that
+- `tests/render/gl_rmain_test.js:6` and `:25` import `r_scene` and check that
   `r_scene.chase_active` is the registered `chase_active` cvar. When
   `drawviewmodel` replaces the hook, 2D rewrites the test to check the frame bit
   under chase cam.
-- `tests/lq_style_cvars_test.js:349` calls `r_scene.getSvPlayer()` after
+- `tests/render/lq_style_cvars_test.js:349` calls `r_scene.getSvPlayer()` after
   `SV_SetPlayer`. When the debug hooks become a `DebugServerView`, the test
   reads the view's player instead.
 - `tools/bench/build_bench.js:161`, `world_bench.js:81` and `net_bench.js:362`
@@ -1482,7 +1482,7 @@ Also these, which reach state the port replaces:
   keep working unchanged; if 2D copies instead, they need `session.newMap`, and
   their checksums must not change either way.
 
-- `tests/external_textures_test.js:11` and `gl_model_test.js` import
+- `tests/core/draw/external_textures_test.js:11` and `gl_model_test.js` import
   `gl_model_upload.js`, whose import today registers the uploader
   (`gl_model_upload.js:527`). When 2D removes that (2.2), a test that needs draw
   data registers the uploader itself with `Mod_RegisterUploader`.
@@ -1567,7 +1567,7 @@ match the first frame. The interfaces must keep both:
   `rg -n "core/(gl_|render\.|r_part|glquake)" src/games server main.js`:
   expected, only imports of `gl_draw.js`, `gl_refrag.js`, `gl_model.js`,
   `gl_fog.js` and `render.js` remain (3.1 says why each no longer reaches
-  three), plus `src/app/render_browser.js`. No new CI check.
+  three), plus `src/app/render_browser.ts`. No new CI check.
 - **Can't:** three still lives in `src/core/` until 2F creates `src/render/`.
   The layer checker sees no change from 2D. (2F has since moved it.)
 

@@ -98,7 +98,7 @@ export function R_LitWaterActive(): boolean {
 }
 
 /** One surface of a world water batch group (R_CollectWaterBatchGroups). */
-export interface WaterSurfaceData {
+interface WaterSurfaceData {
   leaves: mleaf_t[];
   surf: msurface_t;
   /** as WorldSurfaceData.order */
@@ -109,7 +109,7 @@ export interface WaterSurfaceData {
  * The world's liquid surfaces sharing a texture and, for a lit group, a
  * lightmap block (lmNum; -1 for an unlit group).
  */
-export interface WaterBatchGroup {
+interface WaterBatchGroup {
   texture: texture_t;
   lmNum: number;
   totalVerts: number;
