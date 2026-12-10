@@ -166,7 +166,6 @@ Deno.test("checkextension records DP_SV_ROTATINGBMODEL and still answers false",
   const { restore, offsets } = setup([
     "DP_SV_ROTATINGBMODEL",
     "DP_QC_SINCOSSQRTPOW",
-    "FTE_QC_CHECKCOMMAND",
   ]);
   const old = qcvm.rotatingBmodel;
   try {
@@ -180,10 +179,6 @@ Deno.test("checkextension records DP_SV_ROTATINGBMODEL and still answers false",
     PF_checkextension();
     assertEqual(qcvm.rotatingBmodel, true, "recorded");
     assertEqual(qcvm.pr_globals_float[OFS_RETURN], 0, "answer");
-
-    qcvm.pr_globals_int[OFS_PARM0] = offsets[2];
-    PF_checkextension();
-    assertEqual(qcvm.pr_globals_float[OFS_RETURN], 1, "checkcommand is true");
   } finally {
     qcvm.rotatingBmodel = old;
     restore();

@@ -41,8 +41,8 @@ PF_Fixme slot #5 `setabssize` and slots #63–66 `changepitch`, `TraceToss`, and
 `WaterMove` match WinQuake `pr_cmds.c`. The Quake 2 bodies are behind
 `#ifdef QUAKE2`. `setcolor` is not an id Quake builtin. `DP_QC_STRFTIME` is an
 extension name only, in Ironwail and QuakeSpasm too; Icaro lists it and does not
-implement `PF_strftime`. `PF_checkextension` returns true only for
-`FTE_QC_CHECKCOMMAND`.
+implement `PF_strftime`. `PF_checkextension` answers as Quakespasm-Spiked for
+the names whose builtins Icaro has (`pr_qcextensions`).
 
 ## Counts
 
@@ -127,7 +127,7 @@ Not-ported and partial rows share this table.
 
 | Tag | Status | Where | Gap | In src/ |
 | --- | --- | --- | --- | --- |
-| QSS and FTE | partial | pr_builtins.ts | PF_checkextension returns true only for FTE_QC_CHECKCOMMAND. Mods that gate on FRIK_FILE, DP_QC_*, EXT_CSQC, or DP_SV_ROTATINGBMODEL still take the fallback. | Many of those builtins already exist. Rotating .avelocity push is in sv_phys.ts. As in QSS (PR_CanPushRotate), a progs that asks for DP_SV_ROTATINGBMODEL turns it on; otherwise avelocity is ignored, with one warning. The check still answers false, because world.ts doesn't clip rotated brush models. |
+| QSS and FTE | partial | pr_builtins.ts | PF_checkextension answers as QSS for the names whose builtins src/ has (D10). Mods that gate on FRIK_FILE, FTE_STRINGS, EXT_CSQC, or DP_SV_ROTATINGBMODEL still take the fallback. | Many of those builtins already exist. Rotating .avelocity push is in sv_phys.ts. As in QSS (PR_CanPushRotate), a progs that asks for DP_SV_ROTATINGBMODEL turns it on; otherwise avelocity is ignored, with one warning. The check still answers false, because world.ts doesn't clip rotated brush models. |
 | QSS and FTE | not ported | pr_cmds.ts | tracebox and 4-arg traceline (ignore entity, MOVE_*). PF_svtraceline extra flags are this same gap. | traceline is 3-arg. |
 | QSS and FTE | not ported | file builtins | fopen, whichpack, and search_begin. | No file-IO builtins of that set. |
 | QSS and FTE | not ported | find builtins | findfloat, findchain, findflags, findradius_list, and copyentity. | findradius still uses .chain. |
@@ -174,7 +174,7 @@ part. The remaster-placeholder comparison is also under Undecided.
 set, seta, and Cvar_Create (cvar.ts cites Quakespasm-Spiked cvar.c), BSPX
 RGBLIGHTING, protocols 666 and 999, clientstat, HUD CSQC draw, DP math and FRIK
 strings that pr_extbuiltins already implements, pr_checkextension cvar (default
-1; honesty differs, see the shared row), external _glow and _luma, trigger-touch
+1), and checkextension's answers (see the shared row), external _glow and _luma, trigger-touch
 fix in world.ts, unsigned clipnode children in bsp_tree.ts and Mod_MakeHull0 in mod_brush.ts, ^
 markup in gl_draw.ts. These are in src/, so they are confirmation items, not gap
 rows.
