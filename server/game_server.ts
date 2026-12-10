@@ -15,12 +15,12 @@ import {
   COM_SetLooseFileBasePaths,
 } from "../src/core/pak/pak.ts";
 import {
-  COM_GameDirArgs,
   COM_GameDirIsValid,
-  COM_InitArgv,
-  COM_SetContent,
+  comGameDirArgs,
+  comInitArgv,
+  comSetContent,
 } from "../src/core/common/common.ts";
-import { LOC_Init } from "../src/core/common/loc.ts";
+import { locInit } from "../src/core/common/loc.ts";
 import { cbufExecute, cbufInit, cmdInit } from "../src/core/console/cmd.ts";
 import { Host_InitCommands } from "../src/core/host/host_cmd.ts";
 import {
@@ -49,7 +49,7 @@ import {
 } from "../src/core/console/cvar.ts";
 import { chooseGame, gameContent, games } from "../src/app/games.ts";
 import { server_context } from "../src/core/host/server_context.ts";
-import { Memory_Init } from "../src/core/common/zone.ts";
+import { memoryInit } from "../src/core/common/zone.ts";
 import { PR_Init } from "../src/core/progs/pr_edict.ts";
 import {
   SV_CheckForNewClients,
@@ -124,9 +124,9 @@ import {
 import { Room_IsRogue } from "./room_config.ts";
 import type { GameOptionName, GameOptions } from "./room_config.ts";
 import { host_timing } from "../src/core/host/host_state.ts";
-import { com_args_state } from "../src/core/common/com_args_state.ts";
+import { comArgsState } from "../src/core/common/com_args_state.ts";
 
-/** The game flags that load <basedir>/<name> (COM_GameDirArgs). */
+/** The game flags that load <basedir>/<name> (comGameDirArgs). */
 export type GameFlag = "-rogue" | "-hipnotic" | "-quoth";
 
 /** The server's settings, from the command line (parseArgs). */
@@ -326,8 +326,8 @@ export function isGameDirName(dir: string): boolean {
 }
 
 /**
- * The COM_InitArgv arguments for config: only the game ones, since the rest
- * are this server's own and NET_Init would read -port from com_argv.
+ * The comInitArgv arguments for config: only the game ones, since the rest
+ * are this server's own and NET_Init would read -port from comArgv.
  */
 export function gameArgv(config: GameServerConfig): string[] {
   return [
@@ -339,7 +339,7 @@ export function gameArgv(config: GameServerConfig): string[] {
 
 /**
  * common.c COM_InitFilesystem: <basedir>/<name> for each name, after id1, in
- * COM_GameDirArgs order (rogue, hipnotic, quoth, then -game). When the -pak file is in a directory named
+ * comGameDirArgs order (rogue, hipnotic, quoth, then -game). When the -pak file is in a directory named
  * id1 (as in C, and the rerelease's rerelease/id1/pak0.pak), basedir is its
  * parent (LibreQuake's <data>/librequake/id1/pak0.pak gives
  * <data>/librequake/); otherwise it is the directory holding the -pak file.
@@ -429,9 +429,9 @@ async function Host_Init_Server() {
   }
   Sys_Printf("========================================\n\n");
 
-  // Only the game arguments go to COM_InitArgv (see gameArgv)
-  COM_SetContent(gameContent);
-  COM_InitArgv(gameArgv(CONFIG));
+  // Only the game arguments go to comInitArgv (see gameArgv)
+  comSetContent(gameContent);
+  comInitArgv(gameArgv(CONFIG));
   // The paks come first: they may name the game (icaro-module.txt)
   Sys_Printf("Loading game data...\n");
   // pak0.pak plus any pak1.pak, pak2.pak... next to it
@@ -441,7 +441,7 @@ async function Host_Init_Server() {
 
   const gameDirs = gameDirectories(
     CONFIG.pakPath,
-    COM_GameDirArgs(com_args_state.com_argv),
+    comGameDirArgs(comArgsState.comArgv),
   );
   // Quakespasm-Spiked COM_AddGameDirectory: any existing directory, with or
   // without paks
@@ -460,7 +460,7 @@ async function Host_Init_Server() {
   server_context.game = game;
 
   // Initialize subsystems in order (from host.ts)
-  Memory_Init();
+  memoryInit();
   cbufInit();
   cmdInit(game.defaultCfg);
   Host_InitCommands(game); // Register prespawn, spawn, begin commands
@@ -587,7 +587,7 @@ async function Host_Init_Server() {
   // Ironwail host.c Host_Init: LOC_Init, once the game data is mounted. The
   // server resolves the 2021 rerelease's "$key" strings, so this process
   // needs the strings rather than the client.
-  LOC_Init();
+  locInit();
 
   // Base paths for on-demand loose file loading (custom maps not in PAK):
   // the game directories, then the pak's own directory when it is not the

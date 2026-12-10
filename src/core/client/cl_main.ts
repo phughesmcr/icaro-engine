@@ -13,10 +13,10 @@ import { SERVER_OK, URL_SAFE } from "../../platform/trust.ts";
 import {
   conDPrintf,
   conPrintf,
-  MSG_WriteByte,
-  MSG_WriteString,
-  SZ_Alloc,
-  SZ_Clear,
+  msgWriteByte,
+  msgWriteString,
+  szAlloc,
+  szClear,
 } from "../common/common.ts";
 import {
   NET_AbortConnect,
@@ -48,7 +48,7 @@ import { cbufInsertText } from "../console/cmd.ts";
 import {
   clc_disconnect,
   clc_stringcmd,
-  type packet_entities_t,
+  type PacketEntities,
   PROTOCOL_ICARO,
   PS_NOLERP,
   SV_RATE_DEFAULT,
@@ -88,8 +88,8 @@ import {
   cl_temp_entities,
   cl_visedicts,
   cls,
-  dlight_t,
-  entity_t,
+  DLight,
+  Entity,
   lightstyle_t,
   MAX_BEAMS,
   MAX_CL_LIGHTSTYLES,
@@ -106,12 +106,12 @@ import { EF_BLUE, EF_RED, mod_alias } from "../model/mod_types.ts";
 import { MAX_EDICTS, MAX_SCOREBOARD } from "../common/engine_defs.ts";
 import {
   anglemod,
-  AngleVectors,
+  angleVectors,
   type Vec3Read,
-  VectorCopy,
-  VectorMA,
+  vectorCopy,
+  vectorMA,
 } from "../common/mathlib.ts";
-import type { entity_state_t } from "../common/engine_defs.ts";
+import type { EntityState } from "../common/engine_defs.ts";
 import {
   LERP_FINISH,
   LERP_MOVESTEP,
@@ -270,12 +270,12 @@ export function CL_ClearState(): void {
   cl.free_efrags = null;
   cl.num_entities = 0;
   cl.num_statics = 0;
-  cl.viewent = new entity_t();
+  cl.viewent = new Entity();
   cl.cdtrack = 0;
   cl.looptrack = 0;
   cl.scores = [];
 
-  SZ_Clear(cls.message);
+  szClear(cls.message);
 
   // clear other arrays
   for (let i = 0; i < MAX_EFRAGS; i++) {
@@ -291,7 +291,7 @@ export function CL_ClearState(): void {
   CL_EnsureEntities(CL_INITIAL_ENTITIES);
 
   for (let i = 0; i < MAX_DLIGHTS; i++) {
-    cl_dlights[i] = new dlight_t();
+    cl_dlights[i] = new DLight();
   }
 
   for (let i = 0; i < MAX_CL_LIGHTSTYLES; i++) {
@@ -299,7 +299,7 @@ export function CL_ClearState(): void {
   }
 
   for (let i = 0; i < MAX_TEMP_ENTITIES; i++) {
-    cl_temp_entities[i] = new entity_t();
+    cl_temp_entities[i] = new Entity();
   }
 
   for (let i = 0; i < MAX_BEAMS; i++) {
@@ -363,10 +363,10 @@ export function CL_Disconnect(retry = false): void {
     }
 
     conDPrintf("Sending clc_disconnect\n");
-    SZ_Clear(cls.message);
-    MSG_WriteByte(cls.message, clc_disconnect);
+    szClear(cls.message);
+    msgWriteByte(cls.message, clc_disconnect);
     NET_SendUnreliableMessage(cls.netcon, cls.message);
-    SZ_Clear(cls.message);
+    szClear(cls.message);
 
     if (cls.netcon != null) {
       NET_Close(cls.netcon);
@@ -578,16 +578,16 @@ export function CL_SignonReply(): void {
   switch (cls.signon) {
     case 1:
       CL_LoadCSProgs(); // host.c, before prespawn is sent
-      MSG_WriteByte(cls.message, clc_stringcmd);
-      MSG_WriteString(cls.message, "prespawn");
+      msgWriteByte(cls.message, clc_stringcmd);
+      msgWriteString(cls.message, "prespawn");
       break;
 
     case 2:
-      MSG_WriteByte(cls.message, clc_stringcmd);
-      MSG_WriteString(cls.message, 'name "' + cl_name.string + '"\n');
+      msgWriteByte(cls.message, clc_stringcmd);
+      msgWriteString(cls.message, 'name "' + cl_name.string + '"\n');
 
-      MSG_WriteByte(cls.message, clc_stringcmd);
-      MSG_WriteString(
+      msgWriteByte(cls.message, clc_stringcmd);
+      msgWriteString(
         cls.message,
         "color " + ((cl_color.value | 0) >> 4) + " " +
           ((cl_color.value | 0) & 15) + "\n",
@@ -596,17 +596,17 @@ export function CL_SignonReply(): void {
       // Not in C: QW sends rate in the userinfo. Only a revision 4 server
       // has the command.
       if (cl.protocol === PROTOCOL_ICARO && cl_icaro.revision >= 4) {
-        MSG_WriteByte(cls.message, clc_stringcmd);
-        MSG_WriteString(cls.message, "rate " + (cl_rate.value | 0) + "\n");
+        msgWriteByte(cls.message, clc_stringcmd);
+        msgWriteString(cls.message, "rate " + (cl_rate.value | 0) + "\n");
       }
 
-      MSG_WriteByte(cls.message, clc_stringcmd);
-      MSG_WriteString(cls.message, "spawn " + cls.spawnparms);
+      msgWriteByte(cls.message, clc_stringcmd);
+      msgWriteString(cls.message, "spawn " + cls.spawnparms);
       break;
 
     case 3:
-      MSG_WriteByte(cls.message, clc_stringcmd);
-      MSG_WriteString(cls.message, "begin");
+      msgWriteByte(cls.message, clc_stringcmd);
+      msgWriteString(cls.message, "begin");
       // Cache_Report();  // print remaining memory
       break;
 
@@ -667,7 +667,7 @@ function CL_PrintEntities_f() {
   }
 }
 
-export function CL_AllocDlight(key: number): dlight_t {
+export function CL_AllocDlight(key: number): DLight {
   // first look for an exact key match
   if (key !== 0) {
     for (let i = 0; i < MAX_DLIGHTS; i++) {
@@ -728,7 +728,7 @@ export function CL_ColorEffectLights(
 ): void {
   if ((effects & (EF_BLUE | EF_RED)) !== 0) {
     const dl = CL_AllocDlight(key);
-    VectorCopy(origin, dl.origin);
+    vectorCopy(origin, dl.origin);
     dl.radius = 200 + (Math.random() * 32 | 0);
     dl.die = cl.time + 0.001;
     dl.color[0] = (effects & EF_RED) !== 0 ? 1 : 0;
@@ -738,7 +738,7 @@ export function CL_ColorEffectLights(
 
   if (effects & 0x0010) { // EF_QEX_QUADLIGHT
     const dl = CL_AllocDlight(key);
-    VectorCopy(origin, dl.origin);
+    vectorCopy(origin, dl.origin);
     dl.radius = 200 + (Math.random() * 32 | 0);
     dl.die = cl.time + 0.001;
     dl.color[0] = 0.25;
@@ -748,7 +748,7 @@ export function CL_ColorEffectLights(
 
   if (effects & 0x0020) { // EF_QEX_PENTALIGHT
     const dl = CL_AllocDlight(key);
-    VectorCopy(origin, dl.origin);
+    vectorCopy(origin, dl.origin);
     dl.radius = 200 + (Math.random() * 32 | 0);
     dl.die = cl.time + 0.001;
     dl.color[0] = 1.0;
@@ -883,11 +883,11 @@ function ownTrail(
  * without a model emits nothing (FTEQW's would).
  * @see Quakespasm-Spiked Quake/cl_main.c CL_RelinkEntities
  */
-function emit(effect: number, key: number, ent: entity_t): void {
+function emit(effect: number, key: number, ent: Entity): void {
   const name = cl.particle_precache[effect];
   if (name === undefined) return;
   _emitAngles.set(ent.angles);
-  AngleVectors(_emitAngles, _emitDir, _emitRight, _emitUp);
+  angleVectors(_emitAngles, _emitDir, _emitRight, _emitUp);
   if (ent.model!.type === mod_alias) _emitDir[2] *= -1; // C: "vanilla bug"
   PScript_Emit(
     cl.worldmodel,
@@ -927,7 +927,7 @@ const _peUv = new Float32Array(3);
  * (ICARO_EXT_LERPFINISH, cl_parse.ts). The 15, 666 and 999 paths set the
  * flag as they parse, so only these two callers may clear it.
  */
-function CL_SetLerpFinish(ent: entity_t, num: number): void {
+function CL_SetLerpFinish(ent: Entity, num: number): void {
   const finish = CL_EntityLerpFinish(num);
   if (finish !== 0) {
     ent.lerpfinish = finish;
@@ -943,9 +943,9 @@ let _pePrevSeq = 0;
 
 /** The entity numbered num in a packet (sorted by number), or null */
 function CL_FindPacketEntity(
-  pack: packet_entities_t,
+  pack: PacketEntities,
   num: number,
-): entity_state_t | null {
+): EntityState | null {
   let lo = 0;
   let hi = pack.num_entities - 1;
   while (lo <= hi) {
@@ -959,7 +959,7 @@ function CL_FindPacketEntity(
 }
 
 /** A snapshot's packet entities, if they are still the ones parsed for it */
-function CL_LerpPacket(seq: number): packet_entities_t | null {
+function CL_LerpPacket(seq: number): PacketEntities | null {
   if (seq < 0) return null;
   const eframe = CL_GetEntityFrame(seq);
   if (eframe.invalid || eframe.server_sequence !== seq) return null;
@@ -1003,8 +1003,8 @@ function CL_LinkPacketEntities(frac: number): void {
     }
 
     // not yet there at the render time
-    let lerpTo: entity_state_t | null = null;
-    let lerpFrom: entity_state_t | null = null;
+    let lerpTo: EntityState | null = null;
+    let lerpFrom: EntityState | null = null;
     if (toPack !== null) {
       lerpTo = CL_FindPacketEntity(toPack, s1.number);
       if (lerpTo === null) {
@@ -1045,8 +1045,8 @@ function CL_LinkPacketEntities(frac: number): void {
       dl.origin[0] = s1.origin[0];
       dl.origin[1] = s1.origin[1];
       dl.origin[2] = s1.origin[2] + 16;
-      AngleVectors(s1.angles, _peFv, _peRv, _peUv);
-      VectorMA(dl.origin, 18, _peFv, dl.origin);
+      angleVectors(s1.angles, _peFv, _peRv, _peUv);
+      vectorMA(dl.origin, 18, _peFv, dl.origin);
       dl.radius = 200 + (Math.random() * 32 | 0);
       dl.minlight = 32;
       dl.die = cl.time + 0.1;
@@ -1104,7 +1104,7 @@ function CL_LinkPacketEntities(frac: number): void {
     }
 
     // Save previous origin for trails
-    VectorCopy(ent.origin, _peOldorg);
+    vectorCopy(ent.origin, _peOldorg);
 
     // Interpolation: track per-entity server positions using msg_origins
     // similar to the NQ-style entity interpolation in CL_RelinkEntities.
@@ -1119,14 +1119,14 @@ function CL_LinkPacketEntities(frac: number): void {
       (ent._lastPESeq === 0 || ent._lastPESeq !== _pePrevSeq)
     ) {
       // First appearance or absent from the previous packet — snap to current
-      VectorCopy(s1.origin, ent.msg_origins[0]);
-      VectorCopy(s1.origin, ent.msg_origins[1]);
-      VectorCopy(s1.angles, ent.msg_angles[0]);
-      VectorCopy(s1.angles, ent.msg_angles[1]);
+      vectorCopy(s1.origin, ent.msgOrigins[0]);
+      vectorCopy(s1.origin, ent.msgOrigins[1]);
+      vectorCopy(s1.angles, ent.msgAngles[0]);
+      vectorCopy(s1.angles, ent.msgAngles[1]);
       ent._lastPESeq = seq;
 
       // no trail from the stale position either
-      VectorCopy(s1.origin, _peOldorg);
+      vectorCopy(s1.origin, _peOldorg);
 
       // nor a lerp (QS cl_main.c CL_RelinkEntities: an entity that
       // leaves the packet gets LERP_RESETMOVE|LERP_RESETANIM)
@@ -1141,10 +1141,10 @@ function CL_LinkPacketEntities(frac: number): void {
       }
 
       // New server data — shift old position and store new
-      VectorCopy(ent.msg_origins[0], ent.msg_origins[1]);
-      VectorCopy(s1.origin, ent.msg_origins[0]);
-      VectorCopy(ent.msg_angles[0], ent.msg_angles[1]);
-      VectorCopy(s1.angles, ent.msg_angles[0]);
+      vectorCopy(ent.msgOrigins[0], ent.msgOrigins[1]);
+      vectorCopy(s1.origin, ent.msgOrigins[0]);
+      vectorCopy(ent.msgAngles[0], ent.msgAngles[1]);
+      vectorCopy(s1.angles, ent.msgAngles[0]);
       ent._lastPESeq = seq;
     }
 
@@ -1161,10 +1161,10 @@ function CL_LinkPacketEntities(frac: number): void {
 
     // the two states lerped between: the render time's snapshots, or
     // msg_origins (the last two linked) for CL_LerpPoint's frac
-    let fromOrigin: Vec3Read = ent.msg_origins[1];
-    let toOrigin: Vec3Read = ent.msg_origins[0];
-    let fromAngles: Vec3Read = ent.msg_angles[1];
-    let toAngles: Vec3Read = ent.msg_angles[0];
+    let fromOrigin: Vec3Read = ent.msgOrigins[1];
+    let toOrigin: Vec3Read = ent.msgOrigins[0];
+    let fromAngles: Vec3Read = ent.msgAngles[1];
+    let toAngles: Vec3Read = ent.msgAngles[0];
     if (lerpTo !== null) {
       toOrigin = lerpTo.origin;
       toAngles = lerpTo.angles;
@@ -1223,7 +1223,7 @@ function CL_LinkPacketEntities(frac: number): void {
       let skipTrail = false;
       for (let i = 0; i < 3; i++) {
         if (Math.abs(_peOldorg[i] - ent.origin[i]) > 128) {
-          VectorCopy(ent.origin, _peOldorg);
+          vectorCopy(ent.origin, _peOldorg);
           skipTrail = true;
           break;
         }
@@ -1235,7 +1235,7 @@ function CL_LinkPacketEntities(frac: number): void {
         } else if (model.flags & 0x01) { // EF_ROCKET
           trail("tr_rocket", 0, s1.number, _peOldorg, ent.origin);
           const dl = CL_AllocDlight(s1.number);
-          VectorCopy(ent.origin, dl.origin);
+          vectorCopy(ent.origin, dl.origin);
           dl.radius = 200;
           dl.die = cl.time + 0.01;
         } else if (model.flags & 0x02) { // EF_GRENADE
@@ -1281,7 +1281,7 @@ const _lpTrailOrg = Array.from(
 );
 
 /** A player's own trail and emit effects, as CL_LinkPacketEntities draws */
-function CL_PlayerEffects(num: number, ent: entity_t): void {
+function CL_PlayerEffects(num: number, ent: Entity): void {
   const old = _lpTrailOrg[num - 1];
   const trailEffect = CL_EntityTrailEffect(num);
   if (
@@ -1305,15 +1305,15 @@ function CL_PlayerEffects(num: number, ent: entity_t): void {
  * the newest server origin. A move over 100 units on an axis is a teleport,
  * as in CL_RelinkEntities.
  */
-function CL_LerpViewOrigin(ent: entity_t, frac: number): void {
+function CL_LerpViewOrigin(ent: Entity, frac: number): void {
   let f = frac;
   for (let j = 0; j < 3; j++) {
-    const d = ent.msg_origins[0][j] - ent.msg_origins[1][j];
+    const d = ent.msgOrigins[0][j] - ent.msgOrigins[1][j];
     if (d > 100 || d < -100) f = 1;
   }
   for (let j = 0; j < 3; j++) {
-    ent.origin[j] = ent.msg_origins[1][j] +
-      f * (ent.msg_origins[0][j] - ent.msg_origins[1][j]);
+    ent.origin[j] = ent.msgOrigins[1][j] +
+      f * (ent.msgOrigins[0][j] - ent.msgOrigins[1][j]);
   }
 }
 
@@ -1365,10 +1365,10 @@ function CL_LinkPlayers(frac: number): void {
     // entity including cl.viewentity)
     if ((pplayer.effects & 0x0002) !== 0) { // EF_MUZZLEFLASH
       const dl = CL_AllocDlight(j + 1);
-      VectorCopy(origin, dl.origin);
+      vectorCopy(origin, dl.origin);
       dl.origin[2] += 16;
-      AngleVectors(_lpAngles, _lpFv, _lpRv, _lpUv);
-      VectorMA(dl.origin, 18, _lpFv, dl.origin);
+      angleVectors(_lpAngles, _lpFv, _lpRv, _lpUv);
+      vectorMA(dl.origin, 18, _lpFv, dl.origin);
       dl.radius = 200 + (Math.random() * 32 | 0);
       dl.minlight = 32;
       dl.die = cl.time + 0.1;
@@ -1432,14 +1432,14 @@ function CL_LinkPlayers(frac: number): void {
     // CL_SetPlayerInfo gave it: V_CalcIntermissionRefdef and the beams in
     // cl_tent.ts read it.
     if (origin !== ent.origin && (isView === false || chase)) {
-      VectorCopy(origin, ent.origin);
+      vectorCopy(origin, ent.origin);
     }
 
     // Set angles from movement command (like QW CL_LinkPlayers), as
     // CL_SetUpPlayerPrediction drew them.
     // The view entity's angles are set by V_CalcRefdef, as in WinQuake.
     if (isView === false) {
-      VectorCopy(_lpAngles, ent.angles);
+      vectorCopy(_lpAngles, ent.angles);
     }
 
     // Mark as updated
@@ -1556,19 +1556,19 @@ export function CL_RelinkEntities(): void {
       continue;
     }
 
-    VectorCopy(ent.origin, _relinkOldorg);
+    vectorCopy(ent.origin, _relinkOldorg);
     let teleported = false;
 
     if (ent.forcelink) {
       // the entity was not updated in the last message
       // so move to the final spot
-      VectorCopy(ent.msg_origins[0], ent.origin);
-      VectorCopy(ent.msg_angles[0], ent.angles);
+      vectorCopy(ent.msgOrigins[0], ent.origin);
+      vectorCopy(ent.msgAngles[0], ent.angles);
     } else {
       // if the delta is large, assume a teleport and don't lerp
       let f = frac;
       for (let j = 0; j < 3; j++) {
-        _relinkDelta[j] = ent.msg_origins[0][j] - ent.msg_origins[1][j];
+        _relinkDelta[j] = ent.msgOrigins[0][j] - ent.msgOrigins[1][j];
         if (_relinkDelta[j] > 100 || _relinkDelta[j] < -100) {
           f = 1; // assume a teleportation, not a motion
           teleported = true;
@@ -1584,15 +1584,15 @@ export function CL_RelinkEntities(): void {
 
       // interpolate the origin and angles
       for (let j = 0; j < 3; j++) {
-        ent.origin[j] = ent.msg_origins[1][j] + f * _relinkDelta[j];
+        ent.origin[j] = ent.msgOrigins[1][j] + f * _relinkDelta[j];
 
-        let d = ent.msg_angles[0][j] - ent.msg_angles[1][j];
+        let d = ent.msgAngles[0][j] - ent.msgAngles[1][j];
         if (d > 180) {
           d -= 360;
         } else if (d < -180) {
           d += 360;
         }
-        ent.angles[j] = ent.msg_angles[1][j] + f * d;
+        ent.angles[j] = ent.msgAngles[1][j] + f * d;
       }
     }
 
@@ -1607,11 +1607,11 @@ export function CL_RelinkEntities(): void {
 
     if (ent.effects & 0x0002) { // EF_MUZZLEFLASH
       const dl = CL_AllocDlight(i);
-      VectorCopy(ent.origin, dl.origin);
+      vectorCopy(ent.origin, dl.origin);
       dl.origin[2] += 16;
-      AngleVectors(ent.angles, _relinkFv, _relinkRv, _relinkUv);
+      angleVectors(ent.angles, _relinkFv, _relinkRv, _relinkUv);
 
-      VectorMA(dl.origin, 18, _relinkFv, dl.origin);
+      vectorMA(dl.origin, 18, _relinkFv, dl.origin);
       dl.radius = 200 + (Math.random() * 32 | 0);
       dl.minlight = 32;
       dl.die = cl.time + 0.1;
@@ -1624,7 +1624,7 @@ export function CL_RelinkEntities(): void {
 
     if (ent.effects & 0x0004) { // EF_BRIGHTLIGHT
       const dl = CL_AllocDlight(i);
-      VectorCopy(ent.origin, dl.origin);
+      vectorCopy(ent.origin, dl.origin);
       dl.origin[2] += 16;
       dl.radius = 400 + (Math.random() * 32 | 0);
       dl.die = cl.time + 0.001;
@@ -1632,7 +1632,7 @@ export function CL_RelinkEntities(): void {
 
     if (ent.effects & 0x0008) { // EF_DIMLIGHT
       const dl = CL_AllocDlight(i);
-      VectorCopy(ent.origin, dl.origin);
+      vectorCopy(ent.origin, dl.origin);
       dl.radius = 200 + (Math.random() * 32 | 0);
       dl.die = cl.time + 0.001;
     }
@@ -1644,7 +1644,7 @@ export function CL_RelinkEntities(): void {
     // the old spot after a teleport or a forcelink, which id drew as a
     // streak across the map.
     if (ent.forcelink || teleported) {
-      VectorCopy(ent.origin, _relinkOldorg);
+      vectorCopy(ent.origin, _relinkOldorg);
     }
 
     // Particle trails based on model flags
@@ -1661,7 +1661,7 @@ export function CL_RelinkEntities(): void {
       } else if (ent.model.flags & 0x01) { // EF_ROCKET
         trail("tr_rocket", 0, i, _relinkOldorg, ent.origin);
         const dl = CL_AllocDlight(i);
-        VectorCopy(ent.origin, dl.origin);
+        vectorCopy(ent.origin, dl.origin);
         dl.radius = 200;
         dl.die = cl.time + 0.01;
       } else if (ent.model.flags & 0x02) { // EF_GRENADE
@@ -1740,7 +1740,7 @@ export function CL_ReadFromServer(): number {
   } else {
     // When prediction is not running, copy NQ velocity to cl_simvel
     // so V_CalcBob and V_CalcRoll still work for weapon view bobbing
-    VectorCopy(cl.velocity, cl_simvel);
+    vectorCopy(cl.velocity, cl_simvel);
     cl_state.cl_simonground = cl.onground ? 0 : -1;
   }
 
@@ -1765,7 +1765,7 @@ export function CL_SendCmd(): void {
   }
 
   if (cls.demoplayback) {
-    SZ_Clear(cls.message);
+    szClear(cls.message);
     return;
   }
 
@@ -1783,7 +1783,7 @@ export function CL_SendCmd(): void {
     Host_Error("CL_WriteToServer: lost server connection");
   }
 
-  SZ_Clear(cls.message);
+  szClear(cls.message);
 }
 
 const _tracepos_end = new Float32Array(3);
@@ -1793,7 +1793,7 @@ const _tracepos_hit = new Float32Array(3);
 function CL_Tracepos_f(): void {
   if (cls.state !== ca_connected) return;
 
-  VectorMA(r_refdef.vieworg, 8192, vpn, _tracepos_end);
+  vectorMA(r_refdef.vieworg, 8192, vpn, _tracepos_end);
 
   // C prints "didn't hit" for the zeroed endpos of a trace that hit nothing
   if (!TraceLine(r_refdef.vieworg, _tracepos_end, _tracepos_hit)) {
@@ -1828,7 +1828,7 @@ function CL_Viewpos_f(): void {
 }
 
 export function CL_Init(): void {
-  SZ_Alloc(cls.message, 1024);
+  szAlloc(cls.message, 1024);
 
   // for cl_input.ts, cl_demo.ts and cl_parse.ts, which don't import this one
   cl_state.CL_Disconnect = CL_Disconnect;

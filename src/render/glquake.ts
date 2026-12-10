@@ -13,7 +13,7 @@ import {
   gl_texfilter,
 } from "../core/draw/gl_texfilter.ts";
 import type { CvarDesc } from "../platform/vid_state.ts";
-import type { entity_t } from "../core/common/engine_defs.ts";
+import type { Entity } from "../core/common/engine_defs.ts";
 import type {
   aliashdr_t,
   glpoly_t,
@@ -30,9 +30,9 @@ import type { Node } from "three/webgpu";
 // Fields the renderer hangs on core and three.js objects. Core declares empty
 // slots for them (render_port.ts GpuTextureSlots and EntitySlots: the port
 // can't name three.js) and this module fills the slots, so GpuTexture and
-// entity_t read as the renderer's types wherever this module is in the
+// Entity read as the renderer's types wherever this module is in the
 // program, and nothing in core imports three or src/render/. Every field is
-// optional: a plain entity_t or Texture assigns to them.
+// optional: a plain Entity or Texture assigns to them.
 declare module "../core/draw/render_port.ts" {
   /**
    * The three.js texture behind core's GpuTexture handle (gl_model_upload.ts,
@@ -47,7 +47,7 @@ declare module "../core/draw/render_port.ts" {
 
   /**
    * The per-entity meshes, geometry and materials the renderer caches on an
-   * entity_t (gl_mesh.ts, gl_rmain.ts, gl_brush.ts, gl_entalpha.ts).
+   * Entity (gl_mesh.ts, gl_rmain.ts, gl_brush.ts, gl_entalpha.ts).
    * _clearEntityMeshCache (gl_rmain.ts) resets them.
    */
   interface EntitySlots {
@@ -164,8 +164,8 @@ export interface BrushSky {
   pose: Float64Array;
 }
 
-/** entity_t, with the renderer's cached fields (EntitySlots above). */
-export type RenderEntity = entity_t;
+/** Entity, with the renderer's cached fields (EntitySlots above). */
+export type RenderEntity = Entity;
 
 // GL DEFINITIONS AND STATE
 

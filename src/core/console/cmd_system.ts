@@ -11,8 +11,8 @@
  */
 
 import { CLIENT_OK, SERVER_OK, type TrustFlags } from "../../platform/trust.ts";
-import { type SizeBufLike, SZ_Print } from "../common/sizebuf.ts";
-import { MSG_WriteByte } from "../common/msg_io.ts";
+import { type SizeBufLike, szPrint } from "../common/sizebuf.ts";
+import { msgWriteByte } from "../common/msg_io.ts";
 import { ca_connected } from "../host/client_host.ts";
 import { clc_stringcmd } from "../common/protocol_defs.ts";
 import {
@@ -137,15 +137,15 @@ export interface CmdClientHost {
 
 /** Minimal command-line argument state read by `stuffcmds`. */
 export interface CmdComArgsState {
-  /** Number of process/URL arguments (`com_argv.length`). */
-  readonly com_argc: number;
+  /** Number of process/URL arguments (`comArgv.length`). */
+  readonly comArgc: number;
   /** Process/URL argument vector (`null`/`undefined` entries are skipped). */
-  readonly com_argv: readonly (string | null | undefined)[];
+  readonly comArgv: readonly (string | null | undefined)[];
 }
 
 const EMPTY_COM_ARGS: CmdComArgsState = {
-  com_argc: 0,
-  com_argv: [],
+  comArgc: 0,
+  comArgv: [],
 };
 
 /** Rewrites script text loaded by `exec`; `text` is the file's contents, or null when missing. */
@@ -596,20 +596,20 @@ export class CommandSystem {
       return; // not really connected
     }
 
-    MSG_WriteByte(cls.message, clc_stringcmd);
+    msgWriteByte(cls.message, clc_stringcmd);
 
     // If the command isn't "cmd", write the command name
     if (this.line.argv(0).toLowerCase() !== "cmd") {
-      SZ_Print(cls.message, this.line.argv(0));
-      SZ_Print(cls.message, " ");
+      szPrint(cls.message, this.line.argv(0));
+      szPrint(cls.message, " ");
     }
 
     // Write the arguments or just a newline
     const args = this.line.args;
     if (this.line.argc > 1 && args !== null) {
-      SZ_Print(cls.message, args);
+      szPrint(cls.message, args);
     } else {
-      SZ_Print(cls.message, "\n");
+      szPrint(cls.message, "\n");
     }
   }
 
@@ -846,8 +846,8 @@ export class CommandSystem {
 
     // build the combined string to parse from
     const args: string[] = [];
-    for (let i = 1; i < this.#comArgs.com_argc; i++) {
-      const arg = this.#comArgs.com_argv[i];
+    for (let i = 1; i < this.#comArgs.comArgc; i++) {
+      const arg = this.#comArgs.comArgv[i];
       if (arg === null || arg === undefined) {
         continue; // NEXTSTEP nulls out -NXHost
       }

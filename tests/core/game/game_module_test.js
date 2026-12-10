@@ -18,10 +18,10 @@ const { PROGHEADER_CRC } = await import("../../../src/core/server/progdefs.ts");
 const { default_cfg } = await import("../../../src/games/quake/default_cfg.ts");
 const room_rules = await import("../../../src/games/shared/room_rules.ts");
 
-common.Con_SetPrintFunctions(() => {}, () => {});
+common.conSetPrintFunctions(() => {}, () => {});
 cmd.cbufInit();
 cmd.cmdInit(quakeGame.defaultCfg);
-zone.Memory_Init();
+zone.memoryInit();
 
 Deno.test("quakeGame carries Quake's default.cfg, progs CRC and room rules", () => {
   assertEqual(quakeGame.name, "quake", "name");

@@ -12,11 +12,11 @@ import {
   MAX_SOUNDS,
 } from "../common/engine_defs.ts";
 import {
-  packet_entities_t,
+  PacketEntities,
   PE_UPDATE_BACKUP,
   SV_RATE_DEFAULT,
 } from "../common/protocol_defs.ts";
-import { sizebuf_t } from "../common/common.ts";
+import { SizeBuf } from "../common/common.ts";
 import type { edict_t } from "../progs/progs.ts";
 import type { model_t } from "../model/mod_types.ts";
 import type { qsocket_t } from "../net/net.ts";
@@ -130,13 +130,13 @@ export class server_t {
   declare max_edicts: number;
   declare edicts: edict_t[] | null;
   declare state: number;
-  declare datagram: sizebuf_t;
+  declare datagram: SizeBuf;
   declare datagram_buf: Uint8Array;
-  declare reliable_datagram: sizebuf_t;
+  declare reliable_datagram: SizeBuf;
   declare reliable_datagram_buf: Uint8Array;
-  declare signon: sizebuf_t | null;
+  declare signon: SizeBuf | null;
   declare num_signon_buffers: number;
-  declare signon_buffers: sizebuf_t[];
+  declare signon_buffers: SizeBuf[];
   /** Ironwail server.h: the save autoload loads, "" for none */
   declare lastsave: string;
   /**
@@ -175,10 +175,10 @@ export class server_t {
     this.edicts = null; // edict_t * -- can NOT be array indexed (variable sized)
     this.state = ss_loading; // some actions are only valid during load
 
-    this.datagram = new sizebuf_t();
+    this.datagram = new SizeBuf();
     this.datagram_buf = new Uint8Array(MAX_DATAGRAM);
 
-    this.reliable_datagram = new sizebuf_t(); // copied to all clients at end of frame
+    this.reliable_datagram = new SizeBuf(); // copied to all clients at end of frame
     this.reliable_datagram_buf = new Uint8Array(MAX_DATAGRAM_ID); // id's size (quakedef.ts)
 
     // johnfitz/Ironwail: the signon is a list of buffers, filled by
@@ -208,11 +208,11 @@ export class server_t {
 
 export class client_frame_t {
   declare senttime: number;
-  declare entities: packet_entities_t;
+  declare entities: PacketEntities;
 
   constructor() {
     this.senttime = 0;
-    this.entities = new packet_entities_t();
+    this.entities = new PacketEntities();
   }
 }
 
@@ -241,7 +241,7 @@ export class client_t {
   declare netconnection: qsocket_t | null;
   declare cmd: { forwardmove: number; sidemove: number; upmove: number };
   declare wishdir: Float32Array;
-  declare message: sizebuf_t;
+  declare message: SizeBuf;
   declare msgbuf: Uint8Array;
   declare edict: edict_t | null;
   declare name: string;
@@ -336,7 +336,7 @@ export class client_t {
     this.cmd = { forwardmove: 0, sidemove: 0, upmove: 0 };
     this.wishdir = new Float32Array(3); // intended motion calced from cmd
 
-    this.message = new sizebuf_t(); // can be added to at any time, copied and clear once per frame
+    this.message = new SizeBuf(); // can be added to at any time, copied and clear once per frame
     this.msgbuf = new Uint8Array(MAX_MSGLEN);
     this.edict = null; // edict_t * -- EDICT_NUM(clientnum+1)
     this.name = ""; // for printing to other people (max 32)

@@ -37,7 +37,7 @@ import {
   COM_Mounts,
   COM_SetLooseFileBasePaths,
 } from "../../../src/core/pak/pak.ts";
-import { com_args_state } from "../../../src/core/common/com_args_state.ts";
+import { comArgsState } from "../../../src/core/common/com_args_state.ts";
 import { CLIENT_OK, SERVER_OK, URL_SAFE } from "../../../src/platform/trust.ts";
 
 /** A dev result must reach a session unchanged (it crosses as JSON) */
@@ -215,17 +215,17 @@ Deno.test("dev cvars: source is console for the command line's +cvar", () => {
     "devsrc_rc.cfg",
     new TextEncoder().encode("stuffcmds\n"),
   );
-  const { com_argc, com_argv } = com_args_state;
+  const { comArgc, comArgv } = comArgsState;
   try {
-    com_args_state.com_argv = ["quake", "+devsrc_argv", "1"];
-    com_args_state.com_argc = 3;
+    comArgsState.comArgv = ["quake", "+devsrc_argv", "1"];
+    comArgsState.comArgc = 3;
     cbufAddText("exec devsrc_rc.cfg\n");
     drain();
     assertJson(cvars.get("devsrc_argv").value, "1", "set");
     assertJson(source("devsrc_argv"), "console", "not the file's");
   } finally {
-    com_args_state.com_argc = com_argc;
-    com_args_state.com_argv = com_argv;
+    comArgsState.comArgc = comArgc;
+    comArgsState.comArgv = comArgv;
   }
 });
 

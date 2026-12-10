@@ -4,7 +4,7 @@
 import { assertEqual, assertNear } from "../../support/assert.js";
 import { sbar_state } from "../../../src/games/quake/sbar_state.ts";
 import { TC_BindClient, TC_Set } from "../../support/client_bind.js";
-import { msg_state } from "../../../src/core/common/msg_state.ts";
+import { msgState } from "../../../src/core/common/msg_state.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../../src/render/gl_rsurf.ts");
@@ -159,7 +159,7 @@ Deno.test("Chase_Update stops the camera at a wall", () => {
 Deno.test("efrags are allocated on demand once the pool is used up", () => {
   const saved = { free: cl.free_efrags, worldmodel: cl.worldmodel };
   const leaf = { contents: CONTENTS_EMPTY, efrags: null };
-  const ent = new client.entity_t();
+  const ent = new client.Entity();
   ent.model = {
     mins: new Float32Array([-8, -8, -8]),
     maxs: new Float32Array([8, 8, 8]),
@@ -502,17 +502,17 @@ Deno.test("svc_clientdata feeds the lerped kick and V_ResetPunchAngles clears it
       maxsize: net.net_message.maxsize,
       cursize: net.net_message.cursize,
     },
-    commonMessage: msg_state.net_message,
+    commonMessage: msgState.net_message,
   };
   try {
     V_ResetPunchAngles();
-    msg_state.net_message = net.net_message;
+    msgState.net_message = net.net_message;
     net.net_message.data = new Uint8Array(64);
     net.net_message.maxsize = 64;
     // punchangle[0] = -4, then items, health, ammo, four ammo counts, weapon
     net.net_message.cursize = 17;
     net.net_message.data[0] = 256 - 4;
-    common.MSG_BeginReading();
+    common.msgBeginReading();
     cl.time = 7;
     CL_ParseClientdata(SU_PUNCH1);
 
@@ -536,7 +536,7 @@ Deno.test("svc_clientdata feeds the lerped kick and V_ResetPunchAngles clears it
     net.net_message.data = saved.message.data;
     net.net_message.maxsize = saved.message.maxsize;
     net.net_message.cursize = saved.message.cursize;
-    msg_state.net_message = saved.commonMessage;
+    msgState.net_message = saved.commonMessage;
     V_ResetPunchAngles();
   }
 });

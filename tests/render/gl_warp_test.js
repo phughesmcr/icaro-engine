@@ -4,7 +4,7 @@ import { assertEqual } from "../support/assert.js";
 // Load the renderer's module cycle in its safe order.
 await import("../../src/render/gl_rsurf.ts");
 const gl_warp = await import("../../src/render/gl_warp.ts");
-const { Con_SetPrintFunctions } = await import(
+const { conSetPrintFunctions } = await import(
   "../../src/core/common/common.ts"
 );
 const { TR_BindClient } = await import("../support/render_bind.js");
@@ -13,11 +13,11 @@ TR_BindClient();
 // Runs fn and returns what it printed through conPrintf
 function capturePrints(fn) {
   const printed = [];
-  Con_SetPrintFunctions((text) => printed.push(text), null);
+  conSetPrintFunctions((text) => printed.push(text), null);
   try {
     fn();
   } finally {
-    Con_SetPrintFunctions(null, null);
+    conSetPrintFunctions(null, null);
   }
 
   return printed.join("");

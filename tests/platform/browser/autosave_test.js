@@ -6,7 +6,7 @@
 // Host_AutoLoad, sv_autoload): when it saves and what death loads.
 
 import { assert } from "../../support/assert.js";
-import { Con_SetPrintFunctions } from "../../../src/core/common/common.ts";
+import { conSetPrintFunctions } from "../../../src/core/common/common.ts";
 import { conDPrintf, conPrintf } from "../../../src/core/console/console.ts";
 import {
   headless_frame,
@@ -214,7 +214,7 @@ Deno.test("autosave: refusals match save, without printing", () => {
     Host_AutosaveVisible();
     const printed = [];
     const restore = setup();
-    Con_SetPrintFunctions(
+    conSetPrintFunctions(
       (fmt) => printed.push(fmt),
       (fmt) => printed.push(fmt),
     );
@@ -226,7 +226,7 @@ Deno.test("autosave: refusals match save, without printing", () => {
       );
       assert(printed.length === 0, what + ": printed " + printed.join(""));
     } finally {
-      Con_SetPrintFunctions(conPrintf, conDPrintf); // as Host_Init set them
+      conSetPrintFunctions(conPrintf, conDPrintf); // as Host_Init set them
       restore();
     }
   };

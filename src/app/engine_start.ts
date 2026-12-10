@@ -8,9 +8,9 @@
 
 import { Sys_Error, Sys_Printf } from "../platform/sys.ts";
 import {
-  COM_GameDirArgs,
-  COM_InitArgv,
-  COM_SetContent,
+  comGameDirArgs,
+  comInitArgv,
+  comSetContent,
 } from "../core/common/common.ts";
 import { Perf_Mark, Perf_Measure } from "../platform/perf_marks.ts";
 import {
@@ -355,8 +355,8 @@ export async function Engine_Start(
   Perf_Mark("engine-start");
   parms.argv = argv;
   parms.argc = parms.argv.length;
-  COM_SetContent(contentGame.content);
-  COM_InitArgv(parms.argv);
+  comSetContent(contentGame.content);
+  comInitArgv(parms.argv);
 
   // ?cfg.<cvar>= settings (transient, never saved) and trusted desktop CLI
   // +cvar/+cmd commands run once quake.rc and the saved config have finished.
@@ -424,7 +424,7 @@ export async function Engine_Start(
   // name doesn't quietly play id1 (Ironwail stops on a missing directory
   // too).
   const gameDirs = [];
-  for (const dir of COM_GameDirArgs(parms.argv)) {
+  for (const dir of comGameDirArgs(parms.argv)) {
     const path = basedir + "/" + dir;
     if (
       await COM_AddGameDirectory(path, setProgress) === 0 &&

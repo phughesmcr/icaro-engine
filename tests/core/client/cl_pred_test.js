@@ -81,7 +81,7 @@ import {
   key_game,
 } from "../../../src/platform/ports/input_port.ts";
 import { cmdExecuteString, srcCommand } from "../../../src/core/console/cmd.ts";
-import { Con_SetPrintFunctions } from "../../../src/core/common/common.ts";
+import { conSetPrintFunctions } from "../../../src/core/common/common.ts";
 import { sprintf } from "../../../src/core/console/console.ts";
 import { NET_DiagIncoming } from "../../../src/core/net/net_diag.ts";
 import { CL_SendCmd } from "../../../src/core/client/cl_main.ts";
@@ -810,7 +810,7 @@ Deno.test("the predicted command holds the move shorts the server reads", () => 
     cl.movemessages = 0; // CL_SendMove drops the first two: nothing is sent
     CL_SendMove({ forwardmove: 200.7, sidemove: -100.6, upmove: 40000.5 });
     const cmd = CL_GetFrame(CL_GetOutgoingSequence() - 1).cmd;
-    // MSG_WriteShort truncates toward zero and keeps 16 bits
+    // msgWriteShort truncates toward zero and keeps 16 bits
     assertJson(
       [cmd.forwardmove, cmd.sidemove, cmd.upmove],
       [200, -100, 40000 - 65536],
@@ -1047,7 +1047,7 @@ Deno.test("netstats gives count, mean, p95 and span of each ring", () => {
 /** What the netstats command prints */
 function runNetStats() {
   const printed = [];
-  Con_SetPrintFunctions(
+  conSetPrintFunctions(
     (fmt, ...args) =>
       printed.push(args.length === 0 ? fmt : sprintf(fmt, ...args)),
     null,
@@ -1055,7 +1055,7 @@ function runNetStats() {
   try {
     cmdExecuteString("netstats", srcCommand);
   } finally {
-    Con_SetPrintFunctions(null, null);
+    conSetPrintFunctions(null, null);
   }
   return printed.join("");
 }

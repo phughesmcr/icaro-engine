@@ -20,7 +20,7 @@ const { game_client_state } = await import(
 const { createQuakeClient } = await import("../../src/games/quake/cl_game.ts");
 TR_BindClient();
 const { r_avertexnormal_dots } = await import("../../src/render/anorm_dots.ts");
-const { VectorSubtract, Length } = await import(
+const { vectorSubtract, vectorLength } = await import(
   "../../src/core/common/mathlib.ts"
 );
 const gl_rlight = await import("../../src/render/gl_rlight.ts");
@@ -29,7 +29,7 @@ const types_mod = await import("../../src/core/model/mod_types.ts");
 const { r_origin, vpn, vright, vup } = await import(
   "../../src/core/draw/render.ts"
 );
-const { Con_SetPrintFunctions } = await import(
+const { conSetPrintFunctions } = await import(
   "../../src/core/common/common.ts"
 );
 
@@ -388,8 +388,8 @@ Deno.test("R_SetupAliasLighting: without a .lit the shade is id's shadelight exa
       // each dlight's add, computed as gl_rmain.ts does
       const adds = dlights.map((_d, i) => {
         const dist = [0, 0, 0];
-        VectorSubtract(e.origin, cl_dlights[i].origin, dist);
-        return cl_dlights[i].radius - Length(dist);
+        vectorSubtract(e.origin, cl_dlights[i].origin, dist);
+        return cl_dlights[i].radius - vectorLength(dist);
       });
       const expected = idShadelight(light, { ...opts, adds });
       const { dots, c } = shade(e);
@@ -824,11 +824,11 @@ Deno.test("oriented sprites get their own material with a decal polygon offset",
 
 Deno.test("R_Init prints whole lines", () => {
   const printed = [];
-  Con_SetPrintFunctions((fmt) => printed.push(String(fmt)), () => {});
+  conSetPrintFunctions((fmt) => printed.push(String(fmt)), () => {});
   try {
     gl_rmain.R_Init();
   } finally {
-    Con_SetPrintFunctions(null, null);
+    conSetPrintFunctions(null, null);
   }
 
   const lines = printed.filter((text) => text.startsWith("R_Init"));

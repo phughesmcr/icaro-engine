@@ -528,9 +528,9 @@ Deno.test("a rejoin in a hidden page waits until it is shown", async () => {
 // settles when the test says.
 const printed = [];
 
-common.Con_SetPrintFunctions((str) => printed.push(str), () => {});
+common.conSetPrintFunctions((str) => printed.push(str), () => {});
 
-zone.Memory_Init();
+zone.memoryInit();
 
 cmd.cbufInit();
 
@@ -547,7 +547,7 @@ useSockets(10);
 
 cls.state = ca_disconnected;
 
-common.SZ_Alloc(cls.message, 1024);
+common.szAlloc(cls.message, 1024);
 
 // CL_Init
 

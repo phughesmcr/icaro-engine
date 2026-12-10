@@ -39,7 +39,7 @@ import {
   Storage_GetStoreOpener,
   Storage_RegisterStoreOpener,
 } from "../../../src/platform/ports/storage_port.ts";
-import { com_args_state } from "../../../src/core/common/com_args_state.ts";
+import { comArgsState } from "../../../src/core/common/com_args_state.ts";
 import { Products_Set } from "../../../src/platform/ports/products_port.ts";
 import { quakeProducts } from "../../../src/games/quake/products.ts";
 
@@ -226,7 +226,7 @@ Deno.test("UD_DemoName keeps a demo name safe to quote in playdemo", () => {
 });
 
 Deno.test("COM_OpenBlobPak opens a small pak whole and a big one lazily", async () => {
-  const wasModified = com_args_state.com_modified;
+  const wasModified = comArgsState.comModified;
   try {
     const small = await COM_OpenBlobPak(
       new Blob([makePak([["udblob/a.txt", "whole"]])]),
@@ -260,12 +260,12 @@ Deno.test("COM_OpenBlobPak opens a small pak whole and a big one lazily", async 
     );
   } finally {
     COM_SetLazyPakSize(COM_LAZY_PAK_SIZE);
-    com_args_state.com_modified = wasModified;
+    comArgsState.comModified = wasModified;
   }
 });
 
 Deno.test("COM_AddPakSequence opens the player's paks in place of the server's", async () => {
-  const wasModified = com_args_state.com_modified;
+  const wasModified = comArgsState.comModified;
   const dir = await Deno.makeTempDir();
   try {
     // the server has pak0 only; the player adds pak1
@@ -298,7 +298,7 @@ Deno.test("COM_AddPakSequence opens the player's paks in place of the server's",
     assertEqual(text("udseq/c.txt"), "server again", "server's copy loaded");
   } finally {
     COM_SetUserPaks(new Map());
-    com_args_state.com_modified = wasModified;
+    comArgsState.comModified = wasModified;
     await Deno.remove(dir, { recursive: true });
   }
 });

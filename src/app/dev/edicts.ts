@@ -31,8 +31,8 @@ import {
 import { ca_connected, SIGNONS } from "../../core/host/client_host.ts";
 import {
   ENTALPHA_ENCODE,
-  type entity_state_t,
-  type entity_t,
+  type Entity,
+  type EntityState,
 } from "../../core/common/engine_defs.ts";
 import {
   type ddef_t,
@@ -270,7 +270,7 @@ function Dev_SetFields(ed: edict_t): Record<string, dev_field_t> {
   return fields;
 }
 
-function Dev_State(s: entity_state_t): dev_state_t {
+function Dev_State(s: EntityState): dev_state_t {
   return {
     origin: Dev_Vector(s.origin),
     angles: Dev_Vector(s.angles),
@@ -284,7 +284,7 @@ function Dev_State(s: entity_state_t): dev_state_t {
   };
 }
 
-function Dev_Drawn(ent: entity_t): boolean {
+function Dev_Drawn(ent: Entity): boolean {
   for (let i = 0; i < cl_state.cl_numvisedicts; i++) {
     if (cl_visedicts[i] === ent) return true;
   }
@@ -305,8 +305,8 @@ function Dev_ClientEntity(num: number): dev_client_entity_t | null {
     scale: e.scale,
     origin: Dev_Vector(e.origin),
     angles: Dev_Vector(e.angles),
-    msg_origins: e.msg_origins.map(Dev_Vector),
-    msg_angles: e.msg_angles.map(Dev_Vector),
+    msg_origins: e.msgOrigins.map(Dev_Vector),
+    msg_angles: e.msgAngles.map(Dev_Vector),
     msgtime: e.msgtime,
     current: e.msgtime === cl.mtime[0],
     drawn: Dev_Drawn(e),

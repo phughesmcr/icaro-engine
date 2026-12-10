@@ -186,7 +186,7 @@ Deno.test("NET_MultiplayerAvailable counts the WebRTC driver", async () => {
 // process, and the transport tests rely on it not having run.
 const printed = [];
 
-common.Con_SetPrintFunctions(
+common.conSetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
       args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),

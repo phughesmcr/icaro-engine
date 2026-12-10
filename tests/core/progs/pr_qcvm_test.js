@@ -64,7 +64,7 @@ import {
 import { parm, ProgsWriter } from "../../support/synthetic_progs.js";
 
 const printed = [];
-common.Con_SetPrintFunctions(
+common.conSetPrintFunctions(
   (fmt, ...args) => {
     let i = 0;
     printed.push(String(fmt).replace(/%[si]/g, () => String(args[i++])));

@@ -15,7 +15,7 @@ const { cl } = await import("../../src/core/client/client.ts");
 const { r_wateralpha, r_novis } = await import("../../src/render/glquake.ts");
 const bspfile = await import("../../src/core/model/bspfile.ts");
 const { COM_AddPack } = await import("../../src/core/pak/pak.ts");
-const { Con_SetPrintFunctions } = await import(
+const { conSetPrintFunctions } = await import(
   "../../src/core/common/common.ts"
 );
 const { TR_BindClient } = await import("../support/render_bind.js");
@@ -353,7 +353,7 @@ Deno.test("Mod_CheckWaterVis finds the liquids the vis sees through", () => {
 // past its byte reaches leaf 3's data and then a zero run of 9 bytes.
 Deno.test("Mod_CheckWaterVis sizes PVS rows from visleafs, not all the leafs", () => {
   const printed = [];
-  Con_SetPrintFunctions((msg) => printed.push(msg), () => {});
+  conSetPrintFunctions((msg) => printed.push(msg), () => {});
   try {
     const mod = loadWaterVisBsp("maps/__watervis_rows.bsp", 12, [
       0x02,
@@ -379,7 +379,7 @@ Deno.test("Mod_CheckWaterVis sizes PVS rows from visleafs, not all the leafs", (
       "lava sees only lava",
     );
   } finally {
-    Con_SetPrintFunctions(null, null);
+    conSetPrintFunctions(null, null);
   }
 });
 

@@ -86,7 +86,7 @@ export interface ModelCacheOptions {
   printf?: (msg: string) => void;
   /** Fatal error callback matching `Sys_Error` (defaults to throwing `Error`). */
   sysError?: (msg: string) => never;
-  /** Recoverable error callback matching `COM_HostError` (defaults to throwing `Error`). */
+  /** Recoverable error callback matching `comHostError` (defaults to throwing `Error`). */
   hostError?: (msg: string) => never;
 }
 

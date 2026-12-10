@@ -8,12 +8,12 @@
 import {
   conDPrintf,
   conPrintf,
-  MSG_WriteByte,
-  MSG_WriteChar,
-  MSG_WriteCoord,
-  MSG_WriteShort,
-  MSG_WriteString,
-  SZ_Write,
+  msgWriteByte,
+  msgWriteChar,
+  msgWriteCoord,
+  msgWriteShort,
+  msgWriteString,
+  szWrite,
 } from "../common/common.ts";
 import { NUM_FOR_EDICT } from "../progs/progs.ts";
 import type { edict_t } from "../progs/progs.ts";
@@ -66,7 +66,7 @@ function SV_MarkDatagram() {
       return;
     }
     // sv.datagram was cleared since the last mark (an overflow in
-    // SZ_GetSpace): those marks are stale
+    // szGetSpace): those marks are stale
     if (pos < last) {
       sv_datagram_nummarks = 0;
     }
@@ -89,7 +89,7 @@ export function SV_CopyServerDatagram(msg: SizeBufLike) {
 
   // copy the server datagram if there is space
   if (msg.cursize + datagram.cursize < msg.maxsize) {
-    SZ_Write(msg, datagram.data, datagram.cursize);
+    szWrite(msg, datagram.data, datagram.cursize);
     return;
   }
 
@@ -112,7 +112,7 @@ export function SV_CopyServerDatagram(msg: SizeBufLike) {
   }
 
   if (end > 0) {
-    SZ_Write(msg, datagram.data, end);
+    szWrite(msg, datagram.data, end);
   }
 }
 
@@ -129,10 +129,10 @@ export function SV_StartParticle(
     return;
   }
   SV_MarkDatagram(); // PROTO-1: message boundary, not in C
-  MSG_WriteByte(sv.datagram, svc_particle);
-  MSG_WriteCoord(sv.datagram, org[0]);
-  MSG_WriteCoord(sv.datagram, org[1]);
-  MSG_WriteCoord(sv.datagram, org[2]);
+  msgWriteByte(sv.datagram, svc_particle);
+  msgWriteCoord(sv.datagram, org[0]);
+  msgWriteCoord(sv.datagram, org[1]);
+  msgWriteCoord(sv.datagram, org[2]);
   for (let i = 0; i < 3; i++) {
     let v = (dir[i] * 16) | 0;
     if (v > 127) {
@@ -140,11 +140,11 @@ export function SV_StartParticle(
     } else if (v < -128) {
       v = -128;
     }
-    MSG_WriteChar(sv.datagram, v);
+    msgWriteChar(sv.datagram, v);
   }
 
-  MSG_WriteByte(sv.datagram, count);
-  MSG_WriteByte(sv.datagram, color);
+  msgWriteByte(sv.datagram, count);
+  msgWriteByte(sv.datagram, color);
   SV_MarkDatagram(); // PROTO-1
 }
 
@@ -233,30 +233,30 @@ export function SV_StartSound(
 
   // directed messages go only to the entity they are targeted on
   SV_MarkDatagram(); // PROTO-1: message boundary, not in C
-  MSG_WriteByte(sv.datagram, svc_sound);
-  MSG_WriteByte(sv.datagram, field_mask);
+  msgWriteByte(sv.datagram, svc_sound);
+  msgWriteByte(sv.datagram, field_mask);
   if (field_mask & SND_VOLUME) {
-    MSG_WriteByte(sv.datagram, volume);
+    msgWriteByte(sv.datagram, volume);
   }
   if (field_mask & SND_ATTENUATION) {
-    MSG_WriteByte(sv.datagram, (attenuation * 64) | 0);
+    msgWriteByte(sv.datagram, (attenuation * 64) | 0);
   }
 
   //johnfitz -- PROTOCOL_FITZQUAKE
   if (field_mask & SND_LARGEENTITY) {
-    MSG_WriteShort(sv.datagram, ent);
-    MSG_WriteByte(sv.datagram, channel);
+    msgWriteShort(sv.datagram, ent);
+    msgWriteByte(sv.datagram, channel);
   } else {
-    MSG_WriteShort(sv.datagram, (ent << 3) | channel);
+    msgWriteShort(sv.datagram, (ent << 3) | channel);
   }
   if (field_mask & SND_LARGESOUND) {
-    MSG_WriteShort(sv.datagram, sound_num);
+    msgWriteShort(sv.datagram, sound_num);
   } else {
-    MSG_WriteByte(sv.datagram, sound_num);
+    msgWriteByte(sv.datagram, sound_num);
   }
   //johnfitz
   for (let i = 0; i < 3; i++) {
-    MSG_WriteCoord(
+    msgWriteCoord(
       sv.datagram,
       entity.v.origin[i] + 0.5 * (entity.v.mins[i] + entity.v.maxs[i]),
     );
@@ -293,12 +293,12 @@ export function SV_LocalSound(client: client_t, sample: string) {
     return;
   }
 
-  MSG_WriteByte(client.message, svc_localsound);
-  MSG_WriteByte(client.message, field_mask);
+  msgWriteByte(client.message, svc_localsound);
+  msgWriteByte(client.message, field_mask);
   if (field_mask & SND_LARGESOUND) {
-    MSG_WriteShort(client.message, sound_num);
+    msgWriteShort(client.message, sound_num);
   } else {
-    MSG_WriteByte(client.message, sound_num);
+    msgWriteByte(client.message, sound_num);
   }
 }
 
@@ -317,8 +317,8 @@ export function SV_ClientPrintf(
     msg = fmt.replace(/%s/g, () => String(args.shift() || ""));
   }
 
-  MSG_WriteByte(client.message, svc_print);
-  MSG_WriteString(client.message, msg);
+  msgWriteByte(client.message, svc_print);
+  msgWriteString(client.message, msg);
 }
 
 /** Sends text to all active clients */
@@ -336,7 +336,7 @@ export function SV_BroadcastPrintf(fmt: string, ...args: unknown[]): void {
   for (let i = 0; i < svs.maxclients; i++) {
     const client = svs.clients[i];
     if (client == null || !client.active || !client.spawned) continue;
-    MSG_WriteByte(client.message, svc_print);
-    MSG_WriteString(client.message, msg);
+    msgWriteByte(client.message, svc_print);
+    msgWriteString(client.message, msg);
   }
 }

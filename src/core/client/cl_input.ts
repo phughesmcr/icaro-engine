@@ -5,11 +5,11 @@ import { SERVER_OK, URL_SAFE } from "../../platform/trust.ts";
 import { PITCH, ROLL, YAW } from "../common/engine_defs.ts";
 import {
   conPrintf,
-  MSG_WriteAngle16,
-  MSG_WriteByte,
-  MSG_WriteFloat,
-  MSG_WriteShort,
-  Q_atoi,
+  msgWriteAngle16,
+  msgWriteByte,
+  msgWriteFloat,
+  msgWriteShort,
+  qAtoi,
 } from "../common/common.ts";
 import { cmdAddCommand, cmdArgv } from "../console/cmd.ts";
 import { Cvar, cvarRegisterVariable } from "../console/cvar.ts";
@@ -308,7 +308,7 @@ function IN_JumpUp() {
 }
 
 function IN_Impulse() {
-  in_impulse = Q_atoi(cmdArgv(1));
+  in_impulse = qAtoi(cmdArgv(1));
 }
 
 /**
@@ -638,9 +638,9 @@ export function CL_SendMove(cmd: usercmd_t): void {
   );
 
   // send the movement message
-  MSG_WriteByte(buf, clc_move);
+  msgWriteByte(buf, clc_move);
 
-  MSG_WriteFloat(buf, cl.mtime[0]); // so server can get ping times
+  msgWriteFloat(buf, cl.mtime[0]); // so server can get ping times
 
   if (cl_movemsec === true) {
     // PROTOCOL_ICARO revision 5 (not in C): this move and the ones before it
@@ -650,40 +650,40 @@ export function CL_SendMove(cmd: usercmd_t): void {
     let first = cmdSequence - (CLC_MOVE_BACKUP - 1);
     if (first < _sendmove_firstSent) first = _sendmove_firstSent;
     if (first > cmdSequence) first = cmdSequence;
-    MSG_WriteByte(buf, cmdSequence - first + 1);
+    msgWriteByte(buf, cmdSequence - first + 1);
     for (let seq = first; seq <= cmdSequence; seq++) {
       const frame = CL_GetFrame(seq);
-      MSG_WriteShort(buf, seq & 0xffff);
-      MSG_WriteFloat(buf, frame.cmd.msec);
+      msgWriteShort(buf, seq & 0xffff);
+      msgWriteFloat(buf, frame.cmd.msec);
       for (let i = 0; i < 3; i++) {
-        MSG_WriteAngle16(buf, frame.cmd.angles[i]);
+        msgWriteAngle16(buf, frame.cmd.angles[i]);
       }
-      MSG_WriteShort(buf, frame.cmd.forwardmove);
-      MSG_WriteShort(buf, frame.cmd.sidemove);
-      MSG_WriteShort(buf, frame.cmd.upmove);
-      MSG_WriteByte(buf, frame.cmd.buttons);
-      MSG_WriteByte(buf, frame.impulse);
+      msgWriteShort(buf, frame.cmd.forwardmove);
+      msgWriteShort(buf, frame.cmd.sidemove);
+      msgWriteShort(buf, frame.cmd.upmove);
+      msgWriteByte(buf, frame.cmd.buttons);
+      msgWriteByte(buf, frame.impulse);
       if (cl_moveviewtime === true) {
-        MSG_WriteFloat(buf, frame.viewtime);
+        msgWriteFloat(buf, frame.viewtime);
       }
     }
   } else {
     for (let i = 0; i < 3; i++) {
-      MSG_WriteAngle16(buf, angles[i]);
+      msgWriteAngle16(buf, angles[i]);
     }
 
-    MSG_WriteShort(buf, cmd.forwardmove);
-    MSG_WriteShort(buf, cmd.sidemove);
-    MSG_WriteShort(buf, cmd.upmove);
+    msgWriteShort(buf, cmd.forwardmove);
+    msgWriteShort(buf, cmd.sidemove);
+    msgWriteShort(buf, cmd.upmove);
 
-    MSG_WriteByte(buf, bits);
+    msgWriteByte(buf, bits);
 
-    MSG_WriteByte(buf, impulse);
+    msgWriteByte(buf, impulse);
 
     // PROTOCOL_ICARO revision 3 (not in C): the server acknowledges the move
     // by this number (QW's netchan sequence)
     if (cl_moveacks === true) {
-      MSG_WriteShort(buf, cmdSequence);
+      msgWriteShort(buf, cmdSequence);
     }
   }
 
@@ -696,8 +696,8 @@ export function CL_SendMove(cmd: usercmd_t): void {
     if (
       validseq !== 0 && !cls.demowaiting && frameDiff < PE_UPDATE_BACKUP - 1
     ) {
-      MSG_WriteByte(buf, clc_delta);
-      MSG_WriteByte(buf, validseq & 255);
+      msgWriteByte(buf, clc_delta);
+      msgWriteByte(buf, validseq & 255);
     }
   }
 

@@ -3,7 +3,7 @@
 import { assertEqual, assertThrows } from "../../support/assert.js";
 import { TD_MountBase } from "../../support/test_data.js";
 import { gl_texfilter } from "../../../src/core/draw/gl_texfilter.ts";
-import { com_args_state } from "../../../src/core/common/com_args_state.ts";
+import { comArgsState } from "../../../src/core/common/com_args_state.ts";
 
 // Bootstrap the renderer's circular module graph in its safe order.
 await import("../../../src/render/gl_rsurf.ts");
@@ -158,7 +158,7 @@ Deno.test("gl_texturemode re-filters a loaded alias model skin", async () => {
   const oldRegistry = glquake._allGameTextures.slice();
   const oldMin = gl_texfilter.gl_filter_min;
   const oldMax = gl_texfilter.gl_filter_max;
-  const wasModified = com_args_state.com_modified;
+  const wasModified = comArgsState.comModified;
 
   try {
     glquake._allGameTextures.length = 0;
@@ -197,7 +197,7 @@ Deno.test("gl_texturemode re-filters a loaded alias model skin", async () => {
     );
     gl_texfilter.gl_filter_min = oldMin;
     gl_texfilter.gl_filter_max = oldMax;
-    com_args_state.com_modified = wasModified;
+    comArgsState.comModified = wasModified;
   }
 });
 

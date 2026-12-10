@@ -373,7 +373,7 @@ function withProgs(p, body) {
     sv: server_context.sv,
   };
   const printed = [];
-  common.Con_SetPrintFunctions(
+  common.conSetPrintFunctions(
     (fmt, ...args) => printed.push([fmt, ...args].join(" ")),
     () => {},
   );
@@ -383,7 +383,7 @@ function withProgs(p, body) {
     server_context.sv = { edicts: [], num_edicts: 0, max_edicts: 0, state: 0 };
     body(printed);
   } finally {
-    common.Con_SetPrintFunctions(null, null);
+    common.conSetPrintFunctions(null, null);
     pr_profile.headerCrc = saved.crc;
     qcvm.pr_functions = saved.functions;
     PR_SetStatements(saved.statements);

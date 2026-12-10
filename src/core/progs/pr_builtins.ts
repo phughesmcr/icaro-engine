@@ -13,21 +13,17 @@
 
 import {
   ComParser,
-  Con_Warning,
   conDPrintf,
   conPrintf,
+  conWarning,
 } from "../common/common.ts";
 import { COM_ModDirs } from "../pak/pak.ts";
+import { locFormat, locGetString, locHasPlaceholders } from "../common/loc.ts";
 import {
-  LOC_Format,
-  LOC_GetString,
-  LOC_HasPlaceholders,
-} from "../common/loc.ts";
-import {
-  CrossProduct,
+  crossProduct,
   M_PI,
-  VectorCopy,
-  VectorNormalize,
+  vectorCopy,
+  vectorNormalize,
 } from "../common/mathlib.ts";
 import {
   OFS_PARM0,
@@ -77,7 +73,7 @@ function PF_GetStringArg(idx: number, offset: number): string {
   if (idx < 0 || idx >= qcvm.pr_argc) {
     return "";
   }
-  return LOC_GetString(G_STRING(OFS_PARM0 + idx * 3));
+  return locGetString(G_STRING(OFS_PARM0 + idx * 3));
 }
 
 // Ironwail's PF_VarString: resolves 2021 rerelease "$key" strings, and fills
@@ -88,15 +84,15 @@ export function PF_VarString(first: number): string {
     return "";
   }
 
-  const format = LOC_GetString(G_STRING(OFS_PARM0 + first * 3));
-  if (LOC_HasPlaceholders(format)) {
-    return LOC_Format(format, PF_GetStringArg, first + 1);
+  const format = locGetString(G_STRING(OFS_PARM0 + first * 3));
+  if (locHasPlaceholders(format)) {
+    return locFormat(format, PF_GetStringArg, first + 1);
   }
 
   // Use array.join() instead of string concatenation to avoid O(n²) allocations
   const parts = [format];
   for (let i = first + 1; i < qcvm.pr_argc; i++) {
-    parts.push(LOC_GetString(G_STRING(OFS_PARM0 + i * 3)));
+    parts.push(locGetString(G_STRING(OFS_PARM0 + i * 3)));
   }
 
   return parts.join("");
@@ -689,8 +685,8 @@ export function PF_bound(): void {
 export function PF_vectorvectors(): void {
   const forward = PR_GlobalStruct().v_forward;
   const right = PR_GlobalStruct().v_right;
-  VectorCopy(G_VECTOR(OFS_PARM0), forward);
-  VectorNormalize(forward);
+  vectorCopy(G_VECTOR(OFS_PARM0), forward);
+  vectorNormalize(forward);
   // C's !x: zero is false, NaN is not
   if (forward[0] === 0 && forward[1] === 0) {
     if (forward[2] !== 0) {
@@ -703,9 +699,9 @@ export function PF_vectorvectors(): void {
     right[0] = forward[1];
     right[1] = -forward[0];
     right[2] = 0;
-    VectorNormalize(right);
+    vectorNormalize(right);
   }
-  CrossProduct(right, forward, PR_GlobalStruct().v_up);
+  crossProduct(right, forward, PR_GlobalStruct().v_up);
 }
 
 // string stuff
@@ -1207,12 +1203,12 @@ export function PF_infoadd(): void {
   }
 
   if (i < info.length) {
-    Con_Warning("PF_infoadd: invalid source info\n");
+    conWarning("PF_infoadd: invalid source info\n");
   } else if (value !== "") {
     if (key.includes("\\") || value.includes("\\")) {
-      Con_Warning("PF_infoadd: invalid key/value\n");
+      conWarning("PF_infoadd: invalid key/value\n");
     } else if (out.length + 2 + key.length + value.length >= MAXSTRINGLENGTH) {
-      Con_Warning("PF_infoadd: length exceeds max\n");
+      conWarning("PF_infoadd: length exceeds max\n");
     } else {
       out += "\\" + key + "\\" + value;
     }
@@ -1594,7 +1590,7 @@ export function PF_anglemod(): void {
 
 /** vector(vector v1, vector v2) crossproduct */
 export function PF_crossproduct(): void {
-  CrossProduct(
+  crossProduct(
     G_VECTOR(OFS_PARM0),
     G_VECTOR(OFS_PARM1),
     G_VECTOR(OFS_RETURN),

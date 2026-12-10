@@ -10,7 +10,7 @@ import {
   EF_DIMLIGHT,
   EF_RED,
 } from "../../../src/core/model/mod_types.ts";
-import { sizebuf_t } from "../../../src/core/common/common.ts";
+import { SizeBuf } from "../../../src/core/common/common.ts";
 import {
   ddef_t,
   DEF_SAVEGLOBAL,
@@ -93,7 +93,7 @@ const WIRE_CASES = [
 ];
 
 function makeMsg(size) {
-  const msg = new sizebuf_t();
+  const msg = new SizeBuf();
   msg.data = new Uint8Array(size);
   msg.maxsize = size;
   return msg;

@@ -55,7 +55,7 @@ import { R_ClearLeafEfrags } from "../core/draw/gl_refrag.ts";
 import { type RendererContextLike, vid_state } from "../platform/vid_state.ts";
 import { r_state } from "./r_state.ts";
 import { r_bound } from "../core/draw/r_bind.ts";
-import type { entity_t } from "../core/common/engine_defs.ts";
+import type { Entity } from "../core/common/engine_defs.ts";
 import type { RenderWorld } from "../core/draw/render_port.ts";
 // R_TranslatePlayerSkin lives in gl_playerskin.ts, which gl_mesh.ts imports
 // without importing this module
@@ -226,7 +226,7 @@ export function R_Init(): { particleTexture: THREE.DataTexture } {
 
 /** RenderSession.newMap: `cl` is the client's RenderWorld. */
 export function R_NewMap(cl: RenderWorld): {
-  worldEntity: entity_t | null;
+  worldEntity: Entity | null;
   skytexturenum: number;
   mirrortexturenum: number;
 } {

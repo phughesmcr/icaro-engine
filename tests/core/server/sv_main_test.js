@@ -2,11 +2,11 @@
 // server context.
 import { assert, assertEqual } from "../../support/assert.js";
 import {
-  Con_SetPrintFunctions,
-  MSG_WriteByte,
-  sizebuf_t,
-  SZ_Alloc,
-  SZ_Clear,
+  conSetPrintFunctions,
+  msgWriteByte,
+  SizeBuf,
+  szAlloc,
+  szClear,
 } from "../../../src/core/common/common.ts";
 import * as common from "../../../src/core/common/common.ts";
 import {
@@ -144,8 +144,8 @@ Deno.test("SV_StartSound encodes the source edict index", () => {
 });
 
 function writeAndReadItems(ent) {
-  const msg = new sizebuf_t();
-  SZ_Alloc(msg, 64);
+  const msg = new SizeBuf();
+  szAlloc(msg, 64);
   host_state.sv_player = ent;
   SV_WriteClientdataToMessage(ent, msg);
 
@@ -210,8 +210,8 @@ Deno.test("SV_WriteClientdataToMessage with a dmg_inflictor that names no edict 
     host_state.sv_player = ent;
     ent.v.dmg_take = 5;
     ent.v.dmg_inflictor = 1 << 20;
-    const msg = new sizebuf_t();
-    SZ_Alloc(msg, 64);
+    const msg = new SizeBuf();
+    szAlloc(msg, 64);
     try {
       SV_WriteClientdataToMessage(ent, msg);
     } catch (_) {
@@ -244,13 +244,13 @@ Deno.test("SV_DropClient logs the removal with Sys_Printf, as WinQuake's host.c 
     svs.clients = [client];
     svs.maxclients = 1;
     net_state.net_activeconnections = 1;
-    Con_SetPrintFunctions((fmt) => printed.push(String(fmt)), () => {});
+    conSetPrintFunctions((fmt) => printed.push(String(fmt)), () => {});
     console.log = (line) => logged.push(line);
 
     SV_DropClient(client, true);
   } finally {
     console.log = oldLog;
-    Con_SetPrintFunctions(null, null);
+    conSetPrintFunctions(null, null);
     svs.clients = oldClients;
     svs.maxclients = oldMaxclients;
     host_state.host_client = oldHostClient;
@@ -280,7 +280,7 @@ const _dir = new Float32Array(3);
 // for SV_StartSound and SV_StartParticle, then restores them.
 function withServer(body) {
   const printed = [];
-  common.Con_SetPrintFunctions((fmt) => printed.push(fmt), () => {});
+  common.conSetPrintFunctions((fmt) => printed.push(fmt), () => {});
 
   const saved = {
     progs_sv: server_context.sv,
@@ -319,7 +319,7 @@ function withServer(body) {
     sv.datagram.cursize = saved.cursize;
     sv.datagram.allowoverflow = saved.allowoverflow;
     sv.datagram.overflowed = saved.overflowed;
-    common.Con_SetPrintFunctions(null, null);
+    common.conSetPrintFunctions(null, null);
   }
 }
 
@@ -334,15 +334,15 @@ function particle() {
 // a QuakeC MSG_BROADCAST message, written a byte at a time
 function qcBytes(n) {
   for (let i = 0; i < n; i++) {
-    MSG_WriteByte(sv.datagram, 200 + i);
+    msgWriteByte(sv.datagram, 200 + i);
   }
 }
 
 // a client datagram with `room` bytes free after `used` bytes of its own
 function clientMsg(used, room) {
-  const msg = new sizebuf_t();
-  SZ_Alloc(msg, used + room);
-  msg.maxsize = used + room; // SZ_Alloc rounds small sizes up to 256
+  const msg = new SizeBuf();
+  szAlloc(msg, used + room);
+  msg.maxsize = used + room; // szAlloc rounds small sizes up to 256
   msg.allowoverflow = false; // as _scdMsg: a bad length check is a Host_Error
   msg.cursize = used;
   return msg;
@@ -592,7 +592,7 @@ Deno.test("SV_WriteMovevars sends edgefriction, sv_maxvelocity and sv_altnoclip 
   const old = MOVEVARS_ARGS.map(([cvar]) => cvar.value);
   try {
     for (const [cvar, , value] of MOVEVARS_ARGS) cvar.value = value;
-    const msg = new sizebuf_t();
+    const msg = new SizeBuf();
     msg.data = new Uint8Array(256);
     msg.maxsize = 256;
     SV_WriteMovevars(msg);
@@ -617,7 +617,7 @@ Deno.test("SV_CheckMovevars re-sends on an edgefriction, sv_maxvelocity or sv_al
     msg.data = new Uint8Array(1024);
     msg.maxsize = 1024;
     SV_CheckMovevars(); // sync the snapshot
-    SZ_Clear(msg);
+    szClear(msg);
     SV_CheckMovevars();
     assert(msg.cursize === 0, "nothing changed, nothing to send");
 
@@ -627,19 +627,19 @@ Deno.test("SV_CheckMovevars re-sends on an edgefriction, sv_maxvelocity or sv_al
       const args = stufftextOf(msg).trim().split(" ");
       assertEqual(args[0], "_movevars", cvar.name + " sent");
       assertEqual(args[index], String(cvar.value), cvar.name);
-      SZ_Clear(msg);
+      szClear(msg);
     }
   } finally {
     MOVEVARS_ARGS.forEach(([cvar], i) => cvar.value = old[i]);
     SV_CheckMovevars(); // leave the snapshot matching the cvars
-    SZ_Clear(msg);
+    szClear(msg);
     msg.data = oldData;
     msg.maxsize = oldMax;
   }
 });
 
 function makeMsg(size) {
-  const msg = new sizebuf_t();
+  const msg = new SizeBuf();
   msg.data = new Uint8Array(size);
   msg.maxsize = size;
   return msg;

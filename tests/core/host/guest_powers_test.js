@@ -35,7 +35,7 @@ const net_loop = await import("../../../src/core/net/net_loop.ts");
 const consolejs = await import("../../../src/core/console/console.ts");
 
 const printed = [];
-common.Con_SetPrintFunctions(
+common.conSetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
       args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),
@@ -53,7 +53,7 @@ async function quietly(fn) {
   }
 }
 
-zone.Memory_Init();
+zone.memoryInit();
 cmd.cbufInit();
 cmd.cmdInit();
 host_cmd.Host_InitCommands(quakeGame);
@@ -135,7 +135,7 @@ function reset() {
     c.lastnamecount = 0;
     c.lastcolortime = 0;
     c.lastcolorcount = 0;
-    common.SZ_Clear(c.message);
+    common.szClear(c.message);
   }
   server.sv.paused = false;
 }
@@ -528,7 +528,7 @@ Deno.test("a guest's name changes are rate limited (QuakeWorld's name spam check
 
 /** Runs color as client c; returns the bytes it queued for every client. */
 function colorAs(c, args) {
-  common.SZ_Clear(server.sv.reliable_datagram);
+  common.szClear(server.sv.reliable_datagram);
   runAs(c, "color " + args);
   return server.sv.reliable_datagram.cursize;
 }
@@ -581,7 +581,7 @@ Deno.test("a guest's color changes are rate limited like its name changes", asyn
     for (let i = 1; i <= 10; i++) colorAs(guestClient, String(i));
     assertEqual(guestClient.colors, 10 * 17, "privileged unlimited");
   } finally {
-    common.SZ_Clear(server.sv.reliable_datagram);
+    common.szClear(server.sv.reliable_datagram);
     net_state.net_time = oldTime;
     server.svs.clients.forEach((c, i) => {
       c.colors = colors[i];

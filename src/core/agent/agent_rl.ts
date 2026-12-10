@@ -11,7 +11,7 @@ import {
   RL_MAX_RAYS,
   RL_MAX_TICS,
 } from "./agent_limits.ts";
-import { cl, cl_entities, type entity_t } from "../client/client.ts";
+import { cl, cl_entities, type Entity } from "../client/client.ts";
 import { game_client_state } from "../game/game_client.ts";
 import {
   PITCH,
@@ -326,7 +326,7 @@ function Agent_RLClassOfKind(kind: string): number {
   if (kind === "teleport") return 15;
   return 16;
 }
-function Agent_RLModelClass(ent: entity_t): number {
+function Agent_RLModelClass(ent: Entity): number {
   const name = ent.model!.name; // callers skip entities with no model
   let c = rl_model_class.get(name);
   if (c === undefined) {

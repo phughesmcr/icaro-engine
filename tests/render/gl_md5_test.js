@@ -1,5 +1,5 @@
 import { assertEqual, assertNear, assertThrows } from "../support/assert.js";
-import { com_args_state } from "../../src/core/common/com_args_state.ts";
+import { comArgsState } from "../../src/core/common/com_args_state.ts";
 // MD5 replacement models (Ironwail r_enhancedmodels): .md5mesh/.md5anim
 // parsing, skinning, the Quake frame to MD5 pose mapping, .lmp skins, and
 // when the .mdl is drawn instead. Every model here is synthetic: commercial
@@ -21,7 +21,7 @@ const { cl, cl_entities } = await import(
 const gl_rmisc = await import("../../src/render/gl_rmisc.ts");
 const { r_avertexnormals } = await import("../../src/render/anorm_dots.ts");
 const {
-  Con_SetPrintFunctions,
+  conSetPrintFunctions,
 } = await import(
   "../../src/core/common/common.ts"
 );
@@ -381,7 +381,7 @@ Deno.test("the influences-per-vertex notice is a developer print", () =>
     const name = addModel({ mesh: mesh });
     const printed = [];
     const developer = [];
-    Con_SetPrintFunctions(
+    conSetPrintFunctions(
       (fmt) => printed.push(String(fmt)),
       (fmt) => developer.push(String(fmt)),
     );
@@ -389,7 +389,7 @@ Deno.test("the influences-per-vertex notice is a developer print", () =>
       const mod = model_mod.Mod_ForName(name + ".mdl", true);
       assertEqual(mod.md5state, types_mod.MD5_DONE, "the MD5 loaded");
     } finally {
-      Con_SetPrintFunctions(null, null);
+      conSetPrintFunctions(null, null);
     }
     const notice = (line) => line.includes("influences per vertex");
     assertEqual(developer.filter(notice).length, 1, "Con_DPrintf");
@@ -754,7 +754,7 @@ Deno.test("a lazy pak fetches the .md5mesh and .md5anim when the model loads", (
 Deno.test("a failed MD5 fetch leaves the .mdl", () => lazyTest(true));
 
 async function lazyTest(fail) {
-  const wasModified = com_args_state.com_modified;
+  const wasModified = comArgsState.comModified;
   const realFetch = globalThis.fetch;
   const log = [];
   const name = "progs/__md5_lazy" + (fail ? "_fail" : "");
@@ -817,6 +817,6 @@ async function lazyTest(fail) {
     COM_SetLazyPakSize(COM_LAZY_PAK_SIZE);
     COM_SetLooseFileBasePaths(["static/"]);
     globalThis.fetch = realFetch;
-    com_args_state.com_modified = wasModified; // test paks are not the original pak0
+    comArgsState.comModified = wasModified; // test paks are not the original pak0
   }
 }

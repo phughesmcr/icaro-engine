@@ -16,10 +16,10 @@ import {
   GD_ICARO_DIR,
 } from "../../gamedata/game_data.ts";
 import { headless_search_paths } from "../../src/app/headless_host.ts";
-import { com_args_state } from "../../src/core/common/com_args_state.ts";
+import { comArgsState } from "../../src/core/common/com_args_state.ts";
 import {
-  COM_CheckRegistered,
-  COM_SetContent,
+  comCheckRegistered,
+  comSetContent,
 } from "../../src/core/common/common.ts";
 import { quakeContent } from "../../src/games/quake/content.ts";
 import {
@@ -36,7 +36,7 @@ import { Base_ReadSources } from "../gen/sources.js";
 import { chooseGame } from "../../src/app/games.ts";
 import { TD_MountBase } from "../../tests/support/test_data.js";
 
-COM_SetContent(quakeContent);
+comSetContent(quakeContent);
 
 const BASE_DIR = fileURLToPath(new URL("../", import.meta.url));
 
@@ -83,16 +83,16 @@ Deno.test("base wiring: TD_MountBase mounts the base, which names its module", a
 
 Deno.test("base wiring: a game's pak over the base passes the registered check", async () => {
   await TD_MountBase();
-  const modified = com_args_state.com_modified;
+  const modified = comArgsState.comModified;
   try {
     const game = Pak_Write([
       { name: "maps/mine.bsp", data: new Uint8Array(4) },
     ]);
     COM_AddPack(COM_LoadPackFile("mygame/pak0.pak", game.slice().buffer));
-    same(com_args_state.com_modified, true, "the game's pak is modified");
+    same(comArgsState.comModified, true, "the game's pak is modified");
     same(chooseGame(), "icaro", "the base's game");
-    COM_CheckRegistered(); // a Sys_Error over id's shareware
-    same(com_args_state.static_registered, 0, "still shareware");
+    comCheckRegistered(); // a Sys_Error over id's shareware
+    same(comArgsState.staticRegistered, 0, "still shareware");
 
     const quake = Pak_Write([{
       name: "icaro-module.txt",
@@ -100,9 +100,9 @@ Deno.test("base wiring: a game's pak over the base passes the registered check",
     }]);
     COM_AddPack(COM_LoadPackFile("other/pak0.pak", quake.slice().buffer));
     same(chooseGame(), "quake", "the game's own choice");
-    COM_CheckRegistered();
+    comCheckRegistered();
   } finally {
-    com_args_state.com_modified = modified;
+    comArgsState.comModified = modified;
   }
 });
 

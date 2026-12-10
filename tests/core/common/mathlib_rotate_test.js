@@ -1,15 +1,15 @@
-// Tests for RotatePointAroundVector and its helpers in src/core/common/mathlib.ts,
+// Tests for rotatePointAroundVector and its helpers in src/core/common/mathlib.ts,
 // which
 // reuse module-level scratch instead of allocating on every call.
 
 import { assertEqual, assertThrows } from "../../support/assert.js";
 import {
-  BoxOnPlaneSide,
-  PerpendicularVector,
-  Q_log2,
-  RotatePointAroundVector,
-  VectorNormalize,
-  VectorScale,
+  boxOnPlaneSide,
+  perpendicularVector,
+  qLog2,
+  rotatePointAroundVector,
+  vectorNormalize,
+  vectorScale,
 } from "../../../src/core/common/mathlib.ts";
 
 // Rodrigues' rotation of `p` about unit axis `k` by `deg` degrees, in doubles.
@@ -27,7 +27,7 @@ function rodrigues(k, p, deg) {
 
 function unit(x, y, z) {
   const v = new Float32Array([x, y, z]);
-  VectorNormalize(v);
+  vectorNormalize(v);
   return v;
 }
 
@@ -39,7 +39,7 @@ function assertClose(got, want, label) {
   }
 }
 
-// Axes whose smallest component sits at each index, so PerpendicularVector
+// Axes whose smallest component sits at each index, so perpendicularVector
 // picks every `pos` in turn.
 const CASES = [
   [unit(0.1, 0.7, 0.7), unit(1, 0.2, -0.3), 37.5],
@@ -51,7 +51,7 @@ const CASES = [
 Deno.test("RotatePointAroundVector matches Rodrigues rotation", () => {
   const dst = new Float32Array(3);
   for (const [dir, point, deg] of CASES) {
-    RotatePointAroundVector(dst, dir, point, deg);
+    rotatePointAroundVector(dst, dir, point, deg);
     assertClose(dst, rodrigues(dir, point, deg), `deg ${deg}`);
   }
 });
@@ -59,18 +59,18 @@ Deno.test("RotatePointAroundVector matches Rodrigues rotation", () => {
 Deno.test("RotatePointAroundVector gives the same result after other calls", () => {
   const first = CASES.map(([dir, point, deg]) => {
     const dst = new Float32Array(3);
-    RotatePointAroundVector(dst, dir, point, deg);
+    rotatePointAroundVector(dst, dir, point, deg);
     return dst;
   });
 
-  // Run the cases again in reverse, interleaved with PerpendicularVector,
+  // Run the cases again in reverse, interleaved with perpendicularVector,
   // so any state left in the shared scratch would show up.
   const tmp = new Float32Array(3);
   for (let n = CASES.length - 1; n >= 0; n--) {
     const [dir, point, deg] = CASES[n];
-    PerpendicularVector(tmp, point);
+    perpendicularVector(tmp, point);
     const dst = new Float32Array(3);
-    RotatePointAroundVector(dst, dir, point, deg);
+    rotatePointAroundVector(dst, dir, point, deg);
     for (let i = 0; i < 3; i++) {
       if (dst[i] !== first[n][i]) {
         throw new Error(
@@ -82,36 +82,36 @@ Deno.test("RotatePointAroundVector gives the same result after other calls", () 
 });
 
 Deno.test("Q_log2 handles non-positive inputs, powers of 2, and non-powers", () => {
-  assertEqual(Q_log2(-100), 0, "negative value returns 0 without looping");
-  assertEqual(Q_log2(-1), 0, "-1 returns 0 without looping");
-  assertEqual(Q_log2(0), 0, "0 returns 0");
-  assertEqual(Q_log2(1), 0, "1 -> 0");
-  assertEqual(Q_log2(2), 1, "2 -> 1");
-  assertEqual(Q_log2(3), 1, "3 -> 1");
-  assertEqual(Q_log2(4), 2, "4 -> 2");
-  assertEqual(Q_log2(5), 2, "5 -> 2");
-  assertEqual(Q_log2(7), 2, "7 -> 2");
-  assertEqual(Q_log2(8), 3, "8 -> 3");
-  assertEqual(Q_log2(15), 3, "15 -> 3");
-  assertEqual(Q_log2(16), 4, "16 -> 4");
-  assertEqual(Q_log2(255), 7, "255 -> 7");
-  assertEqual(Q_log2(1024), 10, "1024 -> 10");
-  assertEqual(Q_log2(0x80000000), 31, "2^31 -> 31 via unsigned shift");
+  assertEqual(qLog2(-100), 0, "negative value returns 0 without looping");
+  assertEqual(qLog2(-1), 0, "-1 returns 0 without looping");
+  assertEqual(qLog2(0), 0, "0 returns 0");
+  assertEqual(qLog2(1), 0, "1 -> 0");
+  assertEqual(qLog2(2), 1, "2 -> 1");
+  assertEqual(qLog2(3), 1, "3 -> 1");
+  assertEqual(qLog2(4), 2, "4 -> 2");
+  assertEqual(qLog2(5), 2, "5 -> 2");
+  assertEqual(qLog2(7), 2, "7 -> 2");
+  assertEqual(qLog2(8), 3, "8 -> 3");
+  assertEqual(qLog2(15), 3, "15 -> 3");
+  assertEqual(qLog2(16), 4, "16 -> 4");
+  assertEqual(qLog2(255), 7, "255 -> 7");
+  assertEqual(qLog2(1024), 10, "1024 -> 10");
+  assertEqual(qLog2(0x80000000), 31, "2^31 -> 31 via unsigned shift");
 });
 
 Deno.test("VectorNormalize handles zero and non-zero vectors, and VectorScale scales src", () => {
   const zero = new Float32Array([0, 0, 0]);
-  assertEqual(VectorNormalize(zero), 0, "zero vector returns 0");
+  assertEqual(vectorNormalize(zero), 0, "zero vector returns 0");
   assertEqual(zero[0], 0, "zero x unchanged");
   assertEqual(zero[1], 0, "zero y unchanged");
   assertEqual(zero[2], 0, "zero z unchanged");
 
   const v = new Float32Array([3, 4, 0]);
-  assertEqual(VectorNormalize(v), 5, "3-4-0 length is 5");
+  assertEqual(vectorNormalize(v), 5, "3-4-0 length is 5");
   assertClose(v, [0.6, 0.8, 0], "normalized 3-4-0");
 
   const out = new Float32Array(3);
-  VectorScale([1, -2, 3.5], 2, out);
+  vectorScale([1, -2, 3.5], 2, out);
   assertClose(out, [2, -4, 7], "VectorScale out");
 });
 
@@ -123,17 +123,17 @@ Deno.test("BoxOnPlaneSide classifies axial and all 8 signbit general planes", ()
     const mins = [10, 10, 10];
     const maxs = [20, 20, 20];
     assertEqual(
-      BoxOnPlaneSide(mins, maxs, { normal, dist: 5, type: axis, signbits: 0 }),
+      boxOnPlaneSide(mins, maxs, { normal, dist: 5, type: axis, signbits: 0 }),
       1,
       `axial ${axis} front`,
     );
     assertEqual(
-      BoxOnPlaneSide(mins, maxs, { normal, dist: 25, type: axis, signbits: 0 }),
+      boxOnPlaneSide(mins, maxs, { normal, dist: 25, type: axis, signbits: 0 }),
       2,
       `axial ${axis} back`,
     );
     assertEqual(
-      BoxOnPlaneSide(mins, maxs, { normal, dist: 15, type: axis, signbits: 0 }),
+      boxOnPlaneSide(mins, maxs, { normal, dist: 15, type: axis, signbits: 0 }),
       3,
       `axial ${axis} straddle`,
     );
@@ -163,7 +163,7 @@ Deno.test("BoxOnPlaneSide classifies axial and all 8 signbit general planes", ()
     }
 
     assertEqual(
-      BoxOnPlaneSide(mins, maxs, {
+      boxOnPlaneSide(mins, maxs, {
         normal,
         dist: minDot - 1,
         type: 3,
@@ -173,7 +173,7 @@ Deno.test("BoxOnPlaneSide classifies axial and all 8 signbit general planes", ()
       `signbits ${signbits} front`,
     );
     assertEqual(
-      BoxOnPlaneSide(mins, maxs, {
+      boxOnPlaneSide(mins, maxs, {
         normal,
         dist: maxDot + 1,
         type: 3,
@@ -183,7 +183,7 @@ Deno.test("BoxOnPlaneSide classifies axial and all 8 signbit general planes", ()
       `signbits ${signbits} back`,
     );
     assertEqual(
-      BoxOnPlaneSide(mins, maxs, {
+      boxOnPlaneSide(mins, maxs, {
         normal,
         dist: (minDot + maxDot) / 2,
         type: 3,
@@ -196,7 +196,7 @@ Deno.test("BoxOnPlaneSide classifies axial and all 8 signbit general planes", ()
 
   assertThrows(
     () =>
-      BoxOnPlaneSide(mins, maxs, {
+      boxOnPlaneSide(mins, maxs, {
         normal: [1, 0, 0],
         dist: 0,
         type: 3,

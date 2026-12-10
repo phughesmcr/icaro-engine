@@ -2,9 +2,9 @@
 // client structures and definitions
 
 import {
-  dlight_t,
-  efrag_t,
-  entity_t,
+  DLight,
+  Efrag,
+  Entity,
   MAX_CL_STATS,
   MAX_DLIGHTS,
   MAX_EDICTS,
@@ -13,8 +13,8 @@ import {
   MAX_VISEDICTS,
 } from "../common/engine_defs.ts";
 import { INPUT_RegisterPort } from "../../platform/ports/input_port.ts";
-import { packet_entities_t } from "../common/protocol_defs.ts";
-import { sizebuf_t } from "../common/common.ts";
+import { PacketEntities } from "../common/protocol_defs.ts";
+import { SizeBuf } from "../common/common.ts";
 import type { model_t } from "../model/mod_types.ts";
 import type { qsocket_t } from "../net/net.ts";
 import type { Sfx } from "../sound/sound.ts";
@@ -24,7 +24,7 @@ import {
   MAX_DEMOS,
 } from "../host/client_host.ts";
 
-export { dlight_t, efrag_t, entity_t, MAX_DLIGHTS, MAX_VISEDICTS };
+export { DLight, Efrag, Entity, MAX_DLIGHTS, MAX_VISEDICTS };
 
 // client.h's connection states, SIGNONS and MAX_DEMOS live in client_host.ts,
 // which the host reads them from without importing the client
@@ -148,7 +148,7 @@ export class kbutton_t {
 
 // packet_entities_t lives in quakedef.ts, next to entity_state_t, so the
 // server's client_frame_t can share it
-export { packet_entities_t };
+export { PacketEntities };
 
 // the client_static_t structure is persistant through an arbitrary number
 // of server connections
@@ -180,7 +180,7 @@ export class client_static_t {
   declare td_starttime: number;
   declare signon: number;
   declare netcon: qsocket_t | null;
-  declare message: sizebuf_t;
+  declare message: SizeBuf;
 
   constructor() {
     this.state = ca_disconnected;
@@ -211,7 +211,7 @@ export class client_static_t {
     // connection information
     this.signon = 0; // 0 to SIGNONS
     this.netcon = null;
-    this.message = new sizebuf_t(); // writing buffer to send to server
+    this.message = new SizeBuf(); // writing buffer to send to server
   }
 }
 
@@ -278,10 +278,10 @@ export class client_state_t {
   declare gametype: number;
   declare protocol: number;
   declare worldmodel: model_t | null;
-  declare free_efrags: efrag_t | null;
+  declare free_efrags: Efrag | null;
   declare num_entities: number;
   declare num_statics: number;
-  declare viewent: entity_t;
+  declare viewent: Entity;
   declare cdtrack: number;
   declare looptrack: number;
   /** [cl.maxclients], allocated by CL_ParseServerInfo */
@@ -368,7 +368,7 @@ export class client_state_t {
     this.free_efrags = null;
     this.num_entities = 0; // held in cl_entities array
     this.num_statics = 0; // held in cl_staticentities array
-    this.viewent = new entity_t(); // the gun model
+    this.viewent = new Entity(); // the gun model
 
     this.cdtrack = 0;
     this.looptrack = 0; // cd audio
@@ -384,21 +384,21 @@ export const cls = new client_static_t();
 export const cl = new client_state_t();
 
 // FIXME: put these on hunk?
-export const cl_efrags: efrag_t[] = [];
-for (let i = 0; i < MAX_EFRAGS; i++) cl_efrags.push(new efrag_t());
+export const cl_efrags: Efrag[] = [];
+for (let i = 0; i < MAX_EFRAGS; i++) cl_efrags.push(new Efrag());
 
 // Not in C, which holds MAX_EDICTS entities: with MAX_EDICTS at 32000 the
 // array starts at CL_INITIAL_ENTITIES and CL_EnsureEntities grows it when a
 // higher entity number arrives (CL_EntityNum, packet entities).
 export const CL_INITIAL_ENTITIES = 1024;
-export const cl_entities: entity_t[] = [];
+export const cl_entities: Entity[] = [];
 
 export function CL_EnsureEntities(count: number): void {
   if (count > MAX_EDICTS) {
     count = MAX_EDICTS;
   }
   for (let i = cl_entities.length; i < count; i++) {
-    const ent = new entity_t();
+    const ent = new Entity();
     ent._entityIndex = i;
     cl_entities.push(ent);
   }
@@ -406,9 +406,9 @@ export function CL_EnsureEntities(count: number): void {
 
 CL_EnsureEntities(CL_INITIAL_ENTITIES);
 
-export const cl_static_entities: entity_t[] = [];
+export const cl_static_entities: Entity[] = [];
 for (let i = 0; i < MAX_STATIC_ENTITIES; i++) {
-  cl_static_entities.push(new entity_t());
+  cl_static_entities.push(new Entity());
 }
 
 /**
@@ -422,18 +422,18 @@ for (let i = 0; i < MAX_CL_LIGHTSTYLES; i++) {
   cl_lightstyle.push(new lightstyle_t());
 }
 
-export const cl_dlights: dlight_t[] = [];
-for (let i = 0; i < MAX_DLIGHTS; i++) cl_dlights.push(new dlight_t());
+export const cl_dlights: DLight[] = [];
+for (let i = 0; i < MAX_DLIGHTS; i++) cl_dlights.push(new DLight());
 
-export const cl_temp_entities: entity_t[] = [];
+export const cl_temp_entities: Entity[] = [];
 for (let i = 0; i < MAX_TEMP_ENTITIES; i++) {
-  cl_temp_entities.push(new entity_t());
+  cl_temp_entities.push(new Entity());
 }
 
 export const cl_beams: beam_t[] = [];
 for (let i = 0; i < MAX_BEAMS; i++) cl_beams.push(new beam_t());
 
-export const cl_visedicts: (entity_t | null)[] = new Array(MAX_VISEDICTS).fill(
+export const cl_visedicts: (Entity | null)[] = new Array(MAX_VISEDICTS).fill(
   null,
 );
 

@@ -34,7 +34,7 @@ import { K_F11 } from "../../../src/platform/ports/input_port.ts";
 import { keybindings } from "../../../src/core/keys/key_tables.ts";
 import { COM_AddGameDirectory } from "../../../src/core/pak/pak.ts";
 import { r_refdef, vpn } from "../../../src/core/draw/render.ts";
-import { VectorCopy } from "../../../src/core/common/mathlib.ts";
+import { vectorCopy } from "../../../src/core/common/mathlib.ts";
 
 // Host_Init runs once per process; the tests share this host and run in order
 await headless_init(contentGame);
@@ -201,7 +201,7 @@ Deno.test("tracepos prints where the view hits a wall (QS CL_Tracepos_f)", () =>
   const forward = Array.from(vpn);
   try {
     run("setpos 40 -24 320 0 0 0", 8);
-    VectorCopy(cl_entities[cl.viewentity].origin, r_refdef.vieworg);
+    vectorCopy(cl_entities[cl.viewentity].origin, r_refdef.vieworg);
     vpn.set([0, 0, -1]);
     const down = /^Tracepos: \((-?\d+) (-?\d+) (-?\d+)\)\n$/.exec(
       run("tracepos"),

@@ -29,9 +29,9 @@ import { ca_connected } from "../../src/core/host/client_host.ts";
 import { net_counts } from "../../src/core/net/net.ts";
 import { NET_SendUnreliableMessage } from "../../src/core/net/net_main.ts";
 import {
-  MSG_WriteByte,
-  sizebuf_t,
-  SZ_Alloc,
+  msgWriteByte,
+  SizeBuf,
+  szAlloc,
 } from "../../src/core/common/common.ts";
 import { clc_move } from "../../src/core/common/protocol_defs.ts";
 import { NET_DiagGet } from "../../src/core/net/net_diag.ts";
@@ -275,15 +275,15 @@ function face(target: number): void {
  * length, movement or view time), for a client that floods the server, or
  * null for none
  */
-function flood_message(count: number): sizebuf_t | null {
+function flood_message(count: number): SizeBuf | null {
   if (count === 0) return null;
-  const buf = new sizebuf_t();
-  SZ_Alloc(buf, count * 30);
+  const buf = new SizeBuf();
+  szAlloc(buf, count * 30);
   for (let i = 0; i < count; i++) {
-    MSG_WriteByte(buf, clc_move);
-    for (let j = 0; j < 4; j++) MSG_WriteByte(buf, 0); // ping time
-    MSG_WriteByte(buf, 1); // one move
-    for (let j = 0; j < 24; j++) MSG_WriteByte(buf, 0);
+    msgWriteByte(buf, clc_move);
+    for (let j = 0; j < 4; j++) msgWriteByte(buf, 0); // ping time
+    msgWriteByte(buf, 1); // one move
+    for (let j = 0; j < 24; j++) msgWriteByte(buf, 0);
   }
   return buf;
 }

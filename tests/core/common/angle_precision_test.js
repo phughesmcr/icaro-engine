@@ -1,7 +1,7 @@
 // Angle quantisation on the wire.
 //
 // MSG_WriteAngle rounds to the nearest 1/256 of a turn (FitzQuake's Q_rint)
-// instead of dropping the fraction of a degree first. MSG_WriteAngle16
+// instead of dropping the fraction of a degree first. msgWriteAngle16
 // quantises the angle itself, as QW's common.c does. clc_move carries its
 // view angles as angle16, and CL_QuantizeAngle (the angle client prediction
 // uses) must equal what SV_ReadClientMove stores in v_angle. The sweep of
@@ -9,13 +9,13 @@
 
 import { assertNear } from "../../support/assert.js";
 import {
-  MSG_BeginReading,
-  MSG_ReadAngle,
-  MSG_ReadAngle16,
-  MSG_ReadByte,
-  MSG_WriteAngle,
-  MSG_WriteAngle16,
-  SZ_Clear,
+  msgBeginReading,
+  msgReadAngle,
+  msgReadAngle16,
+  msgReadByte,
+  msgWriteAngle,
+  msgWriteAngle16,
+  szClear,
 } from "../../../src/core/common/common.ts";
 import {
   CL_QuantizeAngle,
@@ -26,7 +26,7 @@ import { MAX_NET_DRIVERS, net_drivers } from "../../../src/core/net/net.ts";
 import { clc_move } from "../../../src/games/shared/protocol.ts";
 import { SV_ReadClientMove } from "../../../src/core/server/sv_user.ts";
 import { SV_TestState } from "../../support/sv_test_state.js";
-import { msg_state } from "../../../src/core/common/msg_state.ts";
+import { msgState } from "../../../src/core/common/msg_state.ts";
 
 // Difference between two angles, wrapped into [-180, 180)
 function angleDiff(a, b) {
@@ -45,20 +45,20 @@ const _buf = {
 };
 
 function roundTrip(write, read, f) {
-  const old = msg_state.net_message;
-  msg_state.net_message = _buf;
+  const old = msgState.net_message;
+  msgState.net_message = _buf;
   try {
-    SZ_Clear(_buf);
+    szClear(_buf);
     write(_buf, f);
-    MSG_BeginReading();
+    msgBeginReading();
     return read();
   } finally {
-    msg_state.net_message = old;
+    msgState.net_message = old;
   }
 }
 
-const angle8 = (f) => roundTrip(MSG_WriteAngle, MSG_ReadAngle, f);
-const angle16 = (f) => roundTrip(MSG_WriteAngle16, MSG_ReadAngle16, f);
+const angle8 = (f) => roundTrip(msgWriteAngle, msgReadAngle, f);
+const angle16 = (f) => roundTrip(msgWriteAngle16, msgReadAngle16, f);
 
 Deno.test("MSG_WriteAngle rounds to the nearest 1/256 of a turn", () => {
   const step = 360 / 256;
@@ -108,7 +108,7 @@ Deno.test("SV_ReadClientMove reads the angles CL_SendMove predicts with", () => 
   const oldDemo = cls.demoplayback;
   const oldMoves = cl.movemessages;
   const oldView = Float32Array.from(cl.viewangles);
-  const oldNetMessage = msg_state.net_message;
+  const oldNetMessage = msgState.net_message;
 
   const edict = {
     v: { v_angle: new Float32Array(3), button0: 0, button2: 0, impulse: 0 },
@@ -153,13 +153,13 @@ Deno.test("SV_ReadClientMove reads the angles CL_SendMove predicts with", () => 
         throw new Error("CL_SendMove sent nothing");
       }
 
-      msg_state.net_message = sent;
-      MSG_BeginReading();
-      if (MSG_ReadByte() !== clc_move) {
+      msgState.net_message = sent;
+      msgBeginReading();
+      if (msgReadByte() !== clc_move) {
         throw new Error("expected clc_move");
       }
       SV_ReadClientMove(client);
-      if (msg_state.msg_badread) {
+      if (msgState.msgBadRead) {
         throw new Error("clc_move read past the end");
       }
 
@@ -189,6 +189,6 @@ Deno.test("SV_ReadClientMove reads the angles CL_SendMove predicts with", () => 
     cls.demoplayback = oldDemo;
     cl.movemessages = oldMoves;
     cl.viewangles.set(oldView);
-    msg_state.net_message = oldNetMessage;
+    msgState.net_message = oldNetMessage;
   }
 });

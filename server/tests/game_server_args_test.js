@@ -1,5 +1,5 @@
 import { assertEqual } from "../../tests/support/assert.js";
-import { com_args_state } from "../../src/core/common/com_args_state.ts";
+import { comArgsState } from "../../src/core/common/com_args_state.ts";
 import {
   quake_args_state,
   quakeContent,
@@ -17,7 +17,7 @@ const {
   wsTrustConfig,
 } = await import("../game_server.ts");
 const common = await import("../../src/core/common/common.ts");
-common.COM_SetContent(quakeContent);
+common.comSetContent(quakeContent);
 const { Room_IsRogue } = await import("../room_config.ts");
 const { GD_GameBaseDirectory } = await import("../../gamedata/game_data.ts");
 
@@ -25,7 +25,7 @@ const { GD_GameBaseDirectory } = await import("../../gamedata/game_data.ts");
 function dirsFor(pakPath, args) {
   return gameDirectories(
     pakPath,
-    common.COM_GameDirArgs(gameArgv(parseArgs(args, createConfig()))),
+    common.comGameDirArgs(gameArgv(parseArgs(args, createConfig()))),
   ).join();
 }
 
@@ -64,7 +64,7 @@ Deno.test("parseArgs collects -rogue, -hipnotic and -quoth alongside other flags
 
 Deno.test("parsed game arguments reach COM_InitArgv as in Host_Init_Server", () => {
   const flags = (args) => {
-    common.COM_InitArgv(gameArgv(parseArgs(args, createConfig())));
+    common.comInitArgv(gameArgv(parseArgs(args, createConfig())));
     return [
       quake_args_state.rogue,
       quake_args_state.hipnotic,
@@ -78,7 +78,7 @@ Deno.test("parsed game arguments reach COM_InitArgv as in Host_Init_Server", () 
       "hipnotic set",
     );
     assertEqual(
-      com_args_state.com_argv.join(" "),
+      comArgsState.comArgv.join(" "),
       "game_server -hipnotic",
       "-port stays out of com_argv",
     );
@@ -90,7 +90,7 @@ Deno.test("parsed game arguments reach COM_InitArgv as in Host_Init_Server", () 
     );
     assertEqual(flags(["-game", "mymod"]), "false,false,true", "a mod");
   } finally {
-    common.COM_InitArgv([]);
+    common.comInitArgv([]);
   }
 });
 

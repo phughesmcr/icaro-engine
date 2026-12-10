@@ -5,7 +5,7 @@
 // types are structural, so the client's own objects satisfy them without core
 // importing game code.
 
-import type { dlight_t, entity_t } from "../common/engine_defs.ts";
+import type { DLight, Entity } from "../common/engine_defs.ts";
 import type {
   aliashdr_t,
   model_t,
@@ -55,7 +55,7 @@ export interface RenderFrame {
   readonly viewentity: number; // accessor: cl.viewentity
   readonly maxclients: number; // accessor: cl.maxclients (cheat locks, skins)
   readonly forceunderwater: boolean; // accessor: cl.forceunderwater (warp)
-  readonly viewent: entity_t; // accessor: cl.viewent (replaced by CL_ClearState)
+  readonly viewent: Entity; // accessor: cl.viewent (replaced by CL_ClearState)
   // Accessor: cls.state === ca_connected && cls.signon === SIGNONS. Read by
   // R_SoftEmuLookupTable in endFrame, which also runs when V_RenderView doesn't.
   readonly signon: boolean;
@@ -67,9 +67,9 @@ export interface RenderFrame {
   v_contrast: number; // contrast cvar (view.ts)
 
   // Scene: references to client arrays (plain fields, fixed at import).
-  readonly visedicts: (entity_t | null)[]; // capacity MAX_VISEDICTS
+  readonly visedicts: (Entity | null)[]; // capacity MAX_VISEDICTS
   numvisedicts: number; // get/set accessor over cl_state.cl_numvisedicts
-  readonly dlights: readonly dlight_t[]; // MAX_DLIGHTS
+  readonly dlights: readonly DLight[]; // MAX_DLIGHTS
   readonly lightstyles: readonly LightStyle[]; // MAX_LIGHTSTYLES
   readonly fog: RenderFog;
 }
@@ -78,9 +78,9 @@ export interface RenderFrame {
 export interface RenderWorld {
   readonly worldmodel: model_t | null; // accessor: cl.worldmodel
   readonly model_precache: readonly (model_t | null)[]; // accessor
-  readonly entities: readonly entity_t[]; // cl_entities (grows in place)
-  readonly static_entities: readonly entity_t[]; // cl_static_entities
-  readonly temp_entities: readonly entity_t[]; // cl_temp_entities
+  readonly entities: readonly Entity[]; // cl_entities (grows in place)
+  readonly static_entities: readonly Entity[]; // cl_static_entities
+  readonly temp_entities: readonly Entity[]; // cl_temp_entities
 }
 
 /** Structural view of a local server edict, for r_showbboxes. */
@@ -125,10 +125,10 @@ export interface GpuTextureSlots {
 }
 
 /**
- * What the renderer adds to an entity_t (the per-entity meshes, geometry and
+ * What the renderer adds to an Entity (the per-entity meshes, geometry and
  * materials it caches on it), in its own types. src/render/glquake.ts
- * augments this; core never reads those fields. entity_t extends it, so a
- * plain entity_t carries them (all optional).
+ * augments this; core never reads those fields. Entity extends it, so a
+ * plain Entity carries them (all optional).
  */
 export interface EntitySlots {
   /** never set: it keeps the interface non-empty for the linter */
@@ -242,7 +242,7 @@ export interface ParticleSink {
     count: number,
   ): void;
   rocketTrail(start: Float32Array, end: Float32Array, type: number): void;
-  entityParticles(ent: entity_t): void;
+  entityParticles(ent: Entity): void;
   particleExplosion(org: Float32Array): void;
   particleExplosion2(
     org: Float32Array,

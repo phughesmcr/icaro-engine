@@ -6,9 +6,9 @@
 
 import { assert, assertEqual } from "../../tests/support/assert.js";
 import { fileURLToPath } from "node:url";
-import { COM_InitArgv } from "../../src/core/common/common.ts";
+import { comInitArgv } from "../../src/core/common/common.ts";
 import { cbufInit, cmdInit } from "../../src/core/console/cmd.ts";
-import { Memory_Init } from "../../src/core/common/zone.ts";
+import { memoryInit } from "../../src/core/common/zone.ts";
 import { PR_Init, PR_LoadProgs } from "../../src/core/progs/pr_edict.ts";
 import { PR_GetString } from "../../src/core/progs/progs.ts";
 import { qcvm } from "../../src/core/progs/progs_state.ts";
@@ -60,8 +60,8 @@ function load() {
   const realLog = console.log;
   console.log = () => {};
   try {
-    COM_InitArgv(["base_qc_test"]);
-    Memory_Init();
+    comInitArgv(["base_qc_test"]);
+    memoryInit();
     cbufInit();
     cmdInit(null);
     PR_Init(quakeGame.progs);

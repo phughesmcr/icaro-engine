@@ -9,7 +9,7 @@
  */
 
 import { Sys_Error } from "../../platform/sys.ts";
-import { ComParser, conDPrintf, conPrintf, Q_atof } from "../common/common.ts";
+import { ComParser, conDPrintf, conPrintf, qAtof } from "../common/common.ts";
 import { cmdAddCommand, cmdArgv } from "../console/cmd.ts";
 import {
   Cvar,
@@ -626,7 +626,7 @@ export function ED_ParseEdictFromParser(
 
     //johnfitz -- hack to support .alpha even when progs.dat doesn't know about it
     if (keyname === "alpha") {
-      ent.alpha = ENTALPHA_ENCODE(Q_atof(parser.token));
+      ent.alpha = ENTALPHA_ENCODE(qAtof(parser.token));
     }
     //johnfitz
 
@@ -912,7 +912,7 @@ export const pr_extfuncs = {
   EndFrame: 0,
 };
 
-/** The longest clc_stringcmd, with its NUL (MSG_ReadString) */
+/** The longest clc_stringcmd, with its NUL (msgReadString) */
 export const CLIENT_COMMAND_SIZE = 2048;
 
 function PR_FindParseClientCommand(): void {

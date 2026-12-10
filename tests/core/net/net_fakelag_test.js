@@ -56,8 +56,8 @@ const driver = {
   QGetMessage: (sock) => {
     const message = inbox.shift();
     if (message === undefined) return remoteClosed ? -1 : 0;
-    common.SZ_Clear(net.net_message);
-    common.SZ_Write(net.net_message, message.data, message.data.length);
+    common.szClear(net.net_message);
+    common.szWrite(net.net_message, message.data, message.data.length);
     if (message.ack !== undefined) {
       // as a sequenced transport reads the peer's ack off each packet
       sock.ackSequence = message.ack;

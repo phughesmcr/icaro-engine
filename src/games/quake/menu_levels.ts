@@ -3,7 +3,7 @@
 // LibreQuake's are Icaro's own.
 
 import { COM_FileExists } from "../../core/pak/pak.ts";
-import { com_args_state } from "../../core/common/com_args_state.ts";
+import { comArgsState } from "../../core/common/com_args_state.ts";
 import { quake_args_state } from "./content.ts";
 import type {
   MenuEpisode,
@@ -295,8 +295,8 @@ export function M_NumEpisodes(): number {
     return M_GameEpisodes().length;
   }
   if (M_LibreQuake() !== null) return M_GameEpisodes().length;
-  return com_args_state.registered !== null &&
-      com_args_state.registered.value !== 0 ?
+  return comArgsState.registered !== null &&
+      comArgsState.registered.value !== 0 ?
     episodes.length :
     SHAREWARE_EPISODES;
 }

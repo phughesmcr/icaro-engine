@@ -1,6 +1,6 @@
 import { assertEqual } from "../../support/assert.js";
 import { openSocket, useSockets } from "../../support/net_sockets.js";
-import { com_args_state } from "../../../src/core/common/com_args_state.ts";
+import { comArgsState } from "../../../src/core/common/com_args_state.ts";
 // Listen-server rules: -listen in Host_FindMaxClients (WinQuake/host.c), and
 // a host tab going away telling its players (Host_PageHide, a web addition).
 
@@ -28,7 +28,7 @@ function quiet(fn) {
 }
 
 Deno.test("Host_FindMaxClients: -listen sets the slots and deathmatch as in the C", () => {
-  const savedArgv = com_args_state.com_argv.slice();
+  const savedArgv = comArgsState.comArgv.slice();
   const saved = {
     maxclients: svs.maxclients,
     limit: svs.maxclientslimit,
@@ -53,7 +53,7 @@ Deno.test("Host_FindMaxClients: -listen sets the slots and deathmatch as in the 
 
   try {
     for (const [args, maxclients, limit, dm] of cases) {
-      common.COM_InitArgv(["quake", ...args]);
+      common.comInitArgv(["quake", ...args]);
       host.Host_FindMaxClients();
       const label = args.join(" ") || "no flag";
       assertEqual(svs.maxclients, maxclients, label + ": maxclients");
@@ -62,7 +62,7 @@ Deno.test("Host_FindMaxClients: -listen sets the slots and deathmatch as in the 
       assertEqual(host.deathmatch.value, dm, label + ": deathmatch");
     }
   } finally {
-    common.COM_InitArgv(savedArgv);
+    common.comInitArgv(savedArgv);
     svs.maxclients = saved.maxclients;
     svs.maxclientslimit = saved.limit;
     svs.clients = saved.clients;

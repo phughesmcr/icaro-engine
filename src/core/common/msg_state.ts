@@ -1,5 +1,5 @@
 /**
- * Shared message-reading state (`msg_readcount`, `msg_badread`, `net_message`)
+ * Shared message-reading state (`msgReadCount`, `msgBadRead`, `net_message`)
  * and protocol coordinate/angle encoding mode constants (`MSG_COORD_*`,
  * `MSG_ANGLE_*`).
  *
@@ -18,7 +18,7 @@ import {
 
 /** NetQuake's 13.3 fixed-point short (Ironwail `MSG_ReadCoord16`). */
 export const MSG_COORD_16 = 0 as const;
-/** Icaro's int32 in 1/8 units (`PROTOCOL_ICARO`, `MSG_WriteCoord`). */
+/** Icaro's int32 in 1/8 units (`PROTOCOL_ICARO`, `msgWriteCoord`). */
 export const MSG_COORD_INT32_8 = 1 as const;
 /** RMQ's `PRFL_24BITCOORD`: 16.8 fixed point (Ironwail `MSG_ReadCoord24`). */
 export const MSG_COORD_24 = 2 as const;
@@ -27,8 +27,8 @@ export const MSG_COORD_FLOAT = 3 as const;
 /** RMQ's `PRFL_INT32COORD`: an int32 in 1/16 units (not Icaro's 1/8). */
 export const MSG_COORD_INT32_16 = 4 as const;
 
-/** Coordinate encoding mode used by `MSG_ReadCoord`. */
-export type msg_coordmode_t =
+/** Coordinate encoding mode used by `msgReadCoord`. */
+export type MsgCoordMode =
   | typeof MSG_COORD_16
   | typeof MSG_COORD_INT32_8
   | typeof MSG_COORD_24
@@ -42,28 +42,34 @@ export const MSG_ANGLE_16 = 1 as const;
 /** RMQ's `PRFL_FLOATANGLE`: a 32-bit float in degrees. */
 export const MSG_ANGLE_FLOAT = 2 as const;
 
-/** Angle encoding mode used by `MSG_ReadAngle`. */
-export type msg_anglemode_t =
+/** Angle encoding mode used by `msgReadAngle`. */
+export type MsgAngleMode =
   | typeof MSG_ANGLE_8
   | typeof MSG_ANGLE_16
   | typeof MSG_ANGLE_FLOAT;
 
 /** Message-reading state container (WinQuake `common.c` / `net_main.c`). */
-export interface msg_state_t {
-  /** Bytes of `net_message` read since `MSG_BeginReading`. */
-  msg_readcount: number;
-  /** Set when a read ran past `net_message.cursize`. */
-  msg_badread: boolean;
+export interface MsgState {
+  /**
+   * Bytes of `net_message` read since `msgBeginReading`.
+   * @see WinQuake/common.c msg_readcount
+   */
+  msgReadCount: number;
+  /**
+   * Set when a read ran past `net_message.cursize`.
+   * @see WinQuake/common.c msg_badread
+   */
+  msgBadRead: boolean;
   /** The buffer `MSG_Read*` reads from. */
   net_message: SizeBufLike;
   /** Active coordinate encoding mode (`MSG_COORD_*`). */
-  msg_coordmode: msg_coordmode_t;
+  msgCoordMode: MsgCoordMode;
   /** Active angle encoding mode (`MSG_ANGLE_*`). */
-  msg_anglemode: msg_anglemode_t;
+  msgAngleMode: MsgAngleMode;
 }
 
 /**
- * Creates a fresh `msg_state_t` initialised for reading from `netMessage`
+ * Creates a fresh `MsgState` initialised for reading from `netMessage`
  * (defaults to a fresh empty `SizeBufLike`).
  */
 export function createMsgState(
@@ -74,15 +80,15 @@ export function createMsgState(
     maxsize: 0,
     cursize: 0,
   },
-): msg_state_t {
+): MsgState {
   return {
-    msg_readcount: 0,
-    msg_badread: false,
+    msgReadCount: 0,
+    msgBadRead: false,
     net_message: netMessage,
-    msg_coordmode: MSG_COORD_INT32_8,
-    msg_anglemode: MSG_ANGLE_8,
+    msgCoordMode: MSG_COORD_INT32_8,
+    msgAngleMode: MSG_ANGLE_8,
   };
 }
 
 /** The message-reading state (WinQuake `common.c` globals). */
-export const msg_state: msg_state_t = createMsgState(net_message);
+export const msgState: MsgState = createMsgState(net_message);

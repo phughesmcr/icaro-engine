@@ -1,15 +1,15 @@
 // MP-1: packet entities and player info stop gracefully on a full datagram,
 // and the server's stored frame matches what the client rebuilds.
 import { assert } from "../../support/assert.js";
-import { sizebuf_t } from "../../../src/core/common/common.ts";
+import { SizeBuf } from "../../../src/core/common/common.ts";
 import {
   DATAGRAM_MTU,
-  entity_state_t,
+  EntityState,
   MAX_DATAGRAM,
   MAX_DATAGRAM_ID,
   MAX_EDICTS,
   MAX_MSGLEN,
-  packet_entities_t,
+  PacketEntities,
 } from "../../../src/games/quake/quakedef.ts";
 import { qsocket_t } from "../../../src/core/net/net.ts";
 import {
@@ -65,14 +65,14 @@ import { quakeGame } from "../../../src/games/quake/game.ts";
 server_context.game = quakeGame; // names the player model
 
 function makeMsg(size) {
-  const msg = new sizebuf_t();
+  const msg = new SizeBuf();
   msg.data = new Uint8Array(size);
   msg.maxsize = size;
   return msg;
 }
 
 function makePacket() {
-  return new packet_entities_t();
+  return new PacketEntities();
 }
 
 // fill a packet with fully changed entities numbered by `numbers`
@@ -105,7 +105,7 @@ function decode(msg, oldp, baselines) {
     pos += 2;
     return v;
   };
-  // MSG_ReadCoord under PROTOCOL_ICARO: int32 of eighths
+  // msgReadCoord under PROTOCOL_ICARO: int32 of eighths
   const coord = () => {
     const v = msg.data[pos] | (msg.data[pos + 1] << 8) |
       (msg.data[pos + 2] << 16) | (msg.data[pos + 3] << 24);
@@ -127,7 +127,7 @@ function decode(msg, oldp, baselines) {
       PE_ENT_MASK + 1 :
       oldp.entities[oldindex].number);
   const readDelta = (from, word) => {
-    const to = new entity_state_t();
+    const to = new EntityState();
     to.copyFrom(from);
     to.number = word & PE_ENT_MASK;
     let bits = byte();
@@ -280,7 +280,7 @@ Deno.test("SV_EmitPacketEntities keeps a delta frame in step with the client on 
 
 Deno.test("SV_EmitPacketEntities: 300 entities reach the client over a few datagrams", () => {
   withServer((baselines) => {
-    const want = new packet_entities_t();
+    const want = new PacketEntities();
     fillPacket(want, range(20, 300), 3);
 
     const frames = [];
@@ -448,7 +448,7 @@ for (const size of [MAX_DATAGRAM_ID, 1150, DATAGRAM_MTU]) {
         clientFrame = {
           num_entities: got.length,
           entities: got.map((e) => {
-            const c = new entity_state_t();
+            const c = new EntityState();
             c.copyFrom(e);
             return c;
           }),
@@ -728,7 +728,7 @@ Deno.test("SV_SetStateSolid follows v.solid and the SV_ClipToLinks filters", () 
   withServer(() => {
     const edicts = server_context.sv.edicts;
     const player = edicts[1];
-    const s = new entity_state_t();
+    const s = new EntityState();
 
     const door = solidEdict(edicts, 20, SOLID_BSP, [0, 0, 0], [64, 8, 128]);
     SV_SetStateSolid(s, door, player);
@@ -780,7 +780,7 @@ Deno.test("PE_SOLID is sent only on change, carries the box, and clears", () => 
     const box = solidEdict(edicts, 31, SOLID_BBOX, [0, 0, 0], [32, 32, 64]); // misc_explobox
 
     const frame = (n) => {
-      const p = new packet_entities_t();
+      const p = new PacketEntities();
       fillPacket(p, [30, 31], 1);
       SV_SetStateSolid(p.state(0), boss, player);
       SV_SetStateSolid(p.state(1), box, player);
@@ -847,7 +847,7 @@ Deno.test("a negative skin reaches the client as its byte", () => {
       [0, 0, 0],
       [64, 64, 64],
     );
-    const p = new packet_entities_t();
+    const p = new PacketEntities();
     fillPacket(p, [20], 1);
     p.state(0).skin = water.v.skin = -3; // CONTENTS_WATER
     SV_SetStateSolid(p.state(0), water, player);

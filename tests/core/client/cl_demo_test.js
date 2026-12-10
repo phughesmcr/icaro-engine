@@ -1,6 +1,6 @@
 // cl_demo.ts: demo playback, map fetches and pausing.
 import { assertEqual, assertNear, assertThrows } from "../../support/assert.js";
-import { msg_state } from "../../../src/core/common/msg_state.ts";
+import { msgState } from "../../../src/core/common/msg_state.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../../src/render/gl_rsurf.ts");
@@ -45,14 +45,14 @@ const client = await import("../../../src/core/client/client.ts");
 const { TC_BindClientHost } = await import("../../support/client_host_bind.js");
 // Host_Pause_f reads cls through the ClientHost Host_Init installs
 TC_BindClientHost({ CL_StopPlayback: demo.CL_StopPlayback });
-common.Con_SetPrintFunctions(
+common.conSetPrintFunctions(
   (
     fmt,
     ...args
   ) => (args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args)),
   () => {},
 );
-zone.Memory_Init();
+zone.memoryInit();
 cmd.cbufInit();
 cmd.cmdInit();
 host_cmd.Host_InitCommands(quakeGame);
@@ -70,7 +70,7 @@ Deno.test("demo recording writes each received non-keepalive message", async () 
   const oldDriver = net.net_drivers[7];
   const driver = {};
   net.net_drivers[7] = driver;
-  const oldCommonNetMessage = msg_state.net_message;
+  const oldCommonNetMessage = msgState.net_message;
   const oldNetData = net.net_message.data;
   const oldNetMaxsize = net.net_message.maxsize;
   const oldNetCursize = net.net_message.cursize;
@@ -110,8 +110,8 @@ Deno.test("demo recording writes each received non-keepalive message", async () 
   });
 
   try {
-    common.SZ_Alloc(net.net_message, 256);
-    msg_state.net_message = net.net_message;
+    common.szAlloc(net.net_message, 256);
+    msgState.net_message = net.net_message;
     cls.state = ca_disconnected;
     cls.demoplayback = false;
     cls.netcon = {
@@ -121,7 +121,7 @@ Deno.test("demo recording writes each received non-keepalive message", async () 
     };
     cl.viewangles.set([12.5, -90.25, 3.75]);
     driver.QGetMessage = () => {
-      common.SZ_Clear(net.net_message);
+      common.szClear(net.net_message);
       if (messageIndex++ === 0) {
         net.net_message.data[0] = svc_nop;
         net.net_message.cursize = 1;
@@ -190,7 +190,7 @@ Deno.test("demo recording writes each received non-keepalive message", async () 
     net.net_message.data = oldNetData;
     net.net_message.maxsize = oldNetMaxsize;
     net.net_message.cursize = oldNetCursize;
-    msg_state.net_message = oldCommonNetMessage;
+    msgState.net_message = oldCommonNetMessage;
     cls.state = oldState;
     cls.netcon = oldNetcon;
     cls.demoplayback = oldPlayback;
@@ -207,7 +207,7 @@ Deno.test("demo recording writes each received non-keepalive message", async () 
 
 const printed = [];
 
-common.Con_SetPrintFunctions(
+common.conSetPrintFunctions(
   (fmt, ...args) => {
     const s = args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args);
     printed.push(s);
@@ -343,11 +343,11 @@ function assertHolding(start, map) {
 }
 
 async function withDemo(fn) {
-  const oldMessage = msg_state.net_message;
-  const message = new common.sizebuf_t();
+  const oldMessage = msgState.net_message;
+  const message = new common.SizeBuf();
   message.data = new Uint8Array(1024);
   message.maxsize = 1024;
-  msg_state.net_message = message;
+  msgState.net_message = message;
   const saved = { demonum: cls.demonum, signon: cls.signon };
   const tempDir = await Deno.makeTempDir();
   try {
@@ -356,7 +356,7 @@ async function withDemo(fn) {
     demo.CL_StopPlayback();
     cls.demonum = saved.demonum;
     cls.signon = saved.signon;
-    msg_state.net_message = oldMessage;
+    msgState.net_message = oldMessage;
     COM_SetLooseFileBasePath("static/");
     await Deno.remove(tempDir, { recursive: true });
   }
@@ -376,7 +376,7 @@ Deno.test("a demo holds for a loose map, then reads its serverinfo again", async
     assertEqual(cls.demoplayback, true, "still playing");
     assertEqual(COM_FindFile(map) !== null, true, "map fetched");
     assertEqual(
-      msg_state.net_message.data[0],
+      msgState.net_message.data[0],
       svc_serverinfo,
       "the same message",
     );
@@ -463,11 +463,11 @@ Deno.test("a fetch that ends after the demo was replaced leaves the new demo alo
 });
 
 Deno.test("intermission, finale and cutscene recalc the refdef", () => {
-  const oldMessage = msg_state.net_message;
-  const message = new common.sizebuf_t();
+  const oldMessage = msgState.net_message;
+  const message = new common.SizeBuf();
   message.data = new Uint8Array(64);
   message.maxsize = 64;
-  msg_state.net_message = message;
+  msgState.net_message = message;
   try {
     for (
       const [name, bytes] of [
@@ -483,7 +483,7 @@ Deno.test("intermission, finale and cutscene recalc the refdef", () => {
       assertEqual(Boolean(vid.recalc_refdef), true, name);
     }
   } finally {
-    msg_state.net_message = oldMessage;
+    msgState.net_message = oldMessage;
     vid.recalc_refdef = 0;
   }
 });
@@ -504,11 +504,11 @@ function demoDataDemoPause() {
 
 Deno.test("pause during a demo freezes it, and a second pause resumes", () => {
   const { cl, cls } = client;
-  const oldMessage = msg_state.net_message;
-  const message = new common.sizebuf_t();
+  const oldMessage = msgState.net_message;
+  const message = new common.SizeBuf();
   message.data = new Uint8Array(16);
   message.maxsize = 16;
-  msg_state.net_message = message;
+  msgState.net_message = message;
   try {
     demo.CL_PlayDemoFromData(demoDataDemoPause());
     assertEqual(cls.demoplayback, true, "playing");
@@ -538,14 +538,14 @@ Deno.test("pause during a demo freezes it, and a second pause resumes", () => {
     assertEqual(cls.demopaused, false, "stop clears demopaused");
     assertEqual(Boolean(cl.paused), false, "stop clears cl.paused");
   } finally {
-    msg_state.net_message = oldMessage;
+    msgState.net_message = oldMessage;
     client.cls.demoplayback = false;
     client.cls.demodata = null;
     client.cls.state = client.ca_disconnected;
   }
 });
 
-common.Con_SetPrintFunctions(
+common.conSetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
       args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),
@@ -559,7 +559,7 @@ function output(fn) {
   return printed.join("");
 }
 
-zone.Memory_Init();
+zone.memoryInit();
 
 cmd.cbufInit();
 
@@ -568,11 +568,11 @@ cmd.cmdInit();
 host_cmd.Host_InitCommands(quakeGame);
 
 Deno.test("a demo message with a negative or oversized length is a Host_Error, not a Sys_Error", () => {
-  const oldMessage = msg_state.net_message;
-  const message = new common.sizebuf_t();
+  const oldMessage = msgState.net_message;
+  const message = new common.SizeBuf();
   message.data = new Uint8Array(16);
   message.maxsize = 16;
-  msg_state.net_message = message;
+  msgState.net_message = message;
   try {
     for (const size of [-1, 0x7fffffff]) {
       const data = new Uint8Array(32);
@@ -592,7 +592,7 @@ Deno.test("a demo message with a negative or oversized length is a Host_Error, n
       assertEqual(client.cls.demoplayback, false, "playback stopped");
     }
   } finally {
-    msg_state.net_message = oldMessage;
+    msgState.net_message = oldMessage;
     client.cls.demoplayback = false;
     client.cls.demodata = null;
     client.cls.state = client.ca_disconnected;

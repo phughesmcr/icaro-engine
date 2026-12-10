@@ -18,7 +18,7 @@ import {
   conSetExternals,
 } from "../console/console.ts";
 import { GAME_DEATHMATCH } from "../common/protocol_defs.ts";
-import { COM_WordWrap } from "../common/wordwrap.ts";
+import { comWordWrap } from "../common/wordwrap.ts";
 import { COM_ErrorMessage } from "../pak/pak_format.ts";
 import {
   NET_COLUMN_CHOKED,
@@ -300,7 +300,7 @@ export function SCR_CenterPrint(str: string): void {
 
   // 2021 rerelease (Ironwail): word-wrap when scr_usekfont is set
   const cols = scr_usekfont.value !== 0 ? SCR_GetCenterPrintWrapLimit() : 0;
-  scr_centerstring = COM_WordWrap(str, 1024, cols);
+  scr_centerstring = comWordWrap(str, 1024, cols);
   scr_center_linewidth = cols > 40 ? cols : 40;
   scr_centertime_off = scr_centertime.value;
   scr_centertime_start = cl.time;

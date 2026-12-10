@@ -38,9 +38,9 @@ import {
   type texture_t,
 } from "../core/model/mod_types.ts";
 import {
-  DotProduct,
-  VectorCopy,
-  VectorNormalize,
+  dotProduct,
+  vectorCopy,
+  vectorNormalize,
 } from "../core/common/mathlib.ts";
 import { Mod_LeafPVS } from "../core/model/mod_shared.ts";
 import { GL_CheckAnisotropy } from "./gl_model_upload.ts";
@@ -275,7 +275,7 @@ export function R_RecursiveWorldNode(node: mnode_t | mleaf_t | null): void {
       dot = modelorg[2] - plane.dist;
       break;
     default:
-      dot = DotProduct(modelorg, plane.normal) - plane.dist;
+      dot = dotProduct(modelorg, plane.normal) - plane.dist;
       break;
   }
 
@@ -362,7 +362,7 @@ export function R_DrawWorld(): void {
   r_state.r_worldentity!.model = cl_ref.worldmodel;
   r_state.r_worldentity!.frame = 0;
 
-  VectorCopy(r_refdef.vieworg, modelorg);
+  vectorCopy(r_refdef.vieworg, modelorg);
   GL_CheckAnisotropy();
   R_UpdateWorldTextureAnimations(); // reads the frame clock into r_clock
   GL_SetWaterWarpTime(R_WaterWarpTime(r_clock[1]));
@@ -749,10 +749,10 @@ export function BuildSurfaceDisplayList(fa: msurface_t, model: model_t): void {
       }
 
       // texture coordinates
-      let s = DotProduct(vec, vecS) + vecS[3];
+      let s = dotProduct(vec, vecS) + vecS[3];
       s /= texture.width;
 
-      let t = DotProduct(vec, vecT) + vecT[3];
+      let t = dotProduct(vec, vecT) + vecT[3];
       t /= texture.height;
 
       // QuakeSpasm r_brush.c BuildSurfaceDisplayList: Quake 64 texture shift
@@ -769,17 +769,17 @@ export function BuildSurfaceDisplayList(fa: msurface_t, model: model_t): void {
       poly.verts[vi + 4] = t;
 
       // lightmap texture coordinates
-      s = DotProduct(vec, vecS) + vecS[3];
+      s = dotProduct(vec, vecS) + vecS[3];
       const lm = fa.lmvecs;
       const step = 1 << fa.lmshift;
-      if (lm != null) s = DotProduct(vec, lm[0]) + lm[0][3];
+      if (lm != null) s = dotProduct(vec, lm[0]) + lm[0][3];
       s -= fa.texturemins[0];
       s += fa.light_s * step;
       s += step / 2;
       s /= BLOCK_WIDTH * step;
 
-      t = DotProduct(vec, vecT) + vecT[3];
-      if (lm != null) t = DotProduct(vec, lm[1]) + lm[1][3];
+      t = dotProduct(vec, vecT) + vecT[3];
+      if (lm != null) t = dotProduct(vec, lm[1]) + lm[1][3];
       t -= fa.texturemins[1];
       t += fa.light_t * step;
       t += step / 2;
@@ -805,12 +805,12 @@ export function BuildSurfaceDisplayList(fa: msurface_t, model: model_t): void {
       v1[0] = poly.verts[thisIdx + 0] - poly.verts[prevIdx + 0];
       v1[1] = poly.verts[thisIdx + 1] - poly.verts[prevIdx + 1];
       v1[2] = poly.verts[thisIdx + 2] - poly.verts[prevIdx + 2];
-      VectorNormalize(v1);
+      vectorNormalize(v1);
 
       v2[0] = poly.verts[nextIdx + 0] - poly.verts[prevIdx + 0];
       v2[1] = poly.verts[nextIdx + 1] - poly.verts[prevIdx + 1];
       v2[2] = poly.verts[nextIdx + 2] - poly.verts[prevIdx + 2];
-      VectorNormalize(v2);
+      vectorNormalize(v2);
 
       const COLINEAR_EPSILON = 0.001;
       if (

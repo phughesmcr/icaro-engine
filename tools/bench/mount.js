@@ -6,11 +6,11 @@ import {
   COM_GameDirPathExists,
   COM_SetLooseFileBasePaths,
 } from "../../src/core/pak/pak.ts";
-import { COM_InitArgv, COM_SetContent } from "../../src/core/common/common.ts";
-import { LOC_Init } from "../../src/core/common/loc.ts";
+import { comInitArgv, comSetContent } from "../../src/core/common/common.ts";
+import { locInit } from "../../src/core/common/loc.ts";
 import { gameContent } from "../../src/app/games.ts";
 import { cbufInit } from "../../src/core/console/cmd.ts";
-import { Memory_Init } from "../../src/core/common/zone.ts";
+import { memoryInit } from "../../src/core/common/zone.ts";
 import {
   GD_BASE_DIR,
   GD_DATA_DIR,
@@ -50,9 +50,9 @@ export async function bench_mount(args, setup) {
     dirs.push(basedir + game);
   }
 
-  COM_SetContent(gameContent);
-  COM_InitArgv(["bench", ...flags]);
-  Memory_Init();
+  comSetContent(gameContent);
+  comInitArgv(["bench", ...flags]);
+  memoryInit();
   cbufInit();
   setup();
   if (await COM_AddPakSequence(pak0) === 0) {
@@ -66,7 +66,7 @@ export async function bench_mount(args, setup) {
       throw new Error(dir + " missing");
     }
   }
-  LOC_Init();
+  locInit();
   COM_SetLooseFileBasePaths([
     ...dirs.toReversed().map((d) => d + "/"),
     ...(id1dir !== looseRoot ? [id1dir] : []),

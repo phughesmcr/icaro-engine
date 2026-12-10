@@ -3,7 +3,7 @@ import { assert, assertEqual, assertNear } from "../../support/assert.js";
 import { openSocket, useSockets } from "../../support/net_sockets.js";
 import { host_timing } from "../../../src/core/host/host_state.ts";
 import { cl_state } from "../../../src/core/client/cl_state.ts";
-import { msg_state } from "../../../src/core/common/msg_state.ts";
+import { msgState } from "../../../src/core/common/msg_state.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../../src/render/gl_rsurf.ts");
@@ -524,7 +524,7 @@ const { ca_connected, ca_disconnected } = client;
 
 const net = await import("../../../src/core/net/net.ts");
 
-const { SZ_Alloc, SZ_Clear, SZ_Write } = await import(
+const { szAlloc, szClear, szWrite } = await import(
   "../../../src/core/common/common.ts"
 );
 
@@ -586,7 +586,7 @@ function withFakeServer(queue, fn) {
     maxsize: net.net_message.maxsize,
     cursize: net.net_message.cursize,
   };
-  const savedCommonMessage = msg_state.net_message;
+  const savedCommonMessage = msgState.net_message;
   const savedClientMessage = {
     data: cls.message.data,
     maxsize: cls.message.maxsize,
@@ -601,8 +601,8 @@ function withFakeServer(queue, fn) {
         return 0;
       }
       const msg = queue.shift();
-      SZ_Clear(net.net_message);
-      SZ_Write(net.net_message, msg.bytes, msg.bytes.length);
+      szClear(net.net_message);
+      szWrite(net.net_message, msg.bytes, msg.bytes.length);
       return msg.reliable ? 1 : 2;
     },
     QSendMessage(_sock, data) {
@@ -626,9 +626,9 @@ function withFakeServer(queue, fn) {
     cls.demoplayback = false;
     cls.demonum = -1;
     sv.active = false;
-    SZ_Alloc(cls.message, 1024);
+    szAlloc(cls.message, 1024);
 
-    msg_state.net_message = net.net_message;
+    msgState.net_message = net.net_message;
     net.net_message.data = new Uint8Array(1024);
     net.net_message.maxsize = 1024;
 
@@ -645,11 +645,11 @@ function withFakeServer(queue, fn) {
     sv.active = saved.svactive;
     cls.message.data = savedClientMessage.data;
     cls.message.maxsize = savedClientMessage.maxsize;
-    SZ_Clear(cls.message);
+    szClear(cls.message);
     net.net_message.data = savedMessage.data;
     net.net_message.maxsize = savedMessage.maxsize;
     net.net_message.cursize = savedMessage.cursize;
-    msg_state.net_message = savedCommonMessage;
+    msgState.net_message = savedCommonMessage;
   }
 }
 
@@ -662,8 +662,8 @@ Deno.test("CL_KeepaliveMessage reads queued datagrams and sends a nop", () => {
 
   const sent = withFakeServer(queue, () => {
     // the message being parsed (CL_ParseServerInfo's)
-    SZ_Clear(net.net_message);
-    SZ_Write(net.net_message, new Uint8Array([9, 8, 7]), 3);
+    szClear(net.net_message);
+    szWrite(net.net_message, new Uint8Array([9, 8, 7]), 3);
 
     CL_KeepaliveMessage();
 
@@ -687,7 +687,7 @@ Deno.test("CL_KeepaliveMessage errors on a reliable message", () => {
   // Host_Error disconnects through the ClientHost Host_Init installs
   const unbind = TC_BindClientHost({ CL_Disconnect });
   withFakeServer(queue, () => {
-    SZ_Clear(net.net_message);
+    szClear(net.net_message);
     let thrown = null;
     try {
       CL_KeepaliveMessage();

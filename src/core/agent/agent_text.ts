@@ -7,7 +7,7 @@ import {
   cl,
   cl_entities,
   cls,
-  type entity_t,
+  type Entity,
   SIGNONS,
 } from "../client/client.ts";
 import { game_client_state } from "../game/game_client.ts";
@@ -219,7 +219,7 @@ const los_end = new Float32Array(3);
 export function Agent_LineOfSight(from: Vec3Read, to: Vec3Read): boolean {
   return Agent_WorldTrace(from, to) === 1;
 }
-export function Agent_ModelKind(ent: entity_t): string | null {
+export function Agent_ModelKind(ent: Entity): string | null {
   const name = ent.model!.name; // callers skip entities with no model
   if (name.charCodeAt(0) === 42) return null; // '*': brush entity, kind from the server
   const base = name.replace(/^(progs|maps)\//, "").replace(

@@ -40,7 +40,7 @@ import {
   SURF_PLANEBACK,
   type texture_t,
 } from "../core/model/mod_types.ts";
-import { type Vec3Read, VectorMA } from "../core/common/mathlib.ts";
+import { type Vec3Read, vectorMA } from "../core/common/mathlib.ts";
 import { r_state } from "./r_state.ts";
 import { r_bound } from "../core/draw/r_bind.ts";
 import {
@@ -114,8 +114,8 @@ export function R_DrawBrushModel(e: RenderEntity): void {
     }
   } else {
     rotated = false;
-    VectorMA(e.origin, scale, clmodel.mins, mins);
-    VectorMA(e.origin, scale, clmodel.maxs, maxs);
+    vectorMA(e.origin, scale, clmodel.mins, mins);
+    vectorMA(e.origin, scale, clmodel.maxs, maxs);
   }
 
   if (R_CullBox(mins, maxs)) {

@@ -1,6 +1,6 @@
 /**
- * Growable byte buffer (`SizeBuf` / `sizebuf_t`) and `SZ_*` operations, plus
- * the `COM_SetHostError` / `COM_HostError` hook used on unrecoverable
+ * Growable byte buffer (`SizeBuf`) and `SZ_*` operations, plus
+ * the `comSetHostError` / `comHostError` hook used on unrecoverable
  * overflows.
  *
  * Origin: WinQuake/common.c; Ironwail Quake/common.c
@@ -20,17 +20,17 @@ export interface SizeBufOptions {
   size?: number;
   /** If false, overflow raises `onHostError`/`Host_Error`/`Sys_Error` instead of clearing. */
   allowoverflow?: boolean;
-  /** Custom error handler invoked on overflow without `allowoverflow` (defaults to global `COM_SetHostError` / `Sys_Error`). */
+  /** Custom error handler invoked on overflow without `allowoverflow` (defaults to global `comSetHostError` / `Sys_Error`). */
   onHostError?: (msg: string) => never;
 }
 
-// Host_Error lives in host.ts, which installs it via COM_SetHostError.
+// Host_Error lives in host.ts, which installs it via comSetHostError.
 const szHooks: { hostError: ((msg: string) => never) | null } = {
   hostError: null,
 };
 
-/** Registers or clears the `Host_Error` callback invoked by `COM_HostError` and `SZ_GetSpace`. */
-export function COM_SetHostError(fn: ((msg: string) => never) | null): void {
+/** Registers or clears the `Host_Error` callback invoked by `comHostError` and `szGetSpace`. */
+export function comSetHostError(fn: ((msg: string) => never) | null): void {
   szHooks.hostError = fn;
 }
 
@@ -38,7 +38,7 @@ export function COM_SetHostError(fn: ((msg: string) => never) | null): void {
  * Raises a non-fatal `Host_Error` via the registered hook, or throws a
  * `HostError` if `host.ts` has not been loaded (unit tests).
  */
-export function COM_HostError(msg: string): never {
+export function comHostError(msg: string): never {
   if (szHooks.hostError !== null) {
     szHooks.hostError(msg);
   }
@@ -72,7 +72,7 @@ function getSpaceWithHandler(
 
     buf.overflowed = true;
     Sys_ConPrintf("SZ_GetSpace: overflow\n");
-    SZ_Clear(buf);
+    szClear(buf);
   }
 
   const offset = buf.cursize;
@@ -83,7 +83,10 @@ function getSpaceWithHandler(
 
 const EMPTY_BYTES = new Uint8Array(0);
 
-/** Growable byte buffer used for network messages and command streams (WinQuake `sizebuf_t`). */
+/**
+ * Growable byte buffer used for network messages and command streams.
+ * @see WinQuake/common.h sizebuf_t
+ */
 export class SizeBuf implements SizeBufLike {
   /** If false, overflow raises `onHostError`/`Host_Error`/`Sys_Error` instead of clearing. */
   allowoverflow = false;
@@ -110,12 +113,12 @@ export class SizeBuf implements SizeBufLike {
 
   /** Allocates `data` with at least 256 bytes and resets `cursize` to 0 (WinQuake `SZ_Alloc`). */
   alloc(size: number): void {
-    SZ_Alloc(this, size);
+    szAlloc(this, size);
   }
 
   /** Resets `cursize` to 0 (WinQuake `SZ_Clear`). */
   clear(): void {
-    SZ_Clear(this);
+    szClear(this);
   }
 
   /**
@@ -137,19 +140,20 @@ export class SizeBuf implements SizeBufLike {
 
   /** Appends `length` bytes (defaulting to `data.length`) from `data` to the buffer (WinQuake `SZ_Write`). */
   write(data: string | ArrayLike<number>, length: number = data.length): void {
-    SZ_Write(this, data, length);
+    szWrite(this, data, length);
   }
 
   /** Appends a NUL-terminated string, overwriting a trailing NUL if present (WinQuake `SZ_Print`). */
   print(data: string): void {
-    SZ_Print(this, data);
+    szPrint(this, data);
   }
 }
 
-export { SizeBuf as sizebuf_t };
-
-/** Allocates `buf.data` with at least 256 bytes and resets `cursize` to 0. */
-export function SZ_Alloc(buf: SizeBufLike, startsize: number): void {
+/**
+ * Allocates `buf.data` with at least 256 bytes and resets `cursize` to 0.
+ * @see WinQuake/common.c SZ_Alloc
+ */
+export function szAlloc(buf: SizeBufLike, startsize: number): void {
   if (startsize < 256) {
     startsize = 256;
   }
@@ -158,16 +162,20 @@ export function SZ_Alloc(buf: SizeBufLike, startsize: number): void {
   buf.cursize = 0;
 }
 
-/** Resets `buf.cursize` to 0 (WinQuake `SZ_Clear`). */
-export function SZ_Clear(buf: SizeBufLike): void {
+/**
+ * Resets `buf.cursize` to 0 (WinQuake `SZ_Clear`).
+ * @see WinQuake/common.c SZ_Clear
+ */
+export function szClear(buf: SizeBufLike): void {
   buf.cursize = 0;
 }
 
 /**
  * Reserves `length` bytes at the end of `buf` and returns the starting byte
  * offset, raising on negative length or overflow without `allowoverflow`.
+ * @see WinQuake/common.c SZ_GetSpace
  */
-export function SZ_GetSpace(buf: SizeBufLike, length: number): number {
+export function szGetSpace(buf: SizeBufLike, length: number): number {
   if (length >= 0) {
     const next = buf.cursize + length;
     if (next <= buf.maxsize && next <= buf.data.byteLength) {
@@ -182,13 +190,16 @@ export function SZ_GetSpace(buf: SizeBufLike, length: number): number {
   return getSpaceWithHandler(buf, length, null);
 }
 
-/** Appends `length` bytes from `data` (a string, `Uint8Array`, or array-like) to `buf`. */
-export function SZ_Write(
+/**
+ * Appends `length` bytes from `data` (a string, `Uint8Array`, or array-like) to `buf`.
+ * @see WinQuake/common.c SZ_Write
+ */
+export function szWrite(
   buf: SizeBufLike,
   data: string | ArrayLike<number>,
   length: number,
 ): void {
-  const offset = SZ_GetSpace(buf, length);
+  const offset = szGetSpace(buf, length);
   if (typeof data === "string") {
     for (let i = 0; i < length; i++) {
       buf.data[offset + i] = data.charCodeAt(i);
@@ -208,13 +219,16 @@ export function SZ_Write(
   }
 }
 
-/** Appends a NUL-terminated string to `buf`, overwriting a trailing NUL if present. */
-export function SZ_Print(buf: SizeBufLike, data: string): void {
+/**
+ * Appends a NUL-terminated string to `buf`, overwriting a trailing NUL if present.
+ * @see WinQuake/common.c SZ_Print
+ */
+export function szPrint(buf: SizeBufLike, data: string): void {
   const len = data.length + 1;
   if (buf.cursize > 0 && buf.data[buf.cursize - 1] === 0) {
     buf.cursize--;
   }
-  const offset = SZ_GetSpace(buf, len);
+  const offset = szGetSpace(buf, len);
   for (let i = 0; i < data.length; i++) {
     buf.data[offset + i] = data.charCodeAt(i);
   }

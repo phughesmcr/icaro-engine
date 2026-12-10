@@ -5,12 +5,12 @@ import { URL_SAFE } from "../../platform/trust.ts";
 import { PITCH } from "../common/engine_defs.ts";
 import { Cvar, cvarRegisterVariable } from "../console/cvar.ts";
 import {
-  AngleVectors,
-  DotProduct,
+  angleVectors,
+  dotProduct,
   M_PI,
-  VectorCopy,
-  VectorMA,
-  VectorSubtract,
+  vectorCopy,
+  vectorMA,
+  vectorSubtract,
 } from "../common/mathlib.ts";
 import { cl } from "./client.ts";
 import { r_refdef } from "../draw/render.ts";
@@ -94,12 +94,12 @@ export function TraceLine(
       _chase_trace,
     );
 
-    VectorCopy(_chase_trace.endpos, impact);
+    vectorCopy(_chase_trace.endpos, impact);
     return _chase_trace.fraction < 1;
   }
 
   // Fallback: just copy end to impact
-  VectorCopy(end, impact);
+  vectorCopy(end, impact);
   return false;
 }
 
@@ -112,7 +112,7 @@ export function Chase_Update(): void {
   const stop = _chase_stop;
 
   // if can't see player, reset
-  AngleVectors(cl.viewangles, forward, right, up);
+  angleVectors(cl.viewangles, forward, right, up);
 
   // calc exact destination
   for (let i = 0; i < 3; i++) {
@@ -126,20 +126,20 @@ export function Chase_Update(): void {
   // id never traces chase_dest, so the camera went through walls. Stop it
   // at the first wall between the eye and the ideal spot.
   TraceLine(r_refdef.vieworg, chase_dest, stop);
-  VectorCopy(stop, chase_dest);
+  vectorCopy(stop, chase_dest);
 
   // find the spot the player is looking at
-  VectorMA(r_refdef.vieworg, 4096, forward, dest);
+  vectorMA(r_refdef.vieworg, 4096, forward, dest);
   TraceLine(r_refdef.vieworg, dest, stop);
 
   // calculate pitch to look at the same spot from camera
-  VectorSubtract(stop, r_refdef.vieworg, stop);
-  let dist = DotProduct(stop, forward);
+  vectorSubtract(stop, r_refdef.vieworg, stop);
+  let dist = dotProduct(stop, forward);
   if (dist < 1) {
     dist = 1;
   }
   r_refdef.viewangles[PITCH] = -Math.atan(stop[2] / dist) / M_PI * 180;
 
   // move towards destination
-  VectorCopy(chase_dest, r_refdef.vieworg);
+  vectorCopy(chase_dest, r_refdef.vieworg);
 }

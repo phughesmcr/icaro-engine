@@ -9,8 +9,8 @@
 
 import type { Cvar } from "../console/cvar_registry.ts";
 import type { PrintFn } from "./con_print.ts";
-import { q_isspace } from "./parse.ts";
-import { unicode_translit_src } from "./unicode_translit.ts";
+import { qIsSpace } from "./parse.ts";
+import { unicodeTranslitSrc } from "./unicode_translit.ts";
 
 const QCHAR_BOX = 11;
 
@@ -43,9 +43,9 @@ function ensureUnicodeTranslit(): Uint8Array {
 
   const table = new Uint8Array(65536 * 2);
 
-  for (let i = 0; i < unicode_translit_src.length; i++) {
-    const code = unicode_translit_src[i][0];
-    const remap = unicode_translit_src[i][1];
+  for (let i = 0; i < unicodeTranslitSrc.length; i++) {
+    const code = unicodeTranslitSrc[i][0];
+    const remap = unicodeTranslitSrc[i][1];
     table[code * 2] = remap.charCodeAt(0);
     table[code * 2 + 1] = remap.length > 1 ? remap.charCodeAt(1) : 0;
   }
@@ -74,8 +74,11 @@ function ensureUnicodeTranslit(): Uint8Array {
   return table;
 }
 
-/** Transliterates a UTF-8 string to Quake's 8-bit character encoding. */
-export function UTF8_ToQuake(src: string): string {
+/**
+ * Transliterates a UTF-8 string to Quake's 8-bit character encoding.
+ * @see Ironwail Quake/common.c UTF8_ToQuake
+ */
+export function utf8ToQuake(src: string): string {
   const len = src.length;
   let i = 0;
   while (i < len) {
@@ -282,13 +285,13 @@ export class LocalizationStore {
         }
       } else if (equals >= 0) {
         let keyEnd = equals;
-        while (keyEnd !== line && q_isspace(text.charCodeAt(keyEnd - 1))) {
+        while (keyEnd !== line && qIsSpace(text.charCodeAt(keyEnd - 1))) {
           keyEnd--;
         }
         const key = text.substring(line, keyEnd);
 
         let value = equals + 1;
-        while (value !== cursor && q_isspace(text.charCodeAt(value))) {
+        while (value !== cursor && qIsSpace(text.charCodeAt(value))) {
           value++;
         }
 
@@ -350,7 +353,7 @@ export class LocalizationStore {
 
         if (!trailingQuote) {
           let end = out.length;
-          while (end > 0 && q_isspace(out.charCodeAt(end - 1))) {
+          while (end > 0 && qIsSpace(out.charCodeAt(end - 1))) {
             end--;
           }
           out = out.substring(0, end);
@@ -358,7 +361,7 @@ export class LocalizationStore {
 
         numentries++;
         if (!entries.has(key)) {
-          entries.set(key, UTF8_ToQuake(out));
+          entries.set(key, utf8ToQuake(out));
         }
       }
 
@@ -498,10 +501,10 @@ export class LocalizationStore {
     return false;
   }
 
-  /** Formats `format` by substituting `{n}` placeholders via `getarg_fn`. */
+  /** Formats `format` by substituting `{n}` placeholders via `getArgFn`. */
   format<T = unknown>(
     format: string,
-    getarg_fn: (argindex: number, userdata: T) => string,
+    getArgFn: (argindex: number, userdata: T) => string,
     userdata: T,
   ): string {
     let out = "";
@@ -516,7 +519,7 @@ export class LocalizationStore {
 
       const argIndex = this.#argScratch.arg;
       const argEnd = this.#argScratch.end;
-      out += format.substring(run, i) + getarg_fn(argIndex, userdata);
+      out += format.substring(run, i) + getArgFn(argIndex, userdata);
       i = argEnd;
       run = i;
     }

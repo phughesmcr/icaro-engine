@@ -28,8 +28,8 @@ import {
   COM_SetUserFiles,
   COM_SetUserPaks,
 } from "../core/pak/pak.ts";
-import { COM_InitArgv, COM_SetContent } from "../core/common/com_args.ts";
-import { Con_SetPrintFunctions } from "../core/common/con_print.ts";
+import { comInitArgv, comSetContent } from "../core/common/com_args.ts";
+import { conSetPrintFunctions } from "../core/common/con_print.ts";
 import { sprintf } from "../core/console/sprintf.ts";
 import { cbufAddText } from "../core/console/cmd.ts";
 import {
@@ -60,7 +60,7 @@ import {
   Room_TickLength,
   Room_TicksDue,
 } from "../core/host/room_clock.ts";
-import { MSG_WriteByte, MSG_WriteString } from "../core/common/common.ts";
+import { msgWriteByte, msgWriteString } from "../core/common/common.ts";
 import { svc_print } from "../core/common/protocol_defs.ts";
 import { Mod_SetLoadClientAssets } from "../core/model/mod_shared.ts";
 import {
@@ -222,8 +222,8 @@ async function start(init: SW_Init): Promise<void> {
   }
 
   const argv = [...init.argv];
-  COM_SetContent(gameContent);
-  COM_InitArgv(argv);
+  comSetContent(gameContent);
+  comInitArgv(argv);
   COM_SetUserPaks(new Map(init.userPaks));
   COM_SetUserFiles(new Map(init.userFiles));
   for (const step of init.mounts) await mount(step);
@@ -249,7 +249,7 @@ async function start(init: SW_Init): Promise<void> {
   );
 
   // After Host_Init, which installs the console's own
-  Con_SetPrintFunctions(printf, dprintf);
+  conSetPrintFunctions(printf, dprintf);
   cvarSetChangeListener(cvarChanged);
   ready = true;
   post({ t: "ready" });
@@ -305,8 +305,8 @@ function tellJoiners(text: string): void {
     if (client.active !== true || client.spawned !== true) continue;
     const sock = client.netconnection;
     if (sock === null || sock.driver === 0) continue;
-    MSG_WriteByte(client.message, svc_print);
-    MSG_WriteString(client.message, text);
+    msgWriteByte(client.message, svc_print);
+    msgWriteString(client.message, text);
   }
 }
 

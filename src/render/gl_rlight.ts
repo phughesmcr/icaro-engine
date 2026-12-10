@@ -10,14 +10,14 @@ import {
 } from "../core/model/bsp_lightgrid.ts";
 import { SURF_DRAWTILED } from "../core/model/mod_types.ts";
 import {
-  DotProduct,
-  Length,
+  dotProduct,
   type Vec3Read,
-  VectorCopy,
-  VectorSubtract,
+  vectorCopy,
+  vectorLength,
+  vectorSubtract,
 } from "../core/common/mathlib.ts";
 import {
-  dlight_t,
+  DLight,
   MAX_DLIGHTS,
   MAX_LIGHTSTYLES,
 } from "../core/common/engine_defs.ts";
@@ -46,7 +46,7 @@ import type {
 } from "../core/draw/render_port.ts";
 
 // canonical definitions in engine_defs.js
-export { dlight_t, MAX_DLIGHTS };
+export { DLight, MAX_DLIGHTS };
 
 // Plane types for axial optimization
 const PLANE_X = 0;
@@ -228,18 +228,18 @@ function _getDlightCorona(index: number): THREE.Sprite {
 
 // Reach of a dynamic light: R_AddDynamicLights stops where rad - dist
 // falls to minlight.
-export function R_DlightDistance(light: dlight_t): number {
+export function R_DlightDistance(light: DLight): number {
   return light.radius - light.minlight;
 }
 
 function R_RenderDlight(
-  light: dlight_t,
+  light: DLight,
   dlightIndex: number,
 ): THREE.Sprite | null {
   const rad = light.radius * 0.35;
 
-  VectorSubtract(light.origin, r_origin, _dlightV);
-  if (Length(_dlightV) < rad) {
+  vectorSubtract(light.origin, r_origin, _dlightV);
+  if (vectorLength(_dlightV) < rad) {
     // view is inside the dlight - add screen blend, and no corona
     AddLightBlend(1, 0.5, 0, light.radius * 0.0003);
     return null;
@@ -336,7 +336,7 @@ export function R_RemoveDlights(): void {
  * marked, so the rest get no dynamic lightmap rebuilt. id marks them all.
  */
 export function R_MarkLights(
-  light: dlight_t,
+  light: DLight,
   num: number,
   node: mnode_t | mleaf_t,
   surfaces: msurface_t[],
@@ -347,7 +347,7 @@ export function R_MarkLights(
 
   // contents >= 0: a node, with a plane (C passes leaves as mnode_t * too)
   const splitplane = (node as mnode_t).plane!;
-  const dist = DotProduct(light.origin, splitplane.normal) - splitplane.dist;
+  const dist = dotProduct(light.origin, splitplane.normal) - splitplane.dist;
 
   // a node's children are never NULL (Mod_LoadNodes)
   if (dist > light.radius) {
@@ -486,8 +486,8 @@ function RecursiveLightPoint(
       back = end[2] - plane.dist;
       break;
     default:
-      front = DotProduct(start, plane.normal) - plane.dist;
-      back = DotProduct(end, plane.normal) - plane.dist;
+      front = dotProduct(start, plane.normal) - plane.dist;
+      back = dotProduct(end, plane.normal) - plane.dist;
       break;
   }
 
@@ -527,7 +527,7 @@ function RecursiveLightPoint(
   }
 
   // check for impact on this node
-  VectorCopy(mid, lightspot);
+  vectorCopy(mid, lightspot);
   r_state.lightplane = plane;
 
   const surfStart = (node as mnode_t).firstsurface;
@@ -545,8 +545,8 @@ function RecursiveLightPoint(
     // r_light.c RecursiveLightPoint declares s, t, ds and dt as int, so the
     // assignment truncates toward zero (`| 0`), as Ironwail's (int) casts do.
     const lmvecs = surf.lmvecs ?? tex.vecs;
-    const s = (DotProduct(mid, lmvecs[0]) + lmvecs[0][3]) | 0;
-    const t = (DotProduct(mid, lmvecs[1]) + lmvecs[1][3]) | 0;
+    const s = (dotProduct(mid, lmvecs[0]) + lmvecs[0][3]) | 0;
+    const t = (dotProduct(mid, lmvecs[1]) + lmvecs[1][3]) | 0;
 
     if (s < surf.texturemins[0] || t < surf.texturemins[1]) {
       continue;
@@ -564,8 +564,8 @@ function RecursiveLightPoint(
     // Overlapping surfaces with mixed lighting data made models pitch
     // black in lit areas, so look on for a lit surface within 8 units.
     const sp = surf.plane!; // and a plane (Mod_LoadFaces)
-    const sfront = DotProduct(_lightRayOrg, sp.normal) - sp.dist;
-    const sback = DotProduct(end, sp.normal) - sp.dist;
+    const sfront = dotProduct(_lightRayOrg, sp.normal) - sp.dist;
+    const sback = dotProduct(end, sp.normal) - sp.dist;
     const dx = end[0] - _lightRayOrg[0];
     const dy = end[1] - _lightRayOrg[1];
     const dz = end[2] - _lightRayOrg[2];

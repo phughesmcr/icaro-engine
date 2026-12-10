@@ -19,8 +19,8 @@ import {
   COM_ListFiles,
   COM_SetLooseFileBasePaths,
 } from "../../src/core/pak/pak.ts";
-import { COM_InitArgv } from "../../src/core/common/common.ts";
-import { Memory_Init } from "../../src/core/common/zone.ts";
+import { comInitArgv } from "../../src/core/common/common.ts";
+import { memoryInit } from "../../src/core/common/zone.ts";
 import { Mod_SetLoadClientAssets } from "../../src/core/model/mod_shared.ts";
 import { Mod_ForName, Mod_Init } from "../../src/core/model/model.ts";
 import {
@@ -50,8 +50,8 @@ globalThis.__ICARO_QUIET_LOGS = true;
 console.log = () => {};
 console.debug = () => {};
 
-COM_InitArgv(["nav_build"]);
-Memory_Init();
+comInitArgv(["nav_build"]);
+memoryInit();
 Mod_Init();
 Mod_SetLoadClientAssets(false); // no .lit or MD5 replacements
 if (await COM_AddPakSequence(GD_PAK_PATH) === 0) {

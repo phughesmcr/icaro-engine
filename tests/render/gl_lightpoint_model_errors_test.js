@@ -119,7 +119,7 @@ function buildBspWithTexture(width, height) {
 }
 
 Deno.test("a texture that is not 16 aligned loads with a warning", async () => {
-  const { Con_SetPrintFunctions } = await import(
+  const { conSetPrintFunctions } = await import(
     "../../src/core/common/common.ts"
   );
   // QuakeSpasm and Ironwail gl_model.c Mod_LoadTextures: Con_Warning, after
@@ -136,7 +136,7 @@ Deno.test("a texture that is not 16 aligned loads with a warning", async () => {
     const mod = model_mod.Mod_ForName(name, true);
     return { mod: mod, text: printed.join("") };
   };
-  Con_SetPrintFunctions((msg) => printed.push(msg), () => {});
+  conSetPrintFunctions((msg) => printed.push(msg), () => {});
   try {
     for (const [width, height] of [[24, 8], [20, 12]]) {
       const { mod, text } = load(width, height);
@@ -164,7 +164,7 @@ Deno.test("a texture that is not 16 aligned loads with a warning", async () => {
       throw new Error("24x0 warnings: " + zero.text);
     }
   } finally {
-    Con_SetPrintFunctions(null, null);
+    conSetPrintFunctions(null, null);
   }
 });
 

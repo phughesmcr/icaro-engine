@@ -27,7 +27,7 @@ import {
   HostStall_TickFrame,
 } from "../../../src/platform/browser/host_hidden.ts";
 import { dynres_state } from "../../../src/render/vid_dynres.ts";
-import { sizebuf_t, SZ_Alloc } from "../../../src/core/common/common.ts";
+import { SizeBuf, szAlloc } from "../../../src/core/common/common.ts";
 import { svc_print } from "../../../src/games/shared/protocol.ts";
 import { svs } from "../../../src/core/server/server.ts";
 import {
@@ -309,8 +309,8 @@ Deno.test("HostHidden: hosting holds the wake lock and drives hidden frames", as
       spawned: true,
       netconnection: { driver: 2 },
     };
-    joiner.message = new sizebuf_t();
-    SZ_Alloc(joiner.message, 64);
+    joiner.message = new SizeBuf();
+    szAlloc(joiner.message, 64);
     const saved = { maxclients: svs.maxclients, clients: svs.clients };
     svs.maxclients = 1;
     svs.clients = [joiner];
@@ -338,8 +338,8 @@ Deno.test("HostHidden: hosting holds the wake lock and drives hidden frames", as
 
 Deno.test("HostHidden_TellJoiners: spawned remote clients only", () => {
   const make = (active, spawned, driver) => {
-    const message = new sizebuf_t();
-    SZ_Alloc(message, 64);
+    const message = new SizeBuf();
+    szAlloc(message, 64);
     return {
       active,
       spawned,

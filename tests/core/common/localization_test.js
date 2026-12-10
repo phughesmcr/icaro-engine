@@ -8,7 +8,7 @@ import * as common from "../../../src/core/common/common.ts";
 import * as loc from "../../../src/core/common/loc.ts";
 import {
   LocalizationStore,
-  UTF8_ToQuake,
+  utf8ToQuake,
 } from "../../../src/core/common/loc_store.ts";
 import { cvarSet, cvarVariableString } from "../../../src/core/console/cvar.ts";
 import { COM_AddPack } from "../../../src/core/pak/pak.ts";
@@ -34,7 +34,7 @@ const format = (fmt, args) =>
   String(fmt).replace(/%[sd]/g, () => String(args.shift()));
 const printed = [];
 const dprinted = [];
-common.Con_SetPrintFunctions(
+common.conSetPrintFunctions(
   (fmt, ...args) => printed.push(format(fmt, args)),
   (fmt, ...args) => dprinted.push(format(fmt, args)),
 );
@@ -115,19 +115,19 @@ function addPack(filename, files) {
   COM_AddPack({ filename, files: dir, data: data.buffer });
 }
 
-// Loads the fixture through LOC_Init; returns a restore function
+// Loads the fixture through locInit; returns a restore function
 function useLanguage(lang) {
   mountFixtures();
-  loc.LOC_Init();
+  loc.locInit();
   const saved = cvarVariableString("language");
   cvarSet("language", lang);
   printed.length = 0;
   dprinted.length = 0;
-  loc.LOC_GetRawString("$"); // loads the new language now
+  loc.locGetRawString("$"); // loads the new language now
 
   return () => {
     cvarSet("language", saved);
-    loc.LOC_Shutdown();
+    loc.locShutdown();
   };
 }
 
@@ -202,7 +202,7 @@ Deno.test("LOC_LoadFile parses quotes, escapes, comments, BOM and CRLF as Ironwa
   const restore = useLanguage("zztest");
 
   try {
-    const get = loc.LOC_GetRawString;
+    const get = loc.locGetRawString;
     assertEqual(
       get("$qc_item_health"),
       "You receive {0} health\n",
@@ -232,12 +232,12 @@ Deno.test("LOC_LoadFile parses quotes, escapes, comments, BOM and CRLF as Ironwa
     assertEqual(get("$QC_NAME"), null, "case-sensitive");
     assertEqual(get("/ malformed comment"), null, "malformed comment skipped");
     assertEqual(
-      loc.LOC_GetString("$qc_missing"),
+      loc.locGetString("$qc_missing"),
       "$qc_missing",
       "GetString passes unknown keys through",
     );
     assertEqual(
-      loc.LOC_GetString("You got $qc_name"),
+      loc.locGetString("You got $qc_name"),
       "You got $qc_name",
       "only whole strings are keys",
     );
@@ -259,24 +259,24 @@ Deno.test("LOC_LoadFile parses quotes, escapes, comments, BOM and CRLF as Ironwa
 });
 
 Deno.test("UTF8_ToQuake maps Quake glyphs, two-character transliterations and astral code points", () => {
-  assertEqual(UTF8_ToQuake("abc"), "abc", "ASCII");
-  assertEqual(UTF8_ToQuake("Æ"), "AE", "two characters");
+  assertEqual(utf8ToQuake("abc"), "abc", "ASCII");
+  assertEqual(utf8ToQuake("Æ"), "AE", "two characters");
   assertEqual(
-    UTF8_ToQuake("←"),
+    utf8ToQuake("←"),
     String.fromCharCode(127),
     "Quake glyph, uncoloured copy wins",
   );
   assertEqual(
-    UTF8_ToQuake("•"),
+    utf8ToQuake("•"),
     String.fromCharCode(133),
     "coloured-only Quake glyph",
   );
   assertEqual(
-    UTF8_ToQuake("\u{1F600}"),
+    utf8ToQuake("\u{1F600}"),
     String.fromCharCode(11),
     "outside the BMP",
   );
-  assertEqual(UTF8_ToQuake("Ж"), "Zh", "Cyrillic");
+  assertEqual(utf8ToQuake("Ж"), "Zh", "Cyrillic");
 });
 
 Deno.test("UTF8_ToQuake fast-paths pure ASCII, maps embedded NUL to QCHAR_BOX, and handles BMP and surrogate pairs", () => {
@@ -285,28 +285,28 @@ Deno.test("UTF8_ToQuake fast-paths pure ASCII, maps embedded NUL to QCHAR_BOX, a
   // Pure ASCII (code units 1..127) returns the exact input string unchanged
   const ascii = "Hello, Quake!\t\n\x01\x7f";
   assertEqual(
-    Object.is(UTF8_ToQuake(ascii), ascii),
+    Object.is(utf8ToQuake(ascii), ascii),
     true,
     "ASCII fast path returns input",
   );
-  assertEqual(UTF8_ToQuake(""), "", "empty string");
+  assertEqual(utf8ToQuake(""), "", "empty string");
 
   // Embedded NUL (code point 0) bypasses the fast path and maps to QCHAR_BOX
-  assertEqual(UTF8_ToQuake("\0"), box, "bare NUL -> QCHAR_BOX");
+  assertEqual(utf8ToQuake("\0"), box, "bare NUL -> QCHAR_BOX");
   assertEqual(
-    UTF8_ToQuake("a\0b"),
+    utf8ToQuake("a\0b"),
     "a" + box + "b",
     "embedded NUL -> QCHAR_BOX",
   );
 
   // Mixed ASCII prefix + BMP non-ASCII + astral surrogate pair + ASCII suffix
   assertEqual(
-    UTF8_ToQuake("ok Café \u{1F600}\u{1F680}!"),
+    utf8ToQuake("ok Café \u{1F600}\u{1F680}!"),
     "ok Cafe " + box + box + "!",
     "mixed ASCII, BMP non-ASCII, and consecutive astral surrogate pairs",
   );
   assertEqual(
-    UTF8_ToQuake("Æ\0←\u{1D11E}z"),
+    utf8ToQuake("Æ\0←\u{1D11E}z"),
     "AE" + box + String.fromCharCode(127) + box + "z",
     "two-char translit, NUL, Quake glyph, astral musical symbol, trailing ASCII",
   );
@@ -366,10 +366,10 @@ Deno.test("sprint, centerprint and WriteString send the resolved text", () => {
   const savedClients = svs.clients;
 
   try {
-    const message = new common.sizebuf_t();
-    common.SZ_Alloc(message, 256);
-    const datagram = new common.sizebuf_t();
-    common.SZ_Alloc(datagram, 256);
+    const message = new common.SizeBuf();
+    common.szAlloc(message, 256);
+    const datagram = new common.SizeBuf();
+    common.szAlloc(datagram, 256);
     svs.maxclients = 1;
     svs.clients = [{ message }];
     server_context.sv = {
@@ -415,12 +415,12 @@ Deno.test("With no strings loaded, prints are unchanged (shareware)", () => {
 
   try {
     assertEqual(
-      loc.LOC_GetRawString("$qc_item_health"),
+      loc.locGetRawString("$qc_item_health"),
       null,
       "nothing loaded",
     );
     assertEqual(
-      loc.LOC_HasPlaceholders("a{}b"),
+      loc.locHasPlaceholders("a{}b"),
       false,
       "no placeholders without strings",
     );
@@ -442,24 +442,24 @@ Deno.test('Changing "language" reloads the strings at the next lookup', () => {
 
   try {
     assertEqual(
-      loc.LOC_GetString("$qc_item_health"),
+      loc.locGetString("$qc_item_health"),
       "You receive {0} health\n",
       "first language",
     );
     cvarSet("language", "zzother");
     assertEqual(
-      loc.LOC_GetString("$qc_item_health"),
+      loc.locGetString("$qc_item_health"),
       "Other {0}",
       "second language",
     );
     assertEqual(
-      loc.LOC_GetString("$qc_name"),
+      loc.locGetString("$qc_name"),
       "$qc_name",
       "old strings dropped",
     );
     cvarSet("language", "zzempty");
     assertEqual(
-      loc.LOC_GetString("$qc_item_health"),
+      loc.locGetString("$qc_item_health"),
       "$qc_item_health",
       "a file with no entries loads nothing",
     );
@@ -477,7 +477,7 @@ Deno.test("LOC_Load adds the mod's loc_<language>_mod.txt to the base strings", 
   const restore = useLanguage("zzmod");
 
   try {
-    const get = loc.LOC_GetRawString;
+    const get = loc.locGetRawString;
     assertEqual(get("$qc_base"), "Base", "base strings kept");
     assertEqual(get("$qc_shared"), "From mod", "the mod's string wins");
     assertEqual(get("$qc_new"), "Mod only", "first duplicate in the mod wins");

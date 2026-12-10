@@ -95,21 +95,21 @@ export interface MissionPack {
 /**
  * What the engine must know of the content before a pak is mounted. Not part of
  * GameModule: it belongs to the data, whichever module runs on it. The entry
- * point installs it with COM_SetContent, before COM_InitArgv.
+ * point installs it with comSetContent, before comInitArgv.
  */
 export interface GameContent {
   /** In mount order. With one on, the active weapon is sent as a bit number. */
   readonly missionPacks: readonly MissionPack[];
   /**
    * The picture only the registered version has, as big-endian words
-   * (COM_CheckRegistered), or null for content with no such version
+   * (comCheckRegistered), or null for content with no such version
    */
   readonly registeredPic: {
     readonly path: string;
     readonly words: Uint16Array;
   } | null;
   /**
-   * COM_InitArgv: the game directories the arguments mount, in lower case, for
+   * comInitArgv: the game directories the arguments mount, in lower case, for
    * the game's own flags
    */
   readonly setGameDirs: (dirs: readonly string[]) => void;

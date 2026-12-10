@@ -65,10 +65,10 @@ import {
   svc_spawnstatic2,
 } from "../../../src/core/common/protocol_defs.ts";
 import { ProgsWriter } from "../../support/synthetic_progs.js";
-import { msg_state } from "../../../src/core/common/msg_state.ts";
-import { com_args_state } from "../../../src/core/common/com_args_state.ts";
+import { msgState } from "../../../src/core/common/msg_state.ts";
+import { comArgsState } from "../../../src/core/common/com_args_state.ts";
 import { Room_Build, Room_Parse } from "../../../base/gen/room.js";
-import { sizebuf_t, SZ_Alloc } from "../../../src/core/common/common.ts";
+import { SizeBuf, szAlloc } from "../../../src/core/common/common.ts";
 import { MAX_LIGHTSTYLES } from "../../../src/games/quake/quakedef.ts";
 import { PF_Format5_1f } from "../../../src/core/progs/pr_print.ts";
 import "../../../src/core/server/sv_phys.ts";
@@ -356,7 +356,7 @@ Deno.test("SV_FindTouchedLeafs_flat matches the object-tree walk", () => {
 // server sends svc_localsound to one client, which plays the sound locally.
 const printed = [];
 
-common.Con_SetPrintFunctions(
+common.conSetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
       args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),
@@ -402,7 +402,7 @@ function localsound(entnum, sample, left = null) {
     svs.maxclients = 2;
     svs.clients = [new server.client_t(), new server.client_t()];
     for (const client of svs.clients) {
-      common.SZ_Alloc(client.message, 16);
+      common.szAlloc(client.message, 16);
       if (left !== null) {
         client.message.cursize = client.message.maxsize - left;
       }
@@ -490,25 +490,25 @@ Deno.test("the client parses svc_localsound and goes on to the next message", ()
     maxsize: net.net_message.maxsize,
     cursize: net.net_message.cursize,
   };
-  const savedCommon = msg_state.net_message;
+  const savedCommon = msgState.net_message;
   const savedPrecache = cl.sound_precache[2];
   try {
-    msg_state.net_message = net.net_message;
+    msgState.net_message = net.net_message;
     net.net_message.data = new Uint8Array(64);
     net.net_message.maxsize = 64;
 
     // a precached sound: sLocalSound returns at once, as sound isn't started
     cl.sound_precache[2] = { name: "items/r_item1.wav" };
-    common.SZ_Clear(net.net_message);
-    common.MSG_WriteByte(net.net_message, svc_localsound);
-    common.MSG_WriteByte(net.net_message, 0);
-    common.MSG_WriteByte(net.net_message, 2);
-    common.MSG_WriteByte(net.net_message, svc_localsound);
-    common.MSG_WriteByte(net.net_message, 0);
-    common.MSG_WriteByte(net.net_message, 3);
+    common.szClear(net.net_message);
+    common.msgWriteByte(net.net_message, svc_localsound);
+    common.msgWriteByte(net.net_message, 0);
+    common.msgWriteByte(net.net_message, 2);
+    common.msgWriteByte(net.net_message, svc_localsound);
+    common.msgWriteByte(net.net_message, 0);
+    common.msgWriteByte(net.net_message, 3);
     printed.length = 0;
     CL_ParseServerMessage();
-    assertEqual(msg_state.msg_readcount, 6, "read both messages");
+    assertEqual(msgState.msgReadCount, 6, "read both messages");
     assertEqual(
       printed.join(""),
       "CL_ParseLocalSound: sound_num 3 not precached\n",
@@ -519,7 +519,7 @@ Deno.test("the client parses svc_localsound and goes on to the next message", ()
     net.net_message.data = saved.data;
     net.net_message.maxsize = saved.maxsize;
     net.net_message.cursize = saved.cursize;
-    msg_state.net_message = savedCommon;
+    msgState.net_message = savedCommon;
   }
 });
 
@@ -628,7 +628,7 @@ Deno.test("precache_model loads a brush model over 32k in a subdirectory of maps
     [SUB_MODEL, brush],
     [WORLD, new Uint8Array(40000)],
   ]);
-  const wasModified = com_args_state.com_modified;
+  const wasModified = comArgsState.comModified;
   const realFetch = globalThis.fetch;
   COM_SetLazyPakSize(0);
   globalThis.fetch = stubFetch(pak);
@@ -642,7 +642,7 @@ Deno.test("precache_model loads a brush model over 32k in a subdirectory of maps
   } finally {
     COM_SetLazyPakSize(COM_LAZY_PAK_SIZE);
     globalThis.fetch = realFetch;
-    com_args_state.com_modified = wasModified; // test paks are not the original pak0
+    comArgsState.comModified = wasModified; // test paks are not the original pak0
   }
 });
 
@@ -681,7 +681,7 @@ Deno.test("ED_LoadFromFile prefers spawnfunc_ functions and spawns detail entiti
     svFields: Object.assign({}, sv),
     maxclients: svs.maxclients,
   };
-  const wasModified = com_args_state.com_modified;
+  const wasModified = comArgsState.comModified;
   const realFetch = globalThis.fetch;
   COM_SetLazyPakSize(0);
   globalThis.fetch = stubFetch(makePak([[ROOM, room]]), url);
@@ -703,8 +703,8 @@ Deno.test("ED_LoadFromFile prefers spawnfunc_ functions and spawns detail entiti
     sv.worldmodel = Mod_ForName(ROOM, true);
     sv.model_precache = [""];
     sv.models = [null];
-    const signon = new common.sizebuf_t();
-    common.SZ_Alloc(signon, 4000);
+    const signon = new common.SizeBuf();
+    common.szAlloc(signon, 4000);
     sv.signon = signon;
     sv.signon_buffers = [signon];
     sv.num_signon_buffers = 1;
@@ -741,7 +741,7 @@ Deno.test("ED_LoadFromFile prefers spawnfunc_ functions and spawns detail entiti
   } finally {
     COM_SetLazyPakSize(COM_LAZY_PAK_SIZE);
     globalThis.fetch = realFetch;
-    com_args_state.com_modified = wasModified;
+    comArgsState.comModified = wasModified;
     progs.pr_profile.headerCrc = saved.crc;
     qcvm.pr_functions = saved.functions;
     progs.PR_SetStatements(saved.statements);
@@ -806,8 +806,8 @@ Deno.test("PF_lightstyle ignores out-of-range styles", () => {
   const oldMaxclients = svs.maxclients;
 
   try {
-    const message = new sizebuf_t();
-    SZ_Alloc(message, 64);
+    const message = new SizeBuf();
+    szAlloc(message, 64);
     server_context.sv = sv;
     sv.state = ss_active;
     sv.lightstyles = new Array(MAX_LIGHTSTYLES).fill(null);
@@ -1412,8 +1412,8 @@ Deno.test("te_particlerain sends the box, velocity, count and colour", () => {
   try {
     const globals = new Float32Array(64);
     qcvm.pr_globals_float = globals;
-    const datagram = new common.sizebuf_t();
-    common.SZ_Alloc(datagram, 256);
+    const datagram = new common.SizeBuf();
+    common.szAlloc(datagram, 256);
     server_context.sv = { datagram };
 
     // parms are three globals apart, from 4
@@ -1424,22 +1424,22 @@ Deno.test("te_particlerain sends the box, velocity, count and colour", () => {
     globals[16] = 15;
     rain();
 
-    const expected = new common.sizebuf_t();
-    common.SZ_Alloc(expected, 256);
-    common.MSG_WriteByte(expected, 23); // svc_temp_entity
-    common.MSG_WriteByte(expected, 55); // TEDP_PARTICLERAIN
+    const expected = new common.SizeBuf();
+    common.szAlloc(expected, 256);
+    common.msgWriteByte(expected, 23); // svc_temp_entity
+    common.msgWriteByte(expected, 55); // TEDP_PARTICLERAIN
     for (const c of [-64, -32, 100, 64, 32, 200, 0, 0, -600]) {
-      common.MSG_WriteCoord(expected, c);
+      common.msgWriteCoord(expected, c);
     }
-    common.MSG_WriteShort(expected, 65535);
-    common.MSG_WriteByte(expected, 15);
+    common.msgWriteShort(expected, 65535);
+    common.msgWriteByte(expected, 15);
     assertEqual(
       datagram.data.subarray(0, datagram.cursize).join(","),
       expected.data.subarray(0, expected.cursize).join(","),
       "message",
     );
 
-    common.SZ_Clear(datagram);
+    common.szClear(datagram);
     globals[13] = 0;
     rain();
     assertEqual(datagram.cursize, 0, "a count below 1 sends nothing");

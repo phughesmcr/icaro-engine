@@ -1,7 +1,7 @@
 /**
  * Command-line and registration state defined by `common.c` / `common.h`:
- * `com_argc`, `com_argv`, `com_modified`, `com_cmdline`, `mission_pack`,
- * `static_registered`, and the `"registered"` / `"cmdline"` cvars.
+ * `comArgc`, `comArgv`, `comModified`, `comCmdLine`, `missionPack`,
+ * `staticRegistered`, and the `"registered"` / `"cmdline"` cvars.
  *
  * Imports only types so any module can import it without altering module load
  * order. Quake-specific pack flags (`rogue`, `hipnotic`, `standard_quake`) live
@@ -16,41 +16,56 @@ import type { Cvar } from "../console/cvar_registry.ts";
 import type { GameContent } from "../game/game_module.ts";
 
 /** Command-line and registration globals (WinQuake `common.c` / `common.h`). */
-export interface com_args_state_t {
-  /** Number of entries in `com_argv`. */
-  com_argc: number;
-  /** Command-line arguments with the program name first, as in C. */
-  com_argv: readonly string[];
-  /** Active entry point's game content metadata, or null without any (`COM_SetContent`). */
+export interface ComArgsState {
+  /**
+   * Number of entries in `comArgv`.
+   * @see WinQuake/common.c com_argc
+   */
+  comArgc: number;
+  /**
+   * Command-line arguments with the program name first, as in C.
+   * @see WinQuake/common.c com_argv
+   */
+  comArgv: readonly string[];
+  /** Active entry point's game content metadata, or null without any (`comSetContent`). */
   content: GameContent | null;
   /** True when one of the content's mission packs is active (C: `!standard_quake`). */
-  mission_pack: boolean;
-  /** Set by `COM_LoadPackFile` when a pak's directory is not id's `pak0`. */
-  com_modified: boolean;
-  /** `com_argv` joined with spaces, truncated to `CMDLINE_LENGTH - 1` characters. */
-  com_cmdline: string;
-  /** `"registered"` cvar, created by `COM_Init`. */
+  missionPack: boolean;
+  /**
+   * Set by `COM_LoadPackFile` when a pak's directory is not id's `pak0`.
+   * @see WinQuake/common.c com_modified
+   */
+  comModified: boolean;
+  /**
+   * `comArgv` joined with spaces, truncated to `CMDLINE_LENGTH - 1` characters.
+   * @see WinQuake/common.c com_cmdline
+   */
+  comCmdLine: string;
+  /** `"registered"` cvar, created by `comInit`. */
   registered: Cvar | null;
-  /** `"cmdline"` cvar, created by `COM_Init`. */
+  /** `"cmdline"` cvar, created by `comInit`. */
   cmdline: Cvar | null;
-  /** Startup registration flag set by `COM_CheckRegistered`. */
-  static_registered: number;
+  /**
+   * Startup registration flag set by `comCheckRegistered`.
+   * @see WinQuake/common.c static_registered
+   */
+  staticRegistered: number;
 }
 
-/** Creates a fresh, default-initialised `com_args_state_t` instance. */
-export function createComArgsState(): com_args_state_t {
+/** Creates a fresh, default-initialised `ComArgsState` instance. */
+export function createComArgsState(): ComArgsState {
   return {
-    com_argc: 0,
-    com_argv: [],
+    comArgc: 0,
+    comArgv: [],
     content: null,
-    mission_pack: false,
-    com_modified: false,
-    com_cmdline: "",
+    missionPack: false,
+    comModified: false,
+    comCmdLine: "",
     registered: null,
     cmdline: null,
-    static_registered: 1,
+    staticRegistered: 1,
   };
 }
 
 /** The command-line state (WinQuake `common.c` globals). */
-export const com_args_state: com_args_state_t = createComArgsState();
+export const comArgsState: ComArgsState = createComArgsState();

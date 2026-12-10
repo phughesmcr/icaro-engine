@@ -15,7 +15,7 @@ and names, not structure").
   demo and save formats do not change.
 - **A new check is a behaviour change**: one that rejects content `dev` accepts
   needs a reference that rejects it too, or a reason in a comment and the PR
-  body. Damaged content raises `COM_HostError`, not `Sys_Error`, unless the
+  body. Damaged content raises `comHostError`, not `Sys_Error`, unless the
   reference's own check is fatal.
 - **No `src/` layer regressions**: every refactor respects the five layers
   (`platform/`, `core/`, `render/`, `games/`, `app/`) checked by
@@ -48,8 +48,8 @@ Deferred or excluded options:
 ## Idiomatic TypeScript conventions
 
 1. **Preserve V8 layouts with `declare` on hot structs**: classes instantiated
-   frequently or populated from plain descriptors (`cvar_t`, `edict_t`,
-   `entity_t`, BSP/model structs) keep `declare` field declarations so TS emits
+   frequently or populated from plain descriptors (`Cvar`, `edict_t`,
+   `Entity`, BSP/model structs) keep `declare` field declarations so TS emits
    no `defineProperty` initializers that perturb hidden classes or clobber
    descriptor fields.
 2. **Zero hot-path allocations (Golden Rule #4)**: pre-allocate module-level

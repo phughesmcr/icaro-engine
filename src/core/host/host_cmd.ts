@@ -22,18 +22,18 @@ import {
 } from "../../platform/ports/storage_port.ts";
 import {
   ComParser,
-  Con_Warning,
   conDPrintf,
   conPrintf,
-  MSG_WriteAngle,
-  MSG_WriteByte,
-  MSG_WriteFloat,
-  MSG_WriteLong,
-  MSG_WriteShort,
-  MSG_WriteString,
-  SZ_Clear,
+  conWarning,
+  msgWriteAngle,
+  msgWriteByte,
+  msgWriteFloat,
+  msgWriteLong,
+  msgWriteShort,
+  msgWriteString,
+  szClear,
 } from "../common/common.ts";
-import { COM_StripExtension } from "../common/path.ts";
+import { comStripExtension } from "../common/path.ts";
 import {
   SV_RATE_DEFAULT,
   SV_RATE_MAX,
@@ -48,7 +48,7 @@ import {
   svc_updatename,
   svc_updatestat,
 } from "../common/protocol_defs.ts";
-import { Q_atof, Q_atoi } from "../common/common.ts";
+import { qAtof, qAtoi } from "../common/common.ts";
 import {
   MAX_LIGHTSTYLES,
   SAVEGAME_COMMENT_LENGTH,
@@ -141,8 +141,8 @@ import {
   COM_ListMaps,
   COM_SearchPathLines,
 } from "../pak/pak.ts";
-import { COM_GameDirArgs, COM_IsMissionPack } from "../common/com_args.ts";
-import { com_args_state } from "../common/com_args_state.ts";
+import { comGameDirArgs, comIsMissionPack } from "../common/com_args.ts";
+import { comArgsState } from "../common/com_args_state.ts";
 import { mod_alias, type model_t } from "../model/mod_types.ts";
 import { Mod_Extradata, Mod_ForName, Mod_Print } from "../model/model.ts";
 import { Host_CommandClient, host_state } from "./host_state.ts";
@@ -628,7 +628,7 @@ export function Host_ClientMapName(cl: ClientState): string {
   if (name.startsWith("maps/")) {
     name = name.substring(5);
   }
-  return COM_StripExtension(name);
+  return comStripExtension(name);
 }
 
 // Ironwail host_cmd.c FileList_Print. Not ported: the map descriptions and the
@@ -746,7 +746,7 @@ export function Host_GameSettled(): Promise<void> {
 
 /** The game directory loaded after id1, or "id1" */
 export function Host_GameName(): string {
-  const dirs = COM_GameDirArgs(com_args_state.com_argv);
+  const dirs = comGameDirArgs(comArgsState.comArgv);
   return dirs.length > 0 ? dirs[dirs.length - 1] : "id1";
 }
 
@@ -757,7 +757,7 @@ export function Host_GameName(): string {
  * with no registered version
  */
 function Host_GameNeedsRegistered(): boolean {
-  const { content, registered } = com_args_state;
+  const { content, registered } = comArgsState;
   if (content === null || content.registeredPic === null) return false;
   return (registered === null || registered.value === 0) &&
     COM_BaseIsOwnData() === false;
@@ -809,7 +809,7 @@ function Host_Game_f(): void {
     }
     const lower = p.toLowerCase();
     if (lower === "id1") continue; // always there
-    if (COM_IsMissionPack(lower)) p = lower;
+    if (comIsMissionPack(lower)) p = lower;
     if (COM_GameDirIsValid(p) === false) {
       conPrintf('No such game directory "%s"\n', p);
       return;
@@ -824,7 +824,7 @@ function Host_Game_f(): void {
     seen.add(lower);
     return true;
   });
-  const current = COM_GameDirArgs(com_args_state.com_argv);
+  const current = comGameDirArgs(comArgsState.comArgv);
   if (dirs.join(";").toLowerCase() === current.join(";").toLowerCase()) {
     conPrintf('"game" is already "%s"\n', Host_GameName());
     return;
@@ -1218,12 +1218,12 @@ function Host_Name_f() {
   }
 
   // Send notification to all clients
-  MSG_WriteByte(sv.reliable_datagram, svc_updatename);
-  MSG_WriteByte(
+  msgWriteByte(sv.reliable_datagram, svc_updatename);
+  msgWriteByte(
     sv.reliable_datagram,
     svs.clients.indexOf(host_client),
   );
-  MSG_WriteString(sv.reliable_datagram, host_client.name);
+  msgWriteString(sv.reliable_datagram, host_client.name);
 }
 
 function Host_Pause_f() {
@@ -1266,8 +1266,8 @@ function Host_Pause_f() {
     }
 
     // send notification to all clients
-    MSG_WriteByte(sv.reliable_datagram, svc_setpause);
-    MSG_WriteByte(sv.reliable_datagram, sv.paused);
+    msgWriteByte(sv.reliable_datagram, svc_setpause);
+    msgWriteByte(sv.reliable_datagram, sv.paused);
   }
 }
 
@@ -1419,7 +1419,7 @@ function Host_Rate_f() {
 
   const rate = Math.min(
     SV_RATE_MAX,
-    Math.max(SV_RATE_MIN, Q_atoi(cmdArgv(1))),
+    Math.max(SV_RATE_MIN, qAtoi(cmdArgv(1))),
   );
   if (client_side) {
     cvarSetValue("_cl_rate", rate);
@@ -1478,12 +1478,12 @@ function Host_Color_f() {
   host_client.edict!.v.team = bottom + 1;
 
   // send notification to all clients
-  MSG_WriteByte(sv.reliable_datagram, svc_updatecolors);
-  MSG_WriteByte(
+  msgWriteByte(sv.reliable_datagram, svc_updatecolors);
+  msgWriteByte(
     sv.reliable_datagram,
     svs.clients.indexOf(host_client),
   );
-  MSG_WriteByte(sv.reliable_datagram, host_client.colors);
+  msgWriteByte(sv.reliable_datagram, host_client.colors);
 }
 
 function Host_Kill_f() {
@@ -1530,7 +1530,7 @@ function Host_God_f() {
       }
       break;
     case 2:
-      if (Q_atof(cmdArgv(1)) !== 0) {
+      if (qAtof(cmdArgv(1)) !== 0) {
         host_state.sv_player!.v.flags = (host_state.sv_player!.v.flags | 0) |
           FL_GODMODE;
         SV_ClientPrintf(host_client, "godmode ON\n");
@@ -1570,7 +1570,7 @@ function Host_Notarget_f() {
       }
       break;
     case 2:
-      if (Q_atof(cmdArgv(1)) !== 0) {
+      if (qAtof(cmdArgv(1)) !== 0) {
         host_state.sv_player!.v.flags = (host_state.sv_player!.v.flags | 0) |
           FL_NOTARGET;
         SV_ClientPrintf(host_client, "notarget ON\n");
@@ -1643,7 +1643,7 @@ function Host_CheatArgument(toggled: boolean, usage: string): boolean | null {
     case 1:
       return toggled;
     case 2:
-      return Q_atof(cmdArgv(1)) !== 0;
+      return qAtof(cmdArgv(1)) !== 0;
     default:
       conPrintf(usage);
       return null;
@@ -1694,12 +1694,12 @@ function Host_SetPos_f() {
   // make sure they're not going to whizz away from it
   for (let i = 0; i < 3; i++) {
     v.velocity[i] = 0;
-    v.origin[i] = Q_atof(cmdArgv(1 + i));
+    v.origin[i] = qAtof(cmdArgv(1 + i));
   }
 
   if (argc === 7) {
     for (let i = 0; i < 3; i++) {
-      v.angles[i] = Q_atof(cmdArgv(4 + i));
+      v.angles[i] = qAtof(cmdArgv(4 + i));
     }
     v.fixangle = 1;
   }
@@ -1909,7 +1909,7 @@ function Host_Savegame_f() {
   // of the notify lines. Deviation: the console has no [skipnotify], so they
   // are developer messages instead.
   const name = cmdArgv(1);
-  const notify = cmdArgc() < 3 || Q_atof(cmdArgv(2)) !== 0;
+  const notify = cmdArgc() < 3 || qAtof(cmdArgv(2)) !== 0;
   const print = notify ? conPrintf : conDPrintf;
   const autosave = name.startsWith(AUTOSAVE_DIR);
 
@@ -2186,7 +2186,7 @@ function Host_Loadgame_f() {
   // Ironwail host_cmd.c Host_Loadgame_f: the loaded game should keep its
   // monsters.
   if (nomonsters.value !== 0) {
-    Con_Warning('"%s" disabled automatically.\n', nomonsters.name);
+    conWarning('"%s" disabled automatically.\n', nomonsters.name);
     cvarSetValue(nomonsters.name, 0);
   }
 
@@ -2589,57 +2589,57 @@ function Host_Spawn_f() {
   }
 
   // send all current names, colors, and frag counts
-  SZ_Clear(host_client.message);
+  szClear(host_client.message);
 
   // send time of update
-  MSG_WriteByte(host_client.message, svc_time);
-  MSG_WriteFloat(host_client.message, sv.time);
+  msgWriteByte(host_client.message, svc_time);
+  msgWriteFloat(host_client.message, sv.time);
 
   for (let i = 0; i < svs.maxclients; i++) {
     const client = svs.clients[i];
-    MSG_WriteByte(host_client.message, svc_updatename);
-    MSG_WriteByte(host_client.message, i);
-    MSG_WriteString(host_client.message, client.name);
-    MSG_WriteByte(host_client.message, svc_updatefrags);
-    MSG_WriteByte(host_client.message, i);
-    MSG_WriteShort(host_client.message, client.old_frags);
-    MSG_WriteByte(host_client.message, svc_updatecolors);
-    MSG_WriteByte(host_client.message, i);
-    MSG_WriteByte(host_client.message, client.colors);
+    msgWriteByte(host_client.message, svc_updatename);
+    msgWriteByte(host_client.message, i);
+    msgWriteString(host_client.message, client.name);
+    msgWriteByte(host_client.message, svc_updatefrags);
+    msgWriteByte(host_client.message, i);
+    msgWriteShort(host_client.message, client.old_frags);
+    msgWriteByte(host_client.message, svc_updatecolors);
+    msgWriteByte(host_client.message, i);
+    msgWriteByte(host_client.message, client.colors);
   }
 
   // send all current light styles
   for (let i = 0; i < MAX_LIGHTSTYLES; i++) {
-    MSG_WriteByte(host_client.message, svc_lightstyle);
-    MSG_WriteByte(host_client.message, i);
-    MSG_WriteString(host_client.message, sv.lightstyles[i] || "");
+    msgWriteByte(host_client.message, svc_lightstyle);
+    msgWriteByte(host_client.message, i);
+    msgWriteString(host_client.message, sv.lightstyles[i] || "");
   }
 
   // send some stats
-  MSG_WriteByte(host_client.message, svc_updatestat);
-  MSG_WriteByte(host_client.message, STAT_TOTALSECRETS);
-  MSG_WriteLong(
+  msgWriteByte(host_client.message, svc_updatestat);
+  msgWriteByte(host_client.message, STAT_TOTALSECRETS);
+  msgWriteLong(
     host_client.message,
     qcvm.pr_global_struct ? qcvm.pr_global_struct.total_secrets : 0,
   );
 
-  MSG_WriteByte(host_client.message, svc_updatestat);
-  MSG_WriteByte(host_client.message, STAT_TOTALMONSTERS);
-  MSG_WriteLong(
+  msgWriteByte(host_client.message, svc_updatestat);
+  msgWriteByte(host_client.message, STAT_TOTALMONSTERS);
+  msgWriteLong(
     host_client.message,
     qcvm.pr_global_struct ? qcvm.pr_global_struct.total_monsters : 0,
   );
 
-  MSG_WriteByte(host_client.message, svc_updatestat);
-  MSG_WriteByte(host_client.message, STAT_SECRETS);
-  MSG_WriteLong(
+  msgWriteByte(host_client.message, svc_updatestat);
+  msgWriteByte(host_client.message, STAT_SECRETS);
+  msgWriteLong(
     host_client.message,
     qcvm.pr_global_struct ? qcvm.pr_global_struct.found_secrets : 0,
   );
 
-  MSG_WriteByte(host_client.message, svc_updatestat);
-  MSG_WriteByte(host_client.message, STAT_MONSTERS);
-  MSG_WriteLong(
+  msgWriteByte(host_client.message, svc_updatestat);
+  msgWriteByte(host_client.message, STAT_MONSTERS);
+  msgWriteLong(
     host_client.message,
     qcvm.pr_global_struct ? qcvm.pr_global_struct.killed_monsters : 0,
   );
@@ -2653,22 +2653,22 @@ function Host_Spawn_f() {
   // the pitch negated and divided by 3 (SV_ClientThink), so id's C left the
   // view pitched the wrong way after a load.
   const ent = EDICT_NUM(1 + svs.clients.indexOf(host_client));
-  MSG_WriteByte(host_client.message, svc_setangle);
+  msgWriteByte(host_client.message, svc_setangle);
   for (let i = 0; i < 2; i++) {
-    MSG_WriteAngle(
+    msgWriteAngle(
       host_client.message,
       sv.loadgame ? ent.v.v_angle[i] : ent.v.angles[i],
     );
   }
-  MSG_WriteAngle(host_client.message, 0);
+  msgWriteAngle(host_client.message, 0);
 
   SV_WriteClientdataToMessage(
     host_state.sv_player!,
     host_client.message,
   );
 
-  MSG_WriteByte(host_client.message, svc_signonnum);
-  MSG_WriteByte(host_client.message, 3);
+  msgWriteByte(host_client.message, svc_signonnum);
+  msgWriteByte(host_client.message, 3);
   host_client.sendsignon = PRESPAWN_FLUSH;
 }
 

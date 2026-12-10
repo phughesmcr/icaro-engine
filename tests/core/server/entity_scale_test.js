@@ -7,14 +7,14 @@
 import { assertEqual } from "../../support/assert.js";
 import { server_context } from "../../../src/core/host/server_context.ts";
 import { qcvm } from "../../../src/core/progs/progs_state.ts";
-import { msg_state } from "../../../src/core/common/msg_state.ts";
+import { msgState } from "../../../src/core/common/msg_state.ts";
 
 // Bootstrap the client renderer graph in its established safe import order.
 await import("../../../src/render/gl_rsurf.ts");
 
 const common = await import("../../../src/core/common/common.ts");
 const net = await import("../../../src/core/net/net.ts");
-const { MAX_MSGLEN, entity_state_t } = await import(
+const { MAX_MSGLEN, EntityState } = await import(
   "../../../src/games/quake/quakedef.ts"
 );
 const {
@@ -66,13 +66,13 @@ const { CL_EntityEmitEffect, CL_EntityTrailEffect } = await import(
 const { quakeGame } = await import("../../../src/games/quake/game.ts");
 
 function makeMsg(size) {
-  const msg = new common.sizebuf_t();
-  common.SZ_Alloc(msg, size);
+  const msg = new common.SizeBuf();
+  common.szAlloc(msg, size);
   return msg;
 }
 
 function copyInto(dst, src) {
-  common.SZ_Write(dst, src.data.subarray(0, src.cursize), src.cursize);
+  common.szWrite(dst, src.data.subarray(0, src.cursize), src.cursize);
 }
 
 // An edict field offset for "scale" inside PR_AllocEdicts(n, 105)
@@ -113,7 +113,7 @@ function clientParse(optional, write, check) {
     data: net.net_message.data,
     maxsize: net.net_message.maxsize,
     cursize: net.net_message.cursize,
-    common: msg_state.net_message,
+    common: msgState.net_message,
     protocol: cl.protocol,
     signon: cls.signon,
     num_statics: cl.num_statics,
@@ -121,19 +121,19 @@ function clientParse(optional, write, check) {
   };
 
   try {
-    msg_state.net_message = net.net_message;
+    msgState.net_message = net.net_message;
     net.net_message.data = new Uint8Array(net.NET_MAXMESSAGE);
     net.net_message.maxsize = net.NET_MAXMESSAGE;
-    common.SZ_Clear(net.net_message);
+    common.szClear(net.net_message);
     CL_SetProtocol(PROTOCOL_ICARO, 0);
     cl_icaro.optional.length = 0;
     cl_icaro.optional.push(...optional);
-    common.MSG_WriteByte(net.net_message, svc_version);
-    common.MSG_WriteLong(net.net_message, PROTOCOL_ICARO);
+    common.msgWriteByte(net.net_message, svc_version);
+    common.msgWriteLong(net.net_message, PROTOCOL_ICARO);
     write(net.net_message);
     CL_ParseServerMessage();
     assertEqual(
-      msg_state.msg_readcount,
+      msgState.msgReadCount,
       net.net_message.cursize,
       "client read the whole message",
     );
@@ -142,7 +142,7 @@ function clientParse(optional, write, check) {
     net.net_message.data = saved.data;
     net.net_message.maxsize = saved.maxsize;
     net.net_message.cursize = saved.cursize;
-    msg_state.net_message = saved.common;
+    msgState.net_message = saved.common;
     CL_SetProtocol(PROTOCOL_ICARO, 0);
     cl.protocol = saved.protocol;
     cls.signon = saved.signon;
@@ -155,21 +155,21 @@ function clientParse(optional, write, check) {
 
 // An ICARO_EXT_ENTSCALE message from [entnum, scale] pairs
 function writeEntScale(m, pairs) {
-  common.MSG_WriteByte(m, svc_icaro_ext);
-  common.MSG_WriteShort(m, ICARO_EXT_ENTSCALE);
-  common.MSG_WriteShort(m, pairs.length * 3);
+  common.msgWriteByte(m, svc_icaro_ext);
+  common.msgWriteShort(m, ICARO_EXT_ENTSCALE);
+  common.msgWriteShort(m, pairs.length * 3);
   for (const [num, scale] of pairs) {
-    common.MSG_WriteShort(m, num);
-    common.MSG_WriteByte(m, scale);
+    common.msgWriteShort(m, num);
+    common.msgWriteByte(m, scale);
   }
 }
 
 // An empty full svc_packetentities for sequence `seq`
 function writeEmptyPacket(m, seq) {
-  common.MSG_WriteByte(m, svc_serversequence);
-  common.MSG_WriteLong(m, seq);
-  common.MSG_WriteByte(m, svc_packetentities);
-  common.MSG_WriteShort(m, 0);
+  common.msgWriteByte(m, svc_serversequence);
+  common.msgWriteLong(m, seq);
+  common.msgWriteByte(m, svc_packetentities);
+  common.msgWriteShort(m, 0);
 }
 
 Deno.test("ENTSCALE_ENCODE matches QuakeSpasm's macro, 0 meaning 1", () => {
@@ -195,12 +195,12 @@ Deno.test("ENTSCALE_ENCODE matches QuakeSpasm's macro, 0 meaning 1", () => {
 });
 
 Deno.test("entities and entity states default to ENTSCALE_DEFAULT", () => {
-  assertEqual(new client.entity_t().scale, ENTSCALE_DEFAULT, "client entity");
-  assertEqual(new render.entity_t().scale, ENTSCALE_DEFAULT, "render entity");
-  const s = new entity_state_t();
+  assertEqual(new client.Entity().scale, ENTSCALE_DEFAULT, "client entity");
+  assertEqual(new render.Entity().scale, ENTSCALE_DEFAULT, "render entity");
+  const s = new EntityState();
   assertEqual(s.scale, ENTSCALE_DEFAULT, "entity state");
   s.scale = 40;
-  const t = new entity_state_t();
+  const t = new EntityState();
   t.copyFrom(s);
   assertEqual(t.scale, 40, "copyFrom copies scale");
 });
@@ -345,8 +345,8 @@ Deno.test("ICARO_EXT_ENTSCALE carries entity and player scale before the packet 
     clientParse([ICAP_OPT_ENTSCALE], (m) => {
       cls.signon = SIGNONS;
       cl.maxclients = 1;
-      common.MSG_WriteByte(m, svc_serversequence);
-      common.MSG_WriteLong(m, 5);
+      common.msgWriteByte(m, svc_serversequence);
+      common.msgWriteLong(m, 5);
       copyInto(m, msg);
     }, () => {
       assertEqual(
@@ -427,17 +427,17 @@ Deno.test("ICARO_EXT_STATICSCALE follows a makestatic and scales that static", (
 
     // PF_makestatic's layout, then the escape
     const spawnstatic = (m) => {
-      common.MSG_WriteByte(m, svc_spawnstatic2);
-      common.MSG_WriteByte(m, ICARO_BASELINE_BITS);
-      common.MSG_WriteShort(m, 2);
-      common.MSG_WriteShort(m, 0);
-      common.MSG_WriteByte(m, 0);
-      common.MSG_WriteByte(m, 0);
+      common.msgWriteByte(m, svc_spawnstatic2);
+      common.msgWriteByte(m, ICARO_BASELINE_BITS);
+      common.msgWriteShort(m, 2);
+      common.msgWriteShort(m, 0);
+      common.msgWriteByte(m, 0);
+      common.msgWriteByte(m, 0);
       for (let i = 0; i < 3; i++) {
-        common.MSG_WriteCoord(m, 64);
-        common.MSG_WriteAngle(m, 0);
+        common.msgWriteCoord(m, 64);
+        common.msgWriteAngle(m, 0);
       }
-      common.MSG_WriteByte(m, 0);
+      common.msgWriteByte(m, 0);
     };
     clientParse([ICAP_OPT_ENTSCALE], (m) => {
       spawnstatic(m);
@@ -473,8 +473,8 @@ Deno.test("particle effect fields reach the client with the entities", () => {
     const datagram = (seq) => (m) => {
       cls.signon = SIGNONS;
       cl.maxclients = 1;
-      common.MSG_WriteByte(m, svc_serversequence);
-      common.MSG_WriteLong(m, seq);
+      common.msgWriteByte(m, svc_serversequence);
+      common.msgWriteLong(m, seq);
       copyInto(m, msg);
     };
     const effects = () =>
@@ -515,17 +515,17 @@ Deno.test("without the effects capability the messages are skipped and the rest 
       });
     });
     const spawnstatic = (m) => {
-      common.MSG_WriteByte(m, svc_spawnstatic2);
-      common.MSG_WriteByte(m, ICARO_BASELINE_BITS);
-      common.MSG_WriteShort(m, 2);
-      common.MSG_WriteShort(m, 0);
-      common.MSG_WriteByte(m, 0);
-      common.MSG_WriteByte(m, 0);
+      common.msgWriteByte(m, svc_spawnstatic2);
+      common.msgWriteByte(m, ICARO_BASELINE_BITS);
+      common.msgWriteShort(m, 2);
+      common.msgWriteShort(m, 0);
+      common.msgWriteByte(m, 0);
+      common.msgWriteByte(m, 0);
       for (let i = 0; i < 3; i++) {
-        common.MSG_WriteCoord(m, 64);
-        common.MSG_WriteAngle(m, 0);
+        common.msgWriteCoord(m, 64);
+        common.msgWriteAngle(m, 0);
       }
-      common.MSG_WriteByte(m, 0);
+      common.msgWriteByte(m, 0);
     };
     const statics = cl.num_statics;
     const stat = cl.stats[31];
@@ -536,12 +536,12 @@ Deno.test("without the effects capability the messages are skipped and the rest 
         spawnstatic(m);
         copyInto(m, sv.signon);
         spawnstatic(m);
-        common.MSG_WriteByte(m, svc_serversequence);
-        common.MSG_WriteLong(m, 8);
+        common.msgWriteByte(m, svc_serversequence);
+        common.msgWriteLong(m, 8);
         copyInto(m, datagram);
-        common.MSG_WriteByte(m, svc_updatestat);
-        common.MSG_WriteByte(m, 31);
-        common.MSG_WriteLong(m, 1234);
+        common.msgWriteByte(m, svc_updatestat);
+        common.msgWriteByte(m, 31);
+        common.msgWriteLong(m, 1234);
       }, () => {
         assertEqual(cl.num_statics - statics, 2, "both statics");
         assertEqual(
@@ -574,17 +574,17 @@ Deno.test("a static entity keeps its emit effect", () => {
       SV_WriteStaticEffects(ed);
     });
     const spawnstatic = (m) => {
-      common.MSG_WriteByte(m, svc_spawnstatic2);
-      common.MSG_WriteByte(m, ICARO_BASELINE_BITS);
-      common.MSG_WriteShort(m, 2);
-      common.MSG_WriteShort(m, 0);
-      common.MSG_WriteByte(m, 0);
-      common.MSG_WriteByte(m, 0);
+      common.msgWriteByte(m, svc_spawnstatic2);
+      common.msgWriteByte(m, ICARO_BASELINE_BITS);
+      common.msgWriteShort(m, 2);
+      common.msgWriteShort(m, 0);
+      common.msgWriteByte(m, 0);
+      common.msgWriteByte(m, 0);
       for (let i = 0; i < 3; i++) {
-        common.MSG_WriteCoord(m, 64);
-        common.MSG_WriteAngle(m, 0);
+        common.msgWriteCoord(m, 64);
+        common.msgWriteAngle(m, 0);
       }
-      common.MSG_WriteByte(m, 0);
+      common.msgWriteByte(m, 0);
     };
     clientParse([ICAP_OPT_ENTEFFECTS], (m) => {
       spawnstatic(m);

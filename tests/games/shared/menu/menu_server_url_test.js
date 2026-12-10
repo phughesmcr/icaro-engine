@@ -297,7 +297,7 @@ let menuReady = false;
 function initMenu() {
   initCommands();
   if (menuReady === false) {
-    common.COM_Init(); // registered cvar, read by the episode list
+    common.comInit(); // registered cvar, read by the episode list
     keys.keyInit();
     menu.M_Init();
     // The lobby helpers net_main.ts injects, as they behave over WebTransport

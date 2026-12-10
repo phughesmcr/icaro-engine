@@ -15,7 +15,7 @@ import {
   agent_mcp_set_content,
 } from "../agent_mcp.ts";
 import { headless_search_paths } from "../../src/app/headless_host.ts";
-import { COM_SetContent } from "../../src/core/common/common.ts";
+import { comSetContent } from "../../src/core/common/common.ts";
 import { quakeContent } from "../../src/games/quake/content.ts";
 import { quakeProducts } from "../../src/games/quake/products.ts";
 import { URLCFG_BASE_DIRS } from "../../src/platform/browser/url_config.ts";
@@ -26,7 +26,7 @@ import {
   mcp_session,
 } from "../../tests/support/agent_mcp_client.js";
 
-COM_SetContent(quakeContent);
+comSetContent(quakeContent);
 
 function same(actual, expected, what) {
   assert(

@@ -3,13 +3,13 @@ import { keyState } from "../../../src/core/keys/key_state.ts"; // Mission-pack 
 // search order, the status bar branches and the game options menu lists.
 
 const common = await import("../../../src/core/common/common.ts");
-common.COM_SetContent(quakeContent);
+common.comSetContent(quakeContent);
 const pak = await import("../../../src/core/pak/pak.ts");
 const cmd = await import("../../../src/core/console/cmd.ts");
 const cvar = await import("../../../src/core/console/cvar.ts");
 const keys = await import("../../../src/core/keys/keys.ts");
 import { sbar_state } from "../../../src/games/quake/sbar_state.ts";
-import { com_args_state } from "../../../src/core/common/com_args_state.ts";
+import { comArgsState } from "../../../src/core/common/com_args_state.ts";
 import {
   quake_args_state,
   quakeContent,
@@ -26,25 +26,25 @@ Deno.test("the mission packs' arguments and directories are the content's", () =
   const seen = [];
   const argv = ["quake", "-rogue", "-expansion", "-game", "mymod"];
   try {
-    common.COM_SetContent({
+    common.comSetContent({
       missionPacks: [{ dir: "expansion", stockConfig: false }],
       registeredPic: null,
       setGameDirs: (dirs) => seen.push(dirs.join()),
     });
-    common.COM_InitArgv(argv);
-    assertEqual(common.COM_GameDirArgs(argv).join(), "expansion,mymod", "dirs");
+    common.comInitArgv(argv);
+    assertEqual(common.comGameDirArgs(argv).join(), "expansion,mymod", "dirs");
     assertEqual(seen.join(";"), "expansion,mymod", "setGameDirs");
-    assertEqual(com_args_state.mission_pack, true, "its own pack");
-    common.COM_InitArgv(["quake", "-game", "rogue"]);
-    assertEqual(com_args_state.mission_pack, false, "another game's pack");
+    assertEqual(comArgsState.missionPack, true, "its own pack");
+    common.comInitArgv(["quake", "-game", "rogue"]);
+    assertEqual(comArgsState.missionPack, false, "another game's pack");
 
-    common.COM_SetContent(null);
-    common.COM_InitArgv(argv);
-    assertEqual(common.COM_GameDirArgs(argv).join(), "mymod", "no content");
-    assertEqual(com_args_state.mission_pack, false, "no packs");
+    common.comSetContent(null);
+    common.comInitArgv(argv);
+    assertEqual(common.comGameDirArgs(argv).join(), "mymod", "no content");
+    assertEqual(comArgsState.missionPack, false, "no packs");
   } finally {
-    common.COM_SetContent(quakeContent);
-    common.COM_InitArgv([]);
+    common.comSetContent(quakeContent);
+    common.comInitArgv([]);
   }
 });
 
@@ -60,18 +60,18 @@ Deno.test("mission_pack is C's !standard_quake for each way to start a pack", ()
         [["-game", "mymod"], false],
       ]
     ) {
-      common.COM_InitArgv(["quake", ...args]);
-      assertEqual(com_args_state.mission_pack, expected, args.join(" "));
+      common.comInitArgv(["quake", ...args]);
+      assertEqual(comArgsState.missionPack, expected, args.join(" "));
       assertEqual(quake_args_state.standard_quake, !expected, args.join(" "));
     }
   } finally {
-    common.COM_InitArgv([]);
+    common.comInitArgv([]);
   }
 });
 
 Deno.test("COM_InitArgv sets rogue, hipnotic and standard_quake from -rogue and -hipnotic", () => {
   try {
-    common.COM_InitArgv(["quake", "-rogue"]);
+    common.comInitArgv(["quake", "-rogue"]);
     assertEqual(
       [
         quake_args_state.rogue,
@@ -82,7 +82,7 @@ Deno.test("COM_InitArgv sets rogue, hipnotic and standard_quake from -rogue and 
       "-rogue",
     );
 
-    common.COM_InitArgv(["quake", "-hipnotic"]);
+    common.comInitArgv(["quake", "-hipnotic"]);
     assertEqual(
       [
         quake_args_state.rogue,
@@ -93,14 +93,14 @@ Deno.test("COM_InitArgv sets rogue, hipnotic and standard_quake from -rogue and 
       "-hipnotic",
     );
 
-    common.COM_InitArgv(["-rogue"]); // argv[0] is the program name, as in C
+    common.comInitArgv(["-rogue"]); // argv[0] is the program name, as in C
     assertEqual(
       quake_args_state.standard_quake,
       true,
       "argv[0] is not a parameter",
     );
 
-    common.COM_InitArgv([]);
+    common.comInitArgv([]);
     assertEqual(
       [
         quake_args_state.rogue,
@@ -111,13 +111,13 @@ Deno.test("COM_InitArgv sets rogue, hipnotic and standard_quake from -rogue and 
       "reset",
     );
   } finally {
-    common.COM_InitArgv([]);
+    common.comInitArgv([]);
   }
 });
 
 Deno.test("-quoth and -game <mission pack> set the flags as in QuakeSpasm", () => {
   const flags = (...args) => {
-    common.COM_InitArgv(["quake", ...args]);
+    common.comInitArgv(["quake", ...args]);
     return [
       quake_args_state.rogue,
       quake_args_state.hipnotic,
@@ -131,12 +131,12 @@ Deno.test("-quoth and -game <mission pack> set the flags as in QuakeSpasm", () =
     assertEqual(flags("-game", "mymod"), "false,false,true", "a mod");
     assertEqual(flags("-game", "../rogue"), "false,false,true", "a path");
   } finally {
-    common.COM_InitArgv([]);
+    common.comInitArgv([]);
   }
 });
 
 Deno.test("COM_GameDirArgs: the directories to mount, in common.c order", () => {
-  const dirs = (...args) => common.COM_GameDirArgs(["quake", ...args]).join();
+  const dirs = (...args) => common.comGameDirArgs(["quake", ...args]).join();
   assertEqual(dirs(), "", "standard Quake");
   assertEqual(dirs("-quoth"), "quoth", "-quoth mounts quoth only");
   assertEqual(
@@ -155,7 +155,7 @@ Deno.test("COM_GameDirArgs: the directories to mount, in common.c order", () => 
     "unsafe or reserved names are skipped",
   );
   assertEqual(
-    common.COM_GameDirArgs(["-rogue"]).join(),
+    common.comGameDirArgs(["-rogue"]).join(),
     "",
     "argv[0] is the program name",
   );
@@ -211,7 +211,7 @@ function makePak(name, text) {
 
 Deno.test("COM_AddGameDirectory: the game directory's paks are searched before id1's", async () => {
   const dir = await Deno.makeTempDir();
-  const wasModified = com_args_state.com_modified;
+  const wasModified = comArgsState.comModified;
   try {
     await Deno.mkdir(dir + "/rogue");
     await Deno.writeFile(dir + "/pak0.pak", makePak("mptest/progs.dat", "id1"));
@@ -241,7 +241,7 @@ Deno.test("COM_AddGameDirectory: the game directory's paks are searched before i
       "id1 files still found",
     );
   } finally {
-    com_args_state.com_modified = wasModified; // test paks are not the original pak0
+    comArgsState.comModified = wasModified; // test paks are not the original pak0
     await Deno.remove(dir, { recursive: true });
   }
 });
@@ -455,7 +455,7 @@ Deno.test("game options menu: hipnotic and rogue episode and level lists, rogue 
   // The menu cursor is module state, so this is one test: it starts on row 0
   const oldTeamplay = host.teamplay.value;
   try {
-    common.COM_InitArgv(["quake", "-hipnotic"]);
+    common.comInitArgv(["quake", "-hipnotic"]);
     menu.M_Init();
     assertEqual(menu.M_NumEpisodes(), 6, "hipnotic episodes");
     assertEqual(
@@ -490,7 +490,7 @@ Deno.test("game options menu: hipnotic and rogue episode and level lists, rogue 
       "wraps back to the Deathmatch Arena",
     );
 
-    common.COM_InitArgv(["quake", "-rogue"]);
+    common.comInitArgv(["quake", "-rogue"]);
     menu.M_Init();
     assertEqual(menu.M_NumEpisodes(), 4, "rogue episodes");
     menu.M_Keydown(keys.K_LEFTARROW);
@@ -502,12 +502,12 @@ Deno.test("game options menu: hipnotic and rogue episode and level lists, rogue 
     menu.M_Keydown(keys.K_LEFTARROW);
     assertEqual(host.teamplay.value, 6, "rogue wraps to Three Team CTF");
 
-    common.COM_InitArgv([]);
+    common.comInitArgv([]);
     cvar.cvarSetValue("teamplay", 0);
     menu.M_Keydown(keys.K_LEFTARROW);
     assertEqual(host.teamplay.value, 2, "id1 wraps to Friendly Fire");
   } finally {
-    common.COM_InitArgv([]);
+    common.comInitArgv([]);
     cvar.cvarSetValue("teamplay", oldTeamplay);
     keyState.keyDest = keys.key_game;
   }

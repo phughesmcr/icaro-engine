@@ -29,7 +29,7 @@ import {
 import { GL_LoadSpriteRGBA, GL_LoadTexture } from "./mod_shared.ts";
 import { model_state } from "./model_state.ts";
 import { Sys_Error } from "../../platform/sys.ts";
-import { COM_HostError, conPrintf } from "../common/common.ts";
+import { comHostError, conPrintf } from "../common/common.ts";
 
 const SIZEOF_DSPRITE = 36;
 const SIZEOF_DSPRITEFRAMETYPE = 4;
@@ -55,7 +55,7 @@ function Mod_LoadSpriteFrame(
 
   // dspriteframe_t: int origin[2], int width, int height = 16 bytes
   if (offset + SIZEOF_DSPRITEFRAME > byteLength) {
-    COM_HostError(
+    comHostError(
       "Mod_LoadSpriteFrame: " + mod.name + " is truncated at offset " + offset,
     );
   }
@@ -66,7 +66,7 @@ function Mod_LoadSpriteFrame(
   const height = view.getInt32(offset + 12, true);
 
   if (width < 0 || height < 0) {
-    COM_HostError(
+    comHostError(
       "Mod_LoadSpriteFrame: " + mod.name + " has invalid dimensions (" +
         width + "x" + height + ")",
     );
@@ -76,7 +76,7 @@ function Mod_LoadSpriteFrame(
   const pixelOffset = offset + SIZEOF_DSPRITEFRAME;
   const nextOffset = pixelOffset + size;
   if (nextOffset > byteLength) {
-    COM_HostError(
+    comHostError(
       "Mod_LoadSpriteFrame: " + mod.name + " is truncated (need " +
         nextOffset + " bytes, have " + byteLength + ")",
     );
@@ -108,20 +108,20 @@ function Mod_LoadSpriteGroup(
 
   // dspritegroup_t: int numframes = 4 bytes
   if (offset + SIZEOF_DSPRITEGROUP > byteLength) {
-    COM_HostError(
+    comHostError(
       "Mod_LoadSpriteGroup: " + mod.name + " is truncated at offset " + offset,
     );
   }
 
   const numframes = view.getInt32(offset, true);
   if (numframes < 1) {
-    COM_HostError("Mod_LoadSpriteGroup: Invalid # of frames: " + numframes);
+    comHostError("Mod_LoadSpriteGroup: Invalid # of frames: " + numframes);
   }
 
   const intervalsStart = offset + SIZEOF_DSPRITEGROUP;
   const intervalsEnd = intervalsStart + numframes * SIZEOF_DSPRITEINTERVAL;
   if (intervalsEnd > byteLength) {
-    COM_HostError(
+    comHostError(
       "Mod_LoadSpriteGroup: " + mod.name + " is truncated in intervals",
     );
   }
@@ -160,7 +160,7 @@ function Mod_LoadSpriteGroup(
 export function Mod_LoadSpriteModel(mod: model_t, buffer: ArrayBuffer): void {
   const byteLength = buffer.byteLength;
   if (byteLength < SIZEOF_DSPRITE) {
-    COM_HostError(
+    comHostError(
       "Mod_LoadSpriteModel: " + mod.name + " is truncated (" + byteLength +
         " bytes)",
     );
@@ -230,7 +230,7 @@ export function Mod_LoadSpriteModel(mod: model_t, buffer: ArrayBuffer): void {
 
     for (let i = 0; i < numframes; i++) {
       if (pos + SIZEOF_DSPRITEFRAMETYPE > byteLength) {
-        COM_HostError(
+        comHostError(
           "Mod_LoadSpriteModel: " + mod.name + " is truncated at frame " + i,
         );
       }

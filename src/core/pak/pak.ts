@@ -1,6 +1,6 @@
 /**
  * Thin C-API facade for the Quake PACK virtual filesystem (`COM_*`), owning
- * `defaultPakFs` (`src/core/pak/pak_fs.ts`) wired to `com_args_state`,
+ * `defaultPakFs` (`src/core/pak/pak_fs.ts`) wired to `comArgsState`,
  * `pak_prefetch`, `sys`, `audio_port`, and `userdata_port`.
  *
  * Origin: Icaro; WinQuake/common.c; QuakeSpasm Quake/common.c; QuakeSpasm Quake/host_cmd.c; Ironwail Quake/common.c; Ironwail Quake/host_cmd.c
@@ -24,8 +24,8 @@ import {
   Sys_Printf,
 } from "../../platform/sys.ts";
 import { STORAGE_RegisterPort } from "../../platform/ports/userdata_port.ts";
-import { COM_CheckParm } from "../common/com_args.ts";
-import { com_args_state } from "../common/com_args_state.ts";
+import { comCheckParm } from "../common/com_args.ts";
+import { comArgsState } from "../common/com_args_state.ts";
 import { conPrintf } from "../common/con_print.ts";
 import type {
   com_file_t,
@@ -60,11 +60,11 @@ export const defaultPakFs: PakFileSystem = new PakFileSystem({
   readBody: Pak_ReadBody,
   isBasePakUrl: COM_IsBasePakURL,
   isValidGameDir: COM_GameDirIsValid,
-  getModified: () => com_args_state.com_modified,
+  getModified: () => comArgsState.comModified,
   setModified: (modified: boolean) => {
-    com_args_state.com_modified = modified;
+    comArgsState.comModified = modified;
   },
-  wildPaks: () => COM_CheckParm("-nowildpaks") === 0,
+  wildPaks: () => comCheckParm("-nowildpaks") === 0,
 });
 
 /** Parses an in-memory `.pak` buffer and returns a `pack_t` (or throws via `Sys_Error`). */
@@ -90,7 +90,7 @@ export function COM_AddGameDirectory(
 
 /**
  * Mounts Icaro's engine pak below every game directory (`path_id: 0`) without
- * altering `com_modified` (`Ironwail` `COM_AddEnginePak`).
+ * altering `comModified` (`Ironwail` `COM_AddEnginePak`).
  */
 export function COM_AddEnginePak(url: string): Promise<boolean> {
   return defaultPakFs.addEnginePak(url);

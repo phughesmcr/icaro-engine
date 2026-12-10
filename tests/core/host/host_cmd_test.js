@@ -3,7 +3,7 @@ import { assert, assertEqual, assertThrows } from "../../support/assert.js";
 import { TD_MountBase } from "../../support/test_data.js";
 import { host_state } from "../../../src/core/host/host_state.ts";
 import { qcvm } from "../../../src/core/progs/progs_state.ts";
-import { com_args_state } from "../../../src/core/common/com_args_state.ts";
+import { comArgsState } from "../../../src/core/common/com_args_state.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../../src/render/gl_rsurf.ts");
@@ -47,7 +47,7 @@ const { svc_setangle } = await import("../../../src/games/shared/protocol.ts");
 // a no-op: run from the command buffer with its argument, it prints nothing.
 const printed = [];
 
-common.Con_SetPrintFunctions(
+common.conSetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
       args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),
@@ -59,7 +59,7 @@ cmd.cbufInit();
 
 cmd.cmdInit();
 
-zone.Memory_Init();
+zone.memoryInit();
 
 host_cmd.Host_InitCommands(quakeGame);
 
@@ -91,7 +91,7 @@ Deno.test("vibrate with or without arguments prints nothing", () => {
 // Ironwail's (johnfitz's) cheat command changes in host_cmd.c: "god" and
 // "notarget" take an optional 0 or 1, "give a <n>" sets armour, and give
 // updates currentammo so the status bar shows the new count.
-common.Con_SetPrintFunctions(
+common.conSetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
       args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),
@@ -105,7 +105,7 @@ function output(fn) {
   return printed.join("");
 }
 
-zone.Memory_Init();
+zone.memoryInit();
 
 cmd.cbufInit();
 
@@ -159,7 +159,7 @@ Deno.test("god, notarget and give follow Ironwail on the base's start", async ()
       "god usage",
     );
 
-    run("god abc"); // Q_atof gives 0
+    run("god abc"); // qAtof gives 0
     assertEqual(has(server.FL_GODMODE), false, "god abc is off");
 
     // id's deathmatch gate stays: an unprivileged player can't cheat
@@ -223,7 +223,7 @@ Deno.test("god, notarget and give follow Ironwail on the base's start", async ()
   }
 });
 
-common.Con_SetPrintFunctions(
+common.conSetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
       args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),
@@ -231,7 +231,7 @@ common.Con_SetPrintFunctions(
   () => {},
 );
 
-zone.Memory_Init();
+zone.memoryInit();
 
 cmd.cbufInit();
 
@@ -489,15 +489,15 @@ Deno.test("a level change asks for the loading plaque while still signed on (sv_
 
 Deno.test("game switches on Icaro's base without the registered version", async () => {
   await TD_MountBase();
-  const argv = com_args_state.com_argv;
-  const oldRegistered = com_args_state.registered;
+  const argv = comArgsState.comArgv;
+  const oldRegistered = comArgsState.registered;
   const switches = [];
   const { quakeContent } = await import("../../../src/games/quake/content.ts");
   try {
-    common.COM_SetContent(quakeContent); // it has a registered version
-    common.COM_InitArgv(["quake", "-game", "mygame"]);
-    com_args_state.registered = new cvar.Cvar("registered", "0");
-    com_args_state.registered.value = 0;
+    common.comSetContent(quakeContent); // it has a registered version
+    common.comInitArgv(["quake", "-game", "mygame"]);
+    comArgsState.registered = new cvar.Cvar("registered", "0");
+    comArgsState.registered.value = 0;
     host_cmd.Host_SetGameSwitcher((dir) => switches.push(dir));
     assertEqual(pak.COM_BaseIsOwnData(), true, "not id's data");
     assertEqual(host_cmd.Host_GameSwitchRefusal(), null, "the Mods menu");
@@ -508,9 +508,9 @@ Deno.test("game switches on Icaro's base without the registered version", async 
     assertEqual(JSON.stringify(switches), "[[]]", "switched");
   } finally {
     host_cmd.Host_SetGameSwitcher(null);
-    common.COM_SetContent(null);
-    com_args_state.registered = oldRegistered;
-    common.COM_InitArgv(argv ?? []);
+    common.comSetContent(null);
+    comArgsState.registered = oldRegistered;
+    common.comInitArgv(argv ?? []);
   }
 });
 

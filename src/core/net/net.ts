@@ -2,7 +2,7 @@
 // quake's interface to the networking layer
 
 import { MAX_DATAGRAM } from "../common/engine_defs.ts";
-import { SZ_Clear, SZ_Write } from "../common/common.ts";
+import { szClear, szWrite } from "../common/common.ts";
 import { localServer } from "../host/local_server.ts";
 import { Cvar } from "../console/cvar.ts";
 import {
@@ -205,6 +205,6 @@ for (let i = 0; i < HOSTCACHESIZE; i++) {
 
 NET_RegisterPort({
   getServer: localServer,
-  szClear: SZ_Clear,
-  szWrite: SZ_Write,
+  szClear,
+  szWrite,
 });

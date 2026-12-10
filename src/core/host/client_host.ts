@@ -12,7 +12,7 @@
 // This module imports only types, so the host, cmd.ts and the client can all
 // import it without joining a cycle or changing which modules load.
 
-import type { sizebuf_t } from "../common/sizebuf.ts";
+import type { SizeBuf } from "../common/sizebuf.ts";
 import type { qsocket_t } from "../net/net.ts";
 import type { model_t } from "../model/mod_types.ts";
 
@@ -44,7 +44,7 @@ export interface ClientStatic {
   /** to restart a level */
   spawnparms: string;
   /** writing buffer to send to server (Cmd_ForwardToServer) */
-  readonly message: sizebuf_t;
+  readonly message: SizeBuf;
 }
 
 /** The fields of client.h's client_state_t (cl) the host reads and writes. */

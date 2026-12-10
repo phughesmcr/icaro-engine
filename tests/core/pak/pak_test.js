@@ -36,20 +36,20 @@ import {
   openBlobPak,
 } from "../../../src/core/pak/pak_readers.ts";
 import { PakFileSystem } from "../../../src/core/pak/pak_fs.ts";
-import { com_args_state } from "../../../src/core/common/com_args_state.ts";
+import { comArgsState } from "../../../src/core/common/com_args_state.ts";
 import {
-  COM_Init,
-  COM_InitArgv,
-  COM_SetContent,
+  comInit,
+  comInitArgv,
+  comSetContent,
 } from "../../../src/core/common/common.ts";
 import { quakeContent } from "../../../src/games/quake/content.ts";
-import { CRC_Init, CRC_ProcessByte } from "../../../src/core/common/crc.ts";
+import { crcInit, crcProcessByte } from "../../../src/core/common/crc.ts";
 import "../../../src/core/server/sv_phys.ts";
 import "../../../src/core/host/host.ts";
 import { GD_PAK_PATH } from "../../../gamedata/game_data.ts";
 import { cvarSet } from "../../../src/core/console/cvar.ts";
 
-COM_SetContent(quakeContent);
+comSetContent(quakeContent);
 
 // A game directory's loose files come before its own paks, then the directory
 // below (Quakespasm-Spiked common.c COM_AddGameDirectory, COM_FindFile). The
@@ -106,7 +106,7 @@ function progs() {
 }
 
 // Test paks are not the original pak0
-const wasModified = com_args_state.com_modified;
+const wasModified = comArgsState.comModified;
 
 // The search path only grows, so the tests run in order
 
@@ -174,7 +174,7 @@ Deno.test("search order: the player's stored file is read first", async () => {
     );
   } finally {
     COM_SetUserFiles(new Map());
-    com_args_state.com_modified = wasModified; // the last loose progs test
+    comArgsState.comModified = wasModified; // the last loose progs test
   }
 });
 
@@ -254,7 +254,7 @@ function stubFetch(files, honourRange, log) {
 }
 
 async function withLazyPaks(fn) {
-  const wasModified = com_args_state.com_modified;
+  const wasModified = comArgsState.comModified;
   const realFetch = globalThis.fetch;
   COM_SetLazyPakSize(0);
   try {
@@ -262,7 +262,7 @@ async function withLazyPaks(fn) {
   } finally {
     COM_SetLazyPakSize(COM_LAZY_PAK_SIZE);
     globalThis.fetch = realFetch;
-    com_args_state.com_modified = wasModified; // test paks are not the original pak0
+    comArgsState.comModified = wasModified; // test paks are not the original pak0
   }
 }
 
@@ -615,7 +615,7 @@ function stubFetchLitRejection(pakurl, body, failing) {
 }
 
 async function run(name, failing, check) {
-  const wasModified = com_args_state.com_modified;
+  const wasModified = comArgsState.comModified;
   const realFetch = globalThis.fetch;
   const unhandled = [];
   const onUnhandled = (ev) => {
@@ -641,7 +641,7 @@ async function run(name, failing, check) {
     globalThis.removeEventListener("unhandledrejection", onUnhandled);
     COM_SetLazyPakSize(COM_LAZY_PAK_SIZE);
     globalThis.fetch = realFetch;
-    com_args_state.com_modified = wasModified;
+    comArgsState.comModified = wasModified;
   }
 }
 
@@ -688,7 +688,7 @@ function readText(name) {
 
 Deno.test("COM_AddPakSequence loads pak0 then pak1, pak1 first in the search path, and stops at a gap", async () => {
   const dir = await Deno.makeTempDir();
-  const wasModified = com_args_state.com_modified;
+  const wasModified = comArgsState.comModified;
   try {
     await Deno.writeFile(
       dir + "/pak0.pak",
@@ -708,14 +708,14 @@ Deno.test("COM_AddPakSequence loads pak0 then pak1, pak1 first in the search pat
     assertEqual(readText("pakseq/a.txt"), "registered", "pak1 overrides pak0");
     assertEqual(readText("pakseq/b.txt"), "after a gap", "pak3 loaded");
   } finally {
-    com_args_state.com_modified = wasModified; // test paks are not the original pak0
+    comArgsState.comModified = wasModified; // test paks are not the original pak0
     await Deno.remove(dir, { recursive: true });
   }
 });
 
 Deno.test("COM_AddPakSequence treats a pak1 that is not a PACK (e.g. an index.html fallback) as missing", async () => {
   const dir = await Deno.makeTempDir();
-  const wasModified = com_args_state.com_modified;
+  const wasModified = comArgsState.comModified;
   try {
     await Deno.writeFile(
       dir + "/pak0.pak",
@@ -732,14 +732,14 @@ Deno.test("COM_AddPakSequence treats a pak1 that is not a PACK (e.g. an index.ht
     );
     assertEqual(readText("pakseq/d.txt"), "pak0", "pak0 loaded");
   } finally {
-    com_args_state.com_modified = wasModified;
+    comArgsState.comModified = wasModified;
     await Deno.remove(dir, { recursive: true });
   }
 });
 
 Deno.test("COM_AddPakSequence loads a URL not named pak0.pak on its own", async () => {
   const dir = await Deno.makeTempDir();
-  const wasModified = com_args_state.com_modified;
+  const wasModified = comArgsState.comModified;
   try {
     await Deno.writeFile(
       dir + "/quake.pak",
@@ -757,14 +757,14 @@ Deno.test("COM_AddPakSequence loads a URL not named pak0.pak on its own", async 
     assertEqual(readText("pakseq/e.txt"), "other name", "quake.pak loaded");
     assertEqual(readText("pakseq/f.txt"), null, "no sequence probe");
   } finally {
-    com_args_state.com_modified = wasModified;
+    comArgsState.comModified = wasModified;
     await Deno.remove(dir, { recursive: true });
   }
 });
 
 Deno.test("without a pak0, a pak1 mounts only as a pak by name", async () => {
   const dir = await Deno.makeTempDir();
-  const wasModified = com_args_state.com_modified;
+  const wasModified = comArgsState.comModified;
   try {
     await Deno.writeFile(
       dir + "/pak1.pak",
@@ -775,14 +775,14 @@ Deno.test("without a pak0, a pak1 mounts only as a pak by name", async () => {
     assertEqual(await COM_AddPakSequence(dir + "/pak0.pak"), 1, "pak1 added");
     assertEqual(readText("pakseq/c.txt"), "orphan", "pak1 loaded");
   } finally {
-    com_args_state.com_modified = wasModified;
+    comArgsState.comModified = wasModified;
     await Deno.remove(dir, { recursive: true });
   }
 });
 
 Deno.test("COM_AddPakSequence finds upper-case PAK0.PAK and PAK1.PAK, as copied from a Windows install", async () => {
   const dir = await Deno.makeTempDir();
-  const wasModified = com_args_state.com_modified;
+  const wasModified = comArgsState.comModified;
   try {
     await Deno.writeFile(
       dir + "/PAK0.PAK",
@@ -799,7 +799,7 @@ Deno.test("COM_AddPakSequence finds upper-case PAK0.PAK and PAK1.PAK, as copied 
     );
     assertEqual(readText("pakseq/upper1.txt"), "upper pak1", "pak1 loaded");
   } finally {
-    com_args_state.com_modified = wasModified;
+    comArgsState.comModified = wasModified;
     await Deno.remove(dir, { recursive: true });
   }
 });
@@ -887,75 +887,75 @@ Deno.test("COM_CheckRegistered sets registered from gfx/pop.lmp", () => {
   const pack = { files: [], data: data.buffer };
 
   try {
-    COM_Init(); // shareware: no pop.lmp
-    assertEqual(com_args_state.registered.value, 0, "shareware");
+    comInit(); // shareware: no pop.lmp
+    assertEqual(comArgsState.registered.value, 0, "shareware");
 
     COM_AddPack(pack);
     pack.files = [{ name: "gfx/pop.lmp", filepos: 0, filelen: 256 }];
-    COM_InitArgv(["quake", "-game", "x"]);
-    COM_Init();
-    assertEqual(com_args_state.registered.value, 1, "registered");
+    comInitArgv(["quake", "-game", "x"]);
+    comInit();
+    assertEqual(comArgsState.registered.value, 1, "registered");
     // QuakeSpasm common.c: CVAR_ROM
     cvarSet("registered", "0");
-    assertEqual(com_args_state.registered.value, 1, "read-only");
+    assertEqual(comArgsState.registered.value, 1, "read-only");
     assertEqual(
-      com_args_state.cmdline.string,
+      comArgsState.cmdline.string,
       "quake -game x ",
       "cmdline cvar",
     );
 
     data[21] ^= 1;
     assertThrows(
-      () => COM_Init(),
+      () => comInit(),
       /Corrupted data file/,
       "corrupted pop.lmp is a Sys_Error",
     );
   } finally {
     pack.files = [];
-    COM_InitArgv([]);
+    comInitArgv([]);
   }
 });
 
 Deno.test("content with no registered version runs modified and stays at 0", () => {
-  const modified = com_args_state.com_modified;
-  const registered = com_args_state.registered.value;
+  const modified = comArgsState.comModified;
+  const registered = comArgsState.registered.value;
   try {
-    com_args_state.registered.value = 0; // an earlier test's check sets it
-    com_args_state.com_modified = true;
+    comArgsState.registered.value = 0; // an earlier test's check sets it
+    comArgsState.comModified = true;
     for (const content of [null, { ...quakeContent, registeredPic: null }]) {
-      COM_SetContent(content);
-      COM_Init(); // a Sys_Error with Quake's content
-      assertEqual(com_args_state.registered.value, 0, "registered");
-      assertEqual(com_args_state.static_registered, 0, "static_registered");
+      comSetContent(content);
+      comInit(); // a Sys_Error with Quake's content
+      assertEqual(comArgsState.registered.value, 0, "registered");
+      assertEqual(comArgsState.staticRegistered, 0, "static_registered");
     }
   } finally {
-    COM_SetContent(quakeContent);
-    com_args_state.com_modified = modified;
-    com_args_state.registered.value = registered;
+    comSetContent(quakeContent);
+    comArgsState.comModified = modified;
+    comArgsState.registered.value = registered;
   }
 });
 
 Deno.test("a modified pak is a Sys_Error on shareware (common.c com_modified)", () => {
   try {
-    com_args_state.com_modified = false;
-    COM_Init(); // shareware (no gfx/pop.lmp), unmodified: fine
+    comArgsState.comModified = false;
+    comInit(); // shareware (no gfx/pop.lmp), unmodified: fine
 
-    // any pak that isn't the id1 pak0.pak sets com_modified
+    // any pak that isn't the id1 pak0.pak sets comModified
     const buf = new ArrayBuffer(12 + 64);
     const view = new DataView(buf);
     view.setUint32(0, 0x5041434b); // "PACK"
     view.setInt32(4, 12, true);
     view.setInt32(8, 64, true);
     COM_LoadPackFile("mod.pak", buf);
-    assertEqual(com_args_state.com_modified, true, "mod pak sets com_modified");
+    assertEqual(comArgsState.comModified, true, "mod pak sets com_modified");
 
     assertThrows(
-      () => COM_Init(),
+      () => comInit(),
       /registered version to use modified games/,
       "shareware + modified is a Sys_Error",
     );
   } finally {
-    com_args_state.com_modified = false;
+    comArgsState.comModified = false;
   }
 });
 
@@ -973,13 +973,13 @@ Deno.test("a pak with id1 pak0's directory is not modified", () => {
   view.setInt32(4, 12, true);
   view.setInt32(8, dirlen, true);
   const at = buf.length - 64 + 54; // the last entry's name bytes 54 and 55
-  let prefix = CRC_Init();
-  for (let i = 12; i < at; i++) prefix = CRC_ProcessByte(prefix, buf[i]);
+  let prefix = crcInit();
+  for (let i = 12; i < at; i++) prefix = crcProcessByte(prefix, buf[i]);
   let found = false;
   for (let v = 0; v < 65536 && found === false; v++) {
-    let crc = CRC_ProcessByte(CRC_ProcessByte(prefix, v >> 8), v & 255);
+    let crc = crcProcessByte(crcProcessByte(prefix, v >> 8), v & 255);
     for (let i = at + 2; i < buf.length; i++) {
-      crc = CRC_ProcessByte(crc, buf[i]);
+      crc = crcProcessByte(crc, buf[i]);
     }
     if (crc === 32981) {
       buf[at] = v >> 8;
@@ -988,16 +988,16 @@ Deno.test("a pak with id1 pak0's directory is not modified", () => {
     }
   }
   assertEqual(found, true, "a directory with the CRC exists");
-  com_args_state.com_modified = false;
+  comArgsState.comModified = false;
   try {
     COM_LoadPackFile("pak0.pak", buf.buffer);
     assertEqual(
-      com_args_state.com_modified,
+      comArgsState.comModified,
       false,
       "pak0.pak count and directory CRC",
     );
   } finally {
-    com_args_state.com_modified = false;
+    comArgsState.comModified = false;
   }
 });
 
@@ -1017,16 +1017,16 @@ Deno.test({
   name: "LibreQuake's pak0.pak is not id1's (com_modified)",
   ignore: !haveLibreQuake,
 }, () => {
-  com_args_state.com_modified = false;
+  comArgsState.comModified = false;
   try {
     COM_LoadPackFile("pak0.pak", Deno.readFileSync(GD_PAK_PATH).buffer);
     assertEqual(
-      com_args_state.com_modified,
+      comArgsState.comModified,
       true,
       "pak0.pak count and directory CRC",
     );
   } finally {
-    com_args_state.com_modified = false;
+    comArgsState.comModified = false;
   }
 });
 
@@ -1074,7 +1074,7 @@ Deno.test("PakFileSystem: multiple instances are isolated from each other and de
   );
   assertEqual(fsA.modified, true, "fsA tracks its own modified flag");
   assertEqual(
-    com_args_state.com_modified,
+    comArgsState.comModified,
     false,
     "global com_modified untouched",
   );

@@ -7,7 +7,7 @@
 // frustum[] in R_SetFrustum.
 
 import { isXRActive, XR_SetupFrusta } from "../platform/vid_state.ts";
-import { BoxOnPlaneSide, type Vec3Read } from "../core/common/mathlib.ts";
+import { boxOnPlaneSide, type Vec3Read } from "../core/common/mathlib.ts";
 import { PLANE_ANYZ } from "../core/model/bspfile.ts";
 import { mplane_t } from "../core/model/mod_types.ts";
 
@@ -47,7 +47,7 @@ export function R_CullBox(mins: Vec3Read, maxs: Vec3Read): boolean {
   }
 
   for (let i = 0; i < 4; i++) {
-    if (BoxOnPlaneSide(mins, maxs, frustum[i]) === 2) {
+    if (boxOnPlaneSide(mins, maxs, frustum[i]) === 2) {
       return true;
     }
   }
@@ -68,7 +68,7 @@ export function R_CullBoxViews(
     const planes = views[v];
     let outside = false;
     for (let i = 0; i < 4; i++) {
-      if (BoxOnPlaneSide(mins, maxs, planes[i]) === 2) {
+      if (boxOnPlaneSide(mins, maxs, planes[i]) === 2) {
         outside = true;
         break;
       }

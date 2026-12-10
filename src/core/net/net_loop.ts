@@ -1,7 +1,7 @@
 // Origin: WinQuake/net_loop.c; WinQuake/net_loop.h
 // loopback network driver
 
-import { conPrintf, SZ_Clear, SZ_Write } from "../common/common.ts";
+import { conPrintf, szClear, szWrite } from "../common/common.ts";
 import { Sys_Error } from "../../platform/sys.ts";
 import {
   hostcache,
@@ -171,8 +171,8 @@ export function Loop_GetMessage(sock: qsocket_t): NetReceived {
   const ret = sock.receiveMessage[0] === 1 ? 1 : 2;
   const length = sock.receiveMessage[1] + (sock.receiveMessage[2] << 8);
   // alignment byte skipped here
-  SZ_Clear(net_message);
-  SZ_Write(net_message, sock.receiveMessage.subarray(4, 4 + length), length);
+  szClear(net_message);
+  szWrite(net_message, sock.receiveMessage.subarray(4, 4 + length), length);
 
   const alignedLength = IntAlign(length + 4);
   sock.receiveMessageLength -= alignedLength;

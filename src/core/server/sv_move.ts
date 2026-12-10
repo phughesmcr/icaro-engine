@@ -4,9 +4,9 @@
 import {
   anglemod,
   M_PI,
-  vec3_origin,
-  VectorAdd,
-  VectorCopy,
+  vec3Origin,
+  vectorAdd,
+  vectorCopy,
 } from "../common/mathlib.ts";
 import { FL_FLY, FL_ONGROUND, FL_PARTIALGROUND, FL_SWIM } from "./server.ts";
 import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../model/bspfile.ts";
@@ -72,8 +72,8 @@ export function SV_CheckBottom(ent: edict_t) {
     _checkbottom_trace :
     (_checkbottom_trace = new trace_t());
 
-  VectorAdd(ent.v.origin, ent.v.mins, mins);
-  VectorAdd(ent.v.origin, ent.v.maxs, maxs);
+  vectorAdd(ent.v.origin, ent.v.mins, mins);
+  vectorAdd(ent.v.origin, ent.v.maxs, maxs);
 
   // if all of the points under the corners are solid world, don't bother
   // with the tougher checks
@@ -108,8 +108,8 @@ export function SV_CheckBottom(ent: edict_t) {
   stop[2] = start[2] - 2 * STEPSIZE;
   let trace = SV_MoveInto(
     start,
-    vec3_origin,
-    vec3_origin,
+    vec3Origin,
+    vec3Origin,
     stop,
     MOVE_NOMONSTERS,
     ent,
@@ -130,8 +130,8 @@ export function SV_CheckBottom(ent: edict_t) {
 
       trace = SV_MoveInto(
         start,
-        vec3_origin,
-        vec3_origin,
+        vec3Origin,
+        vec3Origin,
         stop,
         MOVE_NOMONSTERS,
         ent,
@@ -170,14 +170,14 @@ export function SV_movestep(
     (_movestep_trace = new trace_t());
 
   // try the move
-  VectorCopy(ent.v.origin, oldorg);
-  VectorAdd(ent.v.origin, move, neworg);
+  vectorCopy(ent.v.origin, oldorg);
+  vectorAdd(ent.v.origin, move, neworg);
 
   // flying monsters don't step up
   if ((ent.v.flags | 0) & (FL_SWIM | FL_FLY)) {
     // try one move with vertical motion, then one without
     for (let i = 0; i < 2; i++) {
-      VectorAdd(ent.v.origin, move, neworg);
+      vectorAdd(ent.v.origin, move, neworg);
       // Not in C, which reads stray memory: an enemy that names no edict is
       // a PR_BadEdictError (a PR_RunError; only builtins reach here)
       const enemy = PR_BuiltinEdict(ent.v.enemy);
@@ -209,7 +209,7 @@ export function SV_movestep(
           return false; // swim monster left water
         }
 
-        VectorCopy(trace.endpos, ent.v.origin);
+        vectorCopy(trace.endpos, ent.v.origin);
         if (relink) {
           SV_LinkEdict(ent, true);
         }
@@ -226,7 +226,7 @@ export function SV_movestep(
 
   // push down from a step height above the wished position
   neworg[2] += STEPSIZE;
-  VectorCopy(neworg, end);
+  vectorCopy(neworg, end);
   end[2] -= STEPSIZE * 2;
 
   let trace = SV_MoveInto(
@@ -262,7 +262,7 @@ export function SV_movestep(
   if (trace.fraction === 1) {
     // if monster had the ground pulled out, go ahead and fall
     if ((ent.v.flags | 0) & FL_PARTIALGROUND) {
-      VectorAdd(ent.v.origin, move, ent.v.origin);
+      vectorAdd(ent.v.origin, move, ent.v.origin);
       if (relink) {
         SV_LinkEdict(ent, true);
       }
@@ -274,7 +274,7 @@ export function SV_movestep(
   }
 
   // check point traces down for dangling corners
-  VectorCopy(trace.endpos, ent.v.origin);
+  vectorCopy(trace.endpos, ent.v.origin);
 
   if (!SV_CheckBottom(ent)) {
     if ((ent.v.flags | 0) & FL_PARTIALGROUND) {
@@ -286,7 +286,7 @@ export function SV_movestep(
       return true;
     }
 
-    VectorCopy(oldorg, ent.v.origin);
+    vectorCopy(oldorg, ent.v.origin);
     return false;
   }
 
@@ -319,12 +319,12 @@ export function SV_StepDirection(ent: edict_t, yaw: number, dist: number) {
   move[1] = Math.sin(yawRad) * dist;
   move[2] = 0;
 
-  VectorCopy(ent.v.origin, oldorigin);
+  vectorCopy(ent.v.origin, oldorigin);
   if (SV_movestep(ent, move, false)) {
     const delta = ent.v.angles[YAW] - ent.v.ideal_yaw;
     if (delta > 45 && delta < 315) {
       // not turned far enough, so don't take the step
-      VectorCopy(oldorigin, ent.v.origin);
+      vectorCopy(oldorigin, ent.v.origin);
     }
 
     SV_LinkEdict(ent, true);

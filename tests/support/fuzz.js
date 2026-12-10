@@ -161,17 +161,17 @@ export function FZ_Run({ count, corpus }, run) {
 
 /**
  * The hang guard: a synchronous loop can't be timed out, but one that goes on
- * reading the message moves msg_state.msg_readcount, or past its end sets
- * msg_badread. Throws after `limit` such writes; call reset() before each case
+ * reading the message moves msgState.msgReadCount, or past its end sets
+ * msgBadRead. Throws after `limit` such writes; call reset() before each case
  * and restore() at the end.
  */
-export function FZ_BoundReads(msg_state, limit = 100000) {
-  const keys = ["msg_readcount", "msg_badread"];
+export function FZ_BoundReads(msgState, limit = 100000) {
+  const keys = ["msgReadCount", "msgBadRead"];
   const values = {};
   let writes = 0;
   for (const key of keys) {
-    values[key] = msg_state[key];
-    Object.defineProperty(msg_state, key, {
+    values[key] = msgState[key];
+    Object.defineProperty(msgState, key, {
       configurable: true,
       enumerable: true,
       get: () => values[key],
@@ -189,7 +189,7 @@ export function FZ_BoundReads(msg_state, limit = 100000) {
     },
     restore() {
       for (const key of keys) {
-        Object.defineProperty(msg_state, key, {
+        Object.defineProperty(msgState, key, {
           configurable: true,
           enumerable: true,
           writable: true,

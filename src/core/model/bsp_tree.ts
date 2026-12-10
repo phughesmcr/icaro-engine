@@ -15,7 +15,7 @@
 
 import { CONTENTS_EMPTY, MAX_MAP_HULLS, MAX_MAP_LEAFS } from "./bspfile.ts";
 import { Sys_Error } from "../../platform/sys.ts";
-import { COM_HostError, conPrintf } from "../common/common.ts";
+import { comHostError, conPrintf } from "../common/common.ts";
 import {
   dclipnode_t,
   dmodel_t,
@@ -57,7 +57,7 @@ export const SIZEOF_DMODEL: number = 64; // float mins[3], maxs[3], origin[3], i
 
 /**
  * Validates that a lump's `[fileofs, fileofs + filelen]` span falls within
- * `bytes.byteLength` before reading, raising `COM_HostError` instead of letting
+ * `bytes.byteLength` before reading, raising `comHostError` instead of letting
  * typed arrays throw a raw `RangeError`.
  */
 export function validateLumpBounds(
@@ -71,7 +71,7 @@ export function validateLumpBounds(
     lump.filelen < 0 ||
     lump.fileofs + lump.filelen > bytes.byteLength
   ) {
-    COM_HostError(caller + ": lump out of bounds in " + modName);
+    comHostError(caller + ": lump out of bounds in " + modName);
   }
 }
 
@@ -183,7 +183,7 @@ export function loadLeafs(
   // raised with Host_Error as Ironwail does so a bad map isn't fatal.
   // BSP2 and 2PSB leafs have none, as in Ironwail.
   if (ctx.format === BSP_FORMAT_29 && count > MAX_MAP_LEAFS) {
-    COM_HostError(
+    comHostError(
       "Mod_LoadLeafs: " + count + " leafs exceeds limit of " + MAX_MAP_LEAFS +
         ".",
     );
@@ -250,7 +250,7 @@ export function loadLeafs(
     // read past the marksurfaces; a 32-bit BSP2/2PSB count would spin the
     // render loops for billions of iterations
     if (firstmarksurfaceIdx + leaf.nummarksurfaces > nummarksurfaces) {
-      COM_HostError(
+      comHostError(
         "Mod_LoadLeafs: leaf " + i + " has bad marksurfaces in " +
           loadmodel.name,
       );
@@ -380,7 +380,7 @@ export function loadNodes(ctx: BspLoadContext, lump: lump_t): void {
       // Deliberate deviation: Mod_LoadClipnodes' check, which the C's
       // Mod_LoadNodes lacks (it points past the planes)
       if (planenum < 0 || planenum >= loadmodel.numplanes) {
-        COM_HostError("Mod_LoadNodes: planenum out of bounds");
+        comHostError("Mod_LoadNodes: planenum out of bounds");
       }
       node.plane = planes[planenum];
     }
@@ -462,7 +462,7 @@ export function loadNodes(ctx: BspLoadContext, lump: lump_t): void {
     // Deliberate deviation: as loadLeafs' marksurfaces, QuakeSpasm and
     // Ironwail don't check the range, and the renderer reads past the faces
     if (node.firstsurface + node.numsurfaces > loadmodel.numsurfaces) {
-      COM_HostError(
+      comHostError(
         "Mod_LoadNodes: node " + i + " has bad surfaces in " + loadmodel.name,
       );
     }
@@ -561,7 +561,7 @@ export function loadClipnodes(ctx: BspLoadContext, lump: lump_t): void {
     // Deliberate deviation (QuakeSpasm Mod_LoadClipnodes): bounds check,
     // with Host_Error as Ironwail has it
     if (cn.planenum < 0 || cn.planenum >= loadmodel.numplanes) {
-      COM_HostError("Mod_LoadClipnodes: planenum out of bounds");
+      comHostError("Mod_LoadClipnodes: planenum out of bounds");
     }
 
     switch (ctx.format) {
@@ -658,7 +658,7 @@ export function loadSubmodels(ctx: BspLoadContext, lump: lump_t): void {
       sm.firstface < 0 || sm.numfaces < 0 ||
       sm.firstface + sm.numfaces > numsurfaces
     ) {
-      COM_HostError(
+      comHostError(
         "Mod_LoadSubmodels: submodel " + i + " has bad surfaces in " +
           loadmodel.name,
       );

@@ -13,8 +13,8 @@ import { assert } from "./support/assert.js";
 import { analyse } from "../tools/layer_graph.js";
 import { gameChains, reachableFrom } from "./support/import_graph.js";
 import { COM_AddPack, COM_EnsureFile } from "../src/core/pak/pak.ts";
-import { COM_InitArgv } from "../src/core/common/common.ts";
-import { LOC_Init } from "../src/core/common/loc.ts";
+import { comInitArgv } from "../src/core/common/common.ts";
+import { locInit } from "../src/core/common/loc.ts";
 import {
   cbufExecute,
   cbufInit,
@@ -27,7 +27,7 @@ import { campaign, horde, sv_cheats } from "../src/core/host/host.ts";
 import { cvarRegisterVariable } from "../src/core/console/cvar.ts";
 import { server_context } from "../src/core/host/server_context.ts";
 import { client_host_state } from "../src/core/host/client_host.ts";
-import { Memory_Init } from "../src/core/common/zone.ts";
+import { memoryInit } from "../src/core/common/zone.ts";
 import { PR_Init } from "../src/core/progs/pr_edict.ts";
 import {
   PR_InitBuiltins,
@@ -272,9 +272,9 @@ Deno.test({
     try {
       // server/game_server.ts Host_Init_Server, with the stub game and no
       // network
-      COM_InitArgv(["stub_game_test"]);
+      comInitArgv(["stub_game_test"]);
       server_context.game = stubGame;
-      Memory_Init();
+      memoryInit();
       cbufInit();
       cmdInit(stubGame.defaultCfg);
       Host_InitCommands(stubGame);
@@ -291,7 +291,7 @@ Deno.test({
       cvarRegisterVariable(sv_cheats);
 
       await TD_MountBase();
-      LOC_Init();
+      locInit();
       // Mounted last, so its progs.dat is found before the base's
       const progs = buildStubProgs();
       COM_AddPack({

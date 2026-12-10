@@ -37,8 +37,8 @@ sample("empty");
 
 // Everything game_server.ts imports (its main() only runs as the entry point)
 await import("../../server/game_server.ts");
-const { COM_InitArgv } = await import("../../src/core/common/common.ts");
-const { LOC_Init } = await import("../../src/core/common/loc.ts");
+const { comInitArgv } = await import("../../src/core/common/common.ts");
+const { locInit } = await import("../../src/core/common/loc.ts");
 const { COM_AddPakSequence, COM_EnsureFile, COM_SetLazyPakSize } = await import(
   "../../src/core/pak/pak.ts"
 );
@@ -54,7 +54,7 @@ const { deathmatch, campaign, horde, sv_cheats } = await import(
 const { cvarRegisterVariable } = await import(
   "../../src/core/console/cvar.ts"
 );
-const { Memory_Init } = await import("../../src/core/common/zone.ts");
+const { memoryInit } = await import("../../src/core/common/zone.ts");
 const { PR_Init } = await import("../../src/core/progs/pr_edict.ts");
 const { SV_Init, SV_SpawnServer } = await import(
   "../../src/core/server/sv_main.ts"
@@ -71,9 +71,9 @@ sample("engine modules imported");
 
 const quiet = console.log;
 console.log = () => {};
-COM_InitArgv(["game_server"]);
+comInitArgv(["game_server"]);
 server_context.game = quakeGame;
-Memory_Init();
+memoryInit();
 cbufInit();
 cmdInit(quakeGame.defaultCfg);
 Host_InitCommands(quakeGame);
@@ -100,7 +100,7 @@ sample("subsystems initialised (16 client slots)");
 console.log = () => {};
 if (lazy) COM_SetLazyPakSize(0);
 if (await COM_AddPakSequence(pak) === 0) throw new Error("no pak");
-LOC_Init();
+locInit();
 console.log = quiet;
 sample("pak loaded");
 

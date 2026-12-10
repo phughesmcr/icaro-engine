@@ -8,7 +8,7 @@
  * @module
  */
 
-import { Con_Warning } from "../common/common.ts";
+import { conWarning } from "../common/common.ts";
 import { PR_GetString } from "./progs.ts";
 import { OFS_PARM0 } from "./pr_comp.ts";
 import { qcvm } from "./progs_state.ts";
@@ -389,7 +389,7 @@ export function PF_sprintf_internal(
         if (s[i] >= "0" && s[i] <= "9") {
           const [value, err] = strtol();
           if (s[err] !== "$") {
-            Con_Warning(
+            conWarning(
               "PF_sprintf: invalid format string: " + s.slice(s0) + "\n",
             );
             break finished;
@@ -421,7 +421,7 @@ export function PF_sprintf_internal(
         if (s[i] >= "0" && s[i] <= "9") {
           const [value, err] = strtol();
           if (s[err] !== "$") {
-            Con_Warning(
+            conWarning(
               "PF_sprintf: invalid format string: " + s.slice(s0) + "\n",
             );
             break finished;
@@ -439,7 +439,7 @@ export function PF_sprintf_internal(
         precision = value;
         i = err;
       } else {
-        Con_Warning("PF_sprintf: invalid format string: " + s.slice(s0) + "\n");
+        conWarning("PF_sprintf: invalid format string: " + s.slice(s0) + "\n");
         break finished;
       }
     }
@@ -587,7 +587,7 @@ export function PF_sprintf_internal(
           // but still copies the original length from it, reading
           // past the literal (undefined behaviour); the port quotes
           // an empty string instead
-          Con_Warning(
+          conWarning(
             "PF_sprintf: unable to safely escape arg: " + s.slice(s0) + "\n",
           );
           quotedarg = "";
@@ -611,7 +611,7 @@ export function PF_sprintf_internal(
       }
 
       default:
-        Con_Warning("PF_sprintf: invalid format string: " + s.slice(s0) + "\n");
+        conWarning("PF_sprintf: invalid format string: " + s.slice(s0) + "\n");
         break finished;
     }
 

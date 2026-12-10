@@ -111,7 +111,7 @@ interface MD5AnimContext {
 
 // Tokenizer
 //
-// COM_Parse over the file text: the same tokens (whitespace and // and /* *\/
+// comParse over the file text: the same tokens (whitespace and // and /* *\/
 // comments skipped, quoted strings, and { } ( ) ' as single characters), but
 // it walks an index instead of returning the rest of the text, since an
 // .md5anim is a few hundred kilobytes of numbers.
@@ -124,7 +124,7 @@ function MD5_Parser(data: string, fname: string): MD5Parser {
   return { data: data, pos: 0, token: "", fname: fname };
 }
 
-// COM_Parse: the next token into p.token; false (and '') at the end
+// comParse: the next token into p.token; false (and '') at the end
 function MD5_Parse(p: MD5Parser): boolean {
   const data = p.data;
   const len = data.length;
@@ -323,8 +323,11 @@ function Matrix3x4_Invert_Simple(
     in1[i + 11] * out[o + 10]);
 }
 
-// R_ConcatTransforms (mathlib.c): out = in1 * in2
-function R_ConcatTransforms(
+/**
+ * out = in1 * in2
+ * @see WinQuake/mathlib.c R_ConcatTransforms
+ */
+function rConcatTransforms(
   a: Float32Array,
   i: number,
   b: Float32Array,
@@ -477,7 +480,7 @@ function MD5_ComputeNormals(mesh: MD5Mesh): void {
     const d2x = xyz[i2 * 3] - xyz[i0 * 3],
       d2y = xyz[i2 * 3 + 1] - xyz[i0 * 3 + 1],
       d2z = xyz[i2 * 3 + 2] - xyz[i0 * 3 + 2];
-    // CrossProduct( d2, d1 )
+    // crossProduct( d2, d1 )
     const nx = d2y * d1z - d2z * d1y;
     const ny = d2z * d1x - d2x * d1z;
     const nz = d2x * d1y - d2y * d1x;
@@ -495,7 +498,7 @@ function MD5_ComputeNormals(mesh: MD5Mesh): void {
   for (let v = 0; v < numverts; v++) {
     const w = weld[v];
     if (v === w) {
-      // VectorNormalize: a zero vector stays zero
+      // vectorNormalize: a zero vector stays zero
       const len = Math.hypot(
         normals[v * 3],
         normals[v * 3 + 1],
@@ -689,7 +692,7 @@ function MD5Anim_Load(
       if (parents[j] < 0) {
         frameposes.set(local, j * 12);
       } else {
-        R_ConcatTransforms(
+        rConcatTransforms(
           frameposes,
           parents[j] * 12,
           local,
@@ -701,7 +704,7 @@ function MD5Anim_Load(
     }
 
     for (let j = 0; j < numjoints; j++) {
-      R_ConcatTransforms(
+      rConcatTransforms(
         frameposes,
         j * 12,
         inverse,
@@ -927,7 +930,7 @@ export function MD5_ParseModel(
   };
 }
 
-// COM_StripExtension for the names above (common.ts has one; this keeps
+// comStripExtension for the names above (common.ts has one; this keeps
 // the parser free of the console)
 function COM_StripMD5Extension(name: string): string {
   const dot = name.lastIndexOf(".");

@@ -10,8 +10,8 @@
  * @module
  */
 
-import { COM_Parse } from "../common/parse.ts";
-import { COM_SkipPath } from "../common/path.ts";
+import { comParse } from "../common/parse.ts";
+import { comSkipPath } from "../common/path.ts";
 import {
   BASE_PATH_ID,
   COM_EntFileCRCName,
@@ -115,9 +115,9 @@ export interface PakFileSystemOptions {
   isBasePakUrl?: (url: string) => boolean;
   /** Validates a game directory name for `listGameDirs` (`COM_GameDirIsValid`). */
   isValidGameDir?: (name: string) => boolean;
-  /** Reads the modified-data flag (`com_args_state.com_modified`). */
+  /** Reads the modified-data flag (`comArgsState.comModified`). */
   getModified?: () => boolean;
-  /** Sets the modified-data flag (`com_args_state.com_modified`). */
+  /** Sets the modified-data flag (`comArgsState.comModified`). */
   setModified?: (modified: boolean) => void;
   /** Initial loose-file base paths (defaults to `["static/"]`). */
   looseFileBasePaths?: readonly string[];
@@ -588,7 +588,7 @@ export class PakFileSystem {
 
   /**
    * Mounts the engine's own pak below every game directory (`path_id: 0`),
-   * leaving `com_modified` unchanged (`Ironwail` `COM_AddEnginePak`). A missing
+   * leaving `comModified` unchanged (`Ironwail` `COM_AddEnginePak`). A missing
    * or invalid engine pak logs a warning and returns `false`.
    */
   async addEnginePak(url: string): Promise<boolean> {
@@ -826,13 +826,13 @@ export class PakFileSystem {
   gameDirName(): string {
     if (this.#gamedirs.length <= 1) return "id1";
     const dir = this.#gamedirs[this.#gamedirs.length - 1].dir;
-    return COM_SkipPath(dir.replace(/\/$/, ""));
+    return comSkipPath(dir.replace(/\/$/, ""));
   }
 
   /** Returns mounted non-base game directories, highest priority first. */
   modDirs(): PakModDir[] {
     return this.#gamedirs.slice(1).reverse().map(({ dir, path_id }) => ({
-      name: COM_SkipPath(dir.replace(/\/$/, "")).toLowerCase(),
+      name: comSkipPath(dir.replace(/\/$/, "")).toLowerCase(),
       path_id,
     }));
   }
@@ -1804,10 +1804,10 @@ export class PakFileSystem {
       let data = await this.#readPakList(dir + list);
       // "any reordering of paks should be frowned upon"
       if (data !== null) this.#setModified(true);
-      const state = { com_token: "" };
+      const state = { comToken: "" };
       while (data !== null) {
-        data = COM_Parse(data, state);
-        const name = state.com_token;
+        data = comParse(data, state);
+        const name = state.comToken;
         if (name === "" || /[/\\:]/.test(name)) continue;
         await mountNamed(name);
       }

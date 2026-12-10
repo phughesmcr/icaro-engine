@@ -39,7 +39,7 @@ import {
   SURF_DRAWTILED,
   SURF_DRAWTURB,
 } from "../core/model/mod_types.ts";
-import { DotProduct } from "../core/common/mathlib.ts";
+import { dotProduct } from "../core/common/mathlib.ts";
 import {
   type RendererBackendLike,
   type RendererLike,
@@ -239,7 +239,7 @@ export function R_AddDynamicLights(surf: msurface_t): void {
 
     const dl = cl_dlights[lnum];
     let rad = dl.radius;
-    let dist = DotProduct(dl.origin, surf.plane!.normal) - surf.plane!.dist;
+    let dist = dotProduct(dl.origin, surf.plane!.normal) - surf.plane!.dist;
     rad -= Math.abs(dist);
     let minlight = dl.minlight;
     if (rad < minlight) {
@@ -255,8 +255,8 @@ export function R_AddDynamicLights(surf: msurface_t): void {
 
     const local = _dlight_local;
     const lmvecs = surf.lmvecs ?? tex.vecs;
-    local[0] = DotProduct(impact, lmvecs[0]) + lmvecs[0][3];
-    local[1] = DotProduct(impact, lmvecs[1]) + lmvecs[1][3];
+    local[0] = dotProduct(impact, lmvecs[0]) + lmvecs[0][3];
+    local[1] = dotProduct(impact, lmvecs[1]) + lmvecs[1][3];
 
     local[0] -= surf.texturemins[0];
     local[1] -= surf.texturemins[1];

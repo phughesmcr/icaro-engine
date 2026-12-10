@@ -12,8 +12,8 @@ import { CL_LerpAddSnapshot } from "./cl_lerp.ts";
 import {
   ENTALPHA_DEFAULT,
   ENTALPHA_ENCODE,
-  entity_state_t,
-  entity_t,
+  Entity,
+  EntityState,
   ENTSCALE_DEFAULT,
   MAX_CL_STATS,
   MAX_EDICTS,
@@ -38,33 +38,33 @@ import {
   STAT_WEAPONFRAME,
 } from "../common/engine_defs.ts";
 import {
-  Con_Warning,
   conDPrintf,
   conPrintf,
-  MSG_BeginReading,
-  MSG_ReadAngle,
-  MSG_ReadAngle16,
-  MSG_ReadByte,
-  MSG_ReadChar,
-  MSG_ReadCoord,
-  MSG_ReadFloat,
-  MSG_ReadLong,
-  MSG_ReadShort,
-  MSG_ReadString,
-  MSG_WriteByte,
-  SZ_Clear,
+  conWarning,
+  msgBeginReading,
+  msgReadAngle,
+  msgReadAngle16,
+  msgReadByte,
+  msgReadChar,
+  msgReadCoord,
+  msgReadFloat,
+  msgReadLong,
+  msgReadShort,
+  msgReadString,
+  msgWriteByte,
+  szClear,
 } from "../common/common.ts";
 import {
   MSG_ANGLE_16,
   MSG_ANGLE_8,
   MSG_ANGLE_FLOAT,
-  type msg_anglemode_t,
   MSG_COORD_16,
   MSG_COORD_24,
   MSG_COORD_FLOAT,
   MSG_COORD_INT32_16,
   MSG_COORD_INT32_8,
-  type msg_coordmode_t,
+  type MsgAngleMode,
+  type MsgCoordMode,
 } from "../common/msg_state.ts";
 import { Sys_FloatTime } from "../../platform/sys.ts";
 import { COM_EnsureFile, COM_FindFile } from "../pak/pak.ts";
@@ -259,7 +259,7 @@ import {
   scoreboard_t,
   SIGNONS,
 } from "./client.ts";
-import { VectorCopy } from "../common/mathlib.ts";
+import { vectorCopy } from "../common/mathlib.ts";
 import {
   V_ParseDamage,
   V_StopPitchDrift,
@@ -336,8 +336,8 @@ import {
   SCR_CenterPrint,
 } from "../draw/gl_screen.ts";
 import { host_state, host_timing } from "../host/host_state.ts";
-import { com_args_state } from "../common/com_args_state.ts";
-import { msg_state } from "../common/msg_state.ts";
+import { comArgsState } from "../common/com_args_state.ts";
+import { msgState } from "../common/msg_state.ts";
 import { Perf_Mark, Perf_Measure } from "../../platform/perf_marks.ts";
 
 export const svc_strings = [
@@ -382,7 +382,7 @@ export const svc_strings = [
 ];
 
 /** This error checks and tracks the total number of entities */
-export function CL_EntityNum(num: number): entity_t {
+export function CL_EntityNum(num: number): Entity {
   //johnfitz -- check minimum number too (Ironwail cl_parse.c)
   if (num < 0) {
     Host_Error("CL_EntityNum: " + num + " is an invalid number");
@@ -406,18 +406,18 @@ export function CL_EntityNum(num: number): entity_t {
 export function CL_ParseStartSoundPacket(): void {
   const pos = _soundPos;
 
-  const field_mask = MSG_ReadByte();
+  const field_mask = msgReadByte();
 
   let volume;
   if (field_mask & SND_VOLUME) {
-    volume = MSG_ReadByte();
+    volume = msgReadByte();
   } else {
     volume = DEFAULT_SOUND_PACKET_VOLUME;
   }
 
   let attenuation;
   if (field_mask & SND_ATTENUATION) {
-    attenuation = MSG_ReadByte() / 64.0;
+    attenuation = msgReadByte() / 64.0;
   } else {
     attenuation = DEFAULT_SOUND_PACKET_ATTENUATION;
   }
@@ -425,19 +425,19 @@ export function CL_ParseStartSoundPacket(): void {
   // Ironwail cl_parse.c: large entity / large sound flags
   let ent, ch;
   if (field_mask & SND_LARGEENTITY) {
-    ent = MSG_ReadShort() & 0xFFFF;
-    ch = MSG_ReadByte();
+    ent = msgReadShort() & 0xFFFF;
+    ch = msgReadByte();
   } else {
-    const channel = MSG_ReadShort() & 0xFFFF;
+    const channel = msgReadShort() & 0xFFFF;
     ent = channel >> 3;
     ch = channel & 7;
   }
 
   let sound_num;
   if (field_mask & SND_LARGESOUND) {
-    sound_num = MSG_ReadShort() & 0xFFFF;
+    sound_num = msgReadShort() & 0xFFFF;
   } else {
-    sound_num = MSG_ReadByte();
+    sound_num = msgReadByte();
   }
 
   if (ent >= MAX_EDICTS) {
@@ -445,7 +445,7 @@ export function CL_ParseStartSoundPacket(): void {
   }
 
   for (let i = 0; i < 3; i++) {
-    pos[i] = MSG_ReadCoord();
+    pos[i] = msgReadCoord();
   }
 
   const sfx = cl.sound_precache[sound_num];
@@ -475,10 +475,10 @@ export function CL_ParseStartSoundPacket(): void {
 //
 // Ported from Ironwail's cl_parse.c.
 export function CL_ParseLocalSound(): void {
-  const field_mask = MSG_ReadByte();
+  const field_mask = msgReadByte();
   const sound_num = (field_mask & SND_LARGESOUND) ?
-    (MSG_ReadShort() & 0xFFFF) :
-    MSG_ReadByte();
+    (msgReadShort() & 0xFFFF) :
+    msgReadByte();
 
   const sfx = cl.sound_precache[sound_num];
   if (sfx == null) {
@@ -507,14 +507,14 @@ export function CL_KeepaliveMessage(): void {
   }
 
   // read messages from server, should just be nops
-  const oldsize = msg_state.net_message.cursize;
+  const oldsize = msgState.net_message.cursize;
   if (
     _keepalive_olddata === null ||
-    _keepalive_olddata.length < msg_state.net_message.data.length
+    _keepalive_olddata.length < msgState.net_message.data.length
   ) {
-    _keepalive_olddata = new Uint8Array(msg_state.net_message.data.length);
+    _keepalive_olddata = new Uint8Array(msgState.net_message.data.length);
   }
-  _keepalive_olddata.set(msg_state.net_message.data.subarray(0, oldsize));
+  _keepalive_olddata.set(msgState.net_message.data.subarray(0, oldsize));
 
   let ret;
   do {
@@ -533,7 +533,7 @@ export function CL_KeepaliveMessage(): void {
         // order datagrams with the reliable stream, so an entity
         // update sent before a level change can still arrive after
         // svc_serverinfo: drop it instead (deviation for our transport).
-        if (msg_state.net_message.data[0] !== svc_nop) {
+        if (msgState.net_message.data[0] !== svc_nop) {
           conDPrintf("CL_KeepaliveMessage: dropped a stale datagram\n");
         }
         break;
@@ -542,8 +542,8 @@ export function CL_KeepaliveMessage(): void {
     }
   } while (ret > 0);
 
-  msg_state.net_message.data.set(_keepalive_olddata.subarray(0, oldsize));
-  msg_state.net_message.cursize = oldsize;
+  msgState.net_message.data.set(_keepalive_olddata.subarray(0, oldsize));
+  msgState.net_message.cursize = oldsize;
 
   // check time
   const time = Sys_FloatTime();
@@ -557,9 +557,9 @@ export function CL_KeepaliveMessage(): void {
   // wire once control returns to the event loop.
   conPrintf("--> client to server keepalive\n");
 
-  MSG_WriteByte(cls.message, clc_nop);
+  msgWriteByte(cls.message, clc_nop);
   NET_SendMessage(cls.netcon, cls.message);
-  SZ_Clear(cls.message);
+  szClear(cls.message);
 }
 
 /**
@@ -570,7 +570,7 @@ export function CL_KeepaliveMessage(): void {
  * gate svc_icaro_ext ids, which the client skips.
  */
 function CL_ParseIcaroHello() {
-  const revision = MSG_ReadShort();
+  const revision = msgReadShort();
   if (revision < 1 || CL_FindReader(PROTOCOL_ICARO, revision) === null) {
     Host_Error(
       "Server uses Icaro revision " + revision + ", not " + ICARO_REVISION +
@@ -578,16 +578,16 @@ function CL_ParseIcaroHello() {
     );
   }
 
-  const game = MSG_ReadString();
+  const game = msgReadString();
   if (game !== game_client_state.protocolId) {
     Host_Error("This client can't play " + game);
   }
   cl_icaro.game = game;
 
   let missing = "";
-  const nreq = MSG_ReadByte();
+  const nreq = msgReadByte();
   for (let w = 0; w < nreq; w++) {
-    const word = MSG_ReadLong() >>> 0;
+    const word = msgReadLong() >>> 0;
     cl_icaro.required.push(word);
     const known = w < ICAP_REQUIRED_KNOWN.length ? ICAP_REQUIRED_KNOWN[w] : 0;
     const unknown = (word & ~known) >>> 0;
@@ -596,9 +596,9 @@ function CL_ParseIcaroHello() {
         unknown.toString(16).padStart(8, "0");
     }
   }
-  const nopt = MSG_ReadByte();
+  const nopt = msgReadByte();
   for (let w = 0; w < nopt; w++) {
-    cl_icaro.optional.push(MSG_ReadLong() >>> 0);
+    cl_icaro.optional.push(msgReadLong() >>> 0);
   }
   if (missing.length > 0) {
     Host_Error(
@@ -622,12 +622,12 @@ export function CL_ParseServerInfo(): void {
   // world. Host_Error drops back to the console instead.
   // Fitz/Ironwail accept several protocols; Icaro accepts NetQuake 15 (the
   // shareware attract demos) and its own PROTOCOL_ICARO (protocol.ts)
-  let i = MSG_ReadLong();
+  let i = msgReadLong();
   // from Quakespasm-Spiked: an FTE server names its protocol extensions first.
   // Icaro has none of them, and each changes the stream, so only an empty mask
   // is let past.
   while (i === PROTOCOL_FTE_PEXT1 || i === PROTOCOL_FTE_PEXT2) {
-    const mask = MSG_ReadLong();
+    const mask = msgReadLong();
     if (mask !== 0) {
       Host_Error(
         "Server returned FTE" + (i === PROTOCOL_FTE_PEXT1 ? 1 : 2) +
@@ -635,7 +635,7 @@ export function CL_ParseServerInfo(): void {
           (mask >>> 0).toString(16) + ")",
       );
     }
-    i = MSG_ReadLong();
+    i = msgReadLong();
   }
   if (CL_FindReader(i, ICARO_REVISION) === null) {
     Host_Error(
@@ -660,7 +660,7 @@ export function CL_ParseServerInfo(): void {
   if (i === PROTOCOL_RMQ) {
     // mh - read protocol flags from server so that we know what protocol
     // features to expect
-    protocolflags = MSG_ReadLong();
+    protocolflags = msgReadLong();
     if ((protocolflags & ~PRFL_SUPPORTED) !== 0) {
       conPrintf(
         "\x02Warning: PROTOCOL_RMQ protocolflags %i contains unsupported flags\n",
@@ -671,7 +671,7 @@ export function CL_ParseServerInfo(): void {
     // Not in C: the versioned hello (protocol.ts). A byte of 1 or more where
     // the 0 marker goes is maxclients from a revision 0 stream: an Icaro demo
     // recorded before the hello.
-    const marker = MSG_ReadByte();
+    const marker = msgReadByte();
     if (marker === ICARO_HELLO_MARKER) {
       revision = CL_ParseIcaroHello();
     } else {
@@ -682,7 +682,7 @@ export function CL_ParseServerInfo(): void {
   CL_SetProtocol(i, protocolflags, revision);
 
   // parse maxclients
-  cl.maxclients = legacyMaxclients !== null ? legacyMaxclients : MSG_ReadByte();
+  cl.maxclients = legacyMaxclients !== null ? legacyMaxclients : msgReadByte();
   if (cl.maxclients < 1 || cl.maxclients > MAX_SCOREBOARD) {
     Host_Error("Bad maxclients (" + cl.maxclients + ") from server");
   }
@@ -693,10 +693,10 @@ export function CL_ParseServerInfo(): void {
   }
 
   // parse gametype
-  cl.gametype = MSG_ReadByte();
+  cl.gametype = msgReadByte();
 
   // parse signon message
-  const str = MSG_ReadString();
+  const str = msgReadString();
   // QuakeSpasm and Ironwail client.h levelname[128] (id: 40)
   cl.levelname = str.substring(0, 127);
 
@@ -713,7 +713,7 @@ export function CL_ParseServerInfo(): void {
   cl_state.cl_playerindex = -1;
   let nummodels;
   for (nummodels = 1;; nummodels++) {
-    const s = MSG_ReadString();
+    const s = msgReadString();
     if (s.length === 0) {
       break;
     }
@@ -734,7 +734,7 @@ export function CL_ParseServerInfo(): void {
   sound_precache[0] = "";
   let numsounds;
   for (numsounds = 1;; numsounds++) {
-    const s = MSG_ReadString();
+    const s = msgReadString();
     if (s.length === 0) {
       break;
     }
@@ -759,7 +759,7 @@ export function CL_ParseServerInfo(): void {
     // it would run against a client with no world.
     if (cls.demoplayback === true) {
       CL_DemoFetchFile(model_precache[1]);
-      msg_state.net_message.cursize = 0;
+      msgState.net_message.cursize = 0;
       return;
     }
 
@@ -847,8 +847,8 @@ export function CL_ParseServerInfo(): void {
  * high byte after it (Ironwail U_ALPHA and U_FRAME2).
  */
 function CL_ParseDelta(
-  from: entity_state_t,
-  to: entity_state_t,
+  from: EntityState,
+  to: EntityState,
   word: number,
 ) {
   // set everything to the state we are delta'ing from
@@ -856,80 +856,80 @@ function CL_ParseDelta(
 
   to.number = word & PE_ENT_MASK;
 
-  let bits = MSG_ReadByte();
+  let bits = msgReadByte();
   if (bits & PE_MOREBITS) {
     // read in the high order bits
-    const i = MSG_ReadByte();
+    const i = msgReadByte();
     bits |= i << 8;
   }
 
   to.flags = bits;
 
   if (bits & PE_MODEL) {
-    to.modelindex = MSG_ReadShort() & 0xFFFF;
+    to.modelindex = msgReadShort() & 0xFFFF;
   }
 
   if (bits & PE_FRAME) {
-    to.frame = MSG_ReadByte();
+    to.frame = msgReadByte();
   }
 
   if (bits & PE_COLORMAP) {
-    to.colormap = MSG_ReadByte();
+    to.colormap = msgReadByte();
   }
 
   if (bits & PE_SKIN) {
-    to.skin = MSG_ReadByte();
+    to.skin = msgReadByte();
   }
 
   if (bits & PE_EFFECTS) {
-    to.effects = MSG_ReadByte();
+    to.effects = msgReadByte();
   }
 
   if (bits & PE_ORIGIN1) {
-    to.origin[0] = MSG_ReadCoord();
+    to.origin[0] = msgReadCoord();
   }
 
   if (bits & PE_ANGLE1) {
-    to.angles[0] = MSG_ReadAngle();
+    to.angles[0] = msgReadAngle();
   }
 
   if (bits & PE_ORIGIN2) {
-    to.origin[1] = MSG_ReadCoord();
+    to.origin[1] = msgReadCoord();
   }
 
   if (bits & PE_ANGLE2) {
-    to.angles[1] = MSG_ReadAngle();
+    to.angles[1] = msgReadAngle();
   }
 
   if (bits & PE_ORIGIN3) {
-    to.origin[2] = MSG_ReadCoord();
+    to.origin[2] = msgReadCoord();
   }
 
   if (bits & PE_ANGLE3) {
-    to.angles[2] = MSG_ReadAngle();
+    to.angles[2] = msgReadAngle();
   }
 
   // prediction info, delta'd (see PE_SOLID in protocol.ts)
   if (bits & PE_SOLID) {
-    to.solid = MSG_ReadByte();
+    to.solid = msgReadByte();
     if (to.solid & PS_BOX) {
       for (let i = 0; i < 3; i++) {
-        to.mins[i] = MSG_ReadCoord();
+        to.mins[i] = msgReadCoord();
       }
       for (let i = 0; i < 3; i++) {
-        to.maxs[i] = MSG_ReadCoord();
+        to.maxs[i] = msgReadCoord();
       }
     }
   }
 
   if (bits & PE_ALPHA) {
-    to.alpha = MSG_ReadByte();
+    to.alpha = msgReadByte();
   }
 
   // Ironwail cl_parse.c CL_ParseUpdate: U_FRAME2. PE_FRAME set the low
   // byte and cleared the high one.
   if (bits & PE_FRAME2) {
-    to.frame = (to.frame & 0x00FF) | (MSG_ReadByte() << 8);
+    to.frame = (to.frame & 0x00FF) | (msgReadByte() << 8);
   }
 }
 
@@ -937,8 +937,8 @@ function CL_ParseDelta(
 //
 // Read and discard all entity data in the packet (on parse error).
 // Ported from: QW/client/cl_ents.c
-const _flushOlde = new entity_state_t();
-const _flushNewe = new entity_state_t();
+const _flushOlde = new EntityState();
+const _flushNewe = new EntityState();
 
 function FlushEntityPacket() {
   conDPrintf("FlushEntityPacket\n");
@@ -951,8 +951,8 @@ function FlushEntityPacket() {
 
   // read it all, but ignore it
   while (true) {
-    const word = MSG_ReadShort() & 0xFFFF;
-    if (msg_state.msg_badread) {
+    const word = msgReadShort() & 0xFFFF;
+    if (msgState.msgBadRead) {
       Host_EndGame("msg_badread in packetentities");
       return;
     }
@@ -1006,7 +1006,7 @@ function CL_ParsePacketEntities(delta: boolean) {
 
   let oldpacket;
   if (delta) {
-    const from = MSG_ReadByte();
+    const from = msgReadByte();
     oldpacket = from;
   } else {
     oldpacket = -1;
@@ -1050,8 +1050,8 @@ function CL_ParsePacketEntities(delta: boolean) {
   newp.num_entities = 0;
 
   while (true) {
-    const word = MSG_ReadShort() & 0xFFFF;
-    if (msg_state.msg_badread) {
+    const word = msgReadShort() & 0xFFFF;
+    if (msgState.msgBadRead) {
       Host_EndGame("msg_badread in packetentities");
       return;
     }
@@ -1208,15 +1208,15 @@ export function CL_ParseUpdate(bits: number): void {
   }
 
   if (bits & U_MOREBITS) {
-    const i = MSG_ReadByte();
+    const i = msgReadByte();
     bits |= i << 8;
   }
 
   let num;
   if (bits & U_LONGENTITY) {
-    num = MSG_ReadShort();
+    num = msgReadShort();
   } else {
-    num = MSG_ReadByte();
+    num = msgReadByte();
   }
 
   const ent = CL_EntityNum(num);
@@ -1244,7 +1244,7 @@ export function CL_ParseUpdate(bits: number): void {
 
   let modnum;
   if (bits & U_MODEL) {
-    modnum = MSG_ReadByte();
+    modnum = msgReadByte();
     if (modnum >= MAX_MODELS) {
       Host_Error("CL_ParseModel: bad modnum");
     }
@@ -1275,14 +1275,14 @@ export function CL_ParseUpdate(bits: number): void {
   }
 
   if (bits & U_FRAME) {
-    ent.frame = MSG_ReadByte();
+    ent.frame = msgReadByte();
   } else {
     ent.frame = ent.baseline.frame;
   }
 
   let i;
   if (bits & U_COLORMAP) {
-    i = MSG_ReadByte();
+    i = msgReadByte();
   } else {
     i = ent.baseline.colormap;
   }
@@ -1305,7 +1305,7 @@ export function CL_ParseUpdate(bits: number): void {
 
   let skin;
   if (bits & U_SKIN) {
-    skin = MSG_ReadByte();
+    skin = msgReadByte();
   } else {
     skin = ent.baseline.skin;
   }
@@ -1317,7 +1317,7 @@ export function CL_ParseUpdate(bits: number): void {
   }
 
   if (bits & U_EFFECTS) {
-    ent.effects = MSG_ReadByte();
+    ent.effects = msgReadByte();
   } else {
     ent.effects = ent.baseline.effects;
   }
@@ -1327,40 +1327,40 @@ export function CL_ParseUpdate(bits: number): void {
   ent.scale = ent.baseline.scale; // nor U_SCALE (QuakeSpasm cl_parse.c)
 
   // shift the known values for interpolation
-  VectorCopy(ent.msg_origins[0], ent.msg_origins[1]);
-  VectorCopy(ent.msg_angles[0], ent.msg_angles[1]);
+  vectorCopy(ent.msgOrigins[0], ent.msgOrigins[1]);
+  vectorCopy(ent.msgAngles[0], ent.msgAngles[1]);
 
   if (bits & U_ORIGIN1) {
-    ent.msg_origins[0][0] = MSG_ReadCoord();
+    ent.msgOrigins[0][0] = msgReadCoord();
   } else {
-    ent.msg_origins[0][0] = ent.baseline.origin[0];
+    ent.msgOrigins[0][0] = ent.baseline.origin[0];
   }
   if (bits & U_ANGLE1) {
-    ent.msg_angles[0][0] = MSG_ReadAngle();
+    ent.msgAngles[0][0] = msgReadAngle();
   } else {
-    ent.msg_angles[0][0] = ent.baseline.angles[0];
+    ent.msgAngles[0][0] = ent.baseline.angles[0];
   }
 
   if (bits & U_ORIGIN2) {
-    ent.msg_origins[0][1] = MSG_ReadCoord();
+    ent.msgOrigins[0][1] = msgReadCoord();
   } else {
-    ent.msg_origins[0][1] = ent.baseline.origin[1];
+    ent.msgOrigins[0][1] = ent.baseline.origin[1];
   }
   if (bits & U_ANGLE2) {
-    ent.msg_angles[0][1] = MSG_ReadAngle();
+    ent.msgAngles[0][1] = msgReadAngle();
   } else {
-    ent.msg_angles[0][1] = ent.baseline.angles[1];
+    ent.msgAngles[0][1] = ent.baseline.angles[1];
   }
 
   if (bits & U_ORIGIN3) {
-    ent.msg_origins[0][2] = MSG_ReadCoord();
+    ent.msgOrigins[0][2] = msgReadCoord();
   } else {
-    ent.msg_origins[0][2] = ent.baseline.origin[2];
+    ent.msgOrigins[0][2] = ent.baseline.origin[2];
   }
   if (bits & U_ANGLE3) {
-    ent.msg_angles[0][2] = MSG_ReadAngle();
+    ent.msgAngles[0][2] = msgReadAngle();
   } else {
-    ent.msg_angles[0][2] = ent.baseline.angles[2];
+    ent.msgAngles[0][2] = ent.baseline.angles[2];
   }
 
   // U_NOLERP is QS's U_STEP: the server sends it for MOVETYPE_STEP
@@ -1375,21 +1375,21 @@ export function CL_ParseUpdate(bits: number): void {
   // transparency follow (QuakeSpasm and Ironwail CL_ParseUpdate)
   if (cl.protocol === PROTOCOL_VERSION && (bits & U_TRANS) !== 0) {
     if (cl_nehahra.warn) {
-      Con_Warning("nonstandard update bit, assuming Nehahra protocol\n");
+      conWarning("nonstandard update bit, assuming Nehahra protocol\n");
       cl_nehahra.warn = false;
     }
-    const a = MSG_ReadFloat();
-    const b = MSG_ReadFloat(); // alpha
-    if (a === 2) MSG_ReadFloat(); // fullbright, which QuakeSpasm drops too
+    const a = msgReadFloat();
+    const b = msgReadFloat(); // alpha
+    if (a === 2) msgReadFloat(); // fullbright, which QuakeSpasm drops too
     ent.alpha = ENTALPHA_ENCODE(b);
   }
 
   if (forcelink) {
     // didn't have an update last message
-    VectorCopy(ent.msg_origins[0], ent.msg_origins[1]);
-    VectorCopy(ent.msg_origins[0], ent.origin);
-    VectorCopy(ent.msg_angles[0], ent.msg_angles[1]);
-    VectorCopy(ent.msg_angles[0], ent.angles);
+    vectorCopy(ent.msgOrigins[0], ent.msgOrigins[1]);
+    vectorCopy(ent.msgOrigins[0], ent.origin);
+    vectorCopy(ent.msgAngles[0], ent.msgAngles[1]);
+    vectorCopy(ent.msgAngles[0], ent.angles);
     ent.forcelink = true;
   }
 }
@@ -1409,23 +1409,23 @@ function CL_ParseUpdateFitz(bits: number) {
   }
 
   if (bits & U_MOREBITS) {
-    bits |= MSG_ReadByte() << 8;
+    bits |= msgReadByte() << 8;
   }
 
   //johnfitz -- PROTOCOL_FITZQUAKE
   if (bits & U_EXTEND1) {
-    bits |= MSG_ReadByte() << 16;
+    bits |= msgReadByte() << 16;
   }
   if (bits & U_EXTEND2) {
-    bits |= MSG_ReadByte() << 24;
+    bits |= msgReadByte() << 24;
   }
   //johnfitz
 
   let num;
   if (bits & U_LONGENTITY) {
-    num = MSG_ReadShort();
+    num = msgReadShort();
   } else {
-    num = MSG_ReadByte();
+    num = msgReadByte();
   }
 
   const ent = CL_EntityNum(num);
@@ -1453,20 +1453,20 @@ function CL_ParseUpdateFitz(bits: number) {
 
   let modnum;
   if (bits & U_MODEL) {
-    modnum = MSG_ReadByte();
+    modnum = msgReadByte();
   } else {
     modnum = ent.baseline.modelindex;
   }
 
   if (bits & U_FRAME) {
-    ent.frame = MSG_ReadByte();
+    ent.frame = msgReadByte();
   } else {
     ent.frame = ent.baseline.frame;
   }
 
   let i;
   if (bits & U_COLORMAP) {
-    i = MSG_ReadByte();
+    i = msgReadByte();
   } else {
     i = ent.baseline.colormap;
   }
@@ -1487,7 +1487,7 @@ function CL_ParseUpdateFitz(bits: number) {
 
   let skin;
   if (bits & U_SKIN) {
-    skin = MSG_ReadByte();
+    skin = msgReadByte();
   } else {
     skin = ent.baseline.skin;
   }
@@ -1499,46 +1499,46 @@ function CL_ParseUpdateFitz(bits: number) {
   }
 
   if (bits & U_EFFECTS) {
-    ent.effects = MSG_ReadByte();
+    ent.effects = msgReadByte();
   } else {
     ent.effects = ent.baseline.effects;
   }
 
   // shift the known values for interpolation
-  VectorCopy(ent.msg_origins[0], ent.msg_origins[1]);
-  VectorCopy(ent.msg_angles[0], ent.msg_angles[1]);
+  vectorCopy(ent.msgOrigins[0], ent.msgOrigins[1]);
+  vectorCopy(ent.msgAngles[0], ent.msgAngles[1]);
 
   if (bits & U_ORIGIN1) {
-    ent.msg_origins[0][0] = MSG_ReadCoord();
+    ent.msgOrigins[0][0] = msgReadCoord();
   } else {
-    ent.msg_origins[0][0] = ent.baseline.origin[0];
+    ent.msgOrigins[0][0] = ent.baseline.origin[0];
   }
   if (bits & U_ANGLE1) {
-    ent.msg_angles[0][0] = MSG_ReadAngle();
+    ent.msgAngles[0][0] = msgReadAngle();
   } else {
-    ent.msg_angles[0][0] = ent.baseline.angles[0];
+    ent.msgAngles[0][0] = ent.baseline.angles[0];
   }
 
   if (bits & U_ORIGIN2) {
-    ent.msg_origins[0][1] = MSG_ReadCoord();
+    ent.msgOrigins[0][1] = msgReadCoord();
   } else {
-    ent.msg_origins[0][1] = ent.baseline.origin[1];
+    ent.msgOrigins[0][1] = ent.baseline.origin[1];
   }
   if (bits & U_ANGLE2) {
-    ent.msg_angles[0][1] = MSG_ReadAngle();
+    ent.msgAngles[0][1] = msgReadAngle();
   } else {
-    ent.msg_angles[0][1] = ent.baseline.angles[1];
+    ent.msgAngles[0][1] = ent.baseline.angles[1];
   }
 
   if (bits & U_ORIGIN3) {
-    ent.msg_origins[0][2] = MSG_ReadCoord();
+    ent.msgOrigins[0][2] = msgReadCoord();
   } else {
-    ent.msg_origins[0][2] = ent.baseline.origin[2];
+    ent.msgOrigins[0][2] = ent.baseline.origin[2];
   }
   if (bits & U_ANGLE3) {
-    ent.msg_angles[0][2] = MSG_ReadAngle();
+    ent.msgAngles[0][2] = msgReadAngle();
   } else {
-    ent.msg_angles[0][2] = ent.baseline.angles[2];
+    ent.msgAngles[0][2] = ent.baseline.angles[2];
   }
 
   //johnfitz -- lerping for movetype_step entities
@@ -1551,23 +1551,23 @@ function CL_ParseUpdateFitz(bits: number) {
 
   //johnfitz -- PROTOCOL_FITZQUAKE
   if (bits & U_ALPHA) {
-    ent.alpha = MSG_ReadByte();
+    ent.alpha = msgReadByte();
   } else {
     ent.alpha = ent.baseline.alpha;
   }
   if (bits & U_SCALE) {
-    ent.scale = MSG_ReadByte();
+    ent.scale = msgReadByte();
   } else {
     ent.scale = ent.baseline.scale;
   }
   if (bits & U_FRAME2) {
-    ent.frame = (ent.frame & 0x00FF) | (MSG_ReadByte() << 8);
+    ent.frame = (ent.frame & 0x00FF) | (msgReadByte() << 8);
   }
   if (bits & U_MODEL2) {
-    modnum = (modnum & 0x00FF) | (MSG_ReadByte() << 8);
+    modnum = (modnum & 0x00FF) | (msgReadByte() << 8);
   }
   if (bits & U_LERPFINISH) {
-    ent.lerpfinish = ent.msgtime + MSG_ReadByte() / 255;
+    ent.lerpfinish = ent.msgtime + msgReadByte() / 255;
     ent.lerpflags |= LERP_FINISH;
   } else {
     ent.lerpflags &= ~LERP_FINISH;
@@ -1605,10 +1605,10 @@ function CL_ParseUpdateFitz(bits: number) {
 
   if (forcelink) {
     // didn't have an update last message
-    VectorCopy(ent.msg_origins[0], ent.msg_origins[1]);
-    VectorCopy(ent.msg_origins[0], ent.origin);
-    VectorCopy(ent.msg_angles[0], ent.msg_angles[1]);
-    VectorCopy(ent.msg_angles[0], ent.angles);
+    vectorCopy(ent.msgOrigins[0], ent.msgOrigins[1]);
+    vectorCopy(ent.msgOrigins[0], ent.origin);
+    vectorCopy(ent.msgAngles[0], ent.msgAngles[1]);
+    vectorCopy(ent.msgAngles[0], ent.angles);
     ent.forcelink = true;
   }
 }
@@ -1629,31 +1629,31 @@ const VERSION_ICARO = 3;
  * (QuakeSpasm) is valid only in 999 streams with PRFL_EDICTSCALE, but like
  * QuakeSpasm and QSS the byte is read whenever the bit is set.
  */
-export function CL_ParseBaseline(ent: entity_t, version: number): void {
+export function CL_ParseBaseline(ent: Entity, version: number): void {
   let bits = 0;
   if (version === VERSION_FITZ) {
-    bits = MSG_ReadByte();
+    bits = msgReadByte();
   } else if (version === VERSION_ICARO) {
     bits = ICARO_BASELINE_BITS; // revisions 0 to 6 send no byte
   }
   ent.baseline.modelindex = (bits & B_LARGEMODEL) !== 0 ?
-    (MSG_ReadShort() & 0xFFFF) :
-    MSG_ReadByte();
+    (msgReadShort() & 0xFFFF) :
+    msgReadByte();
   ent.baseline.frame = (bits & B_LARGEFRAME) !== 0 ?
-    (MSG_ReadShort() & 0xFFFF) :
-    MSG_ReadByte();
-  ent.baseline.colormap = MSG_ReadByte();
-  ent.baseline.skin = MSG_ReadByte();
+    (msgReadShort() & 0xFFFF) :
+    msgReadByte();
+  ent.baseline.colormap = msgReadByte();
+  ent.baseline.skin = msgReadByte();
   for (let i = 0; i < 3; i++) {
-    ent.baseline.origin[i] = MSG_ReadCoord();
-    ent.baseline.angles[i] = MSG_ReadAngle();
+    ent.baseline.origin[i] = msgReadCoord();
+    ent.baseline.angles[i] = msgReadAngle();
   }
 
   ent.baseline.alpha = (bits & B_ALPHA) !== 0 ?
-    MSG_ReadByte() :
+    msgReadByte() :
     ENTALPHA_DEFAULT;
   ent.baseline.scale = (bits & B_SCALE) !== 0 ?
-    MSG_ReadByte() :
+    msgReadByte() :
     ENTSCALE_DEFAULT;
 }
 
@@ -1668,21 +1668,21 @@ export function CL_ParseClientdata(
   //johnfitz -- PROTOCOL_FITZQUAKE (Ironwail reads the bits here: unsigned short)
   bits &= 0xFFFF;
   if (bits & SU_EXTEND1) {
-    bits |= MSG_ReadByte() << 16;
+    bits |= msgReadByte() << 16;
   }
   if (bits & SU_EXTEND2) {
-    bits |= MSG_ReadByte() << 24;
+    bits |= msgReadByte() << 24;
   }
   //johnfitz
 
   if (bits & SU_VIEWHEIGHT) {
-    cl.viewheight = MSG_ReadChar();
+    cl.viewheight = msgReadChar();
   } else {
     cl.viewheight = DEFAULT_VIEWHEIGHT;
   }
 
   if (bits & SU_IDEALPITCH) {
-    cl.idealpitch = MSG_ReadChar();
+    cl.idealpitch = msgReadChar();
   } else {
     cl.idealpitch = 0;
   }
@@ -1693,15 +1693,15 @@ export function CL_ParseClientdata(
     V_StopPitchDrift();
   }
 
-  VectorCopy(cl.mvelocity[0], cl.mvelocity[1]);
+  vectorCopy(cl.mvelocity[0], cl.mvelocity[1]);
   for (let i = 0; i < 3; i++) {
     if (bits & (SU_PUNCH1 << i)) {
-      cl.punchangle[i] = MSG_ReadChar();
+      cl.punchangle[i] = msgReadChar();
     } else {
       cl.punchangle[i] = 0;
     }
     if (bits & (SU_VELOCITY1 << i)) {
-      cl.mvelocity[0][i] = MSG_ReadChar() * 16;
+      cl.mvelocity[0][i] = msgReadChar() * 16;
     } else {
       cl.mvelocity[0][i] = 0;
     }
@@ -1711,7 +1711,7 @@ export function CL_ParseClientdata(
   V_UpdatePunchAngles();
 
   // [always sent]  if (bits & SU_ITEMS)
-  let i = MSG_ReadLong();
+  let i = msgReadLong();
 
   if (cl.items !== i) {
     // set flash times
@@ -1729,13 +1729,13 @@ export function CL_ParseClientdata(
   cl.inwater = (bits & SU_INWATER) !== 0;
 
   if (bits & SU_WEAPONFRAME) {
-    cl.stats[STAT_WEAPONFRAME] = MSG_ReadByte();
+    cl.stats[STAT_WEAPONFRAME] = msgReadByte();
   } else {
     cl.stats[STAT_WEAPONFRAME] = 0;
   }
 
   if (bits & SU_ARMOR) {
-    i = MSG_ReadByte();
+    i = msgReadByte();
   } else {
     i = 0;
   }
@@ -1745,7 +1745,7 @@ export function CL_ParseClientdata(
   }
 
   if (bits & SU_WEAPON) { // a short under PROTOCOL_ICARO (MAX_MODELS 4096)
-    i = version === VERSION_ICARO ? (MSG_ReadShort() & 0xFFFF) : MSG_ReadByte();
+    i = version === VERSION_ICARO ? (msgReadShort() & 0xFFFF) : msgReadByte();
   } else {
     i = 0;
   }
@@ -1754,29 +1754,29 @@ export function CL_ParseClientdata(
     // Sbar_Changed();
   }
 
-  i = MSG_ReadShort();
+  i = msgReadShort();
   if (cl.stats[STAT_HEALTH] !== i) {
     cl.stats[STAT_HEALTH] = i;
     // Sbar_Changed();
   }
 
-  i = MSG_ReadByte();
+  i = msgReadByte();
   if (cl.stats[STAT_AMMO] !== i) {
     cl.stats[STAT_AMMO] = i;
     // Sbar_Changed();
   }
 
   for (i = 0; i < 4; i++) {
-    const j = MSG_ReadByte();
+    const j = msgReadByte();
     if (cl.stats[STAT_SHELLS + i] !== j) {
       cl.stats[STAT_SHELLS + i] = j;
       // Sbar_Changed();
     }
   }
 
-  i = MSG_ReadByte();
+  i = msgReadByte();
 
-  if (com_args_state.mission_pack === false) {
+  if (comArgsState.missionPack === false) {
     if (cl.stats[STAT_ACTIVEWEAPON] !== i) {
       cl.stats[STAT_ACTIVEWEAPON] = i;
       // Sbar_Changed();
@@ -1791,31 +1791,31 @@ export function CL_ParseClientdata(
   //johnfitz -- PROTOCOL_FITZQUAKE (Icaro sends only the last two; see
   // SU_EXTEND1 in protocol.ts)
   if (bits & SU_WEAPON2) {
-    cl.stats[STAT_WEAPON] |= MSG_ReadByte() << 8;
+    cl.stats[STAT_WEAPON] |= msgReadByte() << 8;
   }
   if (bits & SU_ARMOR2) {
-    cl.stats[STAT_ARMOR] |= MSG_ReadByte() << 8;
+    cl.stats[STAT_ARMOR] |= msgReadByte() << 8;
   }
   if (bits & SU_AMMO2) {
-    cl.stats[STAT_AMMO] |= MSG_ReadByte() << 8;
+    cl.stats[STAT_AMMO] |= msgReadByte() << 8;
   }
   if (bits & SU_SHELLS2) {
-    cl.stats[STAT_SHELLS] |= MSG_ReadByte() << 8;
+    cl.stats[STAT_SHELLS] |= msgReadByte() << 8;
   }
   if (bits & SU_NAILS2) {
-    cl.stats[STAT_NAILS] |= MSG_ReadByte() << 8;
+    cl.stats[STAT_NAILS] |= msgReadByte() << 8;
   }
   if (bits & SU_ROCKETS2) {
-    cl.stats[STAT_ROCKETS] |= MSG_ReadByte() << 8;
+    cl.stats[STAT_ROCKETS] |= msgReadByte() << 8;
   }
   if (bits & SU_CELLS2) {
-    cl.stats[STAT_CELLS] |= MSG_ReadByte() << 8;
+    cl.stats[STAT_CELLS] |= msgReadByte() << 8;
   }
   if (bits & SU_WEAPONFRAME2) {
-    cl.stats[STAT_WEAPONFRAME] |= MSG_ReadByte() << 8;
+    cl.stats[STAT_WEAPONFRAME] |= msgReadByte() << 8;
   }
   if (bits & SU_WEAPONALPHA) {
-    cl.viewent.alpha = MSG_ReadByte();
+    cl.viewent.alpha = msgReadByte();
   } else {
     cl.viewent.alpha = ENTALPHA_DEFAULT;
   }
@@ -1872,7 +1872,7 @@ export function CL_ParseClientdata(
     // Then set the server state on the newly acknowledged frame
     // This provides the base position/velocity for prediction replay
     const ent = cl_entities[cl.viewentity];
-    CL_SetServerState(ent.msg_origins[0], cl.mvelocity[0], cl.onground);
+    CL_SetServerState(ent.msgOrigins[0], cl.mvelocity[0], cl.onground);
   }
 }
 
@@ -1881,27 +1881,27 @@ export function CL_ParseClientdata(
  * Parses svc_playerinfo message containing player state for other players.
  */
 function CL_ParsePlayerInfo() {
-  const playernum = MSG_ReadByte();
-  const flags = MSG_ReadShort();
+  const playernum = msgReadByte();
+  const flags = msgReadShort();
 
   // Always read origin and frame
   const origin = _playerinfo_origin;
-  origin[0] = MSG_ReadCoord();
-  origin[1] = MSG_ReadCoord();
-  origin[2] = MSG_ReadCoord();
+  origin[0] = msgReadCoord();
+  origin[1] = msgReadCoord();
+  origin[2] = msgReadCoord();
 
-  const frame = MSG_ReadShort() & 0xFFFF; // QW: a byte (protocol.ts)
+  const frame = msgReadShort() & 0xFFFF; // QW: a byte (protocol.ts)
 
   // Read optional msec
   let msec = 0;
   if (flags & PF_MSEC) {
-    msec = MSG_ReadByte();
+    msec = msgReadByte();
   }
 
   // Read optional usercmd_t (delta compressed)
   let cmd = null;
   if (flags & PF_COMMAND) {
-    const cmdbits = MSG_ReadByte();
+    const cmdbits = msgReadByte();
     cmd = _playerinfo_cmd;
     cmd.msec = 0;
     _playerinfo_cmd_angles.fill(0);
@@ -1912,28 +1912,28 @@ function CL_ParsePlayerInfo() {
     cmd.impulse = 0;
 
     if (cmdbits & CM_ANGLE1) {
-      cmd.angles[0] = MSG_ReadAngle16();
+      cmd.angles[0] = msgReadAngle16();
     }
     if (cmdbits & CM_ANGLE2) {
-      cmd.angles[1] = MSG_ReadAngle16();
+      cmd.angles[1] = msgReadAngle16();
     }
     if (cmdbits & CM_ANGLE3) {
-      cmd.angles[2] = MSG_ReadAngle16();
+      cmd.angles[2] = msgReadAngle16();
     }
     if (cmdbits & CM_FORWARD) {
-      cmd.forwardmove = MSG_ReadShort();
+      cmd.forwardmove = msgReadShort();
     }
     if (cmdbits & CM_SIDE) {
-      cmd.sidemove = MSG_ReadShort();
+      cmd.sidemove = msgReadShort();
     }
     if (cmdbits & CM_UP) {
-      cmd.upmove = MSG_ReadShort();
+      cmd.upmove = msgReadShort();
     }
     if (cmdbits & CM_BUTTONS) {
-      cmd.buttons = MSG_ReadByte();
+      cmd.buttons = msgReadByte();
     }
     if (cmdbits & CM_IMPULSE) {
-      cmd.impulse = MSG_ReadByte();
+      cmd.impulse = msgReadByte();
     }
   }
 
@@ -1943,49 +1943,49 @@ function CL_ParsePlayerInfo() {
   velocity[1] = 0;
   velocity[2] = 0;
   if (flags & PF_VELOCITY1) {
-    velocity[0] = MSG_ReadShort();
+    velocity[0] = msgReadShort();
   }
   if (flags & PF_VELOCITY2) {
-    velocity[1] = MSG_ReadShort();
+    velocity[1] = msgReadShort();
   }
   if (flags & PF_VELOCITY3) {
-    velocity[2] = MSG_ReadShort();
+    velocity[2] = msgReadShort();
   }
 
   // Read optional model (default to player model if not specified)
   let modelindex = cl_state.cl_playerindex;
   if (flags & PF_MODEL) { // a short (MAX_MODELS 4096); only Icaro servers send playerinfo
-    modelindex = MSG_ReadShort() & 0xFFFF;
+    modelindex = msgReadShort() & 0xFFFF;
   }
 
   // Read optional skin
   let skin = 0;
   if (flags & PF_SKINNUM) {
-    skin = MSG_ReadByte();
+    skin = msgReadByte();
   }
 
   // Read optional effects
   let effects = 0;
   if (flags & PF_EFFECTS) {
-    effects = MSG_ReadByte();
+    effects = msgReadByte();
   }
 
   // Read optional weaponframe
   let weaponframe = 0;
   if (flags & PF_WEAPONFRAME) {
-    weaponframe = MSG_ReadShort() & 0xFFFF; // QW: a byte
+    weaponframe = msgReadShort() & 0xFFFF; // QW: a byte
   }
 
   // Read optional teleport_time left (view player), 10 ms units
   let teleport = 0;
   if (flags & PF_TELEPORT) {
-    teleport = MSG_ReadByte();
+    teleport = msgReadByte();
   }
 
   // Read optional alpha (Ironwail sends players with U_ALPHA)
   let alpha = ENTALPHA_DEFAULT;
   if (flags & PF_ALPHA) {
-    alpha = MSG_ReadByte();
+    alpha = msgReadByte();
   }
 
   // Store the player info for prediction and rendering
@@ -2030,14 +2030,14 @@ const _ppeDir = new Float32Array(3);
 
 function CL_ParseParticleEffect() {
   for (let i = 0; i < 3; i++) {
-    _ppeOrg[i] = MSG_ReadCoord();
+    _ppeOrg[i] = msgReadCoord();
   }
   for (let i = 0; i < 3; i++) {
-    _ppeDir[i] = MSG_ReadChar() * (1.0 / 16);
+    _ppeDir[i] = msgReadChar() * (1.0 / 16);
   }
 
-  const msgcount = MSG_ReadByte();
-  const color = MSG_ReadByte();
+  const msgcount = msgReadByte();
+  const color = msgReadByte();
 
   // QSS r_part.c R_ParseParticleEffect: a loaded effect takes id's place
   const world = cl.worldmodel;
@@ -2065,7 +2065,7 @@ export function CL_ParseStatic(version: number): void { // Ironwail added the ar
   // No cap: QuakeSpasm-Spiked and FTEQW grow the list (cl_parse.c
   // CL_ParseStatic), where id's and Ironwail's stop at MAX_STATIC_ENTITIES
   const i = cl.num_statics;
-  if (i === cl_static_entities.length) cl_static_entities.push(new entity_t());
+  if (i === cl_static_entities.length) cl_static_entities.push(new Entity());
   const ent = cl_static_entities[i];
   cl.num_statics++;
   CL_ParseBaseline(ent, version);
@@ -2083,22 +2083,22 @@ export function CL_ParseStatic(version: number): void { // Ironwail added the ar
   cl_static_scalable = ent; // ICARO_EXT_STATICSCALE may follow
   cl_static_emitter = ent; // and ICARO_EXT_STATICEFFECTS
 
-  VectorCopy(ent.baseline.origin, ent.origin);
-  VectorCopy(ent.baseline.angles, ent.angles);
+  vectorCopy(ent.baseline.origin, ent.origin);
+  vectorCopy(ent.baseline.angles, ent.angles);
   R_AddEfrags(ent);
 }
 
 export function CL_ParseStaticSound(version: number): void { // Ironwail added the argument
   const org = _staticSoundOrg;
   for (let i = 0; i < 3; i++) {
-    org[i] = MSG_ReadCoord();
+    org[i] = msgReadCoord();
   }
   // a short under svc_spawnstaticsound2 and PROTOCOL_ICARO (MAX_SOUNDS 2048)
   const sound_num = version === VERSION_NETQUAKE ?
-    MSG_ReadByte() :
-    (MSG_ReadShort() & 0xFFFF);
-  const vol = MSG_ReadByte();
-  const atten = MSG_ReadByte();
+    msgReadByte() :
+    (msgReadShort() & 0xFFFF);
+  const vol = msgReadByte();
+  const atten = msgReadByte();
 
   // As FTEQW: the short can name a slot past MAX_SOUNDS, which Ironwail reads
   // out of bounds and Icaro read as undefined, so S_LoadSound threw
@@ -2327,19 +2327,19 @@ function CL_Parse_svc_nop(_cmd: number) {
 
 function CL_Parse_svc_time(_cmd: number) {
   cl.mtime[1] = cl.mtime[0];
-  cl.mtime[0] = MSG_ReadFloat();
+  cl.mtime[0] = msgReadFloat();
 }
 
 function CL_Parse_svc_clientdata(_cmd: number) {
-  CL_ParseClientdata(MSG_ReadShort(), VERSION_NETQUAKE);
+  CL_ParseClientdata(msgReadShort(), VERSION_NETQUAKE);
 }
 
 function CL_Parse_svc_clientdata_icaro(_cmd: number) {
-  CL_ParseClientdata(MSG_ReadShort(), VERSION_ICARO);
+  CL_ParseClientdata(msgReadShort(), VERSION_ICARO);
 }
 
 function CL_Parse_svc_version(_cmd: number) {
-  const i = MSG_ReadLong();
+  const i = msgReadLong();
   // Ironwail: accept any supported protocol and switch to it. Not in C: a
   // 1015 stream keeps its revision (there is no hello to change it), and a
   // switch to 1015 from another protocol gets the current one.
@@ -2360,7 +2360,7 @@ function CL_Parse_svc_version(_cmd: number) {
  * and changes neither the revision nor the game profile.
  */
 function CL_Parse_svc_version_icaro(_cmd: number) {
-  const i = MSG_ReadLong();
+  const i = msgReadLong();
   if (i !== PROTOCOL_ICARO) {
     Host_Error(
       "CL_ParseServerMessage: Server is protocol " + i + " instead of " +
@@ -2381,20 +2381,20 @@ export function CL_SetPrintHook(fn: ((str: string) => void) | null): void {
 }
 
 function CL_Parse_svc_print(_cmd: number) {
-  const str = MSG_ReadString();
+  const str = msgReadString();
   if (cl_print_hook !== null) cl_print_hook(str);
   conPrintf("%s", str);
 }
 
 function CL_Parse_svc_centerprint(_cmd: number) {
   //johnfitz -- log centerprints to console
-  const str = MSG_ReadString();
+  const str = msgReadString();
   SCR_CenterPrint(str);
   Con_LogCenterPrint(str);
 }
 
 function CL_Parse_svc_stufftext(_cmd: number) {
-  CL_ParseStuffText(MSG_ReadString());
+  CL_ParseStuffText(msgReadString());
 }
 
 function CL_Parse_svc_damage(_cmd: number) {
@@ -2408,13 +2408,13 @@ function CL_Parse_svc_serverinfo(_cmd: number) {
 
 function CL_Parse_svc_setangle(_cmd: number) {
   for (let i = 0; i < 3; i++) {
-    cl.viewangles[i] = MSG_ReadAngle();
+    cl.viewangles[i] = msgReadAngle();
   }
-  VectorCopy(cl.viewangles, cl.setangles); // for V_CalcIntermissionRefdef
+  vectorCopy(cl.viewangles, cl.setangles); // for V_CalcIntermissionRefdef
 }
 
 function CL_Parse_svc_setview(_cmd: number) {
-  const num = MSG_ReadShort();
+  const num = msgReadShort();
   // Deviation: QuakeSpasm and Ironwail (cl_parse.c CL_ParseServerMessage,
   // svc_setview) store any short and then read cl_entities[cl.viewentity]
   // unchecked. cl_entities grows on demand here, so refuse a number no edict
@@ -2427,7 +2427,7 @@ function CL_Parse_svc_setview(_cmd: number) {
 }
 
 function CL_Parse_svc_lightstyle(_cmd: number) {
-  const i = MSG_ReadByte();
+  const i = msgReadByte();
   // id and Ironwail stop past 63; QuakeSpasm-Spiked takes every byte.
   // A read past the end is -1, which C indexes with (see svc_updatename).
   if (i < 0) {
@@ -2435,7 +2435,7 @@ function CL_Parse_svc_lightstyle(_cmd: number) {
   }
   // QuakeSpasm (cl_parse.c) q_strlcpy's into map[MAX_STYLESTRING]: at most
   // 63 characters are kept
-  cl_lightstyle[i].map = MSG_ReadString().slice(0, MAX_STYLESTRING - 1);
+  cl_lightstyle[i].map = msgReadString().slice(0, MAX_STYLESTRING - 1);
   cl_lightstyle[i].length = cl_lightstyle[i].map.length;
 }
 
@@ -2451,13 +2451,13 @@ function CL_Parse_svc_sound(_cmd: number) {
 }
 
 function CL_Parse_svc_stopsound(_cmd: number) {
-  const i = MSG_ReadShort();
+  const i = msgReadShort();
   sStopSound(i >> 3, i & 7);
 }
 
 function CL_Parse_svc_updatename(_cmd: number) {
   // Sbar_Changed();
-  const i = MSG_ReadByte();
+  const i = msgReadByte();
   // Deviation: a read past the end is -1, which QuakeSpasm and Ironwail
   // (cl_parse.c) index with before their msg_badread Host_Error
   if (i < 0 || i >= cl.maxclients) {
@@ -2465,27 +2465,27 @@ function CL_Parse_svc_updatename(_cmd: number) {
   }
   // svc_serverinfo allocates cl.scores; C reads it unchecked. QuakeSpasm
   // q_strlcpy's into name[MAX_SCOREBOARDNAME]: at most 31 characters are kept
-  cl.scores[i].name = MSG_ReadString().slice(0, MAX_SCOREBOARDNAME - 1);
+  cl.scores[i].name = msgReadString().slice(0, MAX_SCOREBOARDNAME - 1);
 }
 
 function CL_Parse_svc_updatefrags(_cmd: number) {
   // Sbar_Changed();
-  const i = MSG_ReadByte();
+  const i = msgReadByte();
   if (i < 0 || i >= cl.maxclients) {
     Host_Error("CL_ParseServerMessage: svc_updatefrags > MAX_SCOREBOARD");
   }
   // svc_serverinfo allocates cl.scores; C reads it unchecked
-  cl.scores[i].frags = MSG_ReadShort();
+  cl.scores[i].frags = msgReadShort();
 }
 
 function CL_Parse_svc_updatecolors(_cmd: number) {
   // Sbar_Changed();
-  const i = MSG_ReadByte();
+  const i = msgReadByte();
   if (i < 0 || i >= cl.maxclients) {
     Host_Error("CL_ParseServerMessage: svc_updatecolors > MAX_SCOREBOARD");
   }
   // svc_serverinfo allocates cl.scores; C reads it unchecked
-  cl.scores[i].colors = MSG_ReadByte();
+  cl.scores[i].colors = msgReadByte();
   CL_NewTranslation(i);
 }
 
@@ -2494,13 +2494,13 @@ function CL_Parse_svc_particle(_cmd: number) {
 }
 
 function CL_Parse_svc_spawnbaseline(_cmd: number) {
-  const i = MSG_ReadShort();
+  const i = msgReadShort();
   // must use CL_EntityNum() to force cl.num_entities up
   CL_ParseBaseline(CL_EntityNum(i), VERSION_NETQUAKE);
 }
 
 function CL_Parse_svc_spawnbaseline_icaro(_cmd: number) {
-  const i = MSG_ReadShort();
+  const i = msgReadShort();
   CL_ParseBaseline(CL_EntityNum(i), VERSION_ICARO);
 }
 
@@ -2521,7 +2521,7 @@ function CL_Parse_svc_temp_entity(_cmd: number) {
 }
 
 function CL_Parse_svc_setpause(_cmd: number) {
-  cl.paused = MSG_ReadByte();
+  cl.paused = msgReadByte();
   if (cl.paused !== 0) {
     CDAudio_Pause();
   } else {
@@ -2530,7 +2530,7 @@ function CL_Parse_svc_setpause(_cmd: number) {
 }
 
 function CL_Parse_svc_signonnum(_cmd: number) {
-  const i = MSG_ReadByte();
+  const i = msgReadByte();
   if (i <= cls.signon) {
     Host_Error("Received signon %i when at %i", i, cls.signon);
   }
@@ -2559,8 +2559,8 @@ function CL_CheckStat(i: number): number {
 }
 
 function CL_Parse_svc_updatestat(_cmd: number) {
-  const i = CL_CheckStat(MSG_ReadByte());
-  CL_SetStat(i, MSG_ReadLong());
+  const i = CL_CheckStat(msgReadByte());
+  CL_SetStat(i, msgReadLong());
 }
 
 function CL_SetStat(i: number, value: number) {
@@ -2571,12 +2571,12 @@ function CL_SetStat(i: number, value: number) {
 // Icaro's server sends its ping under STAT_ITEMS's number, which other
 // servers and QuakeSpasm's mid-map demos mean as the items
 function CL_Parse_svc_updatestat_icaro(_cmd: number) {
-  const i = MSG_ReadByte();
+  const i = msgReadByte();
   if (i !== STAT_PING) {
-    CL_SetStat(CL_CheckStat(i), MSG_ReadLong());
+    CL_SetStat(CL_CheckStat(i), msgReadLong());
     return;
   }
-  cl.server_ping = MSG_ReadLong();
+  cl.server_ping = msgReadLong();
 }
 
 function CL_Parse_svc_spawnstaticsound(_cmd: number) {
@@ -2588,7 +2588,7 @@ function CL_Parse_svc_spawnstaticsound_icaro(_cmd: number) {
 }
 
 function CL_Parse_svc_skybox(_cmd: number) {
-  const name = MSG_ReadString();
+  const name = msgReadString();
   if (cl_state.cl_renderer !== null) {
     cl_state.cl_renderer.session.loadSkyBox(name);
   }
@@ -2603,7 +2603,7 @@ function CL_Parse_svc_fog(_cmd: number) {
 }
 
 function CL_Parse_svc_spawnbaseline2(_cmd: number) {
-  const i = MSG_ReadShort();
+  const i = msgReadShort();
   // must use CL_EntityNum() to force cl.num_entities up
   CL_ParseBaseline(CL_EntityNum(i), VERSION_FITZ);
 }
@@ -2617,8 +2617,8 @@ function CL_Parse_svc_spawnstaticsound2(_cmd: number) {
 }
 
 function CL_Parse_svc_cdtrack(_cmd: number) {
-  cl.cdtrack = MSG_ReadByte();
-  cl.looptrack = MSG_ReadByte();
+  cl.cdtrack = msgReadByte();
+  cl.looptrack = msgReadByte();
   if ((cls.demoplayback || cls.demorecording) && (cls.forcetrack !== -1)) {
     CDAudio_Play(cls.forcetrack, true);
   } else {
@@ -2637,7 +2637,7 @@ function CL_Parse_svc_finale(_cmd: number) {
   cl.completed_time = cl.time;
   vid.recalc_refdef = true; // go to full screen
   //johnfitz -- log centerprints to console
-  const str = MSG_ReadString();
+  const str = msgReadString();
   SCR_CenterPrint(str);
   Con_LogCenterPrint(str);
 }
@@ -2647,7 +2647,7 @@ function CL_Parse_svc_cutscene(_cmd: number) {
   cl.completed_time = cl.time;
   vid.recalc_refdef = true; // go to full screen
   //johnfitz -- log centerprints to console
-  const str = MSG_ReadString();
+  const str = msgReadString();
   SCR_CenterPrint(str);
   Con_LogCenterPrint(str);
 }
@@ -2661,14 +2661,14 @@ function CL_Parse_svc_playerinfo(_cmd: number) {
 }
 
 function CL_Parse_svc_serversequence(_cmd: number) {
-  CL_SetServerSequence(MSG_ReadLong());
+  CL_SetServerSequence(msgReadLong());
 }
 
 // This message's svc_moveack, or -1: svc_clientdata takes it
 let cl_moveack = -1;
 
 function CL_Parse_svc_moveack(_cmd: number) {
-  cl_moveack = MSG_ReadShort() & 0xffff;
+  cl_moveack = msgReadShort() & 0xffff;
 }
 
 /**
@@ -2676,7 +2676,7 @@ function CL_Parse_svc_moveack(_cmd: number) {
  * this one, for r_netgraph, showdrop, ping and prediction's server frame
  */
 function CL_Parse_svc_chokecount(_cmd: number) {
-  const count = MSG_ReadByte();
+  const count = msgReadByte();
   CL_SetChokeCount(count);
   if (cls.demoplayback === false) NET_DiagChoked(cls.netcon, count);
 }
@@ -2696,17 +2696,17 @@ function CL_Parse_svc_deltapacketentities(_cmd: number) {
  * past the end of the message is a Host_Error.
  */
 function CL_Parse_svc_icaro_ext(_cmd: number) {
-  const id = MSG_ReadShort() & 0xffff;
-  const length = MSG_ReadShort() & 0xffff;
+  const id = msgReadShort() & 0xffff;
+  const length = msgReadShort() & 0xffff;
   if (
-    msg_state.msg_badread === true ||
-    msg_state.msg_readcount + length > msg_state.net_message.cursize
+    msgState.msgBadRead === true ||
+    msgState.msgReadCount + length > msgState.net_message.cursize
   ) {
     Host_Error(
       "CL_ParseServerMessage: svc_icaro_ext " + id + " overruns the message",
     );
   }
-  const end = msg_state.msg_readcount + length;
+  const end = msgState.msgReadCount + length;
   if (
     (id === ICARO_EXT_ENTSCALE || id === ICARO_EXT_STATICSCALE) &&
     cl_icaro.optional.length > 0 &&
@@ -2730,11 +2730,11 @@ function CL_Parse_svc_icaro_ext(_cmd: number) {
     if (id === ICARO_EXT_ENTEFFECTS) {
       CL_ParseEntEffects(length);
     } else if (length >= 2 && cl_static_emitter !== null) {
-      cl_static_emitter.emiteffectnum = MSG_ReadShort() & 0x3fff;
+      cl_static_emitter.emiteffectnum = msgReadShort() & 0x3fff;
     }
   }
-  while (msg_state.msg_readcount < end) {
-    MSG_ReadByte();
+  while (msgState.msgReadCount < end) {
+    msgReadByte();
   }
 }
 
@@ -2748,7 +2748,7 @@ const cl_entscale_nums = new Uint16Array(MAX_EDICTS);
 let cl_entscale_count = 0;
 let cl_entscale_fresh = false; // set by ICARO_EXT_ENTSCALE until the packet entities
 // The static entity ICARO_EXT_STATICSCALE applies to: the last one parsed
-let cl_static_scalable: entity_t | null = null;
+let cl_static_scalable: Entity | null = null;
 
 /** The ENTSCALE_* byte for an entity number under PROTOCOL_ICARO */
 export function CL_EntityScale(num: number): number {
@@ -2767,8 +2767,8 @@ function CL_ParseEntScale(length: number) {
   CL_ResetEntScale();
   const count = (length / 3) | 0;
   for (let i = 0; i < count; i++) {
-    const num = MSG_ReadShort() & PE_ENT_MASK;
-    const scale = MSG_ReadByte();
+    const num = msgReadShort() & PE_ENT_MASK;
+    const scale = msgReadByte();
     if (num >= MAX_EDICTS) {
       continue;
     }
@@ -2814,8 +2814,8 @@ function CL_ParseLerpFinish(length: number) {
   cl_lerpfinish_msgtime = cl.mtime[0]; // svc_time comes first
   const count = (length / 3) | 0;
   for (let i = 0; i < count; i++) {
-    const num = MSG_ReadShort() & PE_ENT_MASK;
-    const time = MSG_ReadByte();
+    const num = msgReadShort() & PE_ENT_MASK;
+    const time = msgReadByte();
     if (num >= MAX_EDICTS) {
       continue;
     }
@@ -2835,7 +2835,7 @@ const cl_emitnum = new Uint16Array(MAX_EDICTS);
 const cl_effects_nums = new Uint16Array(MAX_EDICTS);
 let cl_effects_count = 0;
 let cl_effects_fresh = false; // set by the message until the packet entities
-let cl_static_emitter: entity_t | null = null;
+let cl_static_emitter: Entity | null = null;
 
 /** @see Quakespasm-Spiked Quake/quakedef.h entity_state_t.traileffectnum */
 export function CL_EntityTrailEffect(num: number): number {
@@ -2860,9 +2860,9 @@ function CL_ParseEntEffects(length: number) {
   CL_ResetEntEffects();
   const count = (length / 6) | 0;
   for (let i = 0; i < count; i++) {
-    const num = MSG_ReadShort() & PE_ENT_MASK;
-    const trail = MSG_ReadShort() & 0x3fff;
-    const emit = MSG_ReadShort() & 0x3fff;
+    const num = msgReadShort() & PE_ENT_MASK;
+    const trail = msgReadShort() & 0x3fff;
+    const emit = msgReadShort() & 0x3fff;
     if (num >= MAX_EDICTS) {
       continue;
     }
@@ -2881,7 +2881,7 @@ function CL_ParseEntEffects(length: number) {
 function CL_ParseStaticScale() {
   const ent = cl_static_scalable!; // CL_Parse_svc_icaro_ext checked it
   cl_static_scalable = null;
-  ent.baseline.scale = MSG_ReadByte();
+  ent.baseline.scale = msgReadByte();
   ent.scale = ent.baseline.scale;
   R_RemoveEfrags(ent);
   R_AddEfrags(ent);
@@ -2890,7 +2890,7 @@ function CL_ParseStaticScale() {
 // used by the 2021 re-release (Ironwail cl_parse.c). Ironwail hands the id
 // to Steam; there are no achievements here.
 function CL_Parse_svc_achievement(_cmd: number) {
-  conDPrintf("Ignoring svc_achievement (%s)\n", MSG_ReadString());
+  conDPrintf("Ignoring svc_achievement (%s)\n", msgReadString());
 }
 
 function CL_Parse_svc_localsound(_cmd: number) {
@@ -2900,15 +2900,15 @@ function CL_Parse_svc_localsound(_cmd: number) {
 // Nehahra's two picture messages: nothing is drawn (Quakespasm-Spiked parses
 // them only so as not to stop)
 function CL_Parse_svcdp_showpic(_cmd: number) {
-  MSG_ReadString(); // slot
-  MSG_ReadString(); // picture
-  MSG_ReadByte(); // x
-  MSG_ReadByte(); // y
+  msgReadString(); // slot
+  msgReadString(); // picture
+  msgReadByte(); // x
+  msgReadByte(); // y
   conDPrintf("Ignoring svcdp_showpic\n");
 }
 
 function CL_Parse_svcdp_hidepic(_cmd: number) {
-  MSG_ReadString(); // slot
+  msgReadString(); // slot
   conDPrintf("Ignoring svcdp_hidepic\n");
 }
 
@@ -2916,9 +2916,9 @@ function CL_Parse_svcdp_hidepic(_cmd: number) {
 // mid-map demos do (cl_parse.c CL_ParsePrecache). Deviation: QSS refuses it
 // without its protocol extensions, which no Icaro stream negotiates.
 function CL_Parse_svcdp_precache(_cmd: number) {
-  const code = MSG_ReadShort() & 0xffff;
+  const code = msgReadShort() & 0xffff;
   const index = code & 0x3fff;
-  const name = MSG_ReadString();
+  const name = msgReadString();
   const kind = code >> 14;
   if (index === 0) return;
   if (kind === 0 && index < MAX_MODELS) {
@@ -2937,14 +2937,14 @@ const _effectVel = new Float32Array(3);
 // A scripted particle effect at a point (QuakeSpasm-Spiked cl_parse.c
 // CL_ParseParticles)
 function CL_Parse_svcdp_pointparticles(cmd: number) {
-  const effect = MSG_ReadShort();
-  for (let i = 0; i < 3; i++) _effectOrg[i] = MSG_ReadCoord();
+  const effect = msgReadShort();
+  for (let i = 0; i < 3; i++) _effectOrg[i] = msgReadCoord();
   let count = 1;
   if (cmd === svcdp_pointparticles1) {
     _effectVel.fill(0);
   } else {
-    for (let i = 0; i < 3; i++) _effectVel[i] = MSG_ReadCoord();
-    count = MSG_ReadShort();
+    for (let i = 0; i < 3; i++) _effectVel[i] = msgReadCoord();
+    count = msgReadShort();
   }
   const name = cl.particle_precache[effect];
   if (name === undefined || name === "") return;
@@ -2964,10 +2964,10 @@ function CL_Parse_svcdp_pointparticles(cmd: number) {
  * @see Quakespasm-Spiked Quake/cl_parse.c CL_ParseParticles
  */
 function CL_Parse_svcdp_trailparticles(_cmd: number) {
-  const entity = MSG_ReadShort();
-  const effect = MSG_ReadShort();
-  for (let i = 0; i < 3; i++) _effectOrg[i] = MSG_ReadCoord();
-  for (let i = 0; i < 3; i++) _effectVel[i] = MSG_ReadCoord(); // the end
+  const entity = msgReadShort();
+  const effect = msgReadShort();
+  for (let i = 0; i < 3; i++) _effectOrg[i] = msgReadCoord();
+  for (let i = 0; i < 3; i++) _effectVel[i] = msgReadCoord(); // the end
   const name = cl.particle_precache[effect];
   if (name === undefined || name === "") return;
   PScript_Trail(
@@ -3051,7 +3051,7 @@ function CL_SharedHandlers(): [number, svc_handler_t][] {
  * flags (protocols 15 and 666): short coordinates and byte angles.
  */
 function CL_SetCoordModesFromFlags(flags: number) {
-  let coordmode: msg_coordmode_t = MSG_COORD_16;
+  let coordmode: MsgCoordMode = MSG_COORD_16;
   if ((flags & PRFL_FLOATCOORD) !== 0) {
     coordmode = MSG_COORD_FLOAT;
   } else if ((flags & PRFL_INT32COORD) !== 0) {
@@ -3059,20 +3059,20 @@ function CL_SetCoordModesFromFlags(flags: number) {
   } else if ((flags & PRFL_24BITCOORD) !== 0) {
     coordmode = MSG_COORD_24;
   }
-  let anglemode: msg_anglemode_t = MSG_ANGLE_8;
+  let anglemode: MsgAngleMode = MSG_ANGLE_8;
   if ((flags & PRFL_FLOATANGLE) !== 0) {
     anglemode = MSG_ANGLE_FLOAT;
   } else if ((flags & PRFL_SHORTANGLE) !== 0) {
     anglemode = MSG_ANGLE_16;
   }
-  msg_state.msg_coordmode = coordmode;
-  msg_state.msg_anglemode = anglemode;
+  msgState.msgCoordMode = coordmode;
+  msgState.msgAngleMode = anglemode;
 }
 
 /** PROTOCOL_ICARO: int32 eighths and byte angles (protocol.ts) */
 function CL_SetCoordModesIcaro(_flags: number) {
-  msg_state.msg_coordmode = MSG_COORD_INT32_8;
-  msg_state.msg_anglemode = MSG_ANGLE_8;
+  msgState.msgCoordMode = MSG_COORD_INT32_8;
+  msgState.msgAngleMode = MSG_ANGLE_8;
 }
 
 // A protocol reader (docs/design/protocol-design.md, "Client dispatch"): the
@@ -3357,7 +3357,7 @@ export function CL_SetProtocol(
 export function CL_ParseServerMessage(): void {
   // if recording demos, copy the message out
   if (cl_shownet.value === 1) {
-    conPrintf("%i ", msg_state.net_message.cursize);
+    conPrintf("%i ", msgState.net_message.cursize);
   } else if (cl_shownet.value === 2) {
     conPrintf("------------------\n");
   }
@@ -3367,24 +3367,24 @@ export function CL_ParseServerMessage(): void {
   cl_moveack = -1;
 
   // parse the message
-  MSG_BeginReading();
+  msgBeginReading();
 
   while (true) {
-    if (msg_state.msg_badread) {
+    if (msgState.msgBadRead) {
       Host_Error("CL_ParseServerMessage: Bad server message");
     }
 
-    const cmd = MSG_ReadByte();
+    const cmd = msgReadByte();
 
     if (cmd === -1) {
       if (cl_shownet.value === 2) {
-        conPrintf("%3i:%s\n", msg_state.msg_readcount - 1, "END OF MESSAGE");
+        conPrintf("%3i:%s\n", msgState.msgReadCount - 1, "END OF MESSAGE");
       }
 
       // QS/Ironwail: some mods never send the \n, so flush a pending
       // partial line at the end of a short message. The size check avoids
       // flushing a line that a full (overflowing) message split in two.
-      if (cl_stuffcmdbuf.length > 0 && msg_state.net_message.cursize < 512) {
+      if (cl_stuffcmdbuf.length > 0 && msgState.net_message.cursize < 512) {
         CL_ParseStuffText("\n");
       }
 
@@ -3395,7 +3395,7 @@ export function CL_ParseServerMessage(): void {
       // if the high bit of the command byte is set, it is a fast update
       conPrintf(
         "%3i:%s\n",
-        msg_state.msg_readcount - 1,
+        msgState.msgReadCount - 1,
         (cmd & 128) !== 0 ? "fast update" : (svc_strings[cmd] ?? "unknown"),
       );
     }

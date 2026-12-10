@@ -35,7 +35,7 @@ const { SERVER_OK } = await import("../../../src/platform/trust.ts");
 
 const printed = [];
 
-common.Con_SetPrintFunctions(
+common.conSetPrintFunctions(
   (fmt, ...args) =>
     printed.push(
       args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),
@@ -49,7 +49,7 @@ function output(fn) {
   return printed.join("");
 }
 
-zone.Memory_Init();
+zone.memoryInit();
 
 cmd.cbufInit();
 
@@ -262,12 +262,12 @@ Deno.test("CommandBuffer propagates server and CSQC marks across semicolons and 
 });
 
 Deno.test("CommandLine matches COM_Parse grammar across quotes, comments, punctuation, MAX_ARGS, and CheckParm", () => {
-  // Reference tokenizer using common.COM_Parse directly
+  // Reference tokenizer using common.comParse directly
   function refTokenize(text) {
     const tokens = [];
     let args = null;
     let pos = 0;
-    const state = { com_token: "" };
+    const state = { comToken: "" };
     while (true) {
       while (
         pos < text.length && text.charCodeAt(pos) <= 32 &&
@@ -277,10 +277,10 @@ Deno.test("CommandLine matches COM_Parse grammar across quotes, comments, punctu
       }
       if (pos >= text.length || text.charAt(pos) === "\n") break;
       if (tokens.length === 1) args = text.substring(pos);
-      const rem = common.COM_Parse(text.substring(pos), state);
+      const rem = common.comParse(text.substring(pos), state);
       if (rem === null) break;
       pos = text.length - rem.length;
-      if (tokens.length < 80) tokens.push(state.com_token);
+      if (tokens.length < 80) tokens.push(state.comToken);
     }
     return { tokens, args };
   }

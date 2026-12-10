@@ -9,7 +9,7 @@ import {
   GOTO_DEFAULT_TICS,
   GOTO_MAX_TICS,
 } from "./agent_limits.ts";
-import { cl, cl_entities, cls, type entity_t } from "../client/client.ts";
+import { cl, cl_entities, cls, type Entity } from "../client/client.ts";
 import {
   MAX_EDICTS,
   PITCH,
@@ -929,7 +929,7 @@ const enemy_eye = new Float32Array(3);
 const enemy_at = new Float32Array(3);
 const enemy_best_at = new Float32Array(3); // centre of Agent_EnemyScan's result
 let enemy_new = 0; // how many the last Agent_EnemyScan announced
-function Agent_IsMonsterModel(ent: entity_t): boolean {
+function Agent_IsMonsterModel(ent: Entity): boolean {
   const name = ent.model!.name; // callers skip entities with no model
   let is = enemy_model.get(name);
   if (is === undefined) {

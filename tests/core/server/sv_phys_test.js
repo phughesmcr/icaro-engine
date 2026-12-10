@@ -72,8 +72,8 @@ import { SV_TestState } from "../../support/sv_test_state.js";
 import { qcvm } from "../../../src/core/progs/progs_state.ts";
 import { server_context } from "../../../src/core/host/server_context.ts";
 import {
-  Con_SetPrintFunctions,
-  sizebuf_t,
+  conSetPrintFunctions,
+  SizeBuf,
 } from "../../../src/core/common/common.ts";
 import {
   SV_CheckMovevars,
@@ -558,7 +558,7 @@ function withServer(fn) {
   const savedRd = { data: rd.data, maxsize: rd.maxsize, cursize: rd.cursize };
 
   const client = new client_t();
-  client.message = new sizebuf_t();
+  client.message = new SizeBuf();
   client.message.data = new Uint8Array(1024);
   client.message.maxsize = 1024;
   client.active = true;
@@ -941,7 +941,7 @@ Deno.test("a pusher's avelocity turns it only once the progs asked for DP_SV_ROT
     const edicts = setupWorld(4);
     const restore = SV_TestState({ globals: { self: 0, other: 0, time: 0 } });
     const printed = [];
-    Con_SetPrintFunctions((fmt, ...args) => {
+    conSetPrintFunctions((fmt, ...args) => {
       printed.push(args.length > 0 ? fmt.replace("%s", args[0]) : fmt);
     }, null);
     const old = {
@@ -993,7 +993,7 @@ Deno.test("a pusher's avelocity turns it only once the progs asked for DP_SV_ROT
       host_timing.host_frametime = old.frametime;
       qcvm.rotatingBmodel = old.rotating;
       qcvm.warnedRotatingBmodel = old.warned;
-      Con_SetPrintFunctions(null, null);
+      conSetPrintFunctions(null, null);
       restore();
     }
   });

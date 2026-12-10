@@ -125,8 +125,9 @@ export const SOUND_CHANNELS = 8;
  * directory tree, the command line parms passed to the program, and the
  * amount of memory available for the program to use. host_state.ts types the
  * parms Host_Init's caller fills.
+ * @see WinQuake/quakedef.h quakeparms_t
  */
-export class quakeparms_t {
+export class QuakeParms {
   basedir = "";
   cachedir = "";
   argc = 0;
@@ -189,13 +190,16 @@ export const LERP_RESETANIM2 = 1 << 2; // set this and previous flag to disable 
 export const LERP_RESETMOVE = 1 << 3; // disable movement lerping until next origin/angles change
 export const LERP_FINISH = 1 << 4; // use lerpfinish time from server update instead of assuming interval of 0.1
 
-// The vectors of entity_state_t and entity_t are views of one ArrayBuffer per
+// The vectors of EntityState and Entity are views of one ArrayBuffer per
 // struct: a small Float32Array with a buffer of its own costs the JS heap about
 // twice as much, and a client holds thousands of both.
 const VEC3_BYTES = 12;
 
-/** Networked baseline/delta entity state (`quakedef.h`). */
-export class entity_state_t {
+/**
+ * Networked baseline/delta entity state (`quakedef.h`).
+ * @see WinQuake/quakedef.h entity_state_t
+ */
+export class EntityState {
   /** Entity slot number (QW delta compression). */
   number = 0;
   /** `PE_*` delta bitmask (`PE_SOLID` is carried by `solid`). */
@@ -220,7 +224,7 @@ export class entity_state_t {
   mins: Float32Array;
   /** Maximum bounding-box corner for `PS_BOX`. */
   maxs: Float32Array;
-  /** `ENTALPHA_*` opacity byte (Ironwail `entity_state_t`), sent with `PE_ALPHA`. */
+  /** `ENTALPHA_*` opacity byte (Ironwail `EntityState`), sent with `PE_ALPHA`. */
   alpha = 0;
   /** `ENTSCALE_*` scale byte (`16` = `1.0`). */
   scale: number = ENTSCALE_DEFAULT;
@@ -235,7 +239,7 @@ export class entity_state_t {
   }
 
   /** Copies every scalar and vector component from `other` into `this`. */
-  copyFrom(other: entity_state_t): void {
+  copyFrom(other: EntityState): void {
     this.number = other.number;
     this.flags = other.flags;
     this.origin[0] = other.origin[0];
@@ -261,7 +265,8 @@ export class entity_state_t {
   }
 }
 
-export class dlight_t {
+/** @see WinQuake/client.h dlight_t */
+export class DLight {
   origin = new Float32Array(3);
   radius = 0;
   die = 0; // stop lighting after this time
@@ -271,49 +276,62 @@ export class dlight_t {
   color = new Float32Array([1, 1, 1]); // johnfitz -- lit support via lordhavoc
 }
 
-/** Static entity fragment linking an `entity_t` into a BSP `mleaf_t` (`render.h`). */
-export class efrag_t {
+/**
+ * Static entity fragment linking an `Entity` into a BSP `mleaf_t` (`render.h`).
+ * @see WinQuake/render.h efrag_t
+ */
+export class Efrag {
   /** BSP leaf containing this entity fragment. */
   leaf: mleaf_t | null = null;
   /** Next entity fragment in the same leaf. */
-  leafnext: efrag_t | null = null;
+  leafnext: Efrag | null = null;
   /** Owning static entity. */
-  entity: entity_t | null = null;
+  entity: Entity | null = null;
   /** Next entity fragment belonging to the same entity. */
-  entnext: efrag_t | null = null;
+  entnext: Efrag | null = null;
 }
 
 /**
  * The renderer's fields on an entity (render_port.ts EntitySlots); a type-only
  * merge, so the class and its JS are unchanged.
+ * @see WinQuake/render.h entity_t
  */
-export interface entity_t extends EntitySlots {}
+export interface Entity extends EntitySlots {}
 
 /** Client-side renderable entity (`render.h`). */
-export class entity_t {
+export class Entity {
   /** Model changed; force efrag relinking. */
   forcelink = false;
 
-  /** Network update type tag. */
-  update_type = 0;
+  /**
+   * Network update type tag.
+   * @see WinQuake/render.h entity_t.update_type
+   */
+  updateType = 0;
 
   /** Baseline state used to fill defaults during server updates. */
-  baseline: entity_state_t = new entity_state_t();
+  baseline: EntityState = new EntityState();
 
   /** Timestamp of the most recent server update. */
   msgtime = 0;
-  /** Last two server origin updates (`[0]` is newest). */
-  msg_origins: [Float32Array, Float32Array];
+  /**
+   * Last two server origin updates (`[0]` is newest).
+   * @see WinQuake/render.h entity_t.msg_origins
+   */
+  msgOrigins: [Float32Array, Float32Array];
   /** Interpolated world-space origin. */
   origin: Float32Array;
-  /** Last two server angle updates (`[0]` is newest). */
-  msg_angles: [Float32Array, Float32Array];
+  /**
+   * Last two server angle updates (`[0]` is newest).
+   * @see WinQuake/render.h entity_t.msg_angles
+   */
+  msgAngles: [Float32Array, Float32Array];
   /** Interpolated Euler angles. */
   angles: Float32Array;
   /** Assigned model (`null` means invisible/unlinked). */
   model: model_t | null = null;
   /** Linked list of BSP leaf efrags for static entities. */
-  efrag: efrag_t | null = null;
+  efrag: Efrag | null = null;
   /** Current animation frame index. */
   frame = 0;
   /** Random animation phase offset for `ST_RAND` models. */
@@ -341,8 +359,11 @@ export class entity_t {
   /** Dynamic light bitmask affecting this entity. */
   dlightbits = 0;
 
-  /** Trivial-accept frustum culling hint. */
-  trivial_accept = 0;
+  /**
+   * Trivial-accept frustum culling hint.
+   * @see WinQuake/render.h entity_t.trivial_accept
+   */
+  trivialAccept = 0;
   /** For brush models, first world BSP node splitting the bmodel (or `null`). */
   topnode: mnode_t | null = null;
 
@@ -381,12 +402,12 @@ export class entity_t {
   /** Allocates the ten vec3 fields over one shared `ArrayBuffer`. */
   constructor() {
     const slab = new ArrayBuffer(10 * VEC3_BYTES);
-    this.msg_origins = [
+    this.msgOrigins = [
       new Float32Array(slab, 0, 3),
       new Float32Array(slab, VEC3_BYTES, 3),
     ];
     this.origin = new Float32Array(slab, 2 * VEC3_BYTES, 3);
-    this.msg_angles = [
+    this.msgAngles = [
       new Float32Array(slab, 3 * VEC3_BYTES, 3),
       new Float32Array(slab, 4 * VEC3_BYTES, 3),
     ];

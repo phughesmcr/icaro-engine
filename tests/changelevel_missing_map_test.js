@@ -9,7 +9,7 @@ import {
 } from "../src/app/headless_host.ts";
 import { contentGame } from "../src/app/client_games.ts";
 import { ca_disconnected, cls } from "../src/core/client/client.ts";
-import { Con_SetPrintFunctions } from "../src/core/common/common.ts";
+import { conSetPrintFunctions } from "../src/core/common/common.ts";
 import { cbufAddText } from "../src/core/console/cmd.ts";
 import { sv } from "../src/core/server/server.ts";
 import { GD_BASE_MAPS } from "../gamedata/game_data.ts";
@@ -21,7 +21,7 @@ Deno.test("changelevel: a missing map ends the game with Host_Error", async () =
   await headless_map(GD_BASE_MAPS.hub);
 
   let output = "";
-  Con_SetPrintFunctions(
+  conSetPrintFunctions(
     (fmt, ...args) => output += sprintf(fmt, ...args),
     () => {},
   );
@@ -34,7 +34,7 @@ Deno.test("changelevel: a missing map ends the game with Host_Error", async () =
     }
     for (let i = 0; i < 10; i++) headless_frame();
   } finally {
-    Con_SetPrintFunctions(null, null);
+    conSetPrintFunctions(null, null);
   }
 
   assert(sv.active === false, "server still running");

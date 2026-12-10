@@ -3,19 +3,19 @@
 
 import { Sys_Error } from "../../platform/sys.ts";
 import { CONTENTS_EMPTY, CONTENTS_WATER } from "../model/bspfile.ts";
-import { Con_Warning, conDPrintf, conPrintf } from "../common/common.ts";
+import { conDPrintf, conPrintf, conWarning } from "../common/common.ts";
 import { Cvar } from "../console/cvar.ts";
 import { sv_gravity } from "../common/phys_cvars.ts";
 import {
-  AngleVectors,
-  CrossProduct,
-  DotProduct,
-  vec3_origin,
-  VectorAdd,
-  VectorCopy,
-  VectorMA,
-  VectorScale,
-  VectorSubtract,
+  angleVectors,
+  crossProduct,
+  dotProduct,
+  vec3Origin,
+  vectorAdd,
+  vectorCopy,
+  vectorMA,
+  vectorScale,
+  vectorSubtract,
 } from "../common/mathlib.ts";
 import {
   MAX_EDICTS,
@@ -488,7 +488,7 @@ export function ClipVelocity(
     blocked |= 2; // step
   }
 
-  const backoff = DotProduct(_in, normal) * overbounce;
+  const backoff = dotProduct(_in, normal) * overbounce;
 
   for (let i = 0; i < 3; i++) {
     const change = normal[i] * backoff;
@@ -525,8 +525,8 @@ export function SV_FlyMove(
   const end = _flymove_end;
   const planes = _flymove_planes;
 
-  VectorCopy(ent.v.velocity, original_velocity);
-  VectorCopy(ent.v.velocity, primal_velocity);
+  vectorCopy(ent.v.velocity, original_velocity);
+  vectorCopy(ent.v.velocity, primal_velocity);
   let numplanes = 0;
 
   let time_left = time;
@@ -554,14 +554,14 @@ export function SV_FlyMove(
 
     if (trace.allsolid) {
       // entity is trapped in another solid
-      VectorCopy(vec3_origin, ent.v.velocity);
+      vectorCopy(vec3Origin, ent.v.velocity);
       return 3;
     }
 
     if (trace.fraction > 0) {
       // actually covered some distance
-      VectorCopy(trace.endpos, ent.v.origin);
-      VectorCopy(ent.v.velocity, original_velocity);
+      vectorCopy(trace.endpos, ent.v.origin);
+      vectorCopy(ent.v.velocity, original_velocity);
       numplanes = 0;
     }
 
@@ -590,8 +590,8 @@ export function SV_FlyMove(
         steptrace.inopen = trace.inopen;
         steptrace.inwater = trace.inwater;
         steptrace.fraction = trace.fraction;
-        VectorCopy(trace.endpos, steptrace.endpos);
-        VectorCopy(trace.plane.normal, steptrace.plane.normal);
+        vectorCopy(trace.endpos, steptrace.endpos);
+        vectorCopy(trace.plane.normal, steptrace.plane.normal);
         steptrace.plane.dist = trace.plane.dist;
         steptrace.ent = trace.ent;
       }
@@ -608,11 +608,11 @@ export function SV_FlyMove(
     // cliped to another plane
     if (numplanes >= MAX_CLIP_PLANES) {
       // this shouldn't really happen
-      VectorCopy(vec3_origin, ent.v.velocity);
+      vectorCopy(vec3Origin, ent.v.velocity);
       return 3;
     }
 
-    VectorCopy(trace.plane.normal, planes[numplanes]);
+    vectorCopy(trace.plane.normal, planes[numplanes]);
     numplanes++;
 
     // modify original_velocity so it parallels all of the clip planes
@@ -621,7 +621,7 @@ export function SV_FlyMove(
       ClipVelocity(original_velocity, planes[i], new_velocity, 1);
       for (j = 0; j < numplanes; j++) {
         if (j !== i) {
-          if (DotProduct(new_velocity, planes[j]) < 0) {
+          if (dotProduct(new_velocity, planes[j]) < 0) {
             break; // not ok
           }
         }
@@ -634,23 +634,23 @@ export function SV_FlyMove(
 
     if (i !== numplanes) {
       // go along this plane
-      VectorCopy(new_velocity, ent.v.velocity);
+      vectorCopy(new_velocity, ent.v.velocity);
     } else {
       // go along the crease
       if (numplanes !== 2) {
-        VectorCopy(vec3_origin, ent.v.velocity);
+        vectorCopy(vec3Origin, ent.v.velocity);
         return 7;
       }
 
-      CrossProduct(planes[0], planes[1], dir);
-      const d = DotProduct(dir, ent.v.velocity);
-      VectorScale(dir, d, ent.v.velocity);
+      crossProduct(planes[0], planes[1], dir);
+      const d = dotProduct(dir, ent.v.velocity);
+      vectorScale(dir, d, ent.v.velocity);
     }
 
     // if original velocity is against the original velocity, stop dead
     // to avoid tiny occilations in sloping corners
-    if (DotProduct(ent.v.velocity, primal_velocity) <= 0) {
-      VectorCopy(vec3_origin, ent.v.velocity);
+    if (dotProduct(ent.v.velocity, primal_velocity) <= 0) {
+      vectorCopy(vec3Origin, ent.v.velocity);
       return blocked;
     }
   }
@@ -679,7 +679,7 @@ export function SV_PushEntity(ent: edict_t, push: Vec3Read): trace_t {
   // Use cached buffer instead of allocating per-call
   const end = _pushentity_end;
 
-  VectorAdd(ent.v.origin, push, end);
+  vectorAdd(ent.v.origin, push, end);
 
   let trace;
   if (ent.v.movetype === MOVETYPE_FLYMISSILE) {
@@ -715,7 +715,7 @@ export function SV_PushEntity(ent: edict_t, push: Vec3Read): trace_t {
     );
   }
 
-  VectorCopy(trace.endpos, ent.v.origin);
+  vectorCopy(trace.endpos, ent.v.origin);
   SV_LinkEdict(ent, true);
 
   if (trace.ent) {
@@ -766,20 +766,20 @@ export function SV_PushRotate(pusher: edict_t, movetime: number): void {
   }
 
   // Build rotation matrix (negate for proper coordinate transform)
-  VectorSubtract(vec3_origin, amove, a);
-  AngleVectors(a, forward, right, up);
+  vectorSubtract(vec3Origin, amove, a);
+  angleVectors(a, forward, right, up);
 
-  VectorCopy(pusher.v.angles, pushorig);
+  vectorCopy(pusher.v.angles, pushorig);
   const origin = _pushrotate_origin;
   const linear = _pushrotate_linear;
-  VectorCopy(pusher.v.origin, origin);
+  vectorCopy(pusher.v.origin, origin);
   for (let i = 0; i < 3; i++) {
     linear[i] = pusher.v.velocity[i] * movetime;
   }
 
   // Move the pusher to its final position
-  VectorAdd(pusher.v.origin, linear, pusher.v.origin);
-  VectorAdd(pusher.v.angles, amove, pusher.v.angles);
+  vectorAdd(pusher.v.origin, linear, pusher.v.origin);
+  vectorAdd(pusher.v.angles, amove, pusher.v.angles);
   pusher.v.ltime += movetime;
   SV_LinkEdict(pusher, false);
 
@@ -826,19 +826,19 @@ export function SV_PushRotate(pusher: edict_t, movetime: number): void {
       check.v.flags = (check.v.flags | 0) & ~FL_ONGROUND;
     }
 
-    VectorCopy(check.v.origin, entorig);
-    VectorCopy(check.v.origin, _movedFrom(moved_from, num_moved));
+    vectorCopy(check.v.origin, entorig);
+    vectorCopy(check.v.origin, _movedFrom(moved_from, num_moved));
     moved_edict[num_moved] = check;
     num_moved++;
 
     // Calculate destination position by rotating around pusher origin, then
     // add the pusher's own travel
-    VectorSubtract(check.v.origin, origin, org);
-    org2[0] = DotProduct(org, forward);
-    org2[1] = -DotProduct(org, right);
-    org2[2] = DotProduct(org, up);
-    VectorSubtract(org2, org, move);
-    VectorAdd(move, linear, move);
+    vectorSubtract(check.v.origin, origin, org);
+    org2[0] = dotProduct(org, forward);
+    org2[1] = -dotProduct(org, right);
+    org2[2] = dotProduct(org, up);
+    vectorSubtract(org2, org, move);
+    vectorAdd(move, linear, move);
 
     // Try moving the contacted entity. C forces the pusher back to
     // SOLID_BSP afterwards; restore its own solid instead, as in
@@ -856,7 +856,7 @@ export function SV_PushRotate(pusher: edict_t, movetime: number): void {
 
     // a contents volume (water) cannot crush or block: the entity enters it
     if (pusher.v.skin < 0) {
-      VectorAdd(check.v.angles, amove, check.v.angles);
+      vectorAdd(check.v.angles, amove, check.v.angles);
       continue;
     }
 
@@ -873,15 +873,15 @@ export function SV_PushRotate(pusher: edict_t, movetime: number): void {
       ) {
         // Corpse
         check.v.mins[0] = check.v.mins[1] = 0;
-        VectorCopy(check.v.mins, check.v.maxs);
+        vectorCopy(check.v.mins, check.v.maxs);
         continue;
       }
 
-      VectorCopy(entorig, check.v.origin);
+      vectorCopy(entorig, check.v.origin);
       SV_LinkEdict(check, true);
 
-      VectorCopy(pushorig, pusher.v.angles);
-      VectorCopy(origin, pusher.v.origin);
+      vectorCopy(pushorig, pusher.v.angles);
+      vectorCopy(origin, pusher.v.origin);
       SV_LinkEdict(pusher, false);
       pusher.v.ltime -= movetime;
 
@@ -895,8 +895,8 @@ export function SV_PushRotate(pusher: edict_t, movetime: number): void {
 
       // Move back any entities we already moved
       for (let i = 0; i < num_moved; i++) {
-        VectorCopy(moved_from[i], moved_edict[i]!.v.origin);
-        VectorSubtract(
+        vectorCopy(moved_from[i], moved_edict[i]!.v.origin);
+        vectorSubtract(
           moved_edict[i]!.v.angles,
           amove,
           moved_edict[i]!.v.angles,
@@ -906,7 +906,7 @@ export function SV_PushRotate(pusher: edict_t, movetime: number): void {
       return;
     } else {
       // Entity was successfully moved, add angular movement
-      VectorAdd(check.v.angles, amove, check.v.angles);
+      vectorAdd(check.v.angles, amove, check.v.angles);
     }
   }
 }
@@ -935,10 +935,10 @@ export function SV_PushMove(pusher: edict_t, movetime: number): void {
     maxs[i] = pusher.v.absmax[i] + move[i];
   }
 
-  VectorCopy(pusher.v.origin, pushorig);
+  vectorCopy(pusher.v.origin, pushorig);
 
   // move the pusher to it's final position
-  VectorAdd(pusher.v.origin, move, pusher.v.origin);
+  vectorAdd(pusher.v.origin, move, pusher.v.origin);
   pusher.v.ltime += movetime;
   SV_LinkEdict(pusher, false);
 
@@ -992,8 +992,8 @@ export function SV_PushMove(pusher: edict_t, movetime: number): void {
       check.v.flags = (check.v.flags | 0) & ~FL_ONGROUND;
     }
 
-    VectorCopy(check.v.origin, entorig);
-    VectorCopy(check.v.origin, _movedFrom(moved_from, num_moved));
+    vectorCopy(check.v.origin, entorig);
+    vectorCopy(check.v.origin, _movedFrom(moved_from, num_moved));
     moved_edict[num_moved] = check;
     num_moved++;
 
@@ -1034,14 +1034,14 @@ export function SV_PushMove(pusher: edict_t, movetime: number): void {
       ) {
         // corpse
         check.v.mins[0] = check.v.mins[1] = 0;
-        VectorCopy(check.v.mins, check.v.maxs);
+        vectorCopy(check.v.mins, check.v.maxs);
         continue;
       }
 
-      VectorCopy(entorig, check.v.origin);
+      vectorCopy(entorig, check.v.origin);
       SV_LinkEdict(check, true);
 
-      VectorCopy(pushorig, pusher.v.origin);
+      vectorCopy(pushorig, pusher.v.origin);
       SV_LinkEdict(pusher, false);
       pusher.v.ltime -= movetime;
 
@@ -1056,7 +1056,7 @@ export function SV_PushMove(pusher: edict_t, movetime: number): void {
 
       // move back any entities we already moved
       for (let i = 0; i < num_moved; i++) {
-        VectorCopy(moved_from[i], moved_edict[i]!.v.origin);
+        vectorCopy(moved_from[i], moved_edict[i]!.v.origin);
         SV_LinkEdict(moved_edict[i]!, false);
       }
 
@@ -1094,7 +1094,7 @@ export function SV_Physics_Pusher(ent: edict_t): void {
       if (qcvm.rotatingBmodel === true) {
         rotate = true;
       } else if (qcvm.warnedRotatingBmodel === false) {
-        Con_Warning(
+        conWarning(
           'MOVETYPE_PUSH("%s") has avelocity, but DP_SV_ROTATINGBMODEL is not enabled\n',
           PR_GetString(ent.v.classname),
         );
@@ -1131,12 +1131,12 @@ export function SV_CheckStuck(ent: edict_t): void {
   const org = _checkstuck_org;
 
   if (!SV_TestEntityPosition(ent)) {
-    VectorCopy(ent.v.origin, ent.v.oldorigin);
+    vectorCopy(ent.v.origin, ent.v.oldorigin);
     return;
   }
 
-  VectorCopy(ent.v.origin, org);
-  VectorCopy(ent.v.oldorigin, ent.v.origin);
+  vectorCopy(ent.v.origin, org);
+  vectorCopy(ent.v.oldorigin, ent.v.origin);
   if (!SV_TestEntityPosition(ent)) {
     conDPrintf("Unstuck.\n");
     SV_LinkEdict(ent, true);
@@ -1158,7 +1158,7 @@ export function SV_CheckStuck(ent: edict_t): void {
     }
   }
 
-  VectorCopy(org, ent.v.origin);
+  vectorCopy(org, ent.v.origin);
   conDPrintf("player is stuck.\n");
 }
 
@@ -1180,7 +1180,7 @@ function ladderAhead(ent: edict_t): boolean {
 
   const yaw = (Math.PI / 180) * ent.v.angles[1];
   const ahead = _ladder_ahead;
-  VectorCopy(ent.v.origin, ahead);
+  vectorCopy(ent.v.origin, ahead);
   ahead[0] += 24 * Math.cos(yaw);
   ahead[1] += 24 * Math.sin(yaw);
   return SV_Move(
@@ -1254,8 +1254,8 @@ function SV_WallFriction(ent: edict_t, trace: trace_t): void {
   const into = _wallfriction_into;
   const side = _wallfriction_side;
 
-  AngleVectors(ent.v.v_angle, forward, right, up);
-  let d = DotProduct(trace.plane.normal, forward);
+  angleVectors(ent.v.v_angle, forward, right, up);
+  let d = dotProduct(trace.plane.normal, forward);
 
   d += 0.5;
   if (d >= 0) {
@@ -1263,9 +1263,9 @@ function SV_WallFriction(ent: edict_t, trace: trace_t): void {
   }
 
   // cut the tangential velocity
-  const i = DotProduct(trace.plane.normal, ent.v.velocity);
-  VectorScale(trace.plane.normal, i, into);
-  VectorSubtract(ent.v.velocity, into, side);
+  const i = dotProduct(trace.plane.normal, ent.v.velocity);
+  vectorScale(trace.plane.normal, i, into);
+  vectorSubtract(ent.v.velocity, into, side);
 
   ent.v.velocity[0] = side[0] * (1 + d);
   ent.v.velocity[1] = side[1] * (1 + d);
@@ -1284,8 +1284,8 @@ export function SV_TryUnstick(ent: edict_t, oldvel: Vec3Read): number {
   const dir = _tryunstick_dir;
   const steptrace = _tryunstick_steptrace;
 
-  VectorCopy(ent.v.origin, oldorg);
-  VectorCopy(vec3_origin, dir);
+  vectorCopy(ent.v.origin, oldorg);
+  vectorCopy(vec3Origin, dir);
 
   for (let i = 0; i < 8; i++) {
     // try pushing a little in an axial direction
@@ -1340,10 +1340,10 @@ export function SV_TryUnstick(ent: edict_t, oldvel: Vec3Read): number {
     }
 
     // go back to the original pos and try again
-    VectorCopy(oldorg, ent.v.origin);
+    vectorCopy(oldorg, ent.v.origin);
   }
 
-  VectorCopy(vec3_origin, ent.v.velocity);
+  vectorCopy(vec3Origin, ent.v.velocity);
   return 7; // still not moving
 }
 
@@ -1367,8 +1367,8 @@ export function SV_WalkMove(ent: edict_t): void {
   const oldonground = (ent.v.flags | 0) & FL_ONGROUND;
   ent.v.flags = (ent.v.flags | 0) & ~FL_ONGROUND;
 
-  VectorCopy(ent.v.origin, oldorg);
-  VectorCopy(ent.v.velocity, oldvel);
+  vectorCopy(ent.v.origin, oldorg);
+  vectorCopy(ent.v.velocity, oldvel);
 
   let clip = SV_FlyMove(ent, host_timing.host_frametime, steptrace);
 
@@ -1395,14 +1395,14 @@ export function SV_WalkMove(ent: edict_t): void {
     return;
   }
 
-  VectorCopy(ent.v.origin, nosteporg);
-  VectorCopy(ent.v.velocity, nostepvel);
+  vectorCopy(ent.v.origin, nosteporg);
+  vectorCopy(ent.v.velocity, nostepvel);
 
   // try moving up and forward to go up a step
-  VectorCopy(oldorg, ent.v.origin); // back to start pos
+  vectorCopy(oldorg, ent.v.origin); // back to start pos
 
-  VectorCopy(vec3_origin, upmove);
-  VectorCopy(vec3_origin, downmove);
+  vectorCopy(vec3Origin, upmove);
+  vectorCopy(vec3Origin, downmove);
   upmove[2] = STEPSIZE;
   downmove[2] = -STEPSIZE + oldvel[2] * host_timing.host_frametime;
 
@@ -1444,8 +1444,8 @@ export function SV_WalkMove(ent: edict_t): void {
     // if the push down didn't end up on good ground, use the move without
     // the step up. This happens near wall / slope combinations, and can
     // cause the player to hop up higher on a slope too steep to climb
-    VectorCopy(nosteporg, ent.v.origin);
-    VectorCopy(nostepvel, ent.v.velocity);
+    vectorCopy(nosteporg, ent.v.origin);
+    vectorCopy(nostepvel, ent.v.velocity);
   }
 }
 
@@ -1520,7 +1520,7 @@ export function SV_Physics_Client(ent: edict_t, num: number): void {
       if (!SV_RunThink(ent)) {
         return;
       }
-      VectorMA(
+      vectorMA(
         ent.v.origin,
         host_timing.host_frametime,
         ent.v.velocity,
@@ -1594,7 +1594,7 @@ export function SV_Physics_Follow(ent: edict_t): void {
     turned[2] === attached[2]
   ) {
     // quick case for no rotation
-    VectorAdd(aiment.v.origin, offset, ent.v.origin);
+    vectorAdd(aiment.v.origin, offset, ent.v.origin);
   } else {
     const angles = _follow_angles;
     const forward = _follow_forward;
@@ -1604,7 +1604,7 @@ export function SV_Physics_Follow(ent: edict_t): void {
     angles[0] = -attached[0];
     angles[1] = attached[1];
     angles[2] = attached[2];
-    AngleVectors(angles, forward, right, up);
+    angleVectors(angles, forward, right, up);
     for (let i = 0; i < 3; i++) {
       local[i] = offset[0] * forward[i] + offset[1] * right[i] +
         offset[2] * up[i];
@@ -1612,12 +1612,12 @@ export function SV_Physics_Follow(ent: edict_t): void {
     angles[0] = -turned[0];
     angles[1] = turned[1];
     angles[2] = turned[2];
-    AngleVectors(angles, forward, right, up);
-    ent.v.origin[0] = DotProduct(local, forward) + aiment.v.origin[0];
-    ent.v.origin[1] = DotProduct(local, right) + aiment.v.origin[1];
-    ent.v.origin[2] = DotProduct(local, up) + aiment.v.origin[2];
+    angleVectors(angles, forward, right, up);
+    ent.v.origin[0] = dotProduct(local, forward) + aiment.v.origin[0];
+    ent.v.origin[1] = dotProduct(local, right) + aiment.v.origin[1];
+    ent.v.origin[2] = dotProduct(local, up) + aiment.v.origin[2];
   }
-  VectorAdd(turned, ent.v.v_angle, ent.v.angles);
+  vectorAdd(turned, ent.v.v_angle, ent.v.angles);
   SV_LinkEdict(ent, true);
 }
 
@@ -1628,13 +1628,13 @@ export function SV_Physics_Noclip(ent: edict_t): void {
     return;
   }
 
-  VectorMA(
+  vectorMA(
     ent.v.angles,
     host_timing.host_frametime,
     ent.v.avelocity,
     ent.v.angles,
   );
-  VectorMA(
+  vectorMA(
     ent.v.origin,
     host_timing.host_frametime,
     ent.v.velocity,
@@ -1705,7 +1705,7 @@ export function SV_Physics_Toss(ent: edict_t): void {
   }
 
   // move angles
-  VectorMA(
+  vectorMA(
     ent.v.angles,
     host_timing.host_frametime,
     ent.v.avelocity,
@@ -1713,7 +1713,7 @@ export function SV_Physics_Toss(ent: edict_t): void {
   );
 
   // move origin
-  VectorScale(ent.v.velocity, host_timing.host_frametime, move);
+  vectorScale(ent.v.velocity, host_timing.host_frametime, move);
   const trace = SV_PushEntity(ent, move);
   if (trace.fraction === 1) {
     return;
@@ -1744,13 +1744,13 @@ export function SV_Physics_Toss(ent: edict_t): void {
     // bounce off the surface, so grenades stop sliding noisily down slopes
     // @see Quakespasm-Spiked Quake/sv_phys.c SV_Physics_Toss
     const rise = sv_gameplayfix_bouncedownslopes.value !== 0 ?
-      DotProduct(trace.plane.normal, ent.v.velocity) :
+      dotProduct(trace.plane.normal, ent.v.velocity) :
       ent.v.velocity[2];
     if (rise < 60 || ent.v.movetype !== MOVETYPE_BOUNCE) {
       ent.v.flags = (ent.v.flags | 0) | FL_ONGROUND;
       ent.v.groundentity = EDICT_TO_PROG(trace.ent!);
-      VectorCopy(vec3_origin, ent.v.velocity);
-      VectorCopy(vec3_origin, ent.v.avelocity);
+      vectorCopy(vec3Origin, ent.v.velocity);
+      vectorCopy(vec3Origin, ent.v.avelocity);
     }
   }
 

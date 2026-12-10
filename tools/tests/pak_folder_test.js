@@ -8,7 +8,7 @@ import {
 } from "../../tests/support/assert.js";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { com_args_state } from "../../src/core/common/com_args_state.ts";
+import { comArgsState } from "../../src/core/common/com_args_state.ts";
 import { COM_LoadPackFile } from "../../src/core/pak/pak.ts";
 import {
   PakFolder_Entries,
@@ -63,7 +63,7 @@ Deno.test("pak folder: the engine reads it, and packing in place twice gives the
     PakFolder_Write(dir + "/game", out);
     assertEqual(Deno.readFileSync(out).join(), first.join(), "same bytes");
 
-    const modified = com_args_state.com_modified;
+    const modified = comArgsState.comModified;
     try {
       const pack = COM_LoadPackFile("pak0.pak", first.slice().buffer);
       assert(pack !== null, "a pak");
@@ -73,7 +73,7 @@ Deno.test("pak folder: the engine reads it, and packing in place twice gives the
         "its directory",
       );
     } finally {
-      com_args_state.com_modified = modified;
+      comArgsState.comModified = modified;
     }
 
     // a folder that doesn't exist yet is made

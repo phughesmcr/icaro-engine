@@ -2,13 +2,13 @@
 // primary header for client
 // The game half of quakedef.h: Quake's default game directory and item bits
 // (IT_*, RIT_*, HIT_*). The engine half (limits, the stats layout,
-// quakeparms_t) is src/core/common/engine_defs.ts; packet_entities_t is in
+// QuakeParms) is src/core/common/engine_defs.ts; PacketEntities is in
 // src/core/common/protocol_defs.ts. Both are re-exported here for game code and
 // tests; engine files import them from core.
 
 export {
   DATAGRAM_MTU,
-  entity_state_t,
+  EntityState,
   GLQUAKE_VERSION,
   MAX_CL_STATS,
   MAX_DATAGRAM,
@@ -26,7 +26,7 @@ export {
   MIN_EDICTS,
   ON_EPSILON,
   PITCH,
-  quakeparms_t,
+  QuakeParms,
   ROLL,
   SAVEGAME_COMMENT_LENGTH,
   SOUND_CHANNELS,
@@ -49,7 +49,7 @@ export {
   VERSION,
   YAW,
 } from "../../core/common/engine_defs.ts";
-export { packet_entities_t } from "../../core/common/protocol_defs.ts";
+export { PacketEntities } from "../../core/common/protocol_defs.ts";
 
 export const GAMENAME = "id1"; // directory to look in by default
 

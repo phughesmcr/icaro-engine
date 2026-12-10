@@ -8,7 +8,7 @@
  */
 
 import type { PakFileRead } from "../../platform/ports/audio_port.ts";
-import { CRC_Block } from "../common/crc.ts";
+import { crcBlock } from "../common/crc.ts";
 
 export type { PakFileRead };
 
@@ -355,7 +355,7 @@ export function loadPackDirectory(
     pack.files.push(file);
   }
 
-  if (numpackfiles !== PAK0_COUNT || CRC_Block(dir) !== PAK0_CRC) {
+  if (numpackfiles !== PAK0_COUNT || crcBlock(dir) !== PAK0_CRC) {
     if (options !== undefined && options.onModified !== undefined) {
       options.onModified();
     }
@@ -424,6 +424,6 @@ export function COM_EntFileCRCName(
   basename: string,
   lump: Uint8Array,
 ): string {
-  const crc = lump.length > 0 ? CRC_Block(lump, 0, lump.length - 1) : 0;
+  const crc = lump.length > 0 ? crcBlock(lump, 0, lump.length - 1) : 0;
   return basename + "@" + crc.toString(16).padStart(4, "0") + ".ent";
 }

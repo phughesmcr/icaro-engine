@@ -8,7 +8,7 @@ import { assertJson } from "../../support/assert.js";
 await import("../../../src/render/gl_rsurf.ts");
 
 const common = await import("../../../src/core/common/common.ts");
-common.COM_SetContent(
+common.comSetContent(
   (await import("../../../src/games/quake/content.ts")).quakeContent,
 );
 const cmd = await import("../../../src/core/console/cmd.ts");
@@ -32,7 +32,7 @@ const { storage_port } = await import(
 const menu = await import("../../../src/games/quake/menu.ts");
 const { TC_BindClient } = await import("../../support/client_bind.js");
 
-common.Con_SetPrintFunctions(() => {}, () => {});
+common.conSetPrintFunctions(() => {}, () => {});
 cmd.cbufInit();
 cmd.cmdInit(quakeGame.defaultCfg);
 keys.keyInit();

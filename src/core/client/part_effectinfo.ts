@@ -6,7 +6,7 @@
  * and beams are imported but not drawn.
  */
 
-import { COM_Parse } from "../common/common.ts";
+import { comParse } from "../common/common.ts";
 import { createParseState } from "../common/parse_state.ts";
 import { conDPrintf } from "../common/con_print.ts";
 import { ParticleType } from "./part_type.ts";
@@ -299,8 +299,8 @@ export function PScript_ImportEffectInfo(
   for (const line of text.replace(/\/\*[\s\S]*?\*\//g, " ").split("\n")) {
     const tokens: string[] = [];
     let data: string | null = line;
-    while ((data = COM_Parse(data, state)) !== null) {
-      tokens.push(state.com_token);
+    while ((data = comParse(data, state)) !== null) {
+      tokens.push(state.comToken);
     }
     if (tokens.length === 0) continue;
 

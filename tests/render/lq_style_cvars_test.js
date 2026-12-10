@@ -68,7 +68,7 @@ Deno.test("LibreQuake's style and dev cvars are known commands", () => {
   cmd.cbufInit();
   cmd.cmdInit();
   const printed = [];
-  common.Con_SetPrintFunctions(
+  common.conSetPrintFunctions(
     (fmt, ...args) =>
       printed.push(
         args.length === 0 ? String(fmt) : consolejs.sprintf(fmt, ...args),
@@ -95,7 +95,7 @@ Deno.test("LibreQuake's style and dev cvars are known commands", () => {
     assertEqual(cvarFindVar("r_showtris").value, 1, "r_showtris on");
   } finally {
     names.forEach((n, i) => cvarSet(n, old[i]));
-    common.Con_SetPrintFunctions(null, null);
+    common.conSetPrintFunctions(null, null);
   }
 });
 

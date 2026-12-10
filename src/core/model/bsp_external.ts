@@ -16,7 +16,7 @@
 import { BSPVERSION_QUAKE64, MAX_MAP_LEAFS } from "./bspfile.ts";
 import { Image_FindExternal } from "../draw/image.ts";
 import { conDPrintf, conPrintf } from "../common/common.ts";
-import { COM_SkipPath, COM_StripExtension } from "../common/path.ts";
+import { comSkipPath, comStripExtension } from "../common/path.ts";
 import { COM_FindFile, COM_GameDirName } from "../pak/pak.ts";
 import { COM_EntFileCRCName } from "../pak/pak_format.ts";
 import { server_context } from "../host/server_context.ts";
@@ -89,7 +89,7 @@ export function loadExternalTexture(
   ctx: BspLoadContext,
   tx: texture_t,
 ): void {
-  const mapname = COM_StripExtension(ctx.mod.name.substring(5));
+  const mapname = comStripExtension(ctx.mod.name.substring(5));
   const c = tx.name.charAt(0);
   const liquid = c === "*" || c === "!";
   // this also replaces the '*' with a '#'
@@ -105,7 +105,7 @@ export function loadExternalTexture(
 
   let glow: string | null = null;
   if (liquid === false) {
-    const found = COM_StripExtension(base);
+    const found = comStripExtension(base);
     glow = Image_FindExternal(found + "_glow");
     if (glow === null) {
       glow = Image_FindExternal(found + "_luma");
@@ -160,7 +160,7 @@ export function loadLightingData(
   const clientAssets = Mod_LoadClientAssets();
 
   // LordHavoc: check for a .lit file
-  const litfilename = COM_StripExtension(loadmodel.name) + ".lit";
+  const litfilename = comStripExtension(loadmodel.name) + ".lit";
   const lit = clientAssets === true ? COM_FindFile(litfilename) : null;
   if (
     lit !== null &&
@@ -294,7 +294,7 @@ export function loadExternalEntities(
   ctx: BspLoadContext,
   lump: Uint8Array,
 ): string | null {
-  const basename = COM_StripExtension(ctx.mod.name);
+  const basename = comStripExtension(ctx.mod.name);
 
   let filename = COM_EntFileCRCName(basename, lump);
   let ents = COM_FindFile(filename);
@@ -318,7 +318,7 @@ export function loadExternalEntities(
 export function isServerWorld(ctx: BspLoadContext): boolean {
   const sv = server_context.sv;
   if (sv === null || sv.modelname === "") return false;
-  const loadname = COM_StripExtension(COM_SkipPath(ctx.mod.name));
+  const loadname = comStripExtension(comSkipPath(ctx.mod.name));
   return loadname.toLowerCase() === sv.name.toLowerCase();
 }
 
@@ -328,9 +328,9 @@ export function isServerWorld(ctx: BspLoadContext): boolean {
  * after the matching header or `null` if absent or rejected by directory priority.
  */
 function findVisibilityExternal(ctx: BspLoadContext): Uint8Array | null {
-  const mapfile = COM_SkipPath(ctx.mod.name);
+  const mapfile = comSkipPath(ctx.mod.name);
 
-  let visfilename = "maps/" + COM_StripExtension(mapfile) + ".vis";
+  let visfilename = "maps/" + comStripExtension(mapfile) + ".vis";
   let file = COM_FindFile(visfilename);
   if (file === null) {
     visfilename = COM_GameDirName() + ".vis";

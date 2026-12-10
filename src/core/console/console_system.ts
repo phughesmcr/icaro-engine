@@ -16,7 +16,7 @@ import {
 } from "../../platform/ports/storage_port.ts";
 import { storage_port } from "../../platform/ports/userdata_port.ts";
 import { conDPrintf, conPrintf } from "../common/con_print.ts";
-import { com_args_state } from "../common/com_args_state.ts";
+import { comArgsState } from "../common/com_args_state.ts";
 import { client_host_state } from "../host/client_host.ts";
 import { game_client_state } from "../game/game_client.ts";
 import { type KeyState, keyState } from "../keys/key_state.ts";
@@ -168,7 +168,7 @@ const defaultCvarStorage: CvarStorageAdapter = {
  * (`cmd.ts`, `cvar.ts`, `console.ts`), bound directly to engine singletons
  * (`cmdState`, `cvarState`, `conState`, `keyState`, `keyLines`,
  * `keybindings`, `storage_port`, `client_host_state`, `game_client_state`,
- * `com_args_state`, and `pak.ts`).
+ * `comArgsState`, and `pak.ts`).
  */
 export const defaultConsole: ConsoleSystem = new ConsoleSystem({
   cmdState,
@@ -179,7 +179,7 @@ export const defaultConsole: ConsoleSystem = new ConsoleSystem({
   cvarStorage: defaultCvarStorage,
   loadFileAsString: COM_LoadFileAsString,
   getClientHost: () => client_host_state.host,
-  comArgs: com_args_state,
+  comArgs: comArgsState,
   keyState,
   keyLines,
   keyBindings: keybindings,

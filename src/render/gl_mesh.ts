@@ -42,7 +42,7 @@ import {
 } from "./gl_materials.ts";
 export { AliasMaterial };
 import { r_avertexnormals } from "./anorm_dots.ts";
-import { VectorCompare, VectorCopy } from "../core/common/mathlib.ts";
+import { vectorCompare, vectorCopy } from "../core/common/mathlib.ts";
 import {
   cl_gun_x,
   cl_gun_y,
@@ -746,22 +746,22 @@ export function R_SetupEntityTransform(
   // if LERP_RESETMOVE, kill any lerps in progress
   if ((e.lerpflags & LERP_RESETMOVE) !== 0) {
     e.movelerpstart = 0;
-    VectorCopy(e.origin, e.previousorigin);
-    VectorCopy(e.origin, e.currentorigin);
-    VectorCopy(e.angles, e.previousangles);
-    VectorCopy(e.angles, e.currentangles);
+    vectorCopy(e.origin, e.previousorigin);
+    vectorCopy(e.origin, e.currentorigin);
+    vectorCopy(e.angles, e.previousangles);
+    vectorCopy(e.angles, e.currentangles);
     e.lerpflags &= ~LERP_RESETMOVE;
   } else if (
-    !VectorCompare(e.origin, e.currentorigin) ||
-    !VectorCompare(e.angles, e.currentangles)
+    !vectorCompare(e.origin, e.currentorigin) ||
+    !vectorCompare(e.angles, e.currentangles)
   ) {
     const cl = r_bound.r_frame;
     // origin/angles changed, start new lerp
     e.movelerpstart = cl != null ? cl.time : 0;
-    VectorCopy(e.currentorigin, e.previousorigin);
-    VectorCopy(e.origin, e.currentorigin);
-    VectorCopy(e.currentangles, e.previousangles);
-    VectorCopy(e.angles, e.currentangles);
+    vectorCopy(e.currentorigin, e.previousorigin);
+    vectorCopy(e.origin, e.currentorigin);
+    vectorCopy(e.currentangles, e.previousangles);
+    vectorCopy(e.angles, e.currentangles);
   }
 
   const cl = r_bound.r_frame;
@@ -797,8 +797,8 @@ export function R_SetupEntityTransform(
     }
   } else {
     //don't lerp
-    VectorCopy(e.origin, lerpdata.origin);
-    VectorCopy(e.angles, lerpdata.angles);
+    vectorCopy(e.origin, lerpdata.origin);
+    vectorCopy(e.angles, lerpdata.angles);
   }
 }
 

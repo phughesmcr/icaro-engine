@@ -83,7 +83,7 @@ andrei-drexler/ironwail, compared with src/ Origin headers. December 2026.
 | `src/core/client/` | cl_*, view, chase, QW pmove and cl_pred. |
 | `src/core/progs/` | Interpreter, edicts, progs.dat, shared builtins, sv_qcvm and cl_qcvm. |
 | `src/core/console/` | console, cmd, cvar (`ConsoleSystem`, `CommandSystem`, `CvarRegistry`, `ConsoleHost`, `cbuf`, `cmd_args`, `con_buffer`, `con_tab`, `con_draw`, `sprintf`). |
-| `src/core/common/` | `common.ts`, `SizeBuf` (`sizebuf.ts`), `MSG_Read*` (`msg.ts`), `MSG_Write*` (`msg_io.ts`), `msg_state.ts`, `CommandArgs` (`com_args_host.ts`, `com_args.ts`, `com_args_state.ts`), `ComParser`/`COM_Parse` (`parse.ts`, `parse_state.ts`), `LocalizationStore` (`loc_store.ts`, `loc.ts`, `unicode_translit.ts`), `link.ts`, `path.ts`, `wordwrap.ts`, `con_print.ts`. |
+| `src/core/common/` | `common.ts`, `SizeBuf` (`sizebuf.ts`), `msgRead*` (`msg.ts`), `msgWrite*` (`msg_io.ts`), `msg_state.ts`, `CommandArgs` (`com_args_host.ts`, `com_args.ts`, `com_args_state.ts`), `ComParser`/`comParse` (`parse.ts`, `parse_state.ts`), `LocalizationStore` (`loc_store.ts`, `loc.ts`, `unicode_translit.ts`), `link.ts`, `path.ts`, `wordwrap.ts`, `con_print.ts`. |
 | `src/core/pak/` | `PakFileSystem` (`pak_fs.ts`), binary `.pak` format/validation/CRC/Latin-1 (`pak_format.ts`), lazy disk/HTTP-Range/Blob readers (`pak_readers.ts`), and `COM_*` facade (`pak.ts`). |
 | `src/core/keys/` | `KeySystem` (`key_system.ts`), keybinding table (`key_bindings.ts`), console/chat editor & history (`key_editor.ts`), `keys.ts`, `key_state.ts`, `key_tables.ts`. |
 | `src/core/host/` | host, host_cmd, host state and errors, and the `ClientHost` and server-context ports. |
@@ -456,7 +456,7 @@ symbol.
 | Split | cmd.c | Cbuf_AddText, Cbuf_Execute, tokenized args, and Cmd_AddCommand. | src/core/console/cmd.ts, cmd_system.ts, cbuf.ts, cmd_args.ts, cmd_state.ts | WinQuake; QuakeSpasm; Ironwail |
 | Split | cvar.c | Cvar_RegisterVariable, Cvar_Set, Cvar_Command, and cvar console commands. | src/core/console/cvar.ts, cvar_registry.ts, cvar_cmds.ts, cvar_state.ts | WinQuake; QuakeSpasm; Ironwail; Quakespasm-Spiked |
 | Ported | mathlib.c | AngleVectors, BoxOnPlaneSide, and anglemod. | src/core/common/mathlib.ts | WinQuake |
-| Split | common.c (LOC_*) | Localization strings (`LocalizationStore` + thin `LOC_*` facade, `UTF8_ToQuake`). | src/core/common/loc_store.ts, loc.ts, unicode_translit.ts | Ironwail |
+| Split | common.c (LOC_*) | Localization strings (`LocalizationStore` + thin `loc*` facade, `utf8ToQuake`). | src/core/common/loc_store.ts, loc.ts, unicode_translit.ts | Ironwail |
 | Ported | default.cfg | Stock default configuration. | src/games/quake/default_cfg.ts | Ironwail |
 
 ### Replaced, still accounted for
@@ -467,7 +467,7 @@ from that file are in the server map.
 
 | Area | C file | Original job | What replaced it | In this repo | Upstream |
 | --- | --- | --- | --- | --- | --- |
-| Platform | zone.c | Zone, hunk, and cache allocators (`Z_Malloc`, `Hunk_Alloc`, `Cache_Alloc`). | Replaced by the JS garbage-collected heap; `zone.ts` keeps only `Memory_Init` and the no-op `flush` command for console/config parity. | src/core/common/zone.ts | WinQuake |
+| Platform | zone.c | Zone, hunk, and cache allocators (`Z_Malloc`, `Hunk_Alloc`, `Cache_Alloc`). | Replaced by the JS garbage-collected heap; `zone.ts` keeps only `memoryInit` and the no-op `flush` command for console/config parity. | src/core/common/zone.ts | WinQuake |
 | Platform | sys_win.c | Sys_Printf, Sys_Error and Sys_FloatTime. | The Windows process layer is the browser host. | src/platform/sys.ts | WinQuake |
 | Client | in_win.c, in_sdl.c | IN_Init, IN_Move, mouse, and joystick. | Pointer lock and browser mouse events replace the OS input layer. | src/platform/browser/in_web.ts | WinQuake |
 | Renderer | gl_vidnt.c | VID_Init, the window, and the GL context. | Three.js owns the context (WebGPU, with a WebGL2 fallback). | src/platform/browser/vid.ts, src/platform/vid_state.ts, src/platform/browser/vid_vsync.ts | GLQuake |

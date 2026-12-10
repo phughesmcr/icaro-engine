@@ -250,7 +250,7 @@ export class CommandBuffer {
       // Find a \n or ; line break across chunk boundaries.
       // Ironwail: a ; after a // comment doesn't end the line. Deviation:
       // Ironwail takes any //; here it must be outside quotes and start a
-      // token, where COM_Parse sees a comment, so an unquoted
+      // token, where comParse sees a comment, so an unquoted
       // "connect wts://host/x; cmd" still splits.
       const first = this.#peekFront();
       const source = first.source;

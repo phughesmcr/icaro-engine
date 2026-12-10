@@ -121,7 +121,7 @@ Deno.test("Fog_ScanFloats matches sscanf %f prefixes", () => {
 
 Deno.test("fog command argument forms, clamping and usage", () => {
   const printed = [];
-  common.Con_SetPrintFunctions((msg) => printed.push(msg), () => {});
+  common.conSetPrintFunctions((msg) => printed.push(msg), () => {});
   try {
     withTime(10, () => {
       Fog_ParseWorldspawn(worldspawn(""));
@@ -159,7 +159,7 @@ Deno.test("fog command argument forms, clamping and usage", () => {
       }
     });
   } finally {
-    common.Con_SetPrintFunctions(null, null);
+    common.conSetPrintFunctions(null, null);
   }
 });
 

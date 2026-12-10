@@ -1,5 +1,5 @@
 /**
- * Wire-format message reading (`MSG_Read*`) from `msg_state`, and the host-hidden
+ * Wire-format message reading (`MSG_Read*`) from `msgState`, and the host-hidden
  * platform port's write hooks. Writing is in `msg_io.ts`.
  *
  * Origin: WinQuake/common.c; QuakeSpasm Quake/common.c; Ironwail Quake/common.c
@@ -17,9 +17,9 @@ import {
   MSG_COORD_FLOAT,
   MSG_COORD_INT32_16,
   MSG_COORD_INT32_8,
-  msg_state,
+  msgState,
 } from "./msg_state.ts";
-import { MSG_WriteByte, MSG_WriteString } from "./msg_io.ts";
+import { msgWriteByte, msgWriteString } from "./msg_io.ts";
 
 const floatReadBuf = new ArrayBuffer(4);
 const floatReadView = new DataView(floatReadBuf);
@@ -37,49 +37,61 @@ function flushStringChunk(chunkLen: number): string {
   );
 }
 
-/** Resets `msg_readcount` and clears `msg_badread` before reading a message. */
-export function MSG_BeginReading(): void {
-  msg_state.msg_readcount = 0;
-  msg_state.msg_badread = false;
+/**
+ * Resets `msgReadCount` and clears `msgBadRead` before reading a message.
+ * @see WinQuake/common.c MSG_BeginReading
+ */
+export function msgBeginReading(): void {
+  msgState.msgReadCount = 0;
+  msgState.msgBadRead = false;
 }
 
-/** Reads a signed 8-bit integer from `msg_state.net_message`, or `-1` on EOF. */
-export function MSG_ReadChar(): number {
-  const msg = msg_state.net_message;
-  const rc = msg_state.msg_readcount;
+/**
+ * Reads a signed 8-bit integer from `msgState.net_message`, or `-1` on EOF.
+ * @see WinQuake/common.c MSG_ReadChar
+ */
+export function msgReadChar(): number {
+  const msg = msgState.net_message;
+  const rc = msgState.msgReadCount;
   if (rc + 1 > msg.cursize) {
-    msg_state.msg_badread = true;
+    msgState.msgBadRead = true;
     return -1;
   }
 
   let c = msg.data[rc];
   if (c > 127) c -= 256;
-  msg_state.msg_readcount = rc + 1;
+  msgState.msgReadCount = rc + 1;
 
   return c;
 }
 
-/** Reads an unsigned 8-bit integer from `msg_state.net_message`, or `-1` on EOF. */
-export function MSG_ReadByte(): number {
-  const msg = msg_state.net_message;
-  const rc = msg_state.msg_readcount;
+/**
+ * Reads an unsigned 8-bit integer from `msgState.net_message`, or `-1` on EOF.
+ * @see WinQuake/common.c MSG_ReadByte
+ */
+export function msgReadByte(): number {
+  const msg = msgState.net_message;
+  const rc = msgState.msgReadCount;
   if (rc + 1 > msg.cursize) {
-    msg_state.msg_badread = true;
+    msgState.msgBadRead = true;
     return -1;
   }
 
   const c = msg.data[rc];
-  msg_state.msg_readcount = rc + 1;
+  msgState.msgReadCount = rc + 1;
 
   return c;
 }
 
-/** Reads a signed little-endian 16-bit integer from `msg_state.net_message`, or `-1` on EOF. */
-export function MSG_ReadShort(): number {
-  const msg = msg_state.net_message;
-  const rc = msg_state.msg_readcount;
+/**
+ * Reads a signed little-endian 16-bit integer from `msgState.net_message`, or `-1` on EOF.
+ * @see WinQuake/common.c MSG_ReadShort
+ */
+export function msgReadShort(): number {
+  const msg = msgState.net_message;
+  const rc = msgState.msgReadCount;
   if (rc + 2 > msg.cursize) {
-    msg_state.msg_badread = true;
+    msgState.msgBadRead = true;
     return -1;
   }
 
@@ -87,17 +99,20 @@ export function MSG_ReadShort(): number {
   let c = data[rc] + (data[rc + 1] << 8);
   if (c > 32767) c -= 65536;
 
-  msg_state.msg_readcount = rc + 2;
+  msgState.msgReadCount = rc + 2;
 
   return c;
 }
 
-/** Reads a signed little-endian 32-bit integer from `msg_state.net_message`, or `-1` on EOF. */
-export function MSG_ReadLong(): number {
-  const msg = msg_state.net_message;
-  const rc = msg_state.msg_readcount;
+/**
+ * Reads a signed little-endian 32-bit integer from `msgState.net_message`, or `-1` on EOF.
+ * @see WinQuake/common.c MSG_ReadLong
+ */
+export function msgReadLong(): number {
+  const msg = msgState.net_message;
+  const rc = msgState.msgReadCount;
   if (rc + 4 > msg.cursize) {
-    msg_state.msg_badread = true;
+    msgState.msgBadRead = true;
     return -1;
   }
 
@@ -107,17 +122,20 @@ export function MSG_ReadLong(): number {
     (data[rc + 2] << 16) +
     (data[rc + 3] << 24);
 
-  msg_state.msg_readcount = rc + 4;
+  msgState.msgReadCount = rc + 4;
 
   return c;
 }
 
-/** Reads a little-endian IEEE 754 32-bit float from `msg_state.net_message`, or `-1` on EOF. */
-export function MSG_ReadFloat(): number {
-  const msg = msg_state.net_message;
-  const rc = msg_state.msg_readcount;
+/**
+ * Reads a little-endian IEEE 754 32-bit float from `msgState.net_message`, or `-1` on EOF.
+ * @see WinQuake/common.c MSG_ReadFloat
+ */
+export function msgReadFloat(): number {
+  const msg = msgState.net_message;
+  const rc = msgState.msgReadCount;
   if (rc + 4 > msg.cursize) {
-    msg_state.msg_badread = true;
+    msgState.msgBadRead = true;
     return -1;
   }
 
@@ -126,33 +144,34 @@ export function MSG_ReadFloat(): number {
   floatReadBytes[1] = data[rc + 1];
   floatReadBytes[2] = data[rc + 2];
   floatReadBytes[3] = data[rc + 3];
-  msg_state.msg_readcount = rc + 4;
+  msgState.msgReadCount = rc + 4;
 
   return floatReadView.getFloat32(0, true);
 }
 
 /**
  * Reads a NUL-terminated string of up to 2047 bytes from
- * `msg_state.net_message`, stopping on `0x00` or EOF. High-bit bytes keep
+ * `msgState.net_message`, stopping on `0x00` or EOF. High-bit bytes keep
  * WinQuake's signed-char code units (`0x80..0xFF` map to `0xFF80..0xFFFF`).
  *
  * Byte `0xFF` is a character, as in QuakeSpasm and Ironwail (MSG_ReadByte).
  * Deviation from id's MSG_ReadChar loop, which read it as -1 and stopped.
  *
  * @see QuakeSpasm Quake/common.c MSG_ReadString
+ * @see WinQuake/common.c MSG_ReadString
  */
-export function MSG_ReadString(): string {
-  const msg = msg_state.net_message;
+export function msgReadString(): string {
+  const msg = msgState.net_message;
   const data = msg.data;
   const cursize = msg.cursize;
-  let rc = msg_state.msg_readcount;
+  let rc = msgState.msgReadCount;
   let total = 0;
   let chunkLen = 0;
   let out = "";
 
   while (total < MSG_STRING_MAX) {
     if (rc + 1 > cursize) {
-      msg_state.msg_badread = true;
+      msgState.msgBadRead = true;
       break;
     }
     const b = data[rc++];
@@ -169,58 +188,67 @@ export function MSG_ReadString(): string {
     }
   }
 
-  msg_state.msg_readcount = rc;
+  msgState.msgReadCount = rc;
   if (chunkLen === 0) return out;
   const tail = flushStringChunk(chunkLen);
   return out.length === 0 ? tail : out + tail;
 }
 
-/** Reads a coordinate using `msg_state.msg_coordmode`. */
-export function MSG_ReadCoord(): number {
-  const mode = msg_state.msg_coordmode;
+/**
+ * Reads a coordinate using `msgState.msgCoordMode`.
+ * @see WinQuake/common.c MSG_ReadCoord
+ */
+export function msgReadCoord(): number {
+  const mode = msgState.msgCoordMode;
   switch (mode) {
     case MSG_COORD_INT32_8:
-      return MSG_ReadLong() * (1.0 / 8);
+      return msgReadLong() * (1.0 / 8);
     case MSG_COORD_16:
-      return MSG_ReadShort() * (1.0 / 8);
+      return msgReadShort() * (1.0 / 8);
     case MSG_COORD_24:
-      return MSG_ReadShort() + MSG_ReadByte() * (1.0 / 255);
+      return msgReadShort() + msgReadByte() * (1.0 / 255);
     case MSG_COORD_FLOAT:
-      return MSG_ReadFloat();
+      return msgReadFloat();
     case MSG_COORD_INT32_16:
-      return MSG_ReadLong() * (1.0 / 16.0);
+      return msgReadLong() * (1.0 / 16.0);
     default: {
       const _exhaustive: never = mode;
       void _exhaustive;
-      return MSG_ReadShort() * (1.0 / 8);
+      return msgReadShort() * (1.0 / 8);
     }
   }
 }
 
-/** Reads an angle using `msg_state.msg_anglemode`. */
-export function MSG_ReadAngle(): number {
-  const mode = msg_state.msg_anglemode;
+/**
+ * Reads an angle using `msgState.msgAngleMode`.
+ * @see WinQuake/common.c MSG_ReadAngle
+ */
+export function msgReadAngle(): number {
+  const mode = msgState.msgAngleMode;
   switch (mode) {
     case MSG_ANGLE_8:
-      return MSG_ReadChar() * (360.0 / 256);
+      return msgReadChar() * (360.0 / 256);
     case MSG_ANGLE_16:
-      return MSG_ReadShort() * (360.0 / 65536);
+      return msgReadShort() * (360.0 / 65536);
     case MSG_ANGLE_FLOAT:
-      return MSG_ReadFloat();
+      return msgReadFloat();
     default: {
       const _exhaustive: never = mode;
       void _exhaustive;
-      return MSG_ReadChar() * (360.0 / 256);
+      return msgReadChar() * (360.0 / 256);
     }
   }
 }
 
-/** Reads a 16-bit angle (65536 steps per 360 degrees). */
-export function MSG_ReadAngle16(): number {
-  return MSG_ReadShort() * (360.0 / 65536);
+/**
+ * Reads a 16-bit angle (65536 steps per 360 degrees).
+ * @see QW/client/common.c MSG_ReadAngle16
+ */
+export function msgReadAngle16(): number {
+  return msgReadShort() * (360.0 / 65536);
 }
 
 HOSTHIDDEN_RegisterPort({
-  msgWriteByte: MSG_WriteByte,
-  msgWriteString: MSG_WriteString,
+  msgWriteByte,
+  msgWriteString,
 });
