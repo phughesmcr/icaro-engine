@@ -189,6 +189,8 @@ const _follow_local = new Float32Array(3);
 const _pushrotate_amove = new Float32Array(3);
 const _pushrotate_a = new Float32Array(3);
 const _pushrotate_pushorig = new Float32Array(3);
+const _pushrotate_origin = new Float32Array(3);
+const _pushrotate_linear = new Float32Array(3);
 const _pushrotate_entorig = new Float32Array(3);
 const _pushrotate_move = new Float32Array(3);
 const _pushrotate_org = new Float32Array(3);
@@ -720,8 +722,11 @@ export function SV_PushEntity(ent: edict_t, push: Vec3Read): trace_t {
 }
 
 /**
- * Handles rotating brush entities (doors, platforms with avelocity)
- * QUAKE2 feature
+ * Turns a brush entity by its avelocity, carrying what rides it or is in the
+ * way: id's QUAKE2 code, which ignores velocity. Not in it: as
+ * Quakespasm-Spiked and FTEQW, the pusher also travels by its velocity.
+ * @see WinQuake/sv_phys.c SV_PushRotate
+ * @see Quakespasm-Spiked Quake/sv_phys.c SV_PushMoveAngles
  */
 export function SV_PushRotate(pusher: edict_t, movetime: number): void {
   // Use cached buffers instead of allocating per-call
@@ -761,8 +766,15 @@ export function SV_PushRotate(pusher: edict_t, movetime: number): void {
   AngleVectors(a, forward, right, up);
 
   VectorCopy(pusher.v.angles, pushorig);
+  const origin = _pushrotate_origin;
+  const linear = _pushrotate_linear;
+  VectorCopy(pusher.v.origin, origin);
+  for (let i = 0; i < 3; i++) {
+    linear[i] = pusher.v.velocity[i] * movetime;
+  }
 
   // Move the pusher to its final position
+  VectorAdd(pusher.v.origin, linear, pusher.v.origin);
   VectorAdd(pusher.v.angles, amove, pusher.v.angles);
   pusher.v.ltime += movetime;
   SV_LinkEdict(pusher, false);
@@ -815,12 +827,14 @@ export function SV_PushRotate(pusher: edict_t, movetime: number): void {
     moved_edict[num_moved] = check;
     num_moved++;
 
-    // Calculate destination position by rotating around pusher origin
-    VectorSubtract(check.v.origin, pusher.v.origin, org);
+    // Calculate destination position by rotating around pusher origin, then
+    // add the pusher's own travel
+    VectorSubtract(check.v.origin, origin, org);
     org2[0] = DotProduct(org, forward);
     org2[1] = -DotProduct(org, right);
     org2[2] = DotProduct(org, up);
     VectorSubtract(org2, org, move);
+    VectorAdd(move, linear, move);
 
     // Try moving the contacted entity. C forces the pusher back to
     // SOLID_BSP afterwards; restore its own solid instead, as in
@@ -863,6 +877,7 @@ export function SV_PushRotate(pusher: edict_t, movetime: number): void {
       SV_LinkEdict(check, true);
 
       VectorCopy(pushorig, pusher.v.angles);
+      VectorCopy(origin, pusher.v.origin);
       SV_LinkEdict(pusher, false);
       pusher.v.ltime -= movetime;
 

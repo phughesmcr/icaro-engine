@@ -855,6 +855,39 @@ Deno.test("SV_PushMove and SV_PushRotate leave a pusher with its own solid", () 
   });
 });
 
+// As Quakespasm-Spiked and FTEQW; id's QUAKE2 rotation ignores velocity
+Deno.test("a rotating pusher with a velocity also travels, with its rider", () => {
+  withSavedServer(() => {
+    const edicts = setupWorld(8);
+    const restore = SV_TestState({ globals: { self: 0, other: 0, time: 0 } });
+    try {
+      const pusher = edicts[1];
+      const rider = edicts[2];
+      setBox(pusher, [0, 0, 0], 8);
+      pusher.v.solid = SOLID_BBOX;
+      pusher.v.movetype = MOVETYPE_NONE; // not skipped as a pusher is
+      pusher.v.velocity[0] = 100;
+      pusher.v.avelocity[1] = 900; // 90 degrees of yaw
+      SV_LinkEdict(pusher, false);
+
+      setBox(rider, [20, 0, 40], 8);
+      rider.v.solid = SOLID_SLIDEBOX;
+      rider.v.movetype = MOVETYPE_WALK;
+      rider.v.flags = FL_ONGROUND;
+      rider.v.groundentity = pusher.index;
+      SV_LinkEdict(rider, false);
+
+      SV_PushRotate(pusher, 0.1);
+
+      assertNear(pusher.v.origin[0], 10, 0.001, "pusher");
+      assertNear(rider.v.origin[0], 10, 0.001, "rider x");
+      assertNear(rider.v.origin[1], 20, 0.001, "rider y");
+    } finally {
+      restore();
+    }
+  });
+});
+
 // As Quakespasm-Spiked; id's SV_PushMove clears it for riders too
 Deno.test("a rider on a pusher keeps FL_ONGROUND unless pr_checkextension is 0", () => {
   withSavedServer(() => {
