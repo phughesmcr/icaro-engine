@@ -24,7 +24,7 @@ export interface PacketChannel {
   maxDatagram: number;
 }
 
-/** Queued inbound packet awaiting delivery to QGetMessage. */
+/** Queued inbound packet awaiting delivery to qGetMessage. */
 export interface PendingPacket {
   reliable: boolean;
   data: Uint8Array;

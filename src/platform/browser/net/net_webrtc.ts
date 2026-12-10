@@ -14,8 +14,8 @@
 //
 // Each peer connection carries two data channels, as WebTransport has a
 // stream and datagrams:
-//   'reliable'    ordered, reliable: the hello, its reply, and QSendMessage
-//   'unreliable'  ordered: false, maxRetransmits: 0: SendUnreliableMessage
+//   'reliable'    ordered, reliable: the hello, its reply, and qSendMessage
+//   'unreliable'  ordered: false, maxRetransmits: 0: sendUnreliableMessage
 // The joiner creates both. One channel message is one packet, with no length
 // prefix since SCTP keeps message boundaries: the hello and reply are the
 // WebTransport handshake payloads without their length prefix (as in

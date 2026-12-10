@@ -15,7 +15,7 @@
 // Sources:
 // - Ironwail Quake/net_dgrm.c and Quake/net_main.c
 //   (https://github.com/andrei-drexler/ironwail): the driver interface this
-//   fills in (QGetMessage 0/1/2/-1, SendUnreliableMessage, CanSendMessage).
+//   fills in (qGetMessage 0/1/2/-1, sendUnreliableMessage, canSendMessage).
 //   Where it differs (sequencing header, send gating) it follows
 //   net_webtransport_server.ts, which already differs from net_dgrm.c.
 // - Deno.serve and Deno.upgradeWebSocket

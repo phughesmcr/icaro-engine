@@ -100,7 +100,7 @@ function netDiagColumn(diag: NetDiag, sequence: number, state: number) {
 
 /**
  * Counts a message the driver has just handed over (QW Netchan_Process).
- * `r` is QGetMessage's result: 1 reliable, 2 unreliable.
+ * `r` is qGetMessage's result: 1 reliable, 2 unreliable.
  * @see QW/client/net_chan.c Netchan_Process
  */
 export function netDiagIncoming(
@@ -256,7 +256,10 @@ export function netDiagSent(
   );
 }
 
-/** Percentage of the window that never arrived, or -1 without a window */
+/**
+ * Percentage of the window that never arrived, or -1 without a window
+ * @see QW/client/cl_parse.c CL_CalcNet
+ */
 export function netDiagLoss(sock: NetSocket | null): number {
   const diag = netDiagGet(sock);
   if (diag === null) return -1;

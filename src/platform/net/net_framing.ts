@@ -93,7 +93,7 @@ export interface NetPort {
   conDPrintf: (fmt: string, ...args: unknown[]) => void;
   szClear: (buf: SizeBufLike) => void;
   szWrite: (buf: SizeBufLike, data: ArrayLike<number>, length: number) => void;
-  /** driver: the caller's index in netDrivers, which its Init was given */
+  /** driver: the caller's index in netDrivers, which its init was given */
   newQSocket: (driver: number, pending?: number) => QSocket | null;
   freeQSocket: (sock: QSocket) => void;
   quietConnect: () => boolean;

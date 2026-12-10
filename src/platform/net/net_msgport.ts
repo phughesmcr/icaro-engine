@@ -8,7 +8,7 @@
  * `driver === 0` check work as with loopback.
  *
  * As loopback: no handshake, no timeout, no loss. A reliable message may go
- * once the last one has been read (CanSendMessage); an unreliable one only
+ * once the last one has been read (canSendMessage); an unreliable one only
  * while the peer holds less than loopback's unreliable limit unread (send
  * returns 0). Close tells the peer, which reads what was queued and then
  * nothing (0), and whose sends fail (-1).
@@ -123,7 +123,7 @@ export interface MsgPortDriverOptions {
   port: MsgPortLike;
   /** A message on the port that isn't the driver's */
   onControl?: (data: unknown) => void;
-  /** SearchForHosts, which loopback answers from the local server */
+  /** searchForHosts, which loopback answers from the local server */
   searchForHosts?: (xmit: boolean) => void;
 }
 

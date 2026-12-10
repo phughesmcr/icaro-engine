@@ -106,7 +106,7 @@ export interface NetDriver {
    */
   init: (level: number) => boolean;
   /**
-   * a server driver's Listen resolves to whether it could listen
+   * a server driver's listen resolves to whether it could listen
    * @see WinQuake/net.h net_driver_t.Listen
    */
   listen: (state: boolean) => void | Promise<boolean>;

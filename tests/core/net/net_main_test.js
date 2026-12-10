@@ -224,7 +224,7 @@ try {
 
 /**
  * A driver that records the calls the listen and slist loops make.
- * found: the host SearchForHosts(false) reports.
+ * found: the host searchForHosts(false) reports.
  */
 function stubDriver(name, found) {
   const calls = [];

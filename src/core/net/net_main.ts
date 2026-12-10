@@ -538,7 +538,7 @@ function netFakeSend(
   return netFakeFlush(false) ? -1 : 1;
 }
 
-/** The driver's QGetMessage through the delay queue */
+/** The driver's qGetMessage through the delay queue */
 function netFakeGetMessage(sock: NetSocket): NetReceived {
   const q = netFakeIn!;
   netFakeFlush(false);
