@@ -227,9 +227,13 @@ export const svc_finale = 31; // [string] music [string] text
 export const svc_cdtrack = 32; // [byte] track [byte] looptrack
 export const svc_sellscreen = 33;
 export const svc_cutscene = 34;
+// DarkPlaces' numbers, which Nehahra sends. The client parses and drops them
+// (Quakespasm-Spiked cl_parse.c CL_ParseServerMessage).
+export const svcdp_showpic = 35; // [string] slot [string] pic [byte] x [byte] y
+export const svcdp_hidepic = 36; // [string] slot
 //johnfitz -- PROTOCOL_FITZQUAKE -- new server messages (Ironwail
-// protocol.h). The client reads them under 666 and 999 only (42 was Icaro's
-// svc_playerinfo under PROTOCOL_ICARO revision 0).
+// protocol.h). The client reads them under 15, 666 and 999, not under
+// PROTOCOL_ICARO (whose revision 0 used 42 for svc_playerinfo).
 export const svc_skybox = 37; // [string] name
 export const svc_bf = 40; // no data
 export const svc_fog = 41; // [byte] density [byte] red [byte] green [byte] blue [short] time (hundredths)

@@ -661,8 +661,6 @@ Deno.test("a 1015 serverinfo without the hello is revision 0 (an old Icaro demo)
  */
 function serverCorpus(fuzz, protocol, flags, defs) {
   const icaro = protocol === PROTOCOL_ICARO;
-  const fitz = protocol === defs.PROTOCOL_FITZQUAKE ||
-    protocol === defs.PROTOCOL_RMQ;
   const int32 = (flags & defs.PRFL_INT32COORD) !== 0;
   const shortAngle = (flags & defs.PRFL_SHORTANGLE) !== 0;
 
@@ -728,8 +726,10 @@ function serverCorpus(fuzz, protocol, flags, defs) {
   ];
   // Icaro's svc_version carries its hello, which serverinfo covers
   if (!icaro) commands.push(svc("svc_version", long(protocol)));
-  if (fitz) {
+  if (!icaro) {
     commands.push(
+      svc("svcdp_showpic", text("a"), text("b"), byte(1), byte(2)),
+      svc("svcdp_hidepic", text("a")),
       svc("svc_skybox", text("fuzz")),
       svc("svc_bf"),
       svc("svc_fog", byte(20), byte(80), byte(80), byte(80), short(100)),
@@ -772,7 +772,7 @@ function serverCorpus(fuzz, protocol, flags, defs) {
   }
 
   const numbers = new Set(
-    Object.keys(defs).filter((k) => k.startsWith("svc_")).map((k) => defs[k]),
+    Object.keys(defs).filter((k) => /^svc(dp)?_/.test(k)).map((k) => defs[k]),
   );
   numbers.delete(0); // svc_bad
   const opcodes = [];
