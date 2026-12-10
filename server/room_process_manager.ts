@@ -4,7 +4,7 @@
 
 import { resolve as resolvePath } from "node:path";
 import { fileURLToPath as fromFileUrl } from "node:url";
-import { Sys_Printf } from "../src/platform/sys.ts";
+import { COM_GameDirIsValid, Sys_Printf } from "../src/platform/sys.ts";
 import {
   GAME_OPTION_RANGES,
   Room_ClampMaxPlayers,
@@ -22,7 +22,6 @@ import {
   GD_PAK,
   GD_PakDirectory,
 } from "../gamedata/game_data.ts";
-import { COM_GameDirIsValid } from "../src/core/common/common.ts";
 
 // Port range for room servers (main lobby is on 4433)
 export const BASE_PORT = 4434;

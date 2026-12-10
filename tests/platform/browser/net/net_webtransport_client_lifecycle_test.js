@@ -7,6 +7,7 @@ const {
   server,
   net,
   net_state,
+  netFraming,
   netMain,
   net_message,
   FrameReader,
@@ -651,7 +652,9 @@ Deno.test(
         await frames.read(); // hello
         const writer = stream.writable.getWriter();
         await writer.write(
-          net.WT_BuildHandshakeReplyFrame(net.WT_HANDSHAKE_ACCEPT),
+          netFraming.WT_BuildHandshakeReplyFrame(
+            netFraming.WT_HANDSHAKE_ACCEPT,
+          ),
         );
         await writer.write(new Uint8Array([0xff, 0xff, 1, 2, 3]));
       })();
@@ -785,7 +788,10 @@ Deno.test("a NET_MAXMESSAGE (64000-byte) reliable message crosses both ways; a b
   const teardown = setupServer({ maxclients: 4, sockets: 10 });
   try {
     assertEqual(net.NET_MAXMESSAGE, 64000, "NET_MAXMESSAGE");
-    assert(net.WT_MAX_FRAME_PAYLOAD <= 0xffff, "frame fits its u16 length");
+    assert(
+      netFraming.WT_MAX_FRAME_PAYLOAD <= 0xffff,
+      "frame fits its u16 length",
+    );
     const { sock, serverSock } = await connectClient();
     const size = net.NET_MAXMESSAGE;
 

@@ -65,11 +65,11 @@
 // The process holds one host: Host_Init can't run twice.
 
 import {
-  COM_GameDirIsValid,
   comGameDirArgs,
   comInitArgv,
   comSetContent,
 } from "../core/common/common.ts";
+import { COM_GameDirIsValid } from "../platform/sys.ts";
 import {
   COM_AddGameDirectory,
   COM_AddPack,

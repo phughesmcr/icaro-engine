@@ -3,7 +3,7 @@
 
 // net_driver.js comes first: it bootstraps the module graph.
 const {
-  net,
+  netFraming,
   netQsocket,
   net_message,
   setupNetServer,
@@ -16,6 +16,7 @@ export {
   net,
   net_message,
   net_state,
+  netFraming,
   netMain,
   netQsocket,
   svCheckForNewClients,
@@ -84,7 +85,7 @@ export async function rawClient(pair, { hello = true } = {}) {
   const stream = await pair.client.createBidirectionalStream();
   const writer = stream.writable.getWriter();
   const frames = new FrameReader(stream.readable.getReader());
-  if (hello) await writer.write(net.WT_BuildHelloFrame());
+  if (hello) await writer.write(netFraming.WT_BuildHelloFrame());
   return { pair, writer, frames };
 }
 
@@ -107,7 +108,7 @@ export async function connectRaw(ip = null) {
   const { pair, accepted } = openSession(ip);
   const client = await rawClient(pair);
   await accepted;
-  const reply = net.WT_ParseHandshakeReply(await client.frames.read());
+  const reply = netFraming.WT_ParseHandshakeReply(await client.frames.read());
   return { ...client, reply };
 }
 

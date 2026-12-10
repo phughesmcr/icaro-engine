@@ -6,7 +6,7 @@ import { openSockets } from "../../tests/support/net_sockets.js";
 const {
   server,
   netQsocket,
-  net,
+  netFraming,
   net_state,
   svs,
   net_message,
@@ -36,15 +36,15 @@ Deno.test("simultaneous connects beyond maxclients are rejected instead of reach
     await Promise.all(sessions.map((s) => s.accepted));
     const replies = await Promise.all(
       clients.map(async (c) =>
-        net.WT_ParseHandshakeReply(await c.frames.read())
+        netFraming.WT_ParseHandshakeReply(await c.frames.read())
       ),
     );
 
     const accepted = replies.filter((r) =>
-      r.status === net.WT_HANDSHAKE_ACCEPT
+      r.status === netFraming.WT_HANDSHAKE_ACCEPT
     );
     const rejected = replies.filter((r) =>
-      r.status === net.WT_HANDSHAKE_REJECT
+      r.status === netFraming.WT_HANDSHAKE_REJECT
     );
     assertEqual(accepted.length, 2, "accepted handshakes");
     assertEqual(rejected.length, 1, "rejected handshakes");
@@ -73,7 +73,7 @@ Deno.test("simultaneous connects beyond maxclients are rejected instead of reach
     const late = await connectRaw();
     assertEqual(
       late.reply.status,
-      net.WT_HANDSHAKE_REJECT,
+      netFraming.WT_HANDSHAKE_REJECT,
       "late client status",
     );
     assertEqual(late.reply.reason, "Server is full", "late client reason");
@@ -92,7 +92,7 @@ Deno.test("a pending socket waits while every client slot is taken, then times o
     const client = await connectRaw();
     assertEqual(
       client.reply.status,
-      net.WT_HANDSHAKE_ACCEPT,
+      netFraming.WT_HANDSHAKE_ACCEPT,
       "handshake status",
     );
 
@@ -169,8 +169,8 @@ Deno.test("a client without the handshake gets a reason instead of a slot", asyn
     );
     await accepted;
 
-    const reply = net.WT_ParseHandshakeReply(await client.frames.read());
-    assertEqual(reply.status, net.WT_HANDSHAKE_REJECT, "status");
+    const reply = netFraming.WT_ParseHandshakeReply(await client.frames.read());
+    assertEqual(reply.status, netFraming.WT_HANDSHAKE_REJECT, "status");
     assert(
       reply.reason.startsWith("Protocol mismatch"),
       "reason: " + reply.reason,
@@ -276,9 +276,13 @@ Deno.test("the server flushes its final reliable message before closing", async 
 
     const last = await client.frames.read();
     assert(last !== null, "final message delivered");
-    assertEqual(last.length, net.WT_PACKET_HEADER_BYTES + 1, "final length");
     assertEqual(
-      last[net.WT_PACKET_HEADER_BYTES],
+      last.length,
+      netFraming.WT_PACKET_HEADER_BYTES + 1,
+      "final length",
+    );
+    assertEqual(
+      last[netFraming.WT_PACKET_HEADER_BYTES],
       svc_disconnect,
       "final payload",
     );
@@ -548,14 +552,14 @@ Deno.test("the session's maxDatagramSize reaches the engine as sock.maxdatagram 
     const client = await rawClient(pair);
     await accepted;
     assertEqual(
-      net.WT_ParseHandshakeReply(await client.frames.read()).status,
-      net.WT_HANDSHAKE_ACCEPT,
+      netFraming.WT_ParseHandshakeReply(await client.frames.read()).status,
+      netFraming.WT_HANDSHAKE_ACCEPT,
       "handshake",
     );
     const [sock] = svCheckForNewClients();
     assertEqual(
       sock.maxdatagram,
-      1159 - net.WT_PACKET_HEADER_BYTES,
+      1159 - netFraming.WT_PACKET_HEADER_BYTES,
       "limit at accept",
     );
 
@@ -564,7 +568,7 @@ Deno.test("the session's maxDatagramSize reaches the engine as sock.maxdatagram 
     assertEqual(server.WT_CanSendUnreliableMessage(sock), true, "can send");
     assertEqual(
       sock.maxdatagram,
-      1413 - net.WT_PACKET_HEADER_BYTES,
+      1413 - netFraming.WT_PACKET_HEADER_BYTES,
       "limit after the probe",
     );
 
@@ -573,7 +577,7 @@ Deno.test("the session's maxDatagramSize reaches the engine as sock.maxdatagram 
     server.WT_CanSendUnreliableMessage(sock);
     assertEqual(
       sock.maxdatagram,
-      1413 - net.WT_PACKET_HEADER_BYTES,
+      1413 - netFraming.WT_PACKET_HEADER_BYTES,
       "limit kept",
     );
   } finally {
@@ -632,7 +636,7 @@ Deno.test("a message of sock.maxdatagram bytes goes as a datagram; one byte more
     const reliable = await client.frames.read();
     assertEqual(
       reliable.length,
-      net.WT_PACKET_HEADER_BYTES + limit + 1,
+      netFraming.WT_PACKET_HEADER_BYTES + limit + 1,
       "oversized update on the reliable stream",
     );
     await delay(20);

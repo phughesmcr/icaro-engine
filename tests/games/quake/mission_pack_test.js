@@ -3,6 +3,7 @@ import { keyState } from "../../../src/core/keys/key_state.ts"; // Mission-pack 
 // search order, the status bar branches and the game options menu lists.
 
 const common = await import("../../../src/core/common/common.ts");
+const sys = await import("../../../src/platform/sys.ts");
 common.comSetContent(quakeContent);
 const pak = await import("../../../src/core/pak/pak.ts");
 const cmd = await import("../../../src/core/console/cmd.ts");
@@ -172,7 +173,7 @@ Deno.test("COM_GameDirIsValid: one safe path component, not id1, a base or icaro
   for (
     const ok of ["mg1", "quoth", "My-Mod_2", "_x", "a".repeat(32), "icaro2"]
   ) {
-    assertEqual(common.COM_GameDirIsValid(ok), true, ok);
+    assertEqual(sys.COM_GameDirIsValid(ok), true, ok);
   }
   for (
     const bad of [
@@ -196,7 +197,7 @@ Deno.test("COM_GameDirIsValid: one safe path component, not id1, a base or icaro
       undefined,
     ]
   ) {
-    assertEqual(common.COM_GameDirIsValid(bad), false, String(bad));
+    assertEqual(sys.COM_GameDirIsValid(bad), false, String(bad));
   }
 });
 

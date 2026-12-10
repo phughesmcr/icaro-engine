@@ -13,7 +13,6 @@ import {
   MAX_VISEDICTS,
 } from "../common/engine_defs.ts";
 import { INPUT_RegisterPort } from "../../platform/ports/input_port.ts";
-import { PacketEntities } from "../common/protocol_defs.ts";
 import { SizeBuf } from "../common/common.ts";
 import type { model_t } from "../model/mod_types.ts";
 import type { qsocket_t } from "../net/net.ts";
@@ -157,10 +156,6 @@ export class KButton {
     this.state = 0; // low bit is down state
   }
 }
-
-// packet_entities_t lives in quakedef.ts, next to entity_state_t, so the
-// server's ClientFrame can share it
-export { PacketEntities };
 
 // the ClientStatic structure is persistant through an arbitrary number
 // of server connections

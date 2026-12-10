@@ -18,6 +18,7 @@ const { NET_RegisterBrowserTransports } = await import(
 );
 NET_RegisterBrowserTransports();
 const net = await import("../../../../src/core/net/net.ts");
+const net_framing = await import("../../../../src/platform/net/net_framing.ts");
 const { net_state } = await import("../../../../src/core/net/net_state.ts");
 const { svs } = await import("../../../../src/core/server/server.ts");
 const { svc_disconnect, clc_disconnect } = await import(
@@ -183,8 +184,8 @@ async function rawJoiner(id, lobby) {
   return { pc, reliable, unreliable, received };
 }
 
-function helloBytes(version = net.WT_PROTOCOL_VERSION) {
-  const hello = net.WT_BuildHelloFrame().subarray(2).slice();
+function helloBytes(version = net_framing.WT_PROTOCOL_VERSION) {
+  const hello = net_framing.WT_BuildHelloFrame().subarray(2).slice();
   hello[hello.length - 1] = version;
   return hello;
 }
@@ -342,8 +343,12 @@ Deno.test("RTC: the host rejects a bad hello and an old protocol version", async
     const bad = await rawJoiner("bad", lobby);
     bad.reliable.send(new Uint8Array([1, 2, 3]));
     await waitFor(() => bad.received.length === 1, 1000, "reject reply");
-    let reply = net.WT_ParseHandshakeReply(bad.received[0]);
-    assertEqual(reply.status, net.WT_HANDSHAKE_REJECT, "bad hello rejected");
+    let reply = net_framing.WT_ParseHandshakeReply(bad.received[0]);
+    assertEqual(
+      reply.status,
+      net_framing.WT_HANDSHAKE_REJECT,
+      "bad hello rejected",
+    );
     assert(
       reply.reason.includes("Protocol mismatch"),
       "reason: " + reply.reason,
@@ -352,8 +357,12 @@ Deno.test("RTC: the host rejects a bad hello and an old protocol version", async
     const old = await rawJoiner("old", lobby);
     old.reliable.send(helloBytes(0));
     await waitFor(() => old.received.length === 1, 1000, "reject reply");
-    reply = net.WT_ParseHandshakeReply(old.received[0]);
-    assertEqual(reply.status, net.WT_HANDSHAKE_REJECT, "old version rejected");
+    reply = net_framing.WT_ParseHandshakeReply(old.received[0]);
+    assertEqual(
+      reply.status,
+      net_framing.WT_HANDSHAKE_REJECT,
+      "old version rejected",
+    );
     assert(
       reply.reason.includes("Protocol version 0"),
       "reason: " + reply.reason,
@@ -521,8 +530,8 @@ Deno.test("RTC: the host keeps a slow joiner past the reply timeout", async () =
     await delay(SHORT_HANDSHAKE_MS * 2);
     slow.reliable.send(helloBytes());
     await waitFor(() => slow.received.length === 1, 1000, "reply");
-    const reply = net.WT_ParseHandshakeReply(slow.received[0]);
-    assertEqual(reply.status, net.WT_HANDSHAKE_ACCEPT, "accepted");
+    const reply = net_framing.WT_ParseHandshakeReply(slow.received[0]);
+    assertEqual(reply.status, net_framing.WT_HANDSHAKE_ACCEPT, "accepted");
     assertEqual(svCheckForNewClients().length, 1, "host took the joiner");
   } finally {
     await teardown();
@@ -714,8 +723,8 @@ Deno.test("RTC: malformed and oversized messages from an accepted joiner", async
     joiner.reliable.send(helloBytes());
     await waitFor(() => joiner.received.length === 1, 1000, "accept");
     assertEqual(
-      net.WT_ParseHandshakeReply(joiner.received[0]).status,
-      net.WT_HANDSHAKE_ACCEPT,
+      net_framing.WT_ParseHandshakeReply(joiner.received[0]).status,
+      net_framing.WT_HANDSHAKE_ACCEPT,
       "accepted",
     );
     await waitFor(
@@ -726,7 +735,9 @@ Deno.test("RTC: malformed and oversized messages from an accepted joiner", async
     const [serverSock] = svCheckForNewClients();
 
     // An oversized unreliable message is dropped; the connection lives
-    joiner.unreliable.send(new Uint8Array(net.WT_MAX_FRAME_PAYLOAD + 1));
+    joiner.unreliable.send(
+      new Uint8Array(net_framing.WT_MAX_FRAME_PAYLOAD + 1),
+    );
     // A full-size reliable message is fine
     joiner.reliable.send(gamePacket(0, 0, new Uint8Array(net.NET_MAXMESSAGE)));
     await delay(10);
@@ -767,8 +778,8 @@ Deno.test("RTC: a new offer from a known lobby id replaces the old connection", 
       again.reliable.send(helloBytes());
       await waitFor(() => again.received.length === 1, 1000, "accept");
       assertEqual(
-        net.WT_ParseHandshakeReply(again.received[0]).status,
-        net.WT_HANDSHAKE_ACCEPT,
+        net_framing.WT_ParseHandshakeReply(again.received[0]).status,
+        net_framing.WT_HANDSHAKE_ACCEPT,
         "new connection accepted",
       );
     });

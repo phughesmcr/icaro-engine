@@ -6,7 +6,11 @@
 // which passes scoped --allow-net/--allow-read flags.
 
 import { isIP } from "node:net";
-import { Sys_FloatTime, Sys_Printf } from "../src/platform/sys.ts";
+import {
+  COM_GameDirIsValid,
+  Sys_FloatTime,
+  Sys_Printf,
+} from "../src/platform/sys.ts";
 import {
   COM_AddGameDirectory,
   COM_AddPakSequence,
@@ -15,7 +19,6 @@ import {
   COM_SetLooseFileBasePaths,
 } from "../src/core/pak/pak.ts";
 import {
-  COM_GameDirIsValid,
   comGameDirArgs,
   comInitArgv,
   comSetContent,

@@ -13,40 +13,9 @@ import {
   type NetSent,
   type QSocket,
   type SizeBufLike,
-  WS_CHANNEL_BYTES,
-  WS_CHANNEL_RELIABLE,
-  WS_CHANNEL_UNRELIABLE,
-  WS_MAX_MESSAGE_BYTES,
-  WT_BuildHandshakeReplyFrame,
-  WT_BuildHelloFrame,
-  WT_HANDSHAKE_ACCEPT,
-  WT_HANDSHAKE_REJECT,
-  WT_MAX_FRAME_PAYLOAD,
-  WT_PACKET_HEADER_BYTES,
-  WT_PACKET_MAGIC,
-  WT_ParseHandshakeReply,
-  WT_ParseHello,
-  WT_PROTOCOL_VERSION,
 } from "../../platform/net/net_framing.ts";
 
-export {
-  NET_MAXMESSAGE,
-  net_message,
-  WS_CHANNEL_BYTES,
-  WS_CHANNEL_RELIABLE,
-  WS_CHANNEL_UNRELIABLE,
-  WS_MAX_MESSAGE_BYTES,
-  WT_BuildHandshakeReplyFrame,
-  WT_BuildHelloFrame,
-  WT_HANDSHAKE_ACCEPT,
-  WT_HANDSHAKE_REJECT,
-  WT_MAX_FRAME_PAYLOAD,
-  WT_PACKET_HEADER_BYTES,
-  WT_PACKET_MAGIC,
-  WT_ParseHandshakeReply,
-  WT_ParseHello,
-  WT_PROTOCOL_VERSION,
-};
+export { NET_MAXMESSAGE, net_message };
 
 // Network constants
 

@@ -26,12 +26,13 @@ import {
 } from "./pmove.ts";
 import type { PmUsercmd } from "./pmove.ts";
 import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../model/bspfile.ts";
-import { ca_connected, cl, clEntities, cls, PacketEntities } from "./client.ts";
+import { ca_connected, cl, clEntities, cls } from "./client.ts";
 import { keyState } from "../keys/key_state.ts";
 import { key_console, key_menu } from "../../platform/ports/input_port.ts";
 import { NET_DiagChoke, NET_DiagLoss } from "../net/net_diag.ts";
 import { STAT_HEALTH } from "../common/engine_defs.ts";
 import {
+  PacketEntities,
   PF_DEAD,
   PF_FLY,
   PF_NOCLIP,
