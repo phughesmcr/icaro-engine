@@ -14,44 +14,74 @@ import type { keydest_t } from "../../platform/ports/input_port.ts";
 export type { keydest_t };
 
 /** Key and line-edit state owned by `keys.ts` (`WinQuake/keys.h` globals). */
-export interface key_state_t {
-  /** Cursor index in `key_lines[edit_line]` (`1`: right after the `"]"` prompt). */
-  key_linepos: number;
-  /** True while `K_SHIFT` is held down. */
-  shift_down: boolean;
-  /** Most recent key code passed to `Key_Event` (`SCR_ModalMessage` waits on it). */
-  key_lastpress: number;
-  /** Insert/overwrite editing toggle (`1` = insert, `0` = overwrite; QuakeSpasm). */
-  key_insert: number;
-  /** Index of the active edit row in `key_lines`. */
-  edit_line: number;
-  /** Index of the `key_lines` row reached via Up/Down history recall. */
-  history_line: number;
-  /** Active keyboard destination: `key_game`, `key_console`, `key_message`, or `key_menu`. */
-  key_dest: keydest_t;
-  /** Incremented on every key event; `-1` while a modal prompt waits. */
-  key_count: number;
-  /** Chat line currently being composed (`messagemode` / `messagemode2`). */
-  chat_buffer: string;
-  /** True when `chat_buffer` targets team chat (`messagemode2`). */
-  team_message: boolean;
+export interface KeyState {
+  /**
+   * Cursor index in `keyLines[editLine]` (`1`: right after the `"]"` prompt).
+   * @see WinQuake/keys.c key_linepos
+   */
+  keyLinePos: number;
+  /**
+   * True while `K_SHIFT` is held down.
+   * @see WinQuake/keys.c shift_down
+   */
+  shiftDown: boolean;
+  /**
+   * Most recent key code passed to `Key_Event` (`SCR_ModalMessage` waits on it).
+   * @see WinQuake/keys.c key_lastpress
+   */
+  keyLastPress: number;
+  /**
+   * Insert/overwrite editing toggle (`1` = insert, `0` = overwrite; QuakeSpasm).
+   * @see QuakeSpasm Quake/keys.c key_insert
+   */
+  keyInsert: number;
+  /**
+   * Index of the active edit row in `keyLines`.
+   * @see WinQuake/keys.c edit_line
+   */
+  editLine: number;
+  /**
+   * Index of the `keyLines` row reached via Up/Down history recall.
+   * @see WinQuake/keys.c history_line
+   */
+  historyLine: number;
+  /**
+   * Active keyboard destination: `key_game`, `key_console`, `key_message`, or `key_menu`.
+   * @see WinQuake/keys.c key_dest
+   */
+  keyDest: keydest_t;
+  /**
+   * Incremented on every key event; `-1` while a modal prompt waits.
+   * @see WinQuake/keys.c key_count
+   */
+  keyCount: number;
+  /**
+   * Chat line currently being composed (`messagemode` / `messagemode2`).
+   * @see WinQuake/keys.c chat_buffer
+   */
+  chatBuffer: string;
+  /**
+   * True when `chatBuffer` targets team chat (`messagemode2`).
+   * @see WinQuake/keys.c team_message
+   */
+  teamMessage: boolean;
 }
 
-/** Creates a fresh, isolated `key_state_t` with fixed V8 field order. */
-export function createKeyState(): key_state_t {
+/** Creates a fresh, isolated `KeyState` with fixed V8 field order. */
+export function createKeyState(): KeyState {
   return {
-    key_linepos: 1,
-    shift_down: false,
-    key_lastpress: 0,
-    key_insert: 1,
-    edit_line: 0,
-    history_line: 0,
-    key_dest: 0, // key_game (input_port.ts); literal keeps zero runtime imports
-    key_count: 0,
-    chat_buffer: "",
-    team_message: false,
+    keyLinePos: 1,
+    shiftDown: false,
+    keyLastPress: 0,
+    keyInsert: 1,
+    editLine: 0,
+    historyLine: 0,
+    keyDest: 0, // key_game (input_port.ts); literal keeps zero runtime imports
+    keyCount: 0,
+    chatBuffer: "",
+    teamMessage: false,
   };
 }
 
 /** Default key and line-edit state backing the C-named `Key_*` facade. */
-export const key_state: key_state_t = createKeyState();
+export const keyState: KeyState = createKeyState();

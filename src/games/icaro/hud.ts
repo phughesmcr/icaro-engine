@@ -24,7 +24,7 @@ import { Cmd_AddCommand } from "../../core/console/cmd.ts";
 import { Cvar_RegisterVariable } from "../../core/console/cvar.ts";
 import { MAX_SCOREBOARD, STAT_HEALTH } from "../../core/common/engine_defs.ts";
 import type { ClientPic } from "../../core/game/game_module.ts";
-import { key_state } from "../../core/keys/key_state.ts";
+import { keyState } from "../../core/keys/key_state.ts";
 import { key_menu } from "../../core/keys/keys.ts";
 import { COM_FindFile } from "../../core/pak/pak.ts";
 import {
@@ -181,7 +181,7 @@ function HUD_DrawContents() {
   if (CL_CanDrawCSQCHud()) {
     const hasScores = CL_DrawCSQCHud(
       showscores,
-      key_state.key_dest === key_menu,
+      keyState.keyDest === key_menu,
     );
     if (hasScores === false && showscores) HUD_DrawPlayers();
     return;

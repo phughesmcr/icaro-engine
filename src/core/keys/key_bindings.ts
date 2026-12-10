@@ -11,8 +11,8 @@
 
 import {
   KEY_COUNT,
-  Key_KeynumToString,
-  Key_StringToKeynum,
+  keyKeynumToString,
+  keyStringToKeynum,
 } from "./key_tables.ts";
 
 /** Command argument reader used by the `bind` and `unbind` console commands. */
@@ -76,7 +76,7 @@ export class KeyBindings {
 
   /** Unbinds the key named `keyName`, returning `false` when the name is unknown. */
   unbind(keyName: string): boolean {
-    const keynum = Key_StringToKeynum(keyName);
+    const keynum = keyStringToKeynum(keyName);
     if (keynum === -1) {
       this.#printf('"' + keyName + "\" isn't a valid key\n");
       return false;
@@ -101,7 +101,7 @@ export class KeyBindings {
    * is omitted. Returns `false` when `keyName` is unknown.
    */
   bind(keyName: string, command?: string): boolean {
-    const keynum = Key_StringToKeynum(keyName);
+    const keynum = keyStringToKeynum(keyName);
     if (keynum === -1) {
       this.#printf('"' + keyName + "\" isn't a valid key\n");
       return false;
@@ -143,7 +143,7 @@ export class KeyBindings {
     for (let i = 0; i < this.bindings.length; i++) {
       const binding = this.bindings[i];
       if (binding !== null && binding !== undefined && binding.length > 0) {
-        this.#printf('   %s "%s"\n', Key_KeynumToString(i), binding);
+        this.#printf('   %s "%s"\n', keyKeynumToString(i), binding);
         count++;
       }
     }
@@ -183,7 +183,7 @@ export class KeyBindings {
     for (let i = 0; i < this.bindings.length; i++) {
       const binding = this.bindings[i];
       if (binding !== null && binding !== undefined && binding.length > 0) {
-        result += 'bind "' + Key_KeynumToString(i) + '" "' + binding + '"\n';
+        result += 'bind "' + keyKeynumToString(i) + '" "' + binding + '"\n';
       }
     }
 

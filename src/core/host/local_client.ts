@@ -14,7 +14,7 @@
 import { client_host_state, SIGNONS } from "./client_host.ts";
 import { STAT_MONSTERS, STAT_TOTALMONSTERS } from "../common/engine_defs.ts";
 import { key_game } from "../keys/keys.ts";
-import { key_state } from "../keys/key_state.ts";
+import { keyState } from "../keys/key_state.ts";
 
 /** What the server reads of the local player's client. */
 export interface LocalClient {
@@ -46,7 +46,7 @@ const inThreadClient: LocalClient = {
     return client_host_state.host !== null;
   },
   get inGame() {
-    return key_state.key_dest === key_game;
+    return keyState.keyDest === key_game;
   },
   get signedOn() {
     const clhost = client_host_state.host;

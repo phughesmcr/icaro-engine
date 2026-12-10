@@ -57,7 +57,7 @@ const Con_Printf = (...args: [string, ...unknown[]]) =>
 const Cbuf_AddText = (text: string) => storage_port.cbufAddText(text);
 const Cmd_AddCommand = (name: string, fn: () => void) =>
   storage_port.cmdAddCommand(name, fn);
-const Key_WriteBindings = () => storage_port.keyWriteBindings();
+const keyWriteBindings = () => storage_port.keyWriteBindings();
 const Cvar_WriteVariables = () => storage_port.cvarWriteVariables();
 
 // localStorage keys of host_cmd.ts (saves)
@@ -943,7 +943,7 @@ async function UD_Fill(body: HTMLElement, status: HTMLElement): Promise<void> {
   UD_El("h3", "Config", body);
   UD_Button("Export config.cfg", body, async () => {
     // what Host_WriteConfiguration keeps (host.ts)
-    const text = Key_WriteBindings() + Cvar_WriteVariables();
+    const text = keyWriteBindings() + Cvar_WriteVariables();
     Storage_SetSetting(storage_port.configKey(), text);
     status.textContent = "config.cfg " + await UD_Export("config.cfg", text);
   });

@@ -35,7 +35,7 @@ import {
 import { Host_CheckAutosave } from "../../../src/core/host/host.ts";
 import { host_timing } from "../../../src/core/host/host_state.ts";
 import { qcvm } from "../../../src/core/progs/progs_state.ts";
-import { Key_Event, Key_ModalActive } from "../../../src/core/keys/keys.ts";
+import { keyEvent, keyModalActive } from "../../../src/core/keys/keys.ts";
 import {
   Autosave_EncodeMeta,
   AUTOSAVE_MAX_AGE_MS,
@@ -315,13 +315,13 @@ Deno.test("autosave: the offer loads the autosave on yes and consumes it", async
   }
 
   assert(
-    offered === true && Key_ModalActive() === true,
+    offered === true && keyModalActive() === true,
     "no prompt over the title demo",
   );
 
-  Key_Event("y".charCodeAt(0), true);
-  Key_Event("y".charCodeAt(0), false);
-  assert(Key_ModalActive() === false, "prompt still up");
+  keyEvent("y".charCodeAt(0), true);
+  keyEvent("y".charCodeAt(0), false);
+  assert(keyModalActive() === false, "prompt still up");
   assert(localStorage.getItem(AUTOSAVE_META_KEY) === null, "not consumed");
 
   await headless_wait_signon();
@@ -341,9 +341,9 @@ Deno.test("autosave: no on declines and map consumes", () => {
   for (let i = 0; i < 10 && offered === false; i++) {
     offered = Host_MaybeOfferContinue();
   }
-  assert(Key_ModalActive() === true, "no prompt");
-  Key_Event("n".charCodeAt(0), true);
-  Key_Event("n".charCodeAt(0), false);
+  assert(keyModalActive() === true, "no prompt");
+  keyEvent("n".charCodeAt(0), true);
+  keyEvent("n".charCodeAt(0), false);
   assert(sv.active === false, "a decline started a game");
   assert(
     localStorage.getItem(AUTOSAVE_META_KEY) === null,
@@ -690,13 +690,13 @@ Deno.test("sv_autoload: 1 asks, and no restarts the level", async () => {
       player().health = 0;
       Cbuf_AddText("restart\n");
       Cbuf_Execute();
-      assert(Key_ModalActive() === true, "no prompt");
+      assert(keyModalActive() === true, "no prompt");
       expectShells(3, "did not wait for the answer");
       cbufRun("restart"); // the progs ask again while the prompt is up
       expectShells(3, "a second restart did not wait");
 
-      Key_Event(key.charCodeAt(0), true);
-      Key_Event(key.charCodeAt(0), false);
+      keyEvent(key.charCodeAt(0), true);
+      keyEvent(key.charCodeAt(0), false);
       cbufRun("");
       await headless_wait_signon();
       expectShells(shells, "answer " + key);
@@ -711,12 +711,12 @@ Deno.test("sv_autoload: 1, an answer after the game moved on does nothing", asyn
     cbufRun("save s0");
     player().health = 0;
     cbufRun("restart");
-    assert(Key_ModalActive() === true, "no prompt");
+    assert(keyModalActive() === true, "no prompt");
     cbufRun("map " + MAP);
     await headless_wait_signon();
     mark(7);
-    Key_Event("n".charCodeAt(0), true);
-    Key_Event("n".charCodeAt(0), false);
+    keyEvent("n".charCodeAt(0), true);
+    keyEvent("n".charCodeAt(0), false);
     cbufRun("");
     await headless_wait_signon();
     expectShells(7, "the old prompt restarted the new game");

@@ -2,7 +2,7 @@
 import { assert, assertEqual } from "../../support/assert.js";
 import { withInputDom } from "../../support/fake_input_dom.js";
 import { host_timing } from "../../../src/core/host/host_state.ts";
-import { key_state } from "../../../src/core/keys/key_state.ts";
+import { keyState } from "../../../src/core/keys/key_state.ts";
 import { r_state } from "../../../src/render/r_state.ts";
 
 // Load the renderer's module cycle in its safe order.
@@ -1460,7 +1460,7 @@ Deno.test("XR snap turn needs the stick back near centre; smooth turn follows xr
     fake.fire("sessionstart");
 
     withInputDom(input, () => {
-      key_state.key_dest = keys.key_game;
+      keyState.keyDest = keys.key_game;
       const xr = webxr.xrInput;
       const move = () =>
         input.IN_Move({ forwardmove: 0, sidemove: 0, upmove: 0 });

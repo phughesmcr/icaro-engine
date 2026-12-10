@@ -13,7 +13,7 @@
 // none behind an accessor. The key handlers change m_state mid-event, so code
 // reads it afresh.
 
-import { key_state, type keydest_t } from "../../../core/keys/key_state.ts";
+import { type keydest_t, keyState } from "../../../core/keys/key_state.ts";
 
 // MENU STATES
 
@@ -140,11 +140,11 @@ export const menu_state: menu_state_t = {
 export const MODAL_TOUCH_DELAY = 0.5;
 
 export function getKeyDest(): keydest_t {
-  return key_state.key_dest;
+  return keyState.keyDest;
 }
 
 export function setKeyDest(val: keydest_t): void {
-  key_state.key_dest = val;
+  keyState.keyDest = val;
 }
 
 // MENU ROWS

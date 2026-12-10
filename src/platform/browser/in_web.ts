@@ -95,10 +95,10 @@ const YAW = 1;
 const ca_connected = input_port.ca_connected;
 const _keyDest = () => input_port.getKeyDest();
 const _hostFrametime = () => input_port.getHostFrametime();
-const Key_Event = (key: number, down: boolean): void =>
+const keyEvent = (key: number, down: boolean): void =>
   input_port.keyEvent(key, down);
-const Key_ClearStates = () => input_port.keyClearStates();
-const Key_ModalActive = () => input_port.keyModalActive();
+const keyClearStates = () => input_port.keyClearStates();
+const keyModalActive = () => input_port.keyModalActive();
 const Cvar_RegisterVariable = (v: CvarDesc): void =>
   input_port.cvarRegisterVariable(v);
 const Cbuf_AddText = (t: string): void => input_port.cbufAddText(t);
@@ -416,7 +416,7 @@ function GP_ReleaseAll(): void {
     const sent = _gpPrev![name];
     if (sent !== 0) {
       _gpPrev![name] = 0;
-      Key_Event(sent, false);
+      keyEvent(sent, false);
     }
   }
 }
@@ -591,8 +591,8 @@ function handlePopState(event: PopStateEvent): void {
   }
 
   lastEscapeTime = IN_Now();
-  Key_Event(K_ESCAPE, true);
-  Key_Event(K_ESCAPE, false);
+  keyEvent(K_ESCAPE, true);
+  keyEvent(K_ESCAPE, false);
   updateKeyboardLock();
 }
 
@@ -687,11 +687,11 @@ function GP_KeyEdge(
     gamepadLastActive = true;
     if (quakeKey === K_ESCAPE) lastEscapeTime = IN_Now();
     prev[storeKey] = quakeKey;
-    Key_Event(quakeKey, true);
+    keyEvent(quakeKey, true);
   } else if (sent !== 0) {
     gamepadLastActive = true;
     prev[storeKey] = 0;
-    Key_Event(sent, false);
+    keyEvent(sent, false);
   }
 }
 
@@ -805,7 +805,7 @@ function GP_PollButtons(): void {
   // In game the face buttons, shoulders, triggers and stick clicks send
   // QuakeSpasm's controller keys (GP_GameKey). Menus, the console and
   // SCR_ModalMessage keep the keyboard keys they navigate with.
-  const inGame = _keyDest() === key_game && !Key_ModalActive();
+  const inGame = _keyDest() === key_game && !keyModalActive();
 
   // A: Enter in menu, Jump in game
   GP_KeyEdge(
@@ -1062,10 +1062,10 @@ function IN_ClearStates(): void {
  */
 export function IN_ClearAllStates(): void {
   for (let i = 0; i < 256; i++) {
-    Key_Event(i, false);
+    keyEvent(i, false);
   }
 
-  Key_ClearStates();
+  keyClearStates();
   IN_ClearStates();
 
   keyForCode.clear();
@@ -1291,7 +1291,7 @@ function handleKeyDown(event: KeyboardEvent): void {
     qkey = held;
   } else {
     qkey = mapBrowserKeyToQuake(event);
-    if (held !== undefined && held !== qkey) Key_Event(held, false);
+    if (held !== undefined && held !== qkey) keyEvent(held, false);
     if (typeof event.code === "string" && event.code !== "") {
       if (qkey !== 0) keyForCode.set(event.code, qkey);
       else keyForCode.delete(event.code);
@@ -1300,7 +1300,7 @@ function handleKeyDown(event: KeyboardEvent): void {
 
   if (qkey !== 0) {
     if (qkey === K_ESCAPE && !event.repeat) lastEscapeTime = IN_Now();
-    Key_Event(qkey, true);
+    keyEvent(qkey, true);
   }
 
   // Request pointer lock when transitioning into game (e.g. selecting "New Game")
@@ -1345,7 +1345,7 @@ function handleKeyUp(event: KeyboardEvent): void {
   }
 
   if (qkey !== 0) {
-    Key_Event(qkey, false);
+    keyEvent(qkey, false);
   }
 
   // Alt keyup shows the menu bar in Firefox on Windows
@@ -1426,7 +1426,7 @@ function handleMouseDown(event: MouseEvent): void {
   if (qkey === K_MOUSE4 || qkey === K_MOUSE5) {
     event.preventDefault();
     mouse_buttonstate |= 1 << event.button;
-    Key_Event(qkey, true);
+    keyEvent(qkey, true);
     return;
   }
 
@@ -1437,11 +1437,11 @@ function handleMouseDown(event: MouseEvent): void {
   // path below. M_Keydown ignores mouse keys when ui_mouse is 0.
   if (
     _keyDest() === key_menu && !touchMode && !pointerLocked &&
-    !Key_ModalActive()
+    !keyModalActive()
   ) {
     IN_MenuMousemove(event, true);
     mouse_buttonstate |= 1 << event.button;
-    Key_Event(qkey, true);
+    keyEvent(qkey, true);
     return;
   }
 
@@ -1493,7 +1493,7 @@ function handleMouseDown(event: MouseEvent): void {
   }
 
   mouse_buttonstate |= 1 << event.button;
-  Key_Event(qkey, true);
+  keyEvent(qkey, true);
 }
 
 // Bound on window so a button released outside the canvas is still seen
@@ -1511,7 +1511,7 @@ function handleMouseUp(event: MouseEvent): void {
   if ((mouse_buttonstate & bit) === 0) return; // went down in a menu, or before a clear
 
   mouse_buttonstate &= ~bit;
-  Key_Event(qkey, false);
+  keyEvent(qkey, false);
 }
 
 function handleWheel(event: WheelEvent): void {
@@ -1522,11 +1522,11 @@ function handleWheel(event: WheelEvent): void {
   event.preventDefault();
 
   if (event.deltaY < 0) {
-    Key_Event(K_MWHEELUP, true);
-    Key_Event(K_MWHEELUP, false);
+    keyEvent(K_MWHEELUP, true);
+    keyEvent(K_MWHEELUP, false);
   } else if (event.deltaY > 0) {
-    Key_Event(K_MWHEELDOWN, true);
-    Key_Event(K_MWHEELDOWN, false);
+    keyEvent(K_MWHEELDOWN, true);
+    keyEvent(K_MWHEELDOWN, false);
   }
 }
 
@@ -1549,8 +1549,8 @@ function handlePointerLockChange(): void {
 
       // Show the menu when pointer lock is lost while in-game
       if (_keyDest() === key_game) {
-        Key_Event(K_ESCAPE, true);
-        Key_Event(K_ESCAPE, false);
+        keyEvent(K_ESCAPE, true);
+        keyEvent(K_ESCAPE, false);
       }
     }
 
@@ -1653,8 +1653,8 @@ function handleVisibilityChange(): void {
       in_agent_driven === false &&
       cls !== null && cls.state === ca_connected && !cls.demoplayback
     ) {
-      Key_Event(K_ESCAPE, true);
-      Key_Event(K_ESCAPE, false);
+      keyEvent(K_ESCAPE, true);
+      keyEvent(K_ESCAPE, false);
     }
   }
 
@@ -2009,11 +2009,11 @@ function IN_XR_KeyEdge(slot: string, isDown: boolean, quakeKey: number): void {
   if (isDown && held === 0) {
     _xrKeys[slot] = quakeKey !== 0 ? quakeKey : -1;
     if (quakeKey !== 0 && !IN_XR_KeyHeldByOther(slot, quakeKey)) {
-      Key_Event(quakeKey, true);
+      keyEvent(quakeKey, true);
     }
   } else if (!isDown && held !== 0) {
     _xrKeys[slot] = 0;
-    if (held > 0 && !IN_XR_KeyHeldByOther(slot, held)) Key_Event(held, false);
+    if (held > 0 && !IN_XR_KeyHeldByOther(slot, held)) keyEvent(held, false);
   }
 }
 
@@ -2085,7 +2085,7 @@ function IN_XR_ReleaseAll(sendKeyUps: boolean = true): void {
     if (held !== 0) {
       _xrKeys[slot] = 0;
       if (sendKeyUps && held > 0 && !IN_XR_KeyHeldByOther(slot, held)) {
-        Key_Event(held, false);
+        keyEvent(held, false);
       }
     }
   }
@@ -2288,7 +2288,7 @@ export function IN_UpdateTouch(): void {
   const cls = input_port.cls;
   if (cls === null || cls.state !== ca_connected) gamepadHidTouch = false;
 
-  if (_keyDest() === key_menu || Key_ModalActive()) {
+  if (_keyDest() === key_menu || keyModalActive()) {
     // In menu, or a yes/no prompt over the game (sv_autoload 1), which is
     // answered by tapping it - hide game controls, show menu controls
     if (Touch_IsEnabled()) {

@@ -1,6 +1,6 @@
 // menu.ts: menus, saving and scaling.
 import { assertEqual } from "../../../support/assert.js";
-import { key_state } from "../../../../src/core/keys/key_state.ts";
+import { keyState } from "../../../../src/core/keys/key_state.ts";
 import { menu_state } from "../../../../src/games/shared/menu/menu_state.ts";
 import { com_args_state } from "../../../../src/core/common/com_args_state.ts";
 import {
@@ -21,7 +21,7 @@ const draw = await import("../../../../src/core/draw/gl_draw.ts");
 const screen = await import("../../../../src/core/draw/gl_screen.ts");
 cmd.Cbuf_Init();
 cmd.Cmd_Init();
-keys.Key_Init();
+keys.keyInit();
 menu.M_Init();
 TC_BindClient();
 
@@ -31,7 +31,7 @@ Deno.test("customize controls binds printable and named keys", () => {
   try {
     cmd.Cbuf_Init();
     cmd.Cmd_Init();
-    keys.Key_Init();
+    keys.keyInit();
     menu.M_Init();
     keybindings.fill(null);
 
@@ -60,7 +60,7 @@ Deno.test("customize controls has Ironwail's zoom rows after center view", () =>
   try {
     cmd.Cbuf_Init();
     cmd.Cmd_Init();
-    keys.Key_Init();
+    keys.keyInit();
     menu.M_Init();
     cmd.Cmd_ExecuteString("menu_keys");
 
@@ -120,7 +120,7 @@ Deno.test("touch menus: Touch Controls page, slider taps and Setup rows", async 
   try {
     cmd.Cbuf_Init();
     cmd.Cmd_Init();
-    keys.Key_Init();
+    keys.keyInit();
     menu.M_Init();
     if (cvar.Cvar_FindVar("touch_sensitivity") === null) {
       touch.Touch_RegisterCvars();
@@ -265,7 +265,7 @@ Deno.test("touch taps on dense menus select first, then act; taps just outside a
   try {
     cmd.Cbuf_Init();
     cmd.Cmd_Init();
-    keys.Key_Init();
+    keys.keyInit();
     menu.M_Init();
     if (cvar.Cvar_FindVar("touch_sensitivity") === null) {
       touch.Touch_RegisterCvars();
@@ -353,7 +353,7 @@ Deno.test("touch taps on dense menus select first, then act; taps just outside a
       "main menu row 1 opens at once",
     );
   } finally {
-    key_state.key_dest = keys.key_game;
+    keyState.keyDest = keys.key_game;
     if (!hadWindow) delete globalThis.window;
   }
 });
@@ -434,7 +434,7 @@ Deno.test("load menu discovers and opens browser save slots", () => {
     value: { devicePixelRatio: 1 },
   });
 
-  key_state.key_dest = keys.key_game;
+  keyState.keyDest = keys.key_game;
   let loadedSlot = null;
   const glyphs = [];
 
@@ -458,7 +458,7 @@ Deno.test("load menu discovers and opens browser save slots", () => {
 
     cmd.Cmd_ExecuteString("menu_load");
     assertEqual(menu_state.m_state, menu.m_load, "load menu state");
-    assertEqual(key_state.key_dest, keys.key_menu, "load menu key destination");
+    assertEqual(keyState.keyDest, keys.key_menu, "load menu key destination");
     menu.M_Draw();
     const drawnComment = String.fromCharCode(...glyphs.slice(0, 39));
     assertEqual(drawnComment, comment.replace(/_/g, " "), "save comment text");
@@ -467,7 +467,7 @@ Deno.test("load menu discovers and opens browser save slots", () => {
     cmd.Cbuf_Execute();
     assertEqual(loadedSlot, "s0", "selected save slot");
     assertEqual(menu_state.m_state, menu.m_none, "closed load menu state");
-    assertEqual(key_state.key_dest, keys.key_game, "game key destination");
+    assertEqual(keyState.keyDest, keys.key_game, "game key destination");
   } finally {
     if (oldStorageDescriptor === undefined) {
       delete globalThis.localStorage;
@@ -496,7 +496,7 @@ function withScale(value, fn) {
     fn();
   } finally {
     cvar.Cvar_Set("scr_menuscale", old);
-    key_state.key_dest = keys.key_game;
+    keyState.keyDest = keys.key_game;
   }
 }
 
@@ -564,24 +564,24 @@ Deno.test("the modal YES/NO is hit by the mouse and by touch on the automatic sc
   withScale(1, () => {
     cmd.Cmd_ExecuteString("menu_main");
     let answer = null;
-    keys.Key_BeginModal((yes) => {
+    keys.keyBeginModal((yes) => {
       answer = yes;
     });
 
     try {
       const { yes, no } = modalYesNo();
       menu.M_Mousemove(no[0] * 2, no[1] * 2, W, H);
-      assertEqual(keys.Key_ModalYes(), false, "NO under the mouse");
+      assertEqual(keys.keyModalYes(), false, "NO under the mouse");
       menu.M_Mousemove(yes[0] * 2, yes[1] * 2, W, H);
-      assertEqual(keys.Key_ModalYes(), true, "YES under the mouse");
+      assertEqual(keys.keyModalYes(), true, "YES under the mouse");
 
       menu.M_TouchInput(yes[0] * 2, yes[1] * 2, W, H);
-      assertEqual(keys.Key_ModalActive(), false, "answered by touch");
+      assertEqual(keys.keyModalActive(), false, "answered by touch");
       assertEqual(answer, true, "YES");
     } finally {
-      if (keys.Key_ModalActive()) {
-        keys.Key_Event(keys.K_ESCAPE, true);
-        keys.Key_Event(keys.K_ESCAPE, false);
+      if (keys.keyModalActive()) {
+        keys.keyEvent(keys.K_ESCAPE, true);
+        keys.keyEvent(keys.K_ESCAPE, false);
       }
       TC_RestoreState();
     }
@@ -669,7 +669,7 @@ Deno.test("every options row has a stable id and the label it draws", async () =
     }
     assertEqual(menu.M_AgentState().cursor, 0, "cursor wraps");
   } finally {
-    key_state.key_dest = keys.key_game;
+    keyState.keyDest = keys.key_game;
     menu_state.m_state = menu.m_none;
     TC_BindClient();
   }
@@ -715,7 +715,7 @@ Deno.test("every menu with rows gives them unique ids and labels", () => {
       menu.M_Keydown(keys.K_DOWNARROW);
     }
   } finally {
-    key_state.key_dest = keys.key_game;
+    keyState.keyDest = keys.key_game;
     menu_state.m_state = menu.m_none;
   }
 });

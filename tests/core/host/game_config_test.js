@@ -14,7 +14,7 @@ common.COM_SetContent(
 const cmd = await import("../../../src/core/console/cmd.ts");
 const cvar = await import("../../../src/core/console/cvar.ts");
 const keys = await import("../../../src/core/keys/keys.ts");
-const { Key_StringToKeynum, keybindings } = await import(
+const { keyStringToKeynum, keybindings } = await import(
   "../../../src/core/keys/key_tables.ts"
 );
 const { CL_InitInput } = await import("../../../src/core/client/cl_input.ts");
@@ -35,7 +35,7 @@ const { TC_BindClient } = await import("../../support/client_bind.js");
 common.Con_SetPrintFunctions(() => {}, () => {});
 cmd.Cbuf_Init();
 cmd.Cmd_Init(quakeGame.defaultCfg);
-keys.Key_Init();
+keys.keyInit();
 CL_InitInput();
 for (
   const [name, value] of [
@@ -89,7 +89,7 @@ async function mount(name, entries) {
 const STOCK_CFG = "unbindall\nbind a +lookup\nbind d +moveup\n" +
   "bind t messagemode\n";
 
-const bind = (key) => keybindings[Key_StringToKeynum(key)] || "";
+const bind = (key) => keybindings[keyStringToKeynum(key)] || "";
 const moveBinds = () => ["w", "a", "d", "SPACE"].map(bind);
 const WEB = ["+forward", "+moveleft", "+moveright", "+jump"];
 
@@ -116,7 +116,7 @@ function startup(stored, check) {
     for (const [key, text] of Object.entries(stored)) {
       localStorage.setItem(key, text);
     }
-    for (let i = 0; i < 256; i++) keys.Key_SetBinding(i, "");
+    for (let i = 0; i < 256; i++) keys.keySetBinding(i, "");
     for (const name of speeds) cvar.Cvar_Set(name, "200");
     Host_QueueStartupConfigs();
     run("");
@@ -181,7 +181,7 @@ Deno.test("a mission pack's binds don't reach id1", () => {
     // with no config of its own, id1's, as exec finds it in C
     assertJson(bind("w"), "impulse 1", "id1's config until it has one");
 
-    keys.Key_SetBinding(Key_StringToKeynum("a"), "+lookup");
+    keys.keySetBinding(keyStringToKeynum("a"), "+lookup");
     assertJson(written(Host_WriteConfiguration), true, "written");
     assertJson(localStorage.getItem("quake_config"), id1, "id1's untouched");
     assertJson(
@@ -256,7 +256,7 @@ Deno.test("hiding or leaving the page saves the config, but not before the start
       run("");
 
       for (const [name, fire] of [["hidden", hide], ["pagehide", leave]]) {
-        keys.Key_SetBinding("w".charCodeAt(0), "impulse 9");
+        keys.keySetBinding("w".charCodeAt(0), "impulse 9");
         localStorage.removeItem(storage_port.configKey());
         fire();
         assertJson(saved()?.includes("impulse 9"), true, name);
@@ -301,8 +301,8 @@ Deno.test("a mod's default.cfg wins, at first run and on reset to defaults", asy
     menu.M_Keydown(keys.K_DOWNARROW);
     menu.M_Keydown(keys.K_DOWNARROW);
     menu.M_Keydown(keys.K_ENTER); // Reset to defaults
-    keys.Key_Event(answer.charCodeAt(0), true);
-    keys.Key_Event(answer.charCodeAt(0), false);
+    keys.keyEvent(answer.charCodeAt(0), true);
+    keys.keyEvent(answer.charCodeAt(0), false);
     run("");
     menu.M_Keydown(keys.K_UPARROW);
     menu.M_Keydown(keys.K_UPARROW);

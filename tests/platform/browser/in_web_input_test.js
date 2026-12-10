@@ -6,7 +6,7 @@ import {
   makeInputDom,
   withInputDom,
 } from "../../support/fake_input_dom.js";
-import { key_state } from "../../../src/core/keys/key_state.ts";
+import { keyState } from "../../../src/core/keys/key_state.ts";
 import {
   input_port,
   INPUT_RegisterPort,
@@ -16,7 +16,7 @@ import {
   K_PAUSE,
   K_SPACE,
 } from "../../../src/platform/ports/input_port.ts";
-import { key_lines } from "../../../src/core/keys/key_tables.ts";
+import { keyLines } from "../../../src/core/keys/key_tables.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../../../src/render/gl_rsurf.ts");
@@ -83,14 +83,14 @@ function withFakeDom(fn) {
 }
 
 function bind(key, binding) {
-  keys.Key_SetBinding(
+  keys.keySetBinding(
     typeof key === "string" ? key.charCodeAt(0) : key,
     binding,
   );
 }
 
 function unbindAll() {
-  for (let i = 0; i < 256; i++) keys.Key_SetBinding(i, "");
+  for (let i = 0; i < 256; i++) keys.keySetBinding(i, "");
 }
 
 Deno.test("keyup releases the Quake key pressed on keydown (shifted punctuation)", () => {
@@ -194,11 +194,11 @@ Deno.test("pointer lock loss releases held keys", () => {
     dom.document.pointerLockElement = dom.body;
     dom.document.fire("pointerlockchange", {});
     // pointer lock loss in game sends Escape (opens the menu); keep it out of the menu code
-    key_state.key_dest = keys.key_console;
+    keyState.keyDest = keys.key_console;
     dom.document.fire("keydown", makeEvent({ code: "KeyW", key: "w" }));
     dom.document.pointerLockElement = null;
     dom.document.fire("pointerlockchange", {});
-    key_state.key_dest = keys.key_game;
+    keyState.keyDest = keys.key_game;
     assertEqual(run().join(","), "+ta,-ta", "lock loss releases W");
 
     unbindAll();
@@ -244,7 +244,7 @@ Deno.test("browser default actions", () => {
     }
 
     // In game with pointer lock the game owns Ctrl/Alt chords
-    key_state.key_dest = keys.key_game;
+    keyState.keyDest = keys.key_game;
     dom.document.pointerLockElement = dom.body;
     dom.document.fire("pointerlockchange", {});
     const owned = [
@@ -272,7 +272,7 @@ Deno.test("browser default actions", () => {
     }
 
     // In the menu or console the browser keeps its Ctrl/Alt shortcuts
-    key_state.key_dest = keys.key_console;
+    keyState.keyDest = keys.key_console;
     for (
       const props of [{ code: "KeyR", key: "r", ctrlKey: true }, {
         code: "ArrowLeft",
@@ -291,7 +291,7 @@ Deno.test("browser default actions", () => {
     }
 
     // ...but the game still receives the chord when the key is bound
-    key_state.key_dest = keys.key_game;
+    keyState.keyDest = keys.key_game;
     bind("w", "+ta");
     run();
     dom.document.fire(
@@ -305,10 +305,10 @@ Deno.test("browser default actions", () => {
     assertEqual(run().join(","), "+ta,-ta", "Ctrl+W reaches the game");
     unbindAll();
 
-    key_state.key_dest = keys.key_console;
+    keyState.keyDest = keys.key_console;
     dom.document.pointerLockElement = null;
     dom.document.fire("pointerlockchange", {});
-    key_state.key_dest = keys.key_game;
+    keyState.keyDest = keys.key_game;
     run();
 
     const wheel = makeEvent({ deltaY: 1 });
@@ -331,7 +331,7 @@ Deno.test("a focused page button gets Tab, Enter and Space unless the game owns 
     unbindAll();
     bind(" ", "+ta");
     run();
-    key_state.key_dest = keys.key_game;
+    keyState.keyDest = keys.key_game;
     const space = { code: "Space", key: " ", target: makeElement("BUTTON") };
 
     for (const code of ["Space", "Tab", "Enter"]) {
@@ -346,7 +346,7 @@ Deno.test("a focused page button gets Tab, Enter and Space unless the game owns 
     dom.document.fire("keyup", makeEvent(space));
     assertEqual(run().join(","), "+ta,-ta", "held key is released");
 
-    key_state.key_dest = keys.key_game;
+    keyState.keyDest = keys.key_game;
     dom.document.pointerLockElement = dom.body;
     dom.document.fire("pointerlockchange", {});
     const locked = makeEvent(space);
@@ -355,10 +355,10 @@ Deno.test("a focused page button gets Tab, Enter and Space unless the game owns 
     assertEqual(locked.defaultPrevented, true, "Space with pointer lock");
     assertEqual(run().join(","), "+ta,-ta", "reaches the game");
 
-    key_state.key_dest = keys.key_console;
+    keyState.keyDest = keys.key_console;
     dom.document.pointerLockElement = null;
     dom.document.fire("pointerlockchange", {});
-    key_state.key_dest = keys.key_game;
+    keyState.keyDest = keys.key_game;
     unbindAll();
     run();
   });
@@ -426,11 +426,11 @@ Deno.test("menu mouse and touch positions reach the menu with the surface size",
     mMouseButton: (...args) => calls.push(["button", ...args]),
     mTouchInput: (...args) => calls.push(["tap", ...args]),
   });
-  const savedDest = key_state.key_dest;
+  const savedDest = keyState.keyDest;
   try {
     withFakeDom((dom) => {
       unbindAll();
-      key_state.key_dest = keys.key_menu;
+      keyState.keyDest = keys.key_menu;
       dom.body.fire("mousemove", makeEvent({ clientX: 100, clientY: 50 }));
       dom.body.fire(
         "mousedown",
@@ -468,7 +468,7 @@ Deno.test("menu mouse and touch positions reach the menu with the surface size",
     });
   } finally {
     INPUT_RegisterPort(saved);
-    key_state.key_dest = savedDest;
+    keyState.keyDest = savedDest;
   }
 });
 
@@ -476,11 +476,11 @@ Deno.test("menu mouse and touch positions reach the menu with the surface size",
 // delivers a tap on YES / NO
 Deno.test("touch: a yes/no prompt over the game gets the menu overlay", () => {
   const saved = { keyModalActive: input_port.keyModalActive };
-  const savedDest = key_state.key_dest;
+  const savedDest = keyState.keyDest;
   try {
     INPUT_RegisterPort({ keyModalActive: () => true });
     withFakeDom((dom) => {
-      key_state.key_dest = keys.key_game;
+      keyState.keyDest = keys.key_game;
       dom.document.fire("pointerdown", { pointerType: "touch" });
       input.IN_UpdateTouch();
       assertEqual(
@@ -498,7 +498,7 @@ Deno.test("touch: a yes/no prompt over the game gets the menu overlay", () => {
     });
   } finally {
     INPUT_RegisterPort(saved);
-    key_state.key_dest = savedDest;
+    keyState.keyDest = savedDest;
   }
 });
 
@@ -1145,11 +1145,11 @@ Deno.test("touch: on-screen keyboard input is forwarded as Quake keys", () => {
   withFakeDom(() => {
     touch.Touch_Init(document.body);
     const field = byId("touch-keyboard-input");
-    keys.Key_Init(); // console key table
-    key_state.key_dest = keys.key_console;
+    keys.keyInit(); // console key table
+    keyState.keyDest = keys.key_console;
     const line = () =>
       String.fromCharCode(
-        ...key_lines[key_state.edit_line].slice(1, key_state.key_linepos),
+        ...keyLines[keyState.editLine].slice(1, keyState.keyLinePos),
       );
     const before = line();
 
@@ -1176,7 +1176,7 @@ Deno.test("touch: on-screen keyboard input is forwarded as Quake keys", () => {
     field.fire("keydown", { key: "Backspace", preventDefault() {} });
     assertEqual(line(), before, "backspace from keydown");
 
-    key_state.key_dest = keys.key_game;
+    keyState.keyDest = keys.key_game;
   });
 });
 
@@ -1225,7 +1225,7 @@ Deno.test("XR buttons sharing a Quake key keep it held until all are released", 
     unbindAll();
     bind(K_SPACE, "+ta");
     bind(keys.K_MOUSE1, "+tb");
-    key_state.key_dest = keys.key_game;
+    keyState.keyDest = keys.key_game;
     const xr = webxr.xrInput;
 
     // Hold A, tap the left trigger: jump stays down while A is held
@@ -1255,10 +1255,10 @@ Deno.test("XR buttons sharing a Quake key keep it held until all are released", 
 
     // A button held across a key_dest change sends nothing new until
     // it is pressed again (no key in the console, attack in game)
-    key_state.key_dest = keys.key_console;
+    keyState.keyDest = keys.key_console;
     xr.rightTrigger = 1;
     input.IN_XR_Buttons();
-    key_state.key_dest = keys.key_game;
+    keyState.keyDest = keys.key_game;
     input.IN_XR_Buttons();
     assertEqual(
       run().join(","),
@@ -1281,7 +1281,7 @@ Deno.test("switching to touch under pointer lock clears keys now, not on the lat
   withFakeDom((dom) => {
     unbindAll();
     bind("w", "+ta");
-    key_state.key_dest = keys.key_game;
+    keyState.keyDest = keys.key_game;
 
     let exited = false;
     dom.document.exitPointerLock = () => {
@@ -1316,7 +1316,7 @@ Deno.test("switching to touch under pointer lock clears keys now, not on the lat
       1,
       "JUMP still held after the lock change",
     );
-    assertEqual(key_state.key_dest, keys.key_game, "no menu opened");
+    assertEqual(keyState.keyDest, keys.key_game, "no menu opened");
 
     touch.Touch_Disable();
     delete dom.document.exitPointerLock;
@@ -1335,7 +1335,7 @@ Deno.test("autorepeat keeps one key; keyup of a Cmd-held key still releases", ()
   withFakeDom((dom) => {
     unbindAll();
     bind("w", "+ta");
-    key_state.key_dest = keys.key_game;
+    keyState.keyDest = keys.key_game;
 
     dom.document.fire("keydown", makeEvent({ code: "KeyW", key: "w" }));
     dom.document.fire(
@@ -1395,7 +1395,7 @@ Deno.test("keyboard lock is requested in game and released in the menu", async (
 
     try {
       unbindAll();
-      key_state.key_dest = keys.key_game;
+      keyState.keyDest = keys.key_game;
       dom.document.pointerLockElement = dom.body;
       dom.document.fire("pointerlockchange", {});
       assertEqual(calls.length, 1, "locked once");
@@ -1413,7 +1413,7 @@ Deno.test("keyboard lock is requested in game and released in the menu", async (
       assertEqual(calls.length, 1, "no repeated lock");
 
       // Menu opened: released
-      key_state.key_dest = keys.key_menu;
+      keyState.keyDest = keys.key_menu;
       dom.document.fire("keydown", makeEvent({ code: "KeyA", key: "a" }));
       dom.document.fire("keyup", makeEvent({ code: "KeyA", key: "a" }));
       assertEqual(calls.length, 2, "unlocked in the menu");
@@ -1422,7 +1422,7 @@ Deno.test("keyboard lock is requested in game and released in the menu", async (
       // Fullscreen without pointer lock also counts as owning the keyboard
       dom.document.pointerLockElement = null;
       dom.document.fire("pointerlockchange", {});
-      key_state.key_dest = keys.key_game;
+      keyState.keyDest = keys.key_game;
       dom.document.fullscreenElement = dom.body;
       dom.document.fire("fullscreenchange", {});
       assertEqual(calls.length, 3, "locked in fullscreen");
@@ -1515,7 +1515,7 @@ Deno.test("menu overlay taps select; drags send arrow keys and never tap", () =>
     bind(keys.K_LEFTARROW, "+tb");
     bind(keys.K_DOWNARROW, "+tc");
     bind(keys.K_UPARROW, "+ta");
-    key_state.key_dest = keys.key_game;
+    keyState.keyDest = keys.key_game;
 
     const taps = [];
     const surface = {
@@ -1710,7 +1710,7 @@ Deno.test("IN: a browser that refuses pointer lock gets fullscreen from clicks i
       },
     };
     unbindAll();
-    key_state.key_dest = keys.key_game;
+    keyState.keyDest = keys.key_game;
   };
   const teardown = (dom) => {
     delete dom.body.requestPointerLock;
@@ -1755,10 +1755,10 @@ Deno.test("IN: a browser that refuses pointer lock gets fullscreen from clicks i
       try {
         dom.document.pointerLockElement = dom.body;
         dom.document.fire("pointerlockchange", {});
-        key_state.key_dest = keys.key_console; // keep the lock-loss Escape out of the menu code
+        keyState.keyDest = keys.key_console; // keep the lock-loss Escape out of the menu code
         dom.document.pointerLockElement = null;
         dom.document.fire("pointerlockchange", {});
-        key_state.key_dest = keys.key_game;
+        keyState.keyDest = keys.key_game;
 
         for (let i = 0; i < 3; i++) {
           click(dom);
@@ -1857,12 +1857,12 @@ Deno.test("IN: browser Back sends Escape once the guard is armed, and keeps the 
       // key_message: an Escape returns to key_game, a second one would open the menu
       const back = () => {
         now += 1000;
-        key_state.key_dest = keys.key_message;
+        keyState.keyDest = keys.key_message;
         h.back();
       };
 
       try {
-        key_state.key_dest = keys.key_message;
+        keyState.keyDest = keys.key_message;
         key("Escape", "Escape");
         assertEqual(
           h.entries.length,
@@ -1886,14 +1886,14 @@ Deno.test("IN: browser Back sends Escape once the guard is armed, and keeps the 
         assertEqual(h.entries.length, 3, "armed only once");
 
         back();
-        assertEqual(key_state.key_dest, keys.key_game, "Back sends Escape");
+        assertEqual(keyState.keyDest, keys.key_game, "Back sends Escape");
         assertEqual(h.index, 2, "and returns to the guard entry");
 
         // cl_main.ts / menu.ts write the room into the current entry
         h.replaceState(null, "", "index.html?room=abc");
         back();
         assertEqual(
-          key_state.key_dest,
+          keyState.keyDest,
           keys.key_game,
           "Back after replaceState still sends Escape",
         );
@@ -1912,7 +1912,7 @@ Deno.test("IN: browser Back sends Escape once the guard is armed, and keeps the 
         h.deferForward = false;
         assertEqual(h.index, 2, "back on the guard entry");
         assertEqual(
-          key_state.key_dest,
+          keyState.keyDest,
           keys.key_game,
           "a double Back sends one Escape",
         );
@@ -1928,7 +1928,7 @@ Deno.test("IN: browser Back sends Escape once the guard is armed, and keeps the 
         });
         back();
         assertEqual(
-          key_state.key_dest,
+          keyState.keyDest,
           keys.key_message,
           "held gamepad Escape: no second Escape",
         );
@@ -1937,36 +1937,36 @@ Deno.test("IN: browser Back sends Escape once the guard is armed, and keeps the 
 
         // A remote that sends an Escape keydown and a Back for one press
         now += 1000;
-        key_state.key_dest = keys.key_message;
+        keyState.keyDest = keys.key_message;
         key("Escape", "Escape");
         assertEqual(
-          key_state.key_dest,
+          keyState.keyDest,
           keys.key_game,
           "the keydown sent Escape",
         );
-        key_state.key_dest = keys.key_message;
+        keyState.keyDest = keys.key_message;
         h.back();
         assertEqual(
-          key_state.key_dest,
+          keyState.keyDest,
           keys.key_message,
           "the Back right after it did not",
         );
       } finally {
-        key_state.key_dest = keys.key_game;
+        keyState.keyDest = keys.key_game;
         run();
       }
     });
 
     // IN_Shutdown stopped listening: a Back now just navigates
     now += 1000;
-    key_state.key_dest = keys.key_message;
+    keyState.keyDest = keys.key_message;
     h.back();
     assertEqual(
-      key_state.key_dest,
+      keyState.keyDest,
       keys.key_message,
       "no Escape after shutdown",
     );
-    key_state.key_dest = keys.key_game;
+    keyState.keyDest = keys.key_game;
   } finally {
     delete performance.now;
     restore("navigator");
@@ -2055,7 +2055,7 @@ Deno.test("touch joystick run speed in IN_Move", async () => {
 Deno.test("gamepad stick input hides the touch overlay until the next touch", async () => {
   const { cls } = await import("../../../src/core/client/client.ts");
   const { ca_connected } = await import("../../../src/core/client/client.ts");
-  const oldDest = key_state.key_dest;
+  const oldDest = keyState.keyDest;
   const oldState = cls.state;
   const oldDemo = cls.demoplayback;
   const savedNav = Object.getOwnPropertyDescriptor(globalThis, "navigator");
@@ -2072,7 +2072,7 @@ Deno.test("gamepad stick input hides the touch overlay until the next touch", as
 
   try {
     withFakeDom((dom) => {
-      key_state.key_dest = keys.key_game;
+      keyState.keyDest = keys.key_game;
       cls.state = ca_connected;
       cls.demoplayback = false;
       touch.Touch_Init(document.body);
@@ -2151,7 +2151,7 @@ Deno.test("gamepad stick input hides the touch overlay until the next touch", as
       );
     });
   } finally {
-    key_state.key_dest = oldDest;
+    keyState.keyDest = oldDest;
     cls.state = oldState;
     cls.demoplayback = oldDemo;
     if (savedNav) Object.defineProperty(globalThis, "navigator", savedNav);
@@ -2164,7 +2164,7 @@ Deno.test("IN: hiding the page opens the menu in single player only", async () =
     "../../../src/core/client/client.ts"
   );
   const { sv, svs } = await import("../../../src/core/server/server.ts");
-  const oldDest = key_state.key_dest;
+  const oldDest = keyState.keyDest;
   const oldState = cls.state;
   const oldDemo = cls.demoplayback;
   const oldActive = sv.active;
@@ -2178,7 +2178,7 @@ Deno.test("IN: hiding the page opens the menu in single player only", async () =
 
   // Hides the page and returns the resulting key_dest
   const hide = (dom, setup) => {
-    key_state.key_dest = keys.key_game;
+    keyState.keyDest = keys.key_game;
     cls.state = ca_connected;
     cls.demoplayback = false;
     sv.active = true;
@@ -2187,7 +2187,7 @@ Deno.test("IN: hiding the page opens the menu in single player only", async () =
     dom.document.visibilityState = "hidden";
     dom.document.fire("visibilitychange", {});
     dom.document.visibilityState = "visible";
-    return key_state.key_dest;
+    return keyState.keyDest;
   };
 
   try {
@@ -2220,7 +2220,7 @@ Deno.test("IN: hiding the page opens the menu in single player only", async () =
       );
       assertEqual(
         hide(dom, () => {
-          key_state.key_dest = keys.key_console;
+          keyState.keyDest = keys.key_console;
         }),
         keys.key_console,
         "console is left alone",
@@ -2235,7 +2235,7 @@ Deno.test("IN: hiding the page opens the menu in single player only", async () =
       agent.Agent_Detach();
     });
   } finally {
-    key_state.key_dest = oldDest;
+    keyState.keyDest = oldDest;
     cls.state = oldState;
     cls.demoplayback = oldDemo;
     sv.active = oldActive;
@@ -2324,11 +2324,11 @@ Deno.test("audio is unlocked when a finger lifts, which browsers count as a gest
 });
 
 Deno.test("QuakeSpasm: the mouse back and forward buttons are MOUSE4 and MOUSE5", () => {
-  const oldDest = key_state.key_dest;
+  const oldDest = keyState.keyDest;
   try {
     withFakeDom((dom) => {
       unbindAll();
-      key_state.key_dest = keys.key_game;
+      keyState.keyDest = keys.key_game;
       bind(keys.K_MOUSE4, "+ta");
       bind(keys.K_MOUSE5, "+tb");
 
@@ -2345,7 +2345,7 @@ Deno.test("QuakeSpasm: the mouse back and forward buttons are MOUSE4 and MOUSE5"
       unbindAll();
     });
   } finally {
-    key_state.key_dest = oldDest;
+    keyState.keyDest = oldDest;
   }
 });
 
@@ -2354,7 +2354,7 @@ Deno.test("QuakeSpasm: in game, pad buttons send the controller keys while they 
     "../../../src/core/client/client.ts"
   );
   const { Cvar_Set } = await import("../../../src/core/console/cvar.ts");
-  const oldDest = key_state.key_dest;
+  const oldDest = keyState.keyDest;
   const oldState = cls.state;
   const savedNav = Object.getOwnPropertyDescriptor(globalThis, "navigator");
   const pad = {
@@ -2375,7 +2375,7 @@ Deno.test("QuakeSpasm: in game, pad buttons send the controller keys while they 
   try {
     withFakeDom(() => {
       unbindAll();
-      key_state.key_dest = keys.key_game;
+      keyState.keyDest = keys.key_game;
       cls.state = ca_connected;
 
       // Bound: A sends ABUTTON, a stick click LTHUMB
@@ -2389,7 +2389,7 @@ Deno.test("QuakeSpasm: in game, pad buttons send the controller keys while they 
       assertEqual(run().join(","), "+ta,-ta,+tc,-tc", "controller keys");
 
       // Unbound: A falls back to Space
-      keys.Key_SetBinding(K_ABUTTON, "");
+      keys.keySetBinding(K_ABUTTON, "");
       press(0, true);
       press(0, false);
       assertEqual(run().join(","), "+tb,-tb", "keyboard fallback");
@@ -2397,9 +2397,9 @@ Deno.test("QuakeSpasm: in game, pad buttons send the controller keys while they 
       // The key released is the one pressed, even if key_dest changes
       bind(K_ABUTTON, "+ta");
       press(0, true);
-      key_state.key_dest = keys.key_console;
+      keyState.keyDest = keys.key_console;
       press(0, false);
-      key_state.key_dest = keys.key_game;
+      keyState.keyDest = keys.key_game;
       assertEqual(run().join(","), "+ta,-ta", "released after console");
 
       // joy_enable 0 ignores the pad
@@ -2415,7 +2415,7 @@ Deno.test("QuakeSpasm: in game, pad buttons send the controller keys while they 
       unbindAll();
     });
   } finally {
-    key_state.key_dest = oldDest;
+    keyState.keyDest = oldDest;
     cls.state = oldState;
     if (savedNav) Object.defineProperty(globalThis, "navigator", savedNav);
     else delete globalThis.navigator;
@@ -2427,7 +2427,7 @@ Deno.test("pad buttons send keys from IN_Commands before signing on, and once wi
     "../../../src/core/client/client.ts"
   );
   const { Cvar_Set } = await import("../../../src/core/console/cvar.ts");
-  const oldDest = key_state.key_dest;
+  const oldDest = keyState.keyDest;
   const oldState = cls.state;
   const oldSignon = cls.signon;
   const oldYaw = cl.viewangles[1];
@@ -2457,10 +2457,10 @@ Deno.test("pad buttons send keys from IN_Commands before signing on, and once wi
       run();
 
       // Start sends Escape, which leaves message mode
-      key_state.key_dest = keys.key_message;
+      keyState.keyDest = keys.key_message;
       hold(9, true);
       input.IN_Commands();
-      assertEqual(key_state.key_dest, keys.key_game, "Start");
+      assertEqual(keyState.keyDest, keys.key_game, "Start");
       hold(9, false);
       input.IN_Commands();
 
@@ -2507,7 +2507,7 @@ Deno.test("pad buttons send keys from IN_Commands before signing on, and once wi
     input.IN_Commands();
     unbindAll();
     run();
-    key_state.key_dest = oldDest;
+    keyState.keyDest = oldDest;
     cls.state = oldState;
     cls.signon = oldSignon;
     if (savedNav) Object.defineProperty(globalThis, "navigator", savedNav);
