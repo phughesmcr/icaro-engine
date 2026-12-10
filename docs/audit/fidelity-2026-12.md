@@ -507,7 +507,7 @@ relative to `Quake/` and FTE paths to `engine/`.
 
 ### Content-breaking
 
-#### N1. QSS's default demos start with an `FTE2` serverinfo prefix
+#### N1. QSS's default demos start with an `FTE2` serverinfo prefix **Partly fixed (#PR)**: refused by name; not played
 
 - **Area:** Net and Client. **Kind:** extension.
 - **`src/`:** `src/core/client/cl_parse.ts` `CL_ParseServerInfo`: reads one
