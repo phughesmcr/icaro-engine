@@ -13,6 +13,7 @@
  * Unknown keys are ignored.
  */
 
+import { sPrecacheSound, sStartSound } from "../sound/snd_dma.ts";
 import {
   COM_EnsureFile,
   COM_FileExists,
@@ -22,7 +23,7 @@ import { comParse } from "../common/common.ts";
 import { createParseState } from "../common/parse_state.ts";
 import { conDPrintf, conPrintf } from "../common/con_print.ts";
 import { Cvar } from "../console/cvar.ts";
-import { applyRamp, ParticleType } from "./part_type.ts";
+import { applyRamp, type ParticleSound, ParticleType } from "./part_type.ts";
 import {
   PScript_ImportEffectInfo,
   PScript_ParseParticleFont,
@@ -206,6 +207,50 @@ function setVec3(out: Float32Array, args: string[]): void {
 /** The `spawnmode`s drawn apart from the box, in `spawnMode`'s order from 1 */
 const SPAWN_MODES = ["circle", "ball", "uniformcircle"];
 
+/**
+ * `sound name [volume attenuation pitch delay weight]`, or `name=value` for
+ * any of them; pitch and delay are read and unused, as in QSS
+ * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_ParseParticleEffectFile
+ */
+function addSound(t: ParticleType, args: string[]): void {
+  const sound = {
+    name: args[0] ?? "",
+    volume: 1,
+    attenuation: 1,
+    weight: 0,
+  };
+  // C: positional when the second argument is a whole number or missing
+  if (/^\s*(?:[-+]?(?:0x[\da-f]+|\d+))?\s*$/i.test(args[1] ?? "")) {
+    sound.volume = Number(args[1]) || 1;
+    sound.attenuation = Number(args[2]) || 1;
+    sound.weight = Number(args[5]) || 0;
+  } else {
+    for (const arg of args.slice(1)) {
+      const at = arg.indexOf("=");
+      const key = arg.slice(0, at).toLowerCase();
+      const value = arg.slice(at + 1);
+      if (key === "vol" || key === "volume") {
+        sound.volume = Number(value) || 0;
+      } else if (
+        key === "attn" || key === "atten" || key === "attenuation"
+      ) {
+        sound.attenuation = value === "none" ?
+          0 :
+          value === "normal" ?
+          1 :
+          Number(value) || 0;
+      } else if (key === "weight") {
+        sound.weight = Number(value) || 0;
+      } else if (key !== "pitch" && key !== "delay") {
+        conPrintf("Bad named argument: " + arg + "\n");
+      }
+    }
+  }
+  sound.weight ||= 1;
+  if (sound.name !== "") sPrecacheSound(sound.name);
+  t.sounds.push(sound);
+}
+
 function parseKey(t: ParticleType, key: string, args: string[]): void {
   const n = args.length;
   const a = Number(args[0] ?? 0) || 0;
@@ -327,6 +372,9 @@ function parseKey(t: ParticleType, key: string, args: string[]): void {
     case "spawnmode":
       t.spawnMode = SPAWN_MODES.indexOf(args[0] ?? "") + 1;
       if (n > 1) t.spawnParam1 = b;
+      break;
+    case "sound":
+      addSound(t, args);
       break;
     case "spawnparam1":
       t.spawnParam1 = a;
@@ -836,7 +884,7 @@ function runEffect(
       const wet = inFluid(world, org);
       if (wet ? t.notUnderwater : t.underwaterOnly) continue;
     }
-    if (t.lightRadius > 0) spawnLight(org, t, time, 0);
+    effectSpawned(org, t, time, 0);
     if (t.decal) spawnDecal(org, dir, t, time);
     else if (!(t.beam && r_part_beams.value <= 0)) {
       spawn(org, dir, count, t, palette < 0 ? t.colorIndex : palette, time);
@@ -844,7 +892,43 @@ function runEffect(
   }
 }
 
-/** @see Quakespasm-Spiked Quake/r_part_fte.c PScript_EffectSpawned */
+/**
+ * What a type does at each spawn besides its particles: a light and a sound
+ * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_EffectSpawned
+ */
+function effectSpawned(
+  org: Float32Array,
+  t: ParticleType,
+  time: number,
+  key: number,
+): void {
+  if (t.lightRadius > 0) spawnLight(org, t, time, key);
+  if (t.sounds.length > 0) playSound(org, t.sounds);
+}
+
+/** One of `sounds`, picked by weight */
+function playSound(org: Float32Array, sounds: ParticleSound[]): void {
+  let total = 0;
+  for (let i = 0; i < sounds.length; i++) total += sounds[i].weight;
+  let pick = Math.random() * total;
+  for (let i = 0; i < sounds.length; i++) {
+    const s = sounds[i];
+    pick -= s.weight;
+    if (pick > 0) continue;
+    if (s.name !== "" && s.volume > 0) {
+      sStartSound(
+        0,
+        0,
+        sPrecacheSound(s.name),
+        org,
+        s.volume,
+        s.attenuation,
+      );
+    }
+    return;
+  }
+}
+
 /** `key` is the entity's, so that its trail keeps to one light; else 0 */
 function spawnLight(
   org: Float32Array,
@@ -1196,7 +1280,7 @@ export function PScript_Emit(
       wet ??= inFluid(loadedWorld, org);
       if (wet ? t.notUnderwater : t.underwaterOnly) continue;
     }
-    if (t.lightRadius > 0) spawnLight(org, t, time, key);
+    effectSpawned(org, t, time, key);
     if (t.decal) {
       spawnDecal(org, dir, t, time);
       continue;
@@ -1293,7 +1377,7 @@ function drawTrail(
       wet ??= inFluid(loadedWorld, start);
       if (wet ? t.notUnderwater : t.underwaterOnly) continue;
     }
-    if (t.lightRadius > 0) spawnLight(start, t, time, lightKey);
+    effectSpawned(start, t, time, lightKey);
     if (t.decal || (t.beam && r_part_beams.value <= 0)) continue;
 
     let count = 0;

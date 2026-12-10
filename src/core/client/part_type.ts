@@ -15,6 +15,18 @@ export type ParticleBlend = "alpha" | "add" | "invmod";
  */
 export type RampMode = "none" | "nearest" | "lerp" | "delta";
 
+/**
+ * One of the sounds a type picks from when it spawns
+ * @see Quakespasm-Spiked Quake/r_part_fte.c partsounds_t
+ */
+export interface ParticleSound {
+  name: string;
+  volume: number;
+  attenuation: number;
+  /** its share of the pick */
+  weight: number;
+}
+
 /** Numbers a ramp step takes in `ParticleType.ramp`: r, g, b, alpha, scale */
 export const RAMP_STRIDE = 5;
 
@@ -110,6 +122,8 @@ export class ParticleType {
   spinStartRand = 2 * Math.PI;
   spin = 0;
   spinRand = 0;
+  /** one of them plays at each spawn */
+  readonly sounds: ParticleSound[] = [];
   /** a dynamic light at each spawn, none while the radius is 0 */
   lightRadius = 0;
   lightDecay = 0;

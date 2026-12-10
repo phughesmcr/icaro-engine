@@ -1,3 +1,4 @@
+import { addFakePack, makeWav, withSound } from "../../support/fake_audio.js";
 import { assert, assertEqual, assertNear } from "../../support/assert.js";
 import {
   particles,
@@ -358,6 +359,43 @@ r_part flash
       assertEqual(typeNames(), "smoke", "a one-frame type emits as it goes");
     },
   );
+});
+
+Deno.test("a type with sounds plays one at each spawn, as its volume and weight say", () => {
+  addFakePack([{ name: "sound/fx/pop.wav", data: makeWav(400) }]);
+  withSound((ctx) => {
+    withEffects(
+      `
+r_part pop
+{
+  count 1
+  die 1
+  sound fx/pop.wav vol=0.5 attn=none
+}
+r_part mute
+{
+  count 1
+  die 1
+  sound fx/pop.wav weight=0
+  sound fx/pop.wav vol=0 weight=1000000
+}
+r_part quirk
+{
+  count 1
+  die 1
+  sound fx/pop.wav 1 0
+}
+`,
+      (_world, run) => {
+        run("mute", 1);
+        assertEqual(ctx.playing.length, 0, "the heavy pick has no volume");
+        run("pop", 1);
+        assertEqual(ctx.playing.length, 1);
+        run("quirk", 1);
+        assertEqual(ctx.playing.length, 2, "positional, zeros as defaults");
+      },
+    );
+  });
 });
 
 Deno.test("DarkPlaces blood that hits the world stays as a decal", () => {
