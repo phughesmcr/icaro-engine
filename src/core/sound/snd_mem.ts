@@ -60,7 +60,7 @@ function findChunk(wav: Uint8Array, ofs: number, name: string): number {
 }
 
 /** @see WinQuake/snd_mem.c GetWavinfo */
-export function getWavinfo(name: string, wav: Uint8Array): WavInfo {
+export function getWavInfo(name: string, wav: Uint8Array): WavInfo {
   const info: WavInfo = {
     rate: 0,
     width: 0,
@@ -295,7 +295,7 @@ export function sLoadSound(s: Sfx): SfxCache | null {
     return null;
   }
 
-  const info = getWavinfo(s.name, wav);
+  const info = getWavInfo(s.name, wav);
 
   if (info.channels !== 1 && info.channels !== 2) {
     conPrintf("%s is a stereo sample\n", s.name);

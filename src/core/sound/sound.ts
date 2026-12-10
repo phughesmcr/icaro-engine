@@ -119,7 +119,7 @@ export class Channel {
 }
 
 /**
- * What getWavinfo reads from a WAV file's chunks
+ * What getWavInfo reads from a WAV file's chunks
  * @see WinQuake/sound.h wavinfo_t
  */
 export interface WavInfo {

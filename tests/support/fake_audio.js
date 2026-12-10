@@ -142,7 +142,7 @@ export function withSound(fn) {
 
 /**
  * A mono PCM WAV whose data bytes count up from 0. loopstart adds the cue chunk
- * getWavinfo reads, and mark (a loop length, needs a cue) the LIST chunk.
+ * getWavInfo reads, and mark (a loop length, needs a cue) the LIST chunk.
  */
 export function makeWav(
   samples,

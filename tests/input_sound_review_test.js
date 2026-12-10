@@ -1,7 +1,7 @@
 import { assertEqual } from "./support/assert.js";
 import { addFakePack, makeWav, withSound } from "./support/fake_audio.js";
 import { keyState } from "../src/core/keys/key_state.ts"; // Tests for the input and sound fixes from the second Ironwail review:
-// stray key-ups, menu key repeat, getWavinfo checks and the offset for an
+// stray key-ups, menu key repeat, getWavInfo checks and the offset for an
 // identical sound started twice in one frame.
 
 const cmd = await import("../src/core/console/cmd.ts");
@@ -264,7 +264,7 @@ stateTest("S_LoadSound refuses damaged files", () => {
 stateTest("GetWavinfo counts whole 16-bit samples", () => {
   const wav = makeWav(4, { bits: 16 });
   new DataView(wav.buffer).setUint32(40, 7, true);
-  assertEqual(snd_mem.getWavinfo("odd", wav).samples, 3, "7 bytes");
+  assertEqual(snd_mem.getWavInfo("odd", wav).samples, 3, "7 bytes");
 });
 
 // A WAV of 400 samples with one more chunk of 4 bytes at its end
@@ -301,12 +301,12 @@ stateTest(
 
 stateTest("GetWavinfo drops a loop that starts at or past the end", () => {
   const lateWav = makeWav(400, { loopstart: 400 });
-  const late = snd_mem.getWavinfo("latecue", lateWav);
+  const late = snd_mem.getWavInfo("latecue", lateWav);
   assertEqual(late.loopstart, -1, "loop start >= end: not looped");
   assertEqual(late.samples, 400, "all samples kept");
 
   const markedWav = makeWav(400, { loopstart: 100, mark: 200 });
-  const marked = snd_mem.getWavinfo("marked", markedWav);
+  const marked = snd_mem.getWavInfo("marked", markedWav);
   assertEqual(marked.loopstart, 100, "a good cue is kept");
   assertEqual(marked.samples, 300, "the mark chunk sets the loop end");
 });
@@ -316,7 +316,7 @@ stateTest(
   () => {
     // the mark chunk puts the loop end at 500, past the 400 samples
     const longWav = makeWav(400, { loopstart: 100, mark: 400 });
-    const long = snd_mem.getWavinfo("longloop", longWav);
+    const long = snd_mem.getWavInfo("longloop", longWav);
     assertEqual(long.loopstart, -1, "not looped");
     assertEqual(long.samples, 400, "all the data, no more");
   },

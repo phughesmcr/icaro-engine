@@ -1,11 +1,11 @@
 // The base's sounds (docs/base-content.md, step 4): every sound the engine and
 // the Quake game module name outside the game's own progs is in the pak, the
-// engine's own getWavinfo reads each clip (rate, width, loop points), the
+// engine's own getWavInfo reads each clip (rate, width, loop points), the
 // ambient loops join at their seam, and the synthesiser is deterministic.
 
 import { assertEqual, assertThrows } from "../../tests/support/assert.js";
 import { fileURLToPath } from "node:url";
-import { getWavinfo } from "../../src/core/sound/snd_mem.ts";
+import { getWavInfo } from "../../src/core/sound/snd_mem.ts";
 import { COM_LoadPackFile } from "../../src/core/pak/pak.ts";
 import { Base_Build } from "../gen/build.js";
 import { BASE_SOUND_NAMES, Sound_Build } from "../gen/sound.js";
@@ -83,7 +83,7 @@ Deno.test("base sounds: every sound the engine names is in the pak", async () =>
 Deno.test("base sounds: GetWavinfo reads every clip, and the loops loop", () => {
   for (const name of BASE_SOUND_NAMES) {
     const wav = packFile(name);
-    const info = getWavinfo(name, wav);
+    const info = getWavInfo(name, wav);
     assertEqual(info.rate, 11025, name + " rate");
     assertEqual(info.width, 1, name + " width");
     assertEqual(info.channels, 1, name + " channels");
@@ -113,18 +113,18 @@ Deno.test("base sounds: the cue chunk carries the loop start GetWavinfo reads", 
   const samples = new Uint8Array(1000).fill(128);
   for (const start of [0, 1, 400, 999]) {
     const wav = Wav_Write(samples, start);
-    const info = getWavinfo("test", wav);
+    const info = getWavInfo("test", wav);
     assertEqual(info.loopstart, start, "loop start " + start);
     assertEqual(info.samples, 1000, "samples with loop start " + start);
     assertEqual(info.rate, 11025, "rate");
   }
   const plain = Wav_Write(samples);
-  assertEqual(getWavinfo("test", plain).loopstart, -1, "no cue");
+  assertEqual(getWavInfo("test", plain).loopstart, -1, "no cue");
 
   // an odd count is padded to an even chunk, and still reads whole
   const odd = Wav_Write(new Uint8Array(1001).fill(128), 5);
   assertEqual(odd.length % 2, 0, "even file");
-  assertEqual(getWavinfo("test", odd).samples, 1001, "odd count");
+  assertEqual(getWavInfo("test", odd).samples, 1001, "odd count");
 
   assertThrows(() => Wav_Write(samples, 1000), /past the end/, "loop past end");
   assertThrows(() => Wav_Write(samples, -2), /bad loop start/, "bad start");
@@ -133,7 +133,7 @@ Deno.test("base sounds: the cue chunk carries the loop start GetWavinfo reads", 
 /** The data chunk of a clip Wav_Write made */
 function dataOf(name) {
   const wav = packFile(name);
-  const info = getWavinfo(name, wav);
+  const info = getWavInfo(name, wav);
   return wav.subarray(info.dataofs, info.dataofs + info.samples);
 }
 
