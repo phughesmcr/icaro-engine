@@ -22,7 +22,7 @@ import { comParse } from "../common/common.ts";
 import { createParseState } from "../common/parse_state.ts";
 import { conDPrintf, conPrintf } from "../common/con_print.ts";
 import { Cvar } from "../console/cvar.ts";
-import { applyRamp, ParticleType, RAMP_STRIDE } from "./part_type.ts";
+import { applyRamp, ParticleType } from "./part_type.ts";
 import {
   PScript_ImportEffectInfo,
   PScript_ParseParticleFont,
