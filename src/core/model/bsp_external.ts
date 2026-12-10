@@ -13,7 +13,7 @@
  * @module
  */
 
-import { MAX_MAP_LEAFS } from "./bspfile.ts";
+import { BSPVERSION_QUAKE64, MAX_MAP_LEAFS } from "./bspfile.ts";
 import { Image_FindExternal } from "../draw/image.ts";
 import { Con_DPrintf, Con_Printf } from "../common/common.ts";
 import { COM_SkipPath, COM_StripExtension } from "../common/path.ts";
@@ -186,6 +186,24 @@ export function loadLightingData(
     } else {
       Con_Printf("Corrupt .lit file (old version?), ignoring\n");
     }
+  }
+
+  // QuakeSpasm Mod_LoadLighting: Quake 64 samples are 16 bits of RGB,
+  // RRRRRGGG GGBBBBBB.
+  if (loadmodel.bspversion === BSPVERSION_QUAKE64) {
+    if (filelen === 0) return;
+    const samples = filelen >> 1;
+    const out = new Uint8Array(samples * 3);
+    for (let i = 0; i < samples; i++) {
+      const b0 = ctx.bytes[fileofs + i * 2];
+      const b1 = ctx.bytes[fileofs + i * 2 + 1];
+      out[i * 3] = b0 & 0xf8;
+      out[i * 3 + 1] = ((b0 & 0x07) << 5) + ((b1 & 0xc0) >> 5);
+      out[i * 3 + 2] = (b1 & 0x3f) << 2;
+    }
+    loadmodel.lightdata = out;
+    loadmodel.litfile = true;
+    return;
   }
 
   const hdr = clientAssets === true ?
