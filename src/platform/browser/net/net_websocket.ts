@@ -779,7 +779,7 @@ async function _WS_ConnectDirect(
     attempt.untrack(socket);
 
     sock.address = originalHost;
-    NetChannel_InitSocketSequence(sock, true);
+    NetChannel_InitSocketSequence(sock);
 
     const conn = new WebSocketConnection(socket);
     conn.connected = true;
@@ -890,7 +890,7 @@ export function WS_QGetMessage(sock: QSocket): NetReceived {
   }
 
   for (;;) {
-    const next = seq.nextPacket(sock, true);
+    const next = seq.nextPacket(sock);
     if (next === null) break;
 
     // Never let a server-sized payload overflow net_message (SZ_Write

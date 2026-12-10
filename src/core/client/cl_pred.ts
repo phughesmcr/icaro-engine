@@ -266,12 +266,11 @@ export class frame_t {
   /** The impulse the command sent, for the clc_moves that repeat it */
   declare impulse: number;
   declare sequence: number;
-  declare netsequence: number;
   declare senttime: number;
   declare receivedtime: number;
   /**
    * The server time the frame drew other players at (cl_lerp.ts
-   * CL_LerpTime), or -1: revision 6's clc_move sends it with the command
+   * CL_LerpTime), or -1: clc_move sends it with the command
    */
   declare viewtime: number;
   declare playerstate: player_state_t;
@@ -287,7 +286,6 @@ export class frame_t {
     };
     this.impulse = 0;
     this.sequence = -1; // Absolute client command sequence stored in this slot
-    this.netsequence = -1; // Transport-level packet sequence used to send this command
     this.senttime = 0; // Time command was sent
     this.receivedtime = -1; // time the ack for this command arrived, or -1 (QW frame_t)
     this.viewtime = -1;
@@ -510,29 +508,6 @@ export function CL_AcknowledgeCommand(sequence: number): void {
   }
 }
 
-// Whether the stream numbers moves (PROTOCOL_ICARO revision 3 and up):
-// CL_SetProtocol sets it, and CL_SendMove and the acknowledgement read it
-export let cl_moveacks = true;
-export function CL_SetMoveAcks(value: boolean): void {
-  cl_moveacks = value;
-}
-
-// Whether the server runs each move for its own length as it reads it
-// (PROTOCOL_ICARO revision 5, sv_user.ts SV_RunCmd): CL_SendMove sends the
-// lengths and repeats the last moves, and CL_PredictMove replays the moves
-// one by one, as QW's does, instead of modelling the server's frames
-export let cl_movemsec = true;
-export function CL_SetMoveMsec(value: boolean): void {
-  cl_movemsec = value;
-}
-
-// Whether each move carries the time its frame drew other players at
-// (PROTOCOL_ICARO revision 6, sv_antilag.ts): CL_SetProtocol sets it
-export let cl_moveviewtime = true;
-export function CL_SetMoveViewTime(value: boolean): void {
-  cl_moveviewtime = value;
-}
-
 /**
  * svc_moveack: the server names the newest move it read, as QW's netchan
  * acknowledges a sequence (QW/client/net_chan.c), so nothing is guessed.
@@ -572,7 +547,7 @@ export function CL_AcknowledgeMove(
  * sample is 0 or 50 ms.
  *
  * Deviation: returns -1, not QW's 9999, when there is no sample, so the caller
- * can fall back to cl.server_ping (loopback and the guessed-ack path have none).
+ * can fall back to cl.server_ping (loopback has none).
  */
 export function CL_CalcPing(): number {
   let ping = 0;
@@ -615,131 +590,10 @@ export function CL_GetDisplayPing(now: number): number {
   return cl_displayping;
 }
 
-function _CL_SequenceGTE(sequence: number, baseline: number): boolean {
-  return ((sequence - baseline) | 0) >= 0;
-}
-
-/**
- * Map a transport-level packet ack to the newest predicted command sent
- * in a packet with sequence <= transport ack. `now` is the ack's arrival
- * time (realtime; tests pass their own clock).
- */
-export function CL_AcknowledgeTransportSequence(
-  transportAckSequence: number,
-  now: number = host_timing.realtime,
-): void {
-  const newestSent = outgoing_sequence - 1;
-  if (newestSent < 0) {
-    return;
-  }
-
-  const searchEnd = Math.max(
-    incoming_sequence + 1,
-    outgoing_sequence - UPDATE_BACKUP + 1,
-  );
-  for (let seq = newestSent; seq >= searchEnd; seq--) {
-    const frame = frames[seq & UPDATE_MASK];
-    if (frame.sequence !== seq || frame.netsequence < 0) {
-      continue;
-    }
-
-    if (_CL_SequenceGTE(transportAckSequence, frame.netsequence)) {
-      CL_AcknowledgeCommand(seq);
-
-      // QW/client/cl_parse.c CL_ParseClientdata: frame->receivedtime =
-      // realtime for the acknowledged command. Only the first ack is
-      // stamped: unlike QW's server, which replies once per client
-      // packet, ours sends every tick, so later datagrams can ack it again.
-      if (incoming_sequence === seq && frame.receivedtime === -1) {
-        frame.receivedtime = now;
-      }
-
-      return;
-    }
-  }
-}
-
-/**
- * Find which command sequence corresponds to the server update.
- * When we receive a server update at `currentTime`, we acknowledge commands
- * that were sent more than RTT ago.
- * Returns the sequence number, or -1 if not found.
- */
-export function CL_FindAcknowledgedSequence(currentTime: number): number {
-  // Conservative ack estimate:
-  // 1) only consider commands old enough to have likely completed a round trip
-  // 2) never regress
-  // 3) never jump past the newest command we have sent
-  const newestSent = outgoing_sequence - 1;
-  if (newestSent <= incoming_sequence) {
-    return -1;
-  }
-
-  // Require a minimum age before assuming the server has processed a command.
-  // Without this guard, high send rates can incorrectly "ack" the newest command
-  // every frame, collapsing prediction.
-  let minAckAge = cls_latency > 0 ? cls_latency : 0.1;
-  if (minAckAge < 0.02) minAckAge = 0.02;
-  if (minAckAge > 1.0) minAckAge = 1.0;
-  const ackCutoffTime = currentTime - minAckAge;
-
-  let bestSeq = -1;
-  const searchStart = newestSent;
-  const searchEnd = Math.max(
-    incoming_sequence + 1,
-    outgoing_sequence - UPDATE_BACKUP + 1,
-  );
-  for (let seq = searchStart; seq >= searchEnd; seq--) {
-    const frame = frames[seq & UPDATE_MASK];
-    if (
-      frame.sequence === seq && frame.senttime > 0 &&
-      frame.senttime <= ackCutoffTime
-    ) {
-      bestSeq = seq;
-      break;
-    }
-  }
-
-  // Startup fallback: if latency estimate is still settling, advance by at most one
-  // command that has at least been sent before now.
-  if (bestSeq < 0) {
-    const nextSeq = incoming_sequence + 1;
-    if (nextSeq <= newestSent) {
-      const nextFrame = frames[nextSeq & UPDATE_MASK];
-      if (
-        nextFrame.sequence === nextSeq && nextFrame.senttime > 0 &&
-        nextFrame.senttime <= currentTime
-      ) {
-        bestSeq = nextSeq;
-      }
-    }
-  }
-
-  if (bestSeq <= incoming_sequence) {
-    return -1;
-  }
-
-  const ackFrame = frames[bestSeq & UPDATE_MASK];
-  if (ackFrame.sequence === bestSeq && ackFrame.senttime > 0) {
-    const observedRTT = currentTime - ackFrame.senttime;
-    if (observedRTT >= 0 && observedRTT < 2.0) {
-      // Exponential moving average
-      if (cls_latency <= 0) {
-        cls_latency = observedRTT;
-      } else {
-        cls_latency = cls_latency * 0.75 + observedRTT * 0.25;
-      }
-    }
-  }
-
-  return bestSeq;
-}
-
 /** Store a command for prediction replay */
 export function CL_StoreCommand(
   cmd: pm_usercmd_t,
   senttime: number,
-  netsequence: number = -1,
   impulse: number = 0,
   viewtime: number = -1,
 ): number {
@@ -756,7 +610,6 @@ export function CL_StoreCommand(
   frame.cmd.buttons = cmd.buttons;
   frame.impulse = impulse;
   frame.sequence = sequence;
-  frame.netsequence = netsequence;
   frame.senttime = senttime;
   frame.receivedtime = -1; // we haven't gotten a reply yet (QW CL_SendCmd)
   frame.viewtime = viewtime;
@@ -764,18 +617,6 @@ export function CL_StoreCommand(
   outgoing_sequence++;
 
   return sequence;
-}
-
-/**
- * Records the transport sequence of a stored command that the net_fakelag cvars
- * delayed: -1 until the driver sends it (Icaro; no reference).
- */
-export function CL_SetCommandNetSequence(
-  sequence: number,
-  netsequence: number,
-): void {
-  const frame = frames[sequence & UPDATE_MASK];
-  if (frame.sequence === sequence) frame.netsequence = netsequence;
 }
 
 // Movetype for the local prediction run: the view player's movetype from its
@@ -1668,173 +1509,6 @@ function CL_RecordPlayerMove(
   data[at + 4] = Math.sqrt(dx * dx + dy * dy + dz * dz);
 }
 
-// The NQ server (WinQuake SV_RunClients, then SV_Physics) moves a player once
-// per server frame, by the frame's length and with the newest move's input,
-// however many moves it read. QW/server/sv_user.c SV_RunCmd moves once per
-// command, by its msec, so there QW's CL_PredictUsercmd per command matches.
-// Not in QW: against a slow server (longer than STEP_MIN_MSEC a frame) the
-// replay moves once per server frame too. No wire change: the frame's length
-// comes from the snapshots' server times, and where it starts from the moves
-// each one acknowledges.
-
-// Frames this short or shorter are replayed per command: 72 Hz and up
-const STEP_MIN_MSEC = 1500 / 72;
-const STEP_SAMPLES = 16;
-const STEP_MIN_SAMPLES = 4;
-
-// Seconds per server frame between successive snapshots
-const _step_samples = new Float64Array(STEP_SAMPLES);
-const _step_sorted = new Float64Array(STEP_SAMPLES);
-let _step_count = 0;
-let _step_next = 0;
-let _step_time = -1; // server time of the last snapshot
-// The server's frame in msec, or 0 to replay per command
-let _step_msec = 0;
-// How long after the acknowledged command, in msec of commands, the server
-// frame that read it ran: between 0 and one command
-let _step_phase = 0;
-let _step_acked = 0; // the acknowledged command of the last snapshot
-let _step_choked = 0; // frames held back before the snapshot being read
-
-// Against a fast server (replayed move by move), jitter makes a frame read no
-// move or several, yet it still moves the player once. So the state a snapshot
-// holds can be further on than its acknowledged move: by how much more server
-// time than command time has passed since the least delayed recent ack.
-const AHEAD_SAMPLES = 32; // about half a second of snapshots
-const AHEAD_MAX_MSEC = 250;
-// Server time less acknowledged command time, summed since a reset
-const _ahead_samples = new Float64Array(AHEAD_SAMPLES);
-let _ahead_count = 0;
-let _ahead_next = 0;
-let _ahead_offset = 0;
-// That time in msec, and the server's frame
-let _ahead_msec = 0;
-let _frame_msec = 0;
-
-function CL_ResetAhead() {
-  _ahead_count = 0;
-  _ahead_next = 0;
-  _ahead_offset = 0;
-  _ahead_msec = 0;
-}
-
-/** ran msec of server time passed while the acknowledgement moved moved msec */
-function CL_TrackAhead(ran: number, moved: number) {
-  _ahead_offset += ran - moved;
-  _ahead_samples[_ahead_next] = _ahead_offset;
-  _ahead_next = (_ahead_next + 1) % AHEAD_SAMPLES;
-  if (_ahead_count < AHEAD_SAMPLES) {
-    _ahead_count++;
-  }
-  let least = _ahead_offset;
-  for (let i = 0; i < _ahead_count; i++) {
-    least = Math.min(least, _ahead_samples[i]);
-  }
-  _ahead_msec = Math.min(_ahead_offset - least, AHEAD_MAX_MSEC);
-}
-
-/** svc_chokecount: count snapshots were held back before the one being read */
-export function CL_SetChokeCount(count: number): void {
-  _step_choked = count;
-}
-
-/** Takes the frame length and phase from the snapshot at server time time */
-function CL_TrackServerFrame(time: number) {
-  const delta = time - _step_time;
-  const first = _step_time < 0;
-  const choked = _step_choked;
-  _step_choked = 0;
-  if (delta === 0) {
-    return;
-  }
-  _step_time = time;
-  const acked = _step_acked;
-  _step_acked = incoming_sequence;
-  if (first || delta < 0 || delta > 0.5) {
-    CL_ResetAhead();
-    return;
-  }
-
-  // The msec of the commands the acknowledgement moved on by
-  let moved = 0;
-  const comparable = incoming_sequence - acked < UPDATE_BACKUP;
-  if (comparable) {
-    for (let seq = acked + 1; seq <= incoming_sequence; seq++) {
-      moved += frames[seq & UPDATE_MASK].cmd.msec;
-    }
-  }
-  if (comparable && acked > 0) {
-    CL_TrackAhead(delta * 1000, moved);
-  } else {
-    CL_ResetAhead();
-  }
-
-  // The gap spans the frames choked in it too (rate), which would otherwise
-  // read as one long frame
-  _step_samples[_step_next] = delta / (1 + choked);
-  _step_next = (_step_next + 1) % STEP_SAMPLES;
-  if (_step_count < STEP_SAMPLES) {
-    _step_count++;
-  }
-  if (_step_count < STEP_MIN_SAMPLES) {
-    return;
-  }
-
-  // The median, so a lost snapshot (twice the frame) doesn't count
-  for (let i = 0; i < _step_count; i++) {
-    const value = _step_samples[i];
-    let at = i;
-    while (at > 0 && _step_sorted[at - 1] > value) {
-      _step_sorted[at] = _step_sorted[at - 1];
-      at--;
-    }
-    _step_sorted[at] = value;
-  }
-  // host_frametime is clamped to 0.1 (WinQuake Host_FilterTime)
-  const msec = Math.min(_step_sorted[(_step_count - 1) >> 1] * 1000, 100);
-  _frame_msec = msec;
-  _step_msec = msec > STEP_MIN_MSEC ? msec : 0;
-  if (_step_msec === 0 || !comparable) {
-    return;
-  }
-
-  // The server ran whole frames while the acknowledgement moved on by the
-  // commands between; the difference moves the phase, within its bounds
-  const ran = Math.round(delta * 1000 / _step_msec) * _step_msec;
-  const limit = frames[incoming_sequence & UPDATE_MASK].cmd.msec;
-  _step_phase = Math.max(0, Math.min(limit, _step_phase + ran - moved));
-}
-
-// The command a server frame runs, or part of one (Golden Rule #4)
-const _stepcmd = {
-  msec: 0,
-  angles: new Float32Array(3),
-  forwardmove: 0,
-  sidemove: 0,
-  upmove: 0,
-  buttons: 0,
-};
-// Scratch states: frames no stored command ends, and the view's
-const _stepstates = [new player_state_t(), new player_state_t()];
-const _viewstates = [new player_state_t(), new player_state_t()];
-
-/** cmd's input for msec, with the buttons in pressed held too */
-function CL_PredictStep(
-  from: player_state_t,
-  to: player_state_t,
-  cmd: pm_usercmd_t,
-  msec: number,
-  pressed: number,
-) {
-  _stepcmd.msec = msec;
-  vectorCopy(cmd.angles, _stepcmd.angles);
-  _stepcmd.forwardmove = cmd.forwardmove;
-  _stepcmd.sidemove = cmd.sidemove;
-  _stepcmd.upmove = cmd.upmove;
-  _stepcmd.buttons = cmd.buttons | pressed;
-  CL_PredictUsercmd(from, to, _stepcmd, false);
-}
-
 /**
  * Predict the result of a single user command
  *
@@ -2075,77 +1749,16 @@ function CL_PartialCmd(last: frame_t, msec: number): pm_usercmd_t {
   return cmd;
 }
 
-/**
- * The view against a slow server, time msec past the acknowledged state, into
- * _partialstate: whole server frames as far as a later command shows they are
- * over, then command by command, since which one a frame ends with is not yet
- * known. count commands follow the acknowledged one; rest is the input for
- * time they don't cover.
- */
-function CL_PredictStepView(count: number, time: number, rest: pm_usercmd_t) {
-  let state = frames[incoming_sequence & UPDATE_MASK].playerstate;
-  let prev = frames[incoming_sequence & UPDATE_MASK];
-  let flip = 0;
-  let steps = 0;
-  let elapsed = 0;
-  let start = 0; // elapsed before the first command of the unfinished frame
-  let first = 1; // that command
-  let pressed = 0;
-
-  for (let i = 1; i <= count; i++) {
-    const frame = frames[(incoming_sequence + i) & UPDATE_MASK];
-    const end = (steps + 1) * _step_msec;
-    if (
-      elapsed + frame.cmd.msec > end + _step_phase + 0.01 && end <= time
-    ) {
-      CL_PredictStep(
-        state,
-        _viewstates[flip],
-        prev.cmd,
-        _step_msec,
-        pressed,
-      );
-      state = _viewstates[flip];
-      flip ^= 1;
-      steps++;
-      pressed = 0;
-      start = elapsed;
-      first = i;
-    }
-    pressed |= frame.cmd.buttons & ~prev.cmd.buttons;
-    elapsed += frame.cmd.msec;
-    prev = frame;
-  }
-
-  let left = time - steps * _step_msec;
-  elapsed = start;
-  for (let i = first; i <= count && left > 0; i++) {
-    const cmd = frames[(incoming_sequence + i) & UPDATE_MASK].cmd;
-    const msec = Math.min(cmd.msec, left);
-    CL_PredictStep(state, _viewstates[flip], cmd, msec, 0);
-    state = _viewstates[flip];
-    flip ^= 1;
-    left -= msec;
-  }
-  if (left > 0) {
-    CL_PredictStep(state, _viewstates[flip], rest, Math.min(left, 255), 0);
-    state = _viewstates[flip];
-  }
-  _partialstate.copyFrom(state);
-}
-
 // What the last frame's view showed, so that a replay from a newer snapshot
 // can predict the same instant again: the difference is the correction
 const VIEW_NONE = 0; // nothing to compare
 const VIEW_LERP = 1; // fraction _view_param of the way into command _view_seq
 const VIEW_PARTIAL = 2; // _view_param msec past command _view_seq
-const VIEW_STEP = 3; // server frames, _view_param msec past _view_seq's end
 let _view_mode = VIEW_NONE;
 let _view_seq = 0;
 let _view_param = 0;
 const _view_origin = new Float32Array(3);
-// The command VIEW_PARTIAL and VIEW_STEP ran past the stored ones (Golden
-// Rule #4)
+// The command VIEW_PARTIAL ran past the stored ones (Golden Rule #4)
 const _view_cmd = {
   msec: 0,
   angles: new Float32Array(3),
@@ -2197,30 +1810,15 @@ function CL_ViewState(seq: number, last: number): player_state_t {
  * Into _view_moved: where this frame's replay puts the instant the last view
  * showed, less where that view was. Zero without a newer server state.
  */
-function CL_ViewMoved(last: number, step: number) {
+function CL_ViewMoved(last: number) {
   _view_moved.fill(0);
   const snapshot = _view_snapshot;
   _view_snapshot = false;
   const seq = _view_seq;
   if (
     !snapshot || _view_mode === VIEW_NONE ||
-    (_view_mode === VIEW_STEP) !== (step > 0) ||
     seq < incoming_sequence || seq >= outgoing_sequence
   ) {
-    return;
-  }
-
-  if (_view_mode === VIEW_STEP) {
-    let elapsed = 0;
-    for (let s = incoming_sequence + 1; s <= seq; s++) {
-      elapsed += frames[s & UPDATE_MASK].cmd.msec;
-    }
-    CL_PredictStepView(
-      seq - incoming_sequence,
-      elapsed + _view_param - _step_phase,
-      _view_cmd,
-    );
-    vectorSubtract(_partialstate.origin, _view_origin, _view_moved);
     return;
   }
 
@@ -2244,8 +1842,8 @@ function CL_ViewMoved(last: number, step: number) {
  * Takes the frame's correction into the view's offset, which decays, and
  * records both the correction and how far it moved the drawn view
  */
-function CL_CorrectView(last: number, step: number) {
-  CL_ViewMoved(last, step);
+function CL_CorrectView(last: number) {
+  CL_ViewMoved(last);
   const msec = Math.max(0, (host_timing.realtime - _smooth_time) * 1000);
   _smooth_time = host_timing.realtime;
   const keep = Math.exp(-msec / SMOOTH_MSEC);
@@ -2356,81 +1954,13 @@ export function CL_PredictMove(): void {
   let lastFrom = from;
   let i;
 
-  // Against a slow server, each command's state is the one the server would
-  // send on acknowledging it: whole frames past the acknowledged state.
-  // steps counts them, base is the state the newest started from, prev the
-  // command before this one.
-  const frames_model = nq && cl_movemsec === false;
-  const step = frames_model ? _step_msec : 0;
-  let steps = 0;
-  let base = from.playerstate;
-  let prev = from;
-  let pressed = 0;
-  let elapsed = 0;
-
-  // Against a fast one, the msec the acknowledged state holds beyond its
-  // command, and how far past that state the replay has reached
-  const ahead = frames_model && step === 0 && _frame_msec > 0 ? _ahead_msec : 0;
-  let reached = 0;
-
   for (
     i = 1;
     i < UPDATE_BACKUP - 1 && incoming_sequence + i < outgoing_sequence;
     i++
   ) {
     to = frames[(incoming_sequence + i) & UPDATE_MASK];
-    if (step > 0) {
-      elapsed += to.cmd.msec;
-      // A frame reads the commands sent before it runs, and may find one
-      // more than the phase says (jitter). An acknowledgement means at
-      // least one frame has run.
-      const late = Math.min(to.cmd.msec, 1000 / 72);
-      const frame = Math.max(
-        1,
-        Math.ceil((elapsed - _step_phase - late - 0.01) / step),
-      );
-      if (frame > steps) {
-        base = prev.playerstate;
-        pressed = 0;
-        // frames a command longer than one covers alone
-        for (let s = steps + 1; s < frame; s++) {
-          CL_PredictStep(base, _stepstates[s & 1], to.cmd, step, 0);
-          base = _stepstates[s & 1];
-        }
-        steps = frame;
-      }
-      pressed |= to.cmd.buttons & ~prev.cmd.buttons;
-      CL_PredictStep(base, to.playerstate, to.cmd, step, pressed);
-      prev = to;
-    } else if (ahead > 0) {
-      // A command the state already covers shows as the next server frame
-      // from it; later ones run on only past what it covers
-      elapsed += to.cmd.msec;
-      const at = elapsed - ahead;
-      pressed |= to.cmd.buttons & ~prev.cmd.buttons;
-      if (at <= _frame_msec) {
-        CL_PredictStep(
-          from.playerstate,
-          to.playerstate,
-          to.cmd,
-          _frame_msec,
-          pressed,
-        );
-        reached = _frame_msec;
-      } else {
-        CL_PredictStep(
-          lastFrom.playerstate,
-          to.playerstate,
-          to.cmd,
-          at - reached,
-          0,
-        );
-        reached = at;
-      }
-      prev = to;
-    } else {
-      CL_PredictUsercmd(lastFrom.playerstate, to.playerstate, to.cmd, false);
-    }
+    CL_PredictUsercmd(lastFrom.playerstate, to.playerstate, to.cmd, false);
     _predicted_sequence[(incoming_sequence + i) & UPDATE_MASK] = to.sequence;
 
     if (to.senttime >= cl_predtime) {
@@ -2443,7 +1973,7 @@ export function CL_PredictMove(): void {
   // Before the view below, which shares the scratch state
   const newest = to !== null ? to.sequence : incoming_sequence;
   if (i !== UPDATE_BACKUP - 1) {
-    CL_CorrectView(newest, step);
+    CL_CorrectView(newest);
   } else {
     CL_DropView();
   }
@@ -2457,35 +1987,10 @@ export function CL_PredictMove(): void {
     const last = to !== null ? to : from;
     // sequence is -1 in a slot no command has used (after a reset)
     if (last.sequence >= 0 && last.sequence === outgoing_sequence - 1) {
-      if (step === 0) {
-        CL_PredictPartialMove(last);
-        partialMsec = Math.max(0, host_timing.host_netaccum * 1000);
-      }
+      CL_PredictPartialMove(last);
+      partialMsec = Math.max(0, host_timing.host_netaccum * 1000);
       partial = true;
     }
-  }
-
-  // Against a slow server the view runs from the acknowledged state: as far
-  // as the commands and the unsent time reach, less the phase, plus half a
-  // command (the phase's mean)
-  if (step > 0 && i !== UPDATE_BACKUP - 1 && (to !== null || partial)) {
-    const last = to !== null ? to : from;
-    let time = elapsed + last.cmd.msec / 2 - _step_phase;
-    if (partial) {
-      time += Math.min(host_timing.host_netaccum * 1000, 255);
-    } else if (last.senttime > cl_predtime) {
-      time -= (last.senttime - cl_predtime) * 1000;
-    }
-    const rest = partial ? CL_PartialCmd(last, 0) : last.cmd;
-    CL_PredictStepView(newest - incoming_sequence, time, rest);
-    CL_RecordView(
-      VIEW_STEP,
-      newest,
-      time + _step_phase - elapsed,
-      _partialstate.origin,
-      rest,
-    );
-    partial = true;
   }
 
   const movers = _mover_count;
@@ -2495,19 +2000,17 @@ export function CL_PredictMove(): void {
   _cl_predmovetype = PM_MOVETYPE_WALK;
 
   if (partial) {
-    if (step === 0) {
-      // no time to predict leaves _partialcmd stale: the command's own state
-      if (partialMsec > 0) {
-        CL_RecordView(
-          VIEW_PARTIAL,
-          newest,
-          partialMsec,
-          _partialstate.origin,
-          _partialcmd,
-        );
-      } else {
-        CL_RecordView(VIEW_LERP, newest, 1, _partialstate.origin);
-      }
+    // no time to predict leaves _partialcmd stale: the command's own state
+    if (partialMsec > 0) {
+      CL_RecordView(
+        VIEW_PARTIAL,
+        newest,
+        partialMsec,
+        _partialstate.origin,
+        _partialcmd,
+      );
+    } else {
+      CL_RecordView(VIEW_LERP, newest, 1, _partialstate.origin);
     }
     CL_DrawMovers(movers, _partialstate.movertime);
     vectorCopy(_partialstate.velocity, cl_simvel);
@@ -2593,7 +2096,6 @@ export function CL_SetServerState(
   has_server_state = true;
   _view_snapshot = true;
   frame.playerstate.movertime = 0;
-  CL_TrackServerFrame(cl.mtime[0]);
 }
 
 export function CL_InitPrediction(): void {
@@ -2623,15 +2125,6 @@ export function CL_ResetPrediction(): void {
   _cl_predmovetype = PM_MOVETYPE_WALK;
   _cl_servermovetype = PM_MOVETYPE_WALK;
   _cl_serverteleport = 0;
-  _step_count = 0;
-  _step_next = 0;
-  _step_time = -1;
-  _step_msec = 0;
-  _step_phase = 0;
-  _step_acked = 0;
-  _step_choked = 0;
-  _frame_msec = 0;
-  CL_ResetAhead();
   CL_DropView();
   _view_snapshot = false;
   _smooth_time = 0;
@@ -2648,7 +2141,6 @@ export function CL_ResetPrediction(): void {
 
   for (let i = 0; i < UPDATE_BACKUP; i++) {
     frames[i].sequence = -1;
-    frames[i].netsequence = -1;
     frames[i].senttime = 0;
     frames[i].receivedtime = -1;
     frames[i].playerstate.clear(); // incl. waterjumptime, oldbuttons, onground

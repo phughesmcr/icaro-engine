@@ -36,7 +36,6 @@ import {
 import {
   CL_AcknowledgeCommand,
   CL_AcknowledgeMove,
-  CL_AcknowledgeTransportSequence,
   CL_CalcPing,
   CL_GetDisplayPing,
   CL_GetEntityFrame,
@@ -45,7 +44,6 @@ import {
   CL_GetOutgoingSequence,
   CL_GetPredictedPlayer,
   CL_InitPrediction,
-  cl_movemsec,
   CL_NetStats,
   cl_nopred,
   cl_playermoves,
@@ -54,8 +52,6 @@ import {
   CL_PredictMove,
   CL_PredictUsercmd,
   CL_ResetPrediction,
-  CL_SetChokeCount,
-  CL_SetMoveMsec,
   CL_SetPlayerInfo,
   CL_SetServerSequence,
   CL_SetServerState,
@@ -538,7 +534,7 @@ Deno.test("the view player's PF_FLY / PF_NOCLIP select the predicted movetype", 
 });
 
 // HUD ping measured on the client (CL_CalcPing / CL_GetDisplayPing), the
-// QW way: senttime of a command to the arrival of the transport ack for it.
+// QW way: senttime of a command to the arrival of the server's ack for it.
 function idleCmdClPing() {
   return {
     msec: 0,
@@ -550,18 +546,18 @@ function idleCmdClPing() {
   };
 }
 
-Deno.test("CL_CalcPing: averages senttime to transport ack, QW SV_CalcPing style", () => {
+Deno.test("CL_CalcPing: averages senttime to ack, QW SV_CalcPing style", () => {
   CL_ResetPrediction();
   try {
     const cmd = idleCmdClPing();
     // realtime is the ack's arrival time
-    CL_StoreCommand(cmd, host_timing.realtime - 0.050, 10); // sequence 0
-    CL_StoreCommand(cmd, host_timing.realtime - 0.040, 11); // sequence 1
-    CL_StoreCommand(cmd, host_timing.realtime - 0.030, 12); // sequence 2
+    CL_StoreCommand(cmd, host_timing.realtime - 0.050); // sequence 0
+    CL_StoreCommand(cmd, host_timing.realtime - 0.040); // sequence 1
+    CL_StoreCommand(cmd, host_timing.realtime - 0.030); // sequence 2
     assertEqual(CL_CalcPing(), -1, "no ack yet");
 
-    // The ack names packet 11: command 1 is the newest it covers
-    CL_AcknowledgeTransportSequence(11);
+    // The ack names move 1, so move 0 is never stamped
+    CL_AcknowledgeMove(1);
     assertEqual(
       CL_GetFrame(0).receivedtime,
       -1,
@@ -574,9 +570,9 @@ Deno.test("CL_CalcPing: averages senttime to transport ack, QW SV_CalcPing style
     );
     assertEqual(CL_CalcPing(), 40, "one sample");
 
-    // A later datagram acking the same packet doesn't restamp it
+    // A later datagram acking the same move doesn't restamp it
     CL_GetFrame(1).receivedtime = host_timing.realtime - 0.001;
-    CL_AcknowledgeTransportSequence(11);
+    CL_AcknowledgeMove(1);
     assertEqual(
       CL_GetFrame(1).receivedtime,
       host_timing.realtime - 0.001,
@@ -584,7 +580,7 @@ Deno.test("CL_CalcPing: averages senttime to transport ack, QW SV_CalcPing style
     );
     CL_GetFrame(1).receivedtime = host_timing.realtime;
 
-    CL_AcknowledgeTransportSequence(12);
+    CL_AcknowledgeMove(2);
     assertEqual(CL_CalcPing(), 35, "average of 40 and 30 ms");
   } finally {
     CL_ResetPrediction();
@@ -595,33 +591,15 @@ Deno.test("CL_CalcPing: QW odd-latency samples are ignored", () => {
   CL_ResetPrediction();
   try {
     const cmd = idleCmdClPing();
-    CL_StoreCommand(cmd, host_timing.realtime - 2, 0); // sequence 0 counts as acknowledged
-    CL_StoreCommand(cmd, host_timing.realtime - 1.5, 1);
-    CL_AcknowledgeTransportSequence(1);
+    CL_StoreCommand(cmd, host_timing.realtime - 2); // sequence 0 counts as acknowledged
+    CL_StoreCommand(cmd, host_timing.realtime - 1.5);
+    CL_AcknowledgeMove(1);
     assertEqual(CL_GetFrame(1).receivedtime, host_timing.realtime, "stamped");
     assertEqual(CL_CalcPing(), -1, "over 1 s is dropped");
 
-    CL_StoreCommand(cmd, host_timing.realtime - 0.020, 2);
-    CL_AcknowledgeTransportSequence(2);
+    CL_StoreCommand(cmd, host_timing.realtime - 0.020);
+    CL_AcknowledgeMove(2);
     assertEqual(CL_CalcPing(), 20, "only the sane sample");
-  } finally {
-    CL_ResetPrediction();
-  }
-});
-
-// Without a transport ack, cl_parse.ts acks the command CL_FindAcknowledgedSequence
-// guesses from cls_latency, which would make a circular sample
-Deno.test("CL_CalcPing: the guessed-ack fallback gives no sample", () => {
-  CL_ResetPrediction();
-  try {
-    const cmd = idleCmdClPing();
-    CL_StoreCommand(cmd, host_timing.realtime - 0.2, -1);
-    CL_StoreCommand(cmd, host_timing.realtime - 0.1, -1);
-    CL_AcknowledgeCommand(1);
-    assertEqual(CL_GetFrame(1).sequence, 1, "command 1 stored");
-
-    assertEqual(CL_CalcPing(), -1, "CL_CalcPing");
-    assertEqual(CL_GetDisplayPing(100), -1, "CL_GetDisplayPing");
   } finally {
     CL_ResetPrediction();
   }
@@ -631,9 +609,9 @@ Deno.test("CL_ResetPrediction clears the measurement and the HUD value", () => {
   CL_ResetPrediction();
   try {
     // sequence 0 counts as acknowledged from the start
-    CL_StoreCommand(idleCmdClPing(), host_timing.realtime - 0.025, 0);
-    CL_StoreCommand(idleCmdClPing(), host_timing.realtime - 0.025, 1);
-    CL_AcknowledgeTransportSequence(1);
+    CL_StoreCommand(idleCmdClPing(), host_timing.realtime - 0.025);
+    CL_StoreCommand(idleCmdClPing(), host_timing.realtime - 0.025);
+    CL_AcknowledgeMove(1);
     assertEqual(CL_GetDisplayPing(10), 25, "measured");
 
     CL_ResetPrediction();
@@ -669,19 +647,18 @@ Deno.test("CL_GetDisplayPing: steady on a 30 ms link with a 20 Hz server", () =>
       return (seed / 0x100000000 - 0.5) * 0.008;
     };
 
-    // Packets sent, one command each, as [ transport sequence, arrival at
-    // the server ]
+    // Packets sent, one move each, as [ move, arrival at the server ]
     const sent = [];
     let nextSend = 0;
     let nextTick = 0.0123; // server tick phase is arbitrary
-    const replies = []; // [ transport ack, arrival at the client ]
-    let ackedNetSeq = -1;
+    const replies = []; // [ move ack, arrival at the client ]
+    let acked = -1;
     const shown = [];
 
     for (let now = 0; now < 20; now += readInterval) {
       // client reads replies that have arrived (once per frame)
       while (replies.length > 0 && replies[0][1] <= now) {
-        CL_AcknowledgeTransportSequence(replies.shift()[0], now);
+        CL_AcknowledgeMove(replies.shift()[0], now);
       }
 
       if (now > 4) {
@@ -690,20 +667,20 @@ Deno.test("CL_GetDisplayPing: steady on a 30 ms link with a 20 Hz server", () =>
 
       // client sends its moves for this frame
       while (nextSend <= now) {
-        const netseq = sent.length;
-        CL_StoreCommand(cmd, nextSend, netseq);
-        sent.push([netseq, nextSend + rtt / 2 + jitter()]);
+        const move = sent.length;
+        CL_StoreCommand(cmd, nextSend);
+        sent.push([move, nextSend + rtt / 2 + jitter()]);
         nextSend += sendInterval;
       }
 
       // server ticks: ack the newest packet that has arrived
       while (nextTick <= now) {
-        for (const [netseq, arrival] of sent) {
-          if (arrival <= nextTick && netseq > ackedNetSeq) {
-            ackedNetSeq = netseq;
+        for (const [move, arrival] of sent) {
+          if (arrival <= nextTick && move > acked) {
+            acked = move;
           }
         }
-        replies.push([ackedNetSeq, nextTick + rtt / 2 + jitter()]);
+        replies.push([acked, nextTick + rtt / 2 + jitter()]);
         replies.sort((a, b) => a[1] - b[1]);
         nextTick += tick;
       }
@@ -1139,42 +1116,23 @@ Deno.test("netstats leaves out what is recorded behind the console", () => {
 
 const START = [0, 0, 24];
 
-/**
- * Snapshots frame seconds apart, then the acknowledged state at START. choked
- * is each snapshot's svc_chokecount, or 0 for none. movemsec is whether the
- * server runs each move as it reads it (revision 5).
- */
-function withSnapshots(
-  frame,
-  fn,
-  times = [0, 1, 2, 3, 4, 5, 6],
-  choked = [],
-  movemsec = false,
-) {
+/** Runs fn with the acknowledged state at START, from a server snapshot */
+function withSnapshot(fn) {
   withClient(() => {
     const oldRealtime = host_timing.realtime;
     const oldAccum = host_timing.host_netaccum;
     const oldInterval = host_timing.host_netinterval;
-    const oldMtime = cl.mtime[0];
-    const oldMoveMsec = cl_movemsec;
     try {
-      CL_SetMoveMsec(movemsec);
       host_timing.realtime = 100;
       host_timing.host_netinterval = 0;
       cl.stats[0] = 100;
-      for (const [i, n] of times.entries()) {
-        if (choked[i] > 0) CL_SetChokeCount(choked[i]);
-        cl.mtime[0] = 10 + n * frame;
-        CL_SetServerState(START, [0, 0, 0], true);
-      }
+      CL_SetServerState(START, [0, 0, 0], true);
       CL_StoreCommand(idleCmd(), 98); // the baseline's own slot
       fn();
     } finally {
       host_timing.realtime = oldRealtime;
       host_timing.host_netaccum = oldAccum;
       host_timing.host_netinterval = oldInterval;
-      cl.mtime[0] = oldMtime;
-      CL_SetMoveMsec(oldMoveMsec);
     }
   });
 }
@@ -1240,166 +1198,17 @@ function originOf(sequence) {
   return Array.from(CL_GetFrame(sequence).playerstate.origin);
 }
 
-Deno.test("three or four moves since the ack are one 50 ms server frame", () => {
-  withSnapshots(0.05, () => {
+Deno.test("each move replays for its own length", () => {
+  withSnapshot(() => {
     for (let i = 0; i < 4; i++) {
       runMove();
     }
-    CL_PredictMove();
-    const frame = Array.from(moved(50).origin);
-    assertJson(originOf(3), frame);
-    assertJson(originOf(4), frame);
-  });
-});
-
-Deno.test("against a server that runs each move, each replays for its own length", () => {
-  withSnapshots(
-    0.05,
-    () => {
-      for (let i = 0; i < 4; i++) {
-        runMove();
-      }
-      runMove(150);
-      CL_PredictMove();
-      const t = 1000 / 72;
-      assertJson(originOf(1), Array.from(moved(t).origin));
-      assertJson(originOf(4), Array.from(moved(t, t, t, t).origin));
-      assertJson(originOf(5), Array.from(moved(t, t, t, t, 150).origin));
-    },
-    undefined,
-    [],
-    true,
-  );
-});
-
-Deno.test("later moves run further server frames", () => {
-  withSnapshots(0.05, () => {
-    for (let i = 0; i < 11; i++) {
-      runMove();
-    }
-    CL_PredictMove();
-    assertJson(originOf(7), Array.from(moved(50, 50).origin));
-    assertJson(originOf(11), Array.from(moved(50, 50, 50).origin));
-  });
-});
-
-Deno.test("a move longer than a server frame runs several", () => {
-  withSnapshots(0.05, () => {
     runMove(150);
     CL_PredictMove();
-    assertJson(originOf(1), Array.from(moved(50, 50, 50).origin));
-  });
-});
-
-Deno.test("a jump tapped inside a server frame is held for it", () => {
-  withSnapshots(0.05, () => {
-    runMove();
-    runMove(1000 / 72, 2);
-    runMove();
-    CL_PredictMove();
-    assert(
-      CL_GetFrame(3).playerstate.velocity[2] > 100,
-      "the frame's last move had the button up, but it still jumps",
-    );
-  });
-});
-
-Deno.test("a lost snapshot does not lengthen the server frame", () => {
-  withSnapshots(0.05, () => {
-    for (let i = 0; i < 3; i++) {
-      runMove();
-    }
-    CL_PredictMove();
-    assertJson(originOf(3), Array.from(moved(50).origin));
-  }, [0, 1, 3, 4, 5, 7, 8]);
-});
-
-Deno.test("choked snapshots do not lengthen the server frame", () => {
-  const check = () => {
-    for (let i = 0; i < 3; i++) {
-      runMove();
-    }
-    CL_PredictMove();
-    assertJson(originOf(3), Array.from(moved(50).origin));
-  };
-  // every third frame's snapshot sent (a low rate)
-  withSnapshots(
-    0.05,
-    check,
-    [0, 3, 6, 9, 12, 15, 18],
-    [0, 2, 2, 2, 2, 2, 2],
-  );
-  // a count is for its own snapshot only
-  withSnapshots(0.05, check, [0, 3, 4, 5, 6, 7, 8], [0, 2]);
-});
-
-Deno.test("a 72 Hz server is replayed move by move", () => {
-  withSnapshots(1 / 72, () => {
-    for (let i = 0; i < 3; i++) {
-      runMove();
-    }
-    CL_PredictMove();
-    const msec = 1000 / 72;
-    assertJson(originOf(3), Array.from(moved(msec, msec, msec).origin));
-  });
-});
-
-Deno.test("the view moves evenly through server frames", () => {
-  withSnapshots(0.05, () => {
-    host_timing.host_netinterval = 1 / 72;
-    const msec = 1000 / 72;
-    let last = 0;
-    // each move seen with no and with half a move's time unsent: across
-    // three frame ends
-    for (let sent = 1; sent <= 12; sent++) {
-      runMove();
-      for (const unsent of [0, 0.5]) {
-        host_timing.host_netaccum = unsent / 72;
-        CL_PredictMove();
-        const step = cl_simorg[0] - last;
-        assert(step > 0, `the view moved on after ${sent + unsent}`);
-        // 200 units a second for half a move, and what ending a frame adds
-        assert(step < 4, `${step} after ${sent + unsent}`);
-        last = cl_simorg[0];
-      }
-    }
-    // three whole frames, then the commands since, half a command ahead
-    const ahead = 12 * msec + msec / 2 + msec / 2 - 150;
-    const expected = moved(50, 50, 50, ahead).origin[0];
-    assert(Math.abs(last - expected) < 1.5, `${last}, not ${expected}`);
-  });
-});
-
-Deno.test("with every move acknowledged, the view runs into the next frame", () => {
-  withSnapshots(0.05, () => {
-    host_timing.host_netinterval = 1 / 72;
-    runMove();
-    CL_AcknowledgeCommand(1);
-    CL_SetServerState(START, [0, 0, 0], true);
-    // half a move unsent, and half a move ahead of the server's frame
-    host_timing.host_netaccum = 0.5 / 72;
-    CL_PredictMove();
-    assertNear(cl_simorg[0], moved(1000 / 72).origin[0], 1e-3);
-  });
-});
-
-Deno.test("acknowledged moves set where the server's frames start", () => {
-  withSnapshots(0.05, () => {
-    for (let i = 0; i < 14; i++) {
-      runMove();
-    }
-    // snapshots 50 ms apart that acknowledge three moves (41.7 ms): the
-    // frames run ever later after their last move, up to one move
-    for (let n = 1; n <= 2; n++) {
-      CL_AcknowledgeCommand(3 * n);
-      cl.mtime[0] = 10 + (6 + n) * 0.05;
-      CL_SetServerState(START, [0, 0, 0], true);
-    }
-    CL_PredictMove();
-    // phase one move, so a frame reads moves up to 50 + 2 * 13.9 ms on:
-    // five of them
-    assertJson(originOf(11), Array.from(moved(50).origin));
-    assert(originOf(12)[0] > originOf(11)[0], "the sixth is the next frame");
+    const t = 1000 / 72;
+    assertJson(originOf(1), Array.from(moved(t).origin));
+    assertJson(originOf(4), Array.from(moved(t, t, t, t).origin));
+    assertJson(originOf(5), Array.from(moved(t, t, t, t, 150).origin));
   });
 });
 
@@ -1421,40 +1230,14 @@ Deno.test("a move acknowledgement names the move by its low 16 bits", () => {
   });
 });
 
-Deno.test("a state further on than its acknowledged move replays past it", () => {
-  const frame = 1000 / 72;
-  withSnapshots(1 / 72, () => {
-    for (let i = 0; i < 3; i++) {
-      runMove();
-    }
-    // the last snapshot holds two server frames for one more move
-    for (const [sequence, frames] of [[1, 1], [2, 1], [3, 2]]) {
-      CL_AcknowledgeCommand(sequence);
-      cl.mtime[0] += frames / 72;
-      CL_SetServerState(START, [0, 0, 0], true);
-    }
-    for (let i = 0; i < 3; i++) {
-      runMove(12);
-    }
-    CL_PredictMove();
-    // two moves the state's frames cover show as the next frame from it
-    const next = moved(frame).origin[0];
-    assertNear(originOf(4)[0], next, 1e-3);
-    assertNear(originOf(5)[0], next, 1e-3);
-    const past = moved(frame, 36 - 2 * frame).origin[0];
-    assertNear(originOf(6)[0], past, 1e-3);
-  });
-});
-
 /** Predicts three moves, then hands back a state off to the side by y */
 function corrected(y, fn) {
-  withSnapshots(1 / 72, () => {
+  withSnapshot(() => {
     for (let i = 0; i < 3; i++) {
       runMove();
     }
     CL_PredictMove();
     const since = readNetplay().next;
-    cl.mtime[0] += 1 / 72;
     CL_SetServerState([START[0], START[1] + y, START[2]], [0, 0, 0], true);
     CL_PredictMove();
     fn(() => readNetplay(since).corrections);

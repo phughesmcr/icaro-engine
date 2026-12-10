@@ -191,7 +191,7 @@ export class ServerAccept<C extends ServerConnection> {
     if (!conn.connected && seq.pendingCount === 0) return -1;
 
     for (;;) {
-      const next = seq.nextPacket(sock, false, this.onAfterShift, conn);
+      const next = seq.nextPacket(sock, this.onAfterShift, conn);
       if (next === null) break;
 
       if (next.payload.length > net_message.maxsize) {

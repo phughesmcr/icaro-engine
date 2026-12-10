@@ -514,8 +514,7 @@ machine has no budget. A low `rate` means fewer snapshots, not smaller ones:
   - **Sequencing header** (`0x71`, 4-byte sequence, 4-byte ack) with separate
     reliable and datagram receive sequence lanes and transport-level
     acknowledgments. Client prediction takes its acknowledgement from the game
-    stream (`svc_moveack`, `PROTOCOL_ICARO` revision 3), and from this header
-    only for older revisions.
+    stream (`svc_moveack`), not from this header.
   - **Connect handshake** (defined in `../src/platform/net/net_framing.ts`): the first reliable frame
     each way. The client sends `"ICARO"` plus a version byte
     (`WT_PROTOCOL_VERSION`, currently 3; the
