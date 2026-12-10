@@ -1,9 +1,11 @@
 import { assert, assertEqual, assertNear } from "../../support/assert.js";
 import {
   particles,
+  PScript_AddEffectInfo,
   PScript_ClearParticles,
   PScript_FindParticleType,
   PScript_ParseParticleEffectFile,
+  PScript_RunEffect,
   PScript_RunParticleWeather,
   PScript_UpdateParticles,
   r_particledesc,
@@ -150,4 +152,42 @@ Deno.test("rain that reaches the world turns into its splash", () => {
     PScript_UpdateParticles(world, 0.5, 2);
     assertEqual(particles.count, 0, "the splash dies");
   });
+});
+
+// a chain of three, the first of which draws nothing
+const GUNSHOT = `effect TE_GUNSHOT
+type decal
+countabsolute 1
+effect TE_GUNSHOT
+type spark
+count 3
+effect TE_GUNSHOT
+type smoke
+count 2
+sizeincrease 8
+rotate 0 90 -90 90
+velocitymultiplier 5
+`;
+
+Deno.test("a loaded effect spawns its whole chain, else the caller draws id's", () => {
+  PScript_ClearParticles();
+  const desc = r_particledesc.string;
+  r_particledesc.string = "classic";
+  try {
+    const org = new Float32Array([1, 2, 3]);
+    assertEqual(PScript_RunEffect(null, "te_gunshot", org, null, 1, 10), false);
+    PScript_AddEffectInfo("effectinfo", GUNSHOT, null);
+    assertEqual(PScript_RunEffect(null, "te_gunshot", org, null, 1, 10), true);
+    assertEqual(particles.count, 5, "3 sparks and 2 smoke");
+    assertEqual(particles.type[0].spark, true);
+    assertEqual(particles.vel[3 * 3 + 2], -5, "veladd down, without a dir");
+
+    const scale = particles.scale[3], angle = particles.angle[3];
+    PScript_UpdateParticles(null, 0.1, 10.1);
+    assert(particles.scale[3] > scale, "sizeincrease");
+    assertNear(particles.angle[3], angle + particles.spin[3] * 0.1, 1e-5);
+  } finally {
+    r_particledesc.string = desc;
+    PScript_ClearParticles();
+  }
 });
