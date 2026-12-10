@@ -227,15 +227,15 @@ async function playBase(page, problems, renderer) {
  * "Continue your last game?" (host_cmd.ts), for an earlier visit's autosave:
  * no. A page whose server ran in a Worker may have left none: its autosave on
  * pagehide doesn't finish (docs/design/server-worker.md, Save and load), and
- * the modal question isn't in observe()'s text to look for.
+ * a key with no question would go to the console.
  */
 async function declineContinue(page) {
-  await page.keyboard.press("KeyN");
-  // with no question, the key went to the console's input line
-  const ui = await page.evaluate(() =>
-    globalThis.icaro.observe({ ents: 0, events: false })
-  );
-  if (ui.includes("ui=console")) await page.keyboard.press("Backspace");
+  // the accessibility mirror's alert region holds a y/n question's text
+  const asked = await page.evaluate(() => {
+    const alert = document.getElementById("a11y-alert");
+    return alert !== null && alert.textContent.includes("Continue");
+  });
+  if (asked) await page.keyboard.press("KeyN");
 }
 
 /** That the map runs in the server Worker, not on the page. */
