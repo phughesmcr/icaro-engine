@@ -67,6 +67,8 @@ export interface ServerContext {
    * (pr_edict.ts ED_LoadFromFile). False leaves it to be freed.
    */
   PF_SpawnFallback(ent: edict_t, classname: string): boolean;
+  /** a map or savegame key naming a particle effect (pr_particles.ts) */
+  SV_ParseEffectKey(ent: edict_t, key: string, value: string): boolean;
   /** pr_cmds.c: the changeyaw builtin, which sv_move.c calls directly */
   PF_changeyaw(): void;
 }
@@ -94,6 +96,7 @@ export const server_context: ServerContext = {
   SV_UnlinkEdict: () => {},
   SV_ReserveSignonSpace: () => {},
   PF_SpawnFallback: () => false,
+  SV_ParseEffectKey: () => false,
   PF_changeyaw: () => _notRegistered("PF_changeyaw"),
 };
 

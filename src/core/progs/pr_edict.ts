@@ -141,6 +141,8 @@ export function ED_ClearEdict(e: edict_t): void {
 export const pr_extfields = {
   alpha: -1,
   scale: -1,
+  traileffectnum: -1,
+  emiteffectnum: -1,
   gravity: -1,
   items2: -1,
   // a client's extra buttons and move, for QuakeC (sv_user.ts)
@@ -224,6 +226,8 @@ export function ED_Free(ed: edict_t): void {
   ed.v.nextthink = -1;
   ed.v.solid = 0;
   ed.alpha = ENTALPHA_DEFAULT; //johnfitz -- reset alpha for next entity
+  ed.traileffectnum = 0;
+  ed.emiteffectnum = 0;
 
   ed.freetime = SV_Server().time;
 }
@@ -326,6 +330,14 @@ export function ED_Write(lines: string[], ed: edict_t): void {
     lines.push('"alpha" "' + ENTALPHA_TOSAVE(ed.alpha).toFixed(6) + '"');
   }
   //johnfitz
+
+  // and the particle effects, likewise
+  if (pr_extfields.traileffectnum < 0 && ed.traileffectnum !== 0) {
+    lines.push('"traileffectnum" "' + ed.traileffectnum + '"');
+  }
+  if (pr_extfields.emiteffectnum < 0 && ed.emiteffectnum !== 0) {
+    lines.push('"emiteffectnum" "' + ed.emiteffectnum + '"');
+  }
 
   lines.push("}");
 }
@@ -625,6 +637,10 @@ export function ED_ParseEdictFromParser(
 
     const key = ED_FindField(keyname);
     if (key === null) {
+      // a particle effect, named by a map or saved by number
+      if (server_context.SV_ParseEffectKey(ent, keyname, parser.token)) {
+        continue;
+      }
       // Deviation from id's C (Con_Printf): Ironwail/FitzQuake print this
       // only with developer set, and stay silent for the sky, fog and
       // alpha keys that map editors add but defs.qc may not declare.
@@ -844,6 +860,8 @@ export function PR_LoadProgs(fileData: ArrayBuffer | null): void {
   // Ironwail PR_LoadProgs (QCEXTFIELD)
   pr_extfields.alpha = ED_FindFieldOffset("alpha");
   pr_extfields.scale = ED_FindFieldOffset("scale");
+  pr_extfields.traileffectnum = ED_FindFieldOffset("traileffectnum");
+  pr_extfields.emiteffectnum = ED_FindFieldOffset("emiteffectnum");
   pr_extfields.gravity = ED_FindFieldOffset("gravity");
   pr_extfields.items2 = ED_FindFieldOffset("items2");
   pr_extfields.button3 = ED_FindFieldOffset("button3");

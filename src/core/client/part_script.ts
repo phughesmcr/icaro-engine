@@ -429,6 +429,7 @@ export function PScript_ClearParticles(): void {
   particles.count = 0;
   particles.type.fill(null);
   trails.clear();
+  emitters.clear();
   types.clear();
   forgetLookups();
   loadedDesc = null;
@@ -693,6 +694,56 @@ export function PScript_RunEffect(
 
 /** Per trail, per type of the chain: what the next particle is still owed */
 const trails = new Map<number, number[]>();
+
+/** Per emitter, per type of the chain: the fraction of a particle owed */
+const emitters = new Map<number, number[]>();
+
+/**
+ * Emits this frame's share of the loaded effect of this name from a point, if
+ * there is one: a type's count is per second. `key` names the emitter and its
+ * light, `name` is lower case.
+ * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_RunParticleEffectState
+ */
+export function PScript_Emit(
+  world: model_t | null,
+  name: string,
+  key: number,
+  org: Float32Array,
+  dir: Float32Array,
+  frametime: number,
+  time: number,
+): boolean {
+  PScript_EnsureConfigs(world);
+  const head = PScript_FindParticleType(name);
+  if (head === null) return false;
+  if (frametime <= 0) return true;
+  let owed = emitters.get(key);
+  if (owed === undefined) {
+    owed = [];
+    emitters.set(key, owed);
+  }
+  const dirLength = Math.hypot(dir[0], dir[1], dir[2]);
+  let wet: boolean | null = null;
+  let i = 0;
+  for (let t: ParticleType | null = head; t !== null; t = t.next, i++) {
+    if (loadedWorld !== null && (t.underwaterOnly || t.notUnderwater)) {
+      wet ??= inFluid(loadedWorld, org);
+      if (wet ? t.notUnderwater : t.underwaterOnly) continue;
+    }
+    if (t.lightRadius > 0) spawnLight(org, t, time, key);
+    if (t.invisible) continue;
+    const count = t.countExtra +
+      frametime * (t.count + t.countRand * Math.random()) + (owed[i] ?? 0);
+    setFrame(dir, dirLength);
+    const p = particles;
+    let n = 0;
+    for (; n < count && p.count < MAX_SCRIPT_PARTICLES; n++) {
+      spawnOne(org, dirLength, t, t.colorIndex, time);
+    }
+    owed[i] = Math.min(0, count - n);
+  }
+  return true;
+}
 
 const _trailDir = new Float32Array(3);
 const _trailOrg = new Float32Array(3);

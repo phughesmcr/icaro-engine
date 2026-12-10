@@ -64,8 +64,10 @@ import {
 } from "./cl_demo.ts";
 import {
   CL_ClearStuffText,
+  CL_EntityEmitEffect,
   CL_EntityLerpFinish,
   CL_EntityScale,
+  CL_EntityTrailEffect,
   cl_icaro,
   CL_ParseServerMessage,
 } from "./cl_parse.ts";
@@ -82,6 +84,7 @@ import {
   cl_entities,
   CL_INITIAL_ENTITIES,
   cl_lightstyle,
+  cl_static_entities,
   cl_temp_entities,
   cl_visedicts,
   cls,
@@ -99,7 +102,8 @@ import {
   SIGNONS,
   usercmd_t,
 } from "./client.ts";
-import { EF_BLUE, EF_RED } from "../model/mod_types.ts";
+import { EF_BLUE, EF_RED, mod_alias } from "../model/mod_types.ts";
+import { MAX_EDICTS, MAX_SCOREBOARD } from "../common/engine_defs.ts";
 import {
   anglemod,
   AngleVectors,
@@ -122,7 +126,7 @@ import {
 } from "../draw/render.ts";
 import { TraceLine } from "./chase.ts";
 import { cl_particles } from "./cl_frame.ts";
-import { PScript_Trail } from "./part_script.ts";
+import { PScript_Emit, PScript_Trail } from "./part_script.ts";
 import { cl_state } from "./cl_state.ts";
 import { CL_LoadCSProgs, cl_nocsqc, CL_ShutdownCSProgs } from "./cl_csqc.ts";
 import { game_client_state } from "../game/game_client.ts";
@@ -853,6 +857,64 @@ function trail(
   if (!drawn) cl_particles.rocketTrail(start, end, type);
 }
 
+const _emitAngles = new Float32Array(3);
+const _emitDir = new Float32Array(3);
+const _emitRight = new Float32Array(3);
+const _emitUp = new Float32Array(3);
+
+/**
+ * An entity's own trail effect, drawn in place of its model's trail and light
+ * @see Quakespasm-Spiked Quake/cl_main.c CL_RelinkEntities
+ */
+function ownTrail(
+  effect: number,
+  key: number,
+  start: Float32Array,
+  end: Float32Array,
+): void {
+  const name = cl.particle_precache[effect];
+  if (name === undefined) return;
+  const frametime = cl.time - cl.oldtime;
+  PScript_Trail(cl.worldmodel, name, key, start, end, frametime, cl.time);
+}
+
+/**
+ * An entity's emit effect, along the way it faces. As in QSS, an entity
+ * without a model emits nothing (FTEQW's would).
+ * @see Quakespasm-Spiked Quake/cl_main.c CL_RelinkEntities
+ */
+function emit(effect: number, key: number, ent: entity_t): void {
+  const name = cl.particle_precache[effect];
+  if (name === undefined) return;
+  _emitAngles.set(ent.angles);
+  AngleVectors(_emitAngles, _emitDir, _emitRight, _emitUp);
+  if (ent.model!.type === mod_alias) _emitDir[2] *= -1; // C: "vanilla bug"
+  PScript_Emit(
+    cl.worldmodel,
+    name,
+    key,
+    ent.origin,
+    _emitDir,
+    Math.min(Math.max(cl.time - cl.oldtime, 0), 0.1),
+    cl.time,
+  );
+}
+
+/**
+ * Static entities emit while the last frame showed them.
+ * @see Quakespasm-Spiked Quake/gl_refrag.c R_StoreEfrags
+ */
+function CL_EmitStatics(): void {
+  const renderer = cl_state.cl_renderer;
+  if (renderer === null) return;
+  const frame = renderer.feedback.r_framecount;
+  for (let i = 0; i < cl.num_statics; i++) {
+    const ent = cl_static_entities[i];
+    if (ent.emiteffectnum === 0 || ent.model === null) continue;
+    if (ent.visframe === frame) emit(ent.emiteffectnum, MAX_EDICTS + i, ent);
+  }
+}
+
 const _peOldorg = new Float32Array(3);
 const _peDelta = new Float32Array(3);
 const _peFv = new Float32Array(3);
@@ -1155,7 +1217,8 @@ function CL_LinkPacketEntities(frac: number): void {
     ent.msgtime = cl.mtime[0];
 
     // particle trails
-    if (model != null && model.flags !== 0) {
+    const trailEffect = CL_EntityTrailEffect(s1.number);
+    if (model != null && (model.flags !== 0 || trailEffect !== 0)) {
       // Check for large position delta (teleport)
       let skipTrail = false;
       for (let i = 0; i < 3; i++) {
@@ -1167,7 +1230,9 @@ function CL_LinkPacketEntities(frac: number): void {
       }
 
       if (!skipTrail) {
-        if (model.flags & 0x01) { // EF_ROCKET
+        if (trailEffect !== 0) {
+          ownTrail(trailEffect, s1.number, _peOldorg, ent.origin);
+        } else if (model.flags & 0x01) { // EF_ROCKET
           trail("tr_rocket", 0, s1.number, _peOldorg, ent.origin);
           const dl = CL_AllocDlight(s1.number);
           VectorCopy(ent.origin, dl.origin);
@@ -1191,6 +1256,9 @@ function CL_LinkPacketEntities(frac: number): void {
 
     ent.forcelink = false;
 
+    const emitEffect = CL_EntityEmitEffect(s1.number);
+    if (emitEffect !== 0 && model != null) emit(emitEffect, s1.number, ent);
+
     cl_visedicts[cl_state.cl_numvisedicts] = ent;
     cl_state.cl_numvisedicts++;
   }
@@ -1206,6 +1274,27 @@ const _lpAngles = new Float32Array(3);
 const _lpFv = new Float32Array(3);
 const _lpRv = new Float32Array(3);
 const _lpUv = new Float32Array(3);
+/** Where each player was last frame, for its trail effect */
+const _lpTrailOrg = Array.from(
+  { length: MAX_SCOREBOARD },
+  () => new Float32Array(3),
+);
+
+/** A player's own trail and emit effects, as CL_LinkPacketEntities draws */
+function CL_PlayerEffects(num: number, ent: entity_t): void {
+  const old = _lpTrailOrg[num - 1];
+  const trailEffect = CL_EntityTrailEffect(num);
+  if (
+    trailEffect !== 0 && Math.abs(old[0] - ent.origin[0]) <= 128 &&
+    Math.abs(old[1] - ent.origin[1]) <= 128 &&
+    Math.abs(old[2] - ent.origin[2]) <= 128
+  ) {
+    ownTrail(trailEffect, num, old, ent.origin);
+  }
+  old.set(ent.origin);
+  const emitEffect = CL_EntityEmitEffect(num);
+  if (emitEffect !== 0) emit(emitEffect, num, ent);
+}
 
 /**
  * WinQuake/Ironwail CL_RelinkEntities lerp the view entity like any other
@@ -1355,6 +1444,8 @@ function CL_LinkPlayers(frac: number): void {
 
     // Mark as updated
     ent.msgtime = cl.mtime[0];
+
+    CL_PlayerEffects(j + 1, ent); // the view entity's too (QSS)
 
     // the player object never gets added (the local player is the camera),
     // unless the chase camera is on (cl_main.c: i == cl.viewentity && !chase_active.value).
@@ -1596,6 +1687,7 @@ export function CL_RelinkEntities(): void {
   if (usePacketEntities) {
     CL_LinkPacketEntities(frac);
   }
+  CL_EmitStatics();
 }
 
 /** Read all incoming data from the server */

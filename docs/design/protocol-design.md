@@ -477,6 +477,7 @@ Proposed first allocations (to be confirmed in the PRs that add them):
 | required | 1   | `ICAP_GAME_FIELDS`    | Profile-defined entity and player bits in use    |
 | optional | 0   | `ICAP_OPT_ENTSCALE`   | Entity scale in escapes `0x0001` and `0x0002`    |
 | optional | 1   | `ICAP_OPT_LERPFINISH` | Think intervals in escape `0x0003`               |
+| optional | 2   | `ICAP_OPT_ENTEFFECTS` | Particle effects in escapes `0x0004`, `0x0005`   |
 
 ### The escape message
 
@@ -506,6 +507,8 @@ Allocated engine escape ids:
 | `0x0001` | `ICARO_EXT_ENTSCALE`    | `ICAP_OPT_ENTSCALE`   | `[short entnum][byte scale]` pairs, before the packet entities |
 | `0x0002` | `ICARO_EXT_STATICSCALE` | `ICAP_OPT_ENTSCALE`   | `[byte scale]` for the static entity just before it            |
 | `0x0003` | `ICARO_EXT_LERPFINISH`  | `ICAP_OPT_LERPFINISH` | `[short entnum][byte time]` pairs, before the packet entities  |
+| `0x0004` | `ICARO_EXT_ENTEFFECTS`  | `ICAP_OPT_ENTEFFECTS` | `[short entnum][short trail][short emit]`, before the packet entities |
+| `0x0005` | `ICARO_EXT_STATICEFFECTS` | `ICAP_OPT_ENTEFFECTS` | `[short emit]` for the static entity just before it          |
 
 `ICAP_OPT_ENTSCALE` carries QuakeSpasm's `U_SCALE` and `B_SCALE` (`ENTSCALE_*`
 bytes, 16 is 1.0) in revision 1. The server sets it only when the progs declares
@@ -522,6 +525,12 @@ decides, as QuakeSpasm's does). `0x0003` lists every entity and player in the
 datagram that has one; an entity it doesn't list, or a datagram without it, has
 none. The one difference from QuakeSpasm is that a time that rounds to 0 is sent
 as 1.
+
+`ICAP_OPT_ENTEFFECTS` carries Quakespasm-Spiked's `traileffectnum` and
+`emiteffectnum` (the numbers `svcdp_precache` names), and the server always sets
+it. `0x0004` lists every entity and player in the datagram that has either; a
+datagram without it means none has. A static entity never moves, so `0x0005`
+gives only its emit effect.
 
 ### Entity, player and baseline extension room
 

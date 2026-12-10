@@ -482,6 +482,7 @@ export const pr_qcextensions: readonly QcExtension[] = [
   qcExtension("DP_INPUTBUTTONS", []),
   qcExtension("DP_ENT_ALPHA", [], 2),
   qcExtension("DP_ENT_SCALE", [], 3),
+  qcExtension("DP_ENT_TRAILEFFECTNUM", []),
   qcExtension("DP_QC_AUTOCVARS", []),
   qcExtension("DP_QC_ASINACOSATANATAN2TAN", [471, 472, 473, 474, 475]),
   qcExtension("DP_QC_CVAR_DEFSTRING", [482]),
@@ -516,6 +517,8 @@ export const pr_qcextensions: readonly QcExtension[] = [
     [81, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119],
     1,
   ),
+  qcExtension("FTE_PART_NAMESPACES", []),
+  qcExtension("FTE_PART_NAMESPACE_EFFECTINFO", []),
   qcExtension("FTE_QC_CHECKCOMMAND", [294]),
   qcExtension("FTE_QC_CROSSPRODUCT", []),
   qcExtension("FTE_QC_INFOKEY", [80, 81], 1),
@@ -525,6 +528,7 @@ export const pr_qcextensions: readonly QcExtension[] = [
     [221, 222, 223, 224, 225, 226, 227, 228, 229, 230],
     1,
   ),
+  qcExtension("FTE_SV_POINTPARTICLES", [335, 336, 337]),
   qcExtension("KRIMZON_SV_PARSECLIENTCOMMAND", [440, 441, 442]),
 ];
 

@@ -88,8 +88,12 @@ export const ICAP_OPT_ENTSCALE = 1 << 0;
 // Optional word 0, bit 1: think intervals other than 0.1 s (Fitz's
 // U_LERPFINISH) in ICARO_EXT_LERPFINISH messages. The server always sets it.
 export const ICAP_OPT_LERPFINISH = 1 << 1;
+// Optional word 0, bit 2: entities' particle effects (QuakeSpasm-Spiked's
+// UF_TRAILEFFECT) in ICARO_EXT_ENTEFFECTS and ICARO_EXT_STATICEFFECTS
+// messages. The server always sets it.
+export const ICAP_OPT_ENTEFFECTS = 1 << 2;
 export const ICAP_OPTIONAL_KNOWN = Object.freeze([
-  ICAP_OPT_ENTSCALE | ICAP_OPT_LERPFINISH,
+  ICAP_OPT_ENTSCALE | ICAP_OPT_LERPFINISH | ICAP_OPT_ENTEFFECTS,
 ]);
 
 // Ironwail protocol.h: FitzQuake's and RMQ's protocols. The client reads
@@ -375,6 +379,15 @@ export const ICARO_EXT_STATICSCALE = 0x0002;
 // before svc_packetentities, and an entity it doesn't list, or a datagram
 // without it, has the 0.1 s the client assumes. The byte is never 0.
 export const ICARO_EXT_LERPFINISH = 0x0003;
+// ICARO_EXT_ENTEFFECTS, with ICAP_OPT_ENTEFFECTS: [short entnum] [short
+// trail] [short emit] for every entity and player sent with a .traileffectnum
+// or .emiteffectnum, the numbers svcdp_precache names. The whole state, like
+// ICARO_EXT_ENTSCALE: written before svc_packetentities.
+export const ICARO_EXT_ENTEFFECTS = 0x0004;
+// ICARO_EXT_STATICEFFECTS, with ICAP_OPT_ENTEFFECTS: [short emit] for the
+// static entity just before it (it never moves, so it has no trail), sent only
+// when it has one
+export const ICARO_EXT_STATICEFFECTS = 0x0005;
 
 // The 1015 revision 0 numbers, for demos recorded before the versioned hello
 export const svc_playerinfo_rev0 = 42;

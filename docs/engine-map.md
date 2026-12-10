@@ -150,7 +150,7 @@ gl_model.c row.
 | not ported | cl_nopext | cl_nopext. | Not in src/. |
 | not ported | pr_ext.c | multicast, registercvar, forceinfokey, and globalstat. | Not in the builtin set. infokey (#80, as QSS) and infokeyf are in pr_cmds.ts. |
 | not ported | pr_ext.c | checkbuiltin and builtin_find. | Not in the builtin set. |
-| partial | r_part_fte.c | effectinfo .cfg particle scripts and r_particledesc. | part_script.ts, part_effectinfo.ts and r_part_script.ts: r_part configs, DarkPlaces effectinfo.txt, rain, snow, temp entities, model trails, particleeffectnum, pointparticles and trailparticles. No beams or decals. |
+| partial | r_part_fte.c | effectinfo .cfg particle scripts and r_particledesc. | part_script.ts, part_effectinfo.ts and r_part_script.ts: r_part configs, DarkPlaces effectinfo.txt, rain, snow, temp entities, model trails, particleeffectnum, pointparticles, trailparticles and entity trail and emit effects. No beams or decals. |
 | not ported | menu.c | MenuQC, a third VM (cls.menu_qcvm, m_draw, m_toggle). | No menu_qcvm in src/. |
 | not ported | fs_zip.c | pakN.pk3, .kpf, and zip mounts. | pak.ts is .pak only. The QuakeEX.kpf loc fallback is already the sezero QuakeSpasm partial. This row is the general archive mount. |
 | not ported | snd_voip.c | Opus voice and PEXT2_VOICECHAT. | Not in src/. |

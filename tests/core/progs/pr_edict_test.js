@@ -11,6 +11,7 @@ import {
   ED_ParseEdict,
   ED_ParseEpair,
   ED_ParseGlobals,
+  ED_Write,
   PR_AllocEdicts,
   PR_LoadProgs,
 } from "../../../src/core/progs/pr_edict.ts";
@@ -28,6 +29,8 @@ import {
 } from "../../../src/core/progs/progs.ts";
 import * as pr from "../../../src/core/progs/progs.ts";
 import { server_context } from "../../../src/core/host/server_context.ts";
+// registers the effect keys' hook
+import "../../../src/core/server/pr_particles.ts";
 import {
   ddef_t,
   DEF_SAVEGLOBAL,
@@ -548,4 +551,23 @@ Deno.test("saved floats are written as %f and read back", () => {
     const back = value === 1e-7 ? 0 : Math.fround(value);
     assertEqual(Object.is(accessor.getFloat(0), back), true, "read " + text);
   }
+});
+
+Deno.test("a savegame keeps effect numbers for progs without the fields", () => {
+  withVM(() => {
+    const edicts = PR_AllocEdicts(3, 8);
+    server_context.sv = { edicts };
+    ED_ParseEdict('"traileffectnum" "3" "emiteffectnum" "4" }', edicts[1]);
+    const lines = [];
+    qcvm.pr_fielddefs = [{ type: 0, ofs: 0, s_name: 0 }];
+    ED_Write(lines, edicts[1]);
+    assertEqual(
+      lines.join(" "),
+      '{ "traileffectnum" "3" "emiteffectnum" "4" }',
+      "written",
+    );
+    ED_ParseEdict(lines.slice(1).join("\n"), edicts[2]);
+    assertEqual(edicts[2].traileffectnum, 3, "read back");
+    assertEqual(edicts[2].emiteffectnum, 4, "read back");
+  });
 });

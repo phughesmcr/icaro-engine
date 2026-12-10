@@ -34,7 +34,7 @@ import {
 } from "../progs/progs.ts";
 import type { GameModule } from "../game/game_module.ts";
 import { pr_checkextension } from "../progs/pr_builtins.ts";
-import { pr_extfields } from "../progs/pr_edict.ts";
+import { ED_FindFieldOffset, pr_extfields } from "../progs/pr_edict.ts";
 import { PR_ExecuteProgram } from "../progs/pr_exec.ts";
 import { qcvm } from "../progs/progs_state.ts";
 import {
@@ -417,6 +417,27 @@ export function SV_RunThink(ent: edict_t): boolean {
   globals.other = EDICT_TO_PROG(sv.edicts![0]);
   PR_ExecuteProgram(ent.v.think);
   return !ent.free;
+}
+
+/**
+ * Not in id's: an entity with a `.customphysics` function runs it in place of
+ * its movetype's physics. True if it did.
+ * @see Quakespasm-Spiked Quake/sv_phys.c SV_Physics
+ * @see FTEQW engine/server/sv_phys.c WPhys_RunEntity
+ */
+function SV_RunCustomPhysics(ent: edict_t, field: number): boolean {
+  if (field < 0) {
+    return false;
+  }
+  const func = ent._fieldAccessor.getInt32(field);
+  if (func === 0) {
+    return false;
+  }
+  const globals = PR_GlobalStruct();
+  globals.time = sv.time;
+  globals.self = EDICT_TO_PROG(ent);
+  PR_ExecuteProgram(func);
+  return true;
 }
 
 /** Two entities have touched, so run their touch functions */
@@ -1433,8 +1454,14 @@ export function SV_Physics_Client(ent: edict_t, num: number): void {
   SV_CheckVelocity(ent);
 
   // decide which move function to call
-  const movetype = SV_MoveType(ent.v.movetype);
+  const movetype =
+    SV_RunCustomPhysics(ent, ED_FindFieldOffset("customphysics")) ?
+      null :
+      SV_MoveType(ent.v.movetype);
   switch (movetype) {
+    case null:
+      break;
+
     case MOVETYPE_NONE:
       if (!SV_RunThink(ent)) {
         return;
@@ -1791,6 +1818,8 @@ export function SV_Physics(): void {
     svs.maxclients + 1 :
     sv.num_edicts;
 
+  const customphysics = ED_FindFieldOffset("customphysics");
+
   let ent = sv.edicts![0];
   for (let i = 0; i < entity_cap; i++, ent = NEXT_EDICT(ent)) {
     if (ent.free) {
@@ -1808,6 +1837,8 @@ export function SV_Physics(): void {
       if (!svs.clients[i - 1].runs_moves) {
         SV_Physics_Client(ent, i);
       }
+    } else if (SV_RunCustomPhysics(ent, customphysics)) {
+      // QuakeC did the moving
     } else if (ent.v.movetype === MOVETYPE_PUSH) {
       SV_Physics_Pusher(ent);
     } else if (ent.v.movetype === MOVETYPE_NONE) {

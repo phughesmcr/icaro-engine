@@ -34,10 +34,16 @@ const {
   PF_particleeffectnum,
   PF_pointparticles,
   PF_trailparticles,
+  SV_EmitEffect,
+  SV_ParseEffectKey,
+  SV_TrailEffect,
   SV_LoadParticlePrecaches,
   SV_SaveParticlePrecaches,
   SV_SendParticlePrecaches,
 } = await import("../../../src/core/server/pr_particles.ts");
+const { PR_AllocEdicts, pr_extfields } = await import(
+  "../../../src/core/progs/pr_edict.ts"
+);
 const { MAX_PARTICLETYPES } = await import(
   "../../../src/core/common/engine_defs.ts"
 );
@@ -270,5 +276,36 @@ Deno.test("trailparticles draws along the line, in either argument order", () =>
     parse(sv.datagram);
     assert(particles.count >= 10, "one every 10 units");
     assertNear(particles.org[3 * (particles.count - 1)], 95, 15, "to the end");
+  }
+});
+
+Deno.test("a map's effect keys name effects and a save's give numbers", () => {
+  const ed = PR_AllocEdicts(2, 8)[1];
+  const saved = [pr_extfields.traileffectnum, pr_extfields.emiteffectnum];
+  try {
+    pr_extfields.traileffectnum = pr_extfields.emiteffectnum = -1;
+    level(ss_loading);
+    assert(SV_ParseEffectKey(ed, "traileffect", "spark.puff"), "taken");
+    assert(SV_ParseEffectKey(ed, "emiteffect", "TE_PUFF"), "taken");
+    assertEqual(sv.particle_precache[1], "spark.puff", "precached");
+    assertEqual([SV_TrailEffect(ed), SV_EmitEffect(ed)].join(), "1,2");
+    assert(!SV_ParseEffectKey(ed, "message", "hi"), "another key");
+
+    SV_ParseEffectKey(ed, "emiteffectnum", "6");
+    assertEqual(SV_EmitEffect(ed), 6, "by number");
+    SV_ParseEffectKey(ed, "emiteffectnum", String(MAX_PARTICLETYPES));
+    assertEqual(SV_EmitEffect(ed), 0, "out of range");
+
+    // the progs' own field holds it when there is one
+    pr_extfields.traileffectnum = 3;
+    SV_ParseEffectKey(ed, "traileffectnum", "4");
+    assertEqual(ed._fieldAccessor.getFloat(3), 4, "in the field");
+    assertEqual(SV_TrailEffect(ed), 4, "read back");
+
+    // names mean nothing once the level runs
+    sv.state = ss_active;
+    assert(!SV_ParseEffectKey(ed, "traileffect", "spark.puff"), "not loading");
+  } finally {
+    [pr_extfields.traileffectnum, pr_extfields.emiteffectnum] = saved;
   }
 });
