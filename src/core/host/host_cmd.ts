@@ -143,6 +143,12 @@ import { mod_alias, type model_t } from "../model/mod_types.ts";
 import { Mod_Extradata, Mod_ForName, Mod_Print } from "../model/model.ts";
 import { Host_CommandClient, host_state } from "./host_state.ts";
 import { localClient } from "./local_client.ts";
+import {
+  localServerCommandText,
+  localServerForward,
+  type LocalServerLink,
+  localServerLink,
+} from "./local_server.ts";
 import { PR_GlobalStruct, qcvm } from "../progs/progs_state.ts";
 import { cmd_state } from "../console/cmd_state.ts";
 import { keyState } from "../keys/key_state.ts";
@@ -205,6 +211,32 @@ function Host_Autosave() {
 function SCR_BeginLoadingPlaque() {
   const client = game_client_state.client;
   if (client !== null) client.beginLoadingPlaque();
+}
+
+/** gl_screen.c SCR_EndLoadingPlaque, through the game client if there is one */
+function SCR_EndLoadingPlaque() {
+  const client = game_client_state.client;
+  if (client !== null) client.endLoadingPlaque();
+}
+
+/**
+ * Web-only: on a page whose server runs in a Worker, the server half of map
+ * and load runs there; once it has spawned, the client connects as it does
+ * after SV_SpawnServer here. A server that didn't spawn takes the plaque
+ * down, as a failed connect does (docs/design/server-worker.md, Failure).
+ */
+function Host_SpawnInWorker(
+  link: LocalServerLink,
+  mapfile: string,
+  save: { readonly key: string; readonly value: string } | null,
+): void {
+  link.spawn(localServerCommandText(), mapfile, save, (spawned) => {
+    if (spawned === true) {
+      Cbuf_AddText("connect local\n");
+    } else {
+      SCR_EndLoadingPlaque();
+    }
+  });
 }
 
 // Host_InitCommands
@@ -890,6 +922,17 @@ function Host_Map_f() {
     cls.mapstring += "\n";
   }
 
+  const link = localServerLink();
+  if (link !== null && clhost !== null) {
+    const cls = clhost.cls;
+    cls.spawnparms = "";
+    for (let i = 2; i < Cmd_Argc(); i++) {
+      cls.spawnparms += Cmd_Argv(i) + " ";
+    }
+    Host_SpawnInWorker(link, filename, null);
+    return;
+  }
+
   svs.serverflags = 0; // haven't completed an episode yet
 
   SV_SpawnServer(name);
@@ -971,6 +1014,7 @@ function Host_AutoLoad(command: string): boolean {
 }
 
 function Host_Changelevel_f() {
+  if (localServerForward()) return; // web-only: a server in a Worker
   if (Cmd_Argc() !== 2) {
     Con_Printf("changelevel <levelname> : continue game on a new level\n");
     return;
@@ -1028,6 +1072,7 @@ function Host_Changelevel_f() {
 
 /** Restarts the current server for a dead player */
 function Host_Restart_f() {
+  if (Host_DemoPlayback() === false && localServerForward()) return; // web-only
   if (Host_DemoPlayback() || !sv.active) {
     return;
   }
@@ -1745,7 +1790,8 @@ function Host_Kick_f() {
 }
 
 const SAVEGAME_VERSION = 5;
-const SAVE_STORAGE_PREFIX = "quake_save_";
+/** The localStorage key prefix of a save slot (a server Worker's too) */
+export const SAVE_STORAGE_PREFIX = "quake_save_";
 /** Ironwail host.c Host_CheckAutosave's save folder */
 const AUTOSAVE_DIR = "autosave/";
 
@@ -1793,6 +1839,7 @@ function Host_SavegameComment() {
 
 function Host_Savegame_f() {
   if (cmd_state.cmd_source !== src_command) return;
+  if (localServerForward()) return; // web-only: a server in a Worker
 
   const refusal = Host_SaveRefusal();
   if (refusal !== null) {
@@ -1937,9 +1984,13 @@ function Host_WriteSave(name: string): boolean {
 // into the reserved slot "autosave", which the s0-s11 menu slots never touch.
 // It uses the refusals of Host_Savegame_f but prints nothing, and it is
 // synchronous (localStorage), so it finishes inside the event. Returns true if
-// a save was written.
+// a save was written. A server in a Worker saves after the event (false
+// here), and its answer writes the record.
+// the map of the autosave this page wrote, "" for none
 let autosave_last_name = "";
-let autosave_last_time = -1;
+// the server's record of the moment it saved, for the server half
+let autosave_saved_name = "";
+let autosave_saved_time = -1;
 
 export function Host_AutoSave() {
   if (web_autosave.value === 0) return false;
@@ -1951,37 +2002,62 @@ export function Host_AutoSave() {
   if (
     cls.state !== ca_connected || cls.signon !== SIGNONS || cls.demoplayback
   ) return false;
-  if (sv.active !== true || svs.clients.length === 0) {
+
+  // Web-only: a server in a Worker saves, and says so once it has. A page
+  // that is going away may not hear back (docs/design/server-worker.md).
+  const link = localServerLink();
+  if (link !== null) {
+    link.autosave((map) => {
+      if (map !== null) Host_AutoSaveWritten(map);
+    });
     return false;
+  }
+
+  if (Host_AutoSaveServer() !== "written") return false;
+  Host_AutoSaveWritten(sv.name);
+  return true;
+}
+
+/**
+ * Host_AutoSave's server half, also run by a server in a Worker: "written"
+ * when it saved the game into the autosave slot, "same" when the slot
+ * already holds this moment (visibilitychange and pagehide both fire), null
+ * when the game can't be saved.
+ */
+export function Host_AutoSaveServer(): "written" | "same" | null {
+  if (sv.active !== true || svs.clients.length === 0) {
+    return null;
   }
   if (svs.clients[0].active !== true || svs.clients[0].spawned !== true) {
-    return false;
+    return null;
   }
 
-  if (Host_SaveRefusal() !== null) return false;
-  if (Host_SaveDeadRefusal() !== null) return false;
+  if (Host_SaveRefusal() !== null) return null;
+  if (Host_SaveDeadRefusal() !== null) return null;
 
   // visibilitychange and pagehide both fire: don't write the same moment twice
-  if (sv.name === autosave_last_name && sv.time === autosave_last_time) {
-    return false;
+  if (sv.name === autosave_saved_name && sv.time === autosave_saved_time) {
+    return "same";
   }
 
-  const autosave = clhost.autosave;
-  const slot = autosave !== null ? autosave.AUTOSAVE_SLOT : AUTOSAVE_SLOT;
-  if (Host_StoreSave(slot) !== true) return false;
+  if (Host_StoreSave(AUTOSAVE_SLOT) !== true) return null;
   Host_RequestPersistentStorage();
   // if that took the room of the save death would load, load this newer one
   if (
     sv.lastsave.startsWith(AUTOSAVE_DIR) &&
     Storage_GetSetting(SAVE_STORAGE_PREFIX + sv.lastsave) === null
-  ) sv.lastsave = slot;
+  ) sv.lastsave = AUTOSAVE_SLOT;
 
-  autosave_last_name = sv.name;
-  autosave_last_time = sv.time;
-  if (autosave !== null) {
-    autosave.Autosave_WriteMeta(Date.now(), sv.name);
-  }
-  return true;
+  autosave_saved_name = sv.name;
+  autosave_saved_time = sv.time;
+  return "written";
+}
+
+/** The autosave slot now holds a game on map: the page's record of it */
+function Host_AutoSaveWritten(map: string): void {
+  autosave_last_name = map;
+  const autosave = Host_Autosave();
+  if (autosave !== null) autosave.Autosave_WriteMeta(Date.now(), map);
 }
 
 /**
@@ -1996,7 +2072,8 @@ export function Host_AutosaveVisible() {
     autosave.Autosave_Consume();
   }
   autosave_last_name = "";
-  autosave_last_time = -1;
+  autosave_saved_name = "";
+  autosave_saved_time = -1;
 }
 
 // Host_MaybeOfferContinue
@@ -2074,7 +2151,9 @@ function Host_Loadgame_f() {
 
   const name = Cmd_Argv(1);
 
-  Con_Printf("Loading game from %s...\n", name);
+  // web-only: a server in a Worker loads it, and says so
+  const link = localServerLink();
+  if (link === null) Con_Printf("Loading game from %s...\n", name);
 
   const saveData = Storage_GetSetting(SAVE_STORAGE_PREFIX + name);
 
@@ -2138,6 +2217,14 @@ function Host_Loadgame_f() {
   }
 
   if (clhost !== null) clhost.CL_Disconnect();
+
+  if (link !== null) {
+    Host_SpawnInWorker(link, mapfilename, {
+      key: SAVE_STORAGE_PREFIX + name,
+      value: saveData,
+    });
+    return;
+  }
 
   SV_SpawnServer(mapname);
 

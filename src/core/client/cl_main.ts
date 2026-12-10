@@ -361,7 +361,7 @@ export function CL_Disconnect(retry = false): void {
     }
 
     cls.state = ca_disconnected;
-    if (sv.active) {
+    if (localServer().active) {
       Host_ShutdownServer(false);
     }
   }
@@ -393,7 +393,7 @@ export function CL_Disconnect(retry = false): void {
 export function CL_Disconnect_f(): void {
   CL_Disconnect();
   CLR_Cancel(); // web-only: also covers a retry waiting after a lost connection
-  if (sv.active) {
+  if (localServer().active) {
     Host_ShutdownServer(false);
   }
 

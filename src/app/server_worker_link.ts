@@ -1,0 +1,386 @@
+// Origin: Icaro
+/**
+ * The page's side of a server in a Worker (docs/design/server-worker.md):
+ * starts server_worker.ts over the page's mounts and, once it is ready,
+ * puts a MessagePort driver in loopback's place, installs the localServer()
+ * view and link the client and the host commands use, ticks the Worker's
+ * clock from Host_Frame, mirrors cvars both ways, prints the Worker's
+ * console text and keeps the save slots it writes. A Worker that doesn't
+ * start leaves the page to run the server itself.
+ *
+ * Touches no DOM, so the headless host (headless_host.ts) and its tests run
+ * it too.
+ *
+ * @module
+ */
+
+import { Con_Printf } from "../core/common/con_print.ts";
+import { Cbuf_AddText } from "../core/console/cmd.ts";
+import {
+  Cvar_FindVar,
+  Cvar_Set,
+  Cvar_SetChangeListener,
+  Cvar_SortedList,
+  type cvar_t,
+} from "../core/console/cvar.ts";
+import { Host_SetWorkerTicker } from "../core/host/host.ts";
+import { SAVE_STORAGE_PREFIX } from "../core/host/host_cmd.ts";
+import { localClient } from "../core/host/local_client.ts";
+import {
+  type LocalServer,
+  type LocalServerLink,
+  setLocalServerLink,
+} from "../core/host/local_server.ts";
+import { NET_SetLocalDriver } from "../core/net/net_main.ts";
+import {
+  createMsgPortDriver,
+  type MsgPortDriver,
+} from "../platform/net/net_msgport.ts";
+import {
+  Storage_GetSetting,
+  Storage_ListSettingKeys,
+  Storage_RemoveSetting,
+  Storage_SetSetting,
+} from "../platform/ports/storage_port.ts";
+import {
+  type SW_Init,
+  type SW_Mount,
+  type SW_PageMessage,
+  SW_READY_TIMEOUT_MS,
+  type SW_WorkerMessage,
+} from "./server_worker_protocol.ts";
+
+/** What the page mounted, for the Worker to mount the same. */
+export interface ServerWorkerMounts {
+  /** The page's URL, which relative pak URLs resolve against ("" in Deno) */
+  readonly baseURL: string;
+  /** com_argv */
+  readonly argv: readonly string[];
+  /** The game module the page chose */
+  readonly game: string;
+  readonly mounts: readonly SW_Mount[];
+  readonly userPaks: ReadonlyMap<string, Blob>;
+  readonly userFiles: ReadonlyMap<string, Blob>;
+  readonly looseDirs: readonly string[];
+}
+
+/** A started Worker, ready for the page's Host_Init. */
+export interface ServerWorker {
+  /** Before Host_Init: the driver, the view and link, the ticker. */
+  install(): void;
+  /** After Host_Init: sends every cvar, and each change from then on. */
+  afterHostInit(): void;
+  /** Ends the Worker and puts the server in this thread back (tests). */
+  stop(): void;
+}
+
+/** The server in the Worker, as its `status` messages say. */
+const workerServer: { -readonly [K in keyof LocalServer]: LocalServer[K] } = {
+  active: false,
+  name: "",
+  maxClients: 1,
+  maxClientsLimit: 4,
+  spawnCount: 0,
+  activeClients: 0,
+};
+
+/**
+ * Starts the server Worker and resolves once it is ready, or with null when
+ * it can't start (no Worker, a CSP refusal, an error or no answer within
+ * SW_READY_TIMEOUT_MS), saying why on the console.
+ */
+export async function ServerWorker_Start(
+  mounted: ServerWorkerMounts,
+): Promise<ServerWorker | null> {
+  let worker: Worker;
+  try {
+    worker = new Worker(new URL("./server_worker.ts", import.meta.url), {
+      type: "module",
+    });
+  } catch (e) {
+    Con_Printf("Server Worker unavailable: %s\n", errorText(e));
+    return null;
+  }
+
+  const channel = new MessageChannel();
+  let onWorkerMessage: (message: SW_WorkerMessage) => void = () => {};
+  const driver = createMsgPortDriver({
+    side: "client",
+    port: channel.port1,
+    onControl: (data) => onWorkerMessage(data as SW_WorkerMessage),
+  });
+
+  const saves: [string, string][] = [];
+  for (const key of Storage_ListSettingKeys()) {
+    if (key.startsWith(SAVE_STORAGE_PREFIX) === false) continue;
+    const value = Storage_GetSetting(key);
+    if (value !== null) saves.push([key, value]);
+  }
+
+  const init: SW_Init = {
+    t: "init",
+    port: channel.port2,
+    baseURL: mounted.baseURL,
+    argv: mounted.argv,
+    game: mounted.game,
+    mounts: mounted.mounts,
+    userPaks: mounted.userPaks,
+    userFiles: mounted.userFiles,
+    looseDirs: mounted.looseDirs,
+    saves,
+  };
+
+  const failure = await new Promise<string | null>((resolve) => {
+    const timer = setTimeout(
+      () => resolve("no answer in " + SW_READY_TIMEOUT_MS / 1000 + " s"),
+      SW_READY_TIMEOUT_MS,
+    );
+    const settle = (why: string | null) => {
+      clearTimeout(timer);
+      worker.onerror = null;
+      resolve(why);
+    };
+    worker.onerror = (event) => {
+      event.preventDefault();
+      settle(event.message !== "" ? event.message : "it failed to load");
+    };
+    // The driver listens from the page's NET_Init, which replaces this
+    channel.port1.onmessage = (event: MessageEvent) => {
+      const message = event.data as SW_WorkerMessage;
+      if (message.t === "ready") settle(null);
+      else if (message.t === "failed") settle(message.message);
+    };
+    try {
+      worker.postMessage(init, [channel.port2]);
+    } catch (e) {
+      settle(errorText(e));
+    }
+  });
+
+  if (failure !== null) {
+    Con_Printf("Server Worker didn't start (%s): ", failure);
+    Con_Printf("the server runs on the page\n");
+    worker.terminate();
+    channel.port1.close();
+    return null;
+  }
+
+  return createServerWorker(worker, driver, channel.port1, (handler) => {
+    onWorkerMessage = handler;
+  });
+}
+
+function errorText(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
+}
+
+function createServerWorker(
+  worker: Worker,
+  driver: MsgPortDriver,
+  port: MessagePort,
+  listen: (handler: (message: SW_WorkerMessage) => void) => void,
+): ServerWorker {
+  // spawn and shutdown requests, counted: a status follows one of them
+  let requestId = 0;
+  let spawnDone: { id: number; done: (spawned: boolean) => void } | null =
+    null;
+  let autosaveId = 0;
+  const autosaveDone = new Map<number, (map: string | null) => void>();
+  // the Worker stopped after it started: nothing more runs there
+  let stopped = false;
+  // while a change from the Worker is applied: not sent back
+  let mirroring = false;
+
+  // Ticks wait for the Worker's tock, adding up the time meanwhile (a map
+  // loading there holds them back), so a slow frame there isn't followed by
+  // a burst of them; at most _Host_FilterTime's 0.1 s at once
+  let tickTime = 0;
+  let tickAwaited = false;
+  const tickClient = {
+    inGame: false,
+    signedOn: false,
+    intermission: 0,
+    levelName: "",
+    killedMonsters: 0,
+    totalMonsters: 0,
+  };
+  // one object, posted (copied) each tick
+  const tickMessage = { t: "tick" as const, frametime: 0, client: tickClient };
+
+  const post = (message: SW_PageMessage): void => {
+    driver.postControl(message);
+  };
+
+  const sendTick = (): void => {
+    const client = localClient();
+    tickClient.inGame = client.inGame;
+    tickClient.signedOn = client.signedOn;
+    tickClient.intermission = client.intermission;
+    tickClient.levelName = client.levelName;
+    tickClient.killedMonsters = client.killedMonsters;
+    tickClient.totalMonsters = client.totalMonsters;
+    tickMessage.frametime = tickTime > 0.1 ? 0.1 : tickTime;
+    tickTime = 0;
+    tickAwaited = true;
+    post(tickMessage);
+  };
+
+  const ticker = (frametime: number): void => {
+    if (stopped === true) return;
+    tickTime += frametime;
+    if (tickAwaited === false) sendTick();
+  };
+
+  const serverStopped = (why: string): void => {
+    if (stopped === true) return;
+    stopped = true;
+    Con_Printf("The server Worker stopped (%s); reload to play\n", why);
+    const wasActive = workerServer.active;
+    workerServer.active = false;
+    workerServer.name = "";
+    workerServer.activeClients = 0;
+    if (wasActive === true) Cbuf_AddText("disconnect\n");
+    const pending = spawnDone;
+    spawnDone = null;
+    if (pending !== null) pending.done(false);
+  };
+
+  const link: LocalServerLink = {
+    rooms: false,
+    command(text) {
+      if (stopped === true) {
+        Con_Printf("The server Worker stopped; reload to play\n");
+        return;
+      }
+      post({ t: "cmd", text });
+    },
+    spawn(text, mapfile, save, done) {
+      if (stopped === true) {
+        Con_Printf("The server Worker stopped; reload to play\n");
+        done(false);
+        return;
+      }
+      const id = ++requestId;
+      spawnDone = { id, done };
+      post({ t: "spawn", id, text, mapfile, save });
+    },
+    shutdown(crash) {
+      if (stopped === true) return;
+      const id = ++requestId;
+      spawnDone = null;
+      // at once: the client reads this before the Worker answers
+      workerServer.active = false;
+      workerServer.name = "";
+      workerServer.activeClients = 0;
+      post({ t: "shutdown", id, crash });
+    },
+    autosave(done) {
+      if (stopped === true) {
+        done(null);
+        return;
+      }
+      const id = ++autosaveId;
+      autosaveDone.set(id, done);
+      post({ t: "autosave", id });
+    },
+  };
+
+  const setCvar = (name: string, value: string): void => {
+    const variable = Cvar_FindVar(name);
+    if (variable === null || variable.string === value) return;
+    mirroring = true;
+    try {
+      Cvar_Set(name, value);
+    } finally {
+      mirroring = false;
+    }
+  };
+
+  const onMessage = (message: SW_WorkerMessage): void => {
+    switch (message.t) {
+      case "tock":
+        tickAwaited = false;
+        return;
+      case "print":
+        Con_Printf("%s", message.text);
+        return;
+      case "cvar":
+        setCvar(message.name, message.value);
+        return;
+      case "status": {
+        // one sent before the page's latest request is out of date
+        if (message.id !== requestId) return;
+        const status = message.status;
+        workerServer.active = status.active;
+        workerServer.name = status.name;
+        workerServer.maxClients = status.maxClients;
+        workerServer.maxClientsLimit = status.maxClientsLimit;
+        workerServer.spawnCount = status.spawnCount;
+        workerServer.activeClients = status.activeClients;
+        return;
+      }
+      case "spawned": {
+        const pending = spawnDone;
+        if (pending === null || pending.id !== message.id) return;
+        spawnDone = null;
+        pending.done(message.ok);
+        return;
+      }
+      case "storage":
+        if (message.value === null) {
+          Storage_RemoveSetting(message.key);
+        } else if (Storage_SetSetting(message.key, message.value) === false) {
+          Con_Printf("ERROR: couldn't save (localStorage full?).\n");
+        }
+        return;
+      case "autosaved": {
+        const done = autosaveDone.get(message.id);
+        if (done === undefined) return;
+        autosaveDone.delete(message.id);
+        done(message.map);
+        return;
+      }
+      case "failed":
+        serverStopped(message.message);
+        return;
+      case "ready":
+        return;
+    }
+  };
+
+  const cvarChanged = (variable: cvar_t): void => {
+    if (mirroring === false && stopped === false) {
+      post({ t: "cvar", name: variable.name, value: variable.string });
+    }
+  };
+
+  return {
+    install() {
+      NET_SetLocalDriver(driver);
+      setLocalServerLink(workerServer, link);
+      Host_SetWorkerTicker(ticker);
+      worker.onerror = (event) => {
+        event.preventDefault();
+        serverStopped(event.message !== "" ? event.message : "an error");
+      };
+      listen(onMessage);
+    },
+    afterHostInit() {
+      const list: [string, string][] = [];
+      for (const variable of Cvar_SortedList()) {
+        list.push([variable.name, variable.string]);
+      }
+      post({ t: "cvars", list });
+      Cvar_SetChangeListener(cvarChanged);
+    },
+    stop() {
+      stopped = true;
+      Cvar_SetChangeListener(null);
+      Host_SetWorkerTicker(null);
+      setLocalServerLink(null, null);
+      NET_SetLocalDriver(null);
+      worker.terminate();
+      port.close();
+    },
+  };
+}

@@ -96,6 +96,7 @@ import {
   SV_Server,
   SV_ServerStatic,
 } from "../host/server_context.ts";
+import { localServerCommand } from "../host/local_server.ts";
 
 // Module state
 
@@ -1106,10 +1107,11 @@ export function PR_Init(progs: ProgsProfile): void {
   pr_profile.headerCrc = progs.headerCrc;
   pr_profile.initProgsBuiltins = progs.initProgsBuiltins;
 
-  Cmd_AddCommand("edict", ED_PrintEdict_f);
-  Cmd_AddCommand("edicts", ED_PrintEdicts);
-  Cmd_AddCommand("edictcount", ED_Count);
-  Cmd_AddCommand("profile", PR_Profile_f);
+  // Web-only: with the server in a Worker they print its edicts, there
+  Cmd_AddCommand("edict", localServerCommand(ED_PrintEdict_f));
+  Cmd_AddCommand("edicts", localServerCommand(ED_PrintEdicts));
+  Cmd_AddCommand("edictcount", localServerCommand(ED_Count));
+  Cmd_AddCommand("profile", localServerCommand(PR_Profile_f));
 
   Cvar_RegisterVariable(nomonsters);
   Cvar_RegisterVariable(gamecfg);
