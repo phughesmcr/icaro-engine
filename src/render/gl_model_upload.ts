@@ -6,6 +6,7 @@
 // Three.js textures, the sky layers, warp polygons (gl_warp.ts), alias
 // display lists (gl_mesh.ts) and MD5 meshes (gl_md5.ts).
 
+import { BSPVERSION_QUAKE64 } from "../core/model/bspfile.ts";
 import * as THREE from "three";
 import {
   gl_texture_anisotropy,
@@ -250,6 +251,8 @@ export function R_InitSky(tx: texture_t): void {
     width: tx.width,
     height: tx.height,
     name: tx.name,
+    // QuakeSpasm Mod_LoadTextures: Sky_LoadTextureQ64 for a Quake 64 map
+    quake64: loadmodel !== null && loadmodel.bspversion === BSPVERSION_QUAKE64,
   };
   const result = R_InitSky_warp(mt, d_8to24table);
   if (result === null) {

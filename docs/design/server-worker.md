@@ -2,9 +2,11 @@
 
 Design notes, 2026-12-10, against `dev` at `ed534fa` (the #796 merge). Status:
 approved by the maintainer on 2026-12-10, with option (a) for single-player
-timing and a host client that lerps without prediction (see Timing). PR 1, the
-seams, is built; the Worker is not. Option B of `browser-hosted-rooms.md`
-("Where the host's server runs"), for single player as well as rooms.
+timing and a host client that lerps without prediction (see Timing). Built:
+the seams (**Done (#799)**), the port driver (**Done (#800)**) and the engine
+hooks the Worker needs (PR 3a); the Worker itself is not. Option B of
+`browser-hosted-rooms.md` ("Where the host's server runs"), for single player
+as well as rooms.
 
 ## Today
 
@@ -62,23 +64,32 @@ browser) falls back to it. One flag, read once at start: the cvar
 
 `net_drivers[0]` stays "the local connection", with `net_loop.ts`'s semantics,
 so `connect local`, `Loop_SearchForHosts` and every `sock.driver === 0` check
-keep working. In Worker mode the page and the Worker each register a port
-driver (`src/core/net/net_port.ts`) in its place:
+keep working. In Worker mode the page and the Worker each put one end of a
+MessagePort driver (`src/platform/net/net_msgport.ts`, **Done (#800)**) in
+its place with `NET_SetLocalDriver` (`net_main.ts`), before `NET_Init`;
+`NET_IsLocalClientSocket` and `NET_IsLocalServerSocket` then ask it instead
+of `Loop_IsClientSocket` and `Loop_IsServerSocket`:
 
 - The page's `Connect("local")` returns a qsocket at once and posts a
   `connect` on the port. The Worker's `CheckNewConnections` accepts it, as
   `Loop_CheckNewConnections` does once a server is up. A `connect` that comes
   before `map` has spawned waits in the Worker's queue; the port is ordered.
-- Messages are `{ reliable, bytes }` with the bytes in a pooled `ArrayBuffer`,
-  transferred and handed back once read, so the steady state allocates no
-  buffers (Golden Rule #4; `postMessage` itself allocates its envelope, which
-  no Web API avoids without `SharedArrayBuffer`, and the site isn't
-  cross-origin isolated).
-- `CanSendMessage` follows loopback: a reliable message waits until the other
-  side has read the last one (an `ack` on the port). Unreliable messages are
-  never dropped, as with loopback.
-- `Close` posts `close`; the other side sees `-1` from `GetMessage`, as from a
-  closed loopback.
+- Messages go in a pooled `ArrayBuffer`, transferred and handed back once
+  read, so the steady state allocates no buffers (Golden Rule #4;
+  `postMessage` itself allocates its envelope, which no Web API avoids
+  without `SharedArrayBuffer`, and the site isn't cross-origin isolated).
+- Flow follows loopback: a reliable message waits until the other side has
+  read the last one, and an unreliable one waits (send returns 0) while the
+  other side holds `NET_MAXMESSAGE + 4` bytes unread. What has been read is
+  known only when the other side says so, and at most 16 messages may be
+  unread, so a stalled reader doesn't make the sender allocate.
+- `Close` posts `close`; the other side reads what was queued, then nothing
+  (0, as `Loop_GetMessage` once its peer has gone), and its sends fail. So a
+  Worker that fails or dies says so in a control message, not through the
+  connection.
+- The page sends the Worker its end in `init` as a `MessageChannel` port,
+  not on the Worker itself: a port holds what arrives until the driver
+  listens, which is only once `NET_Init` runs, after the paks are mounted.
 
 A second message type on the same port carries the host's control traffic
 (below). It is versioned with the page's build, so both ends always come from
@@ -147,9 +158,10 @@ Surveyed on `ed534fa`; each line is what the site becomes in Worker mode.
   `shutdown`. `game` remounts paks, so it restarts the Worker with the new
   mount list. A Worker `Host_Error` drops its clients as now, so the page
   sees `svc_disconnect`, and the message comes as `print`.
-- **Failure**: a `map` that fails in the Worker (no such map, a fetch that
-  rejects) closes the queued `connect`, so the page leaves the loading plaque
-  as a failed `connect` does. A Worker that crashes (`error`, or no answer to
+- **Failure**: a `map` or `load` that fails in the Worker (no such map, a
+  fetch that rejects) says so in a control message, and the page drops the
+  `connect` it queued and leaves the loading plaque, as a failed `connect`
+  does. (A closed connection only reads nothing, as loopback's does.) A Worker that crashes (`error`, or no answer to
   `init` within 10 s) drops the page's client with a console message and the
   next `map` starts a fresh one; a Worker that never loads falls back to
   in-thread for the session.
@@ -264,13 +276,19 @@ connections stay on the page (`net_rtclobby.ts`, `net_webrtc.ts`). Two steps:
 ## PRs, each on its own
 
 1. **Seams, no behaviour change**: `localServer()` (client side) and
-   `localClient()` (server side); tests.
-2. **Port driver**: `net_port.ts` and its control messages, with Deno tests
-   over a `MessageChannel` (connect before spawn, reliable/unreliable order,
-   ack flow, close, buffer pooling). Not wired in.
-3. **Single player in the Worker**: `server_worker.ts`, the forwarders, cvar
-   mirror, storage map, `tick` pacing, `host_serverworker` (default 0 in this
-   PR), the build changes; smoke and browser check with it on.
+   `localClient()` (server side); tests. **Done (#799)**
+2. **Port driver**: `net_msgport.ts`, with Deno tests over a
+   `MessageChannel` (connect before accept, reliable/unreliable order, flow,
+   close, buffer reuse, control order). Not wired in. **Done (#800)**
+3. **Single player in the Worker**, in two:
+   - **3a, engine hooks, no behaviour change**: `NET_SetLocalDriver` and the
+     local-socket checks, `Host_Init`'s `startupConfigs: false`,
+     `Host_WorkerFrame`, the page's `Host_SetWorkerTicker` (called after the
+     frame's reads, so the Worker hears what was read before the tick),
+     `Host_SetShutdownNoWait`, and `Cvar_SetChangeListener`.
+   - **3b**: `server_worker.ts`, the forwarders, cvar mirror, storage map,
+     `tick` pacing, `host_serverworker` (default 0 in this PR), the build
+     changes; smoke and browser check with it on.
 4. **Rooms in the Worker**: the shared room clock, the WebRTC relay,
    `host_hidden.ts` slimmed; a two-browser check.
 5. **Default on**: `host_serverworker 1`, docs (this file's status,

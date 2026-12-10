@@ -318,7 +318,7 @@ async function withGame(registered, fn) {
   common.COM_InitArgv(["quake", "-game", "mymod"]);
   com_args_state.registered = new cvar.cvar_t("registered", registered);
   com_args_state.registered.value = Number(registered);
-  host_cmd.Host_SetGameSwitcher((dir) => switches.push(dir));
+  host_cmd.Host_SetGameSwitcher((dirs) => switches.push(dirs));
   try {
     await fn(switches);
   } finally {
@@ -483,18 +483,8 @@ Deno.test("game refuses shareware, paths, missing directories and the current ga
     await refused("game music", 'No such game directory "music"\n');
     await refused("game a;b", 'No such game directory "a;b"\n');
     await refused("game MyMod", '"game" is already "mymod"\n');
-    await refused(
-      "game other -nope",
-      'invalid mission pack argument to "game"\n',
-    );
-    await refused(
-      "game id1 -rogue",
-      "no mission pack arguments to id1 game\n",
-    );
-    await refused(
-      "game other -rogue",
-      '"game" can\'t add a mission pack to another game here\n',
-    );
+    await refused("game other -nope", 'No such game directory "nope"\n');
+    await refused("gamedir mymod", '"game" is already "mymod"\n');
 
     // Quakespasm-Spiked COM_AddGameDirectory: a directory needs no pak
     cmd.Cmd_ExecuteString("game empty", cmd.src_command);
@@ -513,7 +503,7 @@ Deno.test("game switches to a directory with a pak0.pak, and back to id1", async
     }
     assertEqual(
       JSON.stringify(switches),
-      '["other",null]',
+      '[["other"],[]]',
       "id1 is no game directory",
     );
   });
@@ -545,6 +535,20 @@ Deno.test("a client or a remote server's stuffcmd can't run game", async () => {
     cmd.Cbuf_AddText("game other\n");
     cmd.Cbuf_Execute();
     await host_cmd.Host_GameSettled();
-    assertEqual(JSON.stringify(switches), '["other"]', "the player's own");
+    assertEqual(JSON.stringify(switches), '[["other"]]', "the player's own");
+  });
+});
+
+Deno.test("game takes mission packs first, then directories in order (QSS)", async () => {
+  await withGame("1", async (switches) => {
+    printed.length = 0;
+    cmd.Cmd_ExecuteString("game other empty -mymod id1", cmd.src_command);
+    await host_cmd.Host_GameSettled();
+    assertEqual(printed.join(""), '"game" changed to "mymod;other;empty"\n');
+    assertEqual(
+      JSON.stringify(switches),
+      '[["mymod","other","empty"]]',
+      "dirs",
+    );
   });
 });

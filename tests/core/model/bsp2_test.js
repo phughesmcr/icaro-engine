@@ -6,12 +6,15 @@ import { assertEqual, assertThrows } from "../../support/assert.js";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../../../src/render/gl_rsurf.ts");
+// the sky and texture hooks
+const { TR_BindClient } = await import("../../support/render_bind.js");
+TR_BindClient();
 
 const types_mod = await import("../../../src/core/model/mod_types.ts");
 
 const model_mod = await import("../../../src/core/model/model.ts");
 const bspfile = await import("../../../src/core/model/bspfile.ts");
-const { writeMap, smallMap } = await import(
+const { writeMap, smallMap, buildBsp } = await import(
   "../../../tools/formats/synthetic_bsp.js"
 );
 const { COM_AddPack } = await import("../../../src/core/pak/pak.ts");
@@ -22,6 +25,9 @@ const { PM_HullPointContents } = await import(
   "../../../src/core/client/pmove.ts"
 );
 const { edict_t } = await import("../../../src/core/progs/progs.ts");
+const { model_state } = await import(
+  "../../../src/core/model/model_state.ts"
+);
 
 let pakSerial = 0;
 
@@ -656,4 +662,93 @@ Deno.test("BspFormat constants and RadiusFromBounds preserve format parity and f
   const expected1 = Math.sqrt(10 * 10 + 25 * 25 + 30 * 30);
   assertEqual(r1, expected1, "first bounds radius");
   assertEqual(r2, 100, "second bounds radius unaffected by scratch reuse");
+});
+
+/** smallMap as a Quake 64 file: BSP29 lumps, miptex64_t headers. */
+function quake64Map(textures, lighting) {
+  const map = smallMap();
+  map.textures = textures.map(() => ({ flags: 0 }));
+  map.lighting = lighting;
+  const bsp = writeMap(false, map);
+  const header = new DataView(bsp.buffer, bsp.byteOffset);
+  const lumps = [];
+  for (let i = 0; i < bspfile.HEADER_LUMPS; i++) {
+    const ofs = header.getInt32(4 + i * 8, true);
+    const len = header.getInt32(8 + i * 8, true);
+    lumps[i] = bsp.slice(ofs, ofs + len);
+  }
+
+  const n = textures.length;
+  let size = 4 + n * 4;
+  for (const t of textures) size += 44 + t.pixels.length;
+  const lump = new Uint8Array(size);
+  const view = new DataView(lump.buffer);
+  view.setInt32(0, n, true);
+  let o = 4 + n * 4;
+  textures.forEach((t, i) => {
+    view.setInt32(4 + i * 4, o, true);
+    lump.set(new TextEncoder().encode(t.name), o);
+    view.setUint32(o + 16, t.width, true);
+    view.setUint32(o + 20, t.height, true);
+    view.setUint32(o + 24, t.shift, true);
+    view.setUint32(o + 28, 44, true); // mip 0 follows the header
+    lump.set(t.pixels, o + 44);
+    o += 44 + t.pixels.length;
+  });
+  lumps[bspfile.LUMP_TEXTURES] = lump;
+  return buildBsp(bspfile.BSPVERSION_QUAKE64, lumps);
+}
+
+Deno.test('a "Q64 " map loads its shifted miptex and 16-bit lightmaps', () => {
+  const magic = new Uint8Array(4);
+  new DataView(magic.buffer).setInt32(0, bspfile.BSPVERSION_QUAKE64, true);
+  assertEqual(new TextDecoder().decode(magic), " 46Q", "magic");
+
+  const lighting = new Uint8Array(160);
+  lighting.set([0b10101101, 0b11010101], 64); // sample 32
+  const pixels = new Uint8Array(24 * 8).fill(7);
+  const mod = loadBsp(quake64Map(
+    [{ name: "wall", width: 24, height: 8, shift: 2, pixels }],
+    lighting,
+  ));
+
+  assertEqual(mod.bspversion, bspfile.BSPVERSION_QUAKE64, "version");
+  const tx = mod.textures[0];
+  assertEqual(tx.shift, 2, "shift");
+  assertEqual(tx.width, 24, "a width no 16 multiple");
+  assertEqual(tx.pixels[24 * 8 - 1], 7, "first mip copied");
+  assertEqual(mod.lightdata.length, 240, "three bytes a sample");
+  assertEqual(mod.litfile, true, "RGB lightdata");
+  assertEqual(
+    mod.lightdata.subarray(96, 99).join(),
+    [0b10101000, 0b10100000 + 0b110, 0b01010100].join(),
+    "RRRRRGGG GGBBBBBB",
+  );
+  assertEqual(mod.surfaces[0].samples, null, "an unlit face stays unlit");
+  assertEqual(mod.surfaces[1].sampleOffset, 96, "offset 64 is sample 32");
+});
+
+Deno.test("a Quake 64 sky is its top half over its bottom half", () => {
+  const pixels = new Uint8Array(32 * 64);
+  pixels.fill(1, 0, 32 * 32); // front
+  pixels.fill(2, 32 * 32); // back
+  loadBsp(quake64Map(
+    [{ name: "sky1", width: 32, height: 64, shift: 0, pixels }],
+    new Uint8Array(0),
+  ));
+  const solid = model_state.solidskytexture.image;
+  const alpha = model_state.alphaskytexture.image;
+  assertEqual([solid.width, solid.height].join(), "32,32", "back layer");
+  assertEqual([alpha.width, alpha.height].join(), "32,32", "front layer");
+  assertEqual(alpha.data[3], 128, "front is half transparent");
+  assertEqual(solid.data[3], 255, "back is opaque");
+});
+
+Deno.test("a Quake 64 animation missing a frame loads unanimated", () => {
+  const pixels = new Uint8Array(16 * 16);
+  const mod = loadBsp(quake64Map(
+    [{ name: "+1light", width: 16, height: 16, shift: 0, pixels }],
+    new Uint8Array(0),
+  ));
+  assertEqual(mod.textures[0].anim_next, null, "not linked");
 });

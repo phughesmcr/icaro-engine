@@ -108,6 +108,8 @@ export interface InputPort {
   clClampPitch: () => void;
   in_mlook: { state: number };
   in_strafe: { state: number };
+  /** The view player is in noclip (C's `noclip_anglehack`) */
+  noclipAngleHack: () => boolean;
   in_attack: KButtonLike;
   in_down: KButtonLike;
   in_jump: KButtonLike;
@@ -399,6 +401,7 @@ export const input_port: InputPort = {
   clClampPitch: () => {},
   in_mlook: { state: 0 },
   in_strafe: { state: 0 },
+  noclipAngleHack: () => false,
   in_attack: { down: [0, 0], state: 0 },
   in_down: { down: [0, 0], state: 0 },
   in_jump: { down: [0, 0], state: 0 },

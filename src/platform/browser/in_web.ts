@@ -351,6 +351,7 @@ interface GamepadEdgeState {
 interface MoveCmd {
   forwardmove: number;
   sidemove: number;
+  upmove: number;
 }
 
 /** The events IN_Init listens for on eventWindow, and what each handler takes */
@@ -2212,6 +2213,9 @@ export function IN_Move(cmd: MoveCmd | null | undefined): void {
   if (mlook && (in_strafe.state & 1) === 0) {
     if (cl !== null) cl.viewangles[PITCH] += m_pitch.value * my;
     CL_ClampPitch();
+  } else if ((in_strafe.state & 1) !== 0 && input_port.noclipAngleHack()) {
+    // WinQuake in_win.c IN_MouseMove: +strafe in noclip climbs and dives
+    cmd.upmove -= m_forward.value * my;
   } else {
     cmd.forwardmove -= m_forward.value * my;
   }
