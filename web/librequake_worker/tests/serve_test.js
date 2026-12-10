@@ -1,4 +1,4 @@
-// The LibreQuake zip Worker (cloudflare/librequake/src/serve.js) against a
+// The LibreQuake zip Worker (web/librequake_worker/src/serve.js) against a
 // fake R2 bucket: the allowlist, methods, byte ranges and conditional
 // requests the client's resumed download relies on.
 

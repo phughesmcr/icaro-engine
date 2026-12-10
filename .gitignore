@@ -54,7 +54,7 @@ web/static/icaro
 # that may still hold game data in a root static/ folder
 /static/
 
-# Wrangler local state and secrets (the Workers in web/, lobby/ and cloudflare/)
+# Wrangler local state and secrets (the Workers in web/ and lobby/)
 .wrangler/
 .dev.vars
 # The built client (deno task client-build)

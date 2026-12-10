@@ -27,7 +27,7 @@
     "include": [
       "tests/",
       "base/tests/",
-      "cloudflare/librequake/tests/",
+      "web/librequake_worker/tests/",
       "desktop/tests/",
       "gamedata/tests/",
       "lobby/tests/",
@@ -46,7 +46,7 @@
       "server/",
       "desktop/",
       "tests/",
-      "cloudflare/",
+      "web/librequake_worker/",
       "base/",
       "gamedata/",
       "lobby/",
