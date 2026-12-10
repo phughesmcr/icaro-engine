@@ -97,7 +97,7 @@ function R_GammaCreate(): GammaPass {
  * Web-only (see gl_contextloss.ts). The palette table is rebuilt after a GPU
  * context/device restore.
  */
-export function R_GammaContextRestored(): void {
+function R_GammaContextRestored(): void {
   R_SoftEmuContextRestored();
 }
 

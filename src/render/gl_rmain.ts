@@ -221,8 +221,6 @@ export {
 
 // glquake.h constants
 
-export const TILE_SIZE = 128;
-
 /**
  * gl_farclip, from QuakeSpasm and Ironwail (gl_rmain.c): the far clip
  * distance, 65536 by default as theirs. id's R_SetupGL hard-codes 4096, which
@@ -238,21 +236,16 @@ export const gl_farclip: CvarDesc = {
   archive: true,
   flags: URL_SAFE,
 };
-export const SKYSHIFT = 7;
-export const SKYSIZE = 1 << SKYSHIFT;
-export const SKYMASK = SKYSIZE - 1;
 
-// plane types for fast side tests (canonical values in bspfile.js)
+// plane types for fast side tests (canonical values in bspfile.ts)
 export { PLANE_ANYZ, PLANE_X, PLANE_Y, PLANE_Z };
 
-// max dlights; MAX_DLIGHTS and MAX_VISEDICTS are defined in engine_defs.js
+// max dlights; MAX_DLIGHTS and MAX_VISEDICTS are defined in engine_defs.ts
 export { MAX_DLIGHTS, MAX_VISEDICTS };
 
 // Globals from gl_rmain.c (the mutable ones, r_worldentity, r_viewleaf and the
 // rest, are fields of r_state in r_state.ts). currententity is gone: the
 // drawing functions take the entity, as in Ironwail
-
-export const r_entorigin = new Float32Array(3);
 
 // frustum planes, modelorg and R_CullBox live in gl_frustum.ts, which
 // gl_rsurf.ts and gl_rdebug.ts import without importing this module
@@ -264,13 +257,6 @@ export {
   R_CullBoxViews,
   R_SetupXRFrustum,
 };
-
-export const cnttextures = [-1, -1]; // cached
-
-export const particletexture = 0; // little dot for particles
-export const playertextures = 0; // up to 16 color translated skins
-
-export const r_world_matrix = new Float32Array(16);
 
 // d_lightstylevalue is owned by glquake.ts and re-exported here for importers
 // of gl_rmain.ts; gl_rsurf.ts imports it from glquake.ts directly.
@@ -597,12 +583,6 @@ export function R_SetupGL(): void {
       r_state.camera.quaternion,
       r_state.camera.scale,
     );
-  }
-
-  // Store world matrix for later use (mirror rendering, etc.)
-  const elements = r_state.camera.matrixWorldInverse.elements;
-  for (let i = 0; i < 16; i++) {
-    r_world_matrix[i] = elements[i];
   }
 
   // The view rectangle uses virtual 2D coordinates with a top-left origin.
@@ -1625,7 +1605,7 @@ export function R_SetupFog(scene: FogScene | null, fog: RenderFog): void {
 //
 // r_refdef must be set before the first call
 
-export function R_RenderScene(): void {
+function R_RenderScene(): void {
   // Begin new frame: clear the "this frame" set
   _entityMeshesThisFrame.clear();
 
@@ -2068,7 +2048,7 @@ export const r_particlecap: CvarDesc = {
   archive: true,
 };
 
-export const VID_QUALITY_PRESETS = [
+const VID_QUALITY_PRESETS = [
   [1, 30, 4, 2048, 1], // 0: saver
   [1.5, 60, 8, 8192, 2], // 1: medium
   [0, 250, 64, 0, 4], // 2: high (the engine's defaults, plus anisotropy)

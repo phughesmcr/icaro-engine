@@ -601,7 +601,7 @@ export function R_BlendLightmaps(): void {
 //
 // Returns a texture number and the position inside it
 
-export function AllocBlock(
+function AllocBlock(
   w: number,
   h: number,
   outX: { value: number },
