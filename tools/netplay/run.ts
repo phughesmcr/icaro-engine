@@ -112,7 +112,7 @@ export interface netplay_result_t {
 
 const SIGNON_TIMEOUT_MS = 60000;
 const SPARE_TIMEOUT_MS = 30000;
-const MAX_CLIENTS = 16; // MAX_SCOREBOARD
+const MAX_CLIENTS = 16; // MAX_SERVER_CLIENTS
 
 /** The script with its defaults, or an Error naming what is wrong */
 function checkScript(script: netplay_script_t) {

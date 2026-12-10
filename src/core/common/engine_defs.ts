@@ -78,7 +78,18 @@ export const MAX_MODELS = 4096; // johnfitz -- was 256
 export const MAX_PARTICLETYPES = 2048;
 export const MAX_SOUNDS = 2048; // johnfitz -- was 256
 
-export const MAX_SCOREBOARD = 16;
+/**
+ * Player slots the client reads from a server: cl.maxclients, the scoreboard
+ * and what is kept per player. QSS's limit, so its servers and demos with more
+ * than 16 slots load.
+ * @see Quakespasm-Spiked Quake/quakedef.h MAX_SCOREBOARD
+ */
+export const MAX_SCOREBOARD = 255;
+/**
+ * Players this server hosts
+ * @see WinQuake/quakedef.h MAX_SCOREBOARD
+ */
+export const MAX_SERVER_CLIENTS = 16;
 export const MAX_SCOREBOARDNAME = 32;
 
 export const SAVEGAME_COMMENT_LENGTH = 39;

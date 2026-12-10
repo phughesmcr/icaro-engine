@@ -729,19 +729,33 @@ Deno.test("the versioned hello accepts empty words and unknown optional capabili
 });
 
 Deno.test("a 1015 serverinfo without the hello is revision 0 (an old Icaro demo)", () => {
-  // the byte after 1015 is maxclients, as the first 1015 builds sent it
-  expectServerinfoError(
-    (m) => {
-      msgWriteByte(m, svc_serverinfo);
-      msgWriteLong(m, PROTOCOL_ICARO);
-      msgWriteByte(m, 255); // maxclients
-    },
-    "Bad maxclients (255) from server",
-    () => {
-      assertEqual(cl_icaro.revision, 0, "revision 0");
-      assertEqual(cl.protocol, PROTOCOL_ICARO, "protocol");
-    },
-  );
+  // the byte after 1015 is maxclients, as the first 1015 builds sent it; a map
+  // that is no maps/*.bsp stops the parse before anything is loaded
+  const saved = { maxclients: cl.maxclients, scores: cl.scores };
+  try {
+    expectServerinfoError(
+      (m) => {
+        msgWriteByte(m, svc_serverinfo);
+        msgWriteLong(m, PROTOCOL_ICARO);
+        msgWriteByte(m, 255); // maxclients, QSS's most
+        msgWriteByte(m, 0); // gametype
+        msgWriteString(m, ""); // level name
+        msgWriteString(m, "nomap"); // the map
+        msgWriteString(m, ""); // end of models
+        msgWriteString(m, ""); // end of sounds
+      },
+      "Bad map name",
+      () => {
+        assertEqual(cl_icaro.revision, 0, "revision 0");
+        assertEqual(cl.protocol, PROTOCOL_ICARO, "protocol");
+        assertEqual(cl.maxclients, 255, "maxclients");
+        assertEqual(cl.scores.length, 255, "scoreboard slots");
+      },
+    );
+  } finally {
+    cl.maxclients = saved.maxclients;
+    cl.scores = saved.scores;
+  }
 });
 
 // Fuzzed server messages (S10): CL_ParseServerMessage on a client connected

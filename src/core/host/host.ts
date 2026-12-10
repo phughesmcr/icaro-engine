@@ -23,7 +23,7 @@ import {
 } from "../common/common.ts";
 import { locInit, locShutdown } from "../common/loc.ts";
 import { svc_disconnect } from "../common/protocol_defs.ts";
-import { MAX_SCOREBOARD } from "../common/engine_defs.ts";
+import { MAX_SERVER_CLIENTS } from "../common/engine_defs.ts";
 import {
   Cvar,
   cvarFindVar,
@@ -294,8 +294,8 @@ export function Host_FindMaxClients() {
 
   if (svs.maxclients < 1) {
     svs.maxclients = 8;
-  } else if (svs.maxclients > MAX_SCOREBOARD) {
-    svs.maxclients = MAX_SCOREBOARD;
+  } else if (svs.maxclients > MAX_SERVER_CLIENTS) {
+    svs.maxclients = MAX_SERVER_CLIENTS;
   }
 
   svs.maxclientslimit = svs.maxclients;

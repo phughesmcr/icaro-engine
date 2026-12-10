@@ -758,7 +758,8 @@ relative to `Quake/` and FTE paths to `engine/`.
 Not ranked by its reader: `MAX_SCOREBOARD` is 16 in `src/`
 (`engine_defs.ts`), as in Ironwail, and 255 in QSS (`Quake/quakedef.h`), so
 `CL_ParseServerInfo`'s "Bad maxclients" stops a QSS demo recorded with more
-than 16 slots. Inferred rare; FTE not checked.
+than 16 slots. Inferred rare; FTE not checked. **Fixed (#913)**: the client reads 255 slots; the
+server still hosts 16.
 
 ### Visible
 
@@ -766,7 +767,7 @@ than 16 slots. Inferred rare; FTE not checked.
 
 Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 
-#### N15. Point particles and scripted effects **Partly fixed (#878, #884, #886, #887, #889, #892, #893)**: ramps, beams, decals and sky-surface rain are not drawn
+#### N15. Point particles and scripted effects **Partly fixed (#878, #884, #886, #887, #889, #892, #893, #909)**: beams, decals and sky-surface rain are not drawn
 
 - **Area:** QuakeC, Client and Renderer. **Kind:** extension. Merges the
   QuakeC (`FTE_SV_POINTPARTICLES`, `DP_ENT_TRAILEFFECTNUM`) and renderer

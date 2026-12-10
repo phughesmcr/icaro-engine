@@ -21,7 +21,7 @@
  */
 
 import { Cvar, cvarRegisterVariable } from "../console/cvar.ts";
-import { MAX_SCOREBOARD } from "../common/engine_defs.ts";
+import { MAX_SERVER_CLIENTS } from "../common/engine_defs.ts";
 import type { Vec3Read } from "../common/mathlib.ts";
 import type { Edict } from "../progs/progs.ts";
 import { sv, svs } from "./server.ts";
@@ -48,8 +48,8 @@ const ANTILAG_MASK = ANTILAG_TICKS - 1;
 // The history, by tick count: each tick's time, and each player's origin as
 // sent then, if it was
 const _tickTime = new Float64Array(ANTILAG_TICKS);
-const _present = new Uint8Array(ANTILAG_TICKS * MAX_SCOREBOARD);
-const _origin = new Float32Array(ANTILAG_TICKS * MAX_SCOREBOARD * 3);
+const _present = new Uint8Array(ANTILAG_TICKS * MAX_SERVER_CLIENTS);
+const _origin = new Float32Array(ANTILAG_TICKS * MAX_SERVER_CLIENTS * 3);
 /** The newest tick recorded, counting from 0, and how many are kept */
 let _newest = -1;
 let _count = 0;
@@ -61,7 +61,7 @@ let _prepared = false;
 let _players = 0;
 /** Each player's origin at _time, by player number less one */
 const _lagged: Float32Array[] = [];
-for (let i = 0; i < MAX_SCOREBOARD; i++) _lagged.push(new Float32Array(3));
+for (let i = 0; i < MAX_SERVER_CLIENTS; i++) _lagged.push(new Float32Array(3));
 
 export function svAntilagInit(): void {
   cvarRegisterVariable(sv_antilag);
@@ -88,7 +88,7 @@ export function svAntilagRecordTick(time: number): void {
   if (_count < ANTILAG_TICKS) _count++;
   const slot = _newest & ANTILAG_MASK;
   _tickTime[slot] = time;
-  _present.fill(0, slot * MAX_SCOREBOARD, (slot + 1) * MAX_SCOREBOARD);
+  _present.fill(0, slot * MAX_SERVER_CLIENTS, (slot + 1) * MAX_SERVER_CLIENTS);
 }
 
 /**
@@ -96,8 +96,8 @@ export function svAntilagRecordTick(time: number): void {
  * svWritePlayersToClient's origin for other players)
  */
 export function svAntilagRecordPlayer(n: number, origin: Vec3Read): void {
-  if (_count === 0 || n < 0 || n >= MAX_SCOREBOARD) return;
-  const i = (_newest & ANTILAG_MASK) * MAX_SCOREBOARD + n;
+  if (_count === 0 || n < 0 || n >= MAX_SERVER_CLIENTS) return;
+  const i = (_newest & ANTILAG_MASK) * MAX_SERVER_CLIENTS + n;
   _present[i] = 1;
   _origin[i * 3] = origin[0];
   _origin[i * 3 + 1] = origin[1];
@@ -152,12 +152,12 @@ function svAntilagPrepare(): void {
     frac = f < 0 ? 0 : f > 1 ? 1 : f;
   }
 
-  const players = svs.maxclients < MAX_SCOREBOARD ?
+  const players = svs.maxclients < MAX_SERVER_CLIENTS ?
     svs.maxclients :
-    MAX_SCOREBOARD;
+    MAX_SERVER_CLIENTS;
   const edicts = sv.edicts!;
-  const a0 = (from & ANTILAG_MASK) * MAX_SCOREBOARD;
-  const b0 = (to & ANTILAG_MASK) * MAX_SCOREBOARD;
+  const a0 = (from & ANTILAG_MASK) * MAX_SERVER_CLIENTS;
+  const b0 = (to & ANTILAG_MASK) * MAX_SERVER_CLIENTS;
   for (let n = 0; n < players; n++) {
     const out = _lagged[n];
     const ent = edicts[n + 1];
@@ -226,7 +226,9 @@ export function svAntilagOrigin(
 ): Vec3Read {
   if (_shooter === null || passedict !== _shooter) return ent.v.origin;
   const n = ent.index;
-  if (n < 1 || n > MAX_SCOREBOARD || n > svs.maxclients) return ent.v.origin;
+  if (n < 1 || n > MAX_SERVER_CLIENTS || n > svs.maxclients) {
+    return ent.v.origin;
+  }
   if (_prepared === false) svAntilagPrepare();
   return _lagged[n - 1];
 }

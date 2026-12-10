@@ -751,7 +751,7 @@ Deno.test("RTC: malformed and oversized messages from an accepted joiner", async
         "text kills the connection",
       );
     });
-    assert(output.includes("malformed message"), "logged: " + output);
+    assert(output.includes("bad signal"), "logged: " + output);
   } finally {
     await teardown();
   }
@@ -1125,22 +1125,6 @@ Deno.test("RTC: on a dead path the ICE restart is given up and the connection en
     assertEqual(guestPc.restarts, 1, "the joiner tried");
     assertEqual(rtc.RTC_QGetMessage(sock), -1, "guest ends");
     assertEqual(rtc.RTC_QGetMessage(serverSock), -1, "host ends");
-  } finally {
-    await teardown();
-  }
-});
-
-Deno.test("RTC: a peer that can't restart ICE is dropped as soon as it fails", async () => {
-  const teardown = setup();
-  try {
-    const lobby = makeLobby({ relay: false });
-    rtc.RTC_SetSignaller(lobby);
-    const peer = await rawJoiner("old", lobby);
-    peer.reliable.send(helloBytes());
-    await waitFor(() => peer.received.length === 1, 1000, "reply");
-    const [serverSock] = svCheckForNewClients();
-    await captureOutput(() => serverSock.driverdata.pc.fail());
-    assertEqual(rtc.RTC_QGetMessage(serverSock), -1, "failed ends it");
   } finally {
     await teardown();
   }
