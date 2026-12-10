@@ -10,7 +10,6 @@ import {
   CL_LerpUpdate,
 } from "./cl_lerp.ts";
 import { SERVER_OK, URL_SAFE } from "../../platform/trust.ts";
-import { MAX_LIGHTSTYLES } from "../common/engine_defs.ts";
 import {
   Con_DPrintf,
   Con_Printf,
@@ -89,6 +88,7 @@ import {
   entity_t,
   lightstyle_t,
   MAX_BEAMS,
+  MAX_CL_LIGHTSTYLES,
   MAX_DEMOS,
   MAX_DLIGHTS,
   MAX_EFRAGS,
@@ -282,7 +282,7 @@ export function CL_ClearState(): void {
     cl_dlights[i] = new dlight_t();
   }
 
-  for (let i = 0; i < MAX_LIGHTSTYLES; i++) {
+  for (let i = 0; i < MAX_CL_LIGHTSTYLES; i++) {
     cl_lightstyle[i] = new lightstyle_t();
   }
 

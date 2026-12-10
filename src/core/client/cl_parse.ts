@@ -9,7 +9,6 @@ import {
   ENTSCALE_DEFAULT,
   MAX_CL_STATS,
   MAX_EDICTS,
-  MAX_LIGHTSTYLES,
   MAX_MODELS,
   MAX_SCOREBOARD,
   MAX_SCOREBOARDNAME,
@@ -2360,10 +2359,10 @@ function CL_Parse_svc_setview(_cmd: number) {
 
 function CL_Parse_svc_lightstyle(_cmd: number) {
   const i = MSG_ReadByte();
-  // Deviation: Sys_Error in id's C and Ironwail; Host_Error keeps the page.
+  // id and Ironwail stop past 63; QuakeSpasm-Spiked takes every byte.
   // A read past the end is -1, which C indexes with (see svc_updatename).
-  if (i < 0 || i >= MAX_LIGHTSTYLES) {
-    Host_Error("svc_lightstyle > MAX_LIGHTSTYLES");
+  if (i < 0) {
+    Host_Error("svc_lightstyle: cut message");
   }
   // QuakeSpasm (cl_parse.c) q_strlcpy's into map[MAX_STYLESTRING]: at most
   // 63 characters are kept
