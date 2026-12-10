@@ -75,6 +75,7 @@ import {
   GAME_DEATHMATCH,
   ICAP_OPT_ENTSCALE,
   ICAP_OPT_LERPFINISH,
+  ICARO_BASELINE_BITS,
   ICARO_EXT_ENTSCALE,
   ICARO_EXT_HEADER_BYTES,
   ICARO_EXT_LERPFINISH,
@@ -149,7 +150,7 @@ import {
   svc_setangle,
   svc_setview,
   svc_signonnum,
-  svc_spawnbaseline,
+  svc_spawnbaseline2,
   svc_stufftext,
   svc_time,
   svc_updatecolors,
@@ -1656,7 +1657,7 @@ function SV_WriteEntScale(msg: SizeBufLike): void {
 
 /**
  * QuakeSpasm pr_cmds.c PF_makestatic: B_SCALE. Icaro writes the scale as
- * ICARO_EXT_STATICSCALE right after the svc_spawnstatic, when it isn't the
+ * ICARO_EXT_STATICSCALE right after the svc_spawnstatic2, when it isn't the
  * default; a client without ICAP_OPT_ENTSCALE skips it.
  */
 export function SV_WriteStaticScale(ent: edict_t): void {
@@ -2614,13 +2615,14 @@ function SV_CreateBaseline() {
 
     // add to the message
     //
-    // PROTOCOL_ICARO's baseline (protocol.ts): a short model index, a
-    // short frame (Ironwail B_LARGEFRAME), 4-byte coords and an alpha
-    // byte. svc + entnum + model + frame + colormap, skin + 3 coords and
+    // svc_spawnbaseline2 with a short model index, a short frame (Ironwail
+    // B_LARGEFRAME) and an alpha byte, and PROTOCOL_ICARO's 4-byte coords.
+    // svc + entnum + bits + model + frame + colormap, skin + 3 coords and
     // angles + alpha.
-    SV_ReserveSignonSpace(1 + 2 + 2 + 2 + 2 + 3 * (4 + 1) + 1);
-    MSG_WriteByte(sv.signon!, svc_spawnbaseline);
+    SV_ReserveSignonSpace(1 + 2 + 1 + 2 + 2 + 2 + 3 * (4 + 1) + 1);
+    MSG_WriteByte(sv.signon!, svc_spawnbaseline2);
     MSG_WriteShort(sv.signon!, entnum);
+    MSG_WriteByte(sv.signon!, ICARO_BASELINE_BITS);
 
     MSG_WriteShort(sv.signon!, svent.baseline.modelindex);
     MSG_WriteShort(sv.signon!, svent.baseline.frame);
