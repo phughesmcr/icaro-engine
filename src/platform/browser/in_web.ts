@@ -12,6 +12,7 @@ import {
   K_BACKSPACE,
   K_BBUTTON,
   K_CAPSLOCK,
+  K_COMMAND,
   K_CTRL,
   K_DEL,
   K_DOWNARROW,
@@ -37,6 +38,8 @@ import {
   K_LTHUMB,
   K_LTHUMB_ALT,
   K_LTRIGGER,
+  K_MISC1,
+  K_MISC1_ALT,
   K_MOUSE1,
   K_MOUSE2,
   K_MOUSE3,
@@ -57,6 +60,7 @@ import {
   K_SHIFT,
   K_SPACE,
   K_TAB,
+  K_TOUCHPAD,
   K_UPARROW,
   K_XBUTTON,
   K_YBUTTON,
@@ -393,6 +397,9 @@ interface DocumentWebkit extends Document {
 // Gamepad button edge detection (standard mapping)
 let _gpPrev: GamepadEdgeState | null = null;
 
+// Sony's USB vendor id (Chrome, Firefox) or the product name (Safari)
+const SONY_PAD = /054c|dualsense|dualshock/i;
+
 // The gamepad buttons GP_PollButtons reads, each with the Quake key it sent down
 // (0 while up) in _gpPrev
 const GP_BUTTONS = [
@@ -412,6 +419,7 @@ const GP_BUTTONS = [
   "dd",
   "dl",
   "dr",
+  "extra",
 ];
 
 // Only called while _gpPrev is set (hence the !)
@@ -716,7 +724,9 @@ function GP_GameKey(padKey: number, fallback: number): number {
   const binding = bindings[padKey];
   const bound = binding !== null && binding.length > 0;
   if (joyAltModifierPressed && binding !== "+altmodifier") {
-    const altKey = padKey - K_LTHUMB + K_LTHUMB_ALT;
+    const altKey = padKey >= K_MISC1 && padKey <= K_TOUCHPAD ?
+      padKey - K_MISC1 + K_MISC1_ALT :
+      padKey - K_LTHUMB + K_LTHUMB_ALT;
     const altBinding = bindings[altKey];
     if (altBinding !== null && altBinding.length > 0) return altKey;
   }
@@ -909,6 +919,18 @@ function GP_PollButtons(): void {
     GP_ButtonDown(gp, 11),
     _gpPrev,
     "rs",
+  );
+
+  // The one button Chrome adds after the standard 17 (Chromium
+  // gamepad_standard_mappings.h): the touchpad's click on Sony pads, Share on
+  // Xbox Series and Capture on Switch Pro, which SDL calls MISC1. No browser
+  // reports paddles, so PADDLE1-4 are never sent.
+  const extraKey = SONY_PAD.test(gp.id) ? K_TOUCHPAD : K_MISC1;
+  GP_KeyEdge(
+    inGame && gp.mapping === "standard" ? GP_GameKey(extraKey, extraKey) : 0,
+    GP_ButtonDown(gp, 17),
+    _gpPrev,
+    "extra",
   );
 
   // D-pad: arrow keys
@@ -1209,7 +1231,8 @@ function isDevToolsShortcut(event: KeyboardEvent): boolean {
  * Always the browser's:
  * - Escape (leaves pointer lock and fullscreen), F12 and the developer tools
  *   shortcuts (Ctrl+Shift+I/J/C, Cmd+Opt+I/J/C).
- * - Cmd/Meta shortcuts, except while pointer lock is held in game.
+ * - Cmd/Meta shortcuts, except while pointer lock is held in game. With
+ *   COMMAND bound, other keys pressed with it then reach the game.
  * - Ctrl/Alt chords on keys that map to nothing in Quake.
  *
  * Ctrl is +attack and Alt is +strafe by default, so a chord such as Ctrl+W, Ctrl+R
@@ -1239,6 +1262,16 @@ function gameOwnsKeyboard(): boolean {
   if (typeof document === "undefined") return false;
   const doc: DocumentWebkit = document;
   return doc.fullscreenElement != null || doc.webkitFullscreenElement != null;
+}
+
+/**
+ * COMMAND is bound and the game has the locked pointer, so keys pressed with
+ * it are game keys, not browser shortcuts.
+ */
+function IN_CommandPlays(): boolean {
+  const binding = input_port.getKeybindings()[K_COMMAND];
+  return binding !== null && binding.length > 0 && pointerLocked &&
+    _keyDest() === key_game;
 }
 
 function shouldPreventDefault(event: KeyboardEvent, qkey: number): boolean {
@@ -1304,15 +1337,20 @@ function handleKeyDown(event: KeyboardEvent): void {
   S_UnlockAudio();
   gamepadLastActive = false;
 
-  // macOS does not send keyup for keys released while Cmd is held, so
-  // anything down when Cmd goes down could stick. Cmd is not a Quake key.
+  // Cmd/Windows is COMMAND (Ironwail). macOS does not send keyup for keys
+  // released while Cmd is held, so anything down when Cmd goes down could
+  // stick: release it, unless the player plays with COMMAND.
   if (isMetaKey(event)) {
-    IN_ClearAllStates();
+    const code = event.code || "Meta";
+    if (keyForCode.has(code)) return;
+    if (!IN_CommandPlays()) IN_ClearAllStates();
+    keyForCode.set(code, K_COMMAND);
+    keyEvent(K_COMMAND, true);
     return;
   }
 
   // Cmd+key is a browser/OS shortcut: don't press the key in the game
-  if (event.metaKey) {
+  if (event.metaKey && !IN_CommandPlays()) {
     if (shouldPreventDefault(event, 0)) event.preventDefault();
     return;
   }
@@ -1369,7 +1407,12 @@ function handleKeyUp(event: KeyboardEvent): void {
   // A key the game saw go down is still released, wherever focus went
   if (isControlKey(event) && !keyForCode.has(event.code)) return;
   gamepadLastActive = false;
-  if (isMetaKey(event)) return;
+  // Any key still down may have been released unheard while Cmd was held
+  if (isMetaKey(event)) {
+    for (const key of keyForCode.values()) keyEvent(key, false);
+    keyForCode.clear();
+    return;
+  }
 
   let qkey = keyForCode.get(event.code);
   if (qkey !== undefined) {
