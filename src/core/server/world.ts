@@ -115,6 +115,8 @@ class moveclip_t {
   declare trace: trace_t;
   declare type: number;
   declare passedict: edict_t | null;
+  /** Not in C: edicts 1 to this, the players, are left to SV_ClipToLagged */
+  declare skipclients: number;
 
   constructor() {
     this.boxmins = new Float32Array(3); // enclose the test object along entire move
@@ -128,6 +130,7 @@ class moveclip_t {
     this.trace = new trace_t();
     this.type = 0;
     this.passedict = null;
+    this.skipclients = 0;
   }
 }
 
@@ -264,6 +267,7 @@ export function SV_HullForEntity(
   mins: Vec3Read,
   maxs: Vec3Read,
   offset: Vec3Write,
+  origin: Vec3Read = ent.v.origin, // not in C: sv_antilag.ts's rewound one
 ): hull_like_t {
   let hull: hull_like_t;
 
@@ -292,7 +296,7 @@ export function SV_HullForEntity(
 
     // calculate an offset value to center the origin
     VectorSubtract(hull.clip_mins, mins, offset);
-    VectorAdd(offset, ent.v.origin, offset);
+    VectorAdd(offset, origin, offset);
   } else {
     // create a temp hull from bounding box sizes
     const hullmins = hull_hullmins;
@@ -301,7 +305,7 @@ export function SV_HullForEntity(
     VectorSubtract(ent.v.maxs, mins, hullmaxs);
     hull = SV_HullForBox(hullmins, hullmaxs);
 
-    VectorCopy(ent.v.origin, offset);
+    VectorCopy(origin, offset);
   }
 
   return hull;
@@ -1226,6 +1230,7 @@ export function SV_ClipMoveToEntity(
   maxs: Vec3Read,
   end: Vec3Read,
   trace: trace_t,
+  origin: Vec3Read = ent.v.origin, // not in C: sv_antilag.ts's rewound one
 ): trace_t {
   // fill in a default trace (C: memset to 0, then these)
   trace.allsolid = true;
@@ -1242,7 +1247,7 @@ export function SV_ClipMoveToEntity(
 
   // get the clipping hull
   const offset = clip_offset;
-  const hull = SV_HullForEntity(ent, mins, maxs, offset);
+  const hull = SV_HullForEntity(ent, mins, maxs, offset, origin);
 
   const start_l = clip_start_l;
   const end_l = clip_end_l;
@@ -1282,6 +1287,58 @@ function TraceCopy(src: trace_t, dst: trace_t): void {
   dst.ent = src.ent;
 }
 
+/**
+ * SV_ClipToLinks' exact clip of one edict, at origin, and its keeping the
+ * nearer trace. Not in C as a function: sv_antilag.ts's rewound players are
+ * clipped by it too (SV_ClipToLagged).
+ */
+function SV_ClipToTouch(
+  touch: edict_t,
+  clip: moveclip_t,
+  origin: Vec3Read,
+): void {
+  const trace = clip_touch_trace;
+  if ((touch._floatView[EV_FLAGS] | 0) & FL_MONSTER) {
+    SV_ClipMoveToEntity(
+      touch,
+      clip.start,
+      clip.mins2,
+      clip.maxs2,
+      clip.end,
+      trace,
+      origin,
+    );
+  } else {
+    SV_ClipMoveToEntity(
+      touch,
+      clip.start,
+      clip.mins,
+      clip.maxs,
+      clip.end,
+      trace,
+      origin,
+    );
+  }
+
+  if (
+    trace.allsolid || trace.startsolid || trace.fraction < clip.trace.fraction
+  ) {
+    trace.ent = touch;
+    // C assigns the struct by value; copy out of the scratch trace
+    if (clip.trace.startsolid) {
+      TraceCopy(trace, clip.trace);
+      clip.trace.startsolid = true;
+    } else {
+      TraceCopy(trace, clip.trace);
+    }
+
+    // Unreachable, as in world.c SV_ClipToLinks; kept to mirror the C.
+    // deno-lint-ignore no-dupe-else-if
+  } else if (trace.startsolid) {
+    clip.trace.startsolid = true;
+  }
+}
+
 /** Mins and maxs enclose the entire area swept by the move */
 function SV_ClipToLinks(node: areanode_t, clip: moveclip_t): void {
   // entvars are read straight from the edicts' typed arrays, as in
@@ -1297,6 +1354,12 @@ function SV_ClipToLinks(node: areanode_t, clip: moveclip_t): void {
     const next = l.next;
     const touch = l._owner; // EDICT_FROM_AREA(l)
     if (!touch) {
+      l = next;
+      continue;
+    }
+
+    // Not in C: sv_antilag.ts clips these players itself, where they were
+    if (touch.index <= clip.skipclients && touch.index > 0) {
       l = next;
       continue;
     }
@@ -1366,44 +1429,7 @@ function SV_ClipToLinks(node: areanode_t, clip: moveclip_t): void {
       }
     }
 
-    const trace = clip_touch_trace;
-    if ((tf[EV_FLAGS] | 0) & FL_MONSTER) {
-      SV_ClipMoveToEntity(
-        touch,
-        clip.start,
-        clip.mins2,
-        clip.maxs2,
-        clip.end,
-        trace,
-      );
-    } else {
-      SV_ClipMoveToEntity(
-        touch,
-        clip.start,
-        clip.mins,
-        clip.maxs,
-        clip.end,
-        trace,
-      );
-    }
-
-    if (
-      trace.allsolid || trace.startsolid || trace.fraction < clip.trace.fraction
-    ) {
-      trace.ent = touch;
-      // C assigns the struct by value; copy out of the scratch trace
-      if (clip.trace.startsolid) {
-        TraceCopy(trace, clip.trace);
-        clip.trace.startsolid = true;
-      } else {
-        TraceCopy(trace, clip.trace);
-      }
-
-      // Unreachable, as in world.c SV_ClipToLinks; kept to mirror the C.
-      // deno-lint-ignore no-dupe-else-if
-    } else if (trace.startsolid) {
-      clip.trace.startsolid = true;
-    }
+    SV_ClipToTouch(touch, clip, touch.v.origin);
 
     l = next;
   }
@@ -1508,6 +1534,94 @@ export function SV_MoveInto(
   SV_ClipToLinks(sv_areanodes[0], clip);
 
   return clip.trace;
+}
+
+/**
+ * Not in C: SV_MoveInto with players 1 to count clipped at origins[n - 1]
+ * instead of where they are, for sv_antilag.ts. The rest of the world and
+ * the edicts are clipped as SV_MoveInto does.
+ */
+export function SV_MoveLaggedInto(
+  start: Vec3Read,
+  mins: Vec3Read,
+  maxs: Vec3Read,
+  end: Vec3Read,
+  type: number,
+  passedict: edict_t | null,
+  trace: trace_t,
+  origins: readonly Vec3Read[],
+  count: number,
+): trace_t {
+  const clip = sv_move_clip;
+  clip.skipclients = count;
+  try {
+    SV_MoveInto(start, mins, maxs, end, type, passedict, trace);
+  } finally {
+    clip.skipclients = 0;
+  }
+  SV_ClipToLagged(clip, origins, count);
+  return clip.trace;
+}
+
+/** SV_ClipToLinks' tests for players 1 to count, at origins[n - 1] */
+function SV_ClipToLagged(
+  clip: moveclip_t,
+  origins: readonly Vec3Read[],
+  count: number,
+): void {
+  const passedict = clip.passedict;
+  const boxmins = clip.boxmins;
+  const boxmaxs = clip.boxmaxs;
+  const edicts = sv.edicts!;
+  for (let n = 1; n <= count; n++) {
+    const touch = edicts[n];
+    if (touch === undefined || touch.free) continue;
+    // only what SV_ClipToLinks would have found linked
+    const area = touch.area;
+    if (!area.prev || area.prev === area) continue;
+    const tf = touch._floatView;
+    const solid = tf[EV_SOLID];
+    if (solid === SOLID_NOT || solid === SOLID_TRIGGER) continue;
+    if (touch === passedict) continue;
+    if (clip.type === MOVE_NOMONSTERS && solid !== SOLID_BSP) continue;
+
+    // its absmin and absmax at the origin, as SV_LinkEdict sets them
+    const origin = origins[n - 1];
+    const mins = touch.v.mins;
+    const maxs = touch.v.maxs;
+    let outside = false;
+    for (let i = 0; i < 3; i++) {
+      if (
+        boxmins[i] > origin[i] + maxs[i] + 1 ||
+        boxmaxs[i] < origin[i] + mins[i] - 1
+      ) {
+        outside = true;
+        break;
+      }
+    }
+    if (outside) continue;
+
+    if (passedict && passedict._floatView[EV_SIZE] && !tf[EV_SIZE]) {
+      continue; // points never interact
+    }
+
+    if (clip.trace.allsolid) {
+      return;
+    }
+
+    if (passedict) {
+      const touch_owner = touch._intView[EV_OWNER];
+      if (touch_owner !== 0 && PROG_TO_EDICT(touch_owner) === passedict) {
+        continue;
+      }
+      const pass_owner = passedict._intView[EV_OWNER];
+      if (pass_owner !== 0 && PROG_TO_EDICT(pass_owner) === touch) {
+        continue;
+      }
+    }
+
+    SV_ClipToTouch(touch, clip, origin);
+  }
 }
 
 // pr_edict.ts ED_Free unlinks through server_context
