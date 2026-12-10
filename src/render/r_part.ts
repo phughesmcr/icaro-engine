@@ -445,7 +445,8 @@ export function R_BlobExplosion(org: Float32Array): void {
     const p = allocParticle();
     if (p === -1) return;
 
-    pDie[p] = time + 1 + (Math.random() * 8 | 0) * 0.05;
+    // C's (rand()&8)*0.05: 1.0 or 1.4 s, nothing between
+    pDie[p] = time + 1 + ((Math.random() * 16 | 0) & 8) * 0.05;
 
     if (i & 1) {
       pType[p] = pt_blob;
@@ -807,14 +808,8 @@ export function R_DrawParticles(): void {
   const cl = r_bound.r_frame;
   if (cl === null || _scene === null) return;
 
-  // cl.time can be modified by CL_LerpPoint, but an exact zero delta means
-  // the client is paused and particle physics must remain frozen.
-  let frametime = cl.time - cl.oldtime;
-  if (frametime < 0 || frametime > 0.5) {
-    // Fallback to a reasonable frametime for particle physics
-    // but still process dead particle removal
-    frametime = 0.016; // ~60fps default
-  }
+  // a zero delta means the client is paused and particle physics is frozen
+  const frametime = cl.time - cl.oldtime;
 
   const time3 = frametime * 15;
   const time2 = frametime * 10;
