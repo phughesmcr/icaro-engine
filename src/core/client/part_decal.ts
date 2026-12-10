@@ -5,7 +5,7 @@
  * draws the pool (render/r_part_script.ts).
  */
 
-import { Cvar } from "../console/cvar.ts";
+import { Cvar } from "../console/cvar_registry.ts";
 import type { Entity } from "../common/engine_defs.ts";
 import { d_8to24table } from "../../platform/vid_state.ts";
 import {

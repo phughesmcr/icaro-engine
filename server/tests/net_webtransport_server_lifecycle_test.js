@@ -5,21 +5,23 @@ import { openSockets } from "../../tests/support/net_sockets.js";
 
 const {
   server,
+  rawClient,
+  openSession,
+  connectRaw,
+  setupServer,
+  drainMessages,
+  packetAck,
+  packetSequence,
+} = await import("../../tests/support/webtransport_test_env.js");
+const {
   netQsocket,
   netFraming,
   net_state,
   svs,
   net_message,
-  rawClient,
-  openSession,
-  connectRaw,
   svCheckForNewClients,
-  setupServer,
-  drainMessages,
   message,
-  packetAck,
-  packetSequence,
-} = await import("../../tests/support/webtransport_test_env.js");
+} = await import("../../tests/support/net_driver.js");
 const { svc_disconnect, clc_nop, clc_disconnect } = await import(
   "../../src/games/shared/protocol.ts"
 );

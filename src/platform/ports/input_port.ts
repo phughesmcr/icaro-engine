@@ -8,7 +8,7 @@
 import { Sys_Printf } from "../sys.ts";
 import type { CvarDesc } from "../vid_state.ts";
 import type { Usercmd } from "../../core/client/client.ts";
-import type { Cvar } from "../../core/console/cvar.ts";
+import type { Cvar } from "../../core/console/cvar_registry.ts";
 import type { model_t } from "../../core/model/mod_types.ts";
 import { Port_Register } from "./port_register.ts";
 

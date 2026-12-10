@@ -17,12 +17,12 @@
 import { conPrintf } from "../core/common/con_print.ts";
 import { cbufAddText } from "../core/console/cmd.ts";
 import {
-  Cvar,
   cvarFindVar,
   cvarSet,
   cvarSetChangeListener,
   cvarSortedList,
 } from "../core/console/cvar.ts";
+import { Cvar } from "../core/console/cvar_registry.ts";
 import { Host_SetWorkerTicker } from "../core/host/host.ts";
 import { localClient } from "../core/host/local_client.ts";
 import {

@@ -15,7 +15,7 @@ import {
   K_UPARROW,
   key_game,
   key_menu,
-} from "../../../core/keys/keys.ts";
+} from "../../../platform/ports/input_port.ts";
 import { localServer } from "../../../core/host/local_server.ts";
 import { Storage_GetSetting } from "../../../platform/ports/storage_port.ts";
 import { M_DrawCharacter, M_DrawPic, M_Print, M_RowAt } from "./menu_draw.ts";

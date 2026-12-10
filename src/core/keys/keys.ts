@@ -12,30 +12,7 @@
 
 import {
   INPUT_RegisterPort,
-  K_BACKSPACE,
-  K_DEL,
-  K_DOWNARROW,
-  K_END,
-  K_ENTER,
-  K_ESCAPE,
-  K_HOME,
-  K_LEFTARROW,
-  K_MOUSE1,
-  K_MOUSE2,
-  K_MOUSE3,
-  K_MOUSE4,
-  K_MOUSE5,
-  K_MWHEELDOWN,
-  K_MWHEELUP,
-  K_PGDN,
-  K_PGUP,
-  K_RIGHTARROW,
-  K_TAB,
-  K_UPARROW,
-  key_console,
-  key_game,
   key_menu,
-  key_message,
 } from "../../platform/ports/input_port.ts";
 import { NET_RegisterPort } from "../../platform/net/net_framing.ts";
 import {
@@ -73,33 +50,6 @@ import {
   type KeyPasteDocument,
   KeySystem,
 } from "./key_system.ts";
-
-export {
-  K_BACKSPACE,
-  K_DEL,
-  K_DOWNARROW,
-  K_END,
-  K_ENTER,
-  K_ESCAPE,
-  K_HOME,
-  K_LEFTARROW,
-  K_MOUSE1,
-  K_MOUSE2,
-  K_MOUSE3,
-  K_MOUSE4,
-  K_MOUSE5,
-  K_MWHEELDOWN,
-  K_MWHEELUP,
-  K_PGDN,
-  K_PGUP,
-  K_RIGHTARROW,
-  K_TAB,
-  K_UPARROW,
-  key_console,
-  key_game,
-  key_menu,
-  key_message,
-};
 
 /** Structural view of `globalThis` for DOM-lib-free paste and clipboard lookup. */
 interface GlobalClipboardHost {

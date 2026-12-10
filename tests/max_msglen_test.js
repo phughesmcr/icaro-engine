@@ -12,18 +12,19 @@ import {
   headless_wait_signon,
 } from "../src/app/headless_host.ts";
 import { contentGame } from "../src/app/client_games.ts";
-import { cls, SIGNONS } from "../src/core/client/client.ts";
+import { cls } from "../src/core/client/client.ts";
+import { SIGNONS } from "../src/core/host/client_host.ts";
 import { sv, svs } from "../src/core/server/server.ts";
 import { svSendServerinfo } from "../src/core/server/sv_main.ts";
-import {
-  cbufAddText,
-  cmdExecuteString,
-  srcCommand,
-} from "../src/core/console/cmd.ts";
+import { cbufAddText, cmdExecuteString } from "../src/core/console/cmd.ts";
+import { srcCommand } from "../src/core/console/cmd_state.ts";
 import { COM_AddPack } from "../src/core/pak/pak.ts";
 import { conSetAgentHook } from "../src/core/console/console.ts";
 import { MAX_MSGLEN, MAX_SOUNDS } from "../src/games/quake/quakedef.ts";
-import { NET_MAXMESSAGE, net_message } from "../src/core/net/net.ts";
+import {
+  NET_MAXMESSAGE,
+  net_message,
+} from "../src/platform/net/net_framing.ts";
 import {
   Loop_GetMessage,
   LOOP_QUEUE_BYTES,

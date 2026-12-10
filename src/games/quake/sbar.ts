@@ -17,7 +17,10 @@ import {
 import { comSkipPath, comStripExtension } from "../../core/common/path.ts";
 import { scr_viewsize } from "../../core/draw/scr_state.ts";
 import { vid, VID_GetPixelRatio } from "../../platform/vid_state.ts";
-import { INPUT_RegisterPort } from "../../platform/ports/input_port.ts";
+import {
+  INPUT_RegisterPort,
+  key_menu,
+} from "../../platform/ports/input_port.ts";
 import { clGetDisplayPing } from "../../core/client/cl_pred.ts";
 import {
   HIT_PROXIMITY_GUN,
@@ -47,7 +50,6 @@ import {
   clDrawCSQCIntermission,
   clHasCSQCHud,
 } from "../../core/client/cl_csqc.ts";
-import { key_menu } from "../../core/keys/keys.ts";
 import { keyState } from "../../core/keys/key_state.ts";
 import { quake_args_state } from "./content.ts";
 import { qc_services } from "../shared/qc_services.ts";

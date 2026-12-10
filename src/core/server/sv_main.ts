@@ -27,13 +27,14 @@ import {
   szWrite,
 } from "../common/common.ts";
 import { parseWorldspawn } from "../common/worldspawn.ts";
-import { cmdExecuteString, srcCommand } from "../console/cmd.ts";
+import { cmdExecuteString } from "../console/cmd.ts";
+import { srcCommand } from "../console/cmd_state.ts";
 import {
-  Cvar,
   cvarRegisterVariable,
   cvarSet,
   cvarSetValue,
 } from "../console/cvar.ts";
+import { Cvar } from "../console/cvar_registry.ts";
 import {
   DATAGRAM_MTU,
   ENTALPHA_DEFAULT,

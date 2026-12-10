@@ -28,12 +28,12 @@ import {
   NO_CLIENT_ASSETS,
 } from "../src/core/game/game_client.ts";
 import { NO_AGENT_GAME } from "../src/core/game/agent_game.ts";
+import { keyEvent } from "../src/core/keys/keys.ts";
 import {
   K_ESCAPE,
   key_game,
   key_menu,
-  keyEvent,
-} from "../src/core/keys/keys.ts";
+} from "../src/platform/ports/input_port.ts";
 import { keyState } from "../src/core/keys/key_state.ts";
 import { pr_checkextension } from "../src/core/progs/pr_builtins.ts";
 import {

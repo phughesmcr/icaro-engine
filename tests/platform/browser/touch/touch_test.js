@@ -74,6 +74,9 @@ Deno.test("touch_aimassist writes sv_aim only when it changes", () => {
 Deno.test("the Touch Controls page's last row is the Aim Assist slider", async () => {
   const cmd = await import("../../../../src/core/console/cmd.ts");
   const keys = await import("../../../../src/core/keys/keys.ts");
+  const input_port = await import(
+    "../../../../src/platform/ports/input_port.ts"
+  );
   const menu = await import("../../../../src/games/quake/menu.ts");
   const menu_dispatch = await import(
     "../../../../src/games/shared/menu/menu_dispatch.ts"
@@ -102,9 +105,9 @@ Deno.test("the Touch Controls page's last row is the Aim Assist slider", async (
     // Options row 14 opens Touch Controls
     cmd.cmdExecuteString("menu_options");
     for (let i = 0; i < 64 && menu_dispatch.M_AgentState().cursor !== 14; i++) {
-      menu_dispatch.M_Keydown(keys.K_DOWNARROW);
+      menu_dispatch.M_Keydown(input_port.K_DOWNARROW);
     }
-    menu_dispatch.M_Keydown(keys.K_ENTER);
+    menu_dispatch.M_Keydown(input_port.K_ENTER);
     assertEqual(
       menu_state.m_state,
       menu_state_ns.m_touch,
@@ -113,29 +116,29 @@ Deno.test("the Touch Controls page's last row is the Aim Assist slider", async (
 
     // Wrap to row 0, then up once to the last row (whatever rows come before)
     for (let i = 0; i < 64 && menu_dispatch.M_AgentState().cursor !== 0; i++) {
-      menu_dispatch.M_Keydown(keys.K_DOWNARROW);
+      menu_dispatch.M_Keydown(input_port.K_DOWNARROW);
     }
-    menu_dispatch.M_Keydown(keys.K_UPARROW);
+    menu_dispatch.M_Keydown(input_port.K_UPARROW);
 
-    menu_dispatch.M_Keydown(keys.K_RIGHTARROW);
+    menu_dispatch.M_Keydown(input_port.K_RIGHTARROW);
     assertEqual(touch.touch_aimassist.value, 1, "right steps up from off");
     assertNear(sv_aim.value, 0.97, 1e-9, "and sets sv_aim");
     // level 2, the one saved before, is written too
-    menu_dispatch.M_Keydown(keys.K_RIGHTARROW);
+    menu_dispatch.M_Keydown(input_port.K_RIGHTARROW);
     assertNear(sv_aim.value, 0.93, 1e-9, "level 2");
 
     // sv_aim set elsewhere (console, Autoaim row) moves the slider
     cvar.cvarSet("sv_aim", "0.87");
-    menu_dispatch.M_Keydown(keys.K_RIGHTARROW);
+    menu_dispatch.M_Keydown(input_port.K_RIGHTARROW);
     assertEqual(touch.touch_aimassist.value, 4, "steps from sv_aim's level");
-    menu_dispatch.M_Keydown(keys.K_RIGHTARROW);
+    menu_dispatch.M_Keydown(input_port.K_RIGHTARROW);
     assertEqual(touch.touch_aimassist.value, 4, "stops at the widest");
-    for (let i = 0; i < 6; i++) menu_dispatch.M_Keydown(keys.K_LEFTARROW);
+    for (let i = 0; i < 6; i++) menu_dispatch.M_Keydown(input_port.K_LEFTARROW);
     assertEqual(touch.touch_aimassist.value, 0, "stops at off");
   } finally {
     cvar.cvarSet("touch_aimassist", oldLevel);
     if (sv_aim !== null) cvar.cvarSet("sv_aim", oldAim);
-    keyState.keyDest = keys.key_game;
+    keyState.keyDest = input_port.key_game;
     if (!hadWindow) delete globalThis.window;
   }
 });

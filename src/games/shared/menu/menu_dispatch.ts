@@ -13,6 +13,13 @@ import {
 } from "../../../core/console/cvar.ts";
 import { host_timing } from "../../../core/host/host_state.ts";
 import {
+  keyEvent,
+  keyModalActive,
+  keySetModalYes,
+} from "../../../core/keys/keys.ts";
+import { localServer } from "../../../core/host/local_server.ts";
+import {
+  INPUT_RegisterPort,
   K_DOWNARROW,
   K_ESCAPE,
   K_LEFTARROW,
@@ -28,12 +35,7 @@ import {
   key_console,
   key_game,
   key_menu,
-  keyEvent,
-  keyModalActive,
-  keySetModalYes,
-} from "../../../core/keys/keys.ts";
-import { localServer } from "../../../core/host/local_server.ts";
-import { INPUT_RegisterPort } from "../../../platform/ports/input_port.ts";
+} from "../../../platform/ports/input_port.ts";
 import { _vid, M_MenuCanvasScale, scr_menuscale } from "./menu_draw.ts";
 import { menu_game, type MenuGame, set_menu_game } from "./menu_game.ts";
 import {

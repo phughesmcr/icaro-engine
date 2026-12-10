@@ -4,18 +4,14 @@
 import { MAX_DATAGRAM } from "../common/engine_defs.ts";
 import { szClear, szWrite } from "../common/common.ts";
 import { localServer } from "../host/local_server.ts";
-import { Cvar } from "../console/cvar.ts";
+import { Cvar } from "../console/cvar_registry.ts";
 import {
-  NET_MAXMESSAGE,
-  net_message,
   NET_RegisterPort,
   type NetReceived,
   type NetSent,
   type QSocket,
   type SizeBufLike,
 } from "../../platform/net/net_framing.ts";
-
-export { NET_MAXMESSAGE, net_message };
 
 // Network constants
 

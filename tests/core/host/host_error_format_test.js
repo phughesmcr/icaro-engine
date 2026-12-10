@@ -23,7 +23,7 @@ const { Sys_Error, Sys_IsFatalError, SysError } = await import(
 );
 await import("../../../src/platform/browser/sys_browser.ts");
 const { cls } = await import("../../../src/core/client/client.ts");
-const net = await import("../../../src/core/net/net.ts");
+const net_framing = await import("../../../src/platform/net/net_framing.ts");
 const common = await import("../../../src/core/common/common.ts");
 const { SND_LARGEENTITY, svc_signonnum, svc_sound } = await import(
   "../../../src/games/shared/protocol.ts"
@@ -55,25 +55,25 @@ function capture(fn) {
 /** Parses a server message holding the bytes write() puts there */
 function parseServerMessage(write) {
   const saved = {
-    data: net.net_message.data,
-    maxsize: net.net_message.maxsize,
-    cursize: net.net_message.cursize,
+    data: net_framing.net_message.data,
+    maxsize: net_framing.net_message.maxsize,
+    cursize: net_framing.net_message.cursize,
     common: msgState.net_message,
     state: cls.state,
     signon: cls.signon,
   };
   try {
-    msgState.net_message = net.net_message; // Host_Init does this
-    net.net_message.data = new Uint8Array(64);
-    net.net_message.maxsize = 64;
-    common.szClear(net.net_message);
-    write(net.net_message);
+    msgState.net_message = net_framing.net_message; // Host_Init does this
+    net_framing.net_message.data = new Uint8Array(64);
+    net_framing.net_message.maxsize = 64;
+    common.szClear(net_framing.net_message);
+    write(net_framing.net_message);
     cls.signon = 4;
     return capture(() => clParseServerMessage());
   } finally {
-    net.net_message.data = saved.data;
-    net.net_message.maxsize = saved.maxsize;
-    net.net_message.cursize = saved.cursize;
+    net_framing.net_message.data = saved.data;
+    net_framing.net_message.maxsize = saved.maxsize;
+    net_framing.net_message.cursize = saved.cursize;
     msgState.net_message = saved.common;
     cls.state = saved.state;
     cls.signon = saved.signon;

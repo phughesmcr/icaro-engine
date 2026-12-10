@@ -16,9 +16,8 @@ const { memoryInit } = await import("../../../src/core/common/zone.ts");
 const { Mod_Init, Mod_ForName } = await import(
   "../../../src/core/model/model.ts"
 );
-const { cls, ca_dedicated } = await import(
-  "../../../src/core/client/client.ts"
-);
+const { cls } = await import("../../../src/core/client/client.ts");
+const { ca_dedicated } = await import("../../../src/core/host/client_host.ts");
 
 const MAP = GD_MAPS.level;
 

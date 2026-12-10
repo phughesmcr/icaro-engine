@@ -9,8 +9,9 @@ const bsp = await import("../../../src/core/model/bspfile.ts");
 const snd_dma = await import("../../../src/core/sound/snd_dma.ts");
 const worklet = await import("../../../src/core/sound/snd_waterfx_worklet.ts");
 const { cl } = await import("../../../src/core/client/client.ts");
-const { cls, ca_connected, ca_disconnected } = await import(
-  "../../../src/core/client/client.ts"
+const { cls } = await import("../../../src/core/client/client.ts");
+const { ca_connected, ca_disconnected } = await import(
+  "../../../src/core/host/client_host.ts"
 );
 const { clListener } = await import("../../../src/core/client/cl_frame.ts");
 const cl_main = await import("../../../src/core/client/cl_main.ts");

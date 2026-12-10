@@ -21,14 +21,13 @@ import {
   cmdAddCommand,
   cmdArgv,
   cmdExecuteString,
-  srcCommand,
 } from "../../../src/core/console/cmd.ts";
 import {
   msgWriteByte,
   msgWriteString,
   szClear,
 } from "../../../src/core/common/common.ts";
-import { net_message } from "../../../src/core/net/net.ts";
+import { net_message } from "../../../src/platform/net/net_framing.ts";
 import { svc_stufftext } from "../../../src/games/shared/protocol.ts";
 import {
   cvarFindVar,
@@ -43,7 +42,7 @@ import { Fog_GetState } from "../../../src/core/draw/gl_fog.ts";
 import { sv } from "../../../src/core/server/server.ts";
 import { GD_BASE_MAPS } from "../../../gamedata/game_data.ts";
 import { TD_WithBasePak } from "../../support/test_data.js";
-import { cmdState } from "../../../src/core/console/cmd_state.ts";
+import { cmdState, srcCommand } from "../../../src/core/console/cmd_state.ts";
 
 // Host_Init runs once per process; the tests share this host and run in order
 await TD_WithBasePak((pak) => headless_init(contentGame, { pak }));

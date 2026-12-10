@@ -14,11 +14,11 @@ import {
 import { msgReadByte, msgReadCoord } from "../common/common.ts";
 import { cmdAddCommand, cmdArgv } from "../console/cmd.ts";
 import {
-  Cvar,
   cvarRegisterVariable,
   cvarSet,
   cvarVariableValue,
 } from "../console/cvar.ts";
+import { Cvar } from "../console/cvar_registry.ts";
 import {
   anglemod,
   angleVectors,

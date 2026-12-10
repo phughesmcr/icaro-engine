@@ -5,7 +5,7 @@
 // cl_main.ts or cl_input.ts, which import them: the client's modules form no
 // import cycle. The cl_main.c functions those modules call are cl_state's.
 
-import { Cvar } from "../console/cvar.ts";
+import { Cvar } from "../console/cvar_registry.ts";
 import { URL_SAFE } from "../../platform/trust.ts";
 
 /** cl_main.c cl_shownet: 0, 1 or 2 */

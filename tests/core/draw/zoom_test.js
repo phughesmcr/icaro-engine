@@ -14,13 +14,14 @@ const { host_state, host_timing } = await import(
 const { keyState } = await import("../../../src/core/keys/key_state.ts");
 const cmd = await import("../../../src/core/console/cmd.ts");
 const cvar = await import("../../../src/core/console/cvar.ts");
-const keys = await import("../../../src/core/keys/keys.ts");
+const input_port = await import("../../../src/platform/ports/input_port.ts");
 await import("../../../src/core/host/host.ts");
 const cl_main = await import("../../../src/core/client/cl_main.ts");
 const cl_input = await import("../../../src/core/client/cl_input.ts");
 const scr = await import("../../../src/core/draw/gl_screen.ts");
 const view = await import("../../../src/core/client/view.ts");
 const client = await import("../../../src/core/client/client.ts");
+const client_host = await import("../../../src/core/host/client_host.ts");
 const { r_refdef } = await import("../../../src/core/draw/render.ts");
 const input = await import("../../../src/platform/browser/in_web.ts");
 const touch = await import("../../../src/platform/browser/touch/touch.ts");
@@ -216,7 +217,7 @@ Deno.test("CL_RelinkEntities advances the zoom and CL_ClearState drops it", () =
 function withPointerLock(fn) {
   withInputDom(input, ({ document, body }) => {
     try {
-      keyState.keyDest = keys.key_game;
+      keyState.keyDest = input_port.key_game;
       document.pointerLockElement = body;
       document.fire("pointerlockchange", {});
       fn(body);
@@ -304,8 +305,8 @@ Deno.test("+strafe in noclip moves up and down with mouse Y", () => {
 
 Deno.test("CL_AccumulateCmd turns the view between ticks only with mouse look", () => {
   withState(() => {
-    cls.state = client.ca_connected;
-    cls.signon = client.SIGNONS;
+    cls.state = client_host.ca_connected;
+    cls.signon = client_host.SIGNONS;
     cl_input.inMlook.state = 0;
     cvar.cvarSet("freelook", "1");
     assertEqual(cl_input.clAccumulateCmd(), true, "freelook 1");
@@ -400,7 +401,7 @@ Deno.test("gamepad look works with freelook 0 and isn't scaled by zoom", () => {
     withState(() => {
       cvar.cvarSet("freelook", "0");
       cl_input.inMlook.state = 0;
-      keyState.keyDest = keys.key_game;
+      keyState.keyDest = input_port.key_game;
       host_timing.host_frametime = 0.1;
       const pitch = () => {
         cl.viewangles[PITCH] = 0;

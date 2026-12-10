@@ -11,13 +11,8 @@ import {
   CONTENTS_SOLID,
   CONTENTS_WATER,
 } from "../../../src/core/model/bspfile.ts";
-import {
-  ca_connected,
-  cl,
-  clEntities,
-  cls,
-  SIGNONS,
-} from "../../../src/core/client/client.ts";
+import { cl, clEntities, cls } from "../../../src/core/client/client.ts";
+import { ca_connected, SIGNONS } from "../../../src/core/host/client_host.ts";
 import {
   movevars,
   playerMove,
@@ -77,7 +72,8 @@ import {
   key_console,
   key_game,
 } from "../../../src/platform/ports/input_port.ts";
-import { cmdExecuteString, srcCommand } from "../../../src/core/console/cmd.ts";
+import { cmdExecuteString } from "../../../src/core/console/cmd.ts";
+import { srcCommand } from "../../../src/core/console/cmd_state.ts";
 import { conSetPrintFunctions } from "../../../src/core/common/common.ts";
 import { sprintf } from "../../../src/core/console/sprintf.ts";
 import { NET_DiagIncoming } from "../../../src/core/net/net_diag.ts";

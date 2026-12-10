@@ -5,14 +5,15 @@
 
 import { assert, assertEqual } from "../../support/assert.js";
 import * as cmd from "../../../src/core/console/cmd.ts";
+import * as cmd_state from "../../../src/core/console/cmd_state.ts";
 import { server_context } from "../../../src/core/host/server_context.ts";
 import * as common from "../../../src/core/common/common.ts";
 import {
-  Cvar,
   cvarFindVar,
   cvarRegisterVariable,
   cvarSet,
 } from "../../../src/core/console/cvar.ts";
+import { Cvar } from "../../../src/core/console/cvar_registry.ts";
 import {
   pfFixme,
   pr_checkextension,
@@ -888,7 +889,7 @@ cmd.cmdAddCommand(
   () => ran.push([host_state.host_client, cmd.cmdArgv(1)]),
   CLIENT_OK,
 );
-cmd.cmdExecuteString("alias zz_qc_alias echo", cmd.srcCommand);
+cmd.cmdExecuteString("alias zz_qc_alias echo", cmd_state.srcCommand);
 cvarRegisterVariable(new Cvar("zz_qc_cvar", "1"));
 
 Deno.test("checkcommand: 1 command, 2 alias, 3 cvar, 0 none, ignoring case for commands and aliases (#294)", () => {

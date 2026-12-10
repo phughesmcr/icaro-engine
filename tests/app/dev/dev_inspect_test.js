@@ -16,8 +16,8 @@ import {
   cmdAddCommand,
   cmdExecuteString,
   cmdInit,
-  srcCommand,
 } from "../../../src/core/console/cmd.ts";
+import { srcCommand } from "../../../src/core/console/cmd_state.ts";
 import {
   cvarCreate,
   cvarRegisterVariable,

@@ -24,7 +24,8 @@
  * @module
  */
 
-import { Cvar, cvarRegisterVariable } from "../console/cvar.ts";
+import { cvarRegisterVariable } from "../console/cvar.ts";
+import { Cvar } from "../console/cvar_registry.ts";
 import { host_timing } from "../host/host_state.ts";
 import type { Vec3Read } from "../common/mathlib.ts";
 

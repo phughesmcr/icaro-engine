@@ -8,7 +8,7 @@ import {
   K_ESCAPE,
   K_UPARROW,
   key_menu,
-} from "../../../core/keys/keys.ts";
+} from "../../../platform/ports/input_port.ts";
 import {
   M_DrawPic,
   M_DrawTransPic,

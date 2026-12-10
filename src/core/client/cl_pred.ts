@@ -5,7 +5,8 @@ import { SERVER_OK } from "../../platform/trust.ts";
 import { vectorCopy, vectorSubtract } from "../common/mathlib.ts";
 import type { Vec3Read } from "../common/mathlib.ts";
 import { conPrintf, qAtof } from "../common/common.ts";
-import { Cvar, cvarRegisterVariable } from "../console/cvar.ts";
+import { cvarRegisterVariable } from "../console/cvar.ts";
+import { Cvar } from "../console/cvar_registry.ts";
 import { cmdAddCommand, cmdArgc, cmdArgv } from "../console/cmd.ts";
 import {
   MAX_PHYSENTS,
@@ -26,7 +27,8 @@ import {
 } from "./pmove.ts";
 import type { PmUsercmd } from "./pmove.ts";
 import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../model/bspfile.ts";
-import { ca_connected, cl, clEntities, cls } from "./client.ts";
+import { cl, clEntities, cls } from "./client.ts";
+import { ca_connected } from "../host/client_host.ts";
 import { keyState } from "../keys/key_state.ts";
 import { key_console, key_menu } from "../../platform/ports/input_port.ts";
 import { NET_DiagChoke, NET_DiagLoss } from "../net/net_diag.ts";

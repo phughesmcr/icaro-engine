@@ -9,7 +9,8 @@
  */
 
 import { Sys_Error } from "../../platform/sys.ts";
-import { Cvar, cvarRegisterVariable, cvarSetROM } from "../console/cvar.ts";
+import { cvarRegisterVariable, cvarSetROM } from "../console/cvar.ts";
+import { Cvar } from "../console/cvar_registry.ts";
 import { COM_BaseIsOwnData, COM_LoadFile } from "../pak/pak.ts";
 import { conPrintf } from "./con_print.ts";
 import { comArgsState } from "./com_args_state.ts";

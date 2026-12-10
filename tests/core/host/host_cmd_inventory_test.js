@@ -10,7 +10,11 @@ const common = await import("../../../src/core/common/common.ts");
 const { quakeContent } = await import("../../../src/games/quake/content.ts");
 common.comSetContent(quakeContent);
 const cmd = await import("../../../src/core/console/cmd.ts");
+const cmd_state = await import("../../../src/core/console/cmd_state.ts");
 const cvar = await import("../../../src/core/console/cvar.ts");
+const cvar_registry = await import(
+  "../../../src/core/console/cvar_registry.ts"
+);
 const progs = await import("../../../src/core/progs/progs.ts");
 const server = await import("../../../src/core/server/server.ts");
 const client = await import("../../../src/core/client/client.ts");
@@ -315,7 +319,8 @@ await pak.COM_AddPakSequence(gamedata + "/mymod/pak0.pak");
 pak.COM_SetLooseFileBasePaths([gamedata + "/mymod/", gamedata + "/id1/"]);
 comArgsState.comModified = modified; // test paks are not id's pak0
 
-const run = (text) => output(() => cmd.cmdExecuteString(text, cmd.srcCommand));
+const run = (text) =>
+  output(() => cmd.cmdExecuteString(text, cmd_state.srcCommand));
 
 /** Runs fn with `-game mymod` on the command line and `registered` set */
 async function withGame(registered, fn) {
@@ -323,7 +328,7 @@ async function withGame(registered, fn) {
   const oldRegistered = comArgsState.registered;
   const switches = [];
   common.comInitArgv(["quake", "-game", "mymod"]);
-  comArgsState.registered = new cvar.Cvar("registered", registered);
+  comArgsState.registered = new cvar_registry.Cvar("registered", registered);
   comArgsState.registered.value = Number(registered);
   host_cmd.Host_SetGameSwitcher((dirs) => switches.push(dirs));
   try {
@@ -477,7 +482,7 @@ Deno.test("game refuses shareware, paths, missing directories and the current ga
   await withGame("1", async (switches) => {
     const refused = async (command, message) => {
       printed.length = 0;
-      cmd.cmdExecuteString(command, cmd.srcCommand);
+      cmd.cmdExecuteString(command, cmd_state.srcCommand);
       await host_cmd.Host_GameSettled();
       assertEqual(printed.join(""), message, command);
       assertEqual(switches.length, 0, command + ": no switch");
@@ -494,7 +499,7 @@ Deno.test("game refuses shareware, paths, missing directories and the current ga
     await refused("gamedir mymod", '"game" is already "mymod"\n');
 
     // Quakespasm-Spiked COM_AddGameDirectory: a directory needs no pak
-    cmd.cmdExecuteString("game empty", cmd.srcCommand);
+    cmd.cmdExecuteString("game empty", cmd_state.srcCommand);
     await host_cmd.Host_GameSettled();
     assertEqual(switches.length, 1, "game empty switches");
   });
@@ -504,7 +509,7 @@ Deno.test("game switches to a directory with a pak0.pak, and back to id1", async
   await withGame("1", async (switches) => {
     for (const dir of ["other", "id1"]) {
       printed.length = 0;
-      cmd.cmdExecuteString("game " + dir, cmd.srcCommand);
+      cmd.cmdExecuteString("game " + dir, cmd_state.srcCommand);
       await host_cmd.Host_GameSettled();
       assertEqual(printed.join(""), `"game" changed to "${dir}"\n`, dir);
     }
@@ -520,7 +525,7 @@ Deno.test("a client or a remote server's stuffcmd can't run game", async () => {
   await withGame("1", async (switches) => {
     cmd.cbufAddServerText("game other\ngame id1;randmap\n");
     cmd.cbufExecute();
-    cmd.cmdExecuteString("game other", cmd.srcClient);
+    cmd.cmdExecuteString("game other", cmd_state.srcClient);
     await host_cmd.Host_GameSettled();
     assertEqual(switches.length, 0, "refused");
     for (
@@ -549,7 +554,7 @@ Deno.test("a client or a remote server's stuffcmd can't run game", async () => {
 Deno.test("game takes mission packs first, then directories in order (QSS)", async () => {
   await withGame("1", async (switches) => {
     printed.length = 0;
-    cmd.cmdExecuteString("game other empty -mymod id1", cmd.srcCommand);
+    cmd.cmdExecuteString("game other empty -mymod id1", cmd_state.srcCommand);
     await host_cmd.Host_GameSettled();
     assertEqual(printed.join(""), '"game" changed to "mymod;other;empty"\n');
     assertEqual(

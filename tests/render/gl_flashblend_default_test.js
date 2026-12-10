@@ -9,9 +9,8 @@ const { R_CountRenderedDlights } = await import("../../src/render/gl_rmain.ts");
 const { cvarRegisterVariable, cvarReset, cvarWriteVariables } = await import(
   "../../src/core/console/cvar.ts"
 );
-const { cmdExecuteString, srcCommand } = await import(
-  "../../src/core/console/cmd.ts"
-);
+const { cmdExecuteString } = await import("../../src/core/console/cmd.ts");
+const { srcCommand } = await import("../../src/core/console/cmd_state.ts");
 
 Deno.test("gl_flashblend defaults to 0, is archived and keeps a saved 1", () => {
   assertEqual(gl_flashblend.string, "0", "default string");

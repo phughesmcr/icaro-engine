@@ -50,12 +50,12 @@ import { prRunError } from "./pr_exec.ts";
 import { formatFloat32Fixed, pfFormat51f } from "./pr_print.ts";
 import { cbufAddText, cmdAliasExists, cmdFindCommand } from "../console/cmd.ts";
 import {
-  Cvar,
   cvarCreate,
   cvarFindVar,
   cvarSet,
   cvarVariableValue,
 } from "../console/cvar.ts";
+import { Cvar } from "../console/cvar_registry.ts";
 import { prGlobalStruct, qcvm } from "./progs_state.ts";
 import {
   PROTOCOL_ICARO,

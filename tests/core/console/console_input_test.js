@@ -11,6 +11,7 @@ await import("../../../src/render/gl_rsurf.ts");
 const cmd = await import("../../../src/core/console/cmd.ts");
 const cvar = await import("../../../src/core/console/cvar.ts");
 const keys = await import("../../../src/core/keys/keys.ts");
+const input_port = await import("../../../src/platform/ports/input_port.ts");
 const { K_CTRL, K_INS, K_SHIFT, K_SPACE } = await import(
   "../../../src/platform/ports/input_port.ts"
 );
@@ -62,7 +63,9 @@ const {
   K_RIGHTARROW,
   K_UPARROW,
   K_DOWNARROW,
-} = keys;
+} = await import(
+  "../../../src/platform/ports/input_port.ts"
+);
 
 cmd.cbufInit();
 
@@ -133,7 +136,7 @@ function lineWithCursor() {
 function reset() {
   keys.keySetHistoryStorage(null);
   keys.historyInit();
-  keyState.keyDest = keys.key_console;
+  keyState.keyDest = input_port.key_console;
   cmd.cbufInit();
   if (keyState.keyInsert === 0) press(K_INS);
 }
@@ -234,7 +237,7 @@ Deno.test("console: held editing keys autorepeat, other keys do not", () => {
   assertEqual(lineWithCursor(), "a|bcd", "left repeated");
 
   // in the game, repeats are still dropped
-  keyState.keyDest = keys.key_game;
+  keyState.keyDest = input_port.key_game;
   let runs = 0;
   cmd.cmdAddCommand("repeat_probe", () => runs++);
   keys.keySetBinding(113, "repeat_probe"); // 'q'
@@ -248,7 +251,7 @@ Deno.test("console: held editing keys autorepeat, other keys do not", () => {
   // a forced-up console (no map loaded) still edits with key_game
   reset();
   type("abcd");
-  keyState.keyDest = keys.key_game;
+  keyState.keyDest = input_port.key_game;
   conState.conForcedUp = true;
   try {
     keys.keyEvent(K_LEFTARROW, true);
@@ -544,9 +547,9 @@ Deno.test("console: the browser paste event pastes, and Ctrl+V then skips readTe
 
     // text fields and other key destinations are left alone
     assertEqual(pasteEvent("c", { tagName: "INPUT" }), false, "input field");
-    keyState.keyDest = keys.key_menu;
+    keyState.keyDest = input_port.key_menu;
     assertEqual(pasteEvent("c", { tagName: "BODY" }), false, "menu");
-    keyState.keyDest = keys.key_console;
+    keyState.keyDest = input_port.key_console;
     assertEqual(line(), "connect ab", "unchanged");
   } finally {
     if (hadDocument) globalThis.document = oldDocument;
@@ -716,7 +719,7 @@ function withConsole(conscale, fn) {
   const oldDest = keyState.keyDest;
   try {
     scr.scr_conscale.value = conscale;
-    keyState.keyDest = keys.key_console;
+    keyState.keyDest = input_port.key_console;
     conState.conBackscroll = 0;
     fn();
   } finally {
@@ -729,8 +732,8 @@ function withConsole(conscale, fn) {
 
 function ctrlHome() {
   keys.keyEvent(K_CTRL, true);
-  keys.keyEvent(keys.K_HOME, true);
-  keys.keyEvent(keys.K_HOME, false);
+  keys.keyEvent(input_port.K_HOME, true);
+  keys.keyEvent(input_port.K_HOME, false);
   keys.keyEvent(K_CTRL, false);
 }
 
@@ -754,8 +757,8 @@ Deno.test("Ctrl+Home and PgUp stop at the top on the console canvas", () => {
       "Ctrl+Home: 60 rows fit",
     );
 
-    keys.keyEvent(keys.K_PGUP, true);
-    keys.keyEvent(keys.K_PGUP, false);
+    keys.keyEvent(input_port.K_PGUP, true);
+    keys.keyEvent(input_port.K_PGUP, false);
     assertEqual(
       conState.conBackscroll,
       conState.conTotalLines - 60 - 1,
@@ -1319,8 +1322,8 @@ Deno.test("KeySystem: two isolated instances operate with zero cross-talk with d
   sysA.init();
   sysB.init();
 
-  sysA.state.keyDest = keys.key_console;
-  sysB.state.keyDest = keys.key_game;
+  sysA.state.keyDest = input_port.key_console;
+  sysB.state.keyDest = input_port.key_game;
 
   // Bind 'w' differently in A vs B
   sysA.bindings.setBinding(119, "+forward");
@@ -1337,8 +1340,8 @@ Deno.test("KeySystem: two isolated instances operate with zero cross-talk with d
   // Press 'w' in B's game mode and Escape to toggle B's menu
   sysB.keyEvent(119, true);
   sysB.keyEvent(119, false);
-  sysB.keyEvent(keys.K_ESCAPE, true);
-  sysB.keyEvent(keys.K_ESCAPE, false);
+  sysB.keyEvent(input_port.K_ESCAPE, true);
+  sysB.keyEvent(input_port.K_ESCAPE, false);
 
   assertEqual(cbufA.join(""), "echo A\n", "sysA submitted console command");
   assertEqual(printedA.join(""), "]echo A\n", "sysA printed echoed line");
@@ -1375,7 +1378,7 @@ Deno.test("KeySystem: line editing, cursor movement, history wraparound, and cha
     cbufAddText: (t) => cbuf.push(t),
   });
   sys.init();
-  sys.state.keyDest = keys.key_console;
+  sys.state.keyDest = input_port.key_console;
 
   const pressKey = (k) => {
     sys.keyEvent(k, true);
@@ -1428,7 +1431,7 @@ Deno.test("KeySystem: line editing, cursor movement, history wraparound, and cha
 
   // Chat message prompt: printable ASCII, K_BACKSPACE (127), 31-char cap, Enter & Escape
   cbuf.length = 0;
-  sys.state.keyDest = keys.key_message;
+  sys.state.keyDest = input_port.key_message;
   sys.state.teamMessage = true;
   typeText("hi!");
   pressKey(K_BACKSPACE); // 127 must pass the <= 127 check
@@ -1441,12 +1444,12 @@ Deno.test("KeySystem: line editing, cursor movement, history wraparound, and cha
   assertEqual(cbuf.join(""), 'say_team "hi"\n', "team chat submitted");
   assertEqual(
     sys.state.keyDest,
-    keys.key_game,
+    input_port.key_game,
     "key_dest returned to key_game",
   );
   assertEqual(sys.state.chatBuffer, "", "chat_buffer cleared after Enter");
 
-  sys.state.keyDest = keys.key_message;
+  sys.state.keyDest = input_port.key_message;
   sys.state.teamMessage = false;
   typeText("a".repeat(40));
   assertEqual(
@@ -1454,8 +1457,8 @@ Deno.test("KeySystem: line editing, cursor movement, history wraparound, and cha
     31,
     "chat_buffer capped at 31 chars",
   );
-  pressKey(keys.K_ESCAPE);
-  assertEqual(sys.state.keyDest, keys.key_game, "Escape exits chat mode");
+  pressKey(input_port.K_ESCAPE);
+  assertEqual(sys.state.keyDest, input_port.key_game, "Escape exits chat mode");
   assertEqual(sys.state.chatBuffer, "", "Escape clears chat_buffer");
 });
 
@@ -1467,12 +1470,12 @@ Deno.test("KeyBindings: setBinding, unbind, unbindAll, writeBindings, and findKe
 
   bindings.setBinding(-1, "ignored");
   bindings.setBinding(119, "+forward");
-  bindings.setBinding(keys.K_UPARROW, "+forward");
+  bindings.setBinding(input_port.K_UPARROW, "+forward");
   bindings.setBinding(59, "toggleconsole");
 
   assertEqual(
     bindings.findKeysForCommand("+forward").join(","),
-    `119,${keys.K_UPARROW}`,
+    `119,${input_port.K_UPARROW}`,
     "findKeysForCommand finds all bound keys in order",
   );
   assertEqual(
@@ -1509,7 +1512,7 @@ Deno.test("keyStringToKeynum and keyKeynumToString preserve printable ASCII prec
   assertEqual(keyKeynumToString(97), "a", "97 -> 'a'");
   assertEqual(keyKeynumToString(126), "~", "126 -> '~'");
   assertEqual(
-    keyKeynumToString(keys.K_BACKSPACE),
+    keyKeynumToString(input_port.K_BACKSPACE),
     "BACKSPACE",
     "127 -> BACKSPACE",
   );
@@ -1548,7 +1551,7 @@ Deno.test("KeySystem: paste sanitization and structural KeyClipboardHost", async
     },
   });
   sys.init();
-  sys.state.keyDest = keys.key_console;
+  sys.state.keyDest = input_port.key_console;
 
   const lineText = () =>
     keyLineString(sys.tables.keyLines[sys.state.editLine], 1);

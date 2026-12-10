@@ -4,6 +4,7 @@ import { addFakePack, makeWav, withSound } from "../../support/fake_audio.js";
 
 const snd_dma = await import("../../../src/core/sound/snd_dma.ts");
 const cmd = await import("../../../src/core/console/cmd.ts");
+const cmd_state = await import("../../../src/core/console/cmd_state.ts");
 const cvar = await import("../../../src/core/console/cvar.ts");
 const console_ = await import("../../../src/core/console/console.ts");
 const sound = await import("../../../src/core/sound/sound.ts");
@@ -440,7 +441,7 @@ function printed(fn) {
 }
 
 function command(text) {
-  return printed(() => cmd.cmdExecuteString(text, cmd.srcCommand));
+  return printed(() => cmd.cmdExecuteString(text, cmd_state.srcCommand));
 }
 
 Deno.test("soundinfo and soundlist print the format and the loaded sounds", () => {

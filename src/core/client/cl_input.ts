@@ -12,21 +12,16 @@ import {
   qAtoi,
 } from "../common/common.ts";
 import { cmdAddCommand, cmdArgv } from "../console/cmd.ts";
-import { Cvar, cvarRegisterVariable } from "../console/cvar.ts";
+import { cvarRegisterVariable } from "../console/cvar.ts";
+import { Cvar } from "../console/cvar_registry.ts";
 import {
   clc_delta,
   clc_move,
   CLC_MOVE_BACKUP,
   PE_UPDATE_BACKUP,
 } from "../common/protocol_defs.ts";
-import {
-  ca_connected,
-  cl,
-  cls,
-  KButton,
-  SIGNONS,
-  type Usercmd,
-} from "./client.ts";
+import { cl, cls, KButton, type Usercmd } from "./client.ts";
+import { ca_connected, SIGNONS } from "../host/client_host.ts";
 import { anglemod } from "../common/mathlib.ts";
 import { vStartPitchDrift, vStopPitchDrift } from "./view.ts";
 import {
