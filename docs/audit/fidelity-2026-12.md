@@ -866,6 +866,10 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
   the random part and change now apply to palette colours too.
 - **Part 24 (#949):** the `r_part` keys `spawnchance`, `spawntime`, `perframe`,
   `scalerand`, `rotation`, `rotationstart`, `rotationspeed` and `bounce`.
+- **Part 25:** `spawnmode` `spiral`, `tracer`, `telebox`, `lavasplash` and
+  `distball`, trails' `circle`, `countrand`, `averageout`, `nospreadfirst`,
+  `nospreadlast`, `citracer` and `nostate`, and no random `orgadd` or `veladd`
+  on trails. `syncfield` still draws as a box.
 
 #### N16. Rain and snow (`DP_TE_PARTICLERAIN`, `DP_TE_PARTICLESNOW`) **Fixed (#878, #892)**
 
