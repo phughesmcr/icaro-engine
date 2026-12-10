@@ -2546,6 +2546,7 @@ function Host_Spawn_f() {
   }
 
   // run the entrance script
+  host_client.knowntoqc = true; // QSS Host_Spawn_f
   if (sv.loadgame) {
     // loaded games are fully inited allready
     // if this is the last client to be connected, unpause

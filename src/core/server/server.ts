@@ -224,6 +224,11 @@ export const NUM_SPAWN_PARMS = 16;
 export class client_t {
   declare active: boolean;
   declare spawned: boolean;
+  /**
+   * PutClientInServer has been asked for since the last serverinfo.
+   * @see Quakespasm-Spiked Quake/server.h client_t.knowntoqc
+   */
+  declare knowntoqc: boolean;
   declare dropasap: boolean;
   /** @see Quakespasm-Spiked Quake/progs.h edict_t.onladder */
   declare onladder: boolean;
@@ -313,6 +318,7 @@ export class client_t {
   constructor() {
     this.active = false; // false = client is free
     this.spawned = false; // false = don't send datagrams
+    this.knowntoqc = false;
     this.dropasap = false; // has been told to go to another level
     this.onladder = false;
     this.privileged = false; // can execute any host command
