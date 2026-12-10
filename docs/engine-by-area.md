@@ -642,7 +642,7 @@ searches, December 2026.
 
 | Tree | Status | C file | What that tree does | What src/ does |
 | --- | --- | --- | --- | --- |
-| Ironwail | Not ported | snd_dma.c | snd_filterquality. | Not in snd_dma.ts. Nor are sndspeed, snd_mixspeed, and _snd_mixahead, which tune a mixer the port does not have. |
+| Ironwail | Not ported | snd_dma.c | snd_filterquality. | Not in snd_dma.ts. Nor are sndspeed and snd_mixspeed, which tune a mixer the port does not have; _snd_mixahead is registered, for configs, and does nothing. |
 
 QuakeSpasm-Spiked and FTE. A gap both share is one row tagged QSS and FTE.
 Source: Shpoike/Quakespasm qsrebase and fte-team/fteqw, compared with src/,
@@ -682,7 +682,7 @@ Origin headers. December 2026.
 | `src/platform/browser/vid.ts` | VID_Init, the window, and the GL context. Three.js owns the context. |
 | `src/platform/browser/in_web.ts` | IN_Init, IN_Move, mouse, and joystick. Pointer lock replaces the OS input layer. |
 | `src/core/common/` | COM_Init (`common.ts`), COM_Parse / `ComParser` (`parse.ts`, `parse_state.ts`), `SizeBuf` (`sizebuf.ts`), `MSG_Read*` (`msg.ts`), `MSG_Write*` (`msg_io.ts`), `msg_state.ts`, `CommandArgs` (`com_args_host.ts`, `com_args.ts`, `com_args_state.ts`). |
-| `src/core/pak/` | Virtual filesystem (`PakFileSystem`, binary `.pak` format/validation, lazy disk/Range/Blob readers) + thin `COM_*` facade (`pak.ts`). Search order as Quakespasm-Spiked's `COM_AddGameDirectory`: each game directory's loose files above its own paks, and a game directory needs no pak; over HTTP a directory's loose files come from its `icaro-files.json` listing. |
+| `src/core/pak/` | Virtual filesystem (`PakFileSystem`, binary `.pak` format/validation, lazy disk/Range/Blob readers) + thin `COM_*` facade (`pak.ts`). Search order as Quakespasm-Spiked's `COM_AddGameDirectory`: each game directory's loose files above its own paks, its paks are those in `pak.lst`, `pakN.pak` and every other `*.pak` (`-nowildpaks`), and a game directory needs no pak; over HTTP a directory's loose files come from its `icaro-files.json` listing. |
 | `src/core/common/mathlib.ts` | AngleVectors, BoxOnPlaneSide, and anglemod. |
 | `src/core/common/loc_store.ts`, `loc.ts`, `unicode_translit.ts` | Localization strings (`LocalizationStore` + thin `LOC_*` facade, `UTF8_ToQuake`). |
 | `src/core/common/zone.ts` | Only `Memory_Init` and the no-op `flush` command; the JS heap replaces the C zone, hunk, and cache allocators. |
