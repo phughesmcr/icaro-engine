@@ -731,7 +731,7 @@ relative to `Quake/` and FTE paths to `engine/`.
 - **Content:** inferred.
 - **Size:** S.
 
-#### N12. The runaway-loop limit is 16 times lower than QSS's
+#### N12. The runaway-loop limit is 16 times lower than QSS's **Fixed (#809)**
 
 - **Area:** QuakeC. **Kind:** extension (`src/` matches Ironwail's
   `0x1000000`).
