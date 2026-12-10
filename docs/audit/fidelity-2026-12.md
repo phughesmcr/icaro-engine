@@ -255,7 +255,7 @@ regressions.
 
 ## Visible
 
-### V1. A rotating MOVETYPE_PUSH drops its linear motion **Fixed (#PR)**
+### V1. A rotating MOVETYPE_PUSH drops its linear motion **Fixed (#860)**
 
 - **Where:** Server. `src/core/server/sv_phys.ts` `SV_Physics_Pusher`,
   `SV_PushRotate`. Reference: `WinQuake/sv_phys.c` `SV_Physics_Pusher` (the
