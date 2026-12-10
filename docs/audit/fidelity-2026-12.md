@@ -959,7 +959,7 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
   inferred.
 - **Size:** S; M for `viewmodelforclient` on the view.
 
-#### N26. `customphysics` **Fixed (#PR)**
+#### N26. `customphysics` **Fixed (#858)**
 
 - **Area:** Server. **Kind:** extension.
 - **`src/`:** absent; `src/core/server/sv_phys.ts` dispatches on `movetype`
