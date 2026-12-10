@@ -1,7 +1,7 @@
 // cl_main.ts: demo commands, entity lerp and nolerp.
 import { assert, assertEqual, assertNear } from "../../support/assert.js";
 import { openSocket, useSockets } from "../../support/net_sockets.js";
-import { host_timing } from "../../../src/core/host/host_state.ts";
+import { hostTiming } from "../../../src/core/host/host_state.ts";
 import { clState } from "../../../src/core/client/cl_state.ts";
 import { msgState } from "../../../src/core/common/msg_state.ts";
 
@@ -132,7 +132,7 @@ Deno.test("entities lists an entity with an unknown model index", () => {
 function withClientState(fn) {
   const old = {
     active: sv.active,
-    interval: host_timing.host_netinterval,
+    interval: hostTiming.hostNetinterval,
     time: cl.time,
     m0: cl.mtime[0],
     m1: cl.mtime[1],
@@ -145,7 +145,7 @@ function withClientState(fn) {
     fn();
   } finally {
     sv.active = old.active;
-    host_timing.host_netinterval = old.interval;
+    hostTiming.hostNetinterval = old.interval;
     cl.time = old.time;
     cl.mtime[0] = old.m0;
     cl.mtime[1] = old.m1;
@@ -160,12 +160,12 @@ Deno.test("CL_LerpPoint lerps a local server only under isolation", () => {
     cl.mtime[1] = 1.0;
     cl.mtime[0] = 1.0 + HOST_NETINTERVAL;
 
-    host_timing.host_netinterval = 0;
+    hostTiming.hostNetinterval = 0;
     cl.time = 1.0 + HOST_NETINTERVAL / 2;
     assertNear(clLerpPoint(), 1, 1e-4, "single loop frac");
     assertNear(cl.time, cl.mtime[0], 1e-4, "single loop snaps cl.time");
 
-    host_timing.host_netinterval = HOST_NETINTERVAL;
+    hostTiming.hostNetinterval = HOST_NETINTERVAL;
     cl.time = 1.0 + HOST_NETINTERVAL / 4;
     assertNear(clLerpPoint(), 0.25, 1e-4, "isolated frac");
     assertNear(cl.time, 1.0 + HOST_NETINTERVAL / 4, 1e-4, "cl.time kept");
@@ -208,7 +208,7 @@ Deno.test("the camera lerps between a local server's ticks under isolation", () 
       cl.modelPrecache[1] = { name: "progs/player.mdl", flags: 0 };
       cl.mtime[0] = 1.0;
 
-      host_timing.host_netinterval = HOST_NETINTERVAL;
+      hostTiming.hostNetinterval = HOST_NETINTERVAL;
       message(100);
       message(110);
       cl.time = cl.mtime[1] + HOST_NETINTERVAL / 2;
@@ -226,7 +226,7 @@ Deno.test("the camera lerps between a local server's ticks under isolation", () 
       assertNear(ent.origin[0], 400, 1e-4, "teleport");
 
       // WinQuake's single loop: the newest server origin, as before
-      host_timing.host_netinterval = 0;
+      hostTiming.hostNetinterval = 0;
       message(410);
       cl.time = cl.mtime[1] + HOST_NETINTERVAL / 2;
       clRelinkEntities();
@@ -325,8 +325,8 @@ Deno.test("packet entities are drawn where their snapshots put them at the rende
     model: cl.modelPrecache[1],
     demo: cls.demoplayback,
     timedemo: cls.timedemo,
-    realtime: host_timing.realtime,
-    frametime: host_timing.host_frametime,
+    realtime: hostTiming.realtime,
+    frametime: hostTiming.hostFrametime,
   };
   try {
     clResetPrediction();
@@ -337,7 +337,7 @@ Deno.test("packet entities are drawn where their snapshots put them at the rende
     cl.maxclients = 1;
     cl.numEntities = 4;
     cl.modelPrecache[1] = { name: "progs/ogre.mdl", flags: 0, synctype: 0 };
-    host_timing.host_frametime = 0.1;
+    hostTiming.hostFrametime = 0.1;
 
     // snapshot n at server time 1 + n / 10 puts both entities at 10 n. It
     // arrives at realtime n / 10, except that from the 20th two come in each
@@ -346,7 +346,7 @@ Deno.test("packet entities are drawn where their snapshots put them at the rende
     for (let n = 1; n < 20; n++) frames.push([n / 10, [n]]);
     for (let n = 20; n < 30; n += 2) frames.push([(n + 1) / 10, [n, n + 1]]);
     for (const [frame, packets] of frames) {
-      host_timing.realtime = frame;
+      hostTiming.realtime = frame;
       for (const n of packets) {
         cl.mtime[1] = cl.mtime[0];
         cl.mtime[0] = 1 + n / 10;
@@ -383,8 +383,8 @@ Deno.test("packet entities are drawn where their snapshots put them at the rende
     cl.modelPrecache[1] = old.model;
     cls.demoplayback = old.demo;
     cls.timedemo = old.timedemo;
-    host_timing.realtime = old.realtime;
-    host_timing.host_frametime = old.frametime;
+    hostTiming.realtime = old.realtime;
+    hostTiming.hostFrametime = old.frametime;
   }
 });
 

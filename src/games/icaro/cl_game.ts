@@ -5,10 +5,10 @@
 // import: it all starts with the init members.
 
 import {
-  SCR_BeginLoadingPlaque,
-  SCR_EndLoadingPlaque,
   SCR_ModalMessage,
   SCR_UpdateScreen,
+  scrBeginLoadingPlaque,
+  scrEndLoadingPlaque,
 } from "../../core/draw/gl_screen.ts";
 import type {
   ClientCshift,
@@ -71,8 +71,8 @@ const icaroClient: GameClient = {
   },
   hidesViewModel: () => false,
   updateScreen: SCR_UpdateScreen,
-  beginLoadingPlaque: SCR_BeginLoadingPlaque,
-  endLoadingPlaque: SCR_EndLoadingPlaque,
+  beginLoadingPlaque: scrBeginLoadingPlaque,
+  endLoadingPlaque: scrEndLoadingPlaque,
   modalMessage: SCR_ModalMessage,
 };
 

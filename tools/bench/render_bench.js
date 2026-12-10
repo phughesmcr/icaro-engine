@@ -175,7 +175,7 @@ if (wadData === null || palData === null) {
 W_LoadWadFile(wadData);
 const pal = new Uint8Array(palData);
 VID_SetPalette(pal);
-draw.Draw_SetExternals({ host_basepal: pal });
+draw.Draw_SetExternals({ hostBasepal: pal });
 const overlay = stubCanvas();
 draw.Draw_Init(overlay);
 

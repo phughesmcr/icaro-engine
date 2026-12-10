@@ -19,7 +19,7 @@ import {
 } from "../../../src/core/progs/progs.ts";
 import { sv, svs } from "../../../src/core/server/server.ts";
 import { qcvm } from "../../../src/core/progs/progs_state.ts";
-import { server_context } from "../../../src/core/host/server_context.ts";
+import { serverContext } from "../../../src/core/host/server_context.ts";
 
 const dprinted = [];
 common.conSetPrintFunctions(
@@ -45,8 +45,8 @@ function loadEntities(nomonstersSet) {
     prGlobalsInt: qcvm.prGlobalsInt,
     prStatements: qcvm.prStatements,
     prStringsData: qcvm.prStringsData,
-    progs_sv: server_context.sv,
-    progs_svs: server_context.svs,
+    progs_sv: serverContext.sv,
+    progs_svs: serverContext.svs,
     svFields: Object.assign({}, sv),
     maxclients: svs.maxclients,
   };
@@ -104,8 +104,8 @@ function loadEntities(nomonstersSet) {
     sv.signon = signon;
     sv.signonBuffers = [signon];
     sv.numSignonBuffers = 1;
-    server_context.sv = sv;
-    server_context.svs = svs;
+    serverContext.sv = sv;
+    serverContext.svs = svs;
 
     dprinted.length = 0;
     edLoadFromFile(ENTITIES);
@@ -132,8 +132,8 @@ function loadEntities(nomonstersSet) {
     prSetStatements(saved.prStatements);
     prSetStringsData(saved.prStringsData);
     Object.assign(sv, saved.svFields);
-    server_context.sv = saved.progs_sv;
-    server_context.svs = saved.progs_svs;
+    serverContext.sv = saved.progs_sv;
+    serverContext.svs = saved.progs_svs;
     svs.maxclients = saved.maxclients;
   }
 }

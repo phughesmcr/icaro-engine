@@ -29,7 +29,7 @@ import {
   svs,
 } from "../../../src/core/server/server.ts";
 import { qcvm } from "../../../src/core/progs/progs_state.ts";
-import { host_state } from "../../../src/core/host/host_state.ts";
+import { hostState } from "../../../src/core/host/host_state.ts";
 import { K_F11 } from "../../../src/platform/ports/input_port.ts";
 import { keybindings } from "../../../src/core/keys/key_tables.ts";
 import { COM_AddGameDirectory } from "../../../src/core/pak/pak.ts";
@@ -143,10 +143,10 @@ Deno.test("ping prints WinQuake's columns", () => {
 Deno.test("name keeps Quake's high characters and drops control ones", () => {
   const client = svs.clients[0];
   const { name } = client;
-  const oldClient = host_state.host_client;
+  const oldClient = hostState.hostClient;
   try {
     // as the server runs a client's own command
-    host_state.host_client = client;
+    hostState.hostClient = client;
     output(() =>
       cmdExecuteString(
         'name "\xd0\x01l\x7fa\u0100\xa0\x8d"',
@@ -156,21 +156,21 @@ Deno.test("name keeps Quake's high characters and drops control ones", () => {
     assertJson(client.name, "\xd0la\xa0\x8d", "name");
   } finally {
     client.name = name;
-    host_state.host_client = oldClient;
+    hostState.hostClient = oldClient;
   }
 });
 
 Deno.test("setpos follows the cheat commands' deathmatch rule", () => {
   const before = origin();
   const old = qcvm.prGlobalStruct.deathmatch;
-  const oldClient = host_state.host_client;
-  const oldPlayer = host_state.sv_player;
+  const oldClient = hostState.hostClient;
+  const oldPlayer = hostState.svPlayer;
   try {
     qcvm.prGlobalStruct.deathmatch = 1;
     // run it as the server does a client's command: a frame's QuakeC would
     // put deathmatch back
-    host_state.host_client = svs.clients[0];
-    host_state.sv_player = svs.clients[0].edict;
+    hostState.hostClient = svs.clients[0];
+    hostState.svPlayer = svs.clients[0].edict;
     const command = () => cmdExecuteString("setpos 1 2 300", srcClient);
     output(command);
     assertJson(origin(), before, "refused in deathmatch");
@@ -179,8 +179,8 @@ Deno.test("setpos follows the cheat commands' deathmatch rule", () => {
     assertJson(origin(), [1, 2, 300], "allowed outside it");
   } finally {
     qcvm.prGlobalStruct.deathmatch = old;
-    host_state.host_client = oldClient;
-    host_state.sv_player = oldPlayer;
+    hostState.hostClient = oldClient;
+    hostState.svPlayer = oldPlayer;
   }
 });
 

@@ -97,7 +97,7 @@ TC_BindClient({
     drawn += String.fromCharCode(num & 127);
   },
 });
-const FILE_STATE = { host_timing: { realtime: 0, host_time: 0 } };
+const FILE_STATE = { hostTiming: { realtime: 0, hostTime: 0 } };
 
 // Every test runs with FILE_STATE set and restores it after
 const stateTest = (name, fn) => TC_StateTest(name, FILE_STATE, fn);

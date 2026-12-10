@@ -55,7 +55,7 @@ common.conSetPrintFunctions(
 zone.memoryInit();
 cmd.cbufInit();
 cmd.cmdInit();
-host_cmd.Host_InitCommands(quakeGame);
+host_cmd.hostInitCommands(quakeGame);
 await import("../../../src/core/pak/pak.ts");
 await import("../../../src/core/server/sv_phys.ts");
 const cl_main = await import("../../../src/core/client/cl_main.ts");
@@ -567,7 +567,7 @@ cmd.cbufInit();
 
 cmd.cmdInit();
 
-host_cmd.Host_InitCommands(quakeGame);
+host_cmd.hostInitCommands(quakeGame);
 
 Deno.test("a demo message with a negative or oversized length is a Host_Error, not a Sys_Error", () => {
   const oldMessage = msgState.net_message;

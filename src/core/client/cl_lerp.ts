@@ -24,7 +24,7 @@
  */
 
 import { Cvar, cvarRegisterVariable } from "../console/cvar.ts";
-import { host_timing } from "../host/host_state.ts";
+import { hostTiming } from "../host/host_state.ts";
 import type { Vec3Read } from "../common/mathlib.ts";
 
 /** Snapshots kept: a power of two, 0.5 s at 60 Hz */
@@ -153,7 +153,7 @@ export function clLerpAddSnapshot(seq: number, time: number): void {
 
   // A snapshot that arrives early says more about the clock than one held
   // up on the way, so the estimate rises faster than it falls
-  const sample = time - host_timing.realtime;
+  const sample = time - hostTiming.realtime;
   if (_clockSet === false || Math.abs(sample - _offset) > LERP_RESET) {
     _offset = sample;
     _clockSet = true;
@@ -181,13 +181,13 @@ export function clLerpUpdate(enabled: boolean): boolean {
     _fromSeq = -1;
     return false;
   }
-  const target = host_timing.realtime + _offset -
+  const target = hostTiming.realtime + _offset -
     cl_interp_ratio.value * _interval;
   if (_renderSet === false || Math.abs(target - _render) > LERP_RESET) {
     _render = target;
     _renderSet = true;
   } else {
-    const dt = host_timing.host_frametime;
+    const dt = hostTiming.hostFrametime;
     _render += dt;
     const step = dt * LERP_SLEW;
     const error = target - _render;

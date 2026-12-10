@@ -27,9 +27,9 @@
 
 import { conSafePrintf } from "../core/console/console.ts";
 import { HostError } from "../core/host/host_error.ts";
-import { Host_Error, Host_Frame } from "../core/host/host.ts";
+import { hostError, hostFrame } from "../core/host/host.ts";
 import { Sys_IsFatalError } from "../platform/sys.ts";
-import { host_timing } from "../core/host/host_state.ts";
+import { hostTiming } from "../core/host/host_state.ts";
 
 /** Failed frames, with no clean run between them, before Host_Error. */
 export const HOSTGUARD_MAX_FAILURES = 30;
@@ -41,7 +41,7 @@ export const HOSTGUARD_CLEAN_FRAMES = 72;
 export const HOSTGUARD_LOG_REPEAT_MS = 10000;
 
 function HostGuard_FrameCount(): number {
-  return host_timing.host_framecount;
+  return hostTiming.hostFramecount;
 }
 
 function HostGuard_Now(): number {
@@ -80,9 +80,9 @@ export interface hostguard_externals_t {
 export function HostGuard_Create(
   externals: hostguard_externals_t = {},
 ): (time: number) => boolean {
-  const run = externals.frame ?? Host_Frame;
+  const run = externals.frame ?? hostFrame;
   const framecount = externals.framecount ?? HostGuard_FrameCount;
-  const hostError = externals.hostError ?? Host_Error;
+  const fail = externals.hostError ?? hostError;
   // Not Con_Printf: before signon it redraws the screen, which may be what
   // is throwing
   const print = externals.print ?? conSafePrintf;
@@ -114,7 +114,7 @@ export function HostGuard_Create(
       "Host_Frame failed " + failures + " times: ending the game\n",
     );
     try {
-      hostError("Host_Frame keeps failing: " + message);
+      fail("Host_Frame keeps failing: " + message);
     } catch (e) {
       if (Sys_IsFatalError(e)) halt(e);
       // Host_Error ends by throwing for _Host_Frame to catch. Anything else

@@ -39,9 +39,9 @@ import {
   OFS_PARM3,
 } from "../../../src/core/progs/pr_comp.ts";
 import { prSetStringsData } from "../../../src/core/progs/progs.ts";
-import { host_state } from "../../../src/core/host/host_state.ts";
+import { hostState } from "../../../src/core/host/host_state.ts";
 import { qcvm } from "../../../src/core/progs/progs_state.ts";
-import { server_context } from "../../../src/core/host/server_context.ts";
+import { serverContext } from "../../../src/core/host/server_context.ts";
 import { quakeGame } from "../../../src/games/quake/game.ts";
 
 function makeBuffer(size) {
@@ -122,7 +122,7 @@ function withClient(fn) {
   const savedDriver = net.net_drivers[FAKE_DRIVER];
   const savedMaxclients = svs.maxclients;
   const savedClients = svs.clients;
-  const savedHostClient = host_state.host_client;
+  const savedHostClient = hostState.hostClient;
   const rd = sv.reliableDatagram;
   const savedRd = { data: rd.data, maxsize: rd.maxsize, cursize: rd.cursize };
   const savedEdicts = sv.edicts;
@@ -161,7 +161,7 @@ function withClient(fn) {
     net.net_drivers[FAKE_DRIVER] = savedDriver;
     svs.maxclients = savedMaxclients;
     svs.clients = savedClients;
-    host_state.host_client = savedHostClient;
+    hostState.hostClient = savedHostClient;
     rd.data = savedRd.data;
     rd.maxsize = savedRd.maxsize;
     rd.cursize = savedRd.cursize;
@@ -329,7 +329,7 @@ Deno.test("PF_ambientsound reserves signon space before writing", () => {
   const oldGlobalsFloat = qcvm.prGlobalsFloat;
   const oldGlobalsInt = qcvm.prGlobalsInt;
   const oldStrings = qcvm.prStringsData;
-  const oldProgsSV = server_context.sv;
+  const oldProgsSV = serverContext.sv;
   const oldPrecache = sv.soundPrecache;
 
   try {
@@ -338,7 +338,7 @@ Deno.test("PF_ambientsound reserves signon space before writing", () => {
     qcvm.prGlobalsFloat = new Float32Array(buffer);
     qcvm.prGlobalsInt = new Int32Array(buffer);
     prInitBuiltins();
-    server_context.sv = sv;
+    serverContext.sv = sv;
     prSetStringsData(new TextEncoder().encode("\0ambience/wind2.wav\0"));
     sv.soundPrecache = ["", "ambience/wind2.wav"];
 
@@ -370,7 +370,7 @@ Deno.test("PF_ambientsound reserves signon space before writing", () => {
     qcvm.prGlobalsFloat = oldGlobalsFloat;
     qcvm.prGlobalsInt = oldGlobalsInt;
     prSetStringsData(oldStrings);
-    server_context.sv = oldProgsSV;
+    serverContext.sv = oldProgsSV;
     sv.soundPrecache = oldPrecache;
   }
 });
@@ -383,9 +383,9 @@ Deno.test("SV_SendServerinfo opens with the versioned hello", () => {
   const savedEdicts = sv.edicts;
   const savedModels = sv.modelPrecache;
   const savedSounds = sv.soundPrecache;
-  const savedGame = server_context.game;
+  const savedGame = serverContext.game;
   try {
-    server_context.game = quakeGame; // the game module supplies the profile
+    serverContext.game = quakeGame; // the game module supplies the profile
     const client = new Client();
     client.message.data = client.msgbuf;
     client.message.maxsize = MAX_MSGLEN;
@@ -432,6 +432,6 @@ Deno.test("SV_SendServerinfo opens with the versioned hello", () => {
     sv.edicts = savedEdicts;
     sv.modelPrecache = savedModels;
     sv.soundPrecache = savedSounds;
-    server_context.game = savedGame;
+    serverContext.game = savedGame;
   }
 });

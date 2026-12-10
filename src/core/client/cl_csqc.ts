@@ -50,7 +50,7 @@ import {
   PICFLAG_NOLOAD,
   type qpic_t,
 } from "../draw/gl_draw.ts";
-import { host_timing } from "../host/host_state.ts";
+import { hostTiming } from "../host/host_state.ts";
 import { COM_LoadFile } from "../pak/pak.ts";
 import * as pf from "../progs/pr_builtins.ts";
 import {
@@ -871,12 +871,12 @@ export function clCanDrawCSQCScores(): boolean {
 
 /** The globals set before each draw call; the client's VM is active */
 function csqcSetFrame(): void {
-  csqcSetGlobal(csqc.cltime, host_timing.realtime);
-  csqcSetGlobal(csqc.clframetime, host_timing.host_frametime);
+  csqcSetGlobal(csqc.cltime, hostTiming.realtime);
+  csqcSetGlobal(csqc.clframetime, hostTiming.hostFrametime);
   csqcSetGlobal(csqc.player_localentnum, cl.viewentity);
   const g = prGlobalStruct();
   g.time = cl.time;
-  g.frametime = host_timing.host_frametime;
+  g.frametime = hostTiming.hostFrametime;
   csqcSortFrags();
 }
 

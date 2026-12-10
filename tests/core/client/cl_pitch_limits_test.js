@@ -3,7 +3,7 @@
 // to them, and the defaults keep id's 80 / -70.
 
 import { assertEqual } from "../../support/assert.js";
-import { host_timing } from "../../../src/core/host/host_state.ts";
+import { hostTiming } from "../../../src/core/host/host_state.ts";
 import { keyState } from "../../../src/core/keys/key_state.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
@@ -90,12 +90,12 @@ Deno.test("gamepad look clamps pitch to cl_maxpitch", () => {
     value: () => [pad],
     configurable: true,
   });
-  const oldFrametime = host_timing.host_frametime;
+  const oldFrametime = hostTiming.hostFrametime;
   const oldDest = keyState.keyDest;
 
   try {
     keyState.keyDest = keys.key_game;
-    host_timing.host_frametime = 1;
+    hostTiming.hostFrametime = 1;
 
     withPitchLimits("85", "-70", () => {
       cl.viewangles[PITCH] = 0;
@@ -103,7 +103,7 @@ Deno.test("gamepad look clamps pitch to cl_maxpitch", () => {
       assertEqual(cl.viewangles[PITCH], 85, "stick look stops at cl_maxpitch");
     });
   } finally {
-    host_timing.host_frametime = oldFrametime;
+    hostTiming.hostFrametime = oldFrametime;
     keyState.keyDest = oldDest;
     if (hadGetGamepads) {
       Object.defineProperty(navigator, "getGamepads", hadGetGamepads);

@@ -634,7 +634,7 @@ function modalYesNo() {
 
 // audio_ui_test.js covers the dialog's keys, the touch delay and the quit menu
 Deno.test("the modal YES/NO is hit by the mouse and by touch on the automatic scale", () => {
-  TC_SetState({ host_timing: { realtime: 100 } });
+  TC_SetState({ hostTiming: { realtime: 100 } });
   withScale(1, () => {
     cmd.cmdExecuteString("menu_main");
     let answer = null;

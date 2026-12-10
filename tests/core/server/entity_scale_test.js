@@ -5,7 +5,7 @@
 // parser. The 666/999 U_SCALE and B_SCALE reads are in protocol_icaro_test.js.
 
 import { assertEqual } from "../../support/assert.js";
-import { server_context } from "../../../src/core/host/server_context.ts";
+import { serverContext } from "../../../src/core/host/server_context.ts";
 import { qcvm } from "../../../src/core/progs/progs_state.ts";
 import { msgState } from "../../../src/core/common/msg_state.ts";
 
@@ -230,7 +230,7 @@ Deno.test("the hello sets ICAP_OPT_ENTSCALE only for a progs with scale", () => 
     edicts: sv.edicts,
     models: sv.modelPrecache,
     sounds: sv.soundPrecache,
-    game: server_context.game,
+    game: serverContext.game,
   };
   // the optional word count, and the word if there is one
   const hello = () => {
@@ -248,7 +248,7 @@ Deno.test("the hello sets ICAP_OPT_ENTSCALE only for a progs with scale", () => 
     ];
   };
   try {
-    server_context.game = quakeGame; // the hello's "quake" profile
+    serverContext.game = quakeGame; // the hello's "quake" profile
     svs.maxclients = 4;
     sv.edicts = [{ v: { message: -1, sounds: 0 } }];
     sv.modelPrecache = [null, "maps/x.bsp"];
@@ -277,14 +277,14 @@ Deno.test("the hello sets ICAP_OPT_ENTSCALE only for a progs with scale", () => 
     sv.edicts = saved.edicts;
     sv.modelPrecache = saved.models;
     sv.soundPrecache = saved.sounds;
-    server_context.game = saved.game;
+    serverContext.game = saved.game;
   }
 });
 
 // Save and restore the server state SV_Write*ToClient reads
 function withServer(fn) {
   const saved = Object.assign({}, sv);
-  const oldProgsSV = server_context.sv;
+  const oldProgsSV = serverContext.sv;
   const oldClients = svs.clients;
   const oldMaxclients = svs.maxclients;
   const oldStrings = qcvm.prStringsData;
@@ -294,7 +294,7 @@ function withServer(fn) {
     return fn();
   } finally {
     Object.assign(sv, saved);
-    server_context.sv = oldProgsSV;
+    serverContext.sv = oldProgsSV;
     svs.clients = oldClients;
     svs.maxclients = oldMaxclients;
     prSetStringsData(oldStrings);
@@ -305,7 +305,7 @@ function withServer(fn) {
 // the given scale field values, all visible
 function writeEntities(scales, playerScale, setup) {
   const edicts = prAllocEdicts(8, 105);
-  server_context.sv = { maxEdicts: 8, numEdicts: 8, edicts };
+  serverContext.sv = { maxEdicts: 8, numEdicts: 8, edicts };
   sv.numEdicts = 8;
   sv.time = 1;
   sv.modelPrecache = ["", "maps/x.bsp", "progs/a.mdl", "progs/player.mdl"];

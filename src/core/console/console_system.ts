@@ -17,7 +17,7 @@ import {
 import { storage_port } from "../../platform/ports/userdata_port.ts";
 import { conDPrintf, conPrintf } from "../common/con_print.ts";
 import { comArgsState } from "../common/com_args_state.ts";
-import { client_host_state } from "../host/client_host.ts";
+import { clientHostState } from "../host/client_host.ts";
 import { game_client_state } from "../game/game_client.ts";
 import { type KeyState, keyState } from "../keys/key_state.ts";
 import { keybindings, keyLines } from "../keys/key_tables.ts";
@@ -178,7 +178,7 @@ export const defaultConsole: ConsoleSystem = new ConsoleSystem({
   dprintf: conDPrintf,
   cvarStorage: defaultCvarStorage,
   loadFileAsString: COM_LoadFileAsString,
-  getClientHost: () => client_host_state.host,
+  getClientHost: () => clientHostState.host,
   comArgs: comArgsState,
   keyState,
   keyLines,

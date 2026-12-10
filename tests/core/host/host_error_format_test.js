@@ -9,7 +9,7 @@ await import("../../../src/render/gl_rsurf.ts");
 const { clParseServerMessage } = await import(
   "../../../src/core/client/cl_parse.ts"
 );
-const { Host_EndGame, Host_Error, Host_Frame, host_maxfps } = await import(
+const { hostEndGame, hostError, hostFrame, host_maxfps } = await import(
   "../../../src/core/host/host.ts"
 );
 const { HostEndGame, HostError } = await import(
@@ -112,12 +112,12 @@ Deno.test("a sound from an entity past MAX_EDICTS names the entity", () => {
 Deno.test("a lone Host_Error message keeps a % from a name", () => {
   const text = "Model maps/100%sure_%d%i%f%%.bsp not found";
   // twice: the reentrancy flag is clear again after the first
-  assertHostError(capture(() => Host_Error(text)), text);
-  assertHostError(capture(() => Host_Error(text)), text);
+  assertHostError(capture(() => hostError(text)), text);
+  assertHostError(capture(() => hostError(text)), text);
 });
 
 Deno.test("a % in a Host_Error argument isn't formatted again", () => {
-  const result = capture(() => Host_Error("%s not found: %i", "a%d%s", 7));
+  const result = capture(() => hostError("%s not found: %i", "a%d%s", 7));
   assertHostError(result, "a%d%s not found: 7");
 });
 
@@ -125,7 +125,7 @@ Deno.test("Host_EndGame formats its arguments, and only then", () => {
   const savedDemonum = cls.demonum;
   try {
     cls.demonum = -1;
-    const kicked = capture(() => Host_EndGame("kicked by %s\n", "50%d"));
+    const kicked = capture(() => hostEndGame("kicked by %s\n", "50%d"));
     assertEqual(kicked.error instanceof HostEndGame, true, "HostEndGame");
     assertEqual(
       kicked.error.message,
@@ -133,7 +133,7 @@ Deno.test("Host_EndGame formats its arguments, and only then", () => {
       "with arguments",
     );
     assertEqual(
-      capture(() => Host_EndGame("fetching maps/%s.bsp\n")).error.message,
+      capture(() => hostEndGame("fetching maps/%s.bsp\n")).error.message,
       "Host_EndGame: fetching maps/%s.bsp\n",
       "lone message",
     );
@@ -153,7 +153,7 @@ Deno.test("Host_Frame catches HostError and HostEndGame only", () => {
   });
   const run = () => {
     cbufAddText("hosterr_probe\n");
-    Host_Frame(1);
+    hostFrame(1);
   };
   try {
     thrown = new HostError("Host_Error: caught");

@@ -20,7 +20,7 @@ import { SizeBuf } from "../common/common.ts";
 import type { Edict } from "../progs/progs.ts";
 import type { model_t } from "../model/mod_types.ts";
 import type { qsocket_t } from "../net/net.ts";
-import { server_context } from "../host/server_context.ts";
+import { serverContext } from "../host/server_context.ts";
 import { Cvar } from "../console/cvar.ts";
 import { SERVER_OK } from "../../platform/trust.ts";
 import { HOSTHIDDEN_RegisterPort } from "../../platform/ports/host_hidden_port.ts";
@@ -529,6 +529,6 @@ export const sv = new Server(); // local server
 // host_timing's (host_state.ts): those import nothing, so every module can
 // read them.
 
-server_context.sv = sv;
-server_context.svs = svs;
+serverContext.sv = sv;
+serverContext.svs = svs;
 HOSTHIDDEN_RegisterPort({ svs });

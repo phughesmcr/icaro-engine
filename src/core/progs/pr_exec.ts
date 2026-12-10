@@ -39,7 +39,7 @@ import {
   prGlobalStringNoContents,
 } from "./pr_print.ts";
 import { ss_active } from "../server/server.ts";
-import { SV_Server } from "../host/server_context.ts";
+import { svServer } from "../host/server_context.ts";
 
 /** @see WinQuake/pr_exec.c pr_opnames */
 const prOpnames = [
@@ -367,7 +367,7 @@ export function prExecuteProgram(fnum: number): void {
   const prNumbuiltins = vm.prNumbuiltins;
   const prNumfunctions = prFunctions.length;
   // prEdictTable (progs.ts), inline: Server for the server's VM
-  const sv = vm.edictTable !== null ? vm.edictTable : SV_Server();
+  const sv = vm.edictTable !== null ? vm.edictTable : svServer();
   const edicts = sv.edicts!; // grows in place (edGrowEdicts)
   let xf = vm.prXfunction!; // prXfunction, which only prEnterFunction and prLeaveFunction change
   // prTrace, which only the traceon and traceoff builtins change (and a

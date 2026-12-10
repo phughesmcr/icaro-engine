@@ -170,7 +170,7 @@ import {
 } from "../common/protocol_defs.ts";
 import { type Builtin, prGlobalStruct, qcvm } from "../progs/progs_state.ts";
 import { prParmKey } from "./progdefs.ts";
-import { server_context, SV_Server } from "../host/server_context.ts";
+import { serverContext, svServer } from "../host/server_context.ts";
 import {
   pfAcos,
   pfAnglemod,
@@ -361,15 +361,15 @@ function pfSetmodel(): void {
 
   // check to see if model was properly precached
   let i = 0;
-  if (SV_Server().modelPrecache) {
-    for (i = 0; i < SV_Server().modelPrecache.length; i++) {
-      if (SV_Server().modelPrecache[i] == null) break;
-      if (SV_Server().modelPrecache[i] === m) break;
+  if (svServer().modelPrecache) {
+    for (i = 0; i < svServer().modelPrecache.length; i++) {
+      if (svServer().modelPrecache[i] == null) break;
+      if (svServer().modelPrecache[i] === m) break;
     }
 
     if (
-      i >= SV_Server().modelPrecache.length ||
-      SV_Server().modelPrecache[i] == null
+      i >= svServer().modelPrecache.length ||
+      svServer().modelPrecache[i] == null
     ) {
       prRunError("no precache: " + m + "\n");
     }
@@ -383,7 +383,7 @@ function pfSetmodel(): void {
   // bmodels", a brush model's clip box, and an alias model's box is its real
   // bounds (Mod_LoadAliasModel), not id's +/-16.
   // @see Ironwail Quake/pr_cmds.c PF_setmodel
-  const mod = SV_Server().models[i];
+  const mod = svServer().models[i];
   if (mod !== null) {
     const mins = mod.type === mod_brush ? mod.clipmins : mod.mins;
     const maxs = mod.type === mod_brush ? mod.clipmaxs : mod.maxs;
@@ -464,7 +464,7 @@ function pfCenterprint(): void {
 function sendWeather(type: number): void {
   const count = Math.min(G_FLOAT(OFS_PARM3), 65535);
   // 43: more than the message takes
-  const { datagram } = SV_Server();
+  const { datagram } = svServer();
   if (count < 1 || datagram.cursize > datagram.maxsize - 43) return;
   msgWriteByte(datagram, svc_temp_entity);
   msgWriteByte(datagram, type);
@@ -506,7 +506,7 @@ function pfParticle(): void {
 
 /** sv.signon, the buffer being filled; svSpawnServer makes the first one */
 function pfSignon(): SizeBuf {
-  const signon = SV_Server().signon;
+  const signon = svServer().signon;
   if (signon === null) throw new Error("PF_Signon: no map loaded");
   return signon;
 }
@@ -521,12 +521,12 @@ function pfAmbientsound(): void {
   // find the sound in the precache list
   let soundnum;
   for (soundnum = 0; soundnum < MAX_SOUNDS; soundnum++) {
-    if (SV_Server().soundPrecache[soundnum] == null) break;
-    if (samp === SV_Server().soundPrecache[soundnum]) break;
+    if (svServer().soundPrecache[soundnum] == null) break;
+    if (samp === svServer().soundPrecache[soundnum]) break;
   }
 
   if (
-    soundnum >= MAX_SOUNDS || SV_Server().soundPrecache[soundnum] == null
+    soundnum >= MAX_SOUNDS || svServer().soundPrecache[soundnum] == null
   ) {
     conPrintf("no precache: %s\n", samp);
     return;
@@ -822,7 +822,7 @@ function pfNewcheckclient(check: number): number {
   }
 
   // get the PVS for the entity
-  const worldmodel = SV_Server().worldmodel;
+  const worldmodel = svServer().worldmodel;
   if (worldmodel !== null) {
     const org = newcheckOrg;
     vectorAdd(ent.v.origin, ent.v.view_ofs, org);
@@ -840,7 +840,7 @@ function pfNewcheckclient(check: number): number {
 
 /** @see WinQuake/pr_cmds.c PF_checkclient */
 function pfCheckclient(): void {
-  const sv = SV_Server();
+  const sv = svServer();
 
   // find a new check if on a new frame
   if (sv.time - sv.lastchecktime >= 0.1) {
@@ -909,7 +909,7 @@ function pfFindradius(): void {
 
   const eorg = findradiusEorg;
 
-  for (let i = 1; i < SV_Server().numEdicts; i++) {
+  for (let i = 1; i < svServer().numEdicts; i++) {
     const ent = EDICT_NUM(i);
     if (ent.free) {
       continue;
@@ -969,7 +969,7 @@ function pfFind(): void {
   // empty or unset ( C tests char pointers here, which are never NULL ).
   const s = G_INT(OFS_PARM2);
 
-  for (e++; e < SV_Server().numEdicts; e++) {
+  for (e++; e < svServer().numEdicts; e++) {
     const ed = EDICT_NUM(e);
     if (ed.free) {
       continue;
@@ -994,7 +994,7 @@ function prCheckEmptyString(s: string | null): void {
 // way to learn a new one (Quakespasm-Spiked pr_cmds.c adds it and sends
 // svcdp_precache). id errors for both.
 function prCheckLatePrecache(names: (string | null)[], name: string): void {
-  if (SV_Server().state !== ss_loading && !names?.includes(name)) {
+  if (svServer().state !== ss_loading && !names?.includes(name)) {
     prRunError("PF_Precache_*: Precache can only be done in spawn functions");
   }
 }
@@ -1011,16 +1011,16 @@ function pfPrecacheSound(): void {
   G_INT_SET(OFS_RETURN, G_INT(OFS_PARM0));
   prCheckEmptyString(s);
 
-  prCheckLatePrecache(SV_Server().soundPrecache, s);
+  prCheckLatePrecache(svServer().soundPrecache, s);
 
-  if (SV_Server().soundPrecache) {
+  if (svServer().soundPrecache) {
     for (let i = 0; i < MAX_SOUNDS; i++) {
-      if (SV_Server().soundPrecache[i] == null) {
-        SV_Server().soundPrecache[i] = s;
+      if (svServer().soundPrecache[i] == null) {
+        svServer().soundPrecache[i] = s;
         return;
       }
 
-      if (SV_Server().soundPrecache[i] === s) {
+      if (svServer().soundPrecache[i] === s) {
         return;
       }
     }
@@ -1035,21 +1035,21 @@ function pfPrecacheModel(): void {
   G_INT_SET(OFS_RETURN, G_INT(OFS_PARM0));
   prCheckEmptyString(s);
 
-  prCheckLatePrecache(SV_Server().modelPrecache, s);
+  prCheckLatePrecache(svServer().modelPrecache, s);
 
-  if (SV_Server().modelPrecache) {
+  if (svServer().modelPrecache) {
     for (let i = 0; i < MAX_MODELS; i++) {
-      if (SV_Server().modelPrecache[i] == null) {
-        SV_Server().modelPrecache[i] = s;
+      if (svServer().modelPrecache[i] == null) {
+        svServer().modelPrecache[i] = s;
         // Quakespasm-Spiked: only the world (model 1) has to load
-        SV_Server().models[i] = Mod_ForName(s, i === 1);
-        if (SV_Server().models[i] === null) {
+        svServer().models[i] = Mod_ForName(s, i === 1);
+        if (svServer().models[i] === null) {
           conWarning("Mod_LoadModel: " + s + " not found\n");
         }
         return;
       }
 
-      if (SV_Server().modelPrecache[i] === s) {
+      if (svServer().modelPrecache[i] === s) {
         return;
       }
     }
@@ -1149,12 +1149,12 @@ function pfLightstyle(): void {
   }
 
   // change the string in sv
-  if (SV_Server().lightstyles) {
-    SV_Server().lightstyles[style] = val;
+  if (svServer().lightstyles) {
+    svServer().lightstyles[style] = val;
   }
 
   // send message to all clients on this server
-  if (SV_Server().state !== ss_active) {
+  if (svServer().state !== ss_active) {
     return;
   }
 
@@ -1190,7 +1190,7 @@ function pfNextent(): void {
 
   while (true) {
     i++;
-    if (i === SV_Server().numEdicts) {
+    if (i === svServer().numEdicts) {
       RETURN_EDICT(prEdicts()[0]);
       return;
     }
@@ -1252,7 +1252,7 @@ function pfAim(): void {
   let bestdist = sv_aim.value;
   let bestent = null;
 
-  for (let i = 1; i < SV_Server().numEdicts; i++) {
+  for (let i = 1; i < svServer().numEdicts; i++) {
     const check = EDICT_NUM(i);
     if (check.v.takedamage !== DAMAGE_AIM) {
       continue;
@@ -1353,7 +1353,7 @@ function WriteDest(): SizeBuf | null {
 
   switch (dest) {
     case MSG_BROADCAST:
-      return SV_Server().datagram;
+      return svServer().datagram;
     case MSG_ONE: {
       const ent = prBuiltinEdict(prGlobalStruct().msg_entity);
       const entnum = NUM_FOR_EDICT(ent);
@@ -1367,7 +1367,7 @@ function WriteDest(): SizeBuf | null {
     }
 
     case MSG_ALL:
-      return SV_Server().reliableDatagram;
+      return svServer().reliableDatagram;
     case MSG_INIT:
       return pfSignon();
     default:
@@ -1795,7 +1795,7 @@ function pfSetcolors(): void {
   client.colors = colors;
   G_EDICT(OFS_PARM0).v.team = (colors & 15) + 1;
 
-  const datagram = SV_Server().reliableDatagram;
+  const datagram = svServer().reliableDatagram;
   msgWriteByte(datagram, svc_updatecolors);
   msgWriteByte(datagram, i);
   msgWriteByte(datagram, colors);
@@ -2188,5 +2188,5 @@ export function prInitBuiltins(): void {
 }
 
 // sv_move.ts SV_StepDirection calls the changeyaw builtin, as sv_move.c does
-server_context.pfChangeyaw = pfChangeyaw;
-server_context.pfSpawnFallback = pfSpawnFallback;
+serverContext.pfChangeyaw = pfChangeyaw;
+serverContext.pfSpawnFallback = pfSpawnFallback;

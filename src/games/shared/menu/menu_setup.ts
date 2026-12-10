@@ -3,7 +3,7 @@
 
 import { cl_color, cl_name } from "../../../core/client/cl_main.ts";
 import { cbufAddText } from "../../../core/console/cmd.ts";
-import { host_timing } from "../../../core/host/host_state.ts";
+import { hostTiming } from "../../../core/host/host_state.ts";
 import {
   K_BACKSPACE,
   K_DOWNARROW,
@@ -86,7 +86,7 @@ function M_Setup_Draw() {
   M_DrawCharacter(
     56,
     setup_cursor_table[setup_cursor],
-    12 + ((Math.floor(host_timing.realtime * 4)) & 1),
+    12 + ((Math.floor(hostTiming.realtime * 4)) & 1),
   );
 
   // Draw blinking cursor on text field
@@ -94,7 +94,7 @@ function M_Setup_Draw() {
     M_DrawCharacter(
       168 + 8 * setup_myname.length,
       setup_cursor_table[setup_cursor],
-      10 + ((Math.floor(host_timing.realtime * 4)) & 1),
+      10 + ((Math.floor(hostTiming.realtime * 4)) & 1),
     );
   }
 }

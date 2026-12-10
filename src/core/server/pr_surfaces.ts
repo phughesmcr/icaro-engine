@@ -26,12 +26,12 @@ import {
   type msurface_t,
   SURF_PLANEBACK,
 } from "../model/mod_types.ts";
-import { server_context } from "../host/server_context.ts";
+import { serverContext } from "../host/server_context.ts";
 
 // the entity's model, when it is a brush model
 function prBrushModel(): model_t | null {
   const modelindex = Math.trunc(G_EDICT(OFS_PARM0).v.modelindex);
-  const model = server_context.sv?.models[modelindex] ?? null;
+  const model = serverContext.sv?.models[modelindex] ?? null;
   return model !== null && model.type === mod_brush ? model : null;
 }
 

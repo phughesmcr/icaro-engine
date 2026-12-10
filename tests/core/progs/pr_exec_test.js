@@ -4,7 +4,7 @@ import {
   prExecuteProgram,
   prRunError,
 } from "../../../src/core/progs/pr_exec.ts";
-import { server_context } from "../../../src/core/host/server_context.ts";
+import { serverContext } from "../../../src/core/host/server_context.ts";
 import {
   prSetStatements,
   prSetStringsData,
@@ -36,8 +36,8 @@ function expectHostError(action, expectedMessage) {
   let actualMessage = null;
   let caught = null;
 
-  const oldHostError = server_context.Host_Error;
-  server_context.Host_Error = (message) => {
+  const oldHostError = serverContext.hostError;
+  serverContext.hostError = (message) => {
     actualMessage = message;
     throw sentinel;
   };
@@ -47,7 +47,7 @@ function expectHostError(action, expectedMessage) {
   } catch (error) {
     caught = error;
   } finally {
-    server_context.Host_Error = oldHostError;
+    serverContext.hostError = oldHostError;
   }
 
   if (caught !== sentinel) {
@@ -269,7 +269,7 @@ Deno.test("OP_ADDRESS rejects assignments to the active world entity", () => {
   const oldTrace = qcvm.prTrace;
   const oldXFunction = qcvm.prXfunction;
   const oldXStatement = qcvm.prXstatement;
-  const oldSV = server_context.sv;
+  const oldSV = serverContext.sv;
 
   const globalsBuffer = new ArrayBuffer(64 * 4);
   const globalsFloat = new Float32Array(globalsBuffer);
@@ -303,7 +303,7 @@ Deno.test("OP_ADDRESS rejects assignments to the active world entity", () => {
     ]);
     qcvm.prGlobalsFloat = globalsFloat;
     qcvm.prGlobalsInt = globalsInt;
-    server_context.sv = server;
+    serverContext.sv = server;
 
     prExecuteProgram(1);
     if (globalsInt[addressGlobal] !== 7) {
@@ -323,8 +323,8 @@ Deno.test("OP_ADDRESS rejects assignments to the active world entity", () => {
     const sentinel = new Error("Host_Error sentinel");
     let hostMessage = null;
     let caught = null;
-    const oldHostError = server_context.Host_Error;
-    server_context.Host_Error = (message) => {
+    const oldHostError = serverContext.hostError;
+    serverContext.hostError = (message) => {
       hostMessage = message;
       throw sentinel;
     };
@@ -334,7 +334,7 @@ Deno.test("OP_ADDRESS rejects assignments to the active world entity", () => {
     } catch (error) {
       caught = error;
     } finally {
-      server_context.Host_Error = oldHostError;
+      serverContext.hostError = oldHostError;
     }
 
     if (caught !== sentinel) {
@@ -355,7 +355,7 @@ Deno.test("OP_ADDRESS rejects assignments to the active world entity", () => {
     qcvm.prTrace = oldTrace;
     qcvm.prXfunction = oldXFunction;
     qcvm.prXstatement = oldXStatement;
-    server_context.sv = oldSV;
+    serverContext.sv = oldSV;
   }
 });
 
@@ -370,7 +370,7 @@ function withProgs(p, body) {
     functions: qcvm.prFunctions,
     statements: qcvm.prStatements,
     xstatement: qcvm.prXstatement,
-    sv: server_context.sv,
+    sv: serverContext.sv,
   };
   const printed = [];
   common.conSetPrintFunctions(
@@ -380,7 +380,7 @@ function withProgs(p, body) {
   try {
     prProfile.headerCrc = CRC;
     prLoadProgs(p.build({ crc: CRC }));
-    server_context.sv = { edicts: [], numEdicts: 0, maxEdicts: 0, state: 0 };
+    serverContext.sv = { edicts: [], numEdicts: 0, maxEdicts: 0, state: 0 };
     body(printed);
   } finally {
     common.conSetPrintFunctions(null, null);
@@ -388,7 +388,7 @@ function withProgs(p, body) {
     qcvm.prFunctions = saved.functions;
     prSetStatements(saved.statements);
     qcvm.prXstatement = saved.xstatement;
-    server_context.sv = saved.sv;
+    serverContext.sv = saved.sv;
   }
 }
 

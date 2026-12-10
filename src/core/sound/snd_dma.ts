@@ -349,18 +349,18 @@ export function sUnderwaterIntensityForContents(contents: number): number {
  * @see Ironwail Quake/snd_mix.c S_SetUnderwaterIntensity
  */
 export function sSetUnderwaterIntensity(target: number): void {
-  const host_frametime = listener !== null ? listener.frametime : 0;
+  const hostFrametime = listener !== null ? listener.frametime : 0;
   const last = underwaterIntensity;
 
   target *= Math.min(Math.max(snd_waterfx.value, 0), 2);
   if (underwaterIntensity < target) {
     underwaterIntensity = Math.min(
-      underwaterIntensity + host_frametime * 4,
+      underwaterIntensity + hostFrametime * 4,
       target,
     );
   } else if (underwaterIntensity > target) {
     underwaterIntensity = Math.max(
-      underwaterIntensity - host_frametime * 4,
+      underwaterIntensity - hostFrametime * 4,
       target,
     );
   }

@@ -4,7 +4,7 @@
 import { cls } from "../../../core/client/client.ts";
 import { SCR_DrawYesNo, SCR_YesNoHit } from "../../../core/draw/gl_screen.ts";
 import { cbufAddText } from "../../../core/console/cmd.ts";
-import { host_timing } from "../../../core/host/host_state.ts";
+import { hostTiming } from "../../../core/host/host_state.ts";
 import {
   K_DOWNARROW,
   K_ENTER,
@@ -51,7 +51,7 @@ export function M_Menu_Quit_f(): void {
   menu_state.m_state = m_quit;
   menu_state.m_entersound = true;
   m_quit_yes = false;
-  menu_state.m_modal_time = host_timing.realtime;
+  menu_state.m_modal_time = hostTiming.realtime;
 }
 
 /** Not in C: the quit box, asking about leaving for the launcher. */
@@ -136,7 +136,7 @@ function M_Quit_HoverAt(vx: number, vy: number) {
 // Quit menu touch: a tap on YES or NO answers. Taps right after the menu
 // opens are ignored, so a double tap on "Quit" can't confirm it.
 function M_Quit_Touch(vx: number, vy: number) {
-  if (host_timing.realtime - menu_state.m_modal_time < MODAL_TOUCH_DELAY) {
+  if (hostTiming.realtime - menu_state.m_modal_time < MODAL_TOUCH_DELAY) {
     return;
   }
 

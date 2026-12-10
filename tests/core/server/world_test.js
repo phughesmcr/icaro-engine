@@ -35,7 +35,7 @@ import {
   sv,
   svs,
 } from "../../../src/core/server/server.ts";
-import { server_context } from "../../../src/core/host/server_context.ts";
+import { serverContext } from "../../../src/core/host/server_context.ts";
 import { qcvm } from "../../../src/core/progs/progs_state.ts";
 
 Deno.test("SV_RecursiveHullCheck supports hulls deeper than the scratch pool", () => {
@@ -379,7 +379,7 @@ Deno.test("SV_HullForBox traces match the object-tree walk for each box", () => 
 // replaces them all).
 function withSavedServer(fn) {
   const saved = Object.assign({}, sv);
-  const oldProgsSV = server_context.sv;
+  const oldProgsSV = serverContext.sv;
   const oldClients = svs.clients;
   const oldMaxclients = svs.maxclients;
 
@@ -387,7 +387,7 @@ function withSavedServer(fn) {
     return fn();
   } finally {
     Object.assign(sv, saved);
-    server_context.sv = oldProgsSV;
+    serverContext.sv = oldProgsSV;
     svs.clients = oldClients;
     svs.maxclients = oldMaxclients;
   }
@@ -416,7 +416,7 @@ function setupWorld(numEdicts) {
   sv.models[1] = worldmodel;
   sv.worldmodel = worldmodel;
   sv.time = 1;
-  server_context.sv = sv;
+  serverContext.sv = sv;
   svClearWorld();
   return sv.edicts;
 }

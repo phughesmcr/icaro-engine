@@ -319,7 +319,7 @@ import {
   R_ClearLeafEfrags,
   R_RemoveEfrags,
 } from "../draw/gl_refrag.ts";
-import { Host_EndGame, Host_Error } from "../host/host.ts";
+import { hostEndGame, hostError } from "../host/host.ts";
 import { localServer } from "../host/local_server.ts";
 import { qFloatToInt } from "../progs/pr_sprintf.ts";
 import { NET_IsLocalClientSocket, NET_SendMessage } from "../net/net_main.ts";
@@ -354,7 +354,7 @@ import {
   Con_LogCenterPrint,
   SCR_CenterPrint,
 } from "../draw/gl_screen.ts";
-import { host_state, host_timing } from "../host/host_state.ts";
+import { hostState, hostTiming } from "../host/host_state.ts";
 import { comArgsState } from "../common/com_args_state.ts";
 import { msgState } from "../common/msg_state.ts";
 import { Perf_Mark, Perf_Measure } from "../../platform/perf_marks.ts";
@@ -408,12 +408,12 @@ export const svcStrings = [
 export function clEntityNum(num: number): Entity {
   //johnfitz -- check minimum number too (Ironwail cl_parse.c)
   if (num < 0) {
-    Host_Error("CL_EntityNum: " + num + " is an invalid number");
+    hostError("CL_EntityNum: " + num + " is an invalid number");
   }
 
   if (num >= cl.numEntities) {
     if (num >= MAX_EDICTS) {
-      Host_Error("CL_EntityNum: " + num + " is an invalid number");
+      hostError("CL_EntityNum: " + num + " is an invalid number");
     }
     clEnsureEntities(num + 1); // clEntities grows on demand (client.ts)
     while (cl.numEntities <= num) {
@@ -473,7 +473,7 @@ export function clParseStartSoundPacket(): void {
   }
 
   if (ent >= MAX_EDICTS) {
-    Host_Error("CL_ParseStartSoundPacket: ent = %i", ent);
+    hostError("CL_ParseStartSoundPacket: ent = %i", ent);
   }
 
   for (let i = 0; i < 3; i++) {
@@ -557,7 +557,7 @@ export function clKeepaliveMessage(): void {
       case 0:
         break; // nothing waiting
       case 1:
-        Host_Error("CL_KeepaliveMessage: received a message");
+        hostError("CL_KeepaliveMessage: received a message");
         break;
       case 2:
         // C reads the byte with MSG_ReadByte, which would move the
@@ -572,7 +572,7 @@ export function clKeepaliveMessage(): void {
         }
         break;
       default:
-        Host_Error("CL_KeepaliveMessage: CL_GetMessage failed");
+        hostError("CL_KeepaliveMessage: CL_GetMessage failed");
     }
   } while (ret > 0);
 
@@ -606,7 +606,7 @@ export function clKeepaliveMessage(): void {
 function clParseIcaroHello() {
   const revision = msgReadShort();
   if (revision !== ICARO_REVISION) {
-    Host_Error(
+    hostError(
       "Server uses Icaro revision " + revision + ", not " + ICARO_REVISION +
         ". Update the client.",
     );
@@ -614,7 +614,7 @@ function clParseIcaroHello() {
 
   const game = msgReadString();
   if (game !== game_client_state.protocolId) {
-    Host_Error("This client can't play " + game);
+    hostError("This client can't play " + game);
   }
   clIcaro.game = game;
 
@@ -635,7 +635,7 @@ function clParseIcaroHello() {
     clIcaro.optional.push(msgReadLong() >>> 0);
   }
   if (missing.length > 0) {
-    Host_Error(
+    hostError(
       "Server uses Icaro features this client lacks (required " + missing +
         "). Update the client.",
     );
@@ -681,10 +681,10 @@ export function clMapWait(): boolean {
   if (wait.arrived === null) {
     // keep the connection alive (the server's net_messagetimeout)
     if (
-      host_timing.realtime - wait.nopTime >= 5 && cls.message.cursize === 0
+      hostTiming.realtime - wait.nopTime >= 5 && cls.message.cursize === 0
     ) {
       msgWriteByte(cls.message, clc_nop);
-      wait.nopTime = host_timing.realtime;
+      wait.nopTime = hostTiming.realtime;
     }
     return true;
   }
@@ -700,7 +700,7 @@ export function clMapWait(): boolean {
   szClear(msgState.net_message);
   msgState.net_message.data.set(wait.rest);
   msgState.net_message.cursize = wait.rest.length;
-  cl.lastReceivedMessage = host_timing.realtime;
+  cl.lastReceivedMessage = hostTiming.realtime;
   clParseServerMessage();
   return false;
 }
@@ -731,7 +731,7 @@ export function clParseServerInfo(): void {
     const first = i === PROTOCOL_FTE_PEXT1;
     const mask = msgReadLong();
     if ((mask & ~(first ? PEXT1_ACCEPTED : PEXT2_ACCEPTED)) !== 0) {
-      Host_Error(
+      hostError(
         "Server returned FTE" + (first ? 1 : 2) +
           " protocol extensions that are not supported (0x" +
           (mask >>> 0).toString(16) + ")",
@@ -744,7 +744,7 @@ export function clParseServerInfo(): void {
   const pext2 = clFte.pext2;
   const reader = clFindReader(i);
   if (reader === null || (pext2 !== 0 && reader.fteHandlers === undefined)) {
-    Host_Error(
+    hostError(
       "Server returned version " + i + ", not " + CL_SUPPORTED_PROTOCOLS,
     );
   }
@@ -774,7 +774,7 @@ export function clParseServerInfo(): void {
   } else if (i === PROTOCOL_ICARO) {
     // Not in C: the versioned hello (protocol.ts)
     if (msgReadByte() !== ICARO_HELLO_MARKER) {
-      Host_Error("Server sent no Icaro hello. Update the client.");
+      hostError("Server sent no Icaro hello. Update the client.");
     }
     clParseIcaroHello();
   }
@@ -786,7 +786,7 @@ export function clParseServerInfo(): void {
   // parse maxclients
   cl.maxclients = msgReadByte();
   if (cl.maxclients < 1 || cl.maxclients > MAX_SCOREBOARD) {
-    Host_Error("Bad maxclients (" + cl.maxclients + ") from server");
+    hostError("Bad maxclients (" + cl.maxclients + ") from server");
   }
 
   cl.scores = [];
@@ -820,7 +820,7 @@ export function clParseServerInfo(): void {
       break;
     }
     if (nummodels === MAX_MODELS) {
-      Host_Error("Server sent too many model precaches"); // QS: was Con_Printf + return
+      hostError("Server sent too many model precaches"); // QS: was Con_Printf + return
     }
 
     modelPrecache[nummodels] = s;
@@ -841,7 +841,7 @@ export function clParseServerInfo(): void {
       break;
     }
     if (numsounds === MAX_SOUNDS) {
-      Host_Error("Server sent too many sound precaches"); // QS: was Con_Printf + return
+      hostError("Server sent too many sound precaches"); // QS: was Con_Printf + return
     }
 
     soundPrecache[numsounds] = s;
@@ -853,7 +853,7 @@ export function clParseServerInfo(): void {
   // demand and go on when it is here (clMapWait)
   if (nummodels > 1 && COM_FindFile(modelPrecache[1]) === null) {
     // The server names the file: fetch only a plain maps/*.bsp path
-    if (!URLCfg_MapPathIsSafe(modelPrecache[1])) Host_Error("Bad map name");
+    if (!URLCfg_MapPathIsSafe(modelPrecache[1])) hostError("Bad map name");
     conPrintf("Fetching %s...\n", modelPrecache[1]);
 
     // A demo waits at this message for the map, then reads it again. The
@@ -875,7 +875,7 @@ export function clParseServerInfo(): void {
         msgState.msgReadCount,
         msgState.net_message.cursize,
       ),
-      nopTime: host_timing.realtime,
+      nopTime: hostTiming.realtime,
     };
     clPendingMap = wait;
     msgState.net_message.cursize = 0;
@@ -899,7 +899,7 @@ function clLoadPrecache(modelPrecache: string[], soundPrecache: string[]) {
   for (i = 1; i < modelPrecache.length; i++) {
     cl.modelPrecache[i] = Mod_ForName(modelPrecache[i], false);
     if (cl.modelPrecache[i] === null) {
-      Host_Error("Model " + modelPrecache[i] + " not found"); // QS: was Con_Printf + return
+      hostError("Model " + modelPrecache[i] + " not found"); // QS: was Con_Printf + return
     }
 
     // the world is model 1: its BSP load apart from the other models'
@@ -938,7 +938,7 @@ function clLoadPrecache(modelPrecache: string[], soundPrecache: string[]) {
 
   // Hunk_Check();
 
-  host_state.noclip_anglehack = false;
+  hostState.noclipAnglehack = false;
 
   Con_ClearLastCenterString(); //johnfitz
 }
@@ -1063,7 +1063,7 @@ function flushEntityPacket() {
   while (true) {
     const word = msgReadShort() & 0xFFFF;
     if (msgState.msgBadRead) {
-      Host_EndGame("msg_badread in packetentities");
+      hostEndGame("msg_badread in packetentities");
       return;
     }
 
@@ -1163,7 +1163,7 @@ function clParsePacketEntities(delta: boolean) {
   while (true) {
     const word = msgReadShort() & 0xFFFF;
     if (msgState.msgBadRead) {
-      Host_EndGame("msg_badread in packetentities");
+      hostEndGame("msg_badread in packetentities");
       return;
     }
 
@@ -1171,7 +1171,7 @@ function clParsePacketEntities(delta: boolean) {
       // copy all the rest of the entities from the old packet
       while (oldindex < oldp.numEntities) {
         if (newindex >= MAX_PACKET_ENTITIES) {
-          Host_EndGame(
+          hostEndGame(
             "CL_ParsePacketEntities: newindex == MAX_PACKET_ENTITIES",
           );
           return;
@@ -1200,7 +1200,7 @@ function clParsePacketEntities(delta: boolean) {
 
       // copy one of the old entities over to the new packet unchanged
       if (newindex >= MAX_PACKET_ENTITIES) {
-        Host_EndGame("CL_ParsePacketEntities: newindex == MAX_PACKET_ENTITIES");
+        hostEndGame("CL_ParsePacketEntities: newindex == MAX_PACKET_ENTITIES");
         return;
       }
 
@@ -1226,7 +1226,7 @@ function clParsePacketEntities(delta: boolean) {
       }
 
       if (newindex >= MAX_PACKET_ENTITIES) {
-        Host_EndGame("CL_ParsePacketEntities: newindex == MAX_PACKET_ENTITIES");
+        hostEndGame("CL_ParsePacketEntities: newindex == MAX_PACKET_ENTITIES");
         return;
       }
 
@@ -1248,7 +1248,7 @@ function clParsePacketEntities(delta: boolean) {
       }
 
       if (newindex >= MAX_PACKET_ENTITIES) {
-        Host_EndGame("CL_ParsePacketEntities: newindex == MAX_PACKET_ENTITIES");
+        hostEndGame("CL_ParsePacketEntities: newindex == MAX_PACKET_ENTITIES");
         return;
       }
 
@@ -1274,7 +1274,7 @@ const PE_NUM_END = PE_ENT_MASK + 1;
  */
 function clEntityBaseline(num: number) {
   if (num >= MAX_EDICTS) {
-    Host_Error("CL_ParsePacketEntities: entity " + num + " >= MAX_EDICTS");
+    hostError("CL_ParsePacketEntities: entity " + num + " >= MAX_EDICTS");
   }
   clEnsureEntities(num + 1);
   return clEntities[num].baseline;
@@ -1358,7 +1358,7 @@ export function clParseUpdate(bits: number): void {
   if (bits & U_MODEL) {
     modnum = msgReadByte();
     if (modnum >= MAX_MODELS) {
-      Host_Error("CL_ParseModel: bad modnum");
+      hostError("CL_ParseModel: bad modnum");
     }
   } else {
     modnum = ent.baseline.modelindex;
@@ -1405,7 +1405,7 @@ export function clParseUpdate(bits: number): void {
     // replaces the page. Bad server data drops to the console instead,
     // including the -1 of a read past the end, which C lets through.
     if (i < 0 || i > cl.maxclients) {
-      Host_Error(
+      hostError(
         "CL_ParseUpdate: colormap " + i + " >= cl.maxclients (entity " + num +
           ")",
       );
@@ -1587,7 +1587,7 @@ function clParseUpdateFitz(bits: number) {
   } else {
     // Deviation: Sys_Error in C (see CL_ParseUpdate)
     if (i < 0 || i > cl.maxclients) {
-      Host_Error(
+      hostError(
         "CL_ParseUpdate: colormap " + i + " >= cl.maxclients (entity " + num +
           ")",
       );
@@ -1689,7 +1689,7 @@ function clParseUpdateFitz(bits: number) {
   // Deviation: Ironwail checks only the U_MODEL byte; the check moves here
   // so it covers U_MODEL2 too
   if (modnum >= MAX_MODELS) {
-    Host_Error("CL_ParseModel: bad modnum");
+    hostError("CL_ParseModel: bad modnum");
   }
 
   //johnfitz -- moved here from above
@@ -2159,7 +2159,7 @@ function clParseParticleEffect() {
 export function clNewTranslation(slot: number): void {
   // Deviation: Sys_Error in id's C and Ironwail; Host_Error keeps the page
   if (slot > cl.maxclients) {
-    Host_Error("CL_NewTranslation: slot > cl.maxclients");
+    hostError("CL_NewTranslation: slot > cl.maxclients");
   }
 
   clTranslatePlayerSkin(slot);
@@ -2343,7 +2343,7 @@ function clSetStatLine(text: string, isString: boolean): void {
     const stnum = parseInt(num, 10) || 0; // atoi
     // Ironwail Host_Errors here too
     if (stnum < 0 || stnum >= MAX_CL_STATS) {
-      Host_Error(
+      hostError(
         (isString ? "CL_SetStatString_f" : "CL_SetStat_f") + ": stnum(" +
           stnum + ") >= MAX_CL_STATS",
       );
@@ -2415,7 +2415,7 @@ export function clClearStuffText(): void {
 // the switch's cases. Each takes the command byte.
 
 function clParseIllegible(_cmd: number) {
-  Host_Error("CL_ParseServerMessage: Illegible server message\n");
+  hostError("CL_ParseServerMessage: Illegible server message\n");
 }
 
 /** A command byte with the high bit set is a fast update (protocol 15) */
@@ -2449,7 +2449,7 @@ function clParseSvcVersion(_cmd: number) {
   const i = msgReadLong();
   // Ironwail: accept any supported protocol and switch to it
   if (clSetProtocol(i, clProtocolflags, clFte.pext2) === false) {
-    Host_Error(
+    hostError(
       "CL_ParseServerMessage: Server is protocol " + i + " instead of " +
         CL_SUPPORTED_PROTOCOLS,
     );
@@ -2464,7 +2464,7 @@ function clParseSvcVersion(_cmd: number) {
 function clParseSvcVersionIcaro(_cmd: number) {
   const i = msgReadLong();
   if (i !== PROTOCOL_ICARO) {
-    Host_Error(
+    hostError(
       "CL_ParseServerMessage: Server is protocol " + i + " instead of " +
         PROTOCOL_ICARO,
     );
@@ -2472,7 +2472,7 @@ function clParseSvcVersionIcaro(_cmd: number) {
 }
 
 function clParseSvcDisconnect(_cmd: number) {
-  Host_EndGame("Server disconnected\n");
+  hostEndGame("Server disconnected\n");
 }
 
 // Web-only: the accessibility mirror reads what the server prints (pickups,
@@ -2522,7 +2522,7 @@ function clParseSvcSetview(_cmd: number) {
   // unchecked. clEntities grows on demand here, so refuse a number no edict
   // can have and allocate the rest: the view may precede its first update.
   if (num < 0 || num >= MAX_EDICTS) {
-    Host_Error("svc_setview: " + num + " is an invalid entity number");
+    hostError("svc_setview: " + num + " is an invalid entity number");
   }
   clEnsureEntities(num + 1);
   cl.viewentity = num;
@@ -2533,7 +2533,7 @@ function clParseSvcLightstyle(_cmd: number) {
   // id and Ironwail stop past 63; QuakeSpasm-Spiked takes every byte.
   // A read past the end is -1, which C indexes with (see svc_updatename).
   if (i < 0) {
-    Host_Error("svc_lightstyle: cut message");
+    hostError("svc_lightstyle: cut message");
   }
   // QuakeSpasm (cl_parse.c) q_strlcpy's into map[MAX_STYLESTRING]: at most
   // 63 characters are kept
@@ -2563,7 +2563,7 @@ function clParseSvcUpdatename(_cmd: number) {
   // Deviation: a read past the end is -1, which QuakeSpasm and Ironwail
   // (cl_parse.c) index with before their msg_badread Host_Error
   if (i < 0 || i >= cl.maxclients) {
-    Host_Error("CL_ParseServerMessage: svc_updatename > MAX_SCOREBOARD");
+    hostError("CL_ParseServerMessage: svc_updatename > MAX_SCOREBOARD");
   }
   // svc_serverinfo allocates cl.scores; C reads it unchecked. QuakeSpasm
   // q_strlcpy's into name[MAX_SCOREBOARDNAME]: at most 31 characters are kept
@@ -2574,7 +2574,7 @@ function clParseSvcUpdatefrags(_cmd: number) {
   // Sbar_Changed();
   const i = msgReadByte();
   if (i < 0 || i >= cl.maxclients) {
-    Host_Error("CL_ParseServerMessage: svc_updatefrags > MAX_SCOREBOARD");
+    hostError("CL_ParseServerMessage: svc_updatefrags > MAX_SCOREBOARD");
   }
   // svc_serverinfo allocates cl.scores; C reads it unchecked
   cl.scores[i].frags = msgReadShort();
@@ -2584,7 +2584,7 @@ function clParseSvcUpdatecolors(_cmd: number) {
   // Sbar_Changed();
   const i = msgReadByte();
   if (i < 0 || i >= cl.maxclients) {
-    Host_Error("CL_ParseServerMessage: svc_updatecolors > MAX_SCOREBOARD");
+    hostError("CL_ParseServerMessage: svc_updatecolors > MAX_SCOREBOARD");
   }
   // svc_serverinfo allocates cl.scores; C reads it unchecked
   cl.scores[i].colors = msgReadByte();
@@ -2608,7 +2608,7 @@ function clParseSvcSpawnstatic(_cmd: number) {
 function clParseSvcTempEntity(_cmd: number) {
   // cl_tent.c CL_ParseTEnt: the game's temp entities (protocol.tempEntities)
   const te = game_client_state.tempEntities;
-  if (te === null) Host_Error("CL_ParseTEnt: no temp entities");
+  if (te === null) hostError("CL_ParseTEnt: no temp entities");
   clEventCounts.tempents++;
   te.parse();
 }
@@ -2625,7 +2625,7 @@ function clParseSvcSetpause(_cmd: number) {
 function clParseSvcSignonnum(_cmd: number) {
   const i = msgReadByte();
   if (i <= cls.signon) {
-    Host_Error("Received signon %i when at %i", i, cls.signon);
+    hostError("Received signon %i when at %i", i, cls.signon);
   }
   cls.signon = i;
   // a level load's stall isn't packet loss
@@ -2646,7 +2646,7 @@ function clParseSvcFoundsecret(_cmd: number) {
 // Deviation: Sys_Error in id's C and Ironwail; Host_Error keeps the page
 function clCheckStat(i: number): number {
   if (i < 0 || i >= MAX_CL_STATS) {
-    Host_Error("svc_updatestat: " + i + " is invalid");
+    hostError("svc_updatestat: " + i + " is invalid");
   }
   return i;
 }
@@ -2791,7 +2791,7 @@ function clParseSvcIcaroExt(_cmd: number) {
     msgState.msgBadRead === true ||
     msgState.msgReadCount + length > msgState.net_message.cursize
   ) {
-    Host_Error(
+    hostError(
       "CL_ParseServerMessage: svc_icaro_ext " + id + " overruns the message",
     );
   }
@@ -3188,7 +3188,7 @@ function clSetCoordModesIcaro(_flags: number) {
 
 function clCheckFte(bit: number, name: string): void {
   if ((clFte.pext2 & bit) === 0) {
-    Host_Error("Received " + name + " but extension not active");
+    hostError("Received " + name + " but extension not active");
   }
 }
 
@@ -3257,11 +3257,11 @@ function clParseSvcfteVoicechat(_cmd: number) {
 // A mod's CSQC entities and events need its client program, which Icaro does
 // not run for these
 function clParseSvcdpCsqcentities(_cmd: number) {
-  Host_Error("Received svc_csqcentities but unable to parse");
+  hostError("Received svc_csqcentities but unable to parse");
 }
 
 function clParseSvcfteCgamepacket(_cmd: number) {
-  Host_Error("CSQC_Parse_Event: Missing or incompatible CSQC");
+  hostError("CSQC_Parse_Event: Missing or incompatible CSQC");
 }
 
 function clFteHandlers(): [number, SvcHandler][] {
@@ -3493,7 +3493,7 @@ export function clParseServerMessage(): void {
 
   while (true) {
     if (msgState.msgBadRead) {
-      Host_Error("CL_ParseServerMessage: Bad server message");
+      hostError("CL_ParseServerMessage: Bad server message");
     }
 
     const cmd = msgReadByte();

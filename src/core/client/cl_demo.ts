@@ -52,11 +52,11 @@ import {
   cls,
   SIGNONS,
 } from "./client.ts";
-import { Host_Error } from "../host/host.ts";
+import { hostError } from "../host/host.ts";
 import { NET_GetMessage } from "../net/net_main.ts";
 import { COM_EnsureFile, COM_FindFile } from "../pak/pak.ts";
 import { UD_KeepDemo } from "../../platform/ports/userdata_port.ts";
-import { host_timing } from "../host/host_state.ts";
+import { hostTiming } from "../host/host_state.ts";
 import { clState } from "./cl_state.ts";
 import { cmdState } from "../console/cmd_state.ts";
 import { msgState } from "../common/msg_state.ts";
@@ -214,14 +214,14 @@ export function clGetMessage(): number {
     // decide if it is time to grab the next message
     if (cls.signon === SIGNONS) { // allways grab until fully connected
       if (cls.timedemo) {
-        if (host_timing.host_framecount === cls.tdLastframe) {
+        if (hostTiming.hostFramecount === cls.tdLastframe) {
           return 0; // allready read this frame's message
         }
-        cls.tdLastframe = host_timing.host_framecount;
+        cls.tdLastframe = hostTiming.hostFramecount;
         // if this is the second frame, grab the real tdStarttime
         // so the bogus time on the first frame doesn't count
-        if (host_timing.host_framecount === cls.tdStartframe + 1) {
-          cls.tdStarttime = host_timing.realtime;
+        if (hostTiming.hostFramecount === cls.tdStartframe + 1) {
+          cls.tdStarttime = hostTiming.realtime;
         }
       } else if (/* cl.time > 0 && */ cl.time <= cl.mtime[0]) {
         return 0; // don't need another message yet
@@ -270,10 +270,10 @@ export function clGetMessage(): number {
     // wipes the page; a bad demo is not worth that. A negative size (which
     // C doesn't check) is rejected too.
     if (msgsize > MAX_MSGLEN) {
-      Host_Error("Demo message > MAX_MSGLEN");
+      hostError("Demo message > MAX_MSGLEN");
     }
     if (msgsize < 0) {
-      Host_Error("Demo message size " + msgsize + " is negative");
+      hostError("Demo message size " + msgsize + " is negative");
     }
     // Nothing below repoints net_message before the copy (clStopPlayback
     // returns straight away)
@@ -351,7 +351,7 @@ export function clDemoFetchFile(filename: string): void {
       clState.clDisconnect();
     } else if (cls.timedemo) {
       // the hold doesn't count: start timing again from here
-      cls.tdStartframe = host_timing.host_framecount;
+      cls.tdStartframe = hostTiming.hostFramecount;
       cls.tdLastframe = -1;
     }
   });
@@ -644,8 +644,8 @@ function clFinishTimeDemo() {
   cls.timedemo = false;
 
   // the first frame didn't count
-  const frames = (host_timing.host_framecount - cls.tdStartframe) - 1;
-  let time = host_timing.realtime - cls.tdStarttime;
+  const frames = (hostTiming.hostFramecount - cls.tdStartframe) - 1;
+  let time = hostTiming.realtime - cls.tdStarttime;
   if (time === 0) {
     time = 1;
   }
@@ -677,6 +677,6 @@ export function clTimeDemoF(): void {
   // all the loading time doesn't get counted
 
   cls.timedemo = true;
-  cls.tdStartframe = host_timing.host_framecount;
+  cls.tdStartframe = hostTiming.hostFramecount;
   cls.tdLastframe = -1; // get a new message this frame
 }

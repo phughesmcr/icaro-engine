@@ -315,10 +315,10 @@ export function R_ShowBoundingBoxes(camera: THREE.Camera | null): void {
   if (_bboxLines === null) R_BBoxAlloc(256);
 
   let pvs: Uint8Array | null = null;
-  const sv_player = sv.player();
-  if (mode >= 2 && sv_player !== null) {
+  const svPlayer = sv.player();
+  if (mode >= 2 && svPlayer !== null) {
     for (let i = 0; i < 3; i++) {
-      _bboxOrg[i] = sv_player.v.origin[i] + sv_player.v.view_ofs[i];
+      _bboxOrg[i] = svPlayer.v.origin[i] + svPlayer.v.view_ofs[i];
     }
     pvs = sv.fatPVS(_bboxOrg);
   }
@@ -327,7 +327,7 @@ export function R_ShowBoundingBoxes(camera: THREE.Camera | null): void {
   const numEdicts = sv.numEdicts();
   for (let e = 1; e < numEdicts; e++) {
     const ed = sv.edict(e);
-    if (ed === sv_player || ed.free === true) continue;
+    if (ed === svPlayer || ed.free === true) continue;
 
     const v = ed.v;
     const point = v.mins[0] === v.maxs[0] && v.mins[1] === v.maxs[1] &&

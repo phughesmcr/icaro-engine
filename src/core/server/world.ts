@@ -6,7 +6,7 @@
 // line of sight checks trace->crosscontent, but bullets don't
 
 import { Sys_Error } from "../../platform/sys.ts";
-import { server_context } from "../host/server_context.ts";
+import { serverContext } from "../host/server_context.ts";
 import { conDPrintf } from "../common/common.ts";
 import {
   clearLink,
@@ -1832,4 +1832,4 @@ function svClipToLagged(
 }
 
 // pr_edict.ts edFree unlinks through server_context
-server_context.svUnlinkEdict = svUnlinkEdict;
+serverContext.svUnlinkEdict = svUnlinkEdict;

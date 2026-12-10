@@ -42,7 +42,7 @@ import {
 } from "../common/protocol_defs.ts";
 import { localServer } from "../host/local_server.ts";
 import { isXRActive, XR_GetAimAngles } from "../../platform/vid_state.ts";
-import { host_timing } from "../host/host_state.ts";
+import { hostTiming } from "../host/host_state.ts";
 import { clState } from "./cl_state.ts";
 import {
   clLerpFromSequence,
@@ -496,7 +496,7 @@ export function clAcknowledgeCommand(sequence: number): void {
   }
 
   if (frame.senttime > 0) {
-    const observedRTT = host_timing.realtime - frame.senttime;
+    const observedRTT = hostTiming.realtime - frame.senttime;
     if (observedRTT >= 0 && observedRTT < 2.0) {
       if (clsLatency <= 0) {
         clsLatency = observedRTT;
@@ -514,7 +514,7 @@ export function clAcknowledgeCommand(sequence: number): void {
  */
 export function clAcknowledgeMove(
   low: number,
-  now: number = host_timing.realtime,
+  now: number = hostTiming.realtime,
 ): void {
   const newestSent = outgoingSequence - 1;
   // below the acknowledged one: stale, or from before a level change
@@ -660,9 +660,9 @@ export function clSetUpPlayerPrediction(
   frac: number = 1,
 ): void {
   // Calculate player time - slightly ahead to compensate for latency
-  let playertime = host_timing.realtime - clsLatency + 0.02;
-  if (playertime > host_timing.realtime) {
-    playertime = host_timing.realtime;
+  let playertime = hostTiming.realtime - clsLatency + 0.02;
+  if (playertime > hostTiming.realtime) {
+    playertime = hostTiming.realtime;
   }
 
   let physentsReady = false;
@@ -1250,7 +1250,7 @@ export function clSetPlayerInfo(
   const acked = frames[incomingSequence & UPDATE_MASK];
   const sent = acked.sequence === incomingSequence && acked.senttime > 0 ?
     acked.senttime :
-    host_timing.realtime;
+    hostTiming.realtime;
 
   // What to lerp from, before the state is overwritten. A second message
   // with the same server time (paused) leaves it.
@@ -1479,7 +1479,7 @@ function clRecordPredictionError(origin: Vec3Read) {
   const data = clPrederrors.data;
   const at = clPrederrors.next();
   data[at] = _acksequence;
-  data[at + 1] = host_timing.realtime;
+  data[at + 1] = hostTiming.realtime;
   for (let i = 0; i < 3; i++) {
     data[at + 2 + i] = _ackorigin[i];
     data[at + 5 + i] = origin[i];
@@ -1506,7 +1506,7 @@ function clRecordPlayerMove(
   const at = clPlayermoves.next();
   data[at] = playernum;
   data[at + 1] = serverSequence;
-  data[at + 2] = host_timing.realtime;
+  data[at + 2] = hostTiming.realtime;
   data[at + 3] = gap;
   data[at + 4] = Math.sqrt(dx * dx + dy * dy + dz * dz);
 }
@@ -1723,7 +1723,7 @@ const _partialstate = new PlayerState();
  * With no time to predict, the state is the newest command's.
  */
 function clPredictPartialMove(last: Frame) {
-  const msec = host_timing.host_netaccum * 1000;
+  const msec = hostTiming.hostNetaccum * 1000;
   if (msec <= 0) {
     _partialstate.copyFrom(last.playerstate);
     return;
@@ -1847,8 +1847,8 @@ function clViewMoved(last: number) {
  */
 function clCorrectView(last: number) {
   clViewMoved(last);
-  const msec = Math.max(0, (host_timing.realtime - _smoothTime) * 1000);
-  _smoothTime = host_timing.realtime;
+  const msec = Math.max(0, (hostTiming.realtime - _smoothTime) * 1000);
+  _smoothTime = hostTiming.realtime;
   const keep = Math.exp(-msec / SMOOTH_MSEC);
 
   const x = _viewMoved[0];
@@ -1864,7 +1864,7 @@ function clCorrectView(last: number) {
 
   clWatchNetStats();
   const at = clViewcorrections.next();
-  clViewcorrections.data[at] = host_timing.realtime;
+  clViewcorrections.data[at] = hostTiming.realtime;
   clViewcorrections.data[at + 1] = Math.hypot(
     x + ox - clSimsmooth[0],
     y + oy - clSimsmooth[1],
@@ -1898,10 +1898,10 @@ export function clPredictMove(): void {
 
   // Calculate the time we want to be at. QW writes this to cl.time; the
   // port keeps it separate so cl.time stays in server time (PRED-1).
-  clPredtime = host_timing.realtime - clsLatency -
+  clPredtime = hostTiming.realtime - clsLatency -
     cl_pushlatency.value * 0.001;
-  if (clPredtime > host_timing.realtime) {
-    clPredtime = host_timing.realtime;
+  if (clPredtime > hostTiming.realtime) {
+    clPredtime = hostTiming.realtime;
   }
 
   if (cl.intermission !== 0) {
@@ -1987,12 +1987,12 @@ export function clPredictMove(): void {
   // acknowledged state, whose command is the newest.
   let partial = false;
   let partialMsec = 0;
-  if (host_timing.host_netinterval > 0 && i !== UPDATE_BACKUP - 1) {
+  if (hostTiming.hostNetinterval > 0 && i !== UPDATE_BACKUP - 1) {
     const last = to !== null ? to : from;
     // sequence is -1 in a slot no command has used (after a reset)
     if (last.sequence >= 0 && last.sequence === outgoingSequence - 1) {
       clPredictPartialMove(last);
-      partialMsec = Math.max(0, host_timing.host_netaccum * 1000);
+      partialMsec = Math.max(0, hostTiming.hostNetaccum * 1000);
       partial = true;
     }
   }

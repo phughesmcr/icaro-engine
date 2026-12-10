@@ -12,80 +12,102 @@
 import type { Client } from "../server/server.ts";
 import type { Edict } from "../progs/progs.ts";
 
-/** quakedef.h quakeparms_t, as Host_Init's caller fills it */
-export interface quakeparms_t {
+/**
+ * quakedef.h quakeparms_t, as Host_Init's caller fills it
+ * @see WinQuake/quakedef.h quakeparms_t
+ */
+export interface QuakeParms {
   argv: string[];
   argc: number;
   basedir: string;
   [key: string]: unknown;
 }
 
-export interface host_timing_t {
+export interface HostTiming {
   /** without any filtering or bounding */
   realtime: number;
-  host_frametime: number;
-  host_time: number;
-  /** incremented every frame, never reset */
-  host_framecount: number;
+  /** @see WinQuake/host.c host_frametime */
+  hostFrametime: number;
+  /** @see WinQuake/host.c host_time */
+  hostTime: number;
+  /**
+   * incremented every frame, never reset
+   * @see WinQuake/host.c host_framecount
+   */
+  hostFramecount: number;
   /**
    * Renderer/network isolation (QuakeSpasm/Ironwail host_netinterval; see
    * host.ts): the tick length, or 0 when off (WinQuake's single loop)
+   * @see Ironwail Quake/host.c host_netinterval
    */
-  host_netinterval: number;
+  hostNetinterval: number;
   /**
    * The length of this frame's tick, which clSendMove sends as msec. It
    * equals host_frametime when isolation is off.
    */
-  host_netframetime: number;
+  hostNetframetime: number;
   /**
    * Game time not yet ticked. Client prediction runs a partial command of
    * this length so the view moves between ticks.
    */
-  host_netaccum: number;
+  hostNetaccum: number;
 }
 
 /** host.c's timing globals; Host_Frame writes them. */
-export const host_timing: host_timing_t = {
+export const hostTiming: HostTiming = {
   realtime: 0,
-  host_frametime: 0,
-  host_time: 0,
-  host_framecount: 0,
-  host_netinterval: 0,
-  host_netframetime: 0,
-  host_netaccum: 0,
+  hostFrametime: 0,
+  hostTime: 0,
+  hostFramecount: 0,
+  hostNetinterval: 0,
+  hostNetframetime: 0,
+  hostNetaccum: 0,
 };
 
-export interface host_state_t {
-  /** host.c: the parms Host_Init was given */
-  host_parms: quakeparms_t | null;
-  /** host.c: true once Host_Init has finished */
-  host_initialized: boolean;
+export interface HostState {
+  /**
+   * host.c: the parms Host_Init was given
+   * @see WinQuake/host.c host_parms
+   */
+  hostParms: QuakeParms | null;
+  /**
+   * host.c: true once Host_Init has finished
+   * @see WinQuake/host.c host_initialized
+   */
+  hostInitialized: boolean;
   /** host.c: gfx/palette.lmp, 768 bytes */
-  host_basepal: Uint8Array | null;
+  hostBasepal: Uint8Array | null;
   /** host.c: gfx/colormap.lmp */
-  host_colormap: Uint8Array | null;
+  hostColormap: Uint8Array | null;
   /**
    * host.c: the client whose command is running. Set only by
    * svExecuteUserCommand (sv_user.ts), and null outside a client's command,
    * where C leaves it past the end of svs.clients. Read it with
    * Host_CommandClient.
+   * @see WinQuake/host.c host_client
    */
-  host_client: Client | null;
-  /** sv_user.c: the edict of host_client, set by SV_RunClients */
-  sv_player: Edict | null;
-  /** host_cmd.c: set while noclip is on; V_DriftPitch then leaves the pitch */
-  noclip_anglehack: boolean;
+  hostClient: Client | null;
+  /**
+   * sv_user.c: the edict of host_client, set by SV_RunClients
+   * @see WinQuake/sv_user.c sv_player
+   */
+  svPlayer: Edict | null;
+  /**
+   * host_cmd.c: set while noclip is on; V_DriftPitch then leaves the pitch
+   * @see WinQuake/host_cmd.c noclip_anglehack
+   */
+  noclipAnglehack: boolean;
 }
 
 /** host.c's other globals, and sv_user.c's sv_player and host_cmd.c's. */
-export const host_state: host_state_t = {
-  host_parms: null,
-  host_initialized: false,
-  host_basepal: null,
-  host_colormap: null,
-  host_client: null,
-  sv_player: null,
-  noclip_anglehack: false,
+export const hostState: HostState = {
+  hostParms: null,
+  hostInitialized: false,
+  hostBasepal: null,
+  hostColormap: null,
+  hostClient: null,
+  svPlayer: null,
+  noclipAnglehack: false,
 };
 
 /**
@@ -103,8 +125,8 @@ export class NoCommandClientError extends Error {
  * host_client, the client whose command is running. C reads the global
  * unchecked; this throws NoCommandClientError outside a client's command.
  */
-export function Host_CommandClient(): Client {
-  const client = host_state.host_client;
+export function hostCommandClient(): Client {
+  const client = hostState.hostClient;
   if (client === null) throw new NoCommandClientError();
   return client;
 }

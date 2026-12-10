@@ -2,10 +2,10 @@
 // the Load and Save menus
 
 import { cl } from "../../../core/client/client.ts";
-import { SCR_BeginLoadingPlaque } from "../../../core/draw/gl_screen.ts";
+import { scrBeginLoadingPlaque } from "../../../core/draw/gl_screen.ts";
 import { cbufAddText } from "../../../core/console/cmd.ts";
 import { SAVEGAME_COMMENT_LENGTH } from "../../../core/common/engine_defs.ts";
-import { host_timing } from "../../../core/host/host_state.ts";
+import { hostTiming } from "../../../core/host/host_state.ts";
 import {
   K_DOWNARROW,
   K_ENTER,
@@ -101,7 +101,7 @@ function M_Load_Draw() {
   M_DrawCharacter(
     8,
     32 + load_cursor * 8,
-    12 + ((Math.floor(host_timing.realtime * 4)) & 1),
+    12 + ((Math.floor(hostTiming.realtime * 4)) & 1),
   );
 }
 
@@ -116,7 +116,7 @@ function M_Save_Draw() {
   M_DrawCharacter(
     8,
     32 + load_cursor * 8,
-    12 + ((Math.floor(host_timing.realtime * 4)) & 1),
+    12 + ((Math.floor(hostTiming.realtime * 4)) & 1),
   );
 }
 
@@ -133,7 +133,7 @@ function M_Load_Key(k: number) {
       menu_state.m_state = m_none;
       setKeyDest(key_game);
       qc_services.IN_RequestPointerLock();
-      SCR_BeginLoadingPlaque();
+      scrBeginLoadingPlaque();
       cbufAddText("load s" + load_cursor + "\n");
       return;
     case K_UPARROW:

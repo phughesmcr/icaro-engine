@@ -69,7 +69,7 @@ let draw_disc: qpic_t | null = null;
 let draw_backtile: qpic_t | null = null;
 
 // Quake palette (256 colors, initialized externally)
-let host_basepal: Uint8Array | null = null;
+let hostBasepal: Uint8Array | null = null;
 
 // d_8to24table for palette conversion
 let d_8to24table: Uint32Array | null = null;
@@ -368,7 +368,7 @@ export interface DrawVid {
 /** What Draw_SetExternals takes; each field it is given replaces the default */
 export interface DrawExternals {
   vid?: DrawVid;
-  host_basepal?: Uint8Array | null;
+  hostBasepal?: Uint8Array | null;
   d_8to24table?: Uint32Array | null;
   Sbar_Changed?: (() => void) | null;
   textureModeChanged?: (() => void) | null;
@@ -394,10 +394,10 @@ export function Draw_SetExternals(externals: DrawExternals): void {
     _textureModeChanged = externals.textureModeChanged;
   }
   // A null palette or Sbar_Changed keeps the one already set
-  const { vid, host_basepal: pal, d_8to24table: table, Sbar_Changed } =
+  const { vid, hostBasepal: pal, d_8to24table: table, Sbar_Changed } =
     externals;
   if (vid !== undefined) _realVid = vid;
-  if (pal !== undefined && pal !== null) host_basepal = pal;
+  if (pal !== undefined && pal !== null) hostBasepal = pal;
   if (table !== undefined && table !== null) d_8to24table = table;
   if (Sbar_Changed !== undefined && Sbar_Changed !== null) {
     _Sbar_Changed = Sbar_Changed;
@@ -927,10 +927,10 @@ export function Draw_Fill(
 ): void {
   if (overlayCtx === null) return;
 
-  if (host_basepal !== null && c >= 0 && c < 256) {
-    const r = host_basepal[c * 3];
-    const g = host_basepal[c * 3 + 1];
-    const b = host_basepal[c * 3 + 2];
+  if (hostBasepal !== null && c >= 0 && c < 256) {
+    const r = hostBasepal[c * 3];
+    const g = hostBasepal[c * 3 + 1];
+    const b = hostBasepal[c * 3 + 2];
     // colour strings cached per palette index. The palette is rewritten in
     // place (VID_ShiftPalette), so the rgb values are the cache key.
     const key = (r << 16 | g << 8 | b) + 1;

@@ -83,9 +83,9 @@ import { edPrint, prUglyValueString } from "./pr_print.ts";
 import { GlobalVars } from "../server/progdefs.ts";
 import { EF_QEX_PENTALIGHT, EF_QEX_QUADLIGHT } from "../server/server.ts";
 import {
-  server_context,
-  SV_Server,
-  SV_ServerStatic,
+  serverContext,
+  svServer,
+  svServerStatic,
 } from "../host/server_context.ts";
 import { localServerCommand } from "../host/local_server.ts";
 
@@ -172,15 +172,15 @@ export function edAlloc(): Edict {
 
   // skip clients + world entity
   for (
-    i = SV_ServerStatic().maxclients + 1;
-    i < SV_Server().numEdicts;
+    i = svServerStatic().maxclients + 1;
+    i < svServer().numEdicts;
     i++
   ) {
     const e = EDICT_NUM(i);
     // the first couple seconds of server time can involve a lot of
     // freeing and allocating, so relax the replacement policy
     if (
-      e.free && (e.freetime < 2 || SV_Server().time - e.freetime > 0.5)
+      e.free && (e.freetime < 2 || svServer().time - e.freetime > 0.5)
     ) {
       edClearEdict(e);
       return e;
@@ -188,15 +188,15 @@ export function edAlloc(): Edict {
   }
 
   // id compares with MAX_EDICTS; Ironwail with qcvm->max_edicts
-  if (i === SV_Server().maxEdicts) {
+  if (i === svServer().maxEdicts) {
     prHostError(
       "ED_Alloc: no free edicts (max_edicts is " +
-        SV_Server().maxEdicts + ")",
+        svServer().maxEdicts + ")",
     ); // id: Sys_Error; Ironwail's Host_Error (deliberate deviation)
   }
 
-  SV_Server().numEdicts++;
-  edGrowEdicts(SV_Server().numEdicts + 1); // keep NEXT_EDICT of the last one valid
+  svServer().numEdicts++;
+  edGrowEdicts(svServer().numEdicts + 1); // keep NEXT_EDICT of the last one valid
   const e = EDICT_NUM(i);
   edClearEdict(e);
 
@@ -208,7 +208,7 @@ export function edAlloc(): Edict {
  * @see WinQuake/pr_edict.c ED_Free
  */
 export function edFree(ed: Edict): void {
-  server_context.svUnlinkEdict(ed); // unlink from world bsp
+  serverContext.svUnlinkEdict(ed); // unlink from world bsp
 
   ed.free = true;
   ed.v.model = 0;
@@ -231,7 +231,7 @@ export function edFree(ed: Edict): void {
   ed.traileffectnum = 0;
   ed.emiteffectnum = 0;
 
-  ed.freetime = SV_Server().time;
+  ed.freetime = svServer().time;
 }
 
 /**
@@ -362,7 +362,7 @@ export function edPrintNum(ent: number): void {
  */
 function edPrintEdictF(): void {
   const i = parseInt(cmdArgv(1)) || 0;
-  if (i >= SV_Server().numEdicts) {
+  if (i >= svServer().numEdicts) {
     conPrintf("Bad edict number\n");
     return;
   }
@@ -375,8 +375,8 @@ function edPrintEdictF(): void {
  * @see WinQuake/pr_edict.c ED_PrintEdicts
  */
 export function edPrintEdicts(): void {
-  conPrintf("%i entities\n", SV_Server().numEdicts);
-  for (let i = 0; i < SV_Server().numEdicts; i++) {
+  conPrintf("%i entities\n", svServer().numEdicts);
+  for (let i = 0; i < svServer().numEdicts; i++) {
     edPrintNum(i);
   }
 }
@@ -388,7 +388,7 @@ export function edPrintEdicts(): void {
 export function edCount(): void {
   let active = 0, models = 0, solid = 0, step = 0;
 
-  for (let i = 0; i < SV_Server().numEdicts; i++) {
+  for (let i = 0; i < svServer().numEdicts; i++) {
     const ent = EDICT_NUM(i);
     if (ent.free) {
       continue;
@@ -405,7 +405,7 @@ export function edCount(): void {
     }
   }
 
-  conPrintf("num_edicts:%3i\n", SV_Server().numEdicts);
+  conPrintf("num_edicts:%3i\n", svServer().numEdicts);
   conPrintf("active    :%3i\n", active);
   conPrintf("view      :%3i\n", models);
   conPrintf("touch     :%3i\n", solid);
@@ -661,7 +661,7 @@ export function edParseEdictFromParser(
     const key = edFindField(keyname);
     if (key === null) {
       // a particle effect, named by a map or saved by number
-      if (server_context.svParseEffectKey(ent, keyname, parser.token)) {
+      if (serverContext.svParseEffectKey(ent, keyname, parser.token)) {
         continue;
       }
       // Deviation from id's C (Con_Printf): Ironwail/FitzQuake print this
@@ -720,8 +720,8 @@ export function edParseEdict(
 export function edLoadFromFile(data: string | null): void {
   let ent: Edict | null = null;
   let inhibit = 0;
-  const current_skill = server_context.current_skill;
-  prGlobalStruct().time = SV_Server().time;
+  const currentSkill = serverContext.currentSkill;
+  prGlobalStruct().time = svServer().time;
 
   if (data === null || data === undefined) {
     return;
@@ -757,10 +757,10 @@ export function edLoadFromFile(data: string | null): void {
         continue;
       }
     } else if (
-      (current_skill === 0 && ((ent.v.spawnflags | 0) & SPAWNFLAG_NOT_EASY)) ||
-      (current_skill === 1 &&
+      (currentSkill === 0 && ((ent.v.spawnflags | 0) & SPAWNFLAG_NOT_EASY)) ||
+      (currentSkill === 1 &&
         ((ent.v.spawnflags | 0) & SPAWNFLAG_NOT_MEDIUM)) ||
-      (current_skill >= 2 && ((ent.v.spawnflags | 0) & SPAWNFLAG_NOT_HARD))
+      (currentSkill >= 2 && ((ent.v.spawnflags | 0) & SPAWNFLAG_NOT_HARD))
     ) {
       edFree(ent);
       inhibit++;
@@ -780,7 +780,7 @@ export function edLoadFromFile(data: string | null): void {
 
     // remove monsters if nomonsters is set (Ironwail; id registers the
     // cvar but never reads it)
-    if (SV_Server().nomonsters && classname.startsWith("monster_")) {
+    if (svServer().nomonsters && classname.startsWith("monster_")) {
       edFree(ent);
       inhibit++;
       continue;
@@ -794,7 +794,7 @@ export function edLoadFromFile(data: string | null): void {
     if (func < 0) {
       // not the world, which can't become anything else
       if (ent !== EDICT_NUM(0)) {
-        if (server_context.pfSpawnFallback(ent, classname)) continue;
+        if (serverContext.pfSpawnFallback(ent, classname)) continue;
       }
       conPrintf("No spawn function for:\n");
       edPrint(ent);
@@ -804,7 +804,7 @@ export function edLoadFromFile(data: string | null): void {
 
     // Ironwail: room for the spawn function's MSG_INIT writes, so
     // they don't straddle two signon buffers
-    server_context.svReserveSignonSpace(512);
+    serverContext.svReserveSignonSpace(512);
 
     prGlobalStruct().self = EDICT_TO_PROG(ent);
     prExecuteProgram(func);

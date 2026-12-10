@@ -14,12 +14,12 @@ import {
 } from "../core/common/common.ts";
 import { Perf_Mark, Perf_Measure } from "../platform/perf_marks.ts";
 import {
-  Host_Init,
   host_maxfps,
-  Host_SetConfigDoneCallback,
+  hostInit,
+  hostSetConfigDoneCallback,
 } from "../core/host/host.ts";
 import { clHostRegister } from "../core/client/cl_host.ts";
-import { Host_SetGameSwitcher } from "../core/host/host_cmd.ts";
+import { hostSetGameSwitcher } from "../core/host/host_cmd.ts";
 import {
   URLCfg_GameSwitchSearch,
   URLCfg_LobbyPrompt,
@@ -360,7 +360,7 @@ export async function Engine_Start(
   // +cvar/+cmd commands run once quake.rc and the saved config have finished.
   const desktopCommands = desktop !== null ? desktop.startupCommands : [];
   if (urlCfg.cvars.length > 0 || desktopCommands.length > 0) {
-    Host_SetConfigDoneCallback(() => {
+    hostSetConfigDoneCallback(() => {
       for (const [name, value] of urlCfg.cvars) {
         cvarSetTransient(name, value);
         conPrintf('Link set %s "%s" (not saved)\n', name, value);
@@ -530,7 +530,7 @@ export async function Engine_Start(
   // `game <dir>` reloads the page (host_cmd.ts Host_Game_f). Not on desktop:
   // its command line, not the URL, picks the game (main.ts).
   if (desktop === null) {
-    Host_SetGameSwitcher((dirs) => {
+    hostSetGameSwitcher((dirs) => {
       location.assign(URLCfg_GameSwitchSearch(location.search, base, dirs));
     });
   }
@@ -540,7 +540,7 @@ export async function Engine_Start(
   cvarRegisterVariable(webmcp);
 
   Perf_Mark("host-init-start");
-  await Host_Init(parms, game, clhost);
+  await hostInit(parms, game, clhost);
   if (serverWorker !== null) serverWorker.afterHostInit();
   if (serverWorkerNote !== null) {
     conPrintf("The server runs on the page: %s\n", serverWorkerNote);

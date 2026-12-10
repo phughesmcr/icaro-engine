@@ -28,12 +28,12 @@ import {
 import { cbufAddText, cbufExecute } from "../../../src/core/console/cmd.ts";
 import { cvarFindVar, cvarSetValue } from "../../../src/core/console/cvar.ts";
 import {
-  Host_AutoSave,
-  Host_AutosaveVisible,
-  Host_MaybeOfferContinue,
+  hostAutoSave,
+  hostAutosaveVisible,
+  hostMaybeOfferContinue,
 } from "../../../src/core/host/host_cmd.ts";
-import { Host_CheckAutosave } from "../../../src/core/host/host.ts";
-import { host_timing } from "../../../src/core/host/host_state.ts";
+import { hostCheckAutosave } from "../../../src/core/host/host.ts";
+import { hostTiming } from "../../../src/core/host/host_state.ts";
 import { qcvm } from "../../../src/core/progs/progs_state.ts";
 import { keyEvent, keyModalActive } from "../../../src/core/keys/keys.ts";
 import {
@@ -131,7 +131,7 @@ Deno.test("autosave: hiding a running game writes the reserved slot only", async
   localStorage.removeItem(SLOT_KEY);
   localStorage.removeItem(AUTOSAVE_META_KEY);
 
-  assert(Host_AutoSave() === true, "saved");
+  assert(hostAutoSave() === true, "saved");
   assert(
     localStorage.getItem("quake_save_s0") === "player save",
     "s0 was overwritten",
@@ -153,10 +153,10 @@ Deno.test("autosave: hiding a running game writes the reserved slot only", async
   );
 
   // pagehide after visibilitychange: same moment, no second write
-  assert(Host_AutoSave() === false, "saved the same moment twice");
+  assert(hostAutoSave() === false, "saved the same moment twice");
 
   // the player came back: the live game is the one to keep
-  Host_AutosaveVisible();
+  hostAutosaveVisible();
   assert(
     localStorage.getItem(AUTOSAVE_META_KEY) === null,
     "meta not consumed on visible",
@@ -164,13 +164,13 @@ Deno.test("autosave: hiding a running game writes the reserved slot only", async
 });
 
 Deno.test("autosave: coming back to the page keeps an autosave an earlier page wrote", () => {
-  Host_AutosaveVisible(); // forget any write by an earlier test
+  hostAutosaveVisible(); // forget any write by an earlier test
   localStorage.setItem(
     AUTOSAVE_META_KEY,
     Autosave_EncodeMeta(Date.now(), MAP),
   );
   try {
-    Host_AutosaveVisible();
+    hostAutosaveVisible();
     assert(
       localStorage.getItem(AUTOSAVE_META_KEY) !== null,
       "an earlier page's autosave was consumed",
@@ -183,7 +183,7 @@ Deno.test("autosave: coming back to the page keeps an autosave an earlier page w
 Deno.test("autosave: a full localStorage writes nothing and leaves no meta", async () => {
   await headless_map(MAP);
   for (let i = 0; i < 30; i++) headless_frame();
-  Host_AutosaveVisible(); // a fresh moment for the duplicate guard
+  hostAutosaveVisible(); // a fresh moment for the duplicate guard
   localStorage.removeItem(SLOT_KEY);
   localStorage.removeItem(AUTOSAVE_META_KEY);
 
@@ -195,7 +195,7 @@ Deno.test("autosave: a full localStorage writes nothing and leaves no meta", asy
   };
   let saved;
   try {
-    saved = Host_AutoSave();
+    saved = hostAutoSave();
   } finally {
     localStorage.setItem = setItem;
   }
@@ -211,7 +211,7 @@ Deno.test("autosave: refusals match save, without printing", () => {
   const check = (what, setup) => {
     localStorage.removeItem(SLOT_KEY);
     localStorage.removeItem(AUTOSAVE_META_KEY);
-    Host_AutosaveVisible();
+    hostAutosaveVisible();
     const printed = [];
     const restore = setup();
     conSetPrintFunctions(
@@ -219,7 +219,7 @@ Deno.test("autosave: refusals match save, without printing", () => {
       (fmt) => printed.push(fmt),
     );
     try {
-      assert(Host_AutoSave() === false, what + ": saved");
+      assert(hostAutoSave() === false, what + ": saved");
       assert(
         localStorage.getItem(SLOT_KEY) === null,
         what + ": wrote the slot",
@@ -293,7 +293,7 @@ Deno.test("autosave: refusals match save, without printing", () => {
 Deno.test("autosave: the offer loads the autosave on yes and consumes it", async () => {
   await headless_map(MAP);
   for (let i = 0; i < 30; i++) headless_frame();
-  assert(Host_AutoSave() === true, "saved");
+  assert(hostAutoSave() === true, "saved");
 
   // a fresh page load: no game running
   cbufRun("disconnect");
@@ -307,7 +307,7 @@ Deno.test("autosave: the offer loads the autosave on yes and consumes it", async
   let offered = false;
   try {
     for (let i = 0; i < 10 && offered === false; i++) {
-      offered = Host_MaybeOfferContinue();
+      offered = hostMaybeOfferContinue();
     }
   } finally {
     cls.state = state;
@@ -339,7 +339,7 @@ Deno.test("autosave: no on declines and map consumes", () => {
   cbufRun("disconnect");
   let offered = false;
   for (let i = 0; i < 10 && offered === false; i++) {
-    offered = Host_MaybeOfferContinue();
+    offered = hostMaybeOfferContinue();
   }
   assert(keyModalActive() === true, "no prompt");
   keyEvent("n".charCodeAt(0), true);
@@ -413,7 +413,7 @@ function calm(elapsed) {
 // Runs one check and the command it queued
 function checkSaves() {
   localStorage.removeItem(LEVEL_KEY);
-  Host_CheckAutosave();
+  hostCheckAutosave();
   cbufExecute();
   return localStorage.getItem(LEVEL_KEY) !== null;
 }
@@ -519,12 +519,12 @@ Deno.test("sv_autosave: what holds a save back", async () => {
   // time with cheats on is counted and nothing else is
   calm(100);
   player().movetype = MOVETYPE_NOCLIP;
-  const frametime = host_timing.host_frametime;
-  host_timing.host_frametime = 0.5;
+  const frametime = hostTiming.hostFrametime;
+  hostTiming.hostFrametime = 0.5;
   try {
-    Host_CheckAutosave();
+    hostCheckAutosave();
   } finally {
-    host_timing.host_frametime = frametime;
+    hostTiming.hostFrametime = frametime;
     player().movetype = MOVETYPE_WALK;
   }
   assert(sv.autosave.cheat === 0.5, "cheat time " + sv.autosave.cheat);
@@ -746,7 +746,7 @@ Deno.test("sv_autosave: a full storage gives up the autosave for another save", 
       assert(checkSaves() === true, "no autosave");
       fill();
       if (key === SLOT_KEY) {
-        assert(Host_AutoSave() === true, "hidden-tab save failed");
+        assert(hostAutoSave() === true, "hidden-tab save failed");
         assert(sv.lastsave === "autosave", "lastsave " + sv.lastsave);
       } else {
         cbufRun("save s0");
@@ -764,7 +764,7 @@ Deno.test("sv_autosave: a full storage gives up the autosave for another save", 
     assert(checkSaves() === true, "no autosave in a full storage");
   } finally {
     localStorage.setItem = setItem;
-    Host_AutosaveVisible();
+    hostAutosaveVisible();
   }
 });
 

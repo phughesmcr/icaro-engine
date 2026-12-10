@@ -13,7 +13,7 @@ import {
   mod_brush,
   SURF_PLANEBACK,
 } from "../../../src/core/model/mod_types.ts";
-import { server_context } from "../../../src/core/host/server_context.ts";
+import { serverContext } from "../../../src/core/host/server_context.ts";
 import { prAllocEdicts } from "../../../src/core/progs/pr_edict.ts";
 import {
   OFS_PARM0,
@@ -71,7 +71,7 @@ function setup() {
     prGlobalsInt: qcvm.prGlobalsInt,
     prStringsData: qcvm.prStringsData,
     prStringTempOfs: qcvm.prStringTempOfs,
-    sv: server_context.sv,
+    sv: serverContext.sv,
   };
   const buffer = new ArrayBuffer(64 * 4);
   qcvm.prGlobalsFloat = new Float32Array(buffer);
@@ -80,7 +80,7 @@ function setup() {
   qcvm.prStringTempOfs = 1;
   const edicts = prAllocEdicts(2, 105);
   edicts[1].v.modelindex = 1;
-  server_context.sv = {
+  serverContext.sv = {
     edicts,
     maxEdicts: 2,
     models: [null, twoSquares()],
@@ -91,7 +91,7 @@ function setup() {
     qcvm.prGlobalsInt = saved.prGlobalsInt;
     prSetStringsData(saved.prStringsData);
     qcvm.prStringTempOfs = saved.prStringTempOfs;
-    server_context.sv = saved.sv;
+    serverContext.sv = saved.sv;
   };
 }
 

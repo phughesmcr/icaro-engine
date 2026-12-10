@@ -25,21 +25,21 @@ import {
 } from "../src/core/common/common.ts";
 import { locInit } from "../src/core/common/loc.ts";
 import { cbufExecute, cbufInit, cmdInit } from "../src/core/console/cmd.ts";
-import { Host_InitCommands } from "../src/core/host/host_cmd.ts";
+import { hostInitCommands } from "../src/core/host/host_cmd.ts";
 import {
   campaign,
   horde,
-  Host_ShutdownServer,
+  hostShutdownServer,
   sv_cheats,
   sys_ticrate,
 } from "../src/core/host/host.ts";
 import {
-  type room_clock_t,
-  Room_ClockStart,
-  Room_NextTickIn,
   ROOM_TICK_DEFAULT,
-  Room_TickLength,
-  Room_TicksDue,
+  type RoomClock,
+  roomClockStart,
+  roomNextTickIn,
+  roomTickLength,
+  roomTicksDue,
 } from "../src/core/host/room_clock.ts";
 import {
   cvarFindVar,
@@ -47,7 +47,7 @@ import {
   cvarSetValue,
 } from "../src/core/console/cvar.ts";
 import { chooseGame, gameContent, games } from "../src/app/games.ts";
-import { server_context } from "../src/core/host/server_context.ts";
+import { serverContext } from "../src/core/host/server_context.ts";
 import { memoryInit } from "../src/core/common/zone.ts";
 import { prInit } from "../src/core/progs/pr_edict.ts";
 import {
@@ -135,7 +135,7 @@ import {
   Room_IsRogue,
 } from "./room_config.ts";
 import type { GameOptionName, GameOptions } from "./room_config.ts";
-import { host_timing } from "../src/core/host/host_state.ts";
+import { hostTiming } from "../src/core/host/host_state.ts";
 import { comArgsState } from "../src/core/common/com_args_state.ts";
 
 /** The game flags that load <basedir>/<name> (comGameDirArgs). */
@@ -366,7 +366,7 @@ export function gameDirectories(
 }
 
 // Globals for game loop
-let host_frametime = 0;
+let hostFrametime = 0;
 let realtime = 0;
 
 // Idle tracking for room servers
@@ -469,13 +469,13 @@ async function Host_Init_Server() {
   const gameName = chooseGame();
   Sys_Printf("Game module: %s\n", gameName);
   const game = games[gameName];
-  server_context.game = game;
+  serverContext.game = game;
 
   // Initialize subsystems in order (from host.ts)
   memoryInit();
   cbufInit();
   cmdInit(game.defaultCfg);
-  Host_InitCommands(game); // Register prespawn, spawn, begin commands
+  hostInitCommands(game); // Register prespawn, spawn, begin commands
 
   // Dedicated: no ClientHost (client_host.ts) is installed, so Host_Map_f
   // connects no local client, and no client module loads
@@ -680,15 +680,15 @@ function countActivePlayers() {
  * Run one server tick of `step` seconds: host_frametime is exactly the tick's
  * length, whenever the loop got to run it (Room_TicksDue).
  */
-function Host_ServerFrame(step: number) {
-  host_frametime = step;
+function hostServerFrame(step: number) {
+  hostFrametime = step;
   realtime += step;
 
   // Set frametime for physics modules
-  host_timing.host_frametime = host_frametime;
+  hostTiming.hostFrametime = hostFrametime;
   // host.c Host_FilterTime's realtime: SV_SendClientMessages times its
   // keepalive nops with it
-  host_timing.realtime = realtime;
+  hostTiming.realtime = realtime;
 
   // Heartbeat logging — runs before sv.active check so we can detect
   // whether the game loop is alive even when the server is inactive
@@ -781,7 +781,7 @@ function Host_ServerFrame(step: number) {
  * frame is injectable for tests.
  */
 export function Room_RunFrame(
-  frame: (step: number) => void = Host_ServerFrame,
+  frame: (step: number) => void = hostServerFrame,
   step = ROOM_TICK_DEFAULT,
 ) {
   const wasActive = sv.active === true;
@@ -791,7 +791,7 @@ export function Room_RunFrame(
     Sys_Printf("Host_ServerFrame error: %s\n", String(error));
     if (sv.active === true) {
       try {
-        Host_ShutdownServer(true);
+        hostShutdownServer(true);
       } catch (shutdownError) {
         Sys_Printf(
           "Host_ServerFrame error: Host_ShutdownServer: %s\n",
@@ -806,7 +806,7 @@ export function Room_RunFrame(
 }
 
 /** The dedicated server's clock (Room_TicksDue) */
-const room_clock: room_clock_t = { start: 0, step: 0, n: 0, dropped: 0 };
+const room_clock: RoomClock = { start: 0, step: 0, n: 0, dropped: 0 };
 
 /**
  * tools/netplay/room_preload.ts, when it is loaded, times each tick through
@@ -822,10 +822,10 @@ type room_tick_timer_t = (run: () => boolean) => () => boolean;
  * has accrued (ROOM_MAX_CATCHUP at most).
  */
 async function runServerLoop() {
-  Room_ClockStart(
+  roomClockStart(
     room_clock,
     Sys_FloatTime(),
-    Room_TickLength(sys_ticrate.value),
+    roomTickLength(sys_ticrate.value),
   );
 
   Sys_Printf(
@@ -841,7 +841,7 @@ async function runServerLoop() {
     if (ticks <= 10 || ticks % 1200 === 0) {
       Sys_Printf("[GameLoop] Tick #%d\n", ticks);
     }
-    return Room_RunFrame(Host_ServerFrame, room_clock.step);
+    return Room_RunFrame(hostServerFrame, room_clock.step);
   };
   const timer = (globalThis as { __ICARO_ROOM_TICK?: room_tick_timer_t })
     .__ICARO_ROOM_TICK;
@@ -849,9 +849,9 @@ async function runServerLoop() {
 
   const wake = () => {
     const now = Sys_FloatTime();
-    const step = Room_TickLength(sys_ticrate.value);
+    const step = roomTickLength(sys_ticrate.value);
     const before = room_clock.dropped;
-    const due = Room_TicksDue(room_clock, now, step);
+    const due = roomTicksDue(room_clock, now, step);
     // dropped time still passes for the heartbeat, idle timeout and
     // keepalives
     realtime += (room_clock.dropped - before) * step;
@@ -867,7 +867,7 @@ async function runServerLoop() {
     Room_ReportStatus(false);
     // Timers take whole milliseconds: round up, so the wake isn't early
     const delay = Math.ceil(
-      Room_NextTickIn(room_clock, Sys_FloatTime()) * 1000,
+      roomNextTickIn(room_clock, Sys_FloatTime()) * 1000,
     );
     setTimeout(wake, delay);
   };

@@ -43,16 +43,17 @@ export interface ServerContext {
    * host.c: the skill the current level was spawned at, which can differ from
    * the skill cvar the user changes meanwhile (svSpawnServer sets it,
    * edLoadFromFile reads it)
+   * @see WinQuake/host_cmd.c current_skill
    */
-  current_skill: number;
+  currentSkill: number;
   /** host.c: shuts down the server and client and unwinds to Host_Frame */
-  Host_Error(error: string, ...args: unknown[]): never;
+  hostError(error: string, ...args: unknown[]): never;
   /** host.c: frees the map's memory before a new one loads */
-  Host_ClearMemory(): void;
+  hostClearMemory(): void;
   /** host.c: the quit command's shutdown */
-  Host_Shutdown(): void;
+  hostShutdown(): void;
   /** host.c: ends the local server, telling its clients */
-  Host_ShutdownServer(crash: boolean): void;
+  hostShutdownServer(crash: boolean): void;
   /** host.c in C, sv_main.ts here: drops host_client */
   svDropClient(client: Client, crash: boolean): void;
   /** world.c: unlinks an edict from the areanodes (pr_edict.ts ED_Free) */
@@ -77,21 +78,21 @@ function _notRegistered(name: string): never {
   Sys_Error(name + ": not registered");
 }
 
-export const server_context: ServerContext = {
+export const serverContext: ServerContext = {
   game: null,
   sv: null,
   svs: null,
-  current_skill: 0,
+  currentSkill: 0,
   // COM_HostError calls host.ts's Host_Error once it has loaded, and
   // otherwise throws a HostError (unit tests)
-  Host_Error(error: string, ...args: unknown[]): never {
+  hostError(error: string, ...args: unknown[]): never {
     return comHostError(
       args.length === 0 ? String(error) : [error, ...args].join(" "),
     );
   },
-  Host_ClearMemory: () => _notRegistered("Host_ClearMemory"),
-  Host_Shutdown: () => _notRegistered("Host_Shutdown"),
-  Host_ShutdownServer: () => _notRegistered("Host_ShutdownServer"),
+  hostClearMemory: () => _notRegistered("Host_ClearMemory"),
+  hostShutdown: () => _notRegistered("Host_Shutdown"),
+  hostShutdownServer: () => _notRegistered("Host_ShutdownServer"),
   svDropClient: () => _notRegistered("SV_DropClient"),
   svUnlinkEdict: () => {},
   svReserveSignonSpace: () => {},
@@ -101,15 +102,15 @@ export const server_context: ServerContext = {
 };
 
 /** server_context.sv, for code that runs only once server.ts has loaded */
-export function SV_Server(): Server {
-  const sv = server_context.sv;
+export function svServer(): Server {
+  const sv = serverContext.sv;
   if (sv === null) throw new Error("SV_Server: server.ts has not loaded");
   return sv;
 }
 
 /** server_context.svs, for code that runs only once server.ts has loaded */
-export function SV_ServerStatic(): ServerStatic {
-  const svs = server_context.svs;
+export function svServerStatic(): ServerStatic {
+  const svs = serverContext.svs;
   if (svs === null) {
     throw new Error("SV_ServerStatic: server.ts has not loaded");
   }

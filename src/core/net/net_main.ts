@@ -48,7 +48,7 @@ import {
   showdrop,
   showpackets,
 } from "./net_diag.ts";
-import { server_context } from "../host/server_context.ts";
+import { serverContext } from "../host/server_context.ts";
 import {
   localServer,
   localServerForward,
@@ -618,7 +618,7 @@ function MaxPlayers_f() {
     return;
   }
 
-  const { sv, svs } = server_context;
+  const { sv, svs } = serverContext;
   if (sv === null || svs === null) return;
   if (cmdArgc() !== 2) {
     conPrintf('"maxplayers" is "' + svs.maxclients + '"\n');
@@ -1380,7 +1380,7 @@ export function NET_CheckNewConnections(): qsocket_t | null {
 }
 
 function NET_HasFreeClientSlot(): boolean {
-  const svs = server_context.svs;
+  const svs = serverContext.svs;
   if (svs === null || svs.clients.length === 0) {
     return true;
   }
@@ -1591,7 +1591,7 @@ export function NET_SendToAll(data: SizeBufLike, blocktime: number): number {
   // needs.
   const state1 = new Array(MAX_SERVER_CLIENTS).fill(true);
   const state2 = new Array(MAX_SERVER_CLIENTS).fill(true);
-  const svs = server_context.svs;
+  const svs = serverContext.svs;
   // clients is empty until the server allocates its client slots
   if (svs === null || svs.clients.length === 0) return 0;
   const clients = svs.clients;
@@ -1693,8 +1693,8 @@ export function NET_Init(): void {
     net_state.listening = true;
   }
 
-  net_state.net_numsockets = server_context.svs !== null ?
-    server_context.svs.maxclientslimit :
+  net_state.net_numsockets = serverContext.svs !== null ?
+    serverContext.svs.maxclientslimit :
     1;
   // non-dedicated, add one more for client
   net_state.net_numsockets++;

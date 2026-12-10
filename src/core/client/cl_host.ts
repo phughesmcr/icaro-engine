@@ -73,9 +73,9 @@ import {
 } from "../draw/gl_draw.ts";
 import {
   scr_conscale,
-  SCR_EndLoadingPlaque,
   SCR_Init,
   SCR_UpdateScreen,
+  scrEndLoadingPlaque,
 } from "../draw/gl_screen.ts";
 import { scr_state } from "../draw/scr_state.ts";
 import { R_Efrag_Init } from "../draw/gl_refrag.ts";
@@ -234,7 +234,7 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
     },
 
     initClient: async ({
-      host_basepal,
+      hostBasepal,
       getRealtime,
       developer,
     }) => {
@@ -247,12 +247,12 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
         0;
       cvarRegisterVariable(vid_dprcap);
       cvarRegisterVariable(vid_vsync);
-      await VID_Init(host_basepal, gammaval > 0 ? gammaval : null);
+      await VID_Init(hostBasepal, gammaval > 0 ? gammaval : null);
 
       // Wire Draw externals before Draw_Init so overlay canvas gets correct size
       Draw_SetExternals({
         vid: vid,
-        host_basepal: host_basepal,
+        hostBasepal,
         d_8to24table: getPaletteTable(),
         Sbar_Changed: game_client_state.client !== null ?
           game_client_state.client.hudChanged :
@@ -356,7 +356,7 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
     },
 
     endLoadingPlaque: () => {
-      SCR_EndLoadingPlaque();
+      scrEndLoadingPlaque();
     },
 
     onServerShutdown: () => {

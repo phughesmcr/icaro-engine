@@ -16,13 +16,13 @@ import { clState } from "../../../src/core/client/cl_state.ts";
 import {
   _Host_FilterTime,
   _Host_NetFrame,
-  Host_Frame,
   host_maxfps,
   HOST_NETINTERVAL,
   HOST_NETTICK_SLACK,
-  Host_NetTickTime,
-  Host_SetWorkerTicker,
-  Host_WorkerFrame,
+  hostFrame,
+  hostNetTickTime,
+  hostSetWorkerTicker,
+  hostWorkerFrame,
 } from "../../../src/core/host/host.ts";
 import {
   cl_yawspeed,
@@ -41,7 +41,7 @@ import {
   clSimorg,
   clStoreCommand,
 } from "../../../src/core/client/cl_pred.ts";
-import { host_timing } from "../../../src/core/host/host_state.ts";
+import { hostTiming } from "../../../src/core/host/host_state.ts";
 // cl_main.ts registers the input port; the client's lower modules no longer
 // import it (clHostRegister does)
 import { clSendCmd } from "../../../src/core/client/cl_main.ts";
@@ -71,7 +71,7 @@ function runTicks(times) {
   for (const dt of times) {
     total += dt;
     accum += dt;
-    const tick = Host_NetTickTime(accum, I);
+    const tick = hostNetTickTime(accum, I);
     if (tick > 0) {
       accum -= tick;
       ticked += tick;
@@ -179,7 +179,7 @@ Deno.test("_Host_FilterTime at host_maxfps 72 (a saved WinQuake value) matches W
         if (ran !== expected) {
           throw new Error(`${hz} Hz: frame ran ${ran}, WinQuake ${expected}`);
         }
-        if (host_timing.host_netinterval !== 0) {
+        if (hostTiming.hostNetinterval !== 0) {
           throw new Error("isolation turned on at host_maxfps 72");
         }
       }
@@ -197,7 +197,7 @@ Deno.test("the default host_maxfps draws every display frame and ticks the game 
     for (const hz of [60, 72, 90, 120, 144, 165, 240]) {
       _Host_FilterTime(1);
       _Host_NetFrame(); // settle the carry after the long frame
-      if (host_timing.host_netinterval !== I) {
+      if (hostTiming.hostNetinterval !== I) {
         throw new Error(`${hz} Hz: isolation is off`);
       }
       const seconds = 10;
@@ -208,14 +208,14 @@ Deno.test("the default host_maxfps draws every display frame and ticks the game 
       for (const dt of times) {
         if (_Host_FilterTime(dt) !== true) continue;
         frames++;
-        const before = host_timing.host_netaccum;
+        const before = hostTiming.hostNetaccum;
         _Host_NetFrame();
-        const tick = before + dt - host_timing.host_netaccum;
+        const tick = before + dt - hostTiming.hostNetaccum;
         if (tick > 1e-9) {
           ticks++;
-          ticked += host_timing.host_netframetime;
+          ticked += hostTiming.hostNetframetime;
           assertNear(
-            host_timing.host_netframetime,
+            hostTiming.hostNetframetime,
             tick,
             1e-9,
             `${hz} Hz tick length`,
@@ -223,10 +223,10 @@ Deno.test("the default host_maxfps draws every display frame and ticks the game 
           // at 72 Hz or faster each tick is one 1/72 s server frame, give or
           // take the jitter a catch-up tick absorbs
           if (
-            hz >= 72 && Math.abs(host_timing.host_netframetime - I) > 0.0007
+            hz >= 72 && Math.abs(hostTiming.hostNetframetime - I) > 0.0007
           ) {
             throw new Error(
-              `${hz} Hz: tick of ${host_timing.host_netframetime * 1000} ms`,
+              `${hz} Hz: tick of ${hostTiming.hostNetframetime * 1000} ms`,
             );
           }
         }
@@ -250,7 +250,7 @@ Deno.test("a saved host_maxfps of 72 or below keeps the single loop", () => {
   for (const saved of [72, 60, 30]) {
     withMaxfps(saved, () => {
       _Host_FilterTime(1);
-      if (host_timing.host_netinterval !== 0) {
+      if (hostTiming.hostNetinterval !== 0) {
         throw new Error(`host_maxfps ${saved} isolated`);
       }
     });
@@ -269,7 +269,7 @@ Deno.test("_Host_FilterTime renders up to host_maxfps once isolated", () => {
   ) {
     withMaxfps(maxfps, () => {
       _Host_FilterTime(1);
-      if (host_timing.host_netinterval !== I) {
+      if (hostTiming.hostNetinterval !== I) {
         throw new Error(`host_maxfps ${maxfps} did not isolate`);
       }
       let frames = 0;
@@ -297,15 +297,15 @@ Deno.test("_Host_NetFrame sends one interval per tick and caps a hitch at 0.1", 
     let ticks = 0;
     for (const dt of frameTimes(144, 0, 1)) {
       _Host_FilterTime(dt);
-      const before = host_timing.host_netaccum;
-      const renderframetime = host_timing.host_frametime;
+      const before = hostTiming.hostNetaccum;
+      const renderframetime = hostTiming.hostFrametime;
       _Host_NetFrame();
-      if (host_timing.host_netaccum < before) {
+      if (hostTiming.hostNetaccum < before) {
         ticks++;
-        assertNear(host_timing.host_netframetime, I, 1e-12, "tick length");
+        assertNear(hostTiming.hostNetframetime, I, 1e-12, "tick length");
       }
 
-      if (host_timing.host_frametime !== renderframetime) {
+      if (hostTiming.hostFrametime !== renderframetime) {
         throw new Error("host_frametime changed by the network frame");
       }
     }
@@ -313,9 +313,9 @@ Deno.test("_Host_NetFrame sends one interval per tick and caps a hitch at 0.1", 
 
     _Host_FilterTime(0.25); // a hitch: Ironwail adds at most 0.2
     _Host_NetFrame();
-    assertNear(host_timing.host_netframetime, 0.1, 0, "hitch tick");
-    if (host_timing.host_netaccum > I + 1e-12) {
-      throw new Error(`carry ${host_timing.host_netaccum} after the hitch`);
+    assertNear(hostTiming.hostNetframetime, 0.1, 0, "hitch tick");
+    if (hostTiming.hostNetaccum > I + 1e-12) {
+      throw new Error(`carry ${hostTiming.hostNetaccum} after the hitch`);
     }
   });
 });
@@ -347,7 +347,7 @@ function turnFor(mlook) {
     _Host_FilterTime(1);
     for (const dt of frameTimes(144, 0, 1)) {
       _Host_FilterTime(dt);
-      elapsed += host_timing.host_frametime;
+      elapsed += hostTiming.hostFrametime;
       const yaw = cl.viewangles[1];
       cl.movemessages = 0; // clSendMove drops the first two: nothing is sent
       _Host_NetFrame();
@@ -469,11 +469,11 @@ function withIsolatedPrediction(fn) {
     cl.viewentity = 1;
     cl.stats[0] = 100; // STAT_HEALTH
     cl.viewangles.fill(0);
-    host_timing.host_netinterval = I;
+    hostTiming.hostNetinterval = I;
     fn();
   } finally {
-    host_timing.host_netinterval = 0;
-    host_timing.host_netaccum = 0;
+    hostTiming.hostNetinterval = 0;
+    hostTiming.hostNetaccum = 0;
     clResetPrediction();
     cl.worldmodel = oldWorld;
     cl.viewentity = oldView;
@@ -492,7 +492,7 @@ function setupCommands(n) {
 }
 
 function predictAt(accum) {
-  host_timing.host_netaccum = accum;
+  hostTiming.hostNetaccum = accum;
   clPredictMove();
   return clSimorg[0];
 }
@@ -567,7 +567,7 @@ Deno.test("isolated prediction leaves the view alone before any command is store
 Deno.test("prediction ignores host_netaccum while isolation is off", () => {
   withIsolatedPrediction(() => {
     setupCommands(4);
-    host_timing.host_netinterval = 0;
+    hostTiming.hostNetinterval = 0;
     const a = predictAt(0);
     const b = predictAt(I / 2);
     assertNear(b, a, 0, "single loop view");
@@ -576,12 +576,12 @@ Deno.test("prediction ignores host_netaccum while isolation is off", () => {
 
 Deno.test("a server Worker's page posts one tick per network tick, with its frame time", () => {
   const ticks = [];
-  Host_SetWorkerTicker((frametime) => ticks.push(frametime));
+  hostSetWorkerTicker((frametime) => ticks.push(frametime));
   try {
     withMaxfps(0, () => {
-      Host_Frame(1); // a 1 s frame: one capped tick
+      hostFrame(1); // a 1 s frame: one capped tick
       ticks.length = 0;
-      for (const dt of frameTimes(144, 0, 1)) Host_Frame(dt);
+      for (const dt of frameTimes(144, 0, 1)) hostFrame(dt);
     });
     if (Math.abs(ticks.length - 72) > 1) {
       throw new Error(`${ticks.length} ticks in a second at 144 Hz`);
@@ -590,22 +590,22 @@ Deno.test("a server Worker's page posts one tick per network tick, with its fram
 
     ticks.length = 0;
     withMaxfps(72, () => {
-      for (const dt of frameTimes(60, 0, 1)) Host_Frame(dt);
+      for (const dt of frameTimes(60, 0, 1)) hostFrame(dt);
     });
     if (Math.abs(ticks.length - 60) > 1) {
       throw new Error(`${ticks.length} ticks at 60 Hz in the single loop`);
     }
     for (const t of ticks) assertNear(t, 1 / 60, 1e-9, "frame time");
   } finally {
-    Host_SetWorkerTicker(null);
+    hostSetWorkerTicker(null);
   }
 });
 
 Deno.test("Host_WorkerFrame advances the Worker's clocks by the page's frame time", () => {
-  const realtime = host_timing.realtime;
-  const hostTime = host_timing.host_time;
-  assertEqual(Host_WorkerFrame(I), true, "ran");
-  assertNear(host_timing.host_frametime, I, 0, "frame time");
-  assertNear(host_timing.realtime - realtime, I, 1e-12, "realtime");
-  assertNear(host_timing.host_time - hostTime, I, 1e-12, "host_time");
+  const realtime = hostTiming.realtime;
+  const hostTime = hostTiming.hostTime;
+  assertEqual(hostWorkerFrame(I), true, "ran");
+  assertNear(hostTiming.hostFrametime, I, 0, "frame time");
+  assertNear(hostTiming.realtime - realtime, I, 1e-12, "realtime");
+  assertNear(hostTiming.hostTime - hostTime, I, 1e-12, "host_time");
 });

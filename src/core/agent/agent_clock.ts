@@ -15,7 +15,7 @@ import {
 import { cmdExecuteString, srcCommand } from "../console/cmd.ts";
 import { type Cvar, cvarFindVar } from "../console/cvar.ts";
 import { IN_SetAgentDriven } from "../../platform/ports/input_port.ts";
-import { Host_Frame } from "../host/host.ts";
+import { hostFrame } from "../host/host.ts";
 import { conSetAgentHook } from "../console/console.ts";
 import { SCR_SetAgentHook } from "../draw/gl_screen.ts";
 import { scr_state } from "../draw/scr_state.ts";
@@ -186,7 +186,7 @@ export function Agent_Ready(): boolean {
 // _Host_FilterTime's host_maxfps gate; host_framerate makes the game time
 // exactly one tic regardless.
 export function Agent_Tic(): void {
-  Host_Frame(AGENT_TIC + 1e-6);
+  hostFrame(AGENT_TIC + 1e-6);
   agent_state.tics++;
   Agent_StatEvents();
 }

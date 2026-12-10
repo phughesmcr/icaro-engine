@@ -449,7 +449,7 @@ cmd.cbufInit();
 
 cmd.cmdInit();
 
-host_cmd.Host_InitCommands(quakeGame);
+host_cmd.hostInitCommands(quakeGame);
 
 netMain.NET_Init();
 

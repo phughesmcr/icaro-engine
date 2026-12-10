@@ -26,7 +26,7 @@ function output(fn) {
 zone.memoryInit();
 cmd.cbufInit();
 cmd.cmdInit();
-host_cmd.Host_InitCommands(quakeGame);
+host_cmd.hostInitCommands(quakeGame);
 common.conSetPrintFunctions(() => {}, () => {});
 if (cvar.cvarFindVar("nomonsters") === null) {
   cvar.cvarRegisterVariable(pr_edict.nomonsters);

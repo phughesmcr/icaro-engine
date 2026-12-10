@@ -21,11 +21,11 @@ const { clInitInput } = await import("../../../src/core/client/cl_input.ts");
 const { COM_AddGameDirectory } = await import("../../../src/core/pak/pak.ts");
 const { quakeGame } = await import("../../../src/games/quake/game.ts");
 const {
-  Host_AddPageListeners,
-  Host_QueueStartupConfigs,
-  Host_WriteConfiguration,
+  hostAddPageListeners,
+  hostQueueStartupConfigs,
+  hostWriteConfiguration,
 } = await import("../../../src/core/host/host.ts");
-const { host_state } = await import("../../../src/core/host/host_state.ts");
+const { hostState } = await import("../../../src/core/host/host_state.ts");
 const { storage_port } = await import(
   "../../../src/platform/ports/userdata_port.ts"
 );
@@ -121,7 +121,7 @@ function startup(stored, check) {
     }
     for (let i = 0; i < 256; i++) keys.keySetBinding(i, "");
     for (const name of speeds) cvar.cvarSet(name, "200");
-    Host_QueueStartupConfigs();
+    hostQueueStartupConfigs();
     run("");
     check();
   } finally {
@@ -134,12 +134,12 @@ function startup(stored, check) {
 
 // Host_WriteConfiguration needs a host that finished Host_Init
 function written(fn) {
-  const initialized = host_state.host_initialized;
-  host_state.host_initialized = true;
+  const initialized = hostState.hostInitialized;
+  hostState.hostInitialized = true;
   try {
     return fn();
   } finally {
-    host_state.host_initialized = initialized;
+    hostState.hostInitialized = initialized;
   }
 }
 
@@ -158,7 +158,7 @@ Deno.test("id1 keeps the one saved config there was, and reads no other", () => 
     assertJson(storage_port.configKey(), "quake_config", "key");
     assertJson(bind("w"), "impulse 1", "the existing saved bind");
     assertJson(bind("a"), "+moveleft", "nothing from hipnotic");
-    assertJson(written(Host_WriteConfiguration), true, "written");
+    assertJson(written(hostWriteConfiguration), true, "written");
     assertJson(
       localStorage.getItem("quake_config").includes('"w" "impulse 1"'),
       true,
@@ -185,7 +185,7 @@ Deno.test("a mission pack's binds don't reach id1", () => {
     assertJson(bind("w"), "impulse 1", "id1's config until it has one");
 
     keys.keySetBinding(keyStringToKeynum("a"), "+lookup");
-    assertJson(written(Host_WriteConfiguration), true, "written");
+    assertJson(written(hostWriteConfiguration), true, "written");
     assertJson(localStorage.getItem("quake_config"), id1, "id1's untouched");
     assertJson(
       localStorage.getItem("quake_config_hipnotic").includes(
@@ -238,21 +238,21 @@ Deno.test("hiding or leaving the page saves the config, but not before the start
   const stored = 'bind "w" "impulse 7"\n';
   const win = new EventTarget();
   const doc = Object.assign(new EventTarget(), { visibilityState: "visible" });
-  Host_AddPageListeners(win, doc);
+  hostAddPageListeners(win, doc);
   const hide = () => {
     doc.visibilityState = "hidden";
     doc.dispatchEvent(new Event("visibilitychange"));
   };
   const saved = () => localStorage.getItem(storage_port.configKey());
   const leave = () => win.dispatchEvent(new Event("pagehide"));
-  const initialized = host_state.host_initialized;
+  const initialized = hostState.hostInitialized;
 
   startup({}, () => {
-    host_state.host_initialized = true;
+    hostState.hostInitialized = true;
     try {
       // queued but not yet run, as between Host_Init and the first frame
       localStorage.setItem(storage_port.configKey(), stored);
-      Host_QueueStartupConfigs();
+      hostQueueStartupConfigs();
       hide();
       leave();
       assertJson(saved(), stored, "left alone");
@@ -270,7 +270,7 @@ Deno.test("hiding or leaving the page saves the config, but not before the start
       doc.dispatchEvent(new Event("visibilitychange"));
       assertJson(saved(), null, "becoming visible");
     } finally {
-      host_state.host_initialized = initialized;
+      hostState.hostInitialized = initialized;
     }
   });
 });

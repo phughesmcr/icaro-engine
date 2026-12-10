@@ -1,7 +1,7 @@
 // Gamepads: deadzones and rumble.
 import { assert, assertEqual, assertNear } from "../../support/assert.js";
 import { makeInputDom, withInputDom } from "../../support/fake_input_dom.js";
-import { host_timing } from "../../../src/core/host/host_state.ts";
+import { hostTiming } from "../../../src/core/host/host_state.ts";
 import { keyState } from "../../../src/core/keys/key_state.ts";
 
 // Load the renderer's module cycle in its safe order.
@@ -64,14 +64,14 @@ function withPad(settings, fn) {
     value: () => [pad],
     configurable: true,
   });
-  const oldFrametime = host_timing.host_frametime;
+  const oldFrametime = hostTiming.hostFrametime;
   const oldDest = keyState.keyDest;
   const oldYaw = cl.viewangles[YAW];
   const saved = {};
 
   try {
     keyState.keyDest = keys.key_game;
-    host_timing.host_frametime = 1;
+    hostTiming.hostFrametime = 1;
     for (const name of Object.keys(JOY_CVARS)) {
       saved[name] = cvar.cvarFindVar(name).string;
       cvar.cvarSet(name, settings[name] ?? JOY_CVARS[name]);
@@ -80,7 +80,7 @@ function withPad(settings, fn) {
     fn();
   } finally {
     for (const name of Object.keys(saved)) cvar.cvarSet(name, saved[name]);
-    host_timing.host_frametime = oldFrametime;
+    hostTiming.hostFrametime = oldFrametime;
     keyState.keyDest = oldDest;
     cl.viewangles[YAW] = oldYaw;
     if (hadGetGamepads) {

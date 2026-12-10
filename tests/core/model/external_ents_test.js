@@ -15,7 +15,7 @@ import {
 } from "../../../src/core/pak/pak.ts";
 import { COM_EntFileCRCName } from "../../../src/core/pak/pak_format.ts";
 import { cvarFindVar, cvarSet } from "../../../src/core/console/cvar.ts";
-import { server_context } from "../../../src/core/host/server_context.ts";
+import { serverContext } from "../../../src/core/host/server_context.ts";
 import { smallMap, writeMap } from "../../../tools/formats/synthetic_bsp.js";
 
 Mod_SetLoadClientAssets(false);
@@ -72,12 +72,12 @@ function withCvar(name, value, fn) {
 }
 
 function withServerMap(name, fn) {
-  const old = server_context.sv;
-  server_context.sv = { name: name, modelname: "maps/" + name + ".bsp" };
+  const old = serverContext.sv;
+  serverContext.sv = { name: name, modelname: "maps/" + name + ".bsp" };
   try {
     return fn();
   } finally {
-    server_context.sv = old;
+    serverContext.sv = old;
   }
 }
 

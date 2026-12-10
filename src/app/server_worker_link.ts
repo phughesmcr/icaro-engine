@@ -23,7 +23,7 @@ import {
   cvarSetChangeListener,
   cvarSortedList,
 } from "../core/console/cvar.ts";
-import { Host_SetWorkerTicker } from "../core/host/host.ts";
+import { hostSetWorkerTicker } from "../core/host/host.ts";
 import { localClient } from "../core/host/local_client.ts";
 import {
   type LocalServer,
@@ -37,7 +37,7 @@ import {
   createMsgPortDriver,
   type MsgPortDriver,
 } from "../platform/net/net_msgport.ts";
-import { client_host_state } from "../core/host/client_host.ts";
+import { clientHostState } from "../core/host/client_host.ts";
 import { RTC_SetHostRelay } from "../platform/browser/net/net_webrtc.ts";
 import { RTCRelay_Page } from "../platform/browser/net/net_rtcrelay.ts";
 import { host_hidden_port } from "../platform/ports/host_hidden_port.ts";
@@ -264,7 +264,7 @@ function createServerWorker(
    * nothing.
    */
   const roomEnded = (): void => {
-    const clhost = client_host_state.host;
+    const clhost = clientHostState.host;
     if (clhost !== null) clhost.onServerShutdown();
   };
 
@@ -436,7 +436,7 @@ function createServerWorker(
     install() {
       NET_SetLocalDriver(driver);
       setLocalServerLink(workerServer, link);
-      Host_SetWorkerTicker(ticker);
+      hostSetWorkerTicker(ticker);
       RTC_SetHostRelay(relay.relay);
       host_hidden_port.tellJoiners = tellJoiners;
       worker.onerror = (event) => {
@@ -456,7 +456,7 @@ function createServerWorker(
     stop() {
       stopped = true;
       cvarSetChangeListener(null);
-      Host_SetWorkerTicker(null);
+      hostSetWorkerTicker(null);
       setLocalServerLink(null, null);
       NET_SetLocalDriver(null);
       RTC_SetHostRelay(null);

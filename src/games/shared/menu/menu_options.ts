@@ -16,7 +16,7 @@ import { cbufAddText } from "../../../core/console/cmd.ts";
 import { conToggleConsoleF } from "../../../core/console/console.ts";
 import { cvarSetValue, cvarVariableValue } from "../../../core/console/cvar.ts";
 import { GL_LINEAR, gl_texfilter } from "../../../core/draw/gl_texfilter.ts";
-import { host_timing } from "../../../core/host/host_state.ts";
+import { hostTiming } from "../../../core/host/host_state.ts";
 import {
   K_DOWNARROW,
   K_ENTER,
@@ -266,7 +266,7 @@ function M_Options_Draw() {
   M_DrawCharacter(
     200,
     32 + m_options_cursor * 8,
-    12 + ((Math.floor(host_timing.realtime * 4)) & 1),
+    12 + ((Math.floor(hostTiming.realtime * 4)) & 1),
   );
 }
 
@@ -274,7 +274,7 @@ function M_Options_Draw() {
 // runs default.cfg, which unbinds all. exec adds the web defaults as at first
 // run (host.ts Host_ExecFilter). C's prompt also gives up after 15 s.
 function M_Options_ResetDefaults() {
-  menu_state.m_modal_time = host_timing.realtime;
+  menu_state.m_modal_time = hostTiming.realtime;
   SCR_ModalMessage(
     "This will reset all controls\nand stored cvars. Continue? (y/n)\n",
     function (yes) {

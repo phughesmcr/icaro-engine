@@ -120,8 +120,8 @@ const conPrintf = (...args: Parameters<typeof input_port.conPrintf>): void =>
 const clClampPitch = () => input_port.clClampPitch();
 const vStopPitchDrift = () => input_port.vStopPitchDrift();
 const SCR_FovScale = () => input_port.scrFovScale();
-const Host_AutoSave = () => input_port.hostAutoSave();
-const Host_AutosaveVisible = () => input_port.hostAutosaveVisible();
+const hostAutoSave = () => input_port.hostAutoSave();
+const hostAutosaveVisible = () => input_port.hostAutosaveVisible();
 // The menu maps x, y on a w x h surface to its 320x200 space, so the size
 // must reach it: without it the menu cursor became NaN.
 const M_MouseButton = (x: number, y: number, w: number, h: number): void =>
@@ -1738,7 +1738,7 @@ export function IN_SetAgentDriven(driven: boolean): void {
 // refusals as `save` without printing, and writes synchronously. Not while an
 // agent drives the game.
 function handlePageHide(): void {
-  if (in_agent_driven === false) Host_AutoSave();
+  if (in_agent_driven === false) hostAutoSave();
 }
 
 function handleVisibilityChange(): void {
@@ -1771,7 +1771,7 @@ function handleVisibilityChange(): void {
   }
 
   // Visible again with the page alive: the game in memory is the live one
-  if (document.visibilityState !== "hidden") Host_AutosaveVisible();
+  if (document.visibilityState !== "hidden") hostAutosaveVisible();
 
   IN_SoundActivate(document.visibilityState !== "hidden");
 }

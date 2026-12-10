@@ -72,7 +72,7 @@ Deno.test("Host_InitCommands registers the game's give where host_cmd.c did", ()
       quakeGame.initCommands();
     },
   };
-  host_cmd.Host_InitCommands(game);
+  host_cmd.hostInitCommands(game);
   assertEqual(calls, 1, "initCommands calls");
 
   // cmdFunctions is in registration order: give sits between version and ping

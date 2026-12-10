@@ -2,7 +2,7 @@
 // the Customize controls menu
 
 import { cbufAddText } from "../../../core/console/cmd.ts";
-import { host_timing } from "../../../core/host/host_state.ts";
+import { hostTiming } from "../../../core/host/host_state.ts";
 import {
   K_BACKSPACE,
   K_DEL,
@@ -227,7 +227,7 @@ function M_Keys_Draw() {
     M_DrawCharacter(
       130,
       cursorY,
-      12 + ((Math.floor(host_timing.realtime * 4)) & 1),
+      12 + ((Math.floor(hostTiming.realtime * 4)) & 1),
     );
   }
 }

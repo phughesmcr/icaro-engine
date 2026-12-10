@@ -50,7 +50,7 @@ import {
   clStoreCommand,
 } from "./cl_pred.ts";
 import { clLerpFromSequence, clLerpTime } from "./cl_lerp.ts";
-import { host_timing } from "../host/host_state.ts";
+import { hostTiming } from "../host/host_state.ts";
 
 // Cached buffers for clSendMove (Golden Rule #4)
 const _sendmoveData = new Uint8Array(128);
@@ -494,9 +494,9 @@ export function clAdjustAngles(): void {
 
   // QuakeSpasm: cl_alwaysrun flips the speed key
   if ((inSpeed.state & 1) ^ (cl_alwaysrun.value !== 0 ? 1 : 0)) {
-    speed = host_timing.host_frametime * cl_anglespeedkey.value;
+    speed = hostTiming.hostFrametime * cl_anglespeedkey.value;
   } else {
-    speed = host_timing.host_frametime;
+    speed = hostTiming.hostFrametime;
   }
 
   if (!(inStrafe.state & 1)) {
@@ -669,7 +669,7 @@ export function clSendMove(cmd: Usercmd): void {
   // host_timescale (or host_framerate) can make the tick longer than 255 ms,
   // e.g. a 0.2 s hitch at host_timescale 4. clPredictUsercmd and
   // svRunCmd split long moves and run at most a second of one.
-  const msec = host_timing.host_netframetime * 1000;
+  const msec = hostTiming.hostNetframetime * 1000;
   _sendmovePredCmd.msec = Math.fround(msec);
   // what the server's MSG_ReadShort will get back, as QW's usercmd_t holds
   // shorts: MSG_WriteShort truncates toward zero and keeps 16 bits
@@ -684,7 +684,7 @@ export function clSendMove(cmd: Usercmd): void {
   const viewtime = clLerpFromSequence() >= 0 ? clLerpTime() : -1;
   const cmdSequence = clStoreCommand(
     _sendmovePredCmd,
-    host_timing.realtime,
+    hostTiming.realtime,
     impulse,
     viewtime,
   );

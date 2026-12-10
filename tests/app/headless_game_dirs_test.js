@@ -24,7 +24,7 @@ import {
   GD_PAK_PATH,
   GD_PAK_SEQUENCE,
 } from "../../gamedata/game_data.ts";
-import { host_state } from "../../src/core/host/host_state.ts";
+import { hostState } from "../../src/core/host/host_state.ts";
 import { qcvm } from "../../src/core/progs/progs_state.ts";
 import {
   crcInit,
@@ -208,10 +208,10 @@ await headless_init(contentGame, {
 });
 
 Deno.test("headless game dirs: mounted before Host_Init", () => {
-  assert(host_state.host_colormap !== null, "no colormap loaded");
+  assert(hostState.hostColormap !== null, "no colormap loaded");
   assert(
-    host_state.host_colormap.length === FIXTURE_COLORMAP.length &&
-      host_state.host_colormap.every((v, i) => v === FIXTURE_COLORMAP[i]),
+    hostState.hostColormap.length === FIXTURE_COLORMAP.length &&
+      hostState.hostColormap.every((v, i) => v === FIXTURE_COLORMAP[i]),
     "Host_Init loaded id1's colormap, not the -game directory's",
   );
 });

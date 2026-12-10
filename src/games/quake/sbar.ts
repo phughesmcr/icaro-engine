@@ -36,7 +36,7 @@ import {
   STAT_TOTALMONSTERS,
   STAT_TOTALSECRETS,
 } from "./quakedef.ts";
-import { host_timing } from "../../core/host/host_state.ts";
+import { hostTiming } from "../../core/host/host_state.ts";
 import { sbar_state } from "./sbar_state.ts";
 import { cl, cls } from "../../core/client/client.ts";
 import { NET_DiagLoss } from "../../core/net/net_diag.ts";
@@ -625,7 +625,7 @@ function Sbar_DrawScrollString(
   Draw_SetClipRect(x + xofs, 0, width, _vid.height);
 
   const len = str.length * 8 + 40;
-  const ofs = Math.floor(host_timing.realtime * 30) % len;
+  const ofs = Math.floor(hostTiming.realtime * 30) % len;
   Sbar_DrawString(x - ofs, y, str);
   // Ironwail draws three '/' with Sbar_DrawCharacter, which has no +4 there;
   // the port's keeps id's +4, so draw them as a string to line up
@@ -1059,7 +1059,7 @@ export function Sbar_Draw(): void {
  * that reads the reply: about 12 ms at a 72 Hz send rate and 60 fps.
  */
 function Sbar_DrawPing() {
-  let pingMs = clGetDisplayPing(host_timing.realtime);
+  let pingMs = clGetDisplayPing(hostTiming.realtime);
   if (pingMs === -1) {
     pingMs = cl.serverPing;
   }

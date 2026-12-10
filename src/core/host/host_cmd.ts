@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-// Origin: WinQuake/host_cmd.c; QW/server/sv_ccmds.c; QW/server/sv_main.c; QW/server/sv_user.c; QuakeSpasm Quake/host_cmd.c; Ironwail Quake/host_cmd.c
+// Origin: WinQuake/host_cmd.c; WinQuake/common.c; QuakeSpasm Quake/common.c; QW/server/sv_ccmds.c; QW/server/sv_main.c; QW/server/sv_user.c; QuakeSpasm Quake/host_cmd.c; Ironwail Quake/host_cmd.c
 
 import {
   svLoadParticlePrecaches,
@@ -120,7 +120,7 @@ import {
 import {
   ca_connected,
   ca_dedicated,
-  client_host_state,
+  clientHostState,
   type ClientState,
   MAX_DEMOS,
   SIGNONS,
@@ -132,7 +132,7 @@ import { hostname } from "../net/net.ts";
 import { NET_DiagChoke, NET_DiagLoss } from "../net/net_diag.ts";
 import { svLinkEdict } from "../server/world.ts";
 import { svBroadcastPrintf, svClientPrintf } from "../server/sv_send.ts";
-import { server_context } from "./server_context.ts";
+import { serverContext } from "./server_context.ts";
 import {
   COM_BaseIsOwnData,
   COM_EnsureFile,
@@ -146,7 +146,7 @@ import { comGameDirArgs, comIsMissionPack } from "../common/com_args.ts";
 import { comArgsState } from "../common/com_args_state.ts";
 import { mod_alias, type model_t } from "../model/mod_types.ts";
 import { Mod_Extradata, Mod_ForName, Mod_Print } from "../model/model.ts";
-import { Host_CommandClient, host_state } from "./host_state.ts";
+import { hostCommandClient, hostState } from "./host_state.ts";
 import { localClient } from "./local_client.ts";
 import {
   localServerCommandText,
@@ -166,61 +166,61 @@ import type { GameModule } from "../game/game_module.ts";
 // game client's (game_client_state.client, null on a dedicated server).
 
 // _cl_name and _cl_color with no client, and the slot autosave.ts saves to
-const no_cl_name = { string: "player" };
-const no_cl_color = { value: 0 };
-const no_cl_rate = { value: SV_RATE_DEFAULT };
+const noClName = { string: "player" };
+const noClColor = { value: 0 };
+const noClRate = { value: SV_RATE_DEFAULT };
 const AUTOSAVE_SLOT = "autosave";
 
 /** cls.state == ca_dedicated: no client, or one set dedicated (tools, tests) */
-function Host_Dedicated() {
-  const clhost = client_host_state.host;
+function hostDedicated() {
+  const clhost = clientHostState.host;
   return clhost === null || clhost.cls.state === ca_dedicated;
 }
 
 /** cls.state == ca_connected */
-function Host_ClientConnected() {
-  const clhost = client_host_state.host;
+function hostClientConnected() {
+  const clhost = clientHostState.host;
   return clhost !== null && clhost.cls.state === ca_connected;
 }
 
 /** cls.demoplayback */
-function Host_DemoPlayback() {
-  const clhost = client_host_state.host;
+function hostDemoPlayback() {
+  const clhost = clientHostState.host;
   return clhost !== null && clhost.cls.demoplayback === true;
 }
 
 /** cl_name, the client's _cl_name cvar */
-function Host_ClName() {
-  const clhost = client_host_state.host;
-  return clhost !== null ? clhost.cl_name : no_cl_name;
+function hostClName() {
+  const clhost = clientHostState.host;
+  return clhost !== null ? clhost.cl_name : noClName;
 }
 
 /** cl_color, the client's _cl_color cvar */
-function Host_ClColor() {
-  const clhost = client_host_state.host;
-  return clhost !== null ? clhost.cl_color : no_cl_color;
+function hostClColor() {
+  const clhost = clientHostState.host;
+  return clhost !== null ? clhost.cl_color : noClColor;
 }
 
 /** cl_rate, the client's _cl_rate cvar */
-function Host_ClRate() {
-  const clhost = client_host_state.host;
-  return clhost !== null ? clhost.cl_rate : no_cl_rate;
+function hostClRate() {
+  const clhost = clientHostState.host;
+  return clhost !== null ? clhost.cl_rate : noClRate;
 }
 
 /** The page's autosave (autosave.ts), or null */
-function Host_Autosave() {
-  const clhost = client_host_state.host;
+function hostAutosave() {
+  const clhost = clientHostState.host;
   return clhost !== null ? clhost.autosave : null;
 }
 
 /** gl_screen.c SCR_BeginLoadingPlaque, through the game client if there is one */
-function SCR_BeginLoadingPlaque() {
+function scrBeginLoadingPlaque() {
   const client = game_client_state.client;
   if (client !== null) client.beginLoadingPlaque();
 }
 
 /** gl_screen.c SCR_EndLoadingPlaque, through the game client if there is one */
-function SCR_EndLoadingPlaque() {
+function scrEndLoadingPlaque() {
   const client = game_client_state.client;
   if (client !== null) client.endLoadingPlaque();
 }
@@ -231,7 +231,7 @@ function SCR_EndLoadingPlaque() {
  * after svSpawnServer here. A server that didn't spawn takes the plaque
  * down, as a failed connect does (docs/design/server-worker.md, Failure).
  */
-function Host_SpawnInWorker(
+function hostSpawnInWorker(
   link: LocalServerLink,
   mapfile: string,
   save: { readonly key: string; readonly value: string } | null,
@@ -240,7 +240,7 @@ function Host_SpawnInWorker(
     if (spawned === true) {
       cbufAddText("connect local\n");
     } else {
-      SCR_EndLoadingPlaque();
+      scrEndLoadingPlaque();
     }
   });
 }
@@ -269,7 +269,7 @@ export const sv_autoload = new Cvar("sv_autoload", "2", true);
  * Whether client joined over a network driver and isn't privileged: anyone
  * but the player on this machine's loopback connection (net_loop.ts).
  */
-export function Host_ClientIsGuest(client: Client): boolean {
+export function hostClientIsGuest(client: Client): boolean {
   return client.privileged === false &&
     NET_IsLocalServerSocket(client.netconnection) === false;
 }
@@ -278,19 +278,19 @@ export function Host_ClientIsGuest(client: Client): boolean {
  * The cheat commands' check: host_cmd.c's, then Icaro's guest rule. Exported
  * for the game's cheat commands (game.ts give).
  */
-export function Host_CheatAllowed(): boolean {
-  const host_client = Host_CommandClient();
+export function hostCheatAllowed(): boolean {
+  const hostClient = hostCommandClient();
   if (
     prGlobalStruct().deathmatch !== 0 &&
-    host_client.privileged === false
+    hostClient.privileged === false
   ) {
     return false; // id's C refuses silently
   }
 
   if (
-    sv_guestcheats.value === 0 && Host_ClientIsGuest(host_client)
+    sv_guestcheats.value === 0 && hostClientIsGuest(hostClient)
   ) {
-    svClientPrintf(host_client, "Cheats are for the host only.\n");
+    svClientPrintf(hostClient, "Cheats are for the host only.\n");
     return false;
   }
 
@@ -302,25 +302,32 @@ export function Host_CheatAllowed(): boolean {
 // fp_secondsdead seconds. NetQuake has none. Icaro applies it to guests only.
 // QW times it with realtime; net_time is the same clock, and NET_GetMessage
 // refreshes it just before the client's command runs.
-let fp_messages = 4;
-let fp_persecond = 4;
-let fp_secondsdead = 10;
-let fp_msg = "";
+/** @see QW/server/sv_ccmds.c fp_messages */
+let fpMessages = 4;
+/** @see QW/server/sv_ccmds.c fp_persecond */
+let fpPersecond = 4;
+/** @see QW/server/sv_ccmds.c fp_secondsdead */
+let fpSecondsdead = 10;
+/** @see QW/server/sv_ccmds.c fp_msg */
+let fpMsg = "";
 
 /** sv.paused starts false and pause toggles it to a number (sv.paused ^ 1). */
-function Host_ServerPaused(): boolean {
+function hostServerPaused(): boolean {
   return sv.paused !== false && sv.paused !== 0;
 }
 
-/** QW/server/sv_ccmds.c SV_Floodprot_f. */
-function Host_Floodprot_f() {
+/**
+ * QW/server/sv_ccmds.c SV_Floodprot_f.
+ * @see QW/server/sv_ccmds.c SV_Floodprot_f
+ */
+function hostFloodprotF() {
   if (cmdArgc() === 1) {
-    if (fp_messages !== 0) {
+    if (fpMessages !== 0) {
       conPrintf(
         "Current floodprot settings: \nAfter %d msgs per %d seconds, silence for %d seconds\n",
-        fp_messages,
-        fp_persecond,
-        fp_secondsdead,
+        fpMessages,
+        fpPersecond,
+        fpSecondsdead,
       );
       return;
     }
@@ -351,58 +358,62 @@ function Host_Floodprot_f() {
     return;
   }
 
-  fp_messages = arg1;
-  fp_persecond = arg2;
-  fp_secondsdead = arg3;
+  fpMessages = arg1;
+  fpPersecond = arg2;
+  fpSecondsdead = arg3;
 }
 
-/** QW/server/sv_ccmds.c SV_Floodprotmsg_f. */
-function Host_Floodprotmsg_f() {
+/**
+ * QW/server/sv_ccmds.c SV_Floodprotmsg_f.
+ * @see QW/server/sv_ccmds.c SV_Floodprotmsg_f
+ */
+function hostFloodprotmsgF() {
   if (cmdArgc() === 1) {
-    conPrintf("Current msg: %s\n", fp_msg);
+    conPrintf("Current msg: %s\n", fpMsg);
     return;
   } else if (cmdArgc() !== 2) {
     conPrintf('Usage: floodprotmsg "<message>"\n');
     return;
   }
-  fp_msg = cmdArgv(1);
+  fpMsg = cmdArgv(1);
 }
 
 /**
  * QW/server/sv_user.c SV_Say's flood check: true (and the client is told) when
  * client may not send this chat line. Records the line otherwise.
+ * @see QW/server/sv_user.c SV_Say
  */
-export function Host_ChatFlooded(client: Client): boolean {
-  if (fp_messages === 0 || Host_ClientIsGuest(client) === false) {
+export function hostChatFlooded(client: Client): boolean {
+  if (fpMessages === 0 || hostClientIsGuest(client) === false) {
     return false;
   }
 
-  const host_client = Host_CommandClient();
-  if (Host_ServerPaused() === false && net_state.net_time < client.lockedtill) {
+  const hostClient = hostCommandClient();
+  if (hostServerPaused() === false && net_state.net_time < client.lockedtill) {
     // host.ts svClientPrintf formats only %s
     const left = (client.lockedtill - net_state.net_time) | 0;
     svClientPrintf(
-      host_client,
+      hostClient,
       "You can't talk for %s more seconds\n",
       String(left),
     );
     return true;
   }
 
-  let tmp = client.whensaidhead - fp_messages + 1;
+  let tmp = client.whensaidhead - fpMessages + 1;
   if (tmp < 0) tmp = 10 + tmp;
   if (
-    Host_ServerPaused() === false && client.whensaid[tmp] !== 0 &&
-    net_state.net_time - client.whensaid[tmp] < fp_persecond
+    hostServerPaused() === false && client.whensaid[tmp] !== 0 &&
+    net_state.net_time - client.whensaid[tmp] < fpPersecond
   ) {
-    client.lockedtill = net_state.net_time + fp_secondsdead;
-    if (fp_msg !== "") {
-      svClientPrintf(host_client, "FloodProt: %s\n", fp_msg);
+    client.lockedtill = net_state.net_time + fpSecondsdead;
+    if (fpMsg !== "") {
+      svClientPrintf(hostClient, "FloodProt: %s\n", fpMsg);
     } else {
       svClientPrintf(
-        host_client,
+        hostClient,
         "FloodProt: You can't talk for %s seconds.\n",
-        String(fp_secondsdead),
+        String(fpSecondsdead),
       );
     }
     return true;
@@ -419,9 +430,10 @@ export function Host_ChatFlooded(client: Client): boolean {
  * client may not change its name now. Deviation: QW kicks the client for a
  * seventh change within five seconds of the first; Icaro refuses the change.
  * Guests only, as with chat.
+ * @see QW/server/sv_main.c SV_ExtractFromUserinfo
  */
-export function Host_NameFlooded(client: Client): boolean {
-  if (Host_ServerPaused() || Host_ClientIsGuest(client) === false) return false;
+export function hostNameFlooded(client: Client): boolean {
+  if (hostServerPaused() || hostClientIsGuest(client) === false) return false;
 
   if (
     client.lastnametime === 0 || net_state.net_time - client.lastnametime > 5
@@ -430,7 +442,7 @@ export function Host_NameFlooded(client: Client): boolean {
     client.lastnametime = net_state.net_time;
   } else if (client.lastnamecount++ > 4) {
     svClientPrintf(
-      Host_CommandClient(),
+      hostCommandClient(),
       "You can't change your name that often.\n",
     );
     return true;
@@ -443,8 +455,8 @@ export function Host_NameFlooded(client: Client): boolean {
  * Host_NameFlooded's limit for color commands, which QW doesn't limit. Counted
  * apart from names: a client sends both at every signon.
  */
-export function Host_ColorFlooded(client: Client): boolean {
-  if (Host_ServerPaused() || Host_ClientIsGuest(client) === false) return false;
+export function hostColorFlooded(client: Client): boolean {
+  if (hostServerPaused() || hostClientIsGuest(client) === false) return false;
 
   if (
     client.lastcolortime === 0 || net_state.net_time - client.lastcolortime > 5
@@ -453,7 +465,7 @@ export function Host_ColorFlooded(client: Client): boolean {
     client.lastcolortime = net_state.net_time;
   } else if (client.lastcolorcount++ > 4) {
     svClientPrintf(
-      Host_CommandClient(),
+      hostCommandClient(),
       "You can't change your color that often.\n",
     );
     return true;
@@ -465,8 +477,9 @@ export function Host_ColorFlooded(client: Client): boolean {
 /**
  * Registers the host's commands, and the game's (GameModule.initCommands)
  * where host_cmd.c registered give.
+ * @see WinQuake/host_cmd.c Host_InitCommands
  */
-export function Host_InitCommands(game: GameModule): void {
+export function hostInitCommands(game: GameModule): void {
   if (cvarFindVar(web_autosave.name) === null) {
     cvarRegisterVariable(web_autosave);
   }
@@ -476,68 +489,69 @@ export function Host_InitCommands(game: GameModule): void {
   }
   // CLIENT_OK below: id's list of what a client may send (sv_user.c
   // svReadClientMessage; its ban is in svClientCommandAllowed)
-  cmdAddCommand("floodprot", Host_Floodprot_f);
-  cmdAddCommand("floodprotmsg", Host_Floodprotmsg_f);
+  cmdAddCommand("floodprot", hostFloodprotF);
+  cmdAddCommand("floodprotmsg", hostFloodprotmsgF);
 
-  cmdAddCommand("status", Host_Status_f, CLIENT_OK);
-  cmdAddCommand("quit", Host_Quit_f);
-  cmdAddCommand("map", Host_Map_f);
-  cmdAddCommand("changelevel", Host_Changelevel_f);
-  cmdAddCommand("restart", Host_Restart_f);
+  cmdAddCommand("status", hostStatusF, CLIENT_OK);
+  cmdAddCommand("quit", hostQuitF);
+  cmdAddCommand("map", hostMapF);
+  cmdAddCommand("changelevel", hostChangelevelF);
+  cmdAddCommand("restart", hostRestartF);
   // SERVER_OK: sv_main.c SV_SendReconnect, every level change
-  cmdAddCommand("reconnect", Host_Reconnect_f, SERVER_OK);
-  cmdAddCommand("connect", Host_Connect_f);
-  cmdAddCommand("name", Host_Name_f, CLIENT_OK);
-  cmdAddCommand("pause", Host_Pause_f, CLIENT_OK);
-  cmdAddCommand("say", Host_Say_f, CLIENT_OK);
-  cmdAddCommand("say_team", Host_Say_Team_f, CLIENT_OK);
-  cmdAddCommand("tell", Host_Tell_f, CLIENT_OK);
+  cmdAddCommand("reconnect", hostReconnectF, SERVER_OK);
+  cmdAddCommand("connect", hostConnectF);
+  cmdAddCommand("name", hostNameF, CLIENT_OK);
+  cmdAddCommand("pause", hostPauseF, CLIENT_OK);
+  cmdAddCommand("say", hostSayF, CLIENT_OK);
+  cmdAddCommand("say_team", hostSayTeamF, CLIENT_OK);
+  cmdAddCommand("tell", hostTellF, CLIENT_OK);
   // SERVER_OK: quakec_rogue and quakec_ctf teamplay.qc: team colours
-  cmdAddCommand("color", Host_Color_f, CLIENT_OK | SERVER_OK);
-  cmdAddCommand("rate", Host_Rate_f, CLIENT_OK);
-  cmdAddCommand("kill", Host_Kill_f, CLIENT_OK);
-  cmdAddCommand("god", Host_God_f, CLIENT_OK);
-  cmdAddCommand("notarget", Host_Notarget_f, CLIENT_OK);
-  cmdAddCommand("fly", Host_Fly_f, CLIENT_OK);
-  cmdAddCommand("noclip", Host_Noclip_f, CLIENT_OK);
+  cmdAddCommand("color", hostColorF, CLIENT_OK | SERVER_OK);
+  cmdAddCommand("rate", hostRateF, CLIENT_OK);
+  cmdAddCommand("kill", hostKillF, CLIENT_OK);
+  cmdAddCommand("god", hostGodF, CLIENT_OK);
+  cmdAddCommand("notarget", hostNotargetF, CLIENT_OK);
+  cmdAddCommand("fly", hostFlyF, CLIENT_OK);
+  cmdAddCommand("noclip", hostNoclipF, CLIENT_OK);
   // CLIENT_OK: forwarded to the server, so on QuakeSpasm's list (sv_user.c)
-  cmdAddCommand("setpos", Host_SetPos_f, CLIENT_OK);
+  cmdAddCommand("setpos", hostSetPosF, CLIENT_OK);
   // No flags: neither a client nor a remote server's stuffcmd may run these
   // (platform/trust.ts)
-  cmdAddCommand("game", Host_Game_f);
-  cmdAddCommand("gamedir", Host_Game_f); // Quakespasm-Spiked, FTEQW
-  cmdAddCommand("games", Host_Mods_f); // QuakeSpasm: an alias of "mods"
-  cmdAddCommand("mods", Host_Mods_f);
-  cmdAddCommand("maps", Host_Maps_f);
-  cmdAddCommand("mapname", Host_Mapname_f);
-  cmdAddCommand("randmap", Host_Randmap_f);
-  cmdAddCommand("path", COM_Path_f);
-  cmdAddCommand("version", Host_Version_f);
+  cmdAddCommand("game", hostGameF);
+  cmdAddCommand("gamedir", hostGameF); // Quakespasm-Spiked, FTEQW
+  cmdAddCommand("games", hostModsF); // QuakeSpasm: an alias of "mods"
+  cmdAddCommand("mods", hostModsF);
+  cmdAddCommand("maps", hostMapsF);
+  cmdAddCommand("mapname", hostMapnameF);
+  cmdAddCommand("randmap", hostRandmapF);
+  cmdAddCommand("path", comPathF);
+  cmdAddCommand("version", hostVersionF);
   game.initCommands(); // the game's commands: Quake's give
-  cmdAddCommand("ping", Host_Ping_f, CLIENT_OK);
-  cmdAddCommand("kick", Host_Kick_f, CLIENT_OK);
-  cmdAddCommand("save", Host_Savegame_f);
-  cmdAddCommand("load", Host_Loadgame_f);
-  cmdAddCommand("savegame", Host_Savegame_f);
-  cmdAddCommand("loadgame", Host_Loadgame_f);
-  cmdAddCommand("startdemos", Host_Startdemos_f);
-  cmdAddCommand("demos", Host_Demos_f);
-  cmdAddCommand("stopdemo", Host_Stopdemo_f);
+  cmdAddCommand("ping", hostPingF, CLIENT_OK);
+  cmdAddCommand("kick", hostKickF, CLIENT_OK);
+  cmdAddCommand("save", hostSavegameF);
+  cmdAddCommand("load", hostLoadgameF);
+  cmdAddCommand("savegame", hostSavegameF);
+  cmdAddCommand("loadgame", hostLoadgameF);
+  cmdAddCommand("startdemos", hostStartdemosF);
+  cmdAddCommand("demos", hostDemosF);
+  cmdAddCommand("stopdemo", hostStopdemoF);
 
-  cmdAddCommand("viewmodel", Host_Viewmodel_f);
-  cmdAddCommand("viewframe", Host_Viewframe_f);
-  cmdAddCommand("viewnext", Host_Viewnext_f);
-  cmdAddCommand("viewprev", Host_Viewprev_f);
+  cmdAddCommand("viewmodel", hostViewmodelF);
+  cmdAddCommand("viewframe", hostViewframeF);
+  cmdAddCommand("viewnext", hostViewnextF);
+  cmdAddCommand("viewprev", hostViewprevF);
 
   cmdAddCommand("mcache", Mod_Print);
-  cmdAddCommand("spawn", Host_Spawn_f, CLIENT_OK);
-  cmdAddCommand("begin", Host_Begin_f, CLIENT_OK);
-  cmdAddCommand("prespawn", Host_PreSpawn_f, CLIENT_OK);
+  cmdAddCommand("spawn", hostSpawnF, CLIENT_OK);
+  cmdAddCommand("begin", hostBeginF, CLIENT_OK);
+  cmdAddCommand("prespawn", hostPreSpawnF, CLIENT_OK);
 
-  cmdAddCommand("vibrate", Host_Vibrate_f); // 2021 re-release
+  cmdAddCommand("vibrate", hostVibrateF); // 2021 re-release
 }
 
-function Host_Status_f() {
+/** @see WinQuake/host_cmd.c Host_Status_f */
+function hostStatusF() {
   let print;
 
   if (cmdState.cmdSource === srcCommand) {
@@ -546,9 +560,9 @@ function Host_Status_f() {
       return;
     }
 
-    print = Host_Status_ConPrint;
+    print = hostStatusConPrint;
   } else {
-    print = Host_Status_ClientPrint;
+    print = hostStatusClientPrint;
   }
 
   // Deliberate deviation from host_cmd.c, which shows every client everyone's
@@ -556,7 +570,7 @@ function Host_Status_f() {
   // nothing about anyone else. The console's status doesn't consult
   // host_client, which is null there.
   const hideOthers = cmdState.cmdSource !== srcCommand &&
-    Host_ClientIsGuest(Host_CommandClient());
+    hostClientIsGuest(hostCommandClient());
 
   print("host:    " + cvarVariableString("hostname") + "\n");
   print("version: " + VERSION.toFixed(2) + "\n");
@@ -597,30 +611,31 @@ function Host_Status_f() {
         ":" + String(seconds).padStart(2, "0") + "\n",
     );
     // the line stays, so each player is still two lines
-    const address = hideOthers && client !== host_state.host_client ?
+    const address = hideOthers && client !== hostState.hostClient ?
       "hidden" :
       client.netconnection!.address;
     print("   " + address + "\n");
   }
 }
 
-function Host_Status_ConPrint(s: string): void {
+function hostStatusConPrint(s: string): void {
   conPrintf("%s", s);
 }
 
-function Host_Status_ClientPrint(s: string): void {
-  svClientPrintf(Host_CommandClient(), "%s", s);
+function hostStatusClientPrint(s: string): void {
+  svClientPrintf(hostCommandClient(), "%s", s);
 }
 
-function Host_Quit_f() {
-  server_context.Host_Shutdown();
+/** @see WinQuake/host_cmd.c Host_Quit_f */
+function hostQuitF() {
+  serverContext.hostShutdown();
 }
 
 /**
  * Ironwail's cl.mapname (the world model's name without "maps/" and ".bsp"),
  * which this port's ClientState doesn't keep
  */
-export function Host_ClientMapName(cl: ClientState): string {
+export function hostClientMapName(cl: ClientState): string {
   if (cl.worldmodel === null || cl.worldmodel === undefined) {
     return "";
   }
@@ -634,7 +649,8 @@ export function Host_ClientMapName(cl: ClientState): string {
 
 // Ironwail host_cmd.c FileList_Print. Not ported: the map descriptions and the
 // highlighting of the substring.
-function Host_PrintList(
+/** @see Ironwail Quake/host_cmd.c FileList_Print */
+function hostPrintList(
   names: string[],
   types: [string, string],
   substr: string,
@@ -660,41 +676,48 @@ function Host_PrintList(
 
 // The maps listed: as QuakeSpasm and Ironwail, without id1's own, which are
 // not add-on levels
-function Host_ExtraMaps(): string[] {
+function hostExtraMaps(): string[] {
   return COM_ListMaps().filter((map) => !map.base).map((map) => map.name);
 }
 
 /**
  * Ironwail host_cmd.c Host_Maps_f: maps [substring]. (QuakeSpasm's argument
  * is a game directory instead.)
+ * @see QuakeSpasm Quake/host_cmd.c Host_Maps_f
  */
-function Host_Maps_f(): void {
-  Host_PrintList(
-    Host_ExtraMaps(),
+function hostMapsF(): void {
+  hostPrintList(
+    hostExtraMaps(),
     ["map", "maps"],
     cmdArgc() >= 2 ? cmdArgv(1) : "",
   );
 }
 
-/** Ironwail host_cmd.c Host_Mods_f: mods [substring] */
-function Host_Mods_f(): void {
-  Host_PrintList(
+/**
+ * Ironwail host_cmd.c Host_Mods_f: mods [substring]
+ * @see QuakeSpasm Quake/host_cmd.c Host_Mods_f
+ */
+function hostModsF(): void {
+  hostPrintList(
     COM_ListGameDirs(),
     ["mod", "mods"],
     cmdArgc() >= 2 ? cmdArgv(1) : "",
   );
 }
 
-/** QuakeSpasm/Ironwail host_cmd.c Host_Mapname_f */
-function Host_Mapname_f(): void {
+/**
+ * QuakeSpasm/Ironwail host_cmd.c Host_Mapname_f
+ * @see QuakeSpasm Quake/host_cmd.c Host_Mapname_f
+ */
+function hostMapnameF(): void {
   if (sv.active) {
     conPrintf('"mapname" is "%s"\n', sv.name);
     return;
   }
 
-  const clhost = client_host_state.host;
+  const clhost = clientHostState.host;
   if (clhost !== null && clhost.cls.state === ca_connected) {
-    conPrintf('"mapname" is "%s"\n', Host_ClientMapName(clhost.cl));
+    conPrintf('"mapname" is "%s"\n', hostClientMapName(clhost.cl));
     return;
   }
 
@@ -704,11 +727,12 @@ function Host_Mapname_f(): void {
 /**
  * QuakeSpasm host_cmd.c Host_Randmap_f: one of the maps `maps` lists.
  * (Ironwail also picks id1's.)
+ * @see QuakeSpasm Quake/host_cmd.c Host_Randmap_f
  */
-function Host_Randmap_f(): void {
+function hostRandmapF(): void {
   if (cmdState.cmdSource !== srcCommand) return;
 
-  const maps = Host_ExtraMaps();
+  const maps = hostExtraMaps();
   if (maps.length === 0) {
     conPrintf("no maps\n");
     return;
@@ -719,8 +743,11 @@ function Host_Randmap_f(): void {
   cbufAddText("map " + name + "\n");
 }
 
-/** QuakeSpasm/Ironwail common.c COM_Path_f */
-function COM_Path_f(): void {
+/**
+ * QuakeSpasm/Ironwail common.c COM_Path_f
+ * @see WinQuake/common.c COM_Path_f
+ */
+function comPathF(): void {
   conPrintf("Current search path:\n");
   for (const line of COM_SearchPathLines()) conPrintf("%s\n", line);
 }
@@ -729,24 +756,24 @@ function COM_Path_f(): void {
  * Web-only: restarts the game with the game directory dir, or with id1 alone
  * when null. The browser's reloads the page with ?game= (app/engine_start.ts).
  */
-export type host_gameswitch_t = (dirs: readonly string[]) => void;
+export type HostGameswitch = (dirs: readonly string[]) => void;
 
-let host_gameswitch: host_gameswitch_t | null = null;
+let hostGameswitch: HostGameswitch | null = null;
 
-export function Host_SetGameSwitcher(fn: host_gameswitch_t | null): void {
-  host_gameswitch = fn;
+export function hostSetGameSwitcher(fn: HostGameswitch | null): void {
+  hostGameswitch = fn;
 }
 
 // COM_GameDirExists is asynchronous in the browser: the check in flight
-let host_gamecheck: Promise<void> = Promise.resolve();
+let hostGamecheck: Promise<void> = Promise.resolve();
 
 /** Resolves once the last `game` command has switched or refused (tests) */
-export function Host_GameSettled(): Promise<void> {
-  return host_gamecheck;
+export function hostGameSettled(): Promise<void> {
+  return hostGamecheck;
 }
 
 /** The game directory loaded after id1, or "id1" */
-export function Host_GameName(): string {
+export function hostGameName(): string {
   const dirs = comGameDirArgs(comArgsState.comArgv);
   return dirs.length > 0 ? dirs[dirs.length - 1] : "id1";
 }
@@ -757,7 +784,7 @@ export function Host_GameName(): string {
  * data (Icaro's, or a game's own), where COM_CheckRegistered lets a game directory run (common.ts), nor for content
  * with no registered version
  */
-function Host_GameNeedsRegistered(): boolean {
+function hostGameNeedsRegistered(): boolean {
   const { content, registered } = comArgsState;
   if (content === null || content.registeredPic === null) return false;
   return (registered === null || registered.value === 0) &&
@@ -765,9 +792,9 @@ function Host_GameNeedsRegistered(): boolean {
 }
 
 /** Why `game` can't switch here at all, for the Mods menu, or null */
-export function Host_GameSwitchRefusal(): string | null {
-  if (Host_GameNeedsRegistered()) return "Mods need the registered version.";
-  if (host_gameswitch === null) return "To switch, restart with -game <dir>.";
+export function hostGameSwitchRefusal(): string | null {
+  if (hostGameNeedsRegistered()) return "Mods need the registered version.";
+  if (hostGameswitch === null) return "To switch, restart with -game <dir>.";
   return null;
 }
 
@@ -781,19 +808,20 @@ export function Host_GameSwitchRefusal(): string | null {
  * app) it only says what to do. Over a base that isn't id's data it switches
  * without the registered version (Host_GameNeedsRegistered).
  * @see Quakespasm-Spiked Quake/common.c COM_Game_f
+ * @see QuakeSpasm Quake/common.c COM_Game_f
  */
-function Host_Game_f(): void {
+function hostGameF(): void {
   // not C: a client's or a remote server's command never reloads the page
   if (cmdState.cmdSource !== srcCommand) return;
 
   if (cmdArgc() < 2) {
-    conPrintf('"game" is "%s"\n', Host_GameName());
+    conPrintf('"game" is "%s"\n', hostGameName());
     return;
   }
 
   // disable shareware quake (COM_CheckRegistered would stop the new page),
   // except over a base that isn't id's data (Host_GameNeedsRegistered)
-  if (Host_GameNeedsRegistered()) {
+  if (hostGameNeedsRegistered()) {
     conPrintf("You must have the registered version to use modified games\n");
     return;
   }
@@ -827,11 +855,11 @@ function Host_Game_f(): void {
   });
   const current = comGameDirArgs(comArgsState.comArgv);
   if (dirs.join(";").toLowerCase() === current.join(";").toLowerCase()) {
-    conPrintf('"game" is already "%s"\n', Host_GameName());
+    conPrintf('"game" is already "%s"\n', hostGameName());
     return;
   }
 
-  const gameswitch = host_gameswitch;
+  const gameswitch = hostGameswitch;
   if (gameswitch === null) {
     conPrintf(
       '"game" can\'t be changed while running: restart with -game <dir>\n',
@@ -839,7 +867,7 @@ function Host_Game_f(): void {
     return;
   }
 
-  host_gamecheck = Promise.all(dirs.map(COM_GameDirExists)).then((found) => {
+  hostGamecheck = Promise.all(dirs.map(COM_GameDirExists)).then((found) => {
     const missing = found.indexOf(false);
     if (missing !== -1) {
       conPrintf('No such game directory "%s"\n', dirs[missing]);
@@ -847,21 +875,22 @@ function Host_Game_f(): void {
     }
 
     // Kill the server. The page's unload writes the config (host.ts).
-    const clhost = client_host_state.host;
+    const clhost = clientHostState.host;
     if (clhost !== null) clhost.clDisconnect();
-    server_context.Host_ShutdownServer(true);
+    serverContext.hostShutdownServer(true);
 
     conPrintf('"game" changed to "%s"\n', dirs.join(";") || "id1");
     gameswitch(dirs);
   });
 }
 
-function Host_Map_f() {
+/** @see WinQuake/host_cmd.c Host_Map_f */
+function hostMapF() {
   // Ironwail: with no map name, say what is running instead of starting a
   // server for an empty name
-  const clhost = client_host_state.host;
+  const clhost = clientHostState.host;
   if (cmdArgc() < 2) {
-    if (Host_Dedicated()) {
+    if (hostDedicated()) {
       if (sv.active) {
         conPrintf("Current map: %s\n", sv.name);
       } else {
@@ -871,7 +900,7 @@ function Host_Map_f() {
       conPrintf(
         "Current map: %s ( %s )\n",
         clhost!.cl.levelname,
-        Host_ClientMapName(clhost!.cl),
+        hostClientMapName(clhost!.cl),
       );
     } else {
       conPrintf("map <levelname>: start a new server\n");
@@ -909,14 +938,14 @@ function Host_Map_f() {
 
   if (clhost !== null) clhost.cls.demonum = -1; // stop demo loop in case this fails
 
-  const autosave = Host_Autosave();
+  const autosave = hostAutosave();
   if (autosave !== null) autosave.Autosave_Consume(); // web-only: a new game replaces the autosave's game (autosave.ts)
 
   if (clhost !== null) clhost.clDisconnect();
-  server_context.Host_ShutdownServer(false);
+  serverContext.hostShutdownServer(false);
 
   keyState.keyDest = key_game; // remove console or menu
-  SCR_BeginLoadingPlaque();
+  scrBeginLoadingPlaque();
 
   if (clhost !== null) {
     const cls = clhost.cls;
@@ -935,7 +964,7 @@ function Host_Map_f() {
     for (let i = 2; i < cmdArgc(); i++) {
       cls.spawnparms += cmdArgv(i) + " ";
     }
-    Host_SpawnInWorker(link, filename, null);
+    hostSpawnInWorker(link, filename, null);
     return;
   }
 
@@ -947,7 +976,7 @@ function Host_Map_f() {
     return;
   }
 
-  if (Host_Dedicated() === false) {
+  if (hostDedicated() === false) {
     const cls = clhost!.cls;
     cls.spawnparms = "";
 
@@ -961,27 +990,27 @@ function Host_Map_f() {
 
 // Web-only: the level whose map the last changelevel failed to fetch, for the
 // command it queues to raise the error
-let changelevel_missing: string | null = null;
+let changelevelMissing: string | null = null;
 
 // Web-only: how a changelevel fetches a map this thread lacks
-let changelevel_fetch: (filename: string) => Promise<boolean> = COM_EnsureFile;
+let changelevelFetch: (filename: string) => Promise<boolean> = COM_EnsureFile;
 
 /**
  * Web-only: replaces how changelevel fetches a missing map (null: this
  * thread's COM_EnsureFile). A server in a Worker also has the page fetch it,
  * whose client loads the map from its own files when it reconnects.
  */
-export function Host_SetChangelevelFetch(
+export function hostSetChangelevelFetch(
   fetch: ((filename: string) => Promise<boolean>) | null,
 ): void {
-  changelevel_fetch = fetch !== null ? fetch : COM_EnsureFile;
+  changelevelFetch = fetch !== null ? fetch : COM_EnsureFile;
 }
 
 /**
  * Loads sv.lastsave. False if the load failed: its svSpawnServer is what
  * clears sv.autoloading.
  */
-function Host_LoadLastSave(): boolean {
+function hostLoadLastSave(): boolean {
   sv.autoloading = true;
   conPrintf("Autoloading...\n");
   cbufAddText('load "' + sv.lastsave + '"\n');
@@ -1002,8 +1031,9 @@ function Host_LoadLastSave(): boolean {
  * caller's command line: deviation, SCR_ModalMessage can't block here, so
  * with sv_autoload 1 the game runs on behind the prompt, and "no" clears
  * lastsave and queues the command again.
+ * @see Ironwail Quake/host_cmd.c Host_AutoLoad
  */
-function Host_AutoLoad(command: string): boolean {
+function hostAutoLoad(command: string): boolean {
   if (
     sv_autoload.value === 0 || sv.lastsave === "" || svs.maxclients !== 1 ||
     localClient().intermission !== 0
@@ -1019,7 +1049,7 @@ function Host_AutoLoad(command: string): boolean {
       client.modalMessage("Load last save? (y/n)", function (yes) {
         // a game that has moved on meanwhile is left alone
         if (sv.active === false || svs.spawncount !== spawncount) return;
-        if (yes === true && Host_LoadLastSave()) return;
+        if (yes === true && hostLoadLastSave()) return;
         sv.lastsave = "";
         cbufAddText(command + "\n");
       });
@@ -1030,25 +1060,26 @@ function Host_AutoLoad(command: string): boolean {
     if (player !== null && player.v.health > 0) return false;
   }
 
-  return Host_LoadLastSave();
+  return hostLoadLastSave();
 }
 
-function Host_Changelevel_f() {
+/** @see WinQuake/host_cmd.c Host_Changelevel_f */
+function hostChangelevelF() {
   if (localServerForward()) return; // web-only: a server in a Worker
   if (cmdArgc() !== 2) {
     conPrintf("changelevel <levelname> : continue game on a new level\n");
     return;
   }
 
-  if (!sv.active || Host_DemoPlayback()) {
+  if (!sv.active || hostDemoPlayback()) {
     conPrintf("Only the server may changelevel\n");
     return;
   }
 
   const level = cmdArgv(1);
   const filename = "maps/" + level + ".bsp";
-  const missing = changelevel_missing === level;
-  changelevel_missing = null;
+  const missing = changelevelMissing === level;
+  changelevelMissing = null;
 
   // If the map file isn't loaded yet, fetch it on demand
   if (COM_FindFile(filename) === null) {
@@ -1058,7 +1089,7 @@ function Host_Changelevel_f() {
     // runs on until then, and the fetch queues the command again. Host_Error
     // must come from a command, where the frame catches what it throws.
     if (missing === true) {
-      server_context.Host_Error("cannot find map %s", filename);
+      serverContext.hostError("cannot find map %s", filename);
     }
 
     const from = sv.name;
@@ -1071,17 +1102,17 @@ function Host_Changelevel_f() {
           return;
         }
 
-        changelevel_missing = level;
+        changelevelMissing = level;
       }
 
       cbufAddText("changelevel " + level + "\n");
     };
-    changelevel_fetch(filename).then(done, () => done(false));
+    changelevelFetch(filename).then(done, () => done(false));
     return;
   }
 
   // Ironwail: a change to the current map is a restart
-  if (sv.name === level && Host_AutoLoad("changelevel " + level)) return;
+  if (sv.name === level && hostAutoLoad("changelevel " + level)) return;
 
   svSaveSpawnparms();
   svSpawnServer(level);
@@ -1090,10 +1121,13 @@ function Host_Changelevel_f() {
   // here because the client is already connected - it just needs new signon messages.
 }
 
-/** Restarts the current server for a dead player */
-function Host_Restart_f() {
-  if (Host_DemoPlayback() === false && localServerForward()) return; // web-only
-  if (Host_DemoPlayback() || !sv.active) {
+/**
+ * Restarts the current server for a dead player
+ * @see WinQuake/host_cmd.c Host_Restart_f
+ */
+function hostRestartF() {
+  if (hostDemoPlayback() === false && localServerForward()) return; // web-only
+  if (hostDemoPlayback() || !sv.active) {
     return;
   }
 
@@ -1101,7 +1135,7 @@ function Host_Restart_f() {
     return;
   }
 
-  if (Host_AutoLoad("restart")) return;
+  if (hostAutoLoad("restart")) return;
 
   // must copy out, because it gets cleared in svSpawnServer.
   // svSpawnServer keeps the clients connected, so each client's
@@ -1110,18 +1144,20 @@ function Host_Restart_f() {
   svSpawnServer(mapname);
 }
 
-function Host_Reconnect_f() {
-  if (Host_DemoPlayback()) { // cross-map demo playback fix from Baker (QuakeSpasm/Ironwail)
+/** @see WinQuake/host_cmd.c Host_Reconnect_f */
+function hostReconnectF() {
+  if (hostDemoPlayback()) { // cross-map demo playback fix from Baker (QuakeSpasm/Ironwail)
     return;
   }
 
-  SCR_BeginLoadingPlaque();
-  const clhost = client_host_state.host;
+  scrBeginLoadingPlaque();
+  const clhost = clientHostState.host;
   if (clhost !== null) clhost.clClearSignons(); // need new connection messages
 }
 
-function Host_Connect_f() {
-  const clhost = client_host_state.host;
+/** @see WinQuake/host_cmd.c Host_Connect_f */
+function hostConnectF() {
+  const clhost = clientHostState.host;
   if (clhost !== null) {
     clhost.cls.demonum = -1; // stop demo loop in case this fails
     if (clhost.cls.demoplayback) {
@@ -1151,17 +1187,18 @@ function Host_Connect_f() {
   // done it, and by now the first signon message may have been read, which a
   // mid-game record needs.
   clhost.clEstablishConnection(name).then((connected) => {
-    if (connected === true && !Host_DemoPlayback()) SCR_BeginLoadingPlaque();
+    if (connected === true && !hostDemoPlayback()) scrBeginLoadingPlaque();
   }).catch((e) => {
     conPrintf("connect: %s\n", e.message);
   });
 }
 
-function Host_Name_f() {
+/** @see WinQuake/host_cmd.c Host_Name_f */
+function hostNameF() {
   let newName;
 
   if (cmdArgc() === 1) {
-    conPrintf('"name" is "%s"\n', Host_ClName().string);
+    conPrintf('"name" is "%s"\n', hostClName().string);
     return;
   }
 
@@ -1183,13 +1220,13 @@ function Host_Name_f() {
 
   if (cmdState.cmdSource === srcCommand) {
     // Client-side: update cvar and forward to server
-    if (Host_ClName().string === newName) {
+    if (hostClName().string === newName) {
       return;
     }
 
     cvarSet("_cl_name", newName);
 
-    if (Host_ClientConnected()) {
+    if (hostClientConnected()) {
       cmdForwardToServer();
     }
 
@@ -1197,39 +1234,40 @@ function Host_Name_f() {
   }
 
   // Server-side: update the client's name (only if changed)
-  const host_client = Host_CommandClient();
-  if (host_client.name === newName) {
+  const hostClient = hostCommandClient();
+  if (hostClient.name === newName) {
     return; // No change, skip update
   }
 
-  if (Host_NameFlooded(host_client)) return;
+  if (hostNameFlooded(hostClient)) return;
 
   if (
-    host_client.name !== "" &&
-    host_client.name !== "unconnected"
+    hostClient.name !== "" &&
+    hostClient.name !== "unconnected"
   ) {
-    conPrintf("%s renamed to %s\n", host_client.name, newName);
+    conPrintf("%s renamed to %s\n", hostClient.name, newName);
   }
 
-  host_client.name = newName;
+  hostClient.name = newName;
 
   // Set the netname on the edict
-  if (host_client.edict != null) {
-    host_client.edict.v.netname = edNewString(newName);
+  if (hostClient.edict != null) {
+    hostClient.edict.v.netname = edNewString(newName);
   }
 
   // Send notification to all clients
   msgWriteByte(sv.reliableDatagram, svc_updatename);
   msgWriteByte(
     sv.reliableDatagram,
-    svs.clients.indexOf(host_client),
+    svs.clients.indexOf(hostClient),
   );
-  msgWriteString(sv.reliableDatagram, host_client.name);
+  msgWriteString(sv.reliableDatagram, hostClient.name);
 }
 
-function Host_Pause_f() {
+/** @see WinQuake/host_cmd.c Host_Pause_f */
+function hostPauseF() {
   // ericw -- demo pause support (QuakeSpasm, inspired by MarkV)
-  const clhost = client_host_state.host;
+  const clhost = clientHostState.host;
   if (clhost !== null && clhost.cls.demoplayback) {
     const cls = clhost.cls;
     cls.demopaused = cls.demopaused !== true;
@@ -1243,26 +1281,26 @@ function Host_Pause_f() {
   }
 
   // Icaro: a guest can't pause (see sv_guestcheats above); id's C lets anyone
-  const host_client = Host_CommandClient();
-  if (Host_ClientIsGuest(host_client)) {
-    svClientPrintf(host_client, "Only the host can pause.\n");
+  const hostClient = hostCommandClient();
+  if (hostClientIsGuest(hostClient)) {
+    svClientPrintf(hostClient, "Only the host can pause.\n");
     return;
   }
 
   if (cvarVariableValue("pausable") === 0) {
-    svClientPrintf(host_client, "Pause not allowed.\n");
+    svClientPrintf(hostClient, "Pause not allowed.\n");
   } else {
     sv.paused = sv.paused ? 0 : 1; // C: sv.paused ^= 1
 
     if (sv.paused) {
       svBroadcastPrintf(
         "%s paused the game\n",
-        prGetString(host_state.sv_player!.v.netname),
+        prGetString(hostState.svPlayer!.v.netname),
       );
     } else {
       svBroadcastPrintf(
         "%s unpaused the game\n",
-        prGetString(host_state.sv_player!.v.netname),
+        prGetString(hostState.svPlayer!.v.netname),
       );
     }
 
@@ -1279,7 +1317,7 @@ function Host_Pause_f() {
  * trailing CRs and LFs, and the closing quote only if the message began with
  * one (id's C drops the last character whether or not it is a quote).
  */
-export function Host_ChatLine(text: string, quoted: boolean): string {
+export function hostChatLine(text: string, quoted: boolean): string {
   if (text.length >= MAXCMDLINE - 1) {
     return text.substring(0, MAXCMDLINE - 2) + "\n";
   }
@@ -1299,11 +1337,12 @@ export function Host_ChatLine(text: string, quoted: boolean): string {
   return text.substring(0, j) + "\n";
 }
 
-function Host_Say(teamonly: boolean): void {
+/** @see WinQuake/host_cmd.c Host_Say */
+function hostSay(teamonly: boolean): void {
   let fromServer = false;
 
   if (cmdState.cmdSource === srcCommand) {
-    if (Host_Dedicated()) {
+    if (hostDedicated()) {
       fromServer = true;
       teamonly = false;
     } else {
@@ -1316,8 +1355,8 @@ function Host_Say(teamonly: boolean): void {
 
   // C's save is host_client, past svs.clients from the console, where it
   // is never read
-  const save = fromServer ? null : Host_CommandClient();
-  if (save !== null && Host_ChatFlooded(save)) return;
+  const save = fromServer ? null : hostCommandClient();
+  if (save !== null && hostChatFlooded(save)) return;
 
   let p = cmdArgs()!; // Cmd_Argc() checked above
 
@@ -1336,7 +1375,7 @@ function Host_Say(teamonly: boolean): void {
     text = "\x01<" + hostname.string + "> " + p;
   }
 
-  text = Host_ChatLine(text, quoted);
+  text = hostChatLine(text, quoted);
 
   const teamplayValue = cvarVariableValue("teamplay");
 
@@ -1355,15 +1394,18 @@ function Host_Say(teamonly: boolean): void {
   Sys_Printf("%s", text.substring(1));
 }
 
-function Host_Say_f() {
-  Host_Say(false);
+/** @see WinQuake/host_cmd.c Host_Say_f */
+function hostSayF() {
+  hostSay(false);
 }
 
-function Host_Say_Team_f() {
-  Host_Say(true);
+/** @see WinQuake/host_cmd.c Host_Say_Team_f */
+function hostSayTeamF() {
+  hostSay(true);
 }
 
-function Host_Tell_f() {
+/** @see WinQuake/host_cmd.c Host_Tell_f */
+function hostTellF() {
   if (cmdState.cmdSource === srcCommand) {
     cmdForwardToServer();
     return;
@@ -1372,7 +1414,7 @@ function Host_Tell_f() {
   if (cmdArgc() < 3) return;
 
   // Icaro: tell shares say's flood protection (QW has no tell)
-  if (Host_ChatFlooded(Host_CommandClient())) return;
+  if (hostChatFlooded(hostCommandClient())) return;
 
   let p = cmdArgs()!; // Cmd_Argc() checked above
 
@@ -1383,7 +1425,7 @@ function Host_Tell_f() {
     quoted = true;
   }
 
-  const text = Host_ChatLine(Host_CommandClient().name + ": " + p, quoted);
+  const text = hostChatLine(hostCommandClient().name + ": " + p, quoted);
 
   for (let j = 0; j < svs.maxclients; j++) {
     const client = svs.clients[j];
@@ -1402,17 +1444,18 @@ function Host_Tell_f() {
  * `color` the client keeps it in _cl_rate, forwards it, and sends it again at
  * signon (cl_main.ts clSignonReply). Deviations: the clamp (server.ts), and
  * setting it prints nothing, as every signon would.
+ * @see QW/server/sv_user.c SV_Rate_f
  */
-function Host_Rate_f() {
-  const client_side = cmdState.cmdSource === srcCommand;
+function hostRateF() {
+  const clientSide = cmdState.cmdSource === srcCommand;
   if (cmdArgc() !== 2) {
-    if (client_side) {
-      conPrintf('"rate" is "%i"\n', Host_ClRate().value);
+    if (clientSide) {
+      conPrintf('"rate" is "%i"\n', hostClRate().value);
     } else {
-      const host_client = Host_CommandClient();
+      const hostClient = hostCommandClient();
       svClientPrintf(
-        host_client,
-        "Current rate is " + host_client.rate + "\n",
+        hostClient,
+        "Current rate is " + hostClient.rate + "\n",
       );
     }
     return;
@@ -1422,22 +1465,23 @@ function Host_Rate_f() {
     SV_RATE_MAX,
     Math.max(SV_RATE_MIN, qAtoi(cmdArgv(1))),
   );
-  if (client_side) {
+  if (clientSide) {
     cvarSetValue("_cl_rate", rate);
-    if (Host_ClientConnected()) {
+    if (hostClientConnected()) {
       cmdForwardToServer();
     }
     return;
   }
 
-  Host_CommandClient().rate = rate;
+  hostCommandClient().rate = rate;
 }
 
-function Host_Color_f() {
+/** @see WinQuake/host_cmd.c Host_Color_f */
+function hostColorF() {
   if (cmdArgc() === 1) {
     conPrintf(
-      '"color" is "' + ((Host_ClColor().value | 0) >> 4) + " " +
-        ((Host_ClColor().value | 0) & 0x0f) + '"\n',
+      '"color" is "' + ((hostClColor().value | 0) >> 4) + " " +
+        ((hostClColor().value | 0) & 0x0f) + '"\n',
     );
     conPrintf("color <0-13> [0-13]\n");
     return;
@@ -1461,7 +1505,7 @@ function Host_Color_f() {
 
   if (cmdState.cmdSource === srcCommand) {
     cvarSetValue("_cl_color", playercolor);
-    if (Host_ClientConnected()) {
+    if (hostClientConnected()) {
       cmdForwardToServer();
     }
 
@@ -1472,22 +1516,23 @@ function Host_Color_f() {
   // Repeats count too, as each is broadcast. They can't be skipped: an empty
   // slot keeps its last player's colors, which Host_Spawn_f sends, so even a
   // new client's color 0 may be news to others.
-  const host_client = Host_CommandClient();
-  if (Host_ColorFlooded(host_client)) return;
+  const hostClient = hostCommandClient();
+  if (hostColorFlooded(hostClient)) return;
 
-  host_client.colors = playercolor;
-  host_client.edict!.v.team = bottom + 1;
+  hostClient.colors = playercolor;
+  hostClient.edict!.v.team = bottom + 1;
 
   // send notification to all clients
   msgWriteByte(sv.reliableDatagram, svc_updatecolors);
   msgWriteByte(
     sv.reliableDatagram,
-    svs.clients.indexOf(host_client),
+    svs.clients.indexOf(hostClient),
   );
-  msgWriteByte(sv.reliableDatagram, host_client.colors);
+  msgWriteByte(sv.reliableDatagram, hostClient.colors);
 }
 
-function Host_Kill_f() {
+/** @see WinQuake/host_cmd.c Host_Kill_f */
+function hostKillF() {
   if (cmdState.cmdSource === srcCommand) {
     // always forward, even to a local server, so the server runs it with
     // host_client / sv_player set to the client that typed it
@@ -1495,50 +1540,51 @@ function Host_Kill_f() {
     return;
   }
 
-  if (host_state.sv_player!.v.health <= 0) {
+  if (hostState.svPlayer!.v.health <= 0) {
     svClientPrintf(
-      Host_CommandClient(),
+      hostCommandClient(),
       "Can't suicide -- allready dead!\n",
     );
     return;
   }
 
   prGlobalStruct().time = sv.time;
-  prGlobalStruct().self = EDICT_TO_PROG(host_state.sv_player!);
+  prGlobalStruct().self = EDICT_TO_PROG(hostState.svPlayer!);
   prExecuteProgram(prGlobalStruct().ClientKill);
 }
 
-function Host_God_f() {
+/** @see WinQuake/host_cmd.c Host_God_f */
+function hostGodF() {
   if (cmdState.cmdSource === srcCommand) {
     cmdForwardToServer();
     return;
   }
 
-  if (Host_CheatAllowed() === false) {
+  if (hostCheatAllowed() === false) {
     return;
   }
 
   // johnfitz: "god 0" and "god 1" set it explicitly
-  const host_client = Host_CommandClient();
+  const hostClient = hostCommandClient();
   switch (cmdArgc()) {
     case 1:
-      host_state.sv_player!.v.flags = (host_state.sv_player!.v.flags | 0) ^
+      hostState.svPlayer!.v.flags = (hostState.svPlayer!.v.flags | 0) ^
         FL_GODMODE;
-      if (!((host_state.sv_player!.v.flags | 0) & FL_GODMODE)) {
-        svClientPrintf(host_client, "godmode OFF\n");
+      if (!((hostState.svPlayer!.v.flags | 0) & FL_GODMODE)) {
+        svClientPrintf(hostClient, "godmode OFF\n");
       } else {
-        svClientPrintf(host_client, "godmode ON\n");
+        svClientPrintf(hostClient, "godmode ON\n");
       }
       break;
     case 2:
       if (qAtof(cmdArgv(1)) !== 0) {
-        host_state.sv_player!.v.flags = (host_state.sv_player!.v.flags | 0) |
+        hostState.svPlayer!.v.flags = (hostState.svPlayer!.v.flags | 0) |
           FL_GODMODE;
-        svClientPrintf(host_client, "godmode ON\n");
+        svClientPrintf(hostClient, "godmode ON\n");
       } else {
-        host_state.sv_player!.v.flags = (host_state.sv_player!.v.flags | 0) &
+        hostState.svPlayer!.v.flags = (hostState.svPlayer!.v.flags | 0) &
           ~FL_GODMODE;
-        svClientPrintf(host_client, "godmode OFF\n");
+        svClientPrintf(hostClient, "godmode OFF\n");
       }
 
       break;
@@ -1548,37 +1594,38 @@ function Host_God_f() {
   }
 }
 
-function Host_Notarget_f() {
+/** @see WinQuake/host_cmd.c Host_Notarget_f */
+function hostNotargetF() {
   if (cmdState.cmdSource === srcCommand) {
     cmdForwardToServer();
     return;
   }
 
-  if (Host_CheatAllowed() === false) {
+  if (hostCheatAllowed() === false) {
     return;
   }
 
   // johnfitz: "notarget 0" and "notarget 1" set it explicitly
-  const host_client = Host_CommandClient();
+  const hostClient = hostCommandClient();
   switch (cmdArgc()) {
     case 1:
-      host_state.sv_player!.v.flags = (host_state.sv_player!.v.flags | 0) ^
+      hostState.svPlayer!.v.flags = (hostState.svPlayer!.v.flags | 0) ^
         FL_NOTARGET;
-      if (!((host_state.sv_player!.v.flags | 0) & FL_NOTARGET)) {
-        svClientPrintf(host_client, "notarget OFF\n");
+      if (!((hostState.svPlayer!.v.flags | 0) & FL_NOTARGET)) {
+        svClientPrintf(hostClient, "notarget OFF\n");
       } else {
-        svClientPrintf(host_client, "notarget ON\n");
+        svClientPrintf(hostClient, "notarget ON\n");
       }
       break;
     case 2:
       if (qAtof(cmdArgv(1)) !== 0) {
-        host_state.sv_player!.v.flags = (host_state.sv_player!.v.flags | 0) |
+        hostState.svPlayer!.v.flags = (hostState.svPlayer!.v.flags | 0) |
           FL_NOTARGET;
-        svClientPrintf(host_client, "notarget ON\n");
+        svClientPrintf(hostClient, "notarget ON\n");
       } else {
-        host_state.sv_player!.v.flags = (host_state.sv_player!.v.flags | 0) &
+        hostState.svPlayer!.v.flags = (hostState.svPlayer!.v.flags | 0) &
           ~FL_NOTARGET;
-        svClientPrintf(host_client, "notarget OFF\n");
+        svClientPrintf(hostClient, "notarget OFF\n");
       }
 
       break;
@@ -1590,48 +1637,50 @@ function Host_Notarget_f() {
   }
 }
 
-function Host_Fly_f() {
+/** @see WinQuake/host_cmd.c Host_Fly_f */
+function hostFlyF() {
   if (cmdState.cmdSource === srcCommand) {
     cmdForwardToServer();
     return;
   }
 
-  if (Host_CheatAllowed() === false) {
+  if (hostCheatAllowed() === false) {
     return;
   }
 
-  const player = host_state.sv_player!;
-  const on = Host_CheatArgument(
+  const player = hostState.svPlayer!;
+  const on = hostCheatArgument(
     player.v.movetype !== MOVETYPE_FLY,
     "fly [value] : toggle fly mode. values: 0 = off, 1 = on\n",
   );
   if (on === null) return;
   player.v.movetype = on ? MOVETYPE_FLY : MOVETYPE_WALK;
   svClientPrintf(
-    Host_CommandClient(),
+    hostCommandClient(),
     on ? "flymode ON\n" : "flymode OFF\n",
   );
 }
 
-function Host_Noclip_f() {
+/** @see WinQuake/host_cmd.c Host_Noclip_f */
+function hostNoclipF() {
   if (cmdState.cmdSource === srcCommand) {
     cmdForwardToServer();
     return;
   }
 
-  if (Host_CheatAllowed() === false) {
+  if (hostCheatAllowed() === false) {
     return;
   }
 
-  const player = host_state.sv_player!;
-  const on = Host_CheatArgument(
+  const player = hostState.svPlayer!;
+  const on = hostCheatArgument(
     player.v.movetype !== MOVETYPE_NOCLIP,
     "noclip [value] : toggle noclip mode. values: 0 = off, 1 = on\n",
   );
   if (on === null) return;
-  host_state.noclip_anglehack = on;
+  hostState.noclipAnglehack = on;
   player.v.movetype = on ? MOVETYPE_NOCLIP : MOVETYPE_WALK;
-  svClientPrintf(Host_CommandClient(), on ? "noclip ON\n" : "noclip OFF\n");
+  svClientPrintf(hostCommandClient(), on ? "noclip ON\n" : "noclip OFF\n");
 }
 
 /**
@@ -1639,7 +1688,7 @@ function Host_Noclip_f() {
  * (0 off); null, after printing `usage`, with more.
  * @see QuakeSpasm Quake/host_cmd.c Host_Noclip_f
  */
-function Host_CheatArgument(toggled: boolean, usage: string): boolean | null {
+function hostCheatArgument(toggled: boolean, usage: string): boolean | null {
   switch (cmdArgc()) {
     case 1:
       return toggled;
@@ -1655,31 +1704,32 @@ function Host_CheatArgument(toggled: boolean, usage: string): boolean | null {
  * QuakeSpasm host_cmd.c Host_SetPos_f (from FTEQW, by Alex Shadowalker). C
  * only refuses in deathmatch; this takes noclip's check, so a guest can't
  * teleport either.
+ * @see QuakeSpasm Quake/host_cmd.c Host_SetPos_f
  */
-function Host_SetPos_f() {
+function hostSetPosF() {
   if (cmdState.cmdSource === srcCommand) {
     cmdForwardToServer();
     return;
   }
 
-  if (Host_CheatAllowed() === false) {
+  if (hostCheatAllowed() === false) {
     return;
   }
 
-  const v = host_state.sv_player!.v;
+  const v = hostState.svPlayer!.v;
   const argc = cmdArgc();
-  const host_client = Host_CommandClient();
+  const hostClient = hostCommandClient();
   if (argc !== 7 && argc !== 4) {
-    svClientPrintf(host_client, "usage:\n");
-    svClientPrintf(host_client, "   setpos <x> <y> <z>\n");
+    svClientPrintf(hostClient, "usage:\n");
+    svClientPrintf(hostClient, "   setpos <x> <y> <z>\n");
     svClientPrintf(
-      host_client,
+      hostClient,
       "   setpos <x> <y> <z> <pitch> <yaw> <roll>\n",
     );
-    svClientPrintf(host_client, "current values:\n");
+    svClientPrintf(hostClient, "current values:\n");
     // one string: svClientPrintf formats only %s
     svClientPrintf(
-      host_client,
+      hostClient,
       `   ${v.origin[0] | 0} ${v.origin[1] | 0} ${v.origin[2] | 0} ` +
         `${v.v_angle[0] | 0} ${v.v_angle[1] | 0} ${v.v_angle[2] | 0}\n`,
     );
@@ -1687,9 +1737,9 @@ function Host_SetPos_f() {
   }
 
   if (v.movetype !== MOVETYPE_NOCLIP) {
-    host_state.noclip_anglehack = true;
+    hostState.noclipAnglehack = true;
     v.movetype = MOVETYPE_NOCLIP;
-    svClientPrintf(host_client, "noclip ON\n");
+    svClientPrintf(hostClient, "noclip ON\n");
   }
 
   // make sure they're not going to whizz away from it
@@ -1705,24 +1755,25 @@ function Host_SetPos_f() {
     v.fixangle = 1;
   }
 
-  svLinkEdict(host_state.sv_player!, false);
+  svLinkEdict(hostState.svPlayer!, false);
 }
 
-function Host_Ping_f() {
+/** @see WinQuake/host_cmd.c Host_Ping_f */
+function hostPingF() {
   if (cmdState.cmdSource === srcCommand) {
     // web-only: our own loss, which the server can't know without a protocol
     // change (QW sends it in clc_move). Nothing on loopback or in a demo.
-    if (Host_ClientConnected() && !Host_DemoPlayback()) {
-      const loss = NET_DiagLoss(client_host_state.host!.cls.netcon);
+    if (hostClientConnected() && !hostDemoPlayback()) {
+      const loss = NET_DiagLoss(clientHostState.host!.cls.netcon);
       if (loss >= 0) conPrintf("packet loss from server: %i%%\n", loss);
-      const choke = NET_DiagChoke(client_host_state.host!.cls.netcon);
+      const choke = NET_DiagChoke(clientHostState.host!.cls.netcon);
       if (choke > 0) conPrintf("choked by server: %i%%\n", choke);
     }
     cmdForwardToServer();
     return;
   }
 
-  svClientPrintf(Host_CommandClient(), "Client ping times:\n");
+  svClientPrintf(hostCommandClient(), "Client ping times:\n");
 
   for (let i = 0; i < svs.maxclients; i++) {
     const client = svs.clients[i];
@@ -1735,13 +1786,14 @@ function Host_Ping_f() {
 
     total /= NUM_PING_TIMES;
     svClientPrintf(
-      Host_CommandClient(),
+      hostCommandClient(),
       sprintf("%4i %s\n", (total * 1000) | 0, client.name),
     );
   }
 }
 
-function Host_Kick_f() {
+/** @see WinQuake/host_cmd.c Host_Kick_f */
+function hostKickF() {
   if (cmdState.cmdSource === srcCommand) {
     if (sv.active === false) {
       cmdForwardToServer();
@@ -1749,18 +1801,18 @@ function Host_Kick_f() {
     }
   } else if (
     prGlobalStruct().deathmatch !== 0 &&
-    Host_CommandClient().privileged === false
+    hostCommandClient().privileged === false
   ) {
     return;
-  } else if (Host_ClientIsGuest(Host_CommandClient())) {
+  } else if (hostClientIsGuest(hostCommandClient())) {
     // Icaro: a guest can't kick (see sv_guestcheats above)
-    svClientPrintf(Host_CommandClient(), "Only the host can kick.\n");
+    svClientPrintf(hostCommandClient(), "Only the host can kick.\n");
     return;
   }
 
   // C sets host_client to the client it kicks; save is the one that asked,
   // null from the console
-  const save = host_state.host_client;
+  const save = hostState.hostClient;
 
   let i;
   let byNumber = false;
@@ -1783,10 +1835,10 @@ function Host_Kick_f() {
   if (i < svs.maxclients) {
     let who;
     if (cmdState.cmdSource === srcCommand) {
-      if (Host_Dedicated()) {
+      if (hostDedicated()) {
         who = "Console";
       } else {
-        who = Host_ClName().string;
+        who = hostClName().string;
       }
     } else {
       who = save!.name; // a client sent it
@@ -1841,7 +1893,7 @@ const AUTOSAVE_DIR = "autosave/";
 // Web-only (the C writes files): saves live in localStorage, which Safari may
 // evict for sites that aren't installed. Ask for persistent storage once, after
 // the first user-initiated save, never at boot (some browsers prompt).
-function Host_RequestPersistentStorage() {
+function hostRequestPersistentStorage() {
   Storage_RequestPersistence((granted) =>
     conDPrintf(
       "Persistent storage %s.\n",
@@ -1852,8 +1904,9 @@ function Host_RequestPersistentStorage() {
 
 /**
  * Writes a SAVEGAME_COMMENT_LENGTH character comment describing the current game
+ * @see WinQuake/host_cmd.c Host_SavegameComment
  */
-function Host_SavegameComment() {
+function hostSavegameComment() {
   // Build comment: levelname padded to 22 chars, then kills:xxx/xxx.
   // QuakeSpasm/Ironwail: fall back to the map name when the level has no
   // message (cl.mapname there; saving needs a local server, so sv.name is
@@ -1880,11 +1933,12 @@ function Host_SavegameComment() {
   return text.replace(/ /g, "_");
 }
 
-function Host_Savegame_f() {
+/** @see WinQuake/host_cmd.c Host_Savegame_f */
+function hostSavegameF() {
   if (cmdState.cmdSource !== srcCommand) return;
   if (localServerForward()) return; // web-only: a server in a Worker
 
-  const refusal = Host_SaveRefusal();
+  const refusal = hostSaveRefusal();
   if (refusal !== null) {
     conPrintf(refusal);
     return;
@@ -1900,7 +1954,7 @@ function Host_Savegame_f() {
     return;
   }
 
-  const dead = Host_SaveDeadRefusal();
+  const dead = hostSaveDeadRefusal();
   if (dead !== null) {
     conPrintf(dead);
     return;
@@ -1916,32 +1970,32 @@ function Host_Savegame_f() {
 
   print("Saving game to %s...\n", name);
 
-  if (Host_StoreSave(name) === false) {
+  if (hostStoreSave(name) === false) {
     conPrintf("ERROR: couldn't save (localStorage full?).\n");
     return;
   }
 
-  if (autosave) Host_PruneAutosaves(name);
+  if (autosave) hostPruneAutosaves(name);
   sv.lastsave = name;
   print("done.\n");
   // an automatic save is not the user's: some browsers prompt
-  if (notify) Host_RequestPersistentStorage();
+  if (notify) hostRequestPersistentStorage();
 }
 
 /**
  * Host_WriteSave, making room if storage is full: an autosave/ save (but
  * name's own) gives way to any other save
  */
-function Host_StoreSave(name: string): boolean {
-  if (Host_WriteSave(name)) return true;
-  Host_PruneAutosaves(name);
-  return Host_WriteSave(name);
+function hostStoreSave(name: string): boolean {
+  if (hostWriteSave(name)) return true;
+  hostPruneAutosaves(name);
+  return hostWriteSave(name);
 }
 
 // Deviation: browser storage holds a few MB and a save is 100-400 KB, so only
 // one autosave/ save is kept, where Ironwail keeps one per map
 /** Removes every autosave/ save but keep's (not the "autosave" slot) */
-function Host_PruneAutosaves(keep: string): void {
+function hostPruneAutosaves(keep: string): void {
   const prefix = SAVE_STORAGE_PREFIX + AUTOSAVE_DIR;
   for (const key of Storage_ListSettingKeys()) {
     if (key.startsWith(prefix) && key !== SAVE_STORAGE_PREFIX + keep) {
@@ -1952,7 +2006,7 @@ function Host_PruneAutosaves(keep: string): void {
 
 // The refusals Host_Savegame_f makes before it looks at its arguments: the
 // message to print, or null if the game can be saved. Host_AutoSave shares them.
-function Host_SaveRefusal() {
+function hostSaveRefusal() {
   if (sv.active === false) return "Not playing a local game.\n";
 
   // Ironwail: a save made with the monsters removed would carry that into
@@ -1968,7 +2022,7 @@ function Host_SaveRefusal() {
   return null;
 }
 
-function Host_SaveDeadRefusal() {
+function hostSaveDeadRefusal() {
   for (let i = 0; i < svs.maxclients; i++) {
     if (
       svs.clients[i] != null && svs.clients[i].active &&
@@ -1982,17 +2036,17 @@ function Host_SaveDeadRefusal() {
 }
 
 // Serializes the game into the slot name. Returns true if it was stored.
-function Host_WriteSave(name: string): boolean {
+function hostWriteSave(name: string): boolean {
   const lines: string[] = [];
 
   lines.push(String(SAVEGAME_VERSION));
-  lines.push(Host_SavegameComment());
+  lines.push(hostSavegameComment());
 
   for (let i = 0; i < NUM_SPAWN_PARMS; i++) {
     lines.push(String(svs.clients[0].spawnParms[i]));
   }
 
-  lines.push(String(server_context.current_skill));
+  lines.push(String(serverContext.currentSkill));
   lines.push(sv.name);
   lines.push(String(sv.time));
 
@@ -2032,16 +2086,16 @@ function Host_WriteSave(name: string): boolean {
 // a save was written. A server in a Worker saves after the event (false
 // here), and its answer writes the record.
 // the map of the autosave this page wrote, "" for none
-let autosave_last_name = "";
+let autosaveLastName = "";
 // the server's record of the moment it saved, for the server half
-let autosave_saved_name = "";
-let autosave_saved_time = -1;
+let autosaveSavedName = "";
+let autosaveSavedTime = -1;
 
-export function Host_AutoSave() {
+export function hostAutoSave() {
   if (web_autosave.value === 0) return false;
 
   // a local game in progress: one client, past signon and spawned, not a demo
-  const clhost = client_host_state.host;
+  const clhost = clientHostState.host;
   if (clhost === null) return false;
   const cls = clhost.cls;
   if (
@@ -2053,13 +2107,13 @@ export function Host_AutoSave() {
   const link = localServerLink();
   if (link !== null) {
     link.autosave((map) => {
-      if (map !== null) Host_AutoSaveWritten(map);
+      if (map !== null) hostAutoSaveWritten(map);
     });
     return false;
   }
 
-  if (Host_AutoSaveServer() !== "written") return false;
-  Host_AutoSaveWritten(sv.name);
+  if (hostAutoSaveServer() !== "written") return false;
+  hostAutoSaveWritten(sv.name);
   return true;
 }
 
@@ -2069,7 +2123,7 @@ export function Host_AutoSave() {
  * already holds this moment (visibilitychange and pagehide both fire), null
  * when the game can't be saved.
  */
-export function Host_AutoSaveServer(): "written" | "same" | null {
+export function hostAutoSaveServer(): "written" | "same" | null {
   if (sv.active !== true || svs.clients.length === 0) {
     return null;
   }
@@ -2077,31 +2131,31 @@ export function Host_AutoSaveServer(): "written" | "same" | null {
     return null;
   }
 
-  if (Host_SaveRefusal() !== null) return null;
-  if (Host_SaveDeadRefusal() !== null) return null;
+  if (hostSaveRefusal() !== null) return null;
+  if (hostSaveDeadRefusal() !== null) return null;
 
   // visibilitychange and pagehide both fire: don't write the same moment twice
-  if (sv.name === autosave_saved_name && sv.time === autosave_saved_time) {
+  if (sv.name === autosaveSavedName && sv.time === autosaveSavedTime) {
     return "same";
   }
 
-  if (Host_StoreSave(AUTOSAVE_SLOT) !== true) return null;
-  Host_RequestPersistentStorage();
+  if (hostStoreSave(AUTOSAVE_SLOT) !== true) return null;
+  hostRequestPersistentStorage();
   // if that took the room of the save death would load, load this newer one
   if (
     sv.lastsave.startsWith(AUTOSAVE_DIR) &&
     Storage_GetSetting(SAVE_STORAGE_PREFIX + sv.lastsave) === null
   ) sv.lastsave = AUTOSAVE_SLOT;
 
-  autosave_saved_name = sv.name;
-  autosave_saved_time = sv.time;
+  autosaveSavedName = sv.name;
+  autosaveSavedTime = sv.time;
   return "written";
 }
 
 /** The autosave slot now holds a game on map: the page's record of it */
-function Host_AutoSaveWritten(map: string): void {
-  autosave_last_name = map;
-  const autosave = Host_Autosave();
+function hostAutoSaveWritten(map: string): void {
+  autosaveLastName = map;
+  const autosave = hostAutosave();
   if (autosave !== null) autosave.Autosave_WriteMeta(Date.now(), map);
 }
 
@@ -2109,16 +2163,16 @@ function Host_AutoSaveWritten(map: string): void {
  * The page is visible again, so the game in memory is the live one: nothing to
  * recover if it is discarded later than this (autosave.ts rules).
  */
-export function Host_AutosaveVisible() {
+export function hostAutosaveVisible() {
   // Only the autosave this page wrote: one left by an earlier page waits
   // for the Continue offer, even if the player switches tabs first
-  const autosave = Host_Autosave();
-  if (autosave_last_name !== "" && autosave !== null) {
+  const autosave = hostAutosave();
+  if (autosaveLastName !== "" && autosave !== null) {
     autosave.Autosave_Consume();
   }
-  autosave_last_name = "";
-  autosave_saved_name = "";
-  autosave_saved_time = -1;
+  autosaveLastName = "";
+  autosaveSavedName = "";
+  autosaveSavedTime = -1;
 }
 
 // Host_MaybeOfferContinue
@@ -2127,13 +2181,13 @@ export function Host_AutosaveVisible() {
 // first page load after an autosave it asks, with the engine's YES/NO prompt
 // (SCR_ModalMessage, which takes touch taps), whether to continue. Yes loads
 // the autosave; either answer consumes it. Rules: autosave.ts.
-let offer_frames = 0;
+let offerFrames = 0;
 
-export function Host_MaybeOfferContinue() {
-  offer_frames++;
+export function hostMaybeOfferContinue() {
+  offerFrames++;
 
   if (web_autosave.value === 0) return true; // autosave is off: offer nothing
-  const autosave = Host_Autosave();
+  const autosave = hostAutosave();
   if (autosave === null) {
     return true;
   }
@@ -2149,10 +2203,10 @@ export function Host_MaybeOfferContinue() {
     metaText: autosave.Autosave_ReadMeta(),
     saveExists: saveExists,
     connected: sv.active === true ||
-      (Host_ClientConnected() && Host_DemoPlayback() === false), // a title demo is not a game
-    dedicated: Host_Dedicated(),
+      (hostClientConnected() && hostDemoPlayback() === false), // a title demo is not a game
+    dedicated: hostDedicated(),
     modalActive: keyModalActive(),
-    ready: offer_frames > 3, // the config and the title demo have started
+    ready: offerFrames > 3, // the config and the title demo have started
   });
 
   if (decision === "wait") return false;
@@ -2165,18 +2219,22 @@ export function Host_MaybeOfferContinue() {
     if (yes !== true) return;
 
     keyState.keyDest = key_game;
-    SCR_BeginLoadingPlaque();
+    scrBeginLoadingPlaque();
     cbufAddText("load " + autosave.AUTOSAVE_SLOT + "\n");
   });
   return true;
 }
 
-/** Ironwail host_cmd.c Host_InvalidateSave */
-function Host_InvalidateSave(name: string): void {
+/**
+ * Ironwail host_cmd.c Host_InvalidateSave
+ * @see Ironwail Quake/host_cmd.c Host_InvalidateSave
+ */
+function hostInvalidateSave(name: string): void {
   if (sv.lastsave === name) sv.lastsave = "";
 }
 
-function Host_Loadgame_f() {
+/** @see WinQuake/host_cmd.c Host_Loadgame_f */
+function hostLoadgameF() {
   if (cmdState.cmdSource !== srcCommand) return;
 
   if (cmdArgc() !== 2) {
@@ -2191,7 +2249,7 @@ function Host_Loadgame_f() {
     cvarSetValue(nomonsters.name, 0);
   }
 
-  const clhost = client_host_state.host;
+  const clhost = clientHostState.host;
   if (clhost !== null) clhost.cls.demonum = -1; // stop demo loop in case this fails
 
   const name = cmdArgv(1);
@@ -2204,7 +2262,7 @@ function Host_Loadgame_f() {
 
   if (saveData == null) {
     conPrintf("ERROR: couldn't open.\n");
-    Host_InvalidateSave(name);
+    hostInvalidateSave(name);
     return;
   }
 
@@ -2220,7 +2278,7 @@ function Host_Loadgame_f() {
   const version = parseInt(nextLine());
   if (version !== SAVEGAME_VERSION) {
     conPrintf("Savegame is version %i, not %i\n", version, SAVEGAME_VERSION);
-    Host_InvalidateSave(name);
+    hostInvalidateSave(name);
     return;
   }
 
@@ -2246,7 +2304,7 @@ function Host_Loadgame_f() {
     // untrusted and checked as a server's would be before it reaches a URL
     if (!URLCfg_MapPathIsSafe(mapfilename)) {
       conPrintf("Savegame has a bad map name: %s\n", mapname);
-      Host_InvalidateSave(name);
+      hostInvalidateSave(name);
       return;
     }
     conPrintf("Fetching %s...\n", mapfilename);
@@ -2264,7 +2322,7 @@ function Host_Loadgame_f() {
   if (clhost !== null) clhost.clDisconnect();
 
   if (link !== null) {
-    Host_SpawnInWorker(link, mapfilename, {
+    hostSpawnInWorker(link, mapfilename, {
       key: SAVE_STORAGE_PREFIX + name,
       value: saveData,
     });
@@ -2295,7 +2353,7 @@ function Host_Loadgame_f() {
   while (parser.next()) {
     if (parser.token.length === 0) break; // end of file
     if (parser.token !== "{") {
-      server_context.Host_Error("First token isn't a brace"); // id: Sys_Error; Ironwail's Host_Error
+      serverContext.hostError("First token isn't a brace"); // id: Sys_Error; Ironwail's Host_Error
     }
 
     if (entnum === -1) {
@@ -2327,14 +2385,15 @@ function Host_Loadgame_f() {
     svs.clients[0].spawnParms[i] = spawnParms[i];
   }
 
-  if (Host_Dedicated() === false) {
+  if (hostDedicated() === false) {
     clhost!.clEstablishConnection("local");
-    Host_Reconnect_f();
+    hostReconnectF();
   }
 }
 
-function Host_Startdemos_f() {
-  if (Host_Dedicated()) {
+/** @see WinQuake/host_cmd.c Host_Startdemos_f */
+function hostStartdemosF() {
+  if (hostDedicated()) {
     if (!sv.active) {
       cbufAddText("map start\n");
     }
@@ -2349,7 +2408,7 @@ function Host_Startdemos_f() {
 
   conPrintf("%i demo(s) in loop\n", c);
 
-  const clhost = client_host_state.host;
+  const clhost = clientHostState.host;
   const cls = clhost!.cls;
 
   for (let i = 1; i < c + 1; i++) {
@@ -2364,11 +2423,12 @@ function Host_Startdemos_f() {
   }
 }
 
-function Host_Demos_f() {
-  if (Host_Dedicated()) {
+/** @see WinQuake/host_cmd.c Host_Demos_f */
+function hostDemosF() {
+  if (hostDedicated()) {
     return;
   }
-  const clhost = client_host_state.host;
+  const clhost = clientHostState.host;
   if (clhost!.cls.demonum === -1) {
     clhost!.cls.demonum = 1;
   }
@@ -2376,11 +2436,12 @@ function Host_Demos_f() {
   clhost!.clNextDemo();
 }
 
-function Host_Stopdemo_f() {
-  if (Host_Dedicated()) {
+/** @see WinQuake/host_cmd.c Host_Stopdemo_f */
+function hostStopdemoF() {
+  if (hostDedicated()) {
     return;
   }
-  const clhost = client_host_state.host;
+  const clhost = clientHostState.host;
   if (!clhost!.cls.demoplayback) {
     return;
   }
@@ -2391,8 +2452,9 @@ function Host_Stopdemo_f() {
 /**
  * C also prints the build time ("Exe: " __TIME__ " " __DATE__). The port has
  * no build step that could stamp one, so that line is left out.
+ * @see WinQuake/host_cmd.c Host_Version_f
  */
-export function Host_Version_f() {
+export function hostVersionF() {
   conPrintf("Version " + VERSION.toFixed(2) + "\n");
 }
 
@@ -2413,7 +2475,8 @@ export function FindViewthing() {
   return null;
 }
 
-export function Host_Viewmodel_f() {
+/** @see WinQuake/host_cmd.c Host_Viewmodel_f */
+export function hostViewmodelF() {
   const e = FindViewthing();
   if (e === null) {
     return;
@@ -2426,16 +2489,17 @@ export function Host_Viewmodel_f() {
   }
 
   e.v.frame = 0;
-  const clhost = client_host_state.host;
+  const clhost = clientHostState.host;
   if (clhost !== null) clhost.cl.modelPrecache[Math.trunc(e.v.modelindex)] = m;
 }
 
-export function Host_Viewframe_f() {
+/** @see WinQuake/host_cmd.c Host_Viewframe_f */
+export function hostViewframeF() {
   const e = FindViewthing();
   if (e === null) {
     return;
   }
-  const m = Host_ViewthingModel(e)!; // as C reads the empty slot
+  const m = hostViewthingModel(e)!; // as C reads the empty slot
 
   let f = parseInt(cmdArgv(1), 10) || 0; // atoi
   if (f >= m.numframes) {
@@ -2447,8 +2511,8 @@ export function Host_Viewframe_f() {
 
 // cl.modelPrecache[e.v.modelindex]; null with no client, which the
 // commands below dereference as C dereferences the empty slot
-function Host_ViewthingModel(e: Edict): model_t | null {
-  const clhost = client_host_state.host;
+function hostViewthingModel(e: Edict): model_t | null {
+  const clhost = clientHostState.host;
   return clhost !== null ?
     clhost.cl.modelPrecache[Math.trunc(e.v.modelindex)] :
     null;
@@ -2473,12 +2537,13 @@ function PrintFrameName(m: model_t, frame: number): void {
   conPrintf("frame %i: %s\n", frame, pframedesc.name);
 }
 
-export function Host_Viewnext_f() {
+/** @see WinQuake/host_cmd.c Host_Viewnext_f */
+export function hostViewnextF() {
   const e = FindViewthing();
   if (e === null) {
     return;
   }
-  const m = Host_ViewthingModel(e)!; // as C reads the empty slot
+  const m = hostViewthingModel(e)!; // as C reads the empty slot
 
   e.v.frame = e.v.frame + 1;
   if (e.v.frame >= m.numframes) {
@@ -2488,13 +2553,14 @@ export function Host_Viewnext_f() {
   PrintFrameName(m, e.v.frame);
 }
 
-export function Host_Viewprev_f() {
+/** @see WinQuake/host_cmd.c Host_Viewprev_f */
+export function hostViewprevF() {
   const e = FindViewthing();
   if (e === null) {
     return;
   }
 
-  const m = Host_ViewthingModel(e)!; // as C reads the empty slot
+  const m = hostViewthingModel(e)!; // as C reads the empty slot
 
   e.v.frame = e.v.frame - 1;
   if (e.v.frame < 0) {
@@ -2512,77 +2578,79 @@ export function Host_Viewprev_f() {
  * files under tactile/. Registered so a mod that re-enables those lines gets
  * silence instead of "Unknown command"; it ignores its arguments.
  */
-function Host_Vibrate_f() {
+function hostVibrateF() {
 }
 
-function Host_PreSpawn_f() {
+/** @see WinQuake/host_cmd.c Host_PreSpawn_f */
+function hostPreSpawnF() {
   if (cmdState.cmdSource === srcCommand) {
     conPrintf("prespawn is not valid from the console\n");
     return;
   }
 
-  const host_client = Host_CommandClient();
-  if (host_client.spawned) {
+  const hostClient = hostCommandClient();
+  if (hostClient.spawned) {
     conPrintf("prespawn not valid -- allready spawned\n");
     return;
   }
 
   // johnfitz/Ironwail: SV_SendClientMessages sends the signon buffers,
   // one per message, then svc_signonnum 2
-  host_client.sendsignon = PRESPAWN_SIGNONBUFS;
-  host_client.signonidx = 0;
-  host_client.particleidx = 1;
+  hostClient.sendsignon = PRESPAWN_SIGNONBUFS;
+  hostClient.signonidx = 0;
+  hostClient.particleidx = 1;
 }
 
-function Host_Spawn_f() {
+/** @see WinQuake/host_cmd.c Host_Spawn_f */
+function hostSpawnF() {
   if (cmdState.cmdSource === srcCommand) {
     conPrintf("spawn is not valid from the console\n");
     return;
   }
 
-  const host_client = Host_CommandClient();
-  if (host_client.spawned) {
+  const hostClient = hostCommandClient();
+  if (hostClient.spawned) {
     conPrintf("Spawn not valid -- allready spawned\n");
     return;
   }
 
   // run the entrance script
-  host_client.knowntoqc = true; // QSS Host_Spawn_f
+  hostClient.knowntoqc = true; // QSS Host_Spawn_f
   if (sv.loadgame) {
     // loaded games are fully inited allready
     // if this is the last client to be connected, unpause
     sv.paused = false;
   } else {
     // set up the edict
-    const ent = host_client.edict!;
+    const ent = hostClient.edict!;
 
     // clear entity fields (C does: memset(&ent->v, 0, progs->entityfields * 4))
     ent.clearFields();
 
     // set key fields after clearing
     const colormap = NUM_FOR_EDICT(ent);
-    const team = (host_client.colors & 15) + 1;
+    const team = (hostClient.colors & 15) + 1;
     ent.v.colormap = colormap;
     ent.v.team = team;
-    ent.v.netname = edNewString(host_client.name);
+    ent.v.netname = edNewString(hostClient.name);
 
     // copy spawn parms out of the Client
     if (qcvm.prGlobalStruct) {
       for (let i = 0; i < NUM_SPAWN_PARMS; i++) {
-        qcvm.prGlobalStruct[prParmKey(i)] = host_client.spawnParms[i];
+        qcvm.prGlobalStruct[prParmKey(i)] = hostClient.spawnParms[i];
       }
 
       // call the spawn function
       qcvm.prGlobalStruct.time = sv.time;
-      qcvm.prGlobalStruct.self = EDICT_TO_PROG(host_state.sv_player!);
+      qcvm.prGlobalStruct.self = EDICT_TO_PROG(hostState.svPlayer!);
       prExecuteProgram(qcvm.prGlobalStruct.ClientConnect);
 
       if (
         (Sys_FloatTime() -
-          host_client.netconnection!.connecttime) <=
+          hostClient.netconnection!.connecttime) <=
           sv.time
       ) {
-        Sys_Printf("%s entered the game\n", host_client.name);
+        Sys_Printf("%s entered the game\n", hostClient.name);
       }
 
       prExecuteProgram(qcvm.prGlobalStruct.PutClientInServer);
@@ -2590,58 +2658,58 @@ function Host_Spawn_f() {
   }
 
   // send all current names, colors, and frag counts
-  szClear(host_client.message);
+  szClear(hostClient.message);
 
   // send time of update
-  msgWriteByte(host_client.message, svc_time);
-  msgWriteFloat(host_client.message, sv.time);
+  msgWriteByte(hostClient.message, svc_time);
+  msgWriteFloat(hostClient.message, sv.time);
 
   for (let i = 0; i < svs.maxclients; i++) {
     const client = svs.clients[i];
-    msgWriteByte(host_client.message, svc_updatename);
-    msgWriteByte(host_client.message, i);
-    msgWriteString(host_client.message, client.name);
-    msgWriteByte(host_client.message, svc_updatefrags);
-    msgWriteByte(host_client.message, i);
-    msgWriteShort(host_client.message, client.oldFrags);
-    msgWriteByte(host_client.message, svc_updatecolors);
-    msgWriteByte(host_client.message, i);
-    msgWriteByte(host_client.message, client.colors);
+    msgWriteByte(hostClient.message, svc_updatename);
+    msgWriteByte(hostClient.message, i);
+    msgWriteString(hostClient.message, client.name);
+    msgWriteByte(hostClient.message, svc_updatefrags);
+    msgWriteByte(hostClient.message, i);
+    msgWriteShort(hostClient.message, client.oldFrags);
+    msgWriteByte(hostClient.message, svc_updatecolors);
+    msgWriteByte(hostClient.message, i);
+    msgWriteByte(hostClient.message, client.colors);
   }
 
   // send all current light styles
   for (let i = 0; i < MAX_LIGHTSTYLES; i++) {
-    msgWriteByte(host_client.message, svc_lightstyle);
-    msgWriteByte(host_client.message, i);
-    msgWriteString(host_client.message, sv.lightstyles[i] || "");
+    msgWriteByte(hostClient.message, svc_lightstyle);
+    msgWriteByte(hostClient.message, i);
+    msgWriteString(hostClient.message, sv.lightstyles[i] || "");
   }
 
   // send some stats
-  msgWriteByte(host_client.message, svc_updatestat);
-  msgWriteByte(host_client.message, STAT_TOTALSECRETS);
+  msgWriteByte(hostClient.message, svc_updatestat);
+  msgWriteByte(hostClient.message, STAT_TOTALSECRETS);
   msgWriteLong(
-    host_client.message,
+    hostClient.message,
     qcvm.prGlobalStruct ? qcvm.prGlobalStruct.total_secrets : 0,
   );
 
-  msgWriteByte(host_client.message, svc_updatestat);
-  msgWriteByte(host_client.message, STAT_TOTALMONSTERS);
+  msgWriteByte(hostClient.message, svc_updatestat);
+  msgWriteByte(hostClient.message, STAT_TOTALMONSTERS);
   msgWriteLong(
-    host_client.message,
+    hostClient.message,
     qcvm.prGlobalStruct ? qcvm.prGlobalStruct.total_monsters : 0,
   );
 
-  msgWriteByte(host_client.message, svc_updatestat);
-  msgWriteByte(host_client.message, STAT_SECRETS);
+  msgWriteByte(hostClient.message, svc_updatestat);
+  msgWriteByte(hostClient.message, STAT_SECRETS);
   msgWriteLong(
-    host_client.message,
+    hostClient.message,
     qcvm.prGlobalStruct ? qcvm.prGlobalStruct.found_secrets : 0,
   );
 
-  msgWriteByte(host_client.message, svc_updatestat);
-  msgWriteByte(host_client.message, STAT_MONSTERS);
+  msgWriteByte(hostClient.message, svc_updatestat);
+  msgWriteByte(hostClient.message, STAT_MONSTERS);
   msgWriteLong(
-    host_client.message,
+    hostClient.message,
     qcvm.prGlobalStruct ? qcvm.prGlobalStruct.killed_monsters : 0,
   );
 
@@ -2653,36 +2721,37 @@ function Host_Spawn_f() {
   // Ironwail: a loaded game sends the view angles. The model's angles have
   // the pitch negated and divided by 3 (SV_ClientThink), so id's C left the
   // view pitched the wrong way after a load.
-  const ent = EDICT_NUM(1 + svs.clients.indexOf(host_client));
-  msgWriteByte(host_client.message, svc_setangle);
+  const ent = EDICT_NUM(1 + svs.clients.indexOf(hostClient));
+  msgWriteByte(hostClient.message, svc_setangle);
   for (let i = 0; i < 2; i++) {
     msgWriteAngle(
-      host_client.message,
+      hostClient.message,
       sv.loadgame ? ent.v.v_angle[i] : ent.v.angles[i],
     );
   }
-  msgWriteAngle(host_client.message, 0);
+  msgWriteAngle(hostClient.message, 0);
 
   svWriteClientdataToMessage(
-    host_state.sv_player!,
-    host_client.message,
+    hostState.svPlayer!,
+    hostClient.message,
   );
 
-  msgWriteByte(host_client.message, svc_signonnum);
-  msgWriteByte(host_client.message, 3);
-  host_client.sendsignon = PRESPAWN_FLUSH;
+  msgWriteByte(hostClient.message, svc_signonnum);
+  msgWriteByte(hostClient.message, 3);
+  hostClient.sendsignon = PRESPAWN_FLUSH;
 }
 
-function Host_Begin_f() {
+/** @see WinQuake/host_cmd.c Host_Begin_f */
+function hostBeginF() {
   if (cmdState.cmdSource === srcCommand) {
     conPrintf("begin is not valid from the console\n");
     return;
   }
 
-  Host_CommandClient().spawned = true;
+  hostCommandClient().spawned = true;
 }
 
 INPUT_RegisterPort({
-  hostAutoSave: Host_AutoSave,
-  hostAutosaveVisible: Host_AutosaveVisible,
+  hostAutoSave,
+  hostAutosaveVisible,
 });

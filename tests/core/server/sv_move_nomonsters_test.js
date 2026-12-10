@@ -29,7 +29,7 @@ import {
   svNewChaseDir,
 } from "../../../src/core/server/sv_move.ts";
 import { svClientThink } from "../../../src/core/server/sv_user.ts";
-import { server_context } from "../../../src/core/host/server_context.ts";
+import { serverContext } from "../../../src/core/host/server_context.ts";
 import { SV_TestState } from "../../support/sv_test_state.js";
 
 function axisPlane(type, dist) {
@@ -89,7 +89,7 @@ function withLedgeWorld(below, fn) {
   world.v.movetype = MOVETYPE_PUSH;
   world.v.modelindex = 1;
 
-  const oldProgsSV = server_context.sv;
+  const oldProgsSV = serverContext.sv;
   const restore = SV_TestState({
     sv: {
       edicts: edicts,
@@ -104,7 +104,7 @@ function withLedgeWorld(below, fn) {
     user: { vCalcRoll: () => 0 },
   });
   try {
-    server_context.sv = sv;
+    serverContext.sv = sv;
     svClearWorld();
 
     const other = edicts[2];
@@ -118,7 +118,7 @@ function withLedgeWorld(below, fn) {
     fn(edicts[1]);
   } finally {
     restore();
-    server_context.sv = oldProgsSV;
+    serverContext.sv = oldProgsSV;
     svClearWorld();
   }
 }
@@ -137,11 +137,11 @@ function checkBottomAt(origin, below) {
 
 Deno.test("SV_NewChaseDir compares whole units, so near-equal axes don't swap", () => {
   const oldRandom = Math.random;
-  const oldChangeYaw = server_context.pfChangeyaw;
+  const oldChangeYaw = serverContext.pfChangeyaw;
   let yaw = null;
   withLedgeWorld(false, (monster) => {
     Math.random = () => 0;
-    server_context.pfChangeyaw = () => {};
+    serverContext.pfChangeyaw = () => {};
     try {
       placeBox(monster, [200, 0, 200], MONSTER_MINS, MONSTER_MAXS);
       monster.v.solid = SOLID_SLIDEBOX;
@@ -156,7 +156,7 @@ Deno.test("SV_NewChaseDir compares whole units, so near-equal axes don't swap", 
       yaw = monster.v.ideal_yaw;
     } finally {
       Math.random = oldRandom;
-      server_context.pfChangeyaw = oldChangeYaw;
+      serverContext.pfChangeyaw = oldChangeYaw;
     }
   });
   // 100.8 against 100.2 truncates to 100 against 100: x is still tried first

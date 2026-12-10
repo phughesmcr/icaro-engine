@@ -17,7 +17,7 @@ import { cl, cls, SIGNONS } from "../../src/core/client/client.ts";
 import { cbufAddText } from "../../src/core/console/cmd.ts";
 import { cvarFindVar, cvarSet } from "../../src/core/console/cvar.ts";
 import { localServer } from "../../src/core/host/local_server.ts";
-import { Host_AutoSave } from "../../src/core/host/host_cmd.ts";
+import { hostAutoSave } from "../../src/core/host/host_cmd.ts";
 import { STAT_HEALTH } from "../../src/core/common/engine_defs.ts";
 import { AUTOSAVE_META_KEY } from "../../src/platform/browser/autosave.ts";
 import { sv } from "../../src/core/server/server.ts";
@@ -144,7 +144,7 @@ Deno.test("a server in a Worker runs single player for the page's client", async
     let frame = 0;
     await framesUntil(
       () => {
-        if (frame++ % 20 === 0 && cls.signon === SIGNONS) Host_AutoSave();
+        if (frame++ % 20 === 0 && cls.signon === SIGNONS) hostAutoSave();
         return Storage_GetSetting(AUTOSAVE_META_KEY) !== null;
       },
       1000,

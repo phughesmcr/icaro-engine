@@ -28,7 +28,7 @@ import {
   ev_vector,
 } from "../src/core/progs/pr_comp.ts";
 import { sv, svCustomstats, svs } from "../src/core/server/server.ts";
-import { server_context } from "../src/core/host/server_context.ts";
+import { serverContext } from "../src/core/host/server_context.ts";
 import {
   MAX_CL_STATS,
   STAT_ITEMS,
@@ -257,9 +257,9 @@ Deno.test("custom stats: an entity stat that names no edict is a Host_Error", ()
   const ofs = field("enemy");
   const ints = sv.edicts[1]._intView;
   const oldEnemy = ints[ofs];
-  const oldHostError = server_context.Host_Error;
+  const oldHostError = serverContext.hostError;
   const errors = [];
-  server_context.Host_Error = (message) => {
+  serverContext.hostError = (message) => {
     errors.push(message);
     throw new Error(message);
   };
@@ -271,7 +271,7 @@ Deno.test("custom stats: an entity stat that names no edict is a Host_Error", ()
   } catch (_) {
     // the frame ends with the Host_Error
   } finally {
-    server_context.Host_Error = oldHostError;
+    serverContext.hostError = oldHostError;
     ints[ofs] = oldEnemy;
     svCustomstats.length = 0;
   }

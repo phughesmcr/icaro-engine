@@ -36,7 +36,7 @@ import {
   key_menu,
   keyEvent,
 } from "../../../src/core/keys/keys.ts";
-import { Host_WriteConfiguration } from "../../../src/core/host/host.ts";
+import { hostWriteConfiguration } from "../../../src/core/host/host.ts";
 import { keyState } from "../../../src/core/keys/key_state.ts";
 import { OP_ADD_F, OP_DONE } from "../../../src/core/progs/pr_comp.ts";
 import { clQcvm } from "../../../src/core/progs/progs_state.ts";
@@ -391,7 +391,7 @@ Deno.test("icaro: a config saved under Quake's module runs, and Quake's settings
     cbufExecute();
     assertEqual(/unknown/i.test(lines.join("")), false, lines.join(""));
     assertEqual(cvarFindVar("volume").value, 0.25, "a setting both have");
-    assertEqual(Host_WriteConfiguration(), true, "saved");
+    assertEqual(hostWriteConfiguration(), true, "saved");
     const config = localStorage.getItem("quake_config");
     assert(config.includes('bind "1" "impulse 1"'), "Quake's key");
     assertEqual(localStorage.getItem("quake_cvar_hudstyle"), "2", "hudstyle");

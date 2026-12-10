@@ -44,7 +44,7 @@ import {
   cbufExecute,
   cbufIsEmpty,
 } from "../../../src/core/console/cmd.ts";
-import { Host_SetConfigDoneCallback } from "../../../src/core/host/host.ts";
+import { hostSetConfigDoneCallback } from "../../../src/core/host/host.ts";
 import { Products_Set } from "../../../src/platform/ports/products_port.ts";
 import { quakeProducts } from "../../../src/games/quake/products.ts";
 
@@ -398,7 +398,7 @@ Deno.test("Host_SetConfigDoneCallback runs once the command buffer drains", () =
   assert(cbufIsEmpty(), "startup configs ran");
   let calls = 0;
   cbufAddText("wait\necho url_config_test\n");
-  Host_SetConfigDoneCallback(() => calls++);
+  hostSetConfigDoneCallback(() => calls++);
   headless_frame(); // stops at the wait
   assertJson(calls, 0, "not while text waits");
   headless_frame();

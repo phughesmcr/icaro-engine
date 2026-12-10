@@ -51,7 +51,7 @@ import {
   clQuantizeAngle,
   PlayerState,
 } from "../../../src/core/client/cl_pred.ts";
-import { host_state, host_timing } from "../../../src/core/host/host_state.ts";
+import { hostState, hostTiming } from "../../../src/core/host/host_state.ts";
 import { msgState } from "../../../src/core/common/msg_state.ts";
 
 // Synthetic map, in world units:
@@ -371,8 +371,8 @@ function qcPlayerJump(ent) {
 // with id1's PlayerPreThink reduced to its movement (WaterMove's drag,
 // checkWaterJump, PlayerJump).
 function serverFrame(ent, viewangles, move, buttons, dt) {
-  host_timing.host_frametime = dt;
-  host_state.sv_player = ent;
+  hostTiming.hostFrametime = dt;
+  hostState.svPlayer = ent;
 
   for (let i = 0; i < 3; i++) {
     ent.v.v_angle[i] = netAngle(viewangles[i]);

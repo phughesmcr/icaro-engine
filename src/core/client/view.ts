@@ -78,7 +78,7 @@ const scr_ofsy = new Cvar("scr_ofsy", "0", false);
 const scr_ofsz = new Cvar("scr_ofsz", "0", false);
 
 import { cl_rollangle, cl_rollspeed, vCalcRoll } from "../common/v_roll.ts";
-import { host_state, host_timing } from "../host/host_state.ts";
+import { hostState, hostTiming } from "../host/host_state.ts";
 
 // Ironwail view.c and gl_screen.c archive cl_bob, the gl_cshiftpercent cvars,
 // cl_rollangle and fov; id and QuakeSpasm do not
@@ -246,7 +246,7 @@ export function vCalcBob(): number {
     return _bob;
   }
 
-  _bobtime += host_timing.host_frametime;
+  _bobtime += hostTiming.hostFrametime;
   let cycle = _bobtime -
     ((_bobtime / cl_bobcycle.value) | 0) * cl_bobcycle.value;
   cycle /= cl_bobcycle.value;
@@ -365,7 +365,7 @@ export function vStopPitchDrift(): void {
  * @see WinQuake/view.c V_DriftPitch
  */
 function vDriftPitch() {
-  if (host_state.noclip_anglehack || !cl.onground || cls.demoplayback) {
+  if (hostState.noclipAnglehack || !cl.onground || cls.demoplayback) {
     cl.driftmove = 0;
     cl.pitchvel = 0;
     return;
@@ -376,7 +376,7 @@ function vDriftPitch() {
     if (Math.abs(cl.cmd.forwardmove) < cl_forwardspeed.value) {
       cl.driftmove = 0;
     } else {
-      cl.driftmove += host_timing.host_frametime;
+      cl.driftmove += hostTiming.hostFrametime;
     }
 
     // Ironwail: only with lookspring, since freelook stops the drift only
@@ -395,8 +395,8 @@ function vDriftPitch() {
     return;
   }
 
-  let move = host_timing.host_frametime * cl.pitchvel;
-  cl.pitchvel += host_timing.host_frametime * v_centerspeed.value;
+  let move = hostTiming.hostFrametime * cl.pitchvel;
+  cl.pitchvel += hostTiming.hostFrametime * v_centerspeed.value;
 
   if (delta > 0) {
     if (move > delta) {
@@ -666,13 +666,13 @@ export function vUpdatePalette(): void {
   }
 
   // drop the damage value
-  cl.cshifts[CSHIFT_DAMAGE].percent -= host_timing.host_frametime * 150;
+  cl.cshifts[CSHIFT_DAMAGE].percent -= hostTiming.hostFrametime * 150;
   if (cl.cshifts[CSHIFT_DAMAGE].percent <= 0) {
     cl.cshifts[CSHIFT_DAMAGE].percent = 0;
   }
 
   // drop the bonus value
-  cl.cshifts[CSHIFT_BONUS].percent -= host_timing.host_frametime * 100;
+  cl.cshifts[CSHIFT_BONUS].percent -= hostTiming.hostFrametime * 100;
   if (cl.cshifts[CSHIFT_BONUS].percent <= 0) {
     cl.cshifts[CSHIFT_BONUS].percent = 0;
   }
@@ -718,7 +718,7 @@ function calcGunAngle() {
   if (pitch < -10) {
     pitch = -10;
   }
-  const move = host_timing.host_frametime * 20;
+  const move = hostTiming.hostFrametime * 20;
   if (yaw > _gunOldyaw) {
     if (_gunOldyaw + move < yaw) {
       yaw = _gunOldyaw + move;
@@ -813,7 +813,7 @@ export function vCalcViewRoll(): void {
       r_refdef.viewangles[PITCH] += vDmgTime / v_kicktime.value * vDmgPitch;
     }
 
-    vDmgTime -= host_timing.host_frametime;
+    vDmgTime -= hostTiming.hostFrametime;
   }
 
   if (xr === false && cl.stats[STAT_HEALTH] <= 0) {
@@ -862,7 +862,7 @@ let _oldz = 0;
  * process runs the server, else PF_NOCLIP from its last svc_playerinfo.
  */
 function vInNoclip() {
-  if (host_state.noclip_anglehack) {
+  if (hostState.noclipAnglehack) {
     return true;
   }
 
@@ -1143,5 +1143,5 @@ export function vInit(): void {
 
 INPUT_RegisterPort({
   vStopPitchDrift,
-  noclipAngleHack: () => host_state.noclip_anglehack,
+  noclipAngleHack: () => hostState.noclipAnglehack,
 });

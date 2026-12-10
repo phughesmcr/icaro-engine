@@ -14,9 +14,9 @@
 
 import { COM_EnsureFile } from "../../src/core/pak/pak.ts";
 import { cmdInit } from "../../src/core/console/cmd.ts";
-import { Host_InitCommands } from "../../src/core/host/host_cmd.ts";
+import { hostInitCommands } from "../../src/core/host/host_cmd.ts";
 import { quakeGame } from "../../src/games/quake/game.ts";
-import { server_context } from "../../src/core/host/server_context.ts";
+import { serverContext } from "../../src/core/host/server_context.ts";
 import { campaign, horde, sv_cheats } from "../../src/core/host/host.ts";
 import { cvarRegisterVariable } from "../../src/core/console/cvar.ts";
 import { prInit } from "../../src/core/progs/pr_edict.ts";
@@ -54,7 +54,7 @@ import {
   R_InitTextures,
 } from "../../src/core/model/model.ts";
 import { GD_BENCH_MAPS } from "../../gamedata/game_data.ts";
-import { host_state, host_timing } from "../../src/core/host/host_state.ts";
+import { hostState, hostTiming } from "../../src/core/host/host_state.ts";
 import { qcvm } from "../../src/core/progs/progs_state.ts";
 import { msgState } from "../../src/core/common/msg_state.ts";
 import { arg, median, mulberry32 } from "./args.js";
@@ -74,9 +74,9 @@ globalThis.__ICARO_QUIET_LOGS = true;
 console.log = () => {};
 
 await bench_mount(args, () => {
-  server_context.game = quakeGame;
+  serverContext.game = quakeGame;
   cmdInit(quakeGame.defaultCfg);
-  Host_InitCommands(quakeGame);
+  hostInitCommands(quakeGame);
   prInit(quakeGame.progs);
   Mod_Init();
   R_InitTextures();
@@ -226,7 +226,7 @@ function connectClients() {
       impulse: 0,
       msec: 0,
     };
-    host_state.host_client = client;
+    hostState.hostClient = client;
     const ent = client.edict;
     ent.clearFields();
     ent.v.colormap = i + 1;
@@ -429,7 +429,7 @@ for (const spec of MAPS) {
     if (sv.active !== true) {
       throw new Error("could not spawn " + map);
     }
-    host_timing.host_frametime = 0.1;
+    hostTiming.hostFrametime = 0.1;
 
     connectClients();
     placeClients();

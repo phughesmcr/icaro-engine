@@ -82,7 +82,7 @@ import {
 } from "../core/pak/pak.ts";
 import { type ServerWorker, ServerWorker_Start } from "./server_worker_link.ts";
 import type { SW_Mount } from "./server_worker_protocol.ts";
-import { Host_Frame, Host_Init } from "../core/host/host.ts";
+import { hostFrame, hostInit } from "../core/host/host.ts";
 import { clHostRegister } from "../core/client/cl_host.ts";
 import type { GameChoice } from "../core/game/game_module.ts";
 import { cbufAddText } from "../core/console/cmd.ts";
@@ -135,7 +135,7 @@ import {
   GD_PAK_PATH,
   GD_PAK_SEQUENCE,
 } from "../../gamedata/game_data.ts";
-import { host_timing } from "../core/host/host_state.ts";
+import { hostTiming } from "../core/host/host_state.ts";
 
 // One host frame per 72 Hz game tick. The margin keeps a frame whose summed
 // realtime came out a rounding error short of 1/72 from being skipped (with
@@ -535,7 +535,7 @@ export async function headless_init(
     headless_serverworker = serverWorker;
   }
 
-  await Host_Init(
+  await hostInit(
     { argv, argc: argv.length, basedir: "" },
     game,
     clhost,
@@ -552,9 +552,9 @@ export async function headless_init(
  * 1/host_maxfps); the time still counts toward the next frame.
  */
 export function headless_frame(dt = HEADLESS_FRAMETIME): boolean {
-  const before = host_timing.host_framecount;
-  Host_Frame(dt);
-  return host_timing.host_framecount !== before;
+  const before = hostTiming.hostFramecount;
+  hostFrame(dt);
+  return hostTiming.hostFramecount !== before;
 }
 
 const _nextTask = () => new Promise((resolve) => setTimeout(resolve, 0));

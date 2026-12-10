@@ -11,7 +11,7 @@ import {
   cvarFindVar,
   cvarRegisterVariable,
 } from "../../../core/console/cvar.ts";
-import { host_timing } from "../../../core/host/host_state.ts";
+import { hostTiming } from "../../../core/host/host_state.ts";
 import {
   K_DOWNARROW,
   K_ESCAPE,
@@ -372,7 +372,7 @@ export function M_TouchInput(
   // answers it and other taps do nothing. Taps right after the dialog
   // opens are ignored, so a double click on "New Game" can't confirm it.
   if (keyModalActive()) {
-    if (host_timing.realtime - menu_state.m_modal_time < MODAL_TOUCH_DELAY) {
+    if (hostTiming.realtime - menu_state.m_modal_time < MODAL_TOUCH_DELAY) {
       return;
     }
 

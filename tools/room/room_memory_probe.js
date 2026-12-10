@@ -43,9 +43,9 @@ const { COM_AddPakSequence, COM_EnsureFile, COM_SetLazyPakSize } = await import(
   "../../src/core/pak/pak.ts"
 );
 const { cbufInit, cmdInit } = await import("../../src/core/console/cmd.ts");
-const { Host_InitCommands } = await import("../../src/core/host/host_cmd.ts");
+const { hostInitCommands } = await import("../../src/core/host/host_cmd.ts");
 const { quakeGame } = await import("../../src/games/quake/game.ts");
-const { server_context } = await import(
+const { serverContext } = await import(
   "../../src/core/host/server_context.ts"
 );
 const { campaign, horde, sv_cheats } = await import(
@@ -73,11 +73,11 @@ sample("engine modules imported");
 const quiet = console.log;
 console.log = () => {};
 comInitArgv(["game_server"]);
-server_context.game = quakeGame;
+serverContext.game = quakeGame;
 memoryInit();
 cbufInit();
 cmdInit(quakeGame.defaultCfg);
-Host_InitCommands(quakeGame);
+hostInitCommands(quakeGame);
 // as game_server.ts: no client assets (no ClientHost is installed, so the
 // host already runs as a dedicated server)
 Mod_SetLoadClientAssets(false);

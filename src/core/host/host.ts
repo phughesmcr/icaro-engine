@@ -99,18 +99,18 @@ import {
   teamplay,
   timelimit,
 } from "../server/server.ts";
-import { server_context } from "./server_context.ts";
+import { serverContext } from "./server_context.ts";
 import { svBroadcastPrintf } from "../server/sv_send.ts";
 import {
   ca_connected,
   ca_disconnected,
-  client_host_state,
   type ClientHost,
+  clientHostState,
 } from "./client_host.ts";
 import type { GameModule } from "../game/game_module.ts";
 import { game_client_state } from "../game/game_client.ts";
-import { Host_InitCommands, Host_MaybeOfferContinue } from "./host_cmd.ts";
-import { host_state, host_timing, type quakeparms_t } from "./host_state.ts";
+import { hostInitCommands, hostMaybeOfferContinue } from "./host_cmd.ts";
+import { hostState, hostTiming, type QuakeParms } from "./host_state.ts";
 import {
   clQcvm,
   prClearProgs,
@@ -196,18 +196,20 @@ export const sv_cheats = new Cvar("sv_cheats", "0");
  * 	command of this length so the view moves between ticks.
  */
 export const HOST_NETINTERVAL = 1.0 / 72.0;
-let host_renderaccum = 0;
-let host_rawframetime = 0;
+let hostRenderaccum = 0;
+/** @see Ironwail Quake/host.c host_rawframetime */
+let hostRawframetime = 0;
 // render time since the view last turned (clAccumulateCmd)
-let host_lookframetime = 0;
+let hostLookframetime = 0;
 
 /**
  * This clears all the memory used by both the client and server, but does
  * not reinitialize anything.
+ * @see WinQuake/host.c Host_ClearMemory
  */
-export function Host_ClearMemory() {
+export function hostClearMemory() {
   conDPrintf("Clearing memory\n");
-  const clhost = client_host_state.host;
+  const clhost = clientHostState.host;
   if (clhost !== null) clhost.clearMemory();
   Mod_ClearAll();
 
@@ -220,8 +222,9 @@ export function Host_ClearMemory() {
   // cl is reset in clClearState
 }
 
-function Host_InitLocal(game: GameModule): void {
-  Host_InitCommands(game);
+/** @see WinQuake/host.c Host_InitLocal */
+function hostInitLocal(game: GameModule): void {
+  hostInitCommands(game);
 
   cvarRegisterVariable(host_framerate);
   cvarRegisterVariable(host_timescale); // johnfitz
@@ -254,19 +257,20 @@ function Host_InitLocal(game: GameModule): void {
   cvarRegisterVariable(sv_cheats);
 
   // No flags: a remote server's stuffcmd must not write
-  cmdAddCommand("writeconfig", Host_WriteConfig_f);
+  cmdAddCommand("writeconfig", hostWriteConfigF);
 
-  Host_FindMaxClients();
+  hostFindMaxClients();
 
-  host_timing.host_time = 1.0; // so a think at time 0 won't get called
+  hostTiming.hostTime = 1.0; // so a think at time 0 won't get called
 }
 
 /**
  * Mirrors WinQuake/host.c Host_FindMaxClients, without -dedicated: the
  * dedicated room is server/game_server.ts, which never runs Host_Init. In the
  * browser, src/app/main.ts passes -listen from ?listen=N.
+ * @see WinQuake/host.c Host_FindMaxClients
  */
-export function Host_FindMaxClients() {
+export function hostFindMaxClients() {
   svs.maxclients = 1;
 
   const i = comCheckParm("-listen");
@@ -296,7 +300,7 @@ export function Host_FindMaxClients() {
   }
 
   // C sets ca_dedicated here for -dedicated; with no client there's no cls
-  const clhost = client_host_state.host;
+  const clhost = clientHostState.host;
   if (clhost !== null) clhost.cls.state = ca_disconnected;
 
   if (svs.maxclients > 1) {
@@ -323,8 +327,8 @@ const WEB_DEFAULTS = "bind w +forward\n" +
   "cl_forwardspeed 400\n" +
   "cl_backspeed 400\n";
 
-let host_webdefaults_done = false;
-let host_savedconfig_done = false;
+let hostWebdefaultsDone = false;
+let hostSavedconfigDone = false;
 
 // Saved configs. QuakeSpasm writes config.cfg, and writeconfig's files, into
 // com_gamedir, and exec reads the first one on the search path, so each game
@@ -335,26 +339,26 @@ let host_savedconfig_done = false;
 const CONFIG_STORAGE_KEY = "quake_config";
 
 /** The settings key of a directory's config.cfg; null is id1 */
-function Host_ConfigKeyFor(dir: string | null): string {
+function hostConfigKeyFor(dir: string | null): string {
   return dir === null || dir === "id1" ?
     CONFIG_STORAGE_KEY :
     CONFIG_STORAGE_KEY + "_" + dir;
 }
 
 /** The settings key of a directory's file from writeconfig; null is id1 */
-function Host_UserFileKeyFor(dir: string | null, name: string): string {
+function hostUserFileKeyFor(dir: string | null, name: string): string {
   return dir === null || dir === "id1" ?
     USER_FILE_PREFIX + name :
     USER_FILE_PREFIX + dir + "/" + name;
 }
 
 /** The settings key the running game's config is saved under */
-export function Host_ConfigKey(): string {
-  return Host_ConfigKeyFor(COM_ModDirs()[0]?.name ?? null);
+export function hostConfigKey(): string {
+  return hostConfigKeyFor(COM_ModDirs()[0]?.name ?? null);
 }
 
 STORAGE_RegisterPort({
-  configKey: Host_ConfigKey,
+  configKey: hostConfigKey,
   gameDirs: () => COM_ModDirs().map((dir) => dir.name),
 });
 
@@ -364,7 +368,7 @@ STORAGE_RegisterPort({
  * game modules don't register the same cvars (Quake's hudstyle). The module that
  * has one still finds its value, which cvar.ts keeps under a key of its own.
  */
-function Host_DropUnknownCvars(config: string): string {
+function hostDropUnknownCvars(config: string): string {
   return config.split("\n").filter((line) => {
     const cvar = /^([^\s"]+) "[^"]*"$/.exec(line); // as Cvar_WriteVariables
     return cvar === null || cvarFindVar(cvar[1]) !== null ||
@@ -381,7 +385,7 @@ function Host_DropUnknownCvars(config: string): string {
  * Ironwail's ironwail.cfg does. A loose file has no directory here (path_id
  * 0), so a stored one beats it.
  */
-function Host_StoredFile(
+function hostStoredFile(
   name: string,
   file: boolean,
   keyFor: (dir: string | null) => string,
@@ -413,9 +417,9 @@ function Host_StoredFile(
  * did, in place of the game's file (C writes a loose file into the game
  * directory). Not default.cfg, whose copy in a pak beats a loose one in C.
  */
-function Host_ExecFilter(name: string, text: string | null): string | null {
+function hostExecFilter(name: string, text: string | null): string | null {
   if (name === "default.cfg" && text !== null) {
-    host_webdefaults_done = true;
+    hostWebdefaultsDone = true;
     const file = COM_FindFile(name);
     if (file === null || file.path_id <= BASE_PATH_ID) {
       return text + "\n" + WEB_DEFAULTS;
@@ -431,19 +435,19 @@ function Host_ExecFilter(name: string, text: string | null): string | null {
 
   const lower = name.toLowerCase();
   if (lower === "config.cfg") {
-    host_savedconfig_done = true;
-    const saved = Host_StoredFile(lower, text !== null, Host_ConfigKeyFor);
+    hostSavedconfigDone = true;
+    const saved = hostStoredFile(lower, text !== null, hostConfigKeyFor);
     if (saved !== null) {
       conPrintf("Loaded saved config from localStorage\n");
-      return Host_DropUnknownCvars(saved);
+      return hostDropUnknownCvars(saved);
     }
   }
 
   if (lower.endsWith(".cfg") && lower !== "default.cfg") {
-    const written = Host_StoredFile(
+    const written = hostStoredFile(
       lower,
       text !== null,
-      (dir) => Host_UserFileKeyFor(dir, lower),
+      (dir) => hostUserFileKeyFor(dir, lower),
     );
     if (written !== null) return written;
   }
@@ -456,41 +460,41 @@ function Host_ExecFilter(name: string, text: string | null): string | null {
  * "exec config.cfg" (or is missing): the web defaults and the saved config
  * must not be lost, since Host_WriteConfiguration overwrites the latter.
  */
-function Host_StartupConfigsEnd_f(): void {
+function hostStartupConfigsEndF(): void {
   // inserted first, so it runs after whatever is inserted below
   cbufInsertText("__configsloaded\n");
 
-  const web = host_webdefaults_done === false;
-  if (web === false && host_savedconfig_done === true) return;
+  const web = hostWebdefaultsDone === false;
+  if (web === false && hostSavedconfigDone === true) return;
 
   // inserted in reverse: the web defaults run first
-  const saved = Host_ExecFilter("config.cfg", null);
+  const saved = hostExecFilter("config.cfg", null);
   if (saved !== null) cbufInsertText(saved, "config.cfg");
   if (web) cbufInsertText(WEB_DEFAULTS, "default.cfg");
 }
 
 // Web-only: false until the startup configs have run. Until then the bindings
 // and cvars are not the player's, and saving them would lose the saved config.
-let host_configs_loaded = false;
+let hostConfigsLoaded = false;
 
-function Host_ConfigsLoaded_f(): void {
-  host_configs_loaded = true;
+function hostConfigsLoadedF(): void {
+  hostConfigsLoaded = true;
 }
 
 /**
  * id's host.c Host_Init queues "exec quake.rc", which runs default.cfg,
  * config.cfg, autoexec.cfg and stuffcmds. Exported for the tests.
  */
-export function Host_QueueStartupConfigs(): void {
-  host_webdefaults_done = false;
-  host_savedconfig_done = false;
-  host_configs_loaded = false;
-  cmdSetExecFilter(Host_ExecFilter);
+export function hostQueueStartupConfigs(): void {
+  hostWebdefaultsDone = false;
+  hostSavedconfigDone = false;
+  hostConfigsLoaded = false;
+  cmdSetExecFilter(hostExecFilter);
   if (cmdExists("__startupconfigs") === false) {
-    cmdAddCommand("__startupconfigs", Host_StartupConfigsEnd_f);
+    cmdAddCommand("__startupconfigs", hostStartupConfigsEndF);
   }
   if (cmdExists("__configsloaded") === false) {
-    cmdAddCommand("__configsloaded", Host_ConfigsLoaded_f);
+    cmdAddCommand("__configsloaded", hostConfigsLoadedF);
   }
 
   cbufInsertText("exec quake.rc\n");
@@ -501,8 +505,8 @@ export function Host_QueueStartupConfigs(): void {
  * Web-only: saves the config when the page is hidden or going away, once the
  * startup configs have run.
  */
-function Host_SaveConfigOnHide(): void {
-  if (host_configs_loaded === true) Host_WriteConfiguration();
+function hostSaveConfigOnHide(): void {
+  if (hostConfigsLoaded === true) hostWriteConfiguration();
 }
 
 /**
@@ -510,16 +514,16 @@ function Host_SaveConfigOnHide(): void {
  * tab with no further event, so the config is saved on hiding as well as on
  * pagehide. Exported for the tests.
  */
-export function Host_AddPageListeners(
+export function hostAddPageListeners(
   win: EventTarget,
   doc: EventTarget & { readonly visibilityState: string },
 ): void {
   doc.addEventListener("visibilitychange", () => {
-    if (doc.visibilityState === "hidden") Host_SaveConfigOnHide();
+    if (doc.visibilityState === "hidden") hostSaveConfigOnHide();
   });
   win.addEventListener("pagehide", () => {
-    Host_SaveConfigOnHide();
-    Host_PageHide();
+    hostSaveConfigOnHide();
+    hostPageHide();
   });
 }
 
@@ -532,23 +536,24 @@ export function Host_AddPageListeners(
  * clHostRegister makes), or null for a host with no client.
  * options.startupConfigs false skips quake.rc and the saved config: a server
  * Worker takes the page's cvars instead (docs/design/server-worker.md).
+ * @see WinQuake/host.c Host_Init
  */
-export async function Host_Init(
-  parms: quakeparms_t,
+export async function hostInit(
+  parms: QuakeParms,
   game: GameModule,
   clhost: ClientHost | null = null,
   options: { readonly startupConfigs?: boolean } = {},
 ): Promise<void> {
-  host_state.host_parms = parms;
-  server_context.game = game;
-  client_host_state.host = clhost;
+  hostState.hostParms = parms;
+  serverContext.game = game;
+  clientHostState.host = clhost;
 
   memoryInit();
   cbufInit();
   cmdInit(game.defaultCfg);
   if (clhost !== null) clhost.initPreLocal();
   comInit(); // registers "registered" and runs COM_CheckRegistered
-  Host_InitLocal(game);
+  hostInitLocal(game);
 
   conPrintf("Icaro Engine Version 1.09\n");
   conPrintf("Exe: icaro-engine (JavaScript/Three.js)\n");
@@ -581,25 +586,25 @@ export async function Host_Init(
   // Load palette and colormap from pak
   const paletteData = COM_LoadFile("gfx/palette.lmp");
   if (paletteData) {
-    host_state.host_basepal = new Uint8Array(paletteData);
+    hostState.hostBasepal = new Uint8Array(paletteData);
   } else {
     conPrintf("Warning: gfx/palette.lmp not found\n");
   }
 
   const colormapData = COM_LoadFile("gfx/colormap.lmp");
   if (colormapData) {
-    host_state.host_colormap = new Uint8Array(colormapData);
+    hostState.hostColormap = new Uint8Array(colormapData);
   } else {
     conPrintf("Warning: gfx/colormap.lmp not found\n");
   }
 
   if (clhost !== null) {
     await clhost.initClient({
-      host_basepal: host_state.host_basepal,
-      host_colormap: host_state.host_colormap,
-      getHostTime: () => host_timing.host_time,
-      getRealtime: () => host_timing.realtime,
-      getHostFrametime: () => host_timing.host_frametime,
+      hostBasepal: hostState.hostBasepal,
+      hostColormap: hostState.hostColormap,
+      getHostTime: () => hostTiming.hostTime,
+      getRealtime: () => hostTiming.realtime,
+      getHostFrametime: () => hostTiming.hostFrametime,
       developer,
     });
   }
@@ -608,16 +613,16 @@ export async function Host_Init(
   // demand, so the game directories' loose *.cfg files load first (pak.ts)
   if (options.startupConfigs !== false) {
     await COM_PreloadLooseConfigs();
-    Host_QueueStartupConfigs();
+    hostQueueStartupConfigs();
   }
 
   if (typeof window !== "undefined") {
-    Host_AddPageListeners(window, document);
+    hostAddPageListeners(window, document);
   }
 
   locInit(); // for 2021 rerelease support (Ironwail host.c)
 
-  host_state.host_initialized = true;
+  hostState.hostInitialized = true;
 
   Sys_Printf("Host_Init complete\n");
 }
@@ -626,8 +631,9 @@ export async function Host_Init(
  * Ironwail host.c Host_CheckAutosave: saves to autosave/<map> when the single
  * player has gone long enough without saving and is not in danger. C's
  * sv_player is the one client's edict, and qcvm->time is sv.time.
+ * @see Ironwail Quake/host.c Host_CheckAutosave
  */
-export function Host_CheckAutosave(): void {
+export function hostCheckAutosave(): void {
   const local = localClient();
   // a dedicated server has no client to save for
   if (local.present === false) return;
@@ -642,7 +648,7 @@ export function Host_CheckAutosave(): void {
   if (health <= 0) return;
 
   const state = sv.autosave;
-  const frametime = host_timing.host_frametime;
+  const frametime = hostTiming.hostFrametime;
 
   if (local.signedOn) {
     // track new secrets
@@ -657,10 +663,10 @@ export function Host_CheckAutosave(): void {
 
   // track health changes (0 is "not yet seen": the player is alive here)
   if (state.prevHealth === 0) state.prevHealth = health;
-  const health_change = health - state.prevHealth;
+  const healthChange = health - state.prevHealth;
   if (
-    health_change < 0 &&
-    (health_change < -3 || health < 100 || v.watertype === CONTENTS_SLIME ||
+    healthChange < 0 &&
+    (healthChange < -3 || health < 100 || v.watertype === CONTENTS_SLIME ||
       v.watertype === CONTENTS_LAVA)
   ) {
     state.hurtTime = sv.time;
@@ -704,7 +710,7 @@ export function Host_CheckAutosave(): void {
   // save less often with low health and armor
   score *= Math.min(100, health + v.armortype * v.armorvalue) / 100;
   // boost right after picking up health
-  score += Math.max(0, health_change) / 100;
+  score += Math.max(0, healthChange) / 100;
   // favour standing still or slowing down
   score -= (speed / 100) * 0.25;
   // boost after finding a secret
@@ -722,11 +728,14 @@ export function Host_CheckAutosave(): void {
   cbufAddText('save "autosave/' + sv.name + '" 0\n');
 }
 
-/** Runs server simulation for the current frame */
-export function Host_ServerFrame() {
+/**
+ * Runs server simulation for the current frame
+ * @see WinQuake/host.c Host_ServerFrame
+ */
+export function hostServerFrame() {
   // run the world state
   if (qcvm.prGlobalStruct) {
-    qcvm.prGlobalStruct.frametime = host_timing.host_frametime;
+    qcvm.prGlobalStruct.frametime = hostTiming.hostFrametime;
   }
 
   // set the time and clear the general datagram
@@ -747,7 +756,7 @@ export function Host_ServerFrame() {
   // send all messages to the clients
   svSendClientMessages();
 
-  Host_CheckAutosave();
+  hostCheckAutosave();
 }
 
 // Host_Frame
@@ -755,10 +764,11 @@ export function Host_ServerFrame() {
 // Runs all active servers
 
 // host.c Host_Frame statics for serverprofile
-let serverprofile_timetotal = 0;
-let serverprofile_timecount = 0;
+let serverprofileTimetotal = 0;
+let serverprofileTimecount = 0;
 
-export function Host_Frame(time: number): void {
+/** @see WinQuake/host.c Host_Frame */
+export function hostFrame(time: number): void {
   if (serverprofile.value === 0) {
     _Host_Frame(time);
     return;
@@ -768,18 +778,18 @@ export function Host_Frame(time: number): void {
   _Host_Frame(time);
   const time2 = Sys_FloatTime();
 
-  serverprofile_timetotal += time2 - time1;
-  serverprofile_timecount++;
+  serverprofileTimetotal += time2 - time1;
+  serverprofileTimecount++;
 
-  if (serverprofile_timecount < 1000) {
+  if (serverprofileTimecount < 1000) {
     return;
   }
 
   const m = Math.trunc(
-    serverprofile_timetotal * 1000 / serverprofile_timecount,
+    serverprofileTimetotal * 1000 / serverprofileTimecount,
   );
-  serverprofile_timecount = 0;
-  serverprofile_timetotal = 0;
+  serverprofileTimecount = 0;
+  serverprofileTimetotal = 0;
   let c = 0;
   const clients = svs.clients;
   for (let i = 0; i < clients.length && i < svs.maxclients; i++) {
@@ -811,15 +821,15 @@ function _Host_Frame(time: number): void {
 }
 
 // host.c _Host_Frame statics for host_speeds
-let host_speeds_time1 = 0;
-let host_speeds_time2 = 0;
-let host_speeds_time3 = 0;
+let hostSpeedsTime1 = 0;
+let hostSpeedsTime2 = 0;
+let hostSpeedsTime3 = 0;
 
-let autosave_offer_done = false;
+let autosaveOfferDone = false;
 
 /** Web-only: this frame's server tick, or -1 when it had none */
-let host_workertick = -1;
-let host_workerticker: ((frametime: number) => void) | null = null;
+let hostWorkertick = -1;
+let hostWorkerticker: ((frametime: number) => void) | null = null;
 
 /**
  * Web-only: on a page whose server runs in a Worker, ticker is called at the
@@ -827,10 +837,10 @@ let host_workerticker: ((frametime: number) => void) | null = null;
  * tick's frame time, so the Worker runs the ticks this host would have
  * (docs/design/server-worker.md, Timing). null stops it.
  */
-export function Host_SetWorkerTicker(
+export function hostSetWorkerTicker(
   ticker: ((frametime: number) => void) | null,
 ): void {
-  host_workerticker = ticker;
+  hostWorkerticker = ticker;
 }
 
 /**
@@ -838,15 +848,15 @@ export function Host_SetWorkerTicker(
  * _Host_Frame does with no client and the frame time decided by the page.
  * Returns false when Host_Error or Host_EndGame ended it.
  */
-export function Host_WorkerFrame(frametime: number): boolean {
+export function hostWorkerFrame(frametime: number): boolean {
   try {
-    host_timing.realtime += frametime;
-    host_timing.host_frametime = frametime;
-    host_timing.host_netframetime = frametime;
+    hostTiming.realtime += frametime;
+    hostTiming.hostFrametime = frametime;
+    hostTiming.hostNetframetime = frametime;
     cbufExecute();
     NET_Poll();
-    if (sv.active) Host_ServerFrame();
-    host_timing.host_time += frametime;
+    if (sv.active) hostServerFrame();
+    hostTiming.hostTime += frametime;
     return true;
   } catch (e) {
     if (e instanceof HostError) {
@@ -859,7 +869,7 @@ export function Host_WorkerFrame(frametime: number): boolean {
 }
 
 /** Web-only: run once by the first frame that empties the command buffer */
-let host_configdone: (() => void) | null = null;
+let hostConfigdone: (() => void) | null = null;
 
 /**
  * Web-only: calls callback once the startup command text (quake.rc with the
@@ -867,10 +877,10 @@ let host_configdone: (() => void) | null = null;
  * end of the first frame that leaves the command buffer empty. A `wait` in a
  * config only delays it.
  */
-export function Host_SetConfigDoneCallback(
+export function hostSetConfigDoneCallback(
   callback: (() => void) | null,
 ): void {
-  host_configdone = callback;
+  hostConfigdone = callback;
 }
 
 function _Host_Frame_Internal(time: number): void {
@@ -883,7 +893,7 @@ function _Host_Frame_Internal(time: number): void {
   }
 
   // allow mice, external controllers, and touch controls to update
-  const clhost = client_host_state.host;
+  const clhost = clientHostState.host;
   if (clhost !== null) clhost.beforeFrame();
 
   // process console commands
@@ -891,21 +901,21 @@ function _Host_Frame_Internal(time: number): void {
 
   // Web-only: once quake.rc and the saved config have run (src/app/main.ts: a URL's
   // ?cfg. settings go on top of them)
-  if (host_configdone !== null && cbufIsEmpty()) {
-    const callback = host_configdone;
-    host_configdone = null;
+  if (hostConfigdone !== null && cbufIsEmpty()) {
+    const callback = hostConfigdone;
+    hostConfigdone = null;
     callback();
   }
 
   // Web-only: offer to continue the autosave once per page load (autosave.ts)
-  if (autosave_offer_done === false) {
-    autosave_offer_done = Host_MaybeOfferContinue();
+  if (autosaveOfferDone === false) {
+    autosaveOfferDone = hostMaybeOfferContinue();
   }
 
   NET_Poll();
 
-  if (host_timing.host_netinterval === 0) {
-    host_timing.host_netframetime = host_timing.host_frametime;
+  if (hostTiming.hostNetinterval === 0) {
+    hostTiming.hostNetframetime = hostTiming.hostFrametime;
 
     // if running the server locally, make intentions now
     if (sv.active && clhost !== null) {
@@ -915,7 +925,7 @@ function _Host_Frame_Internal(time: number): void {
     // server operations
 
     if (sv.active) {
-      Host_ServerFrame();
+      hostServerFrame();
     }
 
     // client operations
@@ -925,12 +935,12 @@ function _Host_Frame_Internal(time: number): void {
     if (!sv.active && clhost !== null) {
       clhost.sendCmd();
     }
-    if (!sv.active) host_workertick = host_timing.host_netframetime;
+    if (!sv.active) hostWorkertick = hostTiming.hostNetframetime;
   } else {
     _Host_NetFrame();
   }
 
-  host_timing.host_time += host_timing.host_frametime;
+  hostTiming.hostTime += hostTiming.hostFrametime;
 
   // fetch results from server
   if (clhost !== null && clhost.cls.state === ca_connected) {
@@ -939,23 +949,23 @@ function _Host_Frame_Internal(time: number): void {
 
   // Web-only: the tick this frame ran for a server Worker, after the reads,
   // so what it says was read goes first (docs/design/server-worker.md)
-  if (host_workertick >= 0) {
-    const tick = host_workertick;
-    host_workertick = -1;
-    if (host_workerticker !== null) host_workerticker(tick);
+  if (hostWorkertick >= 0) {
+    const tick = hostWorkertick;
+    hostWorkertick = -1;
+    if (hostWorkerticker !== null) hostWorkerticker(tick);
   }
 
   // update video
   if (host_speeds.value !== 0) {
-    host_speeds_time1 = Sys_FloatTime();
+    hostSpeedsTime1 = Sys_FloatTime();
   }
 
   if (clhost !== null) {
-    clhost.renderFrame(host_maxfps.value, host_timing.realtime);
+    clhost.renderFrame(host_maxfps.value, hostTiming.realtime);
   }
 
   if (host_speeds.value !== 0) {
-    host_speeds_time2 = Sys_FloatTime();
+    hostSpeedsTime2 = Sys_FloatTime();
   }
 
   // update audio
@@ -964,10 +974,10 @@ function _Host_Frame_Internal(time: number): void {
   }
 
   if (host_speeds.value !== 0) {
-    const pass1 = Math.trunc((host_speeds_time1 - host_speeds_time3) * 1000);
-    host_speeds_time3 = Sys_FloatTime();
-    const pass2 = Math.trunc((host_speeds_time2 - host_speeds_time1) * 1000);
-    const pass3 = Math.trunc((host_speeds_time3 - host_speeds_time2) * 1000);
+    const pass1 = Math.trunc((hostSpeedsTime1 - hostSpeedsTime3) * 1000);
+    hostSpeedsTime3 = Sys_FloatTime();
+    const pass2 = Math.trunc((hostSpeedsTime2 - hostSpeedsTime1) * 1000);
+    const pass3 = Math.trunc((hostSpeedsTime3 - hostSpeedsTime2) * 1000);
     conPrintf(
       "%3i tot %3i server %3i gfx %3i snd\n",
       pass1 + pass2 + pass3,
@@ -977,7 +987,7 @@ function _Host_Frame_Internal(time: number): void {
     );
   }
 
-  host_timing.host_framecount++;
+  hostTiming.hostFramecount++;
 }
 
 // Host_NetTickTime
@@ -998,7 +1008,7 @@ function _Host_Frame_Internal(time: number): void {
 // interval. The total of all ticks plus accum is always the total frame time.
 export const HOST_NETTICK_SLACK = 0.001;
 
-export function Host_NetTickTime(accum: number, interval: number): number {
+export function hostNetTickTime(accum: number, interval: number): number {
   if (accum < interval - HOST_NETTICK_SLACK) {
     return 0;
   }
@@ -1013,17 +1023,17 @@ export function Host_NetTickTime(accum: number, interval: number): number {
  * the single loop, so it runs as fast as WinQuake's.
  */
 function _Host_IsXRActive() {
-  const clhost = client_host_state.host;
+  const clhost = clientHostState.host;
   return clhost !== null && clhost.isXRActive() === true;
 }
 
 /** cls.timedemo, false with no client */
 function _Host_TimeDemo() {
-  const clhost = client_host_state.host;
+  const clhost = clientHostState.host;
   return clhost !== null && clhost.cls.timedemo === true;
 }
 
-function Host_UpdateNetInterval() {
+function hostUpdateNetInterval() {
   const maxfps = host_maxfps.value;
   let interval = 0;
   if (
@@ -1033,7 +1043,7 @@ function Host_UpdateNetInterval() {
     interval = HOST_NETINTERVAL;
   }
 
-  if (interval === host_timing.host_netinterval) {
+  if (interval === hostTiming.hostNetinterval) {
     return;
   }
 
@@ -1043,10 +1053,10 @@ function Host_UpdateNetInterval() {
     conPrintf("Disabling renderer/network isolation.\n");
   }
 
-  host_timing.host_netinterval = interval;
-  host_timing.host_netaccum = 0;
-  host_renderaccum = 0;
-  host_lookframetime = 0;
+  hostTiming.hostNetinterval = interval;
+  hostTiming.hostNetaccum = 0;
+  hostRenderaccum = 0;
+  hostLookframetime = 0;
 }
 
 /**
@@ -1054,17 +1064,17 @@ function Host_UpdateNetInterval() {
  * (exported for tests)
  */
 export function _Host_FilterTime(time: number): boolean {
-  host_timing.realtime += time;
+  hostTiming.realtime += time;
 
-  Host_UpdateNetInterval();
+  hostUpdateNetInterval();
 
-  if (host_timing.host_netinterval === 0) {
+  if (hostTiming.hostNetinterval === 0) {
     // Don't run too fast - cap at 72 FPS (host_maxfps, 72 or below;
     // QuakeSpasm clamps it to 10 or more)
     // This prevents packets from flooding out and keeps physics consistent
     if (
       _Host_TimeDemo() === false &&
-      host_timing.realtime - oldrealtime < 1.0 / Math.max(10, host_maxfps.value)
+      hostTiming.realtime - oldrealtime < 1.0 / Math.max(10, host_maxfps.value)
     ) {
       return false; // framerate is too high
     }
@@ -1073,35 +1083,35 @@ export function _Host_FilterTime(time: number): boolean {
     // host_maxfps (0 = uncapped). A WebXR session draws every XR frame.
     const maxfps = host_maxfps.value;
     if (maxfps > 0 && _Host_IsXRActive() !== true) {
-      host_renderaccum += time;
-      const step = Host_NetTickTime(
-        host_renderaccum,
+      hostRenderaccum += time;
+      const step = hostNetTickTime(
+        hostRenderaccum,
         1.0 / Math.min(maxfps, 1000),
       );
       if (step === 0) {
         return false; // framerate is too high
       }
-      host_renderaccum -= step;
+      hostRenderaccum -= step;
     }
   }
 
-  host_rawframetime = host_timing.realtime - oldrealtime;
-  host_timing.host_frametime = host_rawframetime;
-  oldrealtime = host_timing.realtime;
+  hostRawframetime = hostTiming.realtime - oldrealtime;
+  hostTiming.hostFrametime = hostRawframetime;
+  oldrealtime = hostTiming.realtime;
 
   // johnfitz -- host_timescale is more intuitive than host_framerate.
   // As in Ironwail, a scaled frame skips the long/short frame clamp.
   if (host_timescale.value > 0) {
-    host_timing.host_frametime *= host_timescale.value;
+    hostTiming.hostFrametime *= host_timescale.value;
   } else if (host_framerate.value > 0) {
-    host_timing.host_frametime = host_framerate.value;
+    hostTiming.hostFrametime = host_framerate.value;
   } else {
     // don't allow really long or short frames
-    if (host_timing.host_frametime > 0.1) {
-      host_timing.host_frametime = 0.1;
+    if (hostTiming.hostFrametime > 0.1) {
+      hostTiming.hostFrametime = 0.1;
     }
-    if (host_timing.host_frametime < 0.001) {
-      host_timing.host_frametime = 0.001;
+    if (hostTiming.hostFrametime < 0.001) {
+      hostTiming.hostFrametime = 0.001;
     }
   }
 
@@ -1122,44 +1132,44 @@ export function _Host_FilterTime(time: number): boolean {
  * (exported for tests)
  */
 export function _Host_NetFrame() {
-  let dt = host_rawframetime;
+  let dt = hostRawframetime;
   if (dt < 0) dt = 0;
   if (dt > 0.2) dt = 0.2; // Ironwail's CLAMP( 0.0, time, 0.2 )
-  host_timing.host_netaccum += dt;
+  hostTiming.hostNetaccum += dt;
 
-  const tick = Host_NetTickTime(
-    host_timing.host_netaccum,
-    host_timing.host_netinterval,
+  const tick = hostNetTickTime(
+    hostTiming.hostNetaccum,
+    hostTiming.hostNetinterval,
   );
   if (tick === 0) {
-    const clhost = client_host_state.host;
+    const clhost = clientHostState.host;
     if (clhost !== null && clhost.accumulateCmd()) {
-      host_lookframetime = 0;
+      hostLookframetime = 0;
     } else {
-      host_lookframetime += host_timing.host_frametime;
+      hostLookframetime += hostTiming.hostFrametime;
     }
     return;
   }
 
-  host_timing.host_netaccum -= tick;
+  hostTiming.hostNetaccum -= tick;
 
   // Ironwail scales the tick, so ticks keep their real-time rate and
   // each one covers more or less game time
   if (host_timescale.value > 0) {
-    host_timing.host_netframetime = tick * host_timescale.value;
+    hostTiming.hostNetframetime = tick * host_timescale.value;
   } else if (host_framerate.value > 0) {
-    host_timing.host_netframetime = host_framerate.value;
+    hostTiming.hostNetframetime = host_framerate.value;
   } else {
     // don't allow really long ticks, as WinQuake's _Host_FilterTime
     // (Ironwail allows up to 0.2)
-    host_timing.host_netframetime = tick > 0.1 ? 0.1 : tick;
+    hostTiming.hostNetframetime = tick > 0.1 ? 0.1 : tick;
   }
 
-  let lookframetime = host_lookframetime + host_timing.host_frametime;
+  let lookframetime = hostLookframetime + hostTiming.hostFrametime;
   if (lookframetime > 0.1) {
     lookframetime = 0.1;
   }
-  host_lookframetime = 0;
+  hostLookframetime = 0;
 
   // if running the server locally, make intentions now
   if (sv.active) {
@@ -1167,12 +1177,12 @@ export function _Host_NetFrame() {
   }
 
   if (sv.active) {
-    const renderframetime = host_timing.host_frametime;
-    host_timing.host_frametime = host_timing.host_netframetime;
+    const renderframetime = hostTiming.hostFrametime;
+    hostTiming.hostFrametime = hostTiming.hostNetframetime;
     try {
-      Host_ServerFrame();
+      hostServerFrame();
     } finally {
-      host_timing.host_frametime = renderframetime;
+      hostTiming.hostFrametime = renderframetime;
     }
   }
 
@@ -1180,20 +1190,20 @@ export function _Host_NetFrame() {
   // the incoming messages have been read
   if (!sv.active) {
     _Host_SendCmd(lookframetime);
-    host_workertick = host_timing.host_netframetime;
+    hostWorkertick = hostTiming.hostNetframetime;
   }
 }
 
 // clSendCmd with host_frametime set to lookframetime
 function _Host_SendCmd(lookframetime: number): void {
-  const clhost = client_host_state.host;
+  const clhost = clientHostState.host;
   if (clhost === null) return;
-  const renderframetime = host_timing.host_frametime;
-  host_timing.host_frametime = lookframetime;
+  const renderframetime = hostTiming.hostFrametime;
+  hostTiming.hostFrametime = lookframetime;
   try {
     clhost.sendCmd();
   } finally {
-    host_timing.host_frametime = renderframetime;
+    hostTiming.hostFrametime = renderframetime;
   }
 }
 
@@ -1207,16 +1217,17 @@ function _Host_FormatMessage(format: string, args: unknown[]): string {
 // Host_Error
 //
 // This shuts down both the client and server
-let host_error_reentrancy = false;
+let hostErrorReentrancy = false;
 
-export function Host_Error(error: string, ...args: unknown[]): never {
+/** @see WinQuake/host.c Host_Error */
+export function hostError(error: string, ...args: unknown[]): never {
   const message = _Host_FormatMessage(error, args);
 
-  if (host_error_reentrancy) {
+  if (hostErrorReentrancy) {
     Sys_Error("Host_Error: recursively entered - " + message);
   }
 
-  host_error_reentrancy = true;
+  hostErrorReentrancy = true;
 
   // Web deviation: finally, because a JavaScript exception in the shutdown
   // doesn't end the program (host_guard.ts carries on), and a flag left set
@@ -1230,7 +1241,7 @@ export function Host_Error(error: string, ...args: unknown[]): never {
     svQcvm.prDepth = 0;
     if (clQcvm.progs !== null) prClearProgs(clQcvm);
 
-    const clhost = client_host_state.host;
+    const clhost = clientHostState.host;
     if (clhost !== null) {
       clhost.endLoadingPlaque(); // reenable screen updates
     }
@@ -1238,7 +1249,7 @@ export function Host_Error(error: string, ...args: unknown[]): never {
     conPrintf("Host_Error: " + message + "\n");
 
     if (localServer().active) {
-      Host_ShutdownServer(false);
+      hostShutdownServer(false);
     }
 
     if (clhost !== null) {
@@ -1247,7 +1258,7 @@ export function Host_Error(error: string, ...args: unknown[]): never {
       clhost.cl.intermission = 0; // johnfitz (QuakeSpasm/Ironwail) -- for errors during intermissions (changelevel with no map found, etc.)
     }
   } finally {
-    host_error_reentrancy = false;
+    hostErrorReentrancy = false;
   }
 
   // Throw to unwind the call stack back to Host_Frame (like C's longjmp)
@@ -1257,25 +1268,28 @@ export function Host_Error(error: string, ...args: unknown[]): never {
 // common.ts can't import this module, so SZ_GetSpace reaches Host_Error
 // through this hook. Installed at load so the room server, which doesn't run
 // Host_Init, has it too.
-comSetHostError(Host_Error);
+comSetHostError(hostError);
 
 // The host services the server modules call up into (core/server_context.ts)
-server_context.Host_Error = Host_Error;
-server_context.Host_ClearMemory = Host_ClearMemory;
-server_context.Host_Shutdown = Host_Shutdown;
-server_context.Host_ShutdownServer = Host_ShutdownServer;
+serverContext.hostError = hostError;
+serverContext.hostClearMemory = hostClearMemory;
+serverContext.hostShutdown = hostShutdown;
+serverContext.hostShutdownServer = hostShutdownServer;
 
-/** End the current game */
-export function Host_EndGame(format: string, ...args: unknown[]): never {
+/**
+ * End the current game
+ * @see WinQuake/host.c Host_EndGame
+ */
+export function hostEndGame(format: string, ...args: unknown[]): never {
   const message = _Host_FormatMessage(format, args);
 
   conDPrintf("Host_EndGame: %s\n", message);
 
   if (localServer().active) {
-    Host_ShutdownServer(false);
+    hostShutdownServer(false);
   }
 
-  const clhost = client_host_state.host;
+  const clhost = clientHostState.host;
   if (clhost !== null) {
     if (clhost.cls.demonum !== -1) {
       clhost.clNextDemo();
@@ -1306,22 +1320,23 @@ const _shutdownMsg = {
 // a backed-up connection to drain and 5 s more in NET_SendToAll, so it tries
 // each send once. A server Worker always does: what the page has read only
 // arrives between its frames, so it can't wait inside one.
-let host_shutdown_nowait = false;
-let host_shutdown_alwaysnowait = false;
+let hostShutdownNowait = false;
+let hostShutdownAlwaysnowait = false;
 
 /**
  * Web-only: a server Worker's host never waits in Host_ShutdownServer
  * (docs/design/server-worker.md).
  */
-export function Host_SetShutdownNoWait(nowait: boolean): void {
-  host_shutdown_alwaysnowait = nowait;
+export function hostSetShutdownNoWait(nowait: boolean): void {
+  hostShutdownAlwaysnowait = nowait;
 }
 
-function Host_ShutdownNoWait(): boolean {
-  return host_shutdown_nowait === true || host_shutdown_alwaysnowait === true;
+function hostShutdownNoWait(): boolean {
+  return hostShutdownNowait === true || hostShutdownAlwaysnowait === true;
 }
 
-export function Host_ShutdownServer(crash: boolean): void {
+/** @see WinQuake/host.c Host_ShutdownServer */
+export function hostShutdownServer(crash: boolean): void {
   if (sv.active === false) {
     // Web-only: a page whose server runs in a Worker ends it there
     const link = localServerLink();
@@ -1334,7 +1349,7 @@ export function Host_ShutdownServer(crash: boolean): void {
   prCloseFiles(); // QuakeC's open files, saved
 
   // stop all client sounds immediately
-  const clhost = client_host_state.host;
+  const clhost = clientHostState.host;
   if (clhost !== null && clhost.cls.state === ca_connected) {
     clhost.clDisconnect();
   }
@@ -1358,7 +1373,7 @@ export function Host_ShutdownServer(crash: boolean): void {
       }
     }
 
-    if ((Sys_FloatTime() - start) > (Host_ShutdownNoWait() ? 0 : 3.0)) {
+    if ((Sys_FloatTime() - start) > (hostShutdownNoWait() ? 0 : 3.0)) {
       break;
     }
   } while (count > 0);
@@ -1366,7 +1381,7 @@ export function Host_ShutdownServer(crash: boolean): void {
   // make sure all the clients know we're disconnecting
   _shutdownMsg.cursize = 0;
   msgWriteByte(_shutdownMsg, svc_disconnect);
-  count = NET_SendToAll(_shutdownMsg, Host_ShutdownNoWait() ? 0 : 5);
+  count = NET_SendToAll(_shutdownMsg, hostShutdownNoWait() ? 0 : 5);
   if (count > 0) {
     conPrintf(
       "Host_ShutdownServer: NET_SendToAll failed for " + count + " clients\n",
@@ -1402,7 +1417,7 @@ export function Host_ShutdownServer(crash: boolean): void {
  * but its svc_disconnect has to come back through this page, which won't
  * wait for it: joiners see their connection close as the page unloads.
  */
-export function Host_PageHide() {
+export function hostPageHide() {
   const link = localServerLink();
   if (link !== null) {
     const server = localServer();
@@ -1410,11 +1425,11 @@ export function Host_PageHide() {
     return;
   }
   if (sv.active === true && svs.maxclients > 1) {
-    host_shutdown_nowait = true;
+    hostShutdownNowait = true;
     try {
-      Host_ShutdownServer(false);
+      hostShutdownServer(false);
     } finally {
-      host_shutdown_nowait = false;
+      hostShutdownNowait = false;
     }
   }
 }
@@ -1424,14 +1439,15 @@ export function Host_PageHide() {
 // Writes key bindings and archived cvars to localStorage, under the running
 // game directory's key (QuakeSpasm writes <com_gamedir>/config.cfg)
 
-export function Host_WriteConfiguration(): boolean {
-  if (host_state.host_initialized !== true) {
+/** @see WinQuake/host.c Host_WriteConfiguration */
+export function hostWriteConfiguration(): boolean {
+  if (hostState.hostInitialized !== true) {
     return false;
   }
 
   const config = keyWriteBindings() + cvarWriteVariables();
 
-  if (Storage_SetSetting(Host_ConfigKey(), config) === false) {
+  if (Storage_SetSetting(hostConfigKey(), config) === false) {
     conPrintf("Couldn't save config.\n");
     return false;
   }
@@ -1446,11 +1462,12 @@ export function Host_WriteConfiguration(): boolean {
  * as exec never reads a written one. Ironwail's trailing
  * vid_restart and +mlook lines are left out: there is no vid_restart here, and
  * mouse look is the archived freelook cvar.
+ * @see Ironwail Quake/host.c Host_WriteConfig_f
  */
-function Host_WriteConfig_f(): void {
+function hostWriteConfigF(): void {
   // a dedicated server has no config
   if (
-    host_state.host_initialized !== true || client_host_state.host === null
+    hostState.hostInitialized !== true || clientHostState.host === null
   ) {
     return;
   }
@@ -1460,27 +1477,30 @@ function Host_WriteConfig_f(): void {
 
   const lower = name.toLowerCase();
   const written = lower === "config.cfg" ?
-    Host_WriteConfiguration() :
+    hostWriteConfiguration() :
     lower !== "default.cfg" &&
     Storage_SetSetting(
-      Host_UserFileKeyFor(COM_ModDirs()[0]?.name ?? null, lower),
+      hostUserFileKeyFor(COM_ModDirs()[0]?.name ?? null, lower),
       keyWriteBindings() + cvarWriteVariables(),
     );
   conPrintf(written ? "Wrote %s.\n" : "Couldn't write %s.\n", name);
 }
 
-/** Cleanly shut down everything */
-export function Host_Shutdown() {
-  if (!host_state.host_initialized) {
+/**
+ * Cleanly shut down everything
+ * @see WinQuake/host.c Host_Shutdown
+ */
+export function hostShutdown() {
+  if (!hostState.hostInitialized) {
     return;
   }
 
-  Host_WriteConfiguration();
+  hostWriteConfiguration();
 
-  host_state.host_initialized = false;
+  hostState.hostInitialized = false;
 
   // Shutdown subsystems in reverse order
-  const clhost = client_host_state.host;
+  const clhost = clientHostState.host;
   if (clhost !== null) {
     clhost.shutdownClient();
   }
@@ -1490,4 +1510,4 @@ export function Host_Shutdown() {
   conPrintf("Host_Shutdown complete\n");
 }
 
-INPUT_RegisterPort({ getHostFrametime: () => host_timing.host_frametime });
+INPUT_RegisterPort({ getHostFrametime: () => hostTiming.hostFrametime });

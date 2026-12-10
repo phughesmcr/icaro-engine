@@ -16,7 +16,7 @@
 
 import { INPUT_RegisterPort } from "../../platform/ports/input_port.ts";
 import { cmdArgc, cmdArgv } from "../console/cmd.ts";
-import { server_context } from "./server_context.ts";
+import { serverContext } from "./server_context.ts";
 
 /** What the client and the page read of the local server. */
 export interface LocalServer {
@@ -37,27 +37,27 @@ export interface LocalServer {
 /** The server on this thread, read from server_context. */
 const inThreadServer: LocalServer = {
   get active() {
-    const sv = server_context.sv;
+    const sv = serverContext.sv;
     return sv !== null && sv.active === true;
   },
   get name() {
-    const sv = server_context.sv;
+    const sv = serverContext.sv;
     return sv !== null ? sv.name : "";
   },
   get maxClients() {
-    const svs = server_context.svs;
+    const svs = serverContext.svs;
     return svs !== null ? svs.maxclients : 0;
   },
   get maxClientsLimit() {
-    const svs = server_context.svs;
+    const svs = serverContext.svs;
     return svs !== null ? svs.maxclientslimit : 0;
   },
   get spawnCount() {
-    const svs = server_context.svs;
+    const svs = serverContext.svs;
     return svs !== null ? svs.spawncount : 0;
   },
   get activeClients() {
-    const svs = server_context.svs;
+    const svs = serverContext.svs;
     if (svs === null) return 0;
     const clients = svs.clients;
     const max = Math.min(svs.maxclients, clients.length);

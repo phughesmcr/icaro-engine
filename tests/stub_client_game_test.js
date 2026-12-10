@@ -18,10 +18,10 @@ import { cmdAddCommand, cmdExists } from "../src/core/console/cmd.ts";
 import { cl, cls } from "../src/core/client/client.ts";
 import { ca_connected, SIGNONS } from "../src/core/host/client_host.ts";
 import {
-  SCR_BeginLoadingPlaque,
-  SCR_EndLoadingPlaque,
   SCR_ModalMessage,
   SCR_UpdateScreen,
+  scrBeginLoadingPlaque,
+  scrEndLoadingPlaque,
 } from "../src/core/draw/gl_screen.ts";
 import {
   game_client_state,
@@ -85,8 +85,8 @@ const stubClient = {
   },
   hidesViewModel: () => false,
   updateScreen: SCR_UpdateScreen,
-  beginLoadingPlaque: SCR_BeginLoadingPlaque,
-  endLoadingPlaque: SCR_EndLoadingPlaque,
+  beginLoadingPlaque: scrBeginLoadingPlaque,
+  endLoadingPlaque: scrEndLoadingPlaque,
   modalMessage: SCR_ModalMessage,
 };
 

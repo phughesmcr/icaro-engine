@@ -35,7 +35,7 @@ import {
   cvarWriteVariables,
 } from "../../../src/core/console/cvar.ts";
 import { conSetAgentHook } from "../../../src/core/console/console.ts";
-import { Host_WriteConfiguration } from "../../../src/core/host/host.ts";
+import { hostWriteConfiguration } from "../../../src/core/host/host.ts";
 import { K_F11, K_F12 } from "../../../src/platform/ports/input_port.ts";
 import { keybindings } from "../../../src/core/keys/key_tables.ts";
 import { inAttack } from "../../../src/core/client/cl_input.ts";
@@ -336,7 +336,7 @@ Deno.test("stufftext: a remote host's settings aren't saved and go on disconnect
     vars.includes('viewsize "100"'),
     "Cvar_WriteVariables wrote the host's viewsize",
   );
-  Host_WriteConfiguration();
+  hostWriteConfiguration();
   const config = localStorage.getItem("quake_config");
   assert(
     config.includes('_cl_color "' + storedColor + '"') &&

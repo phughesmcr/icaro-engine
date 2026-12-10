@@ -22,7 +22,7 @@ const { COM_AddPack, COM_FindFile } = await import(
   "../../../src/core/pak/pak.ts"
 );
 const { quakeGame } = await import("../../../src/games/quake/game.ts");
-const { Host_QueueStartupConfigs } = await import(
+const { hostQueueStartupConfigs } = await import(
   "../../../src/core/host/host.ts"
 );
 
@@ -196,7 +196,7 @@ function startup(saved, check) {
     for (const [name] of speeds) cvar.cvarSet(name, "200");
 
     printed.length = 0;
-    Host_QueueStartupConfigs();
+    hostQueueStartupConfigs();
     while (!cmd.cbufIsEmpty()) cmd.cbufExecute();
     check(printed.join(""));
   } finally {

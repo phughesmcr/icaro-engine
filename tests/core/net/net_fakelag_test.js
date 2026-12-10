@@ -17,7 +17,7 @@ const { SERVER_OK, URL_SAFE } = await import("../../../src/platform/trust.ts");
 const { URLCfg_Parse } = await import(
   "../../../src/platform/browser/url_config.ts"
 );
-const { server_context } = await import(
+const { serverContext } = await import(
   "../../../src/core/host/server_context.ts"
 );
 
@@ -101,9 +101,9 @@ function quietly(fn) {
 
 // cl_input.ts loads the server state, with no client slots until Host_Init:
 // NET_NewQSocket would refuse every connection
-if (server_context.svs !== null) {
-  server_context.svs.maxclients = 4;
-  server_context.svs.maxclientslimit = 4;
+if (serverContext.svs !== null) {
+  serverContext.svs.maxclients = 4;
+  serverContext.svs.maxclientslimit = 4;
 }
 sys.Sys_SetClockOverride(() => now);
 netMain.NET_SetBrowserTransports({

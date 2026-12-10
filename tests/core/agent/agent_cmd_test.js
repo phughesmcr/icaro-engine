@@ -16,7 +16,7 @@ import "../../../src/core/host/host.ts";
 import { svs } from "../../../src/core/server/server.ts";
 import { cvarVariableValue } from "../../../src/core/console/cvar.ts";
 import { GD_MAPS } from "../../../gamedata/game_data.ts";
-import { host_timing } from "../../../src/core/host/host_state.ts";
+import { hostTiming } from "../../../src/core/host/host_state.ts";
 
 // One host per process, kept across tests (see agent_mcp_test.js)
 const ENGINE_TEST = { sanitizeResources: false, sanitizeOps: false };
@@ -66,12 +66,12 @@ Deno.test({
     Agent_Attach("realtime");
     const driver = setInterval(() => headless_frame(), 60);
     try {
-      const frame = host_timing.host_framecount;
+      const frame = hostTiming.hostFramecount;
       const echo = await Agent_Command("echo realtime-echo");
       assert(echo.includes("realtime-echo"), "echo:\n" + echo);
       // In a game it waits for a frame, so the command has taken effect
       assert(
-        host_timing.host_framecount !== frame,
+        hostTiming.hostFramecount !== frame,
         "echo returned before a frame ran",
       );
 

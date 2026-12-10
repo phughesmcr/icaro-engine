@@ -6,7 +6,7 @@
 // the port. This module imports only client.ts, so it changes no test's
 // module order.
 
-import { client_host_state } from "../../src/core/host/client_host.ts";
+import { clientHostState } from "../../src/core/host/client_host.ts";
 import { cl, cls } from "../../src/core/client/client.ts";
 
 function noop() {}
@@ -47,9 +47,9 @@ export function TC_ClientHost(overrides = {}) {
  * function that puts the previous one back (call it in `finally`).
  */
 export function TC_BindClientHost(overrides = {}) {
-  const old = client_host_state.host;
-  client_host_state.host = TC_ClientHost(overrides);
+  const old = clientHostState.host;
+  clientHostState.host = TC_ClientHost(overrides);
   return () => {
-    client_host_state.host = old;
+    clientHostState.host = old;
   };
 }

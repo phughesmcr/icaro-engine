@@ -24,7 +24,7 @@ import { cl, clEntities, clStaticEntities } from "../../core/client/client.ts";
 import { clState } from "../../core/client/cl_state.ts";
 import { SCR_UpdateScreen } from "../../core/draw/gl_screen.ts";
 import { cvarFindVar, cvarSetValue } from "../../core/console/cvar.ts";
-import { host_state, host_timing } from "../../core/host/host_state.ts";
+import { hostState, hostTiming } from "../../core/host/host_state.ts";
 import { r_refdef } from "../../core/draw/render.ts";
 import { FL_ONGROUND, MOVETYPE_NOCLIP, svs } from "../../core/server/server.ts";
 import { svLinkEdict, svPointContents } from "../../core/server/world.ts";
@@ -146,7 +146,7 @@ export async function set(view: dev_view_t): Promise<dev_view_result_t> {
   // as setpos does (host_cmd.ts), and nothing left to move or shake the view
   const edict = client.edict;
   const v = edict.v;
-  host_state.noclip_anglehack = true;
+  hostState.noclipAnglehack = true;
   v.movetype = MOVETYPE_NOCLIP;
   v.flags = v.flags & ~FL_ONGROUND;
   for (let i = 0; i < 3; i++) {
@@ -273,19 +273,19 @@ function drawFrozen(hide: boolean): void {
     restore.push(() => cvar.value = old);
   }
 
-  const realtime = host_timing.realtime;
-  const frametime = host_timing.host_frametime;
+  const realtime = hostTiming.realtime;
+  const frametime = hostTiming.hostFrametime;
   const oldtime = cl.oldtime;
   const received = cl.lastReceivedMessage;
   try {
-    host_timing.realtime = cl.time;
-    host_timing.host_frametime = 0;
+    hostTiming.realtime = cl.time;
+    hostTiming.hostFrametime = 0;
     cl.oldtime = cl.time;
     cl.lastReceivedMessage = cl.time; // or the "net" icon shows
     SCR_UpdateScreen();
   } finally {
-    host_timing.realtime = realtime;
-    host_timing.host_frametime = frametime;
+    hostTiming.realtime = realtime;
+    hostTiming.hostFrametime = frametime;
     cl.oldtime = oldtime;
     cl.lastReceivedMessage = received;
     for (const undo of restore) undo();
