@@ -32,8 +32,8 @@ rows, 9 areas.
 | Renderer | 29 | 12 | 1 | 4 | 12 |
 | Sound | 7 | 2 | 2 | 0 | 3 |
 | Platform | 16 | 4 | 4 | 2 | 6 |
-| Model | 10 | 3 | 0 | 4 | 3 |
-| All | 147 | 61 | 8 | 19 | 59 |
+| Model | 10 | 4 | 0 | 3 | 3 |
+| All | 147 | 62 | 8 | 18 | 59 |
 
 ## Console
 
@@ -800,7 +800,7 @@ searches, December 2026.
 | Tree | Status | C file | What that tree does | What src/ does |
 | --- | --- | --- | --- | --- |
 | Ironwail | Not ported | gl_model.c | Mod_LoadMD3Model, and r_enhancedmodels_priority "md3,md5". | MD5 is ported. MD3 is not, in mod_alias.ts. |
-| QuakeSpasm | Partial | gl_model.c | MOD_FBRIGHTHACK forces flames bright. | progs/boss.mdl is missing from src/games/quake/assets.ts fullLightModels. Also: The brighter draw is the renderer. The missing piece is the model list. QuakeSpasm applies the hack only with gl_overbright_models 0, where gl_rmain.ts keeps id's flame-only rule on purpose. |
+| QuakeSpasm | Ported | gl_model.c | MOD_FBRIGHTHACK forces flames and Chthon bright. | progs/flame.mdl, flame2.mdl and boss.mdl are in src/games/quake/assets.ts fullLightModels; gl_rmain.ts applies it with gl_overbright_models 0. |
 | QuakeSpasm | Partial | gl_model.c | external_textures can disable loose texture lookup. | bsp_external.ts always uses Icaro's external rules. Intentional. |
 
 QuakeSpasm-Spiked and FTE. A gap both share is one row tagged QSS and FTE.
