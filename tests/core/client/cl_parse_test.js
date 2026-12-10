@@ -49,6 +49,7 @@ const {
   clc_disconnect,
   ICAP_OPT_ENTEFFECTS,
   ICAP_OPT_LERPFINISH,
+  ICARO_REVISION,
 } = await import("../../../src/games/shared/protocol.ts");
 const client = await import("../../../src/core/client/client.ts");
 const { Sys_SetClockOverride } = await import("../../../src/platform/sys.ts");
@@ -276,7 +277,6 @@ Deno.test("the client reads SV_SendServerinfo's versioned hello", async () => {
       );
     }, () => {
       assertEqual(cl.protocol, PROTOCOL_ICARO, "protocol");
-      assertEqual(cl_icaro.revision, 8, "revision");
       assertEqual(cl_icaro.game, "quake", "game profile");
       assertEqual(cl_icaro.required.length, 0, "required words");
       assertEqual(cl_icaro.optional.length, 1, "optional words");
@@ -623,7 +623,7 @@ Deno.test("a bad serverinfo is a Host_Error, not a half-connected client", () =>
  * Writes PROTOCOL_ICARO's versioned hello (protocol.ts), then a maxclients of
  * 0, so a client that reads the whole hello stops at "Bad maxclients (0)"
  */
-function writeHello(m, revision, game, required, optional) {
+function writeHello(m, revision, game, required, optional, maxclients = 0) {
   msgWriteByte(m, svc_serverinfo);
   msgWriteLong(m, PROTOCOL_ICARO);
   msgWriteByte(m, 0); // marker
@@ -633,7 +633,7 @@ function writeHello(m, revision, game, required, optional) {
   for (const word of required) msgWriteLong(m, word);
   msgWriteByte(m, optional.length);
   for (const word of optional) msgWriteLong(m, word);
-  msgWriteByte(m, 0); // maxclients
+  msgWriteByte(m, maxclients);
 }
 
 /**
@@ -656,14 +656,14 @@ function expectServerinfoError(write, prefix, check = () => {}) {
 }
 
 Deno.test("the versioned hello refuses a revision or game profile it can't read", () => {
-  for (const revision of [0, 9, -1]) {
+  for (const revision of [0, 7, 9, -1]) {
     expectServerinfoError(
       (m) => writeHello(m, revision, "quake", [], []),
       "Server uses Icaro revision " + revision + ", not 8. Update the client.",
     );
   }
   expectServerinfoError(
-    (m) => writeHello(m, 1, "hexen2", [], []),
+    (m) => writeHello(m, ICARO_REVISION, "hexen2", [], []),
     "This client can't play hexen2",
   );
 });
@@ -692,12 +692,12 @@ Deno.test("a serverinfo names the FTE extensions of its stream; unknown ones are
 
 Deno.test("the versioned hello refuses unknown required capabilities, naming them", () => {
   expectServerinfoError(
-    (m) => writeHello(m, 1, "quake", [1 << 2], []),
+    (m) => writeHello(m, ICARO_REVISION, "quake", [1 << 2], []),
     "Server uses Icaro features this client lacks (required 0:0x00000004). Update the client.",
   );
   // bit 31 reads as a negative long; word 1 is named by its index
   expectServerinfoError(
-    (m) => writeHello(m, 1, "quake", [0, 1 << 31, 1], []),
+    (m) => writeHello(m, ICARO_REVISION, "quake", [0, 1 << 31, 1], []),
     "Server uses Icaro features this client lacks (required 1:0x80000000, 2:0x00000001).",
     () => assertEqual(cl_icaro.required[1], 0x80000000, "word 1 unsigned"),
   );
@@ -706,11 +706,11 @@ Deno.test("the versioned hello refuses unknown required capabilities, naming the
 Deno.test("the versioned hello accepts empty words and unknown optional capabilities", () => {
   // reaching maxclients means the whole hello was read
   expectServerinfoError(
-    (m) => writeHello(m, 1, "quake", [0, 0], [0xffffffff, 1 << 31]),
+    (m) =>
+      writeHello(m, ICARO_REVISION, "quake", [0, 0], [0xffffffff, 1 << 31]),
     "Bad maxclients (0) from server",
     () => {
       assertEqual(cl.protocol, PROTOCOL_ICARO, "protocol");
-      assertEqual(cl_icaro.revision, 1, "revision");
       assertEqual(cl_icaro.required.length, 2, "required words");
       assertEqual(cl_icaro.optional.length, 2, "optional words");
       assertEqual(cl_icaro.optional[0], 0xffffffff, "optional word 0");
@@ -719,7 +719,7 @@ Deno.test("the versioned hello accepts empty words and unknown optional capabili
   );
 
   expectServerinfoError(
-    (m) => writeHello(m, 1, "quake", [], []),
+    (m) => writeHello(m, ICARO_REVISION, "quake", [], []),
     "Bad maxclients (0) from server",
     () => {
       assertEqual(cl_icaro.required.length, 0, "no required words");
@@ -728,16 +728,24 @@ Deno.test("the versioned hello accepts empty words and unknown optional capabili
   );
 });
 
-Deno.test("a 1015 serverinfo without the hello is revision 0 (an old Icaro demo)", () => {
-  // the byte after 1015 is maxclients, as the first 1015 builds sent it; a map
-  // that is no maps/*.bsp stops the parse before anything is loaded
+Deno.test("a 1015 serverinfo without the hello is refused", () => {
+  expectServerinfoError(
+    (m) => {
+      msgWriteByte(m, svc_serverinfo);
+      msgWriteLong(m, PROTOCOL_ICARO);
+      msgWriteByte(m, 4); // not the marker
+    },
+    "Server sent no Icaro hello. Update the client.",
+  );
+});
+
+Deno.test("a hello with 255 maxclients, QSS's most, gets as many slots", () => {
+  // a map that is no maps/*.bsp stops the parse before anything is loaded
   const saved = { maxclients: cl.maxclients, scores: cl.scores };
   try {
     expectServerinfoError(
       (m) => {
-        msgWriteByte(m, svc_serverinfo);
-        msgWriteLong(m, PROTOCOL_ICARO);
-        msgWriteByte(m, 255); // maxclients, QSS's most
+        writeHello(m, ICARO_REVISION, "quake", [], [], 255);
         msgWriteByte(m, 0); // gametype
         msgWriteString(m, ""); // level name
         msgWriteString(m, "nomap"); // the map
@@ -746,8 +754,6 @@ Deno.test("a 1015 serverinfo without the hello is revision 0 (an old Icaro demo)
       },
       "Bad map name",
       () => {
-        assertEqual(cl_icaro.revision, 0, "revision 0");
-        assertEqual(cl.protocol, PROTOCOL_ICARO, "protocol");
         assertEqual(cl.maxclients, 255, "maxclients");
         assertEqual(cl.scores.length, 255, "scoreboard slots");
       },
@@ -953,7 +959,7 @@ function serverinfo(fuzz, protocol, flags, level, defs) {
     if (protocol === defs.PROTOCOL_RMQ) msgWriteLong(m, flags);
     if (protocol === PROTOCOL_ICARO) {
       msgWriteByte(m, 0); // marker
-      msgWriteShort(m, 1); // revision
+      msgWriteShort(m, ICARO_REVISION);
       msgWriteString(m, "quake");
       msgWriteByte(m, 0); // required words
       msgWriteByte(m, 1); // optional words

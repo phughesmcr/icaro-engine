@@ -12,7 +12,7 @@
 // NetQuake 15 (the shareware attract demos) must still parse, and so must
 // FitzQuake 666 and RMQ 999 (Ironwail's demos), which the client only reads.
 
-import { assert, assertEqual } from "../../support/assert.js";
+import { assertEqual } from "../../support/assert.js";
 import { TD_Mount } from "../../support/test_data.js";
 import { server_context } from "../../../src/core/host/server_context.ts";
 import { qcvm } from "../../../src/core/progs/progs_state.ts";
@@ -55,16 +55,11 @@ const {
   PROTOCOL_ICARO,
   PROTOCOL_FITZQUAKE,
   PROTOCOL_RMQ,
-  ICARO_REVISION,
   ICARO_BASELINE_BITS,
   svc_icaro_ext,
   svc_playerinfo,
   svc_packetentities,
   svc_deltapacketentities,
-  svc_playerinfo_rev0,
-  svc_packetentities_rev0,
-  svc_deltapacketentities_rev0,
-  svc_serversequence_rev0,
   svc_print,
   clc_delta,
   clc_icaro_ext,
@@ -133,7 +128,7 @@ const {
 } = await import("../../../src/games/shared/protocol.ts");
 const { cl, cls, cl_entities, cl_static_entities, scoreboard_t, SIGNONS } =
   await import("../../../src/core/client/client.ts");
-const { CL_ParseServerMessage, CL_SetProtocol, cl_icaro } = await import(
+const { CL_ParseServerMessage, CL_SetProtocol } = await import(
   "../../../src/core/client/cl_parse.ts"
 );
 const pred = await import("../../../src/core/client/cl_pred.ts");
@@ -194,8 +189,8 @@ function makeMsg(size) {
 }
 
 // Run the client parser over one message: svc_version `protocol`, then
-// whatever `write` puts in, starting from that protocol's reader (Icaro's,
-// at `revision`, if the client can't read it). `flags` are the PRFL_* flags
+// whatever `write` puts in, starting from that protocol's reader (Icaro's, if
+// the client can't read it). `flags` are the PRFL_* flags
 // svc_serverinfo would have set (svc_version keeps them). Restores the
 // client state it touches.
 function clientParse(
@@ -203,7 +198,6 @@ function clientParse(
   write,
   check,
   flags = 0,
-  revision = ICARO_REVISION,
 ) {
   const saved = {
     data: net.net_message.data,
@@ -224,8 +218,8 @@ function clientParse(
     net.net_message.data = new Uint8Array(net.NET_MAXMESSAGE);
     net.net_message.maxsize = net.NET_MAXMESSAGE;
     common.szClear(net.net_message);
-    if (CL_SetProtocol(protocol, flags, revision) === false) {
-      CL_SetProtocol(PROTOCOL_ICARO, flags, revision);
+    if (CL_SetProtocol(protocol, flags) === false) {
+      CL_SetProtocol(PROTOCOL_ICARO, flags);
     }
     common.msgWriteByte(net.net_message, svc_version);
     common.msgWriteLong(net.net_message, protocol);
@@ -379,10 +373,10 @@ Deno.test("an unknown protocol is a Host_Error, and CL_SetProtocol keeps the rea
 });
 
 /** Throws unless parsing `write` under `protocol` is a Host_Error with `text` */
-function expectParseError(protocol, revision, write, text, what) {
+function expectParseError(protocol, write, text, what) {
   let error = null;
   try {
-    clientParse(protocol, write, () => {}, 0, revision);
+    clientParse(protocol, write, () => {});
   } catch (e) {
     error = e;
   }
@@ -395,7 +389,6 @@ Deno.test("Icaro's own svcs are illegible under protocol 15", () => {
   for (const svc of [96, 97, 98, 99, 127, 47, 48, 49]) {
     expectParseError(
       PROTOCOL_VERSION,
-      ICARO_REVISION,
       (m) => {
         common.msgWriteByte(m, svc);
         common.msgWriteLong(m, 0);
@@ -412,124 +405,46 @@ Deno.test("Icaro's own svcs are illegible under protocol 15", () => {
   }, () => {});
 });
 
-Deno.test("revision 1 moves Icaro's svcs to 96 to 99; revision 0 keeps 42 and 47 to 49", () => {
+Deno.test("Icaro's svcs are 96 to 99 and 127; 47 to 49 are illegible", () => {
   assertEqual(svc_playerinfo, 96, "svc_playerinfo");
   assertEqual(svc_packetentities, 97, "svc_packetentities");
   assertEqual(svc_deltapacketentities, 98, "svc_deltapacketentities");
   assertEqual(svc_serversequence, 99, "svc_serversequence");
   assertEqual(svc_icaro_ext, 127, "svc_icaro_ext");
 
-  // the old numbers are the 2021 rerelease's and FitzQuake's under revision 1
-  for (const svc of [42, 47, 48, 49]) {
+  // 47 to 49 are the 2021 rerelease's
+  for (const svc of [47, 48, 49]) {
     expectParseError(
       PROTOCOL_ICARO,
-      1,
       (m) => {
         common.msgWriteByte(m, svc);
         common.msgWriteLong(m, 0);
       },
       "Illegible",
-      `svc ${svc} under revision 1`,
+      `svc ${svc} under PROTOCOL_ICARO`,
     );
   }
-
-  // and Icaro's under revision 0 (old demos); 96 to 127 aren't
-  const pairs = [
-    [svc_serversequence_rev0, svc_serversequence],
-    [svc_packetentities_rev0, svc_packetentities],
-    [svc_deltapacketentities_rev0, svc_deltapacketentities],
-    [svc_playerinfo_rev0, svc_playerinfo],
-  ];
-  assertEqual(pairs[0][0], 49, "revision 0 svc_serversequence");
-  clientParse(
-    PROTOCOL_ICARO,
-    (m) => {
-      common.msgWriteByte(m, svc_serversequence_rev0);
-      common.msgWriteLong(m, 4321);
-    },
-    () => {
-      assertEqual(CL_GetServerSequence(), 4321, "revision 0 sequence");
-    },
-    0,
-    0,
-  );
-  for (const [, svc] of pairs) {
-    expectParseError(
-      PROTOCOL_ICARO,
-      0,
-      (m) => {
-        common.msgWriteByte(m, svc);
-        common.msgWriteLong(m, 0);
-      },
-      "Illegible",
-      `svc ${svc} under revision 0`,
-    );
-  }
-  expectParseError(
-    PROTOCOL_ICARO,
-    0,
-    (m) => {
-      common.msgWriteByte(m, svc_icaro_ext);
-      common.msgWriteLong(m, 0);
-    },
-    "Illegible",
-    "svc_icaro_ext under revision 0",
-  );
 });
 
-Deno.test("svc_version under revision 1 must name 1015; revision 0 keeps Ironwail's switch", () => {
+Deno.test("svc_version under PROTOCOL_ICARO must name 1015", () => {
   expectParseError(
     PROTOCOL_ICARO,
-    1,
     (m) => {
       common.msgWriteByte(m, svc_version);
       common.msgWriteLong(m, PROTOCOL_VERSION);
     },
     "protocol 15 instead of 1015",
-    "svc_version 15 under revision 1",
+    "svc_version 15",
   );
 
-  // 1015 is accepted and keeps the revision
   clientParse(PROTOCOL_ICARO, (m) => {
     common.msgWriteByte(m, svc_version);
     common.msgWriteLong(m, PROTOCOL_ICARO);
     common.msgWriteByte(m, svc_serversequence);
     common.msgWriteLong(m, 77);
   }, () => {
-    assertEqual(cl_icaro.revision, ICARO_REVISION, "revision kept");
-    assertEqual(CL_GetServerSequence(), 77, "current revision sequence");
+    assertEqual(CL_GetServerSequence(), 77, "sequence");
   });
-
-  // revision 0: svc_version 1015 keeps revision 0's numbers
-  clientParse(
-    PROTOCOL_ICARO,
-    (m) => {
-      common.msgWriteByte(m, svc_version);
-      common.msgWriteLong(m, PROTOCOL_ICARO);
-      common.msgWriteByte(m, svc_serversequence_rev0);
-      common.msgWriteLong(m, 78);
-    },
-    () => {
-      assertEqual(cl_icaro.revision, 0, "revision 0 kept");
-      assertEqual(CL_GetServerSequence(), 78, "revision 0 sequence");
-    },
-    0,
-    0,
-  );
-
-  // and may switch to 15, as before
-  clientParse(
-    PROTOCOL_ICARO,
-    (m) => {
-      common.msgWriteByte(m, svc_version);
-      common.msgWriteLong(m, PROTOCOL_VERSION);
-    },
-    () => {
-      assertEqual(cl.protocol, PROTOCOL_VERSION, "revision 0 to 15");
-    },
-    0,
-    0,
-  );
 });
 
 Deno.test("svc_icaro_ext is skipped by its length, mid-message", () => {
@@ -632,7 +547,7 @@ Deno.test("a clc_icaro_ext past the end of the message drops the client", () => 
   assertEqual(ok, false, "overrun refused");
   const [ok2] = serverRead((m) => common.msgWriteByte(m, clc_icaro_ext));
   assertEqual(ok2, false, "truncated header refused");
-  // revision 0's clc_delta number is unknown now
+  // QW's clc_delta number is not Icaro's
   const [ok3] = serverRead((m) => {
     common.msgWriteByte(m, 5);
     common.msgWriteByte(m, 1);
@@ -643,7 +558,6 @@ Deno.test("a clc_icaro_ext past the end of the message drops the client", () => 
 Deno.test("an svc_icaro_ext past the end of the message is a Host_Error", () => {
   expectParseError(
     PROTOCOL_ICARO,
-    1,
     (m) => {
       common.msgWriteByte(m, svc_icaro_ext);
       common.msgWriteShort(m, 5);
@@ -657,7 +571,6 @@ Deno.test("an svc_icaro_ext past the end of the message is a Host_Error", () => 
   );
   expectParseError(
     PROTOCOL_ICARO,
-    1,
     (m) => {
       common.msgWriteByte(m, svc_icaro_ext);
       common.msgWriteByte(m, 5); // half an id
@@ -667,43 +580,35 @@ Deno.test("an svc_icaro_ext past the end of the message is a Host_Error", () => 
   );
 });
 
-Deno.test("a fast update reads short coords under 15 and int32 under PROTOCOL_ICARO revision 0", () => {
+Deno.test("a fast update reads short coords under 15 and is illegible under PROTOCOL_ICARO", () => {
   const U_ORIGIN1 = 1 << 1, U_ORIGIN3 = 1 << 3;
-  for (const protocol of [PROTOCOL_VERSION, PROTOCOL_ICARO]) {
-    const write = protocol === PROTOCOL_ICARO ?
-      common.msgWriteCoord :
-      common.msgWriteCoord16;
-    clientParse(
-      protocol,
-      (m) => {
-        cls.signon = SIGNONS; // past the signon CL_ParseUpdate completes
-        common.msgWriteByte(m, 128 | U_ORIGIN1 | U_ORIGIN3);
-        common.msgWriteByte(m, 20); // entity
-        write(m, -1234.5);
-        write(m, 2047.875);
-      },
-      () => {
-        const org = cl_entities[20].msgOrigins[0];
-        assertEqual(org[0], -1234.5, `${protocol}: origin x`);
-        assertEqual(org[1], cl_entities[20].baseline.origin[1], "origin y");
-        assertEqual(org[2], 2047.875, `${protocol}: origin z`);
-      },
-      0,
-      0,
-    );
-  }
+  clientParse(
+    PROTOCOL_VERSION,
+    (m) => {
+      cls.signon = SIGNONS; // past the signon CL_ParseUpdate completes
+      common.msgWriteByte(m, 128 | U_ORIGIN1 | U_ORIGIN3);
+      common.msgWriteByte(m, 20); // entity
+      common.msgWriteCoord16(m, -1234.5);
+      common.msgWriteCoord16(m, 2047.875);
+    },
+    () => {
+      const org = cl_entities[20].msgOrigins[0];
+      assertEqual(org[0], -1234.5, "origin x");
+      assertEqual(org[1], cl_entities[20].baseline.origin[1], "origin y");
+      assertEqual(org[2], 2047.875, "origin z");
+    },
+  );
 
-  // Icaro's server never sends them, so revision 1 has none
+  // Icaro's server never sends them
   expectParseError(
     PROTOCOL_ICARO,
-    1,
     (m) => {
       common.msgWriteByte(m, 128 | U_ORIGIN1);
       common.msgWriteByte(m, 20);
       common.msgWriteCoord(m, 1);
     },
     "Illegible",
-    "a fast update under revision 1",
+    "a fast update under PROTOCOL_ICARO",
   );
 });
 
@@ -1109,47 +1014,38 @@ Deno.test("DP's precache and particle svcs are read under 15, 666 and 999", () =
   }
 });
 
-// pfMakestatic's and pfAmbientsound's layout: revision 7 sends it as
-// FitzQuake's *2 messages, revisions 1 to 6 under id's numbers
+// pfMakestatic's and pfAmbientsound's layout: FitzQuake's *2 messages
 Deno.test("Icaro's statics read short indexes, frames and alpha", () => {
-  for (const revision of [ICARO_REVISION, 6]) {
-    const wide = revision === 6;
-    clientParse(
-      PROTOCOL_ICARO,
-      (m) => {
-        common.msgWriteByte(m, wide ? svc_spawnstatic : svc_spawnstatic2);
-        if (!wide) common.msgWriteByte(m, ICARO_BASELINE_BITS);
-        common.msgWriteShort(m, MAX_MODELS - 1);
-        common.msgWriteShort(m, 777); // frame: a short
-        common.msgWriteByte(m, 0);
-        common.msgWriteByte(m, 1);
-        for (let i = 0; i < 3; i++) {
-          common.msgWriteCoord(m, -6000);
-          common.msgWriteAngle(m, 0);
-        }
-        common.msgWriteByte(m, ENTALPHA_ENCODE(0.25));
+  clientParse(
+    PROTOCOL_ICARO,
+    (m) => {
+      common.msgWriteByte(m, svc_spawnstatic2);
+      common.msgWriteByte(m, ICARO_BASELINE_BITS);
+      common.msgWriteShort(m, MAX_MODELS - 1);
+      common.msgWriteShort(m, 777); // frame: a short
+      common.msgWriteByte(m, 0);
+      common.msgWriteByte(m, 1);
+      for (let i = 0; i < 3; i++) {
+        common.msgWriteCoord(m, -6000);
+        common.msgWriteAngle(m, 0);
+      }
+      common.msgWriteByte(m, ENTALPHA_ENCODE(0.25));
 
-        common.msgWriteByte(
-          m,
-          wide ? svc_spawnstaticsound : svc_spawnstaticsound2,
-        );
-        for (let i = 0; i < 3; i++) common.msgWriteCoord(m, 7000);
-        common.msgWriteShort(m, 1500);
-        common.msgWriteByte(m, 255);
-        common.msgWriteByte(m, 64);
-      },
-      () => {
-        const ent = cl_static_entities[cl.num_statics - 1];
-        assertEqual(ent.baseline.modelindex, MAX_MODELS - 1, "static model");
-        assertEqual(ent.frame, 777, "static frame");
-        assertEqual(ent.skinnum, 1, "static skin after the short frame");
-        assertEqual(ent.origin[1], -6000, "static origin");
-        assertEqual(ent.alpha, ENTALPHA_ENCODE(0.25), "static alpha");
-      },
-      0,
-      revision,
-    );
-  }
+      common.msgWriteByte(m, svc_spawnstaticsound2);
+      for (let i = 0; i < 3; i++) common.msgWriteCoord(m, 7000);
+      common.msgWriteShort(m, 1500);
+      common.msgWriteByte(m, 255);
+      common.msgWriteByte(m, 64);
+    },
+    () => {
+      const ent = cl_static_entities[cl.num_statics - 1];
+      assertEqual(ent.baseline.modelindex, MAX_MODELS - 1, "static model");
+      assertEqual(ent.frame, 777, "static frame");
+      assertEqual(ent.skinnum, 1, "static skin after the short frame");
+      assertEqual(ent.origin[1], -6000, "static origin");
+      assertEqual(ent.alpha, ENTALPHA_ENCODE(0.25), "static alpha");
+    },
+  );
 });
 
 // QuakeC writes these three with WriteByte and friends, in id's layout, with
@@ -1658,37 +1554,33 @@ Deno.test("another player's usercmd carries the jump button while it can act", (
       [0, 1, 0, 2, 100, 2, "swimming"],
       [0, 1, FL_JUMPRELEASED, 0, 0, 0, "dead"],
     ];
-    for (const revision of [ICARO_REVISION, 1]) {
-      for (const [b0, b2, flags, water, health, buttons, what] of cases) {
-        Object.assign(edicts[2].v, {
-          button0: b0,
-          button2: b2,
-          flags,
-          waterlevel: water,
-          health,
-        });
-        const msg = makeMsg(200);
-        svWritePlayersToClient(
-          svs.clients[0],
-          edicts[1],
-          new Uint8Array([3]),
-          msg,
-        );
-        clientParse(
-          PROTOCOL_ICARO,
-          (m) => {
-            cl.maxclients = 2;
-            copyInto(m, msg);
-          },
-          () => {
-            const p = CL_GetPredictedPlayer(1);
-            assertEqual(p.cmd.buttons, buttons, what);
-            assertEqual(p.cmd.forwardmove, 200, `${what}: forwardmove`);
-          },
-          0,
-          revision, // a revision 1 demo has the same layout
-        );
-      }
+    for (const [b0, b2, flags, water, health, buttons, what] of cases) {
+      Object.assign(edicts[2].v, {
+        button0: b0,
+        button2: b2,
+        flags,
+        waterlevel: water,
+        health,
+      });
+      const msg = makeMsg(200);
+      svWritePlayersToClient(
+        svs.clients[0],
+        edicts[1],
+        new Uint8Array([3]),
+        msg,
+      );
+      clientParse(
+        PROTOCOL_ICARO,
+        (m) => {
+          cl.maxclients = 2;
+          copyInto(m, msg);
+        },
+        () => {
+          const p = CL_GetPredictedPlayer(1);
+          assertEqual(p.cmd.buttons, buttons, what);
+          assertEqual(p.cmd.forwardmove, 200, `${what}: forwardmove`);
+        },
+      );
     }
   } finally {
     svs.clients = oldClients;
@@ -1930,39 +1822,24 @@ function replaceServerinfo(msg, protocol, flags) {
   return out;
 }
 
-Deno.test("revision 3 reads svc_moveack; revisions 1 and 2 still parse", () => {
-  for (const revision of [1, 2, 3]) {
-    clientParse(
-      PROTOCOL_ICARO,
-      (m) => {
-        common.msgWriteByte(m, svc_serversequence);
-        common.msgWriteLong(m, 4000 + revision);
-        if (revision === 3) {
-          common.msgWriteByte(m, svc_moveack);
-          common.msgWriteShort(m, 0xfffe);
-        }
-      },
-      () => {
-        assertEqual(CL_GetServerSequence(), 4000 + revision, "sequence");
-        assertEqual(pred.cl_moveacks, revision === 3, `moves at ${revision}`);
-        assertEqual(pred.cl_movemsec, false, `move lengths at ${revision}`);
-      },
-      0,
-      revision,
-    );
-  }
-  // revision 5 sends move lengths; the server stream is revision 4's
-  assertEqual(CL_SetProtocol(PROTOCOL_ICARO, 0, 5), true, "revision 5");
-  assertEqual(pred.cl_movemsec, true, "move lengths at 5");
-  assertEqual(pred.cl_moveviewtime, false, "no view times at 5");
-  // revision 6 sends each move's view time (sv_antilag.ts)
-  assertEqual(CL_SetProtocol(PROTOCOL_ICARO, 0, 6), true, "revision 6");
-  assertEqual(pred.cl_moveviewtime, true, "view times at 6");
-  assertEqual(CL_SetProtocol(PROTOCOL_ICARO, 0, 7), true, "revision 7");
-  assertEqual(pred.cl_moveviewtime, true, "view times at 7");
-  assertEqual(CL_SetProtocol(PROTOCOL_ICARO, 0, 8), true, "revision 8");
-  assertEqual(pred.cl_moveviewtime, true, "view times at 8");
-  assertEqual(CL_SetProtocol(PROTOCOL_ICARO, 0, 9), false, "revision 9");
+Deno.test("PROTOCOL_ICARO reads svc_moveack and svc_chokecount, and numbers moves", () => {
+  clientParse(
+    PROTOCOL_ICARO,
+    (m) => {
+      common.msgWriteByte(m, svc_chokecount);
+      common.msgWriteByte(m, 7);
+      common.msgWriteByte(m, svc_serversequence);
+      common.msgWriteLong(m, 4000);
+      common.msgWriteByte(m, svc_moveack);
+      common.msgWriteShort(m, 0xfffe);
+    },
+    () => {
+      assertEqual(CL_GetServerSequence(), 4000, "sequence");
+      assertEqual(pred.cl_moveacks, true, "move sequences");
+      assertEqual(pred.cl_movemsec, true, "move lengths");
+      assertEqual(pred.cl_moveviewtime, true, "view times");
+    },
+  );
   CL_SetProtocol(PROTOCOL_VERSION, 0);
   assertEqual(pred.cl_moveacks, false, "no move sequences under 15");
   assertEqual(pred.cl_movemsec, false, "no move lengths under 15");
@@ -1970,47 +1847,15 @@ Deno.test("revision 3 reads svc_moveack; revisions 1 and 2 still parse", () => {
   CL_SetProtocol(PROTOCOL_ICARO, 0);
 });
 
-Deno.test("revision 4 reads svc_chokecount, and older revisions still parse", () => {
-  for (const revision of [1, 2, 3, 4]) {
-    clientParse(
-      PROTOCOL_ICARO,
-      (m) => {
-        if (revision === 4) {
-          common.msgWriteByte(m, svc_chokecount);
-          common.msgWriteByte(m, 7);
-        }
-        common.msgWriteByte(m, svc_serversequence);
-        common.msgWriteLong(m, 5000 + revision);
-      },
-      () => {
-        assertEqual(CL_GetServerSequence(), 5000 + revision, "sequence");
-        assertEqual(pred.cl_moveacks, revision >= 3, `moves at ${revision}`);
-      },
-      0,
-      revision,
-    );
-  }
-  CL_SetProtocol(PROTOCOL_ICARO, 0);
-});
-
-Deno.test("revision 8 reads the particle messages, and 7 doesn't", () => {
-  const precache = (m) => {
-    common.msgWriteByte(m, 54); // svcdp_precache
-    common.msgWriteShort(m, 3 | 0x4000);
-    common.msgWriteString(m, "te_puff");
-  };
+Deno.test("PROTOCOL_ICARO reads the particle messages", () => {
   clientParse(
     PROTOCOL_ICARO,
-    precache,
+    (m) => {
+      common.msgWriteByte(m, 54); // svcdp_precache
+      common.msgWriteShort(m, 3 | 0x4000);
+      common.msgWriteString(m, "te_puff");
+    },
     () => assertEqual(cl.particlePrecache[3], "te_puff", "named"),
   );
-  let error = null;
-  try {
-    clientParse(PROTOCOL_ICARO, precache, () => {}, 0, 7);
-  } catch (e) {
-    error = e;
-  } finally {
-    cl.particlePrecache.length = 0;
-  }
-  assert(String(error?.message).includes("Illegible"), "not in 7");
+  cl.particlePrecache.length = 0;
 });

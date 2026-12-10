@@ -61,8 +61,8 @@ as Hexen II and custom Icaro games.
   FTE's `svcfte_spawnbaseline2` does, so new entity fields get baselines for
   free.
 - The client parser becomes a table per (protocol, revision, game profile). 15,
-  666 and 999 are tables for other engines' demos. 1015 has one table per
-  revision.
+  666 and 999 are tables for other engines' demos. 1015 has one table: the
+  client reads only the server's revision.
 
 ## Where Icaro is now
 
@@ -385,9 +385,9 @@ string  sounds[]...   then a 0 byte
   (0) from server" (`src/core/client/cl_parse.ts`). That is a clean
   failure, not a misparse. Over the network they never get that far, because
   `WT_PROTOCOL_VERSION` is bumped in the same change (see Transports).
-- **Legacy demos.** A new reader sees a byte of 1 or more after `1015` and knows
-  the stream is pre-revision 1015 ("revision 0"). It can play it with the
-  revision 0 table, or refuse. Which one is an open question.
+- **Legacy demos.** The client refuses a stream with no
+  hello, or of another revision. Icaro is pre-release, so older 1015 demos
+  don't play.
 - **Game id.** The id names the message set, not the game directory. `rogue`,
   `hipnotic`, `mg1` and the other mods all use `"quake"`. A profile id is never
   reused for a different set.
@@ -407,23 +407,20 @@ string  sounds[]...   then a 0 byte
   separately. A capability is one or the other, for good.
 - **Revision 2 has revision 1's layout.** Its `svc_playerinfo` usercmd also
   carries the jump button (`CM_BUTTONS`, bit 2), set while a held button can
-  still act (not yet used on the ground, or swimming). Revision 1 never set it,
-  so one table reads both.
+  still act (not yet used on the ground, or swimming). Revision 1 never set it.
 - **Revision 3 numbers the moves.** `clc_move` ends with a `short`, the low 16
   bits of the move's sequence, and `svc_moveack` (102, `short`) names the newest
   one the server has read, before `svc_clientdata` (reference:
   `QW/client/net_chan.c`). The server reads the field from every move. The
-  client sends it, and takes the acknowledgement from `svc_moveack`, only on a
-  revision 3 stream; revisions 1 and 2 hold no `svc_moveack`, so one table reads
-  all three.
+  client sends it and takes the acknowledgement from `svc_moveack`.
 - **Revision 4 counts choke.** `svc_chokecount` (103, `byte`) says how many
   snapshots the server held back for this client since the last one it sent,
   for its byte budget or a backed-up transport (reference:
   `QW/server/sv_send.c`; QuakeWorld's number, 42, is FitzQuake's
   `svc_spawnbaseline2`). It comes before `svc_clientdata` and is never sent on
-  loopback. Revisions 1 to 3 hold none, so the same table still reads them. The
+  loopback. The
   `rate` client command that sets the budget is a `clc_stringcmd` like `color`;
-  the client sends it only on a revision 4 stream.
+  the client sends it only to an Icaro server.
 - **Revision 5 gives moves their length.** `clc_move` is the ping time
   (`float`), a count (`byte`, 1 to 3) and that many moves, oldest first: the
   move's sequence (`short`), its length in milliseconds (`float`), the angles
@@ -432,30 +429,25 @@ string  sounds[]...   then a 0 byte
   and the server runs each move it hasn't run, for its own length, as it reads
   it (reference: `QW/server/sv_user.c` `SV_ExecuteClientMessage`,
   `SV_RunCmd`), with NetQuake's player physics. It cuts a move to what its own
-  clock allows and moves a client that has fallen 0.25 s behind itself. The
-  server-to-client stream is revision 4's, so the same table reads it; the
-  client sends the new `clc_move` only on a revision 5 stream.
+  clock allows and moves a client that has fallen 0.25 s behind itself.
 - **Revision 6 gives moves their view time.** Each move in a `clc_move` ends
   with a `float`: the server time its frame drew the other players at
   (`CL_LerpTime`), or -1 for none. The server rewinds the other players to it,
   at most 0.5 s back, for that move's hitscan traces (`sv_antilag`,
   `src/core/server/sv_antilag.ts`), so a modified client can pick its rewind
-  within that window. The server-to-client stream is revision 4's; the client
-  writes the view time only on a revision 6 stream.
+  within that window.
 - **Revision 7 gives three signon messages back id's layout.** Revisions 1 to 6
   widened `svc_spawnbaseline`, `svc_spawnstatic` and `svc_spawnstaticsound` in
   place, so QuakeC that writes them byte by byte misparsed. Revision 7 reads
   them as id's (with Icaro's 32-bit coordinates), and the server sends its own
   as `svc_spawnbaseline2`, `svc_spawnstatic2` and `svc_spawnstaticsound2` (42
   to 44), always with `B_LARGEMODEL`, `B_LARGEFRAME` and `B_ALPHA`, as
-  QuakeSpasm's new numbers do. Revisions 1 to 6 keep their own table, for
-  demos.
+  QuakeSpasm's new numbers do.
 - **Revision 8 adds particle effects.** `svcdp_precache` (54) numbers an effect
   name, `svcdp_pointparticles` (60) and `svcdp_pointparticles1` (61) draw one at
   a point, and `svcdp_trailparticles` (62) one along a line, all in
   QuakeSpasm-Spiked's layouts. The server sends them for QuakeC's
-  `particleeffectnum`, `pointparticles` and `trailparticles`. The client keeps revision 7's table
-  for demos.
+  `particleeffectnum`, `pointparticles` and `trailparticles`.
 - **Revision 1 has today's features**, on the new numbers. It includes 32-bit
   coordinates, short model and sound indexes, packet entities, `svc_playerinfo`,
   the SU and SND extension bits, and entity alpha. These are not capabilities.
@@ -643,8 +635,8 @@ adds escape ids from `0x8000`, or registers its own profile id.
    identified by `1015` followed by the `0` marker.
 2. **The revision** covers everything that isn't behind a capability. Any change
    to a base layout, an opcode or a profile's table bumps it.
-3. **A server sends one revision.** A client plays its current revision live. It
-   may keep older revisions' tables to play old demos.
+3. **A server sends one revision.** A client plays only that revision,
+   live or from a demo.
 4. **Unframed paths are never optional.** A new bit on an unframed path (`PE_*`,
    `PF_*`, `SU_*`, sound flags, opcodes 96 to 126) is part of a revision or
    behind a required capability.
@@ -698,8 +690,7 @@ adds escape ids from `0x8000`, or registers its own profile id.
 | 15          | short              | NetQuake `U_*` | 35 to 37, 40 to 44, 52, 54, 56, 60 to 62      |
 | 666         | short              | Fitz `U_*`     | as 15                                         |
 | 999         | per `PRFL_*` flags | Fitz `U_*`     | as 15                                         |
-| 1015 rev 0  | int32              | none           | 42, 47 to 49, 52, 56 (only if kept for demos) |
-| 1015 rev 1+ | int32              | none           | the profile's table, engine 96 to 127         |
+| 1015        | int32              | none           | the profile's table, engine 96 to 127         |
 
 - **Ironwail is the reference** for 666 and 999: `CL_ParseServerInfo`'s flags
   long (`ironwail/Quake/cl_parse.c:315-326`), the `U_EXTEND1`..`U_SCALE` bits
@@ -744,8 +735,7 @@ the PR can't play together, and a demo recorded before it may stop playing.
      - `src/core/common/protocol_defs.ts`;
      - `src/core/server/sv_main.ts` (`SV_SendServerinfo`, the playerinfo,
        packet-entity and sequence writers);
-     - `src/core/client/cl_parse.ts` (hello reader, revision 1 table, revision 0
-       table if kept);
+     - `src/core/client/cl_parse.ts` (hello reader, revision 1 table);
      - `src/core/server/sv_user.ts` (its copy of the `clc_*` constants, lines
        99-105, and the `clc_delta` case at 613);
      - `src/core/client/cl_input.ts` (`clc_delta`);
@@ -773,7 +763,7 @@ the PR can't play together, and a demo recorded before it may stop playing.
    required capability.
    - Add `svc_icaro_baseline` and `svc_icaro_static`, `PE_EXTEND2` and
      `PF_EXTEND`, and `ICAP_ENTITY_EXTRAS` with scale and colormod.
-   - The client keeps the older table, so revision 1 and 2 demos still play.
+   
    - Files: `src/core/common/protocol_defs.ts`, `src/core/server/sv_main.ts`
      (`SV_CreateBaseline`, `SV_WriteEntitiesToClient`, the player writer),
      `src/core/client/cl_parse.ts`, the renderer (scale),
@@ -806,10 +796,8 @@ it. Step 3 also comes after step 1, and before step 5.
 
 ## Open questions for the maintainer
 
-1. **Old 1015 demos.** Keep a revision 0 reader so demos recorded before the
-   versioned hello still play? It is cheap with tables (the old numbers 42 and
-   47 to 49, the old hello). Recommendation: keep it for one release, then
-   decide.
+1. **Old 1015 demos.** Decided: no reader for
+   them. Icaro is pre-release, so the client reads only the current revision.
 2. **A client reply.** Should the client be able to answer the hello with the
    optional capabilities it wants (for example voice), FTE- and QSS-style? That
    needs per-client data outside the shared signon buffers. The design doesn't
@@ -827,8 +815,7 @@ it. Step 3 also comes after step 1, and before step 5.
 7. **`clc_delta`.** Move it to 96 for one rule in both directions (proposed), or
    leave it at QW's 5, where nothing collides?
 8. **Delta baseline timing.** Ship the delta baselines with the renumber (one wire
-   break) or separately (smaller PRs, two breaks)? This plan separates them and
-   keeps the revision 1 table for demos.
+   break) or separately (smaller PRs, two breaks)? This plan separates them.
 9. **Rerelease svcs in demos.** End the demo on 38, 45 to 51 and 53 to 55, as
    Ironwail does, or skip them? Skipping needs their payload layouts, which were
    not read.

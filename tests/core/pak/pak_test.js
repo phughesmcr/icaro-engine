@@ -804,6 +804,26 @@ Deno.test("COM_AddPakSequence finds upper-case PAK0.PAK and PAK1.PAK, as copied 
   }
 });
 
+Deno.test("COM_AddPakSequence does not ask for Icaro's base pak in upper case", async () => {
+  await withLazyPaks(async () => {
+    const dir = "http://pak.test/static/icaro/id1/";
+    const asked = [];
+    // as a case-insensitive disk would answer, with an older build
+    const stub = stubFetch(
+      new Map([[dir + "PAK0.PAK", makePakLazy(testEntries("stale"))]]),
+      true,
+      [],
+    );
+    globalThis.fetch = (url, init) => {
+      asked.push(url);
+      return stub(url, init);
+    };
+
+    assertEqual(await COM_AddPakSequence(dir + "pak0.pak"), 0, "no pak added");
+    assertEqual(asked.includes(dir + "PAK0.PAK"), false, asked.join(", "));
+  });
+});
+
 Deno.test("COM_AddPakSequence: a pak0.pak that is not a PACK is an error, not a PAK0.PAK probe", async () => {
   const dir = await Deno.makeTempDir();
   try {

@@ -1,9 +1,8 @@
 // Origin: Quakespasm-Spiked Quake/r_part_fte.c
 /**
  * DarkPlaces `effectinfo.txt`, read into scripted particle types as QSS reads
- * it. Not ported, so those keys do nothing: stains and the decals blood leaves,
- * liquidfriction, lightshadow, lightcubemapnum, lightcorona. Clipped decals
- * are imported but not drawn.
+ * it. Not ported, so those keys do nothing: stains,
+ * liquidfriction, lightshadow, lightcubemapnum, lightcorona.
  */
 
 import { comParse } from "../common/common.ts";
@@ -83,19 +82,23 @@ function finishBlock(b: Block): void {
   t.alphaDelta = true;
   // sizes below are as drawn: no growing with distance
   t.scaleFactor = 1;
-  t.die = b.die ??
-    (t.alphaChange !== 0 ? (t.alpha + t.alphaRand) / -t.alphaChange : 15);
+  if (t.decal) {
+    t.die = b.die ?? 20;
+    t.alphaChange = t.die > 0 ? -t.alpha / t.die : 0;
+  } else {
+    t.die = b.die ??
+      (t.alphaChange !== 0 ? (t.alpha + t.alphaRand) / -t.alphaChange : 15);
+  }
   // a block that draws nothing may still light
   if (t.lightDecay !== 0 && t.lightTime === 0) {
     t.lightTime = t.lightRadius / t.lightDecay;
   }
-  if (t.invisible) return;
   let size = 1;
   if (t.flat) {
     // DarkPlaces's size is a radius
     size = b.stretch / Math.SQRT2;
     t.scaleDelta *= size;
-  } else if (!t.spark && !t.beam) {
+  } else if (!t.spark && !t.beam && !t.decal) {
     size = 2 * b.stretch;
     t.scaleDelta *= 4 * b.stretch;
   } else {
@@ -117,7 +120,7 @@ function setVec(out: Float32Array, a: number, b: number, c: number): void {
 function setKind(t: ParticleType, kind: string): void {
   t.spark = false;
   t.flat = false;
-  t.invisible = false;
+  t.decal = false;
   t.beam = false;
   t.blend = "add";
   switch (kind) {
@@ -135,6 +138,7 @@ function setKind(t: ParticleType, kind: string): void {
       t.flurry = 32;
       break;
     case "blood":
+      t.splat = true;
       t.blend = "invmod";
       t.gravity = 800;
       break;
@@ -144,7 +148,8 @@ function setKind(t: ParticleType, kind: string): void {
       break;
     case "decal":
     case "cdecal":
-      t.invisible = true;
+      t.decal = true;
+      t.blend = "invmod";
       break;
     case "beam":
       t.beam = true;
@@ -256,8 +261,9 @@ function parseKey(
       break;
     case "orientation":
       t.spark = args[0] === "spark";
-      t.flat = args[0] === "oriented" && !t.invisible;
+      t.flat = args[0] === "oriented" && !t.decal;
       t.beam ||= args[0] === "beam";
+      if (t.spark || t.beam) t.decal = false;
       break;
     case "lightradius":
       t.lightRadius = a;

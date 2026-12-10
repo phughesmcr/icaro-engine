@@ -1831,7 +1831,10 @@ export class PakFileSystem {
         pak = res.pack;
         missing = res.missing;
       }
-      if (pak === null && missing) {
+      // Upper case is how a Windows install of id's data may be named.
+      // Icaro builds its own base pak, always lower case: a server that has
+      // none must not answer with an older one on a case-insensitive disk.
+      if (pak === null && missing && !this.#isBasePakUrl(dir + name)) {
         const upperRes = await this.#fetchPakInternal(
           dir + name.toUpperCase(),
           name,
@@ -1839,7 +1842,7 @@ export class PakFileSystem {
           true,
         );
         pak = upperRes.pack;
-      } else if (pak === null && i === 0) {
+      } else if (pak === null && !missing && i === 0) {
         this.#fatalError(dir + name + " is not a packfile", "not_packfile");
       }
       if (pak === null || pak.files.length === 0) break;

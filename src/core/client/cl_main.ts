@@ -68,7 +68,6 @@ import {
   CL_EntityLerpFinish,
   CL_EntityScale,
   CL_EntityTrailEffect,
-  cl_icaro,
   CL_ParseServerMessage,
 } from "./cl_parse.ts";
 import {
@@ -597,9 +596,9 @@ export function CL_SignonReply(): void {
           ((cl_color.value | 0) & 15) + "\n",
       );
 
-      // Not in C: QW sends rate in the userinfo. Only a revision 4 server
-      // has the command.
-      if (cl.protocol === PROTOCOL_ICARO && cl_icaro.revision >= 4) {
+      // Not in C: QW sends rate in the userinfo. Only an Icaro server has the
+      // command.
+      if (cl.protocol === PROTOCOL_ICARO) {
         msgWriteByte(cls.message, clc_stringcmd);
         msgWriteString(cls.message, "rate " + (cl_rate.value | 0) + "\n");
       }

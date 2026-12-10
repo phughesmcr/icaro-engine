@@ -38,7 +38,7 @@ function connect() {
   const pext2 = defs.PEXT2_REPLACEMENTDELTAS | defs.PEXT2_PREDINFO |
     defs.PEXT2_NEWSIZEENCODING;
   cl_fte.pext2 = pext2;
-  assert(CL_SetProtocol(666, 0, 0, pext2), "no FTE reader for 666");
+  assert(CL_SetProtocol(666, 0, pext2), "no FTE reader for 666");
   cl.maxclients = 1;
   cl.scores = [new client.scoreboard_t()];
   cl.viewentity = 1;
