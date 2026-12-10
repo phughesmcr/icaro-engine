@@ -350,7 +350,7 @@ export const SND_FTE_VELOCITY = 1 << 8;
 export const clc_bad = 0;
 export const clc_nop = 1;
 export const clc_disconnect = 2;
-// [Usercmd]; under PROTOCOL_ICARO revision 3 a [short] move sequence follows
+// [float time] [byte count] and that many moves (ICARO_REVISION, above)
 export const clc_move = 3;
 export const clc_stringcmd = 4; // [string] message
 

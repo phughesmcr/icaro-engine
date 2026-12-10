@@ -430,7 +430,7 @@ for (let i = 0; i < 6; i++) {
   boxFlat.type[i] = i >> 1;
 }
 
-function pm_hull_flat(hull: PmHull): PmHullFlat {
+function pmHullFlat(hull: PmHull): PmHullFlat {
   if (hull === boxHull) {
     // pmInitBoxHull may have been run since: take its tree
     for (let i = 0; i < 6; i++) {
@@ -473,7 +473,7 @@ function pm_hull_flat(hull: PmHull): PmHullFlat {
 }
 
 // pmHullPointContents
-function pm_hull_point_contents(
+function pmFlatPointContents(
   f: PmHullFlat,
   firstclipnode: number,
   lastclipnode: number,
@@ -518,8 +518,8 @@ export function pmHullPointContents(
   num: number,
   p: Vec3Read,
 ): number {
-  return pm_hull_point_contents(
-    pm_hull_flat(hull),
+  return pmFlatPointContents(
+    pmHullFlat(hull),
     hull.firstclipnode,
     hull.lastclipnode,
     num,
@@ -560,7 +560,7 @@ export function pmPointContents(p: Vec3Read): number {
 //
 // The C recurses for every branch; the cases that end in a tail call (both
 // points on one side, passing the node) loop here instead.
-function pm_recursive_hull_check(
+function pmFlatHullCheck(
   f: PmHullFlat,
   firstclipnode: number,
   lastclipnode: number,
@@ -646,7 +646,7 @@ function pm_recursive_hull_check(
 
     // move up to the node
     if (
-      !pm_recursive_hull_check(
+      !pmFlatHullCheck(
         f,
         firstclipnode,
         lastclipnode,
@@ -663,7 +663,7 @@ function pm_recursive_hull_check(
     }
 
     if (
-      pm_hull_point_contents(f, firstclipnode, lastclipnode, far, mid) !==
+      pmFlatPointContents(f, firstclipnode, lastclipnode, far, mid) !==
         CONTENTS_SOLID
     ) {
       // go past the node
@@ -693,7 +693,7 @@ function pm_recursive_hull_check(
     }
 
     while (
-      pm_hull_point_contents(
+      pmFlatPointContents(
         f,
         firstclipnode,
         lastclipnode,
@@ -739,8 +739,8 @@ export function pmRecursiveHullCheck(
   p2: Vec3Read,
   trace: PmTrace,
 ): boolean {
-  return pm_recursive_hull_check(
-    pm_hull_flat(hull),
+  return pmFlatHullCheck(
+    pmHullFlat(hull),
     hull.firstclipnode,
     hull.lastclipnode,
     num,

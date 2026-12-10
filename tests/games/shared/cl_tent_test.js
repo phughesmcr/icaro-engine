@@ -1,5 +1,6 @@
 // cl_tent.ts: beams and temporary entities.
 import { assertEqual } from "../../support/assert.js";
+import { TD_MountBase } from "../../support/test_data.js";
 import { clState } from "../../../src/core/client/cl_state.ts";
 
 // Load the renderer's module cycle in its safe order.
@@ -14,6 +15,9 @@ const { cl } = client;
 const common = await import("../../../src/core/common/common.ts");
 const { msgState } = await import("../../../src/core/common/msg_state.ts");
 const te = await import("../../../src/games/shared/protocol.ts");
+const { CONTENTS_EMPTY, CONTENTS_SOLID } = await import(
+  "../../../src/core/model/bspfile.ts"
+);
 
 Deno.test("beam roll is fixed for a given cl.time", () => {
   CL_TEntSRand(1234);
@@ -170,6 +174,114 @@ Deno.test("a loaded effect of a temp entity's name draws it", async () => {
     assertEqual(spawned(te.TE_SPIKE), 0, "no effect of that name");
   } finally {
     msgState.net_message = saved;
+    script.r_particledesc.string = desc;
+    script.pscriptClearParticles();
+  }
+});
+
+/** All that is below z 0 is solid */
+function floorWorld() {
+  const plane = {
+    normal: new Float32Array([0, 0, 1]),
+    dist: 0,
+    type: 2,
+    signbits: 0,
+  };
+  return {
+    name: "maps/floor.bsp",
+    hulls: [{
+      clipnodes: [{ planenum: 0, children: [CONTENTS_EMPTY, CONTENTS_SOLID] }],
+      planes: [plane],
+      firstclipnode: 0,
+      lastclipnode: 0,
+      clip_mins: new Float32Array(3),
+      clip_maxs: new Float32Array(3),
+    }],
+  };
+}
+
+Deno.test("a lightning beam with particle effects marks its impact and is drawn with them, not bolts", async () => {
+  const script = await import("../../../src/core/client/part_script.ts");
+  // a model for the beam: Icaro's base has no bolt
+  await TD_MountBase();
+  const desc = script.r_particledesc.string;
+  const saved = {
+    message: msgState.net_message,
+    world: cl.worldmodel,
+    time: cl.time,
+    oldtime: cl.oldtime,
+    viewentity: cl.viewentity,
+  };
+  const sb = new common.SizeBuf();
+  common.szAlloc(sb, 64);
+  const lightning = () => {
+    common.szClear(sb);
+    // Nehahra's beam names its model
+    common.msgWriteByte(sb, te.TENEH_LIGHTNING4);
+    common.msgWriteString(sb, "progs/player.mdl");
+    common.msgWriteShort(sb, 1);
+    for (const v of [0, 0, 64, 0, 0, -2]) common.msgWriteCoord(sb, v);
+    common.msgBeginReading();
+    CL_ParseTEnt();
+  };
+  const names = () =>
+    Array.from(
+      { length: script.particles.count },
+      (_, n) => script.particles.type[n].name,
+    );
+  const update = () => {
+    clState.clNumvisedicts = 0;
+    cl.time += 0.05;
+    cl.oldtime = cl.time - 0.05;
+    clUpdateTEnts();
+    return clState.clNumvisedicts;
+  };
+  try {
+    msgState.net_message = sb;
+    cl.viewentity = 2;
+    cl.time = 20;
+    for (const b of client.clBeams) b.model = null;
+    script.pscriptClearParticles();
+    script.r_particledesc.string = "classic";
+    cl.worldmodel = floorWorld();
+    // the first temp entity settles what is loaded
+    lightning();
+    script.pscriptParseParticleEffectFile(
+      "fx",
+      `
+r_part te_lightning4_end
+{
+  count 2
+  die 1
+}
+r_part te_lightning4
+{
+  step 16
+  die 0.1
+}
+`,
+    );
+    lightning();
+    assertEqual(names().join(), "te_lightning4_end,te_lightning4_end");
+    assertEqual(
+      Math.round(script.particles.org[2]),
+      0,
+      "where it meets the floor",
+    );
+    assertEqual(update(), 0, "no bolt models");
+    assertEqual(names().includes("te_lightning4"), true, "its trail");
+
+    script.pscriptClearParticles();
+    // without a loaded effect, id's bolts
+    client.clBeams[0].trailName = "te_none";
+    assertEqual(update() > 0, true, "bolt models");
+  } finally {
+    msgState.net_message = saved.message;
+    cl.worldmodel = saved.world;
+    cl.time = saved.time;
+    cl.oldtime = saved.oldtime;
+    cl.viewentity = saved.viewentity;
+    for (const b of client.clBeams) b.model = null;
     script.r_particledesc.string = desc;
     script.pscriptClearParticles();
   }

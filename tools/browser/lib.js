@@ -20,6 +20,7 @@
 import { spawn } from "node:child_process";
 import {
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -28,10 +29,11 @@ import {
   statSync,
   symlinkSync,
   unlinkSync,
+  writeFileSync,
 } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
-import { join, sep } from "node:path";
+import { dirname, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 
@@ -39,6 +41,8 @@ import { chromium } from "playwright";
 
 import { DataDir_Get } from "../../gamedata/data_dir.ts";
 import { BASE_PAK_PATH } from "../../base/gen/build.js";
+import { Base_DevPak } from "../../base/gen/dev_pak.js";
+import { ENGINE_PAK_PATH, EnginePak_Build } from "../../base/gen/engine_pak.js";
 
 export const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const HOST = "127.0.0.1";
@@ -113,14 +117,39 @@ export const SERVER = {
 };
 
 /**
+ * What `vite build` leaves out of outDir: web/'s static/, manifest and sw.js
+ * as links, and Icaro's two paks built from base/ (web/build/build.js copies
+ * and writes the same). static/ is a folder of links, so that the paks aren't
+ * written into the checkout.
+ */
+async function linkPublicFiles(outDir) {
+  for (const name of ["manifest.webmanifest", "sw.js"]) {
+    symlinkSync(ROOT + "web/" + name, join(outDir, name));
+  }
+  mkdirSync(join(outDir, "static"));
+  for (const name of readdirSync(ROOT + "web/static")) {
+    symlinkSync(ROOT + "web/static/" + name, join(outDir, "static", name));
+  }
+  const paks = [
+    [BASE_PAK_PATH, Base_DevPak(ROOT + "base")],
+    [ENGINE_PAK_PATH, Base_DevPak(ROOT + "base", EnginePak_Build)],
+  ];
+  for (const [path, pak] of paks) {
+    const file = join(outDir, "static", path);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, await pak.get());
+  }
+}
+
+/**
  * Starts Vite from this checkout on a free port, or uses ICARO_URL. Sets
  * ORIGIN and returns a function that stops the server it started.
  *
  * `production: true` runs `vite build` into a new temp folder (build options
  * on the command line: vite.config.ts is not edited for this), then serves it
  * with `vite preview`. The build holds only what Vite bundles, so the files
- * the page loads by URL (static/, the manifest, sw.js) are linked in from the
- * checkout, as the client Worker's build copies them (web/build/build.js).
+ * the page loads by URL (static/, the manifest, sw.js, Icaro's paks) are added
+ * by linkPublicFiles.
  * The temp folder is removed when the returned function is called.
  *
  * For the developer tools' browser backend (tools/dev/browser_backend.js):
@@ -162,11 +191,7 @@ export async function startServer(
       "--logLevel",
       "warn",
     ]);
-    // what Vite doesn't build, from web/ (web/build/build.js copies
-    // the same)
-    for (const name of ["static", "manifest.webmanifest", "sw.js"]) {
-      symlinkSync(ROOT + "web/" + name, join(outDir, name));
-    }
+    await linkPublicFiles(outDir);
     SERVER.mode = "prod";
     SERVER.outDir = outDir;
     SERVER.buildMs = Date.now() - started;

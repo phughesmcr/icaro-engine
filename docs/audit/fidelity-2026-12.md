@@ -772,7 +772,7 @@ server still hosts 16.
 
 Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 
-#### N15. Point particles and scripted effects **Fixed (#878, #884, #886, #887, #889, #892, #893, #909, #912, #916, #919, #920, #922)**
+#### N15. Point particles and scripted effects **Fixed (#878, #884, #886, #887, #889, #892, #893, #909, #912, #916, #919, #920, #922, #927, #929, #930)**
 
 - **Area:** QuakeC, Client and Renderer. **Kind:** extension. Merges the
   QuakeC (`FTE_SV_POINTPARTICLES`, `DP_ENT_TRAILEFFECTNUM`) and renderer
@@ -840,6 +840,13 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
   particles emit themselves (`emit`), sounds and `+name` chains.
 - **Part 13 (#922):** `r_part_maxparticles`, with QSS's default of 65536 (the pool
   was 8192, which AD's `ad_sepulcher` filled, stopping its rain).
+- **Part 14 (#927):** beams' particle effects: `te_lightning1` to `te_lightning4` and
+  `te_beam` as trails in place of the bolt models, and their `_end` effects
+  where a beam hits the map.
+- **Part 15 (#929):** `emit` (with `emitinterval`, `emitintervalrand`, `emitstart`),
+  `+name` chains and `spawnmode uniformcircle`. `clippeddecal`'s surface mask
+  needs nothing: QSS compiles it out.
+- **Part 16 (#930):** types' `sound`s, one picked by weight at each spawn.
 
 #### N16. Rain and snow (`DP_TE_PARTICLERAIN`, `DP_TE_PARTICLESNOW`) **Fixed (#878, #892)**
 

@@ -100,8 +100,6 @@ export class qsocket_t implements QSocket {
   /** the driver's own connection state (C: void *driverdata) */
   driverdata: unknown = null;
   ackSequence = 0;
-  /** true once the peer has acknowledged a sequence */
-  hasAck = false;
   sendSequence = 0;
   receiveSequence = 0;
   unreliableReceiveSequence = 0;

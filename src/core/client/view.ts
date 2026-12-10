@@ -65,7 +65,7 @@ import { clState } from "./cl_state.ts";
 export { vBlend };
 
 // Lazy-loaded chaseUpdate (avoids circular dependency: in_web.ts → view.ts → chase.ts → client.ts)
-let _Chase_Update: (() => void) | null = null;
+let _chaseUpdate: (() => void) | null = null;
 
 // The view is allowed to move slightly from it's true position for bobbing,
 // but if it exceeds 8 pixels linear distance (spherical, not box), the list of
@@ -1018,8 +1018,8 @@ export function vCalcRefdef(): void {
     _oldz = playerorg[2];
   }
 
-  if (cvarVariableValue("chase_active") !== 0 && _Chase_Update != null) {
-    _Chase_Update();
+  if (cvarVariableValue("chase_active") !== 0 && _chaseUpdate != null) {
+    _chaseUpdate();
   }
 }
 
@@ -1140,7 +1140,7 @@ export function vInit(): void {
 
   // Lazy-load chaseUpdate to avoid circular dependency
   import("./chase.ts").then((mod) => {
-    _Chase_Update = mod.chaseUpdate;
+    _chaseUpdate = mod.chaseUpdate;
   });
 }
 

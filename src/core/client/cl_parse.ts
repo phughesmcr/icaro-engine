@@ -281,19 +281,11 @@ import { vectorCopy } from "../common/mathlib.ts";
 import { vParseDamage, vStopPitchDrift, vUpdatePunchAngles } from "./view.ts";
 import { Mod_ForName } from "../model/model.ts";
 import {
-  clAcknowledgeCommand,
   clAcknowledgeMove,
-  clAcknowledgeTransportSequence,
-  clFindAcknowledgedSequence,
   clGetEntityFrame,
   clGetFrame,
   clGetIncomingSequence,
   clGetServerSequence,
-  clMoveacks,
-  clSetChokeCount,
-  clSetMoveAcks,
-  clSetMoveMsec,
-  clSetMoveViewTime,
   clSetPlayerInfo,
   clSetServerSequence,
   clSetServerState,
@@ -361,7 +353,7 @@ import {
   Con_LogCenterPrint,
   SCR_CenterPrint,
 } from "../draw/gl_screen.ts";
-import { host_state, host_timing } from "../host/host_state.ts";
+import { host_state } from "../host/host_state.ts";
 import { comArgsState } from "../common/com_args_state.ts";
 import { msgState } from "../common/msg_state.ts";
 import { Perf_Mark, Perf_Measure } from "../../platform/perf_marks.ts";
@@ -1895,26 +1887,10 @@ export function clParseClientdata(
   // Update client-side prediction with authoritative server state
   // This provides the base position/velocity for prediction to build on
   if (cl.viewentity >= 1 && cl.viewentity < clEntities.length) {
-    // QuakeWorld-style reconciliation baseline:
-    // use the latest transport-level ack from server.
-    if (cls.netcon != null) {
-      // A stream that numbers moves acknowledges them itself; revisions 1
-      // and 2 fall back to the transport's ack
-      if (clMoveacks === true) {
-        if (clMoveack >= 0) {
-          clAcknowledgeMove(clMoveack);
-        }
-      } else if (cls.netcon.hasAck === true) {
-        // hasAck, not a sign test: ackSequence is an int32 that wraps
-        clAcknowledgeTransportSequence(cls.netcon.ackSequence | 0);
-      } else {
-        const fallbackAckSeq = clFindAcknowledgedSequence(
-          host_timing.realtime,
-        );
-        if (fallbackAckSeq >= 0) {
-          clAcknowledgeCommand(fallbackAckSeq);
-        }
-      }
+    // QuakeWorld-style reconciliation baseline: the newest move the server
+    // says it read
+    if (cls.netcon != null && clMoveack >= 0) {
+      clAcknowledgeMove(clMoveack);
     }
 
     // r_netgraph's column height: the newest acknowledged move's round trip
@@ -2714,11 +2690,10 @@ function clParseSvcMoveack(_cmd: number) {
 
 /**
  * QW/client/cl_parse.c svc_chokecount: snapshots the server held back before
- * this one, for r_netgraph, showdrop, ping and prediction's server frame
+ * this one, for r_netgraph, showdrop and ping
  */
 function clParseSvcChokecount(_cmd: number) {
   const count = msgReadByte();
-  clSetChokeCount(count);
   if (cls.demoplayback === false) NET_DiagChoked(cls.netcon, count);
 }
 
@@ -3423,9 +3398,6 @@ export function clSetProtocol(
   clHandlers = pext2 !== 0 ? reader.fteHandlers! : reader.handlers;
   cl.protocol = protocol;
   clProtocolflags = flags;
-  clSetMoveAcks(protocol === PROTOCOL_ICARO);
-  clSetMoveMsec(protocol === PROTOCOL_ICARO);
-  clSetMoveViewTime(protocol === PROTOCOL_ICARO);
   reader.setmodes(flags);
   return true;
 }

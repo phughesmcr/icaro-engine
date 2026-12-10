@@ -473,15 +473,16 @@ function pfClGetstats(): void {
 }
 
 /** C's "%g" for the values here */
-function CSQC_G(v: number): string {
+function csqcFormatG(v: number): string {
   return String(Number(v.toPrecision(6)));
 }
 
 /** "r g b" in 0..1 of a palette colour */
 function csqcPaletteRGB(index: number): string {
   const c = d_8to24table[index];
-  return CSQC_G((c & 0xff) / 255) + " " + CSQC_G(((c >> 8) & 0xff) / 255) +
-    " " + CSQC_G(((c >> 16) & 0xff) / 255);
+  return csqcFormatG((c & 0xff) / 255) + " " +
+    csqcFormatG(((c >> 8) & 0xff) / 255) +
+    " " + csqcFormatG(((c >> 16) & 0xff) / 255);
 }
 
 /** pr_cmds.c PF_cl_playerkey_internal */
@@ -502,7 +503,7 @@ function csqcPlayerKey(player: number, key: string): string | null {
     case "frags":
       return String(s.frags | 0);
     case "entertime":
-      return CSQC_G(s.entertime);
+      return csqcFormatG(s.entertime);
     case "topcolor_rgb":
       return csqcPaletteRGB((s.colors & 0xf0) + 8);
     case "bottomcolor_rgb":

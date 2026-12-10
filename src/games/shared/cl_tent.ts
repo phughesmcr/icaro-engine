@@ -55,7 +55,11 @@ import {
   MAX_VISEDICTS,
 } from "../../core/client/client.ts";
 import { clAllocDlight } from "../../core/client/cl_main.ts";
-import { pscriptRunEffect } from "../../core/client/part_script.ts";
+import {
+  pscriptBeamImpact,
+  pscriptRunEffect,
+  pscriptTrail,
+} from "../../core/client/part_script.ts";
 import {
   M_PI,
   vec3Origin,
@@ -92,7 +96,11 @@ export function clInitTEnts(): void {
   cl_sfx_r_exp3 = sPrecacheSound("weapons/r_exp3.wav");
 }
 
-function CL_ParseBeam(m: model_t | null) {
+function CL_ParseBeam(
+  m: model_t | null,
+  trailName: string,
+  impactName: string,
+) {
   const start = new Float32Array(3);
   const end = new Float32Array(3);
 
@@ -110,12 +118,15 @@ function CL_ParseBeam(m: model_t | null) {
   // on its own clock and leaves cl.time alone, so the C timing works.
   const beamTime = cl.time;
 
+  pscriptBeamImpact(cl.worldmodel, impactName, start, end, cl.time);
+
   // override any beam with the same entity
   for (let i = 0; i < MAX_BEAMS; i++) {
     const b = clBeams[i];
     if (b.entity === ent) {
       b.entity = ent;
       b.model = m;
+      b.trailName = trailName;
       b.endtime = beamTime + 0.2;
       vectorCopy(start, b.start);
       vectorCopy(end, b.end);
@@ -129,6 +140,7 @@ function CL_ParseBeam(m: model_t | null) {
     if (b.model == null || b.endtime < beamTime) {
       b.entity = ent;
       b.model = m;
+      b.trailName = trailName;
       b.endtime = beamTime + 0.2;
       vectorCopy(start, b.start);
       vectorCopy(end, b.end);
@@ -285,20 +297,36 @@ export function CL_ParseTEnt(): void {
       break;
 
     case TE_LIGHTNING1: // lightning bolts
-      CL_ParseBeam(Mod_ForName("progs/bolt.mdl", true));
+      CL_ParseBeam(
+        Mod_ForName("progs/bolt.mdl", true),
+        "te_lightning1",
+        "te_lightning1_end",
+      );
       break;
 
     case TE_LIGHTNING2: // lightning bolts
-      CL_ParseBeam(Mod_ForName("progs/bolt2.mdl", true));
+      CL_ParseBeam(
+        Mod_ForName("progs/bolt2.mdl", true),
+        "te_lightning2",
+        "te_lightning2_end",
+      );
       break;
 
     case TE_LIGHTNING3: // lightning bolts
-      CL_ParseBeam(Mod_ForName("progs/bolt3.mdl", true));
+      CL_ParseBeam(
+        Mod_ForName("progs/bolt3.mdl", true),
+        "te_lightning3",
+        "te_lightning3_end",
+      );
       break;
 
     // PGM 01/21/97
     case TE_BEAM: // grappling hook beam
-      CL_ParseBeam(Mod_ForName("progs/beam.mdl", true));
+      CL_ParseBeam(
+        Mod_ForName("progs/beam.mdl", true),
+        "te_beam",
+        "te_beam_end",
+      );
       break;
     // PGM 01/21/97
 
@@ -335,7 +363,11 @@ export function CL_ParseTEnt(): void {
     }
 
     case TENEH_LIGHTNING4:
-      CL_ParseBeam(Mod_ForName(msgReadString(), false));
+      CL_ParseBeam(
+        Mod_ForName(msgReadString(), false),
+        "te_lightning4",
+        "te_lightning4_end",
+      );
       break;
 
     case TEDP_CUSTOMFLASH: {
@@ -481,6 +513,20 @@ export function clUpdateTEnts(): void {
     if (b.entity === cl.viewentity) {
       vectorCopy(clEntities[cl.viewentity].origin, b.start);
     }
+
+    // a scripted trail is drawn in place of the models; each beam has its own,
+    // under a key no entity has
+    const scriptedTrail = pscriptTrail(
+      cl.worldmodel,
+      b.trailName,
+      -1 - i,
+      b.start,
+      b.end,
+      cl.time - cl.oldtime,
+      cl.time,
+      b.entity,
+    );
+    if (scriptedTrail) continue;
 
     // calculate pitch and yaw
     const dist = _beam_dist;

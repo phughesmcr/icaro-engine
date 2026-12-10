@@ -45,12 +45,8 @@ import {
   clGetFrame,
   clGetServerSequence,
   clGetValidSequence,
-  clMoveacks,
   clMoveAngles,
-  clMovemsec,
-  clMoveviewtime,
   clQuantizeAngle,
-  clSetCommandNetSequence,
   clStoreCommand,
 } from "./cl_pred.ts";
 import { clLerpFromSequence, clLerpTime } from "./cl_lerp.ts";
@@ -671,23 +667,21 @@ export function clSendMove(cmd: Usercmd): void {
   //
   // The move's length is the tick's (with renderer/network isolation;
   // host_netframetime equals host_frametime without it), fraction and all:
-  // revision 5 sends it as a float, which prediction uses as the server
-  // reads it, and before that the server moved the player by its own
-  // host_frametime, so flooring it to whole milliseconds as QW does made
-  // prediction fall 4-6% short (PRED-3). No 255 cap either:
+  // it is sent as a float, which prediction uses as the server reads it;
+  // flooring it to whole milliseconds as QW does would fall short of it
+  // (PRED-3). No 255 cap either:
   // host_timescale (or host_framerate) can make the tick longer than 255 ms,
   // e.g. a 0.2 s hitch at host_timescale 4. clPredictUsercmd and
   // svRunCmd split long moves and run at most a second of one.
   const msec = host_timing.host_netframetime * 1000;
-  _sendmovePredCmd.msec = clMovemsec === true ? Math.fround(msec) : msec;
+  _sendmovePredCmd.msec = Math.fround(msec);
   // what the server's MSG_ReadShort will get back, as QW's usercmd_t holds
   // shorts: MSG_WriteShort truncates toward zero and keeps 16 bits
   _sendmovePredCmd.forwardmove = (cmd.forwardmove << 16) >> 16;
   _sendmovePredCmd.sidemove = (cmd.sidemove << 16) >> 16;
   _sendmovePredCmd.upmove = (cmd.upmove << 16) >> 16;
   _sendmovePredCmd.buttons = bits;
-  const netSequence = cls.netcon != null ? (cls.netcon.sendSequence | 0) : -1;
-  // revision 6: the time the frame on screen drew the other players at
+  // the time the frame on screen drew the other players at
   // (clSendCmd runs before this frame's clLerpUpdate), which the server
   // rewinds this move's shots to (sv_antilag.ts); -1 when they weren't
   // drawn at one (a listen host, demos, cl_nolerp)
@@ -695,7 +689,6 @@ export function clSendMove(cmd: Usercmd): void {
   const cmdSequence = clStoreCommand(
     _sendmovePredCmd,
     host_timing.realtime,
-    netSequence,
     impulse,
     viewtime,
   );
@@ -705,49 +698,27 @@ export function clSendMove(cmd: Usercmd): void {
 
   msgWriteFloat(buf, cl.mtime[0]); // so server can get ping times
 
-  if (clMovemsec === true) {
-    // PROTOCOL_ICARO revision 5 (not in C): this move and the ones before it
-    // that were sent, up to CLC_MOVE_BACKUP, oldest first, so a lost packet
-    // loses no move (QW's CL_SendCmd sends three). The server runs the ones
-    // it hasn't (sv_user.ts svReadClientMove).
-    let first = cmdSequence - (CLC_MOVE_BACKUP - 1);
-    if (first < _sendmoveFirstSent) first = _sendmoveFirstSent;
-    if (first > cmdSequence) first = cmdSequence;
-    msgWriteByte(buf, cmdSequence - first + 1);
-    for (let seq = first; seq <= cmdSequence; seq++) {
-      const frame = clGetFrame(seq);
-      msgWriteShort(buf, seq & 0xffff);
-      msgWriteFloat(buf, frame.cmd.msec);
-      for (let i = 0; i < 3; i++) {
-        msgWriteAngle16(buf, frame.cmd.angles[i]);
-      }
-      msgWriteShort(buf, frame.cmd.forwardmove);
-      msgWriteShort(buf, frame.cmd.sidemove);
-      msgWriteShort(buf, frame.cmd.upmove);
-      msgWriteByte(buf, frame.cmd.buttons);
-      msgWriteByte(buf, frame.impulse);
-      if (clMoveviewtime === true) {
-        msgWriteFloat(buf, frame.viewtime);
-      }
-    }
-  } else {
+  // PROTOCOL_ICARO (not in C): this move and the ones before it
+  // that were sent, up to CLC_MOVE_BACKUP, oldest first, so a lost packet
+  // loses no move (QW's CL_SendCmd sends three). The server runs the ones
+  // it hasn't (sv_user.ts svReadClientMove).
+  let first = cmdSequence - (CLC_MOVE_BACKUP - 1);
+  if (first < _sendmoveFirstSent) first = _sendmoveFirstSent;
+  if (first > cmdSequence) first = cmdSequence;
+  msgWriteByte(buf, cmdSequence - first + 1);
+  for (let seq = first; seq <= cmdSequence; seq++) {
+    const frame = clGetFrame(seq);
+    msgWriteShort(buf, seq & 0xffff);
+    msgWriteFloat(buf, frame.cmd.msec);
     for (let i = 0; i < 3; i++) {
-      msgWriteAngle16(buf, angles[i]);
+      msgWriteAngle16(buf, frame.cmd.angles[i]);
     }
-
-    msgWriteShort(buf, cmd.forwardmove);
-    msgWriteShort(buf, cmd.sidemove);
-    msgWriteShort(buf, cmd.upmove);
-
-    msgWriteByte(buf, bits);
-
-    msgWriteByte(buf, impulse);
-
-    // PROTOCOL_ICARO revision 3 (not in C): the server acknowledges the move
-    // by this number (QW's netchan sequence)
-    if (clMoveacks === true) {
-      msgWriteShort(buf, cmdSequence);
-    }
+    msgWriteShort(buf, frame.cmd.forwardmove);
+    msgWriteShort(buf, frame.cmd.sidemove);
+    msgWriteShort(buf, frame.cmd.upmove);
+    msgWriteByte(buf, frame.cmd.buttons);
+    msgWriteByte(buf, frame.impulse);
+    msgWriteFloat(buf, frame.viewtime);
   }
 
   if (USE_QW_COMMAND_EXTENSIONS === true) {
@@ -777,13 +748,7 @@ export function clSendMove(cmd: Usercmd): void {
     return;
   }
 
-  // net_fakelag may send it later, with another sequence than netSequence
-  const sent = NET_SendUnreliableMessage(
-    cls.netcon,
-    buf,
-    cmdSequence,
-    clSetCommandNetSequence,
-  );
+  const sent = NET_SendUnreliableMessage(cls.netcon, buf);
   if (sent === -1) {
     conPrintf("CL_SendMove: lost server connection\n");
     clState.clDisconnect();

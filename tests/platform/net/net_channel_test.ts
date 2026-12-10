@@ -30,9 +30,8 @@ function makeSocket(): SequencedSocket {
     receiveSequence: 99,
     unreliableReceiveSequence: 99,
     ackSequence: 99,
-    hasAck: true,
   };
-  NetChannel_InitSocketSequence(sock, true);
+  NetChannel_InitSocketSequence(sock);
   return sock;
 }
 
@@ -183,12 +182,12 @@ Deno.test("NetChannel_Sequencer handles sequence wrap, stale drops, ack tracking
   assert(serverSeq.push(false, pkt2), "push pkt2 coalesces over pkt1");
   assertEqual(serverSeq.pendingCount, 2, "unreliables coalesced on push");
 
-  const first = serverSeq.nextPacket(serverSock, false);
+  const first = serverSeq.nextPacket(serverSock);
   assert(first !== null && first.reliable, "first is reliable");
   assertEqual(first!.payload[0], 0xaa, "pkt0 payload[0]");
   assertEqual(serverSock.receiveSequence, 0, "reliable receiveSequence");
 
-  const second = serverSeq.nextPacket(serverSock, false);
+  const second = serverSeq.nextPacket(serverSock);
   assert(second !== null && !second.reliable, "second is unreliable");
   assertEqual(second!.payload[0], 0x22, "coalesced newest unreliable");
   assertEqual(
@@ -201,18 +200,17 @@ Deno.test("NetChannel_Sequencer handles sequence wrap, stale drops, ack tracking
   // Reordered/stale pkt1 is dropped by parseIncoming
   assert(serverSeq.push(false, pkt1), "push stale pkt1");
   assertEqual(
-    serverSeq.nextPacket(serverSock, false),
+    serverSeq.nextPacket(serverSock),
     null,
     "stale unreliable dropped",
   );
 
-  // Server replies; client reads ack = 2 and sets hasAck
+  // Server replies; client reads ack = 2
   const reply = serverSeq.buildPacket(serverSock, new Uint8Array([0x77]), 1);
   assert(clientSeq.push(true, reply), "client receives reply");
-  const got = clientSeq.nextPacket(clientSock, true);
+  const got = clientSeq.nextPacket(clientSock);
   assert(got !== null && got.payload[0] === 0x77, "client got reply payload");
   assertEqual(clientSock.ackSequence, 2, "client ack updated to 2");
-  assertEqual(clientSock.hasAck, true, "client hasAck set");
 });
 
 Deno.test("NetChannel_Sequencer keeps a run of unreliables up to maxUnreliableRun", () => {
@@ -341,16 +339,15 @@ Deno.test("NetChannel_Sequencer.nextPacket reuses its result object", () => {
     receiveSequence: 0,
     unreliableReceiveSequence: 0,
     ackSequence: 0,
-    hasAck: false,
   };
   const tx = new NetChannel_Sequencer();
   const rx = new NetChannel_Sequencer();
   const txSock = { ...sock };
   rx.push(true, tx.buildPacket(txSock, new Uint8Array([1]), 1));
   rx.push(true, tx.buildPacket(txSock, new Uint8Array([2]), 1));
-  const a = rx.nextPacket(sock, false);
+  const a = rx.nextPacket(sock);
   assert(a !== null && a.payload[0] === 1, "first payload");
-  const b = rx.nextPacket(sock, false);
+  const b = rx.nextPacket(sock);
   assert(b !== null && b.payload[0] === 2, "second payload");
   assert(a === b, "same result object");
 });

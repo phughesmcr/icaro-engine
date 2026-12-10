@@ -28,7 +28,6 @@ NET_RegisterPort({
     driver,
     driverdata: null,
     ackSequence: 0,
-    hasAck: false,
     sendSequence: 0,
     receiveSequence: 0,
     unreliableReceiveSequence: 0,

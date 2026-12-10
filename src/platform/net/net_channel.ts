@@ -36,7 +36,6 @@ export interface SequencedSocket {
   receiveSequence: number;
   unreliableReceiveSequence: number;
   ackSequence: number;
-  hasAck?: boolean;
 }
 
 /** Server-side validation result for a client ICARO hello payload. */
@@ -86,17 +85,11 @@ export function NetChannel_IsNewerSequence(
 }
 
 /** Initializes sequence counters on a newly accepted/connected qsocket. */
-export function NetChannel_InitSocketSequence(
-  sock: SequencedSocket,
-  setHasAck = false,
-): void {
+export function NetChannel_InitSocketSequence(sock: SequencedSocket): void {
   sock.sendSequence = 0;
   sock.receiveSequence = -1;
   sock.unreliableReceiveSequence = -1;
   sock.ackSequence = -1;
-  if (setHasAck) {
-    sock.hasAck = false;
-  }
 }
 
 /** Builds a client hello, length-prefixed for streams or bare for message transports. */
@@ -327,7 +320,6 @@ export class NetChannel_Sequencer {
     sock: SequencedSocket,
     packet: Uint8Array,
     reliable: boolean,
-    setHasAck = false,
   ): Uint8Array | null {
     if (
       packet.length < WT_PACKET_HEADER_BYTES || packet[0] !== WT_PACKET_MAGIC
@@ -348,9 +340,6 @@ export class NetChannel_Sequencer {
       NetChannel_IsNewerSequence(acknowledged, sock.ackSequence | 0)
     ) {
       sock.ackSequence = acknowledged;
-    }
-    if (setHasAck) {
-      sock.hasAck = true;
     }
     this.peerSequenced = true;
 
@@ -397,7 +386,6 @@ export class NetChannel_Sequencer {
    */
   nextPacket<T>(
     sock: SequencedSocket,
-    setHasAck = false,
     onAfterShift?: (ctx: T) => void,
     ctx?: T,
   ): NextSequencedPacket | null {
@@ -408,7 +396,6 @@ export class NetChannel_Sequencer {
         sock,
         msg.data,
         msg.reliable,
-        setHasAck,
       );
       if (payload === null) continue;
       const next = this.next;

@@ -131,6 +131,11 @@ export class Beam {
   declare endtime: number;
   declare start: Float32Array;
   declare end: Float32Array;
+  /**
+   * The particle effect drawn along it in place of its models, if one is loaded
+   * @see Quakespasm-Spiked Quake/client.h beam_t.trailname
+   */
+  declare trailName: string;
 
   constructor() {
     this.entity = 0;
@@ -138,6 +143,7 @@ export class Beam {
     this.endtime = 0;
     this.start = new Float32Array(3);
     this.end = new Float32Array(3);
+    this.trailName = "";
   }
 }
 

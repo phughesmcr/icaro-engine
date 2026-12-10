@@ -50,10 +50,9 @@ function makeSocket(messages) {
 
 /**
  * Runs one side's WT_QGetMessage through both lanes, a stale datagram, a
- * headerless packet and the int32 wrap. Only the client tracks hasAck (cl_parse
- * reads it); the server leaves it alone.
+ * headerless packet and the int32 wrap.
  */
-function exerciseReceiveLanes(getMessage, label, tracksAck) {
+function exerciseReceiveLanes(getMessage, label) {
   const socket = makeSocket([
     { reliable: false, data: sequencedPacket(1, 4, new Uint8Array([0x22])) },
     { reliable: true, data: sequencedPacket(0, 3, new Uint8Array([0x11])) },
@@ -72,13 +71,6 @@ function exerciseReceiveLanes(getMessage, label, tracksAck) {
   );
   assertEqual(socket.receiveSequence, 0, `${label} reliable receive sequence`);
   assertEqual(socket.ackSequence, 4, `${label} shared acknowledgment`);
-  if (tracksAck) {
-    assertEqual(
-      socket.hasAck,
-      true,
-      `${label} hasAck once a sequenced packet arrived`,
-    );
-  }
 
   const firstDatagram = makeSocket([
     { reliable: false, data: sequencedPacket(0, 0, new Uint8Array([0x33])) },
@@ -132,14 +124,9 @@ function exerciseReceiveLanes(getMessage, label, tracksAck) {
     -2147483648,
     `${label} wrapped acknowledgment`,
   );
-  // a negative ackSequence is a real ack after the int32 wrap; hasAck says so
-  if (tracksAck) {
-    assertEqual(wrapped.hasAck, true, `${label} hasAck after a wrapped ack`);
-  }
 
   const fresh = makeSocket([]);
   assertEqual(getMessage(fresh), 0, `${label} nothing to read`);
-  assertEqual(fresh.hasAck, false, `${label} still no ack`);
 }
 
 Deno.test("client and server WebTransport keep reliable and datagram receive sequences separate", () => {
@@ -150,8 +137,8 @@ Deno.test("client and server WebTransport keep reliable and datagram receive seq
     net_message.data = new Uint8Array(256);
     net_message.maxsize = 256;
     net_message.cursize = 0;
-    exerciseReceiveLanes(clientTransport.WT_QGetMessage, "client", true);
-    exerciseReceiveLanes(server.WT_QGetMessage, "server", false);
+    exerciseReceiveLanes(clientTransport.WT_QGetMessage, "client");
+    exerciseReceiveLanes(server.WT_QGetMessage, "server");
   } finally {
     net_message.data = oldData;
     net_message.maxsize = oldMaxsize;
@@ -292,7 +279,6 @@ async function runLoad({ clients: count, ticks, datagrams }) {
       for (const p of peers) {
         while (clientTransport.WT_QGetMessage(p.sock) > 0) { /* drain */ }
         // the ack is the transport sequence of the newest move the server read
-        assert(p.sock.hasAck === true, "hasAck is set once a packet arrived");
         assertEqual(
           p.sock.ackSequence,
           p.sentSeq[p.lastTick],
