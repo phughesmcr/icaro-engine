@@ -250,6 +250,7 @@ export const r_shadows: CvarDesc = {
   name: "r_shadows",
   string: "0",
   value: 0,
+  archive: true,
   flags: URL_SAFE,
 };
 export const r_mirroralpha: CvarDesc = {
@@ -262,6 +263,7 @@ export const r_wateralpha: CvarDesc = {
   name: "r_wateralpha",
   string: "1",
   value: 1,
+  archive: true,
   flags: URL_SAFE,
 };
 export const r_dynamic: CvarDesc = {
@@ -271,7 +273,12 @@ export const r_dynamic: CvarDesc = {
   archive: true, // QuakeSpasm gl_rmain.c (CVAR_ARCHIVE)
   flags: URL_SAFE,
 };
-export const r_novis: CvarDesc = { name: "r_novis", string: "0", value: 0 };
+export const r_novis: CvarDesc = {
+  name: "r_novis",
+  string: "0",
+  value: 0,
+  archive: true,
+};
 
 export const gl_clear: CvarDesc = { name: "gl_clear", string: "0", value: 0 };
 export const gl_cull: CvarDesc = { name: "gl_cull", string: "1", value: 1 };

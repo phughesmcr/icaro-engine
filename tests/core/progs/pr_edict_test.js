@@ -528,3 +528,24 @@ Deno.test("ED_NewString grows the string table geometrically and keeps earlier o
     PR_SetStringsData(oldStrings);
   }
 });
+
+// id's PR_UglyValueString writes "%f", and ED_ParseEpair reads it with atof
+Deno.test("saved floats are written as %f and read back", () => {
+  const accessor = PR_AllocEdicts(1, 105)[0]._fieldAccessor;
+  const cases = [
+    [0.1, "0.100000"],
+    [1e-7, "0.000000"],
+    [100, "100.000000"],
+    [-0, "-0.000000"],
+    [Infinity, "inf"],
+    [-Infinity, "-inf"],
+  ];
+  const def = Object.assign(new ddef_t(), { type: ev_float });
+  for (const [value, text] of cases) {
+    accessor.setFloat(0, value);
+    assertEqual(PR_UglyValueString(ev_float, accessor, 0), text, "written");
+    ED_ParseEpair(accessor, def, text);
+    const back = value === 1e-7 ? 0 : Math.fround(value);
+    assertEqual(Object.is(accessor.getFloat(0), back), true, "read " + text);
+  }
+});

@@ -40,6 +40,11 @@ import {
   M_SliderTapFraction,
   SLIDER_TAP_LEFT,
 } from "./menu_draw.ts";
+import {
+  AIM_ASSIST_MAX,
+  Touch_AimAssistCone,
+  Touch_AimAssistLevelOfCone,
+} from "../../../platform/ports/aim_assist.ts";
 
 // TOUCH CONTROLS MENU
 
@@ -51,6 +56,10 @@ interface TouchSlider {
   min: number;
   max: number;
   step: number;
+  /** The value shown, when it isn't the cvar's own */
+  read?: () => number;
+  /** What else a change does */
+  write?: (v: number) => void;
   names?: undefined;
   get?: undefined;
   set?: undefined;
@@ -191,8 +200,11 @@ const touchItems = [
     label: "            Aim Assist",
     cvar: "touch_aimassist",
     min: 0,
-    max: 4,
+    max: AIM_ASSIST_MAX,
     step: 1,
+    // the cone in use, which the console and the Autoaim row also set
+    read: () => Touch_AimAssistLevelOfCone(Cvar_VariableValue("sv_aim")),
+    write: (v) => Cvar_SetValue("sv_aim", Touch_AimAssistCone(v)),
   },
 ] satisfies TouchItem[];
 const TOUCH_ITEMS = touchItems.length;
@@ -214,8 +226,12 @@ function M_TouchItem_IsSlider(item: TouchItem): item is TouchSlider {
   return item.min !== undefined;
 }
 
+function M_TouchItem_Value(item: TouchSlider): number {
+  return item.read !== undefined ? item.read() : Cvar_VariableValue(item.cvar);
+}
+
 function M_TouchItem_Fraction(item: TouchSlider): number {
-  return (Cvar_VariableValue(item.cvar) - item.min) / (item.max - item.min);
+  return (M_TouchItem_Value(item) - item.min) / (item.max - item.min);
 }
 
 // Set a slider to a fraction of its range, snapped to its step
@@ -223,14 +239,16 @@ function M_TouchItem_SetFraction(item: TouchSlider, r: number) {
   r = Math.min(Math.max(r, 0), 1);
   const steps = Math.round(r * (item.max - item.min) / item.step);
   const v = item.min + steps * item.step;
-  Cvar_SetValue(item.cvar, Math.round(v * 100) / 100);
+  const value = Math.round(v * 100) / 100;
+  Cvar_SetValue(item.cvar, value);
+  item.write?.(value);
 }
 
 function M_TouchItem_Adjust(item: TouchItem, dir: number) {
   qc_services.S_LocalSound("misc/menu3.wav");
 
   if (M_TouchItem_IsSlider(item)) {
-    const v = Cvar_VariableValue(item.cvar) + dir * item.step;
+    const v = M_TouchItem_Value(item) + dir * item.step;
     M_TouchItem_SetFraction(item, (v - item.min) / (item.max - item.min));
   } else if (item.set !== undefined) {
     item.set();
