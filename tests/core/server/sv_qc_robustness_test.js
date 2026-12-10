@@ -585,8 +585,8 @@ Deno.test("map and QuakeC errors that Ironwail made recoverable use Host_Error",
       "SV_StartSound: attenuation = 5",
     );
     expectHostError(
-      () => SV_StartSound(null, 8, "x.wav", 255, 1),
-      "SV_StartSound: channel = 8",
+      () => SV_StartSound(null, 256, "x.wav", 255, 1),
+      "SV_StartSound: channel = 256",
     );
   });
 });
