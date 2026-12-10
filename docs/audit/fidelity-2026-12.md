@@ -873,6 +873,9 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
   emitter was wrong). `syncfield` still draws as a box.
 - **Part 26 (#951):** a full particle pool frees 256 for new effects, as decals' does,
   where it stopped spawning.
+- **Part 27:** the older effect names (`t_rocket` and the rest),
+  `r_partredirect`, `r_part namespace` with weak configs, and
+  `te_explosion2_<start>_<length>` recoloured from `te_explosion2`.
 
 #### N16. Rain and snow (`DP_TE_PARTICLERAIN`, `DP_TE_PARTICLESNOW`) **Fixed (#878, #892)**
 

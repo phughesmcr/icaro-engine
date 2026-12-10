@@ -579,6 +579,36 @@ Deno.test("a full pool gives up 256 particles for new ones", () => {
   });
 });
 
+Deno.test("old names, redirects and namespaces find their effects", () => {
+  const block = (name, ...lines) =>
+    `r_part ${name}\n{\n  count 1\n  die 2\n  ${lines.join("\n  ")}\n}\n`;
+  withEffects(
+    block("t_rocket") + block("te_explosion2", "colorindex 0 1") +
+      "r_part namespace other\n" + block("spark") +
+      "r_partredirect te_gunshot other.spark\n" +
+      "r_partredirect loop1 loop2\nr_partredirect loop2 loop1\n",
+    () => {
+      const key = (name) => pscriptFindParticleType(name)?.key;
+      assertEqual(key("tr_rocket"), "test.tr_rocket");
+      assertEqual(key("t_rocket"), "test.tr_rocket");
+      assertEqual(key("other.spark"), "other.spark");
+      assertEqual(key("TE_GUNSHOT"), "other.spark");
+      assertEqual(key("loop1"), undefined, "a loop finds nothing");
+      const tinted = pscriptFindParticleType("te_explosion2_64_8");
+      assertEqual([tinted.colorIndex, tinted.colorRand].join(), "64,8");
+      assertEqual(pscriptFindParticleType("te_explosion2").colorIndex, 0);
+      pscriptParseParticleEffectFile(
+        "test",
+        block("t_rocket", "die 9"),
+        true,
+      );
+      assertEqual(pscriptFindParticleType("tr_rocket").die, 2, "weak");
+      pscriptParseParticleEffectFile("test", "r_partredirect te_gunshot\n");
+      assertEqual(key("te_gunshot"), undefined);
+    },
+  );
+});
+
 Deno.test("inwater starts the effect from the type it names, in a liquid", () => {
   const spark = (name, line = "") =>
     `r_part ${name}\n{\n  step 8\n  die 1\n  ${line}\n}\n`;

@@ -130,6 +130,7 @@ import { traceLine } from "./chase.ts";
 import { clParticles } from "./cl_frame.ts";
 import {
   pscriptEmit,
+  pscriptInit,
   pscriptModelEffects,
   pscriptTrail,
 } from "./part_script.ts";
@@ -2006,6 +2007,7 @@ export function clInit(): void {
   cvarRegisterVariable(m_forward);
   cvarRegisterVariable(m_side);
 
+  pscriptInit();
   cmdAddCommand("entities", clPrintEntitiesF);
   cmdAddCommand("viewpos", clViewposF);
   cmdAddCommand("tracepos", clTraceposF);
