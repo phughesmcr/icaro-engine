@@ -277,6 +277,86 @@ export const svc_achievement = 52;
 // number Ironwail and the re-release use; it is free in this protocol.
 export const svc_localsound = 56;
 
+// FTE's protocol extensions, which Quakespasm-Spiked writes into its demos
+// (protocol.h). The client reads them (cl_fte.ts); Icaro never offers them to
+// a server and never sends them.
+/** svc_serverinfo prefixes, each followed by a long of PEXT* bits */
+export const PEXT1_HLBSP = 0x00000200;
+export const PEXT1_Q2BSP = 0x00020000;
+export const PEXT1_Q3BSP = 0x00040000;
+export const PEXT1_CSQC = 0x40000000;
+export const PEXT2_PRYDONCURSOR = 0x00000001;
+export const PEXT2_VOICECHAT = 0x00000002;
+export const PEXT2_SETANGLEDELTA = 0x00000004;
+export const PEXT2_REPLACEMENTDELTAS = 0x00000008;
+export const PEXT2_MAXPLAYERS = 0x00000010;
+export const PEXT2_PREDINFO = 0x00000020;
+export const PEXT2_NEWSIZEENCODING = 0x00000040;
+export const PEXT2_INFOBLOBS = 0x00000080;
+// FTE's server to client messages
+export const svcfte_spawnstatic2 = 21;
+export const svcdp_updatestatbyte = 51;
+export const svcdp_csqcentities = 58;
+export const svcfte_spawnbaseline2 = 66;
+export const svcfte_updatestatstring = 78;
+export const svcfte_updatestatfloat = 79;
+export const svcfte_cgamepacket = 83;
+export const svcfte_voicechat = 84;
+export const svcfte_setangledelta = 85;
+export const svcfte_updateentities = 86;
+// entity delta bits (svcfte_updateentities and the baselines)
+export const UF_FRAME = 1 << 0;
+export const UF_ORIGINXY = 1 << 1;
+export const UF_ORIGINZ = 1 << 2;
+export const UF_ANGLESXZ = 1 << 3;
+export const UF_ANGLESY = 1 << 4;
+export const UF_EFFECTS = 1 << 5;
+export const UF_PREDINFO = 1 << 6;
+export const UF_EXTEND1 = 1 << 7;
+export const UF_RESET = 1 << 8;
+export const UF_16BIT = 1 << 9;
+export const UF_MODEL = 1 << 10;
+export const UF_SKIN = 1 << 11;
+export const UF_COLORMAP = 1 << 12;
+export const UF_SOLID = 1 << 13;
+export const UF_FLAGS = 1 << 14;
+export const UF_EXTEND2 = 1 << 15;
+export const UF_ALPHA = 1 << 16;
+export const UF_SCALE = 1 << 17;
+export const UF_BONEDATA = 1 << 18;
+export const UF_DRAWFLAGS = 1 << 19;
+export const UF_TAGINFO = 1 << 20;
+export const UF_LIGHT = 1 << 21;
+export const UF_TRAILEFFECT = 1 << 22;
+export const UF_EXTEND3 = 1 << 23;
+export const UF_COLORMOD = 1 << 24;
+export const UF_GLOW = 1 << 25;
+export const UF_FATNESS = 1 << 26;
+export const UF_MODELINDEX2 = 1 << 27;
+export const UF_GRAVITYDIR = 1 << 28;
+export const UF_EFFECTS2 = 1 << 29;
+export const UF_UNUSED2 = 1 << 30;
+export const UF_UNUSED1 = 1 << 31;
+// UF_PREDINFO's own bits; without PEXT2_PREDINFO the last is a weapon frame
+export const UFP_FORWARD = 1 << 0;
+export const UFP_SIDE = 1 << 1;
+export const UFP_UP = 1 << 2;
+export const UFP_MOVETYPE = 1 << 3;
+export const UFP_VELOCITYXY = 1 << 4;
+export const UFP_VELOCITYZ = 1 << 5;
+export const UFP_MSEC = 1 << 6;
+export const UFP_VIEWANGLE = 1 << 7;
+// entity_state_t.eflags
+export const EFLAGS_STEP = 1;
+export const EFLAGS_ONGROUND = 128;
+// svc_sound's FTE bits, beside SND_VOLUME and the FitzQuake ones. The velocity
+// bit is the first of the number that follows SND_FTE_MOREFLAGS (bit 8).
+export const SND_FTE_MOREFLAGS = 1 << 2;
+export const SND_DP_PITCH = 1 << 5;
+export const SND_FTE_TIMEOFS = 1 << 6;
+export const SND_FTE_PITCHADJ = 1 << 7;
+export const SND_FTE_VELOCITY = 1 << 8;
+
 // client to server
 export const clc_bad = 0;
 export const clc_nop = 1;

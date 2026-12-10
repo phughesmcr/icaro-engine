@@ -304,8 +304,12 @@ export function R_StoreEfrags(
       clmodel != null && pent.visframe !== r_framecount &&
       cl_numvisedicts < MAX_VISEDICTS
     ) {
-      cl_visedicts[cl_numvisedicts] = pent;
-      cl_numvisedicts++;
+      // QSS: a model its r_effect replaces is only its particles
+      // (CL_EmitStatics sets the flag, and goes by visframe)
+      if (!pent.replacedByEffect) {
+        cl_visedicts[cl_numvisedicts] = pent;
+        cl_numvisedicts++;
+      }
 
       // Mark that we've recorded this entity for this frame
       pent.visframe = r_framecount;

@@ -54,6 +54,14 @@ import {
   K_CTRL,
   K_DEL,
   K_DOWNARROW,
+  K_DPAD_DOWN,
+  K_DPAD_DOWN_ALT,
+  K_DPAD_LEFT,
+  K_DPAD_LEFT_ALT,
+  K_DPAD_RIGHT,
+  K_DPAD_RIGHT_ALT,
+  K_DPAD_UP,
+  K_DPAD_UP_ALT,
   K_END,
   K_ENTER,
   K_ESCAPE,
@@ -260,8 +268,12 @@ const keynames: readonly KeyNameEntry[] = [
 
   { name: "SEMICOLON", keynum: 59 }, // ';' - because a raw semicolon separates commands
 
-  // QuakeSpasm: game controller buttons. The d-pad sends the arrow keys, as
-  // in QuakeSpasm (Ironwail's DPAD_* names are not ported).
+  // QuakeSpasm: game controller buttons, and Ironwail's d-pad names. An
+  // unbound d-pad direction sends its arrow key (in_web.ts GP_GameKey).
+  { name: "DPAD_UP", keynum: K_DPAD_UP },
+  { name: "DPAD_DOWN", keynum: K_DPAD_DOWN },
+  { name: "DPAD_LEFT", keynum: K_DPAD_LEFT },
+  { name: "DPAD_RIGHT", keynum: K_DPAD_RIGHT },
   { name: "LTHUMB", keynum: K_LTHUMB },
   { name: "RTHUMB", keynum: K_RTHUMB },
   { name: "LSHOULDER", keynum: K_LSHOULDER },
@@ -282,6 +294,10 @@ const keynames: readonly KeyNameEntry[] = [
   { name: "PADDLE3", keynum: K_PADDLE3 },
   { name: "PADDLE4", keynum: K_PADDLE4 },
   { name: "TOUCHPAD", keynum: K_TOUCHPAD },
+  { name: "DPAD_UP_ALT", keynum: K_DPAD_UP_ALT },
+  { name: "DPAD_DOWN_ALT", keynum: K_DPAD_DOWN_ALT },
+  { name: "DPAD_LEFT_ALT", keynum: K_DPAD_LEFT_ALT },
+  { name: "DPAD_RIGHT_ALT", keynum: K_DPAD_RIGHT_ALT },
   { name: "LTHUMB_ALT", keynum: K_LTHUMB_ALT },
   { name: "RTHUMB_ALT", keynum: K_RTHUMB_ALT },
   { name: "LSHOULDER_ALT", keynum: K_LSHOULDER_ALT },

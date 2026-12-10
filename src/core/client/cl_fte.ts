@@ -1,0 +1,573 @@
+// Origin: Quakespasm-Spiked Quake/cl_parse.c; Quakespasm-Spiked Quake/common.c
+/**
+ * Reading side of FTE's replacement deltas and the stats that come with them,
+ * which Quakespasm-Spiked records into its demos by default. Icaro never offers
+ * these extensions to a server and never sends them, so only a demo brings
+ * them. cl_parse.ts reads the serverinfo prefix and dispatches the messages.
+ *
+ * Fields Icaro has no use for (prediction input, collision size, tags, lights,
+ * colour tints) are read and dropped.
+ */
+
+import {
+  EFLAGS_ONGROUND,
+  EFLAGS_STEP,
+  PEXT2_NEWSIZEENCODING,
+  PEXT2_PREDINFO,
+  PEXT2_REPLACEMENTDELTAS,
+  SND_DP_PITCH,
+  SND_FTE_PITCHADJ,
+  SND_FTE_TIMEOFS,
+  SND_FTE_VELOCITY,
+  UF_16BIT,
+  UF_ALPHA,
+  UF_ANGLESXZ,
+  UF_ANGLESY,
+  UF_BONEDATA,
+  UF_COLORMAP,
+  UF_COLORMOD,
+  UF_DRAWFLAGS,
+  UF_EFFECTS,
+  UF_EFFECTS2,
+  UF_EXTEND1,
+  UF_EXTEND2,
+  UF_EXTEND3,
+  UF_FATNESS,
+  UF_FLAGS,
+  UF_FRAME,
+  UF_GLOW,
+  UF_GRAVITYDIR,
+  UF_LIGHT,
+  UF_MODEL,
+  UF_MODELINDEX2,
+  UF_ORIGINXY,
+  UF_ORIGINZ,
+  UF_PREDINFO,
+  UF_RESET,
+  UF_SCALE,
+  UF_SKIN,
+  UF_SOLID,
+  UF_TAGINFO,
+  UF_TRAILEFFECT,
+  UF_UNUSED1,
+  UF_UNUSED2,
+  UFP_FORWARD,
+  UFP_MOVETYPE,
+  UFP_MSEC,
+  UFP_SIDE,
+  UFP_UP,
+  UFP_VELOCITYXY,
+  UFP_VELOCITYZ,
+  UFP_VIEWANGLE,
+} from "../common/protocol_defs.ts";
+import {
+  EntityState,
+  MAX_CL_STATS,
+  MAX_MODELS,
+  MAX_PARTICLETYPES,
+  STAT_IDEALPITCH,
+  STAT_ITEMS,
+  STAT_PUNCHANGLE_X,
+  STAT_VIEWHEIGHT,
+} from "../common/engine_defs.ts";
+import {
+  conDPrintf,
+  msgReadAngle,
+  msgReadAngle16,
+  msgReadByte,
+  msgReadCoord,
+  msgReadFloat,
+  msgReadLong,
+  msgReadShort,
+} from "../common/common.ts";
+import { MSG_ANGLE_FLOAT, msgState } from "../common/msg_state.ts";
+import { vectorCopy } from "../common/mathlib.ts";
+import {
+  LERP_FINISH,
+  LERP_MOVESTEP,
+  LERP_RESETANIM,
+  LERP_RESETMOVE,
+} from "../draw/render.ts";
+import { Host_EndGame, Host_Error } from "../host/host.ts";
+import { cl, cl_entities, cls, SIGNONS } from "./client.ts";
+import { cl_state } from "./cl_state.ts";
+import { v_gunkick, V_UpdatePunchAngles } from "./view.ts";
+import {
+  CL_EntityNum,
+  CL_SetEntityEffects,
+  CL_TranslatePlayerSkin,
+} from "./cl_parse.ts";
+
+/**
+ * An entity as the delta stream last left it.
+ * @see Quakespasm-Spiked Quake/protocol.h entity_state_t
+ */
+export class FteEntityState extends EntityState {
+  /** `EFLAGS_*` */
+  eflags = 0;
+  /** The player's velocity in eighths of a unit per second */
+  velocity = new Int16Array(3);
+  trailEffect = 0;
+  emitEffect = 0;
+
+  override copyFrom(other: EntityState): void {
+    super.copyFrom(other);
+    if (other instanceof FteEntityState) {
+      this.eflags = other.eflags;
+      this.velocity[0] = other.velocity[0];
+      this.velocity[1] = other.velocity[1];
+      this.velocity[2] = other.velocity[2];
+      this.trailEffect = other.trailEffect;
+      this.emitEffect = other.emitEffect;
+    }
+  }
+}
+
+/** One entity's delta state */
+type FteEntity = {
+  /** The last svcfte_updateentities state; deltas apply to it */
+  netstate: FteEntityState;
+  baseline: FteEntityState;
+  /** In the stream and not removed (C: entity_t.update_type) */
+  active: boolean;
+};
+
+/**
+ * The extensions the last svc_serverinfo named, and what replacement deltas
+ * keep between messages.
+ */
+export const cl_fte: {
+  pext1: number;
+  /** Not 0 only for a stream with FTE2 extensions */
+  pext2: number;
+  /**
+   * Set by svc_serverinfo until the stream removes the world, which resets
+   * every entity; signon waits for it.
+   * @see Quakespasm-Spiked Quake/client.h client_state_t.requestresend
+   */
+  requestResend: boolean;
+  /** By entity number; sparse */
+  entities: (FteEntity | undefined)[];
+} = { pext1: 0, pext2: 0, requestResend: false, entities: [] };
+
+const _nullState = new FteEntityState();
+const _baseline = new FteEntityState();
+
+/** For each svc_serverinfo: forgets the last stream's extensions and entities */
+export function fteReset(): void {
+  cl_fte.pext1 = 0;
+  cl_fte.pext2 = 0;
+  cl_fte.requestResend = false;
+  cl_fte.entities.length = 0;
+}
+
+function fteEntity(num: number): FteEntity {
+  let entity = cl_fte.entities[num];
+  if (entity === undefined) {
+    entity = {
+      netstate: new FteEntityState(),
+      baseline: new FteEntityState(),
+      active: false,
+    };
+    cl_fte.entities[num] = entity;
+  }
+  return entity;
+}
+
+/** @see Quakespasm-Spiked Quake/common.c MSG_ReadEntity */
+export function fteReadEntityNum(): number {
+  let num = msgReadShort() & 0xffff;
+  if ((cl_fte.pext2 & PEXT2_REPLACEMENTDELTAS) !== 0 && (num & 0x8000) !== 0) {
+    num = ((num & 0x7fff) << 8) | msgReadByte();
+  }
+  return num;
+}
+
+/** @see Quakespasm-Spiked Quake/common.c MSG_ReadAngle16 */
+export function fteReadAngle16(): number {
+  return msgState.msgAngleMode === MSG_ANGLE_FLOAT ?
+    msgReadFloat() :
+    msgReadAngle16();
+}
+
+/**
+ * svc_sound's number after SND_FTE_MOREFLAGS: the leading one bits of the first
+ * byte count the bytes that follow it.
+ * @see Quakespasm-Spiked Quake/common.c MSG_ReadUInt64
+ */
+export function fteReadUInt64(): number {
+  let first = msgReadByte();
+  let count = 0;
+  for (let bit = 0x80; (first & bit) !== 0; bit >>= 1) {
+    first -= bit;
+    count++;
+  }
+  let value = first * 256 ** count;
+  while (count-- > 0) value += msgReadByte() * 256 ** count;
+  return value;
+}
+
+/**
+ * Reads the FTE sound fields QSS's mixer drops too: speed, delay, velocity and
+ * pitch. `more` is the number after SND_FTE_MOREFLAGS, whose bit 0 is
+ * SND_FTE_VELOCITY.
+ * @see Quakespasm-Spiked Quake/cl_parse.c CL_ParseStartSoundPacket
+ */
+export function fteSkipSoundExtras(fieldMask: number, more: number): void {
+  if ((fieldMask & SND_FTE_PITCHADJ) !== 0) msgReadByte();
+  if ((fieldMask & SND_FTE_TIMEOFS) !== 0) msgReadShort();
+  if (more % 2 === SND_FTE_VELOCITY >> 8) {
+    msgReadShort();
+    msgReadShort();
+    msgReadShort();
+  }
+  if ((fieldMask & SND_DP_PITCH) !== 0) msgReadShort();
+}
+
+/** @see Quakespasm-Spiked Quake/cl_parse.c MSG_ReadSize16 */
+function skipSize(enc: number): void {
+  if (enc === 16) msgReadShort();
+  else if (enc === 32) msgReadLong();
+  else if (enc > 3) Host_Error("Solid+Size encoding not known");
+}
+
+/**
+ * Reads one entity delta into `to`, from `from` (null: the stream has no state
+ * for this entity yet, which its reset should have brought).
+ * @see Quakespasm-Spiked Quake/cl_parse.c CLFTE_ReadDelta
+ */
+function fteReadDelta(
+  num: number,
+  to: FteEntityState,
+  from: FteEntityState | null,
+  baseline: FteEntityState,
+): void {
+  const predinfo = (cl_fte.pext2 & PEXT2_PREDINFO) !== 0;
+  let bits = msgReadByte();
+  if ((bits & UF_EXTEND1) !== 0) bits |= msgReadByte() << 8;
+  if ((bits & UF_EXTEND2) !== 0) bits |= msgReadByte() << 16;
+  if ((bits & UF_EXTEND3) !== 0) bits |= msgReadByte() << 24;
+
+  if ((bits & UF_RESET) !== 0) {
+    to.copyFrom(baseline);
+  } else if (from === null) {
+    conDPrintf("New entity %i without reset\n", num);
+    to.copyFrom(_nullState);
+  } else if (from !== to) {
+    to.copyFrom(from);
+  }
+  const wide = (bits & UF_16BIT) !== 0;
+
+  if ((bits & UF_FRAME) !== 0) {
+    to.frame = wide ? msgReadShort() & 0xffff : msgReadByte();
+  }
+  if ((bits & UF_ORIGINXY) !== 0) {
+    to.origin[0] = msgReadCoord();
+    to.origin[1] = msgReadCoord();
+  }
+  if ((bits & UF_ORIGINZ) !== 0) to.origin[2] = msgReadCoord();
+
+  // predicted entities get more precise angles
+  const precise = (bits & UF_PREDINFO) !== 0 && !predinfo;
+  if ((bits & UF_ANGLESXZ) !== 0) {
+    to.angles[0] = precise ? fteReadAngle16() : msgReadAngle();
+    to.angles[2] = precise ? fteReadAngle16() : msgReadAngle();
+  }
+  if ((bits & UF_ANGLESY) !== 0) {
+    to.angles[1] = precise ? fteReadAngle16() : msgReadAngle();
+  }
+
+  if ((bits & UF_EFFECTS) !== 0 && (bits & UF_EFFECTS2) !== 0) {
+    to.effects = msgReadLong() >>> 0;
+  } else if ((bits & UF_EFFECTS2) !== 0) {
+    to.effects = msgReadShort() & 0xffff;
+  } else if ((bits & UF_EFFECTS) !== 0) {
+    to.effects = msgReadByte();
+  }
+
+  to.velocity.fill(0);
+  if ((bits & UF_PREDINFO) !== 0) {
+    const pred = msgReadByte();
+    if ((pred & UFP_FORWARD) !== 0) msgReadShort();
+    if ((pred & UFP_SIDE) !== 0) msgReadShort();
+    if ((pred & UFP_UP) !== 0) msgReadShort();
+    if ((pred & UFP_MOVETYPE) !== 0) msgReadByte();
+    if ((pred & UFP_VELOCITYXY) !== 0) {
+      to.velocity[0] = msgReadShort();
+      to.velocity[1] = msgReadShort();
+    }
+    if ((pred & UFP_VELOCITYZ) !== 0) to.velocity[2] = msgReadShort();
+    if ((pred & UFP_MSEC) !== 0) msgReadByte();
+    if ((pred & UFP_VIEWANGLE) !== 0) {
+      if (predinfo) {
+        if ((bits & UF_ANGLESXZ) !== 0) {
+          msgReadShort();
+          msgReadShort();
+        }
+        if ((bits & UF_ANGLESY) !== 0) msgReadShort();
+      } else if ((msgReadByte() & 0x80) !== 0) { // UFP_WEAPONFRAME_OLD
+        msgReadByte();
+      }
+    }
+  }
+
+  if ((bits & UF_MODEL) !== 0) {
+    to.modelindex = wide ? msgReadShort() & 0xffff : msgReadByte();
+  }
+  if ((bits & UF_SKIN) !== 0) {
+    to.skin = (wide ? msgReadShort() : msgReadByte()) & 0xff;
+  }
+  if ((bits & UF_COLORMAP) !== 0) to.colormap = msgReadByte();
+  if ((bits & UF_SOLID) !== 0) { // the entity's size, for prediction
+    if ((cl_fte.pext2 & PEXT2_NEWSIZEENCODING) !== 0) skipSize(msgReadByte());
+    else msgReadShort();
+  }
+  if ((bits & UF_FLAGS) !== 0) to.eflags = msgReadByte();
+  if ((bits & UF_ALPHA) !== 0) to.alpha = (msgReadByte() + 1) & 0xff;
+  if ((bits & UF_SCALE) !== 0) to.scale = msgReadByte();
+  if ((bits & UF_BONEDATA) !== 0) {
+    const flags = msgReadByte();
+    if ((flags & 0x80) !== 0) {
+      for (let i = msgReadByte() * 7; i > 0; i--) msgReadShort();
+    }
+    if ((flags & 0x40) !== 0) {
+      msgReadByte();
+      msgReadShort();
+    }
+    if ((flags & 0x3f) !== 0) Host_EndGame("unsupported entity delta info\n");
+  }
+  if ((bits & UF_DRAWFLAGS) !== 0) {
+    if ((msgReadByte() & 7) === 7) msgReadByte(); // MLS_ABSLIGHT
+  }
+  if ((bits & UF_TAGINFO) !== 0) {
+    fteReadEntityNum();
+    msgReadByte();
+  }
+  if ((bits & UF_LIGHT) !== 0) {
+    for (let i = 0; i < 4; i++) msgReadShort();
+    msgReadByte();
+    msgReadByte();
+  }
+  if ((bits & UF_TRAILEFFECT) !== 0) {
+    const v = msgReadShort() & 0xffff;
+    const trail = v & 0x3fff;
+    const emit = (v & 0x8000) !== 0 ? msgReadShort() & 0x3fff : 0;
+    to.trailEffect = trail < MAX_PARTICLETYPES ? trail : 0;
+    to.emitEffect = emit < MAX_PARTICLETYPES ? emit : 0;
+  }
+  if ((bits & UF_COLORMOD) !== 0) {
+    for (let i = 0; i < 3; i++) msgReadByte();
+  }
+  if ((bits & UF_GLOW) !== 0) {
+    for (let i = 0; i < 5; i++) msgReadByte();
+  }
+  if ((bits & UF_FATNESS) !== 0) msgReadByte();
+  if ((bits & UF_MODELINDEX2) !== 0) {
+    if (wide) msgReadShort();
+    else msgReadByte();
+  }
+  if ((bits & UF_GRAVITYDIR) !== 0) {
+    msgReadByte();
+    msgReadByte();
+  }
+  if ((bits & UF_UNUSED2) !== 0) Host_EndGame("UF_UNUSED2 bit\n");
+  if ((bits & UF_UNUSED1) !== 0) Host_EndGame("UF_UNUSED1 bit\n");
+}
+
+/**
+ * A baseline (svcfte_spawnbaseline2 and svcfte_spawnstatic2 carry one as a
+ * delta from nothing), in a scratch state the next call overwrites.
+ * @see Quakespasm-Spiked Quake/cl_parse.c CLFTE_ParseBaseline
+ */
+export function fteReadBaseline(): FteEntityState {
+  fteReadDelta(0, _baseline, _nullState, _nullState);
+  return _baseline;
+}
+
+/** svcfte_spawnbaseline2 */
+export function fteParseSpawnBaseline(): void {
+  const num = fteReadEntityNum();
+  // must use CL_EntityNum() to force cl.num_entities up
+  const ent = CL_EntityNum(num);
+  const state = fteEntity(num).baseline;
+  state.copyFrom(fteReadBaseline());
+  ent.baseline.copyFrom(state);
+}
+
+/**
+ * Links every entity the stream holds from its delta state, as
+ * CL_ParseUpdate does from a fast update.
+ * @see Quakespasm-Spiked Quake/cl_parse.c CL_EntitiesDeltaed
+ */
+function fteEntitiesDeltaed(): void {
+  for (let num = 1; num < cl.num_entities; num++) {
+    const entity = cl_fte.entities[num];
+    if (entity === undefined || !entity.active) continue;
+    const ent = cl_entities[num];
+    const state = entity.netstate;
+    let forcelink = false;
+
+    // a same-time packet is a fragment: don't disturb the lerp
+    if (ent.msgtime !== cl.mtime[0]) {
+      forcelink = ent.msgtime !== cl.mtime[1]; // no previous frame to lerp from
+      //johnfitz -- lerping
+      if (ent.msgtime + 0.2 < cl.mtime[0]) ent.lerpflags |= LERP_RESETANIM;
+      ent.msgtime = cl.mtime[0];
+      vectorCopy(ent.msgOrigins[0], ent.msgOrigins[1]);
+      vectorCopy(ent.msgAngles[0], ent.msgAngles[1]);
+      vectorCopy(state.origin, ent.msgOrigins[0]);
+      vectorCopy(state.angles, ent.msgAngles[0]);
+    }
+    ent.skinnum = state.skin;
+    ent.effects = state.effects;
+
+    //johnfitz -- lerping for movetype_step entities
+    if ((state.eflags & EFLAGS_STEP) !== 0) {
+      ent.lerpflags |= LERP_MOVESTEP;
+      ent.forcelink = true;
+    } else {
+      ent.lerpflags &= ~LERP_MOVESTEP;
+    }
+    ent.alpha = state.alpha;
+    ent.scale = state.scale;
+    ent.lerpflags &= ~LERP_FINISH;
+    CL_SetEntityEffects(num, state.trailEffect, state.emitEffect);
+
+    // QSS's renderer reads netstate.colormap; Icaro's reads ent.colormap
+    const slot = state.colormap - 1;
+    ent.colormap = slot >= 0 && slot < cl.maxclients ?
+      cl.scores[slot].translations :
+      null;
+
+    if (state.modelindex >= MAX_MODELS) Host_Error("CL_ParseModel: bad modnum");
+    const model = cl.modelPrecache[state.modelindex] ?? null;
+    if (model !== ent.model) {
+      ent.model = model;
+      if (model !== null) {
+        ent.syncbase = model.synctype === 1 // ST_RAND
+           ?
+          (Math.random() * 0x7fff | 0) / 0x7fff :
+          0.0;
+      } else {
+        forcelink = true; // hack to make null model players work
+      }
+      if (num <= cl.maxclients) CL_TranslatePlayerSkin(num - 1);
+      ent.lerpflags |= LERP_RESETANIM; //johnfitz -- don't lerp animation across model changes
+    }
+    ent.frame = state.frame;
+
+    if (forcelink) {
+      // didn't have an update last message
+      vectorCopy(ent.msgOrigins[0], ent.msgOrigins[1]);
+      vectorCopy(ent.msgOrigins[0], ent.origin);
+      vectorCopy(ent.msgAngles[0], ent.msgAngles[1]);
+      vectorCopy(ent.msgAngles[0], ent.angles);
+      ent.forcelink = true;
+    }
+  }
+}
+
+/**
+ * What svc_clientdata brings without PEXT2_PREDINFO, taken from the view
+ * entity's state and the stats.
+ * @see Quakespasm-Spiked Quake/cl_parse.c CLFTE_ParseEntitiesUpdate
+ */
+function fteViewState(): void {
+  const state = cl_fte.entities[cl.viewentity]?.netstate ?? _nullState;
+  vectorCopy(cl.mvelocity[0], cl.mvelocity[1]);
+  for (let i = 0; i < 3; i++) cl.mvelocity[0][i] = state.velocity[i] / 8;
+  cl.onground = (state.eflags & EFLAGS_ONGROUND) !== 0;
+  // v_gunkick 1 truncates the extra precision, as vanilla and QS would
+  const punch = v_gunkick.value === 1 ? cl.stats : cl.statsf;
+  for (let i = 0; i < 3; i++) cl.punchangle[i] = punch[STAT_PUNCHANGLE_X + i];
+  V_UpdatePunchAngles();
+}
+
+/**
+ * svcfte_updateentities: the frame's time and entity deltas, in svc_time's
+ * place.
+ * @see Quakespasm-Spiked Quake/cl_parse.c CLFTE_ParseEntitiesUpdate
+ */
+export function fteParseEntitiesUpdate(): void {
+  const predinfo = (cl_fte.pext2 & PEXT2_PREDINFO) !== 0;
+  if (predinfo) msgReadShort(); // the server's ack of our move sequence
+
+  const newtime = msgReadFloat();
+  // don't mess up lerps if the server splits entities into several packets
+  if (newtime !== cl.mtime[0]) {
+    cl.mtime[1] = cl.mtime[0];
+    cl.mtime[0] = newtime;
+  }
+
+  while (true) {
+    let num = msgReadShort() & 0xffff;
+    const remove = (num & 0x8000) !== 0;
+    if ((num & 0x4000) !== 0) num = (num & 0x3fff) | (msgReadByte() << 14);
+    else num &= ~0x8000;
+    if ((num === 0 && !remove) || msgState.msgBadRead) break;
+
+    const ent = CL_EntityNum(num);
+    if (remove) {
+      if (num === 0) {
+        // removal of the world means forget all entities: a full reset
+        for (let i = 1; i < cl.num_entities; i++) cl_entities[i].model = null;
+        cl_fte.requestResend = false;
+        continue;
+      }
+      fteEntity(num).active = false;
+      ent.model = null;
+      continue;
+    }
+    const entity = fteEntity(num);
+    if (entity.active) {
+      fteReadDelta(num, entity.netstate, entity.netstate, entity.baseline);
+    } else {
+      entity.active = true;
+      fteReadDelta(num, entity.netstate, null, entity.baseline);
+      ent.lerpflags |= LERP_RESETMOVE | LERP_RESETANIM;
+    }
+  }
+
+  fteEntitiesDeltaed();
+  if (predinfo) fteViewState();
+
+  if (!cl_fte.requestResend && cls.signon === SIGNONS - 1) {
+    // first update is the final signon stage
+    cls.signon = SIGNONS;
+    cl_state.CL_SignonReply();
+  }
+}
+
+/**
+ * Stores a stat from the FTE stream. `value` is its int and `float` its float
+ * form.
+ * @see Quakespasm-Spiked Quake/cl_parse.c CL_ParseStatNumeric
+ */
+export function fteSetStat(i: number, value: number, float: number): void {
+  if (i < 0 || i >= MAX_CL_STATS) {
+    conDPrintf("svc_updatestat: %i is invalid\n", i);
+    return;
+  }
+  cl.stats[i] = value;
+  cl.statsf[i] = float;
+  // Icaro's view reads these two from cl, not from the stats
+  if ((cl_fte.pext2 & PEXT2_PREDINFO) !== 0) {
+    if (i === STAT_VIEWHEIGHT) cl.viewheight = float;
+    else if (i === STAT_IDEALPITCH) cl.idealpitch = float;
+  }
+}
+
+/**
+ * At the end of each message: items follow their stat, flashing the new ones.
+ * @see Quakespasm-Spiked Quake/cl_parse.c CL_ParseServerMessage
+ */
+export function fteSyncItems(): void {
+  const items = cl.stats[STAT_ITEMS];
+  if (cl.items === items) return;
+  for (let i = 0; i < 32; i++) {
+    if ((items & (1 << i)) !== 0 && (cl.items & (1 << i)) === 0) {
+      cl.item_gettime[i] = cl.time;
+    }
+  }
+  cl.items = items;
+}

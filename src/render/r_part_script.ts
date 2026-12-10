@@ -17,9 +17,11 @@ import {
   PScript_RunParticleWeather,
   PScript_UpdateParticles,
 } from "../core/client/part_script.ts";
+import type { ParticleType } from "../core/client/part_type.ts";
 import { r_bound } from "../core/draw/r_bind.ts";
 import {
   GL_CreateAtlasParticleMaterial,
+  GL_CreateBeamParticleMaterial,
   GL_CreateScriptParticleMaterial,
 } from "./gl_materials.ts";
 import { Image_FindExternal, Image_LoadExternal } from "../core/draw/image.ts";
@@ -51,7 +53,7 @@ export function R_ParticleWeather(
 }
 
 /** The meshes, in drawing order: darkening first, as QSS sorts them */
-const INVMOD = 0, BALL = 1, ATLAS = 2;
+const INVMOD = 0, BALL = 1, ATLAS = 2, BEAM = 3;
 
 interface Batch {
   mesh: THREE.Mesh;
@@ -62,7 +64,7 @@ interface Batch {
   count: number;
 }
 
-const batches: (Batch | null)[] = [null, null, null];
+const batches: (Batch | null)[] = [null, null, null, null];
 
 /** particles/particlefont, once loaded */
 let atlas: THREE.DataTexture | null = null;
@@ -83,12 +85,15 @@ async function loadAtlas(): Promise<void> {
   // as QSS: filtered, and without mipmaps, which would mix the pictures
   texture.magFilter = THREE.LinearFilter;
   texture.minFilter = THREE.LinearFilter;
+  texture.wrapS = THREE.RepeatWrapping; // a beam's s runs on past it
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.needsUpdate = true;
   atlas?.dispose();
   atlas = texture;
   for (const m of atlasMaterials) m.setMap(texture);
 }
+
+const isAtlas = (kind: number) => kind === INVMOD || kind === ATLAS;
 
 /** The quads' buffers, made when the first particle of a kind is drawn */
 function createBatch(kind: number): Batch {
@@ -105,7 +110,8 @@ function createBatch(kind: number): Batch {
   const uv = new THREE.BufferAttribute(uvs, 2);
   position.setUsage(THREE.DynamicDrawUsage);
   tint.setUsage(THREE.DynamicDrawUsage);
-  if (kind !== BALL) uv.setUsage(THREE.DynamicDrawUsage);
+  // the untextured kinds keep the corners' uvs set above
+  if (isAtlas(kind)) uv.setUsage(THREE.DynamicDrawUsage);
 
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", position);
@@ -115,6 +121,7 @@ function createBatch(kind: number): Batch {
 
   let material: MeshBasicNodeMaterial;
   if (kind === BALL) material = GL_CreateScriptParticleMaterial();
+  else if (kind === BEAM) material = GL_CreateBeamParticleMaterial();
   else {
     const made = GL_CreateAtlasParticleMaterial(atlas!, kind === INVMOD);
     atlasMaterials.push(made);
@@ -243,36 +250,119 @@ function write(batch: Batch, kind: number, n: number): void {
   else if (t.flat) flat(n, quad * 4);
   else billboard(n, quad * 4);
 
+  const atlased = isAtlas(kind);
+  tint(batch, quad * 16, 4, n, atlased, t.blend === "add");
+  if (atlased) {
+    const s1 = t.s1 + p.tex[n], s2 = t.s2 + p.tex[n];
+    setUvs(batch, quad, s1, s2, t);
+  }
+}
+
+/** The quad's s from its first two corners to its last two */
+function setUvs(
+  batch: Batch,
+  quad: number,
+  s1: number,
+  s2: number,
+  t: ParticleType,
+): void {
+  const uvs = batch.uv.array;
+  const u = quad * 8;
+  uvs[u] = s1;
+  uvs[u + 1] = t.t1;
+  uvs[u + 2] = s1;
+  uvs[u + 3] = t.t2;
+  uvs[u + 4] = s2;
+  uvs[u + 5] = t.t2;
+  uvs[u + 6] = s2;
+  uvs[u + 7] = t.t1;
+}
+
+/** Colours `corners` corners from float `at` as particle `n` */
+function tint(
+  batch: Batch,
+  at: number,
+  corners: number,
+  n: number,
+  premultiply: boolean,
+  add: boolean,
+): void {
+  const rgba = particles.rgba;
   const c = n * 4;
-  let r = srgbToLinear[(p.rgba[c] * 255) & 255];
-  let g = srgbToLinear[(p.rgba[c + 1] * 255) & 255];
-  let b = srgbToLinear[(p.rgba[c + 2] * 255) & 255];
-  let a = Math.max(0, Math.min(p.rgba[c + 3], 1));
-  if (kind !== BALL) {
-    // premultiplied; an alpha of 0 adds
+  let r = srgbToLinear[(rgba[c] * 255) & 255];
+  let g = srgbToLinear[(rgba[c + 1] * 255) & 255];
+  let b = srgbToLinear[(rgba[c + 2] * 255) & 255];
+  let a = Math.max(0, Math.min(rgba[c + 3], 1));
+  if (premultiply) {
+    // an alpha of 0 adds
     r *= a;
     g *= a;
     b *= a;
-    if (t.blend === "add") a = 0;
-
-    const uvs = batch.uv.array;
-    const u = quad * 8;
-    const s1 = t.s1 + p.tex[n], s2 = t.s2 + p.tex[n];
-    uvs[u] = s1;
-    uvs[u + 1] = t.t1;
-    uvs[u + 2] = s1;
-    uvs[u + 3] = t.t2;
-    uvs[u + 4] = s2;
-    uvs[u + 5] = t.t2;
-    uvs[u + 6] = s2;
-    uvs[u + 7] = t.t1;
+    if (add) a = 0;
   }
   const colours = batch.tint.array;
-  for (let i = quad * 16; i < quad * 16 + 16; i += 4) {
+  for (let i = at; i < at + corners * 4; i += 4) {
     colours[i] = r;
     colours[i + 1] = g;
     colours[i + 2] = b;
     colours[i + 3] = a;
+  }
+}
+
+/**
+ * The two corners of one end of a beam, across its direction there and the
+ * line of sight. The direction is from `from`, kept for when that particle
+ * has died.
+ */
+function beamEnd(v: number, n: number, from: number, side: number): void {
+  const p = particles;
+  const o = n * 3;
+  const x = p.org[o], y = p.org[o + 1], z = p.org[o + 2];
+  if (from >= 0) {
+    const f = from * 3;
+    const dx = x - p.org[f], dy = y - p.org[f + 1], dz = z - p.org[f + 2];
+    const k = 1 / (Math.hypot(dx, dy, dz) || 1);
+    p.beamDir[o] = dx * k;
+    p.beamDir[o + 1] = dy * k;
+    p.beamDir[o + 2] = dz * k;
+  }
+  const dx = p.beamDir[o], dy = p.beamDir[o + 1], dz = p.beamDir[o + 2];
+  const ex = r_origin[0] - x, ey = r_origin[1] - y, ez = r_origin[2] - z;
+  const cx = dy * ez - dz * ey;
+  const cy = dz * ex - dx * ez;
+  const cz = dx * ey - dy * ex;
+  const len = Math.hypot(cx, cy, cz);
+  const k = len > 0 ? side * p.scale[n] / len : 0;
+  corner(v, x + cx * k, y + cy * k, z + cz * k);
+  corner(v + 1, x - cx * k, y - cy * k, z - cz * k);
+}
+
+/**
+ * The strip from particle `n` to the next of its beam
+ * @see Quakespasm-Spiked Quake/r_part_fte.c R_DrawParticleBeam
+ */
+function writeBeam(
+  batch: Batch,
+  kind: number,
+  n: number,
+  next: number,
+  time: number,
+): void {
+  const p = particles;
+  const t = p.type[n]!;
+  const quad = batch.count++;
+  vertices = batch.position.array as Float32Array;
+  beamEnd(quad * 4, next, n, -1);
+  beamEnd(quad * 4 + 2, n, p.beamPrev[n], 1);
+
+  // as QSS, a beam's colour isn't multiplied by its alpha, even to add
+  tint(batch, quad * 16, 2, next, false, false);
+  tint(batch, quad * 16 + 8, 2, n, false, false);
+  if (isAtlas(kind)) {
+    // along the beam: s repeats across the whole atlas, not the type's cell
+    const s1 = p.beamS[next] * p.angle[next] + time * p.spin[next];
+    const s2 = p.beamS[n] * p.angle[n] + time * p.spin[n];
+    setUvs(batch, quad, s1, s2, t);
   }
 }
 
@@ -310,7 +400,14 @@ export function R_DrawScriptParticles(scene: THREE.Scene | null): void {
       // without the atlas yet, or at all, a ball
       if (atlas !== null) kind = t.blend === "invmod" ? INVMOD : ATLAS;
     }
-    write(batches[kind] ??= createBatch(kind), kind, n);
+    if (!t.beam) {
+      write(batches[kind] ??= createBatch(kind), kind, n);
+      continue;
+    }
+    const next = particles.beamNext[n];
+    if (next < 0) continue;
+    if (kind === BALL) kind = BEAM;
+    writeBeam(batches[kind] ??= createBatch(kind), kind, n, next, cl.time);
   }
 
   for (let kind = 0; kind < batches.length; kind++) {
@@ -323,7 +420,7 @@ export function R_DrawScriptParticles(scene: THREE.Scene | null): void {
     }
     upload(batch.position, count * 12);
     upload(batch.tint, count * 16);
-    if (kind !== BALL) upload(batch.uv, count * 8);
+    if (isAtlas(kind)) upload(batch.uv, count * 8);
     batch.mesh.geometry.setDrawRange(0, count * 6);
     if (batch.mesh.parent !== scene) scene.add(batch.mesh);
   }

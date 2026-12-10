@@ -5,6 +5,7 @@
 
 import { URL_SAFE } from "../trust.ts";
 import {
+  gamepadAltKey,
   input_port,
   INPUT_RegisterDriver,
   K_ABUTTON,
@@ -16,6 +17,10 @@ import {
   K_CTRL,
   K_DEL,
   K_DOWNARROW,
+  K_DPAD_DOWN,
+  K_DPAD_LEFT,
+  K_DPAD_RIGHT,
+  K_DPAD_UP,
   K_END,
   K_ENTER,
   K_ESCAPE,
@@ -36,10 +41,8 @@ import {
   K_LEFTARROW,
   K_LSHOULDER,
   K_LTHUMB,
-  K_LTHUMB_ALT,
   K_LTRIGGER,
   K_MISC1,
-  K_MISC1_ALT,
   K_MOUSE1,
   K_MOUSE2,
   K_MOUSE3,
@@ -724,13 +727,22 @@ function GP_GameKey(padKey: number, fallback: number): number {
   const binding = bindings[padKey];
   const bound = binding !== null && binding.length > 0;
   if (joyAltModifierPressed && binding !== "+altmodifier") {
-    const altKey = padKey >= K_MISC1 && padKey <= K_TOUCHPAD ?
-      padKey - K_MISC1 + K_MISC1_ALT :
-      padKey - K_LTHUMB + K_LTHUMB_ALT;
+    const altKey = gamepadAltKey(padKey);
     const altBinding = bindings[altKey];
     if (altBinding !== null && altBinding.length > 0) return altKey;
   }
   return bound ? padKey : fallback;
+}
+
+// Set by GP_PollButtons for GP_Key
+let gpInGame = false;
+let gpBindGrab = false;
+
+// The key a pad button sends now: its own while a key is being bound, its
+// game key in game, else the key menus and the console know
+function GP_Key(padKey: number, gameKey: number, menuKey: number): number {
+  if (gpBindGrab) return padKey;
+  return gpInGame ? GP_GameKey(padKey, gameKey) : menuKey;
 }
 
 // Ironwail in_sdl.c joy_altmodifier_pressed
@@ -838,21 +850,22 @@ function GP_PollButtons(): void {
   // Standard mapping: 0 A, 1 B, 2 X, 3 Y, 4 LB, 5 RB, 6 LT, 7 RT, 8 Back, 9 Start,
   // 10 LS, 11 RS, 12-15 D-pad.
   const inMenu = _keyDest() === key_menu;
-  // In game the face buttons, shoulders, triggers and stick clicks send
-  // QuakeSpasm's controller keys (GP_GameKey). Menus, the console and
-  // SCR_ModalMessage keep the keyboard keys they navigate with.
-  const inGame = _keyDest() === key_game && !keyModalActive();
+  // In game the buttons send QuakeSpasm's and Ironwail's controller keys
+  // (GP_GameKey). Menus, the console and SCR_ModalMessage keep the keyboard
+  // keys they navigate with, except while the keys menu waits for a key.
+  gpInGame = _keyDest() === key_game && !keyModalActive();
+  gpBindGrab = inMenu && input_port.menuBindGrab();
 
   // A: Enter in menu, Jump in game
   GP_KeyEdge(
-    inGame ? GP_GameKey(K_ABUTTON, K_SPACE) : (inMenu ? K_ENTER : K_SPACE),
+    GP_Key(K_ABUTTON, K_SPACE, inMenu ? K_ENTER : K_SPACE),
     GP_ButtonDown(gp, 0),
     _gpPrev,
     "a",
   );
   // B: Escape
   GP_KeyEdge(
-    inGame ? GP_GameKey(K_BBUTTON, K_ESCAPE) : K_ESCAPE,
+    GP_Key(K_BBUTTON, K_ESCAPE, K_ESCAPE),
     GP_ButtonDown(gp, 1),
     _gpPrev,
     "b",
@@ -860,14 +873,14 @@ function GP_PollButtons(): void {
   // X: Reload (default 'r')
   const keyR = "r".charCodeAt(0);
   GP_KeyEdge(
-    inGame ? GP_GameKey(K_XBUTTON, keyR) : keyR,
+    GP_Key(K_XBUTTON, keyR, keyR),
     GP_ButtonDown(gp, 2),
     _gpPrev,
     "x",
   );
   // Y: Toggle score (default Tab)
   GP_KeyEdge(
-    inGame ? GP_GameKey(K_YBUTTON, K_TAB) : K_TAB,
+    GP_Key(K_YBUTTON, K_TAB, K_TAB),
     GP_ButtonDown(gp, 3),
     _gpPrev,
     "y",
@@ -875,13 +888,13 @@ function GP_PollButtons(): void {
 
   // LB/RB: Shift/Ctrl (often bound to run/crouch in configs; harmless if unbound)
   GP_KeyEdge(
-    inGame ? GP_GameKey(K_LSHOULDER, K_SHIFT) : K_SHIFT,
+    GP_Key(K_LSHOULDER, K_SHIFT, K_SHIFT),
     GP_ButtonDown(gp, 4),
     _gpPrev,
     "lb",
   );
   GP_KeyEdge(
-    inGame ? GP_GameKey(K_RSHOULDER, K_CTRL) : K_CTRL,
+    GP_Key(K_RSHOULDER, K_CTRL, K_CTRL),
     GP_ButtonDown(gp, 5),
     _gpPrev,
     "rb",
@@ -891,13 +904,13 @@ function GP_PollButtons(): void {
   const ltDown = GP_ButtonValue(gp, 6) > 0.5;
   const rtDown = GP_ButtonValue(gp, 7) > 0.5;
   GP_KeyEdge(
-    inGame ? GP_GameKey(K_LTRIGGER, K_SPACE) : (inMenu ? K_ENTER : K_SPACE),
+    GP_Key(K_LTRIGGER, K_SPACE, inMenu ? K_ENTER : K_SPACE),
     ltDown,
     _gpPrev,
     "lt",
   );
   GP_KeyEdge(
-    inGame ? GP_GameKey(K_RTRIGGER, K_MOUSE1) : K_MOUSE1,
+    GP_Key(K_RTRIGGER, K_MOUSE1, K_MOUSE1),
     rtDown,
     _gpPrev,
     "rt",
@@ -909,13 +922,13 @@ function GP_PollButtons(): void {
 
   // Stick clicks: only their controller keys, in game
   GP_KeyEdge(
-    inGame ? GP_GameKey(K_LTHUMB, K_LTHUMB) : 0,
+    GP_Key(K_LTHUMB, K_LTHUMB, 0),
     GP_ButtonDown(gp, 10),
     _gpPrev,
     "ls",
   );
   GP_KeyEdge(
-    inGame ? GP_GameKey(K_RTHUMB, K_RTHUMB) : 0,
+    GP_Key(K_RTHUMB, K_RTHUMB, 0),
     GP_ButtonDown(gp, 11),
     _gpPrev,
     "rs",
@@ -927,17 +940,37 @@ function GP_PollButtons(): void {
   // reports paddles, so PADDLE1-4 are never sent.
   const extraKey = SONY_PAD.test(gp.id) ? K_TOUCHPAD : K_MISC1;
   GP_KeyEdge(
-    inGame && gp.mapping === "standard" ? GP_GameKey(extraKey, extraKey) : 0,
+    gp.mapping === "standard" ? GP_Key(extraKey, extraKey, 0) : 0,
     GP_ButtonDown(gp, 17),
     _gpPrev,
     "extra",
   );
 
-  // D-pad: arrow keys
-  GP_KeyEdge(K_UPARROW, GP_ButtonDown(gp, 12), _gpPrev, "du");
-  GP_KeyEdge(K_DOWNARROW, GP_ButtonDown(gp, 13), _gpPrev, "dd");
-  GP_KeyEdge(K_LEFTARROW, GP_ButtonDown(gp, 14), _gpPrev, "dl");
-  GP_KeyEdge(K_RIGHTARROW, GP_ButtonDown(gp, 15), _gpPrev, "dr");
+  // D-pad: Ironwail's DPAD_* keys in game where bound, else the arrow keys
+  GP_KeyEdge(
+    GP_Key(K_DPAD_UP, K_UPARROW, K_UPARROW),
+    GP_ButtonDown(gp, 12),
+    _gpPrev,
+    "du",
+  );
+  GP_KeyEdge(
+    GP_Key(K_DPAD_DOWN, K_DOWNARROW, K_DOWNARROW),
+    GP_ButtonDown(gp, 13),
+    _gpPrev,
+    "dd",
+  );
+  GP_KeyEdge(
+    GP_Key(K_DPAD_LEFT, K_LEFTARROW, K_LEFTARROW),
+    GP_ButtonDown(gp, 14),
+    _gpPrev,
+    "dl",
+  );
+  GP_KeyEdge(
+    GP_Key(K_DPAD_RIGHT, K_RIGHTARROW, K_RIGHTARROW),
+    GP_ButtonDown(gp, 15),
+    _gpPrev,
+    "dr",
+  );
 }
 
 /**

@@ -6,6 +6,9 @@ import { keyState } from "../../../src/core/keys/key_state.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../../../src/render/gl_rsurf.ts");
+const { input_port } = await import(
+  "../../../src/platform/ports/input_port.ts"
+);
 const cmd = await import("../../../src/core/console/cmd.ts");
 const cvar = await import("../../../src/core/console/cvar.ts");
 const keys = await import("../../../src/core/keys/keys.ts");
@@ -622,5 +625,83 @@ Deno.test("the button after the standard 17 sends TOUCHPAD on Sony pads, else MI
     Object.assign(pad, { id, mapping });
     delete pad.buttons[17];
     used.forEach((key, i) => keybindings[key] = saved[i]);
+  }
+});
+
+Deno.test("a bound d-pad direction sends DPAD_*, an unbound one its arrow key", () => {
+  const used = [
+    "DPAD_UP",
+    "DPAD_UP_ALT",
+    "UPARROW",
+    "DOWNARROW",
+    "ABUTTON",
+  ].map((name) => keyStringToKeynum(name));
+  const [dpadUp, dpadUpAlt, up, down, modifier] = used;
+  const saved = used.map((key) => keybindings[key]);
+  const log = [];
+  for (const name of ["dpad", "dpadalt", "up", "down"]) {
+    cmd.cmdAddCommand("+d_" + name, () => log.push(name));
+    cmd.cmdAddCommand("-d_" + name, () => {});
+  }
+  const press = (index, isDown) => {
+    pad.buttons[index] = { pressed: isDown, value: isDown ? 1 : 0 };
+    log.length = 0;
+    input.IN_Commands();
+    cmd.cbufExecute();
+    return log.join(" ");
+  };
+  const tap = (index) => {
+    const sent = press(index, true);
+    press(index, false);
+    return sent;
+  };
+  try {
+    withPad({}, () => {
+      keybindings[dpadUp] = "";
+      keybindings[dpadUpAlt] = "";
+      keybindings[up] = "+d_up";
+      keybindings[down] = "+d_down";
+      keybindings[modifier] = "+altmodifier";
+      assertEqual(tap(12), "up", "unbound");
+      keybindings[dpadUp] = "+d_dpad";
+      assertEqual(tap(12), "dpad", "bound");
+      assertEqual(tap(13), "down", "the others keep their arrows");
+      keybindings[dpadUpAlt] = "+d_dpadalt";
+      press(0, true);
+      assertEqual(tap(12), "dpadalt", "with +altmodifier");
+      press(0, false);
+    });
+  } finally {
+    input.IN_ClearAllStates();
+    used.forEach((key, i) => keybindings[key] = saved[i]);
+  }
+});
+
+Deno.test("while the keys menu waits for a key, a pad button sends its own", () => {
+  const { menuBindGrab, keyEvent } = input_port;
+  const sent = [];
+  const tap = (index) => {
+    sent.length = 0;
+    for (const isDown of [true, false]) {
+      pad.buttons[index] = { pressed: isDown, value: isDown ? 1 : 0 };
+      input.IN_Commands();
+    }
+    return sent.join();
+  };
+  const name = (key) => String(keyStringToKeynum(key));
+  try {
+    withPad({}, () => {
+      input_port.keyEvent = (key, down) => down && sent.push(key);
+      keyState.keyDest = keys.key_menu;
+      assertEqual(tap(0), name("ENTER"), "A moves the menu");
+      input_port.menuBindGrab = () => true;
+      assertEqual(tap(0), name("ABUTTON"), "A");
+      assertEqual(tap(12), name("DPAD_UP"), "d-pad");
+      assertEqual(tap(10), name("LTHUMB"), "stick click");
+      assertEqual(tap(9), name("ESCAPE"), "Start still cancels");
+    });
+  } finally {
+    Object.assign(input_port, { menuBindGrab, keyEvent });
+    input.IN_ClearAllStates();
   }
 });
