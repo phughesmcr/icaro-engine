@@ -174,7 +174,9 @@ Deno.test("the server Worker's import graph has no client or agent module", () =
   const result = analyse();
   const seen = reachable(result.edges, entry);
   for (const f of ["src/core/host/host.ts", "src/core/server/sv_main.ts"]) {
-    if (!seen.has(f)) throw new Error("the walk from " + entry + " misses " + f);
+    if (!seen.has(f)) {
+      throw new Error("the walk from " + entry + " misses " + f);
+    }
   }
 
   const bad = clientChains(result.edges, entry);

@@ -48,7 +48,6 @@ import { Pak_DropPrefetched } from "../platform/pak_prefetch.ts";
 import {
   host_serverworker,
   type ServerWorker,
-  ServerWorker_GameName,
   ServerWorker_Start,
   ServerWorker_Wanted,
 } from "./server_worker_link.ts";
@@ -463,31 +462,39 @@ export async function Engine_Start(
   // Registered here, the cvar has its saved value already. Not on desktop
   // yet, whose files the Worker can't fetch the page's way.
   Cvar_RegisterVariable(host_serverworker);
+  // The console prints only from Host_Init on, so why the server stays on
+  // the page waits for it
   let serverWorker: ServerWorker | null = null;
   const wanted = ServerWorker_Wanted({
     url: urlCfg.serverWorker,
     agent: urlCfg.agent !== null,
     argv: parms.argv,
   });
-  if (wanted.why !== null) {
-    Con_Printf("The server runs on the page: %s\n", wanted.why);
-  }
-  if (wanted.use === true && desktop === null) {
+  let serverWorkerNote = wanted.why;
+  if (wanted.use === true && desktop !== null) {
+    serverWorkerNote = "not in the desktop app yet";
+  } else if (wanted.use === true) {
     const mounts: SW_Mount[] = [
       { kind: "engine", url: COM_ENGINE_PAK_URL },
       { kind: "sequence", url: id1dir + "/pak0.pak" },
     ];
     for (const path of gameDirs) mounts.push({ kind: "gamedir", path });
-    serverWorker = await ServerWorker_Start({
+    const started = await ServerWorker_Start({
       baseURL: location.href,
       argv: parms.argv,
-      game: ServerWorker_GameName(game),
+      game: game.name,
       mounts,
       userPaks: COM_UserPaks(),
       userFiles: COM_UserFiles(),
       looseDirs,
     });
-    if (serverWorker !== null) serverWorker.install();
+    if (typeof started === "string") {
+      serverWorkerNote = "its Worker didn't start (" + started + ")";
+      Sys_Printf("Server Worker didn't start: %s\n", started);
+    } else {
+      serverWorker = started;
+      serverWorker.install();
+    }
   }
 
   // Register browser remote transports and client host before Host_Init
@@ -537,6 +544,9 @@ export async function Engine_Start(
   Perf_Mark("host-init-start");
   await Host_Init(parms, game, clhost);
   if (serverWorker !== null) serverWorker.afterHostInit();
+  if (serverWorkerNote !== null) {
+    Con_Printf("The server runs on the page: %s\n", serverWorkerNote);
+  }
   Perf_Measure("host-init", "host-init-start");
   UD_Init();
 

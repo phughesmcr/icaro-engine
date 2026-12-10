@@ -34,8 +34,8 @@ import {
   Cvar_FindVar,
   Cvar_Set,
   Cvar_SetChangeListener,
-  Cvar_VariableValue,
   type cvar_t,
+  Cvar_VariableValue,
 } from "../core/console/cvar.ts";
 import {
   Host_Init,

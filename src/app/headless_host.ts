@@ -80,11 +80,7 @@ import {
   COM_UserFiles,
   COM_UserPaks,
 } from "../core/pak/pak.ts";
-import {
-  type ServerWorker,
-  ServerWorker_GameName,
-  ServerWorker_Start,
-} from "./server_worker_link.ts";
+import { type ServerWorker, ServerWorker_Start } from "./server_worker_link.ts";
 import type { SW_Mount } from "./server_worker_protocol.ts";
 import { Host_Frame, Host_Init } from "../core/host/host.ts";
 import { CL_Host_Register } from "../core/client/cl_host.ts";
@@ -528,14 +524,16 @@ export async function headless_init(
     const serverWorker = await ServerWorker_Start({
       baseURL: "",
       argv,
-      game: ServerWorker_GameName(game),
+      game: game.name,
       mounts,
       userPaks: COM_UserPaks(),
       userFiles: COM_UserFiles(),
       looseDirs: loose_dirs,
     });
-    if (serverWorker === null) {
-      throw new Error("headless_init: the server Worker didn't start");
+    if (typeof serverWorker === "string") {
+      throw new Error(
+        "headless_init: the server Worker didn't start: " + serverWorker,
+      );
     }
     serverWorker.install();
     headless_serverworker = serverWorker;

@@ -133,7 +133,11 @@ Deno.test("a server in a Worker runs single player for the page's client", async
     assertEqual(localServer().name, GD_BASE_MAPS.next, "the restarted map");
 
     // the page's hide autosave: the Worker saves, the page keeps the record
-    assertEqual(Storage_GetSetting(AUTOSAVE_META_KEY), null, "a record already");
+    assertEqual(
+      Storage_GetSetting(AUTOSAVE_META_KEY),
+      null,
+      "a record already",
+    );
     for (let i = 0; i < 10; i++) {
       headless_frame();
       await nextTask();
@@ -149,6 +153,14 @@ Deno.test("a server in a Worker runs single player for the page's client", async
       "no autosave slot",
     );
 
+    // rooms stay on the page until the Worker hosts them
+    Cbuf_AddText("maxplayers 4\n");
+    for (let i = 0; i < 20; i++) {
+      headless_frame();
+      await nextTask();
+    }
+    assertEqual(localServer().maxClients, 1, "maxplayers reached the Worker");
+
     // a missing map leaves the game running
     Cbuf_AddText("map sw_no_such_map\n");
     for (let i = 0; i < 100; i++) {
@@ -157,6 +169,38 @@ Deno.test("a server in a Worker runs single player for the page's client", async
     }
     assertEqual(localServer().name, GD_BASE_MAPS.next, "still running");
     assertEqual(cls.signon, SIGNONS, "still signed on");
+
+    // record <name> <map>: the map starts in the Worker, the page records
+    // from the connect that follows, and plays the demo back
+    Cbuf_AddText("record sw_demo " + GD_BASE_MAPS.hub + "\n");
+    await framesUntil(
+      () =>
+        localServer().name === GD_BASE_MAPS.hub && cls.signon === SIGNONS &&
+        cls.demorecording === true,
+      3000,
+      "no recording",
+    );
+    for (let i = 0; i < 36; i++) {
+      headless_frame();
+      await nextTask();
+    }
+    Cbuf_AddText("stop\n");
+    headless_frame();
+    assert(cls.demorecording === false, "still recording");
+    Cbuf_AddText("disconnect\n");
+    headless_frame();
+    Cbuf_AddText("playdemo sw_demo\n");
+    headless_frame();
+    assert(cls.demoplayback === true, "the demo was not found");
+    await headless_wait_signon(3000);
+    assertEqual(
+      cl.worldmodel.name,
+      "maps/" + GD_BASE_MAPS.hub + ".bsp",
+      "the demo's map",
+    );
+    Cbuf_AddText("disconnect\n");
+    headless_frame();
+    await headless_map(GD_BASE_MAPS.hub, 3000);
 
     // disconnect ends the Worker's game
     Cbuf_AddText("disconnect\n");

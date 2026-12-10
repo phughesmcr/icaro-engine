@@ -117,5 +117,13 @@ export type SW_WorkerMessage =
   | { readonly t: "tock" }
   | { readonly t: "spawned"; readonly id: number; readonly ok: boolean }
   /** A save slot the server wrote (value) or removed (null) */
-  | { readonly t: "storage"; readonly key: string; readonly value: string | null }
-  | { readonly t: "autosaved"; readonly id: number; readonly map: string | null };
+  | {
+    readonly t: "storage";
+    readonly key: string;
+    readonly value: string | null;
+  }
+  | {
+    readonly t: "autosaved";
+    readonly id: number;
+    readonly map: string | null;
+  };

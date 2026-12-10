@@ -23,7 +23,6 @@ import {
   Cvar_SortedList,
   cvar_t,
 } from "../core/console/cvar.ts";
-import type { GameModule } from "../core/game/game_module.ts";
 import { Host_SetWorkerTicker } from "../core/host/host.ts";
 import { SAVE_STORAGE_PREFIX } from "../core/host/host_cmd.ts";
 import { localClient } from "../core/host/local_client.ts";
@@ -50,7 +49,6 @@ import {
   SW_READY_TIMEOUT_MS,
   type SW_WorkerMessage,
 } from "./server_worker_protocol.ts";
-import { games } from "./games.ts";
 
 /**
  * host_serverworker 1 runs the local server (single player) in a Worker
@@ -88,21 +86,16 @@ export function ServerWorker_Wanted(
   return { use: true, why: null };
 }
 
-/** The name games.ts gives a game module, for the Worker ("" if none). */
-export function ServerWorker_GameName(game: GameModule): string {
-  for (const [name, g] of Object.entries(games)) {
-    if (g === game) return name;
-  }
-  return "";
-}
-
 /** What the page mounted, for the Worker to mount the same. */
 export interface ServerWorkerMounts {
   /** The page's URL, which relative pak URLs resolve against ("" in Deno) */
   readonly baseURL: string;
   /** com_argv */
   readonly argv: readonly string[];
-  /** The game module the page chose */
+  /**
+   * The game module the page chose, by its name (GameModule.name, its key
+   * in games.ts); the Worker chooses as the page does for one it lacks
+   */
   readonly game: string;
   readonly mounts: readonly SW_Mount[];
   readonly userPaks: ReadonlyMap<string, Blob>;
@@ -131,21 +124,21 @@ const workerServer: { -readonly [K in keyof LocalServer]: LocalServer[K] } = {
 };
 
 /**
- * Starts the server Worker and resolves once it is ready, or with null when
- * it can't start (no Worker, a CSP refusal, an error or no answer within
- * SW_READY_TIMEOUT_MS), saying why on the console.
+ * Starts the server Worker and resolves once it is ready, or with why it
+ * can't start (no Worker, a CSP refusal, an error or no answer within
+ * SW_READY_TIMEOUT_MS). Runs before Host_Init, whose console would drop a
+ * print, so the caller says why once it can.
  */
 export async function ServerWorker_Start(
   mounted: ServerWorkerMounts,
-): Promise<ServerWorker | null> {
+): Promise<ServerWorker | string> {
   let worker: Worker;
   try {
     worker = new Worker(new URL("./server_worker.ts", import.meta.url), {
       type: "module",
     });
   } catch (e) {
-    Con_Printf("Server Worker unavailable: %s\n", errorText(e));
-    return null;
+    return errorText(e);
   }
 
   const channel = new MessageChannel();
@@ -204,11 +197,9 @@ export async function ServerWorker_Start(
   });
 
   if (failure !== null) {
-    Con_Printf("Server Worker didn't start (%s): ", failure);
-    Con_Printf("the server runs on the page\n");
     worker.terminate();
     channel.port1.close();
-    return null;
+    return failure;
   }
 
   return createServerWorker(worker, driver, channel.port1, (handler) => {
@@ -228,8 +219,7 @@ function createServerWorker(
 ): ServerWorker {
   // spawn and shutdown requests, counted: a status follows one of them
   let requestId = 0;
-  let spawnDone: { id: number; done: (spawned: boolean) => void } | null =
-    null;
+  let spawnDone: { id: number; done: (spawned: boolean) => void } | null = null;
   let autosaveId = 0;
   const autosaveDone = new Map<number, (map: string | null) => void>();
   // the Worker stopped after it started: nothing more runs there
@@ -427,6 +417,10 @@ function createServerWorker(
       NET_SetLocalDriver(null);
       worker.terminate();
       port.close();
+      workerServer.active = false;
+      workerServer.name = "";
+      workerServer.spawnCount = 0;
+      workerServer.activeClients = 0;
     },
   };
 }
