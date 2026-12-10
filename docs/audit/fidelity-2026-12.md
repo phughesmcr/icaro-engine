@@ -864,6 +864,8 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 - **Part 23 (#948):** the colour keys of `r_part` (`red`, `green`, `blue`, `rgbf`, the
   `*delta`, `*rand` and `*randsync` forms, `alpharand`, `alphachange`, `colorrand`);
   the random part and change now apply to palette colours too.
+- **Part 24:** the `r_part` keys `spawnchance`, `spawntime`, `perframe`,
+  `scalerand`, `rotation`, `rotationstart`, `rotationspeed` and `bounce`.
 
 #### N16. Rain and snow (`DP_TE_PARTICLERAIN`, `DP_TE_PARTICLESNOW`) **Fixed (#878, #892)**
 

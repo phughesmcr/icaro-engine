@@ -24,6 +24,7 @@ import {
 } from "../../../src/core/client/part_decal.ts";
 import { clVisedicts } from "../../../src/core/client/client.ts";
 import { clState } from "../../../src/core/client/cl_state.ts";
+import { hostTiming } from "../../../src/core/host/host_state.ts";
 import { mod_brush } from "../../../src/core/model/mod_types.ts";
 import {
   CONTENTS_EMPTY,
@@ -372,6 +373,62 @@ Deno.test("the colour keys set a particle's colour and its change", () => {
 
       const alpha = spawn("faded")[3];
       assert(alpha >= 0.5 && alpha < 0.75, `${alpha}`);
+    },
+  );
+});
+
+Deno.test("the motion keys set a particle's size, turn and when it spawns", () => {
+  const block = (name, ...lines) =>
+    `r_part ${name}\n{\n  count 1\n  die 2\n  ${lines.join("\n  ")}\n}\n`;
+  withEffects(
+    block(
+      "turn",
+      "rotation 90 90 180 180",
+      "scale 3",
+      "scalerand 0",
+      "bounce 2",
+    ) +
+      block("never", "spawnchance 0", "assoc after") +
+      block("after") +
+      block("slow", "spawntime 1") +
+      block("frame", "perframe"),
+    (world, run) => {
+      run("turn", 1);
+      assertNear(particles.angle[0], Math.PI / 2, 1e-6);
+      assertNear(particles.spin[0], Math.PI, 1e-6);
+      assertEqual(particles.type[0].clipBounce, 2);
+      assertEqual(particles.type[0].clipType, particles.type[0].key);
+
+      particles.count = 0;
+      run("never", 5);
+      assertEqual(particles.count, 0, "nor what follows in the chain");
+
+      const origin = new Float32Array(3);
+      const emit = (time) => {
+        particles.count = 0;
+        pscriptEmit(world, "slow", 7, origin, origin, 1, time);
+        return particles.count;
+      };
+      assertEqual(emit(1), 1);
+      assertEqual(emit(1.5), 0, "still waiting");
+      assertEqual(emit(2.1), 1);
+      const trail = (time) => {
+        particles.count = 0;
+        pscriptTrail(world, "slow", 8, origin, [1, 0, 0], 1, time);
+        return particles.count;
+      };
+      assertEqual(trail(1), 1);
+      assertEqual(trail(1.5), 0, "still waiting");
+
+      const saved = hostTiming.hostFrametime;
+      try {
+        hostTiming.hostFrametime = 0.25;
+        particles.count = 0;
+        run("frame", 1);
+        assertEqual(particles.count, 4);
+      } finally {
+        hostTiming.hostFrametime = saved;
+      }
     },
   );
 });

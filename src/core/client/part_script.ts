@@ -13,6 +13,7 @@
  * Unknown keys are ignored.
  */
 
+import { hostTiming } from "../host/host_state.ts";
 import { sPrecacheSound, sStartSound } from "../sound/snd_dma.ts";
 import {
   COM_EnsureFile,
@@ -330,6 +331,7 @@ function parseFluids(t: ParticleType, under: boolean, args: string[]): void {
   }
 }
 
+const DEG = Math.PI / 180;
 const CHANNEL: Record<string, number> = { r: 0, g: 1, b: 2 };
 
 /** One value for all three channels, or one each, over `scale` */
@@ -431,6 +433,9 @@ function parseKey(t: ParticleType, key: string, args: string[]): void {
       t.scale = a;
       if (n > 1) t.scaleRand = b - a;
       break;
+    case "scalerand":
+      t.scaleRand = a;
+      break;
     case "rainfrequency":
       t.rainFrequency = a;
       break;
@@ -513,6 +518,34 @@ function parseKey(t: ParticleType, key: string, args: string[]): void {
     case "spawnmode":
       t.spawnMode = SPAWN_MODES.indexOf(args[0] ?? "") + 1;
       if (n > 1) t.spawnParam1 = b;
+      break;
+    case "spawnchance":
+      t.spawnChance = a;
+      break;
+    case "spawntime":
+      t.spawnTime = a;
+      break;
+    case "perframe":
+      t.perFrame = true;
+      break;
+    // degrees, each a least and a most
+    case "rotationstart":
+      t.spinStart = a * DEG;
+      t.spinStartRand = n > 1 ? b * DEG - t.spinStart : 0;
+      break;
+    case "rotationspeed":
+      t.spin = a * DEG;
+      t.spinRand = n > 1 ? b * DEG - t.spin : 0;
+      break;
+    case "rotation":
+      t.spinStart = a * DEG;
+      t.spinStartRand = n > 1 ? b * DEG - t.spinStart : 0;
+      t.spin = (Number(args[2]) || 0) * DEG;
+      t.spinRand = n > 3 ? (Number(args[3]) || 0) * DEG - t.spin : 0;
+      break;
+    case "bounce":
+      t.clipType = t.key;
+      t.clipBounce = a;
       break;
     case "sound":
       addSound(t, args);
@@ -918,6 +951,7 @@ export function pscriptClearParticles(): void {
   particles.emitTrail.fill(null);
   trails.clear();
   emitters.clear();
+  emitterWait.clear();
   pscriptClearDecals();
   modelEffects.clear();
   types.clear();
@@ -1117,6 +1151,8 @@ function runEffect(
     effectSpawned(org, t, time, 0);
     if (t.decal) spawnDecal(org, dir, t, time);
     else if (!(t.beam && r_part_beams.value <= 0)) {
+      // a failed roll ends the whole chain, as in QSS
+      if (t.spawnChance < 1 && t.spawnChance < Math.random()) break;
       spawn(org, dir, count, t, palette < 0 ? t.colorIndex : palette, time);
     }
   }
@@ -1330,8 +1366,11 @@ function spawn(
   colorIndex: number,
   time: number,
 ): void {
-  const pcount = t.countExtra +
+  let pcount = t.countExtra +
     count * (t.count + t.countRand * Math.random());
+  // C: host_frametime is never 0; the guard is for a call before any frame
+  const frametime = hostTiming.hostFrametime;
+  if (t.perFrame && frametime > 0) pcount /= frametime;
   const dirLength = dir === null ? 0 : Math.hypot(dir[0], dir[1], dir[2]);
   // veladd goes by dir's length; without a dir it is taken as it is
   const velScale = dir === null ? 1 : dirLength;
@@ -1447,6 +1486,8 @@ interface TrailState {
   readonly tail: number[];
   /** how far along its beam has come */
   readonly dist: number[];
+  /** when each link's `spawnTime` is up */
+  readonly wait: number[];
   /** when it was last drawn */
   at: number;
 }
@@ -1475,6 +1516,8 @@ function linkBeam(from: number, to: number): void {
 
 /** Per emitter, per type of the chain: the fraction of a particle owed */
 const emitters = new Map<number, number[]>();
+/** when each emitter's `spawnTime` is up */
+const emitterWait = new Map<number, number>();
 
 /**
  * Emits this frame's share of the loaded effect of this name from a point, if
@@ -1516,8 +1559,16 @@ export function pscriptEmit(
       continue;
     }
     if (t.beam && r_part_beams.value <= 0) continue;
-    const count = t.countExtra +
-      frametime * (t.count + t.countRand * Math.random()) + (owed[i] ?? 0);
+    // one clock for the whole chain, which waits where a link finds it set
+    if (t.spawnTime !== 0) {
+      if ((emitterWait.get(key) ?? 0) > time) break;
+      emitterWait.set(key, time + t.spawnTime);
+    }
+    if (t.spawnChance < 1 && t.spawnChance < Math.random()) break;
+    let count = t.countExtra +
+      frametime * (t.count + t.countRand * Math.random());
+    if (t.perFrame) count /= frametime;
+    count += owed[i] ?? 0;
     setFrame(dir, dirLength);
     const p = particles;
     const step = circleStep(t, count);
@@ -1562,7 +1613,7 @@ export function pscriptTrail(
   if (frametime <= 0) return true;
   let state = trails.get(key);
   if (state === undefined) {
-    state = { owed: [], tail: [], dist: [], at: time };
+    state = { owed: [], tail: [], dist: [], wait: [], at: time };
     trails.set(key, state);
   }
   // a key not drawn last frame may be another entity's by now: its beam starts
@@ -1615,13 +1666,21 @@ function drawTrail(
     }
     effectSpawned(start, t, time, lightKey);
     if (t.decal || (t.beam && r_part_beams.value <= 0)) continue;
+    // a type that waits goes on from nothing each time: no spacing owed, no beam
+    // to join
+    const waits = t.spawnTime !== 0;
+    if (waits) {
+      if ((state.wait[i] ?? 0) > time) continue;
+      state.wait[i] = time + t.spawnTime;
+    }
+    if (t.spawnChance < 1 && t.spawnChance < Math.random()) continue;
 
     let count = 0;
     let step = 0;
     if (t.countSpacing > 0) {
       step = t.countSpacing;
       if (t.countExtra !== 0) step = length / (t.countExtra + length / step);
-      const pending = (owed[i] ?? 0) + length;
+      const pending = (waits ? 0 : owed[i] ?? 0) + length;
       if (pending > 0 && step > 0) count = Math.ceil(pending / step);
       owed[i] = pending - count * step;
     } else {
@@ -1632,7 +1691,7 @@ function drawTrail(
     }
     // a type that lives one frame has nothing to join on to
     let tail = t.die > 0 ? state.tail[i] ?? -1 : -1;
-    const dist = state.dist[i] ?? 0;
+    const dist = waits ? 0 : state.dist[i] ?? 0;
     for (let k = 0; k < count; k++) {
       if (particles.count >= room()) break;
       for (let j = 0; j < 3; j++) {
@@ -1649,7 +1708,7 @@ function drawTrail(
     }
     if (t.beam) {
       state.dist[i] = dist + step * count;
-      setTail(state, i, t.die > 0 ? tail : -1);
+      setTail(state, i, t.die > 0 && !waits ? tail : -1);
     }
   }
 }
@@ -1659,6 +1718,7 @@ function resetTrail(state: TrailState): void {
   for (let i = 0; i < state.tail.length; i++) setTail(state, i, -1);
   state.owed.fill(0);
   state.dist.fill(0);
+  state.wait.fill(0);
 }
 
 /** `palette`: the type is not this colour's own, so the caller's colours it */
@@ -1884,6 +1944,7 @@ function emitFrom(
       owed: [],
       tail: [],
       dist: [],
+      wait: [],
       at: time,
     };
     drawTrail(head, state, _emitFrom, _emitAt, frametime, time, 0);
