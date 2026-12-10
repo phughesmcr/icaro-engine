@@ -46,8 +46,7 @@
 // string messages (game packets are binary): { kind, id, data }. The channels,
 // the socket and queued reliable messages are untouched. It needs a path that
 // still carries data: on a dead one the offer never arrives and the
-// connection closes as before. Both ends say they can do this with
-// `restart: true` in the first offer and answer.
+// connection closes as before.
 //
 // Peers are untrusted: offers are ignored unless listening, handshaking peers
 // are capped, a peer that sends no hello in time is dropped, and channel
@@ -362,8 +361,6 @@ class RTCConnection {
   declare pendingAcceptTimer: ReturnType<typeof setTimeout> | null;
   declare oversizedLogged: boolean;
   declare oversizedSendLogged: boolean;
-  /** the other end can restart ICE over the reliable channel */
-  declare restartPeer: boolean;
   /** a restart is under way */
   declare restartPending: boolean;
   /** joiner: the latest restart offer's id */
@@ -428,7 +425,6 @@ class RTCConnection {
     this.oversizedSendLogged = false;
 
     // ICE restart
-    this.restartPeer = false;
     this.restartPending = false;
     this.restartId = 0;
     this.restartAt = -Infinity;
@@ -826,7 +822,7 @@ function _RTC_CreatePeerConnection(
     ) return;
     const init = _RTC_CandidateInit(event.candidate);
     // After the handshake the joiner has left the lobby
-    if (conn.accepted === true && conn.restartPeer === true) {
+    if (conn.accepted === true) {
       _RTC_SendControl(conn, "candidate", conn.restartId, init);
     } else {
       _RTC_Signal(conn.remoteId, "candidate", init);
@@ -846,8 +842,8 @@ function _RTC_CreatePeerConnection(
 }
 
 function _RTC_CanRestart(conn: RTCConnection): boolean {
-  return conn.restartPeer === true && conn.connected === true &&
-    conn.closing !== true && conn.dead !== true &&
+  return conn.connected === true && conn.closing !== true &&
+    conn.dead !== true &&
     _RTC_ChannelOpen(conn.reliable);
 }
 
@@ -1141,8 +1137,7 @@ function _RTC_AttachRelayed(
   channel.onmessage = (event) => {
     if (conn.closing === true || conn.dead === true) return;
     if (
-      reliable && typeof event.data === "string" && conn.accepted === true &&
-      conn.restartPeer === true
+      reliable && typeof event.data === "string" && conn.accepted === true
     ) {
       _RTC_OnControl(conn, event.data);
       return;
@@ -1228,7 +1223,6 @@ function _RTC_OnOffer(from: string, data: rtc_signal_data_t) {
   }
 
   const conn = new RTCConnection("host", from, "rtc:peer" + (rtc_nextPeer++));
-  conn.restartPeer = data.restart === true;
   rtc_peers.set(from, conn);
 
   conn.handshakeTimer = setTimeout(() => {
@@ -1292,7 +1286,6 @@ async function _RTC_AnswerOffer(
   _RTC_Signal(conn.remoteId, "answer", {
     type: answer.type,
     sdp: answer.sdp,
-    restart: true,
   });
 }
 
@@ -1302,7 +1295,7 @@ async function _RTC_AnswerOffer(
  */
 function _RTC_OnReliable(conn: RTCConnection, raw: unknown) {
   if (conn.accepted === true) {
-    if (typeof raw === "string" && conn.restartPeer === true) {
+    if (typeof raw === "string") {
       _RTC_OnControl(conn, raw);
       return;
     }
@@ -1602,7 +1595,6 @@ async function _RTC_ConnectAttempt(
     _RTC_Signal(code, "offer", {
       type: offer.type,
       sdp: offer.sdp,
-      restart: true,
     });
 
     await attempt.wait(answered);
@@ -1665,8 +1657,7 @@ async function _RTC_ConnectAttempt(
     // Renew TURN credentials before they expire. A joiner given STUN only (the
     // lobby's fallback) renews too: the host's relay needs the restart.
     if (
-      conn.restartPeer === true && lifetimeMs !== null &&
-      rtc_signaller !== null &&
+      lifetimeMs !== null && rtc_signaller !== null &&
       typeof rtc_signaller.renewIce === "function"
     ) {
       conn.iceLifetimeMs = lifetimeMs;
@@ -1730,8 +1721,6 @@ function _RTC_OnAnswer(conn: RTCConnection, data: rtc_signal_data_t) {
   }
   if (_RTC_ValidDescription(data, "answer") === false) return;
   waiter.received = true;
-  conn.restartPeer = data.restart === true;
-
   // The answer waiter is set after the peer connection is made
   conn.pc!.setRemoteDescription({ type: data.type, sdp: data.sdp }).then(() => {
     if (conn.closing === true) return;

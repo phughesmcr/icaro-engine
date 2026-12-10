@@ -10,7 +10,7 @@ import {
   CONTENTS_EMPTY,
   CONTENTS_SOLID,
 } from "../../../src/core/model/bspfile.ts";
-import { PR_AllocEdicts } from "../../../src/core/progs/pr_edict.ts";
+import { prAllocEdicts } from "../../../src/core/progs/pr_edict.ts";
 import {
   SOLID_BSP,
   SOLID_SLIDEBOX,
@@ -80,7 +80,7 @@ function withLedgeWorld(below, fn) {
     mins: new Float32Array([-1024, -1024, -1024]),
     maxs: new Float32Array([1024, 1024, 1024]),
   };
-  const edicts = PR_AllocEdicts(3, 105);
+  const edicts = prAllocEdicts(3, 105);
   const models = new Array(256).fill(null);
   models[1] = worldmodel;
 

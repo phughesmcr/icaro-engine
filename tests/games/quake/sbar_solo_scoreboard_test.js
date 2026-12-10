@@ -9,6 +9,8 @@ await import("../../../src/render/gl_rsurf.ts");
 globalThis.window = { devicePixelRatio: 1 }; // gl_draw.ts sizes the virtual screen from it
 
 const sbar = await import("../../../src/games/quake/sbar.ts");
+const common = await import("../../../src/games/quake/sbar_common.ts");
+const { Sbar_SortFrags, fragsort } = common;
 const { cl } = await import("../../../src/core/client/client.ts");
 import { TC_BindClient, TC_StateTest } from "../../support/client_bind.js";
 const host = await import("../../../src/core/host/host.ts");
@@ -251,4 +253,18 @@ stateTest("a negative intermission count keeps its minus sign", async () => {
     sb_nums[0].push(...saved);
     TC_BindClient(bound);
   }
+});
+
+stateTest("Sbar_SortFrags sorts more than 16 players", () => {
+  cl.maxclients = 255;
+  cl.scores = Array.from(
+    { length: 255 },
+    (_, i) => ({ name: "p" + i, frags: i, colors: 0 }),
+  );
+
+  Sbar_SortFrags();
+  const rows = common.scoreboardlines; // a live binding
+  assertEqual(rows, 255, "rows");
+  assertEqual(fragsort[0], 254, "most frags first");
+  assertEqual(fragsort[254], 0, "fewest last");
 });

@@ -40,9 +40,9 @@ export interface ProgsProfile {
   readonly headerCrc: number;
   /** pr_cmds.c: installs the builtin table (PR_Init) */
   initBuiltins(): void;
-  /** Per-progs builtin setup after a progs.dat loads (PR_LoadProgs) */
+  /** Per-progs builtin setup after a progs.dat loads (prLoadProgs) */
   initProgsBuiltins(): void;
-  /** pr_checkextension, registered by PR_Init when not null */
+  /** pr_checkextension, registered by prInit when not null */
   readonly checkextensionCvar: Cvar | null;
 }
 

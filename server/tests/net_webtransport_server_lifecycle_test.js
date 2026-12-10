@@ -276,9 +276,12 @@ Deno.test("the server flushes its final reliable message before closing", async 
 
     const last = await client.frames.read();
     assert(last !== null, "final message delivered");
-    // Legacy framing: this raw client never sent a sequenced packet.
-    assertEqual(last.length, 1, "final message length");
-    assertEqual(last[0], svc_disconnect, "final message payload");
+    assertEqual(last.length, net.WT_PACKET_HEADER_BYTES + 1, "final length");
+    assertEqual(
+      last[net.WT_PACKET_HEADER_BYTES],
+      svc_disconnect,
+      "final payload",
+    );
     assertEqual(
       await client.frames.read(),
       null,

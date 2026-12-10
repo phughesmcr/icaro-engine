@@ -102,7 +102,7 @@ Deno.test("version, flush and mcache are registered as in C", () => {
 
 Deno.test("the view* commands step a viewthing through its model frames", () => {
   const oldProgsSV = server_context.sv;
-  const oldStrings = qcvm.pr_strings_data;
+  const oldStrings = qcvm.prStringsData;
   const oldNumEdicts = server.sv.num_edicts;
   const oldPrecache = client.cl.model_precache[3];
   // the commands read cl.model_precache through the ClientHost
@@ -116,7 +116,7 @@ Deno.test("the view* commands step a viewthing through its model frames", () => 
       "no viewthing",
     );
 
-    progs.PR_SetStringsData(new TextEncoder().encode("\0player\0viewthing\0"));
+    progs.prSetStringsData(new TextEncoder().encode("\0player\0viewthing\0"));
     const edicts = [{ v: { classname: 1 } }, {
       v: { classname: 8, modelindex: 3, frame: 0 },
     }];
@@ -194,7 +194,7 @@ Deno.test("the view* commands step a viewthing through its model frames", () => 
     assertEqual(thing.v.frame, 1, "frame still steps");
   } finally {
     server_context.sv = oldProgsSV;
-    progs.PR_SetStringsData(oldStrings);
+    progs.prSetStringsData(oldStrings);
     server.sv.num_edicts = oldNumEdicts;
     client.cl.model_precache[3] = oldPrecache;
     unbind();

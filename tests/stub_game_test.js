@@ -28,7 +28,7 @@ import { cvarRegisterVariable } from "../src/core/console/cvar.ts";
 import { server_context } from "../src/core/host/server_context.ts";
 import { client_host_state } from "../src/core/host/client_host.ts";
 import { memoryInit } from "../src/core/common/zone.ts";
-import { PR_Init } from "../src/core/progs/pr_edict.ts";
+import { prInit } from "../src/core/progs/pr_edict.ts";
 import {
   PR_InitBuiltins,
   PR_InitProgsBuiltins,
@@ -73,7 +73,7 @@ const ROOT = decodeURIComponent(new URL("../", import.meta.url).pathname);
 const SELF = "tests/stub_game_test.js";
 
 // Not progdefs.ts's PROGHEADER_CRC, so a progs.dat built for Quake's
-// profile would be refused: the check PR_LoadProgs makes is the stub's
+// profile would be refused: the check prLoadProgs makes is the stub's
 const STUB_CRC = 0x5eb0;
 
 /** The stub game: no commands but one, no rooms, Quake's builtin numbers. */
@@ -161,7 +161,7 @@ function buildStubProgs() {
   const WORLDSPAWN = 2;
   const START_FRAME = 5;
 
-  // Functions: [first_statement, name, numparms]. 0 is the null function.
+  // Functions: [firstStatement, name, numparms]. 0 is the null function.
   const functions = [[0, "", 0], [-20, "precache_model", 1]];
   const PRECACHE_FN = 1;
   const entryFn = new Map();
@@ -248,13 +248,13 @@ function buildStubProgs() {
   }
   for (const [first, name, numparms] of functions) {
     dv.setInt32(o, first, true);
-    dv.setInt32(o + 4, NUM_GLOBALS, true); // parm_start
+    dv.setInt32(o + 4, NUM_GLOBALS, true); // parmStart
     dv.setInt32(o + 8, 0, true); // locals
     dv.setInt32(o + 12, 0, true); // profile
     dv.setInt32(o + 16, str(name), true);
     dv.setInt32(o + 20, str("stub.qc"), true);
     dv.setInt32(o + 24, numparms, true);
-    if (numparms > 0) bytes[o + 28] = 1; // parm_size[0]: a string
+    if (numparms > 0) bytes[o + 28] = 1; // parmSize[0]: a string
     o += 28 + MAX_PARMS;
   }
   bytes.set(strings, ofsStrings);
@@ -282,7 +282,7 @@ Deno.test({
       svs.maxclients = 1;
       svs.maxclientslimit = 1;
       svs.clients = [new client_t()];
-      PR_Init(stubGame.progs);
+      prInit(stubGame.progs);
       Mod_Init();
       R_InitTextures();
       SV_Init();
@@ -336,8 +336,8 @@ Deno.test({
       assert(live === 2, live + " live edicts, expected the world and 1 slot");
       // SV_SpawnServer's two settling frames ran StartFrame
       assert(
-        qcvm.pr_globals_float[G_FRAMES] === 2,
-        "StartFrame ran " + qcvm.pr_globals_float[G_FRAMES] + " times",
+        qcvm.prGlobalsFloat[G_FRAMES] === 2,
+        "StartFrame ran " + qcvm.prGlobalsFloat[G_FRAMES] + " times",
       );
 
       // game_server.ts Host_ServerFrame, without the network
@@ -357,8 +357,8 @@ Deno.test({
         "sv.time went from " + t0 + " to " + sv.time,
       );
       assert(
-        qcvm.pr_globals_float[G_FRAMES] === 2 + FRAMES,
-        "StartFrame ran " + qcvm.pr_globals_float[G_FRAMES] + " times",
+        qcvm.prGlobalsFloat[G_FRAMES] === 2 + FRAMES,
+        "StartFrame ran " + qcvm.prGlobalsFloat[G_FRAMES] + " times",
       );
       assert(client_host_state.host === null, "a ClientHost was installed");
     } finally {

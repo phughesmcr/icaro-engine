@@ -16,13 +16,13 @@ import {
   Storage_SetSetting,
 } from "../../platform/ports/storage_port.ts";
 import { OFS_PARM0, OFS_PARM1, OFS_RETURN } from "../progs/pr_comp.ts";
-import { PF_VarString } from "../progs/pr_builtins.ts";
+import { pfVarString } from "../progs/pr_builtins.ts";
 import {
   G_FLOAT,
   G_FLOAT_SET,
   G_INT_SET,
   G_STRING,
-  PR_SetTempString,
+  prSetTempString,
   STRINGTEMP_LENGTH,
 } from "../progs/progs.ts";
 
@@ -166,7 +166,7 @@ export function PF_fgets(): void {
   file.offset = end + 1;
   let line = data.substring(offset, Math.min(end, offset + STRINGTEMP_LENGTH));
   if (line.endsWith("\r")) line = line.slice(0, -1);
-  G_INT_SET(OFS_RETURN, PR_SetTempString(line));
+  G_INT_SET(OFS_RETURN, prSetTempString(line));
 }
 
 /**
@@ -175,7 +175,7 @@ export function PF_fgets(): void {
  */
 export function PF_fputs(): void {
   const file = PR_GetFile("PF_fputs");
-  const text = PF_VarString(1);
+  const text = pfVarString(1);
   if (file === null) return;
   if (file.key === null) {
     conWarning("PF_fputs: file not open for writing\n");

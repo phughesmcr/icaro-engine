@@ -16,9 +16,9 @@ import {
   OFS_RETURN,
 } from "../../../src/core/progs/pr_comp.ts";
 import {
-  PR_AppendString,
-  PR_GetString,
-  PR_SetStringsData,
+  prAppendString,
+  prGetString,
+  prSetStringsData,
   STRINGTEMP_BUFFERS,
   STRINGTEMP_LENGTH,
 } from "../../../src/core/progs/progs.ts";
@@ -29,56 +29,56 @@ const READ = 0, APPEND = 1, WRITE = 2;
 
 function setup() {
   const saved = {
-    pr_globals_float: qcvm.pr_globals_float,
-    pr_globals_int: qcvm.pr_globals_int,
-    pr_strings_data: qcvm.pr_strings_data,
-    pr_string_temp_ofs: qcvm.pr_string_temp_ofs,
-    pr_argc: qcvm.pr_argc,
+    prGlobalsFloat: qcvm.prGlobalsFloat,
+    prGlobalsInt: qcvm.prGlobalsInt,
+    prStringsData: qcvm.prStringsData,
+    prStringTempOfs: qcvm.prStringTempOfs,
+    prArgc: qcvm.prArgc,
   };
   const buffer = new ArrayBuffer(64 * 4);
-  qcvm.pr_globals_float = new Float32Array(buffer);
-  qcvm.pr_globals_int = new Int32Array(buffer);
-  PR_SetStringsData(new Uint8Array(1 + STRINGTEMP_BUFFERS * STRINGTEMP_LENGTH));
-  qcvm.pr_string_temp_ofs = 1;
+  qcvm.prGlobalsFloat = new Float32Array(buffer);
+  qcvm.prGlobalsInt = new Int32Array(buffer);
+  prSetStringsData(new Uint8Array(1 + STRINGTEMP_BUFFERS * STRINGTEMP_LENGTH));
+  qcvm.prStringTempOfs = 1;
   localStorage.clear();
   return () => {
     PR_CloseFiles();
     localStorage.clear();
-    qcvm.pr_globals_float = saved.pr_globals_float;
-    qcvm.pr_globals_int = saved.pr_globals_int;
-    PR_SetStringsData(saved.pr_strings_data);
-    qcvm.pr_string_temp_ofs = saved.pr_string_temp_ofs;
-    qcvm.pr_argc = saved.pr_argc;
+    qcvm.prGlobalsFloat = saved.prGlobalsFloat;
+    qcvm.prGlobalsInt = saved.prGlobalsInt;
+    prSetStringsData(saved.prStringsData);
+    qcvm.prStringTempOfs = saved.prStringTempOfs;
+    qcvm.prArgc = saved.prArgc;
   };
 }
 
 function open(name, mode) {
-  qcvm.pr_argc = 2;
-  qcvm.pr_globals_int[OFS_PARM0] = PR_AppendString(name);
-  qcvm.pr_globals_float[OFS_PARM1] = mode;
+  qcvm.prArgc = 2;
+  qcvm.prGlobalsInt[OFS_PARM0] = prAppendString(name);
+  qcvm.prGlobalsFloat[OFS_PARM1] = mode;
   PF_fopen();
-  return qcvm.pr_globals_float[OFS_RETURN];
+  return qcvm.prGlobalsFloat[OFS_RETURN];
 }
 
 function puts(handle, text) {
-  qcvm.pr_argc = 2;
-  qcvm.pr_globals_float[OFS_PARM0] = handle;
-  qcvm.pr_globals_int[OFS_PARM1] = PR_AppendString(text);
+  qcvm.prArgc = 2;
+  qcvm.prGlobalsFloat[OFS_PARM0] = handle;
+  qcvm.prGlobalsInt[OFS_PARM1] = prAppendString(text);
   PF_fputs();
 }
 
 // the next line, or null at the end
 function gets(handle) {
-  qcvm.pr_argc = 1;
-  qcvm.pr_globals_float[OFS_PARM0] = handle;
+  qcvm.prArgc = 1;
+  qcvm.prGlobalsFloat[OFS_PARM0] = handle;
   PF_fgets();
-  const ofs = qcvm.pr_globals_int[OFS_RETURN];
-  return ofs === 0 ? null : PR_GetString(ofs);
+  const ofs = qcvm.prGlobalsInt[OFS_RETURN];
+  return ofs === 0 ? null : prGetString(ofs);
 }
 
 function close(handle) {
-  qcvm.pr_argc = 1;
-  qcvm.pr_globals_float[OFS_PARM0] = handle;
+  qcvm.prArgc = 1;
+  qcvm.prGlobalsFloat[OFS_PARM0] = handle;
   PF_fclose();
 }
 

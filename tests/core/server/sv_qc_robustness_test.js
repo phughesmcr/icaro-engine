@@ -1,6 +1,6 @@
 // QuakeC VM and server fixes from the second Ironwail review: objerror is not
 // fatal, empty float keys parse as 0, bad edict numbers in the interpreter
-// become a PR_RunError, ED_FieldAtOfs finds .modelindex, unknown map keys go
+// become a prRunError, edFieldAtOfs finds .modelindex, unknown map keys go
 // to Con_DPrintf, and SV_Move keeps C's by-value trace semantics.
 import { assert, assertEqual } from "../../support/assert.js";
 import * as common from "../../../src/core/common/common.ts";
@@ -21,15 +21,15 @@ import {
   OP_STOREP_F,
 } from "../../../src/core/progs/pr_comp.ts";
 import {
-  ED_ParseEdict,
-  ED_ParseEpair,
-  PR_AllocEdicts,
+  edParseEdict,
+  edParseEpair,
+  prAllocEdicts,
 } from "../../../src/core/progs/pr_edict.ts";
-import { ED_FieldAtOfs } from "../../../src/core/progs/pr_print.ts";
-import { PR_ExecuteProgram } from "../../../src/core/progs/pr_exec.ts";
+import { edFieldAtOfs } from "../../../src/core/progs/pr_print.ts";
+import { prExecuteProgram } from "../../../src/core/progs/pr_exec.ts";
 import {
-  PR_SetStatements,
-  PR_SetStringsData,
+  prSetStatements,
+  prSetStringsData,
 } from "../../../src/core/progs/progs.ts";
 import { SOLID_BBOX } from "../../../src/core/common/engine_defs.ts";
 import { ss_active, sv, svs } from "../../../src/core/server/server.ts";
@@ -58,33 +58,33 @@ common.conSetPrintFunctions(
 // Saves the VM and server state a test changes; returns a restore function.
 function saveVM() {
   const saved = {
-    pr_builtins: qcvm.pr_builtins,
-    pr_numbuiltins: qcvm.pr_numbuiltins,
-    pr_fielddefs: qcvm.pr_fielddefs,
-    pr_functions: qcvm.pr_functions,
-    pr_global_struct: qcvm.pr_global_struct,
-    pr_globals_float: qcvm.pr_globals_float,
-    pr_globals_int: qcvm.pr_globals_int,
-    pr_statements: qcvm.pr_statements,
-    pr_strings_data: qcvm.pr_strings_data,
-    pr_xfunction: qcvm.pr_xfunction,
-    pr_xstatement: qcvm.pr_xstatement,
+    prBuiltins: qcvm.prBuiltins,
+    prNumbuiltins: qcvm.prNumbuiltins,
+    prFielddefs: qcvm.prFielddefs,
+    prFunctions: qcvm.prFunctions,
+    prGlobalStruct: qcvm.prGlobalStruct,
+    prGlobalsFloat: qcvm.prGlobalsFloat,
+    prGlobalsInt: qcvm.prGlobalsInt,
+    prStatements: qcvm.prStatements,
+    prStringsData: qcvm.prStringsData,
+    prXfunction: qcvm.prXfunction,
+    prXstatement: qcvm.prXstatement,
     progs_sv: server_context.sv,
     svFields: Object.assign({}, sv),
   };
 
   return () => {
-    qcvm.pr_builtins = saved.pr_builtins;
-    qcvm.pr_numbuiltins = saved.pr_numbuiltins;
-    qcvm.pr_fielddefs = saved.pr_fielddefs;
-    qcvm.pr_functions = saved.pr_functions;
-    qcvm.pr_global_struct = saved.pr_global_struct;
-    qcvm.pr_globals_float = saved.pr_globals_float;
-    qcvm.pr_globals_int = saved.pr_globals_int;
-    PR_SetStatements(saved.pr_statements);
-    PR_SetStringsData(saved.pr_strings_data);
-    qcvm.pr_xfunction = saved.pr_xfunction;
-    qcvm.pr_xstatement = saved.pr_xstatement;
+    qcvm.prBuiltins = saved.prBuiltins;
+    qcvm.prNumbuiltins = saved.prNumbuiltins;
+    qcvm.prFielddefs = saved.prFielddefs;
+    qcvm.prFunctions = saved.prFunctions;
+    qcvm.prGlobalStruct = saved.prGlobalStruct;
+    qcvm.prGlobalsFloat = saved.prGlobalsFloat;
+    qcvm.prGlobalsInt = saved.prGlobalsInt;
+    prSetStatements(saved.prStatements);
+    prSetStringsData(saved.prStringsData);
+    qcvm.prXfunction = saved.prXfunction;
+    qcvm.prXstatement = saved.prXstatement;
     Object.assign(sv, saved.svFields);
     server_context.sv = saved.progs_sv;
   };
@@ -106,7 +106,7 @@ function setupWorld(numEdicts) {
     maxs: new Float32Array([4096, 4096, 4096]),
   };
 
-  sv.edicts = PR_AllocEdicts(numEdicts, 105);
+  sv.edicts = prAllocEdicts(numEdicts, 105);
   sv.num_edicts = numEdicts;
   sv.max_edicts = numEdicts;
   sv.models = new Array(256).fill(null);
@@ -119,9 +119,9 @@ function setupWorld(numEdicts) {
 
 function setupGlobals() {
   const buffer = new ArrayBuffer(128 * 4);
-  qcvm.pr_globals_float = new Float32Array(buffer);
-  qcvm.pr_globals_int = new Int32Array(buffer);
-  PR_SetStringsData(new TextEncoder().encode("\0test_fn\0"));
+  qcvm.prGlobalsFloat = new Float32Array(buffer);
+  qcvm.prGlobalsInt = new Int32Array(buffer);
+  prSetStringsData(new TextEncoder().encode("\0test_fn\0"));
 }
 
 // Runs action and returns the Host_Error message it raised, or null
@@ -147,16 +147,16 @@ function hostErrorOf(action) {
   return message;
 }
 
-function makeFunction(first_statement) {
+function makeFunction(firstStatement) {
   return {
-    first_statement,
-    parm_start: 0,
+    firstStatement,
+    parmStart: 0,
     locals: 0,
     profile: 0,
-    s_name: 1,
-    s_file: 0,
+    sName: 1,
+    sFile: 0,
     numparms: 0,
-    parm_size: [],
+    parmSize: [],
   };
 }
 
@@ -166,13 +166,13 @@ Deno.test("PF_objerror frees self without ending the level", () => {
   try {
     setupWorld(4);
     setupGlobals();
-    qcvm.pr_fielddefs = [];
-    qcvm.pr_global_struct = { self: 2 };
-    qcvm.pr_xfunction = makeFunction(0);
+    qcvm.prFielddefs = [];
+    qcvm.prGlobalStruct = { self: 2 };
+    qcvm.prXfunction = makeFunction(0);
     PR_InitBuiltins();
-    qcvm.pr_globals_int[OFS_PARM0] = 1; // "test_fn"
+    qcvm.prGlobalsInt[OFS_PARM0] = 1; // "test_fn"
 
-    const message = hostErrorOf(() => qcvm.pr_builtins[PF_OBJERROR]());
+    const message = hostErrorOf(() => qcvm.prBuiltins[PF_OBJERROR]());
     assertEqual(message, null, "objerror raised Host_Error");
     assertEqual(sv.edicts[2].free, true, "self freed");
   } finally {
@@ -186,13 +186,13 @@ Deno.test("ED_ParseEpair stores 0 for an empty or non-numeric float, as atof doe
   try {
     setupWorld(2);
     const ent = sv.edicts[1];
-    const key = { type: ev_float, ofs: 30, s_name: 0 };
+    const key = { type: ev_float, ofs: 30, sName: 0 };
 
     for (
       const [text, want] of [["", 0], ["abc", 0], ["2.5", 2.5], [" 7xyz", 7]]
     ) {
       ent._fieldAccessor.setFloat(30, 99);
-      ED_ParseEpair(ent._fieldAccessor, key, text);
+      edParseEpair(ent._fieldAccessor, key, text);
       assertEqual(ent._fieldAccessor.getFloat(30), want, `"${text}"`);
     }
   } finally {
@@ -206,7 +206,7 @@ Deno.test("ED_ParseEpair reads a non-numeric entity number as world, as atoi doe
   try {
     setupWorld(4);
     const ent = sv.edicts[1];
-    const key = { type: ev_entity, ofs: 30, s_name: 0 };
+    const key = { type: ev_entity, ofs: 30, sName: 0 };
 
     for (
       const [text, want] of [["", 0], ["abc", 0], ["0x2", 0], ["2", 2], [
@@ -215,7 +215,7 @@ Deno.test("ED_ParseEpair reads a non-numeric entity number as world, as atoi doe
       ]]
     ) {
       ent._fieldAccessor.setInt32(30, 1);
-      ED_ParseEpair(ent._fieldAccessor, key, text);
+      edParseEpair(ent._fieldAccessor, key, text);
       assertEqual(ent._fieldAccessor.getInt32(30), want, `"${text}"`);
     }
   } finally {
@@ -227,14 +227,14 @@ Deno.test("ED_FieldAtOfs skips the null fielddef and finds .modelindex at offset
   const restore = saveVM();
 
   try {
-    const nullDef = { type: 0, ofs: 0, s_name: 0 };
-    const modelindex = { type: ev_float, ofs: 0, s_name: 1 };
-    const origin = { type: ev_float, ofs: 1, s_name: 2 };
-    qcvm.pr_fielddefs = [nullDef, modelindex, origin];
+    const nullDef = { type: 0, ofs: 0, sName: 0 };
+    const modelindex = { type: ev_float, ofs: 0, sName: 1 };
+    const origin = { type: ev_float, ofs: 1, sName: 2 };
+    qcvm.prFielddefs = [nullDef, modelindex, origin];
 
-    assertEqual(ED_FieldAtOfs(0), modelindex, "offset 0");
-    assertEqual(ED_FieldAtOfs(1), origin, "offset 1");
-    assertEqual(ED_FieldAtOfs(5), null, "unknown offset");
+    assertEqual(edFieldAtOfs(0), modelindex, "offset 0");
+    assertEqual(edFieldAtOfs(1), origin, "offset 1");
+    assertEqual(edFieldAtOfs(5), null, "unknown offset");
   } finally {
     restore();
   }
@@ -245,16 +245,16 @@ Deno.test("ED_ParseEdict reports unknown keys only to developers, and never sky,
 
   try {
     setupWorld(2);
-    PR_SetStringsData(new TextEncoder().encode("\0classname\0"));
-    qcvm.pr_fielddefs = [{ type: 0, ofs: 0, s_name: 0 }, {
+    prSetStringsData(new TextEncoder().encode("\0classname\0"));
+    qcvm.prFielddefs = [{ type: 0, ofs: 0, sName: 0 }, {
       type: ev_string,
       ofs: 3,
-      s_name: 1,
+      sName: 1,
     }];
 
     printed.length = 0;
     dprinted.length = 0;
-    ED_ParseEdict(
+    edParseEdict(
       '"classname" "x" "bogus" "1" "sky" "s" "skyfog" "1" "fog" "f" "alpha" "0.5" }',
       sv.edicts[1],
     );
@@ -277,9 +277,9 @@ Deno.test("A bad edict number in an edict opcode is a PR_RunError, not a TypeErr
   try {
     setupWorld(4);
     setupGlobals();
-    qcvm.pr_global_struct = { self: 0, time: 0 };
+    qcvm.prGlobalStruct = { self: 0, time: 0 };
     sv.state = ss_active;
-    qcvm.pr_functions = [null, makeFunction(0)];
+    qcvm.prFunctions = [null, makeFunction(0)];
 
     const ENT = 40, FLD = 41, OUT = 42;
     const programs = [
@@ -290,32 +290,32 @@ Deno.test("A bad edict number in an edict opcode is a PR_RunError, not a TypeErr
     ];
 
     for (const [op, a, b, c] of programs) {
-      PR_SetStatements([{ op, a, b, c }, { op: OP_DONE, a: 0, b: 0, c: 0 }]);
-      qcvm.pr_globals_int[ENT] = op === OP_STOREP_F ? (99 << 16) | 5 : 99;
-      qcvm.pr_globals_int[FLD] = 5;
+      prSetStatements([{ op, a, b, c }, { op: OP_DONE, a: 0, b: 0, c: 0 }]);
+      qcvm.prGlobalsInt[ENT] = op === OP_STOREP_F ? (99 << 16) | 5 : 99;
+      qcvm.prGlobalsInt[FLD] = 5;
       assertEqual(
-        hostErrorOf(() => PR_ExecuteProgram(1)),
+        hostErrorOf(() => prExecuteProgram(1)),
         "Program error",
         "op " + op,
       );
 
-      qcvm.pr_globals_int[ENT] = op === OP_STOREP_F ? (2 << 16) | 5 : 2;
+      qcvm.prGlobalsInt[ENT] = op === OP_STOREP_F ? (2 << 16) | 5 : 2;
       assertEqual(
-        hostErrorOf(() => PR_ExecuteProgram(1)),
+        hostErrorOf(() => prExecuteProgram(1)),
         null,
         "op " + op + " in range",
       );
     }
 
-    PR_SetStatements([{ op: OP_STATE, a: OUT, b: 0, c: 0 }, {
+    prSetStatements([{ op: OP_STATE, a: OUT, b: 0, c: 0 }, {
       op: OP_DONE,
       a: 0,
       b: 0,
       c: 0,
     }]);
-    qcvm.pr_global_struct.self = 99;
+    qcvm.prGlobalStruct.self = 99;
     assertEqual(
-      hostErrorOf(() => PR_ExecuteProgram(1)),
+      hostErrorOf(() => prExecuteProgram(1)),
       "Program error",
       "OP_STATE",
     );
@@ -324,19 +324,19 @@ Deno.test("A bad edict number in an edict opcode is a PR_RunError, not a TypeErr
     const builtins = [null, () => {
       throw new TypeError("from a builtin");
     }];
-    qcvm.pr_builtins = builtins;
-    qcvm.pr_numbuiltins = 2;
-    qcvm.pr_functions = [null, makeFunction(0), makeFunction(-1)];
-    PR_SetStatements([{ op: OP_CALL0, a: ENT, b: 0, c: 0 }, {
+    qcvm.prBuiltins = builtins;
+    qcvm.prNumbuiltins = 2;
+    qcvm.prFunctions = [null, makeFunction(0), makeFunction(-1)];
+    prSetStatements([{ op: OP_CALL0, a: ENT, b: 0, c: 0 }, {
       op: OP_DONE,
       a: 0,
       b: 0,
       c: 0,
     }]);
-    qcvm.pr_globals_int[ENT] = 2;
+    qcvm.prGlobalsInt[ENT] = 2;
     let caught = null;
     try {
-      hostErrorOf(() => PR_ExecuteProgram(1));
+      hostErrorOf(() => prExecuteProgram(1));
     } catch (e) {
       caught = e;
     }
@@ -359,25 +359,25 @@ Deno.test("A builtin given a bad edict number is a PR_RunError, not a TypeError"
   try {
     setupWorld(4);
     setupGlobals();
-    qcvm.pr_global_struct = { self: 0, time: 0 };
+    qcvm.prGlobalStruct = { self: 0, time: 0 };
     sv.state = ss_active;
     PR_InitBuiltins();
     const PF_SETORIGIN = 2;
-    qcvm.pr_functions = [null, makeFunction(0), makeFunction(-PF_SETORIGIN)];
+    qcvm.prFunctions = [null, makeFunction(0), makeFunction(-PF_SETORIGIN)];
     const FN = 40;
-    PR_SetStatements([{ op: OP_CALL0, a: FN, b: 0, c: 0 }, {
+    prSetStatements([{ op: OP_CALL0, a: FN, b: 0, c: 0 }, {
       op: OP_DONE,
       a: 0,
       b: 0,
       c: 0,
     }]);
-    qcvm.pr_globals_int[FN] = 2;
+    qcvm.prGlobalsInt[FN] = 2;
 
     for (const n of [99, -1, 1 << 24]) {
-      qcvm.pr_globals_int[OFS_PARM0] = n;
+      qcvm.prGlobalsInt[OFS_PARM0] = n;
       printed.length = 0;
       assertEqual(
-        hostErrorOf(() => PR_ExecuteProgram(1)),
+        hostErrorOf(() => prExecuteProgram(1)),
         "Program error",
         "edict " + n,
       );
@@ -387,8 +387,8 @@ Deno.test("A builtin given a bad edict number is a PR_RunError, not a TypeError"
       );
     }
 
-    qcvm.pr_globals_int[OFS_PARM0] = 2;
-    assertEqual(hostErrorOf(() => PR_ExecuteProgram(1)), null, "in range");
+    qcvm.prGlobalsInt[OFS_PARM0] = 2;
+    assertEqual(hostErrorOf(() => prExecuteProgram(1)), null, "in range");
   } finally {
     restore();
   }
@@ -401,90 +401,90 @@ Deno.test("An edict past the allocated ones but below max_edicts reads as zeroed
     setupWorld(4);
     sv.max_edicts = 64; // C allocates all 64; sv.edicts holds 4
     setupGlobals();
-    qcvm.pr_global_struct = { self: 0, time: 0 };
+    qcvm.prGlobalStruct = { self: 0, time: 0 };
     sv.state = ss_active;
-    qcvm.pr_functions = [null, makeFunction(0)];
+    qcvm.prFunctions = [null, makeFunction(0)];
 
     const ENT = 40, FLD = 41, OUT = 42;
     for (const op of [OP_LOAD_F, OP_LOAD_V, OP_ADDRESS]) {
-      PR_SetStatements([{ op, a: ENT, b: FLD, c: OUT }, {
+      prSetStatements([{ op, a: ENT, b: FLD, c: OUT }, {
         op: OP_DONE,
         a: 0,
         b: 0,
         c: 0,
       }]);
-      qcvm.pr_globals_int[FLD] = 5;
-      qcvm.pr_globals_float.fill(7, OUT, OUT + 3);
+      qcvm.prGlobalsInt[FLD] = 5;
+      qcvm.prGlobalsFloat.fill(7, OUT, OUT + 3);
 
-      qcvm.pr_globals_int[ENT] = 20;
+      qcvm.prGlobalsInt[ENT] = 20;
       assertEqual(
-        hostErrorOf(() => PR_ExecuteProgram(1)),
+        hostErrorOf(() => prExecuteProgram(1)),
         null,
         "op " + op + " below max_edicts",
       );
       if (op === OP_ADDRESS) {
         assertEqual(
-          qcvm.pr_globals_int[OUT],
+          qcvm.prGlobalsInt[OUT],
           (20 << 16) | 5,
           "address of edict 20",
         );
       } else {
         assertEqual(
-          qcvm.pr_globals_float[OUT],
+          qcvm.prGlobalsFloat[OUT],
           0,
           "op " + op + " reads a zeroed field",
         );
       }
       if (op === OP_LOAD_V) {
-        assertEqual(qcvm.pr_globals_float[OUT + 2], 0, "vector reads zeroed");
+        assertEqual(qcvm.prGlobalsFloat[OUT + 2], 0, "vector reads zeroed");
       }
       assertEqual(sv.edicts[20].index, 20, "edict 20 allocated");
 
-      qcvm.pr_globals_int[ENT] = 64;
+      qcvm.prGlobalsInt[ENT] = 64;
       assertEqual(
-        hostErrorOf(() => PR_ExecuteProgram(1)),
+        hostErrorOf(() => prExecuteProgram(1)),
         "Program error",
         "op " + op + " at max_edicts",
       );
-      qcvm.pr_globals_int[ENT] = -1;
+      qcvm.prGlobalsInt[ENT] = -1;
       assertEqual(
-        hostErrorOf(() => PR_ExecuteProgram(1)),
+        hostErrorOf(() => prExecuteProgram(1)),
         "Program error",
         "op " + op + " negative",
       );
     }
 
     // OP_STOREP_F through an OP_ADDRESS of a grown edict writes it
-    PR_SetStatements([
+    prSetStatements([
       { op: OP_ADDRESS, a: ENT, b: FLD, c: OUT },
       { op: OP_STOREP_F, a: 43, b: OUT, c: 0 },
       { op: OP_DONE, a: 0, b: 0, c: 0 },
     ]);
-    qcvm.pr_globals_int[ENT] = 30;
-    qcvm.pr_globals_float[43] = 12.5;
+    qcvm.prGlobalsInt[ENT] = 30;
+    qcvm.prGlobalsFloat[43] = 12.5;
     assertEqual(
-      hostErrorOf(() => PR_ExecuteProgram(1)),
+      hostErrorOf(() => prExecuteProgram(1)),
       null,
       "store to edict 30",
     );
     assertEqual(sv.edicts[30]._fieldAccessor.getFloat(5), 12.5, "stored");
 
     // OP_STATE on a self past the allocated edicts
-    PR_SetStatements([{ op: OP_STATE, a: OUT, b: FLD, c: 0 }, {
+    prSetStatements([{ op: OP_STATE, a: OUT, b: FLD, c: 0 }, {
       op: OP_DONE,
       a: 0,
       b: 0,
       c: 0,
     }]);
-    qcvm.pr_global_struct.self = 50;
+    qcvm.prGlobalStruct.self = 50;
     assertEqual(
-      hostErrorOf(() => PR_ExecuteProgram(1)),
+      hostErrorOf(() => prExecuteProgram(1)),
       null,
       "OP_STATE below max_edicts",
     );
-    qcvm.pr_global_struct.self = 64;
+    qcvm.prGlobalStruct.self = 64;
     assertEqual(
-      hostErrorOf(() => PR_ExecuteProgram(1)),
+      hostErrorOf(() => prExecuteProgram(1)),
       "Program error",
       "OP_STATE at max_edicts",
     );

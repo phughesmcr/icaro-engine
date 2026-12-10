@@ -6,7 +6,7 @@
  * docs/design/csqc-design-2026-12.md.
  *
  * Every call into the program switches to the client's VM and back
- * (PR_SwitchQCVM), and none is made unless the server's VM is active and idle:
+ * (prSwitchQCVM), and none is made unless the server's VM is active and idle:
  * the console redraws the screen while a program or the server runs.
  *
  * Origin: Ironwail Quake/host.c; Ironwail Quake/pr_cmds.c; Ironwail Quake/sbar.c
@@ -66,12 +66,12 @@ import {
   OFS_RETURN,
 } from "../progs/pr_comp.ts";
 import {
-  ED_FindFunction,
-  ED_FindGlobal,
-  PR_EnableAutocvars,
-  PR_LoadClientProgs,
+  edFindFunction,
+  edFindGlobal,
+  prEnableAutocvars,
+  prLoadClientProgs,
 } from "../progs/pr_edict.ts";
-import { PR_ExecuteProgram } from "../progs/pr_exec.ts";
+import { prExecuteProgram } from "../progs/pr_exec.ts";
 import {
   EDICT_NUM,
   G_FLOAT,
@@ -80,18 +80,18 @@ import {
   G_INT_SET,
   G_STRING,
   G_VECTOR,
-  PR_AppendString,
-  PR_GetString,
-  PR_SetTempString,
+  prAppendString,
+  prGetString,
+  prSetTempString,
 } from "../progs/progs.ts";
 import {
-  type builtin_t,
-  cl_qcvm,
-  PR_ClearProgs,
-  PR_GlobalStruct,
-  PR_SwitchQCVM,
+  type Builtin,
+  clQcvm,
+  prClearProgs,
+  prGlobalStruct,
+  prSwitchQCVM,
   qcvm,
-  sv_qcvm,
+  svQcvm,
 } from "../progs/progs_state.ts";
 import { GAME_COOP } from "../common/protocol_defs.ts";
 import { qAtof } from "../common/parse.ts";
@@ -286,7 +286,7 @@ function PF_cl_drawstring(): void {
 
 /** stringwidth #327 (text, usecolours, fontsize='8 8') */
 function PF_cl_stringwidth(): void {
-  const charWidth = qcvm.pr_argc > 2 ? G_VECTOR(OFS_PARM2)[0] : 8;
+  const charWidth = qcvm.prArgc > 2 ? G_VECTOR(OFS_PARM2)[0] : 8;
   G_FLOAT_SET(
     OFS_RETURN,
     Draw_GetStringWidth(
@@ -377,7 +377,7 @@ function PF_cl_iscachedpic(): void {
 
 /** precache_pic #317 (name, flags): the name, or null if it can't block */
 function PF_cl_precache_pic(): void {
-  const flags = qcvm.pr_argc > 1 ? G_FLOAT(OFS_PARM1) >>> 0 : 0;
+  const flags = qcvm.prArgc > 1 ? G_FLOAT(OFS_PARM1) >>> 0 : 0;
   const name = G_INT(OFS_PARM0);
   const pic = Draw_CachePicQC(G_STRING(OFS_PARM0), flags);
   G_INT_SET(
@@ -412,9 +412,9 @@ function PF_cl_getstatf(): void {
   const n = CSQC_StatNum();
   if (n < 0) {
     G_FLOAT_SET(OFS_RETURN, 0);
-  } else if (qcvm.pr_argc > 1) {
+  } else if (qcvm.prArgc > 1) {
     const first = G_FLOAT(OFS_PARM1) | 0;
-    const count = qcvm.pr_argc > 2 ? G_FLOAT(OFS_PARM2) | 0 : 1;
+    const count = qcvm.prArgc > 2 ? G_FLOAT(OFS_PARM2) | 0 : 1;
     const mask = count >= 32 ? -1 : (1 << count) - 1;
     G_FLOAT_SET(OFS_RETURN, (cl.stats[n] >> first) & mask);
   } else {
@@ -426,7 +426,7 @@ function PF_cl_getstatf(): void {
 function PF_cl_getstats(): void {
   const n = CSQC_StatNum();
   const s = n < 0 ? "" : cl.statss[n];
-  G_INT_SET(OFS_RETURN, s === "" ? 0 : PR_SetTempString(s));
+  G_INT_SET(OFS_RETURN, s === "" ? 0 : prSetTempString(s));
 }
 
 /** C's "%g" for the values here */
@@ -481,7 +481,7 @@ function PF_cl_getplayerkeyvalue(): void {
     Math.trunc(G_FLOAT(OFS_PARM0)),
     G_STRING(OFS_PARM1),
   );
-  G_INT_SET(OFS_RETURN, s === null ? 0 : PR_SetTempString(s));
+  G_INT_SET(OFS_RETURN, s === null ? 0 : prSetTempString(s));
 }
 
 /** getplayerkeyfloat */
@@ -496,50 +496,50 @@ function PF_cl_getplayerkeyfloat(): void {
 /**
  * The client's rows of Ironwail's builtin table: its PF_BOTH and PF_CSQC
  * ones. A number of 0 counts down from MAX_BUILTINS - 2, in this order, and
- * is reached by name ("= #0"). Every other number is PF_Fixme.
+ * is reached by name ("= #0"). Every other number is pfFixme.
  */
-const csqc_rows: [string, builtin_t, number][] = [
+const csqc_rows: [string, Builtin, number][] = [
   ["break", PF_cl_break, 6],
-  ["random", pf.PF_random, 7],
-  ["normalize", pf.PF_normalize, 9],
-  ["vlen", pf.PF_vlen, 12],
-  ["vectoyaw", pf.PF_vectoyaw, 13],
-  ["dprint", pf.PF_dprint, 25],
-  ["ftos", pf.PF_ftos, 26],
-  ["vtos", pf.PF_vtos, 27],
-  ["traceon", pf.PF_traceon, 29],
-  ["traceoff", pf.PF_traceoff, 30],
-  ["rint", pf.PF_rint, 36],
-  ["floor", pf.PF_floor, 37],
-  ["ceil", pf.PF_ceil, 38],
-  ["fabs", pf.PF_fabs, 43],
-  ["cvar", pf.PF_cvar, 45],
+  ["random", pf.pfRandom, 7],
+  ["normalize", pf.pfNormalize, 9],
+  ["vlen", pf.pfVlen, 12],
+  ["vectoyaw", pf.pfVectoyaw, 13],
+  ["dprint", pf.pfDprint, 25],
+  ["ftos", pf.pfFtos, 26],
+  ["vtos", pf.pfVtos, 27],
+  ["traceon", pf.pfTraceon, 29],
+  ["traceoff", pf.pfTraceoff, 30],
+  ["rint", pf.pfRint, 36],
+  ["floor", pf.pfFloor, 37],
+  ["ceil", pf.pfCeil, 38],
+  ["fabs", pf.pfFabs, 43],
+  ["cvar", pf.pfCvar, 45],
   ["localcmd", PF_cl_localcmd, 46],
-  ["vectoangles", pf.PF_vectoangles, 51],
-  ["sin", pf.PF_Sin, 60],
-  ["cos", pf.PF_Cos, 61],
-  ["sqrt", pf.PF_Sqrt, 62],
-  ["etos", pf.PF_etos, 65],
+  ["vectoangles", pf.pfVectoangles, 51],
+  ["sin", pf.pfSin, 60],
+  ["cos", pf.pfCos, 61],
+  ["sqrt", pf.pfSqrt, 62],
+  ["etos", pf.pfEtos, 65],
   ["cvar_set", PF_cl_cvar_set, 72],
-  ["stof", pf.PF_stof, 81],
-  ["min", pf.PF_min, 94],
-  ["max", pf.PF_max, 95],
-  ["bound", pf.PF_bound, 96],
-  ["pow", pf.PF_pow, 97],
-  ["checkextension", pf.PF_checkextension, 99],
-  ["strlen", pf.PF_strlen, 114],
-  ["strcat", pf.PF_strcat, 115],
-  ["substring", pf.PF_substring, 116],
-  ["stov", pf.PF_stov, 117],
-  ["strzone", pf.PF_strzone, 118],
-  ["strunzone", pf.PF_strunzone, 119],
-  ["str2chr", pf.PF_str2chr, 222],
-  ["chr2str", pf.PF_chr2str, 223],
-  ["strconv", pf.PF_strconv, 224],
-  ["mod", pf.PF_mod, 245],
-  ["ftoi", pf.PF_ftoi, 0],
-  ["itof", pf.PF_itof, 0],
-  ["checkcommand", pf.PF_checkcommand, 294],
+  ["stof", pf.pfStof, 81],
+  ["min", pf.pfMin, 94],
+  ["max", pf.pfMax, 95],
+  ["bound", pf.pfBound, 96],
+  ["pow", pf.pfPow, 97],
+  ["checkextension", pf.pfCheckextension, 99],
+  ["strlen", pf.pfStrlen, 114],
+  ["strcat", pf.pfStrcat, 115],
+  ["substring", pf.pfSubstring, 116],
+  ["stov", pf.pfStov, 117],
+  ["strzone", pf.pfStrzone, 118],
+  ["strunzone", pf.pfStrunzone, 119],
+  ["str2chr", pf.pfStr2chr, 222],
+  ["chr2str", pf.pfChr2str, 223],
+  ["strconv", pf.pfStrconv, 224],
+  ["mod", pf.pfMod, 245],
+  ["ftoi", pf.pfFtoi, 0],
+  ["itof", pf.pfItof, 0],
+  ["checkcommand", pf.pfCheckcommand, 294],
   ["iscachedpic", PF_cl_iscachedpic, 316],
   ["precache_pic", PF_cl_precache_pic, 317],
   ["drawgetimagesize", PF_cl_drawgetimagesize, 318],
@@ -558,29 +558,29 @@ const csqc_rows: [string, builtin_t, number][] = [
   ["getplayerkeyvalue", PF_cl_getplayerkeyvalue, 348],
   ["getplayerkeyfloat", PF_cl_getplayerkeyfloat, 0],
   ["registercommand", PF_cl_registercommand, 352],
-  ["vectorvectors", pf.PF_vectorvectors, 432],
-  ["tokenize", pf.PF_Tokenize, 441],
-  ["argv", pf.PF_ArgV, 442],
-  ["argc", pf.PF_ArgC, 0],
-  ["asin", pf.PF_asin, 471],
-  ["acos", pf.PF_acos, 472],
-  ["atan", pf.PF_atan, 473],
-  ["atan2", pf.PF_atan2, 474],
-  ["tan", pf.PF_tan, 475],
-  ["tokenize_console", pf.PF_tokenize_console, 514],
-  ["sprintf", pf.PF_sprintf, 627],
+  ["vectorvectors", pf.pfVectorvectors, 432],
+  ["tokenize", pf.pfTokenize, 441],
+  ["argv", pf.pfArgV, 442],
+  ["argc", pf.pfArgC, 0],
+  ["asin", pf.pfAsin, 471],
+  ["acos", pf.pfAcos, 472],
+  ["atan", pf.pfAtan, 473],
+  ["atan2", pf.pfAtan2, 474],
+  ["tan", pf.pfTan, 475],
+  ["tokenize_console", pf.pfTokenizeConsole, 514],
+  ["sprintf", pf.pfSprintf, 627],
   // Quakespasm-Spiked's, offered by FTE_QC_CROSSPRODUCT
-  ["crossproduct", pf.PF_crossproduct, 0],
+  ["crossproduct", pf.pfCrossproduct, 0],
 ];
 
-let csqc_builtins: builtin_t[] | null = null;
+let csqc_builtins: Builtin[] | null = null;
 const csqc_builtin_numbers = new Map<string, number>();
 
 // built at the first load, not at import: the modules it names are in cycles
-function CSQC_Builtins(): builtin_t[] {
+function CSQC_Builtins(): Builtin[] {
   if (csqc_builtins !== null) return csqc_builtins;
 
-  const table = new Array<builtin_t>(MAX_BUILTINS).fill(pf.PF_Fixme);
+  const table = new Array<Builtin>(MAX_BUILTINS).fill(pf.pfFixme);
   let next = MAX_BUILTINS - 2;
   for (const [name, func, number] of csqc_rows) {
     const n = number !== 0 ? number : next--;
@@ -593,18 +593,18 @@ function CSQC_Builtins(): builtin_t[] {
 
 /** PR_InitBuiltins for the client's VM, which is active */
 function CSQC_InitBuiltins(): void {
-  qcvm.pr_builtins = CSQC_Builtins();
-  qcvm.pr_numbuiltins = MAX_BUILTINS;
+  qcvm.prBuiltins = CSQC_Builtins();
+  qcvm.prNumbuiltins = MAX_BUILTINS;
 
   // "= #0": no statements, parms or locals, bound by name
-  const functions = qcvm.pr_functions;
+  const functions = qcvm.prFunctions;
   for (let i = 1; i < functions.length; i++) {
     const f = functions[i];
-    if (f.first_statement !== 0 || f.parm_start !== 0 || f.locals !== 0) {
+    if (f.firstStatement !== 0 || f.parmStart !== 0 || f.locals !== 0) {
       continue;
     }
-    const number = csqc_builtin_numbers.get(PR_GetString(f.s_name));
-    if (number !== undefined) f.first_statement = -number;
+    const number = csqc_builtin_numbers.get(prGetString(f.sName));
+    if (number !== undefined) f.firstStatement = -number;
   }
 }
 
@@ -612,23 +612,23 @@ function CSQC_InitBuiltins(): void {
 
 /** The active VM's function number of name, or 0 */
 function CSQC_Function(name: string): number {
-  const f = ED_FindFunction(name);
-  return f !== null ? qcvm.pr_functions.indexOf(f) : 0;
+  const f = edFindFunction(name);
+  return f !== null ? qcvm.prFunctions.indexOf(f) : 0;
 }
 
 /** The offset of the active VM's float global name, or -1 */
 function CSQC_FloatGlobal(name: string): number {
-  const g = ED_FindGlobal(name);
+  const g = edFindGlobal(name);
   return g !== null && (g.type & ~DEF_SAVEGLOBAL) === ev_float ? g.ofs : -1;
 }
 
 function CSQC_SetGlobal(ofs: number, value: number): void {
-  if (ofs >= 0) qcvm.pr_globals_float[ofs] = value;
+  if (ofs >= 0) qcvm.prGlobalsFloat[ofs] = value;
 }
 
 /** True when a call into the program may be made now */
 function CSQC_CanCall(): boolean {
-  return qcvm === sv_qcvm && sv_qcvm.pr_depth === 0;
+  return qcvm === svQcvm && svQcvm.prDepth === 0;
 }
 
 /**
@@ -637,7 +637,7 @@ function CSQC_CanCall(): boolean {
  */
 function CSQC_Execute(fnum: number): void {
   try {
-    PR_ExecuteProgram(fnum);
+    prExecuteProgram(fnum);
   } catch (e) {
     CL_ClearCSProgs();
     throw e;
@@ -672,19 +672,19 @@ export function CL_LoadCSProgsFrom(
   CL_ShutdownCSProgs();
   if (CSQC_CanCall() === false) return false;
 
-  PR_SwitchQCVM(cl_qcvm);
+  prSwitchQCVM(clQcvm);
   try {
     // only a progs with CSQC_DrawHud is of use: else it is a (misnamed)
     // server progs, or a full csqc one, which isn't supported
-    let usable = PR_LoadClientProgs(read("csprogs.dat"), "csprogs.dat") &&
+    let usable = prLoadClientProgs(read("csprogs.dat"), "csprogs.dat") &&
       (CSQC_Function("CSQC_DrawHud") !== 0 ||
         CSQC_Function("CSQC_DrawScores") !== 0);
     if (usable === false) {
-      usable = PR_LoadClientProgs(read("progs.dat"), "progs.dat") &&
+      usable = prLoadClientProgs(read("progs.dat"), "progs.dat") &&
         CSQC_Function("CSQC_DrawHud") !== 0;
     }
     if (usable === false || CSQC_Function("CSQC_DrawHud") === 0) {
-      PR_ClearProgs(cl_qcvm);
+      prClearProgs(clQcvm);
       return false;
     }
 
@@ -692,9 +692,9 @@ export function CL_LoadCSProgsFrom(
     csqc.trusted = CL_StuffTextIsLocal();
     Draw_ClearCachePicQC();
     CSQC_InitBuiltins();
-    PR_EnableAutocvars();
+    prEnableAutocvars();
     // checkextension's DP_ENT_ALPHA and DP_ENT_SCALE (Quakespasm-Spiked
-    // PF_checkextension reads cl.protocol on a client)
+    // pfCheckextension reads cl.protocol on a client)
     qcvm.protocol = cl.protocol;
 
     csqc.drawhud = CSQC_Function("CSQC_DrawHud");
@@ -711,13 +711,13 @@ export function CL_LoadCSProgsFrom(
     const init = CSQC_Function("CSQC_Init");
     if (init !== 0) {
       G_FLOAT_SET(OFS_PARM0, 0);
-      G_INT_SET(OFS_PARM1, PR_AppendString("Icaro"));
+      G_INT_SET(OFS_PARM1, prAppendString("Icaro"));
       G_FLOAT_SET(OFS_PARM2, VERSION); // Icaro has no engine version number
       CSQC_Execute(init);
     }
     return true;
   } finally {
-    PR_SwitchQCVM(null);
+    prSwitchQCVM(null);
   }
 }
 
@@ -725,11 +725,11 @@ export function CL_LoadCSProgsFrom(
 function CSQC_SetWorld(): void {
   const worldmodel = cl.worldmodel;
   const modelname = worldmodel !== null ? worldmodel.name : "";
-  const g = PR_GlobalStruct();
+  const g = prGlobalStruct();
 
   CSQC_SetGlobal(CSQC_FloatGlobal("maxclients"), cl.maxclients);
   g.time = cl.time;
-  g.mapname = PR_AppendString(
+  g.mapname = prAppendString(
     modelname.replace(/^maps\//, "").replace(/\.bsp$/, ""),
   );
   g.total_monsters = cl.stats[STAT_TOTALMONSTERS];
@@ -742,12 +742,12 @@ function CSQC_SetWorld(): void {
   const world = EDICT_NUM(0);
   world.v.solid = SOLID_BSP;
   world.v.modelindex = 1;
-  world.v.model = PR_AppendString(modelname);
+  world.v.model = prAppendString(modelname);
   if (worldmodel !== null) {
     world.v.mins.set(worldmodel.mins);
     world.v.maxs.set(worldmodel.maxs);
   }
-  world.v.message = PR_AppendString(cl.levelname);
+  world.v.message = prAppendString(cl.levelname);
 }
 
 // unloading
@@ -763,12 +763,12 @@ export function CL_ShutdownCSProgs(): void {
   csqc.shutdown = 0; // never twice, whatever it does
 
   try {
-    if (shutdown !== 0 && cl_qcvm.progs !== null && CSQC_CanCall()) {
-      PR_SwitchQCVM(cl_qcvm);
+    if (shutdown !== 0 && clQcvm.progs !== null && CSQC_CanCall()) {
+      prSwitchQCVM(clQcvm);
       try {
         CSQC_Execute(shutdown);
       } finally {
-        PR_SwitchQCVM(null);
+        prSwitchQCVM(null);
       }
     }
   } finally {
@@ -784,7 +784,7 @@ export function CL_ClearCSProgs(): void {
   if (csqc.active === false) return;
   csqc.active = false;
 
-  if (cl_qcvm.progs !== null) PR_ClearProgs(cl_qcvm);
+  if (clQcvm.progs !== null) prClearProgs(clQcvm);
   for (const name of csqc.commands) cmdRemoveCommand(name);
   csqc.commands.length = 0;
   csqc.cmdline = "";
@@ -798,7 +798,7 @@ export function CL_ClearCSProgs(): void {
 
 /** Whether a client program with CSQC_DrawHud is loaded: the HUD is its own */
 export function CL_HasCSQCHud(): boolean {
-  return csqc.drawhud !== 0 && cl_qcvm.progs !== null;
+  return csqc.drawhud !== 0 && clQcvm.progs !== null;
 }
 
 /** Whether CSQC_DrawHud can run now */
@@ -808,7 +808,7 @@ export function CL_CanDrawCSQCHud(): boolean {
 
 /** Whether CSQC_DrawScores is there and can run now */
 export function CL_CanDrawCSQCScores(): boolean {
-  return csqc.drawscores !== 0 && cl_qcvm.progs !== null && CSQC_CanCall();
+  return csqc.drawscores !== 0 && clQcvm.progs !== null && CSQC_CanCall();
 }
 
 /** The globals set before each draw call; the client's VM is active */
@@ -816,7 +816,7 @@ function CSQC_SetFrame(): void {
   CSQC_SetGlobal(csqc.cltime, host_timing.realtime);
   CSQC_SetGlobal(csqc.clframetime, host_timing.host_frametime);
   CSQC_SetGlobal(csqc.player_localentnum, cl.viewentity);
-  const g = PR_GlobalStruct();
+  const g = prGlobalStruct();
   g.time = cl.time;
   g.frametime = host_timing.host_frametime;
   CSQC_SortFrags();
@@ -842,7 +842,7 @@ export function CL_DrawCSQCHud(
 ): boolean {
   const drawscores = csqc.drawscores;
 
-  PR_SwitchQCVM(cl_qcvm);
+  prSwitchQCVM(clQcvm);
   try {
     CSQC_SetFrame();
     CSQC_SetDrawParms(showscores);
@@ -852,7 +852,7 @@ export function CL_DrawCSQCHud(
       CSQC_Execute(drawscores);
     }
   } finally {
-    PR_SwitchQCVM(null);
+    prSwitchQCVM(null);
     Draw_ResetClipping(); // a clip area ends with the program's drawing
   }
   return drawscores !== 0;
@@ -860,7 +860,7 @@ export function CL_DrawCSQCHud(
 
 /** CSQC_DrawScores at intermission. Check CL_CanDrawCSQCScores first */
 export function CL_DrawCSQCIntermission(showscores: boolean): void {
-  PR_SwitchQCVM(cl_qcvm);
+  prSwitchQCVM(clQcvm);
   try {
     CSQC_SetFrame();
     CSQC_SetGlobal(csqc.intermission, cl.intermission);
@@ -868,7 +868,7 @@ export function CL_DrawCSQCIntermission(showscores: boolean): void {
     CSQC_SetDrawParms(showscores);
     CSQC_Execute(csqc.drawscores);
   } finally {
-    PR_SwitchQCVM(null);
+    prSwitchQCVM(null);
     Draw_ResetClipping();
   }
 }

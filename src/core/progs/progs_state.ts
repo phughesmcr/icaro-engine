@@ -14,25 +14,20 @@
  * @module
  */
 
-// Plain data objects, both built by PR_NewQCVM with every field initialised in
+// Plain data objects, both built by prNewQCVM with every field initialised in
 // a fixed order and none behind an accessor: the interpreter (pr_exec.ts) and
 // the builtins read these fields on every call, so they must stay monomorphic
 // loads. Hot loops read a field into a local once, where the C reads the
 // global.
 //
-// pr_statements and pr_strings_data are written through PR_SetStatements and
-// PR_SetStringsData (progs.ts), which keep pr_code and pr_strings_size in step
+// prStatements and prStringsData are written through prSetStatements and
+// prSetStringsData (progs.ts), which keep prCode and prStringsSize in step
 // with them. Every other field is written directly.
 
 import { Sys_Error } from "../../platform/sys.ts";
 import { PROTOCOL_ICARO } from "../common/protocol_defs.ts";
-import type {
-  ddef_t,
-  dfunction_t,
-  dprograms_t,
-  dstatement_t,
-} from "./pr_comp.ts";
-import type { edict_t } from "./progs.ts";
+import type { DDef, DFunction, DPrograms, DStatement } from "./pr_comp.ts";
+import type { Edict } from "./progs.ts";
 import type { globalvars_t as progdefs_globalvars_t } from "../server/progdefs.ts";
 
 // Deliberate deviation from id (32 and 2048): Ironwail/QuakeSpasm's limits
@@ -40,17 +35,23 @@ import type { globalvars_t as progdefs_globalvars_t } from "../server/progdefs.t
 export const MAX_STACK_DEPTH = 1024;
 export const LOCALSTACK_SIZE = 16384;
 
-/** A QuakeC builtin: reads its parms from, and returns into, pr_globals. */
-export type builtin_t = () => void;
+/**
+ * A QuakeC builtin: reads its parms from, and returns into, pr_globals.
+ * @see WinQuake/progs.h builtin_t
+ */
+export type Builtin = () => void;
 
-/** prstack_t: a caller's statement and function, saved by PR_EnterFunction */
-export interface prstack_t {
+/**
+ * PrStack: a caller's statement and function, saved by prEnterFunction
+ * @see WinQuake/pr_exec.c prstack_t
+ */
+export interface PrStack {
   s: number;
-  f: dfunction_t | null;
+  f: DFunction | null;
 }
 
 /**
- * globalvars_t (progdefs.ts): the progs' global variables, over pr_globals
+ * globalvars_t (progdefs.ts): the progs' global variables, over prGlobals
  */
 export type globalvars_t = progdefs_globalvars_t;
 
@@ -58,9 +59,9 @@ export type globalvars_t = progdefs_globalvars_t;
  * A VM's edicts: Ironwail's qcvm->edicts, num_edicts and max_edicts. The
  * server VM's stay in server_t (server.ts), which has these fields.
  */
-export interface edict_table_t {
-  /** null in server_t until a map loads; PR_Edicts (progs.ts) checks */
-  edicts: edict_t[] | null;
+export interface EdictTable {
+  /** null in server_t until a map loads; prEdicts (progs.ts) checks */
+  edicts: Edict[] | null;
   num_edicts: number;
   max_edicts: number;
   /** server_t's state; 0 elsewhere, so the world edict stays writable */
@@ -71,14 +72,14 @@ export interface edict_table_t {
  * Not in C (pr_edict.c has hash tables, ht_fields and friends): one def
  * table's names, indexed, and the table they were built from.
  */
-export interface pr_index_t {
+export interface PrIndex {
   map: Map<string, number>;
-  defs: readonly { s_name: number }[] | null;
+  defs: readonly { sName: number }[] | null;
 }
 
 /**
  * Typed access to 32-bit slots of an ArrayBuffer, where C has eval_t: an
- * edict's fields, or pr_globals
+ * edict's fields, or prGlobals
  */
 export class EdictFieldAccessor {
   declare _buffer: ArrayBuffer;
@@ -153,56 +154,75 @@ export class EdictFieldAccessor {
   }
 }
 
-/** A VM. Its program's tables are empty until one loads. */
-export interface qcvm_t {
+/**
+ * A VM. Its program's tables are empty until one loads.
+ * @see Ironwail Quake/progs.h qcvm_t
+ */
+export interface Qcvm {
   /** the loaded progs.dat's header; null until one loads */
-  progs: dprograms_t | null;
-  pr_functions: dfunction_t[];
+  progs: DPrograms | null;
+  /** @see WinQuake/pr_edict.c pr_functions */
+  prFunctions: DFunction[];
   /** the string table's bytes (Latin-1, NUL-terminated strings) */
-  pr_strings_data: Uint8Array;
+  prStringsData: Uint8Array;
   /**
-   * Bytes of pr_strings_data in use; PR_AppendString leaves zeroed spare
+   * Bytes of prStringsData in use; prAppendString leaves zeroed spare
    * capacity past it.
    */
-  pr_strings_size: number;
-  pr_globaldefs: ddef_t[];
-  pr_fielddefs: ddef_t[];
-  pr_statements: dstatement_t[];
+  prStringsSize: number;
+  /** @see WinQuake/pr_edict.c pr_globaldefs */
+  prGlobaldefs: DDef[];
+  /** @see WinQuake/pr_edict.c pr_fielddefs */
+  prFielddefs: DDef[];
+  /** @see WinQuake/pr_edict.c pr_statements */
+  prStatements: DStatement[];
   /**
-   * pr_statements flattened to four int32 per statement (op, a, b, c) for the
+   * prStatements flattened to four int32 per statement (op, a, b, c) for the
    * interpreter loop. Not in C; set only by PR_SetStatements, so it always
-   * matches pr_statements.
+   * matches prStatements.
    */
-  pr_code: Int32Array;
+  prCode: Int32Array;
   /**
-   * null until PR_LoadProgs. Code that runs only with a progs loaded reads it
-   * through PR_GlobalStruct.
+   * null until prLoadProgs. Code that runs only with a progs loaded reads it
+   * through prGlobalStruct.
+   * @see WinQuake/pr_edict.c pr_global_struct
    */
-  pr_global_struct: globalvars_t | null;
-  /** the same memory as pr_global_struct */
-  pr_globals: EdictFieldAccessor;
-  /** float view of pr_globals */
-  pr_globals_float: Float32Array;
-  /** int view of pr_globals */
-  pr_globals_int: Int32Array;
-  pr_crc: number;
+  prGlobalStruct: globalvars_t | null;
+  /**
+   * the same memory as prGlobalStruct
+   * @see WinQuake/pr_edict.c pr_globals
+   */
+  prGlobals: EdictFieldAccessor;
+  /** float view of prGlobals */
+  prGlobalsFloat: Float32Array;
+  /** int view of prGlobals */
+  prGlobalsInt: Int32Array;
+  /** @see WinQuake/pr_edict.c pr_crc */
+  prCrc: number;
   /**
    * Offset of the PR_SetTempString ring in pr_strings_data (Ironwail's
    * pr_string_temp buffers; see progs.ts).
    */
-  pr_string_temp_ofs: number;
-  pr_builtins: builtin_t[];
-  pr_numbuiltins: number;
-  pr_argc: number;
-  pr_trace: boolean;
-  pr_xfunction: dfunction_t | null;
-  pr_xstatement: number;
+  prStringTempOfs: number;
+  /** @see WinQuake/pr_cmds.c pr_builtins */
+  prBuiltins: Builtin[];
+  /** @see WinQuake/pr_cmds.c pr_numbuiltins */
+  prNumbuiltins: number;
+  /** @see WinQuake/pr_exec.c pr_argc */
+  prArgc: number;
+  /** @see WinQuake/pr_exec.c pr_trace */
+  prTrace: boolean;
+  /** @see WinQuake/pr_exec.c pr_xfunction */
+  prXfunction: DFunction | null;
+  /** @see WinQuake/pr_exec.c pr_xstatement */
+  prXstatement: number;
   /**
    * Ironwail's qcvm->effects_mask (set by PR_LoadProgs): the effects bits the
    * server sends. The 2021 rerelease light bits are on only for a progs that
-   * defines them (PR_FindSupportedEffects).
+   * defines them (prFindSupportedEffects).
+   * @see QuakeSpasm Quake/pr_edict.c pr_effects_mask
    */
-  pr_effects_mask: number;
+  prEffectsMask: number;
   /**
    * The progs has asked checkextension for DP_SV_ROTATINGBMODEL, so a
    * MOVETYPE_PUSH with avelocity rotates (SV_Physics_Pusher). Cleared when
@@ -239,26 +259,37 @@ export interface qcvm_t {
   protocol: number;
   /**
    * null for the server VM, whose edicts are server_context.sv's, read live
-   * (PR_EdictTable, progs.ts)
+   * (prEdictTable, progs.ts)
    */
-  edict_table: edict_table_t | null;
-  /** pr_exec.c's call stack, in qcvm_t as in Ironwail */
-  pr_stack: prstack_t[];
-  pr_depth: number;
+  edictTable: EdictTable | null;
+  /**
+   * pr_exec.c's call stack, in qcvm_t as in Ironwail
+   * @see WinQuake/pr_exec.c pr_stack
+   */
+  prStack: PrStack[];
+  /** @see WinQuake/pr_exec.c pr_depth */
+  prDepth: number;
   localstack: Int32Array;
-  localstack_used: number;
-  /** C: static byte pr_string_tempindex */
-  pr_string_tempindex: number;
+  /** @see WinQuake/pr_exec.c localstack_used */
+  localstackUsed: number;
+  /**
+   * C: static byte pr_string_tempindex
+   * @see QuakeSpasm Quake/pr_cmds.c pr_string_tempindex
+   */
+  prStringTempindex: number;
   /** strzone's blocks: offset -> size in bytes, with the NUL (progs.ts) */
-  pr_zone_live: Map<number, number>;
+  prZoneLive: Map<number, number>;
   /** the blocks strunzone freed (progs.ts) */
-  pr_zone_free: { ofs: number; size: number }[];
-  /** G_VECTOR's views, by slot, and the pr_globals_float they are on */
-  g_vector_views: (Float32Array | null)[];
-  g_vector_floats: Float32Array | null;
-  ht_fields: pr_index_t;
-  ht_functions: pr_index_t;
-  ht_globals: pr_index_t;
+  prZoneFree: { ofs: number; size: number }[];
+  /** G_VECTOR's views, by slot, and the prGlobalsFloat they are on */
+  gVectorViews: (Float32Array | null)[];
+  gVectorFloats: Float32Array | null;
+  /** @see Ironwail Quake/progs.h qcvm_t.ht_fields */
+  htFields: PrIndex;
+  /** @see Ironwail Quake/progs.h qcvm_t.ht_functions */
+  htFunctions: PrIndex;
+  /** @see Ironwail Quake/progs.h qcvm_t.ht_globals */
+  htGlobals: PrIndex;
   /**
    * The last tokenize's tokens (pr_builtins.ts). Ironwail's are one static
    * array; per VM here so one program never reads the other's.
@@ -266,82 +297,82 @@ export interface qcvm_t {
   qctoken: string[];
 }
 
-function PR_NewIndex(): pr_index_t {
+function prNewIndex(): PrIndex {
   return { map: new Map(), defs: null };
 }
 
-function PR_NewEdictTable(): edict_table_t {
+function prNewEdictTable(): EdictTable {
   return { edicts: [], num_edicts: 0, max_edicts: 0, state: 0 };
 }
 
-function PR_NewQCVM(edict_table: edict_table_t | null): qcvm_t {
-  const pr_stack: prstack_t[] = new Array(MAX_STACK_DEPTH);
+function prNewQCVM(edictTable: EdictTable | null): Qcvm {
+  const prStack: PrStack[] = new Array(MAX_STACK_DEPTH);
   for (let i = 0; i < MAX_STACK_DEPTH; i++) {
-    pr_stack[i] = { s: 0, f: null };
+    prStack[i] = { s: 0, f: null };
   }
 
-  const pr_globals = new EdictFieldAccessor(new ArrayBuffer(0), 0, 0);
+  const prGlobals = new EdictFieldAccessor(new ArrayBuffer(0), 0, 0);
 
   return {
     progs: null,
-    pr_functions: [],
-    pr_strings_data: new Uint8Array(0),
-    pr_strings_size: 0,
-    pr_globaldefs: [],
-    pr_fielddefs: [],
-    pr_statements: [],
-    pr_code: new Int32Array(0),
-    pr_global_struct: null,
-    pr_globals,
-    pr_globals_float: pr_globals._floatView,
-    pr_globals_int: pr_globals._intView,
-    pr_crc: 0,
-    pr_string_temp_ofs: -1,
-    pr_builtins: [],
-    pr_numbuiltins: 0,
-    pr_argc: 0,
-    pr_trace: false,
-    pr_xfunction: null,
-    pr_xstatement: 0,
-    pr_effects_mask: -1,
+    prFunctions: [],
+    prStringsData: new Uint8Array(0),
+    prStringsSize: 0,
+    prGlobaldefs: [],
+    prFielddefs: [],
+    prStatements: [],
+    prCode: new Int32Array(0),
+    prGlobalStruct: null,
+    prGlobals,
+    prGlobalsFloat: prGlobals._floatView,
+    prGlobalsInt: prGlobals._intView,
+    prCrc: 0,
+    prStringTempOfs: -1,
+    prBuiltins: [],
+    prNumbuiltins: 0,
+    prArgc: 0,
+    prTrace: false,
+    prXfunction: null,
+    prXstatement: 0,
+    prEffectsMask: -1,
     rotatingBmodel: false,
     warnedRotatingBmodel: false,
     qexProgs: false,
     brokenEffects: false,
     protocol: PROTOCOL_ICARO,
-    edict_table,
-    pr_stack,
-    pr_depth: 0,
+    edictTable,
+    prStack,
+    prDepth: 0,
     localstack: new Int32Array(LOCALSTACK_SIZE),
-    localstack_used: 0,
-    pr_string_tempindex: 0,
-    pr_zone_live: new Map(),
-    pr_zone_free: [],
-    g_vector_views: [],
-    g_vector_floats: null,
-    ht_fields: PR_NewIndex(),
-    ht_functions: PR_NewIndex(),
-    ht_globals: PR_NewIndex(),
+    localstackUsed: 0,
+    prStringTempindex: 0,
+    prZoneLive: new Map(),
+    prZoneFree: [],
+    gVectorViews: [],
+    gVectorFloats: null,
+    htFields: prNewIndex(),
+    htFunctions: prNewIndex(),
+    htGlobals: prNewIndex(),
     qctoken: [],
   };
 }
 
 /** The server's VM (Ironwail's sv.qcvm; WinQuake's progs.h globals). */
-export const sv_qcvm: qcvm_t = PR_NewQCVM(null);
+export const svQcvm: Qcvm = prNewQCVM(null);
 
 /** The client's VM (Ironwail's cl.qcvm), for CSQC. */
-export const cl_qcvm: qcvm_t = PR_NewQCVM(PR_NewEdictTable());
+export const clQcvm: Qcvm = prNewQCVM(prNewEdictTable());
 
 /** The active VM (Ironwail's global qcvm). */
-export let qcvm: qcvm_t = sv_qcvm;
+export let qcvm: Qcvm = svQcvm;
 
-export function set_qcvm(vm: qcvm_t): void {
+export function setQcvm(vm: Qcvm): void {
   qcvm = vm;
 }
 
-/** The active VM's pr_global_struct, for code that runs only with a progs */
-export function PR_GlobalStruct(): globalvars_t {
-  const globals = qcvm.pr_global_struct;
+/** The active VM's prGlobalStruct, for code that runs only with a progs */
+export function prGlobalStruct(): globalvars_t {
+  const globals = qcvm.prGlobalStruct;
   if (globals === null) throw new Error("PR_GlobalStruct: no progs loaded");
   return globals;
 }
@@ -351,23 +382,25 @@ export function PR_GlobalStruct(): globalvars_t {
  * null. Only from the server's VM may another be switched to. A program
  * running in the VM switched away from is untouched, so a caller switches back
  * (in a finally) before returning to it.
+ * @see Ironwail Quake/pr_edict.c PR_SwitchQCVM
  */
-export function PR_SwitchQCVM(nvm: qcvm_t | null): void {
-  if (nvm !== null && qcvm !== sv_qcvm) {
+export function prSwitchQCVM(nvm: Qcvm | null): void {
+  if (nvm !== null && qcvm !== svQcvm) {
     Sys_Error("PR_SwitchQCVM: A qcvm was already active");
   }
 
-  set_qcvm(nvm !== null ? nvm : sv_qcvm);
+  setQcvm(nvm !== null ? nvm : svQcvm);
 }
 
 /**
  * Ironwail pr_edict.c: unloads a VM, builtins included. The server's is never
- * cleared: SV_SpawnServer loads over it (PR_LoadProgs).
+ * cleared: SV_SpawnServer loads over it (prLoadProgs).
+ * @see Ironwail Quake/pr_edict.c PR_ClearProgs
  */
-export function PR_ClearProgs(vm: qcvm_t): void {
-  if (vm === sv_qcvm) {
+export function prClearProgs(vm: Qcvm): void {
+  if (vm === svQcvm) {
     Sys_Error("PR_ClearProgs: the server's qcvm");
   }
 
-  Object.assign(vm, PR_NewQCVM(PR_NewEdictTable()));
+  Object.assign(vm, prNewQCVM(prNewEdictTable()));
 }

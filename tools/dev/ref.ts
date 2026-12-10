@@ -108,9 +108,9 @@ function findBuiltins(raw: string, name: string): Definition[] {
       String.raw`//[^\n]*\)[ \t]*${n}[ \t]*=[ \t]*#[ \t]*(\d+)`,
       "g",
     ),
-    // {"setorigin", PF_SSQC(PF_setorigin), 2}, or ["sin", PF_Sin, 60]
+    // {"setorigin", PF_SSQC(PF_setorigin), 2}, or ["sin", pfSin, 60]
     new RegExp(
-      String.raw`[{\[]\s*"${n}"\s*,\s*(?=[\w.]*PF_)` +
+      String.raw`[{\[]\s*"${n}"\s*,\s*(?=[\w.]*(?:PF_|pf[A-Z]))` +
         String.raw`(?:[\w.]+(?:\([^()]*\))?\s*,\s*){1,2}(\d+)\s*[,}\]]`,
       "g",
     ),

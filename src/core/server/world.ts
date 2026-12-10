@@ -41,10 +41,10 @@ import {
   SOLID_TRIGGER,
 } from "../common/engine_defs.ts";
 import { pr_checkextension } from "../progs/pr_builtins.ts";
-import { PR_ExecuteProgram } from "../progs/pr_exec.ts";
+import { prExecuteProgram } from "../progs/pr_exec.ts";
 import { EDICT_TO_PROG, PROG_TO_EDICT } from "../progs/progs.ts";
-import { PR_GlobalStruct } from "../progs/progs_state.ts";
-import type { edict_t } from "../progs/progs.ts";
+import { prGlobalStruct } from "../progs/progs_state.ts";
+import type { Edict } from "../progs/progs.ts";
 import type { mleaf_t, mnode_t, model_t } from "../model/mod_types.ts";
 import { vec3Origin } from "../common/mathlib.ts";
 import type { Vec3Read, Vec3Write } from "../common/mathlib.ts";
@@ -54,7 +54,7 @@ import type { Vec3Read, Vec3Write } from "../common/mathlib.ts";
 const _hullMidPool: Float32Array[] = [];
 for (let i = 0; i < 32; i++) _hullMidPool[i] = new Float32Array(3);
 
-// entvars_t slots read straight from an edict's typed arrays ( edict_t
+// entvars_t slots read straight from an edict's typed arrays ( Edict
 // _floatView / _intView ) by the walks below. The layout is fixed by
 // progdefs.h ( PROGHEADER_CRC ); progdefs.ts has the same numbers in its
 // accessors.
@@ -88,7 +88,7 @@ export class trace_t {
   declare fraction: number;
   declare endpos: Float32Array;
   declare plane: plane_t;
-  declare ent: edict_t | null;
+  declare ent: Edict | null;
 
   constructor() {
     this.allsolid = false; // if true, plane is not valid
@@ -123,7 +123,7 @@ class moveclip_t {
   declare end: Vec3Read;
   declare trace: trace_t;
   declare type: number;
-  declare passedict: edict_t | null;
+  declare passedict: Edict | null;
   /** Not in C: edicts 1 to this, the players, are left to SV_ClipToLagged */
   declare skipclients: number;
 
@@ -272,7 +272,7 @@ const hull_hullmins = new Float32Array(3);
 const hull_hullmaxs = new Float32Array(3);
 
 export function SV_HullForEntity(
-  ent: edict_t,
+  ent: Edict,
   mins: Vec3Read,
   maxs: Vec3Read,
   offset: Vec3Write,
@@ -415,7 +415,7 @@ export function SV_ClearWorld(): void {
   }
 }
 
-export function SV_UnlinkEdict(ent: edict_t): void {
+export function SV_UnlinkEdict(ent: Edict): void {
   if (!ent.area.prev || ent.area.prev === ent.area) {
     return; // not linked in anywhere
   }
@@ -426,7 +426,7 @@ export function SV_UnlinkEdict(ent: edict_t): void {
 
 /** Link with the edict SV_LinkEdict sets on it (EDICT_FROM_AREA) */
 interface area_link_t extends Link {
-  _owner?: edict_t;
+  _owner?: Edict;
 }
 
 /**
@@ -435,7 +435,7 @@ interface area_link_t extends Link {
  * change under the walk. Mirrors the tests of C's SV_TouchLinks.
  */
 function SV_AreaTriggerEdicts(
-  ent: edict_t,
+  ent: Edict,
   node: areanode_t,
   listspace: number,
 ): void {
@@ -495,7 +495,7 @@ function SV_AreaTriggerEdicts(
 // entity and so reenter SV_TouchLinks; each call uses the slots from
 // touch_count up (Ironwail takes a fresh hunk block per call). Sized for
 // one full call, it grows only if nested calls need more.
-const touch_list: (edict_t | null)[] = new Array(MAX_EDICTS).fill(null);
+const touch_list: (Edict | null)[] = new Array(MAX_EDICTS).fill(null);
 let touch_count = 0;
 let touch_base = 0;
 
@@ -506,7 +506,7 @@ let touch_base = 0;
  * again before calling its touch function, since an earlier touch may have
  * removed or moved it.
  */
-export function SV_TouchLinks(ent: edict_t): void {
+export function SV_TouchLinks(ent: Edict): void {
   const old_base = touch_base;
   const start = touch_count;
   touch_base = start;
@@ -555,13 +555,13 @@ export function SV_TouchLinks(ent: edict_t): void {
         continue;
       }
 
-      const globals = PR_GlobalStruct();
+      const globals = prGlobalStruct();
       const old_self = globals.self;
       const old_other = globals.other;
       globals.self = EDICT_TO_PROG(touch);
       globals.other = EDICT_TO_PROG(ent);
       globals.time = sv.time;
-      PR_ExecuteProgram(touch.v.touch);
+      prExecuteProgram(touch.v.touch);
       globals.self = old_self;
       globals.other = old_other;
     }
@@ -574,7 +574,7 @@ export function SV_TouchLinks(ent: edict_t): void {
 }
 
 export function SV_FindTouchedLeafs(
-  ent: edict_t,
+  ent: Edict,
   node: mnode_t | mleaf_t | null,
 ): void {
   SV_FindTouchedLeafs_r(ent, node, ent.v.absmin, ent.v.absmax);
@@ -678,7 +678,7 @@ export function SV_LeafTree(model: model_t): leaftree_t | null {
 // SV_FindTouchedLeafs( ent, sv.worldmodel.nodes[ 0 ] ) over the flat tree.
 // node is a node number from SV_LeafTree; boxOnPlaneSide is open coded.
 export function SV_FindTouchedLeafs_flat(
-  ent: edict_t,
+  ent: Edict,
   tree: leaftree_t,
   node: number,
   absmin: Vec3Read,
@@ -730,19 +730,19 @@ export function SV_FindTouchedLeafs_flat(
       SV_FindTouchedLeafs_flat(ent, tree, c, absmin, absmax);
     } else {
       const leafIndex = ~c;
-      if (tree.solid[leafIndex] === 1 || ent.num_leafs === 16) { // MAX_ENT_LEAFS
+      if (tree.solid[leafIndex] === 1 || ent.numLeafs === 16) { // MAX_ENT_LEAFS
         continue;
       }
 
       // C: leafnum = leaf - sv.worldmodel->leafs - 1
-      ent.leafnums[ent.num_leafs] = leafIndex - 1;
-      ent.num_leafs++;
+      ent.leafnums[ent.numLeafs] = leafIndex - 1;
+      ent.numLeafs++;
     }
   }
 }
 
 function SV_FindTouchedLeafs_r(
-  ent: edict_t,
+  ent: Edict,
   node: mnode_t | mleaf_t | null,
   absmin: Vec3Read,
   absmax: Vec3Read,
@@ -757,7 +757,7 @@ function SV_FindTouchedLeafs_r(
 
   // add an efrag if the node is a leaf
   if (node.contents < 0) {
-    if (ent.num_leafs === 16) { // MAX_ENT_LEAFS
+    if (ent.numLeafs === 16) { // MAX_ENT_LEAFS
       return;
     }
 
@@ -768,8 +768,8 @@ function SV_FindTouchedLeafs_r(
       (node as mleaf_t)._leafIndex :
       0) - 1;
 
-    ent.leafnums[ent.num_leafs] = leafnum;
-    ent.num_leafs++;
+    ent.leafnums[ent.numLeafs] = leafnum;
+    ent.numLeafs++;
     return;
   }
 
@@ -787,7 +787,7 @@ function SV_FindTouchedLeafs_r(
   }
 }
 
-export function SV_LinkEdict(ent: edict_t, touch_triggers: boolean): void {
+export function SV_LinkEdict(ent: Edict, touch_triggers: boolean): void {
   if (ent.area.prev && ent.area.prev !== ent.area) {
     SV_UnlinkEdict(ent); // unlink from old position
   }
@@ -823,7 +823,7 @@ export function SV_LinkEdict(ent: edict_t, touch_triggers: boolean): void {
   }
 
   // link to PVS leafs
-  ent.num_leafs = 0;
+  ent.numLeafs = 0;
   if (ent.v.modelindex && sv.worldmodel && sv.worldmodel.nodes) {
     const tree = SV_LeafTree(sv.worldmodel);
     if (tree !== null) {
@@ -1119,7 +1119,7 @@ export function SV_EntityContents(p: Vec3Read): number | null {
 }
 
 /** Whether `ent`'s box is inside a ladder volume (skin CONTENTS_LADDER) */
-export function inLadder(ent: edict_t): boolean {
+export function inLadder(ent: Edict): boolean {
   return entityContentsInNode(
     sv_areanodes[0],
     ent.v.origin,
@@ -1130,7 +1130,7 @@ export function inLadder(ent: edict_t): boolean {
 }
 
 /** This could be a lot more efficient... */
-export function SV_TestEntityPosition(ent: edict_t): edict_t | null {
+export function SV_TestEntityPosition(ent: Edict): Edict | null {
   const trace = SV_Move(
     ent.v.origin,
     ent.v.mins,
@@ -1369,7 +1369,7 @@ const clip_start_l = new Float32Array(3);
 const clip_end_l = new Float32Array(3);
 
 export function SV_ClipMoveToEntity(
-  ent: edict_t,
+  ent: Edict,
   start: Vec3Read,
   mins: Vec3Read,
   maxs: Vec3Read,
@@ -1438,7 +1438,7 @@ function TraceCopy(src: trace_t, dst: trace_t): void {
  * clipped by it too (SV_ClipToLagged).
  */
 function SV_ClipToTouch(
-  touch: edict_t,
+  touch: Edict,
   clip: moveclip_t,
   origin: Vec3Read,
 ): void {
@@ -1491,7 +1491,7 @@ function SV_ClipToTouch(
  * @see Quakespasm-Spiked Quake/world.c SV_ClipToLinks
  * @see FTEQW engine/server/world.c World_ClipToLinks
  */
-function SV_CorpsePasses(passedict: edict_t, touchSolid: number): boolean {
+function SV_CorpsePasses(passedict: Edict, touchSolid: number): boolean {
   const solid = passedict._floatView[EV_SOLID];
   return ((touchSolid === SOLID_CORPSE &&
     (solid === SOLID_SLIDEBOX || solid === SOLID_CORPSE)) ||
@@ -1648,7 +1648,7 @@ export function SV_Move(
   maxs: Vec3Read,
   end: Vec3Read,
   type: number,
-  passedict: edict_t | null,
+  passedict: Edict | null,
 ): trace_t {
   // C returns the trace by value, and callers keep it across later SV_Move
   // calls, so this one trace_t is still new each call.
@@ -1666,7 +1666,7 @@ export function SV_MoveInto(
   maxs: Vec3Read,
   end: Vec3Read,
   type: number,
-  passedict: edict_t | null,
+  passedict: Edict | null,
   trace: trace_t,
 ): trace_t {
   const clip = sv_move_clip;
@@ -1718,7 +1718,7 @@ export function SV_MoveLaggedInto(
   maxs: Vec3Read,
   end: Vec3Read,
   type: number,
-  passedict: edict_t | null,
+  passedict: Edict | null,
   trace: trace_t,
   origins: readonly Vec3Read[],
   count: number,
@@ -1802,5 +1802,5 @@ function SV_ClipToLagged(
   }
 }
 
-// pr_edict.ts ED_Free unlinks through server_context
+// pr_edict.ts edFree unlinks through server_context
 server_context.SV_UnlinkEdict = SV_UnlinkEdict;

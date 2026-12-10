@@ -2,7 +2,7 @@
 // and the Cloudflare lobby Worker (lobby/worker/). Pure functions with no
 // Deno or Worker APIs, so both can import this file.
 
-export const MAX_PLAYERS_LIMIT = 16; // MAX_SCOREBOARD in quakedef.h
+export const MAX_PLAYERS_LIMIT = 16; // MAX_SERVER_CLIENTS
 export const DEFAULT_MAX_PLAYERS = 4;
 export const DEFAULT_MAP = "start";
 export const DEFAULT_HOST_NAME = "Player";

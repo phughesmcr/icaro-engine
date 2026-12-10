@@ -23,7 +23,7 @@ import {
 } from "../common/engine_defs.ts";
 import { key_console, key_menu, key_message } from "../keys/keys.ts";
 import { FL_MONSTER, sv } from "../server/server.ts";
-import { type edict_t, PR_GetString } from "../progs/progs.ts";
+import { type Edict, prGetString } from "../progs/progs.ts";
 import { SV_RecursiveHullCheck, trace_t } from "../server/world.ts";
 import { keyState } from "../keys/key_state.ts";
 import type { Vec3Read } from "../common/mathlib.ts";
@@ -230,7 +230,7 @@ export function Agent_ModelKind(ent: Entity): string | null {
 }
 
 // The server's edict for a client entity, when this game runs a local server
-export function Agent_Edict(num: number): edict_t | null {
+export function Agent_Edict(num: number): Edict | null {
   if (sv.active !== true || num >= sv.num_edicts) return null;
   const ed = sv.edicts![num]; // an active server has its edicts
   return ed === undefined || ed === null || ed.free === true ? null : ed;
@@ -292,7 +292,7 @@ export function Agent_Entities(max = 10, truth = true): AgentEntities {
     for (let i = 1; i < sv.num_edicts; i++) {
       const ed = Agent_Edict(i);
       if (ed === null) continue;
-      const kind = TRIGGER_KINDS[PR_GetString(ed.v.classname)];
+      const kind = TRIGGER_KINDS[prGetString(ed.v.classname)];
       if (kind === undefined) continue;
       los_end[0] = (ed.v.absmin[0] + ed.v.absmax[0]) / 2;
       los_end[1] = (ed.v.absmin[1] + ed.v.absmax[1]) / 2;

@@ -18,7 +18,7 @@ import {
   G_FLOAT_SET,
   G_INT_SET,
   G_VECTOR,
-  PR_SetTempString,
+  prSetTempString,
 } from "../progs/progs.ts";
 import {
   mod_brush,
@@ -95,7 +95,7 @@ export function PF_getsurfacenormal(): void {
 export function PF_getsurfacetexture(): void {
   const surf = PR_Surface(PR_BrushModel());
   const name = surf?.texinfo?.texture?.name ?? null;
-  G_INT_SET(OFS_RETURN, name === null ? 0 : PR_SetTempString(name));
+  G_INT_SET(OFS_RETURN, name === null ? 0 : prSetTempString(name));
 }
 
 const clipped = new Float32Array(3);
