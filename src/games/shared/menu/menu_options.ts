@@ -21,8 +21,7 @@ import {
   Cvar_SetValue,
   Cvar_VariableValue,
 } from "../../../core/console/cvar.ts";
-import { GL_LINEAR } from "../../../core/draw/gl_texfilter.ts";
-import { gl_texfilter } from "../../../core/draw/gl_texfilter_state.ts";
+import { GL_LINEAR, gl_texfilter } from "../../../core/draw/gl_texfilter.ts";
 import { host_timing } from "../../../core/host/host_state.ts";
 import {
   K_DOWNARROW,

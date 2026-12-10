@@ -10,8 +10,8 @@ import {
   GL_NEAREST,
   GL_NEAREST_MIPMAP_LINEAR,
   GL_NEAREST_MIPMAP_NEAREST,
+  gl_texfilter,
 } from "../core/draw/gl_texfilter.ts";
-import { gl_texfilter } from "../core/draw/gl_texfilter_state.ts";
 import type { CvarDesc } from "../platform/vid_state.ts";
 import type { entity_t } from "../core/common/engine_defs.ts";
 import type {

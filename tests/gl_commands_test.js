@@ -7,7 +7,7 @@ import { assertEqual } from "./support/assert.js";
 await import("../src/render/gl_rsurf.ts");
 
 const r_part = await import("../src/render/r_part.ts");
-import { sound_state } from "../src/core/sound/sound_state.ts";
+import { sound_state } from "../src/core/sound/snd_dma.ts";
 const snd_dma = await import("../src/core/sound/snd_dma.ts");
 const cmd = await import("../src/core/console/cmd.ts");
 

@@ -16,7 +16,16 @@ import {
   Storage_GetSetting,
   Storage_SetSetting,
 } from "../../ports/storage_port.ts";
-import { tl_state } from "./touch_layout_state.ts";
+
+export interface tl_state_t {
+  /** bumped on every layout change, so touch.ts lays the buttons out again */
+  tl_version: number;
+}
+
+/** The touch layout state. */
+export const tl_state: tl_state_t = {
+  tl_version: 0,
+};
 
 /** A built-in button's override in a profile (fields absent for hide-only ones) */
 export interface TLButtonState {

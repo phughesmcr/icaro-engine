@@ -10,7 +10,7 @@ const bgm_tracker = await import(
   "../src/platform/browser/audio/bgm_tracker.ts"
 );
 const snd_dma = await import("../src/core/sound/snd_dma.ts");
-import { sound_state } from "../src/core/sound/sound_state.ts";
+import { sound_state } from "../src/core/sound/snd_dma.ts";
 const pak = await import("../src/core/pak/pak.ts");
 const { UMX_FindMusic, UMX_GetFCI } = await import(
   "../src/core/sound/snd_umx.ts"
