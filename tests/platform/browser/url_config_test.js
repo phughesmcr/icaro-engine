@@ -44,7 +44,7 @@ import {
   cbufExecute,
   cbufIsEmpty,
 } from "../../../src/core/console/cmd.ts";
-import { Host_SetConfigDoneCallback } from "../../../src/core/host/host.ts";
+import { hostSetConfigDoneCallback } from "../../../src/core/host/host.ts";
 import { Products_Set } from "../../../src/platform/ports/products_port.ts";
 import { quakeProducts } from "../../../src/games/quake/products.ts";
 
@@ -337,7 +337,7 @@ await TD_WithBasePak((pak) => headless_init(fixedGame("quake"), { pak }));
 await (await import("../../../src/render/three_renderer.ts"))
   .createThreeRenderer()
   .renderer.init();
-// the startup configs queued by Host_Init run first (they hold a wait)
+// the startup configs queued by hostInit run first (they hold a wait)
 for (let i = 0; i < 10 && !cbufIsEmpty(); i++) headless_frame();
 
 Deno.test("every URLCFG_CVARS name is a registered client cvar", () => {
@@ -398,7 +398,7 @@ Deno.test("Host_SetConfigDoneCallback runs once the command buffer drains", () =
   assert(cbufIsEmpty(), "startup configs ran");
   let calls = 0;
   cbufAddText("wait\necho url_config_test\n");
-  Host_SetConfigDoneCallback(() => calls++);
+  hostSetConfigDoneCallback(() => calls++);
   headless_frame(); // stops at the wait
   assertJson(calls, 0, "not while text waits");
   headless_frame();

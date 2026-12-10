@@ -24,7 +24,7 @@
 // what it reads from a lazily opened pak and prints a warning for an unfetched
 // entry. In a browser, hashing such an entry fetches it, and discards it.
 //
-// What exec runs can differ from the winner's bytes: host.ts Host_ExecFilter
+// What exec runs can differ from the winner's bytes: host.ts hostExecFilter
 // adds to default.cfg and replaces config.cfg and other *.cfg files with saved
 // ones, and cmd.ts has a fallback default.cfg.
 

@@ -27,7 +27,7 @@ const { OFS_PARM0, OFS_PARM1, OFS_PARM2, OFS_PARM3, OFS_RETURN } = await import(
 const { Client, ss_active, ss_loading, sv, svs } = await import(
   "../../../src/core/server/server.ts"
 );
-const { server_context } = await import(
+const { serverContext } = await import(
   "../../../src/core/host/server_context.ts"
 );
 const {
@@ -73,7 +73,7 @@ prSetStringsData(new TextEncoder().encode(strings));
 const globals = new ArrayBuffer(64 * 4);
 qcvm.prGlobalsFloat = new Float32Array(globals);
 qcvm.prGlobalsInt = new Int32Array(globals);
-server_context.sv = sv;
+serverContext.sv = sv;
 sv.datagram = buffer(1024);
 
 /** A new level's table, with nothing sent */

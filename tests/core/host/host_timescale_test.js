@@ -1,13 +1,13 @@
 // host_timescale and the console under it.
 import { assertEqual, assertNear } from "../../support/assert.js";
 import {
-  _Host_FilterTime,
-  _Host_NetFrame,
+  _hostFilterTime,
+  _hostNetFrame,
   host_maxfps,
   HOST_NETINTERVAL,
   host_timescale,
 } from "../../../src/core/host/host.ts";
-import { host_timing } from "../../../src/core/host/host_state.ts";
+import { hostTiming } from "../../../src/core/host/host_state.ts";
 import { scr_state } from "../../../src/core/draw/scr_state.ts";
 import { TC_RestoreState, TC_SetState } from "../../support/client_bind.js";
 
@@ -45,7 +45,7 @@ function withCvars(maxfps, timescale, fn) {
       host_timescale.string,
       host_timescale.value,
     ] = old;
-    _Host_FilterTime(1); // back to the single loop
+    _hostFilterTime(1); // back to the single loop
   }
 }
 
@@ -59,29 +59,29 @@ Deno.test("host_timescale defaults to 0, and scales the frame time past the clam
     ]
   ) {
     withCvars(72, scale, () => {
-      _Host_FilterTime(1);
-      _Host_FilterTime(0.02);
-      assertNear(host_timing.host_frametime, want, 1e-12, message);
+      _hostFilterTime(1);
+      _hostFilterTime(0.02);
+      assertNear(hostTiming.hostFrametime, want, 1e-12, message);
     });
   }
 });
 
 Deno.test("host_timescale scales each tick in the isolated loop, not the tick rate", () => {
   withCvars(0, 2, () => {
-    _Host_FilterTime(1);
-    if (host_timing.host_netinterval !== HOST_NETINTERVAL) {
+    _hostFilterTime(1);
+    if (hostTiming.hostNetinterval !== HOST_NETINTERVAL) {
       throw new Error("host_maxfps 0 did not isolate");
     }
-    _Host_NetFrame(); // drain the 1 s frame
+    _hostNetFrame(); // drain the 1 s frame
     let ticks = 0;
     for (let i = 0; i < 144; i++) {
-      _Host_FilterTime(1 / 144);
-      const before = host_timing.host_netaccum;
-      _Host_NetFrame();
-      if (host_timing.host_netaccum < before) {
+      _hostFilterTime(1 / 144);
+      const before = hostTiming.hostNetaccum;
+      _hostNetFrame();
+      if (hostTiming.hostNetaccum < before) {
         ticks++;
         assertNear(
-          host_timing.host_netframetime,
+          hostTiming.hostNetframetime,
           HOST_NETINTERVAL * 2,
           1e-9,
           "tick length",
@@ -106,9 +106,9 @@ Deno.test("the console slides at the same speed at any host_timescale", () => {
   });
 
   const savedScale = host.host_timescale.value;
-  const savedFrametime = host_timing.host_frametime;
+  const savedFrametime = hostTiming.hostFrametime;
   try {
-    // host_frametime is real time * host_timescale (host.ts _Host_FilterTime)
+    // hostFrametime is real time * host_timescale (host.ts _Host_FilterTime)
     for (const timescale of [0, 0.5, 2]) {
       // No world: the console is forced fully down
       cl.worldmodel = null;
@@ -119,7 +119,7 @@ Deno.test("the console slides at the same speed at any host_timescale", () => {
       // for 0.1 s of real time, whatever the timescale
       cl.worldmodel = {};
       host.host_timescale.value = timescale;
-      host_timing.host_frametime = 0.1 * (timescale > 0 ? timescale : 1);
+      hostTiming.hostFrametime = 0.1 * (timescale > 0 ? timescale : 1);
       scr.SCR_SetUpToDrawConsole();
       assertEqual(
         Math.round((full - scr_state.scr_con_current) * 1000) / 1000,
@@ -129,7 +129,7 @@ Deno.test("the console slides at the same speed at any host_timescale", () => {
     }
   } finally {
     host.host_timescale.value = savedScale;
-    host_timing.host_frametime = savedFrametime;
+    hostTiming.hostFrametime = savedFrametime;
     TC_RestoreState();
   }
 });

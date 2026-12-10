@@ -30,7 +30,7 @@ const { clDisconnect, clDisconnectF, clEstablishConnection } = await import(
   "../../../src/core/client/cl_main.ts"
 );
 const { TC_BindClientHost } = await import("../../support/client_host_bind.js");
-// Host_Connect_f reaches the client through the ClientHost Host_Init installs
+// hostConnectF reaches the client through the ClientHost hostInit installs
 TC_BindClientHost({ clDisconnect, clEstablishConnection });
 
 // Tests for the reconnect controller (src/core/client/cl_reconnect.ts):
@@ -451,7 +451,7 @@ cmd.cbufInit();
 
 cmd.cmdInit();
 
-host_cmd.Host_InitCommands(quakeGame);
+host_cmd.hostInitCommands(quakeGame);
 
 netMain.NET_Init();
 
@@ -598,7 +598,7 @@ Deno.test("reconnect: a retry that is not interrupted still connects", async () 
   });
 });
 
-// host_cmd.ts Host_Connect_f: Host_Reconnect_f (cls.signon = 0) only follows a
+// host_cmd.ts hostConnectF: hostReconnectF (cls.signon = 0) only follows a
 // connect that connected. A given-up connect can settle while a new game runs.
 Deno.test("connect: a connect given up leaves the next game's signon", async () => {
   await withPendingDriver(async (env) => {
@@ -615,7 +615,7 @@ Deno.test("connect: a connect given up leaves the next game's signon", async () 
 Deno.test("connect: a failed connect leaves signon alone", async () => {
   await withPendingDriver(async (env) => {
     cmd.cmdExecuteString("connect " + HOST, cmd_state.srcCommand);
-    cls.signon = 4; // stands in for any state Host_Reconnect_f would reset
+    cls.signon = 4; // stands in for any state hostReconnectF would reset
     env.connects[0].reject(new Error("refused"));
     await settle();
     assertEqual(cls.signon, 4, "signon kept");

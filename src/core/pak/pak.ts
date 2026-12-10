@@ -164,7 +164,7 @@ export function COM_ModDirs(): PakModDir[] {
   return defaultPakFs.modDirs();
 }
 
-/** Returns formatted `COM_Path_f` search-path lines. */
+/** Returns formatted `comPathF` search-path lines. */
 export function COM_SearchPathLines(): string[] {
   return defaultPakFs.searchPathLines();
 }

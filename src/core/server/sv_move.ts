@@ -26,7 +26,7 @@ import {
   prBuiltinEdict,
   PROG_TO_EDICT,
 } from "../progs/progs.ts";
-import { server_context } from "../host/server_context.ts";
+import { serverContext } from "../host/server_context.ts";
 import type { Edict } from "../progs/progs.ts";
 import { prGlobalStruct } from "../progs/progs_state.ts";
 
@@ -322,7 +322,7 @@ export function svStepDirection(ent: Edict, yaw: number, dist: number) {
   const oldorigin = _stepdirOldorigin;
 
   ent.v.ideal_yaw = yaw;
-  server_context.pfChangeyaw(); // pr_cmds.ts
+  serverContext.pfChangeyaw(); // pr_cmds.ts
 
   const yawRad = yaw * M_PI * 2 / 360;
   move[0] = Math.cos(yawRad) * dist;

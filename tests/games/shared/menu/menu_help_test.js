@@ -42,7 +42,7 @@ const record = (x, y, p) => drawn.push(p.name + "@" + mx(x) + "," + my(y));
 const FILE_STATE = {
   cls: { state: 0, demoplayback: false, demonum: -1 },
   sv: { active: false },
-  host_timing: { host_time: 0, realtime: 0 },
+  hostTiming: { hostTime: 0, realtime: 0 },
 };
 
 // Every test runs with FILE_STATE set and restores it after

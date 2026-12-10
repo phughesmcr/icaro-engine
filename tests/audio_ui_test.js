@@ -22,7 +22,7 @@ const menu_state_ns = await import("../src/games/shared/menu/menu_state.ts");
 const draw = await import("../src/core/draw/gl_draw.ts");
 const { cl, cls } = await import("../src/core/client/client.ts");
 const { sv } = await import("../src/core/server/server.ts");
-const { host_timing } = await import("../src/core/host/host_state.ts");
+const { hostTiming } = await import("../src/core/host/host_state.ts");
 import { TC_BindClient, TC_Set } from "./support/client_bind.js";
 
 cmd.cbufInit();
@@ -296,18 +296,18 @@ function tapQuit(vx, vy) {
 function withNewGameMenu(fn) {
   issued.length = 0;
 
-  // menu.ts reads the time from host_timing.realtime
+  // menu.ts reads the time from hostTiming.realtime
   const clock = {
     get now() {
-      return host_timing.realtime;
+      return hostTiming.realtime;
     },
     set now(v) {
-      host_timing.realtime = v;
+      hostTiming.realtime = v;
     },
   };
   menu.M_Init();
   const restore = serverActive();
-  const restoreTime = TC_Set(host_timing, { realtime: 10 });
+  const restoreTime = TC_Set(hostTiming, { realtime: 10 });
 
   const hadWindow = "window" in globalThis;
   if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };

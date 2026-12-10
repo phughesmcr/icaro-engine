@@ -57,9 +57,9 @@ import {
   svQcvm,
 } from "../../../src/core/progs/progs_state.ts";
 import {
-  server_context,
-  SV_Server,
-  SV_ServerStatic,
+  serverContext,
+  svServer,
+  svServerStatic,
 } from "../../../src/core/host/server_context.ts";
 import { parm, ProgsWriter } from "../../support/synthetic_progs.js";
 
@@ -162,15 +162,15 @@ function results(progs) {
 
 /**
  * Loads a server progs and a client progs, runs body, and puts back what it
- * set. The server has four edicts and is active; Host_Error throws.
+ * set. The server has four edicts and is active; hostError throws.
  */
 function withTwoVMs(body, options = {}) {
-  const savedSv = server_context.sv;
-  const savedError = server_context.Host_Error;
+  const savedSv = serverContext.sv;
+  const savedError = serverContext.hostError;
   const savedCrc = prProfile.headerCrc;
   const errors = [];
 
-  server_context.Host_Error = (message) => {
+  serverContext.hostError = (message) => {
     errors.push(message);
     throw new Error(message);
   };
@@ -181,7 +181,7 @@ function withTwoVMs(body, options = {}) {
     const server = testProgs("server", 11);
     const client = testProgs("client", 22, options);
     prLoadProgs(server.data);
-    server_context.sv = {
+    serverContext.sv = {
       edicts: prAllocEdicts(4, ENTITYFIELDS),
       numEdicts: 4,
       maxEdicts: 4,
@@ -203,8 +203,8 @@ function withTwoVMs(body, options = {}) {
   } finally {
     prSwitchQCVM(null);
     prClearProgs(clQcvm);
-    server_context.sv = savedSv;
-    server_context.Host_Error = savedError;
+    serverContext.sv = savedSv;
+    serverContext.hostError = savedError;
     prProfile.headerCrc = savedCrc;
   }
 }
@@ -220,7 +220,7 @@ function inClientVM(fn) {
 
 Deno.test("two progs run alternately with their own stacks, strings and edicts", () => {
   withTwoVMs(({ server, client }) => {
-    const sv = server_context.sv;
+    const sv = serverContext.sv;
     let depths = "";
 
     const runClient = () =>
@@ -580,22 +580,22 @@ Deno.test("the server finds its extension fields once, when a progs loads", () =
 Deno.test("state read before it is set throws an error that names it", () => {
   const saved = {
     globals: qcvm.prGlobalStruct,
-    sv: server_context.sv,
-    svs: server_context.svs,
+    sv: serverContext.sv,
+    svs: serverContext.svs,
   };
   try {
     qcvm.prGlobalStruct = null;
     assertThrows(() => prGlobalStruct(), /no progs loaded/);
-    server_context.sv = { edicts: null };
+    serverContext.sv = { edicts: null };
     assertThrows(() => prEdicts(), /no map loaded/);
-    server_context.sv = null;
-    server_context.svs = null;
-    assertThrows(() => SV_Server(), /SV_Server: /);
-    assertThrows(() => SV_ServerStatic(), /SV_ServerStatic: /);
+    serverContext.sv = null;
+    serverContext.svs = null;
+    assertThrows(() => svServer(), /SV_Server: /);
+    assertThrows(() => svServerStatic(), /SV_ServerStatic: /);
   } finally {
     qcvm.prGlobalStruct = saved.globals;
-    server_context.sv = saved.sv;
-    server_context.svs = saved.svs;
+    serverContext.sv = saved.sv;
+    serverContext.svs = saved.svs;
   }
 });
 

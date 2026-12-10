@@ -80,7 +80,7 @@ import { game_client_state } from "../game/game_client.ts";
 import { clFrame } from "../client/cl_frame.ts";
 import { clState } from "../client/cl_state.ts";
 import { scr_state, scr_viewsize } from "./scr_state.ts";
-import { host_timing } from "../host/host_state.ts";
+import { hostTiming } from "../host/host_state.ts";
 import { conState } from "../console/con_state.ts";
 import { keyState } from "../keys/key_state.ts";
 import {
@@ -448,7 +448,7 @@ function SCR_CheckDrawCenterString() {
     scr_erase_lines = scr_center_lines;
   }
 
-  scr_centertime_off -= host_timing.host_frametime;
+  scr_centertime_off -= hostTiming.hostFrametime;
 
   if (scr_centertime_off <= 0 && cl.intermission === 0) {
     return;
@@ -721,7 +721,7 @@ function SCR_DrawTurtle() {
     return;
   }
 
-  if (host_timing.host_frametime < 0.1) {
+  if (hostTiming.hostFrametime < 0.1) {
     turtle_count = 0;
     return;
   }
@@ -735,7 +735,7 @@ function SCR_DrawTurtle() {
 }
 
 function SCR_DrawNet() {
-  if (host_timing.realtime - cl.lastReceivedMessage < 0.3) {
+  if (hostTiming.realtime - cl.lastReceivedMessage < 0.3) {
     return;
   }
   if (cls.demoplayback) {
@@ -931,20 +931,20 @@ export function SCR_SetUpToDrawConsole(): void {
     scr_conlines = 0; // none visible
   }
 
-  // johnfitz -- host_frametime is scaled by host_timescale; undo that so the
+  // johnfitz -- hostFrametime is scaled by host_timescale; undo that so the
   // console slides at the same speed at any timescale
   const timescale = host_timescale.value > 0 ? host_timescale.value : 1;
 
   if (scr_conlines < scr_state.scr_con_current) {
     scr_state.scr_con_current -= scr_conspeed.value *
-      host_timing.host_frametime /
+      hostTiming.hostFrametime /
       timescale; //johnfitz -- timescale
     if (scr_conlines > scr_state.scr_con_current) {
       scr_state.scr_con_current = scr_conlines;
     }
   } else if (scr_conlines > scr_state.scr_con_current) {
     scr_state.scr_con_current += scr_conspeed.value *
-      host_timing.host_frametime /
+      hostTiming.hostFrametime /
       timescale; //johnfitz -- timescale
     if (scr_conlines < scr_state.scr_con_current) {
       scr_state.scr_con_current = scr_conlines;
@@ -1068,7 +1068,7 @@ function SCR_DrawYesNoLabel(
   selected: boolean,
 ) {
   if (selected) {
-    Draw_Character(x - 12, y, 12 + (Math.floor(host_timing.realtime * 4) & 1));
+    Draw_Character(x - 12, y, 12 + (Math.floor(hostTiming.realtime * 4) & 1));
   }
 
   for (let i = 0; i < label.length; i++) {
@@ -1159,11 +1159,11 @@ function SCR_DrawFPS() {
   const r_framecount = clState.clRenderer !== null ?
     clState.clRenderer.feedback.r_framecount :
     0;
-  const elapsed_time = host_timing.realtime - fps_oldtime;
+  const elapsed_time = hostTiming.realtime - fps_oldtime;
   const frames = r_framecount - fps_oldframecount;
 
   if (elapsed_time < 0 || frames < 0) {
-    fps_oldtime = host_timing.realtime;
+    fps_oldtime = hostTiming.realtime;
     fps_oldframecount = r_framecount;
     return;
   }
@@ -1171,7 +1171,7 @@ function SCR_DrawFPS() {
   // update value every 3/4 second
   if (elapsed_time > 0.75) {
     fps_lastfps = frames / elapsed_time;
-    fps_oldtime = host_timing.realtime;
+    fps_oldtime = hostTiming.realtime;
     fps_oldframecount = r_framecount;
   }
 
@@ -1213,9 +1213,9 @@ function SCR_DrawGPU() {
 
   const samples = fb.gpu_samples;
   const total = fb.gpu_total_ms;
-  const elapsed_time = host_timing.realtime - gpu_oldtime;
+  const elapsed_time = hostTiming.realtime - gpu_oldtime;
   if (gpu_oldtime === 0 || elapsed_time < 0 || samples < gpu_oldsamples) {
-    gpu_oldtime = host_timing.realtime;
+    gpu_oldtime = hostTiming.realtime;
     gpu_oldsamples = samples;
     gpu_oldtotal = total;
   } else if (elapsed_time > 0.75) {
@@ -1223,7 +1223,7 @@ function SCR_DrawGPU() {
     if (samples > gpu_oldsamples) {
       gpu_ms = (total - gpu_oldtotal) / (samples - gpu_oldsamples);
     }
-    gpu_oldtime = host_timing.realtime;
+    gpu_oldtime = hostTiming.realtime;
     gpu_oldsamples = samples;
     gpu_oldtotal = total;
   }
@@ -1323,7 +1323,8 @@ function SCR_DoScreenShot() {
   }
 }
 
-export function SCR_BeginLoadingPlaque(): void {
+/** @see WinQuake/gl_screen.c SCR_BeginLoadingPlaque */
+export function scrBeginLoadingPlaque(): void {
   sStopAllSounds();
 
   if (cls.state !== 2) { // ca_connected
@@ -1345,10 +1346,11 @@ export function SCR_BeginLoadingPlaque(): void {
   scr_state.scr_drawloading = false;
 
   scr_state.scr_disabled_for_loading = true;
-  scr_disabled_time = host_timing.realtime;
+  scr_disabled_time = hostTiming.realtime;
 }
 
-export function SCR_EndLoadingPlaque(): void {
+/** @see WinQuake/gl_screen.c SCR_EndLoadingPlaque */
+export function scrEndLoadingPlaque(): void {
   scr_state.scr_disabled_for_loading = false;
   conClearNotify();
 }
@@ -1369,7 +1371,7 @@ export function SCR_UpdateScreen(): void {
   _vid.numpages = 2 + gl_triplebuffer.value;
 
   if (scr_state.scr_disabled_for_loading) {
-    if (host_timing.realtime - scr_disabled_time > 60) {
+    if (hostTiming.realtime - scr_disabled_time > 60) {
       scr_state.scr_disabled_for_loading = false;
       conPrintf("load failed.\n");
     } else {

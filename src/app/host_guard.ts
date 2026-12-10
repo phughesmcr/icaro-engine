@@ -1,12 +1,12 @@
 // Origin: Icaro
 // Keeps the browser's frame loop alive when something other than Quake's own
-// error handling throws inside a frame. Host_Error and Host_EndGame are
+// error handling throws inside a frame. hostError and hostEndGame are
 // caught inside Host_Frame (host.ts, C's longjmp to host_abortserver). Any
 // other exception is a bug that would crash WinQuake; here it would end the
 // loop with the page still up and nothing said: Three.js asks for the next
 // animation frame only after the callback returns, and vid_vsync.ts's
 // uncapped loop and host_hidden.ts's timer queue their next frame after it
-// too. main.ts runs Host_Frame through this guard, so all of them are covered.
+// too. main.ts runs hostFrame through this guard, so all of them are covered.
 //
 // What happens when a frame throws (an Icaro deviation):
 // - It is logged to the browser console, with its stack, and to the game's,
@@ -17,9 +17,9 @@
 //   run to the end. Failures don't have to be back to back: with
 //   renderer/network isolation a server tick that always throws has complete
 //   render frames between its ticks. A frame that ran nothing (one
-//   _Host_FilterTime skipped, or one Host_Frame ended itself) counts neither
+//   _Host_FilterTime skipped, or one hostFrame ended itself) counts neither
 //   way.
-// - At HOSTGUARD_MAX_FAILURES the guard calls Host_Error once, which shuts
+// - At HOSTGUARD_MAX_FAILURES the guard calls hostError once, which shuts
 //   down the server and disconnects, as for any other unrecoverable game
 //   error. It then stays quiet, and keeps running frames, until a clean run.
 // - Sys_Error is fatal, as in C: it has replaced the page with its message,
@@ -27,11 +27,11 @@
 
 import { conSafePrintf } from "../core/console/console.ts";
 import { HostError } from "../core/host/host_error.ts";
-import { Host_Error, Host_Frame } from "../core/host/host.ts";
+import { hostError, hostFrame } from "../core/host/host.ts";
 import { Sys_IsFatalError } from "../platform/sys.ts";
-import { host_timing } from "../core/host/host_state.ts";
+import { hostTiming } from "../core/host/host_state.ts";
 
-/** Failed frames, with no clean run between them, before Host_Error. */
+/** Failed frames, with no clean run between them, before hostError. */
 export const HOSTGUARD_MAX_FAILURES = 30;
 
 /** Completed frames in a row that end a run of failures. */
@@ -41,7 +41,7 @@ export const HOSTGUARD_CLEAN_FRAMES = 72;
 export const HOSTGUARD_LOG_REPEAT_MS = 10000;
 
 function HostGuard_FrameCount(): number {
-  return host_timing.host_framecount;
+  return hostTiming.hostFramecount;
 }
 
 function HostGuard_Now(): number {
@@ -59,11 +59,11 @@ function HostGuard_Describe(error: unknown): string {
 
 /** The engine functions HostGuard_Create uses; tests replace them */
 export interface hostguard_externals_t {
-  /** Host_Frame */
+  /** hostFrame */
   frame?: (time: number) => void;
-  /** host_framecount: rises with each completed frame */
+  /** hostFramecount: rises with each completed frame */
   framecount?: () => number;
-  /** Host_Error */
+  /** @see WinQuake/host.c Host_Error */
   hostError?: (error: string) => void;
   /** Con_SafePrintf */
   print?: (fmt: string, ...args: unknown[]) => void;
@@ -72,7 +72,7 @@ export interface hostguard_externals_t {
 }
 
 /**
- * Returns the guarded Host_Frame: frame( time ) is true after a frame, also
+ * Returns the guarded hostFrame: frame( time ) is true after a frame, also
  * one that threw (the loop should carry on), and false once a Sys_Error has
  * ended the game. externals replaces the engine functions in tests: frame,
  * framecount (rises with each completed frame), hostError, print and now.
@@ -80,9 +80,9 @@ export interface hostguard_externals_t {
 export function HostGuard_Create(
   externals: hostguard_externals_t = {},
 ): (time: number) => boolean {
-  const run = externals.frame ?? Host_Frame;
+  const run = externals.frame ?? hostFrame;
   const framecount = externals.framecount ?? HostGuard_FrameCount;
-  const hostError = externals.hostError ?? Host_Error;
+  const fail = externals.hostError ?? hostError;
   // Not Con_Printf: before signon it redraws the screen, which may be what
   // is throwing
   const print = externals.print ?? conSafePrintf;
@@ -114,10 +114,10 @@ export function HostGuard_Create(
       "Host_Frame failed " + failures + " times: ending the game\n",
     );
     try {
-      hostError("Host_Frame keeps failing: " + message);
+      fail("Host_Frame keeps failing: " + message);
     } catch (e) {
       if (Sys_IsFatalError(e)) halt(e);
-      // Host_Error ends by throwing for _Host_Frame to catch. Anything else
+      // hostError ends by throwing for _Host_Frame to catch. Anything else
       // means the shutdown itself failed on the broken state.
       if ((e instanceof HostError) === false) {
         console.error("Host_Frame guard: Host_Error failed:", e);

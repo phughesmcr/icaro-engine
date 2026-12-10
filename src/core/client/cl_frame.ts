@@ -27,7 +27,7 @@ import { ca_connected, SIGNONS } from "../host/client_host.ts";
 import { sv_gravity } from "../common/phys_cvars.ts";
 import { r_refdef } from "../draw/render.ts";
 import { cl_fog } from "../draw/gl_fog.ts";
-import { host_timing } from "../host/host_state.ts";
+import { hostTiming } from "../host/host_state.ts";
 import { clState } from "./cl_state.ts";
 import type {
   ParticleSink,
@@ -50,10 +50,10 @@ export const clFrame: RenderFrame = {
     return cl.oldtime;
   },
   get realtime() {
-    return host_timing.realtime;
+    return hostTiming.realtime;
   },
   get frametime() {
-    return host_timing.host_frametime;
+    return hostTiming.hostFrametime;
   },
   refdef: r_refdef,
   get viewentity() {
@@ -120,7 +120,7 @@ export const clListener: SoundListener = {
     return cls.state === ca_connected ? cl.worldmodel : null;
   },
   get frametime() {
-    return host_timing.host_frametime;
+    return hostTiming.hostFrametime;
   },
   get forceunderwater() {
     return cl.forceunderwater;

@@ -86,7 +86,7 @@ import {
 } from "../common/common.ts";
 import { MSG_ANGLE_FLOAT, msgState } from "../common/msg_state.ts";
 import { vectorCopy } from "../common/mathlib.ts";
-import { Host_EndGame, Host_Error } from "../host/host.ts";
+import { hostEndGame, hostError } from "../host/host.ts";
 import { cl, clEntities, cls } from "./client.ts";
 import { SIGNONS } from "../host/client_host.ts";
 import { clState } from "./cl_state.ts";
@@ -227,7 +227,7 @@ export function fteSkipSoundExtras(fieldMask: number, more: number): void {
 function skipSize(enc: number): void {
   if (enc === 16) msgReadShort();
   else if (enc === 32) msgReadLong();
-  else if (enc > 3) Host_Error("Solid+Size encoding not known");
+  else if (enc > 3) hostError("Solid+Size encoding not known");
 }
 
 /**
@@ -333,7 +333,7 @@ function fteReadDelta(
       msgReadByte();
       msgReadShort();
     }
-    if ((flags & 0x3f) !== 0) Host_EndGame("unsupported entity delta info\n");
+    if ((flags & 0x3f) !== 0) hostEndGame("unsupported entity delta info\n");
   }
   if ((bits & UF_DRAWFLAGS) !== 0) {
     if ((msgReadByte() & 7) === 7) msgReadByte(); // MLS_ABSLIGHT
@@ -369,8 +369,8 @@ function fteReadDelta(
     msgReadByte();
     msgReadByte();
   }
-  if ((bits & UF_UNUSED2) !== 0) Host_EndGame("UF_UNUSED2 bit\n");
-  if ((bits & UF_UNUSED1) !== 0) Host_EndGame("UF_UNUSED1 bit\n");
+  if ((bits & UF_UNUSED2) !== 0) hostEndGame("UF_UNUSED2 bit\n");
+  if ((bits & UF_UNUSED1) !== 0) hostEndGame("UF_UNUSED1 bit\n");
 }
 
 /**
@@ -438,7 +438,7 @@ function fteEntitiesDeltaed(): void {
       cl.scores[slot].translations :
       null;
 
-    if (state.modelindex >= MAX_MODELS) Host_Error("CL_ParseModel: bad modnum");
+    if (state.modelindex >= MAX_MODELS) hostError("CL_ParseModel: bad modnum");
     const model = cl.modelPrecache[state.modelindex] ?? null;
     if (model !== ent.model) {
       ent.model = model;

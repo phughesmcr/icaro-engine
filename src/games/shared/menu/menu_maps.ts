@@ -16,9 +16,9 @@ import {
 } from "../../../platform/ports/input_port.ts";
 import { COM_ListGameDirs, COM_ListMaps } from "../../../core/pak/pak.ts";
 import {
-  Host_ClientMapName,
-  Host_GameName,
-  Host_GameSwitchRefusal,
+  hostClientMapName,
+  hostGameName,
+  hostGameSwitchRefusal,
 } from "../../../core/host/host_cmd.ts";
 import {
   M_List_CenterCursor,
@@ -40,7 +40,7 @@ import {
   type menuticker_t,
 } from "./menu_list.ts";
 import { cl, cls } from "../../../core/client/client.ts";
-import { host_timing } from "../../../core/host/host_state.ts";
+import { hostTiming } from "../../../core/host/host_state.ts";
 import { qc_services } from "../qc_services.ts";
 import {
   getKeyDest,
@@ -213,7 +213,7 @@ function M_ListMenu_Start(menu: ListMenu, cursor: number) {
   M_ListMenu_Layout(menu);
   menu.prev_cursor = list.cursor;
   M_Ticker_Init(menu.ticker);
-  m_list_realtime = host_timing.realtime;
+  m_list_realtime = hostTiming.realtime;
 }
 
 // Sizes the box for how it is being used, which can change while it is up
@@ -318,8 +318,8 @@ function M_ListMenu_Draw() {
   const list = menu.list;
   M_ListMenu_Layout(menu);
   const rowheight = menu.rowheight;
-  const frametime = Math.max(0, host_timing.realtime - m_list_realtime);
-  m_list_realtime = host_timing.realtime;
+  const frametime = Math.max(0, hostTiming.realtime - m_list_realtime);
+  m_list_realtime = hostTiming.realtime;
 
   M_List_Update(list, frametime);
   if (menu.prev_cursor !== list.cursor) {
@@ -383,7 +383,7 @@ function M_ListMenu_Draw() {
       M_DrawCharacter(
         LIST_X - 8,
         iy,
-        12 + (Math.floor(host_timing.realtime * 4) & 1),
+        12 + (Math.floor(hostTiming.realtime * 4) & 1),
       );
     }
   }
@@ -481,7 +481,7 @@ function M_Maps_Init() {
   M_ListMenu_Clear(mapsmenu);
   maps_game.recheck();
 
-  const running = cls.state === 2 ? Host_ClientMapName(cl) : ""; // ca_connected
+  const running = cls.state === 2 ? hostClientMapName(cl) : ""; // ca_connected
   const maps = COM_ListMaps()
     // a name that would not survive `map "<name>"` is left out
     // deno-lint-ignore no-control-regex
@@ -598,7 +598,7 @@ function M_Mods_Init() {
   M_ListMenu_Clear(modsmenu);
   maps_game.recheck();
 
-  const current = Host_GameName().toLowerCase();
+  const current = hostGameName().toLowerCase();
   const names = COM_ListGameDirs();
   // id1 is the way back from a mod
   if (!names.some((name) => name.toLowerCase() === "id1")) names.push("id1");
@@ -624,7 +624,7 @@ function M_Mods_Init() {
     M_ListMenu_AddDecoration(modsmenu, "Game data, or open the game with");
     M_ListMenu_AddDecoration(modsmenu, "?game=<directory> in its address.");
   }
-  const refusal = Host_GameSwitchRefusal();
+  const refusal = hostGameSwitchRefusal();
   if (refusal !== null) {
     M_ListMenu_AddDecoration(modsmenu, "");
     M_ListMenu_AddDecoration(modsmenu, refusal);

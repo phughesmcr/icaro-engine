@@ -40,7 +40,7 @@ const { svSendServerinfo } = await import(
 const { Client, sv, svs } = await import(
   "../../../src/core/server/server.ts"
 );
-const { server_context } = await import(
+const { serverContext } = await import(
   "../../../src/core/host/server_context.ts"
 );
 const { quakeGame } = await import("../../../src/games/quake/game.ts");
@@ -83,7 +83,7 @@ Deno.test("svc_achievement is read and ignored, and the next message still parse
   const savedStat = cl.stats[STAT_TOTALSECRETS];
 
   try {
-    msgState.net_message = net_framing.net_message; // Host_Init does this
+    msgState.net_message = net_framing.net_message; // hostInit does this
     net_framing.net_message.data = new Uint8Array(256);
     net_framing.net_message.maxsize = 256;
     szClear(net_framing.net_message);
@@ -161,7 +161,7 @@ async function lazyMapCase(write, check, prepare = null) {
       address: "wts://127.0.0.1:4434",
     });
 
-    // Connected to a remote server, as Host_Connect_f leaves it.
+    // Connected to a remote server, as hostConnectF leaves it.
     cls.state = ca_connected;
     cls.netcon = sock;
     cls.signon = 0;
@@ -170,7 +170,7 @@ async function lazyMapCase(write, check, prepare = null) {
     szAlloc(cls.message, 1024); // clInit allocates it
     COM_SetLooseFileBasePath(tempDir + "/");
 
-    msgState.net_message = net_framing.net_message; // Host_Init does this
+    msgState.net_message = net_framing.net_message; // hostInit does this
     net_framing.net_message.data = new Uint8Array(1024);
     net_framing.net_message.maxsize = 1024;
     szClear(net_framing.net_message);
@@ -320,13 +320,13 @@ Deno.test("the client reads SV_SendServerinfo's versioned hello", async () => {
     edicts: sv.edicts,
     models: sv.modelPrecache,
     sounds: sv.soundPrecache,
-    game: server_context.game,
+    game: serverContext.game,
   };
   const client = new Client();
   client.message.data = client.msgbuf;
   client.message.maxsize = client.msgbuf.length;
   try {
-    server_context.game = quakeGame;
+    serverContext.game = quakeGame;
     TC_BindClient(); // Quake's client half, as CL_Host_Register installs it
     svs.maxclients = 3;
     svs.clients = [client];
@@ -360,7 +360,7 @@ Deno.test("the client reads SV_SendServerinfo's versioned hello", async () => {
     sv.edicts = saved.edicts;
     sv.modelPrecache = saved.models;
     sv.soundPrecache = saved.sounds;
-    server_context.game = saved.game;
+    serverContext.game = saved.game;
   }
 });
 
@@ -475,7 +475,7 @@ function withServerMessage(write, fn) {
   };
   const savedCommon = msgState.net_message;
   try {
-    msgState.net_message = net_framing.net_message; // Host_Init does this
+    msgState.net_message = net_framing.net_message; // hostInit does this
     net_framing.net_message.data = new Uint8Array(1024);
     net_framing.net_message.maxsize = 1024;
     szClear(net_framing.net_message);
@@ -705,7 +705,7 @@ function writeHello(m, revision, game, required, optional, maxclients = 0) {
 }
 
 /**
- * Parses `write`'s serverinfo, expecting a Host_Error starting `prefix`, then
+ * Parses `write`'s serverinfo, expecting a hostError starting `prefix`, then
  * runs `check` before restoring Icaro's reader
  */
 function expectServerinfoError(write, prefix, check = () => {}) {
@@ -974,7 +974,7 @@ let fuzzSession = null;
 
 /**
  * Runs the base's start map once, keeps what the server sent the client, and
- * disconnects, so that a Host_Error has no server to shut down
+ * disconnects, so that a hostError has no server to shut down
  */
 function fuzzClient() {
   fuzzSession ??= (async () => {

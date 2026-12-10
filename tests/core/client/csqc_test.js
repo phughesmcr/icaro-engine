@@ -70,7 +70,7 @@ import {
 import { sbar_state } from "../../../src/games/quake/sbar_state.ts";
 import { STAT_HEALTH } from "../../../src/games/quake/quakedef.ts";
 
-// Host_Init runs once per process; the tests share this host and run in order
+// hostInit runs once per process; the tests share this host and run in order
 await TD_WithBasePak((pak) => headless_init(contentGame, { pak }));
 await headless_map(GD_BASE_MAPS.hub);
 globalThis.window ??= { devicePixelRatio: 1 };
@@ -564,7 +564,7 @@ Deno.test("csqc: an autocvar_ function global with a bad value still loads", () 
   }
 });
 
-// last: a program error is a Host_Error, which disconnects
+// last: a program error is a hostError, which disconnects
 for (const where of ["CSQC_Init", "CSQC_DrawHud", "CSQC_Shutdown"]) {
   Deno.test(`csqc: an error in ${where} unloads the program`, async () => {
     await headless_map(GD_BASE_MAPS.hub);
@@ -616,7 +616,7 @@ Deno.test("csqc: a builtin given an edict there is none of is a program error", 
   assert(qcvm === svQcvm && svQcvm.prDepth === 0, "VM state left");
 });
 
-// a TypeError out of the interpreter is no Host_Error: the client stays
+// a TypeError out of the interpreter is no hostError: the client stays
 Deno.test("csqc: any other throw unloads too, and the next program runs", async () => {
   await headless_map(GD_BASE_MAPS.hub);
   load({ CSQC_DrawHud: [["etos", 1]] });

@@ -1,5 +1,5 @@
 import { assertEqual } from "../support/assert.js";
-import { host_timing } from "../../src/core/host/host_state.ts";
+import { hostTiming } from "../../src/core/host/host_state.ts";
 import { r_state } from "../../src/render/r_state.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
@@ -760,13 +760,13 @@ Deno.test("R_DrawWorld advances the underwater warp time from realtime", async (
   const oldWorldmodel = cl.worldmodel;
   const oldWorldentity = r_state.r_worldentity;
   const oldValue = gl_materials.GL_GetWaterWarpTime();
-  const { realtime } = host_timing;
+  const { realtime } = hostTiming;
 
   try {
     r_state.r_worldentity = { model: null, frame: 0 }; // R_Init's Entity
 
-    host._Host_FilterTime(7.25); // realtime += 7.25
-    const expected = gl_surf_anim.R_WaterWarpTime(host_timing.realtime);
+    host._hostFilterTime(7.25); // realtime += 7.25
+    const expected = gl_surf_anim.R_WaterWarpTime(hostTiming.realtime);
     if (expected === oldValue) {
       throw new Error(
         "realtime did not move the warp time; the test proves nothing",
@@ -792,7 +792,7 @@ Deno.test("R_DrawWorld advances the underwater warp time from realtime", async (
     );
   } finally {
     gl_materials.GL_SetWaterWarpTime(oldValue);
-    host_timing.realtime = realtime;
+    hostTiming.realtime = realtime;
     cl.worldmodel = oldWorldmodel;
     r_state.r_worldentity = oldWorldentity;
   }

@@ -1784,7 +1784,7 @@ function _RTC_ProtocolError(conn: RTCConnection, reason: string) {
  * A channel closed or the peer connection failed. A socket the server or
  * client is using is left for RTC_QGetMessage to report: it delivers what is
  * queued, then -1 (leading to svDropClient, or the client's reconnect or
- * Host_Error, then NET_Close). A
+ * hostError, then NET_Close). A
  * host socket still pending is freed here.
  */
 function _RTC_OnTransportClosed(conn: RTCConnection) {

@@ -8,7 +8,7 @@ import { withInputDom } from "../../support/fake_input_dom.js";
 // Bootstrap the renderer's existing circular module graph in its safe order.
 await import("../../../src/render/gl_rsurf.ts");
 
-const { host_state, host_timing } = await import(
+const { hostState, hostTiming } = await import(
   "../../../src/core/host/host_state.ts"
 );
 const { keyState } = await import("../../../src/core/keys/key_state.ts");
@@ -69,7 +69,7 @@ function withState(fn) {
     signon: cls.signon,
     mlook: cl_input.inMlook.state,
     down: Array.from(cl_input.inMlook.down),
-    frametime: host_timing.host_frametime,
+    frametime: hostTiming.hostFrametime,
     dest: keyState.keyDest,
   };
   try {
@@ -93,7 +93,7 @@ function withState(fn) {
     cls.signon = saved.signon;
     cl_input.inMlook.state = saved.mlook;
     cl_input.inMlook.down.set(saved.down);
-    host_timing.host_frametime = saved.frametime;
+    hostTiming.hostFrametime = saved.frametime;
     keyState.keyDest = saved.dest;
   }
 }
@@ -280,24 +280,24 @@ Deno.test("freelook 1 looks with the mouse without +mlook, freelook 0 doesn't", 
 });
 
 Deno.test("+strafe in noclip moves up and down with mouse Y", () => {
-  const { noclip_anglehack } = host_state;
+  const { noclipAnglehack } = hostState;
   withState(() => {
     cl_input.inMlook.state = 0;
     cvar.cvarSet("freelook", "0");
     withPointerLock((body) => {
       exec("+strafe");
       try {
-        host_state.noclip_anglehack = true;
+        hostState.noclipAnglehack = true;
         let r = moveMouse(body);
         assertNear(r.upmove, -30, 1e-4, "noclip climbs and dives");
         assertEqual(r.forwardmove, 0, "noclip doesn't walk");
-        host_state.noclip_anglehack = false;
+        hostState.noclipAnglehack = false;
         r = moveMouse(body);
         assertEqual(r.upmove, 0, "walking doesn't climb");
         assertNear(r.forwardmove, -30, 1e-4, "walking walks");
       } finally {
         exec("-strafe");
-        host_state.noclip_anglehack = noclip_anglehack;
+        hostState.noclipAnglehack = noclipAnglehack;
       }
     });
   });
@@ -373,7 +373,7 @@ Deno.test("running recentres the view only with lookspring (V_DriftPitch)", () =
         cl.laststop = 0;
         cl.time = 5;
         cl.cmd = { ...cl.cmd, forwardmove: 400 };
-        host_timing.host_frametime = 1; // past v_centermove
+        hostTiming.hostFrametime = 1; // past v_centermove
         view.vCalcRefdef();
         assertEqual(!cl.nodrift, drifting, "lookspring " + lookspring);
       }
@@ -402,7 +402,7 @@ Deno.test("gamepad look works with freelook 0 and isn't scaled by zoom", () => {
       cvar.cvarSet("freelook", "0");
       cl_input.inMlook.state = 0;
       keyState.keyDest = input_port.key_game;
-      host_timing.host_frametime = 0.1;
+      hostTiming.hostFrametime = 0.1;
       const pitch = () => {
         cl.viewangles[PITCH] = 0;
         input.IN_Move({ forwardmove: 0, sidemove: 0, upmove: 0 });

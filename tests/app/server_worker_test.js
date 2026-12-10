@@ -18,7 +18,7 @@ import { SIGNONS } from "../../src/core/host/client_host.ts";
 import { cbufAddText } from "../../src/core/console/cmd.ts";
 import { cvarFindVar, cvarSet } from "../../src/core/console/cvar.ts";
 import { localServer } from "../../src/core/host/local_server.ts";
-import { Host_AutoSave } from "../../src/core/host/host_cmd.ts";
+import { hostAutoSave } from "../../src/core/host/host_cmd.ts";
 import { STAT_HEALTH } from "../../src/core/common/engine_defs.ts";
 import { AUTOSAVE_META_KEY } from "../../src/platform/browser/autosave.ts";
 import { sv } from "../../src/core/server/server.ts";
@@ -141,11 +141,11 @@ Deno.test("a server in a Worker runs single player for the page's client", async
       "a record already",
     );
     // the restart wait can end on the old signon, before the client follows
-    // the reconnect, and Host_AutoSave asks nothing until it is signed on
+    // the reconnect, and hostAutoSave asks nothing until it is signed on
     let frame = 0;
     await framesUntil(
       () => {
-        if (frame++ % 20 === 0 && cls.signon === SIGNONS) Host_AutoSave();
+        if (frame++ % 20 === 0 && cls.signon === SIGNONS) hostAutoSave();
         return Storage_GetSetting(AUTOSAVE_META_KEY) !== null;
       },
       1000,

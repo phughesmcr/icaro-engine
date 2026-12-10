@@ -59,10 +59,10 @@ import {
   Loop_SendMessage,
   Loop_SendUnreliableMessage,
 } from "../../../src/core/net/net_loop.ts";
-import { server_context } from "../../../src/core/host/server_context.ts";
+import { serverContext } from "../../../src/core/host/server_context.ts";
 import { quakeGame } from "../../../src/games/quake/game.ts";
 
-server_context.game = quakeGame; // names the player model
+serverContext.game = quakeGame; // names the player model
 
 function makeMsg(size) {
   const msg = new SizeBuf();
@@ -205,7 +205,7 @@ function range(start, count) {
 }
 
 function withServer(fn) {
-  const oldSV = server_context.sv;
+  const oldSV = serverContext.sv;
   const server = {
     maxEdicts: 1024,
     numEdicts: 1024,
@@ -213,10 +213,10 @@ function withServer(fn) {
   };
 
   try {
-    server_context.sv = server;
+    serverContext.sv = server;
     fn(server.edicts.map((e) => e.baseline));
   } finally {
-    server_context.sv = oldSV;
+    serverContext.sv = oldSV;
   }
 }
 
@@ -726,7 +726,7 @@ function solidEdict(edicts, n, solid, mins, maxs) {
 
 Deno.test("SV_SetStateSolid follows v.solid and the SV_ClipToLinks filters", () => {
   withServer(() => {
-    const edicts = server_context.sv.edicts;
+    const edicts = serverContext.sv.edicts;
     const player = edicts[1];
     const s = new EntityState();
 
@@ -769,7 +769,7 @@ Deno.test("SV_SetStateSolid follows v.solid and the SV_ClipToLinks filters", () 
 
 Deno.test("PE_SOLID is sent only on change, carries the box, and clears", () => {
   withServer((baselines) => {
-    const edicts = server_context.sv.edicts;
+    const edicts = serverContext.sv.edicts;
     const player = edicts[1];
     // Chthon (boss.qc): a box too big for byte encoding
     const boss = solidEdict(edicts, 30, SOLID_SLIDEBOX, [-128, -128, -24], [
@@ -839,9 +839,9 @@ Deno.test("PE_SOLID is sent only on change, carries the box, and clears", () => 
 
 Deno.test("a negative skin reaches the client as its byte", () => {
   withServer((baselines) => {
-    const player = server_context.sv.edicts[1];
+    const player = serverContext.sv.edicts[1];
     const water = solidEdict(
-      server_context.sv.edicts,
+      serverContext.sv.edicts,
       20,
       SOLID_BSP,
       [0, 0, 0],

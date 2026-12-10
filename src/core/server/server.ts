@@ -20,7 +20,7 @@ import { SizeBuf } from "../common/common.ts";
 import type { Edict } from "../progs/progs.ts";
 import type { model_t } from "../model/mod_types.ts";
 import type { qsocket_t } from "../net/net.ts";
-import { server_context } from "../host/server_context.ts";
+import { serverContext } from "../host/server_context.ts";
 import { Cvar } from "../console/cvar_registry.ts";
 import { SERVER_OK } from "../../platform/trust.ts";
 import { HOSTHIDDEN_RegisterPort } from "../../platform/ports/host_hidden_port.ts";
@@ -166,7 +166,7 @@ export class Server {
    * @see Quakespasm-Spiked Quake/server.h server_t.skyroom_pos
    */
   declare skyroomPos: Float32Array | null;
-  /** set while Host_AutoLoad runs; the load's svSpawnServer clears it */
+  /** set while hostAutoLoad runs; the load's svSpawnServer clears it */
   declare autoloading: boolean;
   /** Ironwail server.h: Host_CheckAutosave's state (host.ts) */
   declare autosave: Autosave;
@@ -384,7 +384,7 @@ export class Client {
 
     // Flood protection, from QW's client_t (QW/server/server.h) and its name
     // spam check (QW/server/sv_main.c SV_ExtractFromUserinfo). host_cmd.ts
-    // Host_ChatFlooded, Host_NameFlooded and Host_ColorFlooded use them.
+    // hostChatFlooded, hostNameFlooded and hostColorFlooded use them.
     this.whensaid = new Float64Array(10); // realtime of recent chat lines
     this.whensaidhead = 0;
     this.lockedtill = 0; // realtime the client may talk again
@@ -510,7 +510,7 @@ export const SPAWNFLAG_NOT_DEATHMATCH = 2048;
 
 // Extern cvars. C defines them in host.c and extern's them in server.h; they
 // live here so the server modules needn't import host.ts, which registers
-// them (Host_InitLocal).
+// them (hostInitLocal).
 
 export const fraglimit = new Cvar("fraglimit", "0", false, true);
 export const timelimit = new Cvar("timelimit", "0", false, true);
@@ -525,10 +525,10 @@ export const coop = new Cvar("coop", "0"); // 0 or 1
 export const svs = new ServerStatic(); // persistant server info
 export const sv = new Server(); // local server
 
-// host_client and sv_player are host_state's, and the host timing
-// host_timing's (host_state.ts): those import nothing, so every module can
+// hostClient and svPlayer are hostState's, and the host timing
+// hostTiming's (host_state.ts): those import nothing, so every module can
 // read them.
 
-server_context.sv = sv;
-server_context.svs = svs;
+serverContext.sv = sv;
+serverContext.svs = svs;
 HOSTHIDDEN_RegisterPort({ svs });

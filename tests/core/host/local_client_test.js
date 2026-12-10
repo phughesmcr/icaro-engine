@@ -6,7 +6,7 @@ import { assertEqual } from "../../support/assert.js";
 const { localClient, setLocalClient } = await import(
   "../../../src/core/host/local_client.ts"
 );
-const { client_host_state } = await import(
+const { clientHostState } = await import(
   "../../../src/core/host/client_host.ts"
 );
 const { keyState } = await import("../../../src/core/keys/key_state.ts");
@@ -18,13 +18,13 @@ const { STAT_MONSTERS, STAT_TOTALMONSTERS } = await import(
 );
 
 function withClient(host, fn) {
-  const savedHost = client_host_state.host;
+  const savedHost = clientHostState.host;
   const savedDest = keyState.keyDest;
-  client_host_state.host = host;
+  clientHostState.host = host;
   try {
     fn();
   } finally {
-    client_host_state.host = savedHost;
+    clientHostState.host = savedHost;
     keyState.keyDest = savedDest;
     setLocalClient(null);
   }

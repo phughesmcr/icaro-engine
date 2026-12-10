@@ -6,7 +6,7 @@
 
 import { cmdAddCommand, cmdExists } from "../../core/console/cmd.ts";
 import { type ClientPic } from "../../core/game/game_module.ts";
-import { host_timing } from "../../core/host/host_state.ts";
+import { hostTiming } from "../../core/host/host_state.ts";
 import {
   K_DOWNARROW,
   K_ENTER,
@@ -236,7 +236,7 @@ function M_Main_Draw() {
     M_Print(74, (inGame ? 52 : 32) + MAIN_ITEMS * 20 + 6, "LAUNCHER");
   }
 
-  const f = Math.floor(host_timing.host_time * 10) % 6;
+  const f = Math.floor(hostTiming.hostTime * 10) % 6;
   M_DrawTransPic(
     54,
     32 + m_main_cursor * 20,
@@ -333,7 +333,7 @@ function M_SinglePlayer_Draw() {
     M_Print(74, 98, "MAPS");
   }
 
-  const f = Math.floor(host_timing.host_time * 10) % 6;
+  const f = Math.floor(hostTiming.hostTime * 10) % 6;
   M_DrawTransPic(
     54,
     32 + m_singleplayer_cursor * 20,

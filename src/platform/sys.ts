@@ -434,7 +434,7 @@ let _clockOverride: ClockFn | null = null;
 /**
  * Makes Sys_FloatTime and Sys_DoubleTime return fn() (seconds) instead of the
  * wall clock; null restores the wall clock. A lockstep driver keeps its own
- * time and passes the matching frame time to Host_Frame.
+ * time and passes the matching frame time to hostFrame.
  */
 export function Sys_SetClockOverride(fn: ClockFn | null): void {
   if (fn !== null && typeof fn !== "function") {

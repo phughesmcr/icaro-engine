@@ -4,7 +4,7 @@
 // to Con_DPrintf, and SV_Move keeps C's by-value trace semantics.
 import { assert, assertEqual } from "../../support/assert.js";
 import * as common from "../../../src/core/common/common.ts";
-import { server_context } from "../../../src/core/host/server_context.ts";
+import { serverContext } from "../../../src/core/host/server_context.ts";
 import { CONTENTS_EMPTY } from "../../../src/core/model/bspfile.ts";
 import { prInitBuiltins } from "../../../src/core/server/pr_cmds.ts";
 import {
@@ -69,7 +69,7 @@ function saveVM() {
     prStringsData: qcvm.prStringsData,
     prXfunction: qcvm.prXfunction,
     prXstatement: qcvm.prXstatement,
-    progs_sv: server_context.sv,
+    progs_sv: serverContext.sv,
     svFields: Object.assign({}, sv),
   };
 
@@ -86,7 +86,7 @@ function saveVM() {
     qcvm.prXfunction = saved.prXfunction;
     qcvm.prXstatement = saved.prXstatement;
     Object.assign(sv, saved.svFields);
-    server_context.sv = saved.progs_sv;
+    serverContext.sv = saved.progs_sv;
   };
 }
 
@@ -113,7 +113,7 @@ function setupWorld(numEdicts) {
   sv.models[1] = worldmodel;
   sv.worldmodel = worldmodel;
   sv.time = 1;
-  server_context.sv = sv;
+  serverContext.sv = sv;
   svClearWorld();
 }
 
@@ -124,12 +124,12 @@ function setupGlobals() {
   prSetStringsData(new TextEncoder().encode("\0test_fn\0"));
 }
 
-// Runs action and returns the Host_Error message it raised, or null
+// Runs action and returns the hostError message it raised, or null
 function hostErrorOf(action) {
   const sentinel = new Error("Host_Error sentinel");
   let message = null;
-  const old = server_context.Host_Error;
-  server_context.Host_Error = (m) => {
+  const old = serverContext.hostError;
+  serverContext.hostError = (m) => {
     message = m;
     throw sentinel;
   };
@@ -141,7 +141,7 @@ function hostErrorOf(action) {
       throw e;
     }
   } finally {
-    server_context.Host_Error = old;
+    serverContext.hostError = old;
   }
 
   return message;
@@ -541,11 +541,11 @@ Deno.test("SV_Move returns its own trace, clipped to the nearest entity", () => 
   }
 });
 
-// Save and restore every sv field a test may change (Host_ShutdownServer
+// Save and restore every sv field a test may change (hostShutdownServer
 // replaces them all).
 function withSavedServer(fn) {
   const saved = Object.assign({}, sv);
-  const oldProgsSV = server_context.sv;
+  const oldProgsSV = serverContext.sv;
   const oldClients = svs.clients;
   const oldMaxclients = svs.maxclients;
 
@@ -553,7 +553,7 @@ function withSavedServer(fn) {
     return fn();
   } finally {
     Object.assign(sv, saved);
-    server_context.sv = oldProgsSV;
+    serverContext.sv = oldProgsSV;
     svs.clients = oldClients;
     svs.maxclients = oldMaxclients;
   }
@@ -609,7 +609,7 @@ Deno.test("Room_RunFrame ends the room on any error, shutting the server down", 
     );
     assert(sv.active === false, "the server was shut down");
 
-    // Host_Error has already shut the server down before throwing
+    // hostError has already shut the server down before throwing
     sv.active = true;
     assert(
       Room_RunFrame(() => {

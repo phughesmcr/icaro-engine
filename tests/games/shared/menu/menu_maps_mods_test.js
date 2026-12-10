@@ -30,7 +30,7 @@ import { M_Maps_SetGame } from "../../../../src/games/shared/menu/menu_maps.ts";
 import { quakeMapsMenu } from "../../../../src/games/quake/menu_levels.ts";
 import { keyState } from "../../../../src/core/keys/key_state.ts";
 import { comArgsState } from "../../../../src/core/common/com_args_state.ts";
-import { host_timing } from "../../../../src/core/host/host_state.ts";
+import { hostTiming } from "../../../../src/core/host/host_state.ts";
 import { INPUT_RegisterDriver } from "../../../../src/platform/ports/input_port.ts";
 import {
   TC_BindClient,
@@ -134,7 +134,7 @@ function menuTest(name, fn) {
     if (!hadWindow) globalThis.window = { devicePixelRatio: 1 };
     const oldArgv = comArgsState.comArgv;
     const oldRegistered = comArgsState.registered;
-    const oldRealtime = host_timing.realtime;
+    const oldRealtime = hostTiming.realtime;
     try {
       cmd.cbufInit();
       cmd.cmdInit();
@@ -160,14 +160,14 @@ function menuTest(name, fn) {
       common.comInitArgv(["quake"]);
       comArgsState.registered = new cvar_registry.Cvar("registered", "1");
       comArgsState.registered.value = 1;
-      host_cmd.Host_SetGameSwitcher(() => {});
+      host_cmd.hostSetGameSwitcher(() => {});
       sounds.length = 0;
       await fn();
     } finally {
-      host_cmd.Host_SetGameSwitcher(null);
+      host_cmd.hostSetGameSwitcher(null);
       comArgsState.registered = oldRegistered;
       common.comInitArgv(oldArgv ?? []);
-      host_timing.realtime = oldRealtime;
+      hostTiming.realtime = oldRealtime;
       TC_RestoreState();
       menu_state.m_state = menu_state_ns.m_none;
       keyState.keyDest = input_port.key_game;
@@ -402,7 +402,7 @@ menuTest(
   "typing searches the Levels list, as Ironwail's list box does",
   async () => {
     await mount();
-    host_timing.realtime = 100;
+    hostTiming.realtime = 100;
     cmd.cmdExecuteString("menu_maps");
     type("m1");
     assertEqual(selected(), "m10", "first name with m1 after the cursor");
@@ -429,7 +429,7 @@ menuTest(
 
     type("slip");
     assertEqual(selected(), "e1m1", "titles are searched too");
-    host_timing.realtime += 5;
+    hostTiming.realtime += 5;
     assertEqual(text().includes("Search:"), false, "the search times out");
   },
 );
@@ -565,7 +565,7 @@ function shortRowY(row) {
 
 menuTest("Mods says why a switch would be refused", async () => {
   await mount();
-  host_cmd.Host_SetGameSwitcher(null);
+  host_cmd.hostSetGameSwitcher(null);
   cmd.cmdExecuteString("menu_mods");
   assertEqual(text().includes("restart with -game <dir>"), true, text());
 

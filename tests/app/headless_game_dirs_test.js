@@ -24,7 +24,7 @@ import {
   GD_PAK_PATH,
   GD_PAK_SEQUENCE,
 } from "../../gamedata/game_data.ts";
-import { host_state } from "../../src/core/host/host_state.ts";
+import { hostState } from "../../src/core/host/host_state.ts";
 import { qcvm } from "../../src/core/progs/progs_state.ts";
 import {
   crcInit,
@@ -138,8 +138,8 @@ function makePak(files) {
 }
 
 // A colormap no Quake pak ships, so finding it in host_colormap shows the
-// fixture's gfx/colormap.lmp was mounted when Host_Init loaded it. (Not the
-// palette: VID_Init applies gamma to host_basepal in place.)
+// fixture's gfx/colormap.lmp was mounted when hostInit loaded it. (Not the
+// palette: VID_Init applies gamma to hostBasepal in place.)
 const FIXTURE_COLORMAP = new Uint8Array(64 * 256 + 1);
 for (let i = 0; i < FIXTURE_COLORMAP.length; i++) {
   FIXTURE_COLORMAP[i] = (i * 7 + 3) & 255;
@@ -199,7 +199,7 @@ await Deno.writeTextFile(
   "fixb loose",
 );
 
-// Host_Init runs once per process, so every test shares this host and they
+// hostInit runs once per process, so every test shares this host and they
 // run in order
 await headless_init(contentGame, {
   base: tmp,
@@ -208,10 +208,10 @@ await headless_init(contentGame, {
 });
 
 Deno.test("headless game dirs: mounted before Host_Init", () => {
-  assert(host_state.host_colormap !== null, "no colormap loaded");
+  assert(hostState.hostColormap !== null, "no colormap loaded");
   assert(
-    host_state.host_colormap.length === FIXTURE_COLORMAP.length &&
-      host_state.host_colormap.every((v, i) => v === FIXTURE_COLORMAP[i]),
+    hostState.hostColormap.length === FIXTURE_COLORMAP.length &&
+      hostState.hostColormap.every((v, i) => v === FIXTURE_COLORMAP[i]),
     "Host_Init loaded id1's colormap, not the -game directory's",
   );
 });

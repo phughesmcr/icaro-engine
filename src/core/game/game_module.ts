@@ -87,7 +87,7 @@ export interface MissionPack {
   readonly dir: string;
   /**
    * Its own default.cfg is id's 1996 one, which drops WASD, so the web's
-   * default binds run after it (host.ts Host_ExecFilter)
+   * default binds run after it (host.ts hostExecFilter)
    */
   readonly stockConfig: boolean;
 }
@@ -232,7 +232,7 @@ export interface ClientMenuState {
 }
 
 export interface GameClient {
-  /** M_Init (Host_Init's initMenus step) */
+  /** M_Init (hostInit's initMenus step) */
   initMenus(): void;
   /** The HUD's cvars, registered from SCR_Init where gl_screen.c had them */
   initScreen(): void;
@@ -250,7 +250,7 @@ export interface GameClient {
   /** Web-only: the open menu's cursor (the accessibility mirror reads it) */
   menuState(): ClientMenuState;
   /**
-   * Web-only: loads the menus' PNG pictures, once, after Host_Init and before
+   * Web-only: loads the menus' PNG pictures, once, after hostInit and before
    * the first frame. `load` finds a path in the mounted paks and decodes it, or
    * gives null when it is missing or damaged. Only the browser calls this:
    * other hosts can't decode a PNG.
@@ -300,9 +300,9 @@ export interface GameClient {
   // until the engine half of gl_screen.ts moves into core (phase 4D).
   /** SCR_UpdateScreen */
   updateScreen(): void;
-  /** SCR_BeginLoadingPlaque */
+  /** scrBeginLoadingPlaque */
   beginLoadingPlaque(): void;
-  /** SCR_EndLoadingPlaque */
+  /** scrEndLoadingPlaque */
   endLoadingPlaque(): void;
   /** SCR_ModalMessage */
   modalMessage(text: string, callback: (yes: boolean) => void): void;

@@ -59,7 +59,7 @@ cmd.cbufInit();
 
 cmd.cmdInit();
 
-host_cmd.Host_InitCommands(quakeGame);
+host_cmd.hostInitCommands(quakeGame);
 
 // a command that records its arguments
 const ran = [];

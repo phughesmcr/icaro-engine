@@ -38,7 +38,7 @@ const ROOM_GAME_OPTIONS: readonly (keyof RoomOptions)[] = [
 /**
  * menu.c M_GameOptions_Key sets coop, teamplay, skill, fraglimit and timelimit
  * before "map". Same here. Only the options given are touched; with none, the
- * room is exactly as before. Host_InitLocal never runs in the dedicated room,
+ * room is exactly as before. hostInitLocal never runs in the dedicated room,
  * so register any it hasn't, or cvarSetValue finds nothing.
  */
 export function Room_ApplyGameOptions(options: RoomOptions): void {
@@ -72,7 +72,7 @@ export function Room_ExitRuleValues(
  * non-zero samelevel that way). A co-op room plays through the episode, so
  * both are 0 there, as in a C co-op game. QuakeC reads them with cvar(), which
  * goes through the cvar list; the dedicated room never registers them in
- * Host_InitLocal, so register them first.
+ * hostInitLocal, so register them first.
  */
 export function Room_ApplyExitRules(options: RoomOptions): void {
   const coopRoom = options.coop === 1;

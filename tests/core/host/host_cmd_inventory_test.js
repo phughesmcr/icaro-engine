@@ -4,7 +4,7 @@
 // host.c.
 
 import { assertEqual } from "../../support/assert.js";
-import { server_context } from "../../../src/core/host/server_context.ts";
+import { serverContext } from "../../../src/core/host/server_context.ts";
 import { qcvm } from "../../../src/core/progs/progs_state.ts";
 const common = await import("../../../src/core/common/common.ts");
 const { quakeContent } = await import("../../../src/games/quake/content.ts");
@@ -49,7 +49,7 @@ function output(fn) {
 cmd.cbufInit();
 cmd.cmdInit();
 zone.memoryInit();
-host_cmd.Host_InitCommands(quakeGame);
+host_cmd.hostInitCommands(quakeGame);
 
 Deno.test("sv_gravity, sv_friction and sv_maxspeed are server cvars and announce changes", () => {
   const announced = [];
@@ -110,7 +110,7 @@ Deno.test("version, flush and mcache are registered as in C", () => {
 });
 
 Deno.test("the view* commands step a viewthing through its model frames", () => {
-  const oldProgsSV = server_context.sv;
+  const oldProgsSV = serverContext.sv;
   const oldStrings = qcvm.prStringsData;
   const oldNumEdicts = server.sv.numEdicts;
   const oldPrecache = client.cl.modelPrecache[3];
@@ -129,7 +129,7 @@ Deno.test("the view* commands step a viewthing through its model frames", () => 
     const edicts = [{ v: { classname: 1 } }, {
       v: { classname: 8, modelindex: 3, frame: 0 },
     }];
-    server_context.sv = { edicts: edicts, maxEdicts: 2 };
+    serverContext.sv = { edicts: edicts, maxEdicts: 2 };
     server.sv.numEdicts = 2;
     const frames = ["stand1", "stand2", "run1"].map((name) => ({ name: name }));
     client.cl.modelPrecache[3] = {
@@ -202,7 +202,7 @@ Deno.test("the view* commands step a viewthing through its model frames", () => 
     );
     assertEqual(thing.v.frame, 1, "frame still steps");
   } finally {
-    server_context.sv = oldProgsSV;
+    serverContext.sv = oldProgsSV;
     progs.prSetStringsData(oldStrings);
     server.sv.numEdicts = oldNumEdicts;
     client.cl.modelPrecache[3] = oldPrecache;
@@ -218,13 +218,13 @@ Deno.test("host_speeds prints the frame timings each frame (host.c _Host_Frame)"
     // 0.1 s frames pass _Host_FilterTime, so each call runs a whole frame
     cvar.cvarSet("host_speeds", "0");
     // the first frame may print "Using renderer/network isolation."
-    output(() => host.Host_Frame(0.1));
-    assertEqual(output(() => host.Host_Frame(0.1)), "", "off: nothing printed");
+    output(() => host.hostFrame(0.1));
+    assertEqual(output(() => host.hostFrame(0.1)), "", "off: nothing printed");
 
     cvar.cvarSet("host_speeds", "1");
     const lines = output(() => {
-      host.Host_Frame(0.1);
-      host.Host_Frame(0.1);
+      host.hostFrame(0.1);
+      host.hostFrame(0.1);
     }).split("\n");
     assertEqual(lines.length, 3, "one line per frame");
     for (const line of lines.slice(0, 2)) {
@@ -253,7 +253,7 @@ Deno.test("serverprofile prints the average frame time every 1000 frames", () =>
   try {
     cvar.cvarSet("serverprofile", "1");
     const out = output(() => {
-      for (let i = 0; i < 1000; i++) host.Host_Frame(0);
+      for (let i = 0; i < 1000; i++) host.hostFrame(0);
     });
     if (/^serverprofile: {2}0 clients +\d+ msec\n$/.test(out) !== true) {
       throw new Error("host.c Host_Frame report, got " + JSON.stringify(out));
@@ -330,11 +330,11 @@ async function withGame(registered, fn) {
   common.comInitArgv(["quake", "-game", "mymod"]);
   comArgsState.registered = new cvar_registry.Cvar("registered", registered);
   comArgsState.registered.value = Number(registered);
-  host_cmd.Host_SetGameSwitcher((dirs) => switches.push(dirs));
+  host_cmd.hostSetGameSwitcher((dirs) => switches.push(dirs));
   try {
     await fn(switches);
   } finally {
-    host_cmd.Host_SetGameSwitcher(null);
+    host_cmd.hostSetGameSwitcher(null);
     comArgsState.registered = oldRegistered;
     common.comInitArgv(argv ?? []);
   }
@@ -459,10 +459,10 @@ Deno.test("game with no argument prints the current game (COM_Game_f)", async ()
 Deno.test("game needs no registered version when the content has none", async () => {
   await withGame("0", () => {
     const shareware = "Mods need the registered version.";
-    assertEqual(host_cmd.Host_GameSwitchRefusal(), shareware, "Quake's");
+    assertEqual(host_cmd.hostGameSwitchRefusal(), shareware, "Quake's");
     try {
       common.comSetContent({ ...quakeContent, registeredPic: null });
-      assertEqual(host_cmd.Host_GameSwitchRefusal(), null, "no picture");
+      assertEqual(host_cmd.hostGameSwitchRefusal(), null, "no picture");
     } finally {
       common.comSetContent(quakeContent);
     }
@@ -483,7 +483,7 @@ Deno.test("game refuses shareware, paths, missing directories and the current ga
     const refused = async (command, message) => {
       printed.length = 0;
       cmd.cmdExecuteString(command, cmd_state.srcCommand);
-      await host_cmd.Host_GameSettled();
+      await host_cmd.hostGameSettled();
       assertEqual(printed.join(""), message, command);
       assertEqual(switches.length, 0, command + ": no switch");
     };
@@ -500,7 +500,7 @@ Deno.test("game refuses shareware, paths, missing directories and the current ga
 
     // Quakespasm-Spiked COM_AddGameDirectory: a directory needs no pak
     cmd.cmdExecuteString("game empty", cmd_state.srcCommand);
-    await host_cmd.Host_GameSettled();
+    await host_cmd.hostGameSettled();
     assertEqual(switches.length, 1, "game empty switches");
   });
 });
@@ -510,7 +510,7 @@ Deno.test("game switches to a directory with a pak0.pak, and back to id1", async
     for (const dir of ["other", "id1"]) {
       printed.length = 0;
       cmd.cmdExecuteString("game " + dir, cmd_state.srcCommand);
-      await host_cmd.Host_GameSettled();
+      await host_cmd.hostGameSettled();
       assertEqual(printed.join(""), `"game" changed to "${dir}"\n`, dir);
     }
     assertEqual(
@@ -526,7 +526,7 @@ Deno.test("a client or a remote server's stuffcmd can't run game", async () => {
     cmd.cbufAddServerText("game other\ngame id1;randmap\n");
     cmd.cbufExecute();
     cmd.cmdExecuteString("game other", cmd_state.srcClient);
-    await host_cmd.Host_GameSettled();
+    await host_cmd.hostGameSettled();
     assertEqual(switches.length, 0, "refused");
     for (
       const name of [
@@ -546,7 +546,7 @@ Deno.test("a client or a remote server's stuffcmd can't run game", async () => {
     // the same line from the player's own command buffer does run
     cmd.cbufAddText("game other\n");
     cmd.cbufExecute();
-    await host_cmd.Host_GameSettled();
+    await host_cmd.hostGameSettled();
     assertEqual(JSON.stringify(switches), '[["other"]]', "the player's own");
   });
 });
@@ -555,7 +555,7 @@ Deno.test("game takes mission packs first, then directories in order (QSS)", asy
   await withGame("1", async (switches) => {
     printed.length = 0;
     cmd.cmdExecuteString("game other empty -mymod id1", cmd_state.srcCommand);
-    await host_cmd.Host_GameSettled();
+    await host_cmd.hostGameSettled();
     assertEqual(printed.join(""), '"game" changed to "mymod;other;empty"\n');
     assertEqual(
       JSON.stringify(switches),

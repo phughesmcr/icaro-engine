@@ -8,7 +8,7 @@ import { COM_SetLooseFileBasePaths } from "../src/core/pak/pak.ts";
 import { comInitArgv } from "../src/core/common/common.ts";
 import { locInit } from "../src/core/common/loc.ts";
 import { cbufInit, cmdInit } from "../src/core/console/cmd.ts";
-import { Host_InitCommands } from "../src/core/host/host_cmd.ts";
+import { hostInitCommands } from "../src/core/host/host_cmd.ts";
 import { quakeGame } from "../src/games/quake/game.ts";
 import { campaign, horde, sv_cheats } from "../src/core/host/host.ts";
 import { cvarRegisterVariable } from "../src/core/console/cvar.ts";
@@ -47,7 +47,7 @@ import {
 import { GD_DATA_DIR, GD_ID1_DIR, GD_MAPS } from "../gamedata/game_data.ts";
 import { TD_Mount } from "./support/test_data.js";
 import { qcvm } from "../src/core/progs/progs_state.ts";
-import { host_timing } from "../src/core/host/host_state.ts";
+import { hostTiming } from "../src/core/host/host_state.ts";
 
 const FRAMES = 300; // 30 seconds of game time at 0.1 s per frame
 
@@ -68,7 +68,7 @@ function initEngine() {
       memoryInit();
       cbufInit();
       cmdInit();
-      Host_InitCommands(quakeGame);
+      hostInitCommands(quakeGame);
       prInit(quakeGame.progs);
       Mod_Init();
       R_InitTextures();
@@ -173,7 +173,7 @@ async function runSeeded(seed) {
     // net_rtclobby.ts tells a spawn by it
     assert(svs.spawncount === spawns + 1, "spawncount counts the spawn");
 
-    host_timing.host_frametime = 0.1;
+    hostTiming.hostFrametime = 0.1;
     // let monsters drop to the floor and start their idle think
     for (let f = 0; f < 10; f++) {
       svClearDatagram();

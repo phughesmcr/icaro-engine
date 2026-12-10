@@ -15,7 +15,7 @@
 //   - hosting: RTCLobby_HostRoom waits for the listen server the caller has
 //     started, then registers it with LOBBY_HOST and keeps that socket open
 //     for joiners' signals and the heartbeat. The room ends (its socket
-//     closes) when Host_ShutdownServer calls RTCLobby_ServerShutdown.
+//     closes) when hostShutdownServer calls RTCLobby_ServerShutdown.
 //
 // Lobby frames are [type:1][length:2 LE][data], one per WebSocket message,
 // as in src/platform/browser/net/net_websocket.ts.
@@ -437,7 +437,7 @@ export function RTCLobby_Init(
   RTC_SetSignaller(rtclobby_signaller);
 
   // A joiner's lobby socket goes with the page; a host's room ends through
-  // Host_PageHide's Host_ShutdownServer
+  // hostPageHide's hostShutdownServer
   if (
     typeof window !== "undefined" &&
     typeof window.addEventListener === "function"
@@ -522,7 +522,7 @@ export async function RTCLobby_HostRoom(
     await _RTCLobby_Wait(RTCLOBBY_POLL_MS);
   }
 
-  // From here Host_ShutdownServer ends this room, lobby or not. The awaits
+  // From here hostShutdownServer ends this room, lobby or not. The awaits
   // below can clear host_armed (RTCLobby_ServerShutdown), but TypeScript
   // keeps this assignment's narrowing across them, so the later checks read
   // it as a boolean.
@@ -659,7 +659,7 @@ function _RTCLobby_EndHost() {
 }
 
 /**
- * Host_ShutdownServer ends the hosted room: its lobby socket closes, which
+ * hostShutdownServer ends the hosted room: its lobby socket closes, which
  * removes the room, and the exit rules it set go back to the C's defaults so
  * a later single-player game isn't affected. Before the room's own map has
  * spawned (the "disconnect" ahead of its "map"), this does nothing.

@@ -21,7 +21,7 @@ const { contentGame } = await import("../../src/app/client_games.ts");
 const { cl, cls } = await import("../../src/core/client/client.ts");
 const { SIGNONS } = await import("../../src/core/host/client_host.ts");
 const { cbufAddText } = await import("../../src/core/console/cmd.ts");
-const { client_host_state } = await import(
+const { clientHostState } = await import(
   "../../src/core/host/client_host.ts"
 );
 const { localServer } = await import("../../src/core/host/local_server.ts");
@@ -101,7 +101,7 @@ Deno.test("a room's server in a Worker keeps its own time and takes joiners the 
   // is started here, as NET_Init would
   assertEqual(rtc.RTC_Init(5), true, "the page's WebRTC driver");
   // The page ends a lobby room through onServerShutdown; count the calls
-  const clhost = client_host_state.host;
+  const clhost = clientHostState.host;
   assert(clhost !== null, "no client host");
   const onServerShutdown = clhost.onServerShutdown;
   let roomEnds = 0;

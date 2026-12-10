@@ -1,7 +1,7 @@
 // host_cmd.ts: cheat arguments and vibrate.
 import { assert, assertEqual, assertThrows } from "../../support/assert.js";
 import { TD_MountBase } from "../../support/test_data.js";
-import { host_state } from "../../../src/core/host/host_state.ts";
+import { hostState } from "../../../src/core/host/host_state.ts";
 import { qcvm } from "../../../src/core/progs/progs_state.ts";
 import { comArgsState } from "../../../src/core/common/com_args_state.ts";
 
@@ -65,7 +65,7 @@ cmd.cmdInit();
 
 zone.memoryInit();
 
-host_cmd.Host_InitCommands(quakeGame);
+host_cmd.hostInitCommands(quakeGame);
 
 function exec(text) {
   printed.length = 0;
@@ -115,7 +115,7 @@ cmd.cbufInit();
 
 cmd.cmdInit();
 
-host_cmd.Host_InitCommands(quakeGame);
+host_cmd.hostInitCommands(quakeGame);
 
 Deno.test("god, notarget and give follow Ironwail on the base's start", async () => {
   const oldState = client.cls.state;
@@ -138,10 +138,10 @@ Deno.test("god, notarget and give follow Ironwail on the base's start", async ()
     c.message.maxsize = c.msgbuf.length;
     c.message.allowoverflow = true;
     c.edict = progs.EDICT_NUM(1);
-    // not a guest (Host_ClientIsGuest): guests get no cheats
+    // not a guest (hostClientIsGuest): guests get no cheats
     c.privileged = true;
-    host_state.host_client = c;
-    host_state.sv_player = c.edict;
+    hostState.hostClient = c;
+    hostState.svPlayer = c.edict;
     const v = c.edict.v;
     const run = (text) =>
       output(() => cmd.cmdExecuteString(text, cmd_state.srcClient));
@@ -221,8 +221,8 @@ Deno.test("god, notarget and give follow Ironwail on the base's start", async ()
     run("give n 11");
     assertEqual(v.currentammo, 9, "other ammo leaves currentammo");
   } finally {
-    host_state.host_client = null;
-    host.Host_ShutdownServer(false);
+    hostState.hostClient = null;
+    host.hostShutdownServer(false);
     client.cls.state = oldState;
   }
 });
@@ -241,7 +241,7 @@ cmd.cbufInit();
 
 cmd.cmdInit();
 
-host_cmd.Host_InitCommands(quakeGame);
+host_cmd.hostInitCommands(quakeGame);
 
 // a command that records its arguments
 const ran = [];
@@ -253,32 +253,32 @@ cmd.cmdAddCommand(
 
 Deno.test("Host_ChatLine keeps MAXCMDLINE and strips the quote only when there is one (Ironwail)", () => {
   assertEqual(
-    host_cmd.Host_ChatLine('me: "hello"', true),
+    host_cmd.hostChatLine('me: "hello"', true),
     'me: "hello\n',
     "closing quote of a quoted message",
   );
   assertEqual(
-    host_cmd.Host_ChatLine("me: hello", true),
+    host_cmd.hostChatLine("me: hello", true),
     "me: hello\n",
     "no closing quote: last character kept",
   );
   assertEqual(
-    host_cmd.Host_ChatLine('me: a"', false),
+    host_cmd.hostChatLine('me: a"', false),
     'me: a"\n',
     "unquoted message keeps its quote",
   );
   assertEqual(
-    host_cmd.Host_ChatLine("me: hi\r\n", false),
+    host_cmd.hostChatLine("me: hi\r\n", false),
     "me: hi\n",
     "CR and LF",
   );
   const long = "me: " + "x".repeat(100);
   assertEqual(
-    host_cmd.Host_ChatLine(long, false),
+    host_cmd.hostChatLine(long, false),
     long + "\n",
     "no 64-byte cut",
   );
-  const tooLong = host_cmd.Host_ChatLine("x".repeat(400), false);
+  const tooLong = host_cmd.hostChatLine("x".repeat(400), false);
   assertEqual(tooLong.length, 255, "MAXCMDLINE - 1");
   assertEqual(tooLong.endsWith("\n"), true, "newline");
 });
@@ -398,7 +398,7 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
       "netname",
     );
 
-    // a broken file is a Host_Error, not a Sys_Error
+    // a broken file is a hostError, not a Sys_Error
     store.set(
       "quake_save_bad",
       store.get("quake_save_t1").replace(/\n\{\n/, "\nx\n"),
@@ -419,16 +419,16 @@ Deno.test("savegame: map strips .bsp, the comment has no newlines, a } in a stri
     c.message.allowoverflow = true;
     c.edict = progs.EDICT_NUM(1);
     c.netconnection = { connecttime: 0 };
-    host_state.host_client = c;
-    host_state.sv_player = c.edict;
+    hostState.hostClient = c;
+    hostState.svPlayer = c.edict;
     cmd.cmdExecuteString("spawn", cmd_state.srcClient);
     const bytes = Array.from(c.message.data.subarray(0, c.message.cursize))
       .join(",");
     const want = [svc_setangle, 21, 64, 0].join(","); // 30 and 90 degrees
     assertEqual(bytes.includes(want), true, "svc_setangle from v_angle");
   } finally {
-    host_state.host_client = null;
-    host.Host_ShutdownServer(false);
+    hostState.hostClient = null;
+    host.hostShutdownServer(false);
     client.cls.state = oldState;
     if (oldNavStorage === undefined) {
       delete navigator.storage;
@@ -502,16 +502,16 @@ Deno.test("game switches on Icaro's base without the registered version", async 
     common.comInitArgv(["quake", "-game", "mygame"]);
     comArgsState.registered = new cvar_registry.Cvar("registered", "0");
     comArgsState.registered.value = 0;
-    host_cmd.Host_SetGameSwitcher((dir) => switches.push(dir));
+    host_cmd.hostSetGameSwitcher((dir) => switches.push(dir));
     assertEqual(pak.COM_BaseIsOwnData(), true, "not id's data");
-    assertEqual(host_cmd.Host_GameSwitchRefusal(), null, "the Mods menu");
+    assertEqual(host_cmd.hostGameSwitchRefusal(), null, "the Mods menu");
     printed.length = 0;
     cmd.cmdExecuteString("game id1", cmd_state.srcCommand);
-    await host_cmd.Host_GameSettled();
+    await host_cmd.hostGameSettled();
     assertEqual(printed.join(""), '"game" changed to "id1"\n', "printed");
     assertEqual(JSON.stringify(switches), "[[]]", "switched");
   } finally {
-    host_cmd.Host_SetGameSwitcher(null);
+    host_cmd.hostSetGameSwitcher(null);
     common.comSetContent(null);
     comArgsState.registered = oldRegistered;
     common.comInitArgv(argv ?? []);
@@ -519,11 +519,11 @@ Deno.test("game switches on Icaro's base without the registered version", async 
 });
 
 Deno.test("rate sets a client's budget within the clamp (QW SV_Rate_f)", () => {
-  const saved = host_state.host_client;
+  const saved = hostState.hostClient;
   const client = new server.Client();
   client.message.data = client.msgbuf;
   client.message.maxsize = client.msgbuf.length;
-  host_state.host_client = client;
+  hostState.hostClient = client;
   try {
     assertEqual(client.rate, SV_RATE_DEFAULT, "default");
     for (
@@ -536,6 +536,6 @@ Deno.test("rate sets a client's budget within the clamp (QW SV_Rate_f)", () => {
     cmd.cmdExecuteString("rate", cmd_state.srcClient);
     assert(client.message.cursize > 0, "asking is answered");
   } finally {
-    host_state.host_client = saved;
+    hostState.hostClient = saved;
   }
 });

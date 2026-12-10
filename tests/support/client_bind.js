@@ -3,7 +3,7 @@
 // a test needs and install it, with Quake's temp entities and profile id,
 // where the engine calls them. Before the GameClient, tests handed menu.ts, sbar.ts and
 // gl_screen.ts their engine state through M_SetExternals, Sbar_SetExternals
-// and SCR_SetExternals; they now set that state (cl, cls, sv, host_timing)
+// and SCR_SetExternals; they now set that state (cl, cls, sv, hostTiming)
 // directly, with TC_Set.
 
 import { game_client_state } from "../../src/core/game/game_client.ts";
@@ -15,11 +15,11 @@ import { quakeTempEntities } from "../../src/games/shared/cl_tent.ts";
 import { qc_services } from "../../src/games/shared/qc_services.ts";
 import { cl, cls } from "../../src/core/client/client.ts";
 import { sv } from "../../src/core/server/server.ts";
-import { host_timing } from "../../src/core/host/host_state.ts";
+import { hostTiming } from "../../src/core/host/host_state.ts";
 import { clState } from "../../src/core/client/cl_state.ts";
 
 const defaults = { ...qc_services };
-const engine = { cl, cls, sv, host_timing };
+const engine = { cl, cls, sv, hostTiming };
 
 /**
  * Installs Quake's GameClient made with `services` over the no-op defaults
@@ -52,8 +52,8 @@ export function TC_Set(obj, fields) {
 const saved = [];
 
 /**
- * Sets fields of client.ts's cl and cls, server.ts's sv and host_timing
- * (`{ cl: {...}, cls: {...}, sv: {...}, host_timing: {...} }`), as the
+ * Sets fields of client.ts's cl and cls, server.ts's sv and hostTiming
+ * (`{ cl: {...}, cls: {...}, sv: {...}, hostTiming: {...} }`), as the
  * removed setters' cl, cls, sv and realtime_get members did, until
  * TC_RestoreState.
  */

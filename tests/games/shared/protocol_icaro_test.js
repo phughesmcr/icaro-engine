@@ -14,9 +14,9 @@
 
 import { assertEqual } from "../../support/assert.js";
 import { TD_Mount } from "../../support/test_data.js";
-import { server_context } from "../../../src/core/host/server_context.ts";
+import { serverContext } from "../../../src/core/host/server_context.ts";
 import { qcvm } from "../../../src/core/progs/progs_state.ts";
-import { host_state } from "../../../src/core/host/host_state.ts";
+import { hostState } from "../../../src/core/host/host_state.ts";
 import {
   MSG_ANGLE_16,
   MSG_ANGLE_8,
@@ -374,7 +374,7 @@ Deno.test("an unknown protocol is a Host_Error, and CL_SetProtocol keeps the rea
   }
 });
 
-/** Throws unless parsing `write` under `protocol` is a Host_Error with `text` */
+/** Throws unless parsing `write` under `protocol` is a hostError with `text` */
 function expectParseError(protocol, write, text, what) {
   let error = null;
   try {
@@ -1107,16 +1107,16 @@ function fillPacket(p, alpha) {
 }
 
 function withServerEdicts(fn) {
-  const oldSV = server_context.sv;
+  const oldSV = serverContext.sv;
   try {
-    server_context.sv = {
+    serverContext.sv = {
       maxEdicts: MAX_EDICTS,
       numEdicts: MAX_EDICTS,
       edicts: prAllocEdicts(64, 105),
     };
     fn();
   } finally {
-    server_context.sv = oldSV;
+    serverContext.sv = oldSV;
   }
 }
 
@@ -1244,8 +1244,8 @@ Deno.test("packet entities send frames above 255 with PE_FRAME2", () => {
 });
 
 Deno.test("ED_Alloc grows sv.edicts past its initial size and ED_Free resets alpha", () => {
-  const oldSV = server_context.sv;
-  const oldSVS = server_context.svs;
+  const oldSV = serverContext.sv;
+  const oldSVS = serverContext.svs;
   try {
     const s = {
       maxEdicts: 2000,
@@ -1253,8 +1253,8 @@ Deno.test("ED_Alloc grows sv.edicts past its initial size and ED_Free resets alp
       time: 0,
       edicts: prAllocEdicts(8, 105),
     };
-    server_context.sv = s;
-    server_context.svs = { maxclients: 1 };
+    serverContext.sv = s;
+    serverContext.svs = { maxclients: 1 };
     let last = null;
     for (let i = 0; i < 1030; i++) last = edAlloc();
     assertEqual(s.numEdicts, 1032, "num_edicts after 1030 allocations");
@@ -1275,8 +1275,8 @@ Deno.test("ED_Alloc grows sv.edicts past its initial size and ED_Free resets alp
     s.maxEdicts = s.numEdicts;
     assertEqual(edAlloc(), last, "the freed edict is reused first");
     let error = null;
-    const oldHostError = server_context.Host_Error;
-    server_context.Host_Error = (m) => {
+    const oldHostError = serverContext.hostError;
+    serverContext.hostError = (m) => {
       throw new Error(m);
     };
     try {
@@ -1284,7 +1284,7 @@ Deno.test("ED_Alloc grows sv.edicts past its initial size and ED_Free resets alp
     } catch (e) {
       error = e;
     } finally {
-      server_context.Host_Error = oldHostError;
+      serverContext.hostError = oldHostError;
     }
 
     if (
@@ -1295,8 +1295,8 @@ Deno.test("ED_Alloc grows sv.edicts past its initial size and ED_Free resets alp
       );
     }
   } finally {
-    server_context.sv = oldSV;
-    server_context.svs = oldSVS;
+    serverContext.sv = oldSV;
+    serverContext.svs = oldSVS;
   }
 });
 
@@ -1311,7 +1311,7 @@ Deno.test("max_edicts is Ironwail's cvar, with its default and bounds", () => {
 // sounds, clientdata and playerinfo
 
 Deno.test("svc_sound uses SND_LARGEENTITY and SND_LARGESOUND past 8191 and 255", () => {
-  const oldProgsSV = server_context.sv;
+  const oldProgsSV = serverContext.sv;
   const oldPrecache = sv.soundPrecache;
   const oldNum = sv.numEdicts;
   const oldMax = sv.maxEdicts;
@@ -1324,7 +1324,7 @@ Deno.test("svc_sound uses SND_LARGEENTITY and SND_LARGESOUND past 8191 and 255",
   const savedClPrecache = cl.soundPrecache[1300];
 
   try {
-    server_context.sv = sv;
+    serverContext.sv = sv;
     sv.numEdicts = 9001;
     sv.maxEdicts = MAX_EDICTS;
     // svStartSound's lookup stops at the first empty slot
@@ -1356,7 +1356,7 @@ Deno.test("svc_sound uses SND_LARGEENTITY and SND_LARGESOUND past 8191 and 255",
       "parsed sound",
     );
   } finally {
-    server_context.sv = oldProgsSV;
+    serverContext.sv = oldProgsSV;
     sv.soundPrecache = oldPrecache;
     sv.numEdicts = oldNum;
     sv.maxEdicts = oldMax;
@@ -1441,7 +1441,7 @@ function withClientdataProgs(ent, fn) {
     fielddefs: qcvm.prFielddefs,
     globals: qcvm.prGlobalStruct,
     strings: qcvm.prStringsData,
-    player: host_state.sv_player,
+    player: hostState.svPlayer,
     precache: sv.modelPrecache,
   };
   try {
@@ -1449,14 +1449,14 @@ function withClientdataProgs(ent, fn) {
     prSetStringsData(new TextEncoder().encode("\0"));
     qcvm.prGlobalStruct = { serverflags: 0 };
     sv.modelPrecache = [""];
-    host_state.sv_player = ent;
+    hostState.svPlayer = ent;
     fn();
   } finally {
     qcvm.prFielddefs = saved.fielddefs;
     qcvm.prGlobalStruct = saved.globals;
     prSetStringsData(saved.strings);
     sv.modelPrecache = saved.precache;
-    host_state.sv_player = saved.player;
+    hostState.svPlayer = saved.player;
   }
 }
 

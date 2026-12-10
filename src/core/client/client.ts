@@ -98,7 +98,7 @@ export class CShift {
     this.destcolor = new Int32Array(3);
     // C: int percent. Stored in an Int32Array so every write truncates
     // like the C float->int conversion (e.g. V_UpdatePalette's
-    // percent -= host_frametime*150 drops by whole units per frame).
+    // percent -= hostFrametime*150 drops by whole units per frame).
     this._percent = new Int32Array(1); // 0-256
   }
 
@@ -204,7 +204,7 @@ export class ClientStatic {
     this.demodata = null; // Uint8Array for demo file data
     this.demopos = 0; // current read position in demo data
     this.tdLastframe = 0; // to meter out one message a frame
-    this.tdStartframe = 0; // host_framecount at start
+    this.tdStartframe = 0; // hostFramecount at start
     this.tdStarttime = 0; // realtime at second frame of timedemo
 
     // connection information

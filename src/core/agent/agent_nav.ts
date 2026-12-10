@@ -39,7 +39,7 @@ import {
   NAV_LINK_SWIM,
   type NavEnt,
 } from "./nav.ts";
-import { host_timing } from "../host/host_state.ts";
+import { hostTiming } from "../host/host_state.ts";
 import type { Vec3Read } from "../common/mathlib.ts";
 import {
   AGENT_BUTTONS,
@@ -1279,8 +1279,8 @@ async function Agent_CommandNow(input: unknown) {
     // One frame lets it take effect (an impulse rides on the next move)
     if (agent_state.mode === "lockstep") Agent_Tic();
     else {
-      const frame = host_timing.host_framecount;
-      await Agent_WaitFor(() => host_timing.host_framecount !== frame, 1000);
+      const frame = hostTiming.hostFramecount;
+      await Agent_WaitFor(() => hostTiming.hostFramecount !== frame, 1000);
     }
     if (forwarded) await Agent_WaitReply();
   }
@@ -1322,15 +1322,15 @@ function Agent_Forwarding() {
 async function Agent_WaitReply() {
   await Agent_WaitFor(() => Agent_Forwarding() === false, 1000);
   const frames = sv.active === true ? 1 : 3;
-  const frame = host_timing.host_framecount;
+  const frame = hostTiming.hostFramecount;
   await Agent_WaitFor(
-    () => host_timing.host_framecount - frame >= frames,
+    () => hostTiming.hostFramecount - frame >= frames,
     1000,
   );
 }
 
 /**
- * Starts a single-player map at a skill (0 easy to 3 nightmare). Host_Map_f
+ * Starts a single-player map at a skill (0 easy to 3 nightmare). hostMapF
  * closes the console and menu, as in C. With listen (?listen beside ?map=)
  * the game keeps the maxplayers, deathmatch and coop it has, as
  * `-listen <n> +map` does.

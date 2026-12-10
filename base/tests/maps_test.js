@@ -18,10 +18,10 @@ import {
 import { comInitArgv } from "../../src/core/common/common.ts";
 import { locInit } from "../../src/core/common/loc.ts";
 import { cbufInit, cmdInit } from "../../src/core/console/cmd.ts";
-import { Host_InitCommands } from "../../src/core/host/host_cmd.ts";
+import { hostInitCommands } from "../../src/core/host/host_cmd.ts";
 import { campaign, horde, sv_cheats } from "../../src/core/host/host.ts";
 import { cvarRegisterVariable } from "../../src/core/console/cvar.ts";
-import { server_context } from "../../src/core/host/server_context.ts";
+import { serverContext } from "../../src/core/host/server_context.ts";
 import { memoryInit } from "../../src/core/common/zone.ts";
 import { prInit } from "../../src/core/progs/pr_edict.ts";
 import { prGetString } from "../../src/core/progs/progs.ts";
@@ -79,7 +79,7 @@ import {
 import { Mod_Init, R_InitTextures } from "../../src/core/model/model.ts";
 import { Mod_SetLoadClientAssets } from "../../src/core/model/mod_shared.ts";
 import { qcvm } from "../../src/core/progs/progs_state.ts";
-import { host_state, host_timing } from "../../src/core/host/host_state.ts";
+import { hostState, hostTiming } from "../../src/core/host/host_state.ts";
 import * as bspfile from "../../src/core/model/bspfile.ts";
 import { SURF_PLANEBACK } from "../../src/core/model/mod_types.ts";
 import { Base_Build } from "../gen/build.js";
@@ -361,11 +361,11 @@ globalThis.__ICARO_QUIET_LOGS = true;
 console.log = () => {};
 try {
   comInitArgv(["base_maps_test"]);
-  server_context.game = stubGame;
+  serverContext.game = stubGame;
   memoryInit();
   cbufInit();
   cmdInit(stubGame.defaultCfg);
-  Host_InitCommands(stubGame);
+  hostInitCommands(stubGame);
   Mod_SetLoadClientAssets(false);
   svs.maxclients = 1;
   svs.maxclientslimit = 1;
@@ -396,7 +396,7 @@ try {
     data: both.buffer,
   });
   COM_AddPack(COM_LoadPackFile("base.pak", pakBytes.buffer.slice(0)));
-  host_timing.host_frametime = 0.05;
+  hostTiming.hostFrametime = 0.05;
 } finally {
   console.log = realLog;
   globalThis.__ICARO_QUIET_LOGS = quiet;
@@ -436,7 +436,7 @@ async function spawn(name) {
   // The client slot is the player: active, a walking slide box
   svs.clients[0].active = true;
   const player = sv.edicts[1];
-  host_state.sv_player = player;
+  hostState.svPlayer = player;
   player.v.solid = SOLID_SLIDEBOX;
   player.v.movetype = MOVETYPE_WALK;
   player.v.flags = 8; // FL_CLIENT

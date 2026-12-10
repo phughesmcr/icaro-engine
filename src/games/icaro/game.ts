@@ -14,8 +14,8 @@ import {
 } from "../../core/console/cmd.ts";
 import { cmdState, srcCommand } from "../../core/console/cmd_state.ts";
 import type { GameModule } from "../../core/game/game_module.ts";
-import { Host_CheatAllowed } from "../../core/host/host_cmd.ts";
-import { host_state } from "../../core/host/host_state.ts";
+import { hostCheatAllowed } from "../../core/host/host_cmd.ts";
+import { hostState } from "../../core/host/host_state.ts";
 import { pr_checkextension } from "../../core/progs/pr_builtins.ts";
 import {
   prInitBuiltins,
@@ -60,9 +60,9 @@ function Give_f() {
     return;
   }
 
-  if (Host_CheatAllowed() === false || cmdArgv(1) !== "h") return;
+  if (hostCheatAllowed() === false || cmdArgv(1) !== "h") return;
 
   const health = parseInt(cmdArgv(2));
   // only a client's command gets here, so there is a player
-  if (health > 0) host_state.sv_player!.v.health = health;
+  if (health > 0) hostState.svPlayer!.v.health = health;
 }

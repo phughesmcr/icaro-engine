@@ -6,7 +6,7 @@
 
 import { Sys_Error } from "../../platform/sys.ts";
 import { net_state } from "./net_state.ts";
-import { server_context } from "../host/server_context.ts";
+import { serverContext } from "../host/server_context.ts";
 import { qsocket_t } from "./net.ts";
 
 /**
@@ -30,7 +30,7 @@ export function NET_NewQSocket(
     return null;
   }
 
-  const svs = server_context.svs;
+  const svs = serverContext.svs;
   if (
     svs !== null &&
     net_state.net_activeconnections + pendingConnections >= svs.maxclients

@@ -571,7 +571,7 @@ export class CvarRegistry {
     }
 
     // johnfitz: keep the initial value for "reset". Ironwail also takes
-    // values set before Host_Init ends (default.cfg) as the default; this
+    // values set before hostInit ends (default.cfg) as the default; this
     // port runs its configs after init, so the default is the value the code
     // registers, taken before a saved value replaces it.
     variable.defaultString = variable.string;

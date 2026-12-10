@@ -2,13 +2,13 @@
 // Web-only addition (mobile roadmap Tier 2 item 14).
 //
 // iOS discards background tabs, so a single-player game is lost when the
-// player switches apps. host_cmd.ts Host_AutoSave writes the game into a
-// reserved save slot when the page is hidden, and Host_MaybeOfferContinue
+// player switches apps. host_cmd.ts hostAutoSave writes the game into a
+// reserved save slot when the page is hidden, and hostMaybeOfferContinue
 // offers to load it on the next page load. This module holds the rules that
 // need no engine state, so they can be tested on their own.
 //
 // The periodic autosave during play is separate: Ironwail's sv_autosave
-// (host.ts Host_CheckAutosave), with its own "autosave/<map>" slot. Neither
+// (host.ts hostCheckAutosave), with its own "autosave/<map>" slot. Neither
 // writes over the other's slot.
 //
 // Rules:

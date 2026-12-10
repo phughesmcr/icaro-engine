@@ -4,7 +4,7 @@
 
 import { cbufAddText } from "../../../core/console/cmd.ts";
 import { conPrintf } from "../../../core/console/console.ts";
-import { host_timing } from "../../../core/host/host_state.ts";
+import { hostTiming } from "../../../core/host/host_state.ts";
 import {
   K_BACKSPACE,
   K_DOWNARROW,
@@ -266,7 +266,7 @@ function M_LanConfig_Draw() {
     M_DrawCharacter(
       basex - 8,
       cursorY,
-      12 + ((Math.floor(host_timing.realtime * 4)) & 1),
+      12 + ((Math.floor(hostTiming.realtime * 4)) & 1),
     );
   }
 
@@ -277,7 +277,7 @@ function M_LanConfig_Draw() {
     M_DrawCharacter(
       basex + 88 + slist_code.length * 8,
       152,
-      10 + ((Math.floor(host_timing.realtime * 4)) & 1),
+      10 + ((Math.floor(hostTiming.realtime * 4)) & 1),
     );
   }
 

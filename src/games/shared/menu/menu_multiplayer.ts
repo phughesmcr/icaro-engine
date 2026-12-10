@@ -1,7 +1,7 @@
 // Origin: WinQuake/menu.c
 // the Multiplayer menu: join a room, start one, or set up the player
 
-import { host_timing } from "../../../core/host/host_state.ts";
+import { hostTiming } from "../../../core/host/host_state.ts";
 import {
   K_DOWNARROW,
   K_ENTER,
@@ -51,7 +51,7 @@ function M_MultiPlayer_Draw() {
     qc_services.Draw_CachePic(menu_game.pics.multiplayer_rows),
   );
 
-  const f = Math.floor(host_timing.host_time * 10) % 6;
+  const f = Math.floor(hostTiming.hostTime * 10) % 6;
   M_DrawTransPic(
     54,
     32 + m_multiplayer_cursor * 20,

@@ -1,8 +1,8 @@
 /**
- * Unwind error classes thrown by `Host_Error` and `Host_EndGame`, allowing
+ * Unwind error classes thrown by `hostError` and `hostEndGame`, allowing
  * catches to distinguish them from arbitrary `Error` instances with
- * `instanceof`. Messages retain their `"Host_Error: "` or `"Host_EndGame: "`
- * prefix and `name` stays `"Error"` so `String(e)` matches `"Error: Host_Error: ..."`.
+ * `instanceof`. Messages retain their `"hostError: "` or `"hostEndGame: "`
+ * prefix and `name` stays `"Error"` so `String(e)` matches `"Error: hostError: ..."`.
  *
  * Origin: Icaro
  *

@@ -65,7 +65,7 @@ async function waitForConsole(page, open) {
  * Types one console command. The backquote key is bound to toggleconsole,
  * which runs from the command buffer on the next frame, so each step waits
  * for the console to open or close before the next key. `closes` is for
- * commands that close the console themselves (map: Host_Map_f).
+ * commands that close the console themselves (map: hostMapF).
  */
 async function consoleCommand(page, text, { closes = false } = {}) {
   await page.keyboard.press("Backquote");

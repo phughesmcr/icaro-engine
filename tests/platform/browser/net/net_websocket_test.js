@@ -23,7 +23,7 @@ const net_framing = await import("../../../../src/platform/net/net_framing.ts");
 const { svReadClientMessage } = await import(
   "../../../../src/core/server/sv_user.ts"
 );
-const { host_state } = await import("../../../../src/core/host/host_state.ts");
+const { hostState } = await import("../../../../src/core/host/host_state.ts");
 const input_port = await import("../../../../src/platform/ports/input_port.ts");
 // keys.ts registers the input port, which sets the key destination
 await import("../../../../src/core/keys/keys.ts");
@@ -353,11 +353,11 @@ function move(sequence, buttons, impulse) {
 
 Deno.test("WS: a server reads every queued move, so an impulse survives", async () => {
   const teardown = setupServer({ maxclients: 4, sockets: 10 });
-  const savedClient = host_state.host_client;
+  const savedClient = hostState.hostClient;
   try {
     const { sock, serverSock } = await connectClient();
     const edict = { v: { v_angle: new Float32Array(3) } };
-    host_state.host_client = {
+    hostState.hostClient = {
       active: true,
       netconnection: serverSock,
       edict,
@@ -378,15 +378,15 @@ Deno.test("WS: a server reads every queued move, so an impulse survives", async 
       1000,
       "both moves queued",
     );
-    assert(svReadClientMessage(host_state.host_client), "client kept");
+    assert(svReadClientMessage(hostState.hostClient), "client kept");
 
     assertEqual(edict.v.impulse, 7, "impulse");
-    assertEqual(host_state.host_client.moveSequence, 2, "newest move");
+    assertEqual(hostState.hostClient.moveSequence, 2, "newest move");
     assertEqual(serverSock.driverdata.pendingMessages.length, 0, "all read");
 
     client.WS_Close(sock);
   } finally {
-    host_state.host_client = savedClient;
+    hostState.hostClient = savedClient;
     await teardown();
   }
 });

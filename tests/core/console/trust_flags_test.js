@@ -153,7 +153,7 @@ await TD_WithBasePak((pak) => headless_init(fixedGame("quake"), { pak }));
 await (await import("../../../src/render/three_renderer.ts"))
   .createThreeRenderer()
   .renderer.init();
-// the startup configs queued by Host_Init run first (they hold a wait)
+// the startup configs queued by hostInit run first (they hold a wait)
 for (let i = 0; i < 10 && !cbufIsEmpty(); i++) headless_frame();
 
 Deno.test("SERVER_OK is on exactly the old cmd_server_allowed names", () => {

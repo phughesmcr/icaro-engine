@@ -1,4 +1,4 @@
-// changelevel to a map that isn't there raises Host_Error before anything
+// changelevel to a map that isn't there raises hostError before anything
 // else, as QuakeSpasm and Ironwail's Host_Changelevel_f do (host_cmd.ts).
 
 import { assert } from "./support/assert.js";

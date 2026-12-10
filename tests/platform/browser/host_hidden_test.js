@@ -45,7 +45,7 @@ Deno.test("HostHidden_ChooseDriver: only a host needs a ticker", () => {
 // A host on a fake clock: animation frames every rafMs (0: none), ticks every
 // HOSTHIDDEN_TICK_MS plus the extra ones asked for, each frame taking
 // frameMs. A tick or animation frame that falls due during a frame waits for
-// it to end. Returns what ran, the game time Host_Frame would have counted
+// it to end. Returns what ran, the game time hostFrame would have counted
 // (it clamps a frame to 100 ms) and the shortest idle time before a tick
 // frame.
 function simulate(st, { rafMs, frameMs = 5, from = 0, ms = 10000 }) {

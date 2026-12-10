@@ -47,7 +47,7 @@ try {
     TD_BasePakBytes(),
   );
   await headless_init(fixedGame("quake"), { pak: tmp + "/id1/pak0.pak" });
-  // Host_Init only queues quake.rc: it runs, with default.cfg, on the first
+  // hostInit only queues quake.rc: it runs, with default.cfg, on the first
   // frames
   for (let i = 0; i < 10; i++) headless_frame();
 } finally {

@@ -1,7 +1,7 @@
 // Custom stats (QC #232 clientstat), server to client, over loopback on
 // Icaro's own base: Ironwail's SV_CalcStats/SV_WriteStats and its "//st" and
 // "//sts" stuffed lines (docs/design/csqc-design-2026-12.md, "Custom stats").
-// Host_Init runs once per process, so this is its own file and its tests run
+// hostInit runs once per process, so this is its own file and its tests run
 // in order.
 
 import { assertEqual } from "./support/assert.js";
@@ -28,7 +28,7 @@ import {
   ev_vector,
 } from "../src/core/progs/pr_comp.ts";
 import { sv, svCustomstats, svs } from "../src/core/server/server.ts";
-import { server_context } from "../src/core/host/server_context.ts";
+import { serverContext } from "../src/core/host/server_context.ts";
 import {
   MAX_CL_STATS,
   STAT_ITEMS,
@@ -257,9 +257,9 @@ Deno.test("custom stats: an entity stat that names no edict is a Host_Error", ()
   const ofs = field("enemy");
   const ints = sv.edicts[1]._intView;
   const oldEnemy = ints[ofs];
-  const oldHostError = server_context.Host_Error;
+  const oldHostError = serverContext.hostError;
   const errors = [];
-  server_context.Host_Error = (message) => {
+  serverContext.hostError = (message) => {
     errors.push(message);
     throw new Error(message);
   };
@@ -269,16 +269,16 @@ Deno.test("custom stats: an entity stat that names no edict is a Host_Error", ()
   try {
     step(2);
   } catch (_) {
-    // the frame ends with the Host_Error
+    // the frame ends with the hostError
   } finally {
-    server_context.Host_Error = oldHostError;
+    serverContext.hostError = oldHostError;
     ints[ofs] = oldEnemy;
     svCustomstats.length = 0;
   }
   assertEqual(errors[0], "NUM_FOR_EDICT: bad pointer", "the error");
 });
 
-// Last: Host_Error ends the game
+// Last: hostError ends the game
 Deno.test("custom stats: an out-of-range stat number is a Host_Error", () => {
   for (
     const [line, name] of [

@@ -44,7 +44,7 @@ import {
   pmove,
 } from "../../../src/core/client/pmove.ts";
 import { clInitPrediction } from "../../../src/core/client/cl_pred.ts";
-import { host_state, host_timing } from "../../../src/core/host/host_state.ts";
+import { hostState, hostTiming } from "../../../src/core/host/host_state.ts";
 
 // A client's usercmd_t is a struct inside client_t in C (server.h), zeroed by
 // svConnectClient's memset, so svClientThink can always read it. A client
@@ -150,8 +150,8 @@ function makeNoclipPlayer(origin) {
 // The view angles used below are multiples of 360 / 65536 degrees, so the
 // msgWriteAngle16 round trip and clQuantizeAngle leave them unchanged.
 function serverFrame(ent, viewangles, move, dt) {
-  host_timing.host_frametime = dt;
-  host_state.sv_player = ent;
+  hostTiming.hostFrametime = dt;
+  hostState.svPlayer = ent;
   hostClient.edict = ent;
   ent.v.v_angle.set(viewangles);
   hostClient.cmd.forwardmove = move[0];
@@ -433,8 +433,8 @@ async function reader() {
       const savedDriver = net.net_drivers[driver];
       const savedData = net_framing.net_message.data;
       const savedMaxsize = net_framing.net_message.maxsize;
-      const savedClient = host_state.host_client;
-      const savedPlayer = host_state.sv_player;
+      const savedClient = hostState.hostClient;
+      const savedPlayer = hostState.svPlayer;
       net.net_drivers[driver] = {
         initialized: true,
         QGetMessage() {
@@ -450,8 +450,8 @@ async function reader() {
       try {
         return svReadClientMessage(client);
       } finally {
-        host_state.host_client = savedClient;
-        host_state.sv_player = savedPlayer;
+        hostState.hostClient = savedClient;
+        hostState.svPlayer = savedPlayer;
         net_framing.net_message.data = savedData;
         net_framing.net_message.maxsize = savedMaxsize;
         net.net_drivers[driver] = savedDriver;
@@ -680,25 +680,25 @@ Deno.test("host_client is the client only while its command runs, and nests", ()
   const host = { name: "host", privileged: false };
   const seen = [];
   cmdAddCommand("ctx_outer", () => {
-    seen.push(host_state.host_client);
+    seen.push(hostState.hostClient);
     // clientcommand from QuakeC, run for another client inside this one's
     svExecuteUserCommand(host, "ctx_inner", true);
-    seen.push(host_state.host_client);
+    seen.push(hostState.hostClient);
   }, CLIENT_OK);
   cmdAddCommand(
     "ctx_inner",
-    () => seen.push(host_state.host_client),
+    () => seen.push(hostState.hostClient),
     CLIENT_OK,
   );
-  const saved = host_state.host_client;
-  host_state.host_client = null;
+  const saved = hostState.hostClient;
+  hostState.hostClient = null;
   try {
     svExecuteUserCommand(guest, "ctx_outer", false);
     assert(seen.length === 3, "ran " + seen.length);
     assert(seen[0] === guest, "outer sees its client");
     assert(seen[1] === host, "clientcommand sees the client it runs for");
     assert(seen[2] === guest, "outer's client is back after clientcommand");
-    assert(host_state.host_client === null, "null after the command");
+    assert(hostState.hostClient === null, "null after the command");
 
     cmdAddCommand("ctx_throw", () => {
       throw new Error("ctx_throw");
@@ -710,9 +710,9 @@ Deno.test("host_client is the client only while its command runs, and nests", ()
       threw = true;
     }
     assert(threw, "the error reaches the caller");
-    assert(host_state.host_client === null, "null after a command throws");
+    assert(hostState.hostClient === null, "null after a command throws");
   } finally {
-    host_state.host_client = saved;
+    hostState.hostClient = saved;
   }
 });
 
@@ -821,14 +821,14 @@ function runMove(msec, forwardmove = 400) {
 
 /**
  * Runs fn(client, modules) with client 0 spawned on the start map and
- * standing still on its floor, host_frametime 0.05
+ * standing still on its floor, hostFrametime 0.05
  */
 async function onStartMap(address, fn) {
   const map = await startMapClient(address);
   const server = await import("../../../src/core/server/server.ts");
   const user = await import("../../../src/core/server/sv_user.ts");
   const phys = await import("../../../src/core/server/sv_phys.ts");
-  const frametime = host_timing.host_frametime;
+  const frametime = hostTiming.hostFrametime;
   try {
     map.connect();
     // the client's signon: PutClientInServer, then the client is spawned
@@ -838,7 +838,7 @@ async function onStartMap(address, fn) {
         Uint8Array.of(clc_stringcmd, ...new TextEncoder().encode(cmd), 0),
       );
     }
-    host_timing.host_frametime = 0.05;
+    hostTiming.hostFrametime = 0.05;
     for (let i = 0; i < 20; i++) {
       user.svRunClients();
       phys.svPhysics();
@@ -847,7 +847,7 @@ async function onStartMap(address, fn) {
     assert((ent.v.flags & server.FL_ONGROUND) !== 0, "not on the floor");
     await fn(map.client, map.queue, { ...server, ...user, ...phys });
   } finally {
-    host_timing.host_frametime = frametime;
+    hostTiming.hostFrametime = frametime;
     map.restore();
   }
 }
@@ -941,7 +941,7 @@ Deno.test("at a 60 Hz tick a 72 Hz client's moves all run, and the tick's length
   await onStartMap("tick60", (client, queue, m) => {
     const tick = 1 / 60;
     const msec = 1000 / 72;
-    host_timing.host_frametime = tick;
+    hostTiming.hostFrametime = tick;
     const clock = m.svMoveClock();
     const start = client.edict.v.origin[0];
     let sequence = 0;
@@ -954,7 +954,7 @@ Deno.test("at a 60 Hz tick a 72 Hz client's moves all run, and the tick's length
       }
       m.svRunClients();
       m.svPhysics();
-      assert(host_timing.host_frametime === tick, "tick length changed");
+      assert(hostTiming.hostFrametime === tick, "tick length changed");
     }
     assert(sequence >= 143, "moves sent in 2 s: " + sequence);
     assertNear(m.svMoveClock() - clock, 2, 1e-9, "the move clock");
@@ -967,7 +967,7 @@ Deno.test("other clients are sent a 72 Hz client's player a tick's movement each
   await onStartMap("tickorigin", (client, queue, m) => {
     const tick = 1 / 60;
     const msec = 1000 / 72;
-    host_timing.host_frametime = tick;
+    hostTiming.hostFrametime = tick;
     let sequence = 0;
     let sent = 0;
     const raw = [];

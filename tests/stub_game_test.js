@@ -22,11 +22,11 @@ import {
   cmdFindCommand,
   cmdInit,
 } from "../src/core/console/cmd.ts";
-import { Host_InitCommands } from "../src/core/host/host_cmd.ts";
+import { hostInitCommands } from "../src/core/host/host_cmd.ts";
 import { campaign, horde, sv_cheats } from "../src/core/host/host.ts";
 import { cvarRegisterVariable } from "../src/core/console/cvar.ts";
-import { server_context } from "../src/core/host/server_context.ts";
-import { client_host_state } from "../src/core/host/client_host.ts";
+import { serverContext } from "../src/core/host/server_context.ts";
+import { clientHostState } from "../src/core/host/client_host.ts";
 import { memoryInit } from "../src/core/common/zone.ts";
 import { prInit } from "../src/core/progs/pr_edict.ts";
 import {
@@ -65,7 +65,7 @@ import {
 import { Mod_Init, R_InitTextures } from "../src/core/model/model.ts";
 import { Mod_SetLoadClientAssets } from "../src/core/model/mod_shared.ts";
 import { qcvm } from "../src/core/progs/progs_state.ts";
-import { host_timing } from "../src/core/host/host_state.ts";
+import { hostTiming } from "../src/core/host/host_state.ts";
 import { GD_BASE_MAPS } from "../gamedata/game_data.ts";
 import { TD_MountBase } from "./support/test_data.js";
 
@@ -273,11 +273,11 @@ Deno.test({
       // server/game_server.ts Host_Init_Server, with the stub game and no
       // network
       comInitArgv(["stub_game_test"]);
-      server_context.game = stubGame;
+      serverContext.game = stubGame;
       memoryInit();
       cbufInit();
       cmdInit(stubGame.defaultCfg);
-      Host_InitCommands(stubGame);
+      hostInitCommands(stubGame);
       Mod_SetLoadClientAssets(false);
       svs.maxclients = 1;
       svs.maxclientslimit = 1;
@@ -299,7 +299,7 @@ Deno.test({
         data: progs.bytes.buffer,
       });
 
-      assert(client_host_state.host === null, "a ClientHost is installed");
+      assert(clientHostState.host === null, "a ClientHost is installed");
       assert(
         cmdFindCommand("stub_game") !== null,
         "Host_InitCommands didn't call the stub's initCommands",
@@ -340,10 +340,10 @@ Deno.test({
         "StartFrame ran " + qcvm.prGlobalsFloat[G_FRAMES] + " times",
       );
 
-      // game_server.ts Host_ServerFrame, without the network
+      // game_server.ts hostServerFrame, without the network
       const FRAMES = 10;
       const t0 = sv.time;
-      host_timing.host_frametime = 0.1;
+      hostTiming.hostFrametime = 0.1;
       for (let f = 0; f < FRAMES; f++) {
         svClearDatagram();
         cbufExecute();
@@ -360,7 +360,7 @@ Deno.test({
         qcvm.prGlobalsFloat[G_FRAMES] === 2 + FRAMES,
         "StartFrame ran " + qcvm.prGlobalsFloat[G_FRAMES] + " times",
       );
-      assert(client_host_state.host === null, "a ClientHost was installed");
+      assert(clientHostState.host === null, "a ClientHost was installed");
     } finally {
       console.log = realLog;
       globalThis.__ICARO_QUIET_LOGS = quiet;

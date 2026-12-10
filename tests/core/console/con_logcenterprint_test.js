@@ -243,7 +243,7 @@ stateTest("svc_centerprint, svc_finale and svc_cutscene are logged", () => {
     scr.Con_ClearLastCenterString();
     con.conClearF();
 
-    msgState.net_message = net_framing.net_message; // Host_Init does this
+    msgState.net_message = net_framing.net_message; // hostInit does this
     net_framing.net_message.data = new Uint8Array(1024);
     net_framing.net_message.maxsize = 1024;
     common.szClear(net_framing.net_message);

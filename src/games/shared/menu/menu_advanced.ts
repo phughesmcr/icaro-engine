@@ -28,7 +28,7 @@ import {
 } from "./menu_cvars.ts";
 import { localServer } from "../../../core/host/local_server.ts";
 import { cl, cls } from "../../../core/client/client.ts";
-import { host_timing } from "../../../core/host/host_state.ts";
+import { hostTiming } from "../../../core/host/host_state.ts";
 import { qc_services } from "../qc_services.ts";
 import {
   m_advanced,
@@ -152,7 +152,7 @@ function M_Advanced_Draw() {
   M_DrawCharacter(
     ADV_CURSOR_X,
     ADV_TOP + m_advanced_cursor * 8,
-    12 + ((Math.floor(host_timing.realtime * 4)) & 1),
+    12 + ((Math.floor(hostTiming.realtime * 4)) & 1),
   );
 }
 
@@ -295,7 +295,7 @@ function M_AdvPage_Draw() {
   M_DrawCharacter(
     ADV_CURSOR_X,
     ADV_TOP + (adv_cursor - adv_scroll) * 8,
-    12 + ((Math.floor(host_timing.realtime * 4)) & 1),
+    12 + ((Math.floor(hostTiming.realtime * 4)) & 1),
   );
 
   // The cursor row's console name, for players who also use the console

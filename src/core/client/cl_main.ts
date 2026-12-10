@@ -144,17 +144,17 @@ import {
   lookstrafe,
 } from "./cl_shared.ts";
 import {
-  Host_ClearMemory,
-  Host_Error,
-  Host_ShutdownServer,
+  hostClearMemory,
+  hostError,
+  hostShutdownServer,
 } from "../host/host.ts";
 import { sv } from "../server/server.ts";
 import { localServer } from "../host/local_server.ts";
 import {
-  SCR_BeginLoadingPlaque,
   SCR_CenterPrint,
-  SCR_EndLoadingPlaque,
   SCR_UpdateZoom,
+  scrBeginLoadingPlaque,
+  scrEndLoadingPlaque,
 } from "../draw/gl_screen.ts";
 import { sStopAllSounds } from "../sound/snd_dma.ts";
 import { CDAudio_Stop } from "../../platform/ports/audio_port.ts";
@@ -203,7 +203,7 @@ export function clClearState(): void {
   clShutdownCSProgs();
 
   if (sv.active === false) {
-    Host_ClearMemory();
+    hostClearMemory();
   }
 
   // Reset client-side prediction state
@@ -327,7 +327,7 @@ let clConnectId = 0;
 
 /**
  * Sends a disconnect message to the server
- * This is also called on Host_Error, so it shouldn't cause any errors
+ * This is also called on hostError, so it shouldn't cause any errors
  * retry (web-only) is a reconnect's own disconnect before it connects again.
  * @see WinQuake/cl_main.c CL_Disconnect
  */
@@ -350,7 +350,7 @@ export function clDisconnect(retry = false): void {
   // Deviation (web-only, no C equivalent; see cl_reconnect.ts): tell a lost
   // connection (the transport died, NET_GetMessage/NET_Send* flagged the
   // socket) from a deliberate disconnect. A lost one is retried; anything
-  // else (the disconnect command, a kick, a new connect, Host_Error on a live
+  // else (the disconnect command, a kick, a new connect, hostError on a live
   // connection) forgets the session so nothing reconnects behind the player.
   const lost = cls.state === ca_connected && cls.demoplayback === false &&
     cls.netcon != null && cls.netcon.lost === true;
@@ -384,15 +384,15 @@ export function clDisconnect(retry = false): void {
 
     cls.state = ca_disconnected;
     if (localServer().active) {
-      Host_ShutdownServer(false);
+      hostShutdownServer(false);
     }
   }
 
   if (lost === true) {
-    // Host_Error, which a lost connection used to reach, did this: a drop
+    // hostError, which a lost connection used to reach, did this: a drop
     // during a map change would otherwise hide the retries behind the
     // loading plaque
-    SCR_EndLoadingPlaque();
+    scrEndLoadingPlaque();
     clrConnectionLost();
   } else if (
     wasConnected === true ||
@@ -417,7 +417,7 @@ export function clDisconnectF(): void {
   clDisconnect();
   clrCancel(); // web-only: also covers a retry waiting after a lost connection
   if (localServer().active) {
-    Host_ShutdownServer(false);
+    hostShutdownServer(false);
   }
 
   // Clear room from browser URL on explicit disconnect
@@ -628,9 +628,9 @@ export function clSignonReply(): void {
       // web-only: wait (briefly) for the level's shaders to compile; with
       // no renderer there is nothing to compile
       if (clState.clRenderer !== null) {
-        clState.clRenderer.session.whenWarm(SCR_EndLoadingPlaque); // allow normal screen updates
+        clState.clRenderer.session.whenWarm(scrEndLoadingPlaque); // allow normal screen updates
       } else {
-        SCR_EndLoadingPlaque();
+        scrEndLoadingPlaque();
       }
       break;
   }
@@ -645,7 +645,7 @@ export function clNextDemo(): void {
     return; // don't play demos
   }
 
-  SCR_BeginLoadingPlaque();
+  scrBeginLoadingPlaque();
 
   if (!cls.demos[cls.demonum] || cls.demonum === MAX_DEMOS) {
     cls.demonum = 0;
@@ -807,7 +807,7 @@ export function clLerpPoint(): number {
   // its entities lerp as a remote one's do (docs/design/server-worker.md).
   if (
     f === 0 || cl_nolerp.value !== 0 || cls.timedemo ||
-    (sv.active && host_timing.host_netinterval === 0)
+    (sv.active && hostTiming.hostNetinterval === 0)
   ) {
     cl.time = cl.mtime[0];
     return 1;
@@ -1785,7 +1785,7 @@ export function clRelinkEntities(): void {
  */
 export function clReadFromServer(): number {
   cl.oldtime = cl.time;
-  cl.time += host_timing.host_frametime;
+  cl.time += hostTiming.hostFrametime;
 
   let ret;
   do {
@@ -1794,7 +1794,7 @@ export function clReadFromServer(): number {
     if (ret === -1) {
       // Deviation (web-only, see cl_reconnect.ts): a connection lost to a
       // remote server (iOS froze the page, Wi-Fi to cellular) is retried
-      // instead of ending in Host_Error. clDisconnect starts the retries.
+      // instead of ending in hostError. clDisconnect starts the retries.
       if (
         cls.netcon != null && cls.netcon.lost === true &&
         !localServer().active &&
@@ -1804,14 +1804,14 @@ export function clReadFromServer(): number {
         return 0;
       }
 
-      Host_Error("CL_ReadFromServer: lost server connection");
+      hostError("CL_ReadFromServer: lost server connection");
     }
 
     if (ret === 0) {
       break;
     }
 
-    cl.lastReceivedMessage = host_timing.realtime;
+    cl.lastReceivedMessage = hostTiming.realtime;
     // web-only: while a signon waits for its map the server sends an
     // unspawned client only nops; a late datagram has no world to go to
     if (ret === 2 && clMapPending() === true) continue;
@@ -1879,7 +1879,7 @@ export function clSendCmd(): void {
   }
 
   if (NET_SendMessage(cls.netcon, cls.message) === -1) {
-    Host_Error("CL_WriteToServer: lost server connection");
+    hostError("CL_WriteToServer: lost server connection");
   }
 
   szClear(cls.message);
@@ -1946,7 +1946,7 @@ export function clInit(): void {
     connect: async (host: string) => {
       const ok = await clEstablishConnection(host, true);
       if (ok === true) {
-        SCR_BeginLoadingPlaque(); // as Host_Reconnect_f does after a connect
+        scrBeginLoadingPlaque(); // as hostReconnectF does after a connect
       }
       return ok;
     },
@@ -2077,7 +2077,7 @@ import {
   INPUT_RegisterPort,
   key_menu,
 } from "../../platform/ports/input_port.ts";
-import { host_timing } from "../host/host_state.ts";
+import { hostTiming } from "../host/host_state.ts";
 import { keyState } from "../keys/key_state.ts";
 
 INPUT_RegisterPort({

@@ -47,7 +47,7 @@ import {
 import { prExecuteProgram } from "../../src/core/progs/pr_exec.ts";
 import { qcvm } from "../../src/core/progs/progs_state.ts";
 import { sv } from "../../src/core/server/server.ts";
-import { server_context } from "../../src/core/host/server_context.ts";
+import { serverContext } from "../../src/core/host/server_context.ts";
 import "../../src/core/server/progdefs.ts";
 import { parm, ProgsWriter } from "../../tests/support/synthetic_progs.js";
 import { arg, median } from "./args.js";
@@ -156,7 +156,7 @@ prInit({
   initProgsBuiltins() {},
   checkextensionCvar: null,
 });
-server_context.sv = sv;
+serverContext.sv = sv;
 prLoadProgs(p.build({ crc: CRC, entityfields: ENTITYFIELDS }));
 sv.edicts = prAllocEdicts(4, ENTITYFIELDS);
 sv.numEdicts = sv.maxEdicts = 4;

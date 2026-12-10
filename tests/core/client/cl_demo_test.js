@@ -47,7 +47,7 @@ const { quakeGame } = await import("../../../src/games/quake/game.ts");
 const client = await import("../../../src/core/client/client.ts");
 const client_host = await import("../../../src/core/host/client_host.ts");
 const { TC_BindClientHost } = await import("../../support/client_host_bind.js");
-// Host_Pause_f reads cls through the ClientHost Host_Init installs
+// hostPauseF reads cls through the ClientHost hostInit installs
 TC_BindClientHost({ clStopPlayback: demo.clStopPlayback });
 common.conSetPrintFunctions(
   (
@@ -59,7 +59,7 @@ common.conSetPrintFunctions(
 zone.memoryInit();
 cmd.cbufInit();
 cmd.cmdInit();
-host_cmd.Host_InitCommands(quakeGame);
+host_cmd.hostInitCommands(quakeGame);
 await import("../../../src/core/pak/pak.ts");
 await import("../../../src/core/server/sv_phys.ts");
 const cl_main = await import("../../../src/core/client/cl_main.ts");
@@ -571,7 +571,7 @@ cmd.cbufInit();
 
 cmd.cmdInit();
 
-host_cmd.Host_InitCommands(quakeGame);
+host_cmd.hostInitCommands(quakeGame);
 
 Deno.test("a demo message with a negative or oversized length is a Host_Error, not a Sys_Error", () => {
   const oldMessage = msgState.net_message;

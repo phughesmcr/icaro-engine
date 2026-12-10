@@ -77,7 +77,7 @@ import {
   Trace,
 } from "./world.ts";
 import { svStartSound } from "./sv_send.ts";
-import { host_timing } from "../host/host_state.ts";
+import { hostTiming } from "../host/host_state.ts";
 import { prGlobalStruct } from "../progs/progs_state.ts";
 import type { Edict } from "../progs/progs.ts";
 import type { Vec3Read, Vec3Write } from "../common/mathlib.ts";
@@ -406,7 +406,7 @@ export function svRunThink(ent: Edict): boolean {
   let thinktime;
 
   thinktime = ent.v.nextthink;
-  if (thinktime <= 0 || thinktime > sv.time + host_timing.host_frametime) {
+  if (thinktime <= 0 || thinktime > sv.time + hostTiming.hostFrametime) {
     return true;
   }
 
@@ -678,7 +678,7 @@ export function svAddGravity(ent: Edict): void {
   }
 
   ent.v.velocity[2] -= entGravity * sv_gravity.value *
-    host_timing.host_frametime;
+    hostTiming.hostFrametime;
 }
 
 // PUSHMOVE
@@ -1084,13 +1084,13 @@ export function svPhysicsPusher(ent: Edict): void {
 
   const thinktime = ent.v.nextthink;
   let movetime: number;
-  if (thinktime < ent.v.ltime + host_timing.host_frametime) {
+  if (thinktime < ent.v.ltime + hostTiming.hostFrametime) {
     movetime = thinktime - ent.v.ltime;
     if (movetime < 0) {
       movetime = 0;
     }
   } else {
-    movetime = host_timing.host_frametime;
+    movetime = hostTiming.hostFrametime;
   }
 
   if (movetime) {
@@ -1391,7 +1391,7 @@ export function svWalkMove(ent: Edict): void {
   vectorCopy(ent.v.origin, oldorg);
   vectorCopy(ent.v.velocity, oldvel);
 
-  let clip = svFlyMove(ent, host_timing.host_frametime, steptrace);
+  let clip = svFlyMove(ent, hostTiming.hostFrametime, steptrace);
 
   if (!(clip & 2)) {
     return; // move didn't block on a step
@@ -1425,7 +1425,7 @@ export function svWalkMove(ent: Edict): void {
   vectorCopy(vec3Origin, upmove);
   vectorCopy(vec3Origin, downmove);
   upmove[2] = STEPSIZE;
-  downmove[2] = -STEPSIZE + oldvel[2] * host_timing.host_frametime;
+  downmove[2] = -STEPSIZE + oldvel[2] * hostTiming.hostFrametime;
 
   // move up
   svPushEntity(ent, upmove); // FIXME: don't link?
@@ -1434,7 +1434,7 @@ export function svWalkMove(ent: Edict): void {
   ent.v.velocity[0] = oldvel[0];
   ent.v.velocity[1] = oldvel[1];
   ent.v.velocity[2] = 0;
-  clip = svFlyMove(ent, host_timing.host_frametime, steptrace);
+  clip = svFlyMove(ent, hostTiming.hostFrametime, steptrace);
 
   // check for stuckness, possibly due to the limited precision of floats
   // in the clipping hulls
@@ -1536,7 +1536,7 @@ export function svPhysicsClient(ent: Edict, num: number): void {
       if (!svRunThink(ent)) {
         return;
       }
-      svFlyMove(ent, host_timing.host_frametime, null);
+      svFlyMove(ent, hostTiming.hostFrametime, null);
       break;
 
     case MOVETYPE_NOCLIP:
@@ -1545,7 +1545,7 @@ export function svPhysicsClient(ent: Edict, num: number): void {
       }
       vectorMA(
         ent.v.origin,
-        host_timing.host_frametime,
+        hostTiming.hostFrametime,
         ent.v.velocity,
         ent.v.origin,
       );
@@ -1660,13 +1660,13 @@ export function svPhysicsNoclip(ent: Edict): void {
 
   vectorMA(
     ent.v.angles,
-    host_timing.host_frametime,
+    hostTiming.hostFrametime,
     ent.v.avelocity,
     ent.v.angles,
   );
   vectorMA(
     ent.v.origin,
-    host_timing.host_frametime,
+    hostTiming.hostFrametime,
     ent.v.velocity,
     ent.v.origin,
   );
@@ -1741,13 +1741,13 @@ export function svPhysicsToss(ent: Edict): void {
   // move angles
   vectorMA(
     ent.v.angles,
-    host_timing.host_frametime,
+    hostTiming.hostFrametime,
     ent.v.avelocity,
     ent.v.angles,
   );
 
   // move origin
-  vectorScale(ent.v.velocity, host_timing.host_frametime, move);
+  vectorScale(ent.v.velocity, hostTiming.hostFrametime, move);
   const trace = svPushEntity(ent, move);
   if (trace.fraction === 1) {
     return;
@@ -1840,7 +1840,7 @@ export function svPhysicsStep(ent: Edict): void {
 
     svAddGravity(ent);
     svCheckVelocity(ent);
-    svFlyMove(ent, host_timing.host_frametime, null);
+    svFlyMove(ent, hostTiming.hostFrametime, null);
     svLinkEdict(ent, true);
 
     if ((ent.v.flags | 0) & FL_ONGROUND) {
@@ -1945,6 +1945,6 @@ export function svPhysics(): void {
   }
 
   if (sv_freezenonclients.value === 0) {
-    sv.time += host_timing.host_frametime;
+    sv.time += hostTiming.hostFrametime;
   }
 }

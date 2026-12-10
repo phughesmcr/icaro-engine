@@ -1,6 +1,6 @@
 // exec runs loose .cfg files (LibreQuake's style_*.cfg, zoom90.cfg, dev.cfg
 // beside its paks), as Ironwail does from id1/. Cmd_Exec_f reads synchronously,
-// so Host_Init loads the loose *.cfg files first (pak.ts
+// so hostInit loads the loose *.cfg files first (pak.ts
 // COM_PreloadLooseConfigs), and the file's commands still run before the rest
 // of the command buffer, as in cmd.c.
 

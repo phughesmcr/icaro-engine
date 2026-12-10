@@ -34,7 +34,7 @@ import {
   qcvm,
   svQcvm,
 } from "../../../src/core/progs/progs_state.ts";
-import { server_context } from "../../../src/core/host/server_context.ts";
+import { serverContext } from "../../../src/core/host/server_context.ts";
 import {
   cvarFindVar,
   cvarRegisterVariable,
@@ -45,7 +45,7 @@ import {
 import { Cvar } from "../../../src/core/console/cvar_registry.ts";
 import { cmdState } from "../../../src/core/console/cmd_state.ts";
 import { pr_checkextension } from "../../../src/core/progs/pr_builtins.ts";
-import { host_state } from "../../../src/core/host/host_state.ts";
+import { hostState } from "../../../src/core/host/host_state.ts";
 import { msgState } from "../../../src/core/common/msg_state.ts";
 import * as net from "../../../src/core/net/net.ts";
 import * as net_framing from "../../../src/platform/net/net_framing.ts";
@@ -65,13 +65,13 @@ common.conSetPrintFunctions(() => {}, () => {});
 /** Loads a server progs for body, with four edicts, and puts back the rest */
 function withServerProgs(data, body) {
   const saved = {
-    sv: server_context.sv,
+    sv: serverContext.sv,
     crc: prProfile.headerCrc,
   };
   try {
     prProfile.headerCrc = CRC;
     prLoadProgs(data);
-    server_context.sv = {
+    serverContext.sv = {
       edicts: prAllocEdicts(4, ENTITYFIELDS),
       numEdicts: 4,
       maxEdicts: 4,
@@ -81,7 +81,7 @@ function withServerProgs(data, body) {
   } finally {
     prSwitchQCVM(null);
     prClearProgs(clQcvm);
-    server_context.sv = saved.sv;
+    serverContext.sv = saved.sv;
     prProfile.headerCrc = saved.crc;
   }
 }
@@ -138,7 +138,7 @@ function sendCommand(command) {
     privileged: false,
     edict: EDICT_NUM(1),
   };
-  // host_client is null outside a client's command
+  // hostClient is null outside a client's command
   const restoreServer = SV_TestState({ client: null, sv: { time: 12.5 } });
   try {
     net.net_drivers[0] = { QGetMessage: net_loop.Loop_GetMessage };
@@ -147,7 +147,7 @@ function sendCommand(command) {
     net_framing.net_message.maxsize = net_framing.NET_MAXMESSAGE;
     common.szClear(net_framing.net_message);
     assertEqual(svReadClientMessage(client), true, `${command}: read`);
-    assertEqual(host_state.host_client, null, `${command}: host_client after`);
+    assertEqual(hostState.hostClient, null, `${command}: host_client after`);
   } finally {
     net.net_drivers[0] = saved.driver;
     net_framing.net_message.data = saved.data;

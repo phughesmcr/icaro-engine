@@ -1,4 +1,4 @@
-// Tests for the client half of Host_Init in cl_host.ts. Nothing is mounted
+// Tests for the client half of hostInit in cl_host.ts. Nothing is mounted
 // here, so the search path has no gfx.wad.
 
 import { assert } from "../../support/assert.js";

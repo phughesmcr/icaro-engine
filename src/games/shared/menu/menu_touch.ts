@@ -13,7 +13,7 @@ import {
 } from "../../../platform/ports/input_port.ts";
 import { m_pitch } from "../../../core/client/cl_main.ts";
 import { cvarSetValue, cvarVariableValue } from "../../../core/console/cvar.ts";
-import { host_timing } from "../../../core/host/host_state.ts";
+import { hostTiming } from "../../../core/host/host_state.ts";
 import { qc_services } from "../qc_services.ts";
 import {
   M_OnOff,
@@ -291,7 +291,7 @@ function M_Touch_Draw() {
   M_DrawCharacter(
     200,
     TOUCH_TOP + m_touch_cursor * 8,
-    12 + ((Math.floor(host_timing.realtime * 4)) & 1),
+    12 + ((Math.floor(hostTiming.realtime * 4)) & 1),
   );
 }
 

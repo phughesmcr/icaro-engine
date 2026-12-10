@@ -205,8 +205,8 @@ import {
   NET_SendUnreliableMessage,
 } from "../net/net_main.ts";
 import { net_state } from "../net/net_state.ts";
-import { server_context } from "../host/server_context.ts";
-import { ca_dedicated, client_host_state } from "../host/client_host.ts";
+import { serverContext } from "../host/server_context.ts";
+import { ca_dedicated, clientHostState } from "../host/client_host.ts";
 import { svClearDatagramMarks, svCopyServerDatagram } from "./sv_send.ts";
 import { COM_LoadFile } from "../pak/pak.ts";
 import { dotProduct, vectorAdd, vectorCopy } from "../common/mathlib.ts";
@@ -264,7 +264,7 @@ import {
   svAntilagRecordPlayer,
   svAntilagRecordTick,
 } from "./sv_antilag.ts";
-import { host_state, host_timing } from "../host/host_state.ts";
+import { hostState, hostTiming } from "../host/host_state.ts";
 import { Perf_Mark, Perf_Measure } from "../../platform/perf_marks.ts";
 import { prGlobalStruct, qcvm } from "../progs/progs_state.ts";
 import { comArgsState } from "../common/com_args_state.ts";
@@ -318,7 +318,7 @@ export function svAllocFatPVS(worldmodel: model_t): void {
 export const sv_aim = new Cvar("sv_aim", "1");
 
 // Ironwail host.c: read by SV_SpawnServer, so a change applies from the next
-// map. Deviation: registered in svInit, not Host_InitLocal, and without
+// map. Deviation: registered in svInit, not hostInitLocal, and without
 // Ironwail's Max_Edicts_f callback ("Changes to max_edicts will not take
 // effect until the next time a map is loaded."), as cvar.ts has no callbacks.
 export const max_edicts = new Cvar("max_edicts", "16384"); //johnfitz //ericw -- changed from 2048 to 8192, removed CVAR_ARCHIVE
@@ -340,7 +340,7 @@ export function svInit() {
   cvarRegisterVariable(sv_freezenonclients);
   cvarRegisterVariable(sv_gameplayfix_spawnbeforethinks);
   cvarRegisterVariable(sv_gameplayfix_bouncedownslopes);
-  setPhysicsSoundDefaults(server_context.game);
+  setPhysicsSoundDefaults(serverContext.game);
   cvarRegisterVariable(sv_sound_watersplash);
   cvarRegisterVariable(sv_sound_land);
   cvarRegisterVariable(max_edicts); //johnfitz
@@ -353,15 +353,15 @@ export function svInit() {
 
 R_SetDebugServerHooks({
   getSv: () => sv,
-  getSvPlayer: () => host_state.sv_player,
+  getSvPlayer: () => hostState.svPlayer,
   svFatPVS,
 });
 
-// pr_edict.ts edLoadFromFile reserves signon space through server_context
-server_context.svReserveSignonSpace = svReserveSignonSpace;
+// pr_edict.ts edLoadFromFile reserves signon space through serverContext
+serverContext.svReserveSignonSpace = svReserveSignonSpace;
 
-// sv_user.ts svRunClients drops a client through server_context
-server_context.svDropClient = svDropClient;
+// sv_user.ts svRunClients drops a client through serverContext
+serverContext.svDropClient = svDropClient;
 
 // CLIENT SPAWNING
 
@@ -390,9 +390,9 @@ export function svSendServerinfo(client: Client): void {
   msgWriteByte(client.message, ICARO_HELLO_MARKER);
   msgWriteShort(client.message, ICARO_REVISION);
   // The game module's profile id. With no module installed (only unit tests;
-  // Host_Init and game_server.ts install one) the id is deliberately "": the
+  // hostInit and game_server.ts install one) the id is deliberately "": the
   // engine names no game, and a client expects "" only when it has none too.
-  const game = server_context.game;
+  const game = serverContext.game;
   msgWriteString(client.message, game !== null ? game.protocolId : "");
   msgWriteByte(client.message, 0); // required capability words: none in use
   // optional capability words: ICAP_OPT_LERPFINISH always, and
@@ -658,7 +658,7 @@ export function svSendClientMessages() {
       // some other message data (name changes, etc) may accumulate
       // between signon stages
       if (!client.sendsignon) {
-        if (host_timing.realtime - client.lastMessage > 5) {
+        if (hostTiming.realtime - client.lastMessage > 5) {
           svSendNop(client);
         }
         continue; // don't send out non-signon messages
@@ -721,7 +721,7 @@ export function svSendClientMessages() {
           svRateCharge(client, length);
         }
         szClear(client.message);
-        client.lastMessage = host_timing.realtime;
+        client.lastMessage = hostTiming.realtime;
         if (client.sendsignon === PRESPAWN_FLUSH) {
           client.sendsignon = PRESPAWN_DONE;
         }
@@ -894,7 +894,7 @@ export function svUpdateToReliableMessages() {
       continue;
     }
     // Deviation: Ironwail writes stats from serverinfo on, where
-    // Host_Spawn_f's szClear can drop one it has recorded as sent. Here
+    // hostSpawnF's szClear can drop one it has recorded as sent. Here
     // they wait for "begin". Nothing is written when nothing is registered.
     if (client.spawned && svCustomstats.length > 0) {
       svWriteStats(client);
@@ -1825,7 +1825,7 @@ export function svWriteClientdataToMessage(
 
   // send the current viewpos offset from the view entity
   // C: sv_player, the last client SV_RunClients ran, not ent
-  svSetIdealPitch(host_state.sv_player!);
+  svSetIdealPitch(hostState.svPlayer!);
 
   // a fixangle might get lost in a dropped packet. Oh well.
   if (ent.v.fixangle !== 0) {
@@ -2531,7 +2531,7 @@ function svSendNop(client: Client): void {
   if (NET_SendUnreliableMessage(client.netconnection, _sendNopMsg) === -1) {
     svDropClient(client, true);
   }
-  client.lastMessage = host_timing.realtime;
+  client.lastMessage = hostTiming.realtime;
 }
 
 /** @see WinQuake/sv_main.c SV_CleanupEnts */
@@ -2634,7 +2634,7 @@ export function svModelIndex(name: string): number {
 
 /** The game's player model (C: "progs/player.mdl"), or null without one */
 function svPlayerModel(): string | null {
-  const game = server_context.game;
+  const game = serverContext.game;
   return game !== null ? game.assets.playerModel : null;
 }
 
@@ -2651,9 +2651,9 @@ function svSendReconnect() {
   NET_SendToAll(_sendReconnectMsg, 5);
 
   // sv_main.c: run now, not queued, so the local client draws the loading
-  // plaque while still signed on, before Host_ClearMemory resets signon. It
+  // plaque while still signed on, before hostClearMemory resets signon. It
   // re-tokenizes, so a caller reads no cmdArgv after svSpawnServer
-  const clhost = client_host_state.host;
+  const clhost = clientHostState.host;
   if (clhost !== null && clhost.cls.state !== ca_dedicated) {
     cmdExecuteString("reconnect", srcCommand);
   }
@@ -2695,7 +2695,7 @@ export const SIGNON_SIZE = 31500;
 /** @see QuakeSpasm Quake/sv_main.c SV_AddSignonBuffer */
 function svAddSignonBuffer() {
   if (sv.numSignonBuffers >= MAX_SIGNON_BUFFERS) {
-    server_context.Host_Error("SV_AddSignonBuffer overflow\n");
+    serverContext.hostError("SV_AddSignonBuffer overflow\n");
   }
 
   const sb = new SizeBuf();
@@ -2804,25 +2804,25 @@ export function svSpawnServer(server: string): void {
   if (coop.value) {
     cvarSetValue("deathmatch", 0);
   }
-  server_context.current_skill = (skill.value + 0.5) | 0;
-  if (server_context.current_skill < 0) {
-    server_context.current_skill = 0;
+  serverContext.currentSkill = (skill.value + 0.5) | 0;
+  if (serverContext.currentSkill < 0) {
+    serverContext.currentSkill = 0;
   }
-  if (server_context.current_skill > 3) {
-    server_context.current_skill = 3;
+  if (serverContext.currentSkill > 3) {
+    serverContext.currentSkill = 3;
   }
 
-  cvarSetValue("skill", server_context.current_skill);
+  cvarSetValue("skill", serverContext.currentSkill);
 
   // set up the new server
-  server_context.Host_ClearMemory();
+  serverContext.hostClearMemory();
 
   // clear the server struct
   Object.assign(sv, new (sv.constructor as typeof Server)());
 
   // Ensure progs.ts has references to the canonical server objects
-  server_context.sv = sv;
-  server_context.svs = svs;
+  serverContext.sv = sv;
+  serverContext.svs = svs;
 
   sv.name = server;
   sv.modelname = "maps/" + server + ".bsp";
@@ -2897,9 +2897,9 @@ export function svSpawnServer(server: string): void {
 
   // Neither id's C nor Ironwail checks this, and both run past
   // modelPrecache and localmodels on a map with MAX_MODELS or more
-  // submodels. A Host_Error instead (deliberate deviation).
+  // submodels. A hostError instead (deliberate deviation).
   if (sv.worldmodel.numsubmodels > MAX_MODELS - 1) {
-    server_context.Host_Error(
+    serverContext.hostError(
       "SV_SpawnServer: too many submodels (%d, max = %d)",
       sv.worldmodel.numsubmodels,
       MAX_MODELS - 1,
@@ -2953,7 +2953,7 @@ export function svSpawnServer(server: string): void {
   svSnapshotMovevars();
 
   // run two frames to allow everything to settle
-  host_timing.host_frametime = 0.1;
+  hostTiming.hostFrametime = 0.1;
   svPhysics();
   svPhysics();
 

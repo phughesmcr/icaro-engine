@@ -14,7 +14,7 @@ import { OFS_RETURN } from "./pr_comp.ts";
 import type { DStatement } from "./pr_comp.ts";
 import type { ProgsProfile } from "../game/game_module.ts";
 import { EntVars } from "../server/progdefs.ts";
-import { server_context, SV_Server } from "../host/server_context.ts";
+import { serverContext, svServer } from "../host/server_context.ts";
 import { EdictFieldAccessor, type EdictTable, qcvm } from "./progs_state.ts";
 
 /**
@@ -168,11 +168,11 @@ export function prSetStatements(s: DStatement[]): void {
   qcvm.prCode = code;
 }
 
-// Host_Error lives in host.ts, above core; the VM raises it through
-// server_context (server_context.ts), which host.ts fills. Kept in progs.ts so
+// hostError lives in host.ts, above core; the VM raises it through
+// serverContext (server_context.ts), which host.ts fills. Kept in progs.ts so
 // EDICT_NUM and NUM_FOR_EDICT can use it.
 export function prHostError(error: string): never {
-  server_context.Host_Error(error);
+  serverContext.hostError(error);
   Sys_Error("PR_HostError: Host_Error returned");
 }
 
@@ -381,11 +381,11 @@ export function prStrcmpOfs(a: number, b: number): number {
 /**
  * The active VM's edicts (Ironwail's qcvm->edicts, num_edicts, max_edicts).
  * The server's are server.ts's Server, which core reaches through
- * server_context.
+ * serverContext.
  */
 export function prEdictTable(): EdictTable {
   const table = qcvm.edictTable;
-  return table !== null ? table : SV_Server();
+  return table !== null ? table : svServer();
 }
 
 /** prEdictTable's edicts, for code that runs only once they are allocated */

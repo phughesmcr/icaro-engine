@@ -68,7 +68,7 @@ export const HOSTHIDDEN_TICK_MS = 50;
  * A shown host is stalled when no frame of the animation loop has run for this
  * long, counted from the end of the last one so that a slow frame isn't a
  * stall. With the wait for the next tick, it keeps the gap between frames
- * under the 100 ms that Host_Frame counts in full.
+ * under the 100 ms that hostFrame counts in full.
  */
 export const HOSTSTALL_IDLE_MS = 40;
 

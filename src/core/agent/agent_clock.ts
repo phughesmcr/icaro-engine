@@ -18,7 +18,7 @@ import { srcCommand } from "../console/cmd_state.ts";
 import { cvarFindVar } from "../console/cvar.ts";
 import { type Cvar } from "../console/cvar_registry.ts";
 import { IN_SetAgentDriven } from "../../platform/ports/input_port.ts";
-import { Host_Frame } from "../host/host.ts";
+import { hostFrame } from "../host/host.ts";
 import { conSetAgentHook } from "../console/console.ts";
 import { SCR_SetAgentHook } from "../draw/gl_screen.ts";
 import { scr_state } from "../draw/scr_state.ts";
@@ -115,7 +115,7 @@ export function Agent_StatEvents(): void {
 
 /**
  * mode 'realtime' leaves the game running; 'lockstep' freezes it between
- * Agent_Step calls (src/app/main.ts stops calling Host_Frame) and pins the frame time
+ * Agent_Step calls (src/app/main.ts stops calling hostFrame) and pins the frame time
  * to one tic, so each step tic is exactly 1/72 s of game time.
  */
 export function Agent_Attach(mode: string = "realtime"): AgentMode {
@@ -176,7 +176,7 @@ export function Agent_Tics(): number {
   return agent_state.tics;
 }
 
-// src/app/main.ts skips its own Host_Frame while this is true
+// src/app/main.ts skips its own hostFrame while this is true
 export function Agent_Lockstep(): boolean {
   return agent_state.mode === "lockstep";
 }
@@ -189,7 +189,7 @@ export function Agent_Ready(): boolean {
 // _Host_FilterTime's host_maxfps gate; host_framerate makes the game time
 // exactly one tic regardless.
 export function Agent_Tic(): void {
-  Host_Frame(AGENT_TIC + 1e-6);
+  hostFrame(AGENT_TIC + 1e-6);
   agent_state.tics++;
   Agent_StatEvents();
 }
@@ -226,7 +226,7 @@ export function Agent_Serial<T>(fn: () => Promise<T> | T): Promise<T> {
   return run;
 }
 
-// Longest wait in lockstep, in tics: a load that fails (a Host_Error while
+// Longest wait in lockstep, in tics: a load that fails (a hostError while
 // spawning) gives up after this, not after timeout_ms of frames run as fast
 // as they go, which headless is hundreds of thousands of tics
 const AGENT_WAIT_TICS = 72 * 120;

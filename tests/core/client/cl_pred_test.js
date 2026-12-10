@@ -61,12 +61,12 @@ import {
 } from "../../../src/core/client/cl_pred.ts";
 import { read as readNetplay } from "../../../src/app/dev/netplay.ts";
 import {
-  _Host_FilterTime,
-  _Host_NetFrame,
+  _hostFilterTime,
+  _hostNetFrame,
   host_maxfps,
   host_timescale,
 } from "../../../src/core/host/host.ts";
-import { host_timing } from "../../../src/core/host/host_state.ts";
+import { hostTiming } from "../../../src/core/host/host_state.ts";
 import { keyState } from "../../../src/core/keys/key_state.ts";
 import {
   key_console,
@@ -233,11 +233,11 @@ Deno.test("other players are drawn between the last two snapshots by default", (
 
 Deno.test("a snapshot is stamped with the acknowledged command's send time", () => {
   withClient(() => {
-    const oldRealtime = host_timing.realtime;
+    const oldRealtime = hostTiming.realtime;
     try {
-      host_timing.realtime = 9.9;
+      hostTiming.realtime = 9.9;
       const sequence = forwardCommand(9.9);
-      host_timing.realtime = 10; // 100 ms round trip
+      hostTiming.realtime = 10; // 100 ms round trip
       clAcknowledgeCommand(sequence);
       clSetPlayerInfo(
         1,
@@ -268,7 +268,7 @@ Deno.test("a snapshot is stamped with the acknowledged command's send time", () 
         );
       });
     } finally {
-      host_timing.realtime = oldRealtime;
+      hostTiming.realtime = oldRealtime;
     }
   });
 });
@@ -550,9 +550,9 @@ Deno.test("CL_CalcPing: averages senttime to ack, QW SV_CalcPing style", () => {
   try {
     const cmd = idleCmdClPing();
     // realtime is the ack's arrival time
-    clStoreCommand(cmd, host_timing.realtime - 0.050); // sequence 0
-    clStoreCommand(cmd, host_timing.realtime - 0.040); // sequence 1
-    clStoreCommand(cmd, host_timing.realtime - 0.030); // sequence 2
+    clStoreCommand(cmd, hostTiming.realtime - 0.050); // sequence 0
+    clStoreCommand(cmd, hostTiming.realtime - 0.040); // sequence 1
+    clStoreCommand(cmd, hostTiming.realtime - 0.030); // sequence 2
     assertEqual(clCalcPing(), -1, "no ack yet");
 
     // The ack names move 1, so move 0 is never stamped
@@ -564,20 +564,20 @@ Deno.test("CL_CalcPing: averages senttime to ack, QW SV_CalcPing style", () => {
     );
     assertEqual(
       clGetFrame(1).receivedtime,
-      host_timing.realtime,
+      hostTiming.realtime,
       "command 1 stamped",
     );
     assertEqual(clCalcPing(), 40, "one sample");
 
     // A later datagram acking the same move doesn't restamp it
-    clGetFrame(1).receivedtime = host_timing.realtime - 0.001;
+    clGetFrame(1).receivedtime = hostTiming.realtime - 0.001;
     clAcknowledgeMove(1);
     assertEqual(
       clGetFrame(1).receivedtime,
-      host_timing.realtime - 0.001,
+      hostTiming.realtime - 0.001,
       "not restamped",
     );
-    clGetFrame(1).receivedtime = host_timing.realtime;
+    clGetFrame(1).receivedtime = hostTiming.realtime;
 
     clAcknowledgeMove(2);
     assertEqual(clCalcPing(), 35, "average of 40 and 30 ms");
@@ -590,13 +590,13 @@ Deno.test("CL_CalcPing: QW odd-latency samples are ignored", () => {
   clResetPrediction();
   try {
     const cmd = idleCmdClPing();
-    clStoreCommand(cmd, host_timing.realtime - 2); // sequence 0 counts as acknowledged
-    clStoreCommand(cmd, host_timing.realtime - 1.5);
+    clStoreCommand(cmd, hostTiming.realtime - 2); // sequence 0 counts as acknowledged
+    clStoreCommand(cmd, hostTiming.realtime - 1.5);
     clAcknowledgeMove(1);
-    assertEqual(clGetFrame(1).receivedtime, host_timing.realtime, "stamped");
+    assertEqual(clGetFrame(1).receivedtime, hostTiming.realtime, "stamped");
     assertEqual(clCalcPing(), -1, "over 1 s is dropped");
 
-    clStoreCommand(cmd, host_timing.realtime - 0.020);
+    clStoreCommand(cmd, hostTiming.realtime - 0.020);
     clAcknowledgeMove(2);
     assertEqual(clCalcPing(), 20, "only the sane sample");
   } finally {
@@ -608,8 +608,8 @@ Deno.test("CL_ResetPrediction clears the measurement and the HUD value", () => {
   clResetPrediction();
   try {
     // sequence 0 counts as acknowledged from the start
-    clStoreCommand(idleCmdClPing(), host_timing.realtime - 0.025);
-    clStoreCommand(idleCmdClPing(), host_timing.realtime - 0.025);
+    clStoreCommand(idleCmdClPing(), hostTiming.realtime - 0.025);
+    clStoreCommand(idleCmdClPing(), hostTiming.realtime - 0.025);
     clAcknowledgeMove(1);
     assertEqual(clGetDisplayPing(10), 25, "measured");
 
@@ -723,10 +723,10 @@ function setCvar(v, value) {
 
 // Runs one network frame of dt real seconds and returns the stored msec
 function sendFrame(dt) {
-  _Host_FilterTime(dt);
+  _hostFilterTime(dt);
   cl.movemessages = 0; // clSendMove drops the first two: nothing is sent
   const before = clGetOutgoingSequence();
-  _Host_NetFrame();
+  _hostNetFrame();
   if (clGetOutgoingSequence() === before) {
     throw new Error("no command stored");
   }
@@ -748,7 +748,7 @@ function withConnected(fn) {
     cls.state = ca_connected;
     cls.signon = SIGNONS;
     setCvar(host_maxfps, 0);
-    _Host_FilterTime(1);
+    _hostFilterTime(1);
     fn();
   } finally {
     cls.state = old.state;
@@ -757,7 +757,7 @@ function withConnected(fn) {
     cl.cmd = old.cmd;
     setCvar(host_maxfps, Number(old.maxfps));
     setCvar(host_timescale, Number(old.timescale));
-    _Host_FilterTime(1);
+    _hostFilterTime(1);
     unbind();
   }
 }
@@ -766,15 +766,15 @@ Deno.test("a timescaled hitch is predicted for its whole length, past 255 ms", (
   withConnected(() => {
     setCvar(host_timescale, 4);
     const msec = sendFrame(0.25); // Ironwail adds at most 0.2 real seconds
-    if (host_timing.host_netframetime <= 0.5) {
+    if (hostTiming.hostNetframetime <= 0.5) {
       throw new Error(
-        `tick ${host_timing.host_netframetime}: expected a long scaled tick`,
+        `tick ${hostTiming.hostNetframetime}: expected a long scaled tick`,
       );
     }
     // as the float the server reads (revision 5)
     assertNear(
       msec,
-      Math.fround(host_timing.host_netframetime * 1000),
+      Math.fround(hostTiming.hostNetframetime * 1000),
       0,
       "prediction runs the tick the server runs",
     );
@@ -797,7 +797,7 @@ Deno.test("the predicted command holds the move shorts the server reads", () => 
 
 Deno.test("a command keeps the time its frame drew the others at, or -1", () => {
   withConnected(() => {
-    const realtime = host_timing.realtime;
+    const realtime = hostTiming.realtime;
     try {
       clLerpReset();
       cl.movemessages = 0;
@@ -806,7 +806,7 @@ Deno.test("a command keeps the time its frame drew the others at, or -1", () => 
       assertEqual(none, -1, "not drawn at a render time");
 
       for (let n = 1; n <= 8; n++) {
-        host_timing.realtime = n / 60;
+        hostTiming.realtime = n / 60;
         clLerpAddSnapshot(n, 10 + n / 60);
       }
       assertEqual(clLerpUpdate(true), true, "drawn at a render time");
@@ -817,7 +817,7 @@ Deno.test("a command keeps the time its frame drew the others at, or -1", () => 
       const frame = clGetFrame(clGetOutgoingSequence() - 1);
       assertEqual(frame.viewtime, drawn, "the frame's render time");
     } finally {
-      host_timing.realtime = realtime;
+      hostTiming.realtime = realtime;
       clLerpReset();
     }
   });
@@ -857,9 +857,9 @@ function forwardCommand(senttime) {
 
 Deno.test("an acknowledged move records predicted against server origin", () => {
   withClient(() => {
-    const oldRealtime = host_timing.realtime;
+    const oldRealtime = hostTiming.realtime;
     try {
-      host_timing.realtime = 100;
+      hostTiming.realtime = 100;
       cl.stats[0] = 100; // STAT_HEALTH: the dead aren't predicted
       const since = readNetplay().next;
       const start = [0, 0, 24];
@@ -891,7 +891,7 @@ Deno.test("an acknowledged move records predicted against server origin", () => 
       assertJson(errors[1].predicted, second);
       assertNear(errors[1].error, 5, 1e-4);
     } finally {
-      host_timing.realtime = oldRealtime;
+      hostTiming.realtime = oldRealtime;
     }
   });
 });
@@ -1118,20 +1118,20 @@ const START = [0, 0, 24];
 /** Runs fn with the acknowledged state at START, from a server snapshot */
 function withSnapshot(fn) {
   withClient(() => {
-    const oldRealtime = host_timing.realtime;
-    const oldAccum = host_timing.host_netaccum;
-    const oldInterval = host_timing.host_netinterval;
+    const oldRealtime = hostTiming.realtime;
+    const oldAccum = hostTiming.hostNetaccum;
+    const oldInterval = hostTiming.hostNetinterval;
     try {
-      host_timing.realtime = 100;
-      host_timing.host_netinterval = 0;
+      hostTiming.realtime = 100;
+      hostTiming.hostNetinterval = 0;
       cl.stats[0] = 100;
       clSetServerState(START, [0, 0, 0], true);
       clStoreCommand(idleCmd(), 98); // the baseline's own slot
       fn();
     } finally {
-      host_timing.realtime = oldRealtime;
-      host_timing.host_netaccum = oldAccum;
-      host_timing.host_netinterval = oldInterval;
+      hostTiming.realtime = oldRealtime;
+      hostTiming.hostNetaccum = oldAccum;
+      hostTiming.hostNetinterval = oldInterval;
     }
   });
 }
@@ -1251,7 +1251,7 @@ Deno.test("a correction decays in the view instead of snapping", () => {
     assertNear(records()[0].replay, 4, 1e-3);
     assertNear(records()[0].distance, 0, 1e-3);
 
-    host_timing.realtime += 0.1; // one time constant
+    hostTiming.realtime += 0.1; // one time constant
     clPredictMove();
     assertNear(clSimsmooth[1], -4 / Math.E, 1e-3);
     assertNear(records()[1].replay, 0, 1e-3);
@@ -1424,12 +1424,12 @@ function drawnLift() {
 
 Deno.test("a rider's lift is drawn where the view stands on it", () => {
   withBrush(brushModel(2, 24), pit, () => {
-    const realtime = host_timing.realtime;
-    const accum = host_timing.host_netaccum;
-    const interval = host_timing.host_netinterval;
+    const realtime = hostTiming.realtime;
+    const accum = hostTiming.hostNetaccum;
+    const interval = hostTiming.hostNetinterval;
     try {
-      host_timing.realtime = 100;
-      host_timing.host_netinterval = 0;
+      hostTiming.realtime = 100;
+      hostTiming.hostNetinterval = 0;
       brushMessage(1, 1, onLift(0), [0, 0, 0]);
       brushMessage(2, 1.05, onLift(5), [0, 0, 5]);
       // move 0 is the acknowledged one; halfway between the second and third
@@ -1443,8 +1443,8 @@ Deno.test("a rider's lift is drawn where the view stands on it", () => {
 
       // all three moves, and 7 ms of the next
       for (let seq = 1; seq <= 3; seq++) clGetFrame(seq).senttime = 99;
-      host_timing.host_netinterval = 1 / 72;
-      host_timing.host_netaccum = 0.007;
+      hostTiming.hostNetinterval = 1 / 72;
+      hostTiming.hostNetaccum = 0.007;
       assertNear(drawnLift(), 5 + 100 * 0.049, 0.1);
 
       // not predicting: left where it was linked
@@ -1455,18 +1455,18 @@ Deno.test("a rider's lift is drawn where the view stands on it", () => {
     } finally {
       cl_nopred.value = 0;
       clEntities[2].model = null;
-      host_timing.realtime = realtime;
-      host_timing.host_netaccum = accum;
-      host_timing.host_netinterval = interval;
+      hostTiming.realtime = realtime;
+      hostTiming.hostNetaccum = accum;
+      hostTiming.hostNetinterval = interval;
     }
   });
 });
 
 Deno.test("a lift is drawn with the view against a 20 Hz server", () => {
   withBrush(brushModel(2, 24), pit, () => {
-    const interval = host_timing.host_netinterval;
+    const interval = hostTiming.hostNetinterval;
     try {
-      host_timing.host_netinterval = 0;
+      hostTiming.hostNetinterval = 0;
       for (let n = 0; n <= 6; n++) {
         brushMessage(1, 1 + n * 0.05, onLift(5 * n), [0, 0, 5 * n]);
       }
@@ -1478,7 +1478,7 @@ Deno.test("a lift is drawn with the view against a 20 Hz server", () => {
       assert(drawnLift() > 30, "moved on past the snapshot");
     } finally {
       clEntities[2].model = null;
-      host_timing.host_netinterval = interval;
+      hostTiming.hostNetinterval = interval;
     }
   });
 });

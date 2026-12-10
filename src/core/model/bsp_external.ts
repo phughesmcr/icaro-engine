@@ -19,7 +19,7 @@ import { conDPrintf, conPrintf } from "../common/common.ts";
 import { comSkipPath, comStripExtension } from "../common/path.ts";
 import { COM_FindFile, COM_GameDirName } from "../pak/pak.ts";
 import { COM_EntFileCRCName } from "../pak/pak_format.ts";
-import { server_context } from "../host/server_context.ts";
+import { serverContext } from "../host/server_context.ts";
 import type { CvarDesc } from "../../platform/vid_state.ts";
 import type { texture_t } from "./mod_types.ts";
 import {
@@ -316,7 +316,7 @@ export function loadExternalEntities(
  * remote server have no `sv` and keep the BSP's embedded visibility.
  */
 export function isServerWorld(ctx: BspLoadContext): boolean {
-  const sv = server_context.sv;
+  const sv = serverContext.sv;
   if (sv === null || sv.modelname === "") return false;
   const loadname = comStripExtension(comSkipPath(ctx.mod.name));
   return loadname.toLowerCase() === sv.name.toLowerCase();

@@ -12,14 +12,14 @@ const view = (s, fn, ...args) => s.dev("view", fn, ...args);
 function state(s) {
   return s.eval(async (load) => {
     const { cl, clEntities } = await load("src/core/client/client.ts");
-    const { host_timing } = await load("src/core/host/host_state.ts");
+    const { hostTiming } = await load("src/core/host/host_state.ts");
     const { cvarVariableValue } = await load("src/core/console/cvar.ts");
     const kept = (globalThis.__random ??= Math.random);
     return {
       time: cl.time,
       oldtime: cl.oldtime,
-      realtime: host_timing.realtime,
-      frametime: host_timing.host_frametime,
+      realtime: hostTiming.realtime,
+      frametime: hostTiming.hostFrametime,
       cvars: ["gl_clear", "r_drawviewmodel", "con_notifytime", "scr_showfps"]
         .map(cvarVariableValue),
       syncbases: clEntities.filter((e) => e.syncbase !== 0).length,

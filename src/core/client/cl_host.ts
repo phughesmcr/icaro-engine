@@ -2,7 +2,7 @@
 // Client half of WinQuake/host.c and host_cmd.c (step 6, S2/S3).
 // Makes the ClientHost (client_host.ts): the client init, frame, shutdown and
 // command calls host.ts, host_cmd.ts and cmd.ts make, which the entry point
-// passes to Host_Init, so dedicated servers (server/game_server.ts) do not
+// passes to hostInit, so dedicated servers (server/game_server.ts) do not
 // pull in the client, renderer, or Three.js. Browser-only platform modules are
 // passed in by the entry point (src/app/main.ts) via clHostRegister(), with the
 // game's client half (platform.game: its GameClient and temp entities), which
@@ -74,9 +74,9 @@ import {
 } from "../draw/gl_draw.ts";
 import {
   scr_conscale,
-  SCR_EndLoadingPlaque,
   SCR_Init,
   SCR_UpdateScreen,
+  scrEndLoadingPlaque,
 } from "../draw/gl_screen.ts";
 import { scr_state } from "../draw/scr_state.ts";
 import { R_Efrag_Init } from "../draw/gl_refrag.ts";
@@ -128,7 +128,7 @@ export interface ClientPlatform {
 
 /**
  * Binds the client to the renderer, sound and the game's client half, and
- * returns the ClientHost (client_host.ts) the entry point passes to Host_Init.
+ * returns the ClientHost (client_host.ts) the entry point passes to hostInit.
  * `platform` carries the browser-only modules supplied by src/app/main.ts (or defaults
  * to no-ops when omitted). `platform.renderer` is the Renderer port
  * (docs/design/engine-interfaces.md 2.5), or null for a host that draws nothing
@@ -235,7 +235,7 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
     },
 
     initClient: async ({
-      host_basepal,
+      hostBasepal,
       getRealtime,
       developer,
     }) => {
@@ -248,12 +248,12 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
         0;
       cvarRegisterVariable(vid_dprcap);
       cvarRegisterVariable(vid_vsync);
-      await VID_Init(host_basepal, gammaval > 0 ? gammaval : null);
+      await VID_Init(hostBasepal, gammaval > 0 ? gammaval : null);
 
       // Wire Draw externals before Draw_Init so overlay canvas gets correct size
       Draw_SetExternals({
         vid: vid,
-        host_basepal: host_basepal,
+        hostBasepal,
         d_8to24table: getPaletteTable(),
         Sbar_Changed: game_client_state.client !== null ?
           game_client_state.client.hudChanged :
@@ -357,7 +357,7 @@ export function clHostRegister(platform: ClientPlatform = {}): ClientHost {
     },
 
     endLoadingPlaque: () => {
-      SCR_EndLoadingPlaque();
+      scrEndLoadingPlaque();
     },
 
     onServerShutdown: () => {

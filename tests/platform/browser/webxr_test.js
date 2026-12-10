@@ -1,7 +1,7 @@
 // webxr.ts: entering XR, rendering and the head origin.
 import { assert, assertEqual } from "../../support/assert.js";
 import { withInputDom } from "../../support/fake_input_dom.js";
-import { host_timing } from "../../../src/core/host/host_state.ts";
+import { hostTiming } from "../../../src/core/host/host_state.ts";
 import { keyState } from "../../../src/core/keys/key_state.ts";
 import { r_state } from "../../../src/render/r_state.ts";
 
@@ -1470,7 +1470,7 @@ Deno.test("XR snap turn needs the stick back near centre; smooth turn follows xr
         input.IN_Move({ forwardmove: 0, sidemove: 0, upmove: 0 });
       const yaw = () => cl.viewangles[1];
       const savedYaw = yaw();
-      const savedFrametime = host_timing.host_frametime;
+      const savedFrametime = hostTiming.hostFrametime;
       cl.viewangles[1] = 0;
 
       try {
@@ -1500,7 +1500,7 @@ Deno.test("XR snap turn needs the stick back near centre; smooth turn follows xr
 
         // Smooth turn: 280 deg/s by default
         cvarModule.cvarSet("xr_snapturn", "0");
-        host_timing.host_frametime = 0.01;
+        hostTiming.hostFrametime = 0.01;
         xr.lookX = 1;
         cl.viewangles[1] = 0;
         move();
@@ -1522,7 +1522,7 @@ Deno.test("XR snap turn needs the stick back near centre; smooth turn follows xr
       } finally {
         cvarModule.cvarSet("xr_snapturn", "0");
         cvarModule.cvarSet("xr_turnspeed", "280");
-        host_timing.host_frametime = savedFrametime;
+        hostTiming.hostFrametime = savedFrametime;
         cl.viewangles[1] = savedYaw;
         xr.lookX = 0;
       }

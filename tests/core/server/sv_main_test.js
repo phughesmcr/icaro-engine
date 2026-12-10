@@ -60,8 +60,8 @@ import {
   svStartParticle,
   svStartSound,
 } from "../../../src/core/server/sv_send.ts";
-import { server_context } from "../../../src/core/host/server_context.ts";
-import { host_state } from "../../../src/core/host/host_state.ts";
+import { serverContext } from "../../../src/core/host/server_context.ts";
+import { hostState } from "../../../src/core/host/host_state.ts";
 import { qcvm } from "../../../src/core/progs/progs_state.ts";
 import {
   DATAGRAM_MTU,
@@ -71,10 +71,10 @@ import {
 import { qsocket_t } from "../../../src/core/net/net.ts";
 import { CONTENTS_EMPTY } from "../../../src/core/model/bspfile.ts";
 import {
-  Host_ClearMemory,
-  Host_Error,
-  Host_Shutdown,
-  Host_ShutdownServer,
+  hostClearMemory,
+  hostError,
+  hostShutdown,
+  hostShutdownServer,
 } from "../../../src/core/host/host.ts";
 import { svRunClients } from "../../../src/core/server/sv_user.ts";
 import { SV_TestState } from "../../support/sv_test_state.js";
@@ -88,7 +88,7 @@ Deno.test("sv_aim defaults to 1, autoaim off", () => {
 });
 
 Deno.test("SV_StartSound encodes the source edict index", () => {
-  const oldProgsSV = server_context.sv;
+  const oldProgsSV = serverContext.sv;
   const oldNumEdicts = sv.numEdicts;
   const oldMaxEdicts = sv.maxEdicts;
   const oldSound1 = sv.soundPrecache[1];
@@ -100,7 +100,7 @@ Deno.test("SV_StartSound encodes the source edict index", () => {
   const oldDatagramOverflowed = sv.datagram.overflowed;
 
   try {
-    server_context.sv = sv;
+    serverContext.sv = sv;
     sv.numEdicts = 8;
     sv.maxEdicts = 600;
     sv.soundPrecache[1] = "test/entity.wav";
@@ -132,7 +132,7 @@ Deno.test("SV_StartSound encodes the source edict index", () => {
     assertEqual(data[4], 8, "channel");
     assertEqual(data[5], 1, "sound precache index after a channel");
   } finally {
-    server_context.sv = oldProgsSV;
+    serverContext.sv = oldProgsSV;
     sv.numEdicts = oldNumEdicts;
     sv.maxEdicts = oldMaxEdicts;
     sv.soundPrecache[1] = oldSound1;
@@ -148,7 +148,7 @@ Deno.test("SV_StartSound encodes the source edict index", () => {
 function writeAndReadItems(ent) {
   const msg = new SizeBuf();
   szAlloc(msg, 64);
-  host_state.sv_player = ent;
+  hostState.svPlayer = ent;
   svWriteClientdataToMessage(ent, msg);
 
   const view = new DataView(msg.data.buffer, msg.data.byteOffset, msg.cursize);
@@ -161,7 +161,7 @@ function writeAndReadItems(ent) {
 Deno.test("SV_WriteClientdataToMessage packs an optional items2 field", () => {
   const oldOffset = prExtfields.items2;
   const oldGlobalStruct = qcvm.prGlobalStruct;
-  const oldPlayer = host_state.sv_player;
+  const oldPlayer = hostState.svPlayer;
   const items2Offset = 105;
   const ent = new Edict(1, items2Offset + 1);
 
@@ -187,7 +187,7 @@ Deno.test("SV_WriteClientdataToMessage packs an optional items2 field", () => {
   } finally {
     prExtfields.items2 = oldOffset;
     qcvm.prGlobalStruct = oldGlobalStruct;
-    host_state.sv_player = oldPlayer;
+    hostState.svPlayer = oldPlayer;
   }
 });
 
@@ -195,21 +195,21 @@ Deno.test("SV_WriteClientdataToMessage with a dmg_inflictor that names no edict 
   const oldEdicts = sv.edicts;
   const oldNumEdicts = sv.numEdicts;
   const oldMaxEdicts = sv.maxEdicts;
-  const oldSV = server_context.sv;
-  const oldHostError = server_context.Host_Error;
-  const oldPlayer = host_state.sv_player;
+  const oldSV = serverContext.sv;
+  const oldHostError = serverContext.hostError;
+  const oldPlayer = hostState.svPlayer;
   const errors = [];
   try {
     sv.edicts = prAllocEdicts(2, 105);
     sv.numEdicts = 2;
     sv.maxEdicts = 2;
-    server_context.sv = sv;
-    server_context.Host_Error = (message) => {
+    serverContext.sv = sv;
+    serverContext.hostError = (message) => {
       errors.push(message);
       throw new Error(message);
     };
     const ent = sv.edicts[1];
-    host_state.sv_player = ent;
+    hostState.svPlayer = ent;
     ent.v.dmg_take = 5;
     ent.v.dmg_inflictor = 1 << 20;
     const msg = new SizeBuf();
@@ -217,21 +217,21 @@ Deno.test("SV_WriteClientdataToMessage with a dmg_inflictor that names no edict 
     try {
       svWriteClientdataToMessage(ent, msg);
     } catch (_) {
-      // the Host_Error
+      // the hostError
     }
   } finally {
     sv.edicts = oldEdicts;
     sv.numEdicts = oldNumEdicts;
     sv.maxEdicts = oldMaxEdicts;
-    server_context.sv = oldSV;
-    server_context.Host_Error = oldHostError;
-    host_state.sv_player = oldPlayer;
+    serverContext.sv = oldSV;
+    serverContext.hostError = oldHostError;
+    hostState.svPlayer = oldPlayer;
   }
   assertEqual(errors[0], "bad dmg_inflictor edict number 1048576", "error");
 });
 
 Deno.test("SV_DropClient logs the removal with Sys_Printf, as WinQuake's host.c does", () => {
-  const oldHostClient = host_state.host_client;
+  const oldHostClient = hostState.hostClient;
   const oldClients = svs.clients;
   const oldMaxclients = svs.maxclients;
   const oldConnections = net_state.net_activeconnections;
@@ -255,7 +255,7 @@ Deno.test("SV_DropClient logs the removal with Sys_Printf, as WinQuake's host.c 
     conSetPrintFunctions(null, null);
     svs.clients = oldClients;
     svs.maxclients = oldMaxclients;
-    host_state.host_client = oldHostClient;
+    hostState.hostClient = oldHostClient;
     net_state.net_activeconnections = oldConnections;
   }
 
@@ -285,7 +285,7 @@ function withServer(body) {
   common.conSetPrintFunctions((fmt) => printed.push(fmt), () => {});
 
   const saved = {
-    progs_sv: server_context.sv,
+    progs_sv: serverContext.sv,
     numEdicts: sv.numEdicts,
     maxEdicts: sv.maxEdicts,
     sound1: sv.soundPrecache[1],
@@ -298,7 +298,7 @@ function withServer(body) {
   };
 
   try {
-    server_context.sv = sv;
+    serverContext.sv = sv;
     sv.numEdicts = 8;
     sv.maxEdicts = 600;
     sv.soundPrecache[1] = "test/a.wav";
@@ -311,7 +311,7 @@ function withServer(body) {
     body(new Edict(7, 105), printed);
   } finally {
     svClearDatagram();
-    server_context.sv = saved.progs_sv;
+    serverContext.sv = saved.progs_sv;
     sv.numEdicts = saved.numEdicts;
     sv.maxEdicts = saved.maxEdicts;
     sv.soundPrecache[1] = saved.sound1;
@@ -345,7 +345,7 @@ function clientMsg(used, room) {
   const msg = new SizeBuf();
   szAlloc(msg, used + room);
   msg.maxsize = used + room; // szAlloc rounds small sizes up to 256
-  msg.allowoverflow = false; // as _scdMsg: a bad length check is a Host_Error
+  msg.allowoverflow = false; // as _scdMsg: a bad length check is a hostError
   msg.cursize = used;
   return msg;
 }
@@ -647,11 +647,11 @@ function makeMsg(size) {
   return msg;
 }
 
-// Save and restore every sv field a test may change (Host_ShutdownServer
+// Save and restore every sv field a test may change (hostShutdownServer
 // replaces them all).
 function withSavedServer(fn) {
   const saved = Object.assign({}, sv);
-  const oldProgsSV = server_context.sv;
+  const oldProgsSV = serverContext.sv;
   const oldClients = svs.clients;
   const oldMaxclients = svs.maxclients;
 
@@ -659,7 +659,7 @@ function withSavedServer(fn) {
     return fn();
   } finally {
     Object.assign(sv, saved);
-    server_context.sv = oldProgsSV;
+    serverContext.sv = oldProgsSV;
     svs.clients = oldClients;
     svs.maxclients = oldMaxclients;
   }
@@ -668,7 +668,7 @@ function withSavedServer(fn) {
 Deno.test("SV_WriteEntitiesToClient sends an entity in MAX_ENT_LEAFS leafs even if none is visible", () => {
   withSavedServer(() => {
     const edicts = prAllocEdicts(8, 105);
-    server_context.sv = { maxEdicts: 8, numEdicts: 8, edicts };
+    serverContext.sv = { maxEdicts: 8, numEdicts: 8, edicts };
     sv.numEdicts = 8;
     sv.modelPrecache = ["", "maps/x.bsp", "progs/a.mdl"];
     svs.maxclients = 1;
@@ -767,7 +767,7 @@ Deno.test("SV_WritePlayersToClient sends a player in MAX_ENT_LEAFS leafs even if
 Deno.test("nodrawtoclient and its kin keep an entity or player from a client", () => {
   withSavedServer(() => {
     const edicts = prAllocEdicts(10, 125);
-    server_context.sv = { maxEdicts: 10, numEdicts: 10, edicts };
+    serverContext.sv = { maxEdicts: 10, numEdicts: 10, edicts };
     sv.numEdicts = 10;
     sv.modelPrecache = ["", "progs/player.mdl", "progs/a.mdl"];
     svs.maxclients = 2;
@@ -847,7 +847,7 @@ Deno.test("nodrawtoclient and its kin keep an entity or player from a client", (
 Deno.test("customizeentityforclient hides an entity by returning 0, with self and other put back", () => {
   withSavedServer(() => {
     const edicts = prAllocEdicts(3, 109);
-    server_context.sv = { maxEdicts: 3, numEdicts: 3, edicts };
+    serverContext.sv = { maxEdicts: 3, numEdicts: 3, edicts };
     sv.numEdicts = 3;
     svs.maxclients = 1;
     const savedField = prExtfields.customizeentityforclient;
@@ -931,7 +931,7 @@ Deno.test("SV_FatPVS is sized from the world model, not a fixed MAX_MAP_LEAFS", 
   });
 });
 
-// server_context (src/core/host/server_context.ts) carries the calls that go up
+// serverContext (src/core/host/server_context.ts) carries the calls that go up
 // the server's import graph. Its owners fill it when they load; a slot left
 // at its default raises "not registered" the first time the server needs it
 // (a client dropping, a map change).
@@ -939,14 +939,14 @@ Deno.test("server_context: every slot is its owner's", () => {
   const expected = {
     sv,
     svs,
-    Host_Error,
-    Host_ClearMemory,
-    Host_Shutdown,
-    Host_ShutdownServer,
+    hostError,
+    hostClearMemory,
+    hostShutdown,
+    hostShutdownServer,
     svDropClient,
   };
   for (const [name, value] of Object.entries(expected)) {
-    if (server_context[name] !== value) {
+    if (serverContext[name] !== value) {
       throw new Error(`server_context.${name} is not its owner's`);
     }
   }
@@ -963,12 +963,12 @@ Deno.test("SV_RunClients drops a client whose connection fails through server_co
   const restore = SV_TestState({
     svs: { maxclients: 1, clients: [client] },
   });
-  const oldDrop = server_context.svDropClient;
-  server_context.svDropClient = (_client, crash) => dropped.push(crash);
+  const oldDrop = serverContext.svDropClient;
+  serverContext.svDropClient = (_client, crash) => dropped.push(crash);
   try {
     svRunClients();
   } finally {
-    server_context.svDropClient = oldDrop;
+    serverContext.svDropClient = oldDrop;
     restore();
   }
   if (dropped.length !== 1 || dropped[0] !== false) {
@@ -977,20 +977,20 @@ Deno.test("SV_RunClients drops a client whose connection fails through server_co
 });
 
 Deno.test("sv_main gives the renderer's debug view the server's player", () => {
-  const prev = host_state.sv_player;
+  const prev = hostState.svPlayer;
   const fakePlayer = {
     free: false,
     v: { origin: [0, 0, 0], view_ofs: [0, 0, 22] },
   };
   try {
-    host_state.sv_player = fakePlayer;
+    hostState.svPlayer = fakePlayer;
     assertEqual(
       r_bound.r_debugserver.player(),
       fakePlayer,
       "the DebugServerView returns the active sv_player",
     );
   } finally {
-    host_state.sv_player = prev;
+    hostState.svPlayer = prev;
   }
 });
 

@@ -942,7 +942,7 @@ async function UD_Fill(body: HTMLElement, status: HTMLElement): Promise<void> {
 
   UD_El("h3", "Config", body);
   UD_Button("Export config.cfg", body, async () => {
-    // what Host_WriteConfiguration keeps (host.ts)
+    // what hostWriteConfiguration keeps (host.ts)
     const text = keyWriteBindings() + cvarWriteVariables();
     Storage_SetSetting(storage_port.configKey(), text);
     status.textContent = "config.cfg " + await UD_Export("config.cfg", text);
@@ -1118,7 +1118,7 @@ function UD_OpenLauncher(): void {
   location.href = UD_LauncherURL(location.pathname, location.search);
 }
 
-/** Registers menu_gamedata and menu_launcher (src/app/main.ts, after Host_Init). */
+/** Registers menu_gamedata and menu_launcher (src/app/main.ts, after hostInit). */
 export function UD_Init(): void {
   cmdAddCommand("menu_gamedata", UD_OpenPanel);
   cmdAddCommand("menu_launcher", UD_OpenLauncher);

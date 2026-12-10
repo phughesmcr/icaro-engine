@@ -2,8 +2,8 @@
 // than one: spawn selection and the telefrag. A file of its own because the
 // host needs 16 client slots (play_test.js plays alone). The loopback
 // client is player 0; the others are guests with no connection, spawned as
-// Host_Spawn_f does and moved by svClientThink and svPhysics, so no host
-// frame runs while they are in. Host_Init runs once per process, so the tests
+// hostSpawnF does and moved by svClientThink and svPhysics, so no host
+// frame runs while they are in. hostInit runs once per process, so the tests
 // run in order.
 
 import { assert, assertEqual } from "../../tests/support/assert.js";
@@ -14,7 +14,7 @@ import { headless_init, headless_map } from "../../src/app/headless_host.ts";
 import { contentGame } from "../../src/app/client_games.ts";
 import { cvarSetValue } from "../../src/core/console/cvar.ts";
 import { conSetAgentHook } from "../../src/core/console/console.ts";
-import { host_state } from "../../src/core/host/host_state.ts";
+import { hostState } from "../../src/core/host/host_state.ts";
 import { EDICT_TO_PROG, prGetString } from "../../src/core/progs/progs.ts";
 import { edNewString } from "../../src/core/progs/pr_edict.ts";
 import { prExecuteProgram } from "../../src/core/progs/pr_exec.ts";
@@ -68,7 +68,7 @@ function player(i) {
 }
 
 function run_qc(i, func) {
-  host_state.host_client = svs.clients[i];
+  hostState.hostClient = svs.clients[i];
   qcvm.prGlobalStruct.time = sv.time;
   qcvm.prGlobalStruct.self = EDICT_TO_PROG(player(i));
   prExecuteProgram(func);
@@ -105,7 +105,7 @@ function frames(n, walking = [], yaw = 180) {
     for (let i = 0; i < svs.maxclients; i++) {
       const client = svs.clients[i];
       if (client.active === false) continue;
-      host_state.sv_player = client.edict;
+      hostState.svPlayer = client.edict;
       // the host frame that sends the spawn angles would clear fixangle
       client.edict.v.fixangle = 0;
       client.edict.v.v_angle[1] = yaw;

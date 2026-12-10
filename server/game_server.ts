@@ -25,21 +25,21 @@ import {
 } from "../src/core/common/common.ts";
 import { locInit } from "../src/core/common/loc.ts";
 import { cbufExecute, cbufInit, cmdInit } from "../src/core/console/cmd.ts";
-import { Host_InitCommands } from "../src/core/host/host_cmd.ts";
+import { hostInitCommands } from "../src/core/host/host_cmd.ts";
 import {
   campaign,
   horde,
-  Host_ShutdownServer,
+  hostShutdownServer,
   sv_cheats,
   sys_ticrate,
 } from "../src/core/host/host.ts";
 import {
-  type room_clock_t,
-  Room_ClockStart,
-  Room_NextTickIn,
   ROOM_TICK_DEFAULT,
-  Room_TickLength,
-  Room_TicksDue,
+  type RoomClock,
+  roomClockStart,
+  roomNextTickIn,
+  roomTickLength,
+  roomTicksDue,
 } from "../src/core/host/room_clock.ts";
 import {
   cvarFindVar,
@@ -47,7 +47,7 @@ import {
   cvarSetValue,
 } from "../src/core/console/cvar.ts";
 import { chooseGame, gameContent, games } from "../src/app/games.ts";
-import { server_context } from "../src/core/host/server_context.ts";
+import { serverContext } from "../src/core/host/server_context.ts";
 import { memoryInit } from "../src/core/common/zone.ts";
 import { prInit } from "../src/core/progs/pr_edict.ts";
 import {
@@ -135,7 +135,7 @@ import {
   Room_IsRogue,
 } from "./room_config.ts";
 import type { GameOptionName, GameOptions } from "./room_config.ts";
-import { host_timing } from "../src/core/host/host_state.ts";
+import { hostTiming } from "../src/core/host/host_state.ts";
 import { comArgsState } from "../src/core/common/com_args_state.ts";
 
 /** The game flags that load <basedir>/<name> (comGameDirArgs). */
@@ -254,7 +254,7 @@ export function parseArgs(
     } else if (arg === "-trustproxy") {
       config.trustProxy = true;
     } else if (arg === "-ticrate" && args[i + 1]) {
-      // the tick lengths Room_TickLength takes
+      // the tick lengths roomTickLength takes
       const t = Number(args[++i]);
       if (t >= 0.001 && t <= 0.1) config.ticrate = t;
     } else if (
@@ -366,7 +366,7 @@ export function gameDirectories(
 }
 
 // Globals for game loop
-let host_frametime = 0;
+let hostFrametime = 0;
 let realtime = 0;
 
 // Idle tracking for room servers
@@ -420,7 +420,7 @@ const HEARTBEAT_INTERVAL = 30; // Log every 30 seconds
  * Initialize the game server
  */
 /**
- * Registers the rule cvars Host_InitLocal would (this process never calls it)
+ * Registers the rule cvars hostInitLocal would (this process never calls it)
  * and starts the room in deathmatch, so respawn() doesn't restart the server.
  * QuakeC's cvar() and Cvar_SetValue find only registered cvars. SV_SpawnServer
  * sets deathmatch back to 0 when coop is set.
@@ -469,15 +469,15 @@ async function Host_Init_Server() {
   const gameName = chooseGame();
   Sys_Printf("Game module: %s\n", gameName);
   const game = games[gameName];
-  server_context.game = game;
+  serverContext.game = game;
 
   // Initialize subsystems in order (from host.ts)
   memoryInit();
   cbufInit();
   cmdInit(game.defaultCfg);
-  Host_InitCommands(game); // Register prespawn, spawn, begin commands
+  hostInitCommands(game); // Register prespawn, spawn, begin commands
 
-  // Dedicated: no ClientHost (client_host.ts) is installed, so Host_Map_f
+  // Dedicated: no ClientHost (client_host.ts) is installed, so hostMapF
   // connects no local client, and no client module loads
   // No renderer and no client: models load without client assets
   // (docs/design/engine-interfaces.md 2.2; was r_scene.isDedicated)
@@ -677,18 +677,19 @@ function countActivePlayers() {
 }
 
 /**
- * Run one server tick of `step` seconds: host_frametime is exactly the tick's
- * length, whenever the loop got to run it (Room_TicksDue).
+ * Run one server tick of `step` seconds: hostFrametime is exactly the tick's
+ * length, whenever the loop got to run it (roomTicksDue).
+ * @see WinQuake/host.c Host_ServerFrame
  */
-function Host_ServerFrame(step: number) {
-  host_frametime = step;
+function hostServerFrame(step: number) {
+  hostFrametime = step;
   realtime += step;
 
   // Set frametime for physics modules
-  host_timing.host_frametime = host_frametime;
+  hostTiming.hostFrametime = hostFrametime;
   // host.c Host_FilterTime's realtime: SV_SendClientMessages times its
   // keepalive nops with it
-  host_timing.realtime = realtime;
+  hostTiming.realtime = realtime;
 
   // Heartbeat logging — runs before sv.active check so we can detect
   // whether the game loop is alive even when the server is inactive
@@ -764,7 +765,7 @@ function Host_ServerFrame(step: number) {
 /**
  * Run one server frame and say whether the room must exit.
  *
- * Host_Error (or a failed level change) shuts the server down and nothing
+ * hostError (or a failed level change) shuts the server down and nothing
  * restarts it, so the room exits rather than linger as a dead room.
  *
  * Any other throw (Sys_Error, a JavaScript error) leaves sv.active set
@@ -773,7 +774,7 @@ function Host_ServerFrame(step: number) {
  * deterministic, and restarting the map would carry it into the next level
  * through the spawn parms. In C, Sys_Error quits the program, so the room
  * does the same: it shuts the server down (svc_disconnect to every client)
- * and exits. Host_ShutdownServer( true ) skips each client's own final
+ * and exits. hostShutdownServer( true ) skips each client's own final
  * message; the port's SV_DropClient still runs QuakeC's ClientDisconnect,
  * and if that throws on the broken state the server is marked inactive
  * anyway.
@@ -781,7 +782,7 @@ function Host_ServerFrame(step: number) {
  * frame is injectable for tests.
  */
 export function Room_RunFrame(
-  frame: (step: number) => void = Host_ServerFrame,
+  frame: (step: number) => void = hostServerFrame,
   step = ROOM_TICK_DEFAULT,
 ) {
   const wasActive = sv.active === true;
@@ -791,7 +792,7 @@ export function Room_RunFrame(
     Sys_Printf("Host_ServerFrame error: %s\n", String(error));
     if (sv.active === true) {
       try {
-        Host_ShutdownServer(true);
+        hostShutdownServer(true);
       } catch (shutdownError) {
         Sys_Printf(
           "Host_ServerFrame error: Host_ShutdownServer: %s\n",
@@ -805,8 +806,8 @@ export function Room_RunFrame(
   return wasActive && sv.active !== true;
 }
 
-/** The dedicated server's clock (Room_TicksDue) */
-const room_clock: room_clock_t = { start: 0, step: 0, n: 0, dropped: 0 };
+/** The dedicated server's clock (roomTicksDue) */
+const room_clock: RoomClock = { start: 0, step: 0, n: 0, dropped: 0 };
 
 /**
  * tools/netplay/room_preload.ts, when it is loaded, times each tick through
@@ -822,10 +823,10 @@ type room_tick_timer_t = (run: () => boolean) => () => boolean;
  * has accrued (ROOM_MAX_CATCHUP at most).
  */
 async function runServerLoop() {
-  Room_ClockStart(
+  roomClockStart(
     room_clock,
     Sys_FloatTime(),
-    Room_TickLength(sys_ticrate.value),
+    roomTickLength(sys_ticrate.value),
   );
 
   Sys_Printf(
@@ -841,7 +842,7 @@ async function runServerLoop() {
     if (ticks <= 10 || ticks % 1200 === 0) {
       Sys_Printf("[GameLoop] Tick #%d\n", ticks);
     }
-    return Room_RunFrame(Host_ServerFrame, room_clock.step);
+    return Room_RunFrame(hostServerFrame, room_clock.step);
   };
   const timer = (globalThis as { __ICARO_ROOM_TICK?: room_tick_timer_t })
     .__ICARO_ROOM_TICK;
@@ -849,9 +850,9 @@ async function runServerLoop() {
 
   const wake = () => {
     const now = Sys_FloatTime();
-    const step = Room_TickLength(sys_ticrate.value);
+    const step = roomTickLength(sys_ticrate.value);
     const before = room_clock.dropped;
-    const due = Room_TicksDue(room_clock, now, step);
+    const due = roomTicksDue(room_clock, now, step);
     // dropped time still passes for the heartbeat, idle timeout and
     // keepalives
     realtime += (room_clock.dropped - before) * step;
@@ -867,7 +868,7 @@ async function runServerLoop() {
     Room_ReportStatus(false);
     // Timers take whole milliseconds: round up, so the wake isn't early
     const delay = Math.ceil(
-      Room_NextTickIn(room_clock, Sys_FloatTime()) * 1000,
+      roomNextTickIn(room_clock, Sys_FloatTime()) * 1000,
     );
     setTimeout(wake, delay);
   };

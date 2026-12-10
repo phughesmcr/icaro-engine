@@ -1,5 +1,5 @@
 // Origin: Icaro
-// Headless single-player host for Deno: the whole engine (Host_Init, a local
+// Headless single-player host for Deno: the whole engine (hostInit, a local
 // server, and a client signed on over the loopback driver, net_loop.ts) with
 // no browser, no WebGL and no audio, stepped as fast as the caller likes.
 // Web-only. A dedicated server (game_server.ts) has no
@@ -7,7 +7,7 @@
 //
 //   import { headless_init, headless_map, headless_frame } from './src/app/headless_host.ts';
 //   import { contentGame } from './src/app/client_games.ts';
-//   await headless_init(contentGame);     // mounts the repository's data, runs Host_Init
+//   await headless_init(contentGame);     // mounts the repository's data, runs hostInit
 //   await headless_map(GD_MAPS.level);    // resolves once the client has signed on
 //   for (let i = 0; i < 720; i++) headless_frame(); // 10 s of game time
 //
@@ -62,7 +62,7 @@
 // Console output goes to console.log (Sys_Printf), so stdout is not free for
 // a protocol: a stdio server has to redirect console.log.
 //
-// The process holds one host: Host_Init can't run twice.
+// The process holds one host: hostInit can't run twice.
 
 import {
   comGameDirArgs,
@@ -82,7 +82,7 @@ import {
 } from "../core/pak/pak.ts";
 import { type ServerWorker, ServerWorker_Start } from "./server_worker_link.ts";
 import type { SW_Mount } from "./server_worker_protocol.ts";
-import { Host_Frame, Host_Init } from "../core/host/host.ts";
+import { hostFrame, hostInit } from "../core/host/host.ts";
 import { clHostRegister } from "../core/client/cl_host.ts";
 import type { GameChoice } from "../core/game/game_module.ts";
 import { cbufAddText } from "../core/console/cmd.ts";
@@ -136,7 +136,7 @@ import {
   GD_PAK_PATH,
   GD_PAK_SEQUENCE,
 } from "../../gamedata/game_data.ts";
-import { host_timing } from "../core/host/host_state.ts";
+import { hostTiming } from "../core/host/host_state.ts";
 
 // One host frame per 72 Hz game tick. The margin keeps a frame whose summed
 // realtime came out a rounding error short of 1/72 from being skipped (with
@@ -293,7 +293,7 @@ function memoryStorage() {
 }
 
 /**
- * Installs the browser globals Host_Init and the frame loop reach for: a
+ * Installs the browser globals hostInit and the frame loop reach for: a
  * window and document with fake elements, and an in-memory localStorage.
  * An existing window or document is kept. localStorage is always replaced,
  * since Deno's own persists to disk.
@@ -407,7 +407,7 @@ export function headless_search_paths(
 }
 
 /**
- * Starts the host: mounts the game data, runs Host_Init (quake.rc included,
+ * Starts the host: mounts the game data, runs hostInit (quake.rc included,
  * minus its demo loop) and turns the 3D view off. Resolves once the host is
  * ready for commands and frames.
  *
@@ -438,7 +438,7 @@ export function headless_search_paths(
  *   frames then need the event loop between them for its replies.
  *
  * Every game directory must exist, with or without paks (pak0.pak, pak1.pak...
- * are mounted if there). All of them are mounted before Host_Init, which loads
+ * are mounted if there). All of them are mounted before hostInit, which loads
  * gfx.wad, the palette and quake.rc from the search path. A game directory's
  * loose files come before its own paks, the last mounted directory first
  * (Quakespasm-Spiked COM_FindFile). Loose files outside them are looked up
@@ -536,7 +536,7 @@ export async function headless_init(
     headless_serverworker = serverWorker;
   }
 
-  await Host_Init(
+  await hostInit(
     { argv, argc: argv.length, basedir: "" },
     game,
     clhost,
@@ -553,9 +553,9 @@ export async function headless_init(
  * 1/host_maxfps); the time still counts toward the next frame.
  */
 export function headless_frame(dt = HEADLESS_FRAMETIME): boolean {
-  const before = host_timing.host_framecount;
-  Host_Frame(dt);
-  return host_timing.host_framecount !== before;
+  const before = hostTiming.hostFramecount;
+  hostFrame(dt);
+  return hostTiming.hostFramecount !== before;
 }
 
 const _nextTask = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -587,7 +587,7 @@ export async function headless_wait_signon(
  * first, so a client already in a level doesn't count as ready on the old
  * one while the map file is fetched. That relies on signon taking more than
  * one frame, as it does over loopback (one signon reply per frame). Rejects after max_frames (a missing map,
- * or a Host_Error while spawning, which the frame loop prints and swallows).
+ * or a hostError while spawning, which the frame loop prints and swallows).
  */
 export async function headless_map(
   name: string,

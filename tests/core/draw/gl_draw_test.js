@@ -33,7 +33,7 @@ Deno.test("Draw_Fill sets the palette colour and follows in-place palette change
   const pal = new Uint8Array(768);
   pal.set([10, 20, 30], 5 * 3);
   pal.set([255, 0, 1], 255 * 3);
-  draw.Draw_SetExternals({ host_basepal: pal });
+  draw.Draw_SetExternals({ hostBasepal: pal });
 
   draw.Draw_Fill(0, 0, 1, 1, 5);
   draw.Draw_Fill(0, 0, 1, 1, 5);

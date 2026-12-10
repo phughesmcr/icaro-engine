@@ -25,7 +25,7 @@ const { COM_AddPack, COM_FindFile } = await import(
   "../../../src/core/pak/pak.ts"
 );
 const { quakeGame } = await import("../../../src/games/quake/game.ts");
-const { Host_QueueStartupConfigs } = await import(
+const { hostQueueStartupConfigs } = await import(
   "../../../src/core/host/host.ts"
 );
 
@@ -39,7 +39,7 @@ common.conSetPrintFunctions(
 );
 
 cmd.cbufInit();
-cmd.cmdInit(quakeGame.defaultCfg); // as Host_Init does
+cmd.cmdInit(quakeGame.defaultCfg); // as hostInit does
 keys.keyInit();
 clInitInput();
 
@@ -149,7 +149,7 @@ Deno.test("exec default.cfg runs a pak's default.cfg, and other names don't fall
   }
 });
 
-// Startup order (host.ts Host_QueueStartupConfigs): the web defaults go over
+// Startup order (host.ts hostQueueStartupConfigs): the web defaults go over
 // the base's default.cfg and under a mod's configs and the saved config. Packs
 // stay mounted, so each test adds its pak over the ones before.
 
@@ -184,7 +184,7 @@ const QUAKE_RC = "exec default.cfg\nexec config.cfg\nexec autoexec.cfg\n" +
 
 const bind = (key) => keybindings[keyStringToKeynum(key)] || "";
 
-// Runs the startup configs as Host_Init does, from the engine's start state
+// Runs the startup configs as hostInit does, from the engine's start state
 function startup(saved, check) {
   const restore = snapshot();
   const speeds = ["cl_forwardspeed", "cl_backspeed"].map((
@@ -199,7 +199,7 @@ function startup(saved, check) {
     for (const [name] of speeds) cvar.cvarSet(name, "200");
 
     printed.length = 0;
-    Host_QueueStartupConfigs();
+    hostQueueStartupConfigs();
     while (!cmd.cbufIsEmpty()) cmd.cbufExecute();
     check(printed.join(""));
   } finally {

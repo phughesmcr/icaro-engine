@@ -5,14 +5,14 @@
 import type { MenuLevel } from "./menu_game.ts";
 import { cl_name } from "../../../core/client/cl_main.ts";
 import {
-  SCR_BeginLoadingPlaque,
   SCR_CenterPrint,
-  SCR_EndLoadingPlaque,
+  scrBeginLoadingPlaque,
+  scrEndLoadingPlaque,
 } from "../../../core/draw/gl_screen.ts";
 import { cbufAddText } from "../../../core/console/cmd.ts";
 import { conPrintf } from "../../../core/console/console.ts";
 import { cvarSetValue, cvarVariableValue } from "../../../core/console/cvar.ts";
-import { host_timing } from "../../../core/host/host_state.ts";
+import { hostTiming } from "../../../core/host/host_state.ts";
 import { type net_room_t } from "../../../core/net/net_main.ts";
 import { coop, skill, teamplay } from "../../../core/server/server.ts";
 import {
@@ -244,7 +244,7 @@ function M_GameOptions_Draw() {
   M_DrawCharacter(
     144,
     gameoptions_cursor_table[gameoptions_cursor],
-    12 + ((Math.floor(host_timing.realtime * 4)) & 1),
+    12 + ((Math.floor(hostTiming.realtime * 4)) & 1),
   );
 }
 
@@ -404,7 +404,7 @@ function M_HostInBrowser(mapName: string) {
   cbufAddText("noexit " + rules.noexit + "\n");
   cbufAddText("samelevel " + rules.samelevel + "\n");
 
-  SCR_BeginLoadingPlaque();
+  scrBeginLoadingPlaque();
 
   cbufAddText("map " + mapName + "\n");
 
@@ -454,7 +454,7 @@ function M_CancelCreateRoom() {
   m_createroom_pending = false;
   m_createroom_token++;
   Turnstile_Cancel();
-  SCR_EndLoadingPlaque();
+  scrEndLoadingPlaque();
 }
 
 // True when the reply for token should still be acted on.
@@ -468,7 +468,7 @@ function M_CreateRoomCurrent(token: number) {
 function M_CreateRoomStale(token: number) {
   if (token === m_createroom_token) {
     m_createroom_pending = false;
-    SCR_EndLoadingPlaque();
+    scrEndLoadingPlaque();
   }
 }
 
@@ -477,7 +477,7 @@ function M_CreateRoomFailed(reason: string) {
   m_createroom_pending = false;
   menu_state.m_return_reason = reason;
   // No map is coming to take the plaque down, and it hides the menu
-  SCR_EndLoadingPlaque();
+  scrEndLoadingPlaque();
   // A lobby that only lists rooms hosted in browsers refuses with this
   // (lobby/worker/src/lobby_core.js): choose the way that works there
   if (reason.includes("can't start rooms") && M_CanHostInBrowser()) {
@@ -569,7 +569,7 @@ function M_GameOptions_Key(key: number) {
           m_createroom_pending = true;
           const token = ++m_createroom_token;
 
-          SCR_BeginLoadingPlaque();
+          scrBeginLoadingPlaque();
 
           qc_services.NET_CreateRoom(serverUrl, {
             map: mapName,
@@ -646,7 +646,7 @@ function M_GameOptions_Key(key: number) {
         cbufAddText("listen 0\n");
         cbufAddText("maxplayers " + maxplayers + "\n");
 
-        SCR_BeginLoadingPlaque();
+        scrBeginLoadingPlaque();
 
         cbufAddText("map " + mapName + "\n");
         return;

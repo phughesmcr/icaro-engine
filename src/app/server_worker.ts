@@ -1,7 +1,7 @@
 // Origin: Icaro
 /**
  * The local server in a module Worker (docs/design/server-worker.md): host.ts's
- * Host_Init with no client, over the paks the page mounted, connected to the
+ * hostInit with no client, over the paks the page mounted, connected to the
  * page's client by a MessagePort driver in loopback's place. The page drives
  * single player's clock with `tick`s; a room (maxplayers above 1) keeps its
  * own, and its WebRTC joiners, whose peer connections the page holds, come
@@ -41,24 +41,24 @@ import {
 } from "../core/console/cvar.ts";
 import { type Cvar } from "../core/console/cvar_registry.ts";
 import {
-  Host_Init,
   host_maxfps,
   HOST_NETINTERVAL,
-  Host_SetShutdownNoWait,
-  Host_ShutdownServer,
-  Host_WorkerFrame,
+  hostInit,
+  hostSetShutdownNoWait,
+  hostShutdownServer,
+  hostWorkerFrame,
 } from "../core/host/host.ts";
 import {
-  Host_AutoSaveServer,
-  Host_SetChangelevelFetch,
+  hostAutoSaveServer,
+  hostSetChangelevelFetch,
 } from "../core/host/host_cmd.ts";
 import { type LocalClient, setLocalClient } from "../core/host/local_client.ts";
 import {
-  type room_clock_t,
-  Room_ClockStart,
-  Room_NextTickIn,
-  Room_TickLength,
-  Room_TicksDue,
+  type RoomClock,
+  roomClockStart,
+  roomNextTickIn,
+  roomTickLength,
+  roomTicksDue,
 } from "../core/host/room_clock.ts";
 import { msgWriteByte, msgWriteString } from "../core/common/common.ts";
 import { svc_print } from "../core/common/protocol_defs.ts";
@@ -238,19 +238,19 @@ async function start(init: SW_Init): Promise<void> {
   Mod_SetLoadClientAssets(false);
   setLocalClient(pageClient);
   // Acks come only between frames, so a shutdown can't wait for them
-  Host_SetShutdownNoWait(true);
-  Host_SetChangelevelFetch(changelevelFetch);
+  hostSetShutdownNoWait(true);
+  hostSetChangelevelFetch(changelevelFetch);
   svSetSpawnNotice(() => post(LOADING));
   registerRoomDriver();
 
-  await Host_Init(
+  await hostInit(
     { argv, argc: argv.length, basedir: "" },
     game,
     null,
     { startupConfigs: false },
   );
 
-  // After Host_Init, which installs the console's own
+  // After hostInit, which installs the console's own
   conSetPrintFunctions(printf, dprintf);
   cvarSetChangeListener(cvarChanged);
   ready = true;
@@ -320,15 +320,15 @@ function tellJoiners(text: string): void {
  * server frame would be: HOST_NETINTERVAL (1/72 s) when host_maxfps (the
  * page's, mirrored) turns renderer/network isolation on, else 1/host_maxfps
  * clamped to 10 or more, as _Host_FilterTime caps frames. The Worker has no
- * renderer, so its own host_netinterval stays 0.
+ * renderer, so its own hostNetinterval stays 0.
  */
-const room_clock: room_clock_t = { start: 0, step: 0, n: 0, dropped: 0 };
+const room_clock: RoomClock = { start: 0, step: 0, n: 0, dropped: 0 };
 let roomTimer: ReturnType<typeof setTimeout> | null = null;
 
 function roomStep(): number {
   const maxfps = host_maxfps.value;
   if (maxfps > 72 || maxfps <= 0) return HOST_NETINTERVAL;
-  return Room_TickLength(1 / Math.max(10, maxfps));
+  return roomTickLength(1 / Math.max(10, maxfps));
 }
 
 function isRoom(): boolean {
@@ -339,7 +339,7 @@ function isRoom(): boolean {
 function updateRoomClock(): void {
   if (isRoom() === true) {
     if (roomTimer !== null) return;
-    Room_ClockStart(room_clock, performance.now() / 1000, roomStep());
+    roomClockStart(room_clock, performance.now() / 1000, roomStep());
     roomTimer = setTimeout(roomWake, 0);
   } else if (roomTimer !== null) {
     clearTimeout(roomTimer);
@@ -351,12 +351,12 @@ function roomWake(): void {
   roomTimer = null;
   if (ready === false || isRoom() === false) return;
   const step = roomStep();
-  const due = Room_TicksDue(room_clock, performance.now() / 1000, step);
+  const due = roomTicksDue(room_clock, performance.now() / 1000, step);
   for (let i = 0; i < due; i++) {
     try {
-      Host_WorkerFrame(step);
+      hostWorkerFrame(step);
     } catch (e) {
-      // Host_WorkerFrame catches the host's own errors; this is anything else
+      // hostWorkerFrame catches the host's own errors; this is anything else
       printf("Server Worker: %s\n", e instanceof Error ? e.message : String(e));
     }
     afterFrame();
@@ -365,7 +365,7 @@ function roomWake(): void {
   if (isRoom() === false) return;
   // Timers take whole milliseconds: round up, so the wake isn't early
   const delay = Math.ceil(
-    Room_NextTickIn(room_clock, performance.now() / 1000) * 1000,
+    roomNextTickIn(room_clock, performance.now() / 1000) * 1000,
   );
   roomTimer = setTimeout(roomWake, delay);
 }
@@ -466,7 +466,7 @@ function afterFrame(): void {
 
 /**
  * map or load: the BSP first, so the command runs at once in the next
- * frame (Host_Map_f would otherwise fetch it and queue itself again, with
+ * frame (hostMapF would otherwise fetch it and queue itself again, with
  * nothing to say when it gave up).
  */
 async function spawn(
@@ -497,7 +497,7 @@ function onControl(data: unknown): void {
         setClient(message.client);
         // a room's frames run on its own clock (roomWake)
         if (isRoom() === false) {
-          Host_WorkerFrame(message.frametime);
+          hostWorkerFrame(message.frametime);
           afterFrame();
         }
         updateRoomClock();
@@ -526,7 +526,7 @@ function onControl(data: unknown): void {
       case "shutdown":
         requestId = message.id;
         spawnPending = null;
-        Host_ShutdownServer(message.crash);
+        hostShutdownServer(message.crash);
         sendStatus(true);
         return;
       case "fetched": {
@@ -538,7 +538,7 @@ function onControl(data: unknown): void {
         return;
       }
       case "autosave": {
-        const saved = Host_AutoSaveServer();
+        const saved = hostAutoSaveServer();
         post({
           t: "autosaved",
           id: message.id,
@@ -548,7 +548,7 @@ function onControl(data: unknown): void {
       }
     }
   } catch (e) {
-    // Host_WorkerFrame catches the host's own errors; this is anything else
+    // hostWorkerFrame catches the host's own errors; this is anything else
     printf("Server Worker: %s\n", e instanceof Error ? e.message : String(e));
     if (message.t === "tick") post(TOCK);
   }

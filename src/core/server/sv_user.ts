@@ -12,7 +12,7 @@ import {
 } from "../console/cmd.ts";
 import { srcClient } from "../console/cmd_state.ts";
 import { NET_GetMessage } from "../net/net_main.ts";
-import { server_context } from "../host/server_context.ts";
+import { serverContext } from "../host/server_context.ts";
 import { vCalcRoll as _vCalcRoll } from "../common/v_roll.ts";
 import {
   clc_delta,
@@ -57,7 +57,7 @@ import {
   svMove,
   svPhysicsClient,
 } from "./sv_phys.ts";
-import { host_state, host_timing } from "../host/host_state.ts";
+import { hostState, hostTiming } from "../host/host_state.ts";
 import { localClient } from "../host/local_client.ts";
 import { msgState } from "../common/msg_state.ts";
 import { OFS_PARM0 } from "../progs/pr_comp.ts";
@@ -87,7 +87,7 @@ import { net_state } from "../net/net_state.ts";
 // they take the client or its edict, as QuakeWorld's server passes the client.
 // SV_RunClients still sets sv_player, which C reads where it isn't the moving
 // edict: svWalkMove's waterjump test, and svSetIdealPitch for
-// svWriteClientdataToMessage. host_client is set only for a client's
+// svWriteClientdataToMessage. hostClient is set only for a client's
 // commands, by svExecuteUserCommand.
 
 const MAX_FORWARD = 6;
@@ -182,7 +182,7 @@ function qStrncasecmp(s1: string, s2: string, n: number): boolean {
  * (platform/trust.ts). Deliberate deviation: id matches each name as a
  * prefix, so "sayfoo" passed on say's flag and a command that merely started
  * with a listed name would have too (#294); here the whole word must match,
- * in any case. Host_Init and game_server.ts register them before NET_Init,
+ * in any case. hostInit and game_server.ts register them before NET_Init,
  * so before any client message.
  */
 export function svClientCommandAllowed(s: string): boolean {
@@ -336,7 +336,7 @@ export function svUserFriction(ent: Edict): void {
 
   // apply friction
   const control = speed < sv_stopspeed.value ? sv_stopspeed.value : speed;
-  let newspeed = speed - host_timing.host_frametime * control * friction;
+  let newspeed = speed - hostTiming.hostFrametime * control * friction;
 
   if (newspeed < 0) {
     newspeed = 0;
@@ -355,7 +355,7 @@ export function svAccelerate(): void {
   if (addspeed <= 0) {
     return;
   }
-  let accelspeed = sv_accelerate.value * host_timing.host_frametime * wishspeed;
+  let accelspeed = sv_accelerate.value * hostTiming.hostFrametime * wishspeed;
   if (accelspeed > addspeed) {
     accelspeed = addspeed;
   }
@@ -382,7 +382,7 @@ export function svAirAccelerate(wishveloc: ArrayLike<number>): void {
     return;
   }
   // C code intentionally uses module-level wishspeed (not local wishspd)
-  let accelspeed = sv_accelerate.value * wishspeed * host_timing.host_frametime;
+  let accelspeed = sv_accelerate.value * wishspeed * hostTiming.hostFrametime;
   if (accelspeed > addspeed) {
     accelspeed = addspeed;
   }
@@ -395,7 +395,7 @@ export function svAirAccelerate(wishveloc: ArrayLike<number>): void {
 function DropPunchAngle(ent: Edict): void {
   let len = vectorNormalize(ent.v.punchangle);
 
-  len -= 10 * host_timing.host_frametime;
+  len -= 10 * hostTiming.hostFrametime;
   if (len < 0) {
     len = 0;
   }
@@ -447,7 +447,7 @@ export function svWaterMove(ent: Edict, onladder = false): void {
   const speed = vectorLength(velocity);
   let newspeed;
   if (speed) {
-    newspeed = speed - host_timing.host_frametime * speed * sv_friction.value;
+    newspeed = speed - hostTiming.hostFrametime * speed * sv_friction.value;
     if (newspeed < 0) {
       newspeed = 0;
     }
@@ -468,7 +468,7 @@ export function svWaterMove(ent: Edict, onladder = false): void {
 
   vectorNormalize(wishvel);
   let accelspeed = sv_accelerate.value * _wishspeed *
-    host_timing.host_frametime;
+    hostTiming.hostFrametime;
   if (accelspeed > addspeed) {
     accelspeed = addspeed;
   }
@@ -648,7 +648,7 @@ export function svMoveAllowed(client: Client, now: number): boolean {
 // SV_RunCmd do (QW/server/sv_user.c), instead of WinQuake's one SV_ClientThink
 // and svPhysicsClient a frame with the newest. The player's physics are
 // still NetQuake's: each move is one SV_ClientThink and SV_Physics_Client
-// with host_frametime set to its length, which is what the client's
+// with hostFrametime set to its length, which is what the client's
 // prediction (pmove.ts pmNQPlayerMove) runs for it.
 
 /** One move of a clc_move */
@@ -706,7 +706,7 @@ const SV_MOVE_STEP_MSEC = 100;
 const SV_MOVE_MAX_MSEC = 1000;
 
 // The seconds the server has run moves for: svRunClients adds each frame's
-// host_frametime. It never goes back, so a client's cmdTime is only ever
+// hostFrametime. It never goes back, so a client's cmdTime is only ever
 // compared with it.
 let svMoveclock = 0;
 
@@ -813,12 +813,12 @@ export function svRunCmd(client: Client, m: SvMove): number {
     steps *= 2;
   }
 
-  const frametime = host_timing.host_frametime;
+  const frametime = hostTiming.hostFrametime;
   const globals = qcvm.prGlobalStruct;
   const qcframetime = globals !== null ? globals.frametime : 0;
   try {
-    host_timing.host_frametime = step * 0.001;
-    if (globals !== null) globals.frametime = host_timing.host_frametime;
+    hostTiming.hostFrametime = step * 0.001;
+    if (globals !== null) globals.frametime = hostTiming.hostFrametime;
     // revision 6: its shots find the others where its frame drew them
     svAntilagBegin(client.edict!, m.viewtime);
     for (let i = 0; i < steps && client.active; i++) {
@@ -828,7 +828,7 @@ export function svRunCmd(client: Client, m: SvMove): number {
     }
   } finally {
     svAntilagEnd();
-    host_timing.host_frametime = frametime;
+    hostTiming.hostFrametime = frametime;
     if (globals !== null) globals.frametime = qcframetime;
   }
   return msec;
@@ -962,8 +962,8 @@ const MAX_MSG_LOOP_WARN = 100;
 /** @see WinQuake/sv_user.c SV_ReadClientMessage */
 export function svReadClientMessage(client: Client): boolean {
   // QW sv_user.c SV_ExecuteClientMessage: the client's commands run with its
-  // edict as sv_player (svExecuteUserCommand sets host_client)
-  host_state.sv_player = client.edict;
+  // edict as svPlayer (svExecuteUserCommand sets hostClient)
+  hostState.svPlayer = client.edict;
   let ret;
   let reliableProcessed = 0;
   let unreliableProcessed = 0;
@@ -1095,8 +1095,8 @@ export function svExecuteUserCommand(
   s: string,
   fromProgs: boolean,
 ): void {
-  const outer = host_state.host_client;
-  host_state.host_client = client;
+  const outer = hostState.hostClient;
+  hostState.hostClient = client;
   try {
     if (fromProgs === false && svQCParseClientCommand(client, s)) return;
 
@@ -1108,13 +1108,13 @@ export function svExecuteUserCommand(
       conDPrintf("%s tried to %s\n", client.name, s);
     }
   } finally {
-    host_state.host_client = outer;
+    hostState.hostClient = outer;
   }
 }
 
 /** @see WinQuake/sv_user.c SV_RunClients */
 export function svRunClients(): void {
-  svMoveclock += host_timing.host_frametime;
+  svMoveclock += hostTiming.hostFrametime;
 
   for (let i = 0; i < svs.maxclients; i++) {
     const client = svs.clients[i];
@@ -1123,10 +1123,10 @@ export function svRunClients(): void {
       continue;
     }
 
-    host_state.sv_player = client.edict;
+    hostState.svPlayer = client.edict;
 
     if (!svReadClientMessage(client)) {
-      server_context.svDropClient(client, false); // client misbehaved...
+      serverContext.svDropClient(client, false); // client misbehaved...
       continue;
     }
 
@@ -1166,7 +1166,7 @@ export function svRunClients(): void {
  */
 function svUpdateMoveAge(client: Client): void {
   const lead = client.cmdTime - svMoveclock;
-  const k = host_timing.host_frametime / SV_MOVE_LEAD_SMOOTH;
+  const k = hostTiming.hostFrametime / SV_MOVE_LEAD_SMOOTH;
   client.moveLead += (lead - client.moveLead) * (k < 1 ? k : 1);
   let age = client.moveLead - lead;
   if (age > SV_MOVE_AGE_MAX) age = SV_MOVE_AGE_MAX;

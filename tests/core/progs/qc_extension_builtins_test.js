@@ -6,7 +6,7 @@
 import { assert, assertEqual } from "../../support/assert.js";
 import * as cmd from "../../../src/core/console/cmd.ts";
 import * as cmd_state from "../../../src/core/console/cmd_state.ts";
-import { server_context } from "../../../src/core/host/server_context.ts";
+import { serverContext } from "../../../src/core/host/server_context.ts";
 import * as common from "../../../src/core/common/common.ts";
 import {
   cvarFindVar,
@@ -56,7 +56,7 @@ import {
   STRINGTEMP_LENGTH,
 } from "../../../src/core/progs/progs.ts";
 import { qcvm } from "../../../src/core/progs/progs_state.ts";
-import { host_state } from "../../../src/core/host/host_state.ts";
+import { hostState } from "../../../src/core/host/host_state.ts";
 
 const printed = [];
 const dprinted = [];
@@ -204,9 +204,9 @@ Deno.test("Conversion builtins: stof, stov, etos", () => {
       "1 2 0",
       "stov with two tokens",
     );
-    const oldSv = server_context.sv;
+    const oldSv = serverContext.sv;
     try {
-      server_context.sv = {
+      serverContext.sv = {
         edicts: [0, 1, 2, 3].map((index) => ({ index })),
         numEdicts: 4,
       };
@@ -215,7 +215,7 @@ Deno.test("Conversion builtins: stof, stov, etos", () => {
       qcvm.prBuiltins[65]();
       assertEqual(retS(), "entity 3", "etos");
     } finally {
-      server_context.sv = oldSv;
+      serverContext.sv = oldSv;
     }
   } finally {
     restore();
@@ -531,8 +531,8 @@ Deno.test("Builtins are reached through OP_CALL with its argument count, and unp
       qcvm.prGlobalsInt[fn] = target;
       let message = null;
       const sentinel = new Error("sentinel");
-      const old = server_context.Host_Error;
-      server_context.Host_Error = (m) => {
+      const old = serverContext.hostError;
+      serverContext.hostError = (m) => {
         message = m;
         throw sentinel;
       };
@@ -544,7 +544,7 @@ Deno.test("Builtins are reached through OP_CALL with its argument count, and unp
           throw e;
         }
       } finally {
-        server_context.Host_Error = old;
+        serverContext.hostError = old;
       }
 
       assertEqual(message, "Program error", "function " + target + " errors");
@@ -886,7 +886,7 @@ const ran = [];
 cmd.cmdAddCommand("zz_qc_command", () => {});
 cmd.cmdAddCommand(
   "sayzz_qc",
-  () => ran.push([host_state.host_client, cmd.cmdArgv(1)]),
+  () => ran.push([hostState.hostClient, cmd.cmdArgv(1)]),
   CLIENT_OK,
 );
 cmd.cmdExecuteString("alias zz_qc_alias echo", cmd_state.srcCommand);
@@ -915,12 +915,12 @@ Deno.test("checkcommand: 1 command, 2 alias, 3 cvar, 0 none, ignoring case for c
 
 Deno.test("clientcommand runs a client's command as that client, and refuses others (#440)", () => {
   const restore = setup();
-  const savedSV = server_context.sv;
+  const savedSV = serverContext.sv;
   const savedClients = server.svs.clients;
   const savedMax = server.svs.maxclients;
-  const savedHost = host_state.host_client;
+  const savedHost = hostState.hostClient;
   const client = { active: true, name: "Ranger" };
-  server_context.sv = {
+  serverContext.sv = {
     edicts: [{ index: 0 }, { index: 1 }, { index: 2 }],
     numEdicts: 3,
     maxEdicts: 3,
@@ -928,7 +928,7 @@ Deno.test("clientcommand runs a client's command as that client, and refuses oth
   server.svs.clients = [client];
   server.svs.maxclients = 1;
   const other = { name: "other" };
-  host_state.host_client = other;
+  hostState.hostClient = other;
 
   try {
     ran.length = 0;
@@ -936,7 +936,7 @@ Deno.test("clientcommand runs a client's command as that client, and refuses oth
     assertEqual(ran.length, 1, "the command ran");
     assertEqual(ran[0][0], client, "as the client");
     assertEqual(ran[0][1], "hello", "with its arguments");
-    assertEqual(host_state.host_client, other, "host_client restored");
+    assertEqual(hostState.hostClient, other, "host_client restored");
 
     ran.length = 0;
     dprinted.length = 0;
@@ -946,7 +946,7 @@ Deno.test("clientcommand runs a client's command as that client, and refuses oth
       "%s tried to %s\n|Ranger|zz_qc_command",
       "a command a client may not send",
     );
-    assertEqual(host_state.host_client, other, "host_client restored");
+    assertEqual(hostState.hostClient, other, "host_client restored");
 
     for (const ent of [0, 2]) {
       printed.length = 0;
@@ -967,10 +967,10 @@ Deno.test("clientcommand runs a client's command as that client, and refuses oth
     );
     assertEqual(ran.length, 0, "none of those ran");
   } finally {
-    server_context.sv = savedSV;
+    serverContext.sv = savedSV;
     server.svs.clients = savedClients;
     server.svs.maxclients = savedMax;
-    host_state.host_client = savedHost;
+    hostState.hostClient = savedHost;
     restore();
   }
 });
@@ -1456,14 +1456,14 @@ Deno.test("anglemod, randomvec, crossproduct and vectoangles with up", () => {
 
 Deno.test("setcolors sets a player's colours and team and tells the clients (#401)", () => {
   const restore = setup();
-  const savedSV = server_context.sv;
+  const savedSV = serverContext.sv;
   const savedClients = server.svs.clients;
   const savedMax = server.svs.maxclients;
   const client = { colors: 0 };
   const ed = { index: 1, v: { team: 0 } };
   const datagram = new common.SizeBuf();
   common.szAlloc(datagram, 64);
-  server_context.sv = {
+  serverContext.sv = {
     edicts: [{ index: 0, v: {} }, ed],
     numEdicts: 2,
     maxEdicts: 2,
@@ -1486,7 +1486,7 @@ Deno.test("setcolors sets a player's colours and team and tells the clients (#40
     call(401, { int: 0 }, 1);
     assertEqual(printed.join(""), "tried to setcolor a non-client\n", "world");
   } finally {
-    server_context.sv = savedSV;
+    serverContext.sv = savedSV;
     server.svs.clients = savedClients;
     server.svs.maxclients = savedMax;
     restore();

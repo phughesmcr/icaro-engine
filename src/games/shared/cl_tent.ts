@@ -2,7 +2,7 @@
 // client side temporary entities
 
 import { conPrintf } from "../../core/common/common.ts";
-import { Host_Error } from "../../core/host/host.ts";
+import { hostError } from "../../core/host/host.ts";
 import {
   msgReadByte,
   msgReadCoord,
@@ -438,7 +438,7 @@ export function CL_ParseTEnt(): void {
     default:
       // Deviation: Sys_Error in id's C and Ironwail, which in the browser
       // replaces the page. Bad server data drops to the console instead.
-      Host_Error("CL_ParseTEnt: bad type");
+      hostError("CL_ParseTEnt: bad type");
   }
 }
 

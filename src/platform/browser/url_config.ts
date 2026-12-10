@@ -705,7 +705,7 @@ export function URLCfg_BaseDirs(base: string | null): URLCfg_Dirs {
 
 /**
  * The search string `game <dir>` reloads the page with (host_cmd.ts
- * Host_Game_f; dirs empty for id1 alone): the running base (Intro_Gate's, null
+ * hostGameF; dirs empty for id1 alone): the running base (Intro_Gate's, null
  * for id's data), so the intro page doesn't pick another, then ?game= and the
  * parameters of search that still apply, each only as URLCfg_Parse accepts it.
  * ?map=, ?skill=, ?room=, ?server= and ?transport= are dropped: they belong to

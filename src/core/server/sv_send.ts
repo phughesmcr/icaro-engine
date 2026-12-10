@@ -18,7 +18,7 @@ import {
 import { NUM_FOR_EDICT } from "../progs/progs.ts";
 import type { Edict } from "../progs/progs.ts";
 import type { SizeBufLike } from "../../platform/net/net_framing.ts";
-import { server_context } from "../host/server_context.ts";
+import { serverContext } from "../host/server_context.ts";
 import { MAX_DATAGRAM, MAX_SOUNDS } from "../common/engine_defs.ts";
 import {
   DEFAULT_SOUND_PACKET_ATTENUATION,
@@ -174,18 +174,18 @@ export function svStartSound(
   // SV_StartSound2 clamps a loud one and takes channels 8 to 255.
 
   if (volume < 0) {
-    server_context.Host_Error("SV_StartSound: volume = " + volume);
+    serverContext.hostError("SV_StartSound: volume = " + volume);
   } else if (volume > 255) {
     conPrintf("SV_StartSound: volume = " + volume + "\n");
     volume = 255;
   }
 
   if (attenuation < 0 || attenuation > 4) {
-    server_context.Host_Error("SV_StartSound: attenuation = " + attenuation);
+    serverContext.hostError("SV_StartSound: attenuation = " + attenuation);
   }
 
   if (channel < 0 || channel > 255) {
-    server_context.Host_Error("SV_StartSound: channel = " + channel);
+    serverContext.hostError("SV_StartSound: channel = " + channel);
   } else if (channel > 7) {
     conDPrintf("SV_StartSound: channel = " + channel + "\n");
   }
