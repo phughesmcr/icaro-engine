@@ -154,6 +154,8 @@ import {
   R_SetParticleLimit,
   R_SetParticleScene,
 } from "./r_part.ts";
+import { R_DrawScriptParticles } from "./r_part_script.ts";
+import { r_particledesc } from "../core/client/part_script.ts";
 import {
   d_lightstylevalue,
   gl_affinemodels,
@@ -1850,6 +1852,7 @@ export function R_Init(): void {
   Cvar_RegisterVariable(vid_quality);
   Cvar_RegisterVariable(r_particlecap);
   Cvar_RegisterVariable(r_particles); // QuakeSpasm registers it in R_InitParticles
+  Cvar_RegisterVariable(r_particledesc);
   Cvar_RegisterVariable(gl_dlightcap);
   Cvar_RegisterVariable(r_showtris); // Ironwail registers these in R_Init
   Cvar_RegisterVariable(r_showbboxes);
@@ -2087,4 +2090,5 @@ export function R_ResetQuality(): void {
 
 function R_DrawParticles() {
   R_DrawParticles_impl();
+  R_DrawScriptParticles(r_state.scene);
 }

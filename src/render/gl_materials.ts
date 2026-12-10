@@ -1177,6 +1177,30 @@ export type ParticleNodeMaterial = SpriteNodeMaterial & {
 };
 
 /**
+ * Scripted particles (r_part_script.ts): quads in Quake units with an RGBA
+ * "tint" per vertex, shaped by Quakespasm-Spiked's ball texture, whose alpha
+ * is 1 - r^2, worked out here instead.
+ * @see Quakespasm-Spiked Quake/r_part_fte.c P_LoadTexture
+ */
+export function GL_CreateScriptParticleMaterial(): MeshBasicNodeMaterial {
+  const material = new MeshBasicNodeMaterial({
+    depthWrite: false,
+    transparent: true,
+    side: THREE.DoubleSide,
+    fog: true,
+  });
+  const tint = attribute("tint", "vec4");
+  const centred = uv().mul(2.0).sub(1.0);
+  material.colorNode = tint.rgb;
+  material.opacityNode = clamp(
+    float(1.0).sub(centred.dot(centred)),
+    0.0,
+    1.0,
+  ).mul(tint.a);
+  return material;
+}
+
+/**
  * Creates a TSL SpriteNodeMaterial for instanced Quake particle billboards
  * (r_part.ts). Using instanced THREE.Sprite quads with uv() instead of
  * PointsNodeMaterial + pointUV avoids WebGPU's 1px point-primitive cap and

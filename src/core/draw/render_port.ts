@@ -245,6 +245,15 @@ export interface ParticleSink {
   blobExplosion(org: Float32Array): void;
   lavaSplash(org: Float32Array): void;
   teleportSplash(org: Float32Array): void;
+  /** DarkPlaces rain or snow in a box (part_script.ts) */
+  particleWeather(
+    mins: Float32Array,
+    maxs: Float32Array,
+    dir: Float32Array,
+    count: number,
+    colour: number,
+    effect: "rain" | "snow",
+  ): void;
   clear(): void; // R_ClearParticles
 }
 

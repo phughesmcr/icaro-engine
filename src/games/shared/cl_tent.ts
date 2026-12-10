@@ -137,6 +137,14 @@ function CL_ParseBeam(m: model_t | null) {
   Con_Printf("beam list overflow!\n");
 }
 
+const _mins = new Float32Array(3);
+const _maxs = new Float32Array(3);
+const _dir = new Float32Array(3);
+
+function CL_ReadCoords(out: Float32Array) {
+  for (let i = 0; i < 3; i++) out[i] = MSG_ReadCoord();
+}
+
 function CL_SkipCoords(count: number) {
   for (let i = 0; i < count; i++) MSG_ReadCoord();
 }
@@ -313,11 +321,22 @@ export function CL_ParseTEnt(): void {
     // The rest are read and not drawn: Quakespasm-Spiked draws them with
     // scripted particles, or not at all
     case TEDP_PARTICLERAIN:
-    case TEDP_PARTICLESNOW:
-      CL_SkipCoords(9); // mins, maxs, direction
-      MSG_ReadShort(); // count
-      MSG_ReadByte(); // colour
+    case TEDP_PARTICLESNOW: {
+      CL_ReadCoords(_mins);
+      CL_ReadCoords(_maxs);
+      CL_ReadCoords(_dir);
+      const count = MSG_ReadShort() & 0xffff;
+      const colour = MSG_ReadByte();
+      cl_particles.particleWeather(
+        _mins,
+        _maxs,
+        _dir,
+        count,
+        colour,
+        type === TEDP_PARTICLERAIN ? "rain" : "snow",
+      );
       break;
+    }
 
     case TEDP_BLOOD:
     case TEDP_SPARK:

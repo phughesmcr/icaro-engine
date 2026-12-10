@@ -1,0 +1,692 @@
+// Origin: Quakespasm-Spiked Quake/r_part_fte.c
+/**
+ * Scripted particles: FTE's `r_part` types, loaded from the configs named by
+ * `r_particledesc`, and the DarkPlaces rain and snow that spawn them. No
+ * renderer code: the renderer draws the pool (render/r_part_script.ts).
+ *
+ * A part of QSS's r_part_fte.c: the keys that falling and splashing particles
+ * use. Not ported: effectinfo.txt, trails, beams, decals, ramps, sounds,
+ * lights, emitters (rain from sky surfaces among them) and clipping against
+ * entities. Unknown keys are ignored.
+ */
+
+import { COM_EnsureFile, COM_LoadFileAsString } from "../pak/pak.ts";
+import { COM_Parse } from "../common/common.ts";
+import { createParseState } from "../common/parse_state.ts";
+import { Con_DPrintf } from "../common/con_print.ts";
+import { cvar_t } from "../console/cvar.ts";
+import { d_8to24table } from "../../platform/vid_state.ts";
+import { Mod_PointInLeaf } from "../model/model.ts";
+import type { model_t } from "../model/mod_types.ts";
+import { PM_RecursiveHullCheck, pmtrace_t } from "./pmove.ts";
+import {
+  CONTENTS_LAVA,
+  CONTENTS_SLIME,
+  CONTENTS_WATER,
+} from "../model/bspfile.ts";
+
+/** @see Quakespasm-Spiked Quake/r_part_fte.c r_particledesc */
+export const r_particledesc = new cvar_t("r_particledesc", "classic");
+
+/** Live scripted particles at most (their own pool, apart from id's) */
+export const MAX_SCRIPT_PARTICLES = 8192;
+
+/**
+ * One `r_part` block.
+ * @see Quakespasm-Spiked Quake/r_part_fte.c part_type_t
+ */
+export class ParticleType {
+  /** "texturedspark" draws a streak along the velocity; else a billboard */
+  spark = false;
+  readonly rgb = new Float32Array([0, 0, 0]);
+  alpha = 1;
+  alphaChange = 1;
+  alphaDelta = false;
+  colorIndex = -1;
+  colorRand = 0;
+  scale = 0;
+  scaleRand = 0;
+  scaleFactor = 0;
+  stretch = 0.05;
+  minStretch = 0;
+  die = 0;
+  randDie = 0;
+  count = 0;
+  countRand = 0;
+  countExtra = 0;
+  velAdd = 0;
+  randomVelAdd = 0;
+  orgAdd = 0;
+  randomOrgAdd = 0;
+  /** 0 box, 1 circle, 2 ball */
+  spawnMode = 0;
+  spawnVel = 0;
+  spawnVelVert = 0;
+  areaSpread = 0;
+  areaSpreadVert = 0;
+  readonly orgBias = new Float32Array(3);
+  readonly velBias = new Float32Array(3);
+  readonly orgWRand = new Float32Array(3);
+  readonly velWRand = new Float32Array(3);
+  readonly friction = new Float32Array(3);
+  gravity = 0;
+  flurry = 0;
+  clipBounce = 0.8;
+  clipCount = 1;
+  /** the type this one turns into where it hits the world, or itself */
+  clipType: string | null = null;
+  notUnderwater = false;
+
+  /** "config.name", the key it is stored and referred to by */
+  readonly key: string;
+
+  constructor(readonly config: string, readonly name: string) {
+    this.key = config + "." + name;
+  }
+}
+
+/** Loaded types by "config.name" in lower case, in load order */
+const types = new Map<string, ParticleType>();
+
+/** The weather type for each effect and colour, looked up once */
+const weatherTypes = new Map<
+  number,
+  { type: ParticleType | null; palette: boolean }
+>();
+
+/** "config.name", where a dotted name carries its own config */
+function typeKey(config: string, name: string): string {
+  const n = name.toLowerCase();
+  return n.includes(".") ? n : config.toLowerCase() + "." + n;
+}
+
+/**
+ * The first loaded type of this name, in any config.
+ * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_FindParticleType
+ */
+export function PScript_FindParticleType(name: string): ParticleType | null {
+  const n = name.toLowerCase();
+  if (n.includes(".")) return types.get(n) ?? null;
+  for (const t of types.values()) {
+    if (t.name === n) return t;
+  }
+  return null;
+}
+
+function setVec3(out: Float32Array, args: string[]): void {
+  for (let i = 0; i < 3; i++) out[i] = Number(args[i] ?? 0) || 0;
+}
+
+function parseKey(t: ParticleType, key: string, args: string[]): void {
+  const n = args.length;
+  const a = Number(args[0] ?? 0) || 0;
+  const b = Number(args[1] ?? 0) || 0;
+  switch (key) {
+    case "type":
+      t.spark = args[0] === "texturedspark";
+      break;
+    case "rgb":
+      t.rgb.fill(a / 255);
+      if (n > 2) {
+        t.rgb[1] = b / 255;
+        t.rgb[2] = (Number(args[2]) || 0) / 255;
+      }
+      break;
+    case "alpha":
+      t.alpha = a;
+      break;
+    case "alphadelta":
+      t.alphaChange = a;
+      t.alphaDelta = true;
+      break;
+    case "colorindex":
+      t.colorIndex = a | 0;
+      if (n > 1) t.colorRand = b | 0;
+      break;
+    case "scale":
+      t.scale = a;
+      if (n > 1) t.scaleRand = b - a;
+      break;
+    case "scalefactor":
+      t.scaleFactor = a;
+      break;
+    case "stretchfactor":
+      t.stretch = a;
+      t.minStretch = n > 1 ? b : 0;
+      break;
+    case "die":
+      t.die = a;
+      t.randDie = 0;
+      if (n > 1) {
+        t.die = Math.max(a, b);
+        t.randDie = t.die - Math.min(a, b);
+      }
+      break;
+    case "count":
+      t.count = a;
+      if (n > 1) t.countRand = b;
+      if (n > 2) t.countExtra = Number(args[2]) || 0;
+      break;
+    case "veladd":
+      t.velAdd = a;
+      t.randomVelAdd = n > 1 ? b - a : 0;
+      break;
+    case "orgadd":
+      t.orgAdd = a;
+      t.randomOrgAdd = n > 1 ? b - a : 0;
+      break;
+    case "spawnmode":
+      t.spawnMode = args[0] === "circle" ? 1 : args[0] === "ball" ? 2 : 0;
+      break;
+    case "spawnorg":
+      t.areaSpread = a;
+      t.areaSpreadVert = n > 1 ? b : a;
+      break;
+    case "areaspread":
+      t.areaSpread = a;
+      break;
+    case "areaspreadvert":
+      t.areaSpreadVert = a;
+      break;
+    case "spawnvel":
+      t.spawnVel = a;
+      t.spawnVelVert = n > 1 ? b : a;
+      break;
+    case "orgbias":
+      setVec3(t.orgBias, args);
+      break;
+    case "velbias":
+      setVec3(t.velBias, args);
+      break;
+    case "orgwrand":
+      setVec3(t.orgWRand, args);
+      break;
+    case "velwrand":
+      setVec3(t.velWRand, args);
+      break;
+    case "randomvel":
+      t.velBias[0] = t.velBias[1] = 0;
+      t.velWRand[0] = t.velWRand[1] = a;
+      if (n > 2) {
+        const c = Number(args[2]) || 0;
+        t.velWRand[2] = (c - b) / 2;
+        t.velBias[2] = b + t.velWRand[2];
+      } else if (n > 1) {
+        t.velWRand[2] = b;
+      }
+      break;
+    case "friction":
+      t.friction.fill(a);
+      if (n > 2) {
+        t.friction[1] = b;
+        t.friction[2] = Number(args[2]) || 0;
+      } else if (n > 1) {
+        t.friction[2] = b;
+      }
+      break;
+    case "gravity":
+      t.gravity = a;
+      break;
+    case "flurry":
+      t.flurry = a;
+      break;
+    case "clipbounce":
+      t.clipBounce = a;
+      if (a < 0 && t.clipType === null) t.clipType = t.key;
+      break;
+    case "clipcount":
+      t.clipCount = a;
+      break;
+    case "cliptype":
+      t.clipType = typeKey(t.config, args[0] ?? "");
+      break;
+    case "notunderwater":
+      t.notUnderwater = true;
+      break;
+  }
+}
+
+/** @see Quakespasm-Spiked Quake/r_part_fte.c PScript_ParseParticleEffectFile */
+function finishType(t: ParticleType): void {
+  if (t.clipCount < 1) t.clipCount = 1;
+  // without alphadelta, alphadelta's default 1 means: fade out over `die`
+  if (!t.alphaDelta) {
+    t.alphaChange = t.die > 0 ? (-t.alphaChange / t.die) * t.alpha : 0;
+  }
+  if (t.scaleFactor > 1) {
+    t.scale *= t.scaleFactor;
+    t.scaleRand *= t.scaleFactor;
+    t.scaleFactor = 1;
+  }
+  if (t.spark && t.stretch === 0) t.stretch = 0.05;
+}
+
+/**
+ * Adds the `r_part` blocks of one config file. A name already defined by this
+ * config is replaced; `+name` (a chain of effects) is not ported.
+ * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_ParseParticleEffectFile
+ */
+export function PScript_ParseParticleEffectFile(
+  config: string,
+  text: string,
+): void {
+  const state = createParseState();
+  let pending: string | null = null; // the name of a block awaiting "{"
+  let type: ParticleType | null = null;
+  let depth = 0;
+
+  for (const line of text.split("\n")) {
+    const tokens: string[] = [];
+    let data: string | null = line;
+    while ((data = COM_Parse(data, state)) !== null) {
+      tokens.push(state.com_token);
+    }
+    if (tokens.length === 0) continue;
+
+    const first = tokens[0];
+    if (first === "{") {
+      depth++;
+      if (depth === 1 && pending !== null) {
+        const key = typeKey(config, pending);
+        const dot = key.indexOf(".");
+        type = new ParticleType(key.slice(0, dot), key.slice(dot + 1));
+        types.set(key, type);
+      }
+      pending = null;
+    } else if (first === "}") {
+      depth = Math.max(0, depth - 1);
+      if (depth === 0 && type !== null) {
+        finishType(type);
+        type = null;
+      }
+    } else if (depth === 1 && type !== null) {
+      parseKey(type, first.toLowerCase(), tokens.slice(1));
+    } else if (depth === 0) {
+      const named = first === "r_part" && tokens.length === 2 &&
+        !tokens[1].startsWith("+");
+      pending = named ? tokens[1] : null;
+    }
+  }
+  weatherTypes.clear();
+}
+
+/** What the types were loaded for: r_particledesc's value and the map */
+let loadedDesc: string | null = null;
+let loadedWorld: model_t | null = null;
+let loadGeneration = 0;
+
+async function loadConfigs(
+  names: string[],
+  generation: number,
+): Promise<void> {
+  for (const name of names) {
+    // "classic" is id's particles, which r_part.ts draws
+    if (name === "classic" || /\.\.|:|\\|^\//.test(name)) continue;
+    for (const path of [`particles/${name}.cfg`, `${name}.cfg`]) {
+      const found = await COM_EnsureFile(path);
+      if (generation !== loadGeneration) return;
+      const text = found ? COM_LoadFileAsString(path) : null;
+      if (text !== null) {
+        PScript_ParseParticleEffectFile(name, text);
+        break;
+      }
+    }
+  }
+}
+
+/**
+ * Loads `r_particledesc`'s configs and `map_<name>.cfg`, once per change of
+ * either. The files may arrive later (loose files are fetched on demand).
+ * @see Quakespasm-Spiked Quake/r_part_fte.c R_ParticleDesc_Callback
+ */
+function ensureConfigs(world: model_t | null): void {
+  const desc = r_particledesc.string;
+  if (desc === loadedDesc && world === loadedWorld) return;
+  PScript_ClearParticles();
+  loadedDesc = desc;
+  loadedWorld = world;
+  const map = world === null ?
+    "" :
+    world.name.slice(world.name.lastIndexOf("/") + 1).replace(/\.\w+$/, "");
+  const names = r_particledesc.string.split(/\s+/).filter((n) => n !== "");
+  if (map !== "") names.push("map_" + map);
+  loadConfigs(names, loadGeneration).catch((e) =>
+    Con_DPrintf("particle configs: %s\n", String(e))
+  );
+}
+
+/** The live particles, indices 0 to count-1; the renderer reads them */
+export const particles = {
+  count: 0,
+  org: new Float32Array(MAX_SCRIPT_PARTICLES * 3),
+  vel: new Float32Array(MAX_SCRIPT_PARTICLES * 3),
+  /** where the last clip trace ended */
+  oldOrg: new Float32Array(MAX_SCRIPT_PARTICLES * 3),
+  /** sRGB colour and alpha, 0 to 1 */
+  rgba: new Float32Array(MAX_SCRIPT_PARTICLES * 4),
+  scale: new Float32Array(MAX_SCRIPT_PARTICLES),
+  die: new Float64Array(MAX_SCRIPT_PARTICLES),
+  angle: new Float32Array(MAX_SCRIPT_PARTICLES),
+  type: new Array<ParticleType | null>(MAX_SCRIPT_PARTICLES).fill(null),
+};
+
+/** Drops the particles and the types, as for a new map */
+export function PScript_ClearParticles(): void {
+  particles.count = 0;
+  particles.type.fill(null);
+  types.clear();
+  weatherTypes.clear();
+  loadedDesc = null;
+  loadedWorld = null;
+  loadGeneration++;
+}
+
+const crandom = () => Math.random() * 2 - 1;
+
+const _dir = new Float32Array(3);
+
+/**
+ * Spawns `count` times the type's own count at `org`, moving along `dir`.
+ * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_RunParticleEffectState
+ */
+function runEffect(
+  org: Float32Array,
+  dir: Float32Array,
+  count: number,
+  t: ParticleType,
+  colorIndex: number,
+  time: number,
+): void {
+  const pcount = t.countExtra +
+    count * (t.count + t.countRand * Math.random());
+  const dirLength = Math.hypot(dir[0], dir[1], dir[2]);
+
+  // axis 2 is dir, or straight down without one
+  let ax = 0, ay = 0, az = -1;
+  if (dirLength > 0) {
+    ax = dir[0] / dirLength;
+    ay = dir[1] / dirLength;
+    az = dir[2] / dirLength;
+  }
+  // axis 0 is perpendicular to it, axis 1 completes the frame
+  let rx = 1, ry = 0, rz = 0, ux = 0, uy = 1, uz = 0;
+  if (dirLength > 0) {
+    if (Math.abs(ax) < 0.9) {
+      rx = 1 - ax * ax;
+      ry = -ax * ay;
+      rz = -ax * az;
+    } else {
+      rx = -ay * ax;
+      ry = 1 - ay * ay;
+      rz = -ay * az;
+    }
+    const len = Math.hypot(rx, ry, rz);
+    rx /= len;
+    ry /= len;
+    rz /= len;
+    ux = ay * rz - az * ry;
+    uy = az * rx - ax * rz;
+    uz = ax * ry - ay * rx;
+  }
+
+  const p = particles;
+  for (let i = 0; i < pcount && p.count < MAX_SCRIPT_PARTICLES; i++) {
+    const n = p.count++;
+    const o = n * 3;
+
+    let sx = 0, sy = 0, sz = 0;
+    if (t.spawnMode === 0) {
+      sx = crandom();
+      sy = crandom();
+      sz = crandom();
+    } else {
+      sx = Math.random() - 0.5;
+      sy = Math.random() - 0.5;
+      sz = t.areaSpreadVert !== 0 ? Math.random() - 0.5 : 0;
+      const len = Math.hypot(sx, sy, sz) || 1;
+      const r = t.spawnMode === 2 ? Math.random() / len : 1 / len;
+      sx *= r;
+      sy *= r;
+      sz *= r;
+    }
+    const orgAdd = t.orgAdd + Math.random() * t.randomOrgAdd +
+      sz * t.areaSpreadVert;
+    const velAdd = (t.velAdd + Math.random() * t.randomVelAdd) * dirLength;
+    const x = sx * t.areaSpread, y = sy * t.areaSpread;
+    const vx = sx * t.spawnVel, vy = sy * t.spawnVel;
+    const vz = velAdd + sz * t.spawnVelVert;
+
+    p.org[o] = org[0] + rx * x + ux * y + ax * orgAdd;
+    p.org[o + 1] = org[1] + ry * x + uy * y + ay * orgAdd;
+    p.org[o + 2] = org[2] + rz * x + uz * y + az * orgAdd;
+    p.vel[o] = rx * vx + ux * vy + ax * vz;
+    p.vel[o + 1] = ry * vx + uy * vy + ay * vz;
+    p.vel[o + 2] = rz * vx + uz * vy + az * vz;
+
+    // a random point in the unit sphere, for the world-axis randomness
+    let wx = 0, wy = 0, wz = 0;
+    do {
+      wx = crandom();
+      wy = crandom();
+      wz = crandom();
+    } while (wx * wx + wy * wy + wz * wz > 1);
+    p.org[o] += wx * t.orgWRand[0] + t.orgBias[0];
+    p.org[o + 1] += wy * t.orgWRand[1] + t.orgBias[1];
+    p.org[o + 2] += wz * t.orgWRand[2] + t.orgBias[2];
+    p.vel[o] += wx * t.velWRand[0] + t.velBias[0];
+    p.vel[o + 1] += wy * t.velWRand[1] + t.velBias[1];
+    p.vel[o + 2] += wz * t.velWRand[2] + t.velBias[2];
+    p.oldOrg[o] = p.org[o];
+    p.oldOrg[o + 1] = p.org[o + 1];
+    p.oldOrg[o + 2] = p.org[o + 2];
+
+    const age = t.randDie * Math.random();
+    p.die[n] = time + t.die - age;
+    p.scale[n] = t.scale + t.scaleRand * Math.random();
+    p.angle[n] = Math.random() * 2 * Math.PI;
+    p.type[n] = t;
+
+    const c = n * 4;
+    p.rgba[c + 3] = t.die !== 0 ? t.alpha + age * t.alphaChange : t.alpha;
+    if (colorIndex >= 0) {
+      const rand = t.colorRand > 0 ?
+        Math.floor(Math.random() * t.colorRand) :
+        0;
+      const index = colorIndex + rand;
+      // Hexen II's transparency
+      if (index > 255) p.rgba[c + 3] /= 2;
+      const rgb = d_8to24table[index & 255];
+      p.rgba[c] = (rgb & 255) / 255;
+      p.rgba[c + 1] = ((rgb >>> 8) & 255) / 255;
+      p.rgba[c + 2] = ((rgb >>> 16) & 255) / 255;
+    } else {
+      p.rgba[c] = t.rgb[0];
+      p.rgba[c + 1] = t.rgb[1];
+      p.rgba[c + 2] = t.rgb[2];
+    }
+  }
+}
+
+const _org = new Float32Array(3);
+
+/** `palette`: the type is not this colour's own, so the caller's colours it */
+function findWeatherType(
+  effect: "rain" | "snow",
+  colour: number,
+): { type: ParticleType | null; palette: boolean } {
+  const id = colour * 2 + (effect === "snow" ? 1 : 0);
+  let found = weatherTypes.get(id);
+  if (found === undefined) {
+    const own = PScript_FindParticleType(`te_${effect}_${colour}`);
+    const type = own ?? PScript_FindParticleType(`te_${effect}`) ??
+      PScript_FindParticleType("pe_default");
+    found = { type, palette: own === null };
+    weatherTypes.set(id, found);
+  }
+  return found;
+}
+
+/**
+ * DarkPlaces rain or snow: `count` particles at random in the box. The type is
+ * `te_<effect>_<colour>`, else `te_<effect>`, else `pe_default`, the latter
+ * two coloured from the palette. With none loaded, nothing is spawned.
+ * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_RunParticleWeather
+ */
+export function PScript_RunParticleWeather(
+  world: model_t | null,
+  mins: Float32Array,
+  maxs: Float32Array,
+  dir: Float32Array,
+  count: number,
+  colour: number,
+  effect: "rain" | "snow",
+  time: number,
+): void {
+  ensureConfigs(world);
+  const found = findWeatherType(effect, colour);
+  const t = found.type;
+  if (t === null) return;
+  const colorIndex = found.palette ? colour : t.colorIndex;
+
+  // QSS calls the effect once per particle: count * type.count of them
+  const calls = count * t.count;
+  _dir.set(dir);
+  for (let i = 0; i < calls; i++) {
+    if (particles.count >= MAX_SCRIPT_PARTICLES) return;
+    for (let j = 0; j < 3; j++) {
+      _org[j] = mins[j] + Math.random() * (maxs[j] - mins[j]);
+    }
+    runEffect(_org, _dir, 1 / t.count, t, colorIndex, time);
+  }
+}
+
+function remove(n: number): void {
+  const p = particles;
+  const last = --p.count;
+  if (n !== last) {
+    const o = n * 3, lo = last * 3;
+    for (let j = 0; j < 3; j++) {
+      p.org[o + j] = p.org[lo + j];
+      p.vel[o + j] = p.vel[lo + j];
+      p.oldOrg[o + j] = p.oldOrg[lo + j];
+    }
+    for (let j = 0; j < 4; j++) p.rgba[n * 4 + j] = p.rgba[last * 4 + j];
+    p.scale[n] = p.scale[last];
+    p.die[n] = p.die[last];
+    p.angle[n] = p.angle[last];
+    p.type[n] = p.type[last];
+  }
+  p.type[last] = null;
+}
+
+const _trace = new pmtrace_t();
+const _start = new Float32Array(3);
+const _end = new Float32Array(3);
+const _normal = new Float32Array(3);
+let flurryTime = 0;
+
+function underwater(world: model_t, o: number): boolean {
+  for (let j = 0; j < 3; j++) _start[j] = particles.org[o + j];
+  const contents = Mod_PointInLeaf(_start, world).contents;
+  return contents === CONTENTS_WATER || contents === CONTENTS_SLIME ||
+    contents === CONTENTS_LAVA;
+}
+
+/**
+ * Moves the particles on by `frametime`, and bounces or splashes those whose
+ * type clips against the world.
+ * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_DrawParticleTypes
+ */
+export function PScript_UpdateParticles(
+  world: model_t | null,
+  frametime: number,
+  time: number,
+): void {
+  const p = particles;
+  if (frametime <= 0) return;
+
+  flurryTime -= frametime;
+  const doFlurry = flurryTime < 0;
+  if (doFlurry) flurryTime = 0.1 + Math.random() * 0.3;
+
+  // backwards: remove() moves the last particle, already updated, down, and
+  // splashes spawn past the end, to move from the next frame
+  for (let n = p.count - 1; n >= 0; n--) {
+    const t = p.type[n]!;
+    const o = n * 3;
+    if (p.die[n] < time) {
+      remove(n);
+      continue;
+    }
+
+    p.org[o] += p.vel[o] * frametime;
+    p.org[o + 1] += p.vel[o + 1] * frametime;
+    p.org[o + 2] += p.vel[o + 2] * frametime;
+    p.vel[o + 2] -= t.gravity * frametime;
+    for (let j = 0; j < 3; j++) {
+      p.vel[o + j] *= 1 - t.friction[j] * frametime;
+    }
+    if (doFlurry && t.flurry !== 0) {
+      p.vel[o] += crandom() * t.flurry;
+      p.vel[o + 1] += crandom() * t.flurry;
+    }
+    p.rgba[n * 4 + 3] += t.alphaChange * frametime;
+
+    if (world === null) continue;
+    if (t.notUnderwater && underwater(world, o)) {
+      remove(n);
+      continue;
+    }
+    if (t.clipType === null) continue;
+
+    // trace once the particle has moved far enough to be worth it
+    const dx = p.org[o] - p.oldOrg[o];
+    const dy = p.org[o + 1] - p.oldOrg[o + 1];
+    const dz = p.org[o + 2] - p.oldOrg[o + 2];
+    if (t.clipBounce !== 0 && dx * dx + dy * dy + dz * dz <= 100) continue;
+    for (let j = 0; j < 3; j++) {
+      _start[j] = p.oldOrg[o + j];
+      _end[j] = p.org[o + j];
+      p.oldOrg[o + j] = p.org[o + j];
+    }
+    _trace.allsolid = true;
+    _trace.startsolid = false;
+    _trace.inopen = false;
+    _trace.inwater = false;
+    _trace.fraction = 1;
+    _trace.endpos.set(_end);
+    PM_RecursiveHullCheck(world.hulls[0], 0, 0, 1, _start, _end, _trace);
+    if (_trace.fraction >= 1) continue;
+    _normal.set(_trace.plane.normal);
+
+    if (t.clipBounce < 0) {
+      remove(n);
+    } else if (t.clipType === t.key) {
+      const into = (p.vel[o] * _normal[0] + p.vel[o + 1] * _normal[1] +
+        p.vel[o + 2] * _normal[2]) * -t.clipBounce;
+      for (let j = 0; j < 3; j++) {
+        p.vel[o + j] += into * _normal[j];
+        p.org[o + j] = p.oldOrg[o + j] = _trace.endpos[j];
+      }
+    } else {
+      const splash = types.get(t.clipType);
+      if (t.clipBounce !== 0) {
+        for (let j = 0; j < 3; j++) _dir[j] = _normal[j] * t.clipBounce;
+      } else {
+        const len = Math.hypot(p.vel[o], p.vel[o + 1], p.vel[o + 2]) || 1;
+        for (let j = 0; j < 3; j++) _dir[j] = p.vel[o + j] / len;
+      }
+      remove(n);
+      if (splash !== undefined && splash.count > 0) {
+        runEffect(
+          _trace.endpos,
+          _dir,
+          t.clipCount / splash.count,
+          splash,
+          splash.colorIndex,
+          time,
+        );
+      }
+    }
+  }
+}
