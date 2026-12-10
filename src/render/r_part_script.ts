@@ -506,7 +506,14 @@ function batchKind(t: ParticleType): number {
 }
 
 /**
- * Moves the scripted particles on by the client's frame and draws them.
+ * The client time the particles were last moved to
+ * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_DrawParticles `oldtime`
+ */
+let oldTime = 0;
+
+/**
+ * Moves the scripted particles on to the client's time and draws them. Drawing
+ * the same time again, as timerefresh does, moves nothing.
  * @see Quakespasm-Spiked Quake/r_part_fte.c PScript_DrawParticles
  */
 export function R_DrawScriptParticles(scene: THREE.Scene | null): void {
@@ -514,7 +521,8 @@ export function R_DrawScriptParticles(scene: THREE.Scene | null): void {
   if (cl === null || scene === null) return;
 
   const world = r_bound.r_world?.worldmodel ?? null;
-  const frametime = Math.max(0, Math.min(cl.time - cl.oldtime, 0.5));
+  const frametime = Math.max(0, Math.min(cl.time - oldTime, 1));
+  oldTime = cl.time;
   if (world !== null) {
     // loaded with the map, so that its first temp entity has them
     pscriptEnsureConfigs(world);

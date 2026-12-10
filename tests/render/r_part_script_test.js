@@ -1,0 +1,52 @@
+// r_part_script.ts: drawing the scripted particles.
+import { assertEqual } from "../support/assert.js";
+import {
+  particles,
+  pscriptClearParticles,
+  pscriptParseParticleEffectFile,
+  pscriptRunEffect,
+} from "../../src/core/client/part_script.ts";
+
+// Load the renderer's module cycle in its safe order.
+await import("../../src/render/gl_rsurf.ts");
+const THREE = await import("three");
+const { cl } = await import("../../src/core/client/client.ts");
+const { R_DrawScriptParticles } = await import(
+  "../../src/render/r_part_script.ts"
+);
+const { TR_BindClient } = await import("../support/render_bind.js");
+TR_BindClient();
+
+Deno.test("particles move with the client's time, not with each draw", () => {
+  const { time, oldtime } = cl;
+  const scene = new THREE.Scene();
+  const spawn = (count) =>
+    pscriptRunEffect(null, "test.drift", new Float32Array(3), null, count, 10);
+  try {
+    // the first call loads the configs for this map, dropping any types
+    spawn(0);
+    pscriptParseParticleEffectFile(
+      "test",
+      "r_part drift\n{\ncount 1\ndie 100\ngravity 100\n}\n",
+    );
+    cl.oldtime = cl.time = 10;
+    R_DrawScriptParticles(scene);
+    spawn(1);
+
+    // gravity changes the velocity after the position: two frames to fall
+    for (const time of [10.1, 10.2]) {
+      cl.oldtime = cl.time;
+      cl.time = time;
+      R_DrawScriptParticles(scene);
+    }
+    const fallen = particles.org[2];
+    assertEqual(fallen < 0, true, "fell");
+    // timerefresh draws on while the client's last frame time stands
+    R_DrawScriptParticles(scene);
+    assertEqual(particles.org[2], fallen, "no further");
+  } finally {
+    pscriptClearParticles();
+    cl.time = time;
+    cl.oldtime = oldtime;
+  }
+});
