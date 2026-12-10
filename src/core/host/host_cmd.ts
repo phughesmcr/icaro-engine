@@ -2680,7 +2680,11 @@ function Host_Begin_f() {
     return;
   }
 
-  Host_CommandClient().spawned = true;
+  const client = Host_CommandClient();
+  client.spawned = true;
+  // Not in C: moves of the level before may still arrive after serverinfo,
+  // and their sequences would hold back this level's, which start again at 0
+  client.moveSequence = -1;
 }
 
 INPUT_RegisterPort({
