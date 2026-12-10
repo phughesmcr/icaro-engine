@@ -3,7 +3,7 @@
 
 import { Sys_Error, Sys_Printf } from "../../platform/sys.ts";
 import type { SizeBufLike } from "../../platform/net/net_framing.ts";
-import { EF_MUZZLEFLASH } from "../model/mod_types.ts";
+import { EF_BLUE, EF_MUZZLEFLASH, EF_RED } from "../model/mod_types.ts";
 import {
   Con_DPrintf,
   Con_Printf,
@@ -162,6 +162,8 @@ import {
   client_t,
   coop,
   deathmatch,
+  EF_QEX_PENTALIGHT,
+  EF_QEX_QUADLIGHT,
   FL_JUMPRELEASED,
   FL_ONGROUND,
   MAX_SIGNON_BUFFERS,
@@ -1434,6 +1436,25 @@ function SV_HiddenFromClient(ent: edict_t, viewer: number): boolean {
 }
 
 /**
+ * The effect bits an entity is sent with. For the 2021 rerelease's progs, quad
+ * and pent become blue and red and the other bits from 16 to 128 go, as in
+ * Quakespasm-Spiked; otherwise Ironwail's effects mask applies.
+ * @see Quakespasm-Spiked Quake/sv_main.c SV_WriteEntitiesToClient
+ */
+function SV_WireEffects(value: number): number {
+  let effects = value | 0;
+  if (qcvm.brokenEffects === false) {
+    return effects & qcvm.pr_effects_mask;
+  }
+  if ((effects & 0xf0) !== 0) {
+    effects &= ~0xf0;
+    if (((value | 0) & EF_QEX_QUADLIGHT) !== 0) effects |= EF_BLUE;
+    if (((value | 0) & EF_QEX_PENTALIGHT) !== 0) effects |= EF_RED;
+  }
+  return effects;
+}
+
+/**
  * Encodes the current state of the world as a svc_packetentities message.
  * Ported from: QW/server/sv_ents.c
  */
@@ -1455,7 +1476,6 @@ export function SV_WriteEntitiesToClient(
     SV_BuildEntityCandidates();
   }
 
-  const effects_mask = qcvm.pr_effects_mask;
   const viewer = EDICT_TO_PROG(clent);
   for (let c = 0; c < sv_ec_count; c++) {
     const e = sv_ec_nums[c];
@@ -1489,9 +1509,7 @@ export function SV_WriteEntitiesToClient(
     //johnfitz -- alpha (Ironwail sv_main.c SV_WriteEntitiesToClient)
     SV_UpdateEntAlpha(ent);
 
-    // Ironwail: qcvm->effects_mask drops the 2021 rerelease light bits
-    // for a progs that doesn't define them
-    const effects = (ent.v.effects | 0) & effects_mask;
+    const effects = SV_WireEffects(ent.v.effects);
 
     //don't send invisible entities unless they have effects
     if (ent.alpha === ENTALPHA_ZERO && effects === 0) {
@@ -2062,8 +2080,7 @@ export function SV_WritePlayersToClient(
       }
     }
 
-    // Ironwail's qcvm->effects_mask, as for the packet entities
-    const effects = (ent.v.effects | 0) & qcvm.pr_effects_mask;
+    const effects = SV_WireEffects(ent.v.effects);
     if (effects !== 0) {
       pflags |= PF_EFFECTS;
     }
