@@ -2,6 +2,20 @@
 /** The particle type of scripted particles, shared by its two parsers. */
 
 /**
+ * QSS's own contents bits, for what an effect may spawn in
+ * @see Quakespasm-Spiked Quake/r_part_fte.c FTECONTENTS_FLUID
+ */
+export const FTECONTENTS_EMPTY = 0;
+export const FTECONTENTS_SOLID = 1;
+export const FTECONTENTS_WATER = 2;
+export const FTECONTENTS_SLIME = 4;
+export const FTECONTENTS_LAVA = 8;
+export const FTECONTENTS_SKY = 16;
+export const FTECONTENTS_PLAYERCLIP = 0;
+export const FTECONTENTS_FLUID = FTECONTENTS_WATER | FTECONTENTS_SLIME |
+  FTECONTENTS_LAVA | FTECONTENTS_SKY;
+
+/**
  * "alpha" and "add" share a premultiplied blend; "invmod" darkens by the
  * colour (DarkPlaces blood).
  * @see Quakespasm-Spiked Quake/r_part_fte.c blendmode_t
@@ -102,6 +116,8 @@ export class ParticleType {
   /** the type this one turns into where it hits the world, or itself */
   clipType: string | null = null;
   notUnderwater = false;
+  /** the contents the two flags look for, `FTECONTENTS_*` bits */
+  fluidMask = FTECONTENTS_FLUID;
   /** the type each particle emits as it goes, by key */
   emit: string | null = null;
   /** seconds between its bursts; below 0, a trail along each move */
@@ -109,7 +125,7 @@ export class ParticleType {
   emitRand = 0;
   /** seconds from the spawn to the first burst */
   emitStart = 0;
-  /** spawns only in water, slime or lava */
+  /** spawns only in the contents of `fluidMask` */
   underwaterOnly = false;
   /** added to rgb, by one random for all three channels */
   readonly rgbRand = new Float32Array(3);

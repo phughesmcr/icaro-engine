@@ -856,6 +856,8 @@ Moved to [D10](#d10-checkextension-answers): it is a choice, not a fix.
 - **Part 20 (#943):** `inwater` in `r_part` configs, for point effects and, at every link,
   trails. `r_part_contentswitch` turns it off, with the `notunderwater` check at the
   spawn (and effectinfo's `underwater`).
+- **Part 21:** `underwater` and the contents named after it or `notunderwater`, sky
+  counting as a fluid. Both are checked only at the spawn, as QSS does.
 
 #### N16. Rain and snow (`DP_TE_PARTICLERAIN`, `DP_TE_PARTICLESNOW`) **Fixed (#878, #892)**
 
