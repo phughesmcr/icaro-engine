@@ -49,6 +49,12 @@ export interface netplay_client_t {
    * tick rate, a frame has more than one snapshot to read: a slow device
    */
   fps?: number;
+  /**
+   * In the window, turns each frame to face this player slot where the last
+   * frame drew it, eye to origin: a player that tracks another (hitscan lag
+   * compensation, `sv_antilag`)
+   */
+  aim?: number;
 }
 
 /** A script's default export (or each entry of it, if it is a list) */
@@ -64,6 +70,11 @@ export interface netplay_script_t {
   impair?: netplay_impair_t;
   /** A coop room, where spawn points are taken in a fixed order */
   coop?: boolean;
+  /**
+   * Cvars the room sets before the window, name to value:
+   * `{ sv_antilag: 0, sv_guestcheats: 1 }`
+   */
+  cvars?: Record<string, string | number>;
   /** The measured window */
   seconds: number;
   /** Time between the last signon and the window */
@@ -114,13 +125,18 @@ function checkScript(script: netplay_script_t) {
     runs = 1,
   } = script;
   const { ticrate = 1 / 60 } = script;
-  const { impair = "cvars" } = script;
+  const { impair = "cvars", cvars = {} } = script;
   const fail = (what: string) => {
     throw new Error("netplay script: " + what);
   };
   if (/^[\w-]+$/.test(map) === false) fail("bad map name");
   if (!(ticrate >= 0.001 && ticrate <= 0.1)) fail("ticrate is 0.001 to 0.1");
   if (impair !== "cvars" && impair !== "socket") fail("bad impair");
+  for (const [name, value] of Object.entries(cvars)) {
+    if (!/^\w+$/.test(name) || !/^[\w.-]*$/.test(String(value))) {
+      fail("bad cvar " + name);
+    }
+  }
   if (!(seconds > 0)) fail("seconds must be above 0");
   if (!(settle >= 0)) fail("settle can't be below 0");
   if (Number.isInteger(seed) === false) fail("seed must be an integer");
@@ -132,19 +148,32 @@ function checkScript(script: netplay_script_t) {
     const keys = Object.keys(unknown);
     if (keys.length > 0) fail("unknown profile key " + keys[0]);
     const { join = [], moves = [], probe, flood = 0, fps = 0 } = client;
+    const { aim = -1 } = client;
     if (!(Number.isInteger(flood) && flood >= 0 && flood <= 32)) {
       fail("flood must be 0 to 32");
     }
     if (fps !== 0 && !(fps >= 1 && fps <= 72)) fail("fps is 1 to 72");
+    if (aim !== -1 && !(Number.isInteger(aim) && aim >= 0 && aim < count)) {
+      fail("aim names a client's slot");
+    }
     if (probe !== undefined && !(probe.every > 0)) fail("bad probe");
     for (const move of [...join, ...moves]) {
       if (!(move.at >= 0) || typeof move.cmd !== "string") fail("bad move");
     }
-    return { profile: { lag, jitter, loss }, join, moves, probe, flood, fps };
+    return {
+      profile: { lag, jitter, loss },
+      join,
+      moves,
+      probe,
+      flood,
+      fps,
+      aim,
+    };
   });
   return {
     map,
     coop,
+    cvars,
     ticrate,
     impair,
     seconds,
@@ -272,6 +301,7 @@ async function runOnce(
     pak,
     ticrate: script.ticrate,
     seed: script.seed,
+    cvars: script.cvars,
   });
   const clients: ReturnType<typeof spawnClient>[] = [];
   try {
@@ -289,6 +319,7 @@ async function runOnce(
         probe: client.probe,
         flood: client.flood,
         fps: client.fps,
+        aim: client.aim,
         ticrate: script.ticrate,
         seconds: script.seconds,
         settle: script.settle,

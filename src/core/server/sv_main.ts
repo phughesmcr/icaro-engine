@@ -237,6 +237,12 @@ import {
   SV_PlayerTickOrigin,
   SV_SetIdealPitch,
 } from "./sv_user.ts";
+import {
+  SV_AntilagClear,
+  SV_AntilagInit,
+  SV_AntilagRecordPlayer,
+  SV_AntilagRecordTick,
+} from "./sv_antilag.ts";
 import { host_state, host_timing } from "../host/host_state.ts";
 import { Perf_Mark, Perf_Measure } from "../../platform/perf_marks.ts";
 import { PR_GlobalStruct, qcvm } from "../progs/progs_state.ts";
@@ -309,6 +315,7 @@ export function SV_Init() {
   Cvar_RegisterVariable(sv_accelerate);
   Cvar_RegisterVariable(sv_idealpitchscale);
   Cvar_RegisterVariable(sv_aim);
+  SV_AntilagInit();
   Cvar_RegisterVariable(sv_nostep);
   Cvar_RegisterVariable(sv_altnoclip); // johnfitz
   Cvar_RegisterVariable(sv_freezenonclients);
@@ -572,12 +579,28 @@ export function SV_ClearDatagram() {
   SV_ClearDatagramMarks(); // PROTO-1
 }
 
+/**
+ * Not in C: records where other clients are sent each player this tick, for
+ * sv_antilag.ts to rewind hitscan to (SV_WritePlayersToClient's origin)
+ */
+function SV_RecordPlayers(): void {
+  SV_AntilagRecordTick(sv.time);
+  for (let j = 0; j < svs.maxclients; j++) {
+    const cl = svs.clients[j];
+    if (cl.active === false || cl.spawned === false) continue;
+    const ent = cl.edict;
+    if (ent == null || ent.v == null) continue;
+    SV_AntilagRecordPlayer(j, SV_PlayerTickOrigin(cl));
+  }
+}
+
 export function SV_SendClientMessages() {
   // update frags, names, etc
   SV_UpdateToReliableMessages();
 
   SV_BuildEntityCandidates();
   sv_ec_valid = true;
+  SV_RecordPlayers();
 
   // build individual updates
   for (let i = 0; i < svs.maxclients; i++) {
@@ -2507,6 +2530,7 @@ export function SV_SpawnServer(server: string): void {
 
   // Reset cached player model index so it's re-looked-up for the new map
   sv_playermodel = 0;
+  SV_AntilagClear(); // not in C: the last level's players
 
   // tell all connected clients that we are going to a new level
   if (sv.active) {

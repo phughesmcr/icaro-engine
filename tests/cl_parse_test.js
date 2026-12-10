@@ -245,7 +245,7 @@ Deno.test("the client reads SV_SendServerinfo's versioned hello", async () => {
       );
     }, () => {
       assertEqual(cl.protocol, PROTOCOL_ICARO, "protocol");
-      assertEqual(cl_icaro.revision, 5, "revision");
+      assertEqual(cl_icaro.revision, 6, "revision");
       assertEqual(cl_icaro.game, "quake", "game profile");
       assertEqual(cl_icaro.required.length, 0, "required words");
       assertEqual(cl_icaro.optional.length, 1, "optional words");
@@ -537,10 +537,10 @@ function expectServerinfoError(write, prefix, check = () => {}) {
 }
 
 Deno.test("the versioned hello refuses a revision or game profile it can't read", () => {
-  for (const revision of [0, 6, -1]) {
+  for (const revision of [0, 7, -1]) {
     expectServerinfoError(
       (m) => writeHello(m, revision, "quake", [], []),
-      "Server uses Icaro revision " + revision + ", not 5. Update the client.",
+      "Server uses Icaro revision " + revision + ", not 6. Update the client.",
     );
   }
   expectServerinfoError(

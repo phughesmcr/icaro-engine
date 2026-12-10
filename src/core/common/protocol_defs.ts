@@ -61,10 +61,13 @@ export const PROTOCOL_ICARO = 1015;
 // CLC_MOVE_BACKUP) and that many moves, oldest first, each its sequence
 // (short), its length in milliseconds (float), angles, forward/side/up,
 // buttons and impulse; the server runs each new move on its own, as QW's
-// SV_RunCmd does (sv_user.ts). The client reads revisions 1 to 5 with one
-// table (1 and 2 hold no svc_moveack, 1 to 3 no svc_chokecount).
-export const ICARO_REVISION = 5;
-/** The most moves one revision 5 clc_move carries: QW's three (CL_SendCmd) */
+// SV_RunCmd does (sv_user.ts). Revision 6 ends each move with the server
+// time its frame drew other players at (float, -1 for none), which the
+// server rewinds the player's hitscan to (sv_antilag.ts). The client reads
+// revisions 1 to 6 with one table (1 and 2 hold no svc_moveack, 1 to 3 no
+// svc_chokecount).
+export const ICARO_REVISION = 6;
+/** The most moves one clc_move carries: QW's three (CL_SendCmd) */
 export const CLC_MOVE_BACKUP = 3;
 export const ICARO_HELLO_MARKER = 0;
 // The capability bits this build knows, one 32-bit word per entry, word 0
