@@ -293,8 +293,12 @@ function play(entnum, entchannel, name) {
   snd_dma.S_StartSound(entnum, entchannel, sfx, zero, 1, 0);
 }
 
-// Starts a ninth sound and returns the indices of the sources it stopped
-function stoppedByNinth(ctx) {
+// The dynamic channels, all of which play() can fill
+const N = sound.MAX_DYNAMIC_CHANNELS;
+
+// Starts one sound more than the channels hold and returns the indices of the
+// sources it stopped
+function stoppedByOneMore(ctx) {
   const before = ctx.sources.map((source) => source.playing);
   const count = ctx.sources.length;
   play(2, 1, "long");
@@ -320,20 +324,20 @@ function pickTest(name, fn) {
 }
 
 pickTest("a new sound replaces the one nearest its end", (ctx) => {
-  for (let i = 0; i < 8; i++) play(100 + i, 1, i === 5 ? "short" : "long");
-  assertEqual(stoppedByNinth(ctx), "5", "the short one");
+  for (let i = 0; i < N; i++) play(100 + i, 1, i === 5 ? "short" : "long");
+  assertEqual(stoppedByOneMore(ctx), "5", "the short one");
 });
 
 pickTest("the time left counts from the audio clock", (ctx) => {
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < N - 1; i++) {
     play(100 + i, 1, "long");
     ctx.currentTime += 10 / 11025;
     snd_dma.S_Update(zero, zero, zero, zero);
   }
   ctx.currentTime = (LONG - 100) / 11025;
   snd_dma.S_Update(zero, zero, zero, zero);
-  play(107, 1, "short");
-  assertEqual(stoppedByNinth(ctx), "0", "the first long one");
+  play(100 + N - 1, 1, "short");
+  assertEqual(stoppedByOneMore(ctx), "0", "the first long one");
 });
 
 pickTest("a looping sound's end moves on with each repeat", (ctx) => {
@@ -347,33 +351,37 @@ pickTest("a looping sound's end moves on with each repeat", (ctx) => {
   ctx.currentTime = (3 * SHORT + 10) / 11025; // 10 after it
   snd_dma.S_Update(zero, zero, zero, zero);
   play(101, 1, "short");
-  for (let i = 2; i < 8; i++) play(100 + i, 1, "long");
-  assertEqual(stoppedByNinth(ctx), "0", "ends 10 samples before the short one");
+  for (let i = 2; i < N; i++) play(100 + i, 1, "long");
+  assertEqual(
+    stoppedByOneMore(ctx),
+    "0",
+    "ends 10 samples before the short one",
+  );
 });
 
 pickTest("a finished sound's channel is free", (ctx) => {
-  for (let i = 0; i < 8; i++) play(100 + i, 1, "long");
-  ctx.sources[7].end();
-  assertEqual(stoppedByNinth(ctx), "", "nothing stopped");
+  for (let i = 0; i < N; i++) play(100 + i, 1, "long");
+  ctx.sources[N - 1].end();
+  assertEqual(stoppedByOneMore(ctx), "", "nothing stopped");
 });
 
 pickTest("a sound that could not start leaves its channel free", (ctx) => {
   ctx.state = "suspended";
   play(1, 1, "long"); // the player's, so protected if it were playing
   ctx.state = "running";
-  for (let i = 0; i < 7; i++) play(100 + i, 1, "long");
-  assertEqual(stoppedByNinth(ctx), "", "nothing stopped");
+  for (let i = 0; i < N - 1; i++) play(100 + i, 1, "long");
+  assertEqual(stoppedByOneMore(ctx), "", "nothing stopped");
 });
 
 pickTest("other entities don't replace the player's sounds", (ctx) => {
   play(1, 1, "short"); // would go first
-  for (let i = 1; i < 7; i++) play(100 + i, 1, "long");
-  play(107, 1, "short");
-  assertEqual(stoppedByNinth(ctx), "7", "the next nearest its end");
+  for (let i = 1; i < N - 1; i++) play(100 + i, 1, "long");
+  play(100 + N - 1, 1, "short");
+  assertEqual(stoppedByOneMore(ctx), String(N - 1), "the next nearest its end");
 
   // unless every channel has one
   snd_dma.S_StopAllSounds();
-  for (let i = 0; i < 8; i++) play(1, 0, "long");
+  for (let i = 0; i < N; i++) play(1, 0, "long");
   const count = ctx.sources.length;
   play(2, 1, "long");
   assertEqual(ctx.sources.length, count, "then the new sound is dropped");

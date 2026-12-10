@@ -17,10 +17,11 @@ import type { CvarDesc } from "../../platform/vid_state.ts";
  */
 export const MAX_CHANNELS = 1024;
 /**
- * WinQuake's 8: SND_PickChannel's sound stealing between entities is part of
- * how vanilla sounds (QuakeSpasm raised it to 128).
+ * 128, as QuakeSpasm, Ironwail and Quakespasm-Spiked ("johnfitz -- was 8"):
+ * SND_PickChannel steals a channel only once 128 sounds play at once.
+ * @see Quakespasm-Spiked Quake/q_sound.h MAX_DYNAMIC_CHANNELS
  */
-export const MAX_DYNAMIC_CHANNELS = 8;
+export const MAX_DYNAMIC_CHANNELS = 128;
 
 /**
  * shm->speed, the rate sounds are cached and played at: WinQuake's snd_win.c

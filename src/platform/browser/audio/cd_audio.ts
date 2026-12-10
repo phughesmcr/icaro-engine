@@ -758,12 +758,15 @@ function CDAudio_StartAttempt(
 }
 
 /**
- * As in cd_win.c, a bad or missing track is rejected before the current track
- * is stopped, so a map without a CD track (svc_cdtrack 0) keeps the music.
- * The track plays from a music file (bgmusic.c BGM_PlayCDtrack) unless
- * bgm_extmusic is 0, and loops only while music_loop allows. Any byte but 0
- * is a track, as BGM_PlayCDtrack looks a file up for it (Arcane Dimensions
- * has a track 180); no CD's 99-track limit applies.
+ * The current music stops first, as in QuakeSpasm, Ironwail and
+ * Quakespasm-Spiked's BGM_PlayCDtrack, so a map without a CD track
+ * (svc_cdtrack 0) or with a track that has no file is silent. id's cd_win.c
+ * rejected those before stopping the CD and kept the old music. The same
+ * track already playing continues, as in Ironwail. The track plays from a
+ * music file unless bgm_extmusic is 0, and loops only while music_loop
+ * allows. Any byte but 0 is a track, as BGM_PlayCDtrack looks a file up for
+ * it (Arcane Dimensions has a track 180); no CD's 99-track limit applies.
+ * @see Ironwail Quake/bgmusic.c BGM_PlayCDtrack
  */
 export function CDAudio_Play(track: number, looping: boolean): void {
   if (!initialized) {
@@ -772,13 +775,15 @@ export function CDAudio_Play(track: number, looping: boolean): void {
 
   track &= 0xff; // C takes the track as a byte
 
+  if (playing && !(playTrack === track && playName === "")) {
+    BGM_Stop();
+  }
+
   if (track < 1) {
     Con_DPrintf("CDAudio_Play: Bad track number %d.\n", track);
     return;
   }
 
-  // Get the track's candidate URLs. A track with none is rejected here, as
-  // cd_win.c rejects a track MCI_STATUS can't read before it stops the CD.
   const urls = getTrackURLs !== null ? getTrackURLs(track) : [];
   if (urls.length === 0) {
     Con_DPrintf("CDAudio_Play: no URL for track %d\n", track);
@@ -786,10 +791,7 @@ export function CDAudio_Play(track: number, looping: boolean): void {
   }
 
   if (playing) {
-    if (playTrack === track && playName === "") {
-      return;
-    }
-    BGM_Stop();
+    return; // the same track, still playing
   }
 
   // bgmusic.c: no external music, and there is no CD to fall back on

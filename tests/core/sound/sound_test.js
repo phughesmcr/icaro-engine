@@ -54,15 +54,16 @@ Deno.test("sounds are cached at 11025 Hz whatever the device rate, so pitch is e
   });
 });
 
-Deno.test("channel limits: 8 dynamic channels as in WinQuake, 1024 in all as in QuakeSpasm", () => {
-  assertEqual(sound.MAX_DYNAMIC_CHANNELS, 8, "MAX_DYNAMIC_CHANNELS");
+Deno.test("channel limits: 128 dynamic channels and 1024 in all, as in QuakeSpasm", () => {
+  assertEqual(sound.MAX_DYNAMIC_CHANNELS, 128, "MAX_DYNAMIC_CHANNELS");
   assertEqual(sound.MAX_CHANNELS, 1024, "MAX_CHANNELS");
 
+  const D = sound.MAX_DYNAMIC_CHANNELS;
   withSound(() => {
     assertEqual(
       sound_state.total_channels,
-      NUM_AMBIENTS + 8,
-      "statics start after 8 dynamic channels",
+      NUM_AMBIENTS + D,
+      "statics start after the dynamic channels",
     );
 
     // more static sounds than WinQuake's 116 slots all get a channel
@@ -73,25 +74,25 @@ Deno.test("channel limits: 8 dynamic channels as in WinQuake, 1024 in all as in 
     }
     assertEqual(
       sound_state.total_channels,
-      NUM_AMBIENTS + 8 + 200,
+      NUM_AMBIENTS + D + 200,
       "statics kept",
     );
 
-    // a ninth entity's sound steals a channel
+    // one more entity's sound than there are channels steals one
     const tone = snd_dma.S_PrecacheSound("test/tone11.wav");
-    for (let e = 1; e <= 9; e++) {
+    for (let e = 1; e <= D + 1; e++) {
       snd_dma.S_StartSound(100 + e, 1, tone, origin, 1, 0);
     }
     let busy = 0;
-    for (let i = NUM_AMBIENTS; i < NUM_AMBIENTS + 8; i++) {
+    for (let i = NUM_AMBIENTS; i < NUM_AMBIENTS + D; i++) {
       if (sound.channels[i].sfx !== null) busy++;
     }
-    assertEqual(busy, 8, "eight dynamic channels in use");
-    let ninth = false;
-    for (let i = NUM_AMBIENTS; i < NUM_AMBIENTS + 8; i++) {
-      if (sound.channels[i].entnum === 109) ninth = true;
+    assertEqual(busy, D, "every dynamic channel in use");
+    let last = false;
+    for (let i = NUM_AMBIENTS; i < NUM_AMBIENTS + D; i++) {
+      if (sound.channels[i].entnum === 100 + D + 1) last = true;
     }
-    assertEqual(ninth, true, "the ninth entity's sound has a channel");
+    assertEqual(last, true, "the last entity's sound has a channel");
   });
 });
 
