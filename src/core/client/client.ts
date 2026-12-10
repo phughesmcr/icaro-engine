@@ -23,9 +23,6 @@ import {
   MAX_DEMOS,
 } from "../host/client_host.ts";
 
-// client.h's connection states, SIGNONS and MAX_DEMOS live in client_host.ts,
-// which the host reads them from without importing the client
-
 // Deliberate deviation: the limits below are raised to Ironwail's values
 // (id: MAX_BEAMS 24, MAX_TEMP_ENTITIES 64, MAX_STATIC_ENTITIES 128,
 // MAX_VISEDICTS 256) so larger maps don't drop entities.
