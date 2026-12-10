@@ -87,7 +87,9 @@ export type SW_PageMessage =
   /** Host_ShutdownServer */
   | { readonly t: "shutdown"; readonly id: number; readonly crash: boolean }
   /** Host_AutoSaveServer: answered by `autosaved` */
-  | { readonly t: "autosave"; readonly id: number };
+  | { readonly t: "autosave"; readonly id: number }
+  /** The answer to the Worker's `fetch`: whether the page has the file */
+  | { readonly t: "fetched"; readonly id: number; readonly ok: boolean };
 
 /** The local server as the page reads it (local_server.ts's LocalServer). */
 export interface SW_Status {
@@ -126,4 +128,9 @@ export type SW_WorkerMessage =
     readonly t: "autosaved";
     readonly id: number;
     readonly map: string | null;
-  };
+  }
+  /**
+   * A map a changelevel fetches (Host_SetChangelevelFetch), which the page's
+   * client needs as well: answered by `fetched`
+   */
+  | { readonly t: "fetch"; readonly id: number; readonly file: string };

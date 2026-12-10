@@ -32,6 +32,8 @@ import {
   setLocalServerLink,
 } from "../core/host/local_server.ts";
 import { NET_SetLocalDriver } from "../core/net/net_main.ts";
+import { COM_EnsureFile } from "../core/pak/pak.ts";
+import { URLCfg_MapPathIsSafe } from "../platform/sys.ts";
 import {
   createMsgPortDriver,
   type MsgPortDriver,
@@ -369,6 +371,18 @@ function createServerWorker(
           Con_Printf("ERROR: couldn't save (localStorage full?).\n");
         }
         return;
+      case "fetch": {
+        // The Worker's changelevel: only a map path, as cl_parse.ts takes
+        const id = message.id;
+        const ok = URLCfg_MapPathIsSafe(message.file) ?
+          COM_EnsureFile(message.file) :
+          Promise.resolve(false);
+        ok.then(
+          (found) => post({ t: "fetched", id, ok: found === true }),
+          () => post({ t: "fetched", id, ok: false }),
+        );
+        return;
+      }
       case "autosaved": {
         const done = autosaveDone.get(message.id);
         if (done === undefined) return;

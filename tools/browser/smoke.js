@@ -223,6 +223,21 @@ async function playBase(page, problems, renderer) {
   });
 }
 
+/**
+ * "Continue your last game?" (host_cmd.ts), for an earlier visit's autosave:
+ * no. A page whose server ran in a Worker may have left none: its autosave on
+ * pagehide doesn't finish (docs/design/server-worker.md, Save and load), and
+ * the modal question isn't in observe()'s text to look for.
+ */
+async function declineContinue(page) {
+  await page.keyboard.press("KeyN");
+  // with no question, the key went to the console's input line
+  const ui = await page.evaluate(() =>
+    globalThis.icaro.observe({ ents: 0, events: false })
+  );
+  if (ui.includes("ui=console")) await page.keyboard.press("Backspace");
+}
+
 /** That the map runs in the server Worker, not on the page. */
 async function checkServerWorker(page, problems) {
   const inWorker = page.workers().some((worker) =>
@@ -250,8 +265,7 @@ async function playBaseInWorker(page, problems, renderer) {
       );
       // a second visit skips the intro page
       await waitForEngine(page);
-      // "Continue your last game?" for the first visit's autosave: no
-      await page.keyboard.press("KeyN");
+      await declineContinue(page);
       await consoleCommand(page, "map start", { closes: true });
       await waitForMap(page, "start", 60_000);
       await checkServerWorker(page, problems);
@@ -279,9 +293,7 @@ async function replayOffline(page, problems, renderer) {
       });
       await page.reload();
       await waitForEngine(page);
-      // "Continue your last game?" (host_cmd.ts), for the first visit's
-      // autosave: no. Without the question, the key does nothing.
-      await page.keyboard.press("KeyN");
+      await declineContinue(page);
       await consoleCommand(page, "map start", { closes: true });
       await waitForMap(page, "start", 60_000);
       // the reload keeps ?serverworker=1, so the Worker's script came from

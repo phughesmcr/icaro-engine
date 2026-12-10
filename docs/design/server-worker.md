@@ -115,6 +115,7 @@ one bundle.
 | `tick`: frame time and `key_dest` is game (single player) | `status`: `sv.active`, `sv.name`, `sv.paused`, `svs.maxclients`, active players, and the id of the request it answers |
 | `spawn`: `map` or `load` text, the map file, a `load`'s save text | `spawned`: whether the map started, after the Worker's next frame |
 | `shutdown`, `autosave`                 | `tock` (a tick ran), `autosaved` (the map, or none) |
+| `fetched`: whether the page has the file | `fetch`: a map a `changelevel` must fetch, which the page fetches too, so its client finds it on the reconnect |
 |                                        | `storage`: a save or autosave the server wrote |
 
 - **Commands** typed on the page run there and forward what is the

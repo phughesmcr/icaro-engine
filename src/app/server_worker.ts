@@ -45,6 +45,7 @@ import {
 } from "../core/host/host.ts";
 import {
   Host_AutoSaveServer,
+  Host_SetChangelevelFetch,
   SAVE_STORAGE_PREFIX,
 } from "../core/host/host_cmd.ts";
 import { type LocalClient, setLocalClient } from "../core/host/local_client.ts";
@@ -204,6 +205,7 @@ async function start(init: SW_Init): Promise<void> {
   setLocalClient(pageClient);
   // Acks come only between frames, so a shutdown can't wait for them
   Host_SetShutdownNoWait(true);
+  Host_SetChangelevelFetch(changelevelFetch);
 
   await Host_Init(
     { argv, argc: argv.length, basedir: "" },
@@ -217,6 +219,24 @@ async function start(init: SW_Init): Promise<void> {
   Cvar_SetChangeListener(cvarChanged);
   ready = true;
   post({ t: "ready" });
+}
+
+/** The page's answers to `fetch`, by id. */
+const fetches = new Map<number, (ok: boolean) => void>();
+let nextFetchId = 1;
+
+/**
+ * A changelevel's missing map, fetched here and on the page: the page's
+ * client, reconnecting, loads it from its own files, and without it would
+ * leave to fetch it, ending this game (cl_parse.ts).
+ */
+function changelevelFetch(filename: string): Promise<boolean> {
+  const id = nextFetchId++;
+  const page = new Promise<boolean>((resolve) => fetches.set(id, resolve));
+  post({ t: "fetch", id, file: filename });
+  return Promise.all([COM_EnsureFile(filename), page]).then(([here, there]) =>
+    here === true && there === true
+  );
 }
 
 function cvarChanged(variable: cvar_t): void {
@@ -349,6 +369,14 @@ function onControl(data: unknown): void {
         Host_ShutdownServer(message.crash);
         sendStatus(true);
         return;
+      case "fetched": {
+        const done = fetches.get(message.id);
+        if (done !== undefined) {
+          fetches.delete(message.id);
+          done(message.ok);
+        }
+        return;
+      }
       case "autosave": {
         const saved = Host_AutoSaveServer();
         post({

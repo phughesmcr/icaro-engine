@@ -957,6 +957,20 @@ function Host_Map_f() {
 // command it queues to raise the error
 let changelevel_missing: string | null = null;
 
+// Web-only: how a changelevel fetches a map this thread lacks
+let changelevel_fetch: (filename: string) => Promise<boolean> = COM_EnsureFile;
+
+/**
+ * Web-only: replaces how changelevel fetches a missing map (null: this
+ * thread's COM_EnsureFile). A server in a Worker also has the page fetch it,
+ * whose client loads the map from its own files when it reconnects.
+ */
+export function Host_SetChangelevelFetch(
+  fetch: ((filename: string) => Promise<boolean>) | null,
+): void {
+  changelevel_fetch = fetch !== null ? fetch : COM_EnsureFile;
+}
+
 /**
  * Loads sv.lastsave. False if the load failed: its SV_SpawnServer is what
  * clears sv.autoloading.
@@ -1056,7 +1070,7 @@ function Host_Changelevel_f() {
 
       Cbuf_AddText("changelevel " + level + "\n");
     };
-    COM_EnsureFile(filename).then(done, () => done(false));
+    changelevel_fetch(filename).then(done, () => done(false));
     return;
   }
 
