@@ -6,14 +6,18 @@
 // require the same origin and velocity.
 
 import { assert, assertEqual, assertNear } from "./support/assert.js";
-import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../src/core/bspfile.ts";
+import { CONTENTS_EMPTY, CONTENTS_SOLID } from "../src/core/model/bspfile.ts";
 import {
   MSG_BeginReading,
   MSG_ReadAngle16,
   MSG_WriteAngle16,
   SZ_Clear,
 } from "../src/core/common/common.ts";
-import { AngleVectors, DotProduct, vec3_origin } from "../src/core/mathlib.ts";
+import {
+  AngleVectors,
+  DotProduct,
+  vec3_origin,
+} from "../src/core/common/mathlib.ts";
 import { edict_t } from "../src/core/progs/progs.ts";
 import { SV_RecursiveHullCheck, trace_t } from "../src/core/server/world.ts";
 import {
@@ -25,7 +29,7 @@ import {
   SV_WalkMove,
 } from "../src/core/server/sv_phys.ts";
 import { SV_ClientThink } from "../src/core/server/sv_user.ts";
-import { SOLID_BSP, SOLID_SLIDEBOX } from "../src/core/engine_defs.ts";
+import { SOLID_BSP, SOLID_SLIDEBOX } from "../src/core/common/engine_defs.ts";
 import {
   FL_JUMPRELEASED,
   FL_ONGROUND,
@@ -41,7 +45,7 @@ import {
   player_state_t,
 } from "../src/core/client/cl_pred.ts";
 import { CL_QuantizeAngle } from "../src/core/client/cl_input.ts";
-import { host_state, host_timing } from "../src/core/host_state.ts";
+import { host_state, host_timing } from "../src/core/host/host_state.ts";
 import { msg_state } from "../src/core/common/msg_state.ts";
 
 // Synthetic map, in world units:

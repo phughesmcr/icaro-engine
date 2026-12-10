@@ -22,13 +22,13 @@ import {
   GL_MakeAliasModelDisplayLists as GL_MakeAliasModelDisplayLists_mesh,
 } from "./gl_mesh.ts";
 import { Mod_LoadMD5MeshModel as Mod_LoadMD5MeshModel_md5 } from "./gl_md5.ts";
-import { r_nolerp_list } from "../core/render.ts";
+import { r_nolerp_list } from "../core/draw/render.ts";
 import { Con_Printf } from "../core/common/common.ts";
 import {
   Image_FindExternal,
   Image_LoadExternal,
   TexMgr_AlphaEdgeFix,
-} from "../core/image.ts";
+} from "../core/draw/image.ts";
 import {
   _allGameTextures,
   GL_RegisterTexture,
@@ -46,7 +46,7 @@ import type {
   msurface_t,
   texture_t,
 } from "../core/model/mod_types.ts";
-import type { GpuTexture, ModelUploader } from "../core/render_port.ts";
+import type { GpuTexture, ModelUploader } from "../core/draw/render_port.ts";
 import type { QuakeTexture } from "./glquake.ts";
 
 /**

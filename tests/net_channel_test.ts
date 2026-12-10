@@ -13,7 +13,7 @@ import {
   NetChannel_Sequencer,
   NetChannel_ValidateClientHello,
   type SequencedSocket,
-} from "../src/platform/net_channel.ts";
+} from "../src/platform/net/net_channel.ts";
 import {
   NET_RegisterPort,
   WT_HANDSHAKE_ACCEPT,
@@ -21,7 +21,7 @@ import {
   WT_PACKET_HEADER_BYTES,
   WT_PACKET_MAGIC,
   WT_PROTOCOL_VERSION,
-} from "../src/platform/net_framing.ts";
+} from "../src/platform/net/net_framing.ts";
 import { assert, assertEqual, assertThrows } from "./support/assert.js";
 
 function makeSocket(): SequencedSocket {

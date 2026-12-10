@@ -25,7 +25,7 @@ const { TC_BindClient, TC_InitClMain } = await import(
 await TC_InitClMain();
 const { SV_SendServerinfo } = await import("../src/core/server/sv_main.ts");
 const { client_t, sv, svs } = await import("../src/core/server/server.ts");
-const { server_context } = await import("../src/core/server_context.ts");
+const { server_context } = await import("../src/core/host/server_context.ts");
 const { quakeGame } = await import("../src/games/quake/game.ts");
 const { SZ_Alloc } = await import("../src/core/common/common.ts");
 const { COM_SetLooseFileBasePath } = await import("../src/core/pak/pak.ts");
@@ -1043,7 +1043,7 @@ const {
   svc_packetentities,
   svc_serversequence,
   svc_updatename,
-} = await import("../src/core/protocol_defs.ts");
+} = await import("../src/core/common/protocol_defs.ts");
 
 /**
  * Parses one datagram of packet entities, empty or with only the removal of

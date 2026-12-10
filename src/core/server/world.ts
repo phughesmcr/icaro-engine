@@ -6,7 +6,7 @@
 // line of sight checks trace->crosscontent, but bullets don't
 
 import { Sys_Error } from "../../platform/sys.ts";
-import { server_context } from "../server_context.ts";
+import { server_context } from "../host/server_context.ts";
 import { Con_DPrintf } from "../common/common.ts";
 import {
   ClearLink,
@@ -19,7 +19,7 @@ import {
   VectorAdd,
   VectorCopy,
   VectorSubtract,
-} from "../mathlib.ts";
+} from "../common/mathlib.ts";
 import { FL_ITEM, FL_MONSTER, sv } from "./server.ts";
 import {
   CONTENTS_CURRENT_0,
@@ -27,19 +27,19 @@ import {
   CONTENTS_EMPTY,
   CONTENTS_SOLID,
   CONTENTS_WATER,
-} from "../bspfile.ts";
+} from "../model/bspfile.ts";
 import {
   MAX_EDICTS,
   SOLID_BSP,
   SOLID_NOT,
   SOLID_TRIGGER,
-} from "../engine_defs.ts";
+} from "../common/engine_defs.ts";
 import { PR_ExecuteProgram } from "../progs/pr_exec.ts";
 import { EDICT_TO_PROG, PROG_TO_EDICT } from "../progs/progs.ts";
 import { PR_GlobalStruct } from "../progs/progs_state.ts";
 import type { edict_t } from "../progs/progs.ts";
 import type { mleaf_t, mnode_t, model_t } from "../model/mod_types.ts";
-import type { Vec3Read, Vec3Write } from "../mathlib.ts";
+import type { Vec3Read, Vec3Write } from "../common/mathlib.ts";
 
 // Pre-allocated scratch vectors for SV_RecursiveHullCheck (indexed by recursion depth).
 // Grow this pool on demand because valid BSP hulls can be deeper than the common case.

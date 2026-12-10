@@ -4,7 +4,7 @@
 import {
   INPUT_RegisterDriver,
   Touch_MenuShown,
-} from "../src/platform/input_port.ts";
+} from "../src/platform/ports/input_port.ts";
 
 // menu.ts M_MenuCanvasScale picks the touch-fit scale from this result
 Deno.test("Touch_MenuShown is false with no touch driver, else the driver's touchMenuShown", () => {

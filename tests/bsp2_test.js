@@ -10,7 +10,7 @@ await import("../src/render/gl_rsurf.ts");
 const types_mod = await import("../src/core/model/mod_types.ts");
 
 const model_mod = await import("../src/core/model/model.ts");
-const bspfile = await import("../src/core/bspfile.ts");
+const bspfile = await import("../src/core/model/bspfile.ts");
 const { writeMap, smallMap } = await import(
   "../tools/formats/synthetic_bsp.js"
 );

@@ -42,9 +42,9 @@ import {
   COM_SetContent,
 } from "../src/core/common/common.ts";
 import { quakeContent } from "../src/games/quake/content.ts";
-import { CRC_Init, CRC_ProcessByte } from "../src/core/crc.ts";
+import { CRC_Init, CRC_ProcessByte } from "../src/core/common/crc.ts";
 import "../src/core/server/sv_phys.ts";
-import "../src/core/host.ts";
+import "../src/core/host/host.ts";
 import { GD_PAK_PATH } from "../gamedata/game_data.ts";
 
 COM_SetContent(quakeContent);

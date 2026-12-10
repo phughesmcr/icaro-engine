@@ -31,7 +31,7 @@ import {
   ENTALPHA_DECODE,
   ENTALPHA_DEFAULT,
   ENTALPHA_ONE,
-} from "../core/engine_defs.ts";
+} from "../core/common/engine_defs.ts";
 import { GL_RegisterCullMaterial } from "./glquake.ts";
 import type { RenderEntity } from "./glquake.ts";
 

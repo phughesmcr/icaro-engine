@@ -8,7 +8,7 @@
 
 import { assert, assertEqual } from "./support/assert.js";
 import { TD_MountBase } from "./support/test_data.js";
-import { host_state } from "../src/core/host_state.ts";
+import { host_state } from "../src/core/host/host_state.ts";
 import { qcvm } from "../src/core/progs/progs_state.ts";
 
 await import("../src/render/gl_rsurf.ts");
@@ -16,9 +16,9 @@ const common = await import("../src/core/common/common.ts");
 await import("../src/core/pak/pak.ts");
 const cmd = await import("../src/core/console/cmd.ts");
 const cvar = await import("../src/core/console/cvar.ts");
-const zone = await import("../src/core/zone.ts");
-await import("../src/core/host.ts");
-const host_cmd = await import("../src/core/host_cmd.ts");
+const zone = await import("../src/core/common/zone.ts");
+await import("../src/core/host/host.ts");
+const host_cmd = await import("../src/core/host/host_cmd.ts");
 const { quakeGame } = await import("../src/games/quake/game.ts");
 const pr_edict = await import("../src/core/progs/pr_edict.ts");
 const progs = await import("../src/core/progs/progs.ts");

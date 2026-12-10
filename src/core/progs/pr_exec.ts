@@ -39,7 +39,7 @@ import {
   PR_GlobalStringNoContents,
 } from "./pr_print.ts";
 import { ss_active } from "../server/server.ts";
-import { SV_Server } from "../server_context.ts";
+import { SV_Server } from "../host/server_context.ts";
 
 const pr_opnames = [
   "DONE",

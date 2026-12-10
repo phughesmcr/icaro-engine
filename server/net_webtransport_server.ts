@@ -10,7 +10,7 @@ import {
   type QSocket,
   WT_MAX_FRAME_PAYLOAD,
   WT_PACKET_HEADER_BYTES,
-} from "../src/platform/net_framing.ts";
+} from "../src/platform/net/net_framing.ts";
 import {
   MAX_PENDING_MESSAGES_WT_SERVER,
   MAX_UNRELIABLE_RUN_SERVER,
@@ -22,7 +22,7 @@ import {
   NetChannel_Sequencer,
   NetChannel_ValidateClientHello,
   type PendingPacket,
-} from "../src/platform/net_channel.ts";
+} from "../src/platform/net/net_channel.ts";
 import {
   ServerAccept,
   type SocketAllocator,

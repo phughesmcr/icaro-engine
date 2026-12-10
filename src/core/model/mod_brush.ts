@@ -39,10 +39,10 @@ import {
   LUMP_VERTEXES,
   LUMP_VISIBILITY,
   MAX_MAP_HULLS,
-} from "../bspfile.ts";
+} from "./bspfile.ts";
 import { Sys_Error } from "../../platform/sys.ts";
 import { COM_HostError, Con_DPrintf } from "../common/common.ts";
-import { Length, VectorCopy } from "../mathlib.ts";
+import { Length, VectorCopy } from "../common/mathlib.ts";
 import {
   dclipnode_t,
   isLeafNode,

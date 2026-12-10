@@ -26,7 +26,7 @@ import { Con_DPrintf } from "../core/common/common.ts";
 import { Perf_Mark, Perf_Measure } from "../platform/perf_marks.ts";
 import { r_state } from "./r_state.ts";
 import type { FogScene, QuakeTexture } from "./glquake.ts";
-import type { RenderFog, RenderWorld } from "../core/render_port.ts";
+import type { RenderFog, RenderWorld } from "../core/draw/render_port.ts";
 import type { model_t } from "../core/model/mod_types.ts";
 
 export const R_WARMUP_MAX_WAIT_MS = 1500;

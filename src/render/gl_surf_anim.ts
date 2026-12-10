@@ -8,7 +8,7 @@
 import * as THREE from "three";
 import { Sys_Error } from "../platform/sys.ts";
 import { GL_UpdateWorldMaterialTextures } from "./gl_materials.ts";
-import { r_bound } from "../core/r_bind.ts";
+import { r_bound } from "../core/draw/r_bind.ts";
 import type { texture_t } from "../core/model/mod_types.ts";
 
 /**

@@ -12,11 +12,11 @@ import {
   Storage_RegisterStoreOpener,
   type StorageStore,
   type StorageStoreItem,
-} from "../storage_port.ts";
+} from "../ports/storage_port.ts";
 import {
   WT_SetTrustedCertHashes,
   type WTCertHashInput,
-} from "../net_framing.ts";
+} from "../net/net_framing.ts";
 import { Sys_Printf } from "../sys.ts";
 
 export type DesktopRendererOverride = "webgpu" | "webgl" | null;

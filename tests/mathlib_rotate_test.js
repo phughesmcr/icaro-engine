@@ -1,4 +1,4 @@
-// Tests for RotatePointAroundVector and its helpers in src/core/mathlib.ts,
+// Tests for RotatePointAroundVector and its helpers in src/core/common/mathlib.ts,
 // which
 // reuse module-level scratch instead of allocating on every call.
 
@@ -10,7 +10,7 @@ import {
   RotatePointAroundVector,
   VectorNormalize,
   VectorScale,
-} from "../src/core/mathlib.ts";
+} from "../src/core/common/mathlib.ts";
 
 // Rodrigues' rotation of `p` about unit axis `k` by `deg` degrees, in doubles.
 function rodrigues(k, p, deg) {

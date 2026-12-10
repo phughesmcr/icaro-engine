@@ -4,7 +4,7 @@
 // renderer modules, which the client reaches only through the port. Only
 // src/app/render_browser.ts imports this module.
 
-import { R_BindScene, r_bound, R_SetDebugServer } from "../core/r_bind.ts";
+import { R_BindScene, r_bound, R_SetDebugServer } from "../core/draw/r_bind.ts";
 import { R_BeginView, R_CheckQuality, R_RenderView } from "./gl_rmain.ts";
 import {
   D_FlushCaches,
@@ -30,7 +30,7 @@ import {
   R_RunParticleEffect,
   R_TeleportSplash,
 } from "./r_part.ts";
-import { r_origin, vpn, vright, vup } from "../core/render.ts";
+import { r_origin, vpn, vright, vup } from "../core/draw/render.ts";
 import { GL_UpdateTextureFiltering } from "./glquake.ts";
 import { GL_ModelUploader } from "./gl_model_upload.ts";
 import { R_WarpScreen } from "./gl_screenwarp.ts";
@@ -50,7 +50,7 @@ import type {
   Renderer,
   RenderFeedback,
   RenderSession,
-} from "../core/render_port.ts";
+} from "../core/draw/render_port.ts";
 
 const session: RenderSession = {
   newMap: R_NewMap,

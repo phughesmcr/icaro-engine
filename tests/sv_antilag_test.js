@@ -22,7 +22,7 @@ async function setup() {
         ...await import("../src/core/server/sv_antilag.ts"),
         ...await import("../src/core/server/world.ts"),
         ...await import("../src/core/server/server.ts"),
-        ...await import("../src/core/engine_defs.ts"),
+        ...await import("../src/core/common/engine_defs.ts"),
       };
     })();
   }

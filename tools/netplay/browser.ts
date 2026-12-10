@@ -199,7 +199,7 @@ async function fakeCvars() {
 async function signedOn() {
   const src = (globalThis as unknown as page_state_t).__icaroDevSrc;
   const { cl, cls, SIGNONS } = await import(src + "core/client/client.ts");
-  const { ca_connected } = await import(src + "core/client_host.ts");
+  const { ca_connected } = await import(src + "core/host/client_host.ts");
   return cls.state === ca_connected && cls.demoplayback === false &&
     cls.signon === SIGNONS && cl.worldmodel !== null;
 }
@@ -221,8 +221,8 @@ async function measure(
   const { read } = await import(src + "app/dev/netplay.ts");
   const { cl, cls, SIGNONS } = await import(src + "core/client/client.ts");
   const { net_counts } = await import(src + "core/net/net.ts");
-  const { ca_connected } = await import(src + "core/client_host.ts");
-  const { STAT_HEALTH } = await import(src + "core/engine_defs.ts");
+  const { ca_connected } = await import(src + "core/host/client_host.ts");
+  const { STAT_HEALTH } = await import(src + "core/common/engine_defs.ts");
 
   const errors: number[] = [];
   const steps: number[] = [];
@@ -381,7 +381,7 @@ async function hostSample() {
   const src = page.__icaroDevSrc;
   const { sv } = await import(src + "core/server/server.ts");
   const { cl } = await import(src + "core/client/client.ts");
-  const { STAT_HEALTH } = await import(src + "core/engine_defs.ts");
+  const { STAT_HEALTH } = await import(src + "core/common/engine_defs.ts");
   return {
     visibility: document.visibilityState,
     frames: page.__netplay.raf,

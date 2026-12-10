@@ -1,5 +1,5 @@
 import { assertEqual } from "./support/assert.js";
-import { host_timing } from "../src/core/host_state.ts";
+import { host_timing } from "../src/core/host/host_state.ts";
 import { r_state } from "../src/render/r_state.ts";
 
 // Bootstrap the renderer's existing circular module graph in its safe order.
@@ -22,7 +22,7 @@ const mod_types = await import("../src/core/model/mod_types.ts");
 const { SURF_DRAWTURB } = mod_types;
 const { frustum } = await import("../src/render/gl_frustum.ts");
 const { ENTALPHA_DEFAULT, ENTSCALE_DEFAULT, ENTSCALE_ENCODE } = await import(
-  "../src/core/engine_defs.ts"
+  "../src/core/common/engine_defs.ts"
 );
 const { TR_BindClient } = await import("./support/render_bind.js");
 TR_BindClient();
@@ -755,7 +755,7 @@ Deno.test("R_WorldSurfaceGeometry matches DrawGLPoly", () => {
 // gl_rsurf.c DrawGLWaterPoly reads realtime each frame; R_DrawWorld feeds it
 // to the TSL uniform.
 Deno.test("R_DrawWorld advances the underwater warp time from realtime", async () => {
-  const host = await import("../src/core/host.ts");
+  const host = await import("../src/core/host/host.ts");
   const oldWorldmodel = cl.worldmodel;
   const oldWorldentity = r_state.r_worldentity;
   const oldValue = gl_materials.GL_GetWaterWarpTime();

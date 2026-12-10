@@ -1,7 +1,9 @@
 // The vectors of entity_t, entity_state_t and mtexinfo_t are views of a shared
 // ArrayBuffer (web-only, for memory): each must still be its own storage.
 
-const { entity_state_t, entity_t } = await import("../src/core/engine_defs.ts");
+const { entity_state_t, entity_t } = await import(
+  "../src/core/common/engine_defs.ts"
+);
 const { mtexinfo_t } = await import("../src/core/model/mod_types.ts");
 
 function assertSeparate(name, vectors) {

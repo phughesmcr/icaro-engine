@@ -14,15 +14,19 @@ const { cl, cl_dlights, MAX_DLIGHTS } = await import(
 const view = await import("../src/core/client/view.ts");
 const { quakeClientAssets } = await import("../src/games/quake/assets.ts");
 const { TR_BindClient, cl_frame } = await import("./support/render_bind.js");
-const { game_client_state } = await import("../src/core/game_client.ts");
+const { game_client_state } = await import("../src/core/game/game_client.ts");
 const { createQuakeClient } = await import("../src/games/quake/cl_game.ts");
 TR_BindClient();
 const { r_avertexnormal_dots } = await import("../src/render/anorm_dots.ts");
-const { VectorSubtract, Length } = await import("../src/core/mathlib.ts");
+const { VectorSubtract, Length } = await import(
+  "../src/core/common/mathlib.ts"
+);
 const gl_rlight = await import("../src/render/gl_rlight.ts");
 const THREE = await import("three");
 const types_mod = await import("../src/core/model/mod_types.ts");
-const { r_origin, vpn, vright, vup } = await import("../src/core/render.ts");
+const { r_origin, vpn, vright, vup } = await import(
+  "../src/core/draw/render.ts"
+);
 const { Con_SetPrintFunctions } = await import("../src/core/common/common.ts");
 
 Deno.test("viewmodel uses the registered chase camera cvar", () => {

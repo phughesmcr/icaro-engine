@@ -18,19 +18,19 @@ import {
   Draw_GetVirtualHeight,
   Draw_GetVirtualWidth,
   Draw_SetCanvasScale,
-} from "../../core/client/gl_draw.ts";
-import { scr_viewsize } from "../../core/client/gl_screen.ts";
+} from "../../core/draw/gl_draw.ts";
+import { scr_viewsize } from "../../core/draw/gl_screen.ts";
 import { Cmd_AddCommand } from "../../core/console/cmd.ts";
 import { Cvar_RegisterVariable } from "../../core/console/cvar.ts";
-import { MAX_SCOREBOARD, STAT_HEALTH } from "../../core/engine_defs.ts";
-import type { ClientPic } from "../../core/game_module.ts";
+import { MAX_SCOREBOARD, STAT_HEALTH } from "../../core/common/engine_defs.ts";
+import type { ClientPic } from "../../core/game/game_module.ts";
 import { key_state } from "../../core/keys/key_state.ts";
 import { key_menu } from "../../core/keys/keys.ts";
 import { COM_FindFile } from "../../core/pak/pak.ts";
 import {
   type FootprintRect,
   INPUT_RegisterPort,
-} from "../../platform/input_port.ts";
+} from "../../platform/ports/input_port.ts";
 import { vid, VID_GetPixelRatio } from "../../platform/vid_state.ts";
 import { scr_sbarscale } from "../shared/hud_cvars.ts";
 import { qc_services } from "../shared/qc_services.ts";

@@ -2,7 +2,7 @@
 // 2026-12-01"): the dedicated server's import graph has no client module. It
 // walks every static and dynamic (string-literal import()) edge
 // tools/layer_graph.js reads, from server/game_server.ts. The host reaches the
-// client only through the ClientHost port (src/core/client_host.ts), which
+// client only through the ClientHost port (src/core/host/client_host.ts), which
 // game_server.ts leaves unset. The agent (src/core/agent/) is the same: the
 // dedicated server doesn't load it. The lobby server and gamedata/fetch_data.js
 // (the fetch-data graph) import no three module either.
@@ -51,22 +51,22 @@ const GAME_CLIENT_FILES = [
   "src/games/quake/menu_levels.ts",
   "src/games/quake/sbar.ts",
   "src/games/shared/cl_tent.ts",
-  "src/games/shared/menu_advanced.ts",
-  "src/games/shared/menu_dispatch.ts",
-  "src/games/shared/menu_draw.ts",
-  "src/games/shared/menu_game.ts",
-  "src/games/shared/menu_gameoptions.ts",
-  "src/games/shared/menu_join.ts",
-  "src/games/shared/menu_keys.ts",
-  "src/games/shared/menu_main.ts",
-  "src/games/shared/menu_maps.ts",
-  "src/games/shared/menu_multiplayer.ts",
-  "src/games/shared/menu_options.ts",
-  "src/games/shared/menu_quit.ts",
-  "src/games/shared/menu_save.ts",
-  "src/games/shared/menu_setup.ts",
-  "src/games/shared/menu_state.ts",
-  "src/games/shared/menu_touch.ts",
+  "src/games/shared/menu/menu_advanced.ts",
+  "src/games/shared/menu/menu_dispatch.ts",
+  "src/games/shared/menu/menu_draw.ts",
+  "src/games/shared/menu/menu_game.ts",
+  "src/games/shared/menu/menu_gameoptions.ts",
+  "src/games/shared/menu/menu_join.ts",
+  "src/games/shared/menu/menu_keys.ts",
+  "src/games/shared/menu/menu_main.ts",
+  "src/games/shared/menu/menu_maps.ts",
+  "src/games/shared/menu/menu_multiplayer.ts",
+  "src/games/shared/menu/menu_options.ts",
+  "src/games/shared/menu/menu_quit.ts",
+  "src/games/shared/menu/menu_save.ts",
+  "src/games/shared/menu/menu_setup.ts",
+  "src/games/shared/menu/menu_state.ts",
+  "src/games/shared/menu/menu_touch.ts",
   "src/games/shared/qc_services.ts",
 ];
 
@@ -140,8 +140,8 @@ Deno.test("the dedicated server's import graph has no client or agent module", (
   // The walk itself works: it reaches the host and the server
   for (
     const f of [
-      "src/core/host.ts",
-      "src/core/host_cmd.ts",
+      "src/core/host/host.ts",
+      "src/core/host/host_cmd.ts",
       "src/core/server/sv_main.ts",
       "src/core/server/world.ts",
       "src/games/icaro/game.ts",
@@ -209,9 +209,9 @@ Deno.test("the dedicated server graph check catches an injected client or agent 
     ],
     // a dynamic import() deep in the host, reached through the walk
     [
-      "src/core/host.ts",
-      'export const v = () => import("./client/view.ts");',
-      "src/core/host.ts -> src/core/client/view.ts",
+      "src/core/host/host.ts",
+      'export const v = () => import("../client/view.ts");',
+      "src/core/host/host.ts -> src/core/client/view.ts",
     ],
     // the agent. agent_limits.ts imports nothing in src/core/client/, so this
     // fails on the agent rule and not because the walk then reaches the client

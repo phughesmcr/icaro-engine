@@ -16,9 +16,9 @@ import {
 } from "../common/common.ts";
 import { NUM_FOR_EDICT } from "../progs/progs.ts";
 import type { edict_t } from "../progs/progs.ts";
-import type { SizeBufLike } from "../../platform/net_framing.ts";
-import { server_context } from "../server_context.ts";
-import { MAX_DATAGRAM, MAX_SOUNDS } from "../engine_defs.ts";
+import type { SizeBufLike } from "../../platform/net/net_framing.ts";
+import { server_context } from "../host/server_context.ts";
+import { MAX_DATAGRAM, MAX_SOUNDS } from "../common/engine_defs.ts";
 import {
   DEFAULT_SOUND_PACKET_ATTENUATION,
   DEFAULT_SOUND_PACKET_VOLUME,
@@ -30,7 +30,7 @@ import {
   svc_particle,
   svc_print,
   svc_sound,
-} from "../protocol_defs.ts";
+} from "../common/protocol_defs.ts";
 import { sv, svs } from "./server.ts";
 import type { client_t } from "./server.ts";
 

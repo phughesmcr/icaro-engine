@@ -2,10 +2,10 @@
 // server physics
 
 import { Sys_Error } from "../../platform/sys.ts";
-import { CONTENTS_EMPTY, CONTENTS_WATER } from "../bspfile.ts";
+import { CONTENTS_EMPTY, CONTENTS_WATER } from "../model/bspfile.ts";
 import { Con_DPrintf, Con_Printf } from "../common/common.ts";
 import { cvar_t } from "../console/cvar.ts";
-import { sv_gravity } from "../phys_cvars.ts";
+import { sv_gravity } from "../common/phys_cvars.ts";
 import {
   AngleVectors,
   CrossProduct,
@@ -16,7 +16,7 @@ import {
   VectorMA,
   VectorScale,
   VectorSubtract,
-} from "../mathlib.ts";
+} from "../common/mathlib.ts";
 import {
   MAX_EDICTS,
   SOLID_BBOX,
@@ -24,7 +24,7 @@ import {
   SOLID_NOT,
   SOLID_SLIDEBOX,
   SOLID_TRIGGER,
-} from "../engine_defs.ts";
+} from "../common/engine_defs.ts";
 import {
   EDICT_TO_PROG as _EDICT_TO_PROG,
   NEXT_EDICT,
@@ -65,12 +65,12 @@ import {
   SV_TestEntityPosition as _SV_TestEntityPosition,
 } from "./world.ts";
 import { SV_StartSound } from "./sv_send.ts";
-import { host_timing } from "../host_state.ts";
-import { server_context } from "../server_context.ts";
+import { host_timing } from "../host/host_state.ts";
+import { server_context } from "../host/server_context.ts";
 import { PR_GlobalStruct } from "../progs/progs_state.ts";
 import type { edict_t } from "../progs/progs.ts";
 import type { trace_t } from "./world.ts";
-import type { Vec3Read, Vec3Write } from "../mathlib.ts";
+import type { Vec3Read, Vec3Write } from "../common/mathlib.ts";
 
 // pushmove objects do not obey gravity, and do not interact with each other or
 // trigger fields, but block normal movement and push normal objects when they move.

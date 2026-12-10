@@ -4,7 +4,7 @@
 // its spec is smaller than Quake's. Doors and exits stay the agent's: both
 // games use the same QuakeC profile.
 
-import type { AgentGame, AgentText } from "../../core/agent_game.ts";
+import type { AgentGame, AgentText } from "../../core/game/agent_game.ts";
 
 const TEXT: AgentText = {
   title: "",

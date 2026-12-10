@@ -28,9 +28,9 @@ import { MAX_ENT_LEAFS } from "../core/progs/progs.ts";
 import { mod_alias, mod_brush, mod_sprite } from "../core/model/mod_types.ts";
 import { GL_CreateShowTrisMaterial } from "./gl_materials.ts";
 import type { ShowTrisMaterial } from "./gl_materials.ts";
-import type { DebugEdict } from "../core/render_port.ts";
+import type { DebugEdict } from "../core/draw/render_port.ts";
 import { vid_state } from "../platform/vid_state.ts";
-import { r_bound } from "../core/r_bind.ts";
+import { r_bound } from "../core/draw/r_bind.ts";
 
 /** Ironwail r_showtris (gl_rmain.c): 0 off, 1 through walls, 2 visible only */
 export const r_showtris = { name: "r_showtris", string: "0", value: 0 };

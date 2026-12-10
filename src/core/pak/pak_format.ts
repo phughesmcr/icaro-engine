@@ -7,8 +7,8 @@
  * @module
  */
 
-import type { PakFileRead } from "../../platform/audio_port.ts";
-import { CRC_Block } from "../crc.ts";
+import type { PakFileRead } from "../../platform/ports/audio_port.ts";
+import { CRC_Block } from "../common/crc.ts";
 
 export type { PakFileRead };
 

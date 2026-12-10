@@ -8,8 +8,8 @@
  * @module
  */
 
-import { INPUT_RegisterPort } from "../../platform/input_port.ts";
-import { STORAGE_RegisterPort } from "../../platform/userdata_port.ts";
+import { INPUT_RegisterPort } from "../../platform/ports/input_port.ts";
+import { STORAGE_RegisterPort } from "../../platform/ports/userdata_port.ts";
 import type { cmd_add_command_t, CmdExecutionContext } from "./cmd_state.ts";
 import {
   type cvar_completion_t,

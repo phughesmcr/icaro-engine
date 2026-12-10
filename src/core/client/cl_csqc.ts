@@ -30,8 +30,8 @@ import {
   MAX_SCOREBOARD,
   SOLID_BSP,
   STAT_TOTALMONSTERS,
-} from "../engine_defs.ts";
-import { STAT_TOTALSECRETS, VERSION } from "../engine_defs.ts";
+} from "../common/engine_defs.ts";
+import { STAT_TOTALSECRETS, VERSION } from "../common/engine_defs.ts";
 import {
   Draw_CachePicQC,
   Draw_CharacterEx,
@@ -49,8 +49,8 @@ import {
   PICFLAG_BLOCK,
   PICFLAG_NOLOAD,
   type qpic_t,
-} from "./gl_draw.ts";
-import { host_timing } from "../host_state.ts";
+} from "../draw/gl_draw.ts";
+import { host_timing } from "../host/host_state.ts";
 import { COM_LoadFile } from "../pak/pak.ts";
 import * as pf from "../progs/pr_builtins.ts";
 import {
@@ -93,7 +93,7 @@ import {
   qcvm,
   sv_qcvm,
 } from "../progs/progs_state.ts";
-import { GAME_COOP } from "../protocol_defs.ts";
+import { GAME_COOP } from "../common/protocol_defs.ts";
 import { Q_atof } from "../common/parse.ts";
 import { d_8to24table } from "../../platform/vid_state.ts";
 import { cl } from "./client.ts";

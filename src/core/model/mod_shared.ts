@@ -17,7 +17,7 @@ import type {
   msurface_t,
   texture_t,
 } from "./mod_types.ts";
-import type { GpuTexture } from "../render_port.ts";
+import type { GpuTexture } from "../draw/render_port.ts";
 import { Sys_Error } from "../../platform/sys.ts";
 import { COM_HostError, Con_Printf } from "../common/common.ts";
 import { model_state } from "./model_state.ts";

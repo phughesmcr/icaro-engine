@@ -1,6 +1,6 @@
 // Room load bench: starts one game_server.ts room and drives it with headless
 // WebSocket bots that run, turn, jump, switch weapons and fire, through the
-// real client driver (src/platform/browser/net_websocket.ts). Reports the room's memory, CPU
+// real client driver (src/platform/browser/net/net_websocket.ts). Reports the room's memory, CPU
 // per tick (tools/netplay/room_preload.ts) and the bytes and messages on the
 // wire. Used for docs/archive/always-on-hosting.md; not part of the game or CI.
 //
@@ -9,7 +9,7 @@
 // Needs a certificate for the room's WebTransport listener (any self-signed
 // one): -cert/-key, default server/cert.pem and server/key.pem.
 
-const client = await import("../../src/platform/browser/net_websocket.ts");
+const client = await import("../../src/platform/browser/net/net_websocket.ts");
 // registers the net port's hooks, newQSocket among them
 await import("../../src/core/net/net_main.ts");
 const { ROOM_PREFIX } = await import("../netplay/room_preload.ts");

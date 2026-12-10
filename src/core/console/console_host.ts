@@ -14,8 +14,8 @@ import {
   key_console,
   key_game,
   key_message,
-} from "../../platform/input_port.ts";
-import { ca_connected, SIGNONS } from "../client_host.ts";
+} from "../../platform/ports/input_port.ts";
+import { ca_connected, SIGNONS } from "../host/client_host.ts";
 import { createKeyState, type key_state_t } from "../keys/key_state.ts";
 import { createKeyTables, type key_tables_t } from "../keys/key_tables.ts";
 import { type con_state_t, createConState } from "./con_state.ts";

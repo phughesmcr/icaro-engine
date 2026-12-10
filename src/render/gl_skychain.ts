@@ -16,7 +16,7 @@ import {
   GL_SetSolidSkySpeed,
   type SkyBoxNodeMaterial,
 } from "./gl_materials.ts";
-import { r_origin } from "../core/render.ts";
+import { r_origin } from "../core/draw/render.ts";
 import { type SkySurface, VERTEXSIZE } from "./glquake.ts";
 import { model_state } from "../core/model/model_state.ts";
 import type { MeshBasicNodeMaterial } from "three/webgpu";

@@ -17,7 +17,12 @@ import {
   LOC_GetString,
   LOC_HasPlaceholders,
 } from "../common/loc.ts";
-import { CrossProduct, M_PI, VectorCopy, VectorNormalize } from "../mathlib.ts";
+import {
+  CrossProduct,
+  M_PI,
+  VectorCopy,
+  VectorNormalize,
+} from "../common/mathlib.ts";
 import { OFS_PARM0, OFS_PARM1, OFS_PARM2, OFS_RETURN } from "./pr_comp.ts";
 import {
   G_EDICTNUM,

@@ -1,6 +1,6 @@
 // Writes a WAV file the way the engine reads one (web-only tooling): 8-bit
 // unsigned mono PCM, a "fmt " chunk, an optional "cue" chunk with one cue point
-// for a looping sound, then the "data" chunk. src/core/client/snd_mem.ts GetWavinfo
+// for a looping sound, then the "data" chunk. src/core/sound/snd_mem.ts GetWavinfo
 // (id's snd_mem.c, QuakeSpasm's and Ironwail's changes) reads the loop start
 // from the cue point's sample offset, 32 bytes into the cue chunk, and the
 // samples from the data chunk; a sound with no cue chunk plays once.

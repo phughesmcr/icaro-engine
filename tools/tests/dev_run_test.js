@@ -111,7 +111,7 @@ Deno.test("dev-run: two sessions with different content at once", async () => {
     // lockstep runs no frames to slide the console away, so map puts it up
     const con = (lines) =>
       base.eval(async (load, n) => {
-        const { scr_state } = await load("src/core/client/scr_state.ts");
+        const { scr_state } = await load("src/core/draw/scr_state.ts");
         if (n !== undefined) scr_state.scr_con_current = n;
         return scr_state.scr_con_current;
       }, lines);
@@ -440,7 +440,7 @@ Deno.test("dev tools: the game and the servers don't import src/app/dev/", () =>
   for (
     const file of [
       "src/app/engine_start.ts",
-      "src/core/host.ts",
+      "src/core/host/host.ts",
       "src/core/server/sv_main.ts",
     ]
   ) {

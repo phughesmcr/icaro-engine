@@ -25,7 +25,7 @@ import { Mod_LoadBrushModel } from "./mod_brush.ts";
 import { external_ents, external_vis } from "./bsp_external.ts";
 import { Mod_LoadAliasModel, r_enhancedmodels } from "./mod_alias.ts";
 import { Mod_LoadSpriteModel } from "./mod_sprite.ts";
-import type { ModelUploader } from "../render_port.ts";
+import type { ModelUploader } from "../draw/render_port.ts";
 import { defaultModelCache } from "./mod_shared.ts";
 
 // Wire the format loaders onto defaultModelCache once model.ts loads.

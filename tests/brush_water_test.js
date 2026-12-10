@@ -14,7 +14,7 @@ await import("../src/render/gl_rmain.ts");
 const { R_EntAlpha_Apply } = await import("../src/render/gl_entalpha.ts");
 const { r_wateralpha } = await import("../src/render/glquake.ts");
 const model_mod = await import("../src/core/model/model.ts");
-const bspfile = await import("../src/core/bspfile.ts");
+const bspfile = await import("../src/core/model/bspfile.ts");
 const { cl } = await import("../src/core/client/client.ts");
 const { COM_AddPack } = await import("../src/core/pak/pak.ts");
 const {
@@ -22,7 +22,7 @@ const {
   ENTALPHA_DEFAULT,
   ENTALPHA_ENCODE,
   ENTSCALE_DEFAULT,
-} = await import("../src/core/engine_defs.ts");
+} = await import("../src/core/common/engine_defs.ts");
 const { SURF_DRAWTURB } = await import("../src/core/model/mod_types.ts");
 const { writeMap, smallMap } = await import(
   "../tools/formats/synthetic_bsp.js"

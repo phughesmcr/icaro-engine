@@ -26,7 +26,7 @@ import {
 import { BASE_PAK_PATH } from "../base/gen/build.js";
 import { ENGINE_PAK_PATH } from "../base/gen/engine_pak.js";
 import { Pak_Write } from "../tools/formats/pak.js";
-import { Products_Set } from "../src/platform/products_port.ts";
+import { Products_Set } from "../src/platform/ports/products_port.ts";
 import { quakeProducts } from "../src/games/quake/products.ts";
 
 Products_Set(quakeProducts);

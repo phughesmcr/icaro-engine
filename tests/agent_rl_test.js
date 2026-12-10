@@ -29,10 +29,10 @@ import { EDICT_NUM, PR_GetString } from "../src/core/progs/progs.ts";
 import { sv } from "../src/core/server/server.ts";
 import { SV_LinkEdict } from "../src/core/server/world.ts";
 import { cl_state } from "../src/core/client/cl_state.ts";
-import { scr_state } from "../src/core/client/scr_state.ts";
-import { r_refdef } from "../src/core/render.ts";
+import { scr_state } from "../src/core/draw/scr_state.ts";
+import { r_refdef } from "../src/core/draw/render.ts";
 import { GD_MAPS } from "../gamedata/game_data.ts";
-import { game_client_state } from "../src/core/game_client.ts";
+import { game_client_state } from "../src/core/game/game_client.ts";
 import { quakeClientGame } from "../src/games/quake/cl_game.ts";
 
 // rl_spec used to be a constant. It now reads the bound game, and the first

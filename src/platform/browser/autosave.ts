@@ -27,7 +27,7 @@ import {
   Storage_GetSetting,
   Storage_RemoveSetting,
   Storage_SetSetting,
-} from "../storage_port.ts";
+} from "../ports/storage_port.ts";
 
 export const AUTOSAVE_SLOT = "autosave";
 export const AUTOSAVE_META_KEY = "quake_autosave_meta";

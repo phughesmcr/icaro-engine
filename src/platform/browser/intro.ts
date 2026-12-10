@@ -33,12 +33,12 @@
 /// <reference lib="dom" />
 
 import { PAK_BASE_URL, PAK_ENGINE_URL, Pak_Prefetch } from "../pak_prefetch.ts";
-import { Products_Get } from "../products_port.ts";
+import { Products_Get } from "../ports/products_port.ts";
 import {
   Storage_GetSetting,
   Storage_SetSetting,
   type StorageStore,
-} from "../storage_port.ts";
+} from "../ports/storage_port.ts";
 import {
   type LQ_Release,
   LQ_RELEASES,

@@ -428,7 +428,7 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
     which drops `listen` and sets `deathmatch 0` [code:
     `src/games/quake/menu.ts`, `MaxPlayers_f` in `src/core/net_main.js`].
   - Slots can't grow after start-up, so Start Game's _Max players_ is capped at
-    `svs.maxclientslimit` [code: `src/games/shared/menu_gameoptions.ts`]. To host more
+    `svs.maxclientslimit` [code: `src/games/shared/menu/menu_gameoptions.ts`]. To host more
     players, open the page with `?listen=N`. Loading every page with
     `-listen 16` would avoid that but start every player in deathmatch mode,
     which the C never does without the flag.
@@ -442,7 +442,7 @@ WebSocket driver, behind a `typeof RTCPeerConnection` guard [code:
 - **Menu:** Start Game sent every game to `_NET_CreateRoom`; the local
   `listen`/`maxplayers`/`map` path ran only when no lobby existed. PR 5 added
   the _Host on_ and _Listed_ rows (`M_HostInBrowser` in
-  `src/games/shared/menu_gameoptions.ts`) and Join Game's _Room code_ field. A lobby that
+  `src/games/shared/menu/menu_gameoptions.ts`) and Join Game's _Room code_ field. A lobby that
   can't start rooms refuses a _Lobby server_ game, and the menu then switches to
   _This browser_, listed.
   `NET_MultiplayerAvailable` counts the WebRTC driver too

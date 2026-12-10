@@ -8,7 +8,7 @@ import { COM_SetLooseFileBasePaths } from "../src/core/pak/pak.ts";
 import { COM_InitArgv } from "../src/core/common/common.ts";
 import { LOC_Init } from "../src/core/common/loc.ts";
 import { Cbuf_Init, Cmd_Init } from "../src/core/console/cmd.ts";
-import { Host_InitCommands } from "../src/core/host_cmd.ts";
+import { Host_InitCommands } from "../src/core/host/host_cmd.ts";
 import { quakeGame } from "../src/games/quake/game.ts";
 import {
   campaign,
@@ -17,9 +17,9 @@ import {
   horde,
   skill,
   sv_cheats,
-} from "../src/core/host.ts";
+} from "../src/core/host/host.ts";
 import { Cvar_RegisterVariable } from "../src/core/console/cvar.ts";
-import { Memory_Init } from "../src/core/zone.ts";
+import { Memory_Init } from "../src/core/common/zone.ts";
 import { ED_FindFunction, PR_Init } from "../src/core/progs/pr_edict.ts";
 import { PR_ExecuteProgram } from "../src/core/progs/pr_exec.ts";
 import {
@@ -47,7 +47,7 @@ import {
 import { GD_DATA_DIR, GD_ID1_DIR, GD_MAPS } from "../gamedata/game_data.ts";
 import { TD_Mount } from "./support/test_data.js";
 import { qcvm } from "../src/core/progs/progs_state.ts";
-import { host_timing } from "../src/core/host_state.ts";
+import { host_timing } from "../src/core/host/host_state.ts";
 
 const FRAMES = 300; // 30 seconds of game time at 0.1 s per frame
 

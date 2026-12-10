@@ -7,11 +7,11 @@ import {
   VectorCopy,
   VectorNormalize,
   VectorSubtract,
-} from "../core/mathlib.ts";
+} from "../core/common/mathlib.ts";
 import { r_avertexnormals } from "./anorm_dots.ts";
 import { d_8to24table, isXRActive, XR_SCALE } from "../platform/vid_state.ts";
 import { GL_RegisterTexture } from "./glquake.ts";
-import type { entity_t } from "../core/engine_defs.ts";
+import type { entity_t } from "../core/common/engine_defs.ts";
 import {
   GL_CreateParticleMaterial,
   GL_SetParticleMaterialSize,
@@ -22,7 +22,7 @@ import type { ParticleNodeMaterial } from "./gl_materials.ts";
 import { COM_CheckParm, Con_Printf, Q_atoi } from "../core/common/common.ts";
 import { COM_StripExtension } from "../core/common/path.ts";
 import { COM_EnsureFile, COM_LoadFileAsString } from "../core/pak/pak.ts";
-import { r_bound } from "../core/r_bind.ts";
+import { r_bound } from "../core/draw/r_bind.ts";
 import { MAX_PARTICLES, r_state } from "./r_state.ts";
 import { com_args_state } from "../core/common/com_args_state.ts";
 

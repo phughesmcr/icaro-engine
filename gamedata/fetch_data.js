@@ -109,7 +109,7 @@ async function download(release, path, doFetch, log) {
   await Deno.rename(part, path);
 }
 
-/** A store (src/platform/storage_port.ts's interface, put only) that writes to dir. */
+/** A store (src/platform/ports/storage_port.ts's interface, put only) that writes to dir. */
 function directoryStore(dir) {
   return {
     put: async (key, blob) => {

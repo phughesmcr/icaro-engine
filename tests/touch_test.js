@@ -1,12 +1,12 @@
 // touch.ts: aim assist and the weapon wheel.
 import { assertEqual, assertNear } from "./support/assert.js";
-import { menu_state } from "../src/games/shared/menu_state.ts";
+import { menu_state } from "../src/games/shared/menu/menu_state.ts";
 import { key_state } from "../src/core/keys/key_state.ts";
 
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
 const cvar = await import("../src/core/console/cvar.ts");
-const touch = await import("../src/platform/browser/touch.ts");
+const touch = await import("../src/platform/browser/touch/touch.ts");
 const q = await import("../src/games/quake/quakedef.ts");
 
 function registerCvars() {

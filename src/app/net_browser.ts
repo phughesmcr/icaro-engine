@@ -22,7 +22,7 @@ import {
   WT_SearchForHosts,
   WT_SendUnreliableMessage,
   WT_Shutdown,
-} from "../platform/browser/net_webtransport.ts";
+} from "../platform/browser/net/net_webtransport.ts";
 import {
   WS_CanSendMessage,
   WS_CanSendUnreliableMessage,
@@ -45,13 +45,13 @@ import {
   WS_ServerBase,
   WS_Shutdown,
   WS_ToWebSocketURL,
-} from "../platform/browser/net_websocket.ts";
+} from "../platform/browser/net/net_websocket.ts";
 import {
   RTCLobby_CanHost,
   RTCLobby_HostRoom,
   RTCLobby_Init,
   RTCLOBBY_ROOM_CODE,
-} from "../platform/browser/net_rtclobby.ts";
+} from "../platform/browser/net/net_rtclobby.ts";
 import {
   RTC_AbortConnect,
   RTC_CanSendMessage,
@@ -67,7 +67,7 @@ import {
   RTC_SearchForHosts,
   RTC_SendUnreliableMessage,
   RTC_Shutdown,
-} from "../platform/browser/net_webrtc.ts";
+} from "../platform/browser/net/net_webrtc.ts";
 
 /**
  * Registers the browser's remote transport drivers (WebTransport, WebSocket,

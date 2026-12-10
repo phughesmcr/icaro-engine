@@ -47,7 +47,7 @@ Origin headers. December 2026.
 | `src/core/console/console.ts`, `console_host.ts`, `console_system.ts`, `con_buffer.ts`, `con_tab.ts`, `con_draw.ts`, `con_state.ts`, `sprintf.ts` | Con_Printf, Con_Draw, notify, tab completion, scrollback buffer, `ConsoleSystem` container, and `sprintf`. |
 | `src/core/console/cmd.ts`, `cmd_system.ts`, `cbuf.ts`, `cmd_args.ts`, `cmd_state.ts` | Cbuf_AddText, Cbuf_Execute, tokenized args, and Cmd_AddCommand. |
 | `src/core/console/cvar.ts`, `cvar_registry.ts`, `cvar_cmds.ts`, `cvar_state.ts` | Cvar_RegisterVariable, Cvar_Set, Cvar_Command, and cvar console commands. |
-| `src/core/client/` | Console draw primitives (`Draw_Character`, `Draw_ConsoleBackground`). Console drawing orchestration lives in `src/core/console/con_draw.ts`. |
+| `src/core/draw/` | Console draw primitives (`Draw_Character`, `Draw_ConsoleBackground`). Console drawing orchestration lives in `src/core/console/con_draw.ts`. |
 
 ### Files and status
 
@@ -106,10 +106,10 @@ Origin headers. December 2026.
 
 | Folder | Quake pieces |
 | --- | --- |
-| `src/core/client/` | cl_*, view, chase, gl_screen, QW pmove and cl_pred. |
+| `src/core/client/` | cl_*, view, chase, QW pmove and cl_pred. |
 | `src/core/keys/` (`keys.ts`, `key_state.ts`, `key_tables.ts`, `key_bindings.ts`, `key_editor.ts`, `key_system.ts`) | `KeySystem`, `KeyBindings`, `KeyEditor`, Key_Event, bindings, and Key_StringToKeynum. |
 | `src/games/quake/` | Status bar, HUD, menu skins. |
-| `src/games/shared/` | Menus and temp entities (cl_tent.c). |
+| `src/games/shared/` | Menus (`menu/`) and temp entities (cl_tent.c). |
 
 ### Files and status
 
@@ -127,9 +127,9 @@ andrei-drexler/ironwail, compared with src/ Origin headers. December 2026.
 | Ported | cl_input.c | CL_SendMove, CL_BaseMove, CL_AdjustAngles, and +forward. | `src/core/client/cl_input.ts` | WinQuake |  |
 | Ported | cl_tent.c | CL_ParseTEnt, beams, and temp-entity effects. | `src/games/shared/cl_tent.ts` | WinQuake |  |
 | Ported | cl_demo.c | Forward play and pause via demopaused. Matches WinQuake and QuakeSpasm. Rewind is Ironwail-only. | `src/core/client/cl_demo.ts` | WinQuake; QuakeSpasm |  |
-| Split | view.c | V_RenderView, V_CalcRefdef, bob, kick, and blend. Roll is v_roll.ts. | `src/core/client/view.ts, src/core/v_roll.ts` | WinQuake |  |
+| Split | view.c | V_RenderView, V_CalcRefdef, bob, kick, and blend. Roll is v_roll.ts. | `src/core/client/view.ts, src/core/common/v_roll.ts` | WinQuake |  |
 | Ported | chase.c | Chase camera. This is WinQuake chase.c, not QuakeWorld cl_cam.c. | `src/core/client/chase.ts` | WinQuake |  |
-| Ported | gl_screen.c | SCR_UpdateScreen, centerprint, loading plaque, and refdef size. | `src/core/client/gl_screen.ts` | GLQuake |  |
+| Ported | gl_screen.c | SCR_UpdateScreen, centerprint, loading plaque, and refdef size. | `src/core/draw/gl_screen.ts` | GLQuake |  |
 | Split | gl_screen.c (HUD) | Quake HUD layout, split out of gl_screen.c. | `src/games/quake/gl_screen_hud.ts` | GLQuake |  |
 | Ported | sbar.c | Sbar_Draw, face, ammo, inventory, and intermission. | `src/games/quake/sbar.ts` | WinQuake |  |
 | Split | keys.c | Key_Event, bindings, line editor, history, and Key_StringToKeynum (`KeySystem`, `KeyBindings`, `KeyEditor` + thin facade). | `src/core/keys/keys.ts`, `key_state.ts`, `key_tables.ts`, `key_bindings.ts`, `key_editor.ts`, `key_system.ts` | WinQuake; QuakeSpasm; Ironwail | Also: The console reads these bindings. The file is client input. |
@@ -188,8 +188,8 @@ Origin headers. December 2026.
 | Folder | Quake pieces |
 | --- | --- |
 | `src/core/server/` | sv_main, sv_phys, sv_move, sv_user, sv_send, world, server.h. QW sv_nchan reliable-buffer behaviour is inside sv_main.ts SV_UpdateToReliableMessages. |
-| `src/core/host.ts` | Host_ServerFrame. The WinQuake name for this tick is SV_Frame. |
-| `src/core/host_cmd.ts` | map, changelevel, save and load, prespawn, spawn, begin, pause. |
+| `src/core/host/host.ts` | Host_ServerFrame. The WinQuake name for this tick is SV_Frame. |
+| `src/core/host/host_cmd.ts` | map, changelevel, save and load, prespawn, spawn, begin, pause. |
 | `server/` | Thin Deno harness that calls the same src/core server loop. Not a second sv_*.c. |
 
 ### Files and status
@@ -205,13 +205,13 @@ andrei-drexler/ironwail, compared with src/ Origin headers. December 2026.
 | Merged | sv_main.c, QW sv_ents.c, QW sv_nchan | SV_Init, spawn, signon, baselines, PVS, client messages, and delta entities. Reliable-buffer updates are SV_UpdateToReliableMessages in this file. | `src/core/server/sv_main.ts` | WinQuake; QuakeWorld |  |
 | Split | sv_main.c (event messages) | Particles, sounds, prints, and datagram marks, split out of sv_main.c. | `src/core/server/sv_send.ts` | WinQuake |  |
 | Ported | sv_phys.c | SV_Physics, movetypes, SV_PushMove, SV_Impact, SV_RunThink. | `src/core/server/sv_phys.ts` | WinQuake |  |
-| Split | sv_phys.c (sv_gravity) | sv_gravity, shared with the client, split out of sv_phys.c. | `src/core/phys_cvars.ts` | WinQuake | Also: The client reads the same cvar. This row stays with server physics. |
+| Split | sv_phys.c (sv_gravity) | sv_gravity, shared with the client, split out of sv_phys.c. | `src/core/common/phys_cvars.ts` | WinQuake | Also: The client reads the same cvar. This row stays with server physics. |
 | Ported | sv_move.c | SV_movestep, SV_CheckBottom, SV_MoveToGoal, SV_NewChaseDir. | `src/core/server/sv_move.ts` | WinQuake |  |
 | Ported | sv_user.c | SV_RunClients reads every clc_move, then one SV_ClientThink per client per frame. id sources have no SV_PlayerMove. | `src/core/server/sv_user.ts` | WinQuake |  |
 | Ported | world.c | SV_Move, SV_LinkEdict, hulls, areanodes. Collision only. Drawing is src/render/gl_world_*.ts. | `src/core/server/world.ts` | WinQuake | Also: Model load is the Model area. This row is server collision. |
-| Split | server.h | server_t, client_t, sv, svs, and the limits, split across the two modules. | `src/core/server/server.ts, src/core/engine_defs.ts` | WinQuake |  |
-| Ported | host.c (server tick) | Host_ServerFrame. The WinQuake name for this tick is SV_Frame. | `src/core/host.ts` | WinQuake |  |
-| Ported | host_cmd.c | map, changelevel, save and load, prespawn, spawn, begin, pause. | `src/core/host_cmd.ts` | WinQuake |  |
+| Split | server.h | server_t, client_t, sv, svs, and the limits, split across the two modules. | `src/core/server/server.ts, src/core/common/engine_defs.ts` | WinQuake |  |
+| Ported | host.c (server tick) | Host_ServerFrame. The WinQuake name for this tick is SV_Frame. | `src/core/host/host.ts` | WinQuake |  |
+| Ported | host_cmd.c | map, changelevel, save and load, prespawn, spawn, begin, pause. | `src/core/host/host_cmd.ts` | WinQuake |  |
 | Ported | QW net_chan.c (rate only) | SV_RateCanPacket and SV_RateCharge follow Netchan_CanPacket. The QW packet format is not ported. | `src/core/server/sv_main.ts` | QuakeWorld | Also: The packet format is the Net QuakeWorld row. These two rate checks stay on the server. |
 | QuakeWorld | SV_RunCmd | Per-command msec physics, three delta usercmds, and loss replay. | `QW/server/sv_user.c` | QuakeWorld | A different server from WinQuake. id sources have no SV_PlayerMove. Icaro does one SV_ClientThink per client per frame. |
 
@@ -310,7 +310,7 @@ andrei-drexler/ironwail, compared with src/ Origin headers. December 2026.
 | Split | progs.h | edict_t, string temps, and VM globals, split across the two modules. | `src/core/progs/progs.ts, progs_state.ts` | WinQuake |  |
 | Ported | progdefs.h | entvars_t, globalvars_t, and PROGHEADER_CRC 5927. | `src/core/server/progdefs.ts` | WinQuake |  |
 | Split | pr_cmds.c | Server builtins in pr_cmds.ts. Shared math, strings, and checkextension in pr_builtins.ts. | `src/core/server/pr_cmds.ts, src/core/progs/pr_builtins.ts` | WinQuake |  |
-| Ported | Ironwail CSQC | Client progs VM and CSQC builtins. Draw helpers live in gl_draw.ts (Canvas2D). | `src/core/client/cl_csqc.ts, src/core/client/gl_draw.ts` | Ironwail | Also: gl_draw.ts is also the Renderer replacement for gl_draw.c. This row is the client VM. |
+| Ported | Ironwail CSQC | Client progs VM and CSQC builtins. Draw helpers live in gl_draw.ts (Canvas2D). | `src/core/client/cl_csqc.ts, src/core/draw/gl_draw.ts` | Ironwail | Also: gl_draw.ts is also the Renderer replacement for gl_draw.c. This row is the client VM. |
 
 ### Source-port gaps
 
@@ -395,7 +395,7 @@ Origin headers. December 2026.
 | Folder | Quake pieces |
 | --- | --- |
 | `src/core/net/` | NET_Init, NET_GetMessage, NET_SendMessage, and the loopback driver. |
-| `src/core/protocol_defs.ts` | svc_*, clc_*, protocol 15, signon, and protocols 666 and 999. |
+| `src/core/common/protocol_defs.ts` | svc_*, clc_*, protocol 15, signon, and protocols 666 and 999. |
 | `src/games/shared/protocol.ts` | Protocol re-exports for any Quake-format game. |
 | `src/app/net_browser.ts` | WebTransport, WebSocket, and WebRTC. net_numlandrivers is 0 in src/core/net/net.ts. |
 
@@ -409,10 +409,10 @@ andrei-drexler/ironwail, compared with src/ Origin headers. December 2026.
 
 | Status | C file | Symbol | In src/ | Upstream | Note |
 | --- | --- | --- | --- | --- | --- |
-| Ported | Protocols 666 and 999, BSP2, .lit | Fitz and RMQ protocol, BSP2 brushes, and lit lightmaps. | `src/core/protocol_defs.ts, src/core/model/mod_brush.ts, bsp_bspx.ts, bsp_external.ts, bsp_geometry.ts, bsp_tree.ts, src/core/pak/pak.ts` | QuakeSpasm; Ironwail | Also: BSP2 brushes and .lit lightmaps are the model half. pak.ts is the file search. Counted here because the row leads with the protocols. |
+| Ported | Protocols 666 and 999, BSP2, .lit | Fitz and RMQ protocol, BSP2 brushes, and lit lightmaps. | `src/core/common/protocol_defs.ts, src/core/model/mod_brush.ts, bsp_bspx.ts, bsp_external.ts, bsp_geometry.ts, bsp_tree.ts, src/core/pak/pak.ts` | QuakeSpasm; Ironwail | Also: BSP2 brushes and .lit lightmaps are the model half. pak.ts is the file search. Counted here because the row leads with the protocols. |
 | Ported | net_main.c | NET_Init, NET_GetMessage, NET_SendMessage, and the open sockets. | `src/core/net/net_main.ts` | WinQuake |  |
 | Ported | net_loop.c | Loopback net driver. | `src/core/net/net_loop.ts` | WinQuake |  |
-| Split | protocol.h | svc_*, clc_*, protocol 15, and signon. Re-exported for any Quake-format game. | `src/core/protocol_defs.ts, src/games/shared/protocol.ts` | WinQuake |  |
+| Split | protocol.h | svc_*, clc_*, protocol 15, and signon. Re-exported for any Quake-format game. | `src/core/common/protocol_defs.ts, src/games/shared/protocol.ts` | WinQuake |  |
 | Replaced | net_dgrm.c, net_win.c | Datagram driver and landriver registration. net_numlandrivers is 0 in src/core/net/net.ts. | `src/app/net_browser.ts` | WinQuake | WebTransport, WebSocket, and WebRTC replace UDP and IPX. The legacy C drivers are in the software list. |
 | QuakeWorld | COM_BlockSequenceCRCByte | Block-sequence CRC used by QuakeWorld netchan. | `QW/client/common.c` | QuakeWorld | This is not in WinQuake crc.c. |
 | QuakeWorld | QW net_chan.c packet format | QuakeWorld packet header and reliable sequencing. | `QW/client/net_chan.c` | QuakeWorld | The packet format is not ported. SV_RateCanPacket and SV_RateCharge in sv_main.ts still follow Netchan_CanPacket. Also: The rate checks are the Server row for QW net_chan.c. This row is the packet format. |
@@ -480,11 +480,11 @@ Origin headers. December 2026.
 | --- | --- |
 | `src/render/` | GLQuake on Three.js. gl_world_*.ts draws the world. Only src/app/ imports this folder. |
 | `src/app/render_browser.ts` | Renderer bridge on the frame path, before R_RenderView. |
-| `src/core/client/gl_draw.ts` | Draw_Pic, Draw_Character, and Draw_Fill on Canvas2D. CSQC draw helpers use this file. |
-| `src/core/client/gl_fog.ts` | Fog commands and sky fog. |
-| `src/core/image.ts` | PNG, TGA, and external textures. |
-| `src/core/client/wad.ts` | gfx.wad lumps for pics and conchars. |
-| `src/core/gl_refrag.ts` | Efrags and entities in leaves. |
+| `src/core/draw/gl_draw.ts` | Draw_Pic, Draw_Character, and Draw_Fill on Canvas2D. CSQC draw helpers use this file. |
+| `src/core/draw/gl_fog.ts` | Fog commands and sky fog. |
+| `src/core/draw/image.ts` | PNG, TGA, and external textures. |
+| `src/core/draw/wad.ts` | gfx.wad lumps for pics and conchars. |
+| `src/core/draw/gl_refrag.ts` | Efrags and entities in leaves. |
 
 ### Files and status
 
@@ -504,11 +504,11 @@ andrei-drexler/ironwail, compared with src/ Origin headers. December 2026.
 | Ported | gl_mesh.c | Alias-model draw. | `src/render/gl_mesh.ts` | GLQuake | Also: Alias load is the Model area. This row is the draw. |
 | Merged | r_sprite.c | Sprite orientations, folded into R_DrawSpriteModel. | `src/render/gl_rmain.ts` | GLQuake |  |
 | Ported | r_part.c | Particle init, effects, and R_DrawParticles. | `src/render/r_part.ts` | WinQuake |  |
-| Ported | gl_refrag.c | Efrags and entities in leaves. | `src/core/gl_refrag.ts` | GLQuake |  |
-| Ported | gl_fog.c | Fog commands and sky fog. | `src/core/client/gl_fog.ts` | Ironwail |  |
-| Ported | image.c | PNG, TGA, and external textures. | `src/core/image.ts` | QuakeSpasm |  |
-| Ported | wad.c | gfx.wad lumps for pics and conchars. | `src/core/client/wad.ts` | WinQuake | Also: conchars also feed the console. Pics are the 2D draw path. |
-| Replaced | gl_draw.c | Draw_Pic, Draw_Character, Draw_Fill, and cache pics. | `src/core/client/gl_draw.ts` | GLQuake | Canvas2D, not GL quads. CSQC draw helpers use this same file. Also: CSQC itself is the QuakeC row. This row is the 2D draw. |
+| Ported | gl_refrag.c | Efrags and entities in leaves. | `src/core/draw/gl_refrag.ts` | GLQuake |  |
+| Ported | gl_fog.c | Fog commands and sky fog. | `src/core/draw/gl_fog.ts` | Ironwail |  |
+| Ported | image.c | PNG, TGA, and external textures. | `src/core/draw/image.ts` | QuakeSpasm |  |
+| Ported | wad.c | gfx.wad lumps for pics and conchars. | `src/core/draw/wad.ts` | WinQuake | Also: conchars also feed the console. Pics are the 2D draw path. |
+| Replaced | gl_draw.c | Draw_Pic, Draw_Character, Draw_Fill, and cache pics. | `src/core/draw/gl_draw.ts` | GLQuake | Canvas2D, not GL quads. CSQC draw helpers use this same file. Also: CSQC itself is the QuakeC row. This row is the 2D draw. |
 | Software | d_*.c | Every software span buffer and edge raster file. | `Not transcribed` | WinQuake | Omitted because this port is GLQuake. |
 | Software | r_main, r_bsp, r_surf, r_edge, r_draw, r_light, r_sky, r_misc | Software refresh. r_part.c and r_sprite.c are not in this list; both are ported. | `Not transcribed` | WinQuake | The GL world is src/render/. These eight software files are omitted. |
 | Software | draw.c (software) | Software 2D pics and characters. | `Not transcribed` | WinQuake | The GL pic path is gl_draw.ts on Canvas2D, under Replaced. |
@@ -590,10 +590,10 @@ Origin headers. December 2026.
 
 | Folder | Quake pieces |
 | --- | --- |
-| `src/core/client/snd_dma.ts` | S_Init, S_StartSound, S_StaticSound, and S_Update. Channel paint is the snd_mix replacement. |
-| `src/core/client/snd_mem.ts` | S_LoadSound and WAV load. |
-| `src/platform/browser/cd_audio.ts` | CDAudio_Play and pause. Music files. There is no CD-ROM. |
-| `src/platform/browser/bgm_tracker.ts` | Tracker music from bgmusic.c. |
+| `src/core/sound/snd_dma.ts` | S_Init, S_StartSound, S_StaticSound, and S_Update. Channel paint is the snd_mix replacement. |
+| `src/core/sound/snd_mem.ts` | S_LoadSound and WAV load. |
+| `src/platform/browser/audio/cd_audio.ts` | CDAudio_Play and pause. Music files. There is no CD-ROM. |
+| `src/platform/browser/audio/bgm_tracker.ts` | Tracker music from bgmusic.c. |
 
 ### Files and status
 
@@ -605,10 +605,10 @@ andrei-drexler/ironwail, compared with src/ Origin headers. December 2026.
 
 | Status | C file | Symbol | In src/ | Upstream | Note |
 | --- | --- | --- | --- | --- | --- |
-| Ported | snd_dma.c | S_Init, S_StartSound, S_StaticSound, and S_Update. Channel paint is the snd_mix replacement. | `src/core/client/snd_dma.ts` | WinQuake |  |
-| Ported | snd_mem.c | S_LoadSound and WAV load. | `src/core/client/snd_mem.ts` | WinQuake |  |
-| Replaced | snd_mix.c, snd_win.c | S_PaintChannels and the paintbuffer. | `src/core/client/snd_dma.ts` | WinQuake | A Web Audio graph replaces the mixer. snd_dma.ts still starts and places sounds. |
-| Replaced | cd_audio.c, bgmusic.c | CDAudio_Play, pause, and tracker music. | `src/platform/browser/cd_audio.ts, bgm_tracker.ts` | WinQuake | Music files and a tracker. There is no CD-ROM. Also: The source map lists CD and tracker music with the platform layer. They are the music half of sound. |
+| Ported | snd_dma.c | S_Init, S_StartSound, S_StaticSound, and S_Update. Channel paint is the snd_mix replacement. | `src/core/sound/snd_dma.ts` | WinQuake |  |
+| Ported | snd_mem.c | S_LoadSound and WAV load. | `src/core/sound/snd_mem.ts` | WinQuake |  |
+| Replaced | snd_mix.c, snd_win.c | S_PaintChannels and the paintbuffer. | `src/core/sound/snd_dma.ts` | WinQuake | A Web Audio graph replaces the mixer. snd_dma.ts still starts and places sounds. |
+| Replaced | cd_audio.c, bgmusic.c | CDAudio_Play, pause, and tracker music. | `src/platform/browser/audio/cd_audio.ts, bgm_tracker.ts` | WinQuake | Music files and a tracker. There is no CD-ROM. Also: The source map lists CD and tracker music with the platform layer. They are the music half of sound. |
 
 ### Source-port gaps
 
@@ -662,9 +662,9 @@ Origin headers. December 2026.
 | `src/platform/browser/in_web.ts` | IN_Init, IN_Move, mouse, and joystick. Pointer lock replaces the OS input layer. |
 | `src/core/common/` | COM_Init (`common.ts`), COM_Parse / `ComParser` (`parse.ts`, `parse_state.ts`), `SizeBuf` (`sizebuf.ts`), `MSG_Read*` (`msg.ts`), `MSG_Write*` (`msg_io.ts`), `msg_state.ts`, `CommandArgs` (`com_args_host.ts`, `com_args.ts`, `com_args_state.ts`). |
 | `src/core/pak/` | Virtual filesystem (`PakFileSystem`, binary `.pak` format/validation, lazy disk/Range/Blob readers) + thin `COM_*` facade (`pak.ts`). |
-| `src/core/mathlib.ts` | AngleVectors, BoxOnPlaneSide, and anglemod. |
+| `src/core/common/mathlib.ts` | AngleVectors, BoxOnPlaneSide, and anglemod. |
 | `src/core/common/loc_store.ts`, `loc.ts`, `unicode_translit.ts` | Localization strings (`LocalizationStore` + thin `LOC_*` facade, `UTF8_ToQuake`). |
-| `src/core/zone.ts` | Only `Memory_Init` and the no-op `flush` command; the JS heap replaces the C zone, hunk, and cache allocators. |
+| `src/core/common/zone.ts` | Only `Memory_Init` and the no-op `flush` command; the JS heap replaces the C zone, hunk, and cache allocators. |
 | `src/games/quake/default_cfg.ts` | Stock default configuration. |
 
 ### Files and status
@@ -680,10 +680,10 @@ andrei-drexler/ironwail, compared with src/ Origin headers. December 2026.
 | Replaced | gl_vidnt.c | VID_Init, the window, and the GL context. | `src/platform/browser/vid.ts` | GLQuake | Three.js owns the context (WebGPU, with a WebGL2 fallback). Also: The source map lists this with the renderer. It is the window the renderer draws into. |
 | Replaced | in_win.c, in_sdl.c | IN_Init, IN_Move, mouse, and joystick. | `src/platform/browser/in_web.ts` | WinQuake | Pointer lock and browser mouse events replace the OS input layer. Also: The source map lists this with the client. IN_Move feeds client movement. |
 | Split | common.c | COM_Init, COM_Parse, pak search, SZ_*, and MSG_Read / MSG_Write, split across those modules. | `src/core/common/` (`common.ts`, `sizebuf.ts`, `msg_io.ts`, `msg.ts`, `msg_state.ts`, `com_args_host.ts`, `com_args.ts`, `com_args_state.ts`, `parse.ts`, `parse_state.ts`, `link.ts`, `path.ts`, `wordwrap.ts`, `con_print.ts`), `src/core/pak/` (`pak.ts`, `pak_format.ts`, `pak_readers.ts`, `pak_fs.ts`) | WinQuake | Also: MSG_Read and MSG_Write also serve net. pak search serves every area. The row stays with common. |
-| Ported | mathlib.c | AngleVectors, BoxOnPlaneSide, and anglemod. | `src/core/mathlib.ts` | WinQuake |  |
+| Ported | mathlib.c | AngleVectors, BoxOnPlaneSide, and anglemod. | `src/core/common/mathlib.ts` | WinQuake |  |
 | Split | common.c (LOC_*) | Localization strings (`LocalizationStore` + thin `LOC_*` facade, `UTF8_ToQuake`). | `src/core/common/loc_store.ts`, `loc.ts`, `unicode_translit.ts` | Ironwail |  |
 | Ported | default.cfg | Stock default configuration. | `src/games/quake/default_cfg.ts` | WinQuake |  |
-| Replaced | zone.c | Zone, hunk, and cache allocators (`Z_Malloc`, `Hunk_Alloc`, `Cache_Alloc`). | `src/core/zone.ts` | WinQuake | Replaced by the JS garbage-collected heap; `zone.ts` keeps only `Memory_Init` and the no-op `flush` command for console/config parity. |
+| Replaced | zone.c | Zone, hunk, and cache allocators (`Z_Malloc`, `Hunk_Alloc`, `Cache_Alloc`). | `src/core/common/zone.ts` | WinQuake | Replaced by the JS garbage-collected heap; `zone.ts` keeps only `Memory_Init` and the no-op `flush` command for console/config parity. |
 | Replaced | sys_win.c | Sys_Printf and Sys_Error. Sys_FloatTime comes from sys_determinism.ts. | `src/platform/sys.ts, sys_determinism.ts` | WinQuake | The Windows process layer is the browser host. |
 | QuakeWorld | md4.c | CD-key hash. | `QW md4.c` | QuakeWorld | QuakeWorld-only. Not part of WinQuake. |
 | QuakeWorld | buildnum.c | QuakeWorld build number. | `QW buildnum.c` | QuakeWorld | QuakeWorld-only. Not part of WinQuake. |
@@ -745,7 +745,7 @@ Origin headers. December 2026.
 | Folder | Quake pieces |
 | --- | --- |
 | `src/core/model/` | `ModelCache` (`model_cache.ts`, `model.ts`, `mod_shared.ts`, `model_state.ts`, `mod_types.ts`), BSP (`mod_brush.ts`, `bsp_bspx.ts`, `bsp_external.ts`, `bsp_geometry.ts`, `bsp_tree.ts`), alias (`mod_alias.ts`), and sprite (`mod_sprite.ts`). WinQuake model.c and gl_model.c are merged here. |
-| `src/core/bspfile.ts` | BSP lumps, including BSP2. |
+| `src/core/model/bspfile.ts` | BSP lumps, including BSP2. |
 | `src/render/gl_model_upload.ts` | Texture upload, split out of model load. Drawing stays in src/render/. |
 
 ### Files and status
@@ -760,7 +760,7 @@ andrei-drexler/ironwail, compared with src/ Origin headers. December 2026.
 | --- | --- | --- | --- | --- | --- |
 | Merged | model.c, gl_model.c | Mod_ForName for BSP, alias, and sprite. The two C files are one model loader. | `src/core/model/` | WinQuake; GLQuake | Also: The source map lists this loader with the renderer. GPU upload is the next row. World drawing stays under Renderer. |
 | Split | gl_model.c (GPU upload) | Texture upload, split out of model load. | `src/render/gl_model_upload.ts` | GLQuake | Also: The file is under src/render/. Alias and world drawing stay under Renderer. |
-| Ported | bspfile.h | BSP lumps, including BSP2. | `src/core/bspfile.ts` | WinQuake; QuakeSpasm | Also: The source map lists the header with the renderer. It is the world and model file format. |
+| Ported | bspfile.h | BSP lumps, including BSP2. | `src/core/model/bspfile.ts` | WinQuake; QuakeSpasm | Also: The source map lists the header with the renderer. It is the world and model file format. |
 
 ### Source-port gaps
 

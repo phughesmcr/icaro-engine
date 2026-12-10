@@ -16,18 +16,18 @@ import {
 } from "../src/app/headless_host.ts";
 import { Cmd_AddCommand, Cmd_Exists } from "../src/core/console/cmd.ts";
 import { cl, cls } from "../src/core/client/client.ts";
-import { ca_connected, SIGNONS } from "../src/core/client_host.ts";
+import { ca_connected, SIGNONS } from "../src/core/host/client_host.ts";
 import {
   SCR_BeginLoadingPlaque,
   SCR_EndLoadingPlaque,
   SCR_ModalMessage,
   SCR_UpdateScreen,
-} from "../src/core/client/gl_screen.ts";
+} from "../src/core/draw/gl_screen.ts";
 import {
   game_client_state,
   NO_AGENT_GAME,
   NO_CLIENT_ASSETS,
-} from "../src/core/game_client.ts";
+} from "../src/core/game/game_client.ts";
 import {
   K_ESCAPE,
   Key_Event,

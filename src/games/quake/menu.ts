@@ -5,8 +5,8 @@
 // menu_levels.ts.
 
 import { Cmd_AddCommand, Cmd_Exists } from "../../core/console/cmd.ts";
-import { type ClientPic } from "../../core/game_module.ts";
-import { host_timing } from "../../core/host_state.ts";
+import { type ClientPic } from "../../core/game/game_module.ts";
+import { host_timing } from "../../core/host/host_state.ts";
 import {
   K_DOWNARROW,
   K_ENTER,
@@ -17,12 +17,12 @@ import {
   key_menu,
 } from "../../core/keys/keys.ts";
 import { COM_FindFile } from "../../core/pak/pak.ts";
-import { advancedScreen, advPageScreen } from "../shared/menu_advanced.ts";
+import { advancedScreen, advPageScreen } from "../shared/menu/menu_advanced.ts";
 import {
   M_InGame,
   M_InitMenus,
   M_ToggleMenu_f,
-} from "../shared/menu_dispatch.ts";
+} from "../shared/menu/menu_dispatch.ts";
 import {
   M_DrawPic,
   M_DrawSubPic,
@@ -31,23 +31,23 @@ import {
   M_Print,
   M_PrintWhite,
   M_RowAt,
-} from "../shared/menu_draw.ts";
-import { type MenuBind, type MenuGame } from "../shared/menu_game.ts";
+} from "../shared/menu/menu_draw.ts";
+import { type MenuBind, type MenuGame } from "../shared/menu/menu_game.ts";
 import {
   gameOptionsScreen,
   M_GameOptions_ResetLevel,
   M_Menu_GameOptions_f,
-} from "../shared/menu_gameoptions.ts";
+} from "../shared/menu/menu_gameoptions.ts";
 import {
   lanConfigScreen,
   M_Menu_LanConfig_f,
   slistScreen,
-} from "../shared/menu_join.ts";
+} from "../shared/menu/menu_join.ts";
 import {
   keysScreen,
   M_Menu_Keys_f,
   moveBindnames,
-} from "../shared/menu_keys.ts";
+} from "../shared/menu/menu_keys.ts";
 import {
   M_Main_Close,
   M_Main_Continue,
@@ -55,7 +55,7 @@ import {
   M_Main_Open,
   M_Main_Quit,
   M_NewGame,
-} from "../shared/menu_main.ts";
+} from "../shared/menu/menu_main.ts";
 import {
   M_Maps_SetGame,
   M_Menu_Maps_f,
@@ -63,29 +63,29 @@ import {
   M_MenuMaps_Cmd,
   mapsScreen,
   modsScreen,
-} from "../shared/menu_maps.ts";
+} from "../shared/menu/menu_maps.ts";
 import {
   M_Menu_MultiPlayer_f,
   multiplayerScreen,
-} from "../shared/menu_multiplayer.ts";
+} from "../shared/menu/menu_multiplayer.ts";
 import {
   M_Menu_Options_f,
   M_Menu_Video_f,
   optionsScreen,
   videoScreen,
-} from "../shared/menu_options.ts";
+} from "../shared/menu/menu_options.ts";
 import {
   LAUNCHER_COMMAND,
   M_Menu_Quit_f,
   quitScreen,
-} from "../shared/menu_quit.ts";
+} from "../shared/menu/menu_quit.ts";
 import {
   loadScreen,
   M_Menu_Load_f,
   M_Menu_Save_f,
   saveScreen,
-} from "../shared/menu_save.ts";
-import { M_Menu_Setup_f, setupScreen } from "../shared/menu_setup.ts";
+} from "../shared/menu/menu_save.ts";
+import { M_Menu_Setup_f, setupScreen } from "../shared/menu/menu_setup.ts";
 import {
   m_advanced,
   m_advpage,
@@ -118,8 +118,8 @@ import {
   menu_state,
   type MenuScreen,
   setKeyDest,
-} from "../shared/menu_state.ts";
-import { touchScreen } from "../shared/menu_touch.ts";
+} from "../shared/menu/menu_state.ts";
+import { touchScreen } from "../shared/menu/menu_touch.ts";
 import { qc_services } from "../shared/qc_services.ts";
 import { MENUPLYR_PIC } from "./assets.ts";
 import { quake_args_state } from "./content.ts";
@@ -145,18 +145,18 @@ export {
   m_setup,
   m_singleplayer,
   m_touch,
-} from "../shared/menu_state.ts";
+} from "../shared/menu/menu_state.ts";
 
-export { scr_menuscale } from "../shared/menu_draw.ts";
+export { scr_menuscale } from "../shared/menu/menu_draw.ts";
 
 export { M_NumEpisodes } from "./menu_levels.ts";
-export { M_TouchRow } from "../shared/menu_touch.ts";
-export { M_StartLevel } from "../shared/menu_gameoptions.ts";
+export { M_TouchRow } from "../shared/menu/menu_touch.ts";
+export { M_StartLevel } from "../shared/menu/menu_gameoptions.ts";
 export {
   M_ClearReturnOnError,
   M_ConnectionError,
   M_ShouldReturnOnError,
-} from "../shared/menu_join.ts";
+} from "../shared/menu/menu_join.ts";
 export {
   M_AgentState,
   M_Draw,
@@ -167,7 +167,7 @@ export {
   M_Mousemove,
   M_TouchInput,
   ui_mouse,
-} from "../shared/menu_dispatch.ts";
+} from "../shared/menu/menu_dispatch.ts";
 
 // MAIN MENU
 

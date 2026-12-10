@@ -4,8 +4,8 @@
 // have learnt about the level.
 
 import { cl } from "../client/client.ts";
-import { MAX_EDICTS } from "../engine_defs.ts";
-import { deathmatch, skill } from "../host.ts";
+import { MAX_EDICTS } from "../common/engine_defs.ts";
+import { deathmatch, skill } from "../host/host.ts";
 import { Nav_Build, type NavGraph } from "./nav.ts";
 import { Agent_PushEvent, agent_state } from "./agent_core.ts";
 

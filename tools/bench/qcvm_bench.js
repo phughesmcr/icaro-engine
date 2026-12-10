@@ -47,7 +47,7 @@ import {
 import { PR_ExecuteProgram } from "../../src/core/progs/pr_exec.ts";
 import { qcvm } from "../../src/core/progs/progs_state.ts";
 import { sv } from "../../src/core/server/server.ts";
-import { server_context } from "../../src/core/server_context.ts";
+import { server_context } from "../../src/core/host/server_context.ts";
 import "../../src/core/server/progdefs.ts";
 import { parm, ProgsWriter } from "../../tests/support/synthetic_progs.js";
 import { arg, median } from "./args.js";

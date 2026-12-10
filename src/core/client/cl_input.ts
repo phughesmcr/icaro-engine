@@ -2,7 +2,7 @@
 // builds an intended movement command to send to the server
 
 import { SERVER_OK, URL_SAFE } from "../../platform/trust.ts";
-import { PITCH, ROLL, YAW } from "../engine_defs.ts";
+import { PITCH, ROLL, YAW } from "../common/engine_defs.ts";
 import {
   Con_Printf,
   MSG_WriteAngle16,
@@ -18,7 +18,7 @@ import {
   clc_move,
   CLC_MOVE_BACKUP,
   PE_UPDATE_BACKUP,
-} from "../protocol_defs.ts";
+} from "../common/protocol_defs.ts";
 import {
   ca_connected,
   cl,
@@ -27,7 +27,7 @@ import {
   SIGNONS,
   type usercmd_t,
 } from "./client.ts";
-import { anglemod } from "../mathlib.ts";
+import { anglemod } from "../common/mathlib.ts";
 import { V_StartPitchDrift, V_StopPitchDrift } from "./view.ts";
 import {
   cl_forwardspeed,
@@ -36,7 +36,10 @@ import {
   lookstrafe,
 } from "./cl_shared.ts";
 import { cl_state } from "./cl_state.ts";
-import { IN_Move, INPUT_RegisterPort } from "../../platform/input_port.ts";
+import {
+  IN_Move,
+  INPUT_RegisterPort,
+} from "../../platform/ports/input_port.ts";
 import { NET_SendUnreliableMessage } from "../net/net_main.ts";
 import {
   CL_GetFrame,
@@ -51,7 +54,7 @@ import {
   CL_StoreCommand,
 } from "./cl_pred.ts";
 import { CL_LerpFromSequence, CL_LerpTime } from "./cl_lerp.ts";
-import { host_timing } from "../host_state.ts";
+import { host_timing } from "../host/host_state.ts";
 
 // cl_input.c's, defined in cl_shared.ts and cl_pred.ts so the client's lower
 // modules needn't import this one

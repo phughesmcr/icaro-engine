@@ -9,7 +9,7 @@
  * @module
  */
 
-import type { keydest_t } from "../../platform/input_port.ts";
+import type { keydest_t } from "../../platform/ports/input_port.ts";
 
 export type { keydest_t };
 

@@ -86,7 +86,7 @@ export async function Dev_SessionOps(src, repo, line) {
       // The disconnect left the console down over the screen, and it slides
       // up only as frames run, which lockstep doesn't: the first shots would
       // be of the console. Up at once, as the end of a loading plaque has it.
-      const { scr_state } = await engine("core/client/scr_state.ts");
+      const { scr_state } = await engine("core/draw/scr_state.ts");
       scr_state.scr_con_current = 0;
       return "ok";
     },

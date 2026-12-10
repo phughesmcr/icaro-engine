@@ -9,7 +9,7 @@
 
 import { COM_GameDirIsValid } from "../../platform/sys.ts";
 import { type com_args_state_t, createComArgsState } from "./com_args_state.ts";
-import type { GameContent, MissionPack } from "../game_module.ts";
+import type { GameContent, MissionPack } from "../game/game_module.ts";
 
 export type { GameContent, MissionPack };
 

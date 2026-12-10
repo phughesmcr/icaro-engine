@@ -1,4 +1,4 @@
-// Tests for src/core/client/gl_fog.ts (Ironwail gl_fog.c): worldspawn parsing,
+// Tests for src/core/draw/gl_fog.ts (Ironwail gl_fog.c): worldspawn parsing,
 // the fog
 // command's argument forms, fades and the per-frame Three.js fog.
 import { assertNear } from "./support/assert.js";
@@ -19,7 +19,7 @@ import {
   Fog_SetClock,
   r_skyfog,
   Sky_ParseSkyfog,
-} from "../src/core/client/gl_fog.ts";
+} from "../src/core/draw/gl_fog.ts";
 import { GL_GetSkyFog } from "../src/render/gl_materials.ts";
 
 // Bootstrap the renderer's circular module graph in its safe order.

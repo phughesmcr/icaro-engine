@@ -5,8 +5,8 @@
 
 import { assertEqual } from "./support/assert.js";
 import { COM_WordWrap } from "../src/core/common/wordwrap.ts";
-const draw = await import("../src/core/client/gl_draw.ts");
-const scr = await import("../src/core/client/gl_screen.ts");
+const draw = await import("../src/core/draw/gl_draw.ts");
+const scr = await import("../src/core/draw/gl_screen.ts");
 import { TC_StateTest } from "./support/client_bind.js";
 
 globalThis.window ??= { devicePixelRatio: 1 }; // gl_draw.ts sizes the UI from it

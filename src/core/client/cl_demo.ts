@@ -2,7 +2,7 @@
 // Origin: WinQuake/cl_demo.c; QuakeSpasm Quake/cl_demo.c
 // demo recording and playback
 
-import { MAX_MSGLEN } from "../engine_defs.ts";
+import { MAX_MSGLEN } from "../common/engine_defs.ts";
 import { Con_Printf, MSG_WriteByte, SZ_Clear } from "../common/common.ts";
 import { COM_DefaultExtension } from "../common/path.ts";
 import {
@@ -11,14 +11,14 @@ import {
   Cmd_ExecuteString,
   src_command,
 } from "../console/cmd.ts";
-import { svc_disconnect, svc_nop } from "../protocol_defs.ts";
-import { VectorCopy } from "../mathlib.ts";
+import { svc_disconnect, svc_nop } from "../common/protocol_defs.ts";
+import { VectorCopy } from "../common/mathlib.ts";
 import { ca_connected, ca_disconnected, cl, cls, SIGNONS } from "./client.ts";
-import { Host_Error } from "../host.ts";
+import { Host_Error } from "../host/host.ts";
 import { NET_GetMessage } from "../net/net_main.ts";
 import { COM_EnsureFile, COM_FindFile } from "../pak/pak.ts";
-import { UD_KeepDemo } from "../../platform/userdata_port.ts";
-import { host_timing } from "../host_state.ts";
+import { UD_KeepDemo } from "../../platform/ports/userdata_port.ts";
+import { host_timing } from "../host/host_state.ts";
 import { cl_state } from "./cl_state.ts";
 import { cmd_state } from "../console/cmd_state.ts";
 import { msg_state } from "../common/msg_state.ts";

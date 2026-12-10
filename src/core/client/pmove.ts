@@ -2,7 +2,7 @@
 // Shared player movement physics for client-side prediction
 // This code runs identically on both client and server
 
-import { INPUT_RegisterPort } from "../../platform/input_port.ts";
+import { INPUT_RegisterPort } from "../../platform/ports/input_port.ts";
 
 import {
   AngleVectors,
@@ -15,8 +15,8 @@ import {
   VectorNormalize,
   VectorScale,
   VectorSubtract,
-} from "../mathlib.ts";
-import type { Vec3Read, Vec3Write } from "../mathlib.ts";
+} from "../common/mathlib.ts";
+import type { Vec3Read, Vec3Write } from "../common/mathlib.ts";
 import type { model_t } from "../model/mod_types.ts";
 import {
   CONTENTS_CURRENT_0,
@@ -25,7 +25,7 @@ import {
   CONTENTS_SLIME,
   CONTENTS_SOLID,
   CONTENTS_WATER,
-} from "../bspfile.ts";
+} from "../model/bspfile.ts";
 
 // Movement constants
 const STEPSIZE = 18;

@@ -21,8 +21,8 @@
  */
 
 import { Cvar_RegisterVariable, cvar_t } from "../console/cvar.ts";
-import { MAX_SCOREBOARD } from "../engine_defs.ts";
-import type { Vec3Read } from "../mathlib.ts";
+import { MAX_SCOREBOARD } from "../common/engine_defs.ts";
+import type { Vec3Read } from "../common/mathlib.ts";
 import type { edict_t } from "../progs/progs.ts";
 import { sv, svs } from "./server.ts";
 import {

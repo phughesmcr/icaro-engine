@@ -22,7 +22,7 @@ import {
 import { Intro_Gate } from "../platform/browser/intro.ts";
 import { PWA_InitLaunchQueue } from "../platform/browser/pwa_launch.ts";
 import { Pak_OnPrefetched } from "../platform/pak_prefetch.ts";
-import { Products_Set } from "../platform/products_port.ts";
+import { Products_Set } from "../platform/ports/products_port.ts";
 import { quakeProducts } from "../games/quake/products.ts";
 
 Products_Set(quakeProducts);

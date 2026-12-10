@@ -8,9 +8,9 @@
  * @module
  */
 
-import { INPUT_RegisterPort } from "../../platform/input_port.ts";
-import { HOSTHIDDEN_RegisterPort } from "../../platform/host_hidden_port.ts";
-import { STORAGE_RegisterPort } from "../../platform/userdata_port.ts";
+import { INPUT_RegisterPort } from "../../platform/ports/input_port.ts";
+import { HOSTHIDDEN_RegisterPort } from "../../platform/ports/host_hidden_port.ts";
+import { STORAGE_RegisterPort } from "../../platform/ports/userdata_port.ts";
 import { sprintf } from "./sprintf.ts";
 import type { ConExternals } from "./console_host.ts";
 import { defaultConsole } from "./console_system.ts";

@@ -35,12 +35,15 @@ import {
   Storage_SetSetting,
   type StorageStore,
   type StorageStoreItem,
-} from "../storage_port.ts";
-import { storage_port, STORAGE_RegisterUserdata } from "../userdata_port.ts";
-import { key_menu } from "../input_port.ts";
-import { Products_Get } from "../products_port.ts";
+} from "../ports/storage_port.ts";
+import {
+  storage_port,
+  STORAGE_RegisterUserdata,
+} from "../ports/userdata_port.ts";
+import { key_menu } from "../ports/input_port.ts";
+import { Products_Get } from "../ports/products_port.ts";
 import { COM_GameDirIsValid } from "../sys.ts";
-import { CDAudio_SetStoredTracks, MUSIC_HANDLERS } from "./cd_audio.ts";
+import { CDAudio_SetStoredTracks, MUSIC_HANDLERS } from "./audio/cd_audio.ts";
 import { UD_LQ_PREFIX } from "../librequake_release.ts";
 
 const COM_AddVirtualFile = (name: string, data: Uint8Array) =>

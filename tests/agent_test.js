@@ -7,13 +7,13 @@ await import("../src/render/gl_rsurf.ts");
 const cmd = await import("../src/core/console/cmd.ts");
 const cvar = await import("../src/core/console/cvar.ts");
 const con = await import("../src/core/console/console.ts");
-const scr = await import("../src/core/client/gl_screen.ts");
+const scr = await import("../src/core/draw/gl_screen.ts");
 const keys = await import("../src/core/keys/keys.ts");
 const menu = await import("../src/games/quake/menu.ts");
 const input = await import("../src/core/client/cl_input.ts");
 const client = await import("../src/core/client/client.ts");
 const agent = await import("../src/core/agent/agent.ts");
-import { game_client_state } from "../src/core/game_client.ts";
+import { game_client_state } from "../src/core/game/game_client.ts";
 import { quakeClientGame } from "../src/games/quake/cl_game.ts";
 // The entity kinds are the game's. This file binds no host, so install
 // Quake's description the way CL_Host_Register would.

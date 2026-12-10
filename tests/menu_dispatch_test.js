@@ -6,13 +6,17 @@ import { TC_BindClient } from "./support/client_bind.js";
 
 const keys = await import("../src/core/keys/keys.ts");
 const cmd = await import("../src/core/console/cmd.ts");
-const state = await import("../src/games/shared/menu_state.ts");
-const dispatch = await import("../src/games/shared/menu_dispatch.ts");
-const options = await import("../src/games/shared/menu_options.ts");
-const menuKeys = await import("../src/games/shared/menu_keys.ts");
-const save = await import("../src/games/shared/menu_save.ts");
-const multiplayer = await import("../src/games/shared/menu_multiplayer.ts");
-const gameoptions = await import("../src/games/shared/menu_gameoptions.ts");
+const state = await import("../src/games/shared/menu/menu_state.ts");
+const dispatch = await import("../src/games/shared/menu/menu_dispatch.ts");
+const options = await import("../src/games/shared/menu/menu_options.ts");
+const menuKeys = await import("../src/games/shared/menu/menu_keys.ts");
+const save = await import("../src/games/shared/menu/menu_save.ts");
+const multiplayer = await import(
+  "../src/games/shared/menu/menu_multiplayer.ts"
+);
+const gameoptions = await import(
+  "../src/games/shared/menu/menu_gameoptions.ts"
+);
 
 cmd.Cbuf_Init();
 

@@ -4,7 +4,7 @@
 // their public face; none of them imports it.
 
 import { ca_connected, cl, cls } from "../client/client.ts";
-import type { ClientMenuRow } from "../game_module.ts";
+import type { ClientMenuRow } from "../game/game_module.ts";
 import {
   K_BACKSPACE,
   K_DOWNARROW,

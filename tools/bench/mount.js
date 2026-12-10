@@ -9,7 +9,7 @@ import { COM_InitArgv, COM_SetContent } from "../../src/core/common/common.ts";
 import { LOC_Init } from "../../src/core/common/loc.ts";
 import { gameContent } from "../../src/app/games.ts";
 import { Cbuf_Init } from "../../src/core/console/cmd.ts";
-import { Memory_Init } from "../../src/core/zone.ts";
+import { Memory_Init } from "../../src/core/common/zone.ts";
 import {
   GD_BASE_DIR,
   GD_DATA_DIR,

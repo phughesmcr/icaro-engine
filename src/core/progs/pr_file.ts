@@ -8,7 +8,7 @@
  * @module
  */
 
-import { CRC_Init, CRC_ProcessByte, CRC_Value } from "../crc.ts";
+import { CRC_Init, CRC_ProcessByte, CRC_Value } from "../common/crc.ts";
 import {
   ddef_t,
   DEF_SAVEGLOBAL,

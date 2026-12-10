@@ -1,6 +1,6 @@
 import { assert, assertEqual } from "./support/assert.js";
 import { freeSocketCount } from "./support/net_sockets.js";
-import { key_state } from "../src/core/keys/key_state.ts"; // Lifecycle tests for the browser driver (src/platform/browser/net_webtransport.ts), connected
+import { key_state } from "../src/core/keys/key_state.ts"; // Lifecycle tests for the browser driver (src/platform/browser/net/net_webtransport.ts), connected
 // to the real server driver through in-memory WebTransport pairs.
 
 const {
@@ -18,7 +18,7 @@ const {
   svs,
   captureOutput,
 } = await import("./support/webtransport_test_env.js");
-const client = await import("../src/platform/browser/net_webtransport.ts");
+const client = await import("../src/platform/browser/net/net_webtransport.ts");
 const { qsocket_t } = net;
 const { svc_disconnect, clc_disconnect, clc_nop } = await import(
   "../src/games/shared/protocol.ts"

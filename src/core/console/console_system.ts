@@ -13,12 +13,12 @@ import {
   Storage_GetSetting,
   Storage_HasSettings,
   Storage_SetSetting,
-} from "../../platform/storage_port.ts";
-import { storage_port } from "../../platform/userdata_port.ts";
+} from "../../platform/ports/storage_port.ts";
+import { storage_port } from "../../platform/ports/userdata_port.ts";
 import { Con_DPrintf, Con_Printf } from "../common/con_print.ts";
 import { com_args_state } from "../common/com_args_state.ts";
-import { client_host_state } from "../client_host.ts";
-import { game_client_state } from "../game_client.ts";
+import { client_host_state } from "../host/client_host.ts";
+import { game_client_state } from "../game/game_client.ts";
 import { key_state, type key_state_t } from "../keys/key_state.ts";
 import { key_lines, keybindings } from "../keys/key_tables.ts";
 import { COM_ListFiles, COM_LoadFileAsString } from "../pak/pak.ts";

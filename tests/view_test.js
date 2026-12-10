@@ -9,7 +9,7 @@ import { msg_state } from "../src/core/common/msg_state.ts";
 // Load the renderer's module cycle in its safe order.
 await import("../src/render/gl_rsurf.ts");
 const view = await import("../src/core/client/view.ts");
-const { scr_viewsize } = await import("../src/core/client/gl_screen.ts");
+const { scr_viewsize } = await import("../src/core/draw/gl_screen.ts");
 const { Chase_Init, Chase_Update } = await import(
   "../src/core/client/chase.ts"
 );
@@ -26,7 +26,7 @@ const {
 } = await import("../src/core/client/view.ts");
 const sbar = await import("../src/games/quake/sbar.ts");
 const { Draw_GetVirtualWidth, Draw_GetVirtualHeight } = await import(
-  "../src/core/client/gl_draw.ts"
+  "../src/core/draw/gl_draw.ts"
 );
 const { CSHIFT_DAMAGE, NUM_CSHIFTS } = await import(
   "../src/core/client/client.ts"
@@ -43,12 +43,12 @@ const { cl, cls } = client;
 
 const { sv } = await import("../src/core/server/server.ts");
 
-const { r_refdef } = await import("../src/core/render.ts");
+const { r_refdef } = await import("../src/core/draw/render.ts");
 
 const { Cvar_FindVar, Cvar_Set } = await import("../src/core/console/cvar.ts");
 
 const { CONTENTS_EMPTY, CONTENTS_SOLID } = await import(
-  "../src/core/bspfile.ts"
+  "../src/core/model/bspfile.ts"
 );
 
 const { PF_NOCLIP } = await import("../src/games/shared/protocol.ts");
@@ -58,7 +58,7 @@ const { CL_SetPlayerInfo, CL_GetPredictedPlayer } = await import(
 );
 
 const { R_AddEfrags, R_Efrag_Init } = await import(
-  "../src/core/gl_refrag.ts"
+  "../src/core/draw/gl_refrag.ts"
 );
 
 Deno.test("cl_bobcycle 0 does not bob", () => {
@@ -315,7 +315,9 @@ Deno.test("QuakeSpasm r_viewmodel_quake 0 drops id's gun height fudge", () => {
 
 const { CSHIFT_CONTENTS } = client;
 
-const { CONTENTS_SKY, CONTENTS_WATER } = await import("../src/core/bspfile.ts");
+const { CONTENTS_SKY, CONTENTS_WATER } = await import(
+  "../src/core/model/bspfile.ts"
+);
 
 Deno.test("sky contents give no colour shift", () => {
   const shift = cl.cshifts[CSHIFT_CONTENTS];

@@ -13,7 +13,7 @@ const { Mod_LiquidFlagFromName } = await import(
 );
 const { cl } = await import("../src/core/client/client.ts");
 const { r_wateralpha, r_novis } = await import("../src/render/glquake.ts");
-const bspfile = await import("../src/core/bspfile.ts");
+const bspfile = await import("../src/core/model/bspfile.ts");
 const { COM_AddPack } = await import("../src/core/pak/pak.ts");
 const { Con_SetPrintFunctions } = await import("../src/core/common/common.ts");
 const { TR_BindClient } = await import("./support/render_bind.js");

@@ -16,7 +16,7 @@ import {
   Cvar_SetValue,
   type cvar_t,
 } from "../../core/console/cvar.ts";
-import type { RoomOptions } from "../../core/game_module.ts";
+import type { RoomOptions } from "../../core/game/game_module.ts";
 import {
   coop,
   fraglimit,
@@ -25,7 +25,7 @@ import {
   skill,
   teamplay,
   timelimit,
-} from "../../core/host.ts";
+} from "../../core/host/host.ts";
 
 /** The options Room_ApplyGameOptions applies, in order */
 const ROOM_GAME_OPTIONS: readonly (keyof RoomOptions)[] = [

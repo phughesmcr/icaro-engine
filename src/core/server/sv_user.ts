@@ -13,8 +13,8 @@ import {
 } from "../console/cmd.ts";
 import { key_game } from "../keys/keys.ts";
 import { NET_GetMessage } from "../net/net_main.ts";
-import { server_context } from "../server_context.ts";
-import { V_CalcRoll as _V_CalcRoll } from "../v_roll.ts";
+import { server_context } from "../host/server_context.ts";
+import { V_CalcRoll as _V_CalcRoll } from "../common/v_roll.ts";
 import {
   clc_delta,
   clc_disconnect,
@@ -23,7 +23,7 @@ import {
   CLC_MOVE_BACKUP,
   clc_nop,
   clc_stringcmd,
-} from "../protocol_defs.ts";
+} from "../common/protocol_defs.ts";
 import {
   Con_DPrintf,
   MSG_BeginReading,
@@ -46,8 +46,8 @@ import {
   VectorMA,
   VectorNormalize,
   VectorScale,
-} from "../mathlib.ts";
-import { ON_EPSILON, PITCH, ROLL, YAW } from "../engine_defs.ts";
+} from "../common/mathlib.ts";
+import { ON_EPSILON, PITCH, ROLL, YAW } from "../common/engine_defs.ts";
 import {
   sv,
   sv_accelerate,
@@ -60,7 +60,7 @@ import {
   sv_stopspeed,
   svs,
 } from "./sv_phys.ts";
-import { host_state, host_timing } from "../host_state.ts";
+import { host_state, host_timing } from "../host/host_state.ts";
 import { key_state } from "../keys/key_state.ts";
 import { msg_state } from "../common/msg_state.ts";
 import { OFS_PARM0 } from "../progs/pr_comp.ts";

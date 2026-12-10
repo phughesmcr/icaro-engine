@@ -2,11 +2,11 @@
 // communications protocols
 // The game half of protocol.h: the temp-entity table (cl_tent.ts) and the id of
 // the message set it belongs to. The engine half (protocol versions, svc and clc
-// numbers, update bits) is src/core/protocol_defs.ts, re-exported here with
-// the entity alpha and scale from src/core/engine_defs.ts for game code and
+// numbers, update bits) is src/core/common/protocol_defs.ts, re-exported here with
+// the entity alpha and scale from src/core/common/engine_defs.ts for game code and
 // tests; engine files import them from core.
 
-export * from "../../core/protocol_defs.ts";
+export * from "../../core/common/protocol_defs.ts";
 
 // Entity alpha and scale (owned by engine_defs.ts, re-exported here)
 export {
@@ -19,7 +19,7 @@ export {
   ENTSCALE_DECODE,
   ENTSCALE_DEFAULT,
   ENTSCALE_ENCODE,
-} from "../../core/engine_defs.ts";
+} from "../../core/common/engine_defs.ts";
 
 // The game profile the server runs: the id names the message set, not the
 // game directory, so rogue, hipnotic and other mods are "quake" too.

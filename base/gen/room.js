@@ -19,7 +19,7 @@
 // trigger_changelevel: it has no faces (a trigger isn't drawn) but has all
 // three hulls, grown the other way.
 
-import * as bspfile from "../../src/core/bspfile.ts";
+import * as bspfile from "../../src/core/model/bspfile.ts";
 import { Maptex_Floor, Maptex_Wall } from "./maptex.js";
 import { Image } from "./raster.js";
 import { writeMap } from "../../tools/formats/synthetic_bsp.js";

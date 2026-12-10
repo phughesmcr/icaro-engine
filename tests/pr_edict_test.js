@@ -27,7 +27,7 @@ import {
   PR_SetStringsData,
 } from "../src/core/progs/progs.ts";
 import * as pr from "../src/core/progs/progs.ts";
-import { server_context } from "../src/core/server_context.ts";
+import { server_context } from "../src/core/host/server_context.ts";
 import {
   ddef_t,
   DEF_SAVEGLOBAL,
@@ -46,7 +46,7 @@ import {
 } from "../src/core/common/link.ts";
 import * as common from "../src/core/common/common.ts";
 import "../src/core/server/sv_phys.ts";
-import "../src/core/host.ts";
+import "../src/core/host/host.ts";
 
 Deno.test("ED_Alloc never reuses reserved client edicts", () => {
   const oldSV = server_context.sv;

@@ -1,5 +1,5 @@
 // Origin: Icaro; WinQuake/host_cmd.c; QuakeSpasm Quake/host_cmd.c
-// Quake's GameModule (src/core/game_module.ts): what the engine gets from
+// Quake's GameModule (src/core/game/game_module.ts): what the engine gets from
 // Quake. It is Quake's row in src/app/games.ts, from which the entry points
 // pass it to the host. In C, these were linked in;
 // docs/design/engine-interfaces.md 2.7.
@@ -52,9 +52,9 @@ import {
   Room_ApplyGameOptions,
   Room_ExitRuleValues,
 } from "../shared/room_rules.ts";
-import { Host_CheatAllowed } from "../../core/host_cmd.ts";
-import { host_state } from "../../core/host_state.ts";
-import type { GameModule } from "../../core/game_module.ts";
+import { Host_CheatAllowed } from "../../core/host/host_cmd.ts";
+import { host_state } from "../../core/host/host_state.ts";
+import type { GameModule } from "../../core/game/game_module.ts";
 
 export const quakeGame: GameModule = {
   name: "quake",

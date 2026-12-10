@@ -14,7 +14,7 @@ const gl_rlight = await import("../src/render/gl_rlight.ts");
 const view = await import("../src/core/client/view.ts");
 const THREE = await import("three");
 const { cl, cl_dlights } = await import("../src/core/client/client.ts");
-const { r_origin } = await import("../src/core/render.ts");
+const { r_origin } = await import("../src/core/draw/render.ts");
 const { TR_BindClient, cl_frame, cl_world } = await import(
   "./support/render_bind.js"
 );

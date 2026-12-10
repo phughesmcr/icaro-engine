@@ -6,7 +6,7 @@
 // from src/platform/browser/, and nothing here touches window, document or
 // navigator at import time.
 
-import type { StorageStore } from "./storage_port.ts";
+import type { StorageStore } from "./ports/storage_port.ts";
 // @ts-types="./zipjs.d.ts"
 import type * as LQ_ZipModule from "@zip.js/zip.js";
 

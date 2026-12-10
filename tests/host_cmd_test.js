@@ -1,7 +1,7 @@
 // host_cmd.ts: cheat arguments and vibrate.
 import { assert, assertEqual, assertThrows } from "./support/assert.js";
 import { TD_MountBase } from "./support/test_data.js";
-import { host_state } from "../src/core/host_state.ts";
+import { host_state } from "../src/core/host/host_state.ts";
 import { qcvm } from "../src/core/progs/progs_state.ts";
 import { com_args_state } from "../src/core/common/com_args_state.ts";
 
@@ -10,19 +10,19 @@ await import("../src/render/gl_rsurf.ts");
 const common = await import("../src/core/common/common.ts");
 const cmd = await import("../src/core/console/cmd.ts");
 const consolejs = await import("../src/core/console/console.ts");
-const zone = await import("../src/core/zone.ts");
-const host_cmd = await import("../src/core/host_cmd.ts");
+const zone = await import("../src/core/common/zone.ts");
+const host_cmd = await import("../src/core/host/host_cmd.ts");
 const { quakeGame } = await import("../src/games/quake/game.ts");
 const pak = await import("../src/core/pak/pak.ts");
 const cvar = await import("../src/core/console/cvar.ts");
-const host = await import("../src/core/host.ts");
-const { game_client_state } = await import("../src/core/game_client.ts");
+const host = await import("../src/core/host/host.ts");
+const { game_client_state } = await import("../src/core/game/game_client.ts");
 const pr_edict = await import("../src/core/progs/pr_edict.ts");
 const progs = await import("../src/core/progs/progs.ts");
 const sv_main = await import("../src/core/server/sv_main.ts");
 const model_mod = await import("../src/core/model/model.ts");
 const server = await import("../src/core/server/server.ts");
-const { SV_RATE_DEFAULT } = await import("../src/core/protocol_defs.ts");
+const { SV_RATE_DEFAULT } = await import("../src/core/common/protocol_defs.ts");
 const client = await import("../src/core/client/client.ts");
 const q = await import("../src/games/quake/quakedef.ts");
 await import("../src/core/server/sv_phys.ts");

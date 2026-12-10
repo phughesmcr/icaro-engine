@@ -11,12 +11,12 @@ import {
   net_message,
   type NetReceived,
   type QSocket,
-} from "../src/platform/net_framing.ts";
+} from "../src/platform/net/net_framing.ts";
 import {
   NetChannel_EnsureSequencer,
   type NetChannel_Sequencer,
   type PendingPacket,
-} from "../src/platform/net_channel.ts";
+} from "../src/platform/net/net_channel.ts";
 import { createSessionSlots } from "./session_slots.ts";
 
 /** The part of a driver's connection the accept path reads and writes. */

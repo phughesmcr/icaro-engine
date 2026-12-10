@@ -6,14 +6,14 @@ import { key_state } from "../src/core/keys/key_state.ts";
 const cmd = await import("../src/core/console/cmd.ts");
 const cvar = await import("../src/core/console/cvar.ts");
 const keys = await import("../src/core/keys/keys.ts");
-import { menu_state } from "../src/games/shared/menu_state.ts";
+import { menu_state } from "../src/games/shared/menu/menu_state.ts";
 const menu = await import("../src/games/quake/menu.ts");
 import {
   TC_BindClient,
   TC_SetState,
   TC_StateTest,
 } from "./support/client_bind.js";
-const host = await import("../src/core/host.ts");
+const host = await import("../src/core/host/host.ts");
 
 cmd.Cbuf_Init();
 cmd.Cmd_Init();
@@ -28,7 +28,7 @@ const drawn = [];
 let characters = ""; // what the menu printed in text
 const pic = (name) => ({ name: name, width: 320, height: 200 });
 // as menu.c coordinates: undo the port's centring of the 320x200 menu
-const gl_draw = await import("../src/core/client/gl_draw.ts");
+const gl_draw = await import("../src/core/draw/gl_draw.ts");
 const mx = (x) => x - ((gl_draw.Draw_GetVirtualWidth() - 320) >> 1);
 const my = (y) => y - ((gl_draw.Draw_GetVirtualHeight() - 200) >> 1);
 const record = (x, y, p) => drawn.push(p.name + "@" + mx(x) + "," + my(y));

@@ -7,8 +7,8 @@
 // frustum[] in R_SetFrustum.
 
 import { isXRActive, XR_SetupFrusta } from "../platform/vid_state.ts";
-import { BoxOnPlaneSide, type Vec3Read } from "../core/mathlib.ts";
-import { PLANE_ANYZ } from "../core/bspfile.ts";
+import { BoxOnPlaneSide, type Vec3Read } from "../core/common/mathlib.ts";
+import { PLANE_ANYZ } from "../core/model/bspfile.ts";
 import { mplane_t } from "../core/model/mod_types.ts";
 
 /** gl_rmain.c modelorg: the view origin in the current model's space. */

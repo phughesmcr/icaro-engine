@@ -5,7 +5,7 @@
 
 import { assertEqual, assertThrows } from "../../tests/support/assert.js";
 import { fileURLToPath } from "node:url";
-import { GetWavinfo } from "../../src/core/client/snd_mem.ts";
+import { GetWavinfo } from "../../src/core/sound/snd_mem.ts";
 import { COM_LoadPackFile } from "../../src/core/pak/pak.ts";
 import { Base_Build } from "../gen/build.js";
 import { BASE_SOUND_NAMES, Sound_Build } from "../gen/sound.js";
@@ -39,22 +39,22 @@ Deno.test("base sounds: every sound the engine names is in the pak", async () =>
     const file of [
       "src/core/console/con_buffer.ts",
       "src/core/console/console.ts",
-      "src/core/client/snd_dma.ts",
+      "src/core/sound/snd_dma.ts",
       "src/games/icaro/menu.ts",
       "src/games/quake/menu.ts",
-      "src/games/shared/menu_advanced.ts",
-      "src/games/shared/menu_dispatch.ts",
-      "src/games/shared/menu_gameoptions.ts",
-      "src/games/shared/menu_join.ts",
-      "src/games/shared/menu_keys.ts",
-      "src/games/shared/menu_main.ts",
-      "src/games/shared/menu_maps.ts",
-      "src/games/shared/menu_multiplayer.ts",
-      "src/games/shared/menu_options.ts",
-      "src/games/shared/menu_quit.ts",
-      "src/games/shared/menu_save.ts",
-      "src/games/shared/menu_setup.ts",
-      "src/games/shared/menu_touch.ts",
+      "src/games/shared/menu/menu_advanced.ts",
+      "src/games/shared/menu/menu_dispatch.ts",
+      "src/games/shared/menu/menu_gameoptions.ts",
+      "src/games/shared/menu/menu_join.ts",
+      "src/games/shared/menu/menu_keys.ts",
+      "src/games/shared/menu/menu_main.ts",
+      "src/games/shared/menu/menu_maps.ts",
+      "src/games/shared/menu/menu_multiplayer.ts",
+      "src/games/shared/menu/menu_options.ts",
+      "src/games/shared/menu/menu_quit.ts",
+      "src/games/shared/menu/menu_save.ts",
+      "src/games/shared/menu/menu_setup.ts",
+      "src/games/shared/menu/menu_touch.ts",
       "src/games/shared/cl_tent.ts",
     ]
   ) {

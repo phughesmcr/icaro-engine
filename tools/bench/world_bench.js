@@ -16,8 +16,14 @@ import {
   R_InitTextures,
 } from "../../src/core/model/model.ts";
 import { cl } from "../../src/core/client/client.ts";
-import { r_origin, r_refdef, vpn, vright, vup } from "../../src/core/render.ts";
-import { AngleVectors } from "../../src/core/mathlib.ts";
+import {
+  r_origin,
+  r_refdef,
+  vpn,
+  vright,
+  vup,
+} from "../../src/core/draw/render.ts";
+import { AngleVectors } from "../../src/core/common/mathlib.ts";
 import { GD_BENCH_MAPS } from "../../gamedata/game_data.ts";
 import { r_state } from "../../src/render/r_state.ts";
 import { arg, median } from "./args.js";
@@ -39,7 +45,7 @@ const gl_world_meshes = await import("../../src/render/gl_world_meshes.ts");
 const gl_rmain = await import("../../src/render/gl_rmain.ts");
 // What CL_Host_Register and Renderer.init do (docs/design/engine-interfaces.md 2.1,
 // 2.2): bind the client's frame and world, register the model uploader
-const { R_BindScene } = await import("../../src/core/r_bind.ts");
+const { R_BindScene } = await import("../../src/core/draw/r_bind.ts");
 const { cl_frame, cl_world } = await import(
   "../../src/core/client/cl_frame.ts"
 );

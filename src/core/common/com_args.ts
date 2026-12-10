@@ -10,7 +10,7 @@
 
 import { com_args_state } from "./com_args_state.ts";
 import { CommandArgs } from "./com_args_host.ts";
-import type { GameContent, MissionPack } from "../game_module.ts";
+import type { GameContent, MissionPack } from "../game/game_module.ts";
 
 /**
  * Single default `CommandArgs` instance backing the C-named `COM_*` argument

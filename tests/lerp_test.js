@@ -30,7 +30,7 @@ const {
   LERP_RESETANIM,
   LERP_RESETANIM2,
   LERP_RESETMOVE,
-} = await import("../src/core/render.ts");
+} = await import("../src/core/draw/render.ts");
 const { MOD_NOLERP, mod_alias } = await import(
   "../src/core/model/mod_types.ts"
 );
@@ -38,7 +38,7 @@ const { Mod_SetExtraFlags, nameInList } = await import(
   "../src/core/model/mod_alias.ts"
 );
 const { game_client_state, NO_CLIENT_ASSETS } = await import(
-  "../src/core/game_client.ts"
+  "../src/core/game/game_client.ts"
 );
 const { quakeClientAssets } = await import("../src/games/quake/assets.ts");
 const { TR_BindClient } = await import("./support/render_bind.js");
@@ -614,7 +614,7 @@ async function lerpFinishRoundTrip(
   const { PR_AllocEdicts } = await import("../src/core/progs/pr_edict.ts");
   const { PR_SetStatements } = await import("../src/core/progs/progs.ts");
   const { qcvm } = await import("../src/core/progs/progs_state.ts");
-  const { server_context } = await import("../src/core/server_context.ts");
+  const { server_context } = await import("../src/core/host/server_context.ts");
   const { svs } = await import("../src/core/server/server.ts");
   const { SV_Physics } = await import("../src/core/server/sv_phys.ts");
   const { SV_WriteEntitiesToClient, SV_WritePlayersToClient } = await import(
@@ -953,7 +953,7 @@ Deno.test("the view weapon blends over the time to the player's lerpfinish", asy
     "../src/games/shared/protocol.ts"
   );
   const { V_CalcRefdef } = await import("../src/core/client/view.ts");
-  const { r_refdef } = await import("../src/core/render.ts");
+  const { r_refdef } = await import("../src/core/draw/render.ts");
   const { STAT_WEAPON, STAT_WEAPONFRAME } = await import(
     "../src/games/quake/quakedef.ts"
   );

@@ -27,7 +27,7 @@
 // The module touches no browser global at import time: CL_Init calls
 // CLR_Init, which registers the page listeners if the page has them.
 
-import { NET_RegisterPort } from "../../platform/net_framing.ts";
+import { NET_RegisterPort } from "../../platform/net/net_framing.ts";
 
 export const CLR_MAX_ATTEMPTS = 6;
 export const CLR_BACKOFF_BASE_MS = 1000;

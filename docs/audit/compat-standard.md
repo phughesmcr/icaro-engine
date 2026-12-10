@@ -200,11 +200,11 @@ demos, still reads 42 as `svc_playerinfo`.
 
 ### 5. Entity scale, lerp finish and the Fitz entity bits (Medium, M)
 
-- Icaro: no `scale` in `src/core/server/sv_main.js`, `src/core/protocol_defs.ts`
+- Icaro: no `scale` in `src/core/server/sv_main.js`, `src/core/common/protocol_defs.ts`
   or the renderers; the server reads only `alpha`, `items2`, `gravity` and the
   ammo extras (`GetEdictFieldValue` uses in `src/core/server/sv_main.js:1489`,
   `src/core/server/sv_phys.js:535`, `src/core/pr_edict.js:797,1128`). Packet
-  entities carry alpha (the `PE_*` layout, `src/core/protocol_defs.ts:176-215`)
+  entities carry alpha (the `PE_*` layout, `src/core/common/protocol_defs.ts:176-215`)
   but not scale or lerpfinish.
 - Reference: IW `sv_main.c` `SV_WriteEntitiesToClient` (`U_SCALE` when
   `PRFL_EDICTSCALE`; `U_LERPFINISH`), `cl_parse.c` `CL_ParseUpdate`; QSS the
@@ -237,7 +237,7 @@ demos, still reads 42 as `svc_playerinfo`.
 ### 7. BSP variants and BSPX lumps (Medium, M each)
 
 - Icaro: BSP29 and BSP2 only (`src/gl_model.js:2589-2603` at `2798ac9`,
-  `src/core/bspfile.ts:38-42`; RMQ `2PSB` explicitly unsupported). No BSPX
+  `src/core/model/bspfile.ts:38-42`; RMQ `2PSB` explicitly unsupported). No BSPX
   parsing (no `BSPX`, `RGBLIGHTING`, `LIGHTING_E5BGR9`, `DECOUPLED_LM`,
   `LMSHIFT` anywhere in `src/`).
 - Reference: IW `Mod_LoadBrushModel` accepts `BSP2VERSION_2PSB` (`gl_model.c` at
@@ -262,7 +262,7 @@ demos, still reads 42 as `svc_playerinfo`.
   uses `stuffcmd "fog"`); same for 37 and 40-44. AD's `globalfog.qc` and
   `fog.qc` in progs_dump use stuffcmd, which works.
 - 1015 layout changes that bite QC hand-writers: `svc_spawnstaticsound` takes a
-  short sample (`src/core/protocol_defs.ts:21-24`),
+  short sample (`src/core/common/protocol_defs.ts:21-24`),
   `svc_spawnbaseline`/`svc_spawnstatic` end with alpha and have shorts
   (`src/core/client/cl_parse.js:1101-1115`), `svc_clientdata` uses Fitz bits. AD
   and progs_dump only define `SVC_SPAWNSTATICSOUND` (29) and do not write it
@@ -294,7 +294,7 @@ demos, still reads 42 as `svc_playerinfo`.
   should load across them for vanilla progs (not tested). KEX/rerelease JSON
   saves are not read; IW has `json.c` for some of that; not verified which.
 - Demos: Icaro writes NQ demos; its own 1015 demos from older builds no longer
-  play (`src/core/protocol_defs.ts:21-24`). See finding 1.
+  play (`src/core/common/protocol_defs.ts:21-24`). See finding 1.
 - Config order: `src/core/host.js:544` runs `exec quake.rc`, then hard-codes
   WASD, `MOUSE1` and `cl_forwardspeed 400` (`:546-556`), then the localStorage
   config. The comment says user config can override, which is true only for the
@@ -353,7 +353,7 @@ prediction (below).
 | Fog, skybox                     | yes             | yes            | yes             | yes (#134, #144)                                  |
 | Entity alpha                    | yes             | yes            | yes             | yes                                               |
 | Entity scale                    | yes             | yes            | no?             | no                                                |
-| MAX_EDICTS / MODELS / SOUNDS    | 32000/4096/2048 | larger         | 32000/4096/2048 | 32000/4096/2048 (`src/core/engine_defs.ts:44-47`) |
+| MAX_EDICTS / MODELS / SOUNDS    | 32000/4096/2048 | larger         | 32000/4096/2048 | 32000/4096/2048 (`src/core/common/engine_defs.ts:44-47`) |
 
 Limits: Icaro matches Fitz and IW; QSS goes higher through its own protocol.
 
@@ -398,7 +398,7 @@ B. Adopt 999 plus FTE extension negotiation as QSS does.
   has working code (`sv_main.c`, `cl_parse.c`, `common.c` use
   `PEXT2_REPLACEMENTDELTAS`; `PEXT2_SUPPORTED_SERVER` in `protocol.h`). Demos
   from QSS would play. Cost L to XL: Icaro's `PE_*` and `svc_playerinfo` layouts
-  (`src/core/protocol_defs.ts:155-215`, `src/core/server/sv_main.js:1352-1460`,
+  (`src/core/common/protocol_defs.ts:155-215`, `src/core/server/sv_main.js:1352-1460`,
   `:1796`) are replaced by FTE's `UF_*` deltas and `PREDINFO` stats; `clc_move`
   gains the FTE form (`src/core/client/cl_input.js:484`); the handshake must
   carry the extension words (QSS puts them in `CCREQ_CONNECT`; Icaro's
