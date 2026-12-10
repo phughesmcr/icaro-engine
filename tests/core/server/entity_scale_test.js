@@ -24,12 +24,13 @@ const {
   ICAP_OPT_ENTSCALE,
   ICAP_OPT_LERPFINISH,
   ICARO_EXT_ENTSCALE,
+  ICARO_BASELINE_BITS,
   ICARO_EXT_STATICSCALE,
   PROTOCOL_ICARO,
   svc_icaro_ext,
   svc_packetentities,
   svc_serversequence,
-  svc_spawnstatic,
+  svc_spawnstatic2,
   svc_version,
 } = await import("../../../src/games/shared/protocol.ts");
 const client = await import("../../../src/core/client/client.ts");
@@ -396,7 +397,8 @@ Deno.test("ICARO_EXT_STATICSCALE follows a makestatic and scales that static", (
 
     // PF_makestatic's layout, then the escape
     const spawnstatic = (m) => {
-      common.MSG_WriteByte(m, svc_spawnstatic);
+      common.MSG_WriteByte(m, svc_spawnstatic2);
+      common.MSG_WriteByte(m, ICARO_BASELINE_BITS);
       common.MSG_WriteShort(m, 2);
       common.MSG_WriteShort(m, 0);
       common.MSG_WriteByte(m, 0);

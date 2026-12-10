@@ -1,4 +1,4 @@
-// Origin: WinQuake/cl_main.c; QW/client/cl_ents.c; QuakeSpasm Quake/cl_main.c; Ironwail Quake/cl_main.c
+// Origin: WinQuake/cl_main.c; QW/client/cl_ents.c; QuakeSpasm Quake/cl_main.c; Ironwail Quake/cl_main.c; Quakespasm-Spiked Quake/cl_main.c
 // client main loop
 
 import {
@@ -10,7 +10,6 @@ import {
   CL_LerpUpdate,
 } from "./cl_lerp.ts";
 import { SERVER_OK, URL_SAFE } from "../../platform/trust.ts";
-import { MAX_LIGHTSTYLES } from "../common/engine_defs.ts";
 import {
   Con_DPrintf,
   Con_Printf,
@@ -55,6 +54,7 @@ import {
   SV_RATE_DEFAULT,
 } from "../common/protocol_defs.ts";
 import {
+  CL_ClearSignons,
   CL_GetMessage,
   CL_PlayDemo_f,
   CL_Record_f,
@@ -89,6 +89,7 @@ import {
   entity_t,
   lightstyle_t,
   MAX_BEAMS,
+  MAX_CL_LIGHTSTYLES,
   MAX_DEMOS,
   MAX_DLIGHTS,
   MAX_EFRAGS,
@@ -98,6 +99,7 @@ import {
   SIGNONS,
   usercmd_t,
 } from "./client.ts";
+import { EF_BLUE, EF_RED } from "../model/mod_types.ts";
 import {
   anglemod,
   AngleVectors,
@@ -114,9 +116,13 @@ import {
   LERP_RESETMOVE,
   r_lerpmodels,
   r_lerpmove,
+  r_refdef,
   R_RemoveEfrags,
+  vpn,
 } from "../draw/render.ts";
+import { TraceLine } from "./chase.ts";
 import { cl_particles } from "./cl_frame.ts";
+import { PScript_Trail } from "./part_script.ts";
 import { cl_state } from "./cl_state.ts";
 import { CL_LoadCSProgs, cl_nocsqc, CL_ShutdownCSProgs } from "./cl_csqc.ts";
 import { game_client_state } from "../game/game_client.ts";
@@ -135,6 +141,7 @@ import {
   SCR_UpdateZoom,
 } from "../draw/gl_screen.ts";
 import { S_StopAllSounds } from "../sound/snd_dma.ts";
+import { CDAudio_Stop } from "../../platform/ports/audio_port.ts";
 import { key_menu } from "../keys/keys.ts";
 import { V_ResetEffects, V_ResetPunchAngles, V_UsePrediction } from "./view.ts";
 import { Sys_FloatTime, Sys_PageURL } from "../../platform/sys.ts";
@@ -249,6 +256,7 @@ export function CL_ClearState(): void {
   cl.last_received_message = 0;
   cl.model_precache.fill(null);
   cl.sound_precache.fill(null);
+  cl.particle_precache.length = 0;
   cl.levelname = "";
   cl.viewentity = 0;
   cl.maxclients = 0;
@@ -282,7 +290,7 @@ export function CL_ClearState(): void {
     cl_dlights[i] = new dlight_t();
   }
 
-  for (let i = 0; i < MAX_LIGHTSTYLES; i++) {
+  for (let i = 0; i < MAX_CL_LIGHTSTYLES; i++) {
     cl_lightstyle[i] = new lightstyle_t();
   }
 
@@ -337,6 +345,7 @@ export function CL_Disconnect(retry = false): void {
 
   // stop sounds (especially looping!)
   S_StopAllSounds();
+  CDAudio_Stop(); // QuakeSpasm: the music too
 
   // bring the console down and fade the colors back to normal
   // SCR_BringDownConsole();
@@ -361,7 +370,7 @@ export function CL_Disconnect(retry = false): void {
     }
 
     cls.state = ca_disconnected;
-    if (sv.active) {
+    if (localServer().active) {
       Host_ShutdownServer(false);
     }
   }
@@ -382,7 +391,7 @@ export function CL_Disconnect(retry = false): void {
   }
 
   cls.demoplayback = cls.timedemo = false;
-  cls.signon = 0;
+  CL_ClearSignons();
   // Deliberate deviation, from QuakeSpasm/Ironwail (cl_main.c
   // CL_Disconnect): drop the intermission and the colour shifts, so the
   // console and menu aren't drawn under a stale intermission or tint.
@@ -393,7 +402,7 @@ export function CL_Disconnect(retry = false): void {
 export function CL_Disconnect_f(): void {
   CL_Disconnect();
   CLR_Cancel(); // web-only: also covers a retry waiting after a lost connection
-  if (sv.active) {
+  if (localServer().active) {
     Host_ShutdownServer(false);
   }
 
@@ -551,7 +560,7 @@ export async function CL_EstablishConnection(
 
   cls.demonum = -1; // not in the demo loop now
   cls.state = ca_connected;
-  cls.signon = 0; // need all the signon messages before playing
+  CL_ClearSignons(); // need all the signon messages before playing
 
   // Web-only: remember the address for cl_reconnect.ts (remote servers only)
   CLR_Connected(host);
@@ -699,16 +708,30 @@ export function CL_AllocDlight(key: number): dlight_t {
 }
 
 /**
- * The 2021 rerelease's coloured powerup glows, from Ironwail's
- * CL_RelinkEntities (cl_main.c), shared by the three places this port links
- * entities. The server sends these bits only for a progs that defines them
- * (PR_FindSupportedEffects). EF_QEX_CANDLELIGHT gets no light, as in Ironwail.
+ * The coloured glows, shared by the three places this port links entities.
+ * `EF_BLUE` (64) and `EF_RED` (128) are one dim light in that colour, from
+ * Quakespasm-Spiked: Icaro's server sends the 2021 rerelease's quad and pent
+ * so. Bits 16 and 32 are the rerelease's own, from Ironwail, for other
+ * engines' demos; their bit 64 (candle, no light in Ironwail) reads as blue.
+ * Each takes the entity's light slot, so it replaces a dim light.
+ * @see Quakespasm-Spiked Quake/cl_main.c CL_RelinkEntities
+ * @see Ironwail Quake/cl_main.c CL_RelinkEntities
  */
-export function CL_QexEffectLights(
+export function CL_ColorEffectLights(
   effects: number,
   key: number,
   origin: Float32Array,
 ): void {
+  if ((effects & (EF_BLUE | EF_RED)) !== 0) {
+    const dl = CL_AllocDlight(key);
+    VectorCopy(origin, dl.origin);
+    dl.radius = 200 + (Math.random() * 32 | 0);
+    dl.die = cl.time + 0.001;
+    dl.color[0] = (effects & EF_RED) !== 0 ? 1 : 0;
+    dl.color[1] = 0;
+    dl.color[2] = (effects & EF_BLUE) !== 0 ? 1 : 0;
+  }
+
   if (effects & 0x0010) { // EF_QEX_QUADLIGHT
     const dl = CL_AllocDlight(key);
     VectorCopy(origin, dl.origin);
@@ -810,6 +833,26 @@ export function CL_NoLerpMuzzleFlash(num: number): void {
 // Ported from: QW/client/cl_ents.c
 
 // Cached vectors for CL_LinkPacketEntities (avoid per-frame allocations)
+/** A model's trail: the loaded effect of this name, else id's particles */
+function trail(
+  name: string,
+  type: number,
+  key: number,
+  start: Float32Array,
+  end: Float32Array,
+): void {
+  const drawn = PScript_Trail(
+    cl.worldmodel,
+    name,
+    key,
+    start,
+    end,
+    cl.time - cl.oldtime,
+    cl.time,
+  );
+  if (!drawn) cl_particles.rocketTrail(start, end, type);
+}
+
 const _peOldorg = new Float32Array(3);
 const _peDelta = new Float32Array(3);
 const _peFv = new Float32Array(3);
@@ -953,7 +996,7 @@ function CL_LinkPacketEntities(frac: number): void {
     }
 
     // after the muzzle flash, which would take the slot (Ironwail's order)
-    CL_QexEffectLights(s1.effects, s1.number, s1.origin);
+    CL_ColorEffectLights(s1.effects, s1.number, s1.origin);
 
     // create a new entity
     if (cl_state.cl_numvisedicts >= MAX_VISEDICTS) {
@@ -1125,23 +1168,23 @@ function CL_LinkPacketEntities(frac: number): void {
 
       if (!skipTrail) {
         if (model.flags & 0x01) { // EF_ROCKET
-          cl_particles.rocketTrail(_peOldorg, ent.origin, 0);
+          trail("tr_rocket", 0, s1.number, _peOldorg, ent.origin);
           const dl = CL_AllocDlight(s1.number);
           VectorCopy(ent.origin, dl.origin);
           dl.radius = 200;
           dl.die = cl.time + 0.01;
         } else if (model.flags & 0x02) { // EF_GRENADE
-          cl_particles.rocketTrail(_peOldorg, ent.origin, 1);
+          trail("tr_grenade", 1, s1.number, _peOldorg, ent.origin);
         } else if (model.flags & 0x04) { // EF_GIB
-          cl_particles.rocketTrail(_peOldorg, ent.origin, 2);
+          trail("tr_blood", 2, s1.number, _peOldorg, ent.origin);
         } else if (model.flags & 0x10) { // EF_TRACER
-          cl_particles.rocketTrail(_peOldorg, ent.origin, 3);
+          trail("tr_wizspike", 3, s1.number, _peOldorg, ent.origin);
         } else if (model.flags & 0x20) { // EF_ZOMGIB
-          cl_particles.rocketTrail(_peOldorg, ent.origin, 4);
+          trail("tr_slightblood", 4, s1.number, _peOldorg, ent.origin);
         } else if (model.flags & 0x40) { // EF_TRACER2
-          cl_particles.rocketTrail(_peOldorg, ent.origin, 5);
+          trail("tr_knightspike", 5, s1.number, _peOldorg, ent.origin);
         } else if (model.flags & 0x80) { // EF_TRACER3
-          cl_particles.rocketTrail(_peOldorg, ent.origin, 6);
+          trail("tr_vorespike", 6, s1.number, _peOldorg, ent.origin);
         }
       }
     }
@@ -1265,7 +1308,7 @@ function CL_LinkPlayers(frac: number): void {
       dl.die = cl.time + 0.001;
     }
 
-    CL_QexEffectLights(pplayer.effects, j + 1, origin);
+    CL_ColorEffectLights(pplayer.effects, j + 1, origin);
 
     if (pplayer.modelindex <= 0) {
       if (isView) {
@@ -1503,7 +1546,7 @@ export function CL_RelinkEntities(): void {
       dl.die = cl.time + 0.001;
     }
 
-    CL_QexEffectLights(ent.effects, i, ent.origin);
+    CL_ColorEffectLights(ent.effects, i, ent.origin);
 
     // Deliberate deviation, from QuakeSpasm/Ironwail (cl_main.c
     // CL_RelinkEntities, LERP_RESETMOVE resets the trail): no trail from
@@ -1517,23 +1560,23 @@ export function CL_RelinkEntities(): void {
     // Ported from WinQuake/cl_main.c:587-606
     if (ent.model != null) {
       if (ent.model.flags & 0x04) { // EF_GIB
-        cl_particles.rocketTrail(_relinkOldorg, ent.origin, 2);
+        trail("tr_blood", 2, i, _relinkOldorg, ent.origin);
       } else if (ent.model.flags & 0x20) { // EF_ZOMGIB
-        cl_particles.rocketTrail(_relinkOldorg, ent.origin, 4);
+        trail("tr_slightblood", 4, i, _relinkOldorg, ent.origin);
       } else if (ent.model.flags & 0x10) { // EF_TRACER
-        cl_particles.rocketTrail(_relinkOldorg, ent.origin, 3);
+        trail("tr_wizspike", 3, i, _relinkOldorg, ent.origin);
       } else if (ent.model.flags & 0x40) { // EF_TRACER2
-        cl_particles.rocketTrail(_relinkOldorg, ent.origin, 5);
+        trail("tr_knightspike", 5, i, _relinkOldorg, ent.origin);
       } else if (ent.model.flags & 0x01) { // EF_ROCKET
-        cl_particles.rocketTrail(_relinkOldorg, ent.origin, 0);
+        trail("tr_rocket", 0, i, _relinkOldorg, ent.origin);
         const dl = CL_AllocDlight(i);
         VectorCopy(ent.origin, dl.origin);
         dl.radius = 200;
         dl.die = cl.time + 0.01;
       } else if (ent.model.flags & 0x02) { // EF_GRENADE
-        cl_particles.rocketTrail(_relinkOldorg, ent.origin, 1);
+        trail("tr_grenade", 1, i, _relinkOldorg, ent.origin);
       } else if (ent.model.flags & 0x80) { // EF_TRACER3
-        cl_particles.rocketTrail(_relinkOldorg, ent.origin, 6);
+        trail("tr_vorespike", 6, i, _relinkOldorg, ent.origin);
       }
     }
 
@@ -1651,6 +1694,28 @@ export function CL_SendCmd(): void {
   SZ_Clear(cls.message);
 }
 
+const _tracepos_end = new Float32Array(3);
+const _tracepos_hit = new Float32Array(3);
+
+/** QuakeSpasm cl_main.c CL_Tracepos_f: where a trace along the view hits */
+function CL_Tracepos_f(): void {
+  if (cls.state !== ca_connected) return;
+
+  VectorMA(r_refdef.vieworg, 8192, vpn, _tracepos_end);
+
+  // C prints "didn't hit" for the zeroed endpos of a trace that hit nothing
+  if (!TraceLine(r_refdef.vieworg, _tracepos_end, _tracepos_hit)) {
+    Con_Printf("Tracepos: trace didn't hit anything\n");
+  } else {
+    Con_Printf(
+      "Tracepos: (%i %i %i)\n",
+      _tracepos_hit[0] | 0,
+      _tracepos_hit[1] | 0,
+      _tracepos_hit[2] | 0,
+    );
+  }
+}
+
 /** QuakeSpasm cl_main.c CL_Viewpos_f: the player's position and view angles */
 function CL_Viewpos_f(): void {
   if (cls.state !== ca_connected) return;
@@ -1745,6 +1810,7 @@ export function CL_Init(): void {
 
   Cmd_AddCommand("entities", CL_PrintEntities_f);
   Cmd_AddCommand("viewpos", CL_Viewpos_f);
+  Cmd_AddCommand("tracepos", CL_Tracepos_f);
   // SERVER_OK: quakec_rogue and quakec_ctf teamplay.qc: team-change kick
   Cmd_AddCommand("disconnect", CL_Disconnect_f, SERVER_OK);
   Cmd_AddCommand("record", CL_Record_f);

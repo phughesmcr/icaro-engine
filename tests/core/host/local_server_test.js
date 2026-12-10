@@ -6,8 +6,17 @@ import { assertEqual } from "../../support/assert.js";
 const { sv, svs, client_t } = await import(
   "../../../src/core/server/server.ts"
 );
-const { localServer, setLocalServer } = await import(
-  "../../../src/core/host/local_server.ts"
+const {
+  localServer,
+  localServerCommand,
+  localServerCommandText,
+  localServerForward,
+  localServerLink,
+  setLocalServer,
+  setLocalServerLink,
+} = await import("../../../src/core/host/local_server.ts");
+const { Cmd_TokenizeString } = await import(
+  "../../../src/core/console/cmd.ts"
 );
 const { input_port } = await import(
   "../../../src/platform/ports/input_port.ts"
@@ -85,4 +94,35 @@ Deno.test("an installed view replaces the in-thread server everywhere", () => {
     assertEqual(input_port.server.active, false);
     assertEqual(input_port.server.maxClients, 1);
   });
+});
+
+Deno.test("a link forwards the command being run, each argument quoted", () => {
+  const sent = [];
+  const link = {
+    rooms: false,
+    command: (text) => sent.push(text),
+    spawn() {},
+    shutdown() {},
+    autosave() {},
+  };
+  let ran = 0;
+  const command = localServerCommand(() => ran++);
+  Cmd_TokenizeString('changelevel "e1m2;quit" extra');
+  assertEqual(localServerCommandText(), '"changelevel" "e1m2;quit" "extra"');
+
+  // in-thread: runs here, sends nothing
+  assertEqual(localServerForward(), false);
+  command();
+  assertEqual(ran, 1);
+
+  setLocalServerLink(null, link);
+  try {
+    assertEqual(localServerLink(), link);
+    command();
+    assertEqual(ran, 1, "ran on the page too");
+    assertEqual(sent.join("|"), '"changelevel" "e1m2;quit" "extra"');
+  } finally {
+    setLocalServerLink(null, null);
+  }
+  assertEqual(localServerLink(), null);
 });

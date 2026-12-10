@@ -1,4 +1,4 @@
-// Origin: WinQuake/sv_phys.c; QuakeSpasm Quake/sv_phys.c; Ironwail Quake/sv_phys.c; Quakespasm-Spiked Quake/sv_phys.c
+// Origin: WinQuake/sv_phys.c; QuakeSpasm Quake/sv_phys.c; Ironwail Quake/sv_phys.c; Quakespasm-Spiked Quake/sv_phys.c; FTEQW engine/server/sv_phys.c
 // server physics
 
 import { Sys_Error } from "../../platform/sys.ts";
@@ -21,6 +21,7 @@ import {
   MAX_EDICTS,
   SOLID_BBOX,
   SOLID_BSP,
+  SOLID_BSPTRIGGER,
   SOLID_NOT,
   SOLID_SLIDEBOX,
   SOLID_TRIGGER,
@@ -31,7 +32,9 @@ import {
   PR_GetString,
   PROG_TO_EDICT,
 } from "../progs/progs.ts";
-import { pr_extfields } from "../progs/pr_edict.ts";
+import type { GameModule } from "../game/game_module.ts";
+import { pr_checkextension } from "../progs/pr_builtins.ts";
+import { ED_FindFieldOffset, pr_extfields } from "../progs/pr_edict.ts";
 import { PR_ExecuteProgram } from "../progs/pr_exec.ts";
 import { qcvm } from "../progs/progs_state.ts";
 import {
@@ -57,20 +60,22 @@ import {
   svs,
 } from "./server.ts";
 import {
+  inLadder,
   MOVE_MISSILE,
   MOVE_NOMONSTERS,
   MOVE_NORMAL,
+  SV_ClipMoveToEntity,
+  SV_EntityContents,
   SV_LinkEdict as _SV_LinkEdict,
   SV_Move as _SV_Move,
   SV_PointContents as _SV_PointContents,
   SV_TestEntityPosition as _SV_TestEntityPosition,
+  trace_t,
 } from "./world.ts";
 import { SV_StartSound } from "./sv_send.ts";
 import { host_timing } from "../host/host_state.ts";
-import { server_context } from "../host/server_context.ts";
 import { PR_GlobalStruct } from "../progs/progs_state.ts";
 import type { edict_t } from "../progs/progs.ts";
-import type { trace_t } from "./world.ts";
 import type { Vec3Read, Vec3Write } from "../common/mathlib.ts";
 
 // pushmove objects do not obey gravity, and do not interact with each other or
@@ -130,6 +135,8 @@ const _checkstuck_org = new Float32Array(3);
 
 // Cached buffers for SV_CheckWater (Golden Rule #4)
 const _checkwater_point = new Float32Array(3);
+const _ladder_ahead = new Float32Array(3);
+const _inpusher_trace = new trace_t();
 
 // Cached buffers for SV_WallFriction (Golden Rule #4)
 const _wallfriction_forward = new Float32Array(3);
@@ -172,6 +179,11 @@ function SV_AllocStepTrace(): trace_t {
 
 // Cached buffer for SV_Physics_Toss (Golden Rule #4)
 const _toss_move = new Float32Array(3);
+const _follow_angles = new Float32Array(3);
+const _follow_forward = new Float32Array(3);
+const _follow_right = new Float32Array(3);
+const _follow_up = new Float32Array(3);
+const _follow_local = new Float32Array(3);
 
 // Cached buffers for SV_PushRotate (Golden Rule #4)
 const _pushrotate_amove = new Float32Array(3);
@@ -203,6 +215,36 @@ export const sv_idealpitchscale = new cvar_t("sv_idealpitchscale", "0.8");
 // Ironwail: when set, only the world and the clients run physics and sv.time
 // stands still, freezing monsters, doors and projectiles. Default 0 (id)
 export const sv_freezenonclients = new cvar_t("sv_freezenonclients", "0");
+/** @see Quakespasm-Spiked Quake/sv_phys.c sv_gameplayfix_spawnbeforethinks */
+export const sv_gameplayfix_spawnbeforethinks = new cvar_t(
+  "sv_gameplayfix_spawnbeforethinks",
+  "0",
+);
+/** @see Quakespasm-Spiked Quake/sv_phys.c sv_gameplayfix_bouncedownslopes */
+export const sv_gameplayfix_bouncedownslopes = new cvar_t(
+  "sv_gameplayfix_bouncedownslopes",
+  "0",
+);
+/**
+ * The sound of a tossed entity entering or leaving water; empty for none. The
+ * game gives the default (setPhysicsSoundDefaults).
+ * @see Quakespasm-Spiked Quake/sv_phys.c sv_sound_watersplash
+ */
+export const sv_sound_watersplash = new cvar_t("sv_sound_watersplash", "");
+/**
+ * The sound of a monster landing after a fall; empty for none.
+ * @see Quakespasm-Spiked Quake/sv_phys.c sv_sound_land
+ */
+export const sv_sound_land = new cvar_t("sv_sound_land", "");
+
+/**
+ * Gives sv_sound_watersplash and sv_sound_land the game's own samples, before
+ * SV_Init registers them.
+ */
+export function setPhysicsSoundDefaults(game: GameModule | null): void {
+  sv_sound_watersplash.string = game?.assets.splashSound ?? "";
+  sv_sound_land.string = game?.assets.landSound ?? "";
+}
 
 // sv and svs belong to server.ts; re-exported here for the modules that import
 // them from this one. host_frametime and sv_player are host_timing's and
@@ -377,6 +419,27 @@ export function SV_RunThink(ent: edict_t): boolean {
   globals.other = EDICT_TO_PROG(sv.edicts![0]);
   PR_ExecuteProgram(ent.v.think);
   return !ent.free;
+}
+
+/**
+ * Not in id's: an entity with a `.customphysics` function runs it in place of
+ * its movetype's physics. True if it did.
+ * @see Quakespasm-Spiked Quake/sv_phys.c SV_Physics
+ * @see FTEQW engine/server/sv_phys.c WPhys_RunEntity
+ */
+function SV_RunCustomPhysics(ent: edict_t, field: number): boolean {
+  if (field < 0) {
+    return false;
+  }
+  const func = ent._fieldAccessor.getInt32(field);
+  if (func === 0) {
+    return false;
+  }
+  const globals = PR_GlobalStruct();
+  globals.time = sv.time;
+  globals.self = EDICT_TO_PROG(ent);
+  PR_ExecuteProgram(func);
+  return true;
 }
 
 /** Two entities have touched, so run their touch functions */
@@ -624,7 +687,10 @@ export function SV_PushEntity(ent: edict_t, push: Vec3Read): trace_t {
       MOVE_MISSILE,
       ent,
     );
-  } else if (ent.v.solid === SOLID_TRIGGER || ent.v.solid === SOLID_NOT) {
+  } else if (
+    ent.v.solid === SOLID_TRIGGER || ent.v.solid === SOLID_BSPTRIGGER ||
+    ent.v.solid === SOLID_NOT
+  ) {
     // only clip against bmodels
     trace = SV_Move(
       ent.v.origin,
@@ -746,7 +812,7 @@ export function SV_PushRotate(pusher: edict_t, movetime: number): void {
       }
 
       // See if the ent's bbox is inside the pusher's final position
-      if (!SV_TestEntityPosition(check)) {
+      if (!insidePusher(pusher, check)) {
         continue;
       }
     }
@@ -784,6 +850,12 @@ export function SV_PushRotate(pusher: edict_t, movetime: number): void {
       pusher.v.solid = solid_backup;
     }
 
+    // a contents volume (water) cannot crush or block: the entity enters it
+    if (pusher.v.skin < 0) {
+      VectorAdd(check.v.angles, amove, check.v.angles);
+      continue;
+    }
+
     // If it is still inside the pusher, block
     const block = SV_TestEntityPosition(check);
     if (block) {
@@ -791,7 +863,10 @@ export function SV_PushRotate(pusher: edict_t, movetime: number): void {
       if (check.v.mins[0] === check.v.maxs[0]) {
         continue;
       }
-      if (check.v.solid === SOLID_NOT || check.v.solid === SOLID_TRIGGER) {
+      if (
+        check.v.solid === SOLID_NOT || check.v.solid === SOLID_TRIGGER ||
+        check.v.solid === SOLID_BSPTRIGGER
+      ) {
         // Corpse
         check.v.mins[0] = check.v.mins[1] = 0;
         VectorCopy(check.v.mins, check.v.maxs);
@@ -896,13 +971,20 @@ export function SV_PushMove(pusher: edict_t, movetime: number): void {
       }
 
       // see if the ent's bbox is inside the pusher's final position
-      if (!SV_TestEntityPosition(check)) {
+      if (!insidePusher(pusher, check)) {
         continue;
       }
     }
 
-    // remove the onground flag for non-players
-    if (check.v.movetype !== MOVETYPE_WALK) {
+    // remove the onground flag for non-players. Not in id's, which does so
+    // for riders too: as QSS, unless pr_checkextension is 0, whatever already
+    // stands on the pusher keeps it, so it doesn't fall again every frame.
+    // @see Quakespasm-Spiked Quake/sv_phys.c SV_PushMove
+    if (
+      check.v.movetype !== MOVETYPE_WALK &&
+      (pr_checkextension.value === 0 ||
+        PROG_TO_EDICT(check.v.groundentity) !== pusher)
+    ) {
       check.v.flags = (check.v.flags | 0) & ~FL_ONGROUND;
     }
 
@@ -917,6 +999,7 @@ export function SV_PushMove(pusher: edict_t, movetime: number): void {
     // movetype_push), restore its own solid, and only a solid pusher
     // pushes.
     const solid_backup = pusher.v.solid;
+    let block: edict_t | null = null;
     if (
       solid_backup === SOLID_BSP ||
       solid_backup === SOLID_BBOX ||
@@ -924,17 +1007,27 @@ export function SV_PushMove(pusher: edict_t, movetime: number): void {
     ) {
       pusher.v.solid = SOLID_NOT;
       SV_PushEntity(check, move);
-      pusher.v.solid = solid_backup;
+      // if it is still inside the pusher, block. A contents volume (water) is
+      // tested while not solid, so only something else can block it
+      if (pusher.v.skin < 0) {
+        block = SV_TestEntityPosition(check);
+        pusher.v.solid = solid_backup;
+      } else {
+        pusher.v.solid = solid_backup;
+        block = SV_TestEntityPosition(check);
+      }
+    } else {
+      block = SV_TestEntityPosition(check);
     }
-
-    // if it is still inside the pusher, block
-    const block = SV_TestEntityPosition(check);
     if (block) {
       // fail the move
       if (check.v.mins[0] === check.v.maxs[0]) {
         continue;
       }
-      if (check.v.solid === SOLID_NOT || check.v.solid === SOLID_TRIGGER) {
+      if (
+        check.v.solid === SOLID_NOT || check.v.solid === SOLID_TRIGGER ||
+        check.v.solid === SOLID_BSPTRIGGER
+      ) {
         // corpse
         check.v.mins[0] = check.v.mins[1] = 0;
         VectorCopy(check.v.mins, check.v.maxs);
@@ -1065,6 +1158,56 @@ export function SV_CheckStuck(ent: edict_t): void {
   Con_DPrintf("player is stuck.\n");
 }
 
+/**
+ * The contents at `p`, in the world or in an entity's contents volume.
+ * @see Quakespasm-Spiked Quake/world.c SV_PointContentsAllBsps
+ */
+function pointContentsAllBsps(p: Vec3Read): number {
+  return SV_EntityContents(p) ?? SV_PointContents(p);
+}
+
+/**
+ * Whether `ent` is in a ladder volume with something solid just ahead, so a
+ * stray volume isn't a ladder.
+ * @see Quakespasm-Spiked Quake/sv_phys.c SV_CheckWater
+ */
+function ladderAhead(ent: edict_t): boolean {
+  if (!inLadder(ent)) return false;
+
+  const yaw = (Math.PI / 180) * ent.v.angles[1];
+  const ahead = _ladder_ahead;
+  VectorCopy(ent.v.origin, ahead);
+  ahead[0] += 24 * Math.cos(yaw);
+  ahead[1] += 24 * Math.sin(yaw);
+  return SV_Move(
+    ent.v.origin,
+    ent.v.mins,
+    ent.v.maxs,
+    ahead,
+    MOVE_NORMAL,
+    ent,
+  ).fraction < 1;
+}
+
+/**
+ * Whether `check` is inside `pusher`. A contents volume blocks nothing, so its
+ * own brushes are tested.
+ * @see Quakespasm-Spiked Quake/sv_phys.c SV_PushMove
+ */
+function insidePusher(pusher: edict_t, check: edict_t): boolean {
+  if (pusher.v.skin < 0) {
+    return SV_ClipMoveToEntity(
+      pusher,
+      check.v.origin,
+      check.v.mins,
+      check.v.maxs,
+      check.v.origin,
+      _inpusher_trace,
+    ).startsolid;
+  }
+  return SV_TestEntityPosition(check) !== null;
+}
+
 export function SV_CheckWater(ent: edict_t): boolean {
   const point = _checkwater_point;
 
@@ -1072,18 +1215,25 @@ export function SV_CheckWater(ent: edict_t): boolean {
   point[1] = ent.v.origin[1];
   point[2] = ent.v.origin[2] + ent.v.mins[2] + 1;
 
+  const client = ent.index > 0 && ent.index <= svs.maxclients ?
+    svs.clients[ent.index - 1] :
+    undefined;
+  if (client !== undefined) {
+    client.onladder = ladderAhead(ent);
+  }
+
   ent.v.waterlevel = 0;
   ent.v.watertype = CONTENTS_EMPTY;
-  let cont = SV_PointContents(point);
+  let cont = pointContentsAllBsps(point);
   if (cont <= CONTENTS_WATER) {
     ent.v.watertype = cont;
     ent.v.waterlevel = 1;
     point[2] = ent.v.origin[2] + (ent.v.mins[2] + ent.v.maxs[2]) * 0.5;
-    cont = SV_PointContents(point);
+    cont = pointContentsAllBsps(point);
     if (cont <= CONTENTS_WATER) {
       ent.v.waterlevel = 2;
       point[2] = ent.v.origin[2] + ent.v.view_ofs[2];
-      cont = SV_PointContents(point);
+      cont = pointContentsAllBsps(point);
       if (cont <= CONTENTS_WATER) {
         ent.v.waterlevel = 3;
       }
@@ -1300,6 +1450,14 @@ export function SV_Physics_Client(ent: edict_t, num: number): void {
   if (!svs.clients[num - 1].active) {
     return; // unconnected slot
   }
+  // Not in id's: as QSS, no PlayerPreThink before PutClientInServer when
+  // sv_gameplayfix_spawnbeforethinks is set
+  if (
+    svs.clients[num - 1].knowntoqc === false &&
+    sv_gameplayfix_spawnbeforethinks.value !== 0
+  ) {
+    return;
+  }
 
   // call standard client pre-think
   const globals = PR_GlobalStruct();
@@ -1311,8 +1469,14 @@ export function SV_Physics_Client(ent: edict_t, num: number): void {
   SV_CheckVelocity(ent);
 
   // decide which move function to call
-  const movetype = SV_MoveType(ent.v.movetype);
+  const movetype =
+    SV_RunCustomPhysics(ent, ED_FindFieldOffset("customphysics")) ?
+      null :
+      SV_MoveType(ent.v.movetype);
   switch (movetype) {
+    case null:
+      break;
+
     case MOVETYPE_NONE:
       if (!SV_RunThink(ent)) {
         return;
@@ -1323,15 +1487,21 @@ export function SV_Physics_Client(ent: edict_t, num: number): void {
       if (!SV_RunThink(ent)) {
         return;
       }
-      if (!SV_CheckWater(ent) && !((ent.v.flags | 0) & FL_WATERJUMP)) {
+      if (
+        !SV_CheckWater(ent) && !((ent.v.flags | 0) & FL_WATERJUMP) &&
+        svs.clients[num - 1].onladder !== true
+      ) {
         SV_AddGravity(ent);
       }
       SV_CheckStuck(ent);
       SV_WalkMove(ent);
       break;
 
+    // 11 (id's QUAKE2 BOUNCEMISSILE, the rerelease's gib) as Ironwail
+    // @see Ironwail Quake/sv_phys.c SV_Physics_Client
     case MOVETYPE_TOSS:
     case MOVETYPE_BOUNCE:
+    case MOVETYPE_BOUNCEMISSILE:
       SV_Physics_Toss(ent);
       break;
 
@@ -1355,15 +1525,14 @@ export function SV_Physics_Client(ent: edict_t, num: number): void {
       break;
 
     // C's default: every other movetype is a Sys_Error for a client.
-    // Deviation (FTEQW WPhys_RunEntity): the player doesn't move this frame,
-    // but is still linked and runs PlayerPostThink, so one QuakeC bug
-    // doesn't end a room.
+    // Deviation: the player doesn't move this frame, but is still linked and
+    // runs PlayerPostThink, so one QuakeC bug doesn't end a room (FTEQW
+    // WPhys_RunEntity does this only for ANGLECLIP and values it lacks).
     case MOVETYPE_ANGLENOCLIP:
     case MOVETYPE_ANGLECLIP:
     case MOVETYPE_STEP:
     case MOVETYPE_PUSH:
     case MOVETYPE_FLYMISSILE:
-    case MOVETYPE_BOUNCEMISSILE:
     case MOVETYPE_FOLLOW:
     case -1:
       break;
@@ -1397,17 +1566,54 @@ export function SV_Physics_None(ent: edict_t): void {
   SV_RunThink(ent);
 }
 
-/** Entities that are "stuck" to another entity (QUAKE2 feature) */
+/**
+ * Entities that are "stuck" to another entity (`aiment`). Not in id's, whose
+ * QUAKE2 code only adds `v_angle` as an offset: as Quakespasm-Spiked and
+ * FTEQW (DarkPlaces' fields), `view_ofs` is the offset, `punchangle` the
+ * aiment's angles when attached, by whose change the offset turns, and
+ * `v_angle` the angles relative to the aiment's.
+ * @see Quakespasm-Spiked Quake/sv_phys.c SV_Physics_Follow
+ * @see FTEQW engine/server/sv_phys.c WPhys_Physics_Follow
+ */
 export function SV_Physics_Follow(ent: edict_t): void {
   // regular thinking
-  SV_RunThink(ent);
-
-  // Follow the aiment: origin = aiment.origin + v_angle (v_angle used as offset)
-  const aiment = PROG_TO_EDICT(ent.v.aiment);
-  if (aiment != null) {
-    VectorAdd(aiment.v.origin, ent.v.v_angle, ent.v.origin);
+  if (!SV_RunThink(ent)) {
+    return;
   }
 
+  const aiment = PROG_TO_EDICT(ent.v.aiment);
+  const turned = aiment.v.angles;
+  const attached = ent.v.punchangle;
+  const offset = ent.v.view_ofs;
+  if (
+    turned[0] === attached[0] && turned[1] === attached[1] &&
+    turned[2] === attached[2]
+  ) {
+    // quick case for no rotation
+    VectorAdd(aiment.v.origin, offset, ent.v.origin);
+  } else {
+    const angles = _follow_angles;
+    const forward = _follow_forward;
+    const right = _follow_right;
+    const up = _follow_up;
+    const local = _follow_local;
+    angles[0] = -attached[0];
+    angles[1] = attached[1];
+    angles[2] = attached[2];
+    AngleVectors(angles, forward, right, up);
+    for (let i = 0; i < 3; i++) {
+      local[i] = offset[0] * forward[i] + offset[1] * right[i] +
+        offset[2] * up[i];
+    }
+    angles[0] = -turned[0];
+    angles[1] = turned[1];
+    angles[2] = turned[2];
+    AngleVectors(angles, forward, right, up);
+    ent.v.origin[0] = DotProduct(local, forward) + aiment.v.origin[0];
+    ent.v.origin[1] = DotProduct(local, right) + aiment.v.origin[1];
+    ent.v.origin[2] = DotProduct(local, up) + aiment.v.origin[2];
+  }
+  VectorAdd(turned, ent.v.v_angle, ent.v.angles);
   SV_LinkEdict(ent, true);
 }
 
@@ -1434,14 +1640,9 @@ export function SV_Physics_Noclip(ent: edict_t): void {
   SV_LinkEdict(ent, false);
 }
 
-/** Plays one of the game's own sounds, which C names here, if it has it. */
-function SV_StartGameSound(
-  ent: edict_t,
-  which: "landSound" | "splashSound",
-): void {
-  const game = server_context.game;
-  const sample = game !== null ? game.assets[which] : null;
-  if (sample !== null) SV_StartSound(ent, 0, sample, 255, 1);
+/** Plays the sound a cvar names, if it names one. */
+function SV_StartPhysicsSound(ent: edict_t, sound: cvar_t): void {
+  if (sound.string !== "") SV_StartSound(ent, 0, sound.string, 255, 1);
 }
 
 // TOSS / BOUNCE
@@ -1459,7 +1660,7 @@ export function SV_CheckWaterTransition(ent: edict_t): void {
   if (cont <= CONTENTS_WATER) {
     if (ent.v.watertype === CONTENTS_EMPTY) {
       // just crossed into water
-      SV_StartGameSound(ent, "splashSound");
+      SV_StartPhysicsSound(ent, sv_sound_watersplash);
     }
 
     ent.v.watertype = cont;
@@ -1467,7 +1668,7 @@ export function SV_CheckWaterTransition(ent: edict_t): void {
   } else {
     if (ent.v.watertype !== CONTENTS_EMPTY) {
       // just crossed into water
-      SV_StartGameSound(ent, "splashSound");
+      SV_StartPhysicsSound(ent, sv_sound_watersplash);
     }
 
     ent.v.watertype = CONTENTS_EMPTY;
@@ -1520,6 +1721,13 @@ export function SV_Physics_Toss(ent: edict_t): void {
   let backoff;
   if (ent.v.movetype === MOVETYPE_BOUNCE) {
     backoff = 1.5;
+  } else if (
+    ent.v.movetype === MOVETYPE_BOUNCEMISSILE && qcvm.qexProgs === false
+  ) {
+    // Not in id's: as QSS. The rerelease's progs use 11 for gibs, which
+    // Ironwail tosses. Like QSS, the floor test below still stops it.
+    // @see Quakespasm-Spiked Quake/sv_phys.c SV_Physics_Toss
+    backoff = 2;
   } else {
     backoff = 1;
   }
@@ -1528,7 +1736,13 @@ export function SV_Physics_Toss(ent: edict_t): void {
 
   // stop if on ground
   if (trace.plane.normal[2] > 0.7) {
-    if (ent.v.velocity[2] < 60 || ent.v.movetype !== MOVETYPE_BOUNCE) {
+    // Not in id's: as QSS, sv_gameplayfix_bouncedownslopes measures the
+    // bounce off the surface, so grenades stop sliding noisily down slopes
+    // @see Quakespasm-Spiked Quake/sv_phys.c SV_Physics_Toss
+    const rise = sv_gameplayfix_bouncedownslopes.value !== 0 ?
+      DotProduct(trace.plane.normal, ent.v.velocity) :
+      ent.v.velocity[2];
+    if (rise < 60 || ent.v.movetype !== MOVETYPE_BOUNCE) {
       ent.v.flags = (ent.v.flags | 0) | FL_ONGROUND;
       ent.v.groundentity = EDICT_TO_PROG(trace.ent!);
       VectorCopy(vec3_origin, ent.v.velocity);
@@ -1593,7 +1807,7 @@ export function SV_Physics_Step(ent: edict_t): void {
     if ((ent.v.flags | 0) & FL_ONGROUND) {
       // just hit ground
       if (hitsound) {
-        SV_StartGameSound(ent, "landSound");
+        SV_StartPhysicsSound(ent, sv_sound_land);
       }
     }
   }
@@ -1619,6 +1833,8 @@ export function SV_Physics(): void {
     svs.maxclients + 1 :
     sv.num_edicts;
 
+  const customphysics = ED_FindFieldOffset("customphysics");
+
   let ent = sv.edicts![0];
   for (let i = 0; i < entity_cap; i++, ent = NEXT_EDICT(ent)) {
     if (ent.free) {
@@ -1636,6 +1852,8 @@ export function SV_Physics(): void {
       if (!svs.clients[i - 1].runs_moves) {
         SV_Physics_Client(ent, i);
       }
+    } else if (SV_RunCustomPhysics(ent, customphysics)) {
+      // QuakeC did the moving
     } else if (ent.v.movetype === MOVETYPE_PUSH) {
       SV_Physics_Pusher(ent);
     } else if (ent.v.movetype === MOVETYPE_NONE) {
@@ -1654,6 +1872,19 @@ export function SV_Physics(): void {
       ent.v.movetype === MOVETYPE_FLYMISSILE
     ) {
       SV_Physics_Toss(ent);
+    } else if (ent.v.movetype === MOVETYPE_WALK) {
+      // Not in id's: a walker that is no client (QC bots), as QSS and FTE. It
+      // is relinked afterwards, as FTE does; QSS doesn't.
+      // @see Quakespasm-Spiked Quake/sv_phys.c SV_Physics
+      // @see FTEQW engine/server/sv_phys.c WPhys_RunEntity
+      if (SV_RunThink(ent)) {
+        if (!SV_CheckWater(ent) && !((ent.v.flags | 0) & FL_WATERJUMP)) {
+          SV_AddGravity(ent);
+        }
+        SV_CheckStuck(ent);
+        SV_WalkMove(ent);
+        SV_LinkEdict(ent, true);
+      }
     }
     // id's SV_Physics calls Sys_Error for any other movetype. Deviation
     // (FTEQW WPhys_RunEntity): the entity neither moves nor thinks this frame.

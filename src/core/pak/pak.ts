@@ -24,6 +24,7 @@ import {
   Sys_Printf,
 } from "../../platform/sys.ts";
 import { STORAGE_RegisterPort } from "../../platform/ports/userdata_port.ts";
+import { COM_CheckParm } from "../common/com_args.ts";
 import { com_args_state } from "../common/com_args_state.ts";
 import { Con_Printf } from "../common/con_print.ts";
 import type {
@@ -63,6 +64,7 @@ export const defaultPakFs: PakFileSystem = new PakFileSystem({
   setModified: (modified: boolean) => {
     com_args_state.com_modified = modified;
   },
+  wildPaks: () => COM_CheckParm("-nowildpaks") === 0,
 });
 
 /** Parses an in-memory `.pak` buffer and returns a `pack_t` (or throws via `Sys_Error`). */
@@ -293,6 +295,16 @@ export function COM_SetUserPaks(paks: Map<string, Blob>): void {
 /** Sets player-stored loose files keyed by lower-case URL. */
 export function COM_SetUserFiles(files: Map<string, Blob>): void {
   defaultPakFs.setUserFiles(files);
+}
+
+/** The player-stored paks, keyed by lower-case URL (a server Worker's too). */
+export function COM_UserPaks(): ReadonlyMap<string, Blob> {
+  return defaultPakFs.userPaks;
+}
+
+/** The player-stored loose files, keyed by lower-case URL. */
+export function COM_UserFiles(): ReadonlyMap<string, Blob> {
+  return defaultPakFs.userFiles;
 }
 
 /** Fetches a `.pak` from disk (Deno) or HTTP (browser/URL). */
